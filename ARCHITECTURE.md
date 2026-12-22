@@ -102,6 +102,17 @@ loading screen → heightfield → `CollisionWorld` (+ map-edge walls) → **all
 `registerColliders()` in parallel** → fallbacks (debug terrain / default lights if those layers
 are stubs) → spawn → player → HUD → flyover → `__game.ready = true` → state `flyover` → `ride`.
 
+Wave-4 boot (perf): `index.html` starts `terrain/meta.json` → height file before any module runs
+(`window.__caPreload`); `src/core/preload.js` prefetches every layer's data into the `assets` request
+cache in two phases (phase 1 = heights + small files; phase 2, once the heights are in = the big
+files). `assets.loadBinary/loadJSON` dedupe by path (layer and colliders share one request). Module
+imports for player/HUD/flyover start at boot. Shaders are compiled with `renderer.compileAsync`
+before the first flyover frame. The horizon loads its ring mesh first (placeholder colour) and
+streams ring imagery, building blocks and the far backdrop after the first frame. Imagery: low-res
+tiles come from 4 atlases (`imagery/low-atlas/`), the first frame uses crops of `overview.webp`,
+high-res tiles are prefetched along the flyover path (4 in flight). **If you add a data file to a
+layer, add it to the lists in `src/core/preload.js`.**
+
 ### 5.2 `ctx` (passed to every layer / system)
 ```
 THREE, renderer, scene, camera            // the one camera; whoever is "in control" moves it
@@ -157,6 +168,9 @@ Node-safe: **no three.js, no DOM** — the headless robot loads it. Load compact
 update(dt), setActive(bool), teleport(x, z, heading) }`.
 `state` (pure data, also used by the robot): `x, y, z, heading, speed (m/s), vy, grounded,
 steer, lean, pitch, pedalPhase, wheelAngle, surface, onDeck, lastHit, splashed`.
+Wave-4 additions (also mirrored in `player.renderState`): `pushing` (rider walks the bike up ground
+too steep to ride, ~1.3 m/s, 1.5 with boost), `braking`, `recovered` (count of solid/ground
+recoveries), `yVisOffset` / `yPhysics` (render-only kerb smoothing; physics y stays exact).
 `input`: `{ throttle −1..1, steer −1..1, brake, boost }`; when `inputOverride` is an object the
 keyboard is ignored and it is used instead (autopilot).
 Pure physics in `src/physics/bike-physics.js`: `createBikeState(spawn, world)`,
