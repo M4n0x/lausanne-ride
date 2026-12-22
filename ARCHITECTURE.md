@@ -1,0 +1,255 @@
+# Ça monte — architecture & contracts
+
+Browser game: fly over Lausanne, land on a bike, ride anywhere from Ouchy and the lake up through
+the Flon to the old town and the cathedral. Three.js, static site, desktop + keyboard first.
+Built from open data: swisstopo (terrain, 3D buildings, aerial imagery), OpenStreetMap and
+Overture Maps (streets, buildings, places). Bike docks are **generic** bike-share stations
+(no PubliBike/Lime branding) at former station sites and main squares.
+
+Many agents build this in parallel. **This file is the contract between them.** Read it fully
+before you start. If a contract here blocks you, do not change it yourself — work around it
+and describe the needed change in your final report.
+
+---------------------------------------------------------------------------------------------
+## 1. Ground rules for agents
+
+- **Own only your files.** Your brief lists the paths you own. You may read anything; you may
+  create/edit only your owned paths. Never edit: `src/main.js`, `src/core/**`,
+  `src/world/layers.js`, `index.html`, `src/style.css`, `package.json`, `vite.config.js`,
+  `ARCHITECTURE.md`, other agents' folders. Exceptions are stated in your brief.
+- **No `npm install`, no git commits, no `git` state changes.** Dependencies already installed:
+  `three`, `earcut`, `fflate` (runtime); `vite`, `playwright` (+chromium), `@gltf-transform/*`,
+  `meshoptimizer`, `sharp` (dev). Python: use `.venv/bin/python` (numpy, scipy, shapely, pyproj,
+  pillow, lxml, pyogrio (GDAL inside, reads FileGDB), mapbox-earcut, tifffile, imagecodecs,
+  requests, overturemaps). You may `.venv/bin/pip install <pkg>` if truly needed (say so in report).
+- **Someone else's module is broken?** Don't fix it. Test your layer in isolation with
+  `?layers=<yours>` and mention the breakage in your report.
+- **Be polite to public servers**: ≤ 6 concurrent requests, cache raw downloads under
+  `data-raw/<yours>/` (gitignored, shared), identify with a User-Agent like `ca-monte-build/0.1`.
+- **Verify visually.** Take screenshots with `tools/shot.mjs` and look at them (Read the PNG).
+  Save evidence under `reports/<yours>/`. Your report must cite the screenshot paths.
+- **Report**: what you built, files, data sizes (bytes on disk), load time of your layer
+  (`__game.timings.layers.<name>`), draw calls/triangles, screenshots, known issues, requests.
+
+## 2. Repo layout
+
+```
+index.html, src/main.js            bootstrap, state machine, loop (orchestrator)
+src/core/                          config, geo, assets, heightfield, events (orchestrator)
+src/physics/collision.js           CollisionWorld (orchestrator; bike agent may fix internals)
+src/physics/bike-physics.js        pure bike simulation (bike agent)
+src/world/layers.js                layer + collider registry (orchestrator)
+src/world/<layer>/index.js         rendering layer (one owner per layer)
+src/world/<layer>/colliders.js     Node-safe collider registration (same owner)
+src/world/imagery/service.js       aerial texture service used by terrain (imagery agent)
+src/player/                        player: bike.js, input, model, camera rig
+src/intro/flyover.js               intro flyover + landing (flyover agent)
+src/ui/                            loading screen, HUD, menus (hud agent)
+src/robot/                         autopilot + stuck detection (robot agent)
+pipeline/<layer>/                  data processing scripts (Python or Node)
+public/data/<layer>/               processed data served to the game (committed)
+data-raw/                          raw downloads (gitignored, shared cache)
+tools/                             shot.mjs (screenshots), benchmarks, robot runner
+test/                              node:test unit tests  (npm test)
+reports/<agent>/                   screenshots, logs, findings
+```
+
+Raw data already downloaded (use these, don't re-download):
+- `data-raw/osm/osm.json` — OpenStreetMap (Overpass `out body geom`, 39k elements): highways,
+  railways, buildings, trees, landuse/leisure/natural, water, barriers, amenities, tourism,
+  historic. bbox S,W,N,E = 46.495,6.605,46.533,6.662. Ways have `geometry: [{lat,lon}]`.
+- `data-raw/overture/<type>.geojson` — Overture 2026-12-16: building, building_part, segment,
+  connector, place, water, land_use, land_cover, infrastructure (WGS84).
+- `data-raw/swissalti3d/alti_2_<E>_<N>.tif` — swissALTI3D 2021 2 m tiles (already baked, §4).
+- swisstopo STAC: `https://data.geo.admin.ch/api/stac/v0.9/collections/<id>/items?bbox=...`
+  e.g. `ch.swisstopo.swissbuildings3d_3_0` (items `..._2020_1243-14`, `..._2020_1243-32`, gdb.zip),
+  `ch.swisstopo.swissimage-dop10` (0.1 m / 2 m GeoTIFF per km). WMTS:
+  `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/2056/{z}/{x}/{y}.jpeg`.
+
+## 3. Coordinates (`src/core/config.js`, `src/core/geo.js`)
+
+- Local frame, metres: **x = E − 2 538 250** (east +), **z = 1 151 750 − N** (south +, north = −z),
+  **y = metres above sea level** (absolute, LN02). LV95 = EPSG:2056.
+- Core (playable, full detail) area: E 2 537 000–2 539 500, N 1 150 250–1 153 250
+  → x ∈ [−1250, 1250], z ∈ [−1500, 1500]. Lake level **372.13 m** (flat in the DTM).
+- Chunk grid (terrain / imagery / buildings / trees): 250 m chunks, `cx` 0..9 (west→east),
+  `cz` 0..11 (north→south). `geo.chunkBounds(cx, cz)` → `{x0, z0, x1, z1}`.
+- Heading: radians clockwise from north. dir = (sin h, 0, −cos h). Models facing −z: `rotation.y = −h`.
+- Pipelines convert WGS84 with **pyproj** (EPSG:4326→2056) — exact. Runtime `geo.wgs84ToLocal`
+  is the swisstopo approximation (≈1 m).
+- Places: `CONFIG.places` (cathedral `{x:61, z:−911}`, Ouchy château `{x:−500, z:823}`, Gare,
+  Flon/Place de l'Europe, Palud, Riponne, St-François, Grand-Pont, Château Saint-Maire, …).
+
+## 4. Terrain heightfield (`src/core/heightfield.js`)
+
+`public/data/terrain/height.bin` (u16 LE) + `meta.json`: 1250 × 1500 vertices, 2 m spacing,
+vertex (i, j) at `x = x0 + 2i`, `z = z0 + 2j` (x0 = −1249, z0 = −1499; i west→east, j north→south),
+height = 300 + u16 × 0.01. Bare earth (DTM): **no buildings, no bridges, no trees**; retaining walls
+appear as very steep slopes. Lake surface = 372.13 (a few harbour cells are lower).
+
+`Heightfield`: `getHeight(x,z)`, `getNormal(x,z,out)`, `slopeAt(x,z)`, `isLake(x,z)`, `heightAt(i,j)`,
+`cols, rows, res, x0, z0, data (Float32Array)`.
+
+**Triangulation contract** — the terrain mesh MUST split each cell along the NE–SW diagonal:
+corners A=(i,j) NW, B=(i+1,j) NE, C=(i,j+1) SW, D=(i+1,j+1) SE → triangles **(A, C, B)** and
+**(B, C, D)** (this index order has +y normals). `getHeight` interpolates on exactly these triangles,
+so at full resolution the physics ground equals the rendered ground.
+
+## 5. Runtime
+
+### 5.1 Boot sequence (main.js)
+loading screen → heightfield → `CollisionWorld` (+ map-edge walls) → **all layers' `load()` and all
+`registerColliders()` in parallel** → fallbacks (debug terrain / default lights if those layers
+are stubs) → spawn → player → HUD → flyover → `__game.ready = true` → state `flyover` → `ride`.
+
+### 5.2 `ctx` (passed to every layer / system)
+```
+THREE, renderer, scene, camera            // the one camera; whoever is "in control" moves it
+config (CONFIG), geo, assets, events
+heightfield, collision                    // Heightfield, CollisionWorld
+params                                    // parsed URL params (layers, cam, spawn, robot, quality, debug)
+quality { shadows, pixelRatio, preset }   // 'high' | 'low'
+focus: THREE.Vector3                      // point of interest for LOD/streaming/shadows (player or flyover target)
+time, state                               // 'loading'|'flyover'|'ride'|'paused'|'debug'
+layers { name -> instance }
+spawn {x,z,heading,label} | null          // set by docks layer during load (spawn dock)
+docks [] , roads (parsed roads.json) | null, sun (DirectionalLight) | null
+player, hud
+progress(name, fraction, label)           // report loading progress (0..1)
+addUpdate(fn(dt, ctx)) -> unsubscribe
+setState(name)
+```
+
+### 5.3 Layer contract (`src/world/<name>/index.js`)
+```js
+export default {
+  name: 'trees',
+  async load(ctx) {            // resolve once PRESENTABLE (coarse is fine); keep streaming detail in update()
+    ...; return { update(dt, ctx) {}, dispose() {} };
+  },
+};
+```
+- Add your objects to `ctx.scene`. Name your root object `layer:<name>`.
+- Never block the main thread > 50 ms in one go: chunk heavy work across frames or use a Worker.
+- Shadows: `castShadow`/`receiveShadow` only where it matters; honour `ctx.quality.shadows`.
+- Don't create lights (sky layer owns sun/hemisphere/fog/background/environment).
+
+### 5.4 Collider contract (`src/world/<name>/colliders.js`)
+```js
+export async function registerColliders(world, { assets, heightfield, config }) { ... }
+```
+Node-safe: **no three.js, no DOM** — the headless robot loads it. Load compact data through
+`assets.loadJSON/loadBinary` (paths relative to `public/data/`). API (`src/physics/collision.js`):
+- `addPolygon(ring, {yMin, yMax, kind, id})` — closed footprint; walls on every edge + `insideSolid()`.
+- `addWall(x0,z0,x1,z1, {yMin,yMax,kind,id})`, `addCircle(x,z,r,{yMin,yMax,kind,id})`.
+- `addDeck(points[{x,z,y}], width, {kind,id,railings})` — elevated surface (bridge/pier).
+- Queries: `groundAt(x,z,yRef)` → `{y, kind:'terrain'|'deck'|'water', onDeck, id}`,
+  `collide(x,z,r,yFeet)` → push-out, `insideSolid(x,z,yFeet)`, `raycast(x,z,dx,dz,max,yFeet)`.
+- Kinds: `building`, `wall`, `railing`, `tree`, `dock`, `prop`, `bounds`. Vertical extents matter:
+  obstacles only block when `[yMin, yMax]` overlaps the rider (feet+0.15 … feet+1.8).
+- Step-up limit `STEP_UP = 0.6` m.
+
+### 5.5 Player contract (`src/player/bike.js`)
+`createPlayer(ctx, spawn)` → `{ state, position: Vector3, object3D, input, inputOverride,
+update(dt), setActive(bool), teleport(x, z, heading) }`.
+`state` (pure data, also used by the robot): `x, y, z, heading, speed (m/s), vy, grounded,
+steer, lean, pitch, pedalPhase, wheelAngle, surface, onDeck, lastHit, splashed`.
+`input`: `{ throttle −1..1, steer −1..1, brake, boost }`; when `inputOverride` is an object the
+keyboard is ignored and it is used instead (autopilot).
+Pure physics in `src/physics/bike-physics.js`: `createBikeState(spawn, world)`,
+`stepBike(state, input, dt, world)` — fixed 1/120 s steps, deterministic, Node-safe.
+
+Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ object3D, update(state, dt) }`;
+`src/player/camera-rig.js` `createCameraRig(ctx)` → `{ update(dt, state), setMode(m), cycle() }`.
+
+### 5.6 Other systems
+- Flyover `src/intro/flyover.js`: `createFlyover(ctx, {landing})` → `{ update(dt) → true when done,
+  skip(), dispose(), focus: Vector3 }`. Owns the camera until it returns true.
+- Loading `src/ui/loading.js`: `createLoadingScreen(ctx)` → `{ setProgress(f, label), setStatus(t), hide() }`.
+- HUD `src/ui/hud.js`: `createHud(ctx)` → `{ update(dt, ctx) }`.
+- Autopilot `src/robot/autopilot.js`: `createAutopilot(ctx, player, {seed})` → `{ update(dt) }`.
+- Events (`src/core/events.js`): `state`, `layer:loaded`, `dock:enter/leave`, `landmark:near`,
+  `player:splash`, `player:respawn`, `toast {text, ms}`, `bell`.
+
+## 6. Shared data formats (other agents consume these — keep them stable)
+
+### `public/data/roads/roads.json` (roads agent)
+```json
+{ "version": 1,
+  "ways": [ { "id": 123, "name": "Avenue d'Ouchy", "kind": "primary", "width": 9.0,
+              "bridge": false, "tunnel": false, "layer": 0, "steps": false, "oneway": false,
+              "surface": "asphalt", "nodes": [osmNodeId, ...], "pts": [x0, z0, x1, z1, ...],
+              "ys": [y0, y1, ...] /* only for bridges: deck heights */ } ] }
+```
+`kind` = OSM highway value. `nodes` lets consumers build a routing graph (shared node ids = junctions).
+
+### `public/data/docks/docks.json` (docks agent)
+```json
+{ "version": 1, "spawnId": "cathedrale",
+  "docks": [ { "id": "cathedrale", "name": "Cathédrale", "x": 0, "z": 0, "y": 0, "heading": 0,
+               "capacity": 10, "source": "osm-history:node/123",
+               "spawn": { "x": 0, "z": 0, "heading": 0 } } ] }
+```
+
+### `public/data/landmarks/landmarks.json` (landmarks agent)
+```json
+{ "version": 1, "landmarks": [ { "id": "cathedrale", "name": "Cathédrale de Lausanne",
+  "x": 61, "z": -911, "y": 528, "radius": 60, "blurb": "Gothic cathedral, consecrated 1275." } ] }
+```
+
+## 7. Dev workflow
+
+- Dev server (one per agent, on your assigned port):
+  `VITE_CACHE_DIR=node_modules/.vite-<port> npx vite --port <port> --strictPort > /tmp/vite-<port>.log 2>&1 &`
+  The watcher ignores `public/data`, `reports`, `pipeline`, `data-raw`, `tools`, `test` — reload by
+  re-running the screenshot tool (each run loads a fresh page).
+- URL params: `?layers=terrain,roads` (only these layers; others replaced by fallbacks),
+  `?cam=x,y,z,tx,ty,tz` (static camera), `?skipIntro`, `?spawn=x,z,heading` / `?spawn=dock:<id>`,
+  `?robot=<seed>`, `?q=low`, `?debug`, `?orbit`.
+- Screenshots: `node tools/shot.mjs --url "<url>" --out reports/<you>/x.png` or
+  `--views views.json --outdir reports/<you>/` (views: `{name, cam:[...]}` or `{name, teleport:[x,z,h], wait}`).
+  Prints JSON with timings, errors, draw calls, triangles. Headless WebGL is SwiftShader (software):
+  correct pixels, slow frames — don't judge FPS from it.
+- Page hooks: `window.__game` → `{ ready, state, timings, errors, ctx, setCamera(...), teleport(...),
+  skipIntro(), renderOnce() }`.
+- Tests: `npm test` (node:test, `test/**/*.test.js`). Keep tests fast (< 10 s each file).
+
+Useful camera poses (x,y,z → target):
+- City from the lake: `-300,1100,2300 → 0,430,-600`
+- Cathedral close: `250,600,-700 → 61,520,-911`
+- Ouchy waterfront: `-450,420,1050 → -500,375,820`
+- Flon / Grand-Pont: `-150,520,-600 → -260,480,-740`
+- Street level (Palud): `-60,500,-800 → -50,496,-850` (adjust y to ground + 1.7)
+
+## 8. Budgets (initial; the perf team will tighten)
+
+Goal: **loading < 20 s** to `__game.ready` on a normal connection (≈ 25 Mbit/s).
+| layer | download | draw calls | triangles |
+|---|---|---|---|
+| terrain (+imagery low-res) | heightfield 3.75 MB + ≤ 6 MB textures | ≤ 120 | ≤ 1.5 M |
+| buildings | ≤ 8 MB | ≤ 150 | ≤ 1.5 M |
+| roads + bridges | ≤ 2 MB | ≤ 60 | ≤ 0.6 M |
+| trees / props / docks | ≤ 1 MB each | ≤ 20 each (instancing) | ≤ 0.5 M |
+Hi-res imagery and other detail stream after `ready`.
+GitHub Pages compresses JSON/JS/text but **not** `.bin`/images: prefer compact binary or
+pre-gzipped `.gz` (loaded via `assets.loadBinary('x.bin.gz')`, auto-gunzip).
+
+## 9. Art direction
+
+Late-afternoon light over Lake Geneva: sun in the south-west (~235° azimuth, ~30° elevation), warm
+key light, cool sky fill, soft haze over the lake, the Alps across the water.
+- Ground: SWISSIMAGE aerial photo draped on terrain, gently graded (slightly lower contrast/saturation
+  so 3D objects read on top).
+- Buildings: light plaster/stone walls (#efe9de, #d9d1c3, #c9c1b0), subtle window rhythm, roofs in
+  terracotta/brown tile (#9c5a3c, #7d4b35) or slate/grey (#5b5f66). The cathedral and Château
+  Saint-Maire in warm molasse sandstone (#b9ad8f / #a89c7c), clearly the stars.
+- Roads: warm dark asphalt (#5d5c5a), pale pavers in pedestrian zones (#bdb4a5), crisp white markings.
+- Vegetation: saturated but not neon greens (#5f8f3a, #47732d); plane trees along the quays.
+- Water: deep blue-teal (#2a6f97) with sky reflection and sparkle.
+- UI: Swiss poster typography (Helvetica Neue bold), black on off-white (#f6f3ee), one red accent
+  (#e3262f). Minimal, grid-aligned, no glassmorphism, no gradients-for-the-sake-of-it.
+Original look and name — do not imitate any existing bike game's art or UI.
+
+## 10. Attribution (must appear in-game, credits panel)
+© swisstopo (swissALTI3D, swissBUILDINGS3D, SWISSIMAGE) · © OpenStreetMap contributors (ODbL) ·
+Overture Maps Foundation (CDLA-Permissive-2.0 / ODbL where derived from OSM).

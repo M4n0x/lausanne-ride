@@ -1,0 +1,335 @@
+// CollisionWorld — the single source of truth for "where can the bike be".
+// Pure JS (no three.js / DOM) so the Node robot tester uses exactly the same rules.
+//
+// Ground:     terrain heightfield + elevated decks (bridges, piers, platforms).
+// Obstacles:  vertical walls (segments, e.g. building footprints, railings, retaining walls)
+//             and circles (tree trunks, dock posts, lamp posts), each with a vertical
+//             extent [yMin, yMax] in metres a.s.l. so things under bridges don't block riders on top.
+// Water:      terrain at or below the lake level is water (unless a deck is above it).
+//
+// Layers register their obstacles in their `colliders.js` (see ARCHITECTURE.md). Keep this API
+// stable — the bike agent may optimise internals but must not change signatures.
+
+export const STEP_UP = 0.6;          // max ledge (m) the bike rolls up onto without being blocked
+export const BODY_CLEARANCE = 0.15;  // obstacles whose top is below feet+this are ignored (kerbs)
+export const BODY_HEIGHT = 1.8;      // rider height used for vertical overlap tests
+
+const CELL_BITS = 13;
+const CELL_OFF = 4096;
+const key = (ix, iz) => ((ix + CELL_OFF) << CELL_BITS) | (iz + CELL_OFF);
+
+export class CollisionWorld {
+  /** @param {import('../core/heightfield.js').Heightfield} heightfield */
+  constructor(heightfield, { cellSize = 16 } = {}) {
+    this.hf = heightfield;
+    this.lakeLevel = heightfield?.lakeLevel ?? 372.13;
+    this.cell = cellSize;
+    this.grid = new Map();
+    this.walls = [];
+    this.circles = [];
+    this.decks = [];
+    this.polys = [];
+    this._q = 0;
+  }
+
+  // ------------------------------------------------------------------ building the world
+  _cellsFor(minX, minZ, maxX, maxZ, fn) {
+    const c = this.cell;
+    const ix0 = Math.floor(minX / c), ix1 = Math.floor(maxX / c);
+    const iz0 = Math.floor(minZ / c), iz1 = Math.floor(maxZ / c);
+    for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) fn(key(ix, iz));
+  }
+
+  _bucket(k) {
+    let b = this.grid.get(k);
+    if (!b) { b = { walls: [], circles: [], decks: [], polys: [] }; this.grid.set(k, b); }
+    return b;
+  }
+
+  /** Vertical wall segment. opts: { yMin=-Inf, yMax=+Inf, kind='wall', id } */
+  addWall(x0, z0, x1, z1, opts = {}) {
+    const w = { x0, z0, x1, z1, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'wall', id: opts.id ?? null, _q: 0 };
+    const idx = this.walls.push(w) - 1;
+    this._cellsFor(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), (k) => this._bucket(k).walls.push(idx));
+    return idx;
+  }
+
+  /**
+   * Closed polygon obstacle (e.g. building footprint). ring: [[x,z], ...] or flat [x0,z0,x1,z1,...].
+   * Adds one wall per edge and remembers the polygon for insideSolid().
+   * opts: { yMin, yMax, kind='building', id, walls=true }
+   */
+  addPolygon(ring, opts = {}) {
+    const flat = Array.isArray(ring[0]) ? ring.flat() : Array.from(ring);
+    let n = flat.length / 2;
+    if (n >= 2 && flat[0] === flat[2 * n - 2] && flat[1] === flat[2 * n - 1]) n--; // drop closing dup
+    if (n < 3) return -1;
+    const kind = opts.kind ?? 'building';
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const x = flat[2 * i], z = flat[2 * i + 1];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    const poly = { ring: Float64Array.from(flat.slice(0, 2 * n)), minX, minZ, maxX, maxZ, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind, id: opts.id ?? null, _q: 0 };
+    const idx = this.polys.push(poly) - 1;
+    this._cellsFor(minX, minZ, maxX, maxZ, (k) => this._bucket(k).polys.push(idx));
+    if (opts.walls !== false) {
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        this.addWall(flat[2 * i], flat[2 * i + 1], flat[2 * j], flat[2 * j + 1], { yMin: poly.yMin, yMax: poly.yMax, kind, id: poly.id });
+      }
+    }
+    return idx;
+  }
+
+  /** Round obstacle (trunk, post). opts: { yMin, yMax, kind='prop', id } */
+  addCircle(x, z, r, opts = {}) {
+    const c = { x, z, r, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'prop', id: opts.id ?? null, _q: 0 };
+    const idx = this.circles.push(c) - 1;
+    this._cellsFor(x - r, z - r, x + r, z + r, (k) => this._bucket(k).circles.push(idx));
+    return idx;
+  }
+
+  /**
+   * Elevated walkable surface along a centreline (bridge deck, pier, raised platform).
+   * points: [{x, z, y}, ...] (y = deck top, m a.s.l.), width: total width (m).
+   * opts: { kind='deck', id, railings=false, railingHeight=1.1 }
+   * Railings become short wall pieces along both edges, active only near deck height.
+   */
+  addDeck(points, width, opts = {}) {
+    const half = width / 2;
+    const kind = opts.kind ?? 'deck';
+    const id = opts.id ?? null;
+    const first = this.decks.length;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i], b = points[i + 1];
+      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind, id, _q: 0 };
+      const idx = this.decks.push(d) - 1;
+      this._cellsFor(Math.min(a.x, b.x) - half, Math.min(a.z, b.z) - half, Math.max(a.x, b.x) + half, Math.max(a.z, b.z) + half,
+        (k) => this._bucket(k).decks.push(idx));
+      if (opts.railings) {
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        if (len < 1e-6) continue;
+        const nx = -(b.z - a.z) / len, nz = (b.x - a.x) / len;
+        const pieces = Math.max(1, Math.ceil(len / 4));
+        const rh = opts.railingHeight ?? 1.1;
+        for (let p = 0; p < pieces; p++) {
+          const t0 = p / pieces, t1 = (p + 1) / pieces;
+          const xa = a.x + (b.x - a.x) * t0, za = a.z + (b.z - a.z) * t0, ya = a.y + (b.y - a.y) * t0;
+          const xb = a.x + (b.x - a.x) * t1, zb = a.z + (b.z - a.z) * t1, yb = a.y + (b.y - a.y) * t1;
+          for (const s of [1, -1]) {
+            this.addWall(xa + nx * half * s, za + nz * half * s, xb + nx * half * s, zb + nz * half * s,
+              { yMin: Math.min(ya, yb) - 0.3, yMax: Math.max(ya, yb) + rh, kind: 'railing', id });
+          }
+        }
+      }
+    }
+    return { first, count: this.decks.length - first };
+  }
+
+  /** Walls around a rectangle (map edge). rect: {xMin, xMax, zMin, zMax} */
+  addBounds(rect, opts = {}) {
+    const { xMin, xMax, zMin, zMax } = rect;
+    const o = { kind: 'bounds', ...opts };
+    this.addWall(xMin, zMin, xMax, zMin, o);
+    this.addWall(xMax, zMin, xMax, zMax, o);
+    this.addWall(xMax, zMax, xMin, zMax, o);
+    this.addWall(xMin, zMax, xMin, zMin, o);
+  }
+
+  // ------------------------------------------------------------------ queries
+  /**
+   * Surface under (x, z) for something whose feet are at yRef:
+   * the highest of {terrain, decks} that is <= yRef + STEP_UP (terrain if none qualifies).
+   * Pass yRef = Infinity to get the topmost surface (spawning).
+   * Returns { y, kind: 'terrain'|'deck'|'water', id, onDeck }.
+   */
+  groundAt(x, z, yRef = Infinity, out = {}) {
+    const ht = this.hf ? this.hf.getHeight(x, z) : 0;
+    let bestY = -Infinity, bestKind = null, bestId = null;
+    const limit = yRef + STEP_UP;
+    const b = this.grid.get(key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
+    if (b && b.decks.length) {
+      for (const idx of b.decks) {
+        const d = this.decks[idx];
+        const dx = d.x1 - d.x0, dz = d.z1 - d.z0;
+        const l2 = dx * dx + dz * dz;
+        let t = l2 > 0 ? ((x - d.x0) * dx + (z - d.z0) * dz) / l2 : 0;
+        if (t < 0 || t > 1) {
+          // allow a little overhang at deck ends so joints between segments are seamless
+          if (t < -0.02 || t > 1.02) continue;
+          t = Math.min(1, Math.max(0, t));
+        }
+        const px = d.x0 + dx * t, pz = d.z0 + dz * t;
+        if ((x - px) ** 2 + (z - pz) ** 2 > d.half * d.half) continue;
+        const y = d.y0 + (d.y1 - d.y0) * t;
+        if (y <= limit && y > bestY) { bestY = y; bestKind = d.kind; bestId = d.id; }
+      }
+    }
+    if (bestKind !== null && bestY >= ht - 0.05) {
+      out.y = bestY; out.kind = 'deck'; out.deckKind = bestKind; out.id = bestId; out.onDeck = true;
+      return out;
+    }
+    out.y = ht;
+    out.kind = ht <= this.lakeLevel + 0.05 ? 'water' : 'terrain';
+    out.deckKind = null; out.id = null; out.onDeck = false;
+    return out;
+  }
+
+  _verticalHit(o, yFeet) {
+    return o.yMax > yFeet + BODY_CLEARANCE && o.yMin < yFeet + BODY_HEIGHT;
+  }
+
+  /**
+   * Push a circle (x, z, radius) at feet height yFeet out of walls and circles.
+   * Returns { hit, x, z, dx, dz, nx, nz, kind, id } where (x, z) is the corrected position,
+   * (nx, nz) the normal of the deepest contact (pointing away from the obstacle).
+   */
+  collide(x, z, radius, yFeet, out = {}) {
+    let cx = x, cz = z;
+    let hit = false, bestDepth = 0, nX = 0, nZ = 0, kind = null, id = null;
+    for (let iter = 0; iter < 3; iter++) {
+      const q = ++this._q;
+      let moved = false;
+      const c = this.cell;
+      const ix0 = Math.floor((cx - radius) / c), ix1 = Math.floor((cx + radius) / c);
+      const iz0 = Math.floor((cz - radius) / c), iz1 = Math.floor((cz + radius) / c);
+      for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) {
+        const b = this.grid.get(key(ix, iz));
+        if (!b) continue;
+        for (const idx of b.walls) {
+          const w = this.walls[idx];
+          if (w._q === q) continue; w._q = q;
+          if (!this._verticalHit(w, yFeet)) continue;
+          const dx = w.x1 - w.x0, dz = w.z1 - w.z0;
+          const l2 = dx * dx + dz * dz;
+          let t = l2 > 0 ? ((cx - w.x0) * dx + (cz - w.z0) * dz) / l2 : 0;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const px = w.x0 + dx * t, pz = w.z0 + dz * t;
+          let ex = cx - px, ez = cz - pz;
+          const d2 = ex * ex + ez * ez;
+          if (d2 >= radius * radius) continue;
+          let d = Math.sqrt(d2);
+          if (d < 1e-6) { // exactly on the line: push along the segment normal
+            const l = Math.sqrt(l2) || 1; ex = -dz / l; ez = dx / l; d = 0;
+          } else { ex /= d; ez /= d; }
+          const depth = radius - d;
+          cx += ex * depth; cz += ez * depth; moved = true; hit = true;
+          if (depth > bestDepth) { bestDepth = depth; nX = ex; nZ = ez; kind = w.kind; id = w.id; }
+        }
+        for (const idx of b.circles) {
+          const o = this.circles[idx];
+          if (o._q === q) continue; o._q = q;
+          if (!this._verticalHit(o, yFeet)) continue;
+          let ex = cx - o.x, ez = cz - o.z;
+          const rr = radius + o.r;
+          const d2 = ex * ex + ez * ez;
+          if (d2 >= rr * rr) continue;
+          let d = Math.sqrt(d2);
+          if (d < 1e-6) { ex = 1; ez = 0; d = 0; } else { ex /= d; ez /= d; }
+          const depth = rr - d;
+          cx += ex * depth; cz += ez * depth; moved = true; hit = true;
+          if (depth > bestDepth) { bestDepth = depth; nX = ex; nZ = ez; kind = o.kind; id = o.id; }
+        }
+      }
+      if (!moved) break;
+    }
+    out.hit = hit; out.x = cx; out.z = cz; out.dx = cx - x; out.dz = cz - z;
+    out.nx = nX; out.nz = nZ; out.kind = kind; out.id = id;
+    return out;
+  }
+
+  /** The polygon obstacle containing (x, z) at feet height yFeet, or null. */
+  insideSolid(x, z, yFeet = -Infinity) {
+    const b = this.grid.get(key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
+    if (!b) return null;
+    for (const idx of b.polys) {
+      const p = this.polys[idx];
+      if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
+      if (yFeet !== -Infinity && !this._verticalHit(p, yFeet)) continue;
+      if (pointInRing(x, z, p.ring)) return p;
+    }
+    return null;
+  }
+
+  /**
+   * First obstacle hit by a horizontal ray. Returns { dist, kind, id, nx, nz } or null.
+   * Used by the robot (look-ahead) and the camera rig (avoid clipping into buildings).
+   */
+  raycast(x, z, dirX, dirZ, maxDist, yFeet = -Infinity) {
+    const len = Math.hypot(dirX, dirZ) || 1;
+    const ux = dirX / len, uz = dirZ / len;
+    const q = ++this._q;
+    let best = null;
+    const step = this.cell * 0.5;
+    const visited = new Set();
+    for (let s = 0; s <= maxDist + step; s += step) {
+      const px = x + ux * Math.min(s, maxDist), pz = z + uz * Math.min(s, maxDist);
+      for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = key(Math.floor(px / this.cell) + ox, Math.floor(pz / this.cell) + oz);
+        if (visited.has(k)) continue; visited.add(k);
+        const b = this.grid.get(k);
+        if (!b) continue;
+        for (const idx of b.walls) {
+          const w = this.walls[idx];
+          if (w._q === q) continue; w._q = q;
+          if (yFeet !== -Infinity && !this._verticalHit(w, yFeet)) continue;
+          const t = raySeg(x, z, ux, uz, w.x0, w.z0, w.x1, w.z1);
+          if (t !== null && t <= maxDist && (!best || t < best.dist)) {
+            const sx = w.x1 - w.x0, sz = w.z1 - w.z0; const sl = Math.hypot(sx, sz) || 1;
+            let nx = -sz / sl, nz = sx / sl; if (nx * ux + nz * uz > 0) { nx = -nx; nz = -nz; }
+            best = { dist: t, kind: w.kind, id: w.id, nx, nz };
+          }
+        }
+        for (const idx of b.circles) {
+          const o = this.circles[idx];
+          if (o._q === q) continue; o._q = q;
+          if (yFeet !== -Infinity && !this._verticalHit(o, yFeet)) continue;
+          const t = rayCircle(x, z, ux, uz, o.x, o.z, o.r);
+          if (t !== null && t <= maxDist && (!best || t < best.dist)) {
+            const hx = x + ux * t - o.x, hz = z + uz * t - o.z; const hl = Math.hypot(hx, hz) || 1;
+            best = { dist: t, kind: o.kind, id: o.id, nx: hx / hl, nz: hz / hl };
+          }
+        }
+      }
+      if (best && best.dist < s - step) break;
+    }
+    return best;
+  }
+
+  stats() {
+    return { walls: this.walls.length, circles: this.circles.length, decks: this.decks.length, polys: this.polys.length, cells: this.grid.size };
+  }
+}
+
+export function pointInRing(x, z, ring) {
+  let inside = false;
+  const n = ring.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = ring[2 * i], zi = ring[2 * i + 1], xj = ring[2 * j], zj = ring[2 * j + 1];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function raySeg(ox, oz, ux, uz, x0, z0, x1, z1) {
+  const sx = x1 - x0, sz = z1 - z0;
+  const den = ux * sz - uz * sx;
+  if (Math.abs(den) < 1e-12) return null;
+  const t = ((x0 - ox) * sz - (z0 - oz) * sx) / den;
+  const u = ((x0 - ox) * uz - (z0 - oz) * ux) / den;
+  return t >= 0 && u >= 0 && u <= 1 ? t : null;
+}
+
+function rayCircle(ox, oz, ux, uz, cx, cz, r) {
+  const fx = ox - cx, fz = oz - cz;
+  const b = fx * ux + fz * uz;
+  const c = fx * fx + fz * fz - r * r;
+  const disc = b * b - c;
+  if (disc < 0) return null;
+  const t = -b - Math.sqrt(disc);
+  return t >= 0 ? t : (c < 0 ? 0 : null);
+}
+
+export default CollisionWorld;
