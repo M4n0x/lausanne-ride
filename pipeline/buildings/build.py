@@ -782,11 +782,11 @@ class Ways:
                 out.append((h, substring(ln, a, e)))
         return out
 
-    def corridor(self, h, pc, half=None):
+    def corridor(self, h, pc, half=None, cap='flat'):
         w = self.ways[h]
         if half is None:
             half = max(float(w.get('width') or 2.0) / 2, 1.0) + 0.6
-        return pc.buffer(half, cap_style='flat', join_style='round')
+        return pc.buffer(half, cap_style=cap, join_style='round')
 
 
 def osm_gap_cuts(fp, osm_polys, osm_tree, ways):
@@ -811,7 +811,8 @@ def osm_gap_cuts(fp, osm_polys, osm_tree, ways):
             continue
         reg = comp.buffer(0.5, join_style='mitre')
         for h, pc in ways.through(reg, min_len=0.3, tails=True):
-            cuts.append(ways.corridor(h, pc).intersection(strict.buffer(0.1, join_style='mitre')))
+            # round ends: where two ways meet at a junction a flat-capped corridor leaves a notch
+            cuts.append(ways.corridor(h, pc, cap='round').intersection(strict.buffer(0.1, join_style='mitre')))
             cuts.append(ways.corridor(h, pc, 0.8).intersection(comp))
     cuts = [c for c in cuts if not c.is_empty and c.area > 0.3]
     return shapely.union_all(cuts) if cuts else None
@@ -944,8 +945,8 @@ def make_solid_probes(all_b, ids, fp_tree, terrain, ways, n=500, seed=7):
     return out
 
 
-def roof_at(T, Q):
-    """Highest roof surface above each xz point of Q (np.nan where none)."""
+def roof_at(T, Q, lowest=False):
+    """Highest (lowest=True: lowest) roof surface above each xz point of Q (np.nan where none)."""
     out = np.full(len(Q), np.nan)
     if T is None or not len(T):
         return out
@@ -964,8 +965,58 @@ def roof_at(T, Q):
         m = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6)
         if m.any():
             y = H[m, 0, 1] + u[m] * (H[m, 1, 1] - H[m, 0, 1]) + v[m] * (H[m, 2, 1] - H[m, 0, 1])
-            out[qi] = y.max()
+            out[qi] = y.min() if lowest else y.max()
     return out
+
+
+POST_HALF = 0.15      # m, half width of the posts under roof-only structures
+POST_SPACING = 8.0    # m, post grid along the structure's main axes
+POST_MIN_CLR = 1.0    # m, no post where the roof is lower than this above the ground
+
+
+def canopy_posts(fp, T, terrain):
+    """Posts carrying a roof-only structure (canopy, open shelter): a grid aligned with the roof's minimum
+    rotated rectangle, inset from its edge, from the roof's underside down into the current terrain.
+    Render only (no collider: they are thin and often stand on paths). Returns (N, 3, 3) triangles."""
+    inner = fp.buffer(-0.4)
+    if inner.is_empty:
+        inner = fp.buffer(-0.1)
+    if inner.is_empty:
+        return np.zeros((0, 3, 3))
+    rr = np.asarray(fp.minimum_rotated_rectangle.exterior.coords)[:4]
+    o, a, b = rr[0], rr[1] - rr[0], rr[3] - rr[0]
+    la, lb = float(np.hypot(*a)), float(np.hypot(*b))
+    if la < 0.5 or lb < 0.5:
+        return np.zeros((0, 3, 3))
+    ua, ub = a / la, b / lb
+
+    def ticks(L):
+        if L < 3.0:
+            return [L / 2]
+        n = max(2, int(math.ceil((L - 0.8) / POST_SPACING)) + 1)
+        return list(np.linspace(0.4, L - 0.4, n))
+    P = np.array([o + ua * s_ + ub * t_ for s_ in ticks(la) for t_ in ticks(lb)])
+    P = P[shapely.contains_xy(inner, P[:, 0], P[:, 1])]
+    if not len(P):
+        P = np.array([inner.representative_point().coords[0]])
+    top = roof_at(T, P, lowest=True)
+    G = terrain.height(P[:, 0], P[:, 1])
+    keep = ~np.isnan(top) & (top - G > POST_MIN_CLR)
+    tris = []
+    for (px, pz), y1, g in zip(P[keep], top[keep] - 0.02, G[keep]):
+        y0 = g - 0.3
+        for d in (ua, ub, -ua, -ub):
+            side = np.array([-d[1], d[0]])
+            c = np.array([px, pz]) + d * POST_HALF
+            p0, p1 = c - side * POST_HALF, c + side * POST_HALF
+            q = [(p0[0], y0, p0[1]), (p1[0], y0, p1[1]), (p1[0], y1, p1[1]), (p0[0], y1, p0[1])]
+            for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                t = np.array(t)
+                n = np.cross(t[1] - t[0], t[2] - t[0])
+                if n[0] * d[0] + n[2] * d[1] < 0:
+                    t = t[[0, 2, 1]]
+                tris.append(t)
+    return np.array(tris) if tris else np.zeros((0, 3, 3))
 
 
 ROOFWAY_MAX = 10.0    # walkways on roofs up to this high above the DTM become decks
@@ -1470,6 +1521,21 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             roof_top = max(roof_top, float(T[:, :, 1].max()))
             stats['roof_tris'] += len(T)
 
+        # roof-only structures stand on posts down to the current terrain (which later pipeline stages
+        # may have flattened under them)
+        P_ = None
+        if id(b) in canopy_ids and b['walls'] is None and b['roofs']:
+            P_ = canopy_posts(fp, np.concatenate([rT for (_, rT, _) in b['roofs']]), terrain)
+        elif tri_list and b['walls'] is not None and float(min(t_[:, :, 1].min() for t_ in tri_list)) > gmin + 0.5:
+            # lifted structure (all of it above the ground, passages open below): posts under its underside
+            P_ = canopy_posts(fp, np.concatenate(tri_list), terrain)
+        if P_ is not None:
+            if len(P_):
+                tri_list.append(P_)
+                u_list.append(np.zeros((len(P_), 3)))
+                col_list.append(np.column_stack([np.repeat(wall_base[0][None, :], len(P_), axis=0),
+                                                 np.full(len(P_), wall_kind_plain << 6 | s6)]))
+                stats['canopy_posts'] += len(P_) // 8
         if not tri_list:
             continue
         T = np.concatenate(tri_list)

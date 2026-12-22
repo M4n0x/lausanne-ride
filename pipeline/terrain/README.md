@@ -73,3 +73,13 @@ Known leftovers: ways where the DTM has a real cliff or a structure under the wa
 45779956 / 1394931027 near Chauderon, deck ends of Pont Charles-Bessières), ways tagged on top of
 other levels without `bridge`, and ~40 ways (0.7 %) where two levels meet inside one 2 m cell and the
 step moved rather than vanished.
+
+## Round 2 notes
+
+- The live `meta.json` is merged, not overwritten: any extra field (such as `encoded`) is kept, and `encode_height.mjs` runs after the write if it exists.
+- `repair()` (a guarded per-vertex fix for leftover steps) exists but is off (`REPAIR_PASSES = 0`). On the same data snapshot it gave 61 robot terrain spots against 59 without it.
+- Spots that aren't the terrain's fault:
+  - Path 46532122: the next way, 46532123, is a 2.3 m "bridge" that drops 7 m. That's a bridges data problem.
+  - Footway 363725083: it's on layer 1, on the Terrasse Jean-Monnet slab.
+  - Footway 1068999148: it's a bridge sidewalk.
+- Pont Bessières, west end: the street (way 5119054) and the roads pipeline's own approach deck (`approach/8542795582`, 514.2–514.8 m) both sit at the Cité level, 514–515 m. Only the bridge ways 1576963663 and 919950620 end at 508.7 m. Lowering the pavement by 6 m would cut the street below its approach deck, so the deck end should be ramped up on the bridges side.

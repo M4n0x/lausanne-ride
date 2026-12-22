@@ -61,6 +61,8 @@ reality stay rideable while buildings stay solid:
 - **Small structures** (< 20 m²) on a through-way, low canopies (≤ 6 m clearance) and covered bridges
   get no collider. Roof walkways (layer ≥ 1 footways on roofs ≤ 10 m above DTM whose ends meet the
   ground) become decks in `roofways.json`.
+- Roof-only structures, and lifted structures whose rendered geometry sits wholly above the ground, get
+  render-only posts (0.3 m, about 8 m grid) down to the current heightfield.
 - Holes are split into simple rings; the runtime (`src/world/buildings/colliders.js`) skips walls on
   edges shared by two rings of the same building (split seams), so courtyards are not fenced off.
 

@@ -18,7 +18,10 @@
           return (P[rel] = p);
         };
         get('terrain/meta.json', 'high').then(function (r) { return r.ok ? r.clone().json() : null; }).then(function (m) {
-          if (m) get('terrain/' + (m.file || 'height.bin'), 'high');
+          if (!m) return;
+          // compact heights (meta.encoded, see src/core/heightfield.js usableEncoding) else height.bin
+          var e = m.encoded;
+          get('terrain/' + (e && e.file && e.format === 'med-zigzag-planes/u16' && e.cols === m.cols && e.rows === m.rows ? e.file : (m.file || 'height.bin')), 'high');
         }).catch(function () {});
       })();
     </script>

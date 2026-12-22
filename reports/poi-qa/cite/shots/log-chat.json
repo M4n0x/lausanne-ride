@@ -1,0 +1,163 @@
+{
+ "query": "?skipIntro&spawn=dock:chateau",
+ "log": [
+  {
+   "name": "h01-dock-spawn",
+   "p": [
+    157,
+    536.9,
+    -1134.9,
+    -1.27,
+    0
+   ],
+   "calls": 115,
+   "tris": 1395551,
+   "hud": "Off the street | W  287° | DOCKS | 0/21 | LANDMARKS | 1/18 | 0 | km/h | ALTITUDE | 537 m | GRADE | 0 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Château | H | Help | M | Map | Esc | Menu | Space | Skip intro | Ride up to the Cathédrale — 156 m ab"
+  },
+  {
+   "name": "h02-from-south",
+   "p": [
+    134.9,
+    535.9,
+    -1108.5,
+    0.3,
+    3.6
+   ],
+   "calls": 79,
+   "tris": 1147462,
+   "hud": "Rue Cité-Devant | N  17° | DOCKS | 0/21 | LANDMARKS | 1/18 | 13 | km/h | ALTITUDE | 536 m | GRADE | +7 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Château | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Château Saint-"
+  },
+  {
+   "name": "h03-from-south-fp",
+   "p": [
+    135.8,
+    536.1,
+    -1111.5,
+    0.3,
+    2.9
+   ],
+   "calls": 81,
+   "tris": 1196009,
+   "hud": "Rue Cité-Devant | N  17° | DOCKS | 0/21 | LANDMARKS | 1/18 | 10 | km/h | ALTITUDE | 536 m | GRADE | +6 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Château | H | Help | M | Map | Esc | Menu | Space | Skip intro | Caméra : première personne | LANDM"
+  },
+  {
+   "name": "h04-from-north",
+   "p": [
+    158.6,
+    532.2,
+    -1199.5,
+    -2.98,
+    2.8
+   ],
+   "calls": 264,
+   "tris": 2076771,
+   "hud": "Rue de la Barre | S  189° | DOCKS | 0/21 | LANDMARKS | 1/18 | 10 | km/h | ALTITUDE | 532 m | GRADE | +13 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Château | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Château Sain"
+  },
+  {
+   "name": "h05-west-side",
+   "p": [
+    108,
+    540.8,
+    -1162,
+    1.57,
+    0
+   ],
+   "calls": 116,
+   "tris": 1442390,
+   "hud": "Esplanade du Château | E  90° | DOCKS | 0/21 | LANDMARKS | 1/18 | 0 | km/h | ALTITUDE | 541 m | GRADE | +6 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Château | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Château Sa"
+  },
+  {
+   "name": "h06-aerial-se",
+   "p": [
+    108,
+    540.8,
+    -1162,
+    1.57,
+    0
+   ],
+   "calls": 96,
+   "tris": 1273270,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "h07-aerial-nw",
+   "p": [
+    108,
+    540.8,
+    -1162,
+    1.57,
+    0
+   ],
+   "calls": 169,
+   "tris": 1727959,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "h08-aerial-top",
+   "p": [
+    108,
+    540.8,
+    -1162,
+    1.57,
+    0
+   ],
+   "calls": 75,
+   "tris": 1120463,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "h09-dock-tunnel",
+   "p": [
+    51.5,
+    512.6,
+    -1269.5,
+    -1.41,
+    0
+   ],
+   "calls": 116,
+   "tris": 1361823,
+   "hud": "Tunnel | W  279° | DOCKS | 0/21 | LANDMARKS | 1/18 | 0 | km/h | ALTITUDE | 513 m | GRADE | −1 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Tunnel | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Château Saint-Maire | On"
+  },
+  {
+   "name": "h10-dock-nord",
+   "p": [
+    251.8,
+    518.9,
+    -1290.5,
+    1.75,
+    0.4
+   ],
+   "calls": 114,
+   "tris": 1184006,
+   "hud": "Place du Nord | E  100° | DOCKS | 0/21 | LANDMARKS | 1/18 | 1 | km/h | ALTITUDE | 519 m | GRADE | −2 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Place du Nord | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Château Sa"
+  },
+  {
+   "name": "h11-dock-tunnel-aerial",
+   "p": [
+    251.9,
+    518.9,
+    -1290.5,
+    1.75,
+    0.4
+   ],
+   "calls": 79,
+   "tris": 1127553,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "h12-dock-nord-aerial",
+   "p": [
+    251.9,
+    518.9,
+    -1290.5,
+    1.75,
+    0.4
+   ],
+   "calls": 68,
+   "tris": 899655,
+   "hud": "Space | Skip intro"
+  }
+ ],
+ "errs": [],
+ "cons": []
+}

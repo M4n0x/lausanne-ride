@@ -1,0 +1,12 @@
+[
+ {"cam":[-50,493.5,-846,-90,496,-838], "wait":5000, "shot":"palud-townhall"},
+ {"cam":[-68,493,-843,-38,496,-844], "shot":"palud-clock-side"},
+ {"cam":[-60,520,-800,-70,492,-842], "shot":"palud-townhall-high"},
+ {"cam":[-45,610,-552,-45.1,490,-554], "shot":"stf-south-block-top"},
+ {"cam":[-25,620,-585,-25.1,490,-587], "shot":"stf-top"},
+ {"tp":[-42,-828,0], "shot":"palud-s"},
+ {"keys":["KeyW"],"ms":5000},{"shot":"palud-s2"},
+ {"press":"KeyC","wait":300},{"press":"KeyC","wait":2500,"shot":"palud-s2-cine"},
+ {"press":"KeyC","wait":300},
+ {"eval":"(()=>{const c=window.__game.ctx;return c.roads.ways.filter(w=>/^(Rue de Bourg|Rue du Pont|Rue Centrale|Rue Haldimand|Rue de la Madeleine|Rue Madeleine|Place de la Riponne)$/.test(w.name||'')).map(w=>[w.name,w.kind,w.pts.filter((v,i)=>true).length/2,Math.round(w.pts[0]),Math.round(w.pts[1]),Math.round(w.pts[w.pts.length-2]),Math.round(w.pts[w.pts.length-1])])})()","label":"streets"}
+]

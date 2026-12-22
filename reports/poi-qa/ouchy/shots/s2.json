@@ -1,0 +1,16 @@
+[
+{"goto":"?skipIntro&spawn=dock:ouchy"},
+{"shot":"po-04-dock-ouchy"},
+{"cam":[-560,450,1110,-565,372,985]},{"shot":"po-05-cgn-piers"},
+{"eval":"(()=>{const h=__game.ctx.heightfield,c=__game.ctx.collision;const o={};for(const [n,x,z] of [['pier1',-618,968],['pier2',-572,975],['pier3',-536,1025],['pier4',-500,1055],['jetty',-395,826]]){o[n]={h:h.getHeight(x,z),lake:h.isLake(x,z),g:c.groundAt(x,z,380,{}).kind}}return o})()","label":"piers"},
+{"tp":[-706,790,3.6]},{"shot":"po-06-navigation-south"},
+{"tp":[-690,752,1.75]},{"shot":"po-07-place-east"},
+{"tp":[-760,757,5.2]},{"shot":"po-08-marina-west"},
+{"press":"KeyC"},{"shot":"po-09-marina-fp"},{"press":"KeyC"},{"press":"KeyC"},
+{"tp":[-636,872,3.9]},{"shot":"po-10-jetee-osches"},
+{"tp":[-640,850,3.14]},
+{"hold":["KeyW"],"ms":8000},{"shot":"po-11-ride-to-end"},
+{"tp":[-700,795,3.4]},
+{"hold":["KeyW"],"ms":7000},{"shot":"po-12-into-water"},
+{"wait":400},{"shot":"po-13-after-splash"}
+]

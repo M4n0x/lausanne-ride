@@ -1,0 +1,13 @@
+[
+{"goto":"?skipIntro&spawn=dock:musee-olympique"},
+{"shot":"mo-03-dock"},
+{"tp":[9,705,0]},{"shot":"mo-04-from-south"},
+{"hold":["KeyW"],"ms":7000},{"shot":"mo-05-ride-north"},
+{"hold":["KeyW","ShiftLeft"],"ms":6000},{"shot":"mo-06-ride-north-2"},
+{"tp":[5,668,0]},{"shot":"mo-07-terrace"},
+{"press":"KeyC"},{"shot":"mo-08-terrace-fp"},{"press":"KeyC"},{"press":"KeyC"},
+{"tp":[65,610,4.71]},{"shot":"mo-09-from-east"},
+{"tp":[-60,615,1.57]},{"shot":"mo-10-from-west"},
+{"cam":[9,385,720,9,395,620]},{"shot":"mo-11-front-low"},
+{"cam":[-5,430,690,5,390,640]},{"shot":"mo-12-terraces-aerial"}
+]

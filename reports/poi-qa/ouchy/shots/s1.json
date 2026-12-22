@@ -1,0 +1,17 @@
+[
+{"goto":"?skipIntro&spawn=-470,800,1.9"},
+{"shot":"ch-01-approach-w"},
+{"cam":[-600,440,900,-510,385,825]},{"shot":"ch-02-aerial-sw"},
+{"cam":[-430,430,740,-512,385,826]},{"shot":"ch-03-aerial-ne"},
+{"cam":[-510,376,885,-510,385,825]},{"shot":"ch-04-south-street"},
+{"tp":[-560,808,1.75]},{"shot":"ch-05-chase-from-w"},
+{"press":"KeyC"},{"shot":"ch-06-fp-from-w"},{"press":"KeyC"},{"press":"KeyC"},
+{"tp":[-505,775,3.14]},{"shot":"ch-07-chase-from-n"},
+{"cam":[-760,480,880,-706,372,778]},{"shot":"po-01-aerial-sw"},
+{"cam":[-706,520,700,-706,372,800]},{"shot":"po-02-aerial-high-n"},
+{"cam":[-620,450,1100,-540,372,980]},{"shot":"po-03-aerial-cgn-piers"},
+{"cam":[9,480,720,9,400,614]},{"shot":"mo-01-aerial-s"},
+{"cam":[110,460,560,9,402,614]},{"shot":"mo-02-aerial-ne"},
+{"cam":[432,450,960,432,380,876]},{"shot":"de-01-aerial-s"},
+{"cam":[560,430,880,510,378,893]},{"shot":"de-02-thai-pavilion"}
+]

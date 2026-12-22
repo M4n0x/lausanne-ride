@@ -14,6 +14,7 @@
 //
 // Keep the lists in sync with the layers' loaders (a stale entry only costs a wasted request).
 import { prefetch, loadJSON, dataUrl } from './assets.js';
+import { heightFile } from './heightfield.js';
 
 // Two phases. The heightfield gates every layer's build, so it gets the pipe (almost) to itself first:
 // phase 1 = heights + small files (< ~0.25 MB). Phase 2 (main.js calls it once the heights are in) = the
@@ -23,6 +24,7 @@ import { prefetch, loadJSON, dataUrl } from './assets.js';
 const ASSET_FILES_1 = {
   roads: ['roads/render.json', 'roads/bridges.json'],
   trees: ['trees/trees.bin.gz'],
+  buildings: ['buildings/roofways.json'], // colliders, after footprints (tiny: saves a round trip at the end)
   docks: ['docks/docks.json'],
   props: ['props/props.json'],
   landmarks: ['landmarks/landmarks.json'],
@@ -72,7 +74,7 @@ const quiet = (p) => { Promise.resolve(p).catch(() => {}); return p; };
  */
 export function startBootPreload({ wanted = () => true } = {}) {
   // terrain meta + heights (index.html usually started them already; then this is a cache hit)
-  quiet(loadJSON('terrain/meta.json').then((m) => prefetch(`terrain/${m.file || 'height.bin'}`, { priority: 'high' })));
+  quiet(loadJSON('terrain/meta.json').then((m) => prefetch(`terrain/${heightFile(m)}`, { priority: 'high' })));
   if (wanted('terrain') || wanted('water')) quiet(META_FILES.water());
   if (wanted('horizon')) quiet(META_FILES.horizon());
   for (const [name, files] of Object.entries(ASSET_FILES_1)) if (wanted(name)) files.forEach((f) => prefetch(f));

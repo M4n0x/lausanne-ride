@@ -886,6 +886,8 @@ def main():
     for ap in approaches:
         decks.append({'id': f"approach/{ap['node']}", 'name': None, 'railings': False, 'width': ap['width'],
                       'pts': ap['pts'], 'approach': True})
+    bridge_fix.join_hanging(structures, decks, report)
+    bridge_fix.clamp_decks(structures, decks, hf, report)
     bridge_fix.postprocess(structures, ways, hf, report)
     bridge_fix.end_seams(ways, hf, report, approaches)
 

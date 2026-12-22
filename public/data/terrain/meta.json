@@ -19,6 +19,7 @@
  "corridors": {
   "step": "pipeline/terrain/condition_corridors.py",
   "ways": 6175,
-  "cellsChanged": 499209
- }
+  "cellsChanged": 500169
+ },
+ "encoded": {"file":"height.ff7a94d6.gz","format":"med-zigzag-planes/u16","cols":1250,"rows":1500,"checksum":"ff7a94d6","stamp":"1250x1500|300|0.01|366.99|601.77|500169","bytes":1111876,"sourceBytes":3750000,"step":"pipeline/terrain/encode_height.mjs"}
 }

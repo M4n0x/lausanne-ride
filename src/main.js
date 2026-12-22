@@ -46,6 +46,13 @@ const quality = {
   shadows: opts.quality !== 'low',
   pixelRatio: Math.min(window.devicePixelRatio || 1, opts.quality === 'low' ? 1 : 2),
   preset: opts.quality,
+  // dynamic resolution (perf): the drawing buffer is pixelRatio × renderScale; renderScale drops in 0.05
+  // steps (to minScale) while frames are over budget and climbs back when there is headroom. ?fixedres = off;
+  // also off by default under automation (screenshots / benchmarks stay at full size), ?dynres forces it on.
+  dynamicResolution: params.has('dynres') || (!params.has('fixedres') && !navigator.webdriver),
+  renderScale: 1,
+  minScale: 0.75,
+  gpuBudgetMs: 14, // GPU ms per frame above which the scale drops (60 fps with headroom for the CPU side)
 };
 let renderer;
 try {
@@ -66,6 +73,8 @@ try {
 }
 renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
+const dynres = createDynamicResolution(renderer, quality);
+game.dynres = dynres;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -341,9 +350,11 @@ function frame(timestamp) {
   for (const fn of ctx._updates) fn(dt, ctx);
   ctx.hud?.update?.(dt, ctx);
   adaptNearPlane();
-  renderer.render(scene, camera);
+  dynres.render(scene, camera, dt);
   game.frames = (game.frames || 0) + 1;
 }
+
+events.on?.('quality', () => dynres.apply()); // the HUD menu sets quality.pixelRatio (and the renderer's) directly
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -398,6 +409,70 @@ Object.assign(game, {
   renderOnce() { renderer.render(scene, camera); },
 });
 if (opts.debug) console.info('[main] ready', JSON.stringify(game.timings), ctx.collision.stats());
+
+// ------------------------------------------------------------------ dynamic resolution (perf)
+// Budget: 60 fps. With EXT_disjoint_timer_query_webgl2 the decision uses the GPU time of the frame (so a
+// CPU-bound frame doesn't blur the picture for nothing): down when the GPU EMA > quality.gpuBudgetMs (14)
+// for 1 s, up when < 65 % of it for 3 s. Without it, the rAF interval: down when > 20 ms for 1 s; a cautious up-probe every 8 s
+// (back-off doubles when the probe makes it slow again). Resizing the drawing buffer is the only cost,
+// at most twice a second. game.dynres.enabled = false freezes it at 1 (benchmarks).
+function createDynamicResolution(renderer, quality) {
+  const gl = renderer.getContext();
+  const ext = quality.dynamicResolution ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+  const queries = [];             // in flight, oldest first
+  let ema = 0, slowT = 0, fastT = 0, probeWait = 8, sinceChange = 0, applied = -1;
+  const INTERVAL_HIGH = 20;
+  const api = {
+    enabled: quality.dynamicResolution,
+    gpuMs: null,
+    apply() {
+      const pr = quality.pixelRatio * (api.enabled ? quality.renderScale : 1);
+      if (pr === applied) return;
+      applied = pr;
+      renderer.setPixelRatio(pr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    },
+    set(scale) {
+      quality.renderScale = Math.max(quality.minScale, Math.min(1, Math.round(scale * 20) / 20));
+      sinceChange = 0; slowT = fastT = 0;
+      api.apply();
+    },
+    render(scene, camera, dt) {
+      if (!api.enabled) {
+        if (quality.renderScale !== 1) api.set(1);
+        renderer.render(scene, camera);
+        return;
+      }
+      let q = null;
+      if (ext && queries.length < 4) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
+      renderer.render(scene, camera);
+      if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); queries.push(q); }
+      let sample = null;
+      if (ext) {
+        while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+          const qq = queries.shift();
+          if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) sample = gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6;
+          gl.deleteQuery(qq);
+        }
+        if (sample !== null) api.gpuMs = sample;
+      } else if (dt > 0) sample = dt * 1000;
+      sinceChange += dt;
+      if (sample === null || ctx.state === 'loading') return;
+      ema = ema ? ema + (sample - ema) * 0.1 : sample;
+      const high = ext ? quality.gpuBudgetMs : INTERVAL_HIGH;
+      slowT = ema > high ? slowT + dt : 0;
+      fastT = (ext ? ema < quality.gpuBudgetMs * 0.65 : ema < 1000 / 60 * 1.05) ? fastT + dt : 0;
+      if (sinceChange < 0.5) return;
+      if (slowT > 1 && quality.renderScale > quality.minScale) {
+        if (!ext && sinceChange < 2) probeWait = Math.min(64, probeWait * 2); // the last up-probe was too much
+        api.set(quality.renderScale - 0.05);
+      } else if (quality.renderScale < 1 && fastT > (ext ? 3 : probeWait)) {
+        api.set(quality.renderScale + 0.05);
+      }
+    },
+  };
+  return api;
+}
 
 // ------------------------------------------------------------------ fallbacks
 function addDebugTerrain() {

@@ -1,0 +1,10 @@
+{"steps":[
+ {"eval":"(()=>{const g=window.__game.ctx;const out=[];const A=[-246,-772],B=[-179,-672];const L=Math.hypot(67,100),ux=67/L,uz=100/L;for(let d=-45;d<=L+45;d+=3){const x=A[0]+ux*d,z=A[1]+uz*d;const row=[Math.round(d)];for(const off of [-5,0,5]){const px=x-uz*off,pz=z+ux*off;const r=g.collision.groundAt(px,pz,493.2,{});row.push(+r.y.toFixed(2)+(r.kind==='deck'?'D':''));}row.push('h='+g.heightfield.getHeight(x,z).toFixed(1));out.push(row.join(' '));}return out;})()"},
+ {"cam":[-222,540,-724,-224,492,-740],"name":"gp-11-top-mid"},
+ {"cam":[-262,505,-805,-250,491,-780],"name":"gp-12-nw-join"},
+ {"cam":[-150,500,-690,-185,490,-690],"name":"gp-13-se-join-low"},
+ {"cam":[-168,488,-712,-215,485,-728],"name":"gp-14-hole-east-face"},
+ {"cam":[-262,488,-720,-215,485,-728],"name":"gp-15-hole-west-face"},
+ {"tp":[-176,-700,-1.15],"after":2000},{"ride":[[-189,-693]],"max":8,"tol":2},{"shot":"gp-16-under-arch"},
+ {"tp":[-182,-676,2.51],"after":2500},{"ride":[[-167,-657],[-145,-627],[-128,-606]],"max":20,"shot":"gp-17-se","every":6}
+]}

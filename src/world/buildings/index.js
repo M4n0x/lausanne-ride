@@ -1,12 +1,13 @@
 // Buildings layer — swissBUILDINGS3D 3.0 (LOD2) merged per 250 m chunk.
 // Data: public/data/buildings/buildings.bin.gz (pipeline/buildings/, see README there):
 //   meshopt-compressed, u16-quantized positions + u8 sRGB colour/info per vertex, one mesh per chunk,
-//   all sharing ONE material (≈ 1 draw call per chunk). Flat shading from screen-space derivatives,
+//   all sharing ONE material; merged at runtime into 2×2-chunk groups (see GROUP). Flat shading from screen-space derivatives,
 //   so no normals are stored and back faces (roof overhangs seen from below) still light correctly.
 // Per-vertex info byte = kind << 6 | seed:  kind 0 roof, 1 wall with windows, 2 plain wall, 3 sandstone
 // (cathedral, Château Saint-Maire, other historic stone — no modern windows, masonry courses instead).
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadMaybeGz } from './load.js';
+import { SHADOW_LAYER } from '../sky/math.js';
 
 const FILE = 'buildings/buildings.bin.gz';
 
@@ -115,6 +116,84 @@ totalEmissiveRadiance += bAlbedo * 0.07 * smoothstep(0.2, 0.9, -bN.y);`);
   return mat;
 }
 
+// ------------------------------------------------------------------ render cost (perf)
+// Chunks are merged into GROUP × GROUP super-chunks (100 → ~30 draw calls, same for the shadow pass).
+// Positions stay u16 (re-quantised to the group origin; a chunk that doesn't fit keeps its own mesh).
+// Each group has three index buffers over the same vertex buffers:
+//   full    every triangle (near)
+//   far     triangles ≥ FAR_AREA m² (beyond FAR_DIST the dropped ones are < 1 px at 1080p)
+//   shadow  triangles ≥ SHADOW_AREA m² (SHADOW_FAR_AREA for far groups) — the shadow-only proxy used while the sun's shadow box is the
+//           big aerial one (half-size > PROXY_MIN_HALF, texel ≥ 0.7 m). Proxies live on SHADOW_LAYER: the main camera never draws them.
+const GROUP = 2;
+const FAR_DIST = 900;
+const FAR_AREA = 1.0;
+const SHADOW_AREA = 2.0;
+const SHADOW_FAR_AREA = 16.0; // proxies of groups beyond SHADOW_FAR_DIST (shadow detail < 2 px there)
+const SHADOW_FAR_DIST = 1600;
+const PROXY_MIN_HALF = 700; // m, sun shadow box half-size from which the proxies replace the casters
+const HYST = 1.08;
+
+function triAreas(pos, idx, scale) {
+  const n = idx.length / 3, out = new Float32Array(n), s2 = scale * scale;
+  for (let t = 0; t < n; t++) {
+    const a = idx[3 * t] * 4, b = idx[3 * t + 1] * 4, c = idx[3 * t + 2] * 4;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    out[t] = 0.5 * Math.sqrt(x * x + y * y + z * z) * s2;
+  }
+  return out;
+}
+
+function subsetIndex(idx, areas, minArea) {
+  let n = 0;
+  for (let t = 0; t < areas.length; t++) if (areas[t] >= minArea) n++;
+  const out = new (idx.constructor)(n * 3);
+  let k = 0;
+  for (let t = 0; t < areas.length; t++) {
+    if (areas[t] < minArea) continue;
+    out[k++] = idx[3 * t]; out[k++] = idx[3 * t + 1]; out[k++] = idx[3 * t + 2];
+  }
+  return out;
+}
+
+/** Merge decoded chunks [{c, pos, col, idx}] that share a scale into one set of buffers at `origin`. */
+function mergeChunks(parts, origin, scale) {
+  let verts = 0, tris = 0;
+  for (const p of parts) { verts += p.c.verts; tris += p.c.tris; }
+  const pos = new Uint16Array(verts * 4), col = new Uint8Array(verts * 4);
+  const idx = verts > 65535 ? new Uint32Array(tris * 3) : new Uint16Array(tris * 3);
+  let v0 = 0, i0 = 0;
+  const ranges = [];
+  for (const p of parts) {
+    ranges.push([i0, p.idx.length]);
+    const o = p.c.origin;
+    const dx = Math.round((o[0] - origin[0]) / scale), dy = Math.round((o[1] - origin[1]) / scale), dz = Math.round((o[2] - origin[2]) / scale);
+    for (let v = 0; v < p.c.verts; v++) {
+      const s = v * 4, d = (v0 + v) * 4;
+      pos[d] = p.pos[s] + dx; pos[d + 1] = p.pos[s + 1] + dy; pos[d + 2] = p.pos[s + 2] + dz; pos[d + 3] = p.pos[s + 3];
+    }
+    col.set(p.col, v0 * 4);
+    for (let k = 0; k < p.idx.length; k++) idx[i0 + k] = p.idx[k] + v0;
+    v0 += p.c.verts; i0 += p.idx.length;
+  }
+  return { pos, col, idx, ranges };
+}
+
+/** Does chunk part p fit in u16 when re-quantised to `origin`? */
+function fits(p, origin, scale) {
+  const o = p.c.origin;
+  if (p.c.scale !== scale) return false;
+  for (let a = 0; a < 3; a++) {
+    const d = (o[a] - origin[a]) / scale;
+    if (Math.abs(d - Math.round(d)) > 1e-6 || d < 0) return false;
+    let max = 0;
+    for (let v = a; v < p.pos.length; v += 4) if (p.pos[v] > max) max = p.pos[v];
+    if (max + Math.round(d) > 65535) return false;
+  }
+  return true;
+}
+
 export default {
   name: 'buildings',
   async load(ctx) {
@@ -131,6 +210,16 @@ export default {
     const shadows = !!ctx.quality?.shadows;
     let tris = 0;
     let lastYield = performance.now();
+    const yieldMaybe = async (f) => {
+      if (performance.now() - lastYield > 30) {
+        ctx.progress('layer:buildings', f, 'Bâtiments');
+        await new Promise((r) => setTimeout(r, 0));
+        lastYield = performance.now();
+      }
+    };
+
+    // ---- decode every chunk, bucket into groups
+    const buckets = new Map();
     for (let i = 0; i < header.chunks.length; i++) {
       const c = header.chunks[i];
       const src = (r) => bytes.subarray(blobOffset + r[0], blobOffset + r[0] + r[1]);
@@ -140,46 +229,153 @@ export default {
       MeshoptDecoder.decodeVertexBuffer(col, c.verts, 4, src(c.col));
       const idx = c.indexSize === 2 ? new Uint16Array(c.tris * 3) : new Uint32Array(c.tris * 3);
       MeshoptDecoder.decodeIndexBuffer(new Uint8Array(idx.buffer), c.tris * 3, c.indexSize, src(c.idx));
+      const key = `${Math.floor(c.cx / GROUP)},${Math.floor(c.cz / GROUP)}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push({ c, pos, col, idx });
+      tris += c.tris;
+      await yieldMaybe(0.1 + 0.4 * (i / header.chunks.length));
+    }
 
-      const geom = new THREE.BufferGeometry();
-      const ib = new THREE.InterleavedBuffer(pos, 4);
-      geom.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0, false));
-      geom.setAttribute('aU', new THREE.InterleavedBufferAttribute(ib, 1, 3, false));
-      geom.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true));
-      geom.setIndex(new THREE.BufferAttribute(idx, 1));
-      geom.computeBoundingBox();
-      geom.computeBoundingSphere();
-      const mesh = new THREE.Mesh(geom, material);
-      mesh.name = `buildings:${c.cx},${c.cz}`;
-      mesh.position.set(c.origin[0], c.origin[1], c.origin[2]);
-      mesh.scale.setScalar(c.scale);
-      mesh.castShadow = shadows;
+    // ---- merge each bucket (chunks that don't fit the shared u16 frame get their own group)
+    const sets = [];
+    for (const parts of buckets.values()) {
+      const scale = parts[0].c.scale;
+      const origin = [0, 1, 2].map((a) => Math.min(...parts.filter((p) => p.c.scale === scale).map((p) => p.c.origin[a])));
+      const ok = parts.filter((p) => fits(p, origin, scale));
+      if (ok.length) sets.push({ parts: ok, origin, scale });
+      for (const p of parts) if (!ok.includes(p)) sets.push({ parts: [p], origin: p.c.origin, scale: p.c.scale });
+    }
+
+    const groups = [];
+    for (let g = 0; g < sets.length; g++) {
+      const { parts, origin, scale } = sets[g];
+      const m = parts.length === 1 ? { ...parts[0], ranges: [[0, parts[0].idx.length]] } : mergeChunks(parts, origin, scale);
+      const areas = triAreas(m.pos, m.idx, scale);
+      const ib = new THREE.InterleavedBuffer(m.pos, 4);
+      const pAttr = new THREE.InterleavedBufferAttribute(ib, 3, 0, false);
+      const uAttr = new THREE.InterleavedBufferAttribute(ib, 1, 3, false);
+      const cAttr = new THREE.BufferAttribute(m.col, 4, true);
+      const make = (index) => {
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', pAttr);
+        geom.setAttribute('aU', uAttr);
+        geom.setAttribute('aCol', cAttr);
+        geom.setIndex(index.isBufferAttribute ? index : new THREE.BufferAttribute(index, 1));
+        return geom;
+      };
+      const full = make(m.idx);
+      full.computeBoundingBox();
+      full.computeBoundingSphere();
+      const far = make(subsetIndex(m.idx, areas, FAR_AREA));
+      const shadow = make(subsetIndex(m.idx, areas, SHADOW_AREA));
+      const shadowFar = make(subsetIndex(m.idx, areas, SHADOW_FAR_AREA));
+      for (const gg of [far, shadow, shadowFar]) { gg.boundingBox = full.boundingBox; gg.boundingSphere = full.boundingSphere; }
+
+      const label = parts.map((p) => `${p.c.cx},${p.c.cz}`).join(' ');
+      const mesh = new THREE.Mesh(full, material);
+      mesh.name = `buildings:${label}`;
+      mesh.position.set(origin[0], origin[1], origin[2]);
+      mesh.scale.setScalar(scale);
       mesh.receiveShadow = shadows;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
-      mesh.userData.chunk = [c.cx, c.cz];
+      mesh.userData.chunks = parts.map((p) => [p.c.cx, p.c.cz]);
       root.add(mesh);
-      tris += c.tris;
-      if (performance.now() - lastYield > 30) {
-        ctx.progress('layer:buildings', 0.1 + 0.85 * (i / header.chunks.length), 'Bâtiments');
-        await new Promise((r) => setTimeout(r, 0));
-        lastYield = performance.now();
+
+      // Riding (small shadow box): per-chunk full-detail casters — draw ranges of the group's own
+      // index buffer (no extra memory), culled per 250 m chunk against the shadow frustum.
+      const casters = [];
+      if (shadows) {
+        for (let k = 0; k < parts.length; k++) {
+          const [start, count] = m.ranges[k];
+          const cg = make(full.index);
+          cg.setDrawRange(start, count);
+          const box = new THREE.Box3();
+          const v = new THREE.Vector3();
+          for (let i = start; i < start + count; i++) {
+            const vi = m.idx[i] * 4;
+            box.expandByPoint(v.set(m.pos[vi], m.pos[vi + 1], m.pos[vi + 2]));
+          }
+          cg.boundingBox = box;
+          cg.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+          const cm = new THREE.Mesh(cg, material);
+          cm.name = `buildings-caster:${parts[k].c.cx},${parts[k].c.cz}`;
+          cm.layers.set(SHADOW_LAYER);
+          cm.castShadow = true;
+          cm.receiveShadow = false;
+          cm.visible = false;
+          cm.matrixAutoUpdate = false;
+          cm.matrix.copy(mesh.matrix);
+          root.add(cm);
+          casters.push(cm);
+        }
       }
+
+      let proxy = null;
+      if (shadows) {
+        proxy = new THREE.Mesh(shadow, material);
+        proxy.name = `buildings-shadow:${label}`;
+        proxy.layers.set(SHADOW_LAYER);
+        proxy.castShadow = true;
+        proxy.receiveShadow = false;
+        proxy.visible = false;
+        proxy.matrixAutoUpdate = false;
+        proxy.matrix.copy(mesh.matrix);
+        root.add(proxy);
+      }
+      // world AABB for the LOD distance
+      const box = full.boundingBox.clone().applyMatrix4(mesh.matrix);
+      mesh.castShadow = false; // shadows come from the casters / proxy (SHADOW_LAYER)
+      // casters further than ~150 m outside the view can't throw a shadow into it (≤ 60 m tall, sun at 30°)
+      const reach = box.clone().expandByScalar(150);
+      groups.push({ mesh, proxy, casters, full, far, shadow, shadowFar, box, reach, isFar: false, isShadowFar: false });
+      await yieldMaybe(0.5 + 0.45 * (g / sets.length));
     }
     scene.add(root);
+    root.updateMatrixWorld(true);
+
+    let aerialShadows = null;
+    const camPos = new THREE.Vector3();
+    const frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
+    function update(dt, c = ctx) {
+      const cp = c.camera.getWorldPosition(camPos);
+      pv.multiplyMatrices(c.camera.projectionMatrix, c.camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(pv, c.camera.coordinateSystem, c.camera.reversedDepth);
+      for (const g of groups) {
+        const d = g.box.distanceToPoint(cp);
+        const isFar = d > FAR_DIST * (g.isFar ? 1 / HYST : HYST);
+        if (isFar !== g.isFar) { g.isFar = isFar; g.mesh.geometry = isFar ? g.far : g.full; }
+        const shFar = d > SHADOW_FAR_DIST * (g.isShadowFar ? 1 / HYST : HYST);
+        if (g.proxy && shFar !== g.isShadowFar) { g.isShadowFar = shFar; g.proxy.geometry = shFar ? g.shadowFar : g.shadow; }
+      }
+      // big shadow box (texel ≥ 0.7 m): the simplified proxies cast; smaller boxes (riding, low flyover):
+      // the full-detail per-chunk casters (a dropped small triangle would leak light into the shadow)
+      const half = c.sun?.shadow?.camera?.right ?? 0;
+      const aerial = shadows && half > PROXY_MIN_HALF;
+      if (aerial !== aerialShadows) {
+        aerialShadows = aerial;
+        for (const g of groups) for (const cm of g.casters) cm.visible = shadows && !aerial;
+      }
+      for (const g of groups) if (g.proxy) g.proxy.visible = aerial && frustum.intersectsBox(g.reach);
+    }
+    update(0, ctx);
+
     const stats = {
-      chunks: header.chunks.length, triangles: tris, bytes: buf.byteLength,
+      chunks: header.chunks.length, groups: groups.length, triangles: tris, bytes: buf.byteLength,
       fetchMs: Math.round(tLoad - t0), buildMs: Math.round(performance.now() - tLoad),
+      farTriangles: groups.reduce((s, g) => s + g.far.index.count / 3, 0),
+      shadowTriangles: groups.reduce((s, g) => s + g.shadow.index.count / 3, 0),
     };
     ctx.progress('layer:buildings', 1, 'Bâtiments');
     return {
       object: root,
       material,
       stats,
-      update() {},
+      groups,
+      update,
       dispose() {
         scene.remove(root);
-        root.traverse((o) => o.geometry?.dispose());
+        for (const g of groups) { g.full.dispose(); g.far.dispose(); g.shadow.dispose(); g.shadowFar.dispose(); for (const cm of g.casters) cm.geometry.dispose(); }
         material.dispose();
       },
     };

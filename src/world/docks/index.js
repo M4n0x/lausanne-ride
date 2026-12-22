@@ -5,7 +5,7 @@
 // Events: 'dock:enter' / 'dock:leave' {dock}, 'dock:checkin' {dock, visited, total}, 'toast' {text, ms}.
 // Key E (in range, riding) = check in; visited docks persist in localStorage ('camonte:docks:visited').
 //
-// Rendering: 4 draw calls — instanced docking posts, parked bikes, terminal totems (one shared
+// Rendering: ≤ 5 draw calls — instanced docking posts, parked bikes (full near, low-poly far), terminal totems (one shared
 // vertex-coloured material with a small canvas atlas for the totem panel) and billboard markers.
 // Posts/bikes/totems are only drawn for docks within DRAW_DIST of the camera (instance ranges are
 // repacked a few times per second); markers are visible from far away.
@@ -16,6 +16,7 @@ import { DOCKS_FILE } from './colliders.js';
 
 const RED = 0xe3262f, WHITE = 0xf4f2ee, DARK = 0x26282b, GREY = 0x8d9196, TYRE = 0x1c1c1e;
 const DRAW_DIST = 650;
+const BIKE_NEAR = 120; // m: full bikes nearer, low-poly bikes (≈ 1/4 of the triangles) up to DRAW_DIST
 const STORE_KEY = 'camonte:docks:visited';
 
 // ------------------------------------------------------------------ canvas art
@@ -104,7 +105,9 @@ function paint(geo, color, uvMode = 'white') {
 }
 
 const _up = new THREE.Vector3(0, 1, 0);
+let lowPoly = false; // bikeGeometry(true): fewer segments, no small parts
 function tube(a, b, r, color, seg = 5) {
+  if (lowPoly) seg = 3;
   const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
   const len = va.distanceTo(vb);
   const g = new THREE.CylinderGeometry(r, r, len, seg, 1, true);
@@ -119,6 +122,11 @@ function box(w, h, d, x, y, z, color) {
   return paint(g, color);
 }
 function wheel(x, y, z) {
+  if (lowPoly) {
+    const t = new THREE.TorusGeometry(0.31, 0.035, 3, 10);
+    t.translate(x, y, z);
+    return [paint(t, TYRE)];
+  }
   const tyre = new THREE.TorusGeometry(0.31, 0.03, 4, 16);
   tyre.translate(x, y, z);
   const rim = new THREE.TorusGeometry(0.27, 0.012, 3, 16);
@@ -128,7 +136,7 @@ function wheel(x, y, z) {
   return [paint(tyre, TYRE), paint(rim, GREY), paint(hub, GREY)];
 }
 function fender(x, y, a0, arc) {
-  const g = new THREE.TorusGeometry(0.35, 0.035, 3, 8, arc);
+  const g = new THREE.TorusGeometry(0.35, 0.035, 3, lowPoly ? 4 : 8, arc);
   g.rotateZ(a0);
   g.scale(1, 1, 1.6);
   g.translate(x, y, 0);
@@ -136,7 +144,11 @@ function fender(x, y, a0, arc) {
 }
 
 /** Parked city bike: step-through frame, front basket. Local frame: +X from the post outwards, y up. */
-function bikeGeometry() {
+function bikeGeometry(low = false) {
+  lowPoly = low;
+  try { return bikeParts(); } finally { lowPoly = false; }
+}
+function bikeParts() {
   const F = [0.38, 0.33, 0], R = [1.42, 0.33, 0];
   const HT = [0.56, 0.98, 0], HB = [0.52, 0.74, 0], BB = [0.98, 0.3, 0], ST = [1.12, 0.86, 0];
   const parts = [
@@ -153,8 +165,10 @@ function bikeGeometry() {
     box(0.26, 0.06, 0.15, 1.16, 1.0, 0, DARK), // saddle
     tube(HT, [0.6, 1.1, 0], 0.016, GREY), // stem
     tube([0.66, 1.1, -0.29], [0.62, 1.1, 0.29], 0.013, DARK), // bar
-    box(0.06, 0.04, 0.1, 0.66, 1.1, 0.27, DARK), box(0.06, 0.04, 0.1, 0.66, 1.1, -0.27, DARK), // grips
-    box(0.22, 0.06, 0.04, 0.98, 0.3, 0.09, GREY), // chain guard (crank)
+    ...(lowPoly ? [] : [
+      box(0.06, 0.04, 0.1, 0.66, 1.1, 0.27, DARK), box(0.06, 0.04, 0.1, 0.66, 1.1, -0.27, DARK), // grips
+      box(0.22, 0.06, 0.04, 0.98, 0.3, 0.09, GREY), // chain guard (crank)
+    ]),
     tube([1.0, 0.75, 0], [1.42, 0.68, 0], 0.012, GREY), // rear rack rail
     box(0.38, 0.025, 0.2, 1.38, 0.7, 0, DARK), // rack plate
     // front basket: red frame, white wire panels
@@ -264,6 +278,7 @@ export default {
     };
     const postMesh = mk(postGeometry(), nPosts, 'posts');
     const bikeMesh = mk(bikeGeometry(), nBikes, 'bikes');
+    const bikeLoMesh = mk(bikeGeometry(true), nBikes, 'bikes-far');
     const termMesh = mk(terminalGeometry(), docks.length, 'terminals');
 
     // --- markers (billboards)
@@ -312,15 +327,20 @@ export default {
     const tmpM = new THREE.Matrix4(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
     let repackT = 0;
     const repack = () => {
-      let ip = 0, ib = 0, it = 0;
+      let ip = 0, ib = 0, il = 0, it = 0;
       for (const d of perDock) {
-        if (Math.hypot(d.dock.x - camPos.x, d.dock.z - camPos.z, d.y - camPos.y) > DRAW_DIST) continue;
+        const dist = Math.hypot(d.dock.x - camPos.x, d.dock.z - camPos.z, d.y - camPos.y);
+        if (dist > DRAW_DIST) continue;
         for (const mm of d.posts) postMesh.setMatrixAt(ip++, mm);
-        for (const mm of d.bikes) bikeMesh.setMatrixAt(ib++, mm);
+        if (dist < BIKE_NEAR) for (const mm of d.bikes) bikeMesh.setMatrixAt(ib++, mm);
+        else for (const mm of d.bikes) bikeLoMesh.setMatrixAt(il++, mm);
         termMesh.setMatrixAt(it++, d.terminal);
       }
-      postMesh.count = ip; bikeMesh.count = ib; termMesh.count = it;
-      postMesh.instanceMatrix.needsUpdate = bikeMesh.instanceMatrix.needsUpdate = termMesh.instanceMatrix.needsUpdate = true;
+      postMesh.count = ip; bikeMesh.count = ib; bikeLoMesh.count = il; termMesh.count = it;
+      for (const o of [postMesh, bikeMesh, bikeLoMesh, termMesh]) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; }
+      // aerial shadow box (texel ≥ 0.2 m): bikes/posts shadows are sub-texel, skip them in the shadow pass
+      const sh = !!ctx.quality?.shadows && (ctx.state === 'ride' || ctx.state === 'paused');
+      postMesh.castShadow = bikeMesh.castShadow = bikeLoMesh.castShadow = sh;
     };
     ctx.camera.getWorldPosition(camPos);
     repack();
@@ -372,7 +392,7 @@ export default {
       dispose() {
         window.removeEventListener('keydown', onKey);
         ctx.scene.remove(root);
-        for (const o of [postMesh, bikeMesh, termMesh, markers]) { o.geometry.dispose(); o.dispose?.(); }
+        for (const o of [postMesh, bikeMesh, bikeLoMesh, termMesh, markers]) { o.geometry.dispose(); o.dispose?.(); }
         mat.dispose(); markerMat.dispose(); atlas.dispose(); markerTex.dispose();
       },
     };

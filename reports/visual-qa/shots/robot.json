@@ -1,0 +1,126 @@
+{
+ "size": "1920x1080",
+ "results": [
+  {
+   "name": "t15",
+   "file": "reports/visual-qa/shots/robot-t15.png",
+   "fps": 60.2,
+   "calls": 76,
+   "tris": 876234,
+   "state": "ride",
+   "player": [
+    -353,
+    374,
+    783.2,
+    -2.13,
+    2.9
+   ],
+   "cam": [
+    -350,
+    376,
+    779
+   ]
+  },
+  {
+   "name": "t30",
+   "file": "reports/visual-qa/shots/robot-t30.png",
+   "fps": 60,
+   "calls": 133,
+   "tris": 1908156,
+   "state": "ride",
+   "player": [
+    -378.1,
+    377.5,
+    712.3,
+    -0.24,
+    7.1
+   ],
+   "cam": [
+    -376,
+    379,
+    719
+   ]
+  },
+  {
+   "name": "t45",
+   "file": "reports/visual-qa/shots/robot-t45.png",
+   "fps": 60.1,
+   "calls": 84,
+   "tris": 1031788,
+   "state": "ride",
+   "player": [
+    -443.2,
+    381.4,
+    673.2,
+    -1.64,
+    7.6
+   ],
+   "cam": [
+    -437,
+    383,
+    672
+   ]
+  },
+  {
+   "name": "t60",
+   "file": "reports/visual-qa/shots/robot-t60.png",
+   "fps": 60.4,
+   "calls": 93,
+   "tris": 1166076,
+   "state": "ride",
+   "player": [
+    -555.9,
+    384.7,
+    656,
+    -1.29,
+    7.4
+   ],
+   "cam": [
+    -549,
+    387,
+    658
+   ]
+  },
+  {
+   "name": "t75",
+   "file": "reports/visual-qa/shots/robot-t75.png",
+   "fps": 60.2,
+   "calls": 76,
+   "tris": 924798,
+   "state": "ride",
+   "player": [
+    -648.1,
+    383.6,
+    633.4,
+    -2.62,
+    8.1
+   ],
+   "cam": [
+    -645,
+    386,
+    627
+   ]
+  },
+  {
+   "name": "t90",
+   "file": "reports/visual-qa/shots/robot-t90.png",
+   "fps": 60.4,
+   "calls": 139,
+   "tris": 2066008,
+   "state": "ride",
+   "player": [
+    -643.2,
+    384.6,
+    624.8,
+    0.52,
+    6.4
+   ],
+   "cam": [
+    -646,
+    386,
+    630
+   ]
+  }
+ ],
+ "log": []
+}

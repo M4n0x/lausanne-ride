@@ -1,0 +1,124 @@
+{
+ "query": "?skipIntro&spawn=30,-945,2.4",
+ "log": [
+  {
+   "name": "c13-west-front",
+   "p": [
+    30,
+    519.7,
+    -945,
+    2.4,
+    0
+   ],
+   "calls": 203,
+   "tris": 1832767,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "c14-south-side",
+   "p": [
+    30,
+    519.7,
+    -945,
+    2.4,
+    0
+   ],
+   "calls": 96,
+   "tris": 1366950,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "c15-east-apse",
+   "p": [
+    30,
+    519.7,
+    -945,
+    2.4,
+    0
+   ],
+   "calls": 133,
+   "tris": 1619212,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "c16-north-side",
+   "p": [
+    30,
+    519.7,
+    -945,
+    2.4,
+    0
+   ],
+   "calls": 229,
+   "tris": 1942853,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "c17-ride-west-porch",
+   "p": [
+    64.6,
+    525.7,
+    -938.2,
+    2.98,
+    6.9
+   ],
+   "calls": 244,
+   "tris": 2047723,
+   "hud": "Place de la Cathédrale | S  171° | DOCKS | 0/21 | LANDMARKS | 1/18 | 25 | km/h | ALTITUDE | 526 m | GRADE | −1 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Cathédrale de "
+  },
+  {
+   "name": "c18-ride-after-turn",
+   "p": [
+    64.6,
+    525.7,
+    -923.5,
+    -2.24,
+    4.7
+   ],
+   "calls": 209,
+   "tris": 1895651,
+   "hud": "Place de la Cathédrale | SW  232° | DOCKS | 0/21 | LANDMARKS | 1/18 | 17 | km/h | ALTITUDE | 526 m | GRADE | −4 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Cathédrale de"
+  },
+  {
+   "name": "c19-terrace-edge",
+   "p": [
+    51,
+    522,
+    -889.8,
+    -1.78,
+    3.9
+   ],
+   "calls": 170,
+   "tris": 1797943,
+   "hud": "Off the street | W  258° | DOCKS | 0/21 | LANDMARKS | 1/18 | 14 | km/h | ALTITUDE | 522 m | GRADE | −57 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Cathédrale de Lausann"
+  },
+  {
+   "name": "c20-terrace-edge-fp",
+   "p": [
+    48.1,
+    519.4,
+    -889.8,
+    -1.32,
+    2.1
+   ],
+   "calls": 133,
+   "tris": 1660990,
+   "hud": "Off the street | W  280° | DOCKS | 0/21 | LANDMARKS | 1/18 | 8 | km/h | ALTITUDE | 519 m | GRADE | −16 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at | H | Help | M | Map | Esc | Menu | Space | Skip intro | Caméra : première personne | LANDMARK | 1 "
+  },
+  {
+   "name": "c21-terrace-push",
+   "p": [
+    45.9,
+    519.4,
+    -891.4,
+    -0.47,
+    0
+   ],
+   "calls": 99,
+   "tris": 1444273,
+   "hud": "Off the street | NW  333° | DOCKS | 0/21 | LANDMARKS | 1/18 | 0 | km/h | ALTITUDE | 519 m | GRADE | +58 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Cathédrale de Lausann"
+  }
+ ],
+ "errs": [],
+ "cons": []
+}

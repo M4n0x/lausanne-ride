@@ -45,6 +45,9 @@ export function snapToTexels(p, basis, texel) {
   };
 }
 
+/** three.js layer for shadow-only proxy meshes (enabled on the sun's shadow camera, never on the main camera). */
+export const SHADOW_LAYER = 5;
+
 export const RIDE_HALF = 80; // ±80 m → 160 m shadow frustum around the rider
 export const MAX_HALF = 1700; // whole city from the air
 const STEPS = 1.18; // extent quantisation ratio (avoid re-projecting every frame while flying)

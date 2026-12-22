@@ -2,7 +2,14 @@
 // Golden-hour light over Lake Geneva: analytic sky dome (baked once into a cube map → scene.background),
 // PMREM environment, warm sun (DirectionalLight, ctx.sun) with a texel-snapped shadow box that follows
 // ctx.focus, cool hemisphere fill and exponential haze whose colour matches the sky's horizon on screen.
-import { sunDirection, lightBasis, snapToTexels, shadowHalfExtent, displayColor, RIDE_HALF } from './math.js';
+import { sunDirection, lightBasis, snapToTexels, shadowHalfExtent, displayColor, RIDE_HALF, SHADOW_LAYER } from './math.js';
+
+// Shadow-pass cost (perf): with the big aerial shadow box (flyover / debug cams) the shadow map is only
+// re-rendered when the box has moved and at most every AERIAL_EVERY frames (the light is moved only on
+// those frames, so the map and its matrix always agree), plus every AERIAL_REFRESH frames for moving
+// casters. Riding: every frame, as before.
+const AERIAL_EVERY = 3;
+const AERIAL_REFRESH = 30;
 
 // ------------------------------------------------------------------ look (tweak here)
 export const SKY = {
@@ -139,6 +146,9 @@ export default {
       renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft was removed in r18x (falls back with a warning)
       sun.shadow.mapSize.set(SKY.shadowMap, SKY.shadowMap);
       sun.shadow.radius = 2;
+      // shadow-only proxies (e.g. simplified buildings) live on SHADOW_LAYER; the main camera never sees them
+      sun.shadow.camera.layers.enable(0);
+      sun.shadow.camera.layers.enable(SHADOW_LAYER);
     }
 
     const basis = lightBasis(d);
@@ -146,6 +156,8 @@ export default {
     const cam = ctx.camera;
     let lastHalf = -1;
     const center = { x: 0, y: 0, z: 0 };
+    const placed = { x: NaN, y: NaN, z: NaN, half: -1 };
+    let sinceShadow = 0;
 
     function placeSun() {
       // Shadow box centre: the focus, pushed ahead of the camera while riding so most of the box
@@ -167,6 +179,20 @@ export default {
       }
       const texel = (2 * half) / SKY.shadowMap;
       const c = inst.snap ? snapToTexels(center, basis, texel) : center;
+      if (shadowsOn) {
+        const sm = renderer.shadowMap;
+        sinceShadow++;
+        if (half > RIDE_HALF && inst.throttle) {
+          const moved = c.x !== placed.x || c.y !== placed.y || c.z !== placed.z || half !== placed.half;
+          sm.autoUpdate = false;
+          if (!((moved && sinceShadow >= AERIAL_EVERY) || sinceShadow >= AERIAL_REFRESH || placed.half < 0)) return;
+          sm.needsUpdate = true;
+        } else {
+          sm.autoUpdate = true;
+        }
+        sinceShadow = 0;
+        placed.x = c.x; placed.y = c.y; placed.z = c.z; placed.half = half;
+      }
       const dist = Math.max(400, half * 1.3); // far enough up-sun to catch tall casters
       sun.target.position.set(c.x, c.y, c.z);
       sun.position.set(c.x + d.x * dist, c.y + d.y * dist, c.z + d.z * dist);
@@ -188,6 +214,7 @@ export default {
       sun, hemi, sunDir,
       fogColor,
       snap: true, // texel snapping of the shadow box (debug toggle for the shimmer test)
+      throttle: true, // aerial shadow-map updates every few frames only (perf; debug toggle)
       update() { placeSun(); },
       dispose() {
         scene.remove(root);

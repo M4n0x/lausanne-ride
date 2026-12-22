@@ -41,12 +41,12 @@
     [
      -179.8,
      -672.2,
-     492.28,
+     492.36,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 11.46,
-   "midClearance": 11.46,
+   "maxClearance": 11.51,
+   "midClearance": 11.49,
    "clampedNodes": 0,
    "lift": false
   },
@@ -67,18 +67,18 @@
     [
      -819.9,
      -800,
-     487.2,
+     487.23,
      "terrain"
     ],
     [
      -721.4,
      -999.1,
-     489.73,
+     489.78,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 13.84,
-   "midClearance": 13.78,
+   "maxClearance": 13.89,
+   "midClearance": 13.83,
    "clampedNodes": 0,
    "lift": false
   },
@@ -98,18 +98,18 @@
     [
      -1199.8,
      -556.1,
-     452.55,
+     452.48,
      "street (cliff at end node)"
     ],
     [
      -1158.7,
      -573.6,
-     455.79,
+     455.73,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 9.47,
-   "midClearance": 9.04,
+   "maxClearance": 9.41,
+   "midClearance": 8.98,
    "clampedNodes": 0,
    "lift": false
   },
@@ -129,18 +129,18 @@
     [
      156.1,
      50.6,
-     452.13,
+     451.69,
      "street (cliff at end node)"
     ],
     [
      140.7,
      89.6,
-     449.67,
+     449.75,
      "terrain"
     ]
    ],
-   "maxClearance": 6.83,
-   "midClearance": 5.87,
+   "maxClearance": 6.69,
+   "midClearance": 5.69,
    "clampedNodes": 0,
    "lift": false
   },
@@ -161,18 +161,18 @@
     [
      227,
      -738.7,
-     510.01,
+     510.08,
      "street (cliff at end node)"
     ],
     [
      170.5,
      -800.1,
-     507.33,
+     508.73,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 17.25,
-   "midClearance": 16.23,
+   "maxClearance": 17.42,
+   "midClearance": 15.91,
    "clampedNodes": 0,
    "lift": false
   },
@@ -192,18 +192,18 @@
     [
      984.4,
      237.8,
-     441.73,
+     441.74,
      "terrain"
     ],
     [
      970.9,
      269.5,
-     443.23,
+     443.22,
      "terrain"
     ]
    ],
    "maxClearance": 8.12,
-   "midClearance": 7.87,
+   "midClearance": 7.88,
    "clampedNodes": 0,
    "lift": false
   },
@@ -223,18 +223,18 @@
     [
      859.2,
      155.7,
-     432.04,
+     432.01,
      "terrain"
     ],
     [
      860.7,
      180.7,
-     432.17,
+     432.14,
      "terrain"
     ]
    ],
-   "maxClearance": 11.47,
-   "midClearance": 11.42,
+   "maxClearance": 11.44,
+   "midClearance": 11.39,
    "clampedNodes": 0,
    "lift": false
   },
@@ -260,12 +260,12 @@
     [
      -1257.7,
      -670.3,
-     460.49,
+     459.69,
      "terrain"
     ]
    ],
    "maxClearance": 0.0,
-   "midClearance": -2.62,
+   "midClearance": -3.03,
    "clampedNodes": 0,
    "lift": false
   },
@@ -289,12 +289,12 @@
     [
      420.9,
      124.8,
-     445.58,
+     445.5,
      "terrain"
     ]
    ],
-   "maxClearance": 4.09,
-   "midClearance": 4.08,
+   "maxClearance": 4.04,
+   "midClearance": 4.03,
    "clampedNodes": 0,
    "lift": false
   },
@@ -312,7 +312,7 @@
     [
      -713.7,
      -995.9,
-     490.93,
+     491.35,
      "terrain"
     ],
     [
@@ -322,8 +322,8 @@
      "terrain"
     ]
    ],
-   "maxClearance": 13.12,
-   "midClearance": 10.5,
+   "maxClearance": 13.5,
+   "midClearance": 10.71,
    "clampedNodes": 0,
    "lift": false
   },
@@ -347,13 +347,13 @@
     [
      -1107.4,
      -1312.4,
-     496.18,
+     496.6,
      "terrain"
     ]
    ],
-   "maxClearance": 4.77,
-   "midClearance": 2.1,
-   "clampedNodes": 2,
+   "maxClearance": 4.8,
+   "midClearance": 2.86,
+   "clampedNodes": 0,
    "lift": false
   },
   {
@@ -371,19 +371,19 @@
     [
      -174.6,
      -675.4,
-     484.28,
+     485.69,
      "street (cliff at end node)"
     ],
     [
      -240.7,
      -773.9,
-     492.37,
+     492.4,
      "terrain"
     ]
    ],
-   "maxClearance": 7.58,
-   "midClearance": 6.95,
-   "clampedNodes": 2,
+   "maxClearance": 8.09,
+   "midClearance": 7.67,
+   "clampedNodes": 1,
    "lift": false
   },
   {
@@ -402,18 +402,18 @@
     [
      -179.8,
      -672.2,
-     492.28,
+     492.36,
      "bridge"
     ],
     [
      -280.3,
      -683.7,
-     495.19,
+     495.96,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 14.72,
-   "midClearance": 13.91,
+   "maxClearance": 15.14,
+   "midClearance": 14.33,
    "clampedNodes": 0,
    "lift": false
   },
@@ -431,18 +431,18 @@
     [
      160.6,
      -801.7,
-     507.35,
-     "terrain"
+     508.96,
+     "street (cliff at end node)"
     ],
     [
      222.5,
      -734.5,
-     504.1,
+     506.16,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 14.69,
-   "midClearance": 13.39,
+   "maxClearance": 16.29,
+   "midClearance": 14.88,
    "clampedNodes": 0,
    "lift": false
   },
@@ -462,18 +462,18 @@
     [
      -251.7,
      -769.7,
-     490.27,
+     490.26,
      "street (cliff at end node)"
     ],
     [
      -280.3,
      -683.7,
-     495.19,
+     495.96,
      "bridge"
     ]
    ],
-   "maxClearance": 15.16,
-   "midClearance": 12.66,
+   "maxClearance": 14.96,
+   "midClearance": 13.06,
    "clampedNodes": 0,
    "lift": false
   },
@@ -492,18 +492,18 @@
     [
      232.7,
      -743.8,
-     500.94,
+     504.12,
      "street (cliff at end node)"
     ],
     [
      171.5,
      -807.7,
-     513.53,
-     "terrain"
+     514.16,
+     "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 19.37,
-   "midClearance": 14.79,
+   "maxClearance": 20.37,
+   "midClearance": 16.51,
    "clampedNodes": 0,
    "lift": false
   },
@@ -552,18 +552,18 @@
     [
      377.5,
      421.1,
-     419.88,
+     419.89,
      "terrain"
     ],
     [
      328.4,
      413.9,
-     415.01,
+     415.09,
      "terrain"
     ]
    ],
-   "maxClearance": 2.13,
-   "midClearance": 1.01,
+   "maxClearance": 2.14,
+   "midClearance": 1.05,
    "clampedNodes": 0,
    "lift": false
   },
@@ -581,18 +581,18 @@
     [
      -1195,
      -550.9,
-     452.81,
+     452.64,
      "street (cliff at end node)"
     ],
     [
      -1148.4,
      -571,
-     456.82,
-     "street (cliff at end node)"
+     455.82,
+     "terrain"
     ]
    ],
-   "maxClearance": 10.09,
-   "midClearance": 9.64,
+   "maxClearance": 9.42,
+   "midClearance": 9.06,
    "clampedNodes": 0,
    "lift": false
   },
@@ -610,18 +610,18 @@
     [
      -1196.3,
      -552.4,
-     452.78,
+     452.68,
      "street (cliff at end node)"
     ],
     [
      -1151.2,
      -571.6,
-     456.68,
+     455.92,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 10.01,
-   "midClearance": 9.6,
+   "maxClearance": 9.52,
+   "midClearance": 9.16,
    "clampedNodes": 0,
    "lift": false
   },
@@ -639,18 +639,18 @@
     [
      -1207.6,
      -558.3,
-     452.66,
+     452.59,
      "terrain"
     ],
     [
      -1164.8,
      -576.8,
-     455.9,
-     "street (cliff at end node)"
+     454.93,
+     "terrain"
     ]
    ],
-   "maxClearance": 9.72,
-   "midClearance": 9.16,
+   "maxClearance": 9.07,
+   "midClearance": 8.65,
    "clampedNodes": 0,
    "lift": false
   },
@@ -668,7 +668,7 @@
     [
      -637,
      -953.3,
-     490.46,
+     490.5,
      "terrain"
     ],
     [
@@ -678,8 +678,8 @@
      "terrain"
     ]
    ],
-   "maxClearance": 8.59,
-   "midClearance": 4.73,
+   "maxClearance": 9.04,
+   "midClearance": 4.77,
    "clampedNodes": 0,
    "lift": false
   },
@@ -697,18 +697,18 @@
     [
      147.4,
      91.8,
-     449.62,
+     449.67,
      "terrain"
     ],
     [
      163,
      52.7,
-     453.01,
+     452.88,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 7.04,
-   "midClearance": 5.96,
+   "maxClearance": 7.02,
+   "midClearance": 5.92,
    "clampedNodes": 0,
    "lift": false
   },
@@ -727,18 +727,18 @@
     [
      -795.3,
      -849.5,
-     487.83,
+     487.87,
      "bridge"
     ],
     [
      -814.1,
      -836.6,
-     479.82,
+     479.83,
      "terrain"
     ]
    ],
-   "maxClearance": 15.39,
-   "midClearance": 12.33,
+   "maxClearance": 15.2,
+   "midClearance": 12.35,
    "clampedNodes": 0,
    "lift": false
   },
@@ -756,18 +756,18 @@
     [
      148.8,
      48.7,
-     453.65,
+     453.67,
      "terrain"
     ],
     [
      134.1,
      87.3,
-     450.06,
+     450.09,
      "terrain"
     ]
    ],
-   "maxClearance": 7.73,
-   "midClearance": 7.25,
+   "maxClearance": 7.76,
+   "midClearance": 7.28,
    "clampedNodes": 0,
    "lift": false
   },
@@ -821,12 +821,12 @@
     [
      -962.1,
      827.2,
-     373.7,
+     373.77,
      "terrain"
     ]
    ],
-   "maxClearance": 1.54,
-   "midClearance": 1.52,
+   "maxClearance": 1.58,
+   "midClearance": 1.55,
    "clampedNodes": 0,
    "lift": false
   },
@@ -873,18 +873,18 @@
     [
      987.8,
      239.3,
-     441.87,
+     441.86,
      "terrain"
     ],
     [
      975,
      270.4,
-     442.96,
+     442.89,
      "terrain"
     ]
    ],
-   "maxClearance": 8.05,
-   "midClearance": 7.84,
+   "maxClearance": 8.0,
+   "midClearance": 7.79,
    "clampedNodes": 0,
    "lift": false
   },
@@ -902,7 +902,7 @@
     [
      -252.5,
      -767.3,
-     490.41,
+     490.42,
      "bridge"
     ],
     [
@@ -912,7 +912,7 @@
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 8.2,
+   "maxClearance": 8.21,
    "midClearance": 7.8,
    "clampedNodes": 0,
    "lift": false
@@ -931,18 +931,18 @@
     [
      -215.7,
      -736.9,
-     489.26,
+     489.35,
      "bridge"
     ],
     [
      -203.9,
      -766.2,
-     490.18,
+     491.78,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 0.72,
-   "midClearance": -1.67,
+   "maxClearance": 0.65,
+   "midClearance": -1.57,
    "clampedNodes": 1,
    "lift": false
   },
@@ -960,18 +960,18 @@
     [
      1092.3,
      -70.5,
-     465.22,
+     464.99,
      "terrain"
     ],
     [
      1084.6,
      -43,
-     459.47,
+     459.48,
      "terrain"
     ]
    ],
-   "maxClearance": 1.46,
-   "midClearance": 0.5,
+   "maxClearance": 1.38,
+   "midClearance": 0.39,
    "clampedNodes": 0,
    "lift": false
   },
@@ -989,7 +989,7 @@
     [
      369.9,
      -1116.2,
-     544.76,
+     544.66,
      "street (cliff at end node)"
     ],
     [
@@ -999,8 +999,8 @@
      "terrain"
     ]
    ],
-   "maxClearance": 11.68,
-   "midClearance": 6.24,
+   "maxClearance": 11.6,
+   "midClearance": 6.19,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1018,18 +1018,18 @@
     [
      78,
      -703.2,
-     491.65,
+     491.55,
      "street (cliff at end node)"
     ],
     [
      79.5,
      -724.6,
-     485.57,
+     485.56,
      "terrain"
     ]
    ],
-   "maxClearance": 1.75,
-   "midClearance": 1.57,
+   "maxClearance": 1.67,
+   "midClearance": 1.54,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1047,17 +1047,17 @@
     [
      855.8,
      158,
-     431.48,
+     431.37,
      "street (cliff at end node)"
     ],
     [
      858.2,
      178.5,
-     431.99,
+     432.09,
      "terrain"
     ]
    ],
-   "maxClearance": 11.27,
+   "maxClearance": 11.28,
    "midClearance": 11.22,
    "clampedNodes": 0,
    "lift": false
@@ -1076,18 +1076,18 @@
     [
      -403.8,
      -14.3,
-     422.43,
+     422.5,
      "street (cliff at end node)"
     ],
     [
      -408,
      5.6,
-     421.13,
+     421.33,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 5.77,
-   "midClearance": 5.36,
+   "maxClearance": 5.79,
+   "midClearance": 5.46,
    "clampedNodes": 1,
    "lift": false
   },
@@ -1136,18 +1136,18 @@
     [
      404.8,
      530.7,
-     396.15,
-     "street (cliff at end node)"
+     395.26,
+     "terrain"
     ],
     [
      421.6,
      539.7,
-     393.96,
-     "street (cliff at end node)"
+     393.07,
+     "terrain"
     ]
    ],
-   "maxClearance": 4.18,
-   "midClearance": 4.09,
+   "maxClearance": 3.28,
+   "midClearance": 3.19,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1165,18 +1165,18 @@
     [
      -707.4,
      737.8,
-     375.61,
+     375.43,
      "terrain"
     ],
     [
      -720,
      752,
-     374.23,
+     374.28,
      "terrain"
     ]
    ],
-   "maxClearance": 0.2,
-   "midClearance": -0.17,
+   "maxClearance": 0.12,
+   "midClearance": -0.24,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1194,7 +1194,7 @@
     [
      -99.8,
      -535.1,
-     494.7,
+     494.71,
      "terrain"
     ],
     [
@@ -1204,8 +1204,8 @@
      "terrain"
     ]
    ],
-   "maxClearance": 6.33,
-   "midClearance": 4.17,
+   "maxClearance": 6.34,
+   "midClearance": 4.2,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1229,12 +1229,12 @@
     [
      604.7,
      1036,
-     373.69,
+     373.72,
      "terrain"
     ]
    ],
-   "maxClearance": 2.07,
-   "midClearance": 2.0,
+   "maxClearance": 2.08,
+   "midClearance": 2.01,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1339,7 +1339,7 @@
     [
      831,
      -1413.9,
-     586.9,
+     586.92,
      "terrain"
     ],
     [
@@ -1349,8 +1349,8 @@
      "terrain"
     ]
    ],
-   "maxClearance": 0.03,
-   "midClearance": 0.02,
+   "maxClearance": 0.04,
+   "midClearance": 0.03,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1379,12 +1379,12 @@
     [
      -445.8,
      123.5,
-     415.29,
+     415.25,
      "terrain"
     ]
    ],
-   "maxClearance": 2.86,
-   "midClearance": 2.68,
+   "maxClearance": 2.83,
+   "midClearance": 2.66,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1402,7 +1402,7 @@
     [
      24.3,
      -1015.4,
-     521.14,
+     521.26,
      "terrain"
     ],
     [
@@ -1412,8 +1412,8 @@
      "terrain"
     ]
    ],
-   "maxClearance": 4.99,
-   "midClearance": 3.7,
+   "maxClearance": 4.96,
+   "midClearance": 3.76,
    "clampedNodes": 0,
    "lift": true
   },
@@ -1441,8 +1441,8 @@
      "terrain"
     ]
    ],
-   "maxClearance": 5.67,
-   "midClearance": 4.8,
+   "maxClearance": 7.37,
+   "midClearance": 4.78,
    "clampedNodes": 0,
    "lift": true
   },
@@ -1460,18 +1460,18 @@
     [
      100.4,
      -738,
-     487.67,
+     487.61,
      "terrain"
     ],
     [
      112.1,
      -737.7,
-     487.94,
+     487.93,
      "terrain"
     ]
    ],
-   "maxClearance": 0.2,
-   "midClearance": 0.18,
+   "maxClearance": 0.16,
+   "midClearance": 0.15,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1497,12 +1497,12 @@
     [
      813.9,
      1008.7,
-     373.54,
+     373.37,
      "terrain"
     ]
    ],
-   "maxClearance": 1.48,
-   "midClearance": 1.38,
+   "maxClearance": 1.39,
+   "midClearance": 1.29,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1526,12 +1526,12 @@
     [
      660.3,
      -540.3,
-     513.73,
+     513.71,
      "terrain"
     ]
    ],
-   "maxClearance": 0.79,
-   "midClearance": 0.74,
+   "maxClearance": 0.78,
+   "midClearance": 0.73,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1549,7 +1549,7 @@
     [
      841.5,
      -1447.3,
-     590.14,
+     590.15,
      "terrain"
     ],
     [
@@ -1578,18 +1578,18 @@
     [
      -913.6,
      -1215.3,
-     504.54,
+     505.84,
      "terrain"
     ],
     [
      -919.2,
      -1208.2,
-     499.19,
+     499.16,
      "terrain"
     ]
    ],
-   "maxClearance": 1.99,
-   "midClearance": 1.66,
+   "maxClearance": 4.41,
+   "midClearance": 3.36,
    "clampedNodes": 0,
    "lift": true
   },
@@ -1607,18 +1607,18 @@
     [
      -929.1,
      -1227.7,
-     504.65,
+     505.07,
      "terrain"
     ],
     [
      -934.5,
      -1220.7,
-     499.25,
+     499.05,
      "terrain"
     ]
    ],
-   "maxClearance": 2.11,
-   "midClearance": 2.06,
+   "maxClearance": 3.4,
+   "midClearance": 2.92,
    "clampedNodes": 0,
    "lift": true
   },
@@ -1642,12 +1642,12 @@
     [
      -944.7,
      -1240,
-     504.6,
+     505.01,
      "terrain"
     ]
    ],
-   "maxClearance": 1.8,
-   "midClearance": 1.8,
+   "maxClearance": 2.87,
+   "midClearance": 2.87,
    "clampedNodes": 0,
    "lift": true
   },
@@ -1677,7 +1677,7 @@
      "terrain"
     ]
    ],
-   "maxClearance": 0.07,
+   "maxClearance": 0.06,
    "midClearance": 0.05,
    "clampedNodes": 0,
    "lift": false
@@ -1696,7 +1696,7 @@
     [
      695.2,
      -514.2,
-     513.2,
+     513.08,
      "terrain"
     ],
     [
@@ -1706,8 +1706,8 @@
      "terrain"
     ]
    ],
-   "maxClearance": 0.62,
-   "midClearance": 0.52,
+   "maxClearance": 0.55,
+   "midClearance": 0.46,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1756,18 +1756,18 @@
     [
      588.1,
      913.4,
-     376.31,
+     376.42,
      "street (cliff at end node)"
     ],
     [
      592.5,
      907.7,
-     376.63,
+     376.58,
      "terrain"
     ]
    ],
-   "maxClearance": 2.12,
-   "midClearance": 1.71,
+   "maxClearance": 2.16,
+   "midClearance": 1.74,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1814,7 +1814,7 @@
     [
      -236.9,
      580.8,
-     400.03,
+     400.05,
      "terrain"
     ],
     [
@@ -1843,18 +1843,18 @@
     [
      -9.8,
      -196.1,
-     448.68,
+     448.56,
      "terrain"
     ],
     [
      -13.2,
      -190.9,
-     449.08,
+     449.1,
      "terrain"
     ]
    ],
-   "maxClearance": 0.14,
-   "midClearance": -0.09,
+   "maxClearance": 0.08,
+   "midClearance": -0.14,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1872,18 +1872,18 @@
     [
      82,
      -738.5,
-     485.91,
+     485.89,
      "terrain"
     ],
     [
      88.2,
      -738.3,
-     486.27,
+     486.22,
      "terrain"
     ]
    ],
-   "maxClearance": 0.04,
-   "midClearance": -0.02,
+   "maxClearance": 0.01,
+   "midClearance": -0.06,
    "clampedNodes": 0,
    "lift": false
   },
@@ -1901,7 +1901,7 @@
     [
      -866.2,
      -927.5,
-     462.12,
+     462.11,
      "terrain"
     ],
     [
@@ -1965,12 +1965,12 @@
     [
      -810.8,
      -852.2,
-     483.5,
+     483.53,
      "bridge"
     ]
    ],
-   "maxClearance": 12.05,
-   "midClearance": 6.17,
+   "maxClearance": 12.08,
+   "midClearance": 6.18,
    "clampedNodes": 0,
    "lift": true
   },
@@ -2019,18 +2019,18 @@
     [
      -269.4,
      -716.1,
-     493.34,
+     493.81,
      "bridge"
     ],
     [
      -272,
      -717,
-     480.06,
+     480.05,
      "bridge"
     ]
    ],
-   "maxClearance": 13.24,
-   "midClearance": 6.62,
+   "maxClearance": 13.72,
+   "midClearance": 6.87,
    "clampedNodes": 0,
    "lift": true
   },
@@ -2048,18 +2048,18 @@
     [
      -781.7,
      -573.3,
-     466.34,
+     467.17,
      "street (cliff at end node)"
     ],
     [
      -782.8,
      -571.3,
-     460.73,
+     460.3,
      "terrain"
     ]
    ],
-   "maxClearance": 4.97,
-   "midClearance": 3.03,
+   "maxClearance": 4.37,
+   "midClearance": 2.45,
    "clampedNodes": 0,
    "lift": true
   }
@@ -2071,12 +2071,12 @@
     [
      -179.8,
      -672.2,
-     492.28
+     492.36
     ],
     [
      -178.09,
      -669.74,
-     492.28
+     492.36
     ]
    ],
    "width": 8
@@ -2087,12 +2087,12 @@
     [
      -721.4,
      -999.1,
-     489.73
+     489.78
     ],
     [
      -720.08,
      -1001.8,
-     489.73
+     489.78
     ]
    ],
    "width": 9.75
@@ -2103,12 +2103,12 @@
     [
      -1199.8,
      -556.1,
-     452.55
+     452.48
     ],
     [
      -1202.54,
      -554.88,
-     452.55
+     452.48
     ]
    ],
    "width": 6.5
@@ -2119,12 +2119,12 @@
     [
      -1158.7,
      -573.6,
-     455.79
+     455.73
     ],
     [
      -1156.55,
      -575.69,
-     455.79
+     455.73
     ]
    ],
    "width": 6.5
@@ -2135,12 +2135,12 @@
     [
      156.1,
      50.6,
-     452.13
+     451.69
     ],
     [
      156.6,
      49.3,
-     452.13
+     451.69
     ]
    ],
    "width": 6.5
@@ -2151,12 +2151,12 @@
     [
      227,
      -738.7,
-     510.01
+     510.08
     ],
     [
      228.8,
      -736.8,
-     510.01
+     510.08
     ]
    ],
    "width": 9.75
@@ -2167,12 +2167,12 @@
     [
      170.5,
      -800.1,
-     507.33
+     508.73
     ],
     [
      168.43,
      -802.27,
-     507.33
+     508.73
     ]
    ],
    "width": 6.5
@@ -2183,12 +2183,12 @@
     [
      -174.6,
      -675.4,
-     482.86
+     484.29
     ],
     [
      -172.15,
      -677.13,
-     482.86
+     484.29
     ]
    ],
    "width": 2
@@ -2199,15 +2199,31 @@
     [
      -280.3,
      -683.7,
-     495.19
+     495.96
     ],
     [
      -281.26,
      -680.86,
-     495.19
+     495.96
     ]
    ],
    "width": 2
+  },
+  {
+   "node": 9954226020,
+   "pts": [
+    [
+     160.6,
+     -801.7,
+     508.96
+    ],
+    [
+     158.55,
+     -803.89,
+     508.96
+    ]
+   ],
+   "width": 1.5
   },
   {
    "node": 9954226022,
@@ -2215,12 +2231,12 @@
     [
      222.5,
      -734.5,
-     504.1
+     506.16
     ],
     [
      224.61,
      -732.36,
-     504.1
+     506.16
     ]
    ],
    "width": 1.5
@@ -2231,12 +2247,12 @@
     [
      -251.7,
      -769.7,
-     490.27
+     490.26
     ],
     [
      -250.3,
      -767.4,
-     490.27
+     490.26
     ]
    ],
    "width": 2
@@ -2247,12 +2263,28 @@
     [
      232.7,
      -743.8,
-     500.94
+     504.12
     ],
     [
      234.78,
      -741.64,
-     500.94
+     504.12
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 8542795582,
+   "pts": [
+    [
+     171.5,
+     -807.7,
+     514.16
+    ],
+    [
+     169.9,
+     -809.5,
+     514.16
     ]
    ],
    "width": 2
@@ -2263,28 +2295,12 @@
     [
      -1195,
      -550.9,
-     452.81
+     452.64
     ],
     [
      -1197.59,
      -549.39,
-     452.81
-    ]
-   ],
-   "width": 2
-  },
-  {
-   "node": 11762337272,
-   "pts": [
-    [
-     -1148.4,
-     -571,
-     456.82
-    ],
-    [
-     -1145.64,
-     -572.17,
-     456.82
+     452.64
     ]
    ],
    "width": 2
@@ -2295,12 +2311,12 @@
     [
      -1196.3,
      -552.4,
-     452.78
+     452.68
     ],
     [
      -1198.93,
      -550.96,
-     452.78
+     452.68
     ]
    ],
    "width": 2
@@ -2311,28 +2327,12 @@
     [
      -1151.2,
      -571.6,
-     456.68
+     455.92
     ],
     [
      -1148.44,
      -572.78,
-     456.68
-    ]
-   ],
-   "width": 2
-  },
-  {
-   "node": 9964224717,
-   "pts": [
-    [
-     -1164.8,
-     -576.8,
-     455.9
-    ],
-    [
-     -1163.6,
-     -577.9,
-     455.9
+     455.92
     ]
    ],
    "width": 2
@@ -2343,12 +2343,12 @@
     [
      163,
      52.7,
-     453.01
+     452.88
     ],
     [
      163.99,
      49.87,
-     453.01
+     452.88
     ]
    ],
    "width": 2
@@ -2375,12 +2375,12 @@
     [
      -203.9,
      -766.2,
-     488.27
+     490.26
     ],
     [
      -202.1,
      -767.1,
-     488.27
+     490.26
     ]
    ],
    "width": 2
@@ -2391,12 +2391,12 @@
     [
      369.9,
      -1116.2,
-     544.76
+     544.66
     ],
     [
      372,
      -1117.3,
-     544.76
+     544.66
     ]
    ],
    "width": 2
@@ -2407,12 +2407,12 @@
     [
      78,
      -703.2,
-     491.65
+     491.55
     ],
     [
      80.78,
      -702.07,
-     491.65
+     491.55
     ]
    ],
    "width": 2
@@ -2423,12 +2423,12 @@
     [
      855.8,
      158,
-     431.48
+     431.37
     ],
     [
      854.03,
      155.58,
-     431.48
+     431.37
     ]
    ],
    "width": 2
@@ -2439,12 +2439,12 @@
     [
      -403.8,
      -14.3,
-     422.43
+     422.5
     ],
     [
      -403.2,
      -17.24,
-     422.43
+     422.5
     ]
    ],
    "width": 2
@@ -2455,47 +2455,15 @@
     [
      -408,
      5.6,
-     419.44
+     420.59
     ],
     [
      -406.7,
      6.1,
-     419.44
+     420.59
     ]
    ],
    "width": 2
-  },
-  {
-   "node": 268655379,
-   "pts": [
-    [
-     404.8,
-     530.7,
-     396.15
-    ],
-    [
-     401.85,
-     530.16,
-     396.15
-    ]
-   ],
-   "width": 1.5
-  },
-  {
-   "node": 268655363,
-   "pts": [
-    [
-     421.6,
-     539.7,
-     393.96
-    ],
-    [
-     424.15,
-     541.28,
-     393.96
-    ]
-   ],
-   "width": 1.5
   },
   {
    "node": 291353205,
@@ -2503,12 +2471,12 @@
     [
      588.1,
      913.4,
-     376.31
+     376.42
     ],
     [
      585.42,
      914.74,
-     376.31
+     376.42
     ]
    ],
    "width": 1.5
@@ -2519,12 +2487,12 @@
     [
      -781.7,
      -573.3,
-     466.34
+     467.17
     ],
     [
      -780.24,
      -575.92,
-     466.34
+     467.17
     ]
    ],
    "width": 1.5
@@ -2549,7 +2517,7 @@
    "pins": [
     [
      29.1,
-     491.47
+     491.56
     ]
    ]
   },
@@ -2586,7 +2554,7 @@
    "pins": [
     [
      5.7,
-     499.02
+     499.11
     ]
    ]
   },
@@ -2597,7 +2565,7 @@
    "pins": [
     [
      5.6,
-     499.23
+     499.07
     ]
    ]
   },
@@ -2608,7 +2576,7 @@
    "pins": [
     [
      3.2,
-     499.55
+     499.13
     ]
    ]
   },
@@ -2629,7 +2597,7 @@
    "id": "outline/934480363",
    "name": "Grand-Pont",
    "style": "arch",
-   "length": 143.7,
+   "length": 142.7,
    "maxClearance": 11.5,
    "piers": 4,
    "arches": 5,
@@ -2646,7 +2614,7 @@
    "name": "Pont Chauderon",
    "style": "beam",
    "length": 222.1,
-   "maxClearance": 13.8,
+   "maxClearance": 13.9,
    "piers": 8,
    "arches": 0,
    "ways": [
@@ -2660,8 +2628,8 @@
    "id": "outline/1265082473",
    "name": "Pont Marc-Dufour",
    "style": "beam",
-   "length": 44.7,
-   "maxClearance": 9.5,
+   "length": 46.7,
+   "maxClearance": 9.4,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -2670,14 +2638,14 @@
     1528719447,
     1087530964
    ],
-   "nodesSnappedToDeck": 6
+   "nodesSnappedToDeck": 4
   },
   {
    "id": "outline/1265082474",
    "name": "Pont Charles-Bessières",
    "style": "beam",
    "length": 83.4,
-   "maxClearance": 17.2,
+   "maxClearance": 17.4,
    "piers": 3,
    "arches": 0,
    "ways": [
@@ -2687,14 +2655,14 @@
     919950549,
     919950620
    ],
-   "nodesSnappedToDeck": 6
+   "nodesSnappedToDeck": 8
   },
   {
    "id": "outline/934480365",
    "name": null,
    "style": "foot",
    "length": 31.8,
-   "maxClearance": 3.1,
+   "maxClearance": 3.2,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -2707,7 +2675,7 @@
    "name": "Avenue Juste-Olivier",
    "style": "beam",
    "length": 41.9,
-   "maxClearance": 6.8,
+   "maxClearance": 6.7,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -2755,7 +2723,7 @@
    "name": null,
    "style": "beam",
    "length": 16.0,
-   "maxClearance": 4.1,
+   "maxClearance": 4.0,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -2767,7 +2735,7 @@
    "name": null,
    "style": "foot",
    "length": 131.2,
-   "maxClearance": 4.3,
+   "maxClearance": 4.4,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -2779,7 +2747,7 @@
    "name": "Passerelle du Grand-Pont",
    "style": "foot",
    "length": 107.0,
-   "maxClearance": 14.7,
+   "maxClearance": 15.0,
    "piers": 5,
    "arches": 0,
    "ways": [
@@ -2791,7 +2759,7 @@
    "name": "Passerelle Lucy-Dutoit",
    "style": "foot",
    "length": 90.7,
-   "maxClearance": 15.1,
+   "maxClearance": 14.8,
    "piers": 5,
    "arches": 0,
    "ways": [
@@ -2827,7 +2795,7 @@
    "name": null,
    "style": "foot",
    "length": 43.1,
-   "maxClearance": 8.4,
+   "maxClearance": 9.0,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -2839,7 +2807,7 @@
    "name": null,
    "style": "foot",
    "length": 42.1,
-   "maxClearance": 6.9,
+   "maxClearance": 6.8,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -2851,7 +2819,7 @@
    "name": null,
    "style": "foot",
    "length": 42.1,
-   "maxClearance": 15.4,
+   "maxClearance": 15.1,
    "piers": 2,
    "arches": 0,
    "ways": [
@@ -2888,7 +2856,7 @@
    "name": null,
    "style": "low",
    "length": 36.4,
-   "maxClearance": 1.5,
+   "maxClearance": 1.6,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -2949,7 +2917,7 @@
    "name": null,
    "style": "foot",
    "length": 23.8,
-   "maxClearance": 11.3,
+   "maxClearance": 11.2,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -3009,7 +2977,7 @@
    "name": "Chemin du Pont-du-Diable",
    "style": "foot",
    "length": 19.1,
-   "maxClearance": 4.2,
+   "maxClearance": 3.3,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -3021,7 +2989,7 @@
    "name": null,
    "style": "low",
    "length": 19.0,
-   "maxClearance": 0.2,
+   "maxClearance": 0.1,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -3143,7 +3111,7 @@
    "name": null,
    "style": "low",
    "length": 9.5,
-   "maxClearance": 0.8,
+   "maxClearance": 0.7,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -3179,7 +3147,7 @@
    "name": null,
    "style": "low",
    "length": 8.0,
-   "maxClearance": 0.6,
+   "maxClearance": 0.5,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -3191,7 +3159,7 @@
    "name": "Chemin de la Vuachère",
    "style": "low",
    "length": 7.2,
-   "maxClearance": 2.1,
+   "maxClearance": 2.2,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -3276,7 +3244,7 @@
    "ways": [
     934480371
    ],
-   "d0": 3.09,
+   "d0": 3.03,
    "d1": 0
   }
  ],
@@ -3284,44 +3252,37 @@
   {
    "way": 1087530964,
    "node": 9964224717,
-   "deck": 455.43,
-   "ground": 455.24,
-   "length": 0.5
-  },
-  {
-   "way": 1528719447,
-   "node": 13930688449,
-   "deck": 455.79,
-   "ground": 455.48,
-   "length": 0.5
+   "deck": 455.38,
+   "ground": 455.09,
+   "length": 0.2
   },
   {
    "way": 1307019505,
    "node": 12104140213,
-   "deck": 492.28,
-   "ground": 491.51,
-   "length": 4.8
+   "deck": 492.36,
+   "ground": 492.47,
+   "length": 1.5
   },
   {
    "way": 1358631296,
    "node": 12574033070,
-   "deck": 489.73,
-   "ground": 490.9,
-   "length": 8.8
+   "deck": 489.78,
+   "ground": 491.67,
+   "length": 16.0
   },
   {
    "way": 919950549,
    "node": 8542795583,
-   "deck": 510.01,
-   "ground": 509.45,
-   "length": 4.8
+   "deck": 510.08,
+   "ground": 509.37,
+   "length": 5.0
   },
   {
    "way": 1086374543,
    "node": 9954226022,
-   "deck": 510.01,
-   "ground": 509.68,
-   "length": 6.2
+   "deck": 510.08,
+   "ground": 512.11,
+   "length": 17.5
   }
  ],
  "endUnresolved": [
@@ -3330,32 +3291,48 @@
    "node": 8542795582,
    "x": 171.5,
    "z": -807.7,
-   "deck": 507.33,
+   "deck": 508.73,
    "ground": 513.53
   }
  ],
+ "hangingJoined": [
+  {
+   "chain": "chain/83629360",
+   "onto": "outline/934480362",
+   "maxShift": 1.41
+  },
+  {
+   "chain": "chain/1355620605",
+   "onto": "chain/281308703",
+   "maxShift": 0.38
+  }
+ ],
+ "decksClamped": {
+  "stations": 173,
+  "decks": 134
+ },
  "bridgeFix": {
-  "gaps": 80,
-  "gapLength": 424.2,
-  "piersCut": 16,
-  "piersRemoved": 3,
+  "gaps": 83,
+  "gapLength": 437.4,
+  "piersCut": 17,
+  "piersRemoved": 4,
   "byStructure": {
    "outline/934480363": {
     "gaps": [
      [
       -1,
-      18.48,
-      26.81
+      17.49,
+      25.79
      ],
      [
       -1,
-      65.61,
-      72.62
+      64.61,
+      71.62
      ],
      [
       1,
-      141.23,
-      143.73
+      140.23,
+      142.73
      ]
     ],
     "by": [
@@ -3373,18 +3350,25 @@
       -1,
       215.51,
       222.14
+     ],
+     [
+      1,
+      165.1,
+      168.7
      ]
     ],
     "by": [
-     "way/1097110778"
+     "deck/chain/83629360",
+     "way/1097110778",
+     "way/83629360"
     ]
    },
    "outline/1265082473": {
     "gaps": [
      [
       -1,
-      36.57,
-      44.67
+      38.57,
+      46.67
      ]
     ],
     "by": [
@@ -3610,7 +3594,7 @@
      ],
      [
       -1,
-      31.62,
+      30.12,
       39.65
      ],
      [
@@ -3620,7 +3604,7 @@
      ],
      [
       1,
-      31.62,
+      30.12,
       39.65
      ]
     ],
@@ -3763,11 +3747,6 @@
       -1,
       0.0,
       20.68
-     ],
-     [
-      1,
-      0.0,
-      3.6
      ]
     ],
     "by": [
@@ -3779,6 +3758,11 @@
    },
    "chain/32114115": {
     "gaps": [
+     [
+      -1,
+      17.64,
+      20.34
+     ],
      [
       1,
       18.41,
@@ -3975,6 +3959,11 @@
      ],
      [
       1,
+      0.0,
+      3.1
+     ],
+     [
+      1,
       5.65,
       7.2
      ]
@@ -3990,6 +3979,11 @@
       -1,
       1.55,
       6.17
+     ],
+     [
+      1,
+      1.76,
+      6.21
      ]
     ],
     "by": [
@@ -4028,6 +4022,7 @@
      ]
     ],
     "by": [
+     "way/1425301684",
      "way/1425301686"
     ]
    }
@@ -4039,12 +4034,12 @@
    "node": 8542795582,
    "x": 171.5,
    "z": -807.7,
-   "dy": -6.2,
-   "ref": "terrain"
+   "dy": -5.43,
+   "ref": "approach"
   }
  ],
  "sizes": {
-  "roads.json": 1966180,
-  "bridges.json": 82056
+  "roads.json": 1966178,
+  "bridges.json": 158902
  }
 }

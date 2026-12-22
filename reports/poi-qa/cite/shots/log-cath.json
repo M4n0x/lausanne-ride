@@ -1,0 +1,164 @@
+{
+ "query": "?skipIntro&spawn=125.2,-910.4,-1.421",
+ "log": [
+  {
+   "name": "c01-dock-spawn",
+   "note": "cathedrale dock spawn",
+   "p": [
+    125.2,
+    524.8,
+    -910.4,
+    -1.42,
+    0
+   ],
+   "calls": 132,
+   "tris": 1641538,
+   "hud": "Place de la Cathédrale | W  279° | DOCKS | 0/21 | LANDMARKS | 1/18 | 0 | km/h | ALTITUDE | 525 m | GRADE | +8 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Cathédrale | H | Help | M | Map | Esc | Menu | Space | Skip intro | Ride up to the Cathédral"
+  },
+  {
+   "name": "c02-approach-east",
+   "p": [
+    115.1,
+    525.1,
+    -911.9,
+    -1.42,
+    4.4
+   ],
+   "calls": 133,
+   "tris": 1635520,
+   "hud": "Place de la Cathédrale | W  279° | DOCKS | 0/21 | LANDMARKS | 1/18 | 16 | km/h | ALTITUDE | 525 m | GRADE | −1 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Cathédrale | H | Help | M | Map | Esc | Menu | Space | Skip intro | Ride up to the Cathédra"
+  },
+  {
+   "name": "c03-approach-east-fp",
+   "p": [
+    111,
+    525.3,
+    -912.5,
+    -1.42,
+    4
+   ],
+   "calls": 136,
+   "tris": 1674289,
+   "hud": "Place de la Cathédrale | W  279° | DOCKS | 0/21 | LANDMARKS | 1/18 | 14 | km/h | ALTITUDE | 525 m | GRADE | +2 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Cathédrale | H | Help | M | Map | Esc | Menu | Space | Skip intro | Caméra : première perso"
+  },
+  {
+   "name": "c04-approach-east-cine",
+   "p": [
+    100.2,
+    524.9,
+    -914.2,
+    -1.42,
+    4.2
+   ],
+   "calls": 132,
+   "tris": 1587317,
+   "hud": "Place de la Cathédrale | W  279° | DOCKS | 0/21 | LANDMARKS | 1/18 | 15 | km/h | ALTITUDE | 525 m | GRADE | +1 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Cathédrale | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Cat"
+  },
+  {
+   "name": "c05-from-north",
+   "p": [
+    79.8,
+    526.7,
+    -961.5,
+    -2.69,
+    0.4
+   ],
+   "calls": 232,
+   "tris": 1995233,
+   "hud": "Place de la Cathédrale | SW  206° | DOCKS | 0/21 | LANDMARKS | 1/18 | 2 | km/h | ALTITUDE | 527 m | GRADE | −3 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Cathédrale | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Cat"
+  },
+  {
+   "name": "c06-terrace-south",
+   "p": [
+    52,
+    525.8,
+    -895,
+    0.4,
+    0
+   ],
+   "calls": 93,
+   "tris": 1409870,
+   "hud": "Off the street | NE  23° | DOCKS | 0/21 | LANDMARKS | 1/18 | 0 | km/h | ALTITUDE | 526 m | GRADE | +1 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Cathédrale | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Cathédrale d"
+  },
+  {
+   "name": "c07-west-porch",
+   "p": [
+    20,
+    512.8,
+    -915,
+    1.57,
+    0
+   ],
+   "calls": 134,
+   "tris": 1645616,
+   "hud": "Rue Pierre-Viret | E  90° | DOCKS | 0/21 | LANDMARKS | 1/18 | 0 | km/h | ALTITUDE | 513 m | GRADE | +6 % | E+ | ASSIST | Shift | N | 100 m | M | E | Check in at Cathédrale | H | Help | M | Map | Esc | Menu | Space | Skip intro | LANDMARK | 1 / 18 | Cathédrale "
+  },
+  {
+   "name": "c08-aerial-sw",
+   "p": [
+    20,
+    512.8,
+    -915,
+    1.57,
+    0
+   ],
+   "calls": 116,
+   "tris": 1601695,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "c09-aerial-s",
+   "p": [
+    20,
+    512.8,
+    -915,
+    1.57,
+    0
+   ],
+   "calls": 103,
+   "tris": 1392863,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "c10-aerial-ne",
+   "p": [
+    20,
+    512.8,
+    -915,
+    1.57,
+    0
+   ],
+   "calls": 216,
+   "tris": 1903722,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "c11-aerial-nw-porch",
+   "p": [
+    20,
+    512.8,
+    -915,
+    1.57,
+    0
+   ],
+   "calls": 195,
+   "tris": 1936453,
+   "hud": "Space | Skip intro"
+  },
+  {
+   "name": "c12-topdown",
+   "p": [
+    20,
+    512.8,
+    -915,
+    1.57,
+    0
+   ],
+   "calls": 105,
+   "tris": 1593174,
+   "hud": "Space | Skip intro"
+  }
+ ],
+ "errs": [],
+ "cons": []
+}

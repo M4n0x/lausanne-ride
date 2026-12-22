@@ -1,0 +1,13 @@
+[
+ {"name":"bourg-chase","teleport":[20,-656,1.6],"eval":"window.__game.ctx.player.cameraRig.setMode('chase')","wait":3500},
+ {"name":"bourg-first","eval":"window.__game.ctx.player.cameraRig.setMode('first')","wait":2000},
+ {"name":"cathedrale-dock-chase","teleport":[125,-907,-1.421],"eval":"window.__game.ctx.player.cameraRig.setMode('chase')","wait":3500},
+ {"name":"cathedrale-dock-first","eval":"window.__game.ctx.player.cameraRig.setMode('first')","wait":2000},
+ {"name":"cathedrale-place-chase","teleport":[100,-958,-1.6],"eval":"window.__game.ctx.player.cameraRig.setMode('chase')","wait":3500},
+ {"name":"cathedral-terrace-aerial","cam":[-20,570,-850,49,524,-892],"wait":2500},
+ {"name":"escaliers-aerial","cam":[-60,530,-850,10,500,-900],"wait":2500},
+ {"name":"flon-spikes-aerial","cam":[-380,520,-690,-280,480,-760],"wait":2500},
+ {"name":"dark-band-aerial","cam":[400,1000,-300,700,500,-1300],"wait":3000},
+ {"name":"edge-east-aerial","cam":[820,600,-330,900,523,-400],"wait":2500},
+ {"name":"ouchy-quay-edge","cam":[-430,380,860,-470,374,800],"wait":2500}
+]

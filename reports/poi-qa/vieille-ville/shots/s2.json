@@ -1,0 +1,16 @@
+[
+ {"cam":[-90,575,-1100,-5,505,-1038], "wait":5000, "shot":"rumine-aerial-nw"},
+ {"cam":[-100,545,-985,-5,510,-1040], "shot":"rumine-aerial-sw"},
+ {"cam":[90,590,-1050,-20,500,-1060], "shot":"rumine-aerial-e"},
+ {"tp":[-80,-1045,1.57], "shot":"rumine-front"},
+ {"press":"KeyC","wait":1200,"shot":"rumine-front-fp"},
+ {"press":"KeyC","wait":300}, {"press":"KeyC","wait":300},
+ {"keys":["KeyW"],"ms":6000},{"shot":"rumine-ride-w"},
+ {"tp":[-55,-1100,3.14159], "shot":"riponne-from-n"},
+ {"keys":["KeyW","ShiftLeft"],"ms":8000},{"shot":"riponne-from-n2"},
+ {"tp":[-50,-975,0], "shot":"riponne-from-s"},
+ {"keys":["KeyW","ShiftLeft"],"ms":6000},{"shot":"riponne-from-s2"},
+ {"tp":[-96.5,-1094.5,-2.72], "shot":"dock-riponne"},
+ {"cam":[-105,515,-1108,-90,505,-1090], "shot":"dock-riponne-aerial"},
+ {"fps":"riponne"}
+]

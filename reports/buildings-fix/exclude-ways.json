@@ -1,0 +1,86 @@
+{
+ "version": 1,
+ "note": "Ways the robot should skip: indoor (OSM level=*, under LOD2 roofs), conveyors inside buildings, underground (layer=-1) garage ramps / passages. Buildings are not opened for these.",
+ "ways": [
+  {
+   "id": 956209884,
+   "building": 621,
+   "why": "indoor footway, level=5 (Palais de Rumine, under roof)"
+  },
+  {
+   "id": 956209885,
+   "building": 621,
+   "why": "indoor footway, level=2 (Palais de Rumine)"
+  },
+  {
+   "id": 956209888,
+   "building": 621,
+   "why": "indoor footway, level=2 (Palais de Rumine)"
+  },
+  {
+   "id": 956209890,
+   "building": 621,
+   "why": "indoor footway, level=2 (Palais de Rumine)"
+  },
+  {
+   "id": 956209887,
+   "building": 621,
+   "why": "indoor steps, level=2 (Palais de Rumine)"
+  },
+  {
+   "id": 956209889,
+   "building": 621,
+   "why": "indoor steps, level=2 (Palais de Rumine)"
+  },
+  {
+   "id": 1017426238,
+   "building": 971,
+   "why": "escalator (conveying=yes) inside building"
+  },
+  {
+   "id": 1017426239,
+   "building": 971,
+   "why": "escalator (conveying=yes) inside building"
+  },
+  {
+   "id": 1017426240,
+   "building": 971,
+   "why": "escalator (conveying=yes) inside building"
+  },
+  {
+   "id": 1492555153,
+   "building": 679,
+   "why": "covered escalator (conveying=yes, covered=yes) into building"
+  },
+  {
+   "id": 1492555155,
+   "building": 679,
+   "why": "steps down into the underground passage 1492555156"
+  },
+  {
+   "id": 1492555156,
+   "building": 679,
+   "why": "underground footway (layer=-1)"
+  },
+  {
+   "id": 1492555159,
+   "building": 679,
+   "why": "landing of the covered escalator 1492555153, inside the building"
+  },
+  {
+   "id": 332563640,
+   "building": 1286,
+   "why": "underground service road (layer=-1), garage"
+  },
+  {
+   "id": 46785034,
+   "building": 1421,
+   "why": "underground driveway (layer=-1), garage ramp"
+  },
+  {
+   "id": 86090027,
+   "building": 946,
+   "why": "underground footway (layer=-1), also under 2834"
+  }
+ ]
+}

@@ -1,0 +1,206 @@
+{
+ "size": "1280x720",
+ "results": [
+  {
+   "name": "navigation-chase",
+   "file": "reports/visual-qa/shots/street-navigation-chase-1280x720.png",
+   "fps": 59.9,
+   "calls": 86,
+   "tris": 1026657,
+   "state": "ride",
+   "player": [
+    -400,
+    373.7,
+    800,
+    -1.47,
+    0
+   ],
+   "cam": [
+    -396,
+    375,
+    800
+   ]
+  },
+  {
+   "name": "navigation-first",
+   "file": "reports/visual-qa/shots/street-navigation-first-1280x720.png",
+   "fps": 60.7,
+   "calls": 88,
+   "tris": 1065865,
+   "state": "ride",
+   "player": [
+    -400,
+    373.7,
+    800,
+    -1.47,
+    0
+   ],
+   "cam": [
+    -400,
+    375,
+    800
+   ]
+  },
+  {
+   "name": "gare-chase",
+   "file": "reports/visual-qa/shots/street-gare-chase-1280x720.png",
+   "fps": 60.3,
+   "calls": 124,
+   "tris": 1899461,
+   "state": "ride",
+   "player": [
+    -362,
+    447.8,
+    -343,
+    1.79,
+    0
+   ],
+   "cam": [
+    -366,
+    450,
+    -344
+   ]
+  },
+  {
+   "name": "gare-first",
+   "file": "reports/visual-qa/shots/street-gare-first-1280x720.png",
+   "fps": 60.2,
+   "calls": 128,
+   "tris": 2032759,
+   "state": "ride",
+   "player": [
+    -362,
+    447.8,
+    -343,
+    1.79,
+    0
+   ],
+   "cam": [
+    -362,
+    449,
+    -343
+   ]
+  },
+  {
+   "name": "palud-chase",
+   "file": "reports/visual-qa/shots/street-palud-chase-1280x720.png",
+   "fps": 60.2,
+   "calls": 102,
+   "tris": 1720485,
+   "state": "ride",
+   "player": [
+    -61,
+    490.8,
+    -847,
+    1.43,
+    0
+   ],
+   "cam": [
+    -65,
+    493,
+    -846
+   ]
+  },
+  {
+   "name": "palud-first",
+   "file": "reports/visual-qa/shots/street-palud-first-1280x720.png",
+   "fps": 60,
+   "calls": 105,
+   "tris": 1740164,
+   "state": "ride",
+   "player": [
+    -61,
+    490.8,
+    -847,
+    1.43,
+    0
+   ],
+   "cam": [
+    -61,
+    492,
+    -847
+   ]
+  },
+  {
+   "name": "cathedral-terrace-chase",
+   "file": "reports/visual-qa/shots/street-cathedral-terrace-chase-1280x720.png",
+   "fps": 59.6,
+   "calls": 100,
+   "tris": 1722383,
+   "state": "ride",
+   "player": [
+    49,
+    524.7,
+    -892,
+    -1.2,
+    0
+   ],
+   "cam": [
+    53,
+    525,
+    -890
+   ]
+  },
+  {
+   "name": "cathedral-terrace-first",
+   "file": "reports/visual-qa/shots/street-cathedral-terrace-first-1280x720.png",
+   "fps": 60,
+   "calls": 102,
+   "tris": 1733847,
+   "state": "ride",
+   "player": [
+    49,
+    524.7,
+    -892,
+    -1.2,
+    0
+   ],
+   "cam": [
+    49,
+    526,
+    -892
+   ]
+  },
+  {
+   "name": "riponne-rumine-chase",
+   "file": "reports/visual-qa/shots/street-riponne-rumine-chase-1280x720.png",
+   "fps": 59.7,
+   "calls": 159,
+   "tris": 2228830,
+   "state": "ride",
+   "player": [
+    -58.9,
+    500.2,
+    -1094.1,
+    2.8,
+    2.4
+   ],
+   "cam": [
+    -61,
+    502,
+    -1099
+   ]
+  },
+  {
+   "name": "riponne-rumine-first",
+   "file": "reports/visual-qa/shots/street-riponne-rumine-first-1280x720.png",
+   "fps": 60.6,
+   "calls": 164,
+   "tris": 2396612,
+   "state": "ride",
+   "player": [
+    -59.3,
+    500.2,
+    -1095.1,
+    2.8,
+    2.3
+   ],
+   "cam": [
+    -59,
+    502,
+    -1095
+   ]
+  }
+ ],
+ "log": []
+}

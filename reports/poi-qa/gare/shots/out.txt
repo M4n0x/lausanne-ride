@@ -1,0 +1,4 @@
+g23_simplon_overhang  {"x":-224.5,"y":440.3,"z":-193.5,"h":-1.3,"v":0,"surf":"terrain","deck":false,"push":false,"hit":null,"rec":1,"cam":[-285,441.5,-190],"calls":177,"tris":1744806,"hud":"Space Skip intro"}
+g24_forecourt_parapet  {"x":-224.5,"y":440.3,"z":-193.5,"h":-1.3,"v":0,"surf":"terrain","deck":false,"push":false,"hit":null,"rec":1,"cam":[-336,458,-378],"calls":145,"tris":1383085,"hud":"Space Skip intro"}
+shots=24
+DONE

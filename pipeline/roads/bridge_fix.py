@@ -96,8 +96,12 @@ def postprocess(structures, ways, hf, report):
     stree = shapely.STRtree([s.poly for s in S])
     rep = {'gaps': 0, 'gapLength': 0.0, 'piersCut': 0, 'piersRemoved': 0, 'byStructure': {}}
 
+    nodes_of = {w['osm']['id']: set(w['nodes']) for w in ways}
     for si, st in enumerate(S):
         gaps = {-1: [], 1: []}
+        mnodes = set()
+        for wid in st.d.get('ways', []):
+            mnodes |= nodes_of.get(wid, set())
         why = []
         for side in (-1, 1):
             edge = st.edge[side]
@@ -121,7 +125,11 @@ def postprocess(structures, ways, hf, report):
                         cand.append((q.x, q.y))
                 for (px, pz) in cand:
                     s = st.s_of(px, pz)
-                    if abs(wh.y_at(px, pz) - st.y_at(s)) > GAP_DY:
+                    # ways joining the deck by topology (ramps/stairs whose end node is on the deck; their
+                    # deck is joined to this one by join_hanging) open the railing even if their own
+                    # interpolated height differs a bit at the edge
+                    lim = 3.0 if (mnodes & set(wh.w['nodes'])) and wh.bridge else GAP_DY
+                    if abs(wh.y_at(px, pz) - st.y_at(s)) > lim:
                         continue
                     # crossing angle → extent along the edge
                     d = wh.line.project(Point(px, pz))
@@ -341,12 +349,15 @@ def fix_ends(ways, approaches, hf, report, max_d=20.0):
                     for d in np.arange(0.25, min(max_d, line.length) + 1e-6, 0.25):
                         p = line.interpolate(d)
                         h = float(hf.h(p.x, p.y))
+                        q = line.interpolate(min(line.length, d + 0.75))
+                        smooth = abs(float(hf.h(q.x, q.y)) - h) < 0.45  # not ending on a cliff face
                         if abs(h - ye) <= 0.3 + 0.10 * d or (h - ye) * prev < 0:
-                            pri = (0 if (sw['kind'] in ('footway', 'path', 'steps', 'cycleway', 'pedestrian'))
+                            pri = (0 if smooth else 1,) + (0 if (sw['kind'] in ('footway', 'path', 'steps', 'cycleway', 'pedestrian'))
                                    == (w['kind'] in ('footway', 'path', 'steps', 'cycleway', 'pedestrian')) else 1, d)
                             if best is None or pri < best[0]:
                                 best = (pri, line, d, h, sw)
-                            break
+                            if smooth:
+                                break
                         prev = h - ye
             if best is None:
                 unresolved.append({'way': w['osm']['id'], 'node': n, 'x': round(x, 1), 'z': round(z, 1),
@@ -364,3 +375,107 @@ def fix_ends(ways, approaches, hf, report, max_d=20.0):
     report['endRamps'] = fixed
     report['endUnresolved'] = unresolved
     return list(out.values())
+
+
+def clamp_decks(structures, decks, hf, report, step=1.0, lift=0.05, max_below=1.5):
+    """A deck may not dip below the ground it crosses (the terrain would stick up through it as a
+    ledge): structure stations and collision decks are densified (≤ step) and raised to terrain + lift
+    wherever the terrain is up to max_below above them. Renderer and colliders both use these."""
+    n_st = n_dk = 0
+    for s in structures:
+        st = s['stations']
+        for i in range(0, len(st), 5):
+            g = float(hf.h(st[i], st[i + 1]))
+            if st[i + 2] < g + lift and g - st[i + 2] < max_below:
+                st[i + 2] = round(g + lift, 2)
+                n_st += 1
+    for d in decks:
+        pts = d['pts']
+        if len(pts) < 2:
+            continue
+        out = []
+        for a, b in zip(pts[:-1], pts[1:]):
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            n = max(1, int(math.ceil(L / step)))
+            for k in range(n):
+                f = k / n
+                out.append([a[j] + (b[j] - a[j]) * f for j in range(len(a))])
+        out.append(list(pts[-1]))
+        changed = False
+        for p in out:
+            g = float(hf.h(p[0], p[1]))
+            if p[2] < g + lift and g - p[2] < max_below:
+                p[2] = g + lift
+                changed = True
+        if changed:
+            # keep only the points needed (drop collinear densified points where nothing moved)
+            d['pts'] = [[round(v, 2) for v in p] for p in out]
+            n_dk += 1
+    report['decksClamped'] = {'stations': n_st, 'decks': n_dk}
+
+
+def join_hanging(structures, decks, report, grade=0.12):
+    """A chain deck that runs onto another structure's deck (stairs/ramps whose OSM end node sits on the
+    carriageway centre) takes that deck's height inside its footprint and ramps away from its edge at
+    ≤ `grade`, so there is no step where the ramp leaves the main deck. Applied to the chain structure's
+    stations and to its member ways' collision decks."""
+    S = [Struct(s) for s in structures]
+    by_way = {d['id']: d for d in decks}
+    done = []
+    for st in S:
+        if not st.d['id'].startswith('chain/'):
+            continue
+        for o in S:
+            if o is st or not o.poly.intersects(st.axis):
+                continue
+            hosts = []
+            for i in range(len(st.x)):
+                p = Point(st.x[i], st.z[i])
+                if o.poly.contains(p) and abs(st.y[i] - o.y_at(o.s_of(st.x[i], st.z[i]))) < 3.0:
+                    hosts.append(i)
+            if not hosts or len(hosts) == len(st.x):
+                continue
+            hs = st.s[hosts]
+            s0, s1 = float(hs.min()), float(hs.max())
+
+            def along(sv):  # arc-length distance from the hosted part of the chain
+                return 0.0 if s0 <= sv <= s1 else min(abs(sv - s0), abs(sv - s1))
+
+            dists = [along(sv) for sv in st.s]
+            kf = int(np.argmax(dists))
+            yf, df = st.d['stations'][5 * kf + 2], max(dists[kf], 1.0)
+            yo_f = o.y_at(o.s_of(st.x[kf], st.z[kf]))
+            g = max(grade, abs(yf - yo_f) / df)
+            # host height where the chain leaves the footprint
+
+            def target(px, pz, y):
+                sv = st.s_of(px, pz)
+                dist = along(sv)
+                yo = o.y_at(o.s_of(float(np.interp(min(max(sv, s0), s1), st.s, st.x)),
+                                   float(np.interp(min(max(sv, s0), s1), st.s, st.z))))
+                if dist == 0.0:
+                    return yo
+                return min(max(y, yo - g * dist), yo + g * dist)
+
+            dmax = 0.0
+            for i in range(len(st.x)):
+                y0 = st.d['stations'][5 * i + 2]  # noqa
+                y1 = target(st.x[i], st.z[i], y0)
+                if abs(y1 - y0) > 0.02:
+                    st.d['stations'][5 * i + 2] = round(float(y1), 2)
+                    dmax = max(dmax, abs(y1 - y0))
+            if dmax < 0.3 or dmax > 1.8:
+                # > 1.8 m: other ways hang off the ramp (Lucy-Dutoit + its stairs) — leave it, the joint
+                # would just move to them
+                if dmax > 1.8:
+                    for i in range(len(st.x)):
+                        st.d['stations'][5 * i + 2] = round(float(st.y[i]), 2)
+                continue
+            for key in [st.d['id']] + [f"way/{w}" for w in st.d.get('ways', [])]:
+                d = by_way.get(key)
+                if not d:
+                    continue
+                for p in d['pts']:
+                    p[2] = round(float(target(p[0], p[1], p[2])), 2)
+            done.append({'chain': st.d['id'], 'onto': o.d['id'], 'maxShift': round(dmax, 2)})
+    report['hangingJoined'] = done

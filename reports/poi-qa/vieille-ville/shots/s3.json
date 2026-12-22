@@ -1,0 +1,19 @@
+[
+ {"cam":[-45,575,-525,-45,500,-612], "wait":5000, "shot":"stf-aerial-s"},
+ {"cam":[-135,565,-645,-45,500,-610], "shot":"stf-aerial-w"},
+ {"cam":[35,550,-640,-45,500,-608], "shot":"stf-aerial-ne"},
+ {"tp":[-110,-600,1.4], "shot":"stf-app-w"},
+ {"keys":["KeyW","ShiftLeft"],"ms":5000},{"shot":"stf-app-w2"},
+ {"tp":[10,-585,4.9], "shot":"stf-app-e"},
+ {"keys":["KeyW","ShiftLeft"],"ms":5000},{"shot":"stf-app-e2"},
+ {"press":"KeyC","wait":1500,"shot":"stf-app-e2-fp"},
+ {"press":"KeyC","wait":300},{"press":"KeyC","wait":300},
+ {"tp":[-46.2,-594.4,-1.411], "shot":"dock-stf"},
+ {"cam":[-52,503,-585,-45,496,-597], "shot":"dock-stf-aerial"},
+ {"tp":[-64.2,-841.4,2.561], "shot":"dock-palud"},
+ {"cam":[-52,501,-828,-58,490,-839], "shot":"dock-palud-aerial"},
+ {"tp":[496.3,-770.4,-3.021], "shot":"dock-ours"},
+ {"cam":[505,542,-755,494,532,-772], "shot":"dock-ours-aerial"},
+ {"tp":[-45,-640,3.14159], "shot":"stf-from-n"},
+ {"fps":"stf"}
+]

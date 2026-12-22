@@ -19,3 +19,6 @@ reports/**/bench-*.json
 reports/perf-boot/before/
 reports/perf-boot/after/
 reports/terrain-fix/robot-snapshot/
+__pycache__/
+*.pyc
+reports/**/latest.json

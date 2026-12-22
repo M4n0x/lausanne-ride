@@ -34,6 +34,8 @@ BLEND = 3.5         # blend back to the DTM over this (m)
 G_WAY, G_WAY_MAX, G_STEPS = 0.22, 0.28, 0.55
 WALL_LOWER = 0.3    # lowering next to building walls always allowed…
 WALL_LOWER_MAX = 1.5  # …and up to this where the buried wall foot (see wall_floor) allows it
+REPAIR_PASSES = 0  # guarded vertex repair: +2 robot terrain spots on same snapshot, off
+REPAIR_MAX = 1.0    # repair only nudges vertices this close to the way's profile
 JUNC_TOL = 3.0     # junction merge only for ways within this of the merged height
 NEED_MAX = 1.0      # raise a street profile at most this much to avoid lowering beside walls
 WALL_MARGIN = 0.3
@@ -220,6 +222,57 @@ def cell_corners(grid, W, cols):
     gj = np.clip(np.floor((Z - grid.z0) / grid.res).astype(int), 0, grid.rows - 2)
     k = gj * cols + gi
     return np.unique(np.concatenate([k, k + 1, k + cols, k + cols + 1]))
+
+
+def repair(grid, Hn, base, ways, fixable, low_ok, passes=2, lim=0.3, reach=2.5):
+    cols = grid.cols
+    Hf, B, F, LO = Hn.ravel(), base.ravel(), fixable.ravel(), low_ok.ravel()
+    n = 0
+    order = sorted(ways, key=lambda W: W['wk'])
+    for _ in range(passes):
+        for W in order:
+            ds = 0.5 if W['steps'] else 1.0
+            ss, x, z, _ = densify(W['pts'], ds)
+            g = Grid(grid.m, Hn)
+            d = np.abs(np.diff(g.height(x, z)))
+            pp = np.interp(ss, W['ss'], W['p'])
+            bad = np.nonzero((d > lim) & (np.abs(np.diff(pp)) <= lim * 0.8))[0]   # only where the profile itself is fine
+            if not len(bad):
+                continue
+            sel = np.zeros(len(ss), bool)
+            for k in bad:
+                sel |= np.abs(ss - ss[k]) <= reach
+            xs, zs, sv = x[sel], z[sel], ss[sel]
+            tx = np.gradient(x)[sel]; tz = np.gradient(z)[sel]
+            tl = np.hypot(tx, tz) + 1e-9
+            nx, nz = -tz / tl, tx / tl
+            hw = min(W['hw'], 2.0)
+            u = np.linspace(-hw, hw, max(3, int(np.ceil(2 * hw / 0.5)) + 1))
+            X = xs[:, None] + u[None, :] * nx[:, None]
+            Z = zs[:, None] + u[None, :] * nz[:, None]
+            S = np.repeat(sv[:, None], len(u), axis=1)
+            U = np.repeat(u[None, :], len(sv), axis=0)
+            gi = np.clip(np.floor((X - grid.x0) / grid.res).astype(int), 0, grid.cols - 2).ravel()
+            gj = np.clip(np.floor((Z - grid.z0) / grid.res).astype(int), 0, grid.rows - 2).ravel()
+            k0 = gj * cols + gi
+            ks = np.concatenate([k0, k0 + 1, k0 + cols, k0 + cols + 1])
+            Ss = np.tile(S.ravel(), 4); Us = np.tile(U.ravel(), 4)
+            ks, first = np.unique(ks, return_index=True)
+            Ss, Us = Ss[first], Us[first]
+            tgt = np.interp(Ss, W['ss'], W['p']) + np.interp(Ss, W['ss'], W['c']) * Us
+            ok = F[ks] & (np.abs(tgt - B[ks]) <= MUST_DEV) & (np.abs(tgt - Hf[ks]) <= REPAIR_MAX)
+            ks, tgt = ks[ok], np.maximum(tgt[ok], LO[ks[ok]])
+            if not len(ks):
+                continue
+            old = Hf[ks].copy()
+            before = d.max()
+            Hf[ks] = tgt
+            after = np.abs(np.diff(g.height(x, z))).max()
+            if after < before - 0.05:
+                n += len(ks)
+            else:
+                Hf[ks] = old
+    return n
 
 
 def densify(pts, ds):
@@ -548,6 +601,13 @@ def main():
     Hn = np.where(~lake_m, np.maximum(Hn, lake + LAKE_PAD + 0.01), Hn)
     Hn[frozen] = H0[frozen]
 
+    # --- 6. repair: where a way's realised centreline still steps > 0.3 m (two levels meeting in one
+    # 2 m cell, a neighbour's blend), set the corners of its riding cells there to its own profile.
+    # Narrow / minor ways first, so wider streets win where they share cells.
+    fixable = ~(frozen | lake_m)
+    nrep = repair(grid, Hn, base, ways, fixable, low_ok, passes=REPAIR_PASSES)
+    print(f'repair: {nrep} vertex updates ({time.time() - t0:.1f}s)')
+
     # --- pins: points other layers baked from the original heightfield keep it (docks y, dock spawn +
     # the 20 m start line, landmark y); original within PIN_R0, smooth blend out to PIN_R1
     pins = []
@@ -584,8 +644,21 @@ def main():
     meta['min'] = float(Hq.min()); meta['max'] = float(Hq.max())
     meta['corridors'] = {'step': 'pipeline/terrain/condition_corridors.py', 'ways': len(ways),
                          'cellsChanged': int((np.abs(Hq - H0) >= 0.01).sum())}
-    with open(os.path.join(OUT, 'meta.json'), 'w') as f:
+    # keep fields other pipeline steps added to the live meta (e.g. `encoded`)
+    live = os.path.join(OUT, 'meta.json')
+    if os.path.exists(live):
+        with open(live) as f:
+            prev = json.load(f)
+        for k, v in prev.items():
+            if k not in meta:
+                meta[k] = v
+    with open(live, 'w') as f:
         json.dump(meta, f, indent=1)
+    enc = os.path.join(ROOT, 'pipeline', 'terrain', 'encode_height.mjs')
+    if os.path.exists(enc):
+        import subprocess
+        if subprocess.run(['node', enc], cwd=ROOT).returncode != 0:
+            print('WARNING: encode_height.mjs failed; re-run it by hand', file=sys.stderr)
 
     # --- report: max centreline steps before / after
     gq = Grid(meta, Hq)

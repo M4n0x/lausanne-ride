@@ -1,0 +1,331 @@
+{
+ "base": "http://127.0.0.1:5234/",
+ "query": "",
+ "size": "1920x1080",
+ "frames": 90,
+ "at": "2026-12-22T19:28:23.945Z",
+ "results": [
+  {
+   "calls": 288,
+   "shadowCalls": 28,
+   "tris": 1787805,
+   "shadowTris": 96507,
+   "callsMed": 288,
+   "trisMed": 1787805,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 4.135416,
+   "gpuP95": 5.962666,
+   "cpuMs": 1.2999999970197678,
+   "intervalMs": 16.700000002980232,
+   "programs": 27,
+   "geometries": 264,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-0"
+  },
+  {
+   "calls": 210,
+   "shadowCalls": 43,
+   "tris": 1831022,
+   "shadowTris": 256404,
+   "callsMed": 210,
+   "trisMed": 1831022,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 4.038708,
+   "gpuP95": 6.003624,
+   "cpuMs": 1.2000000029802322,
+   "intervalMs": 16.69999998807907,
+   "programs": 27,
+   "geometries": 323,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-10"
+  },
+  {
+   "calls": 252,
+   "shadowCalls": 44,
+   "tris": 2131800,
+   "shadowTris": 321625,
+   "callsMed": 252,
+   "trisMed": 2131800,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 3.824125,
+   "gpuP95": 5.030083,
+   "cpuMs": 0.9000000059604645,
+   "intervalMs": 16.799999997019768,
+   "programs": 27,
+   "geometries": 351,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-20"
+  },
+  {
+   "calls": 116,
+   "shadowCalls": 27,
+   "tris": 978904,
+   "shadowTris": 103720,
+   "callsMed": 116,
+   "trisMed": 978904,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 4.167958,
+   "gpuP95": 6.25425,
+   "cpuMs": 1.1000000089406967,
+   "intervalMs": 16.700000002980232,
+   "programs": 27,
+   "geometries": 359,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-30"
+  },
+  {
+   "calls": 379,
+   "shadowCalls": 103,
+   "tris": 2164888,
+   "shadowTris": 559214,
+   "callsMed": 379,
+   "trisMed": 2164888,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 4.225041,
+   "gpuP95": 5.160666,
+   "cpuMs": 1.1000000089406967,
+   "intervalMs": 16.700000002980232,
+   "programs": 29,
+   "geometries": 290,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "debug",
+   "name": "lake"
+  },
+  {
+   "calls": 144,
+   "shadowCalls": 29,
+   "tris": 1704019,
+   "shadowTris": 237168,
+   "callsMed": 144,
+   "trisMed": 1704019,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 4.0785,
+   "gpuP95": 5.785874,
+   "cpuMs": 0.7000000029802322,
+   "intervalMs": 16.700000002980232,
+   "programs": 29,
+   "geometries": 320,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "debug",
+   "name": "cathedral"
+  },
+  {
+   "calls": 72,
+   "shadowCalls": 18,
+   "tris": 777279,
+   "shadowTris": 63582,
+   "callsMed": 72,
+   "trisMed": 777279,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 2.891125,
+   "gpuP95": 6.935083,
+   "cpuMs": 0.5999999940395355,
+   "intervalMs": 16.700000002980232,
+   "programs": 29,
+   "geometries": 316,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "ouchy"
+  },
+  {
+   "calls": 220,
+   "shadowCalls": 22,
+   "tris": 1921457,
+   "shadowTris": 149355,
+   "callsMed": 220,
+   "trisMed": 1921457,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 4.32125,
+   "gpuP95": 6.41225,
+   "cpuMs": 1.2000000029802322,
+   "intervalMs": 16.700000002980232,
+   "programs": 29,
+   "geometries": 346,
+   "textures": 155,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "flon"
+  },
+  {
+   "calls": 133,
+   "shadowCalls": 21,
+   "tris": 1337355,
+   "shadowTris": 137557,
+   "callsMed": 133,
+   "trisMed": 1337355,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 2.726749,
+   "gpuP95": 4.98875,
+   "cpuMs": 1.2999999970197678,
+   "intervalMs": 16.700000002980232,
+   "programs": 29,
+   "geometries": 359,
+   "textures": 155,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "gare"
+  },
+  {
+   "calls": 256,
+   "shadowCalls": 20,
+   "tris": 1999819,
+   "shadowTris": 71089,
+   "callsMed": 209,
+   "trisMed": 1777372,
+   "shadowFrames": 364,
+   "frames": 364,
+   "gpuMs": 4.437375,
+   "gpuP95": 7.242791,
+   "cpuMs": 1.0999999940395355,
+   "intervalMs": 16.69999998807907,
+   "programs": 29,
+   "geometries": 297,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "robot"
+  }
+ ],
+ "sweep": [
+  {
+   "t": 0,
+   "calls": 288,
+   "shadowCalls": 28,
+   "tris": 1844465
+  },
+  {
+   "t": 2,
+   "calls": 281,
+   "shadowCalls": 26,
+   "tris": 1875675
+  },
+  {
+   "t": 4,
+   "calls": 288,
+   "shadowCalls": 43,
+   "tris": 2085493
+  },
+  {
+   "t": 6,
+   "calls": 278,
+   "shadowCalls": 51,
+   "tris": 2119793
+  },
+  {
+   "t": 8,
+   "calls": 253,
+   "shadowCalls": 56,
+   "tris": 2016926
+  },
+  {
+   "t": 10,
+   "calls": 210,
+   "shadowCalls": 43,
+   "tris": 1831022
+  },
+  {
+   "t": 12,
+   "calls": 165,
+   "shadowCalls": 45,
+   "tris": 1691526
+  },
+  {
+   "t": 14,
+   "calls": 153,
+   "shadowCalls": 39,
+   "tris": 1736206
+  },
+  {
+   "t": 16,
+   "calls": 126,
+   "shadowCalls": 29,
+   "tris": 1587855
+  },
+  {
+   "t": 18,
+   "calls": 134,
+   "shadowCalls": 26,
+   "tris": 1666601
+  },
+  {
+   "t": 20,
+   "calls": 252,
+   "shadowCalls": 44,
+   "tris": 2155608
+  },
+  {
+   "t": 22,
+   "calls": 302,
+   "shadowCalls": 83,
+   "tris": 2309310
+  },
+  {
+   "t": 24,
+   "calls": 248,
+   "shadowCalls": 66,
+   "tris": 1936163
+  },
+  {
+   "t": 26,
+   "calls": 214,
+   "shadowCalls": 59,
+   "tris": 1664205
+  },
+  {
+   "t": 28,
+   "calls": 161,
+   "shadowCalls": 40,
+   "tris": 1226105
+  },
+  {
+   "t": 30,
+   "calls": 116,
+   "shadowCalls": 27,
+   "tris": 978904
+  },
+  {
+   "t": 32,
+   "calls": 88,
+   "shadowCalls": 19,
+   "tris": 933998
+  },
+  {
+   "t": 34,
+   "calls": 69,
+   "shadowCalls": 17,
+   "tris": 772568
+  },
+  {
+   "t": 36,
+   "calls": 62,
+   "shadowCalls": 18,
+   "tris": 684386
+  },
+  {
+   "t": 38,
+   "calls": 72,
+   "shadowCalls": 18,
+   "tris": 816105
+  }
+ ]
+}

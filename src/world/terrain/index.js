@@ -16,10 +16,21 @@ import { createImagery } from '../imagery/service.js';
 
 // LOD index -> max camera distance (m) to the chunk AABB. Beyond the last entry: coarsest LOD.
 const LOD_DIST = [400, 1000, 2200, 4500];
+// Aerial cameras (flyover / debug) use shorter LOD distances (perf: ≈ −40 % terrain triangles from the
+// air, where the photo carries the detail); riding keeps the full distances.
+const AERIAL_LOD_SCALE = 0.5;
 const FOCUS_FULL_RES = 140; // full res for chunks within this 2D distance of ctx.focus (ride)
 const HYSTERESIS = 1.12;
 const FRAME_BUDGET_MS = 8;
 const LOAD_BUDGET_MS = 25;
+// Far groups (perf): GROUP_X × GROUP_Z chunks of one low-res atlas sheet are drawn as ONE mesh textured
+// with that sheet (the very pixels the per-chunk low-res textures are cropped from, so nothing changes on
+// screen) when every member wants LOD ≥ GROUP_MIN_LOD and none shows high-res imagery. Members keep
+// their own LOD state, so switching back is a visibility flip (no hole, no build).
+const GROUP_X = 2, GROUP_Z = 3;
+const GROUP_MIN_LOD = 1;
+const GROUP_MAX_LOD = 3; // coarsest group geometry (16 m grid)
+const IMAGERY_MANIFEST = 'imagery/manifest.json';
 
 export default {
   name: 'terrain',
@@ -86,6 +97,121 @@ export default {
       });
     }
 
+    // ------------------------------------------------------------------ far groups (perf)
+    const groupMap = new Map();
+    for (const ch of chunks) {
+      const key = `${Math.floor(ch.icx / GROUP_X)},${Math.floor(ch.icz / GROUP_Z)}`;
+      let g = groupMap.get(key);
+      if (!g) {
+        const mesh = new THREE.Mesh(new THREE.BufferGeometry(), null);
+        mesh.name = `terrain-group:${key}`;
+        mesh.receiveShadow = true;
+        mesh.castShadow = false;
+        mesh.matrixAutoUpdate = false;
+        mesh.visible = false;
+        groupMap.set(key, (g = { key, members: [], mesh, geoms: {}, active: false, sheet: -1 }));
+      }
+      g.members.push(ch);
+      ch.group = g;
+    }
+    const groups = [...groupMap.values()].filter((g) => g.members.length > 1);
+    for (const ch of chunks) if (ch.group && ch.group.members.length < 2) ch.group = null;
+    let atlas = null; // { sheets: [{tex, rows, k}], per, px, cols, margin } once loaded
+    let atlasStarted = false;
+
+    async function loadAtlas() {
+      const m = await ctx.assets.loadJSON(IMAGERY_MANIFEST);
+      const a = m.lowAtlas;
+      if (!a?.files?.length) return;
+      const maxAniso = Math.min(8, ctx.renderer?.capabilities?.getMaxAnisotropy?.() ?? 1);
+      const sheets = await Promise.all(a.files.map(async (rel, k) => {
+        const blob = new Blob([await ctx.assets.loadBinary(rel)], { type: rel.endsWith('.webp') ? 'image/webp' : 'image/jpeg' });
+        const bmp = await createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        const tex = new THREE.Texture(bmp);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.anisotropy = maxAniso;
+        tex.needsUpdate = true;
+        return { tex, k, rows: Math.round(bmp.height / a.px), cols: Math.round(bmp.width / a.px) };
+      }));
+      atlas = { sheets, per: a.rowsPerAtlas, margin: m.margin ?? 0 };
+      for (const g of groups) {
+        const k = Math.floor(g.members[0].icz / atlas.per);
+        const sh = sheets[k];
+        if (!sh || g.members.some((ch) => Math.floor(ch.icz / atlas.per) !== k || ch.icx >= sh.cols)) continue;
+        g.sheet = k;
+        g.mesh.material = makeMaterial(sh.tex);
+        ctx.renderer?.initTexture?.(sh.tex);
+        root.add(g.mesh);
+      }
+    }
+
+    function buildGroupGeometry(g, lod) {
+      const sh = atlas.sheets[g.sheet];
+      const parts = g.members.map((ch) => {
+        const b = geo.chunkBounds(ch.icx, ch.icz), mg = atlas.margin;
+        const rect = { x0: b.x0 - mg, z0: b.z0 - mg, x1: b.x1 + mg, z1: b.z1 + mg };
+        const a = buildChunkArrays(hf, ch.cx, ch.cz, LOD_STEPS[lod], { rect, skirtDepth: ch.skirtDepth, lake: lakeFlags });
+        // chunk uv -> atlas sheet uv (flipY: image row 0 = v 1)
+        const r = ch.icz - g.sheet * atlas.per;
+        for (let k = 0; k < a.uvs.length; k += 2) {
+          a.uvs[k] = (ch.icx + a.uvs[k]) / sh.cols;
+          a.uvs[k + 1] = (sh.rows - 1 - r + a.uvs[k + 1]) / sh.rows;
+        }
+        return a;
+      });
+      let nv = 0, ni = 0;
+      for (const a of parts) { nv += a.positions.length / 3; ni += a.indices.length; }
+      const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+      const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+      let v0 = 0, i0 = 0;
+      const box = new THREE.Box3();
+      for (const a of parts) {
+        pos.set(a.positions, v0 * 3); nor.set(a.normals, v0 * 3); uv.set(a.uvs, v0 * 2);
+        for (let k = 0; k < a.indices.length; k++) idx[i0 + k] = a.indices[k] + v0;
+        v0 += a.positions.length / 3; i0 += a.indices.length;
+        const b = a.bounds;
+        box.expandByPoint(tmp.set(b.x0, b.yMin, b.z0)).expandByPoint(tmp.set(b.x1, b.yMax, b.z1));
+      }
+      const gg = new THREE.BufferGeometry();
+      gg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      gg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      gg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      gg.setIndex(new THREE.BufferAttribute(idx, 1));
+      gg.boundingBox = box;
+      gg.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      gg.userData.triangles = ni / 3;
+      return gg;
+    }
+
+    /** Group on/off after the per-chunk LOD step. Builds at most one group geometry per call. */
+    function updateGroups() {
+      let built = false;
+      for (const g of groups) {
+        let want = false, minLod = LOD_STEPS.length - 1;
+        if (atlas && g.sheet >= 0) {
+          want = true;
+          for (const ch of g.members) {
+            if (ch.lod < 0 || ch.want < GROUP_MIN_LOD || (imagery && imagery.getChunkLevel?.(ch.icx, ch.icz) === 'high')) { want = false; break; }
+            minLod = Math.min(minLod, ch.want);
+          }
+        }
+        if (want) {
+          const lod = Math.min(minLod, GROUP_MAX_LOD);
+          if (!g.geoms[lod]) {
+            if (built) want = false;
+            else { g.geoms[lod] = buildGroupGeometry(g, lod); built = true; }
+          }
+          if (want && g.mesh.geometry !== g.geoms[lod]) g.mesh.geometry = g.geoms[lod];
+        }
+        g.active = want;
+        g.mesh.visible = want;
+        for (const ch of g.members) ch.mesh.visible = !want && ch.lod >= 0;
+      }
+    }
+
     const tmp = new THREE.Vector3();
     function distToAabb(p, e) {
       const dx = Math.max(e.x0 - p.x, 0, p.x - e.x1);
@@ -97,8 +223,9 @@ export default {
       const d = distToAabb(cam, ch.ext);
       // hysteresis: stay on the current (finer) LOD a bit longer
       let lod = LOD_DIST.length;
+      const scale = distScale * (ctx.state === 'ride' || ctx.state === 'paused' ? 1 : AERIAL_LOD_SCALE);
       for (let k = 0; k < LOD_DIST.length; k++) {
-        const lim = LOD_DIST[k] * distScale * (ch.lod >= 0 && ch.lod <= k ? HYSTERESIS : 1);
+        const lim = LOD_DIST[k] * scale * (ch.lod >= 0 && ch.lod <= k ? HYSTERESIS : 1);
         if (d < lim) { lod = k; break; }
       }
       if (focus && ctx.state === 'ride') {
@@ -137,10 +264,11 @@ export default {
       }
     }
 
+    const pending = [];
     /** Process pending LOD changes, nearest/finest first, within `budget` ms. Returns #pending. */
     function step(budget) {
       const cam = ctx.camera.getWorldPosition(tmp);
-      const pending = [];
+      pending.length = 0; // reused: no per-frame allocation
       for (const ch of chunks) {
         ch.want = desiredLod(ch, cam, ctx.focus);
         if (ch.want !== ch.lod) pending.push(ch);
@@ -207,15 +335,22 @@ export default {
         imagery?.update?.(dt, ctx2 || ctx);
         step(FRAME_BUDGET_MS);
         refreshImagery();
+        if (!atlasStarted && (ctx2 || ctx).state !== 'loading') {
+          atlasStarted = true;
+          // after the boot downloads (the imagery service fetches the same sheets right after the first frame)
+          setTimeout(() => loadAtlas().catch((err) => console.warn('[terrain] far-group atlas unavailable', err)), 1500);
+        }
+        updateGroups();
       },
       /** Debug/perf numbers: triangles per LOD for visible chunks. */
       stats() {
-        const s = { chunks: chunks.length, lods: [0, 0, 0, 0, 0], triangles: 0 };
+        const s = { chunks: chunks.length, lods: [0, 0, 0, 0, 0], triangles: 0, groups: groups.length, activeGroups: 0, drawCalls: 0 };
         for (const ch of chunks) {
           if (ch.lod < 0) continue;
           s.lods[ch.lod]++;
-          s.triangles += ch.mesh.geometry.userData.triangles || 0;
+          if (ch.mesh.visible) { s.triangles += ch.mesh.geometry.userData.triangles || 0; s.drawCalls++; }
         }
+        for (const g of groups) if (g.active) { s.activeGroups++; s.drawCalls++; s.triangles += g.mesh.geometry.userData.triangles || 0; }
         return s;
       },
       dispose() {
@@ -224,6 +359,8 @@ export default {
           for (const g of ch.geoms) g?.dispose();
           ch.mesh.material.dispose();
         }
+        for (const g of groups) { for (const gg of Object.values(g.geoms)) gg.dispose(); g.mesh.material?.dispose(); }
+        for (const sh of atlas?.sheets ?? []) { sh.tex.image?.close?.(); sh.tex.dispose(); }
         imagery?.dispose?.();
       },
     };

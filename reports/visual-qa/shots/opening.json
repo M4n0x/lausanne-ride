@@ -1,0 +1,286 @@
+{
+ "size": "1920x1080",
+ "results": [
+  {
+   "name": "fly-00",
+   "file": "reports/visual-qa/shots/opening-fly-00.png",
+   "fps": 59.9,
+   "calls": 126,
+   "tris": 1632984,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    -610,
+    740,
+    1503
+   ]
+  },
+  {
+   "name": "fly-04",
+   "file": "reports/visual-qa/shots/opening-fly-04.png",
+   "fps": 60.1,
+   "calls": 127,
+   "tris": 1889572,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    -554,
+    548,
+    1116
+   ]
+  },
+  {
+   "name": "fly-08",
+   "file": "reports/visual-qa/shots/opening-fly-08.png",
+   "fps": 60.1,
+   "calls": 110,
+   "tris": 1843879,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    -404,
+    491,
+    507
+   ]
+  },
+  {
+   "name": "fly-12",
+   "file": "reports/visual-qa/shots/opening-fly-12.png",
+   "fps": 60.2,
+   "calls": 86,
+   "tris": 1577094,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    -315,
+    550,
+    -114
+   ]
+  },
+  {
+   "name": "fly-16",
+   "file": "reports/visual-qa/shots/opening-fly-16.png",
+   "fps": 60,
+   "calls": 75,
+   "tris": 1436058,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    -142,
+    623,
+    -701
+   ]
+  },
+  {
+   "name": "fly-20",
+   "file": "reports/visual-qa/shots/opening-fly-20.png",
+   "fps": 59.4,
+   "calls": 131,
+   "tris": 1967192,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    9,
+    653,
+    -1067
+   ]
+  },
+  {
+   "name": "fly-24",
+   "file": "reports/visual-qa/shots/opening-fly-24.png",
+   "fps": 59.6,
+   "calls": 116,
+   "tris": 1740163,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    -42,
+    630,
+    -620
+   ]
+  },
+  {
+   "name": "fly-28",
+   "file": "reports/visual-qa/shots/opening-fly-28.png",
+   "fps": 60.6,
+   "calls": 95,
+   "tris": 1160582,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    -384,
+    550,
+    -69
+   ]
+  },
+  {
+   "name": "fly-32",
+   "file": "reports/visual-qa/shots/opening-fly-32.png",
+   "fps": 60,
+   "calls": 64,
+   "tris": 903316,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    -408,
+    502,
+    623
+   ]
+  },
+  {
+   "name": "fly-36",
+   "file": "reports/visual-qa/shots/opening-fly-36.png",
+   "fps": 59.9,
+   "calls": 61,
+   "tris": 758961,
+   "state": "flyover",
+   "player": [
+    -381.2,
+    373.9,
+    791.2,
+    2.97,
+    0
+   ],
+   "cam": [
+    -381,
+    444,
+    792
+   ]
+  },
+  {
+   "name": "landing",
+   "file": "reports/visual-qa/shots/opening-landing.png",
+   "fps": 60.2,
+   "calls": 69,
+   "tris": 809713,
+   "state": "ride",
+   "player": [
+    -381.1,
+    373.9,
+    791.6,
+    2.97,
+    0.4
+   ],
+   "cam": [
+    -382,
+    376,
+    787
+   ]
+  },
+  {
+   "name": "ride-2s",
+   "file": "reports/visual-qa/shots/opening-ride-2s.png",
+   "fps": 60.1,
+   "calls": 70,
+   "tris": 817628,
+   "state": "ride",
+   "player": [
+    -380.2,
+    373.7,
+    796.7,
+    2.97,
+    4
+   ],
+   "cam": [
+    -381,
+    376,
+    791
+   ]
+  },
+  {
+   "name": "ride-5s",
+   "file": "reports/visual-qa/shots/opening-ride-5s.png",
+   "fps": 60.2,
+   "calls": 69,
+   "tris": 778338,
+   "state": "ride",
+   "player": [
+    -377.3,
+    373.5,
+    813.4,
+    2.97,
+    6.2
+   ],
+   "cam": [
+    -378,
+    376,
+    807
+   ]
+  },
+  {
+   "name": "ride-10s",
+   "file": "reports/visual-qa/shots/opening-ride-10s.png",
+   "fps": 59.5,
+   "calls": 112,
+   "tris": 1443338,
+   "state": "ride",
+   "player": [
+    -377.4,
+    373.5,
+    812.8,
+    -0.04,
+    0.3
+   ],
+   "cam": [
+    -380,
+    375,
+    814
+   ]
+  }
+ ],
+ "log": []
+}

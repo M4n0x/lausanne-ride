@@ -1,0 +1,12 @@
+[
+ {"shot":"palud-aerial-s","cam":[-49,560,-770,-49,492,-845], "wait":5000},
+ {"shot":"palud-aerial-e","cam":[20,540,-840,-55,492,-845]},
+ {"tp":[-95,-835,1.57], "shot":"palud-app-w"},
+ {"keys":["KeyW"],"ms":3500,"shot":"palud-app-w2"},
+ {"keys":["KeyW"],"ms":3000,"shot":"palud-app-w3"},
+ {"tp":[-20,-846,4.71], "shot":"palud-app-e"},
+ {"keys":["KeyW"],"ms":3500,"shot":"palud-app-e2"},
+ {"press":"KeyC","wait":1500,"shot":"palud-app-e2-fp"},
+ {"press":"KeyC","wait":500}, {"press":"KeyC","wait":500},
+ {"fps":"palud"}
+]
