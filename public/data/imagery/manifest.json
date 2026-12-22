@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "format": "webp",
+ "cols": 10,
+ "rows": 12,
+ "chunk": 250,
+ "xMin": -1250,
+ "zMin": -1500,
+ "margin": 4.0,
+ "low": {
+  "px": 256,
+  "path": "imagery/low/{cx}_{cz}.webp",
+  "bytes": 1859366
+ },
+ "high": {
+  "px": 1024,
+  "path": "imagery/high/{cx}_{cz}.webp",
+  "bytes": 18337232
+ },
+ "overview": {
+  "path": "imagery/overview.webp",
+  "bytes": 739260
+ },
+ "source": "SWISSIMAGE (WMTS 2056_28 level 27, 0.25 m/px), (c) swisstopo"
+}

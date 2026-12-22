@@ -222,6 +222,12 @@ if (opts.orbit) {
 }
 
 function setCamera(x, y, z, tx, ty, tz) {
+  // Tools/debug: a static camera. Takes control away from the player/flyover until teleport().
+  if (ctx.state === 'ride' || ctx.state === 'flyover') {
+    ctx.player?.setActive?.(false);
+    if (ctx.state === 'flyover') { flyover?.dispose?.(); flyover = null; }
+    ctx.setState('debug');
+  }
   camera.position.set(x, y, z);
   camera.lookAt(tx, ty, tz);
   ctx.focus.set(tx, ty, tz);
@@ -236,7 +242,8 @@ function startRide() {
 }
 
 // ------------------------------------------------------------------ main loop
-const clock = new THREE.Clock();
+const timer = new THREE.Timer();
+timer.connect?.(document); // pauses delta while the tab is hidden
 const LAYER_NAMES = LAYERS.map((l) => l.name);
 let lastNear = camera.near;
 function adaptNearPlane() {
@@ -249,8 +256,9 @@ function adaptNearPlane() {
   }
 }
 
-function frame() {
-  const dt = Math.min(clock.getDelta(), 0.1);
+function frame(timestamp) {
+  timer.update(timestamp);
+  const dt = Math.min(timer.getDelta(), 0.1);
   ctx.time += dt;
   if (ctx.state === 'flyover' && flyover) {
     if (flyover.update(dt)) startRide();
@@ -300,7 +308,12 @@ renderer.setAnimationLoop(frame);
 // ------------------------------------------------------------------ tool hooks
 Object.assign(game, {
   setCamera,
-  teleport(x, z, heading = 0) { ctx.player?.teleport?.(x, z, heading); },
+  teleport(x, z, heading = 0) {
+    if (!ctx.player) return;
+    ctx.player.teleport?.(x, z, heading);
+    ctx.player.setActive?.(true);
+    ctx.setState('ride');
+  },
   skipIntro() { if (ctx.state === 'flyover') { flyover?.skip?.(); startRide(); } },
   renderOnce() { renderer.render(scene, camera); },
 });

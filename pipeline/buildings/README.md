@@ -1,0 +1,59 @@
+# Buildings pipeline
+
+swissBUILDINGS3D 3.0 (LOD2, 2020 sheets) → per-chunk compressed meshes + collider footprints.
+
+## Regenerate (from the repo root)
+
+```sh
+.venv/bin/python -I pipeline/buildings/fetch.py    # raw downloads → data-raw/buildings/ (cached, ~110 MB)
+.venv/bin/python -I pipeline/buildings/build.py    # ~20 s → data-raw/buildings/build/ + public/data/buildings/footprints.bin.gz
+node pipeline/buildings/encode.mjs                 # <1 s  → public/data/buildings/buildings.bin.gz + meta.json
+node --test test/buildings.test.js
+```
+
+Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipatch),
+`data-raw/buildings/swissimage/*_2_2056.tif` (SWISSIMAGE 2 m, 2020), `public/data/terrain/{height.bin,meta.json}`,
+`data-raw/osm/osm.json` (names, landmarks, building passages, buildings missing in 2020).
+
+## What build.py does
+
+1. Reads the `Wall`, `Roof`, `Floor` layers with pyogrio (GDAL's multipatch layer type `Unknown|25D` is
+   monkey-patched into pyogrio's type table; geometries arrive as TIN Z / MultiPolygon Z WKB, parsed by
+   `wkb.py`). Deduplicates by UUID across sheets, skips `Unterirdisches Gebaeude`.
+2. Clips by footprint centroid to the core area + 30 m; converts LV95/LN02 → local
+   (x = E − 2538250, y = H, z = 1151750 − N).
+3. Groups: building = Wall/Floor UUID; roofs join by UUID, else the footprint containing them, else
+   stay standalone canopies (roofs > 6 m above ground get walls extruded from their outline).
+4. Walls: foot vertices (= Floor vertices less than 2.5 m above the DTM) drop to (lowest terrain under
+   the footprint − 1.5 m), so nothing floats on Lausanne's slopes. Floor faces are not rendered, except
+   parts ≥ 2.6 m above the terrain (open ground floors), which also become holes in the collider.
+5. Building passages: OSM highways with `tunnel=building_passage` / `covered=yes` → corridor
+   (width + 1 m, ends extended 2 m). Cut out of the collider footprint; in the render mesh the walls
+   inside the corridor are cut below a ceiling (ground + 3.6 m, under the lowest roof above) and a
+   lining (side walls + ceiling) is added. `meta.passages[]` lists every cut (`opening3d` = rendered).
+6. OSM fill: OSM buildings in the core not covered (> 20 %) by swisstopo (mostly built after 2020)
+   are extruded (height / levels × 3.1 m / type default) with a flat roof.
+7. Colours (sRGB u8 per vertex): walls from the plaster palette per building (hash), sandstone for the
+   cathedral and Château Saint-Maire (matched via OSM names), lighter stone for other historic
+   churches/castles; roofs = robust median of the aerial photo inside the eroded roof outline, used as a
+   classifier (warm tile / grey / green, light / dark) and mapped onto the roof palette.
+8. Facades: edge-connected coplanar triangles (merged across T-junctions) form one facade; each vertex
+   stores `u` = metres along its facade (window shader coordinate). Windows only on facades
+   ≥ 14 m² and ≥ 3.5 m tall; info byte = `kind << 6 | seed` (0 roof, 1 wall+windows, 2 plain, 3 stone).
+9. Winding normalised (CCW = outside) so the renderer can use `shadowSide = BackSide`.
+10. Merged per 250 m chunk (by footprint centroid), welded; footprints: holes split into simple rings.
+
+encode.mjs quantizes positions to u16 (1 cm, chunk origin), packs u into the 4th component,
+`reorderMesh` + meshopt vertex/index codecs, gzip. Runtime decodes with
+`three/addons/libs/meshopt_decoder.module.js` (one mesh + one shared material per chunk).
+
+## Files
+
+| file | content |
+|---|---|
+| `public/data/buildings/buildings.bin.gz` | `CMB1` + JSON header (chunks: origin, scale, counts, offsets) + meshopt streams |
+| `public/data/buildings/footprints.bin.gz` | `CMF1`, u32 count, per ring: u32 id, f32 yMin, f32 yMax, u32 n, n × (f32 x, f32 z) |
+| `public/data/buildings/meta.json` | counts, sizes, landmarks / notable buildings (OSM name, local x/z, building ids, top y), passages |
+
+Note: the Vite dev server serves `*.gz` with `Content-Encoding: gzip`; `src/world/buildings/load.js`
+therefore fetches in the browser itself and gunzips only if the gzip magic is still present.

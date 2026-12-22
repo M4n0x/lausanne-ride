@@ -1,0 +1,12 @@
+{
+ "url": "imagery/overview.webp",
+ "width": 1600,
+ "height": 1920,
+ "rect": {
+  "x0": -1250,
+  "z0": -1500,
+  "x1": 1250,
+  "z1": 1500
+ },
+ "note": "row 0 = north (z0), column 0 = west (x0)"
+}

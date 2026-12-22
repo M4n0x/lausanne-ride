@@ -71,7 +71,12 @@ export async function loadBinary(rel) {
   loadStats.bytes += buf.byteLength;
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   loadStats.log.push({ rel, bytes: buf.byteLength, ms: Math.round(t1 - t0) });
-  return rel.endsWith('.gz') ? gunzip(buf) : buf;
+  // Servers may already have decoded it (Vite dev sends .gz with Content-Encoding: gzip): check the magic bytes.
+  if (rel.endsWith('.gz') && buf.byteLength >= 2) {
+    const m = new Uint8Array(buf, 0, 2);
+    if (m[0] === 0x1f && m[1] === 0x8b) return gunzip(buf);
+  }
+  return buf;
 }
 
 export async function loadText(rel) {

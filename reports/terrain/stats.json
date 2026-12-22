@@ -1,0 +1,62 @@
+[
+ {
+  "view": "city-from-lake",
+  "layerMs": 93,
+  "ready": 134,
+  "calls": 120,
+  "tris": 165706,
+  "tex": 121,
+  "errors": 0,
+  "console": ""
+ },
+ {
+  "view": "cathedral",
+  "layerMs": 86,
+  "ready": 119,
+  "calls": 28,
+  "tris": 401544,
+  "tex": 121,
+  "errors": 0,
+  "console": ""
+ },
+ {
+  "view": "ouchy",
+  "layerMs": 76,
+  "ready": 107,
+  "calls": 75,
+  "tris": 506614,
+  "tex": 121,
+  "errors": 0,
+  "console": ""
+ },
+ {
+  "view": "flon",
+  "layerMs": 63,
+  "ready": 99,
+  "calls": 20,
+  "tris": 329358,
+  "tex": 121,
+  "errors": 0,
+  "console": ""
+ },
+ {
+  "view": "street-palud",
+  "layerMs": 85,
+  "ready": 120,
+  "calls": 16,
+  "tris": 295522,
+  "tex": 121,
+  "errors": 0,
+  "console": ""
+ },
+ {
+  "view": "topdown",
+  "layerMs": 88,
+  "ready": 123,
+  "calls": 120,
+  "tris": 76800,
+  "tex": 121,
+  "errors": 0,
+  "console": ""
+ }
+]

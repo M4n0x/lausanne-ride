@@ -1,0 +1,47 @@
+{
+ "ready": true,
+ "loadMs": 337,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 16,
+  "layers": {
+   "buildings": 45,
+   "terrain": 101
+  },
+  "colliders": {
+   "buildings": 22
+  },
+  "ready": 134
+ },
+ "errors": [],
+ "frames": 1070,
+ "loaded": {
+  "requests": 5,
+  "bytes": 7328998,
+  "failed": 0
+ },
+ "render": {
+  "calls": 30,
+  "triangles": 400943,
+  "geometries": 303,
+  "textures": 121
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+ ],
+ "shots": [
+  "reports/buildings/final/01-city-from-lake.png",
+  "reports/buildings/final/02-cathedral-close.png",
+  "reports/buildings/final/03-palud-street.png",
+  "reports/buildings/final/04-flon.png",
+  "reports/buildings/final/05-ouchy.png",
+  "reports/buildings/final/06-flon-europe-street.png",
+  "reports/buildings/final/07-cathedral-street.png",
+  "reports/buildings/final/08-chateau-st-maire.png",
+  "reports/buildings/final/09-ouchy-street.png",
+  "reports/buildings/final/10-st-francois-street.png",
+  "reports/buildings/final/11-palud-street-north.png"
+ ]
+}

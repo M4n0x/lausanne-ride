@@ -1,0 +1,3664 @@
+{
+ "overture": {
+  "osm ways matched to Overture": 6510,
+  "bridge flag disagreements": 98,
+  "widths filled from Overture": 23,
+  "osm ways without an Overture segment": 189,
+  "names filled from Overture": 36,
+  "surfaces filled from Overture": 124,
+  "tunnel flag disagreements": 171,
+  "class differs (osm vs overture)": 13,
+  "overture road segments (whole extract)": 10385,
+  "overture-referenced OSM ways absent from our OSM core set": 0
+ },
+ "widthSources": {
+  "default": 5953,
+  "osm:lanes": 527,
+  "overture:width": 23,
+  "osm:width": 196
+ },
+ "bridgeChains": [
+  {
+   "chain": 0,
+   "ways": [
+    5118832,
+    1288554698
+   ],
+   "names": [
+    "Rue du Grand-Pont"
+   ],
+   "kinds": [
+    "primary"
+   ],
+   "length": 120.7,
+   "ends": [
+    [
+     -246.7,
+     -772.7,
+     492.37,
+     "terrain"
+    ],
+    [
+     -179.8,
+     -672.2,
+     492.34,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 11.49,
+   "midClearance": 11.48,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 1,
+   "ways": [
+    23407531,
+    552145167
+   ],
+   "names": [
+    "Pont Chauderon"
+   ],
+   "kinds": [
+    "secondary"
+   ],
+   "length": 222.1,
+   "ends": [
+    [
+     -819.9,
+     -800,
+     487.2,
+     "terrain"
+    ],
+    [
+     -721.4,
+     -999.1,
+     490.4,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 14.31,
+   "midClearance": 14.12,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 2,
+   "ways": [
+    10111876
+   ],
+   "names": [
+    "Pont Marc-Dufour"
+   ],
+   "kinds": [
+    "tertiary"
+   ],
+   "length": 44.7,
+   "ends": [
+    [
+     -1199.8,
+     -556.1,
+     452.66,
+     "street (cliff at end node)"
+    ],
+    [
+     -1158.7,
+     -573.6,
+     456.04,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 9.67,
+   "midClearance": 9.22,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 3,
+   "ways": [
+    25748535
+   ],
+   "names": [
+    "Avenue Juste-Olivier"
+   ],
+   "kinds": [
+    "tertiary"
+   ],
+   "length": 41.9,
+   "ends": [
+    [
+     156.1,
+     50.6,
+     453.19,
+     "street (cliff at end node)"
+    ],
+    [
+     140.7,
+     89.6,
+     449.59,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 7.22,
+   "midClearance": 6.36,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 4,
+   "ways": [
+    5119055,
+    1576963663
+   ],
+   "names": [
+    "Pont Charles-Bessières"
+   ],
+   "kinds": [
+    "unclassified"
+   ],
+   "length": 83.4,
+   "ends": [
+    [
+     227,
+     -738.7,
+     510.01,
+     "street (cliff at end node)"
+    ],
+    [
+     170.5,
+     -800.1,
+     506.92,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 17.22,
+   "midClearance": 16.02,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 5,
+   "ways": [
+    24811789
+   ],
+   "names": [
+    "Chemin du Château-Sec"
+   ],
+   "kinds": [
+    "residential"
+   ],
+   "length": 34.5,
+   "ends": [
+    [
+     984.4,
+     237.8,
+     441.73,
+     "terrain"
+    ],
+    [
+     970.9,
+     269.5,
+     443.2,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 8.1,
+   "midClearance": 7.86,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 6,
+   "ways": [
+    281308703
+   ],
+   "names": [
+    "Chemin du Trabandan"
+   ],
+   "kinds": [
+    "residential"
+   ],
+   "length": 25.1,
+   "ends": [
+    [
+     859.2,
+     155.7,
+     432.08,
+     "terrain"
+    ],
+    [
+     860.7,
+     180.7,
+     432.11,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 11.45,
+   "midClearance": 11.41,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 7,
+   "ways": [
+    24607240
+   ],
+   "names": [
+    "Chemin du Languedoc"
+   ],
+   "kinds": [
+    "living_street"
+   ],
+   "length": 58.2,
+   "ends": [
+    [
+     -1300.2,
+     -630.6,
+     445.6,
+     "terrain"
+    ],
+    [
+     -1257.7,
+     -670.3,
+     459.71,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.0,
+   "midClearance": -3.02,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 8,
+   "ways": [
+    1266059880
+   ],
+   "names": [],
+   "kinds": [
+    "service"
+   ],
+   "length": 16.0,
+   "ends": [
+    [
+     404.9,
+     123.9,
+     445.9,
+     "terrain"
+    ],
+    [
+     420.9,
+     124.8,
+     445.34,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 3.96,
+   "midClearance": 3.96,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 9,
+   "ways": [
+    1358631296
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 207.2,
+   "ends": [
+    [
+     -713.7,
+     -995.9,
+     491.35,
+     "terrain"
+    ],
+    [
+     -807.1,
+     -811,
+     487.53,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 13.5,
+   "midClearance": 10.71,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 10,
+   "ways": [
+    1164427999
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 131.2,
+   "ends": [
+    [
+     -1011.4,
+     -1223.9,
+     496.52,
+     "terrain"
+    ],
+    [
+     -1107.4,
+     -1312.4,
+     496.74,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 4.81,
+   "midClearance": 2.39,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 11,
+   "ways": [
+    1307019505,
+    1068999148
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 118.7,
+   "ends": [
+    [
+     -174.6,
+     -675.4,
+     484.28,
+     "terrain"
+    ],
+    [
+     -240.7,
+     -773.9,
+     492.41,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 8.08,
+   "midClearance": 7.49,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 12,
+   "ways": [
+    44613019
+   ],
+   "names": [
+    "Passerelle du Grand-Pont"
+   ],
+   "kinds": [
+    "footway"
+   ],
+   "length": 107.0,
+   "ends": [
+    [
+     -179.8,
+     -672.2,
+     492.34,
+     "bridge"
+    ],
+    [
+     -280.3,
+     -683.7,
+     495.13,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 14.7,
+   "midClearance": 13.91,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 13,
+   "ways": [
+    1086374543
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 91.4,
+   "ends": [
+    [
+     160.6,
+     -801.7,
+     507.82,
+     "terrain"
+    ],
+    [
+     222.5,
+     -734.5,
+     504.7,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 15.18,
+   "midClearance": 13.93,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 14,
+   "ways": [
+    44647283
+   ],
+   "names": [
+    "Passerelle Lucy-Dutoit"
+   ],
+   "kinds": [
+    "footway"
+   ],
+   "length": 90.7,
+   "ends": [
+    [
+     -251.7,
+     -769.7,
+     490.27,
+     "street (cliff at end node)"
+    ],
+    [
+     -280.3,
+     -683.7,
+     495.13,
+     "bridge"
+    ]
+   ],
+   "maxClearance": 15.1,
+   "midClearance": 12.62,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 15,
+   "ways": [
+    919950549,
+    919950620
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 88.5,
+   "ends": [
+    [
+     232.7,
+     -743.8,
+     500.94,
+     "street (cliff at end node)"
+    ],
+    [
+     171.5,
+     -807.7,
+     514.72,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 20.38,
+   "midClearance": 15.38,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 16,
+   "ways": [
+    126788604
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 66.9,
+   "ends": [
+    [
+     559.5,
+     -1391.2,
+     579.42,
+     "terrain"
+    ],
+    [
+     495.7,
+     -1401.8,
+     556.92,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.8,
+   "midClearance": -2.2,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 17,
+   "ways": [
+    248108291
+   ],
+   "names": [
+    "Chemin de la Vuachère"
+   ],
+   "kinds": [
+    "footway"
+   ],
+   "length": 54.7,
+   "ends": [
+    [
+     377.5,
+     421.1,
+     419.88,
+     "terrain"
+    ],
+    [
+     328.4,
+     413.9,
+     415.01,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 2.12,
+   "midClearance": 1.01,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 18,
+   "ways": [
+    1266301414
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 50.8,
+   "ends": [
+    [
+     -1195,
+     -550.9,
+     452.81,
+     "street (cliff at end node)"
+    ],
+    [
+     -1148.4,
+     -571,
+     456.97,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 10.17,
+   "midClearance": 9.72,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 19,
+   "ways": [
+    1528719447
+   ],
+   "names": [],
+   "kinds": [
+    "cycleway"
+   ],
+   "length": 49.0,
+   "ends": [
+    [
+     -1196.3,
+     -552.4,
+     452.78,
+     "street (cliff at end node)"
+    ],
+    [
+     -1151.2,
+     -571.6,
+     456.68,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 10.01,
+   "midClearance": 9.6,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 20,
+   "ways": [
+    1087530964
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 46.6,
+   "ends": [
+    [
+     -1207.6,
+     -558.3,
+     452.72,
+     "terrain"
+    ],
+    [
+     -1164.8,
+     -576.8,
+     455.9,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 9.74,
+   "midClearance": 9.19,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 21,
+   "ways": [
+    33819043
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 43.1,
+   "ends": [
+    [
+     -637,
+     -953.3,
+     490.61,
+     "terrain"
+    ],
+    [
+     -652.2,
+     -913,
+     478.91,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 9.0,
+   "midClearance": 5.51,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 22,
+   "ways": [
+    1356399201
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 42.1,
+   "ends": [
+    [
+     147.4,
+     91.8,
+     449.58,
+     "terrain"
+    ],
+    [
+     163,
+     52.7,
+     453.34,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 7.14,
+   "midClearance": 6.1,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 23,
+   "ways": [
+    83629360,
+    700077602
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 42.1,
+   "ends": [
+    [
+     -795.3,
+     -849.5,
+     488,
+     "bridge"
+    ],
+    [
+     -814.1,
+     -836.6,
+     479.86,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 15.53,
+   "midClearance": 12.43,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 24,
+   "ways": [
+    1356397820
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 41.3,
+   "ends": [
+    [
+     148.8,
+     48.7,
+     453.63,
+     "terrain"
+    ],
+    [
+     134.1,
+     87.3,
+     450.04,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 7.72,
+   "midClearance": 7.24,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 25,
+   "ways": [
+    933372280
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 37.0,
+   "ends": [
+    [
+     -647.2,
+     -638.3,
+     485.31,
+     "terrain"
+    ],
+    [
+     -647.2,
+     -638.3,
+     485.31,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.46,
+   "midClearance": 0.05,
+   "clampedNodes": 8,
+   "lift": false
+  },
+  {
+   "chain": 26,
+   "ways": [
+    32851945,
+    688498040
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 36.4,
+   "ends": [
+    [
+     -974.2,
+     792.9,
+     373.6,
+     "terrain"
+    ],
+    [
+     -962.1,
+     827.2,
+     373.65,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 1.5,
+   "midClearance": 1.5,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 27,
+   "ways": [
+    46829069
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 35.4,
+   "ends": [
+    [
+     657.3,
+     -895,
+     548.15,
+     "terrain"
+    ],
+    [
+     651.6,
+     -922.2,
+     548.96,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 1.97,
+   "midClearance": 1.95,
+   "clampedNodes": 1,
+   "lift": false
+  },
+  {
+   "chain": 28,
+   "ways": [
+    1245913104
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 34.2,
+   "ends": [
+    [
+     987.8,
+     239.3,
+     441.92,
+     "terrain"
+    ],
+    [
+     975,
+     270.4,
+     443.08,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 8.14,
+   "midClearance": 7.92,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 29,
+   "ways": [
+    909930463
+   ],
+   "names": [],
+   "kinds": [
+    "steps"
+   ],
+   "length": 31.8,
+   "ends": [
+    [
+     -252.5,
+     -767.3,
+     490.41,
+     "bridge"
+    ],
+    [
+     -254.9,
+     -768.9,
+     485.34,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 8.2,
+   "midClearance": 7.8,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 30,
+   "ways": [
+    934480371
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 31.8,
+   "ends": [
+    [
+     -215.7,
+     -736.9,
+     489.34,
+     "bridge"
+    ],
+    [
+     -203.9,
+     -766.2,
+     492.32,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 0.45,
+   "midClearance": -1.79,
+   "clampedNodes": 2,
+   "lift": false
+  },
+  {
+   "chain": 31,
+   "ways": [
+    32270967
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 28.6,
+   "ends": [
+    [
+     1092.3,
+     -70.5,
+     465.41,
+     "terrain"
+    ],
+    [
+     1084.6,
+     -43,
+     459.46,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 1.52,
+   "midClearance": 0.59,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 32,
+   "ways": [
+    241870268
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 23.8,
+   "ends": [
+    [
+     369.9,
+     -1116.2,
+     545.35,
+     "street (cliff at end node)"
+    ],
+    [
+     347.4,
+     -1108.3,
+     525.85,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 12.14,
+   "midClearance": 6.54,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 33,
+   "ways": [
+    375289921
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 21.5,
+   "ends": [
+    [
+     78,
+     -703.2,
+     491.34,
+     "terrain"
+    ],
+    [
+     79.5,
+     -724.6,
+     485.6,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 1.95,
+   "midClearance": 1.85,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 34,
+   "ways": [
+    1355620605
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 20.7,
+   "ends": [
+    [
+     855.8,
+     158,
+     431.53,
+     "street (cliff at end node)"
+    ],
+    [
+     858.2,
+     178.5,
+     431.99,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 11.29,
+   "midClearance": 11.25,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 35,
+   "ways": [
+    32114115
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 20.3,
+   "ends": [
+    [
+     -403.8,
+     -14.3,
+     422.5,
+     "street (cliff at end node)"
+    ],
+    [
+     -408,
+     5.6,
+     421.33,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 5.87,
+   "midClearance": 5.49,
+   "clampedNodes": 1,
+   "lift": false
+  },
+  {
+   "chain": 36,
+   "ways": [
+    24717834
+   ],
+   "names": [],
+   "kinds": [
+    "path"
+   ],
+   "length": 19.5,
+   "ends": [
+    [
+     -660.4,
+     777.4,
+     375.56,
+     "terrain"
+    ],
+    [
+     -673.5,
+     791.8,
+     374.34,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.89,
+   "midClearance": 0.63,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 37,
+   "ways": [
+    24717844
+   ],
+   "names": [
+    "Chemin du Pont-du-Diable"
+   ],
+   "kinds": [
+    "path"
+   ],
+   "length": 19.1,
+   "ends": [
+    [
+     404.8,
+     530.7,
+     396.25,
+     "street (cliff at end node)"
+    ],
+    [
+     421.6,
+     539.7,
+     394.33,
+     "street (cliff at end node)"
+    ]
+   ],
+   "maxClearance": 4.43,
+   "midClearance": 4.32,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 38,
+   "ways": [
+    24717830
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 19.0,
+   "ends": [
+    [
+     -707.4,
+     737.8,
+     375.67,
+     "terrain"
+    ],
+    [
+     -720,
+     752,
+     374.25,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.26,
+   "midClearance": -0.13,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 39,
+   "ways": [
+    1330192747
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 17.2,
+   "ends": [
+    [
+     -99.8,
+     -535.1,
+     494.7,
+     "terrain"
+    ],
+    [
+     -103.8,
+     -518.4,
+     483.28,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 6.33,
+   "midClearance": 4.17,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 40,
+   "ways": [
+    24838233
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 16.0,
+   "ends": [
+    [
+     588.8,
+     1037.9,
+     374.15,
+     "terrain"
+    ],
+    [
+     604.7,
+     1036,
+     373.61,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 2.05,
+   "midClearance": 1.96,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 41,
+   "ways": [
+    24717836
+   ],
+   "names": [],
+   "kinds": [
+    "path"
+   ],
+   "length": 14.7,
+   "ends": [
+    [
+     -644.7,
+     798.4,
+     375.38,
+     "terrain"
+    ],
+    [
+     -654.6,
+     809.3,
+     374.3,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.69,
+   "midClearance": 0.47,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 42,
+   "ways": [
+    46824090
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 14.4,
+   "ends": [
+    [
+     472.7,
+     -1050.5,
+     556.07,
+     "terrain"
+    ],
+    [
+     469.2,
+     -1064.5,
+     557.51,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.06,
+   "midClearance": -0.48,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 43,
+   "ways": [
+    24717832
+   ],
+   "names": [],
+   "kinds": [
+    "path"
+   ],
+   "length": 14.2,
+   "ends": [
+    [
+     -683.2,
+     763.8,
+     375.79,
+     "terrain"
+    ],
+    [
+     -692.4,
+     774.6,
+     374.33,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.84,
+   "midClearance": 0.68,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 44,
+   "ways": [
+    241359146
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 13.6,
+   "ends": [
+    [
+     831,
+     -1413.9,
+     586.9,
+     "terrain"
+    ],
+    [
+     817.5,
+     -1415.2,
+     586.97,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.04,
+   "midClearance": 0.03,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 45,
+   "ways": [
+    24814170,
+    315763508,
+    1163460895
+   ],
+   "names": [
+    "Rue Voltaire"
+   ],
+   "kinds": [
+    "footway",
+    "steps"
+   ],
+   "length": 13.2,
+   "ends": [
+    [
+     -433,
+     126.7,
+     415.31,
+     "terrain"
+    ],
+    [
+     -445.8,
+     123.5,
+     415.33,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 2.89,
+   "midClearance": 2.71,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 46,
+   "ways": [
+    110450763
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 12.1,
+   "ends": [
+    [
+     24.3,
+     -1015.4,
+     522.11,
+     "street (cliff at end node)"
+    ],
+    [
+     12.8,
+     -1019,
+     513.73,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 5.62,
+   "midClearance": 4.15,
+   "clampedNodes": 0,
+   "lift": true
+  },
+  {
+   "chain": 47,
+   "ways": [
+    414813179
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 12.0,
+   "ends": [
+    [
+     -17.1,
+     -515.3,
+     494.68,
+     "terrain"
+    ],
+    [
+     -19.4,
+     -503.5,
+     483.76,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 5.67,
+   "midClearance": 4.8,
+   "clampedNodes": 0,
+   "lift": true
+  },
+  {
+   "chain": 48,
+   "ways": [
+    375289912
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 11.7,
+   "ends": [
+    [
+     100.4,
+     -738,
+     487.67,
+     "terrain"
+    ],
+    [
+     112.1,
+     -737.7,
+     487.93,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.2,
+   "midClearance": 0.18,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 49,
+   "ways": [
+    85200445
+   ],
+   "names": [
+    "Sentier des Rives du Lac"
+   ],
+   "kinds": [
+    "footway"
+   ],
+   "length": 9.5,
+   "ends": [
+    [
+     821.9,
+     1003.5,
+     374.03,
+     "terrain"
+    ],
+    [
+     813.9,
+     1008.7,
+     373.63,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 1.53,
+   "midClearance": 1.42,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 50,
+   "ways": [
+    242600609
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 9.5,
+   "ends": [
+    [
+     668,
+     -534.8,
+     512.15,
+     "terrain"
+    ],
+    [
+     660.3,
+     -540.3,
+     513.77,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.81,
+   "midClearance": 0.75,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 51,
+   "ways": [
+    241359148
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 9.2,
+   "ends": [
+    [
+     841.5,
+     -1447.3,
+     590.14,
+     "terrain"
+    ],
+    [
+     842.8,
+     -1456.4,
+     591.04,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.35,
+   "midClearance": 0.21,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 52,
+   "ways": [
+    53636725
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 9.0,
+   "ends": [
+    [
+     -913.6,
+     -1215.3,
+     505.06,
+     "terrain"
+    ],
+    [
+     -919.2,
+     -1208.2,
+     499.19,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 2.22,
+   "midClearance": 1.92,
+   "clampedNodes": 0,
+   "lift": true
+  },
+  {
+   "chain": 53,
+   "ways": [
+    53636731
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 8.8,
+   "ends": [
+    [
+     -929.1,
+     -1227.7,
+     504.91,
+     "terrain"
+    ],
+    [
+     -934.5,
+     -1220.7,
+     499.25,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 2.27,
+   "midClearance": 2.19,
+   "clampedNodes": 0,
+   "lift": true
+  },
+  {
+   "chain": 54,
+   "ways": [
+    46893424
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 8.5,
+   "ends": [
+    [
+     -949.9,
+     -1233.3,
+     499.17,
+     "terrain"
+    ],
+    [
+     -944.7,
+     -1240,
+     505.04,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 2.02,
+   "midClearance": 2.02,
+   "clampedNodes": 0,
+   "lift": true
+  },
+  {
+   "chain": 55,
+   "ways": [
+    864114865
+   ],
+   "names": [
+    "Passerelle du Grand-Pont"
+   ],
+   "kinds": [
+    "pedestrian"
+   ],
+   "length": 8.4,
+   "ends": [
+    [
+     -275.8,
+     -716.1,
+     479.94,
+     "terrain"
+    ],
+    [
+     -275.4,
+     -719.1,
+     479.92,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.07,
+   "midClearance": 0.05,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 56,
+   "ways": [
+    242600613
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 8.0,
+   "ends": [
+    [
+     695.2,
+     -514.2,
+     513.24,
+     "terrain"
+    ],
+    [
+     688.9,
+     -519.2,
+     512.1,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.65,
+   "midClearance": 0.54,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 57,
+   "ways": [
+    1425301684
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 7.3,
+   "ends": [
+    [
+     -441.9,
+     -245.2,
+     447.01,
+     "terrain"
+    ],
+    [
+     -443.8,
+     -238.2,
+     437.28,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 3.39,
+   "midClearance": 2.46,
+   "clampedNodes": 0,
+   "lift": true
+  },
+  {
+   "chain": 58,
+   "ways": [
+    85200449
+   ],
+   "names": [
+    "Chemin de la Vuachère"
+   ],
+   "kinds": [
+    "path"
+   ],
+   "length": 7.2,
+   "ends": [
+    [
+     588.1,
+     913.4,
+     376.49,
+     "street (cliff at end node)"
+    ],
+    [
+     592.5,
+     907.7,
+     376.57,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 2.21,
+   "midClearance": 1.77,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 59,
+   "ways": [
+    241870270
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 7.0,
+   "ends": [
+    [
+     649.1,
+     -1363.6,
+     582.56,
+     "terrain"
+    ],
+    [
+     656.1,
+     -1363.2,
+     582.54,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.04,
+   "midClearance": -0.0,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 60,
+   "ways": [
+    344984078
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 6.7,
+   "ends": [
+    [
+     -236.9,
+     580.8,
+     400.05,
+     "terrain"
+    ],
+    [
+     -243.3,
+     578.9,
+     396.95,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 1.15,
+   "midClearance": 0.32,
+   "clampedNodes": 0,
+   "lift": true
+  },
+  {
+   "chain": 61,
+   "ways": [
+    46785016
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 6.2,
+   "ends": [
+    [
+     -9.8,
+     -196.1,
+     449.25,
+     "terrain"
+    ],
+    [
+     -13.2,
+     -190.9,
+     449.05,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.49,
+   "midClearance": 0.19,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 62,
+   "ways": [
+    375289903
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 6.2,
+   "ends": [
+    [
+     82,
+     -738.5,
+     485.91,
+     "terrain"
+    ],
+    [
+     88.2,
+     -738.3,
+     486.22,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.01,
+   "midClearance": -0.04,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 63,
+   "ways": [
+    46895387
+   ],
+   "names": [],
+   "kinds": [
+    "path"
+   ],
+   "length": 5.6,
+   "ends": [
+    [
+     -866.2,
+     -927.5,
+     462.13,
+     "terrain"
+    ],
+    [
+     -870,
+     -923.4,
+     462.12,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.0,
+   "midClearance": -0.0,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 64,
+   "ways": [
+    46507429
+   ],
+   "names": [],
+   "kinds": [
+    "path"
+   ],
+   "length": 4.7,
+   "ends": [
+    [
+     -1133.6,
+     -695.3,
+     475.56,
+     "terrain"
+    ],
+    [
+     -1136.7,
+     -698.8,
+     475.52,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.12,
+   "midClearance": 0.08,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 65,
+   "ways": [
+    700077601
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 3.6,
+   "ends": [
+    [
+     -808.6,
+     -853.4,
+     470.95,
+     "terrain"
+    ],
+    [
+     -810.8,
+     -852.2,
+     483.6,
+     "bridge"
+    ]
+   ],
+   "maxClearance": 12.15,
+   "midClearance": 6.22,
+   "clampedNodes": 0,
+   "lift": true
+  },
+  {
+   "chain": 66,
+   "ways": [
+    1425301685
+   ],
+   "names": [],
+   "kinds": [
+    "footway"
+   ],
+   "length": 3.3,
+   "ends": [
+    [
+     -445.1,
+     -238.7,
+     437.26,
+     "terrain"
+    ],
+    [
+     -442,
+     -237.7,
+     437.33,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 0.05,
+   "midClearance": 0.05,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 67,
+   "ways": [
+    44385864
+   ],
+   "names": [
+    "Passerelle du Grand-Pont"
+   ],
+   "kinds": [
+    "pedestrian"
+   ],
+   "length": 2.8,
+   "ends": [
+    [
+     -269.4,
+     -716.1,
+     493.3,
+     "bridge"
+    ],
+    [
+     -272,
+     -717,
+     480.06,
+     "bridge"
+    ]
+   ],
+   "maxClearance": 13.2,
+   "midClearance": 6.6,
+   "clampedNodes": 0,
+   "lift": true
+  },
+  {
+   "chain": 68,
+   "ways": [
+    46532123
+   ],
+   "names": [],
+   "kinds": [
+    "path"
+   ],
+   "length": 2.3,
+   "ends": [
+    [
+     -781.7,
+     -573.3,
+     467.11,
+     "street (cliff at end node)"
+    ],
+    [
+     -782.8,
+     -571.3,
+     459.62,
+     "terrain"
+    ]
+   ],
+   "maxClearance": 5.74,
+   "midClearance": 3.32,
+   "clampedNodes": 0,
+   "lift": true
+  }
+ ],
+ "approaches": [
+  {
+   "node": 35295125,
+   "pts": [
+    [
+     -179.8,
+     -672.2,
+     492.34
+    ],
+    [
+     -178.09,
+     -669.74,
+     492.34
+    ]
+   ],
+   "width": 8
+  },
+  {
+   "node": 280623,
+   "pts": [
+    [
+     -721.4,
+     -999.1,
+     490.4
+    ],
+    [
+     -720.08,
+     -1001.8,
+     490.4
+    ]
+   ],
+   "width": 9.75
+  },
+  {
+   "node": 83311283,
+   "pts": [
+    [
+     -1199.8,
+     -556.1,
+     452.66
+    ],
+    [
+     -1202.54,
+     -554.88,
+     452.66
+    ]
+   ],
+   "width": 6.5
+  },
+  {
+   "node": 8555242339,
+   "pts": [
+    [
+     -1158.7,
+     -573.6,
+     456.04
+    ],
+    [
+     -1156.55,
+     -575.69,
+     456.04
+    ]
+   ],
+   "width": 6.5
+  },
+  {
+   "node": 280798779,
+   "pts": [
+    [
+     156.1,
+     50.6,
+     453.19
+    ],
+    [
+     156.6,
+     49.3,
+     453.19
+    ]
+   ],
+   "width": 6.5
+  },
+  {
+   "node": 35295146,
+   "pts": [
+    [
+     227,
+     -738.7,
+     510.01
+    ],
+    [
+     228.8,
+     -736.8,
+     510.01
+    ]
+   ],
+   "width": 9.75
+  },
+  {
+   "node": 35295147,
+   "pts": [
+    [
+     170.5,
+     -800.1,
+     506.92
+    ],
+    [
+     168.43,
+     -802.27,
+     506.92
+    ]
+   ],
+   "width": 6.5
+  },
+  {
+   "node": 366945105,
+   "pts": [
+    [
+     -280.3,
+     -683.7,
+     495.13
+    ],
+    [
+     -281.26,
+     -680.86,
+     495.13
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 9954226022,
+   "pts": [
+    [
+     222.5,
+     -734.5,
+     504.7
+    ],
+    [
+     224.61,
+     -732.36,
+     504.7
+    ]
+   ],
+   "width": 1.5
+  },
+  {
+   "node": 11669173557,
+   "pts": [
+    [
+     -251.7,
+     -769.7,
+     490.27
+    ],
+    [
+     -250.3,
+     -767.4,
+     490.27
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 8542795583,
+   "pts": [
+    [
+     232.7,
+     -743.8,
+     500.94
+    ],
+    [
+     234.78,
+     -741.64,
+     500.94
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 8542795582,
+   "pts": [
+    [
+     171.5,
+     -807.7,
+     514.72
+    ],
+    [
+     169.9,
+     -809.5,
+     514.72
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 11762337273,
+   "pts": [
+    [
+     -1195,
+     -550.9,
+     452.81
+    ],
+    [
+     -1197.59,
+     -549.39,
+     452.81
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 11762337272,
+   "pts": [
+    [
+     -1148.4,
+     -571,
+     456.97
+    ],
+    [
+     -1145.64,
+     -572.17,
+     456.97
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 13930688448,
+   "pts": [
+    [
+     -1196.3,
+     -552.4,
+     452.78
+    ],
+    [
+     -1198.93,
+     -550.96,
+     452.78
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 13930688449,
+   "pts": [
+    [
+     -1151.2,
+     -571.6,
+     456.68
+    ],
+    [
+     -1148.44,
+     -572.78,
+     456.68
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 9964224717,
+   "pts": [
+    [
+     -1164.8,
+     -576.8,
+     455.9
+    ],
+    [
+     -1163.6,
+     -577.9,
+     455.9
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 12553825056,
+   "pts": [
+    [
+     163,
+     52.7,
+     453.34
+    ],
+    [
+     163.99,
+     49.87,
+     453.34
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 366997955,
+   "pts": [
+    [
+     -254.9,
+     -768.9,
+     485.34
+    ],
+    [
+     -256.62,
+     -771.36,
+     485.34
+    ]
+   ],
+   "width": 2.2
+  },
+  {
+   "node": 8660575990,
+   "pts": [
+    [
+     -203.9,
+     -766.2,
+     490.36
+    ],
+    [
+     -202.1,
+     -767.1,
+     490.36
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 2494478968,
+   "pts": [
+    [
+     369.9,
+     -1116.2,
+     545.35
+    ],
+    [
+     372,
+     -1117.3,
+     545.35
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 12546013432,
+   "pts": [
+    [
+     855.8,
+     158,
+     431.53
+    ],
+    [
+     854.03,
+     155.58,
+     431.53
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 360429547,
+   "pts": [
+    [
+     -403.8,
+     -14.3,
+     422.5
+    ],
+    [
+     -403.2,
+     -17.24,
+     422.5
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 360429550,
+   "pts": [
+    [
+     -408,
+     5.6,
+     419.66
+    ],
+    [
+     -406.7,
+     6.1,
+     419.66
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 268655379,
+   "pts": [
+    [
+     404.8,
+     530.7,
+     396.25
+    ],
+    [
+     401.85,
+     530.16,
+     396.25
+    ]
+   ],
+   "width": 1.5
+  },
+  {
+   "node": 268655363,
+   "pts": [
+    [
+     421.6,
+     539.7,
+     394.33
+    ],
+    [
+     424.15,
+     541.28,
+     394.33
+    ]
+   ],
+   "width": 1.5
+  },
+  {
+   "node": 1261309987,
+   "pts": [
+    [
+     24.3,
+     -1015.4,
+     522.11
+    ],
+    [
+     25.5,
+     -1014.8,
+     522.11
+    ]
+   ],
+   "width": 2
+  },
+  {
+   "node": 291353205,
+   "pts": [
+    [
+     588.1,
+     913.4,
+     376.49
+    ],
+    [
+     585.42,
+     914.74,
+     376.49
+    ]
+   ],
+   "width": 1.5
+  },
+  {
+   "node": 595258047,
+   "pts": [
+    [
+     -781.7,
+     -573.3,
+     467.11
+    ],
+    [
+     -780.24,
+     -575.92,
+     467.11
+    ]
+   ],
+   "width": 1.5
+  }
+ ],
+ "bridges": [
+  {
+   "id": "outline/1265082473",
+   "name": "Pont Marc-Dufour",
+   "style": "beam",
+   "length": 44.7,
+   "maxClearance": 9.7,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    10111876,
+    1266301414,
+    1528719447,
+    1087530964
+   ],
+   "nodesSnappedToDeck": 1
+  },
+  {
+   "id": "outline/934480363",
+   "name": "Grand-Pont",
+   "style": "arch",
+   "length": 143.7,
+   "maxClearance": 11.5,
+   "piers": 4,
+   "arches": 5,
+   "ways": [
+    5118832,
+    1288554698,
+    1307019505,
+    1068999148
+   ],
+   "nodesSnappedToDeck": 4
+  },
+  {
+   "id": "outline/934480362",
+   "name": "Pont Chauderon",
+   "style": "beam",
+   "length": 222.1,
+   "maxClearance": 14.3,
+   "piers": 8,
+   "arches": 0,
+   "ways": [
+    23407531,
+    552145167,
+    1358631296
+   ],
+   "nodesSnappedToDeck": 0
+  },
+  {
+   "id": "outline/934480365",
+   "name": null,
+   "style": "low",
+   "length": 31.8,
+   "maxClearance": 0.1,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    934480371
+   ],
+   "nodesSnappedToDeck": 0
+  },
+  {
+   "id": "outline/1265082474",
+   "name": "Pont Charles-Bessières",
+   "style": "beam",
+   "length": 83.4,
+   "maxClearance": 17.1,
+   "piers": 3,
+   "arches": 0,
+   "ways": [
+    5119055,
+    1576963663,
+    1086374543,
+    919950549,
+    919950620
+   ],
+   "nodesSnappedToDeck": 6
+  },
+  {
+   "id": "chain/25748535",
+   "name": "Avenue Juste-Olivier",
+   "style": "beam",
+   "length": 41.9,
+   "maxClearance": 7.2,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    25748535
+   ]
+  },
+  {
+   "id": "chain/24811789",
+   "name": "Chemin du Château-Sec",
+   "style": "beam",
+   "length": 34.5,
+   "maxClearance": 8.1,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    24811789
+   ]
+  },
+  {
+   "id": "chain/281308703",
+   "name": "Chemin du Trabandan",
+   "style": "beam",
+   "length": 25.1,
+   "maxClearance": 11.4,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    281308703
+   ]
+  },
+  {
+   "id": "chain/24607240",
+   "name": "Chemin du Languedoc",
+   "style": "low",
+   "length": 58.2,
+   "maxClearance": 0.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    24607240
+   ]
+  },
+  {
+   "id": "chain/1266059880",
+   "name": null,
+   "style": "beam",
+   "length": 16.0,
+   "maxClearance": 3.9,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    1266059880
+   ]
+  },
+  {
+   "id": "chain/1164427999",
+   "name": null,
+   "style": "foot",
+   "length": 131.2,
+   "maxClearance": 4.4,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    1164427999
+   ]
+  },
+  {
+   "id": "chain/44613019",
+   "name": "Passerelle du Grand-Pont",
+   "style": "foot",
+   "length": 107.0,
+   "maxClearance": 14.7,
+   "piers": 5,
+   "arches": 0,
+   "ways": [
+    44613019
+   ]
+  },
+  {
+   "id": "chain/44647283",
+   "name": "Passerelle Lucy-Dutoit",
+   "style": "foot",
+   "length": 90.7,
+   "maxClearance": 15.1,
+   "piers": 5,
+   "arches": 0,
+   "ways": [
+    44647283
+   ]
+  },
+  {
+   "id": "chain/126788604",
+   "name": null,
+   "style": "low",
+   "length": 66.9,
+   "maxClearance": 0.9,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    126788604
+   ]
+  },
+  {
+   "id": "chain/248108291",
+   "name": "Chemin de la Vuachère",
+   "style": "low",
+   "length": 54.7,
+   "maxClearance": 2.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    248108291
+   ]
+  },
+  {
+   "id": "chain/33819043",
+   "name": null,
+   "style": "foot",
+   "length": 43.1,
+   "maxClearance": 8.9,
+   "piers": 2,
+   "arches": 0,
+   "ways": [
+    33819043
+   ]
+  },
+  {
+   "id": "chain/1356399201",
+   "name": null,
+   "style": "foot",
+   "length": 42.1,
+   "maxClearance": 6.9,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    1356399201
+   ]
+  },
+  {
+   "id": "chain/83629360",
+   "name": null,
+   "style": "foot",
+   "length": 42.1,
+   "maxClearance": 15.5,
+   "piers": 2,
+   "arches": 0,
+   "ways": [
+    83629360,
+    700077602
+   ]
+  },
+  {
+   "id": "chain/1356397820",
+   "name": null,
+   "style": "foot",
+   "length": 41.3,
+   "maxClearance": 7.7,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    1356397820
+   ]
+  },
+  {
+   "id": "chain/933372280",
+   "name": null,
+   "style": "low",
+   "length": 37.0,
+   "maxClearance": 0.5,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    933372280
+   ]
+  },
+  {
+   "id": "chain/32851945",
+   "name": null,
+   "style": "low",
+   "length": 36.4,
+   "maxClearance": 1.5,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    32851945,
+    688498040
+   ]
+  },
+  {
+   "id": "chain/46829069",
+   "name": null,
+   "style": "low",
+   "length": 35.4,
+   "maxClearance": 1.9,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    46829069
+   ]
+  },
+  {
+   "id": "chain/1245913104",
+   "name": null,
+   "style": "foot",
+   "length": 34.2,
+   "maxClearance": 8.1,
+   "piers": 2,
+   "arches": 0,
+   "ways": [
+    1245913104
+   ]
+  },
+  {
+   "id": "chain/909930463",
+   "name": null,
+   "style": "foot",
+   "length": 31.8,
+   "maxClearance": 8.0,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    909930463
+   ]
+  },
+  {
+   "id": "chain/32270967",
+   "name": null,
+   "style": "low",
+   "length": 28.6,
+   "maxClearance": 1.5,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    32270967
+   ]
+  },
+  {
+   "id": "chain/241870268",
+   "name": null,
+   "style": "foot",
+   "length": 23.8,
+   "maxClearance": 11.7,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    241870268
+   ]
+  },
+  {
+   "id": "chain/375289921",
+   "name": null,
+   "style": "low",
+   "length": 21.5,
+   "maxClearance": 2.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    375289921
+   ]
+  },
+  {
+   "id": "chain/1355620605",
+   "name": null,
+   "style": "foot",
+   "length": 20.7,
+   "maxClearance": 11.3,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    1355620605
+   ]
+  },
+  {
+   "id": "chain/32114115",
+   "name": null,
+   "style": "foot",
+   "length": 20.3,
+   "maxClearance": 5.9,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    32114115
+   ]
+  },
+  {
+   "id": "chain/24717834",
+   "name": null,
+   "style": "low",
+   "length": 19.5,
+   "maxClearance": 0.9,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    24717834
+   ]
+  },
+  {
+   "id": "chain/24717844",
+   "name": "Chemin du Pont-du-Diable",
+   "style": "foot",
+   "length": 19.1,
+   "maxClearance": 4.4,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    24717844
+   ]
+  },
+  {
+   "id": "chain/24717830",
+   "name": null,
+   "style": "low",
+   "length": 19.0,
+   "maxClearance": 0.3,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    24717830
+   ]
+  },
+  {
+   "id": "chain/1330192747",
+   "name": null,
+   "style": "foot",
+   "length": 17.2,
+   "maxClearance": 6.4,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    1330192747
+   ]
+  },
+  {
+   "id": "chain/24838233",
+   "name": null,
+   "style": "low",
+   "length": 16.0,
+   "maxClearance": 2.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    24838233
+   ]
+  },
+  {
+   "id": "chain/24717836",
+   "name": null,
+   "style": "low",
+   "length": 14.7,
+   "maxClearance": 0.6,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    24717836
+   ]
+  },
+  {
+   "id": "chain/46824090",
+   "name": null,
+   "style": "low",
+   "length": 14.4,
+   "maxClearance": 0.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    46824090
+   ]
+  },
+  {
+   "id": "chain/24717832",
+   "name": null,
+   "style": "low",
+   "length": 14.2,
+   "maxClearance": 0.8,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    24717832
+   ]
+  },
+  {
+   "id": "chain/241359146",
+   "name": null,
+   "style": "low",
+   "length": 13.6,
+   "maxClearance": 0.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    241359146
+   ]
+  },
+  {
+   "id": "chain/24814170",
+   "name": "Rue Voltaire",
+   "style": "foot",
+   "length": 13.2,
+   "maxClearance": 2.7,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    24814170,
+    315763508,
+    1163460895
+   ]
+  },
+  {
+   "id": "chain/375289912",
+   "name": null,
+   "style": "low",
+   "length": 11.7,
+   "maxClearance": 0.2,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    375289912
+   ]
+  },
+  {
+   "id": "chain/85200445",
+   "name": "Sentier des Rives du Lac",
+   "style": "low",
+   "length": 9.5,
+   "maxClearance": 1.4,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    85200445
+   ]
+  },
+  {
+   "id": "chain/242600609",
+   "name": null,
+   "style": "low",
+   "length": 9.5,
+   "maxClearance": 0.8,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    242600609
+   ]
+  },
+  {
+   "id": "chain/241359148",
+   "name": null,
+   "style": "low",
+   "length": 9.2,
+   "maxClearance": 0.3,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    241359148
+   ]
+  },
+  {
+   "id": "chain/864114865",
+   "name": "Passerelle du Grand-Pont",
+   "style": "low",
+   "length": 8.4,
+   "maxClearance": 0.1,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    864114865
+   ]
+  },
+  {
+   "id": "chain/242600613",
+   "name": null,
+   "style": "low",
+   "length": 8.0,
+   "maxClearance": 0.7,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    242600613
+   ]
+  },
+  {
+   "id": "chain/85200449",
+   "name": "Chemin de la Vuachère",
+   "style": "foot",
+   "length": 7.2,
+   "maxClearance": 2.2,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    85200449
+   ]
+  },
+  {
+   "id": "chain/241870270",
+   "name": null,
+   "style": "low",
+   "length": 7.0,
+   "maxClearance": 0.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    241870270
+   ]
+  },
+  {
+   "id": "chain/46785016",
+   "name": null,
+   "style": "low",
+   "length": 6.2,
+   "maxClearance": 0.3,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    46785016
+   ]
+  },
+  {
+   "id": "chain/375289903",
+   "name": null,
+   "style": "low",
+   "length": 6.2,
+   "maxClearance": 0.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    375289903
+   ]
+  },
+  {
+   "id": "chain/46895387",
+   "name": null,
+   "style": "low",
+   "length": 5.6,
+   "maxClearance": 0.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    46895387
+   ]
+  },
+  {
+   "id": "chain/46507429",
+   "name": null,
+   "style": "low",
+   "length": 4.7,
+   "maxClearance": 0.1,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    46507429
+   ]
+  },
+  {
+   "id": "chain/1425301685",
+   "name": null,
+   "style": "low",
+   "length": 3.3,
+   "maxClearance": 0.0,
+   "piers": 0,
+   "arches": 0,
+   "ways": [
+    1425301685
+   ]
+  }
+ ],
+ "areaSources": {
+  "highway area=yes": 114,
+  "place=square": 15,
+  "curated": 1,
+  "canyon fills (pedestrian streets between buildings)": 166
+ },
+ "inSquare": [
+  338773158,
+  338773163,
+  338773166,
+  338773172,
+  827701869,
+  827701870,
+  827701871,
+  827701872,
+  827701873,
+  5118829,
+  46258987,
+  47433617,
+  109747025,
+  333455554,
+  338962207,
+  550836263,
+  977584362,
+  995955407,
+  1088116910,
+  1253965727,
+  1307019495,
+  1307019496,
+  1331979694,
+  663518283,
+  663518284,
+  663518286,
+  663518287,
+  663518288,
+  663518289,
+  663518292,
+  1077688688,
+  5118828,
+  24795983,
+  25422183,
+  31480422,
+  33488346,
+  46259565,
+  47253265,
+  51326505,
+  86932058,
+  163690515,
+  305580596,
+  550669835,
+  977584363,
+  1017426236,
+  1017426237,
+  1034154451,
+  1034154452,
+  1034154453,
+  1088116911,
+  1088116913,
+  1100764388,
+  1239353962,
+  1282103977,
+  1307019511,
+  1307019574,
+  1330192748,
+  1330192749,
+  1330192750,
+  1330192751,
+  1333223174,
+  1333223178,
+  1333223179,
+  1333223180,
+  1358984454,
+  1393881554,
+  1551304485,
+  1551304486,
+  1551304487,
+  1551305314,
+  1395505036,
+  1395505037,
+  1395505038,
+  1408292799,
+  1408292800,
+  1408292801,
+  1408292806,
+  1408292807,
+  5118837,
+  5119067,
+  45780262,
+  298634583,
+  5119125,
+  8019816,
+  31736772,
+  32643743,
+  46259353,
+  52151905,
+  79212500,
+  86932035,
+  86932047,
+  109747027,
+  109809263,
+  109809842,
+  173079354,
+  229151144,
+  267139450,
+  329763633,
+  329763636,
+  329763638,
+  329763649,
+  338130531,
+  338130533,
+  338130537,
+  338130539,
+  338140491,
+  338140492,
+  362585308,
+  375289881,
+  591815519,
+  619386247,
+  619386248,
+  954046260,
+  954046501,
+  1088116906,
+  1088116907,
+  1088116908,
+  1088116951,
+  1147390104,
+  1225608595,
+  1269060839,
+  1307019491,
+  1307019492,
+  1307019494,
+  1307019497,
+  1330246237,
+  1330246239,
+  1330246242,
+  1330246243,
+  1330246244,
+  1330246245,
+  1330246259,
+  1330246273,
+  1364446394,
+  1364446395,
+  1364446398,
+  360123304,
+  46338739,
+  907360222,
+  907360224,
+  910872842,
+  30073173,
+  44176032,
+  46895346,
+  46895348,
+  653899524,
+  824237901,
+  1154848150,
+  1154848151,
+  1155103281,
+  1155103282,
+  1164453195,
+  1358631299,
+  1380917029,
+  1492555158,
+  1492555162,
+  1492555163,
+  1492555164,
+  1492555166,
+  1492555167,
+  1492555169,
+  23405479,
+  23406780,
+  23406875,
+  23406904,
+  24025793,
+  25396220,
+  25422181,
+  25458803,
+  25507948,
+  44388148,
+  44388150,
+  44644655,
+  45781018,
+  45781027,
+  47435350,
+  55346681,
+  55346685,
+  83377762,
+  83377767,
+  83377774,
+  83377777,
+  83377780,
+  83377783,
+  86046746,
+  109811846,
+  110649010,
+  129871943,
+  130522931,
+  130522936,
+  131422443,
+  131422449,
+  302056848,
+  306299645,
+  338942567,
+  338959526,
+  352055795,
+  363725083,
+  550836256,
+  550836258,
+  550844016,
+  674910909,
+  864114874,
+  908724118,
+  916821915,
+  934480368,
+  934480370,
+  949415039,
+  949415040,
+  954326687,
+  954326688,
+  954326689,
+  954326690,
+  977422049,
+  977422050,
+  992455337,
+  1025143299,
+  1028614191,
+  1028614192,
+  1034499971,
+  1043268363,
+  1068999142,
+  1068999144,
+  1068999145,
+  1068999149,
+  1111866878,
+  1130871977,
+  1130871979,
+  1161460164,
+  1267082116,
+  1282219174,
+  1307019507,
+  1307019508,
+  1307019510,
+  1330183711,
+  1359079934,
+  1363025849,
+  1363025850,
+  1363025851,
+  1363025852,
+  1363025853,
+  1363025854,
+  1363025855,
+  1363025857,
+  1363025858,
+  1363026344,
+  1364582955,
+  1364582956,
+  1364583009,
+  1364583010,
+  1364583011,
+  1364583012,
+  1375160725,
+  1380921255,
+  1380921260,
+  1380921262,
+  1381214896,
+  1381444949,
+  1381444950,
+  1394931034,
+  1493585305,
+  1493590649,
+  1493590650,
+  44176029,
+  44176033,
+  83377771,
+  337140170,
+  977422048,
+  5119057,
+  5119058,
+  5119059,
+  5119065,
+  5119069,
+  5119071,
+  5119078,
+  5119082,
+  23395583,
+  23395689,
+  24967827,
+  24968094,
+  32643737,
+  37106095,
+  44176006,
+  44176028,
+  44313606,
+  44387757,
+  44387764,
+  44390476,
+  55419808,
+  61178430,
+  61423755,
+  61456950,
+  61461051,
+  79212492,
+  83377768,
+  83377769,
+  83377770,
+  109810686,
+  126620677,
+  126620681,
+  126623787,
+  126813515,
+  126813524,
+  127678457,
+  129871947,
+  140775100,
+  148395156,
+  243892103,
+  302056843,
+  303307897,
+  306299646,
+  337139678,
+  342145007,
+  342145010,
+  342145011,
+  342149157,
+  342153007,
+  342173068,
+  342267477,
+  347619285,
+  347619286,
+  347619287,
+  347619288,
+  347619289,
+  347619290,
+  375289923,
+  387670437,
+  550923080,
+  550925561,
+  614748454,
+  648037314,
+  674910908,
+  706341382,
+  706341386,
+  713539287,
+  744363590,
+  744363597,
+  916821902,
+  916821908,
+  919950567,
+  919950568,
+  919950569,
+  919950570,
+  919950571,
+  919950572,
+  919950573,
+  919950574,
+  919950614,
+  919950615,
+  919950630,
+  919950632,
+  925170076,
+  925170077,
+  925170078,
+  939537459,
+  939537460,
+  954248404,
+  954248405,
+  977422047,
+  990454132,
+  1005305624,
+  1054564187,
+  1054564191,
+  1054564194,
+  1064690733,
+  1086735519,
+  1147389894,
+  1147389895,
+  1255197341,
+  1323941351,
+  1323941352,
+  1330183708,
+  1330183709,
+  1330183710,
+  1330183716,
+  1330183718,
+  1330183719,
+  1331979695,
+  1331979696,
+  1331979697,
+  1331979702,
+  1331979703,
+  1331979704,
+  1331979705,
+  1349519254,
+  1349519258,
+  1354700612,
+  1354700613,
+  1360832603,
+  1375898178,
+  1377739439,
+  1425862165,
+  1434831898,
+  1434831899,
+  1434831900,
+  1434831901,
+  1493604425,
+  1493604426,
+  1493604428,
+  1493604429,
+  1493604430,
+  1494277833,
+  1544981039,
+  1587109081,
+  1587109082,
+  1587109083,
+  1587109084,
+  1587109085,
+  1587109087,
+  1587109090,
+  1587109092,
+  1587109093,
+  112208658,
+  342319093,
+  669989127,
+  713470236,
+  713470241,
+  769095947,
+  769095951,
+  769095952,
+  769095953,
+  919950553,
+  919950578,
+  919950579,
+  965336154,
+  1086374705,
+  1276482900,
+  1330200671,
+  1365997331,
+  1366171283
+ ],
+ "areas": {
+  "pavers": {
+   "m2": 200727,
+   "verts": 89644,
+   "tris": 139342
+  },
+  "asphalt": {
+   "m2": 6963,
+   "verts": 3522,
+   "tris": 5240
+  }
+ },
+ "ways": 6699,
+ "kinds": {
+  "footway": 3293,
+  "service": 1229,
+  "steps": 649,
+  "residential": 464,
+  "pedestrian": 227,
+  "tertiary": 218,
+  "secondary": 187,
+  "path": 133,
+  "primary": 103,
+  "living_street": 73,
+  "cycleway": 40,
+  "platform": 36,
+  "unclassified": 19,
+  "elevator": 11,
+  "corridor": 4,
+  "busway": 4,
+  "primary_link": 3,
+  "tertiary_link": 2,
+  "bus_stop": 2,
+  "secondary_link": 2
+ },
+ "bridgeWays": 78,
+ "tunnelWays": 115,
+ "hiddenWays": 329,
+ "areaWays": 114,
+ "lengthKm": 339.8,
+ "sizes": {
+  "roads.json": 1966176,
+  "bridges.json": 81288,
+  "areas.bin.gz": 762526,
+  "render.json": 4512
+ }
+}

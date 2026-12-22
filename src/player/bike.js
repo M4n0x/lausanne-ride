@@ -1,60 +1,142 @@
-// STUB player — owned by the "bike" agent (wave 1), who replaces it with real physics,
-// model and camera rig. Contract (see ARCHITECTURE.md "Player contract"):
-//   createPlayer(ctx, spawn) -> { state, position (THREE.Vector3), object3D, input,
+// Player: keyboard/autopilot input → fixed-step bike physics → model + camera. Owner: bike agent.
+// Contract (ARCHITECTURE §5.5):
+//   createPlayer(ctx, spawn) -> { state, position (THREE.Vector3), object3D, input, inputOverride,
 //                                 update(dt), setActive(bool), teleport(x, z, heading) }
-import { headingToDir } from '../core/geo.js';
+//   extras: respawn(reason), model, cameraRig, renderState, keyboard
+//
+// Physics: src/physics/bike-physics.js, fixed 1/120 s steps with an accumulator (max 8 steps per
+// frame, the rest is dropped so a hidden tab can't explode), rendered with interpolation between
+// the last two steps. Events: 'player:splash' {x, z}, 'player:respawn' {x, z, reason}.
+//
+// WAVE-2 INTEGRATION POINTS (no edit of this file needed — they're picked up automatically):
+//   src/player/bike-model.js  export function createBikeModel(THREE) -> { object3D, update(state, dt), dispose?() }
+//       object3D origin = tyre contact point midway between the wheels, facing −z.
+//       This file sets object3D.position + rotation.y = −heading; the model animates the rest from
+//       state (pitch: rotation.x = +pitch; lean: rotation.z = −lean; wheels: rotation.x = −wheelAngle;
+//       cranks: pedalPhase; also steer, speed, grounded, splashed, boosting, pedalling).
+//   src/player/camera-rig.js  export function createCameraRig(ctx) -> { update(dt, state), setMode(m), cycle(), snap?(state) }
+//       `state` = renderState (interpolated x, y, z, heading + every physics field).
+//   Until those files exist: placeholder-model.js + chase-camera.js (same interfaces).
+import { createBikeState, stepBike, respawnBike, placeBike, STEP } from '../physics/bike-physics.js';
+import { createKeyboard } from './input.js';
+import { createPlaceholderModel } from './placeholder-model.js';
+import { createChaseCamera } from './chase-camera.js';
+
+const MAX_STEPS_PER_FRAME = 8;
+
+// Optional wave-2 modules: Vite resolves this glob at build time (empty object if the files don't exist).
+const OPTIONAL = import.meta.glob(['./bike-model.js', './camera-rig.js']);
+
+async function optional(ctx, path, name) {
+  const load = OPTIONAL[path];
+  if (!load) return null;
+  try {
+    const mod = await load();
+    return typeof mod[name] === 'function' ? mod[name] : null;
+  } catch (err) {
+    console.warn(`[player] ${path} failed, using placeholder`, err);
+    (window.__game?.errors || []).push(`player ${path}: ${err.message}`);
+    return null;
+  }
+}
+
+const wrapPi = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 
 export async function createPlayer(ctx, spawn) {
-  const { THREE, scene, camera, collision } = ctx;
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.6, 1.7), new THREE.MeshStandardMaterial({ color: 0xe3262f }));
-  body.position.y = 0.8;
-  body.castShadow = true;
-  group.add(body);
-  scene.add(group);
+  const { THREE, scene, collision, events } = ctx;
 
-  const state = { x: spawn.x, z: spawn.z, y: 0, heading: spawn.heading ?? 0, speed: 0 };
-  state.y = collision.groundAt(state.x, state.z, Infinity).y;
+  const createModel = (await optional(ctx, './bike-model.js', 'createBikeModel')) || createPlaceholderModel;
+  const createRig = (await optional(ctx, './camera-rig.js', 'createCameraRig')) || createChaseCamera;
+
+  const state = createBikeState(spawn, collision);
+  const prev = { x: state.x, y: state.y, z: state.z, heading: state.heading };
+  const renderState = { ...state };
+
+  const root = new THREE.Group();
+  root.name = 'player';
+  const model = createModel(THREE);
+  root.add(model.object3D);
+  scene.add(root);
+
+  const cameraRig = createRig(ctx);
+  const keyboard = createKeyboard(window);
   const input = { throttle: 0, steer: 0, brake: false, boost: false };
-  const keys = new Set();
-  window.addEventListener('keydown', (e) => keys.add(e.code));
-  window.addEventListener('keyup', (e) => keys.delete(e.code));
-  let active = false;
   const position = new THREE.Vector3(state.x, state.y, state.z);
-  const camTarget = new THREE.Vector3();
-  const tmp = {};
+  let active = false;
+  let acc = 0;
+  let noInterp = true;
 
-  return {
-    state, position, object3D: group, input, inputOverride: null,
-    setActive(v) { active = v; },
-    teleport(x, z, heading = 0) {
-      Object.assign(state, { x, z, heading, speed: 0 });
-      state.y = collision.groundAt(x, z, Infinity).y;
+  function emit(ev, reason) {
+    if (ev === 'splash') events.emit('player:splash', { x: state.x, z: state.z });
+    else if (ev === 'respawn') events.emit('player:respawn', { x: state.x, z: state.z, reason: reason || 'water' });
+  }
+
+  function savePrev() { prev.x = state.x; prev.y = state.y; prev.z = state.z; prev.heading = state.heading; }
+
+  function syncRender(a) {
+    Object.assign(renderState, state);
+    renderState.x = prev.x + (state.x - prev.x) * a;
+    renderState.y = prev.y + (state.y - prev.y) * a;
+    renderState.z = prev.z + (state.z - prev.z) * a;
+    renderState.heading = wrapPi(prev.heading + wrapPi(state.heading - prev.heading) * a);
+    root.position.set(renderState.x, renderState.y, renderState.z);
+    root.rotation.y = -renderState.heading;
+    position.copy(root.position);
+  }
+
+  const player = {
+    state, position, object3D: root, input, inputOverride: null,
+    model, cameraRig, renderState, keyboard,
+
+    setActive(v) {
+      active = !!v;
+      acc = 0;
+      if (active) keyboard.clear();
     },
+
+    teleport(x, z, heading = 0) {
+      placeBike(state, collision, x, z, heading);
+      acc = 0; savePrev(); noInterp = true;
+      syncRender(1);
+      cameraRig.snap?.(renderState);
+    },
+
+    respawn(reason = 'key') {
+      respawnBike(state, collision, reason);
+      noInterp = true;
+      emit('respawn', reason);
+    },
+
     update(dt) {
       if (active) {
-        if (!this.inputOverride) {
-          input.throttle = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-          input.steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-        } else Object.assign(input, this.inputOverride);
-        state.speed = Math.max(-3, Math.min(12, (state.speed + input.throttle * 5 * dt) * 0.995));
-        state.heading += input.steer * 1.5 * dt * Math.min(1, Math.abs(state.speed) / 3);
-        const d = headingToDir(state.heading);
-        let nx = state.x + d.x * state.speed * dt;
-        let nz = state.z + d.z * state.speed * dt;
-        const g = collision.groundAt(nx, nz, state.y);
-        if (g.y - state.y > 0.6) { state.speed = 0; nx = state.x; nz = state.z; }
-        const c = collision.collide(nx, nz, 0.45, state.y, tmp);
-        state.x = c.x; state.z = c.z;
-        state.y = collision.groundAt(state.x, state.z, state.y).y;
-        const dir = headingToDir(state.heading);
-        camTarget.set(state.x - dir.x * 7, state.y + 3.2, state.z - dir.z * 7);
-        camera.position.lerp(camTarget, 1 - Math.exp(-dt * 6));
-        camera.lookAt(state.x + dir.x * 4, state.y + 1.2, state.z + dir.z * 4);
+        const ov = this.inputOverride;
+        if (ov && typeof ov === 'object') {
+          input.throttle = ov.throttle ?? 0; input.steer = ov.steer ?? 0;
+          input.brake = !!ov.brake; input.boost = !!ov.boost;
+          keyboard.consume('KeyR');
+        } else {
+          keyboard.read(input);
+          if (keyboard.consume('KeyR')) this.respawn('key');
+        }
+        acc += Math.max(0, dt || 0);
+        let n = 0;
+        while (acc >= STEP && n < MAX_STEPS_PER_FRAME) {
+          savePrev();
+          const ev = stepBike(state, input, STEP, collision);
+          if (ev === 'respawn') noInterp = true;
+          if (ev) emit(ev);
+          acc -= STEP; n++;
+        }
+        if (acc >= STEP) acc = 0; // fell behind (hidden tab, slow frame): drop, don't spiral
       }
-      group.position.set(state.x, state.y, state.z);
-      group.rotation.y = -state.heading;
-      position.copy(group.position);
+      if (noInterp) { savePrev(); noInterp = false; } // teleport / respawn: no smear between positions
+      syncRender(acc / STEP);
+      model.update(renderState, dt);
+      if (active) cameraRig.update(dt, renderState);
     },
   };
+
+  syncRender(1);
+  model.update(renderState, 0);
+  return player;
 }

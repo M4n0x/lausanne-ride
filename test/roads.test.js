@@ -1,0 +1,152 @@
+// Roads layer: data contract (ARCHITECTURE §6), bridge decks in the collision world, budgets.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import assets from '../src/core/assets.js';
+import { Heightfield } from '../src/core/heightfield.js';
+import { CollisionWorld } from '../src/physics/collision.js';
+import { registerColliders } from '../src/world/roads/colliders.js';
+import { buildRoads, decodeAreas } from '../src/world/roads/build.js';
+
+const roads = await assets.loadJSON('roads/roads.json');
+const hf = await Heightfield.load();
+
+test('roads.json: schema', () => {
+  assert.equal(roads.version, 1);
+  assert.ok(roads.ways.length > 3000, `ways: ${roads.ways.length}`);
+  const ids = new Set();
+  for (const w of roads.ways) {
+    assert.ok(Number.isInteger(w.id) && !ids.has(w.id), `id ${w.id}`);
+    ids.add(w.id);
+    assert.ok(typeof w.kind === 'string' && w.kind.length, `kind ${w.id}`);
+    assert.ok(w.width > 0 && Number.isFinite(w.width), `width ${w.id}`);
+    for (const k of ['bridge', 'tunnel', 'steps', 'oneway']) assert.equal(typeof w[k], 'boolean', `${k} ${w.id}`);
+    assert.ok(Number.isInteger(w.layer), `layer ${w.id}`);
+    assert.ok(w.name === null || typeof w.name === 'string');
+    assert.ok(w.surface === null || typeof w.surface === 'string');
+    assert.ok(Array.isArray(w.pts) && w.pts.length >= 4 && w.pts.length % 2 === 0, `pts ${w.id}`);
+    assert.ok(w.pts.every(Number.isFinite), `finite pts ${w.id}`);
+    assert.equal(w.nodes.length, w.pts.length / 2, `nodes ${w.id}`);
+    assert.ok(w.nodes.every(Number.isInteger), `node ids ${w.id}`);
+    if (w.bridge) {
+      assert.equal(w.ys.length, w.nodes.length, `ys ${w.id}`);
+      assert.ok(w.ys.every(Number.isFinite));
+    } else assert.equal(w.ys, undefined);
+  }
+  // all the expected classes are there, incl. footways/steps and flagged tunnels
+  const kinds = new Set(roads.ways.map((w) => w.kind));
+  for (const k of ['primary', 'secondary', 'tertiary', 'residential', 'footway', 'steps', 'pedestrian', 'service']) assert.ok(kinds.has(k), k);
+  assert.ok(roads.ways.some((w) => w.tunnel));
+  // shared node ids make a routing graph
+  const deg = new Map();
+  for (const w of roads.ways) for (const n of w.nodes) deg.set(n, (deg.get(n) || 0) + 1);
+  assert.ok([...deg.values()].filter((d) => d > 1).length > 3000);
+});
+
+function chainOf(name) {
+  const ws = roads.ways.filter((w) => w.bridge && w.name === name);
+  assert.ok(ws.length, `no bridge ways named ${name}`);
+  // order end-to-end
+  const ends = new Map();
+  for (const w of ws) for (const n of [w.nodes[0], w.nodes.at(-1)]) ends.set(n, (ends.get(n) || 0) + 1);
+  let cur = [...ends].find(([, c]) => c === 1)[0];
+  const left = [...ws];
+  const pts = [];
+  while (left.length) {
+    const i = left.findIndex((w) => w.nodes[0] === cur || w.nodes.at(-1) === cur);
+    if (i < 0) break;
+    const w = left.splice(i, 1)[0];
+    let p = [];
+    for (let k = 0; k < w.nodes.length; k++) p.push({ x: w.pts[2 * k], z: w.pts[2 * k + 1], y: w.ys[k], node: w.nodes[k] });
+    if (w.nodes[0] !== cur) p = p.reverse();
+    pts.push(...(pts.length ? p.slice(1) : p));
+    cur = p.at(-1).node;
+  }
+  return pts;
+}
+
+function atLength(pts, t) {
+  let s = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+    if (s + l >= t) {
+      const f = (t - s) / l;
+      return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * f, z: pts[i].z + (pts[i + 1].z - pts[i].z) * f, y: pts[i].y + (pts[i + 1].y - pts[i].y) * f };
+    }
+    s += l;
+  }
+  return pts.at(-1);
+}
+
+const length = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0);
+
+test('Grand-Pont: deck high over the Flon, flush with the streets at both ends', async () => {
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets, heightfield: hf });
+  const chain = chainOf('Rue du Grand-Pont');
+  const L = length(chain);
+  assert.ok(L > 100 && L < 160, `chain length ${L}`);
+  const mid = atLength(chain, L / 2);
+  const g = world.groundAt(mid.x, mid.z, Infinity);
+  const terrain = hf.getHeight(mid.x, mid.z);
+  assert.equal(g.kind, 'deck');
+  assert.ok(g.y - terrain >= 8, `deck ${g.y.toFixed(2)} over terrain ${terrain.toFixed(2)}`);
+  // under the bridge you are on the valley floor, not teleported onto the deck
+  const under = world.groundAt(mid.x, mid.z, terrain + 0.1);
+  assert.equal(under.kind, 'terrain');
+
+  // both chain ends join the street network; the deck meets the street's ground there. The street
+  // ground is sampled 3 m along the joining street (the 2 m DTM can put the valley cliff right on
+  // the OSM end node — the pipeline then adds a short approach deck over it).
+  for (const e of [chain[0], chain.at(-1)]) {
+    const deck = world.groundAt(e.x, e.z, e.y + 0.2);
+    assert.equal(deck.kind, 'deck', 'deck covers the chain end');
+    const street = roads.ways.filter((w) => !w.bridge && w.nodes.includes(e.node))
+      .sort((a, b) => b.width - a.width)[0];
+    assert.ok(street, `a street joins node ${e.node}`);
+    const k = street.nodes.indexOf(e.node);
+    const k2 = k > 0 ? k - 1 : k + 1;
+    const sx = street.pts[2 * k2], sz = street.pts[2 * k2 + 1];
+    const d = Math.hypot(sx - e.x, sz - e.z);
+    const px = e.x + ((sx - e.x) / d) * Math.min(3, d), pz = e.z + ((sz - e.z) / d) * Math.min(3, d);
+    const streetY = hf.getHeight(px, pz);
+    assert.ok(Math.abs(deck.y - streetY) < 0.6, `deck end ${deck.y.toFixed(2)} vs street ${streetY.toFixed(2)}`);
+    // riding from the street onto the deck never drops more than a kerb
+    for (let t = 0; t <= 1.0001; t += 0.1) {
+      const x = px + (e.x - px) * t, z = pz + (e.z - pz) * t;
+      const g = world.groundAt(x, z, deck.y + 0.2);
+      assert.ok(Math.abs(g.y - deck.y) < 0.6, `approach t=${t.toFixed(1)}: ground ${g.y.toFixed(2)} vs deck ${deck.y.toFixed(2)}`);
+    }
+  }
+});
+
+test('bridge piers block riders underneath but not riders on top', async () => {
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets, heightfield: hf });
+  const bridges = await assets.loadJSON('roads/bridges.json');
+  const gp = bridges.structures.find((s) => s.name === 'Grand-Pont');
+  assert.ok(gp && gp.piers.length >= 2 && gp.arches.length >= 2, 'Grand-Pont has piers and arches');
+  const p = gp.piers[0];
+  const uc = (p.u0 + p.u1) / 2;
+  // rider just outside the pier face (along the bridge axis)
+  const x = p.x - p.tz * uc + p.tx * (p.t / 2 + 0.25), z = p.z + p.tx * uc + p.tz * (p.t / 2 + 0.25);
+  const ground = hf.getHeight(x, z);
+  const hit = world.collide(x, z, 0.4, ground);
+  assert.ok(hit.hit && hit.kind === 'wall', 'rider under the bridge hits the pier');
+  const top = world.groundAt(x, z, Infinity);
+  assert.equal(top.kind, 'deck');
+  const onTop = world.collide(x, z, 0.4, top.y);
+  assert.ok(!onTop.hit, `rider on the deck is not blocked (${onTop.kind})`);
+  // named bridges are all in
+  const names = new Set(bridges.structures.map((s) => s.name));
+  for (const n of ['Grand-Pont', 'Pont Chauderon', 'Pont Charles-Bessières']) assert.ok(names.has(n), n);
+});
+
+test('render geometry fits the budget', async () => {
+  const [render, bridges, ab] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz')]);
+  const t0 = performance.now();
+  const { stats } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf });
+  const ms = performance.now() - t0;
+  assert.ok(stats.triangles.total <= 600_000, `triangles ${stats.triangles.total}`);
+  assert.ok(stats.ribbons > 3000 && stats.steps > 100 && stats.structures > 10, JSON.stringify(stats));
+  assert.ok(ms < 3000, `build ${ms} ms`);
+});

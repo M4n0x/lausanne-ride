@@ -182,6 +182,9 @@ Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ obj
               "ys": [y0, y1, ...] /* only for bridges: deck heights */ } ] }
 ```
 `kind` = OSM highway value. `nodes` lets consumers build a routing graph (shared node ids = junctions).
+Extra optional fields (see pipeline/roads/README.md): `area` (pedestrian squares as polygons), `indoor`,
+`footway` (`sidewalk`/`crossing`/`traffic_island`), `marked`, `lanes`, `stepCount`, `laneMarkings`.
+Also `public/data/roads/bridges.json` (deck geometry). The roads layer sets `ctx.roads` to the parsed roads.json.
 
 ### `public/data/docks/docks.json` (docks agent)
 ```json
@@ -201,7 +204,7 @@ Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ obj
 
 - Dev server (one per agent, on your assigned port):
   `VITE_CACHE_DIR=node_modules/.vite-<port> npx vite --port <port> --strictPort > /tmp/vite-<port>.log 2>&1 &`
-  The watcher ignores `public/data`, `reports`, `pipeline`, `data-raw`, `tools`, `test` — reload by
+  The watcher ignores `reports`, `pipeline`, `data-raw`, `tools`, `test` — reload by
   re-running the screenshot tool (each run loads a fresh page).
 - URL params: `?layers=terrain,roads` (only these layers; others replaced by fallbacks),
   `?cam=x,y,z,tx,ty,tz` (static camera), `?skipIntro`, `?spawn=x,z,heading` / `?spawn=dock:<id>`,
@@ -211,7 +214,9 @@ Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ obj
   Prints JSON with timings, errors, draw calls, triangles. Headless Chromium uses the real GPU
   (ANGLE Metal, Apple M5 Pro) by default — fast; `--swiftshader` forces software GL.
 - Page hooks: `window.__game` → `{ ready, state, timings, errors, ctx, setCamera(...), teleport(...),
-  skipIntro(), renderOnce() }`.
+  skipIntro(), renderOnce() }`. `setCamera` takes the camera away from the player (state → 'debug');
+  `teleport(x, z, heading)` puts the player there and resumes riding (state → 'ride'). Shot JSON has
+  per-view `calls`/`triangles`/player position. `.gz` data is auto-gunzipped only if still compressed.
 - Tests: `npm test` (node:test, `test/**/*.test.js`). Keep tests fast (< 10 s each file).
 
 Useful camera poses (x,y,z → target):

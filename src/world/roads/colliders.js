@@ -1,5 +1,71 @@
-// STUB — owned by the "roads" agent. Node-safe: must NOT import three.js or touch the DOM.
-// Register this layer's obstacles / decks into the CollisionWorld (see src/physics/collision.js).
-export async function registerColliders(world, env) {
-  // env: { assets, heightfield, config }
+// Roads colliders — bridge decks (with railings), piers and abutment walls. Owner: roads agent.
+// Node-safe: no three.js, no DOM (the headless robot and the unit tests load this).
+//
+// bridges.json (pipeline/roads/build_roads.py):
+//   decks[]       { id, name, railings, pts: [[x,z,y,width?], ...], width? }
+//                 'outline/…' / 'chain/…' = whole structure (outer parapets → railings),
+//                 'way/<osm id>'          = the riding surface of each OSM bridge way (no railings,
+//                                            so you can move between carriageway and pavement).
+//   structures[]  piers { x,z,tx,tz,u0,u1,t,y0,y1 }: solid from the ground (y0) to the deck
+//                 underside (y1) → riders under the bridge hit them, riders on top don't.
+import { stationChain, abutmentRanges } from './build.js';
+
+export async function registerColliders(world, { assets, heightfield }) {
+  let data;
+  try {
+    data = await assets.loadJSON('roads/bridges.json');
+  } catch {
+    return { decks: 0, piers: 0 };
+  }
+  let decks = 0, piers = 0, walls = 0;
+  for (const d of data.decks || []) {
+    const pts = d.pts;
+    if (!pts || pts.length < 2) continue;
+    if (pts[0].length >= 4) {
+      // per-station widths: one deck piece per segment (width = mean of its two stations)
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        world.addDeck([{ x: a[0], z: a[1], y: a[2] }, { x: b[0], z: b[1], y: b[2] }], (a[3] + b[3]) / 2,
+          { kind: 'bridge', id: d.id, railings: !!d.railings });
+        decks++;
+      }
+    } else {
+      world.addDeck(pts.map((p) => ({ x: p[0], z: p[1], y: p[2] })), d.width,
+        { kind: 'bridge', id: d.id, railings: !!d.railings });
+      decks++;
+    }
+  }
+  for (const s of data.structures || []) {
+    for (const p of s.piers || []) {
+      const nx = -p.tz, nz = p.tx, h = p.t / 2;
+      const opts = { yMin: p.y0, yMax: p.y1, kind: 'wall', id: `${s.id}/pier` };
+      const across = p.u1 - p.u0;
+      if (across <= p.t * 2.5) {
+        const uc = (p.u0 + p.u1) / 2;
+        world.addCircle(p.x + nx * uc, p.z + nz * uc, Math.max(across, p.t) / 2, opts);
+      } else {
+        const c = (u, v) => [p.x + nx * u + p.tx * v, p.z + nz * u + p.tz * v];
+        world.addPolygon([c(p.u0, -h), c(p.u1, -h), c(p.u1, h), c(p.u0, h)], opts);
+      }
+      piers++;
+    }
+    // abutment walls (where the renderer closes the gap between a low deck and the ground)
+    if (heightfield) {
+      const chain = stationChain(s.stations);
+      const ab = abutmentRanges(s, chain, heightfield);
+      const S = chain.S;
+      for (let i = 0; i < S.length - 1; i++) {
+        if (!(ab[i].wall && ab[i + 1].wall)) continue;
+        const a = S[i], b = S[i + 1];
+        const yMax = Math.min(ab[i].yb, ab[i + 1].yb);
+        if (yMax - Math.min(ab[i].gl, ab[i].gr) < 0.6) continue; // too low to matter (kerb)
+        for (const side of ['uL', 'uR']) {
+          world.addWall(a.x + a.nx * a[side], a.z + a.nz * a[side], b.x + b.nx * b[side], b.z + b.nz * b[side],
+            { yMin: Math.min(ab[i].gl, ab[i].gr) - 1, yMax, kind: 'wall', id: `${s.id}/abutment` });
+          walls++;
+        }
+      }
+    }
+  }
+  return { decks, piers, walls };
 }

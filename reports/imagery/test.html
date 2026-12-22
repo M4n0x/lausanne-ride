@@ -1,0 +1,77 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>imagery test</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#9fb7c9}</style></head>
+<body>
+<script type="module">
+// Throwaway test page for the imagery service: drapes chunk textures on a plain heightfield mesh
+// (one mesh per chunk, 2 m grid, UVs from getChunkRect). Params: ?state=ride|flyover  ?nohigh
+import * as THREE from 'three';
+import { CONFIG } from '/src/core/config.js';
+import * as geo from '/src/core/geo.js';
+import { Heightfield } from '/src/core/heightfield.js';
+import { createImagery } from '/src/world/imagery/service.js';
+
+const params = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb7c9);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 1, 20000);
+camera.position.set(-300, 1100, 2300); camera.lookAt(0, 430, -600);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x888877, 1.6));
+const sun = new THREE.DirectionalLight(0xfff1dd, 1.6); sun.position.set(-800, 600, 600); scene.add(sun);
+
+const focus = new THREE.Vector3(0, 430, -600);
+const ctx = { THREE, renderer, scene, camera, config: CONFIG, geo, focus, state: params.get('state') || 'ride' };
+const t0 = performance.now();
+const hf = await Heightfield.load();
+const tHf = performance.now();
+const imagery = await createImagery(ctx);
+const tIm = performance.now() - tHf;
+
+const { cols, rows } = CONFIG.chunk;
+for (let cz = 0; cz < rows; cz++) for (let cx = 0; cx < cols; cx++) {
+  const n = 126, i0 = cx * 125, j0 = cz * 125;
+  const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
+  const r = imagery.getChunkRect(cx, cz);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const gi = Math.min(i0 + i, hf.cols - 1), gj = Math.min(j0 + j, hf.rows - 1);
+    const x = hf.x0 + gi * hf.res, z = hf.z0 + gj * hf.res, k = j * n + i;
+    pos.set([x, hf.heightAt(gi, gj), z], k * 3);
+    uv[k * 2] = (x - r.x0) / (r.x1 - r.x0);
+    uv[k * 2 + 1] = 1 - (z - r.z0) / (r.z1 - r.z0);
+  }
+  const idx = [];
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    const A = j * n + i, B = A + 1, C = A + n, D = C + 1;
+    idx.push(A, C, B, B, C, D);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: imagery.getChunkTexture(cx, cz) }));
+  scene.add(m);
+}
+
+let maxFrame = 0, last = performance.now(), frames = 0;
+const frameTimes = [];
+function loop() {
+  const t = performance.now(); const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  const a = performance.now();
+  if (!params.has('nohigh')) imagery.update(dt, ctx);
+  renderer.render(scene, camera);
+  const ms = performance.now() - a; frames++;
+  if (frames > 5) { maxFrame = Math.max(maxFrame, ms); frameTimes.push(ms); }
+  requestAnimationFrame(loop);
+}
+loop();
+window.__game = {
+  ready: true, ctx, imagery,
+  timings: { heightfieldMs: Math.round(tHf - t0), imageryMs: Math.round(tIm), imageryStats: imagery.stats },
+  get frames() { const s = [...frameTimes].sort((x, y) => x - y); return { n: frames, maxCpuMs: Math.round(maxFrame * 10) / 10, p95: s[Math.floor(s.length * 0.95)] }; },
+  setCamera(x, y, z, tx, ty, tz) { camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); focus.set(tx, ty, tz); },
+};
+</script></body></html>

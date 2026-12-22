@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     // Agents write screenshots/data while others test: never live-reload on those.
-    watch: { ignored: ['**/reports/**', '**/data-raw/**', '**/pipeline/**', '**/docs/**', '**/.venv/**', '**/test/**', '**/tools/**', '**/public/data/**'] },
+    watch: { ignored: ['**/reports/**', '**/data-raw/**', '**/pipeline/**', '**/docs/**', '**/.venv/**', '**/test/**', '**/tools/**'] },
   },
   preview: { host: '127.0.0.1' },
   build: {

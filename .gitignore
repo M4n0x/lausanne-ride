@@ -6,3 +6,7 @@ dist/
 *.log
 reports/**/tmp/
 .vite*/
+# screenshots are review evidence, not source
+reports/**/*.png
+reports/**/*.jpg
+reports/**/*.webp

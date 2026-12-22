@@ -63,7 +63,13 @@ for (const v of views) {
   const file = outdir ? path.join(outdir, `${v.name}.png`) : out;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   await page.screenshot({ path: file });
-  shots.push(file);
+  const stats = await page.evaluate(() => {
+    const r = window.__game?.ctx?.renderer?.info;
+    const p = window.__game?.ctx?.player?.state;
+    return { calls: r?.render.calls, triangles: r?.render.triangles, state: window.__game?.state,
+      player: p ? { x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1), speed: +p.speed.toFixed(2) } : null };
+  }).catch(() => ({}));
+  shots.push({ file, ...stats });
 }
 
 const info = await page.evaluate(() => {

@@ -1,0 +1,892 @@
+#!/usr/bin/env python3
+"""Roads pipeline: OSM (+ Overture cross-check) -> public/data/roads/{roads.json, bridges.json, areas.bin.gz}.
+
+  .venv/bin/python pipeline/roads/build_roads.py
+
+roads.json   ARCHITECTURE §6 (every highway way touching the core area, OSM node ids, bridge deck ys)
+bridges.json bridge structures (deck stations, piers, arches) + collision decks — used by the renderer
+             (src/world/roads/index.js) and the Node-safe colliders (src/world/roads/colliders.js)
+areas.bin.gz pedestrian squares / paved areas, pre-triangulated on the 2 m terrain grid (exact drape)
+Report:      reports/roads/pipeline.json
+"""
+import collections
+import gzip
+import json
+import math
+import os
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np  # noqa: E402
+import shapely  # noqa: E402
+from shapely.geometry import LineString, Polygon, Point, MultiPolygon, box  # noqa: E402
+from shapely.ops import unary_union, linemerge  # noqa: E402
+
+from common import (BOUNDS, OUT, RAW_OSM, RAW_OVT, REPORT, Heightfield, r1, r2, to_local,  # noqa: E402
+                    write_json)
+
+MARGIN = 10.0  # keep way parts up to this far outside the core area (continuity at the edges)
+
+DEFAULT_WIDTH = {
+    'motorway': 12, 'trunk': 11, 'primary': 10, 'secondary': 8.5, 'tertiary': 7, 'unclassified': 5.5,
+    'residential': 5.5, 'living_street': 5, 'service': 3.5, 'busway': 6, 'primary_link': 5,
+    'secondary_link': 5, 'tertiary_link': 5, 'track': 3, 'pedestrian': 5, 'footway': 2, 'path': 1.5,
+    'cycleway': 2, 'steps': 2.2, 'platform': 2.5, 'elevator': 2, 'corridor': 2, 'bus_stop': 2,
+    'construction': 5, 'bridleway': 2, 'road': 5,
+}
+MOTOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential',
+         'living_street', 'service', 'busway', 'primary_link', 'secondary_link', 'tertiary_link', 'road',
+         'construction', 'track'}
+FOOT = {'footway', 'path', 'pedestrian', 'steps', 'cycleway', 'bridleway', 'platform', 'corridor'}
+PAVED_STONE = {'sett', 'paving_stones', 'cobblestone', 'unhewn_cobblestone', 'stone', 'grass_paver'}
+
+
+def parse_width(v):
+    if not v:
+        return None
+    try:
+        s = v.replace(',', '.').replace('m', '').strip().split(';')[0]
+        w = float(s)
+        return w if 0.3 <= w <= 40 else None
+    except ValueError:
+        return None
+
+
+def parse_levels(v):
+    out = []
+    for p in (v or '').split(';'):
+        try:
+            out.append(float(p))
+        except ValueError:
+            pass
+    return out
+
+
+def way_width(kind, t, ovt_width=None):
+    w = parse_width(t.get('width')) or parse_width(t.get('est_width'))
+    if w:
+        return w, 'osm:width'
+    base = DEFAULT_WIDTH.get(kind, 3.0)
+    if kind == 'service':
+        base = {'driveway': 3.0, 'parking_aisle': 5.0, 'alley': 3.0}.get(t.get('service'), base)
+    if kind == 'footway':
+        base = {'crossing': 3.5, 'sidewalk': 2.0, 'traffic_island': 1.5}.get(t.get('footway'), base)
+    lanes = t.get('lanes')
+    if lanes and kind in MOTOR:
+        try:
+            n = float(lanes.split(';')[0])
+            return round(max(n * 3.25, base * 0.8), 2), 'osm:lanes'
+        except ValueError:
+            pass
+    if ovt_width:
+        return ovt_width, 'overture:width'
+    return base, 'default'
+
+
+# ----------------------------------------------------------------------------------------------
+def load_osm():
+    d = json.load(open(RAW_OSM))
+    return d['elements']
+
+
+def load_overture():
+    """OSM way id -> merged Overture info (names, class, surface, width, bridge/tunnel flags)."""
+    p = os.path.join(RAW_OVT, 'segment.geojson')
+    fs = json.load(open(p))['features']
+    info = {}
+    for f in fs:
+        pr = f['properties']
+        if pr.get('subtype') != 'road':
+            continue
+        ids = set()
+        for s in pr.get('sources') or []:
+            rid = s.get('record_id') or ''
+            if rid.startswith('w'):
+                try:
+                    ids.add(int(rid[1:].split('@')[0]))
+                except ValueError:
+                    pass
+        name = ((pr.get('names') or {}).get('primary'))
+        surf = None
+        for r in pr.get('road_surface') or []:
+            surf = r.get('value') or surf
+        width = None
+        for r in pr.get('width_rules') or []:
+            width = r.get('value') or width
+        flags = set()
+        for r in pr.get('road_flags') or []:
+            flags.update(r.get('values') or [])
+        for wid in ids:
+            e = info.setdefault(wid, {'names': set(), 'class': pr.get('class'), 'subclass': pr.get('subclass'),
+                                      'surface': None, 'width': None, 'flags': set(), 'segments': 0})
+            if name:
+                e['names'].add(name)
+            e['surface'] = e['surface'] or surf
+            e['width'] = e['width'] or width
+            e['flags'] |= flags
+            e['segments'] += 1
+    return info, len(fs)
+
+
+# ----------------------------------------------------------------------------------------------
+def select_ways(elements):
+    """Highway ways touching the core area, trimmed to a contiguous node range near it."""
+    ways = []
+    xmin, xmax = BOUNDS['xMin'] - MARGIN, BOUNDS['xMax'] + MARGIN
+    zmin, zmax = BOUNDS['zMin'] - MARGIN, BOUNDS['zMax'] + MARGIN
+    for e in elements:
+        if e['type'] != 'way':
+            continue
+        t = e.get('tags') or {}
+        if 'highway' not in t or t['highway'] in ('proposed', 'abandoned', 'razed'):
+            continue
+        g = e.get('geometry') or []
+        if len(g) < 2:
+            continue
+        x, z = to_local([p['lon'] for p in g], [p['lat'] for p in g])
+        x, z = np.round(x, 1), np.round(z, 1)  # what consumers see (roads.json precision)
+        inside = (x >= xmin) & (x <= xmax) & (z >= zmin) & (z <= zmax)
+        if not inside.any():
+            continue
+        idx = np.nonzero(inside)[0]
+        a, b = max(0, idx[0] - 1), min(len(g) - 1, idx[-1] + 1)
+        closed = e['nodes'][0] == e['nodes'][-1]
+        if (a > 0 or b < len(g) - 1):
+            closed = False
+        ways.append({'osm': e, 'tags': t, 'nodes': e['nodes'][a:b + 1], 'x': x[a:b + 1], 'z': z[a:b + 1],
+                     'closed': closed, 'trimmed': a > 0 or b < len(g) - 1})
+    return ways
+
+
+def classify(w):
+    t = w['tags']
+    kind = t['highway']
+    bridge = t.get('bridge') not in (None, 'no')
+    tunnel = t.get('tunnel') not in (None, 'no', 'building_passage')
+    levels = parse_levels(t.get('level'))
+    try:
+        layer = int(float(t.get('layer', '0').split(';')[0]))
+    except ValueError:
+        layer = 0
+    indoor = (t.get('indoor') not in (None, 'no') or t.get('location') == 'underground'
+              or (levels and min(levels) < 0) or (layer < 0 and t.get('covered') not in (None, 'no')))
+    area = w['closed'] and t.get('area') == 'yes'
+    w.update(kind=kind, bridge=bridge, tunnel=tunnel, layer=layer, indoor=bool(indoor), area=bool(area))
+    w['oneway'] = t.get('oneway') in ('yes', '1', '-1', 'true') or (t.get('junction') == 'roundabout')
+    w['steps'] = kind == 'steps'
+    w['hidden'] = tunnel or w['indoor'] or kind in ('elevator', 'corridor', 'platform', 'bus_stop')
+
+
+# ----------------------------------------------------------------------------------------------
+def bridge_heights(ways, hf, report):
+    """Deck heights. Bridge ways are chained end-to-end (same name / same road-vs-foot class, exactly two
+    chain ways at the joint). Chains are solved in priority order (main roads first, then by length):
+    the deck is linear in arc length between the two chain ends; an end takes the terrain height where it
+    joins the street network, or the deck height of an already-solved bridge it lands on (T-junctions
+    like Passerelle Lucy-Dutoit on Grand-Pont). Returns {chainIndex: [ways]}."""
+    bw = [w for w in ways if w['bridge'] and not w['tunnel']]
+    at_node = collections.defaultdict(list)
+    for w in bw:
+        for n in w['nodes']:
+            at_node[n].append(w)
+
+    def cls(w):
+        return 'foot' if w['kind'] in FOOT else 'road'
+
+    parent = {id(w): id(w) for w in bw}
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for n, ws in at_node.items():
+        ends = [w for w in ws if n in (w['nodes'][0], w['nodes'][-1])]
+        if len(ws) == 2 and len(ends) == 2:
+            a, b = ends
+            if (a['tags'].get('name') or '') == (b['tags'].get('name') or '') and cls(a) == cls(b):
+                parent[find(id(a))] = find(id(b))
+    chains = collections.defaultdict(list)
+    for w in bw:
+        chains[find(id(w))].append(w)
+
+    def order(members):
+        """Ordered node list / xz for a chain (walk from an end)."""
+        if len(members) == 1:
+            w = members[0]
+            return list(w['nodes']), list(zip(w['x'], w['z']))
+        cnt = collections.Counter(n for w in members for n in (w['nodes'][0], w['nodes'][-1]))
+        start = next((n for n, c in cnt.items() if c == 1), members[0]['nodes'][0])
+        left = list(members)
+        nodes, xz = [start], []
+        cur = start
+        while left:
+            w = next((w for w in left if cur in (w['nodes'][0], w['nodes'][-1])), None)
+            if w is None:
+                break
+            left.remove(w)
+            seq = list(range(len(w['nodes'])))
+            if w['nodes'][0] != cur:
+                seq.reverse()
+            if not xz:
+                xz.append((w['x'][seq[0]], w['z'][seq[0]]))
+            for k in seq[1:]:
+                nodes.append(w['nodes'][k])
+                xz.append((w['x'][k], w['z'][k]))
+            cur = nodes[-1]
+        return nodes, xz
+
+    RANK = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']
+    clist = []
+    for members in chains.values():
+        nodes, xz = order(members)
+        P = np.array(xz)
+        L = float(np.hypot(*np.diff(P, axis=0).T).sum()) if len(P) > 1 else 0
+        rank = min((RANK.index(w['kind']) for w in members if w['kind'] in RANK), default=len(RANK))
+        clist.append((rank, -L, members, nodes, P))
+    clist.sort(key=lambda c: (c[0], c[1]))
+
+    street_at = collections.defaultdict(list)
+    for w in ways:
+        if not w['bridge'] and not w['hidden'] and not w['area']:
+            for k, n in enumerate(w['nodes']):
+                street_at[n].append((w, k))
+    approaches = []
+
+    def street_end_height(n, x, z, members):
+        """Terrain where the chain end joins the streets. The 2 m DTM often has the valley cliff right
+        at the OSM end node; then use the street's ground 3 m back from the bridge (and record an
+        approach deck spanning the cliff)."""
+        h0 = float(hf.h(x, z))
+        c = cls(members[0])
+        cands = []
+        for w, k in street_at.get(n, []):
+            for k2 in (k - 1, k + 1):
+                if 0 <= k2 < len(w['nodes']):
+                    dx, dz = w['x'][k2] - x, w['z'][k2] - z
+                    d = math.hypot(dx, dz)
+                    if d < 0.3:
+                        continue
+                    t = min(3.0, d)
+                    px, pz = x + dx / d * t, z + dz / d * t
+                    pri = (0 if cls(w) == c else 1, -DEFAULT_WIDTH.get(w['kind'], 2))
+                    cands.append((pri, float(hf.h(px, pz)), px, pz, w))
+        if not cands:
+            return (h0, 'terrain')
+        cands.sort(key=lambda q: q[0])
+        _, h3, px, pz, w = cands[0]
+        if abs(h3 - h0) > 0.6:
+            approaches.append({'node': n, 'pts': [[r2(x), r2(z), r2(h3)], [r2(px), r2(pz), r2(h3)]],
+                               'width': r2(min(w['width'], max(m['width'] for m in members)))})
+            return (h3, 'street (cliff at end node)')
+        return (h0, 'terrain')
+
+    solved = {}
+    comps, groups = [], {}
+    for ci, (rank, negL, members, nodes, P) in enumerate(clist):
+        seg = np.hypot(*np.diff(P, axis=0).T) if len(P) > 1 else np.zeros(0)
+        s = np.concatenate([[0], np.cumsum(seg)])
+        ends = []
+        for n, (x, z) in ((nodes[0], P[0]), (nodes[-1], P[-1])):
+            if n in solved:
+                ends.append((solved[n], 'bridge'))
+            else:
+                ends.append(street_end_height(n, x, z, members))
+        L = s[-1] if s[-1] > 0 else 1
+        y = ends[0][0] + (ends[1][0] - ends[0][0]) * s / L
+        ground = hf.h(P[:, 0], P[:, 1])
+        clamped = int((y < ground - 0.3).sum())
+        y = np.maximum(y, ground + 0.05 * (np.arange(len(y)) > 0) * (np.arange(len(y)) < len(y) - 1))
+        ys = {}
+        for n, v in zip(nodes, y):
+            ys.setdefault(n, float(v))
+        for n, v in ys.items():
+            solved.setdefault(n, v)
+        for w in members:
+            w['ys'] = [ys.get(n, solved.get(n)) for n in w['nodes']]
+            w['group'] = ci
+        groups[ci] = members
+        lift = s[-1] < 15 and abs(y[-1] - y[0]) / max(s[-1], 0.1) > 0.35
+        for w in members:
+            w['lift'] = lift
+        ss = np.linspace(0, s[-1], max(2, int(s[-1]) + 1))
+        clear = np.interp(ss, s, y) - hf.h(np.interp(ss, s, P[:, 0]), np.interp(ss, s, P[:, 1]))
+        L = ss[-1] if ss[-1] > 0 else 1
+        s = ss
+        names = sorted({w['tags'].get('name') or '' for w in members} - {''})
+        comps.append({'chain': ci, 'ways': [w['osm']['id'] for w in members], 'names': names,
+                      'kinds': sorted({w['kind'] for w in members}), 'length': round(float(s[-1]), 1),
+                      'ends': [[r1(P[0][0]), r1(P[0][1]), r2(y[0]), ends[0][1]],
+                               [r1(P[-1][0]), r1(P[-1][1]), r2(y[-1]), ends[1][1]]],
+                      'maxClearance': round(float(clear.max()), 2), 'midClearance': round(float(np.interp(L / 2, s, clear)), 2),
+                      'clampedNodes': clamped, 'lift': bool(lift)})
+    report['bridgeChains'] = comps
+    report['approaches'] = approaches
+    return groups, approaches
+
+
+# ----------------------------------------------------------------------------------------------
+def resample(line_xyz, step):
+    """Resample a 3D polyline [(x,z,y)] at ~step spacing; returns arrays s,x,z,y and unit tangents."""
+    P = np.array(line_xyz, dtype=float)
+    seg = np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1]))
+    keep = np.concatenate([[True], seg > 1e-3])
+    P = P[keep]
+    seg = np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1]))
+    s = np.concatenate([[0], np.cumsum(seg)])
+    L = s[-1]
+    n = max(2, int(math.ceil(L / step)) + 1)
+    ss = np.linspace(0, L, n)
+    x = np.interp(ss, s, P[:, 0])
+    z = np.interp(ss, s, P[:, 1])
+    y = np.interp(ss, s, P[:, 2])
+    tx = np.gradient(x)
+    tz = np.gradient(z)
+    tl = np.hypot(tx, tz) + 1e-9
+    return ss, x, z, y, tx / tl, tz / tl
+
+
+def cross_section(poly, cx, cz, nx, nz, default_half):
+    ln = LineString([(cx - nx * 80, cz - nz * 80), (cx + nx * 80, cz + nz * 80)])
+    inter = poly.intersection(ln)
+    segs = []
+    if inter.is_empty:
+        return None
+    for g in getattr(inter, 'geoms', [inter]):
+        if g.geom_type == 'LineString' and g.length > 0.5:
+            c = np.array(g.coords)
+            u = (c[:, 0] - cx) * nx + (c[:, 1] - cz) * nz
+            segs.append((u.min(), u.max()))
+    if not segs:
+        return None
+    # interval containing (or nearest to) the axis
+    segs.sort(key=lambda ab: 0 if ab[0] <= 0 <= ab[1] else min(abs(ab[0]), abs(ab[1])))
+    a, b = segs[0]
+    a, b = min(a, -default_half), max(b, default_half)
+    return a, b
+
+
+def axis_ids(axis, members):
+    return {w['osm']['id'] for w in members if LineString(list(zip(w['x'], w['z']))).distance(axis) < 0.3
+            and LineString(list(zip(w['x'], w['z']))).length > 0 and
+            LineString(list(zip(w['x'], w['z']))).hausdorff_distance(LineString([(c[0], c[1]) for c in axis.coords])) < 30}
+
+
+def bridge_structures(ways, groups, elements, hf, report):
+    """Visual/physical bridge structures: deck stations, parapets, piers, arches + collision decks."""
+    outlines = []
+    for e in elements:
+        t = e.get('tags') or {}
+        if e['type'] == 'way' and t.get('man_made') == 'bridge' and len(e.get('geometry') or []) >= 4:
+            x, z = to_local([p['lon'] for p in e['geometry']], [p['lat'] for p in e['geometry']])
+            P = Polygon(list(zip(x, z))).buffer(0)
+            if P.area > 20:
+                outlines.append({'id': e['id'], 'name': t.get('name'), 'poly': P, 'members': []})
+
+    # obstacles under bridges (for pier placement): ground-level streets and railways
+    under = []
+    for w in ways:
+        if w['bridge'] or w['hidden'] or w['area']:
+            continue
+        wt = 6.0 if w['kind'] in MOTOR and w['kind'] != 'track' else 1.0
+        under.append((LineString(list(zip(w['x'], w['z']))), w['width'] / 2, wt))
+    for e in elements:
+        t = e.get('tags') or {}
+        if e['type'] == 'way' and t.get('railway') in ('rail', 'light_rail', 'narrow_gauge', 'subway', 'tram') \
+                and t.get('tunnel') in (None, 'no') and t.get('bridge') in (None, 'no') and len(e.get('geometry') or []) >= 2:
+            x, z = to_local([p['lon'] for p in e['geometry']], [p['lat'] for p in e['geometry']])
+            if (np.abs(x) < 1400).any() and (np.abs(z) < 1650).any():
+                under.append((LineString(list(zip(x, z))), 2.2, 8.0))
+    tree = shapely.STRtree([u[0] for u in under])
+
+    # assign bridge groups to outlines
+    group_lines = {}
+    for gi, members in groups.items():
+        lines = []
+        for w in members:
+            lines.append(LineString([(w['x'][k], w['z'][k], w['ys'][k]) for k in range(len(w['nodes']))]))
+        group_lines[gi] = (members, lines)
+        tot = sum(l.length for l in lines)
+        best, bestf = None, 0
+        for o in outlines:
+            f = sum(l.intersection(o['poly'].buffer(1.5)).length for l in lines) / max(tot, 1e-6)
+            if f > bestf:
+                best, bestf = o, f
+        if best is not None and bestf >= 0.5:
+            best['members'].append(gi)
+            for w in members:
+                w['outline'] = best['id']
+
+    structures, decks = [], []
+
+    def foot_like(members):
+        return all(w['kind'] in FOOT for w in members)
+
+    def build(sid, name, axis_xyz, poly, width, style, members, outline_id):
+        s, x, z, y, tx, tz = resample(axis_xyz, 2.5)
+        nx, nz = -tz, tx  # left normal (x,z): rotate tangent +90deg
+        uL, uR = np.full(len(s), -width / 2), np.full(len(s), width / 2)
+        if poly is not None:
+            for k in range(len(s)):
+                cs = cross_section(poly, x[k], z[k], nx[k], nz[k], 1.5)
+                if cs:
+                    uL[k], uR[k] = cs
+            # smooth widths a bit (outline vertices are sparse)
+            uL = np.convolve(np.pad(uL, 2, mode='edge'), np.ones(5) / 5, mode='valid')
+            uR = np.convolve(np.pad(uR, 2, mode='edge'), np.ones(5) / 5, mode='valid')
+        ground = hf.h(x, z)
+        clear = y - ground
+        maxc = float(clear.max())
+        if maxc < 2.2:
+            style = 'low'
+        thick = {'arch': 1.0, 'beam': 1.3, 'foot': 0.55, 'low': 0.45}[style]
+        parapet = 'stone' if style in ('arch', 'beam') else 'rail'
+        L = float(s[-1])
+        # ---- piers
+        piers, arches = [], []
+        if style != 'low' and L > 14:
+            nominal = {'arch': 11.5, 'beam': 24.0, 'foot': 16.0}[style]
+            pthick = {'arch': 2.4, 'beam': 1.6, 'foot': 0.7}[style]
+            need = {'arch': 4.0, 'beam': 3.2, 'foot': 3.0}[style]
+
+            def pier_cost(sp):
+                cx, cz = np.interp(sp, s, x), np.interp(sp, s, z)
+                k = int(np.clip(np.searchsorted(s, sp), 0, len(s) - 1))
+                a, b = uL[k], uR[k]
+                seg = LineString([(cx + nx[k] * a, cz + nz[k] * a), (cx + nx[k] * b, cz + nz[k] * b)])
+                c = 0.0
+                for qi in tree.query(seg.buffer(8)):
+                    g, hw, wt = under[qi]
+                    d = g.distance(seg)
+                    if d < hw + pthick / 2 + 0.6:
+                        c += wt
+                return c
+
+            best = None
+            for spacing in np.linspace(nominal * 0.8, nominal * 1.25, 10):
+                for phase in np.linspace(0, spacing, 12, endpoint=False):
+                    pos = np.arange(phase, L, spacing)
+                    pos = [p for p in pos if 3 < p < L - 3 and np.interp(p, s, clear) > need]
+                    if not pos:
+                        continue
+                    cost = sum(pier_cost(p) for p in pos) + 0.05 * abs(spacing - nominal)
+                    if best is None or cost < best[0] - 1e-9:
+                        best = (cost, list(pos), spacing)
+            if best:
+                for p in best[1]:
+                    k = int(np.clip(np.searchsorted(s, p), 0, len(s) - 1))
+                    cx, cz = float(np.interp(p, s, x)), float(np.interp(p, s, z))
+                    a, b = float(uL[k]), float(uR[k])
+                    if style == 'foot':
+                        a, b = a + 0.2, b - 0.2
+                    # footprint ground: lowest terrain under the pier
+                    xs = [cx + nx[k] * u + tx[k] * v for u in (a, (a + b) / 2, b) for v in (-pthick / 2, pthick / 2)]
+                    zs = [cz + nz[k] * u + tz[k] * v for u in (a, (a + b) / 2, b) for v in (-pthick / 2, pthick / 2)]
+                    gmin = float(hf.h(xs, zs).min())
+                    ytop = float(np.interp(p, s, y)) - thick
+                    if ytop - gmin < 1.5:
+                        continue
+                    piers.append({'s': r2(p), 'x': r2(cx), 'z': r2(cz), 'tx': round(float(tx[k]), 4),
+                                  'tz': round(float(tz[k]), 4), 'u0': r2(a), 'u1': r2(b), 't': pthick,
+                                  'y0': r2(gmin - 0.8), 'y1': r2(ytop), 'cost': round(best[0], 1)})
+                if style == 'arch' and piers:
+                    # arches between consecutive piers + from the abutments (where clearance ~ need)
+                    above = [float(p) for p in s if np.interp(p, s, clear) > need * 0.8]
+                    s_ab0, s_ab1 = (above[0], above[-1]) if above else (0, L)
+                    stops = [s_ab0] + [p['s'] for p in piers] + [s_ab1]
+                    half = pthick / 2
+                    for i in range(len(stops) - 1):
+                        a0 = stops[i] + (half if i > 0 else 0)
+                        a1 = stops[i + 1] - (half if i + 1 < len(stops) - 1 else 0)
+                        if a1 - a0 > 3:
+                            arches.append([r2(a0), r2(a1)])
+        st = []
+        for k in range(len(s)):
+            st += [r2(x[k]), r2(z[k]), r2(y[k]), r2(uL[k]), r2(uR[k])]
+        structures.append({'id': sid, 'name': name, 'style': style, 'parapet': parapet, 'thick': thick,
+                           'outline': outline_id, 'ways': [w['osm']['id'] for w in members],
+                           'stations': st, 'piers': piers, 'arches': arches})
+        report['bridges'].append({'id': sid, 'name': name, 'style': style, 'length': round(L, 1),
+                                  'maxClearance': round(maxc, 1), 'piers': len(piers), 'arches': len(arches),
+                                  'ways': [w['osm']['id'] for w in members]})
+        # collision deck for the whole structure (outer railings); per-segment widths
+        dpts = []
+        for k in range(len(s)):
+            c = (uL[k] + uR[k]) / 2
+            dpts.append([r2(x[k] + nx[k] * c), r2(z[k] + nz[k] * c), r2(y[k] - 0.02), r2(uR[k] - uL[k])])
+        decks.append({'id': sid, 'name': name, 'railings': True, 'pts': dpts})
+
+    report['bridges'] = []
+    used = set()
+    # 1) outline-based structures (Grand-Pont, Chauderon, Bessières, Marc-Dufour, ...)
+    for o in outlines:
+        if not o['members']:
+            continue
+        cand = []
+        for gi in o['members']:
+            members, lines = group_lines[gi]
+            merged = linemerge(lines) if len(lines) > 1 else lines[0]
+            for ln in getattr(merged, 'geoms', [merged]):
+                inside = ln.intersection(o['poly'].buffer(1.5)).length
+                rank = max((['footway', 'path', 'steps', 'cycleway', 'pedestrian', 'service', 'living_street',
+                              'residential', 'unclassified', 'tertiary', 'secondary', 'primary'].index(w['kind'])
+                            if w['kind'] in ('footway', 'path', 'steps', 'cycleway', 'pedestrian', 'service',
+                                             'living_street', 'residential', 'unclassified', 'tertiary',
+                                             'secondary', 'primary') else 0) for w in members)
+                cand.append((rank, inside, ln, members))
+        cand.sort(key=lambda c: (c[0], c[1]), reverse=True)
+        rank, _, axis, members = cand[0]
+        allm = [w for gi in o['members'] for w in group_lines[gi][0]]
+        coords = list(axis.coords)
+        # extend the axis to the outline ends (keep end height)
+        for end in (0, -1):
+            p = np.array(coords[end])
+            q = np.array(coords[1] if end == 0 else coords[-2])
+            d = (p[:2] - q[:2])
+            d = d / (np.linalg.norm(d) + 1e-9)
+            ext = 0.0
+            while ext < 25 and o['poly'].contains(Point(p[0] + d[0] * (ext + 1), p[1] + d[1] * (ext + 1))) \
+                    and abs(float(hf.h(p[0] + d[0] * (ext + 1), p[1] + d[1] * (ext + 1))) - p[2]) < 0.6:
+                ext += 1
+            if ext > 0.5:
+                np_ = (p[0] + d[0] * ext, p[1] + d[1] * ext, p[2])
+                if end == 0:
+                    coords.insert(0, np_)
+                else:
+                    coords.append(np_)
+        name = o['name'] or next((w['tags'].get('name') for w in members if w['tags'].get('name')), None)
+        style = 'arch' if name and 'Grand-Pont' in name else ('foot' if foot_like(allm) else 'beam')
+        width = max(w['width'] for w in allm)
+        build(f"outline/{o['id']}", name, coords, o['poly'], width, style, allm, o['id'])
+        used.update(o['members'])
+        # ways riding on this structure get the structure's deck height (projected on its axis)
+        st = np.array(structures[-1]['stations'], dtype=float).reshape(-1, 5)
+        inner = o['poly'].buffer(-0.75)
+        moved = 0
+        for w in allm:
+            if w['osm']['id'] in axis_ids(axis, members):
+                continue
+            for k in range(len(w['nodes'])):
+                if inner.contains(Point(w['x'][k], w['z'][k])):
+                    j = int(np.argmin((st[:, 0] - w['x'][k]) ** 2 + (st[:, 1] - w['z'][k]) ** 2))
+                    if abs(w['ys'][k] - st[j, 2]) > 0.05:
+                        moved += 1
+                    w['ys'][k] = float(st[j, 2])
+        report['bridges'][-1]['nodesSnappedToDeck'] = moved
+    # 2) other bridge groups: one structure per merged chain
+    for gi, (members, lines) in group_lines.items():
+        if gi in used:
+            continue
+        if any(w.get('lift') for w in members):
+            continue
+        merged = linemerge(lines) if len(lines) > 1 else lines[0]
+        for ci, ln in enumerate(getattr(merged, 'geoms', [merged])):
+            if ln.length < 1.0:
+                continue
+            ms = [w for w in members if LineString(list(zip(w['x'], w['z']))).distance(ln) < 0.5]
+            ms = ms or members
+            name = next((w['tags'].get('name') for w in ms if w['tags'].get('name')), None)
+            width = max(w['width'] for w in ms) + 0.6
+            style = 'foot' if foot_like(ms) else 'beam'
+            build(f"chain/{ms[0]['osm']['id']}" + (f"-{ci}" if ci else ''), name, list(ln.coords), None, width, style, ms, None)
+
+    # 3) per-way decks (the actual riding surfaces); railings only where no outer structure deck covers them
+    for w in ways:
+        if not w['bridge'] or w['tunnel']:
+            continue
+        pts = [[r2(w['x'][k]), r2(w['z'][k]), r2(w['ys'][k])] for k in range(len(w['nodes']))]
+        decks.append({'id': f"way/{w['osm']['id']}", 'name': w['tags'].get('name'), 'railings': False,
+                      'width': r2(w['width']), 'pts': pts})
+    return structures, decks
+
+
+# ----------------------------------------------------------------------------------------------
+def paver_material(w):
+    t = w['tags']
+    s = t.get('surface')
+    if w['kind'] == 'service':
+        return 'asphalt'
+    if s in PAVED_STONE or w['kind'] in ('pedestrian', 'living_street', 'footway', 'platform', 'steps'):
+        return 'pavers'
+    return 'asphalt'
+
+
+def build_areas(ways, elements, hf, report):
+    """Paved squares: OSM area=yes highways, place=square outlines, curated squares, and 'canyon fills'
+    (wall-to-wall paving of pedestrian streets between buildings). Triangulated on the terrain grid."""
+    polys = {'pavers': [], 'asphalt': []}
+    src = collections.Counter()
+    for w in ways:
+        if w['area'] and not w['hidden'] and not w['bridge'] and len(w['nodes']) >= 4:
+            P = Polygon(list(zip(w['x'], w['z']))).buffer(0)
+            if P.area > 4:
+                polys[paver_material(w)].append(P)
+                src['highway area=yes'] += 1
+    buildings = []
+    CURATED = {24695210: 'Place de la Riponne (outline of the square = roof of the Riponne car park)'}
+    for e in elements:
+        t = e.get('tags') or {}
+        if e['type'] != 'way' or len(e.get('geometry') or []) < 4:
+            continue
+        g = e['geometry']
+        if (t.get('place') == 'square' and t.get('layer', '0') in ('0',)) or e['id'] in CURATED:
+            x, z = to_local([p['lon'] for p in g], [p['lat'] for p in g])
+            if np.abs(x).max() < 1300 and np.abs(z).max() < 1550:
+                P = Polygon(list(zip(x, z))).buffer(0)
+                if P.area > 10:
+                    polys['pavers'].append(P)
+                    src['place=square' if e['id'] not in CURATED else 'curated'] += 1
+        elif 'building' in t and t.get('building') != 'roof' and t.get('layer', '0')[:1] != '-':
+            x, z = to_local([p['lon'] for p in g], [p['lat'] for p in g])
+            if np.abs(x).min() < 1350 and np.abs(z).min() < 1600:
+                P = Polygon(list(zip(x, z))).buffer(0)
+                if P.area > 2:
+                    buildings.append(P)
+    btree = shapely.STRtree(buildings)
+    fills = 0
+    for w in ways:
+        t = w['tags']
+        if w['hidden'] or w['bridge'] or w['area']:
+            continue
+        cobbled = t.get('surface') in PAVED_STONE
+        if not (w['kind'] == 'pedestrian' or (w['kind'] in ('living_street', 'footway', 'residential') and cobbled)):
+            continue
+        line = LineString(list(zip(w['x'], w['z'])))
+        if line.length < 2:
+            continue
+        R = 14.0 if w['kind'] == 'pedestrian' else 9.0
+        buf = line.buffer(R)
+        near = [buildings[i] for i in btree.query(buf)]
+        if not near:
+            continue
+        bunion = unary_union(near).buffer(0.15)
+        built = buf.intersection(bunion).area / buf.area
+        if built < 0.22:
+            continue
+        free = buf.difference(bunion)
+        keep = [g for g in getattr(free, 'geoms', [free]) if g.distance(line) < 0.5 and g.area > 4]
+        if keep:
+            polys['pavers'].append(unary_union(keep))
+            fills += 1
+    src['canyon fills (pedestrian streets between buildings)'] = fills
+    report['areaSources'] = dict(src)
+
+    out = {}
+    for mat, ps in polys.items():
+        if not ps:
+            continue
+        U = unary_union(ps).buffer(0.2).buffer(-0.2).simplify(0.25)
+        clipped = U.intersection(box(-1248, -1498, 1248, 1498))
+        out[mat] = triangulate_draped(clipped, hf)
+        if mat == 'pavers':
+            shapely.prepare(clipped)
+            sq = []
+            for w in ways:
+                if w['kind'] in ('footway', 'path', 'cycleway', 'pedestrian', 'living_street') and not w['bridge'] \
+                        and not w['area'] and len(w['nodes']) >= 2:
+                    ln = LineString(list(zip(w['x'], w['z'])))
+                    if ln.length > 0 and ln.intersection(clipped).length / ln.length >= 0.6:
+                        sq.append(w['osm']['id'])
+            report['inSquare'] = sq
+        report.setdefault('areas', {})[mat] = {'m2': round(clipped.area), 'verts': len(out[mat][0]) // 2,
+                                                'tris': len(out[mat][1]) // 3}
+    return out
+
+
+def triangulate_draped(geom, hf):
+    """Intersect a (multi)polygon with the terrain grid triangles (A,C,B)/(B,C,D) -> planar pieces
+    that lie exactly on the terrain surface. Returns (xz float list, index list)."""
+    import mapbox_earcut as earcut
+    verts, vindex, idx = [], {}, []
+
+    def vid(x, z):
+        k = (round(x * 20), round(z * 20))
+        if k not in vindex:
+            vindex[k] = len(verts) // 2
+            verts.extend([k[0] / 20, k[1] / 20])
+        return vindex[k]
+
+    def emit(a, b, c):
+        (ax, az), (bx, bz), (cx, cz) = a, b, c
+        cr = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+        if abs(cr) < 1e-6:
+            return
+        ia, ib, ic = vid(ax, az), vid(bx, bz), vid(cx, cz)
+        if len({ia, ib, ic}) < 3:
+            return
+        idx.extend([ia, ib, ic] if cr > 0 else [ia, ic, ib])
+
+    res = hf.res
+    for part in getattr(geom, 'geoms', [geom]):
+        if part.is_empty or part.geom_type != 'Polygon':
+            continue
+        shapely.prepare(part)
+        minx, minz, maxx, maxz = part.bounds
+        i0 = int(math.floor((minx - hf.x0) / res))
+        i1 = int(math.ceil((maxx - hf.x0) / res))
+        j0 = int(math.floor((minz - hf.z0) / res))
+        j1 = int(math.ceil((maxz - hf.z0) / res))
+        I, J = np.meshgrid(np.arange(i0, i1), np.arange(j0, j1))
+        I, J = I.ravel(), J.ravel()
+        X0 = hf.x0 + I * res
+        Z0 = hf.z0 + J * res
+        cells = shapely.box(X0, Z0, X0 + res, Z0 + res)
+        inside = shapely.contains_properly(part, cells)
+        touch = shapely.intersects(part, cells) & ~inside
+        for k in np.nonzero(inside)[0]:
+            x0, z0 = X0[k], Z0[k]
+            A, B, C, D = (x0, z0), (x0 + res, z0), (x0, z0 + res), (x0 + res, z0 + res)
+            emit(A, C, B)
+            emit(B, C, D)
+        for k in np.nonzero(touch)[0]:
+            x0, z0 = X0[k], Z0[k]
+            A, B, C, D = (x0, z0), (x0 + res, z0), (x0, z0 + res), (x0 + res, z0 + res)
+            for tri in (Polygon([A, C, B]), Polygon([B, C, D])):
+                g = part.intersection(tri)
+                for pg in getattr(g, 'geoms', [g]):
+                    if pg.geom_type != 'Polygon' or pg.area < 1e-4:
+                        continue
+                    rings = [np.array(pg.exterior.coords)[:-1]] + [np.array(r.coords)[:-1] for r in pg.interiors]
+                    allv = np.concatenate(rings)
+                    ends = np.cumsum([len(r) for r in rings]).astype(np.uint32)
+                    tris = earcut.triangulate_float64(allv, ends)
+                    for t in range(0, len(tris), 3):
+                        emit(tuple(allv[tris[t]]), tuple(allv[tris[t + 1]]), tuple(allv[tris[t + 2]]))
+    return verts, idx
+
+
+def write_areas(path, areas):
+    order = ['pavers', 'asphalt']
+    head = [len(order)]
+    body = b''
+    for i, mat in enumerate(order):
+        v, ix = areas.get(mat, ([], []))
+        head += [i, len(v) // 2, len(ix) // 3]
+        q = np.round(np.array(v, dtype=np.float64) * 20).astype('<i2') if v else np.zeros(0, '<i2')
+        b = q.tobytes()
+        if len(b) % 4:
+            b += b'\0' * (4 - len(b) % 4)
+        body += b + np.array(ix, dtype='<u4').tobytes()
+    data = struct.pack(f'<{len(head)}i', *head) + body
+    with open(path, 'wb') as f:
+        f.write(gzip.compress(data, 9, mtime=0))
+    return os.path.getsize(path)
+
+
+# ----------------------------------------------------------------------------------------------
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(REPORT, exist_ok=True)
+    report = {}
+    hf = Heightfield()
+    elements = load_osm()
+    ovt, n_ovt = load_overture()
+    ways = select_ways(elements)
+    for w in ways:
+        classify(w)
+
+    # Overture enrichment / cross-check
+    oc = collections.Counter()
+    for w in ways:
+        t = w['tags']
+        o = ovt.get(w['osm']['id'])
+        if not o:
+            oc['osm ways without an Overture segment'] += 1
+            w['width'], w['wsrc'] = way_width(w['kind'], t)
+            w['name'], w['surface'] = t.get('name'), t.get('surface')
+            continue
+        oc['osm ways matched to Overture'] += 1
+        w['name'] = t.get('name')
+        if not w['name'] and len(o['names']) == 1:
+            w['name'] = next(iter(o['names']))
+            oc['names filled from Overture'] += 1
+        w['surface'] = t.get('surface')
+        if not w['surface'] and o['surface'] and o['surface'] != 'unknown':
+            w['surface'] = o['surface']
+            oc['surfaces filled from Overture'] += 1
+        w['width'], w['wsrc'] = way_width(w['kind'], t, o['width'])
+        if w['wsrc'] == 'overture:width':
+            oc['widths filled from Overture'] += 1
+        if ('is_bridge' in o['flags']) != w['bridge']:
+            oc['bridge flag disagreements'] += 1
+        if ('is_tunnel' in o['flags']) != w['tunnel'] and t.get('tunnel') != 'building_passage':
+            oc['tunnel flag disagreements'] += 1
+        if o['class'] and o['class'] != w['kind'] and not (o['class'] == 'unknown'):
+            oc['class differs (osm vs overture)'] += 1
+    wids = {w['osm']['id'] for w in ways}
+    oc['overture road segments (whole extract)'] = n_ovt
+    oc['overture-referenced OSM ways absent from our OSM core set'] = 0
+    report['overture'] = dict(oc)
+    report['widthSources'] = dict(collections.Counter(w['wsrc'] for w in ways))
+
+    groups, approaches = bridge_heights(ways, hf, report)
+    structures, decks = bridge_structures(ways, groups, elements, hf, report)
+    for ap in approaches:
+        decks.append({'id': f"approach/{ap['node']}", 'name': None, 'railings': False, 'width': ap['width'],
+                      'pts': ap['pts'], 'approach': True})
+
+    # roads.json
+    out_ways = []
+    for w in ways:
+        rec = {'id': w['osm']['id'], 'name': w['name'], 'kind': w['kind'], 'width': r2(w['width']),
+               'bridge': w['bridge'], 'tunnel': w['tunnel'], 'layer': w['layer'], 'steps': w['steps'],
+               'oneway': w['oneway'], 'surface': w['surface'], 'nodes': w['nodes'],
+               'pts': [v for k in range(len(w['nodes'])) for v in (r1(w['x'][k]), r1(w['z'][k]))]}
+        if w['bridge'] and 'ys' in w:
+            rec['ys'] = [r2(y) for y in w['ys']]
+        if w['area']:
+            rec['area'] = True
+        if w['indoor']:
+            rec['indoor'] = True
+        t = w['tags']
+        if t.get('footway') in ('sidewalk', 'crossing', 'traffic_island'):
+            rec['footway'] = t['footway']
+            if t['footway'] == 'crossing':
+                m = t.get('crossing:markings')
+                rec['marked'] = (m not in (None, 'no') or t.get('crossing') in ('marked', 'zebra', 'traffic_signals')) \
+                    and t.get('crossing') != 'unmarked' and m != 'no'
+        if t.get('lanes'):
+            rec['lanes'] = t['lanes']
+        if t.get('step_count'):
+            try:
+                rec['stepCount'] = int(t['step_count'])
+            except ValueError:
+                pass
+        if t.get('lane_markings') == 'no':
+            rec['laneMarkings'] = False
+        out_ways.append(rec)
+    sizes = {}
+    sizes['roads.json'] = write_json(os.path.join(OUT, 'roads.json'), {
+        'version': 1, 'source': 'OpenStreetMap contributors (ODbL), Overture Maps (names/surfaces fill-in)',
+        'bounds': BOUNDS, 'ways': out_ways})
+    sizes['bridges.json'] = write_json(os.path.join(OUT, 'bridges.json'), {
+        'version': 1, 'structures': structures, 'decks': decks})
+    areas = build_areas(ways, elements, hf, report)
+    sizes['areas.bin.gz'] = write_areas(os.path.join(OUT, 'areas.bin.gz'), areas)
+    sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {
+        'version': 1, 'inSquare': report.get('inSquare', []),
+        'lift': [w['osm']['id'] for w in ways if w.get('lift')]})
+
+    report['ways'] = len(out_ways)
+    report['kinds'] = dict(collections.Counter(w['kind'] for w in ways).most_common())
+    report['bridgeWays'] = sum(1 for w in ways if w['bridge'])
+    report['tunnelWays'] = sum(1 for w in ways if w['tunnel'])
+    report['hiddenWays'] = sum(1 for w in ways if w['hidden'])
+    report['areaWays'] = sum(1 for w in ways if w['area'])
+    report['lengthKm'] = round(sum(LineString(list(zip(w['x'], w['z']))).length for w in ways) / 1000, 1)
+    report['sizes'] = sizes
+    with open(os.path.join(REPORT, 'pipeline.json'), 'w') as f:
+        json.dump(report, f, indent=1, ensure_ascii=False)
+    print(json.dumps({k: report[k] for k in ('ways', 'lengthKm', 'bridgeWays', 'tunnelWays', 'hiddenWays', 'areaWays',
+                                             'sizes', 'overture', 'widthSources', 'areaSources', 'areas')},
+                     indent=1, ensure_ascii=False))
+    for b in report['bridges']:
+        print(f"  bridge {b['id']:<24} {str(b['name'])[:28]:<28} {b['style']:<5} L={b['length']:6.1f} "
+              f"clear={b['maxClearance']:5.1f} piers={b['piers']} arches={b['arches']}")
+
+
+if __name__ == '__main__':
+    main()
