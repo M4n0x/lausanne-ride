@@ -1,0 +1,50 @@
+[
+ {
+  "name": "shim-a",
+  "cam": [
+   -40,
+   530,
+   -1040,
+   -60,
+   497,
+   -1100
+  ],
+  "eval": "window.__game.ctx.focus.set(-60,496,-1100)",
+  "wait": 4000
+ },
+ {
+  "name": "shim-a2",
+  "eval": "window.__game.ctx.focus.set(-60,496,-1100)",
+  "wait": 400
+ },
+ {
+  "name": "shim-b",
+  "eval": "window.__game.ctx.focus.set(-59.63,496.2,-1099.71)",
+  "wait": 400
+ },
+ {
+  "name": "shim-c",
+  "eval": "window.__game.ctx.focus.set(-57.1,496.1,-1097.3)",
+  "wait": 400
+ },
+ {
+  "name": "nosnap-a",
+  "eval": "window.__game.ctx.layers.sky.snap=false;window.__game.ctx.focus.set(-60,496,-1100)",
+  "wait": 400
+ },
+ {
+  "name": "nosnap-a2",
+  "eval": "window.__game.ctx.focus.set(-60,496,-1100)",
+  "wait": 400
+ },
+ {
+  "name": "nosnap-b",
+  "eval": "window.__game.ctx.focus.set(-59.63,496.2,-1099.71)",
+  "wait": 400
+ },
+ {
+  "name": "nosnap-c",
+  "eval": "window.__game.ctx.focus.set(-57.1,496.1,-1097.3)",
+  "wait": 400
+ }
+]

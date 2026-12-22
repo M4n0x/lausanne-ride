@@ -1,5 +1,11 @@
-// STUB — owned by the "trees" agent. Node-safe: must NOT import three.js or touch the DOM.
-// Register this layer's obstacles / decks into the CollisionWorld (see src/physics/collision.js).
-export async function registerColliders(world, env) {
-  // env: { assets, heightfield, config }
+// Trunk colliders. Node-safe: no three.js, no DOM.
+import { parseTrees, TREES_FILE } from './format.js';
+
+export async function registerColliders(world, { assets }) {
+  const trees = parseTrees(await assets.loadBinary(TREES_FILE));
+  trees.forEach((t, i) => {
+    const r = Math.min(0.5, Math.max(0.35, 0.3 + t.height * 0.012));
+    world.addCircle(t.x, t.z, r, { yMin: t.y - 0.5, yMax: t.y + 4, kind: 'tree', id: `tree:${i}` });
+  });
+  return { circles: trees.length };
 }

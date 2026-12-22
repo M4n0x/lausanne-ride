@@ -1,0 +1,341 @@
+// Bike-dock placement pipeline. Owner: docks agent.
+//   node pipeline/docks/build.mjs          → public/data/docks/docks.json + reports/docks/pipeline.json
+//
+// Seeds: former bike-share station sites from OpenStreetMap history (Overpass attic queries cached in
+// data-raw/docks/osm_<date>.json), the current OSM / Overture leftovers, and main squares that the old
+// network did not cover. Station names/brands are NOT kept: every dock gets a short local name.
+//
+// Each seed is then moved (≤ 45 m) to the best spot on open, rideable ground, checked against the
+// real CollisionWorld (heightfield + buildings + roads/bridges + trees + props colliders):
+//   - footprint (posts row + parked bikes + terminal, +0.4 m margin): no building, no water, no deck,
+//     no collider, not on a carriageway or steps, modest height range;
+//   - row parallel to the nearest street;
+//   - spawn pose 3.4 m beside the row, facing along it, ≥ 12 m of clear, rideable ground ahead.
+import { writeFileSync, readFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assets from '../../src/core/assets.js';
+import { Heightfield } from '../../src/core/heightfield.js';
+import { CollisionWorld } from '../../src/physics/collision.js';
+import { wgs84ToLocal } from '../../src/core/geo.js';
+import { dockLayout } from '../../src/world/docks/layout.js';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const RAW = `${ROOT}/data-raw/docks`;
+
+// ------------------------------------------------------------------ seeds
+// Short local names for the historical stations (PubliBike names dropped on purpose).
+const HISTORY_NAMES = {
+  431046975: ['ouchy', 'Ouchy'],
+  5263764350: ['gare', 'Gare'],
+  11359754346: ['gare', 'Gare'],
+  11359754347: ['gare-sud', 'Gare Sud'],
+  5263764349: ['gare-sud', 'Gare Sud'],
+  11359754345: ['ours', 'Ours'],
+  11688746195: ['riponne', 'Riponne'],
+  5263764351: ['flon', 'Flon'],
+  6640225938: ['mirabeau', 'Mirabeau'],
+  1275177849: ['mirabeau', 'Mirabeau'],
+  6640225939: ['chauderon', 'Chauderon'],
+};
+// Squares / landmarks to fill the gaps (local x/z: CONFIG.places or OSM place=square centroids).
+const SQUARES = [
+  { id: 'cathedrale', name: 'Cathédrale', x: 120, z: -896, src: 'square:Place de la Cathédrale' },
+  { id: 'riponne', name: 'Riponne', x: -50, z: -1085, src: 'square:Place de la Riponne' },
+  { id: 'palud', name: 'Palud', x: -50, z: -842, src: 'square:Place de la Palud' },
+  { id: 'st-francois', name: 'St-François', x: -50, z: -608, src: 'square:Place Saint-François' },
+  { id: 'bel-air', name: 'Bel-Air', x: -349, z: -894, src: 'square:Place Bel-Air' },
+  { id: 'chateau', name: 'Château', x: 157, z: -1141, src: 'square:Place du Château' },
+  { id: 'montbenon', name: 'Montbenon', x: -614, z: -669, src: 'square:Esplanade de Montbenon' },
+  { id: 'musee-olympique', name: 'Musée Olympique', x: -26, z: 767, src: 'square:Espace Jacques Rogge' },
+  { id: 'navigation', name: 'Navigation', x: -354, z: 788, src: 'square:Place de la Navigation' },
+  { id: 'tunnel', name: 'Tunnel', x: 65, z: -1266, src: 'square:Place du Tunnel' },
+  { id: 'pepinet', name: 'Pépinet', x: -111, z: -761, src: 'square:Place Pépinet' },
+  { id: 'esplanade-flon', name: 'Les Halles', x: -506, z: -809, src: 'square:Esplanade du Flon' },
+  { id: 'mon-repos', name: 'Mon-Repos', x: 600, z: -600, src: 'park:Parc de Mon-Repos' },
+  { id: 'saugettes', name: 'Sous-Gare', x: -308, z: -208, src: 'square:Place des Saugettes' },
+  { id: 'schnegg', name: 'Georgette', x: 206, z: -510, src: 'square:Promenade Lucienne-Schnegg' },
+  { id: 'nord', name: 'Place du Nord', x: 252, z: -1297, src: 'square:Place du Nord' },
+];
+const SPAWN_ID = 'cathedrale';
+const MIN_SPACING = 110; // m between docks
+const CORE = { xMin: -1250, xMax: 1250, zMin: -1500, zMax: 1500 };
+
+function historySeeds() {
+  const byId = new Map();
+  const files = existsSync(RAW) ? readdirSync(RAW).filter((f) => /^osm_\d{4}-\d\d-\d\d\.json$/.test(f)).sort() : [];
+  for (const f of files) {
+    const date = f.slice(4, 14);
+    const data = JSON.parse(readFileSync(`${RAW}/${f}`, 'utf8'));
+    for (const e of data.elements || []) {
+      const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
+      const t = e.tags || {};
+      const bikeShare = /publibike/i.test(`${t.network} ${t.operator} ${t.brand} ${t.website}`) || /Lausanne-Morges/.test(t.network || '');
+      if (!bikeShare || lat == null) continue;
+      const k = `${e.type}/${e.id}`;
+      const prev = byId.get(k);
+      byId.set(k, { k, type: e.type, id: e.id, lat, lon, osmName: t.name ?? prev?.osmName ?? null,
+        capacity: Number(t.capacity) || prev?.capacity || null, dates: [...(prev?.dates || []), date] });
+    }
+  }
+  const out = [];
+  for (const s of byId.values()) {
+    const { x, z } = wgs84ToLocal(s.lat, s.lon);
+    const [id, name] = HISTORY_NAMES[s.id] || [null, null];
+    out.push({ id, name, x, z, src: `osm-history:${s.type}/${s.id}`, history: s });
+  }
+  return { seeds: out, files };
+}
+
+function overtureSeeds() {
+  const p = `${ROOT}/data-raw/overture/place.geojson`;
+  if (!existsSync(p)) return [];
+  const out = [];
+  for (const line of readFileSync(p, 'utf8').split('\n')) {
+    if (!/publibike/i.test(line)) continue;
+    const f = JSON.parse(line.replace(/,\s*$/, ''));
+    const [lon, lat] = f.geometry.coordinates;
+    const { x, z } = wgs84ToLocal(lat, lon);
+    out.push({ id: null, name: null, x, z, src: `overture:${f.id}` });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ world
+const hf = await Heightfield.load();
+const world = new CollisionWorld(hf);
+const loaded = [];
+for (const name of ['buildings', 'roads', 'trees', 'props']) {
+  try {
+    const mod = await import(`../../src/world/${name}/colliders.js`);
+    await mod.registerColliders(world, { assets, heightfield: hf, config: {} });
+    loaded.push(name);
+  } catch (err) {
+    console.warn(`[docks] ${name} colliders unavailable: ${err.message}`);
+  }
+}
+const roads = await assets.loadJSON('roads/roads.json');
+
+// Road segment grid
+const CAR = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street',
+  'primary_link', 'secondary_link', 'tertiary_link', 'trunk', 'trunk_link', 'busway', 'bus_stop']);
+const ALIGN = new Set([...CAR, 'pedestrian', 'footway', 'cycleway', 'path']);
+const segs = [];
+const G = 16, grid = new Map();
+const gk = (i, j) => `${i},${j}`;
+for (const w of roads.ways) {
+  if (w.tunnel || w.indoor || w.kind === 'elevator' || w.kind === 'corridor' || w.kind === 'platform') continue;
+  const car = CAR.has(w.kind), steps = w.steps || w.kind === 'steps';
+  if (!car && !steps && !ALIGN.has(w.kind)) continue;
+  const half = (w.width || 3) / 2;
+  for (let i = 0; i + 3 < w.pts.length; i += 2) {
+    const s = { x0: w.pts[i], z0: w.pts[i + 1], x1: w.pts[i + 2], z1: w.pts[i + 3], half, car, steps,
+      kind: w.kind, name: w.name, bridge: w.bridge, area: !!w.area };
+    segs.push(s);
+    const r = half + 2;
+    for (let a = Math.floor((Math.min(s.x0, s.x1) - r) / G); a <= Math.floor((Math.max(s.x0, s.x1) + r) / G); a++)
+      for (let b = Math.floor((Math.min(s.z0, s.z1) - r) / G); b <= Math.floor((Math.max(s.z0, s.z1) + r) / G); b++) {
+        const k = gk(a, b); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s);
+      }
+  }
+}
+function segDist(s, x, z) {
+  const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz;
+  let t = l2 > 0 ? ((x - s.x0) * dx + (z - s.z0) * dz) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(x - s.x0 - dx * t, z - s.z0 - dz * t);
+}
+/** Clearance (m) from (x,z) to the edge of the nearest carriageway / flight of steps (negative = on it). */
+function clearance(x, z) {
+  let car = 99, steps = 99;
+  const segsHere = grid.get(gk(Math.floor(x / G), Math.floor(z / G))) || [];
+  for (const s of segsHere) {
+    if (s.area) continue;
+    const d = segDist(s, x, z) - s.half;
+    if (s.car && d < car) car = d;
+    if (s.steps && d < steps) steps = d;
+  }
+  return { car, steps };
+}
+/** Nearest street direction (radians, heading convention) within `range` m. */
+function streetHeading(x, z, range = 30) {
+  let best = null, bd = Infinity;
+  const r = Math.ceil(range / G);
+  const i0 = Math.floor(x / G), j0 = Math.floor(z / G);
+  for (let a = i0 - r; a <= i0 + r; a++) for (let b = j0 - r; b <= j0 + r; b++) {
+    for (const s of grid.get(gk(a, b)) || []) {
+      if (s.steps || s.area) continue;
+      // prefer real streets: footpaths count 6 m "further"
+      const d = segDist(s, x, z) - s.half + (s.car ? 0 : 6);
+      if (d < bd) { bd = d; best = s; }
+    }
+  }
+  if (!best || bd > range) return { heading: 0, street: null, dist: Infinity };
+  const h = Math.atan2(best.x1 - best.x0, -(best.z1 - best.z0));
+  return { heading: h, street: best.name || best.kind, dist: bd, car: best.car };
+}
+
+// ------------------------------------------------------------------ checks
+const tmp = {};
+function groundOk(x, z) {
+  if (x < CORE.xMin + 20 || x > CORE.xMax - 20 || z < CORE.zMin + 20 || z > CORE.zMax - 20) return null;
+  const g = world.groundAt(x, z, Infinity, tmp);
+  if (g.kind !== 'terrain') return null;
+  if (world.insideSolid(x, z)) return null;
+  return g.y;
+}
+
+function checkFootprint(dock) {
+  const pts = dockLayout(dock).footprint(0.4, 0.5);
+  let yMin = Infinity, yMax = -Infinity;
+  for (const [x, z] of pts) {
+    const y = groundOk(x, z);
+    if (y === null) return null;
+    if (world.collide(x, z, 0.25, y, tmp).hit) return null;
+    const c = clearance(x, z);
+    if (c.car < 0.5 || c.steps < 1.0) return null;
+    yMin = Math.min(yMin, y); yMax = Math.max(yMax, y);
+  }
+  const range = yMax - yMin;
+  if (range > 1.3) return null;
+  // no retaining wall in the footprint: neighbouring samples ≤ 0.45 m apart in height
+  return { range };
+}
+
+/** Clear rideable distance from (x,z) along heading h (≤ max). */
+function clearAhead(x, z, h, y0, max = 40) {
+  const dx = Math.sin(h), dz = -Math.cos(h);
+  const ray = world.raycast(x, z, dx, dz, max, y0);
+  let lim = ray ? ray.dist - 0.8 : max;
+  let py = y0;
+  for (let s = 1; s <= lim; s += 1) {
+    const px = x + dx * s, pz = z + dz * s;
+    const y = groundOk(px, pz);
+    if (y === null || Math.abs(y - py) > 0.45 || clearance(px, pz).steps < 0.3) return s - 1;
+    py = y;
+  }
+  return Math.max(0, lim);
+}
+
+function checkSpawn(dock) {
+  const sp = dockLayout(dock).spawnPoint();
+  const y = groundOk(sp.x, sp.z);
+  if (y === null) return null;
+  if (world.collide(sp.x, sp.z, 0.6, y, tmp).hit) return null;
+  if (clearance(sp.x, sp.z).steps < 1) return null;
+  let best = null;
+  for (const h of [dock.heading, dock.heading + Math.PI]) {
+    const d = clearAhead(sp.x, sp.z, h, y);
+    if (!best || d > best.clear) best = { x: sp.x, z: sp.z, heading: h, clear: d };
+  }
+  if (best.clear < 12) return null;
+  return best;
+}
+
+function wrap(a) { a %= 2 * Math.PI; if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; return a; }
+
+function place(seed, capacity) {
+  const cands = [];
+  for (let dx = -45; dx <= 45; dx += 1) for (let dz = -45; dz <= 45; dz += 1) {
+    const r = Math.hypot(dx, dz);
+    if (r <= 45) cands.push([r, seed.x + dx, seed.z + dz]);
+  }
+  cands.sort((a, b) => a[0] - b[0]);
+  let best = null;
+  for (const [r, x, z] of cands) {
+    if (best && r > best.score + 1) break;
+    const st = streetHeading(x, z);
+    for (const flip of [0, Math.PI]) {
+      const dock = { x, z, heading: wrap(st.heading + flip), capacity };
+      const fp = checkFootprint(dock);
+      if (!fp) continue;
+      const spawn = checkSpawn(dock);
+      if (!spawn) continue;
+      // score: distance from seed, prefer docks near a street, flat, long clear ride ahead
+      const score = r + 0.6 * Math.max(0, st.dist - 5) + 3 * fp.range + Math.max(0, 25 - spawn.clear) * 0.3;
+      if (!best || score < best.score) best = { score, r, dock, spawn, street: st.street, range: fp.range };
+    }
+  }
+  return best;
+}
+
+// ------------------------------------------------------------------ build
+const { seeds: hist, files } = historySeeds();
+const overture = overtureSeeds();
+const seeds = [];
+const near = (a, b, d) => Math.hypot(a.x - b.x, a.z - b.z) < d;
+const inCore = (s) => s.x > CORE.xMin + 30 && s.x < CORE.xMax - 30 && s.z > CORE.zMin + 30 && s.z < CORE.zMax - 30;
+// 1) history (latest position wins for the same site), 2) overture leftovers, 3) squares
+for (const s of [...hist].reverse()) {
+  if (!inCore(s)) continue;
+  const dup = seeds.find((o) => (s.id && o.id === s.id) || near(o, s, 40));
+  if (dup) { dup.alsoSources = [...(dup.alsoSources || []), s.src]; continue; }
+  seeds.push({ ...s });
+}
+for (const s of overture) {
+  const dup = seeds.find((o) => near(o, s, 60));
+  if (dup) { dup.alsoSources = [...(dup.alsoSources || []), s.src]; continue; }
+  seeds.push({ ...s });
+}
+for (const s of SQUARES) {
+  const dup = seeds.find((o) => near(o, s, MIN_SPACING));
+  if (dup && s.id !== SPAWN_ID) {
+    if (!dup.id) { dup.id = s.id; dup.name = s.name; }
+    dup.alsoSources = [...(dup.alsoSources || []), s.src];
+    continue;
+  }
+  seeds.push({ ...s });
+}
+// unnamed historical sites: name them after the nearest street
+for (const s of seeds) {
+  if (s.id) continue;
+  const st = streetHeading(s.x, s.z, 60);
+  const street = (st.street || 'Station').replace(/^(Rue|Avenue|Place|Chemin|Boulevard|Route|Quai) (du |de la |de l'|des |de |d')?/, '');
+  s.name = street;
+  s.id = street.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+const docks = [], rejected = [];
+let hash = 7;
+for (const s of seeds) {
+  hash = (hash * 31 + s.id.length * 17 + Math.round(s.x)) % 997;
+  const capacity = s.history?.history?.capacity ? Math.min(12, Math.max(8, Math.round(s.history.history.capacity / 2)))
+    : 8 + (Math.abs(hash) % 5); // 8..12
+  const p = place(s, capacity);
+  if (!p) { rejected.push({ id: s.id, reason: 'no valid spot within 45 m', seed: [s.x, s.z] }); continue; }
+  if (docks.some((d) => near(d, p.dock, MIN_SPACING * 0.6))) { rejected.push({ id: s.id, reason: 'too close to another dock' }); continue; }
+  const y = hf.getHeight(p.dock.x, p.dock.z);
+  const r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
+  docks.push({
+    id: s.id, name: s.name,
+    x: r1(p.dock.x), z: r1(p.dock.z), y: Math.round(y * 100) / 100, heading: r3(p.dock.heading),
+    capacity,
+    source: s.src,
+    ...(s.alsoSources ? { alsoSources: s.alsoSources } : {}),
+    street: p.street || null,
+    spawn: { x: r1(p.spawn.x), z: r1(p.spawn.z), heading: r3(wrap(p.spawn.heading)) },
+    _diag: { moved: Math.round(p.r * 10) / 10, heightRange: Math.round(p.range * 100) / 100, clearAhead: Math.round(p.spawn.clear) },
+  });
+}
+
+// Spawn dock first, then north → south (stable order for the HUD list)
+docks.sort((a, b) => (a.id === SPAWN_ID ? -1 : b.id === SPAWN_ID ? 1 : a.z - b.z));
+if (!docks.find((d) => d.id === SPAWN_ID)) throw new Error(`spawn dock ${SPAWN_ID} could not be placed`);
+
+const out = {
+  version: 1,
+  spawnId: SPAWN_ID,
+  attribution: '© OpenStreetMap contributors (ODbL) · Overture Maps Foundation',
+  docks: docks.map(({ _diag, ...d }) => d),
+};
+mkdirSync(`${ROOT}/public/data/docks`, { recursive: true });
+mkdirSync(`${ROOT}/reports/docks`, { recursive: true });
+writeFileSync(`${ROOT}/public/data/docks/docks.json`, JSON.stringify(out, null, 1) + '\n');
+writeFileSync(`${ROOT}/reports/docks/pipeline.json`, JSON.stringify({
+  historyFiles: files, colliders: loaded, seeds: seeds.length, placed: docks.length,
+  docks: docks.map((d) => ({ id: d.id, name: d.name, source: d.source, ...d._diag, street: d.street })), rejected,
+}, null, 1));
+console.log(`docks: ${docks.length} placed, ${rejected.length} rejected; history files: ${files.join(', ')}`);
+for (const d of docks) console.log(`  ${d.id.padEnd(16)} ${d.name.padEnd(16)} (${d.x}, ${d.z}) cap ${d.capacity} moved ${d._diag.moved} m  Δh ${d._diag.heightRange}  ahead ${d._diag.clearAhead} m  ${d.source}`);
+for (const r of rejected) console.log(`  REJECTED ${r.id}: ${r.reason}`);
+

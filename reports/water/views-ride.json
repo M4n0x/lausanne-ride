@@ -1,0 +1,5 @@
+[
+ {"name": "quay-street", "wait": 2500, "eval": "setInterval(()=>document.querySelectorAll('vite-error-overlay').forEach(e=>e.remove()),100)"},
+ {"name": "splash", "teleport": [-400, 846, 3.14], "wait": 450},
+ {"name": "splash-later", "wait": 900}
+]

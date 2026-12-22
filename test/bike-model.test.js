@@ -1,0 +1,123 @@
+// Bike model + camera rig (wave 2). Run: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createBikeModel } from '../src/player/bike-model.js';
+import { createCameraRig, MODES } from '../src/player/camera-rig.js';
+import { Heightfield } from '../src/core/heightfield.js';
+import { CollisionWorld } from '../src/physics/collision.js';
+import { CONFIG } from '../src/core/config.js';
+import assets from '../src/core/assets.js';
+import { registerColliders } from '../src/world/buildings/colliders.js';
+
+const finiteTree = (obj) => {
+  let ok = true;
+  obj.updateMatrixWorld(true);
+  obj.traverse((o) => { if (!o.matrixWorld.elements.every(Number.isFinite)) ok = false; });
+  return ok;
+};
+
+test('bike model: builds within budget (≤ 8 k triangles, ≤ 6 draw calls), shadows on', () => {
+  const m = createBikeModel(THREE);
+  let tris = 0, calls = 0;
+  m.object3D.traverse((o) => {
+    if (o.isMesh) {
+      calls++;
+      tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      if (o.material.type !== 'MeshBasicMaterial') assert.ok(o.castShadow, `${o.name} casts shadows`);
+      assert.ok(o.isSkinnedMesh);
+      for (const a of ['position', 'normal', 'color', 'skinIndex', 'skinWeight']) assert.ok(o.geometry.attributes[a], a);
+      assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));
+    }
+  });
+  assert.equal(tris, m.stats.triangles);
+  assert.ok(tris <= 8000, `triangles ${tris}`);
+  assert.ok(calls <= 6, `draw calls ${calls}`);
+  console.log(`bike model: ${tris} triangles, ${calls} draw calls, ${m.stats.bones} bones`);
+  m.dispose();
+});
+
+test('bike model: extreme / garbage states never produce NaN; feet stay near the pedals', () => {
+  const m = createBikeModel(THREE);
+  const states = [
+    {},
+    { speed: 26, pedalPhase: 6.28, wheelAngle: 6.28, steer: 1, lean: 0.62, pitch: 0.6, pedalling: true, boosting: true, slope: 0.7 },
+    { speed: -1.4, steer: -1, lean: -0.62, pitch: -0.6, slope: -0.7, grounded: false },
+    { speed: 0, stopTimer: 5, steer: 0.3 },
+    { speed: NaN, pedalPhase: Infinity, wheelAngle: -Infinity, steer: NaN, lean: 1e9, pitch: -1e9, slope: NaN },
+  ];
+  for (const s of states) {
+    for (let i = 0; i < 30; i++) m.update(s, 1 / 60);
+    m.update(s, NaN); m.update(s, 1e6); m.update(s, -1);
+    assert.ok(finiteTree(m.object3D), JSON.stringify(s));
+    const e = m.getEye(new THREE.Vector3());
+    assert.ok(Number.isFinite(e.x + e.y + e.z));
+    assert.ok(e.y > 0.8 && e.y < 2.0, `eye height ${e.y}`);
+  }
+  // braking: a sudden deceleration is detected → torso shifts back (eye moves +z)
+  const fresh = createBikeModel(THREE);
+  for (let i = 0; i < 60; i++) fresh.update({ speed: 8, pedalling: true, pedalPhase: i * 0.1, slope: 0 }, 1 / 60);
+  const before = fresh.getEye(new THREE.Vector3()).z;
+  for (let i = 0; i < 30; i++) fresh.update({ speed: 8 - i * 0.12, slope: 0 }, 1 / 60);
+  assert.ok(fresh.getEye(new THREE.Vector3()).z > before + 0.02, 'brake pose leans back');
+  // first-person hides the head
+  fresh.setFirstPerson(true);
+  assert.ok(fresh.object3D.getObjectByName('head').scale.x < 0.01);
+  fresh.setFirstPerson(false);
+  assert.ok(fresh.object3D.getObjectByName('head').scale.x === 1);
+});
+
+test('camera rig: above ground and outside buildings for a sweep of states on the real heightfield', async () => {
+  const hf = await Heightfield.load();
+  const world = new CollisionWorld(hf);
+  const b = CONFIG.bounds;
+  world.addBounds({ xMin: b.xMin + 5, xMax: b.xMax - 5, zMin: b.zMin + 5, zMax: b.zMax - 5 });
+  await registerColliders(world, { assets, heightfield: hf, config: CONFIG });
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.25, 60000);
+  const model = createBikeModel(THREE);
+  const ctx = { THREE, camera, collision: world, heightfield: hf, state: 'ride', events: { emit() {} }, player: { model } };
+  const rig = createCameraRig(ctx);
+  let n = 0, worstClear = Infinity, inside = 0;
+  const places = Object.values(CONFIG.places).filter((p) => p && Number.isFinite(p.x));
+  for (const mode of MODES) {
+    rig.setMode(mode);
+    for (const p of places) {
+      for (let k = 0; k < 8; k++) {
+        const heading = (k / 8) * Math.PI * 2;
+        const x = p.x + Math.sin(k * 1.7) * 6, z = p.z + Math.cos(k * 2.3) * 6;
+        const g = world.groundAt(x, z, Infinity, {});
+        if (g.kind === 'water' || world.insideSolid(x, z, g.y)) continue;
+        const st = { x, y: g.y, z, heading, speed: (k % 4) * 4, pitch: hf.slopeAt ? 0 : 0, lean: (k - 4) * 0.1, steer: 0, yawRate: (k - 4) * 0.2, grounded: true };
+        model.object3D.position.set(x, g.y, z);
+        model.object3D.rotation.y = -heading;
+        model.update(st, 1 / 60);
+        rig.snap(st);
+        for (let f = 0; f < 40; f++) { st.heading += 0.01; model.object3D.rotation.y = -st.heading; model.update(st, 1 / 60); rig.update(1 / 60, st); }
+        const c = camera.position;
+        assert.ok(Number.isFinite(c.x + c.y + c.z), 'finite camera');
+        const clear = c.y - hf.getHeight(c.x, c.z);
+        worstClear = Math.min(worstClear, clear);
+        if (mode !== 'first' && world.insideSolid(c.x, c.z, c.y - 1.0)) { inside++; console.log('inside', mode, x.toFixed(1), z.toFixed(1), heading.toFixed(2), c.x.toFixed(1), c.y.toFixed(1), c.z.toFixed(1), (c.y - g.y).toFixed(1)); }
+        n++;
+      }
+    }
+  }
+  console.log(`camera rig: ${n} samples, min clearance ${worstClear.toFixed(2)} m, inside buildings ${inside}`);
+  assert.ok(n > 50, `samples ${n}`);
+  assert.ok(worstClear > 0.25, `camera below/at ground: ${worstClear}`);
+  assert.ok(inside <= Math.ceil(n * 0.02), `camera inside a building in ${inside}/${n} samples`);
+  rig.dispose();
+});
+
+test('camera rig: chase pulls in in front of a wall', () => {
+  const flat = { getHeight: () => 500, lakeLevel: 372.13 };
+  const world = new CollisionWorld(flat);
+  world.addWall(-20, 2, 20, 2, { yMin: 400, yMax: 600, kind: 'building' }); // 2 m behind the bike (heading north)
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.25, 1000);
+  const rig = createCameraRig({ THREE, camera, collision: world, heightfield: flat, state: 'ride' });
+  const st = { x: 0, y: 500, z: 0, heading: 0, speed: 5 };
+  rig.snap(st);
+  for (let i = 0; i < 60; i++) rig.update(1 / 60, st);
+  assert.ok(camera.position.z < 2 && camera.position.z > 0, `camera z ${camera.position.z}`);
+  rig.dispose();
+});

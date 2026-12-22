@@ -1,0 +1,5 @@
+[
+ {"name":"bike-riponne","teleport":[-50,-1085,0.8],"eval":"window.__game.ctx.player.inputOverride={throttle:0.0,steer:0,brake:true,boost:false}","wait":2500},
+ {"name":"bike-side","eval":"(()=>{const p=window.__game.ctx.player.state;window.__game.setCamera(p.x+5,p.y+2.5,p.z+4,p.x+1,p.y+0.4,p.z-1)})()","wait":800},
+ {"name":"bike-top","eval":"(()=>{const p=window.__game.ctx.player.state;window.__game.setCamera(p.x+1,p.y+9,p.z+6,p.x+1,p.y,p.z-1)})()","wait":800}
+]

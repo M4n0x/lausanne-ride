@@ -1,0 +1,6 @@
+[
+ {"name":"mid","cam":[300,1000,-200,0,500,-700]},
+ {"name":"sunset","cam":[-450,400,1050,-860,420,1335]},
+ {"name":"cathedral","cam":[250,600,-700,61,520,-911]},
+ {"name":"bike-riponne","teleport":[-50,-1085,0.8],"eval":"window.__game.ctx.player.inputOverride={throttle:0.0,steer:0,brake:true,boost:false}","wait":2500}
+]

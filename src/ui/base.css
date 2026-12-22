@@ -1,0 +1,41 @@
+/* Shared UI tokens + primitives. Owner: hud agent.
+   Swiss poster: Helvetica Neue bold, black on off-white, one red accent, hard edges, 8 px grid. */
+:root {
+  --ui-font: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --ui-ink: #111111;
+  --ui-ink-2: #5a5650;      /* secondary text on paper (≥ 6:1 on #f6f3ee) */
+  --ui-paper: #f6f3ee;
+  --ui-paper-2: #e9e4db;    /* rules, inactive fills */
+  --ui-red: #e3262f;
+  --ui-u: 8px;              /* grid unit */
+  --ui-m: clamp(16px, 2.5vw, 40px); /* outer margin */
+}
+
+.ui-root, .ui-root * { box-sizing: border-box; }
+.ui-root {
+  font-family: var(--ui-font);
+  color: var(--ui-ink);
+  font-weight: 700;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum" 1, "kern" 1;
+  user-select: none;
+}
+
+/* Key cap: square-ish outline box */
+.ui-key {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.9em; height: 1.9em; padding: 0 .45em;
+  border: 2px solid currentColor;
+  font-size: .78em; font-weight: 700; letter-spacing: .02em; line-height: 1;
+  white-space: nowrap;
+}
+
+/* Small caps-like overline label */
+.ui-eyebrow {
+  font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--ui-ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-root *, .ui-root { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}

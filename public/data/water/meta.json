@@ -1,0 +1,75 @@
+{
+ "version": 1,
+ "file": "mask.bin.gz",
+ "format": "u8",
+ "cols": 1250,
+ "rows": 1500,
+ "res": 2.0,
+ "x0": -1249,
+ "z0": -1499,
+ "lakeLevel": 372.1300048828125,
+ "encoding": {
+  "scale": 2.0,
+  "offset": 32,
+  "note": "signedDistanceMetres = (v - offset) / scale; + water, - land"
+ },
+ "outside": "clamp to edge (south edge = open lake)",
+ "waterCells2m": 385655,
+ "hollows": [
+  {
+   "cells": 82,
+   "x": -505.31707317073176,
+   "z": 818.268292682927,
+   "minH": 366.99
+  },
+  {
+   "cells": 47,
+   "x": -1207.2553191489362,
+   "z": 299.08510638297867,
+   "minH": 371.82
+  },
+  {
+   "cells": 7,
+   "x": 638.4285714285713,
+   "z": 986.7142857142858,
+   "minH": 371.15
+  },
+  {
+   "cells": 2,
+   "x": -783.0,
+   "z": 722.0,
+   "minH": 370.85
+  },
+  {
+   "cells": 2,
+   "x": -455.0,
+   "z": 758.0,
+   "minH": 371.86
+  },
+  {
+   "cells": 1,
+   "x": -813.0,
+   "z": 667.0,
+   "minH": 371.61
+  },
+  {
+   "cells": 1,
+   "x": -811.0,
+   "z": 669.0,
+   "minH": 371.15
+  },
+  {
+   "cells": 1,
+   "x": 601.0,
+   "z": 1013.0,
+   "minH": 372.11
+  },
+  {
+   "cells": 1,
+   "x": 713.0,
+   "z": 1069.0,
+   "minH": 372.17
+  }
+ ],
+ "source": "flood fill of swissALTI3D heightfield (public/data/terrain) from the open lake"
+}

@@ -1,15 +1,154 @@
-// STUB loading screen — owned by the "hud" agent (wave 2).
-// Contract: createLoadingScreen(ctx) -> { setProgress(fraction 0..1, label), setStatus(text), hide() }
-export function createLoadingScreen() {
+// Loading screen — owned by the hud agent.
+// Contract (ARCHITECTURE §5.6): createLoadingScreen(ctx) -> { setProgress(f 0..1, label), setStatus(text), hide() }
+// The progress bar is an elevation profile: Ouchy (372 m, lake) → Cathédrale (528 m). "Ça monte."
+// hide() fades the content, then lifts the paper like a poster revealing the flyover underneath.
+import './base.css';
+import './loading.css';
+import { progressLabel } from './format.js';
+
+// Stylised profile of the climb Ouchy → Gare → Saint-François → Palud → Cathédrale (km, m a.s.l.).
+const PROFILE = [
+  [0, 372], [0.15, 374], [0.3, 381], [0.45, 392], [0.6, 401], [0.75, 412], [0.9, 424], [1.05, 433],
+  [1.2, 441], [1.35, 449], [1.5, 452], [1.65, 459], [1.8, 468], [1.95, 474], [2.1, 476], [2.2, 471],
+  [2.3, 473], [2.38, 488], [2.46, 503], [2.54, 514], [2.62, 522], [2.72, 526], [2.85, 528],
+];
+const Y_MIN = 360, Y_MAX = 540;
+const KM = PROFILE[PROFILE.length - 1][0];
+const px = (km) => (km / KM) * 1000;
+const py = (m) => 300 - ((m - Y_MIN) / (Y_MAX - Y_MIN)) * 300;
+const heightAt = (f) => {
+  const km = f * KM;
+  for (let i = 1; i < PROFILE.length; i++) {
+    const [k1, m1] = PROFILE[i];
+    if (km <= k1) {
+      const [k0, m0] = PROFILE[i - 1];
+      return m0 + ((km - k0) / (k1 - k0 || 1)) * (m1 - m0);
+    }
+  }
+  return PROFILE[PROFILE.length - 1][1];
+};
+
+const TIPS = [
+  [['W', '↑'], 'Pedal'],
+  [['A', 'D'], 'Steer'],
+  [['Shift'], 'E-assist'],
+  [['Space'], 'Brake'],
+  [['H'], 'All controls'],
+];
+
+export function createLoadingScreen(ctx) {
+  const title = ctx?.config?.title || 'Ça monte';
+  const subtitle = ctx?.config?.subtitle || 'Lausanne à vélo';
+  const line = PROFILE.map(([k, m]) => `${px(k).toFixed(1)},${py(m).toFixed(1)}`).join(' ');
+  const area = `0,300 ${line} 1000,300`;
+  const grid = [400, 450, 500].map((m) => `<div class="ld-gridline" style="top:${(py(m) / 3).toFixed(2)}%"><span>${m}</span></div>`).join('');
+
   const el = document.createElement('div');
   el.id = 'loading';
-  el.innerHTML = '<div class="title">Ça monte</div><div class="bar"><i></i></div><div class="label">Chargement…</div>';
+  el.className = 'ui-root ld';
+  el.setAttribute('role', 'progressbar');
+  el.setAttribute('aria-valuemin', '0');
+  el.setAttribute('aria-valuemax', '100');
+  el.setAttribute('aria-label', `Loading ${title}`);
+  el.innerHTML = `
+    <div class="ld-inner">
+      <header class="ld-head">
+        <div class="ld-sub">${subtitle}</div>
+        <div class="ld-coords">46°31′ N&ensp;6°38′ E</div>
+        <div class="ld-status"><span class="ld-pct">0</span><span class="ld-pct-unit">%</span></div>
+      </header>
+      <h1 class="ld-title">${title}</h1>
+      <div class="ld-profile">
+        ${grid}
+        <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+          <defs><clipPath id="ld-clip"><rect class="ld-clip" x="0" y="0" width="0" height="300"/></clipPath></defs>
+          <polygon class="ld-area" points="${area}"/>
+          <polyline class="ld-line" points="${line}" vector-effect="non-scaling-stroke"/>
+          <polygon class="ld-area-on" points="${area}" clip-path="url(#ld-clip)"/>
+          <polyline class="ld-line-on" points="${line}" clip-path="url(#ld-clip)" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div class="ld-marker"><i></i><span class="ld-alt">372 m</span></div>
+        <div class="ld-end ld-end-a"><b>Ouchy</b><span>372 m · the lake</span></div>
+        <div class="ld-end ld-end-b"><b>Cathédrale</b><span>528 m</span></div>
+      </div>
+      <div class="ld-label" aria-live="polite">Starting</div>
+      <ul class="ld-tips">
+        ${TIPS.map(([keys, what]) => `<li>${keys.map((k) => `<span class="ui-key">${k}</span>`).join('')}<span>${what}</span></li>`).join('')}
+      </ul>
+      <footer class="ld-attrib">© swisstopo (swissALTI3D, swissBUILDINGS3D, SWISSIMAGE) · © OpenStreetMap contributors (ODbL) · Overture Maps Foundation</footer>
+    </div>`;
   document.body.appendChild(el);
-  const bar = el.querySelector('i');
-  const label = el.querySelector('.label');
+
+  const q = (s) => el.querySelector(s);
+  const clip = q('.ld-clip');
+  const marker = q('.ld-marker');
+  const alt = q('.ld-alt');
+  const pct = q('.ld-pct');
+  const label = q('.ld-label');
+
+  let target = 0;
+  let shown = 0;
+  let raf = 0;
+  let done = false;
+  let phase2 = false;
+  let base = 1;
+  const HF_SHARE = 0.15;
+
+  function render() {
+    clip.setAttribute('width', (shown * 1000).toFixed(1));
+    const m = heightAt(shown);
+    marker.style.left = `${(shown * 100).toFixed(2)}%`;
+    marker.style.top = `${((py(m) / 300) * 100).toFixed(2)}%`;
+    alt.textContent = `${Math.round(m)} m`;
+    marker.classList.toggle('is-right', shown > 0.88);
+    const p = Math.floor(shown * 100);
+    pct.textContent = String(p);
+    el.setAttribute('aria-valuenow', String(p));
+  }
+
+  // Ease the displayed value toward the target; never moves backwards.
+  function tick() {
+    raf = 0;
+    const d = target - shown;
+    if (d <= 0.0005) { shown = Math.max(shown, target); render(); return; }
+    shown += Math.max(0.002, d * 0.12);
+    if (shown > target) shown = target;
+    render();
+    raf = requestAnimationFrame(tick);
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+
+  render();
+
   return {
-    setProgress(f, text) { bar.style.width = `${Math.round(f * 100)}%`; if (text) label.textContent = text; },
-    setStatus(text) { label.textContent = text; },
-    hide() { el.remove(); },
+    el,
+    setProgress(f, text) {
+      if (done) return;
+      let v = Math.max(0, Math.min(1, Number(f) || 0));
+      // main.js averages all registered tasks, and registers the layers only after the heightfield
+      // (whose 1.0 would otherwise read as 100 %). Phase 1 = heightfield (first 15 %); phase 2 starts
+      // at the first 'layer:*' registration and is rescaled from its own baseline (= 1/N).
+      if (!phase2 && /^layer:/.test(text || '')) phase2 = true;
+      if (!phase2) v *= HF_SHARE;
+      else {
+        base = Math.min(base, v);
+        v = HF_SHARE + (1 - HF_SHARE) * (base < 1 ? Math.max(0, (v - base) / (1 - base)) : 1);
+      }
+      if (v > target) target = v;
+      if (text) label.textContent = progressLabel(text);
+      kick();
+    },
+    setStatus(text) { if (text) label.textContent = text; },
+    hide() {
+      if (done) return;
+      done = true;
+      target = 1; shown = 1; render();
+      label.textContent = 'Ready';
+      cancelAnimationFrame(raf);
+      el.classList.add('is-done');
+      const remove = () => el.remove();
+      el.addEventListener('animationend', (e) => { if (e.animationName === 'ld-lift') remove(); });
+      setTimeout(remove, 2600); // safety net (background tab: no animation events)
+    },
   };
 }

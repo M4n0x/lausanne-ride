@@ -49,7 +49,10 @@ const quality = {
 let renderer;
 try {
   if (params.has('nogl')) throw new Error('WebGL disabled by ?nogl');
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  // reversedDepthBuffer: with float depth (Apple GPUs, most desktop GPUs via ANGLE) this keeps the
+  // 0.25 m near plane and the 60 km horizon (Alps across the lake) free of z-fighting. Ignored if
+  // EXT_clip_control is missing.
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', reversedDepthBuffer: !params.has('noreverse') });
 } catch (err) {
   game.errors.push(`webgl: ${err.message}`);
   const box = document.createElement('div');
@@ -66,7 +69,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = quality.shadows;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 document.getElementById('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();

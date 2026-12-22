@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import assets from '../src/core/assets.js';
+import { Heightfield } from '../src/core/heightfield.js';
+import { CollisionWorld } from '../src/physics/collision.js';
+import { registerColliders as buildings } from '../src/world/buildings/colliders.js';
+import { registerColliders } from '../src/world/trees/colliders.js';
+import { parseTrees, TREES_FILE } from '../src/world/trees/format.js';
+
+const trees = parseTrees(await assets.loadBinary(TREES_FILE));
+const hf = await Heightfield.load();
+
+test('data: enough trees, compact, on the ground, out of the lake', () => {
+  assert.ok(trees.length >= 5000, `${trees.length}`);
+  assert.ok(fs.statSync(new URL(`../public/data/${TREES_FILE}`, import.meta.url)).size <= 500e3);
+  for (const t of trees) {
+    assert.ok(Math.abs(t.x) <= 1250 && Math.abs(t.z) <= 1500);
+    assert.ok(Math.abs(t.y - hf.getHeight(t.x, t.z)) < 0.2);
+    assert.ok(!hf.isLake(t.x, t.z), `in lake ${t.x},${t.z}`);
+    assert.ok(t.type >= 0 && t.type <= 3 && t.height >= 2);
+  }
+});
+
+test('no tree inside a building footprint', async () => {
+  const world = new CollisionWorld(hf);
+  await buildings(world, { assets, heightfield: hf });
+  const bad = trees.filter((t) => world.insideSolid(t.x, t.z));
+  assert.equal(bad.length, 0, JSON.stringify(bad.slice(0, 3)));
+});
+
+test('no tree on a primary/secondary/tertiary road', async () => {
+  const roads = await assets.loadJSON('roads/roads.json');
+  const bad = [];
+  for (const w of roads.ways) {
+    if (!/^(primary|secondary|tertiary)/.test(w.kind) || w.tunnel || w.area) continue;
+    const p = w.pts, half = w.width / 2;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const [x0, z0, x1, z1] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
+      const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
+      for (const t of trees) {
+        if (Math.abs(t.x - x0) > Math.abs(dx) + half || Math.abs(t.z - z0) > Math.abs(dz) + half) continue;
+        const u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / l2));
+        if (Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < half) bad.push([t.x, t.z, w.name]);
+      }
+    }
+  }
+  assert.equal(bad.length, 0, JSON.stringify(bad.slice(0, 3)));
+});
+
+test('trunk colliders register', async () => {
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets, heightfield: hf });
+  assert.equal(world.stats().circles, trees.length);
+  const t = trees[0];
+  const hit = world.collide(t.x + 0.2, t.z, 0.3, t.y);
+  assert.ok(hit.hit);
+  assert.equal(hit.kind, 'tree');
+});

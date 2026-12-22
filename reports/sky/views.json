@@ -1,0 +1,10 @@
+[
+ {"name":"lake","cam":[-300,1100,2300,0,430,-600]},
+ {"name":"sunset","cam":[-450,400,1050,-860,420,1335]},
+ {"name":"cathedral","cam":[250,600,-700,61,520,-911]},
+ {"name":"flon","cam":[-150,520,-600,-260,480,-740]},
+ {"name":"high","cam":[1200,1900,1400,-100,450,-400]},
+ {"name":"riponne","teleport":[-120,-1085,1.57],"eval":"window.__game.ctx.player.inputOverride={throttle:0.3,steer:0,brake:false,boost:false}","wait":2500},
+ {"name":"ride","teleport":[-50,-842,3.14],"eval":"window.__game.ctx.player.inputOverride={throttle:0.6,steer:0,brake:false,boost:false}","wait":2500},
+ {"name":"ride2","wait":50}
+]

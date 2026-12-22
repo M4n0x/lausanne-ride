@@ -1,0 +1,129 @@
+// Per-frame mixing: reads the game state and drives the graph. Node-testable with a fake context.
+import * as M from './mapping.js';
+import { MASTER_GAIN } from './graph.js';
+import { createSurfaceProbe } from './surface.js';
+
+const TOLL_RADIUS = 90;
+
+export function createEngine(graph) {
+  const { set, sounds, voices: v, buses } = graph;
+  let t = 0, tickPhase = 0, pedalPhase = 0, slowTimer = 0;
+  let shore = Infinity, rough = 0, probe = null, probeRoads = null;
+  let tolled = false, lastCam = null, camSpeed = 0, lastBell = -1;
+
+  function shoreDistance(hf, x, z) {
+    if (!hf?.isLake) return Infinity;
+    if (hf.isLake(x, z)) return 0;
+    for (const r of [8, 18, 32, 50, 75, 105, 130]) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * 2 * Math.PI;
+        if (hf.isLake(x + r * Math.cos(a), z + r * Math.sin(a))) return r;
+      }
+    }
+    return Infinity;
+  }
+
+  /** Schedule rhythmic one-shots at `rate` Hz across this frame. Returns the new phase. */
+  function pulse(phase, rate, dt, play) {
+    if (!(rate > 0)) return 0.8; // the first pulse comes soon after coasting/pedalling starts
+    const next = phase + rate * dt;
+    const n = Math.min(3, Math.floor(next));
+    for (let i = 1; i <= n; i++) play((i - phase) / rate);
+    return next - Math.floor(next);
+  }
+
+  function toll() {
+    if (tolled) return false;
+    tolled = true;
+    sounds.toll();
+    return true;
+  }
+
+  return {
+    event(type, payload, state) {
+      if (state !== 'ride') return;
+      if (type === 'bell') {
+        if (t - lastBell > 0.25 || lastBell < 0) { lastBell = t; sounds.bell(); }
+      } else if (type === 'player:splash') sounds.splash();
+      else if (type === 'dock:checkin') sounds.checkin();
+      else if (type === 'landmark:near') {
+        if (payload?.landmark?.id === 'cathedrale') toll();
+        else sounds.landmark();
+      }
+    },
+
+    update(dt, ctx) {
+      dt = M.clamp(M.fin(dt), 0, 0.1);
+      t += dt;
+      const riding = ctx.state === 'ride';
+      const p = ctx.player, s = p?.state;
+      const cam = ctx.camera?.position;
+      const at = riding && s ? s : (ctx.focus ?? cam ?? { x: 0, y: 500, z: 0 });
+      const paused = ctx.state === 'paused';
+
+      set(buses.master.gain, paused || ctx.state === 'loading' ? 0 : MASTER_GAIN, paused ? 0.03 : 0.3);
+      set(buses.ride.gain, riding ? 1 : 0);
+      set(buses.fx.gain, riding ? 1 : 0);
+      set(buses.ambient.gain, 1);
+      if (paused || ctx.state === 'loading') return;
+
+      // Camera speed drives the wind while flying.
+      if (cam && dt > 0) {
+        const d = lastCam ? Math.hypot(cam.x - lastCam.x, cam.y - lastCam.y, cam.z - lastCam.z) / dt : 0;
+        camSpeed += (M.fin(Math.min(d, 400)) - camSpeed) * Math.min(1, dt * 2);
+        lastCam = { x: cam.x, y: cam.y, z: cam.z };
+      }
+
+      const speed = riding ? M.fin(s?.speed) : 0;
+      const grounded = s?.grounded !== false;
+      const input = p?.input;
+      const braking = riding && !!input && (!!input.brake || (input.throttle < 0 && speed > 0.3));
+      const pedalling = riding && !!s?.pedalling && grounded;
+
+      slowTimer -= dt;
+      if (slowTimer <= 0) {
+        slowTimer = 0.2;
+        if (ctx.roads && ctx.roads !== probeRoads) { probeRoads = ctx.roads; probe = createSurfaceProbe(ctx.roads); }
+        rough = riding && probe ? probe(at.x, at.z) : 0;
+        shore = shoreDistance(ctx.heightfield, at.x, at.z);
+      }
+
+      // Flying: wind follows the camera, gently (≈ 60–200 m/s → mid-level wind).
+      const w = riding ? M.wind(speed, s?.pitch) : M.wind(Math.min(11, camSpeed * 0.07), 0);
+      const gust = 1 + 0.12 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
+      set(v.wind.g.gain, w.gain * gust, 0.25);
+      set(v.wind.f.frequency, w.freq * gust, 0.25);
+
+      const ty = M.tyre(speed, grounded, rough);
+      set(v.tyre.g.gain, ty.gain);
+      set(v.tyre.f.frequency, ty.freq);
+      set(v.tyre.depth.gain, ty.depth);
+      set(v.tyre.lfo.frequency, ty.rate);
+
+      const sq = M.squeal(speed, braking, grounded);
+      set(v.squeal.g.gain, sq.gain, 0.05);
+      set(v.squeal.a.frequency, sq.freq);
+      set(v.squeal.b.frequency, sq.freq * 1.015);
+
+      const mo = M.motor(speed, riding && !!s?.boosting);
+      set(v.motor.g.gain, mo.gain, 0.12);
+      set(v.motor.a.frequency, mo.freq, 0.15);
+      set(v.motor.b.frequency, mo.freq * 3.02, 0.15);
+
+      // Lapping: two slow swells out of step.
+      const height = M.fin(at.y, 500) - (ctx.config?.lakeLevel ?? 372.13);
+      const swell = Math.max(0, Math.sin(t * 1.9)) ** 3 + 0.7 * Math.max(0, Math.sin(t * 1.27 + 2)) ** 4;
+      set(v.lap.g.gain, M.lapping(shore, height) * (0.03 + 0.22 * swell), 0.12);
+      set(v.lap.f.frequency, 350 + 700 * swell, 0.12);
+
+      const high = M.clamp(1 - (height - 250) / 600, 0.25, 1); // the city fades with altitude
+      set(v.hum.g.gain, M.cityHum(at.x, at.z) * high * (1 + 0.15 * Math.sin(t * 0.23)), 0.5);
+
+      pedalPhase = pulse(pedalPhase, M.pedalRate(speed, pedalling), dt, sounds.pedal);
+      tickPhase = pulse(tickPhase, riding ? M.tickRate(speed, pedalling, braking) : 0, dt, sounds.tick);
+
+      const c = ctx.config?.places?.cathedral;
+      if (riding && s && c && !tolled && Math.hypot(s.x - c.x, s.z - c.z) < TOLL_RADIUS) toll();
+    },
+  };
+}

@@ -1,0 +1,11 @@
+[
+ {"name":"t00","eval":"(()=>{const f=window.__game.ctx.flyover; f.hold=true; f.seek(0)})()","wait":4500},
+ {"name":"t06","eval":"window.__game.ctx.flyover.seek(6)","wait":1500},
+ {"name":"t12","eval":"window.__game.ctx.flyover.seek(12)","wait":1500},
+ {"name":"t18","eval":"window.__game.ctx.flyover.seek(18)","wait":1500},
+ {"name":"t24","eval":"window.__game.ctx.flyover.seek(24)","wait":1500},
+ {"name":"t30","eval":"window.__game.ctx.flyover.seek(30)","wait":1500},
+ {"name":"t34","eval":"window.__game.ctx.flyover.seek(34)","wait":1500},
+ {"name":"tend","eval":"(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration-0.02)})()","wait":1500},
+ {"name":"ride","eval":"(()=>{const f=window.__game.ctx.flyover; if(f){f.hold=false; f.seek(f.duration);}})()","wait":1500}
+]

@@ -1,0 +1,121 @@
+{
+ "ready": true,
+ "loadMs": 768,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 18,
+  "layers": {
+   "sky": 34,
+   "audio": 64,
+   "landmarks": 69,
+   "buildings": 94,
+   "trees": 105,
+   "horizon": 124,
+   "water": 125,
+   "props": 158,
+   "docks": 160,
+   "roads": 297,
+   "terrain": 335
+  },
+  "colliders": {
+   "buildings": 55,
+   "roads": 57,
+   "trees": 73,
+   "docks": 73,
+   "props": 179
+  },
+  "ready": 389
+ },
+ "errors": [],
+ "frames": 1245,
+ "loaded": {
+  "requests": 23,
+  "bytes": 15375859,
+  "failed": 0
+ },
+ "render": {
+  "calls": 52,
+  "triangles": 756436,
+  "geometries": 404,
+  "textures": 138
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "error: HZ {\"t\":{\"ring\":88,\"far\":228},\"s\":{\"drawCalls\":3,\"triangles\":298994},\"lt\":124}"
+ ],
+ "shots": [
+  {
+   "file": "reports/horizon/lake_city.png",
+   "calls": 379,
+   "triangles": 2209577,
+   "state": "debug",
+   "player": {
+    "x": 112.1,
+    "y": 523.7,
+    "z": -892.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/horizon/terrace_alps.png",
+   "calls": 229,
+   "triangles": 2013310,
+   "state": "debug",
+   "player": {
+    "x": 112.1,
+    "y": 523.7,
+    "z": -892.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/horizon/montbenon_street.png",
+   "calls": 208,
+   "triangles": 1675183,
+   "state": "debug",
+   "player": {
+    "x": 112.1,
+    "y": 523.7,
+    "z": -892.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/horizon/north_high.png",
+   "calls": 350,
+   "triangles": 1880640,
+   "state": "debug",
+   "player": {
+    "x": 112.1,
+    "y": 523.7,
+    "z": -892.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/horizon/ouchy_east.png",
+   "calls": 139,
+   "triangles": 1242543,
+   "state": "debug",
+   "player": {
+    "x": 112.1,
+    "y": 523.7,
+    "z": -892.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/horizon/ouchy_south.png",
+   "calls": 52,
+   "triangles": 756436,
+   "state": "debug",
+   "player": {
+    "x": 112.1,
+    "y": 523.7,
+    "z": -892.3,
+    "speed": 0
+   }
+  }
+ ]
+}

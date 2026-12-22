@@ -1,0 +1,7 @@
+[
+ {"name":"cath-t26","eval":"(()=>{const f=window.__game.ctx.flyover; f.hold=true; f.seek(26)})()","wait":4000},
+ {"name":"cath-t31","eval":"window.__game.ctx.flyover.seek(31)","wait":1500},
+ {"name":"cath-t34","eval":"window.__game.ctx.flyover.seek(34)","wait":1500},
+ {"name":"cath-t36","eval":"window.__game.ctx.flyover.seek(36)","wait":1500},
+ {"name":"cath-ride","eval":"(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration);})()","wait":1500}
+]

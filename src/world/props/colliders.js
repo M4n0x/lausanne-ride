@@ -1,2 +1,74 @@
-// STUB — owned by the "props" agent. Node-safe: must NOT import three.js or touch the DOM.
-export async function registerColliders(world, env) {}
+// Street furniture colliders — lamp posts, fountains, shelter end posts, walls and fences. Owner: props agent.
+// Node-safe: no three.js, no DOM. Walls/fences are already filtered against road corridors by the pipeline.
+import { parseProps, PROPS_FILE, SHELTER } from './format.js';
+
+export async function registerColliders(world, { assets, heightfield }) {
+  let data, roads = null;
+  try {
+    data = parseProps(await assets.loadJSON(PROPS_FILE));
+  } catch {
+    return { posts: 0, fountains: 0, walls: 0 };
+  }
+  try { roads = await assets.loadJSON('roads/roads.json'); } catch { /* keep full radii */ }
+  const clearance = centrelines(roads);
+  const counts = { posts: 0, fountains: 0, walls: 0 };
+  const ground = (x, z) => heightfield.getHeight(x, z);
+
+  const post = (x, z, r, h) => {
+    if (clearance(x, z) < r + 0.5) return; // never pinch the line riders (and the robot) follow
+    const y = ground(x, z);
+    world.addCircle(x, z, r, { yMin: y - 0.5, yMax: y + h, kind: 'prop', id: 'props' });
+    counts.posts++;
+  };
+  for (const l of data.lamps) post(l.x, l.z, 0.16, 5.5);
+  for (const s of data.shelters) {
+    const rx = Math.cos(s.heading), rz = Math.sin(s.heading); // right-hand axis of the shelter
+    for (const side of [-1, 1]) post(s.x + rx * side * SHELTER.width / 2, s.z + rz * side * SHELTER.width / 2, 0.18, 2.5);
+  }
+  for (const f of data.fountains) {
+    const r = Math.min(f.r, clearance(f.x, f.z) - 0.5);
+    if (r < 0.2) continue;
+    const y = ground(f.x, f.z);
+    world.addCircle(f.x, f.z, r, { yMin: y - 1, yMax: y + 1, kind: 'prop', id: 'fountain' });
+    counts.fountains++;
+  }
+  for (const [list, id] of [[data.walls, 'wall'], [data.fences, 'fence']]) {
+    for (const s of list) {
+      for (let i = 0; i < s.pts.length - 1; i++) {
+        const [ax, az] = s.pts[i], [bx, bz] = s.pts[i + 1];
+        const ya = ground(ax, az), yb = ground(bx, bz);
+        world.addWall(ax, az, bx, bz, { yMin: Math.min(ya, yb) - 0.5, yMax: Math.max(ya, yb) + s.height, kind: 'wall', id });
+        counts.walls++;
+      }
+    }
+  }
+  return counts;
+}
+
+/** distance from (x, z) to the nearest way centreline (ignores tunnels and square outlines), capped at 12 m. */
+function centrelines(roads) {
+  const CELL = 16, grid = new Map();
+  for (const w of roads?.ways || []) {
+    if (w.tunnel || w.area) continue;
+    const p = w.pts;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const s = [p[i], p[i + 1], p[i + 2], p[i + 3]];
+      for (let ix = Math.floor((Math.min(s[0], s[2]) - 12) / CELL); ix <= Math.floor((Math.max(s[0], s[2]) + 12) / CELL); ix++) {
+        for (let iz = Math.floor((Math.min(s[1], s[3]) - 12) / CELL); iz <= Math.floor((Math.max(s[1], s[3]) + 12) / CELL); iz++) {
+          const k = `${ix},${iz}`;
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push(s);
+        }
+      }
+    }
+  }
+  return (x, z) => {
+    let best = 12;
+    for (const [x0, z0, x1, z1] of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []) {
+      const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2)) : 0;
+      best = Math.min(best, Math.hypot(x - x0 - dx * t, z - z0 - dz * t));
+    }
+    return best;
+  };
+}

@@ -1,0 +1,5 @@
+[{"name":"ride-riponne","teleport":[-50,-1085,2.57],"wait":3000},
+ {"name":"ride-grandpont","teleport":[-214,-728,1.0],"wait":3000},
+ {"name":"ride-terrace","teleport":[30,-878,1.1],"wait":3000},
+ {"name":"aerial-old-town","cam":[-260,760,-420,-150,520,-850],"wait":3000},
+ {"name":"aerial-ouchy","cam":[-420,480,1120,-450,380,800],"wait":3000}]

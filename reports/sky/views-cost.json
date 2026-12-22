@@ -1,0 +1,89 @@
+[
+ {
+  "name": "cost-lake-on",
+  "cam": [
+   -300,
+   1100,
+   2300,
+   0,
+   430,
+   -600
+  ],
+  "eval": "window.__game.ctx.sun.castShadow=true",
+  "wait": 1500
+ },
+ {
+  "name": "cost-lake-off",
+  "eval": "window.__game.ctx.sun.castShadow=false",
+  "wait": 600
+ },
+ {
+  "name": "cost-cathedral-on",
+  "cam": [
+   250,
+   600,
+   -700,
+   61,
+   520,
+   -911
+  ],
+  "eval": "window.__game.ctx.sun.castShadow=true",
+  "wait": 1500
+ },
+ {
+  "name": "cost-cathedral-off",
+  "eval": "window.__game.ctx.sun.castShadow=false",
+  "wait": 600
+ },
+ {
+  "name": "cost-flon-on",
+  "cam": [
+   -150,
+   520,
+   -600,
+   -260,
+   480,
+   -740
+  ],
+  "eval": "window.__game.ctx.sun.castShadow=true",
+  "wait": 1500
+ },
+ {
+  "name": "cost-flon-off",
+  "eval": "window.__game.ctx.sun.castShadow=false",
+  "wait": 600
+ },
+ {
+  "name": "cost-high-on",
+  "cam": [
+   1200,
+   1900,
+   1400,
+   -100,
+   450,
+   -400
+  ],
+  "eval": "window.__game.ctx.sun.castShadow=true",
+  "wait": 1500
+ },
+ {
+  "name": "cost-high-off",
+  "eval": "window.__game.ctx.sun.castShadow=false",
+  "wait": 600
+ },
+ {
+  "name": "cost-ride-on",
+  "teleport": [
+   -50,
+   -842,
+   3.14
+  ],
+  "eval": "window.__game.ctx.sun.castShadow=true;window.__game.ctx.player.inputOverride={throttle:0,steer:0,brake:true,boost:false}",
+  "wait": 2500
+ },
+ {
+  "name": "cost-ride-off",
+  "eval": "window.__game.ctx.sun.castShadow=false",
+  "wait": 600
+ }
+]

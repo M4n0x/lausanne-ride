@@ -1,0 +1,92 @@
+[
+ {
+  "name": "00-ride-flat",
+  "teleport": [
+   -50,
+   -1085,
+   3.1
+  ],
+  "eval": "__game.ctx.player.inputOverride = { throttle: 1 }",
+  "wait": 2500
+ },
+ {
+  "name": "01-portrait-side",
+  "eval": "camAt(2.6, 1.0, 0, 0, 0.75, 0)",
+  "wait": 400
+ },
+ {
+  "name": "02-portrait-34front",
+  "eval": "camAt(1.7, 1.35, -2.2, 0, 0.85, 0)",
+  "wait": 400
+ },
+ {
+  "name": "03-portrait-34rear",
+  "eval": "camAt(-1.8, 1.6, 2.3, 0, 0.9, 0)",
+  "wait": 400
+ },
+ {
+  "name": "04-portrait-front",
+  "eval": "camAt(0.3, 1.1, -2.8, 0, 0.9, 0)",
+  "wait": 400
+ },
+ {
+  "name": "05-chase-climb",
+  "teleport": [
+   25.6,
+   -830.2,
+   2.08
+  ],
+  "eval": "__game.ctx.player.setActive(true); __game.ctx.player.inputOverride = { throttle: 1, boost: true }",
+  "wait": 2500
+ },
+ {
+  "name": "05b-climb-side",
+  "eval": "camAt(2.8, 1.2, -0.6, 0, 0.8, 0)",
+  "wait": 300
+ },
+ {
+  "name": "06-chase-turn",
+  "teleport": [
+   -50,
+   -1085,
+   3.1
+  ],
+  "eval": "__game.ctx.player.inputOverride = { throttle: 1, boost: true }; setTimeout(() => __game.ctx.player.inputOverride = { throttle: 1, boost: true, steer: 1 }, 2500)",
+  "wait": 3500
+ },
+ {
+  "name": "07-first-person",
+  "eval": "__game.ctx.player.inputOverride = { throttle: 1, steer: 0 }; __game.ctx.player.cameraRig.setMode('first')",
+  "wait": 2000
+ },
+ {
+  "name": "08-cinematic",
+  "eval": "__game.ctx.player.cameraRig.setMode('cinematic')",
+  "wait": 3000
+ },
+ {
+  "name": "09-stopped-footdown",
+  "teleport": [
+   -50,
+   -1085,
+   2.4
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 0 }",
+  "wait": 2000
+ },
+ {
+  "name": "10-footdown-portrait",
+  "eval": "camAt(-2.2, 1.1, -1.6, 0, 0.75, 0)",
+  "wait": 400
+ },
+ {
+  "name": "11-near-wall",
+  "eval": "(() => { const w = wallSpot(); console.warn('WALL ' + JSON.stringify(w)); __game.teleport(w[0], w[1], w[2]); __game.ctx.player.inputOverride = { throttle: 0 }; })()",
+  "wait": 1500
+ },
+ {
+  "name": "12-near-wall-topdown",
+  "eval": "(() => { const s = __game.ctx.player.renderState, c = __game.ctx.camera.position; console.warn('CAM ' + JSON.stringify({bike:[s.x,s.y,s.z], cam:[c.x,c.y,c.z], d: Math.hypot(c.x-s.x,c.z-s.z)})); __game.setCamera(s.x + 0.1, s.y + 25, s.z + 0.1, s.x, s.y, s.z); })()",
+  "wait": 400
+ }
+]

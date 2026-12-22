@@ -1,0 +1,70 @@
+/* Loading screen. Owner: hud agent. */
+.ld {
+  position: fixed; inset: 0; z-index: 50;
+  background: var(--ui-paper);
+  clip-path: inset(0 0 0 0);
+}
+.ld-inner {
+  position: absolute; inset: var(--ui-m);
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  grid-template-rows: auto auto 1fr auto auto auto;
+  column-gap: 24px;
+}
+
+.ld-head { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 24px; align-items: start;
+  border-top: 6px solid var(--ui-ink); padding-top: 12px; }
+.ld-sub { grid-column: 1 / 5; font-size: clamp(18px, 1.6vw, 28px); letter-spacing: -.01em; }
+.ld-coords { grid-column: 5 / 9; font-size: clamp(13px, 1vw, 16px); color: var(--ui-ink-2); padding-top: .3em; }
+.ld-status { grid-column: 9 / -1; justify-self: end; line-height: .8; font-size: clamp(56px, 7vw, 120px); letter-spacing: -.04em; }
+.ld-pct-unit { font-size: .4em; letter-spacing: 0; margin-left: .06em; vertical-align: top; color: var(--ui-red); }
+
+.ld-title {
+  grid-column: 1 / -1; margin: clamp(-24px, -1vw, -8px) 0 0;
+  font-size: clamp(88px, 15.5vw, 300px); font-weight: 700; line-height: .86; letter-spacing: -.055em;
+  margin-left: -.04em;
+}
+
+.ld-profile { grid-column: 1 / -1; position: relative; min-height: 120px; margin: clamp(12px, 2vh, 32px) 0 0; }
+.ld-profile svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ld-area { fill: var(--ui-paper-2); }
+.ld-line { fill: none; stroke: #bdb6aa; stroke-width: 2; stroke-linejoin: round; }
+.ld-area-on { fill: rgba(227, 38, 47, .10); }
+.ld-line-on { fill: none; stroke: var(--ui-red); stroke-width: 5; stroke-linejoin: round; stroke-linecap: square; }
+.ld-gridline { position: absolute; left: 0; right: 0; border-top: 1px solid rgba(17, 17, 17, .14); }
+.ld-gridline span { position: absolute; left: 0; top: 4px; font-size: 11px; color: var(--ui-ink-2); letter-spacing: .04em; }
+.ld-marker { position: absolute; width: 0; height: 0; }
+.ld-marker i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; background: var(--ui-ink); border: 3px solid var(--ui-paper); box-sizing: content-box; margin: -3px 0 0 -3px; }
+.ld-alt { position: absolute; left: 12px; bottom: 10px; font-size: 13px; white-space: nowrap; background: var(--ui-paper); padding: 2px 4px; }
+.ld-end { position: absolute; bottom: -42px; display: flex; flex-direction: column; font-size: 15px; line-height: 1.15; }
+.ld-end span { color: var(--ui-ink-2); font-size: 12px; }
+.ld-end-a { left: 0; }
+.ld-end-b { right: 0; text-align: right; }
+
+.ld-label { grid-column: 4 / 10; justify-self: center; align-self: end; margin-top: 52px; font-size: 15px; color: var(--ui-ink-2); min-height: 1.2em; }
+.ld-label::before { content: ""; display: inline-block; width: 8px; height: 8px; background: var(--ui-red); margin-right: 10px; vertical-align: 1px;
+  animation: ld-blink 1s steps(2, start) infinite; }
+@keyframes ld-blink { to { visibility: hidden; } }
+
+.ld-tips { grid-column: 1 / -1; list-style: none; margin: clamp(16px, 3vh, 40px) 0 0; padding: 14px 0 0; border-top: 2px solid var(--ui-ink);
+  display: grid; grid-template-columns: repeat(5, 1fr); column-gap: 24px; font-size: clamp(14px, 1.05vw, 18px); }
+.ld-tips li { display: flex; align-items: center; gap: 6px; }
+.ld-tips li > span:last-child { margin-left: 6px; }
+
+.ld-attrib { grid-column: 1 / -1; margin-top: 14px; font-size: 11px; font-weight: 500; color: var(--ui-ink-2); letter-spacing: .01em; }
+
+@media (max-height: 640px) {
+  .ld-title { font-size: clamp(72px, 12vw, 200px); }
+  .ld-tips { grid-template-columns: repeat(3, 1fr); row-gap: 6px; }
+}
+
+/* ---- exit: content steps out, then the sheet lifts off the scene ---- */
+.ld.is-done .ld-inner { animation: ld-out .45s cubic-bezier(.4, 0, .2, 1) forwards; }
+.ld.is-done { animation: ld-lift .95s cubic-bezier(.76, 0, .24, 1) .35s forwards; pointer-events: none; }
+@keyframes ld-out { to { opacity: 0; transform: translateY(-24px); } }
+@keyframes ld-lift { to { clip-path: inset(0 0 100% 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ld.is-done { animation: ld-fade .3s linear forwards; }
+  @keyframes ld-fade { to { opacity: 0; } }
+}
+.ld-marker.is-right .ld-alt { left: auto; right: 12px; }

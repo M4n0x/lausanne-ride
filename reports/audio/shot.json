@@ -1,0 +1,61 @@
+{
+ "ready": true,
+ "loadMs": 602,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 8,
+  "layers": {
+   "sky": 2,
+   "horizon": 3,
+   "docks": 3,
+   "props": 3,
+   "trees": 35,
+   "landmarks": 39,
+   "buildings": 57,
+   "audio": 59,
+   "water": 113,
+   "roads": 225,
+   "terrain": 266
+  },
+  "colliders": {
+   "docks": 6,
+   "props": 5,
+   "buildings": 18,
+   "trees": 26,
+   "roads": 61
+  },
+  "ready": 299
+ },
+ "errors": [],
+ "frames": 70,
+ "loaded": {
+  "requests": 14,
+  "bytes": 11503174,
+  "failed": 0
+ },
+ "render": {
+  "calls": 273,
+  "triangles": 1561229,
+  "geometries": 275,
+  "textures": 131
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "warning: audio stats {\"enabled\":true,\"context\":\"running\",\"persistentNodes\":25,\"oneShots\":0}"
+ ],
+ "shots": [
+  {
+   "file": "reports/audio/after-keydown.png",
+   "calls": 273,
+   "triangles": 1561229,
+   "state": "ride",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

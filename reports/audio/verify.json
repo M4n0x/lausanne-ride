@@ -1,0 +1,67 @@
+{
+ "before": {
+  "enabled": true,
+  "context": "none",
+  "persistentNodes": 0,
+  "oneShots": 0
+ },
+ "pedalling": {
+  "enabled": true,
+  "context": "running",
+  "persistentNodes": 25,
+  "oneShots": 4
+ },
+ "coastAndBell": {
+  "enabled": true,
+  "context": "running",
+  "persistentNodes": 25,
+  "oneShots": 31
+ },
+ "off": {
+  "enabled": false,
+  "context": "suspended",
+  "persistentNodes": 25,
+  "oneShots": 31
+ },
+ "on": {
+  "enabled": true,
+  "context": "running",
+  "persistentNodes": 25,
+  "oneShots": 37
+ },
+ "paused": {
+  "enabled": true,
+  "context": "suspended",
+  "persistentNodes": 25,
+  "oneShots": 37
+ },
+ "offline": {
+  "idle": {
+   "peak": 0.006,
+   "rms": 0.0012,
+   "nan": 0
+  },
+  "sprintBoost": {
+   "peak": 0.099,
+   "rms": 0.024,
+   "nan": 0
+  },
+  "fastDownhill": {
+   "peak": 0.257,
+   "rms": 0.062,
+   "nan": 0
+  },
+  "brake": {
+   "peak": 0.069,
+   "rms": 0.018,
+   "nan": 0
+  },
+  "events": {
+   "peak": 0.256,
+   "rms": 0.0194,
+   "nan": 0
+  }
+ },
+ "gameErrors": [],
+ "console": []
+}

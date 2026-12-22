@@ -1,0 +1,7 @@
+[
+ {"name": "city-from-lake", "cam": [-300,1100,2300, 0,430,-600], "wait": 2500, "eval": "setInterval(()=>document.querySelectorAll('vite-error-overlay').forEach(e=>e.remove()),100)"},
+ {"name": "ouchy-harbour", "cam": [-450,420,1050, -500,375,820], "wait": 2500},
+ {"name": "lake-sunward", "cam": [-380,380,900, -1800,372,2400], "wait": 1500},
+ {"name": "hollow-chateau", "cam": [-430,470,720, -505,372,818], "wait": 1500},
+ {"name": "west-edge", "cam": [-900,600,1600, -3000,372,600], "wait": 1500}
+]

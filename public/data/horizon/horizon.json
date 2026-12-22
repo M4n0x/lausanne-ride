@@ -1,0 +1,87 @@
+{
+ "version": 1,
+ "generated": "2026-12-22",
+ "lakeLevel": 372.13,
+ "ring": {
+  "file": "ring.bin.gz",
+  "vertexCount": 47424,
+  "indexCount": 281304,
+  "vertexBytes": 191725,
+  "indexBytes": 110845,
+  "x0": -5120,
+  "z0": -5120,
+  "res": 10,
+  "n": 1025,
+  "hOff": 300,
+  "hScale": 0.01,
+  "texture": "ring.webp",
+  "tex": {
+   "kx": [
+    -5120,
+    -2750,
+    2750,
+    5120
+   ],
+   "kz": [
+    -5120,
+    -2750,
+    2750,
+    5120
+   ],
+   "kp": [
+    0,
+    436,
+    2636,
+    3072
+   ],
+   "size": 3072
+  }
+ },
+ "far": {
+  "file": "far.bin.gz",
+  "vertexCount": 52539,
+  "indexCount": 312798,
+  "vertexBytes": 255618,
+  "indexBytes": 123703,
+  "x0": -65536,
+  "z0": -65536,
+  "res": 64,
+  "n": 2049,
+  "hOff": 0,
+  "hScale": 0.1,
+  "texture": "far.webp",
+  "tex": {
+   "k": [
+    -65536,
+    -16384,
+    16384,
+    65536
+   ],
+   "kp": [
+    0,
+    512,
+    1536,
+    2048
+   ],
+   "size": 2048
+  }
+ },
+ "sources": [
+  "Overture Maps Foundation buildings (ring blocks; CDLA-Permissive-2.0 / ODbL where derived from OSM)",
+  "swissALTI3D 2 m (ring terrain) © swisstopo",
+  "SWISSIMAGE (ring imagery, WMTS 2.5 m) © swisstopo",
+  "Terrain Tiles on AWS (terrarium; SRTM, EU-DEM, … ) — far terrain",
+  "Sentinel-2 cloudless 2016 by EOX IT Services GmbH (CC BY 4.0; contains modified Copernicus Sentinel data 2016) — far imagery"
+ ],
+ "buildings": {
+  "file": "buildings.bin.gz",
+  "count": 10096,
+  "vertexCount": 201920,
+  "indexCount": 302880,
+  "vertexBytes": 920767,
+  "indexBytes": 100977,
+  "xyScale": 0.25,
+  "hOff": 300,
+  "hScale": 0.05
+ }
+}

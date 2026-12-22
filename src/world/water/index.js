@@ -1,7 +1,349 @@
-// STUB — owned by the "water" agent. Replace with the real layer (see ARCHITECTURE.md "Layer contract").
+// Lake Geneva water surface. Owner: water agent.
+//
+// One 60 km plane at CONFIG.lakeLevel, clipped in the fragment shader by a signed-distance mask
+// of the real shoreline (public/data/water/, see mask.js + pipeline/water/build_mask.py): only the
+// open lake and the harbour basins connected to it; inland hollows stay dry.
+// Look: MeshStandardMaterial + onBeforeCompile — procedural animated wave normals (no textures),
+// Fresnel sky reflection (scene.environment if the sky layer provides one, else an analytic
+// sky gradient from scene.background / scene.fog), sun glints from ctx.sun (read every frame),
+// shallow tint + transparency + foam along the shore, fog via three's fog chunks.
+// Splash: 'player:splash' {x, z} → GPU particle burst (1 draw call while alive) + expanding ripple
+// rings drawn inside the water shader (0 extra draw calls). Total: ≤ 2 draw calls.
+import { loadWaterMask, WATER_EDGE } from './mask.js';
+
+const SIZE = 60000;          // plane size (m), fades into the fog
+const MAX_RIPPLES = 4;
+const RIPPLE_LIFE = 4.5;     // s
+const SPLASH_LIFE = 1.6;     // s
+const SPLASH_N = 420;        // particles per burst
+
 export default {
   name: 'water',
   async load(ctx) {
-    return { stub: true, update(dt, ctx) {}, dispose() {} };
+    const { THREE, scene, config, events } = ctx;
+    const lake = ctx.heightfield?.lakeLevel ?? config.lakeLevel;
+
+    const root = new THREE.Group();
+    root.name = 'layer:water';
+    scene.add(root);
+
+    // ------------------------------------------------------------------ mask texture
+    const mask = await loadWaterMask(ctx.assets);
+    const maskTex = new THREE.DataTexture(mask.data, mask.cols, mask.rows, THREE.RedFormat, THREE.UnsignedByteType);
+    maskTex.minFilter = THREE.LinearFilter;
+    maskTex.magFilter = THREE.LinearFilter;
+    maskTex.wrapS = maskTex.wrapT = THREE.ClampToEdgeWrapping;
+    maskTex.generateMipmaps = false;
+    maskTex.colorSpace = THREE.NoColorSpace;
+    maskTex.needsUpdate = true;
+    const enc = mask.meta.encoding;
+    // southmost land on an edge column (+ a few metres): where the shore continues beyond the grid
+    function shoreZ(i) {
+      let last = 0;
+      for (let j = 0; j < mask.rows; j++) if (mask.data[j * mask.cols + i] < enc.offset) last = j;
+      return mask.z0 + last * mask.res + 4;
+    }
+
+    // ------------------------------------------------------------------ material
+    const uniforms = {
+      uTime: { value: 0 },
+      uMask: { value: maskTex },
+      // world (x, z) -> texel-centred uv
+      uMaskXf: { value: new THREE.Vector4(mask.x0 - mask.res / 2, mask.z0 - mask.res / 2, 1 / (mask.res * mask.cols), 1 / (mask.res * mask.rows)) },
+      uMaskDec: { value: new THREE.Vector2(255 / enc.scale, enc.offset / enc.scale) }, // sd = v01 * a − b
+      uEdge: { value: WATER_EDGE },
+      uShoreZ: { value: new THREE.Vector2(shoreZ(0), shoreZ(mask.cols - 1)) },
+      uDeep: { value: new THREE.Color(0x1b5c7e) },
+      uShallow: { value: new THREE.Color(0x2f7782) },
+      uFoam: { value: new THREE.Color(0xe8eef0) },
+      uSkyZenith: { value: new THREE.Color(0x6f9fd4) },
+      uSkyHorizon: { value: new THREE.Color(0xbcd3e6) },
+      uSkyAmount: { value: 1 },   // 1 = analytic sky reflection, 0 = scene.environment handles it
+      uSunDir: { value: new THREE.Vector3(-0.47, 0.5, 0.33).normalize() },
+      uSunColor: { value: new THREE.Color(0xfff1dc).multiplyScalar(2.6) },
+      uRipples: { value: Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -1e3, 0)) },
+    };
+
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x1b5c7e,
+      roughness: 0.08,
+      metalness: 0.0,
+      transparent: true,
+      depthWrite: true,
+      envMapIntensity: 1.0,
+    });
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWaterWorld;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+varying vec3 vWaterWorld;
+uniform float uTime, uEdge, uSkyAmount;
+uniform sampler2D uMask;
+uniform vec4 uMaskXf;
+uniform vec2 uMaskDec, uShoreZ;
+uniform vec3 uDeep, uShallow, uFoam, uSkyZenith, uSkyHorizon, uSunDir, uSunColor;
+uniform vec4 uRipples[${MAX_RIPPLES}];
+float wHash(vec2 p) { p = fract(p * vec2(127.31, 311.7)); p += dot(p, p + 34.17); return fract(p.x * p.y); }
+// value noise with analytic gradient: returns (value, d/dx, d/dy)
+vec3 wNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+  float a = wHash(i), b = wHash(i + vec2(1, 0)), c = wHash(i + vec2(0, 1)), d = wHash(i + vec2(1, 1));
+  float v = a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
+  vec2 g = du * vec2(b - a + (a - b - c + d) * u.y, c - a + (a - b - c + d) * u.x);
+  return vec3(v, g);
+}
+// height-field slope (dh/dx, dh/dz) of the animated wave surface at world p
+vec2 wSlope(vec2 p, float t, float detail, float fp) {
+  vec2 s = vec2(0.0);
+  // long swell: a few directional waves (wind from the south-west)
+  const int NW = 4;
+  vec2 dirs[NW]; float lens[NW]; float amps[NW];
+  dirs[0] = normalize(vec2(0.8, -0.6)); lens[0] = 23.0; amps[0] = 0.10;
+  dirs[1] = normalize(vec2(0.55, -0.85)); lens[1] = 11.0; amps[1] = 0.05;
+  dirs[2] = normalize(vec2(0.95, -0.2)); lens[2] = 6.3; amps[2] = 0.028;
+  dirs[3] = normalize(vec2(0.3, -0.95)); lens[3] = 3.7; amps[3] = 0.015;
+  for (int k = 0; k < NW; k++) {
+    float kk = 6.2831853 / lens[k];
+    float ph = dot(dirs[k], p) * kk - t * sqrt(9.81 * kk);
+    s += dirs[k] * (amps[k] * kk * cos(ph)) * (1.0 - smoothstep(0.12, 0.45, fp / lens[k]));
+  }
+  // choppy detail: drifting noise octaves (fade with distance to avoid shimmer)
+  vec2 q = p * 0.35 + vec2(t * 0.22, -t * 0.17);
+  s += wNoise(q).yz * 0.35 * 0.09 * detail * (1.0 - smoothstep(0.12, 0.45, fp * 0.35));
+  q = mat2(0.8, -0.6, 0.6, 0.8) * p * 0.9 + vec2(-t * 0.35, t * 0.28);
+  s += wNoise(q).yz * 0.9 * 0.035 * detail * (1.0 - smoothstep(0.12, 0.45, fp * 0.9));
+  q = mat2(0.6, 0.8, -0.8, 0.6) * p * 2.3 + vec2(t * 0.6, t * 0.4);
+  s += wNoise(q).yz * 2.3 * 0.012 * detail * (1.0 - smoothstep(0.12, 0.45, fp * 2.3));
+  return s;
+}
+`)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  vec2 wUv = (vWaterWorld.xz - uMaskXf.xy) * uMaskXf.zw;
+  float wSd = texture(uMask, wUv).r * uMaskDec.x - uMaskDec.y;   // signed distance to shore (m)
+  {
+    // outside the grid: east/west continue the shoreline as a straight line at the edge's shore z,
+    // north/south repeat the edge sample (south edge = open lake)
+    vec2 o = max(max(-wUv, wUv - 1.0), 0.0) / uMaskXf.zw;
+    if (o.x > 0.0) {
+      float sz = wUv.x < 0.0 ? uShoreZ.x : uShoreZ.y;
+      wSd = mix(wSd, vWaterWorld.z - sz, smoothstep(0.0, 40.0, o.x));
+    }
+  }
+  if (wSd < uEdge) discard;
+  float wDist = length(vWaterWorld - cameraPosition);
+  float wDetail = 1.0 - smoothstep(60.0, 1400.0, wDist);
+  vec2 wFw = fwidth(vWaterWorld.xz);
+  float wFp = max(wFw.x, wFw.y);
+  vec2 wSl = wSlope(vWaterWorld.xz, uTime, wDetail, wFp);
+  // ripple rings from splashes
+  float wRing = 0.0;
+  for (int k = 0; k < ${MAX_RIPPLES}; k++) {
+    vec4 r = uRipples[k];
+    float age = uTime - r.z;
+    if (age < 0.0 || age > ${RIPPLE_LIFE.toFixed(1)}) continue;
+    vec2 dv = vWaterWorld.xz - r.xy;
+    float d = length(dv) + 1e-3;
+    float life = 1.0 - age / ${RIPPLE_LIFE.toFixed(1)};
+    for (int m = 0; m < 3; m++) {
+      float rad = 0.8 + 5.5 * sqrt(age) * (1.0 - 0.22 * float(m));
+      float w = 0.22 + 0.18 * age;
+      float x = (d - rad) / w;
+      float env = exp(-x * x) * life * life * r.w * (1.0 - 0.3 * float(m));
+      wSl += (dv / d) * env * 0.9 * cos(x * 2.4);
+      wRing += env * (m == 0 ? 0.55 : 0.2);
+    }
+    wRing += smoothstep(1.5 + age * 2.5, 0.0, d) * smoothstep(1.8, 0.0, age) * r.w * 0.8; // white water at the impact
+  }
+  vec3 wN = normalize(vec3(-wSl.x, 1.0, -wSl.y));
+  float wShore = smoothstep(0.0, 45.0, wSd);
+`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+  {
+    diffuseColor.rgb = mix(uShallow, uDeep, wShore);
+    float foamN = wNoise(vWaterWorld.xz * 0.6 + vec2(uTime * 0.15, uTime * 0.1)).x;
+    float foamBand = 1.0 - smoothstep(-0.5, 2.2 + 1.2 * foamN, wSd);
+    float foam = clamp(foamBand * (0.35 + 0.65 * foamN) + wRing * 0.8, 0.0, 1.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uFoam, foam * 0.85);
+    // shallow shelf is see-through (the lake bed / aerial photo lies 2.5 m below), deep water opaque
+    diffuseColor.a = mix(0.72, 1.0, smoothstep(0.0, 18.0, wSd));
+    diffuseColor.a = max(diffuseColor.a, foam);
+    diffuseColor.a *= smoothstep(uEdge, uEdge + 0.8, wSd);
+  }
+`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = mix(0.05, 0.22, smoothstep(150.0, 5000.0, wDist));
+`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
+`)
+        .replace('#include <opaque_fragment>', `
+  {
+    vec3 V = normalize(cameraPosition - vWaterWorld);
+    float nv = clamp(dot(wN, V), 0.0, 1.0);
+    float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+    vec3 R = reflect(-V, wN);
+    R.y = abs(R.y);
+    vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.45));
+    outgoingLight = mix(outgoingLight, sky, fres * uSkyAmount * 0.9);
+    // sun sparkle: very tight lobe on the wave normal, broken up by fast noise
+    float rs = max(dot(R, uSunDir), 0.0);
+    float tw = wNoise(vWaterWorld.xz * 3.1 + uTime * vec2(1.3, -0.9)).x;
+    float sp = pow(rs, 900.0) * smoothstep(0.55, 0.9, tw) * 18.0 + pow(rs, 160.0) * 0.6;
+    outgoingLight += uSunColor * sp * max(uSunDir.y, 0.0) * (0.4 + 0.6 * wDetail);
+    diffuseColor.a = max(diffuseColor.a, clamp(fres * 1.2, 0.0, 1.0));
+  }
+#include <opaque_fragment>`);
+    };
+    material.customProgramCacheKey = () => 'water-v1';
+
+    const geom = new THREE.PlaneGeometry(SIZE, SIZE, 48, 48).rotateX(-Math.PI / 2);
+    const water = new THREE.Mesh(geom, material);
+    water.name = 'water:surface';
+    water.position.set(0, lake, 0);
+    water.receiveShadow = false;
+    water.castShadow = false;
+    water.renderOrder = -1; // first among transparents: later transparent things draw over it
+    water.frustumCulled = false;
+    root.add(water);
+
+    // ------------------------------------------------------------------ splash particles
+    const pos = new Float32Array(SPLASH_N * 3);
+    const vel = new Float32Array(SPLASH_N * 3);
+    const seed = new Float32Array(SPLASH_N * 2);
+    for (let k = 0; k < SPLASH_N; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const core = k < SPLASH_N * 0.45; // tall central column vs. wide crown
+      const hs = core ? 0.3 + Math.random() * 1.4 : 1.8 + Math.random() * 2.6;
+      const vs = core ? 4.5 + Math.random() * 4.5 : 2.2 + Math.random() * 3.0;
+      vel[k * 3] = Math.cos(a) * hs; vel[k * 3 + 1] = vs; vel[k * 3 + 2] = Math.sin(a) * hs;
+      pos[k * 3] = Math.cos(a) * 0.4 * Math.random(); pos[k * 3 + 2] = Math.sin(a) * 0.4 * Math.random();
+      seed[k * 2] = Math.random() * 0.12;          // start delay
+      seed[k * 2 + 1] = 0.5 + Math.random();       // size factor
+    }
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    pg.setAttribute('aVel', new THREE.BufferAttribute(vel, 3));
+    pg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 2));
+    pg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 12);
+    const splashUniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+      uAge: { value: 99 },
+      uScale: { value: 1 },
+      uColor: { value: new THREE.Color(0xf2f7fa) },
+    }]);
+    const splashMat = new THREE.ShaderMaterial({
+      uniforms: splashUniforms,
+      fog: true,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+attribute vec3 aVel; attribute vec2 aSeed;
+uniform float uAge, uScale;
+varying float vAlpha;
+#include <fog_pars_vertex>
+void main() {
+  float t = max(uAge - aSeed.x, 0.0);
+  vec3 p = position + aVel * t + vec3(0.0, -4.9 * t * t, 0.0);
+  p.y = max(p.y, 0.0);
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  float life = clamp(1.0 - uAge / ${SPLASH_LIFE.toFixed(2)}, 0.0, 1.0);
+  vAlpha = life * smoothstep(0.0, 0.35, p.y) * (uAge > aSeed.x ? 1.0 : 0.0);
+  gl_PointSize = clamp(uScale * aSeed.y * (0.13 + 0.12 * t) / max(-mvPosition.z, 0.1), 1.0, 48.0);
+  #include <fog_vertex>
+}`,
+      fragmentShader: `
+uniform vec3 uColor;
+varying float vAlpha;
+#include <fog_pars_fragment>
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float r = dot(c, c);
+  if (r > 0.25) discard;
+  gl_FragColor = vec4(uColor, vAlpha * smoothstep(0.25, 0.05, r) * 0.9);
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`,
+    });
+    const splash = new THREE.Points(pg, splashMat);
+    splash.name = 'water:splash';
+    splash.visible = false;
+    splash.renderOrder = 2;
+    root.add(splash);
+
+    let rippleIdx = 0;
+    let time = 0;
+    function addRipple(x, z, strength = 1, delay = 0) {
+      uniforms.uRipples.value[rippleIdx].set(x, z, time + delay, strength);
+      rippleIdx = (rippleIdx + 1) % MAX_RIPPLES;
+    }
+    function onSplash(e) {
+      if (!e || !Number.isFinite(e.x) || !Number.isFinite(e.z)) return;
+      splash.position.set(e.x, lake, e.z);
+      splashUniforms.uAge.value = 0;
+      splash.visible = true;
+      addRipple(e.x, e.z, 1.0, 0);
+      addRipple(e.x, e.z, 0.6, 0.45);
+    }
+    const off = events?.on?.('player:splash', onSplash);
+
+    // ------------------------------------------------------------------ per-frame
+    const tmpA = new THREE.Vector3();
+    const tmpB = new THREE.Vector3();
+    function syncSky() {
+      const env = scene.environment;
+      uniforms.uSkyAmount.value = env ? 0.35 : 1.0; // env map reflects the real sky; keep a little gradient
+      if (scene.fog?.color) uniforms.uSkyHorizon.value.copy(scene.fog.color);
+      else if (scene.background?.isColor) uniforms.uSkyHorizon.value.copy(scene.background);
+      if (scene.background?.isColor) {
+        uniforms.uSkyZenith.value.copy(scene.background).multiplyScalar(0.78);
+        uniforms.uSkyZenith.value.b = Math.min(1, uniforms.uSkyZenith.value.b * 1.12);
+      }
+      const sun = ctx.sun;
+      if (sun) {
+        sun.getWorldPosition(tmpA);
+        if (sun.target) sun.target.getWorldPosition(tmpB); else tmpB.set(0, 0, 0);
+        tmpA.sub(tmpB);
+        if (tmpA.lengthSq() > 1e-6) uniforms.uSunDir.value.copy(tmpA.normalize());
+        uniforms.uSunColor.value.copy(sun.color).multiplyScalar(sun.intensity);
+      }
+    }
+    syncSky();
+
+    // the plane follows the camera in 1 km steps so it always reaches the horizon
+    function follow() {
+      const c = ctx.camera.position;
+      water.position.x = Math.round(c.x / 1000) * 1000;
+      water.position.z = Math.round(c.z / 1000) * 1000;
+    }
+    follow();
+
+    return {
+      mask,
+      object3D: root,
+      isWater: mask.isWater,
+      splash: (x, z) => onSplash({ x, z }),
+      update(dt) {
+        time += dt;
+        uniforms.uTime.value = time;
+        syncSky();
+        follow();
+        if (splash.visible) {
+          splashUniforms.uAge.value += dt;
+          // point size scaled to the viewport (world size ≈ 0.35 m per unit)
+          splashUniforms.uScale.value = ctx.renderer.domElement.height * ctx.camera.projectionMatrix.elements[5] * 0.5;
+          if (splashUniforms.uAge.value > SPLASH_LIFE) splash.visible = false;
+        }
+      },
+      dispose() {
+        if (typeof off === 'function') off();
+        else events?.off?.('player:splash', onSplash);
+        scene.remove(root);
+        geom.dispose(); material.dispose(); maskTex.dispose(); pg.dispose(); splashMat.dispose();
+      },
+    };
   },
 };

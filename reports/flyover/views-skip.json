@@ -1,0 +1,5 @@
+[
+ {"name":"skip-before","wait":3000},
+ {"name":"skip-mid","eval":"window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '})); window.__skipT=performance.now()","wait":500},
+ {"name":"skip-after","wait":1200}
+]

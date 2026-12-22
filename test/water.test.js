@@ -1,0 +1,68 @@
+// Water mask: real shoreline of the open lake; inland hollows at/below lake level stay dry.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadBinary, loadJSON } from '../src/core/assets.js';
+import { Heightfield } from '../src/core/heightfield.js';
+import { loadWaterMask } from '../src/world/water/mask.js';
+import { CONFIG } from '../src/core/config.js';
+
+const assets = { loadBinary, loadJSON };
+const mask = await loadWaterMask(assets);
+const hf = await Heightfield.load();
+
+/** Cells ≤ lakeLevel + 0.05 that are NOT 4-connected to the open lake (south grid edge). */
+function findHollows() {
+  const { cols, rows, data } = hf;
+  const low = new Uint8Array(cols * rows);
+  for (let k = 0; k < low.length; k++) low[k] = data[k] <= hf.lakeLevel + 0.05 ? 1 : 0;
+  const seen = new Uint8Array(cols * rows);
+  const stack = [];
+  for (let i = 0; i < cols; i++) { const k = (rows - 1) * cols + i; if (low[k]) { seen[k] = 1; stack.push(k); } }
+  while (stack.length) {
+    const k = stack.pop(); const i = k % cols, j = (k - i) / cols;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= cols || b >= rows) continue;
+      const n = b * cols + a;
+      if (low[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+    }
+  }
+  const out = [];
+  for (let k = 0; k < low.length; k++) if (low[k] && !seen[k]) out.push({ x: hf.x0 + (k % cols) * hf.res, z: hf.z0 + Math.floor(k / cols) * hf.res });
+  return out;
+}
+
+test('mask loads and matches the terrain grid', () => {
+  assert.equal(mask.meta.lakeLevel.toFixed(2), CONFIG.lakeLevel.toFixed(2));
+  assert.ok(mask.cols > 100 && mask.rows > 100);
+  assert.equal(mask.data.length, mask.cols * mask.rows);
+});
+
+test('open lake is water, the city is not', () => {
+  assert.ok(mask.isWater(0, 1400), 'open lake (0, 1400)');
+  assert.ok(mask.isWater(0, 5000), 'far out in the lake (outside the grid, south)');
+  assert.ok(mask.signedDistance(0, 1400) > 50);
+  assert.ok(!mask.isWater(CONFIG.places.cathedral?.x ?? 61, CONFIG.places.cathedral?.z ?? -911), 'cathedral');
+  assert.ok(!mask.isWater(0, 0), 'city centre');
+});
+
+test('inland hollows at/below lake level are not water', () => {
+  const hollows = findHollows();
+  assert.ok(hollows.length > 0, 'expected at least one inland hollow (Ouchy)');
+  const ouchy = hollows.filter((p) => Math.hypot(p.x + 505, p.z - 818) < 40);
+  assert.ok(ouchy.length > 20, 'the Ouchy hollow near the château');
+  for (const p of hollows) assert.ok(!mask.isWater(p.x, p.z), `hollow cell (${p.x}, ${p.z}) must stay dry`);
+});
+
+test('every open-lake cell is water', () => {
+  const hollow = new Set(findHollows().map((p) => `${p.x},${p.z}`));
+  let bad = 0, n = 0;
+  for (let j = 0; j < hf.rows; j += 3) for (let i = 0; i < hf.cols; i += 3) {
+    const x = hf.x0 + i * hf.res, z = hf.z0 + j * hf.res;
+    if (hf.heightAt(i, j) > hf.lakeLevel + 0.05) continue;
+    if (hollow.has(`${x},${z}`)) continue; // checked above
+    n++; if (!mask.isWater(x, z)) bad++;
+  }
+  assert.ok(n > 30000);
+  assert.equal(bad, 0);
+});

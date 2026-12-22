@@ -1,0 +1,35 @@
+# Docks pipeline
+
+Generic bike-share docks (no PubliBike / Lime / Velospot names or marks) at former station sites and
+main squares.
+
+```sh
+node pipeline/docks/build.mjs     # < 1 s → public/data/docks/docks.json, reports/docks/pipeline.json
+node --test test/docks.test.js
+```
+
+Re-run when buildings, roads, trees or props colliders change (placement is checked against them).
+
+## Inputs
+- `data-raw/docks/osm_<date>.json` — Overpass attic queries (2021-06, 2022-06, 2023-06, 2024-06, 2025-03):
+  `[date:"…"];nwr["amenity"="bicycle_rental"](46.500,6.617,46.528,6.651);out tags center;`
+  Only bike-share stations (PubliBike network/operator) are used; their names are replaced by short local ones.
+- `data-raw/overture/place.geojson` — the leftover "Station Publibike Gare…" place (merged into "Gare").
+- Squares from `CONFIG.places` / OSM `place=square` fill the gaps (see `SQUARES` in build.mjs).
+
+## Placement
+Each seed searches ≤ 45 m around it (1 m grid, nearest first) for a dock whose footprint (posts row,
+parked bikes, terminal, +0.4 m) is on terrain (no deck, no water), outside buildings, clear of every
+collider (buildings, bridges, trees, props), ≥ 0.5 m from any carriageway edge and ≥ 1 m from steps,
+with ≤ 1.3 m height range. The row is parallel to the nearest street. The spawn pose is 3.4 m beside the
+row on the bikes' side, facing along the row in the direction with the longer clear ride (≥ 12 m of
+rideable ground: no obstacle, no step > 0.45 m per metre, no water/steps). Score = distance from seed
++ penalties (far from a street, uneven, short clear run).
+
+## Output fields (ARCHITECTURE §6 plus)
+- `street` — nearest street name (for HUD/debug).
+- `alsoSources` — other seeds merged into this dock.
+- `attribution` — OSM / Overture.
+Runtime adds `visited` (boolean) to each `ctx.docks` entry.
+
+Geometry shared by pipeline, colliders and renderer: `src/world/docks/layout.js`.

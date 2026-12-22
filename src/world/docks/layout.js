@@ -1,0 +1,65 @@
+// Dock layout — shared by the pipeline, the colliders and the renderer. Node-safe (no three.js, no DOM).
+//
+// Dock frame: the row of posts runs along u = (sin h, −cos h) (h = dock.heading, clockwise from north),
+// centred on (dock.x, dock.z). Parked bikes stick out to the right of the row, n = (cos h, sin h),
+// front wheel in the post. The terminal totem stands at the −u end. The spawn pose is beside the row on
+// the bikes' side, SPAWN_OFFSET m out, so the player's bike looks like it just left the empty slot.
+
+export const POST_SPACING = 0.9;  // m between docking posts
+export const BIKE_LENGTH = 1.75;  // m, parked bike from post to rear wheel
+export const SPAWN_OFFSET = 3.4;  // m from the posts line to the spawn point
+export const RANGE = 6;           // m, proximity for dock:enter / check-in
+
+export function dockLayout(dock) {
+  const h = dock.heading || 0;
+  const ux = Math.sin(h), uz = -Math.cos(h);
+  const nx = Math.cos(h), nz = Math.sin(h);
+  const N = dock.capacity || 10;
+  const half = ((N - 1) * POST_SPACING) / 2;
+  const at = (u, n) => [dock.x + ux * u + nx * n, dock.z + uz * u + nz * n];
+  const terminalU = -half - 1.1;
+  return {
+    ux, uz, nx, nz, half, terminalU, at,
+    /** Post i (0..N-1): world x,z and the slot's u coordinate. */
+    posts() {
+      const out = [];
+      for (let i = 0; i < N; i++) {
+        const u = -half + i * POST_SPACING;
+        const [x, z] = at(u, 0);
+        out.push({ i, u, x, z });
+      }
+      return out;
+    },
+    terminal() { const [x, z] = at(terminalU, 0.1); return { x, z }; },
+    /** Sample points covering posts + bikes + terminal, grown by `margin`, every `step` m. */
+    footprint(margin = 0.4, step = 0.5) {
+      const pts = [];
+      const u0 = terminalU - 0.4 - margin, u1 = half + 0.4 + margin;
+      const n0 = -0.35 - margin, n1 = BIKE_LENGTH + 0.15 + margin;
+      for (let u = u0; u <= u1 + 1e-6; u += step) for (let n = n0; n <= n1 + 1e-6; n += step) pts.push(at(u, n));
+      return pts;
+    },
+    spawnPoint() { const [x, z] = at(0, SPAWN_OFFSET); return { x, z }; },
+    /** Distance from a point to the dock (row segment incl. terminal). */
+    distance(x, z) {
+      const dx = x - dock.x, dz = z - dock.z;
+      const u = Math.max(terminalU, Math.min(half, dx * ux + dz * uz));
+      const n = dx * nx + dz * nz;
+      const du = dx * ux + dz * uz - u;
+      return Math.hypot(du, Math.max(0, Math.abs(n - 0.8) - 0.8));
+    },
+  };
+}
+
+/** Which slots are empty (deterministic per dock; the spawn dock always has the middle slot free). */
+export function emptySlots(dock, isSpawn) {
+  const N = dock.capacity || 10;
+  let s = 0;
+  for (const c of String(dock.id)) s = (s * 33 + c.charCodeAt(0)) >>> 0;
+  const rand = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const empty = new Set();
+  const nEmpty = 1 + Math.floor(rand() * 3); // 1..3 free slots
+  while (empty.size < nEmpty) empty.add(Math.floor(rand() * N));
+  if (isSpawn) empty.add(Math.floor(N / 2));
+  return empty;
+}

@@ -1,0 +1,203 @@
+{
+ "version": 1,
+ "landmarks": [
+  {
+   "id": "cathedrale",
+   "name": "Cathédrale de Lausanne",
+   "x": 61.0,
+   "z": -911.2,
+   "y": 525.47,
+   "radius": 80,
+   "labelHeight": 80,
+   "blurb": "The Gothic cathedral, consecrated in 1275, still has a night watch calling the hours from its tower.",
+   "source": "overture:ab28b9f2-712a-4f74-9fff-b5c7723a6ba9"
+  },
+  {
+   "id": "chateau-saint-maire",
+   "name": "Château Saint-Maire",
+   "x": 139.5,
+   "z": -1174.9,
+   "y": 536.24,
+   "radius": 60,
+   "labelHeight": 45,
+   "blurb": "Once the bishops' castle, this square stronghold is now the seat of the cantonal government.",
+   "source": "osm:way/53158012"
+  },
+  {
+   "id": "escaliers-du-marche",
+   "name": "Escaliers du Marché",
+   "x": -5.1,
+   "z": -882.9,
+   "y": 496.95,
+   "radius": 35,
+   "labelHeight": 28,
+   "blurb": "A much-loved old stairway, partly roofed in wood, climbing from the market towards the cathedral.",
+   "source": "osm:way/23395578"
+  },
+  {
+   "id": "palud",
+   "name": "Place de la Palud",
+   "x": -48.8,
+   "z": -843.4,
+   "y": 491.8,
+   "radius": 40,
+   "labelHeight": 35,
+   "blurb": "The old market square, with the Town Hall and the colourful Fountain of Justice.",
+   "source": "osm:way/140773248"
+  },
+  {
+   "id": "rumine",
+   "name": "Palais de Rumine",
+   "x": -0.8,
+   "z": -1038.3,
+   "y": 510.7,
+   "radius": 60,
+   "labelHeight": 45,
+   "blurb": "A grand Italian Renaissance-style palace on Place de la Riponne, home to museums and a library.",
+   "source": "osm:way/53013854"
+  },
+  {
+   "id": "saint-francois",
+   "name": "Église Saint-François",
+   "x": -45.3,
+   "z": -608.7,
+   "y": 494.66,
+   "radius": 50,
+   "labelHeight": 48,
+   "blurb": "This church, once part of a Franciscan friary, anchors one of the busiest squares in town.",
+   "source": "osm:way/44152109"
+  },
+  {
+   "id": "grand-pont",
+   "name": "Grand-Pont",
+   "x": -219.2,
+   "z": -733.5,
+   "y": 484.94,
+   "radius": 55,
+   "labelHeight": 42,
+   "blurb": "A 19th-century arched bridge spanning the Flon valley between Saint-François and Bel-Air.",
+   "source": "osm:way/934480363"
+  },
+  {
+   "id": "flon",
+   "name": "Le Flon",
+   "x": -460,
+   "z": -800,
+   "y": 479.5,
+   "radius": 80,
+   "labelHeight": 35,
+   "blurb": "A former warehouse district in the valley floor, now full of shops, bars and nightlife.",
+   "source": "manual"
+  },
+  {
+   "id": "tour-bel-air",
+   "name": "Tour Bel-Air",
+   "x": -382.6,
+   "z": -873.5,
+   "y": 489.02,
+   "radius": 50,
+   "labelHeight": 75,
+   "blurb": "One of Switzerland's early high-rises, built around the start of the 1930s.",
+   "source": "osm:way/86061098"
+  },
+  {
+   "id": "pont-chauderon",
+   "name": "Pont Chauderon",
+   "x": -767.9,
+   "z": -904.6,
+   "y": 474.95,
+   "radius": 70,
+   "labelHeight": 45,
+   "blurb": "A long arched bridge carrying traffic high above the Flon valley.",
+   "source": "osm:way/934480362"
+  },
+  {
+   "id": "gare",
+   "name": "Gare de Lausanne",
+   "x": -369,
+   "z": -314,
+   "y": 447.52,
+   "radius": 80,
+   "labelHeight": 35,
+   "blurb": "Lausanne's main railway station, halfway up the slope between the lake and the old town.",
+   "source": "manual"
+  },
+  {
+   "id": "montbenon",
+   "name": "Esplanade de Montbenon",
+   "x": -551.8,
+   "z": -686.4,
+   "y": 491.45,
+   "radius": 65,
+   "labelHeight": 30,
+   "blurb": "A garden terrace beside the old court house, with wide views over the lake to the Alps.",
+   "source": "osm:node/355149360"
+  },
+  {
+   "id": "mon-repos",
+   "name": "Parc de Mon-Repos",
+   "x": 699.7,
+   "z": -542.5,
+   "y": 513.29,
+   "radius": 80,
+   "labelHeight": 30,
+   "blurb": "A leafy park with an elegant old mansion, a short ride east of the old town.",
+   "source": "osm:way/330269687"
+  },
+  {
+   "id": "plateforme-10",
+   "name": "Plateforme 10",
+   "x": -730.7,
+   "z": -474.7,
+   "y": 447.43,
+   "radius": 70,
+   "labelHeight": 38,
+   "blurb": "An arts district beside the station, gathering the canton's fine arts, design and photography museums.",
+   "source": "osm:node/13196229614"
+  },
+  {
+   "id": "musee-olympique",
+   "name": "Musée Olympique",
+   "x": 9.0,
+   "z": 614.0,
+   "y": 402.32,
+   "radius": 70,
+   "labelHeight": 30,
+   "blurb": "The museum of the Olympic Games, set in a sculpture park that slopes down to the lake.",
+   "source": "osm:way/44784574"
+  },
+  {
+   "id": "chateau-ouchy",
+   "name": "Château d'Ouchy",
+   "x": -510.2,
+   "z": 825.6,
+   "y": 369.37,
+   "radius": 60,
+   "labelHeight": 38,
+   "blurb": "A lakeside hotel in castle style, built around an old medieval tower.",
+   "source": "osm:way/44772362"
+  },
+  {
+   "id": "port-ouchy",
+   "name": "Port d'Ouchy",
+   "x": -555,
+   "z": 845,
+   "y": 376.21,
+   "radius": 75,
+   "labelHeight": 24,
+   "blurb": "The harbour at Ouchy, where lake boats call and Lausanne comes to stroll by the water.",
+   "source": "manual"
+  },
+  {
+   "id": "denantou",
+   "name": "Parc du Denantou",
+   "x": 505,
+   "z": 892,
+   "y": 379.62,
+   "radius": 75,
+   "labelHeight": 24,
+   "blurb": "A lakeside park east of Ouchy, home to an ornate Thai pavilion.",
+   "source": "manual"
+  }
+ ]
+}

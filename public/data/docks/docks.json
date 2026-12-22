@@ -1,0 +1,360 @@
+{
+ "version": 1,
+ "spawnId": "cathedrale",
+ "attribution": "© OpenStreetMap contributors (ODbL) · Overture Maps Foundation",
+ "docks": [
+  {
+   "id": "cathedrale",
+   "name": "Cathédrale",
+   "x": 115,
+   "z": -894,
+   "y": 523.58,
+   "heading": 2.606,
+   "capacity": 8,
+   "source": "square:Place de la Cathédrale",
+   "street": "Rue Louis-Auguste-Curtat",
+   "spawn": {
+    "x": 112.1,
+    "z": -892.3,
+    "heading": -0.535
+   }
+  },
+  {
+   "id": "nord",
+   "name": "Place du Nord",
+   "x": 255,
+   "z": -1297,
+   "y": 519.49,
+   "heading": -1.392,
+   "capacity": 11,
+   "source": "square:Place du Nord",
+   "street": "Place du Nord",
+   "spawn": {
+    "x": 255.6,
+    "z": -1300.3,
+    "heading": 1.75
+   }
+  },
+  {
+   "id": "tunnel",
+   "name": "Tunnel",
+   "x": 55,
+   "z": -1272,
+   "y": 512.74,
+   "heading": 1.72,
+   "capacity": 10,
+   "source": "square:Place du Tunnel",
+   "street": "Tunnel",
+   "spawn": {
+    "x": 54.5,
+    "z": -1268.6,
+    "heading": 1.72
+   }
+  },
+  {
+   "id": "chateau",
+   "name": "Château",
+   "x": 155,
+   "z": -1139,
+   "y": 536.85,
+   "heading": 1.871,
+   "capacity": 10,
+   "source": "square:Place du Château",
+   "street": "service",
+   "spawn": {
+    "x": 154,
+    "z": -1135.8,
+    "heading": -1.27
+   }
+  },
+  {
+   "id": "riponne",
+   "name": "Riponne",
+   "x": -87.4,
+   "z": -1094.1,
+   "y": 505.51,
+   "heading": -2.778,
+   "capacity": 10,
+   "source": "osm-history:node/11688746195",
+   "alsoSources": [
+    "square:Place de la Riponne"
+   ],
+   "street": "footway",
+   "spawn": {
+    "x": -90.6,
+    "z": -1095.3,
+    "heading": -2.778
+   }
+  },
+  {
+   "id": "chauderon",
+   "name": "Chauderon",
+   "x": -651,
+   "z": -1016.9,
+   "y": 493.06,
+   "heading": -1.232,
+   "capacity": 10,
+   "source": "osm-history:node/6640225939",
+   "street": "Place Chauderon",
+   "spawn": {
+    "x": -649.9,
+    "z": -1020.1,
+    "heading": -1.232
+   }
+  },
+  {
+   "id": "bel-air",
+   "name": "Bel-Air",
+   "x": -345,
+   "z": -899,
+   "y": 494.02,
+   "heading": -0.971,
+   "capacity": 10,
+   "source": "square:Place Bel-Air",
+   "street": "Place Bel-Air",
+   "spawn": {
+    "x": -343.1,
+    "z": -901.8,
+    "heading": -0.971
+   }
+  },
+  {
+   "id": "palud",
+   "name": "Palud",
+   "x": -54,
+   "z": -840,
+   "y": 490.49,
+   "heading": 2.561,
+   "capacity": 10,
+   "source": "square:Place de la Palud",
+   "alsoSources": [
+    "square:Place Pépinet"
+   ],
+   "street": "Place de la Palud",
+   "spawn": {
+    "x": -56.8,
+    "z": -838.1,
+    "heading": -0.581
+   }
+  },
+  {
+   "id": "esplanade-flon",
+   "name": "Les Halles",
+   "x": -506,
+   "z": -809,
+   "y": 479.49,
+   "heading": 1.905,
+   "capacity": 11,
+   "source": "square:Esplanade du Flon",
+   "street": "Voie du Chariot",
+   "spawn": {
+    "x": -507.1,
+    "z": -805.8,
+    "heading": 1.905
+   }
+  },
+  {
+   "id": "ours",
+   "name": "Ours",
+   "x": 493.8,
+   "z": -770.5,
+   "y": 532.44,
+   "heading": 0.121,
+   "capacity": 10,
+   "source": "osm-history:node/11359754345",
+   "street": "Passage Vincent-Perdonnet",
+   "spawn": {
+    "x": 497.1,
+    "z": -770.1,
+    "heading": 0.121
+   }
+  },
+  {
+   "id": "flon",
+   "name": "Flon",
+   "x": -237.6,
+   "z": -696.6,
+   "y": 480.48,
+   "heading": 1.751,
+   "capacity": 12,
+   "source": "osm-history:node/5263764351",
+   "street": "Place de l'Europe",
+   "spawn": {
+    "x": -238.2,
+    "z": -693.3,
+    "heading": 1.751
+   }
+  },
+  {
+   "id": "montbenon",
+   "name": "Montbenon",
+   "x": -611,
+   "z": -669,
+   "y": 488.36,
+   "heading": 0.335,
+   "capacity": 10,
+   "source": "square:Esplanade de Montbenon",
+   "street": "footway",
+   "spawn": {
+    "x": -607.8,
+    "z": -667.9,
+    "heading": -2.807
+   }
+  },
+  {
+   "id": "st-francois",
+   "name": "St-François",
+   "x": -54,
+   "z": -628,
+   "y": 494.69,
+   "heading": -1.926,
+   "capacity": 9,
+   "source": "square:Place Saint-François",
+   "street": "Place Saint-François",
+   "spawn": {
+    "x": -55.2,
+    "z": -631.2,
+    "heading": -1.926
+   }
+  },
+  {
+   "id": "mon-repos",
+   "name": "Mon-Repos",
+   "x": 600,
+   "z": -600,
+   "y": 516.07,
+   "heading": -0.178,
+   "capacity": 11,
+   "source": "park:Parc de Mon-Repos",
+   "street": "footway",
+   "spawn": {
+    "x": 603.3,
+    "z": -600.6,
+    "heading": -0.178
+   }
+  },
+  {
+   "id": "schnegg",
+   "name": "Georgette",
+   "x": 206,
+   "z": -510,
+   "y": 496.7,
+   "heading": -1.381,
+   "capacity": 10,
+   "source": "square:Promenade Lucienne-Schnegg",
+   "street": "footway",
+   "spawn": {
+    "x": 206.6,
+    "z": -513.3,
+    "heading": -1.381
+   }
+  },
+  {
+   "id": "gare",
+   "name": "Gare",
+   "x": -265.9,
+   "z": -350.1,
+   "y": 449.05,
+   "heading": -2.133,
+   "capacity": 8,
+   "source": "osm-history:node/11359754346",
+   "alsoSources": [
+    "osm-history:node/5263764350",
+    "overture:62b5355f-0655-4127-85e6-9dd6dc15c55a"
+   ],
+   "street": "Place de la Gare",
+   "spawn": {
+    "x": -267.7,
+    "z": -352.9,
+    "heading": -2.133
+   }
+  },
+  {
+   "id": "mirabeau",
+   "name": "Mirabeau",
+   "x": 183.6,
+   "z": -304.1,
+   "y": 468,
+   "heading": -1.461,
+   "capacity": 10,
+   "source": "osm-history:way/1275177849",
+   "alsoSources": [
+    "osm-history:node/6640225938"
+   ],
+   "street": "Avenue de la Gare",
+   "spawn": {
+    "x": 184,
+    "z": -307.5,
+    "heading": -1.461
+   }
+  },
+  {
+   "id": "gare-sud",
+   "name": "Gare Sud",
+   "x": -254.2,
+   "z": -179.5,
+   "y": 438.68,
+   "heading": 1.89,
+   "capacity": 9,
+   "source": "osm-history:node/11359754347",
+   "alsoSources": [
+    "osm-history:node/5263764349",
+    "square:Place des Saugettes"
+   ],
+   "street": "Rue du Simplon",
+   "spawn": {
+    "x": -255.2,
+    "z": -176.2,
+    "heading": 1.89
+   }
+  },
+  {
+   "id": "musee-olympique",
+   "name": "Musée Olympique",
+   "x": -27,
+   "z": 770,
+   "y": 374.16,
+   "heading": 1.952,
+   "capacity": 9,
+   "source": "square:Espace Jacques Rogge",
+   "street": "Quai d'Ouchy",
+   "spawn": {
+    "x": -28.3,
+    "z": 773.2,
+    "heading": 1.952
+   }
+  },
+  {
+   "id": "navigation",
+   "name": "Navigation",
+   "x": -354,
+   "z": 788,
+   "y": 373.87,
+   "heading": -0.276,
+   "capacity": 10,
+   "source": "square:Place de la Navigation",
+   "street": "footway",
+   "spawn": {
+    "x": -350.7,
+    "z": 787.1,
+    "heading": -0.276
+   }
+  },
+  {
+   "id": "ouchy",
+   "name": "Ouchy",
+   "x": -603.4,
+   "z": 806.7,
+   "y": 374.92,
+   "heading": -0.951,
+   "capacity": 12,
+   "source": "osm-history:node/431046975",
+   "street": "Avenue d'Ouchy",
+   "spawn": {
+    "x": -601.4,
+    "z": 803.9,
+    "heading": 2.191
+   }
+  }
+ ]
+}
