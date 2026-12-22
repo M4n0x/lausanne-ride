@@ -208,8 +208,8 @@ Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ obj
   `?robot=<seed>`, `?q=low`, `?debug`, `?orbit`.
 - Screenshots: `node tools/shot.mjs --url "<url>" --out reports/<you>/x.png` or
   `--views views.json --outdir reports/<you>/` (views: `{name, cam:[...]}` or `{name, teleport:[x,z,h], wait}`).
-  Prints JSON with timings, errors, draw calls, triangles. Headless WebGL is SwiftShader (software):
-  correct pixels, slow frames — don't judge FPS from it.
+  Prints JSON with timings, errors, draw calls, triangles. Headless Chromium uses the real GPU
+  (ANGLE Metal, Apple M5 Pro) by default — fast; `--swiftshader` forces software GL.
 - Page hooks: `window.__game` → `{ ready, state, timings, errors, ctx, setCamera(...), teleport(...),
   skipIntro(), renderOnce() }`.
 - Tests: `npm test` (node:test, `test/**/*.test.js`). Keep tests fast (< 10 s each file).

@@ -6,7 +6,7 @@
 //      views.json: [{ "name": "cathedral", "cam": [x,y,z,tx,ty,tz] }, { "name": "ride", "teleport": [x,z,heading], "wait": 3000 }]
 //
 // Options: --size 1280x720  --wait 1500 (ms after ready, per view)  --timeout 180000  --eval "js run before shots"
-//          --gpu (try hardware GL instead of SwiftShader)  --keep-open N (ms)  --quiet
+//          --swiftshader (software GL instead of the GPU)  --keep-open N (ms)
 // Prints a JSON summary: { ready, timings, errors, console, shots }.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -29,7 +29,7 @@ const outdir = opt('outdir', null);
 const out = opt('out', null);
 const viewsArg = opt('views', null);
 const evalJs = opt('eval', null);
-const gpu = !!opt('gpu', false);
+const gpu = !opt('swiftshader', false); // hardware GL (ANGLE Metal) by default; --swiftshader for software
 
 const launchArgs = gpu
   ? ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=metal', '--enable-webgl']
