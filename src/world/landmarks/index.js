@@ -6,6 +6,7 @@ const RANGE_MAX = 800; // m, when looking from high up
 const LABEL_PX = 30; // on-screen label height
 const TEX_H = 64;
 const OCCLUDE_BELOW = 60; // m above ground; higher up, tags show through everything
+const SAFE = 12; // px, screen margin for tags (hud agent)
 const CHECK_EVERY = 0.05; // s per occlusion check (2 raycasts each: 40 per second)
 
 function drawLabel(THREE, name, found) {
@@ -74,19 +75,24 @@ export default {
     const order = [...labels];
     let budget = 0;
 
-    // Is a building between the camera and the tag? The raycast is horizontal, so the sight line is
-    // tested in two pieces, each at its own height, stopping short of the landmark's own walls.
+    // Is a building (or the hill) between the camera and the tag? [hud agent] Samples the 3D sight
+    // line every ~4 m against building footprints at that height (collision.insideSolid with the
+    // vertical band around the line) and the terrain, stopping short of the landmark's own walls.
     const blocked = (cam, l) => {
       const [x, y, z] = l.anchor;
       const dx = x - cam.x, dz = z - cam.z;
       const dist = Math.hypot(dx, dz);
       const end = dist - l.clear;
-      if (end <= 1) return false;
-      return [[0, 0.35], [0.35, 1]].some(([a, b]) => {
-        const from = (a * end) / dist, to = (b * end) / dist;
-        const yLine = cam.y + (y - cam.y) * ((from + to) / 2);
-        return !!ctx.collision.raycast(cam.x + dx * from, cam.z + dz * from, dx, dz, (b - a) * end, yLine - 1);
-      });
+      if (end <= 3) return false;
+      const n = Math.min(120, Math.ceil(end / 4));
+      for (let i = 1; i <= n; i++) {
+        const t = (3 + ((end - 3) * i) / n) / dist;
+        const px = cam.x + dx * t, pz = cam.z + dz * t, py = cam.y + (y - cam.y) * t;
+        if (ctx.heightfield.getHeight(px, pz) > py + 0.5) return true;
+        const hit = ctx.collision.insideSolid(px, pz, py - 1);
+        if (hit && (hit.kind === 'building' || hit.kind === 'wall')) return true;
+      }
+      return false;
     };
 
     return {
@@ -108,7 +114,7 @@ export default {
         for (const e of labels) e.dist = Math.hypot(e.l.anchor[0] - cam.x, e.l.anchor[2] - cam.z);
         order.sort((a, b) => a.dist - b.dist);
 
-        const occlude = ctx.state === 'ride' && agl < OCCLUDE_BELOW;
+        const occlude = (ctx.state === 'ride' || ctx.state === 'debug') && agl < OCCLUDE_BELOW; // [hud agent] street-level free cams too
         budget = Math.min(CHECK_EVERY * 2, budget + dt);
         if (occlude && budget >= CHECK_EVERY) {
           budget -= CHECK_EVERY;
@@ -137,17 +143,30 @@ export default {
           const { width, height } = sprite.material.map.image;
           const pw = (LABEL_PX * width) / height;
           sprite.scale.set(pw * unit, LABEL_PX * unit, 1);
-          sprite.material.opacity = 0.92 * alpha;
+          sprite.material.opacity = alpha; // [hud agent] opaque tags (was 0.92): no see-through over façades
           // nearest first: a tag that would cover a closer one moves up a row, or is dropped
           v.copy(sprite.position).project(camera);
           if (v.z > 1) { sprite.visible = false; continue; }
           const sx = (v.x * 0.5 + 0.5) * w, sy = (0.5 - v.y * 0.5) * h;
-          const hits = (py) => shown.some((r) => Math.abs(r.x - sx) < (r.w + pw) / 2 && Math.abs(r.y - py) < LABEL_PX);
-          let row = 0;
-          while (row < 3 && hits(sy - row * LABEL_PX)) row++;
-          if (row === 3) { sprite.visible = false; continue; }
-          sprite.center.y = -row;
-          shown.push({ x: sx, y: sy - row * LABEL_PX, w: pw });
+          // [hud agent] anchor itself off screen (e.g. looking up at the building from its foot): no tag
+          if (sx < 0 || sx > w || sy < 0 || sy > h) { sprite.visible = false; continue; }
+          // [hud agent] place the tag: rows upward from its anchor, clamped into the screen's safe
+          // area; drop it if the final rect still covers a nearer tag or a HUD card (ctx.hud.safeRects()).
+          const hudRects = ctx.hud?.safeRects?.() ?? [];
+          const overlaps = (r, list) => list.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0);
+          const shiftX = Math.max(0, SAFE - (sx - pw / 2)) - Math.max(0, sx + pw / 2 - (w - SAFE));
+          let placed = null;
+          for (let row = 0; row < 3 && !placed; row++) {
+            const top = sy - (row + 1) * LABEL_PX;
+            const shiftY = Math.max(0, SAFE - top);
+            const r = { x0: sx + shiftX - pw / 2, y0: top + shiftY, x1: sx + shiftX + pw / 2, y1: top + shiftY + LABEL_PX, row, shiftY };
+            if (r.y1 > h - SAFE) break;
+            if (!overlaps(r, shown) && !overlaps(r, hudRects)) placed = r;
+            else if (shiftY > 0) break; // already pinned to the top edge: moving up can't help
+          }
+          if (!placed) { sprite.visible = false; continue; }
+          sprite.center.set(0.5 - shiftX / pw, -placed.row + placed.shiftY / LABEL_PX);
+          shown.push({ x0: placed.x0 - 4, y0: placed.y0 - 2, x1: placed.x1 + 4, y1: placed.y1 + 2 });
         }
       },
       dispose() {

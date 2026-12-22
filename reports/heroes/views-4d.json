@@ -1,0 +1,7 @@
+[
+ {"name":"4d-bottom","cam":[-12,499.5,-868,0,503,-890]},
+ {"name":"4d-middle","cam":[-6,511,-905,8,507,-898]},
+ {"name":"4d-top","cam":[30,532,-945,38,518,-928]},
+ {"name":"4d-top-terrace","cam":[62,528,-940,42,521,-932]},
+ {"name":"4d-ceiling-check","eval":"(()=>{const c=window.__game.ctx.cameraCeilings;window.__ceil=c&&c.map(f=>f(5.3,-896.8));console.log('CEIL',JSON.stringify(window.__ceil));})()","cam":[-6,511,-905,8,507,-898]}
+]

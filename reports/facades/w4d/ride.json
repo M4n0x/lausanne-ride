@@ -1,0 +1,74 @@
+{
+ "ready": true,
+ "loadMs": 964,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "sky": 18,
+   "trees": 45,
+   "landmarks": 53,
+   "docks": 61,
+   "props": 98,
+   "horizon": 102,
+   "heroes": 194,
+   "audio": 194,
+   "buildings": 296,
+   "water": 372,
+   "terrain": 459,
+   "roads": 524
+  },
+  "colliders": {
+   "trees": 32,
+   "roads": 49,
+   "docks": 57,
+   "heroes": 63,
+   "props": 126,
+   "buildings": 178
+  },
+  "ready": 624,
+  "warmup": 43
+ },
+ "errors": [],
+ "frames": 635,
+ "loaded": {
+  "requests": 33,
+  "bytes": 19542021,
+  "failed": 0
+ },
+ "render": {
+  "calls": 72,
+  "triangles": 831795,
+  "geometries": 62,
+  "textures": 156
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/facades/w4d/start-ride-10s.png",
+   "calls": 74,
+   "triangles": 837175,
+   "state": "ride",
+   "player": {
+    "x": -448.6,
+    "y": 373.6,
+    "z": 826.9,
+    "speed": 7.19
+   }
+  },
+  {
+   "file": "reports/facades/w4d/start-ride-10s-b.png",
+   "calls": 72,
+   "triangles": 831795,
+   "state": "ride",
+   "player": {
+    "x": -450.7,
+    "y": 373.6,
+    "z": 827.8,
+    "speed": 7.25
+   }
+  }
+ ]
+}

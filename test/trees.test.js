@@ -17,7 +17,7 @@ test('data: enough trees, compact, on the ground, out of the lake', () => {
   for (const t of trees) {
     assert.ok(Math.abs(t.x) <= 1250 && Math.abs(t.z) <= 1500);
     assert.ok(!hf.isLake(t.x, t.z), `in lake ${t.x},${t.z}`);
-    assert.ok(t.type >= 0 && t.type <= 3 && t.height >= 2);
+    assert.ok(t.type >= 0 && t.type <= 5 && t.height >= 2);
   }
 });
 

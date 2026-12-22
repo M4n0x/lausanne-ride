@@ -53,7 +53,7 @@ export function buildStreetIndex(roads, { cell = 32 } = {}) {
     }
   }
   if (!nSeg) {
-    return { size: 0, names, nearest: () => null, candidates: () => [] };
+    return { size: 0, names, nearest: () => null, candidates: () => [], nearestArea: () => null };
   }
   const cols = Math.max(1, Math.ceil((xMax - xMin) / cell) + 1);
   const rows = Math.max(1, Math.ceil((zMax - zMin) / cell) + 1);
@@ -117,12 +117,86 @@ export function buildStreetIndex(roads, { cell = 32 } = {}) {
     return out;
   }
 
+  /** Nearest named square/area (polygon edge distance, 0 inside) within maxDist. */
+  function nearestArea(x, z, maxDist = 40) {
+    let best = null;
+    for (const a of areas) {
+      if (x < a.ax0 - maxDist || x > a.ax1 + maxDist || z < a.az0 - maxDist || z > a.az1 + maxDist) continue;
+      const d = pointInRing(a.pts, x, z) ? 0 : ringDistance(a.pts, x, z);
+      if (d <= maxDist && (!best || d < best.dist)) best = { name: a.w.name, label: a.w.name, kind: 'area', dist: d };
+    }
+    return best;
+  }
+
   return {
     size: nSeg,
     names,
     candidates,
+    nearestArea,
     nearest(x, z, o) { return candidates(x, z, o)[0] ?? null; },
   };
+}
+
+function ringDistance(p, x, z) {
+  let best = Infinity;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az;
+    const L = dx * dx + dz * dz;
+    let t = L > 0 ? ((x - ax) * dx + (z - az) * dz) / L : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+  }
+  return best;
+}
+
+/**
+ * Name for a spot that isn't on a named street: nearest named square (roads.json areas), else the
+ * nearest landmark or dock, within `radius` metres.
+ * → { name, label ('Place X' | 'Near X'), kind: 'area'|'landmark'|'dock', dist } | null
+ */
+export function placeFallback(x, z, { index, landmarks = [], docks = [], radius = 40 } = {}) {
+  const area = index?.nearestArea?.(x, z, radius);
+  if (area) return area;
+  let best = null;
+  for (const [list, kind] of [[landmarks, 'landmark'], [docks, 'dock']]) {
+    for (const p of list || []) {
+      if (!p || !p.name || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d <= radius && (!best || d < best.dist)) best = { name: p.name, label: `Near ${p.name}`, kind, dist: d };
+    }
+  }
+  return best;
+}
+
+// Quarter centres (local x/z, metres; hand-placed from the city map). Last resort for the HUD label.
+export const QUARTERS = [
+  ['Ouchy', -520, 760], ['Vidy', -1100, 560], ['Bellerive', 250, 820], ['Montchoisi', 250, 300],
+  ['Sous-Gare', -260, 120], ['Montriond', -820, 180], ['Gare', -370, -320], ['Georgette', 30, -330],
+  ['Montoie', -1120, -120], ['Flon', -420, -770], ['Montbenon', -580, -650], ['Bel-Air', -360, -900],
+  ['Chauderon', -660, -1010], ['Prélaz', -1100, -780], ['Centre', -60, -700], ['Bourg', 110, -640],
+  ['Cité', 90, -1010], ['Riponne', -60, -1110], ['Pontaise', -330, -1360], ['Bellevaux', 150, -1380],
+  ['Mon-Repos', 640, -560], ['Béthusy', 850, -950], ['Chailly', 1100, -500], ['Rovéréaz', 1050, -1300],
+  ['Florimont', 700, 100], ['Valency', -1050, -1250],
+];
+
+/** Nearest quarter name — always answers (the playable area is all city). */
+export function quarterAt(x, z) {
+  let best = QUARTERS[0][0], bd = Infinity;
+  for (const [name, qx, qz] of QUARTERS) {
+    const d = (qx - x) ** 2 + (qz - z) ** 2;
+    if (d < bd) { bd = d; best = name; }
+  }
+  return best;
+}
+
+/** Full HUD label chain: named way ≤ wayRadius (via tracker) → square / near landmark / near dock ≤ placeRadius → quarter. */
+export function placeLabel(x, z, y, { tracker, index, landmarks, docks, placeRadius = 150 } = {}) {
+  const way = tracker ? tracker.update(x, z, y) : null;
+  if (way) return { text: way, kind: 'way' };
+  const p = placeFallback(x, z, { index, landmarks, docks, radius: placeRadius });
+  if (p) return { text: p.label, kind: p.kind };
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return { text: '', kind: 'none' };
+  return { text: quarterAt(x, z), kind: 'quarter' };
 }
 
 function pointInRing(p, x, z) {

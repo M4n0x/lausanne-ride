@@ -5,7 +5,8 @@ swissALTI3D is a 2 m bare-earth DTM. Where a street runs along a retaining wall 
 the 2 m cells straddle the wall, so the street gets steps (0.6-1.5 m) and short 30 %+ ramps that don't
 exist. This step rewrites public/data/terrain/height.bin along every rideable way of roads.json:
 robust slope-limited longitudinal profiles, junction-consistent, flat cross-sections blended back to
-the DTM, a 2-D slope limit over the corridors, gentle smoothing of pedestrian areas. Lake cells,
+the DTM, a 2-D slope limit over the corridors, plane-fitted pedestrian areas, then a surface polish
+(surface_polish.py: stair ramps, the cathedral terrace, smoothing of the free cells, despike). Lake cells,
 terrain under decks, building interiors and points baked by other layers are left alone; next to walls
 the street is raised rather than lowered. Method and constants: pipeline/terrain/README.md.
 
@@ -19,6 +20,9 @@ import numpy as np
 from scipy import ndimage
 import shapely
 from shapely.geometry import LineString, Polygon
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import surface_polish as polish  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public', 'data', 'terrain')
@@ -51,6 +55,34 @@ BRIDGE_FLAT = 4.0   # m of street kept flush with a deck end
 PIN_R0, PIN_R1 = 3.0, 7.0  # baked points (docks, spawns, landmarks): original ground within R0, blend to R1
 LIP_MAX = 1.0       # max change of the 2-D slope-limit pass
 EDGE_BREAK = 2.5    # 2-D pass: neighbours (2 m apart) differing by more than this are a wall, not smoothed
+AREA_RES = 0.35     # pedestrian areas: smoothed residual from the fitted surface bounded to this
+AREA_DEV = 3.0      # …and cells further than this from it are another level, left alone
+SMOOTH_ITERS = 12   # free cells between corridors / footprints: neighbour-average iterations
+SMOOTH_REACH = 4    # cells: smoothing domain = touched cells dilated by this
+SMOOTH_BRK = 4.0    # neighbours further apart than this are another level (not averaged)
+SMOOTH_MAX = 3.0    # smoothing moves a cell at most this far
+SPIKE_TAU = 0.35    # single cells / 1-2 cell ridges standing out by more than this are flattened
+TERRACE_LEVEL_BAND = 0.6
+RAMP_CORE = 2.5     # ramps (stairs): flat cross-section this far from the chain…
+RAMP_BLEND = 3.0    # …blended to the surroundings over this
+RAMP_SIGMA = 2.5    # longitudinal smoothing of the monotone profile (m)
+TERRACE_REACH = 10.0  # terrace platform: cells within this of the retaining wall line
+# Escaliers du Marché: the stair chain from Rue Pépinet / la Palud up to Place de la Cathédrale, and
+# the covered wooden flight joining it from the terrace above the market
+RAMPS = [
+    ('escaliers-du-marche', [23395578, 1494277832, 1494277834, 1494277833, 5119059, 302056840, 5119057,
+                             302056842, 302056843, 23395583, 1493604434, 1493604429], 'escaliers-du-marche'),
+    ('escaliers-du-marche-covered', [302056845], None),
+]
+# Terrasse de la Cathédrale: OSM retaining wall 1493604424 (west and south edge), closed round the
+# east side of the esplanade
+TERRACES = [
+    ('terrasse-cathedrale',
+     [(54.0, -933.0), (46.0, -930.0), (46.0, -932.0), (43.0, -930.0), (40.0, -928.0), (39.0, -927.0),
+      (39.0, -926.0), (44.0, -902.0), (45.0, -891.0), (46.0, -890.0), (47.0, -890.0), (49.0, -889.0),
+      (50.0, -889.0), (62.0, -891.0)],
+     [(72.0, -893.0), (72.0, -935.0)]),
+]
 MIX_TOL = 0.6       # overlapping ways: only targets within this of the dominant one are averaged
 
 
@@ -361,14 +393,21 @@ def main():
                     pg = pg.buffer(0)
                 area_geoms.append(pg)
     area_m = rasterize(grid, area_geoms)
-    S = ndimage.gaussian_filter(ndimage.median_filter(H0, size=5, mode='nearest'), 1.0, mode='nearest')
-    S = np.clip(S, H0 - 1.0, H0 + 1.0)
-    dist_out = ndimage.distance_transform_edt(~area_m) * grid.res  # 0 inside
+    # each area: robust plane (quadratic if the plane leaves > 0.5 m RMS) + a smooth residual bounded
+    # to +-AREA_RES; cells more than AREA_DEV off the fit (another level inside the polygon) keep the DTM
+    A_T, A_M, a_stats = polish.fit_areas(grid, H0, area_geoms, frozen, res_max=AREA_RES, dev_max=AREA_DEV)
+    dist_out, (nj, ni) = ndimage.distance_transform_edt(~A_M, return_indices=True)
+    dist_out = dist_out * grid.res
+    A_ext = A_T[nj, ni]                    # fitted surface carried outwards for the blend
+    A_ext = np.clip(A_ext, H0 - AREA_DEV, H0 + AREA_DEV)
     wa = np.clip(1 - dist_out / BLEND, 0, 1)
     wa = wa * wa * (3 - 2 * wa)
     wa[frozen] = 0
-    base = H0 + wa * (S - H0)
-    print(f'areas: {len(area_geoms)} polygons, {area_m.sum()} cells ({time.time() - t0:.1f}s)')
+    base = H0 + wa * (A_ext - H0)
+    area_m = A_M
+    print(f'areas: {len(area_geoms)} polygons, {A_M.sum()} cells fitted, '
+          f'{sum(1 for a in a_stats if a[2] == 2)} quadratic, '
+          f'{sum(a[4] for a in a_stats)} off-level cells ({time.time() - t0:.1f}s)')
     gb = Grid(meta, base)
 
     # --- 2. per-way profiles
@@ -608,34 +647,152 @@ def main():
     nrep = repair(grid, Hn, base, ways, fixable, low_ok, passes=REPAIR_PASSES)
     print(f'repair: {nrep} vertex updates ({time.time() - t0:.1f}s)')
 
+    # --- 7. surface polish (Wave 4c): ramps, terrace, smoothing of the free cells, despike
+    riding2 = riding.reshape(rows, cols)
+    landmarks = []
+    with open(os.path.join(ROOT, 'public', 'data', 'landmarks', 'landmarks.json')) as f:
+        landmarks = json.load(f)['landmarks']
+    anchors = np.zeros((rows, cols), bool)
+    ramp_band = np.zeros((rows, cols), bool)
+    ramp_lm = set()
+    for name, chain, lm_id in RAMPS:
+        pts = polish.chain_ways(roads['ways'], chain)
+        if len(pts) < 2:
+            continue
+        R = RAMP_CORE + RAMP_BLEND
+        sl, dist, S, L = polish.project_polyline(grid, pts, R)
+        ss, x, z, _ = densify(pts, 1.0)
+        tx = np.gradient(x); tz = np.gradient(z); tl = np.hypot(tx, tz) + 1e-9
+        nx, nz = -tz / tl, tx / tl
+        u = np.linspace(-1.5, 1.5, 7)
+        raw = np.median(grid.height(x[:, None] + u * nx[:, None], z[:, None] + u * nz[:, None]), axis=1)
+        fix = None
+        # a junction with an earlier ramp: start from the height already there
+        for k in (0, -1):
+            jj, ii = grid.nearest(x[k], z[k])
+            if anchors[jj, ii]:
+                fix = (ss[k], float(grid.height(x[k], z[k], Hn)))
+        lm = next((l for l in landmarks if l['id'] == lm_id), None)
+        if lm is not None:
+            d = np.hypot(x - lm['x'], z - lm['z'])
+            k = int(np.argmin(d))
+            if d[k] <= RAMP_CORE:
+                fix = (ss[k], lm['y']); ramp_lm.add(lm_id)
+        P = polish.ramp_profile(ss, raw, sigma=RAMP_SIGMA, fix=fix)
+        tgt = np.interp(S, ss, P)
+        w = np.clip(1 - (dist - RAMP_CORE) / RAMP_BLEND, 0, 1)
+        w = w * w * (3 - 2 * w)
+        ok = ~frozen[sl] & ~lake_m[sl]
+        w = np.where(ok, w, 0.0)
+        Hn[sl] = Hn[sl] + w * (tgt - Hn[sl])
+        anchors[sl] |= ok & (dist <= RAMP_CORE)
+        ramp_band[sl] |= ok & (w > 0)
+        g = np.abs(np.diff(P)) / np.diff(ss)
+        print(f'ramp {name}: {L:.0f} m, {P[0]:.2f} -> {P[-1]:.2f}, max grade {g.max():.2f}')
+    # terraces: a platform at its real (upper) level up to the retaining wall line
+    for name, wall, close in TERRACES:
+        poly = Polygon(list(wall) + list(close))
+        if not poly.is_valid:
+            poly = poly.buffer(0)
+        sl, inn = rasterize_window(grid, poly)
+        sl2, dwall, _, _ = polish.project_polyline(grid, np.asarray(wall, float), TERRACE_REACH)
+        tmp = np.zeros((rows, cols), bool); tmp[sl] = inn
+        near = np.zeros((rows, cols), bool); near[sl2] = dwall <= TERRACE_REACH
+        cand = tmp & near & ~frozen & ~lake_m & ~anchors
+        if not cand.any():
+            continue
+        hv = H0[cand]
+        top = np.percentile(hv, 90)
+        lvl = float(np.median(hv[hv >= top - TERRACE_LEVEL_BAND]))
+        up = cand & (Hn < lvl - 0.1)
+        Hn = np.where(up, lvl, Hn)
+        anchors |= cand & (np.abs(Hn - lvl) <= TERRACE_LEVEL_BAND)
+        print(f'terrace {name}: level {lvl:.2f}, {int(up.sum())} cells raised (max {float((lvl - H0[up]).max()) if up.any() else 0:.1f} m)')
+    core = (Wmax >= 0.999) | riding2
+    touched = np.abs(Hn - H0) > 0.05
+    reach = ndimage.binary_dilation(touched, iterations=SMOOTH_REACH)
+    # the first ring of vertices inside a footprint (hidden by the walls) follows the ground outside,
+    # down to the buried wall foot: no mound of under-building DTM in front of the wall
+    # the shoulder ring next to a way's flat core keeps the conditioned blend (riders drift wide)
+    shoulder = ndimage.binary_dilation(core, structure=np.ones((3, 3), bool)) & (Wmax > 0.5)
+    dom = reach & ~frozen & ~lake_m & ~core & ~shoulder & ~anchors & (~bld_m | (bld_edge & ~riding2))
+    dom |= ramp_band & ~anchors & ~frozen & ~bld_m
+    src = ~(bld_m & ~bld_edge)
+    Hs = polish.smooth_free(Hn, dom, iters=SMOOTH_ITERS, brk=SMOOTH_BRK, src=src)
+    Hs = np.clip(Hs, Hn - SMOOTH_MAX, Hn + SMOOTH_MAX)
+    print(f'smooth: {int(dom.sum())} free cells, mean |change| {float(np.abs(Hs - Hn)[dom].mean()):.2f} m')
+    Hn = Hs
+    editable = reach & ~frozen & ~lake_m & ~riding2 & ~anchors & ~bld_m
+    Hn, nsp = polish.despike(Hn, editable, tau=SPIKE_TAU)
+    print(f'despike: {nsp} cells ({time.time() - t0:.1f}s)')
+    Hn = np.maximum(Hn, low_ok)
+    Hn = np.where(bld_edge & ~riding2, np.minimum(Hn, H0 + 1.0), Hn)
+    Hn = np.where(~lake_m, np.maximum(Hn, lake + LAKE_PAD + 0.01), Hn)
+    Hn[frozen] = H0[frozen]
+
     # --- pins: points other layers baked from the original heightfield keep it (docks y, dock spawn +
     # the 20 m start line, landmark y); original within PIN_R0, smooth blend out to PIN_R1
-    pins = []
+    # --- 8. quay promenades (Wave 4d): the land side of every quay wall (pipeline/water/build_quays.py)
+    # is level up to the wall; build_quays.py re-reads this heightfield for the coping height
+    qf = os.path.join(ROOT, 'public', 'data', 'water', 'quays.bin.gz')
+    wmf = os.path.join(ROOT, 'public', 'data', 'water', 'meta.json')
+    quay_m = np.zeros((rows, cols), bool)
+    if os.path.exists(qf) and os.path.exists(wmf):
+        q = np.frombuffer(gzip.decompress(open(qf, 'rb').read()), '<i2').reshape(-1, 5).astype(float)
+        with open(wmf) as f:
+            wm = json.load(f)
+        raw = np.frombuffer(gzip.decompress(open(os.path.join(ROOT, 'public', 'data', 'water', wm['file']), 'rb').read()), np.uint8)
+        sdw = (raw.reshape(wm['rows'], wm['cols']).astype(float) - wm['encoding']['offset']) / wm['encoding']['scale']
+        if sdw.shape == (rows, cols):
+            keep_out = bld_m | deck_m | anchors
+            Hq_, quay_m = polish.quay_promenade(grid, Hn, q[:, :4] * 0.05, sdw, keep_out, lake, soft=core)
+            print(f'quays: {len(q)} wall segments, {int(quay_m.sum())} promenade cells, '
+                  f'mean |change| {float(np.abs(Hq_ - Hn)[quay_m].mean()) if quay_m.any() else 0:.2f} m, '
+                  f'{int((quay_m & lake_m).sum())} low shore cells raised')
+            Hn = Hq_
+
+    def pin_field(pins):
+        pw = np.zeros((rows, cols))
+        for px, pz in pins:
+            j0, j1, i0, i1 = grid.window(px - PIN_R1, pz - PIN_R1, px + PIN_R1, pz + PIN_R1)
+            if j1 < j0 or i1 < i0:
+                continue
+            xs = grid.x0 + grid.res * np.arange(i0, i1 + 1)
+            zs = grid.z0 + grid.res * np.arange(j0, j1 + 1)
+            X, Z = np.meshgrid(xs, zs)
+            r = np.hypot(X - px, Z - pz)
+            w = np.clip((PIN_R1 - r) / (PIN_R1 - PIN_R0), 0, 1)
+            w = w * w * (3 - 2 * w)
+            sl = (slice(j0, j1 + 1), slice(i0, i1 + 1))
+            pw[sl] = np.maximum(pw[sl], w)
+        return pw
     with open(os.path.join(ROOT, 'public', 'data', 'docks', 'docks.json')) as f:
-        for d in json.load(f)['docks']:
-            pins.append((d['x'], d['z']))
-            sp = d.get('spawn')
-            if sp:
-                pins.append((sp['x'], sp['z']))
-                for t in (10.0, 20.0):
-                    pins.append((sp['x'] + np.sin(sp['heading']) * t, sp['z'] - np.cos(sp['heading']) * t))
-    with open(os.path.join(ROOT, 'public', 'data', 'landmarks', 'landmarks.json')) as f:
-        for l in json.load(f)['landmarks']:
-            pins.append((l['x'], l['z']))
-    pin_w = np.zeros((rows, cols))
-    for px, pz in pins:
-        j0, j1, i0, i1 = grid.window(px - PIN_R1, pz - PIN_R1, px + PIN_R1, pz + PIN_R1)
-        if j1 < j0 or i1 < i0:
+        docks = json.load(f)['docks']
+    # dock racks sit at the baked dock y: keep the original ground under them
+    pins = [(d['x'], d['z']) for d in docks]
+    # landmarks: a point height only; pinned to the original only if the surface moved > 0.6 m there,
+    # otherwise the triangle under it is nudged (exact_points below)
+    gtmp = Grid(meta, Hn)
+    pins += [(l['x'], l['z']) for l in landmarks
+             if l['id'] not in ramp_lm and abs(float(gtmp.height(l['x'], l['z'])) - l['y']) > 0.6]
+    Hn = Hn + pin_field(pins) * (H0 - Hn)
+    # spawn + start line: only where the conditioned ground would start the rider uphill
+    gtmp = Grid(meta, Hn)
+    sp_pins = []
+    for d in docks:
+        sp_ = d.get('spawn')
+        if not sp_:
             continue
-        xs = grid.x0 + grid.res * np.arange(i0, i1 + 1)
-        zs = grid.z0 + grid.res * np.arange(j0, j1 + 1)
-        X, Z = np.meshgrid(xs, zs)
-        r = np.hypot(X - px, Z - pz)
-        w = np.clip((PIN_R1 - r) / (PIN_R1 - PIN_R0), 0, 1)
-        w = w * w * (3 - 2 * w)
-        sl = (slice(j0, j1 + 1), slice(i0, i1 + 1))
-        pin_w[sl] = np.maximum(pin_w[sl], w)
-    Hn = Hn + pin_w * (H0 - Hn)
+        dx, dz = np.sin(sp_['heading']), -np.cos(sp_['heading'])
+        rise = float(gtmp.height(sp_['x'] + dx * 20, sp_['z'] + dz * 20) - gtmp.height(sp_['x'], sp_['z']))
+        if rise > 0.2:
+            sp_pins += [(sp_['x'], sp_['z'])] + [(sp_['x'] + dx * t, sp_['z'] + dz * t) for t in (10.0, 20.0)]
+    if sp_pins:
+        Hn = Hn + pin_field(sp_pins) * (H0 - Hn)
+    print(f'pins: {len(pins)} dock/landmark, {len(sp_pins) // 3} uphill spawns pinned')
+    bad = polish.exact_points(grid, Hn, [(l['x'], l['z'], l['y']) for l in landmarks])
+    if bad:
+        print('WARNING: landmark heights off by more than 0.6 m:', bad)
 
     # --- write
     q = np.clip(np.round((Hn - meta['offset']) / meta['scale']), 0, 65535).astype('<u2')
@@ -699,7 +856,8 @@ def main():
         import pickle
         with open('/tmp/cc_debug.pkl', 'wb') as f:
             pickle.dump(dict(ways=ways, H0=H0, Hq=Hq, base=base, frozen=frozen, near_wall=near_wall,
-                             deck=deck_m, bld=bld_m, lake=lake_m, Wmax=Wmax, T=T, meta=meta), f)
+                             deck=deck_m, bld=bld_m, lake=lake_m, Wmax=Wmax, T=T, meta=meta,
+                             dom=dom, editable=editable, core=core, area=area_m, anchors=anchors, riding=riding2), f)
     os.makedirs(REPORT, exist_ok=True)
     with open(os.path.join(REPORT, 'condition.json'), 'w') as f:
         json.dump(rep, f, indent=1)

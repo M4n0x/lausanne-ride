@@ -1,0 +1,4 @@
+[
+ {"name":"fly-t20","eval":"(()=>{const f=window.__game.ctx.flyover; f.hold=true; f.seek(20);})()","wait":2500},
+ {"name":"fly-t24","eval":"(()=>{const f=window.__game.ctx.flyover; f.hold=true; f.seek(24);})()","wait":2500}
+]

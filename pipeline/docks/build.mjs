@@ -60,11 +60,15 @@ const SQUARES = [
 // Start dock: by the lake at Ouchy — first frame = quay, lake and Alps; then the ride goes up ("Ça monte").
 const SPAWN_ID = 'navigation';
 const START = {
-  headingMin: (150 * Math.PI) / 180, headingMax: (200 * Math.PI) / 180, headingIdeal: (170 * Math.PI) / 180,
-  clearAhead: 25,   // m of rideable ground ahead
-  waterMargin: 8,   // … ending at least this far before the water
+  // run along the quay promenade (east or west), lake on one side — never straight at the water
+  headingRanges: [[60, 120], [240, 300]].map(([a, b]) => [(a * Math.PI) / 180, (b * Math.PI) / 180]),
+  clearAhead: 25,   // m of rideable ground ahead (all docks)
+  startAhead: 60,   // m for the start dock
+  waterSide: 8,     // no water within this many m of the start line (incl. beyond its end)
   camBack: 7.5,     // chase camera distance (camera-rig: 4.4 m at rest, ≤ ~7 m at speed) + margin
   camUp: 3,
+  rackClear: 2.6,   // (2.5 m + rounding) spawn ≥ this far from the rack (posts + parked bikes) and the kiosk
+  camRackClear: 1.2,
 };
 const MIN_SPACING = 110; // m between docks
 const CORE = { xMin: -1250, xMax: 1250, zMin: -1500, zMax: 1500 };
@@ -297,34 +301,51 @@ function waterAhead(x, z, h, max = 60) {
 function findSpawn(dock, isStart) {
   const L = dockLayout(dock);
   const circles = dockCircles(dock, isStart);
+  const rack = L.footprint(0, 0.25); // posts row, parked bikes, kiosk
+  const rackDist = (x, z) => { let m = Infinity; for (const [px, pz] of rack) m = Math.min(m, Math.hypot(px - x, pz - z)); return m; };
   const headings = [];
-  if (isStart) for (let hd = START.headingMin; hd <= START.headingMax + 1e-6; hd += Math.PI / 72) headings.push([hd, Math.abs(hd - START.headingIdeal)]);
-  else for (const base of [dock.heading, dock.heading + Math.PI]) for (const o of [0, 10, -10, 20, -20, 30, -30]) headings.push([base + (o * Math.PI) / 180, Math.abs(o) * Math.PI / 180]);
-  const minWater = isStart ? START.clearAhead + START.waterMargin : 30;
+  if (isStart) {
+    for (const [a, b] of START.headingRanges) for (let hd = a; hd <= b + 1e-6; hd += Math.PI / 72) headings.push([hd, 0]);
+  } else {
+    for (const base of [dock.heading, dock.heading + Math.PI]) for (const o of [0, 10, -10, 20, -20, 30, -30]) headings.push([base + (o * Math.PI) / 180, (Math.abs(o) * Math.PI) / 180]);
+  }
+  const need = isStart ? START.startAhead : START.clearAhead;
   let best = null;
-  for (let u = -L.half - 3; u <= L.half + 3; u += 0.5) for (const n of [3.4, 2.8, 4, 4.6, 5.2, -1.6, -2.2, -2.8]) {
+  for (let u = -L.half - 5; u <= L.half + 3; u += 0.5) for (const n of [4.4, 5, 5.6, -2.9, -3.5, -4.1, 0]) {
     const [x, z] = L.at(u, n);
     if (L.distance(x, z) > RANGE - 0.8) continue;
+    if (rackDist(x, z) < START.rackClear) continue;
     const y = groundOk(x, z);
     if (y === null || world.collide(x, z, 0.6, y, tmp).hit) continue;
-    if (circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 0.9)) continue;
     if (clearance(x, z).steps < 1) continue;
     for (const [hd, off] of headings) {
       const dx = Math.sin(hd), dz = -Math.cos(hd);
-      const ahead = clearAhead(x, z, hd, y, 40);
-      if (ahead < START.clearAhead) continue;
+      const ahead = clearAhead(x, z, hd, y, need + 15);
+      if (ahead < need) continue;
       const rise = hf.getHeight(x + dx * 20, z + dz * 20) - y; // flat or downhill start
       if (rise > 0.3) continue;
-      if (waterAhead(x, z, hd) < minWater) continue;
+      let side = Infinity; // nearest water beside the line (start dock)
+      if (isStart) {
+        let wet = false;
+        for (let t = 0; t <= need + START.waterSide && !wet; t += 1) for (let o = -START.waterSide; o <= START.waterSide; o += 2) {
+          if (world.groundAt(x + dx * t - dz * o, z + dz * t + dx * o, Infinity, tmp).kind === 'water') { wet = true; break; }
+        }
+        if (wet) continue;
+        for (const t of [10, 25, 40]) for (const sgn of [-1, 1]) for (let o = START.waterSide; o <= 40; o += 2) {
+          if (world.groundAt(x + dx * t - dz * o * sgn, z + dz * t + dx * o * sgn, Infinity, tmp).kind === 'water') { side = Math.min(side, o); break; }
+        }
+        if (side > 40) continue; // the lake must be in the frame
+      } else if (waterAhead(x, z, hd) < 30) continue;
       if (circles.some((c) => segCircleHit(x, z, x + dx * 30, z + dz * 30, c, 0.7))) continue;
       const bx = x - dx * START.camBack, bz = z - dz * START.camBack;
       if (world.raycast(x, z, -dx, -dz, START.camBack + 0.5, y)) continue;
-      if (circles.some((c) => segCircleHit(x, z, bx, bz, c, 0.5))) continue;
+      if (circles.some((c) => segCircleHit(x, z, bx, bz, c, START.camRackClear))) continue;
+      if (rackDist(bx, bz) < START.camRackClear + 0.5) continue;
       if (world.insideSolid(bx, bz) || hf.getHeight(bx, bz) > y + START.camUp - 1) continue;
       const score = isStart
-        ? off * 8 + Math.abs(n) * 0.3 + Math.max(0, 40 - ahead) * 0.2 - Math.min(waterAhead(x, z, hd), 60) * 0.05
-        : off * 4 + Math.abs(n - 3.4) * 0.4 + Math.abs(u) * 0.1 + Math.max(0, 40 - ahead) * 0.2 + Math.max(0, rise) * 4 + rise * 0.5;
-      if (!best || score < best.score) best = { x, z, heading: hd, clear: ahead, rise, score };
+        ? side * 0.6 + Math.abs(n) * 0.3 + Math.max(0, need + 15 - ahead) * 0.2
+        : off * 4 + Math.abs(Math.abs(n) - 4.4) * 0.4 + Math.abs(u) * 0.1 + Math.max(0, 40 - ahead) * 0.2 + Math.max(0, rise) * 4 + rise * 0.5;
+      if (!best || score < best.score) best = { x, z, heading: hd, clear: ahead, rise, side, score };
     }
   }
   return best;

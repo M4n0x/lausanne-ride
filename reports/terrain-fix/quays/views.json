@@ -1,0 +1,10 @@
+[
+ {"name":"start-chase","teleport":[-402.9,808,4.3284],"eval":"window.__game.ctx.player.cameraRig.setMode('chase')","wait":4000},
+ {"name":"start-ahead-chase","teleport":[-440,820,4.3284],"wait":3500},
+ {"name":"belgique-east-chase","teleport":[-222,779,4.71],"wait":3500},
+ {"name":"belgique-aerial","cam":[-380,392,775,-430,373,825],"wait":2500},
+ {"name":"vieux-port-aerial","cam":[-430,392,880,-478,373,844],"wait":2500},
+ {"name":"quai-ouchy-aerial","cam":[100,392,905,135,373,855],"wait":2500},
+ {"name":"vidy-aerial","cam":[-880,395,790,-930,373,735],"wait":2500},
+ {"name":"quay-edge-low","cam":[-430,376,860,-470,374,800],"wait":2500}
+]

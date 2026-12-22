@@ -1,0 +1,1158 @@
+[
+ {
+  "id": "CITE-01",
+  "rider": "cite",
+  "severity": "blocker",
+  "owner": "bike-physics",
+  "where": "Cathedral terrace, SW edge: x=46, z=-891 (start 60,-900, heading -2.6)",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=60,-900,-2.6",
+  "problem": "Hold W for 8 s: the bike goes over the terrace edge (525.7 → 518 m) and wedges against the retaining wall at (45.9,-891.6). W, S, A and D no longer free it, and R respawns on the same lower ledge (49.5,518.4,-889.7). In the tries after R the bike never got back up. Straight rides on headings 3.5–4.3 from (55..62,-898..-905) also go over the edge. Should be: a solid parapet; R must return to the terrace. (Menu/dock teleport as an escape was not tried.)",
+  "should": null,
+  "screenshot": "reports/poi-qa/cite/shots/c19-terrace-edge.png",
+  "fix": "Add a wall collider along the terrace retaining wall; make \"last safe\" respawn skip samples after a drop or on a spot the bike cannot leave.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: wedged at (45.9, -891.6) y 520.1 after 8 s of W; R respawns at (48.6, -889.7) y 518.9 (same ledge); W, Shift and A+W no longer free it"
+  }
+ },
+ {
+  "id": "FLON-01",
+  "rider": "flon",
+  "severity": "blocker",
+  "owner": "terrain",
+  "where": "-384, -764, -1.11",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-384,-764,-1.11",
+  "problem": "A 5 m crater in the middle of Le Flon, beside Voie du Chariot (HUD: Passage de l'Entrepôt-Fédéral). Ground is 474.7-475.7 m around (-394,-770) against 479.4 m around it, and its edge puts a 2 m dip across the Voie du Chariot centreline. Riding in, the bike ends up walking at +68 %, 0 km/h, and cannot get out forwards (reverse and R not tried). The valley floor should be flat.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/fl-03-centre.png",
+  "fix": "Fill or clamp the DTM cells around (-394,-770) to street level (~479.4).",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: crater 5.0 m deep (474.4 against 479.4 m); riding in, speed falls to ~0.4 m/s; reversing moved the bike back 2.8 m"
+  }
+ },
+ {
+  "id": "GARE-01",
+  "rider": "gare",
+  "severity": "blocker",
+  "owner": "terrain",
+  "where": "x=-64, z=-176, h=-2.93",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-64,-176,-2.93",
+  "problem": "Avenue d'Ouchy is a dead end where it should pass under the railway: a stone-textured terrain wall fills the road. Ridden in both directions: southbound stops at (-70,-151), northbound at (-83,-119) (from spawn=-93,-107,0.69). Should be an open underpass (OSM way 274137051, tunnel=true, layer=-1).",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/s09_ouchy_blocked_from_north.png",
+  "fix": "Carve the DTM along road ways with tunnel=true/layer<0 and put a deck or tunnel lining over them; then check the other tunnel ways.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: southbound stops at (-69.3, -151.3), northbound at (-83.2, -118.8), as reported"
+  }
+ },
+ {
+  "id": "GARE-02",
+  "rider": "gare",
+  "severity": "blocker",
+  "owner": "terrain",
+  "where": "x=-770, z=-485 (aerial)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-742,462,-447,-772,444,-484",
+  "problem": "A pit about 12.6 m deep (ground 434.3 vs plaza 447) with jagged walls sits in the middle of Plateforme 10. The museum block in it (OSM MUDAC, -802,-493) is buried, its roof (446.9) flush with the plaza. You can ride over the edge. Should be a flat plaza with the white mudac / Photo Élysée block standing about 20 m above it (the DTM looks like it caught the construction site).",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/p10_pit.png",
+  "fix": "Flatten the plaza to about 447 m in the DTM and raise or replace the museum building.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: pit 12.9 m deep (434.1 m against a plaza at 447.0 m); screenshot merge/tmp/GARE-02.png"
+  }
+ },
+ {
+  "id": "CITE-02",
+  "rider": "cite",
+  "severity": "major",
+  "owner": "buildings",
+  "where": "Escaliers du Marché, x=0..13, z=-892..-903 (heading 0.85)",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=0,-892,0.85",
+  "problem": "A long terracotta roof (it looks like the stairway's covered roof) lies at walking height along the path. Riding up, the rider sinks into it to the neck, with no collision. Should be: a wooden roof on posts about 2.5 m above the steps.",
+  "should": null,
+  "screenshot": "reports/poi-qa/cite/shots/e17-under-roof.png",
+  "fix": "Lift this roof mesh above the stair profile (or drop it and model a canopy), after matching it to the OSM steps ways.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "screenshot merge/tmp/CITE-02.png: roof slab at head height, the rider's head pokes through it"
+  }
+ },
+ {
+  "id": "CITE-03",
+  "rider": "cite",
+  "severity": "major",
+  "owner": "terrain",
+  "where": "Escaliers du Marché, lower flights: x=-2, z=-886",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-22,-853,0.6",
+  "problem": "Steering along the OSM stair line from the Palud end, the bike stalls in a trough at (-1.9,-885.9), grade +55 %, with W+Shift held for over 5 s (4 of 17 waypoints reached). The step slats sit at odd angles beside the path. This adds a ridability failure to known #3. Escape from that exact spot was not tested.",
+  "should": null,
+  "screenshot": "reports/poi-qa/cite/shots/e14-follow-end.png",
+  "fix": "Carve the terrain to a monotonic stair profile along the steps ways and check it with a path-following ride.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: local slope ≈1.9 m/m (≈62°) at (-1.9, -885.9)"
+  }
+ },
+ {
+  "id": "CITE-04",
+  "rider": "cite",
+  "severity": "major",
+  "owner": "buildings",
+  "where": "Escaliers du Marché, upper passage: x=38..45, z=-931..-935",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=58,-937,-1.73",
+  "problem": "Riding down from the cathedral, a free-standing grey wall slab and a brown roof polygon hang across the stair passage. The bike passes through, and the rider disappears behind the slab in chase view. Should be: an open arch or passage.",
+  "should": null,
+  "screenshot": "reports/poi-qa/cite/shots/e05-top-down.png",
+  "fix": "Cut the passage (OSM tunnel way) out of this building, or remove the inner faces.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "screenshot merge/tmp/CITE-04.png: free-standing box of walls and roof in the stair passage"
+  }
+ },
+ {
+  "id": "CITE-05",
+  "rider": "cite",
+  "severity": "major",
+  "owner": "roads",
+  "where": "Place du Tunnel, about x=60..110, z=-1255..-1290",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=62,521.7,-1250,92,512.7,-1272",
+  "problem": "The asphalt is broken up by dozens of irregular beige patches where the ground pokes through the road surface. Should be: continuous asphalt.",
+  "should": null,
+  "screenshot": "reports/poi-qa/cite/shots/h15-tunnel-road-patches.png",
+  "fix": "Lower the terrain under road ribbons at this junction, or lift/polygon-offset the road mesh.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "screenshot merge/tmp/CITE-05.png: dozens of beige patches through the asphalt"
+  }
+ },
+ {
+  "id": "CITE-06",
+  "rider": "cite",
+  "severity": "major",
+  "owner": "landmarks",
+  "where": "Château Saint-Maire, x=138, z=-1175",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=128,538.5,-1128,140,548,-1175",
+  "problem": "The square keep, hip roof and corner turrets are there, but the whole castle is one flat beige: no red-brick upper storey, no machicolations and no windows. A local knows it by the brick top on a stone base. Large dark recessed rectangles on the west annex read as garage doors.",
+  "should": null,
+  "screenshot": "reports/poi-qa/cite/shots/h16-chateau-street-south.png",
+  "fix": "Tint the upper third brick red, add a machicolation band under the eaves and a few small windows.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-02",
+  "rider": "flon",
+  "severity": "major",
+  "owner": "bridges",
+  "where": "-274, -814, 2.55",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-274,-814,2.55",
+  "problem": "Grand-Pont NW join: a 1.02 m vertical step between terrain (491.3 m) and deck (492.35 m) at (-259.5,-792.5), above the 0.6 m step-up limit. Riding SE the bike is snapped onto the deck by the physics recovery (recovered 0 → 1). Around it: tilted paver slabs over the road and a zebra crossing in pieces. Should be a flush join.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/v2-02-nw-join.png",
+  "fix": "Ramp the approach terrain up to deck height over 10-15 m, or extend the deck to meet it.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: terrain 491.36 m against deck 492.39 m at the join (1.03 m step)"
+  }
+ },
+ {
+  "id": "FLON-03",
+  "rider": "flon",
+  "severity": "major",
+  "owner": "terrain",
+  "where": "-182, -676, 2.51",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-182,-676,2.51",
+  "problem": "Grand-Pont SE end: from the deck (492.36 m) the road dips to 492.0 m at (-175,-667), humps to 493.5 m at (-161,-649) and falls back to 492.4 m at (-140,-621), with ragged paver banks on both sides (on the previous build the peak was 494.1 m, +11 %). Rue du Grand-Pont should run almost level into Saint-François.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/v2-03-se-hump.png",
+  "fix": "Condition the corridor to interpolate deck height to the Saint-François end.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: 492.08 → 493.50 → 492.44 m, as reported"
+  }
+ },
+ {
+  "id": "FLON-04",
+  "rider": "flon",
+  "severity": "major",
+  "owner": "terrain",
+  "where": "-716, -1008, -2.72",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-716,-1008,-2.72",
+  "problem": "Pont Chauderon north join: a rounded paver mound covers the road at (-718,-1004). The road drops 2.3 m in 17 m (492.1 → 489.8 m), the HUD reads +18 %, and the bike rides over the lumps. Place Chauderon should meet the deck flat.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/pc-01-north-join.png",
+  "fix": "Flatten terrain under the approach ways (ids 435635575, 8019915) to the deck end height.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "partly confirmed",
+   "note": "probe: from (-716, -1008) the ground falls 1.36 m over 12 m onto the deck (≈11 %), not the 2.3 m reported; the mound was not re-shot"
+  }
+ },
+ {
+  "id": "FLON-05",
+  "rider": "flon",
+  "severity": "major",
+  "owner": "terrain",
+  "where": "-299, -712, 0.9",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-299,-712,0.9",
+  "problem": "Place de l'Europe: where a square is expected there is a grassy trench with mounds, 477.1 m at (-293,-715) against 479.8 m beside it (+11 % grade). The aerial photo shows some green here, so part may be real planting; the 2.7 m trench does not read as a square.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/fl-10-europe-3.png",
+  "fix": "Flatten the pedestrian area to one fitted plane.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: trench 3.35 m deep (476.4 against 479.8 m)"
+  }
+ },
+ {
+  "id": "FLON-06",
+  "rider": "flon",
+  "severity": "major",
+  "owner": "bridges",
+  "where": "-768, -905",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-870,520,-960,-765,478,-900",
+  "problem": "Pont Chauderon is a flat slab on plain rectangular pillars. The real bridge (1904-05) has 6 arches and 4 obelisks, and the game's own card calls it \"a long arched bridge\". A local would not recognise it.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/pc-06-aerial-west.png",
+  "fix": "Give it the arch style already used for Grand-Pont (6 spans) and add 4 obelisks at the ends.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-07",
+  "rider": "flon",
+  "severity": "major",
+  "owner": "bridges",
+  "where": "-215, -728",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-168,488,-712,-215,485,-728",
+  "problem": "Grand-Pont side walls have rectangular openings above the piers (sky and buildings show through), jagged slivers along the arch curves, and piers that look like separate lighter boxes. Should be continuous masonry.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/v2-07-arches-east.png",
+  "fix": "Close the spandrel faces between adjacent arch segments and share pier/wall vertices.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-08",
+  "rider": "flon",
+  "severity": "major",
+  "owner": "bridges",
+  "where": "-181, -671.6, -2",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-181,-671.6,-2",
+  "problem": "Passerelle du Grand-Pont (footbridge, way 44613019) dead-ends: riding its own centreline from the Grand-Pont end, the bike stops at (-252.4,-677.7) on the deck against a \"building\" collider, 28 m short of the far end. Ride log in shots/p11.json; no dedicated screenshot (gp-06 shows the footbridge and tower).",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/gp-06-side-sw.png",
+  "fix": "Skip building colliders that overlap this deck, or cut a passage through the tower.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "inconclusive",
+   "note": "probe: a 10 s ride from the Grand-Pont end reached only (-215.6, -662.2), short of the reported stop at (-252.4, -677.7); needs a longer ride"
+  }
+ },
+ {
+  "id": "GARE-03",
+  "rider": "gare",
+  "severity": "major",
+  "owner": "buildings",
+  "where": "x=-369, z=-350, h=3.14",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-369,-350,3.14",
+  "problem": "The whole station building has no collision: ride from Place de la Gare straight through the façade, across an empty paved hall under a ceiling about 4.4 m up, and out over the tracks. insideSolid() is false everywhere in x -500..-260, z -355..-290. West end: spawn=-460,-345,1.75 puts you in a \"street\" with a brown lid over it.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/g13_through_2.png",
+  "fix": "Check why pipeline/buildings treats the station footprint as lifted/passage (one covered=yes footway crosses it) and give it walls and colliders down to the ground.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: 0 of 252 sampled cells are solid; rode from z -350 to -324 without a stop"
+  }
+ },
+ {
+  "id": "GARE-04",
+  "rider": "gare",
+  "severity": "major",
+  "owner": "landmarks",
+  "where": "x=-730, z=-475 (aerial)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-731,532,-365,-731,447,-475",
+  "problem": "Plateforme 10 is not recognisable. MCBA reads as a beige/grey apartment block with a regular window grid; Photo Élysée / mudac has no visible volume; no museum is labelled. MCBA should be a long grey-brick monolith with vertical fins and few openings.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/p01_aer_south.png",
+  "fix": "Hand-model or re-material MCBA and the mudac block; add names on the façades.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-05",
+  "rider": "gare",
+  "severity": "major",
+  "owner": "landmarks",
+  "where": "x=-369, z=-314 (aerial)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-369,450.5,-372,-369,451,-320",
+  "problem": "The station front is not recognisable: the central pavilion is a plain tower of about 8 identical window rows, with no tall arched windows, clock, entrance doors or forecourt canopy.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/g11_main_entrance.png",
+  "fix": "Custom façade for the station: arches, clock, entrance, name lettering.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-06",
+  "rider": "gare",
+  "severity": "major",
+  "owner": "buildings",
+  "where": "x=-369, z=-285 (aerial)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-369,465.6,-225,-369,451.6,-300",
+  "problem": "Platform roofs are one huge flat beige sheet that hides platforms and tracks; from the south at roof height it fills half the screen. Should be separate narrow canopies and the glazed hall, with tracks visible between them.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/g15_tracks_south_low.png",
+  "fix": "Split the canopy footprint along the platforms, or render it as a thin darker roof on posts.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-07",
+  "rider": "gare",
+  "severity": "major",
+  "owner": "buildings",
+  "where": "x=-276, z=-191, h=1.85",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-276,-191,1.85",
+  "problem": "Rue du Simplon / near Gare Sud: building blocks with dark undersides hang over the street with nothing under them.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/g18_dock_garesud.png",
+  "fix": "Extrude lifted building parts to the ground unless OSM marks a passage.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "screenshot merge/tmp/GARE-07.png: building blocks hang over Rue du Simplon"
+  }
+ },
+ {
+  "id": "LAC-01",
+  "rider": "ouchy",
+  "severity": "major",
+  "owner": "docks",
+  "where": "-381, 791, 2.97",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro",
+  "problem": "With no key pressed, the bike rolls from the start dock down into the lake. Measured: z 792 at 0 s, 806 at 10 s, 826 at 20 s (4 m/s); by 35 s it had been respawned facing north. Not tested after the intro flyover. Related to known #1, but needs no input.",
+  "should": "A parked rider stays put at the start.",
+  "screenshot": "reports/poi-qa/ouchy/shots/do-01-navigation-dock.png",
+  "fix": "Hold the bike when stopped with no input, or move the start spawn to flat ground facing north.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: no input at the default start; splash after ~25 s at (-375, 827), then a water respawn at (-376, 818)"
+  }
+ },
+ {
+  "id": "LAC-02",
+  "rider": "ouchy",
+  "severity": "major",
+  "owner": "water",
+  "where": "-880, 780, 5.2",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-905,430,900,-870,372,780",
+  "problem": "The harbour is empty open water: no boats, masts, pontoons or breakwater walkways in the marina, while the minimap shows dense rows of moored boats.",
+  "should": "Ouchy's marina is full of sailing boats on pontoons.",
+  "screenshot": "reports/poi-qa/ouchy/shots/po-14-marina-aerial.png",
+  "fix": "Instance low-poly boats and pontoons from OSM man_made=pier and the orthophoto rows.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-03",
+  "rider": "ouchy",
+  "severity": "major",
+  "owner": "landmarks",
+  "where": "-565, 975, 3.37",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-560,450,1110,-565,372,985",
+  "problem": "The four CGN landing stages (OSM ways 108522506, 963128056, 108522505, 108522477) have no decks or shelters, and there are no steamboats (pier 2 has only the thin plank of LAC-04). The quay wall has a gap with a short ramp that leads into open water.",
+  "should": "CGN piers with shelters and at least one white paddle steamer: the signature view of Ouchy.",
+  "screenshot": "reports/poi-qa/ouchy/shots/po-05-cgn-piers.png",
+  "fix": "Build the pier decks from the OSM pier polygons (with colliders) and add one or two steamer models.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-04",
+  "rider": "ouchy",
+  "severity": "major",
+  "owner": "roads",
+  "where": "-567, 952, 3.37",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-564,940,3.37",
+  "problem": "Footway 68906789 (on the pier 2 walkway) is drawn as a paper-thin plank on the water and has no solid surface: riding onto it gives \"Plouf!\" after about 3 m.",
+  "should": "A solid pier you can ride to the end, or no path at all.",
+  "screenshot": "reports/poi-qa/ouchy/shots/po-19-pier2-start.png",
+  "fix": "Treat ways over water as decks (bridge=true with a collider), or drop them.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "probe: splash after ~4 s at (-567, 951)"
+  }
+ },
+ {
+  "id": "LAC-05",
+  "rider": "ouchy",
+  "severity": "major",
+  "owner": "ground-imagery",
+  "where": "-700, 800, 3.14",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-760,480,880,-706,372,778",
+  "problem": "Boats and a whole steamer from the aerial photo show through the water as pale ghost shapes on the lake bed, all along the quay and in the CGN basin.",
+  "should": "Clean lake water; boats are 3D objects on the surface.",
+  "screenshot": "reports/poi-qa/ouchy/shots/po-01-aerial-sw.png",
+  "fix": "Paint lake cells of the orthophoto with a flat lake-bed colour.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-06",
+  "rider": "ouchy",
+  "severity": "major",
+  "owner": "landmarks",
+  "where": "9, 614, 0",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=9,668,0",
+  "problem": "The Musée Olympique is a generic beige office block with a grid of dark squares and a brown flat roof. No rings, flame, columns or sculptures; a local would not recognise it.",
+  "should": "A long, low white-marble building with its colonnade, rings and flame on the esplanade above terraced gardens.",
+  "screenshot": "reports/poi-qa/ouchy/shots/mo-01-aerial-s.png",
+  "fix": "Landmark mesh or override: white material, horizontal bands, rings and flame cauldron.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-07",
+  "rider": "ouchy",
+  "severity": "major",
+  "owner": "landmarks",
+  "where": "521, 893, 1.57",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=490,893,1.57",
+  "problem": "The Thai pavilion is a plain beige stone cottage with an olive gable roof, although the place card promises \"an ornate Thai pavilion\".",
+  "should": "An open-sided gilded and red sala with tiered pointed roofs.",
+  "screenshot": "reports/poi-qa/ouchy/shots/de-06-pavilion-from-w.png",
+  "fix": "Replace building way 56330438 with a small bespoke pavilion mesh.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-01",
+  "rider": "vieille-ville",
+  "severity": "major",
+  "owner": "roads",
+  "where": "x=-84, z=-1055, h=4.71",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-84,-1055,4.71",
+  "problem": "The road along the west side of Place de la Riponne is broken up: paving humps rise through the asphalt, the street turns into torn brown shards, and zebra crossings lie over mounds (ride west: HUD altitude 500 to 502 m, grade +7 %). Should be a continuous, smooth street.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/riponne-slab-after.png",
+  "fix": "Condition the terrain under this road corridor (and the parking entrance) so the road ribbon sits above it everywhere.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "screenshot merge/tmp/OLD-01.png: humps through the paving, zebra stripes over mounds"
+  }
+ },
+ {
+  "id": "OLD-02",
+  "rider": "vieille-ville",
+  "severity": "major",
+  "owner": "buildings",
+  "where": "x=-70, z=-842 (aerial/static)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-50,493.5,-846,-90,496,-838",
+  "problem": "Hôtel de Ville is unrecognisable: a flat façade with the same square windows as its neighbours. No ground-floor arcades, no entrance, no clock. The place card names the Town Hall.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/palud-townhall.png",
+  "fix": "Give the Town Hall (OSM way 44386403) a bespoke front: arcade arches on the ground floor, a clock and a distinct colour.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-03",
+  "rider": "vieille-ville",
+  "severity": "major",
+  "owner": "landmarks",
+  "where": "x=-39, z=-844 (aerial/static)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-68,493,-843,-38,496,-844",
+  "problem": "The animated clock of la Palud (OSM node \"Horloge de la Palud\", -39,-844) is missing. The wall behind the fountain is bare. It is the thing people stop to watch here.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/palud-clock-side.png",
+  "fix": "Add a clock face with a figure niche on that wall, ideally with a short hourly animation.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-04",
+  "rider": "vieille-ville",
+  "severity": "major",
+  "owner": "landmarks",
+  "where": "x=-15, z=-1045 (aerial/static)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-85,507,-1035,-20,508,-1040",
+  "problem": "Palais de Rumine front has no monumental staircase, terrace, arches or entrance. The palace rises from lumpy mounds with flat stair-stripe patches painted on them, behind a plain retaining wall. From the Riponne it reads as an office or hospital block.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/rumine-front-facade.png",
+  "fix": "Model the front stair and terrace with a flat forecourt, and add an arched entrance and loggias to the west façade.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-05",
+  "rider": "vieille-ville",
+  "severity": "major",
+  "owner": "roads",
+  "where": "x=-20, z=-582 (aerial/static)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-20,515,-570,-20,494,-582",
+  "problem": "Ragged cobble polygons punch through the asphalt on Place Saint-François (also at Rue Centrale / Rue du Pont around -30,-750). Very visible while riding, in chase and first person.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/stf-road-top.png",
+  "fix": "Clip the paving and terrain under road ribbons, or raise the ribbons / use polygonOffset.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "confirmed",
+   "note": "screenshot merge/tmp/OLD-05.png: patches still there, fewer than described"
+  }
+ },
+ {
+  "id": "OLD-06",
+  "rider": "vieille-ville",
+  "severity": "major",
+  "owner": "buildings",
+  "where": "x=-45, z=-640, h=3.14",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-45,-640,3.14",
+  "problem": "Église Saint-François has blank walls on every side: no Gothic windows, rose window, buttresses or door. Riding up to it you face a plain beige slab. (Roof, tower, spire and turrets are good from above.)",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/stf-from-n.png",
+  "fix": "Add pointed-arch window and portal decals or geometry for this church.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "CITE-07",
+  "rider": "cite",
+  "severity": "minor",
+  "owner": "ground-imagery",
+  "where": "Place du Château, around x=150, z=-1140",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=200,590,-1100,138,535,-1175",
+  "problem": "Parked cars from the aerial photo are painted flat on the square, around the dock and under the road ribbons. Should be: plain paving.",
+  "should": null,
+  "screenshot": "reports/poi-qa/cite/shots/h06-aerial-se.png",
+  "fix": "Inpaint or tint the square polygon instead of showing raw imagery.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-09",
+  "rider": "flon",
+  "severity": "minor",
+  "owner": "roads",
+  "where": "-552, -700, 3.14",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-552,-700,3.14",
+  "problem": "Montbenon, stairs in front of the Palais de Justice: a rumpled paved mound, with step risers floating as a row of black triangles.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/mb-06-fp-s-lake.png",
+  "fix": "Flatten terrain to the stair profile and close the riser sides.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-10",
+  "rider": "flon",
+  "severity": "minor",
+  "owner": "terrain",
+  "where": "-345, -873, -2.15",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-345,-873,-2.15",
+  "problem": "Foot of Tour Bel-Air (Terrasse Jean-Monnet): the ground falls about 4 m in a few metres near (-352,-867) (492.2 → 488.0 m) and the bike rides straight down it. The chase camera then fills with wall (known #12).",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/ba-04-tower-foot.png",
+  "fix": "Retaining wall or real steps at the terrace edge.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-11",
+  "rider": "flon",
+  "severity": "minor",
+  "owner": "trees",
+  "where": "-350, -848",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-340,500,-830,-356,488,-852",
+  "problem": "A tree canopy pokes through the roof of the low building at (-350,-848). The rider can also go under that roof (no building collider there) and sees a brown slab overhead with a tree inside.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/ba-11-tree-roof.png",
+  "fix": "Drop trees inside building footprints; check this footprint's collider.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-12",
+  "rider": "flon",
+  "severity": "minor",
+  "owner": "roads",
+  "where": "-364, -896, -1",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-364,-896,-1",
+  "problem": "Torn asphalt: road ribbons and paved areas cut into each other with jagged dark patches, on Rue des Terreaux near (-385,-910) and on Voie du Chariot at (-600,-832).",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/ba-02-terreaux-2.png",
+  "fix": "Clip area polygons against road ribbons, or lift roads a few cm with polygonOffset.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-13",
+  "rider": "flon",
+  "severity": "minor",
+  "owner": "roads",
+  "where": "-819, -798, -2.69",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-819,-798,-2.69",
+  "problem": "South of Pont Chauderon (Avenue Louis-Ruchonnet, about (-828,-780)) the zebra crossing is broken into fragments.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/pc-02-deck-6.png",
+  "fix": "Drape markings on the final road surface, subdivided on slopes.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-14",
+  "rider": "flon",
+  "severity": "minor",
+  "owner": "landmarks",
+  "where": "-290, -715",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-290,530,-640,-275,480,-715",
+  "problem": "No M2/LEB station at Flon / Place de l'Europe: I saw no entrance, pavilion or sign. It is the main thing a local expects here.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/fl-08-europe-aerial.png",
+  "fix": "Add a simple station pavilion with an M sign.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-15",
+  "rider": "flon",
+  "severity": "minor",
+  "owner": "docks",
+  "where": "-650, -1020, -1.23",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=dock:chauderon",
+  "problem": "Chauderon dock stands on grass under a tree row, with canopies filling the top of the chase view. Montbenon dock (-613,-669) also sits on a grass slope under trees.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/pc-09-dock-chauderon.png",
+  "fix": "Move both docks onto paving, clear of canopies.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-08",
+  "rider": "gare",
+  "severity": "minor",
+  "owner": "docks",
+  "where": "x=-259, z=-204, h=1.85",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-259,-204,1.85",
+  "problem": "Gare Sud dock is squeezed into a dark slot: rack and kiosk press against a building wall on one side, with a jagged terrain wall on the other. Should stand on open ground at Place des Saugettes.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/g21_garesud_at_dock.png",
+  "fix": "Move the dock a few metres into clear space and require clearance from footprints.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-09",
+  "rider": "gare",
+  "severity": "minor",
+  "owner": "props",
+  "where": "x=-345, z=-369, h=3.14",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-345,-369,3.14",
+  "problem": "Place de la Gare has no M2 metro stop: no entrance, sign or shelter for Lausanne-Gare. There is only a bare zig-zag grey parapet, with the paving dipping under it.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/g03_app_north.png",
+  "fix": "Add an M2 entrance with an \"m2 Lausanne-Gare\" sign at the parapet and level the paving.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-10",
+  "rider": "gare",
+  "severity": "minor",
+  "owner": "trees",
+  "where": "x=-364, z=-424, h=0.86",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-364,-424,0.86",
+  "problem": "Lower Rue du Petit-Chêne: big tree trunks and lamp posts stand in the paved ride line, and a grassy/stone terrain bulge pushes into the left side of the street. Should be a clear, narrow shopping street.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/s01_petitchene_low.png",
+  "fix": "Keep trees off road/pedestrian polygons; flatten the terrain inside the street.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-11",
+  "rider": "gare",
+  "severity": "minor",
+  "owner": "buildings",
+  "where": "x=-645, z=-437, h=-1.19",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-645,-437,-1.19",
+  "problem": "MCBA roof is an oversized thin slab that projects well past the walls and reads as a floating lid from the plaza.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/p03_plaza_from_east.png",
+  "fix": "Trim the roof to the wall footprint.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-12",
+  "rider": "gare",
+  "severity": "minor",
+  "owner": "landmarks",
+  "where": "x=722, z=-575, h=3.9",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=722,-575,3.9",
+  "problem": "Villa Mon-Repos reads as a tall apartment block (5 window rows) sitting in a dry sunken ring with a jagged base. Should be an elegant neoclassical mansion with a level forecourt and water features.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/m07_villa_ride.png",
+  "fix": "Custom villa materials and roof; smooth the ground ring around the footprint.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-13",
+  "rider": "gare",
+  "severity": "minor",
+  "owner": "landmarks",
+  "where": "x=802, z=-615 (aerial)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=740,575,-550,802,520,-615",
+  "problem": "Federal Supreme Court (Tribunal fédéral) is a generic cream window-grid block with no label or place card. A local expects grey stone, a columned central front and the name.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/m05_tribunal_aer.png",
+  "fix": "Add a landmark label and a portico/columns treatment.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-08",
+  "rider": "ouchy",
+  "severity": "minor",
+  "owner": "roads",
+  "where": "-670, 785, 3.85",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-652,772,3.85",
+  "problem": "On Place de la Navigation the railed footbridges span flat dry ground, and one deck with railings runs into the round fountain pool.",
+  "should": "Footbridges cross a water feature and the fountain stays clear of them.",
+  "screenshot": "reports/poi-qa/ouchy/shots/po-15-navigation-garden.png",
+  "fix": "Carve the water channel under the bridges, or remove the decks and clip the one crossing the pool.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-09",
+  "rider": "ouchy",
+  "severity": "minor",
+  "owner": "ground-imagery",
+  "where": "-690, 765",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-720,405,812,-682,374,765",
+  "problem": "Stalls, tables and their shadows from the aerial photo are painted flat on Place de la Navigation, so the square looks stained.",
+  "should": "Clean paving with its circular pattern, or real street furniture.",
+  "screenshot": "reports/poi-qa/ouchy/shots/po-15-navigation-garden.png",
+  "fix": "Replace the orthophoto with the paving material inside pedestrian-square polygons.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-10",
+  "rider": "ouchy",
+  "severity": "minor",
+  "owner": "props",
+  "where": "-189, 787, 3.14",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-189,776,3.14",
+  "problem": "The Quai de Belgique parapet is a chest-high, opaque, flat grey-brown slab with ragged segment ends. It hides the lake from the saddle. (It does stop the bike.)",
+  "should": "A low stone quay edge or open railing that keeps the lake view.",
+  "screenshot": "reports/poi-qa/ouchy/shots/qa-06-wall-test.png",
+  "fix": "Cap walls facing the lake at about 0.5 m, or use the railing style.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-11",
+  "rider": "ouchy",
+  "severity": "minor",
+  "owner": "buildings",
+  "where": "10, 640, 0",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=35,396,668,15,394,635",
+  "problem": "Around the museum forecourt the lower walls have zig-zag bottom edges where the ground cuts them, and the small annex looks like a sagging grey box.",
+  "should": "Walls meet a level forecourt in a straight line.",
+  "screenshot": "reports/poi-qa/ouchy/shots/mo-12-terraces-aerial.png",
+  "fix": "Flatten terrain under and around the museum footprint.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-12",
+  "rider": "ouchy",
+  "severity": "minor",
+  "owner": "buildings",
+  "where": "-506, 745, 0",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-509,377.5,752,-505,377,735",
+  "problem": "Lower Avenue d'Ouchy: blank dark slabs stand out from the east façades over the pavement, with gaps behind them, like detached panels.",
+  "should": "Flush ground floors, or shopfronts that read as such.",
+  "screenshot": "reports/poi-qa/ouchy/shots/av-04-facade-slabs.png",
+  "fix": "Drop or merge ground-level building parts that protrude past the main footprint.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-13",
+  "rider": "ouchy",
+  "severity": "minor",
+  "owner": "buildings",
+  "where": "566, 1015",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=566,395,1070,566,378,1015",
+  "problem": "Tour Haldimand is a smooth cream cylinder with a flat green lid: it reads as a water tank.",
+  "should": "A rough stone mock-medieval ruin tower.",
+  "screenshot": "reports/poi-qa/ouchy/shots/de-08-tour-haldimand.png",
+  "fix": "Special-case the footprint: stone colour, broken or crenellated top.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-07",
+  "rider": "vieille-ville",
+  "severity": "minor",
+  "owner": "buildings",
+  "where": "x=-125, z=-1060 (aerial/static)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-82,504,-1045,-125,503,-1062",
+  "problem": "The buildings facing Rumine across the Riponne (west side) are windowless grey blocks that look unfinished.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/riponne-west-beam.png",
+  "fix": "Apply the window shader to these footprints (check which building class is left without windows).",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-08",
+  "rider": "vieille-ville",
+  "severity": "minor",
+  "owner": "buildings",
+  "where": "x=-45, z=-552 (aerial/static)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-45,610,-552,-45.1,490,-554",
+  "problem": "The big block south of Saint-François (probably the Hôtel des Postes) has no central roof: an outer ring of walls, with an aerial photo of a roof painted on the courtyard floor far below. Visible from the air.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/stf-south-block-top.png",
+  "fix": "Add the missing low central roof for that building.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-09",
+  "rider": "vieille-ville",
+  "severity": "minor",
+  "owner": "roads",
+  "where": "x=-95, z=-1068 (aerial/static)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-95,525,-1090,-95,500,-1068",
+  "problem": "A flat, untextured beige strip runs diagonally across the Riponne paving and over the end of a zebra crossing, like a misplaced slab or deck.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/riponne-road-top.png",
+  "fix": "Find the way or deck producing this strip (parking ramp area) and drop it or drape it.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-10",
+  "rider": "vieille-ville",
+  "severity": "minor",
+  "owner": "buildings",
+  "where": "x=-95, z=-835, h=1.57",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-95,-835,1.57",
+  "problem": "Passage de l'Hôtel de Ville is nearly black inside, with untextured walls and ceiling. It is passable but reads as a glitchy void.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/palud-app-w.png",
+  "fix": "Add ambient fill or emissive lift and a stone texture to passage walls and soffits.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-11",
+  "rider": "vieille-ville",
+  "severity": "minor",
+  "owner": "hud",
+  "where": "x=-84, z=-1055, h=4.71",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-84,-1055,4.71",
+  "problem": "While riding the surface street across the Riponne the street card reads \"Parking Riponne\" (an underground car park way) instead of \"Place de la Riponne\".",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/riponne-slab-after.png",
+  "fix": "Exclude service and parking ways from street-name lookup, or prefer named public streets.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "CITE-08",
+  "rider": "cite",
+  "severity": "polish",
+  "owner": "hud",
+  "where": "Seen from the Escaliers top (x=40, z=-934) and in static views around the cathedral",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=150,528,-915,110,534,-925",
+  "problem": "Landmark labels draw through walls and roofs (e.g. \"Tour Bel-Air\" over the stair passage; \"Palais de Rumine\" on a blank cathedral wall).",
+  "should": null,
+  "screenshot": "reports/poi-qa/cite/shots/e05-top-down.png",
+  "fix": "Fade or hide a label when a building blocks the line of sight.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "CITE-09",
+  "rider": "cite",
+  "severity": "polish",
+  "owner": "hud",
+  "where": "Anywhere, press C (seen at 111,-912)",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=125.2,-910.4,-1.421",
+  "problem": "The camera toast is in French (\"Caméra : première personne\") while the rest of the HUD is in English.",
+  "should": null,
+  "screenshot": "reports/poi-qa/cite/shots/c03-approach-east-fp.png",
+  "fix": "Use one language for HUD toasts.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-16",
+  "rider": "flon",
+  "severity": "polish",
+  "owner": "roads",
+  "where": "-222, -737",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-222,540,-724,-224,492,-740",
+  "problem": "Grand-Pont deck edge: a small notch in the asphalt mid-span (about (-218,-732)) and ragged paver patches beside it. The previous build had a clear torn seam here; it is mostly fixed.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/v2-09-deck-top.png",
+  "fix": "Merge ways 5118832 and 1288554698 into one ribbon.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-17",
+  "rider": "flon",
+  "severity": "polish",
+  "owner": "bridges",
+  "where": "-190, -688, -0.58",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-190,-688,-0.58",
+  "problem": "Grand-Pont has plain solid slab parapets and no lamp posts on the deck. From memory the real bridge has an openwork railing and lamps: check a photo first.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/gp-02-deck-3.png",
+  "fix": "Instance a thin railing and lamp posts along the deck.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "FLON-18",
+  "rider": "flon",
+  "severity": "polish",
+  "owner": "landmarks",
+  "where": "-552, -686",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=-550,545,-590,-552,488,-690",
+  "problem": "The Palais de Justice reads as a generic window block (no pediment or columns), and I saw no label for the Casino de Montbenon.",
+  "should": null,
+  "screenshot": "reports/poi-qa/flon/shots/mb-07-aerial-s.png",
+  "fix": "Add a pediment/portico detail and a Casino label.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "GARE-15",
+  "rider": "gare",
+  "severity": "polish",
+  "owner": "docks",
+  "where": "x=600, z=-600 (aerial)",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=612,524,-585,600,516.5,-600",
+  "problem": "Mon-Repos dock stands on sloping lawn beside the path, not on a hard surface.",
+  "should": null,
+  "screenshot": "reports/poi-qa/gare/shots/m10_dock_aer.png",
+  "fix": "Add a paved pad, or snap the dock to the path edge.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-14",
+  "rider": "ouchy",
+  "severity": "polish",
+  "owner": "roads",
+  "where": "20, 640",
+  "url": "https://m4n0x.github.io/ca-monte/?cam=35,396,668,15,394,635",
+  "problem": "Park stairs are separate flat slabs with gaps, floating down the slope.",
+  "should": "Solid steps with risers.",
+  "screenshot": "reports/poi-qa/ouchy/shots/mo-13-base-closeup.png",
+  "fix": "Extrude each tread down to the ground.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "LAC-15",
+  "rider": "ouchy",
+  "severity": "polish",
+  "owner": "trees",
+  "where": "521, 893, 4.71",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=545,893,4.71",
+  "problem": "Conifers and large trees crowd the Thai pavilion and hide it from the east and from the air.",
+  "should": "The pavilion stands in an open lawn, visible from the paths and the quay.",
+  "screenshot": "reports/poi-qa/ouchy/shots/de-05-pavilion-from-e.png",
+  "fix": "Clear trees within about 20 m of the pavilion (as for other landmarks).",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ },
+ {
+  "id": "OLD-12",
+  "rider": "vieille-ville",
+  "severity": "polish",
+  "owner": "ground-imagery",
+  "where": "x=-55, z=-1100, h=3.14",
+  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-55,-1100,3.14",
+  "problem": "Place de la Riponne is a uniform sandy-beige tile field with a few scattered benches. It looks like a beach or gravel lot more than the big paved market square.",
+  "should": null,
+  "screenshot": "reports/poi-qa/vieille-ville/shots/rumine-front-fp.png",
+  "fix": "Use a greyer paving for the Riponne and add some market stalls or markings.",
+  "recheck": {
+   "build": "8910aab",
+   "status": "not rechecked",
+   "note": "rider evidence only (4b8a62b or 8910aab, see the rider README)"
+  }
+ }
+]

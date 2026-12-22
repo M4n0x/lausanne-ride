@@ -1,0 +1,122 @@
+{
+ "ready": true,
+ "loadMs": 941,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "sky": 44,
+   "trees": 60,
+   "landmarks": 62,
+   "docks": 72,
+   "props": 103,
+   "horizon": 111,
+   "heroes": 202,
+   "audio": 202,
+   "buildings": 281,
+   "water": 374,
+   "terrain": 469,
+   "roads": 534
+  },
+  "colliders": {
+   "trees": 48,
+   "roads": 69,
+   "docks": 69,
+   "heroes": 76,
+   "props": 136,
+   "buildings": 187
+  },
+  "ready": 662,
+  "warmup": 53
+ },
+ "errors": [],
+ "frames": 1181,
+ "loaded": {
+  "requests": 33,
+  "bytes": 19542021,
+  "failed": 0
+ },
+ "render": {
+  "calls": 69,
+  "triangles": 661297,
+  "geometries": 212,
+  "textures": 156
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/facades/w4d/terrace-chase.png",
+   "calls": 108,
+   "triangles": 1809292,
+   "state": "ride",
+   "player": {
+    "x": 50,
+    "y": 525.8,
+    "z": -891,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/w4d/terrace-air.png",
+   "calls": 109,
+   "triangles": 1513239,
+   "state": "debug",
+   "player": {
+    "x": 50,
+    "y": 525.8,
+    "z": -891,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/w4d/escaliers-bottom.png",
+   "calls": 86,
+   "triangles": 1400869,
+   "state": "ride",
+   "player": {
+    "x": -7.2,
+    "y": 496.5,
+    "z": -878.7,
+    "speed": 2.02
+   }
+  },
+  {
+   "file": "reports/facades/w4d/escaliers-above.png",
+   "calls": 84,
+   "triangles": 1177813,
+   "state": "debug",
+   "player": {
+    "x": -7.2,
+    "y": 496.5,
+    "z": -878.7,
+    "speed": 2.02
+   }
+  },
+  {
+   "file": "reports/facades/w4d/chateau-quay.png",
+   "calls": 80,
+   "triangles": 815897,
+   "state": "debug",
+   "player": {
+    "x": -7.2,
+    "y": 496.5,
+    "z": -878.7,
+    "speed": 2.02
+   }
+  },
+  {
+   "file": "reports/facades/w4d/chateau-quay-far.png",
+   "calls": 69,
+   "triangles": 661297,
+   "state": "debug",
+   "player": {
+    "x": -7.2,
+    "y": 496.5,
+    "z": -878.7,
+    "speed": 2.02
+   }
+  }
+ ]
+}

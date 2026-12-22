@@ -66,9 +66,61 @@ WAY_SKIP = {'elevator', 'corridor', 'bus_stop', 'platform'}
 # kind codes in the colour attribute's 4th byte (kind << 6 | seed)
 K_ROOF, K_WALL_WIN, K_WALL, K_STONE = 0, 1, 2, 3
 
-WALL_PALETTE = ['#efe9de', '#d9d1c3', '#c9c1b0', '#e6dccb', '#e9e1d0', '#ddd3c2', '#eadfc6', '#e3d7c9', '#d3cbbd']
+# plaster tints, hashed per building (art direction §9 + a warm ochre; weights by repetition)
+WALL_PALETTE = ['#efe9de', '#efe9de', '#d9d1c3', '#d9d1c3', '#c9c1b0', '#dcc49c', '#e6dccb']
 STONE = ['#b9ad8f', '#a89c7c', '#b3a685']
-OLD_STONE = ['#cfc4aa', '#c6b99c', '#d4c9b0']  # other historic stone buildings (subtle)
+OLD_STONE = ['#cfc4aa', '#c6b99c', '#d4c9b0']  # historic castles (Château d'Ouchy, ...): keep the light stone
+MOLASSE = ['#bdb9a5', '#b6b39f', '#c2bea9']    # grey-green Lausanne molasse: old-town churches / civic landmarks
+# old-town landmarks in molasse that keep their windows (matched on the OSM name)
+MOLASSE_NAMES = ('Hôtel de Ville', 'Palais de Rumine', 'Parlement vaudois', 'Ancien évêché', 'Pyxis',
+                 'Hôpital de la Mercerie', 'Ancien Église de la Mercerie', "Tour de l'Ale", 'Espace Arlaud')
+
+# ---- facade shader attributes (second vertex stream "ext": u16 v, u16 flags; see README "Facades")
+EXT_V_OFF = 100.0          # v stored as (v + 100 m) * 100
+F_SHOP, F_SHED, F_FACADE = 1 << 10, 1 << 11, 1 << 12   # flags; bits 0-9 = bay width in cm
+SHED_KINDS = ('Flugdach',)   # swisstopo 'canopy roof' (the Gare platform roofs, ...)
+SHED_MIN_AREA = 400.0
+F_TALL = 1 << 13           # tall (neo-Gothic) windows + stone courses: the châteaux (Ouchy, ...)
+# OSM building=roof ways over the Escaliers du Marché: the heroes layer models that timber roof itself, so the
+# swisstopo roofs (and canopy posts) under these outlines are dropped from render and colliders
+DROP_ROOF_WAYS = ('way/44389807', 'way/44389808', 'way/342140385', 'way/44176015')
+# thin roof strips (LOD2 parapet / retaining-wall copings): no 2D point is 0.75 m from the outline
+THIN_HALF = 0.75
+
+
+def facade_dims(s6, tall=False):
+    """Per-building floor pitch, ground-floor (plinth) height and window module (m). The shader
+    (src/world/buildings/facade.js) derives the same pitch and plinth from the 6-bit seed (+ F_TALL)."""
+    if tall:
+        return 3.8, 4.4, 2.9
+    pitch = 2.95 + 0.05 * (s6 % 7)
+    plinth = 3.4 + 0.1 * ((s6 >> 3) % 6)
+    module = 2.6 + 0.08 * ((s6 >> 1) % 6)
+    return pitch, plinth, module
+
+
+def shop_points():
+    """Shops / cafés / restaurants: OSM amenity nodes + Overture places (shopping, food & drink, ...), local x/z."""
+    tr = Transformer.from_crs('EPSG:4326', 'EPSG:2056', always_xy=True)
+    lon, lat = [], []
+    amen = {'restaurant', 'cafe', 'bar', 'fast_food', 'pub', 'pharmacy', 'bank', 'ice_cream', 'post_office',
+            'cinema', 'theatre', 'nightclub', 'marketplace', 'bureau_de_change', 'library'}
+    for el in json.load(open(os.path.join(ROOT, 'data-raw/osm/osm.json')))['elements']:
+        t = el.get('tags', {})
+        if el['type'] == 'node' and 'lat' in el and ('shop' in t or t.get('amenity') in amen):
+            lon.append(el['lon'])
+            lat.append(el['lat'])
+    p = os.path.join(ROOT, 'data-raw/overture/place.geojson')
+    if os.path.exists(p):
+        for f in json.load(open(p))['features']:
+            pr = f['properties']
+            h = ((pr.get('taxonomy') or {}).get('hierarchy') or [None])[0]
+            if h in ('shopping', 'food_and_drink') and (pr.get('confidence') or 0) >= 0.6 \
+                    and pr.get('operating_status', 'open') == 'open' and f['geometry']['type'] == 'Point':
+                lon.append(f['geometry']['coordinates'][0])
+                lat.append(f['geometry']['coordinates'][1])
+    e, n = tr.transform(np.array(lon), np.array(lat))
+    return np.column_stack([e - ORIGIN_E, ORIGIN_N - n])
 ROOF_PALETTE = ['#9c5a3c', '#7d4b35', '#5b5f66', '#8e8b85', '#a7a39a', '#6e6a64', '#74805a', '#8a6a52']
 
 
@@ -1311,9 +1363,155 @@ def prepare(terrain):
             'osm_b': osm_b, 'osm_pass': osm_pass, 'filled': filled}
 
 
+def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp, shop_tree, shops, stats, tall=False):
+    """Facade shader attributes for one building's walls.
+
+    Returns (U, E, kinds): U in *bay units* on windowed facades (integer bays per wall: no cut windows at
+    corners), E[..., 0] = v (m above the facade's street level, floor lines aligned across the building's
+    facades), E[..., 1] = flags (bay width cm | F_SHOP | F_FACADE). Facades too short for one bay lose
+    their windows."""
+    pitch, plinth, module = facade_dims(s6, tall)
+    E = np.zeros((len(T), 3, 2))
+    if not vertical.any():
+        return U, E, kinds
+    L = np.zeros(nP)
+    np.maximum.at(L, pid, U.max(axis=1))
+    tv = terrain.height(T[:, :, 0], T[:, :, 2])
+    tmin = np.full(nP, np.inf)
+    np.minimum.at(tmin, pid[vertical], tv[vertical].min(axis=1))
+    ylo = np.full(nP, np.inf)
+    np.minimum.at(ylo, pid[vertical], T[vertical][:, :, 1].min(axis=1))
+    ground = np.isfinite(tmin) & (ylo < tmin + 1.0)          # the facade reaches the street
+    b0 = float(tmin[ground].min()) if ground.any() else gmin
+    tm = np.where(np.isfinite(tmin), tmin, b0)
+    base = b0 + np.round((tm - b0) / pitch) * pitch          # floor lines stay aligned across facades
+    flags = np.full(nP, F_FACADE | (F_TALL if tall else 0), dtype=np.int64)
+    if kind_win == K_WALL_WIN:
+        nb = np.floor(L / module)
+        plane_win = np.zeros(nP, bool)
+        plane_win[pid[kinds == K_WALL_WIN]] = True
+        plane_win &= nb >= 1
+        lose = (kinds == K_WALL_WIN) & ~plane_win[pid]
+        kinds = np.where(lose, K_WALL, kinds)
+        scale = np.where(plane_win, nb / np.maximum(L, 1e-6), 0.0)
+        bay = np.where(plane_win, L / np.maximum(nb, 1), 0.0)
+        flags |= np.minimum(1023, np.round(bay * 100)).astype(np.int64)
+        U = np.where(plane_win[pid][:, None], U * scale[pid][:, None], U)
+        stats['windowed_facades'] += int(plane_win.sum())
+        # shopfronts: the street facade nearest to each shop / café inside the footprint (+ any within 3 m)
+        if shop_tree is not None:
+            hits = shop_tree.query(fp.buffer(2.0), predicate='intersects')
+            cand = np.nonzero(ground & plane_win & (L >= 3.0))[0]
+            if len(hits) and len(cand):
+                segs = []
+                for p_ in cand:
+                    m_ = (pid == p_) & vertical
+                    Vp = T[m_].reshape(-1, 3)
+                    Up = U[m_].ravel()
+                    a_, b_ = Vp[np.argmin(Up)], Vp[np.argmax(Up)]
+                    segs.append(LineString([(a_[0], a_[2]), (b_[0], b_[2])]))
+                for h in hits:
+                    pt = shapely.Point(shops[int(h)])
+                    d = np.array([s_.distance(pt) for s_ in segs])
+                    sel = cand[(d <= d.min() + 1e-6) | (d <= 3.0)]
+                    flags[sel] |= F_SHOP
+                stats['shop_buildings'] += 1
+    stats['facade_planes'] += int(ground.sum())
+    v = T[:, :, 1] - base[pid][:, None]
+    E[:, :, 0] = np.where(vertical[:, None], v, 0.0)
+    E[:, :, 1] = np.where(vertical, flags[pid], 0)[:, None]
+    return U, E, kinds
+
+
+def edge_components(T):
+    """Edge-connected components of a triangle soup -> component id per triangle."""
+    q = np.round(T * 20).astype(np.int64)
+    n = len(T)
+    par = np.arange(n)
+
+    def find(a):
+        while par[a] != a:
+            par[a] = par[par[a]]
+            a = par[a]
+        return a
+    seen = {}
+    for t in range(n):
+        for k in range(3):
+            a, b_ = tuple(q[t, k]), tuple(q[t, (k + 1) % 3])
+            e = (a, b_) if a < b_ else (b_, a)
+            if e in seen:
+                ra, rb = find(t), find(seen[e])
+                if ra != rb:
+                    par[ra] = rb
+            else:
+                seen[e] = t
+    return np.array([find(t) for t in range(n)])
+
+
+def thin_roof_parts(T, area, fp, terrain):
+    """Roof components that are thin strips (parapet / retaining-wall copings modelled as roofs).
+    Returns (cap, drop) bool masks per triangle: cap = render as a stone wall cap (no tiles); drop = a low
+    strip outside the footprint that only duplicates a terrain step (it floated as a ribbon)."""
+    cap = np.zeros(len(T), bool)
+    drop = np.zeros(len(T), bool)
+    if len(T) < 2:
+        return cap, drop
+    comp = edge_components(T)
+    for g in np.unique(comp):
+        m = comp == g
+        Tg = T[m]
+        xz = Tg[:, :, [0, 2]].reshape(-1, 2)
+        ext = float(np.linalg.norm(xz.max(axis=0) - xz.min(axis=0)))
+        if ext < 6.0 or area[m].sum() > 2 * THIN_HALF * ext * 1.6:
+            continue      # short, or too much area for a strip
+        p = poly2d(Tg)
+        if p is None or p.is_empty or not p.buffer(-THIN_HALF).is_empty:
+            continue
+        cen = Tg.mean(axis=1)
+        h = float(np.median(cen[:, 1] - terrain.height(cen[:, 0], cen[:, 2])))
+        inside = p.intersection(fp).area / max(p.area, 1e-6)
+        if h < 3.0 and inside < 0.5:
+            drop |= m
+        else:
+            cap |= m
+    return cap, drop
+
+
+def shed_attrs(T, fp, b, vertical, n, others=None, terrain=None):
+    """Large open canopies (the Gare platform roofs): coordinates along / across the long axis for the
+    ribbed glass-and-metal shed shader. Returns (U, E) or (None, None)."""
+    if b.get('kind') not in SHED_KINDS or fp.area < SHED_MIN_AREA:
+        return None, None
+    rc = np.asarray(fp.minimum_rotated_rectangle.exterior.coords)[:4]
+    e1, e2 = rc[1] - rc[0], rc[2] - rc[1]
+    a = e1 if np.linalg.norm(e1) >= np.linalg.norm(e2) else e2
+    a = a / np.linalg.norm(a)
+    p = np.array([-a[1], a[0]])
+    ua = T[:, :, 0] * a[0] + T[:, :, 2] * a[1]
+    vp = T[:, :, 0] * p[0] + T[:, :, 2] * p[1]
+    U = np.clip(ua - ua.min(), 0, 650)
+    E = np.zeros((len(T), 3, 2))
+    E[:, :, 0] = np.clip(vp - vp.min(), 0, 500)
+    shed = np.abs(n[:, 1]) > 0.88       # only the (near-)flat canopy faces, not hipped roofs merged into it
+    if others is not None:              # ... nor roofs over another building's footprint (the station hall)
+        cen = T.mean(axis=1)
+        shed &= ~shapely.contains_xy(others, cen[:, 0], cen[:, 2])
+    if shed.any():                      # ... nor the station hall roofs LOD2 merged into the canopy (> 10 m higher)
+        cy = T[:, :, 1].mean(axis=1)
+        shed &= cy < cy[shed].min() + 10.0
+    E[:, :, 1] = np.where(shed, F_SHED, 0)[:, None]
+    E[:, :, 0] = np.where(shed[:, None], E[:, :, 0], 0.0)
+    U = np.where(shed[:, None], U, 0.0)
+    return U, E
+
+
 def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pass, filled, t0):
     # ---- per building processing
-    chunks = defaultdict(lambda: {'T': [], 'C': [], 'U': []})
+    chunks = defaultdict(lambda: {'T': [], 'C': [], 'U': [], 'E': []})
+    shops = shop_points()
+    shop_tree = shapely.STRtree(shapely.points(shops)) if len(shops) else None
+    log('shop points', len(shops))
+    stats_fac = defaultdict(int)
     rings_out = []
     stats = defaultdict(int)
     floating = []
@@ -1339,24 +1537,37 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
     canopy_ids = {id(c_) for c_ in canopies}
     log('ways', len(ways.ways), 'osm ground outlines', len(osm_ground))
 
+    drop_polys = [o['poly'] for o in osm_b if o['id'] in DROP_ROOF_WAYS and not o['poly'].is_empty]
+    drop_union = shapely.union_all(drop_polys).buffer(0.3) if drop_polys else None
+    log('drop roof ways', len(drop_polys))
     limit = int(os.environ.get('BLD_LIMIT', '0'))  # debugging only: stop after N buildings
     for bi, b in enumerate(all_b):
         if limit and bi >= limit:
             break
         fp = b['fp']
+        if drop_union is not None and b['walls'] is None and fp.intersection(drop_union).area > 0.5 * fp.area:
+            stats_fac['dropped_stair_roofs'] += 1     # canopy over the Escaliers du Marché (heroes layer roof)
+            continue
         gmin = terrain.min_under(fp)
         seed = h32(b['uuid'])
         s6 = seed & 63
-        tri_list, col_list, u_list = [], [], []
+        tri_list, col_list, u_list, e_list = [], [], [], []
         # colours
+        bname = b.get('name') or ''
         if b['style'] == 'stone':
             wall_base = [hex_rgb(h) for h in STONE]
         elif b['style'] == 'oldstone':
-            wall_base = [hex_rgb(h) for h in OLD_STONE]
+            wall_base = [hex_rgb(h) for h in (OLD_STONE if 'Château' in bname else MOLASSE)]
+        elif any(k in bname for k in MOLASSE_NAMES):
+            wall_base = [jitter(hex_rgb(MOLASSE[seed % len(MOLASSE)]), seed >> 8, 0.02)]
+            stats_fac['molasse_buildings'] += 1
         else:
-            wall_base = [jitter(hex_rgb(WALL_PALETTE[seed % len(WALL_PALETTE)]), seed >> 8)]
-        wall_kind_win = K_STONE if b['style'] in ('stone', 'oldstone') else K_WALL_WIN
-        wall_kind_plain = K_STONE if b['style'] in ('stone', 'oldstone') else K_WALL
+            wall_base = [jitter(hex_rgb(WALL_PALETTE[(seed >> 3) % len(WALL_PALETTE)]), seed >> 8, 0.025)]
+        tall = b['style'] == 'oldstone' and 'Château' in bname   # neo-Gothic châteaux: windows + stone courses
+        wall_kind_win = K_STONE if b['style'] in ('stone', 'oldstone') and not tall else K_WALL_WIN
+        wall_kind_plain = K_STONE if b['style'] in ('stone', 'oldstone') and not tall else K_WALL
+        if tall:
+            stats_fac['tall_window_buildings'] += 1
         bheight_top = gmin
 
         # roof-only structures: walls (and a collider) only when they are high (a building whose LOD2 walls
@@ -1431,6 +1642,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 if len(shell):
                     tri_list.append(shell)
                     u_list.append(np.zeros((len(shell), 3)))
+                    e_list.append(np.zeros((len(shell), 3, 2)))
                     sc = np.repeat((wall_base[0] * 0.62)[None, :], len(shell), axis=0)
                     col_list.append(np.column_stack([sc, np.full(len(shell), wall_kind_plain << 6 | s6)]))
                     stats['passages_rendered'] += len(cuts)
@@ -1466,8 +1678,11 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             np.minimum.at(u0, pid, ur.min(axis=1))
             U = np.clip(ur - u0[pid][:, None], 0, 650)
             U[~vertical] = 0
+            U, E, kinds = facade_attrs(T, U, pid, vertical, kinds, len(plane_area), s6, gmin, terrain,
+                                       wall_kind_win, fp, shop_tree, shops, stats_fac, tall)
             tri_list.append(T)
             u_list.append(U)
+            e_list.append(E)
             col_list.append(np.column_stack([np.clip(cols, 0, 255), (kinds << 6 | s6)]))
             bheight_top = max(bheight_top, float(T[:, :, 1].max()))
             stats['wall_tris'] += len(T)
@@ -1485,6 +1700,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 E = F[el]
                 tri_list.append(E)
                 u_list.append(np.zeros((len(E), 3)))
+                e_list.append(np.zeros((len(E), 3, 2)))
                 cols = np.repeat((wall_base[0] * 0.72)[None, :], len(E), axis=0)
                 col_list.append(np.column_stack([cols, np.full(len(E), wall_kind_plain << 6 | s6)]))
                 ep = poly2d(E)
@@ -1501,6 +1717,18 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             n, area = tri_normals(T)
             ok = area > 1e-4
             T, n, area = T[ok], n[ok], area[ok]
+            if drop_union is not None and len(T):
+                cen_ = T.mean(axis=1)
+                keep_ = ~shapely.contains_xy(drop_union, cen_[:, 0], cen_[:, 2])
+                stats_fac['dropped_stair_roof_tris'] += int((~keep_).sum())
+                T, n, area = T[keep_], n[keep_], area[keep_]
+            cap, dropt = thin_roof_parts(T, area, fp, terrain)
+            if dropt.any():
+                stats_fac['thin_roof_dropped_tris'] += int(dropt.sum())
+                stats_fac['thin_roof_dropped_parts'] += 1
+                T, n, area, cap = T[~dropt], n[~dropt], area[~dropt], cap[~dropt]
+            if cap.any():
+                stats_fac['thin_roof_cap_tris'] += int(cap.sum())
             if not len(T):
                 continue
             flat = float(np.sum(np.abs(n[:, 1]) * area) / max(area.sum(), 1e-6))
@@ -1515,8 +1743,20 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             # subtle per-slope variation
             slope_id = np.round(np.arctan2(n[:, 0], n[:, 2]) * 4).astype(np.int64)
             cols = cols * (0.97 + 0.06 * (((slope_id * 7919 + seed) % 13) / 13.0))[:, None]
+            # thin strips (parapet / wall copings): stone cap in the wall colour, no tiles
+            cols = np.where(cap[:, None], wall_base[0][None, :] * 0.9, cols)
+            kinds = np.where(cap, wall_kind_plain, kinds)
             tri_list.append(T)
-            u_list.append(np.zeros((len(T), 3)))
+            others = None
+            if b.get('kind') in SHED_KINDS:
+                oh = [all_b[int(h)]['fp'] for h in fp_tree.query(fp, predicate='intersects')
+                      if all_b[int(h)] is not b and all_b[int(h)].get('kind') not in SHED_KINDS]
+                others = shapely.union_all(oh).buffer(1.0) if oh else None
+            Ur, Er = shed_attrs(T, fp, b, vertical, n, others, terrain)
+            if Ur is not None:
+                stats_fac['shed_roof_tris'] += int((Er[:, 0, 1] > 0).sum())
+            u_list.append(np.zeros((len(T), 3)) if Ur is None else Ur)
+            e_list.append(np.zeros((len(T), 3, 2)) if Er is None else Er)
             col_list.append(np.column_stack([np.clip(cols, 0, 255), (kinds << 6 | s6)]))
             roof_top = max(roof_top, float(T[:, :, 1].max()))
             stats['roof_tris'] += len(T)
@@ -1533,6 +1773,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             if len(P_):
                 tri_list.append(P_)
                 u_list.append(np.zeros((len(P_), 3)))
+                e_list.append(np.zeros((len(P_), 3, 2)))
                 col_list.append(np.column_stack([np.repeat(wall_base[0][None, :], len(P_), axis=0),
                                                  np.full(len(P_), wall_kind_plain << 6 | s6)]))
                 stats['canopy_posts'] += len(P_) // 8
@@ -1545,12 +1786,15 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         stats['flipped_tris'] += int(flip.sum())
         Uc = np.concatenate(u_list)
         Uc[flip] = Uc[flip][:, [0, 2, 1]]
+        Ec = np.concatenate(e_list)
+        Ec[flip] = Ec[flip][:, [0, 2, 1]]
         top = max(roof_top, bheight_top)
         c = fp.centroid
         ck = chunk_of(c.x, c.y)
         chunks[ck]['T'].append(T)
         chunks[ck]['C'].append(C)
         chunks[ck]['U'].append(Uc)
+        chunks[ck]['E'].append(Ec)
         b['top'] = top
         b['gmin'] = gmin
         b['chunk'] = ck
@@ -1636,6 +1880,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
 
     solid_probes = make_solid_probes(all_b, collider_ids, fp_tree, terrain, ways)
     log('chunks', len(chunks), 'rings', len(rings_out), dict(stats))
+    log('facades', dict(stats_fac))
     log('floating buildings (lowest wall above ground min + 0.5 m):', len(floating), floating[:10])
 
     # ---- write raw chunk meshes for encode.mjs (welded, f32 positions, u8 colours, u32 indices)
@@ -1648,21 +1893,26 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             T = np.concatenate(chunks[(cx, cz)]['T'])
             C = np.concatenate(chunks[(cx, cz)]['C'])
             Uu = np.concatenate(chunks[(cx, cz)]['U']).reshape(-1, 1)
+            Ee = np.concatenate(chunks[(cx, cz)]['E']).reshape(-1, 2)
             V = T.reshape(-1, 3)
             Cv = np.repeat(np.clip(np.round(C), 0, 255).astype(np.uint8), 3, axis=0)
             q = np.round(V * 100).astype(np.int64)
-            key = np.column_stack([q, np.round(Uu * 100).astype(np.int64), Cv.astype(np.int64)])
+            ev = np.where(Ee[:, 1] > 0, np.clip(np.round((Ee[:, 0] + EXT_V_OFF) * 100), 0, 65535), 0).astype(np.int64)
+            key = np.column_stack([q, np.round(Uu * 100).astype(np.int64), Cv.astype(np.int64),
+                                   ev, Ee[:, 1].astype(np.int64)])
             uniq, inv = np.unique(key, axis=0, return_inverse=True)
             inv = inv.ravel().astype(np.uint32)
             pos = (uniq[:, :4] / 100.0).astype(np.float32)   # x, y, z, u
-            col = uniq[:, 4:].astype(np.uint8)
+            col = uniq[:, 4:8].astype(np.uint8)
+            ext = uniq[:, 8:10].astype(np.uint16)             # v_enc, flags
             idx = inv.reshape(-1, 3)
             good = (idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])
             idx = idx[good].ravel()
-            blobs = [pos.tobytes(), col.tobytes(), idx.astype(np.uint32).tobytes()]
+            blobs = [pos.tobytes(), col.tobytes(), idx.astype(np.uint32).tobytes(), ext.tobytes()]
+            o_ = np.cumsum([off] + [len(b_) for b_ in blobs])
             entry = {'cx': cx, 'cz': cz, 'verts': len(pos), 'tris': len(idx) // 3,
-                     'pos': [off, len(blobs[0])], 'col': [off + len(blobs[0]), len(blobs[1])],
-                     'idx': [off + len(blobs[0]) + len(blobs[1]), len(blobs[2])]}
+                     'pos': [int(o_[0]), len(blobs[0])], 'col': [int(o_[1]), len(blobs[1])],
+                     'idx': [int(o_[2]), len(blobs[2])], 'ext': [int(o_[3]), len(blobs[3])]}
             for bl in blobs:
                 f.write(bl)
                 off += len(bl)

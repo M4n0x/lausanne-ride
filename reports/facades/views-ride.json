@@ -1,0 +1,1 @@
+[{"name":"start-ride-10s","eval":"window.__game.ctx.player.inputOverride={throttle:1,steer:0}","wait":10000},{"name":"start-ride-10s-b","wait":200}]

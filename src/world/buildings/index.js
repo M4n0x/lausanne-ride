@@ -1,13 +1,15 @@
 // Buildings layer — swissBUILDINGS3D 3.0 (LOD2) merged per 250 m chunk.
 // Data: public/data/buildings/buildings.bin.gz (pipeline/buildings/, see README there):
-//   meshopt-compressed, u16-quantized positions + u8 sRGB colour/info per vertex, one mesh per chunk,
+//   meshopt-compressed, u16-quantized positions + u8 sRGB colour/info + u16 facade attributes (ext) per vertex,
 //   all sharing ONE material; merged at runtime into 2×2-chunk groups (see GROUP). Flat shading from screen-space derivatives,
 //   so no normals are stored and back faces (roof overhangs seen from below) still light correctly.
 // Per-vertex info byte = kind << 6 | seed:  kind 0 roof, 1 wall with windows, 2 plain wall, 3 sandstone
 // (cathedral, Château Saint-Maire, other historic stone — no modern windows, masonry courses instead).
+// The facade shader (windows snapped per wall, ground floor / shopfronts, shed roofs) lives in facade.js.
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadMaybeGz } from './load.js';
 import { SHADOW_LAYER } from '../sky/math.js';
+import { createBuildingMaterial } from './facade.js';
 
 const FILE = 'buildings/buildings.bin.gz';
 
@@ -18,102 +20,6 @@ function parseHeader(buf) {
   const len = dv.getUint32(4, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, len)));
   return { header, blobOffset: 8 + len };
-}
-
-function createMaterial(THREE) {
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.88,
-    metalness: 0.0,
-    flatShading: true,
-    side: THREE.DoubleSide, // roof overhangs are single surfaces; keep them visible from below
-  });
-  // The pipeline winds every triangle outward (CCW = front): render only back faces into the shadow
-  // map so lit facades never shadow themselves (no acne), while buildings still cast full shadows.
-  mat.shadowSide = THREE.BackSide;
-  mat.name = 'buildings';
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-attribute vec4 aCol;
-attribute float aU;
-varying vec4 vBCol;
-varying vec3 vBWorld;
-varying float vBU;`)
-      // No normal attribute (flat shading uses screen-space derivatives); give the shadow normal-bias
-      // a defined direction instead of normalize(vec3(0)) = NaN (diagonal shadow artifacts).
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-vBCol = aCol;
-vBU = aU * 0.01;
-vBWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-varying vec4 vBCol;
-varying vec3 vBWorld;
-varying float vBU;
-float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-// anti-aliased box mask: 1 inside [-h, h] on a fract() coordinate centred at 0
-float bBox(float d, float h, float w) { return 1.0 - smoothstep(h - w, h + w, abs(d)); }
-// Window rhythm on a wall coordinate (u along the wall, v = world height). Returns (glass, sill band, lit).
-// Derivatives are taken here unconditionally (called outside any branch).
-vec3 bWindows(float u, float v, float seed) {
-  float period = 2.8 + fract(seed * 0.371) * 1.4;
-  float fh = 2.95 + fract(seed * 0.613) * 0.45;
-  float ww = 0.22 + fract(seed * 0.457) * 0.12;   // half-width as a fraction of the bay
-  float wh = 0.22 + fract(seed * 0.291) * 0.08;   // half-height as a fraction of the floor
-  float cu = u / period;   // u = 0 at the facade edge: first window half a bay in
-  float cv = v / fh + fract(seed * 0.83);
-  vec2 fw = fwidth(vec2(cu, cv));
-  float fade = 1.0 - smoothstep(0.12, 0.35, max(fw.x, fw.y));
-  float m = bBox(fract(cu) - 0.5, ww, fw.x) * bBox(fract(cv) - 0.55, wh, fw.y);
-  float band = bBox(fract(cv) - 0.27, 0.02, fw.y) * fade;
-  float lit = step(0.86, bHash(floor(vec2(cu, cv)) + seed * 1.37));
-  return vec3(mix(4.0 * ww * wh * 0.7, m, fade), band, lit * m * fade);
-}
-// Sandstone courses (~0.45 m) with staggered blocks. Returns albedo multiplier.
-float bStone(float u, float v) {
-  float row = floor(v / 0.45);
-  float col = floor(u / 0.95 + 0.5 * mod(row, 2.0));
-  float h = bHash(vec2(row, col));
-  vec2 fw = fwidth(vec2(u / 0.95, v / 0.45));
-  float fade = 1.0 - smoothstep(0.25, 0.6, max(fw.x, fw.y));
-  float joint = (1.0 - bBox(fract(v / 0.45) - 0.5, 0.45, fw.y)) * 0.10 * fade;
-  return (0.95 + 0.09 * h * fade) * (1.0 - joint);
-}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-float bInfo = floor(vBCol.a * 255.0 + 0.5);
-float bKind = floor(bInfo / 64.0 + 0.01);
-float bSeed = bInfo - bKind * 64.0;
-vec3 bAlbedo = pow(vBCol.rgb, vec3(2.2));
-vec3 bN = normalize(cross(dFdx(vBWorld), dFdy(vBWorld)));
-// vBU = metres along the wall plane (precomputed per facade in the pipeline: exact, no shimmer)
-vec3 bWin = bWindows(vBU, vBWorld.y, bSeed);
-float bSt = bStone(vBU, vBWorld.y);
-float bIsWall = 1.0 - smoothstep(0.3, 0.4, abs(bN.y));
-float bGlass = 0.0;
-if (bKind > 0.5 && bKind < 1.5) {
-  bGlass = bWin.x * bIsWall * 0.75;
-  vec3 glass = mix(vec3(0.07, 0.08, 0.095), vec3(0.20, 0.18, 0.15), bWin.z);
-  bAlbedo *= 1.0 - 0.07 * bWin.y * bIsWall;
-  bAlbedo = mix(bAlbedo, glass, bGlass);
-} else if (bKind > 2.5) {
-  bAlbedo *= mix(1.0, bSt, bIsWall);
-}
-// roofs: faint tile/gravel grain so large roofs are not flat colour
-float bG = bHash(floor(vBWorld.xz * 1.7));
-vec2 bFw = fwidth(vBWorld.xz * 1.7);
-if (bKind < 0.5) bAlbedo *= 1.0 + (bG - 0.5) * 0.08 * (1.0 - smoothstep(0.3, 0.8, max(bFw.x, bFw.y)));
-diffuseColor.rgb *= bAlbedo;`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.25, bGlass);`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-// eaves / passage ceilings only see the dark ground hemisphere: fake a little bounce light
-totalEmissiveRadiance += bAlbedo * 0.07 * smoothstep(0.2, 0.9, -bN.y);`);
-  };
-  mat.customProgramCacheKey = () => 'buildings-v4';
-  return mat;
 }
 
 // ------------------------------------------------------------------ render cost (perf)
@@ -157,11 +63,11 @@ function subsetIndex(idx, areas, minArea) {
   return out;
 }
 
-/** Merge decoded chunks [{c, pos, col, idx}] that share a scale into one set of buffers at `origin`. */
+/** Merge decoded chunks [{c, pos, col, ext, idx}] that share a scale into one set of buffers at `origin`. */
 function mergeChunks(parts, origin, scale) {
   let verts = 0, tris = 0;
   for (const p of parts) { verts += p.c.verts; tris += p.c.tris; }
-  const pos = new Uint16Array(verts * 4), col = new Uint8Array(verts * 4);
+  const pos = new Uint16Array(verts * 4), col = new Uint8Array(verts * 4), ext = new Uint16Array(verts * 2);
   const idx = verts > 65535 ? new Uint32Array(tris * 3) : new Uint16Array(tris * 3);
   let v0 = 0, i0 = 0;
   const ranges = [];
@@ -174,10 +80,11 @@ function mergeChunks(parts, origin, scale) {
       pos[d] = p.pos[s] + dx; pos[d + 1] = p.pos[s + 1] + dy; pos[d + 2] = p.pos[s + 2] + dz; pos[d + 3] = p.pos[s + 3];
     }
     col.set(p.col, v0 * 4);
+    ext.set(p.ext, v0 * 2);
     for (let k = 0; k < p.idx.length; k++) idx[i0 + k] = p.idx[k] + v0;
     v0 += p.c.verts; i0 += p.idx.length;
   }
-  return { pos, col, idx, ranges };
+  return { pos, col, ext, idx, ranges };
 }
 
 /** Does chunk part p fit in u16 when re-quantised to `origin`? */
@@ -206,7 +113,7 @@ export default {
     const bytes = new Uint8Array(buf);
     const root = new THREE.Group();
     root.name = 'layer:buildings';
-    const material = createMaterial(THREE);
+    const material = createBuildingMaterial(THREE);
     const shadows = !!ctx.quality?.shadows;
     let tris = 0;
     let lastYield = performance.now();
@@ -227,11 +134,13 @@ export default {
       MeshoptDecoder.decodeVertexBuffer(new Uint8Array(pos.buffer), c.verts, 8, src(c.pos));
       const col = new Uint8Array(c.verts * 4);
       MeshoptDecoder.decodeVertexBuffer(col, c.verts, 4, src(c.col));
+      const ext = new Uint16Array(c.verts * 2); // facade attributes (zeros = plain walls in older files)
+      if (c.ext) MeshoptDecoder.decodeVertexBuffer(new Uint8Array(ext.buffer), c.verts, 4, src(c.ext));
       const idx = c.indexSize === 2 ? new Uint16Array(c.tris * 3) : new Uint32Array(c.tris * 3);
       MeshoptDecoder.decodeIndexBuffer(new Uint8Array(idx.buffer), c.tris * 3, c.indexSize, src(c.idx));
       const key = `${Math.floor(c.cx / GROUP)},${Math.floor(c.cz / GROUP)}`;
       if (!buckets.has(key)) buckets.set(key, []);
-      buckets.get(key).push({ c, pos, col, idx });
+      buckets.get(key).push({ c, pos, col, ext, idx });
       tris += c.tris;
       await yieldMaybe(0.1 + 0.4 * (i / header.chunks.length));
     }
@@ -255,11 +164,13 @@ export default {
       const pAttr = new THREE.InterleavedBufferAttribute(ib, 3, 0, false);
       const uAttr = new THREE.InterleavedBufferAttribute(ib, 1, 3, false);
       const cAttr = new THREE.BufferAttribute(m.col, 4, true);
+      const eAttr = new THREE.BufferAttribute(m.ext, 2, false);
       const make = (index) => {
         const geom = new THREE.BufferGeometry();
         geom.setAttribute('position', pAttr);
         geom.setAttribute('aU', uAttr);
         geom.setAttribute('aCol', cAttr);
+        geom.setAttribute('aExt', eAttr);
         geom.setIndex(index.isBufferAttribute ? index : new THREE.BufferAttribute(index, 1));
         return geom;
       };

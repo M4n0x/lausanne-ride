@@ -1,0 +1,17 @@
+[
+ {"name":"edge-north-chase","teleport":[252,-1294,0],"eval":"window.__game.ctx.player.cameraRig.setMode('chase')","wait":3500},
+ {"name":"st-francois-chase","teleport":[-100,-615,1.9],"wait":3500},
+ {"name":"chateau-chase","teleport":[150,-1140,5.0116],"wait":3500},
+ {"name":"cathedrale-dock-chase","teleport":[125,-907,-1.421],"wait":3500},
+ {"name":"edge-east-chase","teleport":[900,-400,1.57],"wait":3500},
+ {"name":"under-grandpont-chase","teleport":[-320,-735,1.4],"wait":3500},
+ {"name":"oscherins-chase","teleport":[-378,712,0],"wait":3500},
+ {"name":"cathedral-terrace-chase","teleport":[49,-892,-1.2],"wait":3500},
+ {"name":"escaliers-chase","teleport":[-1.4,-883.5,0.6],"wait":3500},
+ {"name":"cathedral-terrace-aerial","cam":[-20,570,-850,49,524,-892],"wait":2500},
+ {"name":"escaliers-aerial","cam":[-60,530,-850,10,500,-900],"wait":2500},
+ {"name":"flon-spikes-aerial","cam":[-380,520,-690,-280,480,-760],"wait":2500},
+ {"name":"edge-east-aerial","cam":[820,600,-330,900,523,-400],"wait":2500},
+ {"name":"edge-north-aerial","cam":[200,560,-1240,252,519,-1294],"wait":2500},
+ {"name":"st-francois-aerial","cam":[-150,540,-560,-100,493,-615],"wait":2500}
+]

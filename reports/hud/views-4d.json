@@ -1,0 +1,10 @@
+[
+ {"name":"w4d-warm","wait":2500},
+ {"name":"w4d-ouchy-plaza","teleport":[-440,823,0],"wait":3000},
+ {"name":"w4d-rue-de-bourg","teleport":[60,-640,0.3],"wait":3000},
+ {"name":"w4d-cath-alley","teleport":[60,-870,1.6],"wait":3000},
+ {"name":"w4d-map-edge","teleport":[900,-400,0],"wait":3000},
+ {"name":"w4d-cath-south-street","cam":[104,526.5,-893,112,532,-915],"wait":4000},
+ {"name":"w4d-esc-bottom","cam":[-12,499.5,-868,0,503,-890],"wait":4000},
+ {"name":"w4d-aerial-cathedral-spire-s","cam":[61,600,-780,61,520,-911],"wait":2500}
+]

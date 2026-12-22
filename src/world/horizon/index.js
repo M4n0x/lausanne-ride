@@ -159,10 +159,12 @@ export default {
     const shared = {
       uSat: { value: 0.86 }, uContrast: { value: 0.9 }, uPivot: { value: 0.16 },
       uHazeColor: { value: new THREE.Color(DEFAULT_HAZE) },
-      uHazeDist: { value: 32000 },     // aerial perspective e-folding distance at lake level (m)
-      uHazeHeight: { value: 2500 },    // haze thins with altitude (scale height, m)
-      uHazeMax: { value: 0.88 },
-      uSnowLine: { value: 1850 },
+      uHazeDist: { value: 30000 },     // aerial perspective e-folding distance (m)
+      uHazeHeight: { value: 3000 },    // haze thins with altitude (scale height, m), half-weighted
+      uHazeMax: { value: 0.86 },
+      uSnowLine: { value: 1700 },
+      uSunDir: { value: new THREE.Vector3(-0.66, 0.5, 0.47).normalize() }, // toward the sun; follows ctx.sun
+      uSunCol: { value: new THREE.Color(1.0, 0.82, 0.61) },
       uRingKx: { value: R.tex.kx }, uRingKz: { value: R.tex.kz }, uRingKp: { value: R.tex.kp }, uRingSize: { value: R.tex.size },
       uFarK: { value: F.tex.k }, uFarKp: { value: F.tex.kp }, uFarSize: { value: F.tex.size },
       uRingHalf: { value: (R.res * (R.n - 1)) / 2 },
@@ -175,7 +177,8 @@ export default {
 varying vec3 vHzWorld;
 varying vec3 vHzNormal;
 uniform float uSat, uContrast, uPivot, uHazeDist, uHazeHeight, uHazeMax, uSnowLine, uRingSize, uFarSize, uRingHalf, uEarthK;
-uniform vec3 uHazeColor;
+uniform vec3 uHazeColor, uSunDir, uSunCol;
+float hzSnowF = 0.0; // snow cover of this fragment (set while sampling, used by the far lighting tweaks)
 uniform float uRingKx[${nR}], uRingKz[${nR}], uRingKp[${nR}], uFarK[${nF}], uFarKp[${nF}];
 uniform sampler2D uFarMap;
 const vec3 HZ_WATER = vec3(0.07, 0.17, 0.27); // muted lake blue (linear), close to the water layer at a distance
@@ -195,9 +198,12 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
   float nz = hzNoise(p.xz * 0.0011) * 0.6 + hzNoise(p.xz * 0.0047) * 0.4;
   float rock = smoothstep(1500.0, 2100.0, alt + nz * 250.0) * smoothstep(0.25, 0.55, slope);
   c = mix(c, vec3(0.42, 0.40, 0.38) * (0.8 + 0.4 * nz), rock * 0.55);
-  float snow = smoothstep(uSnowLine - 120.0, uSnowLine + 260.0, alt + (nz - 0.5) * 360.0);
-  snow *= 1.0 - smoothstep(0.58, 0.82, slope);              // cliffs stay dark
-  return mix(c, vec3(0.93, 0.95, 0.98), snow);
+  // snow above ~1700 m on slopes under ~40° (1 - cos 40° = 0.234); steeper faces stay rock
+  float snow = smoothstep(uSnowLine - 100.0, uSnowLine + 200.0, alt + (nz - 0.5) * 300.0);
+  snow *= 1.0 - smoothstep(0.19, 0.27, slope);
+  snow = max(snow, smoothstep(2600.0, 2900.0, alt) * (1.0 - smoothstep(0.3, 0.45, slope))); // high peaks hold more
+  hzSnowF = snow;
+  return mix(c, vec3(0.92, 0.94, 0.97), snow);
 }`;
 
     function patch(material, kind) {
@@ -231,9 +237,19 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
           // (so the Alps across the lake still read), thinner with altitude.
           shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `
 {
+  vec3 hzN = normalize(vHzNormal);
+  vec3 hzV = normalize(cameraPosition - vHzWorld);
   float d = length(vHzWorld - cameraPosition);
+  float alt = vHzWorld.y + uEarthK * dot(vHzWorld.xz, vHzWorld.xz);
+  float ndl = dot(hzN, uSunDir);
+  // sunlit snow glows a little; ridges turned to the sun get a warm rim
+  gl_FragColor.rgb += hzSnowF * max(ndl, 0.0) * uSunCol * 0.35;
+  float rim = pow(1.0 - clamp(dot(hzN, hzV), 0.0, 1.0), 4.0) * smoothstep(0.05, 0.5, ndl) * smoothstep(700.0, 1400.0, alt);
+  gl_FragColor.rgb += rim * uSunCol * vec3(1.0, 0.72, 0.45) * 0.45;
+  // aerial perspective: distance-graded, bluish in the middle distance, sky-fog colour at the skyline,
+  // so successive ridges separate into lighter, bluer silhouettes
   float h = max(0.0, 0.5 * (vHzWorld.y + cameraPosition.y) - 372.0);
-  float haze = (1.0 - exp(-d / uHazeDist)) * exp(-h / uHazeHeight);
+  float haze = (1.0 - exp(-pow(d / uHazeDist, 1.6))) * mix(1.0, exp(-h / uHazeHeight), 0.4); // steeper with distance: clear front ridges, pale back ones
   #ifdef USE_FOG
     #ifdef FOG_EXP2
       float sf = 1.0 - exp(-fogDensity * fogDensity * d * d);
@@ -242,15 +258,14 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
     #endif
     haze = mix(max(haze, sf), haze, smoothstep(5000.0, 11000.0, d));
   #endif
-  // distance desaturates and cools the land (blue-grey ridges) before the haze veil
   float l = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, l * vec3(0.82, 0.95, 1.18), 0.6 * smoothstep(6000.0, 30000.0, d));
-  vec3 hazeCol = uHazeColor * vec3(0.94, 0.98, 1.06);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, l * vec3(0.80, 0.94, 1.2), 0.55 * smoothstep(6000.0, 30000.0, d) * (1.0 - hzSnowF * 0.6));
+  vec3 hazeCol = mix(uHazeColor * vec3(0.74, 0.87, 1.10), uHazeColor, smoothstep(22000.0, 60000.0, d));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeCol, min(haze, uHazeMax));
 }`);
         }
       };
-      material.customProgramCacheKey = () => `horizon-${kind}-v1`;
+      material.customProgramCacheKey = () => `horizon-${kind}-v2`;
     }
 
     // ------------------------------------------------------------------ ring mesh (awaited) + placeholder colour
@@ -260,7 +275,9 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
     patch(ringMat, 'ring');
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.name = 'horizon:ring';
-    ring.receiveShadow = !!ctx.quality?.shadows;
+    // No shadow receiving: the sky's shadow box only covers the ride area, and sampling it out here
+    // darkened trench/gorge floors (the "dark band" along the A9 at Vennes).
+    ring.receiveShadow = false;
     ring.matrixAutoUpdate = false;
     root.add(ring);
     // The ring samples the far imagery at its outer edge; until it arrives use the ring texture.
@@ -316,7 +333,7 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
         const bMesh = new THREE.Mesh(bGeo, bMat);
         bMesh.name = 'horizon:buildings';
         bMesh.matrixAutoUpdate = false;
-        bMesh.receiveShadow = !!ctx.quality?.shadows;
+        bMesh.receiveShadow = false;
         bMesh.updateMatrixWorld(true);
         await warm(ctx, bMesh);
         if (disposed) { bGeo.dispose(); bMat.dispose(); return; }
@@ -359,6 +376,7 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
     const kick = () => startDeferred();
 
     const tmpColor = new THREE.Color();
+    const tmpVec = new THREE.Vector3();
     return {
       root,
       ring,
@@ -378,6 +396,13 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
         if (f && f.color) shared.uHazeColor.value.copy(f.color);
         else if (scene.background && scene.background.isColor) shared.uHazeColor.value.copy(scene.background);
         else shared.uHazeColor.value.copy(tmpColor.set(DEFAULT_HAZE));
+        const sun = ctx.sun;
+        if (sun) {
+          sun.updateMatrixWorld?.();
+          shared.uSunDir.value.setFromMatrixPosition(sun.matrixWorld).sub(sun.target.getWorldPosition(tmpVec)).normalize();
+          const c = sun.color, m = Math.max(c.r, c.g, c.b) || 1;
+          shared.uSunCol.value.setRGB(c.r / m, c.g / m, c.b / m);
+        }
       },
       stats() {
         const tris = (m) => (m ? m.geometry.index.count / 3 : 0);

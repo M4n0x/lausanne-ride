@@ -130,7 +130,7 @@ for (let j = 0; j < R.n; j++) for (let i = 0; i < R.n; i++) {
   ringIn[k] = depth;
   if (depth > 45) ringTol[k] = Infinity;
   else if (outside < 70) ringTol[k] = 0.02; // full resolution along the seam
-  else ringTol[k] = Math.max(0.35, Number(process.env.RING_K || 0.0022) * outside);
+  else ringTol[k] = Math.max(0.35, Number(process.env.RING_K || 0.0028) * outside);
 }
 const ringMesh = rtin(ringH, R.n, ringTol, (a, b, c) => ringIn[a] > 30 && ringIn[b] > 30 && ringIn[c] > 30);
 
@@ -149,7 +149,12 @@ for (let j = 0; j < F.n; j++) for (let i = 0; i < F.n; i++) {
   farIn[k] = depth;
   if (depth > 200) farTol[k] = Infinity;
   else if (Math.abs(depth) <= 200) farTol[k] = 0.05; // tight seam with the ring
-  else farTol[k] = Math.max(1.0, Number(process.env.FAR_K || 0.0016) * d);
+  else {
+    // mountains form the skyline: tighter error up high, looser on the lowlands/plateau
+    const hi = Math.min(1, Math.max(0, (farH[k] - 900) / 700));
+    const f = Number(process.env.FAR_LO || 2.0) + (Number(process.env.FAR_HI || 0.45) - Number(process.env.FAR_LO || 2.0)) * hi;
+    farTol[k] = Math.max(1.0, Number(process.env.FAR_K || 0.0016) * f * d);
+  }
 }
 const farMesh = rtin(farH, F.n, farTol, (a, b, c) => farIn[a] > 100 && farIn[b] > 100 && farIn[c] > 100);
 

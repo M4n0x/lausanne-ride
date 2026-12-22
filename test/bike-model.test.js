@@ -156,3 +156,66 @@ test('camera rig: chase pulls in in front of a wall', () => {
   assert.ok(camera.position.z < 2 && camera.position.z > 0, `camera z ${camera.position.z}`);
   rig.dispose();
 });
+
+test('camera rig: sphere cast + push-out keep the chase camera out of kiosks and wall slabs beside it', () => {
+  const flat = { getHeight: () => 500, lakeLevel: 372.13 };
+  const run = (setup) => {
+    const world = new CollisionWorld(flat);
+    setup(world);
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.25, 1000);
+    const rig = createCameraRig({ THREE, camera, collision: world, heightfield: flat, state: 'ride' });
+    const st = { x: 0, y: 500, z: 0, heading: 0, speed: 3 };
+    rig.snap(st);
+    const xs = [];
+    for (let i = 0; i < 120; i++) { rig.update(1 / 60, st); xs.push(camera.position.clone()); }
+    rig.dispose();
+    return xs;
+  };
+  // dock kiosk (2.2 m tall circle) just off the line behind the rider
+  const kiosk = run((w) => w.addCircle(0.6, 3, 0.4, { yMin: 499.7, yMax: 502.2, kind: 'dock' }));
+  for (const p of kiosk) assert.ok(Math.hypot(p.x - 0.6, p.z - 3) > 0.4 + 0.3, `inside kiosk ${p.x.toFixed(2)},${p.z.toFixed(2)}`);
+  // wall slab parallel to the line, right beside where the camera wants to be
+  const slab = run((w) => w.addWall(0.3, 2.5, 0.3, 9, { yMin: 495, yMax: 520, kind: 'building' }));
+  for (const p of slab) assert.ok(0.3 - p.x >= 0.4, `camera too close to slab: x ${p.x.toFixed(2)}`);
+  // smooth: no frame-to-frame jumps once settled
+  for (let i = 31; i < slab.length; i++) assert.ok(slab[i].distanceTo(slab[i - 1]) < 0.05, 'no jitter');
+  // tall wall behind (above the old 0.75–2.4 m band only): still pulls in
+  const high = run((w) => w.addWall(-20, 3, 20, 3, { yMin: 502.2, yMax: 530, kind: 'building' }));
+  assert.ok(high.at(-1).z < 3, `camera z ${high.at(-1).z}`);
+});
+
+test('camera rig: stays ≥ 0.3 m under camera ceilings (fake covered strip), smooth in and out', () => {
+  const flat = { getHeight: () => 500, lakeLevel: 372.13 };
+  const world = new CollisionWorld(flat);
+  const ROOF = 502.6; // 2.6 m roof over a 4 m wide strip, z ∈ [−40, 0]
+  const roof = (x, z) => (Math.abs(x) < 2 && z < 0 && z > -40 ? ROOF : null);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.25, 1000);
+  for (const mode of ['chase', 'cinematic']) {
+    const ctx = { THREE, camera, collision: world, heightfield: flat, state: 'ride', cameraCeilings: [roof] };
+    const rig = createCameraRig(ctx);
+    rig.setMode(mode);
+    const st = { x: 0, y: 500, z: 20, heading: 0, speed: 4 };
+    rig.snap(st);
+    let prev = camera.position.clone(), covered = 0, maxStep = 0;
+    for (let i = 0; i < 60 * 20; i++) {  // ride north through the strip and out the other side
+      st.z -= st.speed / 60;
+      rig.update(1 / 60, st);
+      const c = camera.position;
+      const under = roof(c.x, c.z);
+      if (under !== null) { covered++; assert.ok(c.y <= under - 0.3 + 1e-6, `${mode}: camera ${c.y.toFixed(2)} vs roof ${under}`); }
+      if (mode === 'chase' && roof(st.x, st.z) !== null) assert.ok(c.y <= ROOF - 0.3 + 1e-6, 'rider covered → camera under the roof');
+      if (i > 0) maxStep = Math.max(maxStep, Math.abs(c.y - prev.y));
+      prev = c.clone();
+    }
+    if (mode === "chase") assert.ok(covered > 60, `${mode}: camera spent time under the roof (${covered})`);
+    assert.ok(maxStep < 0.08, `${mode}: no height pop (max ${maxStep.toFixed(3)} m/frame)`);
+    rig.dispose();
+  }
+  // empty / missing arrays: no effect, no errors
+  for (const cameraCeilings of [[], undefined]) {
+    const rig = createCameraRig({ THREE, camera, collision: world, heightfield: flat, state: 'ride', cameraCeilings });
+    rig.snap({ x: 0, y: 500, z: 0, heading: 0, speed: 10 });
+    assert.ok(camera.position.y > 502.2);
+    rig.dispose();
+  }
+});

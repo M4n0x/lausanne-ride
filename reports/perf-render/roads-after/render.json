@@ -1,0 +1,331 @@
+{
+ "base": "http://127.0.0.1:5238/",
+ "query": "",
+ "size": "1920x1080",
+ "frames": 90,
+ "at": "2026-12-22T19:47:16.690Z",
+ "results": [
+  {
+   "calls": 126,
+   "shadowCalls": 30,
+   "tris": 1433833,
+   "shadowTris": 110143,
+   "callsMed": 96,
+   "trisMed": 1323690,
+   "shadowFrames": 4,
+   "frames": 91,
+   "gpuMs": 3.881083,
+   "gpuP95": 7.756999,
+   "cpuMs": 0.7999999970197678,
+   "intervalMs": 16.69999998807907,
+   "programs": 23,
+   "geometries": 225,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-0"
+  },
+  {
+   "calls": 120,
+   "shadowCalls": 44,
+   "tris": 1675927,
+   "shadowTris": 259723,
+   "callsMed": 76,
+   "trisMed": 1416204,
+   "shadowFrames": 4,
+   "frames": 91,
+   "gpuMs": 4.214791,
+   "gpuP95": 7.933458,
+   "cpuMs": 0.7000000029802322,
+   "intervalMs": 16.69999998807907,
+   "programs": 25,
+   "geometries": 315,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-10"
+  },
+  {
+   "calls": 153,
+   "shadowCalls": 55,
+   "tris": 1824121,
+   "shadowTris": 319101,
+   "callsMed": 98,
+   "trisMed": 1505020,
+   "shadowFrames": 4,
+   "frames": 91,
+   "gpuMs": 6.242416,
+   "gpuP95": 9.22775,
+   "cpuMs": 0.8999999910593033,
+   "intervalMs": 16.700000002980232,
+   "programs": 25,
+   "geometries": 383,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-20"
+  },
+  {
+   "calls": 88,
+   "shadowCalls": 25,
+   "tris": 758524,
+   "shadowTris": 68904,
+   "callsMed": 63,
+   "trisMed": 689620,
+   "shadowFrames": 4,
+   "frames": 91,
+   "gpuMs": 2.5705,
+   "gpuP95": 7.88,
+   "cpuMs": 0.7000000029802322,
+   "intervalMs": 16.69999998807907,
+   "programs": 25,
+   "geometries": 396,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-30"
+  },
+  {
+   "calls": 133,
+   "shadowCalls": 30,
+   "tris": 1435143,
+   "shadowTris": 150156,
+   "callsMed": 103,
+   "trisMed": 1284987,
+   "shadowFrames": 3,
+   "frames": 91,
+   "gpuMs": 9.452875,
+   "gpuP95": 10.627916,
+   "cpuMs": 0.7000000029802322,
+   "intervalMs": 16.69999998807907,
+   "programs": 26,
+   "geometries": 237,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "debug",
+   "name": "lake"
+  },
+  {
+   "calls": 97,
+   "shadowCalls": 27,
+   "tris": 1295075,
+   "shadowTris": 148023,
+   "callsMed": 70,
+   "trisMed": 1147052,
+   "shadowFrames": 4,
+   "frames": 91,
+   "gpuMs": 7.2165,
+   "gpuP95": 10.49625,
+   "cpuMs": 0.5,
+   "intervalMs": 16.69999998807907,
+   "programs": 27,
+   "geometries": 289,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "debug",
+   "name": "cathedral"
+  },
+  {
+   "calls": 66,
+   "shadowCalls": 20,
+   "tris": 801955,
+   "shadowTris": 53854,
+   "callsMed": 66,
+   "trisMed": 801955,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 3.032124,
+   "gpuP95": 6.816541,
+   "cpuMs": 0.5999999940395355,
+   "intervalMs": 16.700000002980232,
+   "programs": 27,
+   "geometries": 298,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "ouchy"
+  },
+  {
+   "calls": 117,
+   "shadowCalls": 28,
+   "tris": 1935852,
+   "shadowTris": 129024,
+   "callsMed": 117,
+   "trisMed": 1935852,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 2.798874,
+   "gpuP95": 5.473875,
+   "cpuMs": 0.7999999970197678,
+   "intervalMs": 16.700000002980232,
+   "programs": 27,
+   "geometries": 323,
+   "textures": 155,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "flon"
+  },
+  {
+   "calls": 89,
+   "shadowCalls": 23,
+   "tris": 1242512,
+   "shadowTris": 109911,
+   "callsMed": 89,
+   "trisMed": 1242512,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 3.821583,
+   "gpuP95": 9.383249,
+   "cpuMs": 0.7000000029802322,
+   "intervalMs": 16.700000002980232,
+   "programs": 27,
+   "geometries": 340,
+   "textures": 155,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "gare"
+  },
+  {
+   "calls": 121,
+   "shadowCalls": 24,
+   "tris": 1983181,
+   "shadowTris": 69349,
+   "callsMed": 113,
+   "trisMed": 1741209,
+   "shadowFrames": 364,
+   "frames": 364,
+   "gpuMs": 4.747458,
+   "gpuP95": 10.001791,
+   "cpuMs": 0.8999999910593033,
+   "intervalMs": 16.700000002980232,
+   "programs": 26,
+   "geometries": 140,
+   "textures": 156,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "robot"
+  }
+ ],
+ "sweep": [
+  {
+   "t": 0,
+   "calls": 131,
+   "shadowCalls": 30,
+   "tris": 1448809
+  },
+  {
+   "t": 2,
+   "calls": 125,
+   "shadowCalls": 26,
+   "tris": 1428024
+  },
+  {
+   "t": 4,
+   "calls": 144,
+   "shadowCalls": 43,
+   "tris": 1590401
+  },
+  {
+   "t": 6,
+   "calls": 149,
+   "shadowCalls": 52,
+   "tris": 1750498
+  },
+  {
+   "t": 8,
+   "calls": 137,
+   "shadowCalls": 53,
+   "tris": 1709842
+  },
+  {
+   "t": 10,
+   "calls": 120,
+   "shadowCalls": 44,
+   "tris": 1675927
+  },
+  {
+   "t": 12,
+   "calls": 116,
+   "shadowCalls": 44,
+   "tris": 1527106
+  },
+  {
+   "t": 14,
+   "calls": 110,
+   "shadowCalls": 38,
+   "tris": 1457551
+  },
+  {
+   "t": 16,
+   "calls": 89,
+   "shadowCalls": 30,
+   "tris": 1213857
+  },
+  {
+   "t": 18,
+   "calls": 88,
+   "shadowCalls": 25,
+   "tris": 1290742
+  },
+  {
+   "t": 20,
+   "calls": 148,
+   "shadowCalls": 55,
+   "tris": 1758395
+  },
+  {
+   "t": 22,
+   "calls": 126,
+   "shadowCalls": 32,
+   "tris": 1742790
+  },
+  {
+   "t": 24,
+   "calls": 108,
+   "shadowCalls": 28,
+   "tris": 1546019
+  },
+  {
+   "t": 26,
+   "calls": 101,
+   "shadowCalls": 24,
+   "tris": 1293695
+  },
+  {
+   "t": 28,
+   "calls": 115,
+   "shadowCalls": 40,
+   "tris": 1083551
+  },
+  {
+   "t": 30,
+   "calls": 93,
+   "shadowCalls": 25,
+   "tris": 756928
+  },
+  {
+   "t": 32,
+   "calls": 67,
+   "shadowCalls": 16,
+   "tris": 719463
+  },
+  {
+   "t": 34,
+   "calls": 53,
+   "shadowCalls": 17,
+   "tris": 662882
+  },
+  {
+   "t": 36,
+   "calls": 56,
+   "shadowCalls": 18,
+   "tris": 691307
+  },
+  {
+   "t": 38,
+   "calls": 58,
+   "shadowCalls": 17,
+   "tris": 660582
+  }
+ ]
+}

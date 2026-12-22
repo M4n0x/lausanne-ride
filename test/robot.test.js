@@ -144,3 +144,32 @@ test('problems: owners, clustering radius, determinism of the rng', () => {
   const a = createRng(7), b = createRng(7);
   for (let i = 0; i < 5; i++) assert.equal(a.next(), b.next());
 });
+
+test('graph: exclude list removes ways by OSM id and counts them', () => {
+  const { hf, world } = flatWorld();
+  const g = buildGraph(ROADS, { heightfield: hf, world, bounds: BOUNDS, excludeWays: [12, 999] });
+  assert.equal(g.skipped.excluded, 1);
+  assert.deepEqual(g.excludedIds, [12]);
+  assert.ok(!g.ways.some((w) => w.id === 12));
+});
+
+test('coverage planner: a failing target is retried once, then given up; the next route escapes by teleport', () => {
+  const { hf, world } = flatWorld();
+  const g = buildGraph(ROADS, { heightfield: hf, world, bounds: BOUNDS });
+  const planner = createCoveragePlanner(g, { world, bothDirs: false, maxAttempts: 2, targetBudget: 1000 });
+  const trapped = { x: -55, z: -147, y: 400, time: 0 }; // where the bike got stuck
+  const bad = planner.next({ x: 0, z: -2, y: 400, time: 0 }).task; // pretend this target always fails
+  let p = { task: bad }, failed = 0;
+  const planned = new Map();
+  planner.result(p, 'failed', 30, trapped); failed++;
+  planned.set(bad, 1);
+  while ((p = planner.next(trapped))) {
+    if (failed) assert.ok(p.meta.escape && p.teleport, 'route after a failure teleports out of the trap');
+    planned.set(p.task, (planned.get(p.task) || 0) + 1);
+    if (p.task === bad) { planner.result(p, 'failed', 30, trapped); failed = 1; } else { planner.result(p, 'done', 5, trapped); failed = 0; }
+  }
+  assert.equal(planned.get(bad), 2, 'failed target tried twice');
+  assert.equal(planner.gaveUp.length, 1, 'then given up');
+  assert.equal(planned.size, planner.total, 'every target planned');
+  assert.ok([...planned].every(([t, n]) => t === bad || n === 1));
+});

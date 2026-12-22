@@ -8,14 +8,19 @@
 export const LAYERS = [
   { name: 'sky', load: () => import('./sky/index.js') },
   { name: 'horizon', load: () => import('./horizon/index.js') },
+  { name: 'clouds', load: () => import('./clouds/index.js') },
   { name: 'terrain', load: () => import('./terrain/index.js') },
   { name: 'water', load: () => import('./water/index.js') },
+  { name: 'boats', load: () => import('./boats/index.js') },
   { name: 'buildings', load: () => import('./buildings/index.js') },
   { name: 'roads', load: () => import('./roads/index.js') },
+  { name: 'traffic', load: () => import('./traffic/index.js') },
   { name: 'trees', load: () => import('./trees/index.js') },
+  { name: 'grass', load: () => import('./grass/index.js') },
   { name: 'docks', load: () => import('./docks/index.js') },
   { name: 'props', load: () => import('./props/index.js') },
   { name: 'landmarks', load: () => import('./landmarks/index.js') },
+  { name: 'heroes', load: () => import('./heroes/index.js') },
   { name: 'audio', load: () => import('./audio/index.js') },
 ];
 
@@ -25,4 +30,6 @@ export const COLLIDERS = [
   { name: 'trees', load: () => import('./trees/colliders.js') },
   { name: 'docks', load: () => import('./docks/colliders.js') },
   { name: 'props', load: () => import('./props/colliders.js') },
+  { name: 'heroes', load: () => import('./heroes/colliders.js') },
+  { name: 'traffic', load: () => import('./traffic/colliders.js') },
 ];

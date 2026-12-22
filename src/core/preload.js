@@ -28,6 +28,7 @@ const ASSET_FILES_1 = {
   docks: ['docks/docks.json'],
   props: ['props/props.json'],
   landmarks: ['landmarks/landmarks.json'],
+  heroes: ['heroes/heroes.json'],
 };
 const ASSET_FILES_2 = {
   roads: ['roads/roads.json'],

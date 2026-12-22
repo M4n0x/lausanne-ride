@@ -1,0 +1,146 @@
+{
+ "ready": true,
+ "loadMs": 3041,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 18,
+  "layers": {
+   "sky": 309,
+   "heroes": 309,
+   "landmarks": 564,
+   "docks": 570,
+   "trees": 585,
+   "props": 632,
+   "water": 633,
+   "horizon": 637,
+   "audio": 759,
+   "buildings": 885,
+   "terrain": 1323,
+   "roads": 1449
+  },
+  "colliders": {
+   "heroes": 309,
+   "trees": 332,
+   "roads": 340,
+   "docks": 565,
+   "props": 673,
+   "buildings": 758
+  },
+  "ready": 2142,
+  "warmup": 574
+ },
+ "errors": [],
+ "frames": 1735,
+ "loaded": {
+  "requests": 30,
+  "bytes": 18897324,
+  "failed": 0
+ },
+ "render": {
+  "calls": 113,
+  "triangles": 1265291,
+  "geometries": 363,
+  "textures": 152
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/facades/before/flon.png",
+   "calls": 117,
+   "triangles": 1935852,
+   "state": "ride",
+   "player": {
+    "x": -507,
+    "y": 479.4,
+    "z": -806,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/before/palud.png",
+   "calls": 80,
+   "triangles": 1329641,
+   "state": "ride",
+   "player": {
+    "x": -56,
+    "y": 490.1,
+    "z": -838,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/before/gare.png",
+   "calls": 84,
+   "triangles": 1242512,
+   "state": "ride",
+   "player": {
+    "x": -268,
+    "y": 449.1,
+    "z": -353,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/facades/before/bourg.png",
+   "calls": 97,
+   "triangles": 1579347,
+   "state": "ride",
+   "player": {
+    "x": -20,
+    "y": 494.6,
+    "z": -640,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/before/av-ouchy.png",
+   "calls": 117,
+   "triangles": 1869316,
+   "state": "ride",
+   "player": {
+    "x": -466,
+    "y": 395.2,
+    "z": 513,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/before/chateau-ouchy.png",
+   "calls": 93,
+   "triangles": 1350883,
+   "state": "ride",
+   "player": {
+    "x": -520,
+    "y": 375.4,
+    "z": 830,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/before/gare-shed-air.png",
+   "calls": 63,
+   "triangles": 1184551,
+   "state": "debug",
+   "player": {
+    "x": -520,
+    "y": 375.4,
+    "z": 830,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/before/aerial.png",
+   "calls": 113,
+   "triangles": 1265291,
+   "state": "debug",
+   "player": {
+    "x": -520,
+    "y": 375.4,
+    "z": 830,
+    "speed": 0
+   }
+  }
+ ]
+}

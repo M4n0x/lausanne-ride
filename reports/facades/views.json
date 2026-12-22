@@ -1,0 +1,12 @@
+[
+ {"name":"flon","teleport":[-507,-806,1.9],"wait":3500},
+ {"name":"palud","teleport":[-56,-838,-0.6],"wait":3500},
+ {"name":"gare","teleport":[-268,-353,-2.1],"wait":3500},
+ {"name":"bourg","teleport":[-20,-640,1.6],"wait":3500},
+ {"name":"av-ouchy","teleport":[-466,513,0.31],"wait":3500},
+ {"name":"chateau-ouchy","teleport":[-520,830,1.57],"wait":3500},
+ {"name":"gare-shed-air","cam":[-250,520,-200,-300,450,-330],"wait":3000},
+ {"name":"gare-under-shed","cam":[-400,448.5,-290,-330,451,-300],"wait":3000},
+ {"name":"flon-grandpont","cam":[-170,560,-560,-260,480,-740],"wait":3000},
+ {"name":"aerial","cam":[-300,1100,2300,0,430,-600],"wait":4000}
+]

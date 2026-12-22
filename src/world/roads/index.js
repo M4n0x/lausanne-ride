@@ -5,14 +5,29 @@
 //   render.json   render hints (footways inside squares, lift/elevator bridge stubs)
 //   bridges.json  bridge structures (deck stations, piers, arches) + collision decks
 //   areas.bin.gz  paved squares pre-triangulated on the 2 m terrain grid
-// Geometry is generated here (src/world/roads/build.js, pure JS) in time-sliced batches and
-// merged into ≤ 7 materials × 6 spatial tiles. Ground-hugging materials pull their vertices
+// Geometry is generated here (src/world/roads/build.js, pure JS) in time-sliced batches.
+// Render cost (perf): ONE material for everything — the five ground textures are layers of a texture
+// array, base colour per vertex, roughness per layer (attribute rmat = layer / kind) — merged into
+// TILES_X × TILES_Z spatial tiles (≤ 12 draw calls instead of 7 × 6). Each tile's index is ordered
+// base first (structure, asphalt, sidewalk, gravel, pavers), detail last (steps, markings): beyond
+// DETAIL_DIST from the tile the draw range stops before the detail (sub-pixel there). Ground-hugging materials pull their vertices
 // toward the camera in view space (distance-proportional depth bias, per-vertex level) so roads
 // never z-fight with the terrain LODs or with each other. Shadows: receive only.
-import { buildRoads, decodeAreas, splitTiles, GROUPS } from './build.js';
+import { buildRoads, decodeAreas } from './build.js';
 
 const BIAS = 0.0011;          // view-space pull at level 0 (fraction of distance)
 const BIAS_PER_LEVEL = 0.32;  // extra pull per level, relative to BIAS
+
+// Merged material: layer per group (texture array layer; 5 = plain white), roughness per group,
+// base colour (sRGB) for the textured groups (markings / structure keep their vertex colours).
+const LAYER = { asphalt: 0, sidewalk: 1, gravel: 2, pavers: 3, steps: 4, markings: 5, structure: 6 };
+const ROUGH = [0.92, 0.95, 1.0, 0.9, 0.95, 0.6, 0.9];
+const BASE = { asphalt: 0x625f5b, sidewalk: 0x9a948c, gravel: 0xb3a587, pavers: 0xbdb6a9, steps: 0xbcb4a6 };
+const ORDER = ['structure', 'asphalt', 'sidewalk', 'gravel', 'pavers', 'steps', 'markings'];
+const DETAIL = new Set(['steps', 'markings']);
+const TEX_SIZE = 512;
+const TILES_X = 3, TILES_Z = 4, X0 = -1250, Z0 = -1500, TW = 2500 / TILES_X, TH = 3000 / TILES_Z;
+const DETAIL_DIST = 350;      // m from the camera to a tile's box beyond which steps + markings are skipped
 
 function canvasTexture(THREE, size, draw, aniso) {
   const c = document.createElement('canvas');
@@ -85,6 +100,125 @@ function makeTextures(THREE, aniso) {
   };
 }
 
+/** The five canvas textures as layers of one sRGB texture array (+ a white layer), TEX_SIZE². */
+function textureArray(THREE, tex, aniso) {
+  const names = ['asphalt', 'sidewalk', 'gravel', 'pavers', 'steps'];
+  const n = TEX_SIZE, layers = names.length + 1;
+  const data = new Uint8Array(n * n * 4 * layers);
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  names.forEach((name, k) => {
+    g.imageSmoothingEnabled = true;
+    g.clearRect(0, 0, n, n);
+    g.drawImage(tex[name].image, 0, 0, n, n);
+    const px = g.getImageData(0, 0, n, n).data;
+    // CanvasTexture uploads with flipY: row 0 of the canvas is v = 1. Match it.
+    for (let r = 0; r < n; r++) data.set(px.subarray(r * n * 4, (r + 1) * n * 4), k * n * n * 4 + (n - 1 - r) * n * 4);
+  });
+  data.fill(255, names.length * n * n * 4);
+  const t = new THREE.DataArrayTexture(data, n, n, layers);
+  t.format = THREE.RGBAFormat;
+  t.type = THREE.UnsignedByteType;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = aniso;
+  t.needsUpdate = true;
+  return t;
+}
+
+function mergedMaterial(THREE, arrayTex) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uRoadBias = { value: BIAS };
+    sh.uniforms.uRoadTex = { value: arrayTex };
+    sh.uniforms.uRoadRough = { value: ROUGH };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float lvl;\nattribute float rmat;\nuniform float uRoadBias;\nvarying float vRoadMat;\nvarying vec2 vRoadUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadMat = rmat;\nvRoadUv = uv;')
+      // ground groups pull towards the camera (no z-fighting with the terrain LODs); structure doesn't
+      .replace('#include <project_vertex>', `#include <project_vertex>
+  float roadPull = rmat > 5.5 ? 0.0 : uRoadBias * (1.0 + ${BIAS_PER_LEVEL.toFixed(3)} * lvl);
+  mvPosition.xyz *= 1.0 - roadPull;
+  gl_Position = projectionMatrix * mvPosition;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uRoadTex;\nuniform float uRoadRough[7];\nvarying float vRoadMat;\nvarying vec2 vRoadUv;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float roadLayer = min(floor(vRoadMat + 0.5), 5.0);
+  diffuseColor.rgb *= texture(uRoadTex, vec3(vRoadUv, roadLayer)).rgb;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = uRoadRough[int(vRoadMat + 0.5)];');
+  };
+  mat.customProgramCacheKey = () => 'roads-merged-v1';
+  return mat;
+}
+
+/** All groups -> TILES_X × TILES_Z tiles, each one vertex set, index = base groups then detail groups. */
+async function mergeTiles(THREE, geos, yieldFn) {
+  const nTiles = TILES_X * TILES_Z;
+  const tileOf = (x, z) => {
+    const ix = Math.max(0, Math.min(TILES_X - 1, Math.floor((x - X0) / TW)));
+    const iz = Math.max(0, Math.min(TILES_Z - 1, Math.floor((z - Z0) / TH)));
+    return iz * TILES_X + ix;
+  };
+  // pass 1: triangles per (tile, group)
+  const per = ORDER.map((g) => {
+    const a = geos[g].arrays();
+    const nt = a.index.length / 3, p = a.position, tiles = new Int32Array(nt), counts = new Int32Array(nTiles);
+    for (let t = 0; t < nt; t++) {
+      const i0 = a.index[3 * t], i1 = a.index[3 * t + 1], i2 = a.index[3 * t + 2];
+      const k = tileOf((p[3 * i0] + p[3 * i1] + p[3 * i2]) / 3, (p[3 * i0 + 2] + p[3 * i1 + 2] + p[3 * i2 + 2]) / 3);
+      tiles[t] = k; counts[k]++;
+    }
+    return { g, a, tiles, counts, remap: new Int32Array(a.position.length / 3) };
+  });
+  const tmpC = new THREE.Color();
+  const out = [];
+  for (let tile = 0; tile < nTiles; tile++) {
+    await yieldFn(); // ≈ 10 ms per tile: keep the main thread responsive
+    let nv = 0, ni = 0;
+    for (const q of per) {
+      if (!q.counts[tile]) continue;
+      q.remap.fill(-1);
+      for (let t = 0; t < q.tiles.length; t++) if (q.tiles[t] === tile) {
+        for (let c = 0; c < 3; c++) { const v = q.a.index[3 * t + c]; if (q.remap[v] < 0) q.remap[v] = nv++; }
+      }
+      q.tileRemap = q.remap.slice();
+      ni += q.counts[tile] * 3;
+    }
+    if (!ni) { out.push(null); continue; }
+    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+    const lvl = new Float32Array(nv), rmat = new Float32Array(nv), col = new Float32Array(nv * 3);
+    const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let k = 0, baseCount = 0;
+    const box = new THREE.Box3();
+    for (const q of per) {
+      if (!q.counts[tile]) continue;
+      const a = q.a, rm = q.tileRemap, layer = LAYER[q.g];
+      const base = BASE[q.g] !== undefined ? tmpC.setHex(BASE[q.g]) : null; // sRGB hex -> linear
+      for (let v = 0; v < rm.length; v++) {
+        const r = rm[v];
+        if (r < 0) continue;
+        pos[3 * r] = a.position[3 * v]; pos[3 * r + 1] = a.position[3 * v + 1]; pos[3 * r + 2] = a.position[3 * v + 2];
+        nrm[3 * r] = a.normal[3 * v]; nrm[3 * r + 1] = a.normal[3 * v + 1]; nrm[3 * r + 2] = a.normal[3 * v + 2];
+        uv[2 * r] = a.uv[2 * v]; uv[2 * r + 1] = a.uv[2 * v + 1];
+        lvl[r] = a.lvl[v]; rmat[r] = layer;
+        if (base) { col[3 * r] = base.r; col[3 * r + 1] = base.g; col[3 * r + 2] = base.b; }
+        else if (a.color) { col[3 * r] = a.color[3 * v]; col[3 * r + 1] = a.color[3 * v + 1]; col[3 * r + 2] = a.color[3 * v + 2]; }
+        else col[3 * r] = col[3 * r + 1] = col[3 * r + 2] = 1;
+      }
+      for (let t = 0; t < q.tiles.length; t++) if (q.tiles[t] === tile) {
+        index[k++] = rm[a.index[3 * t]]; index[k++] = rm[a.index[3 * t + 1]]; index[k++] = rm[a.index[3 * t + 2]];
+      }
+      if (!DETAIL.has(q.g)) baseCount = k;
+    }
+    out.push({ position: pos, normal: nrm, uv, lvl, rmat, color: col, index, baseCount });
+  }
+  return out;
+}
+
 // Vite's dev server sends *.gz with `Content-Encoding: gzip`, so the browser has already inflated it
 // and assets.loadBinary's own gunzip fails; static hosts (GitHub Pages) send raw gzip bytes. Fetch it
 // ourselves and gunzip only if the gzip magic is still there.
@@ -99,19 +233,6 @@ async function loadMaybeGzip(assets, rel) {
   return new Response(stream).arrayBuffer();
 }
 
-function biasMaterial(mat) {
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uRoadBias = { value: BIAS };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lvl;\nuniform float uRoadBias;')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-  mvPosition.xyz *= 1.0 - uRoadBias * (1.0 + ${BIAS_PER_LEVEL.toFixed(3)} * lvl);
-  gl_Position = projectionMatrix * mvPosition;`);
-  };
-  mat.customProgramCacheKey = () => 'roads-bias';
-  return mat;
-}
-
 export default {
   name: 'roads',
   async load(ctx) {
@@ -121,11 +242,13 @@ export default {
     root.name = 'layer:roads';
     scene.add(root);
 
-    const [roads, render, bridges, areaBuf] = await Promise.all([
+    const [roads, render, bridges, areaBuf, heroes] = await Promise.all([
       assets.loadJSON('roads/roads.json'),
       assets.loadJSON('roads/render.json').catch(() => null),
       assets.loadJSON('roads/bridges.json').catch(() => null),
       loadMaybeGzip(assets, 'roads/areas.bin.gz').catch((e) => { console.warn('[roads] areas', e); return null; }),
+      // the heroes layer models the covered Escaliers du Marché; skip our own steps there (same deduped fetch)
+      assets.loadJSON('heroes/heroes.json').catch(() => null),
     ]);
     ctx.roads = roads;
     ctx.progress?.('layer:roads', 0.3, 'Streets');
@@ -134,50 +257,44 @@ export default {
     const yieldFn = () => new Promise((r) => setTimeout(r, 0));
     const { geos, stats } = await buildRoads({
       roads, render, bridges, areaData: areaBuf ? decodeAreas(areaBuf) : null, hf, yieldFn, budgetMs: 14,
+      skipSteps: new Set(heroes?.escaliers?.roadWays ?? []),
     });
     ctx.progress?.('layer:roads', 0.8, 'Bridges');
     const tBuild = performance.now();
 
     const aniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
     const tex = makeTextures(THREE, aniso);
-    const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, ...o });
-    const mats = {
-      asphalt: biasMaterial(std({ color: 0x625f5b, map: tex.asphalt, roughness: 0.92 })),
-      sidewalk: biasMaterial(std({ color: 0x9a948c, map: tex.sidewalk })),
-      gravel: biasMaterial(std({ color: 0xb3a587, map: tex.gravel, roughness: 1 })),
-      pavers: biasMaterial(std({ color: 0xbdb6a9, map: tex.pavers, roughness: 0.9 })),
-      steps: biasMaterial(std({ color: 0xbcb4a6, map: tex.steps, side: THREE.DoubleSide })),
-      markings: biasMaterial(std({ vertexColors: true, roughness: 0.6 })),
-      structure: std({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
-    };
+    const arrayTex = textureArray(THREE, tex, aniso);
+    for (const t of Object.values(tex)) t.dispose(); // only their pixels were needed
+    const material = mergedMaterial(THREE, arrayTex);
+    const mats = { merged: material };
 
     let tris = 0, meshes = 0;
-    for (const g of GROUPS) {
-      const tiles = splitTiles(geos[g]);
-      for (let t = 0; t < tiles.length; t++) {
-        const a = tiles[t];
-        if (!a) continue;
-        const geom = new THREE.BufferGeometry();
-        geom.setAttribute('position', new THREE.BufferAttribute(a.position, 3));
-        geom.setAttribute('normal', new THREE.BufferAttribute(a.normal, 3));
-        geom.setAttribute('uv', new THREE.BufferAttribute(a.uv, 2));
-        geom.setAttribute('lvl', new THREE.BufferAttribute(a.lvl, 1));
-        if (a.color) geom.setAttribute('color', new THREE.BufferAttribute(a.color, 3));
-        geom.setIndex(new THREE.BufferAttribute(a.index, 1));
-        geom.computeBoundingSphere();
-        geom.computeBoundingBox();
-        const m = new THREE.Mesh(geom, mats[g]);
-        m.name = `roads:${g}:${t}`;
-        m.receiveShadow = !!ctx.quality?.shadows;
-        m.castShadow = false;
-        m.matrixAutoUpdate = false;
-        // draw order among ground layers (after terrain, cheap overdraw sorting)
-        m.renderOrder = { gravel: 1, sidewalk: 2, pavers: 3, steps: 3, asphalt: 4, markings: 5, structure: 0 }[g];
-        root.add(m);
-        tris += a.index.length / 3;
-        meshes++;
-      }
-      await yieldFn();
+    const tiles = [];
+    const merged = await mergeTiles(THREE, geos, yieldFn);
+    for (let t = 0; t < merged.length; t++) {
+      const a = merged[t];
+      if (!a) continue;
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(a.position, 3));
+      geom.setAttribute('normal', new THREE.BufferAttribute(a.normal, 3));
+      geom.setAttribute('uv', new THREE.BufferAttribute(a.uv, 2));
+      geom.setAttribute('lvl', new THREE.BufferAttribute(a.lvl, 1));
+      geom.setAttribute('rmat', new THREE.BufferAttribute(a.rmat, 1));
+      geom.setAttribute('color', new THREE.BufferAttribute(a.color, 3));
+      geom.setIndex(new THREE.BufferAttribute(a.index, 1));
+      geom.computeBoundingSphere();
+      geom.computeBoundingBox();
+      const m = new THREE.Mesh(geom, material);
+      m.name = `roads:tile:${t}`;
+      m.receiveShadow = !!ctx.quality?.shadows;
+      m.castShadow = false;
+      m.matrixAutoUpdate = false;
+      m.renderOrder = 1;
+      root.add(m);
+      tiles.push({ mesh: m, box: geom.boundingBox, total: a.index.length, base: a.baseCount, near: true });
+      tris += a.index.length / 3;
+      meshes++;
     }
     root.updateMatrixWorld(true);
     const t1 = performance.now();
@@ -186,13 +303,25 @@ export default {
       ms: { fetch: Math.round(tFetch - t0), build: Math.round(tBuild - tFetch), upload: Math.round(t1 - tBuild), total: Math.round(t1 - t0) },
     };
     if (ctx.params?.debug) console.info('[roads]', JSON.stringify(info));
+    const camPos = new THREE.Vector3();
+    function update(dt, c = ctx) {
+      c.camera.getWorldPosition(camPos);
+      for (const tl of tiles) {
+        const d = tl.box.distanceToPoint(camPos);
+        const near = d < DETAIL_DIST * (tl.near ? 1.1 : 1);
+        if (near === tl.near) continue;
+        tl.near = near;
+        tl.mesh.geometry.setDrawRange(0, near ? tl.total : tl.base);
+      }
+    }
+    update(0, ctx);
     return {
       info,
-      update() {},
+      update,
       dispose() {
         root.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
         for (const m of Object.values(mats)) m.dispose();
-        for (const t of Object.values(tex)) t.dispose();
+        arrayTex.dispose();
         scene.remove(root);
       },
     };

@@ -193,6 +193,11 @@ Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ obj
   Cathédrale (528 m): "Ça monte". UI copy is English; place names stay French.
 - URL: `?nohud` hides all HUD UI (clean screenshots); `?noreverse` disables the reversed depth buffer.
 - `ctx.flyover` = the running flyover instance (null after landing) — tools may call `seek(t)` if provided.
+- Camera ceilings: `ctx.cameraCeilings` is an array of functions `(x, z) => number | null`, returning
+  the underside height (m a.s.l.) of a roof or canopy over (x, z), or null when there is none. Layers
+  with walk-under roofs push one in `load()` (`(ctx.cameraCeilings ??= []).push(fn)`) and remove it in
+  `dispose()`. The camera rig keeps the chase camera at least 0.3 m under any ceiling it is beneath.
+  First user: heroes (the covered Escaliers du Marché).
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
 | key | action | owner |
@@ -280,21 +285,44 @@ Hi-res imagery and other detail stream after `ready`.
 GitHub Pages compresses JSON/JS/text but **not** `.bin`/images: prefer compact binary or
 pre-gzipped `.gz` (loaded via `assets.loadBinary('x.bin.gz')`, auto-gunzip).
 
-## 9. Art direction
+## 9. Art direction: photoreal (Wave 5)
 
-Late-afternoon light over Lake Geneva: sun in the south-west (~235° azimuth, ~30° elevation), warm
-key light, cool sky fill, soft haze over the lake, the Alps across the water.
-- Ground: SWISSIMAGE aerial photo draped on terrain, gently graded (slightly lower contrast/saturation
-  so 3D objects read on top).
-- Buildings: light plaster/stone walls (#efe9de, #d9d1c3, #c9c1b0), subtle window rhythm, roofs in
-  terracotta/brown tile (#9c5a3c, #7d4b35) or slate/grey (#5b5f66). The cathedral and Château
-  Saint-Maire in warm molasse sandstone (#b9ad8f / #a89c7c), clearly the stars.
-- Roads: warm dark asphalt (#5d5c5a), pale pavers in pedestrian zones (#bdb4a5), crisp white markings.
-- Vegetation: saturated but not neon greens (#5f8f3a, #47732d); plane trees along the quays.
-- Water: deep blue-teal (#2a6f97) with sky reflection and sparkle.
-- UI: Swiss poster typography (Helvetica Neue bold), black on off-white (#f6f3ee), one red accent
-  (#e3262f). Minimal, grid-aligned, no glassmorphism, no gradients-for-the-sake-of-it.
-Original look and name — do not imitate any existing bike game's art or UI.
+Goal: at normal viewing distances, a frame should be hard to tell from a photo of Lausanne on a clear
+late-afternoon in early summer. The sun is in the south-west (about 235° azimuth, 30° elevation), with
+warm light, a blue sky with a few real clouds, and haze over the lake with the Alps across the water.
+Judge every change against real photos of the same spot, not against the previous build.
+- **Physically based.** Use MeshStandardMaterial/MeshPhysicalMaterial, or custom shaders with the same
+  lighting model. Use real-world albedo:
+  - plaster 0.45–0.7, molasse sandstone about 0.3, asphalt 0.06–0.12, grass 0.12–0.2
+  - water dark, with its look coming from reflection
+
+  Nothing unlit or emissive, except lamps.
+- **Lighting:** the sun plus sky image-based lighting (a PMREM of the physical sky) and ambient occlusion
+  (post-processing). Shadows are crisp near the camera and soft far away. Exposure and tone mapping
+  are owned by the sky and post agents.
+- **Textures:** CC0 PBR sets in `public/data/materials/<set>/`, loaded with `src/core/pbr.js` (see the
+  header there). The orthophoto is the truth from above, for the ground and the roofs. Break tiling with
+  macro variation, hashed offsets and blending. Record every downloaded asset's source and licence in
+  the set's `source.json`. Use CC0 only, or our own work.
+- **Colour:** natural and slightly desaturated. Lausanne's molasse is grey-green sandstone; plaster is
+  off-white, cream or ochre; roofs are terracotta, brown tile or dark slate; summer greens are olive,
+  not neon.
+- **Real scale:**
+  - lanes 3.0–3.5 m, curbs 0.12–0.15 m
+  - windows about 1.2 × 1.6 m, floors 3.0–3.3 m
+  - tree sizes from LiDAR where available
+- **No toy look.** No visible faceting on round objects up close (smooth normals, enough segments,
+  LODs further away), no outlines, no flat primary colours, nothing perfectly clean or perfectly
+  repeated: add wear, dirt, stains and colour variation.
+- **Motion:** wind in trees and grass, waves, drifting clouds, traffic.
+- **Budgets:**
+  - 60 fps at 1080p on the dev machine (Apple M5 Pro), with dynamic resolution
+  - at most 250 draw calls in the worst view
+  - first flyover frame within 4 s at 25 Mbit/s (now 2.7 s); everything loaded within 20 s
+  - new downloads load after `ready` unless they are needed for the first frame
+- **UI** stays as it is: Swiss poster typography, black on off-white (#f6f3ee), one red accent (#e3262f).
+
+Original look and name: do not imitate any existing bike game's art or UI.
 
 ## 10. Attribution (must appear in-game, credits panel)
 © swisstopo (swissALTI3D, swissBUILDINGS3D, SWISSIMAGE) · © OpenStreetMap contributors (ODbL) ·

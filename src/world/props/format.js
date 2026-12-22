@@ -25,3 +25,33 @@ export function parseProps(data) {
 
 // Shelter footprint (metres): width along the back panel, depth front to back.
 export const SHELTER = { width: 3.4, depth: 1.4 };
+
+export const MAX_STEP = 2; // m of ground height change within one strip segment before it is a cliff edge
+
+/**
+ * Ground-follow a wall/fence polyline with heights sampled at every vertex. Segments that bulge off the
+ * terrain are split in four; segments climbing more than MAX_STEP are dropped (cliff edges).
+ * → { segments: [{ax,az,ya,bx,bz,yb}], split, dropped: [[x,z,dy]] }
+ */
+export function groundStrip(pts, ground) {
+  const segments = [], dropped = [];
+  let split = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    const s = [0, 1, 2, 3, 4].map((k) => {
+      const x = ax + ((bx - ax) * k) / 4, z = az + ((bz - az) * k) / 4;
+      return { x, z, y: ground(x, z) };
+    });
+    const bulge = s.some((p, k) => Math.abs(p.y - (s[0].y + ((s[4].y - s[0].y) * k) / 4)) > 0.25);
+    const stations = bulge ? s : [s[0], s[4]];
+    if (bulge) split++;
+    for (let k = 0; k < stations.length - 1; k++) {
+      const a = stations[k], b = stations[k + 1];
+      // a short sub-piece may still sit on a cliff: judge the whole original segment too
+      const dy = Math.max(Math.abs(b.y - a.y), Math.abs(s[4].y - s[0].y));
+      if (dy > MAX_STEP) dropped.push([+a.x.toFixed(1), +a.z.toFixed(1), +dy.toFixed(1)]);
+      else segments.push({ ax: a.x, az: a.z, ya: a.y, bx: b.x, bz: b.z, yb: b.y });
+    }
+  }
+  return { segments, split, dropped };
+}

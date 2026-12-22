@@ -5,6 +5,7 @@
   alti   swissALTI3D 2 m GeoTIFF tiles (STAC ch.swisstopo.swissalti3d) covering the ring
   image  SWISSIMAGE WMTS tiles, LV95 matrix set 2056_28 level 22 (2.5 m/px) covering the ring
   far    AWS Terrain Tiles (terrarium PNG, zoom 11, ~52 m/px) covering the far backdrop
+  far12  same at zoom 12 (~26 m/px) over the Alps south/south-east of the lake (sharper peaks)
   osm    OpenStreetMap buildings in the ring (one Overpass query, `out tags geom`)
   sat    EOX Sentinel-2 cloudless 2016 (CC BY 4.0) web-mercator JPEG tiles: zoom 11 over the far
          backdrop, zoom 12 over the inner +-24 km
@@ -148,6 +149,16 @@ def tile_box(z, x0, x1, z0, z1):
     return tx(min(lons)), tx(max(lons)), ty(max(lats)), ty(min(lats))
 
 
+ALPS12 = (-36000, 48000, 6000, 65536)  # x0, x1, z0, z1: Chablais, Dents du Midi, Rochers de Naye at zoom 12
+
+
+def fetch_far12():
+    x0, x1, y0, y1 = tile_box(12, *ALPS12)
+    jobs = [(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/{x}/{y}.png', os.path.join(RAW, 'terrarium', '12', f'{x}_{y}.png'))
+            for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
+    run(jobs, f'terrarium z12 alps ({len(jobs)} tiles)')
+
+
 def fetch_sat():
     jobs = []
     for z, ext in ((11, (FAR['x0'], FAR['x1'], FAR['z0'], FAR['z1'])), (12, (-24000, 24000, -24000, 24000))):
@@ -182,10 +193,11 @@ def fetch_osm():
 
 
 if __name__ == '__main__':
-    what = sys.argv[1:] or ['alti', 'image', 'far', 'sat', 'osm']
+    what = sys.argv[1:] or ['alti', 'image', 'far', 'far12', 'sat']
     os.makedirs(RAW, exist_ok=True)
     if 'far' in what: fetch_far()
     if 'sat' in what: fetch_sat()
+    if 'far12' in what: fetch_far12()
     if 'osm' in what: fetch_osm()
     if 'image' in what: fetch_image()
     if 'alti' in what: fetch_alti()

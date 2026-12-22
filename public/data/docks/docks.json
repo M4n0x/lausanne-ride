@@ -6,32 +6,32 @@
   {
    "id": "navigation",
    "name": "Navigation",
-   "x": -388,
-   "z": 794,
-   "y": 373.86,
-   "heading": -1.473,
+   "x": -393,
+   "z": 809,
+   "y": 373.64,
+   "heading": 1.669,
    "capacity": 12,
    "source": "square:Place de la Navigation",
    "street": "Quai de Belgique",
    "spawn": {
-    "x": -381.2,
-    "z": 791.2,
-    "heading": 2.967
+    "x": -402.9,
+    "z": 808,
+    "heading": -1.963
    }
   },
   {
    "id": "nord",
    "name": "Place du Nord",
-   "x": 252,
+   "x": 254,
    "z": -1294,
-   "y": 519.14,
+   "y": 519.16,
    "heading": 1.75,
    "capacity": 12,
    "source": "square:Place du Nord",
    "street": "Place du Nord",
    "spawn": {
-    "x": 251.4,
-    "z": -1290.6,
+    "x": 254.8,
+    "z": -1298,
     "heading": 1.75
    }
   },
@@ -39,16 +39,16 @@
    "id": "tunnel",
    "name": "Tunnel",
    "x": 49,
-   "z": -1274,
-   "y": 512.68,
-   "heading": 1.91,
+   "z": -1270,
+   "y": 512.56,
+   "heading": -1.804,
    "capacity": 9,
    "source": "square:Place du Tunnel",
-   "street": "Tunnel",
+   "street": "Place du Tunnel",
    "spawn": {
-    "x": 51.5,
-    "z": -1269.5,
-    "heading": -1.406
+    "x": 54.9,
+    "z": -1267.2,
+    "heading": -1.804
    }
   },
   {
@@ -62,8 +62,8 @@
    "source": "square:Place du Château",
    "street": "service",
    "spawn": {
-    "x": 157,
-    "z": -1134.9,
+    "x": 157.3,
+    "z": -1134.4,
     "heading": -1.27
    }
   },
@@ -81,8 +81,8 @@
    ],
    "street": "Place de la Riponne",
    "spawn": {
-    "x": -96.5,
-    "z": -1094.5,
+    "x": -89.7,
+    "z": -1091.5,
     "heading": -2.72
    }
   },
@@ -97,9 +97,25 @@
    "source": "osm-history:node/6640225939",
    "street": "Place Chauderon",
    "spawn": {
-    "x": -649.8,
-    "z": -1020.1,
-    "heading": -1.232
+    "x": -649.1,
+    "z": -1022.2,
+    "heading": 1.91
+   }
+  },
+  {
+   "id": "bel-air",
+   "name": "Bel-Air",
+   "x": -350,
+   "z": -909,
+   "y": 494.21,
+   "heading": -1.03,
+   "capacity": 10,
+   "source": "square:Place Bel-Air",
+   "street": "Place Bel-Air",
+   "spawn": {
+    "x": -352.1,
+    "z": -905.5,
+    "heading": 2.111
    }
   },
   {
@@ -113,25 +129,9 @@
    "source": "square:Place de la Cathédrale",
    "street": "Place de la Cathédrale",
    "spawn": {
-    "x": 125.2,
-    "z": -910.4,
-    "heading": -1.421
-   }
-  },
-  {
-   "id": "bel-air",
-   "name": "Bel-Air",
-   "x": -331,
-   "z": -893,
-   "y": 494.01,
-   "heading": -0.924,
-   "capacity": 10,
-   "source": "square:Place Bel-Air",
-   "street": "Place Bel-Air",
-   "spawn": {
-    "x": -328.5,
-    "z": -896.2,
-    "heading": -1.273
+    "x": 121.4,
+    "z": -912,
+    "heading": 1.72
    }
   },
   {
@@ -148,9 +148,9 @@
    ],
    "street": "Place de la Palud",
    "spawn": {
-    "x": -64.2,
-    "z": -841.4,
-    "heading": 2.561
+    "x": -54.6,
+    "z": -839.3,
+    "heading": 2.91
    }
   },
   {
@@ -164,9 +164,9 @@
    "source": "square:Esplanade du Flon",
    "street": "Voie du Chariot",
    "spawn": {
-    "x": -507.1,
-    "z": -805.8,
-    "heading": 1.905
+    "x": -504.6,
+    "z": -812.9,
+    "heading": -1.237
    }
   },
   {
@@ -180,8 +180,8 @@
    "source": "osm-history:node/11359754345",
    "street": "Passage Vincent-Perdonnet",
    "spawn": {
-    "x": 496.3,
-    "z": -770.4,
+    "x": 498.8,
+    "z": -770.1,
     "heading": -3.021
    }
   },
@@ -196,24 +196,24 @@
    "source": "osm-history:node/5263764351",
    "street": "Place de l'Europe",
    "spawn": {
-    "x": -233.8,
-    "z": -692.5,
+    "x": -232.5,
+    "z": -691.2,
     "heading": -1.391
    }
   },
   {
    "id": "montbenon",
    "name": "Montbenon",
-   "x": -613,
+   "x": -614,
    "z": -669,
    "y": 488.25,
-   "heading": -2.807,
+   "heading": 0.335,
    "capacity": 10,
    "source": "square:Esplanade de Montbenon",
    "street": "footway",
    "spawn": {
-    "x": -616.2,
-    "z": -670.2,
+    "x": -609.3,
+    "z": -667.3,
     "heading": -2.807
    }
   },
@@ -228,8 +228,8 @@
    "source": "park:Parc de Mon-Repos",
    "street": "footway",
    "spawn": {
-    "x": 603.4,
-    "z": -600.6,
+    "x": 596,
+    "z": -599.2,
     "heading": 2.963
    }
   },
@@ -244,8 +244,8 @@
    "source": "square:Place Saint-François",
    "street": "Place Saint-François",
    "spawn": {
-    "x": -46.2,
-    "z": -594.4,
+    "x": -46.6,
+    "z": -591.9,
     "heading": -1.411
    }
   },
@@ -260,8 +260,8 @@
    "source": "square:Promenade Lucienne-Schnegg",
    "street": "footway",
    "spawn": {
-    "x": 206.6,
-    "z": -513.3,
+    "x": 205.3,
+    "z": -506.6,
     "heading": -1.381
    }
   },
@@ -280,8 +280,8 @@
    ],
    "street": "Place de la Gare",
    "spawn": {
-    "x": -279.4,
-    "z": -343.4,
+    "x": -273.6,
+    "z": -338.5,
     "heading": -2.442
    }
   },
@@ -299,8 +299,8 @@
    ],
    "street": "Avenue de la Gare",
    "spawn": {
-    "x": 184.2,
-    "z": -299.8,
+    "x": 185,
+    "z": -307.2,
     "heading": -1.461
    }
   },
@@ -319,8 +319,8 @@
    ],
    "street": "Passage des Saugettes",
    "spawn": {
-    "x": -256.5,
-    "z": -202.4,
+    "x": -256,
+    "z": -203.9,
     "heading": -1.278
    }
   },
@@ -335,9 +335,9 @@
    "source": "square:Espace Jacques Rogge",
    "street": "Quai d'Ouchy",
    "spawn": {
-    "x": -27.4,
-    "z": 770.1,
-    "heading": -1.19
+    "x": -22.2,
+    "z": 764.1,
+    "heading": 1.952
    }
   },
   {
@@ -351,9 +351,9 @@
    "source": "osm-history:node/431046975",
    "street": "Avenue d'Ouchy",
    "spawn": {
-    "x": -606.1,
-    "z": 809.7,
-    "heading": 2.366
+    "x": -601,
+    "z": 803.4,
+    "heading": 2.191
    }
   }
  ]

@@ -3,6 +3,12 @@
 // physics at 120 Hz) and reports where a rider gets stuck.
 //
 //   node tools/robot.mjs [--quick] [--only roads|docks|explore] [--seed N] [--rides N] [--ride-time S] [--out reports/robot]
+//                        [--exclude file.json …] [--no-default-exclude] [--max-hops 6] [--target-budget 240] [--attempts 2]
+//
+//   Exclude lists ({ ways: [{ id, why }] }) remove ways from the graph (indoor / underground ways nobody can
+//   ride); reports/buildings-fix/exclude-ways.json is read by default when it exists.
+//   A route gives up after --max-hops hops past blockers or --target-budget s (sim); a failed coverage target
+//   is retried once from its start (--attempts), and the next route always teleports out of the failure spot.
 //
 //   roads    coverage: every way at least once, both directions (--quick: one direction)
 //   explore  N seeded random rides (default 24 × 240 s sim) incl. off-road cuts and square crossings
@@ -33,14 +39,27 @@ const OUT = path.resolve(ROOT, opt('out', 'reports/robot'));
 const QUIET = has('quiet');
 const log = (...a) => { if (!QUIET) console.error(...a); };
 const want = (r) => !ONLY || ONLY.split(',').includes(r);
+const MAX_HOPS = Number(opt('max-hops', 6));
+const TARGET_BUDGET = Number(opt('target-budget', 240));
+const ATTEMPTS = Number(opt('attempts', 2));
+const DEFAULT_EXCLUDE = 'reports/buildings-fix/exclude-ways.json';
+const excludeFiles = args.flatMap((a, i) => (a === '--exclude' && args[i + 1] ? [args[i + 1]] : []));
+if (!has('no-default-exclude') && fs.existsSync(path.join(ROOT, DEFAULT_EXCLUDE)) && !excludeFiles.includes(DEFAULT_EXCLUDE)) excludeFiles.unshift(DEFAULT_EXCLUDE);
+const excludeWays = new Map();
+for (const f of excludeFiles) {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.resolve(ROOT, f), 'utf8'));
+    for (const w of j.ways || []) excludeWays.set(Number(w.id), { id: Number(w.id), why: w.why ?? null, file: f });
+  } catch (err) { console.error(`[robot] exclude list ${f}: ${err.message}`); }
+}
 
 const T0 = Date.now();
 const W = await loadWorld();
 const { world, heightfield, roads, docks } = W;
 const tWorld = Date.now() - T0;
-const graph = buildGraph(roads, { heightfield, world, bounds: W.config.bounds });
+const graph = buildGraph(roads, { heightfield, world, bounds: W.config.bounds, excludeWays: excludeWays.keys() });
 const tGraph = Date.now() - T0 - tWorld;
-log(`[robot] world ${tWorld} ms ${JSON.stringify(world.stats())}; graph ${tGraph} ms: ${graph.nodes.length} nodes, ${graph.ways.length} way pieces (${(graph.totalLength / 1000).toFixed(1)} km), ${graph.areas.length} squares, ${graph.links} links, ${graph.comps} components`);
+log(`[robot] world ${tWorld} ms ${JSON.stringify(world.stats())}; graph ${tGraph} ms: ${graph.nodes.length} nodes, ${graph.ways.length} way pieces (${(graph.totalLength / 1000).toFixed(1)} km), ${graph.areas.length} squares, ${graph.links} links, ${graph.comps} components; excluded ${graph.skipped.excluded} ways (${excludeWays.size} listed in ${excludeFiles.join(', ') || 'no file'})`);
 
 const problems = [];
 const onProblem = (p) => problems.push(p);
@@ -51,11 +70,11 @@ const spawn = spawnDock ? { x: spawnDock.spawn?.x ?? spawnDock.x, z: spawnDock.s
 // ------------------------------------------------------------------ a. coverage
 let coverage = null;
 if (want('roads')) {
-  const planner = createCoveragePlanner(graph, { world, bothDirs: !QUICK });
-  const r = runMission({ world, heightfield, graph, planner, run: 'roads', onProblem, start: spawn, wallBudgetMs: 200000 });
+  const planner = createCoveragePlanner(graph, { world, bothDirs: !QUICK, maxAttempts: ATTEMPTS, targetBudget: TARGET_BUDGET });
+  const r = runMission({ world, heightfield, graph, planner, run: 'roads', onProblem, start: spawn, wallBudgetMs: 200000, maxHops: MAX_HOPS, routeBudget: TARGET_BUDGET });
   coverage = planner.coverage();
   coverage.squaresVisited = planner.areaVisited.size;
-  runs.roads = summarizeRun(r, { tasks: planner.total, tasksLeft: planner.remaining(), teleports: planner.teleports, coverage });
+  runs.roads = summarizeRun(r, { tasks: planner.total, tasksLeft: planner.remaining(), teleports: planner.teleports, escapes: planner.escapes, retries: planner.retries, gaveUp: planner.gaveUp.length, gaveUpTargets: planner.gaveUp, coverage });
   log(`[robot] roads: ${fmtRun(runs.roads)} | ways ${coverage.pct.toFixed(1)} % (both dirs ${coverage.pctBoth.toFixed(1)} %)`);
 }
 
@@ -63,7 +82,7 @@ if (want('roads')) {
 if (want('explore')) {
   const rng = createRng(SEED);
   const planner = createExplorerPlanner(graph, { world, heightfield, rng, rides: RIDES, rideTime: RIDE_TIME });
-  const r = runMission({ world, heightfield, graph, planner, run: 'explore', onProblem, start: spawn, wallBudgetMs: 60000 });
+  const r = runMission({ world, heightfield, graph, planner, run: 'explore', onProblem, start: spawn, wallBudgetMs: 60000, maxHops: MAX_HOPS, routeBudget: TARGET_BUDGET });
   runs.explore = summarizeRun(r, { rides: RIDES, rideTime: RIDE_TIME, seed: SEED, legs: planner.legs });
   log(`[robot] explore: ${fmtRun(runs.explore)} legs ${JSON.stringify(planner.legs)}`);
 }
@@ -72,7 +91,7 @@ if (want('explore')) {
 let dockResults = null;
 if (want('docks') && docks?.docks?.length > 1) {
   const planner = createDocksPlanner(graph, docks.docks, { world, heightfield, nearest: QUICK ? 1 : 3 });
-  const r = runMission({ world, heightfield, graph, planner, run: 'docks', onProblem, start: spawn, wallBudgetMs: 60000 });
+  const r = runMission({ world, heightfield, graph, planner, run: 'docks', onProblem, start: spawn, wallBudgetMs: 60000, maxHops: MAX_HOPS, routeBudget: TARGET_BUDGET });
   dockResults = [...planner.results, ...r.perRoute.map((p) => ({ from: p.meta.from, to: p.meta.to, status: p.status === 'done' ? 'arrived' : `failed:${p.reason}`, time: p.time, dist: p.dist, length: Math.round(p.meta.length) }))];
   const ok = dockResults.filter((d) => d.status === 'arrived').length;
   runs.docks = summarizeRun(r, { pairs: planner.pairs.length, arrived: ok });
@@ -95,6 +114,8 @@ const report = {
   wallMs, worldMs: tWorld, graphMs: tGraph,
   world: world.stats(), colliders: W.colliders,
   graph: { nodes: graph.nodes.length, wayPieces: graph.ways.length, km: +(graph.totalLength / 1000).toFixed(2), squares: graph.areas.length, links: graph.links, components: graph.comps, skipped: graph.skipped },
+  exclude: { files: excludeFiles, listed: excludeWays.size, excluded: graph.skipped.excluded, notInRoads: [...excludeWays.keys()].filter((id) => !graph.excludedIds.includes(id)), ways: [...excludeWays.values()] },
+  limits: { maxHops: MAX_HOPS, targetBudget: TARGET_BUDGET, attempts: ATTEMPTS },
   runs, coverage, docks: dockResults,
   problems: problems.length,
   counts: { actionable: actionable.length, clusters: clusters.length, byCategory: counts.byCat, byOwner: counts.byOwner, allByCategory: countsAll.byCat, allByOwner: countsAll.byOwner },
@@ -140,9 +161,11 @@ function readme(rep) {
   L.push('# Robot cyclist — where riders get stuck', '');
   L.push(`Generated ${rep.generated} by \`${rep.command}\` in ${(rep.wallMs / 1000).toFixed(1)} s wall time. Re-run it after fixing things; it is deterministic for a given seed.`, '');
   L.push('The robot loads the heightfield and every collider layer exactly like the game, builds a routing graph from `roads.json` (streets, service roads, footways, paths, cycleways, pedestrian ways, steps, square crossings; not tunnels / indoor / elevators / platforms), and rides it through `stepBike` at 120 Hz with a pure-pursuit controller (keyboard-shaped input, e-assist on climbs > 6 %). Stalls are classified by probing the route centreline ahead of the bike. Detections within 6 m are clustered; clusters are ranked by how many routes they blocked.', '');
+  const ex = rep.exclude;
+  L.push(`Excluded ways: ${ex.excluded} of ${ex.listed} listed (${ex.files.map((f) => `\`${f}\``).join(', ') || 'no exclude list'})${ex.notInRoads.length ? `; not in roads.json: ${ex.notInRoads.join(', ')}` : ''}. Limits: a route gives up after ${rep.limits.maxHops} hops or ${rep.limits.targetBudget} s; a failed target is tried ${rep.limits.attempts}× at most, and the next route teleports out of the failure spot.`, '');
   L.push('## Runs', '', '| run | km ridden | routes | sim time | stalls | hops past blockers | notes |', '|---|---:|---:|---:|---:|---:|---|');
   for (const [name, r] of Object.entries(rep.runs)) {
-    const note = name === 'roads' && c ? `${c.waysCovered}/${c.ways} ways (${c.pct.toFixed(1)} %), both directions ${c.pctBoth.toFixed(1)} %, ${c.kmCovered.toFixed(1)}/${c.km.toFixed(1)} km of way; ${r.teleports} teleports to disconnected ways`
+    const note = name === 'roads' && c ? `${c.waysCovered}/${c.ways} ways (${c.pct.toFixed(1)} %), both directions ${c.pctBoth.toFixed(1)} %, ${c.kmCovered.toFixed(1)}/${c.km.toFixed(1)} km of way; ${r.teleports} teleports to disconnected ways; ${r.escapes} escapes after a failed route, ${r.retries} retries, ${r.gaveUp} targets given up`
       : name === 'explore' ? `${r.rides} rides × ${r.rideTime} s, seed ${r.seed}, legs ${JSON.stringify(r.legs)}`
         : name === 'docks' ? `${r.arrived}/${r.pairs} dock→dock rides arrived` : '';
     L.push(`| ${name} | ${r.km.toFixed(1)} | ${r.routes} | ${r.simTime} s | ${r.stalls} | ${r.skips} | ${note} |`);
@@ -186,7 +209,7 @@ function readme(rep) {
     } catch { /* ignore */ }
   }
   L.push('## Files', '', '- `stuck.json` — every cluster: `cat, owner, x, z, y, heading, routes, hard, blocker, blockers, ways, sample (speed history…), occurrences`.',
-    '- `shots/` — screenshots of the top spots (`node tools/robot-shots.mjs`).',
+    '- `shots/` — screenshots of the top spots (`node tools/robot-shots.mjs`); `shots/notes-initial-run.md` describes the top 12 of the first run (840 spots, before the fix loop) and is kept for history, the PNGs match it.',
     '- `autopilot-60s.json` — the in-browser autopilot check (`?robot=1`).', '');
   return L.join('\n');
 }

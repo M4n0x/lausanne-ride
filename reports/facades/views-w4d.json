@@ -1,0 +1,8 @@
+[
+ {"name":"terrace-chase","teleport":[50,-891,-1.9],"wait":3500},
+ {"name":"terrace-air","cam":[20,545,-930,55,527,-895],"wait":3000},
+ {"name":"escaliers-bottom","teleport":[-8.4,-873,0.2],"wait":3500},
+ {"name":"escaliers-above","cam":[-40,560,-850,20,505,-905],"wait":3000},
+ {"name":"chateau-quay","cam":[-560,380,760,-505,385,825],"wait":3000},
+ {"name":"chateau-quay-far","cam":[-470,378,700,-505,390,815],"wait":3000}
+]

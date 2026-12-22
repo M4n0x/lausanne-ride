@@ -40,6 +40,33 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
 8. Facades: edge-connected coplanar triangles (merged across T-junctions) form one facade; each vertex
    stores `u` = metres along its facade (window shader coordinate). Windows only on facades
    ≥ 14 m² and ≥ 3.5 m tall; info byte = `kind << 6 | seed` (0 roof, 1 wall+windows, 2 plain, 3 stone).
+   **Facade attributes** (second vertex stream `ext`, u16 v + u16 flags; shader in `src/world/buildings/facade.js`):
+   - windowed facades get `N = floor(length / module)` bays (module 2.6–3.0 m per building) and `u` is stored in
+     *bay units* (0 … N), so windows are centred in whole bays and never cut at a corner; shorter facades become
+     plain walls. `flags & 1023` = bay width (cm).
+   - `v` = metres above the facade's street level (lowest terrain along it, snapped to whole floor pitches from
+     the building's lowest facade so floor lines line up around corners), stored as (v + 100) × 100.
+     Pitch 2.95–3.25 m and ground-floor height 3.4–3.9 m come from the 6-bit seed (`facade_dims`).
+   - `1<<10` shopfront: the street facade nearest to each OSM shop/café/restaurant node or Overture
+     `shopping` / `food_and_drink` place inside the footprint (+ facades within 3 m).
+   - `1<<11` shed roof: near-flat faces of large swisstopo `Flugdach` canopies (the Gare platform roofs);
+     `u` / `v` = metres along / across the canopy's long axis (ribs + glazed bands).
+   - `1<<12` facade: `v` is valid (plinth band, string course).
+   - Wall tints: hashed per building from #efe9de, #d9d1c3, #c9c1b0, a warm ochre #dcc49c (+ #e6dccb);
+     grey-green molasse for historic churches (`oldstone`, except châteaux) and named old-town landmarks
+     (`MOLASSE_NAMES`: Hôtel de Ville, Rumine, Parlement, Ancien évêché, …). Cathedral / Château Saint-Maire unchanged.
+
+   - `1<<13` tall: neo-Gothic châteaux (`oldstone` named Château…, e.g. Château d'Ouchy): lancet windows, pitch 3.8 m,
+     4.4 m ground floor, ashlar courses, light stone tint.
+   - Thin roof strips (edge-connected roof components with no point 0.75 m inside their outline: parapet /
+     retaining-wall copings): rendered as stone wall caps in the wall colour (no tiles); low ones (< 3 m above the
+     terrain) lying outside the footprint are dropped (the floating ribbon on the cathedral terrace).
+   - `DROP_ROOF_WAYS`: swisstopo roofs (+ canopy posts) under the OSM `building=roof` ways over the Escaliers du
+     Marché are dropped (the heroes layer models that roof). They had no collider rings.
+
+   Render-only rebuild while keeping the collider files byte-identical (e.g. the terrain moved meanwhile):
+   back up `public/data/buildings/`, run build.py + encode.mjs, then
+   `node reports/facades/keep-colliders.mjs <backup dir>` (restores footprints, roofways, collider parts of meta).
 9. Winding normalised (CCW = outside) so the renderer can use `shadowSide = BackSide`.
 10. Merged per 250 m chunk (by footprint centroid), welded; footprints: holes split into simple rings.
 
@@ -68,7 +95,7 @@ reality stay rideable while buildings stay solid:
 
 `npm test` (test/buildings.test.js) checks the 500 solid probes, seams, decks and known passages.
 
-encode.mjs quantizes positions to u16 (1 cm, chunk origin), packs u into the 4th component,
+encode.mjs quantizes positions to u16 (1 cm, chunk origin), packs u into the 4th component, adds the `ext` stream,
 `reorderMesh` + meshopt vertex/index codecs, gzip. Runtime decodes with
 `three/addons/libs/meshopt_decoder.module.js` (one mesh + one shared material per chunk).
 

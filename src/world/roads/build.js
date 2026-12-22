@@ -576,9 +576,10 @@ export function pierBox(geo, p, u0, u1, t, y0, y1, color) {
 // ---------------------------------------------------------------------------------------------
 /**
  * Build everything. `yieldFn` (optional, async) is awaited periodically to keep frames < 50 ms.
+ * `skipSteps` (optional Set of way ids): steps drawn by another layer (heroes.json escaliers.roadWays).
  * Returns { geos: {group: Geo}, stats }.
  */
-export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn = null, budgetMs = 12 }) {
+export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn = null, budgetMs = 12, skipSteps = null }) {
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   let t0 = now();
   const tick = async () => { if (yieldFn && now() - t0 > budgetMs) { await yieldFn(); t0 = now(); } };
@@ -619,6 +620,8 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
       dashes(geos.markings, hf, pts, ys, { dash: 0.5, gap: 0.5, width: 4.0, start: 0.4, end: 0.4, level: 6, color: COLORS.yellow });
       stats.zebras++;
     } else if (st.type === 'steps') {
+      // stair ways the heroes layer models itself (covered Escaliers du Marché): no second stair mesh
+      if (skipSteps?.has(w.id)) { stats.heroSteps = (stats.heroSteps || 0) + 1; continue; }
       stairs(geos.steps, hf, pts, ys, w.width, w.stepCount);
       stats.steps++;
     } else {

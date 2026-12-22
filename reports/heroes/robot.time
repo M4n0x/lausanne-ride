@@ -1,0 +1,1 @@
+node tools/robot.mjs --out reports/heroes/robot --quick >  2>&1  10.38s user 0.18s system 107% cpu 9.855 total

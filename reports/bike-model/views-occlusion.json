@@ -1,0 +1,8 @@
+[
+ { "name": "20-cathedrale-dock-spawn", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "wait": 3000 },
+ { "name": "21-cathedrale-dock-retake", "teleport": [125, -907, -1.421], "eval": "__game.ctx.player.cameraRig.setMode('chase')", "wait": 3500 },
+ { "name": "22-edge-west-chase", "teleport": [-1100, -300, -1.57], "wait": 3500 },
+ { "name": "23-narrow-street-ride", "teleport": [-61, -847, 1.43], "eval": "__game.ctx.player.inputOverride = { throttle: 1, boost: true, steer: 0.15 }", "wait": 3000 },
+ { "name": "24-rue-de-bourg-ride", "teleport": [60, -640, 1.54], "eval": "__game.ctx.player.inputOverride = { throttle: 1, boost: true }", "wait": 3000 },
+ { "name": "25-escaliers-push", "teleport": [0, -880, 0.6], "eval": "__game.ctx.player.inputOverride = { throttle: 1 }", "wait": 3000 }
+]

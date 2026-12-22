@@ -9,8 +9,10 @@
 // sky gradient from scene.background / scene.fog), sun glints from ctx.sun (read every frame),
 // shallow tint + transparency + foam along the shore, fog via three's fog chunks.
 // Splash: 'player:splash' {x, z} → GPU particle burst (1 draw call while alive) + expanding ripple
-// rings drawn inside the water shader (0 extra draw calls). Total: ≤ 2 draw calls.
+// rings drawn inside the water shader (0 extra draw calls). Quay walls along the urban shore
+// (quays.js, 1 draw call). Total: ≤ 3 draw calls.
 import { loadWaterMask, WATER_EDGE, RING_EDGE, OPEN_SD } from './mask.js';
+import { createQuayWalls } from './quays.js';
 
 const SIZE = 60000;          // plane size (m), fades into the fog
 const MAX_RIPPLES = 4;
@@ -43,6 +45,14 @@ export default {
     const ring = mask.ring;
     // no ring data: a 1×1 "open water" texel (beyond the core everything is lake; land hides it)
     const ringTex = ring ? r8Texture(ring.data, ring.cols, ring.rows) : r8Texture(new Uint8Array([255]), 1, 1);
+    // "near a quay wall" (8 m): opaque, deep-looking water at the walls
+    const urban = mask.meta.urban ? { ...mask.meta.urban } : null;
+    let urbanTex = r8Texture(new Uint8Array([0]), 1, 1);
+    if (urban) {
+      try {
+        urbanTex = r8Texture(new Uint8Array(await ctx.assets.loadBinary(`water/${urban.file}`)), urban.cols, urban.rows);
+      } catch (err) { console.warn('[water] urban mask', err); }
+    }
     const enc = mask.meta.encoding;
     // ------------------------------------------------------------------ material
     const uniforms = {
@@ -55,14 +65,18 @@ export default {
       uRing: { value: ringTex },
       uRingXf: { value: ring ? new THREE.Vector4(ring.x0 - ring.res / 2, ring.z0 - ring.res / 2, 1 / (ring.res * ring.cols), 1 / (ring.res * ring.rows)) : new THREE.Vector4(0, 0, 0, 0) },
       uRingEdge: { value: RING_EDGE },
+      uUrban: { value: urbanTex },
+      uUrbanXf: { value: urban ? new THREE.Vector4(urban.x0 - urban.res / 2, urban.z0 - urban.res / 2, 1 / (urban.res * urban.cols), 1 / (urban.res * urban.rows)) : new THREE.Vector4(0, 0, 0, 0) },
       // core grid extent (vertex positions), where the 2 m mask applies
       uCoreBox: { value: new THREE.Vector4(mask.x0, mask.z0, mask.x0 + (mask.cols - 1) * mask.res, mask.z0 + (mask.rows - 1) * mask.res) },
-      uDeep: { value: new THREE.Color(0x1b5c7e) },
+      uDeep: { value: new THREE.Color(0x23668c) },
       uShallow: { value: new THREE.Color(0x2f7782) },
       uFoam: { value: new THREE.Color(0xe8eef0) },
       uSkyZenith: { value: new THREE.Color(0x6f9fd4) },
       uSkyHorizon: { value: new THREE.Color(0xbcd3e6) },
-      uSkyAmount: { value: 1 },   // 1 = analytic sky reflection, 0 = scene.environment handles it
+      uSkyAmount: { value: 1 },
+      uEnvMix: { value: 0 },      // 0 = analytic sky gradient, 1 = scene.environment reflection
+      uBodyGain: { value: 1.25 },
       uSunDir: { value: new THREE.Vector3(-0.47, 0.5, 0.33).normalize() },
       uSunColor: { value: new THREE.Color(0xfff1dc).multiplyScalar(2.6) },
       uRipples: { value: Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -1e3, 0)) },
@@ -84,12 +98,13 @@ export default {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
 varying vec3 vWaterWorld;
-uniform float uTime, uEdge, uSkyAmount;
+uniform float uTime, uEdge, uSkyAmount, uEnvMix, uBodyGain;
 uniform sampler2D uMask;
 uniform vec4 uMaskXf;
 uniform vec2 uMaskDec;
 uniform sampler2D uRing;
-uniform vec4 uRingXf, uCoreBox;
+uniform vec4 uRingXf, uCoreBox, uUrbanXf;
+uniform sampler2D uUrban;
 uniform float uRingEdge;
 uniform vec3 uDeep, uShallow, uFoam, uSkyZenith, uSkyHorizon, uSunDir, uSunColor;
 uniform vec4 uRipples[${MAX_RIPPLES}];
@@ -104,8 +119,10 @@ vec3 wNoise(vec2 p) {
   return vec3(v, g);
 }
 // height-field slope (dh/dx, dh/dz) of the animated wave surface at world p
-vec2 wSlope(vec2 p, float t, float detail, float fp) {
+vec2 wSlope(vec2 p, float t, float detail, float fp, float dist) {
   vec2 s = vec2(0.0);
+  // regular swell reads as stripes in the mid-distance: only near the camera
+  float swellFade = 1.0 - smoothstep(120.0, 450.0, dist);
   // long swell: a few directional waves (wind from the south-west)
   const int NW = 4;
   vec2 dirs[NW]; float lens[NW]; float amps[NW];
@@ -116,15 +133,15 @@ vec2 wSlope(vec2 p, float t, float detail, float fp) {
   for (int k = 0; k < NW; k++) {
     float kk = 6.2831853 / lens[k];
     float ph = dot(dirs[k], p) * kk - t * sqrt(9.81 * kk);
-    s += dirs[k] * (amps[k] * kk * cos(ph)) * (1.0 - smoothstep(0.12, 0.45, fp / lens[k]));
+    s += dirs[k] * (amps[k] * kk * cos(ph)) * (1.0 - smoothstep(0.04, 0.2, fp / lens[k])) * swellFade;
   }
   // choppy detail: drifting noise octaves (fade with distance to avoid shimmer)
   vec2 q = p * 0.35 + vec2(t * 0.22, -t * 0.17);
-  s += wNoise(q).yz * 0.35 * 0.09 * detail * (1.0 - smoothstep(0.12, 0.45, fp * 0.35));
+  s += wNoise(q).yz * 0.35 * 0.09 * detail * (1.0 - smoothstep(0.06, 0.3, fp * 0.35));
   q = mat2(0.8, -0.6, 0.6, 0.8) * p * 0.9 + vec2(-t * 0.35, t * 0.28);
-  s += wNoise(q).yz * 0.9 * 0.035 * detail * (1.0 - smoothstep(0.12, 0.45, fp * 0.9));
+  s += wNoise(q).yz * 0.9 * 0.035 * detail * (1.0 - smoothstep(0.06, 0.3, fp * 0.9));
   q = mat2(0.6, 0.8, -0.8, 0.6) * p * 2.3 + vec2(t * 0.6, t * 0.4);
-  s += wNoise(q).yz * 2.3 * 0.012 * detail * (1.0 - smoothstep(0.12, 0.45, fp * 2.3));
+  s += wNoise(q).yz * 2.3 * 0.012 * detail * (1.0 - smoothstep(0.06, 0.3, fp * 2.3));
   return s;
 }
 `)
@@ -144,7 +161,7 @@ vec2 wSlope(vec2 p, float t, float detail, float fp) {
   float wDetail = 1.0 - smoothstep(60.0, 1400.0, wDist);
   vec2 wFw = fwidth(vWaterWorld.xz);
   float wFp = max(wFw.x, wFw.y);
-  vec2 wSl = wSlope(vWaterWorld.xz, uTime, wDetail, wFp);
+  vec2 wSl = wSlope(vWaterWorld.xz, uTime, wDetail, wFp, wDist);
   // ripple rings from splashes
   float wRing = 0.0;
   for (int k = 0; k < ${MAX_RIPPLES}; k++) {
@@ -166,16 +183,19 @@ vec2 wSlope(vec2 p, float t, float detail, float fp) {
   }
   vec3 wN = normalize(vec3(-wSl.x, 1.0, -wSl.y));
   float wShore = smoothstep(0.0, 45.0, wSd);
+  float wUrban = texture(uUrban, (vWaterWorld.xz - uUrbanXf.xy) * uUrbanXf.zw).r;
+  wShore = max(wShore, wUrban);
 `)
         .replace('#include <color_fragment>', `#include <color_fragment>
   {
     diffuseColor.rgb = mix(uShallow, uDeep, wShore);
     float foamN = wNoise(vWaterWorld.xz * 0.6 + vec2(uTime * 0.15, uTime * 0.1)).x;
-    float foamBand = 1.0 - smoothstep(-0.5, 2.2 + 1.2 * foamN, wSd);
+    float foamBand = 1.0 - smoothstep(-0.5, mix(2.2 + 1.2 * foamN, 0.9 + 0.7 * foamN, wUrban), wSd); // thin line at quay walls
     float foam = clamp(foamBand * (0.35 + 0.65 * foamN) + wRing * 0.8, 0.0, 1.0);
     diffuseColor.rgb = mix(diffuseColor.rgb, uFoam, foam * 0.85);
     // shallow shelf is see-through (the lake bed / aerial photo lies 2.5 m below), deep water opaque
     diffuseColor.a = mix(0.72, 1.0, smoothstep(0.0, 18.0, wSd));
+    diffuseColor.a = mix(diffuseColor.a, 0.97, wUrban); // quay walls: deep, dark water, no pavers showing
     diffuseColor.a = max(diffuseColor.a, foam);
     diffuseColor.a *= smoothstep(wEdge, wEdge + 0.8, wSd);
   }
@@ -190,16 +210,29 @@ vec2 wSlope(vec2 p, float t, float detail, float fp) {
   {
     vec3 V = normalize(cameraPosition - vWaterWorld);
     float nv = clamp(dot(wN, V), 0.0, 1.0);
-    float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+    // Fresnel, clamped so the body tint keeps >= 40 % at grazing angles (no milky far lake)
+    float fres = min(0.02 + 0.98 * pow(1.0 - nv, 5.0), 0.45);
     vec3 R = reflect(-V, wN);
     R.y = abs(R.y);
-    vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.45));
-    outgoingLight = mix(outgoingLight, sky, fres * uSkyAmount * 0.9);
-    // sun sparkle: very tight lobe on the wave normal, broken up by fast noise
+    // wave facets tilt towards the sky above the horizon: reflect a bluer sky than the haze line
+    vec3 sky = mix(uSkyHorizon, uSkyZenith, 0.5 + 0.5 * pow(clamp(R.y, 0.0, 1.0), 0.45));
+    // body: the lit water colour, floored so it never goes black in shade
+    vec3 body = max(totalDiffuse * uBodyGain, uDeep * 0.18);
+    vec3 refl = mix(sky, reflectedLight.indirectSpecular / max(fres, 0.04), uEnvMix);
+    outgoingLight = body * (1.0 - fres) + refl * fres + reflectedLight.directSpecular * 0.6 + totalEmissiveRadiance;
+    // sun glitter path: statistical (Beckmann) highlight on a flat surface with wave-slope variance
+    vec3 H = normalize(uSunDir + V);
+    float hy = max(H.y, 1e-3);
+    float t2 = (1.0 - hy * hy) / (hy * hy);
+    float s2 = mix(0.004, 0.02, smoothstep(50.0, 2500.0, wDist));   // wider path further away
+    float D = exp(-t2 / s2) / (3.14159 * s2 * hy * hy * hy * hy);
+    float glit = D * 0.25 / max(V.y * 4.0, 0.25) * max(uSunDir.y, 0.0);
+    float tw = wNoise(vWaterWorld.xz * mix(3.1, 0.05, smoothstep(30.0, 1500.0, wDist)) + uTime * vec2(1.3, -0.9)).x;
+    glit *= mix(1.0, 0.35 + 1.3 * smoothstep(0.45, 0.95, tw), 0.8);
+    // near the camera the real wave normals give crisp sparkles
     float rs = max(dot(R, uSunDir), 0.0);
-    float tw = wNoise(vWaterWorld.xz * 3.1 + uTime * vec2(1.3, -0.9)).x;
-    float sp = pow(rs, 900.0) * smoothstep(0.55, 0.9, tw) * 18.0 + pow(rs, 160.0) * 0.6;
-    outgoingLight += uSunColor * sp * max(uSunDir.y, 0.0) * (0.4 + 0.6 * wDetail);
+    float sp = pow(rs, 900.0) * smoothstep(0.55, 0.9, tw) * 18.0;
+    outgoingLight += uSunColor * (min(glit, 6.0) * (1.0 - wDetail * 0.7) + sp * wDetail * max(uSunDir.y, 0.0));
     diffuseColor.a = max(diffuseColor.a, clamp(fres * 1.2, 0.0, 1.0));
   }
 #include <opaque_fragment>`);
@@ -215,6 +248,16 @@ vec2 wSlope(vec2 p, float t, float detail, float fp) {
     water.renderOrder = -1; // first among transparents: later transparent things draw over it
     water.frustumCulled = false;
     root.add(water);
+
+    // ------------------------------------------------------------------ quay walls
+    let quays = null;
+    if (mask.meta.quays) {
+      try {
+        quays = createQuayWalls(THREE, await ctx.assets.loadBinary(`water/${mask.meta.quays.file}`), { lake, heightfield: ctx.heightfield });
+        quays.mesh.receiveShadow = !!ctx.quality?.shadows;
+        root.add(quays.mesh);
+      } catch (err) { console.warn('[water] quay walls', err); }
+    }
 
     // ------------------------------------------------------------------ splash particles
     const pos = new Float32Array(SPLASH_N * 3);
@@ -301,7 +344,7 @@ void main() {
     const tmpB = new THREE.Vector3();
     function syncSky() {
       const env = scene.environment;
-      uniforms.uSkyAmount.value = env ? 0.35 : 1.0; // env map reflects the real sky; keep a little gradient
+      uniforms.uEnvMix.value = env ? 0.3 : 0.0; // env map reflects the real sky; blend with the gradient
       if (scene.fog?.color) uniforms.uSkyHorizon.value.copy(scene.fog.color);
       else if (scene.background?.isColor) uniforms.uSkyHorizon.value.copy(scene.background);
       if (scene.background?.isColor) {
@@ -348,7 +391,7 @@ void main() {
         if (typeof off === 'function') off();
         else events?.off?.('player:splash', onSplash);
         scene.remove(root);
-        geom.dispose(); material.dispose(); maskTex.dispose(); ringTex.dispose(); pg.dispose(); splashMat.dispose();
+        geom.dispose(); material.dispose(); maskTex.dispose(); ringTex.dispose(); urbanTex.dispose(); quays?.dispose(); pg.dispose(); splashMat.dispose();
       },
     };
   },

@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { Heightfield } from '../src/core/heightfield.js';
 import { loadJSON } from '../src/core/assets.js';
@@ -154,9 +155,6 @@ test('corridor: sampled ways — steps ≤ 0.3 m on ≥ 96 %, ≤ 0.6 m (STEP_UP
 test('corridor: lake and shoreline cells are untouched', () => {
   // the bake counted the flat lake surface (on unquantised heights: ±0.1 % here); the conditioning
   // must not add or remove any of it
-  let lakeCells = 0;
-  for (let k = 0; k < hf.data.length; k++) if (Math.abs(hf.data[k] - hf.lakeLevel) < 0.015) lakeCells++;
-  assert.ok(Math.abs(lakeCells - meta.lakeCells) <= meta.lakeCells * 1e-3, `lake cells ${lakeCells} vs bake ${meta.lakeCells}`);
   // with the original bake at hand (data-raw is git-ignored), compare cell by cell
   const orig = fileURLToPath(new URL('../data-raw/terrain/height.orig.bin', import.meta.url));
   if (!fs.existsSync(orig)) return;
@@ -166,11 +164,34 @@ test('corridor: lake and shoreline cells are untouched', () => {
   const c = new Uint16Array(cur.buffer, cur.byteOffset, cur.length / 2);
   assert.equal(o.length, c.length);
   const lim = Math.round((hf.lakeLevel + LAKE_PAD - meta.offset) / meta.scale);
-  let changed = 0, sunk = 0;
-  for (let k = 0; k < o.length; k++) {
-    if (o[k] <= lim) { if (o[k] !== c[k]) changed++; }
-    else if (c[k] <= lim) sunk++;
+  // exception: low shore cells on the land side of a quay wall (water mask: land) are raised to the
+  // promenade level (Wave 4d), the first lake vertices in front of them lowered to the drawn lake bed;
+  // only next to a wall
+  const wm = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../public/data/water/meta.json', import.meta.url))));
+  const sdRaw = zlib.gunzipSync(fs.readFileSync(fileURLToPath(new URL(`../public/data/water/${wm.file}`, import.meta.url))));
+  const qRaw = zlib.gunzipSync(fs.readFileSync(fileURLToPath(new URL('../public/data/water/quays.bin.gz', import.meta.url))));
+  const q = new Int16Array(qRaw.buffer, qRaw.byteOffset, qRaw.length / 2);
+  const nearQuay = new Uint8Array(o.length);
+  for (let r = 0; r + 4 < q.length; r += 5) {
+    const mx = (q[r] + q[r + 2]) * 0.025, mz = (q[r + 1] + q[r + 3]) * 0.025;
+    const ci = Math.round((mx - meta.x0) / meta.res), cj = Math.round((mz - meta.z0) / meta.res);
+    for (let dj = -11; dj <= 11; dj++) for (let di = -11; di <= 11; di++) {
+      const i = ci + di, j = cj + dj;
+      if (i >= 0 && j >= 0 && i < meta.cols && j < meta.rows) nearQuay[j * meta.cols + i] = 1;
+    }
   }
+  let changed = 0, sunk = 0, quay = 0;
+  for (let k = 0; k < o.length; k++) {
+    if (o[k] <= lim) {
+      if (o[k] === c[k]) continue;
+      const land = (sdRaw[k] - wm.encoding.offset) / wm.encoding.scale <= 0.5;
+      if (nearQuay[k] && (land ? c[k] > o[k] : c[k] < o[k])) quay++; else changed++;
+    } else if (c[k] <= lim) sunk++;
+  }
+  let lakeCells = 0;
+  for (let k = 0; k < hf.data.length; k++) if (Math.abs(hf.data[k] - hf.lakeLevel) < 0.015) lakeCells++;
+  assert.ok(Math.abs(lakeCells - meta.lakeCells) <= meta.lakeCells * 1e-3 + quay, `lake cells ${lakeCells} vs bake ${meta.lakeCells}`);
+  assert.ok(quay < 4000, `${quay} quay shore cells raised`);
   assert.equal(changed, 0, `${changed} cells at/below lake + ${LAKE_PAD} m changed`);
   assert.equal(sunk, 0, `${sunk} cells lowered to lake + ${LAKE_PAD} m (shoreline moved)`);
 });

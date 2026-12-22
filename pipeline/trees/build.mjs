@@ -165,8 +165,26 @@ for (const [kind, { d }] of Object.entries(PLAN)) {
   }
 }
 
+// Species pass (no randomness, positions untouched): plane trees line the quays and avenues, limes mix in.
+const avenue = (name) => roads.ways.filter((w) => !w.tunnel && name.test(w.name || ''));
+const lined = avenue(/^(Quai |Avenue d'Ouchy|Place de la Navigation)/);
+const distTo = (w, x, z) => {
+  let d = Infinity;
+  for (let i = 0; i + 3 < w.pts.length; i += 2) {
+    const [x0, z0, x1, z1] = w.pts.slice(i, i + 4), dx = x1 - x0, dz = z1 - z0;
+    const u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
+    d = Math.min(d, Math.hypot(x - x0 - dx * u, z - z0 - dz * u) - w.width / 2);
+  }
+  return d;
+};
+for (const t of trees) {
+  if (t.type !== TYPE.ROUND && t.type !== TYPE.ORNAMENTAL) continue;
+  if (lined.some((w) => distTo(w, t.x, t.z) < (/^Quai /.test(w.name) ? 70 : 25))) t.type = TYPE.PLANE;
+  else if (t.type === TYPE.ROUND && t.seed % 3 === 0) t.type = TYPE.LIME;
+}
+
 const bin = gzipSync(encodeTrees(trees), { level: 9 });
 fs.mkdirSync(new URL('public/data/trees/', root), { recursive: true });
 fs.writeFileSync(new URL('public/data/trees/trees.bin.gz', root), bin);
-const byType = [0, 1, 2, 3].map((k) => trees.filter((t) => t.type === k).length);
+const byType = [0, 1, 2, 3, 4, 5].map((k) => trees.filter((t) => t.type === k).length);
 console.log({ total: trees.length, byType, ...stats, bytes: bin.length });

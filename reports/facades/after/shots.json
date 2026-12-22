@@ -1,0 +1,170 @@
+{
+ "ready": true,
+ "loadMs": 948,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 15,
+  "layers": {
+   "sky": 14,
+   "trees": 29,
+   "props": 51,
+   "landmarks": 59,
+   "docks": 61,
+   "horizon": 71,
+   "heroes": 177,
+   "audio": 177,
+   "buildings": 270,
+   "water": 343,
+   "terrain": 417,
+   "roads": 491
+  },
+  "colliders": {
+   "trees": 31,
+   "roads": 32,
+   "docks": 61,
+   "heroes": 62,
+   "props": 106,
+   "buildings": 165
+  },
+  "ready": 583,
+  "warmup": 43
+ },
+ "errors": [],
+ "frames": 28,
+ "loaded": {
+  "requests": 28,
+  "bytes": 17702746,
+  "failed": 0
+ },
+ "render": {
+  "calls": 79,
+  "triangles": 875118,
+  "geometries": 62,
+  "textures": 153
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/facades/after/flon.png",
+   "calls": 121,
+   "triangles": 1971725,
+   "state": "ride",
+   "player": {
+    "x": -507,
+    "y": 479.4,
+    "z": -806,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/after/palud.png",
+   "calls": 83,
+   "triangles": 1339963,
+   "state": "ride",
+   "player": {
+    "x": -56,
+    "y": 490.1,
+    "z": -838,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/after/gare.png",
+   "calls": 85,
+   "triangles": 1254872,
+   "state": "ride",
+   "player": {
+    "x": -268,
+    "y": 449.1,
+    "z": -353,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/facades/after/bourg.png",
+   "calls": 98,
+   "triangles": 1590460,
+   "state": "ride",
+   "player": {
+    "x": -20,
+    "y": 494.6,
+    "z": -640,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/after/av-ouchy.png",
+   "calls": 119,
+   "triangles": 1894284,
+   "state": "ride",
+   "player": {
+    "x": -466,
+    "y": 395.2,
+    "z": 513,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/after/chateau-ouchy.png",
+   "calls": 94,
+   "triangles": 1362766,
+   "state": "ride",
+   "player": {
+    "x": -520,
+    "y": 375.4,
+    "z": 830,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/after/gare-shed-air.png",
+   "calls": 64,
+   "triangles": 1196848,
+   "state": "debug",
+   "player": {
+    "x": -520,
+    "y": 375.4,
+    "z": 830,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/after/gare-under-shed.png",
+   "calls": 101,
+   "triangles": 1494158,
+   "state": "debug",
+   "player": {
+    "x": -520,
+    "y": 375.4,
+    "z": 830,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/after/flon-grandpont.png",
+   "calls": 62,
+   "triangles": 1127197,
+   "state": "debug",
+   "player": {
+    "x": -520,
+    "y": 375.4,
+    "z": 830,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/after/aerial.png",
+   "calls": 79,
+   "triangles": 875118,
+   "state": "ride",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  }
+ ]
+}

@@ -22,3 +22,6 @@ reports/terrain-fix/robot-snapshot/
 __pycache__/
 *.pyc
 reports/**/latest.json
+
+# reality-check reference photos (third-party, not redistributed)
+reports/realism/ref/

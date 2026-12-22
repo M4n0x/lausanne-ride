@@ -7,23 +7,23 @@
   "indoor": 172,
   "kind": 42
  },
- "cellsChanged": 500169,
- "maxRaise": 11.96999999999997,
- "maxLower": 11.370000000000005,
- "lakeChanged": 0,
- "frozenChanged": 0,
+ "cellsChanged": 798887,
+ "maxRaise": 15.420000000000073,
+ "maxLower": 17.519999999999982,
+ "lakeChanged": 2467,
+ "frozenChanged": 2467,
  "releasedUnderDeck": 791,
- "buildingInteriorChanged": 16676,
+ "buildingInteriorChanged": 83913,
  "waysWithStepOver0.3": {
-  "before": 1046,
-  "after": 195
+  "before": 1044,
+  "after": 196
  },
  "centrelineSteps": {
-  "samples": 313331,
-  "samples>0.3 before": 6100,
-  "samples>0.3 after": 659,
-  "samples>0.6 before": 1796,
-  "samples>0.6 after": 206
+  "samples": 313347,
+  "samples>0.3 before": 6089,
+  "samples>0.3 after": 668,
+  "samples>0.6 before": 1792,
+  "samples>0.6 after": 205
  },
  "worstAfter": [
   {
@@ -249,12 +249,6 @@
    "kind": "footway"
   },
   {
-   "step": 0.733,
-   "before": 2.163,
-   "id": 375442722,
-   "kind": "footway"
-  },
-  {
    "step": 0.732,
    "before": 1.003,
    "id": 1358629994,
@@ -265,7 +259,13 @@
    "before": 7.063,
    "id": 352463580,
    "kind": "footway"
+  },
+  {
+   "step": 0.72,
+   "before": 0.623,
+   "id": 46893425,
+   "kind": "footway"
   }
  ],
- "seconds": 14.6
+ "seconds": 16.3
 }

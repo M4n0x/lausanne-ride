@@ -79,3 +79,24 @@ test('beyond the core: horizon-ring lake, continuous with the core shoreline', (
     assert.ok(Math.abs(shore(xa) - shore(xb)) < 40, `shore continuity at x=${xa}/${xb}: ${shore(xa)} vs ${shore(xb)}`);
   }
 });
+
+test('quay walls: urban shore (Ouchy quays) is walled, tops sane', async () => {
+  const q = mask.meta.quays;
+  assert.ok(q && q.count > 500, 'quay segments');
+  const rec = new Int16Array(await loadBinary(`water/${q.file}`));
+  assert.equal(rec.length, q.count * 5);
+  const near = (x, z, r) => {
+    let n = 0;
+    for (let k = 0; k < rec.length; k += 5) {
+      const mx = (rec[k] + rec[k + 2]) * 0.025, mz = (rec[k + 1] + rec[k + 3]) * 0.025;
+      if (Math.hypot(mx - x, mz - z) < r) n++;
+    }
+    return n;
+  };
+  assert.ok(near(-300, 822, 20) > 5, 'Quai d\'Ouchy');
+  assert.ok(near(-440, 838, 20) > 5, 'Vieux-Port');
+  for (let k = 0; k < rec.length; k += 5) {
+    const top = rec[k + 4] / 100;
+    assert.ok(top >= 0.4 && top <= 6, `wall top ${top}`);
+  }
+});

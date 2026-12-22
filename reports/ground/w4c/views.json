@@ -1,0 +1,41 @@
+[
+ {
+  "name": "under-grandpont",
+  "teleport": [
+   -300,
+   -741,
+   1.4
+  ],
+  "wait": 3500
+ },
+ {
+  "name": "under-grandpont-2",
+  "teleport": [
+   -140,
+   -700,
+   4.25
+  ],
+  "wait": 3500
+ },
+ {
+  "name": "ride-cathedral-slope",
+  "teleport": [
+   20,
+   -885,
+   2.6
+  ],
+  "wait": 3500
+ },
+ {
+  "name": "cathedral-terrace-aerial",
+  "cam": [
+   -20,
+   570,
+   -850,
+   49,
+   524,
+   -892
+  ],
+  "wait": 3000
+ }
+]

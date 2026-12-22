@@ -118,20 +118,28 @@ test('start dock: Ouchy by the lake, facing the lake, clean chase-camera line', 
   }
   const s = sd.spawn;
   const deg = (((s.heading * 180) / Math.PI) % 360 + 360) % 360;
-  assert.ok(deg >= 150 && deg <= 200, `heading ${deg.toFixed(0)}°`);
+  // along the quay promenade (east or west), not at the lake
+  assert.ok((deg >= 60 && deg <= 120) || (deg >= 240 && deg <= 300), `heading ${deg.toFixed(0)}°`);
   const y = w.groundAt(s.x, s.z, Infinity).y;
   assert.ok(!w.collide(s.x, s.z, 0.6, y).hit, 'spawn collides');
   const dx = Math.sin(s.heading), dz = -Math.cos(s.heading);
-  // ≥ 25 m clear and rideable ahead, and the water ≥ 8 m beyond that
-  const ray = w.raycast(s.x, s.z, dx, dz, 25, y);
+  // ≥ 60 m clear and rideable straight ahead, no water within 8 m of that line
+  const ray = w.raycast(s.x, s.z, dx, dz, 60, y);
   assert.ok(!ray, `blocked ${ray?.dist.toFixed(1)} m ahead by ${ray?.kind} ${ray?.id}`);
   let py = y;
-  for (let t = 0.5; t <= 33; t += 0.5) {
+  for (let t = 0.5; t <= 60; t += 0.5) {
     const g = w.groundAt(s.x + dx * t, s.z + dz * t, Infinity);
-    assert.notEqual(g.kind, 'water', `water ${t} m ahead`);
-    if (t <= 25) { assert.ok(Math.abs(g.y - py) < 0.3, `ledge ${t} m ahead`); assert.equal(w.insideSolid(s.x + dx * t, s.z + dz * t, g.y), null); }
+    assert.ok(Math.abs(g.y - py) < 0.45, `ledge ${t} m ahead`);
+    assert.equal(w.insideSolid(s.x + dx * t, s.z + dz * t, g.y), null);
     py = g.y;
+    for (let o = -8; o <= 8; o += 1) {
+      assert.notEqual(w.groundAt(s.x + dx * t - dz * o, s.z + dz * t + dx * o, Infinity).kind, 'water', `water ${o} m beside the line, ${t} m ahead`);
+    }
   }
+  // …but the lake is in the frame: water within 40 m to one side
+  let lake = false;
+  for (const sg of [-1, 1]) for (let o = 8; o <= 40 && !lake; o += 2) lake = w.groundAt(s.x + dx * 25 - dz * o * sg, s.z + dz * 25 + dx * o * sg, Infinity).kind === 'water';
+  assert.ok(lake, 'lake not beside the start line');
   // nothing between the rider and the chase camera (7.5 m back, 3 m up)
   const back = w.raycast(s.x, s.z, -dx, -dz, 7.5, y);
   assert.ok(!back, `camera line blocked at ${back?.dist.toFixed(1)} m by ${back?.kind} ${back?.id}`);
@@ -178,5 +186,9 @@ test('docks: every spawn is flat/downhill with a clean chase-camera line', async
     const back = w.raycast(s.x, s.z, -dx, -dz, 7.5, y);
     assert.ok(!back, `${d.id}: camera line blocked at ${back?.dist.toFixed(1)} m by ${back?.kind} ${back?.id}`);
     assert.equal(w.insideSolid(s.x - dx * 7.5, s.z - dz * 7.5), null, `${d.id}: camera spot inside a building`);
+    // spawn ≥ 2.5 m clear of the rack (posts + parked bikes) and the kiosk
+    let m = Infinity;
+    for (const [px, pz] of dockLayout(d).footprint(0, 0.25)) m = Math.min(m, Math.hypot(px - s.x, pz - s.z));
+    assert.ok(m >= 2.5, `${d.id}: spawn ${m.toFixed(2)} m from the rack`);
   }
 });

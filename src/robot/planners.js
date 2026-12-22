@@ -34,7 +34,11 @@ function leadIn(graph, state, node) {
 }
 
 // ------------------------------------------------------------------ coverage
-export function createCoveragePlanner(graph, { world, bothDirs = true, filter = null, teleportCost = 1500 } = {}) {
+// A target (way + direction) whose route fails is retried (from a teleport to its start) until it has
+// failed maxAttempts times or used targetBudget s of sim time; after any failure the next route starts with
+// a teleport out of the spot (escape), so one trap (a dead-end pocket the bike can't leave) costs one route,
+// not the rest of the run.
+export function createCoveragePlanner(graph, { world, bothDirs = true, filter = null, teleportCost = 1500, maxAttempts = 2, targetBudget = 240 } = {}) {
   const W = graph.ways.length;
   const covered = graph.ways.map((w) => new Uint8Array(w.segLen.length));
   const covLen = new Float64Array(W * 2);
@@ -62,8 +66,30 @@ export function createCoveragePlanner(graph, { world, bothDirs = true, filter = 
   };
   const live = (t) => { if (!pending.has(t)) return false; if (isDone(t)) { pending.delete(t); return false; } return true; };
   let routeNo = 0;
+  const attempts = new Map(); // task -> { n, time }
+  const startOf = (t) => {
+    const w = graph.ways[t >> 1];
+    const k = (t & 1) ? w.nodes.length - 1 : 0;
+    return { x: w.pts[2 * k], z: w.pts[2 * k + 1] };
+  };
+  let escapeFrom = null; // position of the last failure
   const planner = {
-    name: 'roads', total, teleports: 0, covered, covLen, areaVisited,
+    name: 'roads', total, teleports: 0, escapes: 0, retries: 0, gaveUp: [], covered, covLen, areaVisited,
+    /** Called by runMission after each route. */
+    result(plan, status, time, state) {
+      const t = plan.task;
+      if (t === undefined || status === 'done') return;
+      const a = attempts.get(t) || { n: 0, time: 0 };
+      a.n++; a.time += time;
+      attempts.set(t, a);
+      escapeFrom = { x: state.x, z: state.z };
+      if (isDone(t)) return;
+      if (a.n < maxAttempts && a.time < targetBudget) { pending.add(t); planner.retries++; }
+      else {
+        const w = graph.ways[t >> 1];
+        planner.gaveUp.push({ way: w.id, name: w.name, kind: w.kind, dir: (t & 1) ? -1 : 1, attempts: a.n, time: Math.round(a.time), at: [+state.x.toFixed(1), +state.z.toFixed(1)] });
+      }
+    },
     cover(p) {
       if (p.area >= 0) areaVisited.add(p.area);
       if (p.way < 0 || p.seg < 0) return;
@@ -76,6 +102,25 @@ export function createCoveragePlanner(graph, { world, bothDirs = true, filter = 
     remaining: () => pending.size,
     next(state) {
       while (pending.size) {
+        if (escapeFrom) {
+          // last route failed: don't plan from inside the trap — teleport to the nearest pending way start
+          escapeFrom = null;
+          let best = -1, bd = Infinity;
+          for (const tt of pending) {
+            if (!live(tt)) continue;
+            const p = startOf(tt);
+            const d = Math.hypot(p.x - state.x, p.z - state.z);
+            if (d < bd) { bd = d; best = tt; }
+          }
+          if (best < 0) return null;
+          pending.delete(best);
+          const r = densify(wayRoute(graph, best >> 1, (best & 1) ? -1 : 1), 2);
+          if (r.length < 2) continue;
+          const a = r[0], b = r[1];
+          planner.escapes++;
+          const w = graph.ways[best >> 1];
+          return { route: r, id: `roads-${routeNo++}`, task: best, teleport: { x: a.x, z: a.z, heading: headingTo(b.x - a.x, b.z - a.z), y: a.y }, meta: { way: w.id, name: w.name, kind: w.kind, dir: (best & 1) ? -1 : 1, escape: true } };
+        }
         const y = state.y;
         const cur = clearNearestNode(graph, world, state.x, state.z, y, 40);
         let res = cur >= 0 ? dijkstra(graph, cur, (u) => (byNode.get(u) || []).some(live), teleportCost) : null;
@@ -104,7 +149,7 @@ export function createCoveragePlanner(graph, { world, bothDirs = true, filter = 
         const r = densify(route, 2);
         if (r.length < 2) continue;
         const w = graph.ways[t >> 1];
-        return { route: r, id: `roads-${routeNo++}`, teleport, meta: { way: w.id, name: w.name, kind: w.kind, dir: (t & 1) ? -1 : 1 } };
+        return { route: r, id: `roads-${routeNo++}`, task: t, teleport, meta: { way: w.id, name: w.name, kind: w.kind, dir: (t & 1) ? -1 : 1 } };
       }
       return null;
     },
@@ -158,7 +203,8 @@ export function createExplorerPlanner(graph, { world, heightfield, rng, rides = 
     return joinRoutes(leadIn(graph, state, cur), routeFromEdges(graph, cur, res.edges));
   }
   const planner = {
-    name: 'explore', rides, ride: 0, legs: { node: 0, square: 0, cut: 0 },
+    name: 'explore', rides, ride: 0, legs: { node: 0, square: 0, cut: 0 }, escapes: 0,
+    result(plan, status) { if (status === 'failed') { rideStart = -Infinity; planner.escapes++; } },
     next(state) {
       if (ride < 0 && startHere) { ride = 0; rideStart = state.time; }
       if (ride < 0 || state.time - rideStart > rideTime) {

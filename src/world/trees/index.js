@@ -7,13 +7,16 @@ import { createArchetypes } from './geometry.js';
 const CHUNK = 125;
 const LOD_DIST = [110, 420];   // near | mid | far
 const LOD_CAP = [650, 2200, Infinity];
+// muted, around the art-direction greens #5f8f3a / #47732d
 const GREENS = [
-  ['#5f8f3a', '#6c9a3e', '#54853a', '#7a9c42', '#47732d', '#688f34'], // round
-  ['#355f33', '#2f5530', '#416b36', '#3b6340'],                       // conifer
-  ['#6f9440', '#5f8a38', '#7c9a44'],                                  // poplar
-  ['#7fa444', '#6b9a48', '#8fa349', '#5f8f3a'],                       // ornamental
+  ['#557a3a', '#5d8040', '#4b7034', '#647f42', '#47682f', '#58763a'], // round
+  ['#2f4f31', '#26432b', '#385a35', '#213c28'],                       // conifer
+  ['#5a7a3c', '#4f7236', '#667f42'],                                  // poplar
+  ['#678043', '#587a41', '#73834a', '#557a3a'],                       // ornamental
+  ['#5c7a3b', '#66803f', '#526f35', '#6d8246'],                       // plane
+  ['#4d7536', '#56793a', '#446a30'],                                  // lime
 ];
-const WIDTH = [1.0, 1.0, 1.0, 1.0];
+const WIDTH = [1.0, 1.0, 1.0, 1.0, 1.08, 1.0];
 
 function makeMaterial(uniforms) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -46,19 +49,20 @@ function prepare(trees) {
   const chunks = new Map();
   trees.forEach((t, i) => {
     const a = ((t.seed * 37) % 101) / 101, b = ((t.seed * 73) % 97) / 97;
-    const w = t.height * WIDTH[t.type] * (0.86 + 0.3 * a);
+    const k = 0.75 + 0.5 * a; // ±25 % size
+    const h = t.height * k, w = h * WIDTH[t.type] * (0.9 + 0.2 * b);
     q.setFromAxisAngle(up, t.seed * 0.0246);
     // sink slightly so trunks never float on slopes
-    m.compose(p.set(t.x, t.y - 0.25, t.z), q, s.set(w, t.height, w));
+    m.compose(p.set(t.x, t.y - 0.25, t.z), q, s.set(w, h, w));
     m.toArray(matrix, i * 16);
     const palette = GREENS[t.type];
-    c.set(palette[t.seed % palette.length]).multiplyScalar(0.88 + 0.26 * b);
+    c.set(palette[t.seed % palette.length]).multiplyScalar(0.86 + 0.22 * b);
     c.toArray(color, i * 3);
     const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
     let ch = chunks.get(key);
     if (!ch) chunks.set(key, (ch = { ids: [], box: new THREE.Box3(), dist: 0 }));
     ch.ids.push(i);
-    ch.box.expandByPoint(p.set(t.x - 8, t.y, t.z - 8)).expandByPoint(p.set(t.x + 8, t.y + t.height + 1, t.z + 8));
+    ch.box.expandByPoint(p.set(t.x - 8, t.y, t.z - 8)).expandByPoint(p.set(t.x + 8, t.y + h + 1, t.z + 8));
   });
   return { matrix, color, chunks: [...chunks.values()] };
 }
@@ -71,7 +75,7 @@ export default {
     // ground from the live heightfield: the baked y goes stale when terrain is reshaped
     for (const t of trees) t.y = ctx.heightfield.getHeight(t.x, t.z);
     const { matrix, color, chunks } = prepare(trees);
-    const perType = [0, 0, 0, 0];
+    const perType = [0, 0, 0, 0, 0, 0];
     for (const t of trees) perType[t.type]++;
 
     const uniforms = { uTime: { value: 0 } };
@@ -79,8 +83,13 @@ export default {
     const root = new THREE.Group();
     root.name = 'layer:trees';
     const shadows = !!ctx.quality?.shadows;
-    const meshes = [0, 1, 2].map((lod) => createArchetypes(lod).map((geo, type) => {
-      const cap = Math.max(1, Math.min(LOD_CAP[lod], perType[type]));
+    // silhouettes without their own geometry at a LOD share the ROUND mesh there
+    const slots = [];
+    const meshes = [0, 1, 2].map((lod) => createArchetypes(lod).map((geo, type, all) => {
+      (slots[lod] ??= [])[type] = geo ? type : 0;
+      if (!geo) return null;
+      const shared = type === 0 ? all.reduce((n, g, k) => n + (g ? 0 : perType[k]), 0) : 0;
+      const cap = Math.max(1, Math.min(LOD_CAP[lod], perType[type] + shared));
       const mesh = new THREE.InstancedMesh(geo, material, cap);
       mesh.name = `trees:${type}:lod${lod}`;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -111,7 +120,7 @@ export default {
         if (ch.dist < 60 || frustum.intersectsBox(ch.box)) visible.push(ch);
       }
       visible.sort((a, b) => a.dist - b.dist);
-      const counts = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+      const counts = [0, 1, 2].map(() => [0, 0, 0, 0, 0, 0]);
       const used = [0, 0, 0];
       for (const ch of visible) {
         for (const i of ch.ids) {
@@ -120,14 +129,16 @@ export default {
           let lod = d2 < LOD_DIST[0] ** 2 ? 0 : d2 < LOD_DIST[1] ** 2 ? 1 : 2;
           while (lod < 2 && used[lod] >= LOD_CAP[lod]) lod++;
           used[lod]++;
-          const k = counts[lod][t.type]++;
-          const mesh = meshes[lod][t.type];
+          const slot = slots[lod][t.type];
+          const k = counts[lod][slot]++;
+          const mesh = meshes[lod][slot];
           const dst = mesh.instanceMatrix.array, dc = mesh.instanceColor.array;
           for (let e = 0; e < 16; e++) dst[k * 16 + e] = matrix[i * 16 + e];
           for (let e = 0; e < 3; e++) dc[k * 3 + e] = color[i * 3 + e];
         }
       }
       meshes.forEach((row, lod) => row.forEach((mesh, type) => {
+        if (!mesh) return;
         const count = counts[lod][type];
         mesh.count = count;
         mesh.visible = count > 0;
@@ -158,7 +169,7 @@ export default {
       },
       dispose() {
         ctx.scene.remove(root);
-        for (const row of meshes) for (const mesh of row) { mesh.geometry.dispose(); mesh.dispose(); }
+        for (const row of meshes) for (const mesh of row.filter(Boolean)) { mesh.geometry.dispose(); mesh.dispose(); }
         material.dispose();
       },
     };

@@ -40,7 +40,9 @@ export function buildGraph(roads, opts = {}) {
   const nodeOf = new Map();
   const ways = [];
   const areas = [];
-  const skipped = { kind: 0, tunnel: 0, indoor: 0, outside: 0 };
+  const exclude = opts.excludeWays ? new Set([...opts.excludeWays].map(Number)) : null; // OSM way ids to leave out
+  const skipped = { kind: 0, tunnel: 0, indoor: 0, outside: 0, excluded: 0 };
+  const excludedIds = [];
   const getNode = (key, x, z, y) => {
     let i = nodeOf.get(key);
     if (i === undefined) {
@@ -59,6 +61,7 @@ export function buildGraph(roads, opts = {}) {
 
   const areaWays = [];
   for (const w of roads.ways || []) {
+    if (exclude && exclude.has(Number(w.id))) { skipped.excluded++; excludedIds.push(w.id); continue; }
     if (SKIP_KINDS.has(w.kind)) { skipped.kind++; continue; }
     if (w.tunnel) { skipped.tunnel++; continue; }
     if (w.indoor) { skipped.indoor++; continue; }
@@ -209,7 +212,7 @@ export function buildGraph(roads, opts = {}) {
   }
 
   const g = {
-    nodes, ways, areas, skipped, links, comps, compSize, nodeY,
+    nodes, ways, areas, skipped, excludedIds, links, comps, compSize, nodeY,
     totalLength: ways.reduce((s, w) => s + w.len, 0),
     forNodesNear,
     /** Nearest graph node (optionally filtered) within maxDist (default 400 m). */

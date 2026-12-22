@@ -8,9 +8,9 @@
 //   2. classification from the (lifted) photo colour: vegetation / paved (asphalt vs setts or
 //      flagstones) / bare earth-gravel; each class gets world-space detail (hash value noise, no
 //      tiling) and a procedural height used for a derivative-based bump (perturbNormalArb);
-//   3. steep slopes (vertex normal.y < ~0.75; at all distances, half strength far away): the
-//      stretched photo is replaced by a biplanar procedural tinted from the photo's local average —
-//      stone retaining-wall courses when near-vertical, earth/rock with grass on medium slopes.
+//   3. slopes, at ALL distances (air included): 25–35° earth/grass, > 35° triplanar molasse rock
+//      with grass tufts, near-vertical retaining-wall courses (dimmed) — all tinted from the photo's
+//      local average so the aerial read stays continuous. Flat ground keeps the photo.
 // Cost: zero extra draw calls / textures; 3 extra map taps + a few value-noise octaves, only for
 // near or steep fragments (dynamic branch). 'low' quality drops the near-field detail and bump.
 
@@ -134,14 +134,23 @@ float gBumpH = 0.0;
   float dist = length(vTerrWorld - cameraPosition);
 #if defined(TERR_NEAR) && defined(USE_MAP)
   vec3 N = normalize(vTerrN);
+  vec3 P = vTerrWorld;
+  vec3 dpx = dFdx(P), dpy = dFdy(P);
+  vec2 duvx = dFdx(vMapUv), duvy = dFdy(vMapUv);
+  vec3 Nf = normalize(cross(dpx, dpy)); if (Nf.y < 0.0) Nf = -Nf; // facet normal sharpens walls
+  // slope bands use the smooth vertex normal (lumpy flat cells must stay ground); walls also look
+  // at the facet normal, which is sharper on the 2 m DTM
+  float ny = min(N.y, mix(N.y, Nf.y, 0.6));
   float near = 1.0 - smoothstep(uGround.x, uGround.y, dist);
-  float steep = smoothstep(0.86, 0.72, N.y) * (1.0 - 0.5 * smoothstep(250.0, 900.0, dist));
+  // > ~25°: procedural slope surface, at every distance (the photo is stretched there)
+  float steep = smoothstep(0.925, 0.86, N.y);
   if (near > 0.0 || steep > 0.0) {
-    vec3 P = vTerrWorld;
-    vec3 dpx = dFdx(P), dpy = dFdy(P);
     float lx = length(dpx), ly = length(dpy);
     float pw = mix(sqrt(lx * ly), max(lx, ly), 0.4); // pixel footprint (m), anisotropy-tolerant
-    float lod0 = log2(max(float(textureSize(map, 0).x), 1.0) / 250.0 * 1.5); // ≈ 1.5 m blur
+    // imagery texels per metre from derivatives — works for per-chunk textures and far-group atlases
+    vec2 tsz = vec2(textureSize(map, 0));
+    float tpm = (length(duvx * tsz) + length(duvy * tsz)) / max(length(dpx.xz) + length(dpy.xz), 1e-5);
+    float lod0 = log2(max(tpm * 1.5, 1e-3)); // ≈ 1.5 m blur
     vec3 cs = textureLod(map, vMapUv, max(lod0, 0.0)).rgb;
     vec3 cb1 = textureLod(map, vMapUv, lod0 + 2.0).rgb;  // ≈ 6 m
     vec3 cb2 = textureLod(map, vMapUv, lod0 + 4.0).rgb;  // ≈ 24 m
@@ -191,57 +200,64 @@ float gBumpH = 0.0;
       }
       c *= mix(vec3(1.0), mul, near);
     }
-    // 4. steep slopes: biplanar procedural, tinted from the local photo average
+    // 4. slopes, at every distance (the photo is stretched there):
+    //    25–35°: earth / grass, tinted from the photo's local average;
+    //    > 35°: triplanar molasse rock with grass tufts; near-vertical: retaining-wall courses, dimmed.
     if (steep > 0.0) {
-      vec3 Nf = normalize(cross(dpx, dpy)); if (Nf.y < 0.0) Nf = -Nf; // facet normal sharpens walls
-      float ny = min(N.y, mix(N.y, Nf.y, 0.6));
-      float wall = smoothstep(0.62, 0.45, ny);
-      vec2 wx = vec2(pow(abs(N.x), 3.0), pow(abs(N.z), 3.0)); wx /= max(wx.x + wx.y, 1e-4);
-      vec2 ua = vec2(P.z, P.y), ub = vec2(P.x, P.y);
-      float sh = 0.0;
+      float rockW = smoothstep(0.845, 0.78, N.y);
+      float wall = smoothstep(0.55, 0.40, ny);
+      vec3 w3 = pow(abs(N), vec3(4.0)); w3 /= max(w3.x + w3.y + w3.z, 1e-4);
+      vec2 wx = vec2(w3.x, w3.z) / max(w3.x + w3.z, 1e-4); // side planes only (walls)
+      vec2 ua = vec2(P.z, P.y), ub = vec2(P.x, P.y), uc = P.xz;
+      // triplanar value noise at frequency f, anti-aliased
+      #define TRI(f, o) (gAA(f, pw) * (w3.x * gN(ua * (f) + (o)) + w3.z * gN(ub * (f) + (o)) + w3.y * gN(uc * (f) + (o)) - 0.5))
       vec3 tintRef = mix(cRef, cb2, 0.5);
-      float Lt = clamp(gLum(tintRef), 0.12, 0.35);
-      // medium slope: earth / rock with grass patches (grass where the 24 m average is green)
+      float Lt = clamp(gLum(tintRef), 0.10, 0.32);
       vec3 qb = sqrt(cb2);
       float vegB = smoothstep(0.0, 0.07, 2.0 * qb.g - qb.r - qb.b);
-      float g = 0.0, nn = 0.0;
-      if (wx.x > 0.01) { nn += wx.x * gN(ua * 1.3); g += wx.x * gN(ua * 6.0 + 4.0); }
-      if (wx.y > 0.01) { nn += wx.y * gN(ub * 1.3); g += wx.y * gN(ub * 6.0 + 4.0); }
-      float grassM = smoothstep(0.45, 0.6, nn * 0.55 + vegB * 0.6 + (g - 0.5) * 0.25);
-      float sp = 0.0, sp2 = 0.0;
-      if (wx.x > 0.01) { sp += wx.x * gN(ua * 21.0); sp2 += wx.x * gH(ua * 57.0); }
-      if (wx.y > 0.01) { sp += wx.y * gN(ub * 21.0); sp2 += wx.y * gH(ub * 57.0); }
-      float a1 = gAA(21.0, pw), a2 = gAA(57.0, pw);
-      float rv = 0.72 + 0.45 * nn + 0.25 * (g - 0.5) + (sp - 0.5) * 0.4 * a1 + (sp2 - 0.5) * 0.3 * a2;
-      vec3 pbl = vec3(0.0);
-      if (wall < 0.99) {
-        if (wx.x > 0.01) pbl += wx.x * gPebble(ua, 3.0, pw * 2.5);
-        if (wx.y > 0.01) pbl += wx.y * gPebble(ub, 3.0, pw * 2.5);
-        pbl.x *= (1.0 - grassM) * (1.0 - wall);
+      float big = TRI(0.12, 0.0), mid = TRI(0.9, 3.0), fine = TRI(6.0, 7.0), grit = TRI(24.0, 1.0);
+      // --- earth / grass (25–35°, and the grass tufts on rock) ---
+      float grassM = smoothstep(0.42, 0.58, 0.5 + big * 0.5 + mid * 0.45 + (vegB - 0.5) * 0.9 + fine * 0.15);
+      vec3 earthHue = mix(vec3(1.20, 1.0, 0.70), tintRef / max(gLum(tintRef), 1e-3), 0.45);
+      vec3 earthC = earthHue * Lt * (0.95 + big * 0.5 + mid * 0.35 + fine * 0.35 + grit * 0.3);
+      vec3 grassC = mix(vec3(0.064, 0.171, 0.026), vec3(0.114, 0.275, 0.042), 0.5 + big)
+        * (clamp(Lt, 0.10, 0.2) / 0.16) * (0.95 + mid * 0.4 + fine * 0.45 + grit * 0.35);
+      // slope grass: muted, pulled towards the photo's own hue so lawn edges don't glow from the air
+      grassC = mix(grassC, vec3(gLum(grassC)), 0.3);
+      grassC = mix(grassC, mix(cb2, tintRef, 0.5) * (gLum(grassC) / max(gLum(mix(cb2, tintRef, 0.5)), 1e-3)), 0.35 * vegB);
+      vec3 slopeC = mix(earthC, grassC, grassM);
+      float sh = (mid * 0.06 + fine * 0.03 + grit * 0.01);
+      // --- molasse rock (> 35°): grey-green sandstone with horizontal bedding ---
+      if (rockW > 0.0) {
+        float yb = P.y + big * 3.0 + mid * 0.6; // wavy bedding planes
+        float bed = gN(vec2(yb * 0.9, 0.0)) * 0.6 + gN(vec2(yb * 3.1, 5.0)) * 0.4 * gAA(3.1, pw);
+        float bedLine = (1.0 - smoothstep(0.0, 0.12 + pw * 0.6, abs(fract(yb * 0.55) - 0.5) * 2.0 - 0.86)) * gAA(1.2, pw);
+        vec3 molasse = mix(vec3(0.40, 0.35, 0.24), vec3(0.33, 0.33, 0.26), bed); // #a89c7c ↔ greener grey
+        molasse = mix(molasse, tintRef * (0.36 / Lt), 0.25);
+        float rv = 0.92 + (bed - 0.5) * 0.35 + mid * 0.3 + fine * 0.3 + grit * 0.25 - bedLine * 0.25;
+        vec3 rockC = molasse * rv;
+        float tuft = smoothstep(0.62, 0.72, 0.5 + mid * 0.6 + fine * 0.4 + (vegB - 0.5) * 0.5) * (1.0 - wall);
+        rockC = mix(rockC, grassC, tuft);
+        float rh = bed * 0.06 + fine * 0.03 + grit * 0.012 - bedLine * 0.03;
+        // near-vertical: retaining-wall courses (the city's walls), imagery dimmed
+        if (wall > 0.0) {
+          vec3 wc = vec3(0.0);
+          if (wx.x > 0.01) wc += wx.x * gBlocks(ua, 0.34, 0.55, 0.40, 0.012, pw, 0.05);
+          if (wx.y > 0.01) wc += wx.y * gBlocks(ub, 0.34, 0.55, 0.40, 0.012, pw, 0.05);
+          float a = 1.0 - smoothstep(0.10, 0.28, pw / 0.34);
+          float lum = mix(0.9 + mid * 0.2, 0.74 + 0.45 * wc.x + fine * 0.15, a);
+          vec3 wcol = molasse * lum;
+          wcol = mix(wcol, wcol * 0.45, wc.y * a);
+          rockC = mix(rockC, wcol * 0.85, wall);
+          rh = mix(rh, (wc.z * 0.03 - wc.y * 0.01) * a * a, wall);
+        }
+        slopeC = mix(slopeC, rockC, rockW);
+        sh = mix(sh, rh, rockW);
       }
-      rv = mix(rv, 0.75 + 0.45 * pbl.z, pbl.x * 0.7);
-      vec3 earthHue = mix(vec3(1.18, 1.0, 0.74), tintRef / max(gLum(tintRef), 1e-3), 0.5);
-      vec3 rock = earthHue * Lt * rv;
-      vec3 grass = vec3(0.62, 1.05, 0.30) * Lt * 0.85 * (0.8 + 0.4 * g + (sp - 0.5) * 0.5 * a1);
-      vec3 slopeC = mix(rock, grass, grassM);
-      sh = g * 0.05 + sp * a1 * 0.02 + sp2 * a2 * 0.006 + pbl.y * pbl.x * 0.5;
-      // near-vertical: stone retaining-wall courses (molasse/limestone), tinted from the photo
-      if (wall > 0.0) {
-        vec3 wc = vec3(0.0); float wh = 0.0;
-        if (wx.x > 0.01) { vec3 b = gBlocks(ua, 0.34, 0.55, 0.40, 0.012, pw, 0.05); wc += wx.x * vec3(b.x, b.y, b.z); }
-        if (wx.y > 0.01) { vec3 b = gBlocks(ub, 0.34, 0.55, 0.40, 0.012, pw, 0.05); wc += wx.y * vec3(b.x, b.y, b.z); }
-        float a = 1.0 - smoothstep(0.10, 0.28, pw / 0.34);
-        vec3 stoneBase = mix(vec3(0.42, 0.37, 0.27), tintRef * (0.30 / Lt), 0.3);
-        float lum = mix(0.92, 0.72 + 0.5 * wc.x + (gN(ua * 9.0 + ub * 9.0) - 0.5) * 0.15, a);
-        vec3 wcol = stoneBase * lum;
-        wcol = mix(wcol, wcol * 0.45, wc.y * a);
-        wcol *= mix(1.0, Lt / 0.30, 0.35);
-        slopeC = mix(slopeC, wcol, wall);
-        sh = mix(sh, (wc.z * 0.03 - wc.y * 0.01) * a * a, wall);
-      }
+      #undef TRI
       c = mix(c, slopeC, steep);
       h = mix(h, sh, steep);
-      if (uGroundDebug > 0.5) c = mix(vec3(0.3, 0.12, 0.0), vec3(0.5, 0.0, 0.0), wall);
+      if (uGroundDebug > 0.5) c = mix(mix(vec3(0.3, 0.3, 0.0), vec3(0.3, 0.12, 0.0), rockW), vec3(0.5, 0.0, 0.0), wall);
     }
     if (uGroundDebug > 1.5) c = vec3(near, 0.0, 1.0 - near);
     else if (uGroundDebug > 0.5) {
@@ -249,7 +265,7 @@ float gBumpH = 0.0;
         + pave * mix(vec3(0.02, 0.02, 0.06), vec3(0.3, 0.3, 0.35), smoothstep(0.36, 0.44, lq));
       c = mix(dc, c, steep);
     }
-    gBumpH = h * max(near, steep * (1.0 - smoothstep(uGround.y, uGround.y * 2.0, dist))) * uBump;
+    gBumpH = h * max(near, steep * (1.0 - smoothstep(uGround.y * 2.0, uGround.y * 4.0, dist))) * uBump;
   }
 #endif
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -294,7 +310,7 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
       .replace('#include <map_fragment>', `#include <map_fragment>\n${MAP}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v2-near' : 'terrain-ground-v2-far');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v3-near' : 'terrain-ground-v3-far');
   return material;
 }
 

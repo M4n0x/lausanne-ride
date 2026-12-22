@@ -32,7 +32,7 @@ export const DETECT = {
   lostDist: 18,      // m off the route → put back on it
 };
 
-export function createRider({ world, heightfield, graph, host, onProblem, run = 'ride', maxRouteTime = null }) {
+export function createRider({ world, heightfield, graph, host, onProblem, run = 'ride', maxRouteTime = null, maxSkips = DETECT.maxSkips }) {
   const hf = heightfield;
   const rider = {
     status: 'idle', follower: null, routeId: null, meta: null,
@@ -368,14 +368,14 @@ export function createRider({ world, heightfield, graph, host, onProblem, run = 
       const near = stalls.find((s) => Math.hypot(s.x - state.x, s.z - state.z) < DETECT.sameSpot);
       if (near) {
         near.rec.hard = true; near.n++;
-        if (skips >= DETECT.maxSkips || !skipAhead(state)) fail('blocked');
+        if (skips >= maxSkips || !skipAhead(state)) fail('blocked');
       } else {
         if (state.speed > 1 && moveSpeed < 0.3) c.blocker.wedged = +state.speed.toFixed(2); // speedometer says moving, bike is not
         const rec = record(state, c.cat, c.blocker, { moveSpeed: +moveSpeed.toFixed(2) });
         stalls.push({ x: state.x, z: state.z, rec, n: 1 });
         if (watchdog) {
           rec.hard = true;
-          if (skips >= DETECT.maxSkips || !skipAhead(state)) fail('blocked');
+          if (skips >= maxSkips || !skipAhead(state)) fail('blocked');
         } else {
           mode = 'backup'; modeT = DETECT.backupTime;
           backupSteer = f.heading > 0 ? -1 : 1;

@@ -1,0 +1,186 @@
+{
+ "size": "1920x1080",
+ "results": [
+  {
+   "name": "city-from-lake",
+   "file": "reports/visual-qa/w4c/aerial-city-from-lake.png",
+   "fps": 60.7,
+   "calls": 105,
+   "tris": 1310148,
+   "state": "debug",
+   "player": [
+    -402.9,
+    373.6,
+    808,
+    -1.96,
+    0
+   ],
+   "cam": [
+    -300,
+    1100,
+    2300
+   ]
+  },
+  {
+   "name": "cathedral-spire-s",
+   "file": "reports/visual-qa/w4c/aerial-cathedral-spire-s.png",
+   "fps": 59.6,
+   "calls": 65,
+   "tris": 1080019,
+   "state": "debug",
+   "player": [
+    -402.9,
+    373.6,
+    808,
+    -1.96,
+    0
+   ],
+   "cam": [
+    61,
+    600,
+    -780
+   ]
+  },
+  {
+   "name": "cathedral-spire-e",
+   "file": "reports/visual-qa/w4c/aerial-cathedral-spire-e.png",
+   "fps": 59.9,
+   "calls": 88,
+   "tris": 1316417,
+   "state": "debug",
+   "player": [
+    -402.9,
+    373.6,
+    808,
+    -1.96,
+    0
+   ],
+   "cam": [
+    220,
+    590,
+    -930
+   ]
+  },
+  {
+   "name": "cathedral-spire-n",
+   "file": "reports/visual-qa/w4c/aerial-cathedral-spire-n.png",
+   "fps": 59.9,
+   "calls": 108,
+   "tris": 1496592,
+   "state": "debug",
+   "player": [
+    -402.9,
+    373.6,
+    808,
+    -1.96,
+    0
+   ],
+   "cam": [
+    80,
+    600,
+    -1060
+   ]
+  },
+  {
+   "name": "cathedral-spire-w",
+   "file": "reports/visual-qa/w4c/aerial-cathedral-spire-w.png",
+   "fps": 60.2,
+   "calls": 72,
+   "tris": 1193173,
+   "state": "debug",
+   "player": [
+    -402.9,
+    373.6,
+    808,
+    -1.96,
+    0
+   ],
+   "cam": [
+    -100,
+    590,
+    -880
+   ]
+  },
+  {
+   "name": "north-to-alps",
+   "file": "reports/visual-qa/w4c/aerial-north-to-alps.png",
+   "fps": 60.1,
+   "calls": 117,
+   "tris": 1490566,
+   "state": "debug",
+   "player": [
+    -402.9,
+    373.6,
+    808,
+    -1.96,
+    0
+   ],
+   "cam": [
+    100,
+    800,
+    -1700
+   ]
+  },
+  {
+   "name": "north-to-alps-low",
+   "file": "reports/visual-qa/w4c/aerial-north-to-alps-low.png",
+   "fps": 60.1,
+   "calls": 118,
+   "tris": 1601851,
+   "state": "debug",
+   "player": [
+    -402.9,
+    373.6,
+    808,
+    -1.96,
+    0
+   ],
+   "cam": [
+    -100,
+    640,
+    -1400
+   ]
+  },
+  {
+   "name": "ouchy-waterfront",
+   "file": "reports/visual-qa/w4c/aerial-ouchy-waterfront.png",
+   "fps": 60,
+   "calls": 96,
+   "tris": 1449400,
+   "state": "debug",
+   "player": [
+    -402.9,
+    373.6,
+    808,
+    -1.96,
+    0
+   ],
+   "cam": [
+    -450,
+    420,
+    1050
+   ]
+  },
+  {
+   "name": "flon-grandpont",
+   "file": "reports/visual-qa/w4c/aerial-flon-grandpont.png",
+   "fps": 60.5,
+   "calls": 67,
+   "tris": 1116113,
+   "state": "debug",
+   "player": [
+    -402.9,
+    373.6,
+    808,
+    -1.96,
+    0
+   ],
+   "cam": [
+    -150,
+    520,
+    -600
+   ]
+  }
+ ],
+ "log": []
+}

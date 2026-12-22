@@ -7,6 +7,9 @@ export const ATTRIBUTION = [
   { who: '© swisstopo', what: 'swissALTI3D terrain, swissBUILDINGS3D 3.0, SWISSIMAGE aerial imagery', url: 'https://www.swisstopo.admin.ch' },
   { who: '© OpenStreetMap contributors', what: 'Streets, paths, trees, places — Open Database License (ODbL)', url: 'https://www.openstreetmap.org/copyright' },
   { who: 'Overture Maps Foundation', what: 'Buildings, places, segments — CDLA-Permissive-2.0 / ODbL where derived from OSM', url: 'https://overturemaps.org' },
+  // distant terrain + imagery beyond the swisstopo ring (horizon layer; public/data/horizon/horizon.json "sources")
+  { who: 'Terrain Tiles on AWS', what: 'Distant terrain — EU-DEM produced using Copernicus data and information funded by the European Union; SRTM and GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 by NOAA', url: 'https://registry.opendata.aws/terrain-tiles/' },
+  { who: 'Sentinel-2 cloudless 2016 by EOX IT Services GmbH', what: 'Distant imagery, CC BY 4.0 — contains modified Copernicus Sentinel data 2016', url: 'https://s2maps.eu' },
 ];
 
 const LAYERS = ['terrain', 'imagery', 'buildings', 'roads', 'trees', 'water', 'docks', 'landmarks', 'props', 'sky', 'horizon', 'audio', 'bike', 'flyover'];

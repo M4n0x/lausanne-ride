@@ -1,0 +1,32 @@
+[
+ {
+  "name": "30-stairs-03s",
+  "teleport": [
+   -8.4,
+   -873,
+   0.2
+  ],
+  "eval": "(() => { const g = __game, p = g.ctx.player; p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 1 }; window.__ceil = []; g.ctx.addUpdate(() => { const c = g.ctx.camera.position, s = p.renderState; let m = Infinity; for (const f of g.ctx.cameraCeilings || []) { const y = f(c.x, c.z); if (y != null && y < m) m = y; } let r = Infinity; for (const f of g.ctx.cameraCeilings || []) { const y = f(s.x, s.z); if (y != null && y < r) r = y; } __ceil.push([+(c.y - m).toFixed(2), +(c.y - r).toFixed(2)]); }); console.warn('CEIL ' + (g.ctx.cameraCeilings || []).length); })()",
+  "wait": 3000
+ },
+ {
+  "name": "31-stairs-10s",
+  "eval": "",
+  "wait": 7000
+ },
+ {
+  "name": "32-stairs-20s",
+  "eval": "",
+  "wait": 10000
+ },
+ {
+  "name": "33-stairs-40s",
+  "eval": "",
+  "wait": 20000
+ },
+ {
+  "name": "34-stats",
+  "eval": "(() => { const a = __ceil; const camUnder = a.map(v => v[0]).filter(Number.isFinite), riderUnder = a.map(v => v[1]).filter(Number.isFinite); const s = __game.ctx.player.renderState; console.warn('STATS ' + JSON.stringify({ frames: a.length, camCovered: camUnder.length, worstCam: Math.max(...camUnder), riderCovered: riderUnder.length, worstVsRiderRoof: Math.max(...riderUnder), pos: [s.x, s.y, s.z, s.pushing] })); })()",
+  "wait": 100
+ }
+]

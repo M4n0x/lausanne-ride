@@ -1,0 +1,62 @@
+{
+ "ready": true,
+ "loadMs": 903,
+ "state": "flyover",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "sky": 44,
+   "trees": 59,
+   "docks": 63,
+   "landmarks": 69,
+   "props": 100,
+   "horizon": 107,
+   "audio": 186,
+   "heroes": 197,
+   "buildings": 293,
+   "water": 380,
+   "terrain": 465,
+   "roads": 528
+  },
+  "colliders": {
+   "trees": 47,
+   "docks": 59,
+   "roads": 66,
+   "heroes": 77,
+   "props": 131,
+   "buildings": 182
+  },
+  "ready": 623,
+  "warmup": 33
+ },
+ "errors": [],
+ "frames": 253,
+ "loaded": {
+  "requests": 33,
+  "bytes": 19542669,
+  "failed": 0
+ },
+ "render": {
+  "calls": 88,
+  "triangles": 1430148,
+  "geometries": 319,
+  "textures": 157
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/facades/after/flyover-t10.png",
+   "calls": 88,
+   "triangles": 1430148,
+   "state": "flyover",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  }
+ ]
+}

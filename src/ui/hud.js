@@ -13,7 +13,7 @@ import './base.css';
 import './hud.css';
 import { h, setText, toggle, isTyping, key } from './dom.js';
 import { speedKmh, gradeFromPitch, formatGrade, formatAltitude, compassFromHeading } from './format.js';
-import { buildStreetIndex, createStreetTracker } from './street-index.js';
+import { buildStreetIndex, createStreetTracker, placeLabel } from './street-index.js';
 import { createMinimap } from './minimap.js';
 import { createHelp, createPauseMenu } from './menu.js';
 
@@ -46,7 +46,7 @@ export function createHud(ctx) {
   let streets = null, tracker = null;
   function ensureStreets() {
     if (tracker || !ctx.roads) return;
-    try { streets = buildStreetIndex(ctx.roads); tracker = createStreetTracker(streets, { radius: 15 }); } catch (err) {
+    try { streets = buildStreetIndex(ctx.roads); tracker = createStreetTracker(streets, { radius: 25, keepRadius: 30 }); } catch (err) {
       console.warn('[hud] street index failed', err); streets = { candidates: () => [] }; tracker = { update: () => null };
     }
   }
@@ -231,6 +231,7 @@ export function createHud(ctx) {
   }
   let keysHintUntil = Infinity;
   let goalShown = false;
+  let rects = [], rectsAt = -1e9;
   let textAcc = 1, mapAcc = 1, dirtyText = true;
   onState(ctx.state);
 
@@ -250,12 +251,14 @@ export function createHud(ctx) {
     toggle(assist, 'is-on', !!st.boosting);
 
     ensureStreets();
-    const name = tracker ? tracker.update(st.x, st.z, st.y) : null;
+    // Never "off the street" inside the map: way ≤ 25 m → square / near landmark / near dock ≤ 150 m → quarter.
+    const place = placeLabel(st.x, st.z, st.y, { tracker, index: streets, landmarks: getLandmarks(), docks: getDocks() });
+    const name = place.text || null;
     if (name !== lastStreet) {
       lastStreet = name;
-      setText(streetName, name || 'Off the street');
-      toggle(street, 'is-off', !name);
+      setText(streetName, name || '');
     }
+    toggle(street, 'is-off', place.kind === 'quarter' || place.kind === 'landmark' || place.kind === 'dock');
     const c = compassFromHeading(st.heading);
     setText(heading, `${c.cardinal}  ${c.deg}°`);
 
@@ -298,6 +301,23 @@ export function createHud(ctx) {
     },
     toast,
     caption: showCaption,
+    /** Screen rects (CSS px, viewport) of visible HUD cards — world labels should avoid them. Cached 4 Hz. */
+    safeRects() {
+      const now = performance.now();
+      if (now - rectsAt < 250) return rects;
+      rectsAt = now;
+      rects = [];
+      if (hidden) return rects;
+      for (const el of [street, dockCount, lmCount, speed, minimap.el, card, toasts, prompt, keysHint, caption, skip]) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.05) continue;
+        if (el === card && !card.classList.contains('is-in')) continue;
+        rects.push({ x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 });
+      }
+      return rects;
+    },
     setVisible(v) { hidden = !v; applyHidden(); },
     stats() {
       return { street: lastStreet ?? null, grade: Math.round(grade), docks: [dockVisited, dockTotal ?? getDocks().length],

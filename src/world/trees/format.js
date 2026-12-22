@@ -1,6 +1,6 @@
 // trees.bin: 'CMT1' | u32 count | count × { i16 x*10, i16 z*10, u16 (y-300)*100, u8 height*4, u8 type, u8 seed, u8 0 }
 // Node-safe.
-export const TYPE = { ROUND: 0, CONIFER: 1, POPLAR: 2, ORNAMENTAL: 3 };
+export const TYPE = { ROUND: 0, CONIFER: 1, POPLAR: 2, ORNAMENTAL: 3, PLANE: 4, LIME: 5 };
 export const TREES_FILE = 'trees/trees.bin.gz';
 
 export function encodeTrees(trees) {

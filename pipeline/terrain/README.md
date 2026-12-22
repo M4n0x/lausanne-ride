@@ -83,3 +83,39 @@ step moved rather than vanished.
   - Footway 363725083: it's on layer 1, on the Terrasse Jean-Monnet slab.
   - Footway 1068999148: it's a bridge sidewalk.
 - Pont Bessières, west end: the street (way 5119054) and the roads pipeline's own approach deck (`approach/8542795582`, 514.2–514.8 m) both sit at the Cité level, 514–515 m. Only the bridge ways 1576963663 and 919950620 end at 508.7 m. Lowering the pavement by 6 m would cut the street below its approach deck, so the deck end should be ramped up on the bridges side.
+
+## Wave 4c: surface polish (`surface_polish.py`, called from `condition_corridors.py`)
+
+This pass fixes the ground between the conditioned ways: "paved dunes", zigzag banks and pyramid spikes (visual QA, issue 2).
+
+- **Areas.** Each pedestrian area or plaza polygon in `roads.json` gets a robust trimmed plane fit. If the plane leaves more than 0.5 m RMS, a quadratic fit is used instead. A smoothed residual (σ = 3 m) is added back, bounded to ±0.35 m (`AREA_RES`). Cells more than 3 m from the fit (`AREA_DEV`) count as another level and keep the DTM. The result is blended outwards over 3.5 m, and ways crossing the area take their profiles from it.
+- **Ramps (`RAMPS`).** The Escaliers du Marché chain (steps 23395578 … 1493604434, up to Place de la Cathédrale) gets a smooth, monotone profile:
+  - isotonic regression of the cross-section median, then a Gaussian with σ = 2.5 m, then isotonic again;
+  - flat cross-section within 2.5 m of the chain, blended out over 3 m;
+  - the profile passes through the `escaliers-du-marche` landmark y (496.95), so the lowest flight is steep (max grade 0.75).
+  - The covered wooden flight 302056845 gets its own ramp, anchored to the main one where they meet.
+- **Terraces (`TERRACES`).** The Terrasse de la Cathédrale is raised to a level platform at 525.75 m, up to OSM retaining wall 1493604424. That covers 40 cells, by up to 5 m, and replaces the 42 % bank at (49, −892).
+- **Smoothing.** Free cells are averaged with their neighbours (Jacobi, 12 iterations). Free cells are those within 4 cells of any conditioned cell, excluding:
+  - way cores and their shoulder ring;
+  - ramps and terraces;
+  - lake, decks and building interiors.
+
+  Neighbours more than 4 m apart count as a real wall and aren't averaged. No cell moves more than 3 m. The first ring of vertices inside a footprint is included and follows the ground outside, down to the buried wall foot. The DTM under the building is never used as a source, so there's no mound in front of walls.
+- **Despike.** Cells standing out from all 8 neighbours by more than 0.35 m, and 1–2-cell ridges or troughs, are set to their neighbours' level. Riding cells are excluded.
+- **Pins.**
+  - Docks keep the original ground under the rack.
+  - Spawn start lines are pinned only if the conditioned ground would start the rider uphill (one dock).
+  - Landmarks no longer get a disc pin: the 3 vertices of the triangle under them are nudged so that y matches.
+
+Results:
+
+| Measure | r2 | r3 |
+|---|---|---|
+| Cells within reach with \|H − mean8\| > 0.3 m | 109.7 k | 52 k |
+| Same, > 0.6 m | 46.7 k | 20.6 k |
+| Single-cell spikes | 555 | 260 |
+| Robot actionable spots (same data snapshot) | 164 | 143 |
+| Robot terrain spots | 59 | 60 |
+| Unclimbable | 0 | 0 |
+
+Ways stay at 100 %. Before/after shots are in `reports/terrain-fix/polish/{before,after,compare}`.

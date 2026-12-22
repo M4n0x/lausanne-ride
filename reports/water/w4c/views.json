@@ -1,0 +1,9 @@
+[
+ {"name": "north-to-alps", "cam": [100,800,-1700, 0,372,3000], "wait": 3000, "eval": "setInterval(()=>document.querySelectorAll('vite-error-overlay').forEach(e=>e.remove()),100)"},
+ {"name": "fly-28", "cam": [-384,550,-69, -300,380,1500], "wait": 2000},
+ {"name": "fly-32", "cam": [-408,502,623, -350,372,1150], "wait": 2000},
+ {"name": "ouchy-quay-edge", "cam": [-430,380,860, -470,374,800], "wait": 2000},
+ {"name": "quai-from-lake", "cam": [-250,376.5,880, -300,374,815], "wait": 2000},
+ {"name": "city-from-lake", "cam": [-300,1100,2300, 0,430,-600], "wait": 2000},
+ {"name": "vidy-beach", "cam": [-900,385,780, -2000,372,300], "wait": 2000}
+]

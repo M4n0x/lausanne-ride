@@ -136,6 +136,26 @@ def bake_far(ring_h):
     px, py = merc_px(lon, lat, 11)
     h = ndimage.map_coordinates(dem, [py - py0 - 0.5, px - px0 - 0.5], order=1, mode='nearest')
     print('far raw range', float(h.min()), float(h.max()))
+    # Alps at zoom 12 (~26 m): per 64 m cell, a peak-preserving mix of the 3x3 sub-samples' mean and max
+    # (plain bilinear at 52 m shaved 40-120 m off the summits)
+    z12dir = os.path.join(RAW, 'terrarium', '12')
+    if glob.glob(os.path.join(z12dir, '*.png')):
+        dem12, qx0, qy0 = mosaic_tiles(z12dir, 12, 'png', terrarium)
+        subs = []
+        for oz in (-21.3, 0, 21.3):
+            for ox in (-21.3, 0, 21.3):
+                lo2, la2 = lonlat(X + ox, Z + oz)
+                px2, py2 = merc_px(lo2, la2, 12)
+                cc, rr = px2 - qx0 - 0.5, py2 - qy0 - 0.5
+                subs.append(ndimage.map_coordinates(dem12, [rr, cc], order=1, mode='nearest'))
+        subs = np.stack(subs)
+        h12 = np.maximum(subs[4], 0.5 * subs.mean(0) + 0.5 * subs.max(0))
+        px2, py2 = merc_px(lon, lat, 12)
+        cc, rr = px2 - qx0, py2 - qy0
+        m = 3000.0 / 26.0  # blend over ~3 km inside the z12 coverage
+        w = np.clip(np.minimum.reduce([cc, rr, dem12.shape[1] - cc, dem12.shape[0] - rr]) / m, 0, 1)
+        h = h * (1 - w) + h12 * w
+        print('far z12 merged, max', float(h.max()))
     # lake: the DEM has the lake surface (~372). Mask = flat low cells connected to the core lake.
     low = h < LAKE + 1.2
     lab, _ = ndimage.label(low)

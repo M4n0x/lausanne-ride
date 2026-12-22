@@ -83,3 +83,34 @@ test('street index: real roads.json, fast build + named places', async () => {
   for (let i = 0; i < 2000; i++) idx.nearest(-1000 + (i % 50) * 40, -1400 + Math.floor(i / 50) * 70);
   assert.ok(performance.now() - t2 < 200, 'queries are cheap');
 });
+
+test('place fallback: square, then landmark, then dock, within the radius', async () => {
+  const { placeFallback } = await import('../src/ui/street-index.js');
+  const idx = buildStreetIndex({ ways: [{ name: 'Place C', kind: 'pedestrian', area: true, pts: [200, 0, 260, 0, 260, 60, 200, 60, 200, 0] }] });
+  const landmarks = [{ name: 'Tour', x: 0, z: 0 }];
+  const docks = [{ name: 'Navigation', x: 500, z: 0 }];
+  assert.equal(placeFallback(230, 90, { index: idx, landmarks, docks })?.name, 'Place C', '30 m from the square');
+  assert.equal(placeFallback(230, 90, { index: idx }).kind, 'area');
+  assert.equal(placeFallback(10, 20, { index: idx, landmarks, docks })?.label, 'Near Tour');
+  assert.equal(placeFallback(520, 10, { index: idx, landmarks, docks })?.label, 'Near Navigation');
+  assert.equal(placeFallback(400, 400, { index: idx, landmarks, docks }), null);
+  assert.equal(placeFallback(0, 0, {}), null);
+});
+
+test('place label chain: way → square/landmark/dock → quarter, never empty in the map', async () => {
+  const { placeLabel, quarterAt } = await import('../src/ui/street-index.js');
+  let roads;
+  try { roads = await assets.loadJSON('roads/roads.json'); } catch { return; }
+  const index = buildStreetIndex(roads);
+  const tracker = createStreetTracker(index, { radius: 25, keepRadius: 30 });
+  let landmarks = [];
+  try { landmarks = (await assets.loadJSON('landmarks/landmarks.json')).landmarks; } catch { /* optional */ }
+  // QA spots that used to read "Off the street"
+  for (const [x, z] of [[-440, 823], [60, -640], [60, -870], [900, -400], [1240, 1490], [-1240, -1490]]) {
+    tracker.reset();
+    const p = placeLabel(x, z, undefined, { tracker, index, landmarks });
+    assert.ok(p.text && !/off the street/i.test(p.text), `${x},${z} → ${JSON.stringify(p)}`);
+  }
+  assert.equal(quarterAt(-500, 800), 'Ouchy');
+  assert.equal(quarterAt(100, -1000), 'Cité');
+});

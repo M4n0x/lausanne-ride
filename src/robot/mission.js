@@ -15,14 +15,14 @@ export function placeOn(state, world, heightfield, x, z, heading, yHint = NaN) {
  * Run a planner to completion (or until maxSimTime / wallBudgetMs).
  * Returns { state, rider, simTime, wallMs, steps }.
  */
-export function runMission({ world, heightfield, graph, planner, run, onProblem, maxSimTime = Infinity, wallBudgetMs = Infinity, start = null }) {
+export function runMission({ world, heightfield, graph, planner, run, onProblem, maxSimTime = Infinity, wallBudgetMs = Infinity, start = null, maxHops = 6, routeBudget = 240 }) {
   const t0 = Date.now();
   const s0 = start ?? { x: graph.nodes[0].x, z: graph.nodes[0].z, heading: 0 };
   const state = createBikeState(s0, world);
   const host = { teleport: (x, z, h, y) => placeOn(state, world, heightfield, x, z, h, y) };
   const rider = createRider({
     world, heightfield, graph, host, onProblem, run,
-    maxRouteTime: (r) => 60 + r[r.length - 1].s / 1.2,
+    maxRouteTime: (r) => Math.min(routeBudget, 60 + r[r.length - 1].s / 1.2), maxSkips: maxHops,
   });
   if (planner.cover) rider.onCover = (p) => planner.cover(p);
   let steps = 0;
@@ -46,6 +46,7 @@ export function runMission({ world, heightfield, graph, planner, run, onProblem,
       steps++;
       if ((steps & 4095) === 0 && Date.now() - t0 > wallBudgetMs) break;
     }
+    planner.result?.(plan, rider.status, state.time - tStart, state);
     perRoute.push({ id: plan.id, status: rider.status, reason: rider.failReason ?? null, time: +(state.time - tStart).toFixed(1), dist: +(rider.stats.distance - dStart).toFixed(1), meta: plan.meta });
     rider.failReason = null;
   }

@@ -1,0 +1,331 @@
+{
+ "base": "http://127.0.0.1:5291/",
+ "query": "",
+ "size": "1920x1080",
+ "frames": 90,
+ "at": "2026-12-22T19:45:27.546Z",
+ "results": [
+  {
+   "calls": 156,
+   "shadowCalls": 30,
+   "tris": 1527087,
+   "shadowTris": 110143,
+   "callsMed": 126,
+   "trisMed": 1416944,
+   "shadowFrames": 3,
+   "frames": 92,
+   "gpuMs": 7.630499,
+   "gpuP95": 10.488958,
+   "cpuMs": 0.7000000029802322,
+   "intervalMs": 16.700000002980232,
+   "programs": 26,
+   "geometries": 255,
+   "textures": 160,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-0"
+  },
+  {
+   "calls": 144,
+   "shadowCalls": 44,
+   "tris": 1731662,
+   "shadowTris": 259723,
+   "callsMed": 100,
+   "trisMed": 1471939,
+   "shadowFrames": 4,
+   "frames": 91,
+   "gpuMs": 4.29825,
+   "gpuP95": 7.502583,
+   "cpuMs": 0.5999999940395355,
+   "intervalMs": 16.69999998807907,
+   "programs": 28,
+   "geometries": 345,
+   "textures": 160,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-10"
+  },
+  {
+   "calls": 182,
+   "shadowCalls": 55,
+   "tris": 1937022,
+   "shadowTris": 319101,
+   "callsMed": 127,
+   "trisMed": 1617921,
+   "shadowFrames": 4,
+   "frames": 91,
+   "gpuMs": 4.343249,
+   "gpuP95": 9.732291,
+   "cpuMs": 0.7999999970197678,
+   "intervalMs": 16.700000002980232,
+   "programs": 28,
+   "geometries": 413,
+   "textures": 160,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-20"
+  },
+  {
+   "calls": 103,
+   "shadowCalls": 25,
+   "tris": 797296,
+   "shadowTris": 68904,
+   "callsMed": 78,
+   "trisMed": 728392,
+   "shadowFrames": 4,
+   "frames": 91,
+   "gpuMs": 4.781708,
+   "gpuP95": 9.094375,
+   "cpuMs": 0.6000000089406967,
+   "intervalMs": 16.700000002980232,
+   "programs": 28,
+   "geometries": 426,
+   "textures": 160,
+   "pixelRatio": 1,
+   "state": "flyover",
+   "name": "flyover-30"
+  },
+  {
+   "calls": 163,
+   "shadowCalls": 30,
+   "tris": 1528397,
+   "shadowTris": 150156,
+   "callsMed": 133,
+   "trisMed": 1378241,
+   "shadowFrames": 3,
+   "frames": 92,
+   "gpuMs": 5.426,
+   "gpuP95": 10.047125,
+   "cpuMs": 0.7000000029802322,
+   "intervalMs": 16.700000002980232,
+   "programs": 30,
+   "geometries": 267,
+   "textures": 160,
+   "pixelRatio": 1,
+   "state": "debug",
+   "name": "lake"
+  },
+  {
+   "calls": 116,
+   "shadowCalls": 27,
+   "tris": 1397791,
+   "shadowTris": 148023,
+   "callsMed": 89,
+   "trisMed": 1249768,
+   "shadowFrames": 4,
+   "frames": 91,
+   "gpuMs": 5.247749,
+   "gpuP95": 9.797124,
+   "cpuMs": 0.699999988079071,
+   "intervalMs": 16.700000002980232,
+   "programs": 30,
+   "geometries": 319,
+   "textures": 160,
+   "pixelRatio": 1,
+   "state": "debug",
+   "name": "cathedral"
+  },
+  {
+   "calls": 74,
+   "shadowCalls": 20,
+   "tris": 791509,
+   "shadowTris": 53854,
+   "callsMed": 74,
+   "trisMed": 791509,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 4.02525,
+   "gpuP95": 7.790958,
+   "cpuMs": 0.5,
+   "intervalMs": 16.69999998807907,
+   "programs": 30,
+   "geometries": 328,
+   "textures": 160,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "ouchy"
+  },
+  {
+   "calls": 142,
+   "shadowCalls": 28,
+   "tris": 1973962,
+   "shadowTris": 129024,
+   "callsMed": 142,
+   "trisMed": 1973962,
+   "shadowFrames": 91,
+   "frames": 91,
+   "gpuMs": 5.383374,
+   "gpuP95": 10.253833,
+   "cpuMs": 0.7000000029802322,
+   "intervalMs": 16.69999998807907,
+   "programs": 30,
+   "geometries": 353,
+   "textures": 159,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "flon"
+  },
+  {
+   "calls": 105,
+   "shadowCalls": 23,
+   "tris": 1325336,
+   "shadowTris": 109911,
+   "callsMed": 105,
+   "trisMed": 1325336,
+   "shadowFrames": 92,
+   "frames": 92,
+   "gpuMs": 4.50175,
+   "gpuP95": 6.135624,
+   "cpuMs": 0.7000000029802322,
+   "intervalMs": 16.700000002980232,
+   "programs": 30,
+   "geometries": 370,
+   "textures": 159,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "gare"
+  },
+  {
+   "calls": 150,
+   "shadowCalls": 24,
+   "tris": 2063272,
+   "shadowTris": 69523,
+   "callsMed": 137,
+   "trisMed": 1838154,
+   "shadowFrames": 365,
+   "frames": 365,
+   "gpuMs": 4.362499,
+   "gpuP95": 6.55325,
+   "cpuMs": 0.9000000059604645,
+   "intervalMs": 16.700000002980232,
+   "programs": 30,
+   "geometries": 170,
+   "textures": 160,
+   "pixelRatio": 1,
+   "state": "ride",
+   "name": "robot"
+  }
+ ],
+ "sweep": [
+  {
+   "t": 0,
+   "calls": 161,
+   "shadowCalls": 30,
+   "tris": 1542063
+  },
+  {
+   "t": 2,
+   "calls": 155,
+   "shadowCalls": 26,
+   "tris": 1521278
+  },
+  {
+   "t": 4,
+   "calls": 174,
+   "shadowCalls": 43,
+   "tris": 1687935
+  },
+  {
+   "t": 6,
+   "calls": 176,
+   "shadowCalls": 52,
+   "tris": 1827796
+  },
+  {
+   "t": 8,
+   "calls": 163,
+   "shadowCalls": 53,
+   "tris": 1798638
+  },
+  {
+   "t": 10,
+   "calls": 144,
+   "shadowCalls": 44,
+   "tris": 1731662
+  },
+  {
+   "t": 12,
+   "calls": 131,
+   "shadowCalls": 44,
+   "tris": 1558692
+  },
+  {
+   "t": 14,
+   "calls": 128,
+   "shadowCalls": 38,
+   "tris": 1512085
+  },
+  {
+   "t": 16,
+   "calls": 104,
+   "shadowCalls": 30,
+   "tris": 1347439
+  },
+  {
+   "t": 18,
+   "calls": 103,
+   "shadowCalls": 25,
+   "tris": 1396397
+  },
+  {
+   "t": 20,
+   "calls": 177,
+   "shadowCalls": 55,
+   "tris": 1871296
+  },
+  {
+   "t": 22,
+   "calls": 157,
+   "shadowCalls": 32,
+   "tris": 1835685
+  },
+  {
+   "t": 24,
+   "calls": 135,
+   "shadowCalls": 28,
+   "tris": 1668428
+  },
+  {
+   "t": 26,
+   "calls": 127,
+   "shadowCalls": 24,
+   "tris": 1438299
+  },
+  {
+   "t": 28,
+   "calls": 133,
+   "shadowCalls": 40,
+   "tris": 1034311
+  },
+  {
+   "t": 30,
+   "calls": 108,
+   "shadowCalls": 25,
+   "tris": 795700
+  },
+  {
+   "t": 32,
+   "calls": 82,
+   "shadowCalls": 16,
+   "tris": 756992
+  },
+  {
+   "t": 34,
+   "calls": 67,
+   "shadowCalls": 17,
+   "tris": 719146
+  },
+  {
+   "t": 36,
+   "calls": 66,
+   "shadowCalls": 18,
+   "tris": 716629
+  },
+  {
+   "t": 38,
+   "calls": 65,
+   "shadowCalls": 17,
+   "tris": 647109
+  }
+ ]
+}

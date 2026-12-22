@@ -1,0 +1,2 @@
+[{"name": "td-vieuxport", "cam": [-455,420,852.1, -455,372,852], "wait": 2500, "eval": "setInterval(()=>document.querySelectorAll('vite-error-overlay').forEach(e=>e.remove()),100)"},
+ {"name": "td-vieuxport-oblique", "cam": [-445,385,885, -462,373,845], "wait": 1500}]
