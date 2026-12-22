@@ -16,3 +16,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9c8e8; fon
 #loading .bar { width: 320px; height: 6px; background: #ddd; }
 #loading .bar i { display: block; height: 100%; width: 0; background: var(--red); transition: width .2s; }
 #hud-stub { position: fixed; left: 16px; bottom: 16px; padding: 6px 10px; background: rgba(255,255,255,.85); font-weight: 700; z-index: 5; }
+
+#nogl { position: fixed; inset: 0; display: grid; place-content: center; gap: 8px; padding: 32px; background: var(--paper); text-align: center; }
+#nogl h1 { font-size: 56px; margin: 0 0 8px; letter-spacing: -0.03em; }
+#nogl p { max-width: 520px; margin: 0 auto; font-size: 18px; line-height: 1.4; }

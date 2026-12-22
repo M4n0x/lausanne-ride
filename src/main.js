@@ -46,7 +46,20 @@ const quality = {
   pixelRatio: Math.min(window.devicePixelRatio || 1, opts.quality === 'low' ? 1 : 2),
   preset: opts.quality,
 };
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try {
+  if (params.has('nogl')) throw new Error('WebGL disabled by ?nogl');
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (err) {
+  game.errors.push(`webgl: ${err.message}`);
+  const box = document.createElement('div');
+  box.id = 'nogl';
+  box.innerHTML = '<h1>Ça monte</h1><p>This game needs WebGL 2, which isn’t available in this browser or was blocked.</p>'
+    + '<p>Try a recent Chrome, Edge, Firefox or Safari on a desktop computer, with hardware acceleration turned on.</p>';
+  document.body.appendChild(box);
+  game.state = 'nogl';
+  throw err;
+}
 renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -197,7 +210,7 @@ try { ctx.hud = hudMod?.createHud ? await hudMod.createHud(ctx) : null; } catch 
 let flyover = null;
 if (!opts.skipIntro && ctx.player) {
   const flyMod = await optionalImport('intro/flyover.js', () => import('./intro/flyover.js'));
-  try { flyover = flyMod?.createFlyover ? await flyMod.createFlyover(ctx, { landing: spawn }) : null; } catch (err) {
+  try { flyover = flyMod?.createFlyover ? await flyMod.createFlyover(ctx, { landing: spawn }) : null; ctx.flyover = flyover; } catch (err) {
     console.error('[main] flyover failed', err); game.errors.push(`flyover: ${err.stack || err}`);
   }
 }
@@ -237,6 +250,7 @@ function setCamera(x, y, z, tx, ty, tz) {
 function startRide() {
   flyover?.dispose?.();
   flyover = null;
+  ctx.flyover = null;
   ctx.player?.setActive?.(true);
   ctx.setState('ride');
 }

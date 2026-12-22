@@ -16,6 +16,7 @@ export const LAYERS = [
   { name: 'docks', load: () => import('./docks/index.js') },
   { name: 'props', load: () => import('./props/index.js') },
   { name: 'landmarks', load: () => import('./landmarks/index.js') },
+  { name: 'audio', load: () => import('./audio/index.js') },
 ];
 
 export const COLLIDERS = [

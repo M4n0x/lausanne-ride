@@ -168,8 +168,28 @@ Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ obj
 - Loading `src/ui/loading.js`: `createLoadingScreen(ctx)` → `{ setProgress(f, label), setStatus(t), hide() }`.
 - HUD `src/ui/hud.js`: `createHud(ctx)` → `{ update(dt, ctx) }`.
 - Autopilot `src/robot/autopilot.js`: `createAutopilot(ctx, player, {seed})` → `{ update(dt) }`.
-- Events (`src/core/events.js`): `state`, `layer:loaded`, `dock:enter/leave`, `landmark:near`,
-  `player:splash`, `player:respawn`, `toast {text, ms}`, `bell`.
+- Events (`src/core/events.js`): `state {from,to}`, `layer:loaded`, `dock:enter {dock}`, `dock:leave {dock}`,
+  `dock:checkin {dock, visited, total}`, `landmark:near {landmark, discovered, total}`, `player:splash {x,z}`,
+  `player:respawn {x,z,reason}`, `toast {text, ms}`, `caption {title, subtitle, ms}` (flyover titles), `bell`.
+- `ctx.flyover` = the running flyover instance (null after landing) — tools may call `seek(t)` if provided.
+
+### 5.7 Keys (KeyboardEvent.code — one owner per key)
+| key | action | owner |
+|---|---|---|
+| W/↑, S/↓, A/D/←/→ | pedal, brake/reverse, steer | bike |
+| Shift | e-assist | bike |
+| Space | brake (during the flyover: skip intro) | bike / flyover |
+| Enter | skip intro | flyover |
+| R | respawn at last safe spot | bike |
+| C | cycle camera (chase / first-person / cinematic) | bike-model (camera rig) |
+| E | check in at a dock | docks |
+| B | bell | audio (listens) — docks/hud may also emit `bell` |
+| M | minimap size toggle | hud |
+| H | help overlay | hud |
+| N | sound on/off | audio |
+| F | fullscreen | hud |
+| Esc | pause menu | main toggles state 'paused'; hud draws the menu |
+Ignore key events when an `<input>`/`<select>` has focus or when `ctx.state` is `paused` (except Esc).
 
 ## 6. Shared data formats (other agents consume these — keep them stable)
 
