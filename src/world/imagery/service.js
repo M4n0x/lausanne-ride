@@ -3,11 +3,17 @@
 //   createImagery(ctx) -> Promise<{
 //     getChunkTexture(cx, cz): THREE.Texture   // always returns a usable texture immediately;
 //                                              // its .image may be upgraded IN PLACE later (needsUpdate=true)
+//     getChunkRect(cx, cz): {x0, z0, x1, z1}   // world rectangle the texture image covers (may include a
+//                                              // margin beyond geo.chunkBounds so meshes offset by the 2 m
+//                                              // vertex grid never sample outside it). Terrain UVs MUST use it.
 //     update(dt, ctx): void                    // stream higher-res textures around ctx.focus / camera
 //     overviewUrl: string | null               // whole-area image for minimap / HUD
 //   }>
-// Texture orientation: image row 0 = north edge (z0), column 0 = west edge (x0), texture.flipY = true,
-//   so UVs are u = (x - x0) / size, v = 1 - (z - z0) / size for chunk bounds from geo.chunkBounds(cx, cz).
+// Texture orientation: image row 0 = north edge (rect.z0), column 0 = west edge (rect.x0), and textures
+//   are uploaded flipped (flipY semantics; for ImageBitmaps create them with imageOrientation:'flipY'), so
+//   u = (x - rect.x0) / (rect.x1 - rect.x0),  v = 1 - (z - rect.z0) / (rect.z1 - rect.z0).
+import { chunkBounds } from '../../core/geo.js';
+
 export async function createImagery(ctx) {
   const { THREE } = ctx;
   const cache = new Map();
@@ -24,6 +30,7 @@ export async function createImagery(ctx) {
       }
       return cache.get(k);
     },
+    getChunkRect(cx, cz) { return chunkBounds(cx, cz); },
     update() {},
   };
 }
