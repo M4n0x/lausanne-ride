@@ -1,0 +1,13 @@
+{
+ "name": "Leather grain (saddle, grips, shoes, tyre rubber)",
+ "source": "ambientCG Leather037",
+ "url": "https://ambientcg.com/view?id=Leather037",
+ "license": "CC0-1.0",
+ "author": "Lennart Demes (ambientCG)",
+ "notes": "albedo converted to neutral grey (mean 0.85) — tinted by vertex colours in src/player/bike-model.js",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ]
+}

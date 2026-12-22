@@ -1,0 +1,19 @@
+{
+ "name": "ground-soil",
+ "source": "Poly Haven: dirt",
+ "url": "https://polyhaven.com/a/dirt",
+ "license": "CC0-1.0",
+ "author": "Poly Haven",
+ "sizeM": 2.0,
+ "meanAlbedoLinear": [
+  0.126,
+  0.0859,
+  0.0492
+ ],
+ "note": "Ground detail layer (src/world/terrain/ground-shader.js); built by reports/ground/pipeline/build_materials.py",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ]
+}

@@ -1,0 +1,146 @@
+{
+ "ready": true,
+ "loadMs": 1208,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "trees": 57,
+   "landmarks": 58,
+   "signs": 58,
+   "grass": 58,
+   "boats": 67,
+   "horizon": 87,
+   "rail": 146,
+   "metro": 147,
+   "heroes": 177,
+   "buildings": 322,
+   "sky": 480,
+   "terrain": 525,
+   "water": 550,
+   "clouds": 694,
+   "roads": 804
+  },
+  "colliders": {
+   "trees": 15,
+   "heroes": 61,
+   "roads": 64,
+   "buildings": 125,
+   "rail": 146,
+   "metro": 147
+  },
+  "ready": 906,
+  "warmup": 33
+ },
+ "errors": [],
+ "frames": 761,
+ "loaded": {
+  "requests": 133,
+  "bytes": 38647121,
+  "failed": 0
+ },
+ "render": {
+  "calls": 102,
+  "triangles": 3842206,
+  "geometries": 406,
+  "textures": 224
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "setCamera: page.evaluate: TypeError: window.__game.setCamera is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:1:22)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)"
+ ],
+ "shots": [
+  {
+   "file": "reports/signs/s12/s-Manor.png",
+   "calls": 100,
+   "triangles": 3598082,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s12/s-Globus.png",
+   "calls": 98,
+   "triangles": 3247079,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s12/s-Pathé.png",
+   "calls": 1,
+   "triangles": 12,
+   "state": "loading",
+   "player": null
+  },
+  {
+   "file": "reports/signs/s12/s-BeauRivagePalace.png",
+   "calls": 129,
+   "triangles": 4498021,
+   "state": "ride",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s12/s-RoyalSavoy.png",
+   "calls": 123,
+   "triangles": 4648118,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s12/s-HotelAngleterre.png",
+   "calls": 207,
+   "triangles": 5360254,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s12/s-LausannePalace.png",
+   "calls": 104,
+   "triangles": 3609570,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s12/s-CoopCity.png",
+   "calls": 102,
+   "triangles": 3842206,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

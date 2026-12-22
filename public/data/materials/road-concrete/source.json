@@ -1,0 +1,14 @@
+{
+ "name": "Concrete Wall 008",
+ "source": "Poly Haven",
+ "url": "https://polyhaven.com/a/concrete_wall_008",
+ "license": "CC0-1.0",
+ "author": "Dario Barresi, Charlotte Baglioni",
+ "tileMetres": 2.71,
+ "maps": {
+  "albedo": "diff_1k",
+  "normal": "nor_gl_1k",
+  "orm": "arm_1k (AO, roughness, metalness)"
+ },
+ "size": 1024
+}

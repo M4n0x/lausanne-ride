@@ -1,0 +1,926 @@
+{
+ "size": "1920x1080",
+ "results": [
+  {
+   "name": "ouchy-quay-chase",
+   "file": "reports/light/w6d/street/street-ouchy-quay-chase.png",
+   "fps": 59.9,
+   "calls": 108,
+   "tris": 2133186,
+   "state": "ride",
+   "player": [
+    -520,
+    375.4,
+    830,
+    1.57,
+    0
+   ],
+   "cam": [
+    -524,
+    377,
+    830
+   ]
+  },
+  {
+   "name": "ouchy-quay-first",
+   "file": "reports/light/w6d/street/street-ouchy-quay-first.png",
+   "fps": 59.9,
+   "calls": 119,
+   "tris": 2381657,
+   "state": "ride",
+   "player": [
+    -520,
+    375.4,
+    830,
+    1.57,
+    0
+   ],
+   "cam": [
+    -520,
+    377,
+    830
+   ]
+  },
+  {
+   "name": "navigation-chase",
+   "file": "reports/light/w6d/street/street-navigation-chase.png",
+   "fps": 59.9,
+   "calls": 125,
+   "tris": 2456109,
+   "state": "ride",
+   "player": [
+    -400,
+    373.7,
+    800,
+    -1.47,
+    0
+   ],
+   "cam": [
+    -396,
+    375,
+    800
+   ]
+  },
+  {
+   "name": "navigation-first",
+   "file": "reports/light/w6d/street/street-navigation-first.png",
+   "fps": 42.9,
+   "calls": 102,
+   "tris": 2203073,
+   "state": "ride",
+   "player": [
+    -400,
+    373.7,
+    800,
+    -1.47,
+    0
+   ],
+   "cam": [
+    -400,
+    375,
+    800
+   ]
+  },
+  {
+   "name": "av-ouchy-chase",
+   "file": "reports/light/w6d/street/street-av-ouchy-chase.png",
+   "fps": 53.1,
+   "calls": 119,
+   "tris": 3460423,
+   "state": "ride",
+   "player": [
+    -466,
+    395.2,
+    513,
+    0.31,
+    0
+   ],
+   "cam": [
+    -467,
+    397,
+    517
+   ]
+  },
+  {
+   "name": "av-ouchy-first",
+   "file": "reports/light/w6d/street/street-av-ouchy-first.png",
+   "fps": 59.6,
+   "calls": 125,
+   "tris": 3635618,
+   "state": "ride",
+   "player": [
+    -466,
+    395.2,
+    513,
+    0.31,
+    0
+   ],
+   "cam": [
+    -466,
+    397,
+    513
+   ]
+  },
+  {
+   "name": "gare-chase",
+   "file": "reports/light/w6d/street/street-gare-chase.png",
+   "fps": 59.9,
+   "calls": 109,
+   "tris": 3402223,
+   "state": "ride",
+   "player": [
+    -362,
+    447.8,
+    -343,
+    1.79,
+    0
+   ],
+   "cam": [
+    -366,
+    450,
+    -344
+   ]
+  },
+  {
+   "name": "gare-first",
+   "file": "reports/light/w6d/street/street-gare-first.png",
+   "fps": 60.2,
+   "calls": 115,
+   "tris": 3626875,
+   "state": "ride",
+   "player": [
+    -362,
+    447.8,
+    -343,
+    1.79,
+    0
+   ],
+   "cam": [
+    -362,
+    449,
+    -343
+   ]
+  },
+  {
+   "name": "petit-chene-chase",
+   "file": "reports/light/w6d/street/street-petit-chene-chase.png",
+   "fps": 60.1,
+   "calls": 121,
+   "tris": 3967538,
+   "state": "ride",
+   "player": [
+    -347.7,
+    456.7,
+    -420.6,
+    -1.36,
+    2.7
+   ],
+   "cam": [
+    -343,
+    459,
+    -420
+   ]
+  },
+  {
+   "name": "petit-chene-first",
+   "file": "reports/light/w6d/street/street-petit-chene-first.png",
+   "fps": 59.9,
+   "calls": 174,
+   "tris": 4589958,
+   "state": "ride",
+   "player": [
+    -346.5,
+    456.7,
+    -420.4,
+    -1.36,
+    2.5
+   ],
+   "cam": [
+    -347,
+    458,
+    -420
+   ]
+  },
+  {
+   "name": "flon-esplanade-chase",
+   "file": "reports/light/w6d/street/street-flon-esplanade-chase.png",
+   "fps": 59.5,
+   "calls": 87,
+   "tris": 2430399,
+   "state": "ride",
+   "player": [
+    -475,
+    479.4,
+    -813,
+    0.15,
+    0
+   ],
+   "cam": [
+    -476,
+    481,
+    -809
+   ]
+  },
+  {
+   "name": "flon-esplanade-first",
+   "file": "reports/light/w6d/street/street-flon-esplanade-first.png",
+   "fps": 59.4,
+   "calls": 92,
+   "tris": 2582287,
+   "state": "ride",
+   "player": [
+    -475,
+    479.4,
+    -813,
+    0.15,
+    0
+   ],
+   "cam": [
+    -475,
+    481,
+    -813
+   ]
+  },
+  {
+   "name": "europe-under-grandpont-chase",
+   "file": "reports/light/w6d/street/street-europe-under-grandpont-chase.png",
+   "fps": 60.1,
+   "calls": 120,
+   "tris": 2926150,
+   "state": "ride",
+   "player": [
+    -320,
+    479.3,
+    -735,
+    1.4,
+    0
+   ],
+   "cam": [
+    -324,
+    481,
+    -736
+   ]
+  },
+  {
+   "name": "europe-under-grandpont-first",
+   "file": "reports/light/w6d/street/street-europe-under-grandpont-first.png",
+   "fps": 60,
+   "calls": 124,
+   "tris": 3205349,
+   "state": "ride",
+   "player": [
+    -320,
+    479.3,
+    -735,
+    1.4,
+    0
+   ],
+   "cam": [
+    -320,
+    481,
+    -735
+   ]
+  },
+  {
+   "name": "on-grandpont-chase",
+   "file": "reports/light/w6d/street/street-on-grandpont-chase.png",
+   "fps": 60.1,
+   "calls": 90,
+   "tris": 2533150,
+   "state": "ride",
+   "player": [
+    -243,
+    492.4,
+    -767,
+    -0.6,
+    0
+   ],
+   "cam": [
+    -241,
+    494,
+    -763
+   ]
+  },
+  {
+   "name": "on-grandpont-first",
+   "file": "reports/light/w6d/street/street-on-grandpont-first.png",
+   "fps": 59.9,
+   "calls": 94,
+   "tris": 2637521,
+   "state": "ride",
+   "player": [
+    -243,
+    492.4,
+    -767,
+    -0.6,
+    0
+   ],
+   "cam": [
+    -243,
+    494,
+    -767
+   ]
+  },
+  {
+   "name": "st-francois-chase",
+   "file": "reports/light/w6d/street/street-st-francois-chase.png",
+   "fps": 59.9,
+   "calls": 144,
+   "tris": 3638385,
+   "state": "ride",
+   "player": [
+    -100,
+    492.9,
+    -615,
+    1.9,
+    0
+   ],
+   "cam": [
+    -104,
+    495,
+    -616
+   ]
+  },
+  {
+   "name": "st-francois-first",
+   "file": "reports/light/w6d/street/street-st-francois-first.png",
+   "fps": 60,
+   "calls": 116,
+   "tris": 3009844,
+   "state": "ride",
+   "player": [
+    -100,
+    492.9,
+    -615,
+    1.9,
+    0
+   ],
+   "cam": [
+    -100,
+    494,
+    -615
+   ]
+  },
+  {
+   "name": "rue-de-bourg-chase",
+   "file": "reports/light/w6d/street/street-rue-de-bourg-chase.png",
+   "fps": 60.5,
+   "calls": 98,
+   "tris": 2698302,
+   "state": "ride",
+   "player": [
+    59.9,
+    500.2,
+    -639.2,
+    1.54,
+    0
+   ],
+   "cam": [
+    55,
+    502,
+    -639
+   ]
+  },
+  {
+   "name": "rue-de-bourg-first",
+   "file": "reports/light/w6d/street/street-rue-de-bourg-first.png",
+   "fps": 59.9,
+   "calls": 103,
+   "tris": 2808798,
+   "state": "ride",
+   "player": [
+    59.9,
+    500.2,
+    -639.2,
+    1.54,
+    0
+   ],
+   "cam": [
+    60,
+    502,
+    -639
+   ]
+  },
+  {
+   "name": "palud-chase",
+   "file": "reports/light/w6d/street/street-palud-chase.png",
+   "fps": 60.2,
+   "calls": 114,
+   "tris": 2528582,
+   "state": "ride",
+   "player": [
+    -61,
+    490.8,
+    -847,
+    1.43,
+    0
+   ],
+   "cam": [
+    -65,
+    493,
+    -846
+   ]
+  },
+  {
+   "name": "palud-first",
+   "file": "reports/light/w6d/street/street-palud-first.png",
+   "fps": 60.1,
+   "calls": 125,
+   "tris": 2785209,
+   "state": "ride",
+   "player": [
+    -61,
+    490.8,
+    -847,
+    1.43,
+    0
+   ],
+   "cam": [
+    -61,
+    492,
+    -847
+   ]
+  },
+  {
+   "name": "escaliers-marche-chase",
+   "file": "reports/light/w6d/street/street-escaliers-marche-chase.png",
+   "fps": 59.9,
+   "calls": 99,
+   "tris": 2519621,
+   "state": "ride",
+   "player": [
+    -2.1,
+    497.8,
+    -881.2,
+    0.6,
+    0
+   ],
+   "cam": [
+    -5,
+    499,
+    -878
+   ]
+  },
+  {
+   "name": "escaliers-marche-first",
+   "file": "reports/light/w6d/street/street-escaliers-marche-first.png",
+   "fps": 60,
+   "calls": 103,
+   "tris": 2662042,
+   "state": "ride",
+   "player": [
+    -2.1,
+    497.8,
+    -881.2,
+    0.6,
+    0
+   ],
+   "cam": [
+    -2,
+    499,
+    -881
+   ]
+  },
+  {
+   "name": "cathedral-south-portal-chase",
+   "file": "reports/light/w6d/street/street-cathedral-south-portal-chase.png",
+   "fps": 60.1,
+   "calls": 97,
+   "tris": 2682420,
+   "state": "ride",
+   "player": [
+    59.9,
+    522.5,
+    -870.5,
+    0,
+    0
+   ],
+   "cam": [
+    60,
+    525,
+    -870
+   ]
+  },
+  {
+   "name": "cathedral-south-portal-first",
+   "file": "reports/light/w6d/street/street-cathedral-south-portal-first.png",
+   "fps": 59.7,
+   "calls": 112,
+   "tris": 3042926,
+   "state": "ride",
+   "player": [
+    59.9,
+    522.5,
+    -870.5,
+    0,
+    0
+   ],
+   "cam": [
+    60,
+    524,
+    -871
+   ]
+  },
+  {
+   "name": "cathedral-terrace-chase",
+   "file": "reports/light/w6d/street/street-cathedral-terrace-chase.png",
+   "fps": 60.5,
+   "calls": 109,
+   "tris": 2818066,
+   "state": "ride",
+   "player": [
+    49,
+    525.8,
+    -892,
+    -1.2,
+    0
+   ],
+   "cam": [
+    53,
+    528,
+    -890
+   ]
+  },
+  {
+   "name": "cathedral-terrace-first",
+   "file": "reports/light/w6d/street/street-cathedral-terrace-first.png",
+   "fps": 59.8,
+   "calls": 118,
+   "tris": 3056121,
+   "state": "ride",
+   "player": [
+    49,
+    525.8,
+    -892,
+    -1.2,
+    0
+   ],
+   "cam": [
+    49,
+    527,
+    -892
+   ]
+  },
+  {
+   "name": "chateau-chase",
+   "file": "reports/light/w6d/street/street-chateau-chase.png",
+   "fps": 60,
+   "calls": 89,
+   "tris": 2793439,
+   "state": "ride",
+   "player": [
+    150,
+    536.9,
+    -1140,
+    -1.27,
+    0
+   ],
+   "cam": [
+    154,
+    539,
+    -1137
+   ]
+  },
+  {
+   "name": "chateau-first",
+   "file": "reports/light/w6d/street/street-chateau-first.png",
+   "fps": 59.9,
+   "calls": 101,
+   "tris": 3273103,
+   "state": "ride",
+   "player": [
+    150,
+    536.9,
+    -1140,
+    -1.27,
+    0
+   ],
+   "cam": [
+    150,
+    538,
+    -1140
+   ]
+  },
+  {
+   "name": "riponne-rumine-chase",
+   "file": "reports/light/w6d/street/street-riponne-rumine-chase.png",
+   "fps": 60,
+   "calls": 148,
+   "tris": 3473459,
+   "state": "ride",
+   "player": [
+    -58.8,
+    500.2,
+    -1093.9,
+    2.8,
+    2.2
+   ],
+   "cam": [
+    -61,
+    502,
+    -1099
+   ]
+  },
+  {
+   "name": "riponne-rumine-first",
+   "file": "reports/light/w6d/street/street-riponne-rumine-first.png",
+   "fps": 60.7,
+   "calls": 153,
+   "tris": 3779579,
+   "state": "ride",
+   "player": [
+    -59.3,
+    500.2,
+    -1095.2,
+    2.8,
+    2.2
+   ],
+   "cam": [
+    -59,
+    502,
+    -1095
+   ]
+  },
+  {
+   "name": "bel-air-chase",
+   "file": "reports/light/w6d/street/street-bel-air-chase.png",
+   "fps": 59.8,
+   "calls": 131,
+   "tris": 3371790,
+   "state": "ride",
+   "player": [
+    -356.7,
+    493.3,
+    -896,
+    2.11,
+    2.2
+   ],
+   "cam": [
+    -361,
+    495,
+    -899
+   ]
+  },
+  {
+   "name": "bel-air-first",
+   "file": "reports/light/w6d/street/street-bel-air-first.png",
+   "fps": 60.1,
+   "calls": 139,
+   "tris": 3604003,
+   "state": "ride",
+   "player": [
+    -357.6,
+    493.4,
+    -896.6,
+    2.11,
+    1.7
+   ],
+   "cam": [
+    -357,
+    495,
+    -896
+   ]
+  },
+  {
+   "name": "pont-chauderon-chase",
+   "file": "reports/light/w6d/street/street-pont-chauderon-chase.png",
+   "fps": 60.2,
+   "calls": 128,
+   "tris": 4092306,
+   "state": "ride",
+   "player": [
+    -795,
+    487.9,
+    -850,
+    -2.68,
+    0
+   ],
+   "cam": [
+    -793,
+    490,
+    -854
+   ]
+  },
+  {
+   "name": "pont-chauderon-first",
+   "file": "reports/light/w6d/street/street-pont-chauderon-first.png",
+   "fps": 60.3,
+   "calls": 109,
+   "tris": 3386780,
+   "state": "ride",
+   "player": [
+    -795,
+    487.9,
+    -850,
+    -2.68,
+    0
+   ],
+   "cam": [
+    -795,
+    489,
+    -850
+   ]
+  },
+  {
+   "name": "montbenon-chase",
+   "file": "reports/light/w6d/street/street-montbenon-chase.png",
+   "fps": 60,
+   "calls": 113,
+   "tris": 4030315,
+   "state": "ride",
+   "player": [
+    -613.1,
+    488.2,
+    -669,
+    -1.4,
+    0
+   ],
+   "cam": [
+    -609,
+    490,
+    -668
+   ]
+  },
+  {
+   "name": "montbenon-first",
+   "file": "reports/light/w6d/street/street-montbenon-first.png",
+   "fps": 60.4,
+   "calls": 91,
+   "tris": 3471950,
+   "state": "ride",
+   "player": [
+    -613.1,
+    488.2,
+    -669,
+    -1.4,
+    0
+   ],
+   "cam": [
+    -613,
+    490,
+    -669
+   ]
+  },
+  {
+   "name": "olympic-park-chase",
+   "file": "reports/light/w6d/street/street-olympic-park-chase.png",
+   "fps": 60.1,
+   "calls": 124,
+   "tris": 3143539,
+   "state": "ride",
+   "player": [
+    -26,
+    378.5,
+    750,
+    0.4,
+    0
+   ],
+   "cam": [
+    -28,
+    380,
+    754
+   ]
+  },
+  {
+   "name": "olympic-park-first",
+   "file": "reports/light/w6d/street/street-olympic-park-first.png",
+   "fps": 60.1,
+   "calls": 131,
+   "tris": 3484847,
+   "state": "ride",
+   "player": [
+    -26,
+    378.5,
+    750,
+    0.4,
+    0
+   ],
+   "cam": [
+    -26,
+    380,
+    750
+   ]
+  },
+  {
+   "name": "edge-north-chase",
+   "file": "reports/light/w6d/street/street-edge-north-chase.png",
+   "fps": 60.5,
+   "calls": 70,
+   "tris": 2229099,
+   "state": "ride",
+   "player": [
+    251.9,
+    519,
+    -1292.4,
+    0,
+    0
+   ],
+   "cam": [
+    252,
+    521,
+    -1288
+   ]
+  },
+  {
+   "name": "edge-north-first",
+   "file": "reports/light/w6d/street/street-edge-north-first.png",
+   "fps": 60,
+   "calls": 72,
+   "tris": 2232887,
+   "state": "ride",
+   "player": [
+    251.9,
+    519,
+    -1292.4,
+    0,
+    0
+   ],
+   "cam": [
+    252,
+    521,
+    -1293
+   ]
+  },
+  {
+   "name": "edge-east-chase",
+   "file": "reports/light/w6d/street/street-edge-east-chase.png",
+   "fps": 60.1,
+   "calls": 96,
+   "tris": 3349985,
+   "state": "ride",
+   "player": [
+    900,
+    523.9,
+    -400,
+    1.57,
+    0
+   ],
+   "cam": [
+    896,
+    526,
+    -400
+   ]
+  },
+  {
+   "name": "edge-east-first",
+   "file": "reports/light/w6d/street/street-edge-east-first.png",
+   "fps": 60.1,
+   "calls": 76,
+   "tris": 2664092,
+   "state": "ride",
+   "player": [
+    900,
+    523.9,
+    -400,
+    1.57,
+    0
+   ],
+   "cam": [
+    900,
+    525,
+    -400
+   ]
+  },
+  {
+   "name": "edge-west-chase",
+   "file": "reports/light/w6d/street/street-edge-west-chase.png",
+   "fps": 60.1,
+   "calls": 66,
+   "tris": 2354741,
+   "state": "ride",
+   "player": [
+    -1101.6,
+    424.4,
+    -298.1,
+    -1.57,
+    0.2
+   ],
+   "cam": [
+    -1097,
+    426,
+    -297
+   ]
+  },
+  {
+   "name": "edge-west-first",
+   "file": "reports/light/w6d/street/street-edge-west-first.png",
+   "fps": 60.2,
+   "calls": 69,
+   "tris": 2484086,
+   "state": "ride",
+   "player": [
+    -1101.5,
+    424.4,
+    -298.1,
+    -1.57,
+    0.3
+   ],
+   "cam": [
+    -1102,
+    426,
+    -298
+   ]
+  }
+ ],
+ "log": []
+}

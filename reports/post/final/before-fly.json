@@ -1,0 +1,79 @@
+{
+ "ready": true,
+ "loadMs": 3726,
+ "state": "flyover",
+ "timings": {
+  "boot": 0,
+  "heightfield": 33,
+  "layers": {
+   "traffic": 191,
+   "docks": 411,
+   "sky": 470,
+   "grass": 486,
+   "landmarks": 519,
+   "trees": 582,
+   "horizon": 644,
+   "props": 912,
+   "heroes": 1131,
+   "audio": 1284,
+   "boats": 1285,
+   "water": 1611,
+   "buildings": 1683,
+   "terrain": 1831,
+   "clouds": 2224,
+   "roads": 2618
+  },
+  "colliders": {
+   "traffic": 82,
+   "roads": 388,
+   "docks": 393,
+   "trees": 515,
+   "heroes": 620,
+   "buildings": 1078,
+   "props": 1277
+  },
+  "ready": 3045,
+  "warmup": 73
+ },
+ "errors": [],
+ "frames": 391,
+ "loaded": {
+  "requests": 125,
+  "bytes": 35127798,
+  "failed": 0
+ },
+ "render": {
+  "calls": 119,
+  "triangles": 2282066,
+  "geometries": 408,
+  "textures": 208
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/post/final/before/fly10.png",
+   "calls": 107,
+   "triangles": 2577577,
+   "state": "flyover",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/post/final/before/fly20.png",
+   "calls": 119,
+   "triangles": 2282066,
+   "state": "flyover",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  }
+ ]
+}

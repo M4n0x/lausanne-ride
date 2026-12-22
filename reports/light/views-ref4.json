@@ -1,0 +1,54 @@
+[
+ {
+  "name": "st-francois-1",
+  "cam": [
+   -150.4,
+   494.4,
+   -607,
+   -40,
+   500,
+   -588
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ },
+ {
+  "name": "escaliers-1",
+  "cam": [
+   -14.3,
+   498.5,
+   -871.1,
+   4,
+   505,
+   -893
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ },
+ {
+  "name": "cathedral-south-1",
+  "cam": [
+   120,
+   524.9,
+   -892,
+   112,
+   536,
+   -914
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ },
+ {
+  "name": "from-lake-1",
+  "cam": [
+   -1030.9,
+   376,
+   2611.5,
+   -200,
+   470,
+   -600
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ }
+]

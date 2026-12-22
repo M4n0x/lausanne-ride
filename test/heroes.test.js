@@ -87,3 +87,20 @@ test('camera ceiling: under the Escaliers roof only, at the eave-beam underside'
   assert.equal(f(st.x[i] + st.nx[i] * 4, st.z[i] + st.nz[i] * 4), null);
   assert.equal(f(0, 0), null);
 });
+
+test('Escaliers roof: straight sections clear the stairs; ≤ 12 materials in total (draw calls)', async () => {
+  const { eaveAt } = await import('../src/world/heroes/roof.js');
+  const { ROOF_CLEAR } = await import('../src/world/heroes/layout.js');
+  for (const { piece, st, sections } of stairLayout(pieces, hf, data.escaliers.clear)) {
+    assert.ok(sections.length >= 1, piece.id);
+    for (let i = 0; i < st.n; i++) {
+      if (!st.roof[i]) continue;
+      const own = sections.filter((s) => i >= s.i0 && i <= s.i1);
+      assert.ok(own.length >= 1, `${piece.id}: station ${i} under a section`);
+      for (const s of own) assert.ok(eaveAt(s, st.x[i], st.z[i]) >= st.deck[i] + ROOF_CLEAR - 1e-6, `${piece.id}: eave clear at ${i}`);
+    }
+  }
+  const e = buildEscaliers(pieces, hf, data.escaliers.clear).builder, c = buildCathedral(data.cathedral.features).builder;
+  const near = new Set([...Object.keys(e.parts), ...data.fountains.flatMap((q) => Object.keys(buildFountain(q, hf).builder.parts))]);
+  assert.ok(near.size + Object.keys(c.parts).length <= 12, `draw calls ${near.size} + ${Object.keys(c.parts).length}`);
+});

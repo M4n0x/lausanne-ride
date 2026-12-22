@@ -1,0 +1,98 @@
+{
+ "nopost:palud": {
+  "ms": 6.01,
+  "calls": 57,
+  "gpu": {
+   "scene": 3.675,
+   "post": 0
+  }
+ },
+ "nopost:ouchy": {
+  "ms": 3.29,
+  "calls": 43,
+  "gpu": {
+   "scene": 2.239,
+   "post": 0
+  }
+ },
+ "nopost:aerial": {
+  "ms": 10.15,
+  "calls": 128,
+  "gpu": {
+   "scene": 7.018,
+   "post": 0
+  }
+ },
+ "post:palud": {
+  "ms": 24.39,
+  "calls": 57,
+  "gpu": {
+   "scene": 19.449,
+   "post": 28.489,
+   "ao": 1.932,
+   "aoBlur": 4.253,
+   "bloomPre": 5.06,
+   "bloomDown1": 4.357,
+   "bloomDown2": 2.888,
+   "bloomDown3": 2.9,
+   "bloomDown4": 2.633,
+   "bloomDown5": 1.406,
+   "bloomUp5": 0.907,
+   "bloomUp4": 0.526,
+   "bloomUp3": 0.388,
+   "bloomUp2": 0.046,
+   "bloomUp1": 0.201,
+   "final": 0.992
+  },
+  "noAO": 17.97,
+  "noBloom": 17.21
+ },
+ "post:ouchy": {
+  "ms": 9.2,
+  "calls": 43,
+  "gpu": {
+   "scene": 3.986,
+   "post": 6.593,
+   "ao": 0.456,
+   "aoBlur": 0.127,
+   "bloomPre": 0.238,
+   "bloomDown1": 0.481,
+   "bloomDown2": 0.485,
+   "bloomDown3": 0.028,
+   "bloomDown4": 0.012,
+   "bloomDown5": 0.557,
+   "bloomUp5": 0.956,
+   "bloomUp4": 0.899,
+   "bloomUp3": 0.939,
+   "bloomUp2": 0.019,
+   "bloomUp1": 0.277,
+   "final": 1.119
+  },
+  "noAO": 13.8,
+  "noBloom": 12.74
+ },
+ "post:aerial": {
+  "ms": 21.58,
+  "calls": 128,
+  "gpu": {
+   "scene": 11.855,
+   "post": 13.753,
+   "ao": 1.856,
+   "aoBlur": 2.413,
+   "bloomPre": 2.602,
+   "bloomDown1": 2.81,
+   "bloomDown2": 1.284,
+   "bloomDown3": 0.943,
+   "bloomDown4": 0.581,
+   "bloomDown5": 0.303,
+   "bloomUp5": 0.16,
+   "bloomUp4": 0.114,
+   "bloomUp3": 0.045,
+   "bloomUp2": 0.044,
+   "bloomUp1": 0.062,
+   "final": 0.536
+  },
+  "noAO": 14.03,
+  "noBloom": 16.78
+ }
+}

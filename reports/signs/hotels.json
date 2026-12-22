@@ -1,0 +1,149 @@
+{
+ "ready": true,
+ "loadMs": 1269,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "landmarks": 32,
+   "signs": 34,
+   "grass": 34,
+   "rail": 93,
+   "boats": 93,
+   "metro": 93,
+   "horizon": 95,
+   "trees": 182,
+   "heroes": 221,
+   "buildings": 343,
+   "sky": 483,
+   "water": 531,
+   "terrain": 633,
+   "clouds": 693,
+   "roads": 841
+  },
+  "colliders": {
+   "trees": 42,
+   "heroes": 45,
+   "roads": 69,
+   "metro": 93,
+   "buildings": 135,
+   "rail": 137
+  },
+  "ready": 953,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 1281,
+ "loaded": {
+  "requests": 133,
+  "bytes": 38647025,
+  "failed": 0
+ },
+ "render": {
+  "calls": 177,
+  "triangles": 4000802,
+  "geometries": 404,
+  "textures": 224
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/hotels/s-PathéFlon.png",
+   "calls": 76,
+   "triangles": 3211500,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels/s-PathéFlon.png",
+   "calls": 87,
+   "triangles": 3392961,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels/s-BeauRivage.png",
+   "calls": 120,
+   "triangles": 3619618,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels/s-RoyalSavoy.png",
+   "calls": 197,
+   "triangles": 6590655,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels/s-Angleterre.png",
+   "calls": 119,
+   "triangles": 4018189,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels/s-ChâteaudOuchy.png",
+   "calls": 85,
+   "triangles": 2929207,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels/s-LausannePalace.png",
+   "calls": 106,
+   "triangles": 3631020,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels/s-HôtelduPort.png",
+   "calls": 177,
+   "triangles": 4000802,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

@@ -1,0 +1,83 @@
+[
+{
+"name": "f_cutting",
+"cam": [
+-445,
+417.5,
+150,
+-425,
+418.5,
+60
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<300&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',-432,105,{span:2400,k:null}); if(f) m.setClock(f.t); __game.ctx.camera.fov=45; __game.ctx.camera.updateProjectionMatrix(); await new Promise(r=>setTimeout(r,1500)); window.__metroStats=m.stats; return m.stats;})()"
+},
+{
+"name": "f_bessieres",
+"cam": [
+262,
+520,
+-712,
+195,
+500,
+-770
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<300&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',200,-765,{span:2400,k:null}); if(f) m.setClock(f.t); __game.ctx.camera.fov=55; __game.ctx.camera.updateProjectionMatrix(); await new Promise(r=>setTimeout(r,1500)); window.__metroStats=m.stats; return m.stats;})()"
+},
+{
+"name": "f_viaduct",
+"cam": [
+-985,
+462.6,
+-905,
+-990,
+470,
+-858
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<300&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m1',-990,-858,{span:2400,k:null}); if(f) m.setClock(f.t); __game.ctx.camera.fov=50; __game.ctx.camera.updateProjectionMatrix(); await new Promise(r=>setTimeout(r,1500)); window.__metroStats=m.stats; return m.stats;})()"
+},
+{
+"name": "f_m1_ground",
+"cam": [
+-1150,
+461.3,
+-845,
+-1180,
+459.0,
+-862
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<300&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m1',-1175,-862,{span:2400,k:null}); if(f) m.setClock(f.t); __game.ctx.camera.fov=50; __game.ctx.camera.updateProjectionMatrix(); await new Promise(r=>setTimeout(r,1500)); window.__metroStats=m.stats; return m.stats;})()"
+},
+{
+"name": "f_tram",
+"cam": [
+-420,
+481.1,
+-852,
+-460,
+481.4,
+-868
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<300&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('t5',-455,-868,{span:2400,k:null}); if(f) m.setClock(f.t); __game.ctx.camera.fov=50; __game.ctx.camera.updateProjectionMatrix(); await new Promise(r=>setTimeout(r,1500)); window.__metroStats=m.stats; return m.stats;})()"
+},
+{
+"name": "f_lift",
+"cam": [
+235.8,
+513.0,
+-731.3,
+242.4,
+513.2,
+-737.4
+]
+},
+{
+"name": "f_ride",
+"teleport": [
+-441,
+128,
+0.15
+],
+"wait": 2500,
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<300&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',-430,95,{span:2400,k:null}); if(f) m.setClock(f.t); __game.ctx.camera.fov=50; __game.ctx.camera.updateProjectionMatrix(); await new Promise(r=>setTimeout(r,1500)); window.__metroStats=m.stats; return m.stats;})()"
+}
+]

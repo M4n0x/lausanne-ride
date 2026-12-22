@@ -1,51 +1,85 @@
 // Heroes layer — hand-built hero models for Lausanne's star landmarks, placed on top of the generic layers.
 // Owner: heroes agent. Data: public/data/heroes/heroes.json (pipeline/heroes/build.mjs).
-//   - Escaliers du Marché: stone treads on the runtime ground profile (profile.js), timber roof, lanterns
-//   - Cathédrale: lancet windows, south rose, Portail peint, buttresses hugging the LOD2 walls
+//   - Escaliers du Marché: stone treads on the runtime ground profile (profile.js), timber roof of dark old
+//     tiles in straight stepped sections (roof.js), hanging lanterns
+//   - Cathédrale: Gothic and Romanesque windows, south rose with its gallery, Portail peint porch, buttresses,
+//     tower pinnacles hugging the LOD2 walls
 //   - Place de la Palud: Fontaine de la Justice
-// One shared material (vertex colour + warm "glow" emissive), one mesh per hero → 3 draw calls (+ shadows).
-// Escaliers and fountain are drawn within CULL_DIST of the camera; the cathedral details always (flyover).
+// Photoreal (ARCHITECTURE §9): MeshStandardMaterials with CC0 PBR sets (swapped in when loaded, never blocking
+// `ready`); vertex colours are real albedo, divided by each set's mean albedo once its texture is on. Only the
+// lanterns emit. One mesh per material per group: "near" (escaliers + fountain, drawn within CULL_DIST) and
+// "cathedral" (always, for the flyover) → ≤ 12 draw calls.
 import { buildEscaliers, buildCathedral, buildFountain } from './builders.js';
 import { HEROES_FILE } from './colliders.js';
 import { CULL_DIST } from './layout.js';
+import { loadPbrSet } from '../../core/pbr.js';
 
-const GLOW = [1.0, 0.62, 0.3]; // warm lantern light (linear)
+/** Material parts used by the builders. set: CC0 PBR set, size: metres per texture tile, mean: linear albedo. */
+const MATS = {
+  stone: { set: 'props-limestone', size: 2.0, mean: [0.396, 0.371, 0.311], roughness: 0.88 },
+  molasse: { set: 'facade-molasse', size: 2.4, mean: [0.531, 0.526, 0.482], roughness: 0.9 },
+  wood: { set: 'road-wood', size: 2.0, mean: [0.122, 0.092, 0.063], roughness: 0.85 },
+  tiles: { set: 'roof-tiles', size: 2.0, mean: [0.2815, 0.1051, 0.0541], roughness: 0.8 },
+  paint: { roughness: 0.78 },
+  plain: { roughness: 0.55, metalness: 0.4 },
+  glass: { roughness: 0.12, metalness: 0.1 },
+  porch: { roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.55 },
+  lamp: { roughness: 0.4, emissive: [1.0, 0.66, 0.34], emissiveIntensity: 1.6 },
+};
 
-function createMaterial(THREE) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, flatShading: true, side: THREE.DoubleSide });
-  mat.name = 'heroes';
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-// lanterns (glow >= 1) shine in their own colour; small glow = warm bounce light tinted by the albedo
-vec3 hGlow = vec3(${GLOW.map((v) => v.toFixed(3)).join(', ')});
-totalEmissiveRadiance += vGlow >= 0.999 ? hGlow * vGlow : diffuseColor.rgb * hGlow * vGlow * 3.0;`);
-  };
-  mat.customProgramCacheKey = () => 'heroes-v1';
-  return mat;
+function createMaterials(ctx) {
+  const { THREE } = ctx;
+  const mats = {};
+  for (const [name, d] of Object.entries(MATS)) {
+    const m = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: d.roughness, metalness: d.metalness ?? 0, side: THREE.DoubleSide,
+      transparent: !!d.transparent, opacity: d.opacity ?? 1, depthWrite: !d.transparent,
+    });
+    if (d.emissive) { m.emissive.setRGB(...d.emissive); m.emissiveIntensity = d.emissiveIntensity; }
+    m.name = `heroes:${name}`;
+    mats[name] = m;
+    if (d.set) {
+      loadPbrSet(ctx, d.set, { repeat: [1 / d.size, 1 / d.size] }).then((r) => {
+        if (!r || m.userData.disposed) return;
+        Object.assign(m, r.maps);
+        if (r.maps.roughnessMap) m.roughness = 1; // roughness lives in the ORM texture
+        m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]); // vertex colour = real albedo
+        m.needsUpdate = true;
+      }).catch((e) => console.warn(`[heroes] PBR set ${d.set} unavailable`, e?.message || e));
+    }
+  }
+  return mats;
 }
 
-function toMesh(THREE, B, mat, name) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(B.col, 3));
-  g.setAttribute('aGlow', new THREE.Float32BufferAttribute(B.glow, 1));
-  g.computeVertexNormals();
-  g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, mat);
-  m.name = name;
-  m.matrixAutoUpdate = false;
-  m.updateMatrix();
-  return m;
+/** Merge builder parts by material → one mesh per material. */
+function toMeshes(THREE, builders, mats, group) {
+  const out = [];
+  for (const name of Object.keys(MATS)) {
+    const parts = builders.map((b) => b.parts[name]).filter((p) => p && p.pos.length);
+    if (!parts.length) continue;
+    const cat = (k) => new Float32Array(parts.flatMap((p) => p[k]));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(cat('pos'), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(cat('nrm'), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(cat('col'), 3));
+    const uv = new THREE.BufferAttribute(cat('uv'), 2);
+    g.setAttribute('uv', uv);
+    g.setAttribute('uv1', uv); // aoMap (ORM) uses the same mapping
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mats[name]);
+    m.name = `heroes:${group}:${name}`;
+    m.matrixAutoUpdate = false;
+    m.updateMatrix();
+    m.userData.shadow = !MATS[name].transparent && name !== 'lamp';
+    out.push(m);
+  }
+  return out;
 }
 
 /**
  * (x, z) → roof underside (m) or null. Samples [x, z, y] every 0.25 m along the covered stair lines; a point is
- * under the roof within `half` m of a sample (lowest wins). Bbox reject, then a 2 m hash: a handful of checks.
+ * under the roof within `half` m of a sample (the nearest sample wins: on steep flights the lowest one would be a
+ * stretch further down). Bbox reject, then a 2 m hash: a handful of checks.
  */
 export function makeCeiling(samples, half) {
   const CELL = 2, grid = new Map();
@@ -61,11 +95,12 @@ export function makeCeiling(samples, half) {
   return (x, z) => {
     if (x < x0 || x > x1 || z < z0 || z > z1) return null;
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
-    let y = null;
+    let y = null, best = h2;
     for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
       const list = grid.get(`${i},${j}`);
       if (list) for (const s of list) {
-        if ((s[0] - x) ** 2 + (s[1] - z) ** 2 <= h2 && (y === null || s[2] < y)) y = s[2];
+        const d = (s[0] - x) ** 2 + (s[1] - z) ** 2;
+        if (d <= best) { best = d; y = s[2]; }
       }
     }
     return y;
@@ -79,44 +114,39 @@ export default {
     const data = await assets.loadJSON(HEROES_FILE);
     const root = new THREE.Group();
     root.name = 'layer:heroes';
-    const mat = createMaterial(THREE);
-    const shadows = () => !!ctx.quality?.shadows;
-    const meshes = [];
-    const stats = { triangles: 0 };
+    const mats = createMaterials(ctx);
+    const stats = { triangles: 0, drawCalls: 0 };
 
     const esc = buildEscaliers(data.escaliers.pieces, hf, data.escaliers.clear);
-    const escMesh = toMesh(THREE, esc.builder, mat, 'heroes:escaliers');
-    escMesh.userData.cull = CULL_DIST;
-    meshes.push(escMesh);
     stats.escaliers = { triangles: esc.builder.triangles, pieces: esc.info };
-
+    const fountains = data.fountains.map((f) => {
+      const fo = buildFountain(f, hf);
+      stats[`fountain-${f.id}`] = { triangles: fo.builder.triangles };
+      return fo.builder;
+    });
     const cath = buildCathedral(data.cathedral.features);
-    const cathMesh = toMesh(THREE, cath.builder, mat, 'heroes:cathedral');
-    meshes.push(cathMesh);
     stats.cathedral = { triangles: cath.builder.triangles, ...cath.counts };
 
-    for (const f of data.fountains) {
-      const fo = buildFountain(f, hf);
-      const m = toMesh(THREE, fo.builder, mat, `heroes:fountain-${f.id}`);
-      m.userData.cull = CULL_DIST;
-      meshes.push(m);
-      stats[`fountain-${f.id}`] = { triangles: fo.builder.triangles };
-    }
+    const near = toMeshes(THREE, [esc.builder, ...fountains], mats, 'near');
+    for (const m of near) m.userData.cull = CULL_DIST;
+    const meshes = [...near, ...toMeshes(THREE, [cath.builder], mats, 'cathedral')];
 
     // camera ceiling (ARCHITECTURE §5.6): underside of the Escaliers roof (eave beams, the lowest timber)
     const ceiling = makeCeiling(esc.ceiling, esc.ceilingHalf);
     (ctx.cameraCeilings ??= []).push(ceiling);
 
+    const shadows = () => !!ctx.quality?.shadows;
     for (const m of meshes) {
-      m.castShadow = shadows();
+      m.castShadow = m.userData.shadow && shadows();
       m.receiveShadow = true;
       stats.triangles += m.geometry.attributes.position.count / 3;
+      stats.drawCalls++;
       root.add(m);
     }
     scene.add(root);
     ctx.heroes = stats;
 
-    const offQuality = ctx.events?.on?.('quality', (q) => { for (const m of meshes) m.castShadow = !!q.shadows; });
+    const offQuality = ctx.events?.on?.('quality', (q) => { for (const m of meshes) m.castShadow = m.userData.shadow && !!q.shadows; });
     const cam = new THREE.Vector3();
     return {
       stats,
@@ -135,7 +165,7 @@ export default {
         if (typeof offQuality === 'function') offQuality();
         scene.remove(root);
         for (const m of meshes) m.geometry.dispose();
-        mat.dispose();
+        for (const m of Object.values(mats)) { m.userData.disposed = true; m.dispose(); }
       },
     };
   },

@@ -1,0 +1,14 @@
+{
+ "trackKm": 26.36,
+ "tracks": 225,
+ "switches": 101,
+ "buffers": 32,
+ "platforms": 4,
+ "portals": 59,
+ "masts": 82,
+ "routes": 15,
+ "fences": 841,
+ "railJsonRaw": 250316,
+ "railJsonGz": 69385,
+ "collidersJson": 37501
+}

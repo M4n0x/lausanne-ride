@@ -1,0 +1,8 @@
+[{"name":"00-wait","eval":"new Promise(r=>{const f=()=>window.__game.ctx.layers.traffic.state.ready?r():setTimeout(f,200);f();})","wait":300},
+ {"name":"side","eval":"(()=>{const L=__game.ctx.layers.traffic; L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]); const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-330.5, y+1.2, 761, -330.5,y+0.8,775);})()","wait":1500},
+ {"name":"front34","eval":"(()=>{const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-324.5, y+1.6, 763.5, -330,y+0.6,768.5);})()","wait":1000},
+ {"name":"rear34","eval":"(()=>{const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-336.5, y+1.6, 764, -331,y+0.6,769);})()","wait":1000},
+ {"name":"front","eval":"(()=>{const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-321, y+1.1, 777, -330,y+0.8,777);})()","wait":1000},
+ {"name":"bus","eval":"(()=>{const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-318, y+2.0, 776, -334,y+1.4,787);})()","wait":1000},
+ {"name":"top","eval":"(()=>{const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-322, y+9, 770, -331,y,776);})()","wait":1000}
+]

@@ -1,0 +1,168 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { buildKit, hullPoint, REF } from '../src/world/boats/kit.js';
+import { buildSteamer, steamerDims } from '../src/world/boats/steamer.js';
+import { buildPontoons } from '../src/world/boats/pontoons.js';
+import { decodeMoored, encodeMoored, lakePose, selectNear, BITS, MOORED_FIELDS } from '../src/world/boats/format.js';
+import { PART } from '../src/world/boats/builder.js';
+import { PART_TABLE, NPARTS } from '../src/world/boats/material.js';
+
+const ROOT = new URL('../', import.meta.url).pathname;
+const data = JSON.parse(readFileSync(`${ROOT}public/data/boats/boats.json`, 'utf8'));
+const wm = JSON.parse(readFileSync(`${ROOT}public/data/water/meta.json`, 'utf8'));
+const wd = gunzipSync(readFileSync(`${ROOT}public/data/water/${wm.file}`));
+const sdAt = (x, z) => {
+  const c = Math.round((x - wm.x0) / wm.res), r = Math.round((z - wm.z0) / wm.res);
+  if (c < 0 || r < 0 || c >= wm.cols || r >= wm.rows) return null;
+  return (wd[r * wm.cols + c] - wm.encoding.offset) / wm.encoding.scale;
+};
+
+function checkMesh(k, name) {
+  assert.equal(k.position.length, k.vertexCount * 3, name);
+  for (const a of [k.position, k.normal, k.morph, k.morphN, k.aux]) for (const v of a) assert.ok(Number.isFinite(v), `${name}: finite`);
+  for (let i = 0; i < k.vertexCount; i++) {
+    const l = Math.hypot(k.normal[i * 3], k.normal[i * 3 + 1], k.normal[i * 3 + 2]);
+    assert.ok(Math.abs(l - 1) < 1e-3, `${name}: unit normal at ${i} (${l})`);
+    assert.ok(PART_TABLE[k.part[i]], `${name}: part ${k.part[i]} has a material`);
+  }
+  for (const i of k.index) assert.ok(i < k.vertexCount, `${name}: index in range`);
+}
+
+test('kit LODs: valid geometry, triangle budget, decreasing detail', () => {
+  const counts = [0, 1, 2].map((l) => { const k = buildKit(l); checkMesh(k, `lod${l}`); return k.triangleCount; });
+  assert.ok(counts[0] > counts[1] && counts[1] > counts[2], `${counts}`);
+  assert.ok(counts[0] <= 2200, `LOD0 ${counts[0]}`);
+  assert.ok(counts[1] <= 200, `LOD1 ${counts[1]}`);
+  assert.ok(counts[2] <= 100, `LOD2 ${counts[2]}`);
+});
+
+test('hull: pointed bow, waterline at y = 0, sheer above water, outward normals', () => {
+  for (const form of ['sail', 'motor']) {
+    const bow = hullPoint(form, 0, 0.3, 1);
+    assert.ok(Math.abs(bow[0]) < 1e-9, 'bow is on the centreline');
+    const mid = hullPoint(form, 0.55, 0, 1);
+    assert.ok(mid[1] > 0.7 && mid[1] < 1.4, `freeboard ${mid[1]}`);
+    assert.ok(Math.abs(mid[0] - REF.B / 2) < 0.1, 'full beam amidships');
+    const keel = hullPoint(form, 0.5, 1, 1);
+    assert.ok(keel[1] < -0.3, 'canoe body below the waterline');
+  }
+  // starboard topsides normals point +x
+  const k = buildKit(0);
+  let out = 0, n = 0;
+  for (let i = 0; i < k.vertexCount; i++) {
+    if (k.part[i] !== PART.HULL) continue;
+    const x = k.position[i * 3], y = k.position[i * 3 + 1], z = k.position[i * 3 + 2];
+    if (y > 0.3 && Math.abs(x) > 1.2 && Math.abs(z) < 3.8) { n++; if (Math.sign(k.normal[i * 3]) === Math.sign(x)) out++; }
+  }
+  assert.ok(n > 10 && out / n > 0.95, `outward ${out}/${n}`);
+});
+
+test('kit masks: moored sailboat shows no hoisted sails; sailing boat no cover; motorboat no mast', () => {
+  const k = buildKit(0);
+  const shown = (bits) => { const parts = new Set(); for (let i = 0; i < k.vertexCount; i++) if ((k.mask[i] & bits) === k.mask[i]) parts.add(k.part[i]); return parts; };
+  const moored = shown(BITS.HULL | BITS.SAIL | BITS.MAIN_COVER | BITS.COCKPIT | BITS.FENDERS | BITS.LINES);
+  assert.ok(!moored.has(PART.SAIL) && moored.has(PART.COVER) && moored.has(PART.ALU) && moored.has(PART.FENDER));
+  const sailing = shown(BITS.HULL | BITS.SAIL | BITS.SAILS_UP | BITS.COCKPIT);
+  assert.ok(sailing.has(PART.SAIL) && !sailing.has(PART.FENDER));
+  const motor = shown(BITS.HULL | BITS.MOTOR | BITS.FENDERS);
+  assert.ok(!motor.has(PART.ALU) && motor.has(PART.GLASS) && motor.has(PART.FENDER));
+  // the motorboat hull is a morph of the sailboat hull: only hull/deck vertices move
+  for (let i = 0; i < k.vertexCount; i++) if (k.mask[i] !== BITS.HULL) assert.equal(k.morph[i * 3] + k.morph[i * 3 + 1] + k.morph[i * 3 + 2], 0);
+});
+
+test('steamer: Belle Époque proportions and valid geometry', () => {
+  const s = buildSteamer(data.steamer, 0);
+  checkMesh(s, 'steamer');
+  assert.ok(s.triangleCount < 8000, `${s.triangleCount}`);
+  const d = steamerDims(data.steamer);
+  assert.ok(d.L >= 60 && d.L <= 80, 'length of the CGN saloon steamers');
+  assert.ok(d.P2 * 2 > d.B2 * 2 * 1.6, 'paddle boxes much wider than the hull');
+  let maxY = -1e9;
+  for (let i = 1; i < s.position.length; i += 3) maxY = Math.max(maxY, s.position[i]);
+  assert.ok(maxY > 13 && maxY < 20, `funnel / mast top ${maxY}`);
+  const parts = new Set(s.part);
+  for (const p of [PART.PADDLE, PART.FUNNEL, PART.WINDOWS, PART.FLAG_CH, PART.RAIL]) assert.ok(parts.has(p), `part ${p}`);
+});
+
+test('boats.json: compact, decodes, boats lie on the water, sizes 5–12.5 m', () => {
+  const size = statSync(`${ROOT}public/data/boats/boats.json`).size;
+  assert.ok(size < 500 * 1024, `${size} bytes`);
+  assert.deepEqual(data.moored.fields, MOORED_FIELDS);
+  const boats = decodeMoored(data.moored);
+  assert.equal(boats.length, data.moored.count);
+  assert.ok(boats.length > 500, `${boats.length} moored boats`);
+  let onLand = 0, inCore = 0;
+  for (const b of boats) {
+    assert.ok(b.len >= 5 && b.len <= 12.5, `len ${b.len}`);
+    assert.ok(b.beam > b.len * 0.25 && b.beam < b.len * 0.45, `beam ${b.beam}`);
+    assert.ok(b.hull < data.hulls.length && b.cover < data.covers.length);
+    assert.ok(b.bits & BITS.HULL);
+    const sd = sdAt(b.x, b.z);
+    if (sd === null) continue;
+    inCore++;
+    if (sd < -2.5) onLand++;
+  }
+  assert.ok(inCore > 300);
+  assert.ok(onLand / inCore < 0.02, `${onLand}/${inCore} boats on land`);
+  // round trip
+  assert.deepEqual(decodeMoored({ fields: MOORED_FIELDS, data: encodeMoored(boats.slice(0, 3)) }), boats.slice(0, 3));
+});
+
+test('moored boats do not overlap each other (berth spacing)', () => {
+  const boats = decodeMoored(data.moored);
+  let bad = 0;
+  for (let i = 0; i < boats.length; i++) for (let j = i + 1; j < boats.length; j++) {
+    const a = boats[i], b = boats[j];
+    if (Math.hypot(a.x - b.x, a.z - b.z) < Math.min(a.beam, b.beam) * 0.6) bad++;
+  }
+  assert.ok(bad <= boats.length * 0.01, `${bad} overlapping pairs`);
+});
+
+test('steamer sits on open water at the Ouchy landing stage', () => {
+  const s = data.steamer, d = steamerDims(s);
+  const hx = Math.sin(s.heading), hz = -Math.cos(s.heading);
+  for (const k of [-0.45, 0, 0.45]) {
+    const sd = sdAt(s.x + hx * d.L * k, s.z + hz * d.L * k);
+    assert.ok(sd > 1, `hull point ${k}: sd ${sd}`);
+  }
+  assert.ok(Math.hypot(s.x + 536, s.z - 1027) < 30, 'next to landing stage 3');
+});
+
+test('lake boats: smooth closed loops on open water', () => {
+  for (const L of data.lake) {
+    let prev = null;
+    for (let t = 0; t < 2000; t += 5) {
+      const p = lakePose(L, t);
+      const sd = sdAt(p.x, p.z);
+      assert.ok(sd === null || sd > 25, `boat ${L.type} at (${p.x.toFixed(0)}, ${p.z.toFixed(0)}) sd ${sd}`);
+      if (prev) {
+        const v = Math.hypot(p.x - prev.x, p.z - prev.z) / 5;
+        assert.ok(v < L.speed * 1.05 && v > L.speed * 0.9, `speed ${v}`);
+        const dh = Math.atan2(Math.sin(p.heading - prev.heading), Math.cos(p.heading - prev.heading));
+        assert.ok(Math.abs(dh) / 5 < 0.2, `turn rate ${dh / 5}`);
+      }
+      prev = { ...p };
+    }
+    // heading follows the motion
+    const a = lakePose(L, 100), b = lakePose(L, 101);
+    const mh = Math.atan2(b.x - a.x, -(b.z - a.z));
+    assert.ok(Math.abs(Math.atan2(Math.sin(mh - a.heading), Math.cos(mh - a.heading))) < 0.1);
+  }
+});
+
+test('selectNear: nearest first, capped, radius and visibility respected', () => {
+  const boats = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 50, z: 0 }, { x: 5, z: 0 }];
+  assert.deepEqual(selectNear(boats, 0, 0, 2, 100), [0, 3]);
+  assert.deepEqual(selectNear(boats, 0, 0, 10, 20), [0, 1, 3]);
+  assert.deepEqual(selectNear(boats, 0, 0, 10, 100, (i) => i !== 0), [1, 2, 3]);
+});
+
+test('pontoons: geometry from the data, all materials defined', () => {
+  const k = buildPontoons(data.pontoons);
+  checkMesh(k, 'pontoons');
+  assert.ok(data.pontoons.length >= 10);
+  assert.ok(k.triangleCount < 8000);
+  assert.ok(NPARTS > PART.PONTOON_SIDE);
+});

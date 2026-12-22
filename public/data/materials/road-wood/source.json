@@ -1,0 +1,14 @@
+{
+ "name": "Old Planks 02",
+ "source": "Poly Haven",
+ "url": "https://polyhaven.com/a/old_planks_02",
+ "license": "CC0-1.0",
+ "author": "Rob Tuytel",
+ "tileMetres": 2.0,
+ "maps": {
+  "albedo": "diff_1k",
+  "normal": "nor_gl_1k",
+  "orm": "arm_1k (AO, roughness, metalness)"
+ },
+ "size": 512
+}

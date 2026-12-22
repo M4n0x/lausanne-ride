@@ -1,0 +1,62 @@
+{
+ "ready": true,
+ "loadMs": 1613,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 16,
+  "layers": {
+   "docks": 47,
+   "landmarks": 51,
+   "grass": 66,
+   "traffic": 123,
+   "boats": 124,
+   "horizon": 127,
+   "trees": 286,
+   "heroes": 309,
+   "audio": 309,
+   "props": 460,
+   "buildings": 644,
+   "water": 688,
+   "sky": 754,
+   "terrain": 882,
+   "clouds": 1053,
+   "roads": 1201
+  },
+  "colliders": {
+   "traffic": 35,
+   "roads": 40,
+   "docks": 40,
+   "trees": 66,
+   "heroes": 98,
+   "buildings": 200,
+   "props": 237
+  },
+  "ready": 1302,
+  "warmup": 38
+ },
+ "errors": [],
+ "frames": 317,
+ "loaded": {
+  "requests": 120,
+  "bytes": 36872490,
+  "failed": 0
+ },
+ "render": {
+  "calls": 56,
+  "triangles": 959777,
+  "geometries": 165,
+  "textures": 214
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/horizon/w6/after3s/alps-from-ouchy.png",
+   "calls": 56,
+   "triangles": 959777,
+   "state": "debug",
+   "player": null
+  }
+ ]
+}

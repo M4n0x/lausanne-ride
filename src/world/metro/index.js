@@ -1,0 +1,169 @@
+// Metro layer (Wave 7, city life): Lausanne's m2 and m1 and tram line 5 as seen from the street.
+// Owner: metro agent. Data: public/data/metro/metro.json (pipeline/metro/build.py), fetched after `ready`.
+//
+// - Open-air track (structures.js): the m2 between Grancy and Délices (rubber-tyred track in a walled
+//   cutting, cable railings, the short bridge), the m2 deck under the Pont Charles-Bessières, the m1 from
+//   the Vigie portal over its viaduct with catenary, the grooved rails and contact wires of tram 5 (in
+//   passenger service since 13 December 2026) from Lausanne-Flon westwards. Tunnel portals with dark mouths.
+// - Station entrances: tl totems (drawn sign atlas, signs.js), glass lift kiosks at Bessières.
+// - Trains (trains.js): m2 Be 8/8 two-car units, m1 Bem 4/6 double units, Tramlink trams; timetable from
+//   the wall clock (sim.js), 1 m/s² acceleration and braking, ~20 s dwell with doors open, lit interiors.
+//   Hidden in tunnels; clipped at the portal plane so they slide in and out of the mouths.
+// Draw calls: static structures 1 + glass 1 + wires 1 + one per vehicle type (3) = 6.
+// API: ctx.layers.metro.trainsNear(x, z, r) → [{x, y, z, heading, speed, line, underground}] (sound hook).
+import { planStructures, buildStatic } from './structures.js';
+import { createTrains } from './trains.js';
+import { createStaticMaterial, createGlassMaterial, createWireMaterial } from './material.js';
+import { createSignAtlas, signKey, tileUv } from './signs.js';
+import { unitState as unitStateImport } from './sim.js';
+
+const SHADOW_NEAR_LAYER = 7; // src/world/sky/math.js
+
+export default {
+  name: 'metro',
+  async load(ctx) {
+    const { THREE, scene, events } = ctx;
+    const root = new THREE.Group();
+    root.name = 'layer:metro';
+    scene.add(root);
+    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+    let inst = null, disposed = false;
+    const start = () => {
+      if (inst || disposed) return;
+      inst = 'loading';
+      ctx.assets.loadJSON('metro/metro.json')
+        .then((data) => (disposed ? null : build(ctx, root, data, q)))
+        .then((r) => { if (r) inst = r; })
+        .catch((err) => { console.warn('[metro]', err); ctx.errors?.push?.(String(err)); inst = null; });
+    };
+    let offState = null;
+    if (ctx.state && ctx.state !== 'loading') start();
+    else offState = events?.on?.('state', ({ from }) => { if (from === 'loading') start(); });
+    if (q?.has('metroNow')) start();
+
+    const api = {
+      object3D: root,
+      get ready() { return !!inst && inst !== 'loading'; },
+      get stats() { return inst && inst !== 'loading' ? inst.stats() : null; },
+      trainsNear(x, z, r) { return inst && inst !== 'loading' ? inst.trains.trainsNear(x, z, r) : []; },
+      /** debug / screenshots: pin the timetable clock (seconds) or release it (null) */
+      setClock(t) { if (inst && inst !== 'loading') inst.setClock(t); },
+      /** debug: a clock time at which a unit of `line` is centred nearest (x, z) while visible */
+      findTime(line, x, z, opts) { return inst && inst !== 'loading' ? inst.findTime(line, x, z, opts) : null; },
+      get internals() { return inst && inst !== 'loading' ? inst : null; },
+      update(dt) { if (inst && inst !== 'loading') inst.update(dt); },
+      dispose() {
+        disposed = true;
+        if (typeof offState === 'function') offState();
+        if (inst && inst !== 'loading') inst.dispose();
+        scene.remove(root);
+      },
+    };
+    return api;
+  },
+};
+
+async function build(ctx, root, data, q) {
+  const { THREE } = ctx;
+  const t0 = performance.now();
+  const hf = ctx.heightfield;
+  const plan = planStructures(data, hf);
+  // entrance totems: one atlas tile per (station, lines)
+  const keys = [];
+  const ents = (data.entrances || []).map((e) => {
+    const key = signKey(e.name, e.lines);
+    if (!keys.includes(key)) keys.push(key);
+    return { ...e, sign: key };
+  });
+  for (const st of data.tramStops || []) {
+    const key = signKey(st.name, ['5']);
+    if (!keys.includes(key)) keys.push(key);
+    ents.push({ ...st, kind: 'totem', sign: key });
+  }
+  const atlas = createSignAtlas(THREE, keys);
+  const tile = (key) => tileUv(keys.indexOf(key));
+  await frame();
+  const S = buildStatic(plan, hf, { entrances: ents, tile });
+  await frame();
+
+  const geo = (a) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(a.position, 3));
+    if (a.normal) g.setAttribute('normal', new THREE.BufferAttribute(a.normal, 3));
+    if (a.color) g.setAttribute('color', new THREE.BufferAttribute(a.color, 3));
+    if (a.aRM) g.setAttribute('aRM', new THREE.BufferAttribute(a.aRM, 4));
+    if (a.aUv) g.setAttribute('aUv', new THREE.BufferAttribute(a.aUv, 2));
+    if (a.aWire) g.setAttribute('aWire', new THREE.BufferAttribute(a.aWire, 4));
+    g.setIndex(new THREE.BufferAttribute(a.index, 1));
+    g.computeBoundingSphere();
+    return g;
+  };
+  const staticMat = createStaticMaterial(THREE, atlas);
+  staticMat.side = THREE.DoubleSide;
+  const opaque = new THREE.Mesh(geo(S.opaque), staticMat);
+  opaque.name = 'metro-structures';
+  opaque.receiveShadow = true;
+  root.add(opaque);
+  const glass = new THREE.Mesh(geo(S.glass), createGlassMaterial(THREE));
+  glass.name = 'metro-glass';
+  glass.renderOrder = 2;
+  if (S.glass.index.length) root.add(glass);
+  const wireMat = createWireMaterial(THREE);
+  const wires = new THREE.Mesh(geo(S.wires), wireMat);
+  wires.name = 'metro-wires';
+  wires.frustumCulled = true;
+  if (S.wires.index.length) root.add(wires);
+
+  const near = ctx.camera.layers.isEnabled(SHADOW_NEAR_LAYER) ? SHADOW_NEAR_LAYER : null;
+  let pinned = q?.has('metroTime') ? Number(q.get('metroTime')) : null;
+  const tStart = Date.now() / 1000 - (ctx.time ?? 0);
+  const trains = createTrains(ctx, data, { nearLayer: near, clock: () => pinned ?? tStart + (ctx.time ?? 0) });
+  for (const m of trains.meshes) root.add(m);
+  const tBuild = performance.now() - t0;
+  if (ctx.timings?.layers) ctx.timings.layers.metroBuild = Math.round(tBuild);
+  const dbs = new THREE.Vector2();
+  let cpu = 0;
+
+  function setClock(t) { pinned = t; }
+  const origUpdate = trains.update;
+  function update(dt) {
+    const a = performance.now();
+    origUpdate(dt);
+    opaque.castShadow = !!ctx.quality?.shadows;
+    ctx.renderer.getDrawingBufferSize(dbs);
+    wireMat.uniforms.uViewH.value = dbs.y;
+    cpu = cpu * 0.95 + (performance.now() - a) * 0.05;
+  }
+
+  function findTime(lineId, x, z, { from = Date.now() / 1000, span = 3600, k = null } = {}) {
+    const ln = trains.lines.find((l) => l.L.id === lineId);
+    if (!ln) return null;
+    const S = ln.S;
+    let best = null;
+    const st = {}, p = {};
+    for (let t = from; t < from + span; t += 0.5) {
+      for (let u = 0; u < S.units; u++) {
+        const s = (unitStateImport(S, u, t, st), st);
+        if (k != null && s.k !== k) continue;
+        S.tracks[s.k].at(Math.max(0, s.s - S.len / 2), p);
+        const d = Math.hypot(p.x - x, p.z - z);
+        if (!best || d < best.d) best = { t, d, u, k: s.k, speed: s.speed };
+      }
+    }
+    return best;
+  }
+
+  return {
+    trains, plan, update, setClock, findTime,
+    stats: () => ({ ...trains.stats(), staticTriangles: S.opaque.triangles, glassTriangles: S.glass.index.length / 3,
+      wireSegments: S.wires.index.length / 6, buildMs: Math.round(tBuild), cpuMs: +cpu.toFixed(3),
+      drawCalls: 3 + trains.meshes.filter((m) => m.count > 0).length }),
+    dispose() {
+      opaque.geometry.dispose(); staticMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
+      wires.geometry.dispose(); wireMat.dispose(); atlas?.dispose?.(); trains.dispose();
+    },
+  };
+}
+
+
+function frame() { return new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0))); }

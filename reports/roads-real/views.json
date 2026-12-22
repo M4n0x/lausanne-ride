@@ -1,0 +1,97 @@
+[
+ {
+  "name": "ouchy-fp",
+  "teleport": [
+   -467.4,
+   516.3,
+   -2.83
+  ],
+  "eval": "window.__game.ctx.player.cameraRig.setMode('first')",
+  "wait": 9000
+ },
+ {
+  "name": "ouchy-30m",
+  "eval": "(()=>{const g=window.__game,p=g.ctx.player.state;const t=g.ctx.scene.getObjectByName('layer:trees');if(t)t.visible=false;g.setCamera(-467.4-(-0.30657498638352293)*20+(-0.9518465095402424)*6,p.y+22,516.3-(0.9518465095402424)*20+(-0.30657498638352293)*6,-467.4+(-0.30657498638352293)*4,p.y,516.3+(0.9518465095402424)*4)})()",
+  "wait": 2000
+ },
+ {
+  "name": "palud-fp",
+  "teleport": [
+   -75,
+   -872,
+   -1.09
+  ],
+  "eval": "window.__game.ctx.player.cameraRig.setMode('first')",
+  "wait": 2500
+ },
+ {
+  "name": "palud-30m",
+  "eval": "(()=>{const g=window.__game,p=g.ctx.player.state;const t=g.ctx.scene.getObjectByName('layer:trees');if(t)t.visible=false;g.setCamera(p.x+6,p.y+30,p.z+8,p.x-4,p.y,p.z-6)})()",
+  "wait": 2000
+ },
+ {
+  "name": "bourg-fp",
+  "teleport": [
+   -3.85,
+   -653.75,
+   1.21
+  ],
+  "eval": "window.__game.ctx.player.cameraRig.setMode('first')",
+  "wait": 2500
+ },
+ {
+  "name": "bourg-30m",
+  "eval": "(()=>{const g=window.__game,p=g.ctx.player.state;const t=g.ctx.scene.getObjectByName('layer:trees');if(t)t.visible=false;g.setCamera(-3.85-(0.9356160015533859)*20+(0.3530194012193304)*6,p.y+22,-653.75-(-0.3530194012193304)*20+(0.9356160015533859)*6,-3.85+(0.9356160015533859)*4,p.y,-653.75+(-0.3530194012193304)*4)})()",
+  "wait": 2000
+ },
+ {
+  "name": "grandpont-fp",
+  "teleport": [
+   -229.4,
+   -746.6,
+   2.55
+  ],
+  "eval": "window.__game.ctx.player.cameraRig.setMode('first')",
+  "wait": 2500
+ },
+ {
+  "name": "grandpont-30m",
+  "eval": "(()=>{const g=window.__game,p=g.ctx.player.state;const t=g.ctx.scene.getObjectByName('layer:trees');if(t)t.visible=false;g.setCamera(-229.4-(0.557683717391417)*20+(-0.8300535352352221)*6,p.y+22,-746.6-(0.8300535352352221)*20+(0.557683717391417)*6,-229.4+(0.557683717391417)*4,p.y,-746.6+(0.8300535352352221)*4)})()",
+  "wait": 2000
+ },
+ {
+  "name": "flon-fp",
+  "teleport": [
+   -300,
+   -701,
+   1.6
+  ],
+  "eval": "window.__game.ctx.player.cameraRig.setMode('first')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-30m",
+  "eval": "(()=>{const g=window.__game,p=g.ctx.player.state;const t=g.ctx.scene.getObjectByName('layer:trees');if(t)t.visible=false;g.setCamera(-300-(0.9995736030415051)*20+(-0.029199522301288815)*6,p.y+22,-701-(0.029199522301288815)*20+(0.9995736030415051)*6,-300+(0.9995736030415051)*4,p.y,-701+(0.029199522301288815)*4)})()",
+  "wait": 2000
+ },
+ {
+  "name": "grandpont-curb",
+  "teleport": [
+   -229.4,
+   -746.6,
+   2.55
+  ],
+  "eval": "(()=>{const g=window.__game,p=g.ctx.player.state;g.setCamera(-236,p.y+1.5,-752,-222,p.y-0.5,-735)})()",
+  "wait": 2000
+ },
+ {
+  "name": "ouchy-busstop",
+  "teleport": [
+   -443,
+   430,
+   -2.83
+  ],
+  "eval": "(()=>{const g=window.__game,p=g.ctx.player.state;const t=g.ctx.scene.getObjectByName('layer:trees');if(t)t.visible=false;g.setCamera(p.x+10,p.y+9,p.z-14,p.x-1,p.y,p.z+6)})()",
+  "wait": 2000
+ }
+]

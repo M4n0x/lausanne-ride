@@ -1,0 +1,149 @@
+{
+ "ready": true,
+ "loadMs": 1224,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "grass": 57,
+   "signs": 58,
+   "landmarks": 59,
+   "horizon": 110,
+   "boats": 157,
+   "metro": 157,
+   "rail": 157,
+   "heroes": 216,
+   "trees": 240,
+   "buildings": 403,
+   "sky": 482,
+   "water": 554,
+   "terrain": 601,
+   "clouds": 743,
+   "roads": 877
+  },
+  "colliders": {
+   "trees": 57,
+   "roads": 65,
+   "heroes": 67,
+   "buildings": 156,
+   "metro": 157,
+   "rail": 158
+  },
+  "ready": 990,
+  "warmup": 35
+ },
+ "errors": [],
+ "frames": 1275,
+ "loaded": {
+  "requests": 133,
+  "bytes": 38647025,
+  "failed": 0
+ },
+ "render": {
+  "calls": 51,
+  "triangles": 3093229,
+  "geometries": 397,
+  "textures": 224
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/migros/s-Migros-1.png",
+   "calls": 116,
+   "triangles": 5036482,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/migros/s-Migros-2.png",
+   "calls": 113,
+   "triangles": 3779227,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/migros/s-Migros-3.png",
+   "calls": 173,
+   "triangles": 4943274,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/migros/s-Migros-4.png",
+   "calls": 81,
+   "triangles": 5524439,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/migros/s-Migros-5.png",
+   "calls": 106,
+   "triangles": 4680153,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/migros/s-Migros-6.png",
+   "calls": 106,
+   "triangles": 4389248,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/migros/s-Migros-7.png",
+   "calls": 63,
+   "triangles": 3249973,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/migros/s-Migros-8.png",
+   "calls": 51,
+   "triangles": 3093229,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

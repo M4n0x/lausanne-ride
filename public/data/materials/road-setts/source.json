@@ -1,0 +1,14 @@
+{
+ "name": "Cobblestone Floor 08",
+ "source": "Poly Haven",
+ "url": "https://polyhaven.com/a/cobblestone_floor_08",
+ "license": "CC0-1.0",
+ "author": "Rob Tuytel",
+ "tileMetres": 2.0,
+ "maps": {
+  "albedo": "diff_1k",
+  "normal": "nor_gl_1k",
+  "orm": "arm_1k (AO, roughness, metalness)"
+ },
+ "size": 1024
+}

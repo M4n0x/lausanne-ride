@@ -1,0 +1,78 @@
+[
+ {
+  "name": "ouchy-1",
+  "cam": [
+   -430.0,
+   375.8,
+   985.0,
+   -480.0,
+   382.0,
+   790.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-2",
+  "cam": [
+   -560.0,
+   376.5,
+   885.0,
+   -515.0,
+   388.0,
+   835.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-3",
+  "cam": [
+   -600.0,
+   375.5,
+   905.0,
+   -525.0,
+   385.0,
+   840.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ },
+ {
+  "name": "navigation-2",
+  "cam": [
+   -640.0,
+   377.1,
+   800.0,
+   -680.0,
+   376.0,
+   900.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ },
+ {
+  "name": "vieux-port",
+  "cam": [
+   -445,
+   385,
+   885,
+   -462,
+   373,
+   845
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "quay-low",
+  "cam": [
+   -420,
+   374.6,
+   905,
+   -300,
+   372.5,
+   1300
+  ],
+  "wait": 2500
+ }
+]

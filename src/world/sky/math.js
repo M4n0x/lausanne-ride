@@ -47,9 +47,25 @@ export function snapToTexels(p, basis, texel) {
 
 /** three.js layer for shadow-only proxy meshes (enabled on the sun's shadow camera, never on the main camera). */
 export const SHADOW_LAYER = 5;
+/**
+ * Optional layer for SIMPLIFIED shadow-only proxies: once any object in the scene is on it, the far sun cascade
+ * renders layer 0 + SHADOW_PROXY_LAYER only (and the near cascades layer 0 + SHADOW_LAYER), so full-detail
+ * casters never draw into the kilometre-wide far map. Until then every cascade renders layers 0 + SHADOW_LAYER.
+ */
+export const SHADOW_PROXY_LAYER = 6;
+/**
+ * Near-only casters (small instanced details: balconies, awnings, cars, props). An object whose layers are
+ * `set(SHADOW_NEAR_LAYER)` (NOT layer 0) is drawn by the main camera (the sky layer enables this layer on
+ * ctx.camera) and casts into the NEAR_CASCADES finest cascades only — never into the wide far cascade, where it
+ * would be sub-texel noise at full vertex cost. Other cameras (water reflection, cube cameras) and raycasters see
+ * layer 0 only, so these objects are also skipped there.
+ */
+export const SHADOW_NEAR_LAYER = 7;
+/** How many of the finest cascades render SHADOW_NEAR_LAYER (c0 ≈ ±28 m, c1 ≈ ±140 m while riding). */
+export const NEAR_CASCADES = 2;
 
 export const RIDE_HALF = 80; // ±80 m → 160 m shadow frustum around the rider
-export const MAX_HALF = 1700; // whole city from the air
+export const MAX_HALF = 2400; // whole city from the air
 const STEPS = 1.18; // extent quantisation ratio (avoid re-projecting every frame while flying)
 
 /**
@@ -62,6 +78,15 @@ export function shadowHalfExtent(state, camDist, camAgl) {
   // quantise geometrically so the extent (and texel grid) changes in discrete steps
   const k = Math.ceil(Math.log(want / RIDE_HALF) / Math.log(STEPS));
   return Math.min(MAX_HALF, RIDE_HALF * Math.pow(STEPS, k));
+}
+
+/** Half sizes (m) of the cascaded sun's shadow boxes, near → far. Riding: fixed; otherwise derived from the
+ *  (quantised) far extent so they only change in discrete steps. */
+export const RIDE_CASCADES = [28, 140, 700];
+export function cascadeHalves(state, camDist, camAgl) {
+  if (state === 'ride' || state === 'paused') return RIDE_CASCADES.slice();
+  const far = Math.max(RIDE_CASCADES[2], shadowHalfExtent(state, camDist, camAgl));
+  return [Math.max(RIDE_CASCADES[0], far / 20), Math.max(RIDE_CASCADES[1], far / 4.5), far];
 }
 
 // --- display-space helpers -------------------------------------------------------------------
@@ -100,4 +125,80 @@ export function linearToSrgb(c) {
 /** Display (post-tonemap, sRGB-encoded) colour of an HDR linear colour. */
 export function displayColor(rgb, exposure = 1) {
   return acesFilmic(rgb, exposure).map(linearToSrgb);
+}
+
+const m3 = (m, v) => [
+  m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
+  m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+  m[6] * v[0] + m[7] * v[1] + m[8] * v[2],
+];
+// row-major forms of three's column-major GLSL matrices
+const SRGB_TO_2020 = [0.6274, 0.3293, 0.0433, 0.0691, 0.9195, 0.0113, 0.0164, 0.0880, 0.8956];
+const R2020_TO_SRGB = [1.6605, -0.5876, -0.0728, -0.1246, 1.1329, -0.0083, -0.0182, -0.1006, 1.1187];
+const AGX_IN = [0.856627153315983, 0.0951212405381588, 0.0482516061458583, 0.137318972929847, 0.761241990602591, 0.101439036467562, 0.11189821299995, 0.0767994186031903, 0.811302368396859];
+const AGX_OUT = [1.1271005818144368, -0.11060664309660323, -0.016493938717834573, -0.1413297634984383, 1.157823702216272, -0.016493938717834257, -0.14132976349843826, -0.11060664309660294, 1.2519364065950405];
+
+/** three.js AgXToneMapping (linear in → linear out). */
+export function agx(rgb, exposure = 1) {
+  const minEv = -12.47393, maxEv = 4.026069;
+  let c = m3(SRGB_TO_2020, rgb.map((v) => v * exposure));
+  c = m3(AGX_IN, c);
+  c = c.map((v) => {
+    const x = sat((Math.log2(Math.max(v, 1e-10)) - minEv) / (maxEv - minEv));
+    const x2 = x * x, x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+  });
+  c = m3(AGX_OUT, c).map((v) => Math.pow(Math.max(0, v), 2.2));
+  return m3(R2020_TO_SRGB, c).map(sat);
+}
+
+/** three.js NeutralToneMapping (Khronos PBR Neutral). */
+export function neutral(rgb, exposure = 1) {
+  let c = rgb.map((v) => v * exposure);
+  const x = Math.min(...c);
+  const offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  c = c.map((v) => v - offset);
+  const peak = Math.max(...c);
+  const start = 0.76;
+  if (peak < start) return c;
+  const d = 1 - start;
+  const newPeak = 1 - (d * d) / (peak + d - start);
+  c = c.map((v) => (v * newPeak) / peak);
+  const g = 1 - 1 / (0.15 * (peak - newPeak) + 1);
+  return c.map((v) => v + (newPeak - v) * g);
+}
+
+/**
+ * Camera curve (THREE.CustomToneMapping, GLSL in chunks.js): calibrated against photos of Lausanne.
+ * Hue-preserving contrast around mid grey (power on luminance), a little saturation, then Khronos PBR Neutral's
+ * highlight shoulder — but WITHOUT Neutral's toe offset, which crushes the smallest channel of dark colours and
+ * turned shade navy blue.
+ */
+export const CAMERA_CURVE = { contrast: 1.22, saturation: 1.2, shoulderStart: 0.76, desaturation: 0.15 };
+export function cameraCurve(rgb, exposure = 1, P = CAMERA_CURVE) {
+  let c = rgb.map((v) => Math.max(0, v * exposure));
+  const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const Lc = 0.18 * Math.pow(Math.max(L, 1e-6) / 0.18, P.contrast);
+  const k = Lc / Math.max(L, 1e-6);
+  c = c.map((v) => Math.max(0, Lc + (v * k - Lc) * P.saturation));
+  const peak = Math.max(...c);
+  if (peak < P.shoulderStart) return c;
+  const d = 1 - P.shoulderStart;
+  const newPeak = 1 - (d * d) / (peak + d - P.shoulderStart);
+  c = c.map((v) => (v * newPeak) / peak);
+  const g = 1 - 1 / (P.desaturation * (peak - newPeak) + 1);
+  return c.map((v) => Math.min(1, v + (newPeak - v) * g));
+}
+
+/** Tone curve by name ('camera' | 'agx' | 'aces' | 'neutral'), as the renderer applies it. */
+export function toneMap(name, rgb, exposure = 1) {
+  if (name === 'camera') return cameraCurve(rgb, exposure);
+  if (name === 'aces') return acesFilmic(rgb, exposure);
+  if (name === 'neutral') return neutral(rgb, exposure);
+  return agx(rgb, exposure);
+}
+
+/** Display (post-tonemap, sRGB-encoded) colour for a given tone curve. */
+export function displayColorWith(name, rgb, exposure = 1) {
+  return toneMap(name, rgb, exposure).map((v) => linearToSrgb(Math.min(1, Math.max(0, v))));
 }

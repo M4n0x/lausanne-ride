@@ -1,0 +1,74 @@
+[
+{
+"name": "trench",
+"cam": [
+-440,
+422.1,
+135,
+-422,
+419.1,
+50
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',-425,60,{span:2400,k:null}); if(f) m.setClock(f.t); await new Promise(r=>setTimeout(r,300)); return f;})()"
+},
+{
+"name": "trench_low",
+"cam": [
+-433,
+418.4,
+100,
+-418,
+421.1,
+30
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',-420,40,{span:2400,k:1}); if(f) m.setClock(f.t); await new Promise(r=>setTimeout(r,300)); return f;})()"
+},
+{
+"name": "bessieres",
+"cam": [
+215,
+494.9,
+-800,
+195,
+500.9,
+-768
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',198,-768,{span:2400,k:null}); if(f) m.setClock(f.t); await new Promise(r=>setTimeout(r,300)); return f;})()"
+},
+{
+"name": "viaduct",
+"cam": [
+-960,
+457.9,
+-890,
+-960,
+479.2,
+-858
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m1',-960,-858,{span:2400,k:null}); if(f) m.setClock(f.t); await new Promise(r=>setTimeout(r,300)); return f;})()"
+},
+{
+"name": "tram",
+"cam": [
+-330,
+481.9,
+-800,
+-290,
+480.8,
+-770
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('t5',-300,-775,{span:2400,k:null}); if(f) m.setClock(f.t); await new Promise(r=>setTimeout(r,300)); return f;})()"
+},
+{
+"name": "grancy_portal",
+"cam": [
+-410,
+421.3,
+-10,
+-399,
+424.9,
+-60
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',-405,-35,{span:2400,k:null}); if(f) m.setClock(f.t); await new Promise(r=>setTimeout(r,300)); return f;})()"
+}
+]

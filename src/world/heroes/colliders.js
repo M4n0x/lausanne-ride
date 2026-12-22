@@ -4,6 +4,9 @@
 // - Fontaine de la Justice: the octagonal basin (the props layer's generic fountain sits inside it).
 import { stairStations, RISE } from './profile.js';
 import { POST_SPACING, POST_OFFSET, ROOF_CLEAR, FOUNTAIN } from './layout.js';
+import { roofSections, postXZ } from './roof.js';
+
+export const PORCH_DEPTH = 1.25; // the Portail peint porch screen stands this far in front of the LOD2 porch face (m)
 
 export const HEROES_FILE = 'heroes/heroes.json';
 const SIDE_DECKS = [1493604426]; // footway beside the first upper flight (robot: deck-gap at 31.2, −919.9)
@@ -43,6 +46,15 @@ export async function registerColliders(world, { assets, heightfield }) {
     world.addDeck(pts, 1.4, { kind: 'stairs', id: `escaliers:side-${w.id}`, railings: false });
     counts.decks++;
   }
+  // the Portail peint porch screen stands PORCH_DEPTH in front of the LOD2 porch face (builders.js porch())
+  for (const f of data.cathedral?.features ?? []) {
+    if (f.t !== 'portal') continue;
+    const l = Math.hypot(f.n[0], f.n[1]) || 1, nx = f.n[0] / l, nz = f.n[1] / l, tx = nz, tz = -nx;
+    const fw = Math.max(f.face, f.w + 2.6) / 2, c1 = PORCH_DEPTH + 0.35;
+    const P = (a, c) => [f.o[0] + tx * a + nx * c, f.o[2] + tz * a + nz * c];
+    world.addPolygon([P(-fw, -0.3), P(fw, -0.3), P(fw, c1), P(-fw, c1)], { yMin: f.o[1] - 2, yMax: f.o[1] + 12, kind: 'building', id: 'cathedral:porch' });
+    counts.porch = 1;
+  }
   for (const f of data.fountains ?? []) {
     const y = heightfield.getHeight(f.x, f.z);
     world.addCircle(f.x, f.z, FOUNTAIN.basinR * Math.cos(Math.PI / 8), { yMin: y - 1, yMax: y + 1, kind: 'prop', id: `fountain:${f.id}` });
@@ -71,13 +83,14 @@ export function stairLayout(pieces, heightfield, clear = []) {
     && !junctions.some(([jx, jz]) => (jx - x) ** 2 + (jz - z) ** 2 < JUNCTION * JUNCTION);
   for (const a of all) {
     const { st } = a;
+    a.sections = roofSections(st);
     a.posts = [];
     for (const p of roofPosts(st)) {
       // a post in the way slides along the stairs (≤ 2 m) to the nearest free spot, else it is dropped
       for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8]) {
         const i = p.i + d;
         if (i < 0 || i >= st.n || !st.roof[i]) continue;
-        const x = st.x[i] + st.nx[i] * POST_OFFSET * p.side, z = st.z[i] + st.nz[i] * POST_OFFSET * p.side;
+        const [x, z] = postXZ(a.sections, st, i, p.side); // on the straight roof section's eave line
         if (!ok(a, x, z)) continue;
         if (a.posts.some((q) => q.side === p.side && Math.abs(st.s[q.i] - st.s[i]) < 1.2)) break;
         a.posts.push({ i, side: p.side, x, z, y: st.deck[i] - RISE });

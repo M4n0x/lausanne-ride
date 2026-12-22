@@ -10,7 +10,8 @@
 import {
   buildChunkArrays, chunkCounts, chunkExtents, chunkEdgeError, chunkVertexRange, rewriteUVs, lakeFlagsFromMask, LOD_STEPS,
 } from './geometry.js';
-import { groundUniforms, patchGroundMaterial } from './ground-shader.js';
+import { groundUniforms, patchGroundMaterial, loadGroundPbr } from './ground-shader.js';
+import { loadPbrImages } from '../../core/pbr.js';
 import { loadWaterMask } from '../water/mask.js';
 import { createImagery } from '../imagery/service.js';
 
@@ -339,6 +340,12 @@ export default {
           atlasStarted = true;
           // after the boot downloads (the imagery service fetches the same sheets right after the first frame)
           setTimeout(() => loadAtlas().catch((err) => console.warn('[terrain] far-group atlas unavailable', err)), 1500);
+          // CC0 ground PBR detail (ground-shader.js), lazily after `ready`; procedural until then
+          if (nearDetail && !(typeof location !== 'undefined' && /[?&]nopbr\b/.test(location.search))) {
+            setTimeout(() => loadGroundPbr(ctx, ground, loadPbrImages)
+              .then((r) => { instance.groundPbr = r; })
+              .catch((err) => console.warn('[terrain] ground PBR unavailable', err)), 2500);
+          }
         }
         updateGroups();
       },
@@ -361,6 +368,7 @@ export default {
         }
         for (const g of groups) { for (const gg of Object.values(g.geoms)) gg.dispose(); g.mesh.material?.dispose(); }
         for (const sh of atlas?.sheets ?? []) { sh.tex.image?.close?.(); sh.tex.dispose(); }
+        for (const t of instance.groundPbr?.textures ?? []) t.dispose();
         imagery?.dispose?.();
       },
     };

@@ -1,0 +1,19 @@
+{
+ "name": "ground-rock",
+ "source": "Poly Haven: rock_face_03",
+ "url": "https://polyhaven.com/a/rock_face_03",
+ "license": "CC0-1.0",
+ "author": "Poly Haven",
+ "sizeM": 2.7,
+ "meanAlbedoLinear": [
+  0.2326,
+  0.1455,
+  0.0839
+ ],
+ "note": "Ground detail layer (src/world/terrain/ground-shader.js); built by reports/ground/pipeline/build_materials.py",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ]
+}

@@ -1,0 +1,7 @@
+[
+ {"name":"fly00","eval":"window.__game.ctx.flyover.hold=true;window.__game.ctx.flyover.seek(0)","wait":2500},
+ {"name":"fly08","eval":"window.__game.ctx.flyover.seek(8)","wait":2500},
+ {"name":"fly20","eval":"window.__game.ctx.flyover.seek(20)","wait":2500},
+ {"name":"fly24","eval":"window.__game.ctx.flyover.seek(24)","wait":2500},
+ {"name":"fly28","eval":"window.__game.ctx.flyover.seek(28)","wait":2500}
+]

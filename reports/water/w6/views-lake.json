@@ -1,0 +1,41 @@
+[
+ {
+  "name": "from-lake-1",
+  "cam": [
+   -1030.9,
+   376.0,
+   2611.5,
+   -200.0,
+   470.0,
+   -600.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ },
+ {
+  "name": "from-lake-2",
+  "cam": [
+   -923.7,
+   376.0,
+   945.0,
+   450.0,
+   530.0,
+   -1000.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ },
+ {
+  "name": "from-lake-3",
+  "cam": [
+   237.5,
+   376.0,
+   1182.0,
+   -350.0,
+   385.0,
+   800.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()",
+  "wait": 2500
+ }
+]

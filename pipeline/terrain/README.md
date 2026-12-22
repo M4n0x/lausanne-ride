@@ -119,3 +119,17 @@ Results:
 | Unclimbable | 0 | 0 |
 
 Ways stay at 100 %. Before/after shots are in `reports/terrain-fix/polish/{before,after,compare}`.
+
+## Wave 4d: quay promenades (`surface_polish.quay_promenade`)
+
+This step reads the walls in `public/data/water/quays.bin.gz` (land on the right).
+
+- **Promenade.** Vertices on the land side of the drawn wall (more than 0.3 m inland) get the local quay level up to the wall: within 15 m of the wall, blended back to the ground by 20 m. The level is a normalised Gaussian (σ = 6 m) of the ground 8–20 m inland, and never below lake + 0.6 m. That covers about 15 k cells and raises 1.9 k low shore cells.
+- **Left alone.**
+  - Building footprints, decks, the Escaliers ramp and the terrace.
+  - Way cores, unless the change is 0.4 m or less.
+- **Lake vertices in front of the wall face.** Each is lowered just enough for the shore triangle to reach lake level at the face (capped at 2.5 m), so there's no sloped apron in front of the wall. These are skipped:
+  - lake vertices next to low land that stays low;
+  - lake vertices on a riding surface;
+  - lake vertices within 2 cells of a tree.
+- **Order.** Re-run `pipeline/water/build_quays.py` afterwards: the coping height is sampled from this heightfield.

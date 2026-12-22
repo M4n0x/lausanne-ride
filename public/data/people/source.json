@@ -1,0 +1,26 @@
+{
+ "layer": "people",
+ "assets": [
+  {
+   "what": "people meshes, rig, clips, clothing",
+   "source": "own work: parametric bodies and hand-authored clips (src/world/people/)",
+   "licence": "project licence (our own work)"
+  },
+  {
+   "what": "walk network, squares, crossings, steps",
+   "source": "OpenStreetMap contributors via public/data/roads/roads.json",
+   "licence": "ODbL"
+  },
+  {
+   "what": "benches, café tables",
+   "source": "public/data/props/props.json (OSM + own placement)",
+   "licence": "ODbL / own work"
+  },
+  {
+   "what": "bus stops",
+   "source": "public/data/roads/busstops.json (OSM)",
+   "licence": "ODbL"
+  }
+ ],
+ "notes": "No third-party meshes, textures or motion capture are used."
+}

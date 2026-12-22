@@ -188,10 +188,10 @@ const head = -171 * Math.PI / 180;
   const gy = ground(gx, gz);
   const r = Math.min(3.6, width * 0.34);
   const cy = gy + 0.54 * (col.top - gy);
-  features.push({ t: 'rose', o: pt(g.point(uc, cy)), n: nrm(g), r: r2(r) });
-  for (const du of [-0.24, 0.24]) {
-    features.push({ t: 'lancet', o: pt(g.point(uc + du * width, cy - r - 6.2)), n: nrm(g), w: 1.5, h: 5.0, twin: false });
-  }
+  // rose in its square frame, the blind arcade gallery above it (up to the gable foot `top`), and below it the
+  // three round-arched windows with colonnettes ('triplet', bottom at o)
+  features.push({ t: 'rose', o: pt(g.point(uc, cy)), n: nrm(g), r: r2(r), top: r2(col.top), face: r2(width) });
+  features.push({ t: 'triplet', o: pt(g.point(uc, cy - r - 6.2)), n: nrm(g), w: r2(Math.min(7.6, width * 0.78)), h: 5.0 });
   // gable moulding bands at eave height
   reserved.push([g, iv[0], iv[1]]);
 }
@@ -207,7 +207,7 @@ const head = -171 * Math.PI / 180;
   const col = column(g, uc);
   const w = Math.min(5.0, width * 0.6);
   const h = Math.min(col.top - gy - 0.9, w * 0.5 + 4.6 + w * 0.87 - w * 0.5);
-  features.push({ t: 'portal', o: pt(g.point(uc, gy - 0.05)), n: nrm(g), w: r2(w), h: r2(h), face: r2(width) });
+  features.push({ t: 'portal', o: pt(g.point(uc, gy - 0.05)), n: nrm(g), w: r2(w), h: r2(h), face: r2(width), top: r2(col.top) });
   reserved.push([g, iv[0] - 0.5, iv[1] + 0.5]);
 }
 
@@ -283,6 +283,27 @@ for (const g of facets) {
         nBands++;
       }
     }
+  }
+}
+
+// Tower pinnacles: apexes of the LOD2 corner turrets (belfry, lantern tower) — a local top with a twin at the same
+// height 8–16 m away (the main spires have none). `cone` = apex height above the turret's base ring.
+{
+  const verts = [];
+  for (const t of allTris) for (const v of t.v) if (v[1] > 560 && near(v[0], v[2])) verts.push(v);
+  const apex = verts.filter((v) => !verts.some((w) => w[1] > v[1] + 0.05 && Math.hypot(w[0] - v[0], w[2] - v[2]) < 3));
+  const uniq = [];
+  for (const v of apex) if (!uniq.some((u) => Math.hypot(u[0] - v[0], u[2] - v[2]) < 0.5)) uniq.push(v);
+  for (const v of uniq) {
+    const twins = uniq.filter((u) => u !== v && Math.abs(u[1] - v[1]) < 1 && Math.hypot(u[0] - v[0], u[2] - v[2]) > 8 && Math.hypot(u[0] - v[0], u[2] - v[2]) < 16);
+    if (twins.length < 2) continue;
+    let ring = -Infinity, rr = 0;
+    for (const w of verts) {
+      const d = Math.hypot(w[0] - v[0], w[2] - v[2]);
+      if (d > 0.5 && d < 1.6 && w[1] < v[1] - 0.3 && w[1] > ring) { ring = w[1]; rr = d; }
+    }
+    if (!Number.isFinite(ring) || v[1] - ring < 1.5) continue; // real turret caps only
+    features.push({ t: 'pinnacle', o: pt(v), cone: r2(v[1] - ring), r: r2(rr) });
   }
 }
 

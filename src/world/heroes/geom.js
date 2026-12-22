@@ -1,5 +1,8 @@
 // Tiny triangle-soup builder for the hero models (Node-safe: plain arrays, no three).
-// Every vertex carries a linear RGB colour and a "glow" (warm emissive amount) — one material for all heroes.
+// Triangles go into one part per material (B.use('wood') …); every vertex carries a linear RGB albedo (the real
+// colour of the surface — textured materials divide it by their set's mean albedo), a UV in metres and a normal.
+// UVs: box projection on the face's dominant axis, or B.uvp(p) → [u, v] when set (roof slopes, along the run).
+// Normals: the face normal, or B.np(p) → [nx, ny, nz] when set (smooth cylinders).
 
 const toLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const cache = new Map();
@@ -16,22 +19,45 @@ export function rgb(hex, mul = 1) {
 }
 
 export class Builder {
-  constructor() { this.pos = []; this.col = []; this.glow = []; }
-  get triangles() { return this.pos.length / 9; }
-  tri(a, b, c, col, glow = 0) {
-    this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-    for (let k = 0; k < 3; k++) { this.col.push(col[0], col[1], col[2]); this.glow.push(glow); }
+  constructor(mat = 'stone') { this.parts = {}; this.uvp = null; this.np = null; this.use(mat); }
+  /** Switch the current material part; returns the previous one. */
+  use(m) {
+    const prev = this.m;
+    this.m = m;
+    this.p = this.parts[m] ??= { pos: [], col: [], uv: [], nrm: [] };
+    return prev;
   }
-  quad(a, b, c, d, col, glow = 0) { this.tri(a, b, c, col, glow); this.tri(a, c, d, col, glow); }
+  get triangles() { let t = 0; for (const p of Object.values(this.parts)) t += p.pos.length / 9; return t; }
+  tri(a, b, c, col) {
+    const P = this.p;
+    P.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    for (let k = 0; k < 3; k++) P.col.push(col[0], col[1], col[2]);
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l; ny /= l; nz /= l;
+    if (this.uvp) for (const p of [a, b, c]) P.uv.push(...this.uvp(p));
+    else {
+      const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+      for (const p of [a, b, c]) {
+        if (ay >= ax && ay >= az) P.uv.push(p[0], p[2]);
+        else if (ax >= az) P.uv.push(p[2], p[1]);
+        else P.uv.push(p[0], p[1]);
+      }
+    }
+    if (this.np) for (const p of [a, b, c]) P.nrm.push(...this.np(p));
+    else for (let k = 0; k < 3; k++) P.nrm.push(nx, ny, nz);
+  }
+  quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
   /** Box from 8 corners: c[0..3] bottom ring, c[4..7] top ring (same order). */
-  hexa(c, col, { top = col, glow = 0, bottom = false, sides = [true, true, true, true] } = {}) {
+  hexa(c, col, { top = col, bottom = false, sides = [true, true, true, true] } = {}) {
     for (let k = 0; k < 4; k++) {
       if (!sides[k]) continue;
       const j = (k + 1) % 4;
-      this.quad(c[k], c[j], c[j + 4], c[k + 4], col, glow);
+      this.quad(c[k], c[j], c[j + 4], c[k + 4], col);
     }
-    this.quad(c[4], c[5], c[6], c[7], top, glow);
-    if (bottom) this.quad(c[0], c[3], c[2], c[1], col, glow);
+    this.quad(c[4], c[5], c[6], c[7], top);
+    if (bottom) this.quad(c[0], c[3], c[2], c[1], col);
   }
 }
 
@@ -76,14 +102,14 @@ export function circleOutline(r, seg, b = 0) {
 }
 
 /** Convex polygon (fan from its centroid) at depth c. */
-export function fan(B, F, pts, c, col, glow = 0) {
+export function fan(B, F, pts, c, col) {
   let ca = 0, cb = 0;
   for (const [a, b] of pts) { ca += a; cb += b; }
   ca /= pts.length; cb /= pts.length;
   const ctr = F(ca, cb, c);
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i], q = pts[(i + 1) % pts.length];
-    B.tri(ctr, F(p[0], p[1], c), F(q[0], q[1], c), col, glow);
+    B.tri(ctr, F(p[0], p[1], c), F(q[0], q[1], c), col);
   }
 }
 
@@ -91,25 +117,32 @@ export function fan(B, F, pts, c, col, glow = 0) {
  * Moulded ring between two matching outlines: front face at depth c1, outer side from c0 to c1, inner reveal from
  * cIn to c1. closed=false leaves the last edge open (arches standing on a sill).
  */
-export function ring(B, F, inner, outer, c0, c1, col, { cIn = c0, closed = true, side = col, glow = 0, skip = null } = {}) {
+export function ring(B, F, inner, outer, c0, c1, col, { cIn = c0, closed = true, side = col, skip = null } = {}) {
   const n = inner.length;
   for (let i = 0; i < (closed ? n : n - 1); i++) {
     if (skip && skip(i)) continue;
     const j = (i + 1) % n;
     const a = inner[i], b = inner[j], A = outer[i], Bo = outer[j];
-    B.quad(F(a[0], a[1], c1), F(b[0], b[1], c1), F(Bo[0], Bo[1], c1), F(A[0], A[1], c1), col, glow);
-    B.quad(F(A[0], A[1], c1), F(Bo[0], Bo[1], c1), F(Bo[0], Bo[1], c0), F(A[0], A[1], c0), side, glow);
-    if (cIn !== c1) B.quad(F(a[0], a[1], cIn), F(b[0], b[1], cIn), F(b[0], b[1], c1), F(a[0], a[1], c1), side, glow);
+    B.quad(F(a[0], a[1], c1), F(b[0], b[1], c1), F(Bo[0], Bo[1], c1), F(A[0], A[1], c1), col);
+    B.quad(F(A[0], A[1], c1), F(Bo[0], Bo[1], c1), F(Bo[0], Bo[1], c0), F(A[0], A[1], c0), side);
+    if (cIn !== c1) B.quad(F(a[0], a[1], cIn), F(b[0], b[1], cIn), F(b[0], b[1], c1), F(a[0], a[1], c1), side);
   }
 }
 
-/** Cylinder / cone frustum around a vertical axis at (x, z). */
-export function cyl(B, x, z, y0, y1, r0, r1, seg, col, { top = col, glow = 0, cap = true } = {}) {
+/** Cylinder / cone frustum around a vertical axis at (x, z); smooth side normals. */
+export function cyl(B, x, z, y0, y1, r0, r1, seg, col, { top = col, cap = true } = {}) {
+  const k = (r0 - r1) / Math.max(1e-6, y1 - y0); // cone slope → normal tilt
+  const kn = 1 / Math.hypot(1, k);
+  B.np = (p) => { const dx = p[0] - x, dz = p[2] - z, h = Math.hypot(dx, dz) || 1; return [(dx / h) * kn, k * kn, (dz / h) * kn]; };
   for (let i = 0; i < seg; i++) {
     const a = (i / seg) * Math.PI * 2, b = ((i + 1) / seg) * Math.PI * 2;
     const p = (r, t, y) => [x + r * Math.cos(t), y, z + r * Math.sin(t)];
-    B.quad(p(r0, a, y0), p(r0, b, y0), p(r1, b, y1), p(r1, a, y1), col, glow);
-    if (cap && r1 > 0) B.tri([x, y1, z], p(r1, b, y1), p(r1, a, y1), top, glow);
+    B.quad(p(r0, b, y0), p(r0, a, y0), p(r1, a, y1), p(r1, b, y1), col); // outward winding (matches the normals)
+  }
+  B.np = null;
+  if (cap && r1 > 0) for (let i = 0; i < seg; i++) {
+    const a = (i / seg) * Math.PI * 2, b = ((i + 1) / seg) * Math.PI * 2;
+    B.tri([x, y1, z], [x + r1 * Math.cos(b), y1, z + r1 * Math.sin(b)], [x + r1 * Math.cos(a), y1, z + r1 * Math.sin(a)], top);
   }
 }
 

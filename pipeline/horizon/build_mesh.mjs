@@ -164,34 +164,24 @@ async function encodeBuildings(maxTris) {
   const p = path.join(BUILD, 'bld.bin');
   if (!fs.existsSync(p)) return null;
   await MeshoptEncoder.ready;
+  const meta = JSON.parse(fs.readFileSync(path.join(BUILD, 'bld.json'), 'utf8'));
+  const allI = fs.readFileSync(path.join(BUILD, 'bld_i.bin'));
+  const allIdx = new Uint32Array(allI.buffer, allI.byteOffset, allI.byteLength / 4);
+  // keep buildings in priority order while they fit the triangle budget
+  let count = 0, tris = 0;
+  while (count < meta.trisPer.length && tris + meta.trisPer[count] <= maxTris) tris += meta.trisPer[count++];
+  const idx = allIdx.slice(0, tris * 3);
+  let vmax = 0;
+  for (const i of idx) if (i > vmax) vmax = i;
+  const vcount = tris ? vmax + 1 : 0;
   const all = fs.readFileSync(p);
-  const total = all.length / (20 * 12);
-  const count = Math.max(0, Math.min(total, Math.floor(maxTris / 10)));
-  const vb = new Uint8Array(all.buffer, all.byteOffset, count * 20 * 12);
-  const dv = new DataView(vb.buffer, vb.byteOffset, vb.byteLength);
-  const P = (v) => [dv.getInt16(v * 12, true) / 4, dv.getUint16(v * 12 + 4, true) / 20, dv.getInt16(v * 12 + 2, true) / 4];
-  const idx = new Uint32Array(count * 30);
-  let o = 0;
-  for (let b = 0; b < count; b++) {
-    const base = b * 20;
-    const quads = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15], [16, 17, 18, 19]];
-    for (const q of quads) {
-      const [a, c, d] = [P(base + q[0]), P(base + q[1]), P(base + q[2])];
-      const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
-      const k = (base + q[0]) * 12;
-      const nx = dv.getInt8(k + 6) / 127, nz = dv.getInt8(k + 7) / 127, ny = (nx === 0 && nz === 0) ? 1 : 0;
-      const t = [base + q[0], base + q[1], base + q[2], base + q[0], base + q[2], base + q[3]];
-      if (n[0] * nx + n[1] * ny + n[2] * nz < 0) { [t[1], t[2]] = [t[2], t[1]]; [t[4], t[5]] = [t[5], t[4]]; }
-      idx.set(t, o); o += 6;
-    }
-  }
-  const ev = MeshoptEncoder.encodeVertexBuffer(vb, count * 20, 12);
+  const vb = new Uint8Array(all.buffer, all.byteOffset, vcount * 12);
+  const ev = MeshoptEncoder.encodeVertexBuffer(vb, vcount, 12);
   const ei = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(idx.buffer), idx.length, 4);
   const gz = zlib.gzipSync(Buffer.concat([Buffer.from(ev), Buffer.from(ei)]), { level: 9 });
   fs.writeFileSync(path.join(OUT, 'buildings.bin.gz'), gz);
-  console.log(`buildings: ${count}/${total} boxes, ${idx.length / 3} tris, gz ${gz.length} B`);
-  return { file: 'buildings.bin.gz', count, vertexCount: count * 20, indexCount: idx.length, vertexBytes: ev.length, indexBytes: ei.length,
+  console.log(`buildings: ${count}/${meta.count} blocks, ${tris} tris, ${vcount} verts, gz ${gz.length} B`);
+  return { file: 'buildings.bin.gz', count, vertexCount: vcount, indexCount: idx.length, vertexBytes: ev.length, indexBytes: ei.length,
     xyScale: 0.25, hOff: 300, hScale: 0.05 };
 }
 

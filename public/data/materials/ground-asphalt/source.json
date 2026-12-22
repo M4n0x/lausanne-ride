@@ -1,0 +1,19 @@
+{
+ "name": "ground-asphalt",
+ "source": "Poly Haven: asphalt_02",
+ "url": "https://polyhaven.com/a/asphalt_02",
+ "license": "CC0-1.0",
+ "author": "Poly Haven",
+ "sizeM": 3.0,
+ "meanAlbedoLinear": [
+  0.112,
+  0.1104,
+  0.0983
+ ],
+ "note": "Ground detail layer (src/world/terrain/ground-shader.js); built by reports/ground/pipeline/build_materials.py",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ]
+}

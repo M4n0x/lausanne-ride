@@ -745,7 +745,22 @@ def main():
         sdw = (raw.reshape(wm['rows'], wm['cols']).astype(float) - wm['encoding']['offset']) / wm['encoding']['scale']
         if sdw.shape == (rows, cols):
             keep_out = bld_m | deck_m | anchors
-            Hq_, quay_m = polish.quay_promenade(grid, Hn, q[:, :4] * 0.05, sdw, keep_out, lake, soft=core)
+            # trees at the water's edge must stay on land (their cells are never lowered)
+            protect = np.zeros((rows, cols), bool)
+            tf = os.path.join(ROOT, 'public', 'data', 'trees', 'trees.bin.gz')
+            if os.path.exists(tf):
+                tb = gzip.decompress(open(tf, 'rb').read())
+                nt = struct.unpack_from('<I', tb, 4)[0]
+                ta = np.frombuffer(tb, dtype=np.dtype([('x', '<i2'), ('z', '<i2'), ('r', 'V6')]), count=nt, offset=8)
+                ti = np.rint((ta['x'] / 10 - grid.x0) / grid.res).astype(int)
+                tj = np.rint((ta['z'] / 10 - grid.z0) / grid.res).astype(int)
+                okt = (ti >= 1) & (tj >= 1) & (ti < cols - 1) & (tj < rows - 1)
+                protect[tj[okt], ti[okt]] = True
+                protect = ndimage.binary_dilation(protect, iterations=2)
+            # …nor next to a way's riding surface (a quay-side path must not end up in the water)
+            protect |= riding2
+            Hq_, quay_m = polish.quay_promenade(grid, Hn, q[:, :4] * 0.05, sdw, keep_out, lake, soft=core,
+                                                  protect=protect)
             print(f'quays: {len(q)} wall segments, {int(quay_m.sum())} promenade cells, '
                   f'mean |change| {float(np.abs(Hq_ - Hn)[quay_m].mean()) if quay_m.any() else 0:.2f} m, '
                   f'{int((quay_m & lake_m).sum())} low shore cells raised')

@@ -1,7 +1,7 @@
 // Buildings layer — swissBUILDINGS3D 3.0 (LOD2) merged per 250 m chunk.
 // Data: public/data/buildings/buildings.bin.gz (pipeline/buildings/, see README there):
 //   meshopt-compressed, u16-quantized positions + u8 sRGB colour/info + u16 facade attributes (ext) per vertex,
-//   all sharing ONE material; merged at runtime into 2×2-chunk groups (see GROUP). Flat shading from screen-space derivatives,
+//   all sharing ONE shader program (one material instance per group: only its orthophoto uniforms differ); merged at runtime into 2×2-chunk groups (see GROUP). Flat shading from screen-space derivatives,
 //   so no normals are stored and back faces (roof overhangs seen from below) still light correctly.
 // Per-vertex info byte = kind << 6 | seed:  kind 0 roof, 1 wall with windows, 2 plain wall, 3 sandstone
 // (cathedral, Château Saint-Maire, other historic stone — no modern windows, masonry courses instead).
@@ -9,7 +9,9 @@
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadMaybeGz } from './load.js';
 import { SHADOW_LAYER } from '../sky/math.js';
-import { createBuildingMaterial } from './facade.js';
+import { createBuildingMaterial, createSharedUniforms, loadFacadePbr } from './facade.js';
+import { createDetails } from './details.js';
+import { loadPbrImages } from '../../core/pbr.js';
 
 const FILE = 'buildings/buildings.bin.gz';
 
@@ -67,7 +69,7 @@ function subsetIndex(idx, areas, minArea) {
 function mergeChunks(parts, origin, scale) {
   let verts = 0, tris = 0;
   for (const p of parts) { verts += p.c.verts; tris += p.c.tris; }
-  const pos = new Uint16Array(verts * 4), col = new Uint8Array(verts * 4), ext = new Uint16Array(verts * 2);
+  const pos = new Uint16Array(verts * 4), col = new Uint8Array(verts * 4), ext = new Uint16Array(verts * 4);
   const idx = verts > 65535 ? new Uint32Array(tris * 3) : new Uint16Array(tris * 3);
   let v0 = 0, i0 = 0;
   const ranges = [];
@@ -80,7 +82,7 @@ function mergeChunks(parts, origin, scale) {
       pos[d] = p.pos[s] + dx; pos[d + 1] = p.pos[s + 1] + dy; pos[d + 2] = p.pos[s + 2] + dz; pos[d + 3] = p.pos[s + 3];
     }
     col.set(p.col, v0 * 4);
-    ext.set(p.ext, v0 * 2);
+    ext.set(p.ext, v0 * 4);
     for (let k = 0; k < p.idx.length; k++) idx[i0 + k] = p.idx[k] + v0;
     v0 += p.c.verts; i0 += p.idx.length;
   }
@@ -113,7 +115,11 @@ export default {
     const bytes = new Uint8Array(buf);
     const root = new THREE.Group();
     root.name = 'layer:buildings';
-    const material = createBuildingMaterial(THREE);
+    const grid = { xMin: ctx.config?.bounds?.xMin ?? -1250, zMin: ctx.config?.bounds?.zMin ?? -1500, chunk: 250 };
+    const shared = createSharedUniforms(THREE, grid);
+    const material = createBuildingMaterial(THREE, shared); // shadow casters / proxies (depth only)
+    const materials = [material];
+    const leanOf = header.lean || null; // optional per-chunk orthophoto lean {"cx,cz": [dx, dz]}
     const shadows = !!ctx.quality?.shadows;
     let tris = 0;
     let lastYield = performance.now();
@@ -134,8 +140,13 @@ export default {
       MeshoptDecoder.decodeVertexBuffer(new Uint8Array(pos.buffer), c.verts, 8, src(c.pos));
       const col = new Uint8Array(c.verts * 4);
       MeshoptDecoder.decodeVertexBuffer(col, c.verts, 4, src(c.col));
-      const ext = new Uint16Array(c.verts * 2); // facade attributes (zeros = plain walls in older files)
-      if (c.ext) MeshoptDecoder.decodeVertexBuffer(new Uint8Array(ext.buffer), c.verts, 4, src(c.ext));
+      const ext = new Uint16Array(c.verts * 4); // facade attributes (zeros = plain walls in older files)
+      if (c.ext && header.extStride === 8) MeshoptDecoder.decodeVertexBuffer(new Uint8Array(ext.buffer), c.verts, 8, src(c.ext));
+      else if (c.ext) {
+        const e2 = new Uint16Array(c.verts * 2);
+        MeshoptDecoder.decodeVertexBuffer(new Uint8Array(e2.buffer), c.verts, 4, src(c.ext));
+        for (let v = 0; v < c.verts; v++) { ext[4 * v] = e2[2 * v]; ext[4 * v + 1] = e2[2 * v + 1]; }
+      }
       const idx = c.indexSize === 2 ? new Uint16Array(c.tris * 3) : new Uint32Array(c.tris * 3);
       MeshoptDecoder.decodeIndexBuffer(new Uint8Array(idx.buffer), c.tris * 3, c.indexSize, src(c.idx));
       const key = `${Math.floor(c.cx / GROUP)},${Math.floor(c.cz / GROUP)}`;
@@ -148,23 +159,31 @@ export default {
     // ---- merge each bucket (chunks that don't fit the shared u16 frame get their own group)
     const sets = [];
     for (const parts of buckets.values()) {
+      const cell = [Math.floor(parts[0].c.cx / GROUP) * GROUP, Math.floor(parts[0].c.cz / GROUP) * GROUP];
       const scale = parts[0].c.scale;
       const origin = [0, 1, 2].map((a) => Math.min(...parts.filter((p) => p.c.scale === scale).map((p) => p.c.origin[a])));
       const ok = parts.filter((p) => fits(p, origin, scale));
-      if (ok.length) sets.push({ parts: ok, origin, scale });
-      for (const p of parts) if (!ok.includes(p)) sets.push({ parts: [p], origin: p.c.origin, scale: p.c.scale });
+      if (ok.length) sets.push({ parts: ok, origin, scale, cell });
+      for (const p of parts) if (!ok.includes(p)) sets.push({ parts: [p], origin: p.c.origin, scale: p.c.scale, cell });
     }
 
     const groups = [];
     for (let g = 0; g < sets.length; g++) {
-      const { parts, origin, scale } = sets[g];
+      const { parts, origin, scale, cell } = sets[g];
+      const gmat = createBuildingMaterial(THREE, shared, cell);
+      materials.push(gmat);
+      if (leanOf) { // average lean of the group's chunks
+        let lx = 0, lz = 0, ln = 0;
+        for (const p of parts) { const l = leanOf[`${p.c.cx},${p.c.cz}`]; if (l) { lx += l[0]; lz += l[1]; ln++; } }
+        if (ln) gmat.userData.img.uBLean.value.set(lx / ln, lz / ln);
+      }
       const m = parts.length === 1 ? { ...parts[0], ranges: [[0, parts[0].idx.length]] } : mergeChunks(parts, origin, scale);
       const areas = triAreas(m.pos, m.idx, scale);
       const ib = new THREE.InterleavedBuffer(m.pos, 4);
       const pAttr = new THREE.InterleavedBufferAttribute(ib, 3, 0, false);
       const uAttr = new THREE.InterleavedBufferAttribute(ib, 1, 3, false);
       const cAttr = new THREE.BufferAttribute(m.col, 4, true);
-      const eAttr = new THREE.BufferAttribute(m.ext, 2, false);
+      const eAttr = new THREE.BufferAttribute(m.ext, 4, false);
       const make = (index) => {
         const geom = new THREE.BufferGeometry();
         geom.setAttribute('position', pAttr);
@@ -183,7 +202,7 @@ export default {
       for (const gg of [far, shadow, shadowFar]) { gg.boundingBox = full.boundingBox; gg.boundingSphere = full.boundingSphere; }
 
       const label = parts.map((p) => `${p.c.cx},${p.c.cz}`).join(' ');
-      const mesh = new THREE.Mesh(full, material);
+      const mesh = new THREE.Mesh(full, gmat);
       mesh.name = `buildings:${label}`;
       mesh.position.set(origin[0], origin[1], origin[2]);
       mesh.scale.setScalar(scale);
@@ -239,16 +258,46 @@ export default {
       mesh.castShadow = false; // shadows come from the casters / proxy (SHADOW_LAYER)
       // casters further than ~150 m outside the view can't throw a shadow into it (≤ 60 m tall, sun at 30°)
       const reach = box.clone().expandByScalar(150);
-      groups.push({ mesh, proxy, casters, full, far, shadow, shadowFar, box, reach, isFar: false, isShadowFar: false });
+      groups.push({ mesh, mat: gmat, cell, proxy, casters, full, far, shadow, shadowFar, box, reach, isFar: false, isShadowFar: false });
       await yieldMaybe(0.5 + 0.45 * (g / sets.length));
     }
     scene.add(root);
     root.updateMatrixWorld(true);
 
+    // ---- orthophoto on the roofs: the terrain's imagery textures (high-res near the camera), per group
+    let imagery = null;
+    function refreshImagery(c) {
+      imagery = imagery || c.layers?.terrain?.imagery || null;
+      if (!imagery) return;
+      for (const g of groups) {
+        const u = g.mat.userData.img;
+        for (let k = 0; k < 4; k++) {
+          const cx = g.cell[0] + (k & 1), cz = g.cell[1] + (k >> 1);
+          const tex = imagery.getChunkTexture(cx, cz);
+          if (u[`uBImg${k}`].value !== tex) u[`uBImg${k}`].value = tex;
+          if (!g.rectDone) { const r = imagery.getChunkRect(cx, cz); u.uBImgRect.value[k].set(r.x0, r.z0, r.x1, r.z1); }
+        }
+        g.rectDone = true;
+        u.uBImgOn.value = 1;
+      }
+    }
+    // ---- after `ready`: PBR detail sets + balconies / awnings
+    let lateStarted = false, details = null, pbr = null;
+    function startLate(c) {
+      lateStarted = true;
+      setTimeout(() => {
+        loadFacadePbr(c, shared, loadPbrImages).then((r) => { pbr = r; }).catch((e) => console.warn('[buildings] facade PBR unavailable', e));
+        createDetails(c, (rel) => loadMaybeGz(assets, rel), shadows).then((d) => { details = d; }).catch((e) => console.warn('[buildings] details', e));
+      }, 2000);
+    }
+
     let aerialShadows = null;
     const camPos = new THREE.Vector3();
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
     function update(dt, c = ctx) {
+      refreshImagery(c);
+      if (!lateStarted && c.state && c.state !== 'loading') startLate(c);
+      details?.update(dt, c);
       const cp = c.camera.getWorldPosition(camPos);
       pv.multiplyMatrices(c.camera.projectionMatrix, c.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(pv, c.camera.coordinateSystem, c.camera.reversedDepth);
@@ -281,13 +330,17 @@ export default {
     return {
       object: root,
       material,
+      materials, shared,
       stats,
       groups,
+      get details() { return details; },
+      get pbr() { return pbr; },
       update,
       dispose() {
         scene.remove(root);
         for (const g of groups) { g.full.dispose(); g.far.dispose(); g.shadow.dispose(); g.shadowFar.dispose(); for (const cm of g.casters) cm.geometry.dispose(); }
-        material.dispose();
+        for (const m of materials) m.dispose();
+        details?.dispose();
       },
     };
   },

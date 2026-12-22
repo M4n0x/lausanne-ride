@@ -1,0 +1,170 @@
+{
+ "errors": [],
+ "views": [
+  {
+   "name": "fly00",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 5,
+    "lod": [
+     0,
+     3,
+     829
+    ],
+    "triangles": 80837,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -588.7,
+      "z": 1369.4,
+      "heading": -1.635
+     },
+     {
+      "type": 0,
+      "x": -599.8,
+      "z": 1408.7,
+      "heading": 0.815
+     },
+     {
+      "type": 0,
+      "x": -1135,
+      "z": 1517.9,
+      "heading": -1.041
+     },
+     {
+      "type": 0,
+      "x": 221.5,
+      "z": 1289.6,
+      "heading": 1.765
+     },
+     {
+      "type": 1,
+      "x": -664.4,
+      "z": 1438.3,
+      "heading": -1.27
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 118,
+   "frameTris": 1538722
+  },
+  {
+   "name": "fly32",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 5,
+    "lod": [
+     0,
+     3,
+     829
+    ],
+    "triangles": 80837,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -581.9,
+      "z": 1368.9,
+      "heading": -1.658
+     },
+     {
+      "type": 0,
+      "x": -605.7,
+      "z": 1414.6,
+      "heading": 0.756
+     },
+     {
+      "type": 0,
+      "x": -1129.8,
+      "z": 1520.9,
+      "heading": -1.056
+     },
+     {
+      "type": 0,
+      "x": 214.3,
+      "z": 1288.2,
+      "heading": 1.753
+     },
+     {
+      "type": 1,
+      "x": -643.9,
+      "z": 1444.2,
+      "heading": -1.305
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 192,
+   "frameTris": 1360366
+  },
+  {
+   "name": "fly36",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 6,
+    "lod": [
+     7,
+     250,
+     567
+    ],
+    "triangles": 112055,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -592.2,
+      "z": 1369.6,
+      "heading": -1.624
+     },
+     {
+      "type": 0,
+      "x": -596.8,
+      "z": 1405.9,
+      "heading": 0.842
+     },
+     {
+      "type": 0,
+      "x": -1137.5,
+      "z": 1516.4,
+      "heading": -1.034
+     },
+     {
+      "type": 0,
+      "x": 225.2,
+      "z": 1290.3,
+      "heading": 1.771
+     },
+     {
+      "type": 1,
+      "x": -674.7,
+      "z": 1435,
+      "heading": -1.252
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 89,
+   "frameTris": 1627121
+  }
+ ]
+}

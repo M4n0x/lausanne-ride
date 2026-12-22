@@ -1,0 +1,694 @@
+#!/usr/bin/env python3
+"""People pipeline: the walk network + seats / waiting spots of the people layer.
+
+  .venv/bin/python pipeline/people/build.py        # ~10 s  -> public/data/people/people.bin.gz
+
+Inputs (all already in the repo / shared cache):
+  public/data/roads/roads.json      footways, sidewalks, crossings, steps, pedestrian lines + areas, bridges (ys)
+  data-raw/osm/osm.json             buildings (keep-out), sidewalk=* tags of carriageways, grass
+  public/data/props/props.json      benches, café tables (chairs)
+  public/data/roads/busstops.json   bus stops
+  public/data/terrain/height.bin    lake / slope tests
+
+Network:
+  * walk lines: footway / pedestrian / steps / path / living_street / platform-free, not indoor / tunnel,
+    densified to <= 10 m; OSM node ids shared -> junctions.
+  * implicit pavements: carriageways (residential .. primary) get offset lines (width/2 + 1 m) on the sides
+    OSM says (sidewalk=both/left/right; untagged -> both) unless a mapped sidewalk runs there already;
+    pieces inside buildings or on the lake are cut.
+  * free-walk grids (5 m) over open paved ground in busy places (Ouchy quays, Navigation, Flon, Riponne...).
+  * dead ends linked to the nearest node within 6 m when the link does not cross a carriageway.
+Busyness b (0..1) per place (ZONES / STREETS below) -> expected people per edge.
+
+Output people.bin (gzipped), little endian:
+  header  u32 magic 'PPL1', u32 version, u32 nNodes, u32 nEdges, u32 nAnchors, f32 unit (0.1)
+  nodes   i16 x/unit, i16 z/unit, u16 deckY ((y-300)*100, 0 = on the terrain)       6 B
+  edges   u32 a, u32 b, u16 people*1000 (expected count), u8 kind, u8 halfWidth*10  12 B
+  anchors i16 x/unit, i16 z/unit, u16 deckY, u8 heading*256/2pi, u8 type, u8 occupancy*255, u8 busy*255  10 B
+  kind: 0 path, 1 sidewalk, 2 steps, 3 square grid, 4 crossing, 5 pedestrian street, 6 implicit pavement
+  anchor type: 0 bench seat, 1 café chair, 2 bus stop, 3 standing group (square), 4 café chair (3rd)
+"""
+import gzip
+import json
+import math
+import struct
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from pyproj import Transformer
+from shapely import STRtree
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / 'public/data/people'
+REPORT = ROOT / 'reports/people'
+META = json.loads((ROOT / 'public/data/terrain/meta.json').read_text())
+HF = np.fromfile(ROOT / 'public/data/terrain/height.bin', '<u2').reshape(META['rows'], META['cols']) * META['scale'] + META['offset']
+LAKE = META['lakeLevel']
+TR = Transformer.from_crs(4326, 2056, always_xy=True)
+UNIT = 0.1
+CORE = (-1250, -1500, 1250, 1500)
+
+t0 = time.time()
+
+
+def local(lat, lon):
+    e, n = TR.transform(lon, lat)
+    return e - 2538250, 1151750 - n
+
+
+def height(x, z):
+    i = (x - META['x0']) / META['res']
+    j = (z - META['z0']) / META['res']
+    i = min(max(i, 0), META['cols'] - 1.001)
+    j = min(max(j, 0), META['rows'] - 1.001)
+    i0, j0 = int(i), int(j)
+    fi, fj = i - i0, j - j0
+    h = HF[j0:j0 + 2, i0:i0 + 2]
+    return float(h[0, 0] * (1 - fi) * (1 - fj) + h[0, 1] * fi * (1 - fj) + h[1, 0] * (1 - fi) * fj + h[1, 1] * fi * fj)
+
+
+def slope(x, z):
+    d = 2.0
+    return max(abs(height(x + d, z) - height(x - d, z)), abs(height(x, z + d) - height(x, z - d))) / (2 * d)
+
+
+def on_lake(x, z):
+    return height(x, z) < LAKE + 0.25
+
+
+# ------------------------------------------------------------------ busyness
+# (x, z, radius, b): busy places (ARCHITECTURE §3 CONFIG.places + measured from OSM)
+ZONES = [
+    (-610, 815, 110, 1.0),   # Place de la Navigation / Ouchy metro
+    (-500, 845, 120, 1.0),   # Château d'Ouchy, CGN landing, Quai de Belgique
+    (-300, -741, 110, 0.65),  # Flon / Place de l'Europe
+    (-215, -770, 70, 0.6),   # Flon esplanade
+    (-50, -842, 45, 0.65),   # Palud
+    (-13, -867, 30, 0.6),    # Escaliers du Marché (bottom)
+    (49, -892, 45, 0.55),    # cathedral esplanade
+    (61, -911, 55, 0.5),
+    (-50, -1085, 85, 0.6),   # Riponne
+    (-369, -314, 75, 0.65),  # Gare forecourt
+    (-50, -608, 110, 0.65),  # St-François
+    (-209, -714, 55, 0.5),   # Grand-Pont
+    (-349, -894, 50, 0.5),   # Bel-Air
+    (-579, -1043, 50, 0.4),  # Chauderon
+    (6, 626, 120, 0.55),     # Olympic museum park
+    (137, -1173, 40, 0.35),  # Château St-Maire
+]
+STREETS = {  # busy shopping streets (name -> b)
+    'Rue Centrale': 0.6, 'Rue du Pont': 0.65, 'Rue de Bourg': 0.65, 'Rue Saint-François': 0.6, 'Place Saint-François': 0.65,
+    'Rue de la Madeleine': 0.5, 'Rue Saint-Laurent': 0.55, 'Rue de la Louve': 0.5, 'Rue du Petit-Chêne': 0.55,
+    'Escaliers du Marché': 0.6, 'Rue Pépinet': 0.5, 'Rue du Grand-Chêne': 0.45, 'Rue de la Mercerie': 0.45,
+    'Rue Haldimand': 0.45, 'Rue des Deux-Marchés': 0.4, 'Place de la Palud': 0.65, 'Place de la Riponne': 0.6,
+    "Place de l'Europe": 0.65, 'Esplanade du Flon': 0.6, 'Rue de Genève': 0.4, 'Quai de Belgique': 1.0, "Quai d'Ouchy": 1.0,
+    'Quai Jean-Pascal-Delamuraz': 0.8, 'Avenue de la Gare': 0.4, "Avenue d'Ouchy": 0.35, 'Place de la Navigation': 1.0,
+    'Rue du Grand-Pont': 0.55, 'Place de la Gare': 0.6, 'Rue de la Paix': 0.35, 'Avenue Benjamin-Constant': 0.4,
+    'Rue Cité-Devant': 0.45, 'Rue Cité-Derrière': 0.35, 'Place de la Cathédrale': 0.55, 'Rue Pierre-Viret': 0.35,
+}
+OLD_TOWN = box(-480, -1220, 260, -500)
+LAKE_PROMENADE = box(-1250, 700, 400, 1150)
+
+
+BUSY_LINES = []  # (LineString, b) of the busy named streets; filled once roads are loaded
+BUSY_TREE = None
+
+
+def busy_at(x, z, name=None):
+    b = 0.08
+    if OLD_TOWN.contains(Point(x, z)):
+        b = 0.28
+    if LAKE_PROMENADE.contains(Point(x, z)):
+        b = max(b, 0.3)
+    for zx, zz, r, zb in ZONES:
+        d = math.hypot(x - zx, z - zz)
+        if d < r:
+            b = max(b, zb * (1 - 0.35 * (d / r) ** 2))
+    if name and name in STREETS:
+        b = max(b, STREETS[name])
+    if BUSY_TREE is not None:  # pavements, crossings and squares inherit the busyness of the street they line
+        p = Point(x, z)
+        for i in BUSY_TREE.query(p.buffer(16)):
+            ls, sb = BUSY_LINES[i]
+            if sb > b:
+                d = ls.distance(p)
+                if d < 16:
+                    b = max(b, sb * (1 - 0.3 * d / 16))
+    return b
+
+
+# ------------------------------------------------------------------ inputs
+roads = json.loads((ROOT / 'public/data/roads/roads.json').read_text())
+osm = json.loads((ROOT / 'data-raw/osm/osm.json').read_text())['elements']
+props = json.loads((ROOT / 'public/data/props/props.json').read_text())
+stops = json.loads((ROOT / 'public/data/roads/busstops.json').read_text())['stops']
+
+for w in roads['ways']:
+    if w.get('name') in STREETS:
+        pts = list(zip(w['pts'][::2], w['pts'][1::2]))
+        if len(pts) >= 2:
+            BUSY_LINES.append((LineString(pts), STREETS[w['name']]))
+BUSY_TREE = STRtree([l for l, _ in BUSY_LINES])
+
+osm_tags = {}
+buildings, grass, rails = [], [], []
+for e in osm:
+    t = e.get('tags', {})
+    if e['type'] == 'way' and 'highway' in t:
+        osm_tags[e['id']] = t
+    g = e.get('geometry')
+    if e['type'] == 'way' and g and t.get('railway') in ('rail', 'light_rail', 'subway', 'narrow_gauge') and t.get('tunnel') not in ('yes',) and len(g) >= 2:
+        rails.append(LineString([local(p['lat'], p['lon']) for p in g]))
+        continue
+    if e['type'] != 'way' or not g or len(g) < 4:
+        continue
+    if 'building' in t and t.get('building') not in ('roof', 'no') and t.get('layer', '0') in ('0', '1', '2'):
+        pts = [local(p['lat'], p['lon']) for p in g]
+        try:
+            pg = Polygon(pts)
+            if pg.is_valid and pg.area > 4:
+                buildings.append(pg)
+        except Exception:
+            pass
+    elif t.get('landuse') == 'grass' or t.get('leisure') in ('garden', 'pitch', 'playground') or t.get('natural') in ('water', 'scrub'):
+        pts = [local(p['lat'], p['lon']) for p in g]
+        try:
+            pg = Polygon(pts)
+            if pg.is_valid:
+                grass.append(pg)
+        except Exception:
+            pass
+btree = STRtree(buildings)
+rtree = STRtree(rails)
+
+
+def near_rail(x, z, r=2.8):
+    p = Point(x, z)
+    for i in rtree.query(p.buffer(r)):
+        if rails[i].distance(p) < r:
+            return True
+    return False
+
+
+gtree = STRtree(grass)
+print(f'buildings {len(buildings)}, grass {len(grass)}  ({time.time() - t0:.1f}s)')
+
+
+def in_building(x, z, pad=0.0):
+    p = Point(x, z)
+    q = p.buffer(pad) if pad else p
+    for i in btree.query(q):
+        if buildings[i].intersects(q):
+            return True
+    return False
+
+
+def in_grass(x, z):
+    p = Point(x, z)
+    for i in gtree.query(p):
+        if grass[i].contains(p):
+            return True
+    return False
+
+
+MOTOR = {'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'primary_link', 'secondary_link', 'tertiary_link', 'busway', 'service'}
+WALK = {'footway', 'pedestrian', 'steps', 'path', 'living_street', 'track', 'bridleway'}
+carriage = []  # (LineString, halfwidth)
+for w in roads['ways']:
+    if w['kind'] in MOTOR and not w.get('tunnel') and w['kind'] != 'service':
+        pts = list(zip(w['pts'][::2], w['pts'][1::2]))
+        if len(pts) >= 2:
+            carriage.append((LineString(pts), w['width'] / 2))
+ctree = STRtree([c[0] for c in carriage])
+
+
+def crosses_carriage(a, b):
+    seg = LineString([a, b])
+    for i in ctree.query(seg):
+        if carriage[i][0].intersects(seg):
+            return True
+    return False
+
+
+def near_carriage(x, z, extra):
+    p = Point(x, z)
+    for i in ctree.query(p.buffer(extra + 8)):
+        ls, hw = carriage[i]
+        if ls.distance(p) < hw + extra:
+            return True
+    return False
+
+
+# ------------------------------------------------------------------ graph
+nodes = []      # [x, z, deckY]
+node_key = {}
+edges = {}      # (a, b) -> [kind, halfwidth, b]
+
+
+def node(key, x, z, y=0.0):
+    if key is not None and key in node_key:
+        return node_key[key]
+    nodes.append([x, z, y])
+    i = len(nodes) - 1
+    if key is not None:
+        node_key[key] = i
+    return i
+
+
+def edge(a, b, kind, hw, busy):
+    if a == b:
+        return
+    k = (min(a, b), max(a, b))
+    if k not in edges or edges[k][2] < busy:
+        edges[k] = [kind, hw, busy]
+
+
+def inside_core(x, z):
+    return CORE[0] + 2 < x < CORE[2] - 2 and CORE[1] + 2 < z < CORE[3] - 2
+
+
+def add_polyline(pts, ys, keys, kind, hw, name, max_seg=10.0):
+    """pts [(x,z)], ys [deck y or 0], keys [node key or None]; densified; split at invalid points."""
+    prev = None
+    for i in range(len(pts)):
+        x, z = pts[i]
+        ok = inside_core(x, z)
+        cur = node(keys[i], x, z, ys[i]) if ok else None
+        if prev is not None and cur is not None:
+            px, pz, py = nodes[prev]
+            L = math.hypot(x - px, z - pz)
+            n = max(1, math.ceil(L / max_seg))
+            last = prev
+            for k in range(1, n + 1):
+                if k == n:
+                    nxt = cur
+                else:
+                    t = k / n
+                    yy = py + (ys[i] - py) * t if (py and ys[i]) else 0.0
+                    nxt = node(None, px + (x - px) * t, pz + (z - pz) * t, yy)
+                mx, mz = (nodes[last][0] + nodes[nxt][0]) / 2, (nodes[last][1] + nodes[nxt][1]) / 2
+                edge(last, nxt, kind, hw, busy_at(mx, mz, name))
+                last = nxt
+        prev = cur
+
+
+counts = {'lines': 0, 'implicit': 0, 'grid': 0, 'links': 0}
+sidewalk_lines = []
+for w in roads['ways']:
+    k = w['kind']
+    if w.get('tunnel') or w.get('indoor') or w.get('area'):
+        continue
+    if k not in WALK:
+        continue
+    pts = list(zip(w['pts'][::2], w['pts'][1::2]))
+    ys = w.get('ys') or [0.0] * len(pts)
+    fw = w.get('footway')
+    kind = 2 if k == 'steps' else 4 if fw == 'crossing' else 1 if fw == 'sidewalk' else 5 if k in ('pedestrian', 'living_street') else 0
+    hw = max(0.3, min(6.0, w['width'] / 2 - 0.5)) if k in ('pedestrian', 'living_street') else max(0.25, min(1.2, w['width'] / 2 - 0.3))
+    add_polyline(pts, ys, [('osm', n) for n in w['nodes']], kind, hw, w.get('name'))
+    if fw == 'sidewalk':
+        sidewalk_lines.append(LineString(pts))
+    counts['lines'] += 1
+swtree = STRtree(sidewalk_lines) if sidewalk_lines else None
+
+
+def near_mapped_sidewalk(x, z, r=4.0):
+    if swtree is None:
+        return False
+    p = Point(x, z)
+    for i in swtree.query(p.buffer(r)):
+        if sidewalk_lines[i].distance(p) < r:
+            return True
+    return False
+
+
+# implicit pavements beside carriageways
+for w in roads['ways']:
+    k = w['kind']
+    if k not in MOTOR or k in ('service', 'busway') or w.get('tunnel'):
+        continue
+    t = osm_tags.get(w['id'], {})
+    sw = t.get('sidewalk', t.get('sidewalk:both', ''))
+    left = t.get('sidewalk:left', '')
+    right = t.get('sidewalk:right', '')
+    sides = set()
+    if sw in ('both', 'yes'):
+        sides = {-1, 1}
+    elif sw == 'left':
+        sides = {-1}
+    elif sw == 'right':
+        sides = {1}
+    elif sw in ('separate', 'no', 'none'):
+        sides = set()
+    else:
+        sides = {-1, 1}
+    if left in ('yes', 'both'):
+        sides.add(-1)
+    if right in ('yes', 'both'):
+        sides.add(1)
+    if left in ('separate', 'no'):
+        sides.discard(-1)
+    if right in ('separate', 'no'):
+        sides.discard(1)
+    if not sides:
+        continue
+    pts = list(zip(w['pts'][::2], w['pts'][1::2]))
+    ys = w.get('ys') or [0.0] * len(pts)
+    off = w['width'] / 2 + 1.1
+    for side in sides:
+        # offset polyline (miter-free: average normals at vertices)
+        out = []
+        for i in range(len(pts)):
+            ax, az = pts[max(0, i - 1)]
+            bx, bz = pts[min(len(pts) - 1, i + 1)]
+            dx, dz = bx - ax, bz - az
+            L = math.hypot(dx, dz) or 1
+            nx, nz = -dz / L, dx / L  # right-hand normal (x east, z south); side -1 = OSM left
+            out.append((pts[i][0] + side * nx * off, pts[i][1] + side * nz * off))
+        # densify and cut where invalid
+        run_pts, run_ys = [], []
+        dens = []
+        for i in range(len(out) - 1):
+            (x0, z0), (x1, z1) = out[i], out[i + 1]
+            n = max(1, math.ceil(math.hypot(x1 - x0, z1 - z0) / 8))
+            for k2 in range(n):
+                tt = k2 / n
+                y = ys[i] + (ys[i + 1] - ys[i]) * tt if (ys[i] and ys[i + 1]) else 0.0
+                dens.append((x0 + (x1 - x0) * tt, z0 + (z1 - z0) * tt, y))
+        dens.append((out[-1][0], out[-1][1], ys[-1]))
+
+        def valid(x, z, y):
+            if not inside_core(x, z):
+                return False
+            if y == 0 and on_lake(x, z):
+                return False
+            if in_building(x, z, 0.4) or near_rail(x, z, 2.2):
+                return False
+            if near_mapped_sidewalk(x, z, 4.5):
+                return False
+            if near_carriage(x, z, 0.4):  # another carriageway's surface
+                return False
+            return True
+
+        seg = []
+        for item in dens + [None]:
+            ok = item is not None and valid(*item)
+            if ok:
+                seg.append(item)
+                continue
+            if len(seg) >= 2:
+                L = sum(math.hypot(seg[i + 1][0] - seg[i][0], seg[i + 1][1] - seg[i][1]) for i in range(len(seg) - 1))
+                if L > 6:
+                    add_polyline([(p[0], p[1]) for p in seg], [p[2] for p in seg], [None] * len(seg), 6, 0.5, w.get('name'))
+                    counts['implicit'] += 1
+            seg = []
+print(f'lines {counts["lines"]}, implicit pavements {counts["implicit"]}, nodes {len(nodes)}  ({time.time() - t0:.1f}s)')
+
+# pedestrian area polygons + open paved squares in busy places -> free-walk grids
+area_polys = []
+for w in roads['ways']:
+    if w.get('area') and not w.get('indoor') and not w.get('tunnel'):
+        pts = list(zip(w['pts'][::2], w['pts'][1::2]))
+        try:
+            pg = Polygon(pts)
+            if pg.is_valid and pg.area > 30:
+                area_polys.append((pg, w.get('name')))
+        except Exception:
+            pass
+GRID = 5.0
+walk_lines = [LineString([(nodes[a][0], nodes[a][1]), (nodes[b][0], nodes[b][1])]) for (a, b) in edges]
+wtree = STRtree(walk_lines)
+
+
+def near_walk(x, z, r):
+    p = Point(x, z)
+    for i in wtree.query(p.buffer(r)):
+        if walk_lines[i].distance(p) < r:
+            return True
+    return False
+
+
+bench_pts = []
+u = props['unit']
+for i in range(0, len(props['benches']), 3):
+    bench_pts.append((props['benches'][i] * u, props['benches'][i + 1] * u))
+for i in range(0, len(props['tables']), 4):
+    bench_pts.append((props['tables'][i] * u, props['tables'][i + 1] * u))
+btree2 = STRtree([Point(p) for p in bench_pts])
+grid_nodes = {}
+
+
+def grid_ok(x, z, in_area):
+    if not inside_core(x, z) or on_lake(x, z) or slope(x, z) > 0.14:
+        return False
+    if in_building(x, z, 1.0) or near_rail(x, z):
+        return False
+    if near_carriage(x, z, 1.6):
+        return False
+    if not in_area:
+        if in_grass(x, z):
+            return False
+        # open ground must be near walkable things (paths, benches, café tables)
+        if not near_walk(x, z, 14) and not len(btree2.query(Point(x, z).buffer(14))):
+            return False
+    return True
+
+
+def grid_over(poly, busy_min, in_area, name=None):
+    x0, z0, x1, z1 = poly.bounds
+    gx0, gz0 = math.floor(x0 / GRID), math.floor(z0 / GRID)
+    gx1, gz1 = math.ceil(x1 / GRID), math.ceil(z1 / GRID)
+    for gi in range(gx0, gx1 + 1):
+        for gj in range(gz0, gz1 + 1):
+            if (gi, gj) in grid_nodes:
+                continue
+            # jittered sample (deterministic) so grids don't look like grids
+            jx = ((gi * 7919 + gj * 104729) % 97) / 97 - 0.5
+            jz = ((gi * 15485863 + gj * 32452843) % 89) / 89 - 0.5
+            x, z = gi * GRID + jx * 2.0, gj * GRID + jz * 2.0
+            if not poly.contains(Point(x, z)):
+                continue
+            b = busy_at(x, z, name)
+            if b < busy_min or not grid_ok(x, z, in_area):
+                continue
+            grid_nodes[(gi, gj)] = (node(('g', gi, gj), x, z, 0.0), b)
+
+
+for pg, name in area_polys:
+    grid_over(pg, 0.0, True, name)
+for zx, zz, r, zb in ZONES:
+    if zb >= 0.5:
+        grid_over(Point(zx, zz).buffer(r), 0.45, False)
+# lakeside promenade strip (Ouchy -> Bellerive), 60 m from the lake
+grid_over(box(-1000, 760, 350, 1000), 0.45, False)
+for (gi, gj), (a, b) in grid_nodes.items():
+    for di, dj in ((1, 0), (0, 1), (1, 1), (1, -1)):
+        o = grid_nodes.get((gi + di, gj + dj))
+        if not o:
+            continue
+        ax, az = nodes[a][0], nodes[a][1]
+        bx, bz = nodes[o[0]][0], nodes[o[0]][1]
+        mx, mz = (ax + bx) / 2, (az + bz) / 2
+        if in_building(mx, mz, 0.5) or crosses_carriage((ax, az), (bx, bz)):
+            continue
+        edge(a, o[0], 3, 1.2, (b + o[1]) / 2)
+counts['grid'] = len(grid_nodes)
+print(f'grid nodes {len(grid_nodes)}  ({time.time() - t0:.1f}s)')
+
+# links: grid nodes and dead ends -> nearest other node within reach
+adj = [[] for _ in nodes]
+for (a, b) in edges:
+    adj[a].append(b)
+    adj[b].append(a)
+pts_arr = np.array([[n[0], n[1]] for n in nodes])
+from scipy.spatial import cKDTree
+kd = cKDTree(pts_arr)
+grid_set = {v[0] for v in grid_nodes.values()}
+
+
+def link(i, r):
+    x, z = nodes[i][0], nodes[i][1]
+    best = None
+    for j in kd.query_ball_point([x, z], r):
+        if j == i or j in adj[i]:
+            continue
+        if (i in grid_set) and (j in grid_set):
+            continue
+        if abs((nodes[i][2] or 0) - (nodes[j][2] or 0)) > 0.5 and (nodes[i][2] or nodes[j][2]):
+            continue
+        d = math.hypot(nodes[j][0] - x, nodes[j][1] - z)
+        if best is None or d < best[0]:
+            if crosses_carriage((x, z), (nodes[j][0], nodes[j][1])):
+                continue
+            best = (d, j)
+    if best:
+        j = best[1]
+        edge(i, j, 3 if i in grid_set else 0, 0.4, busy_at(x, z))
+        adj[i].append(j)
+        adj[j].append(i)
+        counts['links'] += 1
+
+
+for i in range(len(nodes)):
+    if i in grid_set:
+        link(i, 4.5)
+    elif len(adj[i]) == 1:
+        link(i, 6.0)
+
+# drop tiny disconnected components (< 40 m of walkway)
+parent = list(range(len(nodes)))
+
+
+def find(a):
+    while parent[a] != a:
+        parent[a] = parent[parent[a]]
+        a = parent[a]
+    return a
+
+
+for (a, b) in edges:
+    ra, rb = find(a), find(b)
+    if ra != rb:
+        parent[ra] = rb
+comp_len = {}
+for (a, b) in edges:
+    L = math.hypot(nodes[a][0] - nodes[b][0], nodes[a][1] - nodes[b][1])
+    r = find(a)
+    comp_len[r] = comp_len.get(r, 0) + L
+edges = {k: v for k, v in edges.items() if comp_len[find(k[0])] >= 40}
+
+# expected people per edge: lines per metre, grids per m2
+PER_M = lambda b: 0.006 + 0.11 * b ** 1.4
+PER_M2 = lambda b: 0.0006 + 0.03 * b ** 1.6
+edge_list = []
+for (a, b), (kind, hw, bz) in edges.items():
+    L = math.hypot(nodes[a][0] - nodes[b][0], nodes[a][1] - nodes[b][1])
+    if kind == 3:
+        ppl = PER_M2(bz) * GRID * GRID / 4 * (L / GRID if L < GRID * 1.6 else 1)
+    else:
+        ppl = PER_M(bz) * L * (0.6 if kind in (0, 6) else 1.0) * (1.4 if kind == 5 else 1)
+    edge_list.append((a, b, ppl, kind, hw))
+
+# compact the node list to the used nodes
+used = sorted({e[0] for e in edge_list} | {e[1] for e in edge_list})
+remap = {o: i for i, o in enumerate(used)}
+nodes2 = [nodes[i] for i in used]
+edge_list = [(remap[a], remap[b], p, k, hw) for (a, b, p, k, hw) in edge_list]
+print(f'graph: {len(nodes2)} nodes, {len(edge_list)} edges, expected walkers total {sum(e[2] for e in edge_list):.0f}  ({time.time() - t0:.1f}s)')
+
+# ------------------------------------------------------------------ anchors
+anchors = []  # x, z, y, heading, type, occ, busy
+
+
+def add_anchor(x, z, h, typ, occ, y=0.0):
+    if not inside_core(x, z):
+        return
+    anchors.append((x, z, y, h % (2 * math.pi), typ, max(0.0, min(1.0, occ)), busy_at(x, z)))
+
+
+B = props['benches']
+for i in range(0, len(B), 3):
+    bx, bz, h = B[i] * u, B[i + 1] * u, math.radians(B[i + 2])
+    b = busy_at(bx, bz)
+    for sx in (-0.5, 0.5):
+        # local (sx, 0, +0.0) -> world: x' = x cos h - z sin h, z' = x sin h + z cos h
+        add_anchor(bx + sx * math.cos(h), bz + sx * math.sin(h), h, 0, 0.12 + 0.55 * b)
+T = props['tables']
+for i in range(0, len(T), 4):
+    tx, tz, h, umb = T[i] * u, T[i + 1] * u, math.radians(T[i + 2]), T[i + 3]
+    b = busy_at(tx, tz)
+    chairs = [(0.56, 0.02, -1, 0), (-0.56, -0.02, 1, 0)] + ([(0.03, 0.56, 0, -1)] if not umb else [])
+    for k, (lx, lz, dx, dz) in enumerate(chairs):
+        wx = tx + lx * math.cos(h) - lz * math.sin(h)
+        wz = tz + lx * math.sin(h) + lz * math.cos(h)
+        ddx = dx * math.cos(h) - dz * math.sin(h)
+        ddz = dx * math.sin(h) + dz * math.cos(h)
+        add_anchor(wx, wz, math.atan2(ddx, -ddz), 1 if k < 2 else 4, 0.3 + 0.45 * b)
+nstop = 0
+for s in stops:
+    sx, sz = s[0], s[1]
+    best = None
+    for i in ctree.query(Point(sx, sz).buffer(25)):
+        ls, hw = carriage[i]
+        d = ls.distance(Point(sx, sz))
+        if best is None or d < best[0]:
+            best = (d, i)
+    if best is None:
+        continue
+    ls, hw = carriage[best[1]]
+    pr = ls.interpolate(ls.project(Point(sx, sz)))
+    vx, vz = sx - pr.x, sz - pr.y
+    L = math.hypot(vx, vz)
+    if L < 0.5:  # stop on the centre line: pick the side away from buildings
+        p2 = ls.interpolate(min(ls.length, ls.project(pr) + 1))
+        tx, tz = p2.x - pr.x, p2.y - pr.y
+        tl = math.hypot(tx, tz) or 1
+        vx, vz, L = -tz / tl, tx / tl, 1
+    vx, vz = vx / L, vz / L
+    off = max(L, hw + 1.6)
+    # along the road
+    ax, az = -vz, vx
+    h = math.atan2(-vx, vz)  # face the road
+    nstop += 1
+    for k in range(4):
+        along = (k - 1.5) * 1.6 + ((k * 37) % 7) / 7 - 0.5
+        back = off + 0.3 + ((k * 53) % 5) / 5
+        x, z = pr.x + vx * back + ax * along, pr.y + vz * back + az * along
+        if in_building(x, z, 0.3) or on_lake(x, z):
+            continue
+        add_anchor(x, z, h + (((k * 29) % 9) / 9 - 0.5) * 1.2, 2, [0.75, 0.6, 0.45, 0.3][k] * (0.6 + 0.5 * busy_at(x, z)))
+# standing groups on busy squares: every ~4th grid node in busy places gets a slot pair
+ng = 0
+for (gi, gj), (a, b) in grid_nodes.items():
+    if b < 0.45 or (gi * 31 + gj * 17) % 5:
+        continue
+    x, z = nodes[a][0], nodes[a][1]
+    h = ((gi * 977 + gj * 131) % 628) / 100
+    for k in range(2):
+        hh = h + k * math.pi
+        add_anchor(x + math.sin(hh) * 0.45, z - math.cos(hh) * 0.45, hh + math.pi, 3, 0.28 * b)
+        ng += 1
+print(f'anchors {len(anchors)} (bus stops {nstop}, group slots {ng})  ({time.time() - t0:.1f}s)')
+
+# ------------------------------------------------------------------ write
+OUT.mkdir(parents=True, exist_ok=True)
+REPORT.mkdir(parents=True, exist_ok=True)
+buf = bytearray()
+buf += struct.pack('<4sIIIIf', b'PPL1', 1, len(nodes2), len(edge_list), len(anchors), UNIT)
+q = lambda v: int(round(v / UNIT))
+dy = lambda y: 0 if not y else max(1, min(65535, int(round((y - 300) * 100))))
+for x, z, y in nodes2:
+    buf += struct.pack('<hhH', q(x), q(z), dy(y))
+for a, b, p, k, hw in edge_list:
+    buf += struct.pack('<IIHBB', a, b, min(65535, int(round(p * 1000))), k, min(255, int(round(hw * 10))))
+for x, z, y, h, typ, occ, b in anchors:
+    buf += struct.pack('<hhHBBBB', q(x), q(z), dy(y), int(h / (2 * math.pi) * 256) % 256, typ, int(occ * 255), int(b * 255))
+raw = bytes(buf)
+gz = gzip.compress(raw, 9, mtime=0)
+(OUT / 'people.bin.gz').write_bytes(gz)
+src = {
+    'layer': 'people',
+    'assets': [
+        {'what': 'people meshes, rig, clips, clothing', 'source': 'own work: parametric bodies and hand-authored clips (src/world/people/)', 'licence': 'project licence (our own work)'},
+        {'what': 'walk network, squares, crossings, steps', 'source': 'OpenStreetMap contributors via public/data/roads/roads.json', 'licence': 'ODbL'},
+        {'what': 'benches, café tables', 'source': 'public/data/props/props.json (OSM + own placement)', 'licence': 'ODbL / own work'},
+        {'what': 'bus stops', 'source': 'public/data/roads/busstops.json (OSM)', 'licence': 'ODbL'},
+    ],
+    'notes': 'No third-party meshes, textures or motion capture are used.',
+}
+(OUT / 'source.json').write_text(json.dumps(src, indent=1, ensure_ascii=False) + '\n')
+kinds = {}
+for e in edge_list:
+    kinds[e[3]] = kinds.get(e[3], 0) + 1
+types = {}
+for a in anchors:
+    types[a[4]] = types.get(a[4], 0) + 1
+rep = {'nodes': len(nodes2), 'edges': len(edge_list), 'anchors': len(anchors), 'edgeKinds': kinds, 'anchorTypes': types,
+       'expectedWalkers': round(sum(e[2] for e in edge_list)), 'bytesRaw': len(raw), 'bytesGz': len(gz), 'counts': counts,
+       'seconds': round(time.time() - t0, 1)}
+(REPORT / 'pipeline.json').write_text(json.dumps(rep, indent=1) + '\n')
+print(json.dumps(rep))

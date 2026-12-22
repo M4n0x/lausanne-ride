@@ -1,0 +1,329 @@
+{
+ "ready": true,
+ "loadMs": 1304,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "grass": 43,
+   "signs": 44,
+   "landmarks": 45,
+   "boats": 55,
+   "horizon": 82,
+   "metro": 141,
+   "rail": 142,
+   "trees": 185,
+   "heroes": 227,
+   "buildings": 374,
+   "sky": 475,
+   "water": 523,
+   "terrain": 625,
+   "clouds": 689,
+   "roads": 837
+  },
+  "colliders": {
+   "trees": 43,
+   "roads": 52,
+   "heroes": 54,
+   "buildings": 140,
+   "metro": 141,
+   "rail": 142
+  },
+  "ready": 944,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 3901,
+ "loaded": {
+  "requests": 133,
+  "bytes": 38647048,
+  "failed": 0
+ },
+ "render": {
+  "calls": 91,
+  "triangles": 3777024,
+  "geometries": 495,
+  "textures": 222
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/final/s-Migros-7-16.png",
+   "calls": 63,
+   "triangles": 3265803,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-Coop-5-16.png",
+   "calls": 104,
+   "triangles": 4443215,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-CoopPronto-14.png",
+   "calls": 96,
+   "triangles": 3858043,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-Denner-14.png",
+   "calls": 105,
+   "triangles": 5239495,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-Manor-25.png",
+   "calls": 116,
+   "triangles": 3885052,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-Globus-30.png",
+   "calls": 213,
+   "triangles": 5058150,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-Amavita-9.png",
+   "calls": 136,
+   "triangles": 4801769,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-BanqueCantonale-12.png",
+   "calls": 128,
+   "triangles": 5445629,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-UBS-12.png",
+   "calls": 90,
+   "triangles": 3436307,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-Poste-10.png",
+   "calls": 119,
+   "triangles": 3699382,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-kkiosk-8.png",
+   "calls": 92,
+   "triangles": 3456764,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-PathéFlon-24.png",
+   "calls": 81,
+   "triangles": 3244961,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-BeauRivage-40.png",
+   "calls": 128,
+   "triangles": 3600540,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-ChâteaudOuchy-30.png",
+   "calls": 145,
+   "triangles": 3947142,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-Angleterre-18.png",
+   "calls": 93,
+   "triangles": 3541848,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-RoyalSavoy-45.png",
+   "calls": 113,
+   "triangles": 4716001,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/s-LausannePalace-20.png",
+   "calls": 105,
+   "triangles": 3617462,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/bourg.png",
+   "calls": 120,
+   "triangles": 4695468,
+   "state": "ride",
+   "player": {
+    "x": 19.9,
+    "y": 496.3,
+    "z": -653,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/stfrancois.png",
+   "calls": 135,
+   "triangles": 4649394,
+   "state": "ride",
+   "player": {
+    "x": -16.7,
+    "y": 483.8,
+    "z": -730.2,
+    "speed": 2.68
+   }
+  },
+  {
+   "file": "reports/signs/final/centrale.png",
+   "calls": 97,
+   "triangles": 3895963,
+   "state": "ride",
+   "player": {
+    "x": -100,
+    "y": 481.3,
+    "z": -728,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/navigation.png",
+   "calls": 115,
+   "triangles": 3946276,
+   "state": "ride",
+   "player": {
+    "x": -560,
+    "y": 374.8,
+    "z": 840,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/final/gare.png",
+   "calls": 100,
+   "triangles": 4454263,
+   "state": "ride",
+   "player": {
+    "x": -299.1,
+    "y": 448.6,
+    "z": -344.9,
+    "speed": 0.37
+   }
+  },
+  {
+   "file": "reports/signs/final/flon.png",
+   "calls": 91,
+   "triangles": 3777024,
+   "state": "ride",
+   "player": {
+    "x": -420,
+    "y": 479.4,
+    "z": -760,
+    "speed": 0
+   }
+  }
+ ]
+}

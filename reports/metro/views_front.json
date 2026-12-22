@@ -1,0 +1,50 @@
+[
+{
+"name": "m2_front",
+"cam": [
+0,
+1000,
+0,
+0,
+0,
+-1
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100));\nconst f=m.findTime('m2',-425,60,{span:2400,k:0}); if(!f) return 'none'; m.setClock(f.t);\nconst I=m.internals; const ln=I.trains.lines.find(l=>l.L.id==='m2'); await new Promise(r=>setTimeout(r,200));\nconst u=I.trains.units.filter(u=>u.line==='m2').sort((a,b)=>Math.hypot(a.x-(-425),a.z-(60))-Math.hypot(b.x-(-425),b.z-(60)))[0];\nconst h=u.heading, fx=Math.sin(h), fz=-Math.cos(h), rx=-fz, rz=fx;\nconst cx=u.x+rx*(0.3)+fx*(30), cz=u.z+rz*(0.3)+fz*(30); const g=__game.ctx.heightfield.getHeight(cx,cz);\n__game.setCamera(cx, Math.max(g+1.7,u.y+1.0), cz, u.x+fx*4, u.y+2.0, u.z+fz*4); await new Promise(r=>setTimeout(r,400)); return [f,u];})()"
+},
+{
+"name": "m1_front",
+"cam": [
+0,
+1000,
+0,
+0,
+0,
+-1
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100));\nconst f=m.findTime('m1',-1180,-862,{span:2400,k:0}); if(!f) return 'none'; m.setClock(f.t);\nconst I=m.internals; const ln=I.trains.lines.find(l=>l.L.id==='m1'); await new Promise(r=>setTimeout(r,200));\nconst u=I.trains.units.filter(u=>u.line==='m1').sort((a,b)=>Math.hypot(a.x-(-1180),a.z-(-862))-Math.hypot(b.x-(-1180),b.z-(-862)))[0];\nconst h=u.heading, fx=Math.sin(h), fz=-Math.cos(h), rx=-fz, rz=fx;\nconst cx=u.x+rx*(-1.5)+fx*(28), cz=u.z+rz*(-1.5)+fz*(28); const g=__game.ctx.heightfield.getHeight(cx,cz);\n__game.setCamera(cx, Math.max(g+1.7,u.y+-100), cz, u.x+fx*4, u.y+2.0, u.z+fz*4); await new Promise(r=>setTimeout(r,400)); return [f,u];})()"
+},
+{
+"name": "tram_front",
+"cam": [
+0,
+1000,
+0,
+0,
+0,
+-1
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100));\nconst f=m.findTime('t5',-560,-905,{span:2400,k:0}); if(!f) return 'none'; m.setClock(f.t);\nconst I=m.internals; const ln=I.trains.lines.find(l=>l.L.id==='t5'); await new Promise(r=>setTimeout(r,200));\nconst u=I.trains.units.filter(u=>u.line==='t5').sort((a,b)=>Math.hypot(a.x-(-560),a.z-(-905))-Math.hypot(b.x-(-560),b.z-(-905)))[0];\nconst h=u.heading, fx=Math.sin(h), fz=-Math.cos(h), rx=-fz, rz=fx;\nconst cx=u.x+rx*(-1.5)+fx*(24), cz=u.z+rz*(-1.5)+fz*(24); const g=__game.ctx.heightfield.getHeight(cx,cz);\n__game.setCamera(cx, Math.max(g+1.7,u.y+-100), cz, u.x+fx*4, u.y+2.0, u.z+fz*4); await new Promise(r=>setTimeout(r,400)); return [f,u];})()"
+},
+{
+"name": "tram_close",
+"cam": [
+0,
+1000,
+0,
+0,
+0,
+-1
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<200&&!m.ready;i++) await new Promise(r=>setTimeout(r,100));\nconst f=m.findTime('t5',-560,-905,{span:2400,k:0}); if(!f) return 'none'; m.setClock(f.t);\nconst I=m.internals; const ln=I.trains.lines.find(l=>l.L.id==='t5'); await new Promise(r=>setTimeout(r,200));\nconst u=I.trains.units.filter(u=>u.line==='t5').sort((a,b)=>Math.hypot(a.x-(-560),a.z-(-905))-Math.hypot(b.x-(-560),b.z-(-905)))[0];\nconst h=u.heading, fx=Math.sin(h), fz=-Math.cos(h), rx=-fz, rz=fx;\nconst cx=u.x+rx*(-6)+fx*(8), cz=u.z+rz*(-6)+fz*(8); const g=__game.ctx.heightfield.getHeight(cx,cz);\n__game.setCamera(cx, Math.max(g+1.7,u.y+-100), cz, u.x+fx*4, u.y+2.0, u.z+fz*4); await new Promise(r=>setTimeout(r,400)); return [f,u];})()"
+}
+]

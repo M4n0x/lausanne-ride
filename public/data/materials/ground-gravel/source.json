@@ -1,0 +1,19 @@
+{
+ "name": "ground-gravel",
+ "source": "Poly Haven: stadium_limestone_gravel_floor",
+ "url": "https://polyhaven.com/a/stadium_limestone_gravel_floor",
+ "license": "CC0-1.0",
+ "author": "Poly Haven",
+ "sizeM": 2.0,
+ "meanAlbedoLinear": [
+  0.4673,
+  0.3769,
+  0.2665
+ ],
+ "note": "Ground detail layer (src/world/terrain/ground-shader.js); built by reports/ground/pipeline/build_materials.py",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ]
+}

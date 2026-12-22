@@ -8,6 +8,8 @@
 //   ?robot=<seed>           autopilot rides the bike (src/robot/autopilot.js)
 //   ?q=low|high             quality preset (shadows etc.)
 //   ?debug                  stats overlay + extra logging
+//   ?nopost                 no post-processing (src/render/post.js): canvas MSAA, tone mapping in the materials
+//   ?post=low|medium|high   post preset (default: from the quality preset);  ?postprof  GPU timing in ctx.post.stats
 import * as THREE from 'three';
 import { CONFIG } from './core/config.js';
 import * as geo from './core/geo.js';
@@ -17,6 +19,8 @@ import { events } from './core/events.js';
 import { CollisionWorld } from './physics/collision.js';
 import { LAYERS, COLLIDERS } from './world/layers.js';
 import { startBootPreload } from './core/preload.js';
+import { createPost } from './render/post.js';
+import { presetFor } from './render/settings.js';
 
 const T0 = performance.now();
 const params = new URLSearchParams(location.search);
@@ -60,7 +64,8 @@ try {
   // reversedDepthBuffer: with float depth (Apple GPUs, most desktop GPUs via ANGLE) this keeps the
   // 0.25 m near plane and the 60 km horizon (Alps across the lake) free of z-fighting. Ignored if
   // EXT_clip_control is missing.
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', reversedDepthBuffer: !params.has('noreverse') });
+  // With post-processing the scene is anti-aliased by MSAA on the HDR target, so the canvas needs none.
+  renderer = new THREE.WebGLRenderer({ antialias: params.has('nopost'), powerPreference: 'high-performance', reversedDepthBuffer: !params.has('noreverse') });
 } catch (err) {
   game.errors.push(`webgl: ${err.message}`);
   const box = document.createElement('div');
@@ -73,6 +78,15 @@ try {
 }
 renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
+// Post-processing (HDR + MSAA → GTAO → bloom → tone mapping → grade). Created before the layers load so they
+// can read ctx.post.hdr. Its targets follow the drawing buffer, so dynamic resolution scales them too.
+const post = createPost(renderer, {
+  enabled: !params.has('nopost'),
+  preset: presetFor(quality, params.get('post')),
+  profile: params.has('postprof'),
+  sun: () => ctx.sun,
+});
+game.post = post;
 const dynres = createDynamicResolution(renderer, quality);
 game.dynres = dynres;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -91,6 +105,7 @@ scene.add(camera);
 const ctx = {
   THREE, renderer, scene, camera,
   config: CONFIG, geo, assets, events,
+  post,           // src/render/post.js: { enabled, hdr, depthTexture, preset, ... }
   heightfield: null, collision: null,
   params: opts, quality,
   focus: new THREE.Vector3(0, 450, 0), // point of interest for LOD / streaming / shadows
@@ -181,7 +196,7 @@ function warmUp() {
     do {
       warmAgain = false;
       uploadTextures();
-      try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first render instead */ }
+      try { await post.withSceneTarget(() => renderer.compileAsync(scene, camera)); } catch { /* compiled on first render instead */ }
     } while (warmAgain);
   })().finally(() => { warming = null; });
 }
@@ -354,7 +369,10 @@ function frame(timestamp) {
   game.frames = (game.frames || 0) + 1;
 }
 
-events.on?.('quality', () => dynres.apply()); // the HUD menu sets quality.pixelRatio (and the renderer's) directly
+events.on?.('quality', () => { // the HUD menu sets quality.pixelRatio (and the renderer's) directly
+  dynres.apply();
+  post.setPreset(presetFor(quality, params.get('post')));
+});
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -373,7 +391,7 @@ window.addEventListener('keydown', (e) => {
   const tW = performance.now();
   await warming;
   uploadTextures();
-  try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first render instead */ }
+  try { await post.withSceneTarget(() => renderer.compileAsync(scene, camera)); } catch { /* compiled on first render instead */ }
   game.timings.warmup = Math.round(performance.now() - tW);
 }
 
@@ -406,7 +424,7 @@ Object.assign(game, {
     ctx.setState('ride');
   },
   skipIntro() { if (ctx.state === 'flyover') { flyover?.skip?.(); startRide(); } },
-  renderOnce() { renderer.render(scene, camera); },
+  renderOnce() { post.render(scene, camera); },
 });
 if (opts.debug) console.info('[main] ready', JSON.stringify(game.timings), ctx.collision.stats());
 
@@ -440,12 +458,12 @@ function createDynamicResolution(renderer, quality) {
     render(scene, camera, dt) {
       if (!api.enabled) {
         if (quality.renderScale !== 1) api.set(1);
-        renderer.render(scene, camera);
+        post.render(scene, camera);
         return;
       }
       let q = null;
       if (ext && queries.length < 4) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
-      renderer.render(scene, camera);
+      post.render(scene, camera);
       if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); queries.push(q); }
       let sample = null;
       if (ext) {

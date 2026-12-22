@@ -1,0 +1,144 @@
+{
+ "ready": true,
+ "loadMs": 1724,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 18,
+  "layers": {
+   "sky": 16,
+   "boats": 16,
+   "traffic": 16,
+   "grass": 16,
+   "docks": 43,
+   "landmarks": 50,
+   "horizon": 74,
+   "heroes": 228,
+   "audio": 228,
+   "trees": 268,
+   "props": 422,
+   "water": 663,
+   "buildings": 683,
+   "terrain": 845,
+   "clouds": 1101,
+   "roads": 1235
+  },
+  "colliders": {
+   "trees": 33,
+   "docks": 43,
+   "roads": 49,
+   "traffic": 50,
+   "heroes": 53,
+   "props": 119,
+   "buildings": 214
+  },
+  "ready": 1391,
+  "warmup": 58
+ },
+ "errors": [],
+ "frames": 260,
+ "loaded": {
+  "requests": 124,
+  "bytes": 27358194,
+  "failed": 0
+ },
+ "render": {
+  "calls": 75,
+  "triangles": 1328635,
+  "geometries": 76,
+  "textures": 203
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "teleport: page.evaluate: TypeError: window.__game.teleport is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:1:22)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)",
+  "setCamera: page.evaluate: TypeError: window.__game.setCamera is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:1:22)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)"
+ ],
+ "shots": [
+  {
+   "file": "reports/facades/w5/palud.png",
+   "calls": 78,
+   "triangles": 2772437,
+   "state": "ride",
+   "player": {
+    "x": -56,
+    "y": 490.1,
+    "z": -838,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/w5/flon.png",
+   "calls": 110,
+   "triangles": 3109062,
+   "state": "ride",
+   "player": {
+    "x": -507,
+    "y": 479.4,
+    "z": -806,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/w5/bourg.png",
+   "calls": 92,
+   "triangles": 3036202,
+   "state": "ride",
+   "player": {
+    "x": -20,
+    "y": 494.6,
+    "z": -640,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/w5/gare.png",
+   "calls": 1,
+   "triangles": 12,
+   "state": "loading",
+   "player": null
+  },
+  {
+   "file": "reports/facades/w5/av-ouchy.png",
+   "calls": 75,
+   "triangles": 1328635,
+   "state": "ride",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/w5/roofs-low.png",
+   "calls": 65,
+   "triangles": 1783316,
+   "state": "debug",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/facades/w5/cathedral.png",
+   "calls": 1,
+   "triangles": 12,
+   "state": "loading",
+   "player": null
+  },
+  {
+   "file": "reports/facades/w5/aerial.png",
+   "calls": 75,
+   "triangles": 1328635,
+   "state": "ride",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  }
+ ]
+}

@@ -40,7 +40,8 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
 8. Facades: edge-connected coplanar triangles (merged across T-junctions) form one facade; each vertex
    stores `u` = metres along its facade (window shader coordinate). Windows only on facades
    ≥ 14 m² and ≥ 3.5 m tall; info byte = `kind << 6 | seed` (0 roof, 1 wall+windows, 2 plain, 3 stone).
-   **Facade attributes** (second vertex stream `ext`, u16 v + u16 flags; shader in `src/world/buildings/facade.js`):
+   **Facade attributes** (second vertex stream `ext`, 4 × u16 = v, flags, facade height, extra; header
+   `version 2, extStride 8`; shader in `src/world/buildings/facade.js`):
    - windowed facades get `N = floor(length / module)` bays (module 2.6–3.0 m per building) and `u` is stored in
      *bay units* (0 … N), so windows are centred in whole bays and never cut at a corner; shorter facades become
      plain walls. `flags & 1023` = bay width (cm).
@@ -63,6 +64,34 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
      terrain) lying outside the footprint are dropped (the floating ribbon on the cathedral terrace).
    - `DROP_ROOF_WAYS`: swisstopo roofs (+ canopy posts) under the OSM `building=roof` ways over the Escaliers du
      Marché are dropped (the heroes layer models that roof). They had no collider rings.
+
+   - `1<<14` balconies, `1<<15` stone (molasse / châteaux / Belle Époque ashlar instead of plaster).
+     `ext.z` = era << 13 | facade height × 20 (5 cm; cornice / eave AO). `ext.w`: roofs = height above the
+     DTM × 2 (orthophoto lean correction) + roof material << 12 (1 = copper spire, `COPPER_SPIRES`);
+     balcony facades = code (bits 0–1 pattern+1, bit 2 parity, bits 3–10 bay count, 11–14 top floor, bit 15:
+     first and top balcony floor only).
+   - **Construction era** (Wave 6): federal building register (GWR / RegBL, BFS open-data extract
+     `https://public.madd.bfs.admin.ch/vd.zip` → `data-raw/gwr/gebaeude_batiment_edificio.csv`, existing
+     buildings only, GBAUJ or the GBAUP period), joined by point-in-footprint. swissBUILDINGS3D merges row
+     houses into blocks, so each facade takes the era and plaster colour of its nearest GWR entry (one per
+     house). Eras: 0 unknown, 1 old town (< 1850; inside `OLD_TOWN` — Cité, Palud, Escaliers, Bourg,
+     Saint-François — anything before 1919 except large Belle Époque blocks), 2 Belle Époque (1850–1918;
+     public / commercial blocks > 350 m² in ashlar, `BELLE_STONE`), 3 interwar, 4 post-war (1946–75),
+     5 modern, 6 small structures (< 70 m², < 6.5 m: kiosks, pavilions, sheds → timber boards), 7 garages
+     (GKLAS 1242). Each era has its plaster palette (`ERA_PALETTE`, sampled from reports/realism/ref), floor
+     pitch / ground floor / bay module (`facade_dims`, mirrored by the shader's `bDims` and
+     `facadeDims()`), and balcony rule (`BALC_ERA`: wrought-iron balconies in the old town and on Belle
+     Époque 1st / top floors, cantilevered slabs from the interwar years on). The shader does the rest:
+     molasse surrounds, shutters, irregular rhythm and per-house colours in the old town; pediments,
+     dentils, strong cornice, arched shopfronts in the Belle Époque; bands (interwar); concrete frame,
+     ribbon windows, roller shutters (post-war); panels and large glazing (modern).
+   - Details (Wave 5, `facade_details`): balconies on ~35 % of residential street facades
+     (`BALC_KINDS`, style `plain`, not molasse / châteaux; every bay / every other bay / central pair) and awnings
+     over shopfront bays → `details.bin.gz` (`CMD1`, u32 n, 24 B per instance: f32 x, y, z, yaw, width, u8 type
+     (0 balcony, 1 awning, 2 wrought-iron balcony), u8 variant, u16 pad). Rendered as three InstancedMeshes within
+     260 m of the camera on the near-only shadow layer (`src/world/buildings/details.js`).
+   - PBR sets (`materials.py`, ambientCG CC0, 1K webp): `public/data/materials/facade-plaster`, `facade-molasse`,
+     `roof-tiles`, loaded after `ready`. Roofs take the SWISSIMAGE orthophoto from the terrain's imagery service.
 
    Render-only rebuild while keeping the collider files byte-identical (e.g. the terrain moved meanwhile):
    back up `public/data/buildings/`, run build.py + encode.mjs, then

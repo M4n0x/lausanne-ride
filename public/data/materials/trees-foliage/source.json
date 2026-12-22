@@ -1,0 +1,10 @@
+{
+ "name": "trees-foliage",
+ "source": "composed by pipeline/trees/textures.py from ambientCG LeafSet001/004/010/014/019 and Poly Haven bark_platanus, bark_brown_02, pine_bark (all CC0); birch bark is ours",
+ "url": "https://ambientcg.com https://polyhaven.com",
+ "license": "CC0-1.0",
+ "author": "ambientCG, Poly Haven, \u00c7a monte",
+ "maps": [
+  "albedo"
+ ]
+}

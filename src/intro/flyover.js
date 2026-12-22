@@ -1,13 +1,14 @@
 // Opening aerial flyover of Lausanne that ends by landing the player on the bike. Owner: flyover agent.
 // Contract (ARCHITECTURE §5.6):
-//   createFlyover(ctx, { landing: {x, z, heading} }) ->
+//   (async) createFlyover(ctx, { landing: {x, z, heading} }) ->
 //     { update(dt) -> true when finished, skip(), dispose(), focus: THREE.Vector3, seek(t), duration }
 //
 // Lake south of Ouchy → château d'Ouchy & harbour → Avenue d'Ouchy → Gare → Flon / Grand-Pont →
 // orbit of the cathedral spire → swoop down behind the bike onto the chase-camera pose.
 // The path itself (spline, timing, clearance) lives in ./path.js (pure, unit-tested in Node).
 // Skip: Space / Enter / Escape / click → 1 s ease to the landing pose. Listeners are removed when done.
-import { buildFlyoverPath } from './path.js';
+import { buildFlyoverPath, crownsFromColliders, crownsFromTrees } from './path.js';
+import { parseTrees, TREES_FILE } from '../world/trees/format.js';
 
 const SKIP_TIME = 1.0;
 const FOCUS_LEAD = 3.0; // s: LOD/imagery focus runs ahead of the camera
@@ -39,12 +40,26 @@ function rigPose(ctx) {
   }
 }
 
-export function createFlyover(ctx, { landing } = {}) {
+/** Tree crowns for the planner: from the tree colliders if they carry crown data, else from trees.bin. */
+async function loadCrowns(ctx) {
+  const fromColliders = crownsFromColliders(ctx.collision);
+  if (fromColliders) return fromColliders;
+  try {
+    const buf = await ctx.assets?.loadBinary?.(TREES_FILE);
+    return buf ? crownsFromTrees(parseTrees(buf), ctx.heightfield) : [];
+  } catch (err) {
+    console.warn('[flyover] no tree data, crowns ignored', err);
+    return [];
+  }
+}
+
+export async function createFlyover(ctx, { landing } = {}) {
   const { THREE, camera, events, heightfield } = ctx;
   const land = landing || ctx.spawn || ctx.config?.fallbackSpawn || { x: -50, z: -1085, heading: Math.PI };
   const st = ctx.player?.renderState || ctx.player?.state;
+  const crowns = await loadCrowns(ctx);
   const path = buildFlyoverPath({
-    heightfield, collision: ctx.collision, places: ctx.config?.places,
+    heightfield, collision: ctx.collision, crowns, places: ctx.config?.places,
     landing: { ...land, y: Number.isFinite(st?.y) ? st.y : undefined },
     finalPose: rigPose(ctx),
   });

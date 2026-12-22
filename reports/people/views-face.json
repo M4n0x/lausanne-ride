@@ -1,0 +1,5 @@
+[
+ {"name":"face1","eval":"(()=>{const g=__game.ctx.heightfield.getHeight(-563.25,840);__game.setCamera(-563.25,g+1.62,838.7,-563.25,g+1.5,840);const c=__game.ctx.camera;c.fov=40;c.updateProjectionMatrix();})()","wait":1200},
+ {"name":"face2","eval":"(()=>{const g=__game.ctx.heightfield.getHeight(-559.35,840);__game.setCamera(-559.35,g+1.5,838.3,-559.35,g+1.2,840);const c=__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()","wait":800},
+ {"name":"body5m","eval":"(()=>{const g=__game.ctx.heightfield.getHeight(-561.5,840);__game.setCamera(-561.5,g+1.6,835,-561.5,g+1.0,841);const c=__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()","wait":800}
+]

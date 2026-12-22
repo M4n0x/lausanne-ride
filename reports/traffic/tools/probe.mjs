@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const url = process.argv[2];
+const b = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist','--enable-gpu','--use-angle=metal'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const logs = []; p.on('console', m => logs.push(m.type()+': '+m.text().slice(0,300)));
+await p.goto(url); await p.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
+await p.waitForTimeout(Number(process.argv[3] || 5000));
+const r = await p.evaluate(process.argv[4] || `(() => { const L = __game.ctx.layers.traffic; return { st: L.state, cars: L.sim?.cars.length, stats: L.sim?.stats, state: __game.state }; })()`);
+console.log(JSON.stringify(r, null, 1)); console.log(logs.filter(l=>/traffic|error/i.test(l)).slice(0,10).join('\n'));
+await b.close();

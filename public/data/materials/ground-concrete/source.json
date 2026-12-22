@@ -1,0 +1,19 @@
+{
+ "name": "ground-concrete",
+ "source": "Poly Haven: granular_concrete",
+ "url": "https://polyhaven.com/a/granular_concrete",
+ "license": "CC0-1.0",
+ "author": "Poly Haven",
+ "sizeM": 2.4,
+ "meanAlbedoLinear": [
+  0.1562,
+  0.1359,
+  0.1024
+ ],
+ "note": "Ground detail layer (src/world/terrain/ground-shader.js); built by reports/ground/pipeline/build_materials.py",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ]
+}

@@ -235,7 +235,7 @@ export function createCameraRig(ctx) {
   function firstStep(dt, state, snap) {
     const model = ctx.player?.model;
     const h = fin(state.heading);
-    if (model?.getEye) model.getEye(tmp);
+    if (model?.getEye) { model.getEye(tmp); tmp.x += Math.sin(h) * 0.17; tmp.z -= Math.cos(h) * 0.17; tmp.y += 0.1; } // head up and out over the bar so the front tyre clears the lamp
     else tmp.set(state.x - Math.sin(h) * 0.08, fin(state.y) + 1.62, state.z + Math.cos(h) * 0.08);
     if (!Number.isFinite(tmp.x + tmp.y + tmp.z)) tmp.set(state.x, fin(state.y) + 1.6, state.z);
     if (snap || !fp.ok) { fp.pos.copy(tmp); fp.ok = true; }
@@ -243,9 +243,9 @@ export function createCameraRig(ctx) {
     FP.pos.copy(fp.pos);
     const rollT = -fin(state.lean) * 0.55;
     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
-    eul.set(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 - 0.27, -h - clamp(fin(state.steer), -1, 1) * 0.12, fp.roll, 'YXZ');
+    eul.set(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 - 0.6, -h - clamp(fin(state.steer), -1, 1) * 0.12, fp.roll, 'YXZ');
     FP.quat.setFromEuler(eul);
-    FP.fov = baseFov + 12;
+    FP.fov = baseFov + 30; // wide enough to see the bar, hands and the front wheel below it
     return FP;
   }
 

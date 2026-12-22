@@ -16,6 +16,8 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0
 page.on('pageerror', (e) => errs.push(String(e).slice(0, 300)));
 await page.goto(`http://127.0.0.1:${port}/?skipIntro&nohud${extra}`);
 await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 180000, polling: 250 });
+// wait for the lazily loaded ground PBR sets (unless disabled)
+if (!/nopbr|noground/.test(extra)) await page.waitForFunction(() => !!window.__game.ctx.layers.terrain?.groundPbr, null, { timeout: 30000, polling: 250 }).catch(() => errs.push('groundPbr not loaded'));
 const res = [];
 for (const v of views) {
   if (v.cam) await page.evaluate((c) => window.__game.setCamera(...c), v.cam);

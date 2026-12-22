@@ -31,15 +31,32 @@ pushes the bike up.
 
 ## What's in it
 
-- **Terrain:** swissALTI3D at 2 m, draped with SWISSIMAGE aerial photos, with procedural ground
-  detail at street level.
-- **City:** about 2,900 buildings, including the cathedral: swissBUILDINGS3D LOD2 plus OpenStreetMap. Streets, squares,
-  stairs and 52 bridges come from OpenStreetMap and Overture, the Grand-Pont with its arches.
-- **Setting:** Lake Geneva, with the Chablais Alps and the Dents du Midi across the water, and the
-  Jura behind the city.
-- **Street life:** trees, lamps, benches, fountains, 21 generic bike-share docks to check in at, and
-  18 landmarks to discover.
-- **Sound:** procedural, with no audio files.
+The goal is a city you could mistake for the real one on a clear early-summer afternoon. Everything
+comes from open data or is drawn by us.
+
+- **Terrain and light:** swissALTI3D at 2 m, draped with SWISSIMAGE aerial photos, with CC0 ground
+  materials at street level. Physical sky and haze, sun shadows in three cascades, ambient
+  occlusion, bloom and filmic tone mapping, and drifting clouds.
+- **City:** about 2,900 buildings from swissBUILDINGS3D, with roofs taken from the aerial photos.
+  Façades follow each building's construction period from the federal building register: old-town
+  houses with shutters, Belle Époque stone, interwar render, post-war concrete, modern glass. Hero
+  models for the cathedral, the covered Escaliers du Marché and the Fontaine de la Justice.
+- **Streets:** roads, squares and stairs from OpenStreetMap, with kerbs, drains and markings. 52
+  bridges, among them the Grand-Pont's stone arches, the Pont Chauderon and the Pont Bessières.
+  Street furniture: tl stops and shelters, traffic lights that cycle, blue street-name plates, road
+  signs, post boxes, hydrants and more.
+- **Transport:** tl buses and trolleybuses on their real lines with real destinations ("2 Désert"),
+  stopping at the real stops under their overhead wires. The M2 and the M1 where they run in the
+  open, tram line 5, and SBB trains at the Gare. Parked and moving cars.
+- **Shops:** about 3,300 signs from OpenStreetMap and Overture places: Migros, Coop, pharmacies,
+  banks, cafés, hotels, the Pathé. Names are real, but every sign is drawn by us, with no logo
+  files.
+- **People:** about 600 pedestrians walk the pavements, sit on benches and terraces, wait at stops,
+  and step aside for your bike.
+- **Nature:** 24,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva
+  with waves, reflections and moored boats, under the Chablais Alps and the Dents du Midi.
+- **Game:** 21 generic bike-share docks to check in at, 18 landmarks to discover, and procedural
+  sound with no audio files.
 
 The bike-share docks are generic. They aren't affiliated with any operator: Lausanne's former
 PubliBike network has gone, and today's shared bikes are dockless. Dock sites come from former
@@ -48,13 +65,16 @@ station locations in OpenStreetMap history plus the main squares.
 ## How it was built
 
 The game was built by a fleet of AI agents (Claude Code), each with one small job:
-- **World:** the terrain, the buildings, the roads, the trees, the docks, the sky, the lake, the
-  flyover, the HUD, and so on.
+- **World:** the terrain, the buildings, the façades, the roads, the trees, the docks, the sky, the
+  lake, the buses, the metro, the trains, the shop signs, the people, the flyover, the HUD, and so on.
 - **Testing:** a robot cyclist rides every street and path looking for places where a rider gets
-  stuck, then fixer agents repair those spots. The robot covers 99.9 % of the 6,000 ways in
-  about 15 s (`node tools/robot.mjs`).
-- **Speed:** a small perf team works on load time, measured with a throttled benchmark
-  (`node tools/bench-load.mjs`).
+  stuck, then fixer agents repair those spots. It rides 853 km and covers 100 % of the 6,000 ways
+  in about 15 s (`node tools/robot.mjs`). A dock tester checks every bike dock in a real browser
+  (`node tools/dock-tester.mjs`).
+- **Speed:** a small perf team keeps loading fast, measured with a throttled benchmark
+  (`node tools/bench-load.mjs`): the first frame of the flyover shows in about 3.6 s at 25 Mbit/s.
+- **Reality check:** 31 photos of the same viewpoints, laid side by side with game frames
+  (`tools/ref-pairs.py`).
 
 `ARCHITECTURE.md` is the contract the agents worked from. `reports/` holds their reports.
 
@@ -63,7 +83,7 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/  (?skipIntro, ?robot=1, ?spawn=dock:gare, ?debug)
-npm test             # node:test, about 125 tests
+npm test             # node:test, about 250 tests
 npm run build        # static site in dist/ (deployed to GitHub Pages by .github/workflows/pages.yml)
 ```
 
@@ -82,6 +102,13 @@ git-ignored `data-raw/`. Each pipeline folder has a README.
   the ODbL too.
 - **Overture Maps Foundation:** places, buildings and transportation, used for matching and
   filling gaps. CDLA-Permissive-2.0, or ODbL where derived from OpenStreetMap.
+- **swisstopo swissSURFACE3D** (LiDAR) for tree positions and heights, and the grass and hedges.
+- **Federal Statistical Office:** Federal Register of Buildings and Dwellings (GWR/RegBL), for
+  construction periods. Open data; source: FSO.
+- **CC0 textures** from [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com); each
+  set's source is listed in `public/data/materials/<set>/source.json`.
+- **Fonts on shop signs:** SIL Open Font License 1.1 (Libre Baskerville, Oswald, Inter and others; see
+  `public/data/signs/source.json`).
 - **Terrain Tiles on AWS** (Mapzen/Tilezen) for the distant mountains, built from SRTM (NASA),
   EU-DEM, ETOPO1, GMTED and other sources. EU-DEM was produced using Copernicus data and
   information funded by the European Union. See

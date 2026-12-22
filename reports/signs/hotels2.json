@@ -1,0 +1,149 @@
+{
+ "ready": true,
+ "loadMs": 1285,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "grass": 65,
+   "landmarks": 67,
+   "signs": 69,
+   "horizon": 101,
+   "boats": 102,
+   "rail": 142,
+   "trees": 188,
+   "metro": 189,
+   "heroes": 228,
+   "buildings": 414,
+   "sky": 492,
+   "water": 540,
+   "terrain": 615,
+   "clouds": 722,
+   "roads": 854
+  },
+  "colliders": {
+   "trees": 65,
+   "roads": 73,
+   "heroes": 76,
+   "buildings": 141,
+   "rail": 142,
+   "metro": 189
+  },
+  "ready": 967,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 1279,
+ "loaded": {
+  "requests": 133,
+  "bytes": 38647025,
+  "failed": 0
+ },
+ "render": {
+  "calls": 93,
+  "triangles": 3577996,
+  "geometries": 395,
+  "textures": 224
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/hotels2/s-PathéFlon-14.png",
+   "calls": 75,
+   "triangles": 3271940,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels2/s-PathéFlon-22.png",
+   "calls": 73,
+   "triangles": 3212894,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels2/s-BeauRivage-70.png",
+   "calls": 122,
+   "triangles": 3549989,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels2/s-BeauRivage-25.png",
+   "calls": 196,
+   "triangles": 5000108,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels2/s-RoyalSavoy-14.png",
+   "calls": 109,
+   "triangles": 5576636,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels2/s-RoyalSavoy-45.png",
+   "calls": 140,
+   "triangles": 6167655,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels2/s-Angleterre-12.png",
+   "calls": 96,
+   "triangles": 3587025,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/hotels2/s-Angleterre-18.png",
+   "calls": 93,
+   "triangles": 3577996,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

@@ -11,3 +11,11 @@ pieces; a piece within max(half width + 0.6, 1.7) m of any non-tunnel way, or 1.
 Re-run when docks.json changes too.
 
 `clear.json`: [x, z] spots where the robot cyclist still got stuck on a prop; 2.5 m around each is kept empty.
+
+    .venv/bin/python pipeline/props/textures.py   # CC0 ambientCG sets -> public/data/materials/props-*
+
+build.py also reads `public/data/buildings/footprints.bin.gz` (lanterns, terraces): re-run after buildings change.
+
+    .venv/bin/python pipeline/props/fetch_city.py  # hydrants, stops, bollards... -> data-raw/props/city.json
+
+Also reads roads/busstops.json and traffic/trolleybus_routes.json.

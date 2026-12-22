@@ -1,0 +1,47 @@
+[
+ {
+  "name": "47-start-chase",
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 2000
+ },
+ {
+  "name": "48-start-first",
+  "eval": "__game.ctx.player.cameraRig.setMode('first')",
+  "wait": 1800
+ },
+ {
+  "name": "49-riding-first",
+  "teleport": [
+   -50,
+   -1085,
+   3.1
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('first'); __game.ctx.player.inputOverride = { throttle: 1 }",
+  "wait": 3000
+ },
+ {
+  "name": "50-riding-chase",
+  "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0.4 }",
+  "wait": 2500
+ },
+ {
+  "name": "51-escaliers-push-chase",
+  "teleport": [
+   -8.4,
+   -873,
+   0.2
+  ],
+  "eval": "__game.ctx.player.inputOverride = { throttle: 1 }",
+  "wait": 9000
+ },
+ {
+  "name": "52-escaliers-push-first",
+  "eval": "__game.ctx.player.cameraRig.setMode('first')",
+  "wait": 2000
+ },
+ {
+  "name": "53-escaliers-push-side",
+  "eval": "__game.ctx.player.cameraRig.setMode('chase'); (() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); const w = (a, b, c) => [s.x + rx * a - fx * c, s.y + b, s.z + rz * a - fz * c]; __game.setCamera(...w(-2.4, 1.2, -1.2), ...w(0, 0.8, 0)); })()",
+  "wait": 400
+ }
+]

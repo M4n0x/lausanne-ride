@@ -84,9 +84,18 @@ CLEAR = [Point(p) for p in json.loads(CLEAR_FILE.read_text())] if CLEAR_FILE.exi
 CLEAR_R = 2.5
 
 
+# every dock spawn: chase camera behind and 14 m ahead stay free
+SPAWNS = []
+for d in json.load(open(ROOT / 'public/data/docks/docks.json'))['docks']:
+    sp = d['spawn']
+    fx, fz = math.sin(sp['heading']), -math.cos(sp['heading'])
+    SPAWNS.append(LineString([(sp['x'] - fx * 7, sp['z'] - fz * 7), (sp['x'] + fx * 14, sp['z'] + fz * 14)]))
+
+
 def near_dock(g, size=0.0):
     """g (grown by `size`) comes within DOCK_CLEAR of a dock."""
     return (any(r.distance(g) < DOCK_CLEAR + size for r in DOCKS)
+            or any(l.distance(g) < 1.3 + size for l in SPAWNS)
             or any(c.distance(g) < CLEAR_R + size for c in CLEAR))
 
 
@@ -292,7 +301,8 @@ def add_shelter(x, z, axis=None):
     if axis is not None:  # front is perpendicular to the long side, on the road's side
         a, b = (axis + 90) % 360, (axis - 90) % 360
         h = min((a, b), key=lambda c: abs((c - h + 180) % 360 - 180))
-    if not near_dock(Point(x, z), 1.9):
+    ex, ez = math.cos(math.radians(h)) * 1.7, math.sin(math.radians(h)) * 1.7
+    if not near_dock(Point(x, z), 1.9) and all(centre_dist(x + ex * k, z + ez * k) >= 1.25 for k in (-1, 1)):
         shelters.append((x, z, h))
 
 
@@ -313,6 +323,7 @@ for e in tagged:
         axis = heading_to(*g[0], *g[-1]) if len(g) > 1 and g[0] != g[-1] else None
         add_shelter(x, z, axis)
 points['shelter'] = shelters
+points['lamp'] = [l for l in points['lamp'] if all(math.hypot(l[0] - a, l[1] - b) > 3.5 for a, b, _ in shelters)]
 
 # ---- walls and fences
 lines = {'wall': [], 'fence': []}
@@ -371,6 +382,471 @@ for e in OSM:
     stats['pieces_kept'] += kept
     stats['ways_fully_skipped'] += kept == 0
 
+
+# ---------------------------------------------------------------- Wave 5: dressed streets
+import gzip, struct, random
+rnd = random.Random(7)
+raw = (ROOT / 'public/data/buildings/footprints.bin.gz').read_bytes()
+raw = gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw
+rings, o = [], 8
+for _ in range(struct.unpack_from('<I', raw, 4)[0]):
+    _, _, _, n = struct.unpack_from('<IffI', raw, o)
+    o += 16
+    rings.append(np.frombuffer(raw, '<f4', 2 * n, o).reshape(n, 2))
+    o += 8 * n
+fp = [Polygon(r) for r in rings if len(r) >= 3]
+fp_tree = STRtree(fp)
+
+
+def facade(x, z, reach):
+    """Nearest building edge point and its outward unit normal, or None."""
+    p, best = Point(x, z), None
+    for i in fp_tree.query(p.buffer(reach)):
+        ring = fp[i].exterior
+        d = ring.distance(p)
+        if d <= reach and (best is None or d < best[0]):
+            s = ring.project(p)
+            a, b, q = ring.interpolate(max(s - 0.4, 0)), ring.interpolate(min(s + 0.4, ring.length)), ring.interpolate(s)
+            L = math.dist((a.x, a.y), (b.x, b.y)) or 1
+            nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
+            if fp[i].contains(Point(q.x + nx * 0.3, q.y + nz * 0.3)):
+                nx, nz = -nx, -nz
+            best = (d, q.x, q.y, nx, nz)
+    return best
+
+
+def in_fp(x, z):
+    p = Point(x, z)
+    return any(fp[i].contains(p) for i in fp_tree.query(p))
+
+
+occupied = {}
+
+
+def occupy(x, z, r):
+    occupied.setdefault((int(x // 16), int(z // 16)), []).append((x, z, r))
+
+
+def free(x, z, r):
+    ix, iz = int(x // 16), int(z // 16)
+    return not any(math.hypot(x - a, z - b) < r + c for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b, c in occupied.get((ix + i, iz + j), []))
+
+
+def clear(x, z, r):
+    """A solid thing of radius r may stand here: matches the runtime guard (centreline >= r + 1.0)."""
+    return (inside(x, z) and centre_dist(x, z) >= r + 1.05 and not in_corridor(Point(x, z), r, vehicles_only=True)
+            and not near_dock(Point(x, z), r) and not in_building(x, z) and not in_fp(x, z) and free(x, z, r)
+            and height(x, z) > META['lakeLevel'] + 0.1)
+
+
+def find(x, z, r, reach=3.0):
+    if clear(x, z, r):
+        return x, z
+    for d in np.arange(0.5, reach + 0.01, 0.5):
+        for a in range(0, 360, 30):
+            px, pz = x + d * math.cos(math.radians(a)), z + d * math.sin(math.radians(a))
+            if clear(px, pz, r):
+                return px, pz
+    return None
+
+
+for k, rad in (('lamp', 0.2), ('bench', 0.9), ('fountain', None), ('shelter', 1.8)):
+    for it in points[k]:
+        occupy(it[0], it[1], it[2] if rad is None else rad)
+
+MAJOR = ('primary', 'secondary', 'tertiary')
+OLD = lambda x, z: -270 < x < 260 and -1200 < z < -560
+lamp_style = []
+for x, z, _ in points['lamp']:
+    n = nearest_way(x, z, vehicles_only=True, reach=10)
+    lamp_style.append(0 if n and n[0]['kind'].split('_')[0] in MAJOR and n[1] < n[0]['half'] + 3 else 2 if OLD(x, z) else 1)
+
+extra = {k: [] for k in ('lanterns', 'bins', 'bollards', 'racks', 'signals', 'signs', 'tables', 'planters')}
+
+# wall lanterns along the old-town lanes
+for w in ways:
+    if w['kind'] not in ('pedestrian', 'steps', 'living_street', 'footway', 'residential') or w['indoor'] or w['bridge']:
+        continue
+    s = 6.0
+    while s < w['line'].length:
+        c = w['line'].interpolate(s)
+        s += 17.0
+        if not OLD(c.x, c.y):
+            continue
+        f = facade(c.x, c.y, 6)
+        if f and free(f[1] + f[3] * 0.3, f[2] + f[4] * 0.3, 6):
+            x, z = f[1] + f[3] * 0.02, f[2] + f[4] * 0.02
+            extra['lanterns'].append((x, z, heading_to(x, z, x + f[3], z + f[4])))
+            occupy(x + f[3] * 0.3, z + f[4] * 0.3, 0.1)
+
+# traffic lights: one pole per approach, on the right-hand kerb, facing the traffic
+veh = [w for w in ways if w['kind'] not in FOOT and not w['bridge']]
+
+
+def roadside(x, z, way, direction, off=0.55):
+    """(x, z, heading) right of traffic moving `direction` (+1/-1) along way at point (x, z)."""
+    line = way['line']
+    s = line.project(Point(x, z))
+    a, b = line.interpolate(max(s - 1, 0)), line.interpolate(min(s + 1, line.length))
+    L = math.dist((a.x, a.y), (b.x, b.y)) or 1
+    tx, tz = (b.x - a.x) / L * direction, (b.y - a.y) / L * direction
+    c = line.interpolate(s)
+    for extra_off in (off, off + 0.8, off + 1.8, off + 3.0):
+        px, pz = c.x - tz * (way['half'] + extra_off), c.y + tx * (way['half'] + extra_off)
+        if clear(px, pz, 0.15):
+            return px, pz, heading_to(0, 0, -tx, -tz)
+
+
+for e in tagged:
+    if e['type'] != 'node' or e['tags'].get('highway') != 'traffic_signals' or underground(e['tags']):
+        continue
+    x, z = pos(e)
+    n = nearest_way(x, z, vehicles_only=True, reach=6)
+    if not n or any(math.hypot(x - a, z - b) < 14 for a, b, _ in extra['signals']):
+        continue
+    for d in (1, -1):
+        r = roadside(x, z, n[0], d)
+        if r:
+            extra['signals'].append(r)
+            occupy(r[0], r[1], 0.3)
+
+# pedestrian-crossing signs on main roads
+for e in tagged:
+    if e['type'] != 'node' or e['tags'].get('highway') != 'crossing' or len(extra['signs']) >= 110:
+        continue
+    x, z = pos(e)
+    n = nearest_way(x, z, vehicles_only=True, reach=3)
+    if not n or n[0]['kind'].split('_')[0] not in MAJOR or any(math.hypot(x - a, z - b) < 35 for a, b, *_ in extra['signs']):
+        continue
+    r = roadside(x, z, n[0], 1)
+    if r:
+        extra['signs'].append((*r, 0))
+        occupy(r[0], r[1], 0.3)
+
+# give-way signs on side streets, bollards at pedestrian-zone mouths
+node_ways = {}
+for w in ROADS:
+    if not w['tunnel'] and not w['bridge']:
+        for k, nid in enumerate(w['nodes']):
+            node_ways.setdefault(nid, []).append((w, k))
+for nid, lst in node_ways.items():
+    kinds = {w['kind'] for w, _ in lst}
+    for w, k in lst:
+        if len(w['pts']) < 4 or len(w['pts']) // 2 != len(w['nodes']) or k not in (0, len(w['nodes']) - 1):
+            continue
+        pts = list(zip(w['pts'][::2], w['pts'][1::2]))
+        line = LineString(pts if k == 0 else pts[::-1])
+        if line.length < 9:
+            continue
+        way = dict(line=line, half=w['width'] / 2)
+
+for w in ways:
+    if w['kind'] != 'pedestrian' or w['bridge'] or w['half'] < 1.5 or w['line'].length < 8 or len(extra['bollards']) > 250:
+        continue
+    for line in (w['line'], LineString(list(w['line'].coords)[::-1])):
+        e0 = line.interpolate(0)
+        if not nearest_way(e0.x, e0.y, vehicles_only=True, reach=5):
+            continue
+        for back in (1.0, 3.0, 5.0, 7.0):
+            a, b, c = line.interpolate(back - 1), line.interpolate(back + 1), line.interpolate(back)
+            L = math.dist((a.x, a.y), (b.x, b.y)) or 1
+            nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
+            row = [(c.x + nx * o * sd, c.y + nz * o * sd) for o in np.arange(1.3, w['half'] + 0.5, 1.4) for sd in (-1, 1)]
+            row = [q for q in row if clear(*q, 0.1)]
+            if row:
+                for x, z in row:
+                    extra['bollards'].append((x, z, 0))
+                    occupy(x, z, 0.2)
+                break
+
+# cafe terraces
+FOCUS = [(-50, -842, 90), (-50, -608, 110), (-300, -741, 130), (-480, 815, 170)]  # Palud, St-Francois, Flon, Ouchy
+
+
+def focus(x, z):
+    return any(math.hypot(x - a, z - b) < r for a, b, r in FOCUS)
+
+
+cafes = [(pos(e), e['tags']) for e in tagged if e['tags'].get('amenity') in ('cafe', 'restaurant', 'bar') and not underground(e['tags'])]
+for (cx, cz), t in sorted(cafes, key=lambda c: not focus(*c[0])):
+    if not (focus(cx, cz) or t.get('outdoor_seating') == 'yes'):
+        continue
+    f = facade(cx, cz, 14)
+    if not f:
+        continue
+    _, qx, qz, nx, nz = f
+    want, got, um = (5 if focus(cx, cz) else 2), [], 1 + rnd.randrange(3)
+    for out_d in (1.7, 4.0, 6.3):
+        for along in (0, -2.4, 2.4, -4.8, 4.8):
+            x, z = qx + nx * out_d - nz * along, qz + nz * out_d + nx * along
+            if len(got) < want and clear(x, z, 0.85):
+                got.append((x, z))
+                occupy(x, z, 0.95)
+                extra['tables'].append((x, z, heading_to(0, 0, nx, nz) + rnd.uniform(-25, 25), um if len(got) % 2 and focus(x, z) else 0))
+    for x, z in got[:1] + got[-1:]:
+        for side in (-1.5, 1.5):
+            px, pz = x - nz * side, z + nx * side
+            if clear(px, pz, 0.45):
+                extra['planters'].append((px, pz, heading_to(0, 0, nx, nz)))
+                occupy(px, pz, 0.5)
+                break
+
+for e in tagged:
+    t = e['tags']
+    if t.get('amenity') == 'waste_basket' and not underground(t):
+        p = find(*pos(e), 0.3)
+        if p:
+            extra['bins'].append((*p, rnd.uniform(0, 360)))
+            occupy(*p, 0.35)
+for e in tagged:
+    t = e['tags']
+    if t.get('amenity') == 'bicycle_parking' and not underground(t) and len(extra['racks']) < 220:
+        p = find(*pos(e), 1.3, 4.0)
+        if p:
+            n = nearest_way(*p)
+            h = heading_to(*p, n[2], n[3]) if n else 0
+            rx, rz = math.cos(math.radians(h)), math.sin(math.radians(h))
+            if any(centre_dist(p[0] + rx * k, p[1] + rz * k) < 1.7 for k in (-0.65, 0.65)):
+                continue
+            extra['racks'].append((*p, h, rnd.randrange(3)))
+            occupy(*p, 1.4)
+
+# the Fontaine de la Justice on the Palud
+j = min(range(len(points['fountain'])), key=lambda i: math.hypot(points['fountain'][i][0] + 48.8, points['fountain'][i][1] + 843.3))
+points['fountain'][j] = (*points['fountain'][j][:3], 2)
+
+
+# ---------------------------------------------------------------- Wave 7: Swiss street furniture
+CITY = json.load(open(ROOT / 'data-raw/props/city.json'))['elements']
+BUSY = ('Ouchy', 'Lausanne-Gare', 'Gare', 'St-François', 'Bel-Air', 'Chauderon', 'Riponne', 'Flon')
+extra.update({k: [] for k in ('stops', 'peds', 'plates', 'roadsigns', 'postboxes', 'recycling', 'ticketm', 'meters', 'hydrants', 'flags')})
+extra['bollards'] = []  # real OSM bollards replace the generated rows
+names = []
+
+
+def name_id(n):
+    if n not in names:
+        names.append(n)
+    return names.index(n)
+
+
+def cpos(e):
+    c = e.get('center', e)
+    return local(c['lat'], c['lon'])
+
+
+def put_point(key, e, r, *more, reach=2.5):
+    p = find(*cpos(e), r, reach)
+    if p:
+        n = nearest_way(*p)
+        h = heading_to(*p, n[2], n[3]) if n else 0
+        extra[key].append((*p, h, *more))
+        occupy(*p, r + 0.05)
+    return p
+
+
+# tl stops: one pole per point of busstops.json, named from OSM, lines from the route relations
+route = json.load(open(ROOT / 'pipeline/traffic/trolleybus_routes.json'))['elements']
+node_ll = {e['id']: e for e in route if e['type'] == 'node' and 'lat' in e}
+line_at = []
+for e in route:
+    if e['type'] == 'relation':
+        ref = e.get('tags', {}).get('ref')
+        for m in e['members']:
+            if m['type'] == 'node' and ref and ('stop' in m.get('role', '') or 'platform' in m.get('role', '')):
+                q = node_ll.get(m['ref']) or m
+                if 'lat' in q:
+                    line_at.append((local(q['lat'], q['lon']), ref))
+named = [(cpos(e), e['tags']) for e in CITY if e.get('tags', {}).get('name') and
+         (e['tags'].get('highway') in ('bus_stop', 'platform') or e['tags'].get('public_transport') in ('platform', 'stop_position'))
+         and e['tags'].get('subway') != 'yes' and e['tags'].get('train') != 'yes' and e['tags'].get('ferry') != 'yes']
+for x, z in json.load(open(ROOT / 'public/data/roads/busstops.json'))['stops']:
+    if not inside(x, z):
+        continue
+    close = [(math.dist((x, z), q), t) for q, t in named if math.dist((x, z), q) < 30]
+    if not close:
+        continue
+    name = min(close, key=lambda c: c[0])[1]['name'].replace('Lausanne, ', '')
+    covered = any(t.get('shelter') == 'yes' for d, t in close if d < 15)
+    refs = sorted({r for q, r in line_at if math.dist((x, z), q) < 25}, key=lambda r: (len(r), r))[:5]
+    n = nearest_way(x, z, vehicles_only=True, reach=15)
+    if not n:
+        continue
+    w, d, qx, qz = n
+    line = w['line']
+    a, b = line.interpolate(max(line.project(Point(x, z)) - 1, 0)), line.interpolate(line.project(Point(x, z)) + 1)
+    L = math.dist((a.x, a.y), (b.x, b.y)) or 1
+    nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
+    side = 1 if d < 0.6 or (x - qx) * nx + (z - qz) * nz > 0 else -1
+    spot = None
+    for off in (0.7, 1.3, 2.0, 2.8, 3.8):
+        px, pz = qx + nx * side * (w['half'] + off), qz + nz * side * (w['half'] + off)
+        if clear(px, pz, 0.12):
+            spot = (px, pz)
+            break
+    if not spot or any(math.dist(spot, (s[0], s[1])) < 8 for s in extra['stops']):
+        continue
+    h = heading_to(*spot, qx, qz)
+    extra['stops'].append((*spot, h, name_id(name), name_id(' '.join(refs))))
+    occupy(*spot, 0.3)
+    if (covered or any(b in name for b in BUSY)) and not any(math.dist(spot, (s[0], s[1])) < 18 for s in points['shelter']):
+        tx, tz = (b.x - a.x) / L, (b.y - a.y) / L
+        for along, back in ((3.5, 0.6), (-3.5, 0.6), (3.5, 1.6), (-3.5, 1.6), (6, 1.0), (-6, 1.0)):
+            px, pz = spot[0] + tx * along + nx * side * back, spot[1] + tz * along + nz * side * back
+            ex, ez = math.cos(math.radians(h)) * 1.7, math.sin(math.radians(h)) * 1.7
+            if clear(px, pz, 0.8) and all(clear(px + ex * k, pz + ez * k, 0.2) for k in (-1, 1)):
+                points['shelter'].append((px, pz, h))
+                occupy(px, pz, 1.9)
+                break
+
+# pedestrian heads with push-buttons: both ends of every signalled crossing
+for e in tagged:
+    t = e['tags']
+    if e['type'] != 'node' or t.get('highway') != 'crossing' or not (t.get('crossing') == 'traffic_signals' or t.get('crossing:signals') == 'yes'):
+        continue
+    x, z = pos(e)
+    n = nearest_way(x, z, vehicles_only=True, reach=3)
+    if not n or any(math.dist((x, z), (a, b)) < 6 for a, b, *_ in extra['peds']):
+        continue
+    w = n[0]
+    s_ = w['line'].project(Point(x, z))
+    a, b = w['line'].interpolate(max(s_ - 1, 0)), w['line'].interpolate(s_ + 1)
+    L = math.dist((a.x, a.y), (b.x, b.y)) or 1
+    nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
+    for side in (-1, 1):
+        px, pz = x + nx * side * (w['half'] + 0.65) + 1.6 * nz, z + nz * side * (w['half'] + 0.65) - 1.6 * nx
+        if clear(px, pz, 0.1):
+            extra['peds'].append((px, pz, heading_to(0, 0, -nx * side, -nz * side)))
+            occupy(px, pz, 0.2)
+
+# road signs. kinds: 0 one-way, 1 no entry, 2 pedestrian zone, 3 zone 30, 4 parking, 5 give way, 6 priority road, 7 stop, 8 meeting zone
+osm_ways = {e['id']: e for e in OSM if e['type'] == 'way' and 'highway' in e.get('tags', {})}
+
+
+def sign(kind, x, z, h, gap=20):
+    if not any(k == kind and math.dist((x, z), (a, b)) < gap for a, b, _, k in extra['roadsigns']):
+        extra['roadsigns'].append((x, z, h, kind))
+        occupy(x, z, 0.3)
+
+
+def end_sign(kind, w, at_start, facing_in, gap=25, dist=6.0):
+    """Sign beside the end of a way, facing whoever comes from the junction (facing_in) or leaves it."""
+    pts = list(zip(w['pts'][::2], w['pts'][1::2]))
+    line = LineString(pts if at_start else pts[::-1])
+    if line.length < dist + 4:
+        return
+    c = line.interpolate(dist)
+    r = roadside(c.x, c.y, dict(line=line, half=w['width'] / 2), 1 if facing_in else -1)
+    if r:
+        sign(kind, *r, gap)
+
+
+ends = {}
+for w in ROADS:
+    if len(w['pts']) >= 4 and not w['tunnel'] and not w['bridge']:
+        for nid in w['nodes']:
+            ends.setdefault(nid, []).append(w)
+
+
+def speed(w):
+    v = osm_ways.get(w['id'], {}).get('tags', {}).get('maxspeed', '')
+    return int(v) if v.isdigit() else None
+
+
+CAR = ('primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service')
+for w in ROADS:
+    if len(w['pts']) < 4 or w['tunnel'] or w['bridge'] or w['kind'] not in CAR + ('pedestrian',):
+        continue
+    for at_start in (True, False):
+        others = [o for o in ends.get(w['nodes'][0 if at_start else -1], []) if o['id'] != w['id'] and o['kind'] in CAR]
+        if not others:
+            continue
+        if w['oneway'] and w['kind'] in ('residential', 'tertiary', 'unclassified', 'secondary') and w['name'] and not any(o['name'] == w['name'] for o in others):
+            end_sign(0 if at_start else 1, w, at_start, True, 40)
+        if w['kind'] == 'pedestrian' and w['name']:
+            end_sign(2, w, at_start, True, 25, 2.5)
+        v = speed(w)
+        if v in (20, 30) and w['kind'] != 'service' and all((speed(o) or 50) > v for o in others):
+            end_sign(3 if v == 30 else 8, w, at_start, True, 45)
+for e in CITY:
+    t = e.get('tags', {})
+    if t.get('highway') in ('give_way', 'stop'):
+        x, z = cpos(e)
+        n = nearest_way(x, z, vehicles_only=True, reach=3) if inside(x, z) else None
+        if not n:
+            continue
+        kind = 7 if t['highway'] == 'stop' else 5
+        pts = list(n[0]['line'].coords)
+        d = 1 if n[0]['line'].project(Point(x, z)) > n[0]['line'].length / 2 else -1  # drivers head for the nearer end
+        r = roadside(x, z, n[0], d)
+        if r:
+            sign(kind, *r, 12)
+            m = nearest_way(*(pts[-1] if d > 0 else pts[0]), vehicles_only=True, reach=2)
+for x, z, *_ in list(extra['signs']):
+    pass
+for w in ROADS:  # priority road: along primaries, after junctions
+    if w['kind'] == 'primary' and len(w['pts']) >= 4 and not w['bridge'] and not w['tunnel']:
+        end_sign(6, w, True, False, 220, 14)
+
+# street-name plates on the building corners next to junctions
+done = []
+for nid, lst in ends.items():
+    here = {w['name'] for w in lst if w['name']}
+    if len(here) < 2:
+        continue
+    for w in lst:
+        if not w['name'] or w['kind'] == 'platform':
+            continue
+        k = w['nodes'].index(nid)
+        j = (w['pts'][2 * k], w['pts'][2 * k + 1]) if 2 * k + 1 < len(w['pts']) else None
+        if not j or not inside(*j) or any(n == w['name'] and math.dist(j, q) < 55 for n, q in done):
+            continue
+        near_f = []
+        for dx, dz in ((0, 0), (6, 0), (-6, 0), (0, 6), (0, -6)):
+            f = facade(j[0] + dx, j[1] + dz, 12)
+            if f and centre_dist(f[1] + f[3] * 0.1, f[2] + f[4] * 0.1) > 1.2:
+                near_f.append(f)
+        if near_f:
+            f = min(near_f, key=lambda f: math.dist(j, (f[1], f[2])))
+            x, z = f[1] + f[3] * 0.04, f[2] + f[4] * 0.04
+            if math.dist(j, (x, z)) < 16 and not any(math.dist((x, z), (a, b)) < 1.3 for a, b, *_ in extra['plates']):
+                extra['plates'].append((x, z, heading_to(x, z, x + f[3], z + f[4]), name_id(w['name'])))
+                done.append((w['name'], j))
+
+# post boxes, recycling, machines, meters, hydrants, bollards
+for e in CITY:
+    t = e.get('tags', {})
+    if not inside(*cpos(e)) or underground(t):
+        continue
+    if t.get('amenity') == 'post_box':
+        put_point('postboxes', e, 0.3)
+    elif t.get('amenity') == 'recycling' and t.get('recycling_type') != 'centre':
+        put_point('recycling', e, 1.0)
+    elif t.get('vending') == 'public_transport_tickets':
+        put_point('ticketm', e, 0.45)
+    elif t.get('vending') == 'parking_tickets':
+        if put_point('meters', e, 0.25):
+            x, z = extra['meters'][-1][:2]
+            r = find(x + 0.8, z + 0.8, 0.1, 2)
+            if r:
+                sign(4, *r, extra['meters'][-1][2], 15)
+    elif t.get('emergency') == 'fire_hydrant' and t.get('fire_hydrant:type') not in ('underground', 'wall'):
+        put_point('hydrants', e, 0.18)
+for e in CITY:
+    if e.get('tags', {}).get('barrier') == 'bollard' and inside(*cpos(e)):
+        x, z = cpos(e)
+        if clear(x, z, 0.1):
+            extra['bollards'].append((x, z, 0))
+            occupy(x, z, 0.15)
+
+# flags: rows of banner masts on the Ouchy quay, placed from a Panoramax view at (-622, 780) looking south-east
+for k in range(22):
+    bx, bz = -600 + (k % 11) * 4.5 + (k // 11) * 2, 798 + (k % 11) * 1.6 + (k // 11) * 8
+    p = find(bx, bz, 0.6, 4)
+    if p:
+        extra['flags'].append((*p, 100, k % 4 == 3))
+        occupy(*p, 0.7)
+
 dm = lambda v: int(round(v * 10))
 out = dict(version=1, unit=0.1,
            lamps=[v for x, z, h in points['lamp'] for v in (dm(x), dm(z), round(h))],
@@ -379,7 +855,11 @@ out = dict(version=1, unit=0.1,
            shelters=[v for x, z, h in points['shelter'] for v in (dm(x), dm(z), round(h))],
            walls=[[dm(h)] + [dm(v) for p in r for v in p] for h, r in lines['wall']],
            fences=[[dm(h)] + [dm(v) for p in r for v in p] for h, r in lines['fence']],
+           lampStyle=lamp_style,
+           **{k: [v for it in extra[k] for v in (dm(it[0]), dm(it[1]), round(it[2]) % 360, *it[3:])] for k in extra},
+           names=names,
            stats=stats)
+stats.update({k: len(v) for k, v in extra.items()})
 stats.update(lamps=len(points['lamp']), benches=len(points['bench']), fountains=len(points['fountain']), shelters=len(points['shelter']))
 f = ROOT / 'public/data/props/props.json'
 f.write_text(json.dumps(out, separators=(',', ':')))

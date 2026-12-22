@@ -1,0 +1,101 @@
+{
+ "ready": true,
+ "loadMs": 1194,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "rail": 10,
+   "metro": 10,
+   "grass": 71,
+   "signs": 71,
+   "landmarks": 74,
+   "horizon": 114,
+   "boats": 190,
+   "heroes": 253,
+   "trees": 282,
+   "buildings": 457,
+   "sky": 515,
+   "water": 606,
+   "terrain": 665,
+   "clouds": 807,
+   "roads": 956
+  },
+  "colliders": {
+   "rail": 10,
+   "metro": 10,
+   "trees": 71,
+   "heroes": 79,
+   "roads": 84,
+   "buildings": 168
+  },
+  "ready": 1076,
+  "warmup": 37
+ },
+ "errors": [],
+ "frames": 657,
+ "loaded": {
+  "requests": 129,
+  "bytes": 38070106,
+  "failed": 0
+ },
+ "render": {
+  "calls": 87,
+  "triangles": 2012444,
+  "geometries": 321,
+  "textures": 220
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/s9/grazing.png",
+   "calls": 88,
+   "triangles": 2147349,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s9/s-Douglas.png",
+   "calls": 69,
+   "triangles": 2248144,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s9/s-Victorinox.png",
+   "calls": 87,
+   "triangles": 2489074,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s9/s-LaNautica.png",
+   "calls": 87,
+   "triangles": 2012444,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

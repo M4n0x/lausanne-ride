@@ -1,0 +1,555 @@
+{
+ "errors": [],
+ "views": [
+  {
+   "name": "aerial-ouchy",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 6,
+    "lod": [
+     1,
+     214,
+     605
+    ],
+    "triangles": 97355,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -588.1,
+      "z": 1369.4,
+      "heading": -1.637
+     },
+     {
+      "type": 0,
+      "x": -600.4,
+      "z": 1409.2,
+      "heading": 0.81
+     },
+     {
+      "type": 0,
+      "x": -1134.5,
+      "z": 1518.2,
+      "heading": -1.042
+     },
+     {
+      "type": 0,
+      "x": 220.9,
+      "z": 1289.5,
+      "heading": 1.764
+     },
+     {
+      "type": 1,
+      "x": -662.7,
+      "z": 1438.8,
+      "heading": -1.274
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 123,
+   "frameTris": 1840013
+  },
+  {
+   "name": "start-ouchy",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 6,
+    "lod": [
+     7,
+     250,
+     567
+    ],
+    "triangles": 112055,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -594.6,
+      "z": 1369.7,
+      "heading": -1.616
+     },
+     {
+      "type": 0,
+      "x": -594.6,
+      "z": 1404,
+      "heading": 0.859
+     },
+     {
+      "type": 0,
+      "x": -1139.3,
+      "z": 1515.3,
+      "heading": -1.028
+     },
+     {
+      "type": 0,
+      "x": 227.7,
+      "z": 1290.8,
+      "heading": 1.775
+     },
+     {
+      "type": 1,
+      "x": -681.8,
+      "z": 1432.6,
+      "heading": -1.238
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 89,
+   "frameTris": 1632279
+  },
+  {
+   "name": "port-ouchy-pontoon",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 6,
+    "lod": [
+     28,
+     164,
+     388
+    ],
+    "triangles": 125371,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -601,
+      "z": 1370,
+      "heading": -1.597
+     },
+     {
+      "type": 0,
+      "x": -588.6,
+      "z": 1399.1,
+      "heading": 0.901
+     },
+     {
+      "type": 0,
+      "x": -1144.1,
+      "z": 1512.4,
+      "heading": -1.014
+     },
+     {
+      "type": 0,
+      "x": 234.5,
+      "z": 1292.3,
+      "heading": 1.787
+     },
+     {
+      "type": 1,
+      "x": -700.6,
+      "z": 1425.7,
+      "heading": -1.199
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 56,
+   "frameTris": 943977
+  },
+  {
+   "name": "port-ouchy-sun",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 6,
+    "lod": [
+     28,
+     277,
+     14
+    ],
+    "triangles": 111026,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -607.4,
+      "z": 1370.1,
+      "heading": -1.579
+     },
+     {
+      "type": 0,
+      "x": -582.4,
+      "z": 1394.4,
+      "heading": 0.938
+     },
+     {
+      "type": 0,
+      "x": -1148.9,
+      "z": 1509.4,
+      "heading": -0.999
+     },
+     {
+      "type": 0,
+      "x": 241.3,
+      "z": 1293.8,
+      "heading": 1.798
+     },
+     {
+      "type": 1,
+      "x": -719.1,
+      "z": 1418,
+      "heading": -1.154
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 193,
+   "frameTris": 2463912
+  },
+  {
+   "name": "vieux-port",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 6,
+    "lod": [
+     7,
+     198,
+     619
+    ],
+    "triangles": 108207,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -613.8,
+      "z": 1370.1,
+      "heading": -1.562
+     },
+     {
+      "type": 0,
+      "x": -576.1,
+      "z": 1389.9,
+      "heading": 0.971
+     },
+     {
+      "type": 0,
+      "x": -1153.6,
+      "z": 1506.3,
+      "heading": -0.984
+     },
+     {
+      "type": 0,
+      "x": 248.1,
+      "z": 1295.4,
+      "heading": 1.81
+     },
+     {
+      "type": 1,
+      "x": -737.3,
+      "z": 1409.4,
+      "heading": -1.103
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 74,
+   "frameTris": 1100407
+  },
+  {
+   "name": "steamer",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 5,
+    "lod": [
+     0,
+     4,
+     9
+    ],
+    "triangles": 9658,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -620.3,
+      "z": 1370,
+      "heading": -1.546
+     },
+     {
+      "type": 0,
+      "x": -569.6,
+      "z": 1385.6,
+      "heading": 1.001
+     },
+     {
+      "type": 0,
+      "x": -1158.3,
+      "z": 1503.1,
+      "heading": -0.969
+     },
+     {
+      "type": 0,
+      "x": 254.9,
+      "z": 1297.1,
+      "heading": 1.823
+     },
+     {
+      "type": 1,
+      "x": -755,
+      "z": 1399.8,
+      "heading": -1.042
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 149,
+   "frameTris": 1391661
+  },
+  {
+   "name": "steamer-quay",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 6,
+    "lod": [
+     7,
+     250,
+     567
+    ],
+    "triangles": 112055,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -584.2,
+      "z": 1369.1,
+      "heading": -1.65
+     },
+     {
+      "type": 0,
+      "x": -603.8,
+      "z": 1412.6,
+      "heading": 0.776
+     },
+     {
+      "type": 0,
+      "x": -1131.5,
+      "z": 1519.9,
+      "heading": -1.051
+     },
+     {
+      "type": 0,
+      "x": 216.6,
+      "z": 1288.6,
+      "heading": 1.757
+     },
+     {
+      "type": 1,
+      "x": -650.7,
+      "z": 1442.4,
+      "heading": -1.294
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 85,
+   "frameTris": 1331993
+  },
+  {
+   "name": "lake-sail",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 5,
+    "lod": [
+     2,
+     0,
+     9
+    ],
+    "triangles": 13084,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -587.5,
+      "z": 1369.4,
+      "heading": -1.639
+     },
+     {
+      "type": 0,
+      "x": -600.9,
+      "z": 1409.7,
+      "heading": 0.805
+     },
+     {
+      "type": 0,
+      "x": -1134,
+      "z": 1518.5,
+      "heading": -1.044
+     },
+     {
+      "type": 0,
+      "x": 220.3,
+      "z": 1289.3,
+      "heading": 1.763
+     },
+     {
+      "type": 1,
+      "x": -660.9,
+      "z": 1439.4,
+      "heading": -1.277
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 50,
+   "frameTris": 657161
+  },
+  {
+   "name": "lake-motor",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 5,
+    "lod": [
+     2,
+     0,
+     388
+    ],
+    "triangles": 46057,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -590.9,
+      "z": 1369.6,
+      "heading": -1.628
+     },
+     {
+      "type": 0,
+      "x": -598,
+      "z": 1407,
+      "heading": 0.832
+     },
+     {
+      "type": 0,
+      "x": -1136.5,
+      "z": 1517,
+      "heading": -1.036
+     },
+     {
+      "type": 0,
+      "x": 223.8,
+      "z": 1290,
+      "heading": 1.769
+     },
+     {
+      "type": 1,
+      "x": -670.8,
+      "z": 1436.3,
+      "heading": -1.259
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 46,
+   "frameTris": 633117
+  },
+  {
+   "name": "vidy",
+   "boats": {
+    "moored": 828,
+    "lake": 5,
+    "calls": 5,
+    "lod": [
+     10,
+     377,
+     0
+    ],
+    "triangles": 89278,
+    "lakeNow": [
+     {
+      "type": 0,
+      "x": -597.3,
+      "z": 1369.9,
+      "heading": -1.608
+     },
+     {
+      "type": 0,
+      "x": -592,
+      "z": 1401.8,
+      "heading": 0.878
+     },
+     {
+      "type": 0,
+      "x": -1141.4,
+      "z": 1514.1,
+      "heading": -1.022
+     },
+     {
+      "type": 0,
+      "x": 230.7,
+      "z": 1291.5,
+      "heading": 1.78
+     },
+     {
+      "type": 1,
+      "x": -689.9,
+      "z": 1429.7,
+      "heading": -1.222
+     }
+    ],
+    "perBoat": [
+     2035,
+     161,
+     87
+    ],
+    "steamer": 3981,
+    "pontoons": 3590
+   },
+   "frameCalls": 55,
+   "frameTris": 780085
+  }
+ ]
+}

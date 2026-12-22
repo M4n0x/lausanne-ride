@@ -23,6 +23,8 @@ const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blo
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
+// other agents edit files while we ride: keep Vite's HMR socket mocked so the page never reloads mid-ride
+if (page.routeWebSocket) await page.routeWebSocket(/.*/, () => {});
 await page.goto(`http://127.0.0.1:${port}/?skipIntro&nohud${layers ? `&layers=${layers}` : ''}`);
 await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 180000 });
 const h0 = Math.atan2(route[1][0] - route[0][0], -(route[1][1] - route[0][1]));

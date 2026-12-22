@@ -1,26 +1,33 @@
 // Walls (stone strips) and fences (posts + rails) following the terrain, triangles grouped by chunk.
+import * as THREE from 'three';
 import { groundStrip } from './format.js';
+import { TILE } from './geometry.js';
 
 const CHUNK = 125;
 
 function builder() {
   const chunks = new Map();
   let cur = null;
+  const colours = new Map();
   const rgb = (hex) => {
-    // sRGB hex -> linear (vertex colours)
-    const n = parseInt(hex.slice(1), 16);
-    return [16, 8, 0].map((s) => (((n >> s) & 255) / 255) ** 2.2);
+    if (!colours.has(hex)) colours.set(hex, new THREE.Color(hex).toArray());
+    return colours.get(hex);
   };
   return {
     at(x, z) {
       const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK), k = `${cx},${cz}`;
       cur = chunks.get(k);
-      if (!cur) chunks.set(k, (cur = { x: (cx + 0.5) * CHUNK, z: (cz + 0.5) * CHUNK, pos: [], col: [], nor: [], y: 0 }));
+      if (!cur) chunks.set(k, (cur = { x: (cx + 0.5) * CHUNK, z: (cz + 0.5) * CHUNK, pos: [], col: [], nor: [], uv: [], surf: [], y: 0 }));
     },
-    /** quad a-b-c-d counter-clockwise seen from the normal side */
-    quad(a, b, c, d, n, hex, shade = 1) {
-      const colour = rgb(hex).map((v) => v * shade);
-      for (const p of [a, b, c, a, c, d]) { cur.pos.push(...p); cur.nor.push(...n); cur.col.push(...colour); }
+    /** quad a-b-c-d counter-clockwise seen from the normal side; surf = [roughness, metalness, layer] */
+    quad(a, b, c, d, n, hex, surf, uvs) {
+      const colour = rgb(hex);
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        const p = [a, b, c, d][i];
+        cur.pos.push(...p); cur.nor.push(...n); cur.col.push(...colour); cur.surf.push(...surf, 0);
+        if (uvs) cur.uv.push(...uvs[i]);
+        else cur.uv.push((p[0] * -n[2] + p[2] * n[0]) / TILE[surf[2]] || 0, p[1] / TILE[surf[2]]);
+      }
       cur.y = a[1];
     },
     chunks,
@@ -29,7 +36,8 @@ function builder() {
 
 const joins = (a, b) => !!a && !!b && Math.hypot(a.bx - b.ax, a.bz - b.az) < 0.01;
 
-const STONES = ['#b3aa97', '#a89f8d', '#bbb29e', '#9f9786'];
+const STONES = ['#ffffff', '#ece6da', '#f4f2ea', '#dcdad0'];
+const ASHLAR = [0.9, 0, 3], COPING = [0.8, 0, 2], STEEL = [0.45, 0.8, 0];
 
 export function buildWalls(walls, ground) {
   const b = builder();
@@ -43,24 +51,32 @@ export function buildWalls(walls, ground) {
       const hex = STONES[(wi + (i >> 1)) % STONES.length];
       b.at(ax, az);
       const P = (x, z, s, y) => [x + nx * t * s, y, z + nz * t * s];
-      b.quad(P(ax, az, 1, ya - 0.5), P(bx, bz, 1, yb - 0.5), P(bx, bz, 1, yb + h), P(ax, az, 1, ya + h), [nx, 0, nz], hex);
-      b.quad(P(bx, bz, -1, yb - 0.5), P(ax, az, -1, ya - 0.5), P(ax, az, -1, ya + h), P(bx, bz, -1, yb + h), [-nx, 0, -nz], hex);
-      b.quad(P(ax, az, 1, ya + h), P(bx, bz, 1, yb + h), P(bx, bz, -1, yb + h), P(ax, az, -1, ya + h), [0, 1, 0], '#c9c2b1');
+      b.quad(P(ax, az, 1, ya - 0.5), P(bx, bz, 1, yb - 0.5), P(bx, bz, 1, yb + h), P(ax, az, 1, ya + h), [nx, 0, nz], hex, ASHLAR);
+      b.quad(P(bx, bz, -1, yb - 0.5), P(ax, az, -1, ya - 0.5), P(ax, az, -1, ya + h), P(bx, bz, -1, yb + h), [-nx, 0, -nz], hex, ASHLAR);
+      const o = 1.35, lip = 0.11;
+      b.quad(P(ax, az, o, ya + h + lip), P(bx, bz, o, yb + h + lip), P(bx, bz, -o, yb + h + lip), P(ax, az, -o, ya + h + lip), [0, 1, 0], '#e8e4da', COPING,
+        [[i * 1.9, 0], [(i + 1) * 1.9, 0], [(i + 1) * 1.9, 0.3], [i * 1.9, 0], [(i + 1) * 1.9, 0.3], [i * 1.9, 0.3]]);
+      b.quad(P(ax, az, o, ya + h), P(bx, bz, o, yb + h), P(bx, bz, o, yb + h + lip), P(ax, az, o, ya + h + lip), [nx, 0, nz], '#d8d4ca', COPING);
+      b.quad(P(bx, bz, -o, yb + h), P(ax, az, -o, ya + h), P(ax, az, -o, ya + h + lip), P(bx, bz, -o, yb + h + lip), [-nx, 0, -nz], '#d8d4ca', COPING);
       const first = !joins(segments[i - 1], segments[i]), last = !joins(segments[i], segments[i + 1]);
       for (const [end, x, z, y, s] of [[first, ax, az, ya, -1], [last, bx, bz, yb, 1]]) {
         if (!end) continue;
         const n = [(bx - ax) / len * s, 0, (bz - az) / len * s];
-        b.quad(P(x, z, -s, y - 0.5), P(x, z, s, y - 0.5), P(x, z, s, y + h), P(x, z, -s, y + h), n, hex);
+        b.quad(P(x, z, -s, y - 0.5), P(x, z, s, y - 0.5), P(x, z, s, y + h), P(x, z, -s, y + h), n, hex, ASHLAR);
       }
     });
   });
   return b.chunks;
 }
 
-/** Double-sided material expected: rails are single quads, posts two crossed quads. */
+/** Steel railings; every quad is emitted with both windings. */
 export function buildFences(fences, ground) {
   const b = builder();
-  const METAL = '#8b9294';
+  const METAL = '#3a3f41';
+  const both = (p, q, r, s, n) => {
+    b.quad(p, q, r, s, n, METAL, STEEL);
+    b.quad(q, p, s, r, [-n[0], n[1], -n[2]], METAL, STEEL);
+  };
   for (const f of fences) {
     const { segments } = groundStrip(f.pts, ground);
     segments.forEach(({ ax, az, ya, bx, bz, yb }, i) => {
@@ -69,7 +85,7 @@ export function buildFences(fences, ground) {
       const h = f.height;
       b.at(ax, az);
       for (const [lo, hi] of [[h - 0.08, h], [h * 0.42, h * 0.42 + 0.05]]) {
-        b.quad([ax, ya + lo, az], [bx, yb + lo, bz], [bx, yb + hi, bz], [ax, ya + hi, az], n, METAL);
+        both([ax, ya + lo, az], [bx, yb + lo, bz], [bx, yb + hi, bz], [ax, ya + hi, az], n);
       }
       const posts = Math.max(1, Math.round(len / 0.6));
       for (let p = 0; p <= posts; p++) {
@@ -77,7 +93,7 @@ export function buildFences(fences, ground) {
         const t = p / posts, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = ya + (yb - ya) * t;
         const main = p === 0 || p === posts;
         const r = main ? 0.035 : 0.011, top = y + h + (main ? 0.05 : -0.04);
-        b.quad([x - ux * r, y - 0.3, z - uz * r], [x + ux * r, y - 0.3, z + uz * r], [x + ux * r, top, z + uz * r], [x - ux * r, top, z - uz * r], n, METAL);
+        both([x - ux * r, y - 0.3, z - uz * r], [x + ux * r, y - 0.3, z + uz * r], [x + ux * r, top, z + uz * r], [x - ux * r, top, z - uz * r], n);
       }
     });
   }

@@ -1,0 +1,210 @@
+// Facade details as instances (Wave 5/6): balconies (concrete slab + metal railing: interwar to modern
+// blocks), wrought-iron balconies on a thin stone slab (old town, Belle Époque 1st / top floors) and shop
+// awnings. Placed by the pipeline (pipeline/buildings/build.py facade_details, by construction era) in
+// public/data/buildings/details.bin.gz:
+//   'CMD1', u32 n, n × (f32 x, y, z, heading, width, u8 kind, u8 variant, u16 0)
+//   kind 0 balcony, 1 awning, 2 wrought-iron balcony
+// heading = outward normal of the facade (dir = (sin h, 0, −cos h)), y = balcony slab top / awning top.
+// Three InstancedMeshes (3 draw calls + their casts into the near cascades: SHADOW_NEAR_LAYER); only instances within RADIUS of the camera are
+// uploaded (re-picked when the camera moved), scaled down to nothing at the edge so they don't pop.
+// Loaded after `ready`.
+
+import { SHADOW_NEAR_LAYER } from '../sky/math.js';
+
+const FILE = 'buildings/details.bin.gz';
+const RADIUS = 260;
+const FADE = 40;
+const MAX_VISIBLE = 6000;
+
+export function parseDetails(buf) {
+  const dv = new DataView(buf);
+  const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+  if (magic !== 'CMD1') throw new Error(`details: bad magic ${magic}`);
+  const n = dv.getUint32(4, true);
+  const out = { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), h: new Float32Array(n), w: new Float32Array(n), kind: new Uint8Array(n), variant: new Uint8Array(n) };
+  for (let i = 0, o = 8; i < n; i++, o += 24) {
+    out.x[i] = dv.getFloat32(o, true); out.y[i] = dv.getFloat32(o + 4, true); out.z[i] = dv.getFloat32(o + 8, true);
+    out.h[i] = dv.getFloat32(o + 12, true); out.w[i] = dv.getFloat32(o + 16, true);
+    out.kind[i] = dv.getUint8(o + 20); out.variant[i] = dv.getUint8(o + 21);
+  }
+  return out;
+}
+
+// unit-width geometries, facade plane at z = 0, outward = −z, origin at the slab top / awning top
+function boxInto(pos, nrm, col, x0, x1, y0, y1, z0, z1, c) {
+  const P = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+  const F = [[0, 3, 2, 1, [0, 0, -1]], [4, 5, 6, 7, [0, 0, 1]], [0, 4, 7, 3, [-1, 0, 0]], [1, 2, 6, 5, [1, 0, 0]], [3, 7, 6, 2, [0, 1, 0]], [0, 1, 5, 4, [0, -1, 0]]];
+  for (const [a, b, cc, d, n] of F) {
+    for (const tri of [[a, b, cc], [a, cc, d]]) {
+      const [A, B, C] = tri.map((k) => P[k]);
+      const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      const t = cx * n[0] + cy * n[1] + cz * n[2] >= 0 ? tri : [tri[0], tri[2], tri[1]];   // CCW seen from outside
+      for (const k of t) { pos.push(...P[k]); nrm.push(...n); col.push(...c); }
+    }
+  }
+}
+
+function balconyGeometry(THREE) {
+  const pos = [], nrm = [], col = [];
+  const slab = [0.62, 0.60, 0.57], metal = [0.09, 0.09, 0.09];
+  const D = 1.15;
+  boxInto(pos, nrm, col, -0.5, 0.5, -0.16, 0, -D, 0, slab);                   // slab
+  boxInto(pos, nrm, col, -0.5, 0.5, -0.24, -0.16, -D - 0.02, -D + 0.06, slab); // drip edge
+  boxInto(pos, nrm, col, -0.5, 0.5, 0.98, 1.03, -D + 0.02, -D + 0.07, metal);  // hand rail
+  boxInto(pos, nrm, col, -0.5, 0.5, 0.08, 0.12, -D + 0.03, -D + 0.06, metal);  // bottom rail
+  for (let k = 0; k <= 14; k++) {                                                // balusters
+    const x = -0.49 + (0.98 * k) / 14;
+    boxInto(pos, nrm, col, x - 0.006, x + 0.006, 0.0, 0.98, -D + 0.035, -D + 0.055, metal);
+  }
+  for (const s of [-1, 1]) {                                                       // side rails
+    const x = s * 0.49;
+    boxInto(pos, nrm, col, x - 0.02, x + 0.02, 0.98, 1.03, -D + 0.05, 0, metal);
+    for (let k = 1; k <= 4; k++) boxInto(pos, nrm, col, x - 0.006, x + 0.006, 0, 0.98, -D * (k / 5) - 0.01, -D * (k / 5) + 0.01, metal);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+function ironBalconyGeometry(THREE) {
+  // shallow stone slab (moulded edge, two consoles) and a wrought-iron railing: dense bars, a scroll band
+  const pos = [], nrm = [], col = [];
+  const stone = [0.78, 0.74, 0.66], iron = [0.05, 0.05, 0.055];
+  const D = 0.62;
+  boxInto(pos, nrm, col, -0.5, 0.5, -0.14, 0, -D, 0, stone);
+  boxInto(pos, nrm, col, -0.5, 0.5, -0.2, -0.14, -D + 0.04, -0.02, stone);
+  for (const x of [-0.36, 0.36]) boxInto(pos, nrm, col, x - 0.05, x + 0.05, -0.45, -0.2, -D + 0.12, 0, stone);
+  const z0 = -D + 0.05, z1 = -D + 0.075;
+  boxInto(pos, nrm, col, -0.5, 0.5, 0.93, 0.97, z0 - 0.01, z1 + 0.01, iron);    // hand rail
+  boxInto(pos, nrm, col, -0.5, 0.5, 0.02, 0.05, z0, z1, iron);                  // bottom rail
+  boxInto(pos, nrm, col, -0.5, 0.5, 0.2, 0.22, z0, z1, iron);                   // scroll band
+  boxInto(pos, nrm, col, -0.5, 0.5, 0.78, 0.8, z0, z1, iron);
+  for (let k = 0; k <= 12; k++) {
+    const x = -0.49 + (0.98 * k) / 12;
+    boxInto(pos, nrm, col, x - 0.005, x + 0.005, 0.02, 0.95, z0, z1, iron);
+    if (k < 12) boxInto(pos, nrm, col, x + 0.025, x + 0.055, 0.06, 0.18, z0, z1, iron);   // scroll motif
+  }
+  for (const sx of [-1, 1]) boxInto(pos, nrm, col, sx * 0.49 - 0.01, sx * 0.49 + 0.01, 0.02, 0.97, -D + 0.05, 0, iron);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+function awningGeometry(THREE) {
+  // sloped canvas from the wall (y = 0) out 1.4 m, down 0.55 m, with a 0.25 m valance; thin box so it is
+  // two-sided and casts a shadow
+  const pos = [], nrm = [], col = [];
+  const segs = 1;
+  const c = [1, 1, 1];
+  for (let s = 0; s < segs; s++) {
+    const a0 = [0, 0], a1 = [-1.4, -0.55];
+    const P = [[-0.5, a0[1], a0[0]], [0.5, a0[1], a0[0]], [0.5, a1[1], a1[0]], [-0.5, a1[1], a1[0]]];
+    const n = [0, 0.93, -0.37];
+    for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...P[k]); nrm.push(...n); col.push(...c); }
+    for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(...P[k]); nrm.push(0, -0.93, 0.37); col.push(...c.map((v) => v * 0.8)); }
+  }
+  boxInto(pos, nrm, col, -0.5, 0.5, -0.8, -0.55, -1.42, -1.39, c);   // valance
+  boxInto(pos, nrm, col, -0.5, -0.48, -0.55, 0, -1.4, 0, [0.15, 0.15, 0.15]); // arms
+  boxInto(pos, nrm, col, 0.48, 0.5, -0.55, 0, -1.4, 0, [0.15, 0.15, 0.15]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+const BALC_TINT = [[1, 1, 1], [0.95, 0.93, 0.9], [0.85, 0.86, 0.86], [1.0, 0.97, 0.92]];
+const AWN = [[0.42, 0.10, 0.10], [0.13, 0.27, 0.18], [0.12, 0.16, 0.30], [0.60, 0.52, 0.38], [0.25, 0.25, 0.26], [0.55, 0.20, 0.08]];
+
+export async function createDetails(ctx, assetsLoad, shadows) {
+  const { THREE } = ctx;
+  let data;
+  try { data = parseDetails(await assetsLoad(FILE)); } catch (e) { console.warn('[buildings] details unavailable', e?.message || e); return null; }
+  const root = new THREE.Group();
+  root.name = 'buildings-details';
+  const mk = (geo, mat, name) => {
+    const m = new THREE.InstancedMesh(geo, mat, MAX_VISIBLE);
+    m.name = name;
+    m.count = 0;
+    m.castShadow = shadows;
+    m.receiveShadow = shadows;
+    m.frustumCulled = false;
+    // near-only caster layer (sky/math.js): drawn by the main camera, casts into the finest cascades only
+    m.layers.set(SHADOW_NEAR_LAYER);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    root.add(m);
+    return m;
+  };
+  const balcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.0 });
+  const awnMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+  const balc = mk(balconyGeometry(THREE), balcMat, 'buildings-balconies');
+  const awn = mk(awningGeometry(THREE), awnMat, 'buildings-awnings');
+  const ironMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.0 });
+  const iron = mk(ironBalconyGeometry(THREE), ironMat, 'buildings-iron-balconies');
+  ctx.scene.add(root);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), yAxis = new THREE.Vector3(0, 1, 0);
+  const colr = new THREE.Color();
+  const last = new THREE.Vector3(1e9, 0, 0);
+  const cam = new THREE.Vector3();
+  // spatial index: 50 m cells
+  const CELL = 50, cells = new Map();
+  for (let i = 0; i < data.n; i++) {
+    const k = `${Math.floor(data.x[i] / CELL)},${Math.floor(data.z[i] / CELL)}`;
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push(i);
+  }
+  function refresh(c) {
+    c.camera.getWorldPosition(cam);
+    if (cam.distanceToSquared(last) < 15 * 15) return;
+    last.copy(cam);
+    let nb = 0, na = 0, ni = 0;
+    const r = Math.ceil(RADIUS / CELL);
+    const ci = Math.floor(cam.x / CELL), cj = Math.floor(cam.z / CELL);
+    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+      const list = cells.get(`${ci + a},${cj + b}`);
+      if (!list) continue;
+      for (const i of list) {
+        const dx = data.x[i] - cam.x, dy = data.y[i] - cam.y, dz = data.z[i] - cam.z;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d > RADIUS) continue;
+        const f = Math.min(1, (RADIUS - d) / FADE);
+        p.set(data.x[i], data.y[i], data.z[i]);
+        q.setFromAxisAngle(yAxis, -data.h[i]);
+        s.set(data.w[i], f, f);
+        m4.compose(p, q, s);
+        if (data.kind[i] === 0 && nb < MAX_VISIBLE) {
+          balc.setMatrixAt(nb, m4);
+          const t = BALC_TINT[data.variant[i] % BALC_TINT.length];
+          balc.setColorAt(nb, colr.setRGB(t[0], t[1], t[2]));
+          nb++;
+        } else if (data.kind[i] === 2 && ni < MAX_VISIBLE) {
+          iron.setMatrixAt(ni, m4);
+          const t = BALC_TINT[data.variant[i] % BALC_TINT.length];
+          iron.setColorAt(ni, colr.setRGB(t[0], t[1], t[2]));
+          ni++;
+        } else if (data.kind[i] === 1 && na < MAX_VISIBLE) {
+          awn.setMatrixAt(na, m4);
+          const t = AWN[data.variant[i] % AWN.length];
+          awn.setColorAt(na, colr.setRGB(t[0], t[1], t[2]));
+          na++;
+        }
+      }
+    }
+    balc.count = nb; awn.count = na; iron.count = ni;
+    balc.instanceMatrix.needsUpdate = true; awn.instanceMatrix.needsUpdate = true; iron.instanceMatrix.needsUpdate = true;
+    if (iron.instanceColor) iron.instanceColor.needsUpdate = true;
+    if (balc.instanceColor) balc.instanceColor.needsUpdate = true;
+    if (awn.instanceColor) awn.instanceColor.needsUpdate = true;
+  }
+  return {
+    root, count: data.n, balconies: balc, awnings: awn, ironBalconies: iron,
+    update(dt, c) { refresh(c); },
+    stats() { return { total: data.n, balconies: balc.count, awnings: awn.count, iron: iron.count }; },
+    dispose() { ctx.scene.remove(root); balc.dispose(); awn.dispose(); iron.dispose(); balcMat.dispose(); awnMat.dispose(); ironMat.dispose(); },
+  };
+}

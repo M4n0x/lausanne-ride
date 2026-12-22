@@ -10,9 +10,11 @@
 //        u = metres along the wall plane × 100 (window shader), 0 on roofs
 //   col: meshopt vertex stream, u8 r,g,b (sRGB), info (kind << 6 | seed) (4 B/vertex)
 //   idx: meshopt index stream (triangle list, indexSize 2 or 4 bytes)
-//   ext: meshopt vertex stream, u16 v, u16 flags (4 B/vertex) — facade shader attributes:
+//   ext: meshopt vertex stream, u16 v, u16 flags, u16 dtop, u16 hroof (8 B/vertex) — facade shader attributes:
 //        v = (metres above the facade's street level + 100) × 100 (walls) / across-axis metres (shed roofs);
 //        flags = bay width cm (bits 0-9) | 1<<10 shopfront | 1<<11 shed roof | 1<<12 facade (v valid)
+//        H = facade height (top - street level) × 100 (walls, constant per facade); hroof = roof height above the
+//        DTM × 2 (roofs, 0.5 m steps)
 //        (on windowed walls, u = bay units × 100 instead of metres)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,18 +39,18 @@ for (const c of index.chunks) {
   const pos = view(c.pos[0], c.pos[1], Float32Array);
   const col = view(c.col[0], c.col[1], Uint8Array);
   const idx = view(c.idx[0], c.idx[1], Uint32Array);
-  const ext = c.ext ? view(c.ext[0], c.ext[1], Uint16Array) : new Uint16Array(c.verts * 2);
+  const ext = c.ext ? view(c.ext[0], c.ext[1], Uint16Array) : new Uint16Array(c.verts * 4);
   const n = c.verts;
   // optimise for vertex cache + fetch
   const [remap, unique] = MeshoptEncoder.reorderMesh(idx, true, false);
   const P = new Float32Array(unique * 4);
   const C = new Uint8Array(unique * 4);
-  const X = new Uint16Array(unique * 2);
+  const X = new Uint16Array(unique * 4);
   for (let i = 0; i < n; i++) {
     const r = remap[i];
     if (r === 0xffffffff) continue;
     for (let k = 0; k < 4; k++) P[4 * r + k] = pos[4 * i + k];
-    X[2 * r] = ext[2 * i]; X[2 * r + 1] = ext[2 * i + 1];
+    for (let k = 0; k < 4; k++) X[4 * r + k] = ext[4 * i + k];
     C[4 * r] = col[4 * i]; C[4 * r + 1] = col[4 * i + 1]; C[4 * r + 2] = col[4 * i + 2]; C[4 * r + 3] = col[4 * i + 3];
   }
   // quantize to u16 (1 cm, or coarser if the chunk spans > 655 m)
@@ -68,7 +70,7 @@ for (const c of index.chunks) {
   const I = indexSize === 2 ? Uint16Array.from(idx) : idx;
   const encPos = MeshoptEncoder.encodeVertexBuffer(new Uint8Array(Q.buffer), unique, 8);
   const encCol = MeshoptEncoder.encodeVertexBuffer(C, unique, 4);
-  const encExt = MeshoptEncoder.encodeVertexBuffer(new Uint8Array(X.buffer), unique, 4);
+  const encExt = MeshoptEncoder.encodeVertexBuffer(new Uint8Array(X.buffer), unique, 8);
   const encIdx = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(I.buffer, I.byteOffset, I.byteLength), I.length, indexSize);
   const entry = { cx: c.cx, cz: c.cz, origin, scale, verts: unique, tris: idx.length / 3, indexSize };
   for (const [name, enc] of [['pos', encPos], ['col', encCol], ['idx', encIdx], ['ext', encExt]]) {
@@ -82,7 +84,7 @@ for (const c of index.chunks) {
   totalTris += entry.tris; totalVerts += unique;
 }
 
-const header = Buffer.from(JSON.stringify({ version: 1, chunks }), 'utf8');
+const header = Buffer.from(JSON.stringify({ version: 2, extStride: 8, chunks }), 'utf8');
 const hpad = (4 - (header.length % 4)) % 4;
 const head = Buffer.alloc(8);
 head.write('CMB1', 0, 'ascii');

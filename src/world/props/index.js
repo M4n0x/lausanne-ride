@@ -1,44 +1,75 @@
-// Props layer: street lamps, benches, fountains, bus shelters, walls and fences.
-// 8 draw calls: one InstancedMesh per prop model + one merged mesh each for walls and fences.
-// Instances / triangles are re-gathered (distance + frustum culled per chunk) when the camera moves.
+// Props layer: street furniture, fountains, shelters, signs, terraces, walls and railings.
+// 6 draw calls (incl. signal lenses and the lettering atlas): a BatchedMesh with every opaque model (near / far geometry per instance), the merged
+// wall and railing strips (same material) and the shelter glass.
 import * as THREE from 'three';
 import { parseProps, PROPS_FILE } from './format.js';
 import * as G from './geometry.js';
+import { createMaterial } from './material.js';
 import { buildWalls, buildFences } from './strips.js';
+import { createSignals } from './signals.js';
+import { createText } from './text.js';
 
 const CHUNK = 125;
 const RADIUS = CHUNK * 0.75;
+const NEAR = 38; // m, detailed geometry inside this distance
+const FAR = { lampTall: 420, lampStreet: 340, lampHeritage: 300, lanternWall: 140, bench: 170, bin: 90, bollard: 90, planter: 150, trough: 200, fountain: 320, bigBasin: 600, shelter: 420, signal: 220, signCrossing: 180, signGiveWay: 180, stopPole: 220, pedHead: 180, postbox: 110, recycling: 180, ticketMachine: 140, meter: 90, hydrant: 90, signOnly: 180, graniteBlock: 120, flagWhite: 600, flagRed: 600, table: 220, rack: 130 };
 
-function instanced(name, geo, material, items, { maxDist, cap, place }) {
-  const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, Math.min(cap, items.length)));
-  mesh.name = `props:${name}`;
-  mesh.frustumCulled = false;
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const o = new THREE.Object3D(), chunks = new Map();
-  for (const it of items) {
-    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
-    place(it, o);
-    o.updateMatrix();
-    const cx = Math.floor(it.x / CHUNK), cz = Math.floor(it.z / CHUNK), k = `${cx},${cz}`;
-    let c = chunks.get(k);
-    if (!c) chunks.set(k, (c = { x: (cx + 0.5) * CHUNK, z: (cz + 0.5) * CHUNK, y: o.position.y, list: [] }));
-    c.list.push({ x: it.x, y: o.position.y, z: it.z, m: o.matrix.toArray(new Float32Array(16)) });
+/** [model, x, y, z, heading, scaleXZ] for every instance. */
+function placements(data, ground) {
+  const out = [];
+  const put = (model, it, dy = -0.03, scale = 1) => out.push([model, it.x, ground(it.x, it.z) + dy, it.z, it.heading || 0, scale]);
+  data.lamps.forEach((l, i) => put(['lampTall', 'lampStreet', 'lampHeritage'][data.lampStyle[i]], l));
+  for (const k of ['bench', 'bin', 'planter', 'shelter', 'signal']) for (const it of data[{ bench: 'benches', bin: 'bins' }[k] ?? `${k}s`]) put(k, it);
+  for (const it of data.bollards) put(it.x < -250 && it.z > 650 ? 'graniteBlock' : 'bollard', it);
+  for (const it of data.lanterns) put('lanternWall', it, 0);
+  for (const it of data.signs) put(it.kind ? 'signGiveWay' : 'signCrossing', it);
+  for (const [model, list] of [['stopPole', data.stops], ['pedHead', data.peds], ['postbox', data.postboxes], ['recycling', data.recycling],
+    ['ticketMachine', data.ticketm], ['meter', data.meters], ['hydrant', data.hydrants], ['signOnly', data.roadsigns]]) for (const it of list) put(model, it);
+  for (const it of data.flags) put(it.red ? 'flagRed' : 'flagWhite', it);
+  for (const it of data.tables) put(`table${it.umbrella}`, it, -0.01);
+  for (const it of data.racks) put(`rack${it.variant}`, it, -0.01);
+  for (const f of data.fountains) {
+    if (f.style === 2) continue; // Fontaine de la Justice: drawn by the landmarks layer, collider stays here
+    if (f.style === 0 && f.r < 0.9) { put('trough', f, -0.02); continue; }
+    let y = ground(f.x, f.z);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) y = Math.max(y, Math.min(y + 0.3, ground(f.x + dx * f.r, f.z + dz * f.r)));
+    out.push([['fountain', 'bigBasin'][f.style], f.x, y, f.z, 0, f.r]);
   }
+  return out;
+}
+
+function createBatch(items, material) {
+  const geos = new Map(); // model -> [near, far]
+  for (const [model] of items) if (!geos.has(model)) geos.set(model, [G.buildModel(model, true), G.buildModel(model, false)]);
+  let verts = 0;
+  for (const pair of geos.values()) for (const g of pair) verts += g.attributes.position.count;
+  const mesh = new THREE.BatchedMesh(items.length, verts, verts * 2, material);
+  mesh.name = 'props:batch';
+  mesh.sortObjects = false;
+  mesh.perObjectFrustumCulled = true;
+  const ids = new Map([...geos].map(([model, pair]) => [model, pair.map((g) => { const id = mesh.addGeometry(g); g.dispose(); return id; })]));
+  const o = new THREE.Object3D(), colour = new THREE.Color();
+  const list = items.map(([model, x, y, z, heading, scale], i) => {
+    const id = mesh.addInstance(ids.get(model)[1]);
+    o.position.set(x, y, z);
+    o.rotation.y = -heading;
+    o.scale.set(scale, 1, scale);
+    o.updateMatrix();
+    mesh.setMatrixAt(id, o.matrix);
+    mesh.setColorAt(id, colour.setScalar(0.9 + (((i * 2654435761) >>> 8) % 1000) / 5000)); // weathering
+    mesh.setVisibleAt(id, false);
+    return { id, x, y, z, far: FAR[model] ?? FAR[model.replace(/\d$/, '')], geo: ids.get(model), lod: 1, on: false };
+  });
   return {
     mesh,
-    gather(visible, cp) {
-      let n = 0;
-      const out = mesh.instanceMatrix.array, limit = mesh.instanceMatrix.count;
-      for (const c of visible(chunks, maxDist)) {
-        for (const i of c.list) {
-          if (n >= limit) break;
-          if ((i.x - cp.x) ** 2 + (i.y - cp.y) ** 2 + (i.z - cp.z) ** 2 > maxDist * maxDist) continue;
-          out.set(i.m, n++ * 16);
-        }
+    count: list.length,
+    update(cp) {
+      for (const it of list) {
+        const d = Math.hypot(it.x - cp.x, it.y - cp.y, it.z - cp.z);
+        const on = d < it.far, lod = d < NEAR ? 0 : 1;
+        if (on !== it.on) mesh.setVisibleAt(it.id, (it.on = on));
+        if (on && lod !== it.lod) mesh.setGeometryIdAt(it.id, it.geo[(it.lod = lod)]);
       }
-      mesh.count = n;
-      mesh.visible = n > 0;
-      mesh.instanceMatrix.needsUpdate = true;
     },
   };
 }
@@ -48,8 +79,9 @@ function merged(name, chunks, material, maxDist, maxVerts) {
   for (const c of chunks.values()) total += c.pos.length / 3;
   const cap = Math.max(3, Math.min(total, maxVerts));
   const geo = new THREE.BufferGeometry();
-  for (const [attr, key] of [['position', 'pos'], ['normal', 'nor'], ['color', 'col']]) {
-    const a = new THREE.BufferAttribute(new Float32Array(cap * 3), 3);
+  const ATTRS = [['position', 'pos', 3], ['normal', 'nor', 3], ['color', 'col', 3], ['uv', 'uv', 2], ['surf', 'surf', 4]];
+  for (const [attr, key, size] of ATTRS) {
+    const a = new THREE.BufferAttribute(new Float32Array(cap * size), size);
     a.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute(attr, a);
     for (const c of chunks.values()) if (Array.isArray(c[key])) c[key] = new Float32Array(c[key]);
@@ -64,9 +96,7 @@ function merged(name, chunks, material, maxDist, maxVerts) {
       for (const c of visible(chunks, maxDist)) {
         const count = c.pos.length / 3;
         if (n + count > cap) break;
-        geo.attributes.position.array.set(c.pos, n * 3);
-        geo.attributes.normal.array.set(c.nor, n * 3);
-        geo.attributes.color.array.set(c.col, n * 3);
+        for (const [attr, key, size] of ATTRS) geo.attributes[attr].array.set(c[key], n * size);
         n += count;
       }
       geo.setDrawRange(0, n);
@@ -80,55 +110,57 @@ export default {
   name: 'props',
   async load(ctx) {
     const data = parseProps(await ctx.assets.loadJSON(PROPS_FILE));
-    const hf = ctx.heightfield;
-    const ground = (x, z) => hf.getHeight(x, z);
-    const solid = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const fenceMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    const glass = new THREE.MeshLambertMaterial({ color: 0xa9d3e0, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
-    const stand = (it, o) => { o.position.set(it.x, ground(it.x, it.z) - 0.03, it.z); o.rotation.y = -it.heading; };
-    const fountain = (it, o) => {
-      // rim height measured from the highest ground under the basin; the wall reaches 0.7 m below
-      let y = ground(it.x, it.z);
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) y = Math.max(y, Math.min(y + 0.3, ground(it.x + dx * it.r, it.z + dz * it.r)));
-      o.position.set(it.x, y, it.z);
-      o.scale.set(it.r, 1, it.r);
-    };
-    const shelterGeo = G.shelterGlassGeometry();
+    const ground = (x, z) => ctx.heightfield.getHeight(x, z);
+    const { material, loadTextures, dispose: disposeMaterial } = createMaterial();
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0xbfd6d8, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 2 });
 
-    const parts = [
-      instanced('lamps', G.lampGeometry(), solid, data.lamps, { maxDist: 380, cap: 450, place: stand }),
-      instanced('benches', G.benchGeometry(), solid, data.benches, { maxDist: 200, cap: 350, place: stand }),
-      instanced('fountains', G.fountainGeometry(), solid, data.fountains.filter((f) => !f.style), { maxDist: 420, cap: 80, place: fountain }),
-      instanced('basins', G.basinGeometry(), solid, data.fountains.filter((f) => f.style), { maxDist: 600, cap: 40, place: fountain }),
-      instanced('shelters', G.shelterFrameGeometry(), solid, data.shelters, { maxDist: 450, cap: 60, place: stand }),
-      instanced('shelter-glass', shelterGeo, glass, data.shelters, { maxDist: 450, cap: 60, place: stand }),
-      merged('walls', buildWalls(data.walls, ground), solid, 500, 120000),
-      merged('fences', buildFences(data.fences, ground), fenceMat, 220, 90000),
-    ];
+    const batch = createBatch(placements(data, ground), material);
+    const walls = merged('walls', buildWalls(data.walls, ground), material, 450, 150000);
+    const fences = merged('fences', buildFences(data.fences, ground), material, 200, 120000);
+
+    // shelter glass: a small InstancedMesh, hidden with distance
+    const pane = new THREE.InstancedMesh(G.shelterGlassGeometry(), glass, Math.max(1, data.shelters.length));
+    pane.name = 'props:glass';
+    const o = new THREE.Object3D();
+    data.shelters.forEach((s, i) => {
+      o.position.set(s.x, ground(s.x, s.z) - 0.03, s.z);
+      o.rotation.y = -s.heading;
+      o.updateMatrix();
+      pane.setMatrixAt(i, o.matrix);
+    });
+    pane.computeBoundingSphere();
+
+    const signals = createSignals(data, ground);
+    const lettering = createText(data, ground);
 
     const root = new THREE.Group();
     root.name = 'layer:props';
     const shadows = !!ctx.quality?.shadows;
-    for (const { mesh } of parts) {
-      mesh.castShadow = shadows && !/glass|fences/.test(mesh.name);
-      mesh.receiveShadow = shadows && !/glass|fences/.test(mesh.name);
+    for (const mesh of [batch.mesh, walls.mesh, fences.mesh]) {
+      mesh.castShadow = shadows;
+      mesh.receiveShadow = shadows;
       root.add(mesh);
     }
+    root.add(pane, signals.mesh, lettering.mesh);
     ctx.scene.add(root);
 
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sphere = new THREE.Sphere();
     const lastPos = new THREE.Vector3(Infinity, 0, 0), lastQuat = new THREE.Quaternion();
-    let lastProj = 0;
+    let lastProj = 0, textures = null;
 
     function refresh(camera) {
       const proj = camera.fov * 10 + camera.aspect;
-      if (camera.position.distanceToSquared(lastPos) < 16 && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995 && proj === lastProj) return;
-      lastPos.copy(camera.position); lastQuat.copy(camera.quaternion); lastProj = proj;
+      const moved = camera.position.distanceToSquared(lastPos) > 9;
+      if (!moved && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995 && proj === lastProj) return;
+      const cp = camera.position;
+      if (moved) batch.update(cp);
+      lastQuat.copy(camera.quaternion);
+      lastProj = proj;
+      if (moved) lastPos.copy(cp);
       camera.updateMatrixWorld();
       pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(pv);
-      const cp = camera.position;
-      // nearest chunks first, so the caps drop the farthest items
+      // nearest chunks first, so the vertex caps drop the farthest strips
       const visible = (chunks, maxDist) => {
         const out = [];
         for (const c of chunks.values()) {
@@ -140,17 +172,30 @@ export default {
         }
         return out.sort((a, b) => a.d - b.d);
       };
-      for (const p of parts) p.gather(visible, cp);
+      walls.gather(visible);
+      fences.gather(visible);
     }
     refresh(ctx.camera);
 
     return {
       data,
-      update(dt, c) { refresh(c.camera); },
+      count: batch.count,
+      update(dt, c) {
+        if (!textures && c.state !== 'loading') textures = loadTextures().catch((e) => console.warn('[props] textures', e));
+        pane.visible = c.camera.position.y - c.focus.y < 250;
+        refresh(c.camera);
+        signals.update(c.time);
+        lettering.mesh.visible = pane.visible;
+      },
       dispose() {
         ctx.scene.remove(root);
-        for (const { mesh } of parts) { mesh.geometry.dispose(); mesh.dispose?.(); }
-        for (const m of [solid, fenceMat, glass]) m.dispose();
+        batch.mesh.dispose();
+        for (const m of [walls.mesh, fences.mesh, pane]) m.geometry.dispose();
+        glass.dispose();
+        signals.mesh.geometry.dispose();
+        signals.mesh.material.dispose();
+        lettering.dispose();
+        disposeMaterial();
       },
     };
   },

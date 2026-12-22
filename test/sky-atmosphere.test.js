@@ -1,0 +1,182 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {
+  ATMO, SUN_SCALE, buildAtmosphere, groundLighting, aerial, layerDepth, skyViewV, skyViewEl, rayleighPhase, miePhase, luminance,
+} from '../src/world/sky/atmosphere.js';
+import { installSkyChunks, aerialGlsl, SKY_CASCADES } from '../src/world/sky/chunks.js';
+import { sunDirection, cascadeHalves, RIDE_CASCADES, agx, neutral, toneMap, cameraCurve } from '../src/world/sky/math.js';
+
+const s = sunDirection(235, 30);
+const SUN = [s.x, s.y, s.z];
+const atmoP = buildAtmosphere(SUN, { viewerAltitude: 450 });
+const g = groundLighting(SUN);
+const rel = (a, b) => Math.abs(a - b) / Math.max(1e-9, Math.abs(b));
+
+test('phase functions integrate to 1 over the sphere', () => {
+  for (const f of [(mu) => rayleighPhase(mu), (mu) => miePhase(mu, 0.78)]) {
+    let sum = 0;
+    const N = 4000;
+    for (let i = 0; i < N; i++) { const mu = -1 + (2 * (i + 0.5)) / N; sum += f(mu) * 2 * Math.PI * (2 / N); }
+    assert.ok(Math.abs(sum - 1) < 0.01, `∫p = ${sum}`);
+  }
+});
+
+test('sky-view latitude mapping is invertible and dense at the horizon', () => {
+  for (const el of [-1.5, -0.3, -0.01, 0, 0.01, 0.2, 1.2]) assert.ok(Math.abs(skyViewEl(skyViewV(el)) - el) < 1e-9);
+  assert.ok(skyViewV(0.05) - skyViewV(0) > skyViewV(1.0) - skyViewV(0.95));
+});
+
+test('exponential layer depth matches numeric integration', () => {
+  for (const [h0, h1, d, H, base] of [[400, 400, 5000, 1200, 0], [375, 2500, 35000, 1200, 0], [1100, 450, 3000, 180, 372.13], [380, 372, 20000, 180, 372.13]]) {
+    let num = 0;
+    const N = 20000;
+    for (let i = 0; i < N; i++) { const t = (i + 0.5) / N; num += Math.exp(-((h0 + (h1 - h0) * t) - base) / H) * (d / N); }
+    assert.ok(rel(layerDepth(h0, h1, d, H, base), num) < 1e-3);
+  }
+});
+
+test('sun at the lake: warm, ~4.5–5.5 light units, fast path agrees with the LUTs', async () => {
+  const a = await atmoP;
+  const E = g.sunGround;
+  assert.ok(E[0] > E[1] && E[1] > E[2], 'reddened by the atmosphere');
+  assert.ok(E[0] * SUN_SCALE > 4 && E[0] * SUN_SCALE < 6);
+  for (let c = 0; c < 3; c++) {
+    assert.ok(rel(a.sunGround[c], E[c]) < 0.03);
+    assert.ok(rel(a.msGround[c], g.msGround[c]) < 0.15);
+  }
+});
+
+test('sky: deep blue zenith, paler and brighter horizon, warm glow around the sun', async () => {
+  const a = await atmoP;
+  const zen = a.skyRadiance([0, 1, 0]);
+  const away = a.skyRadiance([-s.x, 0.02, -s.z]);
+  const toward = a.skyRadiance([s.x, 0.02, s.z]);
+  const nearSun = a.skyRadiance([s.x * 0.95, s.y + 0.05, s.z * 0.95]);
+  assert.ok(zen[2] / zen[0] > 3.5, 'zenith is deep blue');
+  assert.ok(away[2] / away[0] < zen[2] / zen[0] * 0.6, 'horizon is paler');
+  assert.ok(luminance(away) > 2 * luminance(zen), 'horizon brighter than zenith');
+  assert.ok(luminance(toward) > 1.15 * luminance(away), 'sun side brighter');
+  assert.ok(toward[0] / toward[2] > away[0] / away[2] * 1.3, 'sun side warmer');
+  const sideSameEl = a.skyRadiance([s.z, s.y + 0.05, -s.x]);
+  assert.ok(luminance(nearSun) > 2 * luminance(sideSameEl), 'aureole');
+  // LUT vs direct ray march
+  for (const d of [[0, 1, 0], [-s.x, 0.1, -s.z], [s.z, 0.3, -s.x]]) {
+    const L = a.skyRadiance(d), X = a.skyRadianceExact(d, 450);
+    for (let c = 0; c < 3; c++) assert.ok(rel(L[c], X[c]) < 0.06, `LUT ${L} vs exact ${X}`);
+  }
+  // sunlit plaster (albedo 0.6) is brighter than the blue sky but within ~2 stops of the horizon
+  const plaster = (0.6 * luminance(g.sunGround) * 0.7) / Math.PI;
+  assert.ok(plaster > luminance(zen) && plaster < 6 * luminance(away));
+  // sky/sun irradiance ratio of a clear-to-hazy day
+  const ratio = luminance(a.skyIrradiance) / (luminance(g.sunGround) * s.y);
+  assert.ok(ratio > 0.1 && ratio < 0.5, `diffuse/direct ${ratio}`);
+});
+
+test('aerial perspective: identity up close, blue-grey away from the sun, warm towards it, converges to the horizon sky', async () => {
+  const a = await atmoP;
+  const ap = (cam, p) => aerial(ATMO, g.sunDir, g.sunGround, g.msGround, cam, p);
+  const near = ap([0, 500, 0], [5, 500, 0]);
+  assert.ok(near.T.every((t) => t > 0.999) && near.L.every((l) => l < 1e-3));
+  // monotone with distance over the lake
+  let prevT = 1;
+  for (const d of [1000, 5000, 15000, 40000]) {
+    const r = ap([0, 375, 0], [0, 372.2, d]);
+    assert.ok(r.T[1] < prevT);
+    prevT = r.T[1];
+  }
+  // Alps across the lake (15–40 km, high): faded but still visible (transmittance in green 0.3–0.85)
+  for (const [d, y] of [[15000, 2000], [35000, 3000]]) {
+    const r = ap([-400, 376, 830], [-400, y, 830 + d]);
+    assert.ok(r.T[1] > 0.3 && r.T[1] < 0.85, `T@${d} = ${r.T}`);
+    assert.ok(r.T[2] < r.T[0], 'blue extinguished first → bluish veil');
+  }
+  // away from the sun the veil is blue-grey, towards the sun warm
+  const awayL = ap([0, 380, 0], [-s.x * 20000, 380, -s.z * 20000]).L;
+  const towardL = ap([0, 380, 0], [s.x * 20000, 380, s.z * 20000]).L;
+  assert.ok(awayL[2] > awayL[0], 'blue-grey away');
+  assert.ok(towardL[0] / towardL[2] > awayL[0] / awayL[2] * 1.3, 'warmer towards the sun');
+  assert.ok(luminance(towardL) > luminance(awayL));
+  // thicker low over the lake than at the same distance higher up
+  const low = ap([0, 380, 0], [0, 380, 8000]), high = ap([0, 900, 0], [0, 900, 8000]);
+  assert.ok(low.T[1] < high.T[1]);
+  // very far horizontal haze ≈ the sky at the horizon (no seam between far geometry and sky)
+  const far = ap([0, 450, 0], [-s.x * 300000, 450, -s.z * 300000]).L;
+  const sky = a.skyRadiance([-s.x, 0.003, -s.z]);
+  assert.ok(rel(luminance(far), luminance(sky)) < 0.4, `far ${far} vs sky ${sky}`);
+});
+
+test('fog/lights chunks install over three.js r188 chunks', () => {
+  const SC = { ...THREE.ShaderChunk };
+  const fake = { ShaderChunk: SC };
+  const c = { A: ATMO, sunDir: g.sunDir, sunE: g.sunGround.map((v) => v * SUN_SCALE), msE: g.msGround.map((v) => v * SUN_SCALE) };
+  const info = installSkyChunks(fake, c);
+  assert.ok(info.csm, 'cascaded directional block replaced');
+  assert.match(SC.fog_vertex, /vFogRay = transpose\( mat3\( viewMatrix \) \) \* mvPosition\.xyz/);
+  assert.match(SC.fog_vertex, /vFogDepth/); // kept for custom shaders
+  assert.match(SC.fog_pars_fragment, /skyAerial/);
+  assert.match(SC.tonemapping_fragment, /skyApHdr/);
+  assert.match(SC.fog_fragment, /linearToOutputTexel/);
+  assert.doesNotMatch(aerialGlsl(c), /NaN|Infinity|undefined/);
+  // three's unroll_loop regex must match each loop of the patched block
+  const unroll = /#pragma unroll_loop_start\s+for\s*\(\s*int\s+i\s*=\s*(\d+)\s*;\s*i\s*<\s*(\d+)\s*;\s*i\s*\+\+\s*\)\s*{([\s\S]+?)}\s+#pragma unroll_loop_end/g;
+  const src = SC.lights_fragment_begin.replace(/NUM_DIR_LIGHTS/g, '4').replace(/NUM_POINT_LIGHTS|NUM_SPOT_LIGHTS|NUM_SUN_LIGHTS|NUM_RECT_AREA_LIGHTS|NUM_HEMI_LIGHTS|NUM_SPOT_LIGHT_COORDS/g, '0');
+  const loops = [...src.matchAll(unroll)].map((m) => [m[1], m[2]]);
+  assert.ok(loops.some(([a, b]) => a === '0' && b === String(SKY_CASCADES)), 'cascade loop');
+  assert.ok(loops.some(([a, b]) => a === String(SKY_CASCADES) && b === '4'), 'extra directional lights');
+  // the cascade body samples each cascade's own map and blends
+  assert.match(SC.lights_fragment_begin, /directionalShadowMap\[ i \]/);
+  assert.match(SC.lights_fragment_begin, /skyAcc \+ skyRem/);
+});
+
+test('cascades: nested, fixed while riding, grow with altitude', () => {
+  assert.deepEqual(cascadeHalves('ride', 9000, 4000), RIDE_CASCADES);
+  for (const [dist, agl] of [[10, 2], [600, 300], [3000, 900]]) {
+    const h = cascadeHalves('flyover', dist, agl);
+    assert.ok(h[0] < h[1] && h[1] < h[2]);
+    assert.ok(h.every((x, k) => x >= RIDE_CASCADES[k]));
+  }
+  assert.ok(cascadeHalves('flyover', 3000, 900)[2] > cascadeHalves('flyover', 600, 300)[2]);
+});
+
+test('tone curves: monotone, bounded, AgX/Neutral/ACES selectable', () => {
+  for (const name of ['agx', 'aces', 'neutral']) {
+    let prev = -1;
+    for (let x = 0; x <= 16; x += 0.125) {
+      const y = toneMap(name, [x, x, x])[1];
+      assert.ok(y >= prev - 1e-9 && y <= 1 + 1e-9, `${name} at ${x}`);
+      prev = y;
+    }
+  }
+  assert.ok(neutral([0.5, 0.3, 0.2])[0] > neutral([0.5, 0.3, 0.2])[2]); // hue kept below the knee
+  assert.ok(agx([100, 100, 100]).every((v) => v > 0.9));
+});
+
+test('camera curve: monotone, bounded, greys stay grey, more contrast around mid-grey than linear', () => {
+  let prev = -1;
+  for (let x = 0; x <= 16; x += 0.0625) {
+    const y = cameraCurve([x, x, x], 1);
+    assert.ok(Math.abs(y[0] - y[2]) < 1e-6, `neutral at ${x}`); // no toe tint: shade greys stay grey
+    assert.ok(y[1] >= prev - 1e-9 && y[1] <= 1 + 1e-9, `monotone/bounded at ${x}`);
+    prev = y[1];
+  }
+  const lo = cameraCurve([0.09, 0.09, 0.09])[1], hi = cameraCurve([0.36, 0.36, 0.36])[1];
+  assert.ok(hi / lo > 3.2, `local contrast ${hi / lo}`); // > linear's 4× / shoulder compression → ≥ ~3.2
+  // saturation boost keeps hue order
+  const c = cameraCurve([0.3, 0.2, 0.1]);
+  assert.ok(c[0] > c[1] && c[1] > c[2]);
+});
+
+test('SHADOW_NEAR_LAYER: rendered by the near cascades only', async () => {
+  const { createCascades } = await import('../src/world/sky/shadows.js');
+  const { SHADOW_NEAR_LAYER, NEAR_CASCADES, SHADOW_LAYER } = await import('../src/world/sky/math.js');
+  assert.ok(![0, SHADOW_LAYER, 6].includes(SHADOW_NEAR_LAYER));
+  const camera = new THREE.PerspectiveCamera();
+  const ctx = { THREE, renderer: { shadowMap: {} }, camera, scene: new THREE.Scene() };
+  const cs = createCascades(ctx, { root: new THREE.Group(), dir: new THREE.Vector3(0.5, 0.6, 0.6).normalize(), color: 0xffffff, intensity: 1 });
+  const probe = new THREE.Layers(); probe.set(SHADOW_NEAR_LAYER);
+  cs.lights.forEach((l, k) => assert.equal(probe.test(l.shadow.camera.layers), k < NEAR_CASCADES, `cascade ${k}`));
+  cs.setProxyMode(true);
+  assert.equal(probe.test(cs.lights[cs.lights.length - 1].shadow.camera.layers), false);
+  assert.ok(NEAR_CASCADES >= 1 && NEAR_CASCADES < cs.lights.length);
+});

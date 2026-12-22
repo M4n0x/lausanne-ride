@@ -1,0 +1,215 @@
+// Track geometry: ballast bed strips, rails (merged), concrete sleepers (instanced near the focus).
+// Builders return plain typed arrays (Node-safe, testable); index.js wraps them in three.js objects.
+// Owner: rail agent.
+import { GAUGE_HALF } from './materials.js';
+import { hash01 } from './format.js';
+
+// Ballast cross-section (offset m, height m relative to the bed level = sleeper top)
+const BALLAST = [[-4.4, -0.85], [-3.75, -0.4], [-3.05, -0.15], [-2.35, -0.068], [-1.6, -0.058], [-0.75, -0.05], [0.75, -0.05], [1.6, -0.058], [2.35, -0.068], [3.05, -0.15], [3.75, -0.4], [4.4, -0.85]];
+
+// Rail profile (UIC 54-ish), x across, y up from the rail foot (on the sleeper top)
+const RAIL = [[-0.075, 0.0], [-0.075, 0.012], [-0.012, 0.032], [-0.009, 0.045], [-0.009, 0.122], [-0.036, 0.133], [-0.036, 0.162],
+  [-0.028, 0.172], [0.028, 0.172], [0.036, 0.162], [0.036, 0.133], [0.009, 0.122], [0.009, 0.045], [0.012, 0.032], [0.075, 0.012], [0.075, 0.0]];
+const SHINE = (i) => (i >= 6 && i <= 8 ? 1 : i === 5 || i === 9 ? 0.35 : 0); // running surface + gauge corner
+
+export const SLEEPER_STEP = 0.6;
+
+/** Per-vertex frames of a [x,z,y] polyline: tangent (tx,tz), normal (nx,nz = left), arc length s. */
+function frames(P) {
+  const n = P.length / 3;
+  const t = new Float32Array(n * 2), s = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    let dx = P[3 * b] - P[3 * a], dz = P[3 * b + 1] - P[3 * a + 1];
+    const L = Math.hypot(dx, dz) || 1;
+    t[2 * i] = dx / L; t[2 * i + 1] = dz / L;
+    if (i > 0) s[i] = s[i - 1] + Math.hypot(P[3 * i] - P[3 * i - 3], P[3 * i + 1] - P[3 * i - 2]);
+  }
+  return { t, s, n };
+}
+
+/** Polyline [x,z,y] resampled so that no segment is longer than `step` (original vertices kept). */
+export function densify(P, step) {
+  const out = [P[0], P[1], P[2]];
+  for (let i = 3; i < P.length; i += 3) {
+    const L = Math.hypot(P[i] - P[i - 3], P[i + 1] - P[i - 2]);
+    const m = Math.max(1, Math.ceil(L / step));
+    for (let k = 1; k <= m; k++) {
+      const f = k / m;
+      out.push(P[i - 3] + (P[i] - P[i - 3]) * f, P[i - 2] + (P[i + 1] - P[i - 2]) * f, P[i - 1] + (P[i + 2] - P[i - 1]) * f);
+    }
+  }
+  return new Float32Array(out);
+}
+
+// Draping: where the terrain mesh rises above the ballast profile (DTM noise, platform-side ground, old
+// embankments) the ballast vertices are lifted onto it (+ margin), at most LIFT[j] m, so no ground pokes
+// through between tracks. The sleeper zone is never lifted above the sleeper bottoms.
+const LIFT = BALLAST.map(([o]) => (Math.abs(o) <= 0.8 ? 0.02 : Math.abs(o) <= 1.7 ? 0.07 : Math.abs(o) <= 4 ? 0.55 : 0));
+const DRAPE_STEP = 2.5;
+
+/**
+ * Ballast strips for all tracks → { position, normal, track (s, offset, kind), index }.
+ * heightAt(x, z) (optional): terrain mesh height, enables draping (tracks resampled every DRAPE_STEP m).
+ */
+export function buildBallast(tracks, heightAt = null) {
+  const polys = tracks.map((tr) => (heightAt ? densify(tr.P, DRAPE_STEP) : tr.P));
+  let nv = 0, ni = 0;
+  for (const P of polys) { const n = P.length / 3; nv += n * BALLAST.length; ni += (n - 1) * (BALLAST.length - 1) * 6; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), trk = new Float32Array(nv * 3);
+  const idx = new Uint32Array(ni);
+  let v = 0, k = 0;
+  tracks.forEach((tr, ti) => {
+    const P = polys[ti], { t, s, n } = frames(P);
+    const v0 = v;
+    for (let i = 0; i < n; i++) {
+      const nx = -t[2 * i + 1], nz = t[2 * i]; // left normal (x,z)
+      for (let j = 0; j < BALLAST.length; j++) {
+        const [o, h] = BALLAST[j];
+        const x = P[3 * i] + nx * o, z = P[3 * i + 1] + nz * o;
+        let y = P[3 * i + 2] + h;
+        if (heightAt && LIFT[j] > 0) {
+          const g = heightAt(x, z) + (Math.abs(o) <= 3.1 ? 0.05 : 0.0);
+          if (g > y) y = Math.min(g, y + LIFT[j]);
+        }
+        pos[3 * v] = x; pos[3 * v + 1] = y; pos[3 * v + 2] = z;
+        // section normal: slope of the neighbouring cross-section edges
+        const ja = Math.max(0, j - 1), jb = Math.min(BALLAST.length - 1, j + 1);
+        const dO = BALLAST[jb][0] - BALLAST[ja][0], dH = BALLAST[jb][1] - BALLAST[ja][1];
+        const L = Math.hypot(dO, dH);
+        const cy = dO / L, co = -dH / L;
+        nor[3 * v] = nx * co; nor[3 * v + 1] = cy; nor[3 * v + 2] = nz * co;
+        trk[3 * v] = s[i]; trk[3 * v + 1] = o; trk[3 * v + 2] = tr.kind;
+        v++;
+      }
+    }
+    const W = BALLAST.length;
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < W - 1; j++) {
+      const a = v0 + i * W + j, b = a + W;
+      // the section runs right→left (offset increasing = left), tangent forward: CCW from above = (a, a+1, b)
+      idx[k++] = a; idx[k++] = a + 1; idx[k++] = b;
+      idx[k++] = b; idx[k++] = a + 1; idx[k++] = b + 1;
+    }
+  });
+  return { position: pos, normal: nor, track: trk, index: idx.subarray(0, k) };
+}
+
+/** Rail meshes (two rails per track, flat-shaded profile faces) → { position, normal, shine, index } */
+export function buildRails(tracks) {
+  const E = RAIL.length - 1; // faces per ring
+  let nv = 0, ni = 0;
+  for (const tr of tracks) { const n = tr.P.length / 3; nv += 2 * n * E * 2; ni += 2 * (n - 1) * E * 6; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), shine = new Float32Array(nv);
+  const idx = new Uint32Array(ni);
+  let v = 0, k = 0;
+  for (const tr of tracks) {
+    const P = tr.P, { t, n } = frames(P);
+    for (const side of [-1, 1]) {
+      const v0 = v;
+      for (let i = 0; i < n; i++) {
+        const nx = -t[2 * i + 1], nz = t[2 * i];
+        const cx = P[3 * i] + nx * side * GAUGE_HALF, cz = P[3 * i + 1] + nz * side * GAUGE_HALF, cy = P[3 * i + 2];
+        for (let e = 0; e < E; e++) {
+          const a = RAIL[e], b = RAIL[e + 1];
+          const dO = b[0] - a[0], dH = b[1] - a[1], L = Math.hypot(dO, dH) || 1;
+          // outward normal of the profile edge (profile is ordered left→over the top→right; outward = (dH, -dO))
+          const no = dH / L, ny = -dO / L;
+          for (const p of [a, b]) {
+            pos[3 * v] = cx + nx * p[0]; pos[3 * v + 1] = cy + p[1]; pos[3 * v + 2] = cz + nz * p[0];
+            nor[3 * v] = nx * -no; nor[3 * v + 1] = -ny; nor[3 * v + 2] = nz * -no;
+            shine[v] = SHINE(e);
+            v++;
+          }
+        }
+      }
+      const R = E * 2;
+      for (let i = 0; i < n - 1; i++) for (let e = 0; e < E; e++) {
+        const a = v0 + i * R + 2 * e, b = a + R;
+        idx[k++] = a; idx[k++] = b; idx[k++] = a + 1;
+        idx[k++] = a + 1; idx[k++] = b; idx[k++] = b + 1;
+      }
+    }
+  }
+  return { position: pos, normal: nor, shine, index: idx.subarray(0, k) };
+}
+
+/**
+ * Sleeper placements: every SLEEPER_STEP m along each track, skipping spots already covered by another
+ * track's sleeper (switches). → { x, z, y, yaw (Float32Array each), wood (Uint8Array), cells: Map(key → [i...]) }
+ */
+export function buildSleepers(tracks, cell = 32) {
+  const xs = [], zs = [], ys = [], yaw = [], wood = [];
+  const grid = new Map();
+  const key = (x, z) => `${Math.floor(x / 1.0)},${Math.floor(z / 1.0)}`;
+  const near = (x, z) => {
+    const gx = Math.floor(x), gz = Math.floor(z);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const l = grid.get(`${gx + a},${gz + b}`);
+      if (l) for (const j of l) if (Math.hypot(xs[j] - x, zs[j] - z) < 0.5) return true;
+    }
+    return false;
+  };
+  const order = tracks.map((t, i) => i).sort((a, b) => tracks[a].kind - tracks[b].kind);
+  for (const ti of order) {
+    const tr = tracks[ti], P = tr.P, n = P.length / 3;
+    let carry = SLEEPER_STEP * 0.5;
+    const isWood = tr.kind >= 2 && hash01(tr.id) < 0.7;
+    for (let i = 0; i < n - 1; i++) {
+      const x0 = P[3 * i], z0 = P[3 * i + 1], y0 = P[3 * i + 2];
+      const dx = P[3 * i + 3] - x0, dz = P[3 * i + 4] - z0, dy = P[3 * i + 5] - y0;
+      const L = Math.hypot(dx, dz);
+      if (L < 1e-4) continue;
+      let d = carry;
+      while (d < L) {
+        const f = d / L;
+        const x = x0 + dx * f, z = z0 + dz * f;
+        if (!near(x, z)) {
+          const j = xs.length;
+          xs.push(x); zs.push(z); ys.push(y0 + dy * f); yaw.push(Math.atan2(dx, dz)); wood.push(isWood ? 1 : 0);
+          const kk = key(x, z);
+          if (!grid.has(kk)) grid.set(kk, []);
+          grid.get(kk).push(j);
+        }
+        d += SLEEPER_STEP;
+      }
+      carry = d - L;
+    }
+  }
+  // bucket by cell
+  const cells = new Map();
+  for (let j = 0; j < xs.length; j++) {
+    const ck = `${Math.floor(xs[j] / cell)},${Math.floor(zs[j] / cell)}`;
+    if (!cells.has(ck)) cells.set(ck, []);
+    cells.get(ck).push(j);
+  }
+  return { x: Float32Array.from(xs), z: Float32Array.from(zs), y: Float32Array.from(ys), yaw: Float32Array.from(yaw), wood: Uint8Array.from(wood), cells, cell, count: xs.length };
+}
+
+/** B 70 concrete sleeper (2.6 × 0.26 × 0.21 m, tapered top), top face at y = 0. → { position, normal, index } */
+export function sleeperGeometry() {
+  const hl = 1.3, wb = 0.15, wt = 0.11, h = 0.21, wm = 0.09; // half length, half widths bottom/top, height, mid narrowing
+  // vertices: per face (flat shading)
+  const pos = [], nor = [], idx = [];
+  const quad = (a, b, c, d, n) => {
+    const v = pos.length / 3;
+    for (const p of [a, b, c, d]) { pos.push(...p); nor.push(...n); }
+    idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  };
+  // top: three sections (wider at the rail seats, narrower in the middle)
+  const xs = [-hl, -0.45, 0.45, hl];
+  const ws = [wt, wm, wm, wt];
+  for (let i = 0; i < 3; i++) {
+    quad([xs[i], 0, -ws[i]], [xs[i], 0, ws[i]], [xs[i + 1], 0, ws[i + 1]], [xs[i + 1], 0, -ws[i + 1]], [0, 1, 0]);
+    // sides
+    const s = (wb - wt) / h;
+    quad([xs[i], 0, ws[i]], [xs[i], -h, ws[i] + (wb - wt)], [xs[i + 1], -h, ws[i + 1] + (wb - wt)], [xs[i + 1], 0, ws[i + 1]], norm([0, (wb - wt) / h, 1]));
+    quad([xs[i + 1], 0, -ws[i + 1]], [xs[i + 1], -h, -ws[i + 1] - (wb - wt)], [xs[i], -h, -ws[i] - (wb - wt)], [xs[i], 0, -ws[i]], norm([0, (wb - wt) / h, -1]));
+    void s;
+  }
+  // ends
+  quad([hl, 0, wt], [hl, -h, wb], [hl, -h, -wb], [hl, 0, -wt], [1, 0, 0]);
+  quad([-hl, 0, -wt], [-hl, -h, -wb], [-hl, -h, wb], [-hl, 0, wt], [-1, 0, 0]);
+  return { position: new Float32Array(pos), normal: new Float32Array(nor), index: new Uint16Array(idx) };
+}
+
+function norm(v) { const L = Math.hypot(...v); return v.map((c) => c / L); }

@@ -53,3 +53,36 @@ clearances, approach decks).
    structure's deck so carriageway and pavements agree.
 4. Piers: evenly spaced (arch 11.5 m, beam 24 m, footbridge 16 m), spacing/phase searched to keep
    them off the streets and railway tracks underneath. Grand-Pont gets stone arches between piers.
+
+## Wave 5: photoreal surfaces
+
+```sh
+.venv/bin/python pipeline/roads/materials.py   # Poly Haven CC0 1k maps (cached in data-raw/roads-real/) -> public/data/materials/road-*/
+.venv/bin/python pipeline/roads/busstops.py    # OSM bus stops (Overpass, cached) -> public/data/roads/busstops.json
+```
+
+Sets (2.2 MB total, loaded 1 s after `ready`, packed into two texture arrays in `src/world/roads/pack-worker.js`):
+asphalt_01, concrete_pavement (sidewalks), gravel_floor, cobblestone_floor_08 (setts), granite_tile (steps, curbs,
+bridge stone), old_planks_02 (surface=wood). Albedo is recalibrated in the shader to real-world means (`TARGET`).
+Curbs: `planCurbs` / `curbRun` in build.js (granite, 0.13 m, where sidewalks or squares meet carriageways;
+`ctx.roads.curbs` for traffic). Drains and manholes are two instanced decal meshes. `?nopbr` keeps the flat colours.
+
+## Wave 6: named bridges and lawns
+
+```sh
+.venv/bin/python pipeline/roads/lawns.py                     # orthophoto lawns inside paved areas -> data-raw/roads-real/lawns.json
+.venv/bin/python pipeline/roads/build_roads.py --areas-only  # re-cut areas.bin.gz + render.json (keeps `lift`)
+```
+
+`lawns.py` uses the grass pipeline's greenness test (ExG, saturation, low canopy height) restricted to the paved
+mask, and it is idempotent. `build_areas` subtracts the lawns (25 lawns, 1573 m²). When `lawns.json` is missing,
+`--areas-only` reproduces the earlier output byte for byte. After a re-cut, rerun the grass mask, which reads areas.bin.gz.
+
+Named bridges (`src/world/roads/bridges.js`; `bridgeLayout` is shared by the renderer and the colliders):
+- Grand-Pont: 19 round arches with 7.2 m openings, dark ashlar, impost and coping bands, a 2022 concrete deck
+  slab, and the 1892 cast-iron balustrade (procedural, dithered, its own `roads:iron` mesh).
+- Pont Chauderon: segmental concrete arches of 28.75 m on masonry piers, a spandrel arcade and a dark railing.
+- Pont Bessières: a reseda-green steel arch with 5 ribs, lattice posts, masonry abutments and four obelisks.
+
+New sets: road-ashlar (castle_wall_slates) and road-concrete (concrete_wall_008), both CC0 from Poly Haven; the
+set total is 3.1 MB.

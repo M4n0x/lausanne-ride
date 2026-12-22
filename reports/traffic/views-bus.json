@@ -1,0 +1,76 @@
+[
+{
+"name": "00-wait",
+"eval": "new Promise(r=>{const f=()=>window.__game.ctx.layers.traffic?.wires?r():setTimeout(f,200);f();})",
+"wait": 300
+},
+{
+"name": "01-stf",
+"teleport": [
+-60,
+-590,
+1.4
+],
+"wait": 25000
+},
+{
+"name": "bus-front",
+"eval": "(()=>{const L=__game.ctx.layers.traffic;const cam=__game.ctx.camera.position;const b=L.sim.cars.filter(c=>c.route&&c.route.run.line.trolley).sort((a,b)=>Math.hypot(a.x-cam.x,a.z-cam.z)-Math.hypot(b.x-cam.x,b.z-cam.z))[0];if(!b)return 'none';window.__bus=b;const sh=Math.sin(b.heading),ch=-Math.cos(b.heading),rx=-ch,rz=sh;__game.setCamera(b.x+sh*15-rx*4,b.y+2.0,b.z+ch*15-rz*4,b.x+sh*3,b.y+1.8,b.z+ch*3);return b.route.run.line.ref+' '+b.type;})()",
+"wait": 600
+},
+{
+"name": "bus-side",
+"eval": "(()=>{const b=window.__bus;if(!b)return;const sh=Math.sin(b.heading),ch=-Math.cos(b.heading),rx=-ch,rz=sh;__game.setCamera(b.x-rx*10-sh*4,b.y+1.9,b.z-rz*10-ch*4,b.x-sh*4,b.y+1.6,b.z-ch*4);})()",
+"wait": 600
+},
+{
+"name": "bus-poles",
+"eval": "(()=>{const b=window.__bus;if(!b)return;const sh=Math.sin(b.heading),ch=-Math.cos(b.heading),rx=-ch,rz=sh;__game.setCamera(b.x-rx*8-sh*16,b.y+3.0,b.z-rz*8-ch*16,b.x-sh*4,b.y+4.2,b.z-ch*4);})()",
+"wait": 600
+},
+{
+"name": "bus-stop",
+"eval": "(()=>{const L=__game.ctx.layers.traffic;const bs=L.sim.cars.filter(c=>c.route&&c.dwell>2);const b=bs[0];if(!b)return 'none';window.__bus=b;const sh=Math.sin(b.heading),ch=-Math.cos(b.heading),rx=-ch,rz=sh;__game.setCamera(b.x+sh*14+rx*1.2,b.y+3.2,b.z+ch*14+rz*1.2,b.x-sh*3+rx*2.5,b.y+1.2,b.z-ch*3+rz*2.5);return JSON.stringify(L.busesNear(b.x,b.z,5)[0]);})()",
+"wait": 600
+},
+{
+"name": "pair-art-3q",
+"eval": "(()=>{const L=__game.ctx.layers.traffic;const cam=__game.ctx.camera.position;const b=L.sim.cars.filter(c=>c.route&&(c.type===5)).sort((a,b)=>Math.hypot(a.x-cam.x,a.z-cam.z)-Math.hypot(b.x-cam.x,b.z-cam.z))[0];if(!b)return 'none';const sh=Math.sin(b.heading),ch=-Math.cos(b.heading),rx=-ch,rz=sh;__game.setCamera(b.x+sh*9-rx*9,b.y+1.7,b.z+ch*9-rz*9,b.x-sh*1,b.y+1.6,b.z-ch*1);return b.route.run.line.ref;})()",
+"wait": 600
+},
+{
+"name": "pair-art-front",
+"eval": "(()=>{const L=__game.ctx.layers.traffic;const cam=__game.ctx.camera.position;const b=L.sim.cars.filter(c=>c.route&&(c.type===5)).sort((a,b)=>Math.hypot(a.x-cam.x,a.z-cam.z)-Math.hypot(b.x-cam.x,b.z-cam.z))[0];if(!b)return 'none';const sh=Math.sin(b.heading),ch=-Math.cos(b.heading),rx=-ch,rz=sh;__game.setCamera(b.x+sh*17-rx*4.5,b.y+1.8,b.z+ch*17-rz*4.5,b.x+sh*2,b.y+1.7,b.z+ch*2);return b.route.run.line.ref;})()",
+"wait": 600
+},
+{
+"name": "02-line9",
+"eval": "(()=>{const S=__game.ctx.layers.traffic.sim;const r=S.runs.find(r=>r.line.ref==='9');const H=r.line.headway,t0=S.time+r.offset+40;const at=(t0-Math.floor(t0/H)*H)*4.2;let k=0;while(k+1<r.lanes.length&&r.cum[k+1]<=at)k++;const el=S.lanes[r.lanes[k]];__game.teleport(el.cx,el.cz,1.4);return [at,el.cx,el.cz].join(',');})()",
+"wait": 3000
+},
+{
+"name": "03-wait-dbl",
+"eval": "new Promise(r=>{const t0=performance.now();const f=()=>{const L=__game.ctx.layers.traffic;const c=__game.ctx.camera.position;const b=L.sim.cars.find(c2=>c2.type===6&&Math.hypot(c2.x-c.x,c2.z-c.z)<150);if(b||performance.now()-t0>110000)r(b?'found':'timeout');else setTimeout(f,500);};f();})",
+"wait": 300
+},
+{
+"name": "pair-dbl-3q",
+"eval": "(()=>{const L=__game.ctx.layers.traffic;const cam=__game.ctx.camera.position;const b=L.sim.cars.filter(c=>c.route&&(c.type===6)).sort((a,b)=>Math.hypot(a.x-cam.x,a.z-cam.z)-Math.hypot(b.x-cam.x,b.z-cam.z))[0];if(!b)return 'none';const sh=Math.sin(b.heading),ch=-Math.cos(b.heading),rx=-ch,rz=sh;__game.setCamera(b.x+sh*14-rx*7,b.y+1.8,b.z+ch*14-rz*7,b.x-sh*2,b.y+1.6,b.z-ch*2);return b.route.run.line.ref;})()",
+"wait": 600
+},
+{
+"name": "pair-solo-3q",
+"eval": "(()=>{const L=__game.ctx.layers.traffic;const cam=__game.ctx.camera.position;const b=L.sim.cars.filter(c=>c.route&&(c.type===7)).sort((a,b)=>Math.hypot(a.x-cam.x,a.z-cam.z)-Math.hypot(b.x-cam.x,b.z-cam.z))[0];if(!b)return 'none';const sh=Math.sin(b.heading),ch=-Math.cos(b.heading),rx=-ch,rz=sh;__game.setCamera(b.x+sh*10-rx*8,b.y+1.7,b.z+ch*10-rz*8,b.x,b.y+1.5,b.z);return b.route.run.line.ref;})()",
+"wait": 600
+},
+{
+"name": "pair-doors",
+"eval": "(()=>{const L=__game.ctx.layers.traffic;const b=L.sim.cars.find(c=>c.route&&c.doors);if(!b)return 'none';const sh=Math.sin(b.heading),ch=-Math.cos(b.heading),rx=-ch,rz=sh;__game.setCamera(b.x+rx*7+sh*6,b.y+1.8,b.z+rz*7+ch*6,b.x-sh*1,b.y+1.4,b.z-ch*1);return b.route.run.line.ref+' '+b.type;})()",
+"wait": 600
+},
+{
+"name": "stats",
+"eval": "JSON.stringify({s:window.__game.ctx.layers.traffic.state,st:window.__game.ctx.layers.traffic.stats()})",
+"wait": 100
+}
+]

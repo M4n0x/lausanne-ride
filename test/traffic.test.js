@@ -1,0 +1,243 @@
+// Traffic: data contract, parked-car placement rules, vehicle models, and the moving-traffic simulation.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { TYPES, COLOURS, parseNetwork, parseParked, segRectDistance, footprintRing, dockKeepOut, carInKeepOut } from '../src/world/traffic/format.js';
+import { vehicleMesh, busMesh, wheelMesh } from '../src/world/traffic/models.js';
+import { createTraffic, buildLanes, elPoint } from '../src/world/traffic/sim.js';
+import { addParkedColliders } from '../src/world/traffic/colliders.js';
+import { CollisionWorld } from '../src/physics/collision.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+const NET = parseNetwork(readJSON('public/data/traffic/network.json'));
+const PARKED = parseParked(readJSON('public/data/traffic/parked.json'));
+
+test('traffic data stays within the 1 MB budget', () => {
+  const bytes = ['network.json', 'parked.json', 'wires.json', 'lines.json'].reduce((a, f) => a + fs.statSync(path.join(ROOT, 'public/data/traffic', f)).size, 0);
+  assert.ok(bytes < 1_000_000, `traffic data ${bytes} B`);
+});
+
+test('vehicle types have real-world dimensions', () => {
+  for (const T of TYPES.slice(0, 5)) {
+    assert.ok(T.L > 3.8 && T.L < 5.5, `${T.name} length ${T.L}`);
+    assert.ok(T.W > 1.7 && T.W < 2.05, `${T.name} width ${T.W}`);
+    assert.ok(T.H > 1.35 && T.H < 2.1, `${T.name} height ${T.H}`);
+    assert.ok(T.WB / T.L > 0.55 && T.WB / T.L < 0.65, `${T.name} wheelbase ratio`);
+  }
+  assert.ok(TYPES[5].L > 17 && TYPES[5].L < 19.5, 'articulated bus ≈ 18.7 m');
+  // colour palette: mostly white / grey / black / silver
+  assert.ok(COLOURS.slice(0, 6).every((c) => Math.abs(c.rgb[0] - c.rgb[2]) < 0.05), 'neutral colours first');
+});
+
+test('network: car carriageways only, right-hand lanes offset from the centreline', () => {
+  assert.ok(NET.links.length > 500, `${NET.links.length} links`);
+  const kinds = new Set(NET.links.map((l) => l.kind));
+  for (const k of ['footway', 'cycleway', 'pedestrian', 'steps', 'path', 'service', 'living_street']) assert.ok(!kinds.has(k), `no ${k}`);
+  // no traffic inside the pedestrian old town (Palud, Bourg, Escaliers du Marché) or the Flon
+  const near = (x, z, r) => NET.links.some((l) => { for (let i = 0; i < l.pts.length; i += 2) if (Math.hypot(l.pts[i] - x, l.pts[i + 1] - z) < r) return true; return false; });
+  assert.ok(!near(-50, -842, 25), 'nothing on Place de la Palud');
+  assert.ok(!near(-13, -867, 12), 'nothing on the Escaliers du Marché');
+  assert.ok(!near(-300, -741, 20), "nothing on Place de l'Europe (Flon)");
+  const { lanes } = buildLanes(NET);
+  // a two-way lane sits right of its link's centreline (x east, z south: right of (dx, dz) is (−dz, dx))
+  let right = 0, checked = 0;
+  for (const el of lanes) {
+    const l = NET.links[el.link];
+    if (!l.lf || !l.lb || el.len < 20) continue;
+    const p = {};
+    elPoint(el, el.len / 2, p);
+    // nearest centreline segment
+    let best = Infinity, side = 0;
+    for (let i = 0; i + 3 < l.pts.length; i += 2) {
+      const x0 = l.pts[i], z0 = l.pts[i + 1], dx = l.pts[i + 2] - x0, dz = l.pts[i + 3] - z0, L2 = dx * dx + dz * dz;
+      const t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / L2));
+      const d = Math.hypot(p.x - x0 - dx * t, p.z - z0 - dz * t);
+      if (d < best) { best = d; side = (-dz * (p.x - x0) + dx * (p.z - z0)) * el.dir; }
+    }
+    checked++;
+    if (side > 0 && best > 0.8) right++;
+  }
+  assert.ok(checked > 200 && right / checked > 0.97, `right-hand lanes ${right}/${checked}`);
+});
+
+test('parked cars: sensible count, off the carriageways, footways and dock spawns', () => {
+  assert.ok(PARKED.length > 1500 && PARKED.length < 8000, `${PARKED.length} parked cars`);
+  const roads = readJSON('public/data/roads/roads.json');
+  const docks = readJSON('public/data/docks/docks.json').docks;
+  const CAR = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'busway']);
+  const FOOT = new Set(['footway', 'cycleway', 'path', 'steps']);
+  const CELL = 32, grid = new Map();
+  for (const w of roads.ways) {
+    if (w.tunnel || w.indoor || w.area || !(CAR.has(w.kind) || FOOT.has(w.kind))) continue;
+    for (let i = 0; i + 3 < w.pts.length; i += 2) {
+      const k = `${Math.floor(w.pts[i] / CELL)},${Math.floor(w.pts[i + 1] / CELL)}`;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push([w.pts[i], w.pts[i + 1], w.pts[i + 2], w.pts[i + 3], CAR.has(w.kind) ? w.width / 2 - 0.45 : 0.8]);
+    }
+  }
+  let bad = 0;
+  for (const c of PARKED) {
+    const T = TYPES[c.type];
+    for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+      for (const s of grid.get(`${Math.floor(c.x / CELL) + ox},${Math.floor(c.z / CELL) + oz}`) || []) {
+        if (segRectDistance(s[0], s[1], s[2], s[3], c.x, c.z, c.heading, T.L / 2, T.W / 2) < s[4]) { bad++; break; }
+      }
+    }
+  }
+  assert.ok(bad / PARKED.length < 0.005, `${bad} parked cars on a carriageway lane or a footway`);
+  for (const d of docks) {
+    const s = d.spawn || d;
+    const n = PARKED.filter((c) => Math.hypot(c.x - s.x, c.z - s.z) < 6).length;
+    assert.equal(n, 0, `parked car on the ${d.id} dock spawn`);
+    // spawn corridor: 20 m ahead along the heading, 3 m wide (and the dock's published `clear`, if any)
+    const dx = Math.sin(s.heading), dz = -Math.cos(s.heading);
+    const inCorridor = PARKED.filter((c) => segRectDistance(s.x, s.z, s.x + dx * 20, s.z + dz * 20, c.x, c.z, c.heading, TYPES[c.type].L / 2, TYPES[c.type].W / 2) < 1.5);
+    assert.equal(inCorridor.length, 0, `parked car in the ${d.id} spawn corridor`);
+    const keep = dockKeepOut(d);
+    assert.equal(PARKED.filter((c) => carInKeepOut(c, keep)).length, 0, `parked car in the ${d.id} keep-out`);
+  }
+});
+
+test('dockKeepOut understands corridor shapes', () => {
+  const car = { x: 0, z: -10, heading: Math.PI / 2, type: 0 };
+  assert.ok(carInKeepOut(car, dockKeepOut({ spawn: { x: 0, z: 0, heading: 0 } })), 'default corridor ahead (north)');
+  assert.ok(!carInKeepOut(car, dockKeepOut({ spawn: { x: 0, z: 0, heading: Math.PI } })), 'behind is free');
+  assert.ok(carInKeepOut(car, dockKeepOut({ clear: [[-2, -12], [2, -12], [2, -8], [-2, -8]] })), 'polygon [[x,z]]');
+  assert.ok(carInKeepOut(car, dockKeepOut({ clear: [-2, -12, 2, -12, 2, -8, -2, -8] })), 'polygon flat');
+  assert.ok(carInKeepOut(car, dockKeepOut({ clear: [{ x: -1, z: -5, heading: 0, length: 20, width: 3 }] })), 'rect list');
+  assert.ok(!carInKeepOut(car, dockKeepOut({ clear: { ring: [[30, 30], [40, 30], [40, 40]] } })), 'far ring');
+});
+
+test('segRectDistance', () => {
+  // car at origin facing north (h = 0): length along z
+  assert.equal(segRectDistance(-5, 0, 5, 0, 0, 0, 0, 2, 1), 0); // crosses
+  assert.ok(Math.abs(segRectDistance(3, -5, 3, 5, 0, 0, 0, 2, 1) - 2) < 1e-9); // 2 m right of the side
+  assert.ok(Math.abs(segRectDistance(0, -5, 0, -4, 0, 0, 0, 2, 1) - 2) < 1e-9); // 2 m ahead of the nose
+  const r = footprintRing(10, 20, Math.PI / 2, 0); // facing east
+  const xs = r.filter((_, i) => i % 2 === 0);
+  assert.ok(Math.abs(Math.max(...xs) - Math.min(...xs) - TYPES[0].L) < 1e-9);
+});
+
+test('parked colliders block the rider but not under-body clearance', () => {
+  const hf = { getHeight: () => 400, lakeLevel: 372 };
+  const world = new CollisionWorld(hf);
+  addParkedColliders(world, [{ x: 0, z: 0, heading: 0, type: 1 }], hf);
+  assert.ok(world.insideSolid(0, 0, 400), 'inside the car body');
+  assert.ok(!world.insideSolid(3, 0, 400), 'beside the car');
+  const hit = world.collide(0.8, 0, 0.4, 400);
+  assert.ok(hit && (hit.hit ?? true), 'pushes out');
+});
+
+test('vehicle meshes: LOD budgets, finite data, outward normals', () => {
+  const outward = (m, c) => {
+    const g = m.build();
+    let pos = 0, neg = 0;
+    for (let t = 0; t < g.index.length; t += 3) {
+      const ia = g.index[t] * 3, ib = g.index[t + 1] * 3, ic = g.index[t + 2] * 3;
+      const P = g.position;
+      const ux = P[ib] - P[ia], uy = P[ib + 1] - P[ia + 1], uz = P[ib + 2] - P[ia + 2];
+      const vx = P[ic] - P[ia], vy = P[ic + 1] - P[ia + 1], vz = P[ic + 2] - P[ia + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const mx = (P[ia] + P[ib] + P[ic]) / 3 - c[0], my = (P[ia + 1] + P[ib + 1] + P[ic + 1]) / 3 - c[1], mz = (P[ia + 2] + P[ib + 2] + P[ic + 2]) / 3 - c[2];
+      if (nx * mx + ny * my + nz * mz >= 0) pos++; else neg++;
+    }
+    return pos / (pos + neg);
+  };
+  for (let t = 0; t < 5; t++) {
+    const tris = [0, 1, 2].map((l) => vehicleMesh(t, l, { wheels: true }).build().index.length / 3);
+    assert.ok(tris[0] < 9000 && tris[1] < 3200 && tris[2] < 700, `${TYPES[t].name} tris ${tris}`);
+    assert.ok(tris[0] > tris[1] && tris[1] > tris[2]);
+    const g = vehicleMesh(t, 0, { wheels: false }).build();
+    assert.ok(g.position.every(Number.isFinite) && g.normal.every(Number.isFinite));
+    // bounding box matches the real dimensions (mirrors stick out a little)
+    let x0 = Infinity, x1 = -Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < g.position.length; i += 3) {
+      x0 = Math.min(x0, g.position[i]); x1 = Math.max(x1, g.position[i]); y1 = Math.max(y1, g.position[i + 1]);
+      z0 = Math.min(z0, g.position[i + 2]); z1 = Math.max(z1, g.position[i + 2]);
+    }
+    const T = TYPES[t];
+    assert.ok(Math.abs(z1 - z0 - T.L) < 0.05, `${T.name} length ${z1 - z0}`);
+    assert.ok(x1 - x0 > T.W - 0.05 && x1 - x0 < T.W + 0.35, `${T.name} width ${x1 - x0}`);
+    assert.ok(Math.abs(y1 - T.H) < 0.08, `${T.name} height ${y1}`);
+    assert.ok(outward(vehicleMesh(t, 0, { wheels: false }), [0, T.H * 0.5, 0]) > 0.9, `${T.name} normals outward`);
+  }
+  assert.ok(outward(wheelMesh(0), [0, 0, 0]) > 0.8, 'wheel normals outward');
+  assert.ok(busMesh('front', 0).build().index.length / 3 < 14000);
+});
+
+test('simulation: 150 cars, safe gaps, give way to the bike, < 1 ms per step', () => {
+  const sim = createTraffic(NET, { seed: 5, maxCars: 150, heightAt: () => 0 });
+  const view = { x: -150, z: -250 };
+  sim.step(1 / 60, view);
+  assert.ok(sim.cars.length >= 140, `${sim.cars.length} cars spawned`);
+  assert.ok(sim.cars.some((c) => c.bus), 'a bus on a trolleybus line');
+  let total = 0, n = 0, minGap = Infinity;
+  for (let i = 0; i < 60 * 60; i++) {
+    const t0 = performance.now();
+    sim.step(1 / 60, view);
+    total += performance.now() - t0; n++;
+    if (i % 30 === 0) {
+      for (const el of sim.lanes) for (let k = 0; k + 1 < el.cars.length; k++) {
+        const a = el.cars[k], b = el.cars[k + 1];
+        minGap = Math.min(minGap, b.s - b.rear - (a.s + a.front));
+      }
+    }
+  }
+  assert.ok(total / n < 1, `avg step ${(total / n).toFixed(3)} ms`);
+  assert.ok(minGap > -0.5, `cars overlap in a lane (min gap ${minGap.toFixed(2)} m)`);
+  const moving = sim.cars.filter((c) => c.v > 1).length;
+  assert.ok(moving > sim.cars.length * 0.4, `${moving}/${sim.cars.length} moving`);
+  assert.ok(sim.cars.every((c) => c.v <= c.els[c.ci].speed * 1.15 + 0.5), 'speed limits');
+
+  // a bike standing in the lane 25 m ahead of a car: it stops behind it
+  const car = sim.cars.find((c) => !c.bus && c.v > 4 && c.els[c.ci].type === 'lane' && c.els[c.ci].len - c.s > 60);
+  assert.ok(car, 'a fast car on a long lane');
+  const p = {};
+  elPoint(car.els[car.ci], car.s + 25, p);
+  const bike = { x: p.x, z: p.z, y: car.y, heading: Math.atan2(p.dx, -p.dz), speed: 0 };
+  for (let i = 0; i < 60 * 12; i++) sim.step(1 / 60, view, bike);
+  if (sim.cars.includes(car)) {
+    const d = Math.hypot(car.x - bike.x, car.z - bike.z);
+    assert.ok(d > car.front + 0.8, `stopped ${d.toFixed(1)} m from the bike`);
+    assert.ok(car.v < 0.5, `car speed ${car.v}`);
+  }
+});
+
+test('simulation: spawns follow the camera and avoid the player', () => {
+  const sim = createTraffic(NET, { seed: 9, maxCars: 80, heightAt: () => 0 });
+  const player = { x: -372, z: 300, heading: 0, speed: 0 };
+  sim.step(1 / 60, { x: -372, z: 300 }, player);
+  assert.ok(sim.cars.every((c) => Math.hypot(c.x - player.x, c.z - player.z) > 10));
+  assert.ok(sim.cars.every((c) => Math.hypot(c.x + 372, c.z - 300) < sim.radius + 20));
+  // teleport far away: the ring refills there at once
+  sim.step(1 / 60, { x: 100, z: -300 });
+  assert.ok(sim.cars.length > 60 && sim.cars.every((c) => Math.hypot(c.x - 100, c.z + 300) < sim.radius + 20));
+});
+
+test('simulation: cars overtake a bike at the kerb with 1.5 m when the oncoming lane is clear', () => {
+  const sim = createTraffic(NET, { seed: 3, maxCars: 0, heightAt: () => 0 });
+  sim.step(1 / 60, { x: 0, z: 0 });
+  const el = sim.lanes.find((e) => e.kind === 'secondary' && e.len > 140 && NET.links[e.link].lb > 0 && NET.links[e.link].lf > 0 && e.vmax.every((v) => v > 8));
+  assert.ok(el, 'a long straight two-way lane');
+  const car = sim.spawn(el, 12);
+  assert.ok(car);
+  car.v = 10;
+  let sb = 40, minClear = Infinity, passed = false;
+  const p = {};
+  for (let i = 0; i < 60 * 20 && car.els[car.ci] === el; i++) {
+    sb += 4 / 60;
+    elPoint(el, sb, p);
+    const bike = { x: p.x + -p.dz * 1.15, z: p.z + p.dx * 1.15, y: 0, heading: Math.atan2(p.dx, -p.dz), speed: 4 };
+    sim.step(1 / 60, { x: p.x, z: p.z, r: 400 }, bike);
+    const dx = bike.x - car.x, dz = bike.z - car.z;
+    const fwd = dx * Math.sin(car.heading) - dz * Math.cos(car.heading);
+    const lat = Math.abs(dx * Math.cos(car.heading) + dz * Math.sin(car.heading));
+    if (Math.abs(fwd) < car.L / 2) minClear = Math.min(minClear, lat - car.T.W / 2);
+    if (fwd < -car.L) { passed = true; break; }
+  }
+  assert.ok(passed, 'the car got past the bike');
+  assert.ok(minClear > 1.3, `side clearance ${minClear.toFixed(2)} m`);
+});

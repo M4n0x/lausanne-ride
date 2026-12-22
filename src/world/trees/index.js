@@ -1,70 +1,62 @@
-// Trees layer: one InstancedMesh per archetype × LOD (≤ 12 draw calls + near shadows).
-// Instances are re-bucketed by chunk (frustum + distance) whenever the camera moves.
+// Trees layer: LiDAR-placed trees in three LODs, one draw call each.
+//   near (< 60 m)  full models   BatchedMesh, casts shadows
+//   mid  (< 220 m) light models  BatchedMesh, casts shadows
+//   far            impostors     InstancedMesh, baked from the models once the textures are in
 import * as THREE from 'three';
+import { loadPbrSet } from '../../core/pbr.js';
 import { parseTrees, TREES_FILE } from './format.js';
-import { createArchetypes } from './geometry.js';
+import { createModels, VARIANTS } from './geometry.js';
+import { bakeImpostors, makeImpostorMaterial, makeLeafMaterial } from './materials.js';
 
 const CHUNK = 125;
-const LOD_DIST = [110, 420];   // near | mid | far
-const LOD_CAP = [650, 2200, Infinity];
-// muted, around the art-direction greens #5f8f3a / #47732d
-const GREENS = [
-  ['#557a3a', '#5d8040', '#4b7034', '#647f42', '#47682f', '#58763a'], // round
-  ['#2f4f31', '#26432b', '#385a35', '#213c28'],                       // conifer
-  ['#5a7a3c', '#4f7236', '#667f42'],                                  // poplar
-  ['#678043', '#587a41', '#73834a', '#557a3a'],                       // ornamental
-  ['#5c7a3b', '#66803f', '#526f35', '#6d8246'],                       // plane
-  ['#4d7536', '#56793a', '#446a30'],                                  // lime
-];
-const WIDTH = [1.0, 1.0, 1.0, 1.0, 1.08, 1.0];
+const NEAR = 60, MID = 220;
+const NEAR_CAP = 220, MID_CAP = 1500;
+const MEAN_RGB = [66, 82, 58]; // average crown colour in the orthophoto (pipeline/trees/build.mjs)
 
-function makeMaterial(uniforms) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = uniforms.uTime;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float crown;\nuniform float uTime;')
-      .replace('#include <color_vertex>', `#include <color_vertex>
-        #ifdef USE_INSTANCING_COLOR
-          vColor.rgb = mix(color.rgb, color.rgb * instanceColor.rgb, crown);
-        #endif`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          float phase = instanceMatrix[3].x * 0.071 + instanceMatrix[3].z * 0.053;
-          float bend = position.y * position.y * crown;
-          transformed.x += bend * (sin(uTime * 1.3 + phase) * 0.018 + sin(uTime * 3.1 + phase * 2.3 + position.z * 9.0) * 0.007);
-          transformed.z += bend * (cos(uTime * 1.1 + phase * 1.4) * 0.014 + sin(uTime * 2.7 + position.x * 11.0) * 0.006);
-        #endif`);
-  };
-  mat.customProgramCacheKey = () => 'ca-monte-trees';
-  return mat;
-}
-
-/** Per-tree matrices/colours, grouped into chunks. */
+/** Per-tree matrix, tint and impostor data, grouped into chunks. */
 function prepare(trees) {
   const n = trees.length;
-  const matrix = new Float32Array(n * 16), color = new Float32Array(n * 3);
+  const matrix = new Float32Array(n * 16), color = new Float32Array(n * 3), data = new Float32Array(n * 4);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
-  const up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+  const up = new THREE.Vector3(0, 1, 0);
   const chunks = new Map();
   trees.forEach((t, i) => {
-    const a = ((t.seed * 37) % 101) / 101, b = ((t.seed * 73) % 97) / 97;
-    const k = 0.75 + 0.5 * a; // ±25 % size
-    const h = t.height * k, w = h * WIDTH[t.type] * (0.9 + 0.2 * b);
+    const w = t.radius * 2;
     q.setFromAxisAngle(up, t.seed * 0.0246);
-    // sink slightly so trunks never float on slopes
-    m.compose(p.set(t.x, t.y - 0.25, t.z), q, s.set(w, h, w));
+    // no two alike: each tree is squeezed a little differently (besides its variant and heading)
+    const e = (((t.seed * 29) % 61) / 61 - 0.5) * 0.24;
+    m.compose(p.set(t.x, t.y - 0.2, t.z), q, s.set(w * (1 + e), t.height, w * (1 - e)));
     m.toArray(matrix, i * 16);
-    const palette = GREENS[t.type];
-    c.set(palette[t.seed % palette.length]).multiplyScalar(0.86 + 0.22 * b);
-    c.toArray(color, i * 3);
+    // tint toward the colour this crown has in the photo, so the city matches from above
+    const jitter = 0.95 + ((t.seed * 73) % 97) / 97 * 0.3;
+    for (let k = 0; k < 3; k++) color[i * 3 + k] = jitter * Math.min(1.45, Math.max(0.65, 1 + (t.rgb[k] / MEAN_RGB[k] - 1) * 0.6));
+    data.set([w, t.height, t.type, t.seed & 1], i * 4);
     const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
     let ch = chunks.get(key);
     if (!ch) chunks.set(key, (ch = { ids: [], box: new THREE.Box3(), dist: 0 }));
     ch.ids.push(i);
-    ch.box.expandByPoint(p.set(t.x - 8, t.y, t.z - 8)).expandByPoint(p.set(t.x + 8, t.y + h + 1, t.z + 8));
+    ch.box.expandByPoint(p.set(t.x - 8, t.y, t.z - 8)).expandByPoint(p.set(t.x + 8, t.y + t.height + 1, t.z + 8));
   });
-  return { matrix, color, chunks: [...chunks.values()] };
+  return { matrix, color, data, chunks: [...chunks.values()] };
+}
+
+function batched(models, cap, material, name, shadows) {
+  const verts = models.reduce((n, g) => n + g.attributes.position.count, 0);
+  const indices = models.reduce((n, g) => n + g.index.count, 0);
+  const mesh = new THREE.BatchedMesh(cap, verts, indices, material);
+  mesh.name = name;
+  const geometryIds = models.map((g) => mesh.addGeometry(g));
+  const white = new THREE.Color(1, 1, 1), identity = new THREE.Matrix4();
+  for (let i = 0; i < cap; i++) {
+    const id = mesh.addInstance(geometryIds[0]);
+    mesh.setMatrixAt(id, identity);
+    mesh.setColorAt(id, white);
+    mesh.setVisibleAt(id, false);
+  }
+  mesh.frustumCulled = false; // per-instance culling stays on
+  mesh.castShadow = shadows;
+  mesh.receiveShadow = shadows;
+  return { mesh, geometryIds, cap, used: 0, shown: 0 };
 }
 
 export default {
@@ -72,86 +64,88 @@ export default {
   async load(ctx) {
     const trees = parseTrees(await ctx.assets.loadBinary(TREES_FILE));
     ctx.progress?.('layer:trees', 0.5, 'Trees');
-    // ground from the live heightfield: the baked y goes stale when terrain is reshaped
     for (const t of trees) t.y = ctx.heightfield.getHeight(t.x, t.z);
-    const { matrix, color, chunks } = prepare(trees);
-    const perType = [0, 0, 0, 0, 0, 0];
-    for (const t of trees) perType[t.type]++;
+    const { matrix, color, data, chunks } = prepare(trees);
 
-    const uniforms = { uTime: { value: 0 } };
-    const material = makeMaterial(uniforms);
+    const uniforms = { uTime: { value: 0 }, uAlbedo: { value: null }, uNormals: { value: null }, uBaked: { value: 0 } };
     const root = new THREE.Group();
     root.name = 'layer:trees';
     const shadows = !!ctx.quality?.shadows;
-    // silhouettes without their own geometry at a LOD share the ROUND mesh there
-    const slots = [];
-    const meshes = [0, 1, 2].map((lod) => createArchetypes(lod).map((geo, type, all) => {
-      (slots[lod] ??= [])[type] = geo ? type : 0;
-      if (!geo) return null;
-      const shared = type === 0 ? all.reduce((n, g, k) => n + (g ? 0 : perType[k]), 0) : 0;
-      const cap = Math.max(1, Math.min(LOD_CAP[lod], perType[type] + shared));
-      const mesh = new THREE.InstancedMesh(geo, material, cap);
-      mesh.name = `trees:${type}:lod${lod}`;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-      mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      mesh.castShadow = shadows && lod === 0;
-      mesh.receiveShadow = shadows && lod === 0;
-      root.add(mesh);
-      return mesh;
-    }));
+    const leafMaterial = makeLeafMaterial(uniforms);
+    const models = [createModels(0), createModels(1)];
+    const lods = [
+      batched(models[0], NEAR_CAP, leafMaterial, 'trees:near', shadows),
+      batched(models[1], MID_CAP, leafMaterial, 'trees:mid', shadows),
+    ];
+    for (const l of lods) { l.mesh.visible = false; root.add(l.mesh); }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    const aTree = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 4), 4);
+    aTree.setUsage(THREE.DynamicDrawUsage);
+    quad.setAttribute('aTree', aTree);
+    const impostorMaterial = makeImpostorMaterial(uniforms);
+    const far = new THREE.InstancedMesh(quad, impostorMaterial, trees.length);
+    far.name = 'trees:far';
+    far.frustumCulled = false;
+    far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    far.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 3), 3);
+    far.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    root.add(far);
     ctx.scene.add(root);
 
-    const frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
+    const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), tmp = new THREE.Matrix4(), tint = new THREE.Color();
     const lastPos = new THREE.Vector3(Infinity, 0, 0), lastQuat = new THREE.Quaternion();
-    let lastFov = 0, lastAspect = 0;
+    let lastFov = 0, lastAspect = 0, textured = false, requested = false, disposed = false, bake = null, pending = null;
 
     function rebucket(camera) {
       camera.updateMatrixWorld();
       pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      frustum.setFromProjectionMatrix(pv);
+      frustum.setFromProjectionMatrix(pv, camera.coordinateSystem, camera.reversedDepth);
       const cp = camera.position;
       const visible = [];
       for (const ch of chunks) {
         ch.dist = ch.box.distanceToPoint(cp);
         // chunks right around the camera stay in (turning, and shadows from trees behind)
-        if (ch.dist < 60 || frustum.intersectsBox(ch.box)) visible.push(ch);
+        if (ch.dist < 70 || frustum.intersectsBox(ch.box)) visible.push(ch);
       }
       visible.sort((a, b) => a.dist - b.dist);
-      const counts = [0, 1, 2].map(() => [0, 0, 0, 0, 0, 0]);
-      const used = [0, 0, 0];
+      for (const l of lods) l.used = 0;
+      const fm = far.instanceMatrix.array, fc = far.instanceColor.array, fd = aTree.array;
+      let nFar = 0;
       for (const ch of visible) {
         for (const i of ch.ids) {
           const t = trees[i];
-          const d2 = (t.x - cp.x) ** 2 + (t.y - cp.y) ** 2 + (t.z - cp.z) ** 2;
-          let lod = d2 < LOD_DIST[0] ** 2 ? 0 : d2 < LOD_DIST[1] ** 2 ? 1 : 2;
-          while (lod < 2 && used[lod] >= LOD_CAP[lod]) lod++;
-          used[lod]++;
-          const slot = slots[lod][t.type];
-          const k = counts[lod][slot]++;
-          const mesh = meshes[lod][slot];
-          const dst = mesh.instanceMatrix.array, dc = mesh.instanceColor.array;
-          for (let e = 0; e < 16; e++) dst[k * 16 + e] = matrix[i * 16 + e];
-          for (let e = 0; e < 3; e++) dc[k * 3 + e] = color[i * 3 + e];
+          const d2 = (t.x - cp.x) ** 2 + (t.y + t.height / 2 - cp.y) ** 2 + (t.z - cp.z) ** 2;
+          let lod = !textured || d2 > MID * MID ? 2 : d2 > NEAR * NEAR ? 1 : 0;
+          while (lod < 2 && lods[lod].used >= lods[lod].cap) lod++;
+          if (lod < 2) {
+            const l = lods[lod], k = l.used++;
+            l.mesh.setGeometryIdAt(k, l.geometryIds[t.type * VARIANTS + ((t.seed >> 1) % VARIANTS)]);
+            l.mesh.setMatrixAt(k, tmp.fromArray(matrix, i * 16));
+            l.mesh.setColorAt(k, tint.fromArray(color, i * 3));
+          } else {
+            for (let e = 0; e < 16; e++) fm[nFar * 16 + e] = matrix[i * 16 + e];
+            for (let e = 0; e < 3; e++) fc[nFar * 3 + e] = color[i * 3 + e];
+            for (let e = 0; e < 4; e++) fd[nFar * 4 + e] = data[i * 4 + e];
+            nFar++;
+          }
         }
       }
-      meshes.forEach((row, lod) => row.forEach((mesh, type) => {
-        if (!mesh) return;
-        const count = counts[lod][type];
-        mesh.count = count;
-        mesh.visible = count > 0;
-        for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {
-          attr.clearUpdateRanges();
-          attr.addUpdateRange(0, count * attr.itemSize);
-          attr.needsUpdate = true;
-        }
-      }));
+      for (const l of lods) {
+        for (let k = 0; k < Math.max(l.used, l.shown); k++) l.mesh.setVisibleAt(k, k < l.used);
+        l.shown = l.used;
+        l.mesh.visible = l.used > 0;
+      }
+      far.count = nFar;
+      for (const attr of [far.instanceMatrix, far.instanceColor, aTree]) {
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, nFar * attr.itemSize);
+        attr.needsUpdate = true;
+      }
     }
 
-    function refresh(camera) {
-      if (camera.position.distanceToSquared(lastPos) < 36 && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995
+    function refresh(camera, force) {
+      if (!force && camera.position.distanceToSquared(lastPos) < 25 && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995
         && camera.fov === lastFov && camera.aspect === lastAspect) return;
       lastPos.copy(camera.position);
       lastQuat.copy(camera.quaternion);
@@ -159,18 +153,43 @@ export default {
       lastAspect = camera.aspect;
       rebucket(camera);
     }
-    refresh(ctx.camera);
+    refresh(ctx.camera, true);
 
     return {
       count: trees.length,
+      get textured() { return textured; },
       update(dt, c) {
         uniforms.uTime.value = c.time;
-        refresh(c.camera);
+        if (!requested) { // textures only after `ready`
+          requested = true;
+          loadPbrSet(c, 'trees-foliage').then((set) => { pending = set; });
+        }
+        let force = false;
+        if (pending && !disposed) {
+          const map = pending.maps.map;
+          map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
+          leafMaterial.map = map;
+          leafMaterial.needsUpdate = true;
+          bake = bakeImpostors(c.renderer, models[0], map);
+          uniforms.uAlbedo.value = bake.albedo.texture;
+          uniforms.uNormals.value = bake.normals.texture;
+          uniforms.uBaked.value = 1;
+          pending = null;
+          textured = force = true;
+        }
+        refresh(c.camera, force);
       },
       dispose() {
+        disposed = true;
         ctx.scene.remove(root);
-        for (const row of meshes) for (const mesh of row.filter(Boolean)) { mesh.geometry.dispose(); mesh.dispose(); }
-        material.dispose();
+        for (const l of lods) l.mesh.dispose();
+        for (const list of models) for (const g of list) g.dispose();
+        quad.dispose();
+        far.dispose();
+        leafMaterial.dispose();
+        impostorMaterial.dispose();
+        bake?.albedo.dispose();
+        bake?.normals.dispose();
       },
     };
   },

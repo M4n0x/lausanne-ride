@@ -1,0 +1,798 @@
+#!/usr/bin/env python3
+"""Rail layer data: the Gare de Lausanne and the main line through the core area.
+
+  .venv/bin/python pipeline/rail/build.py            (reads data-raw/rail/overpass.json, see README.md)
+
+Outputs
+  public/data/rail/rail.json.gz   tracks, switches, buffer stops, platforms, catenary, bridges, train routes
+                                  (fetched after `ready` by src/world/rail/index.js)
+  public/data/rail/colliders.json fence segments along the track field (src/world/rail/colliders.js)
+  reports/rail/pipeline.json      stats; reports/rail/plan.png  plan view over the orthophoto
+
+Heights: the track bed level is the swissALTI3D ground along the track, closed over narrow dips (road
+underpasses under rail bridges) and smoothed along the track. Rail top = bed + RAIL_TOP. Platform top =
+rail top + 0.55 m (SBB P55).
+"""
+import gzip, json, math, os, sys
+import numpy as np
+from pyproj import Transformer
+from shapely.geometry import LineString, Point, Polygon, MultiPolygon, box
+from shapely.ops import unary_union
+from scipy.ndimage import gaussian_filter1d, grey_closing, grey_opening
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
+sys.path.insert(0, HERE)
+from hf import height as dtm  # noqa: E402
+
+OUT = os.path.join(ROOT, 'public/data/rail')
+REP = os.path.join(ROOT, 'reports/rail')
+os.makedirs(OUT, exist_ok=True); os.makedirs(REP, exist_ok=True)
+T = Transformer.from_crs(4326, 2056, always_xy=True)
+CLIP = box(-1240, -1490, 1240, 1490)
+
+RAIL_TOP = 0.172           # rail top above the bed level (= sleeper top; ballast top is 5 cm lower)
+PLATFORM_H = 0.55          # above rail top
+EDGE = 1.68                # platform edge from track axis (SBB P55)
+CW_H = 5.30                # contact wire above rail top
+SYS_H = 1.40               # messenger above contact wire at supports
+SPAN = 54.0                # nominal catenary span
+
+
+def loc(p):
+    E, N = T.transform(p['lon'], p['lat'])
+    return (E - 2538250.0, 1151750.0 - N)
+
+
+data = json.load(open(os.path.join(ROOT, 'data-raw/rail/overpass.json')))
+els = data['elements']
+node_tags = {}
+node_pos = {}
+for e in els:
+    if e['type'] == 'node':
+        node_tags[e['id']] = e.get('tags', {})
+        node_pos[e['id']] = loc(e)
+
+raw_ways = []
+for e in els:
+    t = e.get('tags', {})
+    if e['type'] != 'way' or t.get('railway') != 'rail':
+        continue
+    if t.get('tunnel') in ('yes', 'building_passage') or t.get('gauge', '1435') != '1435':
+        continue
+    pts = [loc(p) for p in e['geometry']]
+    for nid, p in zip(e['nodes'], pts):
+        node_pos.setdefault(nid, p)
+    raw_ways.append({'id': e['id'], 'tags': t, 'nodes': list(e['nodes']), 'pts': pts})
+
+# ---------------------------------------------------------------- clip to the core (split at the edge)
+ways = []
+syn = [-1]
+for w in raw_ways:
+    cur_n, cur_p = [], []
+    inside = [CLIP.contains(Point(p)) for p in w['pts']]
+    for i, (nid, p) in enumerate(zip(w['nodes'], w['pts'])):
+        if i > 0 and inside[i] != inside[i - 1]:
+            seg = LineString([w['pts'][i - 1], p]).intersection(CLIP.exterior)
+            q = (seg.x, seg.y) if seg.geom_type == 'Point' else (seg.geoms[0].x, seg.geoms[0].y)
+            syn[0] -= 1
+            node_pos[syn[0]] = q
+            cur_n.append(syn[0]); cur_p.append(q)
+            if not inside[i]:
+                if len(cur_n) >= 2:
+                    ways.append({**w, 'nodes': cur_n, 'pts': cur_p, 'edge': True})
+                cur_n, cur_p = [], []
+        if inside[i]:
+            cur_n.append(nid); cur_p.append(p)
+    if len(cur_n) >= 2:
+        ways.append({**w, 'nodes': cur_n, 'pts': cur_p})
+print('ways', len(raw_ways), '-> clipped', len(ways))
+
+# ---------------------------------------------------------------- topology
+deg = {}
+for w in ways:
+    for k, nid in enumerate(w['nodes']):
+        end = k == 0 or k == len(w['nodes']) - 1
+        deg[nid] = deg.get(nid, 0) + (1 if end else 2)
+
+
+def resample(pts, step):
+    P = np.asarray(pts, float)
+    seg = np.hypot(*np.diff(P, axis=0).T)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    n = max(2, int(math.ceil(s[-1] / step)) + 1)
+    ss = np.linspace(0, s[-1], n)
+    return np.stack([np.interp(ss, s, P[:, 0]), np.interp(ss, s, P[:, 1])], 1), ss
+
+
+def catmull(pts, step=1.0):
+    """Centripetal Catmull-Rom through the OSM nodes (passes through every node), sampled ~step m."""
+    P = np.asarray(pts, float)
+    if len(P) < 3:
+        return resample(P, step)[0]
+    ext = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    out = [P[0]]
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        d = np.linalg.norm(p2 - p1)
+        n = max(1, int(math.ceil(d / step)))
+        t01 = max(np.linalg.norm(p1 - p0) ** 0.5, 1e-4); t12 = max(d ** 0.5, 1e-4); t23 = max(np.linalg.norm(p3 - p2) ** 0.5, 1e-4)
+        m1 = (p2 - p1 + t12 * ((p1 - p0) / t01 - (p2 - p0) / (t01 + t12)))
+        m2 = (p2 - p1 + t12 * ((p3 - p2) / t23 - (p3 - p1) / (t12 + t23)))
+        for k in range(1, n + 1):
+            t = k / n
+            h00 = 2 * t ** 3 - 3 * t ** 2 + 1; h10 = t ** 3 - 2 * t ** 2 + t; h01 = -2 * t ** 3 + 3 * t ** 2; h11 = t ** 3 - t ** 2
+            out.append(h00 * p1 + h10 * m1 + h01 * p2 + h11 * m2)
+    return np.array(out)
+
+
+# dense geometry + raw heights
+for w in ways:
+    D = catmull(w['pts'], 1.0)
+    D, s = resample(D, 1.0)
+    w['D'], w['s'] = D, s
+    w['bridge'] = w['tags'].get('bridge') == 'yes'
+    w['h0'] = dtm(D[:, 0], D[:, 1])
+
+# bed level: along each point's tangent, close narrow dips in the DTM (road underpasses under rail
+# bridges: bare-earth DTM has no bridges), then smooth along the track
+OFF = np.arange(-28, 29, 1.0)
+for w in ways:
+    D = w['D']
+    tg = np.gradient(D, axis=0); tg /= (np.linalg.norm(tg, axis=1)[:, None] + 1e-9)
+    X = D[:, 0][:, None] + tg[:, 0][:, None] * OFF[None, :]
+    Z = D[:, 1][:, None] + tg[:, 1][:, None] * OFF[None, :]
+    prof = dtm(X.ravel(), Z.ravel()).reshape(X.shape)
+    cl = grey_closing(prof, size=(1, 29))
+    h = cl[:, len(OFF) // 2]
+    if len(h) > 3:
+        h = gaussian_filter1d(h, 4.0, mode='nearest')
+    w['h'] = h
+
+# continuity at shared nodes: average the end values, blend corrections over 40 m
+node_h = {}
+for w in ways:
+    for k in (0, -1):
+        node_h.setdefault(w['nodes'][k], []).append(w['h'][k])
+node_h = {k: float(np.mean(v)) for k, v in node_h.items()}
+for w in ways:
+    s, L = w['s'], w['s'][-1]
+    a = node_h[w['nodes'][0]] - w['h'][0]
+    b = node_h[w['nodes'][-1]] - w['h'][-1]
+    fa = np.clip(1 - s / min(40, L), 0, 1); fb = np.clip(1 - (L - s) / min(40, L), 0, 1)
+    if L < 80:
+        fa, fb = 1 - s / L, s / L
+    w['h'] = w['h'] + a * fa + b * fb
+for w in ways:
+    if w['bridge']:
+        s = w['s']; w['h'] = w['h'][0] + (w['h'][-1] - w['h'][0]) * s / s[-1]
+    # keep the ballast top (bed - 0.05) above the rendered terrain across the bed (±1.5 m)
+    D = w['D']
+    tg = np.gradient(D, axis=0); tg /= (np.linalg.norm(tg, axis=1)[:, None] + 1e-9)
+    nx, nz = -tg[:, 1], tg[:, 0]
+    hl = dtm(D[:, 0] + nx * 1.5, D[:, 1] + nz * 1.5); hr = dtm(D[:, 0] - nx * 1.5, D[:, 1] - nz * 1.5)
+    # the lower side only (a platform's blurred edge in the 2 m DTM must not lift the track), and narrow
+    # bumps (platform ends, kerbs) opened away; the runtime drapes the ballast over what remains
+    lo = np.minimum(hl, hr)
+    if len(lo) > 15:
+        lo = grey_opening(lo, size=15); h0o = grey_opening(w['h0'], size=15)
+    else:
+        h0o = w['h0']
+    floor = np.maximum(lo, h0o) + 0.08
+    h = np.maximum(w['h'], floor)
+    if len(h) > 3:
+        h = gaussian_filter1d(h, 1.5, mode='nearest')
+    w['h'] = np.maximum(h, floor - 0.02)
+
+# ---------------------------------------------------------------- simplify for output
+def rdp(P, eps):
+    keep = np.zeros(len(P), bool); keep[0] = keep[-1] = True
+    stack = [(0, len(P) - 1)]
+    while stack:
+        i, j = stack.pop()
+        if j <= i + 1:
+            continue
+        a, b = P[i], P[j]
+        ab = b - a; L = np.linalg.norm(ab[:2]) + 1e-9
+        seg = P[i + 1:j]
+        t = np.clip(((seg[:, :2] - a[:2]) @ ab[:2]) / L ** 2, 0, 1)
+        proj = a + t[:, None] * ab
+        d = np.linalg.norm(seg[:, :2] - proj[:, :2], axis=1) + 0.5 * np.abs(seg[:, 2] - proj[:, 2])
+        k = int(np.argmax(d))
+        if d[k] > eps or (j - i) > 18:
+            m = i + 1 + k if d[k] > eps else (i + j) // 2
+            keep[m] = True; stack += [(i, m), (m, j)]
+    return keep
+
+
+kind_code = {'': 0, 'main': 0, 'branch': 0, 'siding': 1, 'yard': 2, 'spur': 3, 'crossover': 4}
+tracks = []
+for w in ways:
+    P = np.column_stack([w['D'], w['h']])
+    keep = rdp(P, 0.025)
+    Q = P[keep]
+    t = w['tags']
+    tracks.append({
+        'id': w['id'],
+        'ref': t.get('railway:track_ref', ''),
+        'k': kind_code.get(t.get('service', t.get('usage', '')), 0),
+        'e': 1 if t.get('electrified', 'no') != 'no' else 0,
+        'b': 1 if w['bridge'] else 0,
+        'n0': w['nodes'][0], 'n1': w['nodes'][-1],
+        'P': Q,
+    })
+    w['Q'] = Q
+total_len = sum(w['s'][-1] for w in ways)
+print('track length %.1f km, output vertices %d' % (total_len / 1000, sum(len(t['P']) for t in tracks)))
+
+lines = {w['id']: LineString(w['D']) for w in ways}
+all_tracks = unary_union([LineString(w['D']) for w in ways])
+
+
+def bed_at(x, z):
+    """Track bed level of the nearest track (m)."""
+    best, by = 1e9, None
+    p = Point(x, z)
+    for w in ways:
+        L = lines[w['id']]
+        d = L.distance(p)
+        if d < best:
+            best = d; s = L.project(p); by = float(np.interp(s, w['s'], w['h']))
+    return by, best
+
+
+# ---------------------------------------------------------------- switches & buffer stops
+switches = []
+for nid, dg in deg.items():
+    if dg >= 3 and nid > 0:
+        x, z = node_pos[nid]
+        # heading of the track through the node
+        best = None
+        for w in ways:
+            if nid in w['nodes']:
+                k = w['nodes'].index(nid)
+                a = w['pts'][max(0, k - 1)]; b = w['pts'][min(len(w['pts']) - 1, k + 1)]
+                best = math.atan2(b[0] - a[0], -(b[1] - a[1]))
+                break
+        y, _ = bed_at(x, z)
+        switches.append([round(x, 2), round(z, 2), round(y, 2), round(best, 3)])
+buffers = []
+for w in ways:
+    for k in (0, -1):
+        nid = w['nodes'][k]
+        if nid < 0 or deg.get(nid, 0) != 1:
+            continue
+        tg = node_tags.get(nid, {})
+        if tg.get('railway') not in ('buffer_stop', None) and tg.get('railway') != 'derail':
+            pass
+        D = w['D']
+        a, b = (D[1], D[0]) if k == 0 else (D[-2], D[-1])
+        hd = math.atan2(b[0] - a[0], -(b[1] - a[1]))
+        buffers.append([round(float(b[0]), 2), round(float(b[1]), 2), round(float(w['h'][k]), 2), round(hd, 3)])
+print('switches', len(switches), 'buffer stops', len(buffers))
+
+# ---------------------------------------------------------------- signals (Swiss type N: black screen heads)
+signals = []
+for w in ways:
+    for k, nid in enumerate(w['nodes']):
+        tg = node_tags.get(nid, {})
+        if tg.get('railway') != 'signal':
+            continue
+        L = LineString(w['D'])
+        x, z = node_pos[nid]
+        sp = L.project(Point(x, z))
+        a = np.array(L.interpolate(max(0, sp - 2)).coords[0]); b = np.array(L.interpolate(min(L.length, sp + 2)).coords[0])
+        tv = (b - a) / (np.linalg.norm(b - a) + 1e-9)
+        sg = -1 if tg.get('railway:signal:direction') == 'backward' else 1
+        dv = tv * sg
+        left = np.array([dv[1], -dv[0]])
+        pos = tg.get('railway:signal:position', 'right')
+        y = float(np.interp(sp, w['s'], w['h']))
+        face = math.atan2(-dv[0], dv[1])           # heading the screen faces (towards approaching trains)
+        if pos == 'bridge':
+            signals.append([round(x, 2), round(z, 2), round(y, 2), round(face, 3), 1, round(float(np.arctan2(dv[0], -dv[1])), 3)])
+        else:
+            o = left * (2.4 if pos == 'left' else -2.4)
+            signals.append([round(x + o[0], 2), round(z + o[1], 2), round(y, 2), round(face, 3), 0, 0])
+print('signals', len(signals))
+
+# ---------------------------------------------------------------- platforms
+# Island platforms between adjacent station tracks (gap 9.5..16 m), the side platform north of track 1
+# (along the station building) and the short platform of track 9; extents clipped per platform by hand
+# from the orthophoto (OSM has no platform areas at the Gare).
+STATION = {'1', '2', '3', '4', '5', '6', '7', '8', '9'}
+by_ref = {}
+for w in ways:
+    r = w['tags'].get('railway:track_ref', '')
+    if r in STATION:
+        by_ref.setdefault(r, []).append(w)
+
+
+def ref_line(r):
+    ls = [LineString(w['D']) for w in by_ref.get(r, [])]
+    from shapely.ops import linemerge
+    m = linemerge(unary_union(ls))
+    if m.geom_type == 'MultiLineString':
+        m = max(m.geoms, key=lambda g: g.length)
+    return m
+
+
+def heading_west_to_east(L):
+    c = list(L.coords)
+    return L if c[0][0] < c[-1][0] else LineString(c[::-1])
+
+
+PLATFORM_DEFS = json.load(open(os.path.join(HERE, 'platforms.json')))
+platforms = []
+for pd in PLATFORM_DEFS['platforms']:
+    A = heading_west_to_east(ref_line(pd['a']))
+    B = heading_west_to_east(ref_line(pd['b'])) if pd.get('b') else None
+    x0, x1 = pd['x0'], pd['x1']
+    left, right = [], []
+    xs = np.arange(x0, x1 + 0.01, 3.0)
+    if xs[-1] < x1:
+        xs = np.append(xs, x1)
+    for x in xs:
+        cut = LineString([(x, -3000), (x, 3000)])
+        ia = A.intersection(cut)
+        if ia.is_empty:
+            continue
+        pa = np.array([ia.x, ia.y]) if ia.geom_type == 'Point' else np.array(ia.geoms[0].coords[0])
+        sa = A.project(Point(pa))
+        q = np.array(A.interpolate(min(A.length, sa + 1)).coords[0]) - np.array(A.interpolate(max(0, sa - 1)).coords[0])
+        q /= np.linalg.norm(q)
+        nrm = np.array([-q[1], q[0]])     # left of the west->east direction (north side)
+        side = pd.get('side', 1)          # +1: platform on the north (left) side of track a
+        ya, _ = bed_at(*pa)
+        if B is not None:
+            ib = B.intersection(cut)
+            if ib.is_empty:
+                continue
+            pb = np.array([ib.x, ib.y]) if ib.geom_type == 'Point' else np.array(ib.geoms[0].coords[0])
+            yb, _ = bed_at(*pb)
+            gap = np.dot(pb - pa, nrm)
+            if not (pd.get('gmin', 8.5) <= abs(gap) <= pd.get('gmax', 16.5)):
+                continue
+            s = np.sign(gap)
+            e1 = pa + nrm * s * EDGE
+            e2 = pb - nrm * s * EDGE
+            left.append((*e1, ya)); right.append((*e2, yb))
+        else:
+            e1 = pa + nrm * side * EDGE
+            e2 = pa + nrm * side * (EDGE + pd['w'])
+            left.append((*e1, ya)); right.append((*e2, ya))
+    if len(left) < 2:
+        print('platform failed', pd); continue
+    platforms.append({'name': pd['name'], 'L': left, 'R': right, 'edges': pd.get('edges', 'both' if B is not None else 'L')})
+print('platforms', len(platforms))
+plat_polys = [Polygon([p[:2] for p in pl['L']] + [p[:2] for p in pl['R'][::-1]]).buffer(0) for pl in platforms]
+
+# ---------------------------------------------------------------- canopies (drawn by the buildings layer) — no masts under them
+roofs = []
+for e in els:
+    t = e.get('tags', {})
+    if e['type'] == 'way' and t.get('building') == 'roof' and len(e.get('geometry', [])) >= 4:
+        pg = Polygon([loc(p) for p in e['geometry']])
+        if pg.is_valid and pg.area > 150 and pg.distance(all_tracks) < 5:
+            roofs.append(pg)
+canopy = unary_union(roofs).buffer(2.0) if roofs else Polygon()
+
+# ---------------------------------------------------------------- catenary
+elec = [w for w in ways if w['tags'].get('electrified', 'no') != 'no']
+elec_lines = [(w, LineString(w['D'])) for w in elec]
+supports = {w['id']: [] for w in elec}     # per track: arc positions (m) of wire supports
+masts = []        # [x, z, y, heading(rad, the side it faces), height]
+portals = []      # [xa, za, ya, xb, zb, yb, beamHeightAboveRail(abs y)]
+cants = []        # cantilevers: [xMast, zMast, yRail, xTrack, zTrack, yRailTrack] (arm from mast to wire)
+occupied = []
+
+
+def clear_spot(p):
+    pt = Point(p)
+    if all_tracks.distance(pt) < 2.9:
+        return False
+    # on a platform only along its middle (masts stand on the island platforms at Lausanne)
+    for pp in plat_polys:
+        if pp.buffer(0.3).contains(pt) and pp.exterior.distance(pt) < 2.2:
+            return False
+    return True
+
+
+order = sorted(elec, key=lambda w: (w['tags'].get('usage') != 'main', -w['s'][-1]))
+for w in order:
+    L = LineString(w['D'])
+    have = supports[w['id']]
+    s = 10.0
+    while s < w['s'][-1] - 5:
+        if any(abs(s - h) < SPAN * 0.6 for h in have):
+            s += 6.0; continue
+        p = np.array(L.interpolate(s).coords[0])
+        if canopy.contains(Point(p)):
+            s += 6.0; continue
+        q = np.array(L.interpolate(min(L.length, s + 2)).coords[0]) - np.array(L.interpolate(max(0, s - 2)).coords[0])
+        q /= np.linalg.norm(q); n = np.array([-q[1], q[0]])
+        cut = LineString([p - n * 90, p + n * 90])
+        hits = []
+        for w2, L2 in elec_lines:
+            x = L2.intersection(cut)
+            if x.is_empty:
+                continue
+            pts = [x] if x.geom_type == 'Point' else [g for g in getattr(x, 'geoms', []) if g.geom_type == 'Point']
+            for g in pts:
+                off = float(np.dot(np.array([g.x, g.y]) - p, n))
+                s2 = L2.project(g)
+                hits.append((off, w2, s2, (g.x, g.y)))
+        hits.sort(key=lambda h: h[0])
+        # contiguous group around offset 0 (gaps <= 16 m: tracks and platforms)
+        i0 = min(range(len(hits)), key=lambda i: abs(hits[i][0]))
+        lo = hi = i0
+        while lo > 0 and hits[lo][0] - hits[lo - 1][0] < 16: lo -= 1
+        while hi < len(hits) - 1 and hits[hi + 1][0] - hits[hi][0] < 16: hi += 1
+        grp = [h for h in hits[lo:hi + 1] if not any(abs(h[2] - o) < SPAN * 0.5 for o in supports[h[1]['id']]) or h[1] is w]
+        grp = hits[lo:hi + 1]
+        y0 = float(np.interp(s, w['s'], w['h'])) + RAIL_TOP
+        # mast positions: 3.2 m outside the outer tracks, pushed out to a clear spot
+        def find(off0, dirn):
+            for k in range(0, 8):
+                o = off0 + dirn * (3.2 + 0.5 * k)
+                c = p + n * o
+                if clear_spot(c) and not canopy.contains(Point(c)):
+                    return c
+            return None
+        ca = find(grp[0][0], -1)
+        cb = find(grp[-1][0], +1)
+        if len(grp) >= 3 and ca is not None and cb is not None:
+            ya = bed_at(*ca)[0] if True else y0
+            yb = bed_at(*cb)[0]
+            ytop = max(h[1]['h'][min(len(h[1]['h']) - 1, int(h[2]))] for h in grp) + RAIL_TOP + CW_H + SYS_H + 1.0
+            portals.append([round(ca[0], 2), round(ca[1], 2), round(ya, 2), round(cb[0], 2), round(cb[1], 2), round(yb, 2), round(ytop, 2)])
+            for off, w2, s2, gp in grp:
+                supports[w2['id']].append(s2)
+        else:
+            # single masts: one per track, on the free side
+            for off, w2, s2, gp in grp:
+                if any(abs(s2 - o) < SPAN * 0.5 for o in supports[w2['id']]):
+                    continue
+                L2 = LineString(w2['D'])
+                g2 = np.array(gp)
+                q2 = np.array(L2.interpolate(min(L2.length, s2 + 2)).coords[0]) - np.array(L2.interpolate(max(0, s2 - 2)).coords[0])
+                q2 /= np.linalg.norm(q2); n2 = np.array([-q2[1], q2[0]])
+                c = None
+                for sd in (1, -1) if off >= 0 else (-1, 1):
+                    for k in range(0, 4):
+                        cc = g2 + n2 * sd * (3.0 + 0.4 * k)
+                        if clear_spot(cc) and not canopy.contains(Point(cc)):
+                            c = cc; break
+                    if c is not None:
+                        break
+                if c is None:
+                    continue
+                yr = float(np.interp(s2, w2['s'], w2['h']))
+                yc = bed_at(*c)[0]
+                hd = math.atan2(g2[0] - c[0], -(g2[1] - c[1]))
+                masts.append([round(c[0], 2), round(c[1], 2), round(min(yc, yr), 2), round(hd, 3), round(yr + RAIL_TOP + CW_H + SYS_H + 0.7 - min(yc, yr), 2)])
+                cants.append([round(c[0], 2), round(c[1], 2), round(g2[0], 2), round(g2[1], 2), round(yr + RAIL_TOP, 2)])
+                supports[w2['id']].append(s2)
+        have = supports[w['id']]
+        s += SPAN if any(abs(s - h) < 1 for h in have) else 6.0
+
+# portal cantilevers: one hanger per track under the beam
+port_hangers = []
+
+# wires: per electrified track, supports sorted; under canopies supports every SPAN (hung from the roof)
+wires = []
+for w in elec:
+    S = sorted(set(round(v, 1) for v in supports[w['id']]))
+    L = w['s'][-1]
+    pts = [0.0] + S + [L]
+    full = []
+    for a, b in zip(pts[:-1], pts[1:]):
+        n = max(1, int(math.ceil((b - a) / SPAN)))
+        full += list(np.linspace(a, b, n + 1)[:-1])
+    full.append(L)
+    full = sorted(set(round(v, 1) for v in full))
+    sup = []
+    for k, s in enumerate(full):
+        x = float(np.interp(s, w['s'], w['D'][:, 0])); z = float(np.interp(s, w['s'], w['D'][:, 1]))
+        y = float(np.interp(s, w['s'], w['h'])) + RAIL_TOP
+        sup.append([round(x, 2), round(z, 2), round(y, 2), 1 if s in S else 0])
+    wires.append({'id': w['id'], 'sup': sup})
+print('portals', len(portals), 'masts', len(masts), 'wires', len(wires))
+
+# ---------------------------------------------------------------- rail bridges (decks + parapets)
+bridges = []
+for w in ways:
+    up = (w['h'] - w['h0']) > 0.8
+    if w['bridge']:
+        up[:] = True
+    if not up.any():
+        continue
+    # merge short gaps, extend 2 m each side
+    idx = np.where(up)[0]
+    runs = []
+    a = b = idx[0]
+    for i in idx[1:]:
+        if i - b <= 3:
+            b = i
+        else:
+            runs.append((a, b)); a = b = i
+    runs.append((a, b))
+    for a, b in runs:
+        a = max(0, a - 2); b = min(len(w['h']) - 1, b + 2)
+        if b - a < 3:
+            continue
+        sl = slice(a, b + 1, 2)
+        pts = [[round(float(x), 2), round(float(z), 2), round(float(y), 2)] for (x, z), y in zip(w['D'][sl], w['h'][sl])]
+        if (b - a) % 2:
+            pts.append([round(float(w['D'][b][0]), 2), round(float(w['D'][b][1]), 2), round(float(w['h'][b]), 2)])
+        bridges.append(pts)
+print('bridge decks', len(bridges))
+
+# ---------------------------------------------------------------- train routes through the station
+# Directed graph over dense way geometry: node -> list of (way, dir). Path search with a no-reversal rule.
+adj = {}
+for wi, w in enumerate(ways):
+    adj.setdefault(w['nodes'][0], []).append((wi, 1))
+    adj.setdefault(w['nodes'][-1], []).append((wi, -1))
+# interior nodes of ways are junctions too
+for wi, w in enumerate(ways):
+    for k, nid in enumerate(w['nodes'][1:-1], 1):
+        if deg.get(nid, 0) >= 3:
+            adj.setdefault(nid, [])
+
+
+def way_dir_at(w, end):
+    D = w['D']
+    v = (D[1] - D[0]) if end == 0 else (D[-1] - D[-2])
+    return v / (np.linalg.norm(v) + 1e-9)
+
+
+# split ways at interior junction nodes so that the graph is edge-based
+segs = []
+for w in ways:
+    cuts = [0] + [k for k, nid in enumerate(w['nodes'][1:-1], 1) if deg.get(nid, 0) >= 3] + [len(w['nodes']) - 1]
+    for a, b in zip(cuts[:-1], cuts[1:]):
+        pa = np.array(w['pts'][a]); pb = np.array(w['pts'][b])
+        L = LineString(w['D'])
+        sa = L.project(Point(pa)); sb = L.project(Point(pb))
+        if sb - sa < 0.5:
+            continue
+        m = (w['s'] >= sa - 1e-6) & (w['s'] <= sb + 1e-6)
+        D = w['D'][m]; H = w['h'][m]
+        if len(D) < 2:
+            D = np.array([pa, pb]); H = np.array([np.interp(sa, w['s'], w['h']), np.interp(sb, w['s'], w['h'])])
+        segs.append({'way': w, 'a': w['nodes'][a], 'b': w['nodes'][b], 'D': D, 'H': H, 'len': sb - sa,
+                     'ref': w['tags'].get('railway:track_ref', ''), 'kind': w['tags'].get('service', 'main')})
+nadj = {}
+for si, sg in enumerate(segs):
+    nadj.setdefault(sg['a'], []).append((si, 1))
+    nadj.setdefault(sg['b'], []).append((si, -1))
+
+
+def seg_dir(si, d, at_start):
+    D = segs[si]['D']
+    if d == -1:
+        D = D[::-1]
+    v = (D[min(3, len(D) - 1)] - D[0]) if at_start else (D[-1] - D[max(0, len(D) - 4)])
+    return v / (np.linalg.norm(v) + 1e-9)
+
+
+import heapq
+
+
+def route(start_nodes, goal_nodes, via_ref, penalty_yard=3.0):
+    """Shortest path (no reversal at junctions) from an edge node to another passing a platform track."""
+    best = None
+    for sn in start_nodes:
+        # state: (seg, dir, passed_via)
+        pq = []
+        for si, d in nadj.get(sn, []):
+            heapq.heappush(pq, (segs[si]['len'], si, d, segs[si]['ref'] == via_ref, [(si, d)]))
+        seen = set()
+        while pq:
+            cost, si, d, via, path = heapq.heappop(pq)
+            key = (si, d, via)
+            if key in seen:
+                continue
+            seen.add(key)
+            end = segs[si]['b'] if d == 1 else segs[si]['a']
+            if end in goal_nodes and via:
+                if best is None or cost < best[0]:
+                    best = (cost, path)
+                break
+            vin = seg_dir(si, d, False)
+            for sj, dj in nadj.get(end, []):
+                if sj == si:
+                    continue
+                vout = seg_dir(sj, dj, True)
+                if np.dot(vin, vout) < 0.94:
+                    continue
+                sg = segs[sj]
+                c = sg['len'] * (penalty_yard if sg['kind'] in ('yard', 'siding', 'spur') else 1.0)
+                heapq.heappush(pq, (cost + c, sj, dj, via or sg['ref'] == via_ref, path + [(sj, dj)]))
+    return best
+
+
+def path_poly(path):
+    P = []
+    for si, d in path:
+        D = np.column_stack([segs[si]['D'], segs[si]['H']])
+        if d == -1:
+            D = D[::-1]
+        P.extend(D if not P else D[1:])
+    return np.array(P)
+
+
+edge_nodes = {}
+for w in ways:
+    for k in (0, -1):
+        nid = w['nodes'][k]
+        if nid < 0:
+            x, z = node_pos[nid]
+            side = 'W' if x < -1000 else ('E_N' if z < 100 else 'E_S') if x > 1000 else None
+            if side and w['tags'].get('usage') == 'main':
+                edge_nodes.setdefault(side, set()).add(nid)
+print('edges', {k: len(v) for k, v in edge_nodes.items()})
+
+routes = []
+for ref in ['1', '3', '4', '5', '6', '7', '8', '9']:
+    for east in ('E_N', 'E_S'):
+        r = route(edge_nodes['W'], edge_nodes[east], ref)
+        if r is None:
+            print('no route', ref, east); continue
+        P = path_poly(r[1])
+        # resample at 4 m and find the platform stop (middle of the platform track's run)
+        Ls = LineString(P[:, :2])
+        n = int(Ls.length / 4) + 1
+        ss = np.linspace(0, Ls.length, n)
+        seg = np.hypot(*np.diff(P[:, :2], axis=0).T); sc = np.concatenate([[0], np.cumsum(seg)])
+        RP = np.column_stack([np.interp(ss, sc, P[:, 0]), np.interp(ss, sc, P[:, 1]), np.interp(ss, sc, P[:, 2]) + RAIL_TOP])
+        # platform centre: projection of the platform polygon centroid nearest this ref
+        best = None
+        for pl, pg in zip(platforms, plat_polys):
+            d = pg.distance(LineString(RP[:, :2]))
+            if best is None or d < best[0]:
+                best = (d, pg)
+        mid = Ls.project(best[1].centroid) if best and best[0] < 4 else Ls.length / 2
+        routes.append({'ref': ref, 'east': east, 'stop': round(mid, 1), 'len': round(Ls.length, 1), 'P': RP})
+        print('route', ref, east, 'len %.0f stop %.0f' % (Ls.length, mid))
+
+# ---------------------------------------------------------------- stabled trains in the east sidings
+stabled = []
+for w in ways:
+    if w['tags'].get('service') == 'yard' and w['s'][-1] > 120 and w['D'][:, 0].mean() > 300 and w['tags'].get('electrified', 'no') != 'no':
+        stabled.append(w)
+
+# ---------------------------------------------------------------- fences / colliders
+field = unary_union([LineString(w['D']).buffer(3.3, cap_style=2) for w in ways] + [pg.buffer(0.3) for pg in plat_polys])
+field = field.buffer(0.5).buffer(-0.5)
+fences = []
+fence_vis = []
+# Where a street or path (roads layer data, tunnels excluded) crosses the fence line, leave a gap: there
+# are no level crossings on the SBB tracks inside the core, so such crossings are streets passing under a
+# rail bridge or paths clipping the 3.3 m buffer beside the tracks.
+road_doc = json.load(open(os.path.join(ROOT, 'public/data/roads/roads.json')))
+road_lines = []
+for rw in road_doc['ways']:
+    if rw.get('tunnel'):
+        continue      # tunnels pass below the fence extent (bridges are kept: their ramps land at grade)
+    pts = rw['pts']
+    if len(pts) >= 4:
+        road_lines.append((LineString(list(zip(pts[0::2], pts[1::2]))), float(rw.get('width') or 3.0)))
+from shapely.strtree import STRtree  # noqa: E402
+road_tree = STRtree([g for g, _ in road_lines])
+bridge_lines = [LineString([(p[0], p[1]) for p in b]) for b in bridges if len(b) >= 2]
+n_gaps = n_bridge_skip = 0
+polys = list(field.geoms) if field.geom_type == 'MultiPolygon' else [field]
+pieces = []
+for pg in polys:
+    ring = LineString(np.array(LineString(np.array(pg.exterior.coords)).simplify(0.3).coords))
+    gaps = []
+    for i in road_tree.query(ring.buffer(3.0)):
+        g, wd = road_lines[int(i)]
+        if g.distance(ring) > wd / 2 + 0.8:
+            continue
+        # crossings get a gap of the road width + 1.5 m each side; paths hugging the fence line open it
+        gaps.append(g.buffer(wd / 2 + 0.8))
+        x = ring.intersection(g)
+        for pt in getattr(x, 'geoms', [x]):
+            if pt.geom_type == 'Point':
+                gaps.append(pt.buffer(wd / 2 + 1.5))
+        n_gaps += 1
+    if gaps:
+        rest = ring.difference(unary_union(gaps))
+        pieces += [np.array(l.coords) for l in getattr(rest, 'geoms', [rest]) if l.geom_type == 'LineString' and l.length > 0.05]
+    else:
+        pieces.append(np.array(ring.coords))
+for ring in pieces:
+    for a, b in zip(ring[:-1], ring[1:]):
+        L = math.hypot(*(b - a))
+        if L < 0.05:
+            continue
+        nseg = max(1, int(math.ceil(L / 12)))
+        for k in range(nseg):
+            p = a + (b - a) * k / nseg; q = a + (b - a) * (k + 1) / nseg
+            m = (p + q) / 2
+            y, _ = bed_at(*m)
+            if abs(m[0]) > 1235 or abs(m[1]) > 1485:
+                continue      # map edge (the core bounds wall is there anyway)
+            # over rail bridges (ground well below the deck) no fence: whatever is down there passes under
+            if float(dtm(*m)) < y - 2.0 and any(bl.distance(Point(m)) < 5.0 for bl in bridge_lines):
+                n_bridge_skip += 1
+                continue
+            fences.append([round(p[0], 2), round(p[1], 2), round(q[0], 2), round(q[1], 2), round(y - 1.0, 2), round(y + 2.6, 2)])
+            near_pl = any(pg.distance(Point(m)) < 1.0 for pg in plat_polys)
+            if not near_pl and not canopy.contains(Point(m)):
+                g0 = float(dtm(p[0], p[1])); g1 = float(dtm(q[0], q[1]))
+                fence_vis.append([round(p[0], 2), round(p[1], 2), round(max(g0, y - 0.8), 2), round(q[0], 2), round(q[1], 2), round(max(g1, y - 0.8), 2)])
+print('fence segments', len(fences), 'road gaps', n_gaps, 'bridge spans open', n_bridge_skip)
+
+
+# ---------------------------------------------------------------- encode
+def enc_poly(P, scale=100):
+    """[x0,z0,y0, dx,dz,dy, ...] in cm (delta-coded)."""
+    Q = np.round(np.asarray(P) * scale).astype(np.int64)
+    out = list(Q[0]) + list((Q[1:] - Q[:-1]).ravel())
+    return [int(v) for v in out]
+
+
+doc = {
+    'version': 1,
+    'railTop': RAIL_TOP, 'platformH': PLATFORM_H, 'edge': EDGE, 'cwH': CW_H, 'sysH': SYS_H,
+    'tracks': [{'id': t['id'], 'ref': t['ref'], 'k': t['k'], 'e': t['e'], 'b': t['b'], 'p': enc_poly(t['P'])} for t in tracks],
+    'switches': switches,
+    'buffers': buffers,
+    'platforms': [{'name': p['name'], 'edges': p['edges'], 'L': enc_poly(p['L']), 'R': enc_poly(p['R'])} for p in platforms],
+    'masts': masts, 'cants': cants, 'portals': portals,
+    'wires': [{'id': w['id'], 'sup': enc_poly([s[:3] for s in w['sup']]), 'm': [s[3] for s in w['sup']]} for w in wires],
+    'bridges': [enc_poly(b) for b in bridges],
+    'routes': [{'ref': r['ref'], 'east': r['east'], 'stop': r['stop'], 'p': enc_poly(r['P'][::1])} for r in routes],
+    'signals': signals,
+    'fences': fence_vis,
+    'stabled': [{'id': w['id'], 'p': enc_poly(np.column_stack([w['D'][::4], w['h'][::4] + RAIL_TOP]))} for w in stabled[:6]],
+}
+raw = json.dumps(doc, separators=(',', ':')).encode()
+with gzip.open(os.path.join(OUT, 'rail.json.gz'), 'wb', compresslevel=9) as f:
+    f.write(raw)
+col = {'version': 1, 'fences': fences}
+json.dump(col, open(os.path.join(OUT, 'colliders.json'), 'w'), separators=(',', ':'))
+sz = os.path.getsize(os.path.join(OUT, 'rail.json.gz')); sc = os.path.getsize(os.path.join(OUT, 'colliders.json'))
+stats = {'trackKm': round(total_len / 1000, 2), 'tracks': len(tracks), 'switches': len(switches), 'buffers': len(buffers),
+         'platforms': len(platforms), 'portals': len(portals), 'masts': len(masts), 'routes': len(routes),
+         'fences': len(fences), 'railJsonRaw': len(raw), 'railJsonGz': sz, 'collidersJson': sc}
+json.dump(stats, open(os.path.join(REP, 'pipeline.json'), 'w'), indent=1)
+print(stats)
+
+# ---------------------------------------------------------------- plan view
+if '--plan' in sys.argv:
+    from ortho import ortho
+    from PIL import ImageDraw
+    x0, z0, x1, z1, mpp = -700, -480, -80, -120, 0.4
+    if '--east' in sys.argv:
+        x0, z0, x1, z1, mpp = -150, -300, 1240, 400, 1.2
+    im = ortho(x0, z0, x1, z1, mpp); dr = ImageDraw.Draw(im)
+    Pp = lambda x, z: ((x - x0) / mpp, (z - z0) / mpp)
+    for t in tracks:
+        dr.line([Pp(p[0], p[1]) for p in t['P']], fill=(255, 255, 0) if t['e'] else (255, 128, 0), width=1)
+    for pl in platforms:
+        dr.polygon([Pp(p[0], p[1]) for p in pl['L']] + [Pp(p[0], p[1]) for p in pl['R'][::-1]], outline=(0, 255, 255))
+    for m in masts:
+        x, y = Pp(m[0], m[1]); dr.ellipse([x - 2, y - 2, x + 2, y + 2], fill=(255, 0, 0))
+    for p in portals:
+        dr.line([Pp(p[0], p[1]), Pp(p[3], p[4])], fill=(255, 0, 255), width=2)
+    for b in buffers:
+        x, y = Pp(b[0], b[1]); dr.rectangle([x - 2, y - 2, x + 2, y + 2], outline=(255, 255, 255))
+    for f in fences:
+        dr.line([Pp(f[0], f[1]), Pp(f[2], f[3])], fill=(0, 255, 0), width=1)
+    im.save(os.path.join(REP, 'plan-east.png' if '--east' in sys.argv else 'plan.png'))
+
+if '--diag' in sys.argv:
+    rows = []
+    for w in ways:
+        d = w['h'] - w['h0']
+        k = int(np.argmax(np.abs(d)))
+        k = int(np.argmin(d)) if '--neg' in sys.argv else k
+        rows.append((abs(d[k]), d[k], w['id'], w['tags'].get('bridge', ''), tuple(np.round(w['D'][k]))))
+    rows.sort(reverse=True)
+    for r in rows[:15]:
+        print('diag', r)

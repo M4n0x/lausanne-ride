@@ -1,0 +1,101 @@
+{
+ "ready": true,
+ "loadMs": 1218,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "rail": 0,
+   "metro": 0,
+   "grass": 39,
+   "signs": 63,
+   "landmarks": 74,
+   "horizon": 110,
+   "boats": 111,
+   "trees": 204,
+   "heroes": 250,
+   "buildings": 413,
+   "sky": 516,
+   "water": 565,
+   "terrain": 622,
+   "clouds": 768,
+   "roads": 907
+  },
+  "colliders": {
+   "rail": 0,
+   "metro": 0,
+   "trees": 38,
+   "roads": 80,
+   "heroes": 82,
+   "buildings": 160
+  },
+  "ready": 1031,
+  "warmup": 40
+ },
+ "errors": [],
+ "frames": 640,
+ "loaded": {
+  "requests": 129,
+  "bytes": 38075318,
+  "failed": 0
+ },
+ "render": {
+  "calls": 179,
+  "triangles": 2804802,
+  "geometries": 348,
+  "textures": 220
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/s3/bourg-e.png",
+   "calls": 82,
+   "triangles": 2148498,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s3/bourg-w.png",
+   "calls": 85,
+   "triangles": 2580343,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s3/centrale.png",
+   "calls": 86,
+   "triangles": 2133765,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s3/stfrancois.png",
+   "calls": 179,
+   "triangles": 2804802,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

@@ -1,0 +1,490 @@
+"""Trolleybus overhead line (tl network): contact-wire pairs, span wires, bracket arms and poles.
+
+Inputs : pipeline/traffic/trolleybus_routes.json  route=trolleybus relations (Overpass, (c) OpenStreetMap
+                                                   contributors, ODbL) -- which way is driven in which direction
+                                                   and which turns the lines take at junctions
+         data-raw/osm/osm.json                     trolley_wire=yes ways (wired streets no route uses), buildings
+         public/data/roads/roads.json              way geometry in the local frame, widths, bridge deck heights
+         public/data/terrain, public/data/docks/docks.json
+Output : public/data/traffic/wires.json
+         { version, h: contact height above the road,
+           pairs: [[x, z, y, ...], ...]   centre line of a contact-wire pair (two wires 0.6 m apart), one point per
+                                          suspension point, y = contact wire height (m a.s.l.)
+           spans: [[x, z, y, ...], ...]   span wire from anchor to anchor; interior points sit over a pair centre
+                                          (the runtime hangs the pair's spreader bar there)
+           arms:  [[x, z, y, x, z, y]]    rigid bracket arms (pole on one side only)
+           poles: [x, z, yBase, height, ...] }
+Run    : after build_traffic.py, before prune.mjs (prune drops parked cars that touch a pole).
+
+Model (tl practice, roughly): one pair per driven direction over the right-hand lane, 5.75 m above the road,
+hung every <= 28 m (closer on curves so the polygonal wire stays within 0.25 m of the lane), span wires to wall
+rosettes where a facade is close, else to steel poles at the kerb; junctions get curved crossovers for every
+turn a route takes, straight through-runs elsewhere.
+"""
+import json
+import math
+import os
+import sys
+from collections import defaultdict
+
+import numpy as np
+from shapely import STRtree
+from shapely.geometry import LineString, Point, Polygon
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'roads'))
+from common import ROOT, RAW_OSM, Heightfield, r1, r2, to_local, write_json  # noqa: E402
+
+OUT = os.path.join(ROOT, 'public', 'data', 'traffic')
+REPORT = os.path.join(ROOT, 'reports', 'traffic')
+ROUTES = os.path.join(HERE, 'trolleybus_routes.json')
+
+CONTACT_H = 5.75     # contact wire above the road (m)
+ANCHOR_H = 7.1       # span wire anchor above the road
+POLE_EXTRA = 0.7     # pole top above the anchor
+LANE_HALF = 1.65     # pair centre = half a bus lane in from the right edge of the carriageway
+SPAN_MAX = 28.0      # max distance between suspension points
+DEV_MAX = 0.25       # max deviation of the straight wire from the lane centre line between two supports
+TRIM = 8.0           # pairs stop this far before a junction node; crossovers bridge the gap
+WALL_RANGE = 20.0    # a facade this close (from the centre line) takes the span wire
+POLE_REUSE = 4.5     # an existing pole this close is reused
+CAR_KINDS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service',
+             'primary_link', 'secondary_link', 'tertiary_link', 'busway', 'trunk', 'trunk_link'}
+FOOT = {'footway', 'path', 'cycleway', 'steps', 'pedestrian', 'bridleway', 'track'}
+NO_ANCHOR = {'garage', 'garages', 'shed', 'kiosk', 'roof', 'carport', 'hut', 'service', 'transformer_tower'}
+
+
+def unit(dx, dz):
+    n = math.hypot(dx, dz) or 1.0
+    return dx / n, dz / n
+
+
+def main():
+    osm = json.load(open(RAW_OSM))['elements']
+    roads = json.load(open(os.path.join(ROOT, 'public', 'data', 'roads', 'roads.json')))
+    routes = json.load(open(ROUTES))['elements']
+    docks = json.load(open(os.path.join(ROOT, 'public', 'data', 'docks', 'docks.json')))['docks']
+    hf = Heightfield()
+    tags_of = {e['id']: e.get('tags', {}) for e in osm if e['type'] == 'way'}
+    ways = {w['id']: w for w in roads['ways'] if not w.get('tunnel') and not w.get('indoor') and len(w['pts']) >= 4}
+    report = defaultdict(int)
+
+    # node positions / heights from the road geometry
+    pos = {}
+    yat = {}
+    for w in ways.values():
+        p = w['pts']
+        for i, nd in enumerate(w['nodes']):
+            pos[nd] = (p[2 * i], p[2 * i + 1])
+            if w.get('ys'):
+                yat[nd] = w['ys'][i]
+    seg_way = {}  # undirected (a, b) -> way id
+
+    for w in ways.values():
+        nd = w['nodes']
+        for i in range(len(nd) - 1):
+            seg_way.setdefault((nd[i], nd[i + 1]), w['id'])
+            seg_way.setdefault((nd[i + 1], nd[i]), w['id'])
+
+    def road_y(nd):
+        if nd in yat:
+            return yat[nd]
+        x, z = pos[nd]
+        return float(hf.h(x, z))
+
+    # ------------------------------------------------------------------ directed segments + turns
+    dseg = set()      # (a, b) driven a -> b under wires
+    turns = set()     # (p, n, q)
+    for r in routes:
+        seq = []      # node sequence of the route
+        mem = [m['ref'] for m in r['members'] if m['type'] == 'way' and m.get('role', '') in ('', 'forward', 'backward')]
+        prev_exit = None
+        for k, wid in enumerate(mem):
+            w = ways.get(wid)
+            if not w:
+                prev_exit = None
+                seq.append(None)
+                continue
+            nd = w['nodes']
+            nxt = ways.get(mem[k + 1]) if k + 1 < len(mem) else None
+            nxt_nodes = set(nxt['nodes']) if nxt else set()
+            # entry: the node shared with the previous way, else the end not shared with the next one
+            if prev_exit is not None and prev_exit in nd:
+                ei = nd.index(prev_exit)
+            elif nxt and nd[-1] in nxt_nodes and nd[0] not in nxt_nodes:
+                ei = 0
+            elif nxt and nd[0] in nxt_nodes:
+                ei = len(nd) - 1
+            else:
+                ei = 0
+            # exit: a node shared with the next way (the end farthest from the entry if several)
+            cand = [i for i, n in enumerate(nd) if n in nxt_nodes and i != ei] if nxt else []
+            if cand:
+                xi = max(cand, key=lambda i: abs(i - ei))
+                if nd[0] == nd[-1]:  # closed way (roundabout): go forward around the ring
+                    xi = cand[0] if cand else xi
+            else:
+                xi = len(nd) - 1 if ei == 0 else 0
+            if nd[0] == nd[-1] and xi < ei:  # ring: wrap forward
+                part = nd[ei:] + nd[1:xi + 1]
+            elif xi >= ei:
+                part = nd[ei:xi + 1]
+            else:
+                part = nd[xi:ei + 1][::-1]
+            if seq and seq[-1] == part[0]:
+                part = part[1:]
+            seq.extend(part)
+            prev_exit = nd[xi] if part else prev_exit
+        for i in range(len(seq) - 1):
+            a, b = seq[i], seq[i + 1]
+            if a is None or b is None or a == b or (a, b) not in seg_way:
+                continue
+            dseg.add((a, b))
+            if i + 2 < len(seq) and seq[i + 2] is not None and (b, seq[i + 2]) in seg_way and seq[i + 2] != a:
+                turns.add((a, b, seq[i + 2]))
+    report['route_segments'] = len(dseg)
+    # wired streets no route uses (depot links, diversions): their legal directions, straight through
+    for wid, w in ways.items():
+        t = tags_of.get(wid, {})
+        if t.get('trolley_wire') != 'yes' or w['kind'] not in CAR_KINDS:
+            continue
+        nd = w['nodes']
+        ow = t.get('oneway')
+        fwd = ow != '-1'
+        bwd = not (ow in ('yes', '1', 'true', '-1') or t.get('junction') in ('roundabout', 'circular')) \
+            or t.get('oneway:bus') == 'no' or t.get('oneway:psv') == 'no' or t.get('oneway:trolleybus') == 'no' or ow == '-1'
+        for i in range(len(nd) - 1):
+            for a, b, on in ((nd[i], nd[i + 1], fwd), (nd[i + 1], nd[i], bwd)):
+                if on and (a, b) not in dseg:
+                    dseg.add((a, b))
+                    report['wire_only_segments'] += 1
+    outs = defaultdict(list)
+    ins = defaultdict(list)
+    for a, b in dseg:
+        outs[a].append(b)
+        ins[b].append(a)
+
+    def ang(a, b, c):
+        (ax, az), (bx, bz), (cx, cz) = pos[a], pos[b], pos[c]
+        u, v = unit(bx - ax, bz - az), unit(cx - bx, cz - bz)
+        return math.degrees(math.acos(max(-1, min(1, u[0] * v[0] + u[1] * v[1]))))
+    # straight-through continuations for segments without a route turn (wire-only streets, way splits)
+    has_turn_out = {(p, n) for p, n, q in turns}
+    for (a, b) in list(dseg):
+        if (a, b) in has_turn_out:
+            continue
+        best = None
+        for q in outs[b]:
+            if q == a:
+                continue
+            d = ang(a, b, q)
+            if d < 35 and (best is None or d < best[0]):
+                best = (d, q)
+        if best:
+            turns.add((a, b, best[1]))
+    report['turns'] = len(turns)
+
+    # ------------------------------------------------------------------ undirected wired streets -> chains
+    und = defaultdict(set)
+    for a, b in dseg:
+        und[a].add(b)
+        und[b].add(a)
+    seen = set()
+    chains = []
+    for s in list(und):
+        if len(und[s]) == 2:
+            continue
+        for nb in und[s]:
+            if (s, nb) in seen:
+                continue
+            ch = [s, nb]
+            seen.add((s, nb))
+            seen.add((nb, s))
+            while len(und[ch[-1]]) == 2 and ch[-1] != s:
+                a, b = ch[-2], ch[-1]
+                nx = next(iter(und[b] - {a}), None)
+                if nx is None or (b, nx) in seen:
+                    break
+                seen.add((b, nx))
+                seen.add((nx, b))
+                ch.append(nx)
+            chains.append(ch)
+    for s in list(und):  # pure loops
+        for nb in und[s]:
+            if (s, nb) in seen:
+                continue
+            ch = [s, nb]
+            seen.add((s, nb))
+            seen.add((nb, s))
+            while True:
+                a, b = ch[-2], ch[-1]
+                nx = next((n for n in und[b] if n != a and (b, n) not in seen), None)
+                if nx is None:
+                    break
+                seen.add((b, nx))
+                seen.add((nx, b))
+                ch.append(nx)
+            chains.append(ch)
+    report['chains'] = len(chains)
+
+    # ------------------------------------------------------------------ obstacles for poles / walls for anchors
+    bpolys = []
+    for e in osm:
+        t = e.get('tags', {})
+        if e['type'] != 'way' or 'building' not in t or 'geometry' not in e or t.get('layer', '0').startswith('-'):
+            continue
+        xs, zs = to_local([p['lon'] for p in e['geometry']], [p['lat'] for p in e['geometry']])
+        ring = list(zip(xs.tolist(), zs.tolist()))
+        if len(ring) < 4:
+            continue
+        lv = t.get('building:levels', '')
+        low = t.get('building') in NO_ANCHOR or (lv.replace('.', '').isdigit() and float(lv) < 2)
+        bpolys.append((Polygon(ring).buffer(0), low))
+    btree = STRtree([p for p, _ in bpolys])
+    car_lines, foot_lines = [], []
+    for w in roads['ways']:
+        if w.get('tunnel') or w.get('indoor') or w.get('area'):
+            continue
+        p = w['pts']
+        if len(p) < 4:
+            continue
+        line = LineString([(p[2 * i], p[2 * i + 1]) for i in range(len(p) // 2)])
+        if w['kind'] in CAR_KINDS:
+            car_lines.append(line.buffer(max(1.3, w['width'] / 2 + 0.3), cap_style='flat'))
+        elif w['kind'] in FOOT:
+            # paths: clear of the edge by 0.6 m (riders use the whole width); sidewalks: poles stand at their
+            # kerb edge as in the street, so only the walking line is kept clear
+            r = 1.0 if w.get('footway') == 'sidewalk' else max(1.4 if w['kind'] == 'steps' else 1.0, w.get('width', 2) / 2 + 0.6)
+            foot_lines.append(line.buffer(r))
+    keepout = car_lines + foot_lines
+    for d in docks:
+        keepout.append(Point(d['x'], d['z']).buffer(4))
+        s = d.get('spawn')
+        if s:
+            keepout.append(Point(s['x'], s['z']).buffer(6))
+            dx, dz = math.sin(s['heading']), -math.cos(s['heading'])
+            keepout.append(LineString([(s['x'], s['z']), (s['x'] + dx * 24, s['z'] + dz * 24)]).buffer(2.5))
+    ktree = STRtree(keepout)
+
+    poles = []   # [x, z, yb, top]
+    pole_pts = []
+
+    def pole_ok(x, z, road_y):
+        pt = Point(x, z).buffer(0.2)
+        if any(keepout[i].intersects(pt) for i in ktree.query(pt)):
+            return None
+        if any(bpolys[i][0].intersects(pt.buffer(0.3)) for i in btree.query(pt.buffer(0.3))):
+            return None
+        g = float(hf.h(x, z))
+        if g < hf.lake + 0.3 or abs(g - road_y) > 1.6:
+            return None
+        return g
+
+    def anchor(px, pz, nx, nz, sgn, wid, ry, width, parking):
+        """span anchor on side sgn (+1 right of the travel direction (nx, nz) = right normal)."""
+        dx, dz = nx * sgn, nz * sgn
+        # facade: first building edge the ray hits
+        ray = LineString([(px + dx * (width / 2 + 0.4), pz + dz * (width / 2 + 0.4)), (px + dx * WALL_RANGE, pz + dz * WALL_RANGE)])
+        best = None
+        for i in btree.query(ray):
+            poly, low = bpolys[i]
+            hit = ray.intersection(poly.exterior)
+            if hit.is_empty:
+                continue
+            pts = [hit] if hit.geom_type == 'Point' else [g for g in getattr(hit, 'geoms', []) if g.geom_type == 'Point']
+            for h in pts:
+                d = math.hypot(h.x - px, h.y - pz)
+                if best is None or d < best[0]:
+                    best = (d, h.x, h.y, low)
+        if best and not best[3]:
+            report['anchor_wall'] += 1
+            return ('wall', best[1] - dx * 0.05, best[2] - dz * 0.05, ry + ANCHOR_H)
+        # pole at the kerb (behind the parking lane if there is one)
+        base = width / 2 + (2.5 if parking else 0.5)
+        for extra in (0.0, 0.8, 1.6):
+            x, z = px + dx * (base + extra), pz + dz * (base + extra)
+            for q in pole_pts:
+                if (q[0] - x) ** 2 + (q[1] - z) ** 2 < POLE_REUSE ** 2 and (q[0] - px) * dx + (q[1] - pz) * dz > 0:
+                    report['pole_reused'] += 1
+                    return ('pole', q[0], q[1], ry + ANCHOR_H)
+            g = pole_ok(x, z, ry)
+            if g is not None:
+                poles.append([x, z, g, ry + ANCHOR_H + POLE_EXTRA])
+                pole_pts.append((x, z))
+                report['anchor_pole'] += 1
+                return ('pole', x, z, ry + ANCHOR_H)
+        report['anchor_none'] += 1
+        return None
+
+    # ------------------------------------------------------------------ pairs along each chain
+    pairs = []
+    spans = []
+    arms = []
+    ends = {}   # directed segment at the chain end -> (point, tangent) of the pair end / start
+    for ch in chains:
+        P = np.array([pos[n] for n in ch], dtype=float)
+        seglen = np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1]))
+        if seglen.sum() < 1.0:
+            continue
+        cum = np.concatenate([[0], np.cumsum(seglen)])
+        total = cum[-1]
+        Y = np.array([road_y(n) for n in ch])
+        widths = [ways[seg_way[(ch[i], ch[i + 1])]]['width'] for i in range(len(ch) - 1)]
+        wids = [seg_way[(ch[i], ch[i + 1])] for i in range(len(ch) - 1)]
+        dirs = {1: [(ch[i], ch[i + 1]) in dseg for i in range(len(ch) - 1)],
+                -1: [(ch[i + 1], ch[i]) in dseg for i in range(len(ch) - 1)]}
+        closed = ch[0] == ch[-1]
+        t0 = 0.0 if (len(und[ch[0]]) == 1 and not closed) else min(TRIM, total * 0.3)
+        t1 = total if (len(und[ch[-1]]) == 1 and not closed) else total - min(TRIM, total * 0.3)
+        if t1 - t0 < 2.0:
+            t0 = t1 = total / 2
+
+        def at(s):
+            i = int(np.clip(np.searchsorted(cum, s) - 1, 0, len(seglen) - 1))
+            f = (s - cum[i]) / (seglen[i] or 1)
+            x, z = P[i] + (P[i + 1] - P[i]) * f
+            ux, uz = unit(*(P[i + 1] - P[i]))
+            return x, z, ux, uz, Y[i] + (Y[i + 1] - Y[i]) * f, i
+
+        # suspension stations: greedy, chord within DEV_MAX of the centre line, <= SPAN_MAX
+        stations = [t0]
+        while stations[-1] < t1 - 0.5:
+            s0 = stations[-1]
+            x0, z0 = at(s0)[:2]
+            best = min(t1, s0 + SPAN_MAX)
+            s = s0 + 2.0
+            while s < best:
+                x1, z1 = at(s)[:2]
+                ch_l = math.hypot(x1 - x0, z1 - z0) or 1
+                # max deviation of intermediate nodes from the chord
+                dev = 0.0
+                for k in range(len(cum)):
+                    if s0 < cum[k] < s:
+                        px, pz = P[k]
+                        dev = max(dev, abs((x1 - x0) * (pz - z0) - (z1 - z0) * (px - x0)) / ch_l)
+                if dev > DEV_MAX:
+                    best = max(s0 + 3.0, s - 2.0)
+                    break
+                s += 2.0
+            if t1 - best < 6.0 and best < t1:
+                best = t1 if t1 - s0 <= SPAN_MAX else (s0 + t1) / 2
+            stations.append(min(best, t1))
+        if t1 - t0 < 2.0:
+            stations = [t0]
+        # per station: normal = bisector of the neighbouring chords (smooth on curves)
+        sts = []
+        for k, s in enumerate(stations):
+            x, z, ux, uz, ry, i = at(s)
+            if 0 < k < len(stations) - 1:
+                xa, za = at(stations[k - 1])[:2]
+                xb, zb = at(stations[k + 1])[:2]
+                ux, uz = unit(xb - xa, zb - za)
+            sts.append((x, z, ux, uz, ry, i))
+        # pairs per direction, split where the direction has no wires
+        for sgn in (1, -1):
+            run = []
+            for k, (x, z, ux, uz, ry, i) in enumerate(sts):
+                if not dirs[sgn][i]:
+                    if len(run) >= 2:
+                        pairs.append(run)
+                    run = []
+                    continue
+                off = max(0.0, widths[i] / 2 - LANE_HALF)
+                rx, rz = -uz * sgn, ux * sgn   # right of the travel direction
+                run.append((x + rx * off, z + rz * off, ry + CONTACT_H, k))
+            if len(run) >= 2 or (len(run) == 1 and len(sts) == 1):
+                pairs.append(run)
+            # chain-end records for the crossovers
+            if sgn == 1:
+                first_seg, last_seg = (ch[0], ch[1]), (ch[-2], ch[-1])
+            else:
+                first_seg, last_seg = (ch[-1], ch[-2]), (ch[1], ch[0])
+            # record ends by recomputing from the stations (independent of the runs)
+            seq = sts if sgn == 1 else sts[::-1]
+            if seq:
+                for which, (x, z, ux, uz, ry, i), seg in (('start', seq[0], first_seg), ('end', seq[-1], last_seg)):
+                    if seg not in dseg:
+                        continue
+                    off = max(0.0, widths[i] / 2 - LANE_HALF)
+                    tx, tz = ux * sgn, uz * sgn
+                    rx, rz = -tz, tx
+                    ends[(which, seg)] = (x + rx * off, z + rz * off, ry + CONTACT_H, tx, tz)
+        # span wires at every station that carries a pair
+        for k, (x, z, ux, uz, ry, i) in enumerate(sts):
+            on = [sgn for sgn in (1, -1) if dirs[sgn][i]]
+            if not on:
+                continue
+            nx, nz = -uz, ux
+            w = widths[i]
+            off = max(0.0, w / 2 - LANE_HALF)
+            t = tags_of.get(wids[i], {})
+            pk = lambda side: t.get(f'parking:{side}', t.get('parking:both', 'no')) in ('lane', 'street_side', 'yes', 'marked', 'half_on_kerb', 'on_kerb')
+            # pair centres across the street, from left (-n) to right (+n)
+            cross = sorted({(sgn * off) for sgn in on})
+            A = anchor(x, z, nx, nz, -1, wids[i], ry, w, pk('left'))
+            B = anchor(x, z, nx, nz, 1, wids[i], ry, w, pk('right'))
+            over = [(x + nx * c, z + nz * c, ry + CONTACT_H + 0.32) for c in cross]
+            if A and B:
+                spans.append([(A[1], A[2], A[3])] + over + [(B[1], B[2], B[3])])
+            elif A or B:
+                S = A or B
+                # bracket arm from the pole across the wires (or a span to the far pair from a wall)
+                far = over[-1] if S is A else over[0]
+                fx, fz = far[0] + (nx if S is A else -nx) * 0.5, far[1] + (nz if S is A else -nz) * 0.5
+                if S[0] == 'pole':
+                    arms.append([(S[1], S[2], S[3] - 0.5), (fx, fz, far[2] + 0.05)])
+                    spans.append([(S[1], S[2], S[3])] + (over if S is A else over[::-1]))
+                else:
+                    spans.append([(S[1], S[2], S[3])] + (over if S is A else over[::-1]))
+            else:
+                report['span_unsupported'] += 1
+
+    # ------------------------------------------------------------------ crossovers at junctions
+    nconn = 0
+    for p, n, q in turns:
+        e = ends.get(('end', (p, n)))
+        s = ends.get(('start', (n, q)))
+        if not e or not s:
+            continue
+        ex, ez, ey, etx, etz = e
+        sx, sz, sy, stx, stz = s
+        d = math.hypot(sx - ex, sz - ez)
+        if d < 0.5 or d > 60:
+            continue
+        # quadratic Bezier, control at the intersection of the end tangents
+        den = etx * stz - etz * stx
+        cx, cz = (ex + sx) / 2, (ez + sz) / 2
+        if abs(den) > 0.05:
+            tt = ((sx - ex) * stz - (sz - ez) * stx) / den
+            if 0 < tt < d * 1.2:
+                cx, cz = ex + etx * tt, ez + etz * tt
+        n_pts = max(2, int(math.ceil(d / 5.0)))
+        pts = []
+        for k in range(n_pts + 1):
+            u = k / n_pts
+            x = (1 - u) ** 2 * ex + 2 * u * (1 - u) * cx + u * u * sx
+            z = (1 - u) ** 2 * ez + 2 * u * (1 - u) * cz + u * u * sz
+            pts.append((x, z, ey + (sy - ey) * u, -1))
+        pairs.append(pts)
+        nconn += 1
+    report['crossovers'] = nconn
+
+    out = {
+        'version': 1, 'h': CONTACT_H,
+        'pairs': [[v for (x, z, y, _) in run for v in (r1(x), r1(z), r2(y))] for run in pairs if len(run) >= 2],
+        'spans': [[v for (x, z, y) in sp for v in (r1(x), r1(z), r2(y))] for sp in spans],
+        'arms': [[v for (x, z, y) in a for v in (r1(x), r1(z), r2(y))] for a in arms],
+        'poles': [v for (x, z, yb, top) in poles for v in (r1(x), r1(z), r2(yb), r2(top - yb))],
+    }
+    size = write_json(os.path.join(OUT, 'wires.json'), out)
+    km = sum(math.hypot(r[i + 3] - r[i], r[i + 4] - r[i + 1]) for r in out['pairs'] for i in range(0, len(r) - 3, 3)) / 1000
+    report.update(pairs=len(out['pairs']), spans=len(out['spans']), arms=len(out['arms']), poles=len(poles),
+                  pair_km=round(km, 1), bytes=size)
+    os.makedirs(REPORT, exist_ok=True)
+    with open(os.path.join(REPORT, 'wires.json'), 'w') as f:
+        json.dump(dict(report), f, indent=1)
+    print(json.dumps(dict(report), indent=1))
+
+
+if __name__ == '__main__':
+    main()

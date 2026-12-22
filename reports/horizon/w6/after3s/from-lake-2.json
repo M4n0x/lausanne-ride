@@ -1,0 +1,62 @@
+{
+ "ready": true,
+ "loadMs": 1624,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 16,
+  "layers": {
+   "grass": 66,
+   "docks": 85,
+   "landmarks": 89,
+   "horizon": 136,
+   "boats": 208,
+   "traffic": 222,
+   "heroes": 237,
+   "trees": 277,
+   "audio": 278,
+   "props": 499,
+   "buildings": 626,
+   "water": 692,
+   "sky": 748,
+   "terrain": 876,
+   "clouds": 1046,
+   "roads": 1202
+  },
+  "colliders": {
+   "traffic": 33,
+   "trees": 77,
+   "docks": 85,
+   "roads": 106,
+   "heroes": 109,
+   "buildings": 206,
+   "props": 314
+  },
+  "ready": 1296,
+  "warmup": 38
+ },
+ "errors": [],
+ "frames": 313,
+ "loaded": {
+  "requests": 121,
+  "bytes": 36941973,
+  "failed": 0
+ },
+ "render": {
+  "calls": 131,
+  "triangles": 1779360,
+  "geometries": 288,
+  "textures": 210
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/horizon/w6/after3s/from-lake-2.png",
+   "calls": 131,
+   "triangles": 1779360,
+   "state": "debug",
+   "player": null
+  }
+ ]
+}

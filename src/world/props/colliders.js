@@ -25,6 +25,23 @@ export async function registerColliders(world, { assets, heightfield }) {
     const rx = Math.cos(s.heading), rz = Math.sin(s.heading); // right-hand axis of the shelter
     for (const side of [-1, 1]) post(s.x + rx * side * SHELTER.width / 2, s.z + rz * side * SHELTER.width / 2, 0.18, 2.5);
   }
+  for (const p of data.bins) post(p.x, p.z, 0.28, 1.1);
+  for (const p of data.bollards) post(p.x, p.z, 0.09, 0.9);
+  for (const p of data.signals) post(p.x, p.z, 0.15, 3.6);
+  for (const p of data.signs) post(p.x, p.z, 0.08, 2.8);
+  for (const p of data.planters) post(p.x, p.z, 0.42, 0.9);
+  for (const p of data.tables) post(p.x, p.z, p.umbrella ? 0.8 : 0.75, 1.0);
+  for (const p of data.racks) { // row runs along the rack's right-hand axis
+    const rx = Math.cos(p.heading), rz = Math.sin(p.heading);
+    for (const s of [-0.65, 0.65]) post(p.x + rx * s, p.z + rz * s, 0.6, 1.1);
+  }
+  for (const p of [...data.stops, ...data.peds, ...data.roadsigns]) post(p.x, p.z, 0.08, 2.8);
+  for (const p of data.postboxes) post(p.x, p.z, 0.28, 1.2);
+  for (const p of data.recycling) post(p.x, p.z, 0.95, 1.6);
+  for (const p of data.ticketm) post(p.x, p.z, 0.42, 1.8);
+  for (const p of data.meters) post(p.x, p.z, 0.22, 1.5);
+  for (const p of data.hydrants) post(p.x, p.z, 0.17, 0.9);
+  for (const p of data.flags) post(p.x, p.z, 0.12, 8.6);
   for (const f of data.fountains) {
     const r = Math.min(f.r, clearance(f.x, f.z) - 1.0);
     if (r < 0.2) continue;

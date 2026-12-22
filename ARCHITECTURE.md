@@ -143,6 +143,20 @@ export default {
 - Add your objects to `ctx.scene`. Name your root object `layer:<name>`.
 - Never block the main thread > 50 ms in one go: chunk heavy work across frames or use a Worker.
 - Shadows: `castShadow`/`receiveShadow` only where it matters; honour `ctx.quality.shadows`.
+  The sun has 3 cascades (finest c0 ≈ ±28 m, c1 ≈ ±140 m, c2 ≈ ±700 m while riding; up to ±2.4 km from
+  the air). Which casters go into which cascade is chosen with three.js layers (`src/world/sky/math.js`,
+  re-exported by `src/world/sky/index.js`):
+  - layer 0 (default): visible, and casts into **every** cascade. Use it for buildings, terrain and big trees.
+  - `SHADOW_NEAR_LAYER` (7): **small instanced details** (balconies, awnings, cars, props, street
+    furniture). Use `mesh.layers.set(SHADOW_NEAR_LAYER)` together with `castShadow = true`, **not** layer 0.
+    The main camera still draws it, because the sky layer enables layer 7 on `ctx.camera`. It casts into
+    the `NEAR_CASCADES` (2) finest cascades only, so it is never drawn into the kilometre-wide far map,
+    where it would be sub-texel noise at full vertex cost. Side effects: the water reflection camera,
+    cube cameras and default `Raycaster`s see layer 0 only, so they skip these objects too. Call
+    `layers.enable(0)` as well if that matters (it then casts into every cascade again).
+  - `SHADOW_LAYER` (5): shadow-only casters, never drawn by the main camera, for every cascade.
+  - `SHADOW_PROXY_LAYER` (6): simplified shadow-only proxies. Once any object is on this layer, the far
+    cascade renders layer 0 + 6 instead of layer 0 + 5.
 - Don't create lights (sky layer owns sun/hemisphere/fog/background/environment).
 - Depth: the renderer uses `reversedDepthBuffer: true` (float depth where available), near plane
   0.25–40 m (adaptive), far 60 km. Don't write gl_FragDepth / set gl_Position.z by hand; no
@@ -324,6 +338,31 @@ Judge every change against real photos of the same spot, not against the previou
 
 Original look and name: do not imitate any existing bike game's art or UI.
 
+**Reality check.** Compare against real photos of the same viewpoints, not against the previous build.
+`reports/realism/ref/` holds 31 Commons photos (git-ignored; authors and licences in
+`reports/realism/research.md`). `reports/realism/ref-views-fov.json` has the matching `tools/shot.mjs`
+views. `.venv/bin/python tools/ref-pairs.py <shot dir> <out.png> [names]` lays the photo and the game frame
+side by side. The Wave 5 baseline is in `reports/realism/pairs/`.
+
 ## 10. Attribution (must appear in-game, credits panel)
 © swisstopo (swissALTI3D, swissBUILDINGS3D, SWISSIMAGE) · © OpenStreetMap contributors (ODbL) ·
 Overture Maps Foundation (CDLA-Permissive-2.0 / ODbL where derived from OSM).
+
+## 11. City life (Wave 7)
+
+Lausanne as people see it from the street: its transport, its shops, its people. New layers (each
+registered in `layers.js`, one owner each): `metro` (M2 and M1: open-air track, stations, trains),
+`rail` (the Gare: tracks, platforms, catenary, SBB trains), `signs` (shop, hotel, bank and pharmacy
+signs from OSM and Overture places), `people` (pedestrians). Existing owners extend theirs: traffic
+(tl buses on their real lines), roads (Swiss road markings), props (Swiss street furniture).
+- **Real names, our own drawing.** Shop names, brands, line numbers and liveries are real (they come
+  from OSM and photos), but every sign, livery and logo-like mark is drawn by us: text in the brand's
+  colours and a similar style of typeface. Never copy logo image files or other trademarked artwork
+  into the repo. Fonts in `public/` must be OFL or similar, with the licence recorded.
+- **Reference photos first.** Find photos of the real thing (Wikimedia Commons; Panoramax for colour
+  only) before modelling it. Keep them in `reports/<you>/ref/` (git-ignored) and compare side by side.
+- **Moving things are cheap.** Vehicles and people move on the CPU with instanced or batched meshes and
+  a shared material. Fetch data after `ready` (pattern: `src/world/boats/index.js`, the `start()` hook).
+  Near-only shadows: once the sky layer exports `SHADOW_NEAR_LAYER`, cast only into the near cascade.
+- **Keep the bike off the tracks:** open track beds are fenced (colliders). Pedestrians aren't
+  colliders: they step aside for the bike.

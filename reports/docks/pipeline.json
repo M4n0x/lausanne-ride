@@ -10,7 +10,11 @@
   "buildings",
   "roads",
   "trees",
-  "props"
+  "props",
+  "heroes",
+  "traffic",
+  "rail",
+  "metro"
  ],
  "seeds": 21,
  "placed": 21,
@@ -19,8 +23,8 @@
    "id": "navigation",
    "name": "Navigation",
    "source": "square:Place de la Navigation",
-   "moved": 3.2,
-   "heightRange": 0.1,
+   "moved": 2,
+   "heightRange": 0.15,
    "clearAhead": 75,
    "street": "Quai de Belgique"
   },
@@ -29,7 +33,7 @@
    "name": "Place du Nord",
    "source": "square:Place du Nord",
    "moved": 3.6,
-   "heightRange": 1.28,
+   "heightRange": 1.29,
    "clearAhead": 40,
    "street": "Place du Nord"
   },
@@ -38,7 +42,7 @@
    "name": "Tunnel",
    "source": "square:Place du Tunnel",
    "moved": 16.5,
-   "heightRange": 0.35,
+   "heightRange": 0.36,
    "clearAhead": 40,
    "street": "Place du Tunnel"
   },
@@ -55,8 +59,8 @@
    "id": "riponne",
    "name": "Riponne",
    "source": "osm-history:node/11688746195",
-   "moved": 6.1,
-   "heightRange": 0.65,
+   "moved": 6,
+   "heightRange": 0.67,
    "clearAhead": 40,
    "street": "Place de la Riponne"
   },
@@ -64,8 +68,8 @@
    "id": "chauderon",
    "name": "Chauderon",
    "source": "osm-history:node/6640225939",
-   "moved": 1,
-   "heightRange": 0.09,
+   "moved": 3,
+   "heightRange": 0.44,
    "clearAhead": 40,
    "street": "Place Chauderon"
   },
@@ -74,7 +78,7 @@
    "name": "Bel-Air",
    "source": "square:Place Bel-Air",
    "moved": 15,
-   "heightRange": 0.12,
+   "heightRange": 0.28,
    "clearAhead": 40,
    "street": "Place Bel-Air"
   },
@@ -82,7 +86,7 @@
    "id": "cathedrale",
    "name": "Cathédrale",
    "source": "square:Place de la Cathédrale",
-   "moved": 12.1,
+   "moved": 12,
    "heightRange": 0.33,
    "clearAhead": 40,
    "street": "Place de la Cathédrale"
@@ -92,7 +96,7 @@
    "name": "Palud",
    "source": "square:Place de la Palud",
    "moved": 9.4,
-   "heightRange": 0.86,
+   "heightRange": 0.91,
    "clearAhead": 40,
    "street": "Place de la Palud"
   },
@@ -109,8 +113,8 @@
    "id": "ours",
    "name": "Ours",
    "source": "osm-history:node/11359754345",
-   "moved": 0,
-   "heightRange": 1.11,
+   "moved": 0.1,
+   "heightRange": 1.12,
    "clearAhead": 40,
    "street": "Passage Vincent-Perdonnet"
   },
@@ -119,7 +123,7 @@
    "name": "Flon",
    "source": "osm-history:node/5263764351",
    "moved": 2,
-   "heightRange": 0.37,
+   "heightRange": 0.87,
    "clearAhead": 40,
    "street": "Place de l'Europe"
   },
@@ -128,7 +132,7 @@
    "name": "Montbenon",
    "source": "square:Esplanade de Montbenon",
    "moved": 0,
-   "heightRange": 0.49,
+   "heightRange": 0.55,
    "clearAhead": 40,
    "street": "footway"
   },
@@ -137,7 +141,7 @@
    "name": "Mon-Repos",
    "source": "park:Parc de Mon-Repos",
    "moved": 0,
-   "heightRange": 1.14,
+   "heightRange": 1.18,
    "clearAhead": 40,
    "street": "footway"
   },
@@ -146,7 +150,7 @@
    "name": "St-François",
    "source": "square:Place Saint-François",
    "moved": 12.6,
-   "heightRange": 0.22,
+   "heightRange": 0.12,
    "clearAhead": 40,
    "street": "Place Saint-François"
   },
@@ -155,7 +159,7 @@
    "name": "Georgette",
    "source": "square:Promenade Lucienne-Schnegg",
    "moved": 0,
-   "heightRange": 0.26,
+   "heightRange": 0.54,
    "clearAhead": 40,
    "street": "footway"
   },
@@ -173,7 +177,7 @@
    "name": "Mirabeau",
    "source": "osm-history:way/1275177849",
    "moved": 1.4,
-   "heightRange": 0.74,
+   "heightRange": 0.77,
    "clearAhead": 40,
    "street": "Avenue de la Gare"
   },
@@ -181,9 +185,9 @@
    "id": "gare-sud",
    "name": "Gare Sud",
    "source": "osm-history:node/11359754347",
-   "moved": 16.1,
-   "heightRange": 0.27,
-   "clearAhead": 40,
+   "moved": 16.2,
+   "heightRange": 0.54,
+   "clearAhead": 35,
    "street": "Passage des Saugettes"
   },
   {
@@ -191,7 +195,7 @@
    "name": "Musée Olympique",
    "source": "square:Espace Jacques Rogge",
    "moved": 0,
-   "heightRange": 0.22,
+   "heightRange": 0.2,
    "clearAhead": 40,
    "street": "Quai d'Ouchy"
   },
@@ -200,7 +204,7 @@
    "name": "Ouchy",
    "source": "osm-history:node/431046975",
    "moved": 0,
-   "heightRange": 0.14,
+   "heightRange": 0.15,
    "clearAhead": 40,
    "street": "Avenue d'Ouchy"
   }

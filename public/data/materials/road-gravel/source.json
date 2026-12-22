@@ -1,0 +1,14 @@
+{
+ "name": "Gravel Floor",
+ "source": "Poly Haven",
+ "url": "https://polyhaven.com/a/gravel_floor",
+ "license": "CC0-1.0",
+ "author": "Jenelle van Heerden, Matterfield",
+ "tileMetres": 2.25,
+ "maps": {
+  "albedo": "diff_1k",
+  "normal": "nor_gl_1k",
+  "orm": "arm_1k (AO, roughness, metalness)"
+ },
+ "size": 512
+}

@@ -1,0 +1,101 @@
+{
+ "ready": true,
+ "loadMs": 1166,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "rail": 0,
+   "metro": 0,
+   "grass": 27,
+   "landmarks": 33,
+   "signs": 55,
+   "boats": 96,
+   "horizon": 99,
+   "trees": 194,
+   "heroes": 236,
+   "buildings": 405,
+   "sky": 502,
+   "water": 552,
+   "terrain": 629,
+   "clouds": 745,
+   "roads": 880
+  },
+  "colliders": {
+   "rail": 0,
+   "metro": 0,
+   "trees": 64,
+   "roads": 68,
+   "heroes": 70,
+   "buildings": 146
+  },
+  "ready": 998,
+  "warmup": 36
+ },
+ "errors": [],
+ "frames": 638,
+ "loaded": {
+  "requests": 129,
+  "bytes": 38075318,
+  "failed": 0
+ },
+ "render": {
+  "calls": 95,
+  "triangles": 3044535,
+  "geometries": 327,
+  "textures": 220
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/s4/s-Bucherer.png",
+   "calls": 83,
+   "triangles": 2036514,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s4/s-Douglas.png",
+   "calls": 76,
+   "triangles": 2289718,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s4/s-Swarovski.png",
+   "calls": 88,
+   "triangles": 2345620,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s4/s-Victorinox.png",
+   "calls": 95,
+   "triangles": 3044535,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

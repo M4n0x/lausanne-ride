@@ -1,0 +1,52 @@
+[
+ {
+  "name": "w6-d8",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; f.hold=true; f.seek(f.duration-8); window.__fp={A:f.path.approach,F:f.path.finalPose,tries:f.path.planTries,crowns:f.path.world.crownCount,log:f.path.planLog}})()",
+  "wait": 4500
+ },
+ {
+  "name": "w6-d6",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration-6)})()",
+  "wait": 1500
+ },
+ {
+  "name": "w6-d4",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration-4)})()",
+  "wait": 1500
+ },
+ {
+  "name": "w6-d3",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration-3)})()",
+  "wait": 1500
+ },
+ {
+  "name": "w6-d2",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration-2)})()",
+  "wait": 1500
+ },
+ {
+  "name": "w6-d1_5",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration-1.5)})()",
+  "wait": 1500
+ },
+ {
+  "name": "w6-d1",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration-1)})()",
+  "wait": 1500
+ },
+ {
+  "name": "w6-d0_5",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration-0.5)})()",
+  "wait": 1500
+ },
+ {
+  "name": "w6-end",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; f.seek(f.duration-0.02)})()",
+  "wait": 1500
+ },
+ {
+  "name": "w6-ride",
+  "eval": "(()=>{const f=window.__game.ctx.flyover; if(f){f.hold=false; f.seek(f.duration);}})()",
+  "wait": 1500
+ }
+]

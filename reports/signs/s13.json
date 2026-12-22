@@ -1,0 +1,101 @@
+{
+ "ready": true,
+ "loadMs": 1192,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "grass": 69,
+   "landmarks": 71,
+   "signs": 76,
+   "horizon": 104,
+   "boats": 150,
+   "metro": 151,
+   "trees": 205,
+   "rail": 206,
+   "heroes": 247,
+   "buildings": 450,
+   "sky": 532,
+   "water": 580,
+   "terrain": 657,
+   "clouds": 765,
+   "roads": 900
+  },
+  "colliders": {
+   "trees": 59,
+   "heroes": 76,
+   "roads": 80,
+   "buildings": 149,
+   "rail": 150,
+   "metro": 151
+  },
+  "ready": 1019,
+  "warmup": 36
+ },
+ "errors": [],
+ "frames": 626,
+ "loaded": {
+  "requests": 133,
+  "bytes": 38647121,
+  "failed": 0
+ },
+ "render": {
+  "calls": 123,
+  "triangles": 3608974,
+  "geometries": 411,
+  "textures": 224
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/s13/s-Globus.png",
+   "calls": 86,
+   "triangles": 3297279,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s13/s-Manor.png",
+   "calls": 113,
+   "triangles": 3872384,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s13/s-Pathé.png",
+   "calls": 75,
+   "triangles": 3271984,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s13/s-BeauRivagePalace.png",
+   "calls": 123,
+   "triangles": 3608974,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

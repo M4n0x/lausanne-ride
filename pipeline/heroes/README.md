@@ -18,3 +18,17 @@ node --test test/heroes.test.js
 - **Fontaine de la Justice**: centre/radius of OSM way 140773248.
 
 Dev helpers: `dump-buildings.mjs` (LOD2 triangles in a bbox), `hf.mjs` (terrain heights).
+
+## Wave 6 (photoreal)
+
+- Escaliers roof: `src/world/heroes/roof.js` splits each covered run into straight sections (Douglas–Peucker on the
+  stair line, plan ±0.22 m and deck profile ±0.4 m; short pieces merged), each with a straight eave ≥ deck + 2.45 m
+  and a ≥ 0.25 m step at joints. Dark old tiles (roof-tiles), dark timber (road-wood), trusses, rafters, handrails,
+  one lantern per long section (the only emissive surface). Collider posts sit on the section beam lines.
+- Cathedral features added by the pipeline: `triplet` (3 round-arched windows under the rose, replacing the two
+  rose lancets), rose `top`/`face` (square frame + blind arcade gallery), portal `top` (porch screen height),
+  `pinnacle` (LOD2 turret apexes with ≥ 2 twins 8–16 m away and a cap ≥ 1.5 m: lantern tower + belfry).
+- Materials: one mesh per material per group (near: escaliers + fountain; cathedral) → 11 draw calls. Vertex
+  colours are real albedo; textured materials divide by the set's mean albedo when the maps arrive.
+- Porch: the glazed screen stands 1.25 m in front of the LOD2 porch face (collider polygon `cathedral:porch`), with
+  the painted portal (column figures, voussoirs, tympanum) behind semi-transparent glass.

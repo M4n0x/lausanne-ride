@@ -1,0 +1,88 @@
+[
+ {
+  "name": "_warm",
+  "wait": 9000
+ },
+ {
+  "name": "ouchy-start-first",
+  "wait": 4000,
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('first')"
+ },
+ {
+  "name": "ouchy-start-chase",
+  "wait": 2500,
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')"
+ },
+ {
+  "name": "ouchy-lawn",
+  "teleport": [
+   -400,
+   815,
+   2.705
+  ],
+  "wait": 3500
+ },
+ {
+  "name": "montbenon",
+  "teleport": [
+   -470,
+   -660,
+   3.5
+  ],
+  "wait": 3500
+ },
+ {
+  "name": "cathedral-slopes",
+  "teleport": [
+   20,
+   -885,
+   2.6
+  ],
+  "wait": 3500
+ },
+ {
+  "name": "gp-flon",
+  "teleport": [
+   -140,
+   -700,
+   4.25
+  ],
+  "wait": 3500
+ },
+ {
+  "name": "ouchy-low-aerial",
+  "cam": [
+   -200,
+   470,
+   620,
+   -380,
+   372,
+   820
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "cathedral-terrace-aerial",
+  "cam": [
+   -20,
+   570,
+   -850,
+   49,
+   524,
+   -892
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "aerial-lake",
+  "cam": [
+   -300,
+   1100,
+   2300,
+   0,
+   430,
+   -600
+  ],
+  "wait": 3000
+ }
+]

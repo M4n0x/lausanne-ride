@@ -1,0 +1,115 @@
+{
+ "ready": true,
+ "loadMs": 4891,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 30,
+  "layers": {
+   "grass": 125,
+   "docks": 152,
+   "landmarks": 157,
+   "traffic": 210,
+   "horizon": 214,
+   "trees": 271,
+   "heroes": 460,
+   "audio": 460,
+   "boats": 461,
+   "props": 744,
+   "buildings": 952,
+   "water": 978,
+   "sky": 1066,
+   "terrain": 1218,
+   "clouds": 1561,
+   "roads": 1699
+  },
+  "colliders": {
+   "traffic": 57,
+   "roads": 124,
+   "trees": 140,
+   "docks": 153,
+   "heroes": 166,
+   "buildings": 374,
+   "props": 435
+  },
+  "ready": 2558,
+  "warmup": 684
+ },
+ "errors": [],
+ "frames": 1271,
+ "loaded": {
+  "requests": 129,
+  "bytes": 36967046,
+  "failed": 0
+ },
+ "render": {
+  "calls": 130,
+  "triangles": 1608927,
+  "geometries": 380,
+  "textures": 207
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/post/final/before/palud.png",
+   "calls": 84,
+   "triangles": 2205748,
+   "state": "ride",
+   "player": {
+    "x": -56,
+    "y": 490.1,
+    "z": -838,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/post/final/before/flon.png",
+   "calls": 116,
+   "triangles": 3129132,
+   "state": "ride",
+   "player": {
+    "x": -507,
+    "y": 479.4,
+    "z": -806,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/post/final/before/escaliers.png",
+   "calls": 119,
+   "triangles": 3105322,
+   "state": "ride",
+   "player": {
+    "x": -7.1,
+    "y": 496.5,
+    "z": -879.4,
+    "speed": 1.58
+   }
+  },
+  {
+   "file": "reports/post/final/before/ouchy.png",
+   "calls": 87,
+   "triangles": 1622692,
+   "state": "ride",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/post/final/before/aerial.png",
+   "calls": 130,
+   "triangles": 1608927,
+   "state": "debug",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  }
+ ]
+}

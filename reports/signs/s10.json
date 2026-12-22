@@ -1,0 +1,146 @@
+{
+ "ready": true,
+ "loadMs": 1293,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "landmarks": 43,
+   "signs": 43,
+   "grass": 43,
+   "trees": 89,
+   "horizon": 93,
+   "boats": 146,
+   "rail": 167,
+   "metro": 167,
+   "heroes": 205,
+   "buildings": 383,
+   "sky": 529,
+   "terrain": 581,
+   "water": 588,
+   "clouds": 783,
+   "roads": 930
+  },
+  "colliders": {
+   "trees": 42,
+   "heroes": 45,
+   "roads": 50,
+   "buildings": 143,
+   "metro": 166,
+   "rail": 169
+  },
+  "ready": 1046,
+  "warmup": 48
+ },
+ "errors": [],
+ "frames": 437,
+ "loaded": {
+  "requests": 133,
+  "bytes": 38646032,
+  "failed": 0
+ },
+ "render": {
+  "calls": 107,
+  "triangles": 3411429,
+  "geometries": 401,
+  "textures": 224
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "setCamera: page.evaluate: TypeError: window.__game.setCamera is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:1:22)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)"
+ ],
+ "shots": [
+  {
+   "file": "reports/signs/s10/s-Manor.png",
+   "calls": 78,
+   "triangles": 3155702,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s10/s-Globus.png",
+   "calls": 98,
+   "triangles": 3225217,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s10/s-Pathé.png",
+   "calls": 79,
+   "triangles": 3128401,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s10/s-LausannePalace.png",
+   "calls": 95,
+   "triangles": 3473342,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s10/s-BeauRivagePalace.png",
+   "calls": 1,
+   "triangles": 12,
+   "state": "loading",
+   "player": null
+  },
+  {
+   "file": "reports/signs/s10/s-RoyalSavoy.png",
+   "calls": 129,
+   "triangles": 4333191,
+   "state": "ride",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s10/s-HotelAngleterre.png",
+   "calls": 116,
+   "triangles": 3769546,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s10/s-LaPoste.png",
+   "calls": 107,
+   "triangles": 3411429,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

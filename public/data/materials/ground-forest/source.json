@@ -1,0 +1,19 @@
+{
+ "name": "ground-forest",
+ "source": "Poly Haven: forest_leaves_02",
+ "url": "https://polyhaven.com/a/forest_leaves_02",
+ "license": "CC0-1.0",
+ "author": "Poly Haven",
+ "sizeM": 3.0,
+ "meanAlbedoLinear": [
+  0.2946,
+  0.1789,
+  0.057
+ ],
+ "note": "Ground detail layer (src/world/terrain/ground-shader.js); built by reports/ground/pipeline/build_materials.py",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ]
+}

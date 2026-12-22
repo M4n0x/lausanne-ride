@@ -21,6 +21,13 @@ await buildingColliders(world, env);
 await roadColliders(world, env);
 const dockStats = await dockColliders(world, env);
 
+// every collider layer of the game (buildings, roads, trees, docks, props, heroes, traffic…)
+async function fullWorld(w) {
+  const { COLLIDERS } = await import('../src/world/layers.js');
+  for (const c of COLLIDERS) await (await c.load()).registerColliders(w, env);
+  return w;
+}
+
 const CORE = { xMin: -1250, xMax: 1250, zMin: -1500, zMax: 1500 };
 const inCore = (x, z) => x > CORE.xMin && x < CORE.xMax && z > CORE.zMin && z < CORE.zMax;
 
@@ -113,9 +120,7 @@ test('start dock: Ouchy by the lake, facing the lake, clean chase-camera line', 
   assert.ok(sd.spawn.x < -300 && sd.spawn.z > 700, 'start dock is at Ouchy');
   // a world with everything that could block the view: + trees, props (docks already in)
   const w = new CollisionWorld(hf);
-  for (const m of ['buildings', 'roads', 'trees', 'props', 'docks']) {
-    await (await import(`../src/world/${m}/colliders.js`)).registerColliders(w, env);
-  }
+  await fullWorld(w);
   const s = sd.spawn;
   const deg = (((s.heading * 180) / Math.PI) % 360 + 360) % 360;
   // along the quay promenade (east or west), not at the lake
@@ -171,9 +176,7 @@ test('docks: rows stay off every rideable way corridor (footways included)', asy
 
 test('docks: every spawn is flat/downhill with a clean chase-camera line', async () => {
   const w = new CollisionWorld(hf);
-  for (const m of ['buildings', 'roads', 'trees', 'props', 'docks']) {
-    await (await import(`../src/world/${m}/colliders.js`)).registerColliders(w, env);
-  }
+  await fullWorld(w);
   for (const d of data.docks) {
     const s = d.spawn;
     const y = w.groundAt(s.x, s.z, Infinity).y;
@@ -190,5 +193,30 @@ test('docks: every spawn is flat/downhill with a clean chase-camera line', async
     let m = Infinity;
     for (const [px, pz] of dockLayout(d).footprint(0, 0.25)) m = Math.min(m, Math.hypot(px - s.x, pz - s.z));
     assert.ok(m >= 2.5, `${d.id}: spawn ${m.toFixed(2)} m from the rack`);
+  }
+});
+
+test('docks: keep-out corridors published (dock, ride-away run, camera line)', () => {
+  for (const d of data.docks) {
+    assert.ok(Array.isArray(d.clear) && d.clear.length >= 3, `${d.id} clear`);
+    for (const c of d.clear) assert.ok(c.length === 5 && c.every(Number.isFinite) && c[4] > 0, `${d.id} corridor ${c}`);
+    const [x0, z0] = d.clear[1];
+    assert.ok(Math.hypot(x0 - d.spawn.x, z0 - d.spawn.z) < 0.2, `${d.id} run starts at the spawn`);
+  }
+  const sd = data.docks.find((d) => d.id === data.spawnId);
+  const [x0, z0, x1, z1] = sd.clear[1];
+  assert.ok(Math.hypot(x1 - x0, z1 - z0) >= 59, 'start run ≥ 60 m');
+});
+
+test('start dock: open sky over the rider and the chase camera (no tree crown)', async () => {
+  const w = await fullWorld(new CollisionWorld(hf));
+  const s = data.docks.find((d) => d.id === data.spawnId).spawn;
+  const dx = Math.sin(s.heading), dz = -Math.cos(s.heading);
+  const spots = [[s.x, s.z, 0.5], [s.x - dx * 7.5, s.z - dz * 7.5, 1.5]];
+  for (const c of w.circles) {
+    if (c.kind !== 'tree' || !c.crownR) continue;
+    for (const [x, z, pad] of spots) {
+      assert.ok(Math.hypot(c.x - x, c.z - z) >= c.crownR + pad - 0.15, `${c.id} crown over (${x.toFixed(1)}, ${z.toFixed(1)})`);
+    }
   }
 });

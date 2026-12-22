@@ -1,0 +1,80 @@
+[
+ {
+  "name": "00-wait",
+  "eval": "new Promise(r=>{const f=()=>window.__game.ctx.layers.traffic.state.ready?r():setTimeout(f,200);f();})",
+  "wait": 300
+ },
+ {
+  "name": "ouchy",
+  "teleport": [
+   -372,
+   300,
+   0.38
+  ],
+  "wait": 4000
+ },
+ {
+  "name": "ouchy-m",
+  "eval": "// evaluated in the page: cost of the traffic layer at the current view\n(() => {\n  const g = window.__game, r = g.ctx.renderer, root = g.ctx.scene.getObjectByName('layer:traffic');\n  const L = g.ctx.layers.traffic;\n  const info = () => ({ calls: r.info.render.calls, triangles: r.info.render.triangles });\n  r.info.autoReset = false;\n  const run = () => { r.info.reset(); g.renderOnce(); return info(); };\n  root.visible = true; run(); const on = run();\n  root.visible = false; run(); const off = run();\n  root.visible = true; run();\n  r.info.autoReset = true;\n  // CPU: time 300 update() calls of the layer at 60 Hz\n  const t0 = performance.now();\n  for (let i = 0; i < 300; i++) L.update(1 / 60, g.ctx);\n  const cpu = (performance.now() - t0) / 300;\n  window.__trafficMeasure = { drawCalls: on.calls - off.calls, triangles: on.triangles - off.triangles, cpuMsPerUpdate: +cpu.toFixed(3), ...L.stats() };\n  console.warn('TRAFFIC ' + JSON.stringify(window.__trafficMeasure));\n})();\n",
+  "wait": 100
+ },
+ {
+  "name": "grand-pont",
+  "teleport": [
+   -200,
+   -698,
+   2.55
+  ],
+  "wait": 4000
+ },
+ {
+  "name": "grand-pont-m",
+  "eval": "// evaluated in the page: cost of the traffic layer at the current view\n(() => {\n  const g = window.__game, r = g.ctx.renderer, root = g.ctx.scene.getObjectByName('layer:traffic');\n  const L = g.ctx.layers.traffic;\n  const info = () => ({ calls: r.info.render.calls, triangles: r.info.render.triangles });\n  r.info.autoReset = false;\n  const run = () => { r.info.reset(); g.renderOnce(); return info(); };\n  root.visible = true; run(); const on = run();\n  root.visible = false; run(); const off = run();\n  root.visible = true; run();\n  r.info.autoReset = true;\n  // CPU: time 300 update() calls of the layer at 60 Hz\n  const t0 = performance.now();\n  for (let i = 0; i < 300; i++) L.update(1 / 60, g.ctx);\n  const cpu = (performance.now() - t0) / 300;\n  window.__trafficMeasure = { drawCalls: on.calls - off.calls, triangles: on.triangles - off.triangles, cpuMsPerUpdate: +cpu.toFixed(3), ...L.stats() };\n  console.warn('TRAFFIC ' + JSON.stringify(window.__trafficMeasure));\n})();\n",
+  "wait": 100
+ },
+ {
+  "name": "place-gare",
+  "teleport": [
+   -341,
+   -341,
+   1.8
+  ],
+  "wait": 4000
+ },
+ {
+  "name": "place-gare-m",
+  "eval": "// evaluated in the page: cost of the traffic layer at the current view\n(() => {\n  const g = window.__game, r = g.ctx.renderer, root = g.ctx.scene.getObjectByName('layer:traffic');\n  const L = g.ctx.layers.traffic;\n  const info = () => ({ calls: r.info.render.calls, triangles: r.info.render.triangles });\n  r.info.autoReset = false;\n  const run = () => { r.info.reset(); g.renderOnce(); return info(); };\n  root.visible = true; run(); const on = run();\n  root.visible = false; run(); const off = run();\n  root.visible = true; run();\n  r.info.autoReset = true;\n  // CPU: time 300 update() calls of the layer at 60 Hz\n  const t0 = performance.now();\n  for (let i = 0; i < 300; i++) L.update(1 / 60, g.ctx);\n  const cpu = (performance.now() - t0) / 300;\n  window.__trafficMeasure = { drawCalls: on.calls - off.calls, triangles: on.triangles - off.triangles, cpuMsPerUpdate: +cpu.toFixed(3), ...L.stats() };\n  console.warn('TRAFFIC ' + JSON.stringify(window.__trafficMeasure));\n})();\n",
+  "wait": 100
+ },
+ {
+  "name": "avenue-gare",
+  "teleport": [
+   29,
+   -307,
+   1.465
+  ],
+  "wait": 4000
+ },
+ {
+  "name": "avenue-gare-m",
+  "eval": "// evaluated in the page: cost of the traffic layer at the current view\n(() => {\n  const g = window.__game, r = g.ctx.renderer, root = g.ctx.scene.getObjectByName('layer:traffic');\n  const L = g.ctx.layers.traffic;\n  const info = () => ({ calls: r.info.render.calls, triangles: r.info.render.triangles });\n  r.info.autoReset = false;\n  const run = () => { r.info.reset(); g.renderOnce(); return info(); };\n  root.visible = true; run(); const on = run();\n  root.visible = false; run(); const off = run();\n  root.visible = true; run();\n  r.info.autoReset = true;\n  // CPU: time 300 update() calls of the layer at 60 Hz\n  const t0 = performance.now();\n  for (let i = 0; i < 300; i++) L.update(1 / 60, g.ctx);\n  const cpu = (performance.now() - t0) / 300;\n  window.__trafficMeasure = { drawCalls: on.calls - off.calls, triangles: on.triangles - off.triangles, cpuMsPerUpdate: +cpu.toFixed(3), ...L.stats() };\n  console.warn('TRAFFIC ' + JSON.stringify(window.__trafficMeasure));\n})();\n",
+  "wait": 100
+ },
+ {
+  "name": "aerial",
+  "cam": [
+   -150,
+   560,
+   40,
+   -260,
+   430,
+   -260
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "aerial-m",
+  "eval": "// evaluated in the page: cost of the traffic layer at the current view\n(() => {\n  const g = window.__game, r = g.ctx.renderer, root = g.ctx.scene.getObjectByName('layer:traffic');\n  const L = g.ctx.layers.traffic;\n  const info = () => ({ calls: r.info.render.calls, triangles: r.info.render.triangles });\n  r.info.autoReset = false;\n  const run = () => { r.info.reset(); g.renderOnce(); return info(); };\n  root.visible = true; run(); const on = run();\n  root.visible = false; run(); const off = run();\n  root.visible = true; run();\n  r.info.autoReset = true;\n  // CPU: time 300 update() calls of the layer at 60 Hz\n  const t0 = performance.now();\n  for (let i = 0; i < 300; i++) L.update(1 / 60, g.ctx);\n  const cpu = (performance.now() - t0) / 300;\n  window.__trafficMeasure = { drawCalls: on.calls - off.calls, triangles: on.triangles - off.triangles, cpuMsPerUpdate: +cpu.toFixed(3), ...L.stats() };\n  console.warn('TRAFFIC ' + JSON.stringify(window.__trafficMeasure));\n})();\n",
+  "wait": 100
+ }
+]

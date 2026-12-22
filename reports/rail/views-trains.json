@@ -1,0 +1,314 @@
+[
+ {
+  "name": "tr-fvdosto-nose",
+  "cam": [
+   -265.03,
+   450.07,
+   -257.55,
+   -283.24,
+   450.07,
+   -267.76
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=228.3"
+ },
+ {
+  "name": "tr-fvdosto-side",
+  "cam": [
+   -317.62,
+   450.07,
+   -269.81,
+   -355.67,
+   449.67,
+   -282.92
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=228.3"
+ },
+ {
+  "name": "tr-fvdosto-close",
+  "cam": [
+   -270.27,
+   450.27,
+   -261.59,
+   -279.33,
+   450.07,
+   -266.89
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=228.3"
+ },
+ {
+  "name": "tr-fvdosto-cab",
+  "cam": [
+   -287.58,
+   450.47,
+   -262.07,
+   -286.16,
+   450.27,
+   -268.42
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=228.3"
+ },
+ {
+  "name": "tr-flirt-nose",
+  "cam": [
+   -424.02,
+   450.21,
+   -273.78,
+   -405.83,
+   450.21,
+   -263.53
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=409.7"
+ },
+ {
+  "name": "tr-flirt-side",
+  "cam": [
+   -371.45,
+   450.21,
+   -261.42,
+   -333.42,
+   449.81,
+   -248.23
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=409.7"
+ },
+ {
+  "name": "tr-flirt-close",
+  "cam": [
+   -418.78,
+   450.41,
+   -269.73,
+   -409.73,
+   450.21,
+   -264.41
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=409.7"
+ },
+ {
+  "name": "tr-flirt-cab",
+  "cam": [
+   -401.47,
+   450.61,
+   -269.21,
+   -402.9,
+   450.41,
+   -262.87
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=409.7"
+ },
+ {
+  "name": "tr-kiss-nose",
+  "cam": [
+   -301.26,
+   449.7,
+   -261.97,
+   -322.09,
+   449.7,
+   -260.56
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=511.0"
+ },
+ {
+  "name": "tr-kiss-side",
+  "cam": [
+   -354.02,
+   449.7,
+   -273.48,
+   -394.02,
+   449.3,
+   -277.98
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=511.0"
+ },
+ {
+  "name": "tr-kiss-close",
+  "cam": [
+   -307.73,
+   449.9,
+   -260.57,
+   -318.19,
+   449.7,
+   -259.68
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=511.0"
+ },
+ {
+  "name": "tr-kiss-cab",
+  "cam": [
+   -323.58,
+   450.1,
+   -267.57,
+   -325.02,
+   449.9,
+   -261.23
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=511.0"
+ },
+ {
+  "name": "tr-ic2000-nose",
+  "cam": [
+   -503.82,
+   449.77,
+   -312.77,
+   -486.8,
+   449.77,
+   -300.68
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=774.1"
+ },
+ {
+  "name": "tr-ic2000-side",
+  "cam": [
+   -452.83,
+   449.77,
+   -294.99,
+   -416.38,
+   449.37,
+   -277.9
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=774.1"
+ },
+ {
+  "name": "tr-ic2000-close",
+  "cam": [
+   -499.03,
+   449.97,
+   -308.2,
+   -490.59,
+   449.77,
+   -301.96
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=774.1"
+ },
+ {
+  "name": "tr-ic2000-cab",
+  "cam": [
+   -481.87,
+   450.17,
+   -305.87,
+   -483.96,
+   449.97,
+   -299.72
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=774.1"
+ },
+ {
+  "name": "tr-flirt2-nose",
+  "cam": [
+   -287.54,
+   449.46,
+   -233.15,
+   -308.37,
+   449.46,
+   -231.67
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=842.4"
+ },
+ {
+  "name": "tr-flirt2-side",
+  "cam": [
+   -340.34,
+   449.46,
+   -244.46,
+   -380.36,
+   449.06,
+   -248.81
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=842.4"
+ },
+ {
+  "name": "tr-flirt2-close",
+  "cam": [
+   -294.01,
+   449.66,
+   -231.73,
+   -304.46,
+   449.46,
+   -230.79
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=842.4"
+ },
+ {
+  "name": "tr-flirt2-cab",
+  "cam": [
+   -309.87,
+   449.86,
+   -238.66,
+   -311.29,
+   449.66,
+   -232.32
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=842.4"
+ },
+ {
+  "name": "tr-lyria-nose",
+  "cam": [
+   -264.31,
+   449.36,
+   -228.1,
+   -285.13,
+   449.36,
+   -226.5
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=1668.8"
+ },
+ {
+  "name": "tr-lyria-side",
+  "cam": [
+   -317.18,
+   449.36,
+   -239.13,
+   -357.22,
+   448.96,
+   -243.26
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=1668.8"
+ },
+ {
+  "name": "tr-lyria-close",
+  "cam": [
+   -270.77,
+   449.56,
+   -226.65,
+   -281.22,
+   449.36,
+   -225.65
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=1668.8"
+ },
+ {
+  "name": "tr-lyria-cab",
+  "cam": [
+   -286.68,
+   449.76,
+   -233.49,
+   -288.06,
+   449.56,
+   -227.14
+  ],
+  "wait": 1200,
+  "eval": "window.__game.ctx.params.railAt=1668.8"
+ }
+]

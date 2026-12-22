@@ -1,0 +1,62 @@
+{
+ "ready": true,
+ "loadMs": 1644,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 16,
+  "layers": {
+   "docks": 48,
+   "landmarks": 51,
+   "grass": 108,
+   "traffic": 140,
+   "boats": 141,
+   "horizon": 146,
+   "audio": 260,
+   "trees": 316,
+   "heroes": 329,
+   "props": 474,
+   "buildings": 664,
+   "water": 708,
+   "sky": 763,
+   "terrain": 868,
+   "clouds": 1050,
+   "roads": 1202
+  },
+  "colliders": {
+   "roads": 40,
+   "traffic": 41,
+   "docks": 42,
+   "trees": 65,
+   "heroes": 111,
+   "buildings": 219,
+   "props": 259
+  },
+  "ready": 1296,
+  "warmup": 38
+ },
+ "errors": [],
+ "frames": 317,
+ "loaded": {
+  "requests": 120,
+  "bytes": 36872490,
+  "failed": 0
+ },
+ "render": {
+  "calls": 119,
+  "triangles": 1552106,
+  "geometries": 302,
+  "textures": 205
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/horizon/w6/final/north-to-alps.png",
+   "calls": 119,
+   "triangles": 1552106,
+   "state": "debug",
+   "player": null
+  }
+ ]
+}

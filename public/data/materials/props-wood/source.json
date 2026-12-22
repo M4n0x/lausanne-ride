@@ -1,0 +1,11 @@
+{
+ "name": "Planks023A",
+ "source": "ambientCG",
+ "url": "https://ambientcg.com/view?id=Planks023A",
+ "license": "CC0-1.0",
+ "author": "Lennart Demes",
+ "maps": [
+  "albedo",
+  "normal"
+ ]
+}

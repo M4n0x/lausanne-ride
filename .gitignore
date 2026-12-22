@@ -10,6 +10,13 @@ reports/**/tmp/
 reports/**/*.png
 reports/**/*.jpg
 reports/**/*.webp
+reports/**/*.jpeg
+reports/**/*.JPG
+reports/**/*.JPEG
+reports/**/*.PNG
+reports/**/*.gif
+reports/**/*.tif
+reports/**/*.tiff
 # bulky / intermediate agent artefacts (regenerate with the tools)
 reports/**/stuck.json
 !reports/robot/stuck.json

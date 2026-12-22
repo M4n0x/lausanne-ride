@@ -93,5 +93,15 @@
   "res": 8,
   "x0": -1249,
   "z0": -1499
+ },
+ "fetch": {
+  "file": "fetch.bin.gz",
+  "cols": 314,
+  "rows": 376,
+  "res": 8,
+  "x0": -1249,
+  "z0": -1499,
+  "unit": 6.0,
+  "note": "mean wind fetch over water (m) = v * unit; 0 = land"
  }
 }

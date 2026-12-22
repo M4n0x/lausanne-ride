@@ -732,11 +732,22 @@ def build_areas(ways, elements, hf, report):
     src['canyon fills (pedestrian streets between buildings)'] = fills
     report['areaSources'] = dict(src)
 
+    # lawns the orthophoto shows inside these squares (pipeline/roads/lawns.py): leave them to the grass
+    lawns = None
+    lp = os.path.join(os.path.dirname(OUT), '..', '..', 'data-raw', 'roads-real', 'lawns.json')
+    if os.path.exists(lp):
+        with open(lp) as f:
+            rings = json.load(f)['lawns']
+        lawns = unary_union([Polygon(list(zip(r[0::2], r[1::2]))).buffer(0) for r in rings])
+        report['lawnsCut'] = {'polygons': len(rings), 'm2': round(lawns.area)}
+
     out = {}
     for mat, ps in polys.items():
         if not ps:
             continue
         U = unary_union(ps).buffer(0.2).buffer(-0.2).simplify(0.25)
+        if lawns is not None:
+            U = U.difference(lawns).buffer(0)
         clipped = U.intersection(box(-1248, -1498, 1248, 1498))
         out[mat] = triangulate_draped(clipped, hf)
         if mat == 'pavers':
@@ -845,6 +856,16 @@ def main():
     ways = select_ways(elements)
     for w in ways:
         classify(w)
+    if '--areas-only' in sys.argv:  # areas.bin.gz + render.json only (lawn cut); roads/bridges stay as they are
+        sizes = {}
+        areas = build_areas(ways, elements, hf, report)
+        sizes['areas.bin.gz'] = write_areas(os.path.join(OUT, 'areas.bin.gz'), areas)
+        with open(os.path.join(OUT, 'render.json')) as f:
+            lift = json.load(f).get('lift', [])          # from the bridge pass of a full run
+        sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {
+            'version': 1, 'inSquare': report.get('inSquare', []), 'lift': lift})
+        print(json.dumps({k: report.get(k) for k in ('areaSources', 'areas', 'lawnsCut')} | {'sizes': sizes}))
+        return
 
     # Overture enrichment / cross-check
     oc = collections.Counter()

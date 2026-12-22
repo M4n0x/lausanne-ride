@@ -1,0 +1,174 @@
+{
+ "data": [
+  {
+   "name": "OpenStreetMap (Overpass, shop/amenity/tourism/office/craft/healthcare/leisure POIs)",
+   "licence": "ODbL 1.0, © OpenStreetMap contributors",
+   "count": 1461
+  },
+  {
+   "name": "Overture Maps places 2026-12-16 (gap filling)",
+   "licence": "CDLA-Permissive-2.0",
+   "count": 1541
+  },
+  {
+   "name": "swisstopo swissBUILDINGS3D footprints (via public/data/buildings)",
+   "licence": "© swisstopo"
+  }
+ ],
+ "fonts": [
+  {
+   "file": "LibreBaskerville[wght].ttf",
+   "family": "LibreBaskerville",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/librebaskerville"
+  },
+  {
+   "file": "BebasNeue-Regular.ttf",
+   "family": "BebasNeue",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/bebasneue"
+  },
+  {
+   "file": "Oswald[wght].ttf",
+   "family": "Oswald",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/oswald"
+  },
+  {
+   "file": "BarlowCondensed-SemiBold.ttf",
+   "family": "BarlowCondensed",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/barlowcondensed"
+  },
+  {
+   "file": "JosefinSans[wght].ttf",
+   "family": "JosefinSans",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/josefinsans"
+  },
+  {
+   "file": "PlayfairDisplay[wght].ttf",
+   "family": "PlayfairDisplay",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/playfairdisplay"
+  },
+  {
+   "file": "Montserrat[wght].ttf",
+   "family": "Montserrat",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/montserrat"
+  },
+  {
+   "file": "Inter[opsz,wght].ttf",
+   "family": "Inter",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/inter"
+  },
+  {
+   "file": "ArchivoBlack-Regular.ttf",
+   "family": "ArchivoBlack",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/archivoblack"
+  },
+  {
+   "file": "Cinzel[wght].ttf",
+   "family": "Cinzel",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/cinzel"
+  },
+  {
+   "file": "Nunito[wght].ttf",
+   "family": "Nunito",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/nunito"
+  },
+  {
+   "file": "Pacifico-Regular.ttf",
+   "family": "Pacifico",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/pacifico"
+  },
+  {
+   "file": "Lora[wght].ttf",
+   "family": "Lora",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/lora"
+  },
+  {
+   "file": "ZillaSlab-Bold.ttf",
+   "family": "ZillaSlab",
+   "licence": "SIL Open Font License 1.1",
+   "source": "https://github.com/google/fonts/tree/main/ofl/zillaslab"
+  }
+ ],
+ "note": "All signs are drawn by us: brand colours and an OFL typeface of a similar style. No logo artwork.",
+ "atlas": "SDF glyph atlas baked from the fonts above (pipeline/signs/build.py)",
+ "brands": {
+  "migros": 9,
+  "amavita": 6,
+  "coop": 6,
+  "mcdonald's": 5,
+  "denner": 5,
+  "k kiosk": 5,
+  "benu": 4,
+  "ateapic": 4,
+  "bcv": 3,
+  "interdiscount": 3,
+  "sunrise": 3,
+  "mccafé": 3,
+  "starbucks": 3,
+  "swisscom": 3,
+  "update fitness": 3,
+  "sun store": 3,
+  "christ": 3,
+  "globus": 3,
+  "la poste": 2,
+  "coop pronto": 2,
+  "avec": 2,
+  "ubs": 2,
+  "salt": 2,
+  "pharmacie populaire": 2,
+  "longchamp": 2,
+  "banque cantonale vaudoise": 2,
+  "dosenbach": 2,
+  "aldi": 2,
+  "lidl": 2,
+  "holy cow!": 2,
+  "subway": 1,
+  "le pain quotidien": 1,
+  "pathé": 1,
+  "marionnaud": 1,
+  "let's go fitness": 1,
+  "crédit agricole": 1,
+  "coop city": 1,
+  "bally": 1,
+  "lacoste": 1,
+  "louis vuitton": 1,
+  "hermès": 1,
+  "credit suisse": 1,
+  "sushi shop": 1,
+  "activ fitness": 1,
+  "manor": 1,
+  "burger king": 1,
+  "kiko": 1,
+  "läderach": 1,
+  "tally weijl": 1,
+  "kuoni": 1,
+  "mango": 1,
+  "bata": 1,
+  "raiffeisen": 1,
+  "claire's": 1,
+  "otto's": 1,
+  "postfinance": 1,
+  "pharmacieplus": 1,
+  "nespresso": 1,
+  "fust": 1,
+  "fielmann": 1,
+  "zara": 1,
+  "c&a": 1,
+  "visilab": 1,
+  "optic 2000": 1,
+  "caffè spettacolo": 1
+ },
+ "pois": 2351
+}

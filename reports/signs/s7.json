@@ -1,0 +1,101 @@
+{
+ "ready": true,
+ "loadMs": 1203,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "rail": 0,
+   "metro": 0,
+   "landmarks": 35,
+   "signs": 37,
+   "grass": 47,
+   "horizon": 94,
+   "boats": 114,
+   "trees": 201,
+   "heroes": 243,
+   "buildings": 405,
+   "sky": 536,
+   "water": 566,
+   "terrain": 666,
+   "clouds": 761,
+   "roads": 907
+  },
+  "colliders": {
+   "rail": 0,
+   "metro": 0,
+   "trees": 47,
+   "heroes": 51,
+   "roads": 54,
+   "buildings": 162
+  },
+  "ready": 1028,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 637,
+ "loaded": {
+  "requests": 129,
+  "bytes": 38075897,
+  "failed": 0
+ },
+ "render": {
+  "calls": 110,
+  "triangles": 2396494,
+  "geometries": 406,
+  "textures": 220
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/s7/s-PharmaciePopulaire.png",
+   "calls": 93,
+   "triangles": 3145009,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s7/s-LaNautica.png",
+   "calls": 102,
+   "triangles": 2148211,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s7/s-DiaboloPizza.png",
+   "calls": 97,
+   "triangles": 3240529,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s7/s-LeQuaiGourmand.png",
+   "calls": 110,
+   "triangles": 2396494,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+[
+{
+"name": "p_cutting",
+"cam": [
+-447,
+419.5,
+168,
+-425,
+418,
+60
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<300&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',-436,120,{span:2400,k:null}); if(f) m.setClock(f.t); __game.ctx.camera.fov=45; __game.ctx.camera.updateProjectionMatrix(); await new Promise(r=>setTimeout(r,500)); return f;})()"
+},
+{
+"name": "p_cutting2",
+"cam": [
+-445,
+417.5,
+150,
+-425,
+418.5,
+60
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<300&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',-437,128,{span:2400,k:null}); if(f) m.setClock(f.t); __game.ctx.camera.fov=40; __game.ctx.camera.updateProjectionMatrix(); await new Promise(r=>setTimeout(r,500)); return f;})()"
+},
+{
+"name": "p_bessieres",
+"cam": [
+285,
+530,
+-690,
+190,
+502,
+-775
+],
+"eval": "(async()=>{const m=__game.ctx.layers.metro; for(let i=0;i<300&&!m.ready;i++) await new Promise(r=>setTimeout(r,100)); const f=m.findTime('m2',205,-762,{span:2400,k:null}); if(f) m.setClock(f.t); __game.ctx.camera.fov=50; __game.ctx.camera.updateProjectionMatrix(); await new Promise(r=>setTimeout(r,500)); return f;})()"
+},
+{
+"name": "p_ouchy",
+"cam": [
+-591.5,
+376.4,
+789.5,
+-587.4,
+376.6,
+783.8
+]
+}
+]

@@ -1,0 +1,125 @@
+// Rail layer: data decoding, timetable, geometry builders, colliders (Node only, no three.js / DOM).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import { decodePoly, makePath, decodeRail } from '../src/world/rail/format.js';
+import { buildTimetable, activeAt, consistLayout, motionProfile, CONSISTS, CYCLE, GAP, ACC } from '../src/world/rail/schedule.js';
+import { buildBallast, buildRails, buildSleepers, sleeperGeometry, densify } from '../src/world/rail/track.js';
+import { buildStructures } from '../src/world/rail/structures.js';
+import { buildWires } from '../src/world/rail/wires.js';
+import { buildCar, TYPES, TYPE_KEYS, CW_HEIGHT } from '../src/world/rail/cars.js';
+import { TYPE_DECALS } from '../src/world/rail/livery.js';
+import { registerColliders, COLLIDERS_FILE } from '../src/world/rail/colliders.js';
+
+const RAIL = decodeRail(JSON.parse(zlib.gunzipSync(fs.readFileSync('public/data/rail/rail.json.gz'))));
+const finite = (a) => { for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) return false; return true; };
+const indexOk = (idx, nv) => { for (let i = 0; i < idx.length; i++) if (idx[i] >= nv) return false; return idx.length % 3 === 0; };
+
+test('decodePoly / makePath: delta-cm polyline, arc length, extrapolation', () => {
+  const P = decodePoly([100, 0, 45000, 1000, 0, 0, 0, 1000, 100]);
+  assert.deepEqual([...P], [1, 0, 450, 11, 0, 450, 11, 10, 451]);
+  const p = makePath(P), o = {};
+  assert.ok(Math.abs(p.length - 20) < 1e-4);
+  p.at(15, o); assert.ok(Math.abs(o.x - 11) < 1e-4 && Math.abs(o.z - 5) < 1e-4 && Math.abs(o.y - 450.5) < 1e-4);
+  p.at(25, o); assert.ok(Math.abs(o.z - 15) < 1e-4); // straight beyond the end
+});
+
+test('rail.json decodes into the core area with sane content', () => {
+  assert.ok(RAIL.tracks.length > 100 && RAIL.platforms.length >= 4 && RAIL.routes.length >= 10);
+  for (const t of RAIL.tracks) {
+    assert.ok(finite(t.P));
+    for (let i = 0; i < t.P.length; i += 3) {
+      assert.ok(Math.abs(t.P[i]) <= 1250 && Math.abs(t.P[i + 1]) <= 1500, 'track inside the core');
+      assert.ok(t.P[i + 2] > 370 && t.P[i + 2] < 700, 'plausible altitude');
+    }
+  }
+  assert.ok(Array.isArray(RAIL.signals) && RAIL.signals.length > 0, 'signals decoded');
+  assert.ok(Array.isArray(RAIL.fences) && RAIL.fences.length > 0, 'visual fences decoded');
+});
+
+test('timetable: every movement placed, no two trains share a platform track, accel ≤ 0.5 m/s²', () => {
+  const routes = RAIL.routes.map((r) => ({ ref: r.ref, east: r.east, stop: r.stop, length: makePath(r.P).length }));
+  const trips = buildTimetable(routes);
+  assert.ok(trips.length >= 20, `trips ${trips.length}`);
+  // platform occupation windows (arrival → departure) are disjoint with GAP clearance, cycle-wrapped
+  const by = new Map();
+  for (const tr of trips) { if (!by.has(tr.plat)) by.set(tr.plat, []); by.get(tr.plat).push([tr.t0 + tr.prof.tArr, tr.t0 + tr.prof.tDep]); }
+  for (const [ref, w] of by) for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) {
+    for (const k of [0, -CYCLE, CYCLE]) assert.ok(!(w[i][0] < w[j][1] + k + GAP && w[j][0] + k < w[i][1] + GAP), `overlap on track ${ref}`);
+  }
+  // acceleration from the motion profile (finite differences)
+  for (const tr of trips.slice(0, 8)) {
+    let v0 = null;
+    for (let u = 0; u < tr.prof.tEnd; u += 0.5) {
+      const v = tr.prof.at(u).v;
+      if (v0 !== null) assert.ok(Math.abs(v - v0) / 0.5 <= ACC + 1e-3, `accel ${(v - v0) / 0.5}`);
+      v0 = v;
+    }
+  }
+  // some trains stand in the station at any time of the hour, never too many
+  let max = 0, sum = 0;
+  for (let t = 0; t < CYCLE; t += 30) { const n = activeAt(trips, t).length; max = Math.max(max, n); sum += n; }
+  assert.ok(sum > 0 && max <= 8, `active max ${max}`);
+});
+
+test('consists and motion profile', () => {
+  for (const k of Object.keys(CONSISTS)) { const l = consistLayout(k); assert.ok(l.length > 50 && l.length < 420, `${k} ${l.length}`); }
+  const p = motionProfile(500, 1500, 60);
+  assert.equal(p.at(p.tArr + 1).v, 0);
+  assert.ok(Math.abs(p.at(p.tArr + 1).d - 500) < 1e-6);
+});
+
+test('track builders: finite arrays, valid indices; draping lifts ballast over the terrain', () => {
+  const tracks = RAIL.tracks.slice(0, 20);
+  const b = buildBallast(tracks);
+  assert.ok(finite(b.position) && indexOk(b.index, b.position.length / 3));
+  const flat = buildBallast(tracks, () => -1e9), high = buildBallast(tracks, () => 1e9);
+  assert.equal(flat.position.length, high.position.length);
+  let lifted = 0;
+  for (let i = 1; i < high.position.length; i += 3) if (high.position[i] > flat.position[i] + 1e-3) lifted++;
+  assert.ok(lifted > 0, 'some vertices lifted');
+  for (let i = 1; i < high.position.length; i += 3) assert.ok(high.position[i] - flat.position[i] <= 0.551, 'lift capped');
+  const d = densify(new Float32Array([0, 0, 0, 10, 0, 1]), 2.5);
+  assert.equal(d.length / 3, 5);
+  const r = buildRails(tracks);
+  assert.ok(finite(r.position) && indexOk(r.index, r.position.length / 3));
+  const s = buildSleepers(tracks, 32);
+  assert.ok(s.count > 1000 && s.cells.size > 0);
+  const g = sleeperGeometry();
+  assert.ok(indexOk(g.index, g.position.length / 3));
+});
+
+test('structures and wires build from the real data', () => {
+  const st = buildStructures(RAIL, () => 440);
+  const a = st.arrays;
+  assert.ok(a.position.length > 3000 && finite(a.position) && finite(a.normal) && indexOk(a.index, a.position.length / 3));
+  const w = buildWires(RAIL);
+  assert.ok(w.stats.spans > 100 && finite(w.arrays.position) && indexOk(w.arrays.index, w.arrays.position.length / 3));
+  // ribbon triangles face the camera: first quad's winding is (a, a+2, a+1)
+  assert.deepEqual([...w.arrays.index.slice(0, 3)].map((v) => v - w.arrays.index[0]), [0, 2, 1]);
+});
+
+test('car bodies: every type builds, real dimensions, pantograph head at the contact wire', () => {
+  for (const key of TYPE_KEYS) {
+    const c = buildCar(key, TYPE_DECALS[key] || []);
+    assert.ok(finite(c.position) && finite(c.uv) && indexOk(c.index, c.position.length / 3), key);
+    let zMin = 1e9, zMax = -1e9, yMax = -1e9;
+    for (let i = 0; i < c.position.length; i += 3) { zMin = Math.min(zMin, c.position[i + 2]); zMax = Math.max(zMax, c.position[i + 2]); yMax = Math.max(yMax, c.position[i + 1]); }
+    const t = TYPES[key];
+    assert.ok(zMax - zMin >= t.L - 0.01 && zMax - zMin <= t.L + 1.5, `${key} length`);
+    if (t.panto) assert.ok(Math.abs(yMax - CW_HEIGHT) < 0.06, `${key} pantograph ${yMax}`);
+    else assert.ok(yMax < t.H + 0.4, `${key} height`);
+  }
+});
+
+test('colliders register fence walls from the data file (Node-safe)', async () => {
+  const doc = JSON.parse(fs.readFileSync('public/data/' + COLLIDERS_FILE, 'utf8'));
+  const walls = [];
+  const world = { addWall: (x0, z0, x1, z1, o) => walls.push({ x0, z0, x1, z1, ...o }) };
+  const res = await registerColliders(world, { assets: { loadJSON: async () => doc } });
+  assert.equal(res.fences, doc.fences.length);
+  assert.ok(walls.length > 100 && walls.every((w) => w.yMax > w.yMin && Number.isFinite(w.x0 + w.z1)));
+  const none = await registerColliders(world, { assets: { loadJSON: async () => { throw new Error('404'); } } });
+  assert.equal(none.fences, 0);
+});

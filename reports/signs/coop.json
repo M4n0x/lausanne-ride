@@ -1,0 +1,149 @@
+{
+ "ready": true,
+ "loadMs": 1145,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "signs": 58,
+   "grass": 58,
+   "landmarks": 60,
+   "boats": 90,
+   "rail": 91,
+   "horizon": 93,
+   "trees": 187,
+   "metro": 188,
+   "heroes": 227,
+   "buildings": 397,
+   "sky": 492,
+   "water": 541,
+   "terrain": 617,
+   "clouds": 728,
+   "roads": 863
+  },
+  "colliders": {
+   "trees": 37,
+   "roads": 66,
+   "heroes": 68,
+   "buildings": 138,
+   "rail": 148,
+   "metro": 188
+  },
+  "ready": 983,
+  "warmup": 40
+ },
+ "errors": [],
+ "frames": 1283,
+ "loaded": {
+  "requests": 133,
+  "bytes": 38647025,
+  "failed": 0
+ },
+ "render": {
+  "calls": 90,
+  "triangles": 4105929,
+  "geometries": 444,
+  "textures": 224
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/coop/s-Coop.png",
+   "calls": 105,
+   "triangles": 4466215,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/coop/s-Coop-1.png",
+   "calls": 73,
+   "triangles": 2960535,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/coop/s-Coop-2.png",
+   "calls": 91,
+   "triangles": 4517289,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/coop/s-Coop-3.png",
+   "calls": 128,
+   "triangles": 5388129,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/coop/s-Coop-4.png",
+   "calls": 103,
+   "triangles": 4438590,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/coop/s-Coop-5.png",
+   "calls": 103,
+   "triangles": 4426837,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/coop/s-Coop-6.png",
+   "calls": 83,
+   "triangles": 3620281,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/coop/s-Coop-7.png",
+   "calls": 90,
+   "triangles": 4105929,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

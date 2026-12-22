@@ -1,0 +1,77 @@
+{
+ "ready": true,
+ "loadMs": 1182,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "rail": 0,
+   "metro": 0,
+   "signs": 34,
+   "landmarks": 36,
+   "grass": 43,
+   "horizon": 82,
+   "boats": 101,
+   "trees": 179,
+   "heroes": 218,
+   "buildings": 358,
+   "sky": 512,
+   "water": 520,
+   "terrain": 594,
+   "clouds": 721,
+   "roads": 836
+  },
+  "colliders": {
+   "rail": 0,
+   "metro": 0,
+   "trees": 34,
+   "roads": 42,
+   "heroes": 45,
+   "buildings": 140
+  },
+  "ready": 948,
+  "warmup": 33
+ },
+ "errors": [],
+ "frames": 315,
+ "loaded": {
+  "requests": 129,
+  "bytes": 38075897,
+  "failed": 0
+ },
+ "render": {
+  "calls": 66,
+  "triangles": 1935568,
+  "geometries": 308,
+  "textures": 217
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/s6/br-top.png",
+   "calls": 65,
+   "triangles": 1290638,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s6/rs-top.png",
+   "calls": 66,
+   "triangles": 1935568,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

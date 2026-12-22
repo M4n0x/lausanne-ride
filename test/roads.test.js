@@ -5,7 +5,8 @@ import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders } from '../src/world/roads/colliders.js';
-import { buildRoads, decodeAreas } from '../src/world/roads/build.js';
+import { buildRoads, decodeAreas, GROUPS, CURB_H, stationChain } from '../src/world/roads/build.js';
+import { bridgeLayout } from '../src/world/roads/bridges.js';
 
 const roads = await assets.loadJSON('roads/roads.json');
 const hf = await Heightfield.load();
@@ -124,8 +125,13 @@ test('bridge piers block riders underneath but not riders on top', async () => {
   await registerColliders(world, { assets, heightfield: hf });
   const bridges = await assets.loadJSON('roads/bridges.json');
   const gp = bridges.structures.find((s) => s.name === 'Grand-Pont');
-  assert.ok(gp && gp.piers.length >= 2 && gp.arches.length >= 2, 'Grand-Pont has piers and arches');
-  const p = gp.piers[0];
+  // the renderer and the colliders share the real layout: round arches on 2 m piers (bridges.js)
+  const lay = bridgeLayout(gp, stationChain(gp.stations), hf);
+  assert.ok(lay && lay.spans.length >= 12, `Grand-Pont arches: ${lay?.spans.length}`);
+  for (const sp of lay.spans) assert.ok(sp.a1 - sp.a0 > 6.5 && sp.a1 - sp.a0 < 7.8, `opening ${(sp.a1 - sp.a0).toFixed(2)}`);
+  const open = lay.piers.filter((q) => q.y1 - hf.getHeight(q.x, q.z) > 6);
+  assert.ok(open.length >= 5, `piers standing free over the Flon: ${open.length}`);
+  const p = open[Math.floor(open.length / 2)];
   const uc = (p.u0 + p.u1) / 2;
   // rider just outside the pier face (along the bridge axis)
   const x = p.x - p.tz * uc + p.tx * (p.t / 2 + 0.25), z = p.z + p.tx * uc + p.tz * (p.t / 2 + 0.25);
@@ -142,11 +148,32 @@ test('bridge piers block riders underneath but not riders on top', async () => {
 });
 
 test('render geometry fits the budget', async () => {
-  const [render, bridges, ab] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz')]);
+  const [render, bridges, ab, busStops] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadJSON('roads/busstops.json')]);
   const t0 = performance.now();
-  const { stats } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf });
+  const { stats, geos, curbs, decals } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf, busStops });
   const ms = performance.now() - t0;
   assert.ok(stats.triangles.total <= 600_000, `triangles ${stats.triangles.total}`);
   assert.ok(stats.ribbons > 3000 && stats.steps > 100 && stats.structures > 10, JSON.stringify(stats));
   assert.ok(ms < 3000, `build ${ms} ms`);
+  // every group the merged material knows about, with per-vertex way info for the shader
+  for (const g of GROUPS) {
+    const a = geos[g].arrays();
+    assert.equal(a.info.length, a.position.length, `info ${g}`);
+  }
+  assert.ok(geos.wood.arrays().index.length > 0, 'surface=wood decks');
+  // granite curbs where sidewalks meet carriageways: tens of km, 0.12–0.15 m high
+  assert.ok(CURB_H >= 0.12 && CURB_H <= 0.15);
+  assert.ok(curbs.length > 500, `curb runs ${curbs.length}`);
+  let km = 0;
+  for (const c of curbs) {
+    assert.ok(c.pts.length >= 4 && c.pts.every(Number.isFinite), `curb ${c.way}`);
+    for (let i = 2; i < c.pts.length; i += 2) km += Math.hypot(c.pts[i] - c.pts[i - 2], c.pts[i + 1] - c.pts[i - 1]) / 1000;
+  }
+  assert.ok(km > 20, `curbs ${km.toFixed(1)} km`);
+  // drains + manholes: x, y, z, heading, type, nx, nz
+  assert.equal(decals.length % 7, 0);
+  assert.ok(decals.length / 7 > 1000, `decals ${decals.length / 7}`);
+  for (let i = 0; i < decals.length; i += 7) assert.ok(decals[i + 4] === 0 || decals[i + 4] === 1);
+  // yellow bus-stop zigzags on the carriageway next to most OSM stops
+  assert.ok(stats.busStops > busStops.stops.length * 0.4, `bus stops ${stats.busStops} / ${busStops.stops.length}`);
 });

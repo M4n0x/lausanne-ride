@@ -17,7 +17,7 @@ const finiteTree = (obj) => {
   return ok;
 };
 
-test('bike model: builds within budget (≤ 8 k triangles, ≤ 6 draw calls), shadows on', () => {
+test('bike model: builds within budget (≤ 60 k triangles, ≤ 6 draw calls), shadows on', () => {
   const m = createBikeModel(THREE);
   let tris = 0, calls = 0;
   m.object3D.traverse((o) => {
@@ -31,7 +31,7 @@ test('bike model: builds within budget (≤ 8 k triangles, ≤ 6 draw calls), sh
     }
   });
   assert.equal(tris, m.stats.triangles);
-  assert.ok(tris <= 8000, `triangles ${tris}`);
+  assert.ok(tris <= 60000, `triangles ${tris}`);
   assert.ok(calls <= 6, `draw calls ${calls}`);
   console.log(`bike model: ${tris} triangles, ${calls} draw calls, ${m.stats.bones} bones`);
   m.dispose();

@@ -1,0 +1,11 @@
+<anonymous_script>:1
+reports/metro/views_final.json
+^
+
+SyntaxError: Unexpected token 'r', "reports/me"... is not valid JSON
+    at JSON.parse (<anonymous>)
+    at file:///<repo>/tools/shot.mjs:55:28
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processImmediate (node:internal/timers:541:9)
+
+Node.js v24.22.3

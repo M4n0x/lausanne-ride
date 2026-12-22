@@ -66,7 +66,7 @@ test('no wall or fence piece enters a road or footway corridor', () => {
 test('1.5 m clear around every dock', async () => {
   const { dockLayout } = await import('../src/world/docks/layout.js');
   const { docks } = await assets.loadJSON('docks/docks.json');
-  const pts = [...data.lamps, ...data.benches, ...data.fountains, ...data.shelters].map((p) => [p.x, p.z]);
+  const pts = [...data.lamps, ...data.benches, ...data.fountains, ...data.shelters, ...data.bins, ...data.bollards, ...data.signals, ...data.signs, ...data.tables, ...data.planters, ...data.racks, ...data.stops, ...data.peds, ...data.roadsigns, ...data.postboxes, ...data.recycling, ...data.ticketm, ...data.meters, ...data.hydrants, ...data.flags].map((p) => [p.x, p.z]);
   for (const s of [...data.walls, ...data.fences]) pts.push(...s.pts);
   for (const d of docks) {
     for (const [fx, fz] of dockLayout(d).footprint(0, 0.5)) {
@@ -86,4 +86,33 @@ test('colliders register', async () => {
   const f = world.circles.find((k) => k.id === 'fountain');
   assert.ok(world.collide(f.x + f.r, f.z, 0.3, hf.getHeight(f.x, f.z)).hit);
   console.log('props colliders', c);
+});
+
+test('models build in both levels of detail with matching attributes', async () => {
+  const { buildModel, MODEL_NAMES } = await import('../src/world/props/geometry.js');
+  for (const name of MODEL_NAMES) {
+    const hi = buildModel(name, true), lo = buildModel(name, false);
+    for (const g of [hi, lo]) assert.deepEqual(Object.keys(g.attributes).sort(), ['color', 'normal', 'position', 'surf', 'uv'], name);
+    assert.ok(lo.attributes.position.count < hi.attributes.position.count, name);
+    assert.ok(hi.attributes.position.count / 3 < 9000, `${name} ${hi.attributes.position.count / 3}`);
+  }
+});
+
+test('every drawn solid keeps its collider', async () => {
+  const hf = await Heightfield.load();
+  const c = await registerColliders(new CollisionWorld(hf), { assets, heightfield: hf });
+  const solids = data.lamps.length + data.bins.length + data.bollards.length + data.signals.length + data.signs.length
+    + data.tables.length + data.planters.length + 2 * data.racks.length + 2 * data.shelters.length;
+  assert.ok(c.posts >= solids * 0.99, `${c.posts} of ${solids}`);
+});
+
+test('city life: stops, signals, plates, signs', async () => {
+  assert.ok(data.stops.length > 100 && data.stops.every((s) => s.name), `stops ${data.stops.length}`);
+  assert.ok(data.plates.length > 200 && data.plates.every((p) => p.name));
+  assert.ok(data.signals.length > 150 && data.peds.length > 80 && data.roadsigns.length > 150 && data.hydrants.length > 80);
+  const { vehicleState, CYCLE, junctions } = await import('../src/world/props/signals.js');
+  for (let t = 0; t < CYCLE; t += 0.5) assert.ok(!(vehicleState(t, 0).g && !vehicleState(t, 1).r), `both axes open at ${t}`);
+  assert.equal(new Set(junctions(data.signals).map((j) => j.j)).size > 10, true);
+  const { layout } = await import('../src/world/props/text.js');
+  assert.ok(layout(data).height <= 4096, `atlas ${layout(data).height}`);
 });

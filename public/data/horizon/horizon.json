@@ -75,11 +75,11 @@
  ],
  "buildings": {
   "file": "buildings.bin.gz",
-  "count": 9809,
-  "vertexCount": 196180,
-  "indexCount": 294270,
-  "vertexBytes": 894999,
-  "indexBytes": 98107,
+  "count": 7522,
+  "vertexCount": 207600,
+  "indexCount": 294252,
+  "vertexBytes": 948543,
+  "indexBytes": 98101,
   "xyScale": 0.25,
   "hOff": 300,
   "hScale": 0.05

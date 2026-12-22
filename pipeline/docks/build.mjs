@@ -59,6 +59,7 @@ const SQUARES = [
 ];
 // Start dock: by the lake at Ouchy — first frame = quay, lake and Alps; then the ride goes up ("Ça monte").
 const SPAWN_ID = 'navigation';
+const SPAWNS_ONLY = process.argv.includes('--spawns-only');
 const START = {
   // run along the quay promenade (east or west), lake on one side — never straight at the water
   headingRanges: [[60, 120], [240, 300]].map(([a, b]) => [(a * Math.PI) / 180, (b * Math.PI) / 180]),
@@ -117,9 +118,11 @@ function overtureSeeds() {
 const hf = await Heightfield.load();
 const world = new CollisionWorld(hf);
 const loaded = [];
-for (const name of ['buildings', 'roads', 'trees', 'props']) {
+const { COLLIDERS } = await import('../../src/world/layers.js');
+for (const { name, load } of COLLIDERS) {
+  if (name === 'docks') continue; // our own hardware is checked analytically (dockCircles)
   try {
-    const mod = await import(`../../src/world/${name}/colliders.js`);
+    const mod = await load();
     await mod.registerColliders(world, { assets, heightfield: hf, config: {} });
     loaded.push(name);
   } catch (err) {
@@ -127,6 +130,20 @@ for (const name of ['buildings', 'roads', 'trees', 'props']) {
   }
 }
 const roads = await assets.loadJSON('roads/roads.json');
+
+// Tree crowns (for the start dock: open sky over the chase camera and the rider)
+let crowns = [];
+try {
+  const { parseTrees, TREES_FILE } = await import('../../src/world/trees/format.js');
+  crowns = parseTrees(await assets.loadBinary(TREES_FILE)).filter((t) => t.height > 4);
+} catch (err) { console.warn(`[docks] tree crowns unavailable: ${err.message}`); }
+const underCrown = (x, z, pad) => crowns.some((t) => Math.abs(t.x - x) < 15 && Math.abs(t.z - z) < 15 && Math.hypot(t.x - x, t.z - z) < t.radius * 1.1 + pad); // crownR as in trees/colliders.js
+
+// Previous spawns: prefer staying put (stable poses for the flyover / screenshots)
+const PREV_SPAWN = {}, PREV_DOCK = {};
+try {
+  for (const d of JSON.parse(readFileSync(`${ROOT}/public/data/docks/docks.json`, 'utf8')).docks) { PREV_SPAWN[d.id] = d.spawn; PREV_DOCK[d.id] = d; }
+} catch { /* first build */ }
 
 // Street furniture points (benches have no collider) — keep ≥ 1.5 m from every dock footprint
 const propPts = new Map();
@@ -342,10 +359,14 @@ function findSpawn(dock, isStart) {
       if (circles.some((c) => segCircleHit(x, z, bx, bz, c, START.camRackClear))) continue;
       if (rackDist(bx, bz) < START.camRackClear + 0.5) continue;
       if (world.insideSolid(bx, bz) || hf.getHeight(bx, bz) > y + START.camUp - 1) continue;
+      if (isStart && (underCrown(bx, bz, 1.5) || underCrown(x, z, 0.5))) continue;
       const score = isStart
         ? side * 0.6 + Math.abs(n) * 0.3 + Math.max(0, need + 15 - ahead) * 0.2
         : off * 4 + Math.abs(Math.abs(n) - 4.4) * 0.4 + Math.abs(u) * 0.1 + Math.max(0, 40 - ahead) * 0.2 + Math.max(0, rise) * 4 + rise * 0.5;
-      if (!best || score < best.score) best = { x, z, heading: hd, clear: ahead, rise, side, score };
+      const prev = PREV_SPAWN[dock.id];
+      const stay = prev ? Math.hypot(prev.x - x, prev.z - z) * 0.15 + Math.abs(wrap(prev.heading - hd)) * 2 : 0;
+      const total = score + stay;
+      if (!best || total < best.score) best = { x, z, heading: hd, clear: ahead, rise, side, score: total };
     }
   }
   return best;
@@ -407,6 +428,23 @@ for (const s of seeds) {
   s.id = street.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
+/**
+ * Keep-out corridors [x0, z0, x1, z1, width] for other layers (parked cars, props…):
+ * the dock itself (posts + bikes + kiosk), the spawn run ahead, and the chase-camera line behind.
+ */
+function corridors(dock, sp, isStart) {
+  const L = dockLayout(dock);
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const dx = Math.sin(sp.heading), dz = -Math.cos(sp.heading);
+  const ahead = isStart ? START.startAhead : START.clearAhead;
+  const [ax, az] = L.at(L.terminalU - 0.6, 0.8), [bx, bz] = L.at(L.half + 0.6, 0.8);
+  return [
+    [ax, az, bx, bz, 4.2],                                                    // dock
+    [sp.x, sp.z, sp.x + dx * ahead, sp.z + dz * ahead, 3.5],                  // ride-away run
+    [sp.x, sp.z, sp.x - dx * (START.camBack + 1), sp.z - dz * (START.camBack + 1), 2.5], // chase camera
+  ].map((c) => c.map(r1));
+}
+
 const docks = [], rejected = [];
 const PREV_CAPACITY = {};
 try {
@@ -418,7 +456,17 @@ for (const s of seeds) {
   // keep capacities stable across rebuilds (layout, empty slots and colliders depend on them)
   const capacity = PREV_CAPACITY[s.id] ?? (s.history?.history?.capacity ? Math.min(12, Math.max(8, Math.round(s.history.history.capacity / 2)))
     : 8 + (Math.abs(hash) % 5)); // 8..12
-  const p = s.id === SPAWN_ID ? placeStart(s, capacity) : place(s, capacity);
+  // --spawns-only: keep each dock where it is (if its footprint is still valid), re-pick only the spawn
+  let p = null;
+  const prev = PREV_DOCK[s.id];
+  if (SPAWNS_ONLY && prev) {
+    const dock = { x: prev.x, z: prev.z, heading: prev.heading, capacity };
+    const fp = checkFootprint(dock);
+    const spawn = fp && findSpawn(dock, s.id === SPAWN_ID);
+    if (spawn) p = { dock, spawn, r: Math.hypot(prev.x - s.x, prev.z - s.z), range: fp.range, street: prev.street };
+    else console.warn(`[docks] ${s.id}: kept position no longer valid — full search`);
+  }
+  if (!p) p = s.id === SPAWN_ID ? placeStart(s, capacity) : place(s, capacity);
   if (!p) { rejected.push({ id: s.id, reason: 'no valid spot within 45 m', seed: [s.x, s.z] }); continue; }
   if (docks.some((d) => near(d, p.dock, MIN_SPACING * 0.6))) { rejected.push({ id: s.id, reason: 'too close to another dock' }); continue; }
   const y = hf.getHeight(p.dock.x, p.dock.z);
@@ -431,6 +479,7 @@ for (const s of seeds) {
     ...(s.alsoSources ? { alsoSources: s.alsoSources } : {}),
     street: p.street || null,
     spawn: { x: r1(p.spawn.x), z: r1(p.spawn.z), heading: r3(wrap(p.spawn.heading)) },
+    clear: corridors(p.dock, p.spawn, s.id === SPAWN_ID),
     _diag: { moved: Math.round(p.r * 10) / 10, heightRange: Math.round(p.range * 100) / 100, clearAhead: Math.round(p.spawn.clear) },
   });
 }

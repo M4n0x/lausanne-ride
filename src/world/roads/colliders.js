@@ -10,6 +10,7 @@
 //   structures[]  piers { x,z,tx,tz,u0,u1,t,y0,y1 }: solid from the ground (y0) to the deck
 //                 underside (y1) → riders under the bridge hit them, riders on top don't.
 import { stationChain, abutmentRanges, railRuns, railPoints, inGap } from './build.js';
+import { bridgeLayout } from './bridges.js';
 
 export async function registerColliders(world, { assets, heightfield }) {
   let data;
@@ -69,7 +70,13 @@ export async function registerColliders(world, { assets, heightfield }) {
     }
   }
   for (const s of data.structures || []) {
-    for (const p of s.piers || []) {
+    // the big named bridges (Grand-Pont, Chauderon, Bessières) are drawn with their real pier layout
+    const lay = heightfield ? bridgeLayout(s, stationChain(s.stations), heightfield) : null;
+    for (const o of lay?.posts || []) {
+      world.addCircle(o.x, o.z, o.r, { yMin: o.y0, yMax: o.y1, kind: 'wall', id: `${s.id}/obelisk` });
+      piers++;
+    }
+    for (const p of lay ? lay.piers.filter((q) => q.y1 - q.y0 > 1.6) : s.piers || []) {
       const nx = -p.tz, nz = p.tx, h = p.t / 2;
       const opts = { yMin: p.y0, yMax: p.y1, kind: 'wall', id: `${s.id}/pier` };
       const across = p.u1 - p.u0;

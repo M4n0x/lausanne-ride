@@ -7,11 +7,11 @@
   "indoor": 172,
   "kind": 42
  },
- "cellsChanged": 798887,
+ "cellsChanged": 798273,
  "maxRaise": 15.420000000000073,
  "maxLower": 17.519999999999982,
- "lakeChanged": 2467,
- "frozenChanged": 2467,
+ "lakeChanged": 1871,
+ "frozenChanged": 1871,
  "releasedUnderDeck": 791,
  "buildingInteriorChanged": 83913,
  "waysWithStepOver0.3": {
@@ -267,5 +267,5 @@
    "kind": "footway"
   }
  ],
- "seconds": 16.3
+ "seconds": 27.5
 }

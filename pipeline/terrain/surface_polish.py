@@ -269,7 +269,7 @@ def project_polyline(grid, pts, R):
 
 
 def quay_promenade(grid, Hn, quays, sd_water, keep_out, lake, level_to=15.0, blend_to=20.0,
-                   ref=(8.0, 20.0), sigma=6.0, soft=None, soft_tol=0.4, bed=2.5):
+                   ref=(8.0, 20.0), sigma=6.0, soft=None, soft_tol=0.4, bed=2.5, protect=None):
     """Land side of every quay wall: a level promenade up to the wall. The level is the smooth
     (normalised Gaussian) local ground of the band `ref` metres inland; cells up to `level_to` take it,
     blended back to the ground by `blend_to`. quays: [x0, z0, x1, z1] rows, land on the right.
@@ -296,7 +296,9 @@ def quay_promenade(grid, Hn, quays, sd_water, keep_out, lake, level_to=15.0, ble
     near = np.isfinite(d)
     kk = np.where(near.ravel(), k, 0)
     side = ((X.ravel() - P[kk, 0]) * N[kk, 0] + (Z.ravel() - P[kk, 1]) * N[kk, 1]).reshape(rows, cols)
-    land = near & (side > -0.75) & (sd_water <= 0.5) & ~keep_out
+    # land side of the drawn wall (the wall line is smoothed, so it cuts the corners of the 2 m mask)
+    land = near & (side > 0.3) & (sd_water <= 0.5) & ~keep_out
+    outside = near & (side <= 0.3) & (d <= 3.0) & (sd_water <= 0.5) & ~keep_out
     refm = land & (d >= ref[0]) & (d <= ref[1]) & (Hn > lake + 0.5)
     s = sigma / grid.res
     num = ndimage.gaussian_filter(np.where(refm, Hn, 0.0), s)
@@ -325,7 +327,10 @@ def quay_promenade(grid, Hn, quays, sd_water, keep_out, lake, level_to=15.0, ble
         D = np.maximum(D, np.nan_to_num(req))
     D = np.minimum(D, bed)
     # a lake vertex next to a low shore vertex that stays low (beach, slipway, kept path) is left alone
-    low_land = (sd_water < 0) & ~raised & (out <= lake + 0.5)
+    low_land = (sd_water < 0) & ~raised & (out <= lake + 0.5) & ~outside
     ring = cand & (D > 0.02) & ~ndimage.binary_dilation(low_land, structure=np.ones((3, 3), bool))
+    # (mask-land vertices in front of the wall face are left as they are: never raised, never lowered)
+    if protect is not None:
+        ring &= ~protect   # e.g. vertices under trees standing at the water's edge
     out = np.where(ring, np.minimum(out, lake - D), out)
     return out, changed | ring

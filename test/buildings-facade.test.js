@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import assets from '../src/core/assets.js';
-import { createBuildingMaterial, decodeFacadeFlags, facadeDims } from '../src/world/buildings/facade.js';
+import { createBuildingMaterial, decodeFacadeExtZ, decodeFacadeFlags, facadeDims, ERAS } from '../src/world/buildings/facade.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/buildings/meta.json'), 'utf8'));
@@ -27,8 +27,8 @@ async function decodeAll() {
     const col = new Uint8Array(c.verts * 4);
     MeshoptDecoder.decodeVertexBuffer(col, c.verts, 4, src(c.col));
     assert.ok(c.ext, `chunk ${c.cx},${c.cz} has an ext stream`);
-    const ext = new Uint16Array(c.verts * 2);
-    MeshoptDecoder.decodeVertexBuffer(new Uint8Array(ext.buffer), c.verts, 4, src(c.ext));
+    const ext = new Uint16Array(c.verts * 4);
+    MeshoptDecoder.decodeVertexBuffer(new Uint8Array(ext.buffer), c.verts, 8, src(c.ext));
     return { c, pos, col, ext };
   });
 }
@@ -39,13 +39,14 @@ test('facade: windowed walls carry bay width + v, and windows snap to whole bays
   for (const { c, pos, col, ext } of chunks) {
     for (let i = 0; i < c.verts; i++) {
       const kind = col[4 * i + 3] >> 6;
-      const f = decodeFacadeFlags(ext[2 * i + 1]);
+      const f = decodeFacadeFlags(ext[4 * i + 1]);
       if (kind !== 1 || !f.facade || f.bay === 0) continue;
       win++;
       const seed = col[4 * i + 3] & 63;
-      const { module } = facadeDims(seed, f.tall);
+      const { era } = decodeFacadeExtZ(ext[4 * i + 2]);
+      const { module } = facadeDims(seed, f.tall, era);
       if (f.bay < module - 0.011 || f.bay >= 2 * module + 0.011) badBay++;
-      const v = ext[2 * i] / 100 - 100;
+      const v = ext[4 * i] / 100 - 100;
       if (!(v > -80 && v < 260)) badV++;
       const u = pos[4 * i + 3] / 100; // bay units
       const fr = u - Math.round(u);
@@ -64,7 +65,7 @@ test('facade: shopfronts exist (Flon / Palud / centre) and the Gare platform can
   let shop = 0, shed = 0, shedNearGare = 0;
   for (const { c, pos, ext } of chunks) {
     for (let i = 0; i < c.verts; i++) {
-      const f = decodeFacadeFlags(ext[2 * i + 1]);
+      const f = decodeFacadeFlags(ext[4 * i + 1]);
       if (f.shop) shop++;
       if (f.shed) {
         shed++;
@@ -82,12 +83,32 @@ test('facade: shader hooks all apply to MeshStandardMaterial (one material, one 
   const shader = { vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader, uniforms: {} };
   // ShaderLib holds the raw chunks (#include lines), exactly what onBeforeCompile receives
   mat.onBeforeCompile(shader);
-  for (const s of ['attribute vec2 aExt', 'vBV = aExt.x', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0)']) assert.ok(shader.vertexShader.includes(s), s);
-  for (const s of ['float bFacade', 'diffuseColor.rgb *= bAlbedo', 'roughnessFactor = bRough', 'totalEmissiveRadiance += bAlbedo']) {
+  for (const s of ['attribute vec4 aExt', 'vBV = aExt.x', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0)']) assert.ok(shader.vertexShader.includes(s), s);
+  for (const s of ['float bFacade', 'diffuseColor.rgb *= bAlbedo', 'roughnessFactor = bRough', 'reflectedLight.indirectDiffuse *= bAO', 'normal = normalize((viewMatrix']) {
     assert.ok(shader.fragmentShader.includes(s), s);
   }
   assert.ok(mat.side === THREE.DoubleSide && mat.shadowSide === THREE.BackSide);
   assert.ok(mat.customProgramCacheKey().startsWith('buildings-facade'));
+});
+
+test('facade: construction eras (GWR) are spread over the city, old town in the Cité / Palud', () => {
+  const byEra = new Array(8).fill(0);
+  let oldInCentre = 0;
+  for (const { c, pos, ext } of chunks) {
+    for (let i = 0; i < c.verts; i++) {
+      const f = decodeFacadeFlags(ext[4 * i + 1]);
+      if (!f.facade) continue;
+      const { era, height } = decodeFacadeExtZ(ext[4 * i + 2]);
+      assert.ok(height < 410, `facade height ${height}`);
+      byEra[era]++;
+      const x = c.origin[0] + pos[4 * i] * c.scale, z = c.origin[2] + pos[4 * i + 2] * c.scale;
+      if (era === 1 && x > -200 && x < 200 && z > -1100 && z < -600) oldInCentre++;
+    }
+  }
+  const total = byEra.reduce((a, b) => a + b, 0);
+  for (const e of [1, 2, 3, 4, 5, 6, 7]) assert.ok(byEra[e] > 0.002 * total, `${ERAS[e]}: ${byEra[e]} of ${total}`);
+  assert.ok(byEra[0] < 0.15 * total, `unknown era: ${byEra[0]} of ${total}`);
+  assert.ok(oldInCentre > 5000, `old-town facade vertices in the centre: ${oldInCentre}`);
 });
 
 test('facade: per-building dimensions match the pipeline formula', () => {
@@ -97,4 +118,13 @@ test('facade: per-building dimensions match the pipeline formula', () => {
   assert.ok(src.includes('module = 2.6 + 0.08 * ((s6 >> 1) % 6)'));
   const d = facadeDims(63);
   assert.ok(Math.abs(d.pitch - (2.95 + 0.05 * 0)) < 1e-9 && Math.abs(d.plinth - (3.4 + 0.1 * 1)) < 1e-9);
+  // per era (old town, Belle Époque, post-war, modern)
+  for (const [src_, era, s6, want] of [['2.7 + 0.05 * (s6 % 5), 3.0 + 0.1 * ((s6 >> 3) % 5)', 1, 63, [2.85, 3.2]],
+    ['3.25 + 0.05 * (s6 % 6), 4.3 + 0.1 * ((s6 >> 3) % 5)', 2, 63, [3.4, 4.5]],
+    ['2.75 + 0.03 * (s6 % 5), 3.0 + 0.1 * ((s6 >> 3) % 4)', 4, 63, [2.84, 3.3]],
+    ['3.1 + 0.05 * (s6 % 5), 3.6 + 0.1 * ((s6 >> 3) % 5)', 5, 63, [3.25, 3.8]]]) {
+    assert.ok(src.includes(src_), src_);
+    const e = facadeDims(s6, false, era);
+    assert.ok(Math.abs(e.pitch - want[0]) < 1e-9 && Math.abs(e.plinth - want[1]) < 1e-9, `era ${era}: ${e.pitch} ${e.plinth}`);
+  }
 });

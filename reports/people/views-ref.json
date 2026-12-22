@@ -1,0 +1,93 @@
+[
+ {
+  "name": "ouchy-3",
+  "cam": [
+   -470.0,
+   375.3,
+   875.0,
+   -507.0,
+   383.1,
+   782.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=53.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "navigation-1",
+  "cam": [
+   -563.0,
+   376.4,
+   850.0,
+   -556.0,
+   385.0,
+   793.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=30.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "navigation-2",
+  "cam": [
+   -700.0,
+   375.6,
+   785.0,
+   -680.0,
+   390.0,
+   900.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=53.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "flon-1",
+  "cam": [
+   -505.0,
+   481.2,
+   -815.0,
+   -525.0,
+   490.0,
+   -860.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=51.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "st-francois-1",
+  "cam": [
+   -148.0,
+   494.4,
+   -604.0,
+   -52.0,
+   500.1,
+   -578.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=48.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "palud-1",
+  "cam": [
+   -41.9,
+   493.1,
+   -845.6,
+   -101.8,
+   491.2,
+   -841.4
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=62.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "escaliers-1",
+  "cam": [
+   -16.9,
+   497.8,
+   -866.9,
+   -3.8,
+   505.0,
+   -893.9
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=46.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 3500
+ }
+]

@@ -1,0 +1,149 @@
+{
+ "ready": true,
+ "loadMs": 1174,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 13,
+  "layers": {
+   "rail": 9,
+   "metro": 9,
+   "signs": 16,
+   "grass": 17,
+   "landmarks": 17,
+   "trees": 59,
+   "boats": 67,
+   "horizon": 88,
+   "heroes": 185,
+   "buildings": 322,
+   "sky": 496,
+   "terrain": 519,
+   "water": 548,
+   "clouds": 703,
+   "roads": 818
+  },
+  "colliders": {
+   "rail": 9,
+   "metro": 9,
+   "trees": 16,
+   "heroes": 40,
+   "roads": 64,
+   "buildings": 134
+  },
+  "ready": 923,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 1046,
+ "loaded": {
+  "requests": 129,
+  "bytes": 38073964,
+  "failed": 0
+ },
+ "render": {
+  "calls": 83,
+  "triangles": 2309737,
+  "geometries": 421,
+  "textures": 220
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/s8/gare.png",
+   "calls": 82,
+   "triangles": 2765673,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s8/gare2.png",
+   "calls": 171,
+   "triangles": 2179774,
+   "state": "ride",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s8/flon.png",
+   "calls": 69,
+   "triangles": 1924911,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s8/flon2.png",
+   "calls": 211,
+   "triangles": 3748759,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s8/navigation.png",
+   "calls": 110,
+   "triangles": 2166675,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s8/stfrancois.png",
+   "calls": 83,
+   "triangles": 2271690,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s8/palud.png",
+   "calls": 185,
+   "triangles": 2988479,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s8/centrale.png",
+   "calls": 83,
+   "triangles": 2309737,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

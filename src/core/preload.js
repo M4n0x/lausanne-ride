@@ -29,6 +29,10 @@ const ASSET_FILES_1 = {
   props: ['props/props.json'],
   landmarks: ['landmarks/landmarks.json'],
   heroes: ['heroes/heroes.json'],
+  // colliders that register at boot (the layers' own render data loads after `ready`)
+  rail: ['rail/colliders.json'],
+  metro: ['metro/metro.json'],
+  traffic: ['traffic/parked.json', 'traffic/wires.json'],
 };
 const ASSET_FILES_2 = {
   roads: ['roads/roads.json'],

@@ -4,7 +4,8 @@
 //   albedo.webp  sRGB base colour (no baked lighting)
 //   normal.webp  tangent-space normal map, OpenGL convention (+Y up)            (optional)
 //   orm.webp     R = ambient occlusion, G = roughness, B = metalness (glTF)    (optional)
-//   source.json  { "name", "source", "url", "license": "CC0-1.0", "author"? }  (required)
+//   source.json  { "name", "source", "url", "license": "CC0-1.0", "author"?,
+//                  "maps": ["albedo", "normal", "orm"] }  (required; "maps" lists the files present)
 // Sets are CC0 (ambientCG, Poly Haven, ...) or made by us. Keep each map ≤ 1024 px (512 px for small
 // or far-only surfaces) and each set ≤ 1.2 MB. Never block `ready` on a set: render with flat colours
 // first and swap the maps in when the promise resolves (the boot download stays small).
@@ -40,12 +41,18 @@ export function loadPbrImages(set) {
   let p = imageCache.get(set);
   if (!p) {
     const dir = `materials/${set}/`;
-    p = Promise.all([
-      bitmap(`${dir}albedo.webp`, true),
-      bitmap(`${dir}normal.webp`, false),
-      bitmap(`${dir}orm.webp`, false),
-      loadBinary(`${dir}source.json`).then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null),
-    ]).then(([albedo, normal, orm, source]) => (albedo ? { albedo, normal, orm, source } : null));
+    // source.json first: its "maps" list says which files exist, so optional maps never 404
+    p = loadBinary(`${dir}source.json`).then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null)
+      .then((source) => {
+        // "maps": ["albedo", "normal"] or { albedo: <source map>, ... }; no list = all three
+        const maps = source?.maps;
+        const has = (m) => (Array.isArray(maps) ? maps.includes(m) : maps && typeof maps === 'object' ? m in maps : true);
+        return Promise.all([
+          bitmap(`${dir}albedo.webp`, true),
+          has('normal') ? bitmap(`${dir}normal.webp`, false) : null,
+          has('orm') ? bitmap(`${dir}orm.webp`, false) : null,
+        ]).then(([albedo, normal, orm]) => (albedo ? { albedo, normal, orm, source } : null));
+      });
     imageCache.set(set, p);
   }
   return p;

@@ -1,0 +1,4 @@
+ouchy-alps alone(half-res) 0.4 byScale {'1': 1.068, '0.125': 0.245, '0.25': 0.25, '0.5': 0.425} full 2.475 without 1.877
+aerial alone(half-res) 0.415 byScale {'1': 1.043, '0.125': 0.277, '0.25': 0.23, '0.5': 0.412} full 2.08 without 1.85
+up alone(half-res) 0.307 byScale {'1': 0.86, '0.125': 0.138, '0.25': 0.17, '0.5': 0.315} full 1.07 without 0.648
+toward-sun alone(half-res) 0.445 byScale {'1': 1.123, '0.125': 0.227, '0.25': 0.263, '0.5': 0.485} full 2.303 without 1.815

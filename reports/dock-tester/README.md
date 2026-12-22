@@ -1,12 +1,10 @@
 # Dock tester report
 
-Run 2026-12-22T17:23:27.216Z. 21 docks, spawnId `navigation`. Regenerate: `node tools/dock-tester.mjs` (dev server on 5224).
+Run 2026-12-22T22:47:13.986Z. 21 docks, spawnId `navigation`. Regenerate: `node tools/dock-tester.mjs` (dev server on 5224).
 
 ## Failures
 
-- `ours` · ride: 22.5 m, steer -1 for 0.5 s; with e-assist 40.4 m (uphill start); spawn heading + π gives 50.2 m
-- `mon-repos` · ride: 17.7 m, steer 1 for 2 s; with e-assist 33.6 m (uphill start); spawn heading + π gives 49.6 m
-- HUD counter after reload: stored 21 → 21 after reload, 21/21 docks flagged visited, HUD counter “0/21”
+None.
 
 ## Visual review
 
@@ -35,11 +33,11 @@ All 42 screenshots reviewed on the contact sheets, suspects at full size. No doc
 | cathedrale | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
 | palud | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
 | esplanade-flon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| ours | pass | pass | pass | pass | pass | pass | pass | pass | **FAIL** | pass | pass | pass | pass |
+| ours | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
 | flon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
 | montbenon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| mon-repos | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
 | st-francois | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| mon-repos | pass | pass | pass | pass | pass | pass | pass | pass | **FAIL** | pass | pass | pass | pass |
 | schnegg | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
 | gare | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
 | mirabeau | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
@@ -51,33 +49,33 @@ All 42 screenshots reviewed on the contact sheets, suspects at full size. No doc
 
 | dock | ride-away (8 s) | 12 m ahead | road | spacing |
 |---|---|---|---|---|
-| navigation | 30.4 m, steer -0.1 for 2 s (straight: 33.9 m, splash) | 12 m clear | nearest carriageway edge 1.6 m | nearest ouchy 213 m |
-| nord | 42.9 m, straight | 12 m clear | nearest carriageway edge 38.4 m | nearest chateau 188 m |
-| tunnel | 27.5 m, straight | 12 m clear | nearest carriageway edge 2.8 m | nearest chateau 161 m |
-| chateau | 26.3 m, steer 0.1 for 8 s (straight: 24.4 m) | 12 m clear | nearest carriageway edge 15.4 m | nearest tunnel 161 m |
-| riponne | 39.5 m, straight | 12 m clear | nearest carriageway edge 6.9 m | nearest tunnel 234 m |
-| chauderon | 34.5 m, straight | 12 m clear | nearest carriageway edge 6.6 m | nearest esplanade-flon 253 m |
-| bel-air | 32.7 m, straight | 12 m clear | nearest carriageway edge 1.3 m | nearest esplanade-flon 184 m |
-| cathedrale | 27.7 m, straight | 12 m clear | nearest carriageway edge 52.0 m | nearest palud 177 m |
-| palud | 25.0 m, steer -1 for 0.5 s (straight: 22.8 m) | 12 m clear | nearest carriageway edge 87.6 m | nearest cathedrale 177 m |
-| esplanade-flon | 34.4 m, straight | 12 m clear | nearest carriageway edge 62.4 m | nearest montbenon 175 m |
-| ours | 22.5 m, steer -1 for 0.5 s; with e-assist 40.4 m (uphill start); spawn heading + π gives 50.2 m | 12 m clear | nearest carriageway edge 19.5 m | nearest mon-repos 201 m |
-| flon | 31.9 m, straight | 12 m clear | nearest carriageway edge 4.9 m | nearest st-francois 196 m |
-| montbenon | 42.6 m, straight | 12 m clear | nearest carriageway edge 73.6 m | nearest esplanade-flon 175 m |
-| st-francois | 38.6 m, straight | 12 m clear | nearest carriageway edge 29.8 m | nearest flon 196 m |
-| mon-repos | 17.7 m, steer 1 for 2 s; with e-assist 33.6 m (uphill start); spawn heading + π gives 49.6 m | 12 m clear | nearest carriageway edge 21.6 m | nearest ours 201 m |
-| schnegg | 35.8 m, straight | 12 m clear | nearest carriageway edge 20.2 m | nearest mirabeau 207 m |
-| gare | 40.1 m, straight | 12 m clear | nearest carriageway edge 2.0 m | nearest gare-sud 171 m |
-| mirabeau | 46.1 m, straight | 12 m clear | nearest carriageway edge 5.1 m | nearest schnegg 207 m |
-| gare-sud | 33.3 m, straight | 12 m clear | nearest carriageway edge 23.5 m | nearest gare 171 m |
-| musee-olympique | 34.6 m, straight | 12 m clear | nearest carriageway edge 9.4 m | nearest navigation 365 m |
-| ouchy | 34.5 m, straight | 12 m clear | nearest carriageway edge 6.7 m | nearest navigation 213 m |
+| navigation | 33.7 m, straight | 12 m clear | nearest carriageway edge 2.9 m | nearest ouchy 211 m |
+| nord | 45.4 m, straight | 12 m clear | nearest carriageway edge 39.1 m | nearest chateau 183 m |
+| tunnel | 39.6 m, straight | 12 m clear | nearest carriageway edge 3.5 m | nearest chateau 168 m |
+| chateau | 29.8 m, straight | 12 m clear | nearest carriageway edge 14.1 m | nearest tunnel 168 m |
+| riponne | 46.2 m, straight | 12 m clear | nearest carriageway edge 3.4 m | nearest tunnel 227 m |
+| chauderon | 34.0 m, straight | 12 m clear | nearest carriageway edge 4.7 m | nearest esplanade-flon 255 m |
+| bel-air | 39.2 m, straight | 12 m clear | nearest carriageway edge 6.7 m | nearest esplanade-flon 185 m |
+| cathedrale | 35.4 m, straight | 12 m clear | nearest carriageway edge 68.3 m | nearest palud 191 m |
+| palud | 49.9 m, straight | 12 m clear | nearest carriageway edge 85.6 m | nearest cathedrale 191 m |
+| esplanade-flon | 34.3 m, straight | 12 m clear | nearest carriageway edge 62.4 m | nearest montbenon 177 m |
+| ours | 51.6 m, straight | 12 m clear | nearest carriageway edge 19.1 m | nearest mon-repos 200 m |
+| flon | 33.7 m, straight | 12 m clear | nearest carriageway edge 4.9 m | nearest st-francois 216 m |
+| montbenon | 42.6 m, straight | 12 m clear | nearest carriageway edge 74.5 m | nearest esplanade-flon 177 m |
+| mon-repos | 52.7 m, straight | 12 m clear | nearest carriageway edge 21.6 m | nearest ours 200 m |
+| st-francois | 35.2 m, straight | 12 m clear | nearest carriageway edge 1.3 m | nearest flon 216 m |
+| schnegg | 44.7 m, straight | 12 m clear | nearest carriageway edge 20.2 m | nearest mirabeau 208 m |
+| gare | 40.9 m, straight | 12 m clear | nearest carriageway edge 1.3 m | nearest gare-sud 144 m |
+| mirabeau | 39.9 m, straight | 12 m clear | nearest carriageway edge 4.2 m | nearest schnegg 208 m |
+| gare-sud | 35.5 m, straight | 12 m clear | nearest carriageway edge 5.7 m | nearest gare 144 m |
+| musee-olympique | 25.2 m, steer 0.1 for 8 s (straight: 25.0 m) | 12 m clear | nearest carriageway edge 12.5 m | nearest navigation 368 m |
+| ouchy | 34.4 m, straight | 12 m clear | nearest carriageway edge 6.7 m | nearest navigation 211 m |
 
 ## Reload and boot
 
-- Persistence: pass — stored 21 → 21 after reload, 21/21 docks flagged visited, HUD counter “0/21”
-- `?spawn=dock:navigation`: pass — 0.45 m from spawn pose, current dock navigation
-- `?spawn=dock:ours`: pass — 0.00 m from spawn pose, current dock ours
+- Persistence: pass — stored 21 → 21 after reload, 21/21 docks flagged visited, HUD counter “21/21”
+- `?spawn=dock:navigation`: pass — 0.00 m from spawn pose, current dock navigation
+- `?spawn=dock:ours`: pass — 1.44 m from spawn pose, current dock ours
 - `?spawn=dock:ouchy`: pass — 0.00 m from spawn pose, current dock ouchy
 - Browser errors: none
 
@@ -98,8 +96,8 @@ Chase view `<id>.png`, side view `<id>-side.png`.
 - [ours.png](ours.png) · [side](ours-side.png)
 - [flon.png](flon.png) · [side](flon-side.png)
 - [montbenon.png](montbenon.png) · [side](montbenon-side.png)
-- [st-francois.png](st-francois.png) · [side](st-francois-side.png)
 - [mon-repos.png](mon-repos.png) · [side](mon-repos-side.png)
+- [st-francois.png](st-francois.png) · [side](st-francois-side.png)
 - [schnegg.png](schnegg.png) · [side](schnegg-side.png)
 - [gare.png](gare.png) · [side](gare-side.png)
 - [mirabeau.png](mirabeau.png) · [side](mirabeau-side.png)

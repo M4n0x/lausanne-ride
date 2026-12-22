@@ -17,7 +17,7 @@ test('data: enough trees, compact, on the ground, out of the lake', () => {
   for (const t of trees) {
     assert.ok(Math.abs(t.x) <= 1250 && Math.abs(t.z) <= 1500);
     assert.ok(!hf.isLake(t.x, t.z), `in lake ${t.x},${t.z}`);
-    assert.ok(t.type >= 0 && t.type <= 5 && t.height >= 2);
+    assert.ok(t.type >= 0 && t.type <= 8 && t.height >= 2);
   }
 });
 
@@ -76,4 +76,13 @@ test('trunk colliders register', async () => {
   const hit = world.collide(t.x + 0.2, t.z, 0.3, hf.getHeight(t.x, t.z));
   assert.ok(hit.hit);
   assert.equal(hit.kind, 'tree');
+});
+
+test('tree colliders expose crown sizes for the camera', async () => {
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets, heightfield: hf });
+  for (const c of world.circles) {
+    assert.ok(c.crownR >= 1 && c.crownBase < c.top, c.id);
+    assert.ok(Math.abs(c.yMin + 0.5 - hf.getHeight(c.x, c.z)) < 1e-6, 'base on the current terrain');
+  }
 });

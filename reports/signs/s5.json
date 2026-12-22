@@ -1,0 +1,101 @@
+{
+ "ready": true,
+ "loadMs": 1207,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "rail": 0,
+   "metro": 0,
+   "landmarks": 36,
+   "grass": 38,
+   "signs": 58,
+   "boats": 85,
+   "horizon": 89,
+   "trees": 176,
+   "heroes": 215,
+   "buildings": 395,
+   "sky": 475,
+   "water": 522,
+   "terrain": 626,
+   "clouds": 717,
+   "roads": 825
+  },
+  "colliders": {
+   "rail": 0,
+   "metro": 0,
+   "trees": 33,
+   "roads": 62,
+   "heroes": 64,
+   "buildings": 130
+  },
+  "ready": 938,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 647,
+ "loaded": {
+  "requests": 129,
+  "bytes": 38075884,
+  "failed": 0
+ },
+ "render": {
+  "calls": 68,
+  "triangles": 2613157,
+  "geometries": 395,
+  "textures": 220
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/s5/s-Manor.png",
+   "calls": 100,
+   "triangles": 2483607,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s5/s-CoopCity.png",
+   "calls": 84,
+   "triangles": 2542473,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s5/s-Migros.png",
+   "calls": 108,
+   "triangles": 2388052,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/s5/s-Denner.png",
+   "calls": 68,
+   "triangles": 2613157,
+   "state": "debug",
+   "player": {
+    "x": -50,
+    "y": 500.5,
+    "z": -1085,
+    "speed": 0
+   }
+  }
+ ]
+}

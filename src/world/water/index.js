@@ -4,15 +4,24 @@
 // of the real shoreline (public/data/water/, see mask.js + pipeline/water/build_mask.py): 2 m on
 // the core, 10 m on the horizon ring (±5.12 km), open water beyond (the far land covers it). Only
 // the open lake and the harbour basins connected to it; inland hollows stay dry.
-// Look: MeshStandardMaterial + onBeforeCompile — procedural animated wave normals (no textures),
-// Fresnel sky reflection (scene.environment if the sky layer provides one, else an analytic
-// sky gradient from scene.background / scene.fog), sun glints from ctx.sun (read every frame),
-// shallow tint + transparency + foam along the shore, fog via three's fog chunks.
+// Look (Wave 6, compared with photos of the lake): MeshStandardMaterial + onBeforeCompile (shader.js) —
+// six octaves of short-crested wind ripples (9 m … 0.16 m) travelling at their phase speed, calmed in the
+// sheltered harbour basins (wind fetch map, pipeline/water/build_fetch.py) and patched by gusts; sub-pixel
+// slopes kept as roughness (vertical smear of the reflection, Fresnel of the visible facets, sun path).
+// Half-resolution planar reflection of sky / Alps / clouds / trees / boats / quay walls / a darkened city
+// stand-in (reflection.js, ≤ 8 draw calls, every second frame in the flyover; its haze is integrated from
+// the water, not from the mirrored eye under the lake). Reflected rays leaving the mirror image use the
+// sky-view LUT of ctx.atmosphere. Dark blue body, turquoise only on the beach shelf; foam lines on beaches,
+// lapping at the quay walls; camera → water haze via the fog chunks. Debug: ?norefl, ?waterdebug=1|2.
+// API for other layers: ctx.layers.water.heightAt(x, z) / normalAt(x, z) / level / time (the longer wind
+// waves, calm in the harbours — boats bob with them).
 // Splash: 'player:splash' {x, z} → GPU particle burst (1 draw call while alive) + expanding ripple
 // rings drawn inside the water shader (0 extra draw calls). Quay walls along the urban shore
 // (quays.js, 1 draw call). Total: ≤ 3 draw calls.
 import { loadWaterMask, WATER_EDGE, RING_EDGE, OPEN_SD } from './mask.js';
 import { createQuayWalls } from './quays.js';
+import { createReflection } from './reflection.js';
+import { WATER_PARS, WATER_MAIN, WATER_COLOR, WATER_ROUGHNESS, WATER_LIGHT } from './shader.js';
 
 const SIZE = 60000;          // plane size (m), fades into the fog
 const MAX_RIPPLES = 4;
@@ -53,6 +62,17 @@ export default {
         urbanTex = r8Texture(new Uint8Array(await ctx.assets.loadBinary(`water/${urban.file}`)), urban.cols, urban.rows);
       } catch (err) { console.warn('[water] urban mask', err); }
     }
+    // wind fetch (8 m): sheltered harbour basins → calm water (pipeline/water/build_fetch.py)
+    const fetchMeta = mask.meta.fetch ? { ...mask.meta.fetch } : null;
+    let fetchData = null;
+    let fetchTex = r8Texture(new Uint8Array([255]), 1, 1);
+    if (fetchMeta) {
+      try {
+        fetchData = new Uint8Array(await ctx.assets.loadBinary(`water/${fetchMeta.file}`));
+        fetchTex = r8Texture(fetchData, fetchMeta.cols, fetchMeta.rows);
+      } catch (err) { console.warn('[water] fetch map', err); fetchData = null; }
+    }
+    const FETCH_UNIT = fetchMeta?.unit ?? 6;
     const enc = mask.meta.encoding;
     // ------------------------------------------------------------------ material
     const uniforms = {
@@ -67,177 +87,59 @@ export default {
       uRingEdge: { value: RING_EDGE },
       uUrban: { value: urbanTex },
       uUrbanXf: { value: urban ? new THREE.Vector4(urban.x0 - urban.res / 2, urban.z0 - urban.res / 2, 1 / (urban.res * urban.cols), 1 / (urban.res * urban.rows)) : new THREE.Vector4(0, 0, 0, 0) },
+      uFetch: { value: fetchTex },
+      uFetchXf: { value: fetchData ? new THREE.Vector4(fetchMeta.x0 - fetchMeta.res / 2, fetchMeta.z0 - fetchMeta.res / 2, 1 / (fetchMeta.res * fetchMeta.cols), 1 / (fetchMeta.res * fetchMeta.rows)) : new THREE.Vector4(0, 0, 0, 0) },
+      // wind towards the north-east (a light "vent" from the south-west), unit vector in (x, z)
+      uWind: { value: new THREE.Vector2(0.78, -0.62).normalize() },
       // core grid extent (vertex positions), where the 2 m mask applies
       uCoreBox: { value: new THREE.Vector4(mask.x0, mask.z0, mask.x0 + (mask.cols - 1) * mask.res, mask.z0 + (mask.rows - 1) * mask.res) },
-      uDeep: { value: new THREE.Color(0x23668c) },
-      uShallow: { value: new THREE.Color(0x2f7782) },
-      uFoam: { value: new THREE.Color(0xe8eef0) },
+      // irradiance reflectance of the water column (linear): dark blue-green lake, turquoise pebble shelf
+      uDeep: { value: new THREE.Color().setRGB(0.005, 0.019, 0.055, THREE.LinearSRGBColorSpace) },
+      uShallow: { value: new THREE.Color().setRGB(0.05, 0.15, 0.14, THREE.LinearSRGBColorSpace) },
+      uFoam: { value: new THREE.Color().setRGB(0.75, 0.78, 0.78, THREE.LinearSRGBColorSpace) },
       uSkyZenith: { value: new THREE.Color(0x6f9fd4) },
       uSkyHorizon: { value: new THREE.Color(0xbcd3e6) },
-      uSkyAmount: { value: 1 },
-      uEnvMix: { value: 0 },      // 0 = analytic sky gradient, 1 = scene.environment reflection
-      uBodyGain: { value: 1.25 },
       uSunDir: { value: new THREE.Vector3(-0.47, 0.5, 0.33).normalize() },
       uSunColor: { value: new THREE.Color(0xfff1dc).multiplyScalar(2.6) },
+      uHasRefl: { value: 0 },
+      uRefl: { value: null },
+      uReflMatrix: { value: new THREE.Matrix4() },
+      uReflPxPerRad: { value: 300 },
+      // sky-view LUT of ctx.atmosphere (reflected rays that leave the mirror image)
+      uHasSky: { value: 0 },
+      uSkyLut: { value: null },
+      uSkyScale: { value: new THREE.Vector3(1, 1, 1) },
       uRipples: { value: Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -1e3, 0)) },
     };
 
     const material = new THREE.MeshStandardMaterial({
-      color: 0x1b5c7e,
-      roughness: 0.08,
+      color: 0xffffff,
+      roughness: 0.06,
       metalness: 0.0,
       transparent: true,
       depthWrite: true,
       envMapIntensity: 1.0,
     });
+    const qs = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+    let skyGlsl = null; // ctx.atmosphere.skyViewGlsl once the sky layer published it
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
+      let defs = `#define MAX_RIPPLES ${MAX_RIPPLES}\n#define RIPPLE_LIFE ${RIPPLE_LIFE.toFixed(1)}\n#define OPEN_SD ${OPEN_SD.toFixed(1)}\n#define FETCH_UNIT ${FETCH_UNIT.toFixed(2)}\n`;
+      if (skyGlsl) defs += '#define WATER_SKY_LUT\n';
+      if (qs.get('waterdebug')) defs += `#define WATER_DEBUG ${Number(qs.get('waterdebug')) | 0}\n`;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWaterWorld;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>
-varying vec3 vWaterWorld;
-uniform float uTime, uEdge, uSkyAmount, uEnvMix, uBodyGain;
-uniform sampler2D uMask;
-uniform vec4 uMaskXf;
-uniform vec2 uMaskDec;
-uniform sampler2D uRing;
-uniform vec4 uRingXf, uCoreBox, uUrbanXf;
-uniform sampler2D uUrban;
-uniform float uRingEdge;
-uniform vec3 uDeep, uShallow, uFoam, uSkyZenith, uSkyHorizon, uSunDir, uSunColor;
-uniform vec4 uRipples[${MAX_RIPPLES}];
-float wHash(vec2 p) { p = fract(p * vec2(127.31, 311.7)); p += dot(p, p + 34.17); return fract(p.x * p.y); }
-// value noise with analytic gradient: returns (value, d/dx, d/dy)
-vec3 wNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
-  float a = wHash(i), b = wHash(i + vec2(1, 0)), c = wHash(i + vec2(0, 1)), d = wHash(i + vec2(1, 1));
-  float v = a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
-  vec2 g = du * vec2(b - a + (a - b - c + d) * u.y, c - a + (a - b - c + d) * u.x);
-  return vec3(v, g);
-}
-// height-field slope (dh/dx, dh/dz) of the animated wave surface at world p
-vec2 wSlope(vec2 p, float t, float detail, float fp, float dist) {
-  vec2 s = vec2(0.0);
-  // regular swell reads as stripes in the mid-distance: only near the camera
-  float swellFade = 1.0 - smoothstep(120.0, 450.0, dist);
-  // long swell: a few directional waves (wind from the south-west)
-  const int NW = 4;
-  vec2 dirs[NW]; float lens[NW]; float amps[NW];
-  dirs[0] = normalize(vec2(0.8, -0.6)); lens[0] = 23.0; amps[0] = 0.10;
-  dirs[1] = normalize(vec2(0.55, -0.85)); lens[1] = 11.0; amps[1] = 0.05;
-  dirs[2] = normalize(vec2(0.95, -0.2)); lens[2] = 6.3; amps[2] = 0.028;
-  dirs[3] = normalize(vec2(0.3, -0.95)); lens[3] = 3.7; amps[3] = 0.015;
-  for (int k = 0; k < NW; k++) {
-    float kk = 6.2831853 / lens[k];
-    float ph = dot(dirs[k], p) * kk - t * sqrt(9.81 * kk);
-    s += dirs[k] * (amps[k] * kk * cos(ph)) * (1.0 - smoothstep(0.04, 0.2, fp / lens[k])) * swellFade;
-  }
-  // choppy detail: drifting noise octaves (fade with distance to avoid shimmer)
-  vec2 q = p * 0.35 + vec2(t * 0.22, -t * 0.17);
-  s += wNoise(q).yz * 0.35 * 0.09 * detail * (1.0 - smoothstep(0.06, 0.3, fp * 0.35));
-  q = mat2(0.8, -0.6, 0.6, 0.8) * p * 0.9 + vec2(-t * 0.35, t * 0.28);
-  s += wNoise(q).yz * 0.9 * 0.035 * detail * (1.0 - smoothstep(0.06, 0.3, fp * 0.9));
-  q = mat2(0.6, 0.8, -0.8, 0.6) * p * 2.3 + vec2(t * 0.6, t * 0.4);
-  s += wNoise(q).yz * 2.3 * 0.012 * detail * (1.0 - smoothstep(0.06, 0.3, fp * 2.3));
-  return s;
-}
-`)
-        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  vec2 wUv = (vWaterWorld.xz - uMaskXf.xy) * uMaskXf.zw;
-  float wSd = texture(uMask, wUv).r * uMaskDec.x - uMaskDec.y;   // signed distance to shore (m)
-  float wEdge = uEdge;
-  if (any(lessThan(vWaterWorld.xz, uCoreBox.xy)) || any(greaterThan(vWaterWorld.xz, uCoreBox.zw))) {
-    // beyond the core: the horizon ring's lake (10 m), beyond the ring open water (far land hides it)
-    vec2 rUv = (vWaterWorld.xz - uRingXf.xy) * uRingXf.zw;
-    bool inRing = all(greaterThanEqual(rUv, vec2(0.0))) && all(lessThanEqual(rUv, vec2(1.0)));
-    wSd = inRing ? texture(uRing, rUv).r * uMaskDec.x - uMaskDec.y : ${OPEN_SD.toFixed(1)};
-    wEdge = uRingEdge;
-  }
-  if (wSd < wEdge) discard;
-  float wDist = length(vWaterWorld - cameraPosition);
-  float wDetail = 1.0 - smoothstep(60.0, 1400.0, wDist);
-  vec2 wFw = fwidth(vWaterWorld.xz);
-  float wFp = max(wFw.x, wFw.y);
-  vec2 wSl = wSlope(vWaterWorld.xz, uTime, wDetail, wFp, wDist);
-  // ripple rings from splashes
-  float wRing = 0.0;
-  for (int k = 0; k < ${MAX_RIPPLES}; k++) {
-    vec4 r = uRipples[k];
-    float age = uTime - r.z;
-    if (age < 0.0 || age > ${RIPPLE_LIFE.toFixed(1)}) continue;
-    vec2 dv = vWaterWorld.xz - r.xy;
-    float d = length(dv) + 1e-3;
-    float life = 1.0 - age / ${RIPPLE_LIFE.toFixed(1)};
-    for (int m = 0; m < 3; m++) {
-      float rad = 0.8 + 5.5 * sqrt(age) * (1.0 - 0.22 * float(m));
-      float w = 0.22 + 0.18 * age;
-      float x = (d - rad) / w;
-      float env = exp(-x * x) * life * life * r.w * (1.0 - 0.3 * float(m));
-      wSl += (dv / d) * env * 0.9 * cos(x * 2.4);
-      wRing += env * (m == 0 ? 0.55 : 0.2);
-    }
-    wRing += smoothstep(1.5 + age * 2.5, 0.0, d) * smoothstep(1.8, 0.0, age) * r.w * 0.8; // white water at the impact
-  }
-  vec3 wN = normalize(vec3(-wSl.x, 1.0, -wSl.y));
-  float wShore = smoothstep(0.0, 45.0, wSd);
-  float wUrban = texture(uUrban, (vWaterWorld.xz - uUrbanXf.xy) * uUrbanXf.zw).r;
-  wShore = max(wShore, wUrban);
-`)
-        .replace('#include <color_fragment>', `#include <color_fragment>
-  {
-    diffuseColor.rgb = mix(uShallow, uDeep, wShore);
-    float foamN = wNoise(vWaterWorld.xz * 0.6 + vec2(uTime * 0.15, uTime * 0.1)).x;
-    float foamBand = 1.0 - smoothstep(-0.5, mix(2.2 + 1.2 * foamN, 0.9 + 0.7 * foamN, wUrban), wSd); // thin line at quay walls
-    float foam = clamp(foamBand * (0.35 + 0.65 * foamN) + wRing * 0.8, 0.0, 1.0);
-    diffuseColor.rgb = mix(diffuseColor.rgb, uFoam, foam * 0.85);
-    // shallow shelf is see-through (the lake bed / aerial photo lies 2.5 m below), deep water opaque
-    diffuseColor.a = mix(0.72, 1.0, smoothstep(0.0, 18.0, wSd));
-    diffuseColor.a = mix(diffuseColor.a, 0.97, wUrban); // quay walls: deep, dark water, no pavers showing
-    diffuseColor.a = max(diffuseColor.a, foam);
-    diffuseColor.a *= smoothstep(wEdge, wEdge + 0.8, wSd);
-  }
-`)
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  roughnessFactor = mix(0.05, 0.22, smoothstep(150.0, 5000.0, wDist));
-`)
+        .replace('#include <common>', `#include <common>\n${defs}${WATER_PARS.replace('WATER_SKY_GLSL', skyGlsl ?? '')}`)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${WATER_MAIN}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${WATER_COLOR}`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${WATER_ROUGHNESS}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
-`)
-        .replace('#include <opaque_fragment>', `
-  {
-    vec3 V = normalize(cameraPosition - vWaterWorld);
-    float nv = clamp(dot(wN, V), 0.0, 1.0);
-    // Fresnel, clamped so the body tint keeps >= 40 % at grazing angles (no milky far lake)
-    float fres = min(0.02 + 0.98 * pow(1.0 - nv, 5.0), 0.45);
-    vec3 R = reflect(-V, wN);
-    R.y = abs(R.y);
-    // wave facets tilt towards the sky above the horizon: reflect a bluer sky than the haze line
-    vec3 sky = mix(uSkyHorizon, uSkyZenith, 0.5 + 0.5 * pow(clamp(R.y, 0.0, 1.0), 0.45));
-    // body: the lit water colour, floored so it never goes black in shade
-    vec3 body = max(totalDiffuse * uBodyGain, uDeep * 0.18);
-    vec3 refl = mix(sky, reflectedLight.indirectSpecular / max(fres, 0.04), uEnvMix);
-    outgoingLight = body * (1.0 - fres) + refl * fres + reflectedLight.directSpecular * 0.6 + totalEmissiveRadiance;
-    // sun glitter path: statistical (Beckmann) highlight on a flat surface with wave-slope variance
-    vec3 H = normalize(uSunDir + V);
-    float hy = max(H.y, 1e-3);
-    float t2 = (1.0 - hy * hy) / (hy * hy);
-    float s2 = mix(0.004, 0.02, smoothstep(50.0, 2500.0, wDist));   // wider path further away
-    float D = exp(-t2 / s2) / (3.14159 * s2 * hy * hy * hy * hy);
-    float glit = D * 0.25 / max(V.y * 4.0, 0.25) * max(uSunDir.y, 0.0);
-    float tw = wNoise(vWaterWorld.xz * mix(3.1, 0.05, smoothstep(30.0, 1500.0, wDist)) + uTime * vec2(1.3, -0.9)).x;
-    glit *= mix(1.0, 0.35 + 1.3 * smoothstep(0.45, 0.95, tw), 0.8);
-    // near the camera the real wave normals give crisp sparkles
-    float rs = max(dot(R, uSunDir), 0.0);
-    float sp = pow(rs, 900.0) * smoothstep(0.55, 0.9, tw) * 18.0;
-    outgoingLight += uSunColor * (min(glit, 6.0) * (1.0 - wDetail * 0.7) + sp * wDetail * max(uSunDir.y, 0.0));
-    diffuseColor.a = max(diffuseColor.a, clamp(fres * 1.2, 0.0, 1.0));
-  }
-#include <opaque_fragment>`);
+  normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
+        .replace('#include <opaque_fragment>', `${WATER_LIGHT}\n#include <opaque_fragment>`);
     };
-    material.customProgramCacheKey = () => 'water-v1';
+    material.customProgramCacheKey = () => `water-v6${skyGlsl ? '-lut' : ''}${qs.get('waterdebug') ?? ''}`;
 
     const geom = new THREE.PlaneGeometry(SIZE, SIZE, 48, 48).rotateX(-Math.PI / 2);
     const water = new THREE.Mesh(geom, material);
@@ -255,7 +157,8 @@ vec2 wSlope(vec2 p, float t, float detail, float fp, float dist) {
       try {
         quays = createQuayWalls(THREE, await ctx.assets.loadBinary(`water/${mask.meta.quays.file}`), { lake, heightfield: ctx.heightfield });
         quays.mesh.receiveShadow = !!ctx.quality?.shadows;
-        root.add(quays.mesh);
+        quays.mesh.name = 'water:quays';
+        scene.add(quays.mesh); // own scene child: the reflection pass keeps it
       } catch (err) { console.warn('[water] quay walls', err); }
     }
 
@@ -343,8 +246,13 @@ void main() {
     const tmpA = new THREE.Vector3();
     const tmpB = new THREE.Vector3();
     function syncSky() {
-      const env = scene.environment;
-      uniforms.uEnvMix.value = env ? 0.3 : 0.0; // env map reflects the real sky; blend with the gradient
+      const atmo = ctx.atmosphere;
+      if (atmo?.skyViewGlsl && atmo.skyViewTexture) {
+        if (!skyGlsl) { skyGlsl = atmo.skyViewGlsl; material.needsUpdate = true; }
+        uniforms.uSkyLut.value = atmo.skyViewTexture;
+        uniforms.uSkyScale.value.copy(atmo.lightScale);
+        uniforms.uHasSky.value = 1;
+      } else uniforms.uHasSky.value = 0;
       if (scene.fog?.color) uniforms.uSkyHorizon.value.copy(scene.fog.color);
       else if (scene.background?.isColor) uniforms.uSkyHorizon.value.copy(scene.background);
       if (scene.background?.isColor) {
@@ -359,6 +267,7 @@ void main() {
         if (tmpA.lengthSq() > 1e-6) uniforms.uSunDir.value.copy(tmpA.normalize());
         uniforms.uSunColor.value.copy(sun.color).multiplyScalar(sun.intensity);
       }
+      if (atmo?.sunDir) uniforms.uSunDir.value.copy(atmo.sunDir);
     }
     syncSky();
 
@@ -370,7 +279,73 @@ void main() {
     }
     follow();
 
+    // ------------------------------------------------------------------ planar reflection
+    // ?norefl disables it (A/B, weak GPUs); quality 'low' renders it at a third of the resolution.
+    let reflection = null;
+    if (!qs.has('norefl')) {
+      reflection = createReflection(ctx, { lake, scale: ctx.quality?.preset === 'low' ? 0.33 : 0.5 });
+      uniforms.uRefl.value = reflection.texture;
+      // the city stand-in is a post-`ready` download
+      const startProxy = () => reflection.loadProxy().catch((err) => console.warn('[water] reflection proxy', err));
+      if (ctx.state && ctx.state !== 'loading') startProxy();
+      else {
+        const offState = events?.on?.('state', ({ from }) => {
+          if (from === 'loading') { offState?.(); startProxy(); }
+        });
+      }
+    }
+    let frameNo = 0;
+    // after every layer's update (boats bob, flyover camera moved), before the main render
+    const offUpdate = ctx.addUpdate?.(() => {
+      if (!reflection) return;
+      frameNo++;
+      // the flyover may refresh every second frame (budget)
+      if (ctx.state === 'flyover' && (frameNo & 1) && uniforms.uHasRefl.value) return;
+      const ok = reflection.render(ctx.camera);
+      uniforms.uHasRefl.value = ok ? 1 : 0;
+      if (ok) {
+        uniforms.uReflMatrix.value.copy(reflection.matrix);
+        // mirror-image pixels per radian (vertical), for the roughness spread of the reflection taps
+        uniforms.uReflPxPerRad.value = reflection.texture.image.height / (ctx.camera.fov * Math.PI / 180);
+      }
+    });
+
+    /** Sea-state factor 0.1 (sheltered harbour basin) … 1 (open lake), as in the shader. */
+    function roughAt(x, z) {
+      if (!fetchData) return 1;
+      const i = Math.round((x - fetchMeta.x0) / fetchMeta.res), j = Math.round((z - fetchMeta.z0) / fetchMeta.res);
+      if (i < 0 || j < 0 || i >= fetchMeta.cols || j >= fetchMeta.rows) return 1;
+      const f = fetchData[j * fetchMeta.cols + i] * FETCH_UNIT;
+      const u = Math.min(1, Math.max(0, (f - 140) / 480));
+      return 0.1 + 0.9 * u * u * (3 - 2 * u);
+    }
+    /**
+     * Wave elevation (m, absolute) at (x, z): the longer wind waves of the shader (9 m, 3.2 m, 1.5 m trains
+     * travelling downwind at their phase speed), scaled by the local sea state — for boats / props.
+     */
+    const wind = uniforms.uWind.value;
+    function heightAt(x, z, t = time) {
+      const u = x * wind.x + z * wind.y, v = -x * wind.y + z * wind.x;
+      const r = roughAt(x, z);
+      return lake + r * (
+        0.032 * Math.sin(0.698 * (u - 3.75 * t) + 0.18 * v)
+        + 0.011 * Math.sin(1.96 * (0.93 * u + 0.37 * v - 2.24 * t) + 1.3)
+        + 0.006 * Math.sin(4.19 * (0.9 * u - 0.43 * v - 1.53 * t) + 4.1));
+    }
+    /** Surface normal of that swell (for boat pitch/roll). */
+    function normalAt(x, z, out = new THREE.Vector3(), t = time) {
+      const e = 0.5;
+      const dx = (heightAt(x + e, z, t) - heightAt(x - e, z, t)) / (2 * e);
+      const dz = (heightAt(x, z + e, t) - heightAt(x, z - e, t)) / (2 * e);
+      return out.set(-dx, 1, -dz).normalize();
+    }
+
     return {
+      level: lake,
+      heightAt,
+      normalAt,
+      get time() { return time; },
+      get reflection() { return reflection; },
       mask,
       object3D: root,
       isWater: mask.isWater,
@@ -388,10 +363,13 @@ void main() {
         }
       },
       dispose() {
+        offUpdate?.();
+        reflection?.dispose();
         if (typeof off === 'function') off();
         else events?.off?.('player:splash', onSplash);
         scene.remove(root);
-        geom.dispose(); material.dispose(); maskTex.dispose(); ringTex.dispose(); urbanTex.dispose(); quays?.dispose(); pg.dispose(); splashMat.dispose();
+        if (quays) scene.remove(quays.mesh);
+        geom.dispose(); material.dispose(); maskTex.dispose(); fetchTex.dispose(); ringTex.dispose(); urbanTex.dispose(); quays?.dispose(); pg.dispose(); splashMat.dispose();
       },
     };
   },

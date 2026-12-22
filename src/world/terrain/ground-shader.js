@@ -11,8 +11,17 @@
 //   3. slopes, at ALL distances (air included): 25–35° earth/grass, > 35° triplanar molasse rock
 //      with grass tufts, near-vertical retaining-wall courses (dimmed) — all tinted from the photo's
 //      local average so the aerial read stays continuous. Flat ground keeps the photo.
-// Cost: zero extra draw calls / textures; 3 extra map taps + a few value-noise octaves, only for
-// near or steep fragments (dynamic branch). 'low' quality drops the near-field detail and bump.
+// Wave 5 (photoreal): once the CC0 ground sets (public/data/materials/ground-*, loaded after `ready`
+// into three sampler2DArrays: albedo / normal / ORM) arrive, the near field uses real PBR detail:
+//   grass, forest floor, soil, gravel, concrete, asphalt on flat ground (chosen from the photo class,
+//   two strongest layers per pixel), triplanar rock on > 35° slopes. Each tap is anti-tiled (noise-
+//   indexed hashed rotation + offset, two taps blended, textureGrad so mips stay smooth). The photo
+//   stays the colour truth: a layer contributes its albedo RATIO to its own mean (plus a small hue pull
+//   towards the real material), its normal map and its roughness/AO. Detail fades out with the near
+//   field, so the air view is the photo with no tiling. Until the sets load, the procedural detail
+//   below is used (uPbr = 0, no recompile).
+// Cost: zero extra draw calls; 3 extra map taps + noise, ≤ ~14 array taps near the camera only.
+// 'low' quality drops the near-field detail and bump.
 
 export const GROUND_DEFAULTS = {
   nearStart: 70, nearEnd: 120, // m — near-field fade (detail, lift, bump)
@@ -116,6 +125,40 @@ vec3 gEarth(vec2 p, float pw, out float h) {
   return tint * v;
 }
 
+// ---- PBR ground layers (sampler2DArray; layer order = GROUND_LAYERS in ground-shader.js) ----
+uniform highp sampler2DArray uPbrAlb, uPbrNrm, uPbrOrm;
+uniform float uPbr;            // 0 until the sets are loaded
+uniform vec3 uPbrMean[7];      // mean linear albedo per layer
+uniform float uPbrScale[7];    // tiles per metre
+uniform float uPbrHue[7];      // pull towards the material's own colour (0 = photo hue only)
+vec2 gH2(vec2 c) { return vec2(gH(c), gH(c + 17.31)); }
+// Anti-tiled tap: a slow noise field picks a variation index; the two neighbouring indices each give a
+// hashed rotation + offset; both taps blend (iq's technique, with rotation). Normal xy are rotated
+// back into the unrotated tangent frame. Returns albedo (linear), tangent normal, ORM.
+void gTap(float L, vec2 t, vec2 tdx, vec2 tdy, out vec3 alb, out vec3 nt, out vec3 orm) {
+  float k = gN(t * 0.31 + L * 7.13) * 7.0;
+  float i = floor(k), f = fract(k);
+  vec2 hA = gH2(vec2(i, L * 3.0)), hB = gH2(vec2(i + 1.0, L * 3.0));
+  float aA = hA.x * 6.2832, aB = hB.x * 6.2832;
+  mat2 RA = mat2(cos(aA), sin(aA), -sin(aA), cos(aA)), RB = mat2(cos(aB), sin(aB), -sin(aB), cos(aB));
+  vec3 tA = vec3(RA * t + hA * 9.0, L), tB = vec3(RB * t + hB.yx * 9.0, L);
+  vec2 ax = RA * tdx, ay = RA * tdy, bx = RB * tdx, by = RB * tdy;
+  vec3 cA = textureGrad(uPbrAlb, tA, ax, ay).rgb, cB = textureGrad(uPbrAlb, tB, bx, by).rgb;
+  float b = smoothstep(0.15, 0.85, f - 0.15 * dot(cA - cB, vec3(1.0)));
+  alb = mix(cA, cB, b);
+  vec3 nA = textureGrad(uPbrNrm, tA, ax, ay).xyz * 2.0 - 1.0, nB = textureGrad(uPbrNrm, tB, bx, by).xyz * 2.0 - 1.0;
+  nA.xy = transpose(RA) * nA.xy; nB.xy = transpose(RB) * nB.xy;
+  nt = normalize(mix(nA, nB, b));
+  orm = mix(textureGrad(uPbrOrm, tA, ax, ay).rgb, textureGrad(uPbrOrm, tB, bx, by).rgb, b);
+}
+// Plain (single) tap, for triplanar planes on slopes.
+void gTap1(float L, vec2 t, vec2 tdx, vec2 tdy, out vec3 alb, out vec3 nt, out vec3 orm) {
+  vec3 tt = vec3(t + gH2(vec2(L, 5.0)) * 9.0, L);
+  alb = textureGrad(uPbrAlb, tt, tdx, tdy).rgb;
+  nt = textureGrad(uPbrNrm, tt, tdx, tdy).xyz * 2.0 - 1.0;
+  orm = textureGrad(uPbrOrm, tt, tdx, tdy).rgb;
+}
+
 vec3 gPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
   vec3 sx = dFdx(surfPos), sy = dFdy(surfPos);
   vec3 r1 = cross(sy, surfNorm), r2 = cross(surfNorm, sx);
@@ -129,6 +172,8 @@ vec3 gPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
 // Fragment body inserted after <map_fragment>. Declares gBumpH (used after normal_fragment_maps).
 const MAP = /* glsl */ `
 float gBumpH = 0.0;
+vec3 gNW = vec3(0.0, 1.0, 0.0); float gNk = 0.0;   // PBR world normal + its weight
+float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weight
 {
   vec3 c = diffuseColor.rgb; // photo, linear
   float dist = length(vTerrWorld - cameraPosition);
@@ -178,7 +223,73 @@ float gBumpH = 0.0;
     float lq = dot(q, vec3(0.2126, 0.7152, 0.0722));
     float earth = (1.0 - veg) * smoothstep(0.10, 0.22, sat) * smoothstep(0.03, 0.09, q.r - q.b) * smoothstep(0.32, 0.45, lq);
     float pave = max(1.0 - veg - earth, 0.0);
+    // orthophoto artefacts on paved ground (parked cars, people, smears): pixels that stand out from
+    // the local paved colour — dark or saturated blobs — are flattened towards it near the camera
+    {
+      vec3 ref = mix(cb1, cRef, 0.5);
+      float dev = length(sqrt(max(c, 0.0)) - sqrt(max(ref, 0.0)));
+      float blob = smoothstep(0.06, 0.18, dev) * pave * near;
+      c = mix(c, ref * clamp(gLum(c) / max(gLum(ref), 1e-3), 0.85, 1.1), blob * 0.75);
+    }
     vec3 mul = vec3(0.0); float h = 0.0, hk;
+    bool settsBox = P.x > -200.0 && P.x < 250.0 && P.z > -1150.0 && P.z < -780.0;
+    vec3 pbrRatio = vec3(1.0); vec3 pbrN = vec3(0.0, 0.0, 1.0); float pbrK = 0.0;
+    float nearP = 1.0 - smoothstep(45.0, 90.0, dist); // PBR detail range (tighter than near: cost)
+    if (nearP > 0.0 && uPbr > 0.5) {
+      // --- PBR layers: 0 grass, 1 soil, 2 gravel, 3 forest, 4 rock, 5 concrete, 6 asphalt
+      float asphW = 1.0 - smoothstep(0.36, 0.44, lq);
+      float forestF = smoothstep(0.30, 0.22, sqrt(gLum(cb1))) * smoothstep(0.2, 0.6, veg);
+      float gravF = smoothstep(0.46, 0.56, lq);
+      float w[7];
+      w[0] = veg * (1.0 - forestF); w[3] = veg * forestF;
+      w[1] = earth * (1.0 - gravF); w[2] = earth * gravF;
+      w[5] = settsBox ? 0.0 : pave * (1.0 - asphW); w[6] = pave * asphW; w[4] = 0.0;
+      // the two strongest layers
+      int i0 = 0, i1 = 1;
+      for (int k = 1; k < 7; k++) if (w[k] > w[i0]) i0 = k;
+      i1 = i0 == 0 ? 1 : 0;
+      for (int k = 0; k < 7; k++) if (k != i0 && w[k] > w[i1]) i1 = k;
+      float ws = w[i0] + w[i1];
+      if (ws > 0.02) {
+        vec2 tw = vec2(P.x, -P.z), twx = vec2(dpx.x, -dpx.z), twy = vec2(dpy.x, -dpy.z);
+        vec3 acc = vec3(0.0), nacc = vec3(0.0), oacc = vec3(0.0), base = c;
+        for (int j = 0; j < 2; j++) {
+          int L = j == 0 ? i0 : i1;
+          float wj = w[L] / ws;
+          if (j == 1 && wj < 0.15) break;              // weak second layer: not worth 6 taps
+          if (j == 0 && w[i1] / ws < 0.15) wj = 1.0;
+          float sc = uPbrScale[L];
+          vec3 alb, nt, orm;
+          gTap(float(L), tw * sc, twx * sc, twy * sc, alb, nt, orm);
+          vec3 mean = uPbrMean[L];
+          vec3 ratio = clamp(alb / max(mean, vec3(1e-3)), 0.2, 3.5);
+          // natural layers also pull luminance halfway to the material's real albedo (the photo of a
+          // lawn under/near trees is often canopy or shade, far darker than grass albedo 0.12–0.2)
+          float Lb = mix(gLum(base), gLum(mean), 0.6 * uPbrHue[L]);
+          vec3 lc = mix(base * ratio * (Lb / max(gLum(base), 1e-3)), alb * (Lb / max(gLum(mean), 1e-3)), uPbrHue[L]);
+          nt.xy *= L == 0 ? 0.55 : 1.0;          // lawn: soften (no glitter at grazing angles)
+          orm.g = max(orm.g, L == 6 ? 0.55 : 0.7); // natural ground is never glossy
+          acc += wj * lc; nacc += wj * nt; oacc += wj * orm;
+          pbrRatio = j == 0 ? ratio : mix(pbrRatio, ratio, wj);
+        }
+        // macro variation (breaks any remaining repetition, 8–30 m blotches)
+        float macro = 1.0 + (gN(P.xz * 0.035) - 0.5) * 0.14 + (gN(P.xz * 0.21 + 3.0) - 0.5) * 0.08;
+        float k = nearP * min(ws * 1.4, 1.0);
+        c = mix(c, acc * macro, k);
+        pbrN = normalize(nacc); pbrK = k;
+        gRough = oacc.g; gRoughK = k;
+        c *= mix(1.0, oacc.r, 0.35 * k); // baked AO of the material (cavities)
+        // tangent frame on the terrain: T = +x projected, B = N x T (uv v = -z)
+        vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x), B = cross(N, T);
+        gNW = normalize(T * pbrN.x + B * pbrN.y + N * pbrN.z); gNk = k;
+        if (uGroundDebug > 2.5) {
+          vec3 pal[7] = vec3[7](vec3(0.1, 0.5, 0.05), vec3(0.4, 0.2, 0.05), vec3(0.6, 0.55, 0.4), vec3(0.6, 0.15, 0.6),
+                                vec3(0.5, 0.0, 0.0), vec3(0.6, 0.6, 0.65), vec3(0.03, 0.03, 0.1));
+          c = pal[i0];
+        }
+      }
+    }
+    bool pbrOn = uPbr > 0.5;
     if (near > 0.0) {
       vec2 p = P.xz;
       if (veg > 0.01) {
@@ -188,17 +299,27 @@ float gBumpH = 0.0;
         c = mix(c, lawn * (clamp(Lv, 0.07, 0.2) / gLum(lawn)), veg * near * 0.55);
         mul += veg * gGrass(p, pw, hk); h += veg * hk;
       }
-      if (earth > 0.01) { mul += earth * gEarth(p, pw, hk); h += earth * hk; }
-      if (pave > 0.01) {
+      if (earth > 0.01 && !pbrOn) { mul += earth * gEarth(p, pw, hk); h += earth * hk; }
+      if (pave > 0.01 && (!pbrOn || settsBox)) {
         float asph = 1.0 - smoothstep(0.36, 0.44, lq);
         // old town (Cité, Palud, Riponne): granite setts; elsewhere flagstones
         bool setts = P.x > -200.0 && P.x < 250.0 && P.z > -1150.0 && P.z < -780.0;
         vec3 pm = vec3(0.0);
-        if (asph > 0.01) { pm += asph * gAsphalt(p, pw, hk); h += pave * asph * hk; }
+        if (asph > 0.01 && !pbrOn) { pm += asph * gAsphalt(p, pw, hk); h += pave * asph * hk; }
         if (asph < 0.99) { pm += (1.0 - asph) * gPaving(p, pw, setts, hk); h += pave * (1.0 - asph) * hk; }
         mul += pave * pm;
       }
-      c *= mix(vec3(1.0), mul, near);
+      // procedural detail: full before the PBR sets load; afterwards only the old-town setts
+      // (grass keeps half of its procedural blades on top of the scan: crisper at grazing angles)
+      float procK = 1.0;
+      if (pbrOn) {
+        // only grass blades (half) and old-town setts remain; fill the skipped classes with 1.0
+        float used = veg + (settsBox ? pave * smoothstep(0.36, 0.44, lq) : 0.0); // light setts only
+        mul += vec3(max(1.0 - used, 0.0));
+        procK = 0.5 + 0.5 * (settsBox ? pave : 0.0);
+      }
+      c *= mix(vec3(1.0), mul, near * procK);
+      h *= procK;
     }
     // 4. slopes, at every distance (the photo is stretched there):
     //    25–35°: earth / grass, tinted from the photo's local average;
@@ -226,7 +347,8 @@ float gBumpH = 0.0;
       grassC = mix(grassC, vec3(gLum(grassC)), 0.3);
       grassC = mix(grassC, mix(cb2, tintRef, 0.5) * (gLum(grassC) / max(gLum(mix(cb2, tintRef, 0.5)), 1e-3)), 0.35 * vegB);
       vec3 slopeC = mix(earthC, grassC, grassM);
-      float sh = (mid * 0.06 + fine * 0.03 + grit * 0.01);
+      slopeC *= mix(vec3(1.0), pbrRatio, pbrK);
+      float sh = (mid * 0.06 + fine * 0.03 + grit * 0.01) * (1.0 - pbrK * 0.7);
       // --- molasse rock (> 35°): grey-green sandstone with horizontal bedding ---
       if (rockW > 0.0) {
         float yb = P.y + big * 3.0 + mid * 0.6; // wavy bedding planes
@@ -239,6 +361,30 @@ float gBumpH = 0.0;
         float tuft = smoothstep(0.62, 0.72, 0.5 + mid * 0.6 + fine * 0.4 + (vegB - 0.5) * 0.5) * (1.0 - wall);
         rockC = mix(rockC, grassC, tuft);
         float rh = bed * 0.06 + fine * 0.03 + grit * 0.012 - bedLine * 0.03;
+        if (uPbr > 0.5 && nearP > 0.0) {
+          // triplanar CC0 rock (Golus whiteout blend), detail ratio on the molasse colour
+          float sc = uPbrScale[4];
+          vec3 sg = sign(N); sg = mix(vec3(1.0), sg, abs(sg)); // no zero signs
+          vec3 aX, nX, oX, aY, nY, oY, aZ, nZ, oZ;
+          aX = aY = aZ = uPbrMean[4]; nX = nY = nZ = vec3(0, 0, 1); oX = oY = oZ = vec3(1.0, 0.9, 0.0);
+          vec2 uX = vec2(P.z * sg.x, P.y), uY = vec2(P.x * sg.y, P.z), uZ = vec2(-P.x * sg.z, P.y);
+          if (w3.x > 0.12) gTap1(4.0, uX * sc, vec2(dpx.z * sg.x, dpx.y) * sc, vec2(dpy.z * sg.x, dpy.y) * sc, aX, nX, oX);
+          if (w3.y > 0.12) gTap1(4.0, uY * sc, vec2(dpx.x * sg.y, dpx.z) * sc, vec2(dpy.x * sg.y, dpy.z) * sc, aY, nY, oY);
+          if (w3.z > 0.12) gTap1(4.0, uZ * sc, vec2(-dpx.x * sg.z, dpx.y) * sc, vec2(-dpy.x * sg.z, dpy.y) * sc, aZ, nZ, oZ);
+          vec3 w3t = w3 * step(vec3(0.12), w3); w3t /= max(w3t.x + w3t.y + w3t.z, 1e-4);
+          vec3 ra = aX * w3t.x + aY * w3t.y + aZ * w3t.z;
+          vec3 rr = clamp(ra / max(uPbrMean[4], vec3(1e-3)), 0.25, 3.0);
+          rockC = mix(rockC, molasse * (0.92 + (bed - 0.5) * 0.3 - bedLine * 0.2) * mix(vec3(gLum(rr)), rr, 0.35), nearP);
+          vec3 tnX = vec3(nX.xy + N.zy, abs(nX.z) * N.x);
+          vec3 tnY = vec3(nY.xy + N.xz, abs(nY.z) * N.y);
+          vec3 tnZ = vec3(nZ.xy + N.xy, abs(nZ.z) * N.z);
+          vec3 rn = normalize(tnX.zyx * w3t.x + tnY.xzy * w3t.y + tnZ.xyz * w3t.z);
+          vec3 ro = oX * w3t.x + oY * w3t.y + oZ * w3t.z;
+          float kr = nearP * rockW * steep;
+          gNW = normalize(mix(gNW, rn, kr / max(gNk + kr, 1e-3))); gNk = max(gNk, kr);
+          gRough = mix(gRough, ro.g, kr); gRoughK = max(gRoughK, kr);
+          rh *= 1.0 - nearP * 0.7; // the normal map carries the near detail now
+        }
         // near-vertical: retaining-wall courses (the city's walls), imagery dimmed
         if (wall > 0.0) {
           vec3 wc = vec3(0.0);
@@ -259,7 +405,8 @@ float gBumpH = 0.0;
       h = mix(h, sh, steep);
       if (uGroundDebug > 0.5) c = mix(mix(vec3(0.3, 0.3, 0.0), vec3(0.3, 0.12, 0.0), rockW), vec3(0.5, 0.0, 0.0), wall);
     }
-    if (uGroundDebug > 1.5) c = vec3(near, 0.0, 1.0 - near);
+    if (uGroundDebug > 2.5) {}
+    else if (uGroundDebug > 1.5) c = vec3(near, 0.0, 1.0 - near);
     else if (uGroundDebug > 0.5) {
       vec3 dc = veg * vec3(0.05, 0.35, 0.02) + earth * vec3(0.35, 0.2, 0.06)
         + pave * mix(vec3(0.02, 0.02, 0.06), vec3(0.3, 0.3, 0.35), smoothstep(0.36, 0.44, lq));
@@ -282,6 +429,7 @@ float gBumpH = 0.0;
 
 const NORMAL = /* glsl */ `
 #ifdef TERR_NEAR
+if (gNk > 0.0) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * gNW) * faceDirection, gNk));
 {
   vec2 dH = vec2(dFdx(gBumpH), dFdy(gBumpH));
   float dl = length(dH);
@@ -308,9 +456,10 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${MAP}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v3-near' : 'terrain-ground-v3-far');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v4-near' : 'terrain-ground-v4-far');
   return material;
 }
 
@@ -325,5 +474,80 @@ export function groundUniforms(THREE, opts = {}) {
     uGround: { value: new THREE.Vector4(o.nearStart, o.nearEnd, o.lift, o.soften) },
     uBump: { value: o.bump },
     uGroundDebug: { value: 0 },
+    uPbr: { value: 0 },
+    uPbrAlb: { value: null },
+    uPbrNrm: { value: null },
+    uPbrOrm: { value: null },
+    uPbrMean: { value: GROUND_LAYERS.map(() => new THREE.Vector3(0.2, 0.2, 0.2)) },
+    uPbrScale: { value: GROUND_LAYERS.map((l) => 1 / l.sizeM) },
+    uPbrHue: { value: GROUND_LAYERS.map((l) => l.hue) },
   };
+}
+
+/**
+ * Ground PBR layers (array layer index = position). `set` = public/data/materials/<set>/; sizeM and the
+ * mean albedo are read from its source.json when present. `hue` = pull towards the material's colour.
+ */
+export const GROUND_LAYERS = [
+  { set: 'ground-grass', sizeM: 2.0, hue: 0.35 },
+  { set: 'ground-soil', sizeM: 2.0, hue: 0.25 },
+  { set: 'ground-gravel', sizeM: 2.0, hue: 0.3 },
+  { set: 'ground-forest', sizeM: 3.0, hue: 0.55 },
+  { set: 'ground-rock', sizeM: 2.7, hue: 0.0 },
+  { set: 'ground-concrete', sizeM: 2.4, hue: 0.15 },
+  { set: 'ground-asphalt', sizeM: 3.0, hue: 0.2 },
+];
+
+/**
+ * Load the ground sets (after `ready`) into three DataArrayTextures and switch the shader to PBR.
+ * Images are copied to arrays one per frame to keep the main thread smooth. Resolves to a summary,
+ * or null when any set is missing (the procedural detail stays).
+ */
+export async function loadGroundPbr(ctx, uniforms, loadPbrImages) {
+  const { THREE, renderer } = ctx;
+  const imgs = await Promise.all(GROUND_LAYERS.map((l) => loadPbrImages(l.set)));
+  if (imgs.some((i) => !i || !i.albedo || !i.normal || !i.orm)) {
+    console.warn('[terrain] ground PBR sets incomplete — keeping procedural detail');
+    return null;
+  }
+  const aniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+  const frame = () => new Promise((r) => (typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
+  async function toArray(key, srgb) {
+    const w = imgs[0][key].width, h = imgs[0][key].height, n = imgs.length;
+    const data = new Uint8Array(w * h * 4 * n);
+    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const g = cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' });
+    for (let k = 0; k < n; k++) {
+      g.clearRect(0, 0, w, h);
+      g.drawImage(imgs[k][key], 0, 0, w, h);
+      // getImageData row 0 = top of the (already flipped) bitmap = texture row v=0, like pbr.js
+      data.set(g.getImageData(0, 0, w, h).data, w * h * 4 * k);
+      await frame();
+    }
+    const t = new THREE.DataArrayTexture(data, w, h, n);
+    t.format = THREE.RGBAFormat;
+    t.type = THREE.UnsignedByteType;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = aniso;
+    t.needsUpdate = true;
+    return t;
+  }
+  const alb = await toArray('albedo', true);
+  const nrm = await toArray('normal', false);
+  const orm = await toArray('orm', false);
+  imgs.forEach((im, k) => {
+    const s = im.source || {};
+    const m = s.meanAlbedoLinear;
+    if (m) uniforms.uPbrMean.value[k].set(m[0], m[1], m[2]);
+    if (s.sizeM) uniforms.uPbrScale.value[k] = 1 / s.sizeM;
+  });
+  uniforms.uPbrAlb.value = alb;
+  uniforms.uPbrNrm.value = nrm;
+  uniforms.uPbrOrm.value = orm;
+  uniforms.uPbr.value = 1;
+  return { layers: GROUND_LAYERS.map((l) => l.set), albedo: [alb.image.width, alb.image.depth], normal: [nrm.image.width, nrm.image.depth], textures: [alb, nrm, orm] };
 }

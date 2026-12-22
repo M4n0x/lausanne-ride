@@ -1,0 +1,8 @@
+[{"name":"00-wait","eval":"new Promise(r=>{const f=()=>window.__game.ctx.layers.traffic.state.ready?r():setTimeout(f,200);f();})","wait":300},
+ {"name":"ouchy","teleport":[-372,300,0.38],"wait":4000},
+ {"name":"grand-pont","teleport":[-200,-698,2.55],"wait":4000},
+ {"name":"place-gare","teleport":[-341,-341,1.80],"wait":4000},
+ {"name":"avenue-gare","teleport":[29,-307,1.465],"wait":4000},
+ {"name":"aerial","cam":[-150,560,40,-260,430,-260],"wait":3000},
+ {"name":"stats","eval":"window.__trafficStats = JSON.stringify(window.__game.ctx.layers.traffic.state)","wait":200}
+]

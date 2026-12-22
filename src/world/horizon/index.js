@@ -162,7 +162,7 @@ export default {
       uHazeDist: { value: 30000 },     // aerial perspective e-folding distance (m)
       uHazeHeight: { value: 3000 },    // haze thins with altitude (scale height, m), half-weighted
       uHazeMax: { value: 0.86 },
-      uSnowLine: { value: 1700 },
+      uSnowLine: { value: 2300 }, // early summer (§9): patches on the Chablais tops, snowfields on the Dents du Midi
       uSunDir: { value: new THREE.Vector3(-0.66, 0.5, 0.47).normalize() }, // toward the sun; follows ctx.sun
       uSunCol: { value: new THREE.Color(1.0, 0.82, 0.61) },
       uRingKx: { value: R.tex.kx }, uRingKz: { value: R.tex.kz }, uRingKp: { value: R.tex.kp }, uRingSize: { value: R.tex.size },
@@ -198,12 +198,12 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
   float nz = hzNoise(p.xz * 0.0011) * 0.6 + hzNoise(p.xz * 0.0047) * 0.4;
   float rock = smoothstep(1500.0, 2100.0, alt + nz * 250.0) * smoothstep(0.25, 0.55, slope);
   c = mix(c, vec3(0.42, 0.40, 0.38) * (0.8 + 0.4 * nz), rock * 0.55);
-  // snow above ~1700 m on slopes under ~40° (1 - cos 40° = 0.234); steeper faces stay rock
-  float snow = smoothstep(uSnowLine - 100.0, uSnowLine + 200.0, alt + (nz - 0.5) * 300.0);
+  // snow from ~2300 m (early summer) on slopes under ~40° (1 - cos 40° = 0.234); steeper faces stay rock
+  float snow = smoothstep(uSnowLine - 150.0, uSnowLine + 300.0, alt + (nz - 0.5) * 500.0);
   snow *= 1.0 - smoothstep(0.19, 0.27, slope);
-  snow = max(snow, smoothstep(2600.0, 2900.0, alt) * (1.0 - smoothstep(0.3, 0.45, slope))); // high peaks hold more
+  snow = max(snow, smoothstep(2850.0, 3100.0, alt) * (1.0 - smoothstep(0.3, 0.45, slope))); // high peaks hold more
   hzSnowF = snow;
-  return mix(c, vec3(0.92, 0.94, 0.97), snow);
+  return mix(c, vec3(0.80, 0.82, 0.86), snow); // fresh snow albedo ≈ 0.8
 }`;
 
     function patch(material, kind) {
@@ -232,40 +232,10 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', `#include <common>\n${COMMON_FRAG}`)
           .replace('#include <map_fragment>', `{${sample}\n}`);
-        if (kind === 'far') {
-          // own aerial perspective: matches the scene fog near the ring, much lighter far away
-          // (so the Alps across the lake still read), thinner with altitude.
-          shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `
-{
-  vec3 hzN = normalize(vHzNormal);
-  vec3 hzV = normalize(cameraPosition - vHzWorld);
-  float d = length(vHzWorld - cameraPosition);
-  float alt = vHzWorld.y + uEarthK * dot(vHzWorld.xz, vHzWorld.xz);
-  float ndl = dot(hzN, uSunDir);
-  // sunlit snow glows a little; ridges turned to the sun get a warm rim
-  gl_FragColor.rgb += hzSnowF * max(ndl, 0.0) * uSunCol * 0.35;
-  float rim = pow(1.0 - clamp(dot(hzN, hzV), 0.0, 1.0), 4.0) * smoothstep(0.05, 0.5, ndl) * smoothstep(700.0, 1400.0, alt);
-  gl_FragColor.rgb += rim * uSunCol * vec3(1.0, 0.72, 0.45) * 0.45;
-  // aerial perspective: distance-graded, bluish in the middle distance, sky-fog colour at the skyline,
-  // so successive ridges separate into lighter, bluer silhouettes
-  float h = max(0.0, 0.5 * (vHzWorld.y + cameraPosition.y) - 372.0);
-  float haze = (1.0 - exp(-pow(d / uHazeDist, 1.6))) * mix(1.0, exp(-h / uHazeHeight), 0.4); // steeper with distance: clear front ridges, pale back ones
-  #ifdef USE_FOG
-    #ifdef FOG_EXP2
-      float sf = 1.0 - exp(-fogDensity * fogDensity * d * d);
-    #else
-      float sf = smoothstep(fogNear, fogFar, d);
-    #endif
-    haze = mix(max(haze, sf), haze, smoothstep(5000.0, 11000.0, d));
-  #endif
-  float l = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, l * vec3(0.80, 0.94, 1.2), 0.55 * smoothstep(6000.0, 30000.0, d) * (1.0 - hzSnowF * 0.6));
-  vec3 hazeCol = mix(uHazeColor * vec3(0.74, 0.87, 1.10), uHazeColor, smoothstep(22000.0, 60000.0, d));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeCol, min(haze, uHazeMax));
-}`);
-        }
+        // Aerial perspective comes from the standard fog chunks (the sky layer's physically based haze,
+        // ctx.atmosphere), exactly like every other material — no horizon-specific haze any more.
       };
-      material.customProgramCacheKey = () => `horizon-${kind}-v2`;
+      material.customProgramCacheKey = () => `horizon-${kind}-v3`;
     }
 
     // ------------------------------------------------------------------ ring mesh (awaited) + placeholder colour

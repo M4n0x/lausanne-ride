@@ -1,0 +1,5 @@
+[
+ {"name": "fly-00", "eval": "__game.ctx.flyover?.seek?.(0)", "wait": 1500},
+ {"name": "fly-24", "eval": "__game.ctx.flyover?.seek?.(24)", "wait": 1500},
+ {"name": "fly-32", "eval": "__game.ctx.flyover?.seek?.(32)", "wait": 1500}
+]

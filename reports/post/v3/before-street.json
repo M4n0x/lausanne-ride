@@ -1,0 +1,115 @@
+{
+ "ready": true,
+ "loadMs": 2309,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 21,
+  "layers": {
+   "boats": 0,
+   "traffic": 0,
+   "grass": 0,
+   "sky": 72,
+   "docks": 110,
+   "landmarks": 113,
+   "horizon": 145,
+   "audio": 286,
+   "heroes": 303,
+   "trees": 342,
+   "props": 508,
+   "buildings": 699,
+   "water": 750,
+   "terrain": 900,
+   "clouds": 1129,
+   "roads": 1240
+  },
+  "colliders": {
+   "trees": 90,
+   "roads": 98,
+   "docks": 110,
+   "traffic": 117,
+   "heroes": 120,
+   "props": 192,
+   "buildings": 284
+  },
+  "ready": 1737,
+  "warmup": 359
+ },
+ "errors": [],
+ "frames": 950,
+ "loaded": {
+  "requests": 124,
+  "bytes": 27358114,
+  "failed": 0
+ },
+ "render": {
+  "calls": 107,
+  "triangles": 1342925,
+  "geometries": 277,
+  "textures": 189
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/post/v3/before/palud.png",
+   "calls": 78,
+   "triangles": 2772565,
+   "state": "ride",
+   "player": {
+    "x": -56,
+    "y": 490.1,
+    "z": -838,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/post/v3/before/flon.png",
+   "calls": 110,
+   "triangles": 3109190,
+   "state": "ride",
+   "player": {
+    "x": -507,
+    "y": 479.4,
+    "z": -806,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/post/v3/before/escaliers.png",
+   "calls": 82,
+   "triangles": 2920241,
+   "state": "ride",
+   "player": {
+    "x": -7.4,
+    "y": 496.5,
+    "z": -878.1,
+    "speed": 2.11
+   }
+  },
+  {
+   "file": "reports/post/v3/before/ouchy.png",
+   "calls": 75,
+   "triangles": 1350321,
+   "state": "ride",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/post/v3/before/aerial.png",
+   "calls": 107,
+   "triangles": 1342925,
+   "state": "debug",
+   "player": {
+    "x": -402.9,
+    "y": 373.6,
+    "z": 808,
+    "speed": 0
+   }
+  }
+ ]
+}

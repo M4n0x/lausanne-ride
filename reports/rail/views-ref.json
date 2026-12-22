@@ -1,0 +1,3 @@
+[{"name":"ref-platform","cam":[-470,449.8,-277,-374.4,449.2,-247.8],"eval":"(()=>{const c=window.__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();})()","wait":6000},
+ {"name":"ref-west","cam":[-560,449.5,-329,-460,449,-311],"eval":"(()=>{const c=window.__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();})()","wait":1500},
+ {"name":"ref-east","cam":[-225,449.9,-246,-134,449,-204],"eval":"(()=>{const c=window.__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();})()","wait":1500}]

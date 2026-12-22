@@ -1,0 +1,809 @@
+// Moving traffic simulation. Node-safe (no three.js, no DOM) so the tests can drive it.
+//
+// Network → directed lanes (right-hand traffic, offset from the way centreline, trimmed back from junctions)
+// joined by Bézier connectors across junctions. Cars follow the Intelligent Driver Model (safe time gap,
+// comfortable braking) against: the car ahead on their path (across connectors), a stop line at busy
+// junctions (one incoming lane at a time; minor roads also wait for main-road cars about to arrive),
+// curve speed limits ahead, and the player's bike when it is in front of them. Cars spawn and despawn in a
+// ring around the camera. tl buses run their real lines (lines.json: OSM route relations) on a timetable
+// (one departure per headway per direction, a virtual position along the line at ~15 km/h incl. stops);
+// a bus is materialised when its virtual position enters the ring, stops at every stop (decelerate, doors,
+// 15–30 s dwell), and returns to its timetable slot once it has left the ring again.
+import { TYPES, BUS, LINK_FLAGS, TYPE_WEIGHTS, COLOUR_WEIGHTS, BUS_SECTIONS, BELLOWS, isBus } from './format.js';
+
+const RANK = { primary: 5, primary_link: 4, secondary: 4, secondary_link: 3, tertiary: 3, tertiary_link: 2, residential: 1, unclassified: 1, busway: 3 };
+const SPAWN_W = { primary: 5, primary_link: 2, secondary: 4, secondary_link: 2, tertiary: 2.2, tertiary_link: 1.5, residential: 0.35, unclassified: 0.3, busway: 0 };
+const A_MAX = 1.4, B_COMF = 2.2, S0 = 2.2, T_GAP = 1.25, B_MAX = 7.5, A_LAT = 1.9;
+
+function rngOf(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+const pickW = (rand, w) => { let r = rand() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return i; } return w.length - 1; };
+
+// ------------------------------------------------------------------ path elements (lanes and connectors)
+function makeEl(xs, zs, ys, extra) {
+  const n = xs.length;
+  const pts = new Float64Array(2 * n), cum = new Float64Array(n);
+  for (let i = 0; i < n; i++) { pts[2 * i] = xs[i]; pts[2 * i + 1] = zs[i]; if (i) cum[i] = cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]); }
+  return { pts, cum, len: cum[n - 1], ys: ys ? Float64Array.from(ys) : null, vmax: new Float64Array(n), cars: [], ...extra };
+}
+
+/** position on an element at arc length s (clamped) → writes out.x, out.z, out.y (NaN = on the ground), out.dx, out.dz */
+export function elPoint(el, s, out) {
+  const { pts, cum } = el;
+  const n = cum.length;
+  if (s <= 0) s = 0; else if (s >= el.len) s = el.len;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; }
+  const L = cum[hi] - cum[lo] || 1e-9, t = (s - cum[lo]) / L;
+  const x0 = pts[2 * lo], z0 = pts[2 * lo + 1], x1 = pts[2 * hi], z1 = pts[2 * hi + 1];
+  out.x = x0 + (x1 - x0) * t; out.z = z0 + (z1 - z0) * t;
+  out.dx = (x1 - x0) / L; out.dz = (z1 - z0) / L;
+  out.y = el.ys ? el.ys[lo] + (el.ys[hi] - el.ys[lo]) * t : NaN;
+  out.seg = lo;
+  return out;
+}
+
+function offsetPolyline(pts, off) {
+  const n = pts.length / 2, xs = new Array(n), zs = new Array(n);
+  for (let i = 0; i < n; i++) {
+    let rx = 0, rz = 0;
+    for (const [a, b] of [[i - 1, i], [i, i + 1]]) {
+      if (a < 0 || b >= n) continue;
+      const dx = pts[2 * b] - pts[2 * a], dz = pts[2 * b + 1] - pts[2 * a + 1], l = Math.hypot(dx, dz) || 1;
+      rx += -dz / l; rz += dx / l; // right of travel (x east, z south)
+    }
+    const l = Math.hypot(rx, rz) || 1;
+    rx /= l; rz /= l;
+    // miter: divide by cos of half the turn (clamped)
+    let m = 1;
+    if (i > 0 && i < n - 1) {
+      const ax = pts[2 * i] - pts[2 * i - 2], az = pts[2 * i + 1] - pts[2 * i - 1], la = Math.hypot(ax, az) || 1;
+      const c = Math.max(0.5, (-az / la) * rx + (ax / la) * rz);
+      m = 1 / c;
+    }
+    xs[i] = pts[2 * i] + rx * off * m; zs[i] = pts[2 * i + 1] + rz * off * m;
+  }
+  return [xs, zs];
+}
+
+function trimPolyline(xs, zs, ys, t0, t1) {
+  // keep arc length [t0, total − t1]
+  const n = xs.length, cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]));
+  const L = cum[n - 1], a = t0, b = L - t1;
+  if (b - a < 1) return [xs, zs, ys];
+  const at = (s) => {
+    let i = 1; while (i < n - 1 && cum[i] < s) i++;
+    const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+    return [xs[i - 1] + (xs[i] - xs[i - 1]) * t, zs[i - 1] + (zs[i] - zs[i - 1]) * t, ys ? ys[i - 1] + (ys[i] - ys[i - 1]) * t : 0];
+  };
+  const X = [], Z = [], Y = [];
+  const p0 = at(a); X.push(p0[0]); Z.push(p0[1]); Y.push(p0[2]);
+  for (let i = 0; i < n; i++) if (cum[i] > a + 0.05 && cum[i] < b - 0.05) { X.push(xs[i]); Z.push(zs[i]); Y.push(ys ? ys[i] : 0); }
+  const p1 = at(b); X.push(p1[0]); Z.push(p1[1]); Y.push(p1[2]);
+  return [X, Z, ys ? Y : null];
+}
+
+/** curve speed limit per vertex from the turn angle and neighbouring segment lengths */
+function curveLimits(el, vLink) {
+  const { pts, cum, vmax } = el;
+  const n = cum.length;
+  for (let i = 0; i < n; i++) {
+    let v = vLink;
+    if (i > 0 && i < n - 1) {
+      const ax = pts[2 * i] - pts[2 * i - 2], az = pts[2 * i + 1] - pts[2 * i - 1];
+      const bx = pts[2 * i + 2] - pts[2 * i], bz = pts[2 * i + 3] - pts[2 * i + 1];
+      const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1;
+      const ang = Math.acos(Math.max(-1, Math.min(1, (ax * bx + az * bz) / (la * lb))));
+      if (ang > 0.02) {
+        const R = Math.min(la, lb, 30) / (2 * Math.sin(ang / 2)) + 1.5;
+        v = Math.min(v, Math.max(3, Math.sqrt(A_LAT * R)));
+      }
+    }
+    vmax[i] = v;
+  }
+}
+
+// ------------------------------------------------------------------ network build
+export function buildLanes(net) {
+  const lanes = [];
+  const J = net.junctions.map((j) => ({ ...j, links: [], inLanes: [], outLanes: [], active: new Map(), prio: null, eta: Infinity, etaNext: Infinity, maxRank: 0, deg: 0 }));
+  net.links.forEach((l, li) => { J[l.a].links.push(li); J[l.b].links.push(li); });
+  for (const j of J) {
+    j.maxRank = 0; j.hw = 0;
+    for (const li of j.links) { j.maxRank = Math.max(j.maxRank, RANK[net.links[li].kind] ?? 1); }
+    j.deg = new Set(j.links).size;
+  }
+  const degree = (ji) => J[ji].deg;
+  const halfW = (ji, except) => { let m = 0; for (const li of J[ji].links) if (li !== except) m = Math.max(m, net.links[li].width / 2); return m; };
+  net.links.forEach((l, li) => {
+    const n = l.pts.length / 2;
+    if (n < 2) return;
+    const total = l.lf + l.lb;
+    if (!total) return;
+    const lw = Math.max(2.5, Math.min(3.4, l.width / total));
+    let len = 0;
+    for (let i = 1; i < n; i++) len += Math.hypot(l.pts[2 * i] - l.pts[2 * i - 2], l.pts[2 * i + 1] - l.pts[2 * i - 1]);
+    for (const dir of [1, -1]) {
+      const nl = dir > 0 ? l.lf : l.lb;
+      if (!nl) continue;
+      const pts = dir > 0 ? l.pts : reversePts(l.pts);
+      const ys = l.ys ? (dir > 0 ? l.ys : [...l.ys].reverse()) : null;
+      const from = dir > 0 ? l.a : l.b, to = dir > 0 ? l.b : l.a;
+      const t0 = degree(from) >= 3 ? Math.min(0.35 * len, halfW(from, li) + 1.2) : 0;
+      const t1 = degree(to) >= 3 ? Math.min(0.35 * len, halfW(to, li) + 1.2) : 0;
+      for (let k = 0; k < nl; k++) {
+        // k = 0: rightmost lane
+        let off;
+        if (l.lb === 0 || l.lf === 0) off = (nl * lw) / 2 - (k + 0.5) * lw;
+        else off = Math.max(0.95, (nl - k - 0.5) * lw);
+        const [xs0, zs0] = offsetPolyline(pts, off);
+        const [xs, zs, yy] = trimPolyline(xs0, zs0, ys, t0, t1);
+        const el = makeEl(xs, zs, yy, {
+          type: 'lane', id: lanes.length, link: li, dir, k, nl, from, to, kind: l.kind, rank: RANK[l.kind] ?? 1,
+          speed: l.speed, bus: !!(l.flags & LINK_FLAGS.bus), t0,
+          busOnly: !!(l.flags & LINK_FLAGS.busOnly) || (dir < 0 && !!(l.flags & LINK_FLAGS.contraBus)),
+          dest: !!(l.flags & LINK_FLAGS.destination), conns: new Map(),
+        });
+        curveLimits(el, l.speed);
+        let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+        for (let i = 0; i < xs.length; i++) { minX = Math.min(minX, xs[i]); maxX = Math.max(maxX, xs[i]); minZ = Math.min(minZ, zs[i]); maxZ = Math.max(maxZ, zs[i]); }
+        el.cx = (minX + maxX) / 2; el.cz = (minZ + maxZ) / 2; el.r = Math.hypot(maxX - minX, maxZ - minZ) / 2;
+        lanes.push(el);
+        J[from].outLanes.push(el.id);
+        J[to].inLanes.push(el.id);
+      }
+    }
+  });
+  // merges: an out lane fed by several in lanes at a 2-way junction (lanes 2 → 1) needs the junction rule too
+  for (const j of J) {
+    const outByLink = new Map();
+    for (const o of j.outLanes) outByLink.set(lanes[o].link, (outByLink.get(lanes[o].link) || 0) + 1);
+    const inByLink = new Map();
+    for (const i of j.inLanes) inByLink.set(lanes[i].link, (inByLink.get(lanes[i].link) || 0) + 1);
+    j.merge = false;
+    for (const [li, n] of inByLink) for (const [lo, m] of outByLink) if (li !== lo && n > m) j.merge = true;
+  }
+  return { lanes, junctions: J };
+}
+function reversePts(p) { const o = []; for (let i = p.length / 2 - 1; i >= 0; i--) o.push(p[2 * i], p[2 * i + 1]); return o; }
+
+let connUid = 0;
+/** Bézier connector across junction j from the end of lane A to the start of lane B (cached on A). */
+export function connector(net, A, B) {
+  let c = A.conns.get(B.id);
+  if (c) return c;
+  const n = A.pts.length / 2;
+  const ax = A.pts[2 * n - 2], az = A.pts[2 * n - 1], bx = B.pts[0], bz = B.pts[1];
+  const p = {};
+  elPoint(A, A.len, p); const tax = p.dx, taz = p.dz;
+  elPoint(B, 0, p); const tbx = p.dx, tbz = p.dz;
+  const d = Math.max(0.5, Math.hypot(bx - ax, bz - az) * 0.42);
+  const steps = Math.max(2, Math.min(8, Math.ceil(Math.hypot(bx - ax, bz - az) / 2.5)));
+  const xs = [], zs = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, u = 1 - t;
+    const c1x = ax + tax * d, c1z = az + taz * d, c2x = bx - tbx * d, c2z = bz - tbz * d;
+    xs.push(u * u * u * ax + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * bx);
+    zs.push(u * u * u * az + 3 * u * u * t * c1z + 3 * u * t * t * c2z + t * t * t * bz);
+  }
+  const yA = A.ys ? A.ys[A.ys.length - 1] : NaN, yB = B.ys ? B.ys[0] : NaN;
+  const ys = Number.isFinite(yA) || Number.isFinite(yB) ? xs.map((_, i) => {
+    const t = i / steps, a = Number.isFinite(yA) ? yA : yB, b = Number.isFinite(yB) ? yB : yA;
+    return a + (b - a) * t;
+  }) : null;
+  c = makeEl(xs, zs, ys, { uid: ++connUid, type: 'conn', from: A.id, to: B.id, junction: A.to, rank: A.rank, speed: Math.min(A.speed, B.speed) });
+  // turn speed from the heading change over the connector length
+  const ang = Math.acos(Math.max(-1, Math.min(1, tax * tbx + taz * tbz)));
+  const R = ang > 0.05 ? c.len / ang : 1e3;
+  c.turn = Math.sign(tax * tbz - taz * tbx) * ang; // > 0: right turn (x east, z south)
+  const v = Math.max(2.5, Math.min(c.speed, Math.sqrt(A_LAT * R)));
+  c.vmax.fill(v);
+  A.conns.set(B.id, c);
+  return c;
+}
+
+// ------------------------------------------------------------------ simulation
+export function createTraffic(net, opts = {}) {
+  const { lanes, junctions } = buildLanes(net);
+  const rand = rngOf(opts.seed ?? 7);
+  const heightAt = opts.heightAt ?? (() => 0);
+  const maxCars = opts.maxCars ?? 150;
+  const maxBuses = opts.maxBuses ?? 5;
+  const V_SCHED = 4.2; // timetable speed along a line incl. stops (m/s ≈ 15 km/h)
+  // ---- tl lines: runs of lanes (rightmost lane of each hop)
+  const laneOf = new Map();
+  for (const el of lanes) if (el.k === 0) laneOf.set(el.link * 2 + (el.dir > 0 ? 1 : 0), el);
+  const runs = [];
+  for (const line of opts.lines || []) {
+    let cur = null;
+    const flush = () => { if (cur && cur.len > 200) runs.push(cur); cur = null; };
+    line.hops.forEach(([li, d], hi) => {
+      const el = laneOf.get(li * 2 + (d > 0 ? 1 : 0));
+      if (!el) { flush(); return; }
+      if (cur && lanes[cur.lanes[cur.lanes.length - 1]].to !== el.from) flush();
+      if (!cur) cur = { line, lanes: [], cum: [], hopIdx: [], len: 0, stops: [], id: runs.length + 1000 * (hi + 1) };
+      cur.hopIdx.push(hi);
+      cur.cum.push(cur.len);
+      cur.lanes.push(el.id);
+      cur.len += el.len + 6; // + connector
+    });
+    flush();
+  }
+  runs.forEach((r, i) => {
+    r.id = i;
+    const byHop = new Map(r.hopIdx.map((h, k) => [h, k]));
+    for (const st of r.line.stops) {
+      const k = byHop.get(st.hop);
+      if (k === undefined) continue;
+      const el = lanes[r.lanes[k]];
+      const s = Math.max(14, Math.min(el.len - 2, st.s - (el.t0 || 0)));
+      if (el.len < 16) continue;
+      r.stops.push({ k, s, name: st.name, at: r.cum[k] + s });
+    }
+    r.stops.sort((a, b) => a.at - b.at);
+    // timetable phase per run: hashed (xorshift's first outputs from small seeds are tiny, which put every
+    // line in phase and bunched the buses at the run starts)
+    let h = Math.imul((i + 1) ^ 0x5bd1e995, 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca77); h ^= h >>> 13;
+    r.offset = ((h >>> 0) / 4294967296) * r.line.headway;
+  });
+  const blockedSlot = new Map(); // `${run}:${k}` -> time until which that timetable slot stays virtual
+  let R = opts.radius ?? 330;
+  let candR = R;
+  const cars = [];
+  let nextId = 1, time = 0, warm = false;
+  const lastView = { x: Infinity, z: Infinity };
+  const tmp = {}, tmp2 = {};
+  let candidates = [], candW = [], candBus = [], candBusW = [], candAt = { x: 1e9, z: 1e9 };
+  const stats = { spawned: 0, despawned: 0, deadEnd: 0, ghosted: 0, playerBrakes: 0 };
+
+  function refreshCandidates(cx, cz) {
+    candidates = []; candW = []; candBus = []; candBusW = [];
+    for (const el of lanes) {
+      if (Math.hypot(el.cx - cx, el.cz - cz) - el.r > R || el.len < 12) continue;
+      if (!el.busOnly) { candidates.push(el); candW.push(el.len * (SPAWN_W[el.kind] ?? 0.3) * (el.dest ? 0.2 : 1)); }
+      if (el.bus && el.len > 30) { candBus.push(el); candBusW.push(el.len * (RANK[el.kind] ?? 1)); }
+    }
+    candAt = { x: cx, z: cz };
+  }
+
+  /** next element after lane `el` for car `car` (connector to a chosen out lane), or null at a dead end */
+  function chooseNext(car, el) {
+    const j = junctions[el.to];
+    if (car.route) {
+      const r = car.route.run, k = car.route.planned + 1;
+      if (k >= r.lanes.length) return null;
+      const o = lanes[r.lanes[k]];
+      if (o.from !== el.to) return null;
+      car.route.planned = k;
+      return [connector(net, el, o), o];
+    }
+    const opts2 = [], w = [];
+    elPoint(el, el.len, tmp);
+    const hx = tmp.dx, hz = tmp.dz;
+    for (const oid of j.outLanes) {
+      const o = lanes[oid];
+      if (o.link === el.link && o.dir !== el.dir) continue; // no U-turn
+      if (o.busOnly && !car.bus) continue;
+      elPoint(o, 0, tmp2);
+      const dot = hx * tmp2.dx + hz * tmp2.dz;
+      if (dot < -0.6) continue; // > ~127°: too sharp
+      const cross = hx * tmp2.dz - hz * tmp2.dx; // > 0 right
+      // lane discipline: right turns from/to the rightmost lane, left turns to the leftmost
+      const turnRight = cross > 0.35, turnLeft = cross < -0.35;
+      if (turnRight && o.k !== 0) continue;
+      if (turnLeft && o.k !== o.nl - 1) continue;
+      if (!turnRight && !turnLeft && o.k !== Math.min(el.k, o.nl - 1)) continue;
+      let wt = (dot > 0.8 ? 3 : 1) * (0.5 + (RANK[o.kind] ?? 1)) * (o.dest ? 0.15 : 1);
+      if (car.bus) wt *= o.bus ? 20 : 0.02;
+      opts2.push(o); w.push(wt);
+    }
+    if (!opts2.length) return null;
+    const o = opts2[pickW(rand, w)];
+    return [connector(net, el, o), o];
+  }
+
+  function plan(car) {
+    // make sure there are at least 2 elements after the current one
+    while (car.els.length - car.ci < 3) {
+      const last = car.els[car.els.length - 1];
+      if (last.type !== 'lane' || last === car.deadEnd) break;
+      const nx = chooseNext(car, last);
+      if (!nx) { car.deadEnd = last; break; }
+      car.els.push(nx[0], nx[1]);
+      if (car.route) car.elK.push(-1, car.route.planned);
+    }
+  }
+
+  function insertSorted(el, car) {
+    const a = el.cars;
+    let i = a.length;
+    while (i > 0 && a[i - 1].s > car.s) i--;
+    a.splice(i, 0, car);
+  }
+  function removeFrom(el, car) { const i = el.cars.indexOf(car); if (i >= 0) el.cars.splice(i, 1); }
+
+  function spawn(el, s, bus = false, route = null) {
+    const type = route ? route.run.line.type : bus ? BUS : pickW(rand, TYPE_WEIGHTS);
+    const T = TYPES[type];
+    const front = T.WB / 2 + T.FO, rear = T.L - front;
+    if (s - rear < 1 || s + front > el.len - 1) return null;
+    for (const o of el.cars) if (Math.abs(o.s - s) < (o.L + T.L) / 2 + 10) return null;
+    elPoint(el, s, tmp2);
+    for (const o of cars) if (Math.abs(o.x - tmp2.x) < 40 && Math.hypot(o.x - tmp2.x, o.z - tmp2.z) < (o.L + T.L) / 2 + 6) return null;
+    const car = {
+      id: nextId++, type, colour: bus ? 0 : pickW(rand, COLOUR_WEIGHTS), bus, T, L: T.L, front, rear,
+      els: [el], ci: 0, s, v: Math.min(el.speed * 0.8, el.vmax[0]), a: 0, drive: 0.88 + 0.2 * rand(), wait: 0, braking: false,
+      reserved: -1, resConn: null, releaseAt: -1, deadEnd: null, lat: 0, yielding: false, x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, steer: 0, wheelRot: rand() * 6, dist: 0,
+      // bus trailing sections: [{ x, y, z, h, p }], timetable slot, stops
+      secs: bus ? (BUS_SECTIONS[type] || []).slice(1).map(() => ({ x: 0, y: 0, z: 0, h: 0, p: 0 })) : null,
+      route, elK: null, dwell: 0, dwellT: 0, doors: false, stopIdx: 0,
+    };
+    if (route) {
+      car.elK = [route.k];
+      route.planned = route.k;
+      // next stop: first one ahead of the spawn point
+      const at = route.run.cum[route.k] + s;
+      car.stopIdx = route.run.stops.findIndex((st) => st.at > at + 2);
+      if (car.stopIdx < 0) car.stopIdx = route.run.stops.length;
+    }
+    insertSorted(el, car);
+    plan(car);
+    cars.push(car);
+    stats.spawned++;
+    pose(car);
+    return car;
+  }
+
+  /** a car on the opposite lane of the same link within 45 m ahead (no overtaking then) */
+  function oncoming(car, el) {
+    const l = net.links[el.link];
+    if (!l.lf || !l.lb) return false; // one-way: the other lanes go our way
+    for (const o of cars) {
+      if (o === car) continue;
+      const oe = o.els[o.ci];
+      const dx = o.x - car.x, dz = o.z - car.z;
+      if (dx * dx + dz * dz > 60 * 60) continue;
+      const fwd = dx * Math.sin(car.heading) - dz * Math.cos(car.heading);
+      const opp = Math.cos(o.heading - car.heading) < -0.3;
+      if (opp && fwd > -5 && (oe.link === el.link || oe.type === 'conn')) return true;
+    }
+    return false;
+  }
+
+  function despawn(car) {
+    if (car.route) blockedSlot.set(car.route.key, time + 150);
+    for (const el of car.els) removeFrom(el, car);
+    if (car.reserved >= 0) release(car);
+    const i = cars.indexOf(car);
+    if (i >= 0) cars.splice(i, 1);
+    stats.despawned++;
+  }
+
+  function release(car) {
+    const j = junctions[car.reserved];
+    const n = (j.active.get(car.resConn) || 1) - 1;
+    if (n > 0) j.active.set(car.resConn, n); else j.active.delete(car.resConn);
+    car.reserved = -1; car.resConn = null; car.releaseAt = -1;
+  }
+
+  /** can a car take connector c through junction j now? (no conflicting movement inside, priority waiter respected) */
+  function canEnter(j, c, car) {
+    for (const a of j.active.keys()) if (a !== c && conflicts(a, c)) return false;
+    if (j.prio && time < j.prioUntil && j.prio !== c && conflicts(j.prio, c)) return false;
+    // don't block the box: room for the whole car after the junction
+    const B = lanes[c.to];
+    let room = B.cars.length ? B.cars[0].s - B.cars[0].rear : B.len;
+    for (const o of c.cars) room -= o.L + 2;
+    if (B.len > car.L + 8 && room < car.L + 2.5 && !(B.cars.length && B.cars[0].v > 3)) return false;
+    return true;
+  }
+  const conflictCache = new Map();
+  function conflicts(a, b) {
+    const key = a.uid < b.uid ? `${a.uid}|${b.uid}` : `${b.uid}|${a.uid}`;
+    let r = conflictCache.get(key);
+    if (r === undefined) { r = a.to === b.to || a.from === b.from || polyClose(a, b, 2.2); conflictCache.set(key, r); }
+    return r;
+  }
+
+  /** point at path distance d from the current element start (walks the element list both ways) */
+  function pathPoint(car, d, out) {
+    let i = car.ci;
+    while (d < 0 && i > 0) { i--; d += car.els[i].len; }
+    while (d > car.els[i].len && i < car.els.length - 1) { d -= car.els[i].len; i++; }
+    const el = car.els[i];
+    if (d < 0 || d > el.len) {
+      // beyond the known path: extrapolate along the end tangent
+      const e = d < 0 ? 0 : el.len;
+      elPoint(el, e, out);
+      const k = d - e;
+      out.x += out.dx * k; out.z += out.dz * k;
+    } else elPoint(el, d, out);
+    if (!Number.isFinite(out.y)) out.y = heightAt(out.x, out.z);
+    return out;
+  }
+
+  const pF = {}, pR = {}, pJ = {}, pB = {};
+  function pose(car) {
+    const T = car.T;
+    if (!car.bus) {
+      pathPoint(car, car.s + T.WB / 2, pF);
+      const steerDx = pF.dx, steerDz = pF.dz;
+      pathPoint(car, car.s - T.WB / 2, pR);
+      const dx = pF.x - pR.x, dz = pF.z - pR.z, l = Math.hypot(dx, dz) || 1;
+      car.x = (pF.x + pR.x) / 2; car.z = (pF.z + pR.z) / 2; car.y = (pF.y + pR.y) / 2;
+      car.heading = Math.atan2(dx, -dz);
+      car.pitch = Math.atan2(pF.y - pR.y, l);
+      const cr = (dx / l) * steerDz - (dz / l) * steerDx;
+      car.steer = Math.max(-0.6, Math.min(0.6, Math.asin(Math.max(-1, Math.min(1, cr)))));
+      if (car.lat) { car.x += Math.cos(car.heading) * car.lat; car.z += Math.sin(car.heading) * car.lat; car.heading -= car.lat * 0.0; }
+      return;
+    }
+    // bus: front section on its two axles; each trailing section hangs from the hinge behind the one before
+    // (hinge in the middle of the bellows) and its single axle follows the path
+    const secs = BUS_SECTIONS[car.type];
+    pathPoint(car, car.s + T.WB / 2, pF);
+    pathPoint(car, car.s - T.WB / 2, pR);
+    let dx = pF.x - pR.x, dz = pF.z - pR.z, l = Math.hypot(dx, dz) || 1;
+    car.x = (pF.x + pR.x) / 2; car.z = (pF.z + pR.z) / 2; car.y = (pF.y + pR.y) / 2;
+    car.heading = Math.atan2(dx, -dz);
+    car.pitch = Math.atan2(pF.y - pR.y, l);
+    let ux = dx / l, uz = dz / l;
+    let ax = pR.x, az = pR.z, ay = pR.y;                       // last axle of the previous section
+    let back = secs[0].L - secs[0].axles[secs[0].axles.length - 1] + BELLOWS / 2; // axle → hinge
+    let sPath = car.s - T.WB / 2;
+    for (let k = 1; k < secs.length; k++) {
+      const sec = secs[k], o = car.secs[k - 1];
+      const jx = ax - ux * back, jz = az - uz * back;
+      const toAxle = BELLOWS / 2 + sec.axles[0];
+      sPath -= back + toAxle;
+      pathPoint(car, sPath, pB);
+      dx = jx - pB.x; dz = jz - pB.z; l = Math.hypot(dx, dz) || 1;
+      ux = dx / l; uz = dz / l;
+      o.x = jx - ux * toAxle; o.z = jz - uz * toAxle;
+      o.y = Number.isFinite(pB.y) ? pB.y : heightAt(o.x, o.z);
+      o.h = Math.atan2(dx, -dz);
+      o.p = Math.atan2(ay - o.y, back + toAxle);
+      ax = o.x; az = o.z; ay = o.y;
+      back = sec.L - sec.axles[0] + BELLOWS / 2;
+    }
+  }
+
+  /** IDM acceleration against an obstacle `gap` metres ahead moving at `vl` */
+  const idm = (v, v0, gap, vl, s0 = S0) => {
+    const free = 1 - Math.pow(v / Math.max(v0, 0.1), 4);
+    if (gap === Infinity) return A_MAX * free;
+    const ss = s0 + Math.max(0, v * T_GAP + (v * (v - vl)) / (2 * Math.sqrt(A_MAX * B_COMF)));
+    return A_MAX * (free - (ss / Math.max(gap, 0.1)) ** 2);
+  };
+
+  function stepCar(car, dt, player) {
+    const el = car.els[car.ci];
+    const v = car.v;
+    // ---- desired speed: link limit × driver factor, curve limits ahead
+    let v0 = el.speed * car.drive;
+    {
+      let d = -car.s - car.front;
+      for (let i = car.ci; i < car.els.length && d < 60; i++) {
+        const e = car.els[i];
+        const n = e.cum.length;
+        for (let k = 0; k < n; k++) {
+          const dk = d + e.cum[k];
+          if (dk < -1) continue;
+          if (dk > 60) break;
+          const lim = Math.sqrt(e.vmax[k] * e.vmax[k] + 2 * B_COMF * Math.max(0, dk));
+          if (lim < v0) v0 = lim;
+        }
+        d += e.len;
+      }
+    }
+    let acc = idm(v, v0, Infinity, 0);
+    // ---- leader along the path
+    {
+      let gap = Infinity, vl = 0;
+      const a = el.cars, idx = a.indexOf(car);
+      if (idx >= 0 && idx < a.length - 1) { const o = a[idx + 1]; gap = o.s - o.rear - (car.s + car.front); vl = o.v; }
+      else {
+        let d = el.len - car.s - car.front;
+        for (let i = car.ci + 1; i < car.els.length && d < 90; i++) {
+          const e = car.els[i];
+          if (e.cars.length) { const o = e.cars[0]; gap = d + o.s - o.rear; vl = o.v; break; }
+          d += e.len;
+        }
+      }
+      if (gap < Infinity) acc = Math.min(acc, idm(v, v0, gap, vl));
+    }
+    // ---- bus stops: brake to the stop, doors, dwell, pull out
+    if (car.route) {
+      const r = car.route.run;
+      if (car.dwell > 0) {
+        car.dwell -= dt;
+        car.doors = car.dwell > 1.5 && car.dwellT - car.dwell > 1.2;
+        acc = -B_MAX;
+        if (car.dwell <= 0) { car.dwell = 0; car.doors = false; car.stopIdx++; }
+      } else if (car.stopIdx < r.stops.length) {
+        const st = r.stops[car.stopIdx];
+        // distance from the bus front to the stop point along the planned elements
+        let d = null, acc0 = -car.s - car.front;
+        for (let i = car.ci; i < car.els.length; i++) {
+          if (car.elK[i] === st.k) { d = acc0 + st.s; break; }
+          if (car.elK[i] > st.k) break;
+          acc0 += car.els[i].len;
+        }
+        const curK = car.elK[car.ci] >= 0 ? car.elK[car.ci] : car.elK[car.ci - 1] ?? -1;
+        if (d === null && curK > st.k) car.stopIdx++;          // passed it (spawned behind / skipped)
+        else if (d !== null && d < -4) car.stopIdx++;
+        else if (d !== null && d < 90) {
+          acc = Math.min(acc, idm(v, v0, Math.max(0.05, d + 0.4), 0, 0.3));
+          if (d < 1.2 && v < 0.4) { car.dwellT = car.dwell = 15 + 15 * rand(); car.v = 0; acc = -B_MAX; }
+        }
+      }
+    }
+    // ---- junction ahead: stop line unless we hold / get the junction
+    const nxt = car.els[car.ci + 1];
+    if (el.type === 'lane') {
+      const toEnd = el.len - car.s - car.front;
+      if (!nxt) {
+        // dead end / network edge: stop at the end
+        acc = Math.min(acc, idm(v, v0, toEnd + 1, 0, 0.5));
+      } else if (nxt.type === 'conn' && car.resConn !== nxt) {
+        const j = junctions[nxt.junction];
+        if (car.reserved >= 0 && toEnd < 30) release(car); // still holding the previous junction: let it go
+        if (car.reserved < 0 && (j.deg >= 3 || j.merge) && toEnd < Math.max(14, (v * v) / (2 * B_COMF) + 8)) {
+          const mainComing = el.rank < j.maxRank && j.eta < 3.2;
+          if (!mainComing && canEnter(j, nxt, car)) {
+            j.active.set(nxt, (j.active.get(nxt) || 0) + 1);
+            car.reserved = nxt.junction; car.resConn = nxt; car.wait = 0;
+            if (j.prio === nxt) j.prio = null;
+          } else {
+            acc = Math.min(acc, idm(v, v0, toEnd + 0.5, 0, 0.6));
+            if (v < 0.5) {
+              car.wait += dt;
+              if (car.wait > 5 && (!j.prio || time > j.prioUntil)) { j.prio = nxt; j.prioUntil = time + 3; }
+            }
+          }
+        }
+        if (el.rank >= j.maxRank && v > 1) j.etaNext = Math.min(j.etaNext, toEnd / v);
+      }
+    }
+    // ---- the player's bike in front of the car: overtake with 1.5 m if the oncoming lane is clear, else follow it
+    let latTarget = 0;
+    car.yielding = false;
+    if (player) {
+      const dx = player.x - car.x, dz = player.z - car.z;
+      if (dx * dx + dz * dz < 45 * 45) {
+        const sh = Math.sin(car.heading), ch = Math.cos(car.heading);
+        const fwd = dx * sh - dz * ch, lat = dx * ch + dz * sh + car.lat; // lat > 0: right of the lane centre
+        const hw = car.T.W / 2;
+        if (fwd > -car.rear - 2 && fwd < 42 && Math.abs(lat) < hw + 1.6 + 0.035 * Math.max(0, fwd) && Math.abs((player.y ?? car.y) - car.y) < 4) {
+          const vp = Math.max(0, (player.speed || 0) * Math.cos((player.heading ?? 0) - car.heading));
+          // room to pass on the left: car centre at most 1.6 m left of its lane, 1.5 m from the bike
+          const need = lat - hw - 1.5;
+          const canPass = !car.bus && need > -1.6 && el.type === 'lane' && !oncoming(car, el);
+          if (canPass && fwd < 30) {
+            latTarget = Math.min(0, need);
+            if (Math.abs(lat) < hw + 1.5 && fwd > 0) acc = Math.min(acc, idm(v, Math.min(v0, vp + 5), fwd + 6, vp + 5, 1));
+          } else if (fwd > 0 && Math.abs(lat) < hw + 0.9 + 0.035 * fwd) {
+            acc = Math.min(acc, idm(v, v0, fwd - car.front - 0.4, vp, 3.5));
+            car.yielding = true;
+            stats.playerBrakes++;
+          }
+        }
+      }
+    }
+    car.lat += Math.max(-0.9 * dt, Math.min(0.9 * dt, latTarget - car.lat));
+    // stuck for long: let it through (rare gridlock)
+    if (car.wait > 14) {
+      if (car.reserved < 0 && nxt?.type === 'conn') { const j = junctions[nxt.junction]; j.active.set(nxt, (j.active.get(nxt) || 0) + 1); car.reserved = nxt.junction; car.resConn = nxt; if (j.prio === nxt) j.prio = null; stats.ghosted++; }
+      car.wait = 0;
+    }
+    acc = Math.max(-B_MAX, Math.min(A_MAX, acc));
+    car.a = acc;
+    car.v = Math.max(0, v + acc * dt);
+    if (car.v === 0 && acc < 0) car.a = 0;
+    car.braking = acc < -0.6 || (car.v < 0.2 && acc <= 0);
+    const ds = car.v * dt;
+    car.s += ds;
+    car.dist += ds;
+    car.wheelRot = (car.wheelRot + ds / car.T.R) % (Math.PI * 2);
+    // ---- advance along elements
+    while (car.s > car.els[car.ci].len) {
+      const cur = car.els[car.ci];
+      const nx = car.els[car.ci + 1];
+      if (!nx) { car.s = cur.len; car.v = 0; break; }
+      removeFrom(cur, car);
+      car.s -= cur.len;
+      car.ci++;
+      insertSorted(nx, car);
+      if (nx.type === 'conn' && car.reserved >= 0 && car.resConn !== nx) release(car); // short lane: free the last junction
+      if (nx.type === 'lane' && car.reserved >= 0) car.releaseAt = Math.min(car.rear + 1, nx.len * 0.6);
+      while (car.ci > 3) { car.els.shift(); car.elK?.shift(); car.ci--; } // keep 3 behind (bus rear sections)
+      plan(car);
+    }
+    // hard safety: never drive into the car ahead (IDM handles the normal case; this catches merges and spawns)
+    {
+      const cur = car.els[car.ci], a = cur.cars, i = a.indexOf(car);
+      let o = i >= 0 && i < a.length - 1 ? a[i + 1] : null, extra = 0;
+      if (!o) {
+        extra = cur.len;
+        for (let k = car.ci + 1; k < car.els.length && extra < car.front + 25; k++) {
+          const e = car.els[k];
+          if (e.cars.length) { o = e.cars[0]; break; }
+          extra += e.len;
+        }
+      } else extra = 0;
+      if (o) {
+        const gap = extra + o.s - o.rear - (car.s + car.front);
+        if (gap < 0.4) {
+          const back = Math.min(0.4 - gap, Math.max(0, car.s));
+          car.s -= back;
+          car.v = Math.min(car.v, o.v);
+        }
+      }
+    }
+    if (car.releaseAt > 0 && car.reserved >= 0 && car.els[car.ci].type === 'lane' && car.s > car.releaseAt) release(car);
+    // keep the element's car list ordered (cars can't overtake, but spawns can land anywhere)
+    const a = car.els[car.ci].cars, i = a.indexOf(car);
+    if (i > 0 && a[i - 1].s > car.s) { a.splice(i, 1); insertSorted(car.els[car.ci], car); }
+  }
+
+  /**
+   * Advance the simulation. view: { x, z } (camera ground position), player: { x, z, y, heading, speed } | null,
+   * visible(x, z): optional frustum test (no pop-in in view), dt in s.
+   */
+  let curPlayer = null;
+  function step(dt, view, player = null, visible = null) {
+    time += dt;
+    curPlayer = player;
+    dt = Math.min(dt, 0.1);
+    for (const j of junctions) { j.eta = j.etaNext; j.etaNext = Infinity; }
+    // a jump (teleport, camera cut): refill the whole ring at once instead of trickling in from the edge
+    if (Math.hypot(view.x - lastView.x, view.z - lastView.z) > 120) warm = false;
+    lastView.x = view.x; lastView.z = view.z;
+    if (view.r) R = view.r;
+    if (Math.hypot(view.x - candAt.x, view.z - candAt.z) > 40 || Math.abs(R - candR) > 40) { candR = R; refreshCandidates(view.x, view.z); }
+    for (let i = 0; i < cars.length; i++) stepCar(cars[i], dt, player);
+    // despawn
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const c = cars[i];
+      const d = Math.hypot(c.x - view.x, c.z - view.z);
+      const atEnd = !car_next(c) && c.s >= c.els[c.ci].len - c.front - 1.5;
+      if (d > R + 60 || (atEnd && (d > 70 || !visible || !visible(c.x, c.z))) || (c.wait > 10 && d > 90)) {
+        if (atEnd) stats.deadEnd++;
+        despawn(c);
+      }
+    }
+    // spawn (all at once on the first step, then a few per frame outside the view)
+    const buses = cars.reduce((n, c) => n + (c.bus ? 1 : 0), 0);
+    let budget = warm ? 6 : 4000;
+    let busTarget = Math.min(maxBuses, Math.round(candBus.reduce((a, e) => a + e.len, 0) / 900));
+    if (runs.length) spawnTimetable(view, visible, buses);
+    else for (let b = buses; b < busTarget && budget > 0 && candBus.length; b++, budget--) trySpawn(candBus, candBusW, true, view, visible);
+    let tries = warm ? 12 : 6000;
+    while (cars.length < maxCars && tries-- > 0 && budget > 0 && candidates.length) {
+      if (trySpawn(candidates, candW, false, view, visible)) budget--;
+    }
+    warm = true;
+    for (const c of cars) pose(c);
+    void busTarget;
+  }
+  const car_next = (c) => c.els[c.ci + 1];
+
+  /** timetable: materialise the virtual buses whose position is inside the ring (nearest first, so that
+   *  when the cap is reached it is the far buses that wait, not whole lines late in the list) */
+  const cand = [];
+  function spawnTimetable(view, visible, nBus) {
+    if (nBus >= maxBuses) return;
+    const live = new Set();
+    for (const c of cars) if (c.route) live.add(c.route.key);
+    cand.length = 0;
+    for (const r of runs) {
+      if (Math.hypot(lanes[r.lanes[0]].cx - view.x, lanes[r.lanes[0]].cz - view.z) > r.len + R) continue;
+      const H = r.line.headway, T = r.len / V_SCHED;
+      const t0 = time + r.offset;
+      for (let n = Math.ceil((t0 - T) / H); n <= Math.floor(t0 / H); n++) {
+        const key = `${r.id}:${n}`;
+        if (live.has(key) || (blockedSlot.get(key) ?? -1) > time) continue;
+        const at = (t0 - n * H) * V_SCHED;
+        const k = laneAt(r, at), el = lanes[r.lanes[k]];
+        elPoint(el, clampS(el.len, at - r.cum[k]), tmp);
+        const d = Math.hypot(tmp.x - view.x, tmp.z - view.z);
+        if (d > R) continue;
+        cand.push({ d, r, at, key });
+      }
+    }
+    cand.sort((a, b) => a.d - b.d);
+    for (const o of cand) {
+      if (spawnOnRun(o, view, visible) && ++nBus >= maxBuses) break;
+    }
+    cand.length = 0;
+  }
+  const laneAt = (r, at) => { let k = 0; while (k + 1 < r.lanes.length && r.cum[k + 1] <= at) k++; return k; };
+  const clampS = (len, s) => Math.max(0, Math.min(len - 1, s));
+  /** put a timetable bus near its virtual position: an 18–25 m bus does not fit on every short lane between
+   *  two junctions, so slide along the run (±45 m) to the first spot where it fits, out of sight */
+  const SLIDE = [0, -12, 12, -24, 24, -36, 36, -45, 45];
+  function spawnOnRun(o, view, visible) {
+    const { r, at, key } = o;
+    const T = TYPES[r.line.type], front = T.WB / 2 + T.FO, rear = T.L - front;
+    for (const dd of SLIDE) {
+      const a = at + dd;
+      if (a < 0 || a > r.len) continue;
+      const k = laneAt(r, a), el = lanes[r.lanes[k]];
+      if (el.len < T.L + 2.5) continue;
+      const s = Math.max(rear + 1.05, Math.min(el.len - 1.05 - front, a - r.cum[k]));
+      elPoint(el, s, tmp);
+      const d = Math.hypot(tmp.x - view.x, tmp.z - view.z);
+      if (d > R) continue;
+      if (warm && (d < 90 || (visible && d < 260 && visible(tmp.x, tmp.z)))) continue;
+      if (curPlayer && Math.hypot(tmp.x - curPlayer.x, tmp.z - curPlayer.z) < 20) continue;
+      const c = spawn(el, s, true, { run: r, k, key, planned: k });
+      if (c) return c;
+    }
+    return null;
+  }
+
+  function trySpawn(list, w, bus, view, visible) {
+    const el = list[pickW(rand, w)];
+    const s = rand() * el.len;
+    elPoint(el, s, tmp);
+    const d = Math.hypot(tmp.x - view.x, tmp.z - view.z);
+    if (d > R) return null;
+    if (rand() > 1.15 - 0.8 * (d / R)) return null; // denser near the camera, where it shows
+    if (curPlayer && Math.hypot(tmp.x - curPlayer.x, tmp.z - curPlayer.z) < 14) return null;
+    if (warm) {
+      if (d < 90) return null;
+      if (visible && d < 260 && visible(tmp.x, tmp.z)) return null;
+    }
+    return spawn(el, s, bus);
+  }
+
+  return {
+    lanes, junctions, cars, stats, step, pose, spawn, despawn, runs,
+    get time() { return time; },
+    /** for tests / tools: remove every car */
+    clear() { for (const c of [...cars]) despawn(c); warm = false; },
+    reset() { warm = false; },
+    get radius() { return R; },
+  };
+}
+
+/** true if two polylines come closer than d anywhere (segments sampled at their vertices + midpoints) */
+function polyClose(a, b, d) {
+  const d2 = d * d;
+  const segDist2 = (px, pz, x0, z0, x1, z1) => {
+    const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - x0) * dx + (pz - z0) * dz) / l2)) : 0;
+    const ex = x0 + dx * t - px, ez = z0 + dz * t - pz;
+    return ex * ex + ez * ez;
+  };
+  const na = a.pts.length / 2, nb = b.pts.length / 2;
+  for (const [P, nP, Q, nQ] of [[a.pts, na, b.pts, nb], [b.pts, nb, a.pts, na]]) {
+    for (let i = 0; i < nP; i++) {
+      const px = P[2 * i], pz = P[2 * i + 1];
+      for (let k = 0; k < nQ - 1; k++) if (segDist2(px, pz, Q[2 * k], Q[2 * k + 1], Q[2 * k + 2], Q[2 * k + 3]) < d2) return true;
+    }
+  }
+  return false;
+}
+
+/** Kerb-side (right) door centres of a bus in world xz, 0.45 m out from the body (where people board). */
+export function busDoors(c) {
+  const doors = [];
+  const secs = BUS_SECTIONS[c.type];
+  if (!secs) return doors;
+  const lat = c.T.W / 2 + 0.45;
+  secs.forEach((sec, k) => {
+    const o = k === 0 ? { x: c.x, z: c.z, h: c.heading } : c.secs[k - 1];
+    if (!o) return;
+    const sh = Math.sin(o.h), ch = -Math.cos(o.h), rx = Math.cos(o.h), rz = Math.sin(o.h);
+    const ahead = k === 0 ? (sec.axles[0] + sec.axles[1]) / 2 : sec.axles[0]; // section origin → its front
+    for (const [a, b] of sec.doors) {
+      const f = ahead - (a + b) / 2;
+      doors.push({ x: o.x + sh * f + rx * lat, z: o.z + ch * f + rz * lat });
+    }
+  });
+  return doors;
+}

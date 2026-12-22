@@ -1,0 +1,6 @@
+[{"name":"bourg","teleport":[20,-652,1.73],"wait":3500},
+ {"name":"stfrancois","teleport":[-20,-725,0.25],"wait":3000},
+ {"name":"centrale","teleport":[-100,-728,1.85],"wait":3000},
+ {"name":"navigation","teleport":[-560,840,1.2],"wait":3000},
+ {"name":"gare","teleport":[-300,-345,1.65],"wait":3000},
+ {"name":"flon","teleport":[-420,-760,4.4],"wait":3000}]

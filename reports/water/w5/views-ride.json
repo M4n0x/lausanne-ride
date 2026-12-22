@@ -1,0 +1,7 @@
+[
+ {"name": "start-ouchy", "wait": 4000},
+ {"name": "vieux-port", "cam": [-445,385,885, -462,373,845], "wait": 2500},
+ {"name": "aerial-from-lake", "cam": [-300,700,2000, -200,420,600], "wait": 2500},
+ {"name": "quai-from-lake", "cam": [-250,376.5,880, -300,374,815], "wait": 2000},
+ {"name": "beach-low", "cam": [-1000,376,820, -1150,373,700], "wait": 2000}
+]

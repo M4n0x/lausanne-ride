@@ -100,3 +100,27 @@ test('quay walls: urban shore (Ouchy quays) is walled, tops sane', async () => {
     assert.ok(top >= 0.4 && top <= 6, `wall top ${top}`);
   }
 });
+
+test('wind fetch: harbour basins are sheltered, the open lake is not (Wave 6 calm harbours)', async () => {
+  const f = mask.meta.fetch;
+  assert.ok(f, 'meta.fetch');
+  const data = new Uint8Array(await loadBinary(`water/${f.file}`));
+  assert.equal(data.length, f.cols * f.rows);
+  const at = (x, z) => data[Math.round((z - f.z0) / f.res) * f.cols + Math.round((x - f.x0) / f.res)] * f.unit;
+  assert.ok(at(0, 1400) > 900, `open lake fetch ${at(0, 1400)}`);
+  // Ouchy marina (behind the jetties west of the Château)
+  assert.ok(at(-840, 820) > 0 && at(-840, 820) < 250, `marina fetch ${at(-840, 820)}`);
+  // land is 0
+  assert.equal(at(0, 0), 0);
+});
+
+test('reflection stand-in parses (CMR1: terrain grid + building blocks)', async () => {
+  const THREE = await import('three');
+  const { buildProxyGeometry } = await import('../src/world/water/reflection.js');
+  const g = buildProxyGeometry(THREE, await loadBinary('water/reflect.bin.gz'), CONFIG.lakeLevel);
+  const pos = g.getAttribute('position');
+  assert.ok(pos.count > 100000, `vertices ${pos.count}`);
+  assert.ok(g.index.count % 3 === 0 && g.index.count > pos.count);
+  g.computeBoundingBox();
+  assert.ok(g.boundingBox.min.y >= CONFIG.lakeLevel, 'nothing below the lake');
+});

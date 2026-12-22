@@ -1,0 +1,14 @@
+{
+ "name": "Granite Tile",
+ "source": "Poly Haven",
+ "url": "https://polyhaven.com/a/granite_tile",
+ "license": "CC0-1.0",
+ "author": "Charlotte Baglioni",
+ "tileMetres": 2.3,
+ "maps": {
+  "albedo": "diff_1k",
+  "normal": "nor_gl_1k",
+  "orm": "arm_1k (AO, roughness, metalness)"
+ },
+ "size": 1024
+}

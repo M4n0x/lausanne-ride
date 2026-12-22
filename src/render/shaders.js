@@ -1,0 +1,346 @@
+// GLSL for the post-processing chain (src/render/post.js). Owner: post agent.
+// All passes are RawShaderMaterials drawn with three's FullScreenQuad (GLSL 3 via three's compat defines).
+
+export const FS_VERT = /* glsl */`
+precision highp float;
+in vec3 position;
+in vec2 uv;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+
+// Depth helpers. uProj = (P00, P11, P20, P21); uClip = (near, far, reversed ? 1 : 0).
+// reversed-Z (EXT_clip_control zero-to-one): near → 1, far → 0, cleared (sky) = 0.
+const DEPTH_GLSL = /* glsl */`
+uniform highp sampler2D tDepth;
+uniform vec4 uProj;
+uniform vec3 uClip;
+bool isSky(float d) { return uClip.z > 0.5 ? d <= 0.0 : d >= 1.0; }
+float viewZ(float d) {
+  float n = uClip.x, f = uClip.y;
+  if (uClip.z > 0.5) return n * f / (n + d * (f - n));
+  float ndc = d * 2.0 - 1.0;
+  return 2.0 * n * f / (f + n - ndc * (f - n));
+}
+vec3 viewPos(vec2 uv, float Z) {
+  vec2 ndc = uv * 2.0 - 1.0;
+  return vec3((ndc + uProj.zw) * Z / uProj.xy, -Z);
+}
+`;
+
+// ------------------------------------------------------------------ GTAO (half resolution)
+// Horizon-based ambient occlusion after Jimenez et al. 2016 / XeGTAO, on the main depth buffer with
+// normals reconstructed from depth (so wind-animated trees and displaced meshes stay consistent).
+// Output: R = visibility (1 = open), G = view depth (m) for the bilateral blur / upsample.
+export const GTAO_FRAG = /* glsl */`
+precision highp float;
+${DEPTH_GLSL}
+uniform vec2 uFull;          // full-res size (px)
+uniform vec3 uRadius;        // radius at camera, growth per metre, max (m)
+uniform vec4 uParams;        // max radius px, fade start, fade end, power
+in vec2 vUv;
+out highp vec4 fragColor;
+#define PI 3.14159265
+#define HALF_PI 1.57079633
+
+vec3 posAt(ivec2 p) {
+  p = clamp(p, ivec2(0), ivec2(uFull) - 1);
+  float d = texelFetch(tDepth, p, 0).r;
+  return viewPos((vec2(p) + 0.5) / uFull, viewZ(d));
+}
+float bayer4(ivec2 q) {
+  int i = q.x + q.y * 4;
+  // 4×4 Bayer matrix
+  int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  return float(m[i]);
+}
+float arc(float h, float n) { return 0.25 * (cos(n) + 2.0 * h * sin(n) - cos(2.0 * h - n)); }
+
+void main() {
+  ivec2 hp = ivec2(gl_FragCoord.xy);
+  ivec2 fp = min(hp * 2, ivec2(uFull) - 1);
+  float d = texelFetch(tDepth, fp, 0).r;
+  if (isSky(d)) { fragColor = vec4(1.0, 60000.0, 0.0, 1.0); return; }
+  float Z = viewZ(d);
+  if (Z > uParams.z) { fragColor = vec4(1.0, Z, 0.0, 1.0); return; }
+  vec2 uv = (vec2(fp) + 0.5) / uFull;
+  vec3 P = viewPos(uv, Z);
+
+  // normal from depth: per axis, the neighbour on the same surface (smaller depth step)
+  vec3 l = posAt(fp - ivec2(1, 0)), r = posAt(fp + ivec2(1, 0));
+  vec3 b = posAt(fp - ivec2(0, 1)), t = posAt(fp + ivec2(0, 1));
+  ivec2 hiP = ivec2(uFull) - 1; // at the screen edge the clamped neighbour is P itself: use the other side
+  bool useL = fp.x > 0 && (fp.x >= hiP.x || abs(P.z - l.z) < abs(r.z - P.z));
+  bool useB = fp.y > 0 && (fp.y >= hiP.y || abs(P.z - b.z) < abs(t.z - P.z));
+  vec3 dx = useL ? P - l : r - P;
+  vec3 dy = useB ? P - b : t - P;
+  vec3 N = normalize(cross(dx, dy));
+  vec3 V = normalize(-P);
+
+  float radius = min(uRadius.z, uRadius.x + Z * uRadius.y);
+  float pxR = radius * uProj.y * 0.5 * uFull.y / Z;
+  if (pxR > uParams.x) { radius *= uParams.x / pxR; pxR = uParams.x; }
+  if (pxR < 2.0) { fragColor = vec4(1.0, Z, 0.0, 1.0); return; }
+  float falloffRange = 0.615 * radius;
+  float fMul = -1.0 / falloffRange;
+  float fAdd = (radius - falloffRange) / falloffRange + 1.0;
+  float minS = 1.3 / pxR; // first sample at least ~1 px away (no self-occlusion)
+
+  ivec2 q = hp & 3;
+  float sliceNoise = (bayer4(q) + 0.5) / 16.0;
+  float stepNoise = fract(float(q.y * 4 + q.x) * 0.618034 + 0.31);
+
+  float vis = 0.0;
+  for (int s = 0; s < AO_SLICES; s++) {
+    float phi = (float(s) + sliceNoise) * PI / float(AO_SLICES);
+    vec2 dir = vec2(cos(phi), sin(phi));
+    vec2 omega = dir * pxR / uFull;
+    vec3 dirV = vec3(dir, 0.0);
+    vec3 orthoDir = dirV - dot(dirV, V) * V;
+    vec3 axis = normalize(cross(orthoDir, V));
+    vec3 projN = N - axis * dot(N, axis);
+    float projNLen = length(projN);
+    float cosN = clamp(dot(projN, V) / max(projNLen, 1e-4), 0.0, 1.0);
+    float n = sign(dot(orthoDir, projN)) * acos(cosN);
+    float lo0 = cos(n + HALF_PI), lo1 = cos(n - HALF_PI);
+    float hc0 = lo0, hc1 = lo1;
+    for (int j = 0; j < AO_STEPS; j++) {
+      float st = (float(j) + stepNoise) / float(AO_STEPS);
+      st = st * st + minS;
+      vec2 off = omega * st;
+      vec2 uv0 = uv + off, uv1 = uv - off;
+      vec3 S0 = viewPos(uv0, viewZ(textureLod(tDepth, uv0, 0.0).r));
+      vec3 S1 = viewPos(uv1, viewZ(textureLod(tDepth, uv1, 0.0).r));
+      vec3 D0 = S0 - P, D1 = S1 - P;
+      float L0 = length(D0), L1 = length(D1);
+      // off-screen samples carry no information: no occlusion (avoids dark frame edges)
+      float w0 = clamp(L0 * fMul + fAdd, 0.0, 1.0) * float(all(greaterThanEqual(uv0, vec2(0.0))) && all(lessThanEqual(uv0, vec2(1.0))));
+      float w1 = clamp(L1 * fMul + fAdd, 0.0, 1.0) * float(all(greaterThanEqual(uv1, vec2(0.0))) && all(lessThanEqual(uv1, vec2(1.0))));
+      hc0 = max(hc0, mix(lo0, dot(D0, V) / L0, w0));
+      hc1 = max(hc1, mix(lo1, dot(D1, V) / L1, w1));
+    }
+    float h0 = -acos(clamp(hc1, -1.0, 1.0));
+    float h1 = acos(clamp(hc0, -1.0, 1.0));
+    h0 = n + clamp(h0 - n, -HALF_PI, HALF_PI);
+    h1 = n + clamp(h1 - n, -HALF_PI, HALF_PI);
+    vis += projNLen * (arc(h0, n) + arc(h1, n));
+  }
+  vis = clamp(vis / float(AO_SLICES), 0.0, 1.0);
+  vis = pow(vis, uParams.w);
+  vis = mix(vis, 1.0, smoothstep(uParams.y, uParams.z, Z));
+  fragColor = vec4(vis, Z, 0.0, 1.0);
+}`;
+
+// 4×4 depth-aware box over the 4×4 noise tile (removes the pattern without temporal accumulation).
+export const AO_BLUR_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D tAO;
+uniform vec2 uSize;
+in vec2 vUv;
+out highp vec4 fragColor;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  ivec2 hi = ivec2(uSize) - 1;
+  vec2 c = texelFetch(tAO, p, 0).rg;
+  float tol = 1.0 / (c.y * 0.04 + 0.05);
+  float sum = 0.0, wsum = 0.0;
+  for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
+    vec2 s = texelFetch(tAO, clamp(p + ivec2(x, y), ivec2(0), hi), 0).rg;
+    float w = max(0.0, 1.0 - abs(s.y - c.y) * tol);
+    sum += s.x * w; wsum += w;
+  }
+  fragColor = vec4(wsum > 1e-3 ? sum / wsum : c.x, c.y, 0.0, 1.0);
+}`;
+
+// ------------------------------------------------------------------ bloom (dual-filter mip chain)
+// First downsample: 13-tap (CoD:AW) with Karis average per 2×2 group, so single sparkling pixels (sun
+// glitter on the lake) can't flicker the bloom; then a soft-knee threshold.
+export const BLOOM_PREFILTER_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc;
+uniform vec2 uTexel;      // source texel size
+uniform vec3 uThreshold;  // threshold, knee, exposure
+in vec2 vUv;
+out highp vec4 fragColor;
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// Half-float overflow (a GGX glint on calm water can exceed 65504) gives Inf, and Inf × 0 = NaN, which the
+// blur would smear over the whole frame: clamp every tap.
+vec3 tap(vec2 uv) {
+  vec3 c = texture(tSrc, uv).rgb;
+  return any(isnan(c)) ? vec3(0.0) : clamp(c, vec3(0.0), vec3(4096.0));
+}
+vec3 karis(vec3 a, vec3 b, vec3 c, vec3 d) {
+  float wa = 1.0 / (1.0 + luma(a)), wb = 1.0 / (1.0 + luma(b)), wc = 1.0 / (1.0 + luma(c)), wd = 1.0 / (1.0 + luma(d));
+  return (a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd);
+}
+void main() {
+  vec2 t = uTexel;
+  vec3 A = tap(vUv + t * vec2(-2.0,  2.0));
+  vec3 B = tap(vUv + t * vec2( 0.0,  2.0));
+  vec3 C = tap(vUv + t * vec2( 2.0,  2.0));
+  vec3 D = tap(vUv + t * vec2(-1.0,  1.0));
+  vec3 E = tap(vUv + t * vec2( 1.0,  1.0));
+  vec3 F = tap(vUv + t * vec2(-2.0,  0.0));
+  vec3 G = tap(vUv);
+  vec3 H = tap(vUv + t * vec2( 2.0,  0.0));
+  vec3 I = tap(vUv + t * vec2(-1.0, -1.0));
+  vec3 J = tap(vUv + t * vec2( 1.0, -1.0));
+  vec3 K = tap(vUv + t * vec2(-2.0, -2.0));
+  vec3 L = tap(vUv + t * vec2( 0.0, -2.0));
+  vec3 M = tap(vUv + t * vec2( 2.0, -2.0));
+  vec3 c = karis(D, E, I, J) * 0.5
+    + karis(A, B, F, G) * 0.125 + karis(B, C, G, H) * 0.125
+    + karis(F, G, K, L) * 0.125 + karis(G, H, L, M) * 0.125;
+  c = min(c * uThreshold.z, vec3(64.0)); // exposure; clamp stray inf/NaN-adjacent values
+  float br = max(c.r, max(c.g, c.b));
+  float rq = clamp(br - uThreshold.x + uThreshold.y, 0.0, 2.0 * uThreshold.y);
+  rq = rq * rq / (4.0 * uThreshold.y + 1e-4);
+  float w = max(rq, br - uThreshold.x) / max(br, 1e-4);
+  fragColor = vec4(c * w, 1.0);
+}`;
+
+export const BLOOM_DOWN_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+in vec2 vUv;
+out highp vec4 fragColor;
+void main() {
+  vec2 t = uTexel;
+  vec3 c = texture(tSrc, vUv).rgb * 4.0;
+  c += texture(tSrc, vUv + t * vec2(-1.0, -1.0)).rgb;
+  c += texture(tSrc, vUv + t * vec2( 1.0, -1.0)).rgb;
+  c += texture(tSrc, vUv + t * vec2(-1.0,  1.0)).rgb;
+  c += texture(tSrc, vUv + t * vec2( 1.0,  1.0)).rgb;
+  fragColor = vec4(c / 8.0, 1.0);
+}`;
+
+// 3×3 tent upsample, added onto the next larger mip (additive blending).
+export const BLOOM_UP_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+uniform float uWeight;
+in vec2 vUv;
+out highp vec4 fragColor;
+void main() {
+  vec2 t = uTexel;
+  vec3 c = texture(tSrc, vUv).rgb * 4.0;
+  c += (texture(tSrc, vUv + vec2(-t.x, 0.0)).rgb + texture(tSrc, vUv + vec2(t.x, 0.0)).rgb
+      + texture(tSrc, vUv + vec2(0.0, -t.y)).rgb + texture(tSrc, vUv + vec2(0.0, t.y)).rgb) * 2.0;
+  c += texture(tSrc, vUv + vec2(-t.x, -t.y)).rgb + texture(tSrc, vUv + vec2(t.x, -t.y)).rgb
+     + texture(tSrc, vUv + vec2(-t.x, t.y)).rgb + texture(tSrc, vUv + vec2(t.x, t.y)).rgb;
+  fragColor = vec4(c / 16.0 * uWeight, 1.0);
+}`;
+
+// ------------------------------------------------------------------ composite → tone map → grade
+// One full-res pass: AO (joint-bilateral upsample) · bloom · sun glare → renderer tone mapping
+// (renderer.toneMapping + toneMappingExposure, as OutputPass) → sRGB → camera grade → grain + dither.
+export const FINAL_FRAG = /* glsl */`
+precision highp float;
+${DEPTH_GLSL}
+uniform sampler2D tColor;
+uniform sampler2D tAO;
+uniform sampler2D tBloom;
+uniform sampler2D tGlare;
+uniform vec2 uFull, uHalf;
+uniform vec4 uAO;        // strength, lit protect, enabled, -
+uniform vec2 uBloom;     // strength, enabled
+uniform vec4 uSun;       // uv.x, uv.y, on-screen weight, strength
+uniform vec4 uGrade;     // contrast, saturation, black lift, vignette
+uniform vec2 uGrain;     // amplitude, frame
+uniform float uDebug;    // 1 = AO only, 2 = bloom only
+#include <tonemapping_pars_fragment>
+#include <colorspace_pars_fragment>
+in vec2 vUv;
+out highp vec4 fragColor;
+
+float hash(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+
+float upsampleAO(ivec2 fp, float Z) {
+  vec2 h = (vec2(fp) + 0.5) * 0.5 - 0.5;
+  ivec2 b = ivec2(floor(h));
+  vec2 f = h - vec2(b);
+  ivec2 hi = ivec2(uHalf) - 1;
+  float sum = 0.0, wsum = 0.0;
+  for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+    vec2 s = texelFetch(tAO, clamp(b + ivec2(x, y), ivec2(0), hi), 0).rg;
+    float wb = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y);
+    float wd = 1.0 / (1e-3 + abs(s.y - Z) / Z);
+    float w = wb * wd + 1e-5;
+    sum += s.x * w; wsum += w;
+  }
+  return sum / wsum;
+}
+
+void main() {
+  ivec2 fp = ivec2(gl_FragCoord.xy);
+  vec3 col = texelFetch(tColor, fp, 0).rgb;
+  col = any(isnan(col)) ? vec3(0.0) : clamp(col, vec3(0.0), vec3(4096.0)); // Inf/NaN guard (half-float overflow)
+
+  if (uAO.z > 0.5) {
+    float d = texelFetch(tDepth, fp, 0).r;
+    if (!isSky(d)) {
+      float ao = upsampleAO(fp, viewZ(d));
+      float lum = dot(col, vec3(0.2126, 0.7152, 0.0722)) * toneMappingExposure;
+      float k = uAO.x * (1.0 - uAO.y * smoothstep(0.2, 1.4, lum));
+      col *= mix(1.0, ao, k);
+      if (uDebug == 1.0) { fragColor = vec4(vec3(ao), 1.0); return; }
+    } else if (uDebug == 1.0) { fragColor = vec4(0.6, 0.75, 1.0, 1.0); return; }
+  }
+  if (uDebug == 2.0) { fragColor = vec4(sqrt(texture(tBloom, vUv).rgb * uBloom.x * 4.0), 1.0); return; }
+  if (uBloom.y > 0.5) col += clamp(texture(tBloom, vUv).rgb, vec3(0.0), vec3(4096.0)) * uBloom.x / max(toneMappingExposure, 1e-3);
+  if (uSun.z > 0.0) {
+    vec3 g = texture(tGlare, uSun.xy).rgb;  // thresholded energy around the sun (0 when occluded)
+    g = any(isnan(g)) ? vec3(0.0) : clamp(g, vec3(0.0), vec3(64.0));
+    vec2 dv = (vUv - uSun.xy) * vec2(uFull.x / uFull.y, 1.0);
+    float r = length(dv);
+    col += g * uSun.z * uSun.w * (exp(-r * 6.0) + 0.25 * exp(-r * 1.6)) / max(toneMappingExposure, 1e-3);
+  }
+
+  // tone mapping (the curve + exposure set on the renderer)
+  #if defined( LINEAR_TONE_MAPPING )
+    col = LinearToneMapping(col);
+  #elif defined( REINHARD_TONE_MAPPING )
+    col = ReinhardToneMapping(col);
+  #elif defined( CINEON_TONE_MAPPING )
+    col = CineonToneMapping(col);
+  #elif defined( ACES_FILMIC_TONE_MAPPING )
+    col = ACESFilmicToneMapping(col);
+  #elif defined( AGX_TONE_MAPPING )
+    col = AgXToneMapping(col);
+  #elif defined( NEUTRAL_TONE_MAPPING )
+    col = NeutralToneMapping(col);
+  #elif defined( CUSTOM_TONE_MAPPING )
+    col = CustomToneMapping(col);
+  #else
+    col *= toneMappingExposure;
+  #endif
+  col = clamp(col, 0.0, 1.0);
+  #ifdef SRGB_TRANSFER
+    col = sRGBTransferOETF(vec4(col, 1.0)).rgb;
+  #endif
+
+  // grade (display space): gentle S-curve, slight desaturation, lifted blacks, vignette
+  col = mix(col, col * col * (3.0 - 2.0 * col), uGrade.x);
+  float y = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(y), col, uGrade.y);
+  col = uGrade.z + col * (1.0 - uGrade.z);
+  vec2 vc = (vUv - 0.5) * vec2(uFull.x / uFull.y, 1.0);
+  float vr = dot(vc, vc) / (0.25 * (uFull.x * uFull.x) / (uFull.y * uFull.y) + 0.25);
+  col *= 1.0 - uGrade.w * vr * vr * (3.0 - 2.0 * vr);
+
+  // grain (mid-tone weighted, animated) + triangular dither against banding
+  vec3 fc = vec3(vec2(fp), uGrain.y);
+  float n1 = hash(fc), n2 = hash(fc + 17.31), n3 = hash(fc + 5.77);
+  float yy = clamp(y, 0.0, 1.0);
+  col += (n3 - 0.5) * uGrain.x * 4.0 * yy * (1.0 - yy);
+  col += (n1 + n2 - 1.0) / 255.0;
+  fragColor = vec4(col, 1.0);
+}`;

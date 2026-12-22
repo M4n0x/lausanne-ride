@@ -4,7 +4,8 @@ Generic bike-share docks (no PubliBike / Lime / Velospot names or marks) at form
 main squares.
 
 ```sh
-node pipeline/docks/build.mjs     # < 1 s → public/data/docks/docks.json, reports/docks/pipeline.json
+node pipeline/docks/build.mjs                 # full placement (~15 min) → public/data/docks/docks.json, reports/docks/pipeline.json
+node pipeline/docks/build.mjs --spawns-only  # keep dock positions, re-pick spawns only (fast) after new obstacles
 node --test test/docks.test.js
 ```
 

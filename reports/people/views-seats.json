@@ -1,0 +1,5 @@
+[
+ {"name":"terrace","eval":"(()=>{const h=__game.ctx.heightfield;const g=h.getHeight(-531.6,782.8);__game.setCamera(-538,g+1.8,789,-531.6,g+0.7,782.8);})()","wait":3500},
+ {"name":"bench","eval":"(()=>{const h=__game.ctx.heightfield;const g=h.getHeight(-668.9,766);__game.setCamera(-664,g+1.7,760,-668.9,g+0.6,766);})()","wait":3500},
+ {"name":"busstop","eval":"(()=>{const h=__game.ctx.heightfield;const g=h.getHeight(-630.3,761.2);__game.setCamera(-622,g+1.8,768,-630.3,g+0.9,761.2);})()","wait":3500}
+]

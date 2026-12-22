@@ -1,0 +1,7 @@
+{"note": "Platform extents (local x, m) at the Gare de Lausanne, set by hand from the SWISSIMAGE orthophoto; a/b = track refs.",
+ "platforms": [
+  {"name": "1", "a": "1", "side": -1, "w": 7.0, "x0": -575, "x1": -205},
+  {"name": "3-4", "a": "3", "b": "4", "x0": -575, "x1": -205},
+  {"name": "5-6", "a": "5", "b": "6", "x0": -575, "x1": -205},
+  {"name": "7-8", "a": "7", "b": "8", "x0": -575, "x1": -205}
+ ]}

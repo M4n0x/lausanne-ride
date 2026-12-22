@@ -1,0 +1,18 @@
+{
+ "name": "Plaster007 (ambientCG), used as weathered sandstone grain under procedural ashlar",
+ "source": "ambientCG",
+ "url": "https://ambientcg.com/view?id=Plaster007",
+ "license": "CC0-1.0",
+ "author": "Lennart Demes (ambientCG)",
+ "sizeM": 2.0,
+ "meanAlbedoLinear": [
+  0.5313,
+  0.5255,
+  0.4823
+ ],
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ]
+}
