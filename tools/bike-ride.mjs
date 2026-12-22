@@ -6,7 +6,8 @@
 //   node tools/bike-ride.mjs [--from cathedralTerrace] [--to ouchy] [--max 900] [--out reports/bike/ride-log.json]
 //
 // Prints a summary: time, distance, max speed, min/max y, NaN check, min clearance above terrain,
-// wall hits, splashes, stuck recoveries. Exit code 1 if NaN or the bike ever went below terrain − 0.05.
+// wall hits, splashes, stuck recoveries, time / distance walking the bike (push mode), braking time and
+// fall-through recoveries (state.recovered). Exit code 1 if NaN or the bike ever went below terrain − 0.05.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -142,7 +143,7 @@ const start = pts[0];
 const st = createBikeState({ x: start.x, z: start.z, heading: geo.dirToHeading(pts[3].x - start.x, pts[3].z - start.z) }, world);
 let idx = 0;
 const log = [];
-const stats = { maxSpeed: 0, minY: Infinity, maxY: -Infinity, minClear: Infinity, nan: false, dist: 0, stuck: 0, skips: 0, splashes: 0, respawns: 0, airTime: 0, stuckAt: [] };
+const stats = { maxSpeed: 0, minY: Infinity, maxY: -Infinity, minClear: Infinity, nan: false, dist: 0, stuck: 0, skips: 0, splashes: 0, respawns: 0, airTime: 0, stuckAt: [], pushTime: 0, brakeTime: 0, pushDist: 0 };
 let recover = 0, recoverSteer = 0, lastProgT = 0, lastProgIdx = 0, stuckHere = 0;
 const wrap = geo.wrapAngle;
 let t = 0, finished = false;
@@ -175,6 +176,8 @@ while (t < MAX_T) {
   if (ev === 'splash') stats.splashes++;
   if (ev === 'respawn') stats.respawns++;
   if (!st.grounded) stats.airTime += STEP;
+  if (st.pushing) { stats.pushTime += STEP; stats.pushDist += Math.hypot(st.x - px, st.z - pz); }
+  if (st.braking) stats.brakeTime += STEP;
   stats.dist += Math.hypot(st.x - px, st.z - pz);
   for (const k of ['x', 'y', 'z', 'speed', 'vy', 'heading']) if (!Number.isFinite(st[k])) stats.nan = true;
   if (stats.nan) break;
@@ -208,6 +211,7 @@ const summary = {
   minY: +stats.minY.toFixed(2), maxY: +stats.maxY.toFixed(2), nan: stats.nan,
   minClearance: +stats.minClear.toFixed(3), minClearanceAt: stats.minClearAt,
   airTime: +stats.airTime.toFixed(2), wallHits: st.hits, splashes: stats.splashes, respawns: stats.respawns,
+  pushTime: +stats.pushTime.toFixed(1), pushDist: Math.round(stats.pushDist), brakeTime: +stats.brakeTime.toFixed(1), recovered: st.recovered,
   stuckRecoveries: stats.stuck, skips: stats.skips, stuckAt: stats.stuckAt.slice(0, 20),
   end: { x: +st.x.toFixed(1), z: +st.z.toFixed(1), distToGoal: +Math.hypot(TO.x - st.x, TO.z - st.z).toFixed(1) },
   colliders: colliderReport,

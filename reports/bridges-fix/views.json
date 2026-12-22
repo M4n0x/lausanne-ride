@@ -1,0 +1,10 @@
+[
+ {"name":"chauderon-ride","teleport":[-770,-900,-2.68],"wait":2500},
+ {"name":"chauderon-junction","cam":[-775,500,-870,-800,486,-850]},
+ {"name":"grandpont-ne-end","teleport":[-172,-662,-0.63],"wait":2500},
+ {"name":"grandpont-sw-end","teleport":[-262,-797,2.56],"wait":2500},
+ {"name":"grandpont-side","cam":[-135,505,-790,-215,486,-730]},
+ {"name":"bessieres-ride","teleport":[162,-809,2.40],"wait":2500},
+ {"name":"bessieres-seam","teleport":[160,-820,2.30],"wait":2500},
+ {"name":"bessieres-side","cam":[240,515,-820,195,500,-772]}
+]

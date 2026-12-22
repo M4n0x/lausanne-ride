@@ -66,3 +66,16 @@ test('every open-lake cell is water', () => {
   assert.ok(n > 30000);
   assert.equal(bad, 0);
 });
+
+test('beyond the core: horizon-ring lake, continuous with the core shoreline', () => {
+  assert.ok(mask.ring, 'ring mask loaded');
+  assert.ok(mask.isWater(0, 4000), 'ring lake south of Ouchy');
+  assert.ok(mask.isWater(-2000, 1500) && mask.isWater(2000, 1500), 'lake beside the core (Vidy / Pully)');
+  assert.ok(!mask.isWater(-3000, -2000) && !mask.isWater(3000, -2000), 'land north of the lake in the ring');
+  assert.ok(mask.isWater(0, 20000), 'beyond the ring: open water (far land covers it)');
+  // the shoreline does not jump where the core grid meets the ring
+  for (const [xa, xb] of [[-1245, -1255], [1245, 1255]]) {
+    const shore = (x) => { let z = -1400; while (!mask.isWater(x, z)) z += 1; return z; };
+    assert.ok(Math.abs(shore(xa) - shore(xb)) < 40, `shore continuity at x=${xa}/${xb}: ${shore(xa)} vs ${shore(xb)}`);
+  }
+});

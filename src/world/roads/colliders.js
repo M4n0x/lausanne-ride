@@ -3,12 +3,13 @@
 //
 // bridges.json (pipeline/roads/build_roads.py):
 //   decks[]       { id, name, railings, pts: [[x,z,y,width?], ...], width? }
-//                 'outline/…' / 'chain/…' = whole structure (outer parapets → railings),
+//                 'outline/…' / 'chain/…' = whole structure (outer parapets → railings along the
+//                                            structure's edges, open at its `gaps`),
 //                 'way/<osm id>'          = the riding surface of each OSM bridge way (no railings,
 //                                            so you can move between carriageway and pavement).
 //   structures[]  piers { x,z,tx,tz,u0,u1,t,y0,y1 }: solid from the ground (y0) to the deck
 //                 underside (y1) → riders under the bridge hit them, riders on top don't.
-import { stationChain, abutmentRanges } from './build.js';
+import { stationChain, abutmentRanges, railRuns, railPoints, inGap } from './build.js';
 
 export async function registerColliders(world, { assets, heightfield }) {
   let data;
@@ -17,21 +18,53 @@ export async function registerColliders(world, { assets, heightfield }) {
   } catch {
     return { decks: 0, piers: 0 };
   }
-  let decks = 0, piers = 0, walls = 0;
+  let decks = 0, piers = 0, walls = 0, rails = 0;
+  const structs = new Map((data.structures || []).map((s) => [s.id, s]));
   for (const d of data.decks || []) {
     const pts = d.pts;
     if (!pts || pts.length < 2) continue;
+    // structure decks: the railings follow the structure's stations and skip its gaps (same as the
+    // renderer, build.js railRuns), so they are added below instead of by addDeck
+    const struct = d.railings ? structs.get(d.id) : null;
+    if (struct) {
+      const chain = stationChain(struct.stations);
+      if (chain.S.length >= 2) {
+        const runs = railRuns(struct, chain.L);
+        for (const side of [-1, 1]) {
+          const key = side < 0 ? 'uL' : 'uR';
+          for (const run of runs[side]) {
+            const rp = railPoints(chain, run);
+            for (let i = 0; i < rp.length - 1; i++) {
+              const a = rp[i], b = rp[i + 1];
+              const ax = a.x + a.nx * a[key], az = a.z + a.nz * a[key];
+              const bx = b.x + b.nx * b[key], bz = b.z + b.nz * b[key];
+              const len = Math.hypot(bx - ax, bz - az);
+              if (len < 1e-3) continue;
+              const pieces = Math.max(1, Math.ceil(len / 4));
+              for (let p = 0; p < pieces; p++) {
+                const t0 = p / pieces, t1 = (p + 1) / pieces;
+                const ya = a.y + (b.y - a.y) * t0, yb = a.y + (b.y - a.y) * t1;
+                world.addWall(ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1,
+                  { yMin: Math.min(ya, yb) - 0.3, yMax: Math.max(ya, yb) + 1.1, kind: 'railing', id: d.id });
+                rails++;
+              }
+            }
+          }
+        }
+      }
+    }
+    const railings = !!d.railings && !struct;
     if (pts[0].length >= 4) {
       // per-station widths: one deck piece per segment (width = mean of its two stations)
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
         world.addDeck([{ x: a[0], z: a[1], y: a[2] }, { x: b[0], z: b[1], y: b[2] }], (a[3] + b[3]) / 2,
-          { kind: 'bridge', id: d.id, railings: !!d.railings });
+          { kind: 'bridge', id: d.id, railings });
         decks++;
       }
     } else {
       world.addDeck(pts.map((p) => ({ x: p[0], z: p[1], y: p[2] })), d.width,
-        { kind: 'bridge', id: d.id, railings: !!d.railings });
+        { kind: 'bridge', id: d.id, railings });
       decks++;
     }
   }
@@ -60,6 +93,7 @@ export async function registerColliders(world, { assets, heightfield }) {
         const yMax = Math.min(ab[i].yb, ab[i + 1].yb);
         if (yMax - Math.min(ab[i].gl, ab[i].gr) < 0.6) continue; // too low to matter (kerb)
         for (const side of ['uL', 'uR']) {
+          if (inGap(s, side === 'uL' ? -1 : 1, a.s, b.s)) continue; // a way joins the deck here
           world.addWall(a.x + a.nx * a[side], a.z + a.nz * a[side], b.x + b.nx * b[side], b.z + b.nz * b[side],
             { yMin: Math.min(ab[i].gl, ab[i].gr) - 1, yMax, kind: 'wall', id: `${s.id}/abutment` });
           walls++;
@@ -67,5 +101,5 @@ export async function registerColliders(world, { assets, heightfield }) {
       }
     }
   }
-  return { decks, piers, walls };
+  return { decks, piers, walls, rails };
 }

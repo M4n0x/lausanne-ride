@@ -1,0 +1,6 @@
+[
+ {"name": "city-from-lake", "cam": [-300,1100,2300, 0,430,-600], "wait": 3000, "eval": "setInterval(()=>document.querySelectorAll('vite-error-overlay').forEach(e=>e.remove()),100)"},
+ {"name": "high-north", "cam": [0,1400,-3200, 0,420,0], "wait": 3000},
+ {"name": "low-to-vidy", "cam": [-900,385,780, -4000,372,0], "wait": 2500},
+ {"name": "low-to-pully", "cam": [900,385,1150, 4000,372,1300], "wait": 2500}
+]

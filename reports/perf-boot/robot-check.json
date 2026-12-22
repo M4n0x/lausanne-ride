@@ -1,0 +1,60 @@
+{
+ "state": "ride",
+ "errors": [],
+ "frames": 3598,
+ "timings": {
+  "boot": 0,
+  "heightfield": 3,
+  "layers": {
+   "audio": 15,
+   "sky": 41,
+   "props": 67,
+   "landmarks": 70,
+   "docks": 74,
+   "trees": 131,
+   "buildings": 155,
+   "horizon": 197,
+   "water": 198,
+   "terrain": 297,
+   "roads": 351
+  },
+  "colliders": {
+   "roads": 46,
+   "docks": 74,
+   "props": 105,
+   "trees": 131,
+   "buildings": 165
+  },
+  "ready": 1551,
+  "warmup": 1141
+ },
+ "player": {
+  "x": -557.0632488498512,
+  "z": 655.6887412379637
+ },
+ "imagery": {
+  "lowMs": 258,
+  "readyMs": 261,
+  "lowBytes": 1859366,
+  "highBytesOnDisk": 18337232,
+  "highLoads": 18,
+  "highFailed": 0,
+  "downgrades": 2,
+  "resident": 16,
+  "inflight": 0,
+  "maxSwapMs": 0.8,
+  "lastSwapMs": 0.1,
+  "prefetched": 0,
+  "prefetchInflight": 0,
+  "blobHits": 0
+ },
+ "horizon": {
+  "ring": 197,
+  "far": 1778,
+  "blocks": 1601,
+  "ringTex": 1696,
+  "all": 1778
+ },
+ "moved": 222.01980505555875,
+ "console": []
+}

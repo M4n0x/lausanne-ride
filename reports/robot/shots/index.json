@@ -1,0 +1,437 @@
+[
+ {
+  "name": "01-fall-through-buildings",
+  "file": "01-fall-through-buildings.png",
+  "above": "01-fall-through-buildings-above.png",
+  "rank": 1,
+  "cat": "fall-through",
+  "owner": "buildings",
+  "x": 0.7,
+  "z": -1032.4,
+  "y": 511.24,
+  "teleport": [
+   3.26,
+   -1035.63,
+   -2.4713988569872183
+  ],
+  "blocker": {
+   "type": "inside-solid",
+   "kind": "building",
+   "id": "building:621",
+   "deck": false
+  },
+  "ways": [
+   {
+    "id": 956209884,
+    "name": null,
+    "kind": "footway"
+   },
+   {
+    "id": 956209885,
+    "name": null,
+    "kind": "footway"
+   },
+   {
+    "id": 956209888,
+    "name": null,
+    "kind": "footway"
+   },
+   {
+    "id": 956209890,
+    "name": null,
+    "kind": "footway"
+   }
+  ]
+ },
+ {
+  "name": "02-wall-on-way-buildings",
+  "file": "02-wall-on-way-buildings.png",
+  "above": "02-wall-on-way-buildings-above.png",
+  "rank": 2,
+  "cat": "wall-on-way",
+  "owner": "buildings",
+  "x": 100.7,
+  "z": -740.1,
+  "y": 487.38,
+  "teleport": [
+   94.39,
+   -742.32,
+   1.954
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "building",
+   "id": "building:893",
+   "x": 100.88,
+   "z": -739.7,
+   "crossesWay": true
+  },
+  "ways": [
+   {
+    "id": 375289922,
+    "name": null,
+    "kind": "footway"
+   },
+   {
+    "id": 69720414,
+    "name": null,
+    "kind": "service"
+   },
+   {
+    "id": 375289927,
+    "name": null,
+    "kind": "footway"
+   }
+  ]
+ },
+ {
+  "name": "03-wall-on-way-bridges",
+  "file": "03-wall-on-way-bridges.png",
+  "above": "03-wall-on-way-bridges-above.png",
+  "rank": 3,
+  "cat": "wall-on-way",
+  "owner": "bridges",
+  "x": -795.7,
+  "z": -848.7,
+  "y": 487.99,
+  "teleport": [
+   -792.78,
+   -854.61,
+   -2.682
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "railing",
+   "id": "chain/83629360",
+   "x": -795.88,
+   "z": -848.34,
+   "crossesWay": true
+  },
+  "ways": [
+   {
+    "id": 23407531,
+    "name": "Pont Chauderon",
+    "kind": "secondary"
+   }
+  ]
+ },
+ {
+  "name": "04-wall-on-way-buildings",
+  "file": "04-wall-on-way-buildings.png",
+  "above": "04-wall-on-way-buildings-above.png",
+  "rank": 4,
+  "cat": "wall-on-way",
+  "owner": "buildings",
+  "x": 406.6,
+  "z": 532.3,
+  "y": 395.57,
+  "teleport": [
+   399.65,
+   528.07,
+   2.047
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "building",
+   "id": "building:2441",
+   "x": 405.87,
+   "z": 531.28,
+   "crossesWay": true
+  },
+  "ways": [
+   {
+    "id": 24717844,
+    "name": "Chemin du Pont-du-Diable",
+    "kind": "path"
+   },
+   {
+    "id": 248108292,
+    "name": "Chemin de la Vuachère",
+    "kind": "path"
+   }
+  ]
+ },
+ {
+  "name": "05-wall-on-way-buildings",
+  "file": "05-wall-on-way-buildings.png",
+  "above": "05-wall-on-way-buildings-above.png",
+  "rank": 5,
+  "cat": "wall-on-way",
+  "owner": "buildings",
+  "x": 109.7,
+  "z": -738.9,
+  "y": 487.79,
+  "teleport": [
+   106.65,
+   -745.05,
+   2.491
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "building",
+   "id": "building:893",
+   "x": 110.89,
+   "z": -739.48,
+   "crossesWay": true
+  },
+  "ways": [
+   {
+    "id": 69720414,
+    "name": null,
+    "kind": "service"
+   },
+   {
+    "id": 375289920,
+    "name": null,
+    "kind": "footway"
+   },
+   {
+    "id": 375289912,
+    "name": null,
+    "kind": "footway"
+   }
+  ]
+ },
+ {
+  "name": "06-wall-on-way-buildings",
+  "file": "06-wall-on-way-buildings.png",
+  "above": "06-wall-on-way-buildings-above.png",
+  "rank": 6,
+  "cat": "wall-on-way",
+  "owner": "buildings",
+  "x": 454,
+  "z": -643.5,
+  "y": 512.76,
+  "teleport": [
+   454.47,
+   -643.35,
+   -1.948045386437296
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "building",
+   "id": "building:1012",
+   "x": 453.94,
+   "z": -643.14,
+   "crossesWay": true
+  },
+  "ways": [
+   {
+    "id": 304691295,
+    "name": null,
+    "kind": "footway"
+   },
+   {
+    "id": 360123304,
+    "name": null,
+    "kind": "footway"
+   }
+  ]
+ },
+ {
+  "name": "07-ledge-terrain",
+  "file": "07-ledge-terrain.png",
+  "above": "07-ledge-terrain-above.png",
+  "rank": 7,
+  "cat": "ledge",
+  "owner": "terrain",
+  "x": -141.4,
+  "z": -586.8,
+  "y": 489.17,
+  "teleport": [
+   -146.17,
+   -590.44,
+   2.223
+  ],
+  "blocker": {
+   "type": "step",
+   "height": 1.3,
+   "at": 1,
+   "deck": false
+  },
+  "ways": [
+   {
+    "id": 86932058,
+    "name": "Rue du Petit-Chêne",
+    "kind": "pedestrian"
+   },
+   {
+    "id": 5118828,
+    "name": "Tunnel Ouest Saint-François",
+    "kind": "footway"
+   }
+  ]
+ },
+ {
+  "name": "08-wall-on-way-props",
+  "file": "08-wall-on-way-props.png",
+  "above": "08-wall-on-way-props-above.png",
+  "rank": 8,
+  "cat": "wall-on-way",
+  "owner": "props",
+  "x": 57,
+  "z": -839.9,
+  "y": 510.39,
+  "teleport": [
+   63.4,
+   -837.07,
+   -1.155
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "wall",
+   "id": "fence"
+  },
+  "ways": [
+   {
+    "id": 916821925,
+    "name": null,
+    "kind": "footway"
+   },
+   {
+    "id": 342145006,
+    "name": null,
+    "kind": "steps"
+   }
+  ]
+ },
+ {
+  "name": "09-wall-on-way-buildings",
+  "file": "09-wall-on-way-buildings.png",
+  "above": "09-wall-on-way-buildings-above.png",
+  "rank": 9,
+  "cat": "wall-on-way",
+  "owner": "buildings",
+  "x": -640.5,
+  "z": -996.2,
+  "y": 489.05,
+  "teleport": [
+   -646.2,
+   -1000.13,
+   1.911
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "building",
+   "id": "building:679",
+   "x": -639.6,
+   "z": -997.79,
+   "crossesWay": true
+  },
+  "ways": [
+   {
+    "id": 1492555155,
+    "name": null,
+    "kind": "steps"
+   },
+   {
+    "id": 1492555157,
+    "name": null,
+    "kind": "footway"
+   },
+   {
+    "id": 1492555158,
+    "name": null,
+    "kind": "footway"
+   }
+  ]
+ },
+ {
+  "name": "10-wall-on-way-buildings",
+  "file": "10-wall-on-way-buildings.png",
+  "above": "10-wall-on-way-buildings-above.png",
+  "rank": 10,
+  "cat": "wall-on-way",
+  "owner": "buildings",
+  "x": -646.2,
+  "z": -922.6,
+  "y": 479.21,
+  "teleport": [
+   -646.59,
+   -931.16,
+   2.967
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "building",
+   "id": "building:741",
+   "x": -645.37,
+   "z": -924.27,
+   "crossesWay": true
+  },
+  "ways": [
+   {
+    "id": 25869607,
+    "name": null,
+    "kind": "footway"
+   },
+   {
+    "id": 33819043,
+    "name": null,
+    "kind": "footway"
+   }
+  ]
+ },
+ {
+  "name": "11-wall-on-way-buildings",
+  "file": "11-wall-on-way-buildings.png",
+  "above": "11-wall-on-way-buildings-above.png",
+  "rank": 11,
+  "cat": "wall-on-way",
+  "owner": "buildings",
+  "x": -201.8,
+  "z": -1023.7,
+  "y": 504.98,
+  "teleport": [
+   -196.91,
+   -1018.87,
+   -0.802
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "building",
+   "id": "building:569",
+   "x": -201.94,
+   "z": -1023.74,
+   "crossesWay": true
+  },
+  "ways": [
+   {
+    "id": 1364600445,
+    "name": null,
+    "kind": "footway"
+   }
+  ]
+ },
+ {
+  "name": "12-wall-on-way-buildings",
+  "file": "12-wall-on-way-buildings.png",
+  "above": "12-wall-on-way-buildings-above.png",
+  "rank": 12,
+  "cat": "wall-on-way",
+  "owner": "buildings",
+  "x": -955.4,
+  "z": -988.8,
+  "y": 462.22,
+  "teleport": [
+   -948.7,
+   -987.41,
+   -1.354
+  ],
+  "blocker": {
+   "type": "collider",
+   "kind": "building",
+   "id": "building:666",
+   "x": -955.54,
+   "z": -988.92,
+   "crossesWay": true
+  },
+  "ways": [
+   {
+    "id": 1060258414,
+    "name": null,
+    "kind": "footway"
+   }
+  ]
+ }
+]

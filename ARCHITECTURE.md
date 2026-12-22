@@ -112,7 +112,7 @@ quality { shadows, pixelRatio, preset }   // 'high' | 'low'
 focus: THREE.Vector3                      // point of interest for LOD/streaming/shadows (player or flyover target)
 time, state                               // 'loading'|'flyover'|'ride'|'paused'|'debug'
 layers { name -> instance }
-spawn {x,z,heading,label} | null          // set by docks layer during load (spawn dock)
+spawn {x,z,heading,label} | null          // set by docks layer during load (start dock: Ouchy, by the lake)
 docks [] , roads (parsed roads.json) | null, sun (DirectionalLight) | null
 player, hud
 progress(name, fraction, label)           // report loading progress (0..1)
@@ -133,6 +133,9 @@ export default {
 - Never block the main thread > 50 ms in one go: chunk heavy work across frames or use a Worker.
 - Shadows: `castShadow`/`receiveShadow` only where it matters; honour `ctx.quality.shadows`.
 - Don't create lights (sky layer owns sun/hemisphere/fog/background/environment).
+- Depth: the renderer uses `reversedDepthBuffer: true` (float depth where available), near plane
+  0.25–40 m (adaptive), far 60 km. Don't write gl_FragDepth / set gl_Position.z by hand; no
+  logarithmic depth. Coplanar decals: use polygonOffset or a small lift, not a depth hack.
 
 ### 5.4 Collider contract (`src/world/<name>/colliders.js`)
 ```js
@@ -170,7 +173,11 @@ Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ obj
 - Autopilot `src/robot/autopilot.js`: `createAutopilot(ctx, player, {seed})` → `{ update(dt) }`.
 - Events (`src/core/events.js`): `state {from,to}`, `layer:loaded`, `dock:enter {dock}`, `dock:leave {dock}`,
   `dock:checkin {dock, visited, total}`, `landmark:near {landmark, discovered, total}`, `player:splash {x,z}`,
-  `player:respawn {x,z,reason}`, `toast {text, ms}`, `caption {title, subtitle, ms}` (flyover titles), `bell`.
+  `player:respawn {x,z,reason}`, `toast {text, ms}`, `caption {title, subtitle, ms}` (flyover titles), `bell`,
+  `quality {shadows, pixelRatio, preset}` (emitted by the HUD menu when settings change).
+- Game theme: land by the lake at Ouchy (372 m), ride anywhere — the natural goal is the climb to the
+  Cathédrale (528 m): "Ça monte". UI copy is English; place names stay French.
+- URL: `?nohud` hides all HUD UI (clean screenshots); `?noreverse` disables the reversed depth buffer.
 - `ctx.flyover` = the running flyover instance (null after landing) — tools may call `seek(t)` if provided.
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)

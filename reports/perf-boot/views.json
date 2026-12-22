@@ -1,0 +1,5 @@
+[
+ { "name": "t00", "eval": "(()=>{const f=window.__game.ctx.flyover; f.hold=true; f.seek(0)})()", "wait": 6000 },
+ { "name": "t10", "eval": "(()=>{const f=window.__game.ctx.flyover; f.hold=true; f.seek(10)})()", "wait": 5000 },
+ { "name": "t20", "eval": "(()=>{const f=window.__game.ctx.flyover; f.hold=true; f.seek(20)})()", "wait": 5000 }
+]

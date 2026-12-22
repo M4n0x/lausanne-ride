@@ -10,11 +10,15 @@
 //   A=(i,j) NW, B=(i+1,j) NE, C=(i,j+1) SW, D=(i+1,j+1) SE -> triangles (A, C, B), (B, C, D)
 // At s = 1 the mesh equals Heightfield.getHeight exactly (except the render-only lake depression).
 //
-// Lake depression: vertices with h <= lakeLevel + LAKE_EPS are drawn at lakeLevel - LAKE_DROP so a
-// water surface at lakeLevel never z-fights the lake bed (physics keeps using the heightfield).
+// Lake depression: vertices with h <= lakeLevel + LAKE_EPS that are real lake (water agent's mask,
+// see lakeFlagsFromMask) are drawn at lakeLevel - LAKE_DROP so a water surface at lakeLevel never
+// z-fights the lake bed (physics keeps using the heightfield). Inland dry hollows (e.g. by the
+// château d'Ouchy) keep their true height. Without a mask every low vertex is lowered (old rule).
 //
 // Skirts: every chunk gets a vertical skirt hanging below its 4 edges (depth = worst edge
 // error of any LOD of this chunk + margin) so LOD neighbours never show cracks.
+
+import { WATER_EDGE } from '../water/mask.js';
 
 export const CELLS = 125; // cells per chunk side (250 m at 2 m)
 export const LOD_STEPS = [1, 2, 4, 8, 16];
@@ -43,19 +47,47 @@ export function sampleIndices(a0, a1, s) {
   return out;
 }
 
+/**
+ * Per-vertex lake flags (Uint8Array cols × rows, 1 = real lake) from the water mask
+ * (src/world/water/mask.js). The mask must be on the heightfield grid (same x0/z0/res/cols/rows);
+ * otherwise it is sampled with mask.isWater(x, z). Returns null when no mask is given.
+ */
+export function lakeFlagsFromMask(hf, mask) {
+  if (!mask) return null;
+  const { cols, rows, res, x0, z0, data } = hf;
+  const flags = new Uint8Array(cols * rows);
+  const lim = hf.lakeLevel + LAKE_EPS;
+  const sameGrid = mask.cols === cols && mask.rows === rows && mask.res === res && mask.x0 === x0 && mask.z0 === z0
+    && mask.data && mask.meta?.encoding;
+  // mask.isWater(x, z) at a vertex == signedDistance > WATER_EDGE; on the same grid that is a raw
+  // byte compare: (v - offset) / scale > edge  <=>  v > offset + edge * scale
+  const edge = WATER_EDGE;
+  const vMin = sameGrid ? mask.meta.encoding.offset + edge * mask.meta.encoding.scale : 0;
+  for (let k = 0; k < flags.length; k++) {
+    if (data[k] > lim) continue;
+    if (sameGrid) flags[k] = mask.data[k] > vMin ? 1 : 0;
+    else flags[k] = mask.isWater(x0 + (k % cols) * res, z0 + Math.floor(k / cols) * res) ? 1 : 0;
+  }
+  return flags;
+}
+
+/** true if grid vertex (i, j) is drawn as lake bed. `lake` = lakeFlagsFromMask(...) or null. */
+export function isLakeVertex(hf, i, j, lake = null) {
+  const k = j * hf.cols + i;
+  return lake ? lake[k] === 1 : hf.data[k] <= hf.lakeLevel + LAKE_EPS;
+}
+
 /** Render height of grid vertex (lake depressed). */
-export function displayHeight(hf, i, j) {
-  const h = hf.heightAt(i, j);
-  const lake = hf.lakeLevel;
-  return h <= lake + LAKE_EPS ? lake - LAKE_DROP : h;
+export function displayHeight(hf, i, j, lake = null) {
+  return isLakeVertex(hf, i, j, lake) ? hf.lakeLevel - LAKE_DROP : hf.heightAt(i, j);
 }
 
 /** World-space AABB of the chunk's display surface (cheap scan of the full-res vertices). */
-export function chunkExtents(hf, cx, cz) {
+export function chunkExtents(hf, cx, cz, lake = null) {
   const { i0, j0, i1, j1 } = chunkVertexRange(hf, cx, cz);
   let yMin = Infinity, yMax = -Infinity;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const y = displayHeight(hf, i, j);
+    const y = displayHeight(hf, i, j, lake);
     if (y < yMin) yMin = y;
     if (y > yMax) yMax = y;
   }
@@ -70,11 +102,11 @@ export function chunkExtents(hf, cx, cz) {
  * Worst vertical deviation, along the chunk's 4 edges, between any coarse LOD edge and the
  * full-resolution edge. Used as skirt depth (same for every LOD of the chunk).
  */
-export function chunkEdgeError(hf, cx, cz, steps = LOD_STEPS) {
+export function chunkEdgeError(hf, cx, cz, steps = LOD_STEPS, lake = null) {
   const { i0, j0, i1, j1 } = chunkVertexRange(hf, cx, cz);
   let err = 0;
   const edge = (fixed, a0, a1, alongI) => {
-    const H = alongI ? (a) => displayHeight(hf, a, fixed) : (a) => displayHeight(hf, fixed, a);
+    const H = alongI ? (a) => displayHeight(hf, a, fixed, lake) : (a) => displayHeight(hf, fixed, a, lake);
     for (const s of steps) {
       if (s === 1) continue;
       const smp = sampleIndices(a0, a1, s);
@@ -102,7 +134,7 @@ export function chunkEdgeError(hf, cx, cz, steps = LOD_STEPS) {
  * @param cx, cz  chunk indices
  * @param step    LOD step (1 = full 2 m resolution)
  * @param opts    { rect: {x0,z0,x1,z1} for UVs (imagery rect), skirtDepth (m, default from edge error),
- *                  skirts: true }
+ *                  skirts: true, lake: lakeFlagsFromMask(...) | null }
  * @returns { positions: Float32Array, normals: Float32Array, uvs: Float32Array,
  *            indices: Uint16Array|Uint32Array, nx, nz, gridVertexCount, gridTriangleCount, bounds }
  */
@@ -117,7 +149,8 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
     x0: hf.x0 + i0 * res, z0: hf.z0 + j0 * res, x1: hf.x0 + i1 * res, z1: hf.z0 + j1 * res,
   };
   const rw = rect.x1 - rect.x0, rh = rect.z1 - rect.z0;
-  const depth = skirts ? (opts.skirtDepth ?? chunkEdgeError(hf, cx, cz) + 1) : 0;
+  const lakeFlags = opts.lake || null;
+  const depth = skirts ? (opts.skirtDepth ?? chunkEdgeError(hf, cx, cz, LOD_STEPS, lakeFlags) + 1) : 0;
 
   const gridV = nx * nz;
   const skirtV = skirts ? 2 * (nx + nz) : 0;
@@ -141,7 +174,7 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
       const x = hf.x0 + i * res;
       const k = r * nx + c;
       const h = d[j * cols + i];
-      const lakeV = h <= lake + LAKE_EPS;
+      const lakeV = lakeFlags ? lakeFlags[j * cols + i] === 1 : h <= lake + LAKE_EPS;
       const y = lakeV ? lake - LAKE_DROP : h;
       positions[k * 3] = x; positions[k * 3 + 1] = y; positions[k * 3 + 2] = z;
       if (y < yMin) yMin = y;

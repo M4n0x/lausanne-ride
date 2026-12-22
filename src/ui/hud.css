@@ -21,7 +21,7 @@
   border-top: .4em solid var(--ui-ink);
 }
 .sp-top { display: flex; align-items: flex-end; gap: .4em; }
-.sp-num { font-size: 6.6em; line-height: .74; letter-spacing: -.055em; margin-left: -.04em; min-width: 1.15em; text-align: right; }
+.sp-num { font-size: 6.6em; line-height: .74; letter-spacing: -.055em; margin-left: -.04em; min-width: 1.15em; text-align: right; padding-right: .1em; }
 .sp-unit { font-size: 1.15em; padding-bottom: .1em; }
 .sp-row {
   display: grid; grid-template-columns: 1fr 1fr auto; column-gap: 1em; align-items: end;
@@ -243,3 +243,8 @@
 }
 
 .hud[data-state="paused"] .hud-keyhint, .hud[data-state="paused"] .hud-prompt, .hud[data-state="paused"] .hud-toasts { opacity: 0; }
+
+/* ?nohud: nothing but help / pause menu. Free debug camera: no ride HUD, cards or messages. */
+.hud.is-nohud .hud-ride, .hud.is-nohud .hud-intro, .hud.is-nohud .hud-toasts, .hud.is-nohud .hud-card, .hud.is-nohud .hud-splash,
+.hud[data-state="debug"] .hud-ride, .hud[data-state="debug"] .hud-toasts, .hud[data-state="debug"] .hud-card, .hud[data-state="debug"] .hud-splash,
+.hud[data-state="loading"] .hud-card, .hud[data-state="flyover"] .hud-card { display: none; }

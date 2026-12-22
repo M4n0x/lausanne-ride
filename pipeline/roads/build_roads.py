@@ -26,6 +26,7 @@ from shapely.ops import unary_union, linemerge  # noqa: E402
 
 from common import (BOUNDS, OUT, RAW_OSM, RAW_OVT, REPORT, Heightfield, r1, r2, to_local,  # noqa: E402
                     write_json)
+import bridge_fix  # noqa: E402
 
 MARGIN = 10.0  # keep way parts up to this far outside the core area (continuity at the edges)
 
@@ -255,6 +256,10 @@ def bridge_heights(ways, hf, report):
             for k, n in enumerate(w['nodes']):
                 street_at[n].append((w, k))
     approaches = []
+    pinned = []
+    street_lines = [LineString(list(zip(w['x'], w['z']))) for w in ways
+                    if not w['bridge'] and not w['hidden'] and not w['area'] and len(w['x']) >= 2]
+    street_tree = shapely.STRtree(street_lines)
 
     def street_end_height(n, x, z, members):
         """Terrain where the chain end joins the streets. The 2 m DTM often has the valley cliff right
@@ -298,6 +303,13 @@ def bridge_heights(ways, hf, report):
         L = s[-1] if s[-1] > 0 else 1
         y = ends[0][0] + (ends[1][0] - ends[0][0]) * s / L
         ground = hf.h(P[:, 0], P[:, 1])
+        # low decks: a street/path crossing (or joining) the deck at grade pins the deck to its height
+        # (no railing/slab hanging 0.3-2.5 m over a way that cannot pass under it)
+        pins = bridge_fix.crossing_pins(P, s, y, ground, street_tree, street_lines, hf)
+        if pins:
+            y = np.interp(s, [0.0] + [q[0] for q in pins] + [float(s[-1])],
+                          [float(y[0])] + [q[1] for q in pins] + [float(y[-1])])
+            pinned.append({'ways': [w['osm']['id'] for w in members], 'pins': [[r1(a), r2(b)] for a, b in pins]})
         clamped = int((y < ground - 0.3).sum())
         y = np.maximum(y, ground + 0.05 * (np.arange(len(y)) > 0) * (np.arange(len(y)) < len(y) - 1))
         ys = {}
@@ -308,6 +320,7 @@ def bridge_heights(ways, hf, report):
         for w in members:
             w['ys'] = [ys.get(n, solved.get(n)) for n in w['nodes']]
             w['group'] = ci
+            w['chain'] = (nodes, s)
         groups[ci] = members
         lift = s[-1] < 15 and abs(y[-1] - y[0]) / max(s[-1], 0.1) > 0.35
         for w in members:
@@ -325,6 +338,7 @@ def bridge_heights(ways, hf, report):
                       'clampedNodes': clamped, 'lift': bool(lift)})
     report['bridgeChains'] = comps
     report['approaches'] = approaches
+    report['pinnedDecks'] = pinned
     return groups, approaches
 
 
@@ -521,10 +535,46 @@ def bridge_structures(ways, groups, elements, hf, report):
 
     report['bridges'] = []
     used = set()
-    # 1) outline-based structures (Grand-Pont, Chauderon, Bessières, Marc-Dufour, ...)
+    # Chains hanging off an already built structure deck: when an end node was snapped to that deck,
+    # shift the chain (linear ramp of the difference) so the two decks meet without a step.
+    snapped = {}
+    report['chainsReattached'] = []
+
+    def reattach(gi):
+        members, lines = group_lines[gi]
+        nodes, s_ = members[0]['chain']
+        yn = {}
+        for w in members:
+            for n, y in zip(w['nodes'], w['ys']):
+                yn.setdefault(n, y)
+        L = float(s_[-1]) or 1.0
+        d0 = snapped[nodes[0]] - yn[nodes[0]] if nodes[0] in snapped else 0.0
+        d1 = snapped[nodes[-1]] - yn[nodes[-1]] if nodes[-1] in snapped else 0.0
+        if abs(d0) < 0.05 and abs(d1) < 0.05:
+            return
+        sn = dict(zip(nodes, s_))
+        for w in members:
+            w['ys'] = [y + d0 + (d1 - d0) * sn.get(n, 0.0) / L for n, y in zip(w['nodes'], w['ys'])]
+        group_lines[gi] = (members, [LineString([(w['x'][k], w['z'][k], w['ys'][k]) for k in range(len(w['nodes']))])
+                                     for w in members])
+        report['chainsReattached'].append({'ways': [w['osm']['id'] for w in members], 'd0': r2(d0), 'd1': r2(d1)})
+
+    def remember(gis):
+        for gi in gis:
+            for w in group_lines[gi][0]:
+                for n, y in zip(w['nodes'], w['ys']):
+                    snapped[n] = y
+
+    # 1) outline-based structures (Grand-Pont, Chauderon, Bessières, Marc-Dufour, ...); main roads first
+    KR = ['footway', 'path', 'steps', 'cycleway', 'pedestrian', 'service', 'living_street', 'residential',
+          'unclassified', 'tertiary', 'secondary', 'primary']
+    outlines.sort(key=lambda o: -max((KR.index(w['kind']) if w['kind'] in KR else 0)
+                                     for gi in o['members'] for w in group_lines[gi][0]) if o['members'] else 0)
     for o in outlines:
         if not o['members']:
             continue
+        for gi in o['members']:
+            reattach(gi)
         cand = []
         for gi in o['members']:
             members, lines = group_lines[gi]
@@ -570,16 +620,24 @@ def bridge_structures(ways, groups, elements, hf, report):
             if w['osm']['id'] in axis_ids(axis, members):
                 continue
             for k in range(len(w['nodes'])):
-                if inner.contains(Point(w['x'][k], w['z'][k])):
+                # nodes on the structure, and the end nodes just past it (OSM bridge ways often stop a few
+                # metres short of / beyond the outline, where the 2 m DTM has the valley cliff): the deck
+                # stays at the structure height, bridge_fix.fix_ends ramps it onto the street
+                pk = Point(w['x'][k], w['z'][k])
+                end = k in (0, len(w['nodes']) - 1)
+                if inner.contains(pk) or (end and o['poly'].distance(pk) < 10):
                     j = int(np.argmin((st[:, 0] - w['x'][k]) ** 2 + (st[:, 1] - w['z'][k]) ** 2))
                     if abs(w['ys'][k] - st[j, 2]) > 0.05:
                         moved += 1
                     w['ys'][k] = float(st[j, 2])
         report['bridges'][-1]['nodesSnappedToDeck'] = moved
+        remember(o['members'])
     # 2) other bridge groups: one structure per merged chain
-    for gi, (members, lines) in group_lines.items():
+    for gi in list(group_lines):
         if gi in used:
             continue
+        reattach(gi)
+        members, lines = group_lines[gi]
         if any(w.get('lift') for w in members):
             continue
         merged = linemerge(lines) if len(lines) > 1 else lines[0]
@@ -824,9 +882,12 @@ def main():
 
     groups, approaches = bridge_heights(ways, hf, report)
     structures, decks = bridge_structures(ways, groups, elements, hf, report)
+    approaches = bridge_fix.fix_ends(ways, approaches, hf, report)
     for ap in approaches:
         decks.append({'id': f"approach/{ap['node']}", 'name': None, 'railings': False, 'width': ap['width'],
                       'pts': ap['pts'], 'approach': True})
+    bridge_fix.postprocess(structures, ways, hf, report)
+    bridge_fix.end_seams(ways, hf, report, approaches)
 
     # roads.json
     out_ways = []
@@ -864,6 +925,13 @@ def main():
         'bounds': BOUNDS, 'ways': out_ways})
     sizes['bridges.json'] = write_json(os.path.join(OUT, 'bridges.json'), {
         'version': 1, 'structures': structures, 'decks': decks})
+    if '--bridges-only' in sys.argv:  # bridges.json + roads.json (ys) only; keep areas/render as they are
+        report['sizes'] = sizes
+        with open(os.path.join(REPORT, 'pipeline.json'), 'w') as f:
+            json.dump(report, f, indent=1, ensure_ascii=False)
+        print(json.dumps(report['bridgeFix'] | {'byStructure': len(report['bridgeFix']['byStructure'])}),
+              'endSeams', len(report['endSeams']))
+        return
     areas = build_areas(ways, elements, hf, report)
     sizes['areas.bin.gz'] = write_areas(os.path.join(OUT, 'areas.bin.gz'), areas)
     sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {

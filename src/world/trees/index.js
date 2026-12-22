@@ -68,6 +68,8 @@ export default {
   async load(ctx) {
     const trees = parseTrees(await ctx.assets.loadBinary(TREES_FILE));
     ctx.progress?.('layer:trees', 0.5, 'Trees');
+    // ground from the live heightfield: the baked y goes stale when terrain is reshaped
+    for (const t of trees) t.y = ctx.heightfield.getHeight(t.x, t.z);
     const { matrix, color, chunks } = prepare(trees);
     const perType = [0, 0, 0, 0];
     for (const t of trees) perType[t.type]++;

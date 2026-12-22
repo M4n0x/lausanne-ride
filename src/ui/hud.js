@@ -116,6 +116,8 @@ export function createHud(ctx) {
 
   const root = h('div.ui-root.hud', { id: 'hud' }, ride, intro, toasts, card, splash, help.el, menu.el);
   document.body.appendChild(root);
+  const applyHidden = () => toggle(root, 'is-nohud', hidden);
+  applyHidden();
 
   // ---------------------------------------------------------------- transient messages
   function toast(text, ms = 3000) {
@@ -217,11 +219,18 @@ export function createHud(ctx) {
     root.dataset.state = s || '';
     menu.set(s === 'paused');
     if (s === 'paused') help.set(false);
-    if (s === 'ride') { keysHintUntil = ctx.time + 12; }
+    if (s === 'ride') {
+      keysHintUntil = ctx.time + 12;
+      if (!goalShown) {
+        goalShown = true;
+        setTimeout(() => toast('Ride up to the Cathédrale — 156 m above the lake', 6500), 1200);
+      }
+    }
     if (s !== 'flyover') caption.classList.remove('is-in');
     dirtyText = true; mapAcc = 1;
   }
   let keysHintUntil = Infinity;
+  let goalShown = false;
   let textAcc = 1, mapAcc = 1, dirtyText = true;
   onState(ctx.state);
 
@@ -250,8 +259,16 @@ export function createHud(ctx) {
     const c = compassFromHeading(st.heading);
     setText(heading, `${c.cardinal}  ${c.deg}°`);
 
-    // counters
+    // counters — seeded from the layers' persisted state (docks: d.visited flags; landmarks:
+    // ctx.layers.landmarks.discovered Set), so a reload shows the stored progress before any event.
     const docks = getDocks();
+    const persisted = docks.reduce((n, d) => n + (d.visited === true ? 1 : 0), 0);
+    if (persisted > dockVisited) dockVisited = persisted;
+    const lmSet = ctx.layers?.landmarks?.discovered;
+    if (lmSet && typeof lmSet.forEach === 'function') {
+      lmSet.forEach((id) => discovered.add(String(id)));
+      if (lmSet.size > lmFound) lmFound = lmSet.size;
+    }
     const dTot = dockTotal ?? (docks.length || null);
     toggle(dockCount, 'is-hidden', !dTot);
     if (dTot) { setText(dockNum, String(dockVisited)); setText(dockOf, `/${dTot}`); }
@@ -281,7 +298,7 @@ export function createHud(ctx) {
     },
     toast,
     caption: showCaption,
-    setVisible(v) { hidden = !v; },
+    setVisible(v) { hidden = !v; applyHidden(); },
     stats() {
       return { street: lastStreet ?? null, grade: Math.round(grade), docks: [dockVisited, dockTotal ?? getDocks().length],
         landmarks: [lmFound, lmTotal ?? getLandmarks().length], mapLarge: minimap.large, streetIndex: streets?.size ?? 0 };

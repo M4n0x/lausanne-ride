@@ -106,3 +106,77 @@ test('docks: colliders registered, spawn dock has its middle slot free', () => {
   const y = hf.getHeight(p.x, p.z);
   assert.ok(world.collide(p.x + 0.3, p.z, 0.3, y).hit);
 });
+
+test('start dock: Ouchy by the lake, facing the lake, clean chase-camera line', async () => {
+  assert.equal(data.spawnId, 'navigation');
+  const sd = data.docks.find((d) => d.id === data.spawnId);
+  assert.ok(sd.spawn.x < -300 && sd.spawn.z > 700, 'start dock is at Ouchy');
+  // a world with everything that could block the view: + trees, props (docks already in)
+  const w = new CollisionWorld(hf);
+  for (const m of ['buildings', 'roads', 'trees', 'props', 'docks']) {
+    await (await import(`../src/world/${m}/colliders.js`)).registerColliders(w, env);
+  }
+  const s = sd.spawn;
+  const deg = (((s.heading * 180) / Math.PI) % 360 + 360) % 360;
+  assert.ok(deg >= 150 && deg <= 200, `heading ${deg.toFixed(0)}°`);
+  const y = w.groundAt(s.x, s.z, Infinity).y;
+  assert.ok(!w.collide(s.x, s.z, 0.6, y).hit, 'spawn collides');
+  const dx = Math.sin(s.heading), dz = -Math.cos(s.heading);
+  // ≥ 25 m clear and rideable ahead, and the water ≥ 8 m beyond that
+  const ray = w.raycast(s.x, s.z, dx, dz, 25, y);
+  assert.ok(!ray, `blocked ${ray?.dist.toFixed(1)} m ahead by ${ray?.kind} ${ray?.id}`);
+  let py = y;
+  for (let t = 0.5; t <= 33; t += 0.5) {
+    const g = w.groundAt(s.x + dx * t, s.z + dz * t, Infinity);
+    assert.notEqual(g.kind, 'water', `water ${t} m ahead`);
+    if (t <= 25) { assert.ok(Math.abs(g.y - py) < 0.3, `ledge ${t} m ahead`); assert.equal(w.insideSolid(s.x + dx * t, s.z + dz * t, g.y), null); }
+    py = g.y;
+  }
+  // nothing between the rider and the chase camera (7.5 m back, 3 m up)
+  const back = w.raycast(s.x, s.z, -dx, -dz, 7.5, y);
+  assert.ok(!back, `camera line blocked at ${back?.dist.toFixed(1)} m by ${back?.kind} ${back?.id}`);
+  assert.ok(hf.getHeight(s.x - dx * 7.5, s.z - dz * 7.5) < y + 2, 'camera spot below ground');
+  // the start dock keeps its empty slot
+  assert.ok(emptySlots(sd, true).has(Math.floor(sd.capacity / 2)));
+});
+
+test('docks: rows stay off every rideable way corridor (footways included)', async () => {
+  const roads = await assets.loadJSON('roads/roads.json');
+  const segs = [];
+  for (const w of roads.ways) {
+    if (w.tunnel || w.indoor || w.area || w.bridge) continue;
+    if (['elevator', 'corridor', 'platform'].includes(w.kind)) continue;
+    for (let i = 0; i + 3 < w.pts.length; i += 2) segs.push([w.pts[i], w.pts[i + 1], w.pts[i + 2], w.pts[i + 3], (w.width || 3) / 2, w.id]);
+  }
+  for (const d of data.docks) {
+    const near = segs.filter((s) => Math.hypot(s[0] - d.x, s[1] - d.z) < 200 || Math.hypot(s[2] - d.x, s[3] - d.z) < 200);
+    for (const [x, z] of dockLayout(d).footprint(0, 0.5)) {
+      for (const [x0, z0, x1, z1, half, id] of near) {
+        const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2));
+        const dist = Math.hypot(x - x0 - dx * t, z - z0 - dz * t);
+        assert.ok(dist >= half, `${d.id} row on way ${id} (${dist.toFixed(2)} < ${half})`);
+      }
+    }
+  }
+});
+
+test('docks: every spawn is flat/downhill with a clean chase-camera line', async () => {
+  const w = new CollisionWorld(hf);
+  for (const m of ['buildings', 'roads', 'trees', 'props', 'docks']) {
+    await (await import(`../src/world/${m}/colliders.js`)).registerColliders(w, env);
+  }
+  for (const d of data.docks) {
+    const s = d.spawn;
+    const y = w.groundAt(s.x, s.z, Infinity).y;
+    const dx = Math.sin(s.heading), dz = -Math.cos(s.heading);
+    assert.ok(!w.collide(s.x, s.z, 0.6, y).hit, `${d.id} spawn collides`);
+    const ray = w.raycast(s.x, s.z, dx, dz, 25, y);
+    assert.ok(!ray, `${d.id}: blocked ${ray?.dist.toFixed(1)} m ahead by ${ray?.kind} ${ray?.id}`);
+    const rise = hf.getHeight(s.x + dx * 20, s.z + dz * 20) - y;
+    assert.ok(rise <= 0.3, `${d.id}: uphill start (+${rise.toFixed(2)} m over 20 m)`);
+    const back = w.raycast(s.x, s.z, -dx, -dz, 7.5, y);
+    assert.ok(!back, `${d.id}: camera line blocked at ${back?.dist.toFixed(1)} m by ${back?.kind} ${back?.id}`);
+    assert.equal(w.insideSolid(s.x - dx * 7.5, s.z - dz * 7.5), null, `${d.id}: camera spot inside a building`);
+  }
+});

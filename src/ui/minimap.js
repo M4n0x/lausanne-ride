@@ -139,6 +139,15 @@ export function createMinimap(ctx, { getDocks, getLandmarks, isVisited, isDiscov
       if (done) { g.beginPath(); g.arc(x, y, 1.8, 0, Math.PI * 2); g.fillStyle = PAPER; g.fill(); }
       if (large) labels.push({ x, y, text: shortName(lm.name), done });
     }
+    // Goal: the cathedral, a thin red target ring around its landmark symbol.
+    const goal = ctx.config?.places?.cathedral;
+    if (goal) {
+      const x = sx(goal.x), y = sz(goal.z);
+      if (inView(x, y, 16)) {
+        g.beginPath(); g.arc(x, y, large ? 11 : 12, 0, Math.PI * 2);
+        g.lineWidth = 2.5; g.strokeStyle = RED; g.stroke();
+      }
+    }
     // Docks: ink squares with a paper edge (visited: red).
     for (const d of getDocks()) {
       const x = sx(d.x), y = sz(d.z);

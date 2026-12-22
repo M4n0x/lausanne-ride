@@ -1,0 +1,132 @@
+{
+ "ready": true,
+ "loadMs": 695,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 3,
+  "layers": {
+   "sky": 18,
+   "docks": 45,
+   "trees": 54,
+   "landmarks": 55,
+   "props": 81,
+   "water": 86,
+   "horizon": 89,
+   "audio": 128,
+   "buildings": 152,
+   "terrain": 286,
+   "roads": 337
+  },
+  "colliders": {
+   "trees": 32,
+   "roads": 36,
+   "docks": 36,
+   "buildings": 97,
+   "props": 125
+  },
+  "ready": 430,
+  "warmup": 36
+ },
+ "errors": [],
+ "frames": 1810,
+ "loaded": {
+  "requests": 24,
+  "bytes": 16766099,
+  "failed": 0
+ },
+ "render": {
+  "calls": 98,
+  "triangles": 1382074,
+  "geometries": 135,
+  "textures": 155
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/physics/stairs/00-foot.png",
+   "calls": 101,
+   "triangles": 1409150,
+   "state": "ride",
+   "player": {
+    "x": -13,
+    "y": 496.9,
+    "z": -867,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/physics/stairs/01-first-flight.png",
+   "calls": 98,
+   "triangles": 1399216,
+   "state": "ride",
+   "player": {
+    "x": -7.9,
+    "y": 499.3,
+    "z": -880.7,
+    "speed": 4.23
+   }
+  },
+  {
+   "file": "reports/physics/stairs/02-pushing.png",
+   "calls": 101,
+   "triangles": 1419008,
+   "state": "ride",
+   "player": {
+    "x": -3.8,
+    "y": 502.5,
+    "z": -887.4,
+    "speed": 1.5
+   }
+  },
+  {
+   "file": "reports/physics/stairs/03-landing.png",
+   "calls": 101,
+   "triangles": 1422704,
+   "state": "ride",
+   "player": {
+    "x": 0.2,
+    "y": 504.6,
+    "z": -891.8,
+    "speed": 2.41
+   }
+  },
+  {
+   "file": "reports/physics/stairs/04-second-flight.png",
+   "calls": 108,
+   "triangles": 1467573,
+   "state": "ride",
+   "player": {
+    "x": 11,
+    "y": 508.9,
+    "z": -901.6,
+    "speed": 2.29
+   }
+  },
+  {
+   "file": "reports/physics/stairs/05-upper.png",
+   "calls": 105,
+   "triangles": 1447889,
+   "state": "ride",
+   "player": {
+    "x": 17.9,
+    "y": 511.3,
+    "z": -905.4,
+    "speed": 1.5
+   }
+  },
+  {
+   "file": "reports/physics/stairs/06-top.png",
+   "calls": 98,
+   "triangles": 1382074,
+   "state": "ride",
+   "player": {
+    "x": 29.3,
+    "y": 514.9,
+    "z": -920.8,
+    "speed": 4.11
+   }
+  }
+ ]
+}

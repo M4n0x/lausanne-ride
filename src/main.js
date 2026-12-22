@@ -16,6 +16,7 @@ import { Heightfield } from './core/heightfield.js';
 import { events } from './core/events.js';
 import { CollisionWorld } from './physics/collision.js';
 import { LAYERS, COLLIDERS } from './world/layers.js';
+import { startBootPreload } from './core/preload.js';
 
 const T0 = performance.now();
 const params = new URLSearchParams(location.search);
@@ -105,6 +106,26 @@ const ctx = {
 };
 game.ctx = ctx;
 
+const early = (p) => { p.catch(() => {}); return p; }; // awaited later; no unhandledrejection meanwhile
+// The loading screen first: its chunk must not queue behind the boot downloads.
+const loadingImport = early(import('./ui/loading.js'));
+
+// ------------------------------------------------------------------ boot preload (perf)
+// Start every module import and data request the first frame needs now, in parallel, instead of one
+// after another (heightfield -> layers -> player -> HUD -> flyover). Imports are awaited where they used to
+// be, so a failing module still only breaks itself.
+const wanted = (name) => !opts.layers || opts.layers.includes(name);
+const staticCam = !!opts.cam || opts.orbit;
+const layerMods = new Map(LAYERS.filter((e) => wanted(e.name)).map((e) => [e.name, early(e.load())]));
+const colliderMods = new Map(COLLIDERS.filter((e) => wanted(e.name)).map((e) => [e.name, early(e.load())]));
+const playerImport = staticCam ? null : early(import('./player/bike.js'));
+const hudImport = early(import('./ui/hud.js'));
+const flyoverImport = opts.skipIntro ? null : early(import('./intro/flyover.js'));
+const robotImport = opts.robot !== null ? early(import('./robot/autopilot.js')) : null;
+// bike.js loads its model + camera rig lazily (import.meta.glob); fetch those chunks now too.
+if (playerImport) for (const load of Object.values(import.meta.glob(['./player/bike-model.js', './player/camera-rig.js']))) early(load());
+const preload = startBootPreload({ wanted });
+
 // ------------------------------------------------------------------ loading UI
 async function optionalImport(path, loader) {
   try {
@@ -116,7 +137,7 @@ async function optionalImport(path, loader) {
   }
 }
 
-const loadingMod = await optionalImport('ui/loading.js', () => import('./ui/loading.js'));
+const loadingMod = await optionalImport('ui/loading.js', () => loadingImport);
 const loading = loadingMod?.createLoadingScreen?.(ctx) ?? { setProgress() {}, hide() {}, setStatus() {} };
 const progressMap = new Map();
 ctx.progress = (name, fraction, label) => {
@@ -126,10 +147,41 @@ ctx.progress = (name, fraction, label) => {
   loading.setProgress(sum / Math.max(1, progressMap.size), label || name);
 };
 
+// ------------------------------------------------------------------ GPU warm-up (perf)
+// Upload textures and compile shader programs while the rest is still downloading, so the first
+// flyover frame doesn't stall (it took ~290 ms). compileAsync uses KHR_parallel_shader_compile when
+// available, so the main thread stays free. Programs depend on the lights/fog, so wait for the sky.
+const uploaded = new WeakSet();
+function uploadTextures() {
+  scene.traverse((o) => {
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) for (const k in m) {
+      const t = m[k];
+      if (t && t.isTexture && !t.isRenderTargetTexture && !uploaded.has(t) && t.image && t.version > 0) {
+        uploaded.add(t);
+        try { renderer.initTexture(t); } catch { /* uploaded on first use instead */ }
+      }
+    }
+  });
+}
+let warming = null, warmAgain = false;
+function warmUp() {
+  if (!ctx.layers.sky && wanted('sky')) return;
+  if (warming) { warmAgain = true; return; }
+  warming = (async () => {
+    do {
+      warmAgain = false;
+      uploadTextures();
+      try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first render instead */ }
+    } while (warmAgain);
+  })().finally(() => { warming = null; });
+}
+
 // ------------------------------------------------------------------ heightfield + collision
 const tH = performance.now();
 ctx.progress('heightfield', 0, 'Terrain');
 ctx.heightfield = await Heightfield.load();
+preload.phase2();
 ctx.progress('heightfield', 1, 'Terrain');
 game.timings.heightfield = Math.round(performance.now() - tH);
 
@@ -138,16 +190,16 @@ const b = CONFIG.bounds;
 ctx.collision.addBounds({ xMin: b.xMin + 5, xMax: b.xMax - 5, zMin: b.zMin + 5, zMax: b.zMax - 5 });
 
 // ------------------------------------------------------------------ layers + colliders
-const wanted = (name) => !opts.layers || opts.layers.includes(name);
 for (const entry of LAYERS) if (wanted(entry.name)) ctx.progress(`layer:${entry.name}`, 0);
 
 const layerJobs = LAYERS.filter((e) => wanted(e.name)).map(async (entry) => {
   const t = performance.now();
   try {
-    const mod = await entry.load();
+    const mod = await layerMods.get(entry.name);
     const layer = mod.default;
     const inst = (await layer.load(ctx)) || {};
     ctx.layers[entry.name] = inst;
+    warmUp();
     game.timings.layers[entry.name] = Math.round(performance.now() - t);
     events.emit('layer:loaded', { name: entry.name, ms: game.timings.layers[entry.name] });
   } catch (err) {
@@ -161,7 +213,7 @@ const layerJobs = LAYERS.filter((e) => wanted(e.name)).map(async (entry) => {
 const colliderJobs = COLLIDERS.filter((e) => wanted(e.name)).map(async (entry) => {
   const t = performance.now();
   try {
-    const mod = await entry.load();
+    const mod = await colliderMods.get(entry.name);
     await mod.registerColliders(ctx.collision, { assets, heightfield: ctx.heightfield, config: CONFIG });
     game.timings.colliders[entry.name] = Math.round(performance.now() - t);
   } catch (err) {
@@ -192,9 +244,8 @@ function resolveSpawn() {
 const spawn = resolveSpawn();
 game.spawn = spawn;
 
-const staticCam = !!opts.cam || opts.orbit;
 if (!staticCam) {
-  const playerMod = await optionalImport('player/bike.js', () => import('./player/bike.js'));
+  const playerMod = await optionalImport('player/bike.js', () => playerImport);
   if (playerMod?.createPlayer) {
     try {
       ctx.player = await playerMod.createPlayer(ctx, spawn);
@@ -205,14 +256,14 @@ if (!staticCam) {
   }
 }
 
-const hudMod = await optionalImport('ui/hud.js', () => import('./ui/hud.js'));
+const hudMod = await optionalImport('ui/hud.js', () => hudImport);
 try { ctx.hud = hudMod?.createHud ? await hudMod.createHud(ctx) : null; } catch (err) {
   console.error('[main] hud failed', err); game.errors.push(`hud: ${err.stack || err}`);
 }
 
 let flyover = null;
 if (!opts.skipIntro && ctx.player) {
-  const flyMod = await optionalImport('intro/flyover.js', () => import('./intro/flyover.js'));
+  const flyMod = await optionalImport('intro/flyover.js', () => flyoverImport);
   try { flyover = flyMod?.createFlyover ? await flyMod.createFlyover(ctx, { landing: spawn }) : null; ctx.flyover = flyover; } catch (err) {
     console.error('[main] flyover failed', err); game.errors.push(`flyover: ${err.stack || err}`);
   }
@@ -220,7 +271,7 @@ if (!opts.skipIntro && ctx.player) {
 
 let autopilot = null;
 if (opts.robot !== null && ctx.player) {
-  const robotMod = await optionalImport('robot/autopilot.js', () => import('./robot/autopilot.js'));
+  const robotMod = await optionalImport('robot/autopilot.js', () => robotImport);
   try { autopilot = robotMod?.createAutopilot ? await robotMod.createAutopilot(ctx, ctx.player, { seed: Number(opts.robot) || 1 }) : null; } catch (err) {
     console.error('[main] autopilot failed', err); game.errors.push(`autopilot: ${err.stack || err}`);
   }
@@ -306,6 +357,15 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Last warm-up with the first flyover pose (or the ride/debug camera) in place.
+{
+  const tW = performance.now();
+  await warming;
+  uploadTextures();
+  try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first render instead */ }
+  game.timings.warmup = Math.round(performance.now() - tW);
+}
+
 loading.hide();
 game.timings.ready = Math.round(performance.now() - T0);
 game.loadStats = loadStats;
@@ -321,6 +381,9 @@ if (flyover) {
   ctx.setState('debug');
 }
 renderer.setAnimationLoop(frame);
+// The request cache dedupes boot loads (layer + colliders, prefetches); free the bytes now.
+assets.clearCache?.();
+assets.keepRequests?.(false);
 
 // ------------------------------------------------------------------ tool hooks
 Object.assign(game, {

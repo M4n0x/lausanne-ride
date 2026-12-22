@@ -1,0 +1,5 @@
+[
+ { "name": "shot-robot-00s", "wait": 500 },
+ { "name": "shot-robot-30s", "wait": 30000 },
+ { "name": "shot-robot-60s", "wait": 30000, "eval": "console.warn('ROBOT ' + JSON.stringify(window.__game.robot.summary()))" }
+]

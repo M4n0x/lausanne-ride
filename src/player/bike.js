@@ -13,7 +13,11 @@
 //       object3D origin = tyre contact point midway between the wheels, facing −z.
 //       This file sets object3D.position + rotation.y = −heading; the model animates the rest from
 //       state (pitch: rotation.x = +pitch; lean: rotation.z = −lean; wheels: rotation.x = −wheelAngle;
-//       cranks: pedalPhase; also steer, speed, grounded, splashed, boosting, pedalling).
+//       cranks: pedalPhase; also steer, speed, grounded, splashed, boosting, pedalling,
+//       pushing (rider walks the bike: too steep to ride / steps), braking (brake key, S while
+//       rolling, or dragging the brakes on a steep descent), recovered (count of fall-through fixes)).
+//   renderState.y is the VISUAL height: physics y + a decaying kerb offset (state.yVisOffset), so
+//   kerbs / steps / deck joints don't pop the model or the camera. renderState.yPhysics = exact y.
 //   src/player/camera-rig.js  export function createCameraRig(ctx) -> { update(dt, state), setMode(m), cycle(), snap?(state) }
 //       `state` = renderState (interpolated x, y, z, heading + every physics field).
 //   Until those files exist: placeholder-model.js + chase-camera.js (same interfaces).
@@ -49,7 +53,7 @@ export async function createPlayer(ctx, spawn) {
   const createRig = (await optional(ctx, './camera-rig.js', 'createCameraRig')) || createChaseCamera;
 
   const state = createBikeState(spawn, collision);
-  const prev = { x: state.x, y: state.y, z: state.z, heading: state.heading };
+  const prev = { x: state.x, y: state.y, z: state.z, heading: state.heading, yOff: state.yVisOffset || 0 };
   const renderState = { ...state };
 
   const root = new THREE.Group();
@@ -71,12 +75,15 @@ export async function createPlayer(ctx, spawn) {
     else if (ev === 'respawn') events.emit('player:respawn', { x: state.x, z: state.z, reason: reason || 'water' });
   }
 
-  function savePrev() { prev.x = state.x; prev.y = state.y; prev.z = state.z; prev.heading = state.heading; }
+  function savePrev() { prev.x = state.x; prev.y = state.y; prev.z = state.z; prev.heading = state.heading; prev.yOff = state.yVisOffset || 0; }
 
   function syncRender(a) {
     Object.assign(renderState, state);
     renderState.x = prev.x + (state.x - prev.x) * a;
-    renderState.y = prev.y + (state.y - prev.y) * a;
+    renderState.yPhysics = prev.y + (state.y - prev.y) * a;
+    renderState.y = renderState.yPhysics + prev.yOff + ((state.yVisOffset || 0) - prev.yOff) * a; // kerb filter
+    renderState.pushing = state.pushing === true;
+    renderState.braking = state.braking === true;
     renderState.z = prev.z + (state.z - prev.z) * a;
     renderState.heading = wrapPi(prev.heading + wrapPi(state.heading - prev.heading) * a);
     root.position.set(renderState.x, renderState.y, renderState.z);

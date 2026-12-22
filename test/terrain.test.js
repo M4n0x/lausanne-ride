@@ -4,10 +4,15 @@ import assert from 'node:assert/strict';
 import { Heightfield } from '../src/core/heightfield.js';
 import { chunkOf } from '../src/core/geo.js';
 import {
-  buildChunkArrays, chunkVertexRange, chunkCounts, sampleIndices, LOD_STEPS, LAKE_EPS, LAKE_DROP, CELLS,
+  buildChunkArrays, chunkVertexRange, chunkCounts, sampleIndices, lakeFlagsFromMask, displayHeight, chunkExtents,
+  LOD_STEPS, LAKE_EPS, LAKE_DROP, CELLS,
 } from '../src/world/terrain/geometry.js';
+import { loadBinary, loadJSON } from '../src/core/assets.js';
+import { loadWaterMask } from '../src/world/water/mask.js';
 
 const hf = await Heightfield.load();
+const mask = await loadWaterMask({ loadBinary, loadJSON });
+const lakeFlags = lakeFlagsFromMask(hf, mask);
 
 // Deterministic PRNG so failures are reproducible.
 function rng(seed) {
@@ -105,11 +110,54 @@ test('terrain: triangles face up, lake depressed, no NaN in any chunk at any LOD
       }
     }
   }
-  // lake bed is drawn below the water surface
-  const g = buildChunkArrays(hf, 5, 11, 1);
-  const { i0, j0 } = chunkVertexRange(hf, 5, 11);
-  const y = meshHeight(g, hf.x0 + (i0 + 60) * 2 + 0.5, hf.z0 + (j0 + 100) * 2 + 0.5, i0, j0);
-  assert.ok(Math.abs(y - (hf.lakeLevel - LAKE_DROP)) < 1e-3, `lake bed at ${y}`);
+  // lake bed is drawn below the water surface (with and without the water mask)
+  for (const lake of [null, lakeFlags]) {
+    const g = buildChunkArrays(hf, 5, 11, 1, { lake });
+    const { i0, j0 } = chunkVertexRange(hf, 5, 11);
+    const y = meshHeight(g, hf.x0 + (i0 + 60) * 2 + 0.5, hf.z0 + (j0 + 100) * 2 + 0.5, i0, j0);
+    assert.ok(Math.abs(y - (hf.lakeLevel - LAKE_DROP)) < 1e-3, `lake bed at ${y} (mask: ${!!lake})`);
+  }
+});
+
+test('terrain: only real lake (water mask) is lowered; inland hollows keep their height', () => {
+  const lim = hf.lakeLevel + LAKE_EPS;
+  let low = 0, lowered = 0, kept = 0, keptNearOuchy = 0;
+  for (let j = 0; j < hf.rows; j++) for (let i = 0; i < hf.cols; i++) {
+    const k = j * hf.cols + i;
+    const h = hf.data[k];
+    if (h > lim) { assert.equal(lakeFlags[k], 0); continue; }
+    low++;
+    const x = hf.x0 + i * hf.res, z = hf.z0 + j * hf.res;
+    const water = mask.isWater(x, z);
+    assert.equal(lakeFlags[k] === 1, water, `flag vs mask at (${x}, ${z})`);
+    if (water) {
+      lowered++;
+      assert.equal(displayHeight(hf, i, j, lakeFlags), hf.lakeLevel - LAKE_DROP);
+    } else {
+      kept++;
+      assert.equal(displayHeight(hf, i, j, lakeFlags), h);
+      assert.equal(displayHeight(hf, i, j, null), hf.lakeLevel - LAKE_DROP, 'fallback lowers every low vertex');
+      if (Math.hypot(x + 505, z - 818) < 40) keptNearOuchy++;
+    }
+  }
+  assert.ok(lowered > 300000, `lowered ${lowered}`);
+  assert.ok(kept > 50 && kept < low * 0.01, `kept ${kept} of ${low}`);
+  assert.ok(keptNearOuchy > 20, `Ouchy château hollow: ${keptNearOuchy} vertices kept`);
+  // the mesh agrees: a full-res chunk over the Ouchy hollow draws it at its true height
+  const cx = Math.floor((-505 - hf.x0) / hf.res / CELLS), cz = Math.floor((818 - hf.z0) / hf.res / CELLS);
+  const { i0, j0 } = chunkVertexRange(hf, cx, cz);
+  const g = buildChunkArrays(hf, cx, cz, 1, { lake: lakeFlags });
+  let n = 0;
+  for (let r = 0; r < g.nz; r++) for (let c = 0; c < g.nx; c++) {
+    const i = i0 + c, j = j0 + r, k = j * hf.cols + i;
+    if (hf.data[k] <= lim && !lakeFlags[k]) {
+      assert.ok(Math.abs(g.positions[(r * g.nx + c) * 3 + 1] - hf.data[k]) < 1e-4);
+      n++;
+    }
+  }
+  assert.ok(n > 20, `hollow vertices in chunk ${cx},${cz}: ${n}`);
+  const e = chunkExtents(hf, cx, cz, lakeFlags);
+  assert.ok(Number.isFinite(e.yMin) && e.yMin <= e.yMax); // hollow floor (≈ 367 m) may sit below the lake bed
 });
 
 test('terrain: skirts cover the worst LOD edge error', () => {

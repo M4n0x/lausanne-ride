@@ -1,0 +1,257 @@
+// Mission planners for the robot cyclist: what to ride next. Node-safe, deterministic (seeded rng).
+//   coverage  — every way at least once (both directions), chained through the graph
+//   explorer  — random rides to random targets incl. off-road cuts and square crossings
+//   docks     — from each dock's spawn pose to its 3 nearest docks
+// planner.next(state) -> { route (densified), id, teleport?: { x, z, heading, y }, meta } | null
+import { dijkstra, routeFromEdges, wayRoute, joinRoutes, densify, offroad, pointInRing } from './graph.js';
+
+const headingTo = (dx, dz) => Math.atan2(dx, -dz);
+const G = {};
+
+/** Nearest node with a clear straight line from (x, z) (no wall in between at riding height). */
+export function clearNearestNode(graph, world, x, z, y, maxDist = 60) {
+  const cands = [];
+  graph.forNodesNear(x, z, maxDist, (j) => {
+    const n = graph.nodes[j];
+    if (!n.adj.length) return;
+    const d = Math.hypot(n.x - x, n.z - z);
+    if (d <= maxDist) cands.push([d, j]);
+  });
+  cands.sort((a, b) => a[0] - b[0]);
+  for (const [d, j] of cands.slice(0, 12)) {
+    const n = graph.nodes[j];
+    if (d < 1) return j;
+    if (Math.abs(graph.nodeY(j) - y) > 0.6 * d + 1) continue;
+    if (!world || !world.raycast(x, z, n.x - x, n.z - z, d, y + 0.1)) return j;
+  }
+  return cands.length ? cands[0][1] : graph.nearestNode(x, z);
+}
+
+/** Lead-in from the bike to a node (off-road) if it is more than 2 m away. */
+function leadIn(graph, state, node) {
+  const n = graph.nodes[node];
+  return Math.hypot(n.x - state.x, n.z - state.z) > 2 ? offroad({ x: state.x, z: state.z }, n, n.y) : [];
+}
+
+// ------------------------------------------------------------------ coverage
+export function createCoveragePlanner(graph, { world, bothDirs = true, filter = null, teleportCost = 1500 } = {}) {
+  const W = graph.ways.length;
+  const covered = graph.ways.map((w) => new Uint8Array(w.segLen.length));
+  const covLen = new Float64Array(W * 2);
+  const pending = new Set();
+  const byNode = new Map();
+  const areaVisited = new Set();
+  for (const w of graph.ways) {
+    if (filter && !filter(w)) continue;
+    if (w.len < 0.5) continue;
+    for (const d of bothDirs ? [1, -1] : [1]) {
+      const t = w.idx * 2 + (d > 0 ? 0 : 1);
+      pending.add(t);
+      const sn = d > 0 ? w.nodes[0] : w.nodes[w.nodes.length - 1];
+      if (!byNode.has(sn)) byNode.set(sn, []);
+      byNode.get(sn).push(t);
+    }
+  }
+  const total = pending.size;
+  const isDone = (t) => {
+    const w = graph.ways[t >> 1];
+    const d = t & 1;
+    const c = bothDirs ? covLen[t] : Math.max(covLen[w.idx * 2], covLen[w.idx * 2 + 1]);
+    void d;
+    return c >= 0.9 * w.len;
+  };
+  const live = (t) => { if (!pending.has(t)) return false; if (isDone(t)) { pending.delete(t); return false; } return true; };
+  let routeNo = 0;
+  const planner = {
+    name: 'roads', total, teleports: 0, covered, covLen, areaVisited,
+    cover(p) {
+      if (p.area >= 0) areaVisited.add(p.area);
+      if (p.way < 0 || p.seg < 0) return;
+      const bit = p.dir > 0 ? 1 : 2;
+      const c = covered[p.way];
+      if (c[p.seg] & bit) return;
+      c[p.seg] |= bit;
+      covLen[p.way * 2 + (p.dir > 0 ? 0 : 1)] += graph.ways[p.way].segLen[p.seg];
+    },
+    remaining: () => pending.size,
+    next(state) {
+      while (pending.size) {
+        const y = state.y;
+        const cur = clearNearestNode(graph, world, state.x, state.z, y, 40);
+        let res = cur >= 0 ? dijkstra(graph, cur, (u) => (byNode.get(u) || []).some(live), teleportCost) : null;
+        let route, teleport = null, t;
+        if (res) {
+          t = byNode.get(res.target).find(live);
+          route = joinRoutes(leadIn(graph, state, cur), routeFromEdges(graph, cur, res.edges), wayRoute(graph, t >> 1, (t & 1) ? -1 : 1));
+        } else {
+          // nothing reachable nearby: teleport to the closest pending way start
+          let best = -1, bd = Infinity;
+          for (const tt of pending) {
+            if (!live(tt)) continue;
+            const w = graph.ways[tt >> 1];
+            const k = (tt & 1) ? w.nodes.length - 1 : 0;
+            const d = Math.hypot(w.pts[2 * k] - state.x, w.pts[2 * k + 1] - state.z);
+            if (d < bd) { bd = d; best = tt; }
+          }
+          if (best < 0) return null;
+          t = best;
+          route = wayRoute(graph, t >> 1, (t & 1) ? -1 : 1);
+          const a = route[0], b = route[1];
+          teleport = { x: a.x, z: a.z, heading: headingTo(b.x - a.x, b.z - a.z), y: a.y };
+          planner.teleports++;
+        }
+        pending.delete(t);
+        const r = densify(route, 2);
+        if (r.length < 2) continue;
+        const w = graph.ways[t >> 1];
+        return { route: r, id: `roads-${routeNo++}`, teleport, meta: { way: w.id, name: w.name, kind: w.kind, dir: (t & 1) ? -1 : 1 } };
+      }
+      return null;
+    },
+    /** Coverage stats over the planned ways. */
+    coverage() {
+      let ways = 0, waysBoth = 0, len = 0, lenCov = 0, n = 0;
+      for (const w of graph.ways) {
+        if (filter && !filter(w)) continue;
+        if (w.len < 0.5) continue;
+        n++;
+        const f = covLen[w.idx * 2], b = covLen[w.idx * 2 + 1];
+        const any = w.segLen.reduce((s, L, i) => s + (covered[w.idx][i] ? L : 0), 0);
+        if (any >= 0.9 * w.len) ways++;
+        if (f >= 0.9 * w.len && b >= 0.9 * w.len) waysBoth++;
+        len += w.len; lenCov += any;
+      }
+      return { ways: n, waysCovered: ways, waysBothDirs: waysBoth, pct: n ? (100 * ways) / n : 0, pctBoth: n ? (100 * waysBoth) / n : 0, km: len / 1000, kmCovered: lenCov / 1000 };
+    },
+  };
+  return planner;
+}
+
+// ------------------------------------------------------------------ explorer
+export function createExplorerPlanner(graph, { world, heightfield, rng, rides = 6, rideTime = 180, startHere = false }) {
+  const hf = heightfield;
+  const nodesWithEdges = [];
+  graph.nodes.forEach((n, i) => { if (n.adj.length && graph.compSize[n.comp] > 200) nodesWithEdges.push(i); });
+  const squares = graph.areas.filter((a) => a.area > 150);
+  let ride = -1, rideStart = 0, leg = 0;
+  const validSpot = (x, z) => {
+    const g = world.groundAt(x, z, hf.getHeight(x, z) + 0.1, G);
+    if (g.kind === 'water') return null;
+    if (world.insideSolid(x, z, g.y)) return null;
+    if (world.collide(x, z, 0.6, g.y, {}).hit) return null;
+    return g;
+  };
+  function randomInside(a) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < a.ring.length; i += 2) { x0 = Math.min(x0, a.ring[i]); x1 = Math.max(x1, a.ring[i]); z0 = Math.min(z0, a.ring[i + 1]); z1 = Math.max(z1, a.ring[i + 1]); }
+    for (let k = 0; k < 30; k++) {
+      const x = rng.range(x0, x1), z = rng.range(z0, z1);
+      if (pointInRing(x, z, a.ring) && validSpot(x, z)) return { x, z };
+    }
+    return null;
+  }
+  function graphTo(state, targetNode) {
+    const cur = clearNearestNode(graph, world, state.x, state.z, state.y, 60);
+    if (cur < 0) return null;
+    const res = dijkstra(graph, cur, (u) => u === targetNode, 20000);
+    if (!res) return null;
+    return joinRoutes(leadIn(graph, state, cur), routeFromEdges(graph, cur, res.edges));
+  }
+  const planner = {
+    name: 'explore', rides, ride: 0, legs: { node: 0, square: 0, cut: 0 },
+    next(state) {
+      if (ride < 0 && startHere) { ride = 0; rideStart = state.time; }
+      if (ride < 0 || state.time - rideStart > rideTime) {
+        ride++;
+        if (ride >= rides) return null;
+        rideStart = state.time;
+        const si = rng.pick(nodesWithEdges);
+        const s = graph.nodes[si];
+        const nb = graph.nodes[s.adj[0].to];
+        return planner.next({ ...state, x: s.x, z: s.z, y: graph.nodeY(si), _teleport: { x: s.x, z: s.z, heading: headingTo(nb.x - s.x, nb.z - s.z), y: s.y } });
+      }
+      const teleport = state._teleport || null;
+      planner.ride = ride;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const r = rng.next();
+        let route = null, kind;
+        if (r < 0.5 || attempt > 12) {
+          kind = 'node';
+          const tn = rng.pick(nodesWithEdges);
+          const n = graph.nodes[tn];
+          const d = Math.hypot(n.x - state.x, n.z - state.z);
+          if (d < 120 || d > 900) continue;
+          route = graphTo(state, tn);
+        } else if (r < 0.78 && squares.length) {
+          kind = 'square';
+          // the nearest few squares, picked at random
+          const near = squares.map((a) => [Math.hypot(a.cx - state.x, a.cz - state.z), a]).filter(([d]) => d < 700).sort((a, b) => a[0] - b[0]).slice(0, 6);
+          if (!near.length) continue;
+          const a = rng.pick(near)[1];
+          const p = randomInside(a);
+          if (!p) continue;
+          const entry = clearNearestNode(graph, world, p.x, p.z, hf.getHeight(p.x, p.z), 80);
+          if (entry < 0) continue;
+          const g = graphTo(state, entry);
+          if (!g) continue;
+          const tail = offroad(graph.nodes[entry], p);
+          tail[1].area = a.idx;
+          route = joinRoutes(g, tail);
+        } else {
+          kind = 'cut';
+          const y0 = state.y;
+          for (let k = 0; k < 10 && !route; k++) {
+            const ang = rng.range(-Math.PI, Math.PI), dist = rng.range(25, 90);
+            const x = state.x + Math.sin(ang) * dist, z = state.z - Math.cos(ang) * dist;
+            if (Math.abs(x) > 1200 || Math.abs(z) > 1450) continue;
+            const g = validSpot(x, z);
+            if (!g || Math.abs(g.y - y0) > dist * 0.15) continue;
+            if (world.raycast(state.x, state.z, x - state.x, z - state.z, dist, Math.min(y0, g.y) + 0.1)) continue;
+            route = offroad({ x: state.x, z: state.z }, { x, z });
+          }
+        }
+        if (!route) continue;
+        const d = densify(route, 2);
+        if (d.length < 3) continue;
+        planner.legs[kind]++;
+        leg++;
+        return { route: d, id: `explore-${ride}-${leg}`, teleport, meta: { kind, ride } };
+      }
+      // could not find anything from here: start the next ride
+      rideStart = -Infinity;
+      return planner.next(state);
+    },
+  };
+  return planner;
+}
+
+// ------------------------------------------------------------------ docks
+export function createDocksPlanner(graph, docks, { world, heightfield, nearest = 3 }) {
+  const pairs = [];
+  for (const d of docks) {
+    const others = docks.filter((o) => o !== d).map((o) => [Math.hypot(o.x - d.x, o.z - d.z), o]).sort((a, b) => a[0] - b[0]).slice(0, nearest);
+    for (const [, o] of others) pairs.push([d, o]);
+  }
+  let k = 0;
+  const sp = (d) => ({ x: d.spawn?.x ?? d.x, z: d.spawn?.z ?? d.z, heading: d.spawn?.heading ?? d.heading ?? 0 });
+  const planner = {
+    name: 'docks', pairs, results: [],
+    next() {
+      while (k < pairs.length) {
+        const [a, b] = pairs[k++];
+        const A = sp(a), B = sp(b);
+        const ya = heightfield.getHeight(A.x, A.z), yb = heightfield.getHeight(B.x, B.z);
+        const s = clearNearestNode(graph, world, A.x, A.z, ya, 80);
+        const t = clearNearestNode(graph, world, B.x, B.z, yb, 80);
+        if (s < 0 || t < 0) { planner.results.push({ from: a.id, to: b.id, status: 'no-route' }); continue; }
+        const res = dijkstra(graph, s, (u) => u === t, 50000);
+        if (!res) { planner.results.push({ from: a.id, to: b.id, status: 'no-route' }); continue; }
+        const route = joinRoutes(offroad(A, graph.nodes[s], graph.nodes[s].y), routeFromEdges(graph, s, res.edges), offroad(graph.nodes[t], B));
+        const d = densify(route, 2);
+        return { route: d, id: `dock-${a.id}->${b.id}`, teleport: { x: A.x, z: A.z, heading: A.heading, y: NaN }, meta: { from: a.id, to: b.id, length: d[d.length - 1].s } };
+      }
+      return null;
+    },
+  };
+  return planner;
+}

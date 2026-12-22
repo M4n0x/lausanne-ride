@@ -1,0 +1,9 @@
+[
+ {"name":"ouchy-quay","teleport":[-400,815,2.705],"wait":3500},
+ {"name":"cathedral-plaza","teleport":[112,-892,1.57],"wait":3500},
+ {"name":"cathedral-slopes","teleport":[40,-880,3.66],"wait":3500},
+ {"name":"grand-pont-under","teleport":[-140,-700,4.25],"wait":3500},
+ {"name":"riponne","teleport":[-50,-1085,3.14],"wait":3500},
+ {"name":"aerial-lake","cam":[-300,1100,2300,0,430,-600],"wait":3500},
+ {"name":"aerial-cathedral","cam":[250,600,-700,61,520,-911],"wait":3500}
+]

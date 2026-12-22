@@ -14,7 +14,10 @@ HF = np.fromfile(ROOT / 'public/data/terrain/height.bin', '<u2').reshape(META['r
 TR = Transformer.from_crs(4326, 2056, always_xy=True)
 
 XMAX, ZMAX = 1245, 1495
-WALL_MARGIN = 0.3      # clearance beyond the half width of every way
+WALL_MARGIN = 0.6      # clearance beyond the half width of every way (rider radius + corner cutting)
+WALL_MIN = 1.7         # minimum wall/fence distance from any centreline (narrow footways)
+POST_CLEAR = 1.2       # posts keep this far from every centreline
+DOCK_CLEAR = 1.5       # free space around dock row, bikes and terminal
 PIECE = 3.0            # wall / fence piece length (m)
 LAMP_STEP = 30.0
 FOOT = {'footway', 'path', 'pedestrian', 'steps', 'platform', 'corridor', 'elevator', 'cycleway', 'bus_stop'}
@@ -66,11 +69,32 @@ def near_ways(g, extra):
         yield ways[i], ways[i]['line'].distance(g)
 
 
-def in_corridor(g, margin, vehicles_only=False):
-    for w, d in near_ways(g, margin):
+DOCKS = []
+for d in json.load(open(ROOT / 'public/data/docks/docks.json'))['docks']:
+    # mirrors src/world/docks/layout.js
+    h, half = d['heading'], (d['capacity'] - 1) * 0.9 / 2
+    u, n = (math.sin(h), -math.cos(h)), (math.cos(h), math.sin(h))
+    at = lambda a, b: (d['x'] + u[0] * a + n[0] * b, d['z'] + u[1] * a + n[1] * b)
+    DOCKS.append(Polygon([at(-half - 1.5, -0.35), at(half + 0.4, -0.35), at(half + 0.4, 1.9), at(-half - 1.5, 1.9)]))
+
+
+# spots where tools/robot.mjs still got stuck (square crossings, way-to-way links): keep them clear
+CLEAR_FILE = ROOT / 'pipeline/props/clear.json'
+CLEAR = [Point(p) for p in json.loads(CLEAR_FILE.read_text())] if CLEAR_FILE.exists() else []
+CLEAR_R = 2.5
+
+
+def near_dock(g, size=0.0):
+    """g (grown by `size`) comes within DOCK_CLEAR of a dock."""
+    return (any(r.distance(g) < DOCK_CLEAR + size for r in DOCKS)
+            or any(c.distance(g) < CLEAR_R + size for c in CLEAR))
+
+
+def in_corridor(g, margin, vehicles_only=False, minimum=0.0):
+    for w, d in near_ways(g, max(margin, minimum)):
         if vehicles_only and w['kind'] in FOOT:
             continue
-        if d < w['half'] + margin:
+        if d < max(w['half'] + margin, minimum):
             return True
     return False
 
@@ -134,7 +158,7 @@ lamps = []  # (x, z, heading)
 
 
 def lamp_ok(x, z):
-    return inside(x, z) and centre_dist(x, z) > 0.8 and not in_corridor(Point(x, z), 0.2, vehicles_only=True) and not in_building(x, z)
+    return inside(x, z) and centre_dist(x, z) > POST_CLEAR and not near_dock(Point(x, z), 0.2) and not in_corridor(Point(x, z), 0.2, vehicles_only=True) and not in_building(x, z)
 
 
 for e in tagged:
@@ -187,7 +211,7 @@ def add_fountain(x, z, r):
     if any(math.hypot(x - a, z - b) < max(4, r + rr) for a, b, rr, _ in fountains):
         return
     p = nudge_off_road(x, z, r)
-    if p:
+    if p and not near_dock(Point(p), r):
         fountains.append((p[0], p[1], r, 1 if r > 3.0 else 0))
 
 
@@ -247,7 +271,8 @@ for e in tagged:
         k = math.radians(h)
         off = min(n[0]['half'], 1.5)
         x, z = x - math.sin(k) * off, z + math.cos(k) * off
-    points['bench'].append((x, z, h))
+    if not near_dock(Point(x, z), 0.95):
+        points['bench'].append((x, z, h))
 
 # ---- bus shelters: shelter areas, plus stops tagged shelter=yes without one
 shelters = []
@@ -267,7 +292,8 @@ def add_shelter(x, z, axis=None):
     if axis is not None:  # front is perpendicular to the long side, on the road's side
         a, b = (axis + 90) % 360, (axis - 90) % 360
         h = min((a, b), key=lambda c: abs((c - h + 180) % 360 - 180))
-    shelters.append((x, z, h))
+    if not near_dock(Point(x, z), 1.9):
+        shelters.append((x, z, h))
 
 
 for e in tagged:
@@ -329,7 +355,10 @@ for e in OSM:
                 continue
             if not (inside(*p0) and inside(*p1)):
                 flush()
-            elif in_corridor(LineString([p0, p1]), WALL_MARGIN):
+            elif near_dock(LineString([p0, p1])):
+                stats['pieces_skipped_dock_or_spot'] = stats.get('pieces_skipped_dock_or_spot', 0) + 1
+                flush()
+            elif in_corridor(LineString([p0, p1]), WALL_MARGIN, minimum=WALL_MIN):
                 stats['pieces_skipped_corridor'] += 1
                 flush()
             else:

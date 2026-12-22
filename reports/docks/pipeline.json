@@ -16,20 +16,20 @@
  "placed": 21,
  "docks": [
   {
-   "id": "cathedrale",
-   "name": "Cathédrale",
-   "source": "square:Place de la Cathédrale",
-   "moved": 5.4,
-   "heightRange": 0.7,
-   "clearAhead": 34,
-   "street": "Rue Louis-Auguste-Curtat"
+   "id": "navigation",
+   "name": "Navigation",
+   "source": "square:Place de la Navigation",
+   "moved": 12.6,
+   "heightRange": 0.19,
+   "clearAhead": 36,
+   "street": "Quai de Belgique"
   },
   {
    "id": "nord",
    "name": "Place du Nord",
    "source": "square:Place du Nord",
    "moved": 3,
-   "heightRange": 1.27,
+   "heightRange": 1.16,
    "clearAhead": 40,
    "street": "Place du Nord"
   },
@@ -37,17 +37,17 @@
    "id": "tunnel",
    "name": "Tunnel",
    "source": "square:Place du Tunnel",
-   "moved": 11.7,
-   "heightRange": 0.35,
-   "clearAhead": 40,
+   "moved": 17.9,
+   "heightRange": 0.22,
+   "clearAhead": 39,
    "street": "Tunnel"
   },
   {
    "id": "chateau",
    "name": "Château",
    "source": "square:Place du Château",
-   "moved": 2.8,
-   "heightRange": 0.13,
+   "moved": 1.4,
+   "heightRange": 0.14,
    "clearAhead": 40,
    "street": "service"
   },
@@ -55,10 +55,10 @@
    "id": "riponne",
    "name": "Riponne",
    "source": "osm-history:node/11688746195",
-   "moved": 0,
-   "heightRange": 0.53,
+   "moved": 6.1,
+   "heightRange": 0.39,
    "clearAhead": 40,
-   "street": "footway"
+   "street": "Place de la Riponne"
   },
   {
    "id": "chauderon",
@@ -70,11 +70,20 @@
    "street": "Place Chauderon"
   },
   {
+   "id": "cathedrale",
+   "name": "Cathédrale",
+   "source": "square:Place de la Cathédrale",
+   "moved": 12.1,
+   "heightRange": 0.3,
+   "clearAhead": 40,
+   "street": "Place de la Cathédrale"
+  },
+  {
    "id": "bel-air",
    "name": "Bel-Air",
    "source": "square:Place Bel-Air",
-   "moved": 6.4,
-   "heightRange": 0.17,
+   "moved": 18,
+   "heightRange": 0.25,
    "clearAhead": 40,
    "street": "Place Bel-Air"
   },
@@ -82,9 +91,9 @@
    "id": "palud",
    "name": "Palud",
    "source": "square:Place de la Palud",
-   "moved": 4.5,
-   "heightRange": 0.85,
-   "clearAhead": 40,
+   "moved": 9.4,
+   "heightRange": 0.84,
+   "clearAhead": 36,
    "street": "Place de la Palud"
   },
   {
@@ -92,7 +101,7 @@
    "name": "Les Halles",
    "source": "square:Esplanade du Flon",
    "moved": 0,
-   "heightRange": 0.1,
+   "heightRange": 0.15,
    "clearAhead": 40,
    "street": "Voie du Chariot"
   },
@@ -100,8 +109,8 @@
    "id": "ours",
    "name": "Ours",
    "source": "osm-history:node/11359754345",
-   "moved": 1,
-   "heightRange": 1.03,
+   "moved": 0,
+   "heightRange": 1,
    "clearAhead": 40,
    "street": "Passage Vincent-Perdonnet"
   },
@@ -118,8 +127,17 @@
    "id": "montbenon",
    "name": "Montbenon",
    "source": "square:Esplanade de Montbenon",
-   "moved": 3,
-   "heightRange": 0.43,
+   "moved": 1,
+   "heightRange": 0.5,
+   "clearAhead": 40,
+   "street": "footway"
+  },
+  {
+   "id": "mon-repos",
+   "name": "Mon-Repos",
+   "source": "park:Parc de Mon-Repos",
+   "moved": 0,
+   "heightRange": 1.16,
    "clearAhead": 40,
    "street": "footway"
   },
@@ -127,26 +145,17 @@
    "id": "st-francois",
    "name": "St-François",
    "source": "square:Place Saint-François",
-   "moved": 20.4,
-   "heightRange": 0.4,
+   "moved": 12.6,
+   "heightRange": 0.22,
    "clearAhead": 40,
    "street": "Place Saint-François"
-  },
-  {
-   "id": "mon-repos",
-   "name": "Mon-Repos",
-   "source": "park:Parc de Mon-Repos",
-   "moved": 0,
-   "heightRange": 1.23,
-   "clearAhead": 40,
-   "street": "footway"
   },
   {
    "id": "schnegg",
    "name": "Georgette",
    "source": "square:Promenade Lucienne-Schnegg",
    "moved": 0,
-   "heightRange": 0.23,
+   "heightRange": 0.26,
    "clearAhead": 40,
    "street": "footway"
   },
@@ -154,8 +163,8 @@
    "id": "gare",
    "name": "Gare",
    "source": "osm-history:node/11359754346",
-   "moved": 0,
-   "heightRange": 0.36,
+   "moved": 14.2,
+   "heightRange": 0.22,
    "clearAhead": 40,
    "street": "Place de la Gare"
   },
@@ -163,8 +172,8 @@
    "id": "mirabeau",
    "name": "Mirabeau",
    "source": "osm-history:way/1275177849",
-   "moved": 0,
-   "heightRange": 0.75,
+   "moved": 1.4,
+   "heightRange": 0.68,
    "clearAhead": 40,
    "street": "Avenue de la Gare"
   },
@@ -172,36 +181,27 @@
    "id": "gare-sud",
    "name": "Gare Sud",
    "source": "osm-history:node/11359754347",
-   "moved": 3.2,
-   "heightRange": 0.19,
+   "moved": 16.1,
+   "heightRange": 0.27,
    "clearAhead": 40,
-   "street": "Rue du Simplon"
+   "street": "Passage des Saugettes"
   },
   {
    "id": "musee-olympique",
    "name": "Musée Olympique",
    "source": "square:Espace Jacques Rogge",
-   "moved": 3.2,
-   "heightRange": 0.26,
+   "moved": 0,
+   "heightRange": 0.24,
    "clearAhead": 40,
    "street": "Quai d'Ouchy"
-  },
-  {
-   "id": "navigation",
-   "name": "Navigation",
-   "source": "square:Place de la Navigation",
-   "moved": 0,
-   "heightRange": 0.2,
-   "clearAhead": 40,
-   "street": "footway"
   },
   {
    "id": "ouchy",
    "name": "Ouchy",
    "source": "osm-history:node/431046975",
    "moved": 0,
-   "heightRange": 0.13,
-   "clearAhead": 36,
+   "heightRange": 0.14,
+   "clearAhead": 40,
    "street": "Avenue d'Ouchy"
   }
  ],

@@ -426,6 +426,39 @@ export function abutmentRanges(struct, chain, hf) {
   return out;
 }
 
+/**
+ * Railing runs of a structure: [s0, s1] arc-length ranges per side (−1 = uL edge, +1 = uR edge), i.e.
+ * [0, L] minus `struct.gaps` (openings where ways join the deck or another deck lies alongside;
+ * pipeline/roads/bridge_fix.py). Shared by the renderer and the colliders so both agree.
+ */
+export function railRuns(struct, L) {
+  const out = { [-1]: [], [1]: [] };
+  for (const side of [-1, 1]) {
+    const g = (struct.gaps || []).filter((q) => q[0] === side).map((q) => [q[1], q[2]]).sort((a, b) => a[0] - b[0]);
+    let s = 0;
+    for (const [a, b] of g) {
+      if (a > s + 0.05) out[side].push([s, Math.min(a, L)]);
+      s = Math.max(s, b);
+    }
+    if (s < L - 0.05) out[side].push([s, L]);
+  }
+  return out;
+}
+
+/** Points along a railing run: the run ends plus every station strictly inside it. */
+export function railPoints(chain, run) {
+  const pts = [chain.at(run[0])];
+  for (const st of chain.S) if (st.s > run[0] + 1e-6 && st.s < run[1] - 1e-6) pts.push(st);
+  pts.push(chain.at(run[1]));
+  return pts;
+}
+
+/** Does [s0, s1] on `side` overlap a railing gap? (abutment walls are left open there too) */
+export function inGap(struct, side, s0, s1) {
+  for (const q of struct.gaps || []) if (q[0] === side && q[1] < s1 && q[2] > s0) return true;
+  return false;
+}
+
 /** Deck slab, parapets/railings, piers, arches, abutments for one bridge structure. */
 export function bridgeStructure(geo, hf, struct) {
   const chain = stationChain(struct.stations);
@@ -448,34 +481,41 @@ export function bridgeStructure(geo, hf, struct) {
     geo.quad(P(a, a.uL, ya - thick), P(b, b.uL, yb - thick), P(b, b.uR, yb - thick), P(a, a.uR, ya - thick), bodyDark);
     // abutment walls down to the ground where the deck is low
     if (ab[i].wall && ab[i + 1].wall) {
-      geo.quad(P(a, a.uL, ya - thick), P(b, b.uL, yb - thick), P(b, b.uL, ab[i + 1].gl - 0.5), P(a, a.uL, ab[i].gl - 0.5), bodyDark);
-      geo.quad(P(a, a.uR, ya - thick), P(b, b.uR, yb - thick), P(b, b.uR, ab[i + 1].gr - 0.5), P(a, a.uR, ab[i].gr - 0.5), bodyDark);
-    }
-    // parapets / railings
-    for (const side of [-1, 1]) {
-      const ua = side < 0 ? a.uL : a.uR, ub = side < 0 ? b.uL : b.uR;
-      if (struct.parapet === 'stone') {
-        const w = 0.4 * -side, h = 1.0;
-        geo.quad(P(a, ua, ya - 0.01), P(b, ub, yb - 0.01), P(b, ub, yb + h), P(a, ua, ya + h), body);
-        geo.quad(P(a, ua + w, ya), P(b, ub + w, yb), P(b, ub + w, yb + h), P(a, ua + w, ya + h), body);
-        geo.quad(P(a, ua, ya + h), P(b, ub, yb + h), P(b, ub + w, yb + h), P(a, ua + w, ya + h), COLORS.stoneDark);
-      } else {
-        const w = 0.06 * -side;
-        for (const [y0, y1] of [[0.98, 1.06], [0.48, 0.53]]) {
-          geo.quad(P(a, ua, ya + y0), P(b, ub, yb + y0), P(b, ub, yb + y1), P(a, ua, ya + y1), COLORS.metal);
-          geo.quad(P(a, ua + w, ya + y1), P(b, ub + w, yb + y1), P(b, ub, yb + y1), P(a, ua, ya + y1), COLORS.metal);
-          geo.quad(P(a, ua + w, ya + y0), P(b, ub + w, yb + y0), P(b, ub + w, yb + y1), P(a, ua + w, ya + y1), COLORS.metal);
-        }
-      }
+      if (!inGap(struct, -1, a.s, b.s)) geo.quad(P(a, a.uL, ya - thick), P(b, b.uL, yb - thick), P(b, b.uL, ab[i + 1].gl - 0.5), P(a, a.uL, ab[i].gl - 0.5), bodyDark);
+      if (!inGap(struct, 1, a.s, b.s)) geo.quad(P(a, a.uR, ya - thick), P(b, b.uR, yb - thick), P(b, b.uR, ab[i + 1].gr - 0.5), P(a, a.uR, ab[i].gr - 0.5), bodyDark);
     }
   }
-  // railing posts
-  if (struct.parapet !== 'stone') {
-    for (let t = 0.3; t < chain.L; t += 1.6) {
-      const st = chain.at(t);
-      for (const side of [-1, 1]) {
-        const u = (side < 0 ? st.uL + 0.03 : st.uR - 0.03);
-        pierBox(geo, { x: st.x + st.nx * u, z: st.z + st.nz * u, tx: st.tx, tz: st.tz }, -0.03, 0.03, 0.06, st.y - 0.05, st.y + 1.0, COLORS.metal);
+  // parapets / railings: along the open runs only (gaps where ways join the deck, see railRuns)
+  const runs = railRuns(struct, chain.L);
+  for (const side of [-1, 1]) {
+    const key = side < 0 ? 'uL' : 'uR';
+    for (const run of runs[side]) {
+      const pts = railPoints(chain, run);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const ya = a.y - 0.03, yb = b.y - 0.03;
+        const ua = a[key], ub = b[key];
+        if (struct.parapet === 'stone') {
+          const w = 0.4 * -side, h = 1.0;
+          geo.quad(P(a, ua, ya - 0.01), P(b, ub, yb - 0.01), P(b, ub, yb + h), P(a, ua, ya + h), body);
+          geo.quad(P(a, ua + w, ya), P(b, ub + w, yb), P(b, ub + w, yb + h), P(a, ua + w, ya + h), body);
+          geo.quad(P(a, ua, ya + h), P(b, ub, yb + h), P(b, ub + w, yb + h), P(a, ua + w, ya + h), COLORS.stoneDark);
+        } else {
+          const w = 0.06 * -side;
+          for (const [y0, y1] of [[0.98, 1.06], [0.48, 0.53]]) {
+            geo.quad(P(a, ua, ya + y0), P(b, ub, yb + y0), P(b, ub, yb + y1), P(a, ua, ya + y1), COLORS.metal);
+            geo.quad(P(a, ua + w, ya + y1), P(b, ub + w, yb + y1), P(b, ub, yb + y1), P(a, ua, ya + y1), COLORS.metal);
+            geo.quad(P(a, ua + w, ya + y0), P(b, ub + w, yb + y0), P(b, ub + w, yb + y1), P(a, ua + w, ya + y1), COLORS.metal);
+          }
+        }
+      }
+      // railing posts
+      if (struct.parapet !== 'stone') {
+        for (let t = run[0] + 0.3; t < run[1]; t += 1.6) {
+          const st = chain.at(t);
+          const u = (side < 0 ? st.uL + 0.03 : st.uR - 0.03);
+          pierBox(geo, { x: st.x + st.nx * u, z: st.z + st.nz * u, tx: st.tx, tz: st.tz }, -0.03, 0.03, 0.06, st.y - 0.05, st.y + 1.0, COLORS.metal);
+        }
       }
     }
   }

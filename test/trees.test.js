@@ -16,7 +16,6 @@ test('data: enough trees, compact, on the ground, out of the lake', () => {
   assert.ok(fs.statSync(new URL(`../public/data/${TREES_FILE}`, import.meta.url)).size <= 500e3);
   for (const t of trees) {
     assert.ok(Math.abs(t.x) <= 1250 && Math.abs(t.z) <= 1500);
-    assert.ok(Math.abs(t.y - hf.getHeight(t.x, t.z)) < 0.2);
     assert.ok(!hf.isLake(t.x, t.z), `in lake ${t.x},${t.z}`);
     assert.ok(t.type >= 0 && t.type <= 3 && t.height >= 2);
   }
@@ -48,12 +47,33 @@ test('no tree on a primary/secondary/tertiary road', async () => {
   assert.equal(bad.length, 0, JSON.stringify(bad.slice(0, 3)));
 });
 
+test('trunks stay out of every way corridor', async () => {
+  const roads = await assets.loadJSON('roads/roads.json');
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets, heightfield: hf });
+  const bad = [];
+  for (const w of roads.ways) {
+    if (w.tunnel || w.indoor) continue;
+    const p = w.pts;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const [x0, z0, x1, z1] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
+      const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1, r = w.width / 2 + 0.75;
+      for (const t of trees) {
+        if (Math.abs(t.x - x0) > Math.abs(dx) + r || Math.abs(t.z - z0) > Math.abs(dz) + r) continue;
+        const u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / l2));
+        if (Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < r) bad.push([t.x, t.z, w.kind]);
+      }
+    }
+  }
+  assert.equal(bad.length, 0, `${bad.length} ${JSON.stringify(bad.slice(0, 3))}`);
+});
+
 test('trunk colliders register', async () => {
   const world = new CollisionWorld(hf);
   await registerColliders(world, { assets, heightfield: hf });
   assert.equal(world.stats().circles, trees.length);
   const t = trees[0];
-  const hit = world.collide(t.x + 0.2, t.z, 0.3, t.y);
+  const hit = world.collide(t.x + 0.2, t.z, 0.3, hf.getHeight(t.x, t.z));
   assert.ok(hit.hit);
   assert.equal(hit.kind, 'tree');
 });

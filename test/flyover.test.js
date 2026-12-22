@@ -8,6 +8,7 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { Events } from '../src/core/events.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders } from '../src/world/buildings/colliders.js';
+import { registerColliders as registerTrees } from '../src/world/trees/colliders.js';
 import { createBikeState } from '../src/physics/bike-physics.js';
 import { createChaseCamera } from '../src/player/chase-camera.js';
 import { createFlyover } from '../src/intro/flyover.js';
@@ -16,6 +17,7 @@ import { buildFlyoverPath, MIN_CLEARANCE } from '../src/intro/path.js';
 const hf = await Heightfield.load();
 const world = new CollisionWorld(hf);
 await registerColliders(world, { assets, heightfield: hf, config: CONFIG });
+await registerTrees(world, { assets, heightfield: hf, config: CONFIG }); // plane-tree canopies count as obstacles
 
 function makeCtx(spawn) {
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 60000);
@@ -29,13 +31,16 @@ function makeCtx(spawn) {
   return ctx;
 }
 
-// spawn cases: near the cathedral (expected dock), the fallback (Riponne), odd ones (Ouchy, out of bounds)
+// spawn cases: the Ouchy quay start (and a variant), the old cathedral dock, the fallback (Riponne),
+// and an odd one (far north-east corner) for the generic far-spawn logic
 const SPAWNS = {
-  cathedral: { x: 40, z: -880, heading: -Math.PI / 2 },
+  ouchyQuay: { x: -400, z: 815, heading: 2.705 },
+  ouchyQuay2: { x: -352, z: 795, heading: 2.95 },
+  cathedral: { x: 112.1, z: -890, heading: 2.606 },
   riponne: { ...CONFIG.fallbackSpawn },
-  ouchy: { x: -452, z: 473, heading: 0.45 },
-  corner: { x: 1200, z: -1450, heading: 2 }, // far north-east corner of the map
+  corner: { x: 1200, z: -1450, heading: 2 },
 };
+const LIMIT = { corner: 60 };
 
 for (const [name, spawn] of Object.entries(SPAWNS)) {
   test(`flyover (${name}): >= ${MIN_CLEARANCE} m above ground/buildings before the descent, never inside an obstacle`, () => {
@@ -44,7 +49,7 @@ for (const [name, spawn] of Object.entries(SPAWNS)) {
     const path = fly.path;
     assert.ok(path.descentStart > 20, `descent starts at ${path.descentStart}`);
     let minCruise = Infinity, minAll = Infinity;
-    for (let t = 0; t <= path.duration; t += 0.05) {
+    for (let t = 0; t <= path.duration - 0.3; t += 0.05) { // (the last 0.3 s: the chase pose itself)
       const p = path.pose(t);
       for (const v of Object.values(p)) assert.ok(Number.isFinite(v), `non-finite pose at ${t}`);
       const c = p.py - path.obstacleTop(p.px, p.pz);
@@ -58,7 +63,7 @@ for (const [name, spawn] of Object.entries(SPAWNS)) {
   test(`flyover (${name}): ends on the chase-camera pose, duration in range`, () => {
     const ctx = makeCtx(spawn);
     const fly = createFlyover(ctx, { landing: spawn });
-    assert.ok(fly.duration >= 30 && fly.duration <= (name === 'cathedral' || name === 'riponne' ? 40 : 60), `duration ${fly.duration}`);
+    assert.ok(fly.duration >= 25 && fly.duration <= (LIMIT[name] ?? 40), `duration ${fly.duration}`);
     // expected: where the chase camera snaps to
     const cam = ctx.camera;
     ctx.player.cameraRig.snap(ctx.player.renderState);
@@ -82,11 +87,12 @@ for (const [name, spawn] of Object.entries(SPAWNS)) {
   });
 }
 
-test('flyover: captions, smooth look direction, focus leads the camera', () => {
-  const spawn = SPAWNS.cathedral;
+test('flyover: captions (ending with Ouchy, English instructions), smooth look direction, focus leads the camera', () => {
+  const spawn = SPAWNS.ouchyQuay;
   const ctx = makeCtx(spawn);
   const got = [];
-  ctx.events.on('caption', (c) => got.push(c.title));
+  const subs = [];
+  ctx.events.on('caption', (c) => { got.push(c.title); subs.push(c.subtitle); });
   const fly = createFlyover(ctx, { landing: spawn });
   const dir = new THREE.Vector3(), prev = new THREE.Vector3();
   let maxTurn = 0, ahead = 0, n = 0;
@@ -107,6 +113,13 @@ test('flyover: captions, smooth look direction, focus leads the camera', () => {
   assert.ok(ahead / n > 0.9, `focus ahead ${ahead}/${n}`);
   assert.ok(fly.duration >= 30 && fly.duration <= 40, `duration ${fly.duration}`);
   for (const t of ['Ça monte', 'Ouchy', 'Le Flon', 'Cathédrale']) assert.ok(got.includes(t), `caption ${t} (${got})`);
+  assert.equal(got[got.length - 1], 'Ouchy');
+  assert.equal(subs[subs.length - 1], '↑ / W to pedal');
+  assert.ok(!subs.some((x) => /pédaler|En selle/.test(x)) && !got.includes('En selle'));
+  // the end of the cathedral orbit: cathedral in front, landing (lake) beyond it
+  const p = fly.path;
+  const tE = p.descentStart;
+  assert.ok(tE > 15 && tE < p.duration - 4, `descent at ${tE}`);
 });
 
 test('flyover: skip eases to the landing pose in ~1 s; seek works', () => {
@@ -126,6 +139,6 @@ test('flyover: skip eases to the landing pose in ~1 s; seek works', () => {
 
 test('flyover path: works without collision / places / landing', () => {
   const path = buildFlyoverPath({ heightfield: hf });
-  assert.ok(path.duration > 30 && path.duration < 45);
+  assert.ok(path.duration > 25 && path.duration <= 40, `duration ${path.duration}`);
   for (let t = 0; t <= path.duration; t += 0.5) assert.ok(Object.values(path.pose(t)).every(Number.isFinite));
 });

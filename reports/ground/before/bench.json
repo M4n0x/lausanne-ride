@@ -1,0 +1,54 @@
+{
+ "results": [
+  {
+   "view": "ouchy-quay",
+   "median": 1.9,
+   "p10": 1.5,
+   "calls": 72,
+   "tris": 765786
+  },
+  {
+   "view": "cathedral-plaza",
+   "median": 3.1,
+   "p10": 2.5,
+   "calls": 127,
+   "tris": 1637541
+  },
+  {
+   "view": "cathedral-slopes",
+   "median": 4.6,
+   "p10": 4.1,
+   "calls": 227,
+   "tris": 2075039
+  },
+  {
+   "view": "grand-pont-under",
+   "median": 2,
+   "p10": 1.9,
+   "calls": 152,
+   "tris": 1620240
+  },
+  {
+   "view": "riponne",
+   "median": 4,
+   "p10": 3.4,
+   "calls": 264,
+   "tris": 2215563
+  },
+  {
+   "view": "aerial-lake",
+   "median": 3.5,
+   "p10": 3.3,
+   "calls": 379,
+   "tris": 2209577
+  },
+  {
+   "view": "aerial-cathedral",
+   "median": 2.6,
+   "p10": 2.2,
+   "calls": 142,
+   "tris": 1778992
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,128 @@
+[
+ {
+  "name": "01-fall-through-buildings",
+  "teleport": [
+   3.26,
+   -1035.63,
+   -2.4713988569872183
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "01-fall-through-buildings-above",
+  "cam": [
+   14.1,
+   527.2,
+   -1039.6,
+   0.7,
+   512.24,
+   -1032.4
+  ],
+  "wait": 1200
+ },
+ {
+  "name": "02-wall-on-way-buildings",
+  "teleport": [
+   94.39,
+   -742.32,
+   1.954
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "02-wall-on-way-buildings-above",
+  "cam": [
+   90.1,
+   503.4,
+   -750.5,
+   100.88,
+   488.38,
+   -739.7
+  ],
+  "wait": 1200
+ },
+ {
+  "name": "04-wall-on-way-buildings",
+  "teleport": [
+   399.65,
+   528.07,
+   2.047
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "04-wall-on-way-buildings-above",
+  "cam": [
+   396.2,
+   411.6,
+   519.5,
+   405.87,
+   396.57,
+   531.28
+  ],
+  "wait": 1200
+ },
+ {
+  "name": "05-wall-on-way-buildings",
+  "teleport": [
+   106.65,
+   -745.05,
+   2.491
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "05-wall-on-way-buildings-above",
+  "cam": [
+   107.2,
+   503.8,
+   -754.3,
+   110.89,
+   488.79,
+   -739.48
+  ],
+  "wait": 1200
+ },
+ {
+  "name": "06-wall-on-way-buildings",
+  "teleport": [
+   454.47,
+   -643.35,
+   -1.948045386437296
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "06-wall-on-way-buildings-above",
+  "cam": [
+   469.2,
+   528.8,
+   -642.7,
+   453.94,
+   513.76,
+   -643.14
+  ],
+  "wait": 1200
+ },
+ {
+  "name": "10-wall-on-way-buildings",
+  "teleport": [
+   -646.59,
+   -931.16,
+   2.967
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "10-wall-on-way-buildings-above",
+  "cam": [
+   -641.9,
+   495.2,
+   -939.1,
+   -645.37,
+   480.21,
+   -924.27
+  ],
+  "wait": 1200
+ }
+]

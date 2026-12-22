@@ -43,6 +43,29 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
 9. Winding normalised (CCW = outside) so the renderer can use `shadowSide = BackSide`.
 10. Merged per 250 m chunk (by footprint centroid), welded; footprints: holes split into simple rings.
 
+## Colliders
+
+The collider is the building's ground-level footprint, not its roof outline, so ways that are open in
+reality stay rideable while buildings stay solid:
+
+- **Open ground** (rasterised at 0.5 m from LOD2 roofs/floors): cells with no roof, a roof < 1.2 m
+  above the DTM (walkable roof terraces / ground-level roofs) or a floor > 2.4 m above ground
+  (arcades, undercrofts) are removed — except 0.25 m strips along real ground walls (wall bottom
+  < 1.9 m and top > 0.6 m above ground), so walls drawn at ground level stay solid.
+- **Overhangs**: footprint parts outside the OSM ground outline that a through-way (roads.json, no
+  tunnels; must cross and continue on both sides) runs through are cut (way corridor) and the walls
+  in the cut are opened in the render mesh too.
+- **Lifted passages**: ways crossing a building where every wall crossing has > 2.4 m clearance and
+  no slab lies 0.3–2.4 m above ground → corridor cut.
+- **Tagged passages** (`tunnel=building_passage`, `covered=yes|arcade|colonnade`), see step 5.
+- **Small structures** (< 20 m²) on a through-way, low canopies (≤ 6 m clearance) and covered bridges
+  get no collider. Roof walkways (layer ≥ 1 footways on roofs ≤ 10 m above DTM whose ends meet the
+  ground) become decks in `roofways.json`.
+- Holes are split into simple rings; the runtime (`src/world/buildings/colliders.js`) skips walls on
+  edges shared by two rings of the same building (split seams), so courtyards are not fenced off.
+
+`npm test` (test/buildings.test.js) checks the 500 solid probes, seams, decks and known passages.
+
 encode.mjs quantizes positions to u16 (1 cm, chunk origin), packs u into the 4th component,
 `reorderMesh` + meshopt vertex/index codecs, gzip. Runtime decodes with
 `three/addons/libs/meshopt_decoder.module.js` (one mesh + one shared material per chunk).
@@ -53,7 +76,8 @@ encode.mjs quantizes positions to u16 (1 cm, chunk origin), packs u into the 4th
 |---|---|
 | `public/data/buildings/buildings.bin.gz` | `CMB1` + JSON header (chunks: origin, scale, counts, offsets) + meshopt streams |
 | `public/data/buildings/footprints.bin.gz` | `CMF1`, u32 count, per ring: u32 id, f32 yMin, f32 yMax, u32 n, n × (f32 x, f32 z) |
-| `public/data/buildings/meta.json` | counts, sizes, landmarks / notable buildings (OSM name, local x/z, building ids, top y), passages |
+| `public/data/buildings/meta.json` | counts, sizes, landmarks / notable buildings (OSM name, local x/z, building ids, top y), passages, `colliders` stats, `solidProbes` (500 interior test points) |
+| `public/data/buildings/roofways.json` | `{version, decks:[{building, way, width, pts:[[x,y,z]…]}]}` walkways over walkable roofs (added as `kind:'roof'` decks) |
 
 Note: the Vite dev server serves `*.gz` with `Content-Encoding: gzip`; `src/world/buildings/load.js`
 therefore fetches in the browser itself and gunzips only if the gzip magic is still present.

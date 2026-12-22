@@ -6,6 +6,7 @@ import assets from '../../src/core/assets.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { CollisionWorld, pointInRing } from '../../src/physics/collision.js';
 import { registerColliders as buildings } from '../../src/world/buildings/colliders.js';
+import { dockLayout } from '../../src/world/docks/layout.js';
 import { encodeTrees, TYPE } from '../../src/world/trees/format.js';
 
 const root = new URL('../../', import.meta.url);
@@ -21,9 +22,9 @@ const range = (a, b) => a + (b - a) * rnd();
 
 // ---------------------------------------------------------------- road / rail clearance
 const CELL = 24, segs = new Map(), squares = [];
-const PATHS = new Set(['footway', 'path', 'steps', 'pedestrian', 'cycleway', 'corridor', 'platform']);
-function addSeg(x0, z0, x1, z1, half, path) {
-  const seg = { x0, z0, x1, z1, half, path }, m = half + 3;
+const CLEAR = 0.85; // trunk centre to way edge: every way is rideable
+function addSeg(x0, z0, x1, z1, half) {
+  const seg = { x0, z0, x1, z1, half }, m = half + 3;
   for (let i = Math.floor((Math.min(x0, x1) - m) / CELL); i <= Math.floor((Math.max(x0, x1) + m) / CELL); i++)
     for (let j = Math.floor((Math.min(z0, z1) - m) / CELL); j <= Math.floor((Math.max(z0, z1) + m) / CELL); j++) {
       const k = `${i},${j}`; if (!segs.has(k)) segs.set(k, []); segs.get(k).push(seg);
@@ -32,19 +33,19 @@ function addSeg(x0, z0, x1, z1, half, path) {
 for (const w of roads.ways) {
   if (w.tunnel || w.indoor) continue;
   const p = w.pts;
-  if (w.area) { squares.push(p); continue; }
-  for (let i = 0; i + 3 < p.length; i += 2) addSeg(p[i], p[i + 1], p[i + 2], p[i + 3], w.width / 2, PATHS.has(w.kind));
+  if (w.area) squares.push(p); // no generated trees inside; the outline is ridden like any way
+  for (let i = 0; i + 3 < p.length; i += 2) addSeg(p[i], p[i + 1], p[i + 2], p[i + 3], w.width / 2);
 }
-for (const r of input.rails) for (let i = 0; i + 1 < r.length; i++) addSeg(...r[i], ...r[i + 1], 2.5, false);
+for (const r of input.rails) for (let i = 0; i + 1 < r.length; i++) addSeg(...r[i], ...r[i + 1], 2.5);
 
 /** Worst road violation at (x,z): push vector to reach half+margin, or null. */
-function roadHit(x, z, margin, pathMargin) {
+function roadHit(x, z, margin) {
   let best = null, depth = 0;
   for (const g of segs.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []) {
     const dx = g.x1 - g.x0, dz = g.z1 - g.z0, l2 = dx * dx + dz * dz;
     const t = l2 ? Math.max(0, Math.min(1, ((x - g.x0) * dx + (z - g.z0) * dz) / l2)) : 0;
     const ex = x - g.x0 - dx * t, ez = z - g.z0 - dz * t, d = Math.hypot(ex, ez);
-    const need = g.half + (g.path ? pathMargin : margin);
+    const need = g.half + margin;
     if (need - d > depth) {
       depth = need - d;
       const l = Math.sqrt(l2) || 1;
@@ -52,6 +53,17 @@ function roadHit(x, z, margin, pathMargin) {
     }
   }
   return best;
+}
+// Docks: trunks >= 3 m from the row, and nothing in the chase camera's view (10 m behind the spawn).
+const docks = JSON.parse(fs.readFileSync(new URL('public/data/docks/docks.json', root))).docks
+  .map((d) => ({ layout: dockLayout(d), spawn: d.spawn }));
+function nearDock(x, z) {
+  return docks.some(({ layout, spawn }) => {
+    if (layout.distance(x, z) < 3.1) return true;
+    const ux = Math.sin(spawn.heading), uz = -Math.cos(spawn.heading), dx = x - spawn.x, dz = z - spawn.z;
+    const along = dx * ux + dz * uz;
+    return along > -11 && along < 1 && Math.abs(dz * ux - dx * uz) < 5; // half-width covers the canopy
+  });
 }
 const inBuilding = (x, z) => world.insideSolid(x, z) !== null;
 const nearBuilding = (x, z, m) => inBuilding(x, z) || inBuilding(x + m, z) || inBuilding(x - m, z) || inBuilding(x, z + m) || inBuilding(x, z - m);
@@ -76,10 +88,10 @@ function put(src, x, z, type, height) {
 // Mapped trees (and rows) are real: nudge them off carriageways instead of dropping them.
 function nudge(x, z) {
   const x0 = x, z0 = z;
-  for (let i = 0; i < 6; i++) {
-    const h = roadHit(x, z, 0.7, -0.4);
+  for (let i = 0; i < 10; i++) {
+    const h = roadHit(x, z, CLEAR);
     if (!h) {
-      if (inBuilding(x, z) || hf.isLake(x, z)) return null;
+      if (inBuilding(x, z) || hf.isLake(x, z) || nearDock(x, z)) return null;
       if (Math.hypot(x - x0, z - z0) > 0.05) stats.moved++;
       return Math.hypot(x - x0, z - z0) < 9 ? [x, z] : null;
     }
@@ -139,7 +151,7 @@ for (const [kind, { d }] of Object.entries(PLAN)) {
     for (let i = 0; i < tries; i++) {
       const x = range(x0, x1), z = range(z0, z1);
       if (!inside(a, x, z) || crowded(x, z, d) || hf.isLake(x, z) || hf.slopeAt(x, z) > 0.95) continue;
-      if (roadHit(x, z, 2.2, 1.4) || nearBuilding(x, z, 2) || excluded.some((e) => inside(e, x, z))) continue;
+      if (roadHit(x, z, 1.6) || nearDock(x, z) || nearBuilding(x, z, 2) || excluded.some((e) => inside(e, x, z))) continue;
       if (squares.some((r) => pointInRing(x, z, r))) continue;
       const u = rnd();
       // conifers come in clumps

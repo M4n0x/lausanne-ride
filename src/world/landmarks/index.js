@@ -5,6 +5,8 @@ const RANGE = 250; // m, label visibility when near the ground
 const RANGE_MAX = 800; // m, when looking from high up
 const LABEL_PX = 30; // on-screen label height
 const TEX_H = 64;
+const OCCLUDE_BELOW = 60; // m above ground; higher up, tags show through everything
+const CHECK_EVERY = 0.05; // s per occlusion check (2 raycasts each: 40 per second)
 
 function drawLabel(THREE, name, found) {
   const canvas = document.createElement('canvas');
@@ -56,7 +58,7 @@ export default {
       sprite.renderOrder = 1000;
       sprite.visible = false;
       root.add(sprite);
-      return { l, sprite, found, dist: 0 };
+      return { l, sprite, found, dist: 0, hidden: true, fade: 0, checked: -1 };
     });
 
     const unsubscribe = ctx.events.on('landmark:near', ({ landmark }) => {
@@ -70,6 +72,22 @@ export default {
     const v = new THREE.Vector3();
     const shown = []; // screen rects already taken this frame
     const order = [...labels];
+    let budget = 0;
+
+    // Is a building between the camera and the tag? The raycast is horizontal, so the sight line is
+    // tested in two pieces, each at its own height, stopping short of the landmark's own walls.
+    const blocked = (cam, l) => {
+      const [x, y, z] = l.anchor;
+      const dx = x - cam.x, dz = z - cam.z;
+      const dist = Math.hypot(dx, dz);
+      const end = dist - l.clear;
+      if (end <= 1) return false;
+      return [[0, 0.35], [0.35, 1]].some(([a, b]) => {
+        const from = (a * end) / dist, to = (b * end) / dist;
+        const yLine = cam.y + (y - cam.y) * ((from + to) / 2);
+        return !!ctx.collision.raycast(cam.x + dx * from, cam.z + dz * from, dx, dz, (b - a) * end, yLine - 1);
+      });
+    };
 
     return {
       discovered: tracker.discovered,
@@ -87,19 +105,35 @@ export default {
         const h = renderer.domElement.clientHeight || 1;
         const unit = (2 * Math.tan((camera.fov * Math.PI) / 360)) / h; // sprite units per pixel
 
-        for (const e of labels) e.dist = Math.hypot(e.l.x - cam.x, e.l.z - cam.z);
+        for (const e of labels) e.dist = Math.hypot(e.l.anchor[0] - cam.x, e.l.anchor[2] - cam.z);
         order.sort((a, b) => a.dist - b.dist);
+
+        const occlude = ctx.state === 'ride' && agl < OCCLUDE_BELOW;
+        budget = Math.min(CHECK_EVERY * 2, budget + dt);
+        if (occlude && budget >= CHECK_EVERY) {
+          budget -= CHECK_EVERY;
+          // the in-range tag that has waited longest
+          let next = null;
+          for (const e of labels) if (e.dist < range * 1.8 && (!next || e.checked < next.checked)) next = e;
+          if (next) {
+            next.checked = ctx.time;
+            next.hidden = blocked(cam, next.l);
+          }
+        }
         shown.length = 0;
         for (const e of order) {
           const { l, sprite, dist } = e;
           // fade out towards the range limit, and when standing right underneath
-          const reach = l.labelHeight >= 70 ? range * 1.8 : range; // cathedral and tower steer from further
-          const alpha = Math.min(1, (reach - dist) / (reach * 0.35), (dist - 12) / 20);
+          const reach = l.anchor[1] - l.y >= 30 ? range * 1.8 : range; // cathedral and tower steer from further
+          const near = Math.min(1, (reach - dist) / (reach * 0.35), (dist - 12) / 20);
+          // not checked recently (just came into range or back from the air): stay hidden until it is
+          if (occlude && ctx.time - e.checked > 2) e.hidden = true;
+          const target = occlude && e.hidden ? 0 : 1;
+          e.fade += (target - e.fade) * Math.min(1, dt * 6);
+          const alpha = near * e.fade;
           sprite.visible = alpha > 0.02;
           if (!sprite.visible) continue;
-          // Far away the tag floats above the roofs; up close it comes down so it stays on screen.
-          const y = Math.min(l.y + l.labelHeight, Math.max(l.y + 8, cam.y + dist * 0.16));
-          sprite.position.set(l.x, y, l.z);
+          sprite.position.set(...l.anchor);
           const { width, height } = sprite.material.map.image;
           const pw = (LABEL_PX * width) / height;
           sprite.scale.set(pw * unit, LABEL_PX * unit, 1);

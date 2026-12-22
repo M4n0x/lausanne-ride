@@ -67,6 +67,41 @@ test('bike model: extreme / garbage states never produce NaN; feet stay near the
   assert.ok(fresh.object3D.getObjectByName('head').scale.x === 1);
 });
 
+test('bike model: push pose and explicit braking flag', () => {
+  const m = createBikeModel(THREE);
+  const tris = m.stats.triangles;
+  const eye = () => m.getEye(new THREE.Vector3());
+  for (let i = 0; i < 60; i++) m.update({ speed: 1.3, pushing: true, pitch: 0.3, slope: 0.35, lean: 0.4, pedalPhase: 1 }, 1 / 60);
+  assert.ok(finiteTree(m.object3D));
+  const e = eye();
+  assert.ok(e.x < -0.25, `rider walks on the left (eye x ${e.x})`);
+  assert.ok(Math.abs(m.object3D.children[0].children[0].rotation.z) < 1e-6, 'bike upright while pushed');
+  // walking feet move with distance
+  const foot = m.object3D.getObjectByName('footL');
+  const z0 = foot.position.z;
+  for (let i = 0; i < 20; i++) m.update({ speed: 1.3, pushing: true }, 1 / 60);
+  assert.ok(Math.abs(foot.position.z - z0) > 0.02, 'left foot steps');
+  // garbage while pushing
+  m.update({ speed: NaN, pushing: true, pitch: Infinity, steer: NaN }, 1e6);
+  assert.ok(finiteTree(m.object3D));
+  // blend out in ≈0.3 s → back on the bike
+  for (let i = 0; i < 20; i++) m.update({ speed: 3, pushing: false, pedalling: true, pedalPhase: i * 0.1 }, 1 / 60);
+  assert.ok(Math.abs(eye().x) < 0.1, `back on the saddle (eye x ${eye().x})`);
+  assert.equal(m.stats.triangles, tris);
+  // explicit braking flag wins over inference: steady speed + braking:true → lean back
+  const b = createBikeModel(THREE);
+  for (let i = 0; i < 60; i++) b.update({ speed: 6, braking: false }, 1 / 60);
+  const z1 = b.getEye(new THREE.Vector3()).z;
+  for (let i = 0; i < 30; i++) b.update({ speed: 6, braking: true }, 1 / 60);
+  assert.ok(b.getEye(new THREE.Vector3()).z > z1 + 0.02, 'braking flag → brake pose');
+  // braking:false suppresses the inference even on a hard deceleration
+  const c = createBikeModel(THREE);
+  for (let i = 0; i < 30; i++) c.update({ speed: 8, braking: false }, 1 / 60);
+  const z2 = c.getEye(new THREE.Vector3()).z;
+  for (let i = 0; i < 30; i++) c.update({ speed: 8 - i * 0.12, braking: false }, 1 / 60);
+  assert.ok(Math.abs(c.getEye(new THREE.Vector3()).z - z2) < 0.01, 'no inferred brake when flag is false');
+});
+
 test('camera rig: above ground and outside buildings for a sweep of states on the real heightfield', async () => {
   const hf = await Heightfield.load();
   const world = new CollisionWorld(hf);

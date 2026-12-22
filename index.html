@@ -6,6 +6,22 @@
     <title>Ça monte — Lausanne à vélo</title>
     <meta name="description" content="Fly over Lausanne, land on a bike, and ride from the lake at Ouchy up to the cathedral. Built from open Swiss geodata." />
     <link rel="stylesheet" href="./src/style.css" />
+    <script>
+      // Perf: the terrain heightfield gates every layer, so start it before the game modules have
+      // downloaded. src/core/assets.js picks these responses up (window.__caPreload) instead of fetching again.
+      (function () {
+        if (!window.fetch) return;
+        var P = (window.__caPreload = {});
+        var get = function (rel, prio) {
+          var p = fetch('./data/' + rel, prio ? { priority: prio } : undefined);
+          p.catch(function () {});
+          return (P[rel] = p);
+        };
+        get('terrain/meta.json', 'high').then(function (r) { return r.ok ? r.clone().json() : null; }).then(function (m) {
+          if (m) get('terrain/' + (m.file || 'height.bin'), 'high');
+        }).catch(function () {});
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

@@ -13,8 +13,14 @@
 
 export const MIN_CLEARANCE = 40;   // m above terrain and building tops until the descent
 const PLAN_CLEARANCE = 48;         // what the planner aims for (margin for the spline between samples)
-const RAMP_IN = 3.0;               // s of acceleration at the start
-const RAMP_OUT = 3.5;              // s of deceleration at the end
+const RAMP_IN = 2.5;               // s of acceleration at the start
+const RAMP_OUT = 3.0;              // s of deceleration at the end
+const MAX_DURATION = 39.5;         // s, the whole flyover (compressed down to 75 % speed-up if needed)
+const CRUISE = 150;                // m/s outbound (lake → Flon)
+const SWOOP = 165;                 // m/s from the cathedral down to a far landing
+const ORBIT_SPEED = 0.6;           // rad/s around the spire
+const TREE_TOP = 17;               // m above the trunk base: plane-tree canopies (~12–15 m) + margin
+const TREE_R = 6;                  // m canopy radius
 
 const CORE = { xMin: -1240, xMax: 1240, zMin: -1490, zMax: 1490 }; // the bike can't leave this
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -22,6 +28,16 @@ const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /** Highest solid surface at (x, z): terrain or the top of any building/collider polygon there. */
 export function makeObstacleTop(heightfield, collision) {
+  // tree canopies: collision only knows trunks, so add a canopy disc per tree collider
+  const trees = new Map();
+  const TC = 16;
+  for (const c of collision?.circles || []) {
+    if (c.kind !== 'tree' || !finite(c.x) || !finite(c.yMin)) continue;
+    const ix = Math.floor(c.x / TC), iz = Math.floor(c.z / TC);
+    const k = `${ix},${iz}`;
+    if (!trees.has(k)) trees.set(k, []);
+    trees.get(k).push(c);
+  }
   return function obstacleTop(x, z) {
     let y = heightfield ? heightfield.getHeight(x, z) : 372;
     if (!finite(y)) y = 372;
@@ -33,6 +49,14 @@ export function makeObstacleTop(heightfield, collision) {
         if (!p || !finite(p.yMax) || p.yMax > 2000) break;
         y = Math.max(y, p.yMax);
         feet = p.yMax;
+      }
+    }
+    if (trees.size) {
+      const ix = Math.floor(x / TC), iz = Math.floor(z / TC);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        for (const c of trees.get(`${ix + a},${iz + b}`) || []) {
+          if ((c.x - x) ** 2 + (c.z - z) ** 2 < TREE_R * TREE_R) y = Math.max(y, c.yMin + 0.5 + TREE_TOP);
+        }
       }
     }
     return y;
@@ -138,93 +162,137 @@ export function buildFlyoverPath({ heightfield, collision, places = {}, landing,
   const spireLook = [spX, spireTop - 25, spZ];
   const cathLook = [caX, ground(caX, caZ) + 30, caZ];
 
+  // keyframes get times from distances and speeds (then the whole timeline is fitted into MAX_DURATION)
   const keys = [];
-  const key = (t, p, l) => keys.push({ t, p: p.slice(), l: l.slice() });
+  let t = 0;
+  const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const key = (p, l, speed, minDt = 0) => {
+    if (keys.length) t += Math.max(minDt, dist3(p, keys[keys.length - 1].p) / speed);
+    keys.push({ t, p: p.slice(), l: l.slice() });
+    return t;
+  };
+  const tags = {};
 
   // 1. high over the lake, south of Ouchy, looking north up the hill to the cathedral
-  key(0, [ouX - 110, 740, ouZ + 820], cathLook);
-  key(4.5, [ouX - 60, 560, ouZ + 420], [ouX + 40, 420, ouZ - 150]);
+  key([ouX - 110, 740, ouZ + 680], cathLook, CRUISE);
+  key([ouX - 60, 560, ouZ + 330], [ouX + 40, 420, ouZ - 150], CRUISE);
   // 2. over the château d'Ouchy and the harbour
-  key(8.5, [ouX + 10, 480, ouZ - 40], [ouX + 120, 450, ouZ - 520]);
+  tags.ouchy = key([ouX + 10, 480, ouZ - 60], [ouX + 120, 450, ouZ - 520], CRUISE);
   // 3. up Avenue d'Ouchy
-  key(11.8, [ouX + 170, 520, ouZ - 560], [gaX + 80, 470, gaZ]);
-  key(14.6, [ouX + 300, 560, ouZ - 930], [gaX, 470, gaZ - 150]);
+  tags.avenue = key([ouX + 170, 520, ouZ - 560], [gaX + 80, 470, gaZ], CRUISE);
   // 4. over the Gare, then the Flon and the Grand-Pont
-  key(17.4, [gaX + 60, 570, gaZ - 40], [euX, 480, euZ]);
-  key(20.4, [gpX - 70, 590, gpZ + 140], [caX, ground(caX, caZ) + 20, caZ]);
+  tags.gare = key([gaX + 60, 570, gaZ - 40], [euX, 480, euZ], CRUISE);
+  tags.flon = key([gpX - 70, 590, gpZ + 140], [caX, ground(caX, caZ) + 20, caZ], CRUISE);
 
-  // 5. orbit the cathedral spire
-  const R = 175;
-  const orbitY0 = Math.max(spireTop + PLAN_CLEARANCE + 5, 640);
-  const ang = (x, z) => Math.atan2(z - spZ, x - spX);
-  const a0 = ang(gpX + 20, gpZ + 60); // enter on the Grand-Pont side
-
-  // approach point behind the bike: highest-preference first, must have a clear line down to the final pose
+  // ---- the landing: approach point A behind the bike with a clear line down to the final pose
   const back = [-fwd[0], -fwd[1]];
   const clearLine = (a, b, margin) => {
-    const n = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2], b[1] - a[1]) / 3) + 1;
+    const n = Math.ceil(dist3(a, b) / 3) + 1;
     for (let i = 1; i < n; i++) {
       const s = i / n;
       const x = a[0] + (b[0] - a[0]) * s, y = a[1] + (b[1] - a[1]) * s, z = a[2] + (b[2] - a[2]) * s;
       const need = margin * Math.min(1, (1 - s) * 4); // the margin fades out near the chase pose
-      if (y < top(x, z) + need) return false;
+      if (y < obstacleNear(top, x, z, 3) + need) return false;
     }
     return true;
   };
   const Fp = [F.px, F.py, F.pz];
   let A = null;
-  for (const [d, h] of [[70, 32], [60, 40], [50, 48], [40, 58], [30, 70], [20, 85], [12, 100], [6, 120]]) {
+  for (const [d, h] of [[70, 30], [60, 38], [50, 46], [40, 56], [30, 68], [20, 82], [12, 100], [6, 120]]) {
     const c = [F.px + back[0] * d, F.py + h, F.pz + back[1] * d];
-    if (c[1] >= top(c[0], c[2]) + 12 && clearLine(c, Fp, 4)) { A = c; break; }
+    if (c[1] >= obstacleNear(top, c[0], c[2], 6) + 12 && clearLine(c, Fp, 5)) { A = c; break; }
   }
   if (!A) A = [F.px, F.py + 130, F.pz];
-  const exitAngle = ang(A[0] + back[0] * 120, A[2] + back[1] * 120); // leave the orbit lined up behind A
 
-  // sweep direction: whichever gives a sweep closest to ~200°
+  // 5. orbit the cathedral spire (about half a turn)
+  const R = 165;
+  const orbitY0 = Math.max(spireTop + PLAN_CLEARANCE + 5, 640);
+  const ang = (x, z) => Math.atan2(z - spZ, x - spX);
+  const a0 = ang(gpX + 20, gpZ + 60); // enter on the Grand-Pont side
+  const toLand = [lx - spX, lz - spZ];
+  const farLanding = Math.hypot(toLand[0], toLand[1]) > 450;
+  // far landing: leave the orbit on the far side, cathedral in front, the landing (lake, Alps) beyond it.
+  // near landing: leave lined up behind the approach point.
+  const exitAngle = farLanding ? ang(spX - toLand[0], spZ - toLand[1]) : ang(A[0] + back[0] * 120, A[2] + back[1] * 120);
   const TAU = Math.PI * 2;
   const norm = (a) => ((a % TAU) + TAU) % TAU;
   const ccw = norm(exitAngle - a0), cw = norm(a0 - exitAngle);
-  const cand = [[ccw, 1], [ccw + TAU, 1], [cw, -1], [cw + TAU, -1]].filter(([s]) => s >= 1.6 && s <= 4.8);
-  cand.sort((p, q) => Math.abs(p[0] - 2.6) - Math.abs(q[0] - 2.6));
+  const cand = [[ccw, 1], [ccw + TAU, 1], [cw, -1], [cw + TAU, -1]].filter(([sw]) => sw >= 1.9 && sw <= 4.4);
+  cand.sort((p, q) => Math.abs(p[0] - Math.PI) - Math.abs(q[0] - Math.PI));
   const [sweep, dir] = cand[0] || [Math.PI, 1];
-  const ORBIT_SPEED = 0.45; // rad/s (~26°/s)
-  const orbitT = sweep / ORBIT_SPEED;
   const nOrbit = Math.max(4, Math.ceil(sweep / (Math.PI / 4)));
-  const tOrbit0 = 23.6;
   for (let i = 0; i <= nOrbit; i++) {
     const s = i / nOrbit;
     const a = a0 + dir * sweep * s;
-    const y = orbitY0 - 25 * s;
-    key(tOrbit0 + orbitT * s, [spX + Math.cos(a) * R, y, spZ + Math.sin(a) * R], spireLook);
+    const p = [spX + Math.cos(a) * R, orbitY0 - 20 * s, spZ + Math.sin(a) * R];
+    if (i === 0) tags.orbit = key(p, spireLook, CRUISE);
+    else { const t0 = t; key(p, spireLook, 1e9); t = t0 + (sweep / nOrbit) / ORBIT_SPEED; keys[keys.length - 1].t = t; }
   }
-  let t = tOrbit0 + orbitT;
   const E = keys[keys.length - 1].p;
 
-  // 6. transit to an unusual (far) spawn, at cruise altitude
-  const dEA = Math.hypot(A[0] - E[0], A[2] - E[2]);
-  if (dEA > 320) {
-    const steps = Math.ceil(dEA / 450);
-    for (let i = 1; i <= steps; i++) {
-      const s = i / (steps + 1);
-      const x = E[0] + (A[0] - E[0]) * s, z = E[2] + (A[2] - E[2]) * s;
-      t += dEA / 100 / (steps + 1);
-      key(t, [x, Math.max(E[1] - 30 * s, top(x, z) + PLAN_CLEARANCE + 10), z], [lx, by, lz]);
+  // 6. swoop towards a far landing: down the slope over the roofs (via St-François / the Gare when on the way)
+  let descentKey = keys.length - 1;
+  if (dist3(E, A) > 320) {
+    const Pp = [A[0] + back[0] * 140, 0, A[2] + back[1] * 140];
+    Pp[1] = Math.max(A[1] + 25, obstacleNear(top, Pp[0], Pp[2], 20) + PLAN_CLEARANCE + 4);
+    const ex = Pp[0] - E[0], ez = Pp[2] - E[2], el = Math.hypot(ex, ez) || 1;
+    const via = [];
+    for (const name of ['stFrancois', 'gare', 'olympic']) {
+      const pl = places[name];
+      if (!finite(pl?.x)) continue;
+      const rx = pl.x - E[0], rz = pl.z - E[2];
+      const s = (rx * ex + rz * ez) / (el * el), perp = Math.abs(rx * ez - rz * ex) / el;
+      if (s > 0.15 && s < 0.85 && perp < 320) via.push({ s, x: pl.x, z: pl.z });
     }
+    via.sort((a, b) => a.s - b.s);
+    // split long legs so the altitude profile follows the slope
+    const pts = [];
+    let prev = { s: 0, x: E[0], z: E[2] };
+    for (const v of [...via, { s: 1, x: Pp[0], z: Pp[2], last: true }]) {
+      const n = Math.max(1, Math.ceil(Math.hypot(v.x - prev.x, v.z - prev.z) / 420));
+      for (let i = 1; i <= n; i++) {
+        const f = i / n;
+        pts.push({ s: prev.s + (v.s - prev.s) * f, x: prev.x + (v.x - prev.x) * f, z: prev.z + (v.z - prev.z) * f, last: v.last && i === n });
+      }
+      prev = v;
+    }
+    const lookFar = [lx + (lx - E[0]) / el * 700, by + 10, lz + (lz - E[2]) / el * 700];
+    // the look glides from the spire down the slope to the lake: first key looks just past the cathedral
+    const ux = (lx - E[0]) / el, uz = (lz - E[2]) / el;
+    const lookMid = [spX + ux * 450, ground(spX + ux * 450, spZ + uz * 450) + 20, spZ + uz * 450];
+    let first = true;
+    for (const q of pts) {
+      if (q.last) break;
+      const y = Math.max(E[1] + (Pp[1] - E[1]) * q.s, obstacleNear(top, q.x, q.z, 20) + PLAN_CLEARANCE + 6);
+      key([q.x, y, q.z], first ? lookMid : lookFar, SWOOP);
+      first = false;
+    }
+    descentKey = keys.length - 1;
+    key(Pp, [lx + fwd[0] * 40, by + 4, lz + fwd[1] * 40], SWOOP, 2.0);
   }
-  const descentStart = t;
+  const descentStart = keys[descentKey].t;
+
   // 7. swoop down behind the bike and settle on the chase pose
-  t += Math.max(3.0, Math.min(5, Math.hypot(A[0] - keys[keys.length - 1].p[0], A[1] - keys[keys.length - 1].p[1], A[2] - keys[keys.length - 1].p[2]) / 55));
-  key(t, A, [lx + fwd[0] * 12, by + 1, lz + fwd[1] * 12]);
-  t += 3.6;
-  key(t, Fp, [F.lx, F.ly, F.lz]);
-  const T = t;
-  const nCruise = keys.findIndex((k) => k.t > descentStart); // first key of the descent (A)
+  key(A, [lx + fwd[0] * 30, by + 3, lz + fwd[1] * 30], 50, 2.6);
+  const tLastFree = t;
+  key(Fp, [F.lx, F.ly, F.lz], 1, 3.2);
+  t = tLastFree + 3.2; keys[keys.length - 1].t = t;
+
+  // ---- fit into MAX_DURATION: compress everything but the final settle (never faster than 1/0.75)
+  const fixedEnd = 3.2 + (RAMP_IN + RAMP_OUT) / 2;
+  const k = Math.max(0.75, Math.min(1, (MAX_DURATION - fixedEnd) / tLastFree));
+  for (let i = 0; i < keys.length - 1; i++) keys[i].t *= k;
+  keys[keys.length - 1].t = tLastFree * k + 3.2;
+  for (const n in tags) tags[n] *= k;
+  const T = keys[keys.length - 1].t;
+  const tDescent = descentStart * k;
+  const nCruise = descentKey + 1; // keys [0, descentKey] obey the clearance rule
 
   // ---- clearance repair: raise keyframes until the sampled cruise path stays >= PLAN_CLEARANCE up
   const tmp = [0, 0, 0];
   for (let iter = 0; iter < 12; iter++) {
     let worst = 0, worstT = -1;
-    for (let s = 0; s <= descentStart; s += 0.1) {
+    for (let s = 0; s <= tDescent; s += 0.1) {
       catmull(keys, 'p', s, tmp);
       const deficit = obstacleNear(top, tmp[0], tmp[2]) + PLAN_CLEARANCE - tmp[1];
       if (deficit > worst) { worst = deficit; worstT = s; }
@@ -239,19 +307,23 @@ export function buildFlyoverPath({ heightfield, collision, places = {}, landing,
   const D = T + (RAMP_IN + RAMP_OUT) / 2;
   const toReal = (tau) => unwarp(tau, D);
 
+  // landing caption: 'Ouchy' by the lake, else the dock / place name
+  const nearOuchy = Math.hypot(lx - ouX, lz - ouZ) < 500;
+  const landTitle = nearOuchy ? 'Ouchy' : (landing?.label && landing.label !== 'custom' ? landing.label : 'Lausanne');
   const captions = [
     { t: 0.6, title: 'Ça monte', subtitle: 'Lausanne à vélo', ms: 4500 },
-    { t: toReal(7), title: 'Ouchy', subtitle: "Le château et le port", ms: 3500 },
-    { t: toReal(12), title: "Avenue d'Ouchy", subtitle: '+130 m jusqu’à la gare', ms: 3000 },
-    { t: toReal(18.5), title: 'Le Flon', subtitle: 'Grand-Pont', ms: 3200 },
-    { t: toReal(tOrbit0 + 0.5), title: 'Cathédrale', subtitle: 'Notre-Dame de Lausanne · 1275', ms: 4000 },
+    { t: toReal(tags.ouchy - 1.2), title: 'Ouchy', subtitle: 'Château & harbour', ms: 3200 },
+    { t: toReal(tags.avenue + 0.3), title: "Avenue d'Ouchy", subtitle: '+130 m up to the station', ms: 2800 },
+    { t: toReal(tags.flon - 1.2), title: 'Le Flon', subtitle: 'Grand-Pont', ms: 3000 },
+    { t: toReal(tags.orbit + 0.3), title: 'Cathédrale', subtitle: 'Notre-Dame de Lausanne · 1275', ms: 4000 },
+    { t: Math.max(toReal(tDescent), D - 4), title: landTitle, subtitle: '↑ / W to pedal', ms: 4500, final: true },
   ];
 
   const pos = [0, 0, 0], look = [0, 0, 0];
   return {
     keys, captions,
     duration: D,
-    descentStart: toReal(descentStart),
+    descentStart: toReal(tDescent),
     landing: { x: lx, z: lz, y: by, heading },
     finalPose: { ...F },
     approach: A,

@@ -1,0 +1,1299 @@
+{
+ "date": "2026-12-22T17:23:27.216Z",
+ "spawnId": "navigation",
+ "docks": [
+  {
+   "id": "navigation",
+   "name": "Navigation",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 373.9 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-391, 797)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 1.6 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest ouchy 213 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "30.4 m, steer -0.1 for 2 s (straight: 33.9 m, splash)"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "30.4 m, steer -0.1 for 2 s (straight: 33.9 m, splash)"
+    }
+   }
+  },
+  {
+   "id": "nord",
+   "name": "Place du Nord",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 519.3 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(256, -1297)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 38.4 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest chateau 188 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "42.9 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "42.9 m, straight"
+    }
+   }
+  },
+  {
+   "id": "tunnel",
+   "name": "Tunnel",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 513.0 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(65, -1272)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 2.8 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest chateau 161 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "27.5 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "27.5 m, straight"
+    }
+   }
+  },
+  {
+   "id": "chateau",
+   "name": "Château",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 536.9 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(155, -1139)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 15.4 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest tunnel 161 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "26.3 m, steer 0.1 for 8 s (straight: 24.4 m)"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "26.3 m, steer 0.1 for 8 s (straight: 24.4 m)"
+    }
+   }
+  },
+  {
+   "id": "riponne",
+   "name": "Riponne",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 505.4 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-87.4, -1094.1)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 6.9 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest tunnel 234 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "39.5 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "39.5 m, straight"
+    }
+   }
+  },
+  {
+   "id": "chauderon",
+   "name": "Chauderon",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 493.0 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-651, -1016.9)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 6.6 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest esplanade-flon 253 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "34.5 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "34.5 m, straight"
+    }
+   }
+  },
+  {
+   "id": "bel-air",
+   "name": "Bel-Air",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 494.1 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-345, -899)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 1.3 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest esplanade-flon 184 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "32.7 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "32.7 m, straight"
+    }
+   }
+  },
+  {
+   "id": "cathedrale",
+   "name": "Cathédrale",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 523.7 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(115, -894)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 52.0 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest palud 177 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "27.7 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "27.7 m, straight"
+    }
+   }
+  },
+  {
+   "id": "palud",
+   "name": "Palud",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 490.1 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-54, -840)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 87.6 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest cathedrale 177 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "25.0 m, steer -1 for 0.5 s (straight: 22.8 m)"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "25.0 m, steer -1 for 0.5 s (straight: 22.8 m)"
+    }
+   }
+  },
+  {
+   "id": "esplanade-flon",
+   "name": "Les Halles",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 479.4 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-506, -809)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 62.4 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest montbenon 175 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "34.4 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "34.4 m, straight"
+    }
+   }
+  },
+  {
+   "id": "ours",
+   "name": "Ours",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 532.6 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(493.8, -770.5)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 19.5 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest mon-repos 201 m"
+    },
+    "ride": {
+     "ok": false,
+     "detail": "22.5 m, steer -1 for 0.5 s; with e-assist 40.4 m (uphill start); spawn heading + π gives 50.2 m"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "e-assist: 40.4 m"
+    }
+   }
+  },
+  {
+   "id": "flon",
+   "name": "Flon",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 480.2 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-237.6, -696.6)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 4.9 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest st-francois 196 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "31.9 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "31.9 m, straight"
+    }
+   }
+  },
+  {
+   "id": "montbenon",
+   "name": "Montbenon",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 488.4 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-611, -669)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 73.6 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest esplanade-flon 175 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "42.6 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "42.6 m, straight"
+    }
+   }
+  },
+  {
+   "id": "st-francois",
+   "name": "St-François",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 494.6 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-54, -628)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 29.8 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest flon 196 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "38.6 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "38.6 m, straight"
+    }
+   }
+  },
+  {
+   "id": "mon-repos",
+   "name": "Mon-Repos",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 516.0 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(600, -600)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 21.6 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest ours 201 m"
+    },
+    "ride": {
+     "ok": false,
+     "detail": "17.7 m, steer 1 for 2 s; with e-assist 33.6 m (uphill start); spawn heading + π gives 49.6 m"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "e-assist: 33.6 m"
+    }
+   }
+  },
+  {
+   "id": "schnegg",
+   "name": "Georgette",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 496.7 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(206, -510)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 20.2 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest mirabeau 207 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "35.8 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "35.8 m, straight"
+    }
+   }
+  },
+  {
+   "id": "gare",
+   "name": "Gare",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 449.1 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-265.9, -350.1)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 2.0 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest gare-sud 171 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "40.1 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "40.1 m, straight"
+    }
+   }
+  },
+  {
+   "id": "mirabeau",
+   "name": "Mirabeau",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 468.1 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(183.6, -304.1)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 5.1 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest schnegg 207 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "46.1 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "46.1 m, straight"
+    }
+   }
+  },
+  {
+   "id": "gare-sud",
+   "name": "Gare Sud",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 438.7 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-254.2, -179.5)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 23.5 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest gare 171 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "33.3 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "33.3 m, straight"
+    }
+   }
+  },
+  {
+   "id": "musee-olympique",
+   "name": "Musée Olympique",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 374.0 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-27, 770)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 9.4 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest navigation 365 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "34.6 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "34.6 m, straight"
+    }
+   }
+  },
+  {
+   "id": "ouchy",
+   "name": "Ouchy",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 374.9 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(-603.4, 806.7)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 6.7 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest navigation 213 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "34.5 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "34.5 m, straight"
+    }
+   }
+  }
+ ],
+ "browser": {
+  "results": {
+   "navigation": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "navigation 1/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Navigation · 1/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.31 m after teleport"
+    }
+   },
+   "nord": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "nord 2/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Place du Nord · 2/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.79 m after teleport"
+    }
+   },
+   "tunnel": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "tunnel 3/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Tunnel · 3/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "chateau": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "chateau 4/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Château · 4/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "riponne": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "riponne 5/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Riponne · 5/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.22 m after teleport"
+    }
+   },
+   "chauderon": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "chauderon 6/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Chauderon · 6/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "bel-air": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "bel-air 7/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Bel-Air · 7/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "cathedrale": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "cathedrale 8/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Cathédrale · 8/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "palud": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "palud 9/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Palud · 9/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "esplanade-flon": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "esplanade-flon 10/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Les Halles · 10/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "ours": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "ours 11/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Ours · 11/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "flon": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "flon 12/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Flon · 12/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "montbenon": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "montbenon 13/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Montbenon · 13/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.63 m after teleport"
+    }
+   },
+   "st-francois": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "st-francois 14/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: St-François · 14/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.17 m after teleport"
+    }
+   },
+   "mon-repos": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "mon-repos 15/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Mon-Repos · 15/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "schnegg": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "schnegg 16/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Georgette · 16/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "gare": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "gare 17/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Gare · 17/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.13 m after teleport"
+    }
+   },
+   "mirabeau": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "mirabeau 18/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Mirabeau · 18/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.78 m after teleport"
+    }
+   },
+   "gare-sud": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "gare-sud 19/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Gare Sud · 19/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "musee-olympique": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "musee-olympique 20/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Musée Olympique · 20/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.13 m after teleport"
+    }
+   },
+   "ouchy": {
+    "enter": {
+     "ok": true,
+     "detail": "dock:enter"
+    },
+    "checkin": {
+     "ok": true,
+     "detail": "ouchy 21/21"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "Checked in: Ouchy · 21/21 docks"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   }
+  },
+  "persist": {
+   "ok": true,
+   "hudOk": false,
+   "detail": "stored 21 → 21 after reload, 21/21 docks flagged visited, HUD counter “0/21”"
+  },
+  "spawns": [
+   {
+    "id": "navigation",
+    "ok": true,
+    "detail": "0.45 m from spawn pose, current dock navigation"
+   },
+   {
+    "id": "ours",
+    "ok": true,
+    "detail": "0.00 m from spawn pose, current dock ours"
+   },
+   {
+    "id": "ouchy",
+    "ok": true,
+    "detail": "0.00 m from spawn pose, current dock ouchy"
+   }
+  ],
+  "errors": []
+ },
+ "sheets": [
+  "sheet-chase-1.jpg",
+  "sheet-chase-2.jpg",
+  "sheet-side-1.jpg",
+  "sheet-side-2.jpg"
+ ]
+}

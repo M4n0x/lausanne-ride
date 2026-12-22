@@ -15,7 +15,7 @@ export async function registerColliders(world, { assets, heightfield }) {
   const ground = (x, z) => heightfield.getHeight(x, z);
 
   const post = (x, z, r, h) => {
-    if (clearance(x, z) < r + 0.5) return; // never pinch the line riders (and the robot) follow
+    if (clearance(x, z) < r + 1.0) return; // never pinch the line riders (and the robot) follow
     const y = ground(x, z);
     world.addCircle(x, z, r, { yMin: y - 0.5, yMax: y + h, kind: 'prop', id: 'props' });
     counts.posts++;
@@ -26,7 +26,7 @@ export async function registerColliders(world, { assets, heightfield }) {
     for (const side of [-1, 1]) post(s.x + rx * side * SHELTER.width / 2, s.z + rz * side * SHELTER.width / 2, 0.18, 2.5);
   }
   for (const f of data.fountains) {
-    const r = Math.min(f.r, clearance(f.x, f.z) - 0.5);
+    const r = Math.min(f.r, clearance(f.x, f.z) - 1.0);
     if (r < 0.2) continue;
     const y = ground(f.x, f.z);
     world.addCircle(f.x, f.z, r, { yMin: y - 1, yMax: y + 1, kind: 'prop', id: 'fountain' });

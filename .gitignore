@@ -10,3 +10,12 @@ reports/**/tmp/
 reports/**/*.png
 reports/**/*.jpg
 reports/**/*.webp
+# bulky / intermediate agent artefacts (regenerate with the tools)
+reports/**/stuck.json
+!reports/robot/stuck.json
+reports/**/robot-*/
+reports/**/*.log
+reports/**/bench-*.json
+reports/perf-boot/before/
+reports/perf-boot/after/
+reports/terrain-fix/robot-snapshot/

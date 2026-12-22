@@ -18,7 +18,7 @@ import assets from '../../src/core/assets.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { CollisionWorld } from '../../src/physics/collision.js';
 import { wgs84ToLocal } from '../../src/core/geo.js';
-import { dockLayout } from '../../src/world/docks/layout.js';
+import { dockLayout, dockCircles, RANGE } from '../../src/world/docks/layout.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RAW = `${ROOT}/data-raw/docks`;
@@ -48,7 +48,7 @@ const SQUARES = [
   { id: 'chateau', name: 'Château', x: 157, z: -1141, src: 'square:Place du Château' },
   { id: 'montbenon', name: 'Montbenon', x: -614, z: -669, src: 'square:Esplanade de Montbenon' },
   { id: 'musee-olympique', name: 'Musée Olympique', x: -26, z: 767, src: 'square:Espace Jacques Rogge' },
-  { id: 'navigation', name: 'Navigation', x: -354, z: 788, src: 'square:Place de la Navigation' },
+  { id: 'navigation', name: 'Navigation', x: -392, z: 806, src: 'square:Place de la Navigation' },
   { id: 'tunnel', name: 'Tunnel', x: 65, z: -1266, src: 'square:Place du Tunnel' },
   { id: 'pepinet', name: 'Pépinet', x: -111, z: -761, src: 'square:Place Pépinet' },
   { id: 'esplanade-flon', name: 'Les Halles', x: -506, z: -809, src: 'square:Esplanade du Flon' },
@@ -57,7 +57,15 @@ const SQUARES = [
   { id: 'schnegg', name: 'Georgette', x: 206, z: -510, src: 'square:Promenade Lucienne-Schnegg' },
   { id: 'nord', name: 'Place du Nord', x: 252, z: -1297, src: 'square:Place du Nord' },
 ];
-const SPAWN_ID = 'cathedrale';
+// Start dock: by the lake at Ouchy — first frame = quay, lake and Alps; then the ride goes up ("Ça monte").
+const SPAWN_ID = 'navigation';
+const START = {
+  headingMin: (150 * Math.PI) / 180, headingMax: (200 * Math.PI) / 180, headingIdeal: (170 * Math.PI) / 180,
+  clearAhead: 25,   // m of rideable ground ahead
+  waterMargin: 8,   // … ending at least this far before the water
+  camBack: 7.5,     // chase camera distance (camera-rig: 4.4 m at rest, ≤ ~7 m at speed) + margin
+  camUp: 3,
+};
 const MIN_SPACING = 110; // m between docks
 const CORE = { xMin: -1250, xMax: 1250, zMin: -1500, zMax: 1500 };
 
@@ -116,6 +124,26 @@ for (const name of ['buildings', 'roads', 'trees', 'props']) {
 }
 const roads = await assets.loadJSON('roads/roads.json');
 
+// Street furniture points (benches have no collider) — keep ≥ 1.5 m from every dock footprint
+const propPts = new Map();
+try {
+  const { parseProps, PROPS_FILE } = await import('../../src/world/props/format.js');
+  const pd = parseProps(await assets.loadJSON(PROPS_FILE));
+  const pts = [...pd.lamps, ...pd.benches, ...pd.fountains, ...pd.shelters].map((p) => [p.x, p.z]);
+  for (const w of [...pd.walls, ...pd.fences]) pts.push(...w.pts);
+  for (const [x, z] of pts) {
+    const k = `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
+    if (!propPts.has(k)) propPts.set(k, []);
+    propPts.get(k).push([x, z]);
+  }
+} catch (err) { console.warn(`[docks] props points unavailable: ${err.message}`); }
+function nearProp(x, z, r = 1.55) {
+  const i0 = Math.floor(x / 4), j0 = Math.floor(z / 4);
+  for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++)
+    for (const [px, pz] of propPts.get(`${i},${j}`) || []) if (Math.hypot(px - x, pz - z) < r) return true;
+  return false;
+}
+
 // Road segment grid
 const CAR = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street',
   'primary_link', 'secondary_link', 'tertiary_link', 'trunk', 'trunk_link', 'busway', 'bus_stop']);
@@ -147,15 +175,16 @@ function segDist(s, x, z) {
 }
 /** Clearance (m) from (x,z) to the edge of the nearest carriageway / flight of steps (negative = on it). */
 function clearance(x, z) {
-  let car = 99, steps = 99;
+  let car = 99, steps = 99, way = 99;
   const segsHere = grid.get(gk(Math.floor(x / G), Math.floor(z / G))) || [];
   for (const s of segsHere) {
     if (s.area) continue;
     const d = segDist(s, x, z) - s.half;
     if (s.car && d < car) car = d;
     if (s.steps && d < steps) steps = d;
+    if (!s.steps && d < way) way = d; // any rideable way corridor (footways, paths, linear pedestrian ways…)
   }
-  return { car, steps };
+  return { car, steps, way };
 }
 /** Nearest street direction (radians, heading convention) within `range` m. */
 function streetHeading(x, z, range = 30) {
@@ -186,14 +215,16 @@ function groundOk(x, z) {
 }
 
 function checkFootprint(dock) {
-  const pts = dockLayout(dock).footprint(0.4, 0.5);
+  const L = dockLayout(dock);
+  for (const [x, z] of L.footprint(0, 0.5)) if (nearProp(x, z)) return null;
+  const pts = L.footprint(0.4, 0.5);
   let yMin = Infinity, yMax = -Infinity;
   for (const [x, z] of pts) {
     const y = groundOk(x, z);
     if (y === null) return null;
     if (world.collide(x, z, 0.25, y, tmp).hit) return null;
     const c = clearance(x, z);
-    if (c.car < 0.5 || c.steps < 1.0) return null;
+    if (c.car < 0.5 || c.steps < 1.0 || c.way < 0.3) return null;
     yMin = Math.min(yMin, y); yMax = Math.max(yMax, y);
   }
   const range = yMax - yMin;
@@ -217,20 +248,7 @@ function clearAhead(x, z, h, y0, max = 40) {
   return Math.max(0, lim);
 }
 
-function checkSpawn(dock) {
-  const sp = dockLayout(dock).spawnPoint();
-  const y = groundOk(sp.x, sp.z);
-  if (y === null) return null;
-  if (world.collide(sp.x, sp.z, 0.6, y, tmp).hit) return null;
-  if (clearance(sp.x, sp.z).steps < 1) return null;
-  let best = null;
-  for (const h of [dock.heading, dock.heading + Math.PI]) {
-    const d = clearAhead(sp.x, sp.z, h, y);
-    if (!best || d > best.clear) best = { x: sp.x, z: sp.z, heading: h, clear: d };
-  }
-  if (best.clear < 12) return null;
-  return best;
-}
+function checkSpawn(dock) { return findSpawn(dock, false); }
 
 function wrap(a) { a %= 2 * Math.PI; if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; return a; }
 
@@ -252,7 +270,80 @@ function place(seed, capacity) {
       const spawn = checkSpawn(dock);
       if (!spawn) continue;
       // score: distance from seed, prefer docks near a street, flat, long clear ride ahead
-      const score = r + 0.6 * Math.max(0, st.dist - 5) + 3 * fp.range + Math.max(0, 25 - spawn.clear) * 0.3;
+      const score = r + 0.6 * Math.max(0, st.dist - 5) + 3 * fp.range + spawn.score * 0.2;
+      if (!best || score < best.score) best = { score, r, dock, spawn, street: st.street, range: fp.range };
+    }
+  }
+  return best;
+}
+
+// ------------------------------------------------------------------ start dock
+const segCircleHit = (x0, z0, x1, z1, c, pad) => {
+  const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz;
+  const t = Math.max(0, Math.min(1, ((c.x - x0) * dx + (c.z - z0) * dz) / l2));
+  return Math.hypot(x0 + dx * t - c.x, z0 + dz * t - c.z) < c.r + pad;
+};
+/** Distance to the first water (or Infinity within `max`) along heading h. */
+function waterAhead(x, z, h, max = 60) {
+  const dx = Math.sin(h), dz = -Math.cos(h);
+  for (let s = 0; s <= max; s += 0.5) if (world.groundAt(x + dx * s, z + dz * s, Infinity, tmp).kind === 'water') return s;
+  return Infinity;
+}
+/**
+ * Spawn pose beside a dock: ≥ 25 m clear rideable run ahead that is flat or downhill, water ≥ 30 m
+ * away (start dock: heading 150–200°, water ≥ 33 m), and a clean chase-camera line: nothing (trees,
+ * props, buildings, the dock's own hardware) between the rider and a camera 7.5 m behind / 3 m up.
+ */
+function findSpawn(dock, isStart) {
+  const L = dockLayout(dock);
+  const circles = dockCircles(dock, isStart);
+  const headings = [];
+  if (isStart) for (let hd = START.headingMin; hd <= START.headingMax + 1e-6; hd += Math.PI / 72) headings.push([hd, Math.abs(hd - START.headingIdeal)]);
+  else for (const base of [dock.heading, dock.heading + Math.PI]) for (const o of [0, 10, -10, 20, -20, 30, -30]) headings.push([base + (o * Math.PI) / 180, Math.abs(o) * Math.PI / 180]);
+  const minWater = isStart ? START.clearAhead + START.waterMargin : 30;
+  let best = null;
+  for (let u = -L.half - 3; u <= L.half + 3; u += 0.5) for (const n of [3.4, 2.8, 4, 4.6, 5.2, -1.6, -2.2, -2.8]) {
+    const [x, z] = L.at(u, n);
+    if (L.distance(x, z) > RANGE - 0.8) continue;
+    const y = groundOk(x, z);
+    if (y === null || world.collide(x, z, 0.6, y, tmp).hit) continue;
+    if (circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 0.9)) continue;
+    if (clearance(x, z).steps < 1) continue;
+    for (const [hd, off] of headings) {
+      const dx = Math.sin(hd), dz = -Math.cos(hd);
+      const ahead = clearAhead(x, z, hd, y, 40);
+      if (ahead < START.clearAhead) continue;
+      const rise = hf.getHeight(x + dx * 20, z + dz * 20) - y; // flat or downhill start
+      if (rise > 0.3) continue;
+      if (waterAhead(x, z, hd) < minWater) continue;
+      if (circles.some((c) => segCircleHit(x, z, x + dx * 30, z + dz * 30, c, 0.7))) continue;
+      const bx = x - dx * START.camBack, bz = z - dz * START.camBack;
+      if (world.raycast(x, z, -dx, -dz, START.camBack + 0.5, y)) continue;
+      if (circles.some((c) => segCircleHit(x, z, bx, bz, c, 0.5))) continue;
+      if (world.insideSolid(bx, bz) || hf.getHeight(bx, bz) > y + START.camUp - 1) continue;
+      const score = isStart
+        ? off * 8 + Math.abs(n) * 0.3 + Math.max(0, 40 - ahead) * 0.2 - Math.min(waterAhead(x, z, hd), 60) * 0.05
+        : off * 4 + Math.abs(n - 3.4) * 0.4 + Math.abs(u) * 0.1 + Math.max(0, 40 - ahead) * 0.2 + Math.max(0, rise) * 4 + rise * 0.5;
+      if (!best || score < best.score) best = { x, z, heading: hd, clear: ahead, rise, score };
+    }
+  }
+  return best;
+}
+function placeStart(seed, capacity) {
+  let best = null;
+  for (let dx = -30; dx <= 30; dx += 1) for (let dz = -30; dz <= 30; dz += 1) {
+    const r = Math.hypot(dx, dz);
+    if (r > 30) continue;
+    const x = seed.x + dx, z = seed.z + dz;
+    const st = streetHeading(x, z);
+    for (const flip of [0, Math.PI]) {
+      const dock = { x, z, heading: wrap(st.heading + flip), capacity };
+      if (best && r * 0.5 > best.score) continue;
+      const fp = checkFootprint(dock);
+      if (!fp) continue;
+      const spawn = findSpawn(dock, true);
+      if (!spawn) continue;
+      const score = r * 0.5 + spawn.score + 3 * fp.range;
       if (!best || score < best.score) best = { score, r, dock, spawn, street: st.street, range: fp.range };
     }
   }
@@ -296,12 +387,17 @@ for (const s of seeds) {
 }
 
 const docks = [], rejected = [];
+const PREV_CAPACITY = {};
+try {
+  for (const d of JSON.parse(readFileSync(`${ROOT}/public/data/docks/docks.json`, 'utf8')).docks) PREV_CAPACITY[d.id] = d.capacity;
+} catch { /* first build */ }
 let hash = 7;
 for (const s of seeds) {
   hash = (hash * 31 + s.id.length * 17 + Math.round(s.x)) % 997;
-  const capacity = s.history?.history?.capacity ? Math.min(12, Math.max(8, Math.round(s.history.history.capacity / 2)))
-    : 8 + (Math.abs(hash) % 5); // 8..12
-  const p = place(s, capacity);
+  // keep capacities stable across rebuilds (layout, empty slots and colliders depend on them)
+  const capacity = PREV_CAPACITY[s.id] ?? (s.history?.history?.capacity ? Math.min(12, Math.max(8, Math.round(s.history.history.capacity / 2)))
+    : 8 + (Math.abs(hash) % 5)); // 8..12
+  const p = s.id === SPAWN_ID ? placeStart(s, capacity) : place(s, capacity);
   if (!p) { rejected.push({ id: s.id, reason: 'no valid spot within 45 m', seed: [s.x, s.z] }); continue; }
   if (docks.some((d) => near(d, p.dock, MIN_SPACING * 0.6))) { rejected.push({ id: s.id, reason: 'too close to another dock' }); continue; }
   const y = hf.getHeight(p.dock.x, p.dock.z);

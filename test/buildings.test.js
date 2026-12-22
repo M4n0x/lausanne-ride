@@ -118,3 +118,50 @@ test('buildings: mesh file decodes and respects the budgets', async () => {
   for (const i of idx) assert.ok(i < c.verts);
   assert.ok(maxY > 590, `cathedral chunk max height ${maxY}`);
 });
+
+// ---- ground colliders (buildings-fix): solid interiors, open passages / courtyards / roof plazas
+test('buildings: colliders stay solid deep inside ordinary buildings (500 probes)', async () => {
+  const hf = await Heightfield.load();
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets, heightfield: hf, config: CONFIG });
+  assert.ok(meta.solidProbes?.length >= 450, `probes: ${meta.solidProbes?.length}`);
+  const bad = [];
+  for (const [x, z, id] of meta.solidProbes) {
+    const p = world.insideSolid(x, z, hf.getHeight(x, z));
+    if (!p) bad.push(`building:${id} (${x}, ${z})`);
+  }
+  assert.equal(bad.length, 0, `open probes: ${bad.slice(0, 10).join(' ')}`);
+});
+
+test('buildings: split seams get no walls, roof walkways become decks', async () => {
+  const hf = await Heightfield.load();
+  const world = new CollisionWorld(hf);
+  const res = await registerColliders(world, { assets, heightfield: hf, config: CONFIG });
+  let edges = 0;
+  for (const r of rings) edges += r.ring.length / 2;
+  assert.ok(res.sharedEdges > 0 && res.walls === edges - 2 * res.sharedEdges, `walls ${res.walls} edges ${edges} shared ${res.sharedEdges}`);
+  assert.equal(res.decks, meta.roofWalkways);
+  const rw = JSON.parse(fs.readFileSync(path.join(DATA, 'roofways.json'), 'utf8'));
+  for (const d of rw.decks) {
+    const m = d.pts[Math.floor(d.pts.length / 2)];
+    const g = world.groundAt(m[0], m[2], m[1]);
+    assert.ok(g.onDeck && Math.abs(g.y - m[1]) < 0.3, `roofway ${d.way} ground ${g.y} vs ${m[1]}`);
+    assert.ok(!world.insideSolid(m[0], m[2], m[1]), `roofway ${d.way} inside a building`);
+  }
+});
+
+test('buildings: known passages are open (robot spots), canopies and covered bridges have no ground collider', async () => {
+  const hf = await Heightfield.load();
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets, heightfield: hf, config: CONFIG });
+  const open = (x, z) => !world.insideSolid(x, z, hf.getHeight(x, z));
+  // service road into building:893 (Rue Centrale), pavement under its eaves, lane under building bridge 741,
+  // path at the Pont-du-Diable bridge head (covered bridge building:2441)
+  for (const [x, z, what] of [[109.7, -735.5, 'service into 893'], [100.7, -740.6, 'pavement at 893'],
+    [-646.2, -920.5, 'lane under 741'], [410.0, 532.6, 'covered bridge 2441']]) {
+    assert.ok(open(x, z), `${what} (${x}, ${z}) is solid`);
+  }
+  for (const r of rings) assert.ok(r.id !== 2441, 'covered bridge has a ring');
+  // landmarks stay solid at their centre (cathedral, Château Saint-Maire)
+  for (const l of meta.landmarks) assert.ok(!open(l.x, l.z), `${l.name} open`);
+});

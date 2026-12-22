@@ -11,9 +11,14 @@
   "e0": 2537001,
   "n0": 1153249
  },
- "min": 366.9866027832031,
- "max": 601.7730712890625,
+ "min": 366.99,
+ "max": 601.77,
  "lakeLevel": 372.1300048828125,
  "lakeCells": 385383,
- "source": "swisstopo swissALTI3D 2 m (2021), (c) swisstopo"
+ "source": "swisstopo swissALTI3D 2 m (2021), (c) swisstopo",
+ "corridors": {
+  "step": "pipeline/terrain/condition_corridors.py",
+  "ways": 6175,
+  "cellsChanged": 499209
+ }
 }

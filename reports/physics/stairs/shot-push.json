@@ -1,0 +1,84 @@
+{
+ "ready": true,
+ "loadMs": 639,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 3,
+  "layers": {
+   "sky": 17,
+   "trees": 39,
+   "landmarks": 48,
+   "docks": 55,
+   "props": 83,
+   "water": 86,
+   "horizon": 88,
+   "audio": 121,
+   "buildings": 145,
+   "terrain": 307,
+   "roads": 316
+  },
+  "colliders": {
+   "trees": 29,
+   "roads": 52,
+   "docks": 53,
+   "props": 112,
+   "buildings": 120
+  },
+  "ready": 392,
+  "warmup": 36
+ },
+ "errors": [],
+ "frames": 536,
+ "loaded": {
+  "requests": 24,
+  "bytes": 16766099,
+  "failed": 0
+ },
+ "render": {
+  "calls": 250,
+  "triangles": 1984676,
+  "geometries": 238,
+  "textures": 156
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/physics/stairs/10-barre-push.png",
+   "calls": 71,
+   "triangles": 905531,
+   "state": "ride",
+   "player": {
+    "x": 125.9,
+    "y": 528,
+    "z": -1305,
+    "speed": 1.5
+   }
+  },
+  {
+   "file": "reports/physics/stairs/11-barre-push-later.png",
+   "calls": 69,
+   "triangles": 857070,
+   "state": "ride",
+   "player": {
+    "x": 130.3,
+    "y": 528.6,
+    "z": -1311.7,
+    "speed": 4.97
+   }
+  },
+  {
+   "file": "reports/physics/stairs/12-down-brake.png",
+   "calls": 250,
+   "triangles": 1984676,
+   "state": "ride",
+   "player": {
+    "x": 128.5,
+    "y": 526.6,
+    "z": -1295.5,
+    "speed": 0
+   }
+  }
+ ]
+}

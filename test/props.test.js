@@ -63,6 +63,19 @@ test('no wall or fence piece enters a road or footway corridor', () => {
   assert.equal(bad.length, 0, `${bad.length} intrusions, e.g. ${JSON.stringify(bad.slice(0, 3))}`);
 });
 
+test('1.5 m clear around every dock', async () => {
+  const { dockLayout } = await import('../src/world/docks/layout.js');
+  const { docks } = await assets.loadJSON('docks/docks.json');
+  const pts = [...data.lamps, ...data.benches, ...data.fountains, ...data.shelters].map((p) => [p.x, p.z]);
+  for (const s of [...data.walls, ...data.fences]) pts.push(...s.pts);
+  for (const d of docks) {
+    for (const [fx, fz] of dockLayout(d).footprint(0, 0.5)) {
+      const hit = pts.find(([x, z]) => Math.hypot(x - fx, z - fz) < 1.45);
+      assert.ok(!hit, `${d.id}: prop at ${hit}`);
+    }
+  }
+});
+
 test('colliders register', async () => {
   const hf = await Heightfield.load();
   const world = new CollisionWorld(hf);

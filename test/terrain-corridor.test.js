@@ -1,0 +1,184 @@
+// Corridor conditioning of the heightfield (pipeline/terrain/condition_corridors.py). Run: npm test
+// - rideable ways have no ground step > 0.3 m between consecutive centreline samples
+//   (1 m apart; 0.5 m on steps), where the ground is ours to shape
+// - the lake / shoreline cells are untouched
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Heightfield } from '../src/core/heightfield.js';
+import { loadJSON } from '../src/core/assets.js';
+import { parseFootprints, FOOTPRINTS_FILE } from '../src/world/buildings/colliders.js';
+import { loadMaybeGz } from '../src/world/buildings/load.js';
+import * as assets from '../src/core/assets.js';
+
+const hf = await Heightfield.load();
+const meta = hf.meta;
+const roads = await loadJSON('roads/roads.json');
+const bridges = await loadJSON('roads/bridges.json');
+const rings = parseFootprints(await loadMaybeGz(assets, FOOTPRINTS_FILE));
+const LAKE_PAD = 0.5;
+const MAX_STEP = 0.3;
+
+// ---------------------------------------------------------------- helpers
+const SKIP_KINDS = new Set(['elevator', 'platform', 'corridor', 'bus_stop']);
+const rideable = (w) => !w.bridge && !w.tunnel && !w.indoor && !w.ys && !w.area && !SKIP_KINDS.has(w.kind);
+
+/** Points every ds metres along a polyline [x0,z0,x1,z1,...]. */
+function densify(pts, ds) {
+  const out = [];
+  for (let k = 0; k + 3 < pts.length; k += 2) {
+    const ax = pts[k], az = pts[k + 1], bx = pts[k + 2], bz = pts[k + 3];
+    const L = Math.hypot(bx - ax, bz - az);
+    const n = Math.max(1, Math.ceil(L / ds));
+    for (let i = k === 0 ? 0 : 1; i <= n; i++) out.push([ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n]);
+  }
+  return out;
+}
+
+// Building interiors (minus the first ring of vertices) are never reshaped: a uniform grid index
+// over footprint bounding boxes for point-in-polygon.
+const CELL = 50;
+const index = new Map();
+for (const r of rings) {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < r.ring.length; i += 2) {
+    x0 = Math.min(x0, r.ring[i]); x1 = Math.max(x1, r.ring[i]);
+    z0 = Math.min(z0, r.ring[i + 1]); z1 = Math.max(z1, r.ring[i + 1]);
+  }
+  r.bb = [x0, z0, x1, z1];
+  for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+    for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
+      const k = `${cx},${cz}`;
+      if (!index.has(k)) index.set(k, []);
+      index.get(k).push(r);
+    }
+  }
+}
+function inPoly(ring, x, z) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const xi = ring[i], zi = ring[i + 1], xj = ring[j], zj = ring[j + 1];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+/** Inside a footprint by more than one grid cell (the conditioning may not reshape there). */
+function deepInBuilding(x, z) {
+  const near = index.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || [];
+  return near.some((r) => x >= r.bb[0] && x <= r.bb[2] && z >= r.bb[1] && z <= r.bb[3] && inPoly(r.ring, x, z)
+    && [[2.9, 0], [-2.9, 0], [0, 2.9], [0, -2.9]].every(([dx, dz]) => inPoly(r.ring, x + dx, z + dz)));
+}
+// Deck footprints (terrain under bridges is left alone)
+const deckSegs = [];
+for (const d of bridges.decks) {
+  for (let k = 0; k + 1 < d.pts.length; k++) deckSegs.push([...d.pts[k], ...d.pts[k + 1]]);
+}
+function nearDeck(x, z) {
+  for (const [ax, az, , aw, bx, bz, , bw] of deckSegs) {
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+    if (Math.hypot(x - ax - t * dx, z - az - t * dz) < Math.max(aw, bw) / 2 + 3) return true;
+  }
+  return false;
+}
+const nearLake = (x, z) => {
+  for (const [dx, dz] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2], [2, -2], [-2, 2]]) {
+    if (hf.getHeight(x + dx, z + dz) <= hf.lakeLevel + LAKE_PAD + 0.02) return true;
+  }
+  return false;
+};
+const inCore = (x, z) => x > hf.x0 + 3 && x < hf.x1 - 3 && z > hf.z0 + 3 && z < hf.z1 - 3;
+
+/** Max ground step between consecutive centreline samples of a way, on ground the step may shape. */
+function maxStep(w) {
+  const ds = w.kind === 'steps' || w.steps ? 0.5 : 1.0;
+  const P = densify(w.pts, ds);
+  let worst = 0, at = null;
+  let prev = null;
+  for (const [x, z] of P) {
+    const free = inCore(x, z) && !nearLake(x, z) && !nearDeck(x, z) && !deepInBuilding(x, z);
+    const y = hf.getHeight(x, z);
+    if (free && prev) {
+      const d = Math.abs(y - prev.y);
+      if (d > worst) { worst = d; at = [x, z]; }
+    }
+    prev = free ? { y } : null;
+  }
+  return { worst, at };
+}
+
+// ---------------------------------------------------------------- tests
+test('corridor: the robot\'s worst terrain ledges are gone', () => {
+  // ways of the top-ranked terrain ledges in reports/robot (Rue du Petit-Chêne 1.3 m, Cité 0.95 m,
+  // Rue de Genève footway 1.02 m, Riponne footway 0.96 m)
+  for (const id of [86932058, 1493604421, 46895348, 61178430]) {
+    const w = roads.ways.find((q) => q.id === id);
+    assert.ok(w, `way ${id} in roads.json`);
+    const { worst, at } = maxStep(w);
+    assert.ok(worst <= MAX_STEP, `way ${id} (${w.kind}): step ${worst.toFixed(2)} m at ${at?.map((v) => v.toFixed(1))}`);
+  }
+});
+
+test('corridor: named streets have no step > 0.3 m along the centreline', () => {
+  const names = ['Rue du Petit-Chêne', "Avenue d'Ouchy", 'Rue de Genève', 'Avenue de Morges', 'Rue du Nord',
+    'Rue des Glaciers', 'Avenue William-Fraisse', 'Chemin des Charmettes', 'Avenue Henri-Warnery', 'Voie du Chariot',
+    'Rue de Bourg', 'Rue Centrale', 'Avenue de la Gare', 'Rue Saint-François', 'Place de la Palud'];
+  let n = 0;
+  for (const w of roads.ways) {
+    if (!names.includes(w.name) || !rideable(w)) continue;
+    const { worst, at } = maxStep(w);
+    assert.ok(worst <= MAX_STEP, `${w.name} (${w.kind} ${w.id}): step ${worst.toFixed(2)} m at ${at?.map((v) => v.toFixed(1))}`);
+    n++;
+  }
+  assert.ok(n >= 40, `only ${n} named way pieces checked`);
+});
+
+test('corridor: sampled ways — steps ≤ 0.3 m on ≥ 96 %, ≤ 0.6 m (STEP_UP) on ≥ 98.5 %', () => {
+  const ways = roads.ways.filter(rideable);
+  const sample = ways.filter((_, i) => i % 7 === 0);
+  let ok3 = 0, ok6 = 0;
+  const bad = [];
+  for (const w of sample) {
+    const { worst, at } = maxStep(w);
+    if (worst <= MAX_STEP) ok3++;
+    if (worst <= 0.6) ok6++;
+    else bad.push(`${w.id} ${w.kind} ${worst.toFixed(2)} m @ ${at.map((v) => v.toFixed(0))}`);
+  }
+  const f3 = ok3 / sample.length, f6 = ok6 / sample.length;
+  assert.ok(sample.length > 700, `sample ${sample.length}`);
+  assert.ok(f3 >= 0.96, `only ${(f3 * 100).toFixed(1)} % of ${sample.length} ways ≤ 0.3 m`);
+  assert.ok(f6 >= 0.985, `only ${(f6 * 100).toFixed(1)} % ≤ 0.6 m: ${bad.slice(0, 10).join('; ')}`);
+});
+
+test('corridor: lake and shoreline cells are untouched', () => {
+  // the bake counted the flat lake surface (on unquantised heights: ±0.1 % here); the conditioning
+  // must not add or remove any of it
+  let lakeCells = 0;
+  for (let k = 0; k < hf.data.length; k++) if (Math.abs(hf.data[k] - hf.lakeLevel) < 0.015) lakeCells++;
+  assert.ok(Math.abs(lakeCells - meta.lakeCells) <= meta.lakeCells * 1e-3, `lake cells ${lakeCells} vs bake ${meta.lakeCells}`);
+  // with the original bake at hand (data-raw is git-ignored), compare cell by cell
+  const orig = fileURLToPath(new URL('../data-raw/terrain/height.orig.bin', import.meta.url));
+  if (!fs.existsSync(orig)) return;
+  const buf = fs.readFileSync(orig);
+  const o = new Uint16Array(buf.buffer, buf.byteOffset, buf.length / 2);
+  const cur = fs.readFileSync(fileURLToPath(new URL('../public/data/terrain/height.bin', import.meta.url)));
+  const c = new Uint16Array(cur.buffer, cur.byteOffset, cur.length / 2);
+  assert.equal(o.length, c.length);
+  const lim = Math.round((hf.lakeLevel + LAKE_PAD - meta.offset) / meta.scale);
+  let changed = 0, sunk = 0;
+  for (let k = 0; k < o.length; k++) {
+    if (o[k] <= lim) { if (o[k] !== c[k]) changed++; }
+    else if (c[k] <= lim) sunk++;
+  }
+  assert.equal(changed, 0, `${changed} cells at/below lake + ${LAKE_PAD} m changed`);
+  assert.equal(sunk, 0, `${sunk} cells lowered to lake + ${LAKE_PAD} m (shoreline moved)`);
+});
+
+test('corridor: format unchanged (u16, 1250 × 1500 at 2 m, origin −1249/−1499)', () => {
+  assert.equal(meta.format, 'u16le');
+  assert.equal(meta.cols, 1250); assert.equal(meta.rows, 1500); assert.equal(meta.res, 2);
+  assert.equal(meta.x0, -1249); assert.equal(meta.z0, -1499);
+  assert.equal(meta.offset, 300); assert.equal(meta.scale, 0.01);
+  assert.equal(hf.data.length, 1250 * 1500);
+});

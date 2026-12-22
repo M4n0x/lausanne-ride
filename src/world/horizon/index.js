@@ -7,11 +7,18 @@
 //    view-dependent error budget, earth curvature applied) draped with Sentinel-2 cloudless,
 //    stylised snow above ~1900 m and an aerial-perspective haze that blends into the sky's fog.
 //    Loaded after the ring, without blocking `load()`.
+// Loading order (perf): load() only awaits horizon.json + the ring mesh (0.23 MB) and shows it with a flat
+// placeholder colour. The rest (≈ 2.5 MB) starts after the first rendered frame (second update()): first
+// what the opening shot sees — ring texture + building blocks (`instance.primary`) —, then the far backdrop.
+// Textures are decoded off-thread (ImageBitmap); textures and programs are uploaded/compiled before the
+// meshes are swapped in, so nothing delays `ready` or stalls a frame. `instance.ready` = everything in.
 // Data: public/data/horizon/ (see pipeline/horizon/README.md). 2 draw calls, no colliders.
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const EARTH_K = (1 - 0.13) / (2 * 6371000); // curvature + refraction drop = d² · K (baked into far mesh)
 const DEFAULT_HAZE = 0xc6d3df;
+const PLACEHOLDER_LAND = [96, 104, 84]; // sRGB, ≈ the ring imagery's mean land colour (until ring.webp is in)
+const BITMAP_OPTS = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 
 async function decodeMesh(THREE, assets, m) {
   const buf = new Uint8Array(await assets.loadBinary(`horizon/${m.file}`));
@@ -75,17 +82,44 @@ async function decodeBuildings(THREE, assets, m) {
   return g;
 }
 
-function loadTexture(THREE, ctx, rel) {
+function setupTexture(THREE, ctx, t) {
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy());
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  return t;
+}
+
+/** Texture decoded off the main thread (ImageBitmap, pre-flipped like TextureLoader's flipY). */
+async function loadTexture(THREE, ctx, rel, priority = 'low') {
   const url = ctx.assets.dataUrl ? ctx.assets.dataUrl(rel) : `data/${rel}`;
-  return new Promise((resolve, reject) => {
-    new THREE.TextureLoader().load(url, (t) => {
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy());
-      t.generateMipmaps = true;
-      t.minFilter = THREE.LinearMipmapLinearFilter;
-      resolve(t);
-    }, undefined, reject);
-  });
+  if (typeof createImageBitmap !== 'function') {
+    return new Promise((resolve, reject) => {
+      new THREE.TextureLoader().load(url, (t) => resolve(setupTexture(THREE, ctx, t)), undefined, reject);
+    });
+  }
+  const res = await fetch(url, { priority });
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${rel}`);
+  const bmp = await createImageBitmap(await res.blob(), BITMAP_OPTS);
+  const t = new THREE.Texture(bmp);
+  t.flipY = false; // already flipped
+  t.needsUpdate = true;
+  return setupTexture(THREE, ctx, t);
+}
+
+/** 1×1 placeholder (sRGB colour). */
+function solidTexture(THREE, rgb) {
+  const t = new THREE.DataTexture(new Uint8Array([rgb[0], rgb[1], rgb[2], 255]), 1, 1);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Upload textures + compile programs off the critical frame (KHR_parallel_shader_compile when available). */
+async function warm(ctx, obj) {
+  const { renderer, camera, scene } = ctx;
+  obj.traverse?.((o) => { const m = o.material; if (m?.map) renderer.initTexture?.(m.map); });
+  try { await renderer.compileAsync?.(obj, camera, scene); } catch { /* compiled on first render instead */ }
 }
 
 /** GLSL: piecewise-linear world -> texture coordinate warp (knots in metres, kp in texels). */
@@ -219,39 +253,43 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
       material.customProgramCacheKey = () => `horizon-${kind}-v1`;
     }
 
-    // ------------------------------------------------------------------ ring (awaited)
-    const [ringGeo, ringTex] = await Promise.all([
-      decodeMesh(THREE, assets, R),
-      loadTexture(THREE, ctx, `horizon/${R.texture}`),
-    ]);
-    const ringMat = new THREE.MeshStandardMaterial({ map: ringTex, roughness: 0.97, metalness: 0 });
+    // ------------------------------------------------------------------ ring mesh (awaited) + placeholder colour
+    const ringGeo = await decodeMesh(THREE, assets, R);
+    const placeholder = solidTexture(THREE, PLACEHOLDER_LAND);
+    const ringMat = new THREE.MeshStandardMaterial({ map: placeholder, roughness: 0.97, metalness: 0 });
     patch(ringMat, 'ring');
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.name = 'horizon:ring';
     ring.receiveShadow = !!ctx.quality?.shadows;
     ring.matrixAutoUpdate = false;
     root.add(ring);
+    // The ring samples the far imagery at its outer edge; until it arrives use the ring texture.
+    shared.uFarMap.value = placeholder;
     timings.ring = Math.round(performance.now() - t0);
 
-    // ------------------------------------------------------------------ far backdrop (deferred)
+    // ------------------------------------------------------------------ deferred: ring texture, far backdrop, blocks
+    let ringTex = null;
     let far = null;
     let blocks = null; // low-poly building blocks in the ring
     let disposed = false;
-    const farReady = (async () => {
-      await new Promise((r) => setTimeout(r, 0));
-      const [farGeo, farTex] = await Promise.all([
-        decodeMesh(THREE, assets, F),
-        loadTexture(THREE, ctx, `horizon/${F.texture}`),
-      ]);
-      if (disposed) { farGeo.dispose(); farTex.dispose(); return; }
-      shared.uFarMap.value = farTex;
-      const farMat = new THREE.MeshStandardMaterial({ map: farTex, roughness: 1, metalness: 0 });
-      patch(farMat, 'far');
-      far = new THREE.Mesh(farGeo, farMat);
-      far.name = 'horizon:far';
-      far.matrixAutoUpdate = false;
-      root.add(far);
-      if (F && meta.buildings) {
+    let startDeferred;
+    const started = new Promise((r) => { startDeferred = r; });
+
+    const ringTexReady = started.then(async () => {
+      const tex = await loadTexture(THREE, ctx, `horizon/${R.texture}`, 'high');
+      if (disposed) { tex.image?.close?.(); tex.dispose(); return; }
+      ctx.renderer.initTexture?.(tex); // upload now, not inside a frame
+      ringTex = tex;
+      ringMat.map = tex;
+      if (shared.uFarMap.value === placeholder) shared.uFarMap.value = tex;
+      timings.ringTex = Math.round(performance.now() - t0);
+    }).catch((err) => {
+      console.error('[horizon] ring texture failed', err);
+      report(`horizon ring texture: ${err.message}`);
+    });
+
+    const blocksReady = started.then(async () => {
+      if (meta.buildings) {
         const bGeo = await decodeBuildings(THREE, assets, meta.buildings);
         if (disposed) { bGeo.dispose(); return; }
         const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
@@ -275,29 +313,66 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
 }`);
         };
         bMat.customProgramCacheKey = () => 'horizon-blocks-v1';
-        blocks = new THREE.Mesh(bGeo, bMat);
-        blocks.name = 'horizon:buildings';
-        blocks.matrixAutoUpdate = false;
-        blocks.receiveShadow = !!ctx.quality?.shadows;
+        const bMesh = new THREE.Mesh(bGeo, bMat);
+        bMesh.name = 'horizon:buildings';
+        bMesh.matrixAutoUpdate = false;
+        bMesh.receiveShadow = !!ctx.quality?.shadows;
+        bMesh.updateMatrixWorld(true);
+        await warm(ctx, bMesh);
+        if (disposed) { bGeo.dispose(); bMat.dispose(); return; }
+        blocks = bMesh;
         root.add(blocks);
       }
+      timings.blocks = Math.round(performance.now() - t0);
+    }).catch((err) => {
+      console.error('[horizon] building blocks failed', err);
+      report(`horizon blocks: ${err.message}`);
+    });
+    const primary = Promise.all([ringTexReady, blocksReady]);
+
+    const farReady = primary.then(async () => {
+      const [farGeo, farTex] = await Promise.all([
+        decodeMesh(THREE, assets, F),
+        loadTexture(THREE, ctx, `horizon/${F.texture}`),
+      ]);
+      if (disposed) { farGeo.dispose(); farTex.image?.close?.(); farTex.dispose(); return; }
+      const farMat = new THREE.MeshStandardMaterial({ map: farTex, roughness: 1, metalness: 0 });
+      patch(farMat, 'far');
+      const farMesh = new THREE.Mesh(farGeo, farMat);
+      farMesh.name = 'horizon:far';
+      farMesh.matrixAutoUpdate = false;
+      farMesh.updateMatrixWorld(true);
+      await warm(ctx, farMesh);
+      if (disposed) { farGeo.dispose(); farTex.dispose(); farMat.dispose(); return; }
+      far = farMesh;
+      shared.uFarMap.value = farTex;
+      root.add(far);
       timings.far = Math.round(performance.now() - t0);
-    })().catch((err) => {
+    }).catch((err) => {
       console.error('[horizon] far backdrop failed', err);
       report(`horizon far: ${err.message}`);
     });
-    // The ring samples the far imagery at its outer edge; until it arrives use the ring texture.
-    shared.uFarMap.value = ringTex;
+    const ready = Promise.all([primary, farReady]).then(() => { timings.all = Math.round(performance.now() - t0); });
+
+    // Start after the first frame has been rendered (2nd update) — or when loadRest() is called.
+    let updates = 0;
+    const kick = () => startDeferred();
 
     const tmpColor = new THREE.Color();
     return {
       root,
       ring,
       get far() { return far; },
+      get ringTexture() { return ringTex; },
       farReady,
+      primary,
+      ready,
       timings,
       uniforms: shared,
+      /** Start the deferred downloads now (normally: after the first rendered frame). */
+      loadRest: kick,
       update() {
+        if (++updates === 2) kick();
         // follow the sky's fog/background colour
         const f = scene.fog;
         if (f && f.color) shared.uHazeColor.value.copy(f.color);
@@ -311,7 +386,7 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
       dispose() {
         disposed = true;
         scene.remove(root);
-        ringGeo.dispose(); ringMat.dispose(); ringTex.dispose();
+        ringGeo.dispose(); ringMat.dispose(); placeholder.dispose(); ringTex?.dispose();
         if (far) { far.geometry.dispose(); far.material.map?.dispose(); far.material.dispose(); }
         if (blocks) { blocks.geometry.dispose(); blocks.material.dispose(); }
       },

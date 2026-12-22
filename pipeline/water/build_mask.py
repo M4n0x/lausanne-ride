@@ -10,7 +10,13 @@ Output public/data/water/:
                sd = (v - OFFSET) / SCALE metres; sample (i, j) at x = x0 + i*res, z = z0 + j*res
   meta.json    grid + encoding + stats
 
-Usage: .venv/bin/python pipeline/water/build_mask.py [--res 4]
+  ring.bin.gz  same encoding on the horizon layer's context ring grid (10 m, x,z in [-5120, 5120]):
+               the open lake = ring lake-bed cells (h <= lakeLevel - 2.4, see pipeline/horizon/bake.py)
+               connected to the lake off Ouchy. Beyond the ring the runtime treats everything as
+               water (the far backdrop's land sits above the lake level and hides it).
+               Needs data-raw/horizon/build/ring_h.f32 (pipeline/horizon/bake.py); skipped if absent.
+
+Usage: .venv/bin/python pipeline/water/build_mask.py [--res 2]
 """
 import argparse, gzip, json, os
 import numpy as np
@@ -22,9 +28,39 @@ SCALE = 2.0    # 0.5 m steps
 OFFSET = 32    # v = 32 -> shoreline; covers -16 m .. +111.5 m
 
 
+def encode_sd(water, res):
+    d_in = ndimage.distance_transform_edt(water, sampling=res)
+    d_out = ndimage.distance_transform_edt(~water, sampling=res)
+    sd = np.where(water, d_in - res / 2, -(d_out - res / 2))
+    return np.clip(np.round(sd * SCALE + OFFSET), 0, 255).astype(np.uint8)
+
+
+def build_ring(out_dir):
+    src = os.path.join(ROOT, 'data-raw/horizon/build')
+    if not os.path.exists(os.path.join(src, 'ring_h.f32')):
+        print('ring: data-raw/horizon/build/ring_h.f32 missing, keeping the previous ring mask')
+        old = os.path.join(out_dir, 'meta.json')
+        return json.load(open(old)).get('ring') if os.path.exists(old) else None
+    g = json.load(open(os.path.join(src, 'grids.json')))['ring']
+    n, res = g['n'], g['res']
+    h = np.fromfile(os.path.join(src, 'ring_h.f32'), '<f4').reshape(n, n)
+    lake = json.load(open(os.path.join(ROOT, 'public/data/terrain/meta.json')))['lakeLevel']
+    bed = h <= lake - 2.4
+    lab, _ = ndimage.label(bed)
+    j0, i0 = int((3000 - g['z0']) / res), int((0 - g['x0']) / res)  # open lake south of Ouchy
+    water = lab == lab[j0, i0]
+    assert water[j0, i0]
+    v = encode_sd(water, res)
+    gz = gzip.compress(v.tobytes(), 9, mtime=0)
+    open(os.path.join(out_dir, 'ring.bin.gz'), 'wb').write(gz)
+    print(f'ring: {n}x{n} @ {res} m, water cells {int(water.sum())}, gz {len(gz)} B')
+    return {'file': 'ring.bin.gz', 'cols': n, 'rows': n, 'res': float(res), 'x0': g['x0'], 'z0': g['z0'],
+            'source': 'flood fill of the horizon ring lake bed (swissALTI3D 2 m -> 10 m)'}
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--res', type=int, default=4, help='output grid spacing in metres (multiple of 2)')
+    ap.add_argument('--res', type=int, default=2, help='output grid spacing in metres (multiple of 2)')
     a = ap.parse_args()
     m = json.load(open(os.path.join(ROOT, 'public/data/terrain/meta.json')))
     rows, cols, res = m['rows'], m['cols'], m['res']
@@ -65,6 +101,7 @@ def main():
         'encoding': {'scale': SCALE, 'offset': OFFSET, 'note': 'signedDistanceMetres = (v - offset) / scale; + water, - land'},
         'outside': 'clamp to edge (south edge = open lake)',
         'waterCells2m': int(water.sum()), 'hollows': hollow_list,
+        'ring': build_ring(out_dir),
         'source': 'flood fill of swissALTI3D heightfield (public/data/terrain) from the open lake',
     }
     json.dump(meta, open(os.path.join(out_dir, 'meta.json'), 'w'), indent=1)

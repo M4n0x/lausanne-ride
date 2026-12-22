@@ -1,11 +1,14 @@
 """Bake per-chunk aerial textures + overview + alignment proof from cached SWISSIMAGE WMTS tiles.
 
     .venv/bin/python -I pipeline/imagery/bake_imagery.py [--format webp] [--hi-q 72] [--lo-q 80]
+    .venv/bin/python -I pipeline/imagery/bake_imagery.py --atlas-only     # only low-atlas/ + manifest.lowAtlas
 
 Outputs (public/data/imagery/):
   low/<cx>_<cz>.webp    256 px  (~1.0 m/px) per chunk, all loaded at start
   high/<cx>_<cz>.webp   1024 px (~0.25 m/px) per chunk, streamed
   overview.webp         whole core area, north up (+ overview.json with world rect)
+  low-atlas/<k>.webp    the same 256 px low-res tiles packed ATLAS_ROWS chunk rows per image (4 requests
+                        instead of 120; tile (cx, cz) at column cx, row cz % ATLAS_ROWS of atlas cz // ATLAS_ROWS)
   manifest.json         grid, margin, sizes, formats, byte counts
 Each chunk image covers geo.chunkBounds(cx,cz) expanded by MARGIN m on every side.
 Row 0 = north edge (rect.z0), column 0 = west edge (rect.x0).
@@ -25,6 +28,7 @@ ORIGIN_E, ORIGIN_N = 2538250, 1151750          # CONFIG.origin
 X_MIN, Z_MIN, CHUNK, COLS, ROWS = -1250, -1500, 250, 10, 12
 MARGIN = 4.0                                   # metres beyond chunk lines on every side
 LOW_PX, HIGH_PX = 256, 1024
+ATLAS_ROWS = 3                                 # chunk rows per low-res atlas (10 x 3 tiles = 2560 x 768 px)
 
 
 def build_mosaic(level):
@@ -72,6 +76,22 @@ def save(im, path, fmt, q):
     return os.path.getsize(path)
 
 
+def write_atlases(low_tiles, ext, q):
+    """Pack the low-res tiles (dict (cx, cz) -> PIL image, LOW_PX square) into ROWS / ATLAS_ROWS atlases.
+    Tiles sit on a 256 px grid, a multiple of the 16 px VP8 macroblock, so each tile encodes like on its own."""
+    files, total = [], 0
+    for k in range((ROWS + ATLAS_ROWS - 1) // ATLAS_ROWS):
+        nrows = min(ATLAS_ROWS, ROWS - k * ATLAS_ROWS)
+        at = Image.new('RGB', (COLS * LOW_PX, nrows * LOW_PX))
+        for r in range(nrows):
+            for cx in range(COLS):
+                at.paste(low_tiles[(cx, k * ATLAS_ROWS + r)], (cx * LOW_PX, r * LOW_PX))
+        rel = f'low-atlas/{k}.{ext}'
+        total += save(at, os.path.join(OUT, rel), ext, q)
+        files.append(f'imagery/{rel}')
+    return {'px': LOW_PX, 'cols': COLS, 'rowsPerAtlas': ATLAS_ROWS, 'files': files, 'bytes': total}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--level', type=int, default=27)
@@ -79,13 +99,28 @@ def main():
     ap.add_argument('--hi-q', type=int, default=80)
     ap.add_argument('--lo-q', type=int, default=80)
     ap.add_argument('--skip-high', action='store_true')
+    ap.add_argument('--atlas-only', action='store_true', help='only (re)write low-atlas/ and manifest.lowAtlas')
     a = ap.parse_args()
     ext = a.format
     t0 = time.time()
     mos, geo = build_mosaic(a.level)
     print(f'mosaic {mos.size} {time.time()-t0:.1f}s', flush=True)
 
+    if a.atlas_only:
+        low_tiles = {}
+        for cz in range(ROWS):
+            for cx in range(COLS):
+                x0, z0 = X_MIN + cx * CHUNK - MARGIN, Z_MIN + cz * CHUNK - MARGIN
+                low_tiles[(cx, cz)] = grade(crop(mos, geo, x0, z0, x0 + CHUNK + 2 * MARGIN, z0 + CHUNK + 2 * MARGIN, LOW_PX, LOW_PX))
+        mpath = os.path.join(OUT, 'manifest.json')
+        manifest = json.load(open(mpath))
+        manifest['lowAtlas'] = write_atlases(low_tiles, ext, a.lo_q)
+        json.dump(manifest, open(mpath, 'w'), indent=1)
+        print('atlas', manifest['lowAtlas'], f'{time.time()-t0:.0f}s')
+        return
+
     sizes = {'low': 0, 'high': 0}
+    low_tiles = {}
     for cz in range(ROWS):
         for cx in range(COLS):
             x0, z0 = X_MIN + cx * CHUNK - MARGIN, Z_MIN + cz * CHUNK - MARGIN
@@ -93,6 +128,8 @@ def main():
             sets = [('low', LOW_PX, a.lo_q)] + ([] if a.skip_high else [('high', HIGH_PX, a.hi_q)])
             for name, px, q in sets:
                 im = grade(crop(mos, geo, x0, z0, x1, z1, px, px))
+                if name == 'low':
+                    low_tiles[(cx, cz)] = im
                 sizes[name] += save(im, os.path.join(OUT, name, f'{cx}_{cz}.{ext}'), ext, q)
         print(f'  row {cz} {sizes} {time.time()-t0:.0f}s', flush=True)
 
@@ -108,6 +145,7 @@ def main():
                 'xMin': X_MIN, 'zMin': Z_MIN, 'margin': MARGIN,
                 'low': {'px': LOW_PX, 'path': f'imagery/low/{{cx}}_{{cz}}.{ext}', 'bytes': sizes['low']},
                 'high': {'px': HIGH_PX, 'path': f'imagery/high/{{cx}}_{{cz}}.{ext}', 'bytes': sizes['high']},
+                'lowAtlas': write_atlases(low_tiles, ext, a.lo_q),
                 'overview': {'path': f'imagery/overview.{ext}', 'bytes': ov_bytes},
                 'source': 'SWISSIMAGE (WMTS 2056_28 level %d, %.2f m/px), (c) swisstopo' % (a.level, geo['res'])}
     json.dump(manifest, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)

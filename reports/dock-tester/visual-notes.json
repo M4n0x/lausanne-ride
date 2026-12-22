@@ -1,0 +1,13 @@
+{
+ "summary": "All 42 screenshots reviewed on the contact sheets, suspects at full size. No dock floats, sits inside a wall or is completely hidden. Problems:",
+ "docks": {
+  "tunnel": "**clipping**: two benches (props) stand inside the dock row, through parked bikes (dock-frame u=+1.9, n=0.7 and u=-3.8, n=1.4). Benches have no collider, so no physics check sees it.",
+  "riponne": "minor: a bench stands right against the terminal totem (u=-6.1, n=0.1).",
+  "mon-repos": "minor: a bench sits just past the +u end of the row (u=+5.2); no visible clipping. Also the uphill spawn (see Failures).",
+  "ours": "looks fine; uphill spawn (see Failures).",
+  "montbenon": "chase view: a tree trunk and canopy cover much of the frame and dock.",
+  "schnegg": "chase view: a tree trunk next to the player covers part of the frame.",
+  "ouchy": "chase view: a tree trunk right of the player splits the view of the dock.",
+  "nord": "stepped cobbled terrain (1.2 m height range across the footprint); posts follow the ground, nothing floats."
+ }
+}

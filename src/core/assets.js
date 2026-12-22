@@ -47,8 +47,17 @@ async function gunzip(buf) {
   return new Response(stream).arrayBuffer();
 }
 
-/** Raw bytes as ArrayBuffer. */
-export async function loadBinary(rel) {
+// ---- per-path request cache (dedupe)
+// Several modules load the same file (a layer and its colliders, the HUD and a layer, a prefetch at boot
+// and the layer that later consumes it). One network request per path: the first call starts it, every
+// caller gets its own copy of the (gunzipped) bytes. In the browser finished entries stay during boot (so a
+// prefetch can finish before its consumer asks); main.js calls clearCache() + keepRequests(false) at ready,
+// after which only in-flight requests are shared. In Node only in-flight requests are shared (files may
+// change on disk between test runs). A failed request is dropped from the cache so a later call retries.
+const cache = new Map(); // rel -> Promise<ArrayBuffer>
+let keep = !IS_NODE;
+
+async function fetchBytes(rel, { priority } = {}) {
   const root = await getDataRoot();
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   let buf;
@@ -59,7 +68,11 @@ export async function loadBinary(rel) {
       const b = await readFile(root + rel);
       buf = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
     } else {
-      const res = await fetch(root + rel);
+      // index.html may have started this request before any module loaded (window.__caPreload).
+      const early = globalThis.__caPreload?.[rel];
+      if (early) delete globalThis.__caPreload[rel];
+      let res = early ? await early.catch(() => null) : null;
+      if (!res || !res.ok || res.bodyUsed) res = await fetch(root + rel, priority ? { priority } : undefined);
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${rel}`);
       buf = await res.arrayBuffer();
     }
@@ -79,12 +92,52 @@ export async function loadBinary(rel) {
   return buf;
 }
 
-export async function loadText(rel) {
-  return new TextDecoder().decode(await loadBinary(rel));
+function cachedBytes(rel, opts) {
+  let p = cache.get(rel);
+  if (!p) {
+    p = fetchBytes(rel, opts);
+    cache.set(rel, p);
+    const drop = () => { if (cache.get(rel) === p) cache.delete(rel); };
+    p.then(() => { if (!keep) drop(); }, drop);
+  }
+  return p;
 }
 
-export async function loadJSON(rel) {
-  return JSON.parse(await loadText(rel));
+/** Raw bytes as ArrayBuffer (gunzipped if the path ends in .gz). Each caller gets its own copy.
+ *  opts.priority: 'high' | 'low' | 'auto' (fetch priority hint, browser only). */
+export async function loadBinary(rel, opts) {
+  const buf = await cachedBytes(rel, opts);
+  return buf.slice(0);
+}
+
+/** Start loading a file into the request cache without consuming it (errors are swallowed here and
+ *  surface again when a consumer calls loadBinary/loadJSON). Returns a promise of true/false. */
+export function prefetch(rel, opts) {
+  return cachedBytes(rel, opts).then(() => true, () => false);
+}
+
+/** True if a request for `rel` is cached (in flight or done). */
+export function isCached(rel) {
+  return cache.has(rel);
+}
+
+/** Keep finished requests in the cache (true during boot in the browser) or only share in-flight ones. */
+export function keepRequests(on) {
+  keep = !!on;
+}
+
+/** Drop cached bytes (everything, or one path). */
+export function clearCache(rel) {
+  if (rel === undefined) cache.clear();
+  else cache.delete(rel);
+}
+
+export async function loadText(rel, opts) {
+  return new TextDecoder().decode(await cachedBytes(rel, opts)); // decoding doesn't touch the shared bytes
+}
+
+export async function loadJSON(rel, opts) {
+  return JSON.parse(await loadText(rel, opts)); // parsed per call: callers may mutate their object
 }
 
 /** true if a data file exists (HEAD in browser, stat in Node). */
@@ -104,5 +157,5 @@ export async function dataExists(rel) {
   }
 }
 
-export const assets = { loadBinary, loadText, loadJSON, dataUrl, dataExists, setDataRoot, getDataRoot, stats: loadStats };
+export const assets = { loadBinary, loadText, loadJSON, dataUrl, dataExists, setDataRoot, getDataRoot, prefetch, isCached, clearCache, keepRequests, stats: loadStats };
 export default assets;

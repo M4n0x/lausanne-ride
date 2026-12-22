@@ -71,5 +71,14 @@
    "minH": 372.17
   }
  ],
+ "ring": {
+  "file": "ring.bin.gz",
+  "cols": 1025,
+  "rows": 1025,
+  "res": 10.0,
+  "x0": -5120,
+  "z0": -5120,
+  "source": "flood fill of the horizon ring lake bed (swissALTI3D 2 m -> 10 m)"
+ },
  "source": "flood fill of swissALTI3D heightfield (public/data/terrain) from the open lake"
 }

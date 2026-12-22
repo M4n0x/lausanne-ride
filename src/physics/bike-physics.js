@@ -15,6 +15,18 @@
 //   state.pitch    (rad), + = nose UP (climbing).                     Model: rotation.x = +pitch
 //   state.wheelAngle, state.pedalPhase   accumulated rotation (rad, wrapped to [0, 2π))
 //                                        forward rolling: wheel.rotation.x = −wheelAngle
+//   state.pushing  true while the rider walks the bike (pedalling into a slope / steps too steep to
+//                  ride, even with e-assist): ≈1.3 m/s (1.5 with Shift) on any grade up to pushMaxSlope.
+//                  Entered below pushEnterSpeed, left with hysteresis once the slope eases (or no throttle).
+//   state.braking  true while braking: Space, S while rolling forward, or dragging the brakes on a steep
+//                  descent (speed capped by grade, see downCap*). Downhill the bike stays glued to the
+//                  ground unless it drops away steeper than snapSlope (real ledges still launch).
+//   state.yVisOffset  render-only height offset (m) that absorbs kerbs / step risers / deck joints and
+//                  decays in ≈visualTau; physics y stays exact. Render at y + yVisOffset.
+//   state.recovered   count of fall-through fixes (stepped into a solid → back to the last free spot;
+//                  placed inside one → nearest free point ≤ recoverMax; under the ground → onto it).
+//   Wall contact: the velocity is projected onto the wall tangent, the heading turns smoothly toward it
+//   (no snap), a scrape only loses a little to friction, inside corners use both normals (no jitter).
 //
 // Physics is arcade-but-believable: accelerations per unit mass (rider + bike ≈ 95 kg),
 // power-limited pedalling with a cadence fade (≈30 km/h flat, ≈45 km/h with e-assist),
@@ -78,6 +90,40 @@ export const PARAMS = {
   bounceTime: 0.35,        // s during which the bounce may roll backwards
   bounceMinSpeed: 2,       // m/s: slower head-on contacts just stop
   landingLoss: 0.04,       // speed fraction lost per m/s of landing vy beyond 3 m/s (max 40 %)
+  wallAlignRate: 7,        // 1/s: heading turns smoothly toward the wall tangent while scraping
+  contactHold: 0.06,       // s: a contact this recent with a similar normal is the same scrape (no new loss)
+  terrainHold: 0.5,        // s: same for a terrain wall (the steep test only fires while heading into it)
+  scrapeDecel: 0.8,        // m/s² friction while scraping along a wall
+
+  // --- push mode (too steep to ride: hop off and push, also up steps) ---
+  pushSpeed: 1.3,          // m/s walking pace (e-assist "walk assist": pushSpeedBoost)
+  pushSpeedBoost: 1.5,
+  pushAccel: 1.6,          // m/s² toward the walking pace
+  pushDecel: 3.0,          // m/s² when slowing to it / stopping
+  pushEnterSpeed: 1.8,     // m/s: only switch to pushing below this
+  pushMargin: 0.15,        // m/s²: push when gravity + rolling > available pedal accel − margin
+  pushExitMargin: 0.6,     // m/s²: back on the bike once the slope leaves this much spare accel…
+  pushExitTime: 0.5,       // …for this long (hysteresis)
+  pushIdleExit: 0.4,       // s without throttle before leaving push mode
+  pushProbe: 1.2,          // m ahead for the slope that triggers pushing
+  pushMaxSlope: 1.1,       // tan(48°): steeper than this (and rising > stepUp) is a wall even on foot
+
+  // --- steep descents ---
+  downCapFrom: 0.2,        // grade beyond which the downhill speed is capped…
+  downCapMax: 16,          // m/s at downCapFrom…
+  downCapPerGrade: 30,     // …minus this per unit grade…
+  downCapMin: 4,           // …but never below (m/s)
+  downCapDecel: 3,         // m/s² the rider brakes with (on top of cancelling gravity) above the cap
+  snapSlope: 1.0,          // ground dropping away less steeply than this (per metre moved) never launches
+
+  // --- kerbs / visual ground smoothing ---
+  kerbMin: 0.025,          // m: per-step height jump beyond the slope = a kerb / step
+  kerbLoss: 0.5,           // speed fraction lost per m of kerb climbed (capped at kerbLossMax)
+  kerbLossMax: 0.2,
+  visualTau: 0.08,         // s: render-height offset decay (physics y stays exact)
+
+  // --- recovery (fall-through / inside a solid) ---
+  recoverMax: 4,           // m: never move the bike further than this to get it out of a solid
 
   // --- water / respawn ---
   splashTime: 1.0,         // s in the water before respawning
@@ -110,6 +156,9 @@ export function createBikeState(spawn, world) {
     // internals
     time: 0, yawRate: 0, slope: 0, airTime: 0, splashTimer: 0, splashAt: 0, stopTimer: 0, bounceT: 0,
     groundSteps: 0, pedalling: false, boosting: false,
+    pushing: false, braking: false, recovered: 0, yVisOffset: 0,
+    pushT: 0, pushExitT: 0, contactT: -1, contactNx: 0, contactNz: 0, contactTerrain: false, lastFree: null,
+    contact2T: -1, contact2Nx: 0, contact2Nz: 0,
     safe: [], safeTimer: 0,
     spawn: { x, z, heading },
     respawns: 0, splashes: 0, hits: 0,
@@ -121,7 +170,7 @@ export function createBikeState(spawn, world) {
 /** Teleport (resets dynamics and the safe-position history). */
 export function placeBike(state, world, x, z, heading = 0) {
   const fresh = createBikeState({ x, z, heading }, world);
-  const keep = { respawns: state.respawns, splashes: state.splashes, hits: state.hits, time: state.time };
+  const keep = { respawns: state.respawns, splashes: state.splashes, hits: state.hits, time: state.time, recovered: state.recovered };
   Object.assign(state, fresh, keep);
   return state;
 }
@@ -164,7 +213,7 @@ export function respawnBike(state, world, reason = 'key') {
   let s = idx >= 0 ? ring[idx] : { x: state.spawn.x, z: state.spawn.z, heading: state.spawn.heading, t: state.time };
   let heading = s.heading;
   if (reason === 'water') heading = awayFromWater(world, s, from, heading);
-  const keep = { respawns: state.respawns + 1, splashes: state.splashes, hits: state.hits, time: state.time };
+  const keep = { respawns: state.respawns + 1, splashes: state.splashes, hits: state.hits, time: state.time, recovered: state.recovered };
   const history = idx >= 0 ? ring.slice(0, idx + 1) : [];
   Object.assign(state, createBikeState({ x: s.x, z: s.z, heading }, world), keep);
   // stand on the same surface the sample was taken on (decks: not the topmost one above)
@@ -223,11 +272,11 @@ function slopeAlong(world, x, z, y, ux, uz) {
 }
 
 /** Terrain (or deck/terrain mix) rising too steeply in direction (ux, uz) → acts as a wall. */
-function steepAhead(world, x, z, y, ux, uz) {
+function steepAhead(world, x, z, y, ux, uz, maxSlope = PARAMS.maxClimbSlope) {
   const P = PARAMS;
   const a = P.wallProbe;
   const ya = world.groundAt(x + ux * a, z + uz * a, y, G1).y;
-  if ((ya - y) / a <= P.maxClimbSlope) return false;
+  if ((ya - y) / a <= maxSlope) return false;
   if (ya - y > P.stepUp) return true;
   const yb = world.groundAt(x + ux * P.wallRiseProbe, z + uz * P.wallRiseProbe, y, G1).y;
   return yb - y > P.stepUp;
@@ -248,10 +297,12 @@ const N0 = { x: 0, z: 0 };
 
 /**
  * Collision response against a wall with outward normal (nx, nz).
- * Glancing: keep the tangential component (minus a loss ∝ impact angle), heading follows the wall.
+ * Glancing: the velocity is projected onto the wall tangent (speed loss ∝ impact angle on a fresh
+ * contact only; a continuing scrape just loses a little to friction). The heading is NOT snapped: it
+ * turns smoothly toward the tangent (state.contact*), and the move is redirected along the wall.
  * Head-on: stop with a small bounce. Returns true if the bike was moving into the wall.
  */
-function impact(state, nx, nz, kind, id) {
+function impact(state, nx, nz, kind, id, dt = STEP) {
   const P = PARAMS;
   const v = Math.abs(state.speed);
   if (v < 1e-4) return false;
@@ -260,21 +311,111 @@ function impact(state, nx, nz, kind, id) {
   const into = dx * nx + dz * nz;
   if (into >= -1e-3) return false;
   const sinA = Math.min(1, -into);
-  state.hits++;
-  state.lastHit = { kind: kind ?? 'wall', id: id ?? null, t: state.time, speed: v, angle: Math.asin(sinA), x: state.x, z: state.z };
-  if (sinA > P.headOnSin) {
+  const match1 = inContact(state) && state.contactNx * nx + state.contactNz * nz > 0.7;
+  const match2 = inContact2(state) && state.contact2Nx * nx + state.contact2Nz * nz > 0.7;
+  const same = match1 || match2;
+  if (!match1 && inContact(state)) { // a second wall (inside corner): remember both, no flip-flop
+    state.contact2T = state.contactT; state.contact2Nx = state.contactNx; state.contact2Nz = state.contactNz;
+  }
+  state.contactT = state.time; state.contactNx = nx; state.contactNz = nz; state.contactTerrain = kind === 'terrain';
+  if (!same) {
+    state.hits++;
+    state.lastHit = { kind: kind ?? 'wall', id: id ?? null, t: state.time, speed: v, angle: Math.asin(sinA), x: state.x, z: state.z };
+  } else if (state.lastHit) state.lastHit.t = state.time;
+  if (sinA > P.headOnSin && !same) {
     if (v > P.bounceMinSpeed) { // a real crash: small bounce back
       state.speed = -sgn * Math.min(P.bounceMax, v * P.bounce);
       state.bounceT = P.bounceTime;
     } else state.speed = 0;      // just pushing against it: stop (lets you pivot away)
     return true;
   }
-  let tx = dx - into * nx, tz = dz - into * nz;
-  const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
-  const cosA = Math.sqrt(Math.max(0, 1 - sinA * sinA));
-  state.speed = sgn * v * cosA * (1 - P.impactLoss * sinA);
-  state.heading = wrapPi(headingOf(tx * sgn, tz * sgn));
+  if (sinA > P.headOnSin) { state.speed = 0; return true; } // still pressing straight into it
+  if (same) state.speed = sgn * Math.max(0, v - P.scrapeDecel * dt);
+  else {
+    const cosA = Math.sqrt(Math.max(0, 1 - sinA * sinA));
+    state.speed = sgn * v * cosA * (1 - P.impactLoss * sinA);
+  }
   return true;
+}
+
+/** Wall contact this step or very recently (scraping along it). */
+const inContact = (state) => state.contactT >= 0
+  && state.time - state.contactT <= (state.contactTerrain ? PARAMS.terrainHold : PARAMS.contactHold);
+
+const inContact2 = (state) => state.contact2T >= 0 && state.time - state.contact2T <= PARAMS.contactHold;
+
+/**
+ * Remove the into-the-wall component of a move (mx, mz) and give it the full length back along the wall.
+ * In an inside corner (two recent contacts) the move is projected out of both; wedged → no move, stop.
+ */
+function slideMove(state, mx, mz, out) {
+  const nx = state.contactNx, nz = state.contactNz;
+  const into = mx * nx + mz * nz;
+  out.x = mx; out.z = mz;
+  if (into >= 0) return out;
+  const len = Math.hypot(mx, mz);
+  const pinned = () => { out.x = 0; out.z = 0; state.contactT = state.time; state.speed = 0; return out; };
+  if (-into > PARAMS.headOnSin * len) return pinned(); // head-on
+  let tx = mx - into * nx, tz = mz - into * nz;
+  if (inContact2(state)) {
+    const n2x = state.contact2Nx, n2z = state.contact2Nz;
+    const i2 = tx * n2x + tz * n2z;
+    if (i2 < 0) {
+      tx -= i2 * n2x; tz -= i2 * n2z;
+      if (tx * nx + tz * nz < -1e-9) return pinned(); // the two walls close in on us
+      state.contact2T = state.time;
+    }
+  }
+  const tl = Math.hypot(tx, tz);
+  if (tl < 0.3 * len) return pinned();
+  out.x = tx / tl * len; out.z = tz / tl * len;
+  state.contactT = state.time; // still pressing against it: the scrape goes on
+  return out;
+}
+
+/** Turn the heading smoothly toward the wall tangent (keeps heading continuity while scraping). */
+function alignToWall(state, dt) {
+  const nx = state.contactNx, nz = state.contactNz;
+  const sgn = state.speed >= 0 ? 1 : -1;
+  const dx = Math.sin(state.heading) * sgn, dz = -Math.cos(state.heading) * sgn;
+  const into = dx * nx + dz * nz;
+  if (into >= 0 || -into > PARAMS.headOnSin) return; // head-on: stays pinned (steer away to leave)
+  const tx = dx - into * nx, tz = dz - into * nz;
+  if (Math.hypot(tx, tz) < 1e-6) return;
+  const target = headingOf(tx * sgn, tz * sgn);
+  const k = 1 - Math.exp(-PARAMS.wallAlignRate * dt);
+  state.heading = wrapPi(state.heading + wrapPi(target - state.heading) * k);
+}
+
+/** Nearest point just outside polygon p from (x, z) (edge point + normal · clearance), into out. */
+function outsidePoly(p, x, z, clearance, out) {
+  const r = p.ring, n = r.length / 2;
+  let best = Infinity;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ax = r[2 * i], az = r[2 * i + 1], bx = r[2 * j], bz = r[2 * j + 1];
+    const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
+    let t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0;
+    t = clamp(t, 0, 1);
+    const px = ax + ex * t, pz = az + ez * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < best) {
+      best = d;
+      let ox = px - x, oz = pz - z;
+      if (d < 1e-6) { const l = Math.sqrt(l2) || 1; ox = ez / l; oz = -ex / l; } else { ox /= d; oz /= d; }
+      out.x = px + ox * clearance; out.z = pz + oz * clearance; out.nx = ox; out.nz = oz; out.d = d + clearance;
+    }
+  }
+  return out;
+}
+
+const M0 = { x: 0, z: 0 }, R0 = { x: 0, z: 0, nx: 0, nz: 0, d: 0 };
+
+/** Grade along (ux, uz) from the feet to `dist` ahead (or the steeper of near / far for steps). */
+function gradeAhead(world, x, z, y, ux, uz, dist) {
+  const a = world.groundAt(x + ux * dist * 0.5, z + uz * dist * 0.5, y, G1).y;
+  const b = world.groundAt(x + ux * dist, z + uz * dist, y, G1).y;
+  return Math.max((a - y) / (dist * 0.5), (b - y) / dist);
 }
 
 function step1(state, input, dt, world) {
@@ -288,6 +429,8 @@ function step1(state, input, dt, world) {
     state.x += sx; state.z += sz;
     state.y -= 0.8 * dt; // sinking
     state.vy = -0.8; state.lean *= Math.exp(-2 * dt);
+    state.pushing = false; state.braking = false;
+    state.yVisOffset *= Math.exp(-dt / P.visualTau);
     if (state.splashTimer <= 0) { respawnBike(state, world, 'water'); return 'respawn'; }
     return null;
   }
@@ -308,6 +451,7 @@ function step1(state, input, dt, world) {
   let v = state.speed;
   const av = Math.abs(v);
   let hx = Math.sin(state.heading), hz = -Math.cos(state.heading);
+  const scraping = inContact(state);
 
   // ---------------------------------------------------------------- heading
   if (state.grounded) {
@@ -315,25 +459,59 @@ function step1(state, input, dt, world) {
     let yaw = (v * Math.tan(state.steer * dmax)) / P.wheelbase;
     if (av > 0.1) { const cap = P.latAccelMax / av; yaw = clamp(yaw, -cap, cap); }
     if (av < P.pivotSpeed) yaw += state.steer * P.pivotRate * (1 - av / P.pivotSpeed);
+    if (scraping && av > 0.1) {
+      // steering further into the wall we're scraping does nothing (no grinding / jitter)
+      const sgn = v >= 0 ? 1 : -1;
+      const h2 = state.heading + yaw * dt;
+      const into0 = (hx * state.contactNx + hz * state.contactNz) * sgn;
+      const into1 = (Math.sin(h2) * state.contactNx - Math.cos(h2) * state.contactNz) * sgn;
+      if (into1 < into0) yaw = 0;
+    }
     state.yawRate = yaw;
     state.heading = wrapPi(state.heading + yaw * dt);
+    if (scraping && av > 0.1) alignToWall(state, dt);
     hx = Math.sin(state.heading); hz = -Math.cos(state.heading);
   } else {
     state.yawRate *= Math.exp(-3 * dt);
   }
 
+  // ---------------------------------------------------------------- push mode (too steep to ride)
+  if (state.grounded && !brake && throttle > 0 && v > -0.05) {
+    const amax = (boost ? P.boostAccelMax : P.pedalAccelMax) * throttle;
+    const gr = Math.max(state.slope, gradeAhead(world, state.x, state.z, state.y, hx, hz, P.pushProbe));
+    const need = P.g * gr / Math.sqrt(1 + gr * gr) + P.rolling;
+    if (!state.pushing) {
+      if (v < P.pushEnterSpeed && need > amax - P.pushMargin) { state.pushing = true; state.pushExitT = 0; }
+    } else if (need < amax - P.pushExitMargin) {
+      state.pushExitT += dt;
+      if (state.pushExitT >= P.pushExitTime) state.pushing = false;
+    } else state.pushExitT = 0;
+    state.pushT = 0;
+  } else if (state.pushing) {
+    state.pushT += dt;
+    if (brake || throttle < 0 || !state.grounded || state.pushT >= P.pushIdleExit) { state.pushing = false; state.pushT = 0; }
+  }
+  const pushing = state.pushing;
+
   // ---------------------------------------------------------------- longitudinal
   state.stopTimer = av < 0.3 ? state.stopTimer + dt : 0;
   if (state.bounceT > 0) state.bounceT -= dt;
   let reversing = false;
+  let braking = false;
   state.pedalling = false; state.boosting = false;
-  if (state.grounded) {
+  if (state.grounded && pushing) {
+    // walking the bike: the rider holds it on any slope, pace set by the legs
+    const target = Math.max(0, throttle) * (boost ? P.pushSpeedBoost : P.pushSpeed);
+    if (v < target) v = Math.min(target, v + P.pushAccel * dt);
+    else v = Math.max(target, v - P.pushDecel * dt);
+    state.boosting = boost && throttle > 0;
+  } else if (state.grounded) {
     const slope = state.slope; // along the heading, measured at the end of the previous step
     let aProp = -P.g * slope / Math.sqrt(1 + slope * slope); // gravity along the slope
     let aRes = P.rolling + P.drag * v * v;                   // opposes motion, never flips sign
     if (state.bounceT <= 0) {
       if (throttle > 0) {
-        if (v < -0.05) aRes += P.brakeDecel * throttle;
+        if (v < -0.05) { aRes += P.brakeDecel * throttle; braking = true; }
         else {
           const power = boost ? P.boostPower : P.pedalPower;
           const amax = boost ? P.boostAccelMax : P.pedalAccelMax;
@@ -344,7 +522,7 @@ function step1(state, input, dt, world) {
           state.pedalling = true; state.boosting = boost;
         }
       } else if (throttle < 0) {
-        if (v > 0.3 || (v >= 0 && state.stopTimer < P.reverseDelay)) aRes += P.brakeDecel * -throttle;
+        if (v > 0.3 || (v >= 0 && state.stopTimer < P.reverseDelay)) { aRes += P.brakeDecel * -throttle; braking = v > 0.05; }
         else {
           reversing = true;
           if (v > -P.reverseSpeed) aProp -= P.reverseAccel * -throttle;
@@ -352,39 +530,69 @@ function step1(state, input, dt, world) {
         }
       }
     }
-    if (brake) aRes += P.brakeDecel;
+    if (brake) { aRes += P.brakeDecel; braking = true; }
     let v1 = v + aProp * dt;
     const dr = aRes * dt;
     v1 = v1 > 0 ? Math.max(0, v1 - dr) : Math.min(0, v1 + dr);
     // feet down: no rolling backwards unless walking it back (S) or bouncing off a wall
     if (v1 < 0 && !reversing && state.bounceT <= 0) v1 = 0;
+    // walking it backwards (S when stopped) is on foot too: the rider holds it against the slope
+    if (reversing) {
+      const target = -P.reverseSpeed * -throttle;
+      v1 = v > target ? Math.max(target, v - P.reverseAccel * dt) : Math.min(target, v + P.reverseAccel * dt);
+    }
+    // steep descent: the rider drags the brakes to a sensible speed (no 60 km/h down a stairway)
+    if (slope < -P.downCapFrom && v1 > 0) {
+      const cap = Math.max(P.downCapMin, P.downCapMax - (-slope - P.downCapFrom) * P.downCapPerGrade);
+      if (v1 > cap) {
+        const grav = P.g * -slope / Math.sqrt(1 + slope * slope);
+        v1 = Math.max(cap, v1 - (grav + P.downCapDecel) * dt);
+        braking = true;
+      }
+    }
     v = clamp(v1, -P.maxSpeed, P.maxSpeed);
   } else {
     const d = P.drag * v * v * dt;
     v = v > 0 ? Math.max(0, v - d) : Math.min(0, v + d);
   }
   state.speed = v;
+  state.braking = braking && Math.abs(v) > 0.05;
 
   // ---------------------------------------------------------------- horizontal move
   const x0 = state.x, z0 = state.z, y0 = state.y;
+  const climbMax = pushing ? P.pushMaxSlope : P.maxClimbSlope;
   let cosP = state.grounded ? 1 / Math.sqrt(1 + state.slope * state.slope) : 1;
   let mx = hx * v * dt * cosP, mz = hz * v * dt * cosP;
 
   if (state.grounded && Math.abs(v) > 1e-5) {
     const sgn = v > 0 ? 1 : -1;
     let ux = hx * sgn, uz = hz * sgn;
-    if (steepAhead(world, x0, z0, y0, ux, uz)) {
+    if (steepAhead(world, x0, z0, y0, ux, uz, climbMax)) {
       const n = slopeNormal(world, x0 + ux * P.wallProbe, z0 + uz * P.wallProbe, y0, ux, uz, N0);
-      impact(state, n.x, n.z, 'terrain', null);
+      impact(state, n.x, n.z, 'terrain', null, dt);
       v = state.speed;
       const s2 = v >= 0 ? 1 : -1;
       ux = Math.sin(state.heading) * s2; uz = -Math.cos(state.heading) * s2;
-      if (Math.abs(v) > 1e-5 && !steepAhead(world, x0, z0, y0, ux, uz)) {
-        mx = ux * Math.abs(v) * dt * cosP; mz = uz * Math.abs(v) * dt * cosP;
+      // slide along the slope foot (tangent), if that way isn't steep too
+      const sm = slideMove(state, ux, uz, M0);
+      const sl = Math.hypot(sm.x, sm.z);
+      if (Math.abs(v) > 1e-5 && sl > 1e-6 && !steepAhead(world, x0, z0, y0, sm.x / sl, sm.z / sl, climbMax)) {
+        mx = sm.x / sl * Math.abs(v) * dt * cosP; mz = sm.z / sl * Math.abs(v) * dt * cosP;
       } else {
         mx = 0; mz = 0;
         if (!(state.bounceT > 0)) state.speed = 0;
       }
+    } else if (scraping && mx * state.contactNx + mz * state.contactNz < 0) {
+      // still pressing into the wall we scrape? (re-check: it may have ended, or we're on foot now)
+      const ml = Math.hypot(mx, mz);
+      // terrain: riding, the slope foot keeps guiding us for the hold time; on foot only a real wall does
+      const blocked = state.contactTerrain
+        ? !pushing || steepAhead(world, x0, z0, y0, mx / ml, mz / ml, climbMax)
+        : world.collide(x0 + mx, z0 + mz, P.radius, y0, C0).hit;
+      if (blocked) {
+        const sm = slideMove(state, mx, mz, M0); // keep gliding along the wall, not into it
+        mx = sm.x; mz = sm.z;
+      } else state.contactT = -1;
     }
   }
 
@@ -392,12 +600,16 @@ function step1(state, input, dt, world) {
   const c = world.collide(nx, nz, P.radius, y0, C0);
   if (c.hit) {
     nx = c.x; nz = c.z;
-    impact(state, c.nx, c.nz, c.kind, c.id);
+    // the total push-out is a stable normal at corners (two walls → their bisector, no flip-flop)
+    const pl = Math.hypot(c.dx, c.dz);
+    const cnx = pl > 1e-7 ? c.dx / pl : c.nx, cnz = pl > 1e-7 ? c.dz / pl : c.nz;
+    impact(state, cnx, cnz, c.kind, c.id, dt);
   }
 
   // ---------------------------------------------------------------- vertical
   let g = world.groundAt(nx, nz, y0, G0);
   let event = null;
+  const wasGrounded = state.grounded;
   if (state.grounded) {
     if (g.y - y0 > P.stepUp) { // can't get up there (pushed against a ledge) → stay put
       nx = x0; nz = z0;
@@ -407,7 +619,9 @@ function step1(state, input, dt, world) {
     // vy while grounded follows the slope (not raw Δy/dt: kerbs and deck joints would inject spikes)
     const vyG = (g.y - y0) / dt;
     const vyBall = state.vy - P.g * dt;
-    if (state.groundSteps >= 2 && vyG < vyBall - P.launchTol) {
+    const moved = Math.hypot(nx - x0, nz - z0);
+    const snap = moved * P.snapSlope + 0.002; // ground falling away gently: stay glued to it
+    if (state.groundSteps >= 2 && vyG < vyBall - P.launchTol && y0 - g.y > snap) {
       state.grounded = false; state.airTime = 0; state.groundSteps = 0;
       state.vy = vyBall;
       state.y = y0 + state.vy * dt;
@@ -433,23 +647,104 @@ function step1(state, input, dt, world) {
       state.speed *= 1 - Math.min(0.4, Math.max(0, impactVy - 3) * P.landingLoss);
     } else state.y = yNew;
   }
+
+  // ---------------------------------------------------------------- recovery: never inside a solid / under the ground
+  {
+    const solid = world.insideSolid(nx, nz, state.y);
+    if (solid) {
+      const lf = state.lastFree;
+      let fixed = false;
+      // 1) we just stepped in: back to where we came from (that spot was free), wall contact
+      if (!world.insideSolid(x0, z0, y0) && Math.hypot(nx - x0, nz - z0) < P.recoverMax) {
+        const r = outsidePoly(solid, nx, nz, 0, R0);
+        nx = x0; nz = z0; state.y = y0;
+        g = world.groundAt(nx, nz, y0, G0);
+        if (!impact(state, r.nx, r.nz, solid.kind, solid.id, dt)) { // e.g. its vertical range now overlaps (low ceiling)
+          state.hits++;
+          state.lastHit = { kind: solid.kind ?? 'building', id: solid.id ?? null, t: state.time, speed: Math.abs(state.speed), angle: Math.PI / 2, x: x0, z: z0 };
+          state.speed = 0;
+        }
+        fixed = true;
+      }
+      // 2) already inside (placed there): the nearest free point — last free spot or just outside the edge
+      if (!fixed) {
+        const r = outsidePoly(solid, nx, nz, P.radius + 0.05, R0);
+        let tx = null, tz = null;
+        if (r.d <= P.recoverMax) { tx = r.x; tz = r.z; }
+        if (lf && Math.hypot(lf.x - nx, lf.z - nz) <= P.recoverMax && (tx === null || Math.hypot(lf.x - nx, lf.z - nz) < r.d)) { tx = lf.x; tz = lf.z; }
+        if (tx !== null) { // must be free and at about our height (not onto a deck / terrain metres away vertically)
+          const gy = world.groundAt(tx, tz, state.y + 0.5, G2).y;
+          if (Math.abs(gy - state.y) > P.stepUp || world.insideSolid(tx, tz, gy)) tx = null;
+        }
+        if (tx === null) { // split pieces / neighbours: nearest free spot on rings around us
+          search: for (let rr = 0.75; rr <= P.recoverMax; rr += 0.75) {
+            for (let k = 0; k < 16; k++) {
+              const a = (k / 16) * TAU, px = nx + Math.sin(a) * rr, pz = nz - Math.cos(a) * rr;
+              const gy = world.groundAt(px, pz, state.y + 0.5, G2).y;
+              if (Math.abs(gy - state.y) > P.stepUp || world.insideSolid(px, pz, gy)) continue;
+              if (world.collide(px, pz, P.radius, gy, C0).hit) continue;
+              tx = px; tz = pz; break search;
+            }
+          }
+        }
+        if (tx !== null) {
+          const gy = world.groundAt(tx, tz, state.y + 0.5, G2);
+          if (!world.insideSolid(tx, tz, gy.y)) {
+            const c2 = world.collide(tx, tz, P.radius, gy.y, C0);
+            nx = c2.x; nz = c2.z;
+            g = world.groundAt(nx, nz, gy.y, G0);
+            state.y = g.y; state.grounded = true; state.vy = 0; state.groundSteps = 0;
+            state.speed *= 0.5;
+            fixed = true;
+          }
+        }
+      }
+      if (fixed) state.recovered++;
+    }
+    // below the surface we stand on (should not happen, but never leave the rider under the ground)
+    const gNow = world.groundAt(nx, nz, state.y + P.stepUp, G2);
+    if (state.y < gNow.y - 0.05 && gNow.y - state.y < P.stepUp + 0.05) {
+      state.y = gNow.y; g = world.groundAt(nx, nz, state.y, G0);
+      if (!state.grounded) { state.grounded = true; state.vy = 0; state.groundSteps = 0; }
+      state.recovered++;
+    }
+    if (!world.insideSolid(nx, nz, state.y)) {
+      const lf = state.lastFree || (state.lastFree = { x: 0, z: 0, y: 0 });
+      lf.x = nx; lf.z = nz; lf.y = state.y;
+    }
+  }
+
+  // ---------------------------------------------------------------- kerbs: exact physics, smoothed visuals
+  if (wasGrounded && state.grounded) {
+    const along = (nx - x0) * hx + (nz - z0) * hz;
+    const jump = (state.y - y0) - state.slope * along;
+    if (Math.abs(jump) > P.kerbMin) {
+      state.yVisOffset = clamp(state.yVisOffset - jump, -P.stepUp - 0.1, P.stepUp + 0.1);
+      if (jump > 0 && !pushing) state.speed *= 1 - Math.min(P.kerbLossMax, jump * P.kerbLoss);
+    }
+  }
+  state.yVisOffset *= Math.exp(-dt / P.visualTau);
+  if (Math.abs(state.yVisOffset) < 1e-5) state.yVisOffset = 0;
+
   state.x = nx; state.z = nz;
   if (state.grounded) {
     state.slope = slopeAlong(world, nx, nz, state.y, Math.sin(state.heading), -Math.cos(state.heading));
     state.vy = clamp(state.speed * state.slope / Math.sqrt(1 + state.slope * state.slope), -P.maxFall, P.maxFall);
   }
   state.surface = g.kind; state.onDeck = !!g.onDeck; state.groundId = g.id ?? null;
+  if (!state.grounded) state.pushing = false;
 
   // ---------------------------------------------------------------- water
   if (state.grounded && g.kind === 'water') {
     state.splashed = true; state.splashTimer = P.splashTime; state.splashes++; state.splashAt = state.time;
+    state.pushing = false;
     event = 'splash';
   }
 
   // ---------------------------------------------------------------- visuals: lean / pitch / wheels
   const vv = state.speed;
   const latA = vv * state.yawRate;
-  const leanT = state.grounded ? clamp(Math.atan2(latA, P.g), -P.maxLean, P.maxLean) : state.lean;
+  const leanT = state.grounded && !state.pushing ? clamp(Math.atan2(latA, P.g), -P.maxLean, P.maxLean) : state.grounded ? 0 : state.lean;
   state.lean += (leanT - state.lean) * (1 - Math.exp(-P.leanRate * dt));
   const pitchT = state.grounded ? clamp(Math.atan(state.slope), -P.maxPitch, P.maxPitch) : clamp(state.pitch, -P.maxPitch, P.maxPitch);
   state.pitch += (pitchT - state.pitch) * (1 - Math.exp(-P.pitchRate * dt));

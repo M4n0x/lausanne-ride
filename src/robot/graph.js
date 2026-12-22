@@ -1,0 +1,404 @@
+// Routable graph over roads.json for the robot cyclist. Node-safe (no three.js, no DOM).
+//
+//   const g = buildGraph(roads, { heightfield, world, bounds });
+//   g.ways[i]   one in-bounds piece of a way: { idx, id, name, kind, width, bridge, steps, pts, ys, nodes, segLen, len }
+//   g.nodes[i]  { x, z, y (NaN = on the ground), adj: [{ to, len, cost, way, seg, dir, kind, area }] , comp }
+//   g.areas[i]  pedestrian squares / area polygons { idx, id, name, kind, ring, cx, cz, junctions }
+//   dijkstra(g, src, isTarget) -> { target, edges } | null      (multi-target, stops at the first)
+//   routeFromEdges(g, src, edges) -> route points [{ x, z, y, way, seg, dir, area }]
+//   wayRoute(g, wayIdx, dir), offroad(a, b), densify(points, step), nearestNode, nearestWay
+//
+// Every way a cyclist could use is in: streets, service roads, footways, paths, cycleways, pedestrian
+// ways, steps. Not ridden: tunnels / indoor ways (no tunnels in the game), elevators, corridors,
+// railway platforms, bus-stop areas. Squares (area=true) are crossed by straight "area" edges between
+// the ways that touch them; dead ends within LINK_DIST of another way get an off-road "link" edge.
+
+export const SKIP_KINDS = new Set(['elevator', 'corridor', 'bus_stop', 'platform']);
+export const LINK_DIST = 12;
+
+const BIG_ROADS = new Set(['primary', 'secondary', 'tertiary', 'primary_link', 'secondary_link', 'tertiary_link',
+  'residential', 'unclassified', 'living_street', 'busway']);
+
+/** Routing cost multiplier (connector routes prefer streets; every way is still ridden by coverage). */
+export function kindPenalty(kind, grade) {
+  let p = BIG_ROADS.has(kind) ? 1 : kind === 'service' ? 1.1 : kind === 'steps' ? (grade > 0 ? 6 : 2.5)
+    : kind === 'link' ? 2.5 : kind === 'area' ? 1.3 : 1.25;
+  if (grade > 0.08) p *= 1 + 8 * (grade - 0.08);
+  return p;
+}
+
+export function buildGraph(roads, opts = {}) {
+  const bounds = opts.bounds ?? { xMin: -1250, xMax: 1250, zMin: -1500, zMax: 1500 };
+  const margin = opts.margin ?? 15;
+  const hf = opts.heightfield ?? null;
+  const world = opts.world ?? null;
+  const linkDist = opts.linkDist ?? LINK_DIST;
+  const H = (x, z) => (hf ? hf.getHeight(x, z) : 0);
+  const inB = (x, z) => x >= bounds.xMin + margin && x <= bounds.xMax - margin && z >= bounds.zMin + margin && z <= bounds.zMax - margin;
+
+  const nodes = [];
+  const nodeOf = new Map();
+  const ways = [];
+  const areas = [];
+  const skipped = { kind: 0, tunnel: 0, indoor: 0, outside: 0 };
+  const getNode = (key, x, z, y) => {
+    let i = nodeOf.get(key);
+    if (i === undefined) {
+      i = nodes.length;
+      nodes.push({ x, z, y: Number.isFinite(y) ? y : NaN, adj: [], comp: -1, key });
+      nodeOf.set(key, i);
+    } else if (Number.isFinite(y) && !Number.isFinite(nodes[i].y)) nodes[i].y = y;
+    return i;
+  };
+  const nodeY = (i) => (Number.isFinite(nodes[i].y) ? nodes[i].y : H(nodes[i].x, nodes[i].z));
+  const addEdge = (a, b, len, info) => {
+    const grade = (nodeY(b) - nodeY(a)) / Math.max(len, 1e-3);
+    nodes[a].adj.push({ to: b, len, cost: len * kindPenalty(info.kind, grade), ...info, dir: 1 });
+    nodes[b].adj.push({ to: a, len, cost: len * kindPenalty(info.kind, -grade), ...info, dir: -1 });
+  };
+
+  const areaWays = [];
+  for (const w of roads.ways || []) {
+    if (SKIP_KINDS.has(w.kind)) { skipped.kind++; continue; }
+    if (w.tunnel) { skipped.tunnel++; continue; }
+    if (w.indoor) { skipped.indoor++; continue; }
+    if (w.area) { areaWays.push(w); continue; }
+    const n = w.pts.length / 2;
+    let run = [];
+    const flush = () => {
+      if (run.length >= 2) addPiece(w, run); else if (run.length) skipped.outside++;
+      run = [];
+    };
+    for (let i = 0; i < n; i++) {
+      if (inB(w.pts[2 * i], w.pts[2 * i + 1])) run.push(i);
+      else { if (!run.length) skipped.outside++; flush(); }
+    }
+    flush();
+  }
+
+  function addPiece(w, idxs) {
+    const idx = ways.length;
+    const m = idxs.length;
+    const pts = new Float64Array(2 * m), nIdx = new Int32Array(m), segLen = new Float32Array(m - 1);
+    const ys = w.ys ? new Float32Array(m) : null;
+    for (let k = 0; k < m; k++) {
+      const i = idxs[k];
+      pts[2 * k] = w.pts[2 * i]; pts[2 * k + 1] = w.pts[2 * i + 1];
+      if (ys) ys[k] = w.ys[i];
+      const key = w.nodes?.[i] ?? `${w.id}:${i}`;
+      nIdx[k] = getNode(key, pts[2 * k], pts[2 * k + 1], ys ? ys[k] : NaN);
+    }
+    let len = 0;
+    for (let s = 0; s < m - 1; s++) {
+      segLen[s] = Math.hypot(pts[2 * s + 2] - pts[2 * s], pts[2 * s + 3] - pts[2 * s + 1]);
+      len += segLen[s];
+    }
+    const piece = { idx, id: w.id, name: w.name ?? null, kind: w.kind, width: w.width ?? 3, bridge: !!w.bridge, steps: !!w.steps || w.kind === 'steps', footway: w.footway ?? null, pts, ys, nodes: nIdx, segLen, len };
+    ways.push(piece);
+    for (let s = 0; s < m - 1; s++) {
+      if (segLen[s] < 1e-3 || nIdx[s] === nIdx[s + 1]) continue;
+      addEdge(nIdx[s], nIdx[s + 1], segLen[s], { way: idx, seg: s, kind: w.kind, area: -1 });
+    }
+  }
+
+  // ---- squares: straight crossings between the junctions on their outline
+  for (const w of areaWays) {
+    const n = w.pts.length / 2;
+    const ring = Float64Array.from(w.pts);
+    let cx = 0, cz = 0;
+    for (let i = 0; i < n; i++) { cx += ring[2 * i]; cz += ring[2 * i + 1]; }
+    cx /= n; cz /= n;
+    if (!inB(cx, cz)) { skipped.outside++; continue; }
+    const aIdx = areas.length;
+    const junctions = [];
+    for (let i = 0; i < n; i++) {
+      const key = w.nodes?.[i];
+      const ni = key !== undefined ? nodeOf.get(key) : undefined;
+      if (ni !== undefined && !junctions.includes(ni)) junctions.push(ni);
+    }
+    let area = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) area += (ring[2 * j] - ring[2 * i]) * (ring[2 * j + 1] + ring[2 * i + 1]);
+    areas.push({ idx: aIdx, id: w.id, name: w.name ?? null, kind: w.kind, ring, cx, cz, area: Math.abs(area / 2), junctions });
+    const J = junctions.length > 12 ? junctions.filter((_, k) => k % Math.ceil(junctions.length / 12) === 0) : junctions;
+    for (let a = 0; a < J.length; a++) for (let b = a + 1; b < J.length; b++) {
+      const A = nodes[J[a]], B = nodes[J[b]];
+      const len = Math.hypot(B.x - A.x, B.z - A.z);
+      if (len < 2) continue;
+      let ok = true;
+      for (const t of [0.25, 0.5, 0.75]) if (!pointInRing(A.x + (B.x - A.x) * t, A.z + (B.z - A.z) * t, ring)) { ok = false; break; }
+      if (ok && world && blocked(world, A, B, H)) ok = false;
+      if (ok) addEdge(J[a], J[b], len, { way: -1, seg: -1, kind: 'area', area: aIdx });
+    }
+  }
+
+  // ---- spatial index of nodes
+  const NCELL = 32;
+  const nodeGrid = new Map();
+  const nkey = (ix, iz) => ix * 100003 + iz;
+  nodes.forEach((p, i) => {
+    const k = nkey(Math.floor(p.x / NCELL), Math.floor(p.z / NCELL));
+    let b = nodeGrid.get(k); if (!b) nodeGrid.set(k, (b = []));
+    b.push(i);
+  });
+
+  // ---- off-road links from dead ends to nearby nodes of other ways
+  let links = 0;
+  const wayOfNode = new Map();
+  for (const w of ways) for (const ni of w.nodes) { if (!wayOfNode.has(ni)) wayOfNode.set(ni, new Set()); wayOfNode.get(ni).add(w.idx); }
+  for (let i = 0; i < nodes.length; i++) {
+    const p = nodes[i];
+    const nb = new Set(p.adj.map((e) => e.to));
+    if (nb.size > 1) continue;
+    const mine = wayOfNode.get(i) || new Set();
+    let best = -1, bd = linkDist;
+    forNodesNear(p.x, p.z, linkDist, (j) => {
+      if (j === i || nb.has(j)) return;
+      const q = nodes[j];
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d >= bd || d < 0.5) return;
+      const theirs = wayOfNode.get(j);
+      if (theirs) for (const w of theirs) if (mine.has(w)) return;
+      if (Math.abs(nodeY(i) - nodeY(j)) > 0.5 * d + 0.6) return; // not across a wall / bridge level
+      best = j; bd = d;
+    });
+    if (best >= 0 && !(world && blocked(world, p, nodes[best], H))) {
+      addEdge(i, best, bd, { way: -1, seg: -1, kind: 'link', area: -1 });
+      links++;
+    }
+  }
+
+  function forNodesNear(x, z, r, fn) {
+    const ix0 = Math.floor((x - r) / NCELL), ix1 = Math.floor((x + r) / NCELL);
+    const iz0 = Math.floor((z - r) / NCELL), iz1 = Math.floor((z + r) / NCELL);
+    for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) {
+      const b = nodeGrid.get(nkey(ix, iz));
+      if (b) for (const j of b) fn(j);
+    }
+  }
+
+  // ---- connected components
+  let comps = 0;
+  const compSize = [];
+  for (let i = 0; i < nodes.length; i++) {
+    if (nodes[i].comp >= 0) continue;
+    const c = comps++;
+    let size = 0;
+    const stack = [i];
+    nodes[i].comp = c;
+    while (stack.length) {
+      const u = stack.pop(); size++;
+      for (const e of nodes[u].adj) if (nodes[e.to].comp < 0) { nodes[e.to].comp = c; stack.push(e.to); }
+    }
+    compSize.push(size);
+  }
+
+  // ---- spatial index of way segments
+  const SCELL = 16;
+  const segGrid = new Map();
+  for (const w of ways) {
+    for (let s = 0; s < w.segLen.length; s++) {
+      const x0 = w.pts[2 * s], z0 = w.pts[2 * s + 1], x1 = w.pts[2 * s + 2], z1 = w.pts[2 * s + 3];
+      for (let ix = Math.floor(Math.min(x0, x1) / SCELL); ix <= Math.floor(Math.max(x0, x1) / SCELL); ix++) {
+        for (let iz = Math.floor(Math.min(z0, z1) / SCELL); iz <= Math.floor(Math.max(z0, z1) / SCELL); iz++) {
+          const k = nkey(ix, iz);
+          let b = segGrid.get(k); if (!b) segGrid.set(k, (b = []));
+          b.push(w.idx, s);
+        }
+      }
+    }
+  }
+
+  const g = {
+    nodes, ways, areas, skipped, links, comps, compSize, nodeY,
+    totalLength: ways.reduce((s, w) => s + w.len, 0),
+    forNodesNear,
+    /** Nearest graph node (optionally filtered) within maxDist (default 400 m). */
+    nearestNode(x, z, filter = null, maxDist = 400) {
+      let best = -1, bd = Infinity;
+      for (let r = NCELL; r <= maxDist + NCELL; r *= 2) {
+        forNodesNear(x, z, r, (j) => {
+          if (filter && !filter(j)) return;
+          const d = Math.hypot(nodes[j].x - x, nodes[j].z - z);
+          if (d < bd) { bd = d; best = j; }
+        });
+        if (best >= 0 && bd <= r) break;
+      }
+      return best >= 0 && bd <= maxDist ? best : -1;
+    },
+    /** Nearest way segment within maxDist (≤ 16 m): { way, seg, dist, t } | null. yRef: prefer ways at that height. */
+    nearestWay(x, z, maxDist = 16, yRef = NaN) {
+      let best = null;
+      const ix = Math.floor(x / SCELL), iz = Math.floor(z / SCELL);
+      for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+        const b = segGrid.get(nkey(ix + ox, iz + oz));
+        if (!b) continue;
+        for (let k = 0; k < b.length; k += 2) {
+          const w = ways[b[k]], s = b[k + 1];
+          const x0 = w.pts[2 * s], z0 = w.pts[2 * s + 1], dx = w.pts[2 * s + 2] - x0, dz = w.pts[2 * s + 3] - z0;
+          const l2 = dx * dx + dz * dz;
+          const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2)) : 0;
+          let d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t);
+          if (Number.isFinite(yRef)) {
+            const wy = w.ys ? w.ys[s] + (w.ys[s + 1] - w.ys[s]) * t : H(x, z);
+            if (Math.abs(wy - yRef) > 3) d += 20; // a way on another level (bridge above / street below)
+          }
+          if (d <= maxDist && (!best || d < best.dist)) best = { way: w.idx, seg: s, dist: d, t };
+        }
+      }
+      return best;
+    },
+  };
+  return g;
+}
+
+function blocked(world, A, B, H) {
+  const dx = B.x - A.x, dz = B.z - A.z, len = Math.hypot(dx, dz);
+  if (len < 1e-3) return false;
+  const y = Math.min(Number.isFinite(A.y) ? A.y : H(A.x, A.z), Number.isFinite(B.y) ? B.y : H(B.x, B.z));
+  const hit = world.raycast(A.x, A.z, dx, dz, len, y + 0.2);
+  return !!hit;
+}
+
+export function pointInRing(x, z, ring) {
+  let inside = false;
+  const n = ring.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = ring[2 * i], zi = ring[2 * i + 1], xj = ring[2 * j], zj = ring[2 * j + 1];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// ------------------------------------------------------------------ shortest paths
+let dist = null, prevE = null, prevN = null, stamp = null, gen = 0;
+/**
+ * Multi-target Dijkstra from node src; stops at the first node for which isTarget(i) is true.
+ * Returns { target, cost, edges: [edge, ...] } or null. maxCost bounds the search.
+ */
+export function dijkstra(g, src, isTarget, maxCost = Infinity) {
+  const N = g.nodes.length;
+  if (!dist || dist.length < N) {
+    dist = new Float64Array(N); prevE = new Array(N); prevN = new Int32Array(N); stamp = new Uint32Array(N);
+  }
+  gen++;
+  const hk = [], hv = [];
+  const push = (k, v) => {
+    hk.push(k); hv.push(v);
+    let i = hk.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (hk[p] <= hk[i]) break;
+      [hk[p], hk[i]] = [hk[i], hk[p]]; [hv[p], hv[i]] = [hv[i], hv[p]]; i = p;
+    }
+  };
+  const pop = () => {
+    const k = hk[0], v = hv[0];
+    const lk = hk.pop(), lv = hv.pop();
+    if (hk.length) {
+      hk[0] = lk; hv[0] = lv;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < hk.length && hk[l] < hk[m]) m = l;
+        if (r < hk.length && hk[r] < hk[m]) m = r;
+        if (m === i) break;
+        [hk[m], hk[i]] = [hk[i], hk[m]]; [hv[m], hv[i]] = [hv[i], hv[m]]; i = m;
+      }
+    }
+    return [k, v];
+  };
+  const D = (i) => (stamp[i] === gen ? dist[i] : Infinity);
+  stamp[src] = gen; dist[src] = 0; prevE[src] = null; prevN[src] = -1;
+  push(0, src);
+  while (hk.length) {
+    const [d, u] = pop();
+    if (d > D(u)) continue;
+    if (isTarget(u)) {
+      const edges = [];
+      for (let v = u; v !== src; v = prevN[v]) edges.push(prevE[v]);
+      return { target: u, cost: d, edges: edges.reverse() };
+    }
+    if (d > maxCost) break;
+    for (const e of g.nodes[u].adj) {
+      const nd = d + e.cost;
+      if (nd < D(e.to)) { stamp[e.to] = gen; dist[e.to] = nd; prevE[e.to] = e; prevN[e.to] = u; push(nd, e.to); }
+    }
+  }
+  return null;
+}
+
+// ------------------------------------------------------------------ routes
+// A route is an array of points { x, z, y, way, seg, dir, area }: y = deck height (NaN = on the ground);
+// way/seg/dir describe the segment that ENDS at this point (way −1 = off-road link / square crossing).
+
+const pt = (x, z, y = NaN, way = -1, seg = -1, dir = 0, area = -1) => ({ x, z, y, way, seg, dir, area });
+
+/** Points along a whole way piece, dir 1 = as drawn, −1 = reversed. */
+export function wayRoute(g, wayIdx, dir = 1) {
+  const w = g.ways[wayIdx];
+  const m = w.pts.length / 2;
+  const out = [];
+  for (let k = 0; k < m; k++) {
+    const i = dir > 0 ? k : m - 1 - k;
+    const seg = k === 0 ? -1 : dir > 0 ? i - 1 : i;
+    out.push(pt(w.pts[2 * i], w.pts[2 * i + 1], w.ys ? w.ys[i] : NaN, k === 0 ? -1 : wayIdx, seg, k === 0 ? 0 : dir));
+  }
+  return out;
+}
+
+/** Points along a list of graph edges starting at node src. */
+export function routeFromEdges(g, src, edges) {
+  const s = g.nodes[src];
+  const out = [pt(s.x, s.z, s.y)];
+  let cur = src;
+  for (const e of edges) {
+    const b = g.nodes[e.to];
+    out.push(pt(b.x, b.z, b.y, e.way, e.seg, e.dir, e.area));
+    cur = e.to;
+  }
+  void cur;
+  return out;
+}
+
+/** Concatenate routes (drops duplicated joints). */
+export function joinRoutes(...routes) {
+  const out = [];
+  for (const r of routes) {
+    for (const p of r) {
+      const q = out[out.length - 1];
+      if (q && Math.hypot(q.x - p.x, q.z - p.z) < 0.05) { if (p.way >= 0) Object.assign(q, { way: p.way, seg: p.seg, dir: p.dir }); continue; }
+      out.push({ ...p });
+    }
+  }
+  return out;
+}
+
+/** Resample to ≤ step m spacing; y interpolated only when both ends are on a deck. */
+export function densify(points, step = 2) {
+  const out = [];
+  for (let i = 0; i < points.length; i++) {
+    const b = points[i];
+    if (i === 0) { out.push({ ...b }); continue; }
+    const a = points[i - 1];
+    const L = Math.hypot(b.x - a.x, b.z - a.z);
+    const n = Math.max(1, Math.ceil(L / step));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      const y = Number.isFinite(a.y) && Number.isFinite(b.y) ? a.y + (b.y - a.y) * t : k === n ? b.y : NaN;
+      out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y, way: b.way, seg: b.seg, dir: b.dir, area: b.area });
+    }
+  }
+  // cumulative arc length
+  let s = 0;
+  for (let i = 0; i < out.length; i++) {
+    if (i) s += Math.hypot(out[i].x - out[i - 1].x, out[i].z - out[i - 1].z);
+    out[i].s = s;
+  }
+  return out;
+}
+
+/** Off-road straight segment (way −1). */
+export function offroad(a, b, y = NaN) {
+  return [pt(a.x, a.z, a.y ?? NaN), pt(b.x, b.z, y)];
+}

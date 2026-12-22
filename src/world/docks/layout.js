@@ -51,6 +51,21 @@ export function dockLayout(dock) {
   };
 }
 
+/** Collider circles {x, z, r, h} (h = height above ground) for posts, parked bikes and the terminal. */
+export function dockCircles(dock, isSpawn) {
+  const L = dockLayout(dock);
+  const empty = emptySlots(dock, isSpawn);
+  const out = [];
+  for (const p of L.posts()) {
+    out.push({ x: p.x, z: p.z, r: 0.14, h: 1.0 });
+    if (empty.has(p.i)) continue;
+    for (const t of [0.55, BIKE_LENGTH - 0.45]) { const [x, z] = L.at(p.u, t); out.push({ x, z, r: 0.32, h: 1.1 }); }
+  }
+  const t = L.terminal();
+  out.push({ x: t.x, z: t.z, r: 0.35, h: 2.2 });
+  return out;
+}
+
 /** Which slots are empty (deterministic per dock; the spawn dock always has the middle slot free). */
 export function emptySlots(dock, isSpawn) {
   const N = dock.capacity || 10;

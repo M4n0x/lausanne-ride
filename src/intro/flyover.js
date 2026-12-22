@@ -93,6 +93,16 @@ export function createFlyover(ctx, { landing } = {}) {
     }
   }
 
+  function flushFinalCaption() {
+    // the landing caption ('Ouchy' / dock name + how to pedal) always shows, also after a skip
+    const i = path.captions.findIndex((c) => c.final);
+    if (i >= nextCaption) {
+      const c = path.captions[i];
+      events?.emit?.('caption', { title: c.title, subtitle: c.subtitle, ms: c.ms });
+      nextCaption = path.captions.length;
+    }
+  }
+
   function finish() {
     done = true;
     removeListeners();
@@ -159,10 +169,7 @@ export function createFlyover(ctx, { landing } = {}) {
         return s >= 1 ? finish() : false;
       }
       if (!api.hold) t += dt;
-      if (t >= path.duration) {
-        events?.emit?.('caption', { title: land.label || 'En selle', subtitle: '↑ / W pour pédaler', ms: 3000 });
-        return finish();
-      }
+      if (t >= path.duration) { flushFinalCaption(); return finish(); }
       applyPath(t);
       emitCaptions();
       return false;
@@ -174,6 +181,7 @@ export function createFlyover(ctx, { landing } = {}) {
       skipFrom.quat.copy(camera.quaternion);
       skipT = 0;
       removeListeners();
+      flushFinalCaption();
     },
 
     /** Tools: jump to time `time` (s) of the flyover and render that pose. Cancels a pending skip. */

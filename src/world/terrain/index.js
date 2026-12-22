@@ -5,8 +5,13 @@
 // chunk's AABB, plus full resolution around ctx.focus (the bike). Geometry is built on the main
 // thread within a per-frame time budget (a full-res chunk takes < 1 ms). Skirts hide LOD cracks.
 // Full-resolution chunks match Heightfield.getHeight exactly (triangulation contract §4), except
-// the render-only lake depression (lake bed drawn 2.5 m under the water surface).
-import { buildChunkArrays, chunkCounts, chunkExtents, chunkEdgeError, chunkVertexRange, rewriteUVs, LOD_STEPS } from './geometry.js';
+// the render-only lake depression (lake bed drawn 2.5 m under the water surface, real lake only —
+// water agent's mask). Material: ground-shader.js (photo far, procedural near-field + slopes).
+import {
+  buildChunkArrays, chunkCounts, chunkExtents, chunkEdgeError, chunkVertexRange, rewriteUVs, lakeFlagsFromMask, LOD_STEPS,
+} from './geometry.js';
+import { groundUniforms, patchGroundMaterial } from './ground-shader.js';
+import { loadWaterMask } from '../water/mask.js';
 import { createImagery } from '../imagery/service.js';
 
 // LOD index -> max camera distance (m) to the chunk AABB. Beyond the last entry: coarsest LOD.
@@ -35,12 +40,9 @@ export default {
     }
 
     const distScale = ctx.quality?.preset === 'low' ? 0.65 : 1;
-    const grading = {
-      uSat: { value: 0.86 },
-      uContrast: { value: 0.9 },
-      uPivot: { value: 0.16 },
-      uDetail: { value: 0.16 },
-    };
+    const ground = groundUniforms(THREE);
+    // ?noground = wave-1 look (A/B and perf comparison)
+    const nearDetail = ctx.quality?.preset !== 'low' && !(typeof location !== 'undefined' && /[?&]noground\b/.test(location.search));
 
     function makeMaterial(tex) {
       const m = new THREE.MeshStandardMaterial({
@@ -49,38 +51,15 @@ export default {
         roughness: 0.96,
         metalness: 0,
       });
-      m.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, grading);
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWorld;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvTerrWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', `#include <common>
-varying vec3 vTerrWorld;
-uniform float uSat, uContrast, uPivot, uDetail;
-float terrHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float terrNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(terrHash(i), terrHash(i + vec2(1, 0)), u.x), mix(terrHash(i + vec2(0, 1)), terrHash(i + vec2(1, 1)), u.x), u.y);
-}`)
-          .replace('#include <map_fragment>', `#include <map_fragment>
-{
-  vec3 c = diffuseColor.rgb;
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, uSat);
-  c = max(uPivot + (c - uPivot) * uContrast, 0.0);
-  float dist = length(vTerrWorld - cameraPosition);
-  float fade = 1.0 - smoothstep(25.0, 140.0, dist);
-  if (fade > 0.0) {
-    vec2 p = vTerrWorld.xz;
-    float n = terrNoise(p * 0.45) * 0.45 + terrNoise(p * 1.9) * 0.35 + terrNoise(p * 7.3) * 0.2;
-    c *= 1.0 + (n - 0.5) * 2.0 * uDetail * fade;
-  }
-  diffuseColor.rgb = c;
-}`);
-      };
-      m.customProgramCacheKey = () => 'terrain-v1';
-      return m;
+      return patchGroundMaterial(m, ground, { near: nearDetail });
+    }
+
+    // Water agent's lake mask: only real lake vertices are drawn as lake bed (inland hollows stay).
+    let lakeFlags = null;
+    try {
+      lakeFlags = lakeFlagsFromMask(hf, await loadWaterMask(ctx.assets));
+    } catch (err) {
+      console.warn('[terrain] water mask unavailable, lowering every vertex at lake level', err);
     }
 
     // ------------------------------------------------------------------ chunks
@@ -92,7 +71,7 @@ float terrNoise(vec2 p) {
       const ic = geo.chunkOf(centre.x, centre.z); // imagery chunk = geo chunk containing the centre
       const tex = imagery ? imagery.getChunkTexture(ic.cx, ic.cz) : null;
       const rect = imagery ? { ...imagery.getChunkRect(ic.cx, ic.cz) } : null;
-      const ext = chunkExtents(hf, cx, cz);
+      const ext = chunkExtents(hf, cx, cz, lakeFlags);
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), makeMaterial(tex));
       mesh.name = `terrain:${cx}_${cz}`;
       mesh.receiveShadow = true;
@@ -102,7 +81,7 @@ float terrNoise(vec2 p) {
       root.add(mesh);
       chunks.push({
         cx, cz, icx: ic.cx, icz: ic.cz, mesh, tex, rect, ext, centre,
-        skirtDepth: chunkEdgeError(hf, cx, cz) + 1,
+        skirtDepth: chunkEdgeError(hf, cx, cz, LOD_STEPS, lakeFlags) + 1,
         lod: -1, want: LOD_STEPS.length - 1, geoms: new Array(LOD_STEPS.length).fill(null),
       });
     }
@@ -132,7 +111,7 @@ float terrNoise(vec2 p) {
     }
 
     function buildGeometry(ch, lod) {
-      const a = buildChunkArrays(hf, ch.cx, ch.cz, LOD_STEPS[lod], { rect: ch.rect, skirtDepth: ch.skirtDepth });
+      const a = buildChunkArrays(hf, ch.cx, ch.cz, LOD_STEPS[lod], { rect: ch.rect, skirtDepth: ch.skirtDepth, lake: lakeFlags });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(a.positions, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(a.normals, 3));
@@ -220,6 +199,8 @@ float terrNoise(vec2 p) {
     const instance = {
       root,
       chunks,
+      ground,
+      lakeMask: !!lakeFlags,
       imagery,
       loadMs,
       update(dt, ctx2) {

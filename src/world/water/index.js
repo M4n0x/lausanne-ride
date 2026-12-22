@@ -1,15 +1,16 @@
 // Lake Geneva water surface. Owner: water agent.
 //
-// One 60 km plane at CONFIG.lakeLevel, clipped in the fragment shader by a signed-distance mask
-// of the real shoreline (public/data/water/, see mask.js + pipeline/water/build_mask.py): only the
-// open lake and the harbour basins connected to it; inland hollows stay dry.
+// One 60 km plane at CONFIG.lakeLevel, clipped in the fragment shader by signed-distance masks
+// of the real shoreline (public/data/water/, see mask.js + pipeline/water/build_mask.py): 2 m on
+// the core, 10 m on the horizon ring (±5.12 km), open water beyond (the far land covers it). Only
+// the open lake and the harbour basins connected to it; inland hollows stay dry.
 // Look: MeshStandardMaterial + onBeforeCompile — procedural animated wave normals (no textures),
 // Fresnel sky reflection (scene.environment if the sky layer provides one, else an analytic
 // sky gradient from scene.background / scene.fog), sun glints from ctx.sun (read every frame),
 // shallow tint + transparency + foam along the shore, fog via three's fog chunks.
 // Splash: 'player:splash' {x, z} → GPU particle burst (1 draw call while alive) + expanding ripple
 // rings drawn inside the water shader (0 extra draw calls). Total: ≤ 2 draw calls.
-import { loadWaterMask, WATER_EDGE } from './mask.js';
+import { loadWaterMask, WATER_EDGE, RING_EDGE, OPEN_SD } from './mask.js';
 
 const SIZE = 60000;          // plane size (m), fades into the fog
 const MAX_RIPPLES = 4;
@@ -29,21 +30,20 @@ export default {
 
     // ------------------------------------------------------------------ mask texture
     const mask = await loadWaterMask(ctx.assets);
-    const maskTex = new THREE.DataTexture(mask.data, mask.cols, mask.rows, THREE.RedFormat, THREE.UnsignedByteType);
-    maskTex.minFilter = THREE.LinearFilter;
-    maskTex.magFilter = THREE.LinearFilter;
-    maskTex.wrapS = maskTex.wrapT = THREE.ClampToEdgeWrapping;
-    maskTex.generateMipmaps = false;
-    maskTex.colorSpace = THREE.NoColorSpace;
-    maskTex.needsUpdate = true;
-    const enc = mask.meta.encoding;
-    // southmost land on an edge column (+ a few metres): where the shore continues beyond the grid
-    function shoreZ(i) {
-      let last = 0;
-      for (let j = 0; j < mask.rows; j++) if (mask.data[j * mask.cols + i] < enc.offset) last = j;
-      return mask.z0 + last * mask.res + 4;
+    function r8Texture(data, w, h) {
+      const t = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.UnsignedByteType);
+      t.minFilter = t.magFilter = THREE.LinearFilter;
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      t.generateMipmaps = false;
+      t.colorSpace = THREE.NoColorSpace;
+      t.needsUpdate = true;
+      return t;
     }
-
+    const maskTex = r8Texture(mask.data, mask.cols, mask.rows);
+    const ring = mask.ring;
+    // no ring data: a 1×1 "open water" texel (beyond the core everything is lake; land hides it)
+    const ringTex = ring ? r8Texture(ring.data, ring.cols, ring.rows) : r8Texture(new Uint8Array([255]), 1, 1);
+    const enc = mask.meta.encoding;
     // ------------------------------------------------------------------ material
     const uniforms = {
       uTime: { value: 0 },
@@ -52,7 +52,11 @@ export default {
       uMaskXf: { value: new THREE.Vector4(mask.x0 - mask.res / 2, mask.z0 - mask.res / 2, 1 / (mask.res * mask.cols), 1 / (mask.res * mask.rows)) },
       uMaskDec: { value: new THREE.Vector2(255 / enc.scale, enc.offset / enc.scale) }, // sd = v01 * a − b
       uEdge: { value: WATER_EDGE },
-      uShoreZ: { value: new THREE.Vector2(shoreZ(0), shoreZ(mask.cols - 1)) },
+      uRing: { value: ringTex },
+      uRingXf: { value: ring ? new THREE.Vector4(ring.x0 - ring.res / 2, ring.z0 - ring.res / 2, 1 / (ring.res * ring.cols), 1 / (ring.res * ring.rows)) : new THREE.Vector4(0, 0, 0, 0) },
+      uRingEdge: { value: RING_EDGE },
+      // core grid extent (vertex positions), where the 2 m mask applies
+      uCoreBox: { value: new THREE.Vector4(mask.x0, mask.z0, mask.x0 + (mask.cols - 1) * mask.res, mask.z0 + (mask.rows - 1) * mask.res) },
       uDeep: { value: new THREE.Color(0x1b5c7e) },
       uShallow: { value: new THREE.Color(0x2f7782) },
       uFoam: { value: new THREE.Color(0xe8eef0) },
@@ -83,7 +87,10 @@ varying vec3 vWaterWorld;
 uniform float uTime, uEdge, uSkyAmount;
 uniform sampler2D uMask;
 uniform vec4 uMaskXf;
-uniform vec2 uMaskDec, uShoreZ;
+uniform vec2 uMaskDec;
+uniform sampler2D uRing;
+uniform vec4 uRingXf, uCoreBox;
+uniform float uRingEdge;
 uniform vec3 uDeep, uShallow, uFoam, uSkyZenith, uSkyHorizon, uSunDir, uSunColor;
 uniform vec4 uRipples[${MAX_RIPPLES}];
 float wHash(vec2 p) { p = fract(p * vec2(127.31, 311.7)); p += dot(p, p + 34.17); return fract(p.x * p.y); }
@@ -124,16 +131,15 @@ vec2 wSlope(vec2 p, float t, float detail, float fp) {
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   vec2 wUv = (vWaterWorld.xz - uMaskXf.xy) * uMaskXf.zw;
   float wSd = texture(uMask, wUv).r * uMaskDec.x - uMaskDec.y;   // signed distance to shore (m)
-  {
-    // outside the grid: east/west continue the shoreline as a straight line at the edge's shore z,
-    // north/south repeat the edge sample (south edge = open lake)
-    vec2 o = max(max(-wUv, wUv - 1.0), 0.0) / uMaskXf.zw;
-    if (o.x > 0.0) {
-      float sz = wUv.x < 0.0 ? uShoreZ.x : uShoreZ.y;
-      wSd = mix(wSd, vWaterWorld.z - sz, smoothstep(0.0, 40.0, o.x));
-    }
+  float wEdge = uEdge;
+  if (any(lessThan(vWaterWorld.xz, uCoreBox.xy)) || any(greaterThan(vWaterWorld.xz, uCoreBox.zw))) {
+    // beyond the core: the horizon ring's lake (10 m), beyond the ring open water (far land hides it)
+    vec2 rUv = (vWaterWorld.xz - uRingXf.xy) * uRingXf.zw;
+    bool inRing = all(greaterThanEqual(rUv, vec2(0.0))) && all(lessThanEqual(rUv, vec2(1.0)));
+    wSd = inRing ? texture(uRing, rUv).r * uMaskDec.x - uMaskDec.y : ${OPEN_SD.toFixed(1)};
+    wEdge = uRingEdge;
   }
-  if (wSd < uEdge) discard;
+  if (wSd < wEdge) discard;
   float wDist = length(vWaterWorld - cameraPosition);
   float wDetail = 1.0 - smoothstep(60.0, 1400.0, wDist);
   vec2 wFw = fwidth(vWaterWorld.xz);
@@ -171,7 +177,7 @@ vec2 wSlope(vec2 p, float t, float detail, float fp) {
     // shallow shelf is see-through (the lake bed / aerial photo lies 2.5 m below), deep water opaque
     diffuseColor.a = mix(0.72, 1.0, smoothstep(0.0, 18.0, wSd));
     diffuseColor.a = max(diffuseColor.a, foam);
-    diffuseColor.a *= smoothstep(uEdge, uEdge + 0.8, wSd);
+    diffuseColor.a *= smoothstep(wEdge, wEdge + 0.8, wSd);
   }
 `)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -342,7 +348,7 @@ void main() {
         if (typeof off === 'function') off();
         else events?.off?.('player:splash', onSplash);
         scene.remove(root);
-        geom.dispose(); material.dispose(); maskTex.dispose(); pg.dispose(); splashMat.dispose();
+        geom.dispose(); material.dispose(); maskTex.dispose(); ringTex.dispose(); pg.dispose(); splashMat.dispose();
       },
     };
   },

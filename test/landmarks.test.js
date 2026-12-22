@@ -15,7 +15,9 @@ test('landmarks.json: schema, count, inside the core area', () => {
   const b = CONFIG.bounds;
   for (const l of list) {
     for (const k of ['id', 'name', 'blurb']) assert.ok(typeof l[k] === 'string' && l[k], `${l.id}.${k}`);
-    for (const k of ['x', 'y', 'z', 'radius', 'labelHeight']) assert.ok(Number.isFinite(l[k]), `${l.id}.${k}`);
+    for (const k of ['x', 'y', 'z', 'radius', 'clear']) assert.ok(Number.isFinite(l[k]), `${l.id}.${k}`);
+    assert.ok(l.anchor.length === 3 && l.anchor.every(Number.isFinite), `${l.id} anchor`);
+    assert.ok(l.anchor[1] > l.y && Math.hypot(l.anchor[0] - l.x, l.anchor[2] - l.z) < 45, `${l.id} anchor placement`);
     assert.ok(l.radius >= 30 && l.radius <= 80, `${l.id} radius`);
     assert.ok(l.x > b.xMin && l.x < b.xMax && l.z > b.zMin && l.z < b.zMax, `${l.id} bounds`);
   }

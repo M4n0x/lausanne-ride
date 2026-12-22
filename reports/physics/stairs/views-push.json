@@ -1,0 +1,5 @@
+[
+ { "name": "10-barre-push", "teleport": [123.5, -1301.5, 0.589], "eval": "window.__game.ctx.player.inputOverride = { throttle: 1, steer: 0, boost: true }; true", "wait": 3500 },
+ { "name": "11-barre-push-later", "eval": "(() => { const p = window.__game.ctx.player; document.title = JSON.stringify({ pushing: p.state.pushing, rpush: p.renderState.pushing, braking: p.renderState.braking, v: p.state.speed.toFixed(2) }); return true; })()", "wait": 2500 },
+ { "name": "12-down-brake", "teleport": [128.5, -1295.5, -2.55], "eval": "window.__game.ctx.player.inputOverride = { throttle: 0, steer: 0 }; true", "wait": 2500 }
+]

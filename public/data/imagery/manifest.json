@@ -21,5 +21,17 @@
   "path": "imagery/overview.webp",
   "bytes": 739260
  },
- "source": "SWISSIMAGE (WMTS 2056_28 level 27, 0.25 m/px), (c) swisstopo"
+ "source": "SWISSIMAGE (WMTS 2056_28 level 27, 0.25 m/px), (c) swisstopo",
+ "lowAtlas": {
+  "px": 256,
+  "cols": 10,
+  "rowsPerAtlas": 3,
+  "files": [
+   "imagery/low-atlas/0.webp",
+   "imagery/low-atlas/1.webp",
+   "imagery/low-atlas/2.webp",
+   "imagery/low-atlas/3.webp"
+  ],
+  "bytes": 1839248
+ }
 }
