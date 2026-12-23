@@ -1,0 +1,127 @@
+[
+  {
+    "rank": 1,
+    "title": "Let light fall off with sky visibility; expose like a camera",
+    "gain": "high",
+    "files": [
+      "src/world/sky/visibility.js (new)",
+      "src/world/sky/chunks.js",
+      "src/world/sky/index.js",
+      "src/render/post.js",
+      "src/render/shaders.js",
+      "src/render/settings.js"
+    ],
+    "how": "One-off GPU map of how much sky each 2 m cell sees, applied to skylight in all standard materials; 1x1 eye adaptation, tone toe, light sharpening; envSkySaturation 0.5 to 0.25. Remove the URL overrides in main.js. Lower meterKey if too bright.",
+    "cost": "No draw calls, triangles or download. One texture read per pixel, 15 MB GPU memory (4 MB on a 4 m grid), 82 ms once at start.",
+    "effort_hours": 1,
+    "risk": "medium: one more texture per material (limit 16 here); check Windows and phones; narrow streets may be too dark",
+    "patch": "patches/1-light.patch"
+  },
+  {
+    "rank": 2,
+    "title": "Darker, fuller tree crowns",
+    "gain": "high",
+    "files": [
+      "src/world/trees/materials.js",
+      "src/world/trees/geometry.js"
+    ],
+    "how": "Leaf colour x 0.62-0.66, stronger inner shading, leaf cards 25 % larger, same count.",
+    "cost": "No draw calls, triangles or download. Slightly more overdraw.",
+    "effort_hours": 0.25,
+    "risk": "low: very close leaves look a little large",
+    "patch": "patches/2-trees.patch"
+  },
+  {
+    "rank": 3,
+    "title": "Neutral asphalt with aggregate and trench repairs",
+    "gain": "medium-high",
+    "files": [
+      "src/world/roads/index.js"
+    ],
+    "how": "TARGET[0] to 0.118/0.119/0.120, stronger texture contrast, street-aligned trench patches with seams.",
+    "cost": "No draw calls, triangles or download. A few shader instructions.",
+    "effort_hours": 0.25,
+    "risk": "low: trenches cut where a curved street changes heading step",
+    "patch": "patches/3-asphalt.patch"
+  },
+  {
+    "rank": 4,
+    "title": "Less cream plaster, darker window glass",
+    "gain": "medium",
+    "files": [
+      "src/world/buildings/facade.js"
+    ],
+    "how": "Pull plaster toward neutral, vary brightness per building, dim the rooms behind glass. Give hero materials the same treatment.",
+    "cost": "No draw calls, triangles or download.",
+    "effort_hours": 0.5,
+    "risk": "low",
+    "patch": "patches/4-facades.patch"
+  },
+  {
+    "rank": 5,
+    "title": "Clearer air",
+    "gain": "medium",
+    "files": [
+      "src/world/sky/atmosphere.js"
+    ],
+    "how": "lakeHaze 0.6e-5 to 0.27e-5.",
+    "cost": "None.",
+    "effort_hours": 0.1,
+    "risk": "low: check the edge of the map from the air",
+    "patch": "patches/5-haze.patch"
+  },
+  {
+    "rank": 6,
+    "title": "Ragged lawn edges instead of airbrushed ones",
+    "gain": "medium",
+    "files": [
+      "src/world/terrain/ground-shader.js"
+    ],
+    "how": "Cut the vegetation weight with a tuft-sized noise threshold near the camera.",
+    "cost": "No draw calls, triangles or download. Three noise reads near the camera.",
+    "effort_hours": 0.25,
+    "risk": "low",
+    "patch": "patches/6-lawn-edges.patch"
+  },
+  {
+    "rank": 7,
+    "title": "Dark grey stone on the Grand-Pont",
+    "gain": "medium (one landmark)",
+    "files": [
+      "src/world/roads/bridges.js"
+    ],
+    "how": "Darker stone tints for this bridge only.",
+    "cost": "None.",
+    "effort_hours": 0.1,
+    "risk": "low",
+    "patch": "patches/7-grandpont-stone.patch"
+  },
+  {
+    "rank": 8,
+    "title": "Real facade content on the main streets",
+    "gain": "high",
+    "files": [
+      "pipeline/buildings/build.py",
+      "src/world/buildings/facade.js",
+      "src/world/buildings/details.js"
+    ],
+    "how": "Split merged blocks into houses, take colours from Panoramax statistics, add missing balconies and ground floors on the main riding route.",
+    "cost": "Estimate: about 15 KB for colours, instances in existing draw calls.",
+    "effort_hours": 3,
+    "risk": "medium: not prototyped",
+    "patch": null
+  },
+  {
+    "rank": 9,
+    "title": "Lake reflections that keep their shape",
+    "gain": "medium (lake front)",
+    "files": [
+      "src/world/water/shader.js"
+    ],
+    "how": "Investigate the six-tap vertical spread and wRough in the harbour; cause not confirmed.",
+    "cost": "Not measured.",
+    "effort_hours": 1,
+    "risk": "medium: not prototyped",
+    "patch": null
+  }
+]

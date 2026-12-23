@@ -3,7 +3,8 @@
 // A mirrored camera (three's Reflector maths, plane y = lake level) renders a reduced scene into a
 // half-resolution HDR target:
 //   - scene.background (sky)                                   1 call
-//   - whitelisted layer roots: horizon (Alps, far shores), clouds, boats, trees; our quay walls
+//   - whitelisted layer roots: horizon (Alps, far shores), clouds, boats, trees; our quay walls; near Ouchy its landmarks
+//     (the château's roof and tower are what one recognises in the water)
 //   - a one-mesh stand-in for the city: core terrain + building blocks (pipeline/water/build_reflect.py)
 // Everything else (terrain chunks, buildings, trees, props, water) is hidden for the pass. A global
 // clipping plane drops what lies under the water (the lake bed would otherwise be mirrored above it).
@@ -15,19 +16,22 @@
 // `cameraPosition` uniform (camera.matrixWorld) is put on the lake surface under the camera; the view
 // (matrixWorldInverse) stays the true mirror view. The water shader adds the camera → water haze itself.
 // The sky background is drawn first with the true matrix (three centres its box on camera.matrixWorld).
+import { slice } from '../../core/slice.js';
 import earcut from 'earcut';
 
-export const INCLUDE = ['layer:sky', 'layer:horizon', 'layer:clouds', 'layer:boats', 'layer:trees', 'water:quays'];
-// Draw-call budget (≤ 8 for the pass), chosen by camera height:
-//   always       sky background 1, Alps / far shores 1, city stand-in 1, quay walls 1, mid trees 1, boats 1
-//   street level near trees 1 (+ the moored paddle steamer when beside it) — the harbour mirror images
-//   aerial       clouds 2 (raymarch + composite) — low clouds are hidden behind the shore from the quays
+export const INCLUDE = ['layer:sky', 'layer:horizon', 'layer:clouds', 'layer:boats', 'layer:trees', 'layer:hero-ouchy', 'water:quays'];
+// Draw calls, chosen by camera height:
+//   always       sky background 1, clouds 1, Alps / far shores 1, city stand-in 1, quay walls 1, mid trees 1, boats 1
+//   street level near trees 1, the landmarks of Ouchy within OUCHY_NEAR (+ the paddle steamer when beside it)
 // Skipped: what is sub-pixel or under the ripples in the mirror image (far tree impostors, far towns, the
 // 5 km ring terrain behind the city stand-in, distant boat LODs), what lies on the water (pontoons, wakes),
 // and the rider.
 const SKIP = ['trees:far', 'horizon:buildings', 'horizon:ring', 'boats-lod1', 'boats-lod2', 'boats-pontoons', 'boats-wakes'];
 const LOW_CAMERA = 40;    // m above the lake: street level
 const STEAMER_NEAR = 450; // m
+const OUCHY = [-480, 780], OUCHY_NEAR = 700; // m
+// The landmarks drawn by hero-ouchy (x, z, radius): the stand-in has no block there, it would hide them.
+const LANDMARKS = [[-515.6, 824.6, 24], [-575.4, 740.7, 40], [-297, 697.5, 50], [-448.5, 762, 12]];
 
 /** Parse reflect.bin.gz → BufferGeometry (positions, normals, sRGB vertex colours). */
 export function buildProxyGeometry(THREE, buffer, lake) {
@@ -50,8 +54,12 @@ export function buildProxyGeometry(THREE, buffer, lake) {
   let bv = 0, bi = 0;
   for (let b = 0, p = o; b < nb; b++) {
     const n = dv.getUint16(p, true);
-    recs.push(p);
-    bv += n * 4 + n; bi += n * 6 + (n - 2) * 3;
+    let cx = 0, cz = 0;
+    for (let k = 0; k < n; k++) { cx += dv.getInt16(p + 12 + 4 * k, true) * 0.05 / n; cz += dv.getInt16(p + 14 + 4 * k, true) * 0.05 / n; }
+    if (!LANDMARKS.some(([x, z, r]) => Math.hypot(cx - x, cz - z) < r)) {
+      recs.push(p);
+      bv += n * 4 + n; bi += n * 6 + (n - 2) * 3;
+    }
     p += 12 + 4 * n;
   }
   const vCount = N + bv;
@@ -164,6 +172,7 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
   proxyMat.customProgramCacheKey = () => 'water-reflect-proxy-v1';
   async function loadProxy() {
     const buf = await ctx.assets.loadBinary('water/reflect.bin.gz');
+    await slice(); // one late layer builds at a time
     const geom = buildProxyGeometry(THREE, buf, lake);
     proxy = new THREE.Mesh(geom, proxyMat);
     proxy.name = 'water:reflect-proxy';
@@ -198,6 +207,7 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     cam.matrixWorld.setPosition(view); // lookAt() reads the eye from matrixWorld (not auto-updated here)
     cam.lookAt(target);
     cam.fov = camera.fov; cam.aspect = camera.aspect; cam.near = camera.near; cam.far = camera.far;
+    cam.layers.mask = camera.layers.mask; // the landmarks live on the near-shadow layer
     cam.updateProjectionMatrix();
     cam.updateMatrix();
     cam.matrixWorld.copy(cam.matrix);
@@ -220,7 +230,8 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     }
     const low = camPos.y < lake + LOW_CAMERA;
     const off = (o) => { if (o?.visible) { o.visible = false; hidden.push(o); } };
-    if (low) off(scene.getObjectByName('layer:clouds')); else off(scene.getObjectByName('trees:near'));
+    if (!low) off(scene.getObjectByName('trees:near'));
+    if (!low || Math.hypot(camPos.x - OUCHY[0], camPos.z - OUCHY[1]) > OUCHY_NEAR) off(scene.getObjectByName('layer:hero-ouchy'));
     const steamer = scene.getObjectByName('boats-steamer');
     if (steamer?.visible) {
       if (steamer.isInstancedMesh && steamer.count > 0) tmpV.set(...steamerPos(steamer)); else steamer.getWorldPosition(tmpV);
@@ -294,6 +305,8 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     stats,
     loadProxy,
     render,
+    /** Size of the mirror image relative to the drawing buffer (quality tiers). */
+    setScale(s) { scale = s; },
     get proxy() { return proxy; },
     dispose() {
       rt.dispose(); proxyMat.dispose();

@@ -18,6 +18,7 @@
 // Hidden buildings (ARCHITECTURE §5.6): signs on a building in ctx.hiddenBuildings / ctx.hiddenBuildingParts are left
 // out (except those placed on the hero's own walls, flag 2); the meshes are rebuilt when the hide state changes
 // (also checked in update(): two counts per frame).
+import { slice } from '../../core/slice.js';
 import { parseSigns, buildArrays, hiddenSigns } from './format.js';
 import { isHiddenAt, partsById } from '../buildings/hide.js';
 
@@ -44,6 +45,8 @@ export default {
         if (disposed) return;
         const [tex, logos] = await Promise.all([loadAtlas(THREE, ctx, meta.atlas.file, false),
           loadAtlas(THREE, ctx, meta.logos.file, true)]);
+        if (disposed) { tex.dispose(); logos.dispose(); return; }
+        await slice();
         if (disposed) { tex.dispose(); logos.dispose(); return; }
         const t1 = performance.now();
         built = build(THREE, ctx, root, meta, parseSigns(buf), { tex, logos }, stats);

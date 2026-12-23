@@ -1,15 +1,17 @@
-// People layer (Wave 7, city life). Owner: people agent.
+// People layer (Wave 7, city life; Wave 15: photographed avatars). Owner: people agent.
 // Pedestrians of Lausanne on a summer afternoon: walking the pavements, squares, quays and steps, sitting on
-// benches and café terraces, waiting at bus stops. See crowd.js (behaviour), render.js (instancing),
-// body.js / rig.js / looks.js / material.js (the person itself), pipeline/people/build.py (walk network).
-// Not colliders: people step aside for the bike instead. Data loads after `ready`.
+// benches and café terraces, waiting at bus stops. See crowd.js (behaviour), looks.js (who wears what), render.js and
+// material.js (one draw call per pass), avatars.js / worker.js (the Rocketbox models), pipeline/people/ (data).
+// Not colliders: people step aside for the bike instead. Data loads after `ready`; no shader is compiled then.
 import { createPeopleRenderer } from './render.js';
 import { createCrowd } from './crowd.js';
-import { makeLook, HAIR_MASK, HEAD_ROW } from './looks.js';
+import { makeLook, PEOPLE, BIT } from './looks.js';
+import { WALKS } from './avatars.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 
 export const CAP = 600;
 export const DATA_FILE = 'people/people.bin.gz';
+export const AVATAR_FILE = 'people/avatars.bin.gz';
 
 export default {
   name: 'people',
@@ -18,20 +20,20 @@ export default {
     const root = new THREE.Group();
     root.name = 'layer:people';
     scene.add(root);
-    ctx.camera?.layers.enable(SHADOW_NEAR_LAYER); // our meshes live there (near-cascade shadows); the sky does the same
+    ctx.camera?.layers.enable(SHADOW_NEAR_LAYER); // our mesh lives there (near-cascade shadows); the sky does the same
     const renderer = createPeopleRenderer(ctx, root, CAP);
     let crowd = null, disposed = false, loading = false;
     let cpuMs = 0;
 
     const sp = new URLSearchParams(globalThis.location?.search || '');
     const test = sp.has('peopleTest');
-    const start = () => {
-      if (crowd || loading || disposed) return;
+    const start = async () => {
+      if (loading || disposed) return;
       loading = true;
-      if (test) { crowd = lineup(ctx, renderer); return; }
-      ctx.assets.loadBinary(DATA_FILE)
-        .then((buf) => { if (!disposed) crowd = createCrowd(ctx, buf, { cap: CAP, clips: renderer.clips, cycle: renderer.cycle, makeLook }); })
-        .catch((err) => { console.warn('[people]', err); });
+      try {
+        const [net, model] = await Promise.all([test ? null : ctx.assets.loadBinary(DATA_FILE), ctx.assets.loadBinary(AVATAR_FILE, { priority: 'low' }).then((b) => renderer.load(b))]);
+        if (!disposed) crowd = test ? lineup(ctx, model, sp) : createCrowd(ctx, net, { cap: CAP, ...model, makeLook, benches: ctx.layers?.props?.data?.benches });
+      } catch (err) { console.warn('[people]', err); }
     };
     let offState = null;
     if (ctx.state && ctx.state !== 'loading') start();
@@ -41,7 +43,7 @@ export default {
     return {
       object3D: root,
       get crowd() { return crowd; },
-      get ready() { return !!crowd; },
+      get ready() { return !!crowd && renderer.stats.ready; },
       get stats() { return { ...renderer.stats, live: crowd?.live ?? 0, cpuMs, ...(crowd?.counts || {}) }; },
       update(dt) {
         if (!crowd) return;
@@ -63,56 +65,44 @@ export default {
   },
 };
 
-// ?peopleTest: a lineup in front of the camera to judge the model up close (all clips, many looks)
-function lineup(ctx, renderer) {
-  const n = 40;
-  const C = renderer.clips;
+// ?peopleTest[=x,z,heading]: every avatar as photographed (front row) and in three random outfits behind, to judge them
+// up close. &peopleClip=walk|walk2|stroll|idle|phone|chat|sit|sitTable, &peopleFreeze=<phase>, &peopleHeads (0.7 m apart)
+function lineup(ctx, { clips, stride }, sp) {
+  const cols = PEOPLE.length, rows = 4, n = cols * rows;
   const c = {
     n, live: n, active: new Uint8Array(n).fill(1), mode: new Uint8Array(n).fill(2), // same shape as the crowd (traffic / audio read it)
     x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), h: new Float32Array(n), s: new Float32Array(n),
     animA: new Float32Array(n * 4), animB: new Float32Array(n * 4), look0: new Float32Array(n * 4), look1: new Float32Array(n * 4),
-    phase: new Float32Array(n), clip: [],
   };
-  const sp = new URLSearchParams(globalThis.location?.search || '');
-  const P = sp.get('peopleTest'), freeze = sp.has('peopleFreeze');
-  const [bx, bz, bh] = typeof P === 'string' && P.includes(',') ? P.split(',').map(Number) : [-560, 840, 0];
-  const names = ['walk', 'walk', 'idle', 'walk', 'phone', 'walk', 'chat', 'walk', 'sit', 'walk'];
-  // &peopleHeads: one row of standing people, every hair style, for 2–5 m close-ups (camera at z − 2.6)
-  const heads = sp.has('peopleHeads') ? HEAD_ROW : null;
+  const P = sp.get('peopleTest'), F = sp.get('peopleFreeze'), looks = [];
+  let k, walk;
+  const [bx, bz, bh] = P && P.includes(',') ? P.split(',').map(Number) : [-560, 840, 0];
+  const gap = sp.has('peopleHeads') ? 0.7 : 1.1, phase = new Float32Array(n), rate = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    if (heads) {
-      const [fem, age, hairBits, sd] = heads[i % heads.length];
-      let L, k = 0;
-      do L = makeLook(sd + 1000 * k++, { age }); while (L.female !== fem && k < 200);
-      const keep = L.look1[2] & ~HAIR_MASK;
-      L.look1 = [L.look1[0], L.look1[1], keep | hairBits, L.look1[3]];
-      const row = Math.floor(i / heads.length);
-      c.x[i] = bx + (i % heads.length - (heads.length - 1) / 2) * 0.75; c.z[i] = bz + row * 40;
-      c.y[i] = ctx.heightfield.getHeight(c.x[i], c.z[i]) + 0.02;
-      c.h[i] = bh + ((i % 3) - 1) * 0.25;
-      c.s[i] = L.scale; c.clip[i] = 'idle';
-      c.look0.set(L.look0, i * 4); c.look1.set(L.look1, i * 4);
-      c.phase[i] = (i * 0.137) % 1;
-      continue;
-    }
-    const L = makeLook(i * 7 + 3);
-    const row = Math.floor(i / 10), col = i % 10;
-    c.x[i] = bx + (col - 4.5) * 1.3; c.z[i] = bz + row * 2.2;
-    c.y[i] = ctx.heightfield.getHeight(c.x[i], c.z[i]) + 0.06;
-    c.h[i] = bh + (row % 2 ? Math.PI : 0) + (i % 3) * 0.3;
-    c.s[i] = L.scale;
-    c.clip[i] = names[col];
-    c.look0.set(L.look0, i * 4); c.look1.set(L.look1, i * 4);
-    if (names[col] === 'phone') c.look1[i * 4 + 2] += 1 << 15; // phone mesh
-    c.phase[i] = (i * 0.137) % 1;
+    const a = i % cols, row = Math.floor(i / cols);
+    let L, t = 0;
+    do L = makeLook(i * 7919 + 977 * t++, { age: PEOPLE[a].cls.length === 2 ? 'child' : PEOPLE[a].old ? 'elderly' : 'adult' }); while (L.avatar !== a && t < 4000);
+    if (!row) { L.look0 = [a, -1, -1, 0x26272b]; L.look1 = [i, 0, 0, 0]; L.scale = 1; }
+    const u = (a - (cols - 1) / 2) * gap, v = row * 2.2; // to their right, behind them
+    c.x[i] = bx + Math.cos(bh) * u - Math.sin(bh) * v; c.z[i] = bz + Math.sin(bh) * u + Math.cos(bh) * v;
+    c.y[i] = ctx.heightfield.getHeight(c.x[i], c.z[i]) + 0.06; c.h[i] = bh; c.s[i] = L.scale;
+    c.look0.set(L.look0, i * 4);
+    phase[i] = F !== null ? Number(F) || 0 : (i * 0.137) % 1;
+    looks.push(L);
   }
+  c.play = (clip, bits = 0) => { // also from the console / screenshot tools: __game.ctx.layers.people.crowd.play('walk')
+    walk = WALKS.indexOf(clip); k = clips[walk >= 0 ? 'walk' : clip];
+    looks.forEach((L, i) => {
+      if (walk >= 0) L.look1[1] = L.walk = walk;
+      c.look1.set(L.look1, i * 4); c.look1[i * 4 + 2] |= bits | (clip === 'phone' ? BIT.PHONE : 0);
+      rate[i] = walk >= 0 ? L.speed / (stride(L) * L.scale) : 1 / k.seconds;
+    });
+  };
+  c.play(sp.get('peopleClip') || 'idle');
   c.update = (dt) => {
     for (let i = 0; i < n; i++) {
-      const k = C[c.clip[i]];
-      const rate = c.clip[i] === 'walk' ? 1.3 / (renderer.cycle * c.s[i]) : 0.12;
-      if (!freeze) c.phase[i] = (c.phase[i] + dt * rate) % 1;
-      c.animA.set([k.row, k.frames, c.phase[i], 0], i * 4);
-      c.animB.set([k.row, k.frames, 0, 0], i * 4);
+      if (F === null) phase[i] = (phase[i] + dt * rate[i]) % 1;
+      c.animA.set([k.row, k.frames, phase[i], 0], i * 4); c.animB.set([k.row, k.frames, 0, 0], i * 4);
     }
   };
   return c;

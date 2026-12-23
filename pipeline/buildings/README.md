@@ -131,6 +131,32 @@ encode.mjs quantizes positions to u16 (1 cm, chunk origin), packs u into the 4th
 `reorderMesh` + meshopt vertex/index codecs, gzip. Runtime decodes with
 `three/addons/libs/meshopt_decoder.module.js` (one mesh + one shared material per chunk).
 
+## Wave 15 rules (blank plinths, windowless stone, shards, torn walls)
+
+City-wide check: `.venv/bin/python pipeline/buildings/audit.py [mesh dir] [other dir] [--list N]` counts each kind of
+defect in the raw mesh (~11 s). Run it on the mesh before and after any change here.
+
+- **Windows.** Only churches, towers and the heroes stay windowless stone. Other old stone buildings get windows
+  with surrounds. Long low structures without an address or a residential use are plain walls with a coping.
+- **Lower storeys.** Where the ground falls along a facade the shader draws storeys below the ground floor (basement
+  windows, garage and street doors, stone); one bay in seven is blank on purpose. Doors sit in bay centres and the
+  window of that bay is left out.
+- **`ext.z`** = era << 13 | door pattern << 11 | height * 20 (11 bits). `src/world/buildings/facade.js` decodes it.
+- **Roofs.** `clean_roofs` drops shards and floating slabs; `eave_strips` cuts eaves drawn across a taller wall.
+  `loose_walls` drops wall bands and gable triangles that hang in the air.
+- **Grazing cuts.** `deep_cut` keeps the ground-floor wall where a corridor is less than 0.8 m deep in the facade.
+  `crossed_by_way` leaves the opening where a way goes through that sliver, or runs along more than 0.12 m inside.
+  The build log lists the closed ones as `GRAZE {building, ring}`. The shipped colliders are open there, so every ring
+  >= 0.52 m2 needs an `add` entry in `collider_patches.json` (`{op: "add", building, ring, why}`). After changing
+  these rules replace the `add` entries with the ones of the new log, then run `node tools/robot.mjs --quick`.
+- **Colours.** `ERA_PALETTE` is mostly off-white, grey and pale beige, with single pink, ochre and salmon houses. One
+  colour per real house (nearest GWR entry). In the old town `facade.js` splits long walls into houses; the first keeps
+  the pipeline's colour. `HOUSE_LOOKS` gives single houses their own colour, ground floor band and balconies.
+- **Shops.** A shop goes to the nearest outside wall (planes inside a block do not count). A facade is a shop only if it faces a way (within 9 m, or within 20 m without a bank above 0.8 m).
+  `shopfronts.mjs` applies the same test to the panels and prints the ones it drops.
+- **`ROOF_STRIPS`**: walkways on a roof that `roof_walkways()` cannot find by itself (the paved edge along the front of the
+  Mon-Repos car park: its west end meets no ground). They go into `roofways.json` with the others and are decks like those.
+
 ## Files
 
 | file | content |

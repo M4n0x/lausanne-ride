@@ -138,7 +138,12 @@ export function buildOpening(B, W, o, { lod = 'near', revealMat, revealCol, fram
   }
   const D = o.depth ?? 0.3;
   B.use(revealMat);
-  band(B, W, out, -D, 0, revealCol, { outward: false });
+  { // reveals darken towards the glass
+    const o0 = W(0, 0, 0), o1 = W(0, 0, -D), nx = (o1[0] - o0[0]) / D, nz = (o1[2] - o0[2]) / D;
+    B.vm = (p) => 1 - 0.45 * Math.min(1, Math.max(0, ((p[0] - o0[0]) * nx + (p[2] - o0[2]) * nz) / D));
+    band(B, W, out, -D, 0, revealCol, { outward: false });
+    B.vm = null;
+  }
   const back = -D + 0.04;
   if (o.glazing === 'void') { B.use('glass'); fan(B, W, out, -D, darkCol); return; }
   if (o.glazing === 'louvre') {

@@ -16,6 +16,7 @@ import { sunDirection, displayColorWith, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER, 
 export { SHADOW_LAYER, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER, NEAR_CASCADES } from './math.js';
 import { ATMO, SUN_SCALE, toLight, SUN_ANGULAR_RADIUS, groundLighting, buildAtmosphere, aerial as aerialModel, skyViewV, azimuthFromSun } from './atmosphere.js';
 import { installSkyChunks, aerialGlsl } from './chunks.js';
+import { createSkyVisibility } from './visibility.js';
 import { createCascades } from './shadows.js';
 
 function urlParams0() { return typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams(); }
@@ -29,11 +30,16 @@ export const SKY = {
   disc: 1, // sun disc on/off in the background
   discMax: 3000, // cap of the disc radiance (half-float targets; it is white after tone mapping anyway)
   envIntensity: Number(urlParams0().get('env')) || 1.0, // the sky's own radiance in the IBL (diffuse + specular) — physically 1 (URL ?env=)
-  diffuseFill: Number(urlParams0().get('fill')) || 2.0, // × IBL irradiance only: skylight + the town's bounce light into the street (URL ?fill=)
+  // light of the sunlit town as a share of the sun's illuminance: off the façades around, off the ground (chunks.js cityAmbient)
+  bounceWall: 0.2, bounceGround: 0.115,
+  skyFloor: 0.12, // skylight left where no sky is visible
   groundAlbedo: 0.22, // town + fields around the viewer (bounce light in the environment's lower half)
-  envSkySaturation: 0.5, // saturation of the sky in the environment light (shade: grey with a cool tint, not blue)
-  skySaturation: Number(urlParams0().get('skysat')) || 1.3, // background dome grade, zenith (URL ?skysat=)
-  skyZenithGain: Number(urlParams0().get('skygain')) || 1.6, // background dome brightness towards the zenith
+  envSkySaturation: 0.6, // saturation of the sky in the environment light: a shaded road is blue in photos (sRGB B/R ≈ 1.4–2)
+  // background dome, graded to 13 photos of the town's sky (median top of the picture 127/177/248 sRGB, here 104/150/212)
+  skySaturation: Number(urlParams0().get('skysat')) || 1.15, // zenith (URL ?skysat=)
+  skyZenithGain: Number(urlParams0().get('skygain')) || 2.4, // brightness towards the zenith (URL ?skygain=)
+  skyHorizonGain: 1.35, // … and at the horizon
+  skyRamp: 0.7, // sine of the elevation where the zenith's grade is reached
   horizonSaturation: Number(urlParams0().get('hzsat')) || 0.55, // background dome saturation at the horizon (whiter)
   bounceAlbedo: 0.4, // façades around the viewer (warm bounce near the environment's horizon)
   shadowMap: 2048, // per cascade
@@ -55,7 +61,8 @@ const apConsts = {
 };
 const curve = { ...CAMERA_CURVE };
 for (const k of ['contrast', 'saturation', 'shoulderStart', 'desaturation', 'shoulderPower']) if (Number(urlParams.get(k))) curve[k] = Number(urlParams.get(k)); // URL ?contrast= ?saturation=
-const chunkInfo = installSkyChunks(THREE, apConsts, { curve, fill: SKY.diffuseFill });
+const sunLum = apConsts.sunE[0] * 0.2126 + apConsts.sunE[1] * 0.7152 + apConsts.sunE[2] * 0.0722;
+const chunkInfo = installSkyChunks(THREE, apConsts, { curve, bounce: { floor: SKY.skyFloor, wall: SKY.bounceWall * sunLum, ground: SKY.bounceGround * sunLum } });
 
 // ------------------------------------------------------------------ sky dome (samples the sky-view LUT)
 const SKY_VERT = /* glsl */`
@@ -80,7 +87,7 @@ vec3 skyViewRadiance( sampler2D lut, vec3 dir, vec3 sunDir, vec3 scale ) {
 const SKY_FRAG = /* glsl */`
 uniform sampler2D uSkyView;
 uniform vec3 uSunDir, uDiscE, uScale, uGround, uBounce;
-uniform float uDisc, uSunR, uFlatGround, uEnvSat, uBgSat, uBgGain, uHzSat;
+uniform float uDisc, uSunR, uFlatGround, uEnvSat, uBgSat, uBgGain, uBgLow, uBgRamp, uHzSat;
 varying vec3 vDir;
 ${SKY_VIEW_GLSL}
 void main() {
@@ -91,14 +98,14 @@ void main() {
   if (uFlatGround > 0.5) {
     // background only (the env keeps the physical sky): a camera-like grade of the dome → a whiter horizon and a
     // deeper, lighter cyan-blue zenith (polariser-free photos of the Léman sky), not a grey-blue one
-    float w = smoothstep(0.0, 0.85, d.y); // a broad gradient: hazy-white low, deep only high up
+    float w = smoothstep(0.0, uBgRamp, d.y); // a broad gradient: hazy-white low, deep only high up
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col = max(mix(vec3(l), col, mix(uHzSat, uBgSat, w)), 0.0) * mix(1.0, uBgGain, w);
+    col = max(mix(vec3(l), col, mix(uHzSat, uBgSat, w)), 0.0) * mix(uBgLow, uBgGain, w);
   }
   // environment: the ground around the viewer (sunlit town and fields, not the far hazy plain) below the horizon
   if (uFlatGround < 0.5) {
-    // environment (diffuse/specular light): the skylight a camera sees in shade is much less saturated than the
-    // sky itself (white-balanced, mixed with interreflections) → desaturate the sky's contribution
+    // environment (diffuse/specular light): the skylight a camera sees in shade is less saturated than the sky
+    // itself (mixed with interreflections, eyes and cameras adapt) → desaturate the sky's contribution a little
     col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, uEnvSat);
     if (d.y < 0.0) col = mix(col, uGround, smoothstep(0.0, 0.2, -d.y));
     // … and the town around it: low in the sky the viewer mostly sees sunlit façades and trees, not sky. This
@@ -187,6 +194,8 @@ export default {
         uEnvSat: { value: SKY.envSkySaturation },
         uBgSat: { value: SKY.skySaturation },
         uBgGain: { value: SKY.skyZenithGain },
+        uBgLow: { value: SKY.skyHorizonGain },
+        uBgRamp: { value: SKY.skyRamp },
         uHzSat: { value: SKY.horizonSaturation },
       },
     });
@@ -342,10 +351,16 @@ export default {
     };
     ctx.atmosphere = atmosphere;
 
+    let visibility = urlParams.get('vis') === '0' ? null : createSkyVisibility(ctx);
     const inst = {
       sun, sunDir, atmosphere, cascades,
       fogColor: scene.fog.color,
-      update() { cascades.update(); },
+      update() {
+        cascades.update();
+        if (visibility && ctx.state !== 'loading' && visibility()) visibility = null; // built over the first frames
+      },
+      /** main.js, when every layer is there and none has been updated yet. */
+      prepare() { visibility?.prepare(); },
       dispose() {
         offQuality?.(); offLoaded?.();
         scene.remove(root);

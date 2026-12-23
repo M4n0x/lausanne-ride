@@ -9,14 +9,16 @@
 // (one BatchedMesh, livery atlas painted on a canvas).
 // Hook for sound: ctx.layers.rail.trainsNear(x, z, r) → [{x, y, z, heading, speed}] (nearest car per train).
 import { decodeRail } from './format.js';
-import { buildBallast, buildRails, buildSleepers, sleeperGeometry } from './track.js';
-import { buildStructures } from './structures.js';
+import { buildBallast, buildRails, sleeperSteps, sleeperGeometry } from './track.js';
+import { structureSteps } from './structures.js';
 import { buildWires } from './wires.js';
-import { createTrains } from './trains.js';
+import { trainSteps } from './trains.js';
 import {
   createRailUniforms, createBallastMaterial, createRailMaterial, createSleeperMaterial, createStructMaterial, createWireMaterial,
 } from './materials.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
+import { tileSteps } from '../../core/tiles.js';
+import { slice, run } from '../../core/slice.js';
 
 export const DATA_FILE = 'rail/rail.json.gz';
 export const SLEEPER_R = 110;     // instanced sleepers within this radius of the focus
@@ -26,7 +28,6 @@ const T0 = 9 * 3600 + 7 * 60;     // timetable clock at game time 0 (a busy mome
 // URL debug params (?railNow, ?railT=s, ?railAt=s); ctx.params only carries the core options.
 const QP = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
 const qp = (k) => (QP ? QP.get(k) : null);
-const frame = () => new Promise((r) => (typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
 
 export default {
   name: 'rail',
@@ -93,6 +94,19 @@ async function build(ctx, root, data, timings) {
     return g;
   };
   let t = performance.now();
+  // the line crosses the whole map: 250 m tiles, or every view and every shadow cascade draws all of it
+  const tiled = async (mesh) => {
+    const group = new THREE.Group();
+    group.name = mesh.name;
+    for (const g of await run(tileSteps(THREE, mesh.geometry))) {
+      const m = new THREE.Mesh(g, mesh.material);
+      m.name = mesh.name; m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder;
+      m.layers.mask = mesh.layers.mask; m.matrixAutoUpdate = false;
+      disposables.push(g);
+      group.add(m);
+    }
+    return group;
+  };
   const lap = (k) => { const n = performance.now(); timings[k] = Math.round(n - t); t = n; };
 
   // ---- ballast + rails
@@ -102,17 +116,19 @@ async function build(ctx, root, data, timings) {
   ballast.name = 'rail:ballast';
   ballast.receiveShadow = true;
   ballast.material.polygonOffset = true; ballast.material.polygonOffsetFactor = -1; ballast.material.polygonOffsetUnits = -2;
-  root.add(ballast);
+  root.add(await tiled(ballast));
+  await slice();
   const rl = buildRails(tracks);
   const rails = new THREE.Mesh(geo({ position: [rl.position, 3], normal: [rl.normal, 3], aShine: [rl.shine, 1] }, rl.index), createRailMaterial(THREE));
   rails.name = 'rail:rails';
   rails.receiveShadow = true;
-  root.add(rails);
+  await slice();
+  root.add(await tiled(rails));
   lap('track');
-  await frame();
+  await slice();
 
   // ---- sleepers (instanced near the focus)
-  const sl = buildSleepers(tracks, CELL);
+  const sl = await run(sleeperSteps(tracks, CELL));
   const sg = sleeperGeometry();
   const sGeo = geo({ position: [sg.position, 3], normal: [sg.normal, 3] }, sg.index);
   const cap = Math.min(sl.count, 30000);
@@ -163,18 +179,18 @@ async function build(ctx, root, data, timings) {
     U.uSleeperR.value = n ? SLEEPER_R : 0;
   };
   lap('sleepers');
-  await frame();
+  await slice();
 
   // ---- structures
-  const st = buildStructures(data, heightAt);
+  const st = await run(structureSteps(data, heightAt));
   const sa = st.arrays;
   const struct = new THREE.Mesh(geo({ position: [sa.position, 3], normal: [sa.normal, 3], color: [sa.color, 3], aMat: [sa.mat, 4] }, sa.index), createStructMaterial(THREE));
   struct.name = 'rail:struct';
   struct.castShadow = shadows; struct.receiveShadow = true;
   struct.layers.set(SHADOW_NEAR_LAYER);
-  root.add(struct);
+  root.add(await tiled(struct));
   lap('structures');
-  await frame();
+  await slice();
 
   // ---- wires
   const wr = buildWires(data);
@@ -192,12 +208,12 @@ async function build(ctx, root, data, timings) {
   };
   root.add(wires);
   lap('wires');
-  await frame();
+  await slice();
 
   // ---- trains
-  const trains = createTrains(THREE, data, {
+  const trains = await run(trainSteps(THREE, data, {
     maxAniso: ctx.renderer?.capabilities?.getMaxAnisotropy?.() ?? 8, shadowLayer: SHADOW_NEAR_LAYER, shadows,
-  });
+  }));
   root.add(trains.mesh);
   lap('trains');
 

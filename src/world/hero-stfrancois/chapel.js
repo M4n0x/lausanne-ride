@@ -11,7 +11,7 @@ import { Builder, rgb, cyl } from './geom.js';
 import { roofUv } from './build.js';
 
 const COL = {
-  wall: '#b49d70', plinth: '#928262', cornice: '#bea87c', inside: '#4a4235', roof: '#7a3c2e', hip: '#5e2c22',
+  wall: '#a59475', plinth: '#867b65', cornice: '#ae9f82', inside: '#4a4235', roof: '#6d443a', hip: '#573830',
   copper: '#4f7f6a', iron: '#262624', dark: '#141414', water: '#34444a', bronze: '#3b3328',
 };
 

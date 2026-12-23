@@ -83,6 +83,26 @@
    ],
    "radius": 79.5,
    "yMax": 469.1
+  },
+  {
+   "key": "mudac",
+   "name": "mudac / Photo Élysée",
+   "ids": [
+    2778
+   ],
+   "nearDist": 240,
+   "frame": {
+    "ox": -805.2,
+    "oz": -525.6,
+    "deg": 19.1
+   },
+   "g": 447.2,
+   "center": [
+    -792.1,
+    -497.7
+   ],
+   "radius": 33,
+   "yMax": 462.8
   }
  ]
 }

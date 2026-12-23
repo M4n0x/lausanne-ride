@@ -24,6 +24,7 @@
 // before the detail. Ground-hugging geometry pulls its vertices toward the camera in view space
 // (distance-proportional depth bias, per-vertex level) so roads never z-fight with the terrain LODs
 // or with each other. Shadows: receive only.
+import { turn } from '../../core/upload.js';
 import { buildRoads, decodeAreas } from './build.js';
 import { loadPbrImages } from '../../core/pbr.js';
 
@@ -50,7 +51,7 @@ const GROUND_ORDER = ORDER.filter((g) => !STRUCT.includes(g));
 const SETS = ['road-asphalt', 'road-pavers', 'road-gravel', 'road-setts', 'road-granite', 'road-wood', 'road-dressed', 'road-concrete'];
 const TILE_M = [2.08, 1.8, 2.25, 1.4, 4.6, 2.0, 3.0, 2.71];          // metres per texture repeat (setts ~10–12 cm as at Palud; granite ~0.9 m blocks)
 // target mean albedo (linear) per layer: real-world values, natural and slightly desaturated
-const TARGET = [[0.10, 0.104, 0.108], [0.25, 0.24, 0.225], [0.27, 0.235, 0.19], [0.20, 0.192, 0.18],
+const TARGET = [[0.20, 0.20, 0.20], [0.28, 0.27, 0.253], [0.27, 0.235, 0.19], [0.255, 0.245, 0.228],
   [0.30, 0.295, 0.285], [0.15, 0.125, 0.10],
   [0.25, 0.24, 0.222], [0.40, 0.40, 0.385]];  // dressed pale grey-beige ashlar (QA w11 flon-14), weathered light concrete
 const ROUGH_DEF = [0.9, 0.85, 0.95, 0.8, 0.75, 0.8, 0.85, 0.8];
@@ -159,6 +160,7 @@ vec4 roadA = vec4(uRoadTarget[roadLayer], uRoadRoughDef[roadLayer]), roadM = vec
 if (uRoadPbr > 0.5) {
   rdTex(roadUv, roadL, roadLayer == 0 || roadLayer == 2, roadDx, roadDy, roadA, roadM);
   roadA.rgb *= uRoadGain[roadLayer];
+  if (roadLayer == 0) roadA.rgb = max(mix(uRoadTarget[0], roadA.rgb, 1.7), 0.02);   // visible aggregate
 }
 vec3 roadAlb = roadA.rgb;
 float roadRough = roadA.a;
@@ -199,6 +201,25 @@ if (roadKind == 0 || roadKind == 7) {
   float roadPatch = smoothstep(0.7 - pw, 0.7 + pw, pn);
   roadAlb *= 1.0 - 0.1 * roadPatch;
   roadNt *= 1.0 - 0.4 * roadPatch;
+  // utility trenches: rectangles of newer asphalt with a bitumen seam (every Lausanne street has them). They follow
+  // the street (vColor.xy: metres along the way, metres left), so bends don't break them; each lies in one half of
+  // the carriageway, off the centre line and the gutters, and ends before the way does. Paint stays on top.
+  if (roadKind == 0 && ahw > 1.5 && min(vColor.x, vColor.y) > 0.0) {
+    float n = floor(vColor.x / 13.0), id = floor(vRoadInfo.x * 991.0);
+    float h = rdH(vec2(n, id)), h2 = rdH(vec2(n + 71.0, id)), h3 = rdH(vec2(n + 137.0, id));
+    float room = 0.5 * (ahw - 0.6);                                                      // half of what one side offers
+    vec2 hsz = h2 < 0.45 ? vec2(1.5 + 4.0 * h3, 0.35 + 0.3 * h2) : vec2(0.7 + 1.6 * h3, 0.6 + 1.2 * h2);   // half length, half width
+    hsz.y = min(hsz.y, room);
+    vec2 c = vec2((n + 0.5) * 13.0 + (h2 - 0.5) * 2.0, 0.12 + room + (h3 - 0.5) * 2.0 * (room - hsz.y));
+    if (fract(h * 57.0) < 0.5) c.y = -c.y;
+    vec2 dq = abs(vec2(vColor.x, roadLat) - c) - hsz;
+    float dist = max(dq.x, dq.y);
+    float on = step(h, 0.42) * step(hsz.x + 1.0, c.x) * step(c.x + hsz.x + 1.0, vColor.x + vColor.y);
+    float inside = on * clamp(0.5 - dist / roadPx, 0.0, 1.0);
+    roadAlb *= 1.0 + inside * (h3 < 0.75 ? -0.26 : 0.14);
+    float seam = on * clamp((0.014 - abs(dist)) / roadPx + 0.5, 0.0, 1.0) * min(1.0, 0.028 / roadPx);
+    roadAlb *= 1.0 - 0.6 * seam;
+  }
   // sealed cracks (bitumen-filled, ~12 mm wide, a bit glossy): along the lane joints in places, and
   // short irregular networks in rare spots. Coverage-based width, so they fade out instead of aliasing.
   float crack = 0.0;
@@ -325,7 +346,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
   };
-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v4-iron' : 'roads-pbr-v4');
+  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v6-iron' : 'roads-pbr-v6');
   return mat;
 }
 
@@ -402,12 +423,13 @@ async function loadArrays(THREE, ctx, yieldFn, marks = []) {
     for (const t of [alb, nrm]) for (let k = 0; k < SETS.length; k += t === alb ? 1 : 3) {
       for (let j = k; j < Math.min(SETS.length, k + (t === alb ? 1 : 3)); j++) t.addLayerUpdate(j);
       t.needsUpdate = true;
-      await frame();
+      await turn(t === alb ? ALB_SIZE * ALB_SIZE * 4 : NRM_SIZE * NRM_SIZE * 12, { first: true });
       const t0 = performance.now();
       ctx.renderer.initTexture(t);
       mark(`up${t === alb ? 'A' : 'N'}${k}:${Math.round(performance.now() - t0)}`);
     }
     await frame();
+    alb.image.data = null; nrm.image.data = null; // on the GPU now (32 MB)
   }
   return { alb, nrm, gains, sources: sets.map((s) => s.source) };
 }
@@ -456,7 +478,7 @@ async function mergeTiles(THREE, geos, yieldFn, order = GROUND_ORDER, single = f
         if (r < 0) continue;
         for (let c = 0; c < 3; c++) {
           pos[3 * r + c] = a.position[3 * v + c]; nrm[3 * r + c] = a.normal[3 * v + c]; info[3 * r + c] = a.info[3 * v + c];
-          col[3 * r + c] = a.color ? a.color[3 * v + c] : 1;
+          col[3 * r + c] = a.color ? a.color[3 * v + c] : c < 2 && kind === KIND.asphalt ? a.uv[2 * v + c] : 1;   // asphalt: metres along the way, metres left
         }
         lvl[r] = a.lvl[v]; rmat[r] = kind;
       }
@@ -600,7 +622,7 @@ export default {
     root.name = 'layer:roads';
     scene.add(root);
 
-    const [roads, render, bridges, areaBuf, heroes, busStops, markings] = await Promise.all([
+    const [roads, render, bridges, areaBuf, heroes, busStops, markings, roofways] = await Promise.all([
       assets.loadJSON('roads/roads.json'),
       assets.loadJSON('roads/render.json').catch(() => null),
       assets.loadJSON('roads/bridges.json').catch(() => null),
@@ -611,6 +633,7 @@ export default {
       // Swiss markings laid out by pipeline/roads/markings.py
       loadMaybeGzip(assets, 'roads/markings.json.gz').then((b) => JSON.parse(new TextDecoder().decode(b)))
         .catch((e) => { console.warn('[roads] markings', e); return null; }),
+      assets.loadJSON('buildings/roofways.json').catch(() => null),
     ]);
     ctx.roads = roads;
     ctx.progress?.('layer:roads', 0.3, 'Streets');
@@ -619,7 +642,7 @@ export default {
     const yieldFn = () => new Promise((r) => setTimeout(r, 0));
     const { geos, stats, curbs, decals } = await buildRoads({
       roads, render, bridges, areaData: areaBuf ? decodeAreas(areaBuf) : null, hf, yieldFn, budgetMs: 14,
-      skipSteps: new Set(heroes?.escaliers?.roadWays ?? []), busStops, markings,
+      skipSteps: new Set(heroes?.escaliers?.roadWays ?? []), busStops, markings, roofways,
     });
     roads.curbs = curbs; // kerb lines (road side) for the traffic layer: { way, side, pts: [x, z, ...] }
     ctx.progress?.('layer:roads', 0.8, 'Bridges');
@@ -731,7 +754,7 @@ export default {
 
     const camPos = new THREE.Vector3();
     function update(dt, c = ctx) {
-      if (!pbrStarted && c.state !== 'loading' && !noPbr) { pbrStarted = true; setTimeout(startPbr, 1000); } // after the boot burst
+      if (!pbrStarted && c.state !== 'loading' && !noPbr) { pbrStarted = true; setTimeout(startPbr, 400); } // after the boot burst
       c.camera.getWorldPosition(camPos);
       for (const tl of tiles) {
         const d = tl.box.distanceToPoint(camPos);

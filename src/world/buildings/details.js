@@ -142,8 +142,15 @@ function doorGeometry(THREE, part) {
     boxInto(pos, nrm, col, -0.5, 0.5, 2.28, 2.46, -0.08, 0.02, st);            // lintel
     boxInto(pos, nrm, col, -0.5, 0.5, -0.6, 0.04, -0.32, 0.02, [0.62, 0.61, 0.58]); // step (into the pavement)
   } else {
-    boxInto(pos, nrm, col, -0.38, 0.38, 0.04, 2.28, -0.025, 0.02, [1, 1, 1]);  // leaf
-    boxInto(pos, nrm, col, -0.36, 0.36, 1.85, 2.25, -0.03, -0.02, [0.35, 0.37, 0.40]); // fanlight glass
+    boxInto(pos, nrm, col, -0.38, 0.38, 0.04, 2.28, -0.02, 0.02, [0.55, 0.55, 0.55]);  // leaf: the dark rebate ...
+    // ... stiles and rails proud of it, three raised panels, a transom bar, and a glazed fanlight (QA w13 flon-29)
+    for (const [a, b, c, d] of [[-0.36, -0.27, 0.05, 1.84], [0.27, 0.36, 0.05, 1.84], [-0.27, 0.27, 0.05, 0.24],
+      [-0.27, 0.27, 0.86, 1.0], [-0.27, 0.27, 1.72, 1.84]]) boxInto(pos, nrm, col, a, b, c, d, -0.045, -0.02, [1, 1, 1]);
+    boxInto(pos, nrm, col, -0.22, 0.22, 0.30, 0.80, -0.036, -0.02, [0.92, 0.92, 0.92]);
+    for (const x of [-0.115, 0.115]) boxInto(pos, nrm, col, x - 0.09, x + 0.09, 1.06, 1.66, -0.036, -0.02, [0.92, 0.92, 0.92]);
+    boxInto(pos, nrm, col, -0.38, 0.38, 1.84, 1.90, -0.06, -0.02, [1.1, 1.1, 1.1]);
+    boxInto(pos, nrm, col, -0.35, 0.35, 1.92, 2.25, -0.026, -0.02, [0.30, 0.34, 0.40]);
+    boxInto(pos, nrm, col, -0.012, 0.012, 1.90, 2.27, -0.04, -0.02, [1, 1, 1]);
     boxInto(pos, nrm, col, 0.24, 0.3, 1.0, 1.06, -0.07, -0.02, [3.2, 3.0, 2.6]); // handle (brass, ×tint)
   }
   const g = new THREE.BufferGeometry();

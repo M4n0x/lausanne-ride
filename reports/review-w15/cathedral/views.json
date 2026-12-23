@@ -1,0 +1,184 @@
+[
+{
+"name": "01-porch-sw",
+"cam": [
+98.3,
+527.2,
+-900.5,
+120.09,
+541,
+-920.1
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=62;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 5500
+},
+{
+"name": "02-porch-close",
+"cam": [
+112.29,
+526.6,
+-901.02,
+111.31,
+533,
+-915.3
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=62;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "03-rose",
+"cam": [
+131.23,
+526.6,
+-892.23,
+123.48,
+540,
+-915.57
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=72;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "04-belfry-sw",
+"cam": [
+52.18,
+527.4,
+-890.46,
+81.63,
+549,
+-926.64
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=62;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "05-nw-ground",
+"cam": [
+63.5,
+527.6,
+-965.5,
+80.5,
+543,
+-938
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=72;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "06-north-street",
+"cam": [
+82,
+528.4,
+-966,
+128,
+541,
+-940
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=62;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "07-montfalcon",
+"cam": [
+51.23,
+527.4,
+-940.1,
+75.13,
+538,
+-937.68
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=72;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "08-aerial-se",
+"cam": [
+162.2,
+584,
+-882.73,
+114.72,
+559,
+-931.99
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "09-aerial-north",
+"cam": [
+125.56,
+575,
+-1035.5,
+108.78,
+553,
+-932.84
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "10-champ-de-lair",
+"cam": [
+319.87,
+575,
+-1023.73,
+112.74,
+556,
+-932.27
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=22;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "12-grand-pont",
+"cam": [
+-265.0,
+495.0,
+-690.0,
+-177.8,
+485.0,
+-739.0
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=40.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "11-south-aisle",
+"cam": [
+96.6,
+526.4,
+-909.5,
+133.9,
+535.0,
+-932.8
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=66.7;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "13-pont-bessieres",
+"cam": [
+178,
+527,
+-770,
+110,
+550,
+-929
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=42;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+},
+{
+"name": "14-grand-pont-zoom",
+"cam": [
+-265.0,
+495.0,
+-690.0,
+100,
+560,
+-929
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=14;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 900
+}
+]

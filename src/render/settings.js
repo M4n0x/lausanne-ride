@@ -23,11 +23,21 @@ export const POST_PRESETS = {
     samples: 4,
     ao: true,
     aoSlices: 3, aoSteps: 6,
+    dense: { samples: 2, aoSlices: 2, aoSteps: 4 }, // from DENSE_RATIO device pixels per CSS pixel
     bloom: true, bloomLevels: 6,
     grain: 0.014,
     glare: true,
   },
 };
+
+/** Retina: pixels are half the size, so 2x MSAA and fewer AO taps (the 4x4 blur stays) look the same. */
+export const DENSE_RATIO = 1.4;
+
+/** Settings of a preset at a given pixel ratio (`dense` overrides on high-density screens). */
+export function settingsFor(name, pixelRatio = 1) {
+  const { dense, ...base } = POST_PRESETS[name];
+  return dense && pixelRatio >= DENSE_RATIO ? { ...base, ...dense } : base;
+}
 
 /** Look parameters shared by all presets (tweak here). */
 export const POST_LOOK = {
@@ -47,12 +57,33 @@ export const POST_LOOK = {
   bloomStrength: 0.06,
   bloomRadius: 0.75, // 0..1, how much the wide mips contribute
   // grade (display space)
-  contrast: 0.06, // S-curve amount around mid grey
-  saturation: 0.97,
-  blackLift: 0.006, // a camera never reaches pure black
+  contrast: 0.7, // S-curve amount around mid grey; with the toe fitted to 20 photos of Lausanne (w15)
+  toe: 0.05, // y² / (y + toe): windows, arches and the shade under cars go near black
+  saturation: 0.9,
+  blackLift: 0,
+  sharpen: 0.7, // luminance unsharp mask (0 = off), like a camera's own sharpening
+  // exposure meter: the scene's mean log2 luminance pulls the exposure towards meterKey, like an eye getting used to
+  // a shaded street
+  meterKey: -3.5, // log2 scene luminance that keeps the base exposure
+  meterDark: 0.9, meterBright: 0.35, // how far darker / brighter scenes are pulled there (1 = all the way)
+  meterMin: 0.6, meterMax: 3.0, // limits of the gain
+  meterSeconds: 0.7, // time constant
+  white: [0.97, 1, 1.06], // camera white balance (linear): sunlit asphalt comes out neutral grey, as in photos
   vignette: 0.12, // corner darkening
   glareStrength: 0.05, // veiling glare toward the sun (only when the sun is on screen and unoccluded)
 };
+
+/** Grade of a display-space luminance: S-curve, then toe (mirrors FINAL_FRAG, without saturation and vignette). */
+export function gradeLuma(y, look = POST_LOOK) {
+  const c = y + (y * y * (3 - 2 * y) - y) * look.contrast;
+  return c > 0 ? (c * c) / (c + look.toe) * (1 + look.toe) : 0;
+}
+
+/** Exposure gain for a metered mean log2 luminance (mirrors FINAL_FRAG). */
+export function meterGain(log2L, look = POST_LOOK) {
+  const ev = look.meterKey - log2L;
+  return Math.min(look.meterMax, Math.max(look.meterMin, 2 ** (ev * (ev > 0 ? look.meterDark : look.meterBright))));
+}
 
 /** Menu / URL quality → post preset. `override` (?post=low|medium|high) wins. */
 export function presetFor(quality, override) {

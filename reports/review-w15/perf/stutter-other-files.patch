@@ -1,0 +1,198 @@
+diff --git a/src/world/boats/index.js b/src/world/boats/index.js
+index b89f95e..02b4038 100644
+--- a/src/world/boats/index.js
++++ b/src/world/boats/index.js
+@@ -12,6 +12,7 @@
+ // LOD selection every frame on the CPU: nearest boats in view → LOD 0 (≤ LOD0_MAX), then LOD 1
+ // out to LOD1_RANGE, LOD 2 beyond; boats behind the camera are dropped (horizontal cone, wide
+ // enough for the planar reflection). Not colliders. The data loads after `ready`.
++import { slice } from '../../core/slice.js';
+ import { buildKit, REF, KIT_INFO, hullZ } from './kit.js';
+ import { buildSteamer, steamerDims } from './steamer.js';
+ import { decodeMoored, lakePose, BITS } from './format.js';
+@@ -43,6 +44,7 @@ export default {
+       if (inst || disposed) return;
+       inst = 'loading';
+       ctx.assets.loadJSON('boats/boats.json')
++        .then(async (data) => { await slice(); return data; }) // one late layer builds at a time
+         .then((data) => { if (!disposed) inst = build(ctx, root, data, lake); })
+         .catch((err) => { console.warn('[boats]', err); inst = null; });
+     };
+diff --git a/src/world/heroes/cath-material.js b/src/world/heroes/cath-material.js
+index 541f549..c49e6b3 100644
+--- a/src/world/heroes/cath-material.js
++++ b/src/world/heroes/cath-material.js
+@@ -1,7 +1,7 @@
+ // Cathedral stone: the molasse ashlar set (pipeline/heroes/textures.py) plus weathering in world space, so that no
+ // stain repeats up the towers: broad tone patches, rain streaks down the walls, a damp green foot, lichen on ledges.
+ // The far model uses the same weathering without the tile (its courses would be sub-pixel).
+-import { loadPbrSet } from '../../core/pbr.js';
++import { pbrMaps } from '../../core/pbr.js';
+ 
+ const NOISE = /* glsl */ `
+ varying vec3 vCathW; varying vec3 vCathN;
+@@ -42,13 +42,12 @@ const TILES = /* glsl */ `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.
+ export function createCathedralTiles(ctx, { set, mean, size }) {
+   const { THREE } = ctx, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+   m.name = 'heroes:cathedral-tiles';
+-  loadPbrSet(ctx, set, { repeat: [1 / size, 1 / size] }).then((r) => {
+-    if (!r || m.userData.disposed) return;
+-    Object.assign(m, r.maps); m.roughness = 1; m.normalScale.set(0.4, 0.4); m.color.setRGB(1 / mean[0], 1 / mean[1], 1 / mean[2]);
+-    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE.replace(/^varying.*$/m, '')}`).replace('#include <color_fragment>', TILES); };
+-    m.customProgramCacheKey = () => 'heroes-cathedral-tiles';
+-    m.needsUpdate = true;
+-  }).catch((e) => console.warn('[heroes] tiles unavailable', e?.message || e));
++  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE.replace(/^varying.*$/m, '')}`).replace('#include <color_fragment>', TILES); };
++  m.customProgramCacheKey = () => 'heroes-cathedral-tiles';
++  pbrMaps(ctx, m, set, {
++    repeat: [1 / size, 1 / size],
++    apply: () => { m.roughness = 1; m.normalScale.set(0.4, 0.4); m.color.setRGB(1 / mean[0], 1 / mean[1], 1 / mean[2]); },
++  });
+   return m;
+ }
+ 
+@@ -64,14 +63,14 @@ export function createCathedralStone(ctx, { textured = true, set = 'heroes-molas
+   };
+   m.customProgramCacheKey = () => `heroes-cathedral-${textured}`;
+   if (textured) {
+-    loadPbrSet(ctx, set, { repeat: [1 / size, 1 / size] }).then((r) => {
+-      if (!r || m.userData.disposed) return;
+-      Object.assign(m, r.maps);
+-      const k = r.source.meanAlbedo;
+-      m.color.setRGB(1 / k[0], 1 / k[1], 1 / k[2]); // vertex colour = real albedo
+-      m.roughness = 1; m.normalScale.set(1.1, 1.1);
+-      m.needsUpdate = true;
+-    }).catch((e) => console.warn(`[heroes] ${set} unavailable`, e?.message || e));
++    pbrMaps(ctx, m, set, {
++      repeat: [1 / size, 1 / size],
++      apply: (r) => {
++        const k = r.source.meanAlbedo;
++        m.color.setRGB(1 / k[0], 1 / k[1], 1 / k[2]); // vertex colour = real albedo
++        m.roughness = 1; m.normalScale.set(1.1, 1.1);
++      },
++    });
+   }
+   return m;
+ }
+diff --git a/src/world/heroes/index.js b/src/world/heroes/index.js
+index 1b321bd..6174e7d 100644
+--- a/src/world/heroes/index.js
++++ b/src/world/heroes/index.js
+@@ -17,7 +17,7 @@ import { createCathedralStone, createCathedralTiles, kitGeometry } from './cath-
+ import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
+ import { HEROES_FILE } from './colliders.js';
+ import { CULL_DIST } from './layout.js';
+-import { loadPbrSet } from '../../core/pbr.js';
++import { pbrMaps } from '../../core/pbr.js';
+ 
+ /** Material parts used by the builders. set: CC0 PBR set, size: metres per texture tile, mean: linear albedo. */
+ const MATS = {
+@@ -62,13 +62,13 @@ function createMaterials(ctx) {
+     m.name = `heroes:${name}`;
+     mats[name] = m;
+     if (d.set) {
+-      loadPbrSet(ctx, d.set, { repeat: [1 / d.size, 1 / d.size] }).then((r) => {
+-        if (!r || m.userData.disposed) return;
+-        Object.assign(m, r.maps);
+-        if (r.maps.roughnessMap) m.roughness = 1; // roughness lives in the ORM texture
+-        m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]); // vertex colour = real albedo
+-        m.needsUpdate = true;
+-      }).catch((e) => console.warn(`[heroes] PBR set ${d.set} unavailable`, e?.message || e));
++      pbrMaps(ctx, m, d.set, {
++        repeat: [1 / d.size, 1 / d.size],
++        apply: (r) => {
++          if (r.maps.roughnessMap) m.roughness = 1; // roughness lives in the ORM texture
++          m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]); // vertex colour = real albedo
++        },
++      });
+     }
+   }
+   return mats;
+diff --git a/src/world/horizon/index.js b/src/world/horizon/index.js
+index 7a9137d..e737b2b 100644
+--- a/src/world/horizon/index.js
++++ b/src/world/horizon/index.js
+@@ -13,6 +13,7 @@
+ // Textures are decoded off-thread (ImageBitmap); textures and programs are uploaded/compiled before the
+ // meshes are swapped in, so nothing delays `ready` or stalls a frame. `instance.ready` = everything in.
+ // Data: public/data/horizon/ (see pipeline/horizon/README.md). 2 draw calls, no colliders.
++import { uploadTexture } from '../../core/upload.js';
+ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+ 
+ const EARTH_K = (1 - 0.13) / (2 * 6371000); // curvature + refraction drop = d² · K (baked into far mesh)
+@@ -118,7 +119,9 @@ function solidTexture(THREE, rgb) {
+ /** Upload textures + compile programs off the critical frame (KHR_parallel_shader_compile when available). */
+ async function warm(ctx, obj) {
+   const { renderer, camera, scene } = ctx;
+-  obj.traverse?.((o) => { const m = o.material; if (m?.map) renderer.initTexture?.(m.map); });
++  const maps = [];
++  obj.traverse?.((o) => { if (o.material?.map) maps.push(o.material.map); });
++  for (const t of maps) await uploadTexture(renderer, t);
+   try { await renderer.compileAsync?.(obj, camera, scene); } catch { /* compiled on first render instead */ }
+ }
+ 
+@@ -265,7 +268,8 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
+     const ringTexReady = started.then(async () => {
+       const tex = await loadTexture(THREE, ctx, `horizon/${R.texture}`, 'high');
+       if (disposed) { tex.image?.close?.(); tex.dispose(); return; }
+-      ctx.renderer.initTexture?.(tex); // upload now, not inside a frame
++      await uploadTexture(ctx.renderer, tex); // 38 MB: in strips over a few frames
++      if (disposed) { tex.dispose(); return; }
+       ringTex = tex;
+       ringMat.map = tex;
+       if (shared.uFarMap.value === placeholder) shared.uFarMap.value = tex;
+diff --git a/src/world/roads/index.js b/src/world/roads/index.js
+index 385fef3..91c1af1 100644
+--- a/src/world/roads/index.js
++++ b/src/world/roads/index.js
+@@ -24,6 +24,7 @@
+ // before the detail. Ground-hugging geometry pulls its vertices toward the camera in view space
+ // (distance-proportional depth bias, per-vertex level) so roads never z-fight with the terrain LODs
+ // or with each other. Shadows: receive only.
++import { turn } from '../../core/upload.js';
+ import { buildRoads, decodeAreas } from './build.js';
+ import { loadPbrImages } from '../../core/pbr.js';
+ 
+@@ -422,7 +423,7 @@ async function loadArrays(THREE, ctx, yieldFn, marks = []) {
+     for (const t of [alb, nrm]) for (let k = 0; k < SETS.length; k += t === alb ? 1 : 3) {
+       for (let j = k; j < Math.min(SETS.length, k + (t === alb ? 1 : 3)); j++) t.addLayerUpdate(j);
+       t.needsUpdate = true;
+-      await frame();
++      await turn(t === alb ? ALB_SIZE * ALB_SIZE * 4 : NRM_SIZE * NRM_SIZE * 12, { first: true });
+       const t0 = performance.now();
+       ctx.renderer.initTexture(t);
+       mark(`up${t === alb ? 'A' : 'N'}${k}:${Math.round(performance.now() - t0)}`);
+diff --git a/src/world/water/reflection.js b/src/world/water/reflection.js
+index d1890e0..ba5caab 100644
+--- a/src/world/water/reflection.js
++++ b/src/world/water/reflection.js
+@@ -16,6 +16,7 @@
+ // `cameraPosition` uniform (camera.matrixWorld) is put on the lake surface under the camera; the view
+ // (matrixWorldInverse) stays the true mirror view. The water shader adds the camera → water haze itself.
+ // The sky background is drawn first with the true matrix (three centres its box on camera.matrixWorld).
++import { slice } from '../../core/slice.js';
+ import earcut from 'earcut';
+ 
+ export const INCLUDE = ['layer:sky', 'layer:horizon', 'layer:clouds', 'layer:boats', 'layer:trees', 'layer:hero-ouchy', 'water:quays'];
+@@ -171,6 +172,7 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
+   proxyMat.customProgramCacheKey = () => 'water-reflect-proxy-v1';
+   async function loadProxy() {
+     const buf = await ctx.assets.loadBinary('water/reflect.bin.gz');
++    await slice(); // one late layer builds at a time
+     const geom = buildProxyGeometry(THREE, buf, lake);
+     proxy = new THREE.Mesh(geom, proxyMat);
+     proxy.name = 'water:reflect-proxy';
+diff --git a/test/warm.test.js b/test/warm.test.js
+index ea19d5c..257feb7 100644
+--- a/test/warm.test.js
++++ b/test/warm.test.js
+@@ -15,8 +15,7 @@ const files = fs.readdirSync(SRC, { recursive: true }).filter((f) => f.endsWith(
+ test('no material gains its first map after start-up (use pbrMaps)', () => {
+   // `Object.assign(material, set.maps)` or `m.normalMap = r.maps…` followed by needsUpdate links a second program while drawing
+   const late = /Object\.assign\(\s*\w+\s*,\s*(?:\w+\.maps|\{\s*map\b|maps\b)|\.(?:map|normalMap|roughnessMap|metalnessMap|aoMap)\s*=\s*\w+\.maps\./;
+-  const pending = ['world/heroes/index.js', 'world/heroes/cath-material.js']; // TODO: switch to pbrMaps, then drop from this list
+-  const bad = files.filter((f) => f !== 'core/pbr.js' && !pending.includes(f) && late.test(fs.readFileSync(SRC + f, 'utf8')));
++  const bad = files.filter((f) => f !== 'core/pbr.js' && late.test(fs.readFileSync(SRC + f, 'utf8')));
+   assert.deepEqual(bad, []);
+ });
+ 

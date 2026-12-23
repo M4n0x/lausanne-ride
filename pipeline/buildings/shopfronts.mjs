@@ -39,8 +39,31 @@ const byId = new Map();
 for (const r of rings) { if (!byId.has(r.id)) byId.set(r.id, []); byId.get(r.id).push(r); }
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
+// a shop window needs a street: distance from a point to the nearest way (QA w13 ouchy-09: a shopfront in a grass bank)
+const WAY_CELL = 40, wayGrid = new Map();
+for (const w of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/roads/roads.json'), 'utf8')).ways) {
+  if (w.tunnel) continue;
+  for (let i = 0; i + 3 < w.pts.length; i += 2) {
+    const s = w.pts.slice(i, i + 4);
+    for (let cx = Math.floor((Math.min(s[0], s[2]) - 22) / WAY_CELL); cx <= Math.floor((Math.max(s[0], s[2]) + 22) / WAY_CELL); cx++)
+      for (let cz = Math.floor((Math.min(s[1], s[3]) - 22) / WAY_CELL); cz <= Math.floor((Math.max(s[1], s[3]) + 22) / WAY_CELL); cz++) {
+        const k = `${cx},${cz}`;
+        if (!wayGrid.has(k)) wayGrid.set(k, []);
+        wayGrid.get(k).push(s);
+      }
+  }
+}
+const wayDist = (x, z) => {
+  let best = Infinity;
+  for (const [ax, az, bx, bz] of wayGrid.get(`${Math.floor(x / WAY_CELL)},${Math.floor(z / WAY_CELL)}`) || []) {
+    const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1e-9)));
+    best = Math.min(best, Math.hypot(ax + ex * t - x, az + ez * t - z));
+  }
+  return best;
+};
+
 const recs = [];
-const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0, underSill: 0, upFloor: 0, onWall: 0, trimmed: 0, uncovered: 0 };
+const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0, underSill: 0, upFloor: 0, onWall: 0, trimmed: 0, uncovered: 0, offStreet: 0 };
 // distance from a point to the nearest footprint edge of a building
 const wallDist = (rs, x, z) => {
   let best = Infinity;
@@ -70,6 +93,13 @@ for (const f of src) {
   if (rs.length && Math.max(wallDist(rs, x0, z0), wallDist(rs, mx, mz), wallDist(rs, x1, z1)) > 0.8) { stats.offWall++; continue; }
   const inside = rs.some((r) => pointInRing(mx + nx * 0.6, mz + nz * 0.6, r.ring));
   if (inside) { [x0, z0, x1, z1] = [x1, z1, x0, z0]; stats.flipped++; }
+  // off the street: farther than 9 m from any way (squares and wide pavements are), and the ground in front climbs
+  // more than 0.8 m over the sill, or there is no way within 20 m at all
+  if (Math.min(wayDist(x0, z0), wayDist(mx, mz), wayDist(x1, z1)) > 9) {
+    const s = inside ? -1 : 1, g0 = hf.getHeight(mx + nx * s, mz + nz * s);
+    const bank = Math.max(...[3, 5, 7].map((d) => hf.getHeight(mx + nx * s * d, mz + nz * s * d))) - g0;
+    if (bank > 0.8 || Math.min(wayDist(x0, z0), wayDist(mx, mz), wayDist(x1, z1)) > 20) { stats.offStreet++; console.log('off street', f.building, f.name, bank.toFixed(1)); continue; }
+  }
   cand.push({ f, x0, z0, x1, z1, mx, mz });
 }
 // pass 2: only along the part of the segment the rendered wall really backs (floorlines cov): no glass past a wall

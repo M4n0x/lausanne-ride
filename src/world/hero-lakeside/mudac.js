@@ -1,0 +1,109 @@
+// mudac / Photo Élysée (Plateforme 10, Aires Mateus 2022): a white concrete cube split all the way round by one
+// zigzag slit of glass. Node-safe. Owner: hero-lakeside.
+// swissBUILDINGS3D id 2778 still has the building pit; the plan here is the roof edge in SWISSIMAGE (43 × 44 m, its
+// south-west and north-west corners are the survey's). Heights come from a camera fitted to a Commons photo of the
+// south-east corner ("PHOTO ELYSÉE MUDAC Juin 2022", residual ~1.5 px, scale from the 43 m sides): the cube stands
+// 15.7 m above the forecourt; the slit's edges are read off with the same camera. The north and west faces stand
+// against the retaining walls and are not on any photo: their slit just closes the ring.
+import { hex, mix, rnd, localFrame } from './kit.js';
+
+const C = {
+  wall: hex('#bdb9af'), wallLow: hex('#b6b2a8'), soffit: hex('#8f8c85'), glass: hex('#7e898c'), glassLow: hex('#3c423f'), frame: hex('#2a2d2f'),
+  letter: hex('#c6c2b8'), letterSide: hex('#85827b'), roof: hex('#b4b2ac'), pv: hex('#1e252e'), slot: hex('#1d1e1f'),
+};
+export const MUDAC = {
+  A: 43, B: 44.1, h: 15.6, foot: 3.5, recess: 1.2, deep: 3.4,
+  // per face, u from its first corner: slit's upper edge, its lower edge (0 = the forecourt), metres above it
+  faces: {
+    east: { up: [[0, 5.2], [14.5, 2.85], [44.1, 6.1]], low: [[0, 4.0], [13.9, 0.05], [25.0, 0.05], [44.1, 4.8]] },
+    south: { up: [[0, 5.2], [21, 3.0], [43, 8.95]], low: [[0, 4.0], [18.2, 0.05], [28.6, 0.05], [43, 7.3]] },
+    north: { up: [[0, 6.1], [22, 3.6], [43, 7]], low: [[0, 4.8], [22, 2.2], [43, 5.6]] },
+    west: { up: [[0, 8.95], [22, 3.6], [44.1, 7]], low: [[0, 7.3], [22, 2.2], [44.1, 5.6]] },
+  },
+};
+const at = (pl, u) => { for (let i = 0; i + 1 < pl.length; i++) if (u <= pl[i + 1][0] + 1e-9) { const [a, ya] = pl[i], [b, yb] = pl[i + 1]; return ya + ((yb - ya) * (u - a)) / (b - a); } return pl[pl.length - 1][1]; };
+
+// raised letters as strokes on a 1 × 1.4 grid
+const GLYPH = {
+  m: [[0, 0, 0, 0.9], [0, 0.9, 0.45, 0.9], [0.45, 0.9, 0.45, 0], [0.45, 0.9, 0.9, 0.9], [0.9, 0.9, 0.9, 0]], u: [[0, 0.9, 0, 0], [0, 0, 0.6, 0], [0.6, 0, 0.6, 0.9]],
+  d: [[0.6, 1.4, 0.6, 0], [0.6, 0, 0, 0], [0, 0, 0, 0.9], [0, 0.9, 0.6, 0.9]], a: [[0, 0.9, 0.6, 0.9], [0.6, 0.9, 0.6, 0], [0.6, 0, 0, 0], [0, 0, 0, 0.5], [0, 0.5, 0.6, 0.5]], c: [[0.6, 0.9, 0, 0.9], [0, 0.9, 0, 0], [0, 0, 0.6, 0]],
+  P: [[0, 0, 0, 1.4], [0, 1.4, 0.7, 1.4], [0.7, 1.4, 0.7, 0.7], [0.7, 0.7, 0, 0.7]], H: [[0, 0, 0, 1.4], [0.7, 0, 0.7, 1.4], [0, 0.7, 0.7, 0.7]], O: [[0, 0, 0, 1.4], [0, 1.4, 0.8, 1.4], [0.8, 1.4, 0.8, 0], [0.8, 0, 0, 0]],
+  T: [[0.35, 0, 0.35, 1.4], [0, 1.4, 0.7, 1.4]], E: [[0, 0, 0, 1.4], [0, 1.4, 0.65, 1.4], [0, 0.7, 0.55, 0.7], [0, 0, 0.65, 0]], L: [[0, 1.4, 0, 0], [0, 0, 0.6, 0]], Y: [[0, 1.4, 0.35, 0.75], [0.7, 1.4, 0.35, 0.75], [0.35, 0.75, 0.35, 0]],
+  S: [[0.65, 1.4, 0, 1.4], [0, 1.4, 0, 0.7], [0, 0.7, 0.65, 0.7], [0.65, 0.7, 0.65, 0], [0.65, 0, 0, 0]],
+};
+
+export function buildMudac(kit, site, lod) {
+  const near = lod === 'near', M = MUDAC, g = site.g, top = g + M.h;
+  const LF = localFrame(site.frame.ox, site.frame.oz, site.frame.deg);
+  const fac = (a0, b0, a1, b1, na, nb) => kit.frame(LF.W(a0, b0), LF.W(a1, b1), LF.D(na, nb), g);
+  const F = { east: fac(M.A, M.B, M.A, 0, 1, 0), south: fac(M.A, M.B, 0, M.B, 0, 1), north: fac(M.A, 0, 0, 0, 0, -1), west: fac(0, M.B, 0, 0, -1, 0) };
+  kit.uvConst = [0.37, 0.61]; // cast concrete: one smooth patch of the stone set
+  for (const [name, f] of Object.entries(F)) {
+    const { up, low } = M.faces[name], L = f.len, um = up[1][0];
+    const cuts = new Set([0, L, um, ...low.map((p) => Math.min(L, p[0]))]);
+    if (near) for (let u = 2.7; u < L - 1; u += 2.7) cuts.add(u);
+    const us = [...cuts].sort((a, b) => a - b);
+    const mat = 'marble', N = f.n;
+    const strip = (u0, u1, y0a, y0b, y1a, y1b, col) => kit.quad(mat, f.P(u0, y0a), f.P(u1, y0b), f.P(u1, y1b), f.P(u0, y1a), col, N);
+    // recessed glass line: 1.2 m behind the corners, 3.4 m at the slit's low point (the doors)
+    const inner = [[M.recess, M.recess], [um, M.deep], [L - M.recess, M.recess]];
+    const back = (u) => { // point of the glass line that belongs to face position u
+      const t = u <= um ? u / um : (L - u) / (L - um), e = u <= um ? inner[0] : inner[2];
+      return [e[0] + (um - e[0]) * t, e[1] + (M.deep - e[1]) * t];
+    };
+    for (let i = 0; i + 1 < us.length; i++) {
+      const u0 = us[i], u1 = us[i + 1], U0 = at(up, u0), U1 = at(up, u1), L0 = at(low, u0), L1 = at(low, u1);
+      // the formwork panels differ a little in tone
+      const tone = (k, c) => (near ? mix(c, C.soffit, rnd(Math.round(u0 * 7), k, name.length) * 0.16) : c);
+      if (near) { const ym = 10.4; strip(u0, u1, U0, U1, ym, ym, tone(1, C.wall)); strip(u0, u1, ym, ym, M.h, M.h, tone(2, C.wall)); } else strip(u0, u1, U0, U1, M.h, M.h, C.wall);
+      strip(u0, u1, -M.foot, -M.foot, L0, L1, tone(3, C.wallLow));
+      const [b0, d0] = back(u0), [b1, d1] = back(u1);
+      kit.quad(mat, f.P(u0, U0), f.P(u1, U1), f.P(b1, U1, -d1), f.P(b0, U0, -d0), C.soffit, [0, -1, 0]);
+      kit.quad(mat, f.P(u0, L0), f.P(u1, L1), f.P(b1, L1, -d1), f.P(b0, L0, -d0), C.wallLow, [0, 1, 0]);
+      const tint = (y) => mix(C.glassLow, C.glass, Math.min(1, y / 5));
+      kit.tri('glass', f.P(b0, L0, -d0), f.P(b1, L1, -d1), f.P(b1, U1, -d1), [tint(L0), tint(L1), tint(U1)], N);
+      kit.tri('glass', f.P(b0, L0, -d0), f.P(b1, U1, -d1), f.P(b0, U0, -d0), [tint(L0), tint(U1), tint(U0)], N);
+    }
+    if (near) for (let u = 0; u <= L + 0.01; u += L / Math.round(L / 1.45)) { // mullions
+      const [b, d] = back(u);
+      f.box('metal', b - 0.035, b + 0.035, at(low, u), at(up, u), -d - 0.02, -d + 0.1, C.frame, false, false);
+    }
+  }
+  // sign on the south face by the corner: raised letters in the wall's own concrete
+  if (near) {
+    const f = F.south, d = 0.16;
+    const word = (s, uEnd, y, k) => {
+      const adv = (c) => (c === 'm' ? 1.2 : 0.95) * k;
+      let u = uEnd + [...s].reduce((t, c) => t + adv(c), 0); // u runs from the corner to the left: text starts at the far end
+      for (const c of s) {
+        for (const [x0, y0, x1, y1] of GLYPH[c]) {
+          const p = [u - x0 * k, y + y0 * k], q = [u - x1 * k, y + y1 * k], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          const w = 0.075 * k, tx = ((q[0] - p[0]) / l) * w, ty = ((q[1] - p[1]) / l) * w;
+          const r = [[p[0] - tx - ty, p[1] - ty + tx], [q[0] + tx - ty, q[1] + ty + tx], [q[0] + tx + ty, q[1] + ty - tx], [p[0] - tx + ty, p[1] - ty - tx]];
+          kit.quad('marble', ...r.map(([a, b]) => f.P(a, b, d)), C.letter, f.n);
+          for (let i = 0; i < 4; i++) { const a = r[i], b = r[(i + 1) % 4], cu = (p[0] + q[0]) / 2, cy = (p[1] + q[1]) / 2, mu = (a[0] + b[0]) / 2 - cu, my = (a[1] + b[1]) / 2 - cy; kit.quad('marble', f.P(...a, 0), f.P(...b, 0), f.P(...b, d), f.P(...a, d), C.letterSide, [f.t[0] * mu, my, f.t[2] * mu]); }
+        }
+        u -= adv(c);
+      }
+    };
+    word('PHOTO', 3.0, 12.1, 0.95); word('ELYSEE', 3.0, 10.4, 0.95); word('mudac', 9.6, 10.4, 0.95);
+    f.rect('marble', 0.7, 1.9, 13.3, 13.65, 0.02, C.slot);
+  }
+  // roof behind the parapet: rows of north lights with solar panels (SWISSIMAGE)
+  const W = (a, b, y) => { const p = LF.W(a, b); return [p[0], y, p[1]]; };
+  kit.flat('marble', [[0, 0], [M.A, 0], [M.A, M.B], [0, M.B]].map(([a, b]) => LF.W(a, b)), top - 0.7, C.roof);
+  const up = [0, 1, 0], rows = 21, pitch = (M.B - 2.6) / rows;
+  for (let i = 0; i < rows; i++) {
+    const b0 = 1.3 + i * pitch, a0 = 1.6, a1 = M.A - 1.6;
+    kit.quad('metal', W(a0, b0 + pitch * 0.42, top - 0.12), W(a1, b0 + pitch * 0.42, top - 0.12), W(a1, b0 + pitch * 0.98, top - 0.5), W(a0, b0 + pitch * 0.98, top - 0.5), C.pv, up);
+    if (near) kit.quad('marble', W(a0, b0, top - 0.6), W(a1, b0, top - 0.6), W(a1, b0 + pitch * 0.42, top - 0.12), W(a0, b0 + pitch * 0.42, top - 0.12), C.wall, up);
+  }
+  for (const [p, q] of [[[0.2, 0.2], [M.A - 0.2, 0.2]], [[M.A - 0.2, 0.2], [M.A - 0.2, M.B - 0.2]], [[M.A - 0.2, M.B - 0.2], [0.2, M.B - 0.2]], [[0.2, M.B - 0.2], [0.2, 0.2]]]) kit.beam('marble', LF.W(...p), LF.W(...q), 0.4, top - 0.7, top, C.wall, false);
+  kit.uvConst = null;
+}
+
+/** The cube is one solid block (the recess under the slit is not rideable). */
+export function mudacColliders(site) {
+  const LF = localFrame(site.frame.ox, site.frame.oz, site.frame.deg), M = MUDAC;
+  return [{ id: 'cube', ring: [[0, 0], [M.A, 0], [M.A, M.B], [0, M.B]].flatMap(([a, b]) => LF.W(a, b)), yMin: site.g - M.foot, yMax: site.g + M.h }];
+}

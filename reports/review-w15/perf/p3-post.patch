@@ -1,0 +1,71 @@
+diff --git a/src/render/post.js b/src/render/post.js
+index f2f5590..bb3c4bc 100644
+--- a/src/render/post.js
++++ b/src/render/post.js
+@@ -24,7 +24,7 @@ import {
+   NeutralToneMapping, CustomToneMapping,
+ } from 'three';
+ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+-import { POST_PRESETS, POST_LOOK, halfSize, bloomChain } from './settings.js';
++import { POST_PRESETS, POST_LOOK, DENSE_RATIO, settingsFor, halfSize, bloomChain } from './settings.js';
+ import { FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG } from './shaders.js';
+ 
+ const TONE_DEFINES = new Map([
+@@ -64,7 +64,8 @@ export function createPost(renderer, opts = {}) {
+     sun: opts.sun || (() => null),
+     render, setPreset, withSceneTarget, dispose,
+   };
+-  post.settings = { ...POST_PRESETS[post.preset] };
++  post.settings = settingsFor(post.preset, renderer.getPixelRatio());
++  let dense = renderer.getPixelRatio() >= DENSE_RATIO;
+   if (!floatOK && opts.enabled !== false) console.warn('[post] no float colour buffers: post-processing off');
+ 
+   // ---------------------------------------------------------------- targets
+@@ -90,6 +91,11 @@ export function createPost(renderer, opts = {}) {
+   }
+ 
+   function resize(w, h) {
++    if ((renderer.getPixelRatio() >= DENSE_RATIO) !== dense) { // dynamic resolution crossed the density limit
++      dense = !dense;
++      post.settings = settingsFor(post.preset, renderer.getPixelRatio());
++      applyAODefines();
++    }
+     W = w; H = h;
+     buildSceneTarget();
+     const [hw, hh] = halfSize(w, h);
+@@ -134,7 +140,7 @@ export function createPost(renderer, opts = {}) {
+     if (!POST_PRESETS[name]) return;
+     const prev = post.settings;
+     post.preset = name;
+-    post.settings = { ...POST_PRESETS[name] };
++    post.settings = settingsFor(name, renderer.getPixelRatio());
+     applyAODefines();
+     if (W && (prev.samples !== post.settings.samples || prev.bloomLevels !== post.settings.bloomLevels)) resize(W, H);
+   }
+diff --git a/src/render/settings.js b/src/render/settings.js
+index 81009ec..5fc1b0c 100644
+--- a/src/render/settings.js
++++ b/src/render/settings.js
+@@ -23,12 +23,22 @@ export const POST_PRESETS = {
+     samples: 4,
+     ao: true,
+     aoSlices: 3, aoSteps: 6,
++    dense: { samples: 2, aoSlices: 2, aoSteps: 4 }, // from DENSE_RATIO device pixels per CSS pixel
+     bloom: true, bloomLevels: 6,
+     grain: 0.014,
+     glare: true,
+   },
+ };
+ 
++/** Retina: pixels are half the size, so 2x MSAA and fewer AO taps (the 4x4 blur stays) look the same. */
++export const DENSE_RATIO = 1.4;
++
++/** Settings of a preset at a given pixel ratio (`dense` overrides on high-density screens). */
++export function settingsFor(name, pixelRatio = 1) {
++  const { dense, ...base } = POST_PRESETS[name];
++  return dense && pixelRatio >= DENSE_RATIO ? { ...base, ...dense } : base;
++}
++
+ /** Look parameters shared by all presets (tweak here). */
+ export const POST_LOOK = {
+   // ambient occlusion (GTAO, half resolution)

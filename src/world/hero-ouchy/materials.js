@@ -21,12 +21,14 @@ const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), pa
 export function patternPixels() {
   const data = new Uint8Array(PAT_W * PAT_H * PATTERNS.length * 4);
   const rnd = hash;
-  const reds = ['#9c3824', '#8f3220', '#a84027', '#83301f', '#ad4a2c', '#963f27', '#782b1c'].map(hex);
-  const darks = ['#2b211c', '#33261f', '#251c18'].map(hex);
+  // muted, weathered brick reds (not the bright glaze of a new tile), slate-black lozenges
+  const reds = ['#80463a', '#774034', '#894d3e', '#6d3a31', '#8d5443', '#7b4637', '#653630'].map(hex);
+  const darks = ['#2d2a2a', '#353031', '#262425'].map(hex);
   const browns = ['#4d3427', '#573b2c', '#432d22', '#5e4230'].map(hex);
-  const yellows = ['#cfa53c', '#c49a32', '#d8b24a'].map(hex);
-  const greens = ['#4b6d3e', '#557a45'].map(hex);
-  const plainR = ['#9a4c34', '#8f442f', '#a6563a', '#86402c'].map(hex);
+  const yellows = ['#b3955a', '#a88a50', '#bb9f66'].map(hex);
+  const greens = ['#4d5a42', '#566349'].map(hex);
+  // old clay tiles of the plain houses: orange-brown, every tile fired differently
+  const plainR = ['#94614a', '#875642', '#9d6a50', '#7d5140', '#a27256', '#8c5d4a'].map(hex);
   const pick = (arr, i, j, k) => arr[Math.floor(rnd(i, j, k) * arr.length)];
   const zig = (i, period, amp) => { const m = ((i % period) + period) % period; return (Math.abs(m - period / 2) / (period / 2)) * amp; };
   const fns = {
@@ -38,26 +40,24 @@ export function patternPixels() {
       if (j < 2) return pick(darks, i, j, 2);
       return pick(reds, i, j, 3);
     },
-    // keep: red with double zigzags and a chain of lozenges (av-ouchy-1)
+    // keep: plain red below; above a dark double band, big nested lozenges, a second band and small lozenges
+    // (av-ouchy-1, chateau-ouchy-1)
     keep: (i, j) => {
-      const z1 = j - 10 - zig(i, 12, 9);
-      if ((z1 >= 0 && z1 < 3) || (z1 >= 5 && z1 < 8)) return pick(darks, i, j, 1);
-      const lj = j - 34;
-      if (lj >= 0 && lj < 18) {
-        const ci = ((i % 10) + 10) % 10, d = Math.abs(ci - 5) * 1.6 + Math.abs(lj - 9);
-        if (d >= 7.5 && d < 9.5) return pick(darks, i, j, 2);
-        if (d < 2) return pick(darks, i, j, 3);
-      }
-      const z2 = j - 60 - zig(i + 6, 12, 9);
-      if ((z2 >= 0 && z2 < 3) || (z2 >= 5 && z2 < 8)) return pick(darks, i, j, 4);
+      const loz = (j0, per, half) => { // nested lozenge outlines, `per` tiles wide, 2·half rows high
+        const ci = ((i % per) + per) % per, d = Math.abs(ci - per / 2) / (per / 2) + Math.abs(j - j0 - half) / half;
+        return d;
+      };
+      if (j < 2 || j === 44 || j === 45 || j === 47 || j === 78 || j === 79) return pick(darks, i, j, 1);
+      if (j >= 49 && j < 77) { const d = loz(49, 16, 14); if ((d > 0.76 && d < 1.06) || (d > 0.3 && d < 0.52)) return pick(darks, i, j, 2); }
+      if (j >= 81 && j < 97) { const d = loz(81, 8, 8); if (d > 0.55 && d < 1.05) return pick(darks, i, j, 3); }
       return pick(reds, i, j, 5);
     },
     // Navigation mansard: brown glazed tiles, yellow + green zigzag band above the dormers (navigation-1)
     nav: (i, j) => {
-      const z = j - 24 - zig(i, 10, 7);
-      if (z >= 0 && z < 2) return pick(yellows, i, j, 1);
-      if (z >= 2 && z < 3) return pick(greens, i, j, 2);
-      if (z >= 4 && z < 6) return pick(yellows, i, j, 3);
+      const z = j - 24 - zig(i, 8, 7);
+      if (z >= 0 && z < 1.6) return pick(yellows, i, j, 1);
+      if (z >= 2.6 && z < 3.6) return pick(greens, i, j, 2);
+      if (z >= 4.6 && z < 6) return pick(yellows, i, j, 3);
       return pick(browns, i, j, 4);
     },
     navtower: (i, j) => {
@@ -66,7 +66,7 @@ export function patternPixels() {
       return pick(browns, i, j, 2);
     },
     plain: (i, j) => pick(reds, i, j, 7),
-    plainOld: (i, j) => pick(plainR, i, j, 8),
+    terracotta: (i, j) => pick(plainR, i, j, 8),
     brown: (i, j) => pick(browns, i, j, 9),
   };
   PATTERNS.forEach((name, p) => {
@@ -165,6 +165,7 @@ vec3 hoTiles(vec2 uv, float tw, float th, float pat, bool patterned, vec3 base, 
     c = textureGrad(tPat, puv, dFdx(cg), dFdy(cg)).rgb;
   }
   float jit = 0.88 + 0.24 * hoHash(vec2(col, row) + pat * 17.0);
+  c *= 0.74 + 0.46 * hoFbm(uv * vec2(0.9, 0.35)); // rain streaks, lichen, relaid patches: visible from afar too
   c *= mix(1.0, jit, detail * 0.9 + 0.1);
   hoRough = mix(glaze, glaze + 0.25, hoHash(vec2(col, row) + 3.3)) ;
   hoG = vec2((f.x - 0.5) * 0.35, 0.18 + (1.0 - side) * 0.0) * detail;
@@ -270,7 +271,7 @@ export function createMaterials(ctx) {
         hoRough = 0.5; hoG = vec2(0.0); hoMetal = 0.0;
         vec2 uv = vMUv;
         if (kind == 0) {
-          diffuseColor.rgb = hoTiles(uv, 0.19, 0.125, vK.y, true, diffuseColor.rgb, (vK.y > 1.5 && vK.y < 3.5) || vK.y > 4.5 ? 0.5 : 0.36);
+          diffuseColor.rgb = hoTiles(uv, 0.19, 0.125, vK.y, true, diffuseColor.rgb, (vK.y > 1.5 && vK.y < 3.5) || vK.y > 4.5 ? 0.6 : 0.46);
         } else if (kind == 1) {
           vec3 base = diffuseColor.rgb * (0.85 + 0.3 * hoHash(floor(uv / vec2(0.16, 0.1))));
           diffuseColor.rgb = hoTiles(uv, 0.16, 0.1, 0.0, false, base, 0.55);

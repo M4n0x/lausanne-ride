@@ -7,10 +7,10 @@
 //   - a ragged, broken top (the ruin), a 0.7 m wall with the hollow interior open to the sky.
 import { hex, mix, rnd } from './kit.js';
 
-const RUBBLE = hex('#8d887a');
-const ASHLAR = hex('#a59f8f');
-const ASHLAR_PALE = hex('#bdb7a6');
-const RENDER = hex('#a8a090');
+const RUBBLE = hex('#857c69');
+const ASHLAR = hex('#958c79');
+const ASHLAR_PALE = hex('#a89f8c');
+const RENDER = hex('#978d7a');
 const VOID = hex('#141414');
 const INNER = hex('#6f6a5e');
 const EARTH = hex('#3c3a2c');

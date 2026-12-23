@@ -769,13 +769,14 @@ gz = gzip.compress(raw, 9, mtime=0)
 src = {
     'layer': 'people',
     'assets': [
-        {'what': 'people meshes, rig, clips, clothing', 'source': 'own work: parametric bodies and hand-authored clips (src/world/people/)', 'licence': 'project licence (our own work)'},
+        {'what': 'people: bodies, clothes, textures, animation (avatars.bin.gz)', 'source': 'Microsoft Rocketbox Avatar Library, © Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox (19 avatars and 18 clips, converted by pipeline/people/avatars/)', 'licence': 'MIT (LICENSE-rocketbox.txt)'},
+        {'what': 'backpacks, shopping bags, phones', 'source': 'own work (src/world/people/accessories.js)', 'licence': 'project licence (our own work)'},
         {'what': 'walk network, squares, crossings, steps', 'source': 'OpenStreetMap contributors via public/data/roads/roads.json', 'licence': 'ODbL'},
         {'what': 'benches, café tables', 'source': 'public/data/props/props.json (OSM + own placement)', 'licence': 'ODbL / own work'},
         {'what': 'bus stops', 'source': 'public/data/roads/busstops.json (OSM)', 'licence': 'ODbL'},
         {'what': 'stop sides, prop clearance', 'source': 'public/data/roads/roads.json platforms, public/data/props/props.json, public/data/docks/docks.json (OSM)', 'licence': 'ODbL'},
     ],
-    'notes': 'No third-party meshes, textures or motion capture are used.',
+    'notes': 'People: Microsoft Rocketbox avatars, © Microsoft Corporation, MIT License.',
 }
 (OUT / 'source.json').write_text(json.dumps(src, indent=1, ensure_ascii=False) + '\n')
 kinds = {}

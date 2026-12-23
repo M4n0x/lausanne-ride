@@ -6,7 +6,7 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { buildChapel } from '../src/world/hero-stfrancois/chapel.js';
 import { registerColliders, DATA_FILE, HIDDEN_IDS } from '../src/world/hero-stfrancois/colliders.js';
-import { buildStFrancois } from '../src/world/hero-stfrancois/build.js';
+import { buildStFrancois, wallGaps } from '../src/world/hero-stfrancois/build.js';
 import { cutWall } from '../src/world/hero-stfrancois/wall.js';
 
 const data = await assets.loadJSON(DATA_FILE);
@@ -137,4 +137,17 @@ test('roof skirts: the floating top slab of the mansard block 992 above Grand-Po
   assert.equal(stats.skirt992, sk.quads.length * 4);
   for (const p of Object.values(B.parts)) for (const v of p.pos.array) assert.ok(Number.isFinite(v));
   assert.ok(!data.buildings.some((b) => b.ids.includes(992)) && !HIDDEN_IDS.includes(992), 'the generic building 992 stays');
+});
+
+test('no slit between walls: every gap up to 60 cm is closed over the height both walls share', () => {
+  const gaps = wallGaps(byKey.church.facets);
+  assert.ok(gaps.length > 40 && gaps.length < 600, `church gaps ${gaps.length}`);
+  for (const { a, b, y0, y1 } of gaps) assert.ok(y1 - y0 > 1 && Math.hypot(a[0] - b[0], a[1] - b[1]) <= 0.6);
+  // two walls meeting at a corner 10 cm apart, one of them lower
+  const f = (n, d, s, y) => ({ n, d, s, y, tris: [s[0], y[0], s[1], y[0], s[1], y[1], s[0], y[0], s[1], y[1], s[0], y[1]].map((v) => v * 100) });
+  const [g] = wallGaps([f([0, 1], 0, [0, 5], [0, 10]), f([1, 0], 5.1, [0, 4], [0, 6])]);
+  assert.ok(g && g.y0 === 0 && g.y1 === 6, JSON.stringify(g));
+  // a wall that ends 15 cm in front of another wall's face
+  const h = wallGaps([f([0, 1], 0, [0, 9], [0, 10]), f([1, 0], 5, [-4, -0.15], [0, 8])]);
+  assert.ok(h.some((q) => q.y1 === 8 && Math.abs(Math.hypot(q.a[0] - q.b[0], q.a[1] - q.b[1]) - 0.15) < 1e-6), JSON.stringify(h));
 });

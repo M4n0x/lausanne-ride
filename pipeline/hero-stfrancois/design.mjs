@@ -76,7 +76,14 @@ const poste = {
     const north = { hd: 13, at: [-52.6, -570.4], r: 2, min: 40 };
     if (is(f, north) && f.y[1] > 510) { const [a, b] = range(facets, { ...north, min: 60 }); return { kind: 'poste', a, b, pav: 11.75, bays: 13 }; }
     const west = { hd: 283, at: [-93, -555], r: 2, min: 40 };
-    if (is(f, west) && f.y[1] > 510) { const [a, b] = range(facets, west); return { kind: 'poste', a, b, pav: 11.0, bays: 6 }; }
+    // The north-west pavilion is a facet of its own (3.5 m in front): it shares the west front's bay grid, and the
+    // part of the main wall behind it is hidden. The strip above the eave between the pavilions is a plain attic.
+    const pavNW = { hd: 283, at: [-89.5, -572.6], r: 2, min: 10 };
+    if (f.y[1] > 510 && (is(f, west) || is(f, pavNW))) {
+      const [a, b] = range(facets, west), style = { kind: 'poste', a, b, pav: 11.0, bays: 6 };
+      return is(f, west) && f.d < 213.5 ? { ...style, hidden: [-544.1, -531.5] } : style;
+    }
+    if (is(f, { hd: 283, at: [-95, -546.6], r: 2, min: 10 }) && f.y[0] > 514) return { kind: 'attic' };
     const east = { hd: 103, tol: 6 };
     if (is(f, east) && f.mid[0] > -25 && f.y[1] > 510) { const [a, b] = range(facets.filter((g) => g.mid[0] > -25 && g.y[1] > 510), east); return { kind: 'poste', a, b, pav: 11.0, bays: 6 }; }
     if (is(f, { hd: 193, at: [-61.3, -532.8], min: 50 })) return { kind: 'plain', floor: 3.8, y0: 495.2, bay: 3.6, w: 1.4 };

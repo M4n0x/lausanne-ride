@@ -1,0 +1,11 @@
+{
+ "name": "trees-bark",
+ "source": "packed by pipeline/trees/barks.py from Poly Haven japanese_sycamore, bark_brown_02, bark_willow_02, pine_bark, tree_bark_03 (all CC0); birch bark is ours",
+ "url": "https://polyhaven.com",
+ "license": "CC0-1.0",
+ "author": "Poly Haven, \u00c7a monte",
+ "maps": [
+  "albedo",
+  "normal"
+ ]
+}

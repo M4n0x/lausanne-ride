@@ -118,7 +118,9 @@ function merged(name, chunks, material, maxDist, maxVerts) {
       }
       geo.setDrawRange(0, n);
       mesh.visible = n > 0;
-      for (const a of Object.values(geo.attributes)) a.needsUpdate = true;
+      for (const a of Object.values(geo.attributes)) { // upload what is drawn, not the whole capacity
+        a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = n > 0;
+      }
     },
   };
 }
@@ -165,16 +167,19 @@ export default {
 
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sphere = new THREE.Sphere();
     const lastPos = new THREE.Vector3(Infinity, 0, 0), lastQuat = new THREE.Quaternion();
-    let lastProj = 0, textures = null;
+    let lastFov = 0, lastAspect = 0, textures = null;
 
     function refresh(camera) {
-      const proj = camera.fov * 10 + camera.aspect;
+      // the chase camera eases its field of view with the speed: only a real change (> 1.5°, inside the 40 m margin
+      // of the chunk test) rebuilds, or every riding frame re-uploads all walls and fences (8 MB)
+      const proj = Math.abs(camera.fov - lastFov) < 1.5 && camera.aspect === lastAspect;
       const moved = camera.position.distanceToSquared(lastPos) > 9;
-      if (!moved && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995 && proj === lastProj) return;
+      if (!moved && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995 && proj) return;
       const cp = camera.position;
       if (moved) { batch.update(cp); small.update(cp); }
       lastQuat.copy(camera.quaternion);
-      lastProj = proj;
+      lastFov = camera.fov;
+      lastAspect = camera.aspect;
       if (moved) lastPos.copy(cp);
       camera.updateMatrixWorld();
       pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

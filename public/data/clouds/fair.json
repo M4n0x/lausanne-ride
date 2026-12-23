@@ -1,0 +1,15 @@
+{
+ "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+ "source": "Poly Haven",
+ "license": "CC0-1.0",
+ "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+ "author": "Greg Zaal, Jarod Guest",
+ "made": "pipeline/clouds/build_sky.py: cloud cover and brightness only, the sky itself is removed",
+ "file": "fair.webp",
+ "width": 4096,
+ "rows": 896,
+ "e0": -1.0,
+ "pow": 1.5,
+ "bmax": 2.0,
+ "sunElevation": 47.88
+}

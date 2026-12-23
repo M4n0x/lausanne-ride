@@ -1,73 +1,79 @@
 // Tree models, unit size: height 1 (y 0..1), crown radius 0.5. One indexed geometry per species and LOD with
-// position, normal, uv (atlas), color (baked ambient occlusion) and leaf (1 = leaf card, 0 = wood).
+// position, normal, uv (leaf atlas; wood points at its opaque patch), color (r = baked ambient occlusion; wood: gb = bark
+// coordinates: turn 0..1 and distance along the tube) and leaf (1 = leaf card, wood = −(bark layer + tube radius)).
 import * as THREE from 'three';
 import { CROWN_BASE, LIFT, SPECIES_COUNT } from './format.js';
 
-const BARK = { plane: 9, furrow: 10, birch: 11, conifer: 12 };
+export const BARK = { plane: 0, furrow: 1, flaky: 2, birch: 3, pine: 4, cedar: 5 }; // layers of materials/trees-bark
+export const ATLAS = [4, 3]; // columns, rows of materials/trees-foliage; the last tile is an opaque patch
 const bell = (t, c, k) => Math.sqrt(Math.max(0, 1 - ((t - c) * k) ** 2));
 // radius(t) = crown profile 0..1 up the crown; clumps = leaf masses, card = leaf-cluster half size
+// cards = leaf cards per tree (broadleaves), wide = usual crown width / height (keeps leaves from stretching)
 const SPECIES = [
-  // quay plane: pale trunk, low-domed umbrella with a flat underside
-  { bark: 'plane', trunk: 0.016, limbs: 8, clumps: 34, card: 0.085, radius: (t) => bell(t, 0.3, 1.35) },
-  { bark: 'furrow', trunk: 0.019, limbs: 7, clumps: 38, card: 0.08, radius: (t) => bell(t, 0.4, 1.62) },
-  { bark: 'furrow', trunk: 0.022, limbs: 7, clumps: 42, card: 0.09, radius: (t) => bell(t, 0.46, 1.75) },
-  { bark: 'furrow', trunk: 0.019, limbs: 7, clumps: 34, card: 0.085, radius: (t) => bell(t, 0.48, 1.8) },
-  { bark: 'birch', trunk: 0.017, limbs: 6, clumps: 24, card: 0.07, radius: (t) => 0.9 * bell(t, 0.4, 1.6) },
-  { bark: 'furrow', trunk: 0.024, limbs: 6, clumps: 30, card: 0.13, radius: (t) => bell(t, 0.42, 1.7) },
-  { bark: 'conifer', trunk: 0.024, limbs: 0, cards: 300, card: 0.14, radius: (t) => (1 - t) ** 0.85, tiers: 11 },
-  { bark: 'conifer', trunk: 0.022, limbs: 6, clumps: 20, card: 0.085, radius: (t) => bell(t, 0.35, 1.5) },
-  { bark: 'conifer', trunk: 0.026, limbs: 0, cards: 340, card: 0.13, radius: (t) => (1 - t) ** 0.5 * (0.75 + 0.25 * Math.sin(t * 19)), tiers: 7 },
+  // quay plane: camouflage bark, low-domed umbrella with a flat underside
+  { bark: 'plane', trunk: 0.025, limbs: 8, clumps: 34, cards: 470, card: 0.073, wide: 0.8, radius: (t) => bell(t, 0.3, 1.35) },
+  { bark: 'furrow', trunk: 0.024, limbs: 7, clumps: 38, cards: 520, card: 0.071, wide: 0.6, radius: (t) => bell(t, 0.4, 1.62) },
+  { bark: 'flaky', trunk: 0.027, limbs: 7, clumps: 42, cards: 440, card: 0.086, wide: 0.6, radius: (t) => bell(t, 0.46, 1.75) },
+  { bark: 'furrow', trunk: 0.023, limbs: 7, clumps: 34, cards: 480, card: 0.078, wide: 0.6, radius: (t) => bell(t, 0.48, 1.8) },
+  { bark: 'birch', trunk: 0.019, limbs: 6, clumps: 24, cards: 400, card: 0.07, wide: 0.7, radius: (t) => 0.9 * bell(t, 0.4, 1.6) },
+  { bark: 'furrow', trunk: 0.025, limbs: 6, clumps: 34, cards: 640, card: 0.085, wide: 0.6, radius: (t) => bell(t, 0.42, 1.7) },
+  { bark: 'flaky', trunk: 0.026, limbs: 14, cards: 300, card: 0.14, wide: 0.6, radius: (t) => (1 - t) ** 0.85, tiers: 11 },
+  { bark: 'pine', trunk: 0.026, limbs: 6, clumps: 20, cards: 400, card: 0.08, wide: 0.6, radius: (t) => bell(t, 0.35, 1.5) },
+  { bark: 'cedar', trunk: 0.034, limbs: 12, cards: 340, card: 0.13, wide: 0.6, radius: (t) => (1 - t) ** 0.5 * (0.75 + 0.25 * Math.sin(t * 19)), tiers: 7 },
   // recently planted: thin stem, small airy crown with sky through it
-  { bark: 'furrow', leaf: 3, trunk: 0.018, limbs: 5, clumps: 17, card: 0.062, radius: (t) => bell(t, 0.42, 1.65) },
+  { bark: 'flaky', leaf: 3, trunk: 0.02, limbs: 5, clumps: 17, cards: 190, card: 0.055, wide: 0.45, radius: (t) => bell(t, 0.42, 1.65) },
 ].map((s, i) => ({ ...s, base: CROWN_BASE[i], leaf: s.leaf ?? i }));
 export const VARIANTS = 2;
 
 const tileUV = (tile, u, v) => {
-  const g = tile >= BARK.plane ? 0.04 : 0.01;
-  return [(tile % 4 + g + u * (1 - 2 * g)) / 4, (3 - Math.floor(tile / 4) + g + v * (1 - 2 * g)) / 4];
+  const g = 0.01;
+  return [((tile % ATLAS[0]) + g + u * (1 - 2 * g)) / ATLAS[0], (ATLAS[1] - 1 - Math.floor(tile / ATLAS[0]) + g + v * (1 - 2 * g)) / ATLAS[1]];
 };
+const OPAQUE = tileUV(ATLAS[0] * ATLAS[1] - 1, 0.5, 0.5); // wood: solid in the shadow pass
 
 function builder() {
   const pos = [], nor = [], uv = [], col = [], leaf = [], index = [];
-  const vert = (p, n, t, ao, isLeaf) => {
-    pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(t[0], t[1]); col.push(ao, ao, ao); leaf.push(isLeaf);
+  const vert = (p, n, t, ao, kind, bark = [ao, ao]) => {
+    pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(t[0], t[1]); col.push(ao, bark[0], bark[1]); leaf.push(kind);
     return pos.length / 3 - 1;
   };
-  /** Tapered tube along points with radii; the bark tile repeats (mirrored) about every `tile` units.
-   *  Neighbouring segments share their ring, so joints have no slit, and the bark keeps one scale along the tube. */
-  function tube(points, radii, sides, bark, ao, tile = Infinity) {
+  const stitch = (a, b, sides) => { for (let i = 0; i < sides; i++) index.push(a[i], a[i + 1], b[i], a[i + 1], b[i + 1], b[i]); };
+  /** Tapered tube along points with radii. Neighbouring segments share their ring, so joints have no slit. */
+  function tube(points, radii, sides, bark, ao) {
     const dirs = points.slice(1).map((p, i) => p.clone().sub(points[i]).normalize());
-    const lengths = points.slice(1).map((p, i) => p.distanceTo(points[i]));
-    const period = Number.isFinite(tile) ? tile : lengths.reduce((a, l) => a + l, 0);
-    const ring = (k, f, d) => { // at fraction f of segment k, d = distance along the tube
-      const axis = dirs[k].clone();
-      if (f === 0 && k > 0) axis.add(dirs[k - 1]).normalize();
-      if (f === 1 && k + 1 < dirs.length) axis.add(dirs[k + 1]).normalize();
-      const side = new THREE.Vector3(1, 0, 0).addScaledVector(axis, -axis.x).normalize();
-      const other = axis.clone().cross(side);
-      const c = points[k].clone().lerp(points[k + 1], f), r = radii[k] + (radii[k + 1] - radii[k]) * f;
-      const m = (d / period) % 2, tv = m > 1 ? 2 - m : m;
-      const row = [];
+    const kind = -(bark + radii[0] * 0.7);
+    let along = 0, last = null;
+    points.forEach((c, k) => {
+      const axis = (dirs[k] || dirs[k - 1]).clone();
+      if (k > 0 && k < dirs.length) axis.add(dirs[k - 1]).normalize();
+      if (k > 0) along += c.distanceTo(points[k - 1]);
+      const side = Math.abs(axis.x) < 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+      side.addScaledVector(axis, -side.dot(axis)).normalize();
+      const other = axis.clone().cross(side), row = [];
       for (let i = 0; i <= sides; i++) {
         const th = (i / sides) * Math.PI * 2;
         const n = side.clone().multiplyScalar(Math.cos(th)).addScaledVector(other, Math.sin(th));
-        row.push(vert(c.clone().addScaledVector(n, r), n, tileUV(bark, 1 - Math.abs(2 * i / sides - 1), tv), ao, 0));
+        row.push(vert(c.clone().addScaledVector(n, radii[k]), n, OPAQUE, ao, kind, [i / sides, along]));
       }
-      return row;
-    };
-    let d = 0, last = ring(0, 0, 0);
-    for (let k = 0; k < dirs.length; k++) {
-      const end = d + lengths[k];
-      while (true) {
-        const turn = (Math.floor(d / period + 1e-6) + 1) * period; // where the mirrored tile turns around
-        const stop = Math.min(turn, end), f = stop >= end - 1e-9 ? 1 : (stop - (end - lengths[k])) / lengths[k];
-        const next = ring(k, f, stop);
-        for (let i = 0; i < sides; i++) index.push(last[i], last[i + 1], next[i], last[i + 1], next[i + 1], next[i]);
-        last = next;
-        d = stop;
-        if (f === 1) break;
+      if (last) stitch(last, row, sides);
+      last = row;
+    });
+  }
+  /** The stem: rings at heights ys around axis(y), radius(y, angle) with root flare and flutes, so its normals come from
+   *  the surface itself. */
+  function stem(ys, sides, axis, radius, bark, ao) {
+    const kind = -(bark + radius(0.12, 0));
+    const at = (y, th) => { const c = axis(y), r = radius(y, th); return new THREE.Vector3(c.x + Math.cos(th) * r, y, c.z - Math.sin(th) * r); };
+    let last = null;
+    for (const y of ys) {
+      const row = [];
+      for (let i = 0; i <= sides; i++) {
+        const th = (i / sides) * Math.PI * 2, e = 2e-3;
+        const n = at(y, th + 0.05).sub(at(y, th - 0.05)).cross(at(y + e, th).sub(at(y - e, th))).normalize();
+        row.push(vert(at(y, th), n, OPAQUE, ao(y), kind, [i / sides, y]));
       }
-      d = end;
+      if (last) stitch(last, row, sides);
+      last = row;
     }
   }
   function card(centre, right, up, normal, tile, ao) {
@@ -85,7 +91,7 @@ function builder() {
     g.setIndex(index);
     return g;
   }
-  return { tube, card, build };
+  return { tube, stem, card, build };
 }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -98,12 +104,23 @@ function model(type, lod, variant) {
   const crown = 1 - s.base, centre = V(0, s.base + crown * 0.45, 0);
   const conical = !!s.tiers;
   const top = conical ? 0.97 : s.base + crown * 0.55;
-  const bend = () => V((rnd() - 0.5) * 0.05, 0, (rnd() - 0.5) * 0.05);
 
-  // trunk: flared foot, slight bends; one bark tile is about a tenth of the tree (~1.2 m)
-  const mid = bend().setY(s.base * 0.9 + 0.04), end = bend().setY(top);
-  if (near) b.tube([V(0, -0.02, 0), V(0, 0.035, 0), mid, end], [s.trunk * 1.55, s.trunk, s.trunk * 0.6, s.trunk * 0.04], 10, bark, 0.9, 0.11);
-  else b.tube([V(0, -0.02, 0), mid, end], [s.trunk * 1.1, s.trunk * 0.8, s.trunk * 0.04], 5, bark, 0.8, 0.2);
+  // stem: root flare with a few buttresses, a slightly fluted section, a lean and a lazy S-bend; both levels share it
+  const lean = [(rnd() - 0.5) * 0.07, (rnd() - 0.5) * 0.07], sway = [(rnd() - 0.5) * 0.03, (rnd() - 0.5) * 0.03];
+  const lobes = conical ? 5 : 4 + variant, turn = rnd() * 6.283, uneven = rnd() * 6.283;
+  const axis = (y) => { const q = Math.max(0, y); return V(lean[0] * q ** 1.4 + sway[0] * Math.sin(q * 7), y, lean[1] * q ** 1.4 + sway[1] * Math.sin(q * 5.3)); };
+  const fork = conical ? top : s.base + crown * 0.12; // the stem holds its girth up to the first limbs
+  const radius = (y, th) => {
+    const q = Math.max(0, y);
+    const taper = conical ? (1 - Math.min(1, q / top)) ** 0.9 + 0.03
+      : q < fork ? 1 - 0.3 * q / fork : 0.7 * Math.max(0, 1 - (q - fork) / (top - fork)) ** 0.8 + 0.04;
+    const lobe = (0.5 + 0.5 * Math.cos(lobes * th + turn)) * (0.7 + 0.3 * Math.cos(th + uneven));
+    const flare = 0.32 * Math.exp(-q / 0.03) + 0.95 * lobe * Math.exp(-q / 0.011);
+    return s.trunk * taper * (1 + flare + 0.05 * Math.cos(3 * th + uneven + q * 8) + 0.03 * Math.cos(5 * th + turn - q * 13));
+  };
+  const woodShade = (y) => 0.95 - 0.4 * Math.min(1, Math.max(0, (y - s.base * 0.8) / 0.2));
+  if (near) b.stem([-0.03, 0, 0.007, 0.016, 0.03, 0.055, 0.11, fork * 0.6, fork, (fork + top) / 2, top].sort((p, q) => p - q), 20, axis, radius, bark, woodShade);
+  else b.stem([-0.03, 0.005, 0.03, fork, top], 6, axis, radius, bark, woodShade);
 
   // leaf masses on and inside the crown shell: they make the lumpy outline, the gaps and the light and shade
   const clumps = [];
@@ -117,29 +134,36 @@ function model(type, lod, variant) {
     }
   }
   if (near) {
-    // limbs leave the trunk at staggered heights and sweep upward; even side counts keep the mirrored bark whole
-    const curve = (from, via, to, radii, sides, ao, tile) => {
+    // limbs leave the trunk at staggered heights and sweep upward; they start on the stem's own axis
+    const curve = (from, via, to, radii, sides, ao) => {
       const points = radii.map((_, i) => {
         const f = i / (radii.length - 1);
         return from.clone().multiplyScalar((1 - f) ** 2).addScaledVector(via, 2 * f * (1 - f)).addScaledVector(to, f * f);
       });
-      b.tube(points, radii, sides, bark, ao, tile);
+      b.tube(points, radii, sides, bark, ao);
     };
-    for (let i = 0; i < s.limbs; i++) {
+    for (let i = 0; i < s.limbs && !conical; i++) {
       const a = (i / s.limbs) * Math.PI * 2 + rnd() * 0.7;
       const rise = (i * 0.618) % 1;
       const t = Math.min(0.85, 0.15 + rise * 0.6 + rnd() * 0.15), r = 0.5 * s.radius(t) * (0.55 + rnd() * 0.25);
-      const from = V(0, s.base * (0.85 + rnd() * 0.1) + crown * rise * 0.3, 0);
+      const from = axis(s.base * (0.85 + rnd() * 0.1) + crown * rise * 0.3);
       const to = V(Math.cos(a) * r, s.base + crown * t, Math.sin(a) * r);
       // out first, then up
       const via = V(to.x * (0.6 + rnd() * 0.3), from.y + (to.y - from.y) * (0.15 + rnd() * 0.2), to.z * (0.6 + rnd() * 0.3));
-      curve(from, via, to, [0.46, 0.31, 0.21, 0.12, 0.02].map((k) => k * s.trunk), 6, 0.55, 0.12);
+      curve(from, via, to, [0.5, 0.33, 0.22, 0.13, 0.03].map((k) => k * s.trunk), 6, 0.6);
     }
     // a twig into every leaf mass: nothing floats, and the gaps show wood
     for (const k of clumps) {
-      const from = V(0, s.base + (k.c.y - s.base) * 0.45, 0);
+      const from = axis(s.base + (k.c.y - s.base) * 0.45);
       const via = V(k.c.x * (0.4 + rnd() * 0.3), from.y + (k.c.y - from.y) * 0.3, k.c.z * (0.4 + rnd() * 0.3));
-      curve(from, via, k.c, [0.2, 0.11, 0.02].map((q) => q * s.trunk), 4, 0.5, 0.2);
+      curve(from, via, k.c, [0.2, 0.11, 0.02].map((q) => q * s.trunk), 3, 0.5);
+    }
+    // conifers: boughs seen from below, spreading (cedar) or drooping (spruce)
+    for (let i = 0; i < s.limbs && conical; i++) {
+      const t = 0.02 + 0.7 * (i + rnd() * 0.6) / s.limbs, a = i * 2.39996 + rnd(), r = 0.5 * s.radius(t) * 0.75;
+      const from = axis(s.base + crown * t);
+      const to = V(from.x + Math.cos(a) * r, from.y + (type === 6 ? -0.03 : 0.03), from.z + Math.sin(a) * r);
+      curve(from, from.clone().lerp(to, 0.5).setY(from.y + 0.02), to, [0.34, 0.2, 0.03].map((q) => q * s.trunk * (1.1 - t)), 4, 0.5);
     }
   }
 
@@ -148,14 +172,14 @@ function model(type, lod, variant) {
     const h = Math.min(1, Math.max(0, (p.y - s.base) / crown));
     const rad = Math.min(1, Math.hypot(p.x, p.z) / (0.5 * s.radius(Math.min(0.98, h)) + 0.03));
     const depth = Math.max(rad, Math.abs(h - 0.45) * 1.7);
-    return Math.min(1, 0.45 + 0.36 * depth * depth + 0.16 * h + 0.1 * sunward + (rnd() - 0.5) * 0.1);
+    return Math.min(1, 0.22 + 0.48 * depth * depth + 0.24 * h + 0.14 * sunward + (rnd() - 0.5) * 0.1);
   };
   const leafCard = (p, n, k, ao, up, right) => {
     right.multiplyScalar(k);
     up.multiplyScalar(k);
-    // instances are about 0.75 as wide as tall: pre-squash so leaf clusters don't stretch into streaks
-    right.y *= 0.75;
-    up.y *= 0.75;
+    // instances are taller than wide: pre-squash so leaf clusters don't stretch into streaks
+    right.y *= s.wide;
+    up.y *= s.wide;
     b.card(p, right, up, n, s.leaf, ao);
   };
 
@@ -177,7 +201,7 @@ function model(type, lod, variant) {
     }
     for (let k = 0; k < 2; k++) b.card(V(0, 0.955, 0), V(k ? 0 : 0.035, 0, k ? 0.035 : 0), V(0, 0.055, 0), V(0, 1, 0), type, 0.9);
   } else {
-    const per = near ? (type === 9 ? 9 : Math.round(330 / s.clumps)) : 1;
+    const per = near ? Math.round(s.cards / s.clumps) : 1;
     clumps.forEach((k) => {
       for (let j = 0; j < per; j++) {
         const d = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize();
@@ -190,7 +214,7 @@ function model(type, lod, variant) {
         const face = n.clone().add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(1.5)).normalize();
         const right = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(face).normalize();
         const up = face.clone().cross(right);
-        const size = near ? s.card * (0.75 + rnd() * 0.45) : k.size * 1.15;
+        const size = near ? s.card * 1.25 * (0.75 + rnd() * 0.45) : k.size * 1.3;
         leafCard(p, n, size, shade(p, d.y), up, right);
         if (!near) leafCard(p, n, size, shade(p, d.y), up.clone().cross(right).normalize(), V(rnd() - 0.5, 0, rnd() - 0.5).normalize());
       }
@@ -203,7 +227,7 @@ function model(type, lod, variant) {
 export function leafBottom(g) {
   const p = g.attributes.position, leaf = g.attributes.leaf;
   let y = 1;
-  for (let i = 0; i < p.count; i++) if (leaf.getX(i)) y = Math.min(y, p.getY(i));
+  for (let i = 0; i < p.count; i++) if (leaf.getX(i) > 0) y = Math.min(y, p.getY(i));
   return y;
 }
 
@@ -214,11 +238,15 @@ function raise(g, base) {
   const low = Math.max(lowest, 0.08); // poplar boughs reach the ground: the foot of the trunk must stay there
   g.computeBoundingBox();
   const top = g.boundingBox.max.y;
+  const col = g.attributes.color, foot = 0.055; // the root flare keeps its shape
   for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i);
-    if (y > low) p.setY(i, base + (y - low) * (top - base) / (top - low));
-    else if (leaf.getX(i)) p.setY(i, base);
-    else if (y > 0) p.setY(i, y * base / low);
+    const y = p.getY(i), wood = leaf.getX(i) < 0;
+    let to = y;
+    if (y > low) to = base + (y - low) * (top - base) / (top - low);
+    else if (!wood) to = base;
+    else if (y > foot) to = foot + (y - foot) * (base - foot) / (low - foot);
+    p.setY(i, to);
+    if (wood) col.setZ(i, col.getZ(i) + to - y); // bark keeps its scale
   }
   return g;
 }

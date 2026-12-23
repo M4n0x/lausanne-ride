@@ -1,0 +1,41 @@
+diff --git a/src/world/terrain/ground-shader.js b/src/world/terrain/ground-shader.js
+index 738952f..acfcbcc 100644
+--- a/src/world/terrain/ground-shader.js
++++ b/src/world/terrain/ground-shader.js
+@@ -42,6 +42,13 @@ float terrNoise(vec2 p) {
+   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+   return mix(mix(terrHash(i), terrHash(i + vec2(1, 0)), u.x), mix(terrHash(i + vec2(0, 1)), terrHash(i + vec2(1, 1)), u.x), u.y);
+ }
++// w12: through-barrels of short road tunnels (walls layer): terrain inside them is discarded, so the barrel
++// and the far mouth show. Per segment: (ax, az, bx, bz), (half width, ceiling at a, ceiling at b, height),
++// (reach past a, reach past b (m), -, -): at the barrel's ends the hole reaches one grid diagonal out of the
++// mouth, there only above the road (the grid triangle from the road to the hilltop rose in front of it)
++#define HOLE_MAX 20
++uniform vec4 uHoleA[HOLE_MAX], uHoleB[HOLE_MAX], uHoleC[HOLE_MAX];
++uniform int uHoleN;
+ #ifdef TERR_NEAR
+ // integer hash (pcg) — stable at large world coordinates, no sin()
+ uint gPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+@@ -171,13 +178,6 @@ vec3 gPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
+ uniform sampler2D uCls;          // 2 m texels: R lawn weight (grass layer's mask), G pitch index + 1 (/255), B pitch under it
+ uniform vec4 uClsRect;           // x0, z0, width, height (m)
+ uniform float uClsOn;
+-// w12: through-barrels of short road tunnels (walls layer): terrain inside them is discarded, so the barrel
+-// and the far mouth show. Per segment: (ax, az, bx, bz), (half width, ceiling at a, ceiling at b, height),
+-// (reach past a, reach past b (m), -, -): at the barrel's ends the hole reaches one grid diagonal out of the
+-// mouth, there only above the road (the grid triangle from the road to the hilltop rose in front of it)
+-#define HOLE_MAX 20
+-uniform vec4 uHoleA[HOLE_MAX], uHoleB[HOLE_MAX], uHoleC[HOLE_MAX];
+-uniform int uHoleN;
+ uniform highp sampler2D uPitch;  // 2 texels per pitch: (cx, cz, cos a, sin a), (half length, half width, type, marks)
+ // anti-aliased line of width w (m) at signed distance d, coverage-preserving when w < pixel footprint
+ float gLn(float d, float w, float pw) {
+@@ -637,7 +637,7 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
+       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
+       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
+   };
+-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v16-near' : 'terrain-ground-v16-far');
++  material.customProgramCacheKey = () => (near ? 'terrain-ground-v16b-near' : 'terrain-ground-v16b-far');
+   return material;
+ }
+ 

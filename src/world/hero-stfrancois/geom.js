@@ -29,7 +29,7 @@ class FA {
 }
 
 export class Builder {
-  constructor(mat = 'stone') { this.parts = {}; this.uvp = null; this.np = null; this.tint = null; this.use(mat); }
+  constructor(mat = 'stone') { this.parts = {}; this.uvp = null; this.np = null; this.tint = null; this.vm = null; this.use(mat); }
   use(m) {
     const prev = this.m;
     this.m = m;
@@ -42,11 +42,14 @@ export class Builder {
     P.pos.push3(a[0], a[1], a[2]); P.pos.push3(b[0], b[1], b[2]); P.pos.push3(c[0], c[1], c[2]);
     const t = this.tint;
     const r = t ? col[0] * t[0] : col[0], g = t ? col[1] * t[1] : col[1], bl = t ? col[2] * t[2] : col[2];
-    for (let k = 0; k < 3; k++) P.col.push3(r, g, bl);
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz) || 1;
     nx /= l; ny /= l; nz /= l;
+    // contact shadow baked into the albedo: soffits (cornices, balconies, hoods) see little sky, and B.vm(p) grades
+    // single vertices (reveals, the wall under a cornice)
+    const sh = ny < -0.6 ? 0.5 : ny < -0.25 ? 0.75 : 1;
+    for (const p of [a, b, c]) { const k = this.vm ? sh * this.vm(p) : sh; P.col.push3(r * k, g * k, bl * k); }
     if (this.uvp) for (const p of [a, b, c]) { const q = this.uvp(p); P.uv.push2(q[0], q[1]); }
     else {
       const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);

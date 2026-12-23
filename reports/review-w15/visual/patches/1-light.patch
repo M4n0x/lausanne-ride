@@ -1,0 +1,328 @@
+diff --git a/src/main.js b/src/main.js
+index 057b826..1b29e03 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -20,6 +20,8 @@ import { CollisionWorld } from './physics/collision.js';
+ import { LAYERS, COLLIDERS } from './world/layers.js';
+ import { startBootPreload } from './core/preload.js';
+ import { createPost } from './render/post.js';
++import { POST_LOOK } from './render/settings.js';
++{ const q = new URLSearchParams(location.search); for (const k in POST_LOOK) if (q.has(k)) POST_LOOK[k] = Number(q.get(k)); }
+ import { presetFor } from './render/settings.js';
+ 
+ const T0 = performance.now();
+diff --git a/src/render/post.js b/src/render/post.js
+index f2f5590..7e69e83 100644
+--- a/src/render/post.js
++++ b/src/render/post.js
+@@ -19,13 +19,13 @@
+ //   render(scene, camera), withSceneTarget(fn) (compile shader variants for the HDR target)
+ import {
+   WebGLRenderTarget, DepthTexture, FloatType, HalfFloatType, RGBAFormat, RGFormat, LinearFilter, NearestFilter,
+-  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, AdditiveBlending, NoBlending, ColorManagement, SRGBTransfer,
++  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, AdditiveBlending, NormalBlending, NoBlending, ColorManagement, SRGBTransfer,
+   LinearToneMapping, ReinhardToneMapping, CineonToneMapping, ACESFilmicToneMapping, AgXToneMapping,
+   NeutralToneMapping, CustomToneMapping,
+ } from 'three';
+ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+ import { POST_PRESETS, POST_LOOK, halfSize, bloomChain } from './settings.js';
+-import { FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG } from './shaders.js';
++import { FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, METER_FRAG } from './shaders.js';
+ 
+ const TONE_DEFINES = new Map([
+   [LinearToneMapping, 'LINEAR_TONE_MAPPING'], [ReinhardToneMapping, 'REINHARD_TONE_MAPPING'],
+@@ -119,6 +119,10 @@ export function createPost(renderer, opts = {}) {
+     uAO: { value: new Vector4() }, uBloom: { value: new Vector2() }, uSun: { value: new Vector4() },
+     uGrade: { value: new Vector4() }, uGrain: { value: new Vector2() }, uDebug: { value: 0 }, toneMappingExposure: { value: 1 },
+   });
++  Object.assign(finalMat.uniforms, { tMeter: { value: null }, uMeter: { value: new Vector4() }, uCrisp: { value: new Vector2() } });
++  const meterMat = mat(METER_FRAG, { ...depthUniforms(), tColor: { value: null }, uRate: { value: 1 } }, { blending: NormalBlending, transparent: true });
++  const meterRT = halfTarget(1, 1, RGBAFormat);
++  let meterT = 0;
+   const quad = new FullScreenQuad(null);
+   const materials = [aoMat, blurMat, preMat, downMat, upMat, finalMat];
+   let toneKey = null;
+@@ -261,6 +265,14 @@ export function createPost(renderer, opts = {}) {
+       }
+     }
+ 
++    // exposure meter
++    const now = performance.now();
++    setDepthUniforms(meterMat.uniforms, camera);
++    meterMat.uniforms.tColor.value = sceneRT.texture;
++    meterMat.uniforms.uRate.value = meterT ? 1 - Math.exp(-(now - meterT) / 1000 / L.meterSeconds) : 1;
++    meterT = now;
++    draw(meterMat, meterRT, 'meter');
++
+     // 4. composite + tone mapping + grade → canvas
+     const key = `${renderer.toneMapping}|${renderer.outputColorSpace}`;
+     if (key !== toneKey) {
+@@ -281,6 +293,9 @@ export function createPost(renderer, opts = {}) {
+     u.uHalf.value.set(aoBlurRT.width, aoBlurRT.height);
+     u.uAO.value.set(L.aoStrength, L.aoLitProtect, aoOn ? 1 : 0, 0);
+     u.uBloom.value.set(L.bloomStrength, bloomOn ? 1 : 0);
++    u.tMeter.value = meterRT.texture;
++    u.uMeter.value.set(L.meterKey, L.meterStrength, L.meterMin, L.meterMax);
++    u.uCrisp.value.set(L.sharpen, L.toe);
+     u.uSun.value.set(0, 0, 0, L.glareStrength);
+     const sun = s.glare && bloomOn ? post.sun() : null;
+     if (sun) {
+diff --git a/src/render/settings.js b/src/render/settings.js
+index 81009ec..d205d2b 100644
+--- a/src/render/settings.js
++++ b/src/render/settings.js
+@@ -49,7 +49,12 @@ export const POST_LOOK = {
+   // grade (display space)
+   contrast: 0.06, // S-curve amount around mid grey
+   saturation: 0.97,
+-  blackLift: 0.006, // a camera never reaches pure black
++  toe: 0.11, // display-space toe: y² / (y + toe)
++  sharpen: 0.7, // luminance unsharp mask (0 = off)
++  meterKey: -1.95, // log2 scene luminance that keeps the base exposure
++  meterStrength: 0.7, // 0 = fixed exposure, 1 = every scene to the same grey
++  meterMin: 0.85, meterMax: 2.2, meterSeconds: 0.7,
++  blackLift: 0.0, // a camera never reaches pure black
+   vignette: 0.12, // corner darkening
+   glareStrength: 0.05, // veiling glare toward the sun (only when the sun is on screen and unoccluded)
+ };
+diff --git a/src/render/shaders.js b/src/render/shaders.js
+index 5974939..3703e86 100644
+--- a/src/render/shaders.js
++++ b/src/render/shaders.js
+@@ -251,6 +251,9 @@ uniform vec2 uBloom;     // strength, enabled
+ uniform vec4 uSun;       // uv.x, uv.y, on-screen weight, strength
+ uniform vec4 uGrade;     // contrast, saturation, black lift, vignette
+ uniform vec2 uGrain;     // amplitude, frame
++uniform sampler2D tMeter; // 1×1: adapted log2 luminance
++uniform vec4 uMeter;     // key (log2), strength, min, max gain
++uniform vec2 uCrisp;     // sharpening, toe
+ uniform float uDebug;    // 1 = AO only, 2 = bloom only
+ #include <tonemapping_pars_fragment>
+ #include <colorspace_pars_fragment>
+@@ -284,6 +287,14 @@ void main() {
+   vec3 col = texelFetch(tColor, fp, 0).rgb;
+   col = any(isnan(col)) ? vec3(0.0) : clamp(col, vec3(0.0), vec3(4096.0)); // Inf/NaN guard (half-float overflow)
+ 
++  if (uCrisp.x > 0.0) { // what a camera's sharpening does: a luminance-ratio unsharp mask in scene light, limited to ±25 %
++    ivec2 hiC = ivec2(uFull) - 1;
++    const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
++    float l0 = dot(col, LW) + 1e-3;
++    float ln = 4e-3 + dot(min(texelFetch(tColor, max(fp - ivec2(1, 0), ivec2(0)), 0).rgb, 8.0) + min(texelFetch(tColor, min(fp + ivec2(1, 0), hiC), 0).rgb, 8.0)
++      + min(texelFetch(tColor, max(fp - ivec2(0, 1), ivec2(0)), 0).rgb, 8.0) + min(texelFetch(tColor, min(fp + ivec2(0, 1), hiC), 0).rgb, 8.0), LW);
++    col *= clamp(1.0 + uCrisp.x * (1.0 - 0.25 * ln / l0), 0.8, 1.25);
++  }
+   if (uAO.z > 0.5) {
+     float d = texelFetch(tDepth, fp, 0).r;
+     if (!isSky(d)) {
+@@ -304,6 +315,8 @@ void main() {
+     col += g * uSun.z * uSun.w * (exp(-r * 6.0) + 0.25 * exp(-r * 1.6)) / max(toneMappingExposure, 1e-3);
+   }
+ 
++  col *= clamp(exp2((uMeter.x - texelFetch(tMeter, ivec2(0), 0).r) * uMeter.y), uMeter.z, uMeter.w); // eye adaptation
++
+   // tone mapping (the curve + exposure set on the renderer)
+   #if defined( LINEAR_TONE_MAPPING )
+     col = LinearToneMapping(col);
+@@ -330,6 +343,8 @@ void main() {
+   // grade (display space): gentle S-curve, slight desaturation, lifted blacks, vignette
+   col = mix(col, col * col * (3.0 - 2.0 * col), uGrade.x);
+   float y = dot(col, vec3(0.2126, 0.7152, 0.0722));
++  float yT = y * y / (y + uCrisp.y) * (1.0 + uCrisp.y); // toe: windows, arches and the shade under cars go near black
++  col *= yT / max(y, 1e-4); y = yT;
+   col = mix(vec3(y), col, uGrade.y);
+   col = uGrade.z + col * (1.0 - uGrade.z);
+   vec2 vc = (vUv - 0.5) * vec2(uFull.x / uFull.y, 1.0);
+@@ -344,3 +359,24 @@ void main() {
+   col += (n1 + n2 - 1.0) / 255.0;
+   fragColor = vec4(col, 1.0);
+ }`;
++
++// Exposure meter (1×1 target, blended over time): mean log2 luminance of 24×14 taps, sky weighted down.
++export const METER_FRAG = /* glsl */`
++precision highp float;
++${DEPTH_GLSL}
++uniform sampler2D tColor;
++uniform float uRate;
++in vec2 vUv;
++out highp vec4 fragColor;
++void main() {
++  float s = 0.0, w = 0.0;
++  for (int j = 0; j < 14; j++) for (int i = 0; i < 24; i++) {
++    vec2 uv = (vec2(i, j) + 0.5) / vec2(24.0, 14.0);
++    vec3 c = texture(tColor, uv).rgb;
++    float k = isSky(texture(tDepth, uv).r) ? 0.12 : 1.0;
++    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
++    if (isnan(l) || isinf(l)) continue;
++    s += k * log2(clamp(l, 0.004, 8.0)); w += k;
++  }
++  fragColor = vec4(s / max(w, 1e-3), 0.0, 0.0, uRate);
++}`;
+diff --git a/src/world/sky/chunks.js b/src/world/sky/chunks.js
+index 8fbf6e8..1eeef54 100644
+--- a/src/world/sky/chunks.js
++++ b/src/world/sky/chunks.js
+@@ -16,6 +16,7 @@
+ // shadow boxes. lights_fragment_begin treats them as ONE sun: per fragment the finest cascade whose box contains
+ // the point is sampled (blended into the next one near its border), then RE_Direct runs once.
+ 
++import { SKY_VIS_PARS } from './visibility.js';
+ export const SKY_CASCADES = 3;
+ 
+ const f = (x) => {
+@@ -231,8 +232,14 @@ export function diffuseFill(original, fill) {
+   if (!re.test(original)) return null;
+   // the extra (fill − 1) is bounce light, i.e. sunlight reflected by plaster and stone: warm-neutral, not sky blue
+   const k = Math.max(0, fill - 1);
+-  return original.replace(re, `vec3 skyIblIrr = getIBLIrradiance( geometryNormal ); // sky layer: skylight + town bounce
+-			irradiance += skyIblIrr + ${f(k)} * dot( skyIblIrr, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( ${BOUNCE_TINT.map(f).join(', ')} );`);
++  return ('float skyOpen = 1.0;\n' + original).replace(/radiance \+= iblRadiance;/, 'radiance += iblRadiance * skyOpen;').replace(re, `vec3 skyIblIrr = getIBLIrradiance( geometryNormal ); // sky layer: skylight + town bounce
++			#if defined( STANDARD ) && defined( USE_FOG )
++			float skyV = skyVisibility( cameraPosition + vFogRay, inverseTransformDirection( geometryNormal, viewMatrix ) );
++			#else
++			float skyV = 1.0;
++			#endif
++			skyOpen = mix( 0.35, 1.0, skyV );
++			irradiance += skyIblIrr * mix( 0.12, 1.0, skyV ) + ${f(k)} * mix( 0.45, 1.0, skyV ) * dot( skyIblIrr, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( ${BOUNCE_TINT.map(f).join(', ')} );`);
+ }
+ /** Colour of the town's bounce light (luminance 1): sunlight off molasse, limestone and cream plaster. */
+ export const BOUNCE_TINT = [1.1, 0.99, 0.86];
+@@ -250,7 +257,7 @@ export function installSkyChunks(THREE, c, { cascades = SKY_CASCADES, curve = nu
+   }
+   SC.fog_pars_vertex = FOG_PARS_VERTEX;
+   SC.fog_vertex = FOG_VERTEX;
+-  SC.fog_pars_fragment = fogParsFragment(c);
++  SC.fog_pars_fragment = fogParsFragment(c) + SKY_VIS_PARS;
+   SC.fog_fragment = FOG_FRAGMENT;
+   SC.tonemapping_fragment = TONEMAPPING_FRAGMENT;
+   const filled = diffuseFill(installed.lights_fragment_maps, fill);
+diff --git a/src/world/sky/index.js b/src/world/sky/index.js
+index 7fe7f18..27b379d 100644
+--- a/src/world/sky/index.js
++++ b/src/world/sky/index.js
+@@ -16,6 +16,7 @@ import { sunDirection, displayColorWith, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER,
+ export { SHADOW_LAYER, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER, NEAR_CASCADES } from './math.js';
+ import { ATMO, SUN_SCALE, toLight, SUN_ANGULAR_RADIUS, groundLighting, buildAtmosphere, aerial as aerialModel, skyViewV, azimuthFromSun } from './atmosphere.js';
+ import { installSkyChunks, aerialGlsl } from './chunks.js';
++import { buildSkyVisibility } from './visibility.js';
+ import { createCascades } from './shadows.js';
+ 
+ function urlParams0() { return typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams(); }
+@@ -31,7 +32,7 @@ export const SKY = {
+   envIntensity: Number(urlParams0().get('env')) || 1.0, // the sky's own radiance in the IBL (diffuse + specular) — physically 1 (URL ?env=)
+   diffuseFill: Number(urlParams0().get('fill')) || 2.0, // × IBL irradiance only: skylight + the town's bounce light into the street (URL ?fill=)
+   groundAlbedo: 0.22, // town + fields around the viewer (bounce light in the environment's lower half)
+-  envSkySaturation: 0.5, // saturation of the sky in the environment light (shade: grey with a cool tint, not blue)
++  envSkySaturation: 0.25, // saturation of the sky in the environment light (shade: grey with a cool tint, not blue)
+   skySaturation: Number(urlParams0().get('skysat')) || 1.3, // background dome grade, zenith (URL ?skysat=)
+   skyZenithGain: Number(urlParams0().get('skygain')) || 1.6, // background dome brightness towards the zenith
+   horizonSaturation: Number(urlParams0().get('hzsat')) || 0.55, // background dome saturation at the horizon (whiter)
+@@ -345,7 +346,10 @@ export default {
+     const inst = {
+       sun, sunDir, atmosphere, cascades,
+       fogColor: scene.fog.color,
+-      update() { cascades.update(); },
++      update() {
++        cascades.update();
++        if (!ctx.skyVisDone && ctx.state !== 'loading' && urlParams.get('vis') !== '0') { ctx.skyVisDone = true; ctx.skyVisMs = buildSkyVisibility(ctx); }
++      },
+       dispose() {
+         offQuality?.(); offLoaded?.();
+         scene.remove(root);
+diff --git a/src/world/sky/visibility.js b/src/world/sky/visibility.js
+new file mode 100644
+index 0000000..03b8bfb
+--- /dev/null
++++ b/src/world/sky/visibility.js
+@@ -0,0 +1,92 @@
++// Sky visibility: how much of the sky each point of the city sees. The image-based light knows only the open sky, so
++// without this a passage, an arch or the foot of a narrow street gets as much skylight as an open square.
++// Built once on the GPU after the layers are up (no download): the city's top surface from above (2 m grid) → for each
++// texel, the horizon in 12 directions → cos²-weighted visibility at 0, 6 and 18 m above the ground.
++// Texture RGBA16F: R ground height − 300 m, G/B/A visibility at +0 / +6 / +18 m. Read by lights_fragment_maps (chunks.js).
++import * as THREE from 'three';
++import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
++
++const W = 1250, H = 1500; // 2 m texels over x −1250..1250, z −1500..1500; row 0 = south
++const one = THREE.DataUtils.toHalfFloat(1);
++const data = new Uint16Array(4).fill(one);
++/** Shared by every PBR material: cloneUniforms() must hand out this very object. */
++export const skyVisTexture = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat, THREE.HalfFloatType);
++skyVisTexture.clone = function () { return this; };
++skyVisTexture.magFilter = skyVisTexture.minFilter = THREE.LinearFilter;
++skyVisTexture.needsUpdate = true;
++
++for (const k of ['standard', 'physical']) THREE.ShaderLib[k].uniforms.uSkyVis = { value: skyVisTexture };
++
++export const SKY_VIS_PARS = /* glsl */`
++#if defined( STANDARD ) && defined( USE_FOG )
++uniform sampler2D uSkyVis;
++float skyVisibility( vec3 wp, vec3 wn ) {
++	vec2 q = wp.xz + wn.xz * 2.4; // walls: look at the street in front, not into the building
++	vec4 s = texture2D( uSkyVis, vec2( ( q.x + 1250.0 ) / 2500.0, ( 1500.0 - q.y ) / 3000.0 ) );
++	float h = max( wp.y - s.r - 300.0, 0.0 );
++	float v = h < 6.0 ? mix( s.g, s.b, h / 6.0 ) : h < 18.0 ? mix( s.b, s.a, ( h - 6.0 ) / 12.0 ) : mix( s.a, 1.0, min( ( h - 18.0 ) / 20.0, 1.0 ) );
++	vec2 e = smoothstep( vec2( 1250.0, 1500.0 ), vec2( 1200.0, 1450.0 ), abs( wp.xz ) );
++	return mix( 1.0, min( v * 1.08, 1.0 ), e.x * e.y );
++}
++#endif
++`;
++
++const FRAG = /* glsl */`
++precision highp float;
++uniform sampler2D tTop, tGround;
++varying vec2 vUv;
++float top( vec2 uv ) { return 899.0 - 699.0 * texture2D( tTop, uv ).r; }
++void main() {
++	float g = texture2D( tGround, vec2( vUv.x, 1.0 - vUv.y ) ).r;
++	vec3 vis = vec3( 0.0 );
++	vec3 y = g + vec3( 0.3, 6.0, 18.0 );
++	for ( int a = 0; a < 12; a ++ ) {
++		float ph = ( float( a ) + 0.5 ) * 0.5235988;
++		vec2 dir = vec2( cos( ph ), sin( ph ) ) / vec2( 2500.0, 3000.0 );
++		vec3 t = vec3( 0.0 );
++		float d = 2.0;
++		for ( int i = 0; i < 14; i ++ ) {
++			t = max( t, ( top( vUv + dir * d ) - y ) / d );
++			d *= 1.32;
++		}
++		vis += 1.0 / ( 1.0 + t * t );
++	}
++	gl_FragColor = vec4( g - 300.0, vis / 12.0 );
++}`;
++
++const CASTERS = /^layer:(terrain|buildings|roads|walls|hero.*|landmarks|metro|rail)$/;
++
++export function buildSkyVisibility({ renderer, scene, heightfield: hf }) {
++  const t0 = performance.now();
++  const cam = new THREE.OrthographicCamera(-1250, 1250, 1500, -1500, 1, 700);
++  cam.position.set(0, 900, 0);
++  cam.up.set(0, 0, -1);
++  cam.lookAt(0, 0, 0);
++  cam.updateMatrixWorld(true);
++  const topRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
++  const hidden = [];
++  for (const o of scene.children) if (o.visible && !CASTERS.test(o.name)) { o.visible = false; hidden.push(o); }
++  const keep = { bg: scene.background, om: scene.overrideMaterial, rt: renderer.getRenderTarget(), sh: renderer.shadowMap.autoUpdate, a: renderer.getClearAlpha(), c: renderer.getClearColor(new THREE.Color()), auto: renderer.autoClear };
++  const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
++  scene.background = null; scene.overrideMaterial = depth; renderer.shadowMap.autoUpdate = false; renderer.autoClear = true;
++  renderer.setClearColor(0xffffff, 1);
++  renderer.setRenderTarget(topRT);
++  renderer.render(scene, cam);
++  scene.background = keep.bg; scene.overrideMaterial = keep.om; renderer.shadowMap.autoUpdate = keep.sh;
++  for (const o of hidden) o.visible = true;
++  const ground = new THREE.DataTexture(hf.data, hf.cols, hf.rows, THREE.RedFormat, THREE.FloatType);
++  ground.needsUpdate = true;
++  const out = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false });
++  const mat = new THREE.ShaderMaterial({ uniforms: { tTop: { value: topRT.texture }, tGround: { value: ground } }, fragmentShader: FRAG, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false });
++  const quad = new FullScreenQuad(mat);
++  renderer.setRenderTarget(out);
++  quad.render(renderer);
++  const px = new Uint16Array(W * H * 4);
++  renderer.readRenderTargetPixels(out, 0, 0, W, H, px);
++  renderer.setRenderTarget(keep.rt); renderer.setClearColor(keep.c, keep.a); renderer.autoClear = keep.auto;
++  skyVisTexture.dispose();
++  skyVisTexture.image = { data: px, width: W, height: H };
++  skyVisTexture.needsUpdate = true;
++  topRT.dispose(); out.dispose(); ground.dispose(); depth.dispose(); mat.dispose(); quad.dispose();
++  return performance.now() - t0;
++}

@@ -20,13 +20,13 @@ const L = {
 };
 
 const C = {
-  molasse: rgb('#a4a294'), molasseDark: rgb('#8b8a7f'), molasseLight: rgb('#b1afa1'), dressed: rgb('#adab9e'),
-  reveal: rgb('#8a8a7e'), interior: rgb('#1d1b19'), interiorWarm: rgb('#2b2622'), door: rgb('#3c2a1d'),
+  molasse: rgb('#a19a89'), molasseDark: rgb('#878173'), molasseLight: rgb('#aca595'), dressed: rgb('#a8a191'),
+  reveal: rgb('#837d70'), interior: rgb('#1d1b19'), interiorWarm: rgb('#2b2622'), door: rgb('#3c2a1d'),
   white: rgb('#e4e1d8'), frame: rgb('#d9d6cc'), glass: rgb('#101418'), glassCurtain: rgb('#3a3430'),
-  soffit: rgb('#6a5440'), soffitPaint: rgb('#5a4332'), gutter: rgb('#3e4344'), frieze: rgb('#a39a88'), friezePaint: rgb('#9c8a78'),
-  tileMain: rgb('#7a4a36'), tileTower: rgb('#9a4b33'), copper: rgb('#6fa292'), copperDark: rgb('#4f7f71'),
+  soffit: rgb('#4d3f33'), soffitPaint: rgb('#403329'), gutter: rgb('#3e4344'), frieze: rgb('#a0988a'), friezePaint: rgb('#8f8576'),
+  tileMain: rgb('#5c493d'), tileTower: rgb('#7c4737'), copper: rgb('#8bb5a4'), copperDark: rgb('#4c5f57'),
   shingle: rgb('#3e3732'), shingleDark: rgb('#2c2724'), gold: rgb('#c9a24a'), iron: rgb('#2f3a36'),
-  dragon: rgb('#8fb9ae'), red: rgb('#b0282c'), plaster: rgb('#b9b3a6'), fresco: rgb('#a59d95'), dial: rgb('#e8e2d2'),
+  dragon: rgb('#8fb9ae'), red: rgb('#b0282c'), plaster: rgb('#b7aea0'), fresco: rgb('#a59d95'), dial: rgb('#e8e2d2'),
   dialRing: rgb('#22201e'), chimney: rgb('#a39c90'), chimneyCap: rgb('#5b5650'),
 };
 
@@ -193,7 +193,7 @@ export function buildHdv(B, F, data, { lod = 'near', deep = false } = {}) {
       const u0 = k * 1.6 - 0.2, u1 = Math.min(len + 0.3, u0 + 1.6);
       if (u1 > tw.u0 - 0.1 && u0 < tw.u1 + 0.1) continue;
       box(B, F, u0, u1, L.frieze, eave, cf, cf + 0.015, mix(C.frieze, C.friezePaint, hash(k, 7) * 0.5), 'f');
-      box(B, F, u0 + 0.35, u1 - 0.35, L.frieze + 0.35, eave - 0.45, cf + 0.015, cf + 0.02, mix(C.friezePaint, C.soffitPaint, hash(k, 9)), 'f');
+      box(B, F, u0 + 0.35, u1 - 0.35, L.frieze + 0.35, eave - 0.45, cf + 0.015, cf + 0.02, mix(C.friezePaint, C.frieze, hash(k, 9)), 'f');
     }
     B.use('stone');
   }
@@ -418,11 +418,15 @@ function tower(B, F, tw, eave, near) {
   box(B, F, u0, u1, eave - 2.0, top, c0, c1, C.molasse, 'blr');
   box(B, F, u0, u1, eave, top, c0, c1, C.molasse, 'f');
   B.pat = 0;
+  // pale render between the quoins (front and both sides)
+  box(B, F, u0 + 0.3, u1 - 0.3, eave, top - 0.4, c1, c1 + 0.008, C.plaster, 'f');
+  for (const s of [0, 1]) box(B, F, s ? u1 : u0 - 0.008, s ? u1 + 0.008 : u0, eave, top - 0.4, c0 + 0.3, c1 - 0.3, C.plaster, s ? 'r' : 'l');
   // quoins (dressed, slightly proud) on the front corners
   if (near) for (let y = eave - 0.1, k = 0; y < top - 0.5; y += 0.42, k++) {
     const w = k % 2 ? 0.45 : 0.7;
     box(B, F, u0 - 0.02, u0 + w, y, y + 0.4, c1 - 0.02, c1 + 0.03, C.dressed, 'fl');
     box(B, F, u1 - w, u1 + 0.02, y, y + 0.4, c1 - 0.02, c1 + 0.03, C.dressed, 'fr');
+    for (const s of [0, 1]) box(B, F, s ? u1 : u0 - 0.03, s ? u1 + 0.03 : u0, y, y + 0.4, c1 - (k % 2 ? 0.7 : 0.45), c1 + 0.03, C.dressed, s ? 'fr' : 'fl');
   }
   // twin windows above the eave (front), small square windows on the sides
   const wy0 = eave + 0.35, wy1 = eave + 1.95;
@@ -489,13 +493,13 @@ function tower(B, F, tw, eave, near) {
   B.use('paint');
   for (let k = 0; k < 4; k++) for (let r = 0; r < 2; r++) {
     const a = rings[r][k], b = rings[r + 1][k];
-    tube(B, a, b, 0.07, 0.07, near ? 6 : 3, C.copper);
+    tube(B, a, b, 0.07, 0.07, near ? 6 : 3, C.copperDark);
   }
   // corner turrets (shingled octagons, copper spires)
   for (const [su, sc] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     const P = F(uc + su * (hw - 0.05), 0, cc + sc * (hd - 0.05));
     revolve(B, P[0], P[2], [[0.42, top - 0.1], [0.42, top + 1.25], [0.5, top + 1.3], [0.46, top + 1.38]], 8, C.shingle, { rot: Math.PI / 8 });
-    revolve(B, P[0], P[2], [[0.44, top + 1.38], [0.18, top + 2.3], [0.06, top + 3.0], [0.0, top + 3.15]], 8, C.copper, { rot: Math.PI / 8, cap: false });
+    revolve(B, P[0], P[2], [[0.44, top + 1.38], [0.18, top + 2.3], [0.06, top + 3.0], [0.0, top + 3.15]], 8, C.copperDark, { rot: Math.PI / 8, cap: false });
     if (near) revolve(B, P[0], P[2], [[0.0, top + 3.05], [0.07, top + 3.12], [0.0, top + 3.25]], 6, C.copper, { cap: false });
   }
   // lantern (belfry) with open arches, cornice, onion dome, spire and weathercock

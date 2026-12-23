@@ -1,0 +1,14 @@
+diff --git a/src/world/roads/bridges.js b/src/world/roads/bridges.js
+index afdb46f..bf68aa5 100644
+--- a/src/world/roads/bridges.js
++++ b/src/world/roads/bridges.js
+@@ -326,7 +326,8 @@ export function buildNamedBridge(g, hf, struct, runs) {
+   const lay = bridgeLayout(struct, chain, hf);
+   if (!lay) return false;
+   const L = chain.L, S = chain.S;
+-  const C = COLORS;
++  // Grand-Pont: dark grey Meillerie rubble (photos: piers sRGB ~70-90), pale only in the parapet and cornice
++  const C = lay.look === 'grandpont' ? { ...COLORS, tint: [0.40, 0.40, 0.41], impost: [0.62, 0.62, 0.61], vouA: [0.50, 0.50, 0.50], vouB: [0.36, 0.36, 0.37] } : COLORS;
+   const deckSlab = (u0f, u1f, depth, sideColor, grp) => {
+     // top of the structure under the way ribbons + the slab edges (fascia) + soffit
+     for (let i = 0; i < S.length - 1; i++) {

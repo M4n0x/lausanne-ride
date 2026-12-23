@@ -383,7 +383,7 @@ export default {
         loadFacadePbr(c, shared, loadPbrImages).then((r) => { pbr = r; }).catch((e) => console.warn('[buildings] facade PBR unavailable', e));
         createDetails(c, (rel) => loadMaybeGz(assets, rel), shadows).then((d) => { details = d; }).catch((e) => console.warn('[buildings] details', e));
         createShopfronts(c, (rel) => loadMaybeGz(assets, rel), shadows).then((s) => { shopfronts = s; }).catch((e) => console.warn('[buildings] shopfronts', e));
-      }, 2000);
+      }, 1000);
     }
 
     let aerialShadows = null;

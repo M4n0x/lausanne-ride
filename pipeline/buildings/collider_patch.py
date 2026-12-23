@@ -10,6 +10,9 @@ Patches (pipeline/buildings/collider_patches.json, applied in order):
       `radius` of `at`; pieces < 0.3 m2 are dropped, holes are split into simple rings.
   {"op": "drop", "building": id, "at": [x, z], "maxArea": m2, "why": "..."}
       drop that building's ring containing / nearest to `at` (within 2 m) if it is smaller than maxArea.
+  {"op": "add", "building": id, "ring": [[x, z], ...], "why": "..."}
+      add a ring (heights of that building's nearest ring): where a way only grazes a facade the wall is drawn
+      whole, and the shipped collider had a niche the bike could ride into (build.py logs these as GRAZE).
 
 Idempotent: a ring that the corridor no longer touches (> 0.01 m2) is left untouched.
 
@@ -78,9 +81,9 @@ def main():
     patches = json.load(open(PATCHES))['patches']
     rings = read_rings(FP)
     ways = {w['id']: w for w in json.load(open(ROADS))['ways']}
-    log = []
+    log, added = [], 0
     for P in patches:
-        bid, at = P['building'], Point(P['at'])
+        bid, at = P['building'], Point(P['at'] if 'at' in P else np.mean(P['ring'], axis=0))
         if P['op'] == 'cut':
             w = ways.get(P['way'])
             if w is None:
@@ -122,8 +125,17 @@ def main():
                 log.append(f"drop {bid} ring of {best[2]:.1f} m2 at {P['at']}")
             else:
                 log.append(f"drop {bid} at {P['at']}: nothing (already dropped?)")
+        elif P['op'] == 'add':
+            ring = Polygon(P['ring'])
+            own = [r for r in rings if r['id'] == bid]
+            if not own or any(Polygon(r['xy']).buffer(0.02).contains(ring) for r in own):
+                log.append(f"add {bid} at {at.x:.0f},{at.y:.0f}: nothing (already there?)")
+                continue
+            near = min(own, key=lambda r: Polygon(r['xy']).distance(at))
+            rings.append({'id': bid, 'y0': near['y0'], 'y1': near['y1'], 'xy': np.asarray(ring.exterior.coords)[:-1], 'raw': None})
+            added += 1
     print('\n'.join(log))
-    print('rings', len(rings))
+    print('rings', len(rings), 'added', added)
     if dry:
         return
     body = b''.join(pack(r) for r in rings)

@@ -181,28 +181,50 @@ test('SHADOW_NEAR_LAYER: rendered by the near cascades only', async () => {
   assert.ok(NEAR_CASCADES >= 1 && NEAR_CASCADES < cs.lights.length);
 });
 
-test('exposure + curve + fill: pale stone in sun below clipping, street shade readable, shade 3–6× darker', async () => {
+test('without shadows (light preset) the sun keeps its direction instead of shining from overhead', async () => {
+  const { createCascades } = await import('../src/world/sky/shadows.js');
+  const ctx = { THREE, renderer: { shadowMap: {} }, camera: new THREE.PerspectiveCamera(), focus: new THREE.Vector3(), state: 'ride' };
+  const dir = new THREE.Vector3(...SUN), at = new THREE.Vector3(), to = new THREE.Vector3();
+  const cs = createCascades(ctx, { root: new THREE.Group(), dir, color: 0xffffff, intensity: 1 });
+  const seen = () => at.setFromMatrixPosition(cs.sun.matrixWorld).sub(to.setFromMatrixPosition(cs.sun.target.matrixWorld)).normalize();
+  cs.setEnabled(true); cs.update(); cs.setEnabled(false); cs.update();
+  assert.ok(seen().distanceTo(dir) < 1e-6, `sun at ${at.toArray()}`);
+  const low = new THREE.Vector3(-0.6, 0.2, 0.3).normalize();
+  cs.setDirection(low);
+  assert.ok(seen().distanceTo(low) < 1e-6);
+  assert.deepEqual(cs.lights.map((l) => l.visible), [true, false, false]);
+});
+
+test('sun and shade look like the photos: neutral sunlit road, blue shaded road, neutral shaded wall', async () => {
+  // measured in photos of Lausanne (w15): sunlit asphalt 155/156/159, 141/140/136; shaded 40/49/72, 42/58/87, 67/78/91;
+  // shaded stone façades 87/77/67, 53/54/59
   const { SKY } = await import('../src/world/sky/index.js');
   const { BOUNCE_TINT } = await import('../src/world/sky/chunks.js');
   const { toLight } = await import('../src/world/sky/atmosphere.js');
-  const A = await atmoP;
-  const sky0 = toLight(Array.from(A.skyIrradiance));
-  const ls = 0.2126 * sky0[0] + 0.7152 * sky0[1] + 0.0722 * sky0[2];
-  const sky = sky0.map((v) => ls + (v - ls) * SKY.envSkySaturation); // the env bake desaturates the sky
-  // horizontal irradiance in shade: skylight + (fill − 1) × its luminance as warm bounce (chunks.js diffuseFill)
-  const fill = sky.map((v, i) => (v + (SKY.diffuseFill - 1) * ls * BOUNCE_TINT[i]) * SKY.envIntensity);
-  const sun = toLight(g.sunGround);
-  const show = (alb, cos) => displayColorWith('camera', alb.map((a, i) => (a * (sun[i] * cos + fill[i])) / Math.PI), SKY.exposure).map((v) => v * 255);
-  for (const a of [0.5, 0.6, 0.7]) {
-    const c = show([a, a * 0.97, a * 0.9], 1); // pale stone / plaster facing the sun
-    assert.ok(Math.max(...c) < 247 && Math.min(...c) > 185, `stone ${a}: ${c.map(Math.round)}`);
-  }
-  // shade on the ground vs sunlit ground (scene radiance), and readable shaded asphalt (albedo 0.1)
+  const { POST_LOOK } = await import('../src/render/settings.js');
   const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
-  const ratio = (lum(sun) * s.y + lum(fill)) / lum(fill);
-  assert.ok(ratio > 3 && ratio < 6, `sun/shade ${ratio}`);
-  const asphalt = displayColorWith('camera', fill.map((v) => (0.1 * v) / Math.PI), SKY.exposure).map((v) => v * 255);
-  assert.ok(Math.min(...asphalt) > 35 && Math.max(...asphalt) - Math.min(...asphalt) < 12, `asphalt shade ${asphalt.map(Math.round)}`);
+  const sky0 = toLight(Array.from((await atmoP).skyIrradiance)), ls = lum(sky0), sun = toLight(g.sunGround);
+  const sky = sky0.map((v) => ls + (v - ls) * SKY.envSkySaturation); // the env bake desaturates the sky
+  const floorE = sun.map((e, i) => SKY.groundAlbedo * (e * s.y + sky0[i])); // light coming up from the env's sunlit ground
+  // chunks.js cityAmbient: V = visible share of the sky, up = normal.y
+  const ambient = (V, up) => sky.map((v, i) => {
+    const ibl = v * (0.5 + 0.5 * up) + floorE[i] * (0.5 - 0.5 * up);
+    const walls = SKY.bounceWall * (1 - V) * (0.3 + 0.7 * V), ground = SKY.bounceGround * (0.5 - 0.5 * up) * (0.45 + 0.55 * V);
+    return ibl * (SKY.skyFloor + (1 - SKY.skyFloor) * V) + (walls + ground) * lum(sun) * BOUNCE_TINT[i];
+  });
+  const show = (E, alb, gain = 1) => displayColorWith('camera', E.map((e, i) => (alb * e * gain * POST_LOOK.white[i]) / Math.PI), SKY.exposure).map((v) => v * 255);
+  const lit = (E, cos) => E.map((e, i) => e + sun[i] * cos);
+  const road = show(lit(ambient(0.8, 1), s.y), 0.165), roadShade = show(ambient(0.6, 1), 0.165, 2), wallShade = show(ambient(0.6, 0), 0.45);
+  assert.ok(Math.abs(road[2] / road[0] - 1) < 0.08, `sunlit road ${road.map(Math.round)}`);
+  assert.ok(roadShade[2] / roadShade[0] > 1.12 && roadShade[2] / roadShade[0] < 1.8, `shaded road ${roadShade.map(Math.round)}`);
+  assert.ok(roadShade[2] / roadShade[0] > wallShade[2] / wallShade[0] + 0.1, `shaded wall ${wallShade.map(Math.round)} is less blue than the road`);
+  assert.ok(Math.abs(wallShade[2] / wallShade[0] - 1) < 0.15, `shaded wall ${wallShade.map(Math.round)}`);
+  const ratio = (V) => lum(lit(ambient(V, 1), s.y)) / lum(ambient(V, 1));
+  for (const V of [0.4, 0.6, 1]) assert.ok(ratio(V) > 4 && ratio(V) < 10, `sun/shade ${ratio(V)} at V ${V}`);
+  for (const a of [0.5, 0.6, 0.7]) {
+    const c = show(lit(ambient(0.8, 0), 1), a); // pale plaster facing the sun
+    assert.ok(Math.max(...c) < 250 && Math.min(...c) > 185, `plaster ${a}: ${c.map(Math.round)}`);
+  }
 });
 
 test('camera curve: shoulderPower 1 is the PBR Neutral hyperbola; < 1 rolls highlights off lower, shade untouched', async () => {

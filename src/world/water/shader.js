@@ -3,26 +3,28 @@
 // Pipeline per fragment (Wave 6, "looks like the photos"):
 //   shoreline mask → signed distance to shore (sd) → discard on land
 //   sea state: wind fetch map (harbour basins sheltered → near-mirror; open lake → full ripple field)
-//   waves: six octaves of wind ripples (9 m … 0.16 m), short-crested, each propagating downwind at its
-//          own phase speed (dispersion) — no drifting blobs. Octaves smaller than ~3 pixels are faded out
-//          and their slope variance is kept as sub-pixel roughness (LEAN-style): far water gets blurrier
-//          reflections and a wider sun path instead of shimmering.
-//   reflection: the planar mirror image looked up along the reflected ray of the resolved normal, then
-//          spread vertically by the sub-pixel slopes (6 taps, mip by tap spacing). Rippled water mixes the
-//          shore's mirror image with the sky above it — why a windy lake is blue right up to the far shore.
+//   waves: one tileable ripple texture (ripples.js) laid over the lake at five sizes, each moving downwind at its own
+//          speed. Mipmaps + anisotropic filtering average it over the pixel's footprint: crests stay visible sideways
+//          as short dashes far out, nothing shimmers, and what is averaged away comes back as roughness.
+//   reflection: the planar mirror image looked up along the reflected ray of the visible ripples (→ broken, wavering
+//          picture of the shore), spread vertically only by the roughness inside the pixel (5 taps, mip by spacing).
 //          Rays leaving the mirror view use the sky-view LUT (ctx.atmosphere).
 //   depth ≈ f(sd) → turquoise only on the beach shelf, dark blue-green body elsewhere; transparency
 //   light: Schlick Fresnel mixes reflection and up-welling light; sun highlight = three's GGX with the
 //          sub-pixel roughness (HDR, bloom), broken into glints
-//   foam: lines rolling onto beaches, lapping at quay walls, splash white water
+//   foam: a thin lace at the beaches, a trace along the quay walls, splash white water
+import { RIPPLE_LAYERS, SEA } from './ripples.js';
+
+const f = (v) => { const t = String(v); return /[.e]/.test(t) ? t : `${t}.0`; };
+
 export const WATER_PARS = /* glsl */ `
 varying vec3 vWaterWorld;
 uniform float uTime, uEdge, uRingEdge, uHasRefl, uHasSky, uReflPxPerRad;
-uniform sampler2D uMask, uRing, uUrban, uFetch, uRefl, uSkyLut;
+uniform sampler2D uMask, uRing, uUrban, uFetch, uRefl, uSkyLut, uRippleTex;
 uniform vec4 uMaskXf, uRingXf, uCoreBox, uUrbanXf, uFetchXf;
 uniform vec2 uMaskDec, uWind;
 uniform mat4 uReflMatrix;
-uniform vec3 uDeep, uShallow, uFoam, uSkyZenith, uSkyHorizon, uSunDir, uSunColor, uSkyScale;
+uniform vec3 uDeep, uGreen, uShallow, uFoam, uSkyZenith, uSkyHorizon, uSunDir, uSunColor, uSkyScale;
 uniform vec4 uRipples[MAX_RIPPLES];
 
 float wHash(vec2 p) { p = fract(p * vec2(127.31, 311.7)); p += dot(p, p + 34.17); return fract(p.x * p.y); }
@@ -43,44 +45,19 @@ vec3 wNoised(vec2 p) {
 }
 float wNoise(vec2 p) { return wNoised(p).x * 0.5 + 0.5; }
 
-// One wind-wave octave of wavelength L (m), rms slope s: two short-crested trains ±22° off the wind,
-// propagating at the deep-water phase speed c = sqrt(g L / 2π). Short octaves get sharp crests (ridged
-// profile, antialiased by the footprint): crisp light/dark ripple edges instead of soft blobs.
-// Returns the slope (dh/dx, dh/dz); adds the faded-out (sub-pixel) part of the slope variance to var.
-vec2 wOctave(vec2 p, float t, float L, float s, float fp, float seed, float ridge, inout float var) {
-  float fade = 1.0 - smoothstep(0.12, 0.45, fp / L);
-  var += s * s * (1.0 - fade * fade);
-  if (fade <= 0.0) return vec2(0.0);
-  float k = 1.0 / L;
-  float c = sqrt(1.5613 * L);                 // g / 2π = 1.5613
-  float e = 0.115 * clamp(fp / L * 4.0, 0.08, 1.0);
-  vec2 sl = vec2(0.0);
-  for (int j = 0; j < 2; j++) {
-    float a = (j == 0 ? 0.384 : -0.384) + seed * 0.37;
-    vec2 d = vec2(cos(a) * uWind.x - sin(a) * uWind.y, sin(a) * uWind.x + cos(a) * uWind.y);
-    vec2 q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x)));          // along / across the crests
-    float kk = k * (j == 0 ? 1.0 : 1.17);
-    vec3 nz = wNoised(vec2((q.x - c * t * (j == 0 ? 1.0 : 0.92)) * kk, q.y * kk * 0.5) + seed * 31.7 + float(j) * 7.3);
-    vec2 g = nz.yz;
-    g *= mix(1.0, -nz.x / sqrt(nz.x * nz.x + e * e) * 1.15, ridge);   // h = -|n|: sharp crests
-    g.y *= 0.5;                                                       // across-crest slopes are gentler
-    sl += (d * g.x + vec2(-d.y, d.x) * g.y) * (j == 0 ? 1.0 : 0.75);
-  }
-  // normalised: gradient-noise slope rms ≈ 0.45 per train → the octave's rms slope ≈ s
-  return sl * s * 1.75 * fade;
-}
-
-// wave-surface slope; var returns the sub-pixel slope variance (per axis)
-vec2 wSlope(vec2 p, float t, float fp, float rough, out float var) {
-  var = 0.0;
+// Slope of the visible ripples (dh/dx, dh/dz); var = slope variance per axis hidden inside the pixel.
+// bias: extra mip levels far out, so that ripples of a pixel's size calm down instead of twinkling.
+vec2 wSlope(vec2 p, float t, float rough, float bias, out float var) {
   vec2 s = vec2(0.0);
-  s += wOctave(p, t, 9.0, 0.022, fp, 0.0, 0.0, var);
-  s += wOctave(p, t, 3.2, 0.040, fp, 1.0, 0.3, var);
-  s += wOctave(p, t, 1.5, 0.048, fp, 2.0, 0.55, var);
-  s += wOctave(p, t, 0.7, 0.050, fp, 3.0, 0.7, var);
-  s += wOctave(p, t, 0.33, 0.046, fp, 4.0, 0.7, var);
-  s += wOctave(p, t, 0.16, 0.040, fp, 5.0, 0.6, var);
-  var = var * rough * rough + 2e-5;
+  var = 0.0;
+  ${RIPPLE_LAYERS.map((L, i) => `{
+    const vec2 r = vec2(${f(+Math.cos(L.turn).toFixed(5))}, ${f(+Math.sin(L.turn).toFixed(5))});
+    vec2 d = vec2(r.x * uWind.x - r.y * uWind.y, r.y * uWind.x + r.x * uWind.y);
+    vec3 m = texture(uRippleTex, vec2(dot(p, d) - ${f(L.speed)} * t, dot(p, vec2(-d.y, d.x))) * ${f(+(1 / L.tile).toFixed(6))} + ${f(+(0.37 * i).toFixed(2))}, bias).xyz;
+    s += (d * m.x + vec2(-d.y, d.x) * m.y) * ${f(L.slope)};
+    var += max(m.z - dot(m.xy, m.xy), 0.0) * ${f(+(0.5 * L.slope ** 2).toExponential(4))};
+  }`).join('\n  ')}
+  var = (var + 1.6e-3) * rough * rough + 1e-5; // + waves finer than the texture
   return s * rough;
 }
 
@@ -115,16 +92,18 @@ export const WATER_MAIN = /* glsl */ `
   float wFp = max(max(wFw.x, wFw.y), 1e-3);
   float wDetail = 1.0 - smoothstep(80.0, 1500.0, wDist);
   float wUrban = texture(uUrban, (vWaterWorld.xz - uUrbanXf.xy) * uUrbanXf.zw).r;
-  // sea state from the fetch: harbour basins (< 200 m) are almost mirror-calm
-  float wRough = mix(0.1, 1.0, smoothstep(140.0, 620.0, wFetch));
+  // sea state from the fetch: harbour basins are almost mirror-calm
+  float wRough = mix(${f(SEA.calm)}, 1.0, smoothstep(${f(SEA.from)}, ${f(SEA.to)}, wFetch));
+  vec2 wBend; // the ripple tile follows a slightly bent grid: its repeats never line up with the view
   // gusts: darker rough patches and smoother bands that mirror the low sky, drifting downwind (~50–300 m)
   {
     vec2 gp = vWaterWorld.xz - uWind * uTime * 1.6;
-    float g = wNoise(gp * 0.0062 + 3.1) * 0.65 + wNoise(gp * vec2(0.021, 0.013) - 7.7) * 0.35;
-    wRough *= mix(0.45, 1.25, smoothstep(0.3, 0.72, g));
+    float g1 = wNoise(gp * 0.0062 + 3.1), g2 = wNoise(gp * vec2(0.021, 0.013) - 7.7);
+    wRough *= mix(0.45, 1.25, smoothstep(0.3, 0.72, g1 * 0.65 + g2 * 0.35));
+    wBend = vec2(20.0 * g1, 7.0 * g2);
   }
   float wVar;
-  vec2 wSl = wSlope(vWaterWorld.xz, uTime, wFp, wRough, wVar);
+  vec2 wSl = wSlope(vWaterWorld.xz + wBend, uTime, wRough, mix(0.2, 1.6, smoothstep(12.0, 90.0, wDist)), wVar);
   // splash ripple rings
   float wRing = 0.0;
   for (int k = 0; k < MAX_RIPPLES; k++) {
@@ -155,17 +134,18 @@ export const WATER_COLOR = /* glsl */ `
   {
     // up-welling light by depth: turquoise over the pebbles of the beach shelf only, dark blue-green body
     float deepT = 1.0 - exp(-wDepth / 1.4);
-    diffuseColor.rgb = mix(uShallow, uDeep, deepT);
-    // foam: lines rolling onto beaches, lapping at quay walls (both need some wind)
+    // … and a green tint where the bottom is not yet far away
+    diffuseColor.rgb = mix(uShallow, mix(uGreen, uDeep, 1.0 - exp(-wDepth / 14.0)), deepT);
+    // foam: a thin lace where wavelets run out on the beach, a trace of it along quay walls (both need some wind)
     float n1 = wNoise(vWaterWorld.xz * 0.45 + vec2(uTime * 0.11, -uTime * 0.07));
-    float n2 = wNoise(vWaterWorld.xz * 1.7 - vec2(uTime * 0.2, uTime * 0.13));
-    float lap = 0.55 + 0.45 * sin(uTime * 1.7 + dot(vWaterWorld.xz, vec2(0.13, 0.09)) + n1 * 4.0);
-    float quayFoam = (1.0 - smoothstep(-0.7, 0.2 + 0.6 * lap * n1, wSd)) * (0.35 + 0.65 * n2);
-    float ph = fract(wSd * 0.28 + uTime * 0.09 + n1 * 0.35);
-    float beachLines = smoothstep(0.80, 0.97, ph) * (1.0 - smoothstep(0.97, 1.0, ph)) * (1.0 - smoothstep(2.0, 9.0, wSd));
-    float beachEdge = 1.0 - smoothstep(-0.8, 0.9 + 1.0 * n1, wSd);
-    float beachFoam = max(beachLines * smoothstep(0.4, 0.8, n2), beachEdge * (0.3 + 0.6 * n2));
-    wFoam = clamp(mix(beachFoam, quayFoam, wUrban) * smoothstep(0.15, 0.6, wRough) + wRing * 0.8, 0.0, 1.0) * wDetail;
+    float n2 = wNoise(vWaterWorld.xz * 2.3 - vec2(uTime * 0.2, uTime * 0.13));
+    float n3 = wNoise(vWaterWorld.xz * 8.0 + vec2(uTime * 0.25, uTime * 0.17));
+    float lace = smoothstep(0.50, 0.68, n2 * 0.45 + n3 * 0.55);
+    float run = 0.5 + 0.5 * sin(uTime * 0.9 + n1 * 9.0);                    // each wavelet arrives at its own time
+    float quayFoam = 0.35 * lace * (1.0 - smoothstep(-0.7, 0.15 + 0.3 * run, wSd));
+    float beachEdge = 1.0 - smoothstep(0.0, 0.18 + 0.12 * n2, abs(wSd - wEdge - 0.45 - 0.5 * run));
+    float beachFoam = max(beachEdge * (0.25 + 0.6 * lace), 0.45 * lace * (1.0 - smoothstep(wEdge, wEdge + 1.6 + run, wSd)));
+    wFoam = clamp(mix(beachFoam, quayFoam, wUrban) * smoothstep(0.15, 0.6, wRough) * 0.8 + wRing * 0.8, 0.0, 1.0) * wDetail;
     diffuseColor.rgb = mix(diffuseColor.rgb, uFoam, wFoam);
     // transparency of the water column (the lake bed shows through on the shelf only)
     diffuseColor.a = 1.0 - exp(-wDepth * 0.9);
@@ -182,32 +162,31 @@ export const WATER_ROUGHNESS = /* glsl */ `
 export const WATER_LIGHT = /* glsl */ `
   {
     vec3 V = normalize(cameraPosition - vWaterWorld);
-    // sub-pixel facets: at grazing angles the visible ones lean towards the viewer (the others are hidden
-    // behind crests) → lower Fresnel (more of the dark water body) and reflections of higher, bluer sky
+    // facets inside the pixel: at grazing angles the visible ones lean towards the viewer (the others are hidden
+    // behind crests) → lower Fresnel (more of the water's own colour) and reflections from a little higher up
     float sigS = sqrt(wVar);
     float graze = 1.0 - smoothstep(0.03, 0.5, V.y);
     vec2 vh = V.xz / max(length(V.xz), 1e-4);
-    vec3 Ne = normalize(wN + vec3(vh.x, 0.0, vh.y) * sigS * 0.85 * graze);
+    vec3 Ne = normalize(wN + vec3(vh.x, 0.0, vh.y) * sigS * 1.5 * graze);
     float nv = clamp(dot(Ne, V), 0.0, 1.0);
-    float F = (0.02 + 0.98 * pow(1.0 - nv, 5.0)) * (1.0 - wFoam);
+    // (averaged over the facets, rough water never reflects like a mirror, even towards the horizon)
+    float F = (0.02 + 0.98 * pow(1.0 - min(nv + 1.1 * sigS * graze, 1.0), 5.0)) * (1.0 - wFoam);
     vec3 R = reflect(-V, Ne);
-    R.y = max(R.y, 0.0);
-    // vertical spread of the reflected rays by the sub-pixel slopes
-    float sig = 2.0 * sigS;
+    R.y = abs(R.y);   // a facet turned away is hidden; what shows there is the next crest
+    float sig = 1.9 * sigS;
     float hl = length(R.xz);
     vec2 hd = hl > 1e-4 ? R.xz / hl : vec2(0.0, 1.0);
     float el0 = atan(R.y, hl);
-    // tap spacing (mirror-image pixels) → mip level: the taps blend into one smooth vertical smear
-    float tapLod = clamp(log2(max(1.0, sig * 0.8 * uReflPxPerRad)) - 0.5, 0.0, 6.0);
+    // tap spacing (mirror-image pixels) → mip level: the taps blend into one smooth spread
+    float tapLod = clamp(log2(max(1.0, sig * 0.8 * uReflPxPerRad)) - 0.7, 0.0, 6.0);
     float t = max(wDist, 40.0);
     vec3 refl = vec3(0.0);
     float wsum = 0.0;
-    for (int k = 0; k < 6; k++) {
-      float o = (float(k) - 2.5) * 0.75;                // -1.9 … 1.9 σ
+    for (int k = 0; k < 5; k++) {
+      float o = (float(k) - 2.0) * 0.8;                // -1.6 … 1.6 σ
       float w = exp(-0.5 * o * o);
-      float el = clamp(el0 + o * sig, 0.0015, 1.5);
-      vec3 d = vec3(hd * cos(el), sin(el));
-      d = vec3(d.x, d.z, d.y);
+      float el = clamp(abs(el0 + o * sig), 0.0015, 1.5);
+      vec3 d = vec3(hd.x * cos(el), sin(el), hd.y * cos(el));
       vec3 c;
       bool hit = false;
       if (uHasRefl > 0.5) {
@@ -215,8 +194,8 @@ export const WATER_LIGHT = /* glsl */ `
         // line from the mirrored eye through P
         vec4 rc = uReflMatrix * vec4(vWaterWorld + d * t, 1.0);
         vec2 ruv = rc.xy / rc.w;
-        if (rc.w > 0.0 && ruv.x > 0.0 && ruv.x < 1.0 && ruv.y > 0.0 && ruv.y < 1.0) {
-          c = textureLod(uRefl, ruv, tapLod).rgb;
+        if (rc.w > 0.0 && ruv.y > 0.0 && ruv.y < 1.0) {   // beyond the sides: the picture's edge, not bare sky
+          c = textureLod(uRefl, vec2(clamp(ruv.x, 0.003, 0.997), ruv.y), tapLod).rgb;
           hit = true;
         }
       }

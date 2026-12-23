@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Street furniture: OSM + roads.json -> public/data/props/props.json (local frame, decimetres)."""
-import json, math, pathlib
+import gzip, json, math, pathlib
 import numpy as np
 from pyproj import Transformer
 from shapely.geometry import LineString, Point, Polygon
@@ -181,6 +181,15 @@ def underground(t):
     return t.get('indoor') == 'yes' or t.get('location') in ('indoor', 'underground') or str(t.get('layer', '0')).startswith('-')
 
 
+# where the game draws lawn (1 m cells)
+GRASS = np.frombuffer(gzip.decompress((ROOT / 'public/data/grass/mask.bin.gz').read_bytes()), np.uint8, 2500 * 3000).reshape(3000, 2500)
+
+
+def on_grass(x, z, r=1):
+    i, j = int(x + 1250), int(z + 1500)
+    return bool(GRASS[max(j - r, 0):j + r + 1, max(i - r, 0):i + r + 1].any())
+
+
 stats = {}
 points = {k: [] for k in ('lamp', 'bench', 'fountain', 'shelter')}
 tagged = [e for e in OSM if e.get('tags')]
@@ -254,10 +263,28 @@ for e in tagged:
         if len(g) >= 4:
             x, z = pos(e)
             add_fountain(x, z, min(max(math.sqrt(Polygon(g).area / math.pi), 0.8), 9.0))
+
+
+def beside_path(x, z, r, reach=4.0):
+    """The nearest place (within `reach`) where a thing of radius r leaves every footpath free: r beyond the path's
+    edge (of paths wider than 5 m, 2.5 m from the centreline). The mapped point when there is none."""
+    def free_(a, b):
+        return (inside(a, b) and not in_building(a, b) and all(math.hypot(a - fx, b - fz) >= max(4, r + fr) for fx, fz, fr, _ in fountains)
+                and all(d >= min(w['half'], 2.5) + r + 0.15 for w, d in near_ways(Point(a, b), r + 0.2)))
+    if free_(x, z):
+        return x, z
+    for d in np.arange(0.5, reach + 0.01, 0.5):
+        for a in range(0, 360, 20):
+            p = x + d * math.cos(math.radians(a)), z + d * math.sin(math.radians(a))
+            if free_(*p) and abs(height_at(*p) - height_at(x, z)) < 0.5:
+                return p
+    return x, z
+
+
 for kind, r in (('fountain', 1.15), ('drinking_water', 0.65)):
     for e in tagged:
         if e['type'] == 'node' and e['tags'].get('amenity') == kind and not underground(e['tags']):
-            add_fountain(*pos(e), r)
+            add_fountain(*beside_path(*pos(e), max(r, 0.9)), r)
 points['fountain'] = fountains
 
 # ---- benches
@@ -356,6 +383,54 @@ for k in ('ways_wall', 'ways_fence', 'ways_retaining_skipped', 'pieces_kept', 'p
 # walls the metro layer draws itself (stairwell parapets: public/data/metro/metro.json "stairwells")
 _metro = json.loads((ROOT / 'public/data/metro/metro.json').read_text())
 METRO_OWNED = {i for s in _metro.get('stairwells', []) for i in s.get('osm', [])}
+SEAT_H = 0.5           # m, walls standing free on a square
+
+
+def seat_walls():
+    """Untagged walls that stand free on a square: level paving on both sides and a public way within 7 m on each
+    side. They are seats and planter edges (at the default 1.4 m they cut Place de la Gare in blocks, QA w13
+    gare-07); garden walls and promenade parapets have a public side only once. A short wall that ends within 2 m of
+    one of them (a stub: 8 m) belongs to it, and a small ring (or nearly one) is judged from the outside."""
+    cand = [(e['id'], LineString(geom(e))) for e in OSM if e['type'] == 'way' and len(e.get('geometry', [])) > 1
+            and e.get('tags', {}).get('barrier') == 'wall' and not {'height', 'wall'} & e['tags'].keys()
+            and any(inside(*p) for p in geom(e))]
+
+    def public(p, wall):
+        for w, d in near_ways(Point(p), 7.0):
+            if d <= 7.0 and w['kind'] not in ('service', 'track') and not w['indoor']:
+                q = w['line'].interpolate(w['line'].project(Point(p)))
+                if d < 1e-6 or not LineString([p, (q.x, q.y)]).intersects(wall):
+                    return True
+        return False
+
+    def free_standing(line):
+        ring = Polygon(line.coords).buffer(0) if len(line.coords) > 3 and line.length < 60 and math.dist(line.coords[0], line.coords[-1]) < 6 else None
+        n = max(2, int(line.length / 1.5))
+        ok = 0
+        for k in range(n + 1):
+            s = line.length * k / n
+            a, b, c = line.interpolate(max(s - 0.5, 0)), line.interpolate(min(s + 0.5, line.length)), line.interpolate(s)
+            L = math.dist((a.x, a.y), (b.x, b.y)) or 1
+            nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
+            sides = [(c.x + nx * d, c.y + nz * d) for d in (1.4, -1.4)]
+            level = abs(height_at(*sides[0]) - height_at(*sides[1])) < 0.35
+            open_ = [p for p in sides if not (ring and ring.contains(Point(p)))]
+            ok += level and all(inside(*p) and not on_grass(*p, 0) and not in_building(*p) and public(p, line) for p in open_)
+        return ok >= 0.6 * (n + 1)
+
+    seat = {i for i, l in cand if free_standing(l)}
+    ends = {i: [Point(l.coords[0]), Point(l.coords[-1])] for i, l in cand}
+    lines_ = dict(cand)
+    more = True
+    while more:
+        more = {i for i, l in cand if i not in seat and l.length < 30
+                and any(lines_[j].distance(p) < (8 if l.length < 8 else 2) for j in seat for p in ends[i])}
+        seat |= more
+    return seat
+
+
+SEAT_WALLS = seat_walls()
+stats['ways_seat_walls'] = len(SEAT_WALLS)
 for e in OSM:
     t = e.get('tags', {})
     b = t.get('barrier')
@@ -373,7 +448,7 @@ for e in OSM:
     if underground(t):
         continue
     kind = 'fence' if b == 'fence' else 'wall'
-    default = {'fence': 1.1, 'wall': 1.4, 'city_wall': 4.0}[b]
+    default = SEAT_H if e['id'] in SEAT_WALLS else {'fence': 1.1, 'wall': 1.4, 'city_wall': 4.0}[b]
     try:
         h = min(max(float(str(t.get('height', default)).split()[0]), 0.5), 4.0)
     except ValueError:
@@ -414,7 +489,7 @@ for e in OSM:
 
 
 # ---------------------------------------------------------------- Wave 5: dressed streets
-import gzip, struct, random
+import struct, random
 rnd = random.Random(7)
 raw = (ROOT / 'public/data/buildings/footprints.bin.gz').read_bytes()
 raw = gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw
@@ -673,15 +748,6 @@ for e in tagged:
         if p:
             extra['bins'].append((*p, rnd.uniform(0, 360)))
             occupy(*p, 0.35)
-_m = gzip.decompress((ROOT / 'public/data/grass/mask.bin.gz').read_bytes())
-GRASS = np.frombuffer(_m, np.uint8, 2500 * 3000).reshape(3000, 2500)
-
-
-def on_grass(x, z):
-    i, j = int(x + 1250), int(z + 1500)
-    return bool(GRASS[max(j - 1, 0):j + 2, max(i - 1, 0):i + 2].any())
-
-
 def relief(x, z):
     hs = [height(x + a, z + b) for a in (-1.5, 0, 1.5) for b in (-1.5, 0, 1.5)]
     return max(hs) - min(hs)
@@ -921,6 +987,11 @@ for w in ROADS:  # priority road: along primaries, after junctions
         end_sign(6, w, True, False, 220, 14)
 
 # street-name plates: on the facade right beside the building corner next to a junction
+# spots where the game draws no wall behind the footprint (landmark models, open ground floors, closed-up blocks):
+# measured in the running game by tools/wall-mounts.mjs --write
+NO_WALL = json.load(open(ROOT / 'pipeline/props/no_wall.json')) if (ROOT / 'pipeline/props/no_wall.json').exists() else []
+
+
 def corners(j, reach=16):
     """(distance, x, z, nx, nz) plate spots 0.45 m from each real footprint corner near j, facing the street."""
     out = []
@@ -943,6 +1014,8 @@ def corners(j, reach=16):
                 nx, nz = -uz, ux
                 if fp[i].contains(Point(x + nx * 0.2, z + nz * 0.2)):
                     nx, nz = -nx, -nz
+                if any(math.dist((x, z), q) < 0.3 for q in NO_WALL):
+                    continue
                 if in_fp(x + nx * 0.6, z + nz * 0.6) or (j[0] - x) * nx + (j[1] - z) * nz <= 0.5 or centre_dist(x + nx * 0.2, z + nz * 0.2) < 1.2:
                     continue
                 out.append((math.dist((x, z), j), x + nx * 0.03, z + nz * 0.03, nx, nz))
@@ -995,7 +1068,42 @@ def bench_ok(x, z, h):
     return not hits_trunk(LineString([a, b]), 0.6) and rect_relief(x, z, h, -1.0, 1.0, -0.9, 0.45) <= BENCH_RELIEF
 
 
+def path_side(x, z, h):
+    """A bench stands at the edge of a path, never on it (QA w13 ouchy-13: a seat in the middle of the Quai de
+    Belgique): behind the edge of ways up to 6 m wide, on the side it was mapped on, facing the path. On wider
+    ones (squares, pedestrian streets) it keeps its place 1.5 m clear of the riding line. None: no room."""
+    def clash(a, b):
+        return [(w, d) for w, d in near_ways(Point(a, b), 1.0)
+                if not w['bridge'] and d < (w['half'] + 0.35 if w['half'] <= 3.0 else 1.5)]
+    bad = clash(x, z)
+    if not bad:
+        return x, z, h
+    w, _ = min(bad, key=lambda c: c[1])
+    s = w['line'].project(Point(x, z))
+    a, b, q = w['line'].interpolate(max(s - 0.5, 0)), w['line'].interpolate(min(s + 0.5, w['line'].length)), w['line'].interpolate(s)
+    L = math.dist((a.x, a.y), (b.x, b.y)) or 1
+    nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
+    own = 1 if (x - q.x) * nx + (z - q.y) * nz >= 0 else -1
+    gap = (w['half'] if w['half'] <= 3.0 else 1.1) + 0.45
+    for side in (own, -own):
+        for along in (0, 1.5, -1.5, 3, -3):
+            px, pz = q.x + nx * side * gap - nz * along, q.y + nz * side * gap + nx * along
+            face = heading_to(px, pz, px - nx * side, pz - nz * side)
+            if (inside(px, pz) and not clash(px, pz) and not in_building(px, pz) and not in_fp(px, pz)
+                    and height(px, pz) > META['lakeLevel'] + 0.05 and not near_dock(Point(px, pz), 0.95)
+                    and not_on_pole(px, pz) and bench_ok(px, pz, face)):
+                return px, pz, face
+    return None
+
+
 stats['benchesSteep'] = sum(not bench_ok(*p) for p in points['bench'])
+_side = [path_side(*p) for p in points['bench']]
+stats['benchesOffPath'] = sum(q is not None and q[:2] != p[:2] for p, q in zip(points['bench'], _side))
+stats['benchesNoRoom'] = sum(q is None for q in _side)
+points['bench'] = []
+for q in _side:
+    if q and all(math.dist(q[:2], p[:2]) >= 1.9 for p in points['bench']):
+        points['bench'].append(q)
 points['bench'] = [p for p in points['bench'] if bench_ok(*p)]
 for k, d in (('bins', 0.55), ('tables', 1.0), ('planters', 0.6), ('racks', 1.0)):
     extra[k] = [p for p in extra[k] if not hits_trunk(Point(p[:2]), d)]

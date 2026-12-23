@@ -5,10 +5,7 @@
    "op": "cut",
    "building": 973,
    "way": 44647283,
-   "at": [
-    -279.2,
-    -687.0
-   ],
+   "at": [-279.2, -687.0],
    "radius": 6,
    "half": 1.5,
    "why": "Passerelle Lucy-Dutoit deck runs over the Parking Saint-Francois roof; a 0.3 m sliver of the ring was left across the deck"
@@ -17,10 +14,7 @@
    "op": "cut",
    "building": 767,
    "way": 916821899,
-   "at": [
-    79.5,
-    -842.3
-   ],
+   "at": [79.5, -842.3],
    "radius": 4,
    "half": 1.0,
    "why": "sidewalk grazes the corner of 767 (centreline 0.37 m from the ring)"
@@ -29,10 +23,7 @@
    "op": "cut",
    "building": 1361,
    "way": 48473271,
-   "at": [
-    412.9,
-    -313.3
-   ],
+   "at": [412.9, -313.3],
    "radius": 4,
    "half": 1.2,
    "why": "footway meets the building corner (centreline 0.6 m from the ring)"
@@ -41,13 +32,714 @@
    "op": "cut",
    "building": 1012,
    "way": 360123305,
-   "at": [
-    430.3,
-    -608.1
-   ],
+   "at": [430.3, -608.1],
    "radius": 4,
    "half": 1.0,
    "why": "Mon-Repos roof-park footway clips the tip of a stepped ring of the Parking Mon-Repos"
+  },
+  {
+   "op": "add",
+   "building": 55,
+   "ring": [
+    [-406.09, -1486.36],
+    [-405.96, -1486.29],
+    [-405.46, -1486.46],
+    [-404.73, -1487.64],
+    [-405.13, -1487.9],
+    [-405.21, -1487.79],
+    [-405.09, -1487.7]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 93,
+   "ring": [
+    [-812.4, -1469.75],
+    [-811.59, -1469.48],
+    [-810.71, -1469.56],
+    [-812.09, -1470.35]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 138,
+   "ring": [
+    [790.39, -1401.69],
+    [790.53, -1403.79],
+    [789.98, -1403.78],
+    [789.84, -1401.72]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 303,
+   "ring": [
+    [-674.38, -1266.05],
+    [-674.47, -1265.92],
+    [-669.51, -1262.05],
+    [-669.36, -1262.24]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 390,
+   "ring": [
+    [-469.3, -1270.77],
+    [-470.01, -1271.19],
+    [-470.13, -1271.8],
+    [-470.25, -1271.77],
+    [-470.03, -1271.16],
+    [-469.47, -1270.59],
+    [-468.01, -1269.75],
+    [-467.53, -1269.65],
+    [-466.99, -1269.72],
+    [-468.89, -1270.85]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 431,
+   "ring": [
+    [-219.09, -1219.19],
+    [-219.1, -1218.83],
+    [-218.31, -1218.46],
+    [-218.32, -1217.7],
+    [-218.03, -1217.7],
+    [-217.66, -1218.57]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 386,
+   "ring": [
+    [-70.33, -1250.12],
+    [-70.76, -1249.11],
+    [-70.67, -1249.07],
+    [-69.65, -1250.99],
+    [-69.81, -1251.46],
+    [-70.1, -1251.85],
+    [-70.86, -1250.39]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 473,
+   "ring": [
+    [-305.91, -1168.72],
+    [-310.36, -1163.64],
+    [-309.92, -1163.28]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 465,
+   "ring": [
+    [-412.62, -1179.35],
+    [-413.32, -1179.69],
+    [-413.85, -1178.62],
+    [-413.21, -1178.16]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 471,
+   "ring": [
+    [-665.25, -1230.07],
+    [-666.54, -1230.95],
+    [-666.61, -1230.53],
+    [-666.56, -1230.08],
+    [-665.56, -1229.28],
+    [-665.5, -1229.37],
+    [-665.62, -1229.46]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 476,
+   "ring": [
+    [618.41, -1225.94],
+    [618.41, -1227.1],
+    [617.8, -1227.08],
+    [617.81, -1225.94]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 536,
+   "ring": [
+    [1080.44, -1130.0],
+    [1080.38, -1130.02],
+    [1080.44, -1129.99],
+    [1079.93, -1128.5],
+    [1080.28, -1128.71],
+    [1080.62, -1129.05],
+    [1081.13, -1130.35],
+    [1081.22, -1130.98],
+    [1081.01, -1131.68]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 536,
+   "ring": [
+    [1073.55, -1108.02],
+    [1073.62, -1108.82],
+    [1073.36, -1109.47],
+    [1072.65, -1108.05],
+    [1073.43, -1107.66]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 618,
+   "ring": [
+    [347.6, -1039.71],
+    [348.88, -1039.85],
+    [348.78, -1040.23],
+    [348.04, -1040.15],
+    [347.89, -1041.57],
+    [347.44, -1041.73],
+    [347.68, -1039.72]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 590,
+   "ring": [
+    [156.45, -1051.75],
+    [156.54, -1051.71],
+    [157.82, -1054.38],
+    [157.46, -1054.51]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 687,
+   "ring": [
+    [-300.86, -1004.06],
+    [-300.98, -1004.02],
+    [-299.99, -1001.8],
+    [-299.4, -1002.29]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 744,
+   "ring": [
+    [38.07, -925.28],
+    [37.68, -925.65],
+    [36.5, -924.57],
+    [36.95, -924.12]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 741,
+   "ring": [
+    [-676.55, -928.56],
+    [-676.32, -928.57],
+    [-675.1, -931.79],
+    [-675.23, -931.85],
+    [-675.33, -931.88]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 845,
+   "ring": [
+    [356.86, -786.55],
+    [363.98, -790.91],
+    [363.9, -791.05],
+    [365.6, -792.59],
+    [356.56, -786.48]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 845,
+   "ring": [
+    [343.35, -782.86],
+    [343.26, -783.3],
+    [328.37, -779.82]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 787,
+   "ring": [
+    [40.95, -848.03],
+    [40.99, -847.26],
+    [42.6, -846.38],
+    [42.92, -847.0]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 893,
+   "ring": [
+    [124.1, -738.42],
+    [124.07, -737.45],
+    [125.23, -737.42],
+    [125.23, -738.42]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 831,
+   "ring": [
+    [401.02, -778.19],
+    [401.44, -778.49],
+    [401.26, -779.94],
+    [400.75, -779.87]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 716,
+   "ring": [
+    [-74.02, -953.99],
+    [-74.68, -953.82],
+    [-75.31, -953.32],
+    [-73.31, -953.81],
+    [-73.35, -954.03]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 716,
+   "ring": [
+    [-106.72, -951.39],
+    [-107.65, -951.88],
+    [-108.44, -950.37],
+    [-107.96, -950.12],
+    [-107.22, -951.53],
+    [-106.77, -951.29]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 843,
+   "ring": [
+    [44.47, -816.85],
+    [43.93, -816.99],
+    [43.77, -814.28],
+    [44.15, -814.21]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 843,
+   "ring": [
+    [40.72, -814.96],
+    [43.56, -814.43],
+    [43.55, -814.56],
+    [40.79, -815.53]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 931,
+   "ring": [
+    [-687.01, -713.77],
+    [-692.15, -715.44],
+    [-692.06, -715.12],
+    [-687.07, -713.58]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 948,
+   "ring": [
+    [415.7, -708.71],
+    [414.97, -707.7],
+    [416.02, -707.61],
+    [416.48, -707.75],
+    [416.86, -707.99]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 958,
+   "ring": [
+    [165.34, -678.27],
+    [164.4, -678.25],
+    [166.97, -677.53],
+    [167.04, -678.11]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 958,
+   "ring": [
+    [101.48, -675.01],
+    [102.46, -679.1],
+    [101.66, -679.26],
+    [100.84, -675.15]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 958,
+   "ring": [
+    [99.35, -667.74],
+    [98.94, -665.66],
+    [99.52, -665.57],
+    [99.83, -667.63]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 958,
+   "ring": [
+    [181.03, -674.87],
+    [179.6, -675.21],
+    [179.68, -674.82],
+    [179.86, -674.45],
+    [180.88, -674.2]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 867,
+   "ring": [
+    [-338.07, -751.46],
+    [-338.0, -751.7],
+    [-341.16, -752.65],
+    [-341.23, -752.4]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1099,
+   "ring": [
+    [-802.35, -537.39],
+    [-801.29, -537.38],
+    [-800.82, -537.63],
+    [-800.5, -537.96],
+    [-801.98, -538.47]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1110,
+   "ring": [
+    [-689.55, -509.8],
+    [-688.86, -509.37],
+    [-688.89, -509.31],
+    [-688.36, -509.06],
+    [-686.74, -508.07],
+    [-686.68, -508.16],
+    [-686.54, -508.44],
+    [-689.38, -510.17]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 975,
+   "ring": [
+    [186.31, -672.12],
+    [187.26, -675.49],
+    [187.0, -675.56],
+    [185.81, -672.26]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1000,
+   "ring": [
+    [-154.97, -624.32],
+    [-155.24, -623.81],
+    [-153.94, -621.79],
+    [-153.7, -621.31],
+    [-153.57, -622.27]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1218,
+   "ring": [
+    [-1147.19, -440.45],
+    [-1146.34, -437.26],
+    [-1146.1, -437.33],
+    [-1146.91, -440.52]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1218,
+   "ring": [
+    [-1139.94, -412.19],
+    [-1139.76, -412.32],
+    [-1140.01, -413.29],
+    [-1139.96, -413.7],
+    [-1140.18, -414.73],
+    [-1140.36, -414.69],
+    [-1140.73, -416.13],
+    [-1140.95, -416.15]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1355,
+   "ring": [
+    [1112.44, -319.83],
+    [1116.35, -319.05],
+    [1116.41, -319.34],
+    [1112.7, -320.07],
+    [1112.82, -320.82]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1513,
+   "ring": [
+    [1131.24, -221.69],
+    [1131.18, -221.39],
+    [1134.37, -220.61],
+    [1134.46, -221.0]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1464,
+   "ring": [
+    [1155.01, -233.64],
+    [1155.25, -233.9],
+    [1155.48, -234.33],
+    [1155.65, -235.29],
+    [1155.1, -235.36],
+    [1155.08, -235.22],
+    [1155.23, -235.2]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1214,
+   "ring": [
+    [-334.16, -416.79],
+    [-333.93, -416.89],
+    [-333.18, -420.34],
+    [-333.53, -419.91]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1590,
+   "ring": [
+    [16.01, -170.83],
+    [16.39, -170.75],
+    [17.21, -172.25],
+    [16.91, -172.42]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1595,
+   "ring": [
+    [533.92, -142.05],
+    [533.58, -142.12],
+    [533.1, -142.1],
+    [532.07, -141.65],
+    [533.11, -140.91]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1539,
+   "ring": [
+    [-389.42, -213.13],
+    [-389.5, -212.8],
+    [-386.37, -211.79],
+    [-386.27, -212.11]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1623,
+   "ring": [
+    [1148.49, -143.34],
+    [1148.88, -142.74],
+    [1149.44, -142.77],
+    [1149.46, -142.37],
+    [1150.12, -142.15],
+    [1150.06, -143.42]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1810,
+   "ring": [
+    [427.56, 21.39],
+    [428.15, 21.41],
+    [428.62, 21.28],
+    [429.03, 21.03],
+    [429.35, 20.67],
+    [427.96, 20.28]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1779,
+   "ring": [
+    [-454.9, 2.49],
+    [-454.84, 2.34],
+    [-457.87, 1.06],
+    [-457.97, 1.27]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 1875,
+   "ring": [
+    [1186.2, 74.94],
+    [1186.7, 74.66],
+    [1186.59, 73.92],
+    [1187.27, 73.82],
+    [1187.35, 73.39],
+    [1186.0, 73.59]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 2154,
+   "ring": [
+    [1021.03, 304.67],
+    [1020.03, 303.97],
+    [1019.57, 305.28],
+    [1020.67, 305.67]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 2454,
+   "ring": [
+    [-252.09, 546.66],
+    [-255.59, 545.7],
+    [-255.78, 545.89],
+    [-252.16, 546.93]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 2450,
+   "ring": [
+    [-507.37, 565.23],
+    [-511.58, 564.36],
+    [-511.6, 564.46],
+    [-511.61, 564.51],
+    [-507.4, 565.45]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 2656,
+   "ring": [
+    [-587.87, 754.9],
+    [-588.64, 758.32],
+    [-587.22, 755.2]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 2656,
+   "ring": [
+    [-576.71, 764.74],
+    [-577.45, 768.06],
+    [-576.7, 768.22],
+    [-575.98, 764.9]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 2540,
+   "ring": [
+    [14.26, 609.08],
+    [14.41, 609.46],
+    [14.9, 610.15],
+    [15.4, 609.87],
+    [16.31, 610.24],
+    [16.54, 610.01]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 2667,
+   "ring": [
+    [-507.73, 747.15],
+    [-507.03, 750.17],
+    [-506.69, 750.11],
+    [-507.34, 746.54],
+    [-507.61, 746.59],
+    [-507.49, 747.09]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
+  },
+  {
+   "op": "add",
+   "building": 2758,
+   "ring": [
+    [557.17, -1434.02],
+    [558.27, -1433.87],
+    [554.98, -1435.77]
+   ],
+   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
   }
  ]
 }

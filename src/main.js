@@ -16,9 +16,13 @@ import * as geo from './core/geo.js';
 import assets, { loadStats } from './core/assets.js';
 import { Heightfield } from './core/heightfield.js';
 import { events } from './core/events.js';
+import { sweep } from './core/release.js';
 import { CollisionWorld } from './physics/collision.js';
 import { LAYERS, COLLIDERS } from './world/layers.js';
 import { startBootPreload } from './core/preload.js';
+import { startPbrLoads } from './core/pbr.js';
+import { createWarmUp } from './core/warm.js';
+import { pace } from './core/slice.js';
 import { createPost } from './render/post.js';
 import { presetFor } from './render/settings.js';
 
@@ -55,8 +59,8 @@ const quality = {
   // also off by default under automation (screenshots / benchmarks stay at full size), ?dynres forces it on.
   dynamicResolution: params.has('dynres') || (!params.has('fixedres') && !navigator.webdriver),
   renderScale: 1,
-  minScale: 0.75,
-  gpuBudgetMs: 14, // GPU ms per frame above which the scale drops (60 fps with headroom for the CPU side)
+  minScale: 0.5,
+  tier: 0, // 0 = the preset as is, 1 = lighter post, 2 = lightest (set by the dynamic resolution when pixels alone don't do it)
 };
 let renderer;
 try {
@@ -90,6 +94,13 @@ game.post = post;
 const dynres = createDynamicResolution(renderer, quality);
 game.dynres = dynres;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+// Every material is drawn into the HDR target (or the mirror and cloud targets: same settings), never straight to the
+// canvas, so compile() must build that variant whoever calls it (unless the caller set a target of its own).
+const compileCanvas = renderer.compile.bind(renderer);
+const compile = (...a) => (renderer.getRenderTarget() ? compileCanvas(...a) : post.withSceneTarget(() => compileCanvas(...a)));
+let warm = null;
+renderer.compile = (...a) => { const r = compile(...a); warm?.adopt(); return r; };
+renderer.debug.checkShaderErrors = false; // waits for the driver at every first use; core/warm.js reports broken shaders
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = quality.shadows;
@@ -188,17 +199,19 @@ function uploadTextures() {
     }
   });
 }
-let warming = null, warmAgain = false;
+const mirrorNames = ['water:reflect-proxy'];
+if (wanted('water')) early(import('./world/water/reflection.js').then((m) => mirrorNames.push(...m.INCLUDE)));
+warm = createWarmUp({
+  renderer, scene, camera, compile, compileCanvas,
+  mirrored: (o) => { for (let p = o; p; p = p.parent) if (mirrorNames.includes(p.name)) return true; return false; },
+  clip: () => [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)],
+});
+ctx.warm = warm;
+game.warm = warm.stats;
 function warmUp() {
   if (!ctx.layers.sky && wanted('sky')) return;
-  if (warming) { warmAgain = true; return; }
-  warming = (async () => {
-    do {
-      warmAgain = false;
-      uploadTextures();
-      try { await post.withSceneTarget(() => renderer.compileAsync(scene, camera)); } catch { /* compiled on first render instead */ }
-    } while (warmAgain);
-  })().finally(() => { warming = null; });
+  uploadTextures();
+  warm.look();
 }
 
 // ------------------------------------------------------------------ heightfield + collision
@@ -361,17 +374,20 @@ function frame(timestamp) {
   if (ctx.state === 'ride' && ctx.player?.position) ctx.focus.copy(ctx.player.position);
   else if (flyover?.focus) ctx.focus.copy(flyover.focus);
   orbitControls?.update();
+  warm.hold(); // what the layers added since the last frame: the lake mirror draws during the updates
   for (const name of LAYER_NAMES) ctx.layers[name]?.update?.(dt, ctx);
   for (const fn of ctx._updates) fn(dt, ctx);
   ctx.hud?.update?.(dt, ctx);
   adaptNearPlane();
+  warm.frame();
   dynres.render(scene, camera, dt);
+  warm.after();
   game.frames = (game.frames || 0) + 1;
 }
 
 events.on?.('quality', () => { // the HUD menu sets quality.pixelRatio (and the renderer's) directly
   dynres.apply();
-  post.setPreset(presetFor(quality, params.get('post')));
+  dynres.setTier(quality.tier);
 });
 
 window.addEventListener('resize', () => {
@@ -389,9 +405,15 @@ window.addEventListener('keydown', (e) => {
 // Last warm-up with the first flyover pose (or the ride/debug camera) in place.
 {
   const tW = performance.now();
-  await warming;
+  ctx.layers.sky?.prepare?.();
+  for (const name of LAYER_NAMES) ctx.layers[name]?.update?.(0, ctx); // the first update still swaps some materials
   uploadTextures();
-  try { await post.withSceneTarget(() => renderer.compileAsync(scene, camera)); } catch { /* compiled on first render instead */ }
+  post.warm(warm);
+  await warm.settle();
+  warm.stats.unplanned.length = 0;
+  warm.background();
+  post.render(scene, camera); // the background, the mirror and the first uploads, still behind the loading screen
+  warm.adopt();
   game.timings.warmup = Math.round(performance.now() - tW);
 }
 
@@ -399,7 +421,9 @@ loading.hide();
 game.timings.ready = Math.round(performance.now() - T0);
 game.loadStats = loadStats;
 performance.mark('ca:ready');
+pace(); // from here on, late layers build in small pieces
 game.ready = true;
+startPbrLoads({ streetFirst: !flyover, renderer });
 
 if (flyover) {
   ctx.setState('flyover');
@@ -410,6 +434,13 @@ if (flyover) {
   ctx.setState('debug');
 }
 renderer.setAnimationLoop(frame);
+// Free the JS copies of static geometry once uploaded (core/release.js); late layers are picked up as they arrive.
+{
+  const seen = new WeakSet();
+  const again = setInterval(() => sweep(scene, seen), 500);
+  setTimeout(() => clearInterval(again), 60000); // every layer is there by then
+  renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
+}
 // The request cache dedupes boot loads (layer + colliders, prefetches); free the bytes now.
 assets.clearCache?.();
 assets.keepRequests?.(false);
@@ -428,21 +459,36 @@ Object.assign(game, {
 });
 if (opts.debug) console.info('[main] ready', JSON.stringify(game.timings), ctx.collision.stats());
 
-// ------------------------------------------------------------------ dynamic resolution (perf)
-// Budget: 60 fps. With EXT_disjoint_timer_query_webgl2 the decision uses the GPU time of the frame (so a
-// CPU-bound frame doesn't blur the picture for nothing): down when the GPU EMA > quality.gpuBudgetMs (14)
-// for 1 s, up when < 65 % of it for 3 s. Without it, the rAF interval: down when > 20 ms for 1 s; a cautious up-probe every 8 s
-// (back-off doubles when the probe makes it slow again). Resizing the drawing buffer is the only cost,
-// at most twice a second. game.dynres.enabled = false freezes it at 1 (benchmarks).
+// ------------------------------------------------------------------ dynamic resolution + quality tiers (perf)
+// Goal: a steady 60 fps. The signal is the frame interval the player sees; the GPU timer only tells whether the GPU
+// is what holds the frame up (its value adds overlapping vertex and fragment work on Apple GPUs, 1.6-1.8x the real
+// time, so it is no budget). Starts at a pixel budget instead of the full Retina buffer, drops in proportion to the
+// overshoot, then changes the tier (post chain, shadow maps, lake mirror), and probes upwards with a back-off.
 function createDynamicResolution(renderer, quality) {
+  const PIXEL_BUDGET = 4.4e6;     // drawing-buffer pixels to start from (1.5 x on a 1728 x 1117 Retina window)
+  const FLOOR_PIXELS = 0.55e6;    // never below ~ 960 x 570
+  const SLOW = 19, TARGET = 15.5; // ms: above SLOW for a while = too heavy; TARGET = what a drop aims at
   const gl = renderer.getContext();
   const ext = quality.dynamicResolution ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
   const queries = [];             // in flight, oldest first
-  let ema = 0, slowT = 0, fastT = 0, probeWait = 8, sinceChange = 0, applied = -1;
-  const INTERVAL_HIGH = 20;
+  let ema = 0, gpu = 0, settle = 3, // settle: s after `ready` without a verdict (late layers upload and compile)
+    slowT = 0, fastT = 0, probeWait = 8, sinceChange = 0, sinceUp = 1e9, applied = -1;
+  // mean of the last WINDOW intervals without their slowest quarter: single hitches (streaming, compiles) don't count
+  const WINDOW = 40, ring = [];
+  const interval = (ms) => {
+    ring.push(ms); if (ring.length > WINDOW) ring.shift();
+    if (ring.length < 12) return 0;
+    const s = [...ring].sort((a, b) => a - b), n = Math.ceil(s.length * 0.75);
+    let t = 0; for (let i = 0; i < n; i++) t += s[i];
+    return t / n;
+  };
+  const pixels = (scale) => window.innerWidth * window.innerHeight * (quality.pixelRatio * scale) ** 2;
+  const maxScale = () => Math.min(1, Math.max(0.5, Math.sqrt(PIXEL_BUDGET / pixels(1))));
+  const minScale = () => Math.min(1, Math.max(quality.minScale * 0.7, Math.sqrt(FLOOR_PIXELS / pixels(1))));
   const api = {
     enabled: quality.dynamicResolution,
     gpuMs: null,
+    get intervalMs() { return ema; },
     apply() {
       const pr = quality.pixelRatio * (api.enabled ? quality.renderScale : 1);
       if (pr === applied) return;
@@ -451,13 +497,21 @@ function createDynamicResolution(renderer, quality) {
       renderer.setSize(window.innerWidth, window.innerHeight);
     },
     set(scale) {
-      quality.renderScale = Math.max(quality.minScale, Math.min(1, Math.round(scale * 20) / 20));
-      sinceChange = 0; slowT = fastT = 0;
+      quality.renderScale = Math.max(minScale(), Math.min(1, scale));
+      sinceChange = 0; slowT = fastT = 0; ring.length = 0;
       api.apply();
+    },
+    setTier(t) {
+      quality.tier = t;
+      sinceChange = 0; slowT = fastT = 0; ring.length = 0;
+      const levels = ['low', 'medium', 'high']; // t steps below the player's own preset, never above it
+      post.setPreset(levels[Math.max(0, levels.indexOf(presetFor(quality, params.get('post'))) - t)]);
+      ctx.layers.sky?.cascades?.setMapSize?.(t === 2 ? 1024 : 2048);
+      ctx.layers.water?.reflection?.setScale?.(t === 0 ? 0.5 : 0.33);
     },
     render(scene, camera, dt) {
       if (!api.enabled) {
-        if (quality.renderScale !== 1) api.set(1);
+        if (quality.renderScale !== 1) { quality.renderScale = 1; api.apply(); }
         post.render(scene, camera);
         return;
       }
@@ -465,30 +519,37 @@ function createDynamicResolution(renderer, quality) {
       if (ext && queries.length < 4) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
       post.render(scene, camera);
       if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); queries.push(q); }
-      let sample = null;
-      if (ext) {
-        while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
-          const qq = queries.shift();
-          if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) sample = gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6;
-          gl.deleteQuery(qq);
-        }
-        if (sample !== null) api.gpuMs = sample;
-      } else if (dt > 0) sample = dt * 1000;
-      sinceChange += dt;
-      if (sample === null || ctx.state === 'loading') return;
-      ema = ema ? ema + (sample - ema) * 0.1 : sample;
-      const high = ext ? quality.gpuBudgetMs : INTERVAL_HIGH;
-      slowT = ema > high ? slowT + dt : 0;
-      fastT = (ext ? ema < quality.gpuBudgetMs * 0.65 : ema < 1000 / 60 * 1.05) ? fastT + dt : 0;
-      if (sinceChange < 0.5) return;
-      if (slowT > 1 && quality.renderScale > quality.minScale) {
-        if (!ext && sinceChange < 2) probeWait = Math.min(64, probeWait * 2); // the last up-probe was too much
-        api.set(quality.renderScale - 0.05);
-      } else if (quality.renderScale < 1 && fastT > (ext ? 3 : probeWait)) {
-        api.set(quality.renderScale + 0.05);
+      while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+        const qq = queries.shift();
+        if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) api.gpuMs = gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6;
+        gl.deleteQuery(qq);
+      }
+      if (ctx.state === 'loading' || !(dt > 0) || document.hidden) return;
+      if (settle > 0) { settle -= dt; return; }
+      sinceChange += dt; sinceUp += dt;
+      if (sinceChange < 0.4) return; // the resize itself, and frames still in flight
+      ema = interval(dt * 1000);
+      if (!ema) return;
+      gpu = api.gpuMs === null ? ema : gpu + (api.gpuMs - gpu) * 0.08;
+      const gpuBound = gpu > ema * 0.6;
+      slowT = ema > SLOW && gpuBound ? slowT + dt : 0;
+      fastT = ema < SLOW - 1.5 ? fastT + dt : 0;
+      if (slowT > (ema > 30 ? 0.4 : 1)) {
+        if (sinceUp < 4) probeWait = Math.min(120, probeWait * 2); // the last probe was too much
+        const lo = minScale(), tierAt = Math.max(lo, 0.72 * maxScale());
+        const want = quality.renderScale * Math.max(0.75, Math.sqrt(TARGET / ema));
+        if (quality.tier < 2 && want < tierAt) api.setTier(quality.tier + 1); // effects before mush
+        else if (quality.renderScale > lo) api.set(want);
+        else { slowT = 0; }
+      } else if (fastT > probeWait) {
+        sinceUp = 0;
+        if (quality.renderScale < maxScale() - 0.01) api.set(Math.min(maxScale(), quality.renderScale * 1.08));
+        else if (quality.tier > 0) api.setTier(quality.tier - 1);
+        else fastT = 0;
       }
     },
   };
+  if (api.enabled) { quality.renderScale = maxScale(); api.apply(); }
   return api;
 }
 

@@ -23,6 +23,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import surface_polish as polish  # noqa: E402
+import survey_fixes  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public', 'data', 'terrain')
@@ -145,7 +146,7 @@ def load_height():
         print('saved original bake ->', os.path.relpath(ORIG, ROOT))
     u = np.fromfile(ORIG, dtype='<u2').reshape(meta['rows'], meta['cols'])
     H = meta['offset'] + u.astype(np.float64) * meta['scale']
-    return meta, H
+    return meta, survey_fixes.apply(H, meta)
 
 
 def rasterize_window(grid, g):
@@ -434,6 +435,34 @@ ROOF_PARKS_F = os.path.join(ROOT, 'reports', 'fix-w11', 'buildings', 'roof-parks
 RP_BAND = bool(os.environ.get('CC_RP_BAND'))
 
 
+# (w15) The lawn's edge on the street sides of a roof park. The lifted ground must stop a cell short of the
+# facade, so its edge ran in and out of the flat roof as a row of teeth. Now the lawn is a plane that dips
+# under the roof along a straight line `path` metres behind the facade; in front of it the roof itself shows,
+# as the asphalt path that lies there. The plane must reach one grid diagonal to both sides of that line, so
+# `path` cannot be less than about 5.5 m where the diagonal points at the facade (2.8 + 2.8 m), 3.5 m elsewhere.
+ROOF_PARK_EDGES = {
+    '1012': dict(roof=511.6, slope=0.085, top=0.24,
+                 lines=[((428.82, -605.25), (517.97, -550.48), 5.6), ((517.97, -550.48), (531.32, -572.20), 3.6)]),
+}
+
+
+def roof_park_lawn(edge, x, z, ry):
+    """Heights of the lifted vertices (x, z) of a roof park: see ROOF_PARK_EDGES. Roof parts at another level
+    (pool hall, boxes) keep their own height ry."""
+    lawn = np.abs(ry - edge['roof']) < 0.6
+    if not lawn.any():
+        return ry
+    d = np.full(len(x), np.inf)
+    cx, cz = float(x[lawn].mean()), float(z[lawn].mean())
+    for (ax, az), (bx, bz), path in edge['lines']:
+        L = np.hypot(bx - ax, bz - az)
+        nx, nz = -(bz - az) / L, (bx - ax) / L
+        if (cx - ax) * nx + (cz - az) * nz < 0:
+            nx, nz = -nx, -nz
+        d = np.minimum(d, (x - ax) * nx + (z - az) * nz - path)
+    return np.where(lawn, edge['roof'] + np.minimum(d * edge['slope'], edge['top']), ry)
+
+
 def roof_park_lifts(grid, roads):
     """Roof parks (Wave 11, stfrancois-w11-01): parks laid on a car-park roof (Mon-Repos) that the DTM
     removed with the structure. pipeline/buildings writes the roof level on a 2 m grid inside such a
@@ -463,6 +492,8 @@ def roof_park_lifts(grid, roads):
         pj, pi, ry = pj[ok], pi[ok], ry[ok]
         on_roof = np.zeros((rows, cols), bool); on_roof[pj, pi] = True
         sel = ndimage.binary_erosion(on_roof, structure=np.ones((3, 3), bool))
+        if key in ROOF_PARK_EDGES:
+            ry = roof_park_lawn(ROOF_PARK_EDGES[key], grid.x0 + grid.res * pi, grid.z0 + grid.res * pj, ry)
         if not RP_BAND:
             out.append((key, pj[sel[pj, pi]], pi[sel[pj, pi]], ry[sel[pj, pi]], []))
             continue
@@ -1520,15 +1551,28 @@ def main():
         Hn[sl] = new
 
     snap('13-stairwell', Hn)
+    # (w15) A roof park's whole outline is building here, not only its collider strip along the facade: the slope
+    # the survey shows under the car park came out through the facade as a row of lumps (Avenue Mon-Repos).
+    park_m = np.zeros_like(bld_m)
+    if os.path.exists(ROOF_PARKS_F):
+        with open(ROOF_PARKS_F) as f:
+            rp_ = json.load(f)
+        XX, ZZ = np.meshgrid(grid.x0 + grid.res * np.arange(cols), grid.z0 + grid.res * np.arange(rows))
+        for key in ROOF_PARKS:
+            for r_ in rp_.get(key, {}).get('outline', []):
+                pg = Polygon(r_).buffer(0) if len(r_) >= 3 else Polygon()
+                if pg.area > 100:
+                    park_m |= shapely.contains_xy(pg, XX, ZZ)
+    bld_s = bld_m | park_m
     # --- 14. facade aprons (Wave 10, slopes-w10-07, stfrancois-w10-08): between a street and a facade the
     # DTM can bank up against the wall (the building interpolated into the bare earth), burying doors and
     # windows. Free ground within AP_WALL cells of a footprint and AP_WAY cells of a way's riding cells
     # drops to the nearest riding level + AP_KERB + AP_GRADE per metre from it, where it stands more than
     # AP_MOUND above that (up to AP_MAX: more is a real terrace). Only lowers.
     AP_WALL, AP_WAY, AP_KERB, AP_GRADE, AP_MOUND, AP_MAX = 2, 5, 0.15, 0.12, 0.8, 3.5
-    d_b = ndimage.distance_transform_edt(~bld_m)
+    d_b = ndimage.distance_transform_edt(~bld_s)
     d_r, (rj, ri) = ndimage.distance_transform_edt(~riding2, return_indices=True)
-    ap = (~bld_m & ~riding2 & ~lake_m & ~frozen & (d_b <= AP_WALL) & (d_r <= AP_WAY))
+    ap = (~bld_s & ~riding2 & ~lake_m & ~frozen & (d_b <= AP_WALL) & (d_r <= AP_WAY))
     if mb_core is not None:
         ap &= ~mb_core
     tgt_ap = np.maximum(Hn[rj, ri] + AP_KERB + AP_GRADE * d_r * grid.res, lake + LAKE_PAD + 0.03)  # shoreline stays
@@ -1547,23 +1591,23 @@ def main():
     # of those outside neighbours: the building hides it, and its triangles then only fall towards the
     # wall. Never below the buried wall foot (wall_floor), the lake pad, or for passages (riding cells).
     # Measured by pipeline/terrain/facade_check.py.
-    out_h = np.where(bld_m, np.inf, Hn)
+    out_h = np.where(bld_s, np.inf, Hn)
     nb_min = ndimage.minimum_filter(out_h, size=3, mode='nearest')
     fs_tgt = np.maximum(nb_min, np.where(np.isfinite(wall_floor), wall_floor, -np.inf))
     fs_tgt = np.maximum(fs_tgt, lake + LAKE_PAD + 0.03)
     # (w12) a way's riding corner that reaches one vertex into a footprint is under the wall (the building
     # collider keeps riders out); only real passages (riding cells deeper inside) keep their level
-    din_f = ndimage.distance_transform_edt(bld_m)
-    passage = ndimage.binary_dilation(riding2 & bld_m & (din_f >= 2), structure=np.ones((3, 3), bool), iterations=2)
-    seal_ok = ~riding2 | ~passage
+    din_f = ndimage.distance_transform_edt(bld_s)
+    passage = ndimage.binary_dilation(riding2 & bld_s & (din_f >= 2), structure=np.ones((3, 3), bool), iterations=2)
+    seal_ok = ~riding2 | ~passage | park_m
     # ...but a corner the way's centreline crosses carries the rider: such corners drop FS_RIDE_DROP at most (0.3 broke the 0.3 m step test)
     FS_RIDE_DROP = 0.15
-    fs_tgt = np.where(riding2, np.maximum(fs_tgt, Hn - FS_RIDE_DROP), fs_tgt)
-    fs = bld_m & np.isfinite(nb_min) & seal_ok & ~lake_m & (Hn > fs_tgt + 0.01)
+    fs_tgt = np.where(riding2 & ~park_m, np.maximum(fs_tgt, Hn - FS_RIDE_DROP), fs_tgt)
+    fs = bld_s & np.isfinite(nb_min) & seal_ok & ~lake_m & (Hn > fs_tgt + 0.01)
     if os.environ.get('CC_NO_SEAL'):
         fs[:] = False
     print(f'facade seal: {int(fs.sum())} inner-ring vertices lowered, mean {float((Hn - fs_tgt)[fs].mean()) if fs.any() else 0:.2f} m, '
-          f'{int((bld_m & np.isfinite(nb_min) & (Hn > nb_min + 0.01) & ~fs & seal_ok & ~lake_m).sum())} held by the wall foot')
+          f'{int((bld_s & np.isfinite(nb_min) & (Hn > nb_min + 0.01) & ~fs & seal_ok & ~lake_m).sum())} held by the wall foot')
     Hn = np.where(fs, fs_tgt, Hn)
 
     # 15b. the outer ring: the DTM's building bump also spills a metre or two past the footprint, so the
@@ -1573,8 +1617,8 @@ def main():
     FS_MAX = 3.0
     # (w12: two rings, 2.3 / 2.9-4.3 / 6.3, measured worse: 9.8 % against 8.0 %)
     FS_RING, FS_REF0, FS_REF1, FS_EXT1 = 1.5, 2.0, 3.2, 5.2
-    d_b2 = ndimage.distance_transform_edt(~bld_m)
-    free_o = ~bld_m & ~riding2 & ~lake_m & ~frozen
+    d_b2 = ndimage.distance_transform_edt(~bld_s)
+    free_o = ~bld_s & ~riding2 & ~lake_m & ~frozen
     r1 = free_o & (d_b2 <= FS_RING)
 
     def ring_mean(mask):
@@ -1582,15 +1626,15 @@ def main():
         s_ = ndimage.uniform_filter(np.where(mask, Hn, 0.0), size=7, mode='nearest')
         c_ = ndimage.uniform_filter(w, size=7, mode='nearest')
         return np.where(c_ > 1e-6, s_ / np.maximum(c_, 1e-6), np.nan)
-    ref23 = ring_mean(~bld_m & ~lake_m & (d_b2 >= FS_REF0) & (d_b2 <= FS_REF1))
-    ref45 = ring_mean(~bld_m & ~lake_m & (d_b2 > FS_REF1) & (d_b2 <= FS_EXT1))
+    ref23 = ring_mean(~bld_s & ~lake_m & (d_b2 >= FS_REF0) & (d_b2 <= FS_REF1))
+    ref45 = ring_mean(~bld_s & ~lake_m & (d_b2 > FS_REF1) & (d_b2 <= FS_EXT1))
     grade = np.where(np.isfinite(ref45), np.maximum(ref23 - ref45, 0.0), 0.0)
     tgt_o = ref23 + 0.75 * grade + 0.05
     # (w12, flon-w12-06) a thin building between two levels (a shop strip with the upper road behind it)
     # lifts the ring mean: the vertex also never stands more than FS_NB above its lowest outside neighbour
     FS_NB = 0.3
     # (only beside a way: its riding neighbours are the pavement; a terrace edge keeps its level)
-    nb_out = ndimage.minimum_filter(np.where(riding2 & ~bld_m & ~lake_m, Hn, np.inf), size=3, mode='nearest')
+    nb_out = ndimage.minimum_filter(np.where(riding2 & ~bld_s & ~lake_m, Hn, np.inf), size=3, mode='nearest')
     tgt_o = np.where(np.isfinite(nb_out), np.where(np.isfinite(tgt_o), np.minimum(tgt_o, nb_out + FS_NB), nb_out + FS_NB), tgt_o)
     tgt_o = np.maximum(tgt_o, lake + LAKE_PAD + 0.03)
     ob = r1 & np.isfinite(tgt_o) & (Hn > tgt_o + 0.1) & (Hn - tgt_o <= FS_MAX)
@@ -1599,11 +1643,11 @@ def main():
     print(f'facade seal (outer ring): {int(ob.sum())} vertices lowered, mean {float((Hn - tgt_o)[ob].mean()) if ob.any() else 0:.2f} m')
     Hn = np.where(ob, tgt_o, Hn)
     # the inner ring again (its outside neighbours just came down)
-    out_h = np.where(bld_m, np.inf, Hn)
+    out_h = np.where(bld_s, np.inf, Hn)
     nb_min = ndimage.minimum_filter(out_h, size=3, mode='nearest')
     fs_tgt = np.maximum(np.maximum(nb_min, np.where(np.isfinite(wall_floor), wall_floor, -np.inf)), lake + LAKE_PAD + 0.03)
-    fs_tgt = np.where(riding2, np.maximum(fs_tgt, Hn - FS_RIDE_DROP), fs_tgt)
-    fs = bld_m & np.isfinite(nb_min) & seal_ok & ~lake_m & (Hn > fs_tgt + 0.01) & (not os.environ.get('CC_NO_SEAL'))
+    fs_tgt = np.where(riding2 & ~park_m, np.maximum(fs_tgt, Hn - FS_RIDE_DROP), fs_tgt)
+    fs = bld_s & np.isfinite(nb_min) & seal_ok & ~lake_m & (Hn > fs_tgt + 0.01) & (not os.environ.get('CC_NO_SEAL'))
     Hn = np.where(fs, fs_tgt, Hn)
 
     snap('15-seal', Hn)
@@ -1651,6 +1695,31 @@ def main():
         rs_tot += int(rs.sum())
         Hn = np.where(rs, nb_med, Hn)
     print(f'riding spikes: {rs_tot} vertices lowered, mean {np.mean(rs_drop) if rs_drop else 0:.2f} m')
+
+    # --- 17b. lone points (w15): one vertex, or a pair, more than LP_MIN above the third-highest (below the
+    # third-lowest) of its eight neighbours is no ground but a pyramid or a hole 4 m across: a shaft, a kiosk or a hedge
+    # left in the survey. It takes that neighbour's level. Not on ways (17), in buildings, in the lake or under decks,
+    # and not within LP_WALL of a wall, where each side has its own level (src/world/walls/cut.js).
+    LP_MIN, LP_WALL = 0.9, 3.0
+    lp_free = ~bld_s & ~riding2 & ~lake_m & ~deck_m & ~anchors & ~frozen
+    lp_free[[0, -1], :] = False; lp_free[:, [0, -1]] = False
+    lp_free &= ~ndimage.binary_dilation(lake_m, np.ones((3, 3)))  # the tip of a jetty is no spike: the shoreline stays
+    lp_tree = None
+    if os.path.exists(wf_):
+        lp_lines = [LineString(np.asarray(w['p'], float).reshape(-1, 4)[:, :2]) for w in walls_ if len(w['p']) >= 8]
+        lp_tree = shapely.STRtree(lp_lines) if lp_lines else None
+    lp_n = [0, 0]
+    for _pass in range(2):
+        nb = np.sort(np.stack([np.roll(np.roll(Hn, dj, 0), di, 1) for dj in (-1, 0, 1) for di in (-1, 0, 1) if dj or di]), 0)
+        for sgn, ref in ((0, nb[-3]), (1, nb[2])):
+            jj, ii = np.nonzero(lp_free & ((Hn > ref + LP_MIN) if sgn == 0 else (Hn < ref - LP_MIN)))
+            if len(jj) and lp_tree is not None:
+                d_ = lp_tree.query_nearest(shapely.points(grid.x0 + ii * grid.res, grid.z0 + jj * grid.res),
+                                           return_distance=True, all_matches=False)[1]
+                jj, ii = jj[d_ > LP_WALL], ii[d_ > LP_WALL]
+            Hn[jj, ii] = ref[jj, ii]
+            lp_n[sgn] += len(jj)
+    print(f'lone points: {lp_n[0]} spikes lowered, {lp_n[1]} holes filled')
 
     snap('17-spikes', Hn)
     # --- 18. pit fills (w12, flon-w12-04): slots the DTM keeps where a structure was removed (the LEB

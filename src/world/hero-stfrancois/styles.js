@@ -58,6 +58,20 @@ export function facetKit(B, W, f, tris, env) {
         for (const [p, q] of spans) moulding(B, W, p - (p <= kit.s0 + 0.3 ? w : 0), q + (q >= kit.s1 - 0.3 ? w : 0), lift(prof, y), col);
       });
     },
+    /** Contact shadow on the wall under a projecting ledge: a strip h high below y, darkest at the top. */
+    under(y, h, { a = kit.s0, b = kit.s1, k = 0.5, c = 0.012 } = {}) {
+      const spans = kit.spans(y - 0.1, a, b).filter(([p, q]) => cov.inside((p + q) / 2, y - h));
+      kit.deco((B, W, lod) => {
+        if (lod === 'far') return;
+        B.use(env.wallMat);
+        B.vm = (p) => 1 - k * Math.max(0, 1 - (y - p[1]) / h);
+        for (const [p, q] of spans) for (const t of [0, 0.4]) {
+          const y1 = y - h * t, y0 = t ? y - h : y - h * 0.4;
+          B.quad(W(p, y0, c), W(q, y0, c), W(q, y1, c), W(p, y1, c), kit.stone);
+        }
+        B.vm = null;
+      });
+    },
     box(s0, s1, y0, y1, c0, c1, { col = kit.stone, mat = null, far = false } = {}) {
       if (!cov.inside((s0 + s1) / 2, (y0 + y1) / 2)) return;
       kit.deco((B, W, lod) => { if (lod === 'far' && !far) return; B.use(mat ?? env.wallMat); fbox(B, W, s0, s1, y0, y1, c0, c1, col); });
@@ -88,6 +102,8 @@ export function facetKit(B, W, f, tris, env) {
     /** Quoin-like vertical banded pier from y0 to y1 (blocks alternate 0.6 / 0.9 wide? no: full-width bands). */
     pier(a, b, y0, y1, { course = 0.5, proj = 0.12 } = {}) {
       if (!cov.inside((a + b) / 2, (y0 + y1) / 2)) return;
+      // never above the wall it is laid on (the UBS side wall steps down towards the south: a stone fin stood in the air)
+      y1 = Math.min(y1, Math.max(cov.topAt(a + 0.1) ?? y0, cov.topAt((a + b) / 2) ?? y0, cov.topAt(b - 0.1) ?? y0));
       kit.deco((B, W, lod) => {
         B.use(env.wallMat);
         if (lod === 'far') { fbox(B, W, a, b, y0, y1, 0, proj, kit.stone); return; }
@@ -106,8 +122,8 @@ export function facetKit(B, W, f, tris, env) {
         const [x, , z] = W(s, 0, c);
         const [nx, nz] = f.n;
         const th = Math.atan2(nz, nx);
-        const arc = engaged > 0 ? { a0: th - Math.PI * 0.62, a1: th + Math.PI * 0.62 } : {};
-        const seg = lod === 'far' ? 6 : 16;
+        const arc = engaged > 0 ? { a0: th - Math.PI * 0.75, a1: th + Math.PI * 0.75 } : {};
+        const seg = lod === 'far' ? 6 : 18;
         if (lod === 'far') { if (far) cyl(B, x, z, y0, y1, r, r * 0.9, seg, col, { cap: false, ...arc }); return; }
         const hb = r * 0.9, hc = order === 'doric' ? r * 0.7 : order === 'tuscan' ? r * 0.8 : r * 2.2;
         // base: plinth block + torus
@@ -261,7 +277,7 @@ function modillions(kit, y, { step = 0.62, depth = 0.55, h = 0.2, w = 0.14, c0 =
 }
 
 /** Dormer in a mansard (or tiled) roof: stone front with a window, pediment, cheeks; c = front plane. */
-function dormer(kit, s, y0, { w = 1.15, h = 1.6, c = -0.55, ped = 'tri', frameW = 0.32, depth = 2.4, roofCol = null, copper = false } = {}) {
+function dormer(kit, s, y0, { w = 1.15, h = 1.6, c = -0.55, ped = 'tri', frameW = 0.32, depth = 2.4, roofCol = null, copper = false, finials = 0, scrolls = false } = {}) {
   const { env } = kit;
   if (!kit.cov.inside(s, kit.top - 0.6) || kit.top < y0 - 1.5) return;
   kit.deco((B, W, lod) => {
@@ -282,7 +298,23 @@ function dormer(kit, s, y0, { w = 1.15, h = 1.6, c = -0.55, ped = 'tri', frameW 
       // pilaster strips + scroll cheeks
       for (const sg of [-1, 1]) fbox(B, W, s + sg * (w / 2 + frameW) - (sg > 0 ? 0.18 : 0), s + sg * (w / 2 + frameW) + (sg > 0 ? 0 : 0.18), y0, y0 + h + 0.35, c, c + 0.06, col);
     }
-    if (ped) pediment(B, W, s, 2 * W2 + 0.2, y0 + h + 0.47, ped, col, 0.2);
+    const yp = y0 + h + 0.47;
+    if (scrolls && lod !== 'far') { // carved scroll buttresses leaning against both sides
+      const n = 5;
+      for (const sg of [-1, 1]) for (let i = 0; i < n; i++) {
+        const t0 = i / n, t1 = (i + 1) / n, wd = (t) => 0.12 + 0.6 * (1 - t) ** 1.8, x0 = s + sg * W2;
+        fbox(B, W, Math.min(x0, x0 + sg * wd(t0)), Math.max(x0, x0 + sg * wd(t0)), y0 + h * 0.85 * t0, y0 + h * 0.85 * t1, c - 0.35, c + 0.02, col);
+      }
+    }
+    if (finials && lod !== 'far') { // carved finials: over the apex and on both shoulders
+      const apex = yp + (2 * W2 + 0.2) * (ped === 'tri' ? 0.22 : 0.16) + 0.2;
+      for (const [ds, yy, k] of [[0, apex, 1], [-W2, yp + 0.15, 0.7], [W2, yp + 0.15, 0.7]]) {
+        const [x, , z] = W(s + ds, 0, c), q = finials * k;
+        fbox(B, W, s + ds - 0.2 * q, s + ds + 0.2 * q, yy - 0.1, yy + 0.25 * q, c - 0.2 * q, c + 0.2 * q, col);
+        lathe(B, x, z, [[0.1, 0.25], [0.24, 0.5], [0.2, 0.75], [0.08, 0.9], [0.13, 1.05], [0.0, 1.4]].map(([r, t]) => [r * q, yy + t * q]), 7, col, { capTop: false });
+      }
+    }
+    if (ped) pediment(B, W, s, 2 * W2 + 0.2, yp, ped, col, 0.32);
     else if (copper) {
       // round (bonnet) top in copper / zinc: half cylinder lying along the dormer depth
       B.use('paint');
@@ -294,6 +326,25 @@ function dormer(kit, s, y0, { w = 1.15, h = 1.6, c = -0.55, ped = 'tri', frameW 
         B.quad(P(a, c + 0.08), P(b2, c + 0.08), P(b2, c - depth), P(a, c - depth), cc);
         B.tri(W(s, yc, c + 0.08), P(b2, c + 0.08), P(a, c + 0.08), cc);
       }
+    }
+  });
+}
+
+/** Carved relief (cartouche with garlands): overlapping bosses inside a w × h panel centred on (s, y). */
+function carving(kit, s, y, w, h) {
+  if (!kit.cov.rect(s - w / 2, s + w / 2, y - h / 2, y + h / 2)) return;
+  kit.deco((B, W, lod) => {
+    if (lod === 'far') return;
+    B.use(kit.env.wallMat);
+    const rows = Math.max(2, Math.round(h / 0.42));
+    for (let r = 0; r < rows; r++) for (let q = 0; q < 2; q++) {
+      const t = (r + 0.5) / rows, half = (w / 2) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, 1.25 - t)));
+      const cs = s + (q ? 1 : -1) * half * 0.5, cy = y - h / 2 + h * t, rx = half * 0.62, ry = (h / rows) * 0.72;
+      const out = 0.16 + 0.14 * hash(r * 3.1 + q + s), n = 7, col = rgb(kit.env.pal.wall, 0.82 + 0.2 * hash(r + q * 7 + s));
+      const P = (i) => [cs + rx * Math.cos((i / n) * 2 * Math.PI), cy + ry * Math.sin((i / n) * 2 * Math.PI)];
+      B.vm = (p) => { const o = W(s, p[1], 0), d = (p[0] - o[0]) * kit.f.n[0] + (p[2] - o[2]) * kit.f.n[1]; return 0.55 + 0.45 * Math.min(1, d / 0.16); };
+      for (let i = 0; i < n; i++) { const a = P(i), b = P(i + 1); B.tri(W(cs, cy, out), W(a[0], a[1], 0.0), W(b[0], b[1], 0.0), col); }
+      B.vm = null;
     }
   });
 }
@@ -339,23 +390,37 @@ function bcv(kit, p) {
     const kind = p.only === 'center' ? 'center' : i === 0 || i === parts.length - 1 ? 'corner' : center && i === nb + 1 ? 'center' : 'bay';
     bays.push({ s0, s1, kind, m: (s0 + s1) / 2 });
   });
+  const i0 = (bay) => bay === bays[0]; // the left corner bay
   for (const bay of bays) {
     if (bay.kind === 'center' && p.centerSkip) continue;
     if (p.upper && bay.kind !== 'bay') continue;
     if (bay.kind === 'corner') {
-      kit.pier(bay.s0, bay.s1, g + 0.9, E, { proj: 0.14 });
+      kit.pier(bay.s0, bay.s1, g + 0.9, g + 8.3, { proj: 0.14 });
+      kit.pier(i0(bay) ? bay.s0 - 0.55 : bay.s0, i0(bay) ? bay.s1 : bay.s1 + 0.55, g + 8.9, E, { proj: 0.55 });
       urn(kit, bay.m, top + 0.05, -0.3, 1.1);
       continue;
     }
     if (bay.kind === 'center') {
       const w = bay.s1 - bay.s0, m = bay.m;
       const pw = Math.min(2.2, w * 0.18);
-      kit.pier(bay.s0, bay.s0 + pw, g + 0.9, E, { proj: 0.3 });
-      kit.pier(bay.s1 - pw, bay.s1, g + 0.9, E, { proj: 0.3 });
+      for (const [y0, y1, proj] of [[g + 0.9, g + 8.3, 0.3], [g + 8.9, E, 0.75]]) { kit.pier(bay.s0, bay.s0 + pw, y0, y1, { proj }); kit.pier(bay.s1 - pw, bay.s1, y0, y1, { proj }); }
       // main door between banded columns, balcony above
       const door = { s: m, w: 3.6, y0: g + 0.15, y1: g + 6.6, shape: 'rect', glazing: 'grid', bars: [2, 3], depth: 0.6, frameCol: rgb('#2a2824') };
-      kit.open(door);
-      kit.surround(door, { w: 0.35, proj: 0.12, sill: false });
+      if (!kit.open(door)) {
+        // the survey's wall is open here: a stone portal block with the glazed door set back in it
+        kit.deco((B, W, lod) => {
+          const t = 0.34, col = kit.stone;
+          B.use(kit.env.wallMat);
+          for (const [a, b2, y0, y1] of [[bay.s0 + pw, m - 1.8, g - 0.6, g + 8.3], [m + 1.8, bay.s1 - pw, g - 0.6, g + 8.3], [m - 1.8, m + 1.8, g + 6.6, g + 8.3]]) fbox(B, W, a, b2, y0, y1, 0, t, col, { bottom: true });
+          B.use('glass');
+          B.quad(W(m - 1.8, g, 0.03), W(m + 1.8, g, 0.03), W(m + 1.8, g + 6.6, 0.03), W(m - 1.8, g + 6.6, 0.03), rgb(kit.env.pal.glass));
+          if (lod === 'far') return;
+          B.use('paint');
+          const fr = rgb('#2a2824');
+          for (const x of [-1.8, -0.92, -0.04, 0.84, 1.72]) fbox(B, W, m + x, m + x + 0.08, g, g + 6.6, 0.03, 0.1, fr);
+          for (const y of [g, g + 2.9, g + 3.7, g + 6.5]) fbox(B, W, m - 1.8, m + 1.8, y, y + 0.1, 0.03, 0.1, fr);
+        });
+      } else kit.surround(door, { w: 0.35, proj: 0.12, sill: false });
       for (const sg of [-1, 1]) kit.column(m + sg * 2.75, g + 0.15, g + 8.3, 0.42, { order: 'tuscan', banded: true, engaged: 0.7 });
       kit.box(bay.s0 + pw, bay.s1 - pw, g + 8.3, g + 8.9, 0, 1.25, { far: true });
       kit.balustrade(m - 3.4, m + 3.4, g + 8.9, 0.95, { c: 1.2, depth: 0.3, posts: 2 });
@@ -388,7 +453,7 @@ function bcv(kit, p) {
     const pn = { s: m, w: 2.15, y0: g + 9.75, y1: g + 13.4, shape: 'round', glazing: 'grid', bars: [2, 4], depth: 0.38, transom: true };
     if (kit.open(pn)) {
       kit.surround(pn, { w: 0.22, proj: 0.07, sill: false, key: true });
-      kit.balustrade(m - 1.45, m + 1.45, g + 8.9, 0.85, { c: 0.32, depth: 0.28 });
+      kit.balustrade(m - 1.45, m + 1.45, g + 8.9, 0.85, { c: 0.6, depth: 0.28 });
     }
     // second floor: paired windows
     for (const sg of [-1, 1]) {
@@ -397,7 +462,7 @@ function bcv(kit, p) {
     }
     kit.box(m - 0.25, m + 0.25, g + 13.5, g + 14.5, 0, 0.12); // cartouche between the floors
     // dormer
-    dormer(kit, m, top + 0.6, { w: 1.05, h: 1.55, c: 0.05, ped: 'tri', depth: 3.0 });
+    dormer(kit, m, top + 0.6, { w: 1.2, h: 1.75, c: 0.05, ped: 'tri', frameW: 0.42, depth: 3.0, scrolls: true });
   }
   // giant columns at the bay boundaries (between regular bays and next to the corners / centre)
   const cols = new Set();
@@ -408,16 +473,19 @@ function bcv(kit, p) {
   for (const s of cols) {
     const near = (q) => Math.abs(q - s) < 0.1;
     const nextToPier = bays.some((bb) => bb.kind !== 'bay' && (near(bb.s0) || near(bb.s1)));
-    kit.column(s + (nextToPier ? (bays.find((bb) => near(bb.s0) && bb.kind !== 'bay') ? -0.55 : 0.55) : 0), g + 8.9, E, 0.55, { engaged: 0.45 });
+    kit.column(s + (nextToPier ? (bays.find((bb) => near(bb.s0) && bb.kind !== 'bay') ? -0.55 : 0.55) : 0), g + 8.9, E, 0.55, { engaged: 0.52 });
   }
   // rustication of the regular bays and pier course lines
   for (const bay of bays) if (bay.kind === 'bay') kit.rustic(bay.s0, bay.s1, g + 0.9, g + 8.3, { course: 0.55 });
   // horizontal: string course over the ground floor, sill course of the 2nd floor, entablature, cornice
-  kit.mould(g + 8.3, [[0, 0], [0.16, 0.03], [0.22, 0.15], [0.22, 0.45], [0.3, 0.52], [0.3, 0.6]], { far: true });
+  // the giant order carries a full entablature in its own plane: everything between the columns lies deep in shade
+  kit.mould(g + 8.3, [[0, 0], [0.3, 0.03], [0.42, 0.12], [0.98, 0.2], [1.06, 0.3], [1.06, 0.6], [0, 0.61]], { far: true });
+  kit.under(g + 8.3, 1.0, { k: 0.45 });
   kit.mould(g + 14.45, PROF.thin, {});
-  kit.mould(E, PROF.architrave, { far: false });
-  kit.mould(top - 1.25, PROF.cornice, { far: true });
-  modillions(kit, top - 1.25 + 0.42, { c0: 0.18, depth: 0.5 });
+  kit.mould(E, [[0, 0], [0.92, 0], [0.92, 0.24], [0.97, 0.28], [0.97, 0.52], [0.88, 0.56], [0.88, 1.35]], { far: true, wrap: 0.9 });
+  kit.under(E, 0.75, { k: 0.6 });
+  kit.mould(top - 1.25, [[0.88, 0], [0.98, 0.02], [1.04, 0.12], [1.08, 0.3], [1.42, 0.42], [1.6, 0.5], [1.64, 0.62], [1.72, 0.8], [1.76, 0.98], [1.76, 1.1], [0.05, 1.18]], { far: true, wrap: 1.75 });
+  modillions(kit, top - 1.25 + 0.42, { c0: 1.04, depth: 0.52, w: 0.18, h: 0.24 });
   // low parapet behind the cornice (the mansard rises behind it)
   kit.mould(top - 0.13, [[-0.05, 0], [0.05, 0], [0.05, 0.55], [0.1, 0.62], [0.1, 0.72], [-0.05, 0.72]], { far: false, probe: -0.4 });
 }
@@ -442,51 +510,58 @@ function bcvApse(kit) {
 function poste(kit, p) {
   const { g } = kit;
   const a = p.a ?? kit.s0, b = p.b ?? kit.s1;
-  const top = p.top ?? kit.top;
+  const top = Math.min(p.top ?? kit.top, g + 21.05); // one cornice line all round (parts of the LOD2 walls stand higher)
+  if (kit.f.y[0] > top - 2) return; // attic strips behind the cornice
+  const yG = Math.max(g + 0.2, kit.f.y[0] + 0.05), away = (m) => p.hidden && m > p.hidden[0] && m < p.hidden[1]; // behind the pavilion
   const pav = p.pav ?? 7.0;
   const n = p.bays ?? Math.max(1, Math.round((b - a - 2 * pav) / 3.6));
   const rel = [pav, ...Array(n).fill(3.6), pav];
   const parts = split(a, b, rel);
-  const yF1 = g + 6.2, yF2 = g + 11.0, E = top - 1.9;
+  const E = top - 1.9, yF1 = g + 6.7, yF2 = g + 12.9; // three tall storeys fill the wall up to the frieze
   kit.mould(g - 1.5, [[0.14, 0], [0.14, 2.3], [0.06, 2.42], [0, 2.5]], {});
   kit.rustic(a, b, g + 1.0, yF1 - 0.2, { course: 0.48 });
   parts.forEach(([s0, s1], i) => {
     const m = (s0 + s1) / 2;
     const isPav = i === 0 || i === parts.length - 1;
+    if (away(m)) return;
     if (isPav) {
       // pavilion: projecting by 0.35 m (boxes), quoins, a large paired window bay per floor, cartouche
-      kit.pier(s0, s0 + 1.0, g + 1.0, E, { proj: 0.18, course: 0.48 });
-      kit.pier(s1 - 1.0, s1, g + 1.0, E, { proj: 0.18, course: 0.48 });
-      const gd = { s: m, w: 2.8, y0: g + 0.2, y1: g + 5.4, shape: 'round', glazing: 'grid', bars: [2, 4], depth: 0.6, transom: true, rusticPad: 0.02 };
+      kit.pier(s0, s0 + 1.1, g + 1.0, E, { proj: 0.3, course: 0.48 });
+      kit.pier(s1 - 1.1, s1, g + 1.0, E, { proj: 0.3, course: 0.48 });
+      const gd = { s: m, w: 2.8, y0: yG, y1: g + 5.7, shape: 'round', glazing: 'grid', bars: [2, 4], depth: 0.6, transom: true, rusticPad: 0.02 };
       if (kit.open(gd)) kit.surround(gd, { w: 0.4, proj: 0.06, sill: false, key: true });
-      const big = { s: m, w: 2.5, y0: yF1 + 0.7, y1: yF2 + 3.4, shape: 'rect', glazing: 'grid', bars: [2, 6], depth: 0.4, transom: true };
+      const big = { s: m, w: 2.5, y0: yF1 + 1.5, y1: yF2 + 4.3, shape: 'rect', glazing: 'grid', bars: [2, 7], depth: 0.4, transom: true };
       if (kit.open(big)) {
-        kit.surround(big, { w: 0.3, proj: 0.1, sill: true, ears: true });
+        kit.surround(big, { w: 0.42, proj: 0.2, sill: true, ears: true });
+        // carved cartouches hanging on both sides of the great window, and the one over the ground-floor arch
+        for (const sg of [-1, 1]) carving(kit, m + sg * 2.5, yF2 + 2.6, 0.95, 4.2);
+        carving(kit, m, yF1 + 0.35, 1.7, 1.7);
         kit.box(m - 1.55, m + 1.55, yF2 - 0.6, yF2 - 0.25, 0, 0.18); // transom band (stone)
-        kit.box(m - 0.7, m + 0.7, yF2 + 3.75, E - 0.2, 0, 0.22); // cartouche over the bay
+        kit.box(m - 0.7, m + 0.7, yF2 + 4.75, E - 0.1, 0, 0.28); // cartouche over the bay
       }
-      for (const sg of [-1, 1]) kit.box(m + sg * 2.35 - 0.45, m + sg * 2.35 + 0.45, yF1 + 2.5, E - 0.4, 0, 0.16); // carved panels
       // big pavilion dormer: two windows under a tall carved pediment
-      dormer(kit, m, top + 0.3, { w: 2.3, h: 2.3, c: -0.4, ped: 'seg', frameW: 0.45 });
+      dormer(kit, m, top + 0.3, { w: 2.5, h: 2.7, c: -0.2, ped: 'seg', frameW: 0.75, finials: 1.5, scrolls: true });
       return;
     }
-    const gd = { s: m, w: 2.3, y0: g + 1.4, y1: g + 5.5, shape: 'round', glazing: 'grid', bars: [2, 4], depth: 0.55, transom: true, rusticPad: 0.02 };
+    const gd = { s: m, w: 2.4, y0: g + 1.2, y1: g + 5.75, shape: 'round', glazing: 'grid', bars: [2, 4], depth: 0.55, transom: true, rusticPad: 0.02 };
     if (kit.open(gd)) kit.surround(gd, { w: 0.36, proj: 0.05, sill: false, key: true });
-    const w1 = { s: m, w: 1.5, y0: yF1 + 0.85, y1: yF1 + 3.4, shape: 'rect', glazing: 'grid', bars: [2, 3], depth: 0.35 };
-    if (kit.open(w1)) kit.surround(w1, { w: 0.18, proj: 0.08, sill: true, ped: i % 2 ? 'seg' : 'tri' });
-    const w2 = { s: m, w: 1.45, y0: yF2 + 0.75, y1: yF2 + 3.3, shape: 'round', glazing: 'grid', bars: [2, 3], depth: 0.32, transom: true };
-    if (kit.open(w2)) kit.surround(w2, { w: 0.16, proj: 0.07, sill: true, key: true });
-    dormer(kit, m, top + 0.3, { w: 1.0, h: 1.5, c: -0.5, ped: i % 2 ? 'seg' : 'tri' });
+    const w1 = { s: m, w: 1.7, y0: yF1 + 1.15, y1: yF1 + 4.35, shape: 'rect', glazing: 'grid', bars: [2, 3], depth: 0.35 };
+    if (kit.open(w1)) kit.surround(w1, { w: 0.24, proj: 0.14, sill: true, ped: i % 2 ? 'seg' : 'tri' });
+    const w2 = { s: m, w: 1.65, y0: yF2 + 0.95, y1: yF2 + 4.45, shape: 'round', glazing: 'grid', bars: [2, 3], depth: 0.32, transom: true };
+    if (kit.open(w2)) kit.surround(w2, { w: 0.22, proj: 0.13, sill: true, key: true });
+    dormer(kit, m, top + 0.3, { w: 1.15, h: 1.85, c: -0.25, ped: i % 2 ? 'seg' : 'tri', frameW: 0.4, finials: i % 2 ? 0.9 : 0, scrolls: true });
   });
   // pilaster strips between the regular bays on the upper floors
   for (let i = 1; i + 1 < parts.length; i++) {
-    for (const s of [parts[i][0]]) if (i > 1) kit.box(s - 0.3, s + 0.3, yF1, E, 0, 0.07);
+    for (const s of [parts[i][0]]) if (i > 1) kit.box(s - 0.32, s + 0.32, yF1 + 0.3, E, 0, 0.2);
   }
-  kit.mould(yF1 - 0.2, [[0, 0], [0.18, 0.03], [0.24, 0.15], [0.24, 0.4], [0.3, 0.48]], { far: true });
+  kit.mould(yF1 - 0.2, [[0, 0], [0.24, 0.03], [0.34, 0.12], [0.46, 0.2], [0.46, 0.42], [0.5, 0.5]], { far: true });
+  kit.under(yF1 - 0.2, 0.42, { k: 0.45 });
   kit.mould(yF2 - 0.1, PROF.thin, {});
-  kit.mould(E, [[0, 0], [0.08, 0], [0.08, 0.3], [0.04, 0.35], [0.04, 1.0]], {}); // carved frieze band
-  kit.mould(top - 1.0, PROF.cornice.map(([c, d]) => [c * 0.85, d * 0.85]), { far: true });
-  modillions(kit, top - 1.0 + 0.36, { c0: 0.16, depth: 0.42, step: 0.7 });
+  kit.mould(E, [[0, 0], [0.24, 0], [0.24, 0.3], [0.2, 0.35], [0.2, 0.95]], {}); // carved frieze band
+  kit.under(E, 0.6, { k: 0.5 });
+  kit.mould(top - 1.0, [[0.2, 0], [0.28, 0.02], [0.34, 0.12], [0.4, 0.26], [0.86, 0.36], [1.08, 0.44], [1.12, 0.55], [1.22, 0.7], [1.26, 0.85], [1.26, 0.96], [0.05, 1.02]], { far: true });
+  modillions(kit, top - 1.0 + 0.36, { c0: 0.36, depth: 0.55, step: 0.62, w: 0.17, h: 0.22 });
   kit.balustrade(a + pav, b - pav, top - 0.05, 0.6, { c: 0.1, depth: 0.25 });
 }
 
@@ -568,11 +643,13 @@ function ubs(kit, p) {
     B.use(kit.env.wallMat);
     for (let k = 0; k <= nb; k++) {
       const s = k === 0 ? a + 0.5 : k === nb ? b - 0.5 : (ws[k - 1] + ws[k]) / 2;
+      if (!kit.cov.rect(s - 0.42, s + 0.42, C + 1.63, C + 2.47)) continue; // only where the attic wall is there
       const circ = []; for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2; circ.push([s + 0.42 * Math.cos(t), C + 2.05 + 0.42 * Math.sin(t)]); }
       fanAt(B, W, circ, 0.1, kit.stone);
       band(B, W, circ, 0, 0.1, kit.stone);
     }
   });
+  kit.under(C - 0.1, 0.9, { k: 0.5 });
   kit.mould(C - 0.1, [[0, 0], [0.1, 0], [0.1, 0.35], [0.2, 0.45], [0.3, 0.55], [0.9, 0.7], [1.15, 0.8], [1.2, 0.95], [1.3, 1.1], [1.3, 1.3]], { far: true });
   modillions(kit, C + 0.62, { c0: 0.28, depth: 0.7, step: 0.5, w: 0.12, h: 0.16 });
   kit.mould(top - 0.35, [[0, 0], [0.12, 0.05], [0.25, 0.15], [0.3, 0.3], [0.3, 0.38]], { far: true });
@@ -605,5 +682,8 @@ function plain(kit, p) {
   if (p.cornice !== false && kit.len > 4) kit.mould(kit.top - 0.6, PROF.corniceS, { far: kit.len > 12 });
 }
 
-export const STYLES = { bcv, bcvApse, poste, ubs, plain, ...churchStyles };
+/** Bare attic wall behind a cornice: the pavilion dormer stands in front of it. */
+function attic(kit) { kit.mould(kit.top - 0.55, PROF.corniceS.map(([c, y]) => [c * 0.6, y * 0.8]), { far: true }); }
+
+export const STYLES = { attic, bcv, bcvApse, poste, ubs, plain, ...churchStyles };
 export { dormer, urn, modillions, split };

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 export const GRATE_DIST = 90;
+const SKIRT = 0.25; // m
 
 function grateTexture() {
   const n = 128, data = new Uint8Array(n * n * 4);
@@ -47,7 +48,17 @@ function gravelTexture() {
 }
 
 export function createGrates(heightfield, capacity, shadows, pit = false) {
-  const geometry = new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2);
+  const UP = pit ? 0.045 : 0.025; // m above the ground (paving lies flush with it): stone edging, flat iron
+  // a disc with a rim that goes 25 cm into the ground: on a slope no edge hovers
+  const geometry = new THREE.CylinderGeometry(0.5, 0.5, SKIRT, 24, 1, true).translate(0, -SKIRT / 2, 0);
+  const disc = new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2), uvs = geometry.attributes.uv;
+  for (let i = 0; i < uvs.count; i++) uvs.setXY(i, 0.5 + geometry.attributes.position.getX(i) * 0.97, 0.5 + geometry.attributes.position.getZ(i) * 0.97);
+  const n0 = uvs.count, join = (k) => new THREE.Float32BufferAttribute([...geometry.attributes[k].array, ...disc.attributes[k].array], geometry.attributes[k].itemSize);
+  const index = [...geometry.index.array, ...Array.from(disc.index.array, (i) => i + n0)];
+  for (const k of ['position', 'normal', 'uv']) geometry.setAttribute(k, join(k));
+  geometry.setIndex(index);
+  geometry.clearGroups();
+  disc.dispose();
   const material = new THREE.MeshStandardMaterial({
     map: pit ? gravelTexture() : grateTexture(), roughness: pit ? 0.95 : 0.75, metalness: pit ? 0 : 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
@@ -67,7 +78,7 @@ export function createGrates(heightfield, capacity, shadows, pit = false) {
       const h = (dx, dz) => heightfield.getHeight(t.x + dx, t.z + dz);
       normal.set(h(-0.8, 0) - h(0.8, 0), 1.6, h(0, -0.8) - h(0, 0.8)).normalize();
       const d = pit ? 1.3 : Math.min(2.4, Math.max(1.5, 1.3 + t.radius * 0.14));
-      mesh.setMatrixAt(mesh.count++, m.compose(p.set(t.x, t.y + 0.095, t.z), q.setFromUnitVectors(up, normal), s.set(d, 1, d)));
+      mesh.setMatrixAt(mesh.count++, m.compose(p.set(t.x, t.y + UP, t.z), q.setFromUnitVectors(up, normal), s.set(d, 1, d)));
     },
     end() { mesh.instanceMatrix.needsUpdate = true; },
     dispose() { geometry.dispose(); material.map.dispose(); material.dispose(); mesh.dispose(); },

@@ -67,7 +67,7 @@ WAY_SKIP = {'elevator', 'corridor', 'bus_stop', 'platform'}
 K_ROOF, K_WALL_WIN, K_WALL, K_STONE = 0, 1, 2, 3
 
 # plaster tints, hashed per building (art direction §9 + a warm ochre; weights by repetition)
-WALL_PALETTE = ['#efe9de', '#efe9de', '#d9d1c3', '#d9d1c3', '#c9c1b0', '#dcc49c', '#e6dccb']
+WALL_PALETTE = ['#e9e8e5', '#dddcda', '#d3d2cf', '#cac9c7', '#c1c0be', '#d6c8b0', '#dfddd8']
 STONE = ['#ad9f83', '#a29579', '#b0a182']
 OLD_STONE = ['#cfc4aa', '#c6b99c', '#d4c9b0']  # historic castles (Château d'Ouchy, ...): keep the light stone
 MOLASSE = ['#b5b2a5', '#afada0', '#bab6a8']    # grey-green Lausanne molasse: old-town churches / civic landmarks
@@ -86,6 +86,7 @@ F_STONE = 1 << 15          # molasse / ashlar wall material (old-town landmarks,
 F_TALL = 1 << 13           # tall (neo-Gothic) windows + stone courses: the châteaux (Ouchy, ...)
 # OSM building=roof ways over the Escaliers du Marché: the heroes layer models that timber roof itself, so the
 # swisstopo roofs (and canopy posts) under these outlines are dropped from render and colliders
+F_LINING = 1                  # (no F_FACADE) passage lining: ceiling lamps + dado
 DROP_ROOF_WAYS = ('way/44389807', 'way/44389808', 'way/342140385', 'way/44176015')
 # thin roof strips (LOD2 parapet / retaining-wall copings): no 2D point is 0.75 m from the outline
 THIN_HALF = 0.75
@@ -131,24 +132,34 @@ OLD_TOWN = Polygon([(-520, -1135), (-330, -1065), (-200, -1125), (40, -1265), (2
 # plaster / stone palettes per era (sRGB), sampled from the reality-check photos (reports/realism/ref,
 # escaliers-1, palud-1, av-ouchy-1, st-francois-1, gare-2) and kept in the §9 albedo range
 ERA_PALETTE = {
-    # Lausanne plaster, checked against SWISSIMAGE / street photos (Wave 8): white and cream dominate, with real
-    # ochre, pale yellow, pink / salmon and grey façades between them (old town most varied, post-war greyest)
-    ERA_OLD: ['#e9e6df', '#e6dcc4', '#e6d49c', '#d8b77e', '#deb4a4', '#d6a594', '#c6c4bc', '#c8ccbb',
-              '#cdd2d2', '#dbc7a6', '#e4cfa0', '#ead9c6'],
-    ERA_BELLE: ['#e5dbc6', '#e6d7a9', '#d4b88a', '#ebe8e1', '#ddbfae', '#d0c9bb', '#d8d5ce', '#e2cfa8',
-                '#e8e2d4', '#edebe6', '#e9e8e3', '#d9d9d5'],
-    ERA_INTER: ['#dcd6ca', '#e3ddd1', '#dacb9f', '#cfc3ae', '#c6c3bb', '#dcbba9', '#e6e2d8', '#ecebe7',
-                '#d3d5d3'],
-    ERA_POST: ['#e9e7e1', '#d6d3ca', '#bdbbb4', '#ddd4bd', '#cfcabd', '#dfd4a9', '#c3c9cc', '#e2c7b4',
-               '#eeedea', '#ebebe8', '#d9dcdc'],
-    ERA_MOD: ['#c9c6be', '#9c9ea0', '#e6e4de', '#7b7874', '#b8a58c', '#dfddd7', '#d9d2c2'],
+    # Lausanne plaster: off-white, light grey, pale beige and grey stone, with some pink, salmon, ochre and pale yellow
+    # houses between them, most of them in the old town. Wave 15: measured against 20 photos, the cream and greenish
+    # yellow of the earlier list left the whole picture too yellow
+    ERA_OLD: ['#e8e7e5', '#dcdbd9', '#cfcfce', '#c2c2c1', '#dcd9d3', '#d4cfc9', '#bbb9b6', '#e3e2e0',
+              '#dcb5a6', '#d2a794', '#d5bd92', '#e2d6b6'],
+    ERA_BELLE: ['#e7e6e4', '#dddcd9', '#d2d2d0', '#c6c5c3', '#e0ddd8', '#d2cfca', '#ecebe9', '#dddddc',
+                '#cac9c7', '#d3bd9b', '#dabfb2', '#dedacf'],
+    ERA_INTER: ['#dcdbd8', '#e2e1df', '#cecdcb', '#c2c2c0', '#e5e4e2', '#d6d3cd', '#d3d5d5', '#dabdae',
+                '#d7d2c5'],
+    ERA_POST: ['#e6e6e5', '#d6d6d4', '#bfbfbe', '#d9d6d1', '#cecdcb', '#c5cacd', '#eaeae9', '#dadcdd',
+               '#e2e2e0', '#d2c8c2', '#d6d1c4'],
+    ERA_MOD: ['#c3c2c0', '#9c9ea0', '#e5e5e3', '#7a7978', '#aea8a0', '#dededc', '#d3d1cd'],
     ERA_SMALL: ['#8a7056', '#7b6956', '#6f6257', '#92806a'],
     ERA_GARAGE: ['#cfcac0', '#bdb8ae', '#d6d0c4'],
 }
+# single houses with a known look (street photos): the facade planes whose middle lies on `line` (local x/z) take these
+# instead of the block's own style. ground = colour of the ground floor band
+HOUSE_LOOKS = [
+    # Place de la Palud, west side (reports/realism/ref/palud-1): salmon house with iron balconies over a dark red shop front
+    dict(line=((-64.3, -835.5), (-55.7, -826.2)), wall='#cfae99', ground='#9a5f56', era=ERA_BELLE, balcony=(2, 'ends')),
+    dict(line=((-54.2, -825.8), (-52.7, -807.4)), wall='#cfae99', ground='#9a5f56', era=ERA_BELLE, balcony=(1, 'ends')),
+    # Escaliers du Marché (escaliers-1): the salmon house at the foot of the stairs
+    dict(line=((-13.1, -889.7), (-19.8, -884.5)), wall='#dba287', ground=None, era=ERA_OLD, balcony=None),
+]
 # Belle Époque ashlar only for public / commercial classes (hotels, offices, shops, station, culture, schools);
 # the apartment blocks (and mixed 'other' classes) are plastered
 ASHLAR_GKLAS = (1211, 1212, 1220, 1230, 1241, 1261, 1262, 1263, 1264, 1265)
-BELLE_STONE = ['#d6cdbb', '#cfc5b0', '#dbd3c3', '#ccc2ad']   # ashlar of Belle Époque public buildings (Gare, banks)
+BELLE_STONE = ['#d2cdc3', '#cac4b8', '#d8d3ca', '#c7c1b5']   # ashlar of Belle Époque public buildings (Gare, banks)
 
 
 def gwr_points():
@@ -491,7 +502,6 @@ def planar_groups(T, n, cos_tol=0.9985):
         np.add.at(cen, inv, T.mean(axis=1) * a2[:, None])
         aw = np.bincount(inv, weights=a2, minlength=G)
         cen /= np.maximum(aw, 1e-12)[:, None]
-        d = np.einsum('ij,ij->i', nn, cen)
         gp = np.arange(G)
 
         def gfind(a):
@@ -499,8 +509,14 @@ def planar_groups(T, n, cos_tol=0.9985):
                 gp[a] = gp[gp[a]]
                 a = gp[a]
             return a
+        # (the offset is measured between the two groups, at their centroids: taken from the world origin, 0.1 deg
+        # between two pieces of one wall were 1 m at 600 m, they never merged, and every piece had its own window
+        # grid and blank triangles: QA w13 slopes-14, gare-12, oldtown-31)
         dots = nn @ nn.T
-        for i, j in zip(*np.where(np.triu((dots > 0.9995) & (np.abs(d[:, None] - d[None, :]) < 0.15), 1))):
+        pc = nn @ cen.T                                         # [i, j]: centroid j along normal i
+        gap = np.abs(pc - np.diag(pc)[:, None])
+        near = np.maximum(gap, gap.T) < 0.2
+        for i, j in zip(*np.where(np.triu((dots > 0.9995) & near, 1))):
             ri, rj = gfind(i), gfind(j)
             if ri != rj:
                 gp[ri] = rj
@@ -723,13 +739,41 @@ def cut_walls(T, cuts, terrain=None):
 
 
 def passage_shell(fp, cuts, bottom, terrain=None):
-    """Side walls + ceiling of the passages through a footprint (the tunnel lining)."""
+    """Side walls + ceiling of the passages through a footprint (the tunnel lining). Returns (lining, front):
+    front = the side walls of the gaps along the street (cut[3] < 0: LOD2 roof outline beyond the ground-floor
+    outline): that is the building's real, recessed ground-floor facade, not a tunnel wall. A side wall lying in
+    another corridor is left out: two adjoining corridors are one opening (QA w13 gare-04, a wall in the middle)."""
     import mapbox_earcut as earcut
-    tris = []
+    tris, front = [], []
     fp = MultiPolygon(polys_of(fp))
-    for cut in cuts:
+
+    def headroom(cut):
+        q = fp.intersection(cut[0])
+        if q.is_empty or len(cut) <= 2 or cut[2] is None:
+            return True
+        sp = shapely.get_coordinates(shapely.segmentize(q.boundary, 0.5))
+        gq = terrain.height(sp[:, 0], sp[:, 1])
+        return min(float(gq.max()) + 3.4, cut[1]) >= float(gq.min()) + 2.2
+    is_open = [headroom(c_) for c_ in cuts]
+    corridors = shapely.union_all([c_[0] for c_, o_ in zip(cuts, is_open) if o_]).buffer(0.06)
+    solid = fp.difference(corridors)          # what stays of the building on the ground
+
+    def faces_street(a, b, q):
+        """The way runs along the facade, under the upper floors (an arcade), or nibbles a corner of the block:
+        looking out from the middle of the side wall there is no other side wall, only the street."""
+        m, d = (a + b) / 2, (b - a) / max(np.hypot(*(b - a)), 1e-9)
+        nrm = np.array([-d[1], d[0]])
+        if not q.contains(shapely.Point(*(m + nrm * 0.3))):
+            nrm = -nrm
+            if not q.contains(shapely.Point(*(m + nrm * 0.3))):
+                return False
+        ray = LineString([m + nrm * 0.25, m + nrm * 12.0])
+        return not ray.intersects(solid)
+    for ci, cut in enumerate(cuts):
         poly, top0 = cut[0], cut[1]
-        inter = fp.intersection(poly)
+        inter = fp.intersection(poly).simplify(0.12)
+        oth = [c_[0] for k_, c_ in enumerate(cuts) if k_ != ci and is_open[k_]]
+        oth = shapely.union_all(oth).buffer(0.06) if oth else None
         for q in polys_of(inter):
             top = top0
             if len(cut) > 2:
@@ -739,24 +783,91 @@ def passage_shell(fp, cuts, bottom, terrain=None):
                 if top < float(gq.min()) + 2.2:
                     continue
             # side walls: corridor edges inside the footprint (not on its outline)
-            inner = q.boundary.difference(fp.boundary.buffer(0.08))
+            inner = q.boundary.difference(fp.boundary.buffer(0.14))
+            if oth is not None:
+                inner = inner.difference(oth)
             for ln in getattr(inner, 'geoms', [inner]):
                 if ln.is_empty or ln.geom_type != 'LineString':
                     continue
-                c = np.asarray(ln.coords)
+                c = np.array(ln.simplify(0.3).coords)
+                if not ln.is_closed:      # up to the facade (the 0.14 m left a slit of sky at both jambs, QA w13 gare-04)
+                    for e_, f_ in ((0, 1), (-1, -2)):
+                        d_ = c[e_] - c[f_]
+                        far = c[e_] + d_ / max(np.hypot(*d_), 1e-9) * 0.2
+                        if fp.buffer(0.09).contains(shapely.Point(*far)):
+                            c[e_] = far
                 for i in range(len(c) - 1):
                     a, b2 = c[i], c[i + 1]
                     if np.hypot(*(b2 - a)) < 0.05:
                         continue
                     A0, B0, A1, B1 = [a[0], bottom, a[1]], [b2[0], bottom, b2[1]], [a[0], top, a[1]], [b2[0], top, b2[1]]
-                    tris += [[A0, B0, B1], [A0, B1, A1]]
+                    is_f = len(cut) > 3 and cut[3] < 0 or faces_street(a, b2, q)
+                    # facing the corridor (orient_outward cannot tell inside a footprint): the shader looks up the
+                    # street in front of a wall, doors and awnings hang on that side
+                    m_, d_ = (a + b2) / 2, (b2 - a) / np.hypot(*(b2 - a))
+                    n_ = np.array([-d_[1], d_[0]])            # normal of the winding A0 B0 B1
+                    if min(q.distance(shapely.Point(*(m_ - n_ * t_))) - q.distance(shapely.Point(*(m_ + n_ * t_))) for t_ in (0.1, 0.35)) < -1e-3:
+                        A0, B0, A1, B1 = B0, A0, B1, A1
+                    (front if is_f else tris).extend([[A0, B0, B1], [A0, B1, A1]])
             rings = [np.asarray(q.exterior.coords)[:-1]] + [np.asarray(r.coords)[:-1] for r in q.interiors]
             v2 = np.vstack(rings)
             idx = earcut.triangulate_float64(v2, np.cumsum([len(r) for r in rings]).astype(np.uint32))
             if len(idx):
                 P = np.column_stack([v2[:, 0], np.full(len(v2), top), v2[:, 1]])
                 tris += P[np.asarray(idx).reshape(-1, 3)].tolist()
-    return np.asarray(tris, dtype=np.float64).reshape(-1, 3, 3)
+    return np.asarray(tris, dtype=np.float64).reshape(-1, 3, 3), np.asarray(front, dtype=np.float64).reshape(-1, 3, 3)
+
+
+def crossed_by_way(z, fp, ways):
+    """A way goes through the sliver `z` from one long side to the other (a passage's mouth, a stair through a
+    corner), as opposed to along it: closing it would put a wall across the way (robot rider, wave 15)."""
+    c = np.asarray(z.minimum_rotated_rectangle.exterior.coords) if z.area > 1e-4 else None
+    if c is None or len(c) < 4:
+        return False
+    e = [c[1] - c[0], c[2] - c[1]]
+    s = min(e, key=lambda v: np.hypot(*v))
+    w = max(float(np.hypot(*s)), 1e-6)
+    for h in ways.tree.query(z, predicate='intersects'):
+        pc = ways.lines[int(h)].intersection(z)
+        for q in getattr(pc, 'geoms', [pc]):
+            if q.geom_type != 'LineString' or q.length < 0.15:
+                continue
+            d = np.asarray(q.coords[-1]) - np.asarray(q.coords[0])
+            a = abs(float(d @ s)) / w
+            if a > 0.7 * w and a > 0.35 * np.hypot(*d):
+                return True
+            # ... or it runs along the wall well inside the outline
+            if q.length > 1.5 and fp.boundary.distance(q.interpolate(0.5, normalized=True)) > 0.12:
+                return True
+    return False
+
+
+def deep_cut(fp, cut, stats, ways, bi=-1):
+    """The cut without the stretches where the corridor only grazes the facade (less than 0.8 m deep): there the whole
+    ground-floor wall was removed and one looked through the house at the inside of its back wall (QA w13
+    stfrancois-10, a way drawn a few centimetres inside the outline). The log lists them: the shipped colliders are
+    open there and get an `add` patch (collider_patches.json)."""
+    q = fp.intersection(cut[0])
+    if q.is_empty or len(cut) > 3 and cut[3] < 0 and q.area > 1.5:     # a real gap
+        return cut
+    deep = q.buffer(-0.4, join_style='mitre').buffer(0.55, join_style='mitre')
+    if len(cut) > 3 and cut[3] < 0:
+        deep = shapely.Point()
+    slivers = [z for z in polys_of(q.difference(deep)) if z.area > 0.02]
+    mouths = [z for z in slivers if crossed_by_way(z, fp, ways)]
+    stats['passage_mouths_kept'] += len(mouths)
+    if mouths:
+        deep = shapely.union_all([deep] + [z.buffer(0.1, join_style='mitre') for z in mouths])
+    graze = shapely.union_all([z for z in slivers if z not in mouths] or [shapely.Point()])
+    # ... nor a corridor whose edge runs along the wall just outside the outline
+    keep = shapely.union_all([graze.buffer(0.35, join_style='mitre'), MultiPolygon(polys_of(fp)).boundary.buffer(0.2)]).difference(deep.buffer(0.05))
+    if not graze.is_empty:
+        stats['grazing_cuts'] += 1
+    for z in polys_of(graze):
+        if not z.buffer(-0.1).is_empty:
+            log('GRAZE', json.dumps({'building': bi, 'ring': np.round(np.asarray(z.simplify(0.05).exterior.coords)[:-1], 2).tolist()}))
+    stats['grazing_cut_m'] += graze.length / 2
+    return (cut[0].difference(keep),) + tuple(cut[1:])
 
 
 def passage_corridor(p):
@@ -1216,6 +1327,13 @@ def canopy_posts(fp, T, terrain):
 
 ROOFWAY_MAX = 10.0    # walkways on roofs up to this high above the DTM become decks
 ROOFWAY_GRADE = 0.3   # max grade between deck samples (1 m apart)
+# The asphalt path along the street sides of the park on the Mon-Repos car park (footways 360123305, 304691295):
+# there the roof is the floor, the lawn ends at a straight line 5.6 / 3.6 m behind the facade (ROOF_PARK_EDGES in
+# pipeline/terrain/condition_corridors.py). roof_walkways() does not find it: its west end meets no ground.
+ROOF_STRIPS = [
+    {'building': 1012, 'way': 360123305, 'width': 5.6, 'pts': [[430.3, 511.6, -607.6], [518.6, 511.6, -553.4]]},
+    {'building': 1012, 'way': 360123305, 'width': 4.2, 'pts': [[516.7, 511.6, -552.5], [528.7, 511.6, -572.0]]},
+]
 
 
 def roof_walkways(g, roofT, terrain, ways):
@@ -1411,6 +1529,13 @@ def prepare_cached(terrain):
     return S
 
 
+def audit_inputs(terrain):
+    """What audit.py needs of a build: the footprints with their styles, the churches inside merged blocks, passages, ways."""
+    S = prepare_cached(terrain)
+    parts = split_styles(S['all_b'], S['notable'], S['osm_b'], defaultdict(int))
+    return S['all_b'], parts, S['osm_pass'], Ways()
+
+
 def prepare(terrain):
     """Read swissBUILDINGS3D, group walls/roofs/floors per building, attach OSM names, OSM fill."""
     sheets = sorted(glob.glob(os.path.join(RAW, 'gdb', '*', '*.gdb')))
@@ -1535,8 +1660,70 @@ def prepare(terrain):
             'osm_b': osm_b, 'osm_pass': osm_pass, 'filled': filled}
 
 
+def low_storeys(T, pid, vertical, plane_area, plane_h, terrain):
+    """Planes of a single storey above the ground (set-back attics, building bridges: 2.55-3.5 m tall, >= 6 m long,
+    rectangular): too low for the window rule, they stayed blank boxes (QA w13 gare-13: the bridge over Avenue de
+    la Gare). -> bool per plane"""
+    nP = len(plane_area)
+    out = np.zeros(nP, bool)
+    for p_ in np.nonzero((plane_h >= 2.0) & (plane_area >= 15))[0]:
+        V = T[(pid == p_) & vertical].reshape(-1, 3)
+        if not len(V):
+            continue
+        h = float(np.ptp(V[:, 1]))
+        L = float(np.hypot(np.ptp(V[:, 0]), np.ptp(V[:, 2])))
+        out[p_] = 2.55 <= h < 3.5 and L >= 6 and plane_area[p_] > 0.85 * L * h and \
+            float((V[:, 1] - terrain.height(V[:, 0], V[:, 2])).min()) > 2.6
+    return out
+
+
+def curved_facets(T, U, pid, vertical, cand, nP):
+    """Of the narrow planes `cand`: those that are facets of a curved / polygonal facade (a neighbour at 4-46 deg
+    meets them at a vertical edge). -> list of plane ids"""
+    if not len(cand):
+        return []
+    ends = {}
+    for p_ in np.unique(pid[vertical]):
+        m = (pid == p_) & vertical
+        V, u = T[m].reshape(-1, 3), U[m].ravel()
+        a, b = V[np.argmin(u)][[0, 2]], V[np.argmax(u)][[0, 2]]
+        if np.hypot(*(b - a)) > 0.3:
+            ends[int(p_)] = (a, b)
+    out = []
+    for p_ in cand:
+        if int(p_) not in ends:
+            continue
+        a, b = ends[int(p_)]
+        t = (b - a) / np.hypot(*(b - a))
+        for q_, (c, d) in ends.items():
+            if q_ == p_:
+                continue
+            w = (d - c) / np.hypot(*(d - c))
+            if 0.69 < abs(float(t @ w)) < 0.9976 and min(np.hypot(*(x - y)) for x in (a, b) for y in (c, d)) < 0.2:
+                out.append(int(p_))
+                break
+    return out
+
+
+def faces_way(s, fp, ways, terrain):
+    """Is the ground-floor segment s on a street: a way within 9 m, or (squares, wide pavements) within 20 m with no bank
+    of more than 0.8 m in front. Same rule as shopfronts.mjs."""
+    if len(ways.tree.query(s, predicate='dwithin', distance=9.0)):
+        return True
+    if not len(ways.tree.query(s, predicate='dwithin', distance=20.0)):
+        return False
+    a, b = np.array(s.coords[0]), np.array(s.coords[-1])
+    m, d = (a + b) / 2, (b - a) / max(np.hypot(*(b - a)), 1e-9)
+    n = np.array([-d[1], d[0]])
+    if fp.contains(shapely.Point(*(m + n * 0.6))):
+        n = -n
+    p = m + n * np.array([1.0, 3.0, 5.0, 7.0])[:, None]
+    g = terrain.height(p[:, 0], p[:, 1])
+    return bool(g[1:].max() - g[0] <= 0.8)
+
+
 def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp, shop_tree, shops, stats, tall=False,
-                 era=ERA_UNK):
+                 era=ERA_UNK, base_over=None, ways=None, module_k=1.0):
     """Facade shader attributes for one building's walls.
 
     Returns (U, E, kinds): U in *bay units* on windowed facades (integer bays per wall: no cut windows at
@@ -1545,7 +1732,7 @@ def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp
     their windows."""
     era = np.broadcast_to(np.asarray(era), (nP,))
     dims = np.array([facade_dims(s6, tall, int(e_)) for e_ in era]).reshape(nP, 3)
-    pitch, plinth, module = dims[:, 0], dims[:, 1], dims[:, 2]
+    pitch, plinth, module = dims[:, 0], dims[:, 1], dims[:, 2] * module_k
     E = np.zeros((len(T), 3, 4))
     if not vertical.any():
         return U, E, kinds, None
@@ -1571,11 +1758,18 @@ def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp
     base_up = b0 + np.ceil((np.where(np.isfinite(tmax), tmax, b0) - 0.8 - b0) / pitch) * pitch
     base = np.where(sloped, np.maximum(base, base_up), base)
     stats['sloped_facades_raised'] += int(sloped.sum())
+    if base_over is not None:
+        base = np.where(np.isfinite(base_over), base_over, base)
     flags = np.full(nP, F_FACADE | (F_TALL if tall else 0), dtype=np.int64)
     if kind_win == K_WALL_WIN:
         nb = np.floor(L / module)
         plane_win = np.zeros(nP, bool)
         plane_win[pid[kinds == K_WALL_WIN]] = True
+        # facets of a rounded facade, narrower than one module: one bay each (whole polygonal pavilions and corner
+        # turrets were blank, QA w13 oldtown-09, stfrancois-13)
+        facets = curved_facets(T, U, pid, vertical, np.nonzero(plane_win & (nb < 1) & (L >= 1.9))[0], nP)
+        nb[facets] = 1
+        stats['curved_facets'] += len(facets)
         plane_win &= nb >= 1
         lose = (kinds == K_WALL_WIN) & ~plane_win[pid]
         kinds = np.where(lose, K_WALL, kinds)
@@ -1587,7 +1781,9 @@ def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp
         # shopfronts: the street facade nearest to each shop / café inside the footprint (+ any within 3 m)
         if shop_tree is not None:
             hits = shop_tree.query(fp.buffer(2.0), predicate='intersects')
-            cand = np.nonzero(ground & plane_win & (L >= 3.0))[0]
+            ptop = np.full(nP, -np.inf)
+            np.maximum.at(ptop, pid[vertical], T[vertical][:, :, 1].max(axis=1))
+            cand = np.nonzero(ground & plane_win & (L >= 3.0) & (ptop - base > 2.6))[0]     # a low parapet is no shop
             if len(hits) and len(cand):
                 segs = []
                 for p_ in cand:
@@ -1596,7 +1792,19 @@ def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp
                     Up = U[m_].ravel()
                     a_, b_ = Vp[np.argmin(Up)], Vp[np.argmax(Up)]
                     segs.append(LineString([(a_[0], a_[2]), (b_[0], b_[2])]))
-                for h in hits:
+                # a shop window needs a street: a facade behind a grass bank or in a yard keeps its windows
+                # (QA w13 ouchy-09)
+                # ... and it is an outside wall: inside a big block the nearest plane was often the side of a higher part,
+                # and the shop's street front stayed blank (Place de la Gare, Rue de Bourg)
+                rim = fp.boundary.buffer(1.0)
+                on = [k for k, s_ in enumerate(segs) if s_.intersection(rim).length >= 0.5 * s_.length]
+                stats['shop_facades_inside_block'] += len(segs) - len(on)
+                cand, segs = cand[on], [segs[k] for k in on]
+                if ways is not None:
+                    on = [k for k, s_ in enumerate(segs) if faces_way(s_, fp, ways, terrain)]
+                    stats['shop_facades_off_street'] += len(segs) - len(on)
+                    cand, segs = cand[on], [segs[k] for k in on]
+                for h in (hits if len(segs) else ()):
                     pt = shapely.Point(shops[int(h)])
                     d = np.array([s_.distance(pt) for s_ in segs])
                     sel = cand[(d <= d.min() + 1e-6) | (d <= 3.0)]
@@ -1618,6 +1826,8 @@ def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp
 D_BALCONY, D_AWNING, D_IRON, D_DOOR = 0, 1, 2, 3
 BALC_KINDS = ('Gebaeude Einzelhaus', 'osm:apartments', 'osm:yes', 'osm:residential')
 RESIDENTIAL_GKLAS = (1110, 1121, 1122, 1130)
+OSM_UTILITY = ('osm:yes', 'osm:data_center', 'osm:service', 'osm:container')   # OSM boxes that may be a terrace or plant room
+USED_GKLAS = (1211, 1212, 1220, 1230, 1261, 1262, 1263, 1264, 1265)   # hotels, offices, shops, schools, hospitals
 # per era: (share of street facades with balconies, detail kind, allowed bay patterns)
 #   patterns 0 every bay, 1 every other bay, 2 central bays (±1); 'ends' = first + top floor only
 BALC_ERA = {
@@ -1630,17 +1840,83 @@ BALC_ERA = {
 }
 
 
+DOOR_BAYS = {1: (4, 1), 2: (5, 2), 3: (7, 3)}    # street-door pattern code -> bays k with k % m == r (= facade.js)
+
+
+def roof_levels(T, x, z):
+    """Heights of all roof triangles over a point."""
+    a, b, c = T[:, 0, [0, 2]], T[:, 1, [0, 2]], T[:, 2, [0, 2]]
+    v0, v1, v2 = b - a, c - a, np.array([x, z]) - a
+    den = v0[:, 0] * v1[:, 1] - v0[:, 1] * v1[:, 0]
+    ok = np.abs(den) > 1e-6
+    den = np.where(ok, den, 1.0)
+    u = (v2[:, 0] * v1[:, 1] - v2[:, 1] * v1[:, 0]) / den
+    w = (v0[:, 0] * v2[:, 1] - v0[:, 1] * v2[:, 0]) / den
+    m = ok & (u >= 0) & (w >= 0) & (u + w <= 1)
+    return T[m, 0, 1] + u[m] * (T[m, 1, 1] - T[m, 0, 1]) + w[m] * (T[m, 2, 1] - T[m, 0, 1])
+
+
+def house_looks(T, pid, vertical, nsum):
+    """{plane: HOUSE_LOOKS entry} for one building's walls."""
+    out = {}
+    cen = T.mean(axis=1)[:, [0, 2]]
+    for h in HOUSE_LOOKS:
+        a, b = np.array(h['line'][0]), np.array(h['line'][1])
+        ln = LineString([a, b])
+        if not len(cen) or np.hypot(*(cen - (a + b) / 2).T).min() > 12:
+            continue
+        d = (b - a) / np.hypot(*(b - a))
+        for p_ in np.unique(pid[vertical]):
+            m = (pid == p_) & vertical
+            n = nsum[p_] / max(np.linalg.norm(nsum[p_]), 1e-9)
+            if abs(n @ d) < 0.2 and ln.distance(shapely.Point(*cen[m].mean(axis=0))) < 0.8:
+                out[int(p_)] = h
+    return out
+
+
+def split_walls_at(T, pid, level, arrays):
+    """Cut the wall triangles of the planes in `level` {plane: y} at that height. Returns (T, pid, arrays, below)."""
+    idx, W = [], []
+    for k in range(len(T)):
+        y = level.get(int(pid[k]))
+        v = T[k, :, 1]
+        if y is None or v.max() <= y + 0.02 or v.min() >= y - 0.02:
+            idx.append(k)
+            W.append(np.eye(3))
+            continue
+        for sgn in (1, -1):
+            poly = []
+            for i in range(3):
+                j = (i + 1) % 3
+                a, b = sgn * (v[i] - y), sgn * (v[j] - y)
+                if a >= 0:
+                    poly.append(np.eye(3)[i])
+                if a * b < 0:
+                    poly.append(np.eye(3)[i] * (b / (b - a)) + np.eye(3)[j] * (a / (a - b)))
+            for i in range(1, len(poly) - 1):
+                idx.append(k)
+                W.append(np.array([poly[0], poly[i], poly[i + 1]]))
+    idx, W = np.array(idx), np.array(W)
+    # per-vertex arrays are interpolated, per-triangle ones copied
+    lerp = lambda A: np.einsum('kij,kj...->ki...', W, A[idx])
+    T2 = lerp(T)
+    out = [lerp(A) if A.ndim > 1 and A.shape[1] == 3 and vtx else A[idx] for A, vtx in arrays]
+    pid2 = pid[idx]
+    lv = np.array([level.get(int(p_), -1e9) for p_ in pid2])
+    return T2, pid2, out, T2[:, :, 1].mean(axis=1) < lv
+
+
 def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed, stats, era=ERA_UNK, gklas=0,
-                   terrain=None):
+                   terrain=None, roofT=None, looks=None):
     """Balconies (residential blocks, by era, hashed) and awnings (shopfronts) for one building's facades.
     Returns [(kind, variant, x, y, z, angle, width)] with angle = heading of the outward normal."""
-    out, codes = [], {}
+    out, codes, dcodes = [], {}, {}
     if np.all(np.isin(np.asarray(era), (ERA_SMALL, ERA_GARAGE))):
-        return out, codes
+        return out, codes, dcodes
     residential = b.get('style') == 'plain' and (b.get('kind') in BALC_KINDS or gklas in RESIDENTIAL_GKLAS)
     shops_only = not residential
     if b.get('style') != 'plain':
-        return out, codes
+        return out, codes, dcodes
     nP = len(info['L'])
     era = np.broadcast_to(np.asarray(era), (nP,))
     for p_ in range(nP):
@@ -1674,7 +1950,7 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
         base = info['base'][p_]
         hsh = h32(f'{seed}:{p_}:d')
         if (info['flags'][p_] & F_SHOP) and info['ground'][p_]:
-            for k in range(nb):
+            for k in range(nb if p_ not in (looks or {}) else 0):      # a known house has the awnings of its photo: none
                 if (h32(f'{hsh}:{k}') & 3) == 0:
                     continue
                 uc = (k + 0.5) * bay
@@ -1691,34 +1967,59 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
                         continue
                 if poly.contains(shapely.box(uc - bay / 2 + 0.2, y - 0.3, uc + bay / 2 - 0.2, y + 0.2)):
                     q = o + t * uc + nrm * 0.02
+                    if roofT is not None:
+                        # no awning through or right under a canopy (QA w13 flon-05, slopes-20)
+                        ry = np.concatenate([roof_levels(roofT, *(q + nrm * d_ + t * s_)) for d_ in (0.5, 1.2)
+                                             for s_ in (-bay / 3, bay / 3)])
+                        if ((ry > y - 1.3) & (ry < y + 1.2)).any():
+                            stats['awnings_dropped_canopy'] += 1
+                            continue
                     out.append((D_AWNING, hsh % 6, q[0], y, q[1], ang, bay - 0.35))
                     stats['awnings'] += 1
-            continue
-        # street doors (instanced, details.js): each sill on the street in front of it, not on the facade's
-        # floor-line base (that left doors 2 m up on downhill pavements and half buried uphill, QA w9/w10
-        # oldtown-19 / oldtown-w10-12). On the piers between bays, every third pier, at least one per facade
-        if terrain is not None and info['ground'][p_] and bay >= 2.7 and nb >= 2:
-            piers = [k for k in range(1, nb) if (h32(f'{hsh}:door{k}') % 3) == 0] or [nb // 2]
-            for k in piers:
-                uc = k * bay
-                q = o + t * uc
-                sp = np.array([q + nrm * 0.5 + t * s_ for s_ in (-0.5, 0.0, 0.5)])
-                gq = terrain.height(sp[:, 0], sp[:, 1])
-                y = float(gq.min()) - 0.04
-                if float(gq.max()) - float(gq.min()) > 0.6 or y + 2.3 > base + plinth - 0.1:
-                    stats['doors_skipped'] += 1
-                    continue
-                if not poly.contains(shapely.box(uc - 0.65, y + 0.1, uc + 0.65, y + 2.3)):
-                    continue
-                qq = q + nrm * 0.01
-                out.append((D_DOOR, (hsh >> 3) % 8, qq[0], y, qq[1], ang, 1.3))
-                stats['doors'] += 1
-        if shops_only:
-            continue
+            if p_ not in (looks or {}):
+                continue
+        # street doors (instanced, details.js): in the middle of a bay whose ground-floor window the shader leaves
+        # out (door code, ext.z bits 11-12): on the piers a 1.3 m door covered both windows beside it (QA w13
+        # gare-08, ouchy-23). Each sill on the street in front of it, not on the facade's floor-line base (that left
+        # doors 2 m up on downhill pavements and half buried uphill, QA w9/w10 oldtown-19 / oldtown-w10-12)
+        if terrain is not None and info['ground'][p_] and bay >= 1.9 and nb >= 2 and not info['flags'][p_] & F_SHOP:
+            best = None
+            for j in range(3):
+                code = 1 + (hsh // 7 + j) % 3
+                m_, r_ = DOOR_BAYS[code]
+                good, bad = [], 0
+                for k in range(r_, nb, m_):
+                    uc = (k + 0.5) * bay
+                    q = o + t * uc
+                    sp = np.array([q + nrm * 0.5 + t * s_ for s_ in (-0.5, 0.0, 0.5)])
+                    gq = terrain.height(sp[:, 0], sp[:, 1])
+                    y = float(gq.min()) - 0.04
+                    if float(gq.max()) - float(gq.min()) > 0.6 or y + 2.3 > base + plinth - 0.1 or \
+                            not poly.contains(shapely.box(uc - 0.65, y + 0.1, uc + 0.65, y + 2.3)):
+                        bad += 1
+                        continue
+                    good.append((q + nrm * 0.01, y))
+                if good and (best is None or len(good) - 2 * bad > best[0]):
+                    best = (len(good) - 2 * bad, code, good)
+                    if not bad:
+                        break
+            if best is None:
+                stats['doors_skipped'] += 1
+            else:
+                dcodes[p_] = best[1]
+                for qq, y in best[2]:
+                    out.append((D_DOOR, (hsh >> 3) % 8, qq[0], y, qq[1], ang, 1.3))
+                    stats['doors'] += 1
+        look = (looks or {}).get(p_)
+        if look:
+            if look['balcony'] is None:
+                continue
+            pattern, floors, dkind = look['balcony'][0], look['balcony'][1], D_IRON
         # balconies: a share of the street facades per era; per facade a bay pattern
-        if (hsh % 100) >= share * 100 or not info['ground'][p_]:
+        elif shops_only or (hsh % 100) >= share * 100 or not info['ground'][p_]:
             continue
-        pattern = patterns[(hsh >> 8) % len(patterns)]
+        else:
+            pattern = patterns[(hsh >> 8) % len(patterns)]
         par = (hsh >> 12) % 2
         # upper floors that fit under the eaves
         fl = []
@@ -1760,7 +2061,7 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
             fmax = max(1, min(15, int(round((max(d_[3] for d_ in out[n0:]) - (base + plinth)) / pitch)) + 1))
             codes[p_] = (pattern + 1) | (par << 2) | (min(nb, 255) << 3) | (fmax << 11) | \
                 ((1 << 15) if floors in ('ends', 'first') else 0)
-    return out, codes
+    return out, codes, dcodes
 
 
 def drop_details_under_bridges(details):
@@ -2027,6 +2328,201 @@ def floor_skirts(E, roofT, W, step=1.0):
     return np.asarray(out, dtype=np.float64).reshape(-1, 3, 3)
 
 
+LOW_ROOF = 3.2       # m, a roof lower than this over the ground: a terrace / covered yard, not a house
+EAVE_MAX = 1.2       # m, eaves reach at most this far past the walls
+
+
+def point_tri_dist(P, T):
+    """Smallest distance from any of the points P to any of the triangles T."""
+    a, ab, ac = T[:, 0], T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
+    best = np.inf
+    n = np.cross(ab, ac)
+    nn = np.maximum((n * n).sum(1), 1e-12)
+    for p in P:
+        ap = p - a
+        w = (np.cross(ab, ap) * n).sum(1) / nn
+        v = (np.cross(ap, ac) * n).sum(1) / nn
+        ins = (v >= 0) & (w >= 0) & (v + w <= 1)
+        if ins.any():
+            best = min(best, float((np.abs((ap * n).sum(1)) / np.sqrt(nn))[ins].min()))
+        for i, j in ((0, 1), (1, 2), (2, 0)):
+            e = T[:, j] - T[:, i]
+            s_ = np.clip(((p - T[:, i]) * e).sum(1) / np.maximum((e * e).sum(1), 1e-12), 0, 1)
+            best = min(best, float(np.linalg.norm(p - T[:, i] - s_[:, None] * e, axis=1).min()))
+    return best
+
+
+def eave_strips(roofs, walls, fp):
+    """Eaves of a lower part that LOD2 draws on in front of a taller wall: a thin strip across its windows (QA w13
+    slopes-18). Every 0.5 m along the outline the wall's top is compared with the roof just outside it.
+    Returns {roof index: (triangle indices, area to remove)}."""
+    pts, nrm = [], []
+    for q in polys_of(fp):
+        for r in [q.exterior] + list(q.interiors):
+            c = np.asarray(r.coords)
+            for a, b in zip(c[:-1], c[1:]):
+                l = np.hypot(*(b - a))
+                if l < 1.5:
+                    continue
+                t = (np.arange(int(l / 0.5)) + 0.5) * 0.5 / l
+                pts.append(a + (b - a) * t[:, None])
+                nrm.append(np.repeat([[-(b - a)[1] / l, (b - a)[0] / l]], len(t), axis=0))
+    if not pts:
+        return {}
+    P, N = np.concatenate(pts), np.concatenate(nrm)
+    ins = shapely.contains_xy(fp, *(P + N * 0.1).T)
+    N[ins] *= -1
+    # height of the wall over each point
+    nw, aw = tri_normals(walls)
+    W = walls[(np.abs(nw[:, 1]) < 0.3) & (aw > 0.05)]
+    top = np.full(len(P), -np.inf)
+    if not len(W):
+        return {}
+    pt, wi = shapely.STRtree(shapely.points(P)).query(shapely.linestrings(W[:, [0, 1, 2, 0]][:, :, [0, 2]]), predicate='dwithin', distance=0.25)[::-1]
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        a, b = W[wi, i], W[wi, j]
+        d = (b - a)[:, [0, 2]]
+        l2 = (d * d).sum(1)
+        t = ((P[pt] - a[:, [0, 2]]) * d).sum(1) / np.maximum(l2, 1e-9)
+        ok = (t >= -0.02) & (t <= 1.02) & (l2 > 1e-4)
+        np.maximum.at(top, pt[ok], (a[:, 1] + (b - a)[:, 1] * np.clip(t, 0, 1))[ok])
+    out = {}
+    q0, q1 = shapely.points(P + N * 0.12), shapely.points(P + N * 1.0)
+    for ri, (_, T, _) in enumerate(roofs):
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        flat = np.nonzero(np.abs(n[:, 1]) > 0.2 * np.linalg.norm(n, axis=1))[0]
+        if not len(flat):
+            continue
+        tree = shapely.STRtree(shapely.polygons(T[flat][:, :, [0, 2]]))
+        p_, k_ = tree.query(q0, predicate='intersects')
+        deep = np.zeros(len(P), bool)
+        deep[tree.query(q1, predicate='intersects')[0]] = True      # a canopy, not an eave
+        k_ = flat[k_]
+        y = T[k_, 0, 1] - (n[k_, 0] * (P[p_, 0] - T[k_, 0, 0]) + n[k_, 2] * (P[p_, 1] - T[k_, 0, 2])) / n[k_, 1]
+        hit = (top[p_] > y + 1.6) & np.isfinite(top[p_]) & ~deep[p_]
+        if hit.sum() < 3:
+            continue
+        run = shapely.union_all(shapely.linestrings(np.stack([P[p_[hit]] + N[p_[hit]] * 0.03, P[p_[hit]] + N[p_[hit]] * 1.3], axis=1)).tolist())
+        area = run.buffer(0.27, cap_style='flat').buffer(0.02)
+        area = shapely.union_all([z for z in polys_of(area) if z.area > 1.5])
+        if not area.is_empty:
+            out[ri] = (np.unique(k_[hit]), area.difference(fp.buffer(0.02)))
+    return out
+
+
+def clip_tris(T, K):
+    """The triangles T without the parts whose plan lies in K."""
+    import mapbox_earcut as earcut
+    new = []
+    for t in T:
+        tp = shapely.Polygon(t[:, [0, 2]])
+        n = np.cross(t[1] - t[0], t[2] - t[0])
+        if abs(n[1]) < 1e-3 * np.linalg.norm(n) or not tp.is_valid:     # vertical face
+            if not K.contains(shapely.Point(*t.mean(axis=0)[[0, 2]])):
+                new.append(t[None])
+            continue
+        for q in polys_of(tp.difference(K)):
+            if q.area < 1e-3:
+                continue
+            q = q.simplify(0.02)
+            rings = [np.asarray(q.exterior.coords)[:-1]] + [np.asarray(r.coords)[:-1] for r in q.interiors]
+            v2 = np.vstack(rings)
+            idx = earcut.triangulate_float64(v2, np.cumsum([len(r) for r in rings]).astype(np.uint32))
+            y = t[0, 1] - (n[0] * (v2[:, 0] - t[0, 0]) + n[2] * (v2[:, 1] - t[0, 2])) / n[1]
+            new.append(np.column_stack([v2[:, 0], y, v2[:, 1]])[np.asarray(idx).reshape(-1, 3)])
+    return new
+
+
+def cut_strips(T, strip, stats):
+    ks, K = strip
+    keep = np.ones(len(T), bool)
+    keep[ks] = False
+    new = clip_tris(T[ks], K)
+    stats['wall_strips_cut'] += 1
+    stats['wall_strip_m2'] += float(shapely.union_all(shapely.polygons(T[ks][:, :, [0, 2]])).intersection(K).area)
+    return np.concatenate([T[keep]] + new)
+
+
+def clean_roofs(roofs, walls, fp, stats):
+    """Roof parts no real building has (QA w13 oldtown-09, gare-13, ouchy-03, slopes-18): eave spikes and strips
+    reaching past EAVE_MAX (narrower than 1.5 m: wider ones are porch roofs and get posts) are clipped, and small
+    pieces that touch neither a wall nor another roof (or lie wholly beside the building) are dropped.
+    Returns the same [(uuid, T, outline)] list, cleaned."""
+    if walls is None or not len(walls) or not roofs:
+        return roofs
+    out = []
+    lim = fp.buffer(EAVE_MAX, join_style='mitre', mitre_limit=1.6)
+    strips = eave_strips(roofs, walls, fp)
+    for ri, (ru, T, rp) in enumerate(roofs):
+        if ri in strips:
+            T = cut_strips(T, strips[ri], stats)
+        p = poly2d(T)
+        thin = [q for q in polys_of(p.difference(lim)) if q.buffer(-0.75).is_empty] if p is not None else []
+        if thin and sum(q.area for q in thin) > 0.02:
+            K = shapely.union_all([q.buffer(0.01, join_style='mitre') for q in thin])
+            tp = shapely.polygons(T[:, :, [0, 2]])
+            hit = shapely.intersects(tp, K)
+            new = clip_tris(T[hit], K)
+            stats['eave_spikes_clipped'] += len(thin)
+            stats['eave_spike_m2'] += sum(q.area for q in thin)
+            stats['eave_spike_buildings'] += 1
+            T = np.concatenate([T[~hit]] + new)
+        out.append((ru, T, rp))
+    # detached shards
+    R = np.concatenate([T for _, T, _ in out])
+    src = np.concatenate([np.full(len(T), k) for k, (_, T, _) in enumerate(out)])
+    comp = edge_components(R)
+    a3 = tri_normals(R)[1]
+    drop = np.zeros(len(R), bool)
+    for g in np.unique(comp):
+        m = comp == g
+        ar = float(a3[m].sum())
+        if ar >= 12 or m.all():
+            continue
+        P = R[m].reshape(-1, 3)
+        lo, hi = P.min(axis=0) - 0.6, P.max(axis=0) + 0.6
+        oth = np.concatenate([walls, R[~m & ~drop]])
+        oth = oth[(oth.max(axis=1) > lo).all(axis=1) & (oth.min(axis=1) < hi).all(axis=1)]
+        beside = ar < 3 and not shapely.contains_xy(fp.buffer(0.3), P[:, 0], P[:, 2]).any()
+        if beside or not len(oth) or point_tri_dist(np.unique(np.round(P, 2), axis=0), oth) > 0.35:
+            drop |= m
+            stats['roof_shards_dropped'] += 1
+            stats['roof_shard_tris'] += int(m.sum())
+    if drop.any():
+        out = [(ru, R[(src == k) & ~drop], rp) for k, (ru, _, rp) in enumerate(out)]
+        out = [r for r in out if len(r[1])]
+    return out
+
+
+def loose_walls(b, roofs, terrain, stats):
+    """Wall pieces that carry nothing and stand on nothing: a band (the parapet of a roof LOD2 left out, QA w13
+    oldtown-08) or a single gable triangle in the sky (ouchy-03). Returns the walls without them."""
+    W = b['walls']
+    comp = edge_components(W)
+    a3 = tri_normals(W)[1]
+    R = np.concatenate([T for _, T, _ in roofs]) if roofs else np.zeros((0, 3, 3))
+    drop = np.zeros(len(W), bool)
+    for g in np.unique(comp):
+        m = comp == g
+        P = W[m]
+        if m.all() or a3[m].sum() > 60 or np.ptp(P[:, :, 1]) > 2.0:
+            continue
+        if float((P[:, :, 1] - terrain.height(P[:, :, 0], P[:, :, 2])).min()) < 2.5:
+            continue
+        lo, hi = P.min(axis=(0, 1)) - 0.6, P.max(axis=(0, 1)) + 0.6
+        oth = np.concatenate([W[~m & ~drop], R])
+        oth = oth[(oth.max(axis=1) > lo).all(axis=1) & (oth.min(axis=1) < hi).all(axis=1)]
+        q = np.concatenate([P[:, i] * (1 - t) + P[:, (i + 1) % 3] * t for i in range(3) for t in (0.0, 0.25, 0.5, 0.75)])
+        near = 0
+        if len(oth):
+            near = np.mean([point_tri_dist(x_[None], oth) < 0.4 for x_ in q])
+        if near < 0.35:
+            drop |= m
+            stats['loose_wall_parts'] += 1
+            stats['loose_wall_tris'] += int(m.sum())
+    return W[~drop] if drop.any() else W
+
+
 def thin_roof_parts(T, area, fp, terrain):
     """Roof components that are thin strips (parapet / retaining-wall copings modelled as roofs).
     Returns (cap, drop) bool masks per triangle: cap = render as a stone wall cap (no tiles); drop = a low
@@ -2084,6 +2580,92 @@ def shed_attrs(T, fp, b, vertical, n, others=None, terrain=None):
     return U, E
 
 
+CIVIC_OLD = ('Ancien évêché', 'Pyxis')      # medieval / 18th c. stone houses: few, widely spaced windows
+
+
+def split_styles(all_b, notable, osm_b, stats):
+    """Blind ashlar is for churches, chapels, towers and the cathedral only (QA w13 oldtown-10, slopes-11, ouchy-11):
+      - named historic houses in MOLASSE_NAMES (Ancien Évêché, Pyxis) become windowed molasse buildings;
+      - swisstopo merges a chapel with the school / convent / street block around it (Champittet, Valentin): there
+        only the walls on OSM's church outline keep the stone. Returns {footprint id: church outline};
+      - towers without a name (swisstopo kind) are stone, not a stack of flats."""
+    osm = {o['id']: o for o in osm_b}
+    out = {}
+    for n in notable:
+        o = osm.get(n['osm'])
+        if o is None:
+            continue
+        t = o['tags']
+        if t.get('amenity') != 'place_of_worship' and t.get('building') not in ('church', 'chapel', 'cathedral'):
+            continue
+        for i in n['ids']:
+            if all_b[i]['style'] == 'oldstone' and o['poly'].intersection(all_b[i]['fp']).area < 0.6 * all_b[i]['fp'].area:
+                out[i] = shapely.union_all([out.get(i, Polygon()), o['poly'].buffer(1.5, join_style='mitre')])
+    for i in out:
+        all_b[i]['style'] = 'plain'
+        stats['church_blocks_split'] += 1
+    for b in all_b:
+        nm = b.get('name') or ''
+        if b['style'] == 'oldstone' and any(k in nm for k in MOLASSE_NAMES):
+            b['style'] = 'plain'
+            stats['historic_houses_windowed'] += 1
+        elif b['style'] == 'plain' and b['kind'] in ('Turm', 'Sakraler Turm'):
+            b['style'] = 'oldstone'
+            stats['plain_towers_stone'] += 1
+    return out
+
+
+def selected_buildings(all_b):
+    """Footprint ids to build: all, or (quick mode, for iterating) those touching BLD_BOX="x0,z0,x1,z1[;...]"."""
+    boxes = [shapely.box(*map(float, t.split(','))) for t in os.environ.get('BLD_BOX', '').split(';') if t.strip()]
+    if not boxes:
+        return list(range(len(all_b)))
+    area = shapely.union_all(boxes)
+    return [i for i, b in enumerate(all_b) if b['fp'].intersects(area)]
+
+
+def fork_jobs(jobs):
+    """Fork `jobs` workers. Returns (k, collect) in worker k and (None, collect) in the parent; collect(part) never
+    returns in a worker (it hands `part` over and exits) and returns every worker's part in the parent."""
+    import pickle
+    import sys
+    import tempfile
+    import traceback
+    if jobs <= 1:
+        return 0, lambda part: [part]
+    tmp = tempfile.mkdtemp(prefix='bld-')
+    sys.stdout.flush()
+    pids = []
+    for k in range(jobs):
+        pid = os.fork()
+        if pid == 0:
+            def fail(t, e, tb):
+                traceback.print_exception(t, e, tb)
+                sys.stderr.flush()
+                os._exit(1)
+            sys.excepthook = fail
+
+            def hand_over(part):
+                with open(os.path.join(tmp, f'{k}.pkl'), 'wb') as f:
+                    pickle.dump(part, f, protocol=pickle.HIGHEST_PROTOCOL)
+                sys.stdout.flush()
+                os._exit(0)
+            return k, hand_over
+        pids.append(pid)
+
+    def collect(_):
+        if any([os.waitpid(p, 0)[1] for p in pids]):
+            raise SystemExit('buildings: a worker failed (see above)')
+        parts = []
+        for k in range(jobs):
+            with open(os.path.join(tmp, f'{k}.pkl'), 'rb') as f:
+                parts.append(pickle.load(f))
+            os.remove(os.path.join(tmp, f'{k}.pkl'))
+        os.rmdir(tmp)
+        return parts
+    return None, collect
+
+
 def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pass, filled, t0):
     # ---- per building processing
     chunks = defaultdict(lambda: {'T': [], 'C': [], 'U': [], 'E': [], 'B': []})
@@ -2129,10 +2711,13 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         metro_ent = [(e['x'], e['z']) for e in json.load(open(os.path.join(ROOT, 'public/data/metro/metro.json')))['entrances']]
     except Exception:
         metro_ent = None
-    limit = int(os.environ.get('BLD_LIMIT', '0'))  # debugging only: stop after N buildings
-    for bi, b in enumerate(all_b):
-        if limit and bi >= limit:
-            break
+    pre_stats = defaultdict(int)       # counted once, before the fork
+    church_parts = split_styles(all_b, notable, osm_b, pre_stats)
+    todo = selected_buildings(all_b)
+    jobs = max(1, min(int(os.environ.get('BLD_JOBS', '0')) or min(6, (os.cpu_count() or 2) // 2), len(todo) or 1))
+    job, wait_jobs = fork_jobs(jobs)       # the buildings are independent: shared out over forked workers
+    for bi in (todo[job::jobs] if job is not None else ()):
+        b = all_b[bi]
         fp = b['fp']
         if drop_union is not None and b['walls'] is None and fp.intersection(drop_union).area > 0.5 * fp.area:
             stats_fac['dropped_stair_roofs'] += 1     # canopy over the Escaliers du Marché (heroes layer roof)
@@ -2208,6 +2793,35 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         if bname in BLIND_BRICK:      # blind brick volumes (MCBA, Plateforme 10): grey brick, no windows
             wall_base = [hex_rgb(BLIND_BRICK[bname])]
             wall_kind_win = K_WALL
+        civic_old = is_molasse and any(k in bname for k in CIVIC_OLD)
+        # chimneys, lift and ventilation shafts: no flats 3 m wide and seven storeys tall (QA w13 slopes-12)
+        rr_ = fp.minimum_rotated_rectangle
+        rc_ = np.asarray(rr_.exterior.coords) if rr_.geom_type == 'Polygon' else None
+        if rc_ is not None and tops and fp.area < 16 and wall_kind_win == K_WALL_WIN:
+            side_ = sorted((np.hypot(*(rc_[1] - rc_[0])), np.hypot(*(rc_[2] - rc_[1]))))
+            if side_[0] < 3.6 and max(tops) - gmin > 2.5 * side_[1]:
+                wall_kind_win = K_WALL
+                stats_fac['shafts_blind'] += 1
+        # long, low structures without housing or a shop (esplanade terraces, reservoirs, covered yards): a stone
+        # retaining wall with a coping, not a row of flats (QA w13 flon-17, in front of the Casino)
+        retaining = False
+        if rc_ is not None and b['walls'] is not None and b['style'] == 'plain' and era not in (ERA_SMALL, ERA_GARAGE) \
+                and b['roofs'] and not is_molasse and b['kind'] != 'Treibhaus' and (not b['kind'].startswith('osm:') or b['kind'] in OSM_UTILITY) \
+                and max(np.hypot(*(rc_[1] - rc_[0])), np.hypot(*(rc_[2] - rc_[1]))) >= 18:
+            rv_ = np.concatenate([rT for (_, rT, _) in b['roofs']]).reshape(-1, 3)
+            homes = any(int(gwr[2][int(j)]) in RESIDENTIAL_GKLAS + USED_GKLAS for j in ghits)
+            over = float(np.median(rv_[:, 1] - terrain.height(rv_[:, 0], rv_[:, 2])))
+            if b['kind'] in OSM_UTILITY[1:]:   # plant rooms dug into a slope: only the uphill side counts
+                rg_ = fp.buffer(4.0).exterior
+                rg_ = shapely.get_coordinates(rg_.segmentize(3.0))
+                over = float(np.median(rv_[:, 1]) - np.percentile(terrain.height(rg_[:, 0], rg_[:, 1]), 95))
+            if over < LOW_ROOF and not homes \
+                    and not (shop_tree is not None and len(shop_tree.query(fp.buffer(1.0), predicate='intersects'))):
+                retaining = True
+                wall_kind_win = K_WALL
+                wall_base = [jitter(hex_rgb(MOLASSE[seed % len(MOLASSE)]), seed >> 8, 0.02)]
+                stats_fac['retaining_structures'] += 1
+                log('low structure', bi, b['kind'], round(fp.area), round(fp.centroid.x), round(fp.centroid.y), bname)
         if tall:
             stats_fac['tall_window_buildings'] += 1
         bheight_top = gmin
@@ -2262,10 +2876,12 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                     cuts.append((qq, cap_, 'local', -1))
                 stats_fac['open_structure_passages'] += 1
         b['cuts'] = cuts
+        # the drawn roofs (the colliders below keep judging by the source roofs)
+        roofs = b['roofs'] if open_kind or b.get('kind') in SHED_KINDS else clean_roofs(b['roofs'], b['walls'], fp, stats_fac)
 
         # walls
         if b['walls'] is not None:
-            T = b['walls'].copy()
+            T = loose_walls(b, roofs, terrain, stats_fac).copy()
             # foot vertices: match floor vertices (same position) and near the terrain
             V = T.reshape(-1, 3)
             ter = terrain.height(V[:, 0], V[:, 2])
@@ -2292,6 +2908,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             newy = min(gmin - BURY, float(V[foot, 1].min()) if foot.any() else gmin - BURY)
             V[foot, 1] = np.minimum(V[foot, 1], newy)
             T = V.reshape(-1, 3, 3)
+            cuts = [deep_cut(fp, c_, stats_fac, ways, bi) for c_ in cuts] if cuts else cuts
             if cuts:
                 for cut in cuts:
                     T, nchanged = cut_walls(T, [cut[:3]], terrain)
@@ -2300,17 +2917,24 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                         cut_ids.add(cut[3])
                     if nchanged and cut[3] < 0:
                         stats['gap_cuts_rendered'] += 1
-                shell = passage_shell(fp, [c_[:3] for c_ in cuts], newy, terrain)
+                shell, front = passage_shell(fp, cuts, newy, terrain)
                 if len(shell):
                     tri_list.append(shell)
                     u_list.append(np.zeros((len(shell), 3)))
-                    e_list.append(np.zeros((len(shell), 3, 4)))
+                    es_ = np.zeros((len(shell), 3, 4))
+                    es_[:, :, 1] = F_LINING          # the shader: lamps in the ceiling, a darker dado on the walls
+                    e_list.append(es_)
                     sc = np.repeat((wall_base[0] * 0.62)[None, :], len(shell), axis=0)
                     col_list.append(np.column_stack([sc, np.full(len(shell), wall_kind_plain << 6 | s6)]))
                     stats['passages_rendered'] += len(cuts)
+            is_front = np.zeros(len(T), bool)
+            if cuts and len(front):
+                T = np.concatenate([T, front])
+                is_front = np.concatenate([is_front, np.ones(len(front), bool)])
+                stats_fac['recessed_front_tris'] += len(front)
             n, area = tri_normals(T)
             ok = area > 1e-4
-            T, n, area = T[ok], n[ok], area[ok]
+            T, n, area, is_front = T[ok], n[ok], area[ok], is_front[ok]
             # window flag per wall plane (grouped by normal + offset)
             inv = planar_groups(T, n)
             plane_area = np.bincount(inv.ravel(), weights=area)
@@ -2319,13 +2943,26 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             np.maximum.at(plane_h, inv.ravel(), tri_h)
             vertical = np.abs(n[:, 1]) < 0.3
             win = vertical & (plane_area[inv.ravel()] >= 14) & (plane_h[inv.ravel()] >= 3.5)
+            low_win = low_storeys(T, inv.ravel(), vertical, plane_area, plane_h, terrain) if wall_kind_win == K_WALL_WIN else \
+                np.zeros(len(plane_area), bool)
+            win |= vertical & low_win[inv.ravel()]
+            stats_fac['single_storey_windows'] += int(low_win.sum())
             kinds = np.where(win, wall_kind_win, wall_kind_plain)
+            church_tri = np.zeros(len(T), bool)
+            if bi in church_parts:            # the church inside a merged block: only its own walls are blind stone
+                cp_ = T.mean(axis=1)
+                inside_ = shapely.contains_xy(church_parts[bi], cp_[:, 0], cp_[:, 2])
+                share_ = np.bincount(inv.ravel(), weights=area * inside_, minlength=len(plane_area)) / np.maximum(plane_area, 1e-9)
+                church_tri = share_[inv.ravel()] > 0.6
+                kinds = np.where(church_tri, K_STONE, kinds)
             if len(wall_base) > 1:
                 pid = inv.ravel()
                 cols = np.array([wall_base[(h32(f'{seed}:{p}') % len(wall_base))] for p in range(len(plane_area))])[pid]
                 cols = cols * (0.96 + 0.08 * ((pid * 2654435761 % 97) / 97.0))[:, None]
             else:
                 cols = np.repeat(wall_base[0][None, :], len(T), axis=0)
+            if church_tri.any():
+                cols[church_tri] = hex_rgb(MOLASSE[seed % len(MOLASSE)])
             # underside faces (overhangs, passage ceilings) slightly darker
             cols = np.where((n[:, 1] < -0.5)[:, None], cols * 0.8, cols)
             # wall coordinate u (metres along the wall plane, from the plane's first vertex) for the
@@ -2361,25 +2998,55 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                         continue
                     plane_era[p_] = e_
                     pal = ERA_PALETTE[e_]
-                    if vertical[pid == p_].any():
+                    if vertical[pid == p_].any() and not church_tri[pid == p_].any():
                         cols[pid == p_] = np.array(jitter(hex_rgb(pal[h32(f'gwr{j}') % len(pal)]), h32(f'gwr{j}') >> 8, 0.03))
                 stats_fac['multi_era_blocks'] += int(len(set(plane_era.tolist())) > 1)
+            looks = house_looks(T, pid, vertical, nsum) if not church_tri.any() else {}
+            for p_, h_ in looks.items():
+                plane_era[p_] = h_['era']
+                cols[pid == p_] = hex_rgb(h_['wall'])
+                stats_fac['house_look_planes'] += 1
+            looked = np.isin(pid, list(looks))
+            # recessed ground floors: one low storey hung under the upper floors; single storeys (attics, bridges):
+            # their floor line at their own foot. Both with post-war dimensions (3.0-3.3 m, wide windows)
+            base_over = np.full(nPl, np.nan)
+            py0, py1 = np.full(nPl, np.inf), np.full(nPl, -np.inf)
+            np.minimum.at(py0, pid, T[:, :, 1].min(axis=1))
+            np.maximum.at(py1, pid, T[:, :, 1].max(axis=1))
+            front_pl = np.bincount(pid, weights=is_front, minlength=nPl) >= np.bincount(pid, minlength=nPl)
+            for p_ in np.nonzero(front_pl | low_win)[0]:
+                if plane_era[p_] != ERA_OLD or low_win[p_]:
+                    plane_era[p_] = ERA_POST
+                pi_, pl_, _ = facade_dims(s6, False, int(plane_era[p_]))
+                base_over[p_] = py1[p_] - pl_ if front_pl[p_] else py0[p_] - pl_ - pi_
             U, E, kinds, finfo = facade_attrs(T, U, pid, vertical, kinds, nPl, s6, gmin, terrain,
-                                              wall_kind_win, fp, shop_tree, shops, stats_fac, tall, plane_era)
-            if finfo is not None and not (is_molasse or tall or ashlar):   # no balconies on civic stone buildings
-                dets, codes = facade_details(T, Um, pid, vertical, kinds, finfo, tan, nsum, u0, fp, b, seed, stats_fac,
-                                             plane_era, gklas, terrain)
+                                              wall_kind_win, fp, shop_tree, shops, stats_fac, tall, plane_era,
+                                              base_over, ways, 1.45 if civic_old else 1.0)
+            door_code = np.zeros(nPl, np.int64)
+            civic = is_molasse or tall or ashlar or retaining
+            if finfo is not None and (looks or not civic):   # no balconies on civic stone buildings
+                nb_ = [rT for h in fp_tree.query(fp.buffer(2.0), predicate='intersects') for (_, rT, _) in all_b[int(h)]['roofs']]
+                dets, codes, dcodes = facade_details(T, Um, pid, vertical, np.where(looked | (not civic), kinds, K_WALL), finfo, tan, nsum,
+                                                     u0, fp, b, seed, stats_fac, plane_era, gklas, terrain,
+                                                     np.concatenate(nb_) if nb_ else None, looks)
+                for p_, code in dcodes.items():
+                    door_code[p_] = code
                 details.extend(tuple(d_) + (bi,) for d_ in dets)
                 for p_, code in codes.items():
                     msk = (pid == p_) & vertical
                     E[msk, :, 3] = code
                     E[msk, :, 1] += F_BALC
-            if finfo is not None and (is_molasse or tall or ashlar):
-                fac = vertical & (E[:, 0, 1] > 0)
+            if finfo is not None and civic:
+                fac = vertical & (E[:, 0, 1] > 0) & ~looked
                 E[fac, :, 1] += F_STONE
-            # ext.z = era << 13 | facade height in 5 cm steps (integer, written as is)
+            # ext.z = era << 13 | street-door bays << 11 | facade height in 5 cm steps (integer, written as is)
             fac = E[:, 0, 1] > 0
-            E[fac, :, 2] = plane_era[pid][fac][:, None] * 8192 + np.clip(np.round(E[fac, :, 2] * 20), 0, 8191)
+            E[fac, :, 2] = (plane_era[pid] * 8192 + door_code[pid] * 2048)[fac][:, None] + np.clip(np.round(E[fac, :, 2] * 20), 0, 2047)
+            if finfo is not None and any(h_['ground'] for h_ in looks.values()):
+                lv_ = {p_: float(finfo['base'][p_] + finfo['plinth'][p_]) for p_, h_ in looks.items() if h_['ground']}
+                T, pid, (U, E, cols, kinds), low_ = split_walls_at(T, pid, lv_, [(U, True), (E, True), (cols, False), (kinds, False)])
+                for p_ in lv_:
+                    cols[low_ & (pid == p_)] = hex_rgb(looks[p_]['ground'])
             tri_list.append(T)
             u_list.append(U)
             e_list.append(E)
@@ -2403,8 +3070,8 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 e_list.append(np.zeros((len(E), 3, 4)))
                 cols = np.repeat((wall_base[0] * 0.72)[None, :], len(E), axis=0)
                 col_list.append(np.column_stack([cols, np.full(len(E), wall_kind_plain << 6 | s6)]))
-                if b['roofs'] and not cuts:
-                    Fs = floor_skirts(E, np.concatenate([rT for (_, rT, _) in b['roofs']]), b['walls'])
+                if roofs and not cuts:
+                    Fs = floor_skirts(E, np.concatenate([rT for (_, rT, _) in roofs]), b['walls'])
                     if len(Fs):
                         tri_list.append(Fs)
                         u_list.append(np.zeros((len(Fs), 3)))
@@ -2424,7 +3091,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         # roofs
         roof_top = gmin
         wall_top = float(b['walls'][:, :, 1].max()) if b['walls'] is not None and len(b['walls']) else None
-        for (ru, T, rp) in b['roofs']:
+        for (ru, T, rp) in roofs:
             n, area = tri_normals(T)
             ok = area > 1e-4
             T, n, area = T[ok], n[ok], area[ok]
@@ -2528,8 +3195,8 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
 
         # eaves floating above the wall right under them (source gaps between LOD2 walls and roof, QA
         # ouchy-w12-01): a wall band from the eave down to that wall's top
-        if wall_top is not None and b['roofs'] and b.get('kind') not in SHED_KINDS and not open_kind:
-            gaps_ = roof_wall_gaps(np.concatenate([rT for (_, rT, _) in b['roofs']]), b['walls'], fp)
+        if wall_top is not None and roofs and b.get('kind') not in SHED_KINDS and not open_kind:
+            gaps_ = roof_wall_gaps(np.concatenate([rT for (_, rT, _) in roofs]), b['walls'], fp)
             if gaps_:
                 G_ = []
                 for (A, B_, _, _, top_) in gaps_:
@@ -2546,8 +3213,8 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
 
         # roof wings reaching far past the footprint (porch / carport roofs modelled in LOD2 without walls,
         # QA ouchy-w12-02: a 14 m L-wing of 2660): posts under the part beyond the walls
-        if wall_top is not None and b['roofs'] and b.get('kind') not in SHED_KINDS:
-            Ra_ = np.concatenate([rT for (_, rT, _) in b['roofs']])
+        if wall_top is not None and roofs and b.get('kind') not in SHED_KINDS:
+            Ra_ = np.concatenate([rT for (_, rT, _) in roofs])
             cr_ = Ra_.mean(axis=1)
             out_ = ~shapely.contains_xy(fp.buffer(1.0), cr_[:, 0], cr_[:, 2])
             out_ &= cr_[:, 1] - terrain.height(cr_[:, 0], cr_[:, 2]) > 2.2
@@ -2587,18 +3254,18 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         # roof-only structures stand on posts down to the current terrain (which later pipeline stages
         # may have flattened under them)
         P_ = None
-        if id(b) in canopy_ids and b['walls'] is None and b['roofs']:
-            P_ = canopy_posts(fp, np.concatenate([rT for (_, rT, _) in b['roofs']]), terrain)
+        if id(b) in canopy_ids and b['walls'] is None and roofs:
+            P_ = canopy_posts(fp, np.concatenate([rT for (_, rT, _) in roofs]), terrain)
             if len(P_) // 8 < 2 and fp.area > 25:
                 # a sizeable slab that only one post (or none) could carry: unsupported, dropped (QA gare-w11-09)
                 tri_list.clear(); col_list.clear(); u_list.clear(); e_list.clear()
                 stats_fac['dropped_unsupported_canopies'] += 1
                 dropped_slabs.append((bi, round(fp.centroid.x), round(fp.centroid.y), 'unsupported canopy'))
                 P_ = None
-        elif open_kind and b['walls'] is not None and len(b['walls']) and b['roofs'] and b.get('kind') not in SHED_KINDS:
+        elif open_kind and b['walls'] is not None and len(b['walls']) and roofs and b.get('kind') not in SHED_KINDS:
             # open structures with a few walls (carports, pergolas, covered terraces): the roof parts far from
             # those walls hung in the air (QA ouchy-w12-02, an L-shaped wing of 2660): posts there
-            P_ = canopy_posts(fp, np.concatenate([rT for (_, rT, _) in b['roofs']]), terrain)
+            P_ = canopy_posts(fp, np.concatenate([rT for (_, rT, _) in roofs]), terrain)
             if len(P_):
                 Wv = b['walls']
                 wl = shapely.union_all([LineString(t[:, [0, 2]][[0, 1, 2, 0]]) for t in Wv
@@ -2724,6 +3391,36 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                     rings_out.append((bi, gmin - 2.0, top, ring))
         stats['buildings_with_collider'] += 1
         collider_ids.append(bi)
+
+    # ---- merge the workers' results, in building order (same output for any number of jobs)
+    part = {'chunks': {k: dict(v) for k, v in chunks.items()}, 'details': details, 'bera': bera, 'rings': rings_out,
+            'stats': dict(stats), 'stats_fac': dict(stats_fac), 'floating': floating, 'passage_hits': passage_hits,
+            'roofways': roofways, 'collider_ids': collider_ids, 'dropped_slabs': dropped_slabs,
+            'built': {bi: {k: all_b[bi][k] for k in ('top', 'gmin', 'chunk')} for bi in bera}}
+    parts = wait_jobs(part)
+    chunks = defaultdict(lambda: {'T': [], 'C': [], 'U': [], 'E': [], 'B': []})
+    runs = [(int(c_['B'][k][0]), ck, {f_: c_[f_][k] for f_ in c_}) for p_ in parts for ck, c_ in p_['chunks'].items()
+            for k in range(len(c_['B']))]
+    for _, ck, r_ in sorted(runs, key=lambda r: r[0]):
+        for f_, a_ in r_.items():
+            chunks[ck][f_].append(a_)
+    details = sorted((d_ for p_ in parts for d_ in p_['details']), key=lambda d_: d_[-1])
+    rings_out = sorted((r_ for p_ in parts for r_ in p_['rings']), key=lambda r_: r_[0])
+    passage_hits = sorted((h_ for p_ in parts for h_ in p_['passage_hits']), key=lambda h_: h_['building'])
+    roofways = sorted((r_ for p_ in parts for r_ in p_['roofways']), key=lambda r_: r_['building'])
+    roofways = [r_ for r_ in roofways if all(r_['way'] != s_['way'] for s_ in ROOF_STRIPS)] + ROOF_STRIPS
+    collider_ids = sorted(i_ for p_ in parts for i_ in p_['collider_ids'])
+    dropped_slabs = sorted((d_ for p_ in parts for d_ in p_['dropped_slabs']), key=lambda d_: d_[0])
+    floating = [f_ for p_ in parts for f_ in p_['floating']]
+    stats, stats_fac, bera = defaultdict(int), pre_stats, {}
+    for p_ in parts:
+        for a_, b_ in ((stats, p_['stats']), (stats_fac, p_['stats_fac'])):
+            for k, v in b_.items():
+                a_[k] += v
+        bera.update(p_['bera'])
+        for bi, v in p_['built'].items():
+            all_b[bi].update(v)
+    bera = {k: bera[k] for k in sorted(bera)}
 
     solid_probes = make_solid_probes(all_b, collider_ids, fp_tree, terrain, ways)
     log('chunks', len(chunks), 'rings', len(rings_out), dict(stats))

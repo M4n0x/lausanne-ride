@@ -50,6 +50,16 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
       l.visible = k === 0 || enabled;
       state[k].half = -1;
     }
+    aim();
+  }
+
+  /** Without shadows nothing calls place(): point the one sun left (three's default is straight overhead). */
+  function aim() {
+    if (enabled) return;
+    lights[0].target.position.set(0, 0, 0);
+    lights[0].position.copy(dir).multiplyScalar(400);
+    lights[0].target.updateMatrixWorld();
+    lights[0].updateMatrixWorld();
   }
 
   /** Far cascade: simplified proxies only, once a layer provides them (SHADOW_PROXY_LAYER). */
@@ -125,6 +135,7 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
     dir = d;
     Object.assign(basis, lightBasis(d));
     for (const s of state) s.half = -1;
+    aim();
   }
 
   return {
@@ -133,6 +144,13 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
     update,
     setEnabled,
     setProxyMode,
+    /** Shadow-map size of every cascade (quality tiers); the maps are rebuilt on the next frame. */
+    setMapSize(n) {
+      lights.forEach((l, k) => {
+        if (l.shadow.mapSize.x === n) return;
+        l.shadow.mapSize.set(n, n); l.shadow.map?.dispose(); l.shadow.map = null; state[k].half = -1;
+      });
+    },
     setLight,
     setDirection,
     get enabled() { return enabled; },

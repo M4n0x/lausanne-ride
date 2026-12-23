@@ -1,0 +1,146 @@
+diff --git a/src/core/tiles.js b/src/core/tiles.js
+new file mode 100644
+index 0000000..c463d55
+--- /dev/null
++++ b/src/core/tiles.js
+@@ -0,0 +1,35 @@
++// Splits a big static mesh into square tiles, so the camera and each shadow cascade skip what they don't see. Owner: perf.
++/** → array of BufferGeometry, one per `size` m tile (triangles by centroid, vertices copied, bounds set). */
++export function tileGeometry(THREE, geometry, size = 250) {
++  const idx = geometry.index.array, P = geometry.attributes.position.array, names = Object.keys(geometry.attributes);
++  const tiles = new Map();
++  for (let t = 0; t < idx.length; t += 3) {
++    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
++    const key = `${Math.floor((P[a] + P[b] + P[c]) / 3 / size)},${Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / size)}`;
++    let list = tiles.get(key);
++    if (!list) tiles.set(key, (list = []));
++    list.push(idx[t], idx[t + 1], idx[t + 2]);
++  }
++  const remap = new Int32Array(P.length / 3), out = [];
++  for (const list of tiles.values()) {
++    remap.fill(-1);
++    const verts = [];
++    const index = new Uint32Array(list.length);
++    for (let i = 0; i < list.length; i++) {
++      const v = list[i];
++      if (remap[v] < 0) { remap[v] = verts.length; verts.push(v); }
++      index[i] = remap[v];
++    }
++    const g = new THREE.BufferGeometry();
++    for (const n of names) {
++      const src = geometry.attributes[n], s = src.itemSize, arr = new src.array.constructor(verts.length * s);
++      for (let i = 0; i < verts.length; i++) for (let k = 0; k < s; k++) arr[i * s + k] = src.array[verts[i] * s + k];
++      g.setAttribute(n, new THREE.BufferAttribute(arr, s, src.normalized));
++    }
++    g.setIndex(new THREE.BufferAttribute(verts.length > 65535 ? index : new Uint16Array(index), 1));
++    g.computeBoundingBox();
++    g.computeBoundingSphere();
++    out.push(g);
++  }
++  return out;
++}
+diff --git a/src/world/metro/index.js b/src/world/metro/index.js
+index 61952fd..1a8f863 100644
+--- a/src/world/metro/index.js
++++ b/src/world/metro/index.js
+@@ -11,6 +11,7 @@
+ //   Hidden in tunnels; clipped at the portal plane so they slide in and out of the mouths.
+ // Draw calls: static structures 1 + glass 1 + wires 1 + one per vehicle type (3) = 6.
+ // API: ctx.layers.metro.trainsNear(x, z, r) → [{x, y, z, heading, speed, line, underground}] (sound hook).
++import { tileGeometry } from '../../core/tiles.js';
+ import { planStructures, buildStatic } from './structures.js';
+ import { createTrains } from './trains.js';
+ import { createStaticMaterial, createGlassMaterial, createWireMaterial } from './material.js';
+@@ -99,10 +100,14 @@ async function build(ctx, root, data, q) {
+   };
+   const staticMat = createStaticMaterial(THREE, atlas);
+   staticMat.side = THREE.DoubleSide;
+-  const opaque = new THREE.Mesh(geo(S.opaque), staticMat);
+-  opaque.name = 'metro-structures';
+-  opaque.receiveShadow = true;
+-  root.add(opaque);
++  // 250 m tiles: the line crosses the whole map
++  const opaque = tileGeometry(THREE, geo(S.opaque)).map((g) => {
++    const m = new THREE.Mesh(g, staticMat);
++    m.name = 'metro-structures';
++    m.receiveShadow = true;
++    root.add(m);
++    return m;
++  });
+   const glass = new THREE.Mesh(geo(S.glass), createGlassMaterial(THREE));
+   glass.name = 'metro-glass';
+   glass.renderOrder = 2;
+@@ -128,7 +133,7 @@ async function build(ctx, root, data, q) {
+   function update(dt) {
+     const a = performance.now();
+     origUpdate(dt);
+-    opaque.castShadow = !!ctx.quality?.shadows;
++    for (const m of opaque) m.castShadow = !!ctx.quality?.shadows;
+     ctx.renderer.getDrawingBufferSize(dbs);
+     wireMat.uniforms.uViewH.value = dbs.y;
+     cpu = cpu * 0.95 + (performance.now() - a) * 0.05;
+@@ -159,7 +164,7 @@ async function build(ctx, root, data, q) {
+       drawCalls: 3 + trains.meshes.filter((m) => m.count > 0).length }),
+     dispose() {
+       for (const id of hide) hidden.delete(id);
+-      opaque.geometry.dispose(); staticMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
++      for (const m of opaque) m.geometry.dispose(); staticMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
+       wires.geometry.dispose(); wireMat.dispose(); atlas?.dispose?.(); trains.dispose();
+     },
+   };
+diff --git a/src/world/rail/index.js b/src/world/rail/index.js
+index 4ed0285..d840612 100644
+--- a/src/world/rail/index.js
++++ b/src/world/rail/index.js
+@@ -17,6 +17,7 @@ import {
+   createRailUniforms, createBallastMaterial, createRailMaterial, createSleeperMaterial, createStructMaterial, createWireMaterial,
+ } from './materials.js';
+ import { SHADOW_NEAR_LAYER } from '../sky/math.js';
++import { tileGeometry } from '../../core/tiles.js';
+ 
+ export const DATA_FILE = 'rail/rail.json.gz';
+ export const SLEEPER_R = 110;     // instanced sleepers within this radius of the focus
+@@ -93,6 +94,19 @@ async function build(ctx, root, data, timings) {
+     return g;
+   };
+   let t = performance.now();
++  // the line crosses the whole map: 250 m tiles, or every view and every shadow cascade draws all of it
++  const tiled = (mesh) => {
++    const group = new THREE.Group();
++    group.name = mesh.name;
++    for (const g of tileGeometry(THREE, mesh.geometry)) {
++      const m = new THREE.Mesh(g, mesh.material);
++      m.name = mesh.name; m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder;
++      m.layers.mask = mesh.layers.mask; m.matrixAutoUpdate = false;
++      disposables.push(g);
++      group.add(m);
++    }
++    return group;
++  };
+   const lap = (k) => { const n = performance.now(); timings[k] = Math.round(n - t); t = n; };
+ 
+   // ---- ballast + rails
+@@ -102,12 +116,12 @@ async function build(ctx, root, data, timings) {
+   ballast.name = 'rail:ballast';
+   ballast.receiveShadow = true;
+   ballast.material.polygonOffset = true; ballast.material.polygonOffsetFactor = -1; ballast.material.polygonOffsetUnits = -2;
+-  root.add(ballast);
++  root.add(tiled(ballast));
+   const rl = buildRails(tracks);
+   const rails = new THREE.Mesh(geo({ position: [rl.position, 3], normal: [rl.normal, 3], aShine: [rl.shine, 1] }, rl.index), createRailMaterial(THREE));
+   rails.name = 'rail:rails';
+   rails.receiveShadow = true;
+-  root.add(rails);
++  root.add(tiled(rails));
+   lap('track');
+   await frame();
+ 
+@@ -172,7 +186,7 @@ async function build(ctx, root, data, timings) {
+   struct.name = 'rail:struct';
+   struct.castShadow = shadows; struct.receiveShadow = true;
+   struct.layers.set(SHADOW_NEAR_LAYER);
+-  root.add(struct);
++  root.add(tiled(struct));
+   lap('structures');
+   await frame();
+ 

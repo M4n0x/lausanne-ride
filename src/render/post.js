@@ -18,14 +18,14 @@
 //   stats          { passes, gpu: { scene, post } (ms, with ?postprof) }
 //   render(scene, camera), withSceneTarget(fn) (compile shader variants for the HDR target)
 import {
-  WebGLRenderTarget, DepthTexture, FloatType, HalfFloatType, RGBAFormat, RGFormat, LinearFilter, NearestFilter,
-  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, AdditiveBlending, NoBlending, ColorManagement, SRGBTransfer,
+  WebGLRenderTarget, DepthTexture, Mesh, PlaneGeometry, FloatType, HalfFloatType, RGBAFormat, RGFormat, LinearFilter, NearestFilter,
+  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, AdditiveBlending, NormalBlending, NoBlending, ColorManagement, SRGBTransfer,
   LinearToneMapping, ReinhardToneMapping, CineonToneMapping, ACESFilmicToneMapping, AgXToneMapping,
   NeutralToneMapping, CustomToneMapping,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { POST_PRESETS, POST_LOOK, halfSize, bloomChain } from './settings.js';
-import { FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG } from './shaders.js';
+import { POST_PRESETS, POST_LOOK, DENSE_RATIO, settingsFor, halfSize, bloomChain } from './settings.js';
+import { FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, METER_FRAG } from './shaders.js';
 
 const TONE_DEFINES = new Map([
   [LinearToneMapping, 'LINEAR_TONE_MAPPING'], [ReinhardToneMapping, 'REINHARD_TONE_MAPPING'],
@@ -62,9 +62,10 @@ export function createPost(renderer, opts = {}) {
     profile: !!opts.profile,
     debug: null, // 'ao' | 'bloom': show that buffer instead of the frame
     sun: opts.sun || (() => null),
-    render, setPreset, withSceneTarget, dispose,
+    render, setPreset, withSceneTarget, warm, dispose,
   };
-  post.settings = { ...POST_PRESETS[post.preset] };
+  post.settings = settingsFor(post.preset, renderer.getPixelRatio());
+  let dense = renderer.getPixelRatio() >= DENSE_RATIO;
   if (!floatOK && opts.enabled !== false) console.warn('[post] no float colour buffers: post-processing off');
 
   // ---------------------------------------------------------------- targets
@@ -90,6 +91,11 @@ export function createPost(renderer, opts = {}) {
   }
 
   function resize(w, h) {
+    if ((renderer.getPixelRatio() >= DENSE_RATIO) !== dense) { // dynamic resolution crossed the density limit
+      dense = !dense;
+      post.settings = settingsFor(post.preset, renderer.getPixelRatio());
+      applyAODefines();
+    }
     W = w; H = h;
     buildSceneTarget();
     const [hw, hh] = halfSize(w, h);
@@ -113,18 +119,24 @@ export function createPost(renderer, opts = {}) {
   const downMat = mat(BLOOM_DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() } });
   const upMat = mat(BLOOM_UP_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uWeight: { value: 1 } },
     { blending: AdditiveBlending, transparent: true });
+  // exposure meter: 1×1, blended over time (alpha = rate), read by the final pass
+  const meterMat = mat(METER_FRAG, { ...depthUniforms(), tColor: { value: null }, uRate: { value: 1 } }, { blending: NormalBlending, transparent: true });
+  const meterRT = halfTarget(1, 1, RGBAFormat);
+  let meterT = 0; // ms, last reading
   const finalMat = mat(FINAL_FRAG, {
     ...depthUniforms(), tColor: { value: null }, tAO: { value: null }, tBloom: { value: null }, tGlare: { value: null },
     uFull: { value: new Vector2() }, uHalf: { value: new Vector2() },
     uAO: { value: new Vector4() }, uBloom: { value: new Vector2() }, uSun: { value: new Vector4() },
     uGrade: { value: new Vector4() }, uGrain: { value: new Vector2() }, uDebug: { value: 0 }, toneMappingExposure: { value: 1 },
+    tMeter: { value: meterRT.texture }, uMeter: { value: new Vector4() }, uGain: { value: new Vector2() }, uWhite: { value: new Vector3(1, 1, 1) }, uCrisp: { value: new Vector2() },
   });
   const quad = new FullScreenQuad(null);
-  const materials = [aoMat, blurMat, preMat, downMat, upMat, finalMat];
+  const materials = [aoMat, blurMat, preMat, downMat, upMat, finalMat, meterMat];
   let toneKey = null;
 
+  const aoDefines = (s) => ({ AO_SLICES: s.aoSlices, AO_STEPS: s.aoSteps });
   function applyAODefines() {
-    aoMat.defines = { AO_SLICES: post.settings.aoSlices, AO_STEPS: post.settings.aoSteps };
+    aoMat.defines = aoDefines(post.settings);
     aoMat.needsUpdate = true;
   }
   applyAODefines();
@@ -134,9 +146,44 @@ export function createPost(renderer, opts = {}) {
     if (!POST_PRESETS[name]) return;
     const prev = post.settings;
     post.preset = name;
-    post.settings = { ...POST_PRESETS[name] };
+    post.settings = settingsFor(name, renderer.getPixelRatio());
     applyAODefines();
     if (W && (prev.samples !== post.settings.samples || prev.bloomLevels !== post.settings.bloomLevels)) resize(W, H);
+  }
+
+  function syncTone() {
+    const key = `${renderer.toneMapping}|${renderer.outputColorSpace}`;
+    if (key === toneKey) return;
+    toneKey = key;
+    finalMat.defines = {};
+    if (ColorManagement.getTransfer(renderer.outputColorSpace) === SRGBTransfer) finalMat.defines.SRGB_TRANSFER = '';
+    const def = TONE_DEFINES.get(renderer.toneMapping);
+    if (def) finalMat.defines[def] = '';
+    finalMat.needsUpdate = true;
+  }
+
+  /**
+   * Link the chain's programs ahead (core/warm.js), also the ones of the other presets and densities: the dynamic
+   * resolution switches between them while riding.
+   */
+  const spare = []; // keeps their programs alive
+  function warm(w) {
+    if (!post.enabled) return;
+    const mesh = (m) => new Mesh(new PlaneGeometry(2, 2), m);
+    syncTone();
+    const chain = { target: meterRT };
+    w.precompile([aoMat, blurMat, preMat, downMat, upMat, meterMat].map(mesh), chain);
+    w.precompile([mesh(finalMat)], { target: null, canvas: true });
+    const seen = new Set([JSON.stringify(aoMat.defines)]);
+    for (const name of Object.keys(POST_PRESETS)) for (const ratio of [1, 2]) {
+      const defines = aoDefines(settingsFor(name, ratio)), key = JSON.stringify(defines);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const m = mat(GTAO_FRAG, aoMat.uniforms);
+      m.defines = defines;
+      spare.push(m);
+    }
+    w.precompile(spare.map(mesh), chain);
   }
 
   function draw(material, target, key) {
@@ -261,16 +308,16 @@ export function createPost(renderer, opts = {}) {
       }
     }
 
-    // 4. composite + tone mapping + grade → canvas
-    const key = `${renderer.toneMapping}|${renderer.outputColorSpace}`;
-    if (key !== toneKey) {
-      toneKey = key;
-      finalMat.defines = {};
-      if (ColorManagement.getTransfer(renderer.outputColorSpace) === SRGBTransfer) finalMat.defines.SRGB_TRANSFER = '';
-      const def = TONE_DEFINES.get(renderer.toneMapping);
-      if (def) finalMat.defines[def] = '';
-      finalMat.needsUpdate = true;
-    }
+    // 4. exposure meter
+    const now = performance.now();
+    setDepthUniforms(meterMat.uniforms, camera);
+    meterMat.uniforms.tColor.value = sceneRT.texture;
+    meterMat.uniforms.uRate.value = meterT ? 1 - Math.exp(-(now - meterT) / 1000 / L.meterSeconds) : 1;
+    meterT = now;
+    draw(meterMat, meterRT, 'meter');
+
+    // 5. composite + tone mapping + grade → canvas
+    syncTone();
     const u = finalMat.uniforms;
     setDepthUniforms(u, camera);
     u.tColor.value = sceneRT.texture;
@@ -281,6 +328,10 @@ export function createPost(renderer, opts = {}) {
     u.uHalf.value.set(aoBlurRT.width, aoBlurRT.height);
     u.uAO.value.set(L.aoStrength, L.aoLitProtect, aoOn ? 1 : 0, 0);
     u.uBloom.value.set(L.bloomStrength, bloomOn ? 1 : 0);
+    u.uMeter.value.set(L.meterKey, L.meterDark, L.meterBright, 0);
+    u.uGain.value.set(L.meterMin, L.meterMax);
+    u.uWhite.value.fromArray(L.white);
+    u.uCrisp.value.set(L.sharpen, L.toe);
     u.uSun.value.set(0, 0, 0, L.glareStrength);
     const sun = s.glare && bloomOn ? post.sun() : null;
     if (sun) {
@@ -299,7 +350,7 @@ export function createPost(renderer, opts = {}) {
     u.uGrade.value.set(L.contrast, L.saturation, L.blackLift, L.vignette);
     u.uGrain.value.set(s.grain, (u.uGrain.value.y + 1) % 4096);
     u.toneMappingExposure.value = renderer.toneMappingExposure;
-    u.uDebug.value = post.debug === 'ao' ? 1 : post.debug === 'bloom' ? 2 : 0;
+    u.uDebug.value = post.debug === 'ao' ? 1 : post.debug === 'bloom' ? 2 : post.debug === 'hdr' ? 3 : 0;
     draw(finalMat, null, 'final');
 
     renderer.autoClear = autoClear;
@@ -308,9 +359,9 @@ export function createPost(renderer, opts = {}) {
 
   function dispose() {
     sceneRT?.depthTexture?.dispose();
-    sceneRT?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose();
+    sceneRT?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose(); meterRT.dispose();
     for (const rt of bloomRTs) rt.dispose();
-    for (const m of materials) m.dispose();
+    for (const m of [...materials, ...spare]) m.dispose();
     quad.dispose();
   }
 

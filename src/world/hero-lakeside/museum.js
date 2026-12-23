@@ -12,8 +12,8 @@ import earcut from 'earcut';
 import { hex, mix, rnd, localFrame, outwardNormals } from './kit.js';
 
 const C = {
-  marble: hex('#dedbd3'), marble2: hex('#d3d0c8'), glass: hex('#26303a'), mullion: hex('#3a3d40'),
-  louvre: hex('#6c7175'), roof: hex('#5d5a3f'), terrace: hex('#6e6a55'), hedge: hex('#2c3719'), hedge2: hex('#3b4320'),
+  marble: hex('#cfccc4'), marble2: hex('#c3c0b8'), glass: hex('#8b9194'), glassLow: hex('#3d423b'), mullion: hex('#3a3d40'),
+  louvre: hex('#5b6064'), louvreTop: hex('#a3a6a6'), roof: hex('#5d5a3f'), terrace: hex('#6e6a55'), hedge: hex('#2c3719'), hedge2: hex('#3b4320'),
   bronze: hex('#6e5434'), stele: hex('#c9c7c1'), plinth: hex('#b9b6ae'),
   rings: [hex('#0081c8'), hex('#000000'), hex('#ee334e'), hex('#fcb131'), hex('#00a651')],
 };
@@ -42,9 +42,19 @@ export function buildMuseum(kit, site, lod, ground) {
 
   /** curtain wall u0..u1 × y0..y1 with mullions every mu m and transoms at ts (near) */
   const curtain = (F, u0, u1, y0, y1, mu = 1.8, ts = []) => {
-    F.rect('glass', u0, u1, y0, y1, -0.15, C.glass);
-    if (!near) return;
+    if (!near) { F.rect('glass', u0, u1, y0, y1, -0.15, C.glass); return; }
     const n = Math.max(1, Math.round((u1 - u0) / mu));
+    // pane by pane: no two panes hang exactly in one plane, so the reflections break at the mullions
+    const ys = [y0, ...ts, y1];
+    for (let i = 0; i < n; i++) for (let j = 0; j + 1 < ys.length; j++) {
+      const a = u0 + ((u1 - u0) * i) / n, b = u0 + ((u1 - u0) * (i + 1)) / n;
+      const du = (rnd(i, j, 11) - 0.5) * 0.03, dy = (rnd(i, j, 13) - 0.5) * 0.03, k = rnd(i, j, 17) * 0.4;
+      const nn = [F.n[0] + F.t[0] * du, dy, F.n[2] + F.t[2] * du], vn = [nn, nn, nn];
+      // the park's trees in the lower part of the reflection, sky above
+      const at = (y) => mix(mix(C.glassLow, C.glass, Math.min(1, Math.max(0, (y - y0) / 4.5)) ** 1.4), C.mullion, k), lo = at(ys[j]), hi = at(ys[j + 1]);
+      kit.tri('glass', F.P(a, ys[j], -0.15), F.P(b, ys[j], -0.15), F.P(b, ys[j + 1], -0.15), [lo, lo, hi], F.n, vn);
+      kit.tri('glass', F.P(a, ys[j], -0.15), F.P(b, ys[j + 1], -0.15), F.P(a, ys[j + 1], -0.15), [lo, hi, hi], F.n, vn);
+    }
     for (let i = 0; i <= n; i++) { const u = u0 + ((u1 - u0) * i) / n; F.box('metal', u - 0.05, u + 0.05, y0, y1, -0.15, 0.02, C.mullion); }
     for (const y of [y0, ...ts, y1]) F.box('metal', u0, u1, y - 0.06, y + 0.06, -0.15, 0.02, C.mullion);
   };
@@ -77,7 +87,7 @@ export function buildMuseum(kit, site, lod, ground) {
     kit.flat('rubble', [[M.hallA0, M.hallB0], [M.hallA1, M.hallB0], [M.hallA1, M.hallB1], [M.hallA0, M.hallB1]].map(([a, b]) => LF.W(a, b)), M.hall, C.roof);
     kit.uvScale = 1;
     if (near) for (let i = 0; i < 6; i++) kit.beam('glass', LF.W(8 + i * 9.5, 24), LF.W(8 + i * 9.5, 33), 2.2, M.hall, M.hall + 0.35, C.glass);
-    // the louvre grid framing the roof: fins across the band, rails along it (overhangs the walls by 1.4 m)
+    // the louvre grid framing the roof: fins across the band, rails along it (overhangs the walls by 2.4 m, photo 2025_12)
     louvreGrid(kit, LF, M, near);
   }
 
@@ -238,7 +248,7 @@ function torus(kit, F, u, y, w, R, rt, col, seg = 28, tseg = 6) {
 
 /** The grey louvre grid around the roof edge: band from 1.4 m outside to 2.4 m inside the walls, fins every 0.6 m. */
 function louvreGrid(kit, LF, M, near) {
-  const out = 1.4, inn = 2.4, y0 = M.hall - 1.2, y1 = M.crown;
+  const out = 2.4, inn = 2.4, y0 = M.hall - 1.75, y1 = M.crown;
   const a0 = M.hallA0, a1 = M.hallA1, b0 = M.hallB0, b1 = M.hallB1;
   const sides = [
     { p: [a0 - out, b1 + out], q: [a1 + out, b1 + out], n: [0, 1] },
@@ -251,7 +261,7 @@ function louvreGrid(kit, LF, M, near) {
     const F = kit.frame(LF.W(...s.p), LF.W(...s.q), LF.D(...s.n), 0);
     const L = F.len, depth = out + inn;
     // edge beams (outer fascia, inner rail), thin
-    F.box('metal', 0, L, y1 - 0.32, y1, -0.25, 0, col, true);
+    F.box('metal', 0, L, y1 - 0.32, y1, -0.25, 0, C.louvreTop, true);
     F.box('metal', 0, L, y1 - 0.22, y1, -depth, -depth + 0.2, dark, true);
     if (!near) { F.box('metal', 0, L, y0, y1, -depth + 0.2, -0.25, dark, true); continue; }
     F.box('metal', 0, L, y1 - 0.18, y1 - 0.02, -depth / 2 - 0.08, -depth / 2 + 0.08, dark, true);

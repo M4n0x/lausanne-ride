@@ -3,7 +3,7 @@
 //   attribute `jt`: 0 smooth, 1 ashlar 0.5 m courses, 2 rusticated 0.62 m with chamfered V joints, 3 granite plinth),
 //   per-block tint, joint bevels (derivative bump), soiling near the pavement, streaks.
 // roof: roof-tiles set (CC0). glass: canvas atlas (textures.js). glazing: alpha-blended wired glass, casts no shadow.
-import { loadPbrSet } from '../../core/pbr.js';
+import { pbrMaps } from '../../core/pbr.js';
 import { glazingAtlas, glazingTile, metalTile, signAtlas } from './textures.js';
 
 const STONE_SET = { set: 'facade-molasse', size: 2.0, mean: [0.531, 0.526, 0.482] };
@@ -120,15 +120,17 @@ export function createMaterials(ctx) {
     clock = { draw: () => { sa.drawClock(clockTime()); ts.needsUpdate = true; } };
     textures.push(tc, tr, gt, ts);
   }
-  // CC0 PBR sets (after ready; flat colours until then)
-  const pbr = (m, d) => loadPbrSet(ctx, d.set, { repeat: [1 / d.size, 1 / d.size] }).then((r) => {
-    if (!r || m.userData.disposed) return;
-    Object.assign(m, r.maps);
-    if (r.maps.roughnessMap) m.roughness = 1;
-    m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]);
-    m.needsUpdate = true;
-  }).catch((e) => console.warn(`[hero-gare] PBR set ${d.set} unavailable`, e?.message || e));
-  const startPbr = () => { pbr(mats.stone, STONE_SET); pbr(mats.roof, ROOF_SET); };
+  // CC0 PBR sets (after ready; neutral maps until then)
+  const pbr = (m, d) => pbrMaps(ctx, m, d.set, {
+    repeat: [1 / d.size, 1 / d.size],
+    start: false,
+    apply: (r) => {
+      if (r.maps.roughnessMap) m.roughness = 1;
+      m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]);
+    },
+  });
+  const loads = [pbr(mats.stone, STONE_SET), pbr(mats.roof, ROOF_SET)];
+  const startPbr = () => { for (const load of loads) load(); };
   return { mats, uniforms, textures, clock, startPbr };
 }
 

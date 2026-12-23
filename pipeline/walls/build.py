@@ -7,6 +7,8 @@ Sources (local frame, metres):
          surface (a cut: the wall holds the high ground back; face towards the way).
   drop   way edges where it falls > DROP_MIN within BANK_RUN (the way is on top: wall face down to the
          low ground, plus a parapet above the way).
+  cliff  (w15) the ground's own steps anywhere else (cliffs.py traces them): drawn like an osm wall. With g = 1 a
+         building's façade stands there: the ground steps behind it, nothing is drawn.
   portal headwalls where a road tunnel (roads.json `tunnel`) leaves an embankment.
 Each wall: {k: kind, s: side (+1 = low side on the right of the point order), p: [x, z, yBottom, yTop, ...]}
 (yTop = top of the masonry, coping and parapet included). Pieces inside another way's riding surface,
@@ -40,7 +42,10 @@ DROP_MIN = 1.8      # fall below the way level that makes a drop wall (m)
 STEEP = 1.5         # ... and at least this much of it within the first 2.5 m beyond the wall line
 BANK_RUN = 4.5      # how far out the high / low level is read (m)
 DROP_VERGE = 2.9    # drop walls: beyond the way's riding core by one grid-cell diagonal (+ 0.07)
-MAX_H = 6.0         # wall height cap (m); higher banks keep their slope above the wall
+MAX_H = 14.0        # wall height cap (m); higher banks keep their slope above the wall. (w15: was 6. The top is read at
+                    # most 4.5 m behind the face, so a taller wall only stands where the ground is steeper than ~55 degrees;
+                    # the rest of such a step stood above the wall as a row of ground pyramids, and a drop wall higher than
+                    # 6 m ended below the way it guards)
 MIN_RUN = 5.0       # shortest wall kept (m)
 PARAPET = 1.0       # parapet above the way on drop walls (m)
 COPING = 0.15       # coping above the high ground on bank / osm walls (m)
@@ -71,6 +76,9 @@ def hgt_orig(x, z):
     global _HO
     if _HO is None:
         _HO = np.fromfile(ROOT / 'data-raw/terrain/height.orig.bin', '<u2').astype(np.float32).reshape(H.shape) * META['scale'] + META['offset']
+        sys.path.insert(0, str(ROOT / 'pipeline/terrain'))
+        import survey_fixes
+        _HO = survey_fixes.apply(_HO, META, log=lambda *_: None)
     fx = np.clip((np.asarray(x, float) - META['x0']) / META['res'], 0, META['cols'] - 1.001)
     fz = np.clip((np.asarray(z, float) - META['z0']) / META['res'], 0, META['rows'] - 1.001)
     i, j = np.floor(fx).astype(int), np.floor(fz).astype(int)
@@ -169,6 +177,14 @@ for b in json.load(open(ROOT / 'public/data/roads/bridges.json')).get('decks', [
     if len(pts) >= 2:  # [x, z, y, width]
         decks.append(LineString([(q[0], q[1]) for q in pts]).buffer(max((q[3] if len(q) > 3 else b.get("width", 6)) for q in pts) / 2 + 1.0))
 deck_tree = STRtree(decks) if decks else None
+_bridges, _decks_y = list(decks), []  # w15: the same with their level (deck_level)
+for b in json.load(open(ROOT / 'public/data/roads/bridges.json')).get('decks', []):
+    if len(b.get('pts') or []) >= 2:
+        q = np.array([v[:3] for v in b['pts']], float)
+        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))])
+        u = np.linspace(0, s[-1], max(2, int(s[-1]) + 1))
+        _decks_y.append((np.column_stack([np.interp(u, s, q[:, 0]), np.interp(u, s, q[:, 1])]), np.interp(u, s, q[:, 2])))
+_bridge_tree = STRtree(_bridges)
 
 
 # dock keep-outs (rack, ride-away run, chase-camera line): docks.json `clear` = [[x0, z0, x1, z1, r], ...]
@@ -258,11 +274,10 @@ for _ts in _metro:
                 _metro_cells.update((_i + _u, _j + _v) for _u in (-1, 0, 1) for _v in (-1, 0, 1))
 
 
-def on_metro(x, z):
-    """Rail level where a metro train passes in the open, else None."""
+def on_metro(x, z, g=None):
+    """Rail level where a metro train passes in the open, else None. g: ground level there (default: the heightfield's)."""
     if (int(x // 4), int(z // 4)) not in _metro_cells:
         return None
-    g = None
     for tracks in _metro:
         ds = []
         for a, b in tracks:
@@ -283,6 +298,8 @@ def on_metro(x, z):
 
 decks += _parked
 deck_tree = STRtree(decks) if decks else None
+_keeps = keep + _parked
+_keep_tree = STRtree(_keeps) if _keeps else None
 
 
 def blocked(x, z, own=None, tx=None, tz=None):
@@ -488,7 +505,11 @@ SPOTS = [
     ('beau-rivage-east', [(-275, 739.5), (-263, 739.5), (-263, 731), (-243, 728), (-222, 724), (-218, 718), (-216, 713)]),
 ]
 
-SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)])]
+SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)]),
+              # Place de la Louve, south corner: 6 m over the yard behind the lane 345026557
+              ('place-de-la-louve', [(-108.2, -815.4), (-96.2, -819.4)])]
+# Slopes that look like a bank wall in the DTM but have none: (name, line, reach). Detected walls stop there.
+NOT_WALLS = [('escaliers-du-marche', [(-11.0, -882.5), (-8.0, -888.0)], 3.0)]   # the paved slope beside the covered stairs
 _spot_drop_lines = [LineString(g) for _, g in SPOT_DROPS]  # an edge wall beside one of these would double it
 # w11 (flon-w11-03): guard parapets round open stairwells (centre, radius just outside the shaft's rim).
 # 'nt': terrain stage 12 leaves them alone (the shaft is the terrain agent's), no backfill cap; the
@@ -598,6 +619,256 @@ def osm_walls():
     return walls
 
 
+# w15: the ground's own steps (cliffs.py): the walls no map has, at their true place. They take over from the way-edge
+# banks and drops beside them, which stand at a fixed distance from the way, up to 3 m off the real wall.
+CLIFF_MIN = 2.0      # m: least step
+CLIFF_SHARP = 0.7    # least share of the rise within 2.6 m either side that lies within 1.3 m (a slope: 0.5, a wall: 0.8-1)
+CLIFF_NEAR = 45.0    # m: at most this far from a way (further back nobody comes near it)
+CLIFF_WAY = 0.5      # m: room to a way's edge (the ground steps there anyway: no robot band)
+CLIFF_MOVE = 2.2     # m: at most this far a wall moves off its step to leave the ways above and below their width
+CLIFF_PINCH = 1.0    # m: where they leave no room between them, both together lose at most this much of it
+CLIFF_SQUARE = 2.5   # m: least step inside a square's outline (its paving stops there, fit_areas.mjs)
+DECK_THICK = 0.55    # m: a wall under a bridge's end stops this far below its deck
+CLIFF_FP = 1.2       # m: room to a building it runs along
+CLIFF_JOIN = 3.6     # m: a mapped wall this close is the same wall; loose ends this close are joined
+CLIFF_TAKES = 4.5    # m: way-edge walls this close to a cliff wall go
+_path_ways = [w for w in ways if w['ground'] and not w['w'].get('area')]  # an area's outline is no path
+_all_lines = [LineString(w['pts']) for w in _path_ways]
+_all_hw = [w['hw'] for w in _path_ways]
+_all_tree = STRtree(_all_lines)
+_areas = [Polygon(w['pts']).buffer(-1.0) for w in ways if w['ground'] and w['w'].get('area') and len(w['pts']) >= 4]
+_area_tree = STRtree(_areas)
+
+
+def decks_at(x, z):
+    """Levels of the bridge decks over (or beside, up to 1 m) the point."""
+    p = Point(x, z)
+    return [float(_decks_y[i][1][int(np.argmin(np.hypot(*(_decks_y[i][0] - (x, z)).T)))]) for i in _bridge_tree.query(p) if _bridges[i].contains(p)]
+
+
+def deck_level(x, z, above=-math.inf):
+    """Level of the lowest bridge deck over (x, z) that is not below `above` (the high ground of a step), or None."""
+    return min((y for y in decks_at(x, z) if y > above), default=None)
+
+
+def over_bridge(x, z, q):
+    """Is there a bridge deck over (x, z), level with the way's nearest point q?"""
+    y = deck_level(x, z)
+    return y is not None and abs(float(hgt(q.x, q.y)) - y) < 1.0
+
+
+def beside_ways(x, z, n, hi, lo):
+    """How far (m, + = towards the low side, along n) a wall on the step at (x, z) has to move to leave the ways that run
+    along it their width: the ones above it stay on its high side, the ones below on its low side. None: no room, or a
+    way crosses the step here (not over a bridge)."""
+    p, least, most = Point(x, z), -math.inf, math.inf
+    for i in _all_tree.query(p.buffer(8.0)):
+        L, hw = _all_lines[i], _all_hw[i]
+        if L.distance(p) >= hw + CLIFF_WAY:
+            continue
+        s = L.project(p)
+        q, a, b = L.interpolate(s), L.interpolate(max(s - 1.0, 0)), L.interpolate(min(s + 1.0, L.length))
+        ex, ez = b.x - a.x, b.y - a.y
+        above = float(hgt(q.x, q.y)) > (hi + lo) / 2
+        if abs(ex * n[0] + ez * n[1]) > 0.6 * math.hypot(ex, ez):
+            if above and over_bridge(x, z, q):
+                continue  # it goes on over a bridge: this is the abutment under it
+            return None
+        off = (q.x - x) * n[0] + (q.y - z) * n[1]
+        if above:
+            least = max(least, off + hw + 0.3)
+        else:
+            most = min(most, off - hw - 0.05)
+    if least > most:
+        move = (least + most) / 2 if least - most <= CLIFF_PINCH else None
+    else:
+        move = min(max(0.0, least), most)
+    return move if move is not None and abs(move) <= CLIFF_MOVE else None
+
+
+def cliff_blocked(x, z, tx, tz, room=CLIFF_WAY, rise=0.0):
+    """blocked() for a wall on a step the ground already has: only what it would really stand in. room None: the ways
+    are looked at elsewhere (beside_ways)."""
+    p = Point(x, z)
+    if room is not None and any(_all_lines[i].distance(p) < _all_hw[i] + room for i in _all_tree.query(p.buffer(8.0))):
+        return True
+    if rise < CLIFF_SQUARE and any(_areas[i].contains(p) for i in _area_tree.query(p)):
+        return True
+    for i in fp_tree.query(p.buffer(CLIFF_FP)):
+        g = fps[i]
+        if g.contains(p):
+            return True
+        ring = (max(g.geoms, key=lambda q: q.area) if g.geom_type == 'MultiPolygon' else g).exterior
+        if ring.distance(p) < CLIFF_FP:
+            sp = ring.project(p)
+            a, b = ring.interpolate(max(sp - 0.4, 0)), ring.interpolate(min(sp + 0.4, ring.length))
+            ex, ez = b.x - a.x, b.y - a.y
+            if abs(ex * tx + ez * tz) / (math.hypot(ex, ez) or 1) > 0.5:
+                return True
+    if _keep_tree is not None and any(_keeps[i].contains(p) for i in _keep_tree.query(p)):
+        return True
+    # a deck part way up the step that goes on behind it: a cutting, no abutment (one that only ends there is no obstacle)
+    nx, nz = -tz, tx  # the low side: cliff lines are given with (tx, tz) = (nz, -nx)
+    hi, lo = float(hgt(x - nx * 2.6, z - nz * 2.6)), float(hgt(x + nx * 2.6, z + nz * 2.6))
+    if any(lo + 0.5 < y < hi - 0.3 for y in decks_at(x, z)) and any(lo + 0.5 < y < hi - 0.3 for y in decks_at(x - nx * 1.8, z - nz * 1.8)):
+        return True
+    return float(hgt(x, z)) <= LAKE + 0.3 or on_metro(x, z) is not None
+
+
+def behind_facade(line, N):
+    """w15: a building without a footprint (an open car park such as Montbenon 1038, the shops under the Place de
+    l'Europe) whose façade is the cliff: the ground's step belongs right behind that façade, and no wall is drawn.
+    Per point: its place there, or None."""
+    out = [None] * len(line)
+    if _fac_tree is None:
+        return out
+    for k, ((x, z), n) in enumerate(zip(line, N)):
+        p, best = Point(x, z), None
+        if any(fps[i].distance(p) < CLIFF_FP for i in fp_tree.query(p.buffer(CLIFF_FP))):
+            continue
+        top = None
+        for i in _fac_tree.query(p.buffer(2.6)):
+            g = _fac[i]
+            d = g.distance(p)
+            (ax, az), (bx, bz) = g.coords[0], g.coords[-1]
+            L = math.hypot(bx - ax, bz - az)
+            if d > 2.6 or L < 0.5 or abs((bx - ax) * n[0] + (bz - az) * n[1]) / L > 0.35:
+                continue  # too far, or not along the step
+            top = float(hgt(x - n[0] * 2.3, z - n[1] * 2.3)) if top is None else top
+            if _fac_top[i] < top - 1.0:
+                continue  # it ends below the high ground
+            if best is None or d < best[0]:
+                best = (d, g)
+        if best is not None:
+            q = best[1].interpolate(best[1].project(p))
+            q = (q.x - n[0] * 0.3, q.y - n[1] * 0.3)
+            if not any(_all_lines[i].distance(Point(q)) < _all_hw[i] + 0.1 for i in _all_tree.query(Point(q).buffer(6.0))):
+                out[k] = q
+    return out
+
+
+def off_ways(pts, before):
+    """Straightening may push a wall into a way it stood clear of: those points go back to where they were."""
+    was, out = LineString(before), []
+    for x, z in pts:
+        p = Point(x, z)
+        for i in _all_tree.query(p.buffer(6.0)):
+            d = _all_lines[i].distance(p)
+            if d < _all_hw[i] - 0.05:
+                q = was.interpolate(was.project(p))
+                if _all_lines[i].distance(q) > d:
+                    p = q
+        out.append((p.x, p.y))
+    return out
+
+
+def clear_runs(pts):
+    """The pieces of a finished cliff wall that stand in no way and leave the trains their room."""
+    ok = []
+    for (x, z), n in zip(pts, normals(pts)):
+        p = Point(x, z)
+        near = [(i, _all_lines[i].distance(p)) for i in _all_tree.query(p.buffer(6.0))]
+        ok.append(all(on_metro(x, z, float(hgt(x + n[0] * o, z + n[1] * o))) is None for o in (-2.6, 0.0, 2.6)) and
+                  not any(d < _all_hw[i] - 0.55 and not over_bridge(x, z, _all_lines[i].interpolate(_all_lines[i].project(p))) for i, d in near))
+    return [r['pts'] for r in runs_from([(x, z, o) for (x, z), o in zip(pts, ok)], 'osm', 1, 3.0)]
+
+
+def cliff_walls(others, drops):
+    """others: walls that stay as they are; drops: way-edge drops (a cliff wall that replaces one gets its parapet)."""
+    import cliffs
+    near = STRtree([LineString(o['pts']) for o in others if len(o['pts']) > 1])
+    guard = STRtree([LineString(o['pts']) for o in drops if len(o['pts']) > 1])
+    out, ground = [], []
+    for line in cliffs.trace(np.asarray(H, float), META['x0'], META['z0'], META['res']):
+        N = normals(line)  # towards the low side
+        at = lambda o: hgt(line[:, 0] + N[:, 0] * o, line[:, 1] + N[:, 1] * o)
+        rise = at(-2.6) - at(2.6)
+        step = (rise > CLIFF_MIN) & ((at(-1.3) - at(1.3)) > CLIFF_SHARP * rise)
+        if not step.any():
+            continue
+        # a wall goes on where only its profile is unclear for a few metres (a bush, a second step behind it)
+        sure = close_gaps(step.tolist(), 12)
+        want = [a or (b and r > CLIFF_MIN) for a, b, r in zip(close_gaps(step.tolist(), 2), sure, rise)]
+        # right behind a façade
+        fac = behind_facade(line, N)
+        hid = close_gaps([s and f is not None for s, f in zip(want, fac)], 3)
+        for r in runs_from([(k, 0, h) for k, h in enumerate(hid)], 'osm', 1):
+            q = [fac[k] for k, _ in r['pts'] if fac[k] is not None]
+            ground.append(dict(r, pts=q, id='cliff', g=1))
+        # moved clear of the ways that run along it (the same way for a few metres, so it stays a straight line)
+        hi, lo = at(-2.6), at(2.6)
+        room = [beside_ways(x, z, n, h, l) if s and not c else None for (x, z), n, h, l, s, c in zip(line, N, hi, lo, want, hid)]
+        move = np.array([0.0 if m is None else m for m in room])
+        if move.any():
+            w = np.array([move[max(0, k - 3):k + 4][np.argmax(np.abs(move[max(0, k - 3):k + 4]))] for k in range(len(move))])
+            w = np.convolve(np.pad(w, 3, 'edge'), np.ones(7) / 7, 'valid')
+            move = np.where([m is None for m in room], 0.0, w)
+        path = line + N * move[:, None]
+        ok = []
+        for (x, z), (px, pz), n, s, m, r, c in zip(line, path, N, want, room, rise, hid):
+            p = Point(x, z)
+            ok.append(bool(s and not c and m is not None and abs(x) < 1244 and abs(z) < 1494
+                           and near.query_nearest(p, return_distance=True)[1][0] > CLIFF_JOIN
+                           and _all_tree.query_nearest(p, return_distance=True)[1][0] < CLIFF_NEAR
+                           and not cliff_blocked(px, pz, n[1], -n[0], None, r)))
+        # nor does it stop for up to 5 m where a wide road only touches it
+        for k in [k for k in range(3, len(ok) - 3) if ok[k - 1] and not ok[k]]:
+            j = next((j for j in range(k, min(k + 6, len(ok))) if ok[j]), None)
+            if j is not None and all(sure[k:j]) and not any(cliff_blocked(path[m][0], path[m][1], N[m][1], -N[m][0], 0.0) for m in range(k, j)):
+                ok[k:j] = [True] * (j - k)
+        for r in runs_from(zip(path[:, 0], path[:, 1], ok), 'osm', 1, id='cliff'):
+            q = cliffs.straighten(r['pts'])
+            r['pts'] = off_ways(densify([(float(x), float(z)) for x, z in q], DS), r['pts'])
+            out.append(r)
+    # loose ends beside another wall (or its other half across a corner) are joined to it
+    ends = [(k, e) for k in range(len(out)) for e in (0, -1)]
+    lines = [LineString(w['pts']) for w in others if len(w['pts']) > 1]
+    tree = STRtree(lines)
+    for k, e in ends:
+        p = Point(out[k]['pts'][e])
+        i, d = tree.query_nearest(p, return_distance=True)
+        if len(d) and 0.05 < d[0] <= CLIFF_JOIN + 1.0:
+            q = lines[i[0]].interpolate(lines[i[0]].project(p))
+            add = densify([(p.x, p.y), (q.x, q.y)], DS)[1:]
+            if not any(_all_lines[j].distance(LineString([p, q])) < _all_hw[j] + 0.2 for j in _all_tree.query(p.buffer(9.0))):
+                out[k]['pts'] = out[k]['pts'] + add if e else add[::-1] + out[k]['pts']
+    out = [dict(w, pts=q) for w in out for q in clear_runs(w['pts'])]
+    # the parapet of the drop walls it replaces
+    res = []
+    for w in out:
+        N = normals(w['pts'])
+        par = []
+        for (x, z), n in zip(w['pts'], N):
+            q = Point(x - n[0] * 1.2, z - n[1] * 1.2)
+            par.append(len(drops) > 0 and guard.query_nearest(q, return_distance=True)[1][0] < CLIFF_TAKES - 1.2)
+        par = close_gaps(par, 5)
+        par = [not v for v in close_gaps([not v for v in par], 5)]  # no parapet stumps
+        for e in (1, -1):
+            v = par[::e]
+            c = next((n for n, q in enumerate(v) if q != v[0]), len(v))
+            if c <= 5 and c < len(v):
+                v[:c] = [v[c]] * c
+                par = v[::e]
+        k = 0
+        while k < len(par):
+            j = k
+            while j < len(par) and par[j] == par[k]:
+                j += 1
+            pts = w['pts'][max(0, k - (1 if k else 0)):j]  # pieces share their joint
+            if len(pts) > 1:
+                res.append(dict(w, k='drop' if par[k] else 'osm', pts=pts, w=low_kind(pts)))
+            k = j
+    return res + ground
+
+
+def low_kind(pts):
+    """Kind of the way a cliff wall is seen from: the nearest one on its low side."""
+    (x, z), n = pts[len(pts) // 2], normals(pts)[len(pts) // 2]
+    q = Point(x + n[0] * 4, z + n[1] * 4)
+    i, d = _all_tree.query_nearest(q, return_distance=True)
+    return _path_ways[i[0]]['kind'] if d[0] < 14 else None
+
+
 def dedupe(osm, found):
     """One wall per level change: detected points near an OSM wall go; a bank wall (lower way) next to a
     drop wall (upper way, it carries the parapet) goes."""
@@ -614,8 +885,15 @@ def dedupe(osm, found):
         return out
     found = cut(found, osm, 2.5)
     drops = [w for w in found if w['k'] == 'drop']
+    edges, drops = [w for w in drops if w.get('e')], [w for w in drops if not w.get('e')]
+    por = portals()
+    cliff = cliff_walls(osm + edges + [p for p in por if p['k'] == 'portal'], drops)
+    for _, line, reach in NOT_WALLS:
+        cliff, drops, found = (cut(l, [{'pts': line}], reach) for l in (cliff, drops, found))
+    drops = edges + cut(drops, cliff, CLIFF_TAKES)
     banks = cut([w for w in found if w['k'] == 'bank'], drops, 3.5)
-    return osm + drops + banks
+    wings = [p for p in por if p['k'] == 'bank']
+    return osm + cliff + drops + cut(banks, cliff, CLIFF_TAKES) + cut(wings, cliff, 2.5) + [p for p in por if p['k'] != 'bank']
 
 
 def portals():
@@ -769,13 +1047,16 @@ def heights(wall):
         yt = np.full(len(P), wall['top'])
         return yb, yt
     lo = np.min(np.stack([hgt(P[:, 0] + N[:, 0] * o, P[:, 1] + N[:, 1] * o) for o in (0.6, 1.5, 2.5)], 1), 1)
-    hi = np.max(np.stack([hgt(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) for o in (0.6, 1.5, 2.5, 3.5, 4.5)], 1), 1)
+    back = (0.6, 1.5, 2.2, 2.9) if wall.get('id') == 'cliff' else (0.6, 1.5, 2.5, 3.5, 4.5)  # a cliff's line is exact
+    hi = np.max(np.stack([hgt(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) for o in back], 1), 1)
     if wall['k'] == 'drop':
         # the way is on the high side: parapet above its level
         # (beyond the backfill trough stage 12 digs behind the face)
         bk = max(0.6, (max(wall['b']) if isinstance(wall.get('b'), list) else wall.get('b', 0)) + 0.3)
         top = np.maximum(hgt(P[:, 0] - N[:, 0] * 0.6, P[:, 1] - N[:, 1] * 0.6),
                          hgt(P[:, 0] - N[:, 0] * bk, P[:, 1] - N[:, 1] * bk)) + PARAPET
+        if wall.get('id') == 'cliff':
+            top = hi + PARAPET
         if wall.get('e'):  # edge walls stand on the slope itself: the parapet is over the upper way's level
             top = np.max(np.stack([top] + [hgt(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) + PARAPET
                                            for o in (1.0, 1.5, 2.0, 2.5, 3.0)], 1), 1)
@@ -787,6 +1068,9 @@ def heights(wall):
         b[1:-1] = f(np.stack([a[:-2], a[1:-1], a[2:]]), 0)
         return b
     top, lo = run(top, np.max), run(lo, np.min)
+    if wall.get('id') == 'cliff':  # the end of a bridge: up to its underside
+        dk = [deck_level(x, z, h - 0.3) for (x, z), h in zip(P, hi)]
+        top = np.minimum(top, [math.inf if y is None else y - DECK_THICK for y in dk])
     yb = lo - 0.4
     yt = np.minimum(np.maximum(top, yb + 0.9), yb + MAX_H)
     return yb, yt
@@ -803,7 +1087,7 @@ def material(w, P):
         return 1
     x, z = P[len(P) // 2]
     old = -450 <= x <= 350 and -1250 <= z <= -550
-    return 1 if (w['k'] in ('bank', 'drop') and w.get('w') in ROADKINDS and not old) else 0
+    return 1 if ((w['k'] in ('bank', 'drop') or w.get('id') == 'cliff') and w.get('w') in ROADKINDS and not old) else 0
 
 
 def simplify(Q, exz=0.08, ey=0.25):
@@ -865,7 +1149,7 @@ def main():
             w['pts'] = [(p[k], p[k + 1]) for k in range(0, len(p), 4)]
             walls.append(w)
     else:
-        walls = dedupe(osm_walls() + spot_walls(), way_walls()) + portals()
+        walls = dedupe(osm_walls() + spot_walls(), way_walls())
     out, total = [], 0.0
     for w in walls:
         yb, yt = heights(w)

@@ -1,0 +1,788 @@
+diff --git a/src/core/pbr.js b/src/core/pbr.js
+index c1ffd72..e54acae 100644
+--- a/src/core/pbr.js
++++ b/src/core/pbr.js
+@@ -22,6 +22,19 @@ const IS_NODE = typeof window === 'undefined';
+ const imageCache = new Map(); // set -> Promise<{albedo, normal, orm, source}>
+ const textureCache = new Map(); // set -> Promise<{maps, source}>
+ 
++// Nothing here is needed for the first frame (every set swaps in later), but the landmark layers ask while they are
++// built, and their ~3 MB then queue in front of the building data. So requests wait until main.js opens the gate.
++let openGate;
++const gate = IS_NODE ? null : new Promise((r) => { openGate = r; });
++/** main.js, right after `ready`. */
++export function startPbrLoads() { openGate?.(); }
++
++// … and they are handed out one at a time, 2 frames apart: each set means 3 texture uploads with mipmaps and usually a
++// new shader program, and 30 of them in one frame is a 200 ms freeze.
++let last = Promise.resolve();
++const frames = (n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
++const turn = () => { last = last.then(() => frames(2)); return last; };
++
+ async function bitmap(rel, colour) {
+   try {
+     const buf = await loadBinary(rel, { priority: 'low' });
+@@ -42,7 +55,7 @@ export function loadPbrImages(set) {
+   if (!p) {
+     const dir = `materials/${set}/`;
+     // source.json first: its "maps" list says which files exist, so optional maps never 404
+-    p = loadBinary(`${dir}source.json`).then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null)
++    p = gate.then(() => loadBinary(`${dir}source.json`)).then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null)
+       .then((source) => {
+         // "maps": ["albedo", "normal"] or { albedo: <source map>, ... }; no list = all three
+         const maps = source?.maps;
+@@ -51,7 +64,7 @@ export function loadPbrImages(set) {
+           bitmap(`${dir}albedo.webp`, true),
+           has('normal') ? bitmap(`${dir}normal.webp`, false) : null,
+           has('orm') ? bitmap(`${dir}orm.webp`, false) : null,
+-        ]).then(([albedo, normal, orm]) => (albedo ? { albedo, normal, orm, source } : null));
++        ]).then(async (maps) => { await turn(); return maps; }).then(([albedo, normal, orm]) => (albedo ? { albedo, normal, orm, source } : null));
+       });
+     imageCache.set(set, p);
+   }
+diff --git a/src/core/release.js b/src/core/release.js
+new file mode 100644
+index 0000000..702f3c0
+--- /dev/null
++++ b/src/core/release.js
+@@ -0,0 +1,53 @@
++// Frees the JS copy of static vertex data once the GPU has it. Owner: perf.
++// Every static mesh keeps its Float32Arrays alive after the upload although nothing reads them again: ~430 MB.
++// sweep(scene) tags the static attributes of the listed layers: the array is dropped by three's upload callback.
++// What was uploaded before it was tagged is uploaded once more, a few MB per call. Safe because these layers never
++// touch their attributes after building them (moving things use Instanced / Batched meshes or DynamicDrawUsage, both
++// skipped here). A restored WebGL context needs the arrays, so main.js reloads the page in that case.
++export const RELEASE_LAYERS = [
++  'layer:rail', 'layer:metro', 'layer:roads', 'layer:signs', 'layer:horizon', 'layer:walls', 'layer:heroes', 'layer:landmarks',
++  'layer:hero-ouchy', 'layer:hero-gare', 'layer:hero-stfrancois', 'layer:hero-palud', 'layer:hero-flon', 'layer:hero-lakeside',
++  'water:quays', 'water:reflect-proxy',
++];
++const STATIC_DRAW = 35044;
++
++function drop() { this.array = new this.array.constructor(0); this.userDataReleased = true; }
++
++/** → bytes still waiting for their (re-)upload. `seen` = WeakSet kept between calls. */
++export function sweep(scene, seen, budget = 6e6) {
++  let left = budget, waiting = 0;
++  for (const name of RELEASE_LAYERS) {
++    const root = scene.getObjectByName(name);
++    root?.traverse((o) => {
++      if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || !o.geometry) return;
++      const g = o.geometry;
++      if (seen.has(g)) return;
++      const attrs = [...Object.values(g.attributes), g.index].filter(Boolean);
++      if (attrs.some((a) => a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || a.usage !== STATIC_DRAW)) { seen.add(g); return; }
++      const bytes = attrs.reduce((n, a) => n + a.array.byteLength, 0);
++      if (left <= 0) { waiting += bytes; return; }
++      left -= bytes;
++      seen.add(g);
++      if (!g.boundingSphere) g.computeBoundingSphere();
++      if (!g.boundingBox) g.computeBoundingBox();
++      for (const a of attrs) if (a.array.length) { a.onUpload(drop); a.needsUpdate = true; }
++    });
++  }
++  return waiting;
++}
++
++/**
++ * Upload a DataArrayTexture one layer per frame (all layers in one go: a 70-150 ms freeze), then drop its pixels:
++ * the GPU has them (~110 MB for the ground, facade and road sets).
++ */
++export async function uploadLayers(renderer, texture, frame) {
++  if (!renderer?.initTexture) return texture;
++  for (let k = 0; k < texture.image.depth; k++) {
++    texture.addLayerUpdate(k);
++    texture.needsUpdate = true;
++    await frame();
++    renderer.initTexture(texture);
++  }
++  texture.image.data = null;
++  return texture;
++}
+diff --git a/src/core/tiles.js b/src/core/tiles.js
+new file mode 100644
+index 0000000..c463d55
+--- /dev/null
++++ b/src/core/tiles.js
+@@ -0,0 +1,35 @@
++// Splits a big static mesh into square tiles, so the camera and each shadow cascade skip what they don't see. Owner: perf.
++/** → array of BufferGeometry, one per `size` m tile (triangles by centroid, vertices copied, bounds set). */
++export function tileGeometry(THREE, geometry, size = 250) {
++  const idx = geometry.index.array, P = geometry.attributes.position.array, names = Object.keys(geometry.attributes);
++  const tiles = new Map();
++  for (let t = 0; t < idx.length; t += 3) {
++    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
++    const key = `${Math.floor((P[a] + P[b] + P[c]) / 3 / size)},${Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / size)}`;
++    let list = tiles.get(key);
++    if (!list) tiles.set(key, (list = []));
++    list.push(idx[t], idx[t + 1], idx[t + 2]);
++  }
++  const remap = new Int32Array(P.length / 3), out = [];
++  for (const list of tiles.values()) {
++    remap.fill(-1);
++    const verts = [];
++    const index = new Uint32Array(list.length);
++    for (let i = 0; i < list.length; i++) {
++      const v = list[i];
++      if (remap[v] < 0) { remap[v] = verts.length; verts.push(v); }
++      index[i] = remap[v];
++    }
++    const g = new THREE.BufferGeometry();
++    for (const n of names) {
++      const src = geometry.attributes[n], s = src.itemSize, arr = new src.array.constructor(verts.length * s);
++      for (let i = 0; i < verts.length; i++) for (let k = 0; k < s; k++) arr[i * s + k] = src.array[verts[i] * s + k];
++      g.setAttribute(n, new THREE.BufferAttribute(arr, s, src.normalized));
++    }
++    g.setIndex(new THREE.BufferAttribute(verts.length > 65535 ? index : new Uint16Array(index), 1));
++    g.computeBoundingBox();
++    g.computeBoundingSphere();
++    out.push(g);
++  }
++  return out;
++}
+diff --git a/src/main.js b/src/main.js
+index 057b826..82bf68f 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -16,9 +16,11 @@ import * as geo from './core/geo.js';
+ import assets, { loadStats } from './core/assets.js';
+ import { Heightfield } from './core/heightfield.js';
+ import { events } from './core/events.js';
++import { sweep } from './core/release.js';
+ import { CollisionWorld } from './physics/collision.js';
+ import { LAYERS, COLLIDERS } from './world/layers.js';
+ import { startBootPreload } from './core/preload.js';
++import { startPbrLoads } from './core/pbr.js';
+ import { createPost } from './render/post.js';
+ import { presetFor } from './render/settings.js';
+ 
+@@ -55,8 +57,8 @@ const quality = {
+   // also off by default under automation (screenshots / benchmarks stay at full size), ?dynres forces it on.
+   dynamicResolution: params.has('dynres') || (!params.has('fixedres') && !navigator.webdriver),
+   renderScale: 1,
+-  minScale: 0.75,
+-  gpuBudgetMs: 14, // GPU ms per frame above which the scale drops (60 fps with headroom for the CPU side)
++  minScale: 0.5,
++  tier: 0, // 0 = the preset as is, 1 = lighter post, 2 = lightest (set by the dynamic resolution when pixels alone don't do it)
+ };
+ let renderer;
+ try {
+@@ -371,7 +373,7 @@ function frame(timestamp) {
+ 
+ events.on?.('quality', () => { // the HUD menu sets quality.pixelRatio (and the renderer's) directly
+   dynres.apply();
+-  post.setPreset(presetFor(quality, params.get('post')));
++  dynres.setTier(quality.tier);
+ });
+ 
+ window.addEventListener('resize', () => {
+@@ -400,6 +402,7 @@ game.timings.ready = Math.round(performance.now() - T0);
+ game.loadStats = loadStats;
+ performance.mark('ca:ready');
+ game.ready = true;
++startPbrLoads();
+ 
+ if (flyover) {
+   ctx.setState('flyover');
+@@ -410,6 +413,13 @@ if (flyover) {
+   ctx.setState('debug');
+ }
+ renderer.setAnimationLoop(frame);
++// Free the JS copies of static geometry once uploaded (core/release.js); late layers are picked up as they arrive.
++{
++  const seen = new WeakSet();
++  const again = setInterval(() => sweep(scene, seen), 500);
++  setTimeout(() => clearInterval(again), 60000); // every layer is there by then
++  renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
++}
+ // The request cache dedupes boot loads (layer + colliders, prefetches); free the bytes now.
+ assets.clearCache?.();
+ assets.keepRequests?.(false);
+@@ -428,21 +438,36 @@ Object.assign(game, {
+ });
+ if (opts.debug) console.info('[main] ready', JSON.stringify(game.timings), ctx.collision.stats());
+ 
+-// ------------------------------------------------------------------ dynamic resolution (perf)
+-// Budget: 60 fps. With EXT_disjoint_timer_query_webgl2 the decision uses the GPU time of the frame (so a
+-// CPU-bound frame doesn't blur the picture for nothing): down when the GPU EMA > quality.gpuBudgetMs (14)
+-// for 1 s, up when < 65 % of it for 3 s. Without it, the rAF interval: down when > 20 ms for 1 s; a cautious up-probe every 8 s
+-// (back-off doubles when the probe makes it slow again). Resizing the drawing buffer is the only cost,
+-// at most twice a second. game.dynres.enabled = false freezes it at 1 (benchmarks).
++// ------------------------------------------------------------------ dynamic resolution + quality tiers (perf)
++// Goal: a steady 60 fps. The signal is the frame interval the player sees; the GPU timer only tells whether the GPU
++// is what holds the frame up (its value adds overlapping vertex and fragment work on Apple GPUs, 1.6-1.8x the real
++// time, so it is no budget). Starts at a pixel budget instead of the full Retina buffer, drops in proportion to the
++// overshoot, then changes the tier (post chain, shadow maps, lake mirror), and probes upwards with a back-off.
+ function createDynamicResolution(renderer, quality) {
++  const PIXEL_BUDGET = 4.4e6;     // drawing-buffer pixels to start from (1.5 x on a 1728 x 1117 Retina window)
++  const FLOOR_PIXELS = 0.55e6;    // never below ~ 960 x 570
++  const SLOW = 19, TARGET = 15.5; // ms: above SLOW for a while = too heavy; TARGET = what a drop aims at
+   const gl = renderer.getContext();
+   const ext = quality.dynamicResolution ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+   const queries = [];             // in flight, oldest first
+-  let ema = 0, slowT = 0, fastT = 0, probeWait = 8, sinceChange = 0, applied = -1;
+-  const INTERVAL_HIGH = 20;
++  let ema = 0, gpu = 0, settle = 3, // settle: s after `ready` without a verdict (late layers upload and compile)
++    slowT = 0, fastT = 0, probeWait = 8, sinceChange = 0, sinceUp = 1e9, applied = -1;
++  // mean of the last WINDOW intervals without their slowest quarter: single hitches (streaming, compiles) don't count
++  const WINDOW = 40, ring = [];
++  const interval = (ms) => {
++    ring.push(ms); if (ring.length > WINDOW) ring.shift();
++    if (ring.length < 12) return 0;
++    const s = [...ring].sort((a, b) => a - b), n = Math.ceil(s.length * 0.75);
++    let t = 0; for (let i = 0; i < n; i++) t += s[i];
++    return t / n;
++  };
++  const pixels = (scale) => window.innerWidth * window.innerHeight * (quality.pixelRatio * scale) ** 2;
++  const maxScale = () => Math.min(1, Math.max(0.5, Math.sqrt(PIXEL_BUDGET / pixels(1))));
++  const minScale = () => Math.min(1, Math.max(quality.minScale * 0.7, Math.sqrt(FLOOR_PIXELS / pixels(1))));
+   const api = {
+     enabled: quality.dynamicResolution,
+     gpuMs: null,
++    get intervalMs() { return ema; },
+     apply() {
+       const pr = quality.pixelRatio * (api.enabled ? quality.renderScale : 1);
+       if (pr === applied) return;
+@@ -451,13 +476,20 @@ function createDynamicResolution(renderer, quality) {
+       renderer.setSize(window.innerWidth, window.innerHeight);
+     },
+     set(scale) {
+-      quality.renderScale = Math.max(quality.minScale, Math.min(1, Math.round(scale * 20) / 20));
+-      sinceChange = 0; slowT = fastT = 0;
++      quality.renderScale = Math.max(minScale(), Math.min(1, scale));
++      sinceChange = 0; slowT = fastT = 0; ring.length = 0;
+       api.apply();
+     },
++    setTier(t) {
++      quality.tier = t;
++      sinceChange = 0; slowT = fastT = 0; ring.length = 0;
++      post.setPreset(t === 0 ? presetFor(quality, params.get('post')) : t === 1 ? 'medium' : 'low');
++      ctx.layers.sky?.cascades?.setMapSize?.(t === 2 ? 1024 : 2048);
++      ctx.layers.water?.reflection?.setScale?.(t === 0 ? 0.5 : 0.33);
++    },
+     render(scene, camera, dt) {
+       if (!api.enabled) {
+-        if (quality.renderScale !== 1) api.set(1);
++        if (quality.renderScale !== 1) { quality.renderScale = 1; api.apply(); }
+         post.render(scene, camera);
+         return;
+       }
+@@ -465,30 +497,37 @@ function createDynamicResolution(renderer, quality) {
+       if (ext && queries.length < 4) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
+       post.render(scene, camera);
+       if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); queries.push(q); }
+-      let sample = null;
+-      if (ext) {
+-        while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+-          const qq = queries.shift();
+-          if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) sample = gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6;
+-          gl.deleteQuery(qq);
+-        }
+-        if (sample !== null) api.gpuMs = sample;
+-      } else if (dt > 0) sample = dt * 1000;
+-      sinceChange += dt;
+-      if (sample === null || ctx.state === 'loading') return;
+-      ema = ema ? ema + (sample - ema) * 0.1 : sample;
+-      const high = ext ? quality.gpuBudgetMs : INTERVAL_HIGH;
+-      slowT = ema > high ? slowT + dt : 0;
+-      fastT = (ext ? ema < quality.gpuBudgetMs * 0.65 : ema < 1000 / 60 * 1.05) ? fastT + dt : 0;
+-      if (sinceChange < 0.5) return;
+-      if (slowT > 1 && quality.renderScale > quality.minScale) {
+-        if (!ext && sinceChange < 2) probeWait = Math.min(64, probeWait * 2); // the last up-probe was too much
+-        api.set(quality.renderScale - 0.05);
+-      } else if (quality.renderScale < 1 && fastT > (ext ? 3 : probeWait)) {
+-        api.set(quality.renderScale + 0.05);
++      while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
++        const qq = queries.shift();
++        if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) api.gpuMs = gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6;
++        gl.deleteQuery(qq);
++      }
++      if (ctx.state === 'loading' || !(dt > 0) || document.hidden) return;
++      if (settle > 0) { settle -= dt; return; }
++      sinceChange += dt; sinceUp += dt;
++      if (sinceChange < 0.4) return; // the resize itself, and frames still in flight
++      ema = interval(dt * 1000);
++      if (!ema) return;
++      gpu = api.gpuMs === null ? ema : gpu + (api.gpuMs - gpu) * 0.08;
++      const gpuBound = gpu > ema * 0.6;
++      slowT = ema > SLOW && gpuBound ? slowT + dt : 0;
++      fastT = ema < SLOW - 1.5 ? fastT + dt : 0;
++      if (slowT > (ema > 30 ? 0.4 : 1)) {
++        if (sinceUp < 4) probeWait = Math.min(120, probeWait * 2); // the last probe was too much
++        const lo = minScale(), tierAt = Math.max(lo, 0.72 * maxScale());
++        const want = quality.renderScale * Math.max(0.75, Math.sqrt(TARGET / ema));
++        if (quality.tier < 2 && want < tierAt) api.setTier(quality.tier + 1); // effects before mush
++        else if (quality.renderScale > lo) api.set(want);
++        else { slowT = 0; }
++      } else if (fastT > probeWait) {
++        sinceUp = 0;
++        if (quality.renderScale < maxScale() - 0.01) api.set(Math.min(maxScale(), quality.renderScale * 1.08));
++        else if (quality.tier > 0) api.setTier(quality.tier - 1);
++        else fastT = 0;
+       }
+     },
+   };
++  if (api.enabled) { quality.renderScale = maxScale(); api.apply(); }
+   return api;
+ }
+ 
+diff --git a/src/render/post.js b/src/render/post.js
+index f2f5590..bb3c4bc 100644
+--- a/src/render/post.js
++++ b/src/render/post.js
+@@ -24,7 +24,7 @@ import {
+   NeutralToneMapping, CustomToneMapping,
+ } from 'three';
+ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+-import { POST_PRESETS, POST_LOOK, halfSize, bloomChain } from './settings.js';
++import { POST_PRESETS, POST_LOOK, DENSE_RATIO, settingsFor, halfSize, bloomChain } from './settings.js';
+ import { FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG } from './shaders.js';
+ 
+ const TONE_DEFINES = new Map([
+@@ -64,7 +64,8 @@ export function createPost(renderer, opts = {}) {
+     sun: opts.sun || (() => null),
+     render, setPreset, withSceneTarget, dispose,
+   };
+-  post.settings = { ...POST_PRESETS[post.preset] };
++  post.settings = settingsFor(post.preset, renderer.getPixelRatio());
++  let dense = renderer.getPixelRatio() >= DENSE_RATIO;
+   if (!floatOK && opts.enabled !== false) console.warn('[post] no float colour buffers: post-processing off');
+ 
+   // ---------------------------------------------------------------- targets
+@@ -90,6 +91,11 @@ export function createPost(renderer, opts = {}) {
+   }
+ 
+   function resize(w, h) {
++    if ((renderer.getPixelRatio() >= DENSE_RATIO) !== dense) { // dynamic resolution crossed the density limit
++      dense = !dense;
++      post.settings = settingsFor(post.preset, renderer.getPixelRatio());
++      applyAODefines();
++    }
+     W = w; H = h;
+     buildSceneTarget();
+     const [hw, hh] = halfSize(w, h);
+@@ -134,7 +140,7 @@ export function createPost(renderer, opts = {}) {
+     if (!POST_PRESETS[name]) return;
+     const prev = post.settings;
+     post.preset = name;
+-    post.settings = { ...POST_PRESETS[name] };
++    post.settings = settingsFor(name, renderer.getPixelRatio());
+     applyAODefines();
+     if (W && (prev.samples !== post.settings.samples || prev.bloomLevels !== post.settings.bloomLevels)) resize(W, H);
+   }
+diff --git a/src/render/settings.js b/src/render/settings.js
+index 81009ec..5fc1b0c 100644
+--- a/src/render/settings.js
++++ b/src/render/settings.js
+@@ -23,12 +23,22 @@ export const POST_PRESETS = {
+     samples: 4,
+     ao: true,
+     aoSlices: 3, aoSteps: 6,
++    dense: { samples: 2, aoSlices: 2, aoSteps: 4 }, // from DENSE_RATIO device pixels per CSS pixel
+     bloom: true, bloomLevels: 6,
+     grain: 0.014,
+     glare: true,
+   },
+ };
+ 
++/** Retina: pixels are half the size, so 2x MSAA and fewer AO taps (the 4x4 blur stays) look the same. */
++export const DENSE_RATIO = 1.4;
++
++/** Settings of a preset at a given pixel ratio (`dense` overrides on high-density screens). */
++export function settingsFor(name, pixelRatio = 1) {
++  const { dense, ...base } = POST_PRESETS[name];
++  return dense && pixelRatio >= DENSE_RATIO ? { ...base, ...dense } : base;
++}
++
+ /** Look parameters shared by all presets (tweak here). */
+ export const POST_LOOK = {
+   // ambient occlusion (GTAO, half resolution)
+diff --git a/src/world/buildings/facade.js b/src/world/buildings/facade.js
+index e530495..09a3451 100644
+--- a/src/world/buildings/facade.js
++++ b/src/world/buildings/facade.js
+@@ -24,6 +24,7 @@
+ //          camera), shifted by the per-group lean × roof height, with a CC0 tile normal / roughness close up.
+ //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
+ 
++import { uploadLayers } from '../../core/release.js';
+ export const FACADE_CACHE_KEY = 'buildings-facade-v14';
+ export const PBR_SETS = ['facade-plaster', 'facade-molasse', 'roof-tiles'];
+ 
+@@ -952,7 +953,7 @@ export async function loadFacadePbr(ctx, shared, loadPbrImages) {
+     t.generateMipmaps = true;
+     t.anisotropy = aniso;
+     t.needsUpdate = true;
+-    return t;
++    return uploadLayers(renderer, t, frame);
+   }
+   const alb = await toArray('albedo', true);
+   const nrm = await toArray('normal', false);
+diff --git a/src/world/metro/index.js b/src/world/metro/index.js
+index 61952fd..1a8f863 100644
+--- a/src/world/metro/index.js
++++ b/src/world/metro/index.js
+@@ -11,6 +11,7 @@
+ //   Hidden in tunnels; clipped at the portal plane so they slide in and out of the mouths.
+ // Draw calls: static structures 1 + glass 1 + wires 1 + one per vehicle type (3) = 6.
+ // API: ctx.layers.metro.trainsNear(x, z, r) → [{x, y, z, heading, speed, line, underground}] (sound hook).
++import { tileGeometry } from '../../core/tiles.js';
+ import { planStructures, buildStatic } from './structures.js';
+ import { createTrains } from './trains.js';
+ import { createStaticMaterial, createGlassMaterial, createWireMaterial } from './material.js';
+@@ -99,10 +100,14 @@ async function build(ctx, root, data, q) {
+   };
+   const staticMat = createStaticMaterial(THREE, atlas);
+   staticMat.side = THREE.DoubleSide;
+-  const opaque = new THREE.Mesh(geo(S.opaque), staticMat);
+-  opaque.name = 'metro-structures';
+-  opaque.receiveShadow = true;
+-  root.add(opaque);
++  // 250 m tiles: the line crosses the whole map
++  const opaque = tileGeometry(THREE, geo(S.opaque)).map((g) => {
++    const m = new THREE.Mesh(g, staticMat);
++    m.name = 'metro-structures';
++    m.receiveShadow = true;
++    root.add(m);
++    return m;
++  });
+   const glass = new THREE.Mesh(geo(S.glass), createGlassMaterial(THREE));
+   glass.name = 'metro-glass';
+   glass.renderOrder = 2;
+@@ -128,7 +133,7 @@ async function build(ctx, root, data, q) {
+   function update(dt) {
+     const a = performance.now();
+     origUpdate(dt);
+-    opaque.castShadow = !!ctx.quality?.shadows;
++    for (const m of opaque) m.castShadow = !!ctx.quality?.shadows;
+     ctx.renderer.getDrawingBufferSize(dbs);
+     wireMat.uniforms.uViewH.value = dbs.y;
+     cpu = cpu * 0.95 + (performance.now() - a) * 0.05;
+@@ -159,7 +164,7 @@ async function build(ctx, root, data, q) {
+       drawCalls: 3 + trains.meshes.filter((m) => m.count > 0).length }),
+     dispose() {
+       for (const id of hide) hidden.delete(id);
+-      opaque.geometry.dispose(); staticMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
++      for (const m of opaque) m.geometry.dispose(); staticMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
+       wires.geometry.dispose(); wireMat.dispose(); atlas?.dispose?.(); trains.dispose();
+     },
+   };
+diff --git a/src/world/props/index.js b/src/world/props/index.js
+index 996298d..45cc6e1 100644
+--- a/src/world/props/index.js
++++ b/src/world/props/index.js
+@@ -118,7 +118,9 @@ function merged(name, chunks, material, maxDist, maxVerts) {
+       }
+       geo.setDrawRange(0, n);
+       mesh.visible = n > 0;
+-      for (const a of Object.values(geo.attributes)) a.needsUpdate = true;
++      for (const a of Object.values(geo.attributes)) { // upload what is drawn, not the whole capacity
++        a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = n > 0;
++      }
+     },
+   };
+ }
+@@ -165,16 +167,19 @@ export default {
+ 
+     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sphere = new THREE.Sphere();
+     const lastPos = new THREE.Vector3(Infinity, 0, 0), lastQuat = new THREE.Quaternion();
+-    let lastProj = 0, textures = null;
++    let lastFov = 0, lastAspect = 0, textures = null;
+ 
+     function refresh(camera) {
+-      const proj = camera.fov * 10 + camera.aspect;
++      // the chase camera eases its field of view with the speed: only a real change (> 1.5°, inside the 40 m margin
++      // of the chunk test) rebuilds, or every riding frame re-uploads all walls and fences (8 MB)
++      const proj = Math.abs(camera.fov - lastFov) < 1.5 && camera.aspect === lastAspect;
+       const moved = camera.position.distanceToSquared(lastPos) > 9;
+-      if (!moved && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995 && proj === lastProj) return;
++      if (!moved && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995 && proj) return;
+       const cp = camera.position;
+       if (moved) { batch.update(cp); small.update(cp); }
+       lastQuat.copy(camera.quaternion);
+-      lastProj = proj;
++      lastFov = camera.fov;
++      lastAspect = camera.aspect;
+       if (moved) lastPos.copy(cp);
+       camera.updateMatrixWorld();
+       pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+diff --git a/src/world/rail/index.js b/src/world/rail/index.js
+index 4ed0285..d840612 100644
+--- a/src/world/rail/index.js
++++ b/src/world/rail/index.js
+@@ -17,6 +17,7 @@ import {
+   createRailUniforms, createBallastMaterial, createRailMaterial, createSleeperMaterial, createStructMaterial, createWireMaterial,
+ } from './materials.js';
+ import { SHADOW_NEAR_LAYER } from '../sky/math.js';
++import { tileGeometry } from '../../core/tiles.js';
+ 
+ export const DATA_FILE = 'rail/rail.json.gz';
+ export const SLEEPER_R = 110;     // instanced sleepers within this radius of the focus
+@@ -93,6 +94,19 @@ async function build(ctx, root, data, timings) {
+     return g;
+   };
+   let t = performance.now();
++  // the line crosses the whole map: 250 m tiles, or every view and every shadow cascade draws all of it
++  const tiled = (mesh) => {
++    const group = new THREE.Group();
++    group.name = mesh.name;
++    for (const g of tileGeometry(THREE, mesh.geometry)) {
++      const m = new THREE.Mesh(g, mesh.material);
++      m.name = mesh.name; m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder;
++      m.layers.mask = mesh.layers.mask; m.matrixAutoUpdate = false;
++      disposables.push(g);
++      group.add(m);
++    }
++    return group;
++  };
+   const lap = (k) => { const n = performance.now(); timings[k] = Math.round(n - t); t = n; };
+ 
+   // ---- ballast + rails
+@@ -102,12 +116,12 @@ async function build(ctx, root, data, timings) {
+   ballast.name = 'rail:ballast';
+   ballast.receiveShadow = true;
+   ballast.material.polygonOffset = true; ballast.material.polygonOffsetFactor = -1; ballast.material.polygonOffsetUnits = -2;
+-  root.add(ballast);
++  root.add(tiled(ballast));
+   const rl = buildRails(tracks);
+   const rails = new THREE.Mesh(geo({ position: [rl.position, 3], normal: [rl.normal, 3], aShine: [rl.shine, 1] }, rl.index), createRailMaterial(THREE));
+   rails.name = 'rail:rails';
+   rails.receiveShadow = true;
+-  root.add(rails);
++  root.add(tiled(rails));
+   lap('track');
+   await frame();
+ 
+@@ -172,7 +186,7 @@ async function build(ctx, root, data, timings) {
+   struct.name = 'rail:struct';
+   struct.castShadow = shadows; struct.receiveShadow = true;
+   struct.layers.set(SHADOW_NEAR_LAYER);
+-  root.add(struct);
++  root.add(tiled(struct));
+   lap('structures');
+   await frame();
+ 
+diff --git a/src/world/roads/index.js b/src/world/roads/index.js
+index f72d144..586c0cd 100644
+--- a/src/world/roads/index.js
++++ b/src/world/roads/index.js
+@@ -408,6 +408,7 @@ async function loadArrays(THREE, ctx, yieldFn, marks = []) {
+       mark(`up${t === alb ? 'A' : 'N'}${k}:${Math.round(performance.now() - t0)}`);
+     }
+     await frame();
++    alb.image.data = null; nrm.image.data = null; // on the GPU now (32 MB)
+   }
+   return { alb, nrm, gains, sources: sets.map((s) => s.source) };
+ }
+diff --git a/src/world/sky/shadows.js b/src/world/sky/shadows.js
+index ea8e5ec..9c9126f 100644
+--- a/src/world/sky/shadows.js
++++ b/src/world/sky/shadows.js
+@@ -133,6 +133,13 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
+     update,
+     setEnabled,
+     setProxyMode,
++    /** Shadow-map size of every cascade (quality tiers); the maps are rebuilt on the next frame. */
++    setMapSize(n) {
++      lights.forEach((l, k) => {
++        if (l.shadow.mapSize.x === n) return;
++        l.shadow.mapSize.set(n, n); l.shadow.map?.dispose(); l.shadow.map = null; state[k].half = -1;
++      });
++    },
+     setLight,
+     setDirection,
+     get enabled() { return enabled; },
+diff --git a/src/world/terrain/ground-shader.js b/src/world/terrain/ground-shader.js
+index 738952f..2145b50 100644
+--- a/src/world/terrain/ground-shader.js
++++ b/src/world/terrain/ground-shader.js
+@@ -23,6 +23,7 @@
+ // Cost: zero extra draw calls; 3 extra map taps + noise, ≤ ~14 array taps near the camera only.
+ // 'low' quality drops the near-field detail and bump.
+ 
++import { uploadLayers } from '../../core/release.js';
+ export const GROUND_DEFAULTS = {
+   nearStart: 70, nearEnd: 120, // m — near-field fade (detail, lift, bump)
+   lift: 0.8,                   // shadow-lift strength
+@@ -42,6 +43,13 @@ float terrNoise(vec2 p) {
+   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+   return mix(mix(terrHash(i), terrHash(i + vec2(1, 0)), u.x), mix(terrHash(i + vec2(0, 1)), terrHash(i + vec2(1, 1)), u.x), u.y);
+ }
++// w12: through-barrels of short road tunnels (walls layer): terrain inside them is discarded, so the barrel
++// and the far mouth show. Per segment: (ax, az, bx, bz), (half width, ceiling at a, ceiling at b, height),
++// (reach past a, reach past b (m), -, -): at the barrel's ends the hole reaches one grid diagonal out of the
++// mouth, there only above the road (the grid triangle from the road to the hilltop rose in front of it)
++#define HOLE_MAX 20
++uniform vec4 uHoleA[HOLE_MAX], uHoleB[HOLE_MAX], uHoleC[HOLE_MAX];
++uniform int uHoleN;
+ #ifdef TERR_NEAR
+ // integer hash (pcg) — stable at large world coordinates, no sin()
+ uint gPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+@@ -171,13 +179,6 @@ vec3 gPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
+ uniform sampler2D uCls;          // 2 m texels: R lawn weight (grass layer's mask), G pitch index + 1 (/255), B pitch under it
+ uniform vec4 uClsRect;           // x0, z0, width, height (m)
+ uniform float uClsOn;
+-// w12: through-barrels of short road tunnels (walls layer): terrain inside them is discarded, so the barrel
+-// and the far mouth show. Per segment: (ax, az, bx, bz), (half width, ceiling at a, ceiling at b, height),
+-// (reach past a, reach past b (m), -, -): at the barrel's ends the hole reaches one grid diagonal out of the
+-// mouth, there only above the road (the grid triangle from the road to the hilltop rose in front of it)
+-#define HOLE_MAX 20
+-uniform vec4 uHoleA[HOLE_MAX], uHoleB[HOLE_MAX], uHoleC[HOLE_MAX];
+-uniform int uHoleN;
+ uniform highp sampler2D uPitch;  // 2 texels per pitch: (cx, cz, cos a, sin a), (half length, half width, type, marks)
+ // anti-aliased line of width w (m) at signed distance d, coverage-preserving when w < pixel footprint
+ float gLn(float d, float w, float pw) {
+@@ -247,6 +248,7 @@ vec4 gPitch(float k, vec2 p, float pw) {
+ // Fragment body inserted after <map_fragment>. Declares gBumpH (used after normal_fragment_maps).
+ const HOLE_SLOTS = 20; // = HOLE_MAX
+ const MAP = /* glsl */ `
++#ifdef TERR_HOLES
+ for (int k = 0; k < HOLE_MAX; k++) {
+   if (k >= uHoleN) break;
+   vec2 ha = uHoleA[k].xy, hd = uHoleA[k].zw - ha;
+@@ -258,6 +260,7 @@ for (int k = 0; k < HOLE_MAX; k++) {
+   bool hout = (ht < 0.0 && -ht * hl < uHoleC[k].x) || (ht > 1.0 && (ht - 1.0) * hl < uHoleC[k].y);
+   if ((hin || (hout && vTerrWorld.y > hc - uHoleB[k].w + 0.15)) && dot(hq, hq) < uHoleB[k].x * uHoleB[k].x && vTerrWorld.y < hc) discard;
+ }
++#endif
+ float gBumpH = 0.0;
+ vec3 gNW = vec3(0.0, 1.0, 0.0); float gNk = 0.0;   // PBR world normal + its weight
+ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weight
+@@ -627,6 +630,7 @@ if (gNk > 0.0) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * gNW)
+ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
+   material.onBeforeCompile = (shader) => {
+     Object.assign(shader.uniforms, uniforms);
++    if (material.userData?.holes) shader.defines = { ...(shader.defines || {}), TERR_HOLES: '' };
+     if (near) shader.defines = { ...(shader.defines || {}), TERR_NEAR: '' };
+     shader.vertexShader = shader.vertexShader
+       .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWorld;\nvarying vec3 vTerrN;')
+@@ -637,10 +641,19 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
+       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
+       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
+   };
+-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v16-near' : 'terrain-ground-v16-far');
++  material.customProgramCacheKey = () => (near ? 'terrain-ground-v17-near' : 'terrain-ground-v17-far') + (material.userData?.holes ? '-holes' : '');
+   return material;
+ }
+ 
++/** Does any terrain hole (tunnel, metro stairs) touch this rectangle? Only those chunks run the hole loop and its discard. */
++export function hasHole(uniforms, e, margin = 8) {
++  for (let k = 0; k < uniforms.uHoleN.value; k++) {
++    const a = uniforms.uHoleA.value[k], m = margin + uniforms.uHoleB.value[k].x;
++    if (Math.max(a.x, a.z) + m > e.x0 && Math.min(a.x, a.z) - m < e.x1 && Math.max(a.y, a.w) + m > e.z0 && Math.min(a.y, a.w) - m < e.z1) return true;
++  }
++  return false;
++}
++
+ /** Uniform objects for patchGroundMaterial (share one set across all chunks). */
+ export function groundUniforms(THREE, opts = {}) {
+   const o = { ...GROUND_DEFAULTS, ...opts };
+@@ -887,7 +900,7 @@ export async function loadGroundPbr(ctx, uniforms, loadPbrImages) {
+     t.generateMipmaps = true;
+     t.anisotropy = aniso;
+     t.needsUpdate = true;
+-    return t;
++    return uploadLayers(renderer, t, frame);
+   }
+   const alb = await toArray('albedo', true);
+   const nrm = await toArray('normal', false);
+diff --git a/src/world/terrain/index.js b/src/world/terrain/index.js
+index ec4942d..469831b 100644
+--- a/src/world/terrain/index.js
++++ b/src/world/terrain/index.js
+@@ -10,7 +10,7 @@
+ import {
+   buildChunkArrays, chunkCounts, chunkExtents, chunkEdgeError, chunkVertexRange, rewriteUVs, lakeFlagsFromMask, LOD_STEPS,
+ } from './geometry.js';
+-import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses, loadGroundHoles } from './ground-shader.js';
++import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses, loadGroundHoles, hasHole } from './ground-shader.js';
+ import { loadPbrImages } from '../../core/pbr.js';
+ import { loadWaterMask } from '../water/mask.js';
+ import { createImagery } from '../imagery/service.js';
+@@ -145,6 +145,7 @@ export default {
+         if (!sh || g.members.some((ch) => Math.floor(ch.icz / atlas.per) !== k || ch.icx >= sh.cols)) continue;
+         g.sheet = k;
+         g.mesh.material = makeMaterial(sh.tex);
++        g.mesh.material.userData.holes = g.members.some((ch) => ch.mesh.material.userData.holes);
+         ctx.renderer?.initTexture?.(sh.tex);
+         root.add(g.mesh);
+       }
+@@ -327,6 +328,7 @@ export default {
+ 
+     const loadMs = performance.now() - t0;
+     await holesReady;
++    for (const ch of chunks) if (hasHole(ground, ch.ext)) { ch.mesh.material.userData.holes = true; ch.mesh.material.needsUpdate = true; }
+     const instance = {
+       root,
+       chunks,
+diff --git a/src/world/trees/index.js b/src/world/trees/index.js
+index 6fc4625..95d4506 100644
+--- a/src/world/trees/index.js
++++ b/src/world/trees/index.js
+@@ -157,7 +157,7 @@ export default {
+ 
+     function refresh(camera, force) {
+       if (!force && camera.position.distanceToSquared(lastPos) < 25 && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995
+-        && camera.fov === lastFov && camera.aspect === lastAspect) return;
++        && Math.abs(camera.fov - lastFov) < 1.5 && camera.aspect === lastAspect) return; // fov eases with the speed
+       lastPos.copy(camera.position);
+       lastQuat.copy(camera.quaternion);
+       lastFov = camera.fov;
+diff --git a/src/world/water/index.js b/src/world/water/index.js
+index 3e85a28..c9a4f22 100644
+--- a/src/world/water/index.js
++++ b/src/world/water/index.js
+@@ -294,11 +294,31 @@ void main() {
+         });
+       }
+     }
++    // The mirror pass is worth its 2-3 ms only where water shows: an occlusion query around the water draw (depth
++    // test and shoreline discard included) says whether any pixel of the lake is on screen.
++    const gl = ctx.renderer.getContext();
++    const HIDDEN_FRAMES = 10; // this many answers without water before the pass stops
++    let hiddenFor = 0, occl = null, occlActive = false;
++    water.onBeforeRender = () => {
++      if (!reflection || occl) return;
++      occl = gl.createQuery(); occlActive = true;
++      gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, occl);
++    };
++    water.onAfterRender = () => {
++      if (occlActive) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); occlActive = false; }
++    };
++    const pollWater = () => {
++      if (!occl || !gl.getQueryParameter(occl, gl.QUERY_RESULT_AVAILABLE)) return;
++      hiddenFor = gl.getQueryParameter(occl, gl.QUERY_RESULT) ? 0 : hiddenFor + 1;
++      gl.deleteQuery(occl); occl = null;
++    };
+     let frameNo = 0;
+     // after every layer's update (boats bob, flyover camera moved), before the main render
+     const offUpdate = ctx.addUpdate?.(() => {
+       if (!reflection) return;
+       frameNo++;
++      pollWater();
++      if (hiddenFor > HIDDEN_FRAMES) { uniforms.uHasRefl.value = 0; return; } // sky fallback for the 1-2 frames it takes to come back
+       // the flyover may refresh every second frame (budget)
+       if (ctx.state === 'flyover' && (frameNo & 1) && uniforms.uHasRefl.value) return;
+       const ok = reflection.render(ctx.camera);
+@@ -346,6 +366,8 @@ void main() {
+       normalAt,
+       get time() { return time; },
+       get reflection() { return reflection; },
++      /** False while no pixel of the lake is on screen (the mirror pass rests). */
++      get inView() { return hiddenFor <= HIDDEN_FRAMES; },
+       mask,
+       object3D: root,
+       isWater: mask.isWater,
+diff --git a/src/world/water/reflection.js b/src/world/water/reflection.js
+index c9ab40b..0f68416 100644
+--- a/src/world/water/reflection.js
++++ b/src/world/water/reflection.js
+@@ -294,6 +294,8 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
+     stats,
+     loadProxy,
+     render,
++    /** Size of the mirror image relative to the drawing buffer (quality tiers). */
++    setScale(s) { scale = s; },
+     get proxy() { return proxy; },
+     dispose() {
+       rt.dispose(); proxyMat.dispose();

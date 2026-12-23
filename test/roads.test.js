@@ -5,7 +5,8 @@ import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders } from '../src/world/roads/colliders.js';
-import { buildRoads, decodeAreas, GROUPS, CURB_H, stationChain, stairs } from '../src/world/roads/build.js';
+import { buildRoads, decodeAreas, fitFootways, mouthField, GROUPS, CURB_H, stationChain, stairs } from '../src/world/roads/build.js';
+import { paintField } from '../src/world/roads/surface.js';
 import { bridgeLayout } from '../src/world/roads/bridges.js';
 
 const roads = await assets.loadJSON('roads/roads.json');
@@ -268,4 +269,80 @@ test('stairs are solid down to the ground: no tread floats on a cross slope (w14
     const [x, z] = k.split(',').map(Number);
     assert.ok(y - ground.getHeight(x, z) < 0.07, `open gap of ${(y - ground.getHeight(x, z)).toFixed(2)} m under (${k})`);
   }
+});
+
+test('the ground does not show through the roads (w15: pale, green or cobbled patches on the asphalt)', async () => {
+  const [render, bridges, areas] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz')]);
+  const { geos } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(areas), hf });
+  // in front of a tunnel mouth the ground is cut away over the road (build.js mouthField)
+  const mouth = mouthField(hf, render.mouths), over = [0, 0], where = new Map();
+  for (const g of ['asphalt', 'sidewalk', 'pavers', 'slabs']) {
+    const { position: P, index: I } = geos[g].arrays();
+    for (let t = 0; t < I.length; t += 3) {
+      const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      const area = Math.abs((P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[c] - P[a]) * (P[b + 2] - P[a + 2])) / 2;
+      const n = Math.max(1, Math.ceil(Math.sqrt(area / 0.25))), part = area / (n * (n + 1) / 2);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
+        const u = (i + 1 / 3) / n, v = (j + 1 / 3) / n, at = (k) => P[a + k] + u * (P[b + k] - P[a + k]) + v * (P[c + k] - P[a + k]);
+        const x = at(0), z = at(2), d = Math.min(hf.getHeight(x, z), mouth.getHeight(x, z)) - at(1);
+        if (d < 0.04 || d > 0.6) continue;      // (more than 0.6 m: a street under a deck or in a tunnel)
+        over[0] += part;
+        if (d > 0.08) { over[1] += part; const k = `${Math.round(x / 10) * 10},${Math.round(z / 10) * 10}`; where.set(k, (where.get(k) || 0) + part); }
+      }
+    }
+  }
+  const worst = [...where].sort((p, q) => q[1] - p[1]).slice(0, 5).map(([k, v]) => `${k}: ${v.toFixed(1)} m2`).join('; ');
+  assert.ok(over[0] < 300, `${over[0].toFixed(0)} m2 of road more than 4 cm under the ground`);
+  assert.ok(over[1] < 50, `${over[1].toFixed(0)} m2 of road more than 8 cm under the ground (${worst})`);
+});
+
+test('no path leads out over the lake (w15: harbour footway 68906789)', () => {
+  for (const w of roads.ways) {
+    if (w.bridge || w.tunnel || w.area) continue;
+    let wet = 0;
+    for (let i = 0; i + 3 < w.pts.length; i += 2) {
+      const [x0, z0, x1, z1] = w.pts.slice(i, i + 4), L = Math.hypot(x1 - x0, z1 - z0);
+      for (let s = 0.25; s < L; s += 0.5) {
+        const x = x0 + ((x1 - x0) * s) / L, z = z0 + ((z1 - z0) * s) / L;
+        if (Math.abs(x) < 1248 && Math.abs(z) < 1498 && hf.isLake(x, z)) wet += 0.5;
+      }
+    }
+    assert.ok(wet <= 1, `way ${w.id}: ${wet} m over water`);
+  }
+});
+
+test('stairs that meet a path from the side start at its edge (w15: Parc de Milan)', () => {
+  const pts = [0, 0, 0, 10], path = { id: 1, kind: 'footway', width: 2, surface: 'asphalt', nodes: [1, 2, 3], pts: [-10, 0, 0, 0, 10, 0] };
+  const flight = { id: 2, kind: 'steps', width: 2.2, steps: true, nodes: [2, 4], pts };
+  const set = () => new Set(), hints = { trim: {}, inSquare: set(), inSlabs: set(), inArea: set(), lift: set() };
+  const fit = fitFootways({ ways: [path, flight] }, hints);
+  assert.deepEqual(fit.get(2).map((v) => +v.toFixed(2)), [0, 1, 0, 10]);
+  // …but a flight that carries on a path that ends there keeps its end
+  assert.equal(fitFootways({ ways: [{ ...path, nodes: [1, 2], pts: [-10, 0, 0, 0] }, flight] }, hints).has(2), false);
+});
+
+test('a path along a wall lies wholly on one side of it (w15: west end of the Grand-Pont)', () => {
+  const set = () => new Set(), hints = { trim: {}, inSquare: set(), inSlabs: set(), inArea: set(), lift: set() };
+  const wall = { getHeight: (x) => (x > 0.1 ? 5 : 0) };         // 5 m high at x = 0.1, the high side beyond it
+  const path = { id: 1, kind: 'footway', width: 2, surface: 'asphalt', nodes: [1, 2], pts: [0, 0, 0, 30] };
+  const xs = (pts) => pts.filter((v, i) => i % 2 === 0);
+  // mapped right on the edge: up it goes, as a pavement above a wall
+  assert.ok(xs(fitFootways({ ways: [path] }, hints, wall).get(1)).every((x) => x > 1.1 && x < 1.6));
+  // mapped clearly at the foot, one edge in the wall: stays below
+  assert.ok(xs(fitFootways({ ways: [{ ...path, pts: [-0.6, 0, -0.6, 30] }] }, hints, wall).get(1)).every((x) => x < -0.9 && x > -1.5));
+  // a road beside it pushes the path away from its edge, but not up the wall
+  const road = { id: 2, kind: 'residential', width: 6, surface: 'asphalt', nodes: [3, 4], pts: [-4, 0, -4, 30] };
+  const fit = fitFootways({ ways: [road, { ...path, pts: [-1.6, 0, -1.6, 30] }] }, hints, wall).get(1);
+  assert.ok(xs(fit).every((x) => x <= -0.9), JSON.stringify(fit));
+});
+
+test('zebra bars stop at kerbs and islands (w15: Place du Tunnel)', () => {
+  // asphalt for z < 1, an island beyond it; a kerb line at z = -1.5
+  const grid = { top(x, z, q) { q.y = 0; q.group = z < 1 ? 'asphalt' : 'sidewalk'; return q; } };
+  const flat = { getHeight: () => 0, getNormal: (x, z, o) => o };
+  const pf = paintField(flat, grid, 0.05, [{ pts: [-5, -1.5, 5, -1.5] }]);
+  const bar = pf.bar(0, 0, 1, 0, 2);            // runs from z = -2 to 2
+  assert.equal(bar.length, 1);
+  assert.ok(bar[0][0] > -1.3 && bar[0][1] < 1.01 && bar[0][1] - bar[0][0] > 1.5, JSON.stringify(bar));
+  assert.deepEqual(pf.bar(0, 3, 1, 0, 1), []);
 });

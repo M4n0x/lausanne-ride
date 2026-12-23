@@ -23,6 +23,7 @@
 // Cost: zero extra draw calls; 3 extra map taps + noise, ≤ ~14 array taps near the camera only.
 // 'low' quality drops the near-field detail and bump.
 
+import { uploadLayers, uploadTexture, turn, bytesOf } from '../../core/upload.js';
 export const GROUND_DEFAULTS = {
   nearStart: 70, nearEnd: 120, // m — near-field fade (detail, lift, bump)
   lift: 0.8,                   // shadow-lift strength
@@ -42,6 +43,13 @@ float terrNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(terrHash(i), terrHash(i + vec2(1, 0)), u.x), mix(terrHash(i + vec2(0, 1)), terrHash(i + vec2(1, 1)), u.x), u.y);
 }
+// w12: through-barrels of short road tunnels (walls layer): terrain inside them is discarded, so the barrel
+// and the far mouth show. Per segment: (ax, az, bx, bz), (half width, ceiling at a, ceiling at b, height),
+// (reach past a, reach past b (m), -, -): at the barrel's ends the hole reaches one grid diagonal out of the
+// mouth, there only above the road (the grid triangle from the road to the hilltop rose in front of it)
+#define HOLE_MAX 20
+uniform vec4 uHoleA[HOLE_MAX], uHoleB[HOLE_MAX], uHoleC[HOLE_MAX];
+uniform int uHoleN;
 #ifdef TERR_NEAR
 // integer hash (pcg) — stable at large world coordinates, no sin()
 uint gPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
@@ -125,6 +133,23 @@ vec3 gEarth(vec2 p, float pw, out float h) {
   return tint * v;
 }
 
+// ivy: one turned leaf per 8 cm cell, the highest of the four near ones on top. x = light, y = height (0..1)
+vec2 gIvy(vec2 p, float pw) {
+  float a = gAA(7.0, pw);
+  if (a <= 0.0) return vec2(0.8, 0.5);
+  p = mat2(0.8, 0.6, -0.6, 0.8) * p * 12.5;
+  vec2 c0 = floor(p - 0.5), o = vec2(0.36, 0.0);
+  for (int k = 0; k < 4; k++) {
+    vec2 c = c0 + vec2(k & 1, k >> 1);
+    float r = gH(c), r2 = fract(r * 37.7), t = r * 41.0, z = 0.3 + 0.7 * r2;
+    vec2 d = p - c - 0.5 - (vec2(r, fract(r * 91.3)) - 0.5) * 0.7;
+    vec2 q = vec2(cos(t) * d.x + sin(t) * d.y, cos(t) * d.y - sin(t) * d.x);
+    float e = max(abs(q.x) * 1.1 + q.y * 0.5, -q.y * 1.15 + abs(q.x) * 0.25); // a leaf with its tip
+    if (e < 0.5 && z > o.y) o = vec2((0.62 + 0.62 * r2) * (0.92 + q.x * 0.7) * (1.0 - 0.35 * smoothstep(0.34, 0.5, e)), z);
+  }
+  return mix(vec2(0.8, 0.5), o, a);
+}
+
 // ---- PBR ground layers (sampler2DArray; layer order = GROUND_LAYERS in ground-shader.js) ----
 uniform highp sampler2DArray uPbrAlb, uPbrNrm, uPbrOrm;
 uniform float uPbr;            // 0 until the sets are loaded
@@ -171,13 +196,6 @@ vec3 gPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
 uniform sampler2D uCls;          // 2 m texels: R lawn weight (grass layer's mask), G pitch index + 1 (/255), B pitch under it
 uniform vec4 uClsRect;           // x0, z0, width, height (m)
 uniform float uClsOn;
-// w12: through-barrels of short road tunnels (walls layer): terrain inside them is discarded, so the barrel
-// and the far mouth show. Per segment: (ax, az, bx, bz), (half width, ceiling at a, ceiling at b, height),
-// (reach past a, reach past b (m), -, -): at the barrel's ends the hole reaches one grid diagonal out of the
-// mouth, there only above the road (the grid triangle from the road to the hilltop rose in front of it)
-#define HOLE_MAX 20
-uniform vec4 uHoleA[HOLE_MAX], uHoleB[HOLE_MAX], uHoleC[HOLE_MAX];
-uniform int uHoleN;
 uniform highp sampler2D uPitch;  // 2 texels per pitch: (cx, cz, cos a, sin a), (half length, half width, type, marks)
 // anti-aliased line of width w (m) at signed distance d, coverage-preserving when w < pixel footprint
 float gLn(float d, float w, float pw) {
@@ -247,6 +265,7 @@ vec4 gPitch(float k, vec2 p, float pw) {
 // Fragment body inserted after <map_fragment>. Declares gBumpH (used after normal_fragment_maps).
 const HOLE_SLOTS = 20; // = HOLE_MAX
 const MAP = /* glsl */ `
+#ifdef TERR_HOLES
 for (int k = 0; k < HOLE_MAX; k++) {
   if (k >= uHoleN) break;
   vec2 ha = uHoleA[k].xy, hd = uHoleA[k].zw - ha;
@@ -258,6 +277,7 @@ for (int k = 0; k < HOLE_MAX; k++) {
   bool hout = (ht < 0.0 && -ht * hl < uHoleC[k].x) || (ht > 1.0 && (ht - 1.0) * hl < uHoleC[k].y);
   if ((hin || (hout && vTerrWorld.y > hc - uHoleB[k].w + 0.15)) && dot(hq, hq) < uHoleB[k].x * uHoleB[k].x && vTerrWorld.y < hc) discard;
 }
+#endif
 float gBumpH = 0.0;
 vec3 gNW = vec3(0.0, 1.0, 0.0); float gNk = 0.0;   // PBR world normal + its weight
 float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weight
@@ -349,6 +369,10 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       float bankF = smoothstep(0.94, 0.90, N.y) * (1.0 - pv); // w12: > ~20° (streets up to 15 % are not banks)
       float pm = max(1.0 - veg - earth, 0.0) * bankF;
       veg += pm * 0.6; earth += pm * 0.4;
+      // a lawn ends within a hand's width: the photo's 1-2 m green blur is cut by a ragged threshold (tufts), not blended
+      float tuft = (gN(P.xz * 0.9 + 3.0) - 0.5) * 0.35 + (gN(P.xz * 6.0) - 0.5) * 0.30 + (gN(P.xz * 23.0) - 0.5) * 0.18;
+      veg = mix(veg, smoothstep(0.50, 0.60, veg + tuft), near * lawnOn);
+      earth = min(earth, 1.0 - veg);
       pave = max(1.0 - veg - earth, 0.0);
       ivec2 ci = ivec2(floor((P.xz - uClsRect.xy) / uClsRect.zw * vec2(textureSize(uCls, 0))));
       pid = floor(texelFetch(uCls, ci, 0).gb * 255.0 + 0.5);
@@ -491,13 +515,16 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
     }
     // 4. slopes, at every distance (the photo is stretched there):
     //    25–35°: earth / grass, tinted from the photo's local average;
-    //    > 35°: triplanar molasse rock with grass tufts; near-vertical: retaining-wall courses, dimmed.
+    //    > 35°: an overgrown bank: ivy and scrub, molasse rock showing through in patches. (The real retaining
+    //    walls are meshes of their own; masonry courses drawn here followed the 2 m triangles as crooked pyramids.)
     if (steep > 0.0) {
       float rockW = smoothstep(0.845, 0.78, N.y);
       float wall = smoothstep(0.55, 0.40, ny);
-      vec3 w3 = pow(abs(N), vec3(4.0)); w3 /= max(w3.x + w3.y + w3.z, 1e-4);
-      vec2 wx = vec2(w3.x, w3.z) / max(w3.x + w3.z, 1e-4); // side planes only (walls)
-      vec2 ua = vec2(P.z, P.y), ub = vec2(P.x, P.y), uc = P.xz;
+      // which plane to project on: mostly the facet's own direction (the smooth normal of a 2 m wide face may point along
+      // it, and leaves and bedding were drawn out into stripes)
+      vec3 w3 = pow(abs(normalize(mix(N, Nf, 0.7))), vec3(4.0)); w3 /= max(w3.x + w3.y + w3.z, 1e-4);
+      const mat2 RT = mat2(0.8, 0.6, -0.6, 0.8); // turned: value noise shows its square cells on a plane face
+      vec2 ua = RT * vec2(P.z, P.y), ub = RT * vec2(P.x, P.y), uc = RT * P.xz;
       // triplanar value noise at frequency f, anti-aliased
       #define TRI(f, o) (gAA(f, pw) * (w3.x * gN(ua * (f) + (o)) + w3.z * gN(ub * (f) + (o)) + w3.y * gN(uc * (f) + (o)) - 0.5))
       vec3 tintRef = mix(cRef, cb2, 0.5);
@@ -531,28 +558,36 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
         vec3 molasse = mix(vec3(0.31, 0.29, 0.23), vec3(0.26, 0.27, 0.23), bed); // grey-green molasse sandstone
         molasse = mix(molasse, tintRef * (0.36 / Lt), 0.25);
         float rv = 0.92 + (bed - 0.5) * 0.35 + mid * 0.3 + fine * 0.3 + grit * 0.25 - bedLine * 0.25;
+        molasse *= 0.78 - 0.2 * smoothstep(0.35, 0.75, gN(vec2((P.x + P.z) * 0.8, P.y * 0.12))); // damp streaks run down it
         vec3 rockC = molasse * rv;
-        float tuft = smoothstep(0.62, 0.72, 0.5 + mid * 0.6 + fine * 0.4 + (vegB - 0.5) * 0.5) * (1.0 - wall);
-        rockC = mix(rockC, grassC, tuft);
-        // vegetated banks: ivy / shrubs instead of bare rock (also climbs the lower walls a little)
-        float ivy = smoothstep(0.45, 0.7, vegB + mid * 0.6 + fine * 0.35) * (1.0 - wall * 0.6);
-        vec3 ivyC = mix(vec3(0.030, 0.070, 0.018), vec3(0.055, 0.105, 0.030), smoothstep(0.3, 0.7, fine + 0.5)) * (0.75 + grit * 0.9 + mid * 0.4);
-        rockC = mix(rockC, ivyC, ivy);
-        float rh = bed * 0.06 + fine * 0.03 + grit * 0.012 - bedLine * 0.03;
+        rockC *= 1.0 - 0.3 * wall; // sheer faces: darker, weathered
+        // ivy and scrub in large patches with a ragged edge, thinner where the photo shows no green around; the rock is
+        // in its shade along that edge
+        float ivF = 0.66 + (vegB - 0.35) * 0.5 + big * 1.1 + mid * 0.4 + fine * 0.22 + grit * 0.10;
+        float ivy = smoothstep(0.47, 0.53, ivF), under = 1.0 - 0.5 * smoothstep(0.22, 0.47, ivF);
+        vec2 leaf = gIvy(Nf.y > 0.8 ? P.xz : abs(Nf.x) > abs(Nf.z) ? vec2(P.z, P.y) : vec2(P.x, P.y), pw);
+        vec3 ivyC = mix(vec3(0.030, 0.072, 0.016), vec3(0.078, 0.138, 0.032), smoothstep(0.2, 0.8, fine * 0.7 + mid * 0.8 + big + 0.5))
+          * leaf.x * (0.92 + grit * 0.4 + mid * 0.9 + big * 0.4);
+        rockC = mix(rockC * under, ivyC, ivy);
+        float rh = mix(bed * 0.06 + fine * 0.03 + grit * 0.012 - bedLine * 0.03, 0.10 + mid * 0.45 + fine * 0.08 + leaf.y * min(0.012, pw * 0.5), ivy);
         if (uPbr > 0.5 && nearP > 0.0) {
-          // triplanar CC0 rock (Golus whiteout blend), detail ratio on the molasse colour
-          float sc = uPbrScale[4];
+          // triplanar CC0 rock or, under the ivy, the grass scan's leaves (Golus whiteout blend): detail ratio
+          // on the colour above
+          float ly = ivy > 0.5 ? 0.0 : 4.0;
+          int li = int(ly);
+          float sc = uPbrScale[li] * (ivy > 0.5 ? 0.4 : 1.0); // the grass scan enlarged: sprays of leaves
           vec3 sg = sign(N); sg = mix(vec3(1.0), sg, abs(sg)); // no zero signs
           vec3 aX, nX, oX, aY, nY, oY, aZ, nZ, oZ;
-          aX = aY = aZ = uPbrMean[4]; nX = nY = nZ = vec3(0, 0, 1); oX = oY = oZ = vec3(1.0, 0.9, 0.0);
+          aX = aY = aZ = uPbrMean[li]; nX = nY = nZ = vec3(0, 0, 1); oX = oY = oZ = vec3(1.0, 0.9, 0.0);
           vec2 uX = vec2(P.z * sg.x, P.y), uY = vec2(P.x * sg.y, P.z), uZ = vec2(-P.x * sg.z, P.y);
-          if (w3.x > 0.12) gTap1(4.0, uX * sc, vec2(dpx.z * sg.x, dpx.y) * sc, vec2(dpy.z * sg.x, dpy.y) * sc, aX, nX, oX);
-          if (w3.y > 0.12) gTap1(4.0, uY * sc, vec2(dpx.x * sg.y, dpx.z) * sc, vec2(dpy.x * sg.y, dpy.z) * sc, aY, nY, oY);
-          if (w3.z > 0.12) gTap1(4.0, uZ * sc, vec2(-dpx.x * sg.z, dpx.y) * sc, vec2(-dpy.x * sg.z, dpy.y) * sc, aZ, nZ, oZ);
+          if (w3.x > 0.12) gTap1(ly, uX * sc, vec2(dpx.z * sg.x, dpx.y) * sc, vec2(dpy.z * sg.x, dpy.y) * sc, aX, nX, oX);
+          if (w3.y > 0.12) gTap1(ly, uY * sc, vec2(dpx.x * sg.y, dpx.z) * sc, vec2(dpy.x * sg.y, dpy.z) * sc, aY, nY, oY);
+          if (w3.z > 0.12) gTap1(ly, uZ * sc, vec2(-dpx.x * sg.z, dpx.y) * sc, vec2(-dpy.x * sg.z, dpy.y) * sc, aZ, nZ, oZ);
           vec3 w3t = w3 * step(vec3(0.12), w3); w3t /= max(w3t.x + w3t.y + w3t.z, 1e-4);
           vec3 ra = aX * w3t.x + aY * w3t.y + aZ * w3t.z;
-          vec3 rr = clamp(ra / max(uPbrMean[4], vec3(1e-3)), 0.25, 3.0);
-          rockC = mix(rockC, molasse * (0.92 + (bed - 0.5) * 0.3 - bedLine * 0.2) * mix(vec3(gLum(rr)), rr, 0.35), nearP * (1.0 - ivy));
+          vec3 rr = clamp(ra / max(uPbrMean[li], vec3(1e-3)), 0.25, 3.0);
+          vec3 det = mix(vec3(gLum(rr)), rr, 0.35);
+          rockC = mix(rockC, ivy > 0.5 ? ivyC * det : molasse * (0.92 + (bed - 0.5) * 0.3 - bedLine * 0.2) * (1.0 - 0.3 * wall) * under * det, nearP);
           vec3 tnX = vec3(nX.xy + N.zy, abs(nX.z) * N.x);
           vec3 tnY = vec3(nY.xy + N.xz, abs(nY.z) * N.y);
           vec3 tnZ = vec3(nZ.xy + N.xy, abs(nZ.z) * N.z);
@@ -561,19 +596,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
           float kr = nearP * rockW * steep;
           gNW = normalize(mix(gNW, rn, kr / max(gNk + kr, 1e-3))); gNk = max(gNk, kr);
           gRough = mix(gRough, ro.g, kr); gRoughK = max(gRoughK, kr);
-          rh *= 1.0 - nearP * 0.7; // the normal map carries the near detail now
-        }
-        // near-vertical: retaining-wall courses (the city's walls), imagery dimmed
-        if (wall > 0.0) {
-          vec3 wc = vec3(0.0);
-          if (wx.x > 0.01) wc += wx.x * gBlocks(ua, 0.34, 0.55, 0.40, 0.012, pw, 0.05);
-          if (wx.y > 0.01) wc += wx.y * gBlocks(ub, 0.34, 0.55, 0.40, 0.012, pw, 0.05);
-          float a = 1.0 - smoothstep(0.10, 0.28, pw / 0.34);
-          float lum = mix(0.9 + mid * 0.2, 0.74 + 0.45 * wc.x + fine * 0.15, a);
-          vec3 wcol = molasse * lum;
-          wcol = mix(wcol, wcol * 0.45, wc.y * a);
-          rockC = mix(rockC, wcol * 0.85, wall);
-          rh = mix(rh, (wc.z * 0.03 - wc.y * 0.01) * a * a, wall);
+          rh *= 1.0 - nearP * 0.7 * (1.0 - ivy); // the normal map carries the rock's near detail now
         }
         slopeC = mix(slopeC, rockC, rockW);
         sh = mix(sh, rh, rockW);
@@ -627,6 +650,7 @@ if (gNk > 0.0) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * gNW) 
 export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    if (material.userData?.holes) shader.defines = { ...(shader.defines || {}), TERR_HOLES: '' };
     if (near) shader.defines = { ...(shader.defines || {}), TERR_NEAR: '' };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWorld;\nvarying vec3 vTerrN;')
@@ -637,8 +661,17 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v16-near' : 'terrain-ground-v16-far');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v21-near' : 'terrain-ground-v21-far') + (material.userData?.holes ? '-holes' : '');
   return material;
+}
+
+/** Does any terrain hole (tunnel, metro stairs) touch this rectangle? Only those chunks run the hole loop and its discard. */
+export function hasHole(uniforms, e, margin = 8) {
+  for (let k = 0; k < uniforms.uHoleN.value; k++) {
+    const a = uniforms.uHoleA.value[k], m = margin + uniforms.uHoleB.value[k].x;
+    if (Math.max(a.x, a.z) + m > e.x0 && Math.min(a.x, a.z) - m < e.x1 && Math.max(a.y, a.w) + m > e.z0 && Math.min(a.y, a.w) - m < e.z1) return true;
+  }
+  return false;
 }
 
 /** Uniform objects for patchGroundMaterial (share one set across all chunks). */
@@ -808,6 +841,7 @@ export async function loadGroundClasses(ctx, uniforms) {
   const ptex = new THREE.DataTexture(frames, Math.max(pitches.length, 1) * 2, 1, THREE.RGBAFormat, THREE.FloatType);
   ptex.magFilter = ptex.minFilter = THREE.NearestFilter; ptex.generateMipmaps = false;
   ptex.needsUpdate = true;
+  await uploadTexture(ctx.renderer, tex);
   uniforms.uCls.value = tex;
   uniforms.uPitch.value = ptex;
   uniforms.uClsRect.value.set(x0, z0, cols * res, rows * res);
@@ -832,6 +866,7 @@ export async function loadGroundClasses(ctx, uniforms) {
       if ((j & 127) === 127) await new Promise((r) => setTimeout(r, 0));
     }
   }
+  if (ctx.renderer) await turn(bytesOf(tex));
   tex.needsUpdate = true;
   uniforms.uClsOn.value = 1;
   return { pitches: pitches.length, lawnCells, textures: [tex, ptex] };
@@ -887,7 +922,7 @@ export async function loadGroundPbr(ctx, uniforms, loadPbrImages) {
     t.generateMipmaps = true;
     t.anisotropy = aniso;
     t.needsUpdate = true;
-    return t;
+    return uploadLayers(renderer, t);
   }
   const alb = await toArray('albedo', true);
   const nrm = await toArray('normal', false);

@@ -1,0 +1,45 @@
+diff --git a/src/world/water/index.js b/src/world/water/index.js
+index 3e85a28..c9a4f22 100644
+--- a/src/world/water/index.js
++++ b/src/world/water/index.js
+@@ -294,11 +294,31 @@ void main() {
+         });
+       }
+     }
++    // The mirror pass is worth its 2-3 ms only where water shows: an occlusion query around the water draw (depth
++    // test and shoreline discard included) says whether any pixel of the lake is on screen.
++    const gl = ctx.renderer.getContext();
++    const HIDDEN_FRAMES = 10; // this many answers without water before the pass stops
++    let hiddenFor = 0, occl = null, occlActive = false;
++    water.onBeforeRender = () => {
++      if (!reflection || occl) return;
++      occl = gl.createQuery(); occlActive = true;
++      gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, occl);
++    };
++    water.onAfterRender = () => {
++      if (occlActive) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); occlActive = false; }
++    };
++    const pollWater = () => {
++      if (!occl || !gl.getQueryParameter(occl, gl.QUERY_RESULT_AVAILABLE)) return;
++      hiddenFor = gl.getQueryParameter(occl, gl.QUERY_RESULT) ? 0 : hiddenFor + 1;
++      gl.deleteQuery(occl); occl = null;
++    };
+     let frameNo = 0;
+     // after every layer's update (boats bob, flyover camera moved), before the main render
+     const offUpdate = ctx.addUpdate?.(() => {
+       if (!reflection) return;
+       frameNo++;
++      pollWater();
++      if (hiddenFor > HIDDEN_FRAMES) { uniforms.uHasRefl.value = 0; return; } // sky fallback for the 1-2 frames it takes to come back
+       // the flyover may refresh every second frame (budget)
+       if (ctx.state === 'flyover' && (frameNo & 1) && uniforms.uHasRefl.value) return;
+       const ok = reflection.render(ctx.camera);
+@@ -346,6 +366,8 @@ void main() {
+       normalAt,
+       get time() { return time; },
+       get reflection() { return reflection; },
++      /** False while no pixel of the lake is on screen (the mirror pass rests). */
++      get inView() { return hiddenFor <= HIDDEN_FRAMES; },
+       mask,
+       object3D: root,
+       isWater: mask.isWater,

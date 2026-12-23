@@ -52,7 +52,7 @@ test('ouchy.json: every building, ids / parts to hide, features near the real bu
   }
 });
 
-test('geometry: budgets per building (near 3k–150k, far ≤ 20k triangles, ≤ 4 materials), whole layer near ≤ 320k', () => {
+test('geometry: budgets per building (near 3k–150k, far ≤ 20k triangles, ≤ 4 materials), whole layer near ≤ 345k', () => {
   let total = 0;
   for (const b of data.buildings) {
     const t0 = performance.now();
@@ -69,7 +69,7 @@ test('geometry: budgets per building (near 3k–150k, far ≤ 20k triangles, ≤
     }
     assert.ok(ms < 1500, `${b.key} build ${ms} ms`);
   }
-  assert.ok(total <= 320000, `layer near ${total}`);
+  assert.ok(total <= 345000, `layer near ${total}`);
 });
 
 test('data: compact and small', async () => {

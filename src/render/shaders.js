@@ -251,6 +251,11 @@ uniform vec2 uBloom;     // strength, enabled
 uniform vec4 uSun;       // uv.x, uv.y, on-screen weight, strength
 uniform vec4 uGrade;     // contrast, saturation, black lift, vignette
 uniform vec2 uGrain;     // amplitude, frame
+uniform sampler2D tMeter; // 1×1: adapted log2 luminance
+uniform vec4 uMeter;     // key (log2), pull of darker scenes, pull of brighter scenes, -
+uniform vec2 uGain;      // smallest, largest exposure gain
+uniform vec3 uWhite;     // camera white balance
+uniform vec2 uCrisp;     // sharpening, toe
 uniform float uDebug;    // 1 = AO only, 2 = bloom only
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
@@ -284,6 +289,14 @@ void main() {
   vec3 col = texelFetch(tColor, fp, 0).rgb;
   col = any(isnan(col)) ? vec3(0.0) : clamp(col, vec3(0.0), vec3(4096.0)); // Inf/NaN guard (half-float overflow)
 
+  if (uCrisp.x > 0.0) { // what a camera's sharpening does: a luminance-ratio unsharp mask in scene light, limited to ±25 %
+    ivec2 hiC = ivec2(uFull) - 1;
+    const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
+    float l0 = dot(col, LW) + 1e-3;
+    float ln = 4e-3 + dot(min(texelFetch(tColor, max(fp - ivec2(1, 0), ivec2(0)), 0).rgb, 8.0) + min(texelFetch(tColor, min(fp + ivec2(1, 0), hiC), 0).rgb, 8.0)
+      + min(texelFetch(tColor, max(fp - ivec2(0, 1), ivec2(0)), 0).rgb, 8.0) + min(texelFetch(tColor, min(fp + ivec2(0, 1), hiC), 0).rgb, 8.0), LW);
+    col *= clamp(1.0 + uCrisp.x * (1.0 - 0.25 * ln / l0), 0.8, 1.25);
+  }
   if (uAO.z > 0.5) {
     float d = texelFetch(tDepth, fp, 0).r;
     if (!isSky(d)) {
@@ -303,6 +316,10 @@ void main() {
     float r = length(dv);
     col += g * uSun.z * uSun.w * (exp(-r * 6.0) + 0.25 * exp(-r * 1.6)) / max(toneMappingExposure, 1e-3);
   }
+
+  if (uDebug == 3.0) { fragColor = vec4(clamp((log2(max(col, vec3(1e-5))) + 10.0) / 16.0, 0.0, 1.0), 1.0); return; } // log2 scene light, for tuning the curve
+  float ev = uMeter.x - texelFetch(tMeter, ivec2(0), 0).r; // eye adaptation
+  col *= clamp(exp2(ev * (ev > 0.0 ? uMeter.y : uMeter.z)), uGain.x, uGain.y) * uWhite; // exposure and white balance
 
   // tone mapping (the curve + exposure set on the renderer)
   #if defined( LINEAR_TONE_MAPPING )
@@ -330,6 +347,8 @@ void main() {
   // grade (display space): gentle S-curve, slight desaturation, lifted blacks, vignette
   col = mix(col, col * col * (3.0 - 2.0 * col), uGrade.x);
   float y = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  float yT = y * y / (y + uCrisp.y) * (1.0 + uCrisp.y); // toe: windows, arches and the shade under cars go near black
+  col *= yT / max(y, 1e-4); y = yT;
   col = mix(vec3(y), col, uGrade.y);
   col = uGrade.z + col * (1.0 - uGrade.z);
   vec2 vc = (vUv - 0.5) * vec2(uFull.x / uFull.y, 1.0);
@@ -343,4 +362,26 @@ void main() {
   col += (n3 - 0.5) * uGrain.x * 4.0 * yy * (1.0 - yy);
   col += (n1 + n2 - 1.0) / 255.0;
   fragColor = vec4(col, 1.0);
+}`;
+
+// Exposure meter (1×1 target, blended over time): mean log2 luminance of 24×14 taps, sky weighted down, the street
+// in front weighted up (a rider looks at the road).
+export const METER_FRAG = /* glsl */`
+precision highp float;
+${DEPTH_GLSL}
+uniform sampler2D tColor;
+uniform float uRate;
+in vec2 vUv;
+out highp vec4 fragColor;
+void main() {
+  float s = 0.0, w = 0.0;
+  for (int j = 0; j < 14; j++) for (int i = 0; i < 24; i++) {
+    vec2 uv = (vec2(i, j) + 0.5) / vec2(24.0, 14.0);
+    vec3 c = texture(tColor, uv).rgb;
+    float k = isSky(texture(tDepth, uv).r) ? 0.12 : 1.0 + 1.5 * clamp((0.55 - uv.y) / 0.3, 0.0, 1.0);
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    if (isnan(l) || isinf(l)) continue;
+    s += k * log2(clamp(l, 0.004, 8.0)); w += k;
+  }
+  fragColor = vec4(s / max(w, 1e-3), 0.0, 0.0, uRate);
 }`;

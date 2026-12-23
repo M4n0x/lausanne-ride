@@ -2,8 +2,13 @@
  "layer": "people",
  "assets": [
   {
-   "what": "people meshes, rig, clips, clothing",
-   "source": "own work: parametric bodies and hand-authored clips (src/world/people/)",
+   "what": "people: bodies, clothes, textures, animation (avatars.bin.gz)",
+   "source": "Microsoft Rocketbox Avatar Library, © Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox (19 avatars and 18 clips, converted by pipeline/people/avatars/)",
+   "licence": "MIT (LICENSE-rocketbox.txt)"
+  },
+  {
+   "what": "backpacks, shopping bags, phones",
+   "source": "own work (src/world/people/accessories.js)",
    "licence": "project licence (our own work)"
   },
   {
@@ -27,5 +32,5 @@
    "licence": "ODbL"
   }
  ],
- "notes": "No third-party meshes, textures or motion capture are used."
+ "notes": "People: Microsoft Rocketbox avatars, © Microsoft Corporation, MIT License."
 }

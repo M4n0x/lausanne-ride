@@ -1,6 +1,7 @@
 // Static rail structures merged into ONE mesh (struct material): platforms, rail bridge decks, buffer stops,
 // catenary masts / portals / cantilevers / hangers, signals, point machines, lineside fences.
 // Plain arrays, Node-safe. Owner: rail agent.
+import { drain } from '../../core/slice.js';
 import { hash01 } from './format.js';
 
 export class MeshBuilder {
@@ -90,12 +91,16 @@ const M = { concrete: [0.88, 0, 2], plain: [0.8, 0, 0], galv: [0.5, 0.65, 0], pa
  * Build all structures. data = decodeRail(); heightAt(x, z) → terrain y.
  * → { arrays, stats: {platforms, masts, portals, ...}, platformTops: [{L, R}] }
  */
-export function buildStructures(data, heightAt) {
+export const buildStructures = (data, heightAt) => drain(structureSteps(data, heightAt));
+
+/** The same in pieces (core/slice.js). */
+export function* structureSteps(data, heightAt) {
   const B = new MeshBuilder();
   const RT = data.railTop, PH = data.platformH, CW = data.cwH, SYS = data.sysH;
 
   // ---------------- platforms
   for (const pl of data.platforms) {
+    yield;
     const L = pl.L, R = pl.R, n = L.length / 3;
     const both = pl.edges === 'both';
     const tops = [];
@@ -151,6 +156,7 @@ export function buildStructures(data, heightAt) {
 
   // ---------------- rail bridge decks: slab + parapet walls
   for (const P of data.bridges) {
+    yield;
     const n = P.length / 3;
     if (n < 2) continue;
     const side = (i, o, dy) => {
@@ -174,6 +180,7 @@ export function buildStructures(data, heightAt) {
 
   // ---------------- buffer stops (steel frame, two buffers, white board with red band)
   for (const [x, z, y, hd] of data.buffers) {
+    yield;
     const fx = Math.sin(hd), fz = -Math.cos(hd);   // towards the dead end
     const lx = -fz, lz = fx;
     const yR = y + RT;
@@ -193,6 +200,7 @@ export function buildStructures(data, heightAt) {
 
   // ---------------- point machines at switches
   for (const [x, z, y, hd] of data.switches) {
+    yield;
     const o = hash01(Math.round(x * 10), Math.round(z * 10)) < 0.5 ? -1.55 : 1.55;
     const px = x + Math.cos(hd) * o, pz = z + Math.sin(hd) * o;
     B.box([px, y - 0.08, pz], [0.38, 0.32, 1.1], hd, C.grey, M.paint);
@@ -209,8 +217,9 @@ export function buildStructures(data, heightAt) {
     B.box([x, y0 + h, z], [0.3, 0.02, 0.28], yaw, C.galvDark, M.galv);
     B.box([x, y0 - 0.5, z], [0.85, 0.75, 0.85], yaw, C.concrete, M.concrete);   // foundation
   };
-  for (const [x, z, y, hd, h] of data.masts) ibeam(x, z, y, h, hd);
+  for (const [x, z, y, hd, h] of data.masts) { ibeam(x, z, y, h, hd); yield; }
   for (const [mx, mz, tx, tz, yr] of data.cants) {
+    yield;
     const dx = tx - mx, dz = tz - mz, L = Math.hypot(dx, dz) || 1;
     const ux = dx / L, uz = dz / L;
     const ySup = yr + CW + SYS, yCw = yr + CW;
@@ -228,6 +237,7 @@ export function buildStructures(data, heightAt) {
   // ---------------- anchors at the end of a wire run: the contact and messenger wires are pulled down to the
   // mast, through a pulley to a tension weight stack hanging on the mast's back
   for (const [mx, mz, yr, ex, ez] of data.anchors || []) {
+    yield;
     const dx = ex - mx, dz = ez - mz, L = Math.hypot(dx, dz) || 1;
     const ux = dx / L, uz = dz / L;
     const yCw = yr + CW, ySup = yCw + SYS;
@@ -242,6 +252,7 @@ export function buildStructures(data, heightAt) {
   // ---------------- portals: two lattice masts + lattice girder
   const portalSegs = [];
   for (const [xa, za, ya, xb, zb, yb, yTop] of data.portals) {
+    yield;
     const dx = xb - xa, dz = zb - za, L = Math.hypot(dx, dz) || 1;
     const ux = dx / L, uz = dz / L;
     const yaw = Math.atan2(dx, -dz);
@@ -266,6 +277,7 @@ export function buildStructures(data, heightAt) {
   // hangers under portals for each wire support that sits on a portal line
   let hangers = 0;
   for (const w of data.wires) {
+    yield;
     const P = w.P, n = P.length / 3;
     for (let i = 0; i < n; i++) {
       if (!w.m[i] || w.m[i] === 3) continue;
@@ -287,6 +299,7 @@ export function buildStructures(data, heightAt) {
 
   // ---------------- signals (type N: black screen with a white-rimmed lamp field)
   for (const [x, z, y, face, kind, travel] of data.signals || []) {
+    yield;
     const fx = Math.sin(face), fz = -Math.cos(face);
     const yaw = -face;
     if (kind === 1) {
@@ -308,7 +321,9 @@ export function buildStructures(data, heightAt) {
 
   // ---------------- lineside fences: posts every ~3 m, chain-link panels (alpha-tested), top tube
   let fenceLen = 0;
+  yield;
   for (const [x0, z0, y0, x1, z1, y1] of data.fences || []) {
+    yield;
     const L = Math.hypot(x1 - x0, z1 - z0);
     if (L < 0.1) continue;
     const H = 1.8;

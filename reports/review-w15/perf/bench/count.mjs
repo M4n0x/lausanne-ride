@@ -1,0 +1,36 @@
+// count.mjs <build> <ride|flight> <secs> [query]: which programs were linked while drawing after ready, and how their key differs from the nearest planned one; uploads per frame
+import { launch } from './lib.mjs';
+const [,, build, mode, secs, query = ''] = process.argv;
+const b = await launch(); const p = await b.newPage({ viewport: { width: 800, height: 450 } }); const errs = [];
+p.on('pageerror', (e) => errs.push(String(e.stack || e).slice(0, 300))); p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errs.push(m.text().slice(0, 400)); });
+await p.addInitScript(() => { const P = WebGL2RenderingContext.prototype, T = (window.__U = { f: [], cur: 0, n: 0 });
+  const add = (n, img) => { T.cur += n; T.n++; if (n > 3e6 && window.__game?.ready) (T.who ||= []).push([Math.round(performance.now()), +(n / 1e6).toFixed(1), new Error().stack.split('\n').slice(3, 14).map((s) => /at (?:async )?(?:Object\.)?([\w$.<>]+)/.exec(s)?.[1]).filter((x) => x && !/^(uploadTexture|WebGL|setTexture|SingleUniform|Object)/.test(x)).slice(0, 5).join('<'), img]); };
+  { const f = P.bufferData; P.bufferData = function (t, d, u, o, l) { add(typeof d === 'number' ? 0 : d?.byteLength || 0); return f.apply(this, arguments); }; }
+  { const f = P.bufferSubData; P.bufferSubData = function (t, o, d, s, l) { add(l !== undefined ? l * d.BYTES_PER_ELEMENT : d.byteLength); return f.apply(this, arguments); }; }
+  { const f = P.texSubImage2D; P.texSubImage2D = function (...a) { const w = a.length > 7 ? a[4] : a[6]?.width || 0, h = a.length > 7 ? a[5] : a[6]?.height || 0; const v = a[8]; add(v?.byteLength ? Math.min(v.byteLength, w * h * v.BYTES_PER_ELEMENT * 4) : w * h * 4, v?.byteLength ? v : a[8] ?? a[6]); T.big = Math.max(T.big || 0, w * h); return f.apply(this, a); }; }
+  { const f = P.texSubImage3D; P.texSubImage3D = function (...a) { add(a[5] * a[6] * a[7] * 4); return f.apply(this, a); }; }
+  const raf = window.requestAnimationFrame.bind(window); const beat = (t) => { if (window.__game?.ready) T.f.push([Math.round(t), T.cur, T.n]); T.cur = T.n = 0; raf(beat); }; raf(beat); });
+await p.goto(`http://127.0.0.1:${process.env.PORT || 4314}/${build}/?nohud${mode === 'ride' ? '&skipIntro' : ''}${query && '&' + query}`, { waitUntil: 'commit' });
+await p.waitForFunction(() => window.__game?.ready === true, null, { timeout: 20000, polling: 50 }).catch(async (e) => { console.log('NOT READY', errs.slice(0, 5), await Promise.race([p.evaluate(() => ({ url: location.href, g: !!window.__game, r: window.__game?.ready, e: window.__game?.errors, t: window.__game?.timings, txt: document.body?.innerText.slice(0, 200) })), new Promise((r) => setTimeout(() => r('page blocked'), 4000))])); process.exit(1); });
+await p.evaluate(() => { const r = window.__game.ctx.renderer, g = r.getContext(), H = (window.__H = new Map()); const t0 = performance.now();
+  const look = () => { for (const x of r.info.programs) if (!H.has(x.id)) H.set(x.id, { id: x.id, type: x.type, key: x.cacheKey, t: Math.round(performance.now() - t0), name: /SHADER_NAME (.*)/.exec(g.getShaderSource(x.fragmentShader) || '')?.[1] || '' }); requestAnimationFrame(look); }; look(); });
+const at = await p.evaluate(() => window.__game.ctx.renderer.info.programs.map((x) => x.id));
+if (mode === 'ride') await p.evaluate(() => { const S = window.__game.ctx.player; let i = 0; setInterval(() => { i++; const v = S.state.speed; S.inputOverride = { throttle: v > 9 ? 0 : 0.9, steer: v < 1 && i > 6 ? 0.9 : Math.sin(i / 7) * 0.35, brake: 0 }; }, 250); });
+await p.waitForTimeout(secs * 1000);
+for (const t of (process.env.TP || '').split(';').filter(Boolean)) { await p.evaluate((a) => window.__game.teleport(...a), t.split(',').map(Number)); await p.waitForTimeout(3500); }
+if (process.env.WHO) await p.evaluate(() => { const by = new Map(); const see = (t, w) => { const i = t?.image; if (!t?.isTexture || !i) return; const k = i.data ?? i; if (!by.has(k)) by.set(k, w + (t.name ? `(${t.name})` : '')); };
+  window.__game.ctx.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k in m) see(m[k], `${m.name || o.name || o.parent?.name}.${k}`); const u = window.__game.ctx.renderer.properties.get(m)?.uniforms || {}; for (const k in u) see(u[k]?.value, `${m.name || o.name}:${k}`); } });
+  for (const x of window.__U.who || []) { const i = x[3]; x[3] = by.get(i) || (i ? `${i.constructor.name} ${i.width || ''}x${i.height || ''}` : ''); } });
+const r = await p.evaluate(() => { const G = window.__game, g = G.ctx.renderer.getContext(); return { warm: JSON.parse(JSON.stringify(G.warm || {})), busy: G.ctx.warm?.busy, stuck: G.ctx.warm?.debug?.(), errors: G.errors, state: G.state, ready: G.timings.ready, u: window.__U, nodepth: (() => { const l = []; G.ctx.scene.traverse((o) => { if (o.isMesh && o.castShadow && !o.customDepthMaterial) l.push(o.name || o.parent?.name + '>'); }); return l.slice(0, 12); })(), progs: [...window.__H.values()], owners: (G.warm?.unplanned || []).map((u) => { const R = G.ctx.renderer, P = R.info.programs.find((q) => q.id === u.id), n = new Set(); if (P) G.ctx.scene.traverse((o) => { for (const m of [o.material, o.customDepthMaterial].flat()) if (m && [...(R.properties.get(m).programs?.values() || [])].includes(P)) { let a = o, k = []; while (a) { if (a.name) k.push(a.name); a = a.parent; } n.add(k.join('<') + '#' + m.type); } }); return [...n].slice(0, 4).join(' ; '); }), now: G.ctx.renderer.info.programs.length }; });
+await b.close();
+console.log('  casters without own depth:', r.nodepth.join(' '));
+if (r.owners.length) console.log('  owners of unplanned:', r.owners.join(' | ')); const un = r.warm.unplanned || [], ids = new Set(un.map((x) => x.id));
+const top = r.u.f.map(([t, n, c]) => [((t - r.u.f[0][0]) / 1000).toFixed(1), (n / 1e6).toFixed(1), c]).sort((a, z) => z[1] - a[1]).slice(0, 8);
+console.log(`${build} ${mode} ready ${r.ready} | programs now ${r.now}, at ready ${at.length} | after ready: planned ${(r.warm.planned || 0)} total, UNPLANNED ${un.length} | failed ${r.warm.failed?.length} busy ${r.busy} state ${r.state}`);
+console.log('  uploads MB/frame (s, MB, calls):', top.map((x) => x.join('/')).join('  '));
+if (errs.length || r.errors.length) console.log('ERR', [...new Set([...errs, ...r.errors])].slice(0, 6));
+if (process.env.WHO) { const m = {}; for (const [t, n, w, i] of r.u.who || []) { const k = `${w} ${i} ${n}`; (m[k] ||= []).push(((t - r.u.f[0][0]) / 1000).toFixed(1)); } for (const [k, v] of Object.entries(m)) console.log('  W', k, 'at', v.slice(0, 12).join(' ')); console.log('  linking', r.stuck); }
+for (const u of un) { const me = r.progs.find((x) => x.id === u.id); if (!me) { console.log(`  U ${u.type} "${u.name}" (gone)`); continue; }
+  const A = me.key.split(','); let best = null;
+  for (const o of r.progs) { if (o === me || o.type !== me.type) continue; const B = o.key.split(','); const d = []; for (let i = 0; i < Math.max(A.length, B.length); i++) if (A[i] !== B[i]) d.push([i - A.length, B[i], A[i]]); if (!best || d.length < best.d.length) best = { o, d }; }
+  console.log(`  U +${(me.t / 1000).toFixed(1)}s ${u.type} "${u.name}" nearest "${best?.o.name}"${ids.has(best?.o.id) ? '(unplanned too)' : ''}:`, best?.d.slice(0, 6).map(([i, a, z]) => `[${i}] ${String(a).slice(0, 40)}→${String(z).slice(0, 40)}`).join('  ')); }

@@ -13,6 +13,7 @@
 // Textures are decoded off-thread (ImageBitmap); textures and programs are uploaded/compiled before the
 // meshes are swapped in, so nothing delays `ready` or stalls a frame. `instance.ready` = everything in.
 // Data: public/data/horizon/ (see pipeline/horizon/README.md). 2 draw calls, no colliders.
+import { uploadTexture } from '../../core/upload.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const EARTH_K = (1 - 0.13) / (2 * 6371000); // curvature + refraction drop = d² · K (baked into far mesh)
@@ -118,7 +119,9 @@ function solidTexture(THREE, rgb) {
 /** Upload textures + compile programs off the critical frame (KHR_parallel_shader_compile when available). */
 async function warm(ctx, obj) {
   const { renderer, camera, scene } = ctx;
-  obj.traverse?.((o) => { const m = o.material; if (m?.map) renderer.initTexture?.(m.map); });
+  const maps = [];
+  obj.traverse?.((o) => { if (o.material?.map) maps.push(o.material.map); });
+  for (const t of maps) await uploadTexture(renderer, t);
   try { await renderer.compileAsync?.(obj, camera, scene); } catch { /* compiled on first render instead */ }
 }
 
@@ -265,7 +268,8 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
     const ringTexReady = started.then(async () => {
       const tex = await loadTexture(THREE, ctx, `horizon/${R.texture}`, 'high');
       if (disposed) { tex.image?.close?.(); tex.dispose(); return; }
-      ctx.renderer.initTexture?.(tex); // upload now, not inside a frame
+      await uploadTexture(ctx.renderer, tex); // 38 MB: in strips over a few frames
+      if (disposed) { tex.dispose(); return; }
       ringTex = tex;
       ringMat.map = tex;
       if (shared.uFarMap.value === placeholder) shared.uFarMap.value = tex;

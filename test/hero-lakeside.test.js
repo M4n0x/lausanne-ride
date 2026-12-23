@@ -28,10 +28,10 @@ function distToRing(ring, x, z) {
 }
 const byKey = Object.fromEntries(built.sites.map((s) => [s.site.key, s]));
 
-test('data: four sites, small file, hidden ids exist in the footprints', () => {
-  assert.deepEqual(data.sites.map((s) => s.key).sort(), ['anglaise', 'haldimand', 'mcba', 'museum']);
+test('data: five sites, small file, hidden ids exist in the footprints', () => {
+  assert.deepEqual(data.sites.map((s) => s.key).sort(), ['anglaise', 'haldimand', 'mcba', 'mudac', 'museum']);
   assert.ok(fs.statSync(pub(DATA_FILE)).size < 100_000);
-  assert.deepEqual(built.ids.sort((a, b) => a - b), [1216, 1760, 2540, 2752]);
+  assert.deepEqual(built.ids.sort((a, b) => a - b), [1216, 1760, 2540, 2752, 2778]);
   for (const id of built.ids) assert.ok(footprints.some((f) => f.id === id), `footprint ${id} missing`);
   for (const s of data.sites) assert.ok(Number.isFinite(s.center[0]) && s.radius > 0 && s.nearDist > 50, s.key);
 });
@@ -69,7 +69,7 @@ test('placement: each model sits on its footprint and reaches the measured heigh
       if (p.pos[i + 1] < s.site.yMax - 3) continue; // roof level only (the park's columns and cauldron stand outside)
       n++;
       const x = p.pos[i], z = p.pos[i + 2];
-      if (rings.some((r) => inside(r, x, z) || distToRing(r, x, z) < 2.5)) on++;
+      if (rings.some((r) => inside(r, x, z) || distToRing(r, x, z) < 3.5)) on++; // the museum's louvres overhang 2.4 m (3.4 m at the corners)
     }
     assert.ok(n > 20 && on / n > 0.95, `${s.site.key}: ${on}/${n} far vertices near the footprint`);
     assert.ok(Math.abs(top - s.site.yMax) < 1.5, `${s.site.key}: top ${top.toFixed(1)} vs ${s.site.yMax}`);

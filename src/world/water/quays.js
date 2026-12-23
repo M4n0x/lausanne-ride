@@ -8,6 +8,8 @@
 // slab, smoothed along the wall) so the coping sits flush with the promenade even after the terrain is
 // re-graded; the baked top is the fallback. One merged mesh, one draw call.
 
+import { loadPbrSet } from '../../core/pbr.js';
+
 const FACE_OUT = 0.08;   // face sits this far on the water side of the sd = 0 line
 const FACE_MAX = 1.2;   // …or up to this far out where the terrain's shore cell is still above the lake
 const CAP_IN = 1.7;      // coping reaches this far inland (past the first land vertex)
@@ -19,7 +21,66 @@ const RAISE_MAX = 0.9;   // the coping rises at most this far above the slab's m
 const PROM_MAX = 0.3;    // …and never more than this above the promenade behind the slab (w13, ouchy-w13-01: the
                          // raise left the coping up to 0.8 m above the path on narrow jetties; the terrain bake now
                          // levels the shore vertices under the slab, pipeline/terrain/surface_polish.py quay_shore)
+const EDGE = 0.55;        // coping stones along the water; behind them the slab is paved in courses
+const STONE_TILE = 2.1;   // m, one tile of the stone texture (5 courses of 0.42 m)
 const PROM_AT = 2.6;     // promenade sample: this far inland of the quay line
+
+const n = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));
+const QUAY_PARS = /* glsl */`#include <common>
+uniform float uLake;
+uniform sampler2D uStone, uStoneN;
+varying vec2 vQ;   // metres along the wall; 0 = face, 1 + metres from the edge = coping
+varying vec3 vQW;
+float qHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float qNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(qHash(i), qHash(i + vec2(1, 0)), f.x), mix(qHash(i + vec2(0, 1)), qHash(i + vec2(1, 1)), f.x), f.y);
+}`;
+// face: ashlar courses, runs of damp from the coping, algae and a wet band at the water. Coping: one row of long worn
+// stones along the edge, paved courses behind it.
+const QUAY_COLOR = /* glsl */`#include <color_fragment>
+  float qWet = 0.0;
+  bool qFace = vQ.y < 0.5;
+  float qIn = vQ.y - 1.0;                      // metres in from the water's edge
+  bool qEdge = !qFace && qIn < ${n(EDGE)};
+  // (dressed stones: 5 courses per tile; the edge row uses one course, stretched to ${n(EDGE)} m)
+  vec2 qUv = qFace ? vec2(vQ.x, vQW.y) / ${n(STONE_TILE)}
+    : qEdge ? vec2(vQ.x / 3.1, 0.2 * qIn / ${n(EDGE)} + 0.4) : vec2(vQ.x, qIn - ${n(EDGE)}) / ${n(STONE_TILE)} + 0.37;
+  // continuous gradients across the jump at the edge row
+  vec2 qGx = qEdge ? dFdx(vQ) * vec2(0.3226, ${(0.2 / EDGE).toFixed(4)}) : (qFace ? vec2(dFdx(vQ.x), dFdx(vQW.y)) : dFdx(vQ)) / ${n(STONE_TILE)};
+  vec2 qGy = qEdge ? dFdy(vQ) * vec2(0.3226, ${(0.2 / EDGE).toFixed(4)}) : (qFace ? vec2(dFdy(vQ.x), dFdy(vQW.y)) : dFdy(vQ)) / ${n(STONE_TILE)};
+  {
+    vec3 c = textureGrad(uStone, qUv, qGx, qGy).rgb;
+    float grey = dot(c, vec3(0.3333));
+    c = mix(vec3(grey), c, 0.55) * vec3(0.99, 1.0, 0.985);          // greyer than the bridges' sandstone
+    float big = qNoise(vQW.xz * 0.23 + vQW.y), mid = qNoise(vec2(vQ.x * 1.3, vQW.y * 2.1 + qIn * 3.0));
+    if (qFace) {
+      float h = vQW.y - uLake;
+      c *= 0.62 + 0.34 * big + 0.24 * mid;
+      float run = smoothstep(0.52, 0.85, qNoise(vec2(vQ.x * 2.7, vQW.y * 0.35))); // damp running down from the coping
+      c *= 1.0 - 0.24 * run;
+      float line = 0.16 + 0.22 * big + 0.16 * qNoise(vec2(vQ.x * 3.1, 4.0));    // ragged upper edge of the damp band
+      qWet = 1.0 - smoothstep(line * 0.7, line + 0.12, h);
+      float weed = 1.0 - smoothstep(0.02, 0.05 + 0.5 * line, h + 0.08 * mid);
+      c *= mix(1.0, 0.45, qWet);
+      c = mix(c, vec3(0.030, 0.042, 0.018) * (0.6 + 0.8 * mid), weed * 0.92);    // algae
+    } else {
+      c *= (qEdge ? 0.98 : 0.80) * (0.78 + 0.26 * big + 0.16 * mid);
+      c *= 1.0 - 0.30 * smoothstep(0.60, 0.85, qNoise(vQW.xz * 0.9 + 7.0));      // stains
+      if (qIn > ${n(EDGE)}) c *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.03 + fwidth(qIn), qIn - ${n(EDGE)}));  // joint behind the row
+    }
+    diffuseColor.rgb *= c;
+  }`;
+const QUAY_NORMAL = /* glsl */`#include <normal_fragment_maps>
+  {
+    vec3 qm = textureGrad(uStoneN, qUv, qGx, qGy).xyz * 2.0 - 1.0;
+    vec3 q0 = dFdx(vViewPosition), q1 = dFdy(vViewPosition);
+    vec3 qa = cross(q1, normal), qb = cross(normal, q0);
+    vec3 qt = qa * qGx.x + qb * qGy.x, qs = qa * qGx.y + qb * qGy.y;
+    float qd = max(dot(qt, qt), dot(qs, qs));
+    float qk = qd > 0.0 ? -1.3 / sqrt(qd) : 0.0; // vViewPosition points from the surface to the eye: sign flipped
+    normal = normalize(qt * qm.x * qk + qs * qm.y * qk + normal * qm.z);
+  }`;
 
 export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
   const { rec, n } = dropFragments(new Int16Array(buffer));
@@ -179,7 +240,7 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
 
   const pos = new Float32Array(n * 16 * 3);  // 12 per segment + 4 per chain-end cap (≤ 2 per segment)
   const nor = new Float32Array(n * 16 * 3);
-  const uvs = new Float32Array(n * 16 * 2); // (along-wall metres, 0 = face / 1 = cap)
+  const uvs = new Float32Array(n * 16 * 2); // (along-wall metres, 0 = face / 1 + metres from the water's edge = cap)
   const idx = new Uint32Array(n * 24);
   let v = 0, ii = 0;
   const put = (x, y, z, nx, ny, nz, u, w) => {
@@ -208,8 +269,8 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
     // coping slab
     const e = put(fx0, t0, fz0, 0, 1, 0, ux0, 1);
     const f = put(fx1, t1, fz1, 0, 1, 0, ux1, 1);
-    const g = put(x1 + bx * CAP_IN, t1, z1 + bz * CAP_IN, 0, 1, 0, ux1, 1);
-    const h = put(x0 + ax * CAP_IN, t0, z0 + az * CAP_IN, 0, 1, 0, ux0, 1);
+    const g = put(x1 + bx * CAP_IN, t1, z1 + bz * CAP_IN, 0, 1, 0, ux1, 1 + fb + CAP_IN);
+    const h = put(x0 + ax * CAP_IN, t0, z0 + az * CAP_IN, 0, 1, 0, ux0, 1 + fa + CAP_IN);
     idx[ii++] = e; idx[ii++] = g; idx[ii++] = f; idx[ii++] = e; idx[ii++] = h; idx[ii++] = g; // CCW from above
     // skirt under the inland edge (normal inland), hidden wherever the paving meets the slab
     const sh = put(x0 + ax * CAP_IN, t0, z0 + az * CAP_IN, ax, 0, az, ux0, 0);
@@ -250,48 +311,29 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
   geom.computeBoundingBox();
   geom.computeBoundingSphere();
 
+  // stone: the dressed ashlar the bridges use (public/data/materials/road-dressed). One texel until it is loaded, then the
+  // images are swapped: no second shader.
+  const texel = (r, g, b, srgb) => {
+    const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+  const blank = [texel(153, 143, 130, true), texel(128, 128, 255, false)];
+  const uniforms = { uLake: { value: lake }, uStone: { value: blank[0] }, uStoneN: { value: blank[1] } };
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, side: THREE.FrontSide });
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uLake = { value: lake };
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vQ;\nvarying vec3 vQW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvQ = uv;\nvQW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-uniform float uLake;
-varying vec2 vQ;
-varying vec3 vQW;
-float qHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-{
-  float dist = length(vQW - cameraPosition);
-  float aa = clamp(dist * 0.004, 0.02, 0.5); // joint width grows with distance (no aliasing)
-  vec3 stone = vec3(0.60, 0.56, 0.49);       // molasse / limestone (linear)
-  if (vQ.y < 0.5) {
-    // face: 0.42 m courses, 1.1 m blocks, staggered
-    float row = floor(vQW.y / 0.42);
-    float u = vQ.x / 1.1 + 0.5 * mod(row, 2.0);
-    float blk = qHash(vec2(floor(u), row));
-    float jy = abs(fract(vQW.y / 0.42) - 0.5) * 2.0;
-    float jx = abs(fract(u) - 0.5) * 2.0;
-    float joint = max(smoothstep(1.0 - aa * 0.25, 1.0, jy), smoothstep(1.0 - aa * 0.1, 1.0, jx));
-    vec3 c = stone * (0.82 + 0.3 * blk);
-    c = mix(c, stone * 0.45, joint * (1.0 - smoothstep(60.0, 250.0, dist)));
-    // wet, algae-dark band at the waterline; darker below
-    float wet = 1.0 - smoothstep(uLake + 0.05, uLake + 0.45, vQW.y);
-    c = mix(c, vec3(0.16, 0.18, 0.13), wet * 0.75);
-    diffuseColor.rgb *= c;
-  } else {
-    // coping: lighter slabs, 1.3 m long
-    float blk = qHash(vec2(floor(vQ.x / 1.3), 7.0));
-    float jx = abs(fract(vQ.x / 1.3) - 0.5) * 2.0;
-    vec3 c = vec3(0.70, 0.66, 0.59) * (0.9 + 0.15 * blk);
-    c = mix(c, c * 0.6, smoothstep(1.0 - aa * 0.08, 1.0, jx) * (1.0 - smoothstep(40.0, 160.0, dist)));
-    diffuseColor.rgb *= c;
-  }
-}`);
+      .replace('#include <common>', QUAY_PARS)
+      .replace('#include <color_fragment>', QUAY_COLOR)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.92, 0.35, qWet);')
+      .replace('#include <normal_fragment_maps>', QUAY_NORMAL);
   };
-  mat.customProgramCacheKey = () => 'water-quays-v2';
+  mat.customProgramCacheKey = () => 'water-quays-v3';
 
   const mesh = new THREE.Mesh(geom, mat);
   mesh.name = 'water:quays';
@@ -299,7 +341,14 @@ float qHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32
   return {
     mesh,
     count: n,
-    dispose() { geom.dispose(); mat.dispose(); },
+    /** Swap the stone texture in when it arrives (after `ready`). */
+    async loadStone(ctx) {
+      const set = await loadPbrSet(ctx, 'road-dressed');
+      if (!set?.maps?.map) return;
+      uniforms.uStone.value = set.maps.map;
+      if (set.maps.normalMap) uniforms.uStoneN.value = set.maps.normalMap;
+    },
+    dispose() { geom.dispose(); mat.dispose(); for (const t of blank) t.dispose(); },
   };
 }
 

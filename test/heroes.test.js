@@ -6,27 +6,21 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders, stairLayout, HEROES_FILE } from '../src/world/heroes/colliders.js';
 import { stairStations, stairTreads, RISE } from '../src/world/heroes/profile.js';
-import { buildEscaliers, buildCathedral, buildFountain } from '../src/world/heroes/builders.js';
+import { buildEscaliers, buildParapets, buildFountain } from '../src/world/heroes/builders.js';
+import { buildCathedral, cathedralSolids, PORTAL } from '../src/world/heroes/cathedral.js';
+import { toWorld } from '../src/world/heroes/cath-kit.js';
 
 const hf = await Heightfield.load();
 const data = await assets.loadJSON(HEROES_FILE);
 const pieces = data.escaliers.pieces;
 
-test('heroes.json: stair pieces, cathedral features, fountain', () => {
+test('heroes.json: stair pieces, fountain', () => {
   assert.equal(pieces.length, 3);
   for (const p of pieces) {
     assert.equal(p.seg.length, p.pts.length / 2 - 1, p.id);
     assert.ok(p.seg.every((s) => /^[SF]R?$/.test(s)), p.id);
   }
-  const f = data.cathedral.features;
-  for (const t of ['rose', 'portal']) assert.equal(f.filter((q) => q.t === t).length, 1, t);
-  assert.ok(f.filter((q) => q.t === 'lancet').length >= 25);
-  assert.ok(f.filter((q) => q.t === 'buttress').length >= 6);
-  // details hug the cathedral (OSM outline x 64..162, z −959..−908)
-  for (const q of f) {
-    const [x, , z] = q.o ?? q.a;
-    assert.ok(x > 55 && x < 170 && z > -965 && z < -900, `${q.t} at ${x},${z}`);
-  }
+  assert.ok(data.cathedral.id && !data.cathedral.features, 'the cathedral is modelled in code');
   assert.equal(data.fountains[0].id, 'justice');
 });
 
@@ -68,12 +62,48 @@ test('colliders: a smooth stairs deck from the bottom to the top, posts outside 
   }
 });
 
-test('render budget: all heroes ≤ 150k triangles', () => {
+test('render budget: escaliers, fountain and parapets ≤ 60k triangles', () => {
   const e = buildEscaliers(pieces, hf, data.escaliers.clear).builder.triangles;
-  const c = buildCathedral(data.cathedral.features).builder.triangles;
+  const p = buildParapets(data.parapets).builder.triangles;
   const f = data.fountains.reduce((s, q) => s + buildFountain(q, hf).builder.triangles, 0);
-  assert.ok(e + c + f <= 150000, `triangles ${e} + ${c} + ${f}`);
-  assert.ok(e > 2000 && c > 2000 && f > 200);
+  assert.ok(e + p + f <= 60000, `triangles ${e} + ${p} + ${f}`);
+  assert.ok(e > 2000 && f > 200 && p > 100);
+});
+
+// swissBUILDINGS3D building 722: cathedral axes, spire 597.1, belfry spire 590.3, ridge 553.4 m
+test('cathedral: triangle budgets, finite geometry, survey silhouette in both details', () => {
+  for (const near of [true, false]) {
+    const K = buildCathedral({ near });
+    assert.ok(K.triangles <= (near ? 120000 : 12000), `${near ? 'near' : 'far'}: ${K.triangles} triangles`);
+    assert.ok(Object.keys(K.parts).length <= 6, 'one draw call per material (stone, carved, tiles, glass, paint, porch glass)');
+    let top = -Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, spire = 0, bell = 0;
+    const [bx, bz] = toWorld(-59, 10.2), [sx, sz] = toWorld(0, 0);
+    for (const p of Object.values(K.parts)) {
+      for (let i = 0; i < p.n; i++) {
+        const x = p.pos[3 * i], y = p.pos[3 * i + 1], z = p.pos[3 * i + 2];
+        assert.ok(Number.isFinite(x + y + z + p.uv[2 * i] + p.uv[2 * i + 1]));
+        top = Math.max(top, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+        if (Math.hypot(x - sx, z - sz) < 0.5) spire = Math.max(spire, y);
+        if (Math.hypot(x - bx, z - bz) < 0.5) bell = Math.max(bell, y);
+      }
+      for (let i = 0; i < p.ni; i++) assert.ok(p.idx[i] < p.n);
+    }
+    assert.ok(Math.abs(spire - 604.4) < 0.5, `spire with its vane ${spire} (79.6 m over the floor)`);
+    assert.ok(Math.abs(bell - 594) < 1, `belfry ${bell}`);
+    assert.ok(x0 > 60 && x1 < 164 && z0 > -965 && z1 < -904, `extent ${x0} ${x1} ${z0} ${z1}`);
+  }
+});
+
+test('cathedral colliders: buttresses and portal piers are solid, the portal recess is open', async () => {
+  const world = new CollisionWorld(hf);
+  const counts = await registerColliders(world, { assets, heightfield: hf });
+  assert.equal(counts.cathedral, cathedralSolids().length);
+  const at = (u, v) => { const [x, z] = toWorld(u, v), y = hf.getHeight(x, z); return world.insideSolid(x, z, y) || world.collide(x, z, 0.45, y).hit; };
+  const L = PORTAL;
+  assert.ok(at(L.front + 1, L.v + L.half + 1) && at(L.front + 1, L.v - L.half - 1), 'Montfalcon buttresses');
+  assert.ok(!at(L.front + 1.6, L.v), 'a rider can stand in the portal recess');
+  assert.ok(at(-64.2, 19), 'south buttress of the belfry');
+  assert.ok(!at(-20.4, 21.6), 'the foot of the porch steps is free');
 });
 
 test('camera ceiling: under the Escaliers roof only, at the eave-beam underside', async () => {
@@ -88,7 +118,7 @@ test('camera ceiling: under the Escaliers roof only, at the eave-beam underside'
   assert.equal(f(0, 0), null);
 });
 
-test('Escaliers roof: straight sections clear the stairs; ≤ 12 materials in total (draw calls)', async () => {
+test('Escaliers roof: straight sections clear the stairs; ≤ 9 materials in total (draw calls)', async () => {
   const { eaveAt } = await import('../src/world/heroes/roof.js');
   const { ROOF_CLEAR } = await import('../src/world/heroes/layout.js');
   for (const { piece, st, sections } of stairLayout(pieces, hf, data.escaliers.clear)) {
@@ -100,17 +130,7 @@ test('Escaliers roof: straight sections clear the stairs; ≤ 12 materials in to
       for (const s of own) assert.ok(eaveAt(s, st.x[i], st.z[i]) >= st.deck[i] + ROOF_CLEAR - 1e-6, `${piece.id}: eave clear at ${i}`);
     }
   }
-  const e = buildEscaliers(pieces, hf, data.escaliers.clear).builder, c = buildCathedral(data.cathedral.features).builder;
+  const e = buildEscaliers(pieces, hf, data.escaliers.clear).builder, c = buildParapets(data.parapets).builder;
   const near = new Set([...Object.keys(e.parts), ...data.fountains.flatMap((q) => Object.keys(buildFountain(q, hf).builder.parts))]);
-  assert.ok(near.size + Object.keys(c.parts).length <= 12, `draw calls ${near.size} + ${Object.keys(c.parts).length}`);
-});
-
-test('cathedral roofs: LOD2 pitched roofs redrawn in weathered tiles, below the tower caps, finite and bounded', () => {
-  const R = data.cathedral.roofs;
-  assert.ok(R.length % 9 === 0 && R.length / 9 > 300 && R.length / 9 < 3000, `roof tris ${R.length / 9}`);
-  for (let i = 1; i < R.length; i += 3) assert.ok(R[i] / 100 > 525 && R[i] / 100 < 570, `roof y ${R[i] / 100}`);
-  const { builder: B, counts } = buildCathedral(data.cathedral.features, [], R);
-  assert.equal(counts.roofTris, R.length / 9);
-  assert.ok(B.parts.tiles && B.parts.tiles.pos.length / 9 >= R.length / 9, 'tiles material');
-  for (const v of [...B.parts.tiles.pos, ...B.parts.tiles.uv, ...B.parts.tiles.col]) assert.ok(Number.isFinite(v));
+  assert.ok(near.size + Object.keys(c.parts).length <= 9, `draw calls ${near.size} + ${Object.keys(c.parts).length}`);
 });

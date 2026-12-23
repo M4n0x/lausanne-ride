@@ -2,17 +2,22 @@
 // Owner: heroes agent. Data: public/data/heroes/heroes.json (pipeline/heroes/build.mjs).
 //   - Escaliers du Marché: stone treads on the runtime ground profile (profile.js), timber roof of dark old
 //     tiles in straight stepped sections (roof.js), hanging lanterns
-//   - Cathédrale: Gothic and Romanesque windows, south rose with its gallery, Portail peint porch, buttresses,
-//     tower pinnacles hugging the LOD2 walls
+//   - Cathédrale: the whole church (cathedral.js) in place of swissBUILDINGS3D building 722 (ARCHITECTURE §5.6), in two
+//     details: near (within CATH_NEAR of the camera) and far (one mesh, also the near model's far-cascade shadow)
+//   - Terrace parapets around the cathedral and on the Esplanade du Château
 //   - Place de la Palud: Fontaine de la Justice
 // Photoreal (ARCHITECTURE §9): MeshStandardMaterials with CC0 PBR sets (swapped in when loaded, never blocking
 // `ready`); vertex colours are real albedo, divided by each set's mean albedo once its texture is on. Only the
-// lanterns emit. One mesh per material per group: "near" (escaliers + fountain, drawn within CULL_DIST) and
-// "cathedral" (always, for the flyover) → ≤ 12 draw calls.
-import { buildEscaliers, buildCathedral, buildFountain } from './builders.js';
+// lanterns emit. One mesh per material per group: "near" (escaliers + fountain, drawn within CULL_DIST), "parapets"
+// (always), cathedral near (5) or far (1).
+import { buildEscaliers, buildParapets, buildFountain } from './builders.js';
+import { buildCathedral, CATHEDRAL_ID } from './cathedral.js';
+import { toWorld } from './cath-kit.js';
+import { createCathedralStone, createCathedralTiles, kitGeometry } from './cath-material.js';
+import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 import { HEROES_FILE } from './colliders.js';
 import { CULL_DIST } from './layout.js';
-import { loadPbrSet } from '../../core/pbr.js';
+import { pbrMaps } from '../../core/pbr.js';
 
 /** Material parts used by the builders. set: CC0 PBR set, size: metres per texture tile, mean: linear albedo. */
 const MATS = {
@@ -57,16 +62,66 @@ function createMaterials(ctx) {
     m.name = `heroes:${name}`;
     mats[name] = m;
     if (d.set) {
-      loadPbrSet(ctx, d.set, { repeat: [1 / d.size, 1 / d.size] }).then((r) => {
-        if (!r || m.userData.disposed) return;
-        Object.assign(m, r.maps);
-        if (r.maps.roughnessMap) m.roughness = 1; // roughness lives in the ORM texture
-        m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]); // vertex colour = real albedo
-        m.needsUpdate = true;
-      }).catch((e) => console.warn(`[heroes] PBR set ${d.set} unavailable`, e?.message || e));
+      pbrMaps(ctx, m, d.set, {
+        repeat: [1 / d.size, 1 / d.size],
+        apply: (r) => {
+          if (r.maps.roughnessMap) m.roughness = 1; // roughness lives in the ORM texture
+          m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]); // vertex colour = real albedo
+        },
+      });
     }
   }
   return mats;
+}
+
+export const CATH_NEAR = 250; // m from the middle of the church (hysteresis ± 12 m)
+
+/** Near model: one mesh per material; far model: one mesh. Hides the generic building. */
+async function createCathedral(ctx, mats, root, stats) {
+  const { THREE } = ctx;
+  const t0 = performance.now();
+  const far = buildCathedral({ near: false });
+  let ms = performance.now() - t0;
+  await new Promise((r) => setTimeout(r, 0));
+  const t1 = performance.now();
+  const kit = buildCathedral({ near: true });
+  const own = [createCathedralStone(ctx), createCathedralStone(ctx, { textured: false }), createCathedralStone(ctx, { set: 'heroes-carved', size: 1 }), createCathedralTiles(ctx, MATS.tiles)];
+  const mat = { stone: own[0], carved: own[2], tiles: own[3] };
+  const meshes = [];
+  const add = (name, parts, mat) => {
+    const m = new THREE.Mesh(kitGeometry(THREE, parts), mat);
+    m.name = `heroes:cathedral:${name}`;
+    m.matrixAutoUpdate = false; m.updateMatrix();
+    m.receiveShadow = true;
+    m.userData.shadow = name === 'stone' || name === 'tiles' || name === 'far';
+    root.add(m); meshes.push(m);
+    return m;
+  };
+  const near = Object.entries(kit.parts).map(([k, p]) => add(k, [p], mat[k] ?? mats[k]));
+  const farMesh = add('far', Object.values(far.parts), own[1]);
+  // near casters draw into the two finest shadow cascades only; the far mesh is their proxy in the wide one
+  for (const m of near) if (m.userData.shadow) m.layers.set(SHADOW_NEAR_LAYER);
+  ms += performance.now() - t1;
+  stats.cathedral = { triangles: kit.triangles, far: far.triangles, buildMs: Math.round(ms) };
+  (ctx.hiddenBuildings ??= new Set()).add(CATHEDRAL_ID);
+  ctx.events?.emit?.('buildings:hidden', { ids: [CATHEDRAL_ID] });
+  const [cx, cz] = toWorld(-22, 0);
+  let isNear = null;
+  return {
+    meshes, drawCalls: near.length,
+    update(cam) {
+      const d = Math.hypot(cam.x - cx, cam.y - 550, cam.z - cz), want = d < CATH_NEAR + (isNear ? 12 : -12);
+      if (want === isNear) return;
+      isNear = want;
+      for (const m of near) m.visible = want;
+      farMesh.layers.set(want ? SHADOW_PROXY_LAYER : 0);
+    },
+    dispose() {
+      for (const m of own) { m.userData.disposed = true; m.dispose(); }
+      ctx.hiddenBuildings?.delete(CATHEDRAL_ID);
+      ctx.events?.emit?.('buildings:hidden', { ids: [] });
+    },
+  };
 }
 
 /** Merge builder parts by material → one mesh per material. */
@@ -142,12 +197,13 @@ export default {
       stats[`fountain-${f.id}`] = { triangles: fo.builder.triangles };
       return fo.builder;
     });
-    const cath = buildCathedral(data.cathedral.features, data.parapets ?? [], data.cathedral.roofs);
-    stats.cathedral = { triangles: cath.builder.triangles, ...cath.counts };
+    const parapets = buildParapets(data.parapets ?? []);
+    stats.parapets = { triangles: parapets.builder.triangles, count: parapets.count };
+    const cath = await createCathedral(ctx, mats, root, stats);
 
     const near = toMeshes(THREE, [esc.builder, ...fountains], mats, 'near');
     for (const m of near) m.userData.cull = CULL_DIST;
-    const meshes = [...near, ...toMeshes(THREE, [cath.builder], mats, 'cathedral')];
+    const meshes = [...near, ...toMeshes(THREE, [parapets.builder], mats, 'parapets')];
 
     // camera ceiling (ARCHITECTURE §5.6): underside of the Escaliers roof (eave beams, the lowest timber)
     const ceiling = makeCeiling(esc.ceiling, esc.ceilingHalf);
@@ -161,17 +217,24 @@ export default {
       stats.drawCalls++;
       root.add(m);
     }
+    for (const m of cath.meshes) m.castShadow = m.userData.shadow && shadows();
+    stats.triangles += stats.cathedral.triangles;
+    stats.drawCalls += cath.drawCalls;
+    const all = [...meshes, ...cath.meshes];
     scene.add(root);
     ctx.heroes = stats;
 
-    const offQuality = ctx.events?.on?.('quality', (q) => { for (const m of meshes) m.castShadow = m.userData.shadow && !!q.shadows; });
+    const offQuality = ctx.events?.on?.('quality', (q) => { for (const m of all) m.castShadow = m.userData.shadow && !!q.shadows; });
     const cam = new THREE.Vector3();
+    ctx.camera.getWorldPosition(cam);
+    cath.update(cam);
     return {
       stats,
       update() {
         const flow = mats.water.userData.scroll;
         if (flow) flow.offset.y = -((performance.now() / 1000) * 1.6) % 1; // water runs down the jets
         ctx.camera.getWorldPosition(cam);
+        cath.update(cam);
         for (const m of meshes) {
           const d = m.userData.cull;
           if (!d) continue;
@@ -184,7 +247,8 @@ export default {
         if (k >= 0) ctx.cameraCeilings.splice(k, 1);
         if (typeof offQuality === 'function') offQuality();
         scene.remove(root);
-        for (const m of meshes) m.geometry.dispose();
+        cath.dispose();
+        for (const m of all) m.geometry.dispose();
         for (const m of Object.values(mats)) { m.userData.disposed = true; m.userData.scroll?.dispose(); m.dispose(); }
       },
     };

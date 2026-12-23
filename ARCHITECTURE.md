@@ -113,6 +113,17 @@ tiles come from 4 atlases (`imagery/low-atlas/`), the first frame uses crops of 
 high-res tiles are prefetched along the flyover path (4 in flight). **If you add a data file to a
 layer, add it to the lists in `src/core/preload.js`.**
 
+Wave-15 start-up (perf): nothing may freeze the first seconds. New code that runs after `ready` uses these helpers:
+- `src/core/warm.js`: every object added to the scene is held back until all shader programs it needs are linked in
+  parallel, then shown. Nothing to call, but a material that is already on screen must not change its defines (a map
+  that appears, `needsUpdate`): start it with the neutral maps of `pbrMaps()` (`src/core/pbr.js`).
+  `tools/console-check.mjs` lists programs that were linked while drawing.
+- `src/core/slice.js`: long building work in pieces, one queue for all layers (`await slice()`, `run(generator)`).
+- `src/core/upload.js`: `await uploadTexture(…)` before a texture is assigned; big images go up in strips.
+- `src/core/tiles.js`: cuts a big static mesh into square tiles, so the camera and the shadow cascades skip most of it.
+- `src/core/release.js`: drops the JS copy of static vertex data once the GPU has it. A layer in its list must not read
+  or change its attributes after building them.
+
 ### 5.2 `ctx` (passed to every layer / system)
 ```
 THREE, renderer, scene, camera            // the one camera; whoever is "in control" moves it
@@ -158,6 +169,11 @@ export default {
   - `SHADOW_PROXY_LAYER` (6): simplified shadow-only proxies. Once any object is on this layer, the far
     cascade renders layer 0 + 6 instead of layer 0 + 5.
 - Don't create lights (sky layer owns sun/hemisphere/fog/background/environment).
+- Clouds are a layer of a real sky photo (w15, `src/world/clouds/`, `public/data/clouds/`): cover and brightness only,
+  colour and haze come from the sky layer. The lake mirrors them.
+- Sky light knows what it can see (w15, `src/world/sky/visibility.js`): every standard material multiplies its image-based
+  light by a map of how much sky each point of the city sees (built on the GPU at start; read in `src/world/sky/chunks.js`).
+  Nothing to do in your layer, but don't darken passages, arches or narrow streets by hand.
 - Depth: the renderer uses `reversedDepthBuffer: true` (float depth where available), near plane
   0.25–40 m (adaptive), far 60 km. Don't write gl_FragDepth / set gl_Position.z by hand; no
   logarithmic depth. Coplanar decals: use polygonOffset or a small lift, not a depth hack.
@@ -192,6 +208,8 @@ Pure physics in `src/physics/bike-physics.js`: `createBikeState(spawn, world)`,
 
 Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ object3D, update(state, dt) }`;
 `src/player/camera-rig.js` `createCameraRig(ctx)` → `{ update(dt, state), setMode(m), cycle() }`.
+Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `public/data/rider/`, made by
+`pipeline/rider/`). It loads after `ready`; until then, and if it fails, the simple body of `bike-model.js` rides.
 
 ### 5.6 Other systems
 - Flyover `src/intro/flyover.js`: `createFlyover(ctx, {landing})` → `{ update(dt) → true when done,
@@ -222,18 +240,22 @@ Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ obj
   `src/world/buildings/colliders.js`). Hero layers: `hero-ouchy`, `hero-gare`, `hero-stfrancois`,
   `hero-palud`, `hero-flon`, `hero-lakeside` (Wave 9: Musée Olympique, Tour Haldimand, Église Anglaise),
   plus the original `heroes`.
+  Wave 15: the cathedral (722, layer `heroes`) and the mudac / Photo Elysée cube (2778, `hero-lakeside`) are models too.
   Part of a merged block (swissBUILDINGS3D merges row houses, e.g. the Hôtel de Ville inside block 814):
   `(ctx.hiddenBuildingParts ??= []).push({ id, ring: [x0, z0, x1, z1, ...] })`, then the same event. The
   buildings layer drops that building's render triangles whose centroid falls inside the ring (walls,
   roof, details); the rest of the block stays.
 
 - Retaining walls (Wave 9, layer `walls`): `pipeline/walls/` builds `walls/walls.json.gz` from OSM
-  barrier=retaining_wall ways, banks beside streets, drops beside streets (with a parapet) and road tunnel
-  portals; terrain stage 12 (`pipeline/terrain/condition_corridors.py`) steps the ground under each wall.
+  barrier=retaining_wall ways, the steps in the ground themselves (w15, `cliffs.py`: most walls are in no map),
+  banks beside streets, drops beside streets (with a parapet) and road tunnel portals; terrain stage 12
+  (`pipeline/terrain/condition_corridors.py`) steps the ground under each wall, and `cut.js` cuts the height grid
+  along its face, for `getHeight()` and the mesh alike. Weather, joints and ivy: `src/world/walls/material.js`.
   Order and rules: `pipeline/walls/README.md`. Walls never stand on a way: a way crossing a wall line gets a
   gap. Colliders: `src/world/walls/colliders.js` (drop walls block both ways; bank walls let a rider on
   the high side roll off).
-- Ground surfaces (Wave 9): the ground shader projects steep cells (> ~45°) on the nearest vertical plane,
+- Ground surfaces (Wave 9): the ground shader draws steep cells (> ~45°) as ivy and scrub with rock showing through
+  (w15; walls are meshes, never a texture on the ground),
   takes its lawn weight from the grass layer's `grass/mask.bin.gz`, and draws OSM pitches/tracks from
   `terrain/pitches.json` (clay, tartan, turf, hard court, with line markings).
 

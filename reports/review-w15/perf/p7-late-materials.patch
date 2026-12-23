@@ -1,0 +1,62 @@
+diff --git a/src/core/pbr.js b/src/core/pbr.js
+index c1ffd72..e54acae 100644
+--- a/src/core/pbr.js
++++ b/src/core/pbr.js
+@@ -22,6 +22,19 @@ const IS_NODE = typeof window === 'undefined';
+ const imageCache = new Map(); // set -> Promise<{albedo, normal, orm, source}>
+ const textureCache = new Map(); // set -> Promise<{maps, source}>
+ 
++// Nothing here is needed for the first frame (every set swaps in later), but the landmark layers ask while they are
++// built, and their ~3 MB then queue in front of the building data. So requests wait until main.js opens the gate.
++let openGate;
++const gate = IS_NODE ? null : new Promise((r) => { openGate = r; });
++/** main.js, right after `ready`. */
++export function startPbrLoads() { openGate?.(); }
++
++// … and they are handed out one at a time, 2 frames apart: each set means 3 texture uploads with mipmaps and usually a
++// new shader program, and 30 of them in one frame is a 200 ms freeze.
++let last = Promise.resolve();
++const frames = (n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
++const turn = () => { last = last.then(() => frames(2)); return last; };
++
+ async function bitmap(rel, colour) {
+   try {
+     const buf = await loadBinary(rel, { priority: 'low' });
+@@ -42,7 +55,7 @@ export function loadPbrImages(set) {
+   if (!p) {
+     const dir = `materials/${set}/`;
+     // source.json first: its "maps" list says which files exist, so optional maps never 404
+-    p = loadBinary(`${dir}source.json`).then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null)
++    p = gate.then(() => loadBinary(`${dir}source.json`)).then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null)
+       .then((source) => {
+         // "maps": ["albedo", "normal"] or { albedo: <source map>, ... }; no list = all three
+         const maps = source?.maps;
+@@ -51,7 +64,7 @@ export function loadPbrImages(set) {
+           bitmap(`${dir}albedo.webp`, true),
+           has('normal') ? bitmap(`${dir}normal.webp`, false) : null,
+           has('orm') ? bitmap(`${dir}orm.webp`, false) : null,
+-        ]).then(([albedo, normal, orm]) => (albedo ? { albedo, normal, orm, source } : null));
++        ]).then(async (maps) => { await turn(); return maps; }).then(([albedo, normal, orm]) => (albedo ? { albedo, normal, orm, source } : null));
+       });
+     imageCache.set(set, p);
+   }
+diff --git a/src/main.js b/src/main.js
+index 057b826..2b35b7e 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -19,6 +19,7 @@ import { events } from './core/events.js';
+ import { CollisionWorld } from './physics/collision.js';
+ import { LAYERS, COLLIDERS } from './world/layers.js';
+ import { startBootPreload } from './core/preload.js';
++import { startPbrLoads } from './core/pbr.js';
+ import { createPost } from './render/post.js';
+ import { presetFor } from './render/settings.js';
+ 
+@@ -400,6 +401,7 @@ game.timings.ready = Math.round(performance.now() - T0);
+ game.loadStats = loadStats;
+ performance.mark('ca:ready');
+ game.ready = true;
++startPbrLoads();
+ 
+ if (flyover) {
+   ctx.setState('flyover');

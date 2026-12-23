@@ -1,6 +1,7 @@
 // Track geometry: ballast bed strips, rails (merged), concrete sleepers (instanced near the focus).
 // Builders return plain typed arrays (Node-safe, testable); index.js wraps them in three.js objects.
 // Owner: rail agent.
+import { drain } from '../../core/slice.js';
 import { GAUGE_HALF } from './materials.js';
 import { hash01 } from './format.js';
 
@@ -137,7 +138,10 @@ export function buildRails(tracks) {
  * Sleeper placements: every SLEEPER_STEP m along each track, skipping spots already covered by another
  * track's sleeper (switches). → { x, z, y, yaw (Float32Array each), wood (Uint8Array), cells: Map(key → [i...]) }
  */
-export function buildSleepers(tracks, cell = 32) {
+export const buildSleepers = (tracks, cell) => drain(sleeperSteps(tracks, cell));
+
+/** The same in pieces (core/slice.js). */
+export function* sleeperSteps(tracks, cell = 32) {
   const xs = [], zs = [], ys = [], yaw = [], wood = [];
   const grid = new Map();
   const key = (x, z) => `${Math.floor(x / 1.0)},${Math.floor(z / 1.0)}`;
@@ -173,7 +177,9 @@ export function buildSleepers(tracks, cell = 32) {
         d += SLEEPER_STEP;
       }
       carry = d - L;
+      if (i % 64 === 0) yield;
     }
+    yield;
   }
   // bucket by cell
   const cells = new Map();

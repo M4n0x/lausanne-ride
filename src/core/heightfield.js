@@ -6,9 +6,14 @@
 // mesh must be built:  A=(i,j) NW, B=(i+1,j) NE, C=(i,j+1) SW, D=(i+1,j+1) SE
 //   triangles (A, C, B) and (B, C, D)   <- index order with an upward (+y) normal
 // getHeight() interpolates on those triangles, so physics matches the rendered surface.
+// Cells crossed by a retaining wall are cut along its face (src/world/walls/cut.js): each side of the cut has
+// its own corner heights on the same two triangles, here and in the full-resolution terrain mesh.
 import { CONFIG } from './config.js';
 import { loadBinary, loadJSON } from './assets.js';
+import { parseWalls, WALLS_FILE } from '../world/walls/format.js';
+import { buildWallCuts, prepareWallCuts, cornerHeight, cutHeight, maskOf } from '../world/walls/cut.js';
 
+const NAN_BITS = 0x7fc00000; // a quiet NaN; 22 free bits
 const IS_NODE = typeof window === 'undefined';
 
 // ---- compact encoding (pipeline/terrain/encode_height.mjs writes it, meta.encoded describes it)
@@ -116,13 +121,40 @@ export class Heightfield {
     this.lakeLevel = meta.lakeLevel ?? CONFIG.lakeLevel;
     this.min = meta.min;
     this.max = meta.max;
+    this.cuts = null;    // wall cuts (buildWallCuts) or null
+    this.cutIndex = null; // per cell: 0 = plain, 1 = next to a cut cell, n + 2 = cut cell n
+    // What getHeight reads: `data`, or a copy with NaN at the NE corner of every cut cell. Both triangles use
+    // that corner, so a cut cell always comes out as NaN. The NaN's low bits hold the cut cell's number.
+    this.grid = heights;
+    this.gridBits = null; // the same memory as Uint32
+  }
+
+  /** Cut the grid along the retaining walls (also sets the vertices beside them to their side's level). */
+  cutWalls(walls, prepared = prepareWallCuts(this, walls)) {
+    this.cuts = buildWallCuts(this, prepared);
+    this.cutIndex = this.cuts.index;
+    this.grid = this.data.slice();
+    this.gridBits = new Uint32Array(this.grid.buffer);
+    const { index } = this.cuts;
+    for (let k = 0; k < index.length; k++) if (index[k] > 1) this.gridBits[k + 1] = NAN_BITS | (index[k] - 2);
+    return this;
   }
 
   /**
    * Browser: the compact encoding (meta.encoded, ~1.1 MB instead of 3.75 MB) when it is present and
    * matches; otherwise height.bin. Node (tests, robot, pipelines): always height.bin, the source of truth.
+   * `cuts: false` leaves the baked grid as it is.
    */
-  static async load(path = 'terrain/') {
+  static async load(path = 'terrain/', { cuts = true } = {}) {
+    const prepared = !cuts ? null : Promise.all([loadJSON(`${path}meta.json`), loadJSON(WALLS_FILE), loadJSON('metro/metro.json').catch(() => null)])
+      .then(([meta, json, metro]) => prepareWallCuts(meta, parseWalls(json), metro?.lines.flatMap((l) => l.tracks)))
+      .catch((err) => { console.warn('[heightfield] no wall cuts', err); return null; });
+    const hf = await Heightfield.loadGrid(path);
+    const p = await prepared;
+    return p ? hf.cutWalls(null, p) : hf;
+  }
+
+  static async loadGrid(path) {
     const meta = await loadJSON(`${path}meta.json`);
     const enc = IS_NODE ? null : usableEncoding(meta); // same choice as heightFile() (preload)
     if (enc) {
@@ -171,24 +203,67 @@ export class Heightfield {
     const fx = gx - i;
     const fz = gz - j;
     const c = this.cols;
-    const d = this.data;
+    const d = this.grid;
     const k = j * c + i;
-    const hA = d[k];
     const hB = d[k + 1];
     const hC = d[k + c];
-    if (fx + fz <= 1) return hA + (hB - hA) * fx + (hC - hA) * fz;
-    const hD = d[k + c + 1];
+    let h;
+    if (fx + fz <= 1) {
+      const hA = d[k];
+      h = hA + (hB - hA) * fx + (hC - hA) * fz;
+    } else {
+      const hD = d[k + c + 1];
+      h = hD + (hC - hD) * (1 - fx) + (hB - hD) * (1 - fz);
+    }
+    return h === h ? h : this.heightByWall(k, fx, fz); // NaN: a cut cell or one that shares its marked corner
+  }
+
+  /** getHeight for a cell at a wall: k = cell, (fx, fz) = position in it. */
+  heightByWall(k, fx, fz) {
+    const g = this.gridBits, c = this.cols;
+    if (g === null) return NaN; // (x, z) was not a number
+    if (g[k + 1] >= NAN_BITS) return cutHeight(this.cuts, g[k + 1] - NAN_BITS, fx, fz);
+    const hB = this.grid[k + 1], hC = this.vertexHeight(k + c);
+    if (fx + fz <= 1) { const hA = this.vertexHeight(k); return hA + (hB - hA) * fx + (hC - hA) * fz; }
+    const hD = this.vertexHeight(k + c + 1);
     return hD + (hC - hD) * (1 - fx) + (hB - hD) * (1 - fz);
   }
 
-  /** Unit surface normal at (x, z) via central differences over one cell. */
+  /** data[k], read from the marked grid (no extra cache miss). */
+  vertexHeight(k) {
+    const b = this.gridBits[k];
+    return b >= NAN_BITS ? cornerHeight(this.cuts, b - NAN_BITS) : this.grid[k];
+  }
+
+  /** Unit surface normal at (x, z) via central differences over one cell (beside a wall: of the triangle there,
+   *  so the step does not tilt the ground on either side of it). */
   getNormal(x, z, out = { x: 0, y: 1, z: 0 }) {
+    if (this.cutIndex !== null) {
+      const i = Math.floor((x - this.x0) / this.res), j = Math.floor((z - this.z0) / this.res);
+      if (i >= 0 && j >= 0 && i < this.cols - 1 && j < this.rows - 1 && this.cutIndex[j * this.cols + i] !== 0) {
+        return this.faceNormal(i, j, (x - this.x0) / this.res - i, (z - this.z0) / this.res - j, out);
+      }
+    }
     const e = this.res;
     const dx = this.getHeight(x + e, z) - this.getHeight(x - e, z);
     const dz = this.getHeight(x, z + e) - this.getHeight(x, z - e);
     let nx = -dx, ny = 2 * e, nz = -dz;
     const len = Math.hypot(nx, ny, nz);
     out.x = nx / len; out.y = ny / len; out.z = nz / len;
+    return out;
+  }
+
+  /** Unit normal of the triangle of cell (i, j) under (fx, fz) (cell units), on its own side of a cut. */
+  faceNormal(i, j, fx, fz, out) {
+    const k = j * this.cols + i, d = this.data;
+    let hA = d[k], hB = d[k + 1], hC = d[k + this.cols], hD = d[k + this.cols + 1];
+    if (this.cutIndex !== null && this.cutIndex[k] > 1) {
+      const cell = this.cuts.cell(this.cutIndex[k] - 2), o = cell.H[maskOf(cell.L, cell.n, fx, fz)];
+      if (o >= 0) { hA = cell.h[o]; hB = cell.h[o + 1]; hC = cell.h[o + 2]; hD = cell.h[o + 3]; }
+    }
+    const upper = fx + fz <= 1;
+    const nx = upper ? hA - hB : hC - hD, nz = upper ? hA - hC : hB - hD, len = Math.hypot(nx, this.res, nz);
+    out.x = nx / len; out.y = this.res / len; out.z = nz / len;
     return out;
   }
 

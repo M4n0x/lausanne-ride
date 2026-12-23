@@ -11,10 +11,10 @@ import { EXTRAS } from './extras.js';
 
 /** Real albedo (sRGB) per building. */
 export const PALETTE = {
-  church: { wall: '#8a8b7c', reveal: '#818274', roof: '#9b5b43', frame: '#3d3a35', glass: '#45504c', door: '#4a2e22' },
-  poste: { wall: '#aaa598', reveal: '#9c978b', roof: '#4b4f57', frame: '#dcd8cf', glass: '#2a3337', door: '#3a2b22' },
-  bcv: { wall: '#c0b49f', reveal: '#b0a590', roof: '#474c56', frame: '#e2ded5', glass: '#283135', door: '#2d2a26' },
-  ubs: { wall: '#c3bdb1', reveal: '#b3ada2', roof: '#7a5a4a', frame: '#e6e2da', glass: '#273034', door: '#2b2420' },
+  church: { wall: '#797265', reveal: '#716b5f', roof: '#6d483d', frame: '#3d3a35', glass: '#45504c', door: '#4a2e22' },
+  poste: { wall: '#aca496', reveal: '#9b917e', roof: '#46484a', frame: '#dcd8cf', glass: '#2a3337', door: '#3a2b22' },
+  bcv: { wall: '#ada493', reveal: '#9d9079', roof: '#4c4e50', frame: '#e2ded5', glass: '#283135', door: '#2d2a26' },
+  ubs: { wall: '#aea594', reveal: '#a09887', roof: '#65463a', frame: '#e6e2da', glass: '#273034', door: '#2b2420' },
 };
 const FLAT = '#6b6a66';
 
@@ -52,6 +52,14 @@ export function buildStFrancois(data, { lod = 'near', only = null } = {}) {
       B.uvp = null;
       for (const fn of kit.decos) fn(B, W, lod);
     }
+    // stone strips where two LOD2 walls stop short of each other (sky and roof undersides showed through slits
+    // beside the church's buttresses, visual QA stfrancois-w13-18)
+    B.use(wallMat);
+    for (const { a, b, y0, y1 } of lod === 'far' ? [] : wallGaps(bd.facets)) {
+      const A0 = [a[0], y0, a[1]], B0 = [b[0], y0, b[1]], B1 = [b[0], y1, b[1]], A1 = [a[0], y1, a[1]];
+      B.quad(A0, B0, B1, A1, base);
+      B.quad(B0, A0, A1, B1, base);
+    }
     // roofs
     const rt = bd.roofs.tris, kinds = bd.roofs.kind;
     const tileCol = rgb(pal.roof), slateCol = rgb(pal.roof), flatCol = rgb(FLAT);
@@ -81,6 +89,55 @@ export function buildStFrancois(data, { lod = 'near', only = null } = {}) {
   }
   B.use('stone');
   return { builder: B, stats };
+}
+
+/** Slits between wall facets: the vertical end of one facet 2 – 60 cm from the end or the face of another, over the
+ *  height both have.
+ *  → [{ a: [x, z], b: [x, z], y0, y1 }] */
+export function wallGaps(facets, min = 0.02, max = 0.6) {
+  const covers = facets.map((f) => makeCoverage(f.tris.map((v) => v / 100)));
+  const ends = [];
+  facets.forEach((f, i) => {
+    const [nx, nz] = f.n, t = f.tris;
+    // upright edges with wall on one side only (a facet can consist of several pieces)
+    for (let k = 0; k < t.length; k += 6) for (let e = 0; e < 3; e++) {
+      const p = k + e * 2, q = k + ((e + 1) % 3) * 2;
+      const s = (t[p] + t[q]) / 200, y0 = Math.min(t[p + 1], t[q + 1]) / 100, y1 = Math.max(t[p + 1], t[q + 1]) / 100;
+      if (Math.abs(t[p] - t[q]) > 10 || y1 - y0 < 1) continue;
+      if (covers[i].inside(s - 0.08, (y0 + y1) / 2) && covers[i].inside(s + 0.08, (y0 + y1) / 2)) continue;
+      const at = [nx * f.d + nz * s, nz * f.d - nx * s];
+      // (LOD2 corners are made of several slivers: one end per corner point and height is enough)
+      if (!ends.some((o) => Math.hypot(o.p[0] - at[0], o.p[1] - at[1]) < min && o.y0 <= y0 + 0.1 && o.y1 >= y1 - 0.1)) ends.push({ i, p: at, y0, y1 });
+    }
+  });
+  const out = [];
+  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
+    const a = ends[i], b = ends[j];
+    if (a.i === b.i) continue;
+    const g = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]), y0 = Math.max(a.y0, b.y0), y1 = Math.min(a.y1, b.y1);
+    if (g >= min && g <= max && y1 - y0 > 1) out.push({ a: a.p, b: b.p, y0, y1 });
+  }
+  // … and the end of a wall just short of another wall's face: a strip straight across to that face
+  facets.forEach((f, i) => {
+    const [nx, nz] = f.n, cov = covers[i];
+    for (const e of ends) {
+      const c = e.p[0] * nx + e.p[1] * nz - f.d, s = e.p[0] * nz - e.p[1] * nx;
+      if (e.i === i || Math.abs(c) < min || Math.abs(c) > max || s < f.s[0] + min || s > f.s[1] - min) continue;
+      const top = cov.topAt(s);
+      let low = f.y[0];
+      while (top !== null && low < top && !cov.inside(s, low)) low += 0.25;
+      const y0 = Math.max(e.y0, low), y1 = Math.min(e.y1, top ?? -Infinity);
+      if (y1 - y0 > 1) out.push({ a: e.p, b: [e.p[0] - nx * c, e.p[1] - nz * c], y0, y1 });
+    }
+  });
+  // one strip per slit: the widest and tallest first, then only those that add something
+  const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.12;
+  const size = (g) => Math.hypot(g.a[0] - g.b[0], g.a[1] - g.b[1]) * (g.y1 - g.y0);
+  const kept = [];
+  for (const g of out.sort((a, b) => size(b) - size(a))) {
+    if (!kept.some((k) => k.y0 <= g.y0 + 0.3 && k.y1 >= g.y1 - 0.3 && ((near(k.a, g.a) && near(k.b, g.b)) || (near(k.a, g.b) && near(k.b, g.a))))) kept.push(g);
+  }
+  return kept;
 }
 
 /** UVs on a roof plane: u along the eaves (horizontal), v up the slope (metres), so tile courses run level. */

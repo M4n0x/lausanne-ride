@@ -104,12 +104,12 @@ function strip(geo, hf, a0, a1, b0, b1, level, color, maxSeg = 0.9) {
   }
 }
 
-/** Lateral offsets for a zebra bar: ends, middle, and every 0.25 m sample where the drawn surface under any
+/** Lateral offsets for a zebra bar from u0 to u1: ends, middle, and every 0.45 m sample where the drawn surface under any
  *  row departs > 4 mm from the straight line between the kept neighbours (3 passes). */
-function barColumns(hf, rows, hw) {
-  const n = Math.max(2, Math.ceil((2 * hw) / 0.25));
+function barColumns(hf, rows, u0, u1) {
+  const n = Math.max(2, Math.ceil((u1 - u0) / 0.45));
   const U = [], keep = new Uint8Array(n + 1), Y = rows.map(() => new Float64Array(n + 1));
-  for (let i = 0; i <= n; i++) U.push(-hw + (2 * hw * i) / n);
+  for (let i = 0; i <= n; i++) U.push(u0 + ((u1 - u0) * i) / n);
   rows.forEach(([px, pz, tx, tz], r) => { for (let i = 0; i <= n; i++) Y[r][i] = hf.getHeight(px - tz * U[i], pz + tx * U[i]); });
   keep[0] = keep[n] = keep[n >> 1] = 1;
   for (let pass = 0; pass < 3; pass++) {
@@ -218,9 +218,11 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
     runs.push(...cut);
   }
   for (const [a, b] of runs) {
-    if (clip) {   // zebra bars: only on the carriageway
+    let parts = [[-hw, hw]];
+    if (clip) {   // zebra bars: only on the carriageway, clear of kerbs and islands
       const m = at((a + b) / 2);
-      if (!clip(m[0], m[1])) continue;
+      parts = clip(m[0], m[1], m[2], m[3], hw);
+      if (!parts.length) continue;
     }
     const ss = [a];
     for (let i = 1; i < n - 1; i++) if (cum[i] > a && cum[i] < b) ss.push(cum[i]);
@@ -240,15 +242,17 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
       const tl = Math.hypot(tx, tz) || 1;
       return [p[0], p[1], tx / tl, tz / tl];
     });
-    let us = null;
-    if (clip && dash && dash <= 1) us = barColumns(hf, rowsP, hw);
-    else { us = []; for (let c = 0; c <= across; c++) us.push(-hw + (2 * hw * c) / across); }
-    let prev = null;
-    for (const [px, pz, tx, tz] of rowsP) {
-      const row = [];
-      for (const u of us) row.push(put(geo, hf, px - tz * u, pz + tx * u, level, color));
-      if (prev) for (let c = 0; c < us.length - 1; c++) { geo.up(prev[c], row[c], prev[c + 1]); geo.up(prev[c + 1], row[c], row[c + 1]); quads++; }
-      prev = row;
+    for (const [u0, u1] of parts) {
+      let us = null;
+      if (clip && dash && dash <= 1) us = barColumns(hf, rowsP, u0, u1);
+      else { us = []; for (let c = 0; c <= across; c++) us.push(u0 + ((u1 - u0) * c) / across); }
+      let prev = null;
+      for (const [px, pz, tx, tz] of rowsP) {
+        const row = [];
+        for (const u of us) row.push(put(geo, hf, px - tz * u, pz + tx * u, level, color));
+        if (prev) for (let c = 0; c < us.length - 1; c++) { geo.up(prev[c], row[c], prev[c + 1]); geo.up(prev[c + 1], row[c], row[c + 1]); quads++; }
+        prev = row;
+      }
     }
   }
   return quads;
@@ -341,7 +345,7 @@ export async function buildMarkings(geo, hf, data, inside, tick = null, mask = n
     const zebra = col === 1 && width >= 2.5 && dash > 0 && dash <= 1;
     // parking outlines and stop lines stay whole; longitudinal lines break at zebras and stencils
     const cuttable = !zebra && width < 0.4 && wid !== 0;
-    paintLine(geo, hf, pts, width, dash, gap, PAINT[col], 6, zebra && hf.onCarriageway ? hf.onCarriageway : null, cuttable ? mask : null);
+    paintLine(geo, hf, pts, width, dash, gap, PAINT[col], 6, zebra && hf.bar ? hf.bar : null, cuttable ? mask : null);
     stats.lines++;
     if (tick && (stats.lines & 63) === 0) await tick();
   }

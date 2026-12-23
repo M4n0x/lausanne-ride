@@ -26,8 +26,9 @@ function meshHeight(g, x, z, i0, j0) {
   const c = Math.min(Math.floor((x - (hf.x0 + i0 * res)) / res), g.nx - 2);
   const r = Math.min(Math.floor((z - (hf.z0 + j0 * res)) / res), g.nz - 2);
   const P = g.positions;
-  for (let t = 0; t < 2; t++) {
-    const tri = (r * (g.nx - 1) + c) * 2 + t;
+  const cell = r * (g.nx - 1) + c, [more, n] = g.cutCells?.get(cell) ?? [0, 0]; // a cut cell's other triangles
+  for (let t = 0; t < 2 + n; t++) {
+    const tri = t < 2 ? cell * 2 + t : more + t - 2;
     const [a, b, d] = [g.indices[tri * 3], g.indices[tri * 3 + 1], g.indices[tri * 3 + 2]];
     const ax = P[a * 3], az = P[a * 3 + 2], bx = P[b * 3], bz = P[b * 3 + 2], dx = P[d * 3], dz = P[d * 3 + 2];
     const det = (bz - dz) * (ax - dx) + (dx - bx) * (az - dz);
@@ -85,6 +86,27 @@ test('terrain: full-res mesh matches heightfield.getHeight on land (>= 500 point
   }
   assert.ok(checked >= 500, `only ${checked} land points`);
   console.log(`# terrain: ${checked} land points, max |mesh - heightfield| = ${maxErr.toExponential(2)} m`);
+});
+
+test('terrain: cells cut by a retaining wall: mesh = getHeight on both sides, no gap, no triangle across the face', () => {
+  const rand = rng(77), cache = new Map(), { cuts } = hf;
+  assert.ok(cuts.count > 10000, `${cuts.count} cut cells`);
+  let checked = 0;
+  for (let q = 0; q < cuts.count; q += 7) {
+    const { k, L } = cuts.cell(q), i = k % hf.cols, j = (k - i) / hf.cols;
+    const cx = Math.min(Math.floor(i / CELLS), 9), cz = Math.min(Math.floor(j / CELLS), 11), key = `${cx}_${cz}`;
+    if (!cache.has(key)) cache.set(key, buildChunkArrays(hf, cx, cz, 1, { lake: new Uint8Array(hf.cols * hf.rows) }));
+    const g = cache.get(key), { i0, j0 } = chunkVertexRange(hf, cx, cz);
+    for (let n = 0; n < 6; n++) {
+      const fx = 0.01 + 0.98 * rand(), fz = 0.01 + 0.98 * rand();
+      const x = hf.x0 + (i + fx) * hf.res, z = hf.z0 + (j + fz) * hf.res;
+      if (L.some((_, l) => l % 3 === 0 && Math.abs(L[l] * fx + L[l + 1] * fz + L[l + 2]) < 2e-3)) continue; // on the step
+      const ym = meshHeight(g, x, z, i0, j0), yh = hf.getHeight(x, z);
+      assert.ok(Math.abs(ym - yh) < 0.02, `mesh ${ym} vs ground ${yh} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 10000, `${checked} points`);
 });
 
 test('terrain: triangles face up, lake depressed, no NaN in any chunk at any LOD', () => {

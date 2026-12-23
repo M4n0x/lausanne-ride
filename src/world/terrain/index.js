@@ -10,8 +10,9 @@
 import {
   buildChunkArrays, chunkCounts, chunkExtents, chunkEdgeError, chunkVertexRange, rewriteUVs, lakeFlagsFromMask, LOD_STEPS,
 } from './geometry.js';
-import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses, loadGroundHoles } from './ground-shader.js';
+import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses, loadGroundHoles, hasHole } from './ground-shader.js';
 import { loadPbrImages } from '../../core/pbr.js';
+import { uploadTexture } from '../../core/upload.js';
 import { loadWaterMask } from '../water/mask.js';
 import { createImagery } from '../imagery/service.js';
 
@@ -138,6 +139,7 @@ export default {
         tex.needsUpdate = true;
         return { tex, k, rows: Math.round(bmp.height / a.px), cols: Math.round(bmp.width / a.px) };
       }));
+      for (const sh of sheets) await uploadTexture(ctx.renderer, sh.tex);
       atlas = { sheets, per: a.rowsPerAtlas, margin: m.margin ?? 0 };
       for (const g of groups) {
         const k = Math.floor(g.members[0].icz / atlas.per);
@@ -145,7 +147,7 @@ export default {
         if (!sh || g.members.some((ch) => Math.floor(ch.icz / atlas.per) !== k || ch.icx >= sh.cols)) continue;
         g.sheet = k;
         g.mesh.material = makeMaterial(sh.tex);
-        ctx.renderer?.initTexture?.(sh.tex);
+        g.mesh.material.userData.holes = g.members.some((ch) => ch.mesh.material.userData.holes);
         root.add(g.mesh);
       }
     }
@@ -327,6 +329,7 @@ export default {
 
     const loadMs = performance.now() - t0;
     await holesReady;
+    for (const ch of chunks) if (hasHole(ground, ch.ext)) { ch.mesh.material.userData.holes = true; ch.mesh.material.needsUpdate = true; }
     const instance = {
       root,
       chunks,
@@ -341,18 +344,18 @@ export default {
         if (!atlasStarted && (ctx2 || ctx).state !== 'loading') {
           atlasStarted = true;
           // after the boot downloads (the imagery service fetches the same sheets right after the first frame)
-          setTimeout(() => loadAtlas().catch((err) => console.warn('[terrain] far-group atlas unavailable', err)), 1500);
+          setTimeout(() => loadAtlas().catch((err) => console.warn('[terrain] far-group atlas unavailable', err)), 2500);
           // CC0 ground PBR detail (ground-shader.js), lazily after `ready`; procedural until then
           if (nearDetail && !(typeof location !== 'undefined' && /[?&]nopbr\b/.test(location.search))) {
             setTimeout(() => loadGroundPbr(ctx, ground, loadPbrImages)
               .then((r) => { instance.groundPbr = r; })
-              .catch((err) => console.warn('[terrain] ground PBR unavailable', err)), 2500);
+              .catch((err) => console.warn('[terrain] ground PBR unavailable', err)), 700);
           }
           // lawn mask + sports pitches (Wave 9), after the PBR sets
           if (nearDetail) {
             setTimeout(() => loadGroundClasses(ctx, ground)
               .then((r) => { instance.groundClasses = r; })
-              .catch((err) => console.warn('[terrain] ground classes unavailable', err)), 4000);
+              .catch((err) => console.warn('[terrain] ground classes unavailable', err)), 1200);
           }
         }
         updateGroups();

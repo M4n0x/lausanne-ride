@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#9db4cc}</style><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { buildCathedral, PARTS } from '/src/world/heroes/cathedral.js';
+const q = new URLSearchParams(location.search), near = q.get('far') === null;
+const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.9;
+const s = new THREE.Scene(); s.background = new THREE.Color('#9db4cc');
+const sun = new THREE.DirectionalLight('#fff1dd', 3.2); sun.position.set(105 + 0.45 * 200, 550 + 170, -929 + 0.62 * 200); sun.target.position.set(105, 545, -929);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 500 }); sun.shadow.normalBias = 0.08;
+s.add(sun, sun.target, new THREE.HemisphereLight('#c4d6ea', '#8a8474', 1.5));
+const g0 = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#77736c' })); g0.position.set(105, 525.3, -929); g0.receiveShadow = true; s.add(g0);
+const K = buildCathedral({ near }), only = q.get('mat');
+for (const [name, p] of Object.entries(K.parts)) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p.pos.slice(0, p.n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.nrm.slice(0, p.n * 4), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(p.col.slice(0, p.n * 4), 4, true));
+  g.setIndex(new THREE.BufferAttribute(p.idx.slice(0, p.ni), 1));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: name === 'glass' ? 0.3 : 0.9, side: q.get('back') === null ? THREE.FrontSide : THREE.DoubleSide, transparent: name === 'porch', opacity: name === 'porch' ? 0.6 : 1 }));
+  m.castShadow = name !== 'glass' && name !== 'porch'; m.receiveShadow = true; s.add(m);
+}
+const cam = new THREE.PerspectiveCamera(60, W / H, 0.3, 4000);
+window.shot = (c, fov) => { cam.fov = fov; cam.position.set(c[0], c[1], c[2]); cam.updateProjectionMatrix(); cam.lookAt(c[3], c[4], c[5]); r.render(s, cam); };
+window.ready = true;
+</script>

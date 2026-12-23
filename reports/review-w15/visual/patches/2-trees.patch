@@ -1,0 +1,61 @@
+diff --git a/src/world/trees/geometry.js b/src/world/trees/geometry.js
+index 6091d26..aa0762f 100644
+--- a/src/world/trees/geometry.js
++++ b/src/world/trees/geometry.js
+@@ -148,7 +148,7 @@ function model(type, lod, variant) {
+     const h = Math.min(1, Math.max(0, (p.y - s.base) / crown));
+     const rad = Math.min(1, Math.hypot(p.x, p.z) / (0.5 * s.radius(Math.min(0.98, h)) + 0.03));
+     const depth = Math.max(rad, Math.abs(h - 0.45) * 1.7);
+-    return Math.min(1, 0.45 + 0.36 * depth * depth + 0.16 * h + 0.1 * sunward + (rnd() - 0.5) * 0.1);
++    return Math.min(1, 0.22 + 0.48 * depth * depth + 0.24 * h + 0.14 * sunward + (rnd() - 0.5) * 0.1);
+   };
+   const leafCard = (p, n, k, ao, up, right) => {
+     right.multiplyScalar(k);
+@@ -190,7 +190,7 @@ function model(type, lod, variant) {
+         const face = n.clone().add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(1.5)).normalize();
+         const right = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(face).normalize();
+         const up = face.clone().cross(right);
+-        const size = near ? s.card * (0.75 + rnd() * 0.45) : k.size * 1.15;
++        const size = near ? s.card * 1.25 * (0.75 + rnd() * 0.45) : k.size * 1.3;
+         leafCard(p, n, size, shade(p, d.y), up, right);
+         if (!near) leafCard(p, n, size, shade(p, d.y), up.clone().cross(right).normalize(), V(rnd() - 0.5, 0, rnd() - 0.5).normalize());
+       }
+diff --git a/src/world/trees/materials.js b/src/world/trees/materials.js
+index f674d27..0b38ee0 100644
+--- a/src/world/trees/materials.js
++++ b/src/world/trees/materials.js
+@@ -15,7 +15,7 @@ const TRANSMISSION = /* glsl */`
+   reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.1, 1.15, 0.7) * directionalLights[0].color
+     * ((0.028 + 0.09 * pow(toSun, 3.0)) * backlit + 0.01) * vLeaf;
+   // sky and leaf-to-leaf bounce fill the inside of the crown; no glossy sheen
+-  reflectedLight.indirectDiffuse *= mix(1.0, 1.2, vLeaf);
++  reflectedLight.indirectDiffuse *= mix(1.0, 0.8, vLeaf);
+   reflectedLight.indirectSpecular *= mix(1.0, 0.2, vLeaf);
+   reflectedLight.directSpecular *= mix(1.0, 0.3, vLeaf);
+ }
+@@ -45,7 +45,7 @@ export function makeLeafMaterial(uniforms) {
+         #ifdef USE_MAP
+           vec2 texel = vMapUv * vec2(textureSize(map, 0));
+           float mip = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));
+-          diffuseColor.a *= 1.0 + mip * 0.22;
++          diffuseColor.a *= 1.0 + mip * 0.34;
+           #ifndef FLAT_SHADED
+           vec3 facet = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+           diffuseColor.a *= mix(1.0, smoothstep(0.08, 0.42, abs(dot(facet, normalize(vViewPosition)))), vLeaf);
+@@ -53,6 +53,7 @@ export function makeLeafMaterial(uniforms) {
+           // the chase camera may sit inside a crown: leaves right in front of the lens fade out
+           diffuseColor.a *= mix(1.0, smoothstep(1.1, 2.2, length(vViewPosition)), vLeaf);
+         #endif
++        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.66, 0.62), vLeaf);   // crowns in photos are far darker than the street
+         #include <alphatest_fragment>`)
+       // leaves are lit with the crown's rounded normal on both faces
+       // (no vNormal under FLAT_SHADED: three r188 forces it for geometry without normals, e.g. an empty BatchedMesh)
+@@ -104,7 +105,7 @@ export function makeImpostorMaterial(uniforms) {
+         vec3 baked = vec3(0.0, 0.0, 1.0);
+         if (uBaked > 0.5) {
+           vec4 tx = texture2D(uAlbedo, auv);
+-          diffuseColor *= vec4(tx.rgb, tx.a);
++          diffuseColor *= vec4(tx.rgb * vec3(0.62, 0.66, 0.62), tx.a);
+           baked = texture2D(uNormals, auv).xyz * 2.0 - 1.0;
+         } else {
+           // until the foliage textures arrive: a plain rounded crown

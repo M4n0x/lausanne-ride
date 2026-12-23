@@ -1,4 +1,5 @@
-// Load the game headless (real GPU) and list failed requests (4xx/5xx), page errors and console errors/warnings.
+// Load the game headless (real GPU) and list failed requests (4xx/5xx), page errors, console errors/warnings and
+// shader programs that had to be linked while drawing after `ready` (game.warm, src/core/warm.js).
 // Optionally teleport through places so near-only LODs (hero models, streamed layers) build too.
 //   node tools/console-check.mjs <url> [--wait 12000] [--visit start,gare,europe,cathedral,palud,riponne,ouchy]
 // Exit code 1 if anything was found (handy before a commit/deploy).
@@ -32,7 +33,14 @@ for (const name of visit) {
   await page.evaluate(([x, z, h]) => window.__game.teleport(x, z, h), p).catch((e) => bad.push(`teleport ${name}: ${e.message.split('\n')[0]}`));
   await page.waitForTimeout(4000);
 }
+// core/warm.js: programs linked while drawing after `ready` (each one is a visible freeze), and shaders that don't link
+const warm = await page.evaluate(() => window.__game.warm ?? null).catch(() => null);
+if (warm) {
+  for (const u of warm.unplanned) bad.push(`program linked after ready: ${u.type} "${u.name}"`);
+  for (const f of warm.failed) bad.push(f);
+}
 const out = [...new Set(bad)];
+if (warm) console.log(`shader programs: ${warm.planned} linked ahead, ${warm.unplanned.length} while drawing after ready`);
 console.log(`ready ${readyMs} ms; visited ${visit.join(', ') || '-'}`);
 console.log(out.join('\n') || 'no errors');
 await browser.close();

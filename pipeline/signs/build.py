@@ -1727,14 +1727,15 @@ def main():
                     if st.get('big') and not awn_in and not y_lim and not st.get('yabove'):
                         # big store letters sit higher, above the ground floor fascia
                         sg.y = yc + 0.25 + cap * 0.5
-                    ok = compose_letters(sg, p['name'], st, slot_w, hsh, cap=cap)
+                    # a long name on a narrow front: smaller letters rather than no sign (w15: Restaurant 9, Rodeo Shop)
+                    ok = any(compose_letters(sg, p['name'], st, slot_w, hsh, cap=cap * k_) for k_ in (1.0, 0.75, 0.55))
                 else:
                     if 'bg' not in st:
                         st['bg'], st['fg'] = BOARD_PALETTE[(hsh >> 20) % len(BOARD_PALETTE)]
                     if lkey and awn_own and y_lim and y_lim < 0.6 and ART.aspect(st['art']) < 1.7:
                         ok = False       # a compact mark would be tiny there: on the canopy front (below)
                     else:
-                        ok = compose_board(sg, p['name'], st, slot_w, hsh, y_lim=y_lim)
+                        ok = any(compose_board(sg, p['name'], st, slot_w, hsh, y_lim=y_) for y_ in (y_lim, min(y_lim or 9, 0.5), min(y_lim or 9, 0.38)))
                 if ok and sg is not None and fl_ and not st.get('yabove') and sg.y - yc < 1.5:
                     # keep the board / letters on the wall between window rows of the rendered facade: under the
                     # first-floor sills (QA w11 gare-11 / oldtown-10: 'H Coiffure' on the sills, B&O over the
@@ -1835,7 +1836,9 @@ def main():
                     for q in signs[n_b:]:
                         if fl_:
                             q.fl_off = fl_['off']
-            if (stats_kind or st.get('blade')) and not f.hero:     # hero buildings: the generic shopfront is hidden
+            # the shop window stays where no sign fits (w15), if the wall is as tall as the window; hero buildings: the
+            # generic shopfront is hidden
+            if not f.hero and (stats_kind or st.get('blade') or (p['cat'] != 'hotel' and fl_ and (fl_.get('top') or 0) > yc - 0.1)):
                 a, b = f.at(lo), f.at(hi)
                 e = dict(building=int(f.bid), x0=round(float(a[0]), 1), z0=round(float(a[1]), 1),
                          x1=round(float(b[0]), 1), z1=round(float(b[1]), 1), y=round(float(yc), 2),

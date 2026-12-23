@@ -1,0 +1,18 @@
+{
+ "name": "Lausanne molasse ashlar (cathedral)",
+ "source": "procedural (pipeline/heroes/textures.py)",
+ "url": "",
+ "license": "CC0-1.0",
+ "author": "ca-monte heroes agent",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ],
+ "meanAlbedo": [
+  0.4978,
+  0.4992,
+  0.5007
+ ],
+ "tileMetres": 5.6
+}

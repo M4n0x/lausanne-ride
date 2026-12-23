@@ -11,7 +11,7 @@
 import { buildStFrancois } from './build.js';
 import { buildChapel } from './chapel.js';
 import { DATA_FILE, HIDDEN_IDS } from './colliders.js';
-import { loadPbrSet } from '../../core/pbr.js';
+import { pbrMaps } from '../../core/pbr.js';
 
 export const CENTER = { x: -40, z: -575 };
 export const NEAR_DIST = 290; // camera within this distance of the square centre → near LOD (hysteresis ±20 m)
@@ -38,15 +38,15 @@ function createMaterials(ctx) {
     if (name === 'glass') m.envMapIntensity = 1.4;
     mats[name] = m;
     if (d.set) {
-      loadPbrSet(ctx, d.set, { repeat: [1 / d.size, 1 / d.size] }).then((r) => {
-        if (!r || m.userData.disposed) return;
-        const mean = r.source?.meanAlbedo ?? d.mean;
-        Object.assign(m, r.maps);
-        if (r.maps.roughnessMap) m.roughness = 1;
-        if (r.maps.metalnessMap) m.metalness = 1; // ORM blue channel is 0 → dielectric
-        m.color.setRGB(1 / mean[0], 1 / mean[1], 1 / mean[2]); // vertex colour = real albedo
-        m.needsUpdate = true;
-      }).catch((e) => console.warn(`[hero-stfrancois] PBR set ${d.set} unavailable`, e?.message || e));
+      pbrMaps(ctx, m, d.set, {
+        repeat: [1 / d.size, 1 / d.size],
+        apply: (r) => {
+          const mean = r.source?.meanAlbedo ?? d.mean;
+          if (r.maps.roughnessMap) m.roughness = 1;
+          if (r.maps.metalnessMap) m.metalness = 1; // ORM blue channel is 0 → dielectric
+          m.color.setRGB(1 / mean[0], 1 / mean[1], 1 / mean[2]); // vertex colour = real albedo
+        },
+      });
     }
   }
   return mats;

@@ -1,0 +1,183 @@
+diff --git a/src/main.js b/src/main.js
+index 057b826..1fb6596 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -55,8 +55,8 @@ const quality = {
+   // also off by default under automation (screenshots / benchmarks stay at full size), ?dynres forces it on.
+   dynamicResolution: params.has('dynres') || (!params.has('fixedres') && !navigator.webdriver),
+   renderScale: 1,
+-  minScale: 0.75,
+-  gpuBudgetMs: 14, // GPU ms per frame above which the scale drops (60 fps with headroom for the CPU side)
++  minScale: 0.5,
++  tier: 0, // 0 = the preset as is, 1 = lighter post, 2 = lightest (set by the dynamic resolution when pixels alone don't do it)
+ };
+ let renderer;
+ try {
+@@ -371,7 +371,7 @@ function frame(timestamp) {
+ 
+ events.on?.('quality', () => { // the HUD menu sets quality.pixelRatio (and the renderer's) directly
+   dynres.apply();
+-  post.setPreset(presetFor(quality, params.get('post')));
++  dynres.setTier(quality.tier);
+ });
+ 
+ window.addEventListener('resize', () => {
+@@ -428,21 +428,36 @@ Object.assign(game, {
+ });
+ if (opts.debug) console.info('[main] ready', JSON.stringify(game.timings), ctx.collision.stats());
+ 
+-// ------------------------------------------------------------------ dynamic resolution (perf)
+-// Budget: 60 fps. With EXT_disjoint_timer_query_webgl2 the decision uses the GPU time of the frame (so a
+-// CPU-bound frame doesn't blur the picture for nothing): down when the GPU EMA > quality.gpuBudgetMs (14)
+-// for 1 s, up when < 65 % of it for 3 s. Without it, the rAF interval: down when > 20 ms for 1 s; a cautious up-probe every 8 s
+-// (back-off doubles when the probe makes it slow again). Resizing the drawing buffer is the only cost,
+-// at most twice a second. game.dynres.enabled = false freezes it at 1 (benchmarks).
++// ------------------------------------------------------------------ dynamic resolution + quality tiers (perf)
++// Goal: a steady 60 fps. The signal is the frame interval the player sees; the GPU timer only tells whether the GPU
++// is what holds the frame up (its value adds overlapping vertex and fragment work on Apple GPUs, 1.6-1.8x the real
++// time, so it is no budget). Starts at a pixel budget instead of the full Retina buffer, drops in proportion to the
++// overshoot, then changes the tier (post chain, shadow maps, lake mirror), and probes upwards with a back-off.
+ function createDynamicResolution(renderer, quality) {
++  const PIXEL_BUDGET = 4.4e6;     // drawing-buffer pixels to start from (1.5 x on a 1728 x 1117 Retina window)
++  const FLOOR_PIXELS = 0.55e6;    // never below ~ 960 x 570
++  const SLOW = 19, TARGET = 15.5; // ms: above SLOW for a while = too heavy; TARGET = what a drop aims at
+   const gl = renderer.getContext();
+   const ext = quality.dynamicResolution ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+   const queries = [];             // in flight, oldest first
+-  let ema = 0, slowT = 0, fastT = 0, probeWait = 8, sinceChange = 0, applied = -1;
+-  const INTERVAL_HIGH = 20;
++  let ema = 0, gpu = 0, settle = 3, // settle: s after `ready` without a verdict (late layers upload and compile)
++    slowT = 0, fastT = 0, probeWait = 8, sinceChange = 0, sinceUp = 1e9, applied = -1;
++  // mean of the last WINDOW intervals without their slowest quarter: single hitches (streaming, compiles) don't count
++  const WINDOW = 40, ring = [];
++  const interval = (ms) => {
++    ring.push(ms); if (ring.length > WINDOW) ring.shift();
++    if (ring.length < 12) return 0;
++    const s = [...ring].sort((a, b) => a - b), n = Math.ceil(s.length * 0.75);
++    let t = 0; for (let i = 0; i < n; i++) t += s[i];
++    return t / n;
++  };
++  const pixels = (scale) => window.innerWidth * window.innerHeight * (quality.pixelRatio * scale) ** 2;
++  const maxScale = () => Math.min(1, Math.max(0.5, Math.sqrt(PIXEL_BUDGET / pixels(1))));
++  const minScale = () => Math.min(1, Math.max(quality.minScale * 0.7, Math.sqrt(FLOOR_PIXELS / pixels(1))));
+   const api = {
+     enabled: quality.dynamicResolution,
+     gpuMs: null,
++    get intervalMs() { return ema; },
+     apply() {
+       const pr = quality.pixelRatio * (api.enabled ? quality.renderScale : 1);
+       if (pr === applied) return;
+@@ -451,13 +466,20 @@ function createDynamicResolution(renderer, quality) {
+       renderer.setSize(window.innerWidth, window.innerHeight);
+     },
+     set(scale) {
+-      quality.renderScale = Math.max(quality.minScale, Math.min(1, Math.round(scale * 20) / 20));
+-      sinceChange = 0; slowT = fastT = 0;
++      quality.renderScale = Math.max(minScale(), Math.min(1, scale));
++      sinceChange = 0; slowT = fastT = 0; ring.length = 0;
+       api.apply();
+     },
++    setTier(t) {
++      quality.tier = t;
++      sinceChange = 0; slowT = fastT = 0; ring.length = 0;
++      post.setPreset(t === 0 ? presetFor(quality, params.get('post')) : t === 1 ? 'medium' : 'low');
++      ctx.layers.sky?.cascades?.setMapSize?.(t === 2 ? 1024 : 2048);
++      ctx.layers.water?.reflection?.setScale?.(t === 0 ? 0.5 : 0.33);
++    },
+     render(scene, camera, dt) {
+       if (!api.enabled) {
+-        if (quality.renderScale !== 1) api.set(1);
++        if (quality.renderScale !== 1) { quality.renderScale = 1; api.apply(); }
+         post.render(scene, camera);
+         return;
+       }
+@@ -465,30 +487,37 @@ function createDynamicResolution(renderer, quality) {
+       if (ext && queries.length < 4) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
+       post.render(scene, camera);
+       if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); queries.push(q); }
+-      let sample = null;
+-      if (ext) {
+-        while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+-          const qq = queries.shift();
+-          if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) sample = gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6;
+-          gl.deleteQuery(qq);
+-        }
+-        if (sample !== null) api.gpuMs = sample;
+-      } else if (dt > 0) sample = dt * 1000;
+-      sinceChange += dt;
+-      if (sample === null || ctx.state === 'loading') return;
+-      ema = ema ? ema + (sample - ema) * 0.1 : sample;
+-      const high = ext ? quality.gpuBudgetMs : INTERVAL_HIGH;
+-      slowT = ema > high ? slowT + dt : 0;
+-      fastT = (ext ? ema < quality.gpuBudgetMs * 0.65 : ema < 1000 / 60 * 1.05) ? fastT + dt : 0;
+-      if (sinceChange < 0.5) return;
+-      if (slowT > 1 && quality.renderScale > quality.minScale) {
+-        if (!ext && sinceChange < 2) probeWait = Math.min(64, probeWait * 2); // the last up-probe was too much
+-        api.set(quality.renderScale - 0.05);
+-      } else if (quality.renderScale < 1 && fastT > (ext ? 3 : probeWait)) {
+-        api.set(quality.renderScale + 0.05);
++      while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
++        const qq = queries.shift();
++        if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) api.gpuMs = gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6;
++        gl.deleteQuery(qq);
++      }
++      if (ctx.state === 'loading' || !(dt > 0) || document.hidden) return;
++      if (settle > 0) { settle -= dt; return; }
++      sinceChange += dt; sinceUp += dt;
++      if (sinceChange < 0.4) return; // the resize itself, and frames still in flight
++      ema = interval(dt * 1000);
++      if (!ema) return;
++      gpu = api.gpuMs === null ? ema : gpu + (api.gpuMs - gpu) * 0.08;
++      const gpuBound = gpu > ema * 0.6;
++      slowT = ema > SLOW && gpuBound ? slowT + dt : 0;
++      fastT = ema < SLOW - 1.5 ? fastT + dt : 0;
++      if (slowT > (ema > 30 ? 0.4 : 1)) {
++        if (sinceUp < 4) probeWait = Math.min(120, probeWait * 2); // the last probe was too much
++        const lo = minScale(), tierAt = Math.max(lo, 0.72 * maxScale());
++        const want = quality.renderScale * Math.max(0.75, Math.sqrt(TARGET / ema));
++        if (quality.tier < 2 && want < tierAt) api.setTier(quality.tier + 1); // effects before mush
++        else if (quality.renderScale > lo) api.set(want);
++        else { slowT = 0; }
++      } else if (fastT > probeWait) {
++        sinceUp = 0;
++        if (quality.renderScale < maxScale() - 0.01) api.set(Math.min(maxScale(), quality.renderScale * 1.08));
++        else if (quality.tier > 0) api.setTier(quality.tier - 1);
++        else fastT = 0;
+       }
+     },
+   };
++  if (api.enabled) { quality.renderScale = maxScale(); api.apply(); }
+   return api;
+ }
+ 
+diff --git a/src/world/sky/shadows.js b/src/world/sky/shadows.js
+index ea8e5ec..9c9126f 100644
+--- a/src/world/sky/shadows.js
++++ b/src/world/sky/shadows.js
+@@ -133,6 +133,13 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
+     update,
+     setEnabled,
+     setProxyMode,
++    /** Shadow-map size of every cascade (quality tiers); the maps are rebuilt on the next frame. */
++    setMapSize(n) {
++      lights.forEach((l, k) => {
++        if (l.shadow.mapSize.x === n) return;
++        l.shadow.mapSize.set(n, n); l.shadow.map?.dispose(); l.shadow.map = null; state[k].half = -1;
++      });
++    },
+     setLight,
+     setDirection,
+     get enabled() { return enabled; },
+diff --git a/src/world/water/reflection.js b/src/world/water/reflection.js
+index c9ab40b..0f68416 100644
+--- a/src/world/water/reflection.js
++++ b/src/world/water/reflection.js
+@@ -294,6 +294,8 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
+     stats,
+     loadProxy,
+     render,
++    /** Size of the mirror image relative to the drawing buffer (quality tiers). */
++    setScale(s) { scale = s; },
+     get proxy() { return proxy; },
+     dispose() {
+       rt.dispose(); proxyMat.dispose();

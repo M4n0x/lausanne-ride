@@ -11,6 +11,8 @@
 //   Hidden in tunnels; clipped at the portal plane so they slide in and out of the mouths.
 // Draw calls: static structures 1 + glass 1 + wires 1 + one per vehicle type (3) = 6.
 // API: ctx.layers.metro.trainsNear(x, z, r) → [{x, y, z, heading, speed, line, underground}] (sound hook).
+import { tileSteps } from '../../core/tiles.js';
+import { slice, run } from '../../core/slice.js';
 import { planStructures, buildStatic } from './structures.js';
 import { createTrains } from './trains.js';
 import { createStaticMaterial, createGlassMaterial, createWireMaterial } from './material.js';
@@ -81,9 +83,9 @@ async function build(ctx, root, data, q) {
   const slots = signSlots(keys);
   const tile = (key) => tileUv(slots.get(key));
   tile.wide = (key) => wideUv(slots.get(key));
-  await frame();
+  await slice();
   const S = buildStatic(plan, hf, { entrances: ents, tile, stairwells: wells });
-  await frame();
+  await slice();
 
   const geo = (a) => {
     const g = new THREE.BufferGeometry();
@@ -99,10 +101,14 @@ async function build(ctx, root, data, q) {
   };
   const staticMat = createStaticMaterial(THREE, atlas);
   staticMat.side = THREE.DoubleSide;
-  const opaque = new THREE.Mesh(geo(S.opaque), staticMat);
-  opaque.name = 'metro-structures';
-  opaque.receiveShadow = true;
-  root.add(opaque);
+  // 250 m tiles: the line crosses the whole map
+  const opaque = (await run(tileSteps(THREE, geo(S.opaque)))).map((g) => {
+    const m = new THREE.Mesh(g, staticMat);
+    m.name = 'metro-structures';
+    m.receiveShadow = true;
+    root.add(m);
+    return m;
+  });
   const glass = new THREE.Mesh(geo(S.glass), createGlassMaterial(THREE));
   glass.name = 'metro-glass';
   glass.renderOrder = 2;
@@ -116,6 +122,7 @@ async function build(ctx, root, data, q) {
   const near = ctx.camera.layers.isEnabled(SHADOW_NEAR_LAYER) ? SHADOW_NEAR_LAYER : null;
   let pinned = q?.has('metroTime') ? Number(q.get('metroTime')) : null;
   const tStart = Date.now() / 1000 - (ctx.time ?? 0);
+  await slice();
   const trains = createTrains(ctx, data, { nearLayer: near, clock: () => pinned ?? tStart + (ctx.time ?? 0) });
   for (const m of trains.meshes) root.add(m);
   const tBuild = performance.now() - t0;
@@ -128,7 +135,7 @@ async function build(ctx, root, data, q) {
   function update(dt) {
     const a = performance.now();
     origUpdate(dt);
-    opaque.castShadow = !!ctx.quality?.shadows;
+    for (const m of opaque) m.castShadow = !!ctx.quality?.shadows;
     ctx.renderer.getDrawingBufferSize(dbs);
     wireMat.uniforms.uViewH.value = dbs.y;
     cpu = cpu * 0.95 + (performance.now() - a) * 0.05;
@@ -159,11 +166,10 @@ async function build(ctx, root, data, q) {
       drawCalls: 3 + trains.meshes.filter((m) => m.count > 0).length }),
     dispose() {
       for (const id of hide) hidden.delete(id);
-      opaque.geometry.dispose(); staticMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
+      for (const m of opaque) m.geometry.dispose(); staticMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
       wires.geometry.dispose(); wireMat.dispose(); atlas?.dispose?.(); trains.dispose();
     },
   };
 }
 
 
-function frame() { return new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0))); }

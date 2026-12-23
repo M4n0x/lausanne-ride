@@ -66,15 +66,17 @@ function groundAt(hf, chain, s, u) {
 function cutPiers(piers, under) {
   if (!under?.length) return piers;
   const out = [];
-  const segDist = (px, pz, l) => {
-    let d = Infinity;
-    for (let i = 1; i + 3 < l.length; i += 2) {
-      const ax = l[i], az = l[i + 1], bx = l[i + 2], bz = l[i + 3];
-      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
-      const f = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2));
-      d = Math.min(d, Math.hypot(px - ax - dx * f, pz - az - dz * f));
+  /** Does a way of `under` pass closer than its half width (≤ 1.5 m) + r to the point? */
+  const hit = (px, pz, r) => {
+    for (const l of under) {
+      const reach = (Math.min(l[0], 1.5) + r) ** 2;
+      for (let i = 1; i + 3 < l.length; i += 2) {
+        const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], qx = px - l[i], qz = pz - l[i + 1], dot = qx * dx + qz * dz;
+        const f = dot <= 0 ? 0 : Math.min(1, dot / (dx * dx + dz * dz || 1e-9)), ex = qx - dx * f, ez = qz - dz * f;
+        if (ex * ex + ez * ez < reach) return true;
+      }
     }
-    return d;
+    return false;
   };
   for (const p of piers) {
     const nx = -p.tz, nz = p.tx;
@@ -82,11 +84,25 @@ function cutPiers(piers, under) {
     const flush = (u) => { if (run !== null && u - run > 0.6) out.push({ ...p, u0: run, u1: u }); run = null; };
     for (let u = p.u0; u <= p.u1 + 1e-6; u += 0.2) {
       const px = p.x + nx * u, pz = p.z + nz * u;
-      const blocked = under.some((l) => segDist(px, pz, l) < Math.min(l[0], 1.5) + p.t / 2 + 0.3);
-      if (blocked) flush(u - 0.1);
+      if (hit(px, pz, p.t / 2 + 0.3)) flush(u - 0.1);
       else if (run === null) run = u;
     }
     flush(p.u1);
+  }
+  return out;
+}
+
+/** The pieces of the ways in `under` that come near the deck at all (the search below asks for each 10^5 times). */
+function near(under, chain) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const st of chain.S) for (const u of [st.uL, st.uR]) {
+    const x = st.x + st.nx * u, z = st.z + st.nz * u;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+  }
+  const out = [], m = 6;     // more than any reach used in cutPiers
+  for (const l of under) for (let i = 1; i + 3 < l.length; i += 2) {
+    if (Math.max(l[i], l[i + 2]) < x0 - m || Math.min(l[i], l[i + 2]) > x1 + m || Math.max(l[i + 1], l[i + 3]) < z0 - m || Math.min(l[i + 1], l[i + 3]) > z1 + m) continue;
+    out.push([l[0], l[i], l[i + 1], l[i + 2], l[i + 3]]);
   }
   return out;
 }
@@ -95,6 +111,7 @@ function cutPiers(piers, under) {
  *  the abutments) so ground ways in struct.under pass through an opening rather than a pier. */
 function slidePiers(cs, chain, t, inset, under, openLo, openHi) {
   if (!under?.length || cs.length < 3) return cs;
+  under = near(under, chain);
   const blocked = (c) => {
     const st = chain.at(c);
     const p = { x: st.x, z: st.z, tx: st.tx, tz: st.tz, u0: st.uL + inset, u1: st.uR - inset, t };
@@ -326,7 +343,8 @@ export function buildNamedBridge(g, hf, struct, runs) {
   const lay = bridgeLayout(struct, chain, hf);
   if (!lay) return false;
   const L = chain.L, S = chain.S;
-  const C = COLORS;
+  // Grand-Pont: dark grey Meillerie rubble (photos: piers sRGB ~70-90), pale only in the parapet and cornice
+  const C = lay.look === 'grandpont' ? { ...COLORS, tint: [0.40, 0.40, 0.41], impost: [0.62, 0.62, 0.61], vouA: [0.50, 0.50, 0.50], vouB: [0.36, 0.36, 0.37] } : COLORS;
   const deckSlab = (u0f, u1f, depth, sideColor, grp) => {
     // top of the structure under the way ribbons + the slab edges (fascia) + soffit
     for (let i = 0; i < S.length - 1; i++) {

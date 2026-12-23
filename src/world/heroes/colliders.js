@@ -1,14 +1,14 @@
 // Heroes colliders — owned by the "heroes" agent. Node-safe (no three / DOM).
 // - Escaliers du Marché: one deck per stair piece along the smoothed stair profile (riders push the bike up a
 //   smooth ramp that touches every tread nosing), thin circles for the roof posts.
+// - Cathédrale: buttresses and porches beyond the survey footprint (cathedral.js cathedralSolids()).
 // - Fontaine de la Justice: the octagonal basin (the props layer's generic fountain sits inside it).
 import { stairStations, RISE } from './profile.js';
 import { POST_SPACING, POST_OFFSET, ROOF_CLEAR } from './layout.js';
 import { roofSections, postXZ } from './roof.js';
 import { parapetPoints, PARAPET_H, PARAPET_HALF } from './parapets.js';
-
-export const MF_OPEN = 6.6, MF_PIER = 1.05, MF_DEPTH = 1.6; // Montfalcon porch (builders.js MF)
-export const PORCH_DEPTH = 1.25; // the Portail peint porch screen stands this far in front of the LOD2 porch face (m)
+import { cathedralSolids } from './cathedral.js';
+import { toWorld } from './cath-kit.js';
 
 export const HEROES_FILE = 'heroes/heroes.json';
 const SIDE_DECKS = [1493604426]; // footway beside the first upper flight (robot: deck-gap at 31.2, −919.9)
@@ -48,25 +48,14 @@ export async function registerColliders(world, { assets, heightfield }) {
     world.addDeck(pts, 1.4, { kind: 'stairs', id: `escaliers:side-${w.id}`, railings: false });
     counts.decks++;
   }
-  // the Portail peint porch screen stands PORCH_DEPTH in front of the LOD2 porch face (builders.js porch())
-  for (const f of data.cathedral?.features ?? []) {
-    if (f.t !== 'portal') continue;
-    const l = Math.hypot(f.n[0], f.n[1]) || 1, nx = f.n[0] / l, nz = f.n[1] / l, tx = nz, tz = -nx;
-    const fw = Math.max(f.face, f.w + 2.6) / 2, c1 = PORCH_DEPTH + 0.35;
-    const P = (a, c) => [f.o[0] + tx * a + nx * c, f.o[2] + tz * a + nz * c];
-    world.addPolygon([P(-fw, -0.3), P(fw, -0.3), P(fw, c1), P(-fw, c1)], { yMin: f.o[1] - 2, yMax: f.o[1] + 12, kind: 'building', id: 'cathedral:porch' });
-    counts.porch = 1;
-  }
-  // the Montfalcon porch piers (builders.js montfalcon(), dimensions in MF)
-  for (const f of data.cathedral?.features ?? []) {
-    if (f.t !== 'montfalcon') continue;
-    const l = Math.hypot(f.n[0], f.n[1]) || 1, nx = f.n[0] / l, nz = f.n[1] / l, tx = nz, tz = -nx;
-    const P = (a, c) => [f.o[0] + tx * a + nx * c, f.o[2] + tz * a + nz * c];
-    for (const s of [-1, 1]) {
-      const a0 = s * (MF_OPEN / 2), a1 = s * (MF_OPEN / 2 + MF_PIER);
-      world.addPolygon([P(a0, -0.3), P(a1, -0.3), P(a1, MF_DEPTH + 0.1), P(a0, MF_DEPTH + 0.1)], { yMin: f.o[1] - 2, yMax: f.o[1] + 14, kind: 'building', id: 'cathedral:montfalcon' });
+  // the cathedral: what stands outside its survey footprint (building 722 keeps its own walls) — buttresses, the piers
+  // and splayed sides of the Portail Montfalcon, the shaft clusters and steps of the painted portal
+  if (data.cathedral) {
+    counts.cathedral = 0;
+    for (const { ring, top } of cathedralSolids()) {
+      world.addPolygon(ring.map(([u, v]) => toWorld(u, v)), { yMin: 522, yMax: top, kind: 'building', id: 'cathedral:solid' });
+      counts.cathedral++;
     }
-    counts.montfalcon = 1;
   }
   // terrace parapets (cathedral terrace, Esplanade du Château): one wall per segment, terrace-top high
   for (const p of data.parapets ?? []) {

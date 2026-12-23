@@ -143,3 +143,22 @@ test('one stop totem per stop name within 15 m', () => {
     for (const b of data.stops.slice(i + 1)) assert.ok(a.name !== b.name || Math.hypot(a.x - b.x, a.z - b.z) >= 15, `${a.name} twice at ${a.x.toFixed(1)},${a.z.toFixed(1)}`);
   }
 });
+
+test('benches and drinking fountains stand beside a path, not on it', () => {
+  const near = (x, z, reach) => {
+    const hits = [];
+    for (const w of roads.ways) {
+      if (w.tunnel || w.bridge || w.area) continue;
+      for (let i = 0; i + 3 < w.pts.length; i += 2) {
+        const d = segDist(x, z, w.pts[i], w.pts[i + 1], w.pts[i + 2], w.pts[i + 3]);
+        if (d < reach) hits.push([d, w.width / 2]);
+      }
+    }
+    return hits;
+  };
+  // positions are stored in decimetres: 0.1 m of tolerance
+  const onPath = data.benches.filter((b) => near(b.x, b.z, 3.4).some(([d, half]) => half <= 3 && d < half + 0.2));
+  assert.ok(onPath.length <= 3, `${onPath.length} benches on a path, e.g. ${JSON.stringify(onPath.slice(0, 3))}`);
+  const blocked = data.fountains.filter((f) => f.r < 1 && near(f.x, f.z, 2).some(([d]) => d < f.r + 0.4));
+  assert.ok(blocked.length <= 3, `${blocked.length} drinking fountains across a path, e.g. ${JSON.stringify(blocked.slice(0, 3))}`);
+});

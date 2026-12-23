@@ -20,13 +20,13 @@ import { createVehicleMaterial, createPlateTexture, createDisplayTexture, create
 import { createTraffic, busDoors } from './sim.js';
 import { vehicleState, junctions as signalJunctions } from '../props/signals.js';
 import { parseProps, PROPS_FILE } from '../props/format.js';
+import { slice } from '../../core/slice.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { WIRES_FILE, parseWires, createWireMeshes } from './wires.js';
 import { mouthField } from '../roads/build.js';
 
 const LOD0 = 28, LOD1 = 110, PARKED_FAR = 420, MOVING_FAR = 480;
 const CAR_TYPES = 5;
-const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
 
 function toGeometry(THREE, m) {
   const d = m.build();
@@ -100,28 +100,34 @@ export default {
       for (let t = 0; t < CAR_TYPES; t++) {
         geos.car[t] = {};
         geos.car[t].l0 = toGeometry(THREE, vehicleMesh(t, 0, { wheels: true }));
+        await slice();
         geos.car[t].l0n = toGeometry(THREE, vehicleMesh(t, 0, { wheels: false }));
-        await nextFrame();
+        await slice();
         geos.car[t].l1 = toGeometry(THREE, vehicleMesh(t, 1, { wheels: true }));
+        await slice();
         geos.car[t].l2 = toGeometry(THREE, vehicleMesh(t, 2, { wheels: true }));
-        await nextFrame();
+        await slice();
       }
       for (const t of [BUS, BUS + 1, BUS_SOLO]) {
-        BUS_SECTIONS[t].forEach((_, i) => {
+        for (let i = 0; i < BUS_SECTIONS[t].length; i++) {
           for (const l of [0, 1, 2]) {
+            await slice();
             geos.bus[`${t}:${i}:${l}`] = toGeometry(THREE, busMesh(t, i, l));
+            await slice();
             if (l <= 1) geos.bus[`${t}:${i}:${l}o`] = toGeometry(THREE, busMesh(t, i, l, { open: true }));
             if (t === BUS && i === 0 && l <= 1) {                    // diesel articulated (17, 18, 60): no pole bases
+              await slice();
               geos.bus[`${t}:${i}:${l}d`] = toGeometry(THREE, busMesh(t, i, l, { trolley: false }));
+              await slice();
               geos.bus[`${t}:${i}:${l}od`] = toGeometry(THREE, busMesh(t, i, l, { trolley: false, open: true }));
             }
           }
-        });
-        await nextFrame();
+        }
+        await slice();
       }
       geos.pole = toGeometry(THREE, poleMesh());
       geos.wheel = toGeometry(THREE, wheelMesh(0));
-      await nextFrame();
+      await slice();
       // ---- parked cars
       parked = parseParked(parkedJson);
       // the ground the roads layer drapes on: in front of the through-tunnel mouths (Barre, Fraisse, Ouchy) the
@@ -175,7 +181,7 @@ export default {
         root.add(bays);
         state.bays = parkedJson.bays.length;
       }
-      await nextFrame();
+      await slice();
       // ---- moving traffic
       const net = parseNetwork(netJson);
       const maxCars = ctx.quality?.preset === 'low' ? 80 : 150;
@@ -184,6 +190,7 @@ export default {
         // the props layer's lamps run on ctx.time: same heads, same junction grouping, same clock
         signals, signalState: vehicleState, signalTime: () => ctx.time ?? 0,
       });
+      await slice();
       state.signalLanes = sim.stats.signalLanes;
       const mvList = [...geos.car.flatMap((g) => [g.l0n, g.l1, g.l2]), ...Object.values(geos.bus), geos.wheel, geos.pole];
       [nv, ni] = sizeOf(mvList);
@@ -210,7 +217,7 @@ export default {
       wheelLocal = TYPES.map((T, t) => (isBus(t) ? null : wheelMatrices(t).map((M) => new THREE.Matrix4().set(M[0], M[1], M[2], M[3], M[4], M[5], M[6], M[7], M[8], M[9], M[10], M[11], 0, 0, 0, 1))));
       movingMesh.layers.set(SHADOW_NEAR_LAYER);
       root.add(movingMesh);
-      await nextFrame();
+      await slice();
       // ---- trolleybus overhead line
       if (wiresJson) {
         const tw = performance.now();

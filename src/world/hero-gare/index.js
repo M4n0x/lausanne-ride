@@ -11,6 +11,7 @@ import { Builder, rgb, faceNormal } from './geom.js';
 import { stationTasks } from './station.js';
 import { buildCanopies } from './canopy.js';
 import { createMaterials } from './materials.js';
+import { run } from '../../core/slice.js';
 import { SIGN_REGIONS } from './textures.js';
 import { GARE_FILE, NEAR_DIST, HYST, makeFrame, platformAt, hallRoofY, hallChordY, canopyColumns, secAt } from './layout.js';
 import { faceNorth, polyDir } from './facade.js';
@@ -135,24 +136,22 @@ export default {
     applyShadow(far);
     const offQuality = ctx.events?.on?.('quality', () => { applyShadow(far); applyShadow(near); });
 
-    // near LOD: tasks spread over frames once the game is ready (≤ ~6 ms of building per frame)
+    // near LOD: built in small pieces once the game is ready (core/slice.js)
     let near = [];
     const Bn = new Builder();
     const outN = {};
     const tasks = [...stationTasks(Bn, D, env, 'near', outN), () => buildCanopies(Bn, D, 'near'), () => buildSigns(Bn, D, outN.hallSigns, outN.G), () => buildInterior(Bn, D)];
-    let tStart = null, pbrStarted = false;
-    const stepNear = () => {
-      if (!tasks.length) return;
-      tStart ??= performance.now();
-      const t0 = performance.now();
-      while (tasks.length && performance.now() - t0 < 6) tasks.shift()();
-      if (!tasks.length) {
-        near = toMeshes(THREE, Bn, M.mats, 'near');
-        for (const m of near) nearGroup.add(m);
-        applyShadow(near);
-        stats.near = Math.round(Bn.triangles);
-        stats.nearBuiltMs = Math.round(performance.now() - tStart);
-      }
+    let nearStarted = false, disposed = false, pbrStarted = false;
+    const buildNear = async () => {
+      nearStarted = true;
+      const tStart = performance.now();
+      await run((function* () { for (const task of tasks) { task(); yield; } })());
+      if (disposed) return;
+      near = toMeshes(THREE, Bn, M.mats, 'near');
+      for (const m of near) nearGroup.add(m);
+      applyShadow(near);
+      stats.near = Math.round(Bn.triangles);
+      stats.nearBuiltMs = Math.round(performance.now() - tStart);
     };
 
     // camera ceilings (§5.6): marquee, vestibule / station interior, hall and platform canopies
@@ -183,7 +182,7 @@ export default {
       update(dt) {
         frames++;
         if (ctx.state !== 'loading' && frames > 2 && !pbrStarted) { pbrStarted = true; M.startPbr(); }
-        if (tasks.length && frames > 2) stepNear();
+        if (!nearStarted && frames > 2) buildNear().catch((err) => console.warn('[hero-gare] near model', err));
         ctx.camera.getWorldPosition(cam);
         const [u, v] = fr.toLocal(cam.x, cam.z);
         const du = Math.max(box.u0 - u, 0, u - box.u1), dv = Math.max(box.v0 - v, 0, v - box.v1);
@@ -194,6 +193,7 @@ export default {
         if (M.clock && clockT > 30) { clockT = 0; if (d < 600) M.clock.draw(); }
       },
       dispose() {
+        disposed = true;
         const k = ctx.cameraCeilings?.indexOf(ceiling) ?? -1;
         if (k >= 0) ctx.cameraCeilings.splice(k, 1);
         if (typeof offQuality === 'function') offQuality();

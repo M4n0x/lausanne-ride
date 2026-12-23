@@ -1,0 +1,15 @@
+{
+ "layer": "rider",
+ "assets": [
+  {
+   "what": "the rider: body, clothes, face, hands, textures (rider.bin.gz)",
+   "source": "Microsoft Rocketbox Avatar Library, © Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox (Male_Adult_10, converted by pipeline/rider/)",
+   "licence": "MIT (LICENSE-rocketbox.txt)"
+  },
+  {
+   "what": "helmet, backpack, hand poses",
+   "source": "own work (pipeline/rider/gear.py, grip.py)",
+   "licence": "project licence (our own work)"
+  }
+ ]
+}

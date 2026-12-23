@@ -19,7 +19,7 @@ import { buildRumine, porticoCeiling } from './rumine.js';
 import { buildStMaire, buildStLaurent } from './landmarks.js';
 import { PALUD_FILE } from './colliders.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
-import { loadPbrSet } from '../../core/pbr.js';
+import { pbrMaps } from '../../core/pbr.js';
 
 export const NEAR_DIST = 160; // m (hysteresis ±15 m)
 
@@ -109,14 +109,14 @@ function createMaterials(ctx) {
     if (name === 'stone') stoneShader(m);
     mats[name] = m;
     if (d.set) {
-      loadPbrSet(ctx, d.set, { repeat: [1 / d.size, 1 / d.size] }).then((r) => {
-        if (!r || m.userData.disposed) return;
-        Object.assign(m, r.maps);
-        if (r.maps.roughnessMap) m.roughness = 1;
-        if (r.maps.metalnessMap) m.metalness = 1;
-        m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]);
-        m.needsUpdate = true;
-      }).catch((e) => console.warn(`[hero-palud] PBR set ${d.set} unavailable`, e?.message || e));
+      pbrMaps(ctx, m, d.set, {
+        repeat: [1 / d.size, 1 / d.size],
+        apply: (r) => {
+          if (r.maps.roughnessMap) m.roughness = 1;
+          if (r.maps.metalnessMap) m.metalness = 1;
+          m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]);
+        },
+      });
     }
   }
   return mats;

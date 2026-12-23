@@ -35,33 +35,36 @@ The goal is a city you could mistake for the real one on a clear early-summer af
 comes from open data or is drawn by us.
 
 - **Terrain and light:** swissALTI3D at 2 m, draped with SWISSIMAGE aerial photos, with CC0 ground
-  materials at street level. Physical sky and haze, sun shadows in three cascades, ambient
-  occlusion, bloom and filmic tone mapping, and drifting clouds.
+  materials at street level. A physical sky with haze and with clouds from a real sky photo, sun
+  shadows in three cascades, sky light that knows how much sky each street sees, ambient occlusion,
+  bloom and filmic tone mapping.
 - **City:** about 2,900 buildings from swissBUILDINGS3D, with roofs taken from the aerial photos.
   Façades follow each building's construction period from the federal building register: old-town
   houses with shutters, Belle Époque stone, interwar render, post-war concrete, modern glass, with
   shopfronts and interiors behind the glass. Hand-built models of the landmarks: the cathedral with
-  the Portail Montfalcon, the covered Escaliers du Marché, the Fontaine de la Justice, the Hôtel de
+  its towers, buttresses and the Portail Montfalcon, the covered Escaliers du Marché, the Fontaine de la Justice, the Hôtel de
   Ville, the Palais de Rumine, Château Saint-Maire, Église Saint-Laurent, Saint-François, the Gare,
   the Flon warehouses, Tour Bel-Air, the Interface Flon, the Château d'Ouchy, the Beau-Rivage Palace,
-  the Hôtel d'Angleterre and Place du Port, the Musée Olympique, Tour Haldimand and the Église
-  Anglaise.
-- **Streets:** roads, squares and stairs from OpenStreetMap, with kerbs, drains and markings. 52
+  the Hôtel d'Angleterre and Place du Port, the Musée Olympique, Tour Haldimand, the Église
+  Anglaise and the mudac / Photo Elysée cube at Plateforme 10.
+- **Streets:** roads, squares and stairs from OpenStreetMap, with kerbs, drains and markings. 54
   bridges, among them the Grand-Pont's stone arches, the Pont Chauderon and the Pont Bessières.
-  About 1,000 retaining walls and tunnel portals hold the banks along the steep streets, and sports
-  grounds have their real surfaces and lines.
+  About 1,850 retaining walls and tunnel portals hold the banks along the steep streets, most of them
+  found in the terrain survey because no map has them, and sports grounds have their real surfaces
+  and lines.
   Street furniture: tl stops and shelters, traffic lights that cycle, blue street-name plates, road
   signs, post boxes, hydrants and more.
 - **Transport:** tl buses and trolleybuses on their real lines with real destinations ("2 Désert"),
   stopping at the real stops under their overhead wires. The M2 and the M1 where they run in the
   open, tram line 5, and SBB trains at the Gare. Parked and moving cars.
-- **Shops:** about 3,300 signs from OpenStreetMap and Overture places: Migros, Coop, pharmacies,
+- **Shops:** about 3,600 signs from OpenStreetMap and Overture places: Migros, Coop, pharmacies,
   banks, cafés, hotels, the Pathé. About 140 well-known brands show their real logo, to help you find
   your way; the logos are trademarks of their owners and only depict the real shops (sources and
   licences: `pipeline/signs/logos/SOURCES.md`). The other signs are drawn by us.
-- **People:** about 600 pedestrians walk the pavements, sit on benches and terraces, wait at stops,
-  and step aside for your bike.
-- **Nature:** 24,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva
+- **People:** up to 600 pedestrians around you walk the pavements, sit on benches and terraces, wait at
+  stops, and step aside for your bike. They and the rider are avatars from Microsoft's Rocketbox library,
+  with photographed faces and clothes and motion-captured walks.
+- **Nature:** 20,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva
   with waves, reflections and moored boats, under the Chablais Alps and the Dents du Midi.
 - **Game:** 21 generic bike-share docks to check in at, 18 landmarks to discover, and procedural
   sound with no audio files.
@@ -86,7 +89,8 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 - **Visual QA on the road:** a swarm of Gemini inspectors rides every street of six districts,
   stopping every 45 m (`tools/road-views.mjs` makes the stops), and logs each visual defect with a
   crop and an owner (`tools/qa-merge.mjs` merges them). The first pass found 177 issues; the fixer
-  agents worked through them. Codex reviewed the rider and his hands twice; its patches were applied.
+  agents worked through them. Codex reviewed the rider, above all the hands on the bars; its patches
+  were applied.
 - **Clean console:** `node tools/console-check.mjs <url> --visit start,gare,europe,cathedral` loads
   the game, teleports through the city and lists any failed request or console error.
 
@@ -97,7 +101,7 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/  (?skipIntro, ?robot=1, ?spawn=dock:gare, ?debug)
-npm test             # node:test, about 320 tests
+npm test             # node:test, about 400 tests
 npm run build        # static site in dist/ (deployed to GitHub Pages by .github/workflows/pages.yml)
 ```
 
@@ -119,6 +123,8 @@ git-ignored `data-raw/`. Each pipeline folder has a README.
 - **swisstopo swissSURFACE3D** (LiDAR) for tree positions and heights, and the grass and hedges.
 - **Federal Statistical Office:** Federal Register of Buildings and Dwellings (GWR/RegBL), for
   construction periods. Open data; source: FSO.
+- **Microsoft Rocketbox Avatar Library:** the rider and the pedestrians. © Microsoft Corporation, MIT
+  License (`LICENSE-rocketbox.txt` in `public/data/people/` and `public/data/rider/`).
 - **CC0 textures** from [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com); each
   set's source is listed in `public/data/materials/<set>/source.json`.
 - **Fonts on shop signs:** SIL Open Font License 1.1 (Libre Baskerville, Oswald, Inter and others; see

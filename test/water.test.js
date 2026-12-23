@@ -135,3 +135,52 @@ test('quays: isolated fragments shorter than 14 m are dropped, chains kept', asy
   assert.equal(n, 10);
   assert.equal(rec[0], 0);
 });
+
+test('ripples: tileable field, rms slope 1 per axis, travelling downwind with short crests', async () => {
+  const { buildRipples } = await import('../src/world/water/ripples.js');
+  const n = 64, S = buildRipples(n);
+  let uu = 0, vv = 0, mean = 0, inner = 0, wrap = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const o = (j * n + i) * 4;
+    uu += S[o] ** 2; vv += S[o + 1] ** 2; mean += S[o];
+    assert.ok(Math.abs(S[o + 2] - S[o] ** 2 - S[o + 1] ** 2) < 1e-3);
+    const d = Math.abs(S[(j * n + ((i + 1) % n)) * 4] - S[o]);
+    if (i === n - 1) wrap += d / n; else inner += d / (n * (n - 1));
+  }
+  uu /= n * n; vv /= n * n;
+  assert.ok(Math.abs((uu + vv) / 2 - 1) < 1e-3);
+  assert.ok(uu > vv && vv > 0.15 * uu, `along ${uu}, across ${vv}`);
+  assert.ok(Math.abs(mean / (n * n)) < 1e-3);
+  assert.ok(wrap < 2 * inner, 'no seam at the tile edge');
+});
+
+test('sea state: calm basins, open lake 1, shared by shader and boats', async () => {
+  const { seaState, SEA } = await import('../src/world/water/ripples.js');
+  assert.equal(seaState(0), SEA.calm);
+  assert.equal(seaState(5000), 1);
+  assert.ok(seaState(600) > seaState(300));
+});
+
+test('water and quay shaders: uniforms declared, one stone set that exists', async () => {
+  const fs = await import('node:fs');
+  const W = await import('../src/world/water/shader.js');
+  const all = W.WATER_PARS + W.WATER_MAIN + W.WATER_COLOR + W.WATER_ROUGHNESS + W.WATER_LIGHT;
+  for (const u of new Set(all.match(/\bu[A-Z]\w+/g))) assert.match(W.WATER_PARS, new RegExp(`uniform [^;]*\\b${u}\\b`), u);
+  assert.ok(!/NaN|undefined/.test(all));
+  const src = fs.readFileSync(new URL('../src/world/water/index.js', import.meta.url), 'utf8');
+  for (const u of new Set(all.match(/\bu[A-Z]\w+/g))) assert.match(src, new RegExp(`\\b${u}:`), `${u} has a value`);
+  const quays = fs.readFileSync(new URL('../src/world/water/quays.js', import.meta.url), 'utf8');
+  const set = /loadPbrSet\(ctx, '([^']+)'/.exec(quays)[1];
+  assert.equal(JSON.parse(fs.readFileSync(new URL(`../public/data/materials/${set}/source.json`, import.meta.url), 'utf8')).license, 'CC0-1.0');
+});
+
+test('mirror image: landmarks of Ouchy have no block in the stand-in and are drawn themselves', async () => {
+  const THREE = await import('three');
+  const { buildProxyGeometry, INCLUDE } = await import('../src/world/water/reflection.js');
+  assert.ok(INCLUDE.includes('layer:hero-ouchy') && INCLUDE.includes('layer:clouds'));
+  const g = buildProxyGeometry(THREE, await loadBinary('water/reflect.bin.gz'), CONFIG.lakeLevel);
+  const p = g.attributes.position.array, n = g.attributes.normal.array;
+  let walls = 0;
+  for (let i = 0; i < p.length; i += 3) if (n[i + 1] === 0 && Math.hypot(p[i] + 515.6, p[i + 2] - 824.6) < 10) walls++;
+  assert.equal(walls, 0, 'no wall inside the château');
+});

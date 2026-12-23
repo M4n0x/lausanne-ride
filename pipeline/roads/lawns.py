@@ -8,7 +8,7 @@ data-raw/roads-real/lawns.json ([[x, z, x, z, ...] exterior rings, local frame])
 build_roads.py subtracts them from the paved squares before triangulating (build_areas).
 The same greenness rules as pipeline/grass/build_mask.py, so the grass layer grows there afterwards.
 
-    .venv/bin/python pipeline/roads/lawns.py && .venv/bin/python pipeline/roads/build_roads.py --areas-only
+    .venv/bin/python pipeline/roads/lawns.py && .venv/bin/python pipeline/roads/build_roads.py
 """
 import gzip, json, pathlib, struct, sys
 import numpy as np, tifffile

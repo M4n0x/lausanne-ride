@@ -12,6 +12,7 @@ export const ATTRIBUTION = [
   { who: 'Federal Statistical Office (FSO)', what: 'Federal Register of Buildings and Dwellings (GWR/RegBL): construction periods for the façade styles', url: 'https://www.housing-stat.ch' },
   { who: 'Fonts on signs', what: 'Libre Baskerville, Bebas Neue, Oswald, Barlow Condensed, Josefin Sans, Playfair Display, Montserrat and others — SIL Open Font License 1.1 (see public/data/signs/source.json)', url: 'https://openfontlicense.org' },
   { who: 'Shop logos', what: 'Trademarks of their owners, shown only to depict the real shops; vector files from Wikimedia Commons and the brands\' own sites (see pipeline/signs/logos/SOURCES.md)', url: 'https://commons.wikimedia.org' },
+  { who: 'Microsoft Rocketbox', what: 'The rider and the people in the streets: Microsoft Rocketbox avatars, © Microsoft Corporation, MIT License (see LICENSE-rocketbox.txt in public/data/people and public/data/rider)', url: 'https://github.com/microsoft/Microsoft-Rocketbox' },
   { who: 'ambientCG and Poly Haven', what: 'PBR material textures, CC0 (public domain): see public/data/materials/*/source.json', url: 'https://ambientcg.com' },
   { who: 'Sentinel-2 cloudless 2016 by EOX IT Services GmbH', what: 'Distant imagery, CC BY 4.0 — contains modified Copernicus Sentinel data 2016', url: 'https://s2maps.eu' },
 ];

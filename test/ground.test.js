@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GROUND_LAYERS, groundUniforms, patchGroundMaterial } from '../src/world/terrain/ground-shader.js';
 
+const THREE = { Vector3: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } set() { return this; } },
+  Vector4: class { constructor(...a) { this.a = a; } } };
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'data', 'materials');
 
 test('ground: every layer set exists, is CC0 and within budget', () => {
@@ -28,8 +30,6 @@ test('ground: every layer set exists, is CC0 and within budget', () => {
 });
 
 test('ground: shader patch is well-formed and keyed per variant', () => {
-  const THREE = { Vector3: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } set() { return this; } },
-    Vector4: class { constructor(...a) { this.a = a; } } };
   const u = groundUniforms(THREE);
   for (const k of ['uPbr', 'uPbrAlb', 'uPbrNrm', 'uPbrOrm', 'uPbrMean', 'uPbrScale', 'uPbrHue', 'uGround']) assert.ok(k in u, k);
   assert.equal(u.uPbr.value, 0, 'procedural until the sets load');
@@ -53,4 +53,36 @@ test('ground: shader patch is well-formed and keyed per variant', () => {
     }
   }
   assert.equal(keys.size, 2);
+});
+
+// The light preset compiles the shader without TERR_NEAR: names declared only inside that block drew no ground at all (w15).
+test('ground: every shader variant declares the names it uses', () => {
+  const preprocess = (src, defines) => {
+    const out = [], on = [true];
+    for (const line of src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').split('\n')) {
+      const m = line.match(/^\s*#\s*(ifdef|ifndef|if|else|endif)\b\s*(\w*)(.*)/);
+      if (!m) { if (on.every(Boolean)) out.push(line); continue; }
+      if (m[1] === 'ifdef') on.push(m[2] in defines);
+      else if (m[1] === 'ifndef') on.push(!(m[2] in defines));
+      else if (m[1] === 'if') {
+        const e = (m[2] + m[3]).replace(/defined\s*\(?\s*(\w+)\s*\)?/g, (_, n) => String(n in defines));
+        assert.match(e, /^[\s()!&|a-z]+$/, `a condition this test cannot read: ${line}`);
+        on.push(e.split('||').some((o) => o.split('&&').every((x) => (x.includes('!') ? !x.includes('true') : x.includes('true')))));
+      }
+      else if (m[1] === 'else') on.push(!on.pop());
+      else on.pop();
+    }
+    return out.join('\n');
+  };
+  const u = groundUniforms(THREE);
+  for (const near of [true, false]) for (const holes of [true, false]) {
+    const m = patchGroundMaterial({ userData: { holes } }, u, { near });
+    const sh = { uniforms: {}, defines: {}, vertexShader: '', fragmentShader: '#include <common>\n#include <map_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>' };
+    m.onBeforeCompile(sh);
+    const code = preprocess(sh.fragmentShader, sh.defines);
+    const declared = [...code.matchAll(/^\s*uniform[^;]*;|#define\s+\w+/gm)].join('\n');
+    const word = (n) => new RegExp(`\\b${n}\\b`);
+    const missing = [...Object.keys(sh.uniforms), 'HOLE_MAX'].filter((n) => word(n).test(code) && !word(n).test(declared));
+    assert.deepEqual(missing, [], `near=${near} holes=${holes}`);
+  }
 });

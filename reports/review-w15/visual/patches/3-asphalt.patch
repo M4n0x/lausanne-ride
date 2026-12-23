@@ -1,0 +1,55 @@
+diff --git a/src/world/roads/index.js b/src/world/roads/index.js
+index f72d144..11c9458 100644
+--- a/src/world/roads/index.js
++++ b/src/world/roads/index.js
+@@ -50,7 +50,7 @@ const GROUND_ORDER = ORDER.filter((g) => !STRUCT.includes(g));
+ const SETS = ['road-asphalt', 'road-pavers', 'road-gravel', 'road-setts', 'road-granite', 'road-wood', 'road-dressed', 'road-concrete'];
+ const TILE_M = [2.08, 1.8, 2.25, 1.4, 4.6, 2.0, 3.0, 2.71];          // metres per texture repeat (setts ~10–12 cm as at Palud; granite ~0.9 m blocks)
+ // target mean albedo (linear) per layer: real-world values, natural and slightly desaturated
+-const TARGET = [[0.10, 0.104, 0.108], [0.25, 0.24, 0.225], [0.27, 0.235, 0.19], [0.20, 0.192, 0.18],
++const TARGET = [[0.118, 0.119, 0.120], [0.25, 0.24, 0.225], [0.27, 0.235, 0.19], [0.20, 0.192, 0.18],
+   [0.30, 0.295, 0.285], [0.15, 0.125, 0.10],
+   [0.25, 0.24, 0.222], [0.40, 0.40, 0.385]];  // dressed pale grey-beige ashlar (QA w11 flon-14), weathered light concrete
+ const ROUGH_DEF = [0.9, 0.85, 0.95, 0.8, 0.75, 0.8, 0.85, 0.8];
+@@ -159,6 +159,7 @@ vec4 roadA = vec4(uRoadTarget[roadLayer], uRoadRoughDef[roadLayer]), roadM = vec
+ if (uRoadPbr > 0.5) {
+   rdTex(roadUv, roadL, roadLayer == 0 || roadLayer == 2, roadDx, roadDy, roadA, roadM);
+   roadA.rgb *= uRoadGain[roadLayer];
++  if (roadLayer == 0) roadA.rgb = max(mix(uRoadTarget[0], roadA.rgb, 1.7), 0.02);   // visible aggregate
+ }
+ vec3 roadAlb = roadA.rgb;
+ float roadRough = roadA.a;
+@@ -199,6 +200,24 @@ if (roadKind == 0 || roadKind == 7) {
+   float roadPatch = smoothstep(0.7 - pw, 0.7 + pw, pn);
+   roadAlb *= 1.0 - 0.1 * roadPatch;
+   roadNt *= 1.0 - 0.4 * roadPatch;
++  // utility trenches: rectangles of newer asphalt along the street, with a bitumen seam (every Lausanne street has them)
++  {
++    vec2 gx = vec2(dFdx(vRoadW.x), dFdy(vRoadW.x)), gz = vec2(dFdx(vRoadW.z), dFdy(vRoadW.z)), gl = vec2(dFdx(roadLat), dFdy(roadLat));
++    float det = gx.x * gz.y - gx.y * gz.x;
++    vec2 across = abs(det) > 1e-12 ? vec2(gl.x * gz.y - gl.y * gz.x, gx.x * gl.y - gx.y * gl.x) / det : vec2(1.0, 0.0);
++    float hd = floor(atan(across.y, across.x) / 0.3926991 + 0.5) * 0.3926991;      // 16 street headings
++    vec2 ax = vec2(cos(hd), sin(hd));
++    vec2 q = vec2(dot(vRoadW.xz, vec2(-ax.y, ax.x)), dot(vRoadW.xz, ax));            // along, across
++    vec2 cell = floor(q / vec2(13.0, 5.0));
++    float h = rdH(cell + hd * 31.0), h2 = rdH(cell + 71.0 + hd * 17.0), h3 = rdH(cell + 137.0);
++    vec2 hsz = h2 < 0.45 ? vec2(1.5 + 4.0 * h3, 0.35 + 0.3 * h2) : vec2(0.7 + 1.6 * h3, 0.6 + 1.2 * h2);
++    vec2 dq = abs(q - (cell + 0.5) * vec2(13.0, 5.0) - (vec2(h2, h3) - 0.5) * vec2(2.0, 1.2)) - hsz;
++    float dist = max(dq.x, dq.y), on = step(h, 0.42) * step(1.5, ahw);
++    float inside = on * clamp(0.5 - dist / roadPx, 0.0, 1.0);
++    roadAlb *= 1.0 + inside * (h3 < 0.75 ? -0.26 : 0.14);
++    float seam = on * clamp((0.014 - abs(dist)) / roadPx + 0.5, 0.0, 1.0) * min(1.0, 0.028 / roadPx);
++    roadAlb *= 1.0 - 0.6 * seam;
++  }
+   // sealed cracks (bitumen-filled, ~12 mm wide, a bit glossy): along the lane joints in places, and
+   // short irregular networks in rare spots. Coverage-based width, so they fade out instead of aliasing.
+   float crack = 0.0;
+@@ -325,7 +344,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
+       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
+       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
+   };
+-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v4-iron' : 'roads-pbr-v4');
++  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v5-iron' : 'roads-pbr-v5');
+   return mat;
+ }
+ 

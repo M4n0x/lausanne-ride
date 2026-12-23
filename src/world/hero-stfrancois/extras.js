@@ -2,8 +2,8 @@
 // chimneys (Poste stone stacks, UBS brick), copper ridge cresting, the BCV dome.
 import { cyl, lathe, obox, rgb } from './geom.js';
 
-const COPPER = '#6f9e8b'; // verdigris (patina) albedo
-const COPPER_D = '#5b8676';
+const COPPER = '#688c7e'; // verdigris (patina) albedo
+const COPPER_D = '#557669';
 
 /** Octagonal pyramid (or cone) with smooth-ish facets: n sides, base radius r at y0, apex y1. */
 function pyramid(B, x, z, y0, y1, r, n, col, rot = Math.PI / 8) {

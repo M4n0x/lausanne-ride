@@ -40,6 +40,7 @@ varying vec4 vSfDim;    // length, glazing height at this point, kind, style
 varying vec3 vSfT;      // tangent (along)
 varying vec3 vSfN;      // outward normal
 varying vec3 vSfW;      // world position
+varying float vSfS;     // fall of the street along the front (m per m)
 `;
 const VERT_BEGIN = /* glsl */`
 vec2 sfA = sfSeg.xy, sfB = sfSeg.zw;
@@ -57,6 +58,7 @@ vSfDim = vec4(sfL, sfY.z - sfYb, sfY.w, sfStyle);
 vSfT = vec3(sfD.x, 0.0, sfD.y);
 vSfN = vec3(sfNo.x, 0.0, sfNo.y);
 vSfW = transformed;
+vSfS = (sfY.y - sfY.x) / sfL;
 `;
 
 const FRAG_HEAD = /* glsl */`
@@ -65,6 +67,7 @@ varying vec4 vSfDim;
 varying vec3 vSfT;
 varying vec3 vSfN;
 varying vec3 vSfW;
+varying float vSfS;
 float sfHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float sfBox(float x, float hw, float fw) { return 1.0 - smoothstep(hw - fw, hw + fw, abs(x)); }
 vec3 sfLin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -267,6 +270,13 @@ float bx = u - (bi + 0.5) * bw;                               // from the bay ce
 float doorBay = nb < 2.5 ? (sfHash(vec2(sfSeed, 1.0)) < 0.5 ? 0.0 : nb - 1.0) : floor(nb * 0.5 - 0.01 + (sfHash(vec2(sfSeed, 1.0)) - 0.5));
 bool isDoor = abs(bi - doorBay) < 0.5;
 float pier = sfArch > 0.5 ? 0.32 : 0.10;                    // masonry piers (arched) / slim frame posts
+float doorW = min(1.1, bw - 2.0 * pier - 0.3);
+// a sloping street: the front steps with it bay by bay (level sills and transoms, the wall below in the riser's
+// colour), the door on the street at its own threshold; sheared along the grade the frames looked warped (QA w13
+// stfrancois-25). v and sfH become metres above the highest street point of the bay / the door
+float sfLev = vSfS * (u - (bi + 0.5) * bw) - abs(vSfS) * 0.5 * (isDoor ? doorW : bw);
+v += sfLev;
+sfH += sfLev;
 float riserH = isDoor ? 0.0 : (sfKind > 0.5 && sfKind < 3.5 ? 0.35 : 0.45);
 float topY = sfH - 0.06;
 // arched bays: segmental / round arch head in stone
@@ -281,7 +291,6 @@ float inX = sfBox(bx, 0.5 * bw - pier, sfFw.x);
 float inY = step(riserH, v) * (1.0 - smoothstep(archTop - sfFw.y, archTop + sfFw.y, v));
 float open = inX * inY;
 // door: 1.0-1.2 m glazed leaf, 2.25 m high, centred in its bay; the rest of the bay is a side light
-float doorW = min(1.1, bw - 2.0 * pier - 0.3);
 float inDoor = isDoor ? sfBox(bx, 0.5 * doorW, sfFw.x) * step(v, 2.25) : 0.0;
 // frame members: transom (above 2.35 m on tall fronts), central mullion on wide bays, door frame
 float transomY = 2.35;
@@ -400,7 +409,7 @@ export async function createShopfronts(ctx, assetsLoad, shadows) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = sfRough;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sfEmit;');
   };
-  mat.customProgramCacheKey = () => 'buildings-shopfronts-v2';
+  mat.customProgramCacheKey = () => 'buildings-shopfronts-v3';
   const mesh = new THREE.Mesh(geom, mat);
   mesh.name = 'buildings-shopfronts';
   mesh.receiveShadow = shadows;

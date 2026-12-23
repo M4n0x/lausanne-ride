@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { loadPbrSet } from '../../core/pbr.js';
 import { parseTrees, SPECIES_COUNT, TREES_FILE } from './format.js';
-import { createModels, VARIANTS } from './geometry.js';
+import { createModels, leafBottom, VARIANTS } from './geometry.js';
 import { createGrates, GRATE_DIST } from './grates.js';
+import { loadBark } from './bark.js';
 import { bakeImpostors, makeImpostorMaterial, makeLeafMaterial } from './materials.js';
 
 const CHUNK = 125;
@@ -31,7 +32,7 @@ function prepare(trees) {
     // tint toward the colour this crown has in the photo, so the city matches from above
     const jitter = 0.95 + ((t.seed * 73) % 97) / 97 * 0.3;
     for (let k = 0; k < 3; k++) color[i * 3 + k] = jitter * Math.min(1.45, Math.max(0.65, 1 + (t.rgb[k] / MEAN_RGB[k] - 1) * 0.6));
-    data.set([w, t.height, t.type, t.seed & 1], i * 4);
+    data.set([w, t.height, t.type + 16 * t.lift, t.seed & 1], i * 4);
     const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
     let ch = chunks.get(key);
     if (!ch) chunks.set(key, (ch = { ids: [], box: new THREE.Box3(), dist: 0 }));
@@ -74,6 +75,8 @@ export default {
     const shadows = !!ctx.quality?.shadows;
     const leafMaterial = makeLeafMaterial(uniforms);
     const models = [createModels(0), createModels(1)];
+    // where the crown starts on the baked pictures (poplar boughs reach the ground: keep some trunk, as raise() does)
+    uniforms.uLowest = { value: Array.from({ length: SPECIES_COUNT }, (_, k) => Math.max(0.08, leafBottom(models[0][k * VARIANTS]))) };
     const lods = [
       batched(models[0], NEAR_CAP, leafMaterial, 'trees:near', shadows),
       batched(models[1], MID_CAP, leafMaterial, 'trees:mid', shadows),
@@ -100,7 +103,7 @@ export default {
 
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), tmp = new THREE.Matrix4(), tint = new THREE.Color();
     const lastPos = new THREE.Vector3(Infinity, 0, 0), lastQuat = new THREE.Quaternion();
-    let lastFov = 0, lastAspect = 0, textured = false, requested = false, disposed = false, bake = null, pending = null;
+    let lastFov = 0, lastAspect = 0, textured = false, requested = false, disposed = false, bake = null, baking = null, pending = null;
 
     function rebucket(camera) {
       camera.updateMatrixWorld();
@@ -157,7 +160,7 @@ export default {
 
     function refresh(camera, force) {
       if (!force && camera.position.distanceToSquared(lastPos) < 25 && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995
-        && camera.fov === lastFov && camera.aspect === lastAspect) return;
+        && Math.abs(camera.fov - lastFov) < 1.5 && camera.aspect === lastAspect) return; // fov eases with the speed
       lastPos.copy(camera.position);
       lastQuat.copy(camera.quaternion);
       lastFov = camera.fov;
@@ -168,24 +171,33 @@ export default {
 
     return {
       count: trees.length,
+      list: trees, // sky/visibility.js: crowns shade the ground
       get textured() { return textured; },
       update(dt, c) {
         uniforms.uTime.value = c.time;
         if (!requested) { // textures only after `ready`
           requested = true;
           loadPbrSet(c, 'trees-foliage').then((set) => { pending = set; });
+          loadBark(c.renderer).then((bark) => {
+            if (!bark || disposed) { bark?.dispose(); return; }
+            uniforms.uBark.value.dispose();
+            uniforms.uBark.value = bark;
+          });
         }
         let force = false;
         if (pending && !disposed) {
           const map = pending.maps.map;
           map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
-          leafMaterial.map = map;
-          leafMaterial.needsUpdate = true;
-          bake = bakeImpostors(c.renderer, models[0], map);
+          leafMaterial.map.dispose();
+          leafMaterial.map = map; // same program: it was compiled with a 1 px stand-in
+          baking = bakeImpostors(c.renderer, models[0], map, { warm: c.warm });
+          pending = null;
+        }
+        if (baking && !disposed && (bake = baking())) {
+          baking = null;
           uniforms.uAlbedo.value = bake.albedo.texture;
           uniforms.uNormals.value = bake.normals.texture;
           uniforms.uBaked.value = 1;
-          pending = null;
           textured = force = true;
           far.visible = true;
         }
@@ -201,6 +213,7 @@ export default {
         pits.dispose();
         far.dispose();
         leafMaterial.dispose();
+        uniforms.uBark.value.dispose();
         impostorMaterial.dispose();
         bake?.albedo.dispose();
         bake?.normals.dispose();

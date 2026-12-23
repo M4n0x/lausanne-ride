@@ -2,6 +2,7 @@
 // Moving trains follow the timetable (schedule.js) along the pipeline routes; a few sets stand stabled in
 // the sidings. Car poses come from the two bogie points on the path (so cars follow curves and grades).
 // Owner: rail agent.
+import { drain } from '../../core/slice.js';
 import { buildCar, TYPES, TYPE_KEYS } from './cars.js';
 import { paintAtlas, TYPE_DECALS } from './livery.js';
 import { makePath } from './format.js';
@@ -29,7 +30,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.55, gGlass);`)
  * data: decodeRail(); opts: { maxAniso, shadowLayer, shadows }.
  * → { mesh, update(t), near(x, z, r), stats }
  */
-export function createTrains(THREE, data, opts = {}) {
+export const createTrains = (THREE, data, opts) => drain(trainSteps(THREE, data, opts));
+
+/** The same in pieces (core/slice.js). */
+export function* trainSteps(THREE, data, opts = {}) {
   // ---- atlas
   const make = (w, h) => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }));
   const canvas = paintAtlas(make);
@@ -40,6 +44,7 @@ export function createTrains(THREE, data, opts = {}) {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   const material = createTrainMaterial(THREE, tex);
+  yield;
 
   // ---- geometries
   const geos = {};
@@ -53,6 +58,7 @@ export function createTrains(THREE, data, opts = {}) {
     g.setIndex(new THREE.BufferAttribute(a.index, 1));
     geos[key] = g;
     verts += a.position.length / 3; index += a.index.length; tris[key] = a.tris;
+    yield;
   }
 
   // ---- routes, timetable, stabled sets

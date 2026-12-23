@@ -1,0 +1,122 @@
+[
+  {
+    "rank": 1,
+    "title": "Draw the ground again in the light preset (?q=low)",
+    "measured_gain": "Ground shader compiles again; before, no ground was drawn. Preset then takes 3.5-5.5 ms per frame at 1080p",
+    "files": [
+      "src/world/terrain/ground-shader.js"
+    ],
+    "how": "Move HOLE_MAX and the uHole* uniforms out of #ifdef TERR_NEAR and bump the cache key. Add a test that the variant without near detail has no undeclared identifiers.",
+    "effort_hours": 0.1,
+    "risk": "very low",
+    "prototype_diff": "p0-low-ground.patch"
+  },
+  {
+    "rank": 2,
+    "title": "Governor: right resolution from the start, lighter effects on weak GPUs",
+    "measured_gain": "8x slower stand-in at Flon: 19 to 24 fps alone, 33 fps with all patches. 4x slower: no clear gain alone",
+    "files": [
+      "src/main.js",
+      "src/world/sky/shadows.js",
+      "src/world/water/reflection.js"
+    ],
+    "how": "Judge by frame interval instead of the over-counting GPU timer. Start at 4.4 Mpx, drop in proportion, then two tiers (post effects, mirror, shadow maps), floor 0.55 Mpx, climb back with back-off.",
+    "effort_hours": 0.5,
+    "risk": "medium: lowest step is visibly softer; not tested with menu quality changes or on a real integrated GPU",
+    "prototype_diff": "p4-governor.patch"
+  },
+  {
+    "rank": 3,
+    "title": "Test for tunnel holes only in ground chunks that have one",
+    "measured_gain": "Ratio 2: Flon 3.8, Ouchy 3.9, old town 1.5, Gare 0.2 ms per frame",
+    "files": [
+      "src/world/terrain/ground-shader.js",
+      "src/world/terrain/index.js"
+    ],
+    "how": "Compile the hole loop and discard only for chunks touching a tunnel or stair hole (define TERR_HOLES). Apply p0 first.",
+    "effort_hours": 0.2,
+    "risk": "low: a chunk wrongly marked as hole-free would close a tunnel mouth",
+    "prototype_diff": "p8-holes.patch"
+  },
+  {
+    "rank": 4,
+    "title": "Skip the lake mirror when no water is visible",
+    "measured_gain": "Ratio 2: Flon 4.0, old town 3.5, Gare 0.7, Ouchy 0.2 ms per frame",
+    "files": [
+      "src/world/water/index.js"
+    ],
+    "how": "Occlusion query around the water draw; pause the mirror pass after 10 answers without water.",
+    "effort_hours": 0.2,
+    "risk": "low: mirror can lag one or two frames when water reappears; flyover not checked",
+    "prototype_diff": "p2-reflection.patch"
+  },
+  {
+    "rank": 5,
+    "title": "Stop re-uploading walls, fences and far trees every frame",
+    "measured_gain": "About 8.6 MB of uploads per riding frame gone; JS per frame 4.7 to 3.6 ms median, p99 about halved",
+    "files": [
+      "src/world/props/index.js",
+      "src/world/trees/index.js"
+    ],
+    "how": "Refresh only when the field of view changed by more than 1.5 degrees, and upload only the drawn range.",
+    "effort_hours": 0.1,
+    "risk": "low",
+    "prototype_diff": "p1-uploads.patch"
+  },
+  {
+    "rank": 6,
+    "title": "Load landmark materials after the start",
+    "measured_gain": "Ready 5.00 to 4.22 s at 25 Mbit/s, 11.54 to 8.63 s at 10 Mbit/s; 14.0 to 10.6 MB before ready",
+    "files": [
+      "src/core/pbr.js",
+      "src/main.js"
+    ],
+    "how": "Hold back the PBR sets until ready, then hand out one set every two frames.",
+    "effort_hours": 0.2,
+    "risk": "low: landmarks show flat colours a moment longer; flyover not checked",
+    "prototype_diff": "p7-late-materials.patch"
+  },
+  {
+    "rank": 7,
+    "title": "Lighter effects on dense screens",
+    "measured_gain": "Ratio 2: old town 2.4, Gare 1.7, Ouchy 1.2, Flon 0.5 ms per frame (noisy)",
+    "files": [
+      "src/render/settings.js",
+      "src/render/post.js"
+    ],
+    "how": "From 1.4 device pixels per CSS pixel use MSAA 2 instead of 4 and ambient occlusion 2x4 instead of 3x6.",
+    "effort_hours": 0.1,
+    "risk": "low",
+    "prototype_diff": "p3-post.patch"
+  },
+  {
+    "rank": 8,
+    "title": "Free geometry and texture copies after upload",
+    "measured_gain": "JS memory after a ride 851 to 575 MB",
+    "files": [
+      "src/core/release.js",
+      "src/main.js",
+      "src/world/buildings/facade.js",
+      "src/world/roads/index.js",
+      "src/world/terrain/ground-shader.js"
+    ],
+    "how": "Drop static arrays once they are on the GPU, upload texture arrays one layer per frame, reload the page if the WebGL context is lost.",
+    "effort_hours": 0.5,
+    "risk": "medium: context loss path is untested; code that reads a released array later would fail",
+    "prototype_diff": "p5-memory.patch"
+  },
+  {
+    "rank": 9,
+    "title": "Split rail and metro into 250 m tiles",
+    "measured_gain": "1.1-1.8 M fewer triangles per frame; 0.6-0.8 ms at 1080p; 40-65 more draw calls at Gare and Flon",
+    "files": [
+      "src/core/tiles.js",
+      "src/world/rail/index.js",
+      "src/world/metro/index.js"
+    ],
+    "how": "Group the merged meshes by tile so views and shadow cascades can cull them.",
+    "effort_hours": 0.2,
+    "risk": "low",
+    "prototype_diff": "p6-tiles.patch"
+  }
+]

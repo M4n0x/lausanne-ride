@@ -10,7 +10,7 @@ import { buildFlonSteps } from './models.js';
 import { FLON_FILE, ROOFS_FILE, NEAR_DIST, MATS } from './layout.js';
 import { paintAtlas, laceTile, drawRoofs, ashlarTile } from './paint.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
-import { loadPbrSet } from '../../core/pbr.js';
+import { pbrMaps } from '../../core/pbr.js';
 
 /** Material settings. set: CC0 PBR set; size: metres per tile; mean: the set's mean linear albedo. */
 const DEF = {
@@ -199,27 +199,18 @@ function createMaterials(ctx, atlasCanvas, laceCanvas, ashlarCanvas) {
     const m = mats[name];
     const spec = d.detail || (d.set ? d : null);
     if (!spec) continue;
-    loadPbrSet(ctx, spec.set, { repeat: [1 / spec.size, 1 / spec.size] }).then((r) => {
-      if (!r || m.userData.disposed) return;
-      if (d.detail) {
-        // detail maps only, on uv1 (world metres); the colour stays the atlas
-        for (const k of ['normalMap', 'roughnessMap', 'aoMap']) {
-          if (!r.maps[k]) continue;
-          const t = r.maps[k].clone();
-          t.channel = 1; t.needsUpdate = true; own.push(t);
-          m[k] = t;
-        }
-        if (m.normalMap) m.normalScale.set(0.6, 0.6);
-        if (m.roughnessMap) m.roughness = 1;
-      } else {
-        Object.assign(m, r.maps);
-        for (const k of ['aoMap']) if (m[k]) { const t = m[k].clone(); t.channel = 1; t.needsUpdate = true; own.push(t); m[k] = t; }
+    pbrMaps(ctx, m, spec.set, {
+      repeat: [1 / spec.size, 1 / spec.size],
+      // detail: relief, roughness and AO only, on uv1 (world metres); the colour stays the atlas.
+      // Otherwise no metalness: stone, tiles and gravel are dielectric.
+      slots: d.detail ? ['normalMap', 'roughnessMap', 'aoMap'] : ['map', 'normalMap', 'roughnessMap', 'aoMap'],
+      channel: d.detail ? { normalMap: 1, roughnessMap: 1, aoMap: 1 } : { aoMap: 1 },
+      apply: (r) => {
+        own.push(...r.own);
         if (r.maps.roughnessMap) m.roughness = 1;
-        if (r.maps.metalnessMap) m.metalnessMap = null; // stone, tiles and gravel are dielectric
-        m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]); // vertex colour = real albedo
-      }
-      m.needsUpdate = true;
-    }).catch((e) => console.warn(`[hero-flon] PBR set ${spec.set} unavailable`, e?.message || e));
+        if (d.detail) { if (r.maps.normalMap) m.normalScale.set(0.6, 0.6); } else m.color.setRGB(1 / d.mean[0], 1 / d.mean[1], 1 / d.mean[2]); // vertex colour = real albedo
+      },
+    });
   }
   return { mats, own };
 }

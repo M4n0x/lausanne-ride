@@ -7,7 +7,10 @@ for n in 001 004 010 014 019; do
   [ -s "$d/set.zip" ] || curl -sfL -A ca-monte-build/0.1 -o "$d/set.zip" "https://ambientcg.com/get?file=LeafSet${n}_1K-PNG.zip"
   unzip -oq "$d/set.zip" '*_Color.png' '*_Opacity.png' -d "$d"
 done
-for n in bark_platanus bark_brown_02 pine_bark; do
+for n in japanese_sycamore bark_brown_02 bark_willow_02 pine_bark tree_bark_03; do
   mkdir -p "$root/$n"
-  [ -s "$root/$n/diff.jpg" ] || curl -sfL -A ca-monte-build/0.1 -o "$root/$n/diff.jpg" "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$n/${n}_diff_1k.jpg"
+  for m in diff:diff nor_gl:nor; do
+    f="$root/$n/${m#*:}.jpg"
+    [ -s "$f" ] || curl -sfL -A ca-monte-build/0.1 -o "$f" "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$n/${n}_${m%:*}_1k.jpg"
+  done
 done

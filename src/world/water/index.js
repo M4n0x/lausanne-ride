@@ -4,15 +4,13 @@
 // of the real shoreline (public/data/water/, see mask.js + pipeline/water/build_mask.py): 2 m on
 // the core, 10 m on the horizon ring (±5.12 km), open water beyond (the far land covers it). Only
 // the open lake and the harbour basins connected to it; inland hollows stay dry.
-// Look (Wave 6, compared with photos of the lake): MeshStandardMaterial + onBeforeCompile (shader.js) —
-// six octaves of short-crested wind ripples (9 m … 0.16 m) travelling at their phase speed, calmed in the
-// sheltered harbour basins (wind fetch map, pipeline/water/build_fetch.py) and patched by gusts; sub-pixel
-// slopes kept as roughness (vertical smear of the reflection, Fresnel of the visible facets, sun path).
-// Half-resolution planar reflection of sky / Alps / clouds / trees / boats / quay walls / a darkened city
-// stand-in (reflection.js, ≤ 8 draw calls, every second frame in the flyover; its haze is integrated from
-// the water, not from the mirrored eye under the lake). Reflected rays leaving the mirror image use the
-// sky-view LUT of ctx.atmosphere. Dark blue body, turquoise only on the beach shelf; foam lines on beaches,
-// lapping at the quay walls; camera → water haze via the fog chunks. Debug: ?norefl, ?waterdebug=1|2.
+// Look (compared with photos of the lake): MeshStandardMaterial + onBeforeCompile (shader.js): wind ripples from one
+// tileable texture (ripples.js), calmed in the sheltered harbour basins (wind fetch map, pipeline/water/build_fetch.py)
+// and patched by gusts; what is too fine for a pixel stays as roughness. Half-resolution planar reflection of sky, Alps,
+// clouds, trees, boats, quay walls, the Ouchy landmarks and a stand-in for the rest of the city (reflection.js, every
+// second frame in the flyover; its haze is integrated from the water, not from the mirrored eye under the lake).
+// Reflected rays leaving the mirror image use the sky-view LUT of ctx.atmosphere. Blue body, greener near the shore,
+// turquoise on the beach shelf; camera → water haze via the fog chunks. Debug: ?norefl, ?waterdebug=1|2.
 // API for other layers: ctx.layers.water.heightAt(x, z) / normalAt(x, z) / level / time (the longer wind
 // waves, calm in the harbours — boats bob with them).
 // Splash: 'player:splash' {x, z} → GPU particle burst (1 draw call while alive) + expanding ripple
@@ -21,6 +19,7 @@
 import { loadWaterMask, WATER_EDGE, RING_EDGE, OPEN_SD } from './mask.js';
 import { createQuayWalls } from './quays.js';
 import { createReflection } from './reflection.js';
+import { RIPPLE_SIZE, buildRipples, seaState } from './ripples.js';
 import { WATER_PARS, WATER_MAIN, WATER_COLOR, WATER_ROUGHNESS, WATER_LIGHT } from './shader.js';
 
 const SIZE = 60000;          // plane size (m), fades into the fog
@@ -74,6 +73,15 @@ export default {
     }
     const FETCH_UNIT = fetchMeta?.unit ?? 6;
     const enc = mask.meta.encoding;
+    // wind ripples: slopes and their variance in half floats, averaged by the GPU (see ripples.js)
+    const rippleData = Uint16Array.from(buildRipples(), THREE.DataUtils.toHalfFloat);
+    const rippleTex = new THREE.DataTexture(rippleData, RIPPLE_SIZE, RIPPLE_SIZE, THREE.RGBAFormat, THREE.HalfFloatType);
+    rippleTex.wrapS = rippleTex.wrapT = THREE.RepeatWrapping;
+    rippleTex.magFilter = THREE.LinearFilter;
+    rippleTex.minFilter = THREE.LinearMipmapLinearFilter;
+    rippleTex.generateMipmaps = true;
+    rippleTex.anisotropy = Math.min(ctx.quality?.preset === 'low' ? 4 : 16, ctx.renderer.capabilities.getMaxAnisotropy());
+    rippleTex.needsUpdate = true;
     // ------------------------------------------------------------------ material
     const uniforms = {
       uTime: { value: 0 },
@@ -88,13 +96,15 @@ export default {
       uUrban: { value: urbanTex },
       uUrbanXf: { value: urban ? new THREE.Vector4(urban.x0 - urban.res / 2, urban.z0 - urban.res / 2, 1 / (urban.res * urban.cols), 1 / (urban.res * urban.rows)) : new THREE.Vector4(0, 0, 0, 0) },
       uFetch: { value: fetchTex },
+      uRippleTex: { value: rippleTex },
       uFetchXf: { value: fetchData ? new THREE.Vector4(fetchMeta.x0 - fetchMeta.res / 2, fetchMeta.z0 - fetchMeta.res / 2, 1 / (fetchMeta.res * fetchMeta.cols), 1 / (fetchMeta.res * fetchMeta.rows)) : new THREE.Vector4(0, 0, 0, 0) },
       // wind towards the north-east (a light "vent" from the south-west), unit vector in (x, z)
       uWind: { value: new THREE.Vector2(0.78, -0.62).normalize() },
       // core grid extent (vertex positions), where the 2 m mask applies
       uCoreBox: { value: new THREE.Vector4(mask.x0, mask.z0, mask.x0 + (mask.cols - 1) * mask.res, mask.z0 + (mask.rows - 1) * mask.res) },
-      // irradiance reflectance of the water column (linear): dark blue-green lake, turquoise pebble shelf
-      uDeep: { value: new THREE.Color().setRGB(0.005, 0.019, 0.055, THREE.LinearSRGBColorSpace) },
+      // light coming back out of the water (linear reflectance): blue lake, greener near the shore, turquoise pebble shelf
+      uDeep: { value: new THREE.Color().setRGB(0.0105, 0.054, 0.133, THREE.LinearSRGBColorSpace) },
+      uGreen: { value: new THREE.Color().setRGB(0.016, 0.060, 0.080, THREE.LinearSRGBColorSpace) },
       uShallow: { value: new THREE.Color().setRGB(0.05, 0.15, 0.14, THREE.LinearSRGBColorSpace) },
       uFoam: { value: new THREE.Color().setRGB(0.75, 0.78, 0.78, THREE.LinearSRGBColorSpace) },
       uSkyZenith: { value: new THREE.Color(0x6f9fd4) },
@@ -139,7 +149,7 @@ export default {
   normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
         .replace('#include <opaque_fragment>', `${WATER_LIGHT}\n#include <opaque_fragment>`);
     };
-    material.customProgramCacheKey = () => `water-v6${skyGlsl ? '-lut' : ''}${qs.get('waterdebug') ?? ''}`;
+    material.customProgramCacheKey = () => `water-v7${skyGlsl ? '-lut' : ''}${qs.get('waterdebug') ?? ''}`;
 
     const geom = new THREE.PlaneGeometry(SIZE, SIZE, 48, 48).rotateX(-Math.PI / 2);
     const water = new THREE.Mesh(geom, material);
@@ -156,6 +166,7 @@ export default {
     if (mask.meta.quays) {
       try {
         quays = createQuayWalls(THREE, await ctx.assets.loadBinary(`water/${mask.meta.quays.file}`), { lake, heightfield: ctx.heightfield });
+        quays.loadStone(ctx);
         quays.mesh.receiveShadow = !!ctx.quality?.shadows;
         quays.mesh.name = 'water:quays';
         scene.add(quays.mesh); // own scene child: the reflection pass keeps it
@@ -294,11 +305,31 @@ void main() {
         });
       }
     }
+    // The mirror pass is worth its 2-3 ms only where water shows: an occlusion query around the water draw (depth
+    // test and shoreline discard included) says whether any pixel of the lake is on screen.
+    const gl = ctx.renderer.getContext();
+    const HIDDEN_FRAMES = 10; // this many answers without water before the pass stops
+    let hiddenFor = 0, occl = null, occlActive = false;
+    water.onBeforeRender = () => {
+      if (!reflection || occl) return;
+      occl = gl.createQuery(); occlActive = true;
+      gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, occl);
+    };
+    water.onAfterRender = () => {
+      if (occlActive) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); occlActive = false; }
+    };
+    const pollWater = () => {
+      if (!occl || !gl.getQueryParameter(occl, gl.QUERY_RESULT_AVAILABLE)) return;
+      hiddenFor = gl.getQueryParameter(occl, gl.QUERY_RESULT) ? 0 : hiddenFor + 1;
+      gl.deleteQuery(occl); occl = null;
+    };
     let frameNo = 0;
     // after every layer's update (boats bob, flyover camera moved), before the main render
     const offUpdate = ctx.addUpdate?.(() => {
       if (!reflection) return;
       frameNo++;
+      pollWater();
+      if (hiddenFor > HIDDEN_FRAMES) { uniforms.uHasRefl.value = 0; return; } // sky fallback for the 1-2 frames it takes to come back
       // the flyover may refresh every second frame (budget)
       if (ctx.state === 'flyover' && (frameNo & 1) && uniforms.uHasRefl.value) return;
       const ok = reflection.render(ctx.camera);
@@ -310,14 +341,12 @@ void main() {
       }
     });
 
-    /** Sea-state factor 0.1 (sheltered harbour basin) … 1 (open lake), as in the shader. */
+    /** Sea-state factor (ripples.js seaState): 0.16 in a sheltered basin … 1 on the open lake, as in the shader. */
     function roughAt(x, z) {
       if (!fetchData) return 1;
       const i = Math.round((x - fetchMeta.x0) / fetchMeta.res), j = Math.round((z - fetchMeta.z0) / fetchMeta.res);
       if (i < 0 || j < 0 || i >= fetchMeta.cols || j >= fetchMeta.rows) return 1;
-      const f = fetchData[j * fetchMeta.cols + i] * FETCH_UNIT;
-      const u = Math.min(1, Math.max(0, (f - 140) / 480));
-      return 0.1 + 0.9 * u * u * (3 - 2 * u);
+      return seaState(fetchData[j * fetchMeta.cols + i] * FETCH_UNIT);
     }
     /**
      * Wave elevation (m, absolute) at (x, z): the longer wind waves of the shader (9 m, 3.2 m, 1.5 m trains
@@ -346,6 +375,8 @@ void main() {
       normalAt,
       get time() { return time; },
       get reflection() { return reflection; },
+      /** False while no pixel of the lake is on screen (the mirror pass rests). */
+      get inView() { return hiddenFor <= HIDDEN_FRAMES; },
       mask,
       object3D: root,
       isWater: mask.isWater,
@@ -369,7 +400,7 @@ void main() {
         else events?.off?.('player:splash', onSplash);
         scene.remove(root);
         if (quays) scene.remove(quays.mesh);
-        geom.dispose(); material.dispose(); maskTex.dispose(); fetchTex.dispose(); ringTex.dispose(); urbanTex.dispose(); quays?.dispose(); pg.dispose(); splashMat.dispose();
+        geom.dispose(); material.dispose(); maskTex.dispose(); fetchTex.dispose(); rippleTex.dispose(); ringTex.dispose(); urbanTex.dispose(); quays?.dispose(); pg.dispose(); splashMat.dispose();
       },
     };
   },

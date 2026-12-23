@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Vector4, WebGLCoordinateSystem } from 'three';
 import {
-  POST_PRESETS, POST_LOOK, presetFor, halfSize, bloomChain, aoRadiusAt, viewDepth, depthOf, integrateArc,
+  POST_PRESETS, POST_LOOK, presetFor, halfSize, bloomChain, aoRadiusAt, viewDepth, depthOf, integrateArc, gradeLuma, meterGain,
 } from '../src/render/settings.js';
-import { GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG, FS_VERT } from '../src/render/shaders.js';
+import { GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG, FS_VERT, METER_FRAG } from '../src/render/shaders.js';
 
 const near = (a, b, eps) => Math.abs(a - b) <= eps;
 
@@ -93,16 +93,36 @@ test('AO radius grows with distance and is capped', () => {
 });
 
 test('shaders are GLSL 3 and handle reversed depth, sky and NaN', () => {
-  for (const src of [FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG]) {
+  for (const src of [FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG, METER_FRAG]) {
     assert.ok(!/texture2D|gl_FragColor|\bvarying\b|\battribute\b/.test(src), 'GLSL 3 only');
   }
-  for (const src of [GTAO_FRAG, FINAL_FRAG]) {
+  for (const src of [GTAO_FRAG, FINAL_FRAG, METER_FRAG]) {
     assert.match(src, /uClip\.z > 0\.5 \? d <= 0\.0 : d >= 1\.0/, 'sky test for both depth conventions');
   }
   assert.match(GTAO_FRAG, /AO_SLICES/);
   assert.match(GTAO_FRAG, /AO_STEPS/);
   assert.match(BLOOM_PREFILTER_FRAG, /isnan/, 'Inf/NaN guard before the blur');
   assert.match(FINAL_FRAG, /isnan/);
+  assert.match(METER_FRAG, /isnan/, 'one NaN pixel must not stick in the exposure meter');
   // the renderer's tone mapping curve is selected by define, like OutputPass
   for (const d of ['ACES_FILMIC_TONE_MAPPING', 'AGX_TONE_MAPPING', 'NEUTRAL_TONE_MAPPING', 'SRGB_TRANSFER']) assert.match(FINAL_FRAG, new RegExp(d));
+});
+
+// w15: contrast and toe were fitted to 20 photos of Lausanne (percentiles of the non-sky pixels, display space)
+test('grade: monotone, keeps black and white, deep shade goes near black without crushing mid tones', () => {
+  let last = -1;
+  for (let y = 0; y <= 1.0001; y += 0.01) { const v = gradeLuma(Math.min(1, y)); assert.ok(v > last || y === 0, `monotone at ${y}`); last = v; }
+  assert.ok(Math.abs(gradeLuma(0)) < 1e-9 && Math.abs(gradeLuma(1) - 1) < 1e-9);
+  assert.ok(gradeLuma(0.14) < 0.07, `darkest 2 %: ${gradeLuma(0.14)}`); // photos 0.05
+  assert.ok(Math.abs(gradeLuma(0.42) - 0.38) < 0.04, `median: ${gradeLuma(0.42)}`); // photos 0.38
+  assert.ok(gradeLuma(0.77) > 0.8, `brightest 2 %: ${gradeLuma(0.77)}`); // photos 0.86
+});
+
+test('exposure meter: darker streets are lifted more than bright squares are lowered, within limits', () => {
+  assert.equal(meterGain(POST_LOOK.meterKey), 1);
+  const shade = meterGain(POST_LOOK.meterKey - 1.2), sun = meterGain(POST_LOOK.meterKey + 0.8);
+  assert.ok(shade > 1.7 && shade < 2.2, `shade ${shade}`);
+  assert.ok(sun > 0.75 && sun < 0.9, `sun ${sun}`);
+  assert.equal(meterGain(-20), POST_LOOK.meterMax);
+  assert.equal(meterGain(20), POST_LOOK.meterMin);
 });

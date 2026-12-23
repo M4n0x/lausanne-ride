@@ -14,16 +14,16 @@ import earcut from 'earcut';
 import { hex, mul, rnd, localFrame } from './kit.js';
 
 const C = {
-  brick: hex('#aeaba3'), finA: hex('#b3b0a8'), finB: hex('#a8a59d'), farN: hex('#9a978f'),
-  concrete: hex('#aaa79f'), soffit: hex('#8f8c85'), groove: hex('#7f7c75'),
-  glass: hex('#1d242a'), frame: hex('#3a3c3e'), dark: hex('#151617'),
-  roof: hex('#7d7a73'), skylight: hex('#55616b'),
+  brick: hex('#a19c90'), finA: hex('#a7a296'), finB: hex('#9b9689'), farN: hex('#8e897e'), bay: hex('#7d786d'),
+  concrete: hex('#a5a196'), soffit: hex('#8f8c85'), groove: hex('#7f7c75'),
+  glass: hex('#7a868b'), frame: hex('#3a3c3e'), dark: hex('#151617'),
+  roof: hex('#7d7a73'), skylight: hex('#7a868b'),
   hall: hex('#b4ab98'), hallTrim: hex('#a09784'), tiles: hex('#5e4c42'),
 };
 /** Measured plan (local metres) and heights (m a.s.l.). */
 export const MCBA = {
   a0: 0.3, a1: 145.9, bN: -20.4, bS: 0.2, top: 469.1, roof: 468.1,
-  fin: { pitch: 1.5, w: 0.45, d: 0.85, edge: 1.4 },
+  fin: { pitch: 1.5, w: 0.4, d: 1.0, edge: 1.4 },
   entrance: { a0: 63.6, a1: 76.4, out: 4.2, h: 8.6, side: 1.7, hole: 6.9 },
   door: { a0: 141.4, a1: 143.8, h: 7.6, d: 1.4 },
   /** glazed bays between the fins: a-range, heights above the plaza */
@@ -63,7 +63,7 @@ export function buildMcba(kit, site, lod, ground) {
     }
     holes.push({ u0: M.door.a0 - M.a0, u1: M.door.a1 - M.a0, y0: base, y1: gAt(M.door.a0, M.bN - 1) + M.door.h });
   }
-  Fn.wall('brick', 0, L, base, M.top, holes, near ? C.brick : C.farN);
+  Fn.wall('brick', 0, L, base, M.top, holes, near ? C.bay : C.farN); // the bays lie in the fins' shade
   if (near) {
     for (const h of holes) {
       const door = h.u1 - h.u0 > 2;
@@ -83,6 +83,8 @@ export function buildMcba(kit, site, lod, ground) {
       const overBox = a > E.a0 - 0.3 && a < E.a1 + 0.3;
       const y0 = overBox ? gE + E.h : gAt(a, M.bN - 1) - 0.4;
       Fn.box('brick', u - M.fin.w / 2, u + M.fin.w / 2, y0, M.top, 0, M.fin.d, rnd(i, 3) < 0.5 ? C.finA : C.finB, false, false);
+      // cast-concrete foot of the fin (photos: about 1.1 m)
+      if (!overBox) smooth(() => Fn.box('marble', u - M.fin.w / 2 - 0.01, u + M.fin.w / 2 + 0.01, y0, y0 + 1.5, 0, M.fin.d + 0.01, C.concrete, false, false));
     }
   } else {
     // far: the fins' front faces only (the striped plaza façade still reads from Montbenon)

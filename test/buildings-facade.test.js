@@ -29,13 +29,15 @@ async function decodeAll() {
     assert.ok(c.ext, `chunk ${c.cx},${c.cz} has an ext stream`);
     const ext = new Uint16Array(c.verts * 4);
     MeshoptDecoder.decodeVertexBuffer(new Uint8Array(ext.buffer), c.verts, 8, src(c.ext));
-    return { c, pos, col, ext };
+    const idx = new Uint32Array(c.tris * 3);
+    MeshoptDecoder.decodeIndexBuffer(new Uint8Array(idx.buffer), c.tris * 3, 4, src(c.idx));
+    return { c, pos, col, ext, idx };
   });
 }
 const chunks = await decodeAll();
 
 test('facade: windowed walls carry bay width + v, and windows snap to whole bays (no cut windows at corners)', () => {
-  let win = 0, whole = 0, badBay = 0, badV = 0;
+  let win = 0, whole = 0, badBay = 0, badV = 0, facet = 0, civic = 0;
   for (const { c, pos, col, ext } of chunks) {
     for (let i = 0; i < c.verts; i++) {
       const kind = col[4 * i + 3] >> 6;
@@ -45,7 +47,9 @@ test('facade: windowed walls carry bay width + v, and windows snap to whole bays
       const seed = col[4 * i + 3] & 63;
       const { era } = decodeFacadeExtZ(ext[4 * i + 2]);
       const { module } = facadeDims(seed, f.tall, era);
-      if (f.bay < module - 0.011 || f.bay >= 2 * module + 0.011) badBay++;
+      // facets of a rounded facade carry one bay each, from 1.9 m; old civic houses have bays 1.45 x as wide
+      if (f.bay < module - 0.011) { if (f.bay >= 1.89) facet++; else badBay++; }
+      else if (f.bay >= 2 * module + 0.011) { if (f.bay < 2 * 1.45 * module + 0.011) civic++; else badBay++; }
       const v = ext[4 * i] / 100 - 100;
       if (!(v > -80 && v < 260)) badV++;
       const u = pos[4 * i + 3] / 100; // bay units
@@ -55,6 +59,7 @@ test('facade: windowed walls carry bay width + v, and windows snap to whole bays
   }
   assert.ok(win > 50000, `windowed wall vertices: ${win}`);
   assert.equal(badBay, 0, `bay widths outside [module, 2·module): ${badBay}`);
+  assert.ok(facet / win < 0.03 && civic / win < 0.01, `narrow facets ${facet}, wide civic bays ${civic} of ${win}`);
   assert.ok(badV / win < 0.001, `implausible v: ${badV}/${win}`);
   // facade corners/ends must land on whole bays (u = 0 … N); vertices in between (roof lines, T-junctions,
   // passage cuts) need not. Unsnapped metres would put only ~2 % of the vertices within ±1 cm of a whole bay.
@@ -127,4 +132,35 @@ test('facade: per-building dimensions match the pipeline formula', () => {
     const e = facadeDims(s6, false, era);
     assert.ok(Math.abs(e.pitch - want[0]) < 1e-9 && Math.abs(e.plinth - want[1]) < 1e-9, `era ${era}: ${e.pitch} ${e.plinth}`);
   }
+});
+
+test('facade: ext.z carries era, street-door pattern and height without overlap; every pattern is used', () => {
+  assert.deepEqual(decodeFacadeExtZ((3 << 13) | (2 << 11) | 660), { era: 3, doors: 2, height: 33 });
+  const seen = [0, 0, 0, 0];
+  let tallest = 0;
+  for (const { c, col, ext } of chunks) {
+    for (let i = 0; i < c.verts; i++) {
+      if (col[4 * i + 3] >> 6 !== 1 || !decodeFacadeFlags(ext[4 * i + 1]).facade) continue;
+      const z = decodeFacadeExtZ(ext[4 * i + 2]);
+      seen[z.doors]++;
+      tallest = Math.max(tallest, z.height);
+    }
+  }
+  assert.ok(seen.every((n) => n > 100), `door patterns ${seen}`);
+  assert.ok(tallest > 60 && tallest < 102.3, `tallest facade ${tallest} m (11 bits of 5 cm)`);
+});
+
+test('facade: ashlar without windows is for churches, chapels and towers only (QA w13 oldtown-10, slopes-11, ouchy-11)', () => {
+  // m2 of windowless stone wall per building; whole blocks around a chapel used to be stone (54,000 m2 in the city)
+  let area = 0;
+  for (const { c, pos, col, idx } of chunks) {
+    for (let t = 0; t < idx.length; t += 3) {
+      const [a, b, d] = [idx[t], idx[t + 1], idx[t + 2]];
+      if (col[4 * a + 3] >> 6 !== 3) continue;
+      const v = (p, q, k) => (pos[4 * p + k] - pos[4 * q + k]) * c.scale;
+      const ux = v(b, a, 0), uy = v(b, a, 1), uz = v(b, a, 2), wx = v(d, a, 0), wy = v(d, a, 1), wz = v(d, a, 2);
+      area += Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2;
+    }
+  }
+  assert.ok(area > 20000 && area < 60000, `windowless stone ${Math.round(area)} m2 (94,000 before wave 15; the cathedral, churches and towers are 50,000)`);
 });

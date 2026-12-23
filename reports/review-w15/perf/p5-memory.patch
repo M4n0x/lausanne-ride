@@ -1,0 +1,139 @@
+diff --git a/src/core/release.js b/src/core/release.js
+new file mode 100644
+index 0000000..702f3c0
+--- /dev/null
++++ b/src/core/release.js
+@@ -0,0 +1,53 @@
++// Frees the JS copy of static vertex data once the GPU has it. Owner: perf.
++// Every static mesh keeps its Float32Arrays alive after the upload although nothing reads them again: ~430 MB.
++// sweep(scene) tags the static attributes of the listed layers: the array is dropped by three's upload callback.
++// What was uploaded before it was tagged is uploaded once more, a few MB per call. Safe because these layers never
++// touch their attributes after building them (moving things use Instanced / Batched meshes or DynamicDrawUsage, both
++// skipped here). A restored WebGL context needs the arrays, so main.js reloads the page in that case.
++export const RELEASE_LAYERS = [
++  'layer:rail', 'layer:metro', 'layer:roads', 'layer:signs', 'layer:horizon', 'layer:walls', 'layer:heroes', 'layer:landmarks',
++  'layer:hero-ouchy', 'layer:hero-gare', 'layer:hero-stfrancois', 'layer:hero-palud', 'layer:hero-flon', 'layer:hero-lakeside',
++  'water:quays', 'water:reflect-proxy',
++];
++const STATIC_DRAW = 35044;
++
++function drop() { this.array = new this.array.constructor(0); this.userDataReleased = true; }
++
++/** → bytes still waiting for their (re-)upload. `seen` = WeakSet kept between calls. */
++export function sweep(scene, seen, budget = 6e6) {
++  let left = budget, waiting = 0;
++  for (const name of RELEASE_LAYERS) {
++    const root = scene.getObjectByName(name);
++    root?.traverse((o) => {
++      if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || !o.geometry) return;
++      const g = o.geometry;
++      if (seen.has(g)) return;
++      const attrs = [...Object.values(g.attributes), g.index].filter(Boolean);
++      if (attrs.some((a) => a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || a.usage !== STATIC_DRAW)) { seen.add(g); return; }
++      const bytes = attrs.reduce((n, a) => n + a.array.byteLength, 0);
++      if (left <= 0) { waiting += bytes; return; }
++      left -= bytes;
++      seen.add(g);
++      if (!g.boundingSphere) g.computeBoundingSphere();
++      if (!g.boundingBox) g.computeBoundingBox();
++      for (const a of attrs) if (a.array.length) { a.onUpload(drop); a.needsUpdate = true; }
++    });
++  }
++  return waiting;
++}
++
++/**
++ * Upload a DataArrayTexture one layer per frame (all layers in one go: a 70-150 ms freeze), then drop its pixels:
++ * the GPU has them (~110 MB for the ground, facade and road sets).
++ */
++export async function uploadLayers(renderer, texture, frame) {
++  if (!renderer?.initTexture) return texture;
++  for (let k = 0; k < texture.image.depth; k++) {
++    texture.addLayerUpdate(k);
++    texture.needsUpdate = true;
++    await frame();
++    renderer.initTexture(texture);
++  }
++  texture.image.data = null;
++  return texture;
++}
+diff --git a/src/main.js b/src/main.js
+index 057b826..dbe8b8d 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -16,6 +16,7 @@ import * as geo from './core/geo.js';
+ import assets, { loadStats } from './core/assets.js';
+ import { Heightfield } from './core/heightfield.js';
+ import { events } from './core/events.js';
++import { sweep } from './core/release.js';
+ import { CollisionWorld } from './physics/collision.js';
+ import { LAYERS, COLLIDERS } from './world/layers.js';
+ import { startBootPreload } from './core/preload.js';
+@@ -410,6 +411,13 @@ if (flyover) {
+   ctx.setState('debug');
+ }
+ renderer.setAnimationLoop(frame);
++// Free the JS copies of static geometry once uploaded (core/release.js); late layers are picked up as they arrive.
++{
++  const seen = new WeakSet();
++  const again = setInterval(() => sweep(scene, seen), 500);
++  setTimeout(() => clearInterval(again), 60000); // every layer is there by then
++  renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
++}
+ // The request cache dedupes boot loads (layer + colliders, prefetches); free the bytes now.
+ assets.clearCache?.();
+ assets.keepRequests?.(false);
+diff --git a/src/world/buildings/facade.js b/src/world/buildings/facade.js
+index e530495..09a3451 100644
+--- a/src/world/buildings/facade.js
++++ b/src/world/buildings/facade.js
+@@ -24,6 +24,7 @@
+ //          camera), shifted by the per-group lean × roof height, with a CC0 tile normal / roughness close up.
+ //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
+ 
++import { uploadLayers } from '../../core/release.js';
+ export const FACADE_CACHE_KEY = 'buildings-facade-v14';
+ export const PBR_SETS = ['facade-plaster', 'facade-molasse', 'roof-tiles'];
+ 
+@@ -952,7 +953,7 @@ export async function loadFacadePbr(ctx, shared, loadPbrImages) {
+     t.generateMipmaps = true;
+     t.anisotropy = aniso;
+     t.needsUpdate = true;
+-    return t;
++    return uploadLayers(renderer, t, frame);
+   }
+   const alb = await toArray('albedo', true);
+   const nrm = await toArray('normal', false);
+diff --git a/src/world/roads/index.js b/src/world/roads/index.js
+index f72d144..586c0cd 100644
+--- a/src/world/roads/index.js
++++ b/src/world/roads/index.js
+@@ -408,6 +408,7 @@ async function loadArrays(THREE, ctx, yieldFn, marks = []) {
+       mark(`up${t === alb ? 'A' : 'N'}${k}:${Math.round(performance.now() - t0)}`);
+     }
+     await frame();
++    alb.image.data = null; nrm.image.data = null; // on the GPU now (32 MB)
+   }
+   return { alb, nrm, gains, sources: sets.map((s) => s.source) };
+ }
+diff --git a/src/world/terrain/ground-shader.js b/src/world/terrain/ground-shader.js
+index 738952f..c930fa6 100644
+--- a/src/world/terrain/ground-shader.js
++++ b/src/world/terrain/ground-shader.js
+@@ -23,6 +23,7 @@
+ // Cost: zero extra draw calls; 3 extra map taps + noise, ≤ ~14 array taps near the camera only.
+ // 'low' quality drops the near-field detail and bump.
+ 
++import { uploadLayers } from '../../core/release.js';
+ export const GROUND_DEFAULTS = {
+   nearStart: 70, nearEnd: 120, // m — near-field fade (detail, lift, bump)
+   lift: 0.8,                   // shadow-lift strength
+@@ -887,7 +888,7 @@ export async function loadGroundPbr(ctx, uniforms, loadPbrImages) {
+     t.generateMipmaps = true;
+     t.anisotropy = aniso;
+     t.needsUpdate = true;
+-    return t;
++    return uploadLayers(renderer, t, frame);
+   }
+   const alb = await toArray('albedo', true);
+   const nrm = await toArray('normal', false);

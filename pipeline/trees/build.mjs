@@ -14,10 +14,12 @@ import { dockLayout } from '../../src/world/docks/layout.js';
 import { loadExclusions } from './exclusions.mjs';
 import { loadOverhead } from './overhead.mjs';
 import { parseProps } from '../../src/world/props/format.js';
+import { toWorld } from '../../src/world/heroes/cath-kit.js';
 import { createModels, leafBottom, VARIANTS } from '../../src/world/trees/geometry.js';
 import { encodeTrees, LIFT, SPECIES_COUNT, TYPE } from '../../src/world/trees/format.js';
 
 const root = new URL('../../', import.meta.url);
+const T0 = performance.now(), lap = (what) => console.log(`${((performance.now() - T0) / 1000).toFixed(1)} s ${what}`);
 const input = JSON.parse(fs.readFileSync(new URL('data-raw/trees/local.json', root)));
 const lidar = JSON.parse(fs.readFileSync(new URL('data-raw/trees/lidar.json', root)));
 const roads = JSON.parse(fs.readFileSync(new URL('public/data/roads/roads.json', root)));
@@ -28,6 +30,18 @@ await buildings(world, { assets, heightfield: hf });
 let s = 1234567;
 const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
 const range = (a, b) => a + (b - a) * rnd();
+
+const boxes = new WeakMap(); // way -> its extent: a cheap first test
+const inBox = (w, x, z, m) => {
+  m += 0.001; // rounding must not decide
+  let b = boxes.get(w);
+  if (!b) {
+    b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < w.pts.length; i += 2) b = [Math.min(b[0], w.pts[i]), Math.min(b[1], w.pts[i + 1]), Math.max(b[2], w.pts[i]), Math.max(b[3], w.pts[i + 1])];
+    boxes.set(w, b);
+  }
+  return x > b[0] - m && z > b[1] - m && x < b[2] + m && z < b[3] + m;
+};
 
 // ---------------------------------------------------------------- road / rail clearance
 const CELL = 24, segs = new Map();
@@ -200,7 +214,7 @@ for (let i = trees.length - 1; i >= 0; i--) {
 const onBank = (t) => Array.from({ length: 16 }, (_, a) => [Math.cos(a * Math.PI / 8), Math.sin(a * Math.PI / 8)])
   .some(([c, n]) => [1.5, 3].some((d) => Math.abs(hf.getHeight(t.x + c * d, t.z + n * d) - hf.getHeight(t.x, t.z)) / d > STEEP));
 for (let i = trees.length - 1; i >= 0; i--) if (trees[i].type === TYPE.YOUNG && onBank(trees[i])) { trees.splice(i, 1); steep.dropped++; }
-console.log({ steep });
+console.log({ steep }); lap('steep');
 
 // Ground cover: the grass mask and the rendered paved areas.
 const gz = (p) => gunzipSync(fs.readFileSync(new URL(p, root)));
@@ -266,6 +280,7 @@ for (let i = trees.length - 1; i >= 0; i--) {
   if (lawn(t.x, t.z)) continue;
   const names = new Set();
   for (const w of carriageways) {
+    if (!inBox(w, t.x, t.z, w.width / 2 + 2.5)) continue;
     for (let k = 0; k + 3 < w.pts.length; k += 2) {
       const [x0, z0, x1, z1] = w.pts.slice(k, k + 4), dx = x1 - x0, dz = z1 - z0;
       const u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz || 1)));
@@ -275,7 +290,7 @@ for (let i = trees.length - 1; i >= 0; i--) {
   if (names.size > 1) { trees.splice(i, 1); road.dropped++; }
 }
 for (let i = trees.length - 1; i >= 0; i--) if (KEEP_CLEAR.some(([x, z]) => Math.hypot(trees[i].x - x, trees[i].z - z) < 2)) { trees.splice(i, 1); road.dropped++; }
-console.log({ road });
+console.log({ road }); lap('road');
 
 // Musée Olympique colonnade: crown and trunk stay 1.5 m clear of every column.
 const lakeside = JSON.parse(fs.readFileSync(new URL('public/data/hero-lakeside/lakeside.json', root)));
@@ -329,7 +344,7 @@ for (let i = trees.length - 1; i >= 0; i--) {
   const room = toSolid(t.x, t.z, t.radius * 1.35) + 1;
   if (room < t.radius * 1.35) { t.radius = Math.max(1, room / 1.35); solids.narrowed++; }
 }
-console.log({ solids });
+console.log({ solids }); lap('solids');
 
 // Nor on the lip of a drop or a sliver of terrain: the rendered ground there can fall away under the trunk.
 const onLip = (t) => Array.from({ length: 12 }, (_, a) => hf.getHeight(t.x + Math.cos(a * Math.PI / 6) * 4, t.z + Math.sin(a * Math.PI / 6) * 4))
@@ -338,13 +353,20 @@ const lip = trees.length;
 for (let i = trees.length - 1; i >= 0; i--) if (onLip(trees[i])) trees.splice(i, 1);
 console.log({ lip: lip - trees.length });
 
-// Trunks stay out of roofs and canopies (dropped: a crown beside a slab would still cut it), and move clear of
-// shop awnings (1.4 m deep), street lamps and, for big trees, the edges of footpaths.
+// Trunks move clear of roof edges, canopies, shop awnings (1.4 m deep), street lamps, fountain basins and, for big trees,
+// the edges of footpaths; dropped where there is no room.
 const overhead = await loadOverhead();
-const lamps = parseProps(json('public/data/props/props.json')).lamps;
-const underRoof = (t) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) =>
-  (overhead.roofs.get(`${Math.floor((t.x + dx) / overhead.CELL)},${Math.floor((t.z + dz) / overhead.CELL)}`) || [])
-    .some((r) => r.y > hf.getHeight(t.x, t.z) + 1.5 && pointInRing(t.x + dx, t.z + dz, r.ring)));
+const { lamps, fountains } = parseProps(json('public/data/props/props.json'));
+const AROUND = Array.from({ length: 12 }, (_, a) => [Math.cos(a * Math.PI / 6), Math.sin(a * Math.PI / 6)]);
+const TRUNK = 0.35, GAP = 0.6; // m: half a big trunk, and the air between it and a roof edge, awning or lamp
+const roofOver = (x, z, y) => (overhead.roofs.get(`${Math.floor(x / overhead.CELL)},${Math.floor(z / overhead.CELL)}`) || [])
+  .some((r) => r.y > y + 1.5 && pointInRing(x, z, r.ring));
+const underRoof = (t) => {
+  const cells = new Set([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => `${Math.floor((t.x + i) / overhead.CELL)},${Math.floor((t.z + j) / overhead.CELL)}`));
+  if (![...cells].some((k) => overhead.roofs.has(k))) return false;
+  const y = hf.getHeight(t.x, t.z);
+  return roofOver(t.x, t.z, y) || AROUND.some(([c, n]) => roofOver(t.x + c * (TRUNK + GAP), t.z + n * (TRUNK + GAP), y) || roofOver(t.x + c * 0.5, t.z + n * 0.5, y));
+};
 const footpaths = roads.ways.filter((w) => !w.tunnel && !w.indoor && /^(footway|path|pedestrian|cycleway|steps)$/.test(w.kind) && w.width <= 3);
 const nearLine = (p, x, z, r) => {
   for (let i = 0; i + 3 < p.length; i += 2) {
@@ -353,16 +375,20 @@ const nearLine = (p, x, z, r) => {
   }
   return false;
 };
-const onFootpath = (x, z) => footpaths.some((w) => nearLine(w.pts, x, z, w.width / 2 + 1.5));
+const onFootpath = (x, z) => footpaths.some((w) => inBox(w, x, z, w.width / 2 + 1.5) && nearLine(w.pts, x, z, w.width / 2 + 1.5));
+// the forecourt of the cathedral's belfry (cathedral axes u, v: heroes/cath-kit.js): its door stays in view
+const forecourt = [[-70, 14], [-50, 14], [-50, 38], [-70, 38]].flatMap(([u, v]) => toWorld(u, v));
+const portal = (x, z) => pointInRing(x, z, forecourt);
 const crowded = (x, z, h) => overhead.awnings.some((a) => {
+  if (Math.abs(x - a.x) > a.w + 4 || Math.abs(z - a.z) > a.w + 4) return false;
   const ox = Math.sin(a.h), oz = -Math.cos(a.h), dx = x - a.x, dz = z - a.z, out = dx * ox + dz * oz;
-  return out > -0.5 && out < 2.1 && Math.abs(dz * ox - dx * oz) < a.w / 2 + 0.6;
-}) || lamps.some((l) => Math.hypot(l.x - x, l.z - z) < 1) || (h > 15 && onFootpath(x, z));
+  return out > -0.5 && out < 1.4 + TRUNK + GAP && Math.abs(dz * ox - dx * oz) < a.w / 2 + TRUNK + GAP;
+}) || lamps.some((l) => Math.hypot(l.x - x, l.z - z) < TRUNK + GAP + 0.1) || fountains.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + TRUNK + GAP) || portal(x, z) || (h > 15 && onFootpath(x, z));
 const tight = { roof: 0, moved: 0, dropped: 0, kept: 0 };
 for (let i = trees.length - 1; i >= 0; i--) {
   const t = trees[i];
-  if (underRoof(t)) { trees.splice(i, 1); tight.roof++; continue; }
-  if (!crowded(t.x, t.z, t.height)) continue;
+  const roofed = underRoof(t);
+  if (!roofed && !crowded(t.x, t.z, t.height)) continue;
   let spot = null;
   for (let d = 0.5; d <= 4 && !spot; d += 0.5) {
     for (let a = 0; a < 16 && !spot; a++) {
@@ -372,9 +398,9 @@ for (let i = trees.length - 1; i >= 0; i--) {
   }
   if (spot) { [t.x, t.z] = spot; tight.moved++; }
   // a big park tree with nowhere else to go stays beside its path; awnings and lamps do not yield
-  else if (crowded(t.x, t.z, 0)) { trees.splice(i, 1); tight.dropped++; } else tight.kept++;
+  else if (roofed) { trees.splice(i, 1); tight.roof++; } else if (crowded(t.x, t.z, 0)) { trees.splice(i, 1); tight.dropped++; } else tight.kept++;
 }
-console.log({ tight });
+console.log({ tight }); lap('tight');
 
 // No thickets of poles: tall trunks keep 4 m apart, others 2 m (the taller tree stays).
 const kept = new Map(), before = trees.length;
@@ -406,8 +432,9 @@ for (const l of JSON.parse(fs.readFileSync(new URL('public/data/traffic/network.
 const models = [createModels(0), createModels(1)];
 const lowest = Array.from({ length: SPECIES_COUNT }, (_, type) =>
   Math.min(...models.flatMap((m) => Array.from({ length: VARIANTS }, (_, v) => leafBottom(m[type * VARIANTS + v])))));
-const clearance = { lift1: 0, lift2: 0, lift3: 0, narrowed: 0, pines: 0 };
-for (const t of trees) {
+const clearance = { lift1: 0, lift2: 0, lift3: 0, narrowed: 0, pines: 0, bushes: 0 };
+for (let i = trees.length - 1; i >= 0; i--) {
+  const t = trees[i];
   // highest road surface under this crown, and the distance to the nearest lane edge
   let gap = Infinity, floor = -Infinity; // lowest height the foliage may reach
   for (const [x0, z0, x1, z1, half, head] of over.get(`${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`) || []) {
@@ -423,11 +450,13 @@ for (const t of trees) {
   if (lowest[t.type] >= need) continue;
   const lift = LIFT.findIndex((b) => b >= need);
   if (lift > 0) { t.lift = lift; clearance[`lift${lift}`]++; continue; }
-  // too short to raise: keep the crown beside the lane
+  // too short to raise: right at the edge of the way it would be a bush in the way
+  if (gap < 1.5 && t.height < 5 && t.type !== TYPE.YOUNG) { trees.splice(i, 1); clearance.bushes++; continue; }
+  // else keep the crown beside the lane
   t.radius = Math.max(1, Math.min(t.radius, gap / 1.35));
   clearance.narrowed++;
 }
-console.log({ clearance });
+console.log({ clearance }); lap('clearance');
 
 // Street trees: a cast-iron grate, or a gravel pit where one does not fit, for every trunk on hard ground.
 // The ground is what the game draws: the roads layer's triangles first, then (on bare terrain, which shows the
@@ -464,13 +493,14 @@ for (const t of trees) {
   t.paved = t.pit = false;
   if (kind === 'lawn (grass mask)' || kind === 'green terrain' || kind === 'bank') continue;
   // Shaded park turf fails the photo's green test, so bare terrain only counts as pavement beside a carriageway.
-  if (kind === 'paved terrain' && !carriageways.some((w) => nearLine(w.pts, t.x, t.z, w.width / 2 + 4))) continue;
+  if (kind === 'paved terrain' && !carriageways.some((w) => inBox(w, t.x, t.z, w.width / 2 + 4) && nearLine(w.pts, t.x, t.z, w.width / 2 + 4))) continue;
   // a grate is flat iron: gravel paths and steep or cramped spots get a gravel pit
   if (kind === 'gravel' || slope(t.x, t.z) > 0.15 || ring.some(([dx, dz]) => inBuilding(t.x + dx, t.z + dz))) t.pit = true;
   else t.paved = true;
 }
 console.log({ ground, grates: trees.filter((t) => t.paved).length, pits: trees.filter((t) => t.pit).length });
 
+lap('ground');
 const bin = gzipSync(encodeTrees(trees), { level: 9 });
 fs.mkdirSync(new URL('public/data/trees/', root), { recursive: true });
 fs.writeFileSync(new URL('public/data/trees/trees.bin.gz', root), bin);

@@ -36,7 +36,7 @@ const node = (id) => { const e = osm.elements.find((q) => q.id === id); const p 
 
 // Musée Olympique (2540): frame origin = the hall's north-west corner, axis along the long façades
 const mus = ring(2540);
-const musAxis = axis(mus.pts);
+// (fixed at 22.18°: the footprint file has since been simplified and its longest edge is no longer a façade)
 // Tour Haldimand (2752): round, centre + mean radius, ground = lowest terrain on the ring
 const hal = ring(2752);
 const hc = [hal.pts.reduce((s, p) => s + p[0], 0) / hal.pts.length, hal.pts.reduce((s, p) => s + p[1], 0) / hal.pts.length];
@@ -55,7 +55,7 @@ const out = {
   sites: [
     {
       key: 'museum', name: 'Musée Olympique', ids: [2540], nearDist: 230,
-      frame: { ox: -11.7, oz: 578.3, deg: r2(musAxis) },
+      frame: { ox: -11.7, oz: 578.3, deg: 22.18 },
       flame: node(11990179213), stele: node(11990179237),
       ...circle(mus.pts, 14), yMax: r1(mus.yMax),
     },
@@ -72,6 +72,12 @@ const out = {
       key: 'mcba', name: 'MCBA – Musée cantonal des Beaux-Arts', ids: [1216], nearDist: 260,
       frame: { ox: -744.5, oz: -437.5, deg: 19.0 },
       ...circle(mcba.pts, 6), yMax: r1(mcba.yMax),
+    },
+    {
+      // the survey (2778) is the building pit: plan from the SWISSIMAGE roof edge, height from a photo (mudac.js)
+      key: 'mudac', name: 'mudac / Photo Élysée', ids: [2778], nearDist: 240,
+      frame: { ox: -805.2, oz: -525.6, deg: 19.1 }, g: 447.2,
+      center: [-792.1, -497.7], radius: 33, yMax: 462.8,
     },
   ],
 };

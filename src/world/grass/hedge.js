@@ -80,7 +80,7 @@ float hN(vec3 p) {
 }
 `;
 
-// atlas tile (trees-foliage, 4 × 4, row 0 at the top) per species and per-card random r
+// atlas tile (trees-foliage, 4 × 3, row 0 at the top) per species and per-card random r
 const SPECIES = /* glsl */ `
 float hTile(float sp, float r) {
   if (sp < 0.28) return r < 0.5 ? 0.0 : 3.0;                     // yew (the atlas has no fine needles: small dark leaves)
@@ -107,7 +107,7 @@ vec2 hMid = hA + hDir * (position.x * hLen);
 float hVar = 1.0 + (hN(vec3(hMid.x, 0.0, hMid.y) * 0.35) - 0.5) * 0.3;
 float hH0 = aDim.x * hVar;
 // the body is the dark interior: a bit smaller than the hedge, the cards make up the outer leaves
-float core = mix(0.8, 1.0, isCard);
+float core = mix(0.76, 1.0, isCard);
 // rounded ends (≈ 35 cm): free ends look clipped, joints between segments overlap and hide it
 float endD = min(position.x, 1.0 - position.x) * hLen;
 core *= mix(0.6, 1.0, smoothstep(0.0, 0.45, endD));
@@ -149,7 +149,7 @@ vec3 objectNormal = normalize(mix(hn, cardN, 0.45));
 
 const LEAF_UV = /* glsl */ `
 vec2 hLeafUv(float tile, vec2 uv) {
-  return vec2((mod(tile, 4.0) + 0.01 + uv.x * 0.98) / 4.0, (3.0 - floor(tile / 4.0) + 0.01 + uv.y * 0.98) / 4.0);
+  return vec2((mod(tile, 4.0) + 0.01 + uv.x * 0.98) / 4.0, (2.0 - floor(tile / 4.0) + 0.01 + uv.y * 0.98) / 3.0);
 }
 `;
 
@@ -175,25 +175,22 @@ if (vHedgeCard > 0.5) {
   if (leaf.a < 0.5) discard;
   diffuseColor.rgb *= leaf.rgb * leafTint * depthAO;
 } else {
-  // the core: leaves too (the same atlas, triplanar, 0.8 m per tile), deep shade where the atlas is empty
-  // the core is seen through the gaps: inner leaves in shade, dappled at two scales, never a flat shell
-  float hl1 = hN(vHedgeW * 11.0) * 0.6 + hN(vHedgeW * 31.0 + 5.0) * 0.4;
-  vec3 hc = vec3(0.045, 0.075, 0.026) * (0.6 + 1.1 * hl1 * hl1);
+  // the core, seen through the gaps: crisp inner leaves in two depths over deep shade, never a smooth shell
+  vec3 hc = vec3(0.02, 0.033, 0.012) * (0.5 + hN(vHedgeW * 23.0));
   if (uHasLeaf > 0.5) {
-    vec3 w3 = pow(abs(vHedgeN), vec3(3.0)); w3 /= (w3.x + w3.y + w3.z);
-    vec3 p = vHedgeW / 0.4;
-    vec4 acc = vec4(0.0);
-    vec2 pl[3]; pl[0] = p.zy; pl[1] = p.xz; pl[2] = p.xy;
-    float wt[3]; wt[0] = w3.x; wt[1] = w3.y; wt[2] = w3.z;
-    for (int k = 0; k < 3; k++) {
-      if (wt[k] < 0.05) continue;
-      vec2 f = fract(pl[k]);
-      vec2 tuv = hLeafUv(hTile(vHedgeSp, hH(vec3(floor(pl[k]), float(k)))), f);
-      acc += wt[k] * textureGrad(uLeaf, tuv, dFdx(pl[k]) * 0.24, dFdy(pl[k]) * 0.24);
+    vec3 w3 = abs(vHedgeN) + (hN(vHedgeW * 6.0) - 0.5) * 0.25;   // side or top, with a ragged border between them
+    vec2 q0 = w3.y > max(w3.x, w3.z) ? vHedgeW.xz : (w3.x > w3.z ? vHedgeW.zy : vHedgeW.xy);
+    vec2 qx = dFdx(vHedgeW.xz + vHedgeW.y) * 0.5, qy = dFdy(vHedgeW.xz + vHedgeW.y) * 0.5;
+    float cover = 0.0;
+    for (int k = 1; k >= 0; k--) {
+      vec2 q = q0 * (k == 0 ? 2.1 : 2.9) + float(k) * 0.5;       // clusters of ~48 and ~34 cm
+      vec4 l = textureGrad(uLeaf, hLeafUv(hTile(vHedgeSp, hH(vec3(floor(q), float(k)))), fract(q)), qx, qy);
+      hc = mix(hc, l.rgb * leafTint * (k == 0 ? 1.0 : 0.6), smoothstep(0.35, 0.6, l.a));
+      cover = max(cover, l.a);
     }
-    hc = mix(hc, acc.rgb * leafTint * 1.15, smoothstep(0.1, 0.35, acc.a));
+    // seen edge-on the core would draw a smooth outline: it breaks up into leaves there
+    if (cover < 0.5 && abs(dot(vHedgeN, normalize(cameraPosition - vHedgeW))) < 0.5) discard;
   }
-  hc *= mix(0.75, 1.0, smoothstep(-0.15, 0.15, vHedgeLump)) * (0.55 + 0.9 * hN(vHedgeW * 5.0 + 2.0)); // mottle: clumps of leaves, not a smooth blob
   diffuseColor.rgb *= hc * depthAO;
 }
 `;
@@ -233,7 +230,7 @@ reflectedLight.indirectSpecular *= 0.5;
 }
 #endif`);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-hedge-v5';
+  mat.customProgramCacheKey = () => 'ca-monte-hedge-v6';
   return mat;
 }
 

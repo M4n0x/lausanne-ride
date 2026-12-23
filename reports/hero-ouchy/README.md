@@ -17,7 +17,7 @@ This layer replaces the generic swissBUILDINGS3D blocks of the Ouchy front with 
 - **Draw calls:** 8 for the whole layer (4 materials × near/far `BatchedMesh` sets), unchanged by the new buildings, plus 1 shadow-only proxy in the far shadow cascade. Near shadows are on `SHADOW_NEAR_LAYER` (7).
 - **Triangles (far / near):**
   - château 7.0k / 42.0k; Navigation 7.8k / 86.0k; Beau-Rivage 11.6k / 113.1k; Angleterre 2.1k / 21.8k; Panchaud 1.3k / 15.7k; Place du Port 0.3k / 4.4k, 0.7k / 10.9k, 1.6k / 16.0k; annex 0.6k / 7.0k
-  - all nine near at once (spawn): 316.8k (budget 320k; balcony bars and louvre slats were thinned to make room); all far: 33.2k
+  - all nine near at once (spawn): 339.8k (test limit 345k since wave 15: château, Aulac and the avenue houses in `avenue.js`); all far: 35.3k
   - full detail within 150 m of each building's bounding circle (110 m for the Place du Port houses, 100 m for the annex; 15 m hysteresis)
 - **Skirts:** every free bottom edge of a wall that stops above the ground gets a strip down to 0.6 m below the lowest ground of its facet, 3 cm behind the face (about 150 triangles in all).
 - **Textures:** none of our own (shared PBR sets `facade-molasse`, `road-ashlar`, `facade-plaster`, a 64×768 roof-pattern `DataTexture`).

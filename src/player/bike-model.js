@@ -17,13 +17,18 @@
 //   cloth  (shirt, trousers, backpack — woven-cotton normal map + sheen)
 //   skin   (arms, hands, neck, head, hair)
 //   glow   (lamp lenses only)
-// The body is continuous skinned geometry (rings swept along the limbs, blended weights across hips,
+// The person is in rider/ (a photographed avatar with helmet and backpack: 3 more meshes on their own 56 bones, loaded after
+// `ready`). It takes the state worked out here (setRider, RT). The body in this file is the stand-in until then, or if
+// that file fails: afterwards its parts are cut out of the meshes, leaving 7 draw calls (paint, metal, rubber, glow + 3).
+// The stand-in's body is continuous skinned geometry (rings swept along the limbs, blended weights across hips,
 // knees, shoulders, elbows, wrists, neck) bound in the riding rest pose. Bike parts are rigid (weight 1),
 // cables blend from the steering to the frame. Per-vertex colour × neutral texture, per-vertex roughness
 // (attribute `rough`, injected into the standard shader). Texture sets (public/data/materials/
 // rider-cloth, bike-leather; CC0 ambientCG) load after `ready`; flat shading until then.
 
-import { loadPbrSet } from '../core/pbr.js';
+import { pbrMaps } from '../core/pbr.js';
+import { createRider } from './rider/index.js';
+import { createRiderPose, footPitch, WALK_STEP } from './rider/pose.js';
 
 const WB = 0.55;   // half wheelbase
 const WR = 0.35;   // wheel radius (28" × 1.6")
@@ -65,8 +70,9 @@ export function createBikeModel(THREE) {
   // grips: centre + axis (outward along the swept-back bar end)
   const GRIP = [V(-0.272, 1.005, -0.287), V(0.272, 1.005, -0.287)];
   const GRIP_AX = [V(-1, 0.03, 0.23).normalize(), V(1, 0.03, 0.23).normalize()];
-  const SADDLE = V(0, 0.958, 0.33);
-  const SADDLE_HAND = V(0, 0.977, 0.251);
+  const SD = -0.045;                         // saddle height for the rider's leg length (2 cm hip-to-pedal reserve)
+  const SADDLE = V(0, 0.958 + SD, 0.33);
+  const SADDLE_HAND = V(0, 0.977 + SD, 0.251);
   const SADDLE_AX = V(0, 0, 1);
   const HIP = V(0, 1.03, 0.31);
   const L1 = 0.44, L2 = 0.445;               // thigh, shin (knee → ankle)
@@ -213,6 +219,10 @@ export function createBikeModel(THREE) {
     return Math.min(ribScore(exQ.copy(e).applyMatrix4(invTorso), exM[0]), ribScore(exQ.copy(e).add(sho).multiplyScalar(0.5).applyMatrix4(invTorso), exM[1]));
   }
 
+  // the real rider (rider/): replaces the parametric body once its file is there
+  let riderPose = null, rider = { on: false, frame() {}, step() {} };
+  const RT = { pushHip, ground: gnd, hands: handMs };
+
   function pose(state = {}, dt = 0) {
     dt = clamp(fin(dt), 0, 0.25);
     const speed = fin(state.speed), slope = clamp(fin(state.slope), -2, 2);
@@ -239,7 +249,7 @@ export function createBikeModel(THREE) {
     anim.brake += (braking - anim.brake) * k(braking ? 10 : 3);
     anim.foot += ((stopped ? 1 : 0) - anim.foot) * k(stopped ? 4 : 9);
     anim.look += (steer * 0.35 - anim.look) * k(4);
-    anim.walk = (anim.walk + Math.min(Math.abs(speed), 3) * dt * (2 * Math.PI / 1.3)) % (2 * Math.PI * 1000);
+    anim.walk = (anim.walk + Math.min(Math.abs(speed), 3) * dt * (2 * Math.PI / WALK_STEP)) % (2 * Math.PI * 1000);
     anim.walkAmp += (clamp(Math.abs(speed) / 0.8, 0, 1) - anim.walkAmp) * k(6);
     anim.t += dt;
     const E = anim.effort, BR = anim.brake, F = anim.foot * (1 - PU), RI = 1 - PU;
@@ -274,7 +284,7 @@ export function createBikeModel(THREE) {
     const chestYaw = (0.65 - 0.4 * deepTurn) * delta;
     const ang = ((58 - 2 * deepTurn - 13 * E + BR + 4 * brk + 6 * F) * RI + 74 * PU) * Math.PI / 180;
     const bob = 0.01 * E * Math.abs(Math.sin(ph));
-    hip.set(0, HIP.y - 0.045 * F + bob, HIP.z + 0.012 * BR + 0.028 * brk - 0.1 * F);
+    hip.set(0, HIP.y + (rider.on ? 0 : SD * (1 - F)) - 0.045 * F + bob, HIP.z + 0.012 * BR + 0.028 * brk - 0.1 * F);
     // Settle closer to the saddle after the feet change sides.
     const settle = 0.04 * sstep(0.6, 1, PU);
     pushHip.set(-0.42 + settle, 0.93 + 0.018 * WA * Math.abs(Math.cos(W)), 0.13 + settle);
@@ -302,7 +312,7 @@ export function createBikeModel(THREE) {
       hipJ[i].set(0.088 * s, -0.01, 0).applyMatrix4(pelvisM);
       pedal.set(0, BB.y + CR * s * Math.cos(ph), BB.z - CR * s * Math.sin(ph));
       const alpha = ph + (s < 0 ? Math.PI : 0);
-      let fp = -0.03 + 0.13 * Math.cos(alpha - 0.5);
+      let fp = rider.on ? footPitch(alpha) : -0.03 + 0.13 * Math.cos(alpha - 0.5);
       pedal.x = 0.145 * s;
       setBone(i === 0 ? B.pedalL : B.pedalR, m4.makeTranslation(pedal.x - 0.03 * s, pedal.y, pedal.z).multiply(mA.makeRotationX(fp)));
       ankle[i].copy(ANKLE_OFF).applyAxisAngle(XF, fp).add(pedal);
@@ -410,7 +420,15 @@ export function createBikeModel(THREE) {
         .multiply(mA.makeTranslation(-L.piv.x, -L.piv.y, -L.piv.z));
       setBone(i === 0 ? B.leverL : B.leverR, m4);
     }
-    if (skinMesh) {
+    rider.step(); // the rider's textures and meshes go up one per frame
+    if (riderPose) {
+      const lean = (32 + 2 * deepTurn + 13 * E - BR - 4 * brk - 20 * F) * Math.PI / 180;
+      Object.assign(RT, { RI, PU, E, F, lean, chestYaw, look: anim.look, nod: 0.04 * BR, upright, bob, back: 0.012 * BR + 0.028 * brk, pull, ph, W, WA, t: anim.t, pitch, dt });
+      gnd.set(-0.32, 0, 0.06).applyAxisAngle(Z_AXIS, -leanG.rotation.z);
+      riderPose.update(RT);
+      rider.frame(dt);
+    }
+    if (skinMesh && !rider.on) {
       skinMesh.morphTargetInfluences[0] = sstep(0, 0.45, PU);
       skinMesh.morphTargetInfluences[1] = sstep(0.4, 1, pull) * (1 - skinMesh.morphTargetInfluences[0]);
     }
@@ -641,7 +659,7 @@ export function createBikeModel(THREE) {
     box(MT, 'frame', V(0.07 * s, RA.y, RA.z), 0.004, 0.018, 0.018, COL.steel); // axle nut
   }
   // ---- seat post + saddle (sprung leather city saddle)
-  tube(MT, 'frame', ST, V(0, 0.925, 0.32), 0.0135, COL.chrome, 16, 0.0135, { rough: 0.35 });
+  tube(MT, 'frame', ST, V(0, 0.925 + SD, 0.32), 0.0135, COL.chrome, 16, 0.0135, { rough: 0.35 });
   {
     const g = new THREE.SphereGeometry(1, 32, 16);
     const pos = g.attributes.position;
@@ -656,18 +674,18 @@ export function createBikeModel(THREE) {
     add(RB, g, 'frame', (p) => (p.y < SADDLE.y - 0.008 ? COL.plastic : COL.leather), new THREE.Matrix4().makeScale(0.1, 0.045, 0.14).setPosition(SADDLE), { rough: 0.55, uv: [3, 3] });
     // rails from the nose through the post clamp to the coil springs, which stand on the rails and carry the
     // saddle's rear plate (spring tops touch the underside at y ≈ 0.945)
-    box(MT, 'frame', V(0, 0.929, 0.32), 0.085, 0.012, 0.03, COL.steel, null, { rough: 1.2 });
+    box(MT, 'frame', V(0, 0.929 + SD, 0.32), 0.085, 0.012, 0.03, COL.steel, null, { rough: 1.2 });
     for (const s of [-1, 1]) {
-      curve(MT, 'frame', [V(0.02 * s, 0.948, 0.2), V(0.034 * s, 0.934, 0.27), V(0.04 * s, 0.926, 0.33), V(0.046 * s, 0.91, 0.41), V(0.047 * s, 0.902, 0.43)], 0.0045, COL.steel, 16, 6);
+      curve(MT, 'frame', [V(0.02 * s, 0.948 + SD, 0.2), V(0.034 * s, 0.934 + SD, 0.27), V(0.04 * s, 0.926 + SD, 0.33), V(0.046 * s, 0.91 + SD, 0.41), V(0.047 * s, 0.902 + SD, 0.43)], 0.0045, COL.steel, 16, 6);
       const coil = [];
-      for (let k = 0; k <= 44; k++) { const t = k / 44, a = t * Math.PI * 2 * 5.5; coil.push(V(0.047 * s + 0.0115 * Math.cos(a), 0.905 + 0.039 * t, 0.43 + 0.0115 * Math.sin(a))); }
+      for (let k = 0; k <= 44; k++) { const t = k / 44, a = t * Math.PI * 2 * 5.5; coil.push(V(0.047 * s + 0.0115 * Math.cos(a), 0.905 + SD + 0.039 * t, 0.43 + 0.0115 * Math.sin(a))); }
       curve(MT, 'frame', coil, 0.0026, COL.chrome, 44, 5, { rough: 0.3 });
-      rbox(MT, 'frame', V(0.047 * s, 0.946, 0.43), 0.032, 0.005, 0.032, COL.black, null, { rough: 1.5 }); // spring cup under the saddle
-      rbox(MT, 'frame', V(0.047 * s, 0.903, 0.43), 0.03, 0.006, 0.03, COL.steel, null, { rough: 1.2 }); // spring seat on the rail end
+      rbox(MT, 'frame', V(0.047 * s, 0.946 + SD, 0.43), 0.032, 0.005, 0.032, COL.black, null, { rough: 1.5 }); // spring cup under the saddle
+      rbox(MT, 'frame', V(0.047 * s, 0.903 + SD, 0.43), 0.03, 0.006, 0.03, COL.steel, null, { rough: 1.2 }); // spring seat on the rail end
     }
     // the rail ends are joined under both coils (the "U" of a sprung saddle frame), so the springs read as
     // standing on the frame that the post clamp holds
-    tube(MT, 'frame', V(-0.047, 0.901, 0.43), V(0.047, 0.901, 0.43), 0.0045, COL.steel, 10);
+    tube(MT, 'frame', V(-0.047, 0.901 + SD, 0.43), V(0.047, 0.901 + SD, 0.43), 0.0045, COL.steel, 10);
   }
   // ---- rear rack (black aluminium) + rear light + reflector
   for (const s of [-1, 1]) {
@@ -906,7 +924,9 @@ export function createBikeModel(THREE) {
     tube(MT, bone, V(0, WR - 0.055, 0.0), V(0, WR - 0.09, 0), 0.003, COL.steel, 6);
   }
 
-  // ================================================================== RIDER
+  // ================================================================== RIDER (stand-in until rider/ has loaded; the parts
+  // from here on are cut out of the merged meshes then)
+  const bikeParts = Object.fromEntries(Object.entries(parts).map(([k, l]) => [k, l.length]));
   // ---- torso (pelvis → shoulders), shirt above the belt, trousers below
   {
     const T = (y) => frameAt('torso', 0, y, 0);
@@ -1614,12 +1634,13 @@ export function createBikeModel(THREE) {
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   };
   let triangles = 0;
-  const meshes = [];
+  const meshes = [], standIn = []; // standIn: [mesh, index count of the bike's own parts]
   const ATTRS = [['position', 3, Float32Array], ['normal', 3, Float32Array], ['uv', 2, Float32Array], ['color', 3, Float32Array],
     ['rough', 1, Float32Array], ['skinIndex', 4, Uint16Array], ['skinWeight', 4, Float32Array]];
   for (const [key, list] of Object.entries(parts)) {
     if (!list.length) continue;
     let nv = 0, ni = 0;
+    const counts = list.map((g) => g.index.count);
     for (const g of list) { if (!g.attributes.normal) g.computeVertexNormals(); nv += g.attributes.position.count; ni += g.index.count; }
     const arrs = Object.fromEntries(ATTRS.map(([n, s, T]) => [n, new T(nv * s)]));
     const index = new Uint32Array(ni);
@@ -1665,41 +1686,53 @@ export function createBikeModel(THREE) {
     mesh.bind(skeleton, new THREE.Matrix4());
     if (key === 'skin') skinMesh = mesh;
     meshes.push(mesh);
+    let own = 0;
+    for (let i = 0; i < bikeParts[key]; i++) own += counts[i];
+    if (own < g.index.count) standIn.push([mesh, own]);
   }
 
-  // The visibility scale on the head must never move the camera.
+  /** The person of rider/ takes the place of the stand-in (called by rider/index.js; also by the pipeline and tests). */
+  function setRider(rest) {
+    riderPose = rest ? createRiderPose(THREE, rest) : null;
+    return riderPose;
+  }
+  rider = createRider(THREE, {
+    parent: leanG, cloth: mats.cloth, paint: mats.paint, setRider,
+    swap() {
+      for (const [mesh, own] of standIn) { if (own) mesh.geometry.setDrawRange(0, own); else { mesh.visible = false; mesh.geometry.dispose(); } }
+    },
+  });
 
   // ------------------------------------------------------------------ textures (after `ready`, browser only)
   let disposed = false;
-  const texCtx = { THREE, renderer: null };
+  const later = (mat, set, normalScale) => pbrMaps(null, mat, set, {
+    slots: ['map', 'normalMap', 'roughnessMap'],
+    start: false,
+    apply: (r) => { if (r.maps.normalMap) mat.normalScale.set(normalScale, normalScale); },
+  });
+  const textureLoads = [later(mats.cloth, 'rider-cloth', 0.9), later(mats.rubber, 'bike-leather', 0.5)];
   function loadTextures() {
     if (disposed || typeof window === 'undefined') return;
     if (!window.__game?.ready) { setTimeout(loadTextures, 700); return; }
-    const apply = (mat, set, repeat, normalScale) => loadPbrSet(texCtx, set, { repeat }).then((r) => {
-      if (!r || disposed) return;
-      const { map, normalMap, roughnessMap } = r.maps;
-      Object.assign(mat, { map, normalMap: normalMap || null, roughnessMap: roughnessMap || null });
-      if (normalMap) mat.normalScale.set(normalScale, normalScale);
-      mat.needsUpdate = true;
-    }).catch(() => {});
-    apply(mats.cloth, 'rider-cloth', [1, 1], 0.9);
-    apply(mats.rubber, 'bike-leather', [1, 1], 0.5);
+    for (const load of textureLoads) load();
   }
   loadTextures();
 
   return {
     object3D: root,
     update: pose,
-    stats: { triangles, drawCalls: meshes.length, bones: bones.length },
+    stats: { triangles, drawCalls: meshes.length + rider.meshes.length, bones: bones.length },
+    rider, setRider,
     getEye(out = new THREE.Vector3()) {
       // head bone rotation + translation only: the first-person scale (1e-3) on the head must never move the eye
       const head = bones[B.head];
       leanG.updateWorldMatrix(true, false);
       return leanG.localToWorld(out.set(0, 0.15, -0.01).applyQuaternion(head.quaternion).add(head.position));
     },
-    setFirstPerson(v) { anim.fp = !!v; for (const b of FP_HIDE) bones[b].scale.setScalar(anim.fp ? 1e-3 : 1); },
+    setFirstPerson(v) { rider.setFirstPerson(!!v); anim.fp = !!v; for (const b of FP_HIDE) bones[b].scale.setScalar(anim.fp ? 1e-3 : 1); },
     dispose() {
       disposed = true;
+      rider.dispose();
       for (const m of meshes) { m.geometry.dispose(); m.removeFromParent(); }
       mats.skin.normalMap?.dispose();
       for (const m of Object.values(mats)) m.dispose();

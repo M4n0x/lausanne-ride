@@ -11,13 +11,14 @@ import { box, archOutline, rectOutline, wallWithHoles, moulding, bandAlong, revo
 import { zone, portalDoor } from './rumine.js';
 
 const SM = {
-  molasse: rgb('#a8a28b'), molasseDark: rgb('#8d8874'), brick: rgb('#86493a'), brickDark: rgb('#6e3a2c'),
-  tile: rgb('#93492f'), tileDark: rgb('#7a3c28'), render: rgb('#d8c9a0'), trim: rgb('#e2dccb'),
+  // real albedos: grey-beige molasse, dark red-brown medieval brick, brown-red old tiles, lime-washed window heads
+  molasse: rgb('#8e887b'), molasseDark: rgb('#7a7468'), shade: rgb('#4a463f'), brick: rgb('#6f4b3f'), brickDark: rgb('#573930'),
+  tile: rgb('#704638'), tileDark: rgb('#5c3a2f'), render: rgb('#ad9d7f'), trim: rgb('#bdb5a4'), lime: rgb('#b9b1a2'),
   interior: rgb('#1c1a18'), glass: rgb('#141a1e'), copper: rgb('#5f8c7a'), lead: rgb('#5e625f'),
 };
 const SL = {
-  stone: rgb('#c6b88f'), stoneLight: rgb('#d2c6a2'), stoneDark: rgb('#a99b76'), step: rgb('#a8a294'),
-  tile: rgb('#80503b'), lead: rgb('#5b625f'), gold: rgb('#b8913f'), dial: rgb('#2b3843'), interior: rgb('#1c1a18'),
+  stone: rgb('#928975'), stoneLight: rgb('#9e9582'), stoneDark: rgb('#7a7261'), step: rgb('#98938a'),
+  tile: rgb('#6b493d'), lead: rgb('#5b625f'), gold: rgb('#b8913f'), dial: rgb('#2b3843'), interior: rgb('#1c1a18'),
 };
 
 /** Walls around a plan polygon (frame coords [u, c]) whose outside lies right of each edge (n = (−dc, du)). */
@@ -34,7 +35,7 @@ const tangentFrame = (x, z, r, a) => makeFrame([x + r * Math.cos(a), z + r * Mat
 const cylUv = (x, z, r, back) => (p) => { let a = Math.atan2(p[2] - z, p[0] - x) - back; a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI; if (a < 0) a += 2 * Math.PI; return [a * r, p[1]]; };
 
 // ------------------------------------------------------------------------------------------- Château Saint-Maire
-export const SM_PLAN = { yM: 552.6, co: 0.35, eave: 562.0, turretR: 2.1, turretOff: 0.75 };
+export const SM_PLAN = { yM: 556.3, co: 0.35, eave: 562.0, turretR: 2.1, turretOff: 0.75 };
 
 export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
   const near = lod === 'near';
@@ -57,6 +58,7 @@ export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
       if (side === 0 && k === 1) return; // portal bay
       if (h < 0.75) ops.push({ uc, w: 1.0, y0: 544.3, ys: 546.0, depth: 0.45, back: 'window', sill: true });
       if (h > 0.3) ops.push({ uc: uc + (h - 0.5) * 0.8, w: 1.05, y0: 547.6, ys: 549.2, arch: h > 0.6, depth: 0.45, back: 'window' });
+      if (h > 0.2 && k % 2 === side % 2) ops.push({ uc: uc + 0.9, w: 0.62, y0: 551.9, ys: 553.0, depth: 0.45, back: 'window', sill: true }); // small lights under the corbels
       if (gu < 540.5 && h > 0.45) ops.push({ uc, w: 0.55, y0: Math.max(gu + 2.6, 538.6), ys: Math.max(gu + 3.6, 539.6), depth: 0.5, back: 'dark' });
     });
     if (side === 0) {
@@ -74,23 +76,30 @@ export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
     box(B, Fs, 0, len, yM - 1.2, yM, -0.02, 0.0, SM.molasse, 'f');
     B.pat = 0;
     if (near) {
-      for (let u = 1.2; u < len - 1.1; u += 0.92) {
-        box(B, Fs, u - 0.15, u + 0.15, yM - 1.2, yM - 0.8, 0, 0.13, SM.molasseDark, 'flrd');
-        box(B, Fs, u - 0.15, u + 0.15, yM - 0.8, yM - 0.4, 0, 0.25, SM.molasseDark, 'flrd');
-        box(B, Fs, u - 0.15, u + 0.15, yM - 0.4, yM, 0, co, SM.molasseDark, 'flrd');
+      // long stepped corbels, close together, the wall between them in deep shade
+      box(B, Fs, 0.9, len - 0.9, yM - 1.1, yM - 0.3, 0, 0.012, SM.shade, 'f');
+      const nk = Math.round((len - 2.4) / 0.78);
+      for (let k = 0; k <= nk; k++) {
+        const u = 1.2 + (k * (len - 2.4)) / nk;
+        [[1.95, 1.45, 0.1], [1.45, 0.95, 0.19], [0.95, 0.5, 0.28], [0.5, 0.0, co]].forEach(([a, b, out], i) => box(B, Fs, u - 0.17, u + 0.17, yM - a, yM - b, 0, out, i % 2 ? SM.molasse : SM.molasseDark, 'flrd'));
       }
-      box(B, Fs, -co, len + co, yM - 0.1, yM, 0, co, SM.molasseDark, 'fd');
+      box(B, Fs, -co, len + co, yM - 0.3, yM, 0, co, SM.molasse, 'f');
+      box(B, Fs, -co, len + co, yM - 0.3, yM, 0, co, SM.shade, 'd');
     } else box(B, Fs, -co, len + co, yM - 0.6, yM, 0, co, SM.molasseDark, 'fd');
     const Fb = subFrame(Fs, -co, co, 1, 0);
     B.F = Fb;
     const bops = [];
-    const n = Math.round((len - 5.4) / 2.25);
-    for (let k = 0; k <= n; k++) bops.push({ uc: co + 2.7 + (k * (len - 5.4)) / n, w: 0.72, y0: yM + 1.4, ys: yM + 2.55, arch: true, depth: 0.32, back: 'window' });
+    // the watch gallery: small round-headed windows high up under the eaves
+    const n = Math.round((len - 5.4) / 2.0), yw = eave - 2.35;
+    for (let k = 0; k <= n; k++) bops.push({ uc: co + 2.7 + (k * (len - 5.4)) / n, w: 0.72, y0: yw, ys: yw + 1.05, arch: true, depth: 0.34, back: 'window' });
     zone(ctx, Fb, 0, len + 2 * co, yM, eave + 0.4, 5, SM.brick, bops); // up under the roof plane at the wall
     if (near) {
       B.use('stone'); B.pat = 0;
       moulding(B, Fb, -0.3, len + 2 * co + 0.3, [[0, eave + 0.08], [0.12, eave + 0.2], [0.12, eave + 0.28], [0.3, eave + 0.4]], SM.molasseDark);
-      moulding(B, Fb, 0, len + 2 * co, [[0, yM + 0.9], [0.06, yM + 0.95], [0.06, yM + 1.12]], SM.molasseDark);
+      moulding(B, Fb, 0, len + 2 * co, [[0, yw - 0.42], [0.09, yw - 0.36], [0.09, yw - 0.2]], SM.molasse);
+      moulding(B, Fb, 0, len + 2 * co, [[0, yM + 0.02], [0.05, yM + 0.06], [0.05, yM + 0.24]], SM.molasse);
+      // lime-washed heads and jambs around the gallery windows
+      for (const o of bops) bandAlong(B, Fb, archOutline(o.uc - 0.42, o.uc + 0.42, o.y0, o.ys, 8).slice(1).concat([[o.uc - 0.42, o.y0]]).reverse(), 0.2, 0.05, SM.lime);
     }
   });
 
@@ -104,9 +113,10 @@ export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
     const top = eave + 2.6;
     B.use('stone');
     B.uvp = cylUv(x, z, R, back);
-    B.pat = 1; revolve(B, x, z, [[0.25, yM - 3.4], [1.1, yM - 2.0], [R - 0.25, yM - 0.6], [R, yM]], seg, SM.molasseDark, { cap: false });
+    B.pat = 1; revolve(B, x, z, [[0.25, yM - 3.4], [0.62, yM - 2.95], [0.72, yM - 2.6], [1.12, yM - 2.15], [1.22, yM - 1.75], [1.6, yM - 1.3], [1.7, yM - 0.9], [R - 0.05, yM - 0.42], [R + 0.05, yM]], seg, SM.molasseDark, { cap: false });
     B.pat = 5; revolve(B, x, z, [[R, yM], [R, top]], seg, SM.brick, { cap: false });
-    B.pat = 0; revolve(B, x, z, [[R, top], [R + 0.14, top + 0.12], [R + 0.14, top + 0.3]], seg, SM.molasseDark, { cap: true });
+    B.pat = 0; revolve(B, x, z, [[R, top - 0.5], [R + 0.06, top - 0.45], [R + 0.06, top - 0.1], [R + 0.16, top + 0.02], [R + 0.16, top + 0.3]], seg, SM.lime, { cap: true });
+    if (near) for (const yy of [yM + 0.05, eave - 0.55]) revolve(B, x, z, [[R, yy], [R + 0.07, yy + 0.05], [R + 0.07, yy + 0.2], [R, yy + 0.24]], seg, SM.molasse, { cap: false });
     B.uvp = null;
     B.use('roof');
     revolve(B, x, z, [[R + 0.42, top + 0.22], [R + 0.05, top + 0.75], [0.03, 570.9]], seg, SM.tile, { cap: false });
@@ -116,8 +126,13 @@ export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
       B.use('glass');
       for (const da of [-0.9, 0, 0.9]) {
         const Ft = tangentFrame(x, z, R, back + Math.PI + da);
-        planeFan(B, Ft, archOutline(-0.24, 0.24, yM + 1.5, yM + 2.4, 6), 0.02, SM.interior);
-        planeFan(B, Ft, rectOutline(-0.09, 0.09, eave + 0.6, eave + 1.4), 0.02, SM.interior);
+        // two tiers of lights: a barred window, and a round-headed one with a pale head right under the cone
+        planeFan(B, Ft, rectOutline(-0.27, 0.27, yM + 1.9, yM + 2.8), 0.05, SM.interior);
+        planeFan(B, Ft, archOutline(-0.25, 0.25, eave + 0.75, eave + 1.55, 6), 0.05, SM.interior);
+        B.use('stone'); B.pat = 0;
+        bandAlong(B, Ft, archOutline(-0.27, 0.27, eave + 0.75, eave + 1.55, 6).slice(1).concat([[-0.27, eave + 0.75]]).reverse(), 0.17, 0.07, SM.lime);
+        for (const [a, b, y0, y1] of [[-0.42, 0.42, yM + 1.75, yM + 1.9], [-0.42, 0.42, yM + 2.8, yM + 2.95], [-0.42, -0.27, yM + 1.9, yM + 2.8], [0.27, 0.42, yM + 1.9, yM + 2.8]]) box(B, Ft, a, b, y0, y1, -0.05, 0.08, SM.molasse, 'flrtd');
+        B.use('glass');
       }
     }
   }

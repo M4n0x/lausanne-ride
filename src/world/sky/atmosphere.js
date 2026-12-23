@@ -37,7 +37,7 @@ export const ATMO = {
   groundAlbedo: 0.14, // lake + town + fields
   // Low haze layer over the lake (metres): density × exp(−(y − base)/H). Water vapour / aerosols trapped near
   // the surface — what makes the far shore milky. Mie-like, slightly less forward-peaked.
-  lakeHaze: 0.6e-5, // extinction /m at lake level
+  lakeHaze: 0.27e-5, // extinction /m at lake level
   lakeHazeH: 180, // m
   lakeHazeBase: 372.13, // m a.s.l.
   lakeHazeAlbedo: 0.95,

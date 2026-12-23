@@ -13,7 +13,7 @@
 // The rubber-tyred m2 track (photos Metro_M2_Lausanne.jpg, TL_243-III.jpg): concrete slab, two steel running
 // tracks for the tyres, the safety rails and sleepers between them, guide bars, a raised divider between
 // the two tracks, gratings, grey concrete walls with a steel cable railing. The m1 (standard gauge, 750 V
-// catenary) sits on ballast and on a concrete viaduct; tram 5 has grooved rails in a concrete slab.
+// catenary) sits on ballast and on a concrete viaduct; tram 5 has grooved rails in a concrete slab, or in the street.
 import { meshEntrance, meshWell } from './entrances.js';
 import { Track, F_OPEN, F_BRIDGE, F_COVERED, F_CORE } from './track.js';
 
@@ -356,7 +356,7 @@ export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells 
     const P = r.P;
     if (r.kind === 'trench' || r.kind === 'bridge') m2Track(B, r, H);
     else if (r.kind === 'ballast' || r.kind === 'viaduct') m1Track(B, r);
-    else if (r.kind === 'street') tramTrack(B, r);
+    else if (r.kind === 'street') tramTrack(B, r, H);
     void P;
   }
   for (const p of plan.piers) {
@@ -492,10 +492,19 @@ function m1Track(B, r) {
   }
 }
 
-function tramTrack(B, r) {
-  const P = r.P;
-  const yFn = (p) => p.y;
-  B.sweep(P, [[-1.45, 0.012], [1.45, 0.012]].reverse(), C.tramSlab, RM.concrete, { yFn });
+// tram 5 in the carriageway of the Rue de Genève (x from … to, both tracks): the rails lie in the asphalt there, no slab
+const TRAM_IN_STREET = [[-594, -282], [-684, -636], [-880, -742], [-1200, -1098]];
+
+function tramTrack(B, r, H) {
+  const P = r.P, inStreet = (p) => TRAM_IN_STREET.some(([a, b]) => p.x > a && p.x < b);
+  // the asphalt is drawn 2-6 cm over the ground (and pulled toward the camera): the rails go on top of it there
+  const yFn = (p) => (inStreet(p) ? Math.max(p.y, (H(p.x, p.z) ?? p.y) + 0.02) + 0.05 : p.y);
+  let slab = [];
+  for (const p of [...P, null]) {
+    if (p && !inStreet(p)) { slab.push(p); continue; }
+    if (slab.length > 1) B.sweep(slab, [[-1.45, 0.012], [1.45, 0.012]].reverse(), C.tramSlab, RM.concrete, { yFn });
+    slab = [];
+  }
   for (const s of [-1, 1]) {
     const o = s * 0.7175;
     B.sweep(P, [[o - 0.06, 0.02], [o - 0.02, 0.02]].reverse(), C.railHead, RM.railHead, { yFn });

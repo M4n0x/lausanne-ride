@@ -7,6 +7,8 @@
 //
 // Options: --size 1280x720  --wait 1500 (ms after ready, per view)  --timeout 180000  --eval "js run before shots"
 //          --swiftshader (software GL instead of the GPU)  --keep-open N (ms)
+// The ground's detail textures and lawn mask load 2.5-4 s after `ready`: give the first view "wait": 5500 when the ground
+// matters.
 // Prints a JSON summary: { ready, timings, errors, console, shots }.
 import { chromium } from 'playwright';
 import fs from 'node:fs';

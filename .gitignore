@@ -35,3 +35,7 @@ reports/realism/ref/
 
 # stray before/after images from fixers writing to the repo root (they belong under reports/)
 /compare/
+
+# raw data behind the wave 15 review (the README files hold the results)
+reports/review-w15/**/teeth-*.json
+reports/review-w15/triage/*.json

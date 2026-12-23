@@ -5,7 +5,8 @@
 //   - Tour Haldimand (haldimand.js): the 1825 romantic ruin tower, rubble base, ashlar shaft, broken crown,
 //   - Église Anglaise / Christ Church (anglaise.js): Gothic Revival stone church with slate roofs and its flèche,
 //   - MCBA at Plateforme 10 (mcba.js): the long pale-brick volume with its fin façade, entrance box, and the 1911
-//     locomotive-hall gable on the trackside.
+//     locomotive-hall gable on the trackside,
+//   - mudac / Photo Élysée next to it (mudac.js): the white concrete cube with its zigzag slit of glass.
 // Data: public/data/hero-lakeside/lakeside.json (pipeline/hero-lakeside/build.mjs, ~1 KB: measured frames, ids,
 // OSM positions); geometry is generated here (Node-safe models.js, ~25 ms for every site and LOD).
 // Draw calls: one BatchedMesh per material (≤ 8 for the whole layer); each site has a near and a far LOD instance,
@@ -14,7 +15,7 @@
 // Shadows: the batches cast into the near cascades (SHADOW_NEAR_LAYER); a merged far-LOD proxy casts into the far one.
 import { buildSite } from './models.js';
 import { DATA_FILE, MATS, PBR } from './layout.js';
-import { loadPbrSet } from '../../core/pbr.js';
+import { pbrMaps } from '../../core/pbr.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 
 const HYST = 15;
@@ -26,7 +27,8 @@ const DEF = {
   marble: { roughness: 0.4 },
   slate: { roughness: 0.7 },
   granite: { roughness: 0.8 },
-  glass: { roughness: 0.06, metalness: 0.4 },
+  // coated architectural glass: all reflection, the vertex colour is the mirror strength (dark = a hole)
+  glass: { roughness: 0.05, metalness: 1 },
   metal: { roughness: 0.45, metalness: 0.6 },
   brick: { roughness: 0.9 },
 };
@@ -41,16 +43,14 @@ function createMaterials(ctx) {
     mats[name] = m;
     const p = PBR[name];
     if (!p) continue;
-    loadPbrSet(ctx, p.set, { repeat: [1 / p.tile, 1 / p.tile] }).then((r) => {
-      if (!r || m.userData.disposed) return;
-      for (const [k, t] of Object.entries(r.maps)) {
-        if (k === 'metalnessMap') continue; // all dielectric
-        m[k] = t;
-      }
-      if (r.maps.roughnessMap) m.roughness = 1;
-      m.color.setRGB(1 / p.mean[0], 1 / p.mean[1], 1 / p.mean[2]); // vertex colour = real albedo
-      m.needsUpdate = true;
-    }).catch((e) => console.warn(`[hero-lakeside] PBR set ${p.set} unavailable`, e?.message || e));
+    pbrMaps(ctx, m, p.set, {
+      repeat: [1 / p.tile, 1 / p.tile],
+      slots: ['map', 'normalMap', 'roughnessMap', 'aoMap'], // no metalness: all dielectric
+      apply: (r) => {
+        if (r.maps.roughnessMap) m.roughness = 1;
+        m.color.setRGB(1 / p.mean[0], 1 / p.mean[1], 1 / p.mean[2]); // vertex colour = real albedo
+      },
+    });
   }
   return {
     mats,

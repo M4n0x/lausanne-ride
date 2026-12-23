@@ -1,0 +1,533 @@
+// The ground steps at the wall line (w15). Pure JS, Node-safe. Owner: walls.
+//
+// The heightfield is a 2 m grid, so the step between the ground behind a retaining wall and the ground in
+// front of it used to be drawn as triangles up to 2 m wide: teeth sticking out of every diagonal wall.
+// buildWallCuts() cuts the grid cells a wall crosses along the wall's face. Each side of the cut keeps the
+// cell's own two triangles (same NE–SW diagonal) but has its own four corner heights: the real ones for the
+// corners on its side, and the level of its own side carried on for the corners across the wall. So the
+// height inside a cut cell stays "two planes", for Heightfield.getHeight and the full-resolution mesh alike.
+//
+// Grid vertices the bake left at a wrong level beside a wall (half way up in front of the face, or in the
+// trough behind it that the backfill caps used to hide) are first set to the level of their side.
+//
+//   cuts = { index: Uint16Array per grid cell (0 = plain, 1 = next to a cut cell, q + 2 = cut cell q), count,
+//            cell(q): built when first asked for, buf: the same cells packed for getHeight (see pack()), changed }
+//   cell = { k: grid cell, n: number of lines, L: [a, b, c]*n (a·fx + b·fz + c > 0 = bit set), H: per bit mask, the
+//            offset of the piece's corner heights in `h` (−1: no such piece), h: [A, B, C, D]* }
+import { COPING } from './format.js';
+
+const INSET = 0.03;        // m: the cut runs this far behind the face, so the ground meets the wall itself
+const BURIED = 0.4;        // m: the data's base is this far under the ground at the foot (pipeline/walls/build.py)
+const PARAPET = 1.0;       // m: a drop wall's top is this far over the ground behind it
+const REACH = 3.3;         // m: vertices this close to a face may be moved to their side's level
+const REACH_BACK = 4.5;   // m: ... up to here between two walls (a terrace takes the lower wall's top level)
+const PAST_END = 1.0;      // m: ... also this far past a wall's end
+const TRACK = 3.2;         // m: ground this close to a metro track is never filled above its rails
+const TOOTH = 0.25;        // m: smaller differences are the ground's own
+const MIN_INSIDE = 0.1;    // m of wall inside the cell it ends in, for that cell to be cut
+const MAX_LINES = 5;       // cut lines per cell
+const HCELL = 4;           // m, hash cell
+const SLOT = 16;           // floats per cell in `buf` (one cache line)
+
+/** Is height h at the foot of a wall rather than on the ground it holds up? */
+const trough = (h, foot, top) => h < foot + 0.4 * (top - foot);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/** Offsets (di, dj) of the 24 vertices round a vertex, nearest first. */
+const RING = [];
+for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if (di || dj) RING.push([di, dj]);
+RING.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2);
+RING.splice(0, RING.length, ...RING.flat());
+
+/** Walls that hold ground back: not tunnel mouths, barrels or guards round a stairwell. */
+export const holdsGround = (w) => w.kind !== 'portal' && w.kind !== 'barrel' && !w.guard;
+
+/** Segments of all walls with a hash for "nearest wall" and "is a wall between" queries. */
+function indexWalls(walls) {
+  const segs = [], grid = new Map(), cross = new Map();
+  const put = (m, key, id) => { const l = m.get(key); if (l) l.push(id); else m.set(key, [id]); };
+  walls.forEach((w, n) => {
+    if (!holdsGround(w)) return;
+    const P = w.pts, lift = w.kind === 'drop' ? PARAPET : COPING + 0.03;
+    for (let k = 0; k + 1 < P.length; k++) {
+      const a = P[k], b = P[k + 1];
+      const ax = a.x - a.nx * INSET, az = a.z - a.nz * INSET, bx = b.x - b.nx * INSET, bz = b.z - b.nz * INSET;
+      const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+      if (L < 1e-3) continue;
+      const s = {
+        w: n, ax, az, dx, dz, L, mx: ax + dx / 2, mz: az + dz / 2, nx: (-dz / L) * w.side, nz: (dx / L) * w.side, a, b,
+        first: k === 0, last: k + 2 === P.length,
+        f0: a.yb + BURIED, f1: b.yb + BURIED, t0: a.yt - lift, t1: b.yt - lift, back: Math.min(a.back, b.back), drop: w.kind === 'drop',
+      };
+      const id = segs.push(s) - 1;
+      const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
+      for (let i = Math.floor((x0 - REACH_BACK) / HCELL); i <= Math.floor((x1 + REACH_BACK) / HCELL); i++) {
+        for (let j = Math.floor((z0 - REACH_BACK) / HCELL); j <= Math.floor((z1 + REACH_BACK) / HCELL); j++) {
+          put(grid, (i + 4096) * 8192 + j + 4096, id);
+        }
+      }
+      for (let i = Math.floor((x0 - 0.01) / HCELL); i <= Math.floor((x1 + 0.01) / HCELL); i++) {
+        for (let j = Math.floor((z0 - 0.01) / HCELL); j <= Math.floor((z1 + 0.01) / HCELL); j++) put(cross, (i + 4096) * 8192 + j + 4096, id);
+      }
+    }
+  });
+  const none = [];
+  const at = (x, z) => grid.get((Math.floor(x / HCELL) + 4096) * 8192 + Math.floor(z / HCELL) + 4096) ?? none;
+  return { segs, at, cross };
+}
+
+/** Nearest point on a segment → out { d, t (unclamped), u (clamped), side: signed distance to the low side }. */
+function toSeg(s, x, z, out) {
+  const px = x - s.ax, pz = z - s.az, t = (px * s.dx + pz * s.dz) / (s.L * s.L), u = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ex = px - s.dx * u, ez = pz - s.dz * u;
+  out.d = Math.hypot(ex, ez); out.t = t; out.u = u;
+  // at a bend the nearest point is the shared corner: the corner's own normal tells the side
+  const c = u === 0 && !s.first ? s.a : u === 1 && !s.last ? s.b : null;
+  out.side = c ? (ex * c.nx + ez * c.nz) : px * s.nx + pz * s.nz;
+  return out;
+}
+
+/** → (x, z) => is it in the ground dug for a tunnel mouth (its box, its apron) or over a through-tunnel? */
+function tunnelZones(walls) {
+  const zones = []; // [x, z, ux, uz, half width, from, to] with u along the tunnel
+  for (const w of walls) {
+    const a = w.pts[0], b = w.pts[w.pts.length - 1];
+    if (w.kind === 'portal') {
+      const L = Math.hypot(b.x - a.x, b.z - a.z);
+      zones.push([(a.x + b.x) / 2, (a.z + b.z) / 2, a.nx, a.nz, L / 2 + 0.5, w.depth > 2 ? -w.depth - 2.9 : -2.9, 2.9]);
+    } else if (w.kind === 'barrel') {
+      for (let k = 0; k + 1 < w.pts.length; k++) {
+        const p = w.pts[k], r = w.pts[k + 1], L = Math.hypot(r.x - p.x, r.z - p.z);
+        zones.push([p.x, p.z, (r.x - p.x) / L, (r.z - p.z) / L, (w.open?.[0] ?? 7) / 2 + 1, 0, L]);
+      }
+    }
+  }
+  return (x, z) => {
+    for (const [cx, cz, ux, uz, hw, t0, t1] of zones) {
+      const dx = x - cx, dz = z - cz, t = dx * ux + dz * uz;
+      if (t >= t0 && t <= t1 && Math.abs(dz * ux - dx * uz) <= hw) return true;
+    }
+    return false;
+  };
+}
+
+/** Cells crossed by a wall → the lines through them: Map(cell → [{ a, b, c, … }]) in cell units (fx, fz). */
+function cellLines({ cols, rows, res, x0, z0 }, segs, inTunnel) {
+  const lines = new Map(); // cell → [{ a, b, c, len }] in cell units (fx, fz)
+  for (const s of segs) {
+    const gx = (s.ax - x0) / res, gz = (s.az - z0) / res, ex = s.dx / res, ez = s.dz / res;
+    const i0 = Math.floor(Math.min(gx, gx + ex)), i1 = Math.floor(Math.max(gx, gx + ex));
+    const j0 = Math.floor(Math.min(gz, gz + ez)), j1 = Math.floor(Math.max(gz, gz + ez));
+    for (let j = Math.max(0, j0); j <= Math.min(rows - 2, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(cols - 2, i1); i++) {
+      // clip the segment to the cell
+      let t0 = 0, t1 = 1;
+      for (let axis = 0; axis < 2; axis++) {
+        const p = axis ? gz - j : gx - i, d = axis ? ez : ex;
+        if (Math.abs(d) < 1e-12) { if (p < 0 || p > 1) t1 = -1; continue; }
+        const u = -p / d, v = (1 - p) / d;
+        t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+      }
+      const len = (t1 - t0) * s.L;
+      if (!(len > 1e-4) || inTunnel(x0 + (i + 0.5) * res, z0 + (j + 0.5) * res)) continue;
+      const k = j * cols + i, a = s.nx, b = s.nz, c = -(a * (gx - i) + b * (gz - j));
+      let l = lines.get(k);
+      if (!l) lines.set(k, (l = []));
+      // the next piece of a straight wall (or a wall drawn twice) is the same line
+      const m0x = gx - i + ex * t0, m0z = gz - j + ez * t0, m1x = gx - i + ex * t1, m1z = gz - j + ez * t1;
+      const same = l.find((o) => o.a * a + o.b * b > 0.9 && Math.abs(o.a * m0x + o.b * m0z + o.c) < 0.005 && Math.abs(o.a * m1x + o.b * m1z + o.c) < 0.005);
+      // a wall that ends just inside the cell leaves it whole (its slope lies past the wall's end)
+      const thru = !((s.first && t0 === 0) || (s.last && t1 === 1)) || len >= MIN_INSIDE;
+      const o = same ?? { a, b, c, len: 0, thru: false, cover: [], s };
+      const u0 = o.a * m0z - o.b * m0x, u1 = o.a * m1z - o.b * m1x; // along the line: where a wall stands on it
+      o.len += len; o.thru ||= thru; const c0 = [u0, lerp(s.a.yb, s.b.yb, t0), lerp(s.a.yt, s.b.yt, t0)], c1 = [u1, lerp(s.a.yb, s.b.yb, t1), lerp(s.a.yt, s.b.yt, t1)];
+      o.cover.push(u0 < u1 ? [...c0, ...c1] : [...c1, ...c0]); // [u, base, top] at both ends
+      if (!same) l.push(o);
+    }
+  }
+  return lines;
+}
+
+/** → (x, z, h) => rail level of the lowest metro track within TRACK of a vertex whose ground h is not over it. */
+function trackLevels(tracks) {
+  const grid = new Map();
+  for (const { pts } of tracks) {
+    for (let q = 0; q + 5 < pts.length; q += 3) {
+      const s = pts.slice(q, q + 6), key = (v) => Math.floor(v / HCELL);
+      for (let i = key(Math.min(s[0], s[3]) - TRACK); i <= key(Math.max(s[0], s[3]) + TRACK); i++) {
+        for (let j = key(Math.min(s[1], s[4]) - TRACK); j <= key(Math.max(s[1], s[4]) + TRACK); j++) {
+          const k = (i + 4096) * 8192 + j + 4096, l = grid.get(k);
+          if (l) l.push(s); else grid.set(k, [s]);
+        }
+      }
+    }
+  }
+  return (x, z, h) => {
+    let y = Infinity;
+    for (const [ax, az, ay, bx, bz, by] of grid.get((Math.floor(x / HCELL) + 4096) * 8192 + Math.floor(z / HCELL) + 4096) ?? []) {
+      const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const v = lerp(ay, by, t);
+      if (v < y && v > h - 0.5 && Math.hypot(x - ax - dx * t, z - az - dz * t) < TRACK) y = v;
+    }
+    return y;
+  };
+}
+
+/** The part that needs no heights (done while they download). `grid`: { cols, rows, res, x0, z0 }; `tracks`: the
+ *  metro's [{ pts: [x, z, y, …] }], which no filled ground may cover. */
+export function prepareWallCuts(grid, walls, tracks = []) {
+  const ix = indexWalls(walls), inTunnel = tunnelZones(walls);
+  return { ...ix, inTunnel, railAt: trackLevels(tracks), lines: cellLines(grid, ix.segs, inTunnel) };
+}
+
+export function buildWallCuts(hf, prepared) {
+  const { cols, rows, res, x0, z0, data } = hf;
+  const { segs, at, cross, lines, inTunnel, railAt } = prepared;
+  const q = {}, floor = hf.lakeLevel + 0.3; // never moves the shoreline
+  const nearest = (x, z, out, wall = -1) => {
+    out.seg = null; out.dist = Infinity;
+    for (const id of at(x, z)) {
+      const s = segs[id];
+      if (wall >= 0 && s.w !== wall) continue;
+      const ex = x - s.mx, ez = z - s.mz, far = out.dist + s.L / 2;
+      if (ex * ex + ez * ez > far * far) continue;
+      toSeg(s, x, z, q);
+      if (q.d < out.dist - 1e-9) { out.dist = q.d; out.seg = s; out.t = q.t; out.u = q.u; out.side = q.side; }
+    }
+    return out;
+  };
+  /** The first wall between two points (true crossing), or null. */
+  const between = (px, pz, qx, qz) => {
+    const rx = qx - px, rz = qz - pz;
+    let best = null, bt = 2;
+    const i1 = Math.floor(Math.max(px, qx) / HCELL), j0 = Math.floor(Math.min(pz, qz) / HCELL), j1 = Math.floor(Math.max(pz, qz) / HCELL);
+    for (let i = Math.floor(Math.min(px, qx) / HCELL); i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const list = cross.get((i + 4096) * 8192 + j + 4096);
+      if (list) for (const id of list) {
+        const s = segs[id], den = rx * s.dz - rz * s.dx;
+        if (den < 1e-12 && den > -1e-12) continue;
+        const ex = s.ax - px, ez = s.az - pz;
+        const t = (ex * s.dz - ez * s.dx) / den, u = (ex * rz - ez * rx) / den;
+        if (t >= 0 && t <= 1 && u >= -1e-3 && u <= 1 + 1e-3 && t < bt) { bt = t; best = s; }
+      }
+    }
+    return best;
+  };
+
+  /** Ground level behind the nearest wall (other than `skip`) that has (x, z) on its high side, or -Infinity. */
+  const terrace = (x, z, skip) => {
+    let d = REACH_BACK, y = -Infinity;
+    for (const id of at(x, z)) {
+      const s = segs[id];
+      if (s.w === skip) continue;
+      toSeg(s, x, z, q);
+      if (q.side >= 0 || q.d >= Math.min(d, s.back) || q.t < 0 || q.t > 1) continue;
+      const t = q.u, e = q.d;
+      const f = between(x, z, s.ax + s.dx * t - s.nx * 0.02, s.az + s.dz * t - s.nz * 0.02);
+      if (!f) { d = e; y = lerp(s.t0, s.t1, t); }
+    }
+    return y;
+  };
+
+  // ---- 1. vertices beside a wall take the level of their side
+  const raw = data.slice(); // probes read the bake, not what this pass has already moved
+  const rawAt = (x, z) => {
+    const i = Math.min(cols - 1, Math.max(0, Math.round((x - x0) / res))), j = Math.min(rows - 1, Math.max(0, Math.round((z - z0) / res)));
+    return raw[j * cols + i];
+  };
+  const N = {}, seenV = new Uint8Array(cols * rows);
+  const sideOf = new Int16Array(cols * rows); // ± (wall + 1): nearest wall of a vertex, + on its low side
+  let changed = 0;
+  for (const s of segs) {
+    const xa = Math.min(s.ax, s.ax + s.dx) - REACH, xb = Math.max(s.ax, s.ax + s.dx) + REACH;
+    const za = Math.min(s.az, s.az + s.dz) - REACH, zb = Math.max(s.az, s.az + s.dz) + REACH;
+    for (let j = Math.max(0, Math.ceil((za - z0) / res)); j <= Math.min(rows - 1, Math.floor((zb - z0) / res)); j++) {
+      for (let i = Math.max(0, Math.ceil((xa - x0) / res)); i <= Math.min(cols - 1, Math.floor((xb - x0) / res)); i++) {
+        const k = j * cols + i;
+        if (seenV[k] === 1) continue;
+        seenV[k] = 1;
+        const x = x0 + i * res, z = z0 + j * res, h = raw[k];
+        nearest(x, z, N);
+        const g = N.seg;
+        if (!g || N.dist > REACH) continue;
+        if (inTunnel(x, z)) continue; // dug for a tunnel mouth: not this wall's ground
+        sideOf[k] = N.side >= 0 ? g.w + 1 : -g.w - 1;
+        if (h < floor) continue;
+        const past = Math.max(-N.t, N.t - 1, 0) * g.L;
+        if (past > PAST_END && ((N.t < 0 && g.first) || (N.t > 1 && g.last))) continue;
+        const top = lerp(g.t0, g.t1, N.u);
+        let foot = lerp(g.f0, g.f1, N.u);
+        if (N.side >= 0) {
+          // on a terrace: also behind a lower wall
+          const low = terrace(x, z, g.w);
+          if (low > foot) {
+            foot = Math.min(top, low);
+            if (h < foot - TOOTH) {
+              const y = Math.min(foot, railAt(x, z, h) - 0.15);
+              if (y > h + 0.05 && trough(h, lerp(g.f0, g.f1, N.u), foot)) { data[k] = y; changed++; }
+              continue;
+            }
+          }
+          if (h <= foot + TOOTH) continue;
+          // the ground further out: where it is higher too, the ground really rises there (a climbing road, a bank)
+          let out = Infinity;
+          for (const o of [2, 4]) {
+            const px = x + g.nx * o, pz = z + g.nz * o;
+            if (between(x, z, px, pz)) break;
+            out = Math.min(out, rawAt(px, pz));
+          }
+          const y = Math.max(foot, out === Infinity ? foot : out, floor);
+          if (y < h - 0.05) { data[k] = y; changed++; }
+        } else {
+          if (h >= top - TOOTH || top <= foot) continue;
+          // the bake's trough (or a dip beside a way) fills up to the ground behind it, at most to the wall's top
+          if (N.dist > g.back ? !g.drop : !trough(h, foot, top)) continue;
+          let y = N.dist > g.back ? h : top;
+          for (const o of [2, 3, 4, 5]) {
+            const px = x - g.nx * o, pz = z - g.nz * o;
+            if (between(x, z, px, pz)) break;
+            const v = rawAt(px, pz);
+            if (!trough(v, foot, top)) { y = Math.min(top, v); break; }
+          }
+          y = Math.min(y, railAt(x, z, h) - 0.15);
+          if (y > h + 0.05) { data[k] = y; changed++; }
+        }
+      }
+    }
+  }
+
+  // ---- 2. pieces and their corner heights, built when a cell is first asked for
+  const index = new Uint16Array(cols * rows), cells = [], far = new Map();
+  let more = 0; // floats for the cells with several lines
+  const M = {};
+  /** Level of one side of wall `s` carried on to vertex (i, j) on its other side. */
+  const carried = (s, low, i, j) => {
+    const key = ((j * cols + i) * 2 + (low ? 1 : 0)) * 8192 + s.w;
+    let y = far.get(key);
+    if (y !== undefined) return y;
+    const x = x0 + i * res, z = z0 + j * res;
+    nearest(x, z, N, s.w);
+    const g = N.seg ?? s, u = N.seg ? N.u : 0.5;
+    const foot = lerp(g.f0, g.f1, u), top = lerp(g.t0, g.t1, u);
+    const cx = g.ax + g.dx * u, cz = g.az + g.dz * u; // the wall beside the vertex
+    // the first few vertices on that side, going outwards
+    const e = low ? 0.05 : -0.05;
+    let sum = 0, sw = 0, got = 0;
+    for (let q = 0; q < RING.length; q += 2) {
+      const a = i + RING[q], b = j + RING[q + 1];
+      if (a < 0 || b < 0 || a >= cols || b >= rows) continue;
+      const vx = x0 + a * res, vz = z0 + b * res, ex = vx - cx, ez = vz - cz, d2 = ex * ex + ez * ez, sd = ex * g.nx + ez * g.nz;
+      if ((sd >= 0) !== low && (sd > 0.5 || sd < -0.5)) continue;
+      const own = sideOf[b * cols + a];
+      if (own === s.w + 1 || own === -s.w - 1) { if (own > 0 !== low) continue; } else {
+        nearest(vx, vz, M, s.w);
+        if (!M.seg || (M.side >= 0) !== low) continue;
+      }
+      if (between(cx + g.nx * e, cz + g.nz * e, vx, vz)) continue;
+      const w = 1 / (0.1 + d2 * d2);
+      sum += data[b * cols + a] * w; sw += w;
+      if (++got === 4) break;
+    }
+    y = sw > 0 ? sum / sw : low ? foot : top;
+    y = low ? y : Math.max(Math.min(y, top), foot); // the ground behind never stands over the coping
+    far.set(key, y);
+    return y;
+  };
+  const DI = [0, 1, 0, 1], DJ = [0, 0, 1, 1];
+  for (const [k, all] of lines) {
+    const ls = all.length === 1 ? all : all.sort((p, r) => r.len - p.len).slice(0, MAX_LINES);
+    if (!ls.some((l) => l.thru)) continue;
+    if (data[k] < floor && data[k + 1] < floor && data[k + cols] < floor && data[k + cols + 1] < floor) continue;
+    if (cells.length > 65000) break;
+    index[k] = cells.push({ k, ls: ls.filter((l) => l.thru), at: more }) + 1;
+    const n = cells[cells.length - 1].ls.length;
+    if (n > 1) more += 3 * n + 5 * (1 << n);
+  }
+  const base = cells.length * SLOT, buf = new Float32Array(base + more);
+  cells.forEach((c, q) => { buf[q * SLOT + 12] = data[c.k + 1]; });
+  for (const { k } of cells) for (const d of [-cols - 1, -cols, -cols + 1, -1, 1, cols - 1, cols, cols + 1]) if (index[k + d] === 0) index[k + d] = 1;
+
+  /** Cut cell number num: { k, n, L, H, h, R }. */
+  const build = (num) => {
+    const made = cells[num];
+    if (made.n) return made;
+    const { k, ls } = made, i = k % cols, j = (k - i) / cols, n = ls.length, L = [];
+    for (const l of ls) L.push(l.a, l.b, l.c);
+    const cell = { k, n, L, H: new Int8Array(1 << n).fill(-1), h: [], R: null, ls };
+    for (let mask = 0; mask < 1 << n; mask++) {
+      if (n === 1) { // one wall: the corners across it take this side's level
+        const low = mask === 1, on = ls[0];
+        cell.H[mask] = cell.h.length;
+        for (let c = 0; c < 4; c++) {
+          const vi = i + DI[c], vj = j + DJ[c], v = on.a * DI[c] + on.b * DJ[c] + on.c;
+          let mine = v > 0 === low;
+          if (v < 0.01 && v > -0.01) { nearest(x0 + vi * res, z0 + vj * res, N, on.s.w); mine = N.side >= 0 === low; }
+          cell.h.push(mine ? data[vj * cols + vi] : carried(on.s, low, vi, vj));
+        }
+        continue;
+      }
+      const poly = pieceOf(L, n, mask);
+      if (!poly) continue;
+      let mx = 0, mz = 0;
+      for (const p of poly) { mx += p[0]; mz += p[1]; }
+      mx = x0 + (i + mx / poly.length) * res; mz = z0 + (j + mz / poly.length) * res;
+      const C = {}, V = {};
+      nearest(mx, mz, C);
+      cell.H[mask] = cell.h.length;
+      for (let c = 0; c < 4; c++) {
+        const vi = i + DI[c], vj = j + DJ[c], own = data[vj * cols + vi];
+        const onLine = ls.some((l) => Math.abs(l.a * DI[c] + l.b * DJ[c] + l.c) < 0.01); // its side is the wall's word
+        if ((maskOf(L, n, DI[c], DJ[c]) === mask && !onLine) || !C.seg) { cell.h.push(own); continue; }
+        const vx = x0 + vi * res, vz = z0 + vj * res;
+        const w = onLine ? null : between(mx, mz, vx, vz);
+        if (w) { cell.h.push(carried(w, toSeg(w, mx, mz, q).side >= 0, vi, vj)); continue; }
+        nearest(vx, vz, V, C.seg.w);
+        if (V.seg && (V.side >= 0) !== (C.side >= 0)) cell.h.push(carried(C.seg, C.side >= 0, vi, vj));
+        else cell.h.push(own);
+      }
+    }
+    // a point on a sliver too thin to be a piece takes a neighbouring piece's height
+    const some = Array.from(cell.H, (o, m) => { for (let l = 0; o < 0 && l < n; l++) o = cell.H[m ^ (1 << l)]; return Math.max(o, 0); });
+    pack(buf, num * SLOT, base + made.at, cell, some);
+    return (cells[num] = cell);
+  };
+  return { index, count: cells.length, cell: build, buf, changed };
+}
+
+/**
+ * The step along a cut where no wall hides it (past a wall's end, under its base, over its top): vertical faces, flat list of
+ * [x0, z0, low0, high0, x1, z1, low1, high1, nx, nz (towards the low side)] in cell units.
+ */
+export function risers(cell) {
+  if (cell.R) return cell.R;
+  const { ls } = cell;
+  const hides = (c, u, a0, b0, a1, b1) => {
+    if (u < c[0] - 0.01 || u > c[3] + 0.01) return false;
+    const t = (u - c[0]) / Math.max(c[3] - c[0], 1e-6);
+    return Math.min(a0 + a1, b0 + b1) / 2 > lerp(c[1], c[4], t) + 0.05 && Math.max(a0 + a1, b0 + b1) / 2 < lerp(c[2], c[5], t) - 0.02;
+  };
+  const out = [];
+  ls.forEach((l, q) => {
+    for (let mask = 0; mask < cell.H.length; mask++) {
+      const o0 = cell.H[mask], o1 = cell.H[mask | (1 << q)];
+      if (mask & (1 << q) || o0 < 0 || o1 < 0) continue;
+      const on = (pieceOf(cell.L, cell.n, mask) ?? []).filter((p) => Math.abs(l.a * p[0] + l.b * p[1] + l.c) < 1e-6);
+      if (on.length < 2) continue;
+      // along the line: the shared edge, split at the diagonal and at the ends of the wall
+      const U = on.map((p) => l.a * p[1] - l.b * p[0]), ua = Math.min(...U), ub = Math.max(...U);
+      const at = (u) => [-l.b * u - l.a * l.c, l.a * u - l.b * l.c];
+      const cuts = [ua, ub];
+      const den = l.a - l.b;
+      if (Math.abs(den) > 1e-9) cuts.push((1 + (l.a + l.b) * l.c) / den);
+      for (const c of l.cover) cuts.push(c[0], c[3]);
+      const us = cuts.filter((u) => u >= ua && u <= ub).sort((p, r) => p - r);
+      for (let k = 0; k + 1 < us.length; k++) {
+        const u0 = us[k], u1 = us[k + 1], um = (u0 + u1) / 2;
+        if (u1 - u0 < 0.005) continue;
+        const p = at(u0), r = at(u1), e = 1e-9;
+        const a0 = planeHeight(cell.h, o0, p[0], p[1] - e), a1 = planeHeight(cell.h, o0, r[0], r[1] - e);
+        const b0 = planeHeight(cell.h, o1, p[0], p[1] - e), b1 = planeHeight(cell.h, o1, r[0], r[1] - e);
+        const s = a0 + a1 < b0 + b1 ? -1 : 1; // (a, b) points to the piece with the bit set
+        if (Math.max(Math.abs(a0 - b0), Math.abs(a1 - b1)) < 0.02) continue;
+        // hidden: a wall stands here from below the low ground to above the high ground
+        if (l.cover.some((c) => hides(c, um, a0, b0, a1, b1))) continue;
+        out.push(p[0], p[1], Math.min(a0, b0), Math.max(a0, b0), r[0], r[1], Math.min(a1, b1), Math.max(a1, b1), l.a * s, l.b * s);
+      }
+    }
+  });
+  return (cell.R = out);
+}
+
+/** Bit mask of a point (cell units) against a cell's cut lines. */
+export function maskOf(L, n, fx, fz) {
+  let m = 0;
+  for (let l = 0; l < n; l++) if (L[3 * l] * fx + L[3 * l + 1] * fz + L[3 * l + 2] > 0) m |= 1 << l;
+  return m;
+}
+
+/** Clip a convex polygon [[x, z], ...] to a·x + b·z + c >= 0 (sign = 1) or <= 0 (sign = -1). */
+export function clip(poly, a, b, c, sign) {
+  const out = [];
+  for (let k = 0; k < poly.length; k++) {
+    const p = poly[k], r = poly[(k + 1) % poly.length];
+    const dp = (a * p[0] + b * p[1] + c) * sign, dr = (a * r[0] + b * r[1] + c) * sign;
+    if (dp >= 0) out.push(p);
+    if ((dp > 0 && dr < 0) || (dp < 0 && dr > 0)) { const t = dp / (dp - dr); out.push([p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t]); }
+  }
+  return out;
+}
+
+function area(poly) {
+  let a = 0;
+  for (let k = 0; k < poly.length; k++) { const p = poly[k], r = poly[(k + 1) % poly.length]; a += p[0] * r[1] - r[0] * p[1]; }
+  return Math.abs(a) / 2;
+}
+
+const SQUARE = [[0, 0], [0, 1], [1, 1], [1, 0]]; // up-facing order (+y) in (x, z)
+const MIN_AREA = 1e-6;
+
+/** Polygon of the piece `mask` of a cut cell (cell units), or null when there is none. */
+export function pieceOf(L, n, mask, from = SQUARE) {
+  let poly = from;
+  for (let l = 0; l < n && poly.length > 2; l++) poly = clip(poly, L[3 * l], L[3 * l + 1], L[3 * l + 2], mask & (1 << l) ? 1 : -1);
+  return poly.length > 2 && area(poly) > MIN_AREA ? poly : null;
+}
+
+const HALF = [[[0, 0], [0, 1], [1, 0]], [[1, 0], [0, 1], [1, 1]]]; // triangles (A, C, B), (B, C, D)
+
+/** Calls fn(poly, h, o, half) for every flat polygon of a cut cell; its corner heights are h[o … o + 3]. */
+export function eachFace(cell, fn) {
+  for (let mask = 0; mask < cell.H.length; mask++) {
+    const o = cell.H[mask];
+    if (o < 0) continue;
+    for (let t = 0; t < 2; t++) { const p = pieceOf(cell.L, cell.n, mask, HALF[t]); if (p) fn(p, cell.h, o, t); }
+  }
+}
+
+/** Height at (fx, fz) on the two triangles with corner heights h[o …] = A, B, C, D. */
+export function planeHeight(h, o, fx, fz) {
+  const B = h[o + 1], C = h[o + 2];
+  if (fx + fz <= 1) return h[o] + (B - h[o]) * fx + (C - h[o]) * fz;
+  return h[o + 3] + (C - h[o + 3]) * (1 - fx) + (B - h[o + 3]) * (1 - fz);
+}
+
+/**
+ * Pack a cell for getHeight at o (0 there = not built yet). One line (almost all cells): 1, a, b, c, then the
+ * heights A, B, C, D of the side with a·fx + b·fz + c <= 0 and of the other one; at 12 the grid's own height at
+ * the NE corner. More lines: n, p, with [L…, per mask the place of its heights, heights] at p.
+ */
+function pack(buf, o, p, c, some) {
+  if (c.n === 1) {
+    buf.set(c.L, o + 1);
+    for (let m = 0; m < 2; m++) for (let e = 0; e < 4; e++) buf[o + 4 + 4 * m + e] = c.h[some[m] + e];
+  } else {
+    const h0 = p + 3 * c.n + some.length;
+    buf[o + 1] = p;
+    buf.set([...c.L, ...some.map((m) => h0 + m), ...c.h], p);
+  }
+  buf[o] = c.n;
+}
+
+/** The grid's own height at the NE corner of cut cell `c`. */
+export const cornerHeight = (cuts, c) => cuts.buf[c * SLOT + 12];
+
+/** Height in cut cell number `c` at (fx, fz). */
+export function cutHeight(cuts, c, fx, fz) {
+  const { buf } = cuts, o = c * SLOT;
+  if (buf[o] === 0) cuts.cell(c);
+  const n = buf[o];
+  if (n === 1) return planeHeight(buf, buf[o + 1] * fx + buf[o + 2] * fz + buf[o + 3] > 0 ? o + 8 : o + 4, fx, fz);
+  const p = buf[o + 1];
+  let m = 0;
+  for (let l = 0; l < n; l++) if (buf[p + 3 * l] * fx + buf[p + 3 * l + 1] * fz + buf[p + 3 * l + 2] > 0) m |= 1 << l;
+  return planeHeight(buf, buf[p + 3 * n + m], fx, fz);
+}
+
+/** Where the lines of a cell cross the grid edge from corner p to corner r (cell units) → ts in (0, 1). */
+export function edgeCuts(cell, p, r, out) {
+  for (let l = 0; l < cell.n; l++) {
+    const a = cell.L[3 * l], b = cell.L[3 * l + 1], c = cell.L[3 * l + 2];
+    const d0 = a * p[0] + b * p[1] + c, d1 = a * r[0] + b * r[1] + c;
+    if ((d0 > 0) !== (d1 > 0)) out.push(d0 / (d0 - d1));
+  }
+  return out;
+}

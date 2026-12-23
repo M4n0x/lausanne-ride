@@ -15,6 +15,9 @@ Re-run when docks.json changes too.
     .venv/bin/python pipeline/props/textures.py   # CC0 ambientCG sets -> public/data/materials/props-*
 
 build.py also reads `public/data/buildings/footprints.bin.gz` (lanterns, terraces): re-run after buildings change.
+Street-name plates and wall lanterns go on footprint corners, but the game does not draw a wall at every corner (landmark
+models, open ground floors). `node tools/wall-mounts.mjs <dev server url> --write` finds the ones hanging in the air and adds
+their corners to `no_wall.json`; `build.py` then takes the next corner. Repeat until it reports none (w15: 68 -> 0).
 
     .venv/bin/python pipeline/props/fetch_city.py  # hydrants, stops, bollards... -> data-raw/props/city.json
 

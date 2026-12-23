@@ -1,0 +1,66 @@
+diff --git a/src/world/buildings/facade.js b/src/world/buildings/facade.js
+index e530495..5de43ec 100644
+--- a/src/world/buildings/facade.js
++++ b/src/world/buildings/facade.js
+@@ -24,7 +24,7 @@
+ //          camera), shifted by the per-group lean × roof height, with a CC0 tile normal / roughness close up.
+ //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
+ 
+-export const FACADE_CACHE_KEY = 'buildings-facade-v14';
++export const FACADE_CACHE_KEY = 'buildings-facade-v15';
+ export const PBR_SETS = ['facade-plaster', 'facade-molasse', 'roof-tiles'];
+ 
+ const VERT_HEAD = /* glsl */`
+@@ -339,6 +339,11 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
+     wall *= pc / max(bVtx, vec3(0.03));
+     houseEdge = bBox((vBU - hIdx * hb) * bBay, 0.05, bWu * bBay) * step(0.5, hIdx) * bNear;
+   }
++  // plaster: Lausanne reads white, grey and beige, not cream. Pull the palette to neutral, spread the brightness
++  {
++    float hW = bHash(vec2(bSeed, 41.0));
++    wall = mix(vec3(dot(wall, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.0, 0.99, 0.965), wall, 0.3 + 0.35 * hW) * (0.78 + 0.34 * bHash(vec2(bSeed, 43.0)));
++  }
+   if (bTall > 0.5 || bStoneM > 0.5) wall *= bStone(bUm, bV);  // ashlar courses
+   // large-scale weathering: patchy tone, rain streaks under the cornice, splash dirt at the foot
+   float macro = bNoise(vec2(bUm * 0.15, bP.y * 0.12) + bSeed);
+@@ -351,7 +356,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
+   // pale plaster: soft knee on the albedo (linear luminance over 0.40 -> slope 0.3, white ~0.52 = sRGB ~0.75) so
+   // sunlit white facades keep their window frames and mullions instead of blowing out (QA w12 oldtown-19, slopes-28)
+   float wL = dot(wall, vec3(0.2126, 0.7152, 0.0722));
+-  wall *= wL > 0.40 ? (0.40 + (wL - 0.40) * 0.3) / wL : 1.0;
++  wall *= wL > 0.50 ? (0.50 + (wL - 0.50) * 0.35) / wL : 1.0;
+   vec3 col = wall;
+   col = mix(col, bLin(vec3(0.42, 0.43, 0.44)), houseEdge);    // zinc downpipe on the party wall
+   bHgt += 0.05 * houseEdge;
+@@ -565,12 +570,12 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
+       frm = clamp(frm, 0.0, 1.0) * inGlass;
+       // the room seen through the pane is far dimmer than the facade (lit only through its windows): at 0.55 pale
+       // blinds and sheers read as bright as the plaster and whole facades washed out (QA w12 oldtown-19, gare-20)
+-      glassCol = room * (shopG ? 0.75 : 0.34);
++      glassCol = room * 0.16;
+       if (shopG) {
+         // shop glass reads as glass, not as a pale wall inside an arch (QA w12 flon-12, Lausanne Palace): the lit room
+         // dimmed behind the pane, plus the street / sky reflected in it (dark at the foot, sky-blue at the head)
+         vec3 refl = mix(vec3(0.035, 0.038, 0.042), bLin(vec3(0.52, 0.60, 0.70)), smoothstep(-ghh, ghh * 1.2, gym));
+-        glassCol = room * 0.42 + refl * 0.2;
++        glassCol = room * 0.24 + refl * 0.1;
+       }
+       vec3 frC = shopG || eMod > 0.5 ? vec3(0.06, 0.06, 0.065) : ePost > 0.5 ? bLin(vec3(0.62, 0.60, 0.56)) : vec3(0.72, 0.71, 0.68);
+       glassCol = mix(glassCol, frC, frm);
+@@ -625,7 +630,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
+     // the same soft knee as the plaster, on what the bays add: white frames, sills, blinds and sheers were up to
+     // linear 0.75, brighter than the kneed wall, and read as glare on sunlit facades (QA w12 oldtown-19)
+     float aL = dot(bAlbedo, vec3(0.2126, 0.7152, 0.0722));
+-    bAlbedo *= aL > 0.40 ? (0.40 + (aL - 0.40) * 0.3) / aL : 1.0;
++    bAlbedo *= aL > 0.50 ? (0.50 + (aL - 0.50) * 0.35) / aL : 1.0;
+   } else {
+     bAlbedo = col;
+   }
+@@ -667,6 +672,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
+ } else if (bKind > 0.5) {
+   // ================================================================ plain walls, wall caps, passages
+   bAlbedo *= mix(vec3(1.0), bPDet, 0.7);
++  if (bFacade > 0.5) bAlbedo = mix(vec3(dot(bAlbedo, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.0, 0.99, 0.965), bAlbedo, 0.3 + 0.35 * bHash(vec2(bSeed, 41.0))) * (0.78 + 0.34 * bHash(vec2(bSeed, 43.0)));
+   if (bFacade > 0.5) {
+     // blank side walls get the windowed fronts' weathering (patchy tone, streaks under the eaves, damp foot, a darker
+     // base course) and the same plaster knee: a white gable was brighter than its own front (QA w12 ouchy-31, oldtown-19)

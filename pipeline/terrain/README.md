@@ -230,3 +230,18 @@ Re-run `pipeline/walls/build.py --heights`, quays and landmarks afterwards.
   fill from the rim. The one listed box is the Place de l'Europe slot, a structure removed from the DTM.
 - **16, roof parks:** only vertices whose 8 neighbours are all on the roof grid get lifted.
 - **15b, outer ring:** a vertex stays at most `FS_NB` (0.3 m) above its lowest riding neighbour.
+
+## Wave 15: errors in the survey, roof parks, lone points
+
+- **`survey_fixes.py`**: places where swissALTI3D itself is wrong today (a building site, a pit left where a cellar or a
+  shaft was open on the day of the flight, a square that has been rebuilt since). Each fix is a polygon with the levels
+  read from the photo, the neighbouring streets or OSM, applied to the original ground before anything else; walls read
+  the same corrected ground (`hgt_orig`). Add a place there rather than in a later stage.
+- **Roof park Mon-Repos** (`ROOF_PARK_EDGES`, `roof_park_lawn()`): the lawn is a plane that dips under the car park's flat
+  roof along a straight line behind the façade. The whole outline counts as building in stages 14 and 15 (`bld_s`), so the
+  old slope under it no longer comes out through the façade.
+- **17b lone points**: one vertex or a pair more than 0.9 m above (below) the third-highest (third-lowest) of its
+  neighbours takes that neighbour's level: shafts, kiosks and hedges left in the survey were pyramids and holes 4 m wide.
+  Not on ways, in buildings, in the lake or on its shoreline (the tip of a jetty is no spike), under decks or within
+  3 m of a wall.
+- Steps in the ground are walls now, not ground: see `pipeline/walls/README.md`, "Cliffs".

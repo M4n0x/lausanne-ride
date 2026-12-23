@@ -93,3 +93,42 @@ test('no trunk on open metro/tram track, railway, platforms, shelters, stop pole
   const bad = trees.map((t) => [occupied(t.x, t.z), t.x, t.z]).filter((b) => b[0]);
   assert.equal(bad.length, 0, `${bad.length} ${JSON.stringify(bad.slice(0, 4))}`);
 });
+
+test('trunks keep clear of roof edges, street lamps and fountain basins', async () => {
+  const { loadOverhead } = await import('../pipeline/trees/overhead.mjs');
+  const { parseProps } = await import('../src/world/props/format.js');
+  const { pointInRing } = await import('../src/physics/collision.js');
+  const { roofs, CELL } = await loadOverhead();
+  const { lamps, fountains } = parseProps(await assets.loadJSON('props/props.json'));
+  const bad = [];
+  for (const t of trees) {
+    const y = hf.getHeight(t.x, t.z);
+    if (lamps.some((l) => Math.hypot(l.x - t.x, l.z - t.z) < 0.9)) bad.push(['lamp', t.x, t.z]);
+    if (fountains.some((f) => Math.hypot(f.x - t.x, f.z - t.z) < f.r + 0.8)) bad.push(['basin', t.x, t.z]);
+    for (const [dx, dz] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) {
+      const over = roofs.get(`${Math.floor((t.x + dx) / CELL)},${Math.floor((t.z + dz) / CELL)}`) || [];
+      if (over.some((r) => r.y > y + 1.5 && pointInRing(t.x + dx, t.z + dz, r.ring))) { bad.push(['roof', t.x, t.z]); break; }
+    }
+  }
+  assert.equal(bad.length, 0, `${bad.length} ${JSON.stringify(bad.slice(0, 4))}`);
+});
+
+test('models: flared foot, bark coordinates on wood, triangle budget', async () => {
+  const { createModels, VARIANTS } = await import('../src/world/trees/geometry.js');
+  const [near, mid] = [createModels(0), createModels(1)];
+  const mean = (m) => trees.reduce((n, t) => n + m[t.type * VARIANTS].index.count / 3, 0) / trees.length;
+  assert.ok(mean(near) <= 2500 && mean(mid) <= 230, `${mean(near)} ${mean(mid)}`);
+  for (const g of near) {
+    const p = g.attributes.position, leaf = g.attributes.leaf, col = g.attributes.color, girth = { foot: 0, chest: 0 };
+    for (let i = 0; i < p.count; i++) {
+      if (leaf.getX(i) > 0) continue;
+      const kind = -leaf.getX(i);
+      assert.ok(kind > 0 && kind < 6 && kind % 1 > 0.001 && kind % 1 < 0.2, `bark layer + radius ${kind}`);
+      assert.ok(col.getY(i) >= 0 && col.getY(i) <= 1 && Number.isFinite(col.getZ(i)));
+      const r = Math.hypot(p.getX(i), p.getZ(i)), y = p.getY(i);
+      if (Math.abs(y) < 1e-6) girth.foot = Math.max(girth.foot, r);
+      if (y > 0.09 && y < 0.2 && r < 0.05) girth.chest = Math.max(girth.chest, r);
+    }
+    assert.ok(girth.foot > girth.chest * 1.3, `foot ${girth.foot} chest ${girth.chest}`);
+  }
+});

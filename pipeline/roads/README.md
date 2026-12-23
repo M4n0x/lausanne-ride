@@ -71,12 +71,11 @@ Curbs: `planCurbs` / `curbRun` in build.js (granite, 0.13 m, where sidewalks or 
 
 ```sh
 .venv/bin/python pipeline/roads/lawns.py                     # orthophoto lawns inside paved areas -> data-raw/roads-real/lawns.json
-.venv/bin/python pipeline/roads/build_roads.py --areas-only  # re-cut areas.bin.gz + render.json (keeps `lift`)
+.venv/bin/python pipeline/roads/build_roads.py                # re-cut the squares
 ```
 
 `lawns.py` uses the grass pipeline's greenness test (ExG, saturation, low canopy height) restricted to the paved
-mask, and it is idempotent. `build_areas` subtracts the lawns (25 lawns, 1573 m²). When `lawns.json` is missing,
-`--areas-only` reproduces the earlier output byte for byte. After a re-cut, rerun the grass mask, which reads areas.bin.gz.
+mask, and it is idempotent. `build_areas` subtracts the lawns (25 lawns, 1573 m²). After a re-cut, rerun the grass mask, which reads areas.bin.gz.
 
 Named bridges (`src/world/roads/bridges.js`; `bridgeLayout` is shared by the renderer and the colliders):
 - Grand-Pont: 19 round arches with 7.2 m openings, dark ashlar, impost and coping bands, a 2022 concrete deck
@@ -90,7 +89,7 @@ set total is 3.1 MB.
 ## Wave 7: slab squares and Swiss road markings
 
 ```sh
-.venv/bin/python pipeline/roads/build_roads.py --areas-only   # squares: setts / slabs / gravel / asphalt from the OSM surface
+.venv/bin/python pipeline/roads/build_roads.py                # squares: setts / slabs / gravel / asphalt from the OSM surface
 .venv/bin/python pipeline/roads/markings.py                   # -> public/data/roads/markings.json.gz
 ```
 
@@ -146,3 +145,21 @@ to the part next to the way or another deck. Railings therefore open only where 
   bars are clipped to the carriageway. markings.py: ZONE 30 only where one-way traffic enters, stencils
   clear of the gutters and of parking bays, lane lines stop at stop lines, parking bands fit the width.
 - Bridge bodies are their own mesh and cast shadows (16 draw calls).
+
+## Wave 15: roads that lie on the ground
+
+`build_roads.py` always does a full run (about 8 s; `--areas-only` is gone, it had stopped working). New steps:
+- `CUTS`: stretches of ways that run through a building or out over the lake are cut, with the reason for each. The part
+  behind a gap gets a way id from 2 000 000 000 up, cut ends get node ids from 9.1e12 up.
+- `fit_areas.mjs`, run at the end: takes the squares off banks steeper than 25 degrees (not off low ones, at most 1.6 m
+  from top to bottom: ramps beside steps) and removes the triangles the ground does not need (2 cm). It reads the
+  heightfield and the walls, so run `build_roads.py` again after a terrain or wall bake.
+- Cobbled streets (`residential`, `living_street`) are paved up to their pavements.
+- `CURATED_SQUARES` holds the places OSM has as a line only (Escaliers du Marché: a paved slope with the covered stairs
+  beside it). `STEEP_SQUARES` names the ones that really are steep: the 25 degree rule above leaves them paved.
+
+In the game, `src/world/roads/build.js` places the footways first (`fitFootways`): a path pushed off a carriageway keeps
+its bends (`easeShift`), and a path mapped along a wall or a drop lies wholly on one side of it (`ledgeShift`). Walkways
+over roofs (`buildings/roofways.json`, colliders of the buildings layer) are drawn as pavement decks. Then
+`src/world/roads/drape.js` fits every ribbon and disc to the ground. `test/roads.test.js` keeps the road
+area under the ground below 300 m2 (4 cm) and 50 m2 (8 cm).

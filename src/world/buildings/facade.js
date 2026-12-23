@@ -9,7 +9,7 @@
 //   aExt  u16 × 4: x = (v + 100) × 100, v = metres above the facade's street level (walls) / across the shed;
 //         y = flags: bay width cm (bits 0-9) | 1024 shopfront | 2048 shed roof | 4096 facade | 8192 tall
 //         (neo-Gothic) | 16384 balconies | 32768 stone/molasse material;
-//         z = facade height × 100 (walls); w = roof height above the DTM × 2 (roofs) / balcony code (walls:
+//         z = era << 13 | street-door bays << 11 (0 none, 1 every 4th, 2 every 5th, 3 every 7th) | facade height × 20 (walls); w = roof height above the DTM × 2 (roofs) / balcony code (walls:
 //         bits 0-1 pattern + 1, bit 2 parity, bits 3-10 bay count, bits 11-14 top balcony floor)
 //
 // Looks:
@@ -24,7 +24,8 @@
 //          camera), shifted by the per-group lean × roof height, with a CC0 tile normal / roughness close up.
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
-export const FACADE_CACHE_KEY = 'buildings-facade-v14';
+import { uploadLayers } from '../../core/release.js';
+export const FACADE_CACHE_KEY = 'buildings-facade-v17';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse', 'roof-tiles'];
 
 const VERT_HEAD = /* glsl */`
@@ -41,14 +42,16 @@ flat varying float vBH;
 flat varying float vBB;
 flat varying float vBE;
 flat varying float vBRE;
-flat varying float vBM;`;
+flat varying float vBM;
+flat varying float vBD;`;
 
 const VERT_BODY = /* glsl */`
 vBCol = aCol;
 vBU = aU * 0.01;
 vBF = aExt.y;
 vBV = aExt.x * 0.01 - 100.0;
-vBH = mod(aExt.z, 8192.0) * 0.05;
+vBH = mod(aExt.z, 2048.0) * 0.05;
+vBD = mod(floor(aExt.z / 2048.0 + 0.0002), 4.0);
 vBE = floor(aExt.z / 8192.0 + 0.01);
 vBB = aExt.w;
 vBR = mod(aExt.w, 4096.0) * 0.5;
@@ -68,6 +71,7 @@ flat varying float vBB;
 flat varying float vBE;
 flat varying float vBRE;
 flat varying float vBM;
+flat varying float vBD;
 uniform float uBPbr;
 uniform sampler2DArray uBAlb;
 uniform sampler2DArray uBNrm;
@@ -229,6 +233,7 @@ float bIsWall = 1.0 - smoothstep(0.3, 0.4, abs(bN.y));
 float bDist = length(vViewPosition);
 float bNear = 1.0 - smoothstep(110.0, 170.0, bDist);   // fine detail
 float bGlassAmt = 0.0;
+float bLamp = 0.0;         // passage ceiling lamps (emitted light)
 float bRough = -1.0;
 float bAO = 1.0;
 float bHgt = 0.0;          // relief (m) for the derivative bump
@@ -327,16 +332,18 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   float dTop = vBH - bV;                                   // metres below the eaves
   vec3 wall = bAlbedo * mix(vec3(1.0), bPDet, 0.85);
   // old town: a block of narrow houses (2-3 bays each), each in its own plaster colour, a downpipe between
-  float houseEdge = 0.0;
+  float houseEdge = 0.0, bHouse = 0.0;                     // bHouse: which house of the block (shutters)
   if (eOld > 0.5 && bKind < 1.5 && bBay > 0.5 && bStoneM < 0.5) {
     float hb = 2.0 + floor(bHash(vec2(bSeed, 21.0)) * 2.0);
     float hIdx = floor(floor(vBU) / hb);
-    float hc = bHash(vec2(hIdx, bSeed + 31.0));
-    vec3 pc = hc < 0.22 ? vec3(0.89, 0.87, 0.83) : hc < 0.36 ? vec3(0.894, 0.847, 0.75) : hc < 0.47 ? vec3(0.851, 0.769, 0.624)
-            : hc < 0.57 ? vec3(0.867, 0.71, 0.635) : hc < 0.64 ? vec3(0.847, 0.686, 0.639) : hc < 0.74 ? vec3(0.788, 0.804, 0.741)
-            : hc < 0.82 ? vec3(0.878, 0.835, 0.698) : hc < 0.9 ? vec3(0.827, 0.847, 0.851) : vec3(0.91, 0.863, 0.796);
+    float hc = bHash(vec2(hIdx + floor(dot(bVtx, vec3(97.0, 61.0, 31.0)) + 0.37), bSeed + 31.0));
+    vec3 pc = hc < 0.24 ? vec3(0.90, 0.892, 0.868) : hc < 0.38 ? vec3(0.867, 0.838, 0.79) : hc < 0.48 ? vec3(0.835, 0.745, 0.58)
+            : hc < 0.58 ? vec3(0.863, 0.71, 0.65) : hc < 0.65 ? vec3(0.824, 0.655, 0.58) : hc < 0.76 ? vec3(0.757, 0.745, 0.722)
+            : hc < 0.81 ? vec3(0.886, 0.839, 0.71) : hc < 0.9 ? vec3(0.812, 0.824, 0.827) : vec3(0.83, 0.825, 0.81);
     pc = pow(pc, vec3(2.2)) * (0.95 + 0.1 * bHash(vec2(hIdx, bSeed + 5.0)));
-    wall *= pc / max(bVtx, vec3(0.03));
+    // the first house keeps its own colour: the pipeline gives each real house one (GWR entry / known look)
+    if (hIdx > 0.5) wall *= pc / max(bVtx, vec3(0.03));
+    bHouse = hIdx + floor(dot(bVtx, vec3(97.0, 61.0, 31.0)) + 0.37);
     houseEdge = bBox((vBU - hIdx * hb) * bBay, 0.05, bWu * bBay) * step(0.5, hIdx) * bNear;
   }
   if (bTall > 0.5 || bStoneM > 0.5) wall *= bStone(bUm, bV);  // ashlar courses
@@ -347,7 +354,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   float topStreak = (1.0 - smoothstep(0.0, 3.5 + 2.0 * hA, dTop)) * smoothstep(0.35, 0.9, streakN);
   float foot = 1.0 - smoothstep(0.0, 0.9 + 0.6 * hB, bV);
   wall *= (1.0 - 0.16 * topStreak) * (1.0 - 0.22 * foot);
-  wall = mix(wall, wall * vec3(0.92, 0.95, 0.88), foot * 0.5);   // greenish damp at the foot
+  wall = mix(wall, wall * vec3(0.91, 0.93, 0.90), foot * 0.5);   // damp at the foot
   // pale plaster: soft knee on the albedo (linear luminance over 0.40 -> slope 0.3, white ~0.52 = sRGB ~0.75) so
   // sunlit white facades keep their window frames and mullions instead of blowing out (QA w12 oldtown-19, slopes-28)
   float wL = dot(wall, vec3(0.2126, 0.7152, 0.0722));
@@ -358,7 +365,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   float inPl = bBelow(bV, plinthH, bWv);
   // ground-floor stone: darker, cooler, rusticated joints
   // (old town: grey-green molasse; Belle Époque: deep rustication; post-war / modern: plain darker base)
-  vec3 stone = mix(wall * vec3(0.74, 0.74, 0.72), bLin(vec3(0.60, 0.61, 0.54)) * (0.9 + 0.2 * macro), eOld * 0.85);
+  vec3 stone = mix(wall * vec3(0.74, 0.74, 0.72), bLin(vec3(0.61, 0.605, 0.57)) * (0.9 + 0.2 * macro), eOld * 0.85);
   float joint = bLines(bV / 0.42, 0.08, bWv / 0.42) * bNear * (1.0 - ePost - eMod);
   stone *= 1.0 - (0.18 + 0.12 * eBelle) * joint;
   col = mix(col, stone, inPl);
@@ -395,13 +402,14 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     // over the bay, in facade metres (gS). Openings it would slice are lifted (shop windows) or left out (windows),
     // and the fascia band goes where the ground floor is buried. pnl: a shopfront panel stands here (shopfronts
     // layer): no procedural shop windows, arches or fascia behind it (QA w11 stfrancois-15, oldtown-18, flon-25)
-    float gS = -1000.0, pnl = 0.0;
+    float gS = -1000.0, gD = 0.0, pnl = 0.0;
     if (uBStOn > 0.5) {
       vec2 nH = normalize(bN.xz + vec2(1e-5));
       vec2 tH = normalize(bTw.xz + vec2(1e-5));
       vec2 b0 = bP.xz - tH * ((fract(vBU) - 0.5) * bBay), bc = b0 + nH * 1.2;
       float hwb = max(0.5 * bBay - 0.25, 0.2);
       gS = max(bStreet(bc - tH * hwb), bStreet(bc + tH * hwb)) - (bP.y - bV);
+      gD = bStreet(b0 + nH * 0.5) - (bP.y - bV);
       // per bay (centre and both edges), so no window is cut where a 2 m mask cell ends
       pnl = max(bPanel(b0, nH), max(bPanel(b0 - tH * hwb, nH), bPanel(b0 + tH * hwb, nH)));
     }
@@ -428,11 +436,15 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     isBal *= mix(1.0, max(step(flIdx, 0.5), step(fmax - 1.5, flIdx)), ends);
     isBal *= pat < 1.5 ? 1.0 : pat < 2.5 ? step(abs(mod(bayIdx, 2.0) - par), 0.1) : step(abs(bayIdx - (nb - 1.0) * 0.5), 1.0);
     float sill = mix(sillH, 0.03, isBal);
+    // a top storey lower than the others keeps its windows, lower ones (under 0.7 m: none)
+    float eaveY = vBH - plinthH - flIdx * pitch - 0.16;
+    if (sillH + wh > eaveY && eaveY - sillH > 0.7) wh = eaveY - sillH;
     float wTop = sillH + wh;
     float hh = 0.5 * (wTop - sill), hw = 0.5 * ww;
     float ym = yFl - (sill + hh);                   // metres from the window centre
     float up = 1.0 - inPl;
     up *= step(gS + 0.15, plinthH + flIdx * pitch + sill);     // a window the street would cut: plain wall
+    up *= step(plinthH + flIdx * pitch + wTop + 0.05, vBH);     // ... or the eaves (QA w13 stfrancois-20)
     float win = bOpening(xm, ym, hw, hh, wx, bWv, bTall) * up;
     float sW = eOld > 0.5 ? 0.17 : eBelle > 0.5 ? 0.16 : eInter > 0.5 ? 0.08 : (ePost + eMod) > 0.5 ? 0.0 : 0.14;
     float surround = sW > 0.0 ? bOpening(xm, ym, hw + sW, hh + sW, wx, bWv, bTall) * up - win : 0.0;
@@ -471,10 +483,10 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       bHgt += 0.05 * frame;
     }
     float pShut = eOld > 0.5 ? 0.82 : eBelle > 0.5 ? 0.25 : (ePost + eMod) > 0.5 ? 0.0 : 0.45;
-    float hasShut = step(1.0 - pShut, bHash(vec2(bSeed, 11.3))) * (1.0 - bTall) * (1.0 - bStoneM);
+    float hasShut = step(1.0 - pShut, bHash(vec2(bSeed + bHouse, 11.3))) * (1.0 - bTall) * (1.0 - bStoneM);
     float sw = min(hw, 0.5 * bBay - hw - 0.12);
     float shut = hasShut * step(0.28, sw) * bBox(abs(xm) - hw - 0.15 - 0.5 * sw, 0.5 * sw, wx) * bBox(ym, hh + 0.04, bWv) * up;
-    float hs = bHash(vec2(bSeed, 5.9));
+    float hs = bHash(vec2(bSeed + bHouse, 5.9));
     vec3 shutCol = hs < 0.35 ? vec3(0.07, 0.12, 0.08) : hs < 0.6 ? vec3(0.20, 0.21, 0.20) : hs < 0.8 ? vec3(0.16, 0.13, 0.08) : vec3(0.45, 0.42, 0.36);
     // old town: green / teal, grey, off-white, oxblood or plain wood (escaliers-1, palud-1)
     if (eOld > 0.5) shutCol = hs < 0.3 ? bLin(vec3(0.20, 0.36, 0.28)) : hs < 0.42 ? bLin(vec3(0.12, 0.31, 0.31))
@@ -482,9 +494,9 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
                            : hs < 0.88 ? bLin(vec3(0.46, 0.17, 0.14)) : bLin(vec3(0.45, 0.32, 0.20));
     float louvre = 1.0 - 0.35 * (1.0 - bBox(fract(ym / 0.07) - 0.5, 0.33, bWv / 0.07)) * bNear;
     float rid = bayIdx * 13.0 + flIdx * 7.0 + bSeed * 1.37;
-    vec3 surCol = mix(wall, bLin(vec3(0.68, 0.67, 0.60)) * (0.9 + 0.2 * macro), bStoneM > 0.5 ? 0.2 : 0.55);
-    if (eOld > 0.5) surCol = mix(wall, bLin(vec3(0.62, 0.63, 0.56)) * (0.88 + 0.24 * macro), 0.9);    // molasse surrounds
-    else if (eBelle > 0.5) surCol = mix(wall * vec3(1.04, 1.02, 0.97), bLin(vec3(0.80, 0.75, 0.64)), bStoneM > 0.5 ? 0.15 : 0.5);
+    vec3 surCol = mix(wall, bLin(vec3(0.68, 0.67, 0.635)) * (0.9 + 0.2 * macro), bStoneM > 0.5 ? 0.2 : 0.55);
+    if (eOld > 0.5) surCol = mix(wall, bLin(vec3(0.63, 0.625, 0.585)) * (0.88 + 0.24 * macro), 0.9);    // molasse surrounds
+    else if (eBelle > 0.5) surCol = mix(wall * vec3(1.04, 1.02, 0.97), bLin(vec3(0.80, 0.775, 0.725)), bStoneM > 0.5 ? 0.15 : 0.5);
     else if (eInter > 0.5) surCol = wall * 1.05;
     // ---- ground floor: shop windows under a fascia, or small windows + a door
     float gy = bV;
@@ -493,15 +505,86 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     // shop window: sill 0.35 m over the floor line, or 8 cm over the highest street of the bay; head plinth - 0.8
     // under the fascia, or plinth - 0.35 where the street is too high for one (the window keeps >= 1 m of glass)
     float fasOK = step(gS + 2.3, plinthH - 0.74);
-    float sBot = max(0.35, gS + 0.08), sHalf = 0.5 * (plinthH - 0.35 - 0.45 * fasOK - sBot);
-    if (bShop > 0.5) {
+    float sBot = max(0.35, gS + 0.08), sHalf = 0.5 * (min(plinthH - 0.35 - 0.45 * fasOK, vBH - 0.25) - sBot);
+    // Lower storeys (QA w13 flon-13, slopes-13): where the street falls along the facade, the wall between it and the
+    // ground-floor line is no blank plinth: whole storeys fit below, and the lowest one follows the street bay by bay
+    // (shop windows, garages, a coach door, cellar windows), as on Lausanne's slopes. nS = storeys below this bay.
+    float drop = gS > -900.0 ? max(-gS, 0.0) : 0.0;
+    float nS = floor((drop + 0.7) / pitch);
+    // the opening this fragment can belong to: centre height, half width, half height (gWin, shopWin and door below)
+    float gC = 0.0, gHw = hw * 0.85, gHh = 0.0;
+    vec3 doorCol = bLin(vec3(0.27, 0.19, 0.13));
+    if (bV < 0.0) {
+      float sN = ceil(-bV / pitch - 1e-4);                 // 1 = the storey right under the ground floor
+      float fS = -sN * pitch, hS = pitch;                  // its floor line and height
+      float r1 = bHash(vec2(bayIdx + 19.0 * sN, bSeed + 2.0)), rB = bHash(vec2(bSeed, 41.0 + floor(vBH)));
+      float low = step(nS - 0.5, sN) * step(sN, nS + 0.5);  // the storey on the street
+      if (sN <= nS + 0.5 && low < 0.5) {
+        gC = fS + 1.65; gHh = 0.72;                         // a storey between: ordinary windows
+      } else if (low > 0.5) {
+        float g0 = max(gS, fS), head = fS + hS - 0.45;
+        float roomH = head - g0;
+        float gar = (ePost + eMod + eInter) * step(0.35, rB) + (1.0 - ePost - eMod - eInter) * step(0.75, rB);
+        if (bShop > 0.5 && roomH > 1.7) {
+          float b1 = g0 + 0.35 * step(gS, fS + 0.1) + 0.08;
+          gC = 0.5 * (b1 + head - 0.2); gHh = 0.5 * (head - 0.2 - b1); gHw = 0.5 * bBay - 0.28;
+          shopWin = (1.0 - pnl) * bBox(xm, gHw, wx) * bBox(gy - gC, gHh, bWv);
+          shopFrame = (1.0 - pnl) * bBox(xm, gHw + 0.08, wx) * bBox(gy - gC, gHh + 0.08, bWv) - shopWin;
+        } else if (gar > 0.5 && roomH > 2.05 && bBay > 2.3 && mod(bayIdx + floor(rB * 13.0), 4.0) < 2.5) {
+          // garages: up-and-over doors on the street, metal, ribbed
+          gHw = min(0.5 * bBay - 0.2, 1.3); gHh = 1.05; gC = g0 + 1.05;
+          door = bBox(xm, gHw, wx) * bBox(gy - gC, gHh, bWv);
+          doorCol = rB < 0.6 ? bLin(vec3(0.66, 0.66, 0.64)) : rB < 0.8 ? bLin(vec3(0.44, 0.40, 0.35)) : bLin(vec3(0.36, 0.42, 0.40));
+          doorCol *= 1.0 - 0.3 * (1.0 - bBox(fract((gy - g0) / 0.21) - 0.5, 0.42, bWv / 0.21)) * bNear;
+        } else if (r1 < 0.2 && roomH > 2.3 && bBay > 2.0) {
+          // a coach / cellar door: two boarded leaves
+          gHw = min(0.5 * bBay - 0.35, 0.95); gHh = 1.15; gC = g0 + 1.15;
+          door = bBox(xm, gHw, wx) * bBox(gy - gC, gHh, bWv);
+          doorCol = dot(shutCol, vec3(0.33)) > 0.12 ? bLin(vec3(0.33, 0.25, 0.18)) : mix(shutCol, bLin(vec3(0.30, 0.22, 0.15)), 0.4);
+          doorCol *= 1.0 - 0.35 * bBox(gy - gC - 0.35, 0.05, bWv) * bNear;   // ledge
+          doorCol *= (0.85 + 0.15 * step(0.5, fract(xm / 0.28))) * (1.0 - 0.6 * bBox(xm, 0.012, wx) * bNear);
+        } else if (r1 < 0.86) {
+          float b1 = max(fS + 0.95, gS + 0.35);
+          gHh = 0.5 * (head - 0.15 - b1); gC = b1 + gHh;
+          if (gHh < 0.55) { gHh = min(gHh, 0.28); gC = head - 0.15 - gHh; gHw = min(gHw, 0.5); }   // only a cellar light
+        }
+      } else if (sN < 1.5 && drop > 1.25) {
+        gHh = 0.2; gHw = min(gHw, 0.42); gC = -0.65;        // less than a storey: a cellar light in the plinth
+        if (gS + 0.3 > gC - gHh || r1 > 0.7) gHh = 0.0;
+      }
+      if (gHh > 0.15 && door + shopWin + shopFrame <= 0.0 && bShop * low < 0.5) gWin = bBox(xm, gHw, wx) * bBox(gy - gC, gHh, bWv);
+    } else if (bShop > 0.5 && nS < 0.5) {
+      gC = sBot + sHalf; gHh = sHalf; gHw = 0.5 * bBay - 0.28;
       float okS = step(1.0, 2.0 * sHalf) * (1.0 - pnl);
       shopWin = okS * bOpening(xm, gy - sBot - sHalf, 0.5 * bBay - 0.28, sHalf, wx, bWv, 2.0 * eBelle);
       shopFrame = okS * bOpening(xm, gy - sBot - sHalf, 0.5 * bBay - 0.2, sHalf + 0.08, wx, bWv, 2.0 * eBelle) - shopWin;
       fascia = (1.0 - pnl) * fasOK * bBox(gy - (plinthH - 0.5), 0.24, bWv);
     } else {
       // street doors are instanced on the piers with their sill on the local street (details.js, QA w10)
-      gWin = (1.0 - pnl) * step(gS + 0.25, 1.25) * bBox(xm, hw * 0.85, wx) * bBox(gy - 0.5 * (plinthH + 0.6), 0.5 * (plinthH - 1.9), bWv);
+      // (its head stays under the eaves of a low building)
+      float hd = min(plinthH - 0.35, vBH - 0.3);
+      gHh = 0.5 * (hd - 1.25); gC = 1.25 + gHh;
+      gWin = (1.0 - pnl) * step(gS + 0.25, 1.25) * step(0.3, gHh) * bBox(xm, gHw, wx) * bBox(gy - gC, gHh, bWv);
+    }
+    // the bay of a street door (instanced, details.js) has no window beside / behind it (QA w13 gare-08, ouchy-23)
+    if (vBD > 0.5) {
+      float isD = vBD < 1.5 ? step(abs(mod(bayIdx, 4.0) - 1.0), 0.1) : vBD < 2.5 ? step(abs(mod(bayIdx, 5.0) - 2.0), 0.1)
+                : step(abs(mod(bayIdx, 7.0) - 3.0), 0.1);
+      isD *= step(gC - gHh, gD + 2.7) * step(gD - 0.3, gC + gHh);
+      gWin *= 1.0 - isD; door *= 1.0 - isD;
+    }
+    // garage and cellar doors sit in a frame (stone on old houses, a thin dark reveal on new ones)
+    if (bV < 0.0 && gHh > 1.0 && bShop < 0.5 && gWin <= 0.0) {
+      float isG = step(0.5, bBox(xm, gHw + 0.14, wx) * bBox(gy - gC - 0.07, gHh + 0.07, bWv)) * (1.0 - door);
+      surround = max(surround, isG * step(0.01, sW));
+      bAO *= 1.0 - 0.45 * isG * step(sW, 0.01);
+      bAO *= 1.0 - 0.35 * door * smoothstep(gHh - 0.3, gHh, gy - gC);        // shadow of the lintel
+    }
+    // stone surrounds on the windows below the first floor
+    if (gHh > 0.15 && gWin <= 0.0 && door + shopWin + shopFrame <= 0.0 && inPl > 0.5 && sW > 0.0 && bShop < 0.5 && pnl < 0.5) {
+      float isD2 = vBD < 0.5 ? 0.0 : vBD < 1.5 ? step(abs(mod(bayIdx, 4.0) - 1.0), 0.1) : vBD < 2.5 ? step(abs(mod(bayIdx, 5.0) - 2.0), 0.1)
+                 : step(abs(mod(bayIdx, 7.0) - 3.0), 0.1);
+      surround = max(surround, bBox(xm, gHw + 0.13, wx) * bBox(gy - gC, gHh + 0.13, bWv) * (1.0 - isD2) * step(gS + 0.26, gC - gHh));
     }
     // fascia: painted timber / metal in the muted tones of Lausanne's shop bands (charcoal, bronze, olive grey,
     // slate, or the wall's own stone) instead of saturated primaries (QA w11 stfrancois-17)
@@ -522,16 +605,18 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       vec2 off = d.xy * (rec / -d.z);
       bool shopG = shopWin > 0.5;
       float gxm = xm + off.x;
-      float gym = (shopG ? gy - sBot - sHalf : (gWin > 0.5 ? gy - 0.5 * (plinthH + 0.6) : ym)) + off.y;
-      float ghw = shopG ? 0.5 * bBay - 0.28 : (gWin > 0.5 ? hw * 0.85 : hw);
-      float ghh = shopG ? sHalf : (gWin > 0.5 ? 0.5 * (plinthH - 1.9) : hh);
-      float inGlass = bOpening(gxm, gym, ghw, ghh, wx, bWv, shopG ? 2.0 * eBelle : bTall);
+      bool lowG = shopG || gWin > 0.5;
+      float gym = (lowG ? gy - gC : ym) + off.y;
+      float ghw = lowG ? gHw : hw;
+      float ghh = lowG ? gHh : hh;
+      float gArch = bV < 0.0 || gWin > 0.5 ? 0.0 : shopG ? 2.0 * eBelle : bTall;
+      float inGlass = bOpening(gxm, gym, ghw, ghh, wx, bWv, gArch);
       revealA = 1.0 - inGlass;
       // room behind: floor at the floor line
-      float floorY = shopG || gWin > 0.5 ? gy - 0.0 : yFl;
+      float floorY = lowG ? (bV < 0.0 ? mod(bV, pitch) : gy) : yFl;
       vec3 p = vec3(gxm, floorY + off.y, -rec);
       float W = shopG ? bBay : bBay;
-      vec3 room = bRoom(p, d, W, shopG ? plinthH - 0.2 : pitch - 0.3, shopG ? 6.0 : 4.0 + 2.0 * bHash(vec2(rid, 2.0)), rid);
+      vec3 room = bRoom(p, d, W, shopG && bV > 0.0 ? plinthH - 0.2 : pitch - 0.3, shopG ? 6.0 : 4.0 + 2.0 * bHash(vec2(rid, 2.0)), rid);
       // curtains / blinds / sheers at the glass
       float rc = bHash(vec2(rid, 6.6));
       float yg = (gym + ghh) / (2.0 * ghh);           // 0 bottom .. 1 top of the glass
@@ -565,12 +650,13 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       frm = clamp(frm, 0.0, 1.0) * inGlass;
       // the room seen through the pane is far dimmer than the facade (lit only through its windows): at 0.55 pale
       // blinds and sheers read as bright as the plaster and whole facades washed out (QA w12 oldtown-19, gare-20)
-      glassCol = room * (shopG ? 0.75 : 0.34);
+      // by day a real window is dark from the street, with the sky in its upper part (20 photos, wave 15)
+      vec3 refl = mix(vec3(0.03, 0.033, 0.038), bLin(vec3(0.50, 0.58, 0.68)), smoothstep(-ghh * 0.2, ghh * 1.3, gym));
+      glassCol = room * 0.15 + refl * 0.13;
       if (shopG) {
         // shop glass reads as glass, not as a pale wall inside an arch (QA w12 flon-12, Lausanne Palace): the lit room
         // dimmed behind the pane, plus the street / sky reflected in it (dark at the foot, sky-blue at the head)
-        vec3 refl = mix(vec3(0.035, 0.038, 0.042), bLin(vec3(0.52, 0.60, 0.70)), smoothstep(-ghh, ghh * 1.2, gym));
-        glassCol = room * 0.42 + refl * 0.2;
+        glassCol = room * 0.30 + refl * 0.18;
       }
       vec3 frC = shopG || eMod > 0.5 ? vec3(0.06, 0.06, 0.065) : ePost > 0.5 ? bLin(vec3(0.62, 0.60, 0.56)) : vec3(0.72, 0.71, 0.68);
       glassCol = mix(glassCol, frC, frm);
@@ -590,7 +676,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       vec3 Ls = vec3(dot(Lw, bTw), Lw.y, dot(Lw, Nw));
       if (Ls.z > 0.02) {
         vec2 sh = Ls.xy * (rec / Ls.z);
-        float gLit = bOpening(gxm + sh.x, gym + sh.y, ghw, ghh, wx, bWv, shopG ? 2.0 * eBelle : bTall);
+        float gLit = bOpening(gxm + sh.x, gym + sh.y, ghw, ghh, wx, bWv, gArch);
         float jamb = step(abs(gym) - ghh, abs(gxm) - ghw);
         float rLit = mix(step(gym, 0.0), step(0.0, -sign(gxm) * Ls.x), jamb);
         sunVis = mix(gLit, rLit, revealA);
@@ -608,14 +694,14 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     det = mix(det, surCol * 1.05, ped);
     det = mix(det, signCol, fascia);
     det = mix(det, bLin(vec3(0.14, 0.14, 0.15)), clamp(shopFrame, 0.0, 1.0) * bShop);
-    det = mix(det, bLin(vec3(0.27, 0.19, 0.13)) * (0.8 + 0.2 * bNoise(vec2(xm * 2.0, gy * 9.0))), door);
+    det = mix(det, doorCol * (0.9 + 0.1 * bNoise(vec2(xm * 2.0, gy * 9.0))), door);
     det = mix(det, glassCol, glassA * (1.0 - door));
     bHgt += 0.02 * plJ * clamp(win + gWin + shopWin + glassA + door, 0.0, 1.0);   // no joints across openings
     bHgt += (eInter > 0.5 ? 0.012 : 0.05) * surround + 0.09 * sillB + 0.04 * lintel + 0.025 * shut + 0.06 * fascia - 0.04 * door + 0.08 * ped;
     vec3 simple = mix(col, vec3(0.05, 0.055, 0.06), win + gWin);
     simple = mix(simple, vec3(0.06, 0.06, 0.06), shopWin);
     simple = mix(simple, signCol, fascia);
-    simple = mix(simple, bLin(vec3(0.27, 0.19, 0.13)), door);
+    simple = mix(simple, doorCol, door);
     float frac = ww * (wh + 0.3 * bBalc) / (bBay * pitch);
     vec3 avg = mix(col, vec3(0.06, 0.065, 0.07), frac * 0.85);
     vec3 nearCol = mix(simple, det, bNear);
@@ -627,6 +713,12 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     float aL = dot(bAlbedo, vec3(0.2126, 0.7152, 0.0722));
     bAlbedo *= aL > 0.40 ? (0.40 + (aL - 0.40) * 0.3) / aL : 1.0;
   } else {
+    if (bStoneM > 0.5) {
+      // a retaining structure: a pale coping stone over the ashlar
+      float cop = bBelow(dTop, 0.22, bWv), copS = bBox(dTop - 0.27, 0.05, bWv);
+      col = mix(col, wall * 1.18, cop) * (1.0 - 0.35 * copS);
+      bHgt += 0.07 * cop;
+    }
     bAlbedo = col;
   }
   bUseN = uBPbr * bFront * step(bGlassAmt, 0.3);   // glass is flat: the plaster normal map made panes sparkle
@@ -678,6 +770,26 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     bAlbedo = mix(bAlbedo, bAlbedo * vec3(0.80, 0.80, 0.77), bBelow(bV, 0.45, bWv) * step(2.5, vBH));
     float pL = dot(bAlbedo, vec3(0.2126, 0.7152, 0.0722));
     bAlbedo *= pL > 0.40 ? (0.40 + (pL - 0.40) * 0.3) / pL : 1.0;
+  }
+  if (bFacade < 0.5 && bFlags > 0.5 && bFlags < 1.5 && uBStOn > 0.5) {
+    // passage lining: recessed lamps in the ceiling, a tiled dado with a rail on the walls (QA w13 flon-24, stfrancois-19)
+    if (bIsWall < 0.5) {
+      vec2 lp = (fract(bP.xz / vec2(2.8)) - 0.5) * 2.8;
+      float lf = max(fwidth(bP.x), fwidth(bP.z));
+      float r = length(lp);
+      float ring = bBelow(r, 0.17, lf) , lamp = bBelow(r, 0.13, lf);
+      bAlbedo *= 1.0 + 0.5 * (1.0 - smoothstep(0.1, 1.1, r)) * bNear;
+      bAlbedo = mix(bAlbedo, vec3(0.05), ring);
+      bLamp = lamp;
+    } else {
+      float h = bP.y - bStreet(bP.xz);
+      float w = fwidth(h);
+      float along = dot(bP.xz, bTw.xz);
+      float dado = bBelow(h, 1.25, w);
+      float jt = max(bLines(h / 0.3125, 0.035, w / 0.3125), bLines(along / 0.625, 0.018, fwidth(along) / 0.625));
+      bAlbedo = mix(bAlbedo, bAlbedo * 0.62 * (1.0 - 0.3 * jt * bNear), dado);
+      bAlbedo = mix(bAlbedo, bLin(vec3(0.20, 0.21, 0.22)), bBox(h - 1.29, 0.04, w));
+    }
   }
   bUseN = uBPbr * bFront * bIsWall;
   bTanN = bPN.xyz * 2.0 - 1.0;
@@ -798,6 +910,7 @@ const FRAG_AO = /* glsl */`
     vec3 bE = reflectedLight.directDiffuse / max(material.diffuseColor, vec3(1e-3));
     reflectedLight.directSpecular = mix(reflectedLight.directSpecular, min(reflectedLight.directSpecular, bE * 0.5), bGlassAmt);
   }
+  reflectedLight.indirectDiffuse += vec3(1.0, 0.93, 0.80) * 0.9 * bLamp;
   reflectedLight.directDiffuse *= bDirK;
   reflectedLight.directSpecular *= bSunK;
 }`;
@@ -952,7 +1065,7 @@ export async function loadFacadePbr(ctx, shared, loadPbrImages) {
     t.generateMipmaps = true;
     t.anisotropy = aniso;
     t.needsUpdate = true;
-    return t;
+    return uploadLayers(renderer, t, frame);
   }
   const alb = await toArray('albedo', true);
   const nrm = await toArray('normal', false);
@@ -966,7 +1079,7 @@ export async function loadFacadePbr(ctx, shared, loadPbrImages) {
   shared.uBNrm.value = nrm;
   shared.uBOrm.value = orm;
   shared.uBPbr.value = 1;
-  return { sets: PBR_SETS, bytes: alb.image.data.byteLength * 3, textures: [alb, nrm, orm] };
+  return { sets: PBR_SETS, bytes: alb.image.width * alb.image.height * alb.image.depth * 4 * 3, textures: [alb, nrm, orm] };
 }
 
 /** Decode the ext flags word (shared with tests / tools). */
@@ -980,9 +1093,9 @@ export function decodeFacadeFlags(f) {
 /** Construction eras (ext.z bits 13-15; pipeline ERA_*). */
 export const ERAS = ['unknown', 'old', 'belle', 'interwar', 'postwar', 'modern', 'small', 'garage'];
 
-/** Decode ext.z of a facade vertex: { era, height (m) }. */
+/** Decode ext.z of a facade vertex: { era, doors (street-door bay pattern), height (m) }. */
 export function decodeFacadeExtZ(z) {
-  return { era: z >> 13, height: (z & 8191) * 0.05 };
+  return { era: z >> 13, doors: (z >> 11) & 3, height: (z & 2047) * 0.05 };
 }
 
 /** Same per-building dimensions as the shader (bDims) / pipeline facade_dims(), by era index. */

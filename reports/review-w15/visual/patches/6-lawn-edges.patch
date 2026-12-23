@@ -1,0 +1,15 @@
+diff --git a/src/world/terrain/ground-shader.js b/src/world/terrain/ground-shader.js
+index 738952f..b558243 100644
+--- a/src/world/terrain/ground-shader.js
++++ b/src/world/terrain/ground-shader.js
+@@ -349,6 +349,10 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
+       float bankF = smoothstep(0.94, 0.90, N.y) * (1.0 - pv); // w12: > ~20° (streets up to 15 % are not banks)
+       float pm = max(1.0 - veg - earth, 0.0) * bankF;
+       veg += pm * 0.6; earth += pm * 0.4;
++      // a lawn ends within a hand's width: the photo's 1-2 m green blur is cut by a ragged threshold (tufts), not blended
++      float tuft = (gN(P.xz * 0.9 + 3.0) - 0.5) * 0.35 + (gN(P.xz * 6.0) - 0.5) * 0.30 + (gN(P.xz * 23.0) - 0.5) * 0.18;
++      veg = mix(veg, smoothstep(0.50, 0.60, veg + tuft), near * lawnOn);
++      earth = min(earth, 1.0 - veg);
+       pave = max(1.0 - veg - earth, 0.0);
+       ivec2 ci = ivec2(floor((P.xz - uClsRect.xy) / uClsRect.zw * vec2(textureSize(uCls, 0))));
+       pid = floor(texelFetch(uCls, ci, 0).gb * 255.0 + 0.5);

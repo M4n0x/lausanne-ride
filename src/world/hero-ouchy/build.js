@@ -4,32 +4,34 @@
 // walls with stone reveals, mouldings, dormers with pinnacles, ivy), 'far' = the LOD2 shell plus flush windows,
 // simple dormers, turrets and chimneys.
 import { Builder, rgb, mix3, scale3, hash, facetFrame, frame, subtractRects } from './geom.js';
+import { avenue, dressAvenue, REGIONS } from './avenue.js';
 
 // shader codes (materials.js)
 export const STONE = { ashlar: 0, rubble: 1, plaster: 2, retaining: 3, trim: 4, rustic: 5, ivy: 6 };
 export const ROOF = { tile: 0, slate: 1, zinc: 2, glass: 3 };
-export const PATTERNS = ['chevron', 'keep', 'nav', 'navtower', 'plain', 'brown'];
+export const PATTERNS = ['chevron', 'keep', 'nav', 'navtower', 'plain', 'brown', 'terracotta'];
 const PAT = Object.fromEntries(PATTERNS.map((p, i) => [p, i]));
 
 /** Real albedo (sRGB picked from the reference photos, converted to linear). */
 const C = {
-  chateau: rgb('#c3beb3'), chateauTrim: rgb('#cfcac0'), plinth: rgb('#aeaaa0'), rubble: rgb('#8e877a'), retaining: rgb('#8c9195'),
-  plaster: rgb('#d6c6a2'), plasterTrim: rgb('#e3d9c4'), rustic: rgb('#cfbf9c'), navStone: rgb('#e2d8c2'),
-  tile: rgb('#ffffff'), slate: rgb('#4b4f55'), zinc: rgb('#80868a'), glassRoof: rgb('#3a4248'),
+  chateau: rgb('#aca79c'), chateauTrim: rgb('#b8b3a8'), plinth: rgb('#98948a'), rubble: rgb('#857e72'), retaining: rgb('#8c9195'),
+  plaster: rgb('#b8a88f'), plasterTrim: rgb('#ccc3b2'), rustic: rgb('#b7a78e'), navStone: rgb('#c9c0ae'),
+  tile: rgb('#ffffff'), slate: rgb('#4b4f55'), zinc: rgb('#72787c'), glassRoof: rgb('#3a4248'),
   frameWhite: rgb('#e8e5de'), frameCream: rgb('#efe8d8'), iron: rgb('#2a2e2c'), verdigris: rgb('#6a9a86'), copper: rgb('#7b5a3a'),
-  ivy: rgb('#3b4a26'), brick: rgb('#8d4f3a'), pavFrame: rgb('#2f3b37'), verFrame: rgb('#8fa8a2'), awning: rgb('#c98a52'), blind: rgb('#d8c9a8'),
+  ivy: rgb('#3b4a26'), brick: rgb('#8d4f3a'), pavFrame: rgb('#2f3b37'), verFrame: rgb('#33403d'), turretCone: rgb('#4c423b'), awning: rgb('#c98a52'), blind: rgb('#d8c9a8'),
   dial: rgb('#efece4'), black: rgb('#141414'), gold: rgb('#b08a3a'),
   // Beau-Rivage: cream Palace wing, white 1861 wing, yellow awnings, dark green rotunda frames, zinc dome
-  brWall: rgb('#e7dfcc'), brTrim: rgb('#f1ece1'), brEast: rgb('#ecebe5'), brAwning: rgb('#e0b02a'), brFrame: rgb('#2f4a3c'),
+  brWall: rgb('#d0c8b8'), brTrim: rgb('#d8d4ca'), brEast: rgb('#d3d1cb'), brAwning: rgb('#c9a044'), brFrame: rgb('#2f4a3c'),
   // Angleterre / Panchaud: white plaster, grey stone dressings, grey-green louvred shutters
-  portWhite: rgb('#ebe9e2'), portYellow: rgb('#e2c98c'), cornerWall: rgb('#ece6da'), annexWall: rgb('#e9dcb0'),
-  portBlue: rgb('#56708a'), portTeal: rgb('#3e7a73'), cornerRed: rgb('#9a3b30'), portTrim: rgb('#c9c6bc'),
-  angWall: rgb('#e6e5df'), angTrim: rgb('#b4b6b0'), angShutter: rgb('#6c7a71'), panShutter: rgb('#7d847f'),
+  portWhite: rgb('#d2d0c9'), portYellow: rgb('#c9b78f'), cornerWall: rgb('#d1cbc0'), annexWall: rgb('#cec3a4'),
+  portBlue: rgb('#566a7c'), portTeal: rgb('#446b66'), cornerRed: rgb('#84443a'), portTrim: rgb('#b5b2a9'),
+  angWall: rgb('#d0cfc9'), angTrim: rgb('#989a96'), angShutter: rgb('#525c59'), panShutter: rgb('#6d7470'),
 };
 
 const STYLES = {
   chateau: { wall: C.chateau, trim: C.chateauTrim, frame: C.frameWhite, depth: 0.3, surround: 0.16, frieze: 'corbels' },
-  navigation: { wall: C.plaster, trim: C.plasterTrim, frame: C.frameCream, depth: 0.22, surround: 0.14, frieze: 'cornice' },
+  navigation: { wall: C.plaster, trim: C.plasterTrim, frame: C.frameCream, depth: 0.22, surround: 0.14, frieze: 'cornice',
+    regionWall: Object.fromEntries(Object.entries(REGIONS).map(([k, v]) => [k, v.wall])), regions: REGIONS },
   beaurivage: { wall: C.brWall, trim: C.brTrim, frame: C.frameWhite, depth: 0.25, surround: 0.13, frieze: 'cornice', roof: 'slate',
     awning: C.brAwning, verFrame: C.brFrame, regionWall: { east: C.brEast, centre: C.brEast } },
   angleterre: { wall: C.angWall, trim: C.angTrim, frame: C.frameWhite, depth: 0.2, surround: 0.15, frieze: 'cornice', shutter: C.angShutter },
@@ -60,6 +62,7 @@ export function decodeBuilding(b) {
     b.planes = b.planes.map((q) => ({ n: q.slice(0, 3), dp: q[3], slope: q[4], yE: q[5], yT: q[6], kind: KINDS[q[7]], pat: PATTERNS[q[8]] ?? 'plain',
       fall: q.slice(9, 11), uv: q.length > 11 ? q.slice(11, 15) : null }));
   }
+  dressAvenue(b);
   return b;
 }
 
@@ -72,8 +75,27 @@ function context(b) {
   for (let t = 0; t < b.tri.length / 3; t++) tris.push({ v: [V(3 * t), V(3 * t + 1), V(3 * t + 2)], kind: b.tri[3 * t], ref: b.tri[3 * t + 1], glazed: b.tri[3 * t + 2] });
   const frames = b.facets.map(facetFrame);
   const S = STYLES[b.key] ?? STYLES.chateau;
+  // the surveyed walls stand up to 0.7 m off their facet plane: offset of the wall itself at (u, y), so that windows,
+  // surrounds and shutters sit on it (they used to vanish inside the wall, e.g. the whole Angleterre lake front)
+  const byFacet = new Map();
+  for (const t of tris) {
+    const F = t.kind !== 9 && frames[t.ref];
+    if (F) (byFacet.get(t.ref) ?? byFacet.set(t.ref, []).get(t.ref)).push(t.v.map((p) => [p[0] * F.tx + p[2] * F.tz, p[1], p[0] * F.nx + p[2] * F.nz - F.d]));
+  }
+  const wallOff = (fi, u, y) => {
+    let best = null;
+    for (const [a, c, d] of byFacet.get(fi) ?? []) {
+      const det = (c[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (c[1] - a[1]);
+      if (Math.abs(det) < 1e-6) continue;
+      const l1 = ((u - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (y - a[1])) / det, l2 = ((c[0] - a[0]) * (y - a[1]) - (u - a[0]) * (c[1] - a[1])) / det;
+      if (l1 < -1e-4 || l2 < -1e-4 || l1 + l2 > 1.0001) continue;
+      const o = a[2] + l1 * (c[2] - a[2]) + l2 * (d[2] - a[2]);
+      if (best === null || o > best) best = o;
+    }
+    return best ?? 0;
+  };
   const planeY = (pi, x, z) => { const p = b.planes[pi]; return (p.dp - p.n[0] * x - p.n[2] * z) / p.n[1]; };
-  return { tris, frames, S, planeY };
+  return { tris, frames, S, planeY, wallOff };
 }
 
 // ------------------------------------------------------------------------------------------ shell
@@ -114,10 +136,12 @@ function* shell(B, b, X, near) {
       const P = b.planes[t.ref];
       const kind = P.kind === 'glass' ? ROOF.glass : P.kind === 'flat' ? ROOF.zinc : P.kind === 'slate' ? ROOF.slate : ROOF.tile;
       const col = kind === ROOF.glass ? C.glassRoof : kind === ROOF.zinc ? C.zinc : kind === ROOF.slate ? C.slate : C.tile;
-      B.set('roof', col, kind, PAT[P.pat] ?? 4);
+      B.set('roof', col, kind, P.pat === 'plain' && b.key !== 'chateau' ? PAT.terracotta : PAT[P.pat] ?? 4);
       const fx = P.fall[0], fz = P.fall[1];
+      // the keep's roof is steeper above its kick: count the tile rows on from the lower part (47 rows), one pattern
+      const v0 = P.pat === 'keep' && P.yE > 405 ? 47 * 0.125 : 0;
       const [sx, sz, yE, sinS] = P.uv ?? [-fz, fx, P.yE, Math.sin((P.slope * Math.PI) / 180) || 1]; // strike (along the eave)
-      B.uvf = P.slope < 10 ? (p) => [p[0] * -fz + p[2] * fx, -(p[0] * fx + p[2] * fz)] : (p) => [p[0] * sx + p[2] * sz, (p[1] - yE) / sinS];
+      B.uvf = P.slope < 10 ? (p) => [p[0] * -fz + p[2] * fx, -(p[0] * fx + p[2] * fz)] : (p) => [p[0] * sx + p[2] * sz, v0 + (p[1] - yE) / sinS];
       B.tri(t.v[0], t.v[1], t.v[2], [0, 1, 0]);
       B.uvf = null;
     } else {
@@ -162,19 +186,21 @@ function archPts(u, spring, r, seg, sign = 1) { // semicircle from left to right
 }
 
 function* windows(B, b, X, near) {
-  const S = X.S;
   let n = 0;
   for (const w of b.windows) {
     const [fi, u, sill, wd, h, type, flags] = w;
+    const S = X.S.regions?.[b.facets[fi].r] ?? X.S;
     const F = X.frames[fi];
-    const P = F.P, N = F.N, T = F.T;
+    const off = X.wallOff(fi, u, sill + h / 2);
+    const P = (a, y, c = 0) => F.P(a, y, c + off), N = F.N, T = F.T;
     const head = sill + h, hw = wd / 2;
     const arch = type === 'arch' || type === 'arcade';
     const spring = arch ? head - hw : head;
     const rnd = hash(fi * 131 + Math.round(u * 10), Math.round(sill * 10));
     const isKeep = b.facets[fi].r === 'keep';
     const depth = type === 'slit' ? 0.55 : type === 'arcade' ? 0.45 : isKeep ? 0.6 : S.depth;
-    const stoneTrim = isKeep ? C.rubble : S.trim;
+    const light = isKeep && sill > 398; // the arcaded triplets under the keep's eaves are dressed in pale stone
+    const stoneTrim = isKeep && !light ? C.rubble : S.trim;
     // glass (curtains / dark interiors vary per window)
     const glassCol = flags & 16 ? rgb('#3a352d', 0.35) : rnd < 0.28 ? rgb('#b9b2a4', 0.32) : rnd < 0.4 ? rgb('#6a5d4c', 0.25) : rgb('#20262b', 0.5 + rnd * 0.4);
     if (!near) {
@@ -187,7 +213,7 @@ function* windows(B, b, X, near) {
     }
     const gd = depth - 0.07; // glass plane depth (behind the frame)
     // reveals (jambs, sill top, soffit / arch)
-    B.set('stone', stoneTrim, isKeep ? STONE.rubble : STONE.trim);
+    B.set('stone', stoneTrim, isKeep && !light ? STONE.rubble : STONE.trim);
     B.quad(P(u - hw, sill, 0), P(u - hw, sill, -depth), P(u - hw, spring, -depth), P(u - hw, spring, 0), T);
     B.quad(P(u + hw, sill, 0), P(u + hw, spring, 0), P(u + hw, spring, -depth), P(u + hw, sill, -depth), [-T[0], 0, -T[2]]);
     B.quad(P(u - hw, sill, 0), P(u + hw, sill, 0), P(u + hw, sill, -depth), P(u - hw, sill, -depth), [0, 1, 0]);
@@ -249,15 +275,15 @@ function* windows(B, b, X, near) {
     // louvred shutters folded back against the wall (flag 32)
     if (flags & 32) {
       B.set('paint', S.shutter ?? C.angShutter, 0);
-      const sh = h * (arch ? 0.8 : 1), sw2 = hw * 0.98, off = S.surround + 0.02;
+      const sh = h * (arch ? 0.8 : 1), sw2 = hw * 0.98, so2 = S.surround + 0.02;
       for (const s of [-1, 1]) {
-        const a0 = s < 0 ? u - hw - off - sw2 : u + hw + off, a1 = a0 + sw2;
+        const a0 = s < 0 ? u - hw - so2 - sw2 : u + hw + so2, a1 = a0 + sw2;
         B.box(Fr, a0, a1, sill, sill + sh, 0.02, near ? 0.06 : 0.04, ['c0']);
         if (near) for (let y = sill + 0.12; y < sill + sh - 0.08; y += 0.2) B.quad(P(a0 + 0.05, y, 0.07), P(a1 - 0.05, y, 0.07), P(a1 - 0.05, y + 0.04, 0.08), P(a0 + 0.05, y + 0.04, 0.08), N);
       }
     }
     // stone surround, sill, hood mould
-    B.set('stone', stoneTrim, isKeep ? STONE.rubble : STONE.trim);
+    B.set('stone', stoneTrim, isKeep && !light ? STONE.rubble : STONE.trim);
     const sw = type === 'slit' ? 0.12 : S.surround, so = 0.05;
     if (type !== 'arcade') {
       B.box(Fr, u - hw - sw, u - hw, sill, spring, 0, so, ['c0']);
@@ -301,11 +327,13 @@ function* windows(B, b, X, near) {
 
 // ------------------------------------------------------------------------------------------ courses
 function* courses(B, b, X, near) {
-  const S = X.S;
   let n = 0;
   for (const c of b.courses) {
     const [fi, ua, ub, y, h, type] = c;
-    const F = X.frames[fi], P = F.P;
+    const S = X.S.regions?.[b.facets[fi].r] ?? X.S;
+    const F = X.frames[fi], ym = y - h / 2;
+    const off = Math.max(0, X.wallOff(fi, lerp(ua, ub, 0.05), ym), X.wallOff(fi, (ua + ub) / 2, ym), X.wallOff(fi, lerp(ua, ub, 0.95), ym));
+    const P = (a, yy, c = 0) => F.P(a, yy, c === 0 ? 0 : c + off);
     const isKeep = b.facets[fi].r === 'keep';
     if (type === 'course') {
       B.set('stone', isKeep ? C.rubble : S.trim, isKeep ? STONE.rubble : STONE.trim);
@@ -376,7 +404,7 @@ function* glazing(B, b, X, near) {
     const F = X.frames[fi], P = F.P, N = F.N;
     const [u0, u1] = f.u, top = f.y[1], g = Math.max(f.g, f.y[0]);
     const tall = top - g > 5;
-    const yStone = g + (tall ? 0.9 : 0.45);
+    const yStone = tall ? top - 4.3 : g + 0.45; // the winter garden is one storey, on a high stone base
     B.set('stone', C.retaining, STONE.retaining);
     B.uvf = (p) => [p[0] * F.tx + p[2] * F.tz, p[1]];
     B.quad(P(u0, f.y[0], 0), P(u0, yStone, 0), P(u1, yStone, 0), P(u1, f.y[0], 0), N);
@@ -393,7 +421,13 @@ function* glazing(B, b, X, near) {
       const a = u0 + ((u1 - u0) * i) / k;
       B.box(P, a - 0.05, a + 0.05, yG0, yG1, -0.05, near ? 0.05 : 0.02);
     }
-    if (near) B.box(P, u0, u1, lerp(yG0, yG1, 0.78) - 0.04, lerp(yG0, yG1, 0.78) + 0.04, -0.05, 0.03);
+    if (near) {
+      B.box(P, u0, u1, lerp(yG0, yG1, 0.6) - 0.04, lerp(yG0, yG1, 0.6) + 0.04, -0.05, 0.03);
+      if (tall) { // the upper third is divided into small panes
+        for (const t of [0.73, 0.86]) B.box(P, u0, u1, lerp(yG0, yG1, t) - 0.018, lerp(yG0, yG1, t) + 0.018, -0.05, 0.0, ['c0']);
+        for (let i = 0; i < k; i++) for (const s of [1 / 3, 2 / 3]) { const a = u0 + ((u1 - u0) * (i + s)) / k; B.box(P, a - 0.015, a + 0.015, lerp(yG0, yG1, 0.6), yG1, -0.05, 0.0, ['c0', 'b0', 'b1']); }
+      }
+    }
     yield;
   }
 }
@@ -501,7 +535,7 @@ function* dormers(B, b, X, near) {
     // dormer roof (tiles)
     if (style === 'scroll') B.set('roof', C.zinc, ROOF.zinc, 0);
     else if (S.roof === 'slate') B.set('roof', C.slate, ROOF.slate, 0);
-    else B.set('roof', C.tile, ROOF.tile, gothic ? PAT.plain : PAT.brown);
+    else B.set('roof', C.tile, ROOF.tile, gothic ? PAT.plain : b.key === 'navigation' ? PAT.brown : PAT.terracotta);
     const ov = 0.18;
     for (const s of [-1, 1]) {
       const a = u + s * (hw + ov);
@@ -604,7 +638,7 @@ function* turrets(B, b, X, near) {
       }
     }
     // conical roof (bell-cast eave) + finial
-    B.set('roof', t.roof === 'slate' ? C.slate : C.tile, t.roof === 'slate' ? ROOF.slate : ROOF.tile, t.roof === 'slate' ? 0 : PAT.keep);
+    B.set('roof', t.roof === 'slate' ? C.turretCone : C.tile, t.roof === 'slate' ? ROOF.slate : ROOF.tile, t.roof === 'slate' ? 0 : PAT.keep);
     const re = r + 0.3, yk = t.yt + 0.35;
     B.uvf = (p) => [Math.atan2(p[2] - z, p[0] - x) * re, (Math.hypot(p[0] - x, p[2] - z) > 0 ? (re - Math.hypot(p[0] - x, p[2] - z)) : 0) / re * Math.hypot(re, t.apex - yk)];
     const prevUv = B.uvf;
@@ -620,6 +654,7 @@ function* turrets(B, b, X, near) {
     cone(yk, t.apex, r + 0.08, 0.001, seg);
     B.uvf = null;
     B.set('paint', C.verdigris, 0);
+    if (t.roof === 'slate') { const h = (t.apex - yk) * 0.3, rr = (r + 0.08) * 0.3; B.cyl(x, z, t.apex - h, t.apex, rr + 0.03, 0.03, near ? 14 : 8); } // weathered copper tip
     B.cyl(x, z, t.apex - 0.1, t.apex + 0.35, 0.1, 0.08, 8);
     B.cyl(x, z, t.apex + 0.35, t.apex + 0.55, 0.16, 0.05, 8);
     B.cyl(x, z, t.apex + 0.55, t.apex + 1.7, 0.04, 0.008, 6);
@@ -879,6 +914,39 @@ function* spire(B, b, X, near) {
     B.box(F, -0.48, 0.48, sp.y0 - 1.1, sp.y0 - 0.6, -0.48, 0.48);
     if (near) B.box(F, -0.5, 0.5, (sp.base ?? sp.y0 - 9.2), (sp.base ?? sp.y0 - 9.2) + 0.5, -0.5, 0.5);
   }
+  // Belle Époque dress of the clock stage: a dial on every face under a round moulded hood, scrolls at its foot
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / L, tz = (q[1] - p[1]) / L;
+    let nx = tz, nz = -tx;
+    if (nx * ((p[0] + q[0]) / 2 - cx) + nz * ((p[1] + q[1]) / 2 - cz) < 0) { nx = -nx; nz = -nz; }
+    const F = frame([(p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2], tx, tz, nx, nz), yc = 401.0, R0 = 1.42, R1 = 1.95, out = 0.62;
+    B.set('stone', X.S.trim, STONE.trim);
+    const m = near ? 14 : 6;
+    for (let k = 0; k < m; k++) {
+      const a = Math.PI * (k / m), b2 = Math.PI * ((k + 1) / m), at2 = (r, t, c) => F(Math.cos(t) * r, yc + Math.sin(t) * r, c);
+      const mid = [tx * Math.cos((a + b2) / 2), Math.sin((a + b2) / 2), tz * Math.cos((a + b2) / 2)];
+      B.quad(at2(R0, a, out), at2(R1, a, out), at2(R1, b2, out), at2(R0, b2, out), [nx, 0, nz]);
+      B.quad(at2(R1, a, 0), at2(R1, b2, 0), at2(R1, b2, out), at2(R1, a, out), mid);
+      B.quad(at2(R0, a, 0), at2(R0, b2, 0), at2(R0, b2, out), at2(R0, a, out), mid.map((v) => -v));
+    }
+    for (const s of [-1, 1]) { // the hood's ends curl out over the pilasters
+      B.box(F, Math.min(s * R0, s * 3.35), Math.max(s * R0, s * 3.35), yc - 0.3, yc + 0.05, 0, out);
+      const k = near ? 7 : 3;
+      for (let j = 0; j < k; j++) { // scroll buttress at the foot of the stage, on the main cornice
+        const t0 = j / k, w0 = 0.15 + 1.5 * (1 - t0) ** 2.2, yb = 394.6, H = 3.6;
+        B.box(F, Math.min(s * 3.1, s * (3.1 + w0)), Math.max(s * 3.1, s * (3.1 + w0)), yb + H * t0, yb + H * (j + 1) / k, -0.7, 0.3);
+      }
+    }
+    if (nz < 0.6) { // (the south dial, with its hands, is drawn by clock())
+      B.set('paint', C.dial, 0);
+      const D = near ? 20 : 10, disc = [];
+      for (let k = 0; k < D; k++) disc.push(F(Math.cos((k / D) * 2 * Math.PI) * 0.95, yc + Math.sin((k / D) * 2 * Math.PI) * 0.95, 0.16));
+      B.poly(disc, [nx, 0, nz]);
+      B.set('paint', C.black, 0);
+      B.box(F, -0.03, 0.03, yc - 0.1, yc + 0.72, 0.17, 0.19); B.box(F, -0.04, 0.45, yc - 0.04, yc + 0.04, 0.17, 0.19);
+      if (near) for (let k = 0; k < 12; k++) { const t = (k / 12) * 2 * Math.PI, c = Math.cos(t) * 0.82, s = Math.sin(t) * 0.82; B.box(F, c - 0.04, c + 0.04, yc + s - 0.04, yc + s + 0.04, 0.165, 0.18, ['c0']); }
+    }
+  }
   // concave (bell-cast) roof: flared eave, steep top
   B.set('roof', C.tile, ROOF.tile, PAT.navtower);
   const R = near ? 10 : 5;
@@ -937,6 +1005,7 @@ export function* buildSteps(B, b, lod = 'near') {
   yield* windows(B, b, X, near);
   yield* courses(B, b, X, near);
   yield* dormers(B, b, X, near);
+  yield* avenue(B, b, X, near, { STONE, C });
   yield* turrets(B, b, X, near);
   yield* domes(B, b, X, near);
   yield* balconies(B, b, X, near);

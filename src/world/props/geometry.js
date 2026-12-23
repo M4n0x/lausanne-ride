@@ -257,7 +257,7 @@ function pedHead(k) {
   k.cyl('galv', 0.05, 0.055, 2.5, 0, 1.25, 0, 12);
   k.cyl('white', 0.058, 0.058, 0.45, 0, 0.225, 0, 12, true);
   k.box('cream', 0.3, 0.6, 0.15, 0, 2.66, -0.005, { r: 0.05 });
-  k.box('black', 0.22, 0.52, 0.18, 0, 2.66, -0.02, { r: 0.03 });
+  k.box('black', 0.22, 0.52, 0.16, 0, 2.66, -0.03, { r: 0.03 }); // ends 2 cm inside the housing: no z-fight at the back
   k.box('yellow', 0.11, 0.17, 0.09, 0, 1.1, -0.075, { r: 0.02 });
   if (k.hi) k.add(new THREE.CircleGeometry(0.032, 10).rotateY(Math.PI).translate(0, 1.08, -0.121), 'black');
 }
@@ -289,9 +289,9 @@ function ticketMachine(k) { // grey steel cabinet, white face, wedge-shaped scre
 function meter(k) { // slim light-grey column with the blue P
   k.box('cream', 0.22, 1.82, 0.16, 0, 0.91, 0, { r: 0.025 });
   k.box('blue', 0.18, 0.22, 0.012, 0, 1.64, -0.084);
-  k.box('white', 0.028, 0.15, 0.006, -0.035, 1.64, -0.092);
+  k.box('white', 0.028, 0.15, 0.006, 0.035, 1.64, -0.092); // seen from the front (-z) the reader's left is +x
   for (const y of [1.701, 1.643]) k.box('white', 0.07, 0.026, 0.006, 0, y, -0.092);
-  k.box('white', 0.026, 0.084, 0.006, 0.033, 1.672, -0.092);
+  k.box('white', 0.026, 0.084, 0.006, -0.033, 1.672, -0.092);
   k.box('black', 0.13, 0.09, 0.012, 0, 1.3, -0.084);
   k.box('black', 0.07, 0.014, 0.012, 0, 1.1, -0.084);
 }

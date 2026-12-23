@@ -26,9 +26,9 @@ export function porticoColumns([u0, u1]) {
 const TOP = { wing: 525.4, wingBack: 526.2, end: 529.5, pav: 531.9, tower: 541.4, centre: 528.7, rear: 529.5 };
 
 const C = {
-  stone: rgb('#b9af9c'), stoneLight: rgb('#c3baa7'), rustic: rgb('#a29a8b'), rusticDark: rgb('#8f887b'), dressed: rgb('#c4baa6'),
-  reveal: rgb('#ab9f86'), interior: rgb('#1c1a18'), door: rgb('#3a2c20'), glass: rgb('#141a1e'), frame: rgb('#5a4a3a'),
-  white: rgb('#d8d2c4'), bronze: rgb('#5d8c7c'), bronzeDark: rgb('#3f6457'), tile: rgb('#8c4e3a'), tileDark: rgb('#7a4331'),
+  stone: rgb('#aca089'), stoneLight: rgb('#b4a992'), rustic: rgb('#8f897c'), rusticDark: rgb('#7c776c'), dressed: rgb('#b1a692'),
+  reveal: rgb('#8f836c'), interior: rgb('#1c1a18'), door: rgb('#3a2c20'), glass: rgb('#141a1e'), frame: rgb('#6a4a38'),
+  white: rgb('#d8d2c4'), bronze: rgb('#5d8c7c'), bronzeDark: rgb('#3f6457'), tile: rgb('#6f4437'), tileDark: rgb('#603a2f'),
   skylight: rgb('#7f8b90'), skyFrame: rgb('#5e6567'), letters: rgb('#4a4030'), marble: rgb('#a8786a'), red: rgb('#8e2a26'),
   lead: rgb('#6d6f6c'), column: rgb('#9c978b'),
 };
@@ -274,7 +274,8 @@ function plainWall({ B, near }, Fs, u0, u1, y0, y1, nb, T) {
 /** Tower face k (0 front, 1 outer side, 2 back, 3 inner side): shaft, relief band, open loggia (two arches). */
 function tower({ B, near }, Fs, len, T, k, proud) {
   B.F = Fs;
-  const yL0 = 535.6, yL1 = 539.9, top = TOP.tower;
+  // open belvedere: 5.9 m high arches on all four sides, one looks right through it (photo rum-roof)
+  const yL0 = 533.9, yL1 = 540.0, top = TOP.tower, wt = 0.75;
   const shaftBottom = k === 0 ? T - 1 : TOP.wing - 1.0;
   B.use('stone'); B.pat = 3;
   box(B, Fs, 0, len, shaftBottom, yL0 - 1.1, -0.02, 0, C.stone, 'f');
@@ -285,21 +286,37 @@ function tower({ B, near }, Fs, len, T, k, proud) {
   if (near) for (let i = 0; i < 5; i++) box(B, Fs, len * (i + 0.5) / 5 - 0.35, len * (i + 0.5) / 5 + 0.35, yL0 - 0.95, yL0 - 0.3, 0.12, 0.25, mix(C.dressed, C.rusticDark, 0.45), 'fblrtd');
   moulding(B, Fs, -0.2, len + 0.2, [[0.12, yL0 - 0.15], [0.3, yL0], [0, yL0 + 0.02]], C.dressed);
   // loggia: corner piers, central column, two arches; dark interior behind
-  const pw = 1.25, mid = len / 2;
+  const pw = 1.45, mid = len / 2;
   box(B, Fs, 0, pw, yL0, top - 1.5, -0.02, 0.05, C.stoneLight, 'flr');
   box(B, Fs, len - pw, len, yL0, top - 1.5, -0.02, 0.05, C.stoneLight, 'flr');
   const r = (mid - pw - 0.25) / 2;
   const spring = yL1 - r - 0.2;
   // spandrel wall with two arch holes
-  const holes = [archOutline(pw, mid - 0.25, yL0 - 0.5, spring, near ? 10 : 5), archOutline(mid + 0.25, len - pw, yL0 - 0.5, spring, near ? 10 : 5)];
+  // the holes stay inside the wall's outline (earcut fills a hole that crosses it: the loggias were walled up)
+  const holes = [archOutline(pw, mid - 0.25, yL0 + 0.02, spring, near ? 10 : 5), archOutline(mid + 0.25, len - pw, yL0 + 0.02, spring, near ? 10 : 5)];
   wallWithHoles(B, Fs, pw, len - pw, yL0, top - 1.5, 0.0, holes, C.stoneLight, { depth: 0 });
-  for (const h of holes) reveal(B, Fs, h, 0, 0.5, C.reveal, true);
-  // the arches open onto the inside of the tower: a dark back plane at the tower centre
-  B.use('paint');
-  for (const h of holes) planeFan(B, Fs, h, -len / 2 + 0.05, C.interior);
-  B.use('stone');
+  for (const h of holes) reveal(B, Fs, h, 0, wt, C.reveal, true);
+  // inside face of the wall, floor and ceiling of the belvedere
+  if (near) {
+    const Fi = subFrame(Fs, len, -wt, -1, 0);
+    wallWithHoles(B, Fi, wt, len - wt, yL0, top - 1.2, 0, holes.map((h) => h.map(([u, y]) => [len - u, y])), C.reveal, { depth: 0 });
+  }
+  if (k === 0) {
+    box(B, Fs, 0.02, len - 0.02, yL0 - 0.05, yL0 + 0.01, -len + 0.2, -0.02, C.dressed, 't');
+    box(B, Fs, 0.02, len - 0.02, top - 1.3, top - 1.25, -len + 0.2, -0.02, mix(C.reveal, C.interior, 0.35), 'd');
+  }
+  // parapet between the piers, moulded archivolts and impost band
+  box(B, Fs, pw, len - pw, yL0, yL0 + 0.75, -0.5, -0.2, C.stoneLight, 'fbt');
+  if (near) {
+    const rr = r + 0.02;
+    for (const cu of [(pw + mid - 0.25) / 2, (mid + 0.25 + len - pw) / 2]) {
+      const arc = []; for (let i = 0; i <= 10; i++) { const t = Math.PI - (Math.PI * i) / 10; arc.push([cu + rr * Math.cos(t), spring + rr * Math.sin(t)]); }
+      bandAlong(B, Fs, arc, 0.2, 0.08, C.dressed);
+    }
+    for (const [a, b] of [[-0.03, pw], [len - pw, len + 0.03]]) moulding(B, Fs, a, b, [[0.05, spring - 0.3], [0.14, spring - 0.22], [0.14, spring - 0.05], [0.05, spring]], C.dressed);
+  }
   // central column
-  const p = Fs(mid, 0, -0.2);
+  const p = Fs(mid, 0, -wt / 2);
   revolve(B, p[0], p[2], [[0.2, yL0], [0.17, yL0 + 0.15], [0.16, spring - 0.3], [0.24, spring]], near ? 10 : 5, C.stoneLight, { cap: true });
   // entablature + bracketed eave
   box(B, Fs, -0.05, len + 0.05, top - 1.5, top, 0, 0.08, C.stone, 'f');
@@ -372,20 +389,40 @@ function pavilionFront(ctx, Fs, len) {
   }
   band(ctx, Fs, -0.3, len + 0.3, T + 10.9, 0.7, 0.25);
   // piano nobile: three tall arched windows between paired columns
-  const wins = [-1, 0, 1].map((k) => ({ uc: mid + k * 7.6, w: 3.4, y0: T + 12.4, ys: T + 18.1, arch: true, depth: 0.55, back: 'window', frame: true, keystone: true, sill: true, mullion: true }));
+  const pitch = 6.1; // photo rum-5: the three windows form one arcade in the middle of the front
+  const wins = [-1, 0, 1].map((k) => ({ uc: mid + k * pitch, w: 3.4, y0: T + 12.4, ys: T + 18.1, arch: true, depth: 0.55, back: 'window', frame: true, keystone: true, sill: true, mullion: true }));
   zone(ctx, Fs, 0, len, T + 11.6, T + 20.6, 3, C.stone, wins);
   if (near) {
-    for (const k of [-1.5, -0.5, 0.5, 1.5]) for (const s of [-1, 1]) {
-      const cu = mid + k * 7.6 + s * 0.48;
-      if (Math.abs(k) > 1 && s * k > 0) continue;
-      const p = Fs(cu, 0, 0.42);
-      revolve(B, p[0], p[2], [[0.36, T + 11.6], [0.33, T + 11.9], [0.3, T + 12.1], [0.28, T + 19.6], [0.38, T + 20.0], [0.44, T + 20.4]], 12, C.stoneLight, { cap: true });
-    }
-    // medallions above the arches
+    const ySpr = T + 18.1, R0 = 1.95;
     for (const k of [-1.5, -0.5, 0.5, 1.5]) {
-      const cu = mid + k * 7.6;
-      const pts = []; for (let i = 0; i < 12; i++) { const t = (2 * Math.PI * i) / 12; pts.push([cu + 0.42 * Math.cos(t), T + 20.0 + 0.5 * Math.sin(t)]); }
-      planeFan(B, Fs, pts, 0.14, C.dressed);
+      const cb = mid + k * pitch, out = Math.abs(k) > 1;
+      // pedestal, paired columns (one at the ends) and the impost block the arches spring from
+      const a = out && k < 0 ? cb + 0.1 : cb - 0.95, b = out && k > 0 ? cb - 0.1 : cb + 0.95;
+      box(B, Fs, a, b, T + 11.6, T + 12.75, 0, 0.78, C.dressed, 'flrt');
+      box(B, Fs, a, b, ySpr - 0.55, ySpr, 0, 0.7, C.dressed, 'flrtd');
+      for (const s of [-1, 1]) {
+        if (out && s * k > 0) continue;
+        const p = Fs(cb + s * 0.52, 0, 0.4);
+        revolve(B, p[0], p[2], [[0.34, T + 12.75], [0.3, T + 12.95], [0.27, T + 13.05], [0.24, ySpr - 1.15], [0.27, ySpr - 1.05], [0.38, ySpr - 0.55]], 12, C.stoneLight, { cap: false });
+      }
+      // carved spandrel ornament
+      const pts = []; for (let i = 0; i < 12; i++) { const t = (2 * Math.PI * i) / 12; pts.push([cb + 0.5 * Math.cos(t), T + 19.75 + 0.55 * Math.sin(t)]); }
+      planeFan(B, Fs, pts, 0.16, C.rustic);
+      bandAlong(B, Fs, [...pts, pts[0]], 0.12, 0.24, C.dressed);
+    }
+    for (const w of wins) {
+      for (const [rr, wd, d] of [[R0, 0.3, 0.3], [R0 + 0.3, 0.22, 0.42]]) {
+        const arc = []; for (let i = 0; i <= 14; i++) { const t = Math.PI - (Math.PI * i) / 14; arc.push([w.uc + rr * Math.cos(t), ySpr + rr * Math.sin(t)]); }
+        bandAlong(B, Fs, arc, wd, d, wd > 0.25 ? C.stoneLight : C.dressed);
+      }
+    }
+    // corner pilasters and the carved trophies beside the arcade
+    for (const s of [-1, 1]) {
+      const e = mid + s * (len / 2 - 0.75);
+      box(B, Fs, e - 0.6, e + 0.6, T + 11.6, T + 20.6, 0, 0.14, C.dressed, 'flr');
+      const cu = mid + s * 12.0;
+      box(B, Fs, cu - 0.75, cu + 0.75, T + 14.4, T + 18.6, 0, 0.1, C.stoneLight, 'flrtd');
+      for (let i = 0; i < 9; i++) { const a = cu - 0.5 + hash(i, 31) * 0.6, y = T + 14.7 + i * 0.41; box(B, Fs, a, a + 0.35, y, y + 0.36, 0.1, 0.18 + 0.12 * hash(i, 37), mix(C.stoneLight, C.rustic, hash(i, 41)), 'flrtd'); }
     }
   }
   // frieze with the inscription, cornice (deep, bracketed)

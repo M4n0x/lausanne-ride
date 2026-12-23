@@ -16,6 +16,7 @@
 // shadow boxes. lights_fragment_begin treats them as ONE sun: per fragment the finest cascade whose box contains
 // the point is sampled (blended into the next one near its border), then RE_Direct runs once.
 
+import { SKY_VIS_PARS } from './visibility.js';
 export const SKY_CASCADES = 3;
 
 const f = (x) => {
@@ -217,27 +218,39 @@ export function cameraCurveGlsl(P) {
 let installed = null;
 
 /**
- * Patch THREE.ShaderChunk. Call before any material compiles. Returns the original chunks (for tests/dispose).
- * `c` = aerial constants (see aerialGlsl).
+ * Ambient light in the city. The environment map only knows the open sky (blue) and an average sunlit ground, so per
+ * fragment:
+ *   skylight × sky visibility (visibility.js): a road in shade is lit by the blue zenith and turns blue, as in photos;
+ *   + sunlight bounced off the ground (walls, soffits) and off the façades around (streets): warm-neutral. That is why
+ *     a shaded wall stays neutral next to a blue road.
+ * `bounce` = { floor, wall, ground }: skylight left where no sky is visible; light of the sunlit town in light units.
+ * Fitted to sun/shade pairs measured in 20 photos of Lausanne (w15). Returns null when three's chunk changed shape.
  */
-/**
- * Diffuse IBL fill: scales the environment's IRRADIANCE only (not its specular reflections). The IBL sees the open
- * sky but none of the light the sunlit town bounces into a street (façades, pavements, the other side of the
- * street), which in real cities is about as large as the skylight itself: real street shade is ~4–5× darker than
- * sun, the bare sky alone gives ~8×. Returns the patched chunk, or null when three's chunk changed shape.
- */
-export function diffuseFill(original, fill) {
+export function cityAmbient(original, bounce) {
   const re = /irradiance \+= getIBLIrradiance\( geometryNormal \);/;
   if (!re.test(original)) return null;
-  // the extra (fill − 1) is bounce light, i.e. sunlight reflected by plaster and stone: warm-neutral, not sky blue
-  const k = Math.max(0, fill - 1);
-  return original.replace(re, `vec3 skyIblIrr = getIBLIrradiance( geometryNormal ); // sky layer: skylight + town bounce
-			irradiance += skyIblIrr + ${f(k)} * dot( skyIblIrr, vec3( 0.2126, 0.7152, 0.0722 ) ) * vec3( ${BOUNCE_TINT.map(f).join(', ')} );`);
+  return ('float skyOpen = 1.0;\n' + original).replace(/radiance \+= iblRadiance;/, 'radiance += iblRadiance * skyOpen;').replace(re, `vec3 skyIblIrr = getIBLIrradiance( geometryNormal );
+			#if defined( STANDARD ) && defined( USE_FOG )
+			vec3 skyN = inverseTransformDirection( geometryNormal, viewMatrix );
+			float skyV = skyVisibility( cameraPosition + vFogRay, skyN );
+			#else
+			vec3 skyN = vec3( 0.0, 1.0, 0.0 );
+			float skyV = 1.0;
+			#endif
+			skyOpen = mix( 0.35, 1.0, skyV );
+			float skyWalls = ( 1.0 - skyV ) * mix( 0.3, 1.0, skyV ); // façades around: none on a wide square, unlit in an alley
+			float skyFloor = ( 0.5 - 0.5 * skyN.y ) * mix( 0.45, 1.0, skyV ); // the ground, as walls and soffits see it
+			irradiance += skyIblIrr * mix( ${f(bounce.floor)}, 1.0, skyV ) + ( ${f(bounce.wall)} * skyWalls + ${f(bounce.ground)} * skyFloor ) * vec3( ${BOUNCE_TINT.map(f).join(', ')} );`);
 }
+
 /** Colour of the town's bounce light (luminance 1): sunlight off molasse, limestone and cream plaster. */
 export const BOUNCE_TINT = [1.1, 0.99, 0.86];
 
-export function installSkyChunks(THREE, c, { cascades = SKY_CASCADES, curve = null, fill = 1 } = {}) {
+/**
+ * Patch THREE.ShaderChunk. Call before any material compiles. Returns the original chunks (for tests/dispose).
+ * `c` = aerial constants (see aerialGlsl).
+ */
+export function installSkyChunks(THREE, c, { cascades = SKY_CASCADES, curve = null, bounce = { floor: 0.12, wall: 0.95, ground: 0.55 } } = {}) {
   const SC = THREE.ShaderChunk;
   if (!installed) {
     installed = {};
@@ -250,11 +263,11 @@ export function installSkyChunks(THREE, c, { cascades = SKY_CASCADES, curve = nu
   }
   SC.fog_pars_vertex = FOG_PARS_VERTEX;
   SC.fog_vertex = FOG_VERTEX;
-  SC.fog_pars_fragment = fogParsFragment(c);
+  SC.fog_pars_fragment = fogParsFragment(c) + SKY_VIS_PARS;
   SC.fog_fragment = FOG_FRAGMENT;
   SC.tonemapping_fragment = TONEMAPPING_FRAGMENT;
-  const filled = diffuseFill(installed.lights_fragment_maps, fill);
-  SC.lights_fragment_maps = filled ?? installed.lights_fragment_maps;
+  const ambient = cityAmbient(installed.lights_fragment_maps, bounce);
+  SC.lights_fragment_maps = ambient ?? installed.lights_fragment_maps;
   let csm = false;
   const orig = installed.lights_fragment_begin;
   const a = orig.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');
@@ -264,7 +277,7 @@ export function installSkyChunks(THREE, c, { cascades = SKY_CASCADES, curve = nu
     const repl = cascadedDirectional(block, cascades);
     if (repl) { SC.lights_fragment_begin = orig.slice(0, a) + repl + '\n' + orig.slice(b); csm = true; }
   }
-  return { csm, fill: filled ? fill : 1, originals: installed };
+  return { csm, ambient: !!ambient, originals: installed };
 }
 
 export { FOG_PARS_VERTEX, FOG_VERTEX, FOG_FRAGMENT, TONEMAPPING_FRAGMENT, fogParsFragment, cascadedDirectional };

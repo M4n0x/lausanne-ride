@@ -19,8 +19,9 @@ const TAU = Math.PI * 2;
 const M = { OFF: 0, WALK: 1, STAND: 2, SIT: 3, BOARD: 4 };
 export const DYN_ANCHORS = 120;
 export const MODES = M;
+const SEAT_Y = 0.47;               // m: top of the seats (props) and the underside of a seated person at scale 1
 const ANCHOR = { BENCH: 0, CAFE: 1, STOP: 2, GROUP: 3, CAFE3: 4 };
-const PHONE_BIT = 1 << 15; // body GROUP.PHONE (16) − 1
+const PHONE_BIT = 1 << 15; // looks.js BIT.PHONE
 
 /** Parse people.bin(.gz already gunzipped) → typed arrays + adjacency + spatial cells. */
 export function parsePeople(buf) {
@@ -69,8 +70,41 @@ export function parsePeople(buf) {
     nodes: { n: nn, x: nx, z: nz, y: ny },
     edges: { n: ne, a: ea, b: eb, ppl: ep, kind: ek, hw: ehw, len: el },
     anchors: { n: na, cap: ac, x: ax, z: az, y: ay, h: ah, type: at, occ: ao, busy: ab },
-    adjStart: deg, adj, cells, key,
+    adjStart: deg, adj, cells, key, cellOf,
   };
+}
+
+/**
+ * Bench sitters sit where the benches are: the seats in the data were cut from an earlier props.json. A seat without
+ * its bench moves to the nearest bench with room (≤ 40 m), else nobody sits there. benches: [{ x, z, heading }].
+ */
+export function seatOnBenches(net, benches, getHeight) {
+  const A = net.anchors, seats = [], grid = new Map(), cell = (x, z) => Math.round(x) * 8192 + Math.round(z);
+  for (const b of benches) for (const s of [-0.5, 0.5]) {
+    const q = { x: b.x + s * Math.cos(b.heading), z: b.z + s * Math.sin(b.heading), b, free: true };
+    seats.push(q); const k = cell(q.x, q.z); (grid.get(k) || grid.set(k, []).get(k)).push(q);
+  }
+  const lost = [];
+  for (let a = 0; a < A.n; a++) {
+    if (A.type[a] !== ANCHOR.BENCH) continue;
+    let hit = null;
+    for (let i = -1; i <= 1 && !hit; i++) for (let j = -1; j <= 1 && !hit; j++) {
+      hit = (grid.get(cell(A.x[a] + i, A.z[a] + j)) || []).find((q) => q.free && Math.hypot(q.x - A.x[a], q.z - A.z[a]) < 0.15 && Math.cos(q.b.heading - A.h[a]) > 0.99);
+    }
+    if (hit) hit.free = false; else lost.push(a);
+  }
+  const room = seats.filter((q) => q.free);
+  let moved = 0;
+  for (const a of lost) {
+    let best = null, bd = 40;
+    for (const q of room) { const d = Math.hypot(q.x - A.x[a], q.z - A.z[a]); if (q.free && d < bd) { bd = d; best = q; } }
+    if (!best) { A.occ[a] = -1; continue; }
+    best.free = false; moved++;
+    const from = net.cells.get(net.key(A.x[a], A.z[a])).anchors; from.splice(from.indexOf(a), 1);
+    A.x[a] = best.x; A.z[a] = best.z; A.h[a] = ((best.b.heading % TAU) + TAU) % TAU; A.y[a] = getHeight(best.b.x, best.b.z);
+    net.cellOf(net.key(best.x, best.z)).anchors.push(a);
+  }
+  return { moved, dropped: lost.length - moved };
 }
 
 const hash = (i, s = 0) => {
@@ -80,11 +114,13 @@ const hash = (i, s = 0) => {
 };
 
 /**
- * createCrowd(ctx, buf, { cap, clips, cycle, makeLook }) → crowd (arrays read by render.js) with
+ * createCrowd(ctx, buf, { cap, clips, stride, makeLook }) → crowd (arrays read by render.js) with
  * update(dt, ctx, view?) where view = { planes: Float32Array(24) } | null (frustum for out-of-view spawning).
  */
-export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook, seed = 1 } = {}) {
+/** stride(look) = metres of one walk cycle at scale 1. */
+export function createCrowd(ctx, buf, { cap = 600, clips, stride = () => 1.4, makeLook, seed = 1, benches = null } = {}) {
   const net = parsePeople(buf);
+  if (benches) seatOnBenches(net, benches, (x, z) => ctx.heightfield.getHeight(x, z));
   const { nodes: N, edges: E, anchors: A } = net;
   const hf = ctx.heightfield;
   const groundY = (x, z) => (hf ? hf.getHeight(x, z) : 372) + 0.06;
@@ -147,6 +183,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   const hT = new Float32Array(n), tgtX = new Float32Array(n), tgtZ = new Float32Array(n), followDs = new Float32Array(n), followDl = new Float32Array(n);
   const elderly = new Uint8Array(n), recycle = new Uint8Array(n), spawnDens = new Float32Array(n);
   let curView = null;
+  const cycle = new Float32Array(n).fill(1.4); // m per walk cycle, by look
   const CLIP = ['walk', 'idle', 'phone', 'chat', 'sit', 'sitTable'].map((k) => clips[k]);
   const CI = { walk: 0, idle: 1, phone: 2, chat: 3, sit: 4, sitTable: 5 };
   const LOOP = [1, 9, 10, 6.5, 8, 7];
@@ -164,6 +201,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   function dress(i, lookSeed, shopping) {
     const L = makeLook(lookSeed, { shopping });
     c.look0.set(L.look0, i * 4); c.look1.set(L.look1, i * 4);
+    cycle[i] = stride(L) * L.scale;
     c.s[i] = L.scale; base[i] = L.speed; elderly[i] = L.elderly ? 1 : 0;
   }
   function alloc() { const i = free.pop(); if (i === undefined) return -1; c.active[i] = 1; c.live++; leader[i] = -1; anchor[i] = -1; dodX[i] = dodZ[i] = sepX[i] = sepZ[i] = wallX[i] = wallZ[i] = 0; wB[i] = 0; pause[i] = 0; return i; }
@@ -269,7 +307,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
           followDs[j] = (rand() - 0.5) * 0.5; followDl[j] = (l > 0 ? -1 : 1) * (0.55 + rand() * 0.2);
           const child = rand() < 0.22;
           const L = makeLook(lookSeq++, { age: child ? 'child' : undefined });
-          c.look0.set(L.look0, j * 4); c.look1.set(L.look1, j * 4); c.s[j] = L.scale; elderly[j] = 0;
+          c.look0.set(L.look0, j * 4); c.look1.set(L.look1, j * 4); c.s[j] = L.scale; cycle[j] = stride(L) * L.scale; elderly[j] = 0;
           lat[j] = latT[j] = l + followDl[j];
           c.x[j] = tmp[0]; c.z[j] = tmp[1]; c.y[j] = y; c.h[j] = tmp[2];
           clipA[j] = CI.walk; phA[j] = rand();
@@ -318,7 +356,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
       phA[i] = hash(a, 5);
       // bench sitters on the level seat: the anchor carries the terrain height at the bench centre (as props places it)
       c.x[i] = A.x[a]; c.z[i] = A.z[a]; c.y[i] = t === ANCHOR.BENCH && A.y[a] ? A.y[a] - 0.03 : sit ? y - 0.09 : y; c.h[i] = hT[i] = A.h[a];
-      if (sit) c.s[i] = Math.max(0.95, Math.min(1.05, c.s[i])); // adults on the furniture (seat height)
+      if (sit) { c.s[i] = Math.max(0.95, Math.min(1.05, c.s[i])); c.y[i] += SEAT_Y * (1 - c.s[i]); c.look1[i * 4 + 2] &= ~3; } // on the furniture whatever their size, bags put away
     }
   }
 
@@ -758,10 +796,9 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
       const moving = (m === M.WALK && pause[i] <= 0) || m === M.BOARD;
       if (c.mode[i] === M.WALK || m === M.BOARD) {
         const k = CLIP[CI.walk];
-        if (moving) phA[i] = (phA[i] + (dt * speed[i]) / (cycle * c.s[i])) % 1;
+        if (moving) phA[i] = (phA[i] + (dt * speed[i]) / cycle[i]) % 1;
         wB[i] = Math.max(0, Math.min(1, wB[i] + (moving ? -dt * 3 : dt * 3)));
-        // personal arm swing: from full (brisk walkers) to ~half (hands in a relaxed hang), by look
-        c.animA[q] = k.row; c.animA[q + 1] = k.frames; c.animA[q + 2] = phA[i]; c.animA[q + 3] = 0.5 * hash(Math.floor(c.look1[q] * 97 + c.look0[q]), 11) ** 1.5;
+        c.animA[q] = k.row; c.animA[q + 1] = k.frames; c.animA[q + 2] = phA[i]; c.animA[q + 3] = 0;
         const kb = CLIP[CI.idle];
         phB[i] = (phB[i] + dt / LOOP[CI.idle]) % 1;
         c.animB[q] = kb.row; c.animB[q + 1] = kb.frames; c.animB[q + 2] = phB[i]; c.animB[q + 3] = wB[i];

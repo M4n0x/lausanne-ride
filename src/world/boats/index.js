@@ -12,6 +12,7 @@
 // LOD selection every frame on the CPU: nearest boats in view → LOD 0 (≤ LOD0_MAX), then LOD 1
 // out to LOD1_RANGE, LOD 2 beyond; boats behind the camera are dropped (horizontal cone, wide
 // enough for the planar reflection). Not colliders. The data loads after `ready`.
+import { slice } from '../../core/slice.js';
 import { buildKit, REF, KIT_INFO, hullZ } from './kit.js';
 import { buildSteamer, steamerDims } from './steamer.js';
 import { decodeMoored, lakePose, BITS } from './format.js';
@@ -43,6 +44,7 @@ export default {
       if (inst || disposed) return;
       inst = 'loading';
       ctx.assets.loadJSON('boats/boats.json')
+        .then(async (data) => { await slice(); return data; }) // one late layer builds at a time
         .then((data) => { if (!disposed) inst = build(ctx, root, data, lake); })
         .catch((err) => { console.warn('[boats]', err); inst = null; });
     };

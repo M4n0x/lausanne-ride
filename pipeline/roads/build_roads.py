@@ -6,7 +6,7 @@
 roads.json   ARCHITECTURE §6 (every highway way touching the core area, OSM node ids, bridge deck ys)
 bridges.json bridge structures (deck stations, piers, arches) + collision decks — used by the renderer
              (src/world/roads/index.js) and the Node-safe colliders (src/world/roads/colliders.js)
-areas.bin.gz pedestrian squares / paved areas, pre-triangulated on the 2 m terrain grid (exact drape)
+areas.bin.gz pedestrian squares / paved areas, triangulated on the terrain (fit_areas.mjs, run at the end)
 Report:      reports/roads/pipeline.json
 """
 import collections
@@ -15,6 +15,7 @@ import json
 import math
 import os
 import struct
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -194,7 +195,66 @@ ELEVATED = {
     # deck clears the contact wire, >= 6 m under the slab (QA w11 slopes-01); fix_ends ramps the approaches.
     25748535: (455.0, 450.0, 'Avenue Juste-Olivier bridge over the SBB tracks (>= 6 m clearance)'),
     1356399201: (450.2, 454.6, 'footbridge beside the Juste-Olivier bridge (same clearance)'),
+    # walkway round the building beside the Grand-Pont, level with the bridge's sidewalk; the survey had it as a hill (w15)
+    934480369: (492.4, 492.4, 'upper walkway over the Ruelle du Grand-Pont'),
+    1017422766: (492.4, 492.4, 'link from it to the footbridge 934480371'),
 }
+
+
+# Stretches nobody can ride or walk: through a building's walls, or on the lake. Metres along the way from its first
+# node (None = its end); what is left on either side stays, pieces under 2 m go too. Found with the colliders (w15);
+# door stubs that end at a façade are fine and stay.
+CUTS = {
+    68906789: (0.0, 55.5, 'harbour: mapped on a mole the terrain does not have, it ran 55 m over open water'),
+    956063203: (3.8, None, 'steps on into the lake'),
+    1395511242: (80.4, 90.0, 'through building 2019'),
+    375442884: (0.0, None, 'steps inside building 569'),
+    1265089662: (0.0, 5.5, 'corner of building 1099'),
+    988892771: (0.0, None, 'inside building 666'),
+    128555670: (0.0, 3.9, 'inside the Parking Saint-François (building 973)'),
+    360123306: (22.0, None, 'over the unfenced roof of building 1012'),
+    # stubs of a few metres that only lead to a closed door
+    1380320997: (0.0, None, 'door stub'), 1492555163: (0.0, None, 'door stub'),
+    1069001049: (0.0, None, 'door stub'), 1381444945: (0.0, None, 'door stub'),
+}
+CUT_ID = 2_000_000_000      # the part behind a gap gets this + k as its way id, cut ends 9.1e12 + k as node id
+
+
+def cut_ways(ways, report):
+    out, k, log = [], 0, []
+    for w in ways:
+        c = CUTS.get(w['osm']['id'])
+        if not c:
+            out.append(w)
+            continue
+        xs, zs = np.asarray(w['x'], float), np.asarray(w['z'], float)
+        cum = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xs), np.diff(zs)))])
+        L = float(cum[-1])
+        s0, s1 = c[0], L if c[1] is None else c[1]
+        kept = []
+        for a, b in ((0.0, s0), (s1, L)):
+            if b - a < 2.0:
+                continue
+            q = dict(w)
+            i = [j for j in range(len(cum)) if a - 1e-6 <= cum[j] <= b + 1e-6]
+            sx, nodes = [float(cum[j]) for j in i], [w['nodes'][j] for j in i]
+            if not sx or sx[0] > a + 1e-6:
+                k += 1
+                sx, nodes = [a] + sx, [9_100_000_000_000 + k] + nodes
+            if sx[-1] < b - 1e-6:
+                k += 1
+                sx, nodes = sx + [b], nodes + [9_100_000_000_000 + k]
+            q['x'], q['z'], q['nodes'], q['closed'] = np.interp(sx, cum, xs), np.interp(sx, cum, zs), nodes, False
+            if w.get('ys') is not None:
+                q['ys'] = [float(v) for v in np.interp(sx, cum, w['ys'])]
+            if kept:
+                q['osm'] = {**w['osm'], 'id': CUT_ID + len(log)}
+            kept.append(q)
+        out += kept
+        log.append([w['osm']['id'], round(s0, 1), round(s1, 1), [q['osm']['id'] for q in kept], c[2]])
+    report['cutWays'] = log
+    print('ways cut:', len(log), 'ids left:', [x for r_ in log for x in r_[3]])
+    return out
 
 
 def classify(w):
@@ -778,7 +838,11 @@ CURATED_SQUARES = {
     # slabs run from the lawn strips down to the quay edge (the lawns are cut out again by lawns.py)
     'Place de la Navigation': ('slabs', [(-707, 764), (-690, 766), (-648, 800), (-645, 817), (-652, 838),
                                          (-660, 846), (-731, 794), (-719, 782)]),
+    # the sloping square beside the covered stairs, from Rue Pierre-Viret down between the houses
+    'Escaliers du Marché': ('pavers', [(-21.5, -862.4), (-20.1, -884.2), (12.5, -911), (18, -907.6), (3.6, -893.4),
+                                       (1.5, -889.6), (-5.4, -880.6), (-5.6, -873.7), (-11.0, -865.5)]),
 }
+STEEP_SQUARES = ['Escaliers du Marché']   # really paved on a slope: fit_areas.mjs drops other pieces above 25 degrees
 CURATED_MAT = {24695210: 'slabs'}   # Place de la Riponne: grey slabs over the car park
 
 
@@ -911,8 +975,9 @@ def build_areas(ways, elements, hf, report):
     src['foot ways stopped at a facade'] = len(trim)
     # canyon fills stay clear of carriageways (+ 2.5 m: the sidewalk ribbons are the surface there; QA w10
     # oldtown-04 / stfrancois-05: setts and slabs filled medians and lane edges between carriageways)
+    # (not of cobbled streets: there the setts go from wall to wall, Rue Marterey: w13 stfrancois-24)
     motor = [(LineString(list(zip(w['x'], w['z']))), w['width'] / 2) for w in ways
-             if w['kind'] in MOTOR - {'living_street', 'service', 'track', 'construction'} and not w['hidden'] and not w['bridge'] and not w['tunnel'] and not w['area']
+             if w['kind'] in MOTOR - {'living_street', 'service', 'track', 'construction'} and w['surface'] not in PAVED_STONE and not w['hidden'] and not w['bridge'] and not w['tunnel'] and not w['area']
              and len(w['nodes']) >= 2]
     mtree = shapely.STRtree([l for l, _ in motor])
     fills = 0
@@ -933,7 +998,8 @@ def build_areas(ways, elements, hf, report):
             continue
         bunion = unary_union(near).buffer(0.15)
         built = buf.intersection(bunion).area / buf.area
-        if built < 0.22:
+        # (a cobbled street is paved up to its pavements even where it is wide: Rue Marterey)
+        if built < (0.1 if w['kind'] in ('residential', 'living_street') else 0.22):
             continue
         free = buf.difference(bunion)
         mc = [motor[i][0].buffer(motor[i][1] + 2.5) for i in mtree.query(buf)]
@@ -1228,18 +1294,6 @@ def main():
                         nn.append(int(9e12) + w['osm']['id'] * 100 + k)
                 nx_.append(xs[i]); nz_.append(zs[i]); nn.append(w['nodes'][i])
             w['x'], w['z'], w['nodes'] = np.array(nx_), np.array(nz_), nn
-    if '--areas-only' in sys.argv:  # areas.bin.gz + render.json only (lawn cut); roads/bridges stay as they are
-        sizes = {}
-        areas = build_areas(ways, elements, hf, report)
-        sizes['areas.bin.gz'] = write_areas(os.path.join(OUT, 'areas.bin.gz'), areas)
-        with open(os.path.join(OUT, 'render.json')) as f:
-            lift = json.load(f).get('lift', [])          # from the bridge pass of a full run
-        sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {
-            'version': 1, 'inSquare': report.get('inSquare', []), 'inSlabs': report.get('inSlabs', []),
-            'inArea': sorted(set(report.get('inArea', []))), 'lift': lift, 'trim': report.get('trim', {})})
-        print(json.dumps({k: report.get(k) for k in ('areaSources', 'areas', 'lawnsCut')} | {'sizes': sizes}))
-        return
-
     # Overture enrichment / cross-check
     oc = collections.Counter()
     for w in ways:
@@ -1365,6 +1419,7 @@ def main():
     report['levelSplitNodes'] = split
     print(f'level-split nodes: {len(split)}', split[:10])
     mouths = tunnel_grades(ways, hf, report)
+    ways = cut_ways(ways, report)
 
     # roads.json
     out_ways = []
@@ -1426,11 +1481,15 @@ def main():
               'endSeams', len(report['endSeams']))
         return
     areas = build_areas(ways, elements, hf, report)
-    sizes['areas.bin.gz'] = write_areas(os.path.join(OUT, 'areas.bin.gz'), areas)
+    write_areas(os.path.join(OUT, 'areas.bin.gz'), areas)
     sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {
         'version': 1, 'inSquare': report.get('inSquare', []), 'inSlabs': report.get('inSlabs', []),
         'inArea': sorted(set(report.get('inArea', []))), 'lift': [w['osm']['id'] for w in ways if w.get('lift')], 'trim': report.get('trim', {}),
+        'steep': [[round(c, 1) for p in CURATED_SQUARES[k][1] for c in p] for k in STEEP_SQUARES],
         'mouths': mouths})
+    # squares off the steep banks, and only the triangles the ground needs
+    subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fit_areas.mjs')], check=True)
+    sizes['areas.bin.gz'] = os.path.getsize(os.path.join(OUT, 'areas.bin.gz'))
 
     report['ways'] = len(out_ways)
     report['kinds'] = dict(collections.Counter(w['kind'] for w in ways).most_common())
