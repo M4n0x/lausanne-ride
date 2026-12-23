@@ -1,0 +1,70 @@
+[
+  {
+    "name": "x-w13-grand-pont-north",
+    "cam": [-250, 496.5, -781, -264, 492.5, -797],
+    "wait": 5000
+  },
+  {
+    "name": "x-w13-grand-pont-south",
+    "cam": [-176, 496.5, -666, -162, 493.5, -648],
+    "wait": 1500
+  },
+  {
+    "name": "x-w13-europe-pit-east",
+    "cam": [-295, 488, -715, -270, 481, -708],
+    "wait": 1500
+  },
+  {
+    "name": "x-w13-vigie-broken-wall",
+    "cam": [-738, 484, -834, -752, 481, -820],
+    "wait": 1500
+  },
+  {
+    "name": "x-w13-port-franc-ramp",
+    "cam": [-580, 485, -866, -595, 481, -870],
+    "wait": 1500
+  },
+  {
+    "name": "x-w13-grand-pont-awning-overlap",
+    "cam": [-309, 494, -856, -296, 494, -844],
+    "wait": 1500
+  },
+  {
+    "name": "x-w13-montbenon-fountain",
+    "cam": [-446, 496.5, -685, -455, 493.5, -674],
+    "wait": 1500
+  },
+  {
+    "name": "x-w13-mornex-monolith",
+    "cam": [-616, 471, -544, -630, 467, -558],
+    "wait": 1500
+  },
+  {
+    "name": "x-w13-montbenon-sawtooth",
+    "cam": [-540, 490, -608, -548, 486, -592],
+    "wait": 1500
+  },
+  {
+    "name": "x-w13-v-flon-w12-17",
+    "teleport": [-602.7, -794.1, -1.229],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "x-w13-v-flon-w12-26",
+    "cam": [-790, 490.5, -850, -802, 488.5, -835],
+    "wait": 2000
+  },
+  {
+    "name": "x-w13-riding-flon",
+    "teleport": [-605.7, -834, 1.922],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 };",
+    "wait": 3000
+  },
+  {
+    "name": "x-w13-first-person",
+    "teleport": [-240, -690, 1.65],
+    "eval": "__game.ctx.player.inputOverride = { throttle: 0, steer: 0 }; __game.ctx.player.cameraRig.setMode('first');",
+    "wait": 1500
+  }
+]

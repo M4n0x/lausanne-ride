@@ -1,0 +1,183 @@
+{
+ "ready": true,
+ "loadMs": 4366,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 57,
+  "layers": {
+   "rail": 17,
+   "metro": 17,
+   "grass": 20,
+   "people": 53,
+   "traffic": 54,
+   "signs": 54,
+   "boats": 58,
+   "docks": 252,
+   "props": 424,
+   "landmarks": 539,
+   "heroes": 622,
+   "hero-gare": 657,
+   "audio": 714,
+   "hero-ouchy": 910,
+   "trees": 1040,
+   "walls": 1096,
+   "hero-palud": 1292,
+   "hero-flon": 1401,
+   "horizon": 1498,
+   "sky": 1842,
+   "terrain": 1904,
+   "hero-stfrancois": 2073,
+   "hero-lakeside": 2099,
+   "buildings": 2273,
+   "water": 2750,
+   "clouds": 3109,
+   "roads": 3709
+  },
+  "colliders": {
+   "traffic": 79,
+   "metro": 79,
+   "roads": 231,
+   "docks": 252,
+   "heroes": 621,
+   "rail": 623,
+   "hero-ouchy": 640,
+   "hero-gare": 657,
+   "hero-stfrancois": 667,
+   "hero-flon": 710,
+   "hero-palud": 715,
+   "hero-lakeside": 715,
+   "props": 784,
+   "trees": 1040,
+   "walls": 1096,
+   "buildings": 1385
+  },
+  "ready": 3959,
+  "warmup": 63
+ },
+ "errors": [],
+ "frames": 1003,
+ "loaded": {
+  "requests": 190,
+  "bytes": 28777271,
+  "failed": 0
+ },
+ "render": {
+  "calls": 110,
+  "triangles": 3428684,
+  "geometries": 319,
+  "textures": 330
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/ouchy/f01-p010-sky-shard.png",
+   "calls": 121,
+   "triangles": 4571458,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/f02-p042-metairie-trench.png",
+   "calls": 160,
+   "triangles": 4850389,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/f03-p048-vuachere-step.png",
+   "calls": 164,
+   "triangles": 4600125,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/f04-p157-setup.png",
+   "calls": 87,
+   "triangles": 3010260,
+   "state": "ride",
+   "player": {
+    "x": -837.5,
+    "y": 373.1,
+    "z": 924,
+    "speed": 0.86
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/f04-p157-nautique-sunk.png",
+   "calls": 163,
+   "triangles": 4217703,
+   "state": "debug",
+   "player": {
+    "x": -837.5,
+    "y": 373.1,
+    "z": 924,
+    "speed": 0.86
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/f05-p159-setup.png",
+   "calls": 93,
+   "triangles": 2890293,
+   "state": "ride",
+   "player": {
+    "x": -576.2,
+    "y": 371.7,
+    "z": 985.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/f05-p159-lake-footway.png",
+   "calls": 96,
+   "triangles": 2994197,
+   "state": "debug",
+   "player": {
+    "x": -576.2,
+    "y": 371.7,
+    "z": 985.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/f06-p003-mouettes-cars.png",
+   "calls": 203,
+   "triangles": 5532666,
+   "state": "debug",
+   "player": {
+    "x": -576.2,
+    "y": 371.7,
+    "z": 985.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/f07-p164-wall-gap.png",
+   "calls": 110,
+   "triangles": 3428684,
+   "state": "debug",
+   "player": {
+    "x": -576.2,
+    "y": 371.7,
+    "z": 985.8,
+    "speed": 0
+   }
+  }
+ ]
+}

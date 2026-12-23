@@ -204,3 +204,17 @@ test('exposure + curve + fill: pale stone in sun below clipping, street shade re
   const asphalt = displayColorWith('camera', fill.map((v) => (0.1 * v) / Math.PI), SKY.exposure).map((v) => v * 255);
   assert.ok(Math.min(...asphalt) > 35 && Math.max(...asphalt) - Math.min(...asphalt) < 12, `asphalt shade ${asphalt.map(Math.round)}`);
 });
+
+test('camera curve: shoulderPower 1 is the PBR Neutral hyperbola; < 1 rolls highlights off lower, shade untouched', async () => {
+  const { CAMERA_CURVE } = await import('../src/world/sky/math.js');
+  assert.equal(CAMERA_CURVE.shoulderPower, 1);
+  const s = CAMERA_CURVE.shoulderStart, d = 1 - s;
+  for (const peak of [0.6, 1, 1.9, 4]) {
+    // grey input: contrast/saturation leave a neutral grey neutral, so the output is the shoulder of its luminance
+    const L = 0.18 * Math.pow(peak / 0.18, CAMERA_CURVE.contrast);
+    const want = L < s ? L : 1 - (d * d) / (L + d - s);
+    assert.ok(Math.abs(cameraCurve([peak, peak, peak])[1] - want) < 1e-6, `peak ${peak}`);
+    const soft = cameraCurve([peak, peak, peak], 1, { ...CAMERA_CURVE, shoulderPower: 0.8 })[1];
+    assert.ok(L < s ? Math.abs(soft - want) < 1e-9 : soft < want, `soft ${peak}`);
+  }
+});

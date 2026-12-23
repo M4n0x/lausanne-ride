@@ -1,0 +1,664 @@
+[
+  {
+    "name": "v-flon-w12-01",
+    "teleport": [
+      -286.9,
+      -664.3,
+      -2.815
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 6000
+  },
+  {
+    "name": "v-flon-w12-01-ex1",
+    "teleport": [
+      -286.4,
+      -665.7,
+      -2.815
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-01-ex2",
+    "cam": [
+      -304.6,
+      506.5,
+      -683,
+      -286.6,
+      493.5,
+      -665
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w12-02",
+    "cam": [
+      -250,
+      496,
+      -782,
+      -262,
+      493,
+      -795
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w12-02-ex1",
+    "teleport": [
+      -260.8,
+      -793.4,
+      -0.589
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-02-ex2",
+    "teleport": [
+      -167,
+      -653.7,
+      -0.607
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-02-ex3",
+    "teleport": [
+      -168.1,
+      -655.4,
+      -0.607
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-03",
+    "teleport": [
+      -339.1,
+      -859.8,
+      2.303
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-03-ex1",
+    "cam": [
+      -325,
+      504,
+      -850,
+      -348,
+      494,
+      -844
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w12-03-ex2",
+    "teleport": [
+      -356.5,
+      -836.1,
+      -1.232
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-03-ex3",
+    "teleport": [
+      -303.2,
+      -823.8,
+      -0.644
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-03-ex4",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w12-04",
+    "cam": [
+      -286,
+      487,
+      -772,
+      -267,
+      480,
+      -752
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-flon-w12-04-ex1",
+    "teleport": [
+      -298.4,
+      -801.2,
+      2.264
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-04-ex2",
+    "cam": [
+      -310,
+      492,
+      -740,
+      -280,
+      480,
+      -720
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w12-05",
+    "teleport": [
+      -296.7,
+      -761.8,
+      0.277
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-05-ex1",
+    "teleport": [
+      -797.9,
+      -586.2,
+      -1.148
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-05-ex2",
+    "teleport": [
+      -599.8,
+      -567.7,
+      1.883
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-05-ex3",
+    "teleport": [
+      -773.9,
+      -817.7,
+      -1.554
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-06",
+    "teleport": [
+      -486.7,
+      -753.4,
+      -1.237
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-06-ex1",
+    "teleport": [
+      -479.6,
+      -751,
+      -1.237
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-06-ex2",
+    "teleport": [
+      -271.2,
+      -551.4,
+      1.592
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-06-ex3",
+    "teleport": [
+      -681.7,
+      -558.5,
+      1.625
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-06-ex4",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w12-07",
+    "teleport": [
+      -202.3,
+      -751.1,
+      0.84
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-07-ex1",
+    "teleport": [
+      -215.1,
+      -774.5,
+      2.097
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-07-ex2",
+    "teleport": [
+      -245,
+      -659.5,
+      -2.951
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-07-ex3",
+    "teleport": [
+      -217.1,
+      -650.5,
+      -1.409
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-08",
+    "teleport": [
+      -681.7,
+      -558.5,
+      1.625
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-08-ex1",
+    "teleport": [
+      -372.5,
+      -575.1,
+      -1.127
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-08-ex2",
+    "cam": [
+      -240,
+      512,
+      -710,
+      -170,
+      502,
+      -610
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w12-09",
+    "teleport": [
+      -568.1,
+      -569,
+      -2.851
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-09-ex1",
+    "cam": [
+      -555,
+      487,
+      -562,
+      -572,
+      482,
+      -582
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w12-09-ex2",
+    "teleport": [
+      -638.8,
+      -580.4,
+      -1.256
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-09-ex3",
+    "teleport": [
+      -633,
+      -893.2,
+      -2.778
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-10",
+    "teleport": [
+      -372.5,
+      -575.1,
+      -1.127
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-10-ex1",
+    "teleport": [
+      -397.4,
+      -581.3,
+      1.735
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-11",
+    "teleport": [
+      -669.6,
+      -704.8,
+      1.898
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-12",
+    "teleport": [
+      -224.5,
+      -615.2,
+      1.7
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-12-ex1",
+    "teleport": [
+      -419.9,
+      -854.1,
+      1.922
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-12-ex2",
+    "teleport": [
+      -183.8,
+      -609.8,
+      -1.436
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-13",
+    "cam": [
+      -410,
+      483,
+      -766,
+      -395,
+      478,
+      -771
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w12-14",
+    "teleport": [
+      -688.5,
+      -724.3,
+      0.306
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-14-ex1",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w12-14-ex2",
+    "cam": [
+      -640,
+      496,
+      -735,
+      -678,
+      494,
+      -768
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w12-15",
+    "cam": [
+      -680,
+      495,
+      -718,
+      -710,
+      490,
+      -745
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w12-16",
+    "teleport": [
+      -269.5,
+      -695.1,
+      -1.344
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-17",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w12-18",
+    "teleport": [
+      -225.4,
+      -686.2,
+      1.685
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-18-ex1",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w12-18-ex2",
+    "teleport": [
+      -667.7,
+      -817.6,
+      -1.218
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-19",
+    "teleport": [
+      -261.2,
+      -551.1,
+      1.592
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-20",
+    "teleport": [
+      -513.7,
+      -663.2,
+      1.889
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-21",
+    "teleport": [
+      -686.3,
+      -867.3,
+      -1.209
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-22",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -309.7,
+      -716.6,
+      -2.857
+    ]
+  },
+  {
+    "name": "v-flon-w12-22-ex1",
+    "teleport": [
+      -168.1,
+      -655.4,
+      -0.607
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-22-ex2",
+    "teleport": [
+      -296.7,
+      -761.8,
+      0.277
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-23",
+    "teleport": [
+      -795.9,
+      -848.2,
+      0.466
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-24",
+    "teleport": [
+      -260.8,
+      -793.4,
+      -0.589
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-25",
+    "teleport": [
+      -484.2,
+      -712.9,
+      -1.235
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-26",
+    "teleport": [
+      -167,
+      -653.7,
+      -0.607
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-27",
+    "teleport": [
+      -188.5,
+      -803.8,
+      2.135
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-27-ex1",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w12-28",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -215.7,
+      -550.2,
+      1.592
+    ]
+  },
+  {
+    "name": "v-flon-w12-29",
+    "teleport": [
+      -501.1,
+      -826,
+      -1.229
+    ],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x - fx*0.35 + rx*0.55, s.y + 1.25, s.z - fz*0.35 + rz*0.55, s.x + fx*0.45, s.y + 0.98, s.z + fz*0.45); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-flon-w12-30",
+    "teleport": [
+      -814.4,
+      -811.6,
+      -2.676
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w12-30-ex1",
+    "cam": [
+      -315,
+      502,
+      -845,
+      -355,
+      496,
+      -865
+    ],
+    "wait": 1500
+  }
+]

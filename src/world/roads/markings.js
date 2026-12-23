@@ -129,7 +129,64 @@ function barColumns(hf, rows, hw) {
 }
 
 /** Painted line along a polyline: continuous (dash 0) or dashed, centred pattern, follows the bends. */
-export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip = null) {
+/**
+ * Where no other paint goes (QA w12 stfrancois-13, slopes-11, slopes-18, gare-17, flon-16): the zebra
+ * crossings (markings.py lines and crossing ways), and the stencils (ZONE 30, BUS, bike, arrows).
+ * Oriented boxes on a 16 m grid; lane / bus / cycle lines and the bus-stop zigzags break where they enter
+ * one, glyphs that overlap a zebra are dropped.
+ */
+export class PaintMask {
+  constructor() { this.cells = new Map(); this.n = 0; }
+  /** Box centred (cx, cz), unit axis (ux, uz), half extents a (along u) and b (across). */
+  add(cx, cz, ux, uz, a, b, kind = 0) {
+    const box = [cx, cz, ux, uz, a, b, kind];
+    const r = Math.hypot(a, b) + 1;
+    for (let i = Math.floor((cx - r) / 16); i <= Math.floor((cx + r) / 16); i++)
+      for (let j = Math.floor((cz - r) / 16); j <= Math.floor((cz + r) / 16); j++) {
+        const k = i * 100003 + j;
+        let l = this.cells.get(k);
+        if (!l) this.cells.set(k, (l = []));
+        l.push(box);
+      }
+    this.n++;
+  }
+  /** Zebra bars along a polyline: bars `width` long (across the polyline), the polyline spans the road. */
+  addZebra(pts, width) {
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const dx = pts[i + 2] - pts[i], dz = pts[i + 3] - pts[i + 1], l = Math.hypot(dx, dz);
+      if (l < 1e-3) continue;
+      this.add((pts[i] + pts[i + 2]) / 2, (pts[i + 1] + pts[i + 3]) / 2, dx / l, dz / l, l / 2, width / 2, 1);
+    }
+  }
+  /** Inside a box (grown by m); zebraOnly ignores the stencils. */
+  hit(x, z, m = 0, zebraOnly = false) {
+    const l = this.cells.get(Math.floor(x / 16) * 100003 + Math.floor(z / 16));
+    if (!l) return false;
+    for (let i = 0; i < l.length; i++) {
+      const [cx, cz, ux, uz, a, b, kind] = l[i];
+      if (zebraOnly && !kind) continue;
+      const dx = x - cx, dz = z - cz;
+      if (Math.abs(dx * ux + dz * uz) <= a + m && Math.abs(-dx * uz + dz * ux) <= b + m) return true;
+    }
+    return false;
+  }
+}
+
+/** [a, b] (arc length) minus where `inside(s)` holds, sampled every 0.25 m; pieces under 0.3 m dropped. */
+function cutRun(a, b, inside) {
+  const out = [];
+  const n = Math.max(1, Math.ceil((b - a) / 0.25));
+  let start = inside(a) ? null : a;
+  for (let k = 1; k <= n; k++) {
+    const s = a + ((b - a) * k) / n, inn = inside(s);
+    if (inn && start !== null) { if (s - start > 0.3) out.push([start, s - (b - a) / n / 2]); start = null; }
+    else if (!inn && start === null) start = s - (b - a) / n / 2;
+  }
+  if (start !== null && b - start > 0.3) out.push([start, b]);
+  return out;
+}
+
+export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip = null, mask = null) {
   const n = pts.length / 2;
   if (n < 2) return 0;
   const cum = [0];
@@ -153,6 +210,13 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
   }
   const hw = width / 2, across = Math.max(1, Math.ceil(width / 1.5));
   let quads = 0;
+  if (mask) {   // break where the line enters a zebra or a stencil (its half width + 0.25 m clear)
+    const m = hw + 0.25;
+    const cut = [];
+    for (const [a, b] of runs) for (const r of cutRun(a, b, (s) => { const p = at(s); return mask.hit(p[0], p[1], m); })) cut.push(r);
+    runs.length = 0;
+    runs.push(...cut);
+  }
   for (const [a, b] of runs) {
     if (clip) {   // zebra bars: only on the carriageway
       const m = at((a + b) / 2);
@@ -243,8 +307,27 @@ function drawGlyph(geo, hf, type, x, z, dx, dz, len, wid, color, level = 6) {
 }
 
 /** Everything in markings.json into `geo` (the markings group). Returns counts. */
-export async function buildMarkings(geo, hf, data, inside, tick = null) {
-  const stats = { lines: 0, glyphs: 0 };
+/** Glyphs into the mask (lines and zigzags then break around them). Returns per-glyph ok flags: a glyph
+ *  on a zebra is not painted. */
+export function maskGlyphs(mask, data) {
+  const ok = [];
+  for (const g of data?.glyphs || []) {
+    const [type, x, z, dx, dz, len, wid] = g;
+    let good = true;
+    if (type !== 'tooth') {
+      const cx = x + dx * len / 2, cz = z + dz * len / 2;
+      for (const [u, v] of [[0, 0], [-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+        if (mask.hit(cx + dx * v * len - dz * u * wid, cz + dz * v * len + dx * u * wid, 0.2, true)) { good = false; break; }
+      }
+      if (good) mask.add(cx, cz, dx, dz, len / 2 + 0.1, wid / 2 + 0.1, 0);
+    }
+    ok.push(good);
+  }
+  return ok;
+}
+
+export async function buildMarkings(geo, hf, data, inside, tick = null, mask = null, glyphOk = null) {
+  const stats = { lines: 0, glyphs: 0, masked: glyphOk ? glyphOk.filter((v) => !v).length : 0 };
   if (!data) return stats;
   if (!PAINT.length) PAINT.push(COLORS.white, COLORS.yellow, [0x1e, 0x5a, 0xc8].map((v) => lin(v / 255)));
   for (const l of data.lines) {
@@ -256,13 +339,15 @@ export async function buildMarkings(geo, hf, data, inside, tick = null) {
     geo.seed = waySeed(wid + Math.round(pts[0] * 7));
     // crossings (yellow 0.5 / 0.5 bars, ≥ 3 m long) stop at the kerbs
     const zebra = col === 1 && width >= 2.5 && dash > 0 && dash <= 1;
-    paintLine(geo, hf, pts, width, dash, gap, PAINT[col], 6, zebra && hf.onCarriageway ? hf.onCarriageway : null);
+    // parking outlines and stop lines stay whole; longitudinal lines break at zebras and stencils
+    const cuttable = !zebra && width < 0.4 && wid !== 0;
+    paintLine(geo, hf, pts, width, dash, gap, PAINT[col], 6, zebra && hf.onCarriageway ? hf.onCarriageway : null, cuttable ? mask : null);
     stats.lines++;
     if (tick && (stats.lines & 63) === 0) await tick();
   }
-  for (const g of data.glyphs) {
-    const [type, x, z, dx, dz, len, wid, col, way] = g;
-    if (!inside(x, z)) continue;
+  for (let gi = 0; gi < data.glyphs.length; gi++) {
+    const [type, x, z, dx, dz, len, wid, col, way] = data.glyphs[gi];
+    if ((glyphOk && !glyphOk[gi]) || !inside(x, z)) continue;
     geo.seed = waySeed(way + Math.round(x * 13 + z * 7));
     drawGlyph(geo, hf, type, x, z, dx, dz, len, wid, PAINT[col]);
     stats.glyphs++;

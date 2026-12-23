@@ -1,0 +1,951 @@
+{
+ "ready": true,
+ "loadMs": 6603,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 85,
+  "layers": {
+   "rail": 73,
+   "metro": 73,
+   "boats": 82,
+   "grass": 87,
+   "people": 154,
+   "signs": 177,
+   "docks": 501,
+   "landmarks": 507,
+   "traffic": 523,
+   "props": 869,
+   "heroes": 1125,
+   "hero-gare": 1171,
+   "audio": 1297,
+   "trees": 1746,
+   "walls": 1850,
+   "hero-ouchy": 2079,
+   "hero-palud": 2079,
+   "hero-flon": 2284,
+   "horizon": 2520,
+   "sky": 2806,
+   "hero-stfrancois": 3093,
+   "hero-lakeside": 3110,
+   "terrain": 3261,
+   "buildings": 3349,
+   "water": 4103,
+   "clouds": 4585,
+   "roads": 5579
+  },
+  "colliders": {
+   "traffic": 179,
+   "metro": 179,
+   "roads": 471,
+   "docks": 501,
+   "heroes": 520,
+   "rail": 522,
+   "hero-ouchy": 537,
+   "hero-gare": 539,
+   "hero-stfrancois": 540,
+   "hero-flon": 548,
+   "hero-palud": 1298,
+   "hero-lakeside": 1299,
+   "props": 1526,
+   "trees": 1746,
+   "walls": 1850,
+   "buildings": 2258
+  },
+  "ready": 5980,
+  "warmup": 82
+ },
+ "errors": [],
+ "frames": 7575,
+ "loaded": {
+  "requests": 187,
+  "bytes": 26938454,
+  "failed": 0
+ },
+ "render": {
+  "calls": 188,
+  "triangles": 5879189,
+  "geometries": 485,
+  "textures": 330
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-01.png",
+   "calls": 151,
+   "triangles": 4950799,
+   "state": "debug",
+   "player": {
+    "x": -97.2,
+    "y": 438.6,
+    "z": -103.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-01-ex1.png",
+   "calls": 208,
+   "triangles": 7142795,
+   "state": "debug",
+   "player": {
+    "x": 405.4,
+    "y": 433.6,
+    "z": 179.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-01-ex2.png",
+   "calls": 142,
+   "triangles": 5029667,
+   "state": "ride",
+   "player": {
+    "x": -125.4,
+    "y": 440.5,
+    "z": -141.5,
+    "speed": 0.95
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-02.png",
+   "calls": 133,
+   "triangles": 5394325,
+   "state": "debug",
+   "player": {
+    "x": -445.2,
+    "y": 412.2,
+    "z": 190.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-02-ex1.png",
+   "calls": 138,
+   "triangles": 5383008,
+   "state": "debug",
+   "player": {
+    "x": -445.2,
+    "y": 412.2,
+    "z": 190.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-03.png",
+   "calls": 121,
+   "triangles": 5397778,
+   "state": "debug",
+   "player": {
+    "x": 313.1,
+    "y": 466.5,
+    "z": -34.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-03-ex1.png",
+   "calls": 193,
+   "triangles": 7461037,
+   "state": "ride",
+   "player": {
+    "x": 171.5,
+    "y": 456.7,
+    "z": 9.9,
+    "speed": 2.15
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-03-ex2.png",
+   "calls": 179,
+   "triangles": 6077271,
+   "state": "ride",
+   "player": {
+    "x": -216.7,
+    "y": 423.5,
+    "z": 21.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-03-ex3.png",
+   "calls": 141,
+   "triangles": 5466692,
+   "state": "ride",
+   "player": {
+    "x": -378.7,
+    "y": 412.3,
+    "z": 272,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-04.png",
+   "calls": 193,
+   "triangles": 7202691,
+   "state": "ride",
+   "player": {
+    "x": -857.5,
+    "y": 417.1,
+    "z": 64,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-04.png",
+   "calls": 191,
+   "triangles": 5761558,
+   "state": "debug",
+   "player": {
+    "x": -857.5,
+    "y": 417.1,
+    "z": 64,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-04-ex1.png",
+   "calls": 181,
+   "triangles": 5707492,
+   "state": "ride",
+   "player": {
+    "x": 167,
+    "y": 450.1,
+    "z": 98.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-04-ex1.png",
+   "calls": 155,
+   "triangles": 5383242,
+   "state": "debug",
+   "player": {
+    "x": 167,
+    "y": 450.1,
+    "z": 98.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-04-ex2.png",
+   "calls": 198,
+   "triangles": 5177550,
+   "state": "ride",
+   "player": {
+    "x": 89.5,
+    "y": 415.4,
+    "z": 487.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-04-ex2.png",
+   "calls": 129,
+   "triangles": 4135253,
+   "state": "debug",
+   "player": {
+    "x": 89.5,
+    "y": 415.4,
+    "z": 487.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-04-ex3.png",
+   "calls": 197,
+   "triangles": 7721248,
+   "state": "ride",
+   "player": {
+    "x": 370,
+    "y": 466.1,
+    "z": -8.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-05.png",
+   "calls": 240,
+   "triangles": 7340491,
+   "state": "debug",
+   "player": {
+    "x": 167,
+    "y": 450.1,
+    "z": 98.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-06.png",
+   "calls": 174,
+   "triangles": 6157519,
+   "state": "ride",
+   "player": {
+    "x": -471,
+    "y": 429.3,
+    "z": -142.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-06.png",
+   "calls": 150,
+   "triangles": 5300349,
+   "state": "debug",
+   "player": {
+    "x": -471,
+    "y": 429.3,
+    "z": -142.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-07.png",
+   "calls": 114,
+   "triangles": 5028262,
+   "state": "ride",
+   "player": {
+    "x": 611.3,
+    "y": 480.8,
+    "z": -122.3,
+    "speed": 0.81
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-07-ex1.png",
+   "calls": 172,
+   "triangles": 5626133,
+   "state": "ride",
+   "player": {
+    "x": 115.6,
+    "y": 430.2,
+    "z": 203.2,
+    "speed": 5.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-08.png",
+   "calls": 134,
+   "triangles": 4630123,
+   "state": "ride",
+   "player": {
+    "x": -222.2,
+    "y": 418.4,
+    "z": 449.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-08-ex1.png",
+   "calls": 123,
+   "triangles": 5028658,
+   "state": "debug",
+   "player": {
+    "x": 623.6,
+    "y": 459.1,
+    "z": 13.3,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-08-ex2.png",
+   "calls": 144,
+   "triangles": 5855209,
+   "state": "ride",
+   "player": {
+    "x": -467.9,
+    "y": 414.4,
+    "z": 92,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-08-ex3.png",
+   "calls": 189,
+   "triangles": 6572037,
+   "state": "ride",
+   "player": {
+    "x": -492.8,
+    "y": 414.3,
+    "z": 75.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-09.png",
+   "calls": 154,
+   "triangles": 6427798,
+   "state": "ride",
+   "player": {
+    "x": -861.2,
+    "y": 428.7,
+    "z": -28.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-09-ex1.png",
+   "calls": 117,
+   "triangles": 4920309,
+   "state": "debug",
+   "player": {
+    "x": -861.2,
+    "y": 428.7,
+    "z": -28.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-09-ex2.png",
+   "calls": 271,
+   "triangles": 8735729,
+   "state": "debug",
+   "player": {
+    "x": -861.2,
+    "y": 428.7,
+    "z": -28.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-10.png",
+   "calls": 123,
+   "triangles": 4764929,
+   "state": "ride",
+   "player": {
+    "x": 124.9,
+    "y": 426.8,
+    "z": 224.1,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-10.png",
+   "calls": 196,
+   "triangles": 6807777,
+   "state": "debug",
+   "player": {
+    "x": 124.9,
+    "y": 426.8,
+    "z": 224.1,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-10-ex1.png",
+   "calls": 128,
+   "triangles": 5437585,
+   "state": "ride",
+   "player": {
+    "x": -570.7,
+    "y": 413.5,
+    "z": 94.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-10-ex2.png",
+   "calls": 179,
+   "triangles": 5750592,
+   "state": "ride",
+   "player": {
+    "x": 167,
+    "y": 450.1,
+    "z": 98.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-11.png",
+   "calls": 192,
+   "triangles": 6431629,
+   "state": "ride",
+   "player": {
+    "x": 193,
+    "y": 421.9,
+    "z": 359.5,
+    "speed": 1.37
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-11-ex1.png",
+   "calls": 196,
+   "triangles": 5594570,
+   "state": "ride",
+   "player": {
+    "x": -25.3,
+    "y": 427.1,
+    "z": 184.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-12.png",
+   "calls": 147,
+   "triangles": 5203205,
+   "state": "debug",
+   "player": {
+    "x": -378.7,
+    "y": 412.3,
+    "z": 272,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-13.png",
+   "calls": 192,
+   "triangles": 4790726,
+   "state": "debug",
+   "player": {
+    "x": 89.5,
+    "y": 415.4,
+    "z": 487.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-13-ex1.png",
+   "calls": 181,
+   "triangles": 7320159,
+   "state": "ride",
+   "player": {
+    "x": 182.6,
+    "y": 442,
+    "z": 153,
+    "speed": 2.61
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-13-ex1.png",
+   "calls": 152,
+   "triangles": 5513784,
+   "state": "debug",
+   "player": {
+    "x": 182.7,
+    "y": 442,
+    "z": 153.1,
+    "speed": 2.65
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-13-ex2.png",
+   "calls": 190,
+   "triangles": 5273272,
+   "state": "ride",
+   "player": {
+    "x": 529.7,
+    "y": 419.5,
+    "z": 474.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-13-ex2.png",
+   "calls": 133,
+   "triangles": 4380248,
+   "state": "debug",
+   "player": {
+    "x": 529.7,
+    "y": 419.5,
+    "z": 474.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-14.png",
+   "calls": 172,
+   "triangles": 6679407,
+   "state": "ride",
+   "player": {
+    "x": -542.4,
+    "y": 401.8,
+    "z": 397.3,
+    "speed": 1.39
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-14-ex1.png",
+   "calls": 165,
+   "triangles": 5883308,
+   "state": "ride",
+   "player": {
+    "x": 162,
+    "y": 454.7,
+    "z": 35.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-14-ex2.png",
+   "calls": 186,
+   "triangles": 6068038,
+   "state": "ride",
+   "player": {
+    "x": 407.8,
+    "y": 479.6,
+    "z": -96.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-14-ex3.png",
+   "calls": 200,
+   "triangles": 6290826,
+   "state": "ride",
+   "player": {
+    "x": -476.3,
+    "y": 407.6,
+    "z": 307.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-15.png",
+   "calls": 141,
+   "triangles": 5181095,
+   "state": "ride",
+   "player": {
+    "x": -20.3,
+    "y": 444.4,
+    "z": 0.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-15-ex1.png",
+   "calls": 139,
+   "triangles": 5326606,
+   "state": "ride",
+   "player": {
+    "x": -28,
+    "y": 444,
+    "z": -116.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-16.png",
+   "calls": 131,
+   "triangles": 4598454,
+   "state": "ride",
+   "player": {
+    "x": 235.4,
+    "y": 424.3,
+    "z": 426.2,
+    "speed": 1.55
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-16-ex1.png",
+   "calls": 164,
+   "triangles": 6139966,
+   "state": "ride",
+   "player": {
+    "x": 312.8,
+    "y": 417.6,
+    "z": 416.2,
+    "speed": 5.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-16-ex2.png",
+   "calls": 238,
+   "triangles": 7605583,
+   "state": "ride",
+   "player": {
+    "x": -771.9,
+    "y": 444.8,
+    "z": -30.4,
+    "speed": 2.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-17.png",
+   "calls": 186,
+   "triangles": 5696087,
+   "state": "debug",
+   "player": {
+    "x": -771.9,
+    "y": 444.8,
+    "z": -30.5,
+    "speed": 2.73
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-17-ex1.png",
+   "calls": 203,
+   "triangles": 6028005,
+   "state": "ride",
+   "player": {
+    "x": -404.7,
+    "y": 407.5,
+    "z": 371.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-17-ex1.png",
+   "calls": 145,
+   "triangles": 5037862,
+   "state": "debug",
+   "player": {
+    "x": -404.7,
+    "y": 407.5,
+    "z": 371.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-18.png",
+   "calls": 195,
+   "triangles": 5226574,
+   "state": "ride",
+   "player": {
+    "x": 89.5,
+    "y": 415.4,
+    "z": 487.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-19.png",
+   "calls": 120,
+   "triangles": 4924577,
+   "state": "ride",
+   "player": {
+    "x": 694.7,
+    "y": 464,
+    "z": -69.4,
+    "speed": 2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-19.png",
+   "calls": 147,
+   "triangles": 5366448,
+   "state": "debug",
+   "player": {
+    "x": 694.7,
+    "y": 464,
+    "z": -69.4,
+    "speed": 2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-20.png",
+   "calls": 140,
+   "triangles": 5456729,
+   "state": "ride",
+   "player": {
+    "x": -183.8,
+    "y": 423.7,
+    "z": 83.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-20-ex1.png",
+   "calls": 142,
+   "triangles": 6331939,
+   "state": "ride",
+   "player": {
+    "x": -854.9,
+    "y": 397.1,
+    "z": 328.5,
+    "speed": 2.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-20-ex2.png",
+   "calls": 189,
+   "triangles": 6096870,
+   "state": "ride",
+   "player": {
+    "x": -752.8,
+    "y": 446.9,
+    "z": 3.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-21.png",
+   "calls": 196,
+   "triangles": 5508303,
+   "state": "ride",
+   "player": {
+    "x": 511.3,
+    "y": 419.5,
+    "z": 467.6,
+    "speed": 5.65
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-22.png",
+   "calls": 155,
+   "triangles": 5337243,
+   "state": "ride",
+   "player": {
+    "x": -249,
+    "y": 433.9,
+    "z": -110.4,
+    "speed": 0.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-22.png",
+   "calls": 177,
+   "triangles": 5269950,
+   "state": "debug",
+   "player": {
+    "x": -249,
+    "y": 433.9,
+    "z": -110.4,
+    "speed": 0.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-23.png",
+   "calls": 242,
+   "triangles": 7150977,
+   "state": "ride",
+   "player": {
+    "x": -210.7,
+    "y": 424.1,
+    "z": 14.7,
+    "speed": 3.48
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-23-ex1.png",
+   "calls": 165,
+   "triangles": 6034173,
+   "state": "ride",
+   "player": {
+    "x": -520.1,
+    "y": 418.7,
+    "z": -51.8,
+    "speed": 0.54
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-23-ex1.png",
+   "calls": 184,
+   "triangles": 5882127,
+   "state": "debug",
+   "player": {
+    "x": -520.1,
+    "y": 418.7,
+    "z": -51.8,
+    "speed": 0.54
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-23-ex2.png",
+   "calls": 188,
+   "triangles": 6548372,
+   "state": "ride",
+   "player": {
+    "x": -216.7,
+    "y": 423.5,
+    "z": 21.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-24.png",
+   "calls": 190,
+   "triangles": 5475096,
+   "state": "ride",
+   "player": {
+    "x": 124.9,
+    "y": 423,
+    "z": 274.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-25.png",
+   "calls": 191,
+   "triangles": 5344721,
+   "state": "ride",
+   "player": {
+    "x": 529.7,
+    "y": 419.5,
+    "z": 474.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-25.png",
+   "calls": 133,
+   "triangles": 4399072,
+   "state": "debug",
+   "player": {
+    "x": 529.7,
+    "y": 419.5,
+    "z": 474.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-26.png",
+   "calls": 168,
+   "triangles": 5374697,
+   "state": "debug",
+   "player": {
+    "x": 529.7,
+    "y": 419.5,
+    "z": 474.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-27.png",
+   "calls": 158,
+   "triangles": 5478677,
+   "state": "ride",
+   "player": {
+    "x": -235.3,
+    "y": 429,
+    "z": -55,
+    "speed": 1.77
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-28.png",
+   "calls": 183,
+   "triangles": 7176492,
+   "state": "ride",
+   "player": {
+    "x": -562.8,
+    "y": 405.8,
+    "z": 297.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/prep-v-slopes-w12-29.png",
+   "calls": 165,
+   "triangles": 6018710,
+   "state": "ride",
+   "player": {
+    "x": -520.5,
+    "y": 418.7,
+    "z": -52,
+    "speed": 0.43
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/verify/v-slopes-w12-29.png",
+   "calls": 188,
+   "triangles": 5879189,
+   "state": "debug",
+   "player": {
+    "x": -520.5,
+    "y": 418.7,
+    "z": -52,
+    "speed": 0.43
+   }
+  }
+ ]
+}

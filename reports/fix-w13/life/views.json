@@ -1,0 +1,12 @@
+[
+{"name":"belair-stairs-top","cam":[-325,504,-850,-348,494,-844],"wait":2500},
+{"name":"belair-stairs-near","cam":[-335,500,-835,-352,490,-842],"wait":2500},
+{"name":"europe-hedge","cam":[-286,487,-772,-267,480,-752],"wait":2500},
+{"name":"cap-vaudaire-tip","eval":"__game.ctx.player.cameraRig.setMode('chase')","teleport":[-539.1,1063.5,-2.88],"wait":2500},
+{"name":"grand-pont-bench","teleport":[-260.8,-793.4,-0.589],"wait":2500},
+{"name":"ouchy-ride","teleport":[-440,797,1.67],"wait":1000},
+{"name":"ouchy-ride-d","eval":"__game.ctx.player.inputOverride = { throttle: 1, steer: 0.1 }","wait":4000},
+{"name":"alpes-ride","teleport":[313.1,-34.9,2.001],"wait":1000},
+{"name":"alpes-ride-d","eval":"__game.ctx.player.inputOverride = { throttle: 1, steer: 0.1 }","wait":4000},
+{"name":"grandpont-estate","teleport":[-167,-653.7,-0.607],"wait":2500}
+]

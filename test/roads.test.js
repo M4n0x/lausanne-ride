@@ -148,6 +148,32 @@ test('bridge piers block riders underneath but not riders on top', async () => {
   for (const n of ['Grand-Pont', 'Pont Chauderon', 'Pont Charles-Bessières']) assert.ok(names.has(n), n);
 });
 
+test('Pont Bessières: deck at street level, arch springing over the m2 portals, piers and vaults beyond the span', async () => {
+  // round 6 (bridges): the deck sat ~5 m low (510 m) on the DTM cliffs and the arch sprang from the ground
+  const bridges = await assets.loadJSON('roads/bridges.json');
+  const s = bridges.structures.find((q) => q.name === 'Pont Charles-Bessières');
+  const chain = stationChain(s.stations);
+  for (const t of [0, chain.L]) assert.ok(chain.at(t).y > 514.3 && chain.at(t).y < 515.8, `deck end ${chain.at(t).y}`);
+  const lay = bridgeLayout(s, chain, hf);
+  assert.equal(lay.look, 'bessieres');
+  const sp = lay.spans[0];
+  assert.ok(Math.abs(sp.a1 - sp.a0 - 80) < 0.5, `hinge span ${sp.a1 - sp.a0}`);
+  assert.ok(sp.spring > 505 && sp.crown - sp.spring > 6 && sp.crown - sp.spring < 10, `spring ${sp.spring} crown ${sp.crown}`);
+  assert.equal(lay.piers.length, 2);
+  assert.ok(lay.piers[0].s < 1 && lay.piers[1].s > chain.L - 1, 'abutment piers stand at / beyond the OSM span ends');
+  assert.equal(lay.posts.length, 4, 'four obelisks');
+  assert.equal(lay.sides.length, 2, 'a stone vault beyond each pier');
+  // the Rue Saint-Martin under the middle of the span is free, a rider on the deck rides on it
+  const world = new CollisionWorld();
+  await registerColliders(world, { assets, heightfield: hf });
+  const m = chain.at(42);
+  const g = hf.getHeight(m.x, m.z);
+  assert.ok(!world.collide(m.x, m.z, 0.4, g).hit, 'street under the arch is free');
+  const top = world.groundAt(m.x, m.z, Infinity);
+  assert.equal(top.kind, 'deck');
+  assert.ok(Math.abs(top.y - m.y) < 0.3, `deck collider ${top.y} vs ${m.y}`);
+});
+
 test('render geometry fits the budget', async () => {
   const [render, bridges, ab, busStops, mb] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadJSON('roads/busstops.json'), assets.loadBinary('roads/markings.json.gz')]);
   const markings = JSON.parse(new TextDecoder().decode(mb));
@@ -207,7 +233,13 @@ test('through-tunnels run on the grade between their portals', async () => {
   const { geos } = await buildRoads({ roads: { ways: roads.ways.filter((w) => w.id === 23405137 || w.id === 27336568 || w.id === 544983837) }, render, bridges: { structures: [], decks: [] }, areaData: null, hf });
   // nothing of the Barre tunnel and its approaches stands more than 0.5 m over the floor grade near the mouths
   const P = geos.asphalt.arrays().position;
-  assert.ok(P.length > 300, 'Barre ribbons drawn');
+  // the road is drawn all the way through: no gap over 12 m between vertices from mouth to mouth
+  // (a raw vertex count drifted with the terrain sampling)
+  const xs = [];
+  for (let i = 0; i < P.length; i += 3) if (P[i] > 117 && P[i] < 185) xs.push(P[i]);
+  xs.sort((a, b) => a - b);
+  assert.ok(xs.length > 20 && xs[0] < 125 && xs.at(-1) > 177, 'Barre ribbons drawn');
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] < 12, `gap in the Barre road at x ${xs[i - 1].toFixed(1)}`);
   let worst = 0;
   for (let i = 0; i < P.length; i += 3) {
     const x = P[i], y = P[i + 1];

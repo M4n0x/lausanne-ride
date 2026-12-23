@@ -54,7 +54,7 @@ const apConsts = {
   msE: toLight(ground0.msGround),
 };
 const curve = { ...CAMERA_CURVE };
-for (const k of ['contrast', 'saturation', 'shoulderStart', 'desaturation']) if (Number(urlParams.get(k))) curve[k] = Number(urlParams.get(k)); // URL ?contrast= ?saturation=
+for (const k of ['contrast', 'saturation', 'shoulderStart', 'desaturation', 'shoulderPower']) if (Number(urlParams.get(k))) curve[k] = Number(urlParams.get(k)); // URL ?contrast= ?saturation=
 const chunkInfo = installSkyChunks(THREE, apConsts, { curve, fill: SKY.diffuseFill });
 
 // ------------------------------------------------------------------ sky dome (samples the sky-view LUT)

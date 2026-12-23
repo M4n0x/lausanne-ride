@@ -1,0 +1,182 @@
+[
+  {
+    "id": "flon-w12-01",
+    "status": "improved",
+    "note": "The Passerelle du Grand-Pont deck now rises to roof level at p075 so the rider sits cleanly on the footbridge instead of waist-deep inside the roof slab, but p078 still drops the chase camera into a narrow concrete chasm beside the railing and the adjacent rooftop still renders as a blurry smeared orthophoto of 2D parked cars.",
+    "image": "verify/v-flon-w12-01.png"
+  },
+  {
+    "id": "flon-w12-02",
+    "status": "not_fixed",
+    "note": "A sharp ~0.7 m vertical bridge-deck step still cuts across the full width of the north end of Grand-Pont slicing straight through passing articulated TL trolleybuses, the chase camera at p057 still clips into the foreground deck ledge, the elevated left edge still lacks a parapet above the drop, and the south bridge approach (p189) still drops abruptly at a sharp notch.",
+    "image": "extra/x-w13-grand-pont-north.png"
+  },
+  {
+    "id": "flon-w12-03",
+    "status": "improved",
+    "note": "The giant curved concrete monolith poking through Terrasse Jean-Monnet is completely gone and the missing ~8 m parapet railing gap at p047 is now closed, but the jagged unguarded roadside trench with a sideways hydrant along Rue du Grand-Pont (p043 / p054) still remains.",
+    "image": "verify/v-flon-w12-03.png"
+  },
+  {
+    "id": "flon-w12-04",
+    "status": "improved",
+    "note": "The dark-green hedge across the Place de l'Europe tram tracks and the stone-lined crater beside them are gone, the TL pavilion is now a sleek glazed hero building, the metro sign back is finished, and the red lift tower shows subtle interior shaft lines, but torn jagged beige paving polygons still scar the tram tracks and a second deep unguarded grassy pit remains right beside the lift tower (p081-left).",
+    "image": "verify/v-flon-w12-04.png"
+  },
+  {
+    "id": "flon-w12-05",
+    "status": "not_fixed",
+    "note": "The five-peak M-W-M-W zigzag saw-tooth retaining wall with green grass triangles bursting through every peak remains unchanged above Place de l'Europe (p080), and grassy or broken stone terrain wedges still pierce retaining walls on Chemin de Villard (p147), Avenue de Savoie (p150-left), Rue de la Vigie (p012-left), and Montbenon (p155, p164).",
+    "image": "verify/v-flon-w12-05.png"
+  },
+  {
+    "id": "flon-w12-06",
+    "status": "improved",
+    "note": "The sidewalk terrain pyramids along Rue des Côtes-de-Montbenon (p096, p097) are completely gone, but large terrain pyramids and shark-fin spikes remain on Rue du Petit-Chêne (v-flon-w12-06-ex2), Chemin de Mornex (x-w13-mornex-monolith), Place de l'Europe (p078-right, p081-left), and along Portes Saint-François on Rue du Grand-Pont (p189-left).",
+    "image": "verify/v-flon-w12-06.png"
+  },
+  {
+    "id": "flon-w12-07",
+    "status": "improved",
+    "note": "The Ruelle du Grand-Pont staircase and top doorway are now uncovered and the Kony Bubble Tea café seating is no longer buried, but massive dark-grey rocky terrain cliffs still engulf the slope beside Ruelle du Grand-Pont (p069), block the foot of Escaliers du Grand-Pont (v-flon-w12-07-ex3), and jut out right beside Kony Bubble Tea (p075).",
+    "image": "verify/v-flon-w12-07.png"
+  },
+  {
+    "id": "flon-w12-08",
+    "status": "improved",
+    "note": "The Flugdach shelter (p159-left) and the Rue du Petit-Chêne overhang (v-flon-w12-10) gained support pillars, but a long paper-thin flat roof slab still floats unsupported on Chemin de Mornex (x-w13-mornex-monolith), another floats across Rue du Grand-Pont south (p189-right) beside a detached floating turret, and the twin-turret château above Grand-Pont still has a hollow roof hole (v-flon-w12-08-ex2).",
+    "image": "verify/v-flon-w12-08.png"
+  },
+  {
+    "id": "flon-w12-09",
+    "status": "improved",
+    "note": "The ~4 m pointed white-stone obelisk at p148 is completely gone, but the unguarded Montbenon cliff edge still lacks a guardrail and footways still trap the rider in 1 m dead-end concrete canyons (p158, p161) or directly against blank curved walls (v-flon-w12-09-ex3).",
+    "image": "verify/v-flon-w12-09.png"
+  },
+  {
+    "id": "flon-w12-10",
+    "status": "not_fixed",
+    "note": "The sharp ~30 cm diagonal vertical asphalt step across Rue du Petit-Chêne (p176) and the warped steep ridge beside an unguarded cliff on Chemin des Charmettes (p173, v-flon-w12-10-ex1) are unchanged.",
+    "image": "verify/v-flon-w12-10.png"
+  },
+  {
+    "id": "flon-w12-11",
+    "status": "not_fixed",
+    "note": "Allée Ernest-Ansermet still routes the bicycle directly into the same solid blank dark-grey dead-end interior wall blocking the promenade.",
+    "image": "verify/v-flon-w12-11.png"
+  },
+  {
+    "id": "flon-w12-12",
+    "status": "improved",
+    "note": "Lausanne Palace's ground-floor arches on Rue du Grand-Chêne now render as dark reflective glazed windows with recessed interior depth instead of empty black outlines on flat stucco, but the giant blank grey occlusion box still blocks the ground-floor arched arcade on Rue de Genève (p042, p045, v-flon-w12-12-ex1).",
+    "image": "verify/v-flon-w12-12.png"
+  },
+  {
+    "id": "flon-w12-13",
+    "status": "not_fixed",
+    "note": "The floating bright-orange strip on the left rim of the Voie du Chariot sunken stairwell, the jagged right concrete parapet end, and pedestrians walking across the lower crater floor are all unchanged.",
+    "image": "verify/v-flon-w12-13.png"
+  },
+  {
+    "id": "flon-w12-14",
+    "status": "improved",
+    "note": "Chapelle de Guillaume Tell has been convincingly rebuilt in pale Vaudois freestone masonry with a steep tiled roof and arched doorway (p117-right, p120-left), but the long low concrete wall lined with residential apartment windows and shutters still protrudes across the Esplanade de Montbenon lawn in front of the Casino (p129-right, p132-right).",
+    "image": "verify/v-flon-w12-14.png"
+  },
+  {
+    "id": "flon-w12-15",
+    "status": "not_fixed",
+    "note": "The rear halves of the entire right-hand row of ~9 parked cars at the Brasserie de Montbenon car park still rest directly on green park lawn with no kerb.",
+    "image": "verify/v-flon-w12-15.png"
+  },
+  {
+    "id": "flon-w12-16",
+    "status": "improved",
+    "note": "The torn dark asphalt across the Place de l'Europe yellow crosswalk bars is completely fixed and all bars render cleanly, but white and dashed yellow lane lines still slice straight across yellow zebra stripes on Avenue Louis-Ruchonnet (p136, p137, p138) and Avenue Jules-Gonin (p177).",
+    "image": "verify/v-flon-w12-16.png"
+  },
+  {
+    "id": "flon-w12-17",
+    "status": "not_fixed",
+    "note": "Arched ground-floor window mullions still exhibit heavy black-and-white stippled aliasing at close kerb range (x-w13-v-flon-w12-17, p024-left, p030-left), and curved historic mansard roofs on Casino de Montbenon and Palais de Justice (p099, p132-right) remain dark-smudged and blotchy.",
+    "image": "extra/x-w13-v-flon-w12-17.png"
+  },
+  {
+    "id": "flon-w12-18",
+    "status": "improved",
+    "note": "The duplicate white Lausanne-Flon transit totem on the road edge at Place de l'Europe is gone, but a transit totem still stands right on the yellow crosswalk/kerb edge at Place Bel-Air (p048-right) and parked bicycles still sit directly on green grass along Rue des Côtes-de-Montbenon (v-flon-w12-18-ex2).",
+    "image": "verify/v-flon-w12-18.png"
+  },
+  {
+    "id": "flon-w12-19",
+    "status": "not_fixed",
+    "note": "Rue du Petit-Chêne (p184, p187) still renders as a barren smooth grey asphalt slope flanked by plain windowless walls instead of cobblestones, boutiques, awnings, and pedestrian street lamps.",
+    "image": "verify/v-flon-w12-19.png"
+  },
+  {
+    "id": "flon-w12-20",
+    "status": "improved",
+    "note": "The Montbenon lawn grass now has a softer worn fringe along some edges, but Allée Ernest-Ansermet paths still meet green lawn along a straight unedged seam with no granite kerb, and green grass patches still bleed onto paved plazas and sidewalks (p021, p031, p065, p078-left).",
+    "image": "verify/v-flon-w12-20.png"
+  },
+  {
+    "id": "flon-w12-21",
+    "status": "not_fixed",
+    "note": "Building underpass chutes on Voie du Chariot (p017) and Rue du Port-Franc (p026) still render as sterile featureless smooth grey tunnels with horizontally smeared shading and no masonry, ceiling beams, or lighting.",
+    "image": "verify/v-flon-w12-21.png"
+  },
+  {
+    "id": "flon-w12-22",
+    "status": "fixed",
+    "note": "Procedural black arch mullions are cleanly suppressed behind shopfront panels so fascia lettering (POMPES FUNÈBRES, Punk Bar, KFC) sits cleanly on unobstructed transom bands with no clipping, and Candies on Rue du Grand-Pont (p189-left) no longer shows hanging clothing racks inside.",
+    "image": "verify/v-flon-w12-22.png"
+  },
+  {
+    "id": "flon-w12-23",
+    "status": "not_fixed",
+    "note": "Both pedestrian sidewalks along Pont Chauderon (p006-left, p008, x-w13-v-flon-w12-26) still use a high-frequency concentric curved fan cobble texture that causes distracting moiré rippling.",
+    "image": "verify/v-flon-w12-23.png"
+  },
+  {
+    "id": "flon-w12-24",
+    "status": "improved",
+    "note": "Bench-seated pedestrians on Rue du Grand-Pont (p057-left) now sit cleanly in front of the wooden backrest slats without clipping through them, but pedestrians still walk on steep unpaved grass embankments (p178) and clip half-inside corner stone spires beside Place de l'Europe (p078-right).",
+    "image": "verify/v-flon-w12-24.png"
+  },
+  {
+    "id": "flon-w12-25",
+    "status": "not_fixed",
+    "note": "Pale grey polygonal concrete patches and semicircular asphalt endcaps still overlap dark carriageways on Avenue Jules-Gonin (v-flon-w12-25), Place de l'Europe (x-w13-first-person), Voie du Chariot (x-w13-riding-flon), and near Place Saint-François (p190).",
+    "image": "verify/v-flon-w12-25.png"
+  },
+  {
+    "id": "flon-w12-26",
+    "status": "fixed",
+    "note": "Estate wagons and cars across Grand-Pont and Pont Chauderon (x-w13-grand-pont-south, x-w13-v-flon-w12-26, x-w13-grand-pont-awning-overlap) now have clean flat rear tailgates, properly attached side mirrors, grilles, and evenly grounded wheels.",
+    "image": "extra/x-w13-v-flon-w12-26.png"
+  },
+  {
+    "id": "flon-w12-27",
+    "status": "fixed",
+    "note": "The freestanding vertical glass shopfront wing that protruded perpendicularly onto the Rue Grand-Saint-Jean cobblestones is gone and the panel sits flush within its building façade span.",
+    "image": "verify/v-flon-w12-27.png"
+  },
+  {
+    "id": "flon-w12-28",
+    "status": "not_fixed",
+    "note": "Procedural street doors across Flon, Chemin de Préville, and Rue du Petit-Chêne (p018-left, p087-left, p166, p184) still render as flat solid-colour unpanelled rectangles inside white frames without panelling or recess depth.",
+    "image": "p018-rue-du-port-franc-left.png"
+  },
+  {
+    "id": "flon-w12-29",
+    "status": "improved",
+    "note": "The rider's reworked fingers, thumb, handlebars, and first-person cockpit look much more natural (x-w13-first-person), though a slight step remains at the black quill-stem clamp from the side angle and the reworked backpack shoulder strap floats ~4 cm off the rider's shirt ribcage.",
+    "image": "verify/v-flon-w12-29.png"
+  },
+  {
+    "id": "flon-w12-30",
+    "status": "improved",
+    "note": "The stray pale grey diagonal footway strip across the terracotta paving of Terrasse Jean-Monnet is completely gone (v-flon-w12-30-ex1), while several Montbenon/Chauderon conifers (p007, p114-right) still read as slightly stacked horizontal discs.",
+    "image": "verify/v-flon-w12-30.png"
+  }
+]

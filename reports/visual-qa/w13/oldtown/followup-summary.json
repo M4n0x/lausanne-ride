@@ -1,0 +1,159 @@
+{
+ "ready": true,
+ "loadMs": 4093,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 64,
+  "layers": {
+   "rail": 19,
+   "metro": 19,
+   "people": 61,
+   "grass": 61,
+   "signs": 100,
+   "boats": 100,
+   "traffic": 105,
+   "docks": 320,
+   "props": 506,
+   "landmarks": 588,
+   "heroes": 667,
+   "hero-gare": 704,
+   "audio": 759,
+   "hero-ouchy": 971,
+   "trees": 1101,
+   "walls": 1150,
+   "hero-palud": 1309,
+   "hero-flon": 1510,
+   "horizon": 1577,
+   "terrain": 1776,
+   "sky": 1868,
+   "buildings": 2009,
+   "hero-stfrancois": 2025,
+   "hero-lakeside": 2048,
+   "water": 2636,
+   "clouds": 2823,
+   "roads": 3467
+  },
+  "colliders": {
+   "traffic": 106,
+   "metro": 107,
+   "roads": 297,
+   "docks": 320,
+   "heroes": 666,
+   "rail": 667,
+   "hero-ouchy": 668,
+   "hero-gare": 670,
+   "hero-stfrancois": 670,
+   "hero-flon": 674,
+   "hero-palud": 760,
+   "hero-lakeside": 761,
+   "props": 810,
+   "trees": 1101,
+   "walls": 1150,
+   "buildings": 1403
+  },
+  "ready": 3716,
+  "warmup": 58
+ },
+ "errors": [],
+ "frames": 743,
+ "loaded": {
+  "requests": 191,
+  "bytes": 28777702,
+  "failed": 0
+ },
+ "render": {
+  "calls": 200,
+  "triangles": 5255746,
+  "geometries": 351,
+  "textures": 330
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/oldtown/f01a-placette-tp.png",
+   "calls": 212,
+   "triangles": 6186290,
+   "state": "ride",
+   "player": {
+    "x": 199,
+    "y": 516.3,
+    "z": -1259.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/oldtown/f01-placette-tunnel-east-after-tp.png",
+   "calls": 155,
+   "triangles": 5091053,
+   "state": "debug",
+   "player": {
+    "x": 199,
+    "y": 516.3,
+    "z": -1259.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/oldtown/f02-p066-floating-blocks.png",
+   "calls": 190,
+   "triangles": 5530692,
+   "state": "debug",
+   "player": {
+    "x": 199,
+    "y": 516.3,
+    "z": -1259.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/oldtown/f03-p126-pierre-viret-beam.png",
+   "calls": 154,
+   "triangles": 4735238,
+   "state": "debug",
+   "player": {
+    "x": 199,
+    "y": 516.3,
+    "z": -1259.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/oldtown/f04-p128-cobble-cliff.png",
+   "calls": 156,
+   "triangles": 4777436,
+   "state": "debug",
+   "player": {
+    "x": 199,
+    "y": 516.3,
+    "z": -1259.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/oldtown/f05-p069-st-laurent-torn.png",
+   "calls": 136,
+   "triangles": 4911134,
+   "state": "debug",
+   "player": {
+    "x": 199,
+    "y": 516.3,
+    "z": -1259.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/oldtown/f06-p138-chaucrau-hollow.png",
+   "calls": 200,
+   "triangles": 5255746,
+   "state": "debug",
+   "player": {
+    "x": 199,
+    "y": 516.3,
+    "z": -1259.9,
+    "speed": 0
+   }
+  }
+ ]
+}

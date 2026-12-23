@@ -142,7 +142,7 @@ export default {
       stats[`fountain-${f.id}`] = { triangles: fo.builder.triangles };
       return fo.builder;
     });
-    const cath = buildCathedral(data.cathedral.features, data.parapets ?? []);
+    const cath = buildCathedral(data.cathedral.features, data.parapets ?? [], data.cathedral.roofs);
     stats.cathedral = { triangles: cath.builder.triangles, ...cath.counts };
 
     const near = toMeshes(THREE, [esc.builder, ...fountains], mats, 'near');

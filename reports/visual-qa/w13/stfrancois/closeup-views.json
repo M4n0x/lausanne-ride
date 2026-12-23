@@ -1,0 +1,42 @@
+[
+  {
+    "name": "cu01-caroline-sunk-cars",
+    "cam": [242, 517.5, -722, 265, 513.5, -740],
+    "wait": 1800
+  },
+  {
+    "name": "cu02-liondor-detached-shop",
+    "cam": [138, 505.0, -576, 122, 503.0, -598],
+    "wait": 1800
+  },
+  {
+    "name": "cu03-ubs-floating-discs",
+    "cam": [-98, 502.0, -584, -108, 509.0, -552],
+    "wait": 1800
+  },
+  {
+    "name": "cu04-eglise-stfrancois-seam",
+    "cam": [-16, 496.5, -622, -26, 497.5, -634],
+    "wait": 1800
+  },
+  {
+    "name": "cu05-cheneau-courtyard",
+    "cam": [182, 507.0, -666, 198, 508.0, -660],
+    "wait": 1800
+  },
+  {
+    "name": "cu06-monrepos-roof-park-waves",
+    "cam": [468, 522.0, -628, 444, 512.0, -628],
+    "wait": 1800
+  },
+  {
+    "name": "cu07-grandes-roches-stairs",
+    "cam": [168, 496.0, -782, 165, 496.0, -796],
+    "wait": 1800
+  },
+  {
+    "name": "cu08-monrepos-east-wall-teeth",
+    "cam": [672, 516.0, -578, 695, 513.0, -558],
+    "wait": 1800
+  }
+]

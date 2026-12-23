@@ -1,0 +1,171 @@
+{
+ "ready": true,
+ "loadMs": 3287,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 30,
+  "layers": {
+   "metro": 2,
+   "rail": 3,
+   "grass": 41,
+   "people": 76,
+   "boats": 85,
+   "signs": 87,
+   "traffic": 104,
+   "docks": 288,
+   "landmarks": 291,
+   "props": 460,
+   "heroes": 611,
+   "hero-gare": 657,
+   "audio": 752,
+   "hero-ouchy": 810,
+   "trees": 1007,
+   "walls": 1048,
+   "hero-palud": 1175,
+   "hero-flon": 1378,
+   "horizon": 1388,
+   "sky": 1598,
+   "buildings": 1640,
+   "hero-stfrancois": 1697,
+   "terrain": 1732,
+   "hero-lakeside": 1770,
+   "clouds": 2223,
+   "water": 2263,
+   "roads": 2777
+  },
+  "colliders": {
+   "traffic": 113,
+   "metro": 113,
+   "roads": 269,
+   "docks": 288,
+   "heroes": 299,
+   "rail": 299,
+   "hero-ouchy": 641,
+   "hero-gare": 657,
+   "hero-stfrancois": 661,
+   "hero-flon": 664,
+   "props": 709,
+   "hero-palud": 753,
+   "hero-lakeside": 753,
+   "trees": 1007,
+   "walls": 1048,
+   "buildings": 1249
+  },
+  "ready": 2978,
+  "warmup": 51
+ },
+ "errors": [],
+ "frames": 963,
+ "loaded": {
+  "requests": 191,
+  "bytes": 28777702,
+  "failed": 0
+ },
+ "render": {
+  "calls": 124,
+  "triangles": 4763067,
+  "geometries": 344,
+  "textures": 330
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu01-caroline-sunk-cars.png",
+   "calls": 122,
+   "triangles": 4346795,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu02-liondor-detached-shop.png",
+   "calls": 178,
+   "triangles": 5088756,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu03-ubs-floating-discs.png",
+   "calls": 174,
+   "triangles": 5054254,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu04-eglise-stfrancois-seam.png",
+   "calls": 166,
+   "triangles": 5978118,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu05-cheneau-courtyard.png",
+   "calls": 133,
+   "triangles": 4905570,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu06-monrepos-roof-park-waves.png",
+   "calls": 212,
+   "triangles": 5605618,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu07-grandes-roches-stairs.png",
+   "calls": 147,
+   "triangles": 4533327,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu08-monrepos-east-wall-teeth.png",
+   "calls": 124,
+   "triangles": 4763067,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

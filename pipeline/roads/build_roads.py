@@ -217,6 +217,11 @@ def classify(w):
 
 
 # ----------------------------------------------------------------------------------------------
+# Bridge ends pinned to the real street level: way id -> (height at the first node, at the last node).
+# See bridge_heights() for the Pont Bessieres sources. bridge_structures() doesn't extend the deck past them.
+DECK_ENDS = {5119055: (515.3, None), 1576963663: (None, 514.8)}
+
+
 def bridge_heights(ways, hf, report):
     """Deck heights. Bridge ways are chained end-to-end (same name / same road-vs-foot class, exactly two
     chain ways at the joint). Chains are solved in priority order (main roads first, then by length):
@@ -330,6 +335,18 @@ def bridge_heights(ways, hf, report):
     for w in ways:
         if w['osm']['id'] in ELEVATED:
             solved[w['nodes'][0]], solved[w['nodes'][-1]] = ELEVATED[w['osm']['id']][:2]
+    # Deck end heights fixed by the street they continue (round 6, bridges): the OSM bridge ways of the Pont
+    # Charles-Bessières stop on the DTM's valley cliffs, so the 3 m-back street sample gave 510.1 / 509.4 m, the deck
+    # sat ~5 m low and the corridor conditioning then carved both approaches down to it. The raw swissALTI3D
+    # (data-raw/terrain/height.orig.bin) has the street at ~515.3 m beyond the east abutment (Rue Caroline side)
+    # and ~514.8 m beyond the west one (Cité); de.wikipedia: the deck is 23 m above the Rue Saint-Martin (~493.5 m).
+    # way id: (height at the first node, at the last node)
+    for w in ways:
+        fx = DECK_ENDS.get(w['osm']['id'])
+        if fx and w['bridge']:
+            for k, v in ((0, fx[0]), (-1, fx[1])):
+                if v is not None:
+                    solved[w['nodes'][k]] = v
     comps, groups = [], {}
     for ci, (rank, negL, members, nodes, P) in enumerate(clist):
         seg = np.hypot(*np.diff(P, axis=0).T) if len(P) > 1 else np.zeros(0)
@@ -631,9 +648,14 @@ def bridge_structures(ways, groups, elements, hf, report):
         rank, _, axis, members = cand[0]
         allm = [w for gi in o['members'] for w in group_lines[gi][0]]
         coords = list(axis.coords)
-        # extend the axis to the outline ends (keep end height)
+        # extend the axis to the outline ends (keep end height), but never past an end pinned in DECK_ENDS: with
+        # the street now flush with the deck there, the axis would grow and shift the centred span and piers
+        pinned = [(w['x'][k], w['z'][k]) for w in allm for k, v in zip((0, -1), DECK_ENDS.get(w['osm']['id'], (None, None)))
+                  if v is not None]
         for end in (0, -1):
             p = np.array(coords[end])
+            if any(np.hypot(p[0] - px, p[1] - pz) < 1.0 for px, pz in pinned):
+                continue
             q = np.array(coords[1] if end == 0 else coords[-2])
             d = (p[:2] - q[:2])
             d = d / (np.linalg.norm(d) + 1e-9)
@@ -654,7 +676,9 @@ def bridge_structures(ways, groups, elements, hf, report):
         used.update(o['members'])
         # ways riding on this structure get the structure's deck height (projected on its axis)
         st = np.array(structures[-1]['stations'], dtype=float).reshape(-1, 5)
-        inner = o['poly'].buffer(-0.75)
+        # (the edge sidewalks run on the outline's edge: a node 0.3 m inside it was left on its own chain's
+        # cliff-to-cliff line, 5 m under the Bessières deck; nodes on the outline's rim snap too)
+        inner = o['poly'].buffer(0.5)
         moved = 0
         for w in allm:
             if w['osm']['id'] in axis_ids(axis, members):

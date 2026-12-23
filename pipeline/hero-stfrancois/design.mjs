@@ -119,8 +119,29 @@ const bcv = {
     void facets;
     return null;
   },
+  // Rue de la Grotte building passage (OSM way 550669838, tunnel=building_passage, a two-way street with
+  // sidewalks) under the rear annex, x 11.3 → 28.7, z −526.6 → −518.6 (visual QA gare-w11-06 / gare-w12-05):
+  // - the LOD2 west face lacks the triangle between the passage head (490.18) and the 501.89 eave: a sky hole
+  //   right above the street → added back;
+  // - an LOD2 partition 0.6 m inside the west mouth (x ≈ 11.6–12.2, up to 490.19) leaves only a 1.7 m door
+  //   across the carriageway, with sky slits beside it → dropped (trimWall);
+  // - the passage ceiling is a downward face, which the pipeline drops with the roof undersides → a stone
+  //   soffit from the west head (490.18) to the east head (491.46) (extras).
+  fixFacet(f) {
+    if (!is(f, { hd: 274, at: [11.2, -524.6], r: 1.5 })) return;
+    const [nx, nz] = f.n;
+    const S = ([x, z]) => Math.round((x * nz - z * nx) * 100);
+    for (const [x, y, z] of [[11.66, 501.89, -530.93], [10.71, 501.89, -518.28], [10.81, 490.18, -519.61]]) f.tris.push(S([x, z]), Math.round(y * 100));
+  },
+  trimWall: (f) => f.y[1] < 491 && f.y[0] < 480 && f.mid[0] > 10.5 && f.mid[0] < 12.6 && f.mid[1] > -526.2 && f.mid[1] < -519.8 && (angDiff(f.hd, 95) < 12 || angDiff(f.hd, 5) < 12),
   extras() {
-    return [{ kind: 'dome', x: 25.6, z: -542.6, y0: 524.6, r: 3.2, h: 2.1 }];
+    return [
+      { kind: 'dome', x: 25.6, z: -542.6, y0: 524.6, r: 3.2, h: 2.1 },
+      { kind: 'soffit', pts: [[11.3, 490.18, -526.7], [10.8, 490.18, -519.6], [28.4, 491.46, -518.6], [28.9, 491.46, -525.7]] },
+      // jamb reveals: the west-mouth jambs and the passage side walls don't quite meet (sky slits beside the mouth)
+      { kind: 'soffit', pts: [[10.9, 484.5, -526.68], [12.4, 484.5, -526.58], [12.4, 490.3, -526.58], [10.9, 490.3, -526.68]] },
+      { kind: 'soffit', pts: [[10.4, 484.5, -519.6], [11.9, 484.5, -519.68], [11.9, 490.3, -519.68], [10.4, 490.3, -519.6]] },
+    ];
   },
 };
 
@@ -167,3 +188,9 @@ export const BUILDINGS = [church, poste, bcv, ubs];
  *  porch side (LOD2 gable protrusion, south-south-west), `eave` is the LOD2 eave/cornice (492.2–492.4 m) and the
  *  apex is the footprint top (500.0 m). Photo: Commons File:Chapelle_de_Guillaume_Tell.JPG (CC BY-SA 3.0, Sissssou). */
 export const CHAPEL = { key: 'tell', name: 'Chapelle de Guillaume Tell', at: [-661.5, -757.5], frontHd: 198, porch: 0.35, eave: 492.4 };
+
+// ------------------------------------------------------------------ roof skirts (generic buildings kept)
+// 992: the mansard-roofed block with the two corner turrets above Grand-Pont / Rue Pichard (−222, −632). Its LOD2
+// top is a set of loose slabs; build.mjs closes their open edges down to the roof below. color: the dark
+// brown-grey of its mansard (sRGB).
+export const SKIRTS = [{ id: 992, name: 'mansard block above Grand-Pont', above: 519.5, min: 1.0, color: '#5a4c46' }];

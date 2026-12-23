@@ -1,0 +1,3243 @@
+{
+ "ready": true,
+ "loadMs": 5457,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 54,
+  "layers": {
+   "metro": 15,
+   "boats": 20,
+   "rail": 21,
+   "grass": 21,
+   "people": 51,
+   "signs": 68,
+   "traffic": 213,
+   "docks": 229,
+   "landmarks": 233,
+   "props": 452,
+   "heroes": 665,
+   "hero-gare": 698,
+   "audio": 709,
+   "hero-ouchy": 988,
+   "trees": 1126,
+   "walls": 1173,
+   "hero-palud": 1440,
+   "hero-flon": 1552,
+   "horizon": 1580,
+   "sky": 2036,
+   "hero-stfrancois": 2229,
+   "hero-lakeside": 2313,
+   "terrain": 2400,
+   "buildings": 2540,
+   "water": 2927,
+   "clouds": 2954,
+   "roads": 3949
+  },
+  "colliders": {
+   "traffic": 71,
+   "metro": 71,
+   "roads": 211,
+   "docks": 229,
+   "heroes": 240,
+   "rail": 548,
+   "hero-ouchy": 550,
+   "hero-gare": 552,
+   "hero-stfrancois": 667,
+   "hero-palud": 716,
+   "hero-flon": 763,
+   "hero-lakeside": 770,
+   "props": 846,
+   "trees": 1126,
+   "walls": 1173,
+   "buildings": 1423
+  },
+  "ready": 4204,
+  "warmup": 62
+ },
+ "errors": [],
+ "frames": 18822,
+ "loaded": {
+  "requests": 186,
+  "bytes": 26938023,
+  "failed": 0
+ },
+ "render": {
+  "calls": 118,
+  "triangles": 4758265,
+  "geometries": 422,
+  "textures": 327
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p000-rue-centrale-chase.png",
+   "calls": 163,
+   "triangles": 5812336,
+   "state": "ride",
+   "player": {
+    "x": -159.5,
+    "y": 481.2,
+    "z": -707.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p000-rue-centrale-left.png",
+   "calls": 153,
+   "triangles": 5619692,
+   "state": "debug",
+   "player": {
+    "x": -159.5,
+    "y": 481.2,
+    "z": -707.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p000-rue-centrale-right.png",
+   "calls": 188,
+   "triangles": 5894421,
+   "state": "debug",
+   "player": {
+    "x": -159.5,
+    "y": 481.2,
+    "z": -707.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p001-place-des-pionnieres-chase.png",
+   "calls": 188,
+   "triangles": 6456590,
+   "state": "ride",
+   "player": {
+    "x": -157,
+    "y": 480.8,
+    "z": -739.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p002-rue-grand-saint-jean-chase.png",
+   "calls": 158,
+   "triangles": 5952834,
+   "state": "ride",
+   "player": {
+    "x": -148.6,
+    "y": 483.9,
+    "z": -789.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p003-rue-de-la-louve-chase.png",
+   "calls": 194,
+   "triangles": 6742930,
+   "state": "ride",
+   "player": {
+    "x": -133.2,
+    "y": 483.4,
+    "z": -805.1,
+    "speed": 1.9
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p003-rue-de-la-louve-left.png",
+   "calls": 176,
+   "triangles": 5229838,
+   "state": "debug",
+   "player": {
+    "x": -133.2,
+    "y": 483.4,
+    "z": -805,
+    "speed": 1.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p003-rue-de-la-louve-right.png",
+   "calls": 173,
+   "triangles": 5944422,
+   "state": "debug",
+   "player": {
+    "x": -133.2,
+    "y": 483.4,
+    "z": -805,
+    "speed": 1.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p004-rue-centrale-chase.png",
+   "calls": 167,
+   "triangles": 6423322,
+   "state": "ride",
+   "player": {
+    "x": -124.4,
+    "y": 481.4,
+    "z": -719.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p005-place-pepinet-chase.png",
+   "calls": 151,
+   "triangles": 5976920,
+   "state": "ride",
+   "player": {
+    "x": -122.8,
+    "y": 481,
+    "z": -766.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p006-place-pepinet-chase.png",
+   "calls": 170,
+   "triangles": 5541379,
+   "state": "ride",
+   "player": {
+    "x": -98.8,
+    "y": 479.6,
+    "z": -784.7,
+    "speed": 1.55
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p006-place-pepinet-left.png",
+   "calls": 165,
+   "triangles": 5079591,
+   "state": "debug",
+   "player": {
+    "x": -98.8,
+    "y": 479.6,
+    "z": -784.7,
+    "speed": 1.55
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p006-place-pepinet-right.png",
+   "calls": 198,
+   "triangles": 6148455,
+   "state": "debug",
+   "player": {
+    "x": -98.8,
+    "y": 479.6,
+    "z": -784.7,
+    "speed": 1.55
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p007-rue-centrale-chase.png",
+   "calls": 158,
+   "triangles": 5271949,
+   "state": "ride",
+   "player": {
+    "x": -89.3,
+    "y": 481.3,
+    "z": -731.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p008-rue-du-petit-saint-jean-chase.png",
+   "calls": 168,
+   "triangles": 5478997,
+   "state": "ride",
+   "player": {
+    "x": -80.1,
+    "y": 480.1,
+    "z": -770.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p009-rue-centrale-chase.png",
+   "calls": 173,
+   "triangles": 6099274,
+   "state": "ride",
+   "player": {
+    "x": -54.5,
+    "y": 481.9,
+    "z": -742.2,
+    "speed": 0.42
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p009-rue-centrale-left.png",
+   "calls": 185,
+   "triangles": 5165246,
+   "state": "debug",
+   "player": {
+    "x": -54.5,
+    "y": 481.9,
+    "z": -742.2,
+    "speed": 0.43
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p009-rue-centrale-right.png",
+   "calls": 163,
+   "triangles": 4824444,
+   "state": "debug",
+   "player": {
+    "x": -54.5,
+    "y": 481.9,
+    "z": -742.2,
+    "speed": 0.43
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p010-rue-du-pont-chase.png",
+   "calls": 263,
+   "triangles": 7792570,
+   "state": "ride",
+   "player": {
+    "x": -47.9,
+    "y": 486.8,
+    "z": -803,
+    "speed": 2.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p011-rue-du-pont-chase.png",
+   "calls": 234,
+   "triangles": 6625651,
+   "state": "ride",
+   "player": {
+    "x": -38.7,
+    "y": 483.6,
+    "z": -770.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p012-rue-saint-francois-chase.png",
+   "calls": 175,
+   "triangles": 5415363,
+   "state": "ride",
+   "player": {
+    "x": -16.5,
+    "y": 483.9,
+    "z": -728.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p012-rue-saint-francois-left.png",
+   "calls": 280,
+   "triangles": 7201374,
+   "state": "debug",
+   "player": {
+    "x": -16.5,
+    "y": 483.9,
+    "z": -728.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p012-rue-saint-francois-right.png",
+   "calls": 249,
+   "triangles": 6555311,
+   "state": "debug",
+   "player": {
+    "x": -16.5,
+    "y": 483.9,
+    "z": -728.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p013-rue-centrale-chase.png",
+   "calls": 175,
+   "triangles": 5907150,
+   "state": "ride",
+   "player": {
+    "x": -9.6,
+    "y": 482.6,
+    "z": -750.9,
+    "speed": 0.02
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p014-rue-centrale-chase.png",
+   "calls": 150,
+   "triangles": 5167424,
+   "state": "ride",
+   "player": {
+    "x": 27.4,
+    "y": 483.1,
+    "z": -751.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p015-rue-du-rotillon-chase.png",
+   "calls": 149,
+   "triangles": 4793479,
+   "state": "ride",
+   "player": {
+    "x": 41.8,
+    "y": 491.7,
+    "z": -700.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p015-rue-du-rotillon-left.png",
+   "calls": 165,
+   "triangles": 5073100,
+   "state": "debug",
+   "player": {
+    "x": 41.8,
+    "y": 491.7,
+    "z": -700.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p015-rue-du-rotillon-right.png",
+   "calls": 155,
+   "triangles": 4683190,
+   "state": "debug",
+   "player": {
+    "x": 41.8,
+    "y": 491.7,
+    "z": -700.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p016-rue-mercerie-chase.png",
+   "calls": 252,
+   "triangles": 7262409,
+   "state": "ride",
+   "player": {
+    "x": 56.4,
+    "y": 505.9,
+    "z": -819.1,
+    "speed": 4.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p017-rue-centrale-chase.png",
+   "calls": 257,
+   "triangles": 7490835,
+   "state": "ride",
+   "player": {
+    "x": 62.8,
+    "y": 484.5,
+    "z": -749.7,
+    "speed": 1.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p018-rue-du-rotillon-chase.png",
+   "calls": 176,
+   "triangles": 5286991,
+   "state": "ride",
+   "player": {
+    "x": 74.5,
+    "y": 491.3,
+    "z": -704.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p018-rue-du-rotillon-left.png",
+   "calls": 180,
+   "triangles": 5008696,
+   "state": "debug",
+   "player": {
+    "x": 74.5,
+    "y": 491.3,
+    "z": -704.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p018-rue-du-rotillon-right.png",
+   "calls": 146,
+   "triangles": 4787420,
+   "state": "debug",
+   "player": {
+    "x": 74.5,
+    "y": 491.3,
+    "z": -704.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p019-rue-centrale-chase.png",
+   "calls": 140,
+   "triangles": 5143994,
+   "state": "ride",
+   "player": {
+    "x": 101.3,
+    "y": 487,
+    "z": -748.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p020-rue-sophie-mercier-chase.png",
+   "calls": 136,
+   "triangles": 4825200,
+   "state": "ride",
+   "player": {
+    "x": 108.7,
+    "y": 487.4,
+    "z": -715.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p021-unnamed-chase.png",
+   "calls": 135,
+   "triangles": 4852083,
+   "state": "ride",
+   "player": {
+    "x": 124.8,
+    "y": 506.8,
+    "z": -792,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p021-unnamed-left.png",
+   "calls": 153,
+   "triangles": 5013828,
+   "state": "debug",
+   "player": {
+    "x": 124.8,
+    "y": 506.8,
+    "z": -792,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p021-unnamed-right.png",
+   "calls": 171,
+   "triangles": 5092735,
+   "state": "debug",
+   "player": {
+    "x": 124.8,
+    "y": 506.8,
+    "z": -792,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p022-rue-centrale-chase.png",
+   "calls": 186,
+   "triangles": 5786675,
+   "state": "ride",
+   "player": {
+    "x": 136.2,
+    "y": 489.3,
+    "z": -747.7,
+    "speed": 1.52
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p023-rue-du-rotillon-chase.png",
+   "calls": 185,
+   "triangles": 5565452,
+   "state": "ride",
+   "player": {
+    "x": 143.4,
+    "y": 494.6,
+    "z": -703.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p024-pont-charles-bessieres-chase.png",
+   "calls": 153,
+   "triangles": 5178708,
+   "state": "ride",
+   "player": {
+    "x": 160.4,
+    "y": 512.7,
+    "z": -811,
+    "speed": 1.8
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p024-pont-charles-bessieres-left.png",
+   "calls": 130,
+   "triangles": 4342973,
+   "state": "debug",
+   "player": {
+    "x": 160.6,
+    "y": 512.7,
+    "z": -810.7,
+    "speed": 1.97
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p024-pont-charles-bessieres-right.png",
+   "calls": 191,
+   "triangles": 4828385,
+   "state": "debug",
+   "player": {
+    "x": 160.6,
+    "y": 512.7,
+    "z": -810.7,
+    "speed": 1.97
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p025-ruelle-des-tanneurs-chase.png",
+   "calls": 133,
+   "triangles": 5084884,
+   "state": "ride",
+   "player": {
+    "x": 160.3,
+    "y": 492.1,
+    "z": -723.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p026-escaliers-des-grandes-roches-chase.png",
+   "calls": 153,
+   "triangles": 5236108,
+   "state": "ride",
+   "player": {
+    "x": 169.6,
+    "y": 492.2,
+    "z": -774.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p027-rue-saint-martin-chase.png",
+   "calls": 144,
+   "triangles": 5328274,
+   "state": "ride",
+   "player": {
+    "x": 174.2,
+    "y": 492.7,
+    "z": -744.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p027-rue-saint-martin-left.png",
+   "calls": 129,
+   "triangles": 4748314,
+   "state": "debug",
+   "player": {
+    "x": 174.2,
+    "y": 492.7,
+    "z": -744.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p027-rue-saint-martin-right.png",
+   "calls": 188,
+   "triangles": 5405542,
+   "state": "debug",
+   "player": {
+    "x": 174.2,
+    "y": 492.7,
+    "z": -744.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p028-unnamed-chase.png",
+   "calls": 153,
+   "triangles": 5178715,
+   "state": "ride",
+   "player": {
+    "x": 187.5,
+    "y": 509.6,
+    "z": -791.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p029-rue-saint-martin-chase.png",
+   "calls": 130,
+   "triangles": 4788588,
+   "state": "ride",
+   "player": {
+    "x": 196.7,
+    "y": 493.7,
+    "z": -761.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p030-rue-saint-martin-chase.png",
+   "calls": 126,
+   "triangles": 4615101,
+   "state": "ride",
+   "player": {
+    "x": 218.1,
+    "y": 493.2,
+    "z": -788.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p030-rue-saint-martin-left.png",
+   "calls": 170,
+   "triangles": 4833992,
+   "state": "debug",
+   "player": {
+    "x": 218.1,
+    "y": 493.2,
+    "z": -788.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p030-rue-saint-martin-right.png",
+   "calls": 150,
+   "triangles": 4703101,
+   "state": "debug",
+   "player": {
+    "x": 218.1,
+    "y": 493.2,
+    "z": -788.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p031-unnamed-chase.png",
+   "calls": 253,
+   "triangles": 7408415,
+   "state": "ride",
+   "player": {
+    "x": 217.1,
+    "y": 493.7,
+    "z": -811.5,
+    "speed": 1.7
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p032-unnamed-chase.png",
+   "calls": 128,
+   "triangles": 4783876,
+   "state": "ride",
+   "player": {
+    "x": 222.7,
+    "y": 501.7,
+    "z": -723.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p033-unnamed-chase.png",
+   "calls": 243,
+   "triangles": 7346273,
+   "state": "ride",
+   "player": {
+    "x": 239.3,
+    "y": 494.8,
+    "z": -809.6,
+    "speed": 2.34
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p033-unnamed-left.png",
+   "calls": 144,
+   "triangles": 4762201,
+   "state": "debug",
+   "player": {
+    "x": 239.2,
+    "y": 494.8,
+    "z": -809.3,
+    "speed": 2.37
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p033-unnamed-right.png",
+   "calls": 178,
+   "triangles": 4983724,
+   "state": "debug",
+   "player": {
+    "x": 239.2,
+    "y": 494.8,
+    "z": -809.3,
+    "speed": 2.37
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p034-rue-caroline-chase.png",
+   "calls": 135,
+   "triangles": 4855754,
+   "state": "ride",
+   "player": {
+    "x": 249.8,
+    "y": 513.3,
+    "z": -705.9,
+    "speed": 1.65
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p035-rue-caroline-chase.png",
+   "calls": 189,
+   "triangles": 5444613,
+   "state": "ride",
+   "player": {
+    "x": 255.6,
+    "y": 513.9,
+    "z": -729,
+    "speed": 0.95
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p036-rue-caroline-chase.png",
+   "calls": 123,
+   "triangles": 4518664,
+   "state": "ride",
+   "player": {
+    "x": 282.4,
+    "y": 516.6,
+    "z": -756.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p036-rue-caroline-left.png",
+   "calls": 167,
+   "triangles": 4682842,
+   "state": "debug",
+   "player": {
+    "x": 282.4,
+    "y": 516.6,
+    "z": -756.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p036-rue-caroline-right.png",
+   "calls": 147,
+   "triangles": 4636994,
+   "state": "debug",
+   "player": {
+    "x": 282.4,
+    "y": 516.6,
+    "z": -756.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p037-unnamed-chase.png",
+   "calls": 203,
+   "triangles": 5482843,
+   "state": "ride",
+   "player": {
+    "x": 327.5,
+    "y": 519.1,
+    "z": -778.1,
+    "speed": 1.57
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p038-rue-marterey-chase.png",
+   "calls": 192,
+   "triangles": 5447786,
+   "state": "ride",
+   "player": {
+    "x": 349.2,
+    "y": 521.9,
+    "z": -711.3,
+    "speed": 2.89
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p039-rue-caroline-chase.png",
+   "calls": 271,
+   "triangles": 6499475,
+   "state": "ride",
+   "player": {
+    "x": 352.8,
+    "y": 520.6,
+    "z": -777.2,
+    "speed": 1.96
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p039-rue-caroline-left.png",
+   "calls": 162,
+   "triangles": 4858990,
+   "state": "debug",
+   "player": {
+    "x": 352.7,
+    "y": 520.5,
+    "z": -777.2,
+    "speed": 1.99
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p039-rue-caroline-right.png",
+   "calls": 143,
+   "triangles": 4729339,
+   "state": "debug",
+   "player": {
+    "x": 352.7,
+    "y": 520.5,
+    "z": -777.2,
+    "speed": 1.99
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p040-unnamed-chase.png",
+   "calls": 120,
+   "triangles": 4436602,
+   "state": "ride",
+   "player": {
+    "x": 374.5,
+    "y": 524.5,
+    "z": -724.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p041-unnamed-chase.png",
+   "calls": 221,
+   "triangles": 7226787,
+   "state": "ride",
+   "player": {
+    "x": 374.9,
+    "y": 522.9,
+    "z": -805.1,
+    "speed": 0.84
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p042-rue-de-l-ancienne-douane-chase.png",
+   "calls": 170,
+   "triangles": 5463682,
+   "state": "ride",
+   "player": {
+    "x": 394.1,
+    "y": 523.9,
+    "z": -788.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p042-rue-de-l-ancienne-douane-left.png",
+   "calls": 119,
+   "triangles": 4289215,
+   "state": "debug",
+   "player": {
+    "x": 394.1,
+    "y": 523.9,
+    "z": -788.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p042-rue-de-l-ancienne-douane-right.png",
+   "calls": 200,
+   "triangles": 5188268,
+   "state": "debug",
+   "player": {
+    "x": 394.1,
+    "y": 523.9,
+    "z": -788.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p043-rue-charles-augustin-sainte--chase.png",
+   "calls": 155,
+   "triangles": 4776961,
+   "state": "ride",
+   "player": {
+    "x": 399.1,
+    "y": 526.6,
+    "z": -738.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p044-rue-marterey-chase.png",
+   "calls": 123,
+   "triangles": 4484529,
+   "state": "ride",
+   "player": {
+    "x": 412.1,
+    "y": 528.4,
+    "z": -759.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p045-rue-charles-augustin-sainte--chase.png",
+   "calls": 184,
+   "triangles": 6184937,
+   "state": "ride",
+   "player": {
+    "x": 427.5,
+    "y": 522.8,
+    "z": -708.1,
+    "speed": 2.75
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p045-rue-charles-augustin-sainte--left.png",
+   "calls": 122,
+   "triangles": 4187308,
+   "state": "debug",
+   "player": {
+    "x": 427.7,
+    "y": 522.8,
+    "z": -708,
+    "speed": 2.8
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p045-rue-charles-augustin-sainte--right.png",
+   "calls": 189,
+   "triangles": 5187034,
+   "state": "debug",
+   "player": {
+    "x": 427.7,
+    "y": 522.8,
+    "z": -708,
+    "speed": 2.8
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p046-rue-marterey-chase.png",
+   "calls": 127,
+   "triangles": 4609960,
+   "state": "ride",
+   "player": {
+    "x": 451.4,
+    "y": 531.3,
+    "z": -780.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p047-place-de-l-ours-chase.png",
+   "calls": 197,
+   "triangles": 6912891,
+   "state": "ride",
+   "player": {
+    "x": 479.3,
+    "y": 533.3,
+    "z": -819.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p048-passage-vincent-perdonnet-chase.png",
+   "calls": 216,
+   "triangles": 6610778,
+   "state": "ride",
+   "player": {
+    "x": 495.7,
+    "y": 529.9,
+    "z": -738.6,
+    "speed": 2.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p048-passage-vincent-perdonnet-left.png",
+   "calls": 126,
+   "triangles": 4204028,
+   "state": "debug",
+   "player": {
+    "x": 495.7,
+    "y": 529.9,
+    "z": -738.6,
+    "speed": 2.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p048-passage-vincent-perdonnet-right.png",
+   "calls": 194,
+   "triangles": 4859638,
+   "state": "debug",
+   "player": {
+    "x": 495.7,
+    "y": 529.9,
+    "z": -738.6,
+    "speed": 2.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p049-passage-vincent-perdonnet-chase.png",
+   "calls": 126,
+   "triangles": 4415153,
+   "state": "ride",
+   "player": {
+    "x": 500.5,
+    "y": 533.7,
+    "z": -778.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p050-unnamed-chase.png",
+   "calls": 217,
+   "triangles": 5784612,
+   "state": "ride",
+   "player": {
+    "x": 510.1,
+    "y": 535,
+    "z": -814.1,
+    "speed": 1.88
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p051-avenue-de-bethusy-chase.png",
+   "calls": 129,
+   "triangles": 4539400,
+   "state": "ride",
+   "player": {
+    "x": 534.2,
+    "y": 534.8,
+    "z": -782.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p051-avenue-de-bethusy-left.png",
+   "calls": 112,
+   "triangles": 4171276,
+   "state": "debug",
+   "player": {
+    "x": 534.2,
+    "y": 534.8,
+    "z": -782.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p051-avenue-de-bethusy-right.png",
+   "calls": 184,
+   "triangles": 5067385,
+   "state": "debug",
+   "player": {
+    "x": 534.2,
+    "y": 534.8,
+    "z": -782.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p052-unnamed-chase.png",
+   "calls": 121,
+   "triangles": 4481261,
+   "state": "ride",
+   "player": {
+    "x": 555.9,
+    "y": 535.5,
+    "z": -769.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p053-unnamed-chase.png",
+   "calls": 126,
+   "triangles": 4416385,
+   "state": "ride",
+   "player": {
+    "x": 580.9,
+    "y": 531,
+    "z": -708,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p054-avenue-de-bethusy-chase.png",
+   "calls": 166,
+   "triangles": 6091306,
+   "state": "ride",
+   "player": {
+    "x": 583.6,
+    "y": 536.2,
+    "z": -770.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p054-avenue-de-bethusy-left.png",
+   "calls": 115,
+   "triangles": 4310100,
+   "state": "debug",
+   "player": {
+    "x": 583.6,
+    "y": 536.2,
+    "z": -770.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p054-avenue-de-bethusy-right.png",
+   "calls": 218,
+   "triangles": 6634642,
+   "state": "debug",
+   "player": {
+    "x": 583.6,
+    "y": 536.2,
+    "z": -770.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p055-rue-mathurin-cordier-chase.png",
+   "calls": 175,
+   "triangles": 5541328,
+   "state": "ride",
+   "player": {
+    "x": 608.7,
+    "y": 540.1,
+    "z": -814.5,
+    "speed": 2.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p056-avenue-de-bethusy-chase.png",
+   "calls": 255,
+   "triangles": 7083251,
+   "state": "ride",
+   "player": {
+    "x": 609.3,
+    "y": 537.1,
+    "z": -765.4,
+    "speed": 0.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p057-avenue-de-bethusy-chase.png",
+   "calls": 160,
+   "triangles": 6021515,
+   "state": "ride",
+   "player": {
+    "x": 647.4,
+    "y": 538.9,
+    "z": -760.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p057-avenue-de-bethusy-left.png",
+   "calls": 115,
+   "triangles": 4461320,
+   "state": "debug",
+   "player": {
+    "x": 647.4,
+    "y": 538.9,
+    "z": -760.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p057-avenue-de-bethusy-right.png",
+   "calls": 164,
+   "triangles": 4867664,
+   "state": "debug",
+   "player": {
+    "x": 647.4,
+    "y": 538.9,
+    "z": -760.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p058-unnamed-chase.png",
+   "calls": 116,
+   "triangles": 4523176,
+   "state": "ride",
+   "player": {
+    "x": 660,
+    "y": 544.8,
+    "z": -781,
+    "speed": 0.8
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p059-avenue-de-bethusy-chase.png",
+   "calls": 246,
+   "triangles": 6973557,
+   "state": "ride",
+   "player": {
+    "x": 681.1,
+    "y": 541,
+    "z": -755.8,
+    "speed": 1.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p060-unnamed-chase.png",
+   "calls": 242,
+   "triangles": 6976460,
+   "state": "ride",
+   "player": {
+    "x": 693.5,
+    "y": 544.8,
+    "z": -776.1,
+    "speed": 1.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p060-unnamed-left.png",
+   "calls": 162,
+   "triangles": 4959425,
+   "state": "debug",
+   "player": {
+    "x": 693.5,
+    "y": 544.8,
+    "z": -776.1,
+    "speed": 1.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p060-unnamed-right.png",
+   "calls": 111,
+   "triangles": 4223455,
+   "state": "debug",
+   "player": {
+    "x": 693.5,
+    "y": 544.8,
+    "z": -776.1,
+    "speed": 1.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p061-unnamed-chase.png",
+   "calls": 111,
+   "triangles": 4672664,
+   "state": "ride",
+   "player": {
+    "x": 697.7,
+    "y": 540.8,
+    "z": -678.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p062-unnamed-chase.png",
+   "calls": 208,
+   "triangles": 5878229,
+   "state": "ride",
+   "player": {
+    "x": 686.9,
+    "y": 525.8,
+    "z": -635,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p063-unnamed-chase.png",
+   "calls": 280,
+   "triangles": 7148454,
+   "state": "ride",
+   "player": {
+    "x": 672.7,
+    "y": 534,
+    "z": -665,
+    "speed": 1.77
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p063-unnamed-left.png",
+   "calls": 138,
+   "triangles": 4946162,
+   "state": "debug",
+   "player": {
+    "x": 672.7,
+    "y": 534,
+    "z": -665,
+    "speed": 1.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p063-unnamed-right.png",
+   "calls": 134,
+   "triangles": 4867064,
+   "state": "debug",
+   "player": {
+    "x": 672.7,
+    "y": 534,
+    "z": -665,
+    "speed": 1.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p064-avenue-du-tribunal-federal-chase.png",
+   "calls": 121,
+   "triangles": 4727263,
+   "state": "ride",
+   "player": {
+    "x": 675.2,
+    "y": 521.4,
+    "z": -596.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p065-unnamed-chase.png",
+   "calls": 233,
+   "triangles": 6605855,
+   "state": "ride",
+   "player": {
+    "x": 649.5,
+    "y": 538.7,
+    "z": -688.6,
+    "speed": 2.64
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p066-unnamed-chase.png",
+   "calls": 123,
+   "triangles": 4820176,
+   "state": "ride",
+   "player": {
+    "x": 650,
+    "y": 525.8,
+    "z": -637.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p066-unnamed-left.png",
+   "calls": 123,
+   "triangles": 4695618,
+   "state": "debug",
+   "player": {
+    "x": 650,
+    "y": 525.8,
+    "z": -637.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p066-unnamed-right.png",
+   "calls": 159,
+   "triangles": 5309023,
+   "state": "debug",
+   "player": {
+    "x": 650,
+    "y": 525.8,
+    "z": -637.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p067-avenue-du-tribunal-federal-chase.png",
+   "calls": 261,
+   "triangles": 6828597,
+   "state": "ride",
+   "player": {
+    "x": 641.5,
+    "y": 519.8,
+    "z": -611.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p068-unnamed-chase.png",
+   "calls": 245,
+   "triangles": 7017636,
+   "state": "ride",
+   "player": {
+    "x": 627.4,
+    "y": 525.7,
+    "z": -651.7,
+    "speed": 0.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p069-avenue-du-tribunal-federal-chase.png",
+   "calls": 126,
+   "triangles": 5038536,
+   "state": "ride",
+   "player": {
+    "x": 607.9,
+    "y": 519.5,
+    "z": -626.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p069-avenue-du-tribunal-federal-left.png",
+   "calls": 120,
+   "triangles": 4804771,
+   "state": "debug",
+   "player": {
+    "x": 607.9,
+    "y": 519.5,
+    "z": -626.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p069-avenue-du-tribunal-federal-right.png",
+   "calls": 173,
+   "triangles": 5568691,
+   "state": "debug",
+   "player": {
+    "x": 607.9,
+    "y": 519.5,
+    "z": -626.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p070-unnamed-chase.png",
+   "calls": 191,
+   "triangles": 6543764,
+   "state": "ride",
+   "player": {
+    "x": 606,
+    "y": 514.9,
+    "z": -588.8,
+    "speed": 2.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p071-unnamed-chase.png",
+   "calls": 164,
+   "triangles": 5216248,
+   "state": "ride",
+   "player": {
+    "x": 602.4,
+    "y": 531.1,
+    "z": -695.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p072-unnamed-chase.png",
+   "calls": 122,
+   "triangles": 4706126,
+   "state": "ride",
+   "player": {
+    "x": 600.9,
+    "y": 524.5,
+    "z": -658.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p072-unnamed-left.png",
+   "calls": 243,
+   "triangles": 6678210,
+   "state": "debug",
+   "player": {
+    "x": 600.9,
+    "y": 524.5,
+    "z": -658.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p072-unnamed-right.png",
+   "calls": 122,
+   "triangles": 4834478,
+   "state": "debug",
+   "player": {
+    "x": 600.9,
+    "y": 524.5,
+    "z": -658.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p073-unnamed-chase.png",
+   "calls": 169,
+   "triangles": 6132597,
+   "state": "ride",
+   "player": {
+    "x": 581.4,
+    "y": 530.2,
+    "z": -679.3,
+    "speed": 0.32
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p074-unnamed-chase.png",
+   "calls": 255,
+   "triangles": 7663390,
+   "state": "ride",
+   "player": {
+    "x": 575.8,
+    "y": 515.7,
+    "z": -609.3,
+    "speed": 2.77
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p075-avenue-du-tribunal-federal-chase.png",
+   "calls": 194,
+   "triangles": 5338512,
+   "state": "ride",
+   "player": {
+    "x": 576.5,
+    "y": 519.2,
+    "z": -641,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p075-avenue-du-tribunal-federal-left.png",
+   "calls": 171,
+   "triangles": 5434789,
+   "state": "debug",
+   "player": {
+    "x": 576.5,
+    "y": 519.2,
+    "z": -641,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p075-avenue-du-tribunal-federal-right.png",
+   "calls": 118,
+   "triangles": 4525307,
+   "state": "debug",
+   "player": {
+    "x": 576.5,
+    "y": 519.2,
+    "z": -641,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p076-unnamed-chase.png",
+   "calls": 197,
+   "triangles": 5840537,
+   "state": "ride",
+   "player": {
+    "x": 569.2,
+    "y": 512.5,
+    "z": -588.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p077-unnamed-chase.png",
+   "calls": 200,
+   "triangles": 5441990,
+   "state": "ride",
+   "player": {
+    "x": 554.8,
+    "y": 530.4,
+    "z": -693.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p078-unnamed-chase.png",
+   "calls": 121,
+   "triangles": 5165010,
+   "state": "ride",
+   "player": {
+    "x": 546.1,
+    "y": 512.1,
+    "z": -596.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p078-unnamed-left.png",
+   "calls": 170,
+   "triangles": 5074386,
+   "state": "debug",
+   "player": {
+    "x": 546.1,
+    "y": 512.1,
+    "z": -596.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p078-unnamed-right.png",
+   "calls": 130,
+   "triangles": 5194114,
+   "state": "debug",
+   "player": {
+    "x": 546.1,
+    "y": 512.1,
+    "z": -596.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p079-avenue-du-tribunal-federal-chase.png",
+   "calls": 127,
+   "triangles": 4818919,
+   "state": "ride",
+   "player": {
+    "x": 542.6,
+    "y": 519.1,
+    "z": -655.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p080-avenue-du-tribunal-federal-chase.png",
+   "calls": 245,
+   "triangles": 6776566,
+   "state": "ride",
+   "player": {
+    "x": 508.7,
+    "y": 518.9,
+    "z": -670.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p081-unnamed-chase.png",
+   "calls": 131,
+   "triangles": 4715839,
+   "state": "ride",
+   "player": {
+    "x": 490.2,
+    "y": 519,
+    "z": -687.6,
+    "speed": 0.59
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p081-unnamed-left.png",
+   "calls": 121,
+   "triangles": 4399034,
+   "state": "debug",
+   "player": {
+    "x": 490.2,
+    "y": 519,
+    "z": -687.5,
+    "speed": 0.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p081-unnamed-right.png",
+   "calls": 180,
+   "triangles": 5106841,
+   "state": "debug",
+   "player": {
+    "x": 490.2,
+    "y": 519,
+    "z": -687.5,
+    "speed": 0.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p082-avenue-du-tribunal-federal-chase.png",
+   "calls": 205,
+   "triangles": 5576186,
+   "state": "ride",
+   "player": {
+    "x": 459.6,
+    "y": 517.1,
+    "z": -670.3,
+    "speed": 2.29
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p083-rue-charles-augustin-sainte--chase.png",
+   "calls": 191,
+   "triangles": 5194553,
+   "state": "ride",
+   "player": {
+    "x": 456.5,
+    "y": 519.8,
+    "z": -694.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p084-unnamed-chase.png",
+   "calls": 123,
+   "triangles": 4995226,
+   "state": "ride",
+   "player": {
+    "x": 454.3,
+    "y": 511.9,
+    "z": -615.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p084-unnamed-left.png",
+   "calls": 181,
+   "triangles": 5263966,
+   "state": "debug",
+   "player": {
+    "x": 454.3,
+    "y": 511.9,
+    "z": -615.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p084-unnamed-right.png",
+   "calls": 127,
+   "triangles": 4908744,
+   "state": "debug",
+   "player": {
+    "x": 454.3,
+    "y": 511.9,
+    "z": -615.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p085-unnamed-chase.png",
+   "calls": 244,
+   "triangles": 6650331,
+   "state": "ride",
+   "player": {
+    "x": 450.3,
+    "y": 512.5,
+    "z": -637.4,
+    "speed": 3.92
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p086-unnamed-chase.png",
+   "calls": 185,
+   "triangles": 5421848,
+   "state": "ride",
+   "player": {
+    "x": 446.5,
+    "y": 503.3,
+    "z": -591.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p087-avenue-du-tribunal-federal-chase.png",
+   "calls": 171,
+   "triangles": 6306616,
+   "state": "ride",
+   "player": {
+    "x": 428.8,
+    "y": 514.7,
+    "z": -657.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p087-avenue-du-tribunal-federal-left.png",
+   "calls": 162,
+   "triangles": 4851499,
+   "state": "debug",
+   "player": {
+    "x": 428.8,
+    "y": 514.7,
+    "z": -657.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p087-avenue-du-tribunal-federal-right.png",
+   "calls": 139,
+   "triangles": 4780628,
+   "state": "debug",
+   "player": {
+    "x": 428.8,
+    "y": 514.7,
+    "z": -657.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p088-unnamed-chase.png",
+   "calls": 170,
+   "triangles": 5884559,
+   "state": "ride",
+   "player": {
+    "x": 414,
+    "y": 508.7,
+    "z": -615.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p089-avenue-mon-repos-chase.png",
+   "calls": 130,
+   "triangles": 4892557,
+   "state": "ride",
+   "player": {
+    "x": 417.1,
+    "y": 504.5,
+    "z": -585.3,
+    "speed": 2.88
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p090-avenue-du-tribunal-federal-chase.png",
+   "calls": 239,
+   "triangles": 7076846,
+   "state": "ride",
+   "player": {
+    "x": 393.1,
+    "y": 511.8,
+    "z": -638.5,
+    "speed": 2.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p090-avenue-du-tribunal-federal-left.png",
+   "calls": 139,
+   "triangles": 4730115,
+   "state": "debug",
+   "player": {
+    "x": 393,
+    "y": 511.8,
+    "z": -638.5,
+    "speed": 2.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p090-avenue-du-tribunal-federal-right.png",
+   "calls": 170,
+   "triangles": 4943815,
+   "state": "debug",
+   "player": {
+    "x": 393,
+    "y": 511.8,
+    "z": -638.5,
+    "speed": 2.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p091-avenue-mon-repos-chase.png",
+   "calls": 177,
+   "triangles": 6515337,
+   "state": "ride",
+   "player": {
+    "x": 386.8,
+    "y": 507.8,
+    "z": -604,
+    "speed": 3.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p092-unnamed-chase.png",
+   "calls": 132,
+   "triangles": 4951874,
+   "state": "ride",
+   "player": {
+    "x": 373.9,
+    "y": 511.3,
+    "z": -637.9,
+    "speed": 0.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p093-rue-philippe-francois-de-lan-chase.png",
+   "calls": 174,
+   "triangles": 5713769,
+   "state": "ride",
+   "player": {
+    "x": 352.1,
+    "y": 511.9,
+    "z": -629.8,
+    "speed": 2.68
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p093-rue-philippe-francois-de-lan-left.png",
+   "calls": 128,
+   "triangles": 4675280,
+   "state": "debug",
+   "player": {
+    "x": 352.3,
+    "y": 511.9,
+    "z": -629.7,
+    "speed": 2.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p093-rue-philippe-francois-de-lan-right.png",
+   "calls": 174,
+   "triangles": 4944883,
+   "state": "debug",
+   "player": {
+    "x": 352.3,
+    "y": 511.9,
+    "z": -629.7,
+    "speed": 2.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p094-rue-marterey-chase.png",
+   "calls": 182,
+   "triangles": 5337669,
+   "state": "ride",
+   "player": {
+    "x": 325.3,
+    "y": 518.6,
+    "z": -685.6,
+    "speed": 2.4
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p095-avenue-du-tribunal-federal-chase.png",
+   "calls": 188,
+   "triangles": 5588438,
+   "state": "ride",
+   "player": {
+    "x": 324.3,
+    "y": 506.9,
+    "z": -597.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p096-rue-philippe-francois-de-lan-chase.png",
+   "calls": 176,
+   "triangles": 5101137,
+   "state": "ride",
+   "player": {
+    "x": 322.5,
+    "y": 514.6,
+    "z": -648.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p096-rue-philippe-francois-de-lan-left.png",
+   "calls": 179,
+   "triangles": 4980489,
+   "state": "debug",
+   "player": {
+    "x": 322.5,
+    "y": 514.6,
+    "z": -648.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p096-rue-philippe-francois-de-lan-right.png",
+   "calls": 179,
+   "triangles": 6014923,
+   "state": "debug",
+   "player": {
+    "x": 322.5,
+    "y": 514.6,
+    "z": -648.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p097-rue-marterey-chase.png",
+   "calls": 233,
+   "triangles": 6976582,
+   "state": "ride",
+   "player": {
+    "x": 296,
+    "y": 512.7,
+    "z": -636.8,
+    "speed": 3.62
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p098-rue-philippe-francois-de-lan-chase.png",
+   "calls": 194,
+   "triangles": 6477837,
+   "state": "ride",
+   "player": {
+    "x": 288.5,
+    "y": 515.9,
+    "z": -673,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p099-rue-marterey-chase.png",
+   "calls": 180,
+   "triangles": 5394324,
+   "state": "ride",
+   "player": {
+    "x": 277.5,
+    "y": 508.6,
+    "z": -606.2,
+    "speed": 2.61
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p099-rue-marterey-left.png",
+   "calls": 138,
+   "triangles": 4605253,
+   "state": "debug",
+   "player": {
+    "x": 277.5,
+    "y": 508.6,
+    "z": -606.2,
+    "speed": 2.61
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p099-rue-marterey-right.png",
+   "calls": 181,
+   "triangles": 4934201,
+   "state": "debug",
+   "player": {
+    "x": 277.5,
+    "y": 508.6,
+    "z": -606.2,
+    "speed": 2.61
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p100-unnamed-chase.png",
+   "calls": 213,
+   "triangles": 6608005,
+   "state": "ride",
+   "player": {
+    "x": 273.8,
+    "y": 515.1,
+    "z": -697.2,
+    "speed": 0.8
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p101-rue-jenny-enning-chase.png",
+   "calls": 184,
+   "triangles": 5280348,
+   "state": "ride",
+   "player": {
+    "x": 250.1,
+    "y": 512.3,
+    "z": -650.4,
+    "speed": 2.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p102-rue-saint-pierre-chase.png",
+   "calls": 194,
+   "triangles": 6584982,
+   "state": "ride",
+   "player": {
+    "x": 244.3,
+    "y": 508.2,
+    "z": -593,
+    "speed": 1.42
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p102-rue-saint-pierre-left.png",
+   "calls": 132,
+   "triangles": 4579209,
+   "state": "debug",
+   "player": {
+    "x": 244.3,
+    "y": 508.2,
+    "z": -593,
+    "speed": 1.42
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p102-rue-saint-pierre-right.png",
+   "calls": 183,
+   "triangles": 4936074,
+   "state": "debug",
+   "player": {
+    "x": 244.3,
+    "y": 508.2,
+    "z": -593,
+    "speed": 1.42
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p103-rue-caroline-chase.png",
+   "calls": 228,
+   "triangles": 7189488,
+   "state": "ride",
+   "player": {
+    "x": 236.5,
+    "y": 512,
+    "z": -666.4,
+    "speed": 1.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p104-rue-saint-pierre-chase.png",
+   "calls": 158,
+   "triangles": 5356940,
+   "state": "ride",
+   "player": {
+    "x": 220.4,
+    "y": 509.9,
+    "z": -622.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p105-rue-de-bourg-chase.png",
+   "calls": 186,
+   "triangles": 6309144,
+   "state": "ride",
+   "player": {
+    "x": 196,
+    "y": 508.5,
+    "z": -629.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p105-rue-de-bourg-left.png",
+   "calls": 129,
+   "triangles": 4589941,
+   "state": "debug",
+   "player": {
+    "x": 196,
+    "y": 508.5,
+    "z": -629.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p105-rue-de-bourg-right.png",
+   "calls": 182,
+   "triangles": 5109168,
+   "state": "debug",
+   "player": {
+    "x": 196,
+    "y": 508.5,
+    "z": -629.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p106-rue-de-la-paix-chase.png",
+   "calls": 182,
+   "triangles": 6593474,
+   "state": "ride",
+   "player": {
+    "x": 191.7,
+    "y": 505.9,
+    "z": -594.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p107-rue-cheneau-de-bourg-chase.png",
+   "calls": 176,
+   "triangles": 5994556,
+   "state": "ride",
+   "player": {
+    "x": 186.8,
+    "y": 499,
+    "z": -696.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p108-rue-cheneau-de-bourg-chase.png",
+   "calls": 197,
+   "triangles": 7022695,
+   "state": "ride",
+   "player": {
+    "x": 183.6,
+    "y": 503.2,
+    "z": -669,
+    "speed": 5.13
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p108-rue-cheneau-de-bourg-left.png",
+   "calls": 188,
+   "triangles": 5231685,
+   "state": "debug",
+   "player": {
+    "x": 183.6,
+    "y": 503.2,
+    "z": -669.2,
+    "speed": 5.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p108-rue-cheneau-de-bourg-right.png",
+   "calls": 131,
+   "triangles": 4871848,
+   "state": "debug",
+   "player": {
+    "x": 183.6,
+    "y": 503.2,
+    "z": -669.2,
+    "speed": 5.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p109-rue-de-bourg-chase.png",
+   "calls": 188,
+   "triangles": 5519259,
+   "state": "ride",
+   "player": {
+    "x": 161.8,
+    "y": 507,
+    "z": -645.6,
+    "speed": 0.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p110-ruelle-de-bourg-chase.png",
+   "calls": 243,
+   "triangles": 7178310,
+   "state": "ride",
+   "player": {
+    "x": 130.7,
+    "y": 498.7,
+    "z": -678.9,
+    "speed": 5.63
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p111-rue-du-lion-d-or-chase.png",
+   "calls": 145,
+   "triangles": 4996614,
+   "state": "ride",
+   "player": {
+    "x": 140,
+    "y": 504.7,
+    "z": -627.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p111-rue-du-lion-d-or-left.png",
+   "calls": 226,
+   "triangles": 6421022,
+   "state": "debug",
+   "player": {
+    "x": 140,
+    "y": 504.7,
+    "z": -627.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p111-rue-du-lion-d-or-right.png",
+   "calls": 131,
+   "triangles": 4758506,
+   "state": "debug",
+   "player": {
+    "x": 140,
+    "y": 504.7,
+    "z": -627.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p112-rue-du-lion-d-or-chase.png",
+   "calls": 183,
+   "triangles": 5615829,
+   "state": "ride",
+   "player": {
+    "x": 129.8,
+    "y": 500.9,
+    "z": -587.8,
+    "speed": 2.49
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p113-rue-du-rotillon-chase.png",
+   "calls": 145,
+   "triangles": 5474841,
+   "state": "ride",
+   "player": {
+    "x": 109.1,
+    "y": 493.9,
+    "z": -691.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p114-rue-de-bourg-chase.png",
+   "calls": 140,
+   "triangles": 5322063,
+   "state": "ride",
+   "player": {
+    "x": 89.8,
+    "y": 503,
+    "z": -648,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p114-rue-de-bourg-left.png",
+   "calls": 146,
+   "triangles": 4710372,
+   "state": "debug",
+   "player": {
+    "x": 89.8,
+    "y": 503,
+    "z": -648,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p114-rue-de-bourg-right.png",
+   "calls": 176,
+   "triangles": 4981550,
+   "state": "debug",
+   "player": {
+    "x": 89.8,
+    "y": 503,
+    "z": -648,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p115-galerie-saint-francois-chase.png",
+   "calls": 177,
+   "triangles": 5422509,
+   "state": "ride",
+   "player": {
+    "x": 73.3,
+    "y": 499.6,
+    "z": -619.7,
+    "speed": 2.46
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p116-galerie-saint-francois-chase.png",
+   "calls": 155,
+   "triangles": 5139980,
+   "state": "ride",
+   "player": {
+    "x": 64.9,
+    "y": 496.5,
+    "z": -587.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p117-rue-de-bourg-chase.png",
+   "calls": 247,
+   "triangles": 6841610,
+   "state": "ride",
+   "player": {
+    "x": 49,
+    "y": 499.4,
+    "z": -656.4,
+    "speed": 2.8
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p117-rue-de-bourg-left.png",
+   "calls": 178,
+   "triangles": 5184013,
+   "state": "debug",
+   "player": {
+    "x": 48.9,
+    "y": 499.4,
+    "z": -656.4,
+    "speed": 2.84
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p117-rue-de-bourg-right.png",
+   "calls": 160,
+   "triangles": 4836063,
+   "state": "debug",
+   "player": {
+    "x": 48.9,
+    "y": 499.4,
+    "z": -656.4,
+    "speed": 2.84
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p118-rue-saint-francois-chase.png",
+   "calls": 181,
+   "triangles": 5640349,
+   "state": "ride",
+   "player": {
+    "x": -1.8,
+    "y": 494.4,
+    "z": -657.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p119-rue-saint-francois-chase.png",
+   "calls": 232,
+   "triangles": 6282811,
+   "state": "ride",
+   "player": {
+    "x": -5.4,
+    "y": 487.8,
+    "z": -702.2,
+    "speed": 4.43
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p120-unnamed-chase.png",
+   "calls": 172,
+   "triangles": 5800812,
+   "state": "ride",
+   "player": {
+    "x": -18.7,
+    "y": 494.6,
+    "z": -629.1,
+    "speed": 0.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p120-unnamed-left.png",
+   "calls": 175,
+   "triangles": 5709644,
+   "state": "debug",
+   "player": {
+    "x": -18.7,
+    "y": 494.6,
+    "z": -629.1,
+    "speed": 0.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p120-unnamed-right.png",
+   "calls": 150,
+   "triangles": 5226010,
+   "state": "debug",
+   "player": {
+    "x": -18.7,
+    "y": 494.6,
+    "z": -629.1,
+    "speed": 0.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p121-place-saint-francois-chase.png",
+   "calls": 154,
+   "triangles": 6673548,
+   "state": "ride",
+   "player": {
+    "x": -37,
+    "y": 494.8,
+    "z": -641.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p122-passage-saint-francois-chase.png",
+   "calls": 245,
+   "triangles": 7644621,
+   "state": "ride",
+   "player": {
+    "x": -44,
+    "y": 495.1,
+    "z": -684.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p123-place-saint-francois-chase.png",
+   "calls": 224,
+   "triangles": 6943210,
+   "state": "ride",
+   "player": {
+    "x": -66.4,
+    "y": 494.1,
+    "z": -588.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p123-place-saint-francois-left.png",
+   "calls": 174,
+   "triangles": 5774661,
+   "state": "debug",
+   "player": {
+    "x": -66.4,
+    "y": 494.1,
+    "z": -588.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p123-place-saint-francois-right.png",
+   "calls": 178,
+   "triangles": 5060718,
+   "state": "debug",
+   "player": {
+    "x": -66.4,
+    "y": 494.1,
+    "z": -588.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p124-place-saint-francois-chase.png",
+   "calls": 170,
+   "triangles": 6483715,
+   "state": "ride",
+   "player": {
+    "x": -72.2,
+    "y": 494.1,
+    "z": -628.4,
+    "speed": 0.34
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p125-passage-saint-francois-chase.png",
+   "calls": 155,
+   "triangles": 5854743,
+   "state": "ride",
+   "player": {
+    "x": -78.7,
+    "y": 496.8,
+    "z": -683.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p126-passage-saint-francois-chase.png",
+   "calls": 257,
+   "triangles": 7390722,
+   "state": "ride",
+   "player": {
+    "x": -90.8,
+    "y": 494.8,
+    "z": -647.3,
+    "speed": 3.02
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p126-passage-saint-francois-left.png",
+   "calls": 153,
+   "triangles": 5753009,
+   "state": "debug",
+   "player": {
+    "x": -90.8,
+    "y": 494.8,
+    "z": -647.3,
+    "speed": 3.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p126-passage-saint-francois-right.png",
+   "calls": 230,
+   "triangles": 6948207,
+   "state": "debug",
+   "player": {
+    "x": -90.8,
+    "y": 494.8,
+    "z": -647.3,
+    "speed": 3.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p127-place-saint-francois-chase.png",
+   "calls": 160,
+   "triangles": 6476333,
+   "state": "ride",
+   "player": {
+    "x": -96.5,
+    "y": 493.2,
+    "z": -627.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p128-place-saint-francois-chase.png",
+   "calls": 159,
+   "triangles": 5730814,
+   "state": "ride",
+   "player": {
+    "x": -104.7,
+    "y": 493.3,
+    "z": -597.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p129-place-saint-francois-chase.png",
+   "calls": 160,
+   "triangles": 6670681,
+   "state": "ride",
+   "player": {
+    "x": -120,
+    "y": 492.3,
+    "z": -622.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p129-place-saint-francois-left.png",
+   "calls": 169,
+   "triangles": 5685217,
+   "state": "debug",
+   "player": {
+    "x": -120,
+    "y": 492.3,
+    "z": -622.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p129-place-saint-francois-right.png",
+   "calls": 176,
+   "triangles": 5406443,
+   "state": "debug",
+   "player": {
+    "x": -120,
+    "y": 492.3,
+    "z": -622.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p130-unnamed-chase.png",
+   "calls": 158,
+   "triangles": 5481189,
+   "state": "ride",
+   "player": {
+    "x": -128,
+    "y": 492.8,
+    "z": -596,
+    "speed": 0.02
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p131-rue-pepinet-chase.png",
+   "calls": 221,
+   "triangles": 7237310,
+   "state": "ride",
+   "player": {
+    "x": -134,
+    "y": 484.8,
+    "z": -682.6,
+    "speed": 4.86
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p132-rue-du-petit-chene-chase.png",
+   "calls": 175,
+   "triangles": 5342324,
+   "state": "ride",
+   "player": {
+    "x": -146.1,
+    "y": 489,
+    "z": -579.4,
+    "speed": 0.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p132-rue-du-petit-chene-left.png",
+   "calls": 161,
+   "triangles": 5165185,
+   "state": "debug",
+   "player": {
+    "x": -146.1,
+    "y": 489,
+    "z": -579.4,
+    "speed": 0.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p132-rue-du-petit-chene-right.png",
+   "calls": 150,
+   "triangles": 4911435,
+   "state": "debug",
+   "player": {
+    "x": -146.1,
+    "y": 489,
+    "z": -579.4,
+    "speed": 0.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p133-rue-du-grand-chene-chase.png",
+   "calls": 156,
+   "triangles": 6256867,
+   "state": "ride",
+   "player": {
+    "x": -152.4,
+    "y": 492.8,
+    "z": -605.6,
+    "speed": 0.4
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p134-unnamed-chase.png",
+   "calls": 152,
+   "triangles": 5608685,
+   "state": "ride",
+   "player": {
+    "x": -158,
+    "y": 492.9,
+    "z": -630.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p135-unnamed-chase.png",
+   "calls": 175,
+   "triangles": 5658276,
+   "state": "ride",
+   "player": {
+    "x": -89.5,
+    "y": 494.4,
+    "z": -578,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p135-unnamed-left.png",
+   "calls": 178,
+   "triangles": 5052797,
+   "state": "debug",
+   "player": {
+    "x": -89.5,
+    "y": 494.4,
+    "z": -578,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p135-unnamed-right.png",
+   "calls": 170,
+   "triangles": 5801372,
+   "state": "debug",
+   "player": {
+    "x": -89.5,
+    "y": 494.4,
+    "z": -578,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p136-unnamed-chase.png",
+   "calls": 208,
+   "triangles": 7170640,
+   "state": "ride",
+   "player": {
+    "x": -51,
+    "y": 494,
+    "z": -570.2,
+    "speed": 0.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p137-place-saint-francois-chase.png",
+   "calls": 172,
+   "triangles": 5902115,
+   "state": "ride",
+   "player": {
+    "x": -11.9,
+    "y": 494.3,
+    "z": -579,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p138-unnamed-chase.png",
+   "calls": 245,
+   "triangles": 6668333,
+   "state": "ride",
+   "player": {
+    "x": -1.8,
+    "y": 494.2,
+    "z": -552.4,
+    "speed": 0.75
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p138-unnamed-left.png",
+   "calls": 146,
+   "triangles": 5133523,
+   "state": "debug",
+   "player": {
+    "x": -1.8,
+    "y": 494.2,
+    "z": -552.4,
+    "speed": 0.75
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p138-unnamed-right.png",
+   "calls": 170,
+   "triangles": 5433316,
+   "state": "debug",
+   "player": {
+    "x": -1.8,
+    "y": 494.2,
+    "z": -552.4,
+    "speed": 0.75
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p139-place-saint-francois-chase.png",
+   "calls": 151,
+   "triangles": 5450294,
+   "state": "ride",
+   "player": {
+    "x": 24.5,
+    "y": 494.5,
+    "z": -572.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p140-avenue-du-theatre-chase.png",
+   "calls": 174,
+   "triangles": 5877539,
+   "state": "ride",
+   "player": {
+    "x": 52.4,
+    "y": 494.7,
+    "z": -557.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p141-avenue-benjamin-constant-chase.png",
+   "calls": 144,
+   "triangles": 5334612,
+   "state": "ride",
+   "player": {
+    "x": 91.8,
+    "y": 496.9,
+    "z": -563.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p141-avenue-benjamin-constant-left.png",
+   "calls": 157,
+   "triangles": 4767196,
+   "state": "debug",
+   "player": {
+    "x": 91.8,
+    "y": 496.9,
+    "z": -563.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p141-avenue-benjamin-constant-right.png",
+   "calls": 178,
+   "triangles": 5338717,
+   "state": "debug",
+   "player": {
+    "x": 91.8,
+    "y": 496.9,
+    "z": -563.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p142-avenue-benjamin-constant-chase.png",
+   "calls": 240,
+   "triangles": 7585238,
+   "state": "ride",
+   "player": {
+    "x": 138.6,
+    "y": 499.4,
+    "z": -553.7,
+    "speed": 1.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p143-rue-de-la-paix-chase.png",
+   "calls": 139,
+   "triangles": 4916423,
+   "state": "ride",
+   "player": {
+    "x": 169.8,
+    "y": 501.7,
+    "z": -564.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p144-galeries-benjamin-constant-chase.png",
+   "calls": 148,
+   "triangles": 5013647,
+   "state": "ride",
+   "player": {
+    "x": 230.4,
+    "y": 505.5,
+    "z": -564.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p144-galeries-benjamin-constant-left.png",
+   "calls": 241,
+   "triangles": 7078792,
+   "state": "debug",
+   "player": {
+    "x": 230.4,
+    "y": 505.5,
+    "z": -564.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p144-galeries-benjamin-constant-right.png",
+   "calls": 139,
+   "triangles": 4779667,
+   "state": "debug",
+   "player": {
+    "x": 230.4,
+    "y": 505.5,
+    "z": -564.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p145-avenue-benjamin-constant-chase.png",
+   "calls": 185,
+   "triangles": 5764122,
+   "state": "ride",
+   "player": {
+    "x": 255.9,
+    "y": 505.5,
+    "z": -549.8,
+    "speed": 1.65
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p146-place-benjamin-constant-chase.png",
+   "calls": 131,
+   "triangles": 4795551,
+   "state": "ride",
+   "player": {
+    "x": 281.3,
+    "y": 506.3,
+    "z": -580,
+    "speed": 0.62
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p147-rue-etraz-chase.png",
+   "calls": 126,
+   "triangles": 4709561,
+   "state": "ride",
+   "player": {
+    "x": 359.3,
+    "y": 501.9,
+    "z": -567.2,
+    "speed": 1.61
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p147-rue-etraz-left.png",
+   "calls": 136,
+   "triangles": 4655591,
+   "state": "debug",
+   "player": {
+    "x": 359.3,
+    "y": 501.9,
+    "z": -567.2,
+    "speed": 1.63
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p147-rue-etraz-right.png",
+   "calls": 159,
+   "triangles": 4847864,
+   "state": "debug",
+   "player": {
+    "x": 359.3,
+    "y": 501.9,
+    "z": -567.2,
+    "speed": 1.63
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p148-rue-etraz-chase.png",
+   "calls": 167,
+   "triangles": 5530500,
+   "state": "ride",
+   "player": {
+    "x": 394.5,
+    "y": 500,
+    "z": -558.3,
+    "speed": 1.23
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p149-unnamed-chase.png",
+   "calls": 189,
+   "triangles": 5349547,
+   "state": "ride",
+   "player": {
+    "x": 428.7,
+    "y": 503.1,
+    "z": -572,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p150-unnamed-chase.png",
+   "calls": 190,
+   "triangles": 5380234,
+   "state": "ride",
+   "player": {
+    "x": 438.9,
+    "y": 499.3,
+    "z": -552,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p150-unnamed-left.png",
+   "calls": 158,
+   "triangles": 4778985,
+   "state": "debug",
+   "player": {
+    "x": 438.9,
+    "y": 499.3,
+    "z": -552,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p150-unnamed-right.png",
+   "calls": 124,
+   "triangles": 4641763,
+   "state": "debug",
+   "player": {
+    "x": 438.9,
+    "y": 499.3,
+    "z": -552,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p151-avenue-mon-repos-chase.png",
+   "calls": 193,
+   "triangles": 5302445,
+   "state": "ride",
+   "player": {
+    "x": 461.1,
+    "y": 501.4,
+    "z": -568.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p152-unnamed-chase.png",
+   "calls": 131,
+   "triangles": 5009077,
+   "state": "ride",
+   "player": {
+    "x": 488.5,
+    "y": 500.7,
+    "z": -562.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p153-unnamed-chase.png",
+   "calls": 173,
+   "triangles": 5514567,
+   "state": "ride",
+   "player": {
+    "x": 537.8,
+    "y": 506.2,
+    "z": -555.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p153-unnamed-left.png",
+   "calls": 191,
+   "triangles": 5404929,
+   "state": "debug",
+   "player": {
+    "x": 537.8,
+    "y": 506.2,
+    "z": -555.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p153-unnamed-right.png",
+   "calls": 123,
+   "triangles": 5083847,
+   "state": "debug",
+   "player": {
+    "x": 537.8,
+    "y": 506.2,
+    "z": -555.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p154-unnamed-chase.png",
+   "calls": 122,
+   "triangles": 5155155,
+   "state": "ride",
+   "player": {
+    "x": 598.1,
+    "y": 512.1,
+    "z": -565.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p155-unnamed-chase.png",
+   "calls": 170,
+   "triangles": 5802132,
+   "state": "ride",
+   "player": {
+    "x": 619.5,
+    "y": 512.6,
+    "z": -558,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p156-unnamed-chase.png",
+   "calls": 187,
+   "triangles": 5898667,
+   "state": "ride",
+   "player": {
+    "x": 646.5,
+    "y": 513.8,
+    "z": -554.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p156-unnamed-left.png",
+   "calls": 276,
+   "triangles": 8190368,
+   "state": "debug",
+   "player": {
+    "x": 646.5,
+    "y": 513.8,
+    "z": -554.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p156-unnamed-right.png",
+   "calls": 119,
+   "triangles": 4917210,
+   "state": "debug",
+   "player": {
+    "x": 646.5,
+    "y": 513.8,
+    "z": -554.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/p157-unnamed-chase.png",
+   "calls": 118,
+   "triangles": 4758265,
+   "state": "ride",
+   "player": {
+    "x": 690,
+    "y": 515.7,
+    "z": -559.5,
+    "speed": 0
+   }
+  }
+ ]
+}

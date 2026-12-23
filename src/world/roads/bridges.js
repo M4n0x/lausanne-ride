@@ -6,9 +6,33 @@
 //   Pont Chauderon (1904–05)    reinforced-concrete (Melan) segmental arches of 28.75 m springing low from
 //                               rough masonry piers, two parallel ribs, spandrel arcades of small
 //                               round-headed openings, cornice, dark cast-iron railing.
-//   Pont Bessières (1910)       two-hinged steel arch of 80 m (five ribs, 3 m apart, under the deck), posts
-//                               every 4 m with diagonal bracing, reseda-green paint; masonry abutments,
-//                               four 11 m stone obelisks; grey sheet-metal parapet screens (2003).
+//   Pont Bessières (1908–10)    120 m: two-hinged steel arch of 80 m between the hinges (81.2 m between the
+//                               abutment faces, 20 panels of 4 m), five riveted plate-girder ribs 3 m apart under
+//                               a 15 m deck, latticed spandrel posts with diagonals toward the springings, olive
+//                               paint; 4 m masonry abutment piers with the m2 portals at their feet (2006-07),
+//                               a 15 m stone vault beyond each; four 11 m Louis XVI obelisks on the piers; deck
+//                               ~515 m (23 m over the Rue Saint-Martin); grey sheet parapet screens leaning and
+//                               curling outward (2003, ~1.55 m). The m2 crosses below on its own box girder on
+//                               Y-shaped piers (Pont Saint-Martin, 2007: metro/structures.js).
+//
+// CHECKLIST for a real bridge (round 6, learnt on the Pont Bessières):
+//   1. Extent: the OSM bridge ways often cover only the main span; read the man_made=bridge outline and the
+//      named approach ways (side vaults, abutments stand beyond them: extChain()).
+//   2. Deck height: never trust the DTM at an OSM end node (it sits on the valley cliff); pin the ends to the
+//      street level beyond the abutment from the raw DTM (data-raw/terrain/height.orig.bin), not from the
+//      corridor-conditioned terrain, which was carved down to the old deck (build_roads.py DECK_ENDS).
+//   3. Structure: type, span layout, rib count and depth, springing level (what passes under it: here the m2
+//      portal sets the springing), materials and paint from photos; no generic stone parapet where the real
+//      one is a steel railing or screen.
+//   4. Underneath: keep every street / path clearance; piers must not stand on a way (cutPiers/slidePiers);
+//      something that passes through an abutment gets an opening, not a solid block.
+//   5. Ends: abutments and side walls meet the terrain cleanly (faces from the ground to the road, no
+//      floating slabs); if the street is lower than the deck, that is a terrain (ground) fix, not a ramp.
+//   6. Colliders follow what is drawn: piers, obelisks, side walls (yMax at road level), railings; way decks
+//      at least 3.5 m wide so a rider 1-2 m off the line does not drop under the bridge (colliders.js).
+//   7. Data baked from roads.json heights (traffic network, trolleybus wires) must be regenerated when a
+//      deck moves; the parked cars (parked.json) need their validator, so keep that file as it is.
+//   8. Shoot side, below and deck views against real photos; keep the triangles flat (inner members coarser).
 // Sources: fr.wikipedia (Grand-Pont, Pont Chauderon, Pont Charles-Bessières), Commons photos
 // (reports/realism/ref/grand-pont-*.jpg and data-raw/roads-real/photos, not committed).
 //
@@ -25,7 +49,11 @@ export function bridgeLook(struct) {
 
 const GP = { pier: 2.0, open: 7.2, inset: 0.9, slab: 0.85, overCrown: 0.9, end: 2.0 };
 const CH = { pier: 3.0, span: 28.75, inset: 0.3, slab: 1.0, overCrown: 0.3, clear: 6 };
-const BS = { abut: 3.0, girder: 1.3, ribs: 5 };
+// Bessières (fr.wikipedia, lausanne.ch): 81.2 m between the abutment faces, 80 m between the hinges, 20 panels of
+// 4 m, five plate-girder ribs 3 m apart under a 15 m deck, 4 m abutment piers, a 15 m masonry vault each side.
+// m2Rail: the Pont Saint-Martin track level at the east / west pier (pipeline/metro/build.py BRIDGE_Y).
+const BS = { span: 81.2, hinge: 0.6, pier: 4.0, vault: 15.0, endWall: 3.0, panel: 4.0, ribs: 5, ribGap: 3.0, ribD: 1.3,
+  ribW: 0.5, deckD: 0.45, m2Rail: [500.6, 500.2], portalH: 4.6, portalU: [-5.0, 4.5], screenH: 1.5 };
 
 /** Ground under station s at lateral offset u (heightfield). */
 function groundAt(hf, chain, s, u) {
@@ -180,21 +208,58 @@ export function bridgeLayout(struct, chain, hf) {
     }
     return { look, piers, spans, covered: [cs[0] - CH.pier / 2, cs[n] + CH.pier / 2], posts };
   }
-  // bessieres: masonry abutment blocks at both ends, one steel arch in between, obelisks at the corners
-  for (const c of [BS.abut / 2, L - BS.abut / 2]) {
-    const [uL, uR] = width(c);
-    const g = Math.min(groundAt(hf, chain, c, uL), groundAt(hf, chain, c, uR));
-    piers.push(pierRecord(chain, c, BS.abut, uL, uR, g - 0.5, chain.at(c).y - 0.4));
+  // bessieres: two masonry abutment piers 4 m thick standing in the valley (inner faces 81.2 m apart, centred on
+  // the OSM steel span), one two-hinged steel arch of 80 m between the hinges, a 15 m stone vault beyond each
+  // pier (drawn on the extended axis), obelisks on the piers. The m2 (Pont Saint-Martin, 2007) runs on its own
+  // deck under the axis and through portals cut in the piers' feet; the arch springs just above them.
+  const X = extChain(chain);
+  const fE = (L - BS.span) / 2, fW = L - fE;                    // valley faces of the two piers
+  const yLo = Math.min(chain.at(0).y, chain.at(L).y);
+  const spring = Math.max(BS.m2Rail[0], BS.m2Rail[1]) + BS.portalH + 0.3;
+  const crown = chain.at(L / 2).y - BS.deckD - 0.35 - BS.ribD / 2;
+  if (crown - spring < 2 || yLo - spring > 14) return null;      // not the bridge this was measured for
+  for (const [s0, s1, k] of [[fE - BS.pier, fE, 0], [fW, fW + BS.pier, 1]]) {
+    const c = (s0 + s1) / 2, st = X.at(c);
+    let g = Infinity;
+    for (const t of [s0, c, s1]) for (const u of [st.uL, (st.uL + st.uR) / 2, st.uR]) g = Math.min(g, groundAt(hf, X, t, u));
+    piers.push({ ...pierRecord(X, c, BS.pier, st.uL - 0.4, st.uR + 0.4, g - 0.5, X.at(c).y - BS.deckD), m2: BS.m2Rail[k] });
   }
-  const a0 = BS.abut, a1 = L - BS.abut;
-  const crown = chain.at((a0 + a1) / 2).y - BS.girder;
-  const gs = Math.max(groundAt(hf, chain, a0, 0), groundAt(hf, chain, a1, 0));
-  spans.push({ a0, a1, crown, spring: Math.max(gs + 1.5, crown - 11), round: false });
-  for (const s of [0.9, L - 0.9]) {
-    const st = chain.at(s);
-    for (const u of [st.uL + 0.8, st.uR - 0.8]) posts.push({ x: st.x + st.nx * u, z: st.z + st.nz * u, tx: st.tx, tz: st.tz, r: 0.7, y0: st.y - 0.1, y1: st.y + 11 });
+  spans.push({ a0: fE + BS.hinge, a1: fW - BS.hinge, crown, spring, round: false });
+  // vaults beyond the piers (opening 15 m, then a 3 m end wall): faces on both sides, from the ground to the road
+  const sides = [];
+  for (const [v0, v1, dir] of [[fE - BS.pier - BS.vault, fE - BS.pier, -1], [fW + BS.pier, fW + BS.pier + BS.vault, 1]]) {
+    const w0 = dir < 0 ? v0 - BS.endWall : v0, w1 = dir < 0 ? v1 : v1 + BS.endWall;
+    const yRoad = chain.at(dir < 0 ? 0 : L).y;
+    sides.push({ w0, w1, v0, v1, top: yRoad - BS.deckD, crown: yRoad - BS.deckD - 1.2 });
   }
-  return { look, piers, spans, covered: [0, L], posts };
+  for (const s of [fE - BS.pier / 2, fW + BS.pier / 2]) {
+    const st = X.at(s);
+    for (const u of [st.uL + 0.75, st.uR - 0.75]) posts.push({ x: st.x + st.nx * u, z: st.z + st.nz * u, tx: st.tx, tz: st.tz, r: 0.8, y0: st.y - 0.1, y1: st.y + 11 });
+  }
+  // side-vault faces as collider segments (riders below them, on the Escaliers des Grandes-Roches side, hit the
+  // masonry they see; riders on the road above pass over: yMax = road level)
+  const walls = [];
+  for (const sd of sides) {
+    for (const key of ['uL', 'uR']) {
+      const o = key === 'uL' ? -0.4 : 0.4;
+      for (let t = sd.w0; t < sd.w1 - 1e-6; t += 3) {
+        const t1 = Math.min(sd.w1, t + 3), A = X.at(t), B = X.at(t1);
+        const gA = groundAt(hf, X, t, A[key] + o), gB = groundAt(hf, X, t1, B[key] + o);
+        if (sd.top - Math.min(gA, gB) < 0.6) continue;
+        walls.push({ a: [A.x + A.nx * (A[key] + o), A.z + A.nz * (A[key] + o)], b: [B.x + B.nx * (B[key] + o), B.z + B.nz * (B[key] + o)],
+          y0: Math.min(gA, gB) - 1, y1: sd.top - 0.05 });
+      }
+    }
+  }
+  return { look, piers, spans, covered: [fE - 0.5, fW + 0.5], posts, sides, walls, ext: X };
+}
+
+/** The station chain continued straight past both ends (flat, end widths): the Bessières piers and stone
+ *  vaults stand beyond the OSM bridge ways, which only cover the steel span. */
+export function extChain(chain) {
+  const S = chain.S, A = S[0], B = S[S.length - 1], L = chain.L;
+  const ext = (E, d) => ({ x: E.x + E.tx * d, z: E.z + E.tz * d, y: E.y, uL: E.uL, uR: E.uR, tx: E.tx, tz: E.tz, nx: E.nx, nz: E.nz });
+  return { S, L, at: (t) => (t < 0 ? { ...ext(A, t), s: t } : t > L ? { ...ext(B, t - L), s: t } : chain.at(t)) };
 }
 
 /** Arch intrados height at s inside a span (round: semicircle; else segmental through spring/crown). */
@@ -403,69 +468,206 @@ export function buildNamedBridge(g, hf, struct, runs) {
   }
 
   // ------------------------------------------------------------------ Pont Bessières (steel arch)
-  const sp = lay.spans[0];
-  const uRib = (k) => (st) => st.uL + 1.2 + ((st.uR - st.uL - 2.4) * k) / (BS.ribs - 1);
-  deckSlab((st) => st.uL + 0.5, (st) => st.uR - 0.5, 0.35, C.tint, g.concrete);
-  // longitudinal girders under the deck (outer ones visible), steel
-  for (const u of [(st) => st.uL + 0.5, (st) => st.uR - 0.5]) {
-    for (let i = 0; i < S.length - 1; i++) {
-      const a = S[i], b = S[i + 1];
-      if (b.s < sp.a0 - 0.5 || a.s > sp.a1 + 0.5) continue;
-      slab(g.steel, chain, a.s, b.s, u(a) - 0.25, u(a) + 0.25, a.y - BS.girder, a.y - 0.38, b.y - BS.girder, b.y - 0.38, C.reseda, 'none');
+  const X = lay.ext, sp = lay.spans[0];
+  const mid = (st) => (st.uL + st.uR) / 2;
+  const uRib = (k) => (st) => mid(st) + (k - (BS.ribs - 1) / 2) * BS.ribGap;
+  const ribY = (t) => archY(sp, t);                                   // rib centreline
+  const soffit = (t) => X.at(t).y - BS.deckD;                          // underside of the deck slab
+  // deck: top under the way ribbons, soffit, beige stone cornice with a row of modillions (photo: the light
+  // band with white teeth under the parapet screens), concrete edge under it
+  for (let i = 0; i < S.length - 1; i++) {
+    const a = S[i], b = S[i + 1];
+    g.structure.quad(P(a, a.uL, a.y - 0.03), P(b, b.uL, b.y - 0.03), P(b, b.uR, b.y - 0.03), P(a, a.uR, a.y - 0.03), C.deck);
+    g.concrete.quad(P(a, a.uL + 0.2, a.y - BS.deckD), P(b, b.uL + 0.2, b.y - BS.deckD), P(b, b.uR - 0.2, b.y - BS.deckD), P(a, a.uR - 0.2, a.y - BS.deckD), C.tint);
+  }
+  for (const [key, sg] of [['uL', -1], ['uR', 1]]) {
+    const ts = sampleTs(lay.covered[0] + 0.5, lay.covered[1] - 0.5, 2.5);
+    for (let i = 0; i < ts.length - 1; i++) {
+      const A = X.at(ts[i]), B = X.at(ts[i + 1]);
+      // cornice (projecting 0.18 m), fascia below it
+      slab(g.ashlar, X, ts[i], ts[i + 1], A[key] + sg * 0.02, A[key] + sg * 0.2, A.y - 0.34, A.y - 0.02, B.y - 0.34, B.y - 0.02, C.coping, 'none');
+      g.ashlar.quad(P(A, A[key], A.y - 0.34), P(B, B[key], B.y - 0.34), P(B, B[key], B.y - BS.deckD - 0.25), P(A, A[key], A.y - BS.deckD - 0.25), C.coping);
+      g.concrete.quad(P(A, A[key], A.y - BS.deckD - 0.25), P(B, B[key], B.y - BS.deckD - 0.25), P(B, B[key] - sg * 0.2, B.y - BS.deckD), P(A, A[key] - sg * 0.2, A.y - BS.deckD), C.tint);
+    }
+    for (let t = lay.covered[0] + 1; t < lay.covered[1] - 0.6; t += 1.4) {
+      // modillion: outer face, underside and the two sides (the top is under the cornice)
+      const A = X.at(t - 0.11), B = X.at(t + 0.11), y0 = A.y - 0.56, y1 = A.y - 0.34, uo = A[key] + sg * 0.17, ui = A[key];
+      g.ashlar.quad(P(A, uo, y0), P(B, uo, y0), P(B, uo, y1), P(A, uo, y1), C.impost);
+      g.ashlar.quad(P(A, ui, y0), P(B, ui, y0), P(B, uo, y0), P(A, uo, y0), C.impost);
+      for (const E of [A, B]) g.ashlar.quad(P(E, ui, y0), P(E, uo, y0), P(E, uo, y1), P(E, ui, y1), C.impost);
     }
   }
-  // arch ribs (box sections 0.5 × 1.1 m) along the segmental curve
-  const ts = sampleTs(sp.a0, sp.a1, 2.0);
+  // five riveted plate-girder ribs (box 0.5 × 1.3 m) on the segmental two-hinged curve
+  const ts = sampleTs(sp.a0, sp.a1, 2.0), tsIn = sampleTs(sp.a0, sp.a1, 4.0);
   for (let k = 0; k < BS.ribs; k++) {
-    const u = uRib(k);
+    const u = uRib(k), outer = k === 0 || k === BS.ribs - 1;
+    const ts = outer ? sampleTs(sp.a0, sp.a1, 2.0) : tsIn;   // the inner ribs only show from below
     for (let i = 0; i < ts.length - 1; i++) {
-      const ya = archY(sp, ts[i]), yb = archY(sp, ts[i + 1]);
-      const A = chain.at(ts[i]);
-      slab(g.steel, chain, ts[i], ts[i + 1], u(A) - 0.25, u(A) + 0.25, ya - 0.55, ya + 0.55, yb - 0.55, yb + 0.55, C.reseda, 'none');
+      const ya = ribY(ts[i]), yb = ribY(ts[i + 1]), A = X.at(ts[i]), B = X.at(ts[i + 1]);
+      const ua = u(A), ub = u(B), w = BS.ribW / 2, d = BS.ribD / 2;
+      g.steel.quad(P(A, ua - w, ya - d), P(B, ub - w, yb - d), P(B, ub - w, yb + d), P(A, ua - w, ya + d), C.reseda);
+      g.steel.quad(P(A, ua + w, ya - d), P(B, ub + w, yb - d), P(B, ub + w, yb + d), P(A, ua + w, ya + d), C.reseda);
+      g.steel.quad(P(A, ua - w, ya + d), P(B, ub - w, yb + d), P(B, ub + w, yb + d), P(A, ua + w, ya + d), C.reseda);
+      g.steel.quad(P(A, ua - w, ya - d), P(B, ub - w, yb - d), P(B, ub + w, yb - d), P(A, ua + w, ya - d), C.reseda);
+      // flange edges: a lighter strip along the outer webs reads as the riveted angle irons
+      if (outer) {
+        const o = (k === 0 ? -1 : 1) * (w + 0.015);
+        for (const yy of [d - 0.12, -d]) g.steel.quad(P(A, ua + o, ya + yy), P(B, ub + o, yb + yy), P(B, ub + o, yb + yy + 0.12), P(A, ua + o, ya + yy + 0.12), C.resedaLight);
+      }
     }
-    // posts every 4 m from the arch to the girders, diagonals on the outer planes
-    let prev = null;
-    for (let t = sp.a0 + 4; t < sp.a1 - 1; t += 4) {
-      const st = chain.at(t), yA = archY(sp, t) + 0.55, yT = st.y - BS.girder;
-      if (yT - yA > 0.3) pierBox(g.steel, { x: st.x + st.nx * u(st), z: st.z + st.nz * u(st), tx: st.tx, tz: st.tz }, -0.18, 0.18, 0.3, yA, yT, C.reseda);
-      if ((k === 0 || k === BS.ribs - 1) && prev && yT - yA > 1.2 && prev.yT - prev.yA > 1.2) {
-        // X brace between this post and the previous one (flat bars in the rib plane)
-        const B0 = chain.at(prev.t), B1 = st;
+    // hinge shoes on the impost of each pier
+    for (const t of [sp.a0, sp.a1]) {
+      const st = X.at(t);
+      pierBox(g.steel, { x: st.x, z: st.z, tx: st.tx, tz: st.tz }, u(st) - 0.45, u(st) + 0.45, 1.1, sp.spring - BS.ribD / 2 - 0.35, sp.spring - BS.ribD / 2 + 0.2, C.resedaDark);
+    }
+  }
+  // open spandrels: a latticed post at every panel point from each rib to the deck, X diagonals in the outer
+  // planes where the spandrel is tall (toward the springings; the ribs run right under the deck at the crown)
+  let prev = null;
+  for (let t = sp.a0 + BS.panel; t < sp.a1 - 0.5; t += BS.panel) {
+    const st = X.at(t), yA = ribY(t) + BS.ribD / 2, yT = soffit(t);
+    for (let k = 0; k < BS.ribs; k++) {
+      const u = uRib(k)(st);
+      if (yT - yA < 0.15) continue;
+      if (k !== 0 && k !== BS.ribs - 1) { pierBox(g.steel, { x: st.x, z: st.z, tx: st.tx, tz: st.tz }, u - 0.2, u + 0.2, 0.3, yA, yT, C.reseda); continue; }
+      for (const v of [-0.17, 0.17]) pierBox(g.steel, { x: st.x + st.tx * v, z: st.z + st.tz * v, tx: st.tx, tz: st.tz }, u - 0.2, u + 0.2, 0.06, yA, yT, C.reseda);
+      if (yT - yA > 0.8) for (let y = yA + 0.35; y < yT - 0.2; y += 0.9) {   // lacing between the two flats
+        g.steel.quad(P(X.at(t - 0.17), u - 0.2, y), P(X.at(t + 0.17), u - 0.2, y + 0.3), P(X.at(t + 0.17), u - 0.2, y + 0.38), P(X.at(t - 0.17), u - 0.2, y + 0.08), C.reseda);
+        g.steel.quad(P(X.at(t - 0.17), u + 0.2, y), P(X.at(t + 0.17), u + 0.2, y + 0.3), P(X.at(t + 0.17), u + 0.2, y + 0.38), P(X.at(t - 0.17), u + 0.2, y + 0.08), C.reseda);
+      }
+    }
+    if (prev && yT - yA > 1.0 && prev.yT - prev.yA > 1.0) {
+      for (const k of [0, BS.ribs - 1]) {
+        const u = uRib(k), B0 = X.at(prev.t), B1 = st;
         for (const [p0, p1] of [[[B0, prev.yA], [B1, yT]], [[B0, prev.yT], [B1, yA]]]) {
           const [s0, y0] = p0, [s1, y1] = p1;
-          g.steel.quad(P(s0, u(s0) - 0.04, y0 - 0.09), P(s1, u(s1) - 0.04, y1 - 0.09), P(s1, u(s1) - 0.04, y1 + 0.09), P(s0, u(s0) - 0.04, y0 + 0.09), C.reseda);
-          g.steel.quad(P(s0, u(s0) + 0.04, y0 - 0.09), P(s1, u(s1) + 0.04, y1 - 0.09), P(s1, u(s1) + 0.04, y1 + 0.09), P(s0, u(s0) + 0.04, y0 + 0.09), C.reseda);
+          g.steel.quad(P(s0, u(s0), y0 - 0.1), P(s1, u(s1), y1 - 0.1), P(s1, u(s1), y1 + 0.1), P(s0, u(s0), y0 + 0.1), C.reseda);
         }
       }
-      prev = { t, yA, yT };
+    }
+    prev = { t, yA, yT };
+    // floor beam (cross girder) under the deck at every panel point, out to the cantilevered pavements
+    slab(g.steel, X, t - 0.14, t + 0.14, st.uL + 0.3, st.uR - 0.3, yT - 0.75, yT, yT - 0.75, yT, C.resedaDark, 'all');
+    // lateral bracing between the ribs: one diagonal per bay and panel, alternating (K-lattice from below)
+    if (prev) {
+      const A = X.at(t - BS.panel), yA0 = ribY(t - BS.panel) - BS.ribD / 2 + 0.05, yA1 = ribY(t) - BS.ribD / 2 + 0.05;
+      if (t - BS.panel > sp.a0 - 0.1) for (let k = 0; k < BS.ribs - 1; k++) {
+        const flip = ((k + Math.round(t / BS.panel)) & 1) === 1;
+        const ua0 = uRib(k)(A), ua1 = uRib(k + 1)(A), ub0 = uRib(k)(st), ub1 = uRib(k + 1)(st);
+        const [p, q] = flip ? [P(A, ua0, yA0), P(st, ub1, yA1)] : [P(A, ua1, yA0), P(st, ub0, yA1)];
+        const dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1, ox = -dz / l * 0.09, oz = dx / l * 0.09;
+        g.steel.quad([p[0] - ox, p[1], p[2] - oz], [q[0] - ox, q[1], q[2] - oz], [q[0] + ox, q[1], q[2] + oz], [p[0] + ox, p[1], p[2] + oz], C.resedaDark);
+      }
     }
   }
-  // cross girders under the deck every 4 m (dark in the shadow, steel)
-  for (let t = sp.a0 + 2; t < sp.a1; t += 4) {
-    const st = chain.at(t);
-    slab(g.steel, chain, t - 0.15, t + 0.15, st.uL + 0.5, st.uR - 0.5, st.y - 1.0, st.y - 0.38, st.y - 1.0, st.y - 0.38, C.reseda, 'all');
+  // longitudinal stringers over the outer ribs (the spandrel top chord) from pier to pier
+  for (const k of [0, BS.ribs - 1]) {
+    const u = uRib(k);
+    for (let i = 0; i < tsIn.length - 1; i++) {
+      const A = X.at(tsIn[i]);
+      slab(g.steel, X, tsIn[i], tsIn[i + 1], u(A) - 0.22, u(A) + 0.22, soffit(tsIn[i]) - 0.6, soffit(tsIn[i]), soffit(tsIn[i + 1]) - 0.6, soffit(tsIn[i + 1]), C.reseda, 'none');
+    }
   }
-  // masonry abutments (light limestone) from the ground to the deck
+  // masonry abutment piers: rough-faced coursed stone from the valley floor to the cornice, an impost band where
+  // the ribs bear, pilasters at the corners, and the m2 portal cut through the foot (2006-07) with the
+  // track's tunnel mouth behind it (metro/structures.js portal)
   for (const p of lay.piers) {
-    const s0 = Math.max(0, p.s - p.t / 2), s1 = Math.min(L, p.s + p.t / 2);
-    const A = chain.at(s0), B = chain.at(s1);
-    const ga = groundAt(hf, chain, s0, 0) - 0.5, gb = groundAt(hf, chain, s1, 0) - 0.5;
-    slab(g.ashlar, chain, s0, s1, A.uL, A.uR, ga, A.y - 0.38, gb, B.y - 0.38, C.pierStone);
+    const s0 = p.s - p.t / 2, s1 = p.s + p.t / 2, A = X.at(s0), B = X.at(s1);
+    const valley = p.s < L / 2 ? s1 : s0, back = p.s < L / 2 ? s0 : s1;
+    const yTop = Math.min(A.y, B.y) - BS.deckD, m = mid(X.at(p.s));
+    const o0 = m + BS.portalU[0], o1 = m + BS.portalU[1], pb = p.m2 - 2.1, pt = p.m2 + BS.portalH;
+    const box = (u0, u1, y0, y1, col = C.pierStone, grp = g.ashlar) => slab(grp, X, s0, s1, u0, u1, y0, y1, y0, y1, col);
+    box(p.u0, p.u1, p.y0, pb);
+    box(p.u0, o0, pb, pt);
+    box(o1, p.u1, pb, pt);
+    box(p.u0, p.u1, pt, yTop);
+    // portal: concrete reveal on the valley face, dark back wall at the far face
+    const V = X.at(valley), Bk = X.at(back), dv = valley === s1 ? 1 : -1;
+    for (const [u0, u1, y0, y1] of [[o0 - 0.45, o0, pb, pt + 0.45], [o1, o1 + 0.45, pb, pt + 0.45], [o0, o1, pt, pt + 0.45]]) {
+      slab(g.concrete, X, valley - dv * 0.4, valley + dv * 0.06, u0, u1, y0, y1, y0, y1, C.tint, 'all');
+    }
+    g.concrete.quad(P(Bk, o0, pb), P(Bk, o1, pb), P(Bk, o1, pt), P(Bk, o0, pt), C.recess);
+    // impost band under the hinges, cornice cap, pilasters
+    const ys = sp.spring - BS.ribD / 2 - 0.35;
+    slab(g.ashlar, X, s0 - 0.12, s1 + 0.12, p.u0 - 0.12, p.u1 + 0.12, ys - 0.45, ys, ys - 0.45, ys, C.impost);
+    slab(g.ashlar, X, s0 - 0.1, s1 + 0.1, p.u0 - 0.1, p.u1 + 0.1, yTop - 0.5, yTop, yTop - 0.5, yTop, C.impost);
+    for (const [u0, u1] of [[p.u0 - 0.15, p.u0 + 0.6], [p.u1 - 0.6, p.u1 + 0.15]]) {
+      for (const [t0, t1] of [[s0 - 0.15, s0 + 0.7], [s1 - 0.7, s1 + 0.15]]) {
+        slab(g.ashlar, X, t0, t1, u0, u1, p.y0, yTop - 0.5, p.y0, yTop - 0.5, C.vouA);
+      }
+    }
   }
-  // obelisks (stone): plinth, tapering shaft, pyramidion
+  // the 15 m stone vaults and end walls beyond the piers: face walls on both sides from the ground to the road,
+  // a voussoir ring and a dark recess where the ground falls away below the arch (Escaliers des Grandes-Roches)
+  for (const sd of lay.sides) {
+    const vm = (sd.v0 + sd.v1) / 2, half = (sd.v1 - sd.v0) / 2, rise = 4.5;
+    const R = (half * half + rise * rise) / (2 * rise), cy = sd.crown - R;
+    const intr = (t) => (t > sd.v0 && t < sd.v1 ? cy + Math.sqrt(Math.max(0, R * R - (t - vm) * (t - vm))) : -Infinity);
+    for (const [key, o] of [['uL', -0.4], ['uR', 0.4]]) {
+      const u = (st) => st[key] + o;
+      const tsv = sampleTs(sd.w0, sd.w1, 1.5);
+      for (let i = 0; i < tsv.length - 1; i++) {
+        const ta = tsv[i], tb = tsv[i + 1], A = X.at(ta), B = X.at(tb);
+        const ga = groundAt(hf, X, ta, u(A)) - 0.5, gb = groundAt(hf, X, tb, u(B)) - 0.5;
+        if (sd.top - Math.max(ga, gb) < 0.1 && sd.top - Math.min(ga, gb) < 0.6) continue;
+        const ia = intr(ta), ib = intr(tb);
+        const ba = Math.max(ga, ia), bb = Math.max(gb, ib);
+        if (sd.top - Math.min(ba, bb) > 0.02) g.ashlar.quad(P(A, u(A), Math.min(ba, sd.top)), P(B, u(B), Math.min(bb, sd.top)), P(B, u(B), sd.top), P(A, u(A), sd.top), C.pierStone);
+        if (ia > -Infinity && ib > -Infinity && (ia > ga || ib > gb)) {
+          // recess 1.2 m inside the face (dark), the soffit of the vault, and the voussoir ring
+          const w = (st) => u(st) - Math.sign(o) * 1.2;
+          g.concrete.quad(P(A, w(A), Math.min(ga, ia)), P(B, w(B), Math.min(gb, ib)), P(B, w(B), ib), P(A, w(A), ia), C.recess);
+          g.ashlar.quad(P(A, u(A), ia), P(B, u(B), ib), P(B, w(B), ib), P(A, w(A), ia), C.vouB);
+          g.ashlar.quad(P(A, u(A) + Math.sign(o) * 0.05, ia), P(B, u(B) + Math.sign(o) * 0.05, ib),
+            P(B, u(B) + Math.sign(o) * 0.05, Math.min(sd.top, ib + 0.7)), P(A, u(A) + Math.sign(o) * 0.05, Math.min(sd.top, ia + 0.7)), i & 1 ? C.vouA : C.impost);
+        }
+      }
+      // cornice continuing along the vault walls
+      face(g.ashlar, X, (st) => u(st) + Math.sign(o) * 0.12, sampleTs(sd.w0, sd.w1, 3).map((t) => [t, sd.top - 0.45]), null, () => sd.top, C.coping);
+    }
+  }
+  // obelisks (stone, Louis XVI): moulded plinth, tapering shaft, capping and pyramidion, ~11 m
   for (const o of lay.posts) {
     const ctr = { x: o.x, z: o.z, tx: o.tx, tz: o.tz };
-    pierBox(g.ashlar, ctr, -0.7, 0.7, 1.4, o.y0, o.y0 + 1.3, C.pierStone);
-    const n = 6;
+    pierBox(g.ashlar, ctr, -0.85, 0.85, 1.7, o.y0, o.y0 + 0.5, C.impost);
+    pierBox(g.ashlar, ctr, -0.75, 0.75, 1.5, o.y0 + 0.5, o.y0 + 2.0, C.pierStone);
+    pierBox(g.ashlar, ctr, -0.82, 0.82, 1.64, o.y0 + 2.0, o.y0 + 2.3, C.impost);
+    const n = 5;
     for (let k = 0; k < n; k++) {
-      const w0 = 0.45 - (0.2 * k) / n, w1 = 0.45 - (0.2 * (k + 1)) / n;
-      const y0 = o.y0 + 1.3 + (8.9 * k) / n, y1 = o.y0 + 1.3 + (8.9 * (k + 1)) / n;
-      taperBox(g.ashlar, ctr, w0, w1, y0, y1, C.pierStone);
+      const w0 = 0.55 - (0.2 * k) / n, w1 = 0.55 - (0.2 * (k + 1)) / n;
+      taperBox(g.ashlar, ctr, w0, w1, o.y0 + 2.3 + (7.6 * k) / n, o.y0 + 2.3 + (7.6 * (k + 1)) / n, C.pierStone);
     }
-    taperBox(g.ashlar, ctr, 0.25, 0.01, o.y0 + 10.2, o.y1, C.pierStone);
+    taperBox(g.ashlar, ctr, 0.42, 0.42, o.y0 + 9.9, o.y0 + 10.15, C.impost);
+    taperBox(g.ashlar, ctr, 0.33, 0.01, o.y0 + 10.15, o.y1, C.pierStone);
   }
-  // sheet-metal parapet screens, 1.3 m (solid, light grey)
-  railings(1.3, C.screen, 0.05, g.steel);
+  // parapet screens (2003): light-grey sheet panels on flat posts, leaning out and curling outward at the top
+  // (anti-climb), a tube rail on the post tips; ~1.6 m. Solid panels: the perforation only reads up close.
+  for (const side of [-1, 1]) {
+    const key = side < 0 ? 'uL' : 'uR';
+    for (const run of runs[side]) {
+      const n = Math.max(1, Math.round((run[1] - run[0]) / 3.0));
+      for (let i = 0; i <= n; i++) {
+        const t = run[0] + ((run[1] - run[0]) * i) / n, st = X.at(t), e = st[key] - side * 0.12;
+        const at = (h) => e + side * (h < 1.2 ? 0.18 * h / 1.2 : 0.18 + 0.32 * (h - 1.2) / 0.42);
+        for (const [h0, h1] of [[0, 1.2], [1.2, 1.62]]) {
+          const pa = P(st, at(h0), st.y + h0), pb = P(st, at(h1), st.y + h1);
+          const w = 0.05, d = 0.06;
+          for (const [a, b] of [[[-w, -d], [w, -d]], [[w, -d], [w, d]], [[w, d], [-w, d]], [[-w, d], [-w, -d]]]) {
+            const c = (p, q) => [p[0] + st.tx * q[0] + st.nx * q[1], p[1], p[2] + st.tz * q[0] + st.nz * q[1]];
+            g.steel.quad(c(pa, a), c(pa, b), c(pb, b), c(pb, a), C.screenPost);
+          }
+        }
+        if (i < n) {
+          const t1 = run[0] + ((run[1] - run[0]) * (i + 1)) / n, s1 = X.at(t1), e1 = s1[key] - side * 0.12;
+          const at1 = (h) => e1 + side * (h < 1.2 ? 0.18 * h / 1.2 : 0.18 + 0.32 * (h - 1.2) / 0.42);
+          // panel (0.08 → 1.32 m), top rail tube on the tips
+          g.steel.quad(P(st, at(0.08), st.y + 0.08), P(s1, at1(0.08), s1.y + 0.08), P(s1, at1(1.32), s1.y + 1.32), P(st, at(1.32), st.y + 1.32), C.screen);
+          for (const [dy, du] of [[0, 0.05], [0.05, 0]]) g.steel.quad(P(st, at(1.6) + side * du, st.y + 1.6 + dy), P(s1, at1(1.6) + side * du, s1.y + 1.6 + dy),
+            P(s1, at1(1.6) - side * (0.05 - du), s1.y + 1.65 - dy), P(st, at(1.6) - side * (0.05 - du), st.y + 1.65 - dy), C.screenPost);
+        }
+      }
+    }
+  }
   return true;
 }
 

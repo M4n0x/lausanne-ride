@@ -1,0 +1,12 @@
+[
+  {
+    "name": "cu09-liondor-detached-shop-wide",
+    "cam": [132, 504.5, -582, 120, 503.0, -604],
+    "wait": 1800
+  },
+  {
+    "name": "cu10-caroline-trench-cars",
+    "cam": [262, 516.5, -722, 245, 513.5, -738],
+    "wait": 1800
+  }
+]

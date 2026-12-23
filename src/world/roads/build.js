@@ -27,7 +27,7 @@ const MOTOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 
   'living_street', 'service', 'busway', 'primary_link', 'secondary_link', 'tertiary_link', 'road', 'track',
   'construction', 'trunk_link', 'motorway_link']);
 import { buildNamedBridge, bridgeLayout } from './bridges.js';
-import { buildMarkings } from './markings.js';
+import { buildMarkings, maskGlyphs, PaintMask } from './markings.js';
 import { SurfaceGrid, paintField } from './surface.js';
 
 const STONE = new Set(['sett', 'paving_stones', 'cobblestone', 'unhewn_cobblestone', 'stone', 'grass_paver',
@@ -56,7 +56,10 @@ export const COLORS = {
   // (ashlar is pale dressed stone since QA w11 flon-14: its tints sit close to 1)
   tint: [1, 1, 1], impost: [1.14, 1.13, 1.1], coping: [1.1, 1.09, 1.07], fascia: [1.75, 1.75, 1.72],
   recess: [0.16, 0.16, 0.16], pierStone: [1.04, 1.03, 1.01], vouA: [1.12, 1.11, 1.08], vouB: [0.84, 0.83, 0.81],
-  castIron: hex(0x8d9293), castIronDark: hex(0x2f3133), reseda: hex(0x56654a), screen: hex(0x9a9ea0),
+  castIron: hex(0x8d9293), castIronDark: hex(0x2f3133), screen: hex(0xa4a8a9), screenPost: hex(0x8c9193),
+  // Bessières paint (Commons photos: light olive / sage green), with the riveted angle highlight and the shaded
+  // floor beams and bracing
+  reseda: hex(0x6b7a55), resedaLight: hex(0x84926a), resedaDark: hex(0x515e43),
 };
 
 /** Growable geometry buffer: position, normal, uv, lvl (+ colour). */
@@ -554,6 +557,136 @@ function segDist(px, pz, s) {
 }
 
 /**
+ * Foot ways drawn over a carriageway (QA w12 slopes-14 'sharp sidewalk wedges jut into the asphalt',
+ * flon-25, gare-16): OSM sidewalks are often mapped 2–3 m from the road's centre line, inside our ribbon,
+ * and footways end on the road's centre node. Render-only fit (roads.json is unchanged):
+ *  - points of a footway / path / cycleway running roughly parallel (≤ 37°) to a carriageway closer than
+ *    the two half widths + 0.15 m are pushed out to that distance (densified to 2 m first), unless that
+ *    lands them on another carriageway or needs more than 3 m;
+ *  - an end that still lies on a carriageway is cut back until both its corners are off it (≤ 8 m).
+ * Returns Map(way id → pts) for the ways that changed.
+ */
+const FOOT_FIT = new Set(['footway', 'path', 'cycleway', 'bridleway']);
+export function fitFootways(roads, hints) {
+  const car = new Grid(8);
+  for (const w of roads.ways) {
+    if (!MOTOR.has(w.kind) || w.bridge || w.tunnel) continue;
+    const st = wayStyle(w, hints);
+    if (!st || st.type !== 'ribbon') continue;
+    const hw = w.width / 2;
+    for (let i = 0; i < w.pts.length / 2 - 1; i++) {
+      const x0 = w.pts[2 * i], z0 = w.pts[2 * i + 1], x1 = w.pts[2 * i + 2], z1 = w.pts[2 * i + 3];
+      const l = Math.hypot(x1 - x0, z1 - z0);
+      if (l < 1e-3) continue;
+      car.add(x0, z0, x1, z1, hw + 4, { id: w.id, x0, z0, x1, z1, hw, tx: (x1 - x0) / l, tz: (z1 - z0) / l });
+    }
+  }
+  // nearest carriageway segment within its half width + r (null if none)
+  const onCar = (x, z, r) => {
+    let best = null, bd = Infinity;
+    for (const sg of car.at(x, z) || []) {
+      const d = segDist(x, z, sg) - sg.hw;
+      if (d < r && d < bd) { bd = d; best = sg; }
+    }
+    return best;
+  };
+  // foot ways meeting at a node on the road continue across it (a crossing, QA w12 flon-16): ends kept
+  const footAt = new Map();
+  for (const w of roads.ways) {
+    if (!(FOOT_FIT.has(w.kind) || w.kind === 'steps' || w.kind === 'pedestrian')) continue;
+    for (const n of [w.nodes[0], w.nodes[w.nodes.length - 1]]) footAt.set(n, (footAt.get(n) || 0) + 1);
+  }
+  const out = new Map();
+  for (const w of roads.ways) {
+    if (!(FOOT_FIT.has(w.kind) || w.kind === 'steps') || w.footway === 'crossing' || w.bridge || w.tunnel || w.ys) continue;
+    const st = wayStyle(w, hints);
+    const isSteps = st?.type === 'steps';          // stairs: ends only (QA w12 stfrancois-10: treads across the road)
+    if (!st || (st.type !== 'ribbon' && !isSteps)) continue;
+    const tr = hints.trim?.[w.id];
+    const P = tr ? trimPolyline(w.pts, tr[0], tr[1]) : w.pts, hf = w.width / 2;
+    if (!P) continue;
+    let near = false;
+    for (let i = 0; i < P.length && !near; i += 2) if (onCar(P[i], P[i + 1], hf + 2.5)) near = true;
+    if (!near) continue;
+    // densify (2 m)
+    const X = [], Z = [];
+    for (let i = 0; i < P.length / 2 - 1; i++) {
+      const x0 = P[2 * i], z0 = P[2 * i + 1], x1 = P[2 * i + 2], z1 = P[2 * i + 3];
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 2));
+      for (let k = 0; k < n; k++) { X.push(x0 + (x1 - x0) * k / n); Z.push(z0 + (z1 - z0) * k / n); }
+    }
+    X.push(P[P.length - 2]); Z.push(P[P.length - 1]);
+    const N = X.length;
+    let changed = false;
+    // push parallel stretches off the carriageway
+    for (let i = 0; i < N && !isSteps; i++) {
+      const a = Math.max(0, i - 1), b = Math.min(N - 1, i + 1);
+      let tx = X[b] - X[a], tz = Z[b] - Z[a];
+      const tl = Math.hypot(tx, tz);
+      if (tl < 1e-3) continue;
+      tx /= tl; tz /= tl;
+      for (let pass = 0; pass < 2; pass++) {
+        const sg = onCar(X[i], Z[i], hf + 0.15 - 0.02);
+        if (!sg || Math.abs(tx * sg.tx + tz * sg.tz) < 0.8) break;
+        const dx = sg.x1 - sg.x0, dz = sg.z1 - sg.z0;
+        const t = Math.max(0, Math.min(1, ((X[i] - sg.x0) * dx + (Z[i] - sg.z0) * dz) / (dx * dx + dz * dz)));
+        const px = sg.x0 + dx * t, pz = sg.z0 + dz * t;
+        let nx = X[i] - px, nz = Z[i] - pz, d = Math.hypot(nx, nz);
+        if (d < 0.05) break;                                  // on the centre line: which side is unknown
+        nx /= d; nz /= d;
+        const need = sg.hw + hf + 0.15;
+        if (need - d > 3) break;
+        const x = px + nx * need, z = pz + nz * need;
+        const other = onCar(x, z, hf + 0.1);
+        if (other && other !== sg && other.id !== sg.id) break;   // between two carriageways: leave it
+        X[i] = x; Z[i] = z; changed = true;
+      }
+    }
+    // ends still on a carriageway: cut back until both corners are off it
+    const cut = [0, 0];
+    for (const end of [0, 1]) {
+      let s = 0;
+      if ((footAt.get(w.nodes[end ? w.nodes.length - 1 : 0]) || 0) >= 2 || (tr && tr[end] > 0)) continue;
+      for (let k = 0; k < N - 1; k++) {
+        const i = end ? N - 1 - k : k, j = end ? i - 1 : i + 1;
+        const tx = X[j] - X[i], tz = Z[j] - Z[i], l = Math.hypot(tx, tz) || 1;
+        const nx = -tz / l * hf, nz = tx / l * hf;
+        const hit = onCar(X[i] + nx, Z[i] + nz, -0.05) || onCar(X[i] - nx, Z[i] - nz, -0.05) || onCar(X[i], Z[i], -0.05);
+        if (!hit) break;
+        s += l;
+      }
+      cut[end] = s;
+    }
+    // back to few points (Douglas–Peucker, 6 cm): only the bends the fit made stay
+    const keep = new Uint8Array(N);
+    keep[0] = keep[N - 1] = 1;
+    const stack = [[0, N - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop();
+      const dx = X[b] - X[a], dz = Z[b] - Z[a], l = Math.hypot(dx, dz) || 1e-9;
+      let wi = -1, wd = 0.06;
+      for (let i = a + 1; i < b; i++) {
+        const d = Math.abs((X[i] - X[a]) * dz - (Z[i] - Z[a]) * dx) / l;
+        if (d > wd) { wd = d; wi = i; }
+      }
+      if (wi >= 0) { keep[wi] = 1; stack.push([a, wi], [wi, b]); }
+    }
+    let pts = [];
+    for (let i = 0; i < N; i++) if (keep[i]) pts.push(X[i], Z[i]);
+    if (cut[0] > 0 || cut[1] > 0) {
+      if (cut[0] > 8 || cut[1] > 8) { if (!changed) continue; }
+      else {
+        const tp = trimPolyline(pts, cut[0], cut[1]);
+        if (!tp) { out.set(w.id, null); continue; }      // all of it on the carriageway: not drawn
+        pts = tp; changed = true;
+      }
+    }
+    if (changed || tr) out.set(w.id, pts);
+  }
+  return out;
+}
+
+/**
  * Where do sidewalks / squares run alongside a carriageway? Returns, per carriageway way id, the curb
  * runs [{ side, samples: [{x, z, tx, tz, t}] }] (edge samples every ~2 m, gaps where another
  * carriageway joins). Pure geometry on roads.json — the same input as everything else here.
@@ -580,6 +713,10 @@ export async function planCurbs(roads, hints, areaData = null, tick = null) {
     if (motor && CURB_KINDS.has(w.kind) && st.mat === 'asphalt' && !w.tunnel) cand.push(w);
   }
   for (const sq of [areaData?.pavers, areaData?.slabs]) if (sq) for (let i = 0; i < sq.xz.length / 2; i++) { const x = sq.xz[2 * i] / 20, z = sq.xz[2 * i + 1] / 20; ped.add(x, z, x, z, 0, { x, z, hw: 1 }); }
+  // asphalt squares too (QA w12 ouchy-10: the Espace Jacques-Rogge plaza ran flush into the Quai d'Ouchy
+  // carriageway, cars seemed to drive across it), but only right behind the edge (hw -3: ≤ 3 m), not a
+  // car park behind a verge
+  if (areaData?.asphalt) { const sq = areaData.asphalt; for (let i = 0; i < sq.xz.length / 2; i++) { const x = sq.xz[2 * i] / 20, z = sq.xz[2 * i + 1] / 20; ped.add(x, z, x, z, 0, { x, z, hw: -3 }); } }
 
   const out = new Map();
   const p = {};
@@ -934,12 +1071,46 @@ export function snapBusStops(roads, busStops, hints) {
 }
 
 /** Swiss bus-stop marking: a yellow zigzag line along the kerb, ~1 m deep, 2 m period, 22 m long. */
-export function busStopZigzag(geo, hf, pts, hw, { t, side }) {
+export function busStopZigzag(geo, hf, pts, hw, { t, side }, mask = null) {
   const pl = polyline(pts);
-  const len = Math.min(22, pl.L - 2);
+  let len = Math.min(22, pl.L - 2);
   if (len < 8 || hw < 2) return;
-  const a = Math.max(1, Math.min(pl.L - 1 - len, t - len / 2));
+  let a = Math.max(1, Math.min(pl.L - 1 - len, t - len / 2));
   const p = {};
+  // clear of zebras and stencils (QA w12 stfrancois-13, slopes-11): slide the zigzag along the kerb up
+  // to 12 m, else shorten it to the longest free stretch (≥ 8 m), else none
+  if (mask) {
+    const blocked = (s) => {
+      pl.at(s, p);
+      for (const d of [0.4, 0.85, 1.3]) { const l = side * (hw - d); if (mask.hit(p.x - p.tz * l, p.z + p.tx * l, 0.4)) return true; }
+      return false;
+    };
+    const free = [];
+    for (let s = 1; s <= pl.L - 1 + 1e-6; s += 0.5) free.push(!blocked(s));
+    const ok = (a0, l0) => { for (let s = a0; s <= a0 + l0 + 1e-6; s += 0.5) if (!free[Math.round((s - 1) / 0.5)]) return false; return true; };
+    if (!ok(a, len)) {
+      let best = null;
+      for (let d = 0.5; d <= 12 && !best; d += 0.5) {
+        for (const sg of [-1, 1]) {
+          const a2 = a + sg * d;
+          if (a2 >= 1 && a2 + len <= pl.L - 1 && ok(a2, len)) { best = a2; break; }
+        }
+      }
+      if (best !== null) a = best;
+      else {
+        // longest free run within the stop's ±16 m
+        let bs = 0, bl = 0, cs = null;
+        for (let i = 0; i <= free.length; i++) {
+          const s = 1 + i * 0.5;
+          if (i < free.length && free[i] && Math.abs(s - t) < 16) { if (cs === null) cs = s; }
+          else if (cs !== null) { if (s - 0.5 - cs > bl) { bl = s - 0.5 - cs; bs = cs; } cs = null; }
+        }
+        if (bl < 8) return;
+        len = Math.min(len, bl);
+        a = bs + (bl - len) / 2;
+      }
+    }
+  }
   const n = Math.round(len / 1); // a vertex every 1 m, alternating
   let prev = null;
   for (let k = 0; k <= n; k++) {
@@ -1019,6 +1190,9 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
 
   const bounds = { x0: hf.x0, z0: hf.z0, x1: hf.x0 + (hf.cols - 1) * hf.res, z1: hf.z0 + (hf.rows - 1) * hf.res };
   const curbPlan = await planCurbs(roads, hints, areaData, tick);
+  const footFit = fitFootways(roads, hints);
+  stats.footFit = footFit.size;
+  await tick();
   await tick();
   const curbs = [];       // ctx.roads.curbs: { way, side, pts: [x, z, ...] } (road-side kerb line)
   const decals = [];      // x, y, z, heading, type (0 drain grate, 1 manhole), nx, nz
@@ -1038,8 +1212,13 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   // carriageway): a crossing way drawn there too doubled the bars at an offset (QA w11 slopes-15 'fused
   // blobs'); the markings line wins
   const mkZebra = [];
+  // no other paint on a zebra or a stencil (QA w12 stfrancois-13 lane line + zigzag through a zebra)
+  const mask = new PaintMask();
   for (const l of markings?.lines || []) {
-    if (l[0] === 1 && l[1] >= 2.5 && l[2] > 0 && l[2] <= 1 && l.length >= 9) mkZebra.push(l[5], l[6], l[l.length - 2], l[l.length - 1]);
+    if (l[0] === 1 && l[1] >= 2.5 && l[2] > 0 && l[2] <= 1 && l.length >= 9) {
+      mkZebra.push(l[5], l[6], l[l.length - 2], l[l.length - 1]);
+      mask.addZebra(l.slice(5), l[1]);
+    }
   }
   const nearMkZebra = (x, z) => {
     for (let i = 0; i < mkZebra.length; i += 4) {
@@ -1064,9 +1243,10 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     if (!inside) continue;
     stats.ways++;
     let ys = (w.bridge || w.tunnel) && w.ys ? w.ys : null;
-    let pts = w.pts;
+    if (footFit.has(w.id) && !footFit.get(w.id)) { stats.footDropped = (stats.footDropped || 0) + 1; continue; }
+    let pts = footFit.get(w.id) || w.pts;
     const tr = hints.trim[w.id];
-    if (tr && !ys) { pts = trimPolyline(pts, tr[0], tr[1]); if (!pts) continue; stats.trimmed = (stats.trimmed || 0) + 1; }
+    if (tr && !ys && !footFit.has(w.id)) { pts = trimPolyline(pts, tr[0], tr[1]); if (!pts) continue; stats.trimmed = (stats.trimmed || 0) + 1; }
     const clipped = clipToBounds(pts, ys, bounds);
     if (!clipped) continue;
     if (clipped !== true) { pts = clipped.pts; ys = clipped.ys; }
@@ -1077,6 +1257,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       const mx = (zp[0] + zp[L - 2]) / 2, mz = (zp[1] + zp[L - 1]) / 2;
       if (nearMkZebra(mx, mz) || zebraAt.some(([x, z]) => Math.hypot(x - mx, z - mz) < 3.0)) { stats.zebraDup = (stats.zebraDup || 0) + 1; continue; }
       zebraAt.push([mx, mz]);
+      if (!zy) mask.addZebra(zp, 4.0);
       paintJobs.push((pf) => dashes(geos.markings, pf, zp, zy, { dash: 0.5, gap: 0.5, width: 4.0, start: 0.4, end: 0.4, level: 6, color: COLORS.yellow, clip: zy ? null : pf.onCarriageway }));
       stats.zebras++;
     } else if (st.type === 'steps') {
@@ -1119,7 +1300,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       }
       for (const stop of (!ys && stopsByWay.get(w.id)) || []) {
         const bp = pts, hw = w.width / 2;
-        paintJobs.push((pf) => busStopZigzag(geos.markings, pf, bp, hw, stop));
+        paintJobs.push((pf) => busStopZigzag(geos.markings, pf, bp, hw, stop, mask));
         stats.busStops = (stats.busStops || 0) + 1;
       }
       if (st.centre && !markedCentre.has(w.id)) {
@@ -1185,11 +1366,13 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   const grid = new SurfaceGrid(geos, ['asphalt', 'sidewalk', 'pavers', 'slabs', 'gravel', 'wood']);
   await grid.build(tick);
   const pf = paintField(hf, grid, OFF + 6 * LV + PAINT_UP);
+  const glyphOk = maskGlyphs(mask, markings);
   for (let i = 0; i < paintJobs.length; i++) {
     paintJobs[i](pf);
     if ((i & 63) === 63) await tick();
   }
-  const ms = await buildMarkings(geos.markings, pf, markings, inside, tick);
+  const ms = await buildMarkings(geos.markings, pf, markings, inside, tick, mask, glyphOk);
+  stats.markMasked = ms.masked;
   stats.markLines = ms.lines; stats.markGlyphs = ms.glyphs;
   await tick();
   // bridges

@@ -1,0 +1,14 @@
+[
+ {"name":"grotte-chase","teleport":[9.0,-523.2,1.634],"wait":3000},
+ {"name":"grotte-wide","cam":[-12,482,-523,20,480,-523],"wait":1500},
+ {"name":"chateau-x28","cam":[-330,515,-870,-220,512,-640],"wait":1500},
+ {"name":"chateau-close","cam":[-245,532,-690,-215,522,-632],"wait":1500},
+ {"name":"chateau-street","teleport":[-215,-660,0.3],"wait":3000},
+ {"name":"cathedral-west","teleport":[25,-905,1.37],"wait":3000},
+ {"name":"cathedral-wide","cam":[-30,540,-860,60,520,-925],"wait":1500},
+ {"name":"rumine-portico","teleport":[-42,-1058,1.15],"wait":3000},
+ {"name":"rumine-wide","cam":[-110,500,-1020,-10,505,-1075],"wait":1500},
+ {"name":"fountain","teleport":[-48.8,-843.3,-1.8],"wait":3000},
+ {"name":"olympic","teleport":[-6.6,635.1,0.389],"wait":3000},
+ {"name":"stfrancois","teleport":[-52,-622,0.85],"wait":3000}
+]

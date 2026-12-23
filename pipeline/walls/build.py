@@ -204,22 +204,27 @@ def _facades():
         print('walls: no building façades from the mesh:', e)
         return []
     seen, out = set(), []
-    for x0, z0, x1, z1, _, _ in json.loads(r.stdout):
+    for x0, z0, x1, z1, _, yhi in json.loads(r.stdout):
         k = (x0, z0, x1, z1)
         if k not in seen and (x0, z0) != (x1, z1):
             seen.add(k)
-            out.append(LineString([(x0, z0), (x1, z1)]))
+            out.append((LineString([(x0, z0), (x1, z1)]), yhi))
     return out
-_fac = _facades()
+_fac_top = [t for _, t in _facades_] if (_facades_ := _facades()) else []
+_fac = [g for g, _ in _facades_]
 _fac_tree = STRtree(_fac) if _fac else None
 FACADE_CLEAR = 3.0  # (radius of the façade test; drop walls test 2 m out on their low side: 0..5 m)
 
 
-def near_facade(x, z, r=FACADE_CLEAR):
+def near_facade(x, z, r=FACADE_CLEAR, lvl=None):
+    """A façade within r. With lvl (the way's level): only façades whose top is flush with it
+    (lvl - 2.5 .. lvl + 1.0), i.e. a lid or esplanade edge that closes the rim (w13, flon-w12-09: a building
+    wall rising above the path, or one below the cliff, leaves an open slot that needs the parapet)."""
     if _fac_tree is None:
         return False
     p = Point(x, z)
-    return any(_fac[i].distance(p) < r for i in _fac_tree.query(p.buffer(r)))
+    return any(_fac[i].distance(p) < r and (lvl is None or lvl - 2.5 <= _fac_top[i] <= lvl + 1.0)
+               for i in _fac_tree.query(p.buffer(r)))
 _rail_tree = STRtree(_rails) if _rails else None
 decks += _parked
 deck_tree = STRtree(decks) if decks else None
@@ -348,11 +353,70 @@ def way_walls():
                     # (the façade on the low side, 0..5 m in front of the face)
                     ok = [a and not near_facade(x + n[0] * side * 2.0, z + n[1] * side * 2.0, 3.0)
                           for a, x, z, n in zip(ok, wx, wz, N)]
+                    # w13 (gare-w12-15, flon-w12-05): where the verge line falls on a lower way beside this
+                    # one (Derrière-Bourg terrace, the Grand-Pont sidewalk over Route Hélène-Monastier), the
+                    # parapet stands at the edge instead, midway between the two ways' edges
+                    if not all(ok):
+                        walls += edge_walls(w, P, N, y0, side, e, test, ok)
                 # bank: the low side is the way, i.e. opposite to `side`; drop: the low side is `side`.
                 # s is relative to the point order of the wall line (= the way's direction)
                 s = side if kind == 'drop' else -side
                 walls += runs_from(zip(wx, wz, ok), kind, s, w=w['kind'])
     return walls
+
+
+EDGE_GAP = 0.0   # edge walls: least room between the two ways' edges (m); 0: the bands touch (Grand-Pont sidewalk)
+# no edge walls here: the robot rides into them (w13 robot-2: footways at Sévelin / Malley, where the lower way
+# turns across the edge line)
+EDGE_SKIP = [(-935.0, -1080.0, -850.0, -1060.0), (-918.0, -1216.0, -898.0, -1198.0)]
+
+
+def edge_walls(w, P, N, y0, side, e, test, ok):
+    """Drop walls at the edge between this way and a lower way closer than the verge (w13). Per sample
+    whose drop test holds but whose verge point is blocked: scan out from the edge to the first other way's
+    surface; when that way runs >= DROP_MIN lower and leaves EDGE_GAP of room, the wall goes midway."""
+    hw, n_ = w['hw'], len(P)
+    off = np.full(n_, np.nan)
+    low = [None] * n_
+    for k in range(n_):
+        if ok[k] or not test[k]:
+            continue
+        x, z = P[k]
+        nx, nz = N[k][0] * side, N[k][1] * side
+        for o in np.arange(hw + 0.2, e + 0.01, 0.2):
+            q = Point(x + nx * o, z + nz * o)
+            hit = [i for i in _edge_tree.query(q) if surf_ids[i] != w['id'] and _way_edge[i].contains(q)]
+            if not hit:
+                continue
+            if o - hw >= EDGE_GAP and float(hgt(x + nx * (o + 0.6), z + nz * (o + 0.6))) <= y0[k] - DROP_MIN:
+                off[k] = (hw + o - 0.2) / 2
+                low[k] = set(surf_ids[i] for i in hit)
+            break
+    if np.isnan(off).all():
+        return []
+    # smooth the offset along runs (5-sample median), then the usual exclusions at the wall point
+    sm = off.copy()
+    for k in range(n_):
+        if not np.isnan(off[k]):
+            win = off[max(0, k - 2):k + 3]
+            sm[k] = float(np.nanmedian(win))
+    samples = []
+    for k in range(n_):
+        x, z = P[k]
+        if np.isnan(sm[k]):
+            samples.append((x, z, False))
+            continue
+        wx, wz = x + N[k][0] * side * sm[k], z + N[k][1] * side * sm[k]
+        p = Point(wx, wz)
+        skip = {w['id']} | (low[k] or set())  # the two ways it parts: it stands on their shared edge
+        bad = (any(_way_edge[i].buffer(0.2).contains(p) if surf_ids[i] not in skip else
+                   surf_lines[i].distance(p) < surf_hw[i] for i in _edge_tree.query(p)) or
+               any(junctions[i].contains(p) for i in junc_tree.query(p)) or
+               any(fps[i].contains(p) for i in fp_tree.query(p)) or
+               (deck_tree is not None and any(decks[i].contains(p) for i in deck_tree.query(p))) or
+               any(x0 <= wx <= x1 and z0 <= wz <= z1 for x0, z0, x1, z1 in EDGE_SKIP))
+        samples.append((wx, wz, not bad))
+    return runs_from(samples, 'drop', side, w=w['kind'], e=1)
 
 
 TR = Transformer.from_crs(4326, 2056, always_xy=True)
@@ -375,6 +439,19 @@ SPOT_RINGS = [('chariot-stairwell', (-389.0, -771.0), 7.0),
 # w12: underpass mouths at the foot of a stair with no tunnel way in the data: (name, a, b, y0, top). The
 # opening faces the a->b normal (s = 1); depth 0 (a dark opening, no box, no dig: the ground is below
 # lake + 0.5 m here, which stage 12 never moves)
+# Road level at the mouths of the rideable through-tunnels: way id -> (first node, last node). Frozen: the
+# terrain bake, the roads tunnel grade and this y0 feed each other, and the height drifted 0.02 m per bake.
+THRU_ROAD_Y = {23405137: (516.93, 516.97), 24976122: (436.20, 442.49), 274137051: (442.73, 441.17)}
+
+
+def thru_road_y(way_id, end, y):
+    want = THRU_ROAD_Y.get(way_id)
+    if want is None:
+        return y
+    v = want[0 if end == 0 else 1]
+    return v if abs(v - y) < 1.0 else y  # the ground really moved: keep the measured level and let the test say so
+
+
 SPOT_PORTALS = [('bellerive-underpass', (-809.5, 668.0), (-811.1, 670.8), 371.2, 375.2)]
 
 
@@ -499,6 +576,7 @@ def portals():
             L = math.hypot(bx - ax, bz - az) or 1
             dx, dz = (bx - ax) / L, (bz - az) / L          # into the tunnel
             y = float(hgt(ax - dx * 2.5, az - dz * 2.5))  # the road before the mouth (stage 12 digs behind it)
+            y = thru_road_y(w['id'], end, y)
             top = float(max(hgt_orig(ax + dx * k, az + dz * k) for k in (3, 5, 8)))
             top = min(top, y + 10.0)  # a headwall, not a cliff (the ground above stands behind the lid)
             if top - y < 2.5 or top - y - 0.8 < 2.5 or y < LAKE + 2.0:  # no ~2 m garage mouths, none at the shore
@@ -552,6 +630,7 @@ def portals():
 
 WING_LEN = 10.0
 BARREL_MAX = 75.0  # m: tunnels up to this long (mouth to mouth) get a through-barrel
+BARREL_COVER, BARREL_MIN_CLEAR, BARREL_END_KEEP = 1.0, 3.6, 3.0  # m: ceiling under thin cover (w13)
 
 
 def barrels(out):
@@ -611,9 +690,20 @@ def heights(wall):
     N = normals(wall['pts']) * wall['s']  # towards the low side
     if wall['k'] == 'barrel':  # floor and ceiling from the pairing (or the file, with --heights)
         if '_yb' in wall:
-            return np.asarray(wall['_yb'], float), np.asarray(wall['_yt'], float)
-        p = wall['p']
-        return np.asarray(p[2::4], float), np.asarray(p[3::4], float)
+            yb, yt = np.array(wall['_yb'], float), np.array(wall['_yt'], float)
+        else:
+            p = wall['p']
+            yb, yt = np.array(p[2::4], float), np.array(p[3::4], float)
+        # w13 (Avenue d'Ouchy): where the hill barely covers the barrel, what is draped on it (railway fence,
+        # ballast, copings) hangs through the ceiling. Away from the mouths (> BARREL_END_KEEP, so the
+        # headwall openings still match) the ceiling stays BARREL_COVER under the ground, never lower than
+        # BARREL_MIN_CLEAR above the floor
+        s_ = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+        inner = (s_ > BARREL_END_KEEP) & (s_ < s_[-1] - BARREL_END_KEEP)
+        if inner.any():
+            cap = np.maximum(hgt(P[:, 0], P[:, 1]) - BARREL_COVER, yb + BARREL_MIN_CLEAR)
+            yt = np.where(inner, np.minimum(yt, cap), yt)
+        return yb, yt
     if wall['k'] == 'portal':
         yb = np.full(len(P), wall['y0'] - 0.6)
         yt = np.full(len(P), wall['top'])
@@ -626,6 +716,9 @@ def heights(wall):
         bk = max(0.6, (max(wall['b']) if isinstance(wall.get('b'), list) else wall.get('b', 0)) + 0.3)
         top = np.maximum(hgt(P[:, 0] - N[:, 0] * 0.6, P[:, 1] - N[:, 1] * 0.6),
                          hgt(P[:, 0] - N[:, 0] * bk, P[:, 1] - N[:, 1] * bk)) + PARAPET
+        if wall.get('e'):  # edge walls stand on the slope itself: the parapet is over the upper way's level
+            top = np.max(np.stack([top] + [hgt(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) + PARAPET
+                                           for o in (1.0, 1.5, 2.0, 2.5, 3.0)], 1), 1)
     else:
         top = hi + COPING
     # smooth along the wall (3-sample running max for the top, min for the foot) and cap the height

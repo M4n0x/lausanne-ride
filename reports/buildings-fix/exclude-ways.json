@@ -321,6 +321,16 @@
    "id": 362585308,
    "building": 936,
    "why": "footway stub ending on building 936's façade (door) [w12 robot]"
+  },
+  {
+   "id": 46895346,
+   "building": 686,
+   "why": "door stub: the last 2.6 m of the footway run into the facade and end at a door (round-6 buildings fixer)"
+  },
+  {
+   "id": 1554168053,
+   "building": 2753,
+   "why": "footway (bicycle=dismount) runs 18.7 m through the Le Lacustre restaurant from its door (round-6 buildings fixer)"
   }
  ]
 }

@@ -174,7 +174,7 @@ export function neutral(rgb, exposure = 1) {
  * highlight shoulder — but WITHOUT Neutral's toe offset, which crushes the smallest channel of dark colours and
  * turned shade navy blue.
  */
-export const CAMERA_CURVE = { contrast: 1.05, saturation: 1.08, shoulderStart: 0.5, desaturation: 0.12 };
+export const CAMERA_CURVE = { contrast: 1.05, saturation: 1.08, shoulderStart: 0.5, desaturation: 0.12, shoulderPower: 1 };
 export function cameraCurve(rgb, exposure = 1, P = CAMERA_CURVE) {
   let c = rgb.map((v) => Math.max(0, v * exposure));
   const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -183,8 +183,11 @@ export function cameraCurve(rgb, exposure = 1, P = CAMERA_CURVE) {
   c = c.map((v) => Math.max(0, Lc + (v * k - Lc) * P.saturation));
   const peak = Math.max(...c);
   if (peak < P.shoulderStart) return c;
-  const d = 1 - P.shoulderStart;
-  const newPeak = 1 - (d * d) / (peak + d - P.shoulderStart);
+  // shoulder: s + d·t / (1 + t^p)^(1/p), t = (peak − s) / d. p = 1 is PBR Neutral's hyperbola (1 − d² / (peak + d − s));
+  // p < 1 rolls the highlights off more slowly (sunlit white plaster lands lower, the slope at s stays 1)
+  const d = 1 - P.shoulderStart, p = P.shoulderPower ?? 1;
+  const t = (peak - P.shoulderStart) / d;
+  const newPeak = P.shoulderStart + (d * t) / Math.pow(1 + Math.pow(t, p), 1 / p);
   c = c.map((v) => (v * newPeak) / peak);
   const g = 1 - 1 / (P.desaturation * (peak - newPeak) + 1);
   return c.map((v) => Math.min(1, v + (newPeak - v) * g));

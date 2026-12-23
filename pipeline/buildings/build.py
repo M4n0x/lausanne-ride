@@ -2555,9 +2555,25 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 wing = poly2d(Ra_[out_])
                 if wing is not None and not wing.is_empty:
                     wing = wing.difference(fp.buffer(1.0))
+                    wv_ = b['walls'].reshape(-1, 3, 3) if b['walls'] is not None else np.zeros((0, 3, 3))
+                    wv_ = wv_[np.ptp(wv_[:, :, 1], axis=1) > 1.0] if len(wv_) else wv_
+                    wc_ = wv_.mean(axis=1) if len(wv_) else np.zeros((0, 3))
                     for wp in polys_of(wing):
-                        if wp.area < 12 or wp.area > 200 or wp.buffer(-1.0).is_empty:   # (bigger: footprint mismatch, not a porch)
+                        if wp.area < 12 or wp.buffer(-1.0).is_empty:
                             continue
+                        if wp.area > 200:
+                            # bigger wings are usually footprint mismatches (walls under them), not porches ...
+                            # ... unless no wall stands under the wing: a roof-only canopy slab of the building
+                            # (QA gare-w12-02: 216 m2 canopy of 1380 over the east end of Place de la Gare)
+                            # and low (a canopy is one or two storeys up; 653's 14 m high "wings" are a mismatch)
+                            inner_ = wp.buffer(-0.5)
+                            if wp.area > 600 or inner_.is_empty or (len(wc_) and
+                                    shapely.contains_xy(inner_, wc_[:, 0], wc_[:, 2]).any()):
+                                continue
+                            cw_ = cr_[out_]
+                            if float(np.median(cw_[:, 1] - terrain.height(cw_[:, 0], cw_[:, 2]))) > 8.0:
+                                continue
+                            stats_fac['wing_posts_big'] += 1
                         Pw = canopy_posts(wp, Ra_, terrain)
                         if len(Pw):
                             tri_list.append(Pw)

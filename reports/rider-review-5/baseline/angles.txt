@@ -1,0 +1,50 @@
+reverse L fore in hand frame [ -0.445, 0.858, -0.258 ] shoulder in hand frame [ -0.209, 0.422, -0.32 ]
+reverse L elb [ '-0.16', '1.17', '0.10' ] target [ '-0.03', '1.14', '0.06' ] rotate 35.7 floor 24.7
+reverse R fore in hand frame [ -0.406, 0.879, -0.249 ] shoulder in hand frame [ -0.222, 0.531, -0.198 ]
+reverse R elb [ '0.19', '1.23', '-0.17' ] target [ '0.31', '1.21', '-0.15' ] rotate 43.0 floor 26.8
+reverse [
+  { side: 'L', bend: 30.9, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 28.4, forearm: 255, shoulderOffset: 24 }
+]
+stop L fore in hand frame [ 0.01, 0.957, 0.289 ] shoulder in hand frame [ -0.019, 0.433, -0.205 ]
+stop L elb [ '-0.20', '1.09', '0.02' ] target [ '-0.20', '1.16', '-0.00' ] rotate 1.6 floor 16.8
+stop R fore in hand frame [ 0.022, 0.988, 0.155 ] shoulder in hand frame [ -0.043, 0.459, -0.226 ]
+stop R elb [ '0.21', '1.12', '0.01' ] target [ '0.20', '1.16', '-0.00' ] rotate 0.9 floor 9.0
+stop [
+  { side: 'L', bend: 16.8, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 9, forearm: 255, shoulderOffset: 0 }
+]
+ride L fore in hand frame [ -0.035, 0.967, 0.251 ] shoulder in hand frame [ 0, 0.462, -0.202 ]
+ride L elb [ '-0.21', '1.10', '0.02' ] target [ '-0.20', '1.16', '-0.00' ] rotate 3.1 floor 14.6
+ride R fore in hand frame [ 0.038, 0.975, 0.221 ] shoulder in hand frame [ -0.012, 0.467, -0.207 ]
+ride R elb [ '0.21', '1.11', '0.02' ] target [ '0.20', '1.16', '-0.00' ] rotate 2.2 floor 12.9
+ride [
+  { side: 'L', bend: 14.7, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 12.9, forearm: 255, shoulderOffset: 0 }
+]
+turn L fore in hand frame [ -0.066, 0.988, 0.141 ] shoulder in hand frame [ 0.086, 0.491, -0.191 ]
+turn L elb [ '-0.27', '1.14', '-0.04' ] target [ '-0.25', '1.18', '-0.05' ] rotate 0.3 floor 9.0
+turn R fore in hand frame [ -0.012, 0.994, 0.112 ] shoulder in hand frame [ 0.072, 0.446, -0.238 ]
+turn R elb [ '0.13', '1.12', '0.04' ] target [ '0.14', '1.15', '0.03' ] rotate 2.1 floor 6.3
+turn [
+  { side: 'L', bend: 9, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 6.4, forearm: 255, shoulderOffset: 0 }
+]
+push L fore in hand frame [ -0.495, 0.848, -0.191 ] shoulder in hand frame [ -0.307, 0.14, -0.226 ]
+push L elb [ '-0.34', '1.19', '-0.03' ] target [ '-0.20', '1.16', '-0.00' ] rotate 9.1 floor 31.0
+push R fore in hand frame [ -0.348, 0.809, -0.474 ] shoulder in hand frame [ -0.328, 0.294, -0.293 ]
+push R elb [ '-0.24', '1.18', '0.16' ] target [ '-0.32', '1.07', '0.25' ] rotate 16.9 floor 34.1
+push [
+  { side: 'L', bend: 32, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 36, forearm: 255, shoulderOffset: 0 }
+]
+brake L fore in hand frame [ 0.406, 0.879, -0.249 ] shoulder in hand frame [ 0.222, 0.531, -0.198 ]
+brake L elb [ '-0.19', '1.23', '-0.17' ] target [ '-0.31', '1.21', '-0.15' ] rotate 43.0 floor 26.8
+brake R fore in hand frame [ 0.481, 0.839, -0.254 ] shoulder in hand frame [ 0.209, 0.422, -0.32 ]
+brake R elb [ '0.17', '1.16', '0.10' ] target [ '0.03', '1.14', '0.06' ] rotate 42.0 floor 24.7
+brake [
+  { side: 'L', bend: 28.4, forearm: 255, shoulderOffset: 24 },
+  { side: 'R', bend: 33, forearm: 255, shoulderOffset: 0 }
+]
+L 2438 0
+R 2438 0

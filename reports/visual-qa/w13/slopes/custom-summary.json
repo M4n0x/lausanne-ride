@@ -1,0 +1,171 @@
+{
+ "ready": true,
+ "loadMs": 4299,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 56,
+  "layers": {
+   "rail": 55,
+   "metro": 56,
+   "people": 56,
+   "grass": 56,
+   "boats": 61,
+   "traffic": 63,
+   "signs": 63,
+   "docks": 312,
+   "landmarks": 316,
+   "props": 516,
+   "heroes": 710,
+   "audio": 712,
+   "hero-gare": 770,
+   "hero-ouchy": 1064,
+   "trees": 1209,
+   "walls": 1276,
+   "hero-palud": 1533,
+   "hero-flon": 1609,
+   "horizon": 1698,
+   "sky": 1986,
+   "buildings": 2052,
+   "terrain": 2130,
+   "hero-stfrancois": 2208,
+   "hero-lakeside": 2231,
+   "water": 2780,
+   "clouds": 2957,
+   "roads": 3660
+  },
+  "colliders": {
+   "traffic": 104,
+   "metro": 104,
+   "roads": 289,
+   "docks": 312,
+   "heroes": 623,
+   "rail": 710,
+   "hero-ouchy": 752,
+   "hero-gare": 770,
+   "hero-stfrancois": 781,
+   "hero-palud": 790,
+   "hero-flon": 830,
+   "hero-lakeside": 834,
+   "props": 915,
+   "trees": 1209,
+   "walls": 1275,
+   "buildings": 1430
+  },
+  "ready": 3911,
+  "warmup": 64
+ },
+ "errors": [],
+ "frames": 1014,
+ "loaded": {
+  "requests": 191,
+  "bytes": 28777702,
+  "failed": 0
+ },
+ "render": {
+  "calls": 175,
+  "triangles": 4874757,
+  "geometries": 448,
+  "textures": 330
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/slopes/custom/c01-p134-suv-in-garage.png",
+   "calls": 200,
+   "triangles": 5492549,
+   "state": "debug",
+   "player": {
+    "x": -819.6,
+    "y": 392.3,
+    "z": 424.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/custom/c02-p164-car-off-road.png",
+   "calls": 126,
+   "triangles": 4630015,
+   "state": "debug",
+   "player": {
+    "x": 200.2,
+    "y": 421.3,
+    "z": 478.9,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/custom/c03-p170-zebra-car-overlap.png",
+   "calls": 133,
+   "triangles": 4725311,
+   "state": "debug",
+   "player": {
+    "x": -376.7,
+    "y": 399.8,
+    "z": 487,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/custom/c04-p022-ouchy-underpass-close.png",
+   "calls": 154,
+   "triangles": 4971077,
+   "state": "debug",
+   "player": {
+    "x": -96.8,
+    "y": 438.6,
+    "z": -103.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/custom/c05-p067-skinny-tower.png",
+   "calls": 195,
+   "triangles": 5666946,
+   "state": "debug",
+   "player": {
+    "x": -714.5,
+    "y": 433.5,
+    "z": -22,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/custom/c06-p147-terrain-in-passage.png",
+   "calls": 124,
+   "triangles": 4089636,
+   "state": "debug",
+   "player": {
+    "x": -200.2,
+    "y": 421.1,
+    "z": 431.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/custom/c07-p079-ped-signal-side.png",
+   "calls": 131,
+   "triangles": 5086959,
+   "state": "debug",
+   "player": {
+    "x": -636.3,
+    "y": 407.8,
+    "z": 196.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/slopes/custom/c08-montchoisi-ped-signal-side.png",
+   "calls": 175,
+   "triangles": 4874757,
+   "state": "debug",
+   "player": {
+    "x": 124.9,
+    "y": 423,
+    "z": 274.5,
+    "speed": 0
+   }
+  }
+ ]
+}

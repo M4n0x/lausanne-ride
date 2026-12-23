@@ -1,0 +1,15 @@
+bar L index nearest vertex mm 4.22 crossing triangles 0
+bar L middle nearest vertex mm 0.389 crossing triangles 0
+bar L ring nearest vertex mm 0.453 crossing triangles 0
+bar L little nearest vertex mm 0.425 crossing triangles 0
+bar L thumb nearest vertex mm 0.327 crossing triangles 0
+bar R index nearest vertex mm 4.22 crossing triangles 0
+bar R middle nearest vertex mm 4.401 crossing triangles 0
+bar R ring nearest vertex mm 0.453 crossing triangles 0
+bar R little nearest vertex mm 0.425 crossing triangles 0
+bar R thumb nearest vertex mm 0.327 crossing triangles 0
+saddle R index nearest vertex mm 9.283 crossing triangles 0
+saddle R middle nearest vertex mm 6.252 crossing triangles 0
+saddle R ring nearest vertex mm 1.812 crossing triangles 0
+saddle R little nearest vertex mm 0.543 crossing triangles 0
+saddle R thumb nearest vertex mm 0.592 crossing triangles 0

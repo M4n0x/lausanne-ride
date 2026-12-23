@@ -1,0 +1,11 @@
+[
+  { "name": "f01-p010-sky-shard", "cam": [-605, 405, 563, -645, 412, 588], "wait": 1500 },
+  { "name": "f02-p042-metairie-trench", "cam": [633, 421, 579, 637, 415, 558], "wait": 1500 },
+  { "name": "f03-p048-vuachere-step", "cam": [413.5, 395.5, 631, 417, 393, 618], "wait": 1500 },
+  { "name": "f04-p157-setup", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-835.3, 924.4, -1.37], "wait": 2000 },
+  { "name": "f04-p157-nautique-sunk", "cam": [-833, 375.5, 928, -836, 373.5, 924], "wait": 1200 },
+  { "name": "f05-p159-setup", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-576.2, 985.8, -2.88], "wait": 2000 },
+  { "name": "f05-p159-lake-footway", "cam": [-560, 381, 975, -576, 372, 986], "wait": 1200 },
+  { "name": "f06-p003-mouettes-cars", "cam": [-745, 390, 532, -736, 387, 518], "wait": 1500 },
+  { "name": "f07-p164-wall-gap", "cam": [540, 376, 1028, 534, 374.5, 1034], "wait": 1500 }
+]

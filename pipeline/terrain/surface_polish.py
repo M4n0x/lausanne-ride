@@ -336,6 +336,70 @@ def quay_promenade(grid, Hn, quays, sd_water, keep_out, lake, level_to=15.0, ble
     return out, changed | ring
 
 
+def quay_shore(grid, Hn, quays, sd_water, keep_out, lake, reach=2.9, half=3, pct=75, pad=0.5, raise_max=2.0,
+               lower_max=1.0, bed=2.5, protect=None, cross=1.0):
+    """(w13, ouchy-w13-01) The land vertices under a quay's coping slab sit at the promenade level. On
+    narrow jetties (Quai de la Nautique, Jetee d'Osches) quay_promenade finds no reference ground 8-20 m
+    inland (it is the far side's water), so their shore vertices kept the DTM's 0.2-1.2 m slope and the
+    coping had to be raised over it, above the path riders use. Every vertex within `reach` of a quay
+    line on the land side of the water mask (sd <= 0.5) takes the `pct` percentile of the land ground
+    (> lake + pad, outside keep_out) in its (2 half + 1)^2 window; raised by at most raise_max, lowered by
+    at most lower_max and never to the shoreline pad. The first lake vertices in front of a raised one go
+    down so the shore edge crosses the lake level at sd = cross.
+    Returns (new H, mask of changed land vertices)."""
+    from scipy.spatial import cKDTree
+    rows, cols = Hn.shape
+    P = []
+    for x0, z0, x1, z1 in quays:
+        L = float(np.hypot(x1 - x0, z1 - z0))
+        if L < 1e-6:
+            continue
+        n = max(2, int(np.ceil(L / 0.5)) + 1)
+        t = np.linspace(0, 1, n)
+        P.append(np.stack([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t], 1))
+    if not P:
+        return Hn, np.zeros_like(Hn, bool)
+    tree = cKDTree(np.concatenate(P))
+    xs = grid.x0 + grid.res * np.arange(cols); zs = grid.z0 + grid.res * np.arange(rows)
+    X, Z = np.meshgrid(xs, zs)
+    d, _ = tree.query(np.stack([X.ravel(), Z.ravel()], 1), distance_upper_bound=reach + 0.01)
+    d = d.reshape(rows, cols)
+    shore = np.isfinite(d) & (sd_water <= 0.5) & ~keep_out
+    top = (sd_water <= 0.5) & ~keep_out & (Hn > lake + pad)
+    jj, ii = np.nonzero(shore)
+    vals = np.full((len(jj), (2 * half + 1) ** 2), np.nan)
+    c = 0
+    for dj in range(-half, half + 1):
+        for di in range(-half, half + 1):
+            j2 = np.clip(jj + dj, 0, rows - 1); i2 = np.clip(ii + di, 0, cols - 1)
+            vals[:, c] = np.where(top[j2, i2], Hn[j2, i2], np.nan); c += 1
+    with np.errstate(all='ignore'):
+        ok = np.isfinite(vals).sum(1) >= 4
+        lvl = np.nanpercentile(np.where(ok[:, None], vals, 0.0), pct, axis=1)
+    h = Hn[jj, ii]
+    tgt = np.clip(lvl, h - lower_max, h + raise_max)
+    tgt = np.where(tgt < h, np.maximum(tgt, np.maximum(lake + pad + 0.03, h - lower_max)), tgt)
+    if protect is not None:   # trees at the water's edge: their ground is never lowered
+        tgt = np.where(protect[jj, ii], np.maximum(tgt, h), tgt)
+    mv = ok & (np.abs(tgt - h) > 0.05)
+    out = Hn.copy()
+    out[jj[mv], ii[mv]] = tgt[mv]
+    changed = np.zeros_like(Hn, bool); changed[jj[mv], ii[mv]] = True
+    raised = changed & (out > lake + 0.5) & (sd_water < 0)
+    cand = ndimage.binary_dilation(raised, structure=np.ones((3, 3), bool)) & (sd_water > 0) & ~keep_out
+    D = np.zeros_like(out)
+    for dj, di, _ in N8:
+        Hu = shift(out, dj, di, np.nan); su = shift(sd_water, dj, di, np.nan); ru = shift(raised, dj, di, False)
+        # the edge crosses the lake level at sd = cross (seaward of the line: quays.js moves the face out
+        # up to 1.2 m to cover terrain above the lake), so less of the slope is left under the slab
+        req = np.where(ru & (su < -0.05), (Hu - lake) * (sd_water - cross) / np.maximum(cross - su, 0.05), 0.0)
+        D = np.maximum(D, np.nan_to_num(req))
+    D = np.minimum(D, bed)
+    ring = cand & (D > 0.02) & (out <= lake + 0.01)   # only real lake vertices go down
+    out = np.where(ring, np.minimum(out, lake - D), out)
+    return out, changed
+
+
 def carve_under_decks(Hn, deck_m, deck_y, keep, hard, anchor_m, lake_floor, clear=2.5, slope=1.0, reach=12, tol=0.3, band=3):
     """Wave 8: lower the bare earth swissALTI3D interpolated across bridges (fill stuffed into the arches).
 

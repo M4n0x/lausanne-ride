@@ -70,6 +70,15 @@ export function buildStFrancois(data, { lod = 'near', only = null } = {}) {
     }
     stats[bd.key] = B.triangles - t0;
   }
+  // roof skirts that close open LOD2 roof edges of generic buildings (pipeline SKIRTS); drawn both ways
+  if (!only || only.includes('skirts')) for (const sk of data.skirts ?? []) {
+    const t0 = B.triangles;
+    B.use('slate');
+    const col = rgb(sk.color ?? '#5a4c46');
+    for (const [a, b, c, d] of sk.quads) { B.uvp = roofUv(a, b, c); B.quad(a, b, c, d, col); B.quad(a, d, c, b, col); }
+    B.uvp = null;
+    stats[`skirt${sk.id}`] = B.triangles - t0;
+  }
   B.use('stone');
   return { builder: B, stats };
 }

@@ -12,6 +12,27 @@
 import { stationChain, abutmentRanges, railRuns, railPoints, inGap } from './build.js';
 import { bridgeLayout } from './bridges.js';
 
+const WAY_DECK_MIN = 3.5;   // m, collider width floor of the railing-less way decks (see registerColliders)
+
+/** Deck pieces are rectangles, so the outer side of every bend in a deck had a wedge-shaped hole (up to
+ *  ~1 m wide on a 13 m deck turning 10°): riders fell through it onto the ground under the bridge and then
+ *  rode into the piers. A zero-length deck piece is a disc (collision.js groundAt: t = 0), so one at each
+ *  interior station with the deck's half width fills the wedge (the round join lies inside the mitred
+ *  outline). Only bends over ~1.5° get one. */
+function addJoints(world, P, id) {
+  let n = 0;
+  for (let i = 1; i < P.length - 1; i++) {
+    const a = P[i - 1], b = P[i], c = P[i + 1];
+    const ux = b.x - a.x, uz = b.z - a.z, vx = c.x - b.x, vz = c.z - b.z;
+    const lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz);
+    if (lu < 1e-3 || lv < 1e-3) continue;
+    if ((ux * vx + uz * vz) / (lu * lv) > 0.9997) continue;
+    world.addDeck([{ x: b.x, z: b.z, y: b.y }, { x: b.x, z: b.z, y: b.y }], b.w, { kind: 'bridge', id });
+    n++;
+  }
+  return n;
+}
+
 export async function registerColliders(world, { assets, heightfield }) {
   let data;
   try {
@@ -63,15 +84,26 @@ export async function registerColliders(world, { assets, heightfield }) {
           { kind: 'bridge', id: d.id, railings });
         decks++;
       }
+      decks += addJoints(world, pts.map((p) => ({ x: p[0], z: p[1], y: p[2], w: p[3] })), d.id);
     } else {
-      world.addDeck(pts.map((p) => ({ x: p[0], z: p[1], y: p[2] })), d.width,
+      // way decks (no railings): at least WAY_DECK_MIN wide. The 2 m footbridge decks let a rider 1-2 m off the
+      // line drop onto the slope under the bridge and then into its piers (robot w12/w13: Sévelin, Grand-Pont,
+      // Chauderon, Vuachère, the footbridge at (21, -1015)); where a structure railing runs alongside it still
+      // stops the rider at the drawn edge.
+      const w = Math.max(d.width, WAY_DECK_MIN);
+      world.addDeck(pts.map((p) => ({ x: p[0], z: p[1], y: p[2] })), w,
         { kind: 'bridge', id: d.id, railings });
       decks++;
+      decks += addJoints(world, pts.map((p) => ({ x: p[0], z: p[1], y: p[2], w })), d.id);
     }
   }
   for (const s of data.structures || []) {
     // the big named bridges (Grand-Pont, Chauderon, Bessières) are drawn with their real pier layout
     const lay = heightfield ? bridgeLayout(s, stationChain(s.stations), heightfield) : null;
+    for (const w of lay?.walls || []) {
+      world.addWall(w.a[0], w.a[1], w.b[0], w.b[1], { yMin: w.y0, yMax: w.y1, kind: 'wall', id: `${s.id}/vault` });
+      walls++;
+    }
     for (const o of lay?.posts || []) {
       world.addCircle(o.x, o.z, o.r, { yMin: o.y0, yMax: o.y1, kind: 'wall', id: `${s.id}/obelisk` });
       piers++;

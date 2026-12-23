@@ -236,9 +236,32 @@ function parapet(B, p) {
   }
 }
 
-export function buildCathedral(features, parapets = []) {
+/** Weathered old tiles of the cathedral roofs (Commons photos: dull brown-red, darker on the aisles). sRGB. */
+const CATH_TILE = ['#5c4136', '#65473a', '#513c33'];
+
+/** LOD2 pitched roofs of the cathedral (pipeline: 0.08 m proud of the generic roof), in the 'tiles' material with
+ *  courses running level along the eaves. */
+function cathedralRoofs(B, R) {
+  B.use('tiles');
+  for (let i = 0, k = 0; i + 8 < R.length; i += 9, k++) {
+    const a = [R[i] / 100, R[i + 1] / 100, R[i + 2] / 100], b = [R[i + 3] / 100, R[i + 4] / 100, R[i + 5] / 100], c = [R[i + 6] / 100, R[i + 7] / 100, R[i + 8] / 100];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
+    let hx = -nz, hz = nx; const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl; // along the eaves
+    const sx = ny * hz, sy = nz * hx - nx * hz, sz = -ny * hx; // up the slope
+    B.uvp = (p) => [p[0] * hx + p[2] * hz, p[0] * sx + p[1] * sy + p[2] * sz];
+    const low = Math.min(a[1], b[1], c[1]) < 545; // aisles, chapels, porch roofs: darker, more lichen
+    const col = rgb(CATH_TILE[low ? 2 : hash(k * 3.7) > 0.5 ? 0 : 1], 0.92 + 0.12 * hash(k + 5));
+    B.tri(a, b, c, col);
+  }
+  B.uvp = null;
+}
+
+export function buildCathedral(features, parapets = [], roofs = null) {
   const B = new Builder('molasse');
   const counts = {};
+  if (roofs?.length) { cathedralRoofs(B, roofs); counts.roofTris = roofs.length / 9; }
   for (const f of features) {
     counts[f.t] = (counts[f.t] || 0) + 1;
     B.use('molasse');

@@ -1,0 +1,254 @@
+--- a/src/player/bike-model.js
++++ b/src/player/bike-model.js
+@@ -72,7 +72,7 @@
+   const L1 = 0.44, L2 = 0.445;               // thigh, shin (knee → ankle)
+   const UA = 0.285, FA_LEN = 0.255;          // upper arm, forearm (elbow → wrist)
+   const WRIST = 0.075, WRIST_Z = -0.018;     // grip centre → wrist (hand frame +y; the forearm line passes over the grip)
+-  // brake levers (hydraulic, two-finger blades): pivot beside the clamp, blade in front of the grip, pulled
++  // brake levers (hydraulic, one- and two-finger blades): pivot beside the clamp, blade in front of the grip, pulled
+   // toward it about the pivot axis (n) when braking. lp = clamp on the bar, e = outward along the bar,
+   // f = forward-down, perpendicular to the bar.
+   const LEVER = [0, 1].map((i) => {
+@@ -268,10 +268,16 @@
+     const W = anim.walk, WA = anim.walkAmp;
+     // braking: weight back (hips + more upright torso); less at full lock, where the far arm runs out of reach
+     const lock = clamp(Math.abs(delta) / 0.5, 0, 1), brk = BR * (1 - 0.75 * lock);
+-    const ang = ((58 - 13 * E + BR + 4 * brk + 6 * F) * RI + 78 * PU) * Math.PI / 180;
++    // A small forward reach at lock reduces the far shoulder's reach correction.
++    // Limit chest rotation as the bars turn in, while preserving the head look.
++    const deepTurn = sstep(0.29, 0.58, Math.abs(delta));
++    const chestYaw = (0.65 - 0.4 * deepTurn) * delta;
++    const ang = ((58 - 2 * deepTurn - 13 * E + BR + 4 * brk + 6 * F) * RI + 74 * PU) * Math.PI / 180;
+     const bob = 0.01 * E * Math.abs(Math.sin(ph));
+     hip.set(0, HIP.y - 0.045 * F + bob, HIP.z + 0.012 * BR + 0.028 * brk - 0.1 * F);
+-    pushHip.set(-0.42, 0.93 + 0.018 * WA * Math.abs(Math.cos(W)), 0.13);
++    // Settle closer to the saddle after the feet change sides.
++    const settle = 0.04 * sstep(0.6, 1, PU);
++    pushHip.set(-0.42 + settle, 0.93 + 0.018 * WA * Math.abs(Math.cos(W)), 0.13 + settle);
+     hip.lerp(pushHip, PU);
+     hip.y += 0.1 * Math.sin(Math.PI * PU);
+     const upright = -pitch * PU;
+@@ -280,14 +286,14 @@
+     setBone(B.pelvis, pelvisM);
+     torsoM.makeTranslation(hip.x, hip.y, hip.z)
+       .multiply(mA.makeRotationX(upright))
+-      .multiply(mB.makeRotationY(0.05 * E * Math.sin(ph) - 0.35 * PU - 0.65 * delta * RI))
++      .multiply(mB.makeRotationY(0.05 * E * Math.sin(ph) - 0.5 * PU - chestYaw * RI))
+       .multiply(m4.makeRotationZ(0.04 * E * Math.cos(ph) + 0.08 * F));
+     torsoM.multiply(m4.makeRotationX(-(Math.PI / 2 - ang)));
+     setBone(B.torso, torsoM);
+     invTorso.copy(torsoM).invert();
+     m4.copy(torsoM).multiply(mA.makeTranslation(0, 0.52, 0))
+       .multiply(mB.makeRotationX((Math.PI / 2 - ang) * 0.97 - 0.02));
+-    m4.multiply(mA.makeRotationY((0.65 * delta - anim.look) * RI + 0.3 * PU));
++    m4.multiply(mA.makeRotationY((chestYaw - anim.look) * RI + 0.45 * PU));
+     setBone(B.head, m4);
+ 
+     // legs
+@@ -335,7 +341,7 @@
+       hX.copy(gA); if (i === 0) hX.negate();
+       barY.copy(LEVER[i].f).negate().applyMatrix3(rotOnly)
+         .applyAxisAngle(vX.copy(GRIP_AX[i]).applyMatrix3(rotOnly), -0.31 * s);
+-      if (i === 1) barY.lerp(vX.set(-0.26, 0.08, 0).normalize().applyAxisAngle(SADDLE_AX, 0.066), PU);
++      if (i === 1) barY.lerp(vX.set(-0.26, 0.08, 0).normalize().applyAxisAngle(SADDLE_AX, -0.18), PU);
+       hY.copy(barY).addScaledVector(hX, -barY.dot(hX)).normalize();
+       hZ.crossVectors(hX, hY);
+       handMs[i].makeBasis(hX, hY, hZ).setPosition(gC);
+@@ -395,7 +401,7 @@
+       armQ.q[k].copy(q);
+     }
+     armQ.ok = dt > 0 || armQ.ok;
+-    // Index and middle fingers cover the lever at rest and follow the pull.
++    // Left index and right index / middle cover the levers and follow the pull.
+     const pull = BR * RI;
+     for (let i = 0; i < 2; i++) {
+       const L = LEVER[i];
+@@ -809,16 +815,17 @@
+     }
+     add(RB, new THREE.CylinderGeometry(0.014, 0.0155, 0.002, 24), 'steer', COL.black,
+       between(onBar(i, 0.064), onBar(i, 0.066)), { rough: 1.2 });
+-    // hydraulic brake: clamp + reservoir on the bar, pivot boss, two-finger blade on its own bone
++    // hydraulic brake: clamp + reservoir on the bar, pivot boss, blade on its own bone
+     const { e, f, lp, piv, n } = LEVER[i];
+     const lb = i ? 'leverR' : 'leverL';
+     rbox(MT, 'steer', lp.clone().add(V(0, 0.012, 0)).addScaledVector(e, -0.004), 0.03, 0.032, 0.042, COL.black, null, { rough: 1.6 });
+     add(MT, new THREE.CylinderGeometry(0.0085, 0.0085, 0.017, 14), 'steer', COL.black,
+       new THREE.Matrix4().compose(piv, new THREE.Quaternion().setFromUnitVectors(UP, n), V(1, 1, 1)), { rough: 1.6 });
+     tube(MT, 'steer', lp, piv, 0.007, COL.black, 10, 0.007, { rough: 1.6 });
++    // End the left blade just past the index pad, clear of the curled middle finger at full pull.
+     const bl = LEVER[i].curve = new THREE.CatmullRomCurve3([piv.clone().addScaledVector(e, 0.004), piv.clone().addScaledVector(f, 0.014).addScaledVector(e, 0.016),
+-      lp.clone().addScaledVector(f, 0.05).addScaledVector(e, 0.034), lp.clone().addScaledVector(f, 0.05).addScaledVector(e, 0.068),
+-      lp.clone().addScaledVector(f, 0.046).addScaledVector(e, 0.081)], false, 'centripetal');
++      lp.clone().addScaledVector(f, 0.05).addScaledVector(e, 0.034), lp.clone().addScaledVector(f, 0.05).addScaledVector(e, i ? 0.068 : 0.056),
++      lp.clone().addScaledVector(f, i ? 0.046 : 0.049).addScaledVector(e, i ? 0.081 : 0.061)], false, 'centripetal');
+     const blade = [];
+     for (let k = 0; k <= 22; k++) {
+       const t = k / 22, c = bl.getPointAt(t), tg = bl.getTangentAt(t);
+@@ -1116,7 +1123,15 @@
+     { x: 0.0276, r: 0.0082, L: [0.034, 0.02, 0.018], a: 1.62, R: 0.0298 },     // little
+   ];
+   const KN = MCP(1.69, 0.0312);
+-  const palms = {}, roots = {};
++  const palms = {}, roots = {}, armSides = 52;
++  // Carry two low ridges through the wrist and fan them towards the index and middle knuckles.
++  // x is measured across the right hand, t runs from wrist (0) to knuckles (1).
++  function extensor(x, t) {
++    const fan = clamp(t, 0, 1);
++    const line = (centre) => Math.exp(-(((x - centre) / 0.004) ** 2));
++    return sstep(-1.35, -0.22, t) * (1 - sstep(0.61, 0.9, t)) *
++      (line(lerp(-0.011, -0.0285, fan)) + 0.9 * line(lerp(0.002, -0.0093, fan)));
++  }
+   function palmRings(S, i) {
+     const ha = 'hand' + S, WY = WRIST, WZ = WRIST_Z;
+     // palm: lofted wrist → knuckles, back of the hand arched, thenar / hypothenar pads underneath, knuckle ridge
+@@ -1149,9 +1164,7 @@
+               for (const F of FING) d += 0.0025 * sstep(0.7, 0.88, t) * Math.exp(-(((xc - F.x) / 0.0056) ** 2));
+               for (let k = 0; k < 3; k++) d -= 0.0017 * sstep(0.84, 1, t) * Math.exp(-(((xc - 0.5 * (FING[k].x + FING[k + 1].x)) / 0.0036) ** 2));
+             }
+-            // extensor tendons fanning from the wrist to the knuckles
+-            const tf = sstep(0.05, 0.25, t) * (1 - sstep(0.7, 0.88, t));
+-            if (tf > 0) for (const F of FING) d += 0.00175 * tf * Math.exp(-(((xc - F.x * (0.5 + 0.5 * t)) / 0.005) ** 2));
++            d += 0.0015 * extensor(xc, t);
+             // wrist bones: ulnar head (little-finger side) and the smaller radial styloid
+             d += Math.exp(-(((t + 0.02) / 0.07) ** 2)) * (0.0034 * Math.exp(-(((xc - 0.02) / 0.006) ** 2)) + 0.0018 * Math.exp(-(((xc + 0.021) / 0.006) ** 2)));
+           } else {        // palm: thenar pad on the index side, hypothenar on the little-finger side
+@@ -1162,12 +1175,12 @@
+           return [-x, -Math.sign(sa) * d * Math.abs(sa) ** (2 / 2.4)]; // frame turned π about Y (matches the forearm rings)
+         },
+         c: (a) => {
+-          if (t <= 0) return COL.skin;
++          if (t <= 0 && Math.sin(a) > 0) return COL.skin;
+           if (Math.sin(a) > 0) return 0xcc9b83;
+           const x = -hw * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** (2 / 2.7) * mirror;
+           if (t > 0.7) return FING.some(F => Math.abs(F.x - x) < 0.0045) ? 0xc79079 : FING.some(F => Math.abs(F.x - x) < 0.0075) ? 0xbd8670 : 0xae7864;
+-          const tendon = FING.some(F => Math.abs(F.x * (0.5 + 0.5 * t) - x) < 0.0048);
+-          return t > 0.15 && tendon ? 0xc9957c : 0xb98670;
++          const tendon = extensor(x, t);
++          return tendon > 0.55 ? 0xca977f : tendon > 0.18 ? 0xc39077 : 0xbc8872;
+         },
+       });
+     }
+@@ -1196,12 +1209,17 @@
+         shape: a => {
+           const x = Math.cos(a), z = Math.sin(a);
+           const ridge = Math.max(0, side * x * 0.8 - z * 0.6) ** 6;
+-          return [x * (r + 0.003 * belly * ridge), z * (rz + 0.002 * belly * ridge)];
++          const tendon = z < 0 ? extensor(-side * x * r, (y - FA_LEN) / 0.08) : 0;
++          return [x * (r + 0.003 * belly * ridge), z * (rz + 0.002 * belly * ridge + 0.0011 * tendon)];
+         },
+-        c: a => Math.sin(a) > 0.35 ? 0xce9e86 : (side * Math.cos(a) > 0.5 ? COL.skin : 0xbf8d76), r: 1.06 });
++        c: a => {
++          if (Math.sin(a) > 0.35) return 0xce9e86;
++          if (Math.sin(a) < 0 && extensor(-side * Math.cos(a) * r, (y - FA_LEN) / 0.08) > 0.45) return 0xc8967e;
++          return side * Math.cos(a) > 0.5 ? COL.skin : 0xbf8d76;
++        }, r: 1.06 });
+     }
+     for (const R of palmRings(S, S === 'L' ? 0 : 1)) rings.push({ ...R, v: UA + FA_LEN + R.v });
+-    palms[S] = ringMesh('skin', rings, 26, { uvScale: 0.05 });
++    palms[S] = ringMesh('skin', rings, armSides, { uvScale: 0.05 });
+     // sleeve: loose, set into the shirt (top rings follow the torso), seam over the shoulder, folded hem
+     // with a turned-in lip so the inside never shows
+     const sl = [];
+@@ -1223,7 +1241,7 @@
+   // Fingers are 3-phalanx chains (anatomical lengths) whose joints flex just enough to wrap the grip with a
+   // nominal 0.2 mm gap: knuckles stand proud, the PIP joints make the corner in front of the grip, the tips tuck
+   // under it, the thumb comes round underneath. Morph 0 (right hand): open hand on the saddle nose (pushing).
+-  // Morph 1 (both): index + middle fingers on the pulled brake blade.
++  // Morph 1: one-finger braking on the left, two on the right.
+   const morphParts = [new Map(), new Map()];
+   {
+     const GR = 0.0165, WY = WRIST, WZ = WRIST_Z;
+@@ -1257,7 +1275,7 @@
+     const NAIL = new THREE.Color(0xd7a593), NAILTIP = new THREE.Color(0xdfbcac), KNUC = new THREE.Color(0xb98270),
+       CREASE = new THREE.Color(0x9a6a58), PALMC = new THREE.Color(0xd6a48d), SKIN = new THREE.Color(COL.skin);
+     const SIDES = 12;
+-    function digit(joints, r, L, side, { thumb = false, finger } = {}) {
++    function digit(joints, r, L, side, { thumb = false, finger } = {}, saddle = false) {
+       const pts = [], segLen = [];
+       const dirs = [];
+       for (let k = 0; k < joints.length - 1; k++) { const d = joints[k + 1].clone().sub(joints[k]); segLen.push(d.length()); dirs.push(d.normalize()); }
+@@ -1312,6 +1330,16 @@
+               }
+             }
+           }
++          // Conform the loaded pads to the sleeve, easing back to the free surface
++          // over a few millimetres. The open saddle pose has its own profile.
++          const gap = Math.hypot(v.y, v.z) - GR;
++          const pressure = !saddle && (thumb || finger >= 2 || (!side && finger === 1))
++            ? (1 - sstep(0.0015, 0.0055, gap)) * sstep(0.2, 0.65, -back) : 0;
++          if (pressure > 0) {
++            const scale = 1 - pressure * (gap - 0.00032) / (GR + gap);
++            v.y *= scale;
++            v.z *= scale;
++          }
+           xyz.push(v.x, v.y, v.z);
+           uvs.push(j / SIDES * 2 * Math.PI * r / 0.05, (isCap ? se + (1 - capK) * rEnd : s) / 0.05);
+           cc.copy(SKIN);
+@@ -1327,6 +1355,7 @@
+             cc.lerp(KNUC, 0.34 * Math.exp(-((se / 0.009) ** 2)));
+           }
+           if (nail) cc.copy(se > jointS.at(-1) - 0.0018 ? NAILTIP : NAIL);
++          cc.multiplyScalar(1 - 0.57 * pressure);
+           cols.push(cc.r, cc.g, cc.b); rough.push(nail ? 0.75 : 1.12);
+           const u = k * SIDES + j, nx = k * SIDES + (j + 1) % SIDES;
+           if (k) idx.push(u - SIDES, u, nx - SIDES, nx - SIDES, u, nx);
+@@ -1373,7 +1402,7 @@
+         const part = add('skin', g, ha, COL.skin, null, { colors: cols, roughArr: rough });
+         for (let m = 0; m < 2; m++) {
+           const aj = alt[m];
+-          if (aj) morphParts[m].set(part, digit(aj, r, L, i, opts).g.applyMatrix4(restM[B[ha]]));
++          if (aj) morphParts[m].set(part, digit(aj, r, L, i, opts, m === 0).g.applyMatrix4(restM[B[ha]]));
+         }
+         return part;
+       };
+@@ -1403,11 +1432,20 @@
+         const drift = (k) => F.x * (1 - 0.012 * k);
+         const toJ = (pts) => pts.map((p, k) => at3(drift(k), p));
+         const base = wrap(start, F.L, [grip], [0.32, 0.55, 0.3], [1.6, 1.95, 1.35]);
+-        // open (saddle): flatter wrap round a wider, lower shape
+-        const open = i ? wrap(start, F.L, [[[0.004, 0.012], 0.043 + F.r]], [0.12, 0.25, 0.15], [1.2, 1.3, 1.0]) : null;
++        // The saddle flares from the index towards the little finger. Fit
++        // each joint chain around the nose and the rail beneath it.
++        const open = i ? [start] : null;
++        if (open) {
++          const flex = [[0.73, 0.48, 0.3], [0.74, 0.48, 0.3], [0.77, 0.2, 0.15], [0.57, 0.32, 0.25]][f];
++          let d = palmDir;
++          for (let j = 0; j < 3; j++) {
++            d = rot(d, flex[j]);
++            open.push([open[j][0] + d[0] * F.L[j], open[j][1] + d[1] * F.L[j]]);
++          }
++        }
+         // Cover the lever at rest and curl around the pulled blade.
+         let brake = null, reach = null;
+-        if (f < 2) {
++        if (f === 0 || (i && f === 1)) {
+           brake = wrap(start, F.L, [grip, [bladeAt(F.x, true), (f === 0 ? 0.0045 : 0.0031) + F.r]], [-0.8, 0.2, 0.2], [1.4, 1.9, 1.3]);
+           reach = wrap(start, F.L, [grip, [bladeAt(F.x, false), (f === 0 ? 0.0059 : 0.0045) + F.r]], [-0.8, 0.2, 0.2], [1.4, 1.9, 1.3]);
+         }
+@@ -1417,7 +1455,7 @@
+       // thumb: from the thenar pad round under the grip toward the index tip (opposed on +Z)
+       const TL = [0.042, 0.031, 0.024];
+       const tb = [V(-0.016, 0.058, -0.012), V(-0.032, 0.032, 0.009), V(-0.039, 0.007, 0.0275), V(-0.03, -0.016, 0.0235)];
+-      const to = [V(-0.016, 0.058, -0.012), V(-0.038, 0.035, 0.009), V(-0.052, 0.016, 0.016), V(-0.058, -0.004, 0.012)];
++      const to = [V(-0.016, 0.058, -0.012), V(-0.04, 0.035, 0.009), V(-0.059, 0.018, 0.016), V(-0.0686, -0.004, 0.012)];
+       addDigit(tb, 0.0098, TL, [i ? to : null, null], { thumb: true });
+     }
+   }
+@@ -1448,13 +1486,13 @@
+         rim.reverse();
+         rim.push(...rim.splice(0, rim.length / 2 - 1));
+       }
+-      const last = offsets.get(palms[S]) + palms[S].attributes.position.count - 27;
+-      const palm = Array.from({ length: 27 }, (_, j) => last + j);
++      const last = offsets.get(palms[S]) + palms[S].attributes.position.count - armSides - 1;
++      const palm = Array.from({ length: armSides + 1 }, (_, j) => last + j);
+       rim.push(rim[0]);
+       // Advance the side that gives the shorter diagonal.
+-      for (let a = 0, b = 0; a < 26 || b < rim.length - 1;) {
++      for (let a = 0, b = 0; a < armSides || b < rim.length - 1;) {
+         const p = palm[a], q = rim[b];
+-        if (b === rim.length - 1 || (a < 26 && at(palm[a + 1]).distanceToSquared(at(q)) < at(rim[b + 1]).distanceToSquared(at(p)))) {
++        if (b === rim.length - 1 || (a < armSides && at(palm[a + 1]).distanceToSquared(at(q)) < at(rim[b + 1]).distanceToSquared(at(p)))) {
+           indices.push(p, q, palm[++a]);
+         } else indices.push(p, q, rim[++b]);
+       }

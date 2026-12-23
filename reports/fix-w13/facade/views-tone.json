@@ -1,0 +1,78 @@
+[
+ {
+  "name": "gare-w12-20",
+  "teleport": [
+   -340,
+   -335,
+   -0.64
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "slopes-w12-28",
+  "teleport": [
+   -562.8,
+   297.1,
+   2.4
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "oldtown-w12-19",
+  "teleport": [
+   -361.9,
+   -898.8,
+   2.146
+  ],
+  "wait": 5000,
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })(), 3500)"
+ },
+ {
+  "name": "stfrancois-w12-28",
+  "teleport": [
+   692.9,
+   -634.8,
+   -1.541
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-lakefront-chase",
+  "teleport": [
+   -623.7,
+   726.1,
+   1.2
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-cathedral-chase",
+  "teleport": [
+   125,
+   -907,
+   -1.421
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-cathedral-cam",
+  "cam": [
+   250,
+   600,
+   -700,
+   61,
+   520,
+   -911
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-oldtown-shade",
+  "teleport": [
+   165.3,
+   -883.9,
+   0.488
+  ],
+  "wait": 5000
+ }
+]

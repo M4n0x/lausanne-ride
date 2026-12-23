@@ -18,7 +18,9 @@ export function createChaseCamera(ctx) {
   let mode = 'chase';
   const G = {};
 
+  const TU = {};
   function groundY(x, z, y) {
+    if (collision?.tunnelAt?.(x, z, y, TU)) return TU.floor; // w13: inside a road tunnel
     const t = heightfield.getHeight(x, z);
     const g = collision ? collision.groundAt(x, z, y, G).y : t;
     return Math.max(t, g);
@@ -42,6 +44,7 @@ export function createChaseCamera(ctx) {
   function clampGround(p) {
     const gy = groundY(p.x, p.z, p.y) + 0.6;
     if (p.y < gy) p.y = gy;
+    if (collision?.tunnelAt?.(p.x, p.z, p.y, TU) && p.y > TU.ceil - 0.3) p.y = Math.max(TU.floor + 0.6, TU.ceil - 0.3);
   }
 
   function snap(state) {

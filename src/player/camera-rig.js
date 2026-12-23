@@ -39,7 +39,11 @@ export function createCameraRig(ctx) {
   let blend = 1;                         // 0 → 1 during a transition
   let initialized = false;
 
+  const TU = {};
+  const tunnels = () => !!collision?.tunnels?.length;
   function groundY(x, z, y) {
+    // w13: inside a road tunnel the hill the heightfield still models is overhead; the floor is the ground
+    if (tunnels() && collision.tunnelAt(x, z, y, TU)) return TU.floor;
     let t = heightfield ? heightfield.getHeight(x, z) : 0;
     if (!Number.isFinite(t)) t = y - 2;
     if (collision) {
@@ -186,6 +190,7 @@ export function createCameraRig(ctx) {
       try { y = list[i](x, z); } catch { y = null; }
       if (y != null && Number.isFinite(y) && y > above && y < m) m = y;
     }
+    if (tunnels()) { const c = collision.ceilingAt(x, z, above - 1.0); if (c > above && c < m) m = c; } // w13: tunnel barrels
     if (m < Infinity) capOut.roof = true; // a real roof: shorten the boom too
     return m;
   }
@@ -196,7 +201,7 @@ export function createCameraRig(ctx) {
   const capOut = { now: Infinity, ahead: Infinity, roof: false };
   function boomCap(state, px, pz) {
     capOut.now = capOut.ahead = Infinity; capOut.roof = false;
-    if (!ctx.cameraCeilings?.length) return capOut;
+    if (!ctx.cameraCeilings?.length && !tunnels()) return capOut;
     const above = fin(state.y) + 1.0; // ignore "roofs" below the rider's head (e.g. riding on top of one)
     for (const t of [0, 0.25, 0.5, 0.75, 1, 1.2]) {
       const c = ceilingAt(state.x + (px - state.x) * t, state.z + (pz - state.z) * t, above);
@@ -213,7 +218,7 @@ export function createCameraRig(ctx) {
   }
   // Apply a smoothed ceiling cap to camera position p (chase / cinematic). `rs` holds the smoothing state.
   function applyCeiling(p, state, rs, dt, snap) {
-    if (!ctx.cameraCeilings?.length && rs.cover === 0) return;
+    if (!ctx.cameraCeilings?.length && !tunnels() && rs.cover === 0) return;
     const { now, ahead } = boomCap(state, p.x, p.z);
     const covered = now < Infinity || ahead < Infinity;
     const roof = capOut.roof;
@@ -236,7 +241,7 @@ export function createCameraRig(ctx) {
       const t = i / 7;
       const x = head.x + (p.x - head.x) * t, z = head.z + (p.z - head.z) * t;
       const ly = head.y + (p.y - head.y) * t;
-      const gy = heightfield ? heightfield.getHeight(x, z) : -Infinity;
+      const gy = tunnels() ? collision.floorAt(x, z, ly) : heightfield ? heightfield.getHeight(x, z) : -Infinity;
       if (Number.isFinite(gy) && gy + 0.35 > ly) {
         // raise the camera so the segment passes over this sample
         need = Math.max(need, head.y + (gy + 0.35 - head.y) / t);

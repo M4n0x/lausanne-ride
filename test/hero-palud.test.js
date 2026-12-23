@@ -128,3 +128,11 @@ test('colliders: columns, parapets, perron; footways stay open', async () => {
   const gs = world.groundAt(q[0], q[2], S.steps[0] + 0.5);
   assert.ok(gs.onDeck && gs.y > S.steps[1], JSON.stringify(gs));
 });
+
+test('stroke font: every letter of the carved inscriptions has strokes (the Vaud shields read "LIBERTE ET PATRIE")', async () => {
+  const { GLYPHS } = await import('../src/world/hero-palud/geom.js');
+  const src = ['rumine.js', 'hdv.js', 'landmarks.js'].map((f) => fs.readFileSync(new URL(`../src/world/hero-palud/${f}`, import.meta.url), 'utf8')).join('\n');
+  const texts = [...src.matchAll(/inscription\([^,]+,[^,]+,\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(texts.includes('ET PATRIE'), 'shield motto');
+  for (const t of texts) for (const ch of t) assert.ok(ch === ' ' || GLYPHS[ch]?.length > 0, `glyph ${ch} in "${t}"`);
+});

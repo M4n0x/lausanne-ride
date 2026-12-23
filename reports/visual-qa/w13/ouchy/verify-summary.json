@@ -1,0 +1,1119 @@
+{
+ "ready": true,
+ "loadMs": 7190,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 40,
+  "layers": {
+   "rail": 3,
+   "metro": 77,
+   "boats": 159,
+   "grass": 173,
+   "people": 246,
+   "signs": 247,
+   "traffic": 295,
+   "docks": 669,
+   "landmarks": 676,
+   "props": 1165,
+   "heroes": 1488,
+   "hero-gare": 1545,
+   "audio": 1684,
+   "trees": 2188,
+   "walls": 2308,
+   "hero-ouchy": 2523,
+   "hero-palud": 2539,
+   "hero-flon": 2744,
+   "horizon": 3058,
+   "sky": 3518,
+   "terrain": 3743,
+   "hero-stfrancois": 3807,
+   "hero-lakeside": 3883,
+   "buildings": 4051,
+   "water": 5058,
+   "clouds": 5511,
+   "roads": 6632
+  },
+  "colliders": {
+   "traffic": 249,
+   "metro": 249,
+   "roads": 623,
+   "docks": 669,
+   "rail": 682,
+   "heroes": 691,
+   "hero-ouchy": 695,
+   "hero-gare": 698,
+   "hero-stfrancois": 699,
+   "hero-flon": 709,
+   "props": 812,
+   "hero-palud": 1686,
+   "hero-lakeside": 1687,
+   "trees": 2188,
+   "walls": 2308,
+   "buildings": 2711
+  },
+  "ready": 7045,
+  "warmup": 93
+ },
+ "errors": [],
+ "frames": 6733,
+ "loaded": {
+  "requests": 187,
+  "bytes": 26938454,
+  "failed": 0
+ },
+ "render": {
+  "calls": 150,
+  "triangles": 4993151,
+  "geometries": 454,
+  "textures": 328
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/ouchy/v00-spawn-default.png",
+   "calls": 182,
+   "triangles": 7640805,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v00-ride-forward.png",
+   "calls": 185,
+   "triangles": 8213442,
+   "state": "ride",
+   "player": {
+    "x": -395.1,
+    "y": 373.6,
+    "z": 809.3,
+    "speed": 4.88
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v00-first-person.png",
+   "calls": 146,
+   "triangles": 7074955,
+   "state": "ride",
+   "player": {
+    "x": -420.1,
+    "y": 373.8,
+    "z": 799,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v00-first-person-pedaling.png",
+   "calls": 183,
+   "triangles": 6506265,
+   "state": "ride",
+   "player": {
+    "x": -439.8,
+    "y": 374,
+    "z": 801.7,
+    "speed": 4.92
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v00-rider-setup.png",
+   "calls": 153,
+   "triangles": 5928740,
+   "state": "ride",
+   "player": {
+    "x": -439.8,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v00-rider-side.png",
+   "calls": 180,
+   "triangles": 5868517,
+   "state": "debug",
+   "player": {
+    "x": -439.8,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v00-rider-front.png",
+   "calls": 130,
+   "triangles": 5790108,
+   "state": "debug",
+   "player": {
+    "x": -439.8,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v01-w12-01-floating-roof.png",
+   "calls": 128,
+   "triangles": 4113385,
+   "state": "debug",
+   "player": {
+    "x": -439.8,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v01b-w12-01-floating-roof-high.png",
+   "calls": 124,
+   "triangles": 3981785,
+   "state": "debug",
+   "player": {
+    "x": -439.8,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v02-w12-02-floating-wing.png",
+   "calls": 122,
+   "triangles": 4087151,
+   "state": "debug",
+   "player": {
+    "x": -439.8,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v03-w12-03-p027-setup.png",
+   "calls": 190,
+   "triangles": 5247131,
+   "state": "ride",
+   "player": {
+    "x": 77.4,
+    "y": 415,
+    "z": 501.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v03-w12-03-p027-right.png",
+   "calls": 127,
+   "triangles": 4104795,
+   "state": "debug",
+   "player": {
+    "x": 77.4,
+    "y": 415,
+    "z": 501.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v03b-w12-03-denantou.png",
+   "calls": 213,
+   "triangles": 4971483,
+   "state": "debug",
+   "player": {
+    "x": 77.4,
+    "y": 415,
+    "z": 501.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v03c-w12-03-elysee-setup.png",
+   "calls": 187,
+   "triangles": 5037641,
+   "state": "ride",
+   "player": {
+    "x": 111.5,
+    "y": 414.4,
+    "z": 532.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v03c-w12-03-elysee-right.png",
+   "calls": 170,
+   "triangles": 4943906,
+   "state": "debug",
+   "player": {
+    "x": 111.5,
+    "y": 414.4,
+    "z": 532.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v03d-w12-03-beaurivage-setup.png",
+   "calls": 156,
+   "triangles": 5273687,
+   "state": "ride",
+   "player": {
+    "x": -334.6,
+    "y": 374.7,
+    "z": 748,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v03d-w12-03-beaurivage-left.png",
+   "calls": 207,
+   "triangles": 5238880,
+   "state": "debug",
+   "player": {
+    "x": -334.6,
+    "y": 374.7,
+    "z": 748,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v04-w12-04-p036-setup.png",
+   "calls": 164,
+   "triangles": 5629082,
+   "state": "ride",
+   "player": {
+    "x": 460.4,
+    "y": 404.9,
+    "z": 578.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v04-w12-04-p036-left.png",
+   "calls": 114,
+   "triangles": 4267276,
+   "state": "debug",
+   "player": {
+    "x": 460.4,
+    "y": 404.9,
+    "z": 578.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v04b-w12-04-floating-cap.png",
+   "calls": 113,
+   "triangles": 4143153,
+   "state": "debug",
+   "player": {
+    "x": 460.4,
+    "y": 404.9,
+    "z": 578.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v04c-w12-04-p042-setup.png",
+   "calls": 106,
+   "triangles": 3965220,
+   "state": "ride",
+   "player": {
+    "x": 670.7,
+    "y": 408.2,
+    "z": 640,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v04c-w12-04-p042-left.png",
+   "calls": 160,
+   "triangles": 4926992,
+   "state": "debug",
+   "player": {
+    "x": 670.7,
+    "y": 408.2,
+    "z": 640,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v05-w12-05-bellerive-pit.png",
+   "calls": 210,
+   "triangles": 4727972,
+   "state": "debug",
+   "player": {
+    "x": 670.7,
+    "y": 408.2,
+    "z": 640,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v06-w12-06-canopy-setup.png",
+   "calls": 142,
+   "triangles": 5022454,
+   "state": "ride",
+   "player": {
+    "x": -125.6,
+    "y": 383.6,
+    "z": 680.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v06-w12-06-canopy-left.png",
+   "calls": 201,
+   "triangles": 5238372,
+   "state": "debug",
+   "player": {
+    "x": -125.6,
+    "y": 383.6,
+    "z": 680.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v06b-w12-06-pergola.png",
+   "calls": 187,
+   "triangles": 5024274,
+   "state": "debug",
+   "player": {
+    "x": -125.6,
+    "y": 383.6,
+    "z": 680.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v07-w12-07-p020-footpath.png",
+   "calls": 143,
+   "triangles": 4707936,
+   "state": "ride",
+   "player": {
+    "x": -216.3,
+    "y": 406.7,
+    "z": 523.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v07b-w12-07-f02.png",
+   "calls": 156,
+   "triangles": 4721783,
+   "state": "debug",
+   "player": {
+    "x": -216.3,
+    "y": 406.7,
+    "z": 523.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v07c-w12-07-p021.png",
+   "calls": 253,
+   "triangles": 6934974,
+   "state": "ride",
+   "player": {
+    "x": -170.5,
+    "y": 394.9,
+    "z": 611.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v07d-w12-07-vuachere.png",
+   "calls": 195,
+   "triangles": 5404979,
+   "state": "ride",
+   "player": {
+    "x": 405.2,
+    "y": 395.1,
+    "z": 531.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v08-w12-08-buried-shopfront.png",
+   "calls": 166,
+   "triangles": 4859114,
+   "state": "debug",
+   "player": {
+    "x": 405.2,
+    "y": 395.1,
+    "z": 531.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v09-w12-09-concrete-block.png",
+   "calls": 127,
+   "triangles": 3894939,
+   "state": "debug",
+   "player": {
+    "x": 405.2,
+    "y": 395.1,
+    "z": 531.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v10-w12-10-jacques-rogge.png",
+   "calls": 134,
+   "triangles": 5024957,
+   "state": "ride",
+   "player": {
+    "x": -25.7,
+    "y": 374.9,
+    "z": 760,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v11-w12-11-shore-cliff.png",
+   "calls": 108,
+   "triangles": 4045175,
+   "state": "debug",
+   "player": {
+    "x": -25.7,
+    "y": 374.9,
+    "z": 760,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v11b-w12-11-quay-tip.png",
+   "calls": 131,
+   "triangles": 4003553,
+   "state": "debug",
+   "player": {
+    "x": -25.7,
+    "y": 374.9,
+    "z": 760,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v11c-w12-11-cap-vaudaire-tip.png",
+   "calls": 87,
+   "triangles": 2879700,
+   "state": "ride",
+   "player": {
+    "x": -539.1,
+    "y": 373.5,
+    "z": 1063.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v11d-w12-11-30-p144-setup.png",
+   "calls": 166,
+   "triangles": 4564830,
+   "state": "ride",
+   "player": {
+    "x": 662.7,
+    "y": 373.2,
+    "z": 1044.2,
+    "speed": 0.45
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v11d-w12-11-p144-left.png",
+   "calls": 83,
+   "triangles": 2818345,
+   "state": "debug",
+   "player": {
+    "x": 662.7,
+    "y": 373.2,
+    "z": 1044.2,
+    "speed": 0.45
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v30-w12-30-p144-right.png",
+   "calls": 184,
+   "triangles": 4454429,
+   "state": "debug",
+   "player": {
+    "x": 662.7,
+    "y": 373.2,
+    "z": 1044.2,
+    "speed": 0.45
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v12-w12-12-nautique-boats.png",
+   "calls": 139,
+   "triangles": 4218370,
+   "state": "ride",
+   "player": {
+    "x": -776.4,
+    "y": 373.7,
+    "z": 927.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v12b-w12-12-jetee-osches.png",
+   "calls": 102,
+   "triangles": 3213955,
+   "state": "ride",
+   "player": {
+    "x": -634.7,
+    "y": 373.7,
+    "z": 944.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v12c-w12-12-breakwater.png",
+   "calls": 142,
+   "triangles": 3798933,
+   "state": "ride",
+   "player": {
+    "x": -654.1,
+    "y": 373.4,
+    "z": 1040.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v13-w12-13-p117-grates.png",
+   "calls": 126,
+   "triangles": 4515734,
+   "state": "ride",
+   "player": {
+    "x": 574.9,
+    "y": 374.8,
+    "z": 958.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v13b-w12-13-p123-grates.png",
+   "calls": 245,
+   "triangles": 6039331,
+   "state": "ride",
+   "player": {
+    "x": 402.1,
+    "y": 380.1,
+    "z": 881.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v13c-w12-13-p128-grates.png",
+   "calls": 106,
+   "triangles": 3713251,
+   "state": "ride",
+   "player": {
+    "x": -440.9,
+    "y": 374,
+    "z": 987.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v14-w12-14-p049-trunk.png",
+   "calls": 115,
+   "triangles": 4185698,
+   "state": "ride",
+   "player": {
+    "x": 164.5,
+    "y": 392.1,
+    "z": 723,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v14b-w12-14-roseneck-shed.png",
+   "calls": 145,
+   "triangles": 5137580,
+   "state": "ride",
+   "player": {
+    "x": -406.1,
+    "y": 397.3,
+    "z": 508.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v14c-w12-14-p035-vuachere.png",
+   "calls": 229,
+   "triangles": 6448976,
+   "state": "ride",
+   "player": {
+    "x": 412.9,
+    "y": 393.2,
+    "z": 611.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v15-w12-15-metairie-zone30.png",
+   "calls": 150,
+   "triangles": 5059711,
+   "state": "ride",
+   "player": {
+    "x": 558.3,
+    "y": 418.6,
+    "z": 503.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v16-w12-16-33-cap-vaudaire.png",
+   "calls": 108,
+   "triangles": 3913343,
+   "state": "ride",
+   "player": {
+    "x": -402.8,
+    "y": 373.9,
+    "z": 998.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v16b-w12-16-quai-belgique.png",
+   "calls": 116,
+   "triangles": 4733369,
+   "state": "ride",
+   "player": {
+    "x": 248,
+    "y": 374,
+    "z": 909.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v16c-w12-16-29-p087-chase.png",
+   "calls": 131,
+   "triangles": 5776790,
+   "state": "ride",
+   "player": {
+    "x": -424,
+    "y": 374.4,
+    "z": 774.2,
+    "speed": 0.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v29b-w12-29-p087-right.png",
+   "calls": 132,
+   "triangles": 6566055,
+   "state": "debug",
+   "player": {
+    "x": -424,
+    "y": 374.4,
+    "z": 774.2,
+    "speed": 0.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v17-w12-17-olympic-glass.png",
+   "calls": 195,
+   "triangles": 5350147,
+   "state": "ride",
+   "player": {
+    "x": -6.6,
+    "y": 394.1,
+    "z": 635.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v17b-w12-17-olympic-hill.png",
+   "calls": 212,
+   "triangles": 5568582,
+   "state": "debug",
+   "player": {
+    "x": -6.6,
+    "y": 394.1,
+    "z": 635.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v18-w12-18-ouchy-win-setup.png",
+   "calls": 133,
+   "triangles": 5343859,
+   "state": "ride",
+   "player": {
+    "x": -517.3,
+    "y": 379.7,
+    "z": 691.1,
+    "speed": 1.9
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v18-w12-18-ouchy-win-right.png",
+   "calls": 131,
+   "triangles": 4649146,
+   "state": "debug",
+   "player": {
+    "x": -517.3,
+    "y": 379.7,
+    "z": 691.4,
+    "speed": 1.99
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v18b-w12-18-p064-alley.png",
+   "calls": 213,
+   "triangles": 7464574,
+   "state": "ride",
+   "player": {
+    "x": -424.9,
+    "y": 375.9,
+    "z": 740,
+    "speed": 5.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v19-w12-19-elysee-setup.png",
+   "calls": 185,
+   "triangles": 4987192,
+   "state": "ride",
+   "player": {
+    "x": 229.1,
+    "y": 407.6,
+    "z": 598.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v19-w12-19-elysee-left.png",
+   "calls": 129,
+   "triangles": 4320955,
+   "state": "debug",
+   "player": {
+    "x": 229.1,
+    "y": 407.6,
+    "z": 598.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v19b-w12-19-p075-setup.png",
+   "calls": 198,
+   "triangles": 6578785,
+   "state": "ride",
+   "player": {
+    "x": -642.6,
+    "y": 381.9,
+    "z": 662.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v19b-w12-19-p075-right.png",
+   "calls": 120,
+   "triangles": 4565718,
+   "state": "debug",
+   "player": {
+    "x": -642.6,
+    "y": 381.9,
+    "z": 662.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v20-w12-20-oscherins-slab.png",
+   "calls": 142,
+   "triangles": 5676166,
+   "state": "debug",
+   "player": {
+    "x": -642.6,
+    "y": 381.9,
+    "z": 662.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v21-w12-21-vuachere-mouth.png",
+   "calls": 99,
+   "triangles": 3945275,
+   "state": "ride",
+   "player": {
+    "x": 596,
+    "y": 374.8,
+    "z": 1009.1,
+    "speed": 0.09
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v21b-w12-21-vuachere-close.png",
+   "calls": 99,
+   "triangles": 3732714,
+   "state": "debug",
+   "player": {
+    "x": 596,
+    "y": 374.8,
+    "z": 1009.1,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v22-w12-22-stair-setup.png",
+   "calls": 148,
+   "triangles": 5773901,
+   "state": "ride",
+   "player": {
+    "x": -55.9,
+    "y": 380.7,
+    "z": 724,
+    "speed": 2.5
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v22-w12-22-stair-right.png",
+   "calls": 166,
+   "triangles": 4854388,
+   "state": "debug",
+   "player": {
+    "x": -55.9,
+    "y": 380.7,
+    "z": 724.1,
+    "speed": 2.56
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v23-w12-23-beaurivage-garden.png",
+   "calls": 198,
+   "triangles": 4664439,
+   "state": "debug",
+   "player": {
+    "x": -55.9,
+    "y": 380.7,
+    "z": 724.1,
+    "speed": 2.56
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v24-w12-24-25-cgn-setup.png",
+   "calls": 98,
+   "triangles": 3193732,
+   "state": "ride",
+   "player": {
+    "x": -521.7,
+    "y": 373.7,
+    "z": 1001.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v24-w12-24-25-cgn-right.png",
+   "calls": 111,
+   "triangles": 3331092,
+   "state": "debug",
+   "player": {
+    "x": -521.7,
+    "y": 373.7,
+    "z": 1001.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v24b-w12-24-25-cgn-pier.png",
+   "calls": 100,
+   "triangles": 3876954,
+   "state": "debug",
+   "player": {
+    "x": -521.7,
+    "y": 373.7,
+    "z": 1001.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v26-w12-26-guisan-cars.png",
+   "calls": 199,
+   "triangles": 5509510,
+   "state": "ride",
+   "player": {
+    "x": 690.4,
+    "y": 381.9,
+    "z": 855.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v27-w12-27-nautique-path.png",
+   "calls": 196,
+   "triangles": 5044336,
+   "state": "ride",
+   "player": {
+    "x": -843.3,
+    "y": 373.3,
+    "z": 709.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v27b-w12-27-savoyards.png",
+   "calls": 133,
+   "triangles": 4782933,
+   "state": "ride",
+   "player": {
+    "x": -625.4,
+    "y": 373.4,
+    "z": 883.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v28-w12-28-catenary-setup.png",
+   "calls": 129,
+   "triangles": 5406769,
+   "state": "ride",
+   "player": {
+    "x": -513.3,
+    "y": 375.1,
+    "z": 778.9,
+    "speed": 0.57
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v28-w12-28-catenary-right.png",
+   "calls": 129,
+   "triangles": 4985744,
+   "state": "debug",
+   "player": {
+    "x": -513.3,
+    "y": 375.1,
+    "z": 778.9,
+    "speed": 0.57
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v28b-w12-28-bus-shelter-setup.png",
+   "calls": 180,
+   "triangles": 4927914,
+   "state": "ride",
+   "player": {
+    "x": 588.2,
+    "y": 382.1,
+    "z": 844.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v28b-w12-28-bus-shelter-right.png",
+   "calls": 172,
+   "triangles": 4767778,
+   "state": "debug",
+   "player": {
+    "x": 588.2,
+    "y": 382.1,
+    "z": 844.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v29-w12-29-nautique-glare.png",
+   "calls": 91,
+   "triangles": 3286499,
+   "state": "ride",
+   "player": {
+    "x": -885.6,
+    "y": 373.4,
+    "z": 725.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v30b-w12-30-trunks-setup.png",
+   "calls": 260,
+   "triangles": 6242994,
+   "state": "ride",
+   "player": {
+    "x": -445.6,
+    "y": 374,
+    "z": 996.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v30b-w12-30-trunks-right.png",
+   "calls": 111,
+   "triangles": 3480031,
+   "state": "debug",
+   "player": {
+    "x": -445.6,
+    "y": 374,
+    "z": 996.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v31-w12-31-rue-du-lac.png",
+   "calls": 126,
+   "triangles": 5484376,
+   "state": "ride",
+   "player": {
+    "x": -626,
+    "y": 376.9,
+    "z": 730.4,
+    "speed": 3.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v32-w12-32-parking-meter.png",
+   "calls": 158,
+   "triangles": 5863112,
+   "state": "ride",
+   "player": {
+    "x": 379.8,
+    "y": 373.8,
+    "z": 943,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v33-w12-33-jetee-osches.png",
+   "calls": 214,
+   "triangles": 5366320,
+   "state": "ride",
+   "player": {
+    "x": -656.5,
+    "y": 373.4,
+    "z": 1028.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v34-w12-34-lawn-border-setup.png",
+   "calls": 190,
+   "triangles": 7237965,
+   "state": "ride",
+   "player": {
+    "x": -352.4,
+    "y": 373.4,
+    "z": 806.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v34-w12-34-lawn-border-left.png",
+   "calls": 213,
+   "triangles": 5410014,
+   "state": "debug",
+   "player": {
+    "x": -352.4,
+    "y": 373.4,
+    "z": 806.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/ouchy/v34b-w12-34-rue-du-lac-mound.png",
+   "calls": 150,
+   "triangles": 4993151,
+   "state": "ride",
+   "player": {
+    "x": -605.4,
+    "y": 381.6,
+    "z": 682.7,
+    "speed": 0
+   }
+  }
+ ]
+}

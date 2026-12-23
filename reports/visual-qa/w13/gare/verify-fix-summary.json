@@ -1,0 +1,339 @@
+{
+ "ready": true,
+ "loadMs": 2704,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 41,
+  "layers": {
+   "rail": 12,
+   "metro": 12,
+   "boats": 15,
+   "people": 53,
+   "grass": 53,
+   "signs": 53,
+   "docks": 183,
+   "landmarks": 185,
+   "traffic": 196,
+   "props": 330,
+   "heroes": 433,
+   "hero-ouchy": 462,
+   "hero-gare": 472,
+   "audio": 512,
+   "trees": 725,
+   "walls": 759,
+   "hero-palud": 839,
+   "horizon": 1023,
+   "hero-flon": 1121,
+   "sky": 1268,
+   "buildings": 1345,
+   "terrain": 1376,
+   "hero-stfrancois": 1431,
+   "hero-lakeside": 1438,
+   "clouds": 1784,
+   "water": 1882,
+   "roads": 2299
+  },
+  "colliders": {
+   "traffic": 54,
+   "metro": 54,
+   "roads": 170,
+   "docks": 183,
+   "heroes": 190,
+   "rail": 191,
+   "hero-ouchy": 191,
+   "hero-gare": 192,
+   "hero-stfrancois": 193,
+   "hero-flon": 196,
+   "hero-palud": 513,
+   "hero-lakeside": 513,
+   "props": 555,
+   "trees": 725,
+   "walls": 759,
+   "buildings": 903
+  },
+  "ready": 2464,
+  "warmup": 40
+ },
+ "errors": [],
+ "frames": 1935,
+ "loaded": {
+  "requests": 191,
+  "bytes": 28777702,
+  "failed": 0
+ },
+ "render": {
+  "calls": 122,
+  "triangles": 5395476,
+  "geometries": 485,
+  "textures": 330
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_02-p075-avenue-de-la-gare-right.png",
+   "calls": 225,
+   "triangles": 5251968,
+   "state": "debug",
+   "player": {
+    "x": -261.9,
+    "y": 448.9,
+    "z": -342.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_04-p006-chemin-de-mornex-right.png",
+   "calls": 173,
+   "triangles": 5041160,
+   "state": "debug",
+   "player": {
+    "x": -642,
+    "y": 465.1,
+    "z": -548.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_08-p141-rue-du-simplon-right.png",
+   "calls": 157,
+   "triangles": 5098342,
+   "state": "debug",
+   "player": {
+    "x": -332.2,
+    "y": 434.7,
+    "z": -150.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_09_ex-p072-avenue-de-la-gare-left.png",
+   "calls": 163,
+   "triangles": 4699265,
+   "state": "debug",
+   "player": {
+    "x": -155.1,
+    "y": 452.4,
+    "z": -328.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_10_ex-p126-unnamed-left.png",
+   "calls": 193,
+   "triangles": 5806722,
+   "state": "debug",
+   "player": {
+    "x": 519.9,
+    "y": 487,
+    "z": -304,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_11-p060-avenue-du-theatre-right.png",
+   "calls": 166,
+   "triangles": 4725236,
+   "state": "debug",
+   "player": {
+    "x": 277.3,
+    "y": 482,
+    "z": -424.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_11_ex-p009-avenue-louis-ruchonnet-left.png",
+   "calls": 169,
+   "triangles": 4640216,
+   "state": "debug",
+   "player": {
+    "x": -536.7,
+    "y": 453.3,
+    "z": -445.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_11_ex-p111-avenue-d-ouchy-left.png",
+   "calls": 137,
+   "triangles": 5041340,
+   "state": "debug",
+   "player": {
+    "x": -56.8,
+    "y": 445.6,
+    "z": -210,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_11_ex-p114-avenue-de-la-rasude-right.png",
+   "calls": 152,
+   "triangles": 5202996,
+   "state": "debug",
+   "player": {
+    "x": 20.1,
+    "y": 453.6,
+    "z": -245.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_11_ex-p135-avenue-de-florimont-left.png",
+   "calls": 167,
+   "triangles": 5822421,
+   "state": "debug",
+   "player": {
+    "x": 354.5,
+    "y": 481.1,
+    "z": -158.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_12_ex-p111-avenue-d-ouchy-right.png",
+   "calls": 153,
+   "triangles": 5092886,
+   "state": "debug",
+   "player": {
+    "x": -56.8,
+    "y": 445.6,
+    "z": -210,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_27_ex-p132-chemin-du-trabandan-left.png",
+   "calls": 117,
+   "triangles": 5006066,
+   "state": "debug",
+   "player": {
+    "x": 619.4,
+    "y": 476.6,
+    "z": -153,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/w12_27_ex-p138-avenue-charles-dickens-left.png",
+   "calls": 161,
+   "triangles": 5206786,
+   "state": "debug",
+   "player": {
+    "x": -45,
+    "y": 444.3,
+    "z": -168.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/cu01_m2_stairwell_overview.png",
+   "calls": 163,
+   "triangles": 5988367,
+   "state": "debug",
+   "player": {
+    "x": -45,
+    "y": 444.3,
+    "z": -168.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/cu02_east_canopy_underside.png",
+   "calls": 162,
+   "triangles": 5100168,
+   "state": "debug",
+   "player": {
+    "x": -45,
+    "y": 444.3,
+    "z": -168.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/cu03_fraisse_barrel_through.png",
+   "calls": 183,
+   "triangles": 5272161,
+   "state": "debug",
+   "player": {
+    "x": -45,
+    "y": 444.3,
+    "z": -168.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/cu04_p042_passage_pillar.png",
+   "calls": 121,
+   "triangles": 4882972,
+   "state": "debug",
+   "player": {
+    "x": -45,
+    "y": 444.3,
+    "z": -168.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/cu05_w12_19_plaza_north_wide.png",
+   "calls": 193,
+   "triangles": 5937502,
+   "state": "debug",
+   "player": {
+    "x": -45,
+    "y": 444.3,
+    "z": -168.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/cu06_p089_petit_chene_stone_block.png",
+   "calls": 187,
+   "triangles": 5577854,
+   "state": "debug",
+   "player": {
+    "x": -345.8,
+    "y": 456.1,
+    "z": -413.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/cu07_p100_epinettes_planks.png",
+   "calls": 195,
+   "triangles": 5305578,
+   "state": "debug",
+   "player": {
+    "x": -846.9,
+    "y": 438.4,
+    "z": -358.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/cu08_p162_yellow_building.png",
+   "calls": 166,
+   "triangles": 5335604,
+   "state": "debug",
+   "player": {
+    "x": -508.7,
+    "y": 428,
+    "z": -150.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/gare/verify/cu09_p138_mr_shark.png",
+   "calls": 122,
+   "triangles": 5395476,
+   "state": "debug",
+   "player": {
+    "x": 380.1,
+    "y": 481.3,
+    "z": -266,
+    "speed": 0
+   }
+  }
+ ]
+}

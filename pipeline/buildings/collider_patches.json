@@ -1,0 +1,53 @@
+{
+ "about": "Spot edits of the shipped collider rings, applied by collider_patch.py (round 6, robot w12 wall-on-way clusters). Each cut is a corridor along the way, limited to `radius` around `at`.",
+ "patches": [
+  {
+   "op": "cut",
+   "building": 973,
+   "way": 44647283,
+   "at": [
+    -279.2,
+    -687.0
+   ],
+   "radius": 6,
+   "half": 1.5,
+   "why": "Passerelle Lucy-Dutoit deck runs over the Parking Saint-Francois roof; a 0.3 m sliver of the ring was left across the deck"
+  },
+  {
+   "op": "cut",
+   "building": 767,
+   "way": 916821899,
+   "at": [
+    79.5,
+    -842.3
+   ],
+   "radius": 4,
+   "half": 1.0,
+   "why": "sidewalk grazes the corner of 767 (centreline 0.37 m from the ring)"
+  },
+  {
+   "op": "cut",
+   "building": 1361,
+   "way": 48473271,
+   "at": [
+    412.9,
+    -313.3
+   ],
+   "radius": 4,
+   "half": 1.2,
+   "why": "footway meets the building corner (centreline 0.6 m from the ring)"
+  },
+  {
+   "op": "cut",
+   "building": 1012,
+   "way": 360123305,
+   "at": [
+    430.3,
+    -608.1
+   ],
+   "radius": 4,
+   "half": 1.0,
+   "why": "Mon-Repos roof-park footway clips the tip of a stepped ring of the Parking Mon-Repos"
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+[{"name":"cathedral-west-insp","cam":[25,534,-905,60,542,-912],"wait":1500},
+ {"name":"cathedral-west","teleport":[25,-905,1.37],"wait":3000},
+ {"name":"cathedral-wide","cam":[-30,540,-860,60,520,-925],"wait":1500},
+ {"name":"rumine-wide-insp","cam":[-68,510,-1070,-12,516,-1048],"wait":1500},
+ {"name":"rumine-portico-insp","cam":[-42,508,-1058,-15,512,-1046],"wait":1500},
+ {"name":"olympic","teleport":[-6.6,635.1,0.389],"wait":3000},
+ {"name":"olympic-front","cam":[-6.6,392,642,10,398,600],"wait":1500}]

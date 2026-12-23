@@ -243,3 +243,32 @@ test('crowd: feet on the collision surface (decks), off walls, apart from each o
   const f = close();
   assert.ok(f < 0.004, `walkers overlapping someone: ${(f * 100).toFixed(1)}%`);
 });
+
+test('crowd: walkers on a stair flight stand on its level treads, not the terrain under the path line', () => {
+  // QA flon-w12-24: waist-deep in the stairs below Bel-Air. roads/build.js stairs() levels every tread at the
+  // highest ground across the flight; on a cross-slope that is well above the terrain on the path line.
+  const { raw } = loadData();
+  const { clips, cycle } = bake();
+  const ctx = fakeCtx([-360, -860]);
+  ctx.heightfield = { getHeight: (x, z) => 480 + 0.4 * x - 0.2 * z };
+  const c = createCrowd(ctx, raw, { cap: 600, clips, cycle, makeLook, seed: 4 });
+  const { nodes: N, edges: E } = c.net;
+  let onSteps = 0, sunk = 0, worst = 0;
+  for (let k = 0; k < 240; k++) {
+    c.update(1 / 30, ctx, null);
+    for (let i = 0; i < c.n; i++) {
+      const e = c.debug.edge[i];
+      if (!c.active[i] || c.mode[i] !== MODES.WALK || e < 0 || E.kind[e] !== 2 || N.y[E.a[e]] || N.y[E.b[e]]) continue;
+      const ax = N.x[E.a[e]], az = N.z[E.a[e]], L = E.len[e], tx = (N.x[E.b[e]] - ax) / L, tz = (N.z[E.b[e]] - az) / L;
+      const s = Math.max(0, Math.min(L, (c.x[i] - ax) * tx + (c.z[i] - az) * tz)), W = Math.max(1.1, E.hw[e] + 0.3);
+      let tread = -Infinity;
+      for (const f of [-1, -0.5, 0, 0.5, 1]) tread = Math.max(tread, ctx.heightfield.getHeight(ax + tx * s - tz * W * f, az + tz * s + tx * W * f));
+      onSteps++;
+      const d = tread - c.y[i];
+      worst = Math.max(worst, d);
+      if (d > 0.03) sunk++;
+    }
+  }
+  assert.ok(onSteps > 50, `walker samples on stairs near Bel-Air: ${onSteps}`);
+  assert.equal(sunk, 0, `${sunk} of ${onSteps} stair samples below the tread (worst ${worst.toFixed(2)} m)`);
+});

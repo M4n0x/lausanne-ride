@@ -1,0 +1,891 @@
+{
+ "ready": true,
+ "loadMs": 8146,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 639,
+  "layers": {
+   "boats": 125,
+   "rail": 126,
+   "metro": 126,
+   "traffic": 126,
+   "people": 126,
+   "grass": 126,
+   "signs": 126,
+   "audio": 127,
+   "trees": 355,
+   "docks": 1510,
+   "props": 1510,
+   "walls": 1510,
+   "landmarks": 1510,
+   "heroes": 1511,
+   "hero-gare": 1511,
+   "horizon": 1729,
+   "hero-ouchy": 2295,
+   "hero-palud": 2315,
+   "hero-flon": 2534,
+   "hero-stfrancois": 3231,
+   "hero-lakeside": 3252,
+   "sky": 3473,
+   "terrain": 3662,
+   "buildings": 4220,
+   "water": 4595,
+   "clouds": 5356,
+   "roads": 6489
+  },
+  "colliders": {
+   "traffic": 127,
+   "metro": 127,
+   "trees": 1487,
+   "roads": 1511,
+   "docks": 1511,
+   "walls": 1511,
+   "heroes": 1511,
+   "rail": 1511,
+   "hero-ouchy": 1511,
+   "hero-gare": 1511,
+   "hero-stfrancois": 1511,
+   "hero-palud": 1511,
+   "hero-flon": 1511,
+   "hero-lakeside": 1511,
+   "props": 2121,
+   "buildings": 2717
+  },
+  "ready": 7469,
+  "warmup": 91
+ },
+ "errors": [],
+ "frames": 5515,
+ "loaded": {
+  "requests": 187,
+  "bytes": 26938454,
+  "failed": 0
+ },
+ "render": {
+  "calls": 157,
+  "triangles": 5634069,
+  "geometries": 457,
+  "textures": 328
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-01__setup.png",
+   "calls": 190,
+   "triangles": 5357324,
+   "state": "ride",
+   "player": {
+    "x": 491,
+    "y": 500.6,
+    "z": -550.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-01.png",
+   "calls": 122,
+   "triangles": 4847843,
+   "state": "debug",
+   "player": {
+    "x": 491,
+    "y": 500.6,
+    "z": -550.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-02.png",
+   "calls": 188,
+   "triangles": 5549275,
+   "state": "ride",
+   "player": {
+    "x": 224.7,
+    "y": 502.1,
+    "z": -726.1,
+    "speed": 0.53
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-03__setup.png",
+   "calls": 171,
+   "triangles": 6519290,
+   "state": "ride",
+   "player": {
+    "x": -159,
+    "y": 481.2,
+    "z": -707.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-03.png",
+   "calls": 186,
+   "triangles": 6011129,
+   "state": "debug",
+   "player": {
+    "x": -159,
+    "y": 481.2,
+    "z": -707.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-04.png",
+   "calls": 123,
+   "triangles": 4932675,
+   "state": "debug",
+   "player": {
+    "x": -159,
+    "y": 481.2,
+    "z": -707.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-05.png",
+   "calls": 231,
+   "triangles": 7076596,
+   "state": "ride",
+   "player": {
+    "x": -4.6,
+    "y": 486.7,
+    "z": -536.4,
+    "speed": 4.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-06.png",
+   "calls": 138,
+   "triangles": 5185064,
+   "state": "ride",
+   "player": {
+    "x": 176,
+    "y": 492.9,
+    "z": -743.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-07.png",
+   "calls": 163,
+   "triangles": 4753898,
+   "state": "debug",
+   "player": {
+    "x": 176,
+    "y": 492.9,
+    "z": -743.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-08.png",
+   "calls": 171,
+   "triangles": 5776840,
+   "state": "ride",
+   "player": {
+    "x": -155.7,
+    "y": 481.2,
+    "z": -708.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-09__setup.png",
+   "calls": 139,
+   "triangles": 4742762,
+   "state": "ride",
+   "player": {
+    "x": 419.6,
+    "y": 523.7,
+    "z": -713.3,
+    "speed": 1.26
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-09.png",
+   "calls": 187,
+   "triangles": 5060917,
+   "state": "debug",
+   "player": {
+    "x": 419.7,
+    "y": 523.7,
+    "z": -713.2,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-10.png",
+   "calls": 133,
+   "triangles": 5059219,
+   "state": "ride",
+   "player": {
+    "x": 110.2,
+    "y": 487.4,
+    "z": -715.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-11.png",
+   "calls": 159,
+   "triangles": 5003583,
+   "state": "debug",
+   "player": {
+    "x": 110.2,
+    "y": 487.4,
+    "z": -715.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-12.png",
+   "calls": 164,
+   "triangles": 4940032,
+   "state": "debug",
+   "player": {
+    "x": 110.2,
+    "y": 487.4,
+    "z": -715.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-13.png",
+   "calls": 135,
+   "triangles": 5021571,
+   "state": "ride",
+   "player": {
+    "x": 258.4,
+    "y": 505.7,
+    "z": -553.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-14.png",
+   "calls": 227,
+   "triangles": 6492540,
+   "state": "ride",
+   "player": {
+    "x": 607.1,
+    "y": 539.1,
+    "z": -804,
+    "speed": 2.44
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-15.png",
+   "calls": 226,
+   "triangles": 7049793,
+   "state": "ride",
+   "player": {
+    "x": 74.6,
+    "y": 500.1,
+    "z": -624.5,
+    "speed": 2.8
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-16__setup.png",
+   "calls": 188,
+   "triangles": 7171512,
+   "state": "ride",
+   "player": {
+    "x": 115.3,
+    "y": 487.9,
+    "z": -748.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-16.png",
+   "calls": 145,
+   "triangles": 4742187,
+   "state": "debug",
+   "player": {
+    "x": 115.3,
+    "y": 487.9,
+    "z": -748.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-17__setup.png",
+   "calls": 209,
+   "triangles": 6741757,
+   "state": "ride",
+   "player": {
+    "x": 82.7,
+    "y": 509.5,
+    "z": -815.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-17.png",
+   "calls": 187,
+   "triangles": 5400755,
+   "state": "debug",
+   "player": {
+    "x": 82.7,
+    "y": 509.5,
+    "z": -815.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-18__setup.png",
+   "calls": 158,
+   "triangles": 5297515,
+   "state": "ride",
+   "player": {
+    "x": -85.5,
+    "y": 481.3,
+    "z": -732.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-18.png",
+   "calls": 159,
+   "triangles": 4975746,
+   "state": "debug",
+   "player": {
+    "x": -85.5,
+    "y": 481.3,
+    "z": -732.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-19.png",
+   "calls": 154,
+   "triangles": 5888929,
+   "state": "ride",
+   "player": {
+    "x": -77.3,
+    "y": 496.8,
+    "z": -682.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-20.png",
+   "calls": 228,
+   "triangles": 6840249,
+   "state": "ride",
+   "player": {
+    "x": 318.9,
+    "y": 517.6,
+    "z": -677.4,
+    "speed": 2.48
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-21.png",
+   "calls": 164,
+   "triangles": 6111753,
+   "state": "debug",
+   "player": {
+    "x": 318.8,
+    "y": 517.6,
+    "z": -677.1,
+    "speed": 2.57
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-22.png",
+   "calls": 240,
+   "triangles": 7066793,
+   "state": "ride",
+   "player": {
+    "x": 339.7,
+    "y": 520.7,
+    "z": -702.6,
+    "speed": 3.21
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-23.png",
+   "calls": 179,
+   "triangles": 5437501,
+   "state": "ride",
+   "player": {
+    "x": 258,
+    "y": 505.7,
+    "z": -553,
+    "speed": 1.64
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-24.png",
+   "calls": 162,
+   "triangles": 5421075,
+   "state": "debug",
+   "player": {
+    "x": 258,
+    "y": 505.7,
+    "z": -552.9,
+    "speed": 1.66
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-25.png",
+   "calls": 197,
+   "triangles": 5309953,
+   "state": "ride",
+   "player": {
+    "x": 576.9,
+    "y": 530,
+    "z": -680.2,
+    "speed": 1.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-26.png",
+   "calls": 289,
+   "triangles": 9673757,
+   "state": "debug",
+   "player": {
+    "x": 576.9,
+    "y": 530,
+    "z": -680.2,
+    "speed": 1.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-27__setup.png",
+   "calls": 172,
+   "triangles": 6312796,
+   "state": "ride",
+   "player": {
+    "x": 403.2,
+    "y": 499.5,
+    "z": -555.8,
+    "speed": 1.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-27.png",
+   "calls": 127,
+   "triangles": 4649873,
+   "state": "debug",
+   "player": {
+    "x": 403.3,
+    "y": 499.5,
+    "z": -555.8,
+    "speed": 1.04
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/v-stfrancois-w12-28.png",
+   "calls": 208,
+   "triangles": 5865836,
+   "state": "ride",
+   "player": {
+    "x": 692.9,
+    "y": 525.8,
+    "z": -634.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-01-cu01.png",
+   "calls": 132,
+   "triangles": 4788336,
+   "state": "debug",
+   "player": {
+    "x": 692.9,
+    "y": 525.8,
+    "z": -634.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-01-p069-left__setup.png",
+   "calls": 130,
+   "triangles": 5144514,
+   "state": "ride",
+   "player": {
+    "x": 484.5,
+    "y": 509.2,
+    "z": -575.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-01-p069-left.png",
+   "calls": 123,
+   "triangles": 4841755,
+   "state": "debug",
+   "player": {
+    "x": 484.5,
+    "y": 509.2,
+    "z": -575.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-01-p132-right__setup.png",
+   "calls": 196,
+   "triangles": 5806010,
+   "state": "ride",
+   "player": {
+    "x": 695.6,
+    "y": 515.9,
+    "z": -557.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-01-p132-right.png",
+   "calls": 119,
+   "triangles": 4604321,
+   "state": "debug",
+   "player": {
+    "x": 695.6,
+    "y": 515.9,
+    "z": -557.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-02-p021.png",
+   "calls": 153,
+   "triangles": 5263553,
+   "state": "ride",
+   "player": {
+    "x": 158.1,
+    "y": 513,
+    "z": -813.6,
+    "speed": 1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-03-courtyard__setup.png",
+   "calls": 228,
+   "triangles": 7496344,
+   "state": "ride",
+   "player": {
+    "x": 221.3,
+    "y": 509.2,
+    "z": -605.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-03-courtyard.png",
+   "calls": 187,
+   "triangles": 5216517,
+   "state": "debug",
+   "player": {
+    "x": 221.3,
+    "y": 509.2,
+    "z": -605.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-04-p067.png",
+   "calls": 185,
+   "triangles": 6030111,
+   "state": "ride",
+   "player": {
+    "x": 529.3,
+    "y": 510.1,
+    "z": -577,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-05-cu04.png",
+   "calls": 185,
+   "triangles": 4726767,
+   "state": "debug",
+   "player": {
+    "x": 529.3,
+    "y": 510.1,
+    "z": -577,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-05-p025.png",
+   "calls": 131,
+   "triangles": 4677967,
+   "state": "ride",
+   "player": {
+    "x": 197.7,
+    "y": 509.8,
+    "z": -762.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-08-mercerie__setup.png",
+   "calls": 251,
+   "triangles": 7097074,
+   "state": "ride",
+   "player": {
+    "x": 59.9,
+    "y": 506.4,
+    "z": -818.5,
+    "speed": 3.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-08-mercerie.png",
+   "calls": 147,
+   "triangles": 4970821,
+   "state": "debug",
+   "player": {
+    "x": 59.7,
+    "y": 506.4,
+    "z": -818.5,
+    "speed": 3.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-10-langallerie.png",
+   "calls": 173,
+   "triangles": 5731029,
+   "state": "ride",
+   "player": {
+    "x": 326.5,
+    "y": 514.1,
+    "z": -645.7,
+    "speed": 2.55
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-10-marterey.png",
+   "calls": 199,
+   "triangles": 5458391,
+   "state": "ride",
+   "player": {
+    "x": 373.8,
+    "y": 524.9,
+    "z": -732.9,
+    "speed": 2.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-12-p061.png",
+   "calls": 268,
+   "triangles": 6678471,
+   "state": "ride",
+   "player": {
+    "x": 592.9,
+    "y": 521.6,
+    "z": -659.2,
+    "speed": 6.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-13-stfrancois__setup.png",
+   "calls": 157,
+   "triangles": 5693705,
+   "state": "ride",
+   "player": {
+    "x": -45.8,
+    "y": 494.1,
+    "z": -569,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-13-stfrancois.png",
+   "calls": 171,
+   "triangles": 5618352,
+   "state": "debug",
+   "player": {
+    "x": -45.8,
+    "y": 494.1,
+    "z": -569,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-15-benjamin-constant.png",
+   "calls": 148,
+   "triangles": 5096821,
+   "state": "ride",
+   "player": {
+    "x": 230.1,
+    "y": 505.3,
+    "z": -562.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-16-holycow__setup.png",
+   "calls": 223,
+   "triangles": 7492865,
+   "state": "ride",
+   "player": {
+    "x": 182.3,
+    "y": 504.1,
+    "z": -664.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-16-holycow.png",
+   "calls": 128,
+   "triangles": 4710650,
+   "state": "debug",
+   "player": {
+    "x": 182.3,
+    "y": 504.1,
+    "z": -664.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-17-douane.png",
+   "calls": 170,
+   "triangles": 5451734,
+   "state": "ride",
+   "player": {
+    "x": 394.4,
+    "y": 524.1,
+    "z": -786.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-17-p057-left__setup.png",
+   "calls": 115,
+   "triangles": 4656984,
+   "state": "ride",
+   "player": {
+    "x": 651.9,
+    "y": 538.9,
+    "z": -686.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-17-p057-left.png",
+   "calls": 130,
+   "triangles": 4366629,
+   "state": "debug",
+   "player": {
+    "x": 651.9,
+    "y": 538.9,
+    "z": -686.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-25-hedge.png",
+   "calls": 218,
+   "triangles": 7122412,
+   "state": "ride",
+   "player": {
+    "x": 605.8,
+    "y": 538.3,
+    "z": -794.1,
+    "speed": 2.41
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-27-bgcafe.png",
+   "calls": 235,
+   "triangles": 6552663,
+   "state": "ride",
+   "player": {
+    "x": -1.7,
+    "y": 494.4,
+    "z": -656.2,
+    "speed": 0.92
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-27-chapeau__setup.png",
+   "calls": 135,
+   "triangles": 5061773,
+   "state": "ride",
+   "player": {
+    "x": 258.4,
+    "y": 505.7,
+    "z": -553.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-27-chapeau.png",
+   "calls": 183,
+   "triangles": 5341617,
+   "state": "debug",
+   "player": {
+    "x": 258.4,
+    "y": 505.7,
+    "z": -553.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-28-fp__setup.png",
+   "calls": 155,
+   "triangles": 5931690,
+   "state": "ride",
+   "player": {
+    "x": -85,
+    "y": 493.8,
+    "z": -588,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-w12-28-fp.png",
+   "calls": 167,
+   "triangles": 6245620,
+   "state": "ride",
+   "player": {
+    "x": -85,
+    "y": 493.8,
+    "z": -588,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-ride-stfrancois-setup.png",
+   "calls": 154,
+   "triangles": 5566095,
+   "state": "ride",
+   "player": {
+    "x": -35,
+    "y": 494.2,
+    "z": -567,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-ride-stfrancois-moving.png",
+   "calls": 209,
+   "triangles": 7388649,
+   "state": "ride",
+   "player": {
+    "x": -23.8,
+    "y": 494.4,
+    "z": -565.4,
+    "speed": 4.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/verify/ex-ride-stfrancois-stop.png",
+   "calls": 157,
+   "triangles": 5634069,
+   "state": "ride",
+   "player": {
+    "x": -17.2,
+    "y": 494.3,
+    "z": -563.7,
+    "speed": 4.47
+   }
+  }
+ ]
+}

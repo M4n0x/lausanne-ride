@@ -3,8 +3,8 @@
  "source": "swisstopo swissBUILDINGS3D 3.0 (2020, LOD2) + SWISSIMAGE 2 m roof colours; names (c) OpenStreetMap contributors",
  "buildings": 2754,
  "canopies": 55,
- "colliderRings": 3787,
- "triangles": 586088,
+ "colliderRings": 3789,
+ "triangles": 586418,
  "stats": {
   "soffit_feet_kept": 45,
   "wall_tris": 308578,
@@ -3305,7 +3305,7 @@
  "osmPassageWays": 173,
  "landmarks": [
   {
-   "name": "Cathédrale Notre-Dame de Lausanne",
+   "name": "Cath\u00e9drale Notre-Dame de Lausanne",
    "x": 112.3,
    "z": -932,
    "ids": [
@@ -3314,7 +3314,7 @@
    "top": 597.1
   },
   {
-   "name": "Château Saint-Maire",
+   "name": "Ch\u00e2teau Saint-Maire",
    "x": 141.7,
    "z": -1174.8,
    "ids": [
@@ -3325,7 +3325,7 @@
  ],
  "notable": [
   {
-   "name": "Château d'Ouchy",
+   "name": "Ch\u00e2teau d'Ouchy",
    "x": -511.2,
    "z": 823.5,
    "ids": [
@@ -3343,7 +3343,7 @@
    "top": 431.9
   },
   {
-   "name": "Aula des Cèdres",
+   "name": "Aula des C\u00e8dres",
    "x": -1024.6,
    "z": 121.3,
    "ids": [
@@ -3352,7 +3352,7 @@
    "top": 435.2
   },
   {
-   "name": "Hôtel Beau-Rivage Palace",
+   "name": "H\u00f4tel Beau-Rivage Palace",
    "x": -296.1,
    "z": 690.7,
    "ids": [
@@ -3361,7 +3361,7 @@
    "top": 409.9
   },
   {
-   "name": "Église du Sacré-Coeur",
+   "name": "\u00c9glise du Sacr\u00e9-Coeur",
    "x": -256.5,
    "z": 418.7,
    "ids": [
@@ -3379,7 +3379,7 @@
    "top": 422.1
   },
   {
-   "name": "Église de la Croix d’Ouchy",
+   "name": "\u00c9glise de la Croix d\u2019Ouchy",
    "x": -328.1,
    "z": 329.9,
    "ids": [
@@ -3388,7 +3388,7 @@
    "top": 436.4
   },
   {
-   "name": "Fédération Équestre Internationale (FEI), HM King Hussein I Building",
+   "name": "F\u00e9d\u00e9ration \u00c9questre Internationale (FEI), HM King Hussein I Building",
    "x": -418.6,
    "z": 213.1,
    "ids": [
@@ -3406,7 +3406,7 @@
    "top": 454.5
   },
   {
-   "name": "Musée Cantonal des Beaux-Arts",
+   "name": "Mus\u00e9e Cantonal des Beaux-Arts",
    "x": -672.1,
    "z": -423.6,
    "ids": [
@@ -3424,7 +3424,7 @@
    "top": 511.6
   },
   {
-   "name": "Église évangélique de Villard",
+   "name": "\u00c9glise \u00e9vang\u00e9lique de Villard",
    "x": -1019.3,
    "z": -313.9,
    "ids": [
@@ -3460,7 +3460,7 @@
    "top": 521.2
   },
   {
-   "name": "Mosquée de Lausanne",
+   "name": "Mosqu\u00e9e de Lausanne",
    "x": -547.7,
    "z": -167.3,
    "ids": [
@@ -3478,7 +3478,7 @@
    "top": 447.9
   },
   {
-   "name": "Pavillon thaïlandais",
+   "name": "Pavillon tha\u00eflandais",
    "x": 520.9,
    "z": 893.3,
    "ids": [
@@ -3505,7 +3505,7 @@
    "top": 403.6
   },
   {
-   "name": "Musée Olympique",
+   "name": "Mus\u00e9e Olympique",
    "x": 7.6,
    "z": 614.3,
    "ids": [
@@ -3514,7 +3514,7 @@
    "top": 409.2
   },
   {
-   "name": "Chapelle de la Présentation de Marie",
+   "name": "Chapelle de la Pr\u00e9sentation de Marie",
    "x": 289.3,
    "z": 421.9,
    "ids": [
@@ -3523,7 +3523,7 @@
    "top": 442.8
   },
   {
-   "name": "Chapelle du Collège de Champittet",
+   "name": "Chapelle du Coll\u00e8ge de Champittet",
    "x": 588.2,
    "z": 677.3,
    "ids": [
@@ -3532,7 +3532,7 @@
    "top": 420
   },
   {
-   "name": "Église de Villamont",
+   "name": "\u00c9glise de Villamont",
    "x": 386.3,
    "z": -479.2,
    "ids": [
@@ -3541,7 +3541,7 @@
    "top": 509.2
   },
   {
-   "name": "Église Saint-François",
+   "name": "\u00c9glise Saint-Fran\u00e7ois",
    "x": -45.1,
    "z": -609.3,
    "ids": [
@@ -3568,7 +3568,7 @@
    "top": 480.7
   },
   {
-   "name": "Galeries Saint-François",
+   "name": "Galeries Saint-Fran\u00e7ois",
    "x": 70.7,
    "z": -611.2,
    "ids": [
@@ -3577,7 +3577,7 @@
    "top": 528.9
   },
   {
-   "name": "Tribunal Fédéral",
+   "name": "Tribunal F\u00e9d\u00e9ral",
    "x": 797.6,
    "z": -609.8,
    "ids": [
@@ -3588,7 +3588,7 @@
    "top": 556.1
   },
   {
-   "name": "Chapelle de Béthusy",
+   "name": "Chapelle de B\u00e9thusy",
    "x": 761.3,
    "z": -701.4,
    "ids": [
@@ -3597,7 +3597,7 @@
    "top": 550
   },
   {
-   "name": "Fédération Internationale de Natation",
+   "name": "F\u00e9d\u00e9ration Internationale de Natation",
    "x": 652.7,
    "z": -287.4,
    "ids": [
@@ -3606,7 +3606,7 @@
    "top": 511
   },
   {
-   "name": "Église du Saint-Rédempteur",
+   "name": "\u00c9glise du Saint-R\u00e9dempteur",
    "x": 689.1,
    "z": -268.9,
    "ids": [
@@ -3615,7 +3615,7 @@
    "top": 505.6
   },
   {
-   "name": "Tour néogothique",
+   "name": "Tour n\u00e9ogothique",
    "x": 737.6,
    "z": -684.4,
    "ids": [
@@ -3651,7 +3651,7 @@
    "top": 455.8
   },
   {
-   "name": "Église Saint-Paul",
+   "name": "\u00c9glise Saint-Paul",
    "x": -1134.3,
    "z": -1464.1,
    "ids": [
@@ -3696,7 +3696,7 @@
    "top": 515.2
   },
   {
-   "name": "Dépôts",
+   "name": "D\u00e9p\u00f4ts",
    "x": -790.3,
    "z": -1128,
    "ids": [
@@ -3705,7 +3705,7 @@
    "top": 507.4
   },
   {
-   "name": "Bioméd",
+   "name": "Biom\u00e9d",
    "x": -805.9,
    "z": -1163.7,
    "ids": [
@@ -3732,7 +3732,7 @@
    "top": 527.5
   },
   {
-   "name": "Dépôts",
+   "name": "D\u00e9p\u00f4ts",
    "x": -826.6,
    "z": -1183.1,
    "ids": [
@@ -3741,7 +3741,7 @@
    "top": 527.5
   },
   {
-   "name": "Bibliothèque Jeunesse",
+   "name": "Biblioth\u00e8que Jeunesse",
    "x": -947,
    "z": -1205.2,
    "ids": [
@@ -3750,7 +3750,7 @@
    "top": 520.8
   },
   {
-   "name": "Déchetterie",
+   "name": "D\u00e9chetterie",
    "x": -839,
    "z": -1186.5,
    "ids": [
@@ -3759,7 +3759,7 @@
    "top": 527.5
   },
   {
-   "name": "Hôpital ophtalmique Jules-Gonin",
+   "name": "H\u00f4pital ophtalmique Jules-Gonin",
    "x": -877.6,
    "z": -1178.4,
    "ids": [
@@ -3768,7 +3768,7 @@
    "top": 527.5
   },
   {
-   "name": "Pathé Flon",
+   "name": "Path\u00e9 Flon",
    "x": -554.2,
    "z": -870.9,
    "ids": [
@@ -3777,7 +3777,7 @@
    "top": 494.3
   },
   {
-   "name": "Église Saint-Laurent",
+   "name": "\u00c9glise Saint-Laurent",
    "x": -233,
    "z": -900.1,
    "ids": [
@@ -3786,7 +3786,7 @@
    "top": 526.1
   },
   {
-   "name": "Église des Terreaux",
+   "name": "\u00c9glise des Terreaux",
    "x": -453.2,
    "z": -980.6,
    "ids": [
@@ -3813,7 +3813,7 @@
    "top": 543.6
   },
   {
-   "name": "Église évangélique réformée du canton de Vaud",
+   "name": "\u00c9glise \u00e9vang\u00e9lique r\u00e9form\u00e9e du canton de Vaud",
    "x": -520.9,
    "z": -1260.2,
    "ids": [
@@ -3831,7 +3831,7 @@
    "top": 551.1
   },
   {
-   "name": "Bâtiment administratif",
+   "name": "B\u00e2timent administratif",
    "x": -617.4,
    "z": -867.8,
    "ids": [
@@ -3840,7 +3840,7 @@
    "top": 496.2
   },
   {
-   "name": "Château de Beaulieu",
+   "name": "Ch\u00e2teau de Beaulieu",
    "x": -693.5,
    "z": -1462.1,
    "ids": [
@@ -3849,7 +3849,7 @@
    "top": 546.2
   },
   {
-   "name": "Village Mosaïque (Église évangélique méthodiste)",
+   "name": "Village Mosa\u00efque (\u00c9glise \u00e9vang\u00e9lique m\u00e9thodiste)",
    "x": -139.8,
    "z": -1073.3,
    "ids": [
@@ -3867,7 +3867,7 @@
    "top": 516.2
   },
   {
-   "name": "Fédération Internationale de Hockey (FIH)",
+   "name": "F\u00e9d\u00e9ration Internationale de Hockey (FIH)",
    "x": -245.5,
    "z": -1487.4,
    "ids": [
@@ -3876,7 +3876,7 @@
    "top": 567
   },
   {
-   "name": "Cathédrale Notre-Dame de Lausanne",
+   "name": "Cath\u00e9drale Notre-Dame de Lausanne",
    "x": 112.3,
    "z": -932,
    "ids": [
@@ -3885,7 +3885,7 @@
    "top": 597.1
   },
   {
-   "name": "Pyxis - Maison de la culture et de l'exploration numérique",
+   "name": "Pyxis - Maison de la culture et de l'exploration num\u00e9rique",
    "x": 109.9,
    "z": -871,
    "ids": [
@@ -3894,7 +3894,7 @@
    "top": 546.5
   },
   {
-   "name": "Ancien évêché de Lausanne",
+   "name": "Ancien \u00e9v\u00each\u00e9 de Lausanne",
    "x": 76.2,
    "z": -878,
    "ids": [
@@ -3903,7 +3903,7 @@
    "top": 538
   },
   {
-   "name": "Hôtel de Ville",
+   "name": "H\u00f4tel de Ville",
    "x": -87.7,
    "z": -841.9,
    "ids": [
@@ -3912,7 +3912,7 @@
    "top": 522.3
   },
   {
-   "name": "Département de la Formation, de la Jeunesse et de la Culture",
+   "name": "D\u00e9partement de la Formation, de la Jeunesse et de la Culture",
    "x": 169.4,
    "z": -1234.2,
    "ids": [
@@ -3930,7 +3930,7 @@
    "top": 561.4
   },
   {
-   "name": "Chapelle de la Congrégation catholique apostolique",
+   "name": "Chapelle de la Congr\u00e9gation catholique apostolique",
    "x": 356,
    "z": -1072,
    "ids": [
@@ -3948,7 +3948,7 @@
    "top": 543
   },
   {
-   "name": "Hôpital de la Mercerie",
+   "name": "H\u00f4pital de la Mercerie",
    "x": 122.2,
    "z": -805.1,
    "ids": [
@@ -3957,7 +3957,7 @@
    "top": 534.8
   },
   {
-   "name": "Ancien Église de la Mercerie",
+   "name": "Ancien \u00c9glise de la Mercerie",
    "x": 67.4,
    "z": -805.7,
    "ids": [
@@ -3966,7 +3966,7 @@
    "top": 534.8
   },
   {
-   "name": "Château Saint-Maire",
+   "name": "Ch\u00e2teau Saint-Maire",
    "x": 141.7,
    "z": -1174.8,
    "ids": [
@@ -3993,7 +3993,7 @@
    "top": 590.9
   },
   {
-   "name": "Bibliothèque du CIRA",
+   "name": "Biblioth\u00e8que du CIRA",
    "x": 888.8,
    "z": -1333.3,
    "ids": [
@@ -4002,7 +4002,7 @@
    "top": 600
   },
   {
-   "name": "Château de Béthusy",
+   "name": "Ch\u00e2teau de B\u00e9thusy",
    "x": 934.2,
    "z": -969.3,
    "ids": [
@@ -4022,15 +4022,16 @@
  ],
  "mesh": {
   "file": "buildings/buildings.bin.gz",
-  "bytes": 4385983,
-  "rawBytes": 5282980,
+  "bytes": 4386676,
+  "rawBytes": 5284424,
   "chunks": 100,
-  "triangles": 586088,
-  "vertices": 682467
+  "triangles": 586418,
+  "vertices": 682795
  },
  "footprints": {
   "file": "buildings/footprints.bin.gz",
-  "bytes": 385163
+  "bytes": 385198
  },
- "totalBytes": 4771146
+ "totalBytes": 4771874,
+ "colliderPatches": 4
 }

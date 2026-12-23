@@ -1,0 +1,99 @@
+{
+ "ready": true,
+ "loadMs": 5214,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 52,
+  "layers": {
+   "metro": 18,
+   "rail": 18,
+   "grass": 18,
+   "people": 48,
+   "signs": 63,
+   "boats": 68,
+   "traffic": 72,
+   "docks": 249,
+   "props": 404,
+   "landmarks": 475,
+   "heroes": 552,
+   "hero-gare": 581,
+   "audio": 628,
+   "hero-ouchy": 742,
+   "trees": 972,
+   "walls": 1018,
+   "hero-palud": 1120,
+   "hero-flon": 1358,
+   "horizon": 1472,
+   "terrain": 1686,
+   "sky": 1806,
+   "buildings": 1904,
+   "hero-stfrancois": 1968,
+   "hero-lakeside": 1992,
+   "water": 2629,
+   "clouds": 2871,
+   "roads": 3664
+  },
+  "colliders": {
+   "traffic": 73,
+   "metro": 73,
+   "roads": 230,
+   "docks": 249,
+   "heroes": 481,
+   "rail": 481,
+   "hero-ouchy": 482,
+   "hero-gare": 484,
+   "hero-stfrancois": 484,
+   "hero-flon": 487,
+   "hero-palud": 629,
+   "hero-lakeside": 629,
+   "props": 670,
+   "trees": 972,
+   "walls": 1018,
+   "buildings": 1213
+  },
+  "ready": 4759,
+  "warmup": 903
+ },
+ "errors": [],
+ "frames": 199,
+ "loaded": {
+  "requests": 187,
+  "bytes": 26938454,
+  "failed": 0
+ },
+ "render": {
+  "calls": 168,
+  "triangles": 4767906,
+  "geometries": 268,
+  "textures": 328
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu09-liondor-detached-shop-wide.png",
+   "calls": 168,
+   "triangles": 5025770,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/stfrancois/closeup/cu10-caroline-trench-cars.png",
+   "calls": 216,
+   "triangles": 6236414,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

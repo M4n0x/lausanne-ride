@@ -165,3 +165,25 @@ test('buildings: known passages are open (robot spots), canopies and covered bri
   // landmarks stay solid at their centre (cathedral, Château Saint-Maire)
   for (const l of meta.landmarks) assert.ok(!open(l.x, l.z), `${l.name} open`);
 });
+
+// round 6 (fix-w13): spot cuts of the shipped collider rings (pipeline/buildings/collider_patch.py) are in the
+// shipped file: no ring of the patched building covers the way centreline near the robot spot
+test('buildings: collider patches are applied (ways clear of their building ring at the robot spots)', async () => {
+  const patches = JSON.parse(fs.readFileSync(path.resolve(DATA, '../../../pipeline/buildings/collider_patches.json'), 'utf8')).patches;
+  const roads = JSON.parse(fs.readFileSync(path.resolve(DATA, '../roads/roads.json'), 'utf8')).ways;
+  const byId = new Map(roads.map((w) => [w.id, w]));
+  for (const p of patches.filter((q) => q.op === 'cut')) {
+    const w = byId.get(p.way);
+    if (!w) continue;   // the way left roads.json: nothing to keep open
+    const mine = rings.filter((r) => r.id === p.building);
+    let bad = 0;
+    for (let i = 0; i + 3 < w.pts.length; i += 2) {
+      for (let t = 0; t <= 1; t += 0.05) {
+        const x = w.pts[i] + (w.pts[i + 2] - w.pts[i]) * t, z = w.pts[i + 1] + (w.pts[i + 3] - w.pts[i + 1]) * t;
+        if (Math.hypot(x - p.at[0], z - p.at[1]) > p.radius - 0.2) continue;
+        if (mine.some((r) => pointInRing(x, z, r.ring) && distToRing(x, z, r.ring) > 0.05)) bad++;
+      }
+    }
+    assert.equal(bad, 0, `building ${p.building} still covers way ${p.way} near ${p.at}`);
+  }
+});

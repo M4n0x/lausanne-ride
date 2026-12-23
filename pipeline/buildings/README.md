@@ -97,6 +97,8 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
    Render-only rebuild while keeping the collider files byte-identical (e.g. the terrain moved meanwhile):
    back up `public/data/buildings/`, run build.py + encode.mjs, then
    `node reports/facades/keep-colliders.mjs <backup dir>` (restores footprints, roofways, collider parts of meta).
+   Then `.venv/bin/python -I pipeline/buildings/collider_patch.py`: spot cuts of the shipped rings listed in
+   `collider_patches.json` (robot wall-on-way fixes; idempotent; `test/buildings.test.js` checks they are applied).
 9. Winding normalised (CCW = outside) so the renderer can use `shadowSide = BackSide`.
 10. Merged per 250 m chunk (by footprint centroid), welded; footprints: holes split into simple rings.
 

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "f01a-placette-tp",
+    "teleport": [199.0, -1259.9, -1.439],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2000
+  },
+  {
+    "name": "f01-placette-tunnel-east-after-tp",
+    "cam": [195, 519, -1260, 172, 518, -1262],
+    "wait": 1500
+  },
+  {
+    "name": "f02-p066-floating-blocks",
+    "cam": [-380, 505, -1042, -390, 507, -1028],
+    "wait": 1500
+  },
+  {
+    "name": "f03-p126-pierre-viret-beam",
+    "cam": [45, 515, -844, 62, 520, -856],
+    "wait": 1500
+  },
+  {
+    "name": "f04-p128-cobble-cliff",
+    "cam": [0, 507, -882, 8, 504, -894],
+    "wait": 1500
+  },
+  {
+    "name": "f05-p069-st-laurent-torn",
+    "cam": [-314, 502, -985, -327, 503, -996],
+    "wait": 1500
+  },
+  {
+    "name": "f06-p138-chaucrau-hollow",
+    "cam": [-235, 502, -944, -244, 504, -932],
+    "wait": 1500
+  }
+]

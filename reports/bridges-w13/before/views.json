@@ -1,0 +1,9 @@
+[
+ {"name":"bess-side-s-low","cam":[250.3,497,-816.8,198.75,503,-769.4],"wait":2500},
+ {"name":"bess-side-s-far","cam":[290,522,-850,198.75,503,-769.4],"wait":1500},
+ {"name":"bess-side-n-low","cam":[147.2,497,-722.0,198.75,503,-769.4],"wait":1500},
+ {"name":"bess-under","cam":[205,494.5,-760,180,506,-790],"wait":1500},
+ {"name":"bess-deck-chase","teleport":[223.6,-742.4,-0.744],"wait":2500},
+ {"name":"bess-deck-first","eval":"__game.ctx.player.cameraRig.setMode('first')","wait":1500},
+ {"name":"bess-aerial","cam":[260,575,-700,198.75,500,-769.4],"wait":1500}
+]

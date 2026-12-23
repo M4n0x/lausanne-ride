@@ -111,6 +111,11 @@ export default {
         (stats.buildings[bd.key] ??= {})[lod] = st[bd.key];
         await frame();
       }
+      if (data.skirts?.length) { // roof skirts on generic buildings (build.js)
+        const { builder, stats: st } = buildStFrancois(data, { lod, only: ['skirts'] });
+        builders.push(builder);
+        for (const [k, n] of Object.entries(st)) (stats.buildings[k] ??= {})[lod] = n;
+      }
       if (data.chapel) {
         const { builder, triangles } = buildChapel(data.chapel);
         builders.push(builder);

@@ -19,7 +19,7 @@
  "corridors": {
   "step": "pipeline/terrain/condition_corridors.py",
   "ways": 6163,
-  "cellsChanged": 871325
+  "cellsChanged": 872023
  },
- "encoded": {"file":"height.a172b108.gz","format":"med-zigzag-planes/u16","cols":1250,"rows":1500,"checksum":"a172b108","stamp":"1250x1500|300|0.01|366.99|601.6500000000001|871325","bytes":1120405,"sourceBytes":3750000,"step":"pipeline/terrain/encode_height.mjs"}
+ "encoded": {"file":"height.33aa075d.gz","format":"med-zigzag-planes/u16","cols":1250,"rows":1500,"checksum":"33aa075d","stamp":"1250x1500|300|0.01|366.99|601.6500000000001|872023","bytes":1119323,"sourceBytes":3750000,"step":"pipeline/terrain/encode_height.mjs"}
 }

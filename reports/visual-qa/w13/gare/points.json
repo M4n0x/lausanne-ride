@@ -1,0 +1,1672 @@
+[
+ {
+  "name": "p000-unnamed",
+  "x": -895,
+  "z": -502.1,
+  "heading": 1.767,
+  "street": null,
+  "way": 921499181,
+  "kind": "cycleway",
+  "bridge": false
+ },
+ {
+  "name": "p001-unnamed",
+  "x": -838.6,
+  "z": -486.8,
+  "heading": 1.912,
+  "street": null,
+  "way": 1060440268,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p002-unnamed",
+  "x": -803.8,
+  "z": -474.4,
+  "heading": -1.23,
+  "street": null,
+  "way": 1060440268,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p003-unnamed",
+  "x": -718.4,
+  "z": -548.5,
+  "heading": 2.128,
+  "street": null,
+  "way": 995959770,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p004-avenue-william-fraisse",
+  "x": -688.8,
+  "z": -448.5,
+  "heading": -1.253,
+  "street": "Avenue William-Fraisse",
+  "way": 995955407,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p005-avenue-louis-ruchonnet",
+  "x": -656.3,
+  "z": -519.4,
+  "heading": 2.137,
+  "street": "Avenue Louis-Ruchonnet",
+  "way": 447185653,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p006-chemin-de-mornex",
+  "x": -640,
+  "z": -548.3,
+  "heading": 1.842,
+  "street": "Chemin de Mornex",
+  "way": 486131398,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p007-chemin-de-mornex",
+  "x": -614.1,
+  "z": -541.2,
+  "heading": -1.311,
+  "street": "Chemin de Mornex",
+  "way": 31693944,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p008-chemin-de-mornex",
+  "x": -578.3,
+  "z": -531.6,
+  "heading": 1.856,
+  "street": "Chemin de Mornex",
+  "way": 31693944,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p009-chemin-de-mornex",
+  "x": -542.7,
+  "z": -521.6,
+  "heading": -1.299,
+  "street": "Chemin de Mornex",
+  "way": 31693944,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p010-unnamed",
+  "x": -515.5,
+  "z": -441.3,
+  "heading": -1.017,
+  "street": null,
+  "way": 862084481,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p011-unnamed",
+  "x": -492.7,
+  "z": -497.9,
+  "heading": 1.971,
+  "street": null,
+  "way": 1359071523,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p012-chemin-des-charmettes",
+  "x": -447.6,
+  "z": -531.7,
+  "heading": -2.741,
+  "street": "Chemin des Charmettes",
+  "way": 333455545,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p013-unnamed",
+  "x": -431.8,
+  "z": -506.2,
+  "heading": 0.305,
+  "street": null,
+  "way": 76116682,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p014-rue-du-petit-chene",
+  "x": -349,
+  "z": -437.1,
+  "heading": -2.203,
+  "street": "Rue du Petit-Chêne",
+  "way": 344135861,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p015-chemin-de-mornex",
+  "x": -320.9,
+  "z": -458.9,
+  "heading": -1.875,
+  "street": "Chemin de Mornex",
+  "way": 25874688,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p016-rue-du-petit-chene",
+  "x": -294.5,
+  "z": -467.3,
+  "heading": -1.919,
+  "street": "Rue du Petit-Chêne",
+  "way": 44660098,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p017-rue-du-petit-chene",
+  "x": -259.9,
+  "z": -480.3,
+  "heading": -1.931,
+  "street": "Rue du Petit-Chêne",
+  "way": 44660098,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p018-avenue-sainte-luce",
+  "x": -226.8,
+  "z": -439.4,
+  "heading": 1.871,
+  "street": "Avenue Sainte-Luce",
+  "way": 229151145,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p019-avenue-louis-agassiz",
+  "x": -195.9,
+  "z": -466,
+  "heading": 1.904,
+  "street": "Avenue Louis-Agassiz",
+  "way": 25422188,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p020-rue-du-midi",
+  "x": -163.2,
+  "z": -489.7,
+  "heading": -1.283,
+  "street": "Rue du Midi",
+  "way": 24537715,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p021-rue-edward-gibbon",
+  "x": -154.8,
+  "z": -511.5,
+  "heading": 1.869,
+  "street": "Rue Edward-Gibbon",
+  "way": 1348258904,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p022-avenue-louis-agassiz",
+  "x": -125.9,
+  "z": -442.1,
+  "heading": 1.884,
+  "street": "Avenue Louis-Agassiz",
+  "way": 25422188,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p023-rue-du-midi",
+  "x": -92.3,
+  "z": -468.6,
+  "heading": -1.279,
+  "street": "Rue du Midi",
+  "way": 24537715,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p024-rue-du-midi",
+  "x": -56.9,
+  "z": -458,
+  "heading": 1.862,
+  "street": "Rue du Midi",
+  "way": 24537715,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p025-rue-du-midi",
+  "x": -21.4,
+  "z": -447.4,
+  "heading": -1.282,
+  "street": "Rue du Midi",
+  "way": 24537715,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p026-rue-de-la-grotte",
+  "x": -2.4,
+  "z": -460.4,
+  "heading": -0.055,
+  "street": "Rue de la Grotte",
+  "way": 5119123,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p027-rue-de-la-grotte",
+  "x": 50.3,
+  "z": -520.9,
+  "heading": 1.629,
+  "street": "Rue de la Grotte",
+  "way": 550669837,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p028-avenue-du-theatre",
+  "x": 124.8,
+  "z": -512.6,
+  "heading": 2.096,
+  "street": "Avenue du Théâtre",
+  "way": 1352266554,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p029-avenue-du-theatre",
+  "x": 156.8,
+  "z": -494.1,
+  "heading": -1.046,
+  "street": "Avenue du Théâtre",
+  "way": 1352266554,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p030-unnamed",
+  "x": 177.4,
+  "z": -506.1,
+  "heading": -1.326,
+  "street": null,
+  "way": 329763636,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p031-avenue-du-theatre",
+  "x": 188.9,
+  "z": -475.6,
+  "heading": 2.096,
+  "street": "Avenue du Théâtre",
+  "way": 1352266554,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p032-unnamed",
+  "x": 209.1,
+  "z": -454.7,
+  "heading": -1.033,
+  "street": null,
+  "way": 1356410359,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p033-chemin-des-magnolias",
+  "x": 221.5,
+  "z": -482.7,
+  "heading": -2.583,
+  "street": "Chemin des Magnolias",
+  "way": 550923094,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p034-avenue-du-theatre",
+  "x": 241,
+  "z": -445.4,
+  "heading": -1.042,
+  "street": "Avenue du Théâtre",
+  "way": 1352266556,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p035-chemin-des-magnolias",
+  "x": 252.3,
+  "z": -499.5,
+  "heading": -1.329,
+  "street": "Chemin des Magnolias",
+  "way": 52577618,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p036-chemin-des-magnolias",
+  "x": 288.2,
+  "z": -491,
+  "heading": 1.388,
+  "street": "Chemin des Magnolias",
+  "way": 52577618,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p037-chemin-des-magnolias",
+  "x": 304,
+  "z": -521.1,
+  "heading": -2.905,
+  "street": "Chemin des Magnolias",
+  "way": 52577618,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p038-avenue-villamont",
+  "x": 351.8,
+  "z": -465.5,
+  "heading": -2.554,
+  "street": "Avenue Villamont",
+  "way": 518556428,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p039-unnamed",
+  "x": 380.7,
+  "z": -462.9,
+  "heading": 2.212,
+  "street": null,
+  "way": 1330250805,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p040-avenue-villamont",
+  "x": 401.1,
+  "z": -537.7,
+  "heading": -2.555,
+  "street": "Avenue Villamont",
+  "way": 20569673,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p041-chemin-des-trois-rois",
+  "x": 423.3,
+  "z": -443.8,
+  "heading": -2.611,
+  "street": "Chemin des Trois-Rois",
+  "way": 20571033,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p042-chemin-des-trois-rois",
+  "x": 439.9,
+  "z": -475.3,
+  "heading": -2.666,
+  "street": "Chemin des Trois-Rois",
+  "way": 1164426720,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p043-unnamed",
+  "x": 457.5,
+  "z": -440.4,
+  "heading": -1.054,
+  "street": null,
+  "way": 1355618644,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p044-unnamed",
+  "x": 485.2,
+  "z": -523.7,
+  "heading": 2.026,
+  "street": null,
+  "way": 1329922338,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p045-avenue-mon-repos",
+  "x": 492.7,
+  "z": -549.4,
+  "heading": -0.96,
+  "street": "Avenue Mon-Repos",
+  "way": 334300802,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p046-avenue-mon-repos",
+  "x": 517.3,
+  "z": -529.6,
+  "heading": -0.848,
+  "street": "Avenue Mon-Repos",
+  "way": 541308426,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p047-avenue-mon-repos",
+  "x": 546.3,
+  "z": -507,
+  "heading": 2.1,
+  "street": "Avenue Mon-Repos",
+  "way": 32695413,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p048-avenue-mon-repos",
+  "x": 578.1,
+  "z": -488.2,
+  "heading": -1.026,
+  "street": "Avenue Mon-Repos",
+  "way": 32695413,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p049-unnamed",
+  "x": 597.8,
+  "z": -530.1,
+  "heading": -1.468,
+  "street": null,
+  "way": 330256802,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p050-avenue-mon-repos",
+  "x": 612.7,
+  "z": -468.4,
+  "heading": -1.084,
+  "street": "Avenue Mon-Repos",
+  "way": 541313017,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p051-avenue-mon-repos",
+  "x": 644.6,
+  "z": -449.5,
+  "heading": 2.117,
+  "street": "Avenue Mon-Repos",
+  "way": 541313017,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p052-unnamed",
+  "x": 658.1,
+  "z": -546.6,
+  "heading": 0.704,
+  "street": null,
+  "way": 330262294,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p053-unnamed",
+  "x": 694.5,
+  "z": -503.9,
+  "heading": 1.427,
+  "street": null,
+  "way": 330262294,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p054-rue-orient-ville",
+  "x": 678.4,
+  "z": -347,
+  "heading": 2.171,
+  "street": "Rue Orient-Ville",
+  "way": 48406886,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p055-avenue-de-l-avant-poste",
+  "x": 669,
+  "z": -367.5,
+  "heading": 0.528,
+  "street": "Avenue de l'Avant-Poste",
+  "way": 541324296,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p056-avenue-de-l-avant-poste",
+  "x": 653.9,
+  "z": -341.5,
+  "heading": 0.548,
+  "street": "Avenue de l'Avant-Poste",
+  "way": 40765776,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p057-unnamed",
+  "x": 633.4,
+  "z": -354.2,
+  "heading": -1.057,
+  "street": null,
+  "way": 44314694,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p058-avenue-de-l-avant-poste",
+  "x": 608.1,
+  "z": -397.2,
+  "heading": -1.07,
+  "street": "Avenue de l'Avant-Poste",
+  "way": 46787256,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p059-avenue-des-toises",
+  "x": 559.1,
+  "z": -396,
+  "heading": -1.077,
+  "street": "Avenue des Toises",
+  "way": 20570985,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p060-avenue-des-toises",
+  "x": 525.6,
+  "z": -408.5,
+  "heading": 2.061,
+  "street": "Avenue des Toises",
+  "way": 20570985,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p061-rue-belle-fontaine",
+  "x": 460.7,
+  "z": -380.3,
+  "heading": 0.491,
+  "street": "Rue Belle-Fontaine",
+  "way": 541377024,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p062-rue-belle-fontaine",
+  "x": 446.4,
+  "z": -353.3,
+  "heading": -2.657,
+  "street": "Rue Belle-Fontaine",
+  "way": 541377025,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p063-unnamed",
+  "x": 410.3,
+  "z": -311.9,
+  "heading": 1.283,
+  "street": null,
+  "way": 48473271,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p064-avenue-gabriel-de-rumine",
+  "x": 394.3,
+  "z": -357.4,
+  "heading": -1.046,
+  "street": "Avenue Gabriel-de-Rumine",
+  "way": 541377026,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p065-unnamed",
+  "x": 371.4,
+  "z": -358.9,
+  "heading": 2.083,
+  "street": null,
+  "way": 1330140971,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p066-avenue-gabriel-de-rumine",
+  "x": 330.5,
+  "z": -393.1,
+  "heading": -1.055,
+  "street": "Avenue Gabriel-de-Rumine",
+  "way": 24696403,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p067-avenue-villamont",
+  "x": 326.1,
+  "z": -426.8,
+  "heading": -2.555,
+  "street": "Avenue Villamont",
+  "way": 550923090,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p068-avenue-du-theatre",
+  "x": 300.4,
+  "z": -410.9,
+  "heading": 2.087,
+  "street": "Avenue du Théâtre",
+  "way": 1352266557,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p069-rue-beau-sejour",
+  "x": 281.1,
+  "z": -357.5,
+  "heading": -1.278,
+  "street": "Rue Beau-Séjour",
+  "way": 550669839,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p070-rue-charles-monnard",
+  "x": 253.7,
+  "z": -417,
+  "heading": -2.823,
+  "street": "Rue Charles-Monnard",
+  "way": 23395610,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p071-rue-charles-monnard",
+  "x": 230.9,
+  "z": -346.6,
+  "heading": -2.833,
+  "street": "Rue Charles-Monnard",
+  "way": 23395610,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p072-rue-charles-monnard",
+  "x": 219.6,
+  "z": -311.3,
+  "heading": -2.833,
+  "street": "Rue Charles-Monnard",
+  "way": 23395610,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p073-rue-beau-sejour",
+  "x": 149.4,
+  "z": -395.9,
+  "heading": 1.852,
+  "street": "Rue Beau-Séjour",
+  "way": 23395608,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p074-rue-beau-sejour",
+  "x": 78.6,
+  "z": -417.3,
+  "heading": 1.857,
+  "street": "Rue Beau-Séjour",
+  "way": 23395608,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p075-avenue-de-la-gare",
+  "x": 74.2,
+  "z": -323.6,
+  "heading": -3.055,
+  "street": "Avenue de la Gare",
+  "way": 23664624,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p076-rue-beau-sejour",
+  "x": 43.1,
+  "z": -427.8,
+  "heading": -1.275,
+  "street": "Rue Beau-Séjour",
+  "way": 23395608,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p077-unnamed",
+  "x": 33.2,
+  "z": -389.3,
+  "heading": -1.439,
+  "street": null,
+  "way": 338118413,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p078-avenue-de-la-gare",
+  "x": 3.4,
+  "z": -312.6,
+  "heading": -1.482,
+  "street": "Avenue de la Gare",
+  "way": 550608963,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p079-rue-de-la-grotte",
+  "x": -1.7,
+  "z": -362.8,
+  "heading": -2.88,
+  "street": "Rue de la Grotte",
+  "way": 31694005,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p080-avenue-de-la-gare",
+  "x": -33.4,
+  "z": -316.3,
+  "heading": -1.471,
+  "street": "Avenue de la Gare",
+  "way": 24969088,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p081-avenue-sainte-luce",
+  "x": -71.4,
+  "z": -390.5,
+  "heading": 1.842,
+  "street": "Avenue Sainte-Luce",
+  "way": 844768008,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p082-avenue-sainte-luce",
+  "x": -121.2,
+  "z": -405.2,
+  "heading": -1.254,
+  "street": "Avenue Sainte-Luce",
+  "way": 229151145,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p083-avenue-sainte-luce",
+  "x": -156.4,
+  "z": -416.6,
+  "heading": 1.878,
+  "street": "Avenue Sainte-Luce",
+  "way": 229151145,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p084-avenue-sainte-luce",
+  "x": -191.6,
+  "z": -428,
+  "heading": -1.261,
+  "street": "Avenue Sainte-Luce",
+  "way": 229151145,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p085-unnamed",
+  "x": -237.4,
+  "z": -328.4,
+  "heading": -1.468,
+  "street": null,
+  "way": 1356397814,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p086-unnamed",
+  "x": -261.2,
+  "z": -418.5,
+  "heading": 0.209,
+  "street": null,
+  "way": 1031032534,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p087-place-de-la-gare",
+  "x": -309.6,
+  "z": -331.4,
+  "heading": 1.776,
+  "street": "Place de la Gare",
+  "way": 1551304479,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p088-unnamed",
+  "x": -344.6,
+  "z": -370.3,
+  "heading": -1.357,
+  "street": null,
+  "way": 883870845,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p089-rue-du-petit-chene",
+  "x": -345.8,
+  "z": -413.3,
+  "heading": 0.75,
+  "street": "Rue du Petit-Chêne",
+  "way": 344135861,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p090-rue-du-petit-chene",
+  "x": -371.6,
+  "z": -414.9,
+  "heading": 0.216,
+  "street": "Rue du Petit-Chêne",
+  "way": 344135861,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p091-place-de-la-gare",
+  "x": -381.9,
+  "z": -347.1,
+  "heading": 1.787,
+  "street": "Place de la Gare",
+  "way": 1551304479,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p092-unnamed",
+  "x": -406.5,
+  "z": -316.6,
+  "heading": -1.356,
+  "street": null,
+  "way": 59688027,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p093-unnamed",
+  "x": -433.8,
+  "z": -364.6,
+  "heading": 1.171,
+  "street": null,
+  "way": 1039680644,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p094-unnamed",
+  "x": -472.6,
+  "z": -351.4,
+  "heading": -2.903,
+  "street": null,
+  "way": 1224531480,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p095-avenue-william-fraisse",
+  "x": -492.2,
+  "z": -368.5,
+  "heading": -1.629,
+  "street": "Avenue William-Fraisse",
+  "way": 24976123,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p096-avenue-william-fraisse",
+  "x": -528.5,
+  "z": -362.3,
+  "heading": 1.221,
+  "street": "Avenue William-Fraisse",
+  "way": 24976123,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p097-avenue-william-fraisse",
+  "x": -583.4,
+  "z": -413.8,
+  "heading": 1.889,
+  "street": "Avenue William-Fraisse",
+  "way": 995955407,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p098-chemin-des-fleurettes",
+  "x": -764.9,
+  "z": -312.5,
+  "heading": -1.507,
+  "street": "Chemin des Fleurettes",
+  "way": 25792175,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p099-chemin-des-fleurettes",
+  "x": -801.9,
+  "z": -313.2,
+  "heading": -1.609,
+  "street": "Chemin des Fleurettes",
+  "way": 25792175,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p100-chemin-des-epinettes",
+  "x": -846.9,
+  "z": -358.4,
+  "heading": 1.816,
+  "street": "Chemin des Epinettes",
+  "way": 25910986,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p101-chemin-du-mont-tendre",
+  "x": -880.1,
+  "z": -398.5,
+  "heading": -1.267,
+  "street": "Chemin du Mont-Tendre",
+  "way": 25910988,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p102-unnamed",
+  "x": -889.4,
+  "z": -216.2,
+  "heading": -0.098,
+  "street": null,
+  "way": 46770237,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p103-chemin-des-fleurettes",
+  "x": -875.8,
+  "z": -309.8,
+  "heading": -1.637,
+  "street": "Chemin des Fleurettes",
+  "way": 25792175,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p104-unnamed",
+  "x": -866.5,
+  "z": -218.6,
+  "heading": 3.027,
+  "street": null,
+  "way": 46770239,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p105-avenue-du-mont-d-or",
+  "x": -844.5,
+  "z": -274.8,
+  "heading": -1.677,
+  "street": "Avenue du Mont-d'Or",
+  "way": 26927022,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p106-unnamed",
+  "x": -815.3,
+  "z": -190.6,
+  "heading": 1.988,
+  "street": null,
+  "way": 1035125226,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p107-avenue-de-milan",
+  "x": -790.7,
+  "z": -259.1,
+  "heading": 1.07,
+  "street": "Avenue de Milan",
+  "way": 109744227,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p108-unnamed",
+  "x": -748.4,
+  "z": -267.3,
+  "heading": 1.466,
+  "street": null,
+  "way": 1355664230,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p109-chemin-des-epinettes",
+  "x": -731.7,
+  "z": -309.6,
+  "heading": 2.155,
+  "street": "Chemin des Epinettes",
+  "way": 25910985,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p110-unnamed",
+  "x": -712,
+  "z": -273.7,
+  "heading": -1.805,
+  "street": null,
+  "way": 1355664230,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p111-boulevard-de-grancy",
+  "x": -678.9,
+  "z": -275.2,
+  "heading": -1.182,
+  "street": "Boulevard de Grancy",
+  "way": 24969081,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p112-chemin-des-epinettes",
+  "x": -639.5,
+  "z": -297.4,
+  "heading": -1.468,
+  "street": "Chemin des Epinettes",
+  "way": 275198131,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p113-unnamed",
+  "x": -632.7,
+  "z": -262.4,
+  "heading": -1.167,
+  "street": null,
+  "way": 1034154449,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p114-chemin-des-epinettes",
+  "x": -603.8,
+  "z": -288.2,
+  "heading": -1.263,
+  "street": "Chemin des Epinettes",
+  "way": 275198131,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p115-boulevard-de-grancy",
+  "x": -592,
+  "z": -237.6,
+  "heading": -1.12,
+  "street": "Boulevard de Grancy",
+  "way": 416075076,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p116-rue-du-simplon",
+  "x": -568.2,
+  "z": -273.7,
+  "heading": 1.865,
+  "street": "Rue du Simplon",
+  "way": 1393881554,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p117-passage-de-montriond",
+  "x": -548,
+  "z": -200.5,
+  "heading": -2.611,
+  "street": "Passage de Montriond",
+  "way": 26367625,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p118-rue-du-simplon",
+  "x": -532.8,
+  "z": -262.9,
+  "heading": -1.275,
+  "street": "Rue du Simplon",
+  "way": 1393881554,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p119-boulevard-de-grancy",
+  "x": -498.8,
+  "z": -196.1,
+  "heading": 1.884,
+  "street": "Boulevard de Grancy",
+  "way": 416075074,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p120-rue-du-simplon",
+  "x": -457,
+  "z": -241,
+  "heading": -1.262,
+  "street": "Rue du Simplon",
+  "way": 1426391875,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p121-rue-du-simplon",
+  "x": -424.3,
+  "z": -230.8,
+  "heading": -1.27,
+  "street": "Rue du Simplon",
+  "way": 1264600416,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p122-rue-du-simplon",
+  "x": -352.5,
+  "z": -207.7,
+  "heading": 1.866,
+  "street": "Rue du Simplon",
+  "way": 275198133,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p123-rue-du-simplon",
+  "x": -301.1,
+  "z": -191.7,
+  "heading": 1.89,
+  "street": "Rue du Simplon",
+  "way": 33488346,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p124-unnamed",
+  "x": -289.8,
+  "z": -309.9,
+  "heading": -2.933,
+  "street": null,
+  "way": 345760468,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p125-passage-des-saugettes",
+  "x": -220.6,
+  "z": -196.9,
+  "heading": -1.278,
+  "street": "Passage des Saugettes",
+  "way": 26367629,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p126-avenue-d-ouchy",
+  "x": -51.1,
+  "z": -232.6,
+  "heading": 0.268,
+  "street": "Avenue d'Ouchy",
+  "way": 28381479,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p127-avenue-samuel-auguste-andre-",
+  "x": -26.6,
+  "z": -214.8,
+  "heading": -1.032,
+  "street": "Avenue Samuel-Auguste-André-David-Tissot",
+  "way": 1300080408,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p128-unnamed",
+  "x": -6.8,
+  "z": -266.8,
+  "heading": -1.059,
+  "street": null,
+  "way": 1356397809,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p129-avenue-de-la-rasude",
+  "x": 14.8,
+  "z": -248.8,
+  "heading": 2.075,
+  "street": "Avenue de la Rasude",
+  "way": 32387375,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p130-avenue-de-la-rasude",
+  "x": 47.2,
+  "z": -230.9,
+  "heading": 2.075,
+  "street": "Avenue de la Rasude",
+  "way": 32387375,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p131-avenue-de-rosemont",
+  "x": 86.9,
+  "z": -223.3,
+  "heading": -2.449,
+  "street": "Avenue de Rosemont",
+  "way": 32387374,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p132-avenue-de-rosemont",
+  "x": 110.5,
+  "z": -251.8,
+  "heading": -2.449,
+  "street": "Avenue de Rosemont",
+  "way": 32387374,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p133-avenue-de-la-gare",
+  "x": 160,
+  "z": -296.5,
+  "heading": 1.669,
+  "street": "Avenue de la Gare",
+  "way": 24857576,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p134-avenue-de-la-gare",
+  "x": 232,
+  "z": -288.5,
+  "heading": 1.68,
+  "street": "Avenue de la Gare",
+  "way": 550608962,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p135-avenue-juste-olivier",
+  "x": 260.5,
+  "z": -227.7,
+  "heading": -2.77,
+  "street": "Avenue Juste-Olivier",
+  "way": 541377029,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p136-avenue-de-florimont",
+  "x": 302.8,
+  "z": -231.2,
+  "heading": 2.534,
+  "street": "Avenue de Florimont",
+  "way": 29992434,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p137-avenue-de-florimont",
+  "x": 323.9,
+  "z": -200.9,
+  "heading": 2.532,
+  "street": "Avenue de Florimont",
+  "way": 29992434,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p138-rue-belle-fontaine",
+  "x": 380.1,
+  "z": -266,
+  "heading": 0.701,
+  "street": "Rue Belle-Fontaine",
+  "way": 553692491,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p139-chemin-francois-de-lucinge",
+  "x": 402.8,
+  "z": -207.6,
+  "heading": -2.403,
+  "street": "Chemin François-de-Lucinge",
+  "way": 30578131,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p140-chemin-francois-de-lucinge",
+  "x": 454.8,
+  "z": -259,
+  "heading": -2.146,
+  "street": "Chemin François-de-Lucinge",
+  "way": 30578131,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p141-avenue-gabriel-de-rumine",
+  "x": 484,
+  "z": -304.5,
+  "heading": -1.04,
+  "street": "Avenue Gabriel-de-Rumine",
+  "way": 8019830,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p142-unnamed",
+  "x": 522.9,
+  "z": -309.2,
+  "heading": 0.528,
+  "street": null,
+  "way": 44314695,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p143-avenue-gabriel-de-rumine",
+  "x": 539,
+  "z": -271.9,
+  "heading": -1.039,
+  "street": "Avenue Gabriel-de-Rumine",
+  "way": 553692492,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p144-avenue-gabriel-de-rumine",
+  "x": 582.8,
+  "z": -245.5,
+  "heading": -1.014,
+  "street": "Avenue Gabriel-de-Rumine",
+  "way": 1539656561,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p145-avenue-gabriel-de-rumine",
+  "x": 610.1,
+  "z": -228.5,
+  "heading": -1.038,
+  "street": "Avenue Gabriel-de-Rumine",
+  "way": 541324302,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p146-avenue-de-l-avant-poste",
+  "x": 635.1,
+  "z": -309.7,
+  "heading": -2.618,
+  "street": "Avenue de l'Avant-Poste",
+  "way": 40765776,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p147-unnamed",
+  "x": 697.2,
+  "z": -252,
+  "heading": 0.513,
+  "street": null,
+  "way": 48406899,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p148-chemin-du-trabandan",
+  "x": 616.2,
+  "z": -158,
+  "heading": 2.565,
+  "street": "Chemin du Trabandan",
+  "way": 27335065,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p149-unnamed",
+  "x": 565.3,
+  "z": -153.8,
+  "heading": 0.948,
+  "street": null,
+  "way": 48396718,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p150-unnamed",
+  "x": 542.6,
+  "z": -152.9,
+  "heading": -2.536,
+  "street": null,
+  "way": 1355620590,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p151-avenue-eglantine",
+  "x": 481.9,
+  "z": -159.4,
+  "heading": -0.934,
+  "street": "Avenue Eglantine",
+  "way": 30578123,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p152-avenue-de-florimont",
+  "x": 441.9,
+  "z": -151.5,
+  "heading": -0.329,
+  "street": "Avenue de Florimont",
+  "way": 30578127,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p153-avenue-de-florimont",
+  "x": 353.3,
+  "z": -160.1,
+  "heading": 2.49,
+  "street": "Avenue de Florimont",
+  "way": 29992436,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p154-avenue-juste-olivier",
+  "x": 234.9,
+  "z": -158.2,
+  "heading": -2.786,
+  "street": "Avenue Juste-Olivier",
+  "way": 541377029,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p155-avenue-samuel-auguste-andre-",
+  "x": 36.9,
+  "z": -176.9,
+  "heading": -1.032,
+  "street": "Avenue Samuel-Auguste-André-David-Tissot",
+  "way": 1300080408,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p156-avenue-charles-dickens",
+  "x": -46.8,
+  "z": -169.8,
+  "heading": 2.038,
+  "street": "Avenue Charles-Dickens",
+  "way": 32387376,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p157-passage-des-saugettes",
+  "x": -154.7,
+  "z": -164.4,
+  "heading": -0.905,
+  "street": "Passage des Saugettes",
+  "way": 26367629,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p158-rue-du-simplon",
+  "x": -199.1,
+  "z": -158.2,
+  "heading": -1.264,
+  "street": "Rue du Simplon",
+  "way": 26922265,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p159-rue-du-simplon",
+  "x": -266,
+  "z": -180.1,
+  "heading": 1.89,
+  "street": "Rue du Simplon",
+  "way": 33488346,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p160-unnamed",
+  "x": -396.6,
+  "z": -182.9,
+  "heading": 0.283,
+  "street": null,
+  "way": 305580596,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p161-boulevard-de-grancy",
+  "x": -434.8,
+  "z": -170.1,
+  "heading": -1.151,
+  "street": "Boulevard de Grancy",
+  "way": 26367632,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p162-unnamed",
+  "x": -508.7,
+  "z": -150.6,
+  "heading": -1.464,
+  "street": null,
+  "way": 1358984448,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p163-passage-de-montriond",
+  "x": -566.5,
+  "z": -168.5,
+  "heading": 0.524,
+  "street": "Passage de Montriond",
+  "way": 26367625,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p164-avenue-william-fraisse",
+  "x": -650.9,
+  "z": -177.6,
+  "heading": -2.678,
+  "street": "Avenue William-Fraisse",
+  "way": 5118841,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p165-avenue-edouard-dapples",
+  "x": -795.9,
+  "z": -175.3,
+  "heading": -1.149,
+  "street": "Avenue Édouard-Dapples",
+  "way": 23643696,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p166-unnamed",
+  "x": -858.1,
+  "z": -164.9,
+  "heading": -0.761,
+  "street": null,
+  "way": 25746924,
+  "kind": "footway",
+  "bridge": false
+ }
+]

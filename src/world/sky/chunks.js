@@ -206,7 +206,8 @@ export function cameraCurveGlsl(P) {
 	float peak = max( color.r, max( color.g, color.b ) );
 	if ( peak < ${f(P.shoulderStart)} ) return color;
 	float d = 1.0 - ${f(P.shoulderStart)};
-	float newPeak = 1.0 - d * d / ( peak + d - ${f(P.shoulderStart)} );
+	float t = ( peak - ${f(P.shoulderStart)} ) / d;
+	float newPeak = ${f(P.shoulderStart)} + d * t / pow( 1.0 + pow( t, ${f(P.shoulderPower ?? 1)} ), ${f(1 / (P.shoulderPower ?? 1))} );
 	color *= newPeak / peak;
 	float g = 1.0 - 1.0 / ( ${f(P.desaturation)} * ( peak - newPeak ) + 1.0 );
 	return min( mix( color, vec3( newPeak ), g ), vec3( 1.0 ) );

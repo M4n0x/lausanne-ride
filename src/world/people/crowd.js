@@ -113,6 +113,23 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     }
     return t + 0.06;
   };
+  // Stair flights drawn by the roads layer (roads/build.js stairs()): every tread is level at the highest ground
+  // across the flight (edges, quarter points, centre) of its two boundaries, so on a cross-slope the treads stand
+  // well above the terrain under the path line (QA flon-w12-24: walkers waist-deep in the stairs below Bel-Air).
+  // Walkers on a steps edge stand on that tread height. Stair half width = walk half width + 0.3 (build.py), at
+  // least 1.1 m: 571 of 587 flights are 2.2 m wide, and lanes narrowed off a façade can have half width 0.
+  const TREAD_F = [-1, -0.5, 0, 0.5, 1];
+  const treadY = (e, x, z) => {
+    const ax = N.x[E.a[e]], az = N.z[E.a[e]], L = E.len[e];
+    const tx = (N.x[E.b[e]] - ax) / L, tz = (N.z[E.b[e]] - az) / L, W = Math.max(1.1, E.hw[e] + 0.3);
+    const s = Math.max(0, Math.min(L, (x - ax) * tx + (z - az) * tz));
+    let m = -Infinity;
+    for (let k = -1; k <= 1; k += 2) {
+      const px = ax + tx * (s + 0.16 * k), pz = az + tz * (s + 0.16 * k);
+      for (let f = 0; f < 5; f++) m = Math.max(m, hf.getHeight(px - tz * W * TREAD_F[f], pz + tx * W * TREAD_F[f]));
+    }
+    return m + 0.026;
+  };
 
   const n = cap;
   const c = {
@@ -406,6 +423,8 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     }
     c.x[i] = x; c.z[i] = z;
     c.y[i] = ground(x, z, yRef);
+    const e = edge[i];
+    if (hf && c.mode[i] === M.WALK && e >= 0 && E.kind[e] === 2 && !Number.isFinite(yRef)) c.y[i] = Math.max(c.y[i], treadY(e, x, z));
   }
 
   // ---------------------------------------------------------------- personal space

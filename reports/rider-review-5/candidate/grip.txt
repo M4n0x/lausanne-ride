@@ -1,0 +1,11 @@
+reports/rider-review-5/bike-model.js { triangles: 55692, drawCalls: 6, bones: 24 }
+false index min mm 4.08 distal 44.76
+false middle min mm 4.39 distal 44.31
+false ring min mm 0.32 distal 0.32
+false little min mm 0.32 distal 0.32
+false thumb min mm 0.32 distal 0.32
+true index min mm 4.08 distal 41.94
+true middle min mm 3.54 distal 3.54
+true ring min mm 0.32 distal 0.32
+true little min mm 0.32 distal 0.32
+true thumb min mm 0.32 distal 0.32

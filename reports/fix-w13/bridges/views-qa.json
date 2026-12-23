@@ -1,0 +1,5 @@
+[
+ {"name":"x-w13-grand-pont-north","cam":[-250,496.5,-781,-264,492.5,-797],"wait":5000},
+ {"name":"p035-rue-caroline-chase","teleport":[256.7,-730.3,-2.453],"eval":"__game.ctx.player.cameraRig?.setMode?.('chase')","wait":2500},
+ {"name":"v-stfrancois-w12-02","teleport":[224,-725.4,0.735],"eval":"__game.ctx.player.cameraRig?.setMode?.('chase')","wait":2500}
+]

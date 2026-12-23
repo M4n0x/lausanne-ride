@@ -1,0 +1,20 @@
+[
+ {"name":"calvaire-a","teleport":[433.1,-1299.2,1.197],"wait":2500},
+ {"name":"calvaire-b","teleport":[488.0,-1334.0,2.2],"wait":2500},
+ {"name":"monrepos-footway","teleport":[505.0,-563.0,-1.022],"wait":2500},
+ {"name":"monrepos-footway-west","teleport":[452.0,-595.0,-1.022],"wait":2500},
+ {"name":"monrepos-service","teleport":[503.0,-556.5,-1.003],"wait":2500},
+ {"name":"monrepos-wide-cam","cam":[468,509,-548,498,507,-575],"wait":1500},
+ {"name":"monrepos-roof-cam","cam":[520,520,-600,480,510,-575],"wait":1500},
+ {"name":"steps-61123307","teleport":[-47.0,-1277.0,2.05],"wait":2500},
+ {"name":"footway-45779956","teleport":[-625.0,-576.0,1.886],"wait":2500},
+ {"name":"petit-chateau","teleport":[130.0,-1378.0,0.4],"wait":2500},
+ {"name":"p157-nautique","teleport":[-835.3,924.4,-1.37],"wait":2500},
+ {"name":"p156-nautique","teleport":[-761.6,929.2,-1.393],"wait":2500},
+ {"name":"p155-osches","teleport":[-643.7,979.1,-2.887],"wait":2500},
+ {"name":"p158-osches","teleport":[-653.0,1014.9,0.253],"wait":2500},
+ {"name":"cgn-basin-cam","cam":[-290,378,815,-310,373,835],"wait":1500},
+ {"name":"beau-rivage-tip-cam","cam":[-335,377,850,-352,373,836],"wait":1500},
+ {"name":"p035-bessieres-east","teleport":[256.7,-730.3,-2.453],"wait":2500},
+ {"name":"bessieres-west","teleport":[150.0,-822.0,2.39],"wait":2500}
+]

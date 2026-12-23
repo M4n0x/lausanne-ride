@@ -1,0 +1,5 @@
+saddle R index nearest vertex mm 0.581 crossing triangles 0
+saddle R middle nearest vertex mm 0.637 crossing triangles 0
+saddle R ring nearest vertex mm 0.975 crossing triangles 0
+saddle R little nearest vertex mm 2.225 crossing triangles 0
+saddle R thumb nearest vertex mm 11.168 crossing triangles 0

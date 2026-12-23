@@ -99,3 +99,42 @@ test('Chapelle de Guillaume Tell (Montbenon): footprint frame, LOD2 heights, sma
   assert.ok(world.insideSolid(sx, sz, c.ground + 0.2), 'porch steps solid');
   assert.ok(!world.insideSolid(c.o[0] + c.n[0] * (c.h + 3), c.o[1] + c.n[1] * (c.h + 3), c.ground + 0.5), 'gravel in front free');
 });
+
+test('Rue de la Grotte passage under the BCV annex: no partition across the street, closed facade above the mouth, a ceiling', () => {
+  const bcv = byKey.bcv;
+  const world = (f) => { const [nx, nz] = f.n; const pts = []; for (let i = 0; i < f.tris.length; i += 2) { const s = f.tris[i] / 100; pts.push([nx * f.d + nz * s, f.tris[i + 1] / 100, nz * f.d - nx * s]); } return pts; };
+  // no wall facet stands across the passage (x 11.5–28, z −526 → −520) below its head (490 m)
+  for (const f of bcv.facets) {
+    if (Math.abs(f.n[0]) < 0.9) continue;
+    const pts = world(f);
+    const across = pts.some(([x, y, z]) => x > 11.5 && x < 28 && z > -526 && z < -520 && y < 489);
+    assert.ok(!across, `facet hd ${f.hd} at ${f.mid} crosses the passage`);
+  }
+  // the west facade covers the point above the mouth (11.1, 495, −524.6): the former sky triangle
+  const west = bcv.facets.find((f) => Math.abs(f.hd - 274) < 9 && Math.hypot(f.mid[0] - 11.2, f.mid[1] + 524.6) < 1.5);
+  assert.ok(west, 'west mouth facet');
+  const [nx, nz] = west.n, s = 11.1 * nz - -524.6 * nx;
+  const t = west.tris.map((v) => v / 100);
+  let inside = false;
+  for (let i = 0; i < t.length; i += 6) {
+    const [ax, ay, bx, by, cx, cy] = t.slice(i, i + 6), d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    const l1 = ((s - ax) * (cy - ay) - (cx - ax) * (495 - ay)) / d, l2 = ((bx - ax) * (495 - ay) - (s - ax) * (by - ay)) / d;
+    if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) inside = true;
+  }
+  assert.ok(inside, 'facade above the passage mouth is closed');
+  const soffit = bcv.extras.find((e) => e.kind === 'soffit' && e.pts.every(([, y]) => y > 489.5 && y < 492));
+  assert.ok(soffit, 'passage ceiling');
+});
+
+test('roof skirts: the floating top slab of the mansard block 992 above Grand-Pont is closed down to its roof', () => {
+  const sk = data.skirts.find((s) => s.id === 992);
+  assert.ok(sk && sk.quads.length >= 4 && sk.quads.length < 40, `quads ${sk?.quads.length}`);
+  // the four sides of the 524.3 m slab (x −226.4…−215.8, z −638.3…−632.6) reach down at least 1.5 m
+  const slab = sk.quads.filter((q) => q[0][1] > 524 && q[1][1] > 524);
+  assert.equal(slab.length, 4);
+  for (const q of slab) assert.ok(q[0][1] - q[3][1] > 1.5, `skirt depth ${q[0][1] - q[3][1]}`);
+  const { builder: B, stats } = buildStFrancois(data, { lod: 'far', only: ['skirts'] });
+  assert.equal(stats.skirt992, sk.quads.length * 4);
+  for (const p of Object.values(B.parts)) for (const v of p.pos.array) assert.ok(Number.isFinite(v));
+  assert.ok(!data.buildings.some((b) => b.ids.includes(992)) && !HIDDEN_IDS.includes(992), 'the generic building 992 stays');
+});

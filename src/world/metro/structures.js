@@ -112,6 +112,21 @@ export function planStructures(data, hf) {
           plan.walls.push({ a, b, y0: Math.min(P[i].y, ga ?? P[i].y) - 1.5, y1: top + 1.1, kind: 'wall', line: r.line });
         }
       }
+      if (r.kind === 'bridge' && r.k === 0 && r.s1 - r.s0 > 60) {
+        // Y-shaped forked concrete piers of the Pont Saint-Martin: spans ~27.75 + 32 + 27.75 m (Structurae);
+        // centred between the two tracks
+        const other = plan.tracks[r.line][1];
+        for (const f of [0.317, 0.683]) {
+          const s = r.s0 + (r.s1 - r.s0) * f;
+          const P0 = samplePath(plan.tracks[r.line][0], s, s + 1, 1)[0];
+          const pr = other ? other.project(P0.x, P0.z) : { x: P0.x, z: P0.z };
+          const x = (P0.x + pr.x) / 2, z = (P0.z + pr.z) / 2;
+          const g = H(x, z);
+          if (g == null || P0.y - 1.9 - g < 3.5) continue;
+          const top = P0.y - 1.9;
+          plan.piers.push({ x, z, y0: g - 1, y1: top - 2.3, w: 1.1, d: 1.3, heading: Math.atan2(P0.tx, -P0.tz), fork: { top, spread: 2.3 } });
+        }
+      }
     } else if (r.kind === 'ballast' || r.kind === 'viaduct') {
       for (const sd of [-1, 1]) {
         for (let i = 0; i + 1 < P.length; i++) {
@@ -343,6 +358,17 @@ export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells 
   }
   for (const p of plan.piers) {
     B.box(p.x, p.y0, p.z, p.heading, p.d, p.w, p.y1 - p.y0, C.concrete, RM.concrete);
+    if (p.fork) {
+      // two arms leaning out to the box webs, stepped in 4 pieces each, and a bearing plinth under each arm
+      const rx = Math.cos(p.heading), rz = Math.sin(p.heading), n = 4, h = (p.fork.top - p.y1) / n;
+      for (const sd of [-1, 1]) {
+        for (let k = 0; k < n; k++) {
+          const o = sd * (0.35 + ((p.fork.spread - 0.35) * (k + 0.5)) / n);
+          B.box(p.x + rx * o, p.y1 + h * k - 0.05, p.z + rz * o, p.heading, 0.75, p.w * 0.9, h + 0.1, C.concrete, RM.concrete);
+        }
+      }
+      continue;
+    }
     B.box(p.x, p.y1 - 0.6, p.z, p.heading, p.d + 1.6, p.w + 0.3, 0.6, C.concrete, RM.concrete); // pier cap
   }
   for (const p of plan.portals) portal(B, p);
@@ -359,9 +385,14 @@ function m2Track(B, r, H) {
   const g = M2.gauge / 2;
   // concrete slab (under everything), with a deck girder on bridges
   if (r.kind === 'bridge') {
+    // Pont Saint-Martin (2007, under the Pont Bessières): a concrete box girder with chamfered cantilever edges
+    // (photos: the thin edge, the sloped soffit back to the narrower box), not a plain rectangle
     const ow = outer.length === 2 ? -M2.wall - M2.wallT : (outer[0] < 0 ? -M2.wall - M2.wallT : -2.0);
     const ow2 = outer.length === 2 ? M2.wall + M2.wallT : (outer[0] > 0 ? M2.wall + M2.wallT : 2.0);
-    B.sweep(P, [[ow, 0], [ow, -1.9], [ow2, -1.9], [ow2, 0]], C.concrete, RM.concrete);
+    const L0 = ow < -2.1, R0 = ow2 > 2.1;   // outer edge on that side (cantilever + chamfer)
+    const prof = L0 ? [[ow, 0], [ow, -0.32], [ow + 1.5, -1.0], [ow + 1.5, -1.9]] : [[ow, 0], [ow, -1.9]];
+    prof.push(...(R0 ? [[ow2 - 1.5, -1.9], [ow2 - 1.5, -1.0], [ow2, -0.32], [ow2, 0]] : [[ow2, -1.9], [ow2, 0]]));
+    B.sweep(P, prof, C.concrete, RM.concrete);
   }
   B.sweep(P, [[-2.0, 0.02], [2.0, 0.02]].reverse(), C.slab, RM.concrete);
   // sleepers every 0.65 m (between the running tracks)

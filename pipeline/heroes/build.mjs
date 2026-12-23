@@ -126,6 +126,26 @@ const cathTris = allTris.filter((t) => {
   return t.kind === 3 && near(cx, cz);
 });
 const facets = wallFacets(cathTris).filter((g) => g.area >= 20);
+// pitched LOD2 roofs of the nave, aisles, transept, choir and chapels (not the steep tower and spire caps above
+// 568 m): redrawn 0.08 m proud in weathered old tiles, over the generic roof's bright orange orthophoto tint
+// (visual QA oldtown-w12-15). cm integers, 9 per triangle.
+const cathRoofs = [];
+for (const t of allTris) {
+  if (t.kind !== 0) continue;
+  const [a, b, c] = t.v;
+  const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3, cz = (a[2] + b[2] + c[2]) / 3;
+  if (!near(cx, cz) || cy > 568) continue;
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  const L = Math.hypot(nx, ny, nz);
+  if (L < 1e-6) continue;
+  nx /= L; ny /= L; nz /= L;
+  if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+  if (ny < 0.45 || ny > 0.97) continue;
+  const o = 0.08;
+  const vs = Math.sign((uy * vz - uz * vy) / L * nx + (uz * vx - ux * vz) / L * ny + (ux * vy - uy * vx) / L * nz) > 0 ? [a, b, c] : [a, c, b];
+  for (const p of vs) cathRoofs.push(Math.round((p[0] + nx * o) * 100), Math.round((p[1] + ny * o) * 100), Math.round((p[2] + nz * o) * 100));
+}
 
 const features = [];
 const pt = (p) => p.map(r2);
@@ -384,7 +404,7 @@ const out = {
   version: 1,
   source: 'OpenStreetMap contributors (ways, outlines); swisstopo swissBUILDINGS3D 3.0 (cathedral walls, canopies)',
   escaliers: { pieces, clear, roadWays: [23395578, 1494277834, 302056840, 302056842, 1493604434, 302056845] },
-  cathedral: { id: CATH_ID, features },
+  cathedral: { id: CATH_ID, features, roofs: cathRoofs },
   parapets,
   fountains: [{ id: 'justice', name: 'Fontaine de la Justice', x: r2(fx), z: r2(fz), r: r2(fr) }],
 };

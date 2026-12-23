@@ -1,0 +1,206 @@
+[
+  {
+    "id": "ouchy-w12-01",
+    "status": "fixed",
+    "note": "An attic wall band now completely closes the 2 m sky gap beneath the terracotta hipped roof on Avenue de l'Élysée.",
+    "image": "v01b-w12-01-floating-roof-high.png"
+  },
+  {
+    "id": "ouchy-w12-02",
+    "status": "improved",
+    "note": "One thin white post was added beneath the rear edge (seen in p117-unnamed-right.png), but from Chemin Edouard-Sandoz the massive L-shaped terracotta roof wing still cantilevers across mid-air slicing diagonally through the upper shuttered window with foliage piercing its left end.",
+    "image": "v02-w12-02-floating-wing.png"
+  },
+  {
+    "id": "ouchy-w12-03",
+    "status": "improved",
+    "note": "The Avenue de l'Élysée retaining wall pyramid in v01 was replaced by a clean wall, but large faceted stone-and-turf terrain pyramids still burst out at p027, p029, Château de Denantou (v03b), Avenue de l'Élysée corner (v03c), and the Beau-Rivage masonry embankment (v03d).",
+    "image": "v03-w12-03-p027-right.png"
+  },
+  {
+    "id": "ouchy-w12-04",
+    "status": "fixed",
+    "note": "Retaining-wall copings now sit flush on wall crests with no sky gap along Chemin du Pont-du-Diable (v04, v04b, v04c) and Avenue de l'Élysée (v03c).",
+    "image": "v04-w12-04-p036-left.png"
+  },
+  {
+    "id": "ouchy-w12-05",
+    "status": "improved",
+    "note": "A concrete tunnel portal arch and curved right retaining wall were added, but jagged green-grey crater cliffs and broken concrete steps collapsing into the sunken pit on the left remain open beside Avenue de Rhodanie.",
+    "image": "v05-w12-05-bellerive-pit.png"
+  },
+  {
+    "id": "ouchy-w12-06",
+    "status": "fixed",
+    "note": "All five tree trunks piercing up through the Parc Olympique canopy roof slab are gone and the canopy now rests cleanly on dark columns.",
+    "image": "v06-w12-06-canopy-left.png"
+  },
+  {
+    "id": "ouchy-w12-07",
+    "status": "not_fixed",
+    "note": "Paved footpaths north of Beau-Rivage still terminate into solid beige walls (v07, v07b), a stone retaining wall still blocks lower windows, a black railing still crosses a footpath (v07c), and the Chemin de la Vuachère path still hits a house corner (v07d).",
+    "image": "v07-w12-07-p020-footpath.png"
+  },
+  {
+    "id": "ouchy-w12-08",
+    "status": "not_fixed",
+    "note": "Shopfronts and awnings on the yellow hillside building bordering Parc Olympique are still half-buried in the grassy embankment with no street or walkway, now under an oversized brown fascia box extending across the second story.",
+    "image": "v08-w12-08-buried-shopfront.png"
+  },
+  {
+    "id": "ouchy-w12-09",
+    "status": "not_fixed",
+    "note": "The two colossal windowless raw-concrete bunker blocks behind Chemin de la Métairie remain unchanged, although the tree trunk growing out of the left wall seam is gone.",
+    "image": "v09-w12-09-concrete-block.png"
+  },
+  {
+    "id": "ouchy-w12-10",
+    "status": "not_fixed",
+    "note": "AI cars still drive straight across the pale concrete pedestrian Espace Jacques-Rogge plaza beside the PubliBike dock with no curb or asphalt separation.",
+    "image": "v10-w12-10-jacques-rogge.png"
+  },
+  {
+    "id": "ouchy-w12-11",
+    "status": "improved",
+    "note": "Tour Haldimand grass wedges (v11), Beau-Rivage quay-tip sawtooth steps (v11b), and the Sentier des Rives du Lac concrete spur (v11d) are cleaned up, but Cap de Vaudaire still ends in a pale sandbar mound (v11c) and the raised quay coping now swallows pedestrians and cyclists.",
+    "image": "v11c-w12-11-cap-vaudaire-tip.png"
+  },
+  {
+    "id": "ouchy-w12-12",
+    "status": "fixed",
+    "note": "Moored boats along Quai de la Nautique (v12) and Jetée d'Osches (v12b) now have clean hull spacing and quay clearance, and the offshore breakwater is now angular riprap boulders with a green-and-white harbor beacon (v12c).",
+    "image": "v12c-w12-12-breakwater.png"
+  },
+  {
+    "id": "ouchy-w12-13",
+    "status": "fixed",
+    "note": "Circular cast-iron tree grates are completely gone from shaded park lawns across Parc du Denantou and Quai d'Ouchy (v13, v13b, v13c).",
+    "image": "v13-w12-13-p117-grates.png"
+  },
+  {
+    "id": "ouchy-w12-14",
+    "status": "improved",
+    "note": "The concrete-sidewalk trunk on Chemin de la Vuachère (v14c) was removed, but tree trunks still stand on the Parc du Denantou gravel footpath (v14) and Chemin du Pont-du-Diable sidewalk (p038), and a trunk still pierces the wooden shed eaves on Chemin de Roseneck (v14b).",
+    "image": "v14-w12-14-p049-trunk.png"
+  },
+  {
+    "id": "ouchy-w12-15",
+    "status": "not_fixed",
+    "note": "The oversized upside-down '30' road stencil on Chemin de la Métairie still clips straight across the cobbled left gutter (and Rue du Liseron p072 also shows an upside-down 'ZONE 30').",
+    "image": "v15-w12-15-metairie-zone30.png"
+  },
+  {
+    "id": "ouchy-w12-16",
+    "status": "improved",
+    "note": "Double-occupied benches and dense pedestrian overlaps at Cap de Vaudaire (v16) and Quai de Belgique (v16b) are fixed, though minor close-clipping near the cyclist on narrow paths (p048) and seated backpack clipping (p160) remain.",
+    "image": "v16-w12-16-33-cap-vaudaire.png"
+  },
+  {
+    "id": "ouchy-w12-17",
+    "status": "not_fixed",
+    "note": "The Musée Olympique entrance curtain wall still renders as flat opaque matte navy panels without reflections or interior depth (v17), and the lower Parc Olympique slope still shows the blurred swirled bare orthophoto patch (v17b).",
+    "image": "v17-w12-17-olympic-glass.png"
+  },
+  {
+    "id": "ouchy-w12-18",
+    "status": "not_fixed",
+    "note": "Basement and ground-floor windows along sloped Avenue d'Ouchy (v18) and the alley north of Ouchy (v18b) are still sliced diagonally in half by the descending sidewalk.",
+    "image": "v18-w12-18-ouchy-win-right.png"
+  },
+  {
+    "id": "ouchy-w12-19",
+    "status": "improved",
+    "note": "Roof eave undersides are now shaded darker on many buildings, but pale razor-thin overhanging roof triangles still protrude past villa corners on Avenue de l'Élysée (v19), and procedural doors still overlap ground-floor window frames (v19b, p006-left).",
+    "image": "v19-w12-19-elysee-left.png"
+  },
+  {
+    "id": "ouchy-w12-20",
+    "status": "not_fixed",
+    "note": "The flat white void ground plane and diagonal thin terrain sliver piercing the black metal railing beside the Avenue des Oscherins retaining wall remain unchanged.",
+    "image": "v20-w12-20-oscherins-slab.png"
+  },
+  {
+    "id": "ouchy-w12-21",
+    "status": "not_fixed",
+    "note": "A green terrain sliver still bleeds through the Quai d'Ouchy cyclepath edge beside the crooked stair-stepped Vuachère stream channel wall (v21, v21b).",
+    "image": "v21-w12-21-vuachere-mouth.png"
+  },
+  {
+    "id": "ouchy-w12-22",
+    "status": "not_fixed",
+    "note": "Concrete staircases on steep park slopes still hover with exposed step undersides and misaligned landings into intersecting footpaths (v22, p023).",
+    "image": "v22-w12-22-stair-right.png"
+  },
+  {
+    "id": "ouchy-w12-23",
+    "status": "not_fixed",
+    "note": "The formal garden directly below Beau-Rivage Palace remains a heavily blurred low-res aerial orthophoto over lumpy terrain, and the octagonal dome drum remains flat blank cream plaster.",
+    "image": "v23-w12-23-beaurivage-garden.png"
+  },
+  {
+    "id": "ouchy-w12-24",
+    "status": "improved",
+    "note": "The repeating green triangular terrain teeth poking through the harbor basin wall near the CGN pier are completely gone (v24), but the extra grey rectangular parapet block still sits awkwardly atop the Débarcadère coping (v24b).",
+    "image": "v24b-w12-24-25-cgn-pier.png"
+  },
+  {
+    "id": "ouchy-w12-25",
+    "status": "fixed",
+    "note": "Arched saloon and wheelhouse windows on the CGN Belle Époque paddle steamer now show warm lamp-lit interiors beneath reflective sky/lake glass (v24, v24b, p159-left).",
+    "image": "v24-w12-24-25-cgn-right.png"
+  },
+  {
+    "id": "ouchy-w12-26",
+    "status": "improved",
+    "note": "Cars now feature visible seat interiors, side mirrors, grilles, flush darker taillights, and Swiss VD rear plates (p105-right, p145), though polygonal body-panel faceting creases and blank featureless cargo-van rears (v14b) remain.",
+    "image": "p145-quai-d-ouchy-chase.png"
+  },
+  {
+    "id": "ouchy-w12-27",
+    "status": "not_fixed",
+    "note": "Dark-grey asphalt road and footway strips still terminate in abrupt blunt polygons across pale waterfront plazas at Quai de la Nautique (v27), Quai des Savoyards (v27b), and Place de la Navigation (p095, p150).",
+    "image": "v27-w12-27-nautique-path.png"
+  },
+  {
+    "id": "ouchy-w12-28",
+    "status": "improved",
+    "note": "The dangling trolleybus catenary wire in front of the Avenue d'Ouchy facade is now anchored cleanly (v28), but the Tour Haldimand bus shelter on Avenue du Général Guisan still sits directly on green grass without a paved pad (v28b).",
+    "image": "v28b-w12-28-bus-shelter-right.png"
+  },
+  {
+    "id": "ouchy-w12-29",
+    "status": "not_fixed",
+    "note": "Sunlit concrete waterfront aprons at Quai de la Nautique (v29) and Place du Port (v29b) and grass banks beside Espace Jacques-Rogge (v10) still blow out to overly bright flat cream and white-green.",
+    "image": "v29-w12-29-nautique-glare.png"
+  },
+  {
+    "id": "ouchy-w12-30",
+    "status": "improved",
+    "note": "Bright purple/violet interior twigs in broadleaf foliage are fixed, but hedges still expose dark untextured ovoid blob cores beneath sparse leaves (v30, p060-right) and plane-tree trunks remain untapered cylinders (v30b).",
+    "image": "v30-w12-30-p144-right.png"
+  },
+  {
+    "id": "ouchy-w12-31",
+    "status": "not_fixed",
+    "note": "Blank solid ochre building side walls along Rue du Lac (v31, p090-left), wooden harbor utility sheds (v00-spawn-default), and the boxy Débarcadère terminal (v24b) remain flat and unweathered.",
+    "image": "v31-w12-31-rue-du-lac.png"
+  },
+  {
+    "id": "ouchy-w12-32",
+    "status": "not_fixed",
+    "note": "The blue 'P' icon texture on the side of the beige Quai d'Ouchy parking meter is still horizontally mirrored ('q').",
+    "image": "v32-w12-32-parking-meter.png"
+  },
+  {
+    "id": "ouchy-w12-33",
+    "status": "not_fixed",
+    "note": "Lakeside concrete parapet walls on Cap de Vaudaire (v16) and Jetée d'Osches (v33) still terminate in abrupt stark rectangular blocks beside narrow grass verges.",
+    "image": "v33-w12-33-jetee-osches.png"
+  },
+  {
+    "id": "ouchy-w12-34",
+    "status": "not_fixed",
+    "note": "Park lawn borders meeting gravel plazas on Quai de Belgique still show coarse polygonal zigzags (v34), and the lumpy grey terrain mound between buildings on Rue du Lac remains unchanged (v34b).",
+    "image": "v34-w12-34-lawn-border-left.png"
+  }
+]

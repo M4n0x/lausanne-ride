@@ -24,7 +24,7 @@
 //          camera), shifted by the per-group lean × roof height, with a CC0 tile normal / roughness close up.
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
-export const FACADE_CACHE_KEY = 'buildings-facade-v13';
+export const FACADE_CACHE_KEY = 'buildings-facade-v14';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse', 'roof-tiles'];
 
 const VERT_HEAD = /* glsl */`
@@ -108,8 +108,10 @@ float bNoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(bHash(i), bHash(i + vec2(1, 0)), f.x), mix(bHash(i + vec2(0, 1)), bHash(i + vec2(1, 1)), f.x), f.y);
 }
-// anti-aliased box: 1 where |d| < h, edge filtered over w (pixel footprint)
-float bBox(float d, float h, float w) { return clamp((h - abs(d)) / max(w, 1e-4) + 0.5, 0.0, 1.0); }
+// anti-aliased box: 1 where |d| < h, box-filtered over the pixel footprint w. Exact coverage, so a box thinner than a
+// pixel fades to its mean (2h / w) instead of flickering between 0.5 + h/w and h/w with the sub-pixel phase (the
+// stippled mullions and frames at distance, QA w12 flon-17, oldtown-24)
+float bBox(float d, float h, float w) { w = max(w, 1e-4); return clamp(min((h - abs(d)) / w + 0.5, 2.0 * h / w), 0.0, 1.0); }
 // anti-aliased step: 1 where x < e
 float bBelow(float x, float e, float w) { return clamp((e - x) / max(w, 1e-4) + 0.5, 0.0, 1.0); }
 // box-filtered periodic lines: coverage of lines wid wide (in periods) centred on the integers, averaged
@@ -186,8 +188,7 @@ vec3 bRoom(vec3 p, vec3 d, float W, float Hc, float D, float rid) {
   return c * mix(0.9, 0.35, depth);
 }
 // bump: perturb a (world-space) normal by screen-space height derivatives (three's perturbNormalArb)
-vec3 bBump(vec3 pos, vec3 n, vec2 dH) {
-  vec3 sx = dFdx(pos), sy = dFdy(pos);
+vec3 bBump(vec3 sx, vec3 sy, vec3 n, vec2 dH) {
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
   float det = dot(sx, r1);
   vec3 g = sign(det) * (dH.x * r1 + dH.y * r2);
@@ -214,8 +215,15 @@ float ePost = step(abs(bEra - 4.0), 0.1), eMod = step(abs(bEra - 5.0), 0.1);
 vec3 bAlbedo = pow(vBCol.rgb, vec3(2.2));
 vec3 bVtx = bAlbedo;
 vec3 bP = vBWorld;
-vec3 bDx = dFdx(bP), bDy = dFdy(bP);
+// screen-space derivatives of the world position, taken on the camera-relative view position: world coordinates
+// (hundreds of metres) leave float32 a few per cent of a near pixel's step, which made the flat normal, the window
+// parallax and the bump jitter per 2x2 quad (ragged glass edges, 'spray-painted' frames close up, QA w12 flon-17)
+vec3 bDx = -(vec4(dFdx(vViewPosition), 0.0) * viewMatrix).xyz, bDy = -(vec4(dFdy(vViewPosition), 0.0) * viewMatrix).xyz;
 vec3 bN = normalize(cross(bDx, bDy));                 // faces the camera
+// direct (sun) light on this pixel, set by the window recesses: head / side shadows in the reveal, and the room
+// behind the glass, which the sun striking the facade does not light (QA w12 oldtown-19, slopes-28)
+float bDirK = 1.0;         // direct diffuse
+float bSunK = 1.0;         // direct specular (recess shadow)
 float bFront = gl_FrontFacing ? 1.0 : 0.0;
 float bIsWall = 1.0 - smoothstep(0.3, 0.4, abs(bN.y));
 float bDist = length(vViewPosition);
@@ -555,7 +563,9 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
                 + (shopG ? bBox(abs(gxm) - ghw * 0.5, 0.03, wx) + bBox(gym + ghh - 0.45, 0.03, bWv) : 0.0)
                 + bBox(gym - ghh * 0.4, fr, bWv) * (shopG || bTall > 0.5 ? 0.0 : 1.0);
       frm = clamp(frm, 0.0, 1.0) * inGlass;
-      glassCol = room * (shopG ? 0.75 : 0.55);
+      // the room seen through the pane is far dimmer than the facade (lit only through its windows): at 0.55 pale
+      // blinds and sheers read as bright as the plaster and whole facades washed out (QA w12 oldtown-19, gare-20)
+      glassCol = room * (shopG ? 0.75 : 0.34);
       if (shopG) {
         // shop glass reads as glass, not as a pale wall inside an arch (QA w12 flon-12, Lausanne Palace): the lit room
         // dimmed behind the pane, plus the street / sky reflected in it (dark at the foot, sky-blue at the head)
@@ -570,6 +580,25 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       glassCol = mix(glassCol, revCol, revealA);
       bGlassAmt = inGlass * (1.0 - frm) * (1.0 - rollM) * glassA * rhythm * bNear;
       bHgt += 0.03 * frm;
+      // sun in the recess: the glass lies rec behind the wall face, and a point on it is sunlit when its ray to the
+      // sun leaves through the opening (head and jamb shadows). Reveal pixels: the jamb facing the sun is lit, the
+      // head never, the sill always. The room behind the glass gets no direct sun (it is lit through the window,
+      // not by the sun striking the facade): sunlit pale facades keep dark glass and crisp frames (QA w12 oldtown-19)
+      float sunVis = 1.0;
+#if NUM_DIR_LIGHTS > 0
+      vec3 Lw = (vec4(directionalLights[0].direction, 0.0) * viewMatrix).xyz;
+      vec3 Ls = vec3(dot(Lw, bTw), Lw.y, dot(Lw, Nw));
+      if (Ls.z > 0.02) {
+        vec2 sh = Ls.xy * (rec / Ls.z);
+        float gLit = bOpening(gxm + sh.x, gym + sh.y, ghw, ghh, wx, bWv, shopG ? 2.0 * eBelle : bTall);
+        float jamb = step(abs(gym) - ghh, abs(gxm) - ghw);
+        float rLit = mix(step(gym, 0.0), step(0.0, -sign(gxm) * Ls.x), jamb);
+        sunVis = mix(gLit, rLit, revealA);
+      }
+#endif
+      float rv = glassA * rhythm;
+      bSunK = mix(1.0, sunVis, rv);
+      bDirK = bSunK * (1.0 - 0.6 * inGlass * (1.0 - frm) * (1.0 - rollM) * rv);
     }
     // ---- composite: detailed (near), simple (mid), averaged (far)
     vec3 det = col;
@@ -593,10 +622,14 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     bAlbedo = mix(avg, nearCol, rhythm);
     if (bGlassAmt <= 0.0) bGlassAmt = (win + shopWin + gWin) * rhythm * (1.0 - bNear) * 0.6;
     bHgt *= rhythm;
+    // the same soft knee as the plaster, on what the bays add: white frames, sills, blinds and sheers were up to
+    // linear 0.75, brighter than the kneed wall, and read as glare on sunlit facades (QA w12 oldtown-19)
+    float aL = dot(bAlbedo, vec3(0.2126, 0.7152, 0.0722));
+    bAlbedo *= aL > 0.40 ? (0.40 + (aL - 0.40) * 0.3) / aL : 1.0;
   } else {
     bAlbedo = col;
   }
-  bUseN = uBPbr * bFront;
+  bUseN = uBPbr * bFront * step(bGlassAmt, 0.3);   // glass is flat: the plaster normal map made panes sparkle
   bTanN = bPN.xyz * 2.0 - 1.0;
   bAO *= mix(1.0, bPO.r, uBPbr);
   bRough = mix(0.9, mix(0.75, 1.0, bPO.g), uBPbr);
@@ -634,6 +667,18 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
 } else if (bKind > 0.5) {
   // ================================================================ plain walls, wall caps, passages
   bAlbedo *= mix(vec3(1.0), bPDet, 0.7);
+  if (bFacade > 0.5) {
+    // blank side walls get the windowed fronts' weathering (patchy tone, streaks under the eaves, damp foot, a darker
+    // base course) and the same plaster knee: a white gable was brighter than its own front (QA w12 ouchy-31, oldtown-19)
+    float dTop = vBH - bV;
+    float macro = bNoise(vec2(vBU * 0.15, bP.y * 0.12) + bSeed);
+    float topStreak = (1.0 - smoothstep(0.0, 4.0, dTop)) * smoothstep(0.35, 0.9, bNoise(vec2(vBU * 3.1 + bSeed * 7.0, bP.y * 0.08)));
+    float foot = 1.0 - smoothstep(0.0, 1.2, bV);
+    bAlbedo *= (0.92 + 0.12 * macro) * (1.0 - 0.16 * topStreak) * (1.0 - 0.2 * foot);
+    bAlbedo = mix(bAlbedo, bAlbedo * vec3(0.80, 0.80, 0.77), bBelow(bV, 0.45, bWv) * step(2.5, vBH));
+    float pL = dot(bAlbedo, vec3(0.2126, 0.7152, 0.0722));
+    bAlbedo *= pL > 0.40 ? (0.40 + (pL - 0.40) * 0.3) / pL : 1.0;
+  }
   bUseN = uBPbr * bFront * bIsWall;
   bTanN = bPN.xyz * 2.0 - 1.0;
   bAO *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 1.0, bV)) * bFacade;
@@ -732,8 +777,8 @@ const FRAG_NORMAL = /* glsl */`
     // limit the relief slope to ~0.5 per pixel: a 1-px step otherwise tilts the normal by up to 70 degrees
     // and the 2x2-quad derivatives turn thin features into bright dotted lines
     vec2 dH = vec2(dFdx(bHgt), dFdy(bHgt));
-    float bPx = max(length(dFdx(bP)), length(dFdy(bP)));
-    nW = bBump(bP, nW, clamp(dH, -0.5 * bPx, 0.5 * bPx));
+    float bPx = max(length(bDx), length(bDy));
+    nW = bBump(bDx, bDy, nW, clamp(dH, -0.5 * bPx, 0.5 * bPx));
   }
   if (bFront > 0.5) normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
 }`;
@@ -747,6 +792,14 @@ const FRAG_AO = /* glsl */`
   reflectedLight.indirectSpecular *= mix(1.0, bAO, 0.7);
   // back faces of the (single-surface) roofs: a real eave is a slab whose underside the sun hardly reaches
   if (bFront < 0.5) { reflectedLight.directDiffuse *= 0.3; reflectedLight.directSpecular *= 0.3; }
+  // facade glass: the sun's glint on a 0.05-rough pane is a blown-out white blob; cap it at about the brightness of
+  // sunlit white plaster (directDiffuse / albedo = the sun's irradiance / pi on this pixel)
+  if (bGlassAmt > 0.0 && bKind > 0.5) {
+    vec3 bE = reflectedLight.directDiffuse / max(material.diffuseColor, vec3(1e-3));
+    reflectedLight.directSpecular = mix(reflectedLight.directSpecular, min(reflectedLight.directSpecular, bE * 0.5), bGlassAmt);
+  }
+  reflectedLight.directDiffuse *= bDirK;
+  reflectedLight.directSpecular *= bSunK;
 }`;
 
 /** Uniforms shared by every group's material (PBR arrays, grid). */

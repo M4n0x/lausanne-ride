@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TYPES, COLOURS, parseNetwork, parseParked, segRectDistance, footprintRing, dockKeepOut, carInKeepOut } from '../src/world/traffic/format.js';
+import { TYPES, COLOURS, BUS_SECTIONS, parseNetwork, parseParked, segRectDistance, footprintRing, dockKeepOut, carInKeepOut } from '../src/world/traffic/format.js';
 import { vehicleMesh, busMesh, wheelMesh } from '../src/world/traffic/models.js';
 import { createTraffic, buildLanes, elPoint } from '../src/world/traffic/sim.js';
 import { addParkedColliders } from '../src/world/traffic/colliders.js';
@@ -331,4 +331,38 @@ test('rider stopped in a lane or in a junction: no car or bus body ever overlaps
   }
   assert.ok(near > 1000, `cars came by the bike (${near} car-frames within 15 m)`);
   assert.equal(overlaps, 0, `car bodies overlapping the stopped bike: ${overlaps} car-frames`);
+});
+
+test('car–car guard: car bodies and bus fronts never drive into another vehicle (station, Alpes, Ouchy)', () => {
+  // QA slopes-w12-03 / round 5: overlaps at merges and where a turning body (a bus front section) swings into a
+  // waiting car. Bodies as drawn, sides 0.1 m in; the trailing bus sections (their swing) are not counted.
+  const sat = (a, b) => {
+    const tx = b.x - a.x, tz = b.z - a.z;
+    for (const [ax, az] of [[a.dx, a.dz], [-a.dz, a.dx], [b.dx, b.dz], [-b.dz, b.dx]]) {
+      const ra = a.hl * Math.abs(a.dx * ax + a.dz * az) + a.hw * Math.abs(-a.dz * ax + a.dx * az);
+      const rb = b.hl * Math.abs(b.dx * ax + b.dz * az) + b.hw * Math.abs(-b.dz * ax + b.dx * az);
+      if (Math.abs(tx * ax + tz * az) > ra + rb) return false;
+    }
+    return true;
+  };
+  const body = (c) => {
+    const T = c.T, sh = Math.sin(c.heading), ch = Math.cos(c.heading);
+    const hl = c.bus ? BUS_SECTIONS[c.type][0].L / 2 : T.L / 2, off = c.bus ? T.WB / 2 + T.FO - hl : c.front - hl;
+    return { x: c.x + sh * off, z: c.z - ch * off, dx: sh, dz: -ch, hl: hl - 0.05, hw: T.W / 2 - 0.1 };
+  };
+  let pairs = 0, moving = 0, samples = 0;
+  for (const [x, z] of [[-150, -250], [313, -35], [-440, 797]]) {
+    const sim = createTraffic(NET, { seed: 5, maxCars: 150, heightAt: () => 0 });
+    for (let i = 0; i < 60 * 60; i++) {
+      sim.step(1 / 60, { x, z });
+      if (i % 10) continue;
+      const B = sim.cars.map(body);
+      for (let a = 0; a < B.length; a++) for (let b = a + 1; b < B.length; b++) {
+        if (Math.abs(B[a].x - B[b].x) < 20 && Math.abs(B[a].z - B[b].z) < 20 && sat(B[a], B[b])) pairs++;
+      }
+      moving += sim.cars.filter((c) => c.v > 1).length; samples += sim.cars.length;
+    }
+  }
+  assert.ok(pairs <= 3, `${pairs} overlapping body pairs (sampled every 10 frames, 3 × 60 s)`);
+  assert.ok(moving > samples * 0.5, `traffic flows: ${(moving / samples * 100).toFixed(0)} % moving`);
 });

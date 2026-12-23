@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import { loadFootprints, massing, pointInRing, distToRing } from './massing.mjs';
 import { topAt } from '../heroes/lod2.mjs';
 import { Heightfield } from '../../src/core/heightfield.js';
-import { BUILDINGS, CHAPEL } from './design.mjs';
+import { BUILDINGS, CHAPEL, SKIRTS } from './design.mjs';
 
 const OUT = new URL('../../public/data/hero-stfrancois/stfrancois.json', import.meta.url);
 const hf = await Heightfield.load();
@@ -243,6 +243,61 @@ function gapColliders(facets, rings, bd) {
     { kind: 'poly', ring: [P(-wa, kf - 0.2), P(wa, kf - 0.2), P(wa, kf + 1.02), P(-wa, kf + 1.02)], yMin: r2(ground - 1), yMax: r2(ground + 0.5), id: 'stfrancois-chapel:steps' },
     { kind: 'poly', ring: [P(h - 0.2, -1.05), P(h + 0.9, -1.05), P(h + 0.9, 1.05), P(h - 0.2, 1.05)].map(([x, z]) => [x, z]), yMin: r2(ground - 1), yMax: r2(ground + 1.9), id: 'stfrancois-chapel:fountain' }];
   console.log('chapel:', out.chapel);
+}
+
+// ---- roof skirts on generic buildings we don't replace (design SKIRTS): the LOD2 top of the mansard
+// building 992 above Grand-Pont is a set of slabs (521.8 / 522 / 523 / 524.3 m) whose edges are open, so from
+// the street the 524.3 slab floats between the turrets with sky under it (visual QA flon-w10-06 / flon-w11-09 /
+// flon-w12-08). Each open roof edge (rising ≤ 1.5 m) above `above` gets a vertical quad down to the roof under it (or the
+// lowest roof it overhangs), 0.15 m into it. The generic building stays; these quads only close the gaps.
+out.skirts = [];
+for (const sk of SKIRTS) {
+  const m = await massing([sk.id], fps, { tol: 2.0 });
+  const all = [...m.roofs, ...m.walls];
+  const key = (p) => p.map((q) => Math.round(q * 20)).join(',');
+  const E = new Map();
+  for (const t of all) for (let i = 0; i < 3; i++) {
+    const a = t.v[i], b = t.v[(i + 1) % 3];
+    if (Math.min(a[1], b[1]) < sk.above) continue;
+    const k = [key(a), key(b)].sort().join('|');
+    const e = E.get(k) ?? { a, b, n: 0 };
+    e.n++;
+    E.set(k, e);
+  }
+  const quads = [];
+  for (const { a, b, n } of E.values()) {
+    if (n !== 1 || Math.abs(a[1] - b[1]) > 1.5 || Math.hypot(a[0] - b[0], a[2] - b[2]) < sk.min) continue;
+    const y = Math.min(a[1], b[1]);
+    // the roof under the edge: highest roof surface ≥ 0.25 m below it, probed just inside and outside the edge
+    const dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), px = -dz / L, pz = dx / L;
+    let floor = Infinity;
+    for (const t of [0.15, 0.5, 0.85]) for (const side of [-0.4, 0.4]) {
+      const x = a[0] + dx * t + px * side, z = a[2] + dz * t + pz * side;
+      const top = surfaceBelow(m.roofs, x, z, y - 0.25);
+      if (top !== null) floor = Math.min(floor, top);
+    }
+    if (!Number.isFinite(floor) || y - floor < 0.3) continue;
+    const f = floor - 0.15;
+    quads.push([[a[0], a[1], a[2]], [b[0], b[1], b[2]], [b[0], f, b[2]], [a[0], f, a[2]]].map((p) => p.map((q) => +q.toFixed(2))));
+  }
+  out.skirts.push({ id: sk.id, name: sk.name, color: sk.color, quads });
+  console.log(`skirts ${sk.id}: ${quads.length} quads`);
+}
+
+/** Highest roof surface at (x, z) that lies below yMax, or null. */
+function surfaceBelow(tris, x, z, yMax) {
+  let best = null;
+  for (const t of tris) {
+    const [a, b, c] = t.v;
+    const d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+    if (Math.abs(d) < 1e-9) continue;
+    const l1 = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / d;
+    const l2 = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / d;
+    if (l1 < -1e-6 || l2 < -1e-6 || l1 + l2 > 1 + 1e-6) continue;
+    const y = a[1] + l1 * (b[1] - a[1]) + l2 * (c[1] - a[1]);
+    if (y < yMax && (best === null || y > best)) best = y;
+  }
+  return best;
 }
 
 fs.mkdirSync(new URL('.', OUT), { recursive: true });

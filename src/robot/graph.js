@@ -9,7 +9,7 @@
 //   wayRoute(g, wayIdx, dir), offroad(a, b), densify(points, step), nearestNode, nearestWay
 //
 // Every way a cyclist could use is in: streets, service roads, footways, paths, cycleways, pedestrian
-// ways, steps. Not ridden: tunnels / indoor ways (no tunnels in the game), elevators, corridors,
+// ways, steps, the short through-tunnels (w13). Not ridden: other tunnels / indoor ways, elevators, corridors,
 // railway platforms, bus-stop areas. Squares (area=true) are crossed by straight "area" edges between
 // the ways that touch them; dead ends within LINK_DIST of another way get an off-road "link" edge.
 
@@ -59,11 +59,19 @@ export function buildGraph(roads, opts = {}) {
     nodes[b].adj.push({ to: a, len, cost: len * kindPenalty(info.kind, -grade), ...info, dir: -1 });
   };
 
+  // w13: a tunnel way is ridden when the physics has a floor all along it (CollisionWorld.addTunnel: the
+  // short through-barrels); its graded profile (ys) is the route height, like a bridge deck's
+  const TU = {};
+  const throughTunnel = (w) => {
+    if (!world?.tunnels?.length || !w.ys) return false;
+    for (let i = 0; i < w.pts.length / 2; i++) if (!world.tunnelAt(w.pts[2 * i], w.pts[2 * i + 1], w.ys[i] + 0.1, TU)) return false;
+    return true;
+  };
   const areaWays = [];
   for (const w of roads.ways || []) {
     if (exclude && exclude.has(Number(w.id))) { skipped.excluded++; excludedIds.push(w.id); continue; }
     if (SKIP_KINDS.has(w.kind)) { skipped.kind++; continue; }
-    if (w.tunnel) { skipped.tunnel++; continue; }
+    if (w.tunnel && !throughTunnel(w)) { skipped.tunnel++; continue; }
     if (w.indoor) { skipped.indoor++; continue; }
     if (w.area) { areaWays.push(w); continue; }
     const n = w.pts.length / 2;

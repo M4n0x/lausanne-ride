@@ -1,0 +1,879 @@
+{
+ "ready": true,
+ "loadMs": 6783,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 121,
+  "layers": {
+   "boats": 103,
+   "rail": 103,
+   "metro": 103,
+   "traffic": 103,
+   "people": 103,
+   "grass": 103,
+   "signs": 103,
+   "audio": 104,
+   "trees": 282,
+   "docks": 1236,
+   "props": 1236,
+   "walls": 1236,
+   "landmarks": 1236,
+   "heroes": 1236,
+   "hero-gare": 1236,
+   "horizon": 1415,
+   "hero-ouchy": 1903,
+   "hero-palud": 1920,
+   "hero-flon": 2181,
+   "hero-stfrancois": 2701,
+   "hero-lakeside": 2750,
+   "sky": 2924,
+   "terrain": 3100,
+   "buildings": 3545,
+   "water": 3826,
+   "clouds": 4425,
+   "roads": 5614
+  },
+  "colliders": {
+   "traffic": 104,
+   "metro": 104,
+   "trees": 1219,
+   "roads": 1237,
+   "docks": 1236,
+   "walls": 1236,
+   "heroes": 1236,
+   "rail": 1236,
+   "hero-ouchy": 1236,
+   "hero-gare": 1236,
+   "hero-stfrancois": 1236,
+   "hero-palud": 1236,
+   "hero-flon": 1236,
+   "hero-lakeside": 1236,
+   "props": 1759,
+   "buildings": 2152
+  },
+  "ready": 6060,
+  "warmup": 85
+ },
+ "errors": [],
+ "frames": 8330,
+ "loaded": {
+  "requests": 187,
+  "bytes": 26938454,
+  "failed": 0
+ },
+ "render": {
+  "calls": 143,
+  "triangles": 5042382,
+  "geometries": 436,
+  "textures": 326
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-01.png",
+   "calls": 165,
+   "triangles": 5702944,
+   "state": "ride",
+   "player": {
+    "x": -286.9,
+    "y": 497,
+    "z": -664.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-01-ex1.png",
+   "calls": 135,
+   "triangles": 5190547,
+   "state": "ride",
+   "player": {
+    "x": -286.4,
+    "y": 497,
+    "z": -665.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-01-ex2.png",
+   "calls": 184,
+   "triangles": 5682945,
+   "state": "debug",
+   "player": {
+    "x": -286.4,
+    "y": 497,
+    "z": -665.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-02.png",
+   "calls": 153,
+   "triangles": 5775498,
+   "state": "debug",
+   "player": {
+    "x": -286.4,
+    "y": 497,
+    "z": -665.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-02-ex1.png",
+   "calls": 153,
+   "triangles": 5851588,
+   "state": "ride",
+   "player": {
+    "x": -260.8,
+    "y": 491.4,
+    "z": -793.4,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-02-ex2.png",
+   "calls": 148,
+   "triangles": 5906368,
+   "state": "ride",
+   "player": {
+    "x": -167,
+    "y": 493.8,
+    "z": -653.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-02-ex3.png",
+   "calls": 149,
+   "triangles": 5975913,
+   "state": "ride",
+   "player": {
+    "x": -168.1,
+    "y": 493.9,
+    "z": -655.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-03.png",
+   "calls": 207,
+   "triangles": 6617525,
+   "state": "ride",
+   "player": {
+    "x": -339.1,
+    "y": 493.5,
+    "z": -859.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-03-ex1.png",
+   "calls": 155,
+   "triangles": 4971505,
+   "state": "debug",
+   "player": {
+    "x": -339.1,
+    "y": 493.5,
+    "z": -859.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-03-ex2.png",
+   "calls": 140,
+   "triangles": 4833473,
+   "state": "ride",
+   "player": {
+    "x": -356.5,
+    "y": 493.5,
+    "z": -836.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-03-ex3.png",
+   "calls": 143,
+   "triangles": 5371164,
+   "state": "ride",
+   "player": {
+    "x": -303.2,
+    "y": 493.5,
+    "z": -823.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-03-ex4.png",
+   "calls": 175,
+   "triangles": 5537298,
+   "state": "debug",
+   "player": {
+    "x": -303.2,
+    "y": 493.5,
+    "z": -823.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-04.png",
+   "calls": 189,
+   "triangles": 6128087,
+   "state": "debug",
+   "player": {
+    "x": -303.2,
+    "y": 493.5,
+    "z": -823.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-04-ex1.png",
+   "calls": 260,
+   "triangles": 7523321,
+   "state": "ride",
+   "player": {
+    "x": -298.3,
+    "y": 493.5,
+    "z": -801.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-04-ex2.png",
+   "calls": 178,
+   "triangles": 5899683,
+   "state": "debug",
+   "player": {
+    "x": -298.3,
+    "y": 493.5,
+    "z": -801.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-05.png",
+   "calls": 163,
+   "triangles": 6558198,
+   "state": "ride",
+   "player": {
+    "x": -296.7,
+    "y": 479.5,
+    "z": -761.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-05-ex1.png",
+   "calls": 121,
+   "triangles": 4527716,
+   "state": "ride",
+   "player": {
+    "x": -797.9,
+    "y": 466.3,
+    "z": -586.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-05-ex2.png",
+   "calls": 269,
+   "triangles": 7777219,
+   "state": "ride",
+   "player": {
+    "x": -599.8,
+    "y": 469.7,
+    "z": -567.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-05-ex3.png",
+   "calls": 174,
+   "triangles": 6730141,
+   "state": "ride",
+   "player": {
+    "x": -776.3,
+    "y": 479.5,
+    "z": -817.7,
+    "speed": 1.34
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-06.png",
+   "calls": 197,
+   "triangles": 5782377,
+   "state": "ride",
+   "player": {
+    "x": -486.7,
+    "y": 479.3,
+    "z": -753.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-06-ex1.png",
+   "calls": 147,
+   "triangles": 5044559,
+   "state": "ride",
+   "player": {
+    "x": -479.6,
+    "y": 479.3,
+    "z": -751,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-06-ex2.png",
+   "calls": 227,
+   "triangles": 7731505,
+   "state": "ride",
+   "player": {
+    "x": -271.2,
+    "y": 486.7,
+    "z": -551.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-06-ex3.png",
+   "calls": 203,
+   "triangles": 6202273,
+   "state": "ride",
+   "player": {
+    "x": -681.7,
+    "y": 464.6,
+    "z": -558.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-06-ex4.png",
+   "calls": 156,
+   "triangles": 5401280,
+   "state": "debug",
+   "player": {
+    "x": -681.7,
+    "y": 464.6,
+    "z": -558.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-07.png",
+   "calls": 212,
+   "triangles": 6508611,
+   "state": "ride",
+   "player": {
+    "x": -202.3,
+    "y": 481.7,
+    "z": -751.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-07-ex1.png",
+   "calls": 169,
+   "triangles": 6304917,
+   "state": "ride",
+   "player": {
+    "x": -215.1,
+    "y": 488.7,
+    "z": -774.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-07-ex2.png",
+   "calls": 181,
+   "triangles": 5623650,
+   "state": "ride",
+   "player": {
+    "x": -245,
+    "y": 481.6,
+    "z": -659.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-07-ex3.png",
+   "calls": 207,
+   "triangles": 7682391,
+   "state": "ride",
+   "player": {
+    "x": -224.3,
+    "y": 484.2,
+    "z": -651.7,
+    "speed": 3.84
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-08.png",
+   "calls": 203,
+   "triangles": 6195793,
+   "state": "ride",
+   "player": {
+    "x": -681.7,
+    "y": 464.6,
+    "z": -558.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-08-ex1.png",
+   "calls": 153,
+   "triangles": 5294375,
+   "state": "ride",
+   "player": {
+    "x": -372.5,
+    "y": 490,
+    "z": -575.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-08-ex2.png",
+   "calls": 178,
+   "triangles": 5826851,
+   "state": "debug",
+   "player": {
+    "x": -372.5,
+    "y": 490,
+    "z": -575.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-09.png",
+   "calls": 170,
+   "triangles": 5225387,
+   "state": "ride",
+   "player": {
+    "x": -568.1,
+    "y": 481.3,
+    "z": -569,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-09-ex1.png",
+   "calls": 142,
+   "triangles": 5285462,
+   "state": "debug",
+   "player": {
+    "x": -568.1,
+    "y": 481.3,
+    "z": -569,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-09-ex2.png",
+   "calls": 140,
+   "triangles": 4893130,
+   "state": "ride",
+   "player": {
+    "x": -638.8,
+    "y": 466.1,
+    "z": -580.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-09-ex3.png",
+   "calls": 179,
+   "triangles": 5165769,
+   "state": "ride",
+   "player": {
+    "x": -632.5,
+    "y": 478.9,
+    "z": -894.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-10.png",
+   "calls": 210,
+   "triangles": 6338579,
+   "state": "ride",
+   "player": {
+    "x": -372.5,
+    "y": 490,
+    "z": -575.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-10-ex1.png",
+   "calls": 177,
+   "triangles": 5863902,
+   "state": "ride",
+   "player": {
+    "x": -397.4,
+    "y": 487.6,
+    "z": -581.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-11.png",
+   "calls": 207,
+   "triangles": 6312924,
+   "state": "ride",
+   "player": {
+    "x": -669.6,
+    "y": 488.1,
+    "z": -704.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-12.png",
+   "calls": 152,
+   "triangles": 5716178,
+   "state": "ride",
+   "player": {
+    "x": -223.2,
+    "y": 496.4,
+    "z": -615,
+    "speed": 0.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-12-ex1.png",
+   "calls": 194,
+   "triangles": 6074988,
+   "state": "ride",
+   "player": {
+    "x": -419.9,
+    "y": 479.4,
+    "z": -854.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-12-ex2.png",
+   "calls": 213,
+   "triangles": 7651087,
+   "state": "ride",
+   "player": {
+    "x": -183.8,
+    "y": 494.5,
+    "z": -609.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-13.png",
+   "calls": 180,
+   "triangles": 5751145,
+   "state": "debug",
+   "player": {
+    "x": -183.8,
+    "y": 494.5,
+    "z": -609.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-14.png",
+   "calls": 157,
+   "triangles": 5559089,
+   "state": "ride",
+   "player": {
+    "x": -688.5,
+    "y": 488,
+    "z": -724.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-14-ex1.png",
+   "calls": 131,
+   "triangles": 4964416,
+   "state": "debug",
+   "player": {
+    "x": -688.5,
+    "y": 488,
+    "z": -724.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-14-ex2.png",
+   "calls": 241,
+   "triangles": 7375584,
+   "state": "debug",
+   "player": {
+    "x": -688.5,
+    "y": 488,
+    "z": -724.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-15.png",
+   "calls": 136,
+   "triangles": 4917669,
+   "state": "debug",
+   "player": {
+    "x": -688.5,
+    "y": 488,
+    "z": -724.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-16.png",
+   "calls": 157,
+   "triangles": 6280425,
+   "state": "ride",
+   "player": {
+    "x": -273.5,
+    "y": 480.6,
+    "z": -696,
+    "speed": 2.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-17.png",
+   "calls": 185,
+   "triangles": 5406502,
+   "state": "debug",
+   "player": {
+    "x": -273.5,
+    "y": 480.6,
+    "z": -696,
+    "speed": 2.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-18.png",
+   "calls": 236,
+   "triangles": 8648104,
+   "state": "ride",
+   "player": {
+    "x": -224.9,
+    "y": 480.4,
+    "z": -686.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-18-ex1.png",
+   "calls": 165,
+   "triangles": 5917557,
+   "state": "debug",
+   "player": {
+    "x": -224.9,
+    "y": 480.4,
+    "z": -686.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-18-ex2.png",
+   "calls": 127,
+   "triangles": 4441508,
+   "state": "ride",
+   "player": {
+    "x": -667.8,
+    "y": 479.3,
+    "z": -817.6,
+    "speed": 0.06
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-19.png",
+   "calls": 162,
+   "triangles": 5722550,
+   "state": "ride",
+   "player": {
+    "x": -261.2,
+    "y": 486.8,
+    "z": -551.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-20.png",
+   "calls": 211,
+   "triangles": 6582503,
+   "state": "ride",
+   "player": {
+    "x": -513.7,
+    "y": 491.7,
+    "z": -663.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-21.png",
+   "calls": 121,
+   "triangles": 4583530,
+   "state": "ride",
+   "player": {
+    "x": -686.3,
+    "y": 479.4,
+    "z": -867.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-22.png",
+   "calls": 150,
+   "triangles": 5283993,
+   "state": "debug",
+   "player": {
+    "x": -309.7,
+    "y": 479.5,
+    "z": -716.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-22-ex1.png",
+   "calls": 151,
+   "triangles": 6008741,
+   "state": "ride",
+   "player": {
+    "x": -168.1,
+    "y": 493.9,
+    "z": -655.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-22-ex2.png",
+   "calls": 162,
+   "triangles": 5797686,
+   "state": "ride",
+   "player": {
+    "x": -296.7,
+    "y": 479.5,
+    "z": -761.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-23.png",
+   "calls": 139,
+   "triangles": 4911300,
+   "state": "ride",
+   "player": {
+    "x": -795.9,
+    "y": 487.9,
+    "z": -848.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-24.png",
+   "calls": 153,
+   "triangles": 5451824,
+   "state": "ride",
+   "player": {
+    "x": -260.8,
+    "y": 491.4,
+    "z": -793.4,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-25.png",
+   "calls": 146,
+   "triangles": 4981976,
+   "state": "ride",
+   "player": {
+    "x": -486.5,
+    "y": 491.2,
+    "z": -713.7,
+    "speed": 0.68
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-26.png",
+   "calls": 218,
+   "triangles": 8005669,
+   "state": "ride",
+   "player": {
+    "x": -167,
+    "y": 493.8,
+    "z": -653.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-27.png",
+   "calls": 241,
+   "triangles": 7993722,
+   "state": "ride",
+   "player": {
+    "x": -183.9,
+    "y": 487.9,
+    "z": -800.9,
+    "speed": 3.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-27-ex1.png",
+   "calls": 167,
+   "triangles": 5103445,
+   "state": "debug",
+   "player": {
+    "x": -183.9,
+    "y": 487.9,
+    "z": -800.9,
+    "speed": 3.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-28.png",
+   "calls": 181,
+   "triangles": 5186312,
+   "state": "debug",
+   "player": {
+    "x": -215.7,
+    "y": 486.3,
+    "z": -550.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-29.png",
+   "calls": 143,
+   "triangles": 5098200,
+   "state": "debug",
+   "player": {
+    "x": -501.1,
+    "y": 479.4,
+    "z": -826,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-30.png",
+   "calls": 150,
+   "triangles": 5077203,
+   "state": "ride",
+   "player": {
+    "x": -814.4,
+    "y": 487.4,
+    "z": -811.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/verify/v-flon-w12-30-ex1.png",
+   "calls": 143,
+   "triangles": 5042382,
+   "state": "debug",
+   "player": {
+    "x": -814.4,
+    "y": 487.4,
+    "z": -811.6,
+    "speed": 0
+   }
+  }
+ ]
+}

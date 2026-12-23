@@ -578,8 +578,23 @@ export function createTraffic(net, opts = {}) {
    * into another vehicle body ahead of it that it does not already touch. Returns the blocking car or null.
    * Bodies are a little narrower than the real width (rounded sides), so cars in tight opposite lanes still pass.
    */
-  const gF = {}, gR = {};
-  /** first vehicle (not `car`) ahead of box gNow that gNext runs into and gNow does not touch yet */
+  const gF = {}, gR = {}, gP = box(0, 0, 0, 1, 1, null, 0); // gP: the body at its next position
+  /** SAT penetration depth of two boxes (> 0: overlapping by that much along the shallowest axis) */
+  const depthAxis = (a, b, tx, tz, ax, az) => {
+    const ra = a.hl * Math.abs(a.dx * ax + a.dz * az) + a.hw * Math.abs(-a.dz * ax + a.dx * az);
+    const rb = b.hl * Math.abs(b.dx * ax + b.dz * az) + b.hw * Math.abs(-b.dz * ax + b.dx * az);
+    return ra + rb - Math.abs(tx * ax + tz * az);
+  };
+  const depth = (a, b) => {
+    const tx = b.x - a.x, tz = b.z - a.z;
+    return Math.min(depthAxis(a, b, tx, tz, a.dx, a.dz), depthAxis(a, b, tx, tz, -a.dz, a.dx), depthAxis(a, b, tx, tz, b.dx, b.dz), depthAxis(a, b, tx, tz, -b.dz, b.dx));
+  };
+  /**
+   * first vehicle (not `car`) that the step from gNow to gP (next pose; gNext = the swept box between them) runs
+   * into: a body we don't touch yet that the swept box hits ahead of us, or one we touch (or that a turning body
+   * swings into: a bus front section through a junction, QA slopes-w12-03) that the next pose penetrates deeper.
+   * Of two that have been stuck on each other a while, the lower id goes (no deadlock).
+   */
   function guardScan(car, r) {
     const hx = gNow.dx, hz = gNow.dz;
     for (let ix = Math.floor((gNext.x - r) / RG); ix <= Math.floor((gNext.x + r) / RG); ix++) {
@@ -589,10 +604,12 @@ export function createTraffic(net, opts = {}) {
         for (let k = 0; k < a.length; k++) {
           const b = a[k], o = b.owner;
           if (!o || typeof o !== 'object' || o === car) continue;
-          if ((b.x - gNow.x) * hx + (b.z - gNow.z) * hz < 0) continue;      // behind our body centre: not in our way
           const bw = b.hw, bl = b.hl;
           b.hw = bw - 0.08; b.hl = bl - 0.05;
-          const blocked = obbOverlap(gNext, b) && !obbOverlap(gNow, b);
+          const dNow = depth(gNow, b), dNext = depth(gP, b);
+          let blocked;
+          if (dNow <= 0) blocked = dNext > 0 || ((b.x - gNow.x) * hx + (b.z - gNow.z) * hz > 0 && obbOverlap(gNext, b));
+          else blocked = dNext > dNow + 1e-3 && !(car.guardT > 3 && car.id < o.id);
           b.hw = bw; b.hl = bl;
           if (blocked) return o;
         }
@@ -602,22 +619,18 @@ export function createTraffic(net, opts = {}) {
   }
   function carGuard(car, stepD) {
     const T = car.T, hw = T.W / 2 - 0.08;
-    if (car.bus) {
-      // the front section only, pushed on along the heading (checking the swinging rear sections stopped buses
-      // across junctions on top of cars waiting at the lane mouth: worse than the swing itself)
-      const secs = BUS_SECTIONS[car.type], sh = Math.sin(car.heading), ch = Math.cos(car.heading);
-      const a = T.WB / 2 + T.FO - secs[0].L / 2, hl = secs[0].L / 2, x = car.x + sh * a, z = car.z - ch * a;
-      setBox(gNow, x, z, car.heading, hl, hw);
-      setBox(gNext, x + sh * stepD / 2, z - ch * stepD / 2, car.heading, hl + stepD / 2, hw);
-      return guardScan(car, hl + stepD + 3);
-    }
-    const sh = Math.sin(car.heading), ch = Math.cos(car.heading), hl = T.L / 2, off = car.front - hl;
+    // the body (a bus: its front section only; checking the trailing sections stopped buses across junctions on
+    // top of cars waiting at the lane mouth: worse than their swing)
+    const sh = Math.sin(car.heading), ch = Math.cos(car.heading);
+    const hl = car.bus ? BUS_SECTIONS[car.type][0].L / 2 : T.L / 2;
+    const off = car.bus ? T.WB / 2 + T.FO - hl : car.front - hl;
     setBox(gNow, car.x + sh * off, car.z - ch * off, car.heading, hl, hw);
-    // the body where the path takes it (merging lanes converge sideways, curves turn it), stretched back to now
+    // the body where the path takes it (merging lanes converge sideways, curves turn it, a bus front swings out)
     pathPoint(car, car.s + stepD + T.WB / 2, gF); pathPoint(car, car.s + stepD - T.WB / 2, gR);
     const h = Math.atan2(gF.x - gR.x, -(gF.z - gR.z));
     const cx = (gF.x + gR.x) / 2 + Math.sin(h) * off, cz = (gF.z + gR.z) / 2 - Math.cos(h) * off;
-    setBox(gNext, (cx + gNow.x) / 2, (cz + gNow.z) / 2, h, hl + stepD / 2, hw);
+    setBox(gP, cx, cz, h, hl, hw);
+    setBox(gNext, (cx + gNow.x) / 2, (cz + gNow.z) / 2, h, hl + stepD / 2, hw); // swept: stretched back to now
     return guardScan(car, hl + stepD + 3);
   }
   function buildRadar(player, others, cam) {

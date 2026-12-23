@@ -104,3 +104,13 @@ test('Escaliers roof: straight sections clear the stairs; ≤ 12 materials in to
   const near = new Set([...Object.keys(e.parts), ...data.fountains.flatMap((q) => Object.keys(buildFountain(q, hf).builder.parts))]);
   assert.ok(near.size + Object.keys(c.parts).length <= 12, `draw calls ${near.size} + ${Object.keys(c.parts).length}`);
 });
+
+test('cathedral roofs: LOD2 pitched roofs redrawn in weathered tiles, below the tower caps, finite and bounded', () => {
+  const R = data.cathedral.roofs;
+  assert.ok(R.length % 9 === 0 && R.length / 9 > 300 && R.length / 9 < 3000, `roof tris ${R.length / 9}`);
+  for (let i = 1; i < R.length; i += 3) assert.ok(R[i] / 100 > 525 && R[i] / 100 < 570, `roof y ${R[i] / 100}`);
+  const { builder: B, counts } = buildCathedral(data.cathedral.features, [], R);
+  assert.equal(counts.roofTris, R.length / 9);
+  assert.ok(B.parts.tiles && B.parts.tiles.pos.length / 9 >= R.length / 9, 'tiles material');
+  for (const v of [...B.parts.tiles.pos, ...B.parts.tiles.uv, ...B.parts.tiles.col]) assert.ok(Number.isFinite(v));
+});

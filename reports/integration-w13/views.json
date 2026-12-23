@@ -1,0 +1,77 @@
+[
+ {
+  "name": "bess-east-approach",
+  "teleport": [
+   243,
+   -721.5,
+   -0.744
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "bess-west-approach",
+  "teleport": [
+   157,
+   -815,
+   2.3966
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "bess-side-b40",
+  "cam": [
+   169.3,
+   499,
+   -742.3,
+   198.75,
+   505,
+   -769.4
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "p035-caroline",
+  "teleport": [
+   256.7,
+   -730.3,
+   -2.453
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-quay",
+  "teleport": [
+   -835.3,
+   924.4,
+   -1.37
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "esplanade",
+  "teleport": [
+   106.9,
+   -1172.7,
+   -2.822
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "grotte",
+  "teleport": [
+   9,
+   -523.2,
+   1.634
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "chateau",
+  "teleport": [
+   -681.7,
+   -558.5,
+   1.625
+  ],
+  "wait": 2500
+ }
+]

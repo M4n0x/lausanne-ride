@@ -1,0 +1,231 @@
+{
+ "ready": true,
+ "loadMs": 2709,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 38,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "people": 38,
+   "grass": 38,
+   "traffic": 38,
+   "signs": 39,
+   "boats": 39,
+   "docks": 209,
+   "props": 325,
+   "landmarks": 378,
+   "heroes": 428,
+   "hero-ouchy": 457,
+   "audio": 458,
+   "hero-gare": 468,
+   "trees": 721,
+   "walls": 754,
+   "hero-palud": 911,
+   "horizon": 1018,
+   "buildings": 1162,
+   "hero-flon": 1177,
+   "terrain": 1237,
+   "sky": 1294,
+   "hero-stfrancois": 1365,
+   "hero-lakeside": 1387,
+   "clouds": 1702,
+   "water": 1799,
+   "roads": 2187
+  },
+  "colliders": {
+   "traffic": 69,
+   "metro": 69,
+   "roads": 197,
+   "docks": 209,
+   "heroes": 427,
+   "rail": 428,
+   "hero-ouchy": 429,
+   "hero-gare": 468,
+   "hero-stfrancois": 474,
+   "hero-palud": 479,
+   "hero-flon": 506,
+   "hero-lakeside": 508,
+   "props": 548,
+   "trees": 721,
+   "walls": 754,
+   "buildings": 903
+  },
+  "ready": 2337,
+  "warmup": 37
+ },
+ "errors": [],
+ "frames": 1652,
+ "loaded": {
+  "requests": 191,
+  "bytes": 28777702,
+  "failed": 0
+ },
+ "render": {
+  "calls": 187,
+  "triangles": 6511932,
+  "geometries": 390,
+  "textures": 329
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-grand-pont-north.png",
+   "calls": 156,
+   "triangles": 5522011,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-grand-pont-south.png",
+   "calls": 168,
+   "triangles": 5703530,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-europe-pit-east.png",
+   "calls": 191,
+   "triangles": 6253018,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-vigie-broken-wall.png",
+   "calls": 139,
+   "triangles": 4897183,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-port-franc-ramp.png",
+   "calls": 136,
+   "triangles": 4413276,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-grand-pont-awning-overlap.png",
+   "calls": 205,
+   "triangles": 6128342,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-montbenon-fountain.png",
+   "calls": 173,
+   "triangles": 5720419,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-mornex-monolith.png",
+   "calls": 146,
+   "triangles": 4924881,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-montbenon-sawtooth.png",
+   "calls": 228,
+   "triangles": 7052094,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-v-flon-w12-17.png",
+   "calls": 178,
+   "triangles": 4897221,
+   "state": "debug",
+   "player": {
+    "x": -602.7,
+    "y": 479.4,
+    "z": -794.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-v-flon-w12-26.png",
+   "calls": 141,
+   "triangles": 4879298,
+   "state": "debug",
+   "player": {
+    "x": -602.7,
+    "y": 479.4,
+    "z": -794.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-riding-flon.png",
+   "calls": 285,
+   "triangles": 7474050,
+   "state": "ride",
+   "player": {
+    "x": -595.3,
+    "y": 479.3,
+    "z": -830.2,
+    "speed": 4.66
+   }
+  },
+  {
+   "file": "reports/visual-qa/w13/flon/extra/x-w13-first-person.png",
+   "calls": 187,
+   "triangles": 6511932,
+   "state": "ride",
+   "player": {
+    "x": -239.6,
+    "y": 480.8,
+    "z": -690,
+    "speed": 0.38
+   }
+  }
+ ]
+}

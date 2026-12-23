@@ -40,6 +40,7 @@ export function buildWallArrays(walls) {
   };
   // w12: through-barrel of a short tunnel, headwall to headwall: floor, walls and ceiling in ~3 m slices,
   // daylight near both mouths falling to the lit-tunnel level inside, a light strip every ~6 m
+  const BEND_OV = 0.6; // m
   const barrel = (w, tone) => {
     const [ow] = w.open || [7, 4.5], h = ow / 2;
     const pts = w.pts;
@@ -58,10 +59,12 @@ export function buildWallArrays(walls) {
           return [a.x + (b.x - a.x) * t + nx * o, y, a.z + (b.z - a.z) * t + nz * o];
         };
         const ca = lum(sa), cb = lum(sb);
-        quadN(P(t0, -h, false), P(t1, -h, false), P(t1, h, false), P(t0, h, false), [0, 1, 0], [ca * 0.55, cb * 0.55, cb * 0.55, ca * 0.55], TILE_CONC);
-        quadN(P(t0, -h, true), P(t1, -h, true), P(t1, h, true), P(t0, h, true), [0, -1, 0], [ca * 0.7, cb * 0.7, cb * 0.7, ca * 0.7], TILE_CONC);
-        quadN(P(t0, -h, false), P(t1, -h, false), P(t1, -h, true), P(t0, -h, true), [nx, 0, nz], [ca, cb, cb, ca], TILE_CONC);
-        quadN(P(t0, h, false), P(t1, h, false), P(t1, h, true), P(t0, h, true), [-nx, 0, -nz], [ca, cb, cb, ca], TILE_CONC);
+        // w13: floor, walls and ceiling run BEND_OV past each inner joint, so the outer side of a bend has no slit
+        const u0 = j === 0 && k > 0 ? -BEND_OV / len : t0, u1 = j === S - 1 && k + 2 < pts.length ? t1 + BEND_OV / len : t1;
+        quadN(P(u0, -h, false), P(u1, -h, false), P(u1, h, false), P(u0, h, false), [0, 1, 0], [ca * 0.55, cb * 0.55, cb * 0.55, ca * 0.55], TILE_CONC);
+        quadN(P(u0, -h, true), P(u1, -h, true), P(u1, h, true), P(u0, h, true), [0, -1, 0], [ca * 0.7, cb * 0.7, cb * 0.7, ca * 0.7], TILE_CONC);
+        quadN(P(u0, -h, false), P(u1, -h, false), P(u1, -h, true), P(u0, -h, true), [nx, 0, nz], [ca, cb, cb, ca], TILE_CONC);
+        quadN(P(u0, h, false), P(u1, h, false), P(u1, h, true), P(u0, h, true), [-nx, 0, -nz], [ca, cb, cb, ca], TILE_CONC);
         while (nextLight >= sa && nextLight < sb && nextLight < tot - 2) { // ceiling light strip
           const tm = (nextLight - s0) / len, dt = 0.4 / len, yl = (q) => P(q, 0, true)[1] - 0.02;
           const L0 = P(tm - dt, -0.5, true), L1 = P(tm + dt, -0.5, true), L2 = P(tm + dt, 0.5, true), L3 = P(tm - dt, 0.5, true);

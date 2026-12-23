@@ -1,0 +1,108 @@
+GONE:
+   ledge       terrain   (  122.0,-1263.9) y 516.6 step 0.64 27336568:secondary:Place du Tunnel;127678457:footway:;1255197341:footway:
+   ledge       terrain   (  123.8,-1393.5) y 544.1 step 0.65 47008038:service:Chemin du Petit-
+   ledge       terrain   (  436.9,-1301.0) y 542.3 step 1.58 126788525:footway:Chemin du Calvai
+   ledge       terrain   (  447.0,-1307.8) y 545.9 step 1.6 126788525:footway:Chemin du Calvai
+   wall-on-way bridges   (-1168.7, -563.4) y 445.5 collider wall 1266301414:footway:;1528719447:cycleway:
+   wall-on-way props     (  165.9, -795.9) y 509.2 collider wall 1086374543:footway:
+   ledge       terrain   (  142.5,-1362.6) y 538.5 step 0.89 47008038:service:Chemin du Petit-
+   water       terrain   ( 1180.1,  987.0) y 372.2 water  34642910:footway:Sentier des Rive
+   wall-on-way bridges   ( -252.5, -770.3) y 492.3 collider railing 1068999150:footway:;44647283:footway:Passerelle Lucy-
+   ledge       terrain   ( -954.4, -516.2) y 449.1 step 1.21 921499181:cycleway:
+   ledge       bridges   ( -915.5,-1213.6) y 499.2 step 0.6 53636725:footway:
+   ledge       terrain   (  -39.8,-1273.2) y 532.7 step 1.44 61123307:steps:
+   ledge       terrain   (  279.9,-1434.6) y 556.0 step 2.23 61287212:path:
+   ledge       terrain   (  494.6,-1339.7) y 558.8 step 1.01 126788525:footway:Chemin du Calvai
+   ledge       terrain   (  510.6,-1349.8) y 563.6 step 1.15 126788525:footway:Chemin du Calvai
+   ledge       terrain   (-1001.9, -857.8) y 457.2 step 0.66 194171102:path:
+   wall-on-way buildings ( -644.4, -958.6) y 488.3 collider building 46895346:footway:
+   wall-on-way buildings ( -279.2, -687.0) y 495.7 collider building 44647283:footway:Passerelle Lucy-
+   wall-on-way bridges   ( -189.9, -698.9) y 481.2 collider wall 1307019505:footway:
+   wall-on-way buildings (   79.5, -842.3) y 513.7 collider building 916821899:footway:
+   wall-on-way buildings (  412.9, -313.3) y 484.0 collider building 48473271:footway:
+   ledge       terrain   (  419.1,-1224.1) y 563.0 step 0.72 668665516:footway:
+   wall-on-way buildings (  430.3, -608.1) y 508.4 collider building 360123305:footway:
+   ledge       terrain   ( -972.9, -977.4) y 458.5 step 1.15 53644679:steps:
+   wall-on-way buildings ( -494.9, 1016.8) y 374.0 collider building 1554168053:footway:
+   ledge       terrain   ( -296.7, -829.7) y 489.4 step 0.87 1068999150:footway:
+   ledge       terrain   ( -284.3, -813.6) y 488.3 step 0.99 1068999150:footway:
+   ledge       terrain   ( -202.4, -764.8) y 486.1 step 1.35 1307019510:footway:Ruelle du Grand-
+   ledge       terrain   (   62.8,-1106.8) y 518.8 step 2.25 5119060:footway:Sentier des Colo
+   ledge       terrain   (  321.3, -858.8) y 514.0 step 1.65 167167747:path:Promenade de la 
+   ledge       terrain   (  326.8, -848.1) y 510.8 step 0.77 167167747:path:Promenade de la 
+   ledge       terrain   (  437.0,  546.9) y 393.8 step 0.84 24717845:path:Chemin du Pont-d
+   ledge       terrain   (  660.1, -916.5) y 550.6 step 0.72 46829069:footway:
+   ledge       terrain   ( 1188.8, -150.8) y 481.7 step 1.15 1223205804:steps:
+   wall-on-way bridges   ( -179.7, -683.6) y 481.1 collider wall 1307019505:footway:
+   wall-on-way bridges   (-1172.4, -573.5) y 451.0 collider wall 1087530964:footway:
+   wall-on-way props     ( -504.5,  445.6) y 398.6 collider prop 32114489:footway:Promenade de la 
+   ledge       terrain   (  184.2,-1244.9) y 517.9 step 0.93 1085770827:steps:
+   ledge       terrain   (  482.6,-1331.4) y 556.2 step 0.67 126788525:footway:Chemin du Calvai
+NEW:
+   water       terrain   ( -957.6,  831.9) y 372.2 water  32851947:footway:Quai de la Nauti
+   ledge       terrain   ( -250.7, -658.2) y 483.0 step 1.08 128555678:footway:Escaliers du Gra
+   wall-on-way buildings ( -626.9,-1000.0) y 491.9 collider building 1492555154:footway:
+   wall-on-way props     (  157.8, -804.6) y 514.8 collider wall 916821925:footway:
+   wall-on-way props     (  215.7, -742.0) y 515.2 collider wall 1086374543:footway:
+   ledge       terrain   (-1196.0, -639.7) y 465.8 step 1.8 921511858:footway:
+   ledge       bridges   ( -930.1,-1226.4) y 504.1 step 0.88 53636731:footway:
+   ledge       terrain   ( -195.0, -759.9) y 482.3 step 1.02 1307019509:steps:Ruelle du Grand-
+   wall-on-way props     (  266.4,-1203.8) y 517.3 collider prop 1086735508:footway:
+   ledge       terrain   (  373.6,-1481.2) y 546.6 step 2.75 29876267:residential:Chemin de Montme
+   wall-on-way bridges   ( -635.6, -953.2) y 490.3 collider railing 33819043:footway:
+   ledge       terrain   ( -254.8, -659.9) y 486.5 step 1.94 706343955:footway:
+   wall-on-way props     (  244.4, -734.8) y 514.2 collider prop 919950621:footway:
+   unclimbable terrain   (   42.2, -850.8) y 511.5 slope  916821925:footway:
+KEPT:
+   wall-on-way bridges   ( -854.4, -856.4) y 471.4 collider railing 103040963:service:
+   ledge       terrain   (-1111.6,-1300.3) y 492.3 step 1.18 1164427998:footway:
+   ledge       terrain   (  221.7, -731.1) y 499.3 step 0.85 340412366:steps:;352463580:footway:
+   water       terrain   ( -813.8,  667.1) y 371.9 water  956063203:steps:
+   ledge       terrain   (  507.0, -561.4) y 507.3 step 0.6 360123305:footway:
+   wall-on-way bridges   ( -273.2, -721.9) y 480.0 collider railing 871158718:footway:
+   ledge       terrain   (  523.5, -563.3) y 506.7 step 0.63 360123305:footway:
+   ledge       terrain   (-1208.5, -646.6) y 466.0 step 0.9 86033697:steps:
+   wall-on-way bridges   (   78.5, -708.5) y 488.2 collider railing 375289921:footway:
+   ledge       terrain   (  486.4, -574.0) y 506.6 step 0.6 360123305:footway:
+   ledge       terrain   (  492.6, -570.2) y 507.0 step 0.64 360123305:footway:
+   ledge       terrain   (  499.5, -566.0) y 506.4 step 0.64 360123305:footway:
+   ledge       terrain   (  517.6, -554.9) y 505.6 step 1.31 360123305:footway:
+   ledge       terrain   ( -782.8, -572.2) y 460.5 step 1.44 46532116:footway:;46532121:path:;46532124:path:
+   ledge       bridges   ( -253.8, -767.5) y 484.6 step 1.33 1068999150:footway:;550906292:pedestrian:Route Hélène-Mon
+   ledge       terrain   ( -661.7, -588.0) y 467.4 step 1.72 1394931027:footway:
+   ledge       bridges   ( -240.6,  581.3) y 396.5 step 1.43 344984084:steps:;344984078:footway:
+   water       terrain   ( -566.8,  951.0) y 372.1 water  68906789:footway:
+   water       terrain   ( -333.1,  838.9) y 372.2 water  338980343:footway:
+   water       terrain   ( -203.1,  793.7) y 372.2 water  345037916:footway:
+   water       bridges   (  599.1, 1038.7) y 372.2 water  24838233:footway:
+   wall-on-way bridges   (   80.2, -705.0) y 490.0 collider railing 298634583:footway:Ruelle du Flon;375289921:footway:
+   ledge       terrain   (-1114.4,-1304.5) y 494.5 step 1.58 1164427998:footway:
+   ledge       terrain   ( -815.6, -838.8) y 471.4 step 0.93 700077602:footway:
+   ledge       terrain   ( -668.6, -590.0) y 467.1 step 1.93 1394931027:footway:
+   wall-on-way props     ( -846.0, -859.9) y 471.2 collider wall 584711583:footway:
+   ledge       terrain   ( -774.8,  100.0) y 418.3 step 1.81 45193530:footway:
+   wall-on-way bridges   ( -730.8, -962.0) y 477.6 collider wall 1358631296:footway:
+   wall-on-way buildings (  264.4, -261.3) y 467.4 collider building 1330250780:footway:
+   wall-on-way buildings (  562.2,-1477.7) y 589.9 collider building 1178132385:footway:
+   ledge       terrain   ( -906.8,-1124.7) y 474.1 step 1.09 1219341746:footway:
+   ledge       terrain   ( -905.2,-1206.6) y 503.7 step 0.91 46893425:footway:
+   ledge       terrain   ( -899.8,-1069.9) y 485.6 step 0.72 1358629991:footway:
+   ledge       terrain   ( -887.9,-1067.7) y 489.1 step 0.72 1358629991:footway:
+   ledge       terrain   ( -761.0, -471.1) y 438.3 step 1.14 1060440268:pedestrian:
+   ledge       terrain   ( -756.1, -469.2) y 442.4 step 1.25 1060440268:pedestrian:
+   ledge       terrain   ( -650.9, -584.4) y 466.0 step 0.94 1394931027:footway:
+   ledge       terrain   ( -639.2, -947.4) y 479.3 step 1.03 33819043:footway:
+   ledge       terrain   ( -573.2, -558.8) y 471.5 step 1.26 45779956:footway:
+   ledge       terrain   (  177.2,-1249.7) y 523.6 step 0.68 126785736:steps:
+   ledge       terrain   (  234.2, -526.3) y 501.2 step 1.12 1148049227:footway:
+   ledge       terrain   (  435.0, -604.6) y 506.7 step 1.97 360123305:footway:
+   ledge       terrain   (  441.8, -601.2) y 507.6 step 0.67 360123305:footway:
+   wall-on-way bridges   (  860.2,  164.4) y 421.4 collider wall 281308703:residential:Chemin du Traban
+   ledge       terrain   ( 1010.6,  245.7) y 444.2 step 0.95 539867036:footway:Chemin du Coteau
+   wall-on-way trees     ( 1199.9, -163.1) y 488.3 collider tree 1223205813:footway:
+   ledge       terrain   ( -265.5, -788.2) y 488.8 step 1.05 1068999150:footway:;128555676:footway:
+   ledge       terrain   (-1118.7,-1303.3) y 489.7 step 0.64 1358627124:footway:
+   wall-on-way buildings ( -292.5, -288.2) y 447.6 collider building 1006309927:footway:
+   ledge       terrain   ( -260.0, -654.2) y 494.1 step 0.72 1272706943:service:
+   ledge       terrain   (   69.8,   97.0) y 440.8 step 0.75 53289878:path:
+   wall-on-way trees     (  130.4,-1474.0) y 562.9 collider tree 948246373:steps:

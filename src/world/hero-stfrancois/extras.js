@@ -165,4 +165,12 @@ function dome(B, ex, env) {
   pyramid(B, x, z, y0 + h + 0.9, y0 + h + 1.8, r * 0.24, 8, rgb(COPPER));
 }
 
-export const EXTRAS = { spire, turret, platform, chimney, cresting, dome };
+/** Ceiling of a building passage (four [x, y, z] corners), seen from below; drawn both ways (4 triangles). */
+function soffit(B, ex, env) {
+  B.use(env.wallMat);
+  const [a, b, c, d] = ex.pts, col = rgb(env.pal.reveal, 0.82);
+  B.quad(a, b, c, d, col);
+  B.quad(a, d, c, b, col);
+}
+
+export const EXTRAS = { spire, turret, platform, chimney, cresting, dome, soffit };

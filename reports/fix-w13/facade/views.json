@@ -1,0 +1,253 @@
+[
+ {
+  "name": "oldtown-w12-10",
+  "teleport": [
+   125.7,
+   -826.8,
+   -0.635
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "flon-w12-12",
+  "teleport": [
+   -224.5,
+   -615.2,
+   1.7
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "slopes-w12-16",
+  "teleport": [
+   235.7,
+   423.5,
+   -3.033
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "ouchy-w12-09",
+  "teleport": [
+   532.6,
+   591.7,
+   -3.016
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "stfrancois-w12-16",
+  "teleport": [
+   115.3,
+   -748.2,
+   1.591
+  ],
+  "wait": 5000,
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })(), 3500)"
+ },
+ {
+  "name": "stfrancois-w12-18",
+  "teleport": [
+   -85.5,
+   -732.8,
+   1.269
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "gare-w12-20",
+  "teleport": [
+   -340,
+   -335,
+   -0.64
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "flon-w12-17",
+  "teleport": [
+   -602.7,
+   -794.1,
+   -1.229
+  ],
+  "wait": 5000,
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })(), 3500)"
+ },
+ {
+  "name": "gare-w12-21",
+  "teleport": [
+   20.1,
+   -245.9,
+   2.075
+  ],
+  "wait": 5000,
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })(), 3500)"
+ },
+ {
+  "name": "oldtown-w12-24",
+  "teleport": [
+   -143.1,
+   -934.1,
+   -0.712
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "slopes-w12-22",
+  "teleport": [
+   -248.1,
+   -110.2,
+   -1.375
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "flon-w12-21",
+  "teleport": [
+   -686.3,
+   -867.3,
+   -1.209
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "stfrancois-w12-15",
+  "teleport": [
+   75.8,
+   -629.1,
+   -2.884
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "flon-w12-28",
+  "teleport": [
+   -215.7,
+   -550.2,
+   1.592
+  ],
+  "wait": 5000,
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })(), 3500)"
+ },
+ {
+  "name": "slopes-w12-28",
+  "teleport": [
+   -562.8,
+   297.1,
+   2.4
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "ouchy-w12-31",
+  "teleport": [
+   -623.7,
+   726.1,
+   -2.654
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "gare-w12-27",
+  "teleport": [
+   -5.1,
+   -202,
+   -1.032
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "oldtown-w12-30",
+  "teleport": [
+   165.3,
+   -883.9,
+   0.488
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "oldtown-w12-19",
+  "teleport": [
+   -361.9,
+   -898.8,
+   2.146
+  ],
+  "wait": 5000,
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })(), 3500)"
+ },
+ {
+  "name": "stfrancois-w12-28",
+  "teleport": [
+   692.9,
+   -634.8,
+   -1.541
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-lakefront-chase",
+  "teleport": [
+   -623.7,
+   726.1,
+   1.2
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-cathedral-chase",
+  "teleport": [
+   125,
+   -907,
+   -1.421
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-cathedral-cam",
+  "cam": [
+   250,
+   600,
+   -700,
+   61,
+   520,
+   -911
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-oldtown-shade",
+  "teleport": [
+   165.3,
+   -883.9,
+   0.488
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-bel-air-tunnel",
+  "teleport": [
+   -361.9,
+   -898.8,
+   0.6
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-lakefront-north",
+  "teleport": [
+   -600,
+   770,
+   0.0
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "x-arches-far",
+  "teleport": [
+   -260,
+   -612,
+   1.7
+  ],
+  "wait": 5000
+ }
+]

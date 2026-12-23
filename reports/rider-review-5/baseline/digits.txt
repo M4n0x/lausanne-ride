@@ -1,0 +1,8 @@
+src/player/bike-model.js { triangles: 53768, drawCalls: 6, bones: 24 }
+rest triangles opposing normals 0
+pull triangles opposing normals 0
+saddle triangles opposing normals 0
+src/player/bike-model.js { triangles: 53768, drawCalls: 6, bones: 24 }
+rest triangles opposing normals 0
+pull triangles opposing normals 0
+saddle triangles opposing normals 0

@@ -1,0 +1,22 @@
+reports/rider-review-5/bike-model.js { triangles: 55692, drawCalls: 6, bones: 24 }
+0 triangles opposing normals 0
+0.05 triangles opposing normals 0
+0.1 triangles opposing normals 0
+0.15 triangles opposing normals 0
+0.2 triangles opposing normals 0
+0.25 triangles opposing normals 0
+0.3 triangles opposing normals 0
+0.35 triangles opposing normals 0
+0.4 triangles opposing normals 0
+0.45 triangles opposing normals 0
+0.5 triangles opposing normals 0
+0.55 triangles opposing normals 0
+0.6 triangles opposing normals 0
+0.65 triangles opposing normals 0
+0.7 triangles opposing normals 0
+0.75 triangles opposing normals 0
+0.8 triangles opposing normals 0
+0.85 triangles opposing normals 0
+0.9 triangles opposing normals 0
+0.95 triangles opposing normals 0
+1 triangles opposing normals 0

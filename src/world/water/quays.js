@@ -15,7 +15,11 @@ const BED = 3.2;         // face bottom below lake level (lake bed is drawn 2.5 
 const LIP = 0.04;        // coping above the sampled ground
 const SKIRT = 1.2;       // skirt depth under the coping's inland edge
 const SPREAD_MAX = 0.25; // …and borrows at most this much from its neighbours (a level ledge, not a kerb)
-const RAISE_MAX = 0.9;   // the coping rises at most this far above the slab's mean ground to cover the shore cell
+const RAISE_MAX = 0.9;   // the coping rises at most this far above the slab's mean ground to cover the shore cell…
+const PROM_MAX = 0.3;    // …and never more than this above the promenade behind the slab (w13, ouchy-w13-01: the
+                         // raise left the coping up to 0.8 m above the path on narrow jetties; the terrain bake now
+                         // levels the shore vertices under the slab, pipeline/terrain/surface_polish.py quay_shore)
+const PROM_AT = 2.6;     // promenade sample: this far inland of the quay line
 
 export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
   const { rec, n } = dropFragments(new Int16Array(buffer));
@@ -137,17 +141,25 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
     // need[k]: the floor where it's within RAISE_MAX of the mean; spread 3 hops (~6 m) each way along the
     // wall (≤ SPREAD_MAX above the local floor) and smoothed, so recurring shore-cell teeth give a level
     // ledge, not a row of humps
+    // cap[k]: the promenade behind the slab + PROM_MAX (never below the slab's mean)
+    const cap = new Map();
+    for (const kk of top.keys()) {
+      const [a, b] = kk.split(',').map(Number);
+      const [ix, iz] = inlandAt(a, b);
+      const g = heightfield.getHeight(a * 0.05 + ix * PROM_AT, b * 0.05 + iz * PROM_AT) - lake;
+      cap.set(kk, Math.max(top.get(kk), Number.isFinite(g) ? g + PROM_MAX : Infinity));
+    }
     let need = new Map();
     for (const [kk, t] of top) {
       const f = floor.get(kk);
-      need.set(kk, f !== undefined && f <= t + RAISE_MAX ? Math.max(t, f) : t);
+      need.set(kk, f !== undefined && f <= t + RAISE_MAX ? Math.max(t, Math.min(f, cap.get(kk))) : t);
     }
     const hard = new Map(need);
     for (let it = 0; it < 3; it++) {
       const next = new Map();
       for (const [kk, t] of need) {
         let m = t;
-        for (const o of nb.get(kk) || []) m = Math.max(m, Math.min(need.get(o), top.get(kk) + RAISE_MAX, hard.get(kk) + SPREAD_MAX));
+        for (const o of nb.get(kk) || []) m = Math.max(m, Math.min(need.get(o), top.get(kk) + RAISE_MAX, hard.get(kk) + SPREAD_MAX, cap.get(kk)));
         next.set(kk, m);
       }
       need = next;
@@ -158,7 +170,7 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
         const ns = nb.get(kk) || [];
         let s = t * 2, c = 2;
         for (const m of ns) { s += need.get(m); c++; }
-        next.set(kk, Math.max(hard.get(kk), s / c));
+        next.set(kk, Math.max(hard.get(kk), Math.min(s / c, cap.get(kk))));
       }
       need = next;
     }

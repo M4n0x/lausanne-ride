@@ -13,6 +13,10 @@
 export const STEP_UP = 0.6;          // max ledge (m) the bike rolls up onto without being blocked
 export const BODY_CLEARANCE = 0.15;  // obstacles whose top is below feet+this are ignored (kerbs)
 export const BODY_HEIGHT = 1.8;      // rider height used for vertical overlap tests
+// Tunnel floors (addTunnel) run under the hill the heightfield still models. A floor holds anything whose
+// feet are within TUNNEL_REACH above it (the terrain over it is then ignored); higher up, e.g. a rider on
+// the street over the tunnel, the terrain wins as usual. Every road tunnel has ≥ 3.9 m of headroom.
+export const TUNNEL_REACH = 2.6;
 
 const CELL_BITS = 13;
 const CELL_OFF = 4096;
@@ -29,6 +33,8 @@ export class CollisionWorld {
     this.circles = [];
     this.decks = [];
     this.polys = [];
+    this.tunnels = [];
+    this._gc = {};
     this._q = 0;
   }
 
@@ -104,7 +110,7 @@ export class CollisionWorld {
     const first = this.decks.length;
     for (let i = 0; i < points.length - 1; i++) {
       const a = points[i], b = points[i + 1];
-      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind, id, _q: 0 };
+      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind, id, _q: 0, tun: false, top0: 0, top1: 0 };
       const idx = this.decks.push(d) - 1;
       this._cellsFor(Math.min(a.x, b.x) - half, Math.min(a.z, b.z) - half, Math.max(a.x, b.x) + half, Math.max(a.z, b.z) + half,
         (k) => this._bucket(k).decks.push(idx));
@@ -128,6 +134,45 @@ export class CollisionWorld {
     return { first, count: this.decks.length - first };
   }
 
+  /**
+   * Floor of a road tunnel under the terrain (w13): points [{x, z, y: floor, top: ceiling}, ...] along the
+   * axis, width = wall to wall. A rider near the floor rides it (groundAt ignores the hill above); one on
+   * the hill rides the hill. Side walls from below the floor to the ceiling keep riders and cameras in.
+   * opts: { id, walls = true, wallCut = 0 } (wallCut: m the side walls stop short of each end of `points`).
+   */
+  addTunnel(points, width, opts = {}) {
+    const half = width / 2, id = opts.id ?? null;
+    const first = this.decks.length;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i], b = points[i + 1];
+      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind: 'tunnel', id, _q: 0, tun: true, top0: a.top, top1: b.top };
+      const idx = this.decks.push(d) - 1;
+      this._cellsFor(Math.min(a.x, b.x) - half, Math.min(a.z, b.z) - half, Math.max(a.x, b.x) + half, Math.max(a.z, b.z) + half,
+        (k) => this._bucket(k).decks.push(idx));
+    }
+    if (opts.walls !== false) {
+      const cut = opts.wallCut ?? 0;
+      let s0 = 0;
+      const total = points.reduce((t, p, i) => (i ? t + Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z) : 0), 0);
+      for (let i = 0; i < points.length - 1; i++) {
+        const a = points[i], b = points[i + 1];
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        const ta = Math.max(0, (cut - s0) / (len || 1)), tb = Math.min(1, (total - cut - s0) / (len || 1));
+        s0 += len;
+        if (len < 1e-6 || tb <= ta) continue;
+        const nx = -(b.z - a.z) / len, nz = (b.x - a.x) / len;
+        const P = (t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+        const A = P(ta), B = P(tb);
+        for (const s of [1, -1]) {
+          this.addWall(A.x + nx * half * s, A.z + nz * half * s, B.x + nx * half * s, B.z + nz * half * s,
+            { yMin: Math.min(a.y, b.y) - 0.5, yMax: Math.max(a.top, b.top), kind: 'wall', id: id ?? 'tunnel' });
+        }
+      }
+    }
+    this.tunnels.push({ id, half, points });
+    return { first, count: this.decks.length - first };
+  }
+
   /** Walls around a rectangle (map edge). rect: {xMin, xMax, zMin, zMax} */
   addBounds(rect, opts = {}) {
     const { xMin, xMax, zMin, zMax } = rect;
@@ -143,11 +188,13 @@ export class CollisionWorld {
    * Surface under (x, z) for something whose feet are at yRef:
    * the highest of {terrain, decks} that is <= yRef + STEP_UP (terrain if none qualifies).
    * Pass yRef = Infinity to get the topmost surface (spawning).
-   * Returns { y, kind: 'terrain'|'deck'|'water', id, onDeck }.
+   * Tunnel floors (addTunnel) replace the terrain for feet within TUNNEL_REACH of them.
+   * Returns { y, kind: 'terrain'|'deck'|'water', id, onDeck, deckKind, ceil } (ceil: tunnel ceiling or Infinity).
    */
   groundAt(x, z, yRef = Infinity, out = {}) {
     const ht = this.hf ? this.hf.getHeight(x, z) : 0;
     let bestY = -Infinity, bestKind = null, bestId = null;
+    let tunY = -Infinity, tunTop = Infinity, tunId = null;
     const limit = yRef + STEP_UP;
     const b = this.grid.get(key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
     if (b && b.decks.length) {
@@ -164,10 +211,17 @@ export class CollisionWorld {
         const px = d.x0 + dx * t, pz = d.z0 + dz * t;
         if ((x - px) ** 2 + (z - pz) ** 2 > d.half * d.half) continue;
         const y = d.y0 + (d.y1 - d.y0) * t;
-        if (y <= limit && y > bestY) { bestY = y; bestKind = d.kind; bestId = d.id; }
+        if (d.tun) {
+          if (y <= limit && yRef < y + TUNNEL_REACH && y > tunY) { tunY = y; tunTop = d.top0 + (d.top1 - d.top0) * t; tunId = d.id; }
+        } else if (y <= limit && y > bestY) { bestY = y; bestKind = d.kind; bestId = d.id; }
       }
     }
-    if (bestKind !== null && bestY >= ht - 0.05) {
+    if (tunY > -Infinity && !(bestKind !== null && bestY > tunY)) {
+      out.y = tunY; out.kind = 'deck'; out.deckKind = 'tunnel'; out.id = tunId; out.onDeck = true; out.ceil = tunTop;
+      return out;
+    }
+    out.ceil = Infinity;
+    if (bestKind !== null && (bestY >= ht - 0.05 || tunY > -Infinity)) {
       out.y = bestY; out.kind = 'deck'; out.deckKind = bestKind; out.id = bestId; out.onDeck = true;
       return out;
     }
@@ -175,6 +229,43 @@ export class CollisionWorld {
     out.kind = ht <= this.lakeLevel + 0.05 ? 'water' : 'terrain';
     out.deckKind = null; out.id = null; out.onDeck = false;
     return out;
+  }
+
+  /**
+   * Is (x, y, z) inside a tunnel (in its floor's footprint, between 1 m under the floor and the ceiling)?
+   * Fills out { floor, ceil }. For cameras: there they stay under the ceiling and ignore the hill above.
+   */
+  tunnelAt(x, z, y, out) {
+    if (!this.tunnels.length) return false;
+    const b = this.grid.get(key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
+    if (!b) return false;
+    let found = false;
+    for (const idx of b.decks) {
+      const d = this.decks[idx];
+      if (!d.tun) continue;
+      const dx = d.x1 - d.x0, dz = d.z1 - d.z0, l2 = dx * dx + dz * dz;
+      let t = l2 > 0 ? ((x - d.x0) * dx + (z - d.z0) * dz) / l2 : 0;
+      if (t < -0.02 || t > 1.02) continue;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = d.x0 + dx * t, pz = d.z0 + dz * t;
+      if ((x - px) ** 2 + (z - pz) ** 2 > d.half * d.half) continue;
+      const f = d.y0 + (d.y1 - d.y0) * t, c = d.top0 + (d.top1 - d.top0) * t;
+      if (!(y >= f - 1 && y <= c)) continue; // (NaN: outside)
+      if (!found || f > out.floor) { out.floor = f; out.ceil = c; }
+      found = true;
+    }
+    return found;
+  }
+
+  /** Tunnel ceiling over (x, z) for something at height y, Infinity outside tunnels. */
+  ceilingAt(x, z, y) {
+    return this.tunnelAt(x, z, y, this._gc) ? this._gc.ceil : Infinity;
+  }
+
+  /** Terrain under (x, z) for something at height y, or the tunnel floor when it is inside a tunnel. */
+  floorAt(x, z, y) {
+    if (this.tunnelAt(x, z, y, this._gc)) return this._gc.floor;
+    return this.hf ? this.hf.getHeight(x, z) : 0;
   }
 
   _verticalHit(o, yFeet) {
