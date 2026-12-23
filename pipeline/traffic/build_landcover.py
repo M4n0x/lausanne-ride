@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OSM lawns and parking areas for the parked-car validator -> data-raw/traffic/landcover.json.
+"""OSM lawns and parking areas for the parked-car validator -> pipeline/traffic/data/landcover.json (committed: the placement test reads it).
 
 lawn: landuse grass / meadow / forest / flowerbed / allotments / village_green / recreation_ground, leisure park /
 garden / playground / pitch / dog_park (outer ways; the grass layer's mask only covers where 3D grass grows,
@@ -36,7 +36,7 @@ def main():
             continue
         xs, zs = to_local([g['lon'] for g in geom], [g['lat'] for g in geom])
         out[kind].append([round(float(v), 1) for p in zip(xs, zs) for v in p])
-    path = os.path.join(ROOT, 'data-raw', 'traffic', 'landcover.json')
+    path = os.path.join(ROOT, 'pipeline', 'traffic', 'data', 'landcover.json')
     json.dump({'version': 1, 'source': 'OpenStreetMap contributors (ODbL)', **out}, open(path, 'w'), separators=(',', ':'))
     print(json.dumps({k: len(v) for k, v in out.items()}))
 

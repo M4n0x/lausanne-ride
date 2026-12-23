@@ -62,7 +62,7 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
   const hints = { inSquare: new Set(render.inSquare || []), inSlabs: new Set(render.inSlabs || []), inArea: new Set(render.inArea || []), lift: new Set(render.lift || []) };
   const curbs = await planCurbs(roads, hints, areas);
   const kerb = kerbIndex(curbs);
-  const lcPath = path.join(ROOT, 'data-raw/traffic/landcover.json');
+  const lcPath = path.join(ROOT, 'pipeline/traffic/data/landcover.json'); // committed: the validator test needs it in CI
   const land = fs.existsSync(lcPath) ? polyIndex(JSON.parse(fs.readFileSync(lcPath, 'utf8'))) : null;
   const check = createChecker(rules, obstacles, heightAt, (c) => {
     if (c.x < b.xMin + 10 || c.x > b.xMax - 10 || c.z < b.zMin + 10 || c.z > b.zMax - 10) return 'bounds';
