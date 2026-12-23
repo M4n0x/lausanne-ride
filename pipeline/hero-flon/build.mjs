@@ -112,6 +112,21 @@ out.belair = BEL;
     id: 800, name: 'Terrasse Jean-Monnet (roof of Rue de Genève 2–6, "la Banane")',
     tris: up.map((t) => t.v.flat().map((v) => +v.toFixed(2))),
     south: osmT.slice(1, 15), north: [osmT[0], ...osmT.slice(15).reverse()],
+    // where other ways join the terrace outline (stairs, lift, crossing footway): gaps in the railing
+    joins: (() => {
+      const roads = JSON.parse(fs.readFileSync(new URL('roads/roads.json', root)));
+      const T = roads.ways.find((w) => w.id === 363725084);
+      const nodes = new Map(T.nodes.map((n, i) => [n, [T.pts[2 * i], T.pts[2 * i + 1]]]));
+      const out = [];
+      for (const w of roads.ways) if (w.id !== T.id) for (const n of w.nodes) if (nodes.has(n) && !out.some((p) => p === nodes.get(n))) out.push(nodes.get(n));
+      return out;
+    })(),
+    // ways that run through the Banane under the deck (the covered ramp 363725083 from Rue de Genève up to the
+    // Escalier de Bel-Air): the building collider under the deck leaves them open
+    passages: (() => {
+      const roads = JSON.parse(fs.readFileSync(new URL('roads/roads.json', root)));
+      return roads.ways.filter((w) => [363725083, 992455337].includes(w.id)).map((w) => w.pts.map((v) => +v.toFixed(2)));
+    })(),
   };
 }
 
@@ -140,6 +155,40 @@ out.belair = BEL;
     blocks: parts901.map((p) => ({ ring: p.ring, top: lowTop })),
     tower: { ring: hull, top: Math.max(...hi.map((p) => p[1])) },
   };
+}
+
+// ---------------------------------------------------------------- Pont Chauderon: lifts + end pylons
+// The two "Ascenseurs du Pont Chauderon" (footprints 784/786, generic cream boxes) are open steel lattice shafts with
+// glazed cabins and pulley head frames (Commons: AscenseursPontChauderon-1/2.jpg). The bridge's "deux paires de
+// pylônes monumentaux" (fr.wikipedia) stand on the parapet line at both ends: stone shaft, capital, lanterns
+// (Commons: Pylone_Pont_Chauderon.JPG). Pylon spots from the roads structure (public/data/roads/bridges.json).
+{
+  // OSM-filled boxes (no swissBUILDINGS3D footprint): convex hull of the mesh vertices
+  const lt = await lod2ById([784, 786]);
+  const lifts = [784, 786].map((id) => {
+    const v = lt.get(id).flatMap((t) => t.v);
+    const pts = v.map((p) => [p[0], p[2]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (const p of pts.slice().reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    const ring = simplify([...lo.slice(0, -1), ...up.slice(0, -1)], 0.3).map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]);
+    return { id, ring, y0: +Math.min(...v.map((p) => p[1])).toFixed(2), y1: +Math.max(...v.map((p) => p[1])).toFixed(2) };
+  });
+  const br = JSON.parse(fs.readFileSync(new URL('roads/bridges.json', root)));
+  const S = (br.structures || br).find((s) => s.name === 'Pont Chauderon');
+  const st = S.stations, n = st.length / 5, pylons = [];
+  // inset along the deck from the end station: the west end is crossed by the footway 1097110778 (crossing at z ≈ −800)
+  for (const [i, j, inset] of [[0, 1, 1.2], [n - 1, n - 2, 5.5]]) {
+    const x = st[5 * i], z = st[5 * i + 1], y = st[5 * i + 2];
+    let tx = st[5 * j] - x, tz = st[5 * j + 1] - z; const l = Math.hypot(tx, tz); tx /= l; tz /= l; // into the bridge
+    const nx = -tz, nz = tx;
+    for (const u of [st[5 * i + 3] - 0.45, st[5 * i + 4] + 0.45]) {
+      const px = x + tx * inset + nx * u, pz = z + tz * inset + nz * u;
+      pylons.push({ x: +px.toFixed(2), z: +pz.toFixed(2), tx: +tx.toFixed(4), tz: +tz.toFixed(4), y: +y.toFixed(2) });
+    }
+  }
+  out.chauderon = { lifts, pylons };
 }
 
 fs.mkdirSync(new URL('hero-flon/', root), { recursive: true });

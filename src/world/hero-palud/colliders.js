@@ -32,6 +32,11 @@ export async function registerColliders(world, { assets }) {
     world.addCircle(x, z, 1.0, { yMin: T - 0.6, yMax: T + 18.3, kind: 'prop', id: 'rumine:sphinx' });
     counts.sphinx++;
   }
+  // the central pavilion, the centre block and the rear wing behind it: closed (visual QA oldtown-w11-11). The
+  // indoor OSM footways/steps through the hall (744363588 …) led riders through the closed portal into the hollow
+  // model over the raw DTM slope (506 → 514 m); the portal at the top of the perron is the end of the ride.
+  world.addPolygon([xz(39.2, -36.0), xz(68.3, -36.0), xz(68.3, PLAN.pav.c1 - 0.3), xz(39.2, PLAN.pav.c1 - 0.3)], { yMin: T - 4, yMax: T + 30, kind: 'building', id: 'rumine:hall' });
+  counts.hall = 1;
   const pc = PLAN.parapetC;
   for (const [u0, u1] of [PLAN.parapetN, PLAN.parapetS]) {
     world.addPolygon([xz(u0, pc - 0.45), xz(u1, pc - 0.45), xz(u1, pc), xz(u0, pc)], { yMin: T - 0.3, yMax: T + 0.75, kind: 'wall', id: 'rumine:parapet' });

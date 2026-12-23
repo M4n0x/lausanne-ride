@@ -1,0 +1,111 @@
+{
+ "ready": true,
+ "loadMs": 2016,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 35,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "grass": 11,
+   "people": 30,
+   "signs": 34,
+   "boats": 34,
+   "traffic": 35,
+   "docks": 118,
+   "landmarks": 121,
+   "props": 225,
+   "heroes": 312,
+   "audio": 324,
+   "hero-ouchy": 350,
+   "hero-gare": 359,
+   "trees": 566,
+   "walls": 588,
+   "hero-palud": 717,
+   "horizon": 825,
+   "hero-flon": 935,
+   "hero-lakeside": 938,
+   "buildings": 958,
+   "terrain": 1011,
+   "sky": 1066,
+   "hero-stfrancois": 1112,
+   "clouds": 1370,
+   "water": 1436,
+   "roads": 1700
+  },
+  "colliders": {
+   "metro": 47,
+   "traffic": 47,
+   "roads": 108,
+   "docks": 118,
+   "rail": 313,
+   "hero-ouchy": 335,
+   "hero-gare": 359,
+   "hero-stfrancois": 364,
+   "hero-flon": 387,
+   "heroes": 403,
+   "hero-palud": 404,
+   "hero-lakeside": 404,
+   "props": 439,
+   "trees": 566,
+   "walls": 588,
+   "buildings": 703
+  },
+  "ready": 1835,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 407,
+ "loaded": {
+  "requests": 180,
+  "bytes": 28308813,
+  "failed": 0
+ },
+ "render": {
+  "calls": 169,
+  "triangles": 5282869,
+  "geometries": 342,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/gare/verify/ex01-trolleybus-theatre.png",
+   "calls": 144,
+   "triangles": 5513172,
+   "state": "ride",
+   "player": {
+    "x": 83.1,
+    "y": 493.7,
+    "z": -536.6,
+    "speed": 0.86
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/ex02-trolleybus-auto.png",
+   "calls": 140,
+   "triangles": 5198637,
+   "state": "debug",
+   "player": {
+    "x": 83.1,
+    "y": 493.7,
+    "z": -536.6,
+    "speed": 0.86
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/ex03-gare-west-roof-hole.png",
+   "calls": 169,
+   "triangles": 5282869,
+   "state": "debug",
+   "player": {
+    "x": 83.1,
+    "y": 493.7,
+    "z": -536.6,
+    "speed": 0.86
+   }
+  }
+ ]
+}

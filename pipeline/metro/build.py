@@ -236,6 +236,28 @@ def build_track(rel, ways, line):
                 d0 = portal_dist(i, s, flags)
                 cover = min(7.0, d0 * 0.12)
                 y[i] = min(y[i], h - cover)
+    # m2 portals need ~5 m of ground over the rails (portal box: rail + 5.2 m). Where the tunnel starts under
+    # shallower ground (Délices south: 0–2 m for the first 15 m), the cutting runs on until the cover is there:
+    # those tunnel points become open (heights kept), the terrain's metro bed cuts them as trench.
+    if line['kind'] == 'm2':
+        grow = []
+        for k in range(n):
+            if not (flags[k] & 1 and flags[k] & 8) or flags[k] & 2:
+                continue
+            for d in (-1, 1):
+                j = k + d
+                if not (0 <= j < n) or flags[j] & (1 | 4) or not flags[j] & 8:
+                    continue
+                while 0 <= j < n and not flags[j] & (1 | 4) and flags[j] & 8 and abs(s[j] - s[k]) < 45:
+                    h = terrain(P[j][0], P[j][1])
+                    if h is None or h - y[j] >= 5.0:
+                        break
+                    grow.append(j)
+                    j += d
+        for j in grow:
+            flags[j] |= 1
+        if grow:
+            print(f'  {line["id"]}: {len(grow)} shallow tunnel points opened at portals', file=sys.stderr)
     # stops
     stops = []
     for m in rel['members']:
@@ -405,6 +427,12 @@ def entrances(els, roads):
             (fx0, fz0), (tx, tz), width = HALLS[name]
             t = (gx - fx0) * tx + (gz - fz0) * tz
             nx, nz = -tz, tx  # outward normal (towards the square)
+            main_group = max((g for g in groups if g[2] == name), key=lambda g: len(g[3]))
+            if len(ids) < len(main_group[3]) or (len(ids) == len(main_group[3]) and ids != main_group[3]):
+                # one glazed portal per station; the other door just gets a totem out on the pavement
+                out.append(dict(x=round(fx0 + tx * t + nx * 2.4, 2), z=round(fz0 + tz * t + nz * 2.4, 2), name=name,
+                                lines=LINES_AT[name], heading=round(math.atan2(-nx, nz), 3), kind='totem', osm=ids))
+                continue
             out.append(dict(x=round(fx0 + tx * t, 2), z=round(fz0 + tz * t, 2), name=name, lines=LINES_AT[name],
                             heading=round(math.atan2(nx, -nz), 3), kind='hall', width=width, osm=ids))
             continue

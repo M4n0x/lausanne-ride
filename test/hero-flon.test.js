@@ -7,6 +7,7 @@ import { registerColliders } from '../src/world/hero-flon/colliders.js';
 import { makeCeiling } from '../src/world/hero-flon/index.js';
 import { inside } from '../src/world/hero-flon/kit.js';
 import { MATS } from '../src/world/hero-flon/layout.js';
+import { Heightfield } from '../src/core/heightfield.js';
 
 const data = JSON.parse(fs.readFileSync(new URL('../public/data/hero-flon/flon.json', import.meta.url)));
 const G = 479.4;
@@ -41,12 +42,16 @@ test('façades: every rectangle has one S, E, N and W side', () => {
   }
 });
 
-test('budgets: ≤ 250k triangles near, ≤ 40k far, ≤ 8 materials (draw calls) each', () => {
-  assert.ok(built.near.triangles <= 250_000, `near ${built.near.triangles}`);
-  assert.ok(built.far.triangles <= 40_000, `far ${built.far.triangles}`);
-  assert.ok(built.far.triangles < built.near.triangles / 5);
+test('budgets: ≤ 250k triangles near, ≤ 40k far, ≤ 8 materials (draw calls) each', async () => {
+  // on the real terrain (the flat test ground under-runs the slopes and adds storeys to every façade)
+  const hf = await Heightfield.load();
+  const real = buildFlon(data, (x, z) => hf.getHeight(x, z));
+  assert.ok(real.near.triangles <= 250_000, `near ${real.near.triangles}`);
+  assert.ok(real.far.triangles <= 40_000, `far ${real.far.triangles}`);
+  assert.ok(real.far.triangles < real.near.triangles / 5);
+  assert.ok(built.near.triangles <= 265_000, `flat-ground near ${built.near.triangles}`);
   assert.ok(Object.keys(built.near.parts).length <= MATS.length && MATS.length <= 8);
-  assert.deepEqual(built.ids.sort((a, b) => a - b), [770, 780, 792, 797, 802, 824, 834, 841, 901]);
+  assert.deepEqual(built.ids.sort((a, b) => a - b), [770, 780, 784, 786, 792, 797, 802, 824, 834, 841, 901]);
 });
 
 test('geometry: finite, unit normals, consistent attributes, atlas uvs in [0, 1]', () => {
@@ -73,7 +78,7 @@ test('fidelity: walls stay within 0.35 m of the swissBUILDINGS3D footprints (6�
     for (let i = 0; i < p.pos.length; i += 3) {
       const x = p.pos[i], y = p.pos[i + 1] - G, z = p.pos[i + 2];
       if (y < 6 || y > 10 || inside(bel, x, z) || distToRing(bel, x, z) < 3) continue;
-      if (x > -470) continue; // Bel-Air, the Terrasse Jean-Monnet and Interface Flon: own tests
+      if (x > -470 || x < -700) continue; // Bel-Air, the Terrasse Jean-Monnet, Interface Flon, Pont Chauderon: own tests
       n++;
       const ok = rings.some((r) => inside(r, x, z) || distToRing(r, x, z) <= 0.35);
       assert.ok(ok, `${name} vertex (${x.toFixed(2)}, ${z.toFixed(2)}) off the footprints`);
@@ -84,7 +89,7 @@ test('fidelity: walls stay within 0.35 m of the swissBUILDINGS3D footprints (6�
 
 test('colliders: dock and MAD stair outside the footprints, clear of the passage service roads', async () => {
   const shapes = colliderShapes(data, ground);
-  assert.equal(shapes.length, 2 + data.belair.portico.n);
+  assert.equal(shapes.length, 2 + data.belair.portico.n + data.chauderon.pylons.length);
   const roads = JSON.parse(fs.readFileSync(new URL('../public/data/roads/roads.json', import.meta.url)));
   for (const id of [550836255, 144156980]) { // service ways in the MAD/Jumeaux and Pathé/MAD passages
     const w = roads.ways.find((q) => q.id === id);
@@ -100,7 +105,8 @@ test('colliders: dock and MAD stair outside the footprints, clear of the passage
   // registerColliders through a mock world / assets
   const polys = [];
   const decks = [];
-  const world = { addPolygon: (ring, o) => polys.push({ ring, o }), addDeck: (pts, w, o) => decks.push({ pts, w, o }) };
+  const walls = [];
+  const world = { addPolygon: (ring, o) => polys.push({ ring, o }), addDeck: (pts, w, o) => decks.push({ pts, w, o }), addWall: (x0, z0, x1, z1, o) => walls.push({ x0, z0, x1, z1, o }) };
   const assets = { loadJSON: async () => data };
   const r = await registerColliders(world, { assets, heightfield: { getHeight: () => G }, config: {} });
   assert.equal(r.count, shapes.length); assert.equal(polys.length, shapes.length);
@@ -110,12 +116,27 @@ test('colliders: dock and MAD stair outside the footprints, clear of the passage
     const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2));
     return Math.hypot(x - a.x - t * dx, z - a.z - t * dz) <= w / 2 ? a.y + t * (b.y - a.y) : false;
   });
-  for (const [x, z] of [[-303, -824], [-335, -856], [-350, -850]]) {
+  for (const [x, z] of [[-303, -824], [-335, -856], [-350, -850], [-341.3, -829.8], [-308.7, -810.3], [-370.3, -861.3], [-345.5, -857.5]]) {
     const y = decks.map(({ pts: [a, b], w }) => { const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2)); return Math.hypot(x - a.x - t * dx, z - a.z - t * dz) <= w / 2 ? a.y + t * (b.y - a.y) : -1; });
     assert.ok(Math.max(...y) > 493.3 && Math.max(...y) < 493.7, `deck at (${x}, ${z}): ${Math.max(...y)}`);
   }
   const way = JSON.parse(fs.readFileSync(new URL('../public/data/roads/roads.json', import.meta.url))).ways.find((w) => w.id === 363725084);
-  if (way) for (let i = 0; i < way.pts.length; i += 2) assert.ok(onDeck(way.pts[i], way.pts[i + 1]) !== false, `terrace way point ${way.pts[i]}, ${way.pts[i + 1]} off the deck`);
+  // every terrace-way point is on the deck and at least 0.6 m inside the railing; the railing has gaps at the joins
+  const banane = walls.filter((w) => w.o.id === 'hero-flon:banane');
+  walls.splice(0, walls.length, ...walls.filter((w) => w.o.id !== 'hero-flon:banane'));
+  assert.ok(walls.length > 20 && walls.every((w) => w.o.kind === 'railing' && w.o.yMin > 493 && w.o.yMax < 495));
+  // the Banane under the deck (walls below the paving) stays open where the covered ramp 363725083 runs through it
+  assert.ok(banane.length > 40 && banane.every((w) => w.o.yMax < 493.2));
+  for (const pts of data.terrace.passages) for (let i = 0; i + 3 < pts.length; i += 2) for (let s = 0; s <= 1; s += 0.1) {
+    const x = pts[i] + (pts[i + 2] - pts[i]) * s, z = pts[i + 1] + (pts[i + 3] - pts[i + 1]) * s;
+    assert.ok(Math.min(...banane.map((w) => distToRing([[w.x0, w.z0], [w.x1, w.z1]], x, z))) > 0.8, `ramp ${x.toFixed(1)}, ${z.toFixed(1)} at a Banane wall`);
+  }
+  const wallDist = (x, z) => Math.min(...walls.map((w) => distToRing([[w.x0, w.z0], [w.x1, w.z1]], x, z)));
+  if (way) for (let i = 0; i < way.pts.length; i += 2) {
+    assert.ok(onDeck(way.pts[i], way.pts[i + 1]) !== false, `terrace way point ${way.pts[i]}, ${way.pts[i + 1]} off the deck`);
+    assert.ok(wallDist(way.pts[i], way.pts[i + 1]) >= 0.6, `terrace way point ${way.pts[i]}, ${way.pts[i + 1]} at the railing`);
+  }
+  for (const [x, z] of data.terrace.joins) assert.ok(wallDist(x, z) > 0.9, `join ${x}, ${z} blocked by the railing`);
   for (const p of polys) assert.ok(p.o.yMax > p.o.yMin && p.ring.length === 8);
   for (const s of shapes.filter((q) => q.id.startsWith('hero-flon:belair'))) {
     const st = s.ring.map((q) => belairFrame(data.belair).st(q[0], q[1]));
@@ -168,7 +189,7 @@ test('Tour Bel-Air: partial hiding of block 742, footprint fidelity, height, bui
   // every build step runs in < 50 ms (index.js runs one per frame); generous margin for CI noise
   const job = buildFlonSteps(data, ground);
   // CI runners are several times slower than a dev machine: only catch gross regressions there
-  const STEP_MS = process.env.CI ? 600 : 120;
+  const STEP_MS = process.env.CI ? 600 : 200; // the full suite runs files in parallel
   for (const s of job.steps) { const t = performance.now(); s(); const dt = performance.now() - t; assert.ok(dt < STEP_MS, `build step ${dt.toFixed(0)} ms`); }
   assert.ok(d.frame && d.prisms.some((p) => p.tower));
 });
@@ -187,4 +208,28 @@ test('Terrasse Jean-Monnet (visual only) and Interface Flon (901, within its foo
     assert.ok(rings.some((r) => inside(r, x, z) || distToRing(r, x, z) <= 0.35), `Interface vertex (${x.toFixed(1)}, ${z.toFixed(1)})`);
   }
   assert.ok(n > 20);
+});
+
+test('Pont Chauderon: lattice lifts within footprints 784/786, four end pylons on the parapet line with colliders', () => {
+  const c = data.chauderon, ch = built.info.chauderon;
+  assert.deepEqual(c.lifts.map((l) => l.id), [784, 786]);
+  assert.equal(c.pylons.length, 4);
+  assert.ok(ch.trianglesNear < 12_000, `chauderon near tris ${ch.trianglesNear}`);
+  // lift geometry (far LOD) stays within 0.5 m of the lift rings, except the lanterns-free head frame on top
+  let n = 0;
+  for (const p of Object.values(built.far.parts)) for (let i = 0; i < p.pos.length; i += 3) {
+    const x = p.pos[i], z = p.pos[i + 2];
+    if (Math.hypot(x + 812.3, z + 854.3) > 8) continue;
+    n++;
+    assert.ok(c.lifts.some((l) => inside(l.ring, x, z) || distToRing(l.ring, x, z) <= 0.5), `lift vertex (${x.toFixed(1)}, ${z.toFixed(1)})`);
+  }
+  assert.ok(n > 500, `lift vertices ${n}`);
+  // pylon pairs face each other across the deck (8–20 m apart); the collider squares cover the shafts
+  const shapes = colliderShapes(data, () => G).filter((s) => s.id.startsWith('hero-flon:chauderon-pylon'));
+  assert.equal(shapes.length, 4);
+  for (let i = 0; i < 4; i += 2) {
+    const P = c.pylons[i], Q = c.pylons[i + 1], w = Math.hypot(P.x - Q.x, P.z - Q.z);
+    assert.ok(w > 8 && w < 20, `pylon pair ${i} ${w}`);
+  }
+  for (const s of shapes) assert.ok(s.yMax - s.yMin > 8);
 });

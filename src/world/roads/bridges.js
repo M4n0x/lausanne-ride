@@ -82,19 +82,32 @@ function slidePiers(cs, chain, t, inset, under, openLo, openHi) {
   }
   cs = cs.map((c) => c + shift);
   const out = cs.slice();
-  for (let k = 1; k + 1 < out.length; k++) {
-    let best = out[k], bh = blocked(best);
-    const lo = Math.max(out[k - 1] + t + openLo, cs[k + 1] - t - openHi);
-    const hi = Math.min(out[k - 1] + t + openHi, cs[k + 1] - t - openLo);
-    for (let d = 0.1; bh > 0 && d <= openHi - openLo + 1e-6; d += 0.1) {
-      for (const c of [cs[k] - d, cs[k] + d]) {
-        if (c < lo || c > hi) continue;
-        const h = blocked(c);
-        if (h < bh - 0.05) { best = c; bh = h; }
+  // interior piers by dynamic programming over 0.1 m positions (±half a pitch around the even layout):
+  // every opening within [openLo, openHi], least pier width blocked by ground ways, then least displacement.
+  // (a greedy slide got stuck when the chain ends moved by 2 m: one pier fully on a way and removed)
+  const n = out.length - 1, step = 0.1, half = Math.ceil(pitch / 2 / step);
+  const memo = new Map();
+  const cost = (c) => { const key = Math.round(c / step); if (!memo.has(key)) memo.set(key, blocked(c)); return memo.get(key); };
+  let prev = [{ c: out[0], f: 0, from: -1 }];
+  const layers = [prev];
+  for (let k = 1; k <= n; k++) {
+    const cands = k === n ? [out[n]] : Array.from({ length: 2 * half + 1 }, (_, i) => cs[k] + (i - half) * step);
+    const cur = [];
+    for (const c of cands) {
+      let bf = Infinity, bi = -1;
+      for (let i = 0; i < prev.length; i++) {
+        const o = c - prev[i].c - t;
+        if (o < openLo - 1e-6 || o > openHi + 1e-6) continue;
+        if (prev[i].f < bf) { bf = prev[i].f; bi = i; }
       }
+      if (bi < 0) continue;
+      cur.push({ c, f: bf + (k === n ? 0 : cost(c) + 0.001 * Math.abs(c - cs[k])), from: bi });
     }
-    out[k] = best;
+    if (!cur.length) return out;   // no layout within the limits: keep the even arcade
+    layers.push(cur); prev = cur;
   }
+  let node = layers[n][0];
+  for (let k = n; k > 0; k--) { out[k] = node.c; node = layers[k - 1][node.from]; }
   return out;
 }
 
@@ -292,6 +305,22 @@ export function buildNamedBridge(g, hf, struct, runs) {
       for (let i = 0; i < ts.length - 1; i++) {
         const A = chain.at(ts[i][0]), B = chain.at(ts[i + 1][0]);
         for (const [f0, f1] of bands) wall.quad(P(A, f0(A), ts[i][1]), P(B, f0(B), ts[i + 1][1]), P(B, f1(B), ts[i + 1][1]), P(A, f1(A), ts[i][1]), C.tint);
+      }
+      if (gp) {
+        // dressed voussoirs: a ring of radial blocks 0.75 m deep, 6 cm proud of both spandrel faces, alternate
+        // blocks a shade apart so the radial joints read (QA w11 flon-14: "radial voussoirs, not rubble")
+        const mid = (sp.a0 + sp.a1) / 2, c = sp.a1 - sp.a0, f = sp.crown - sp.spring;
+        if (f > 0.3) {
+          const R = (c * c / 4 + f * f) / (2 * f), cy = sp.crown - R, a0 = Math.atan2(sp.spring - cy, -c / 2);
+          const span = a0 - Math.atan2(sp.spring - cy, c / 2), n = Math.max(7, Math.round((span * R) / 0.5) | 1);
+          for (const [u, sgn] of [[uIn0, -1], [uIn1, 1]]) {
+            for (let k = 0; k < n; k++) {
+              const t0 = a0 - (span * k) / n, t1 = a0 - (span * (k + 1)) / n;
+              const pt = (a, r) => { const s = mid + r * Math.cos(a), st = chain.at(s); return P(st, u(st) + sgn * 0.06, Math.min(top(s) - 0.05, cy + r * Math.sin(a))); };
+              wall.quad(pt(t0, R), pt(t1, R), pt(t1, R + 0.75), pt(t0, R + 0.75), k === (n >> 1) ? C.impost : (k & 1 ? C.vouA : C.vouB));
+            }
+          }
+        }
       }
       if (!gp) {
         // arch ring standing 12 cm proud of the spandrel faces, 0.9 m deep

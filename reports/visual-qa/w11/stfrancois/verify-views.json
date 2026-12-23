@@ -1,0 +1,494 @@
+[
+  {
+    "name": "v-stfrancois-w10-01-u04-poste-corner-bcv-colonnade",
+    "cam": [
+      -112,
+      499.0,
+      -594,
+      -82,
+      500.5,
+      -566
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w10-02-p043-avenue-de-bethusy-chase",
+    "teleport": [
+      627.6,
+      -762.9,
+      1.708
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-03-setup-p042-rue-mathurin-cordier-chase",
+    "teleport": [
+      606.3,
+      -797.9,
+      -2.997
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-03-p042-rue-mathurin-cordier-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-stfrancois-w10-04-u05-p022-white-wedge-closeup",
+    "cam": [
+      182,
+      495.5,
+      -743.5,
+      198,
+      495.5,
+      -742.5
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w10-05-p069-avenue-benjamin-constant-chase",
+    "teleport": [
+      144.4,
+      -552.5,
+      1.793
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-06-c08-rue-caroline-overlap",
+    "cam": [
+      365,
+      524,
+      -776,
+      353,
+      524,
+      -792
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w10-07-p001-rue-centrale-chase",
+    "teleport": [
+      -155.7,
+      -708.8,
+      1.244
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-08-c02-place-louve-wall-p005",
+    "cam": [
+      -104,
+      491,
+      -812,
+      -96,
+      488,
+      -821
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w10-09-c05-hotel-des-postes-roof-hole",
+    "cam": [
+      -135,
+      513,
+      -618,
+      -70,
+      513,
+      -578
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w10-10-p081-place-saint-francois-chase",
+    "teleport": [
+      -25.7,
+      -645.6,
+      1.216
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-11-u01-trolleybus-stfrancois-1",
+    "cam": [
+      -88,
+      496.5,
+      -588,
+      -50,
+      496.0,
+      -581
+    ],
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-12-p074-galerie-saint-francois-chase",
+    "teleport": [
+      65.9,
+      -591.4,
+      0.258
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-13-setup-p015-rue-mercerie-chase",
+    "teleport": [
+      82.7,
+      -815.8,
+      1.406
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-13-p015-rue-mercerie-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-stfrancois-w10-14-setup-p066-rue-cheneau-de-bourg-chase",
+    "teleport": [
+      182.3,
+      -664.1,
+      -2.878
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-14-p066-rue-cheneau-de-bourg-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-stfrancois-w10-15-setup-p042-rue-mathurin-cordier-chase",
+    "teleport": [
+      606.3,
+      -797.9,
+      -2.997
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-15-p042-rue-mathurin-cordier-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-stfrancois-w10-16-setup-p006-rue-centrale-chase",
+    "teleport": [
+      -85.5,
+      -732.8,
+      1.269
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-16-p006-rue-centrale-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-stfrancois-w10-17-setup-p084-place-saint-francois-chase",
+    "teleport": [
+      -67.9,
+      -630,
+      -1.926
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-17-p084-place-saint-francois-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-stfrancois-w10-18-p058-avenue-du-tribunal-federal-chase",
+    "teleport": [
+      320.7,
+      -595.8,
+      1.165
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-19-c06-grand-pont-grass",
+    "cam": [
+      -147,
+      495.2,
+      -612,
+      -135,
+      492.2,
+      -622
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w10-20-p029-rue-marterey-chase",
+    "teleport": [
+      344.1,
+      -706.9,
+      -2.341
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-21-u06-p001-floating-ribbon-closeup",
+    "cam": [
+      -146,
+      487.5,
+      -707,
+      -162,
+      489.5,
+      -715
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w10-22-p061-avenue-benjamin-constant-chase",
+    "teleport": [
+      259.4,
+      -555.4,
+      -2.622
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-23-c15-church-stained-glass",
+    "cam": [
+      -68,
+      501,
+      -636,
+      -52,
+      501,
+      -622
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w10-24-setup-p078-rue-de-bourg-chase",
+    "teleport": [
+      20.8,
+      -656.1,
+      -1.638
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w10-24-p078-rue-de-bourg-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-stfrancois-w10-25-c16-bcv-colonnade-closeup",
+    "cam": [
+      8,
+      499,
+      -580,
+      22,
+      499,
+      -562
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w10-26-p031-rue-marterey-chase",
+    "teleport": [
+      378.5,
+      -735.9,
+      -2.14
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "cam": [
+      -12,
+      502,
+      -598,
+      25,
+      503,
+      -562
+    ],
+    "wait": 2000,
+    "name": "x-ubs-loggia-front"
+  },
+  {
+    "cam": [
+      18,
+      500,
+      -585,
+      32,
+      501,
+      -558
+    ],
+    "wait": 2000,
+    "name": "x-ubs-loggia-close"
+  },
+  {
+    "cam": [
+      -100,
+      502,
+      -592,
+      -78,
+      503,
+      -566
+    ],
+    "wait": 2000,
+    "name": "x-poste-nw-corner-close"
+  },
+  {
+    "cam": [
+      -45,
+      501,
+      -605,
+      -45,
+      502,
+      -565
+    ],
+    "wait": 2000,
+    "name": "x-poste-north-facade"
+  },
+  {
+    "name": "x-trolleybus-2",
+    "cam": [
+      -38,
+      496.8,
+      -588,
+      -76,
+      495.8,
+      -582
+    ],
+    "wait": 4000
+  },
+  {
+    "name": "x-trolleybus-3",
+    "cam": [
+      -65,
+      497.5,
+      -596,
+      -65,
+      495.5,
+      -578
+    ],
+    "wait": 4000
+  },
+  {
+    "name": "x-bethusy-wall-p044",
+    "teleport": [
+      672.2,
+      -757,
+      -1.439
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "x-mon-repos-p051",
+    "teleport": [
+      450.5,
+      -574.4,
+      -1.071
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "x-plaza-paving-p081-chase",
+    "teleport": [
+      -25.7,
+      -645.6,
+      1.216
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "x-plaza-paving-p081-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "x-plaza-road-p082",
+    "teleport": [
+      -40.7,
+      -583.9,
+      1.731
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "x-grand-pont-west-c13",
+    "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+    "teleport": [
+      -150,
+      -616,
+      -1.35
+    ],
+    "wait": 2500
+  },
+  {
+    "name": "x-escaliers-p021",
+    "teleport": [
+      169.2,
+      -778.1,
+      3.096
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "x-rider-teleport",
+    "teleport": [
+      -35,
+      -642,
+      1.57
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-rider-side-closeup",
+    "cam": [
+      -34.5,
+      496.0,
+      -639.0,
+      -35.0,
+      495.5,
+      -642.0
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-rider-pedalling-start",
+    "teleport": [
+      -85,
+      -588,
+      1.72
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-rider-pedalling",
+    "eval": "__game.ctx.player.inputOverride = { throttle: 1, steer: 0 }",
+    "wait": 4000
+  },
+  {
+    "name": "x-first-person-stfrancois",
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig.setMode('first')",
+    "wait": 2000
+  }
+]

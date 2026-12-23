@@ -61,6 +61,7 @@ export function decodeRail(doc) {
     edge: doc.edge ?? 1.68,
     cwH: doc.cwH ?? 5.3,
     sysH: doc.sysH ?? 1.4,
+    sysLo: doc.sysLo ?? 0.45,
     tracks: (doc.tracks || []).map((t) => ({ id: t.id, ref: t.ref, kind: t.k, electrified: !!t.e, bridge: !!t.b, P: decodePoly(t.p) })),
     switches: doc.switches || [],
     buffers: doc.buffers || [],

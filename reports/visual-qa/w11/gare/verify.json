@@ -1,0 +1,134 @@
+[
+  {
+    "id": "gare-w10-01",
+    "status": "improved",
+    "note": "The old glass facade and blue retail awnings were replaced by a new dark-grey MCBA block, but a massive smooth featureless box still overhangs the entire upper half, the north plaza facade is a gloomy windowless bunker lacking Barozzi Veiga's vertical brick fins and tall recessed windows, and a broken diagonal beige triangle protrudes from the south trackside wall.",
+    "image": "verify/v01-mcba-cu04.png"
+  },
+  {
+    "id": "gare-w10-02",
+    "status": "improved",
+    "note": "Both portals now have recessed concrete frames with ceiling lights and the open gap beside the north rail bridge deck is closed, but railway track sleepers slice straight through the north tunnel ceiling, both tunnel bays still terminate in solid black walls with an open-sky brick-cliff pit in the middle, and a small grey terrain spike remains beside the south portal.",
+    "image": "verify/v02b-fraisse-north-cu18.png"
+  },
+  {
+    "id": "gare-w10-03",
+    "status": "not_fixed",
+    "note": "The ~1.5 m high freestanding mottled-stone retaining wall still stands directly across the flat Place de la Gare plaza in front of the M2 Lausanne-Gare entrance and McDonald's storefront, blocking pedestrian access.",
+    "image": "verify/v03-m2-direct-cu17.png"
+  },
+  {
+    "id": "gare-w10-04",
+    "status": "improved",
+    "note": "Part of Passage des Saugettes (p119) is cleaner with fewer spikes than round 2, but tall brick and grey terrain pyramids still pierce retaining walls and facades across Passage des Saugettes (v04, p152), Chemin de Mornex (p009-right), Passage de Montriond (p113), Rue du Simplon (p115-p117), and Rue Orient-Ville (p053), and the Fraisse retaining wall (v04b, p111-right) still buries ~90% of a building facade.",
+    "image": "verify/v04-saugettes-p083.png"
+  },
+  {
+    "id": "gare-w10-05",
+    "status": "not_fixed",
+    "note": "Both paper-thin detached beige roof/awning slabs still float unsupported in mid-air on Boulevard de Grancy (v05), similar floating slabs persist on Avenue de la Gare (v21, p127), and a large unsupported beige upper box floats above a pink building on Boulevard de Grancy (p114).",
+    "image": "verify/v05-grancy-p080.png"
+  },
+  {
+    "id": "gare-w10-06",
+    "status": "improved",
+    "note": "Moving traffic now clears away from and stops cleanly for the cyclist with zero rider-swallowing clips across all 162 stops (v06, v12, v19), but parked cars still sit completely up on pedestrian sidewalks (p071), diagonally on stepped cobblestone ramps (p030), and on grassy slopes (p020).",
+    "image": "verify/v06-traffic-tissot-p088.png"
+  },
+  {
+    "id": "gare-w10-07",
+    "status": "not_fixed",
+    "note": "The skewed building wall on Rue du Simplon still leans diagonally into its neighbor's facade and window while asphalt buries ground-floor storefronts (v07), stop v07b still spawns inside a hollow building interior, and footways p084/p089 enter the hollow single-sided Gare de Lausanne building.",
+    "image": "verify/v07-simplon-p081-right.png"
+  },
+  {
+    "id": "gare-w10-08",
+    "status": "not_fixed",
+    "note": "Place de la Gare's north plaza still has the lone single-pillar beige umbrella slab, dark rectangular asphalt box, orphaned blue 'k kiosk' sign on a bare pole with no kiosk, zero north-plaza tl bus shelters, and duplicate M2 entrances where the right red 'm' blade clips its fascia text.",
+    "image": "verify/v08-place-gare-p063-left.png"
+  },
+  {
+    "id": "gare-w10-09",
+    "status": "improved",
+    "note": "The four mature trees on Rue de l'Ecole-Supérieure (v09) were cleanly moved off the asphalt carriageway onto the sidewalk, but a tree trunk still stands directly inside the asphalt intersection on Rue de la Grotte (v09b) and another grows out of an asphalt courtyard on Avenue de Florimont (p147-left).",
+    "image": "verify/v09-trees-ecole-sup-p029.png"
+  },
+  {
+    "id": "gare-w10-10",
+    "status": "fixed",
+    "note": "Checked against Wikimedia Commons aerial photos of Gare de Lausanne: the wide pitched dark-grey standing-seam metal roof with central glazed steel-truss skylight ridge accurately matches the real 1916 Marquise train shed, with open gable ends, greyer ballast, catenary gantries, individual platform canopies, and SBB trains clearly visible beyond both ends.",
+    "image": "verify/v10b-gare-tracks-wide-west.png"
+  },
+  {
+    "id": "gare-w10-11",
+    "status": "not_fixed",
+    "note": "Gold 'M3 KEBAB & PIZZA' fascia letters still overlap and z-fight across first-floor window sills (v11), 'H Coiffure' text and a protruding white blade sign intersect first-floor windows on Avenue Eglantine (p138-left), and rectangular shopfront boxes still collide with ground-floor arches.",
+    "image": "verify/v11-kebab-ruchonnet-p009-left.png"
+  },
+  {
+    "id": "gare-w10-12",
+    "status": "fixed",
+    "note": "Both coiled chrome saddle springs are now properly mounted on horizontal saddle rails attached cleanly to the seatpost clamp.",
+    "image": "verify/v12-saddle-cu20.png"
+  },
+  {
+    "id": "gare-w10-13",
+    "status": "fixed",
+    "note": "Articulated tl trolleybuses now extend twin angled roof trolley poles cleanly up to touch the overhead catenary wires, and cabin windows show recessed seats and grab poles instead of flat 2D passenger cutouts.",
+    "image": "verify/ex01-trolleybus-theatre.png"
+  },
+  {
+    "id": "gare-w10-14",
+    "status": "not_fixed",
+    "note": "Although some park staircases now have 3D steps and handrails (p033), this prominent staircase beside Avenue de la Gare (v14, p075) is still rendered as flat black stripes painted onto a smooth inclined ramp, and stray cobblestone strips still slice across asphalt intersections (p043, p150).",
+    "image": "verify/v14-stairs-p021.png"
+  },
+  {
+    "id": "gare-w10-15",
+    "status": "improved",
+    "note": "Green grass bleed is gone from the asphalt carriageway on Avenue Samuel-Auguste-André-David-Tissot (v15), but green grass patches still bleed directly through the concrete paving across Place de la Gare (v03b, v13, v13b).",
+    "image": "verify/v15-grassbleed-p087.png"
+  },
+  {
+    "id": "gare-w10-16",
+    "status": "improved",
+    "note": "Pedestrian faces and sidewalk spacing improved and v11 is clear, but pairs of pedestrians still occasionally clip directly through one another's bodies on Plateforme 10 (v01b) and Place de la Gare (v03).",
+    "image": "verify/v01b-mcba-north-facade.png"
+  },
+  {
+    "id": "gare-w10-17",
+    "status": "not_fixed",
+    "note": "The large 6-story commercial office blocks facing Place de la Gare still read as sterile, repetitive flat beige blind grids with minimal facade depth or sky reflection.",
+    "image": "verify/v17-plaza-offices-cu02.png"
+  },
+  {
+    "id": "gare-w10-18",
+    "status": "improved",
+    "note": "Residential entrance doors across the district now have recessed frames, panels, and handles, but the recycled striped clothing rack with white 2D cardboard mannequin still appears inside non-apparel shops like 'Aife Cbd Lausanne | Suisse' (v18) and 'Image plus' (p156-right).",
+    "image": "verify/v18-simplon-p081-left.png"
+  },
+  {
+    "id": "gare-w10-19",
+    "status": "improved",
+    "note": "Car side windows and body panels now show environment reflections (v02b, v08), but front windshields remain matte-opaque charcoal planes with zero cabin depth and oval side mirrors still float detached without mounting stalks (v19, p128).",
+    "image": "verify/v19-rider-cars-cu08.png"
+  },
+  {
+    "id": "gare-w10-20",
+    "status": "not_fixed",
+    "note": "Uniform vector-like dark asphalt tar-crack overlays still bleed directly across light-grey stone paving tiles on pedestrian ramps and paths (v14, p033, p075).",
+    "image": "verify/v14-stairs-p021.png"
+  },
+  {
+    "id": "gare-w10-21",
+    "status": "not_fixed",
+    "note": "Roadside hedges along Avenue de la Gare (v21) and residential streets still expose dark grey inner core blobs through sparse outer foliage cards.",
+    "image": "verify/v21-hedges-p054.png"
+  },
+  {
+    "id": "gare-w10-22",
+    "status": "improved",
+    "note": "Warped 45-degree vertical circular tree grates on steep embankments (v04b, v02) were removed, but the pitched brown tile roof (v22, p104) still exhibits speckled white-dot aliasing noise.",
+    "image": "verify/v22-roof-p086.png"
+  }
+]

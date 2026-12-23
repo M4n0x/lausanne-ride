@@ -1,8 +1,9 @@
 // Signs data format + geometry arrays. Node-safe (no three.js, no DOM): the tests use it.
 //
 // signs.bin.gz (pipeline/signs/build.py):
-//   'CMS2' | u32 nSigns | u32 nElems
-//   signs: nSigns × (f32 x, y, z, heading, u32 firstElem, u16 count, u8 kind, u8 flags)                  24 B
+//   'CMS3' | u32 nSigns | u32 nElems
+//   signs: nSigns × (f32 x, y, z, heading, u32 firstElem, u16 count, u8 kind, u8 flags, u32 building + 1)  28 B
+//          (building = footprint id of the wall it hangs on, 0 = freestanding / hand-anchored; 'CMS2': 24 B, no id)
 //   elems: boxes (u8 type 0|3, u8 colour, u16 0, i16 u, v, w [mm], u16 su, sv, sw [mm])                   16 B
 //          text  (u8 type 4-7, u8 colour, u16 n, i16 u, v, w [mm], u16 em [mm], i16 track [1/1000 em], u16 0)
 //                + n × u16 glyph id                                                                       16 + 2n B
@@ -10,10 +11,11 @@
 // right (as seen from the front) = (-cos h, 0, -sin h), up = +y. Sign flag 1 rolls the frame a quarter turn
 // (right = +y, up = -right): vertical text reading upward (banners).
 // Types: 0 box (centre u,v,w, size su,sv,sw), 3 lit box; 4 text facing +w, 5 text facing -w (reads correctly from
-// behind: blade backs), 6 / 7 the same lit. Text runs are centred on u with the baseline at v; glyph metrics come
+// behind: blade backs), 6 / 7 the same lit. Sign flag 2: on a hero model's wall (placed on the hero's walls on
+// purpose, kept when that hero hides the generic building). Text runs are centred on u with the baseline at v; glyph metrics come
 // from signs.json `glyphs`: [advance, x0, y0, x1, y1, u0, v0, u1, v1] (em; y up from the baseline; atlas UV).
 
-export const SIGN_BYTES = 24;
+export const SIGN_BYTES = 28;
 export const ELEM_BYTES = 16;
 export const KIND_NAMES = ['board', 'letters', 'blade', 'cross', 'valance', 'hotel', 'totem', 'lightbox', 'banner'];
 
@@ -21,18 +23,21 @@ export function parseSigns(buf) {
   const u8 = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
-  if (magic !== 'CMS2') throw new Error(`signs: bad magic ${magic}`);
+  if (magic !== 'CMS2' && magic !== 'CMS3') throw new Error(`signs: bad magic ${magic}`);
+  const SB = magic === 'CMS3' ? 28 : 24;
   const n = dv.getUint32(4, true);
   const ne = dv.getUint32(8, true);
   const s = { n, ne, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), h: new Float32Array(n),
     first: new Uint32Array(n), count: new Uint16Array(n), kind: new Uint8Array(n), flags: new Uint8Array(n),
+    building: new Int32Array(n).fill(-1),
     type: new Uint8Array(ne), col: new Uint8Array(ne), num: new Uint16Array(ne), geo: new Float32Array(ne * 6),
     gstart: new Uint32Array(ne), glyphs: null, nGlyphs: 0 };
   let o = 12;
-  for (let i = 0; i < n; i++, o += SIGN_BYTES) {
+  for (let i = 0; i < n; i++, o += SB) {
     s.x[i] = dv.getFloat32(o, true); s.y[i] = dv.getFloat32(o + 4, true); s.z[i] = dv.getFloat32(o + 8, true);
     s.h[i] = dv.getFloat32(o + 12, true); s.first[i] = dv.getUint32(o + 16, true); s.count[i] = dv.getUint16(o + 20, true);
     s.kind[i] = dv.getUint8(o + 22); s.flags[i] = dv.getUint8(o + 23);
+    if (SB === 28) s.building[i] = dv.getUint32(o + 24, true) - 1;
   }
   const gl = [];
   for (let e = 0; e < ne; e++) {
@@ -59,18 +64,40 @@ export function parseSigns(buf) {
 
 const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 
-/** Merged geometry arrays: { main, lit } each { position, normal (i8), color, uv, mat (u8 metal, rough), index }. */
-export function buildArrays(meta, s) {
+/** Signs that hang on a building the hero layers hide (ARCHITECTURE §5.6), except those placed on the hero's own
+ * walls (flag 2). hidden: Set of ids, parts: partsById() map, isHiddenAt: buildings/hide.js. The anchor is 0.5 m
+ * behind the wall (inside the footprint) for wall signs, at the bracket for blades. -> Uint8Array (1 = drop). */
+export function hiddenSigns(s, hidden, parts, isHiddenAt) {
+  const drop = new Uint8Array(s.n);
+  if (!(hidden && hidden.size) && !parts) return drop;
+  for (let i = 0; i < s.n; i++) {
+    const id = s.building[i];
+    if (id < 0 || (s.flags[i] & 2)) continue;
+    const blade = KIND_NAMES[s.kind[i]] === 'blade' || KIND_NAMES[s.kind[i]] === 'cross';
+    const hw = blade ? s.h[i] - Math.PI / 2 : s.h[i];        // wall normal
+    const back = blade ? 1.0 : 0.5;
+    const x = s.x[i] - Math.sin(hw) * back, z = s.z[i] + Math.cos(hw) * back;
+    if (isHiddenAt(id, x, z, hidden, parts)) drop[i] = 1;
+  }
+  return drop;
+}
+
+/** Merged geometry arrays: { main, lit } each { position, normal (i8), color, uv, mat (u8 metal, rough), index }.
+ * drop (optional, Uint8Array per sign): signs left out (hiddenSigns). */
+export function buildArrays(meta, s, drop = null) {
   const pal = meta.colours.map(([r, g, b, metal, rough, lit]) => ({
     c: [srgbToLinear(r / 255), srgbToLinear(g / 255), srgbToLinear(b / 255)], m: Math.round(metal * 255), r: Math.round(rough * 255), lit }));
   // count vertices
   const nv = { main: 0, lit: 0 };
   const G = meta.glyphs;
-  for (let e = 0; e < s.ne; e++) {
-    const t = s.type[e];
-    const k = t === 3 || t >= 6 ? 'lit' : 'main';
-    if (t === 0 || t === 3) nv[k] += 24;
-    else for (let q = 0; q < s.num[e]; q++) if (G[s.glyphs[s.gstart[e] + q]].length > 1) nv[k] += 4;
+  for (let i = 0; i < s.n; i++) {
+    if (drop && drop[i]) continue;
+    for (let e = s.first[i], end = s.first[i] + s.count[i]; e < end; e++) {
+      const t = s.type[e];
+      const k = t === 3 || t >= 6 ? 'lit' : 'main';
+      if (t === 0 || t === 3) nv[k] += 24;
+      else for (let q = 0; q < s.num[e]; q++) if (G[s.glyphs[s.gstart[e] + q]].length > 1) nv[k] += 4;
+    }
   }
   const mk = (n) => ({ position: new Float32Array(n * 3), normal: new Int8Array(n * 3), color: new Float32Array(n * 3),
     uv: new Float32Array(n * 2), mat: new Uint8Array(n * 2), index: new Uint32Array((n / 4) * 6), v: 0, i: 0 });
@@ -98,6 +125,7 @@ export function buildArrays(meta, s) {
   };
 
   for (let i = 0; i < s.n; i++) {
+    if (drop && drop[i]) continue;
     const h = s.h[i];
     const ox = Math.sin(h), oz = -Math.cos(h);     // out
     const hx = -Math.cos(h), hz = -Math.sin(h);    // right

@@ -16,7 +16,7 @@ import { parseProps } from '../../src/world/props/format.js';
 import { parseMask, parseHedges, densityAt } from '../../src/world/grass/format.js';
 import { parseWires } from '../../src/world/traffic/wires.js';
 import { buildRules, obstaclesFromWorld, createChecker } from '../../src/world/traffic/placement.js';
-import { planCurbs, decodeAreas } from '../../src/world/roads/build.js';
+import { planCurbs, decodeAreas, wayStyle } from '../../src/world/roads/build.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -54,7 +54,7 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
   const heightAt = (x, z) => heightfield.getHeight(x, z);
   const lake = heightfield.lakeLevel ?? 372.13;
   const b = CONFIG.bounds;
-  const lim = slack ? { cross: 0.09, along: 0.2, clear: 0.25, grass: 0.3 } : {};
+  const lim = slack ? { cross: 0.06, along: 0.15, clear: 0.25, grass: 0.3 } : {};
   // kerbs (the roads layer's curb lines, from the same plan) and OSM lawns / parking areas
   const areasBuf = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'public/data/roads/areas.bin.gz')));
   const areas = decodeAreas(areasBuf.buffer.slice(areasBuf.byteOffset, areasBuf.byteOffset + areasBuf.byteLength));
@@ -62,23 +62,30 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
   const hints = { inSquare: new Set(render.inSquare || []), inSlabs: new Set(render.inSlabs || []), inArea: new Set(render.inArea || []), lift: new Set(render.lift || []) };
   const curbs = await planCurbs(roads, hints, areas);
   const kerb = kerbIndex(curbs);
+  const pavedLot = triIndex([areas.asphalt, areas.gravel]);
+  const onRoad = roadRibbons(roads, hints);
   const lcPath = path.join(ROOT, 'pipeline/traffic/data/landcover.json'); // committed: the validator test needs it in CI
   const land = fs.existsSync(lcPath) ? polyIndex(JSON.parse(fs.readFileSync(lcPath, 'utf8'))) : null;
   const check = createChecker(rules, obstacles, heightAt, (c) => {
     if (c.x < b.xMin + 10 || c.x > b.xMax - 10 || c.z < b.zMin + 10 || c.z > b.zMax - 10) return 'bounds';
     const inPark = land ? land.inParking(c.x, c.z) : false;
-    if (!inPark && kerbHit(c, kerb)) return 'kerb';
+    // never across a kerb; wholly behind one only in an OSM parking area (the layer draws its bay: needsBay)
+    const k = kerbHit(c, kerb);
+    if (k === 'straddle' || (k === 'behind' && !inPark)) return 'kerb';
+    if (!inPark && offAsphalt(c, onRoad, pavedLot) > (slack ? 0.25 : 0.15)) return 'pavement';
     if (land && !inPark && lawnFraction(c, land) > (slack ? 0.3 : 0.2)) return 'lawn';
     return surfaceCheck(c, heightAt, mask, lake, lim);
   });
-  return { net, roads, docks, poles, props, heightfield, rules, obstacles, check, layers };
+  /** a parked car off the drawn asphalt (in an OSM parking area): the traffic layer paves a bay under it */
+  const needsBay = (c) => offAsphalt(c, onRoad, pavedLot) > 0.05;
+  return { net, roads, docks, poles, props, heightfield, rules, obstacles, check, layers, needsBay };
 }
 
-export const MAX_CROSS_SLOPE = 0.06, MAX_ALONG_SLOPE = 0.16, MAX_GRASS = 0.2, BODY_CLEAR = 0.1;
+export const MAX_CROSS_SLOPE = 0.04, MAX_ALONG_SLOPE = 0.12, MAX_GRASS = 0.2, BODY_CLEAR = 0.1;
 
 /**
  * Surface under a parked car: paved (≤ 20 % of the footprint on the grass layer's lawn mask), level enough across
- * the car (≤ 6 %) and along it (≤ 16 %), and no ground bump reaching the body between the wheels (the layer seats
+ * the car (≤ 4 %) and along it (≤ 12 %; QA oldtown-w11-16), and no ground bump reaching the body between the wheels (the layer seats
  * the car on its four wheel contacts). Returns a reason or null.
  */
 export function surfaceCheck(c, heightAt, mask, lake, { cross = MAX_CROSS_SLOPE, along = MAX_ALONG_SLOPE, clear = BODY_CLEAR, grass: maxGrass = MAX_GRASS } = {}) {
@@ -132,22 +139,55 @@ export function kerbIndex(plan) {
 export function kerbHit(c, { grid, key }) {
   const T = TYPES[c.type] ?? TYPES[0];
   const dx = Math.sin(c.heading), dz = -Math.cos(c.heading), rx = -dz, rz = dx, hl = T.L / 2, hw = T.W / 2;
-  const corners = [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw]].map(([f, r]) => [c.x + dx * f + rx * r, c.z + dz * f + rz * r]);
+  // corners and mid-sides: the kerb segments (~2 m) are shorter than the car, each point is tested on its own
+  const pts = [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [0, hw], [0, -hw], [0, 0]].map(([f, r]) => [c.x + dx * f + rx * r, c.z + dz * f + rz * r]);
   const seen = new Set();
+  let lo = Infinity, hi = -Infinity;
   for (let i = Math.floor((c.x - 8) / 8); i <= Math.floor((c.x + 8) / 8); i++) for (let j = Math.floor((c.z - 8) / 8); j <= Math.floor((c.z + 8) / 8); j++) {
     for (const s of grid.get(key(i, j)) || []) {
       if (seen.has(s)) continue; seen.add(s);
       const [ax, az, bx, bz, ox, oz] = s, L = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / L, tz = (bz - az) / L;
-      const ca = (c.x - ax) * tx + (c.z - az) * tz, cd = (c.x - ax) * ox + (c.z - az) * oz;
-      if (ca < -1 || ca > L + 1 || cd > 6 || cd < -(hw + hl + 0.5)) continue;
-      for (const [x, z] of corners) {
+      let near = false, a = Infinity, b = -Infinity;
+      for (const [x, z] of pts) {
         const along = (x - ax) * tx + (z - az) * tz;
-        if (along < -0.3 || along > L + 0.3) continue;
-        if ((x - ax) * ox + (z - az) * oz > -0.15) return true;
+        if (along < -0.05 || along > L + 0.05) continue;
+        const out = (x - ax) * ox + (z - az) * oz;
+        if (out > -0.15 && out < 6) near = true;
+        a = Math.min(a, out); b = Math.max(b, out);
+      }
+      if (near) { lo = Math.min(lo, a); hi = Math.max(hi, b); }
+    }
+  }
+  if (hi === -Infinity) return null;
+  return lo > 0.15 ? 'behind' : 'straddle';
+}
+
+/** point-in-triangle index over decoded roads areas groups ({ xz: int16 ×20, idx }) */
+export function triIndex(groups) {
+  const grid = new Map(), C = 16;
+  const tris = [];
+  for (const g of groups) {
+    if (!g) continue;
+    for (let t = 0; t + 2 < g.idx.length; t += 3) {
+      const v = [g.idx[t], g.idx[t + 1], g.idx[t + 2]].map((k) => [g.xz[2 * k] / 20, g.xz[2 * k + 1] / 20]);
+      const id = tris.push(v) - 1;
+      const x0 = Math.min(v[0][0], v[1][0], v[2][0]), x1 = Math.max(v[0][0], v[1][0], v[2][0]);
+      const z0 = Math.min(v[0][1], v[1][1], v[2][1]), z1 = Math.max(v[0][1], v[1][1], v[2][1]);
+      for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) {
+        const k = i * 100003 + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(id);
       }
     }
   }
-  return false;
+  return (x, z) => {
+    for (const id of grid.get(Math.floor(x / C) * 100003 + Math.floor(z / C)) || []) {
+      const [a, b, c] = tris[id];
+      const d1 = (x - b[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (z - b[1]);
+      const d2 = (x - c[0]) * (b[1] - c[1]) - (b[0] - c[0]) * (z - c[1]);
+      const d3 = (x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (z - a[1]);
+      if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
+    }
+    return false;
+  };
 }
 
 /** point-in-polygon index over landcover.json lawn / parking rings */
@@ -189,4 +229,49 @@ export function lawnFraction(c, land) {
     if (land.inLawn(x, z) && !land.inParking(x, z)) g++;
   }
   return g / n;
+}
+
+/** carriageway ribbons the roads layer draws as asphalt (motor ways: centre line ± width / 2), 8 m grid */
+export function roadRibbons(roads, hints) {
+  const grid = new Map(), C = 8;
+  const MOTOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service',
+    'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link', 'busway', 'road']);
+  for (const w of roads.ways) {
+    if (!MOTOR.has(w.kind) || w.tunnel) continue;
+    const st = wayStyle(w, hints);
+    if (!st || st.type !== 'ribbon') continue;
+    const hw = w.width / 2, p = w.pts;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const seg = [p[i], p[i + 1], p[i + 2], p[i + 3], hw];
+      for (let a = Math.floor((Math.min(p[i], p[i + 2]) - hw) / C); a <= Math.floor((Math.max(p[i], p[i + 2]) + hw) / C); a++)
+        for (let b = Math.floor((Math.min(p[i + 1], p[i + 3]) - hw) / C); b <= Math.floor((Math.max(p[i + 1], p[i + 3]) + hw) / C); b++) {
+          const k = a * 100003 + b; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(seg);
+        }
+    }
+  }
+  return (x, z) => {
+    for (const [ax, az, bx, bz, hw] of grid.get(Math.floor(x / C) * 100003 + Math.floor(z / C)) || []) {
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      if (Math.hypot(ax + dx * t - x, az + dz * t - z) <= hw + 0.1) return true;
+    }
+    return false;
+  };
+}
+
+/**
+ * share of the car's footprint (5 × 3 samples) off the asphalt the roads layer draws (carriageway ribbons, paved
+ * lots): a car up on a pavement / verge with no kerb plan behind it (QA gare-w11-12, Rue Beau-Séjour)
+ */
+export function offAsphalt(c, onRoad, pavedLot) {
+  const T = TYPES[c.type] ?? TYPES[0];
+  const dx = Math.sin(c.heading), dz = -Math.cos(c.heading), rx = -dz, rz = dx;
+  let n = 0, off = 0;
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
+    const f = (i / 4 - 0.5) * (T.L - 0.2), r = (j / 2 - 0.5) * (T.W - 0.2);
+    const x = c.x + dx * f + rx * r, z = c.z + dz * f + rz * r;
+    n++;
+    if (!onRoad(x, z) && !pavedLot(x, z)) off++;
+  }
+  return off / n;
 }

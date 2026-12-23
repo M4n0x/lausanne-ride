@@ -1,0 +1,226 @@
+{
+ "ready": true,
+ "loadMs": 4557,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 84,
+  "layers": {
+   "rail": 25,
+   "metro": 25,
+   "signs": 30,
+   "boats": 31,
+   "grass": 31,
+   "people": 77,
+   "traffic": 111,
+   "docks": 267,
+   "landmarks": 270,
+   "props": 523,
+   "heroes": 750,
+   "hero-gare": 792,
+   "audio": 916,
+   "trees": 1274,
+   "walls": 1330,
+   "hero-ouchy": 1348,
+   "hero-palud": 1460,
+   "hero-flon": 1633,
+   "horizon": 1780,
+   "hero-lakeside": 1912,
+   "sky": 2149,
+   "buildings": 2230,
+   "terrain": 2296,
+   "hero-stfrancois": 2326,
+   "water": 2968,
+   "clouds": 3275,
+   "roads": 3802
+  },
+  "colliders": {
+   "traffic": 110,
+   "metro": 110,
+   "roads": 238,
+   "docks": 267,
+   "heroes": 281,
+   "rail": 282,
+   "hero-ouchy": 284,
+   "hero-gare": 285,
+   "hero-stfrancois": 287,
+   "hero-flon": 289,
+   "hero-palud": 918,
+   "hero-lakeside": 918,
+   "props": 1006,
+   "trees": 1274,
+   "walls": 1330,
+   "buildings": 1574
+  },
+  "ready": 4129,
+  "warmup": 71
+ },
+ "errors": [],
+ "frames": 372,
+ "loaded": {
+  "requests": 180,
+  "bytes": 28308813,
+  "failed": 0
+ },
+ "render": {
+  "calls": 147,
+  "triangles": 4670368,
+  "geometries": 303,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "warning: [\"frame\",0,false,0,0.004061645043591055]",
+  "warning: [\"foreL\",0,false,0,0.004061645043591055]",
+  "warning: [\"handL\",0,false,0,0.004061645043591055]",
+  "warning: [\"frame\",0,false,0,0.004061645043591055]",
+  "warning: [\"handR\",0,false,0,0.004061645043591055]",
+  "warning: [\"handL\",0,false,0,0.004061645043591055]"
+ ],
+ "shots": [
+  {
+   "file": "reports/rider-review-3/shots/25-stop-wide.png",
+   "calls": 133,
+   "triangles": 5514991,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/26-brake-lock.png",
+   "calls": 198,
+   "triangles": 5257510,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/27-brake-wrist.png",
+   "calls": 188,
+   "triangles": 4830592,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/28-dismount-start.png",
+   "calls": 109,
+   "triangles": 3709396,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/29-dismount-1.png",
+   "calls": 109,
+   "triangles": 3737288,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/29-dismount-2.png",
+   "calls": 109,
+   "triangles": 3767332,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/29-dismount-3.png",
+   "calls": 174,
+   "triangles": 5909229,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/29-dismount-4.png",
+   "calls": 109,
+   "triangles": 3761288,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/29-dismount-5.png",
+   "calls": 109,
+   "triangles": 3733228,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/29-dismount-6.png",
+   "calls": 109,
+   "triangles": 3731328,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/30-saddle-inside.png",
+   "calls": 152,
+   "triangles": 4848164,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/31-push-outside.png",
+   "calls": 147,
+   "triangles": 4670368,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

@@ -1,0 +1,195 @@
+{
+ "ready": true,
+ "loadMs": 2030,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 36,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "grass": 12,
+   "people": 32,
+   "signs": 34,
+   "boats": 34,
+   "traffic": 47,
+   "audio": 67,
+   "docks": 132,
+   "props": 236,
+   "landmarks": 281,
+   "heroes": 329,
+   "hero-ouchy": 357,
+   "hero-gare": 366,
+   "trees": 592,
+   "walls": 614,
+   "hero-palud": 745,
+   "horizon": 885,
+   "hero-flon": 930,
+   "hero-lakeside": 960,
+   "buildings": 983,
+   "sky": 1054,
+   "terrain": 1103,
+   "hero-stfrancois": 1155,
+   "clouds": 1406,
+   "water": 1470,
+   "roads": 1716
+  },
+  "colliders": {
+   "traffic": 45,
+   "metro": 45,
+   "roads": 123,
+   "docks": 132,
+   "heroes": 329,
+   "rail": 330,
+   "hero-ouchy": 341,
+   "hero-gare": 366,
+   "hero-stfrancois": 372,
+   "hero-palud": 377,
+   "hero-flon": 395,
+   "hero-lakeside": 408,
+   "props": 444,
+   "trees": 592,
+   "walls": 614,
+   "buildings": 699
+  },
+  "ready": 1850,
+  "warmup": 33
+ },
+ "errors": [],
+ "frames": 1799,
+ "loaded": {
+  "requests": 180,
+  "bytes": 28308813,
+  "failed": 0
+ },
+ "render": {
+  "calls": 148,
+  "triangles": 5361609,
+  "geometries": 359,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu01-ubs-loggia-close.png",
+   "calls": 167,
+   "triangles": 5329402,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu02-poste-corner-close.png",
+   "calls": 158,
+   "triangles": 5159047,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu03-p080-beige-wall-overview.png",
+   "calls": 114,
+   "triangles": 4538466,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu04-p146-floating-ceiling.png",
+   "calls": 127,
+   "triangles": 4651622,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu05-p029-bessieres-spikes.png",
+   "calls": 124,
+   "triangles": 4536330,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu06-p150-wall-pyramids.png",
+   "calls": 127,
+   "triangles": 4743865,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu07-p015-floating-beam.png",
+   "calls": 140,
+   "triangles": 4604396,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu08-p026-bessieres-obelisks.png",
+   "calls": 133,
+   "triangles": 4448012,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu09-trolleybus-stf-a.png",
+   "calls": 148,
+   "triangles": 5323473,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/stfrancois/closeup/cu10-trolleybus-stf-b.png",
+   "calls": 148,
+   "triangles": 5361609,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

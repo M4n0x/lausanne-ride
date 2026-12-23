@@ -152,7 +152,7 @@ function model(type, lod, variant) {
     for (let i = 0; i < count; i++) {
       // whorls of drooping (spruce) or flat (cedar) boughs
       let t = (i + rnd()) / count;
-      t = Math.floor(t ** 1.25 * s.tiers) / s.tiers + rnd() * 0.3 / s.tiers;
+      t = Math.min(0.99, Math.floor(t ** 1.25 * s.tiers) / s.tiers + rnd() * 0.85 / s.tiers); // ragged whorls, not discs
       const a = i * 2.39996 + rnd() * 0.8, f = 0.2 + 0.8 * Math.sqrt(rnd());
       const R = 0.5 * s.radius(Math.min(0.99, t)) * (1 + 0.22 * Math.sin(a * 3 + t * 23 + variant));
       const out = V(Math.cos(a), 0, Math.sin(a));
@@ -196,13 +196,15 @@ export function leafBottom(g) {
 
 /** Stretch the stem and squeeze the crown so that no leaf sits below `base`. */
 function raise(g, base) {
-  const p = g.attributes.position, low = leafBottom(g);
-  if (low >= base) return g;
+  const p = g.attributes.position, leaf = g.attributes.leaf, lowest = leafBottom(g);
+  if (lowest >= base) return g;
+  const low = Math.max(lowest, 0.08); // poplar boughs reach the ground: the foot of the trunk must stay there
   g.computeBoundingBox();
   const top = g.boundingBox.max.y;
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
     if (y > low) p.setY(i, base + (y - low) * (top - base) / (top - low));
+    else if (leaf.getX(i)) p.setY(i, base);
     else if (y > 0) p.setY(i, y * base / low);
   }
   return g;

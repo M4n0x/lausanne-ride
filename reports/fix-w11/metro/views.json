@@ -1,0 +1,56 @@
+[
+ {
+  "name": "warm",
+  "teleport": [
+   -414.1,
+   -354.2,
+   1.787
+  ],
+  "wait": 4000
+ },
+ {
+  "name": "gare-w11-09",
+  "teleport": [
+   -414.1,
+   -354.2,
+   1.787
+  ],
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()",
+  "wait": 2500
+ },
+ {
+  "name": "gare-w11-09-nometro",
+  "teleport": [
+   -414.1,
+   -354.2,
+   1.787
+  ],
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })();__game.ctx.scene.getObjectByName('layer:metro').visible=false;console.warn('PROBE '+__game.ctx.scene.children.map(c=>c.name).join(','))",
+  "wait": 2500
+ },
+ {
+  "name": "v03-m2-direct-cu17",
+  "cam": [
+   -345,
+   450.0,
+   -354,
+   -342,
+   450.2,
+   -382
+  ],
+  "eval": "__game.ctx.scene.getObjectByName('layer:metro').visible=true",
+  "wait": 2000
+ },
+ {
+  "name": "flon-w11-13",
+  "cam": [
+   -293.5,
+   500,
+   -786.8,
+   -270,
+   480,
+   -740
+  ],
+  "wait": 2000
+ }
+]

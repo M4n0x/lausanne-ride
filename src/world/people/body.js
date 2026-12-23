@@ -97,11 +97,15 @@ function torso(M, S) {
   // y, rx, front, back, bones
   const rows = [
     [1.50, m(0.066, -0.008, 0.012, -0.012), m(0.056, -0.006, 0.006), m(0.06, -0.006, 0.008), C, N, 0.6],
-    [1.476, m(0.108, -0.016, 0.02, -0.018), m(0.064, -0.004, 0.012), m(0.07, -0.004, 0.012), C, C, 1],
-    [1.447, m(0.162, -0.02, 0.03, -0.035), m(0.074, 0, 0.016), m(0.08, -0.004, 0.016), C, C, 1],
-    [1.42, m(0.182, -0.024, 0.032, -0.04), m(0.09, 0.004, 0.02), m(0.091, -0.004, 0.018), C, C, 1],
-    [1.39, m(0.184, -0.024, 0.034, -0.04), m(0.1, 0.014, 0.028), m(0.096, -0.004, 0.02), C, C, 1],
-    [1.335, m(0.178, -0.02, 0.04, -0.04), m(0.112, 0.03, 0.036), m(0.1, -0.006, 0.024), C, C, 1],
+    // trapezius slope from the neck to the acromion, then the deltoids: the shoulder cap belongs to the torso
+    // (squarer cross-section at the sides) and the arm tube emerges from inside it below the joint
+    [1.478, m(0.11, -0.016, 0.02, -0.018), m(0.064, -0.004, 0.012), m(0.07, -0.004, 0.012), C, C, 1],
+    [1.458, m(0.152, -0.02, 0.026, -0.03), m(0.07, -0.002, 0.014), m(0.077, -0.004, 0.014), C, C, 1, 'x'],
+    [1.438, m(0.188, -0.024, 0.032, -0.038), m(0.08, 0, 0.018), m(0.086, -0.004, 0.017), C, C, 1],
+    [1.415, m(0.205, -0.026, 0.034, -0.042), m(0.092, 0.006, 0.022), m(0.093, -0.004, 0.019), C, C, 1],
+    [1.39, m(0.204, -0.026, 0.035, -0.042), m(0.1, 0.014, 0.028), m(0.097, -0.004, 0.02), C, C, 1],
+    [1.362, m(0.192, -0.023, 0.037, -0.041), m(0.106, 0.022, 0.032), m(0.099, -0.005, 0.022), C, C, 1, 'x'],
+    [1.335, m(0.18, -0.02, 0.04, -0.04), m(0.112, 0.03, 0.036), m(0.1, -0.006, 0.024), C, C, 1],
     [1.27, m(0.168, -0.016, 0.046, -0.04), m(0.115, 0.04, 0.046), m(0.099, -0.004, 0.028), C, C, 1],
     [1.20, m(0.157, -0.014, 0.052, -0.036), m(0.106, 0.018, 0.056), m(0.094, -0.002, 0.03), C, SP, 0.5],
     [1.12, m(0.149, -0.016, 0.058, -0.034), m(0.1, -0.004, 0.066), m(0.088, -0.002, 0.03), SP, SP, 1],
@@ -111,9 +115,16 @@ function torso(M, S) {
     [0.88, m(0.156, 0.014, 0.038, -0.03), m(0.086, 0, 0.028), m(0.108, 0.016, 0.034), P, P, 1],
     [0.84, m(0.122, 0.008, 0.03, -0.024), m(0.074, 0, 0.02), m(0.088, 0.01, 0.028), P, P, 1],
   ];
-  const sc = M.p.c ? 1 : 1;
-  const rings = rows.map(([y, rx, f, b, b0, b1, w]) => H(0, y, 0, rx * sc, f, b, b0, b1, w, y, REGION.TORSO));
-  tube(M, rings, S.torso, { region: REGION.TORSO, capEnd: [0, 0.81, 0.005], flip: false });
+  const rings = rows.filter((r) => !(r[7] === 'x' && S.torso < 8)) // far LOD: the coarse shoulder is enough
+    .map(([y, rx, f, b, b0, b1, w]) => H(0, y, 0, rx, f, b, b0, b1, w, y, REGION.TORSO));
+  // squarer (superellipse) section over the shoulders and chest so the sides have depth where the arms join
+  const bump = (x, y, z, ca, sa, r) => {
+    const k = smooth(1.26, 1.38, y) * (1 - smooth(1.45, 1.485, y));
+    if (k <= 0) return [x, y, z];
+    const e = 1 - 0.32 * k, rv = sa < 0 ? r.rvn : r.rvp;
+    return [r.ru * Math.sign(ca) * Math.abs(ca) ** e, y, rv * Math.sign(sa) * Math.abs(sa) ** e];
+  };
+  tube(M, rings, S.torso, { region: REGION.TORSO, capEnd: [0, 0.81, 0.005], flip: false, bump });
 }
 
 // ------------------------------------------------------------------ head, face, ears
@@ -430,13 +441,13 @@ function arm(M, S, side) {
   const sx = side === 'L' ? -1 : 1;
   const A = B['arm' + side], F = B['fore' + side], HN = B['hand' + side], C = B.chest;
   const x0 = bind(A)[0] + sx * m(0, -0.006, 0.03, -0.01);
-  const xs = (y) => x0 + sx * (0.19 - Math.abs(bind(A)[0])) * Math.min(1, (1.43 - y) / 0.3);
+  const xs = (y) => x0 + sx * (0.19 - Math.abs(bind(A)[0])) * Math.min(1, Math.max(0, (1.43 - y) / 0.3)) - sx * 0.014 * smooth(1.3, 1.42, y);
   // y, rx (side-to-side), front, back, bones, region t (0 shoulder → 1 fingertips)
   const T = (y) => (1.49 - y) / 0.79;
   const rows = [
-    [1.432, m(0.026, -0.004, 0.008), 0.03, 0.03, A, C, 0.4],
-    [1.418, m(0.04, -0.006, 0.012, -0.006), m(0.042, -0.006, 0.012), m(0.04, -0.006, 0.011), A, C, 0.6],
-    [1.395, m(0.045, -0.007, 0.015, -0.008), m(0.046, -0.007, 0.015), m(0.044, -0.006, 0.013), A, C, 0.85],
+    [1.425, m(0.022, -0.004, 0.006), 0.026, 0.026, A, C, 0.35],
+    [1.408, m(0.036, -0.006, 0.011, -0.006), m(0.038, -0.006, 0.011), m(0.036, -0.006, 0.01), A, C, 0.55],
+    [1.385, m(0.044, -0.007, 0.015, -0.008), m(0.045, -0.007, 0.015), m(0.043, -0.006, 0.013), A, C, 0.8],
     [1.34, m(0.047, -0.008, 0.017, -0.009), m(0.047, -0.007, 0.017), m(0.045, -0.007, 0.015), A, A, 1],
     [1.25, m(0.042, -0.007, 0.016, -0.009), m(0.044, -0.006, 0.016), m(0.042, -0.006, 0.014), A, A, 1],
     [1.17, m(0.037, -0.005, 0.012, -0.008), m(0.038, -0.004, 0.012), m(0.038, -0.004, 0.012), A, F, 0.6],
@@ -446,7 +457,7 @@ function arm(M, S, side) {
     [0.9, m(0.024, -0.003, 0.005, -0.004), m(0.029, -0.004, 0.006), m(0.026, -0.004, 0.005), F, HN, 0.5],
   ];
   const rings = rows.map(([y, rx, f, b, b0, b1, w]) => H(xs(y), y, 0.012, rx, f, b, b0, b1, w, T(y), REGION.ARM));
-  tube(M, rings, S.arm, { region: REGION.ARM, capStart: [xs(1.437), 1.437, 0.012] });
+  tube(M, rings, S.arm, { region: REGION.ARM, capStart: [xs(1.43), 1.43, 0.012] });
   // hand: rounded mitten with relaxed curled fingers, thumb side forward. The top ring starts inside the sleeve /
   // forearm and is skinned half to the forearm, so the wrist never opens a gap when the hand bends.
   const hrows = [
@@ -580,9 +591,9 @@ function strap(M, S, pts, bone, mask, r = 0.012, bones = null) {
 function bags(M, S) {
   const C = B.chest, P = B.pelvis;
   // backpack
-  box(M, S, 0, 1.2, 0.175, 0.29, 0.4, 0.13, C, REGION.BAG, GROUP.BACKPACK, { bone1: B.spine, w0: 0.8 });
+  box(M, S, 0, 1.21, 0.165, 0.29, 0.4, 0.13, C, REGION.BAG, GROUP.BACKPACK, { bone1: B.spine, w0: 0.8 });
   for (const sx of [-1, 1]) {
-    strap(M, S, [[sx * 0.09, 1.36, 0.115], [sx * 0.105, 1.465, 0.06], [sx * 0.11, 1.475, -0.02], [sx * 0.115, 1.42, -0.1], [sx * 0.13, 1.3, -0.118], [sx * 0.15, 1.2, -0.105], [sx * 0.162, 1.13, -0.06], [sx * 0.155, 1.08, 0.04], [sx * 0.12, 1.06, 0.11]], C, GROUP.BACKPACK, 0.012);
+    strap(M, S, [[sx * 0.09, 1.36, 0.105], [sx * 0.105, 1.465, 0.06], [sx * 0.11, 1.475, -0.02], [sx * 0.115, 1.42, -0.1], [sx * 0.13, 1.3, -0.118], [sx * 0.15, 1.2, -0.105], [sx * 0.162, 1.13, -0.06], [sx * 0.155, 1.08, 0.04], [sx * 0.12, 1.06, 0.11]], C, GROUP.BACKPACK, 0.012);
   }
   // crossbody bag at the front-right hip, strap over the left shoulder
   box(M, S, 0.135, 0.99, -0.115, 0.2, 0.15, 0.055, P, REGION.BAG, GROUP.CROSSBODY, { bone1: B.spine, w0: 0.7, ry: -0.35 });

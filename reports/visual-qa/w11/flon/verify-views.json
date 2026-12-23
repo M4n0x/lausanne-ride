@@ -1,0 +1,504 @@
+[
+  {
+    "name": "v-flon-w10-01-x24-p034-sinkhole-closeup",
+    "cam": [
+      -410,
+      483,
+      -766,
+      -395,
+      478,
+      -771
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w10-02-p108-rue-du-petit-chene-chase",
+    "teleport": [
+      -342.7,
+      -557.6,
+      2.411
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-03-p106-chemin-des-charmettes-chase",
+    "teleport": [
+      -397.4,
+      -581.3,
+      1.735
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-04-p043-terrasse-jean-monnet-chase",
+    "teleport": [
+      -303.2,
+      -823.8,
+      -0.644
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-05-p039-terrasse-jean-monnet-chase",
+    "teleport": [
+      -334.7,
+      -855.8,
+      2.303
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-06-x28-chateau-hollow-roof",
+    "cam": [
+      -240,
+      512,
+      -710,
+      -170,
+      502,
+      -610
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w10-07-x21-interface-flon-pavilion",
+    "cam": [
+      -295,
+      486,
+      -715,
+      -262,
+      486,
+      -702
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w10-08-p020-voie-du-chariot-chase",
+    "teleport": [
+      -605.7,
+      -834,
+      1.922
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-09-p085-allee-ernest-ansermet-chase",
+    "teleport": [
+      -685.7,
+      -710.5,
+      -2.875
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-10-p063-avenue-jean-jacques-mercier--left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w10-11-p052-rue-du-grand-pont-chase",
+    "teleport": [
+      -167,
+      -653.7,
+      -0.607
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-12-x26-europe-tram-wait1",
+    "cam": [
+      -290,
+      495,
+      -745,
+      -245,
+      482,
+      -695
+    ],
+    "wait": 4000
+  },
+  {
+    "name": "v-flon-w10-13-x15-europe-metro-train",
+    "cam": [
+      -265,
+      492,
+      -738,
+      -280,
+      481,
+      -708
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w10-14-x16-pont-chauderon-clean",
+    "cam": [
+      -820,
+      496,
+      -825,
+      -792,
+      487,
+      -860
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w10-15-p062-rue-du-grand-chene-chase",
+    "teleport": [
+      -328.3,
+      -642.3,
+      -1.126
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-16-p058-place-de-l-europe-chase",
+    "teleport": [
+      -269.5,
+      -695.1,
+      -1.344
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-17-p000-avenue-de-tivoli-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w10-18-p098-avenue-louis-ruchonnet-chase",
+    "teleport": [
+      -771.9,
+      -591.1,
+      -0.993
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-19-p018-rue-des-cotes-de-montbenon-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w10-20-p056-place-de-l-europe-chase",
+    "teleport": [
+      -225.4,
+      -686.2,
+      1.685
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-21-p110-rue-du-petit-chene-chase",
+    "teleport": [
+      -271.2,
+      -551.4,
+      1.592
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-22-p075-allee-ernest-ansermet-chase",
+    "teleport": [
+      -515.6,
+      -663.8,
+      -1.253
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-23-p013-voie-du-chariot-chase",
+    "teleport": [
+      -688.1,
+      -868.1,
+      -1.209
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-24-p072-allee-ernest-ansermet-chase",
+    "teleport": [
+      -469.2,
+      -658.5,
+      1.801
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-25-p060-place-de-l-europe-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-flon-w10-26-x08-montbenon-casino",
+    "cam": [
+      -665,
+      492,
+      -715,
+      -675,
+      494,
+      -765
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w10-28-p051-ruelle-grand-saint-jean-chase",
+    "teleport": [
+      -179.1,
+      -839.3,
+      -0.816
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-flon-w10-29-x18-rider-hands-closeup",
+    "teleport": [
+      -501.1,
+      -826,
+      -1.229
+    ],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x - fx*0.35 + rx*0.55, s.y + 1.25, s.z - fz*0.35 + rz*0.55, s.x + fx*0.45, s.y + 0.98, s.z + fz*0.45); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-flon-w10-30-x09-charmettes-closeup",
+    "cam": [
+      -402,
+      491,
+      -582,
+      -370,
+      489,
+      -586
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-flon-w10-31-x22-terrasse-deck-top",
+    "cam": [
+      -315,
+      502,
+      -845,
+      -355,
+      496,
+      -865
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-sec-x05-terrasse-slab-overview",
+    "cam": [
+      -370,
+      518,
+      -825,
+      -330,
+      490,
+      -860
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-sec-p036-terrasse-jean-monnet-chase",
+    "teleport": [
+      -369.6,
+      -864.8,
+      -2.943
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-sec-x17-montbenon-palais-casino",
+    "cam": [
+      -640,
+      496,
+      -735,
+      -678,
+      494,
+      -768
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-sec-x23-grand-pont-piers-under",
+    "cam": [
+      -235,
+      482,
+      -730,
+      -210,
+      485,
+      -690
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-sec-p033-rue-de-geneve-chase",
+    "teleport": [
+      -410.5,
+      -850.7,
+      -1.219
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-sec-x25-p063-floating-curb",
+    "teleport": [
+      -393.5,
+      -714.4,
+      -1.264
+    ],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x - rx*3, s.y + 3.0, s.z - rz*3, s.x - rx*14, s.y + 2.0, s.z - rz*14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v-sec-x10-flon-miroiterie-mercier",
+    "cam": [
+      -472,
+      484,
+      -818,
+      -518,
+      486,
+      -798
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-sec-x06-tour-bel-air",
+    "cam": [
+      -310,
+      500,
+      -850,
+      -375,
+      520,
+      -915
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-sec-x11-rider-front",
+    "teleport": [
+      -501.1,
+      -826,
+      -1.229
+    ],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x + fx*2.4 + rx*1.4, s.y + 1.4, s.z + fz*2.4 + rz*1.4, s.x, s.y + 1.0, s.z); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v-sec-x12-rider-pedalling",
+    "teleport": [
+      -501.1,
+      -826,
+      -1.229
+    ],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 };",
+    "wait": 2500
+  },
+  {
+    "name": "v-sec-x13-first-person",
+    "teleport": [
+      -225.4,
+      -686.2,
+      1.685
+    ],
+    "eval": "__game.ctx.player.inputOverride = { throttle: 0.7, steer: 0 }; __game.ctx.player.cameraRig.setMode('first');",
+    "wait": 2500
+  },
+  {
+    "name": "v-sec-x19-first-person-static",
+    "teleport": [
+      -501.1,
+      -826,
+      -1.229
+    ],
+    "eval": "__game.ctx.player.inputOverride = { throttle: 0, steer: 0 }; __game.ctx.player.cameraRig.setMode('first');",
+    "wait": 1500
+  },
+  {
+    "name": "v-sec-p054-ruelle-du-grand-pont-chase",
+    "teleport": [
+      -200.8,
+      -752.5,
+      -2.301
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-sec-p090-avenue-louis-ruchonnet-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-sec-p100-avenue-louis-ruchonnet-chase",
+    "teleport": [
+      -741.8,
+      -572.4,
+      -1.02
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-sec-p108-rue-du-petit-chene-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-sec-x29-m1-vigie-train",
+    "cam": [
+      -795,
+      490,
+      -830,
+      -760,
+      494,
+      -850
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-sec-p034-voie-du-chariot-chase",
+    "teleport": [
+      -408.5,
+      -767,
+      1.902
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-sec-p009-rue-de-la-vigie-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-sec-p009-rue-de-la-vigie-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-montbenon-carpark-close",
+    "cam": [
+      -680,
+      495,
+      -718,
+      -710,
+      490,
+      -745
+    ],
+    "wait": 1500
+  }
+]

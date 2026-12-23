@@ -1,0 +1,100 @@
+[
+{
+"name": "_warm",
+"cam": [
+-52,
+504,
+-1056,
+-24,
+505,
+-1048
+],
+"wait": 6000
+},
+{
+"name": "stfrancois-w11-09-chase",
+"teleport": [
+-93.8,
+-563.7,
+0.205
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 3000
+},
+{
+"name": "stfrancois-w11-09-side",
+"cam": [
+-101,
+496.5,
+-566,
+-93.8,
+494.9,
+-563.7
+],
+"wait": 1500
+},
+{
+"name": "gare-p089-chase",
+"teleport": [
+-406,
+-316.4,
+1.786
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 3000
+},
+{
+"name": "gare-p084-chase",
+"teleport": [
+-289.7,
+-310.3,
+0.208
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 3000
+},
+{
+"name": "gare-ex03-west-roof",
+"cam": [
+-545,
+454,
+-405,
+-505,
+456,
+-370
+],
+"wait": 1500
+},
+{
+"name": "gare-p094-chase",
+"teleport": [
+-579.1,
+-412.4,
+1.889
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 3000
+},
+{
+"name": "rumine-v10a-perron",
+"cam": [
+-52,
+504,
+-1056,
+-24,
+505,
+-1048
+],
+"wait": 1500
+},
+{
+"name": "rumine-portal-chase",
+"teleport": [
+-32.5,
+-1053,
+1.997
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 3000
+}
+]

@@ -150,6 +150,11 @@ if (reg == ${REGION.TORSO}) {
   bool low = b.y < hemY || (hasSkirt && b.y < 1.0);
   col = low ? botC : topC; cloth = 1.0;
   if (!low && (bits & ${FLAG.STRIPES}) != 0) col = mix(col, vec3(0.75), step(0.5, fract(b.y * 26.0)) * 0.85);
+  // the deltoids are part of the torso mesh: bare under a sleeveless top (armhole curve), sleeve-coloured otherwise
+  if (!low && sleeveT < 0.1) {
+    float hole = smoothstep(0.138, 0.152, abs(b.x) - 0.06 * smoothstep(1.44, 1.3, b.y)) * smoothstep(1.29, 1.32, b.y);
+    col = mix(col, skinC, hole); cloth *= 1.0 - hole;
+  }
   if ((bits & ${FLAG.BELT}) != 0 && abs(b.y - hemY) < 0.016) { col = vec3(0.035, 0.03, 0.028); rough = 0.45; cloth = 0.0; }
   // shirt hem / waistband shadow line
   col *= 1.0 - 0.18 * smoothstep(0.012, 0.0, abs(b.y - hemY));
@@ -359,12 +364,12 @@ export function createPeopleMaterial(THREE, boneTex) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing', 'pFront'));
   };
-  mat.customProgramCacheKey = () => 'people-v4';
+  mat.customProgramCacheKey = () => 'people-v5';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', SKIN_PRE + BEGIN_VERTEX);
   };
-  depth.customProgramCacheKey = () => 'people-depth-v4';
+  depth.customProgramCacheKey = () => 'people-depth-v5';
   return { material: mat, depthMaterial: depth, uniforms };
 }

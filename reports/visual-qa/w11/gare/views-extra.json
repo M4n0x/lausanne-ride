@@ -1,0 +1,18 @@
+[
+  {
+    "name": "ex01-trolleybus-theatre",
+    "teleport": [82.1, -537.2, 2.091],
+    "cam": [95, 496.5, -531, 130, 495.5, -510],
+    "wait": 2500
+  },
+  {
+    "name": "ex02-trolleybus-auto",
+    "eval": "(() => { const buses = []; const root = __game.ctx?.scene || __game.scene; if (root) root.traverse(o => { const n = (o.name || '').toLowerCase(); if (n.includes('trolley') || n.includes('bus')) { const p = new (o.position.constructor)(); o.getWorldPosition(p); if (p.x > -900 && p.x < 700 && p.z > -600 && p.z < -100) buses.push({o, p}); } }); const t = __game.ctx?.traffic?.vehicles || __game.ctx?.buses || []; for (const v of t) { const p = v.pos || v.position || v.mesh?.position; if (p && (v.isBus || v.isTrolley || v.type === 'bus' || v.type === 'trolleybus' || (v.length && v.length > 10))) buses.push({o: v.mesh || v, p}); } const pick = buses[0]; if (pick) { const p = pick.p; __game.setCamera(p.x + 10, p.y + 3.2, p.z + 10, p.x, p.y + 2.6, p.z); } else { __game.setCamera(108, 496.0, -523, 132, 495.0, -509); } })()",
+    "wait": 2500
+  },
+  {
+    "name": "ex03-gare-west-roof-hole",
+    "cam": [-545, 454, -405, -505, 456, -370],
+    "wait": 1500
+  }
+]

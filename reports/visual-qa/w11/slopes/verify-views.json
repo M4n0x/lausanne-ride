@@ -1,0 +1,476 @@
+[
+  {
+    "name": "v-slopes-w10-01",
+    "teleport": [
+      370.0,
+      -8.9,
+      0.2
+    ],
+    "cam": [
+      373.0,
+      469.0,
+      -5.0,
+      360.0,
+      468.5,
+      -22.0
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w10-02",
+    "teleport": [
+      -223.9,
+      -142.5,
+      -2.866
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-03",
+    "cam": [
+      -175.0,
+      429.0,
+      36.0,
+      -188.0,
+      429.0,
+      18.0
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w10-04",
+    "cam": [
+      -415.0,
+      428.0,
+      18.0,
+      -396.0,
+      421.0,
+      4.0
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w10-05",
+    "cam": [
+      -393.0,
+      421.5,
+      17.0,
+      -408.0,
+      419.5,
+      2.0
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w10-06",
+    "teleport": [
+      172.7,
+      6.8,
+      -2.787
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-prep-01-p087-unnamed-chase",
+    "teleport": [
+      124.8,
+      224,
+      2.256
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-07",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w10-08",
+    "teleport": [
+      -467.9,
+      92,
+      2.81
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-prep-c03",
+    "teleport": [
+      -175.5,
+      -29.1,
+      0
+    ],
+    "eval": "__game.ctx.player.inputOverride = null",
+    "wait": 1200
+  },
+  {
+    "name": "v-slopes-w10-09",
+    "cam": [
+      -173.4,
+      430.1,
+      -31.8,
+      -175.5,
+      429.7,
+      -29.1
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "v-prep-02-p027-avenue-de-florimont-chase",
+    "teleport": [
+      383,
+      -121.1,
+      2.49
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-10",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w10-11",
+    "teleport": [
+      -541.9,
+      395,
+      -2.923
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-12",
+    "teleport": [
+      -20.3,
+      0.8,
+      2.758
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-13",
+    "teleport": [
+      234.5,
+      429.4,
+      -2.92
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-14",
+    "teleport": [
+      487.8,
+      458.4,
+      1.945
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-prep-03-p102-chemin-vermont-chase",
+    "teleport": [
+      363.9,
+      330.1,
+      1.7
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-15",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w10-16",
+    "teleport": [
+      -796.8,
+      179.3,
+      -1.327
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-prep-04-p150-avenue-charles-ferdinand-ram-chase",
+    "teleport": [
+      529.7,
+      474.9,
+      -1.193
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-17",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w10-22b-p150r",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w10-18",
+    "teleport": [
+      529.7,
+      474.9,
+      -1.193
+    ],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 }",
+    "wait": 4500
+  },
+  {
+    "name": "v-prep-05-p012-boulevard-de-grancy-chase",
+    "teleport": [
+      -248.1,
+      -110.2,
+      -1.375
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-19",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w10-21",
+    "teleport": [
+      124.9,
+      274.5,
+      -0.891
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-22",
+    "teleport": [
+      -866.5,
+      261.1,
+      -2.459
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-24",
+    "cam": [
+      -368.0,
+      411.5,
+      440.0,
+      -357.0,
+      408.5,
+      435.5
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w10-25",
+    "teleport": [
+      -562.8,
+      297.1,
+      2.4
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-prep-06-p006-avenue-edouard-dapples-chase",
+    "teleport": [
+      -521.2,
+      -52.3,
+      1.975
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-26",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w10-01b-p080",
+    "teleport": [
+      -207.9,
+      131,
+      -0.985
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-01c-p050",
+    "teleport": [
+      -142.7,
+      56.9,
+      -0.966
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-01d-p146",
+    "teleport": [
+      199.3,
+      479.3,
+      1.158
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-01e-p018",
+    "teleport": [
+      -39.9,
+      -39.2,
+      -0.588
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-prep-07-p021-chemin-du-treyblanc-chase",
+    "teleport": [
+      87.9,
+      -43.4,
+      2.15
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-03b-p021r",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w10-03c-p003",
+    "teleport": [
+      -654.5,
+      -28.4,
+      -0.067
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-06b-p016",
+    "teleport": [
+      -114.2,
+      -58.8,
+      2.551
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-08b-c07",
+    "cam": [
+      -462.0,
+      420.0,
+      82.0,
+      -472.0,
+      416.0,
+      98.0
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w10-08c-c08",
+    "cam": [
+      116.0,
+      433.0,
+      214.0,
+      132.0,
+      428.5,
+      232.0
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w10-09b-c01",
+    "teleport": [
+      -175.5,
+      -29.1,
+      -2.444
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig.setMode('first')",
+    "wait": 2000
+  },
+  {
+    "name": "v-slopes-w10-10b-p122",
+    "teleport": [
+      -562.8,
+      297.1,
+      2.4
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-11b-f01",
+    "teleport": [
+      385.6,
+      202.2,
+      1.842
+    ],
+    "cam": [
+      380.0,
+      438.0,
+      204.0,
+      404.0,
+      432.5,
+      196.0
+    ],
+    "wait": 2000,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w10-13b-p065",
+    "teleport": [
+      -781.8,
+      6.8,
+      -0.228
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w10-20b-f05",
+    "teleport": [
+      -853.9,
+      162.7,
+      -1.087
+    ],
+    "eval": "__game.ctx.player.inputOverride = null",
+    "cam": [
+      -857.0,
+      410.5,
+      161.0,
+      -864.0,
+      410.2,
+      152.0
+    ],
+    "wait": 1500
+  }
+]

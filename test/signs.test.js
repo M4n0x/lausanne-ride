@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { parseSigns, buildArrays, KIND_NAMES } from '../src/world/signs/format.js';
+import { parseSigns, buildArrays, hiddenSigns, KIND_NAMES } from '../src/world/signs/format.js';
+import { isHiddenAt } from '../src/world/buildings/hide.js';
 import { parseFootprints } from '../src/world/buildings/colliders.js';
 
 const DIR = new URL('../public/data/signs/', import.meta.url);
@@ -101,4 +102,24 @@ test('signs: lowest element of every sign is above head height (2.2 m) of the st
     if (vmin < -1.2) low++;
   }
   assert.equal(low, 0);
+});
+
+test('signs: none on landmarks (cathedral footprint 722, QA w11 oldtown-06), building id per sign', () => {
+  let withId = 0;
+  for (let i = 0; i < data.n; i++) {
+    assert.notEqual(data.building[i], 722, `sign ${i} on the cathedral`);
+    if (data.building[i] >= 0) withId++;
+  }
+  assert.ok(withId / data.n > 0.95, `only ${withId} of ${data.n} signs know their building`);
+});
+
+test('signs: signs on hidden buildings are left out, hero-wall signs (flag 2) stay', () => {
+  const i = [...data.building].findIndex((b, k) => b >= 0 && !(data.flags[k] & 2));
+  const id = data.building[i];
+  const drop = hiddenSigns(data, new Set([id]), null, isHiddenAt);
+  assert.equal(drop[i], 1);
+  for (let k = 0; k < data.n; k++) if (drop[k]) assert.equal(data.building[k], id);
+  const a = buildArrays(meta, data), b = buildArrays(meta, data, drop);
+  assert.ok(b.main.index.length < a.main.index.length);
+  assert.equal(hiddenSigns(data, new Set(), null, isHiddenAt).reduce((x, y) => x + y, 0), 0);
 });

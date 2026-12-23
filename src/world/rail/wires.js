@@ -31,7 +31,7 @@ export class Ribbons {
 /** data = decodeRail() → Ribbons arrays + stats */
 export function buildWires(data) {
   const R = new Ribbons();
-  const RT = data.railTop, CW = data.cwH, SYS = data.sysH;
+  const CW = data.cwH, SYS = data.sysH, SYS_LO = data.sysLo ?? 0.45; // support y is already rail top
   let spans = 0, droppers = 0;
   for (const w of data.wires) {
     const P = w.P, n = P.length / 3;
@@ -42,7 +42,9 @@ export function buildWires(data) {
       const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
       const dx = P[3 * b] - P[3 * a], dz = P[3 * b + 1] - P[3 * a + 1], L = Math.hypot(dx, dz) || 1;
       const st = (i % 2 ? 1 : -1) * STAGGER;
-      sup.push({ x: P[3 * i] - (dz / L) * st, z: P[3 * i + 1] + (dx / L) * st, xc: P[3 * i], zc: P[3 * i + 1], y: P[3 * i + 2] + RT });
+      // flag 3: support at a road bridge deck edge, reduced system height to pass under the deck
+      const sys = w.m && w.m[i] === 3 ? SYS_LO : SYS;
+      sup.push({ x: P[3 * i] - (dz / L) * st, z: P[3 * i + 1] + (dx / L) * st, xc: P[3 * i], zc: P[3 * i + 1], y: P[3 * i + 2], sys });
     }
     const cw = [], ms = [];
     for (let i = 0; i < n - 1; i++) {
@@ -57,7 +59,7 @@ export function buildWires(data) {
         const xm = a.xc + (b.xc - a.xc) * t, zm = a.zc + (b.zc - a.zc) * t;
         const yr = a.y + (b.y - a.y) * t;
         const yc = yr + CW - 0.04 * 4 * t * (1 - t);              // slight presag of the contact wire
-        const ym = yr + CW + SYS - (SYS - 0.45) * 4 * t * (1 - t); // messenger catenary (parabola)
+        const ym = yr + CW + a.sys + (b.sys - a.sys) * t - (Math.min(a.sys, b.sys) - 0.45) * 4 * t * (1 - t); // messenger (parabola)
         cw.push([x, yc, z]);
         ms.push([xm, ym, zm]);
         if (j > 0 && j < k) { R.line([[x, yc + 0.01, z], [xm, ym, zm]], R_DROPPER); droppers++; }

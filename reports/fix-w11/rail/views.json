@@ -1,0 +1,6 @@
+[
+ {"name":"slopes-w11-01-juste-olivier","teleport":[149.1,68.3,0.376],"wait":3500},
+ {"name":"juste-olivier-track-level","cam":[112,451,46,152,450,66],"wait":2000},
+ {"name":"chateau-sec","cam":[930,452,225,977,445,252],"wait":2000},
+ {"name":"marc-dufour","cam":[-1140,458,-545,-1180,451,-566],"wait":2000}
+]

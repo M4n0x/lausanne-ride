@@ -1,0 +1,178 @@
+[
+  {
+    "name": "v-flon-w10-10-p063-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -344,
+      -704.3,
+      -1.461
+    ]
+  },
+  {
+    "name": "v-flon-w10-17-p000-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -898.3,
+      -786.7,
+      -1.525
+    ]
+  },
+  {
+    "name": "v-flon-w10-19-p018-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -623.5,
+      -801.4,
+      -1.229
+    ]
+  },
+  {
+    "name": "v-flon-w10-25-p060-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -309.7,
+      -716.6,
+      -2.857
+    ]
+  },
+  {
+    "name": "v-sec-p009-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -730.2,
+      -835.6,
+      -2.288
+    ]
+  },
+  {
+    "name": "v-sec-p009-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -730.2,
+      -835.6,
+      -2.288
+    ]
+  },
+  {
+    "name": "v-sec-p090-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -845.8,
+      -744.5,
+      -2.678
+    ]
+  },
+  {
+    "name": "v-sec-p108-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900,
+    "teleport": [
+      -342.7,
+      -557.6,
+      2.411
+    ]
+  },
+  {
+    "name": "x-w11-pit-overview",
+    "cam": [
+      -425,
+      488,
+      -755,
+      -402,
+      477,
+      -772
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-w11-p055-plaza-hole",
+    "cam": [
+      -310,
+      492,
+      -740,
+      -280,
+      480,
+      -720
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-w11-p078-overview",
+    "cam": [
+      -304.6,
+      506.5,
+      -683,
+      -286.6,
+      493.5,
+      -665
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-w11-p024-wall",
+    "cam": [
+      -642.5,
+      484.9,
+      -882.2,
+      -632.5,
+      480.9,
+      -894.2
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-w11-terrasse-railing",
+    "cam": [
+      -349.3,
+      497.5,
+      -821.8,
+      -341.3,
+      494.5,
+      -829.8
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-w11-p156-canopy",
+    "cam": [
+      -600.2,
+      475.9,
+      -534.6,
+      -622.2,
+      468.9,
+      -550.6
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-w11-p159-overview",
+    "cam": [
+      -548.7,
+      495.7,
+      -577.2,
+      -566.7,
+      483.7,
+      -595.2
+    ],
+    "wait": 1500
+  },
+  {
+    "name": "x-w11-p070-overview",
+    "cam": [
+      -229.2,
+      498.8,
+      -788.9,
+      -214.2,
+      489.8,
+      -773.9
+    ],
+    "wait": 1500
+  }
+]

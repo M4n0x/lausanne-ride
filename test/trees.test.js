@@ -88,7 +88,7 @@ test('tree colliders expose crown sizes for the camera', async () => {
   }
 });
 
-test('no trunk on open metro/tram track, railway, platforms, shelters, stop poles or traffic lights', async () => {
+test('no trunk on open metro/tram track, railway, platforms, shelters, stop poles, traffic lights or hero decks', async () => {
   const occupied = await loadExclusions();
   const bad = trees.map((t) => [occupied(t.x, t.z), t.x, t.z]).filter((b) => b[0]);
   assert.equal(bad.length, 0, `${bad.length} ${JSON.stringify(bad.slice(0, 4))}`);

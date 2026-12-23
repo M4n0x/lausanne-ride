@@ -90,24 +90,27 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   // Walkable surface under the body: bridge decks / footbridges from the collision world (the layer people are on
   // is picked by yRef, their current feet height), else the terrain. Never registers colliders, read only.
   const col = ctx.collision, gOut = {}, cOut = {};
+  const deckTop = (x, z) => { const r = col.groundAt(x, z, Infinity, gOut); return r.onDeck ? r.y : NaN; };
   const ground = (x, z, yRef) => {
+    const t = hf ? hf.getHeight(x, z) : 372;
     if (col?.groundAt) {
-      const yr = Number.isFinite(yRef) ? yRef : (hf ? hf.getHeight(x, z) : 372);
-      const r = col.groundAt(x, z, yr + 0.3, gOut);
+      // yRef = deck height from the data (bridges); NaN on terrain walkways, where the walkable top is the highest
+      // surface up to 1.8 m above the terrain (raised terraces, perrons, platforms; never a footbridge overhead)
+      const fin = Number.isFinite(yRef);
+      const r = col.groundAt(x, z, fin ? yRef + 0.3 : t + 1.2, gOut);
       if (Number.isFinite(r.y)) {
-        // a deck well above the expected feet height is a lift shaft / stair flight in the data (e.g. the Passerelle
-        // du Grand-Pont drops 14 m in 3 m at its pillar): it is not stepped onto, or walkers would climb it frame by frame
-        if (r.onDeck && r.y > yr + 0.4 && hf) {
-          const y0 = r.y, q = y0 + 0.3;
-          const sx = Math.abs(col.groundAt(x + 0.5, z, q, gOut).y - col.groundAt(x - 0.5, z, q, gOut).y);
-          const sz = Math.abs(col.groundAt(x, z + 0.5, q, gOut).y - col.groundAt(x, z - 0.5, q, gOut).y);
-          if (Math.max(sx, sz) > 1.0) { const t = hf.getHeight(x, z); if (t <= yr + 0.4) return t + 0.06; }
+        const y0 = r.y;
+        if (r.onDeck && y0 > t + 0.4 && y0 > (fin ? yRef : t) + 0.4) {
+          // a steep deck piece is a lift shaft / stair flight in the data (the Passerelle du Grand-Pont drops 14 m
+          // in 3 m at its pillar): not walked on. Steep = deck on both sides, > 1 m apart over 1 m.
+          const ax = deckTop(x + 0.5, z), bx = deckTop(x - 0.5, z), az = deckTop(x, z + 0.5), bz = deckTop(x, z - 0.5);
+          if (Math.abs(ax - bx) > 1.0 || Math.abs(az - bz) > 1.0) return t + 0.06;
           return y0 + 0.02;
         }
-        return r.y + (r.onDeck ? 0.02 : 0.06);
+        return y0 + (r.onDeck ? 0.02 : 0.06);
       }
     }
-    return groundY(x, z);
+    return t + 0.06;
   };
 
   const n = cap;
@@ -379,7 +382,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     lat[i] += Math.sign(dl) * Math.min(Math.abs(dl), 0.35 * dt);
     edgePos(e, dir[i], dist[i], lat[i], tmp);
     hT[i] = tmp[2];
-    settle(i, tmp[0] + dodX[i] + sepX[i], tmp[1] + dodZ[i] + sepZ[i], Number.isNaN(tmp[3]) ? c.y[i] - 0.06 : tmp[3], dt);
+    settle(i, tmp[0] + dodX[i] + sepX[i], tmp[1] + dodZ[i] + sepZ[i], tmp[3], dt);
   }
   // final body position: keep 0.3 m off walls / props (collision world, re-checked every 3rd frame per person, the
   // offset eased so nobody jitters along a façade), feet on the surface under the body every frame
@@ -405,7 +408,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   // ---------------------------------------------------------------- personal space
   // Spatial hash of everyone (1.5 m cells). Walkers keep ~0.6 m apart, sidestep to their right for someone in their
   // lane ahead, give standing / sitting people room and keep out of the camera's way (a torso filling the screen).
-  const GH = 4096, gHead = new Int32Array(GH), gNext = new Int32Array(n), GC = 1.5;
+  const GH = 4096, gHead = new Int32Array(GH), gNext = new Int32Array(n), GC = 2.0;
   const gKey = (ix, iz) => ((Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663)) >>> 0) & (GH - 1);
   function buildGrid() {
     gHead.fill(-1);
@@ -415,30 +418,44 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
       gNext[i] = gHead[k]; gHead[k] = i;
     }
   }
+  // seats (benches, café chairs) are obstacles even when empty: nobody walks through the slats
+  const sHead = new Int32Array(GH).fill(-1), sNext = new Int32Array(A.cap ?? A.n).fill(-1);
+  for (let a = 0; a < A.n; a++) {
+    const t = A.type[a];
+    if (t !== ANCHOR.BENCH && t !== ANCHOR.CAFE && t !== ANCHOR.CAFE3) continue;
+    const k = gKey(Math.floor(A.x[a] / GC), Math.floor(A.z[a] / GC));
+    sNext[a] = sHead[k]; sHead[k] = a;
+  }
   function separate(i, dt, view, P) {
     const x = c.x[i], z = c.z[i], y = c.y[i];
     const fx = Math.sin(hT[i]), fz = -Math.cos(hT[i]);
     let vx = 0, vz = 0;
     const ix = Math.floor(x / GC), iz = Math.floor(z / GC);
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       for (let j = gHead[gKey(ix + a, iz + b)]; j >= 0; j = gNext[j]) {
         if (j === i) continue;
         const rx = x - c.x[j], rz = z - c.z[j], d2 = rx * rx + rz * rz;
-        if (d2 > 9 || Math.abs(c.y[j] - y) > 1.2) continue;
+        if (d2 > 6.25 || Math.abs(c.y[j] - y) > 1.2) continue;
         const d = Math.sqrt(d2) + 1e-4, still = c.mode[j] !== M.WALK;
         const R = still ? 0.7 : 0.6;
         if (d < R) { const k = (R - d) * (still ? 5 : 3.5) / d; vx += rx * k; vz += rz * k; }
         const ahead = -(rx * fx + rz * fz);
         const same = !still && Math.sin(hT[j]) * fx - Math.cos(hT[j]) * fz > 0.5; // walking my way: only when close
-        if (ahead > 0.05 && ahead < (same ? 0.9 : 3)) {
+        if (ahead > 0.05 && ahead < (same ? 0.9 : 2.5)) {
           const side = -(rx * -fz + rz * fx); // their offset to my right
           const w = 0.7 - Math.abs(side);
           if (w > 0) {
             const sg = side > 0.08 ? -1 : 1; // pass on the right unless they are already there
-            const k = w * (3 - ahead) * 0.9 * sg;
+            const k = w * (2.5 - ahead) * 1.05 * sg;
             vx += -fz * k; vz += fx * k;
           }
         }
+      }
+    }
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      for (let s = sHead[gKey(ix + a, iz + b)]; s >= 0; s = sNext[s]) {
+        const rx = x - A.x[s], rz = z - A.z[s], d = Math.hypot(rx, rz) + 1e-4;
+        if (d < 0.65) { const k = (0.65 - d) * 4 / d; vx += rx * k; vz += rz * k; }
       }
     }
     if (P) { // the rider and bike, moving or not: keep 1.3 m clear

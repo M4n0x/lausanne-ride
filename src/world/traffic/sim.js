@@ -126,7 +126,10 @@ export function buildLanes(net) {
     if (n < 2) return;
     const total = l.lf + l.lb;
     if (!total) return;
-    const lw = Math.max(2.5, Math.min(3.4, l.width / total));
+    // parking strips (pkR / pkL, right / left of the pts direction) take the kerb side of the carriageway: the
+    // lanes share what is left, centred on it (narrow residential streets with parking: lanes down to 2 m)
+    const pkR = l.pkR || 0, pkL = l.pkL || 0, c0 = (pkL - pkR) / 2;
+    const lw = Math.max(pkR || pkL ? 2.0 : 2.5, Math.min(3.4, (l.width - pkR - pkL) / total));
     let len = 0;
     for (let i = 1; i < n; i++) len += Math.hypot(l.pts[2 * i] - l.pts[2 * i - 2], l.pts[2 * i + 1] - l.pts[2 * i - 1]);
     for (const dir of [1, -1]) {
@@ -140,10 +143,10 @@ export function buildLanes(net) {
       for (let k = 0; k < nl; k++) {
         // k = 0: rightmost lane
         let off;
-        if (l.lb === 0 || l.lf === 0) off = (nl * lw) / 2 - (k + 0.5) * lw;
+        if (l.lb === 0 || l.lf === 0) off = (nl * lw) / 2 - (k + 0.5) * lw + (dir > 0 ? c0 : -c0);
         // two-way: the divider sits where the lane counts put it (1 + 3 lanes on 13 m: 3.25 m right of the
         // centreline), so the outer lanes of the wider side stay on the carriageway
-        else off = ((dir > 0 ? l.lb : l.lf) - nl) * lw / 2 + Math.max(0.95, (nl - k - 0.5) * lw);
+        else off = ((dir > 0 ? l.lb : l.lf) - nl) * lw / 2 + Math.max(0.95, (nl - k - 0.5) * lw) + (dir > 0 ? c0 : -c0);
         const [xs0, zs0] = offsetPolyline(pts, off);
         const [xs, zs, yy] = trimPolyline(xs0, zs0, ys, t0, t1);
         const el = makeEl(xs, zs, yy, {
@@ -188,18 +191,38 @@ export function connector(net, A, B) {
   const p = {};
   elPoint(A, A.len, p); const tax = p.dx, taz = p.dz;
   elPoint(B, 0, p); const tbx = p.dx, tbz = p.dz;
-  const d = Math.max(0.5, Math.hypot(bx - ax, bz - az) * 0.42);
-  const steps = Math.max(2, Math.min(8, Math.ceil(Math.hypot(bx - ax, bz - az) / 2.5)));
   const xs = [], zs = [];
+  // turns: run straight on to the tangent intersection and turn on a kerb-sized arc there (right ~6 m, left
+  // ~11 m) instead of one wide curve from the trimmed lane ends, which cut across kerb corners and islands
+  // at wide junctions (QA slopes-w11-11, ouchy-w11-08)
+  let sx = ax, sz = az, ex = bx, ez = bz, tang = 0;
+  {
+    const cr = tax * tbz - taz * tbx, dot = tax * tbx + taz * tbz, ang = Math.acos(Math.max(-1, Math.min(1, dot)));
+    if (ang > 0.35 && ang < 2.6 && Math.abs(cr) > 1e-3) {
+      // P = A + tA·s = B − tB·u
+      const wx = bx - ax, wz = bz - az, sP = (wx * tbz - wz * tbx) / cr, uP = (wx * taz - wz * tax) / cr;
+      const R = cr > 0 ? 6 : 11, tau = R * Math.tan(ang / 2);
+      if (sP > tau + 0.5 && uP > tau + 0.5 && sP < 40 && uP < 40) {
+        sx = ax + tax * (sP - tau); sz = az + taz * (sP - tau);
+        ex = bx - tbx * (uP - tau); ez = bz - tbz * (uP - tau);
+        tang = (4 / 3) * Math.tan(ang / 4) * R; // cubic control length of a circular arc
+        xs.push(ax); zs.push(az);
+      }
+    }
+  }
+  const chord = Math.hypot(ex - sx, ez - sz);
+  const d = tang || Math.max(0.5, chord * 0.42);
+  const steps = Math.max(2, Math.min(8, Math.ceil(chord / 2.5)));
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, u = 1 - t;
-    const c1x = ax + tax * d, c1z = az + taz * d, c2x = bx - tbx * d, c2z = bz - tbz * d;
-    xs.push(u * u * u * ax + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * bx);
-    zs.push(u * u * u * az + 3 * u * u * t * c1z + 3 * u * t * t * c2z + t * t * t * bz);
+    const c1x = sx + tax * d, c1z = sz + taz * d, c2x = ex - tbx * d, c2z = ez - tbz * d;
+    xs.push(u * u * u * sx + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * ex);
+    zs.push(u * u * u * sz + 3 * u * u * t * c1z + 3 * u * t * t * c2z + t * t * t * ez);
   }
+  if (tang) { xs.push(bx); zs.push(bz); }
   const yA = A.ys ? A.ys[A.ys.length - 1] : NaN, yB = B.ys ? B.ys[0] : NaN;
   const ys = Number.isFinite(yA) || Number.isFinite(yB) ? xs.map((_, i) => {
-    const t = i / steps, a = Number.isFinite(yA) ? yA : yB, b = Number.isFinite(yB) ? yB : yA;
+    const t = i / (xs.length - 1), a = Number.isFinite(yA) ? yA : yB, b = Number.isFinite(yB) ? yB : yA;
     return a + (b - a) * t;
   }) : null;
   c = makeEl(xs, zs, ys, { uid: ++connUid, type: 'conn', from: A.id, to: B.id, junction: A.to, rank: A.rank, speed: Math.min(A.speed, B.speed) });

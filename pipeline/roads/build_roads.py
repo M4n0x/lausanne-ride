@@ -175,10 +175,23 @@ def select_ways(elements):
     return ways
 
 
+# elevated walkways mapped without bridge=* (layer 1 over ground that falls away under them): built as decks
+# id: (deck height at the first node, at the last node, why) — fixed heights: the DTM under them is carved
+ELEVATED = {
+    23406978: (495.96, 496.01, 'Passerelle du Grand-Pont, west part (layer 1, 496 m end to end; the DTM dips to '
+                               '490 under it: QA w11 flon-01)'),
+    # Avenue Juste-Olivier over the SBB cutting: the DTM puts the cutting rim at the south end node (451.1;
+    # the street is at 453-455 m 6-24 m back), so a straight deck sagged to 3.5-5 m over the rails. The real
+    # deck clears the contact wire, >= 6 m under the slab (QA w11 slopes-01); fix_ends ramps the approaches.
+    25748535: (455.0, 450.0, 'Avenue Juste-Olivier bridge over the SBB tracks (>= 6 m clearance)'),
+    1356399201: (450.2, 454.6, 'footbridge beside the Juste-Olivier bridge (same clearance)'),
+}
+
+
 def classify(w):
     t = w['tags']
     kind = t['highway']
-    bridge = t.get('bridge') not in (None, 'no')
+    bridge = t.get('bridge') not in (None, 'no') or w['osm']['id'] in ELEVATED
     tunnel = t.get('tunnel') not in (None, 'no', 'building_passage')
     levels = parse_levels(t.get('level'))
     try:
@@ -266,7 +279,8 @@ def bridge_heights(ways, hf, report):
 
     street_at = collections.defaultdict(list)
     for w in ways:
-        if not w['bridge'] and not w['hidden'] and not w['area']:
+        # (a curated elevated walkway counts as the street its neighbour deck meets: it continues at that level)
+        if (not w['bridge'] or w['osm']['id'] in ELEVATED) and not w['hidden'] and not w['area']:
             for k, n in enumerate(w['nodes']):
                 street_at[n].append((w, k))
     approaches = []
@@ -304,6 +318,9 @@ def bridge_heights(ways, hf, report):
         return (h0, 'terrain')
 
     solved = {}
+    for w in ways:
+        if w['osm']['id'] in ELEVATED:
+            solved[w['nodes'][0]], solved[w['nodes'][-1]] = ELEVATED[w['osm']['id']][:2]
     comps, groups = [], {}
     for ci, (rank, negL, members, nodes, P) in enumerate(clist):
         seg = np.hypot(*np.diff(P, axis=0).T) if len(P) > 1 else np.zeros(0)
@@ -731,6 +748,7 @@ def build_areas(ways, elements, hf, report):
     """Paved squares: OSM area=yes highways, place=square outlines, curated squares, and 'canyon fills'
     (wall-to-wall paving of pedestrian streets between buildings). Triangulated on the terrain grid."""
     polys = {m: [] for m in AREA_MATS}
+    parking = {m: [] for m in AREA_MATS}   # surface car parks: drawn even where a lawn is mapped over them
     src = collections.Counter()
     for w in ways:
         if w['area'] and not w['hidden'] and not w['bridge'] and len(w['nodes']) >= 4:
@@ -779,6 +797,17 @@ def build_areas(ways, elements, hf, report):
                     if m:
                         polys[m].append(P)
                         src[('place=square ' if e['id'] not in CURATED else 'curated ') + m] += 1
+        elif t.get('amenity') == 'parking' and t.get('parking', 'surface') in ('surface', 'lane', 'street_side') \
+                and t.get('layer', '0') in ('0',) and 'building' not in t:
+            # surface car parks (QA w11 flon-15: cars on grass beside the Brasserie de Montbenon)
+            x, z = to_local([p['lon'] for p in g], [p['lat'] for p in g])
+            if np.abs(x).max() < 1300 and np.abs(z).max() < 1550:
+                P = Polygon(list(zip(x, z))).buffer(0)
+                m = surface_material(t.get('surface'))
+                m = 'asphalt' if m == '' else m
+                if P.area > 20 and m:
+                    parking[m].append(P)
+                    src['amenity=parking ' + m] += 1
         elif 'building' in t and t.get('building') != 'roof' and t.get('layer', '0')[:1] != '-':
             x, z = to_local([p['lon'] for p in g], [p['lat'] for p in g])
             if np.abs(x).min() < 1350 and np.abs(z).min() < 1600:
@@ -864,25 +893,41 @@ def build_areas(ways, elements, hf, report):
 
     out = {}
     taken = None
+    Us = {}
+    inside_all = set()
     for mat in AREA_MATS:                      # setts > slabs > gravel > asphalt where they overlap
         ps = polys[mat]
-        if not ps:
+        if not ps and not parking[mat]:
             continue
-        U = unary_union(ps).buffer(0.2).buffer(-0.2).simplify(0.25)
+        U = unary_union(ps).buffer(0.2).buffer(-0.2).simplify(0.25) if ps else Polygon()
         if lawns is not None:
             U = U.difference(lawns).buffer(0)
+        if parking[mat]:
+            U = unary_union([U] + parking[mat]).buffer(0)
         if taken is not None:
             U = U.difference(taken).buffer(0)
         taken = U if taken is None else unary_union([taken, U])
         shapely.prepare(U)
+        Us[mat] = U
+        for i in rtree.query(U):
+            w, ln = ribbons[i]
+            if w['kind'] not in MOTOR and w['kind'] != 'steps' and ln.intersection(U).length / ln.length >= 0.5:
+                inside_all.add(w['osm']['id'])
+    # a path not drawn because it lies in one square is not cut out of another either (QA w11
+    # stfrancois-03: Place Saint-François, in the setts, left a bare band with round ends through the
+    # neighbouring paving)
+    for mat in AREA_MATS:
+        if mat not in Us:
+            continue
+        U = Us[mat]
         cut, inside_ids = [], []
         for i in rtree.query(U):
             w, ln = ribbons[i]
-            foot = w['kind'] not in MOTOR and w['kind'] != 'steps'
-            frac = ln.intersection(U).length / ln.length
-            if foot and frac >= 0.5:
-                inside_ids.append(w['osm']['id'])          # not drawn: the square is the surface
-            elif frac > 0:
+            if w['osm']['id'] in inside_all:
+                if ln.intersection(U).length / ln.length >= 0.5:
+                    inside_ids.append(w['osm']['id'])          # not drawn: the square is the surface
+                continue
+            if ln.intersection(U).length > 0:
                 cut.append(ln.buffer(max(0.3, w['width'] / 2 - 0.1), cap_style='flat' if w['kind'] == 'steps' else 'round'))
         if cut:
             U = U.difference(unary_union(cut)).buffer(0)

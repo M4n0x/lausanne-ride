@@ -45,6 +45,9 @@ const hg = Math.min(...hal.pts.map(([x, z]) => hf.getHeight(x, z)));
 // Église Anglaise (1760)
 const ang = ring(1760);
 const angAxis = axis(ang.pts);
+// MCBA (1216, with the old locomotive-hall gable OSM 44180511 merged in): frame origin = the OSM south-west corner of
+// the museum (way 421614066), axis along the tracks; plan and heights in src/world/hero-lakeside/mcba.js
+const mcba = ring(1216);
 
 const out = {
   version: 1,
@@ -64,6 +67,11 @@ const out = {
       key: 'anglaise', name: 'Église Anglaise', ids: [1760], nearDist: 180,
       frame: { ox: -281.9, oz: -28.4, deg: r2(angAxis) },
       ...circle(ang.pts, 4), yMax: r1(ang.yMax),
+    },
+    {
+      key: 'mcba', name: 'MCBA – Musée cantonal des Beaux-Arts', ids: [1216], nearDist: 260,
+      frame: { ox: -744.5, oz: -437.5, deg: 19.0 },
+      ...circle(mcba.pts, 6), yMax: r1(mcba.yMax),
     },
   ],
 };

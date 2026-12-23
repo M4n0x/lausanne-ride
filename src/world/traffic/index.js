@@ -13,6 +13,7 @@
 // API for other layers: busesNear(x, z, r) -> [{ x, z, heading, line, to, stopped, doorsOpen, doors: [{ x, z }] }].
 // Data (public/data/traffic/, ~400 kB) is fetched after `ready`; models are generated procedurally
 // (models.js) across a few frames. Simulation: sim.js (Node-safe). Colliders for parked cars: colliders.js.
+import { buildBayGeometry, createBayTexture } from './bays.js';
 import { NETWORK_FILE, PARKED_FILE, LINES_FILE, TYPES, BUS, BUS_SOLO, BUS_SECTIONS, POLE_BASE, COLOURS, PLATE_UV, isBus, parseNetwork, parseParked, parseLines } from './format.js';
 import { vehicleMesh, busMesh, poleMesh, wheelMesh, wheelMatrices } from './models.js';
 import { createVehicleMaterial, createPlateTexture, createDisplayTexture, createBusDetailTexture, STATE_PARKED, STATE_DRIVING, STATE_BRAKING } from './material.js';
@@ -152,6 +153,24 @@ export default {
       parkedMesh.layers.set(SHADOW_NEAR_LAYER); // casts into the near cascades only (ARCHITECTURE §5.3)
       root.add(parkedMesh);
       state.parked = parked.length;
+      // bays under the cars in parking areas the roads layer leaves unpaved (one draw call)
+      if (Array.isArray(parkedJson.bays) && parkedJson.bays.length) {
+        const bg = buildBayGeometry(parked, parkedJson.bays, TYPES.map((T) => T.L), (x, z) => hf.getHeight(x, z));
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(bg.position, 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(bg.normal, 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(bg.uv, 2));
+        geo.setIndex(new THREE.BufferAttribute(bg.index, 1));
+        geo.computeBoundingSphere();
+        const bayMat = new THREE.MeshStandardMaterial({ map: createBayTexture(THREE), roughness: 0.93, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+        bayMat.name = 'traffic:bays';
+        const bays = new THREE.Mesh(geo, bayMat);
+        bays.name = 'traffic:bays';
+        bays.receiveShadow = true;
+        bays.matrixAutoUpdate = false;
+        root.add(bays);
+        state.bays = parkedJson.bays.length;
+      }
       await nextFrame();
       // ---- moving traffic
       const net = parseNetwork(netJson);

@@ -42,6 +42,7 @@ export class Kit {
     this.parts = {};
     for (const n of names) this.parts[n] = new Part();
     this.atlas = null; // paint atlas mapping fn(p) → [u, v]
+    this.shop = null; // { kind, floor }: glass emitted meanwhile is a shop window (SHOP kinds, layout.js)
   }
 
   get triangles() { let t = 0; for (const p of Object.values(this.parts)) t += p.triangles; return t; }
@@ -64,7 +65,11 @@ export class Kit {
       P.col.push(cc[0], cc[1], cc[2]);
       const w = up ? [p[0], p[2]] : [p[0] * tx + p[2] * tz, p[1]];
       P.uv1.push(w[0], w[1]);
-      if (mat === 'paint') { const t = this.atlas ? this.atlas(p) : WHITE_UV; P.uv.push(t[0], t[1]); } else P.uv.push(w[0], w[1]);
+      if (mat === 'paint') { const t = this.atlas ? this.atlas(p) : WHITE_UV; P.uv.push(t[0], t[1]); }
+      // shop glazing: uv = (metres along the wall, −1e5·(kind + 1) − metres above the shop floor) for the
+      // interior mapping of the glass material (index.js); other glass keeps the world-metre uv (|v| < 5e4)
+      else if (mat === 'glass' && this.shop && !up) P.uv.push(w[0], -1e5 * (this.shop.kind + 1) - Math.max(0, p[1] - this.shop.floor));
+      else P.uv.push(w[0], w[1]);
     }
   }
 

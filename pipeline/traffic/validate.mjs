@@ -27,6 +27,8 @@ const bad = new Set(violations(parseParked(parked), env.check).map((v) => v.i));
 if (bad.size) parked.cars = parked.cars.filter((_, k) => !bad.has(k >> 2));
 const left = violations(parseParked(parked), env.check);
 if (left.length) { console.error('validator left violations', left.slice(0, 5)); process.exit(1); }
+// cars in OSM parking areas the roads layer does not pave: the traffic layer draws their bays (index list)
+parked.bays = parseParked(parked).flatMap((c, i) => (env.needsBay(c) ? [i] : []));
 fs.writeFileSync(parkedPath, JSON.stringify(parked));
 
 const q = parseParked(parked);
@@ -34,7 +36,7 @@ const rep = path.join(ROOT, 'reports/traffic/pipeline.json');
 const j = fs.existsSync(rep) ? JSON.parse(fs.readFileSync(rep, 'utf8')) : {};
 delete j.prune;
 j.validate = {
-  before: cars.length, kept: q.length, moved: res.moved, retyped: res.retyped, dropped: res.dropped, quantised: bad.size,
+  before: cars.length, kept: q.length, bays: parked.bays.length, moved: res.moved, retyped: res.retyped, dropped: res.dropped, quantised: bad.size,
   rules: env.rules.counts, obstacles: env.obstacles.n, layers: env.layers, ms: Math.round(performance.now() - t0), bytes: fs.statSync(parkedPath).size,
   types: Object.fromEntries(TYPES.slice(0, 5).map((T, t) => [T.name, q.filter((c) => c.type === t).length])),
 };

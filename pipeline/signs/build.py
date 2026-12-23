@@ -33,6 +33,7 @@ import math
 import os
 import re
 import struct
+import subprocess
 import sys
 import unicodedata
 from collections import Counter, defaultdict
@@ -1040,6 +1041,115 @@ HERO_TEXT = re.compile(r'^(mad|port franc|quartier du flon|entrep[oô]t|stop sid
                        r'palais de rumine|rumine)\b', re.I)
 
 
+def landmark_ids(rings):
+    """Footprints of landmarks no shop sign belongs on (QA w11 oldtown-06: 'Tour du beffroi' on the cathedral's
+    south-west tower): the buildings the `heroes` layer dresses (cathedral portals, rose, triplets: heroes.json
+    cathedral features within 1.5 m of a footprint)."""
+    out = set()
+    try:
+        h = json.load(open(os.path.join(ROOT, 'public/data/heroes/heroes.json')))
+    except (OSError, ValueError):
+        return out
+    pts = [Point(f['o'][0], f['o'][2]) for f in (h.get('cathedral') or {}).get('features', []) if 'o' in f]
+    for bid, _, _, ring in rings:
+        if len(ring) < 3:
+            continue
+        P = Polygon(ring)
+        if any(P.distance(q) < 1.5 for q in pts):
+            out.add(int(bid))
+    return out
+
+
+# POIs that are monuments, not shops (the bell tower of the cathedral is an OSM tourism / shop node)
+LANDMARK_NAME = re.compile(r'^(tour du beffroi|beffroi|cath[ée]drale|[ée]glise|temple|chapelle|basilique)\b', re.I)
+FREESTANDING_TOTEMS = False   # kiosk totems need a kiosk model under them (none yet)
+HEAD = 2.15        # sign bottom over the uphill end of its slot (m)
+SILL_GAP = 0.22    # sign top under the sill line (the sill stone and window surround reach ~0.17 m below it)
+FLOOR_REQ = os.path.join(ROOT, 'data-raw/signs/floor-req.json')
+FLOOR_RES = os.path.join(ROOT, 'data-raw/signs/floor-res.json')
+
+
+def floor_lines(facades):
+    """Floor lines of the rendered facade behind each street facade (pipeline/signs/floorlines.mjs, from
+    buildings.bin.gz): {fi: {base, plinth, pitch, era, sill, shop, off, bay, u0, du, flip}}. `sill` = lowest first-
+    floor window sill; u0/du map the distance along the facade (from f.a) to the facade shader's bay units."""
+    req, flip = [], {}
+    for fi, f in enumerate(facades):
+        a, b = f.a, f.b
+        fl = float(np.dot(np.array([f.t[1], -f.t[0]]), f.n)) < 0      # request a->b with the outward normal on the left
+        if fl:
+            a, b = b, a
+        flip[fi] = fl
+        req.append([str(fi), int(f.bid), round(float(a[0]), 2), round(float(a[1]), 2), round(float(b[0]), 2),
+                    round(float(b[1]), 2)])
+    json.dump(req, open(FLOOR_REQ, 'w'))
+    subprocess.run(['node', os.path.join(ROOT, 'pipeline/signs/floorlines.mjs'), FLOOR_REQ, FLOOR_RES], check=True)
+    res = json.load(open(FLOOR_RES))
+    out = {}
+    for fi, f in enumerate(facades):
+        r = res.get(str(fi))
+        if r:
+            r['flip'] = flip[fi]
+            out[fi] = r
+    return out
+
+
+def win_head(fl):
+    """Top of the first-floor windows above their sill (facade.js: wh, the tallest variant)."""
+    e, pitch = fl['era'], fl['pitch']
+    return {1: 1.65, 2: min(2.1, pitch - 1.2), 3: 1.45, 4: 1.45, 5: pitch - 0.75}.get(e, min(1.8, pitch - 1.15))
+
+
+def scale_sign(sg, k):
+    """Shrink a wall sign uniformly about its origin (boards, letters: a smaller fascia fits under the sills)."""
+    el = []
+    for e in sg.el:
+        if e[0] >= 4:
+            t, col, gids, u, v, w, em, track = e
+            el.append((t, col, gids, u * k, v * k, w, em * k, track))
+        else:
+            t, col, g, u, v, w, su, sv, sw = e
+            el.append((t, col, g, u * k, v * k, w, su * k, sv * k, sw))
+    sg.el = el
+    if hasattr(sg, 'span'):
+        sg.span *= k
+
+
+def wall_band(fl, floor, H, gmax, kmax=2):
+    """The wall band between window rows that a sign H m high fits in, lowest first: (lo, hi, k) with the sign's
+    bottom >= max(floor, lo) and top <= hi. k = 0: under the first-floor sills; 1: between the first- and second-floor
+    windows (ground floor buried by a steep street). None: no band within two floors."""
+    for k in range(kmax):
+        hi = fl['sill'] + k * fl['pitch'] - SILL_GAP
+        lo = -1e9 if k == 0 else fl['sill'] + (k - 1) * fl['pitch'] + win_head(fl) + 0.1
+        if hi - H >= max(floor, lo, gmax + HEAD) - 1e-6:
+            return lo, hi, k
+    return None
+
+
+def glazing_fits(e, ground):
+    """Same glazing-top rule as pipeline/buildings/shopfronts.mjs: >= 1.9 m of shop window under the sign and the
+    sills (entries that can't get a panel are not handed over)."""
+    ytop = min(max(e['y'] - 0.42, ground + 2.3), ground + 5.0, e['ybot'] - 0.1)
+    if 'sill' in e:
+        k0 = 1 if e['ybot'] > e['sill'] else 0
+        caps = [e['sill'] + k * e['pitch'] - 0.15 for k in range(k0, 2) if e['sill'] + k * e['pitch'] - 0.15 - ground >= 1.9]
+        if not caps:
+            return False
+        ytop = min(ytop, caps[0])
+    return ytop - ground >= 1.9
+
+
+def pier_at(fl, f, s):
+    """The nearest pier between two windows (facade shader bays) to distance s along facade f, or s."""
+    if not fl or fl.get('bay', 0) <= 0 or abs(fl.get('du', 0)) < 1e-6:
+        return s
+    a = f.L - s if fl['flip'] else s
+    u = fl['u0'] + fl['du'] * a
+    a2 = (round(u) - fl['u0']) / fl['du']
+    return f.L - a2 if fl['flip'] else a2
+
+
 def hero_zones():
     """Areas a hero model covers beyond whole footprints: the station (hero-gare, footprint ids not in this
     footprints file) and the Hôtel de Ville overlay inside block 814 (hero-palud). Nothing of ours goes there."""
@@ -1067,6 +1177,9 @@ def main():
     facades, polys, ptree, all_facades = build_facades(rings, roads)
     for f in all_facades:
         f.hero = f.bid in HERO_IDS
+    NO_SIGN_IDS.update(landmark_ids(rings))
+    FL = floor_lines(facades)
+    print('floor lines: rendered facade found behind', len(FL), 'of', len(facades), 'street facades')
     print('street facades', len(facades), 'on hero buildings', sum(f.hero for f in facades))
     fl = [LineString([f.a, f.b]) for f in facades]
     ftree = STRtree(fl)
@@ -1223,9 +1336,11 @@ def main():
             hsh = h32(p['name'] + p['src'])
             Sign.current = p['name']
             Sign.current_bid = f.bid
-            if f.bid in NO_SIGN_IDS:
+            if f.bid in NO_SIGN_IDS or LANDMARK_NAME.match(p['name'].strip()):
                 skipped['church / monument wall'] += 1
                 continue
+            fl_ = None if f.hero else FL.get(fi)
+            band_k, sign_top = 0, None
             if f.hero and HERO_TEXT.match(p['name'].strip()):
                 skipped['hero lettering'] += 1
                 continue
@@ -1333,6 +1448,45 @@ def main():
                     if 'bg' not in st:
                         st['bg'], st['fg'] = BOARD_PALETTE[(hsh >> 20) % len(BOARD_PALETTE)]
                     ok = compose_board(sg, p['name'], st, slot_w, hsh, y_lim=y_lim)
+                if ok and sg is not None and fl_ and not st.get('yabove') and sg.y - yc < 1.5:
+                    # keep the board / letters on the wall between window rows of the rendered facade: under the
+                    # first-floor sills (QA w11 gare-11 / oldtown-10: 'H Coiffure' on the sills, B&O over the
+                    # shutters), over its own awnings, at head height over the uphill end; a ground floor buried by a
+                    # steep street moves the sign up one floor, between the window rows
+                    v0, v1 = sign_vext(sg)
+                    floor_ = max(a['y'] for _, a in awn_in) + 0.03 if awn_in else -1e9
+                    band = wall_band(fl_, floor_, v1 - v0, gmax, kmax=1)
+                    for k_s in (0.85, 0.7, 0.6):
+                        if band is not None:
+                            break
+                        # a smaller board / letters under the first-floor sills before moving a floor up
+                        if wall_band(fl_, floor_, (v1 - v0) * k_s, gmax, kmax=1) is not None:
+                            scale_sign(sg, k_s)
+                            v0, v1 = sign_vext(sg)
+                            band = wall_band(fl_, floor_, v1 - v0, gmax, kmax=1)
+                            stats['signs: smaller, under the sills'] += 1
+                    if band is None and awn_in and wall_band(fl_, -1e9, (v1 - v0) * 0.6, gmax, kmax=1) is not None:
+                        # the street leaves room under the sills, the (slope-raised) awnings don't: no wall sign
+                        # rather than one over the first-floor windows (the awnings / blade carry the shop)
+                        band = 'awning'
+                    elif band is None:
+                        band = wall_band(fl_, floor_, v1 - v0, gmax)
+                    if band == 'awning':
+                        ok = False
+                        skipped['no room between awning and sills'] += 1
+                    elif band is None:
+                        ok = False
+                        skipped['no wall band (steep street / low first floor)'] += 1
+                    else:
+                        lo_, hi_, band_k = band
+                        y_new = min(sg.y, hi_ - v1)
+                        y_new = max(y_new, max(lo_, floor_, gmax + HEAD) - v0)
+                        sg.key_y = sg.y      # raycast probes (snap_to_rendered_walls) stay keyed by the placed height
+                        if abs(y_new - sg.y) > 0.005:
+                            stats['signs: under the sills' if band_k == 0 else 'signs: up a floor (buried ground floor)'] += 1
+                        sg.y = y_new
+                        sign_top = sg.y + v1
+                    sg.fl_off = fl_['off']
                 if ok and sg is not None:
                     sg.room = max((slot_w - getattr(sg, 'span', slot_w)) / 2, 0.0)   # free wall on each side
                     signs.append(sg)
@@ -1348,8 +1502,25 @@ def main():
                 yb = max(gmin + 4.3, gmax + 3.3, yc + 0.8)
                 if awn_in:
                     yb = max(yb, max(a['y'] for _, a in awn_in) + 0.5)
-                if compose_blade(p, st, f, end, yb, hsh, signs):
+                if sign_top is not None:
+                    yb = max(yb, sign_top + 0.5)
+                if fl_ and fl_.get('bay', 0) > 0:
+                    # on a pier between two windows, not out of a window pane (QA w11 gare-11)
+                    cands = sorted({pier_at(fl_, f, end + d_) for d_ in (-fl_['bay'], 0.0, fl_['bay'])},
+                                   key=lambda q: abs(q - end))
+                    cands = [q for q in cands if lo + 0.15 <= q <= hi - 0.15 and 0.3 <= q <= f.L - 0.3]
+                    if cands:
+                        end = cands[0]
+                        stats['blades on a pier'] += 1
+                    elif st['blade'] != 'cross':
+                        end = None
+                        skipped['blade: no pier in the slot'] += 1
+                n_b = len(signs)
+                if end is not None and compose_blade(p, st, f, end, yb, hsh, signs):
                     stats['cross' if st['blade'] == 'cross' else 'blade'] += 1
+                    for q in signs[n_b:]:
+                        if fl_:
+                            q.fl_off = fl_['off']
             if (stats_kind or st.get('blade')) and not f.hero:     # hero buildings: the generic shopfront is hidden
                 a, b = f.at(lo), f.at(hi)
                 e = dict(building=int(f.bid), x0=round(float(a[0]), 1), z0=round(float(a[1]), 1),
@@ -1357,6 +1528,12 @@ def main():
                          ybot=round(float(ybot), 2), kind=p['cat'], type=shop_subtype(p), name=p['name'])
                 if bkey:
                     e['brand'] = bkey
+                if fl_:
+                    # the rendered facade (floorlines.mjs): first-floor sill, floor pitch, wall offset along the normal
+                    e.update(sill=fl_['sill'], pitch=fl_['pitch'], off=fl_['off'])
+                if not glazing_fits(e, float(max(terr.height(*a), terr.height(*b)))):
+                    skipped['shopfront: no room for the glazing'] += 1
+                    continue
                 shopfronts.append(e)
                 stats['shops'] += 1
     # freestanding kiosk signs (kiosks in squares, no wall near)
@@ -1368,6 +1545,9 @@ def main():
     rtree = STRtree(rl)
     Sign.current_bid = -1
     for p in pois:
+        # no kiosk model is drawn under them: a name board on a bare pole (QA w11 metro, Place de la Gare k kiosk)
+        if not FREESTANDING_TOTEMS:
+            break
         if not p.get('freestanding') or not re.search(r'kiosk|tabac|presse', p['name'].lower()):
             continue
         pt = Point(p['x'], p['z'])
@@ -1493,7 +1673,7 @@ def snap_to_rendered_walls(signs, stats):
             continue
         nx, nz = wall_normal(sg)
         wx, wz = sg.x, sg.z      # probed from 4 m in front along the wall normal
-        key = f'{wx:.1f},{sg.y:.1f},{wz:.1f}'
+        key = f'{wx:.1f},{getattr(sg, "key_y", sg.y):.1f},{wz:.1f}'
         if sg.flags & 2 and sg.kind not in ('blade', 'cross', 'banner', 'totem'):
             rx, rz = -math.cos(sg.h), -math.sin(sg.h)          # the sign's right vector
             half = getattr(sg, 'span', 0.0) / 2 + min(getattr(sg, 'room', 0.0), 2.5)
@@ -1526,6 +1706,13 @@ def snap_to_rendered_walls(signs, stats):
                     moved += 1
             continue
         keep.append(sg)
+        if off is None and getattr(sg, 'fl_off', None) is not None:
+            # no probe for this position (moved under the sills since): the rendered facade plane (floorlines.mjs)
+            if 0.03 < abs(sg.fl_off) < 3.0 and (sg.kind not in ('blade', 'cross', 'banner') or sg.fl_off >= 0):
+                sg.x += nx * sg.fl_off
+                sg.z += nz * sg.fl_off
+                moved += 1
+            continue
         if off is None:
             continue
         if sg.kind in ('blade', 'cross', 'banner'):
@@ -1638,7 +1825,8 @@ def write(signs, shopfronts, stats, brands, n_osm, n_ovt, n_pois):
     mm = lambda v: int(max(-32767, min(32767, round(v * 1000))))
     um = lambda v: int(max(0, min(65535, round(v * 1000))))
     for sg in signs:
-        sb += struct.pack('<ffffIHBB', sg.x, sg.y, sg.z, sg.h, ne, len(sg.el), KINDS.get(sg.kind, 0), sg.flags)
+        sb += struct.pack('<ffffIHBBI', sg.x, sg.y, sg.z, sg.h, ne, len(sg.el), KINDS.get(sg.kind, 0), sg.flags,
+                          max(0, int(sg.bid) + 1))
         for el in sg.el:
             if el[0] >= 4:   # text run: header + n × u16 glyph ids
                 t, col, gids, u, v, w, em, track = el
@@ -1648,7 +1836,7 @@ def write(signs, shopfronts, stats, brands, n_osm, n_ovt, n_pois):
                 t, col, g, u, v, w, su, sv, sw = el
                 eb += struct.pack('<BBHhhhHHH', t, col, g, mm(u), mm(v), mm(w), um(su), um(sv), um(sw))
             ne += 1
-    buf = b'CMS2' + struct.pack('<II', len(signs), ne) + bytes(sb) + bytes(eb)
+    buf = b'CMS3' + struct.pack('<II', len(signs), ne) + bytes(sb) + bytes(eb)
     with open(os.path.join(OUT, 'signs.bin.gz'), 'wb') as fo:
         fo.write(gzip.compress(buf, 9, mtime=0))
     meta = dict(version=1, atlas=dict(file='signs/atlas.webp', w=AW, h=AH, spread=SPREAD, pxPerEm=S),

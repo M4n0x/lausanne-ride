@@ -107,13 +107,6 @@ export function wideUv(i) {
   return [[U(x0 + 1), V(y0 + 1)], [U(x0 + 1), V(y0 + TILE_H - 1)], [U(x0 + WIDE_H - 1), V(y0 + TILE_H - 1)], [U(x0 + WIDE_H - 1), V(y0 + 1)]];
 }
 
-/** uv rect of the red "m" square of a totem tile (for projecting box signs) */
-export function markUv(i) {
-  const c = i % COLS, r = Math.floor(i / COLS), W = COLS * TILE_W, H = ROWS * TILE_H;
-  const x0 = c * TILE_W, y0 = r * TILE_H;
-  return [(x0 + 16) / W, 1 - (y0 + 212) / H, (x0 + 240) / W, 1 - (y0 + 16) / H];
-}
-
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);

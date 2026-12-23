@@ -124,7 +124,7 @@ export function parseLines(json) {
   return { names, lines };
 }
 
-/** network.json → { kinds, junctions: [{x, z}], links: [{ a, b, kind, width, lf, lb, speed (m/s), flags, pts, ys }] } */
+/** network.json → { kinds, junctions: [{x, z}], links: [{ a, b, kind, width, lf, lb, speed (m/s), flags, pts, ys, pkR, pkL }] } */
 export function parseNetwork(json) {
   const J = json?.junctions || [];
   const junctions = [];
@@ -133,6 +133,8 @@ export function parseNetwork(json) {
   const links = (json?.links || []).map((l) => ({
     a: l[0], b: l[1], kind: kinds[l[2]] ?? 'residential', width: l[3], lf: l[4], lb: l[5],
     speed: l[6] / 3.6, flags: l[7], pts: l[8], ys: Array.isArray(l[9]) ? l[9] : null,
+    // parallel parking strips inside the carriageway (m): right / left of the pts direction
+    pkR: l[10]?.[0] ?? 0, pkL: l[10]?.[1] ?? 0,
   }));
   return { kinds, junctions, links };
 }

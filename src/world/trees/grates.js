@@ -27,13 +27,32 @@ function grateTexture() {
   return t;
 }
 
-export function createGrates(heightfield, capacity, shadows) {
+function gravelTexture() {
+  const n = 64, data = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const r = Math.hypot((i + 0.5) / n * 2 - 1, (j + 0.5) / n * 2 - 1);
+      const noise = ((i * 73 + j * 179) * 2654435761 >>> 26) - 32;
+      const c = r > 0.86 ? [128, 122, 110] : [104, 90, 70]; // stone rim, earth and grit
+      data.set([c[0] + noise / 2, c[1] + noise / 2, c[2] + noise / 2, 255], (j * n + i) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(data, n, n);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+export function createGrates(heightfield, capacity, shadows, pit = false) {
   const geometry = new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2);
   const material = new THREE.MeshStandardMaterial({
-    map: grateTexture(), roughness: 0.75, metalness: 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    map: pit ? gravelTexture() : grateTexture(), roughness: pit ? 0.95 : 0.75, metalness: pit ? 0 : 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-  mesh.name = 'trees:grates';
+  mesh.name = pit ? 'trees:pits' : 'trees:grates';
   mesh.frustumCulled = false;
   mesh.receiveShadow = shadows;
   mesh.count = 0;
@@ -47,7 +66,7 @@ export function createGrates(heightfield, capacity, shadows) {
       if (mesh.count >= capacity) return;
       const h = (dx, dz) => heightfield.getHeight(t.x + dx, t.z + dz);
       normal.set(h(-0.8, 0) - h(0.8, 0), 1.6, h(0, -0.8) - h(0, 0.8)).normalize();
-      const d = Math.min(2.6, Math.max(1.5, 1.3 + t.radius * 0.14));
+      const d = pit ? 1.3 : Math.min(2.4, Math.max(1.5, 1.3 + t.radius * 0.14));
       mesh.setMatrixAt(mesh.count++, m.compose(p.set(t.x, t.y + 0.095, t.z), q.setFromUnitVectors(up, normal), s.set(d, 1, d)));
     },
     end() { mesh.instanceMatrix.needsUpdate = true; },

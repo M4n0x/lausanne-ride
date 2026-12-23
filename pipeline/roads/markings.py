@@ -576,6 +576,10 @@ def main():
                 q = (p[0] + nx * lc, p[1] + nz * lc)
                 if not clear(q, d, 5.4, wdt):
                     continue
+                # nothing painted under it (QA w11 ouchy-09: over the cycle-lane bike symbol)
+                tn = math.hypot(d[0], d[1]) or 1
+                if not free((q[0] + d[0] * 2.3, q[1] + d[1] * 2.3, d[0] / tn, d[1] / tn, 2.3 + 0.3, wdt / 2 + 0.3)):
+                    continue
                 # the driver reads "ZONE" over "30" (QA w10 stfrancois-09: near-to-far read as "30 ZONE")
                 glyph('30', q, d, 3.0, wdt, WHITE, w['id'], True)
                 q2 = (q[0] + d[0] * 3.6, q[1] + d[1] * 3.6)

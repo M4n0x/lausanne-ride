@@ -1,0 +1,149 @@
+{
+ "ready": true,
+ "loadMs": 2055,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 35,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "signs": 14,
+   "boats": 14,
+   "grass": 15,
+   "people": 34,
+   "traffic": 35,
+   "docks": 118,
+   "props": 220,
+   "landmarks": 269,
+   "heroes": 314,
+   "audio": 324,
+   "hero-ouchy": 351,
+   "hero-gare": 363,
+   "trees": 577,
+   "walls": 600,
+   "hero-palud": 719,
+   "horizon": 852,
+   "hero-lakeside": 948,
+   "buildings": 986,
+   "hero-flon": 1015,
+   "sky": 1069,
+   "terrain": 1120,
+   "hero-stfrancois": 1140,
+   "clouds": 1409,
+   "water": 1439,
+   "roads": 1737
+  },
+  "colliders": {
+   "traffic": 47,
+   "metro": 47,
+   "roads": 108,
+   "docks": 118,
+   "heroes": 313,
+   "rail": 324,
+   "hero-ouchy": 335,
+   "hero-gare": 363,
+   "hero-stfrancois": 368,
+   "hero-flon": 391,
+   "hero-palud": 394,
+   "hero-lakeside": 394,
+   "props": 431,
+   "trees": 577,
+   "walls": 599,
+   "buildings": 702
+  },
+  "ready": 1872,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 629,
+ "loaded": {
+  "requests": 180,
+  "bytes": 28308813,
+  "failed": 0
+ },
+ "render": {
+  "calls": 202,
+  "triangles": 5882704,
+  "geometries": 340,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "view eval: page.evaluate: TypeError: Cannot read properties of undefined (reading 'Vector3')\n    at eval (eval at evaluate (:377:30), <anonymous>:1:82)\n    at eval (eval at evaluate (:377:30), <anonymous>:1:969)\n    at eval (<anonymous>)\n    at UtilityScript.evaluate (<anonymous>:377:30)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)"
+ ],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/oldtown/f01-cathedrale-sign-front.png",
+   "calls": 151,
+   "triangles": 5005446,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/oldtown/f02-cathedrale-sign-closeup.png",
+   "calls": 159,
+   "triangles": 5220162,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/oldtown/f03-cathedrale-sign-blade.png",
+   "calls": 187,
+   "triangles": 5526138,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/oldtown/f04-barre-tunnel-portal-close.png",
+   "calls": 117,
+   "triangles": 4378310,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/oldtown/f05-place-de-la-louve-wide.png",
+   "calls": 136,
+   "triangles": 4623649,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/oldtown/f06-terrasse-jm-rail-drop.png",
+   "calls": 202,
+   "triangles": 5882704,
+   "state": "debug",
+   "player": {
+    "x": -335.4,
+    "y": 493.5,
+    "z": -826.9,
+    "speed": 0
+   }
+  }
+ ]
+}

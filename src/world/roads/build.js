@@ -16,7 +16,7 @@ export const LV = 0.0015;          // m per render level (asphalt 4 → 6 mm, pa
 export const PAINT_UP = 0.006;     // paint over the surface it is laid on
 export const DECK_UP = 0.012;      // riding surface over a deck's collision height (bridges.json ys)
 export const STEP = 2.0;          // max sample spacing along lines (m) = terrain grid
-const SIMPLIFY_TOL = 0.03;        // drop samples whose height is linear within this (m)
+const SIMPLIFY_TOL = 0.04;        // drop samples whose height is linear within this (m)
 
 export const GROUPS = ['asphalt', 'sidewalk', 'gravel', 'pavers', 'steps', 'wood', 'curb', 'markings', 'structure',
   'ashlar', 'concrete', 'steel', 'iron', 'slabs'];
@@ -53,8 +53,9 @@ export const COLORS = {
   stone: hex(0xb8aa8c), stoneDark: hex(0x9a8d72), concrete: hex(0xb3afa7),
   concreteDark: hex(0x8f8b84), metal: hex(0x3a3d41), deck: hex(0x8f8b85),
   // Wave 6 bridges: tints over the PBR stone / concrete (1 = as calibrated) and paint colours
-  tint: [1, 1, 1], impost: [1.9, 1.85, 1.75], coping: [1.6, 1.58, 1.5], fascia: [1.75, 1.75, 1.72],
-  recess: [0.16, 0.16, 0.16], pierStone: [1.5, 1.45, 1.35],
+  // (ashlar is pale dressed stone since QA w11 flon-14: its tints sit close to 1)
+  tint: [1, 1, 1], impost: [1.14, 1.13, 1.1], coping: [1.1, 1.09, 1.07], fascia: [1.75, 1.75, 1.72],
+  recess: [0.16, 0.16, 0.16], pierStone: [1.04, 1.03, 1.01], vouA: [1.12, 1.11, 1.08], vouB: [0.84, 0.83, 0.81],
   castIron: hex(0x8d9293), castIronDark: hex(0x2f3133), reseda: hex(0x56654a), screen: hex(0x9a9ea0),
 };
 
@@ -239,7 +240,7 @@ export function ribbon(geo, hf, pts, width, level, ys = null, uvScale = 0.25) {
 
   // lateral height points ≤ 3 m apart (left edge … right edge): wide roads follow hollow ground instead
   // of spanning it (rider QA: up to 3 cm above the heightfield with edges + centre only)
-  const cols = width > 4.5 ? Math.ceil(width / 3) + 1 : 2;
+  const cols = width > 4.5 ? Math.ceil(width / 4) + 1 : 2;
   const U = [];
   for (let c = 0; c < cols; c++) U.push(hw - (2 * hw * c) / (cols - 1));
   const off = OFF + level * LV;
@@ -429,6 +430,17 @@ export function stairs(geo, hf, pts, ys, width, stepCount) {
       const c = B[k + 2];
       const ylN = Math.max(b.hl, c.hl) + o, yrN = Math.max(b.hr, c.hr) + o;
       riser(b, yl, yr, ylN, yrN);
+    }
+    // solid sides where a flight stands above the ground (folded switchbacks, stairs up an embankment:
+    // QA w11 slopes-09 "floating flights with no stringers")
+    for (const [ax, az, bx, bz, y, sgn] of [[a.xl, a.zl, b.xl, b.zl, yl, 1], [a.xr, a.zr, b.xr, b.zr, yr, -1]]) {
+      const ga = hf.getHeight(ax, az), gb = hf.getHeight(bx, bz);
+      if (y - Math.min(ga, gb) < 0.2) continue;
+      const nx = -a.tz * sgn, nz = a.tx * sgn;
+      const j0 = geo.v(ax, y, az, nx, 0, nz, 0, 0.98, lv), j1 = geo.v(bx, y, bz, nx, 0, nz, 1, 0.98, lv);
+      const j2 = geo.v(ax, ga - 0.05, az, nx, 0, nz, 0, 0.98, lv), j3 = geo.v(bx, gb - 0.05, bz, nx, 0, nz, 1, 0.98, lv);
+      const wx = (bz - az), wz = -(bx - ax);   // (b - a) × down, horizontal: the face normal of (j0, j1, j2)
+      if (wx * nx + wz * nz >= 0) { geo.t(j0, j1, j2); geo.t(j1, j3, j2); } else { geo.t(j0, j2, j1); geo.t(j1, j2, j3); }
     }
     if (k === 0) riser(a, Math.min(a.hl, b.hl) + o - 0.02, Math.min(a.hr, b.hr) + o - 0.02, yl, yr);
     if (k === n - 1) riser(b, yl, yr, Math.min(a.hl, b.hl) + o - 0.02, Math.min(a.hr, b.hr) + o - 0.02);
@@ -731,8 +743,8 @@ export function bridgeStructure(geo, hf, struct) {
   const n = S.length;
   if (n < 2) return;
   const stoneLike = struct.style === 'arch';
-  const body = stoneLike ? COLORS.stone : COLORS.concrete;
-  const bodyDark = stoneLike ? COLORS.stoneDark : COLORS.concreteDark;
+  const body = struct.steel ? COLORS.metal : stoneLike ? COLORS.stone : COLORS.concrete;
+  const bodyDark = struct.steel ? COLORS.metal : stoneLike ? COLORS.stoneDark : COLORS.concreteDark;
   const thick = struct.thick;
   const ab = abutmentRanges(struct, chain, hf);
   for (let i = 0; i < n - 1; i++) {
@@ -786,7 +798,9 @@ export function bridgeStructure(geo, hf, struct) {
   }
   // piers
   for (const p of struct.piers || []) {
-    pierBox(geo, p, p.u0, p.u1, p.t, p.y0, p.y1, struct.style === 'arch' ? COLORS.stone : COLORS.concrete);
+    if (struct.steel) {   // two slim steel columns instead of a concrete wall pier
+      for (const u of [p.u0 + 0.12, p.u1 - 0.12]) pierBox(geo, p, u - 0.1, u + 0.1, 0.2, p.y0, p.y1, COLORS.metal);
+    } else pierBox(geo, p, p.u0, p.u1, p.t, p.y0, p.y1, struct.style === 'arch' ? COLORS.stone : COLORS.concrete);
   }
   // arches (stone barrel vaults between piers)
   for (const [a0, a1] of struct.arches || []) {
@@ -908,6 +922,10 @@ export function busStopZigzag(geo, hf, pts, hw, { t, side }) {
   }
 }
 
+// ways whose surface a hero layer models (treads, plaza): never drawn by roads. 342267473 steps and
+// 1587109082 footway up the middle of the Palais de Rumine perron (src/world/heroes).
+export const HERO_SURFACES = new Set([342267473, 1587109082]);
+
 export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn = null, budgetMs = 12, skipSteps = null, busStops = null, markings = null }) {
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   let t0 = now();
@@ -944,9 +962,13 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
   const stopsByWay = snapBusStops(roads, busStops, hints);
   const markedCentre = new Set(markings?.centre || []);   // lane lines laid out by pipeline/roads/markings.py
   const paintJobs = [];   // paint is laid after all ground surfaces (see SurfaceGrid below)
+  // zebra ways already drawn (two crossing ways mapped side by side fused into yellow blobs: QA w11 slopes-15)
+  const zebraAt = [];
   for (const w of roads.ways) {
     const st = wayStyle(w, hints);
     if (!st) continue;
+    // surfaces a hero model draws itself (Palais de Rumine perron: QA w11 oldtown-12 z-fighting treads)
+    if (HERO_SURFACES.has(w.id)) { stats.heroSurfaces = (stats.heroSurfaces || 0) + 1; continue; }
     const seed = waySeed(w.id);
     for (const g of GROUPS) geos[g].seed = seed;
     // stay on the heightfield
@@ -963,6 +985,11 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
     if (clipped !== true) { pts = clipped.pts; ys = clipped.ys; }
     if (st.type === 'zebra') {
       const zp = pts, zy = ys;
+      // one zebra per crossing
+      const L = zp.length;
+      const mx = (zp[0] + zp[L - 2]) / 2, mz = (zp[1] + zp[L - 1]) / 2;
+      if (zebraAt.some(([x, z]) => Math.hypot(x - mx, z - mz) < 3.0)) { stats.zebraDup = (stats.zebraDup || 0) + 1; continue; }
+      zebraAt.push([mx, mz]);
       paintJobs.push((pf) => dashes(geos.markings, pf, zp, zy, { dash: 0.5, gap: 0.5, width: 4.0, start: 0.4, end: 0.4, level: 6, color: COLORS.yellow, clip: zy ? null : pf.onCarriageway }));
       stats.zebras++;
     } else if (st.type === 'steps') {
@@ -1060,9 +1087,16 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
   stats.markLines = ms.lines; stats.markGlyphs = ms.glyphs;
   await tick();
   // bridges
+  // footbridges whose ways are all surface=metal (the Chauderon lift walkways, QA w11 flon-14) are steel
+  // gangways: dark painted steel slab and posts, not a pale concrete deck
+  const metalWays = new Set();
+  for (const w of roads.ways) if (w.surface === 'metal') metalWays.add(w.id);
   for (const s of bridges?.structures || []) {
     const runs = railRuns(s, stationChain(s.stations).L);
-    if (!buildNamedBridge(geos, hf, s, runs)) bridgeStructure(geos.structure, hf, s);
+    if (!buildNamedBridge(geos, hf, s, runs)) {
+      const steel = s.style === 'foot' && s.ways?.length && s.ways.every((id) => metalWays.has(id));
+      bridgeStructure(geos.structure, hf, steel ? { ...s, steel: true, thick: Math.min(s.thick, 0.3) } : s);
+    }
     stats.structures++;
     await tick();
   }

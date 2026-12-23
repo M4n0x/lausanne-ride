@@ -1,4 +1,4 @@
-// hero-lakeside: Musée Olympique, Tour Haldimand, Église Anglaise — data, budgets, finite geometry, hidden ids,
+// hero-lakeside: Musée Olympique, Tour Haldimand, Église Anglaise, MCBA — data, budgets, finite geometry, hidden ids,
 // footprint fidelity, colliders.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,18 +28,18 @@ function distToRing(ring, x, z) {
 }
 const byKey = Object.fromEntries(built.sites.map((s) => [s.site.key, s]));
 
-test('data: three sites, small file, hidden ids exist in the footprints', () => {
-  assert.deepEqual(data.sites.map((s) => s.key).sort(), ['anglaise', 'haldimand', 'museum']);
+test('data: four sites, small file, hidden ids exist in the footprints', () => {
+  assert.deepEqual(data.sites.map((s) => s.key).sort(), ['anglaise', 'haldimand', 'mcba', 'museum']);
   assert.ok(fs.statSync(pub(DATA_FILE)).size < 100_000);
-  assert.deepEqual(built.ids.sort((a, b) => a - b), [1760, 2540, 2752]);
+  assert.deepEqual(built.ids.sort((a, b) => a - b), [1216, 1760, 2540, 2752]);
   for (const id of built.ids) assert.ok(footprints.some((f) => f.id === id), `footprint ${id} missing`);
   for (const s of data.sites) assert.ok(Number.isFinite(s.center[0]) && s.radius > 0 && s.nearDist > 50, s.key);
 });
 
-test('budgets: ≤ 7 materials, ≤ 60k triangles near, ≤ 5k far, far ≪ near', () => {
+test('budgets: ≤ 8 materials, ≤ 60k triangles near, ≤ 5k far, far ≪ near', () => {
   const near = built.sites.reduce((t, s) => t + s.near.triangles, 0);
   const far = built.sites.reduce((t, s) => t + s.far.triangles, 0);
-  assert.ok(MATS.length <= 7);
+  assert.ok(MATS.length <= 8);
   assert.ok(near <= 60_000, `near ${near}`);
   assert.ok(far <= 5_000, `far ${far}`);
   for (const s of built.sites) assert.ok(s.far.triangles < s.near.triangles / 4, `${s.site.key} far ${s.far.triangles} vs ${s.near.triangles}`);
@@ -86,7 +86,7 @@ test('PBR sets exist with source.json and CC0 / own-work licence', () => {
     assert.ok(Array.isArray(src.maps) || typeof src.maps === 'object', p.set);
     assert.ok(fs.existsSync(pub(`materials/${p.set}/albedo.webp`)), p.set);
   }
-  for (const set of ['hero-lakeside-rubble', 'hero-lakeside-marble']) {
+  for (const set of ['hero-lakeside-rubble', 'hero-lakeside-marble', 'hero-lakeside-brick']) {
     const src = JSON.parse(fs.readFileSync(pub(`materials/${set}/source.json`)));
     assert.equal(src.license, 'CC0-1.0');
     const bytes = fs.readdirSync(pub(`materials/${set}`)).reduce((t, f) => t + fs.statSync(pub(`materials/${set}/${f}`)).size, 0);
@@ -112,3 +112,23 @@ test('colliders: columns, cauldron, stele, church plan and buttresses; registere
   const mus = footprints.filter((f) => f.id === 2540).map((f) => { const r = []; for (let i = 0; i < f.ring.length; i += 2) r.push([f.ring[i], f.ring[i + 1]]); return r; });
   for (const s of shapes.filter((q) => q.circle && q.id.includes(':col'))) assert.ok(!mus.some((r) => inside(r, s.circle[0], s.circle[1])), s.id);
 });
+
+test('MCBA: brick fins in relief on the plaza side, blind trackside wall, colliders cover the fins', () => {
+  const site = data.sites.find((s) => s.key === 'mcba');
+  const { near, far } = byKey.mcba;
+  assert.ok(near.parts.brick.triangles > 900, `brick ${near.parts.brick.triangles}`); // ~95 fins
+  assert.ok(far.parts.brick.triangles < 260);
+  // fins stand proud of the north wall: brick vertices up to ~0.85 m north of the wall plane, along the whole length
+  const th = (site.frame.deg * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
+  const p = near.parts.brick.pos;
+  let finVerts = 0, aMin = Infinity, aMax = -Infinity;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i] - site.frame.ox, z = p[i + 2] - site.frame.oz;
+    const a = x * c + z * s, b = -x * s + z * c;
+    if (b < -20.4 - 0.5) { finVerts++; aMin = Math.min(aMin, a); aMax = Math.max(aMax, a); }
+  }
+  assert.ok(finVerts > 400 && aMin < 3 && aMax > 143, `${finVerts} fin vertices over a ${aMin}..${aMax}`);
+  const shapes = colliderShapes(data, ground).filter((q) => q.id.startsWith('hero-lakeside:mcba:'));
+  assert.ok(shapes.some((q) => q.id.endsWith(':body')) && shapes.filter((q) => q.id.includes(':entrance')).length === 3);
+});
+

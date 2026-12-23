@@ -1,0 +1,192 @@
+[
+  {
+    "name": "v01-mcba-cu04",
+    "cam": [-555, 458, -408, -645, 463, -420],
+    "wait": 2000
+  },
+  {
+    "name": "v01b-mcba-north-facade",
+    "cam": [-640, 456, -455, -675, 459, -415],
+    "wait": 1500
+  },
+  {
+    "name": "v01c-mcba-south-tracks",
+    "cam": [-660, 455, -365, -670, 456, -410],
+    "wait": 1500
+  },
+  {
+    "name": "v02-fraisse-south-cu05",
+    "cam": [-585, 437, -280, -562, 443, -328],
+    "wait": 1500
+  },
+  {
+    "name": "v02b-fraisse-north-cu18",
+    "cam": [-536, 443.0, -358, -562, 439.0, -330],
+    "wait": 1500
+  },
+  {
+    "name": "v02c-fraisse-inside",
+    "cam": [-567, 441.5, -308, -554, 441.5, -342],
+    "wait": 1500
+  },
+  {
+    "name": "v03-m2-direct-cu17",
+    "cam": [-345, 450.0, -354, -342, 450.2, -382],
+    "wait": 2000
+  },
+  {
+    "name": "v03b-m2-west-cu17b",
+    "cam": [-358, 450.0, -358, -356, 450.0, -382],
+    "wait": 1500
+  },
+  {
+    "name": "v04-saugettes-p083",
+    "teleport": [-204.3, -192, 1.863],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v04b-fraisse-wall-p066-left",
+    "teleport": [-573.5, -302.6, -2.559],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v05-grancy-p080",
+    "teleport": [-445.8, -174.9, -1.158],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v06-traffic-tissot-p088",
+    "teleport": [67.7, -159.6, -1.087],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v07-simplon-p081-right",
+    "teleport": [-297.3, -190.4, 1.89],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v18-simplon-p081-left",
+    "teleport": [-297.3, -190.4, 1.89],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v07b-petit-chene-p012-left",
+    "teleport": [-308.7, -450.5, -2.967],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v08-place-gare-p063-left",
+    "teleport": [-414.1, -354.2, 1.787],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v09-trees-ecole-sup-p029",
+    "teleport": [370.3, -530.4, -1.355],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v09b-trees-grotte-p020",
+    "teleport": [-5.4, -509.3, -0.145],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v10-gare-tracks-cu03",
+    "cam": [-350, 475, -245, -370, 448, -315],
+    "wait": 2000
+  },
+  {
+    "name": "v10b-gare-tracks-wide-west",
+    "cam": [-540, 485, -240, -370, 448, -295],
+    "wait": 2000
+  },
+  {
+    "name": "v10c-gare-tracks-wide-east",
+    "cam": [-170, 485, -220, -360, 448, -295],
+    "wait": 2000
+  },
+  {
+    "name": "v11-kebab-ruchonnet-p009-left",
+    "teleport": [-482.3, -415.5, 2.1],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v12-saddle-cu20",
+    "teleport": [-365, -344, -1.355],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x - fx*1.2 + rx*0.75, s.y + 0.95, s.z - fz*1.2 + rz*0.75, s.x, s.y + 0.72, s.z); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v13-trolleybus-cu01",
+    "cam": [-360, 452, -372, -365, 457, -320],
+    "wait": 2500
+  },
+  {
+    "name": "v13b-trolleybus-cu19",
+    "cam": [-352, 450.8, -358, -368, 450.8, -332],
+    "wait": 3000
+  },
+  {
+    "name": "v14-stairs-p021",
+    "teleport": [19.3, -419.7, -1.287],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v15-grassbleed-p087",
+    "teleport": [33.5, -178.9, -1.032],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v17-plaza-offices-cu02",
+    "cam": [-340, 452, -335, -310, 451, -375],
+    "wait": 1500
+  },
+  {
+    "name": "v19-rider-cars-cu08",
+    "teleport": [-365, -344, -1.355],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x + fx*2.4 + rx*1.5, s.y + 1.35, s.z + fz*2.4 + rz*1.5, s.x, s.y + 0.95, s.z); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v19b-rider-hands-cu16",
+    "teleport": [-365, -344, -1.355],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x + fx*1.15 + rx*0.55, s.y + 1.38, s.z + fz*1.15 + rz*0.55, s.x + fx*0.35, s.y + 1.05, s.z + fz*0.35); })()",
+    "wait": 1500
+  },
+  {
+    "name": "v19c-first-person-cu09",
+    "teleport": [-365, -344, -1.355],
+    "eval": "__game.ctx.player.cameraRig.setMode('first')",
+    "wait": 1500
+  },
+  {
+    "name": "v19d-riding-motion-cu10",
+    "teleport": [-326, -335, -1.355],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 };",
+    "wait": 4000
+  },
+  {
+    "name": "v21-hedges-p054",
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase');",
+    "teleport": [64.2, -362.9, -1.449],
+    "wait": 2500
+  },
+  {
+    "name": "v22-roof-p086",
+    "teleport": [-5.1, -202, -1.032],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  }
+]

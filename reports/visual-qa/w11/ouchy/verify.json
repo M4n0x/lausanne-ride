@@ -1,0 +1,164 @@
+[
+  {
+    "id": "ouchy-w10-01",
+    "status": "improved",
+    "note": "The main concrete retaining wall face on Avenue de l'Élysée is now clean and Chemin du Pont-du-Diable walls are smooth, but two large stone-and-grass embankment pyramids still protrude beside the left end of the Élysée wall, a sawtooth row of green pyramids bursts through the yellow terrace wall below Château de Denantou (p114-unnamed-right.png), and a sharp pyramid juts out of a building onto a footpath (p019-unnamed-chase.png).",
+    "image": "reports/visual-qa/w11/ouchy/v01-w10-01-elysee-right.png"
+  },
+  {
+    "id": "ouchy-w10-02",
+    "status": "improved",
+    "note": "From Avenue des Oscherins (v02b-w10-02-oscherins-chase.png) the concrete retaining wall now extends cleanly to the ground with no floating slab or severed tree trunk, but from the original corner camera angle a white void ground plane and thin green terrain slivers piercing the wall corner and railing remain.",
+    "image": "reports/visual-qa/w11/ouchy/v02-w10-02-oscherins-slab.png"
+  },
+  {
+    "id": "ouchy-w10-03",
+    "status": "fixed",
+    "note": "AI cars, vans, and buses now stop and keep clear of the cyclist on Chemin du Pont-du-Diable and across all 168 road stops, with zero instances of vehicles swallowing the rider or clipping the chase camera.",
+    "image": "reports/visual-qa/w11/ouchy/v03-w10-03-pont-diable-traffic.png"
+  },
+  {
+    "id": "ouchy-w10-04",
+    "status": "improved",
+    "note": "The large green terrain wedge slicing diagonally across the Quai d'Ouchy cyclepath under the bike is reduced to a tiny faint sliver and the lawn tree grates are gone, but the Vuachère concrete channel wall remains crooked against the embankment and low conifer boughs now clip across the bike in the foreground.",
+    "image": "reports/visual-qa/w11/ouchy/v04-w10-04-vuachere-chase.png"
+  },
+  {
+    "id": "ouchy-w10-05",
+    "status": "improved",
+    "note": "The dark gap beneath the Quai des Savoyards kiosk roof is now closed with louvered wall infill and the Métro Ouchy canopy gained thickness, but the lakeside kiosk butterfly roof and several other building/pavilion canopies (v05, v07, p027-unnamed-right.png) remain paper-thin, zero-thickness untextured tan planes.",
+    "image": "reports/visual-qa/w11/ouchy/v05-w10-05-kiosk-left.png"
+  },
+  {
+    "id": "ouchy-w10-06",
+    "status": "improved",
+    "note": "The row of parked SUVs straddling the sidewalk and driveway ramp on Avenue de l'Élysée is fixed, but parked cars still sit completely on the green grass verge behind the raised curb on Avenue d'Ouchy (p014-avenue-d-ouchy-chase.png) and sideways on the apron on Chemin de la Métairie (p038-chemin-de-la-metairie-chase.png).",
+    "image": "reports/visual-qa/w11/ouchy/v06-w10-06-elysee-parked-right.png"
+  },
+  {
+    "id": "ouchy-w10-07",
+    "status": "improved",
+    "note": "Pedestrian faces now show eyes, noses, and better hair detail (p145-quai-de-belgique-chase.png), but close-up models still have detached bulbous ball-joint shoulders, merge into two-headed figures on benches (v26) and paths (v27, p147), walk directly through the rider (v05-w10-05-kiosk-chase.png, p021) and conifers (p150-right), and walk off Cap de Vaudaire toward the water (p159).",
+    "image": "reports/visual-qa/w11/ouchy/v07-w10-07-pedestrians-nav.png"
+  },
+  {
+    "id": "ouchy-w10-08",
+    "status": "improved",
+    "note": "Trees clipping into the left marble colonnade pillars of the Musée Olympique have been removed, but a full-sized tree still grows directly into the right-hand marble colonnade and the Parc Olympique slope below (v08b-w10-08-olympic-hill.png) still displays the blurred swirled bare orthophoto patch and jagged asphalt cutout.",
+    "image": "reports/visual-qa/w11/ouchy/v08-w10-08-olympic-facade.png"
+  },
+  {
+    "id": "ouchy-w10-09",
+    "status": "fixed",
+    "note": "Both front and rear bicycle tires now rest cleanly tangent on top of the drawn asphalt road surface with zero tire sinking beneath the road mesh.",
+    "image": "reports/visual-qa/w11/ouchy/v09-w10-09-rider-side-cam.png"
+  },
+  {
+    "id": "ouchy-w10-10",
+    "status": "improved",
+    "note": "On Chemin de la Métairie the '30' legend still clips straight over the cobbled left gutter, and on Avenue Frédéric-César-de-La-Harpe (p077-avenue-frederic-cesar-de-la--chase.png) the 'ZONE 30' road marking still reads upside-down in backwards order and overlaps the yellow cyclist lane symbol.",
+    "image": "reports/visual-qa/w11/ouchy/v10-w10-10-zone30-metairie.png"
+  },
+  {
+    "id": "ouchy-w10-11",
+    "status": "improved",
+    "note": "Hovering cast-iron tree grates were removed from the steep lawns along Chemin de Beau-Rivage and the Vuachère mouth, but circular metal tree grates still spawn on green grass medians and verges at Jetée d'Osches (p155, p158), Quai d'Ouchy (v25), Chemin de Roseneck (p015), Chemin de Montolivet (p031), and park paths (p135-right, p140).",
+    "image": "reports/visual-qa/w11/ouchy/v11-w10-11-tree-grates-beaurivage.png"
+  },
+  {
+    "id": "ouchy-w10-12",
+    "status": "improved",
+    "note": "Vehicles no longer clip directly through the rider, but at the Avenue du Général Guisan junction a white cargo van still drives straight over the raised concrete island and crosswalk, and cars still drive across the pedestrian Espace Jacques-Rogge plaza beside the PubliBike dock (p107, p108-right).",
+    "image": "reports/visual-qa/w11/ouchy/v12-w10-12-guisan-junction.png"
+  },
+  {
+    "id": "ouchy-w10-13",
+    "status": "not_fixed",
+    "note": "The formal lakefront garden directly below the Beau-Rivage Palace remains a heavily blurred low-resolution aerial orthophoto smeared over lumpy terrain, and the octagonal dome drum is still blank flat cream plaster.",
+    "image": "reports/visual-qa/w11/ouchy/v13-w10-13-beaurivage-garden.png"
+  },
+  {
+    "id": "ouchy-w10-14",
+    "status": "not_fixed",
+    "note": "A row of green triangular terrain teeth still protrudes through the concrete harbor basin wall near the CGN pier, and moored sailboat stays still clip directly into the concrete quay walls along Quai des Savoyards (p087) and Jetée d'Osches (p155).",
+    "image": "reports/visual-qa/w11/ouchy/v14-w10-14-15-cgn-right.png"
+  },
+  {
+    "id": "ouchy-w10-15",
+    "status": "not_fixed",
+    "note": "All arched saloon windows and wheelhouse windows along the CGN Belle Époque paddle steamer remain completely flat, opaque pitch-black voids with no sky reflection or interior depth.",
+    "image": "reports/visual-qa/w11/ouchy/v14-w10-14-15-cgn-right.png"
+  },
+  {
+    "id": "ouchy-w10-16",
+    "status": "not_fixed",
+    "note": "AI vehicles still show flat unreflective dark-grey rear glass, protruding matte-red taillight bars, faceted C-pillar creases, blank featureless cargo-van rears (v12, p077), and missing front license plates on several models (v17, v25).",
+    "image": "reports/visual-qa/w11/ouchy/v16-w10-16-guisan-cars.png"
+  },
+  {
+    "id": "ouchy-w10-17",
+    "status": "not_fixed",
+    "note": "Ground-floor and basement windows on sloped streets including Avenue d'Ouchy and Chemin de la Métairie (v10) are still sliced diagonally in half by the descending sidewalk surface.",
+    "image": "reports/visual-qa/w11/ouchy/v17-w10-17-ouchy-windows-right.png"
+  },
+  {
+    "id": "ouchy-w10-18",
+    "status": "not_fixed",
+    "note": "Dark-grey asphalt footpath ribbons still terminate in abrupt, blunt polygons and unnatural triangular cutouts across light-concrete waterfront plazas and jetties (v18, v14-chase, p098, p159).",
+    "image": "reports/visual-qa/w11/ouchy/v18-w10-18-nautique-path.png"
+  },
+  {
+    "id": "ouchy-w10-19",
+    "status": "not_fixed",
+    "note": "Procedural residential roofs on Avenue de l'Élysée and Chemin du Pont-du-Diable (p033-right) still protrude past building corners as razor-thin bright-tan paper triangles, and secondary doors remain flat brown rectangles.",
+    "image": "reports/visual-qa/w11/ouchy/v19-w10-19-elysee-roof-left.png"
+  },
+  {
+    "id": "ouchy-w10-20",
+    "status": "not_fixed",
+    "note": "Overhead trolleybus catenary span wires still end abruptly in mid-air on Avenue d'Ouchy, the black metal fence still slices through a tree trunk at the CGN pier (v14-chase), and large conifer trunks still stand directly inside paved footpaths (p002, p053).",
+    "image": "reports/visual-qa/w11/ouchy/v20-w10-20-catenary-right.png"
+  },
+  {
+    "id": "ouchy-w10-21",
+    "status": "not_fixed",
+    "note": "The offshore breakwater tip beyond Jetée d'Osches still renders as a smooth pale-beige sandbar blob lacking stone armor or a harbor light, and moored boats in Port d'Ouchy still overlap and even intersect hulls (p155).",
+    "image": "reports/visual-qa/w11/ouchy/v21-w10-21-breakwater.png"
+  },
+  {
+    "id": "ouchy-w10-22",
+    "status": "not_fixed",
+    "note": "Sunlit open concrete waterfront aprons at Quai de la Nautique and parts of Place de la Navigation remain overly bright, flat cream with minimal visible paving joints or weathering.",
+    "image": "reports/visual-qa/w11/ouchy/v22-w10-22-nautique-glare.png"
+  },
+  {
+    "id": "ouchy-w10-23",
+    "status": "not_fixed",
+    "note": "Promenade plane tree trunks still read as overly thick, untapered cylinders with blurry bark, and interior twigs in broadleaf leaf-card canopies still show a bright purple/violet tint (p165-quai-de-belgique-left.png).",
+    "image": "reports/visual-qa/w11/ouchy/v23-w10-23-trunks-right.png"
+  },
+  {
+    "id": "ouchy-w10-24",
+    "status": "not_fixed",
+    "note": "Blank secondary building side walls along Rue du Lac, wooden harbor utility sheds (v00), and the boxy Débarcadère terminal (v14b) still lack plaster weathering, trim, and architectural detail.",
+    "image": "reports/visual-qa/w11/ouchy/v24-w10-24-rue-du-lac.png"
+  },
+  {
+    "id": "ouchy-w10-25",
+    "status": "not_fixed",
+    "note": "The blue 'P' icon texture on the side of the roadside parking meter at Quai d'Ouchy is still horizontally mirrored ('q').",
+    "image": "reports/visual-qa/w11/ouchy/v25-w10-25-parking-meter.png"
+  },
+  {
+    "id": "ouchy-w10-26",
+    "status": "not_fixed",
+    "note": "The concrete lakeside parapet wall on eastern Cap de Vaudaire still ends in a stark rectangular block beside a narrow green verge strip, and outer Jetée d'Osches edges (v21) still show jagged step teeth.",
+    "image": "reports/visual-qa/w11/ouchy/v26-w10-26-cap-vaudaire.png"
+  },
+  {
+    "id": "ouchy-w10-27",
+    "status": "not_fixed",
+    "note": "Park lawn borders meeting tan gravel plazas along Quai de Belgique still exhibit coarse jagged polygonal zigzag edges.",
+    "image": "reports/visual-qa/w11/ouchy/v27-w10-27-lawn-border-left.png"
+  }
+]

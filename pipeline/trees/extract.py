@@ -40,7 +40,7 @@ def rings(el):
 
 def main():
     els = json.loads((ROOT / 'data-raw/osm/osm.json').read_text())['elements']
-    res = {'trees': [], 'rows': [], 'areas': [], 'rails': []}
+    res = {'trees': [], 'rows': [], 'areas': [], 'rails': [], 'parking': []}
     for el in els:
         t = el.get('tags') or {}
         if el['type'] == 'node':
@@ -56,6 +56,8 @@ def main():
                 and not t.get('tunnel'):
             res['rails'].append(local(el['geometry']))
             continue
+        if t.get('amenity') == 'parking' and t.get('parking') not in ('underground', 'multi-storey'):
+            res['parking'] += [[list(c) for c in p.exterior.coords] for p in rings(el)]
         kind = area_kind(t)
         if not kind: continue
         for p in rings(el):

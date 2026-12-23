@@ -1,0 +1,72 @@
+[
+  {
+    "name": "39-control",
+    "eval": "window.p=__game.ctx.player;window.c=__game.ctx.camera;window.mode=(m,i={})=>{p.cameraRig.setMode(m);p.inputOverride=i};window.see=(b,x,y,z,f=20,tx=0,ty=.03,tz=0)=>{p.model.setFirstPerson(false);let obj=p.model.object3D;obj.updateWorldMatrix(true,true);let bone=obj.getObjectByName(b);let target=bone.position.clone().add({x:tx,y:ty,z:tz});let toWorld=(v)=>bone.parent.localToWorld(v).toArray();let from=toWorld(target.clone().add({x,y,z}));__game.setCamera(...from,...toWorld(target));c.fov=f;c.updateProjectionMatrix(); console.warn(JSON.stringify([b,p.state.speed,p.state.pushing,p.state.steer,p.state.pitch]))}; mode('chase')",
+    "teleport": [
+      -382.1,
+      809,
+      -1.745
+    ],
+    "wait": 2300
+  },
+  {
+    "name": "40-lock-right",
+    "eval": "see('frame',0,0,-2);window.stepPose=(n,st)=>{for(let k=0;k<n;k++)p.model.update({...p.renderState,stopTimer:0,pedalling:false,speed:1,steer:1,braking:true,...st},1/60)};stepPose(150);see('foreL',-.62,.16,-.51,40,0,.02,0);see('handR',.45,.41,-.18,25,0,.045,0)",
+    "wait": 450
+  },
+  {
+    "name": "41-lock-blade",
+    "eval": "see('handR',-.16,-.31,-.41,17,0,0,0)",
+    "wait": 450
+  },
+  {
+    "name": "42-grip",
+    "eval": "window.br=(k)=>stepPose(k,{steer:0,speed:4,braking:true});stepPose(180,{steer:0,speed:4,braking:false});see('handR',-.35,-.23,-.28,16,0,0,0)",
+    "wait": 450
+  },
+  {
+    "name": "43-reach",
+    "eval": "br(2);see('handR',-.35,-.23,-.28,16,0,0,0)",
+    "wait": 450
+  },
+  {
+    "name": "44-pull",
+    "eval": "br(2);see('handR',-.35,-.23,-.28,16,0,0,0)",
+    "wait": 450
+  },
+  {
+    "name": "45-braked",
+    "eval": "br(176);see('handR',-.35,-.23,-.28,16,0,0,0)",
+    "wait": 450
+  },
+  {
+    "name": "46-braked-end",
+    "eval": "see('handR',.5,-.02,.1,19,0,0,0)",
+    "wait": 450
+  },
+  {
+    "name": "47-elbow",
+    "eval": "stepPose(180,{pushing:true,steer:0,speed:1.3,pitch:.43,braking:false});see('foreL',-.14,.5,-.32,40,0,-.09,-.04)",
+    "wait": 450
+  },
+  {
+    "name": "48-saddle",
+    "eval": "see('handR',-.42,.23,-.14,28,0,.02,0)",
+    "wait": 450
+  },
+  {
+    "name": "49-push-bar",
+    "eval": "see('handL',0,.48,-.1,34,0,.03,.04)",
+    "wait": 450
+  },
+  {
+    "name": "50-profile",
+    "eval": "stepPose(180,{steer:0,speed:4,braking:false});see('head',.6,.03,-.14,33,0,.126,0)",
+    "wait": 450
+  },
+  {
+    "name": "51-back",
+    "eval": "see('torso',0,.36,.91,48,0,.28,-.13)",
+    "wait": 450
+  }
+]

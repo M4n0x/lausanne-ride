@@ -1,0 +1,159 @@
+{
+ "ready": true,
+ "loadMs": 2040,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 35,
+  "layers": {
+   "rail": 10,
+   "metro": 10,
+   "signs": 13,
+   "boats": 13,
+   "grass": 14,
+   "traffic": 14,
+   "people": 34,
+   "docks": 115,
+   "props": 215,
+   "landmarks": 261,
+   "heroes": 305,
+   "audio": 315,
+   "hero-gare": 333,
+   "hero-ouchy": 360,
+   "trees": 552,
+   "walls": 574,
+   "hero-palud": 717,
+   "horizon": 817,
+   "hero-lakeside": 928,
+   "buildings": 949,
+   "sky": 1008,
+   "hero-flon": 1022,
+   "terrain": 1054,
+   "hero-stfrancois": 1125,
+   "clouds": 1356,
+   "water": 1404,
+   "roads": 1716
+  },
+  "colliders": {
+   "traffic": 45,
+   "metro": 45,
+   "roads": 106,
+   "docks": 115,
+   "heroes": 304,
+   "rail": 315,
+   "hero-gare": 333,
+   "hero-ouchy": 346,
+   "hero-stfrancois": 365,
+   "hero-palud": 370,
+   "hero-flon": 391,
+   "hero-lakeside": 393,
+   "props": 420,
+   "trees": 552,
+   "walls": 574,
+   "buildings": 670
+  },
+  "ready": 1851,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 910,
+ "loaded": {
+  "requests": 180,
+  "bytes": 28308813,
+  "failed": 0
+ },
+ "render": {
+  "calls": 127,
+  "triangles": 4868215,
+  "geometries": 339,
+  "textures": 316
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/slopes/custom/c01-p045-juste-olivier-catenary.png",
+   "calls": 153,
+   "triangles": 5527602,
+   "state": "debug",
+   "player": {
+    "x": 149.1,
+    "y": 451,
+    "z": 68.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/custom/c02-p080-delices-black-box.png",
+   "calls": 147,
+   "triangles": 5713459,
+   "state": "debug",
+   "player": {
+    "x": -446.8,
+    "y": 411,
+    "z": 197.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/custom/c03-p022-ouchy-underpass.png",
+   "calls": 150,
+   "triangles": 5157554,
+   "state": "debug",
+   "player": {
+    "x": -97.2,
+    "y": 438.6,
+    "z": -103.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/custom/c04-p035-floating-roof.png",
+   "calls": 111,
+   "triangles": 4682301,
+   "state": "debug",
+   "player": {
+    "x": 611.3,
+    "y": 480.9,
+    "z": -122.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/custom/c05-p037-alpes-blocking-wall.png",
+   "calls": 119,
+   "triangles": 4889161,
+   "state": "debug",
+   "player": {
+    "x": 623.6,
+    "y": 459.1,
+    "z": 13.3,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/custom/c06-p029-alpes-shop-wall.png",
+   "calls": 119,
+   "triangles": 5397368,
+   "state": "debug",
+   "player": {
+    "x": 313.1,
+    "y": 466.5,
+    "z": -34.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/custom/c08-p006-milan-wall-spikes.png",
+   "calls": 127,
+   "triangles": 4868215,
+   "state": "debug",
+   "player": {
+    "x": -717.5,
+    "y": 422.7,
+    "z": -112.9,
+    "speed": 0
+   }
+  }
+ ]
+}

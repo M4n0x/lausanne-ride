@@ -3,34 +3,35 @@
  "source": "swisstopo swissBUILDINGS3D 3.0 (2020, LOD2) + SWISSIMAGE 2 m roof colours; names (c) OpenStreetMap contributors",
  "buildings": 2754,
  "canopies": 55,
- "colliderRings": 3802,
- "triangles": 568192,
+ "colliderRings": 3787,
+ "triangles": 572711,
  "stats": {
-  "wall_tris": 308659,
-  "roof_tris": 232023,
-  "flipped_tris": 433555,
+  "soffit_feet_kept": 45,
+  "wall_tris": 308578,
+  "roof_tris": 230190,
+  "flipped_tris": 428376,
   "buildings_with_collider": 2826,
-  "passage_wall_tris_changed": 4084,
-  "gap_cuts_rendered": 390,
-  "passages_rendered": 553,
-  "gap_cut_area": 8165.3,
+  "passage_wall_tris_changed": 4083,
+  "gap_cuts_rendered": 391,
+  "passages_rendered": 552,
+  "gap_cut_area": 8097.2,
   "buildings_with_gap_cuts": 260,
-  "open_ground_area": 83695.1,
-  "buildings_with_open_ground": 447,
-  "grounded_buildings": 4,
-  "high_foot_vertices": 2450,
-  "elevated_floor_area": 4823.9,
-  "buildings_with_elevated_floor": 27,
+  "open_ground_area": 79371.7,
+  "buildings_with_open_ground": 397,
+  "grounded_buildings": 3,
+  "elevated_floor_area": 4760.1,
+  "buildings_with_elevated_floor": 28,
+  "high_foot_vertices": 2489,
   "lifted_passage_area": 636.9,
   "lifted_passages": 9,
-  "roofway_cut_area": 22.5,
+  "roofway_cut_area": 14.2,
   "tiny_dropped": 2,
-  "canopy_posts": 445
+  "canopy_posts": 442
  },
  "floating": 1,
  "osmFilled": 112,
  "passagesCut": 85,
- "roofWalkways": 2,
+ "roofWalkways": 1,
  "solidProbes": [
   [
    317.3,
@@ -2048,11 +2049,6 @@
    1377
   ],
   [
-   285,
-   -63.33,
-   1708
-  ],
-  [
    117.09,
    -727.72,
    893
@@ -2531,9 +2527,14 @@
    437.89,
    -34.48,
    1735
+  ],
+  [
+   -430.66,
+   -1511.46,
+   55
   ]
  ],
- "passagesWith3dOpening": 73,
+ "passagesWith3dOpening": 74,
  "passages": [
   {
    "building": 158,
@@ -3007,10 +3008,10 @@
    "building": 973,
    "osm": "way/917840857",
    "kind": "service",
-   "x": -286.2,
-   "z": -653.8,
-   "area": 37.2,
-   "opening3d": false
+   "x": -286.8,
+   "z": -653.6,
+   "area": 22.1,
+   "opening3d": true
   },
   {
    "building": 973,
@@ -3043,18 +3044,18 @@
    "building": 973,
    "osm": "way/316390412",
    "kind": "footway",
-   "x": -271.3,
-   "z": -662.1,
-   "area": 16.6,
+   "x": -266.2,
+   "z": -661.1,
+   "area": 12.3,
    "opening3d": false
   },
   {
    "building": 973,
    "osm": "way/128920319",
    "kind": "service",
-   "x": -270.5,
-   "z": -654.1,
-   "area": 3.7,
+   "x": -262.3,
+   "z": -651.8,
+   "area": 2.3,
    "opening3d": false
   },
   {
@@ -4021,15 +4022,15 @@
  ],
  "mesh": {
   "file": "buildings/buildings.bin.gz",
-  "bytes": 4306377,
-  "rawBytes": 5178216,
+  "bytes": 4345399,
+  "rawBytes": 5214644,
   "chunks": 100,
-  "triangles": 568192,
-  "vertices": 664416
+  "triangles": 572711,
+  "vertices": 669605
  },
  "footprints": {
   "file": "buildings/footprints.bin.gz",
-  "bytes": 396946
+  "bytes": 385163
  },
- "totalBytes": 4703323
+ "totalBytes": 4730562
 }

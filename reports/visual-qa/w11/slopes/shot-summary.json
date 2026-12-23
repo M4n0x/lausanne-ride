@@ -1,0 +1,3483 @@
+{
+ "ready": true,
+ "loadMs": 2252,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 37,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "signs": 13,
+   "boats": 14,
+   "grass": 14,
+   "people": 34,
+   "traffic": 35,
+   "docks": 117,
+   "landmarks": 119,
+   "props": 235,
+   "heroes": 346,
+   "hero-ouchy": 373,
+   "hero-gare": 382,
+   "audio": 413,
+   "trees": 586,
+   "walls": 609,
+   "hero-palud": 682,
+   "horizon": 855,
+   "hero-lakeside": 952,
+   "buildings": 992,
+   "hero-flon": 1004,
+   "sky": 1078,
+   "terrain": 1123,
+   "hero-stfrancois": 1146,
+   "clouds": 1414,
+   "water": 1501,
+   "roads": 1785
+  },
+  "colliders": {
+   "traffic": 46,
+   "metro": 46,
+   "roads": 107,
+   "docks": 117,
+   "heroes": 123,
+   "rail": 124,
+   "hero-ouchy": 125,
+   "hero-gare": 126,
+   "hero-stfrancois": 126,
+   "hero-flon": 127,
+   "hero-palud": 413,
+   "hero-lakeside": 413,
+   "props": 452,
+   "trees": 586,
+   "walls": 609,
+   "buildings": 730
+  },
+  "ready": 1924,
+  "warmup": 35
+ },
+ "errors": [],
+ "frames": 23213,
+ "loaded": {
+  "requests": 182,
+  "bytes": 28493083,
+  "failed": 0
+ },
+ "render": {
+  "calls": 101,
+  "triangles": 4387363,
+  "geometries": 492,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/slopes/p000-unnamed-chase.png",
+   "calls": 217,
+   "triangles": 6837738,
+   "state": "ride",
+   "player": {
+    "x": -889.9,
+    "y": 416.7,
+    "z": -139,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p000-unnamed-left.png",
+   "calls": 187,
+   "triangles": 5118089,
+   "state": "debug",
+   "player": {
+    "x": -889.9,
+    "y": 416.7,
+    "z": -139,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p000-unnamed-right.png",
+   "calls": 121,
+   "triangles": 4669354,
+   "state": "debug",
+   "player": {
+    "x": -889.9,
+    "y": 416.7,
+    "z": -139,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p001-unnamed-chase.png",
+   "calls": 186,
+   "triangles": 5823441,
+   "state": "ride",
+   "player": {
+    "x": -856.2,
+    "y": 422.3,
+    "z": -46.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p002-unnamed-chase.png",
+   "calls": 150,
+   "triangles": 5228479,
+   "state": "ride",
+   "player": {
+    "x": -836.5,
+    "y": 418.6,
+    "z": -147.7,
+    "speed": 0.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p003-unnamed-chase.png",
+   "calls": 223,
+   "triangles": 7261164,
+   "state": "ride",
+   "player": {
+    "x": -799.8,
+    "y": 432.9,
+    "z": -46,
+    "speed": 6.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p003-unnamed-left.png",
+   "calls": 111,
+   "triangles": 5026638,
+   "state": "debug",
+   "player": {
+    "x": -799.7,
+    "y": 432.9,
+    "z": -46.3,
+    "speed": 6.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p003-unnamed-right.png",
+   "calls": 182,
+   "triangles": 5564869,
+   "state": "debug",
+   "player": {
+    "x": -799.7,
+    "y": 432.9,
+    "z": -46.3,
+    "speed": 6.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p004-unnamed-chase.png",
+   "calls": 171,
+   "triangles": 5609715,
+   "state": "ride",
+   "player": {
+    "x": -769.2,
+    "y": 421.2,
+    "z": -141.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p005-unnamed-chase.png",
+   "calls": 112,
+   "triangles": 4780353,
+   "state": "ride",
+   "player": {
+    "x": -745.9,
+    "y": 433.4,
+    "z": -95.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p006-unnamed-chase.png",
+   "calls": 177,
+   "triangles": 6165087,
+   "state": "ride",
+   "player": {
+    "x": -716.7,
+    "y": 422.6,
+    "z": -112.7,
+    "speed": 0.41
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p006-unnamed-left.png",
+   "calls": 171,
+   "triangles": 5246328,
+   "state": "debug",
+   "player": {
+    "x": -716.7,
+    "y": 422.6,
+    "z": -112.7,
+    "speed": 0.41
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p006-unnamed-right.png",
+   "calls": 130,
+   "triangles": 4844565,
+   "state": "debug",
+   "player": {
+    "x": -716.7,
+    "y": 422.6,
+    "z": -112.7,
+    "speed": 0.41
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p007-unnamed-chase.png",
+   "calls": 230,
+   "triangles": 6648627,
+   "state": "ride",
+   "player": {
+    "x": -692.9,
+    "y": 421.6,
+    "z": -46.1,
+    "speed": 0.52
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p008-avenue-frederic-cesar-de-la--chase.png",
+   "calls": 226,
+   "triangles": 6523407,
+   "state": "ride",
+   "player": {
+    "x": -657.1,
+    "y": 420.6,
+    "z": -62.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p009-avenue-edouard-dapples-chase.png",
+   "calls": 166,
+   "triangles": 6881872,
+   "state": "ride",
+   "player": {
+    "x": -609.3,
+    "y": 421.1,
+    "z": -91.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p009-avenue-edouard-dapples-left.png",
+   "calls": 128,
+   "triangles": 4794343,
+   "state": "debug",
+   "player": {
+    "x": -609.3,
+    "y": 421.1,
+    "z": -91.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p009-avenue-edouard-dapples-right.png",
+   "calls": 287,
+   "triangles": 8100957,
+   "state": "debug",
+   "player": {
+    "x": -609.3,
+    "y": 421.1,
+    "z": -91.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p010-unnamed-chase.png",
+   "calls": 156,
+   "triangles": 5556961,
+   "state": "ride",
+   "player": {
+    "x": -564.8,
+    "y": 420.9,
+    "z": -90.9,
+    "speed": 0.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p011-avenue-du-rond-point-chase.png",
+   "calls": 125,
+   "triangles": 4859453,
+   "state": "ride",
+   "player": {
+    "x": -545.5,
+    "y": 427,
+    "z": -149.5,
+    "speed": 0.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p012-avenue-edouard-dapples-chase.png",
+   "calls": 123,
+   "triangles": 5398295,
+   "state": "ride",
+   "player": {
+    "x": -505.1,
+    "y": 418.3,
+    "z": -45.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p012-avenue-edouard-dapples-left.png",
+   "calls": 127,
+   "triangles": 5191718,
+   "state": "debug",
+   "player": {
+    "x": -505.1,
+    "y": 418.3,
+    "z": -45.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p012-avenue-edouard-dapples-right.png",
+   "calls": 179,
+   "triangles": 5807652,
+   "state": "debug",
+   "player": {
+    "x": -505.1,
+    "y": 418.3,
+    "z": -45.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p013-avenue-du-rond-point-chase.png",
+   "calls": 123,
+   "triangles": 5148466,
+   "state": "ride",
+   "player": {
+    "x": -471.4,
+    "y": 429.3,
+    "z": -142.1,
+    "speed": 1.22
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p014-unnamed-chase.png",
+   "calls": 150,
+   "triangles": 5758849,
+   "state": "ride",
+   "player": {
+    "x": -421.6,
+    "y": 422,
+    "z": -61.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p015-unnamed-chase.png",
+   "calls": 175,
+   "triangles": 5974171,
+   "state": "ride",
+   "player": {
+    "x": -386.6,
+    "y": 426.7,
+    "z": -80.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p015-unnamed-left.png",
+   "calls": 130,
+   "triangles": 5294158,
+   "state": "debug",
+   "player": {
+    "x": -386.6,
+    "y": 426.7,
+    "z": -80.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p015-unnamed-right.png",
+   "calls": 142,
+   "triangles": 5556613,
+   "state": "debug",
+   "player": {
+    "x": -386.6,
+    "y": 426.7,
+    "z": -80.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p016-boulevard-de-grancy-chase.png",
+   "calls": 149,
+   "triangles": 5616323,
+   "state": "ride",
+   "player": {
+    "x": -339.6,
+    "y": 433.9,
+    "z": -129.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p017-avenue-de-l-eglise-anglaise-chase.png",
+   "calls": 142,
+   "triangles": 5538464,
+   "state": "ride",
+   "player": {
+    "x": -274.1,
+    "y": 426.1,
+    "z": -35.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p018-rue-de-l-eglise-anglaise-chase.png",
+   "calls": 193,
+   "triangles": 6225574,
+   "state": "ride",
+   "player": {
+    "x": -236.4,
+    "y": 428.6,
+    "z": -50.3,
+    "speed": 1.88
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p018-rue-de-l-eglise-anglaise-left.png",
+   "calls": 155,
+   "triangles": 5314641,
+   "state": "debug",
+   "player": {
+    "x": -236.4,
+    "y": 428.6,
+    "z": -50.2,
+    "speed": 1.93
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p018-rue-de-l-eglise-anglaise-right.png",
+   "calls": 154,
+   "triangles": 5239500,
+   "state": "debug",
+   "player": {
+    "x": -236.4,
+    "y": 428.6,
+    "z": -50.2,
+    "speed": 1.93
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p019-unnamed-chase.png",
+   "calls": 203,
+   "triangles": 7422604,
+   "state": "ride",
+   "player": {
+    "x": -206.6,
+    "y": 427.7,
+    "z": -30.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p020-rue-du-simplon-chase.png",
+   "calls": 149,
+   "triangles": 5434036,
+   "state": "ride",
+   "player": {
+    "x": -165.3,
+    "y": 439.5,
+    "z": -147.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p021-passage-des-saugettes-chase.png",
+   "calls": 149,
+   "triangles": 5448609,
+   "state": "ride",
+   "player": {
+    "x": -125.9,
+    "y": 440.5,
+    "z": -141.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p021-passage-des-saugettes-left.png",
+   "calls": 141,
+   "triangles": 4969215,
+   "state": "debug",
+   "player": {
+    "x": -125.9,
+    "y": 440.5,
+    "z": -141.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p021-passage-des-saugettes-right.png",
+   "calls": 150,
+   "triangles": 4956341,
+   "state": "debug",
+   "player": {
+    "x": -125.9,
+    "y": 440.5,
+    "z": -141.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p022-avenue-d-ouchy-chase.png",
+   "calls": 150,
+   "triangles": 5468545,
+   "state": "ride",
+   "player": {
+    "x": -97.2,
+    "y": 438.6,
+    "z": -103.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p023-quai-jurigoz-chase.png",
+   "calls": 133,
+   "triangles": 5132199,
+   "state": "ride",
+   "player": {
+    "x": -39.6,
+    "y": 442.9,
+    "z": -38.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p024-avenue-charles-dickens-chase.png",
+   "calls": 145,
+   "triangles": 5865859,
+   "state": "ride",
+   "player": {
+    "x": 33.7,
+    "y": 451.8,
+    "z": -134.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p024-avenue-charles-dickens-left.png",
+   "calls": 161,
+   "triangles": 5676025,
+   "state": "debug",
+   "player": {
+    "x": 33.7,
+    "y": 451.8,
+    "z": -134.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p024-avenue-charles-dickens-right.png",
+   "calls": 131,
+   "triangles": 5264925,
+   "state": "debug",
+   "player": {
+    "x": 33.7,
+    "y": 451.8,
+    "z": -134.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p025-avenue-samuel-auguste-andre--chase.png",
+   "calls": 212,
+   "triangles": 8032070,
+   "state": "ride",
+   "player": {
+    "x": 87.2,
+    "y": 456.9,
+    "z": -149.3,
+    "speed": 1.67
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p026-avenue-samuel-auguste-andre--chase.png",
+   "calls": 170,
+   "triangles": 6284955,
+   "state": "ride",
+   "player": {
+    "x": 154,
+    "y": 462.2,
+    "z": -111.8,
+    "speed": 0.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p027-avenue-juste-olivier-chase.png",
+   "calls": 151,
+   "triangles": 5879801,
+   "state": "ride",
+   "player": {
+    "x": 223.2,
+    "y": 467.7,
+    "z": -128.8,
+    "speed": 1.81
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p027-avenue-juste-olivier-left.png",
+   "calls": 127,
+   "triangles": 5540124,
+   "state": "debug",
+   "player": {
+    "x": 223.2,
+    "y": 467.7,
+    "z": -128.8,
+    "speed": 1.81
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p027-avenue-juste-olivier-right.png",
+   "calls": 173,
+   "triangles": 5879113,
+   "state": "debug",
+   "player": {
+    "x": 223.2,
+    "y": 467.7,
+    "z": -128.8,
+    "speed": 1.81
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p028-chemin-de-longeraie-chase.png",
+   "calls": 189,
+   "triangles": 6441993,
+   "state": "ride",
+   "player": {
+    "x": 266.6,
+    "y": 472.5,
+    "z": -114.4,
+    "speed": 1.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p029-avenue-des-alpes-chase.png",
+   "calls": 118,
+   "triangles": 5382459,
+   "state": "ride",
+   "player": {
+    "x": 313.1,
+    "y": 466.5,
+    "z": -34.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p030-avenue-de-florimont-chase.png",
+   "calls": 171,
+   "triangles": 6111979,
+   "state": "ride",
+   "player": {
+    "x": 376.6,
+    "y": 480.3,
+    "z": -129.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p030-avenue-de-florimont-left.png",
+   "calls": 145,
+   "triangles": 5519361,
+   "state": "debug",
+   "player": {
+    "x": 376.6,
+    "y": 480.3,
+    "z": -129.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p030-avenue-de-florimont-right.png",
+   "calls": 112,
+   "triangles": 5236542,
+   "state": "debug",
+   "player": {
+    "x": 376.6,
+    "y": 480.3,
+    "z": -129.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p031-avenue-eglantine-chase.png",
+   "calls": 149,
+   "triangles": 5665106,
+   "state": "ride",
+   "player": {
+    "x": 418.6,
+    "y": 476.4,
+    "z": -39,
+    "speed": 1.39
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p032-unnamed-chase.png",
+   "calls": 181,
+   "triangles": 6064836,
+   "state": "ride",
+   "player": {
+    "x": 448.5,
+    "y": 479.6,
+    "z": -120.9,
+    "speed": 0.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p033-chemin-messidor-chase.png",
+   "calls": 118,
+   "triangles": 5376745,
+   "state": "ride",
+   "player": {
+    "x": 490.1,
+    "y": 477.1,
+    "z": -56.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p033-chemin-messidor-left.png",
+   "calls": 187,
+   "triangles": 5810924,
+   "state": "debug",
+   "player": {
+    "x": 490.1,
+    "y": 477.1,
+    "z": -56.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p033-chemin-messidor-right.png",
+   "calls": 119,
+   "triangles": 5163683,
+   "state": "debug",
+   "player": {
+    "x": 490.1,
+    "y": 477.1,
+    "z": -56.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p034-chemin-messidor-chase.png",
+   "calls": 185,
+   "triangles": 7204812,
+   "state": "ride",
+   "player": {
+    "x": 510.2,
+    "y": 479.8,
+    "z": -86,
+    "speed": 1.48
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p035-unnamed-chase.png",
+   "calls": 110,
+   "triangles": 4841354,
+   "state": "ride",
+   "player": {
+    "x": 611.8,
+    "y": 480.8,
+    "z": -122.8,
+    "speed": 0.43
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p036-chemin-du-trabandan-chase.png",
+   "calls": 112,
+   "triangles": 4696155,
+   "state": "ride",
+   "player": {
+    "x": 694.1,
+    "y": 464.1,
+    "z": -69.7,
+    "speed": 1.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p036-chemin-du-trabandan-left.png",
+   "calls": 112,
+   "triangles": 4885040,
+   "state": "debug",
+   "player": {
+    "x": 694.1,
+    "y": 464.1,
+    "z": -69.7,
+    "speed": 1.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p036-chemin-du-trabandan-right.png",
+   "calls": 142,
+   "triangles": 5119389,
+   "state": "debug",
+   "player": {
+    "x": 694.1,
+    "y": 464.1,
+    "z": -69.7,
+    "speed": 1.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p037-avenue-des-alpes-chase.png",
+   "calls": 160,
+   "triangles": 6775917,
+   "state": "ride",
+   "player": {
+    "x": 623.9,
+    "y": 459,
+    "z": 15.2,
+    "speed": 1.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p038-avenue-de-florimont-chase.png",
+   "calls": 187,
+   "triangles": 5795658,
+   "state": "ride",
+   "player": {
+    "x": 563.5,
+    "y": 467.4,
+    "z": -6.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p039-avenue-des-alpes-chase.png",
+   "calls": 118,
+   "triangles": 5141748,
+   "state": "ride",
+   "player": {
+    "x": 520.8,
+    "y": 462.4,
+    "z": 32,
+    "speed": 0.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p039-avenue-des-alpes-left.png",
+   "calls": 164,
+   "triangles": 5556380,
+   "state": "debug",
+   "player": {
+    "x": 520.8,
+    "y": 462.4,
+    "z": 32,
+    "speed": 0.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p039-avenue-des-alpes-right.png",
+   "calls": 129,
+   "triangles": 5145522,
+   "state": "debug",
+   "player": {
+    "x": 520.8,
+    "y": 462.4,
+    "z": 32,
+    "speed": 0.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p040-chemin-messidor-chase.png",
+   "calls": 139,
+   "triangles": 5549633,
+   "state": "ride",
+   "player": {
+    "x": 435.8,
+    "y": 468.7,
+    "z": -5.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p041-unnamed-chase.png",
+   "calls": 124,
+   "triangles": 5537328,
+   "state": "ride",
+   "player": {
+    "x": 390.1,
+    "y": 465.7,
+    "z": -4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p042-unnamed-chase.png",
+   "calls": 172,
+   "triangles": 6057206,
+   "state": "ride",
+   "player": {
+    "x": 355.6,
+    "y": 466.5,
+    "z": -19.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p042-unnamed-left.png",
+   "calls": 138,
+   "triangles": 5429174,
+   "state": "debug",
+   "player": {
+    "x": 355.6,
+    "y": 466.5,
+    "z": -19.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p042-unnamed-right.png",
+   "calls": 135,
+   "triangles": 5497089,
+   "state": "debug",
+   "player": {
+    "x": 355.6,
+    "y": 466.5,
+    "z": -19.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p043-avenue-de-solange-chase.png",
+   "calls": 137,
+   "triangles": 5473069,
+   "state": "ride",
+   "player": {
+    "x": 315.8,
+    "y": 453.7,
+    "z": 70.6,
+    "speed": 1.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p044-avenue-d-evian-chase.png",
+   "calls": 152,
+   "triangles": 6015869,
+   "state": "ride",
+   "player": {
+    "x": 251.2,
+    "y": 456.2,
+    "z": 41.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p045-avenue-juste-olivier-chase.png",
+   "calls": 221,
+   "triangles": 6862624,
+   "state": "ride",
+   "player": {
+    "x": 149.1,
+    "y": 451,
+    "z": 68.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p045-avenue-juste-olivier-left.png",
+   "calls": 174,
+   "triangles": 5635078,
+   "state": "debug",
+   "player": {
+    "x": 149.1,
+    "y": 451,
+    "z": 68.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p045-avenue-juste-olivier-right.png",
+   "calls": 173,
+   "triangles": 7245129,
+   "state": "debug",
+   "player": {
+    "x": 149.1,
+    "y": 451,
+    "z": 68.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p046-quai-jurigoz-chase.png",
+   "calls": 132,
+   "triangles": 5608906,
+   "state": "ride",
+   "player": {
+    "x": 55.4,
+    "y": 445.7,
+    "z": 76.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p047-quai-jurigoz-chase.png",
+   "calls": 177,
+   "triangles": 5665446,
+   "state": "ride",
+   "player": {
+    "x": -22.3,
+    "y": 444.3,
+    "z": -5.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p048-avenue-de-montchoisi-chase.png",
+   "calls": 182,
+   "triangles": 5585218,
+   "state": "ride",
+   "player": {
+    "x": -66.3,
+    "y": 437.8,
+    "z": -29.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p048-avenue-de-montchoisi-left.png",
+   "calls": 146,
+   "triangles": 5041594,
+   "state": "debug",
+   "player": {
+    "x": -66.3,
+    "y": 437.8,
+    "z": -29.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p048-avenue-de-montchoisi-right.png",
+   "calls": 135,
+   "triangles": 4973968,
+   "state": "debug",
+   "player": {
+    "x": -66.3,
+    "y": 437.8,
+    "z": -29.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p049-unnamed-chase.png",
+   "calls": 138,
+   "triangles": 5267306,
+   "state": "ride",
+   "player": {
+    "x": -108.4,
+    "y": 429.3,
+    "z": 86.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p050-unnamed-chase.png",
+   "calls": 172,
+   "triangles": 5719970,
+   "state": "ride",
+   "player": {
+    "x": -138.5,
+    "y": 431,
+    "z": 12.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p051-avenue-des-acacias-chase.png",
+   "calls": 136,
+   "triangles": 5473396,
+   "state": "ride",
+   "player": {
+    "x": -187.6,
+    "y": 423.5,
+    "z": 81,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p051-avenue-des-acacias-left.png",
+   "calls": 179,
+   "triangles": 5721933,
+   "state": "debug",
+   "player": {
+    "x": -187.6,
+    "y": 423.5,
+    "z": 81,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p051-avenue-des-acacias-right.png",
+   "calls": 125,
+   "triangles": 5272183,
+   "state": "debug",
+   "player": {
+    "x": -187.6,
+    "y": 423.5,
+    "z": 81,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p052-avenue-d-ouchy-chase.png",
+   "calls": 185,
+   "triangles": 6267425,
+   "state": "ride",
+   "player": {
+    "x": -216.7,
+    "y": 423.5,
+    "z": 21.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p053-rue-de-l-eglise-anglaise-chase.png",
+   "calls": 188,
+   "triangles": 6006963,
+   "state": "ride",
+   "player": {
+    "x": -244.5,
+    "y": 425.3,
+    "z": -16.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p054-unnamed-chase.png",
+   "calls": 135,
+   "triangles": 5635675,
+   "state": "ride",
+   "player": {
+    "x": -265.7,
+    "y": 421.1,
+    "z": 50.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p054-unnamed-left.png",
+   "calls": 135,
+   "triangles": 5254230,
+   "state": "debug",
+   "player": {
+    "x": -265.7,
+    "y": 421.1,
+    "z": 50.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p054-unnamed-right.png",
+   "calls": 198,
+   "triangles": 6017673,
+   "state": "debug",
+   "player": {
+    "x": -265.7,
+    "y": 421.1,
+    "z": 50.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p055-avenue-edouard-dapples-chase.png",
+   "calls": 197,
+   "triangles": 6386923,
+   "state": "ride",
+   "player": {
+    "x": -301,
+    "y": 421.2,
+    "z": 29.5,
+    "speed": 0.11
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p056-chemin-des-delices-chase.png",
+   "calls": 180,
+   "triangles": 6338418,
+   "state": "ride",
+   "player": {
+    "x": -401.8,
+    "y": 416.9,
+    "z": 19.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p057-avenue-edouard-dapples-chase.png",
+   "calls": 123,
+   "triangles": 5604725,
+   "state": "ride",
+   "player": {
+    "x": -435,
+    "y": 416.5,
+    "z": -16.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p057-avenue-edouard-dapples-left.png",
+   "calls": 130,
+   "triangles": 5621564,
+   "state": "debug",
+   "player": {
+    "x": -435,
+    "y": 416.5,
+    "z": -16.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p057-avenue-edouard-dapples-right.png",
+   "calls": 179,
+   "triangles": 5942122,
+   "state": "debug",
+   "player": {
+    "x": -435,
+    "y": 416.5,
+    "z": -16.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p058-unnamed-chase.png",
+   "calls": 120,
+   "triangles": 5754152,
+   "state": "ride",
+   "player": {
+    "x": -464.7,
+    "y": 417.4,
+    "z": 14.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p059-unnamed-chase.png",
+   "calls": 179,
+   "triangles": 6026534,
+   "state": "ride",
+   "player": {
+    "x": -522.6,
+    "y": 418.2,
+    "z": -25.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p060-avenue-floreal-chase.png",
+   "calls": 127,
+   "triangles": 5441260,
+   "state": "ride",
+   "player": {
+    "x": -546.2,
+    "y": 414.2,
+    "z": 82.3,
+    "speed": 1.15
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p060-avenue-floreal-left.png",
+   "calls": 152,
+   "triangles": 5809520,
+   "state": "debug",
+   "player": {
+    "x": -546.2,
+    "y": 414.2,
+    "z": 82.3,
+    "speed": 1.15
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p060-avenue-floreal-right.png",
+   "calls": 170,
+   "triangles": 7223700,
+   "state": "debug",
+   "player": {
+    "x": -546.2,
+    "y": 414.2,
+    "z": 82.3,
+    "speed": 1.15
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p061-rue-jean-louis-de-bons-chase.png",
+   "calls": 243,
+   "triangles": 6754202,
+   "state": "ride",
+   "player": {
+    "x": -597.6,
+    "y": 416.4,
+    "z": 29.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p062-rue-jean-jacques-cart-chase.png",
+   "calls": 117,
+   "triangles": 5258114,
+   "state": "ride",
+   "player": {
+    "x": -623,
+    "y": 417.3,
+    "z": 3.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p063-avenue-frederic-cesar-de-la--chase.png",
+   "calls": 142,
+   "triangles": 5292257,
+   "state": "ride",
+   "player": {
+    "x": -651.7,
+    "y": 417.1,
+    "z": 8.5,
+    "speed": 1.24
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p063-avenue-frederic-cesar-de-la--left.png",
+   "calls": 176,
+   "triangles": 5551543,
+   "state": "debug",
+   "player": {
+    "x": -651.7,
+    "y": 417.1,
+    "z": 8.6,
+    "speed": 1.26
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p063-avenue-frederic-cesar-de-la--right.png",
+   "calls": 113,
+   "triangles": 5267589,
+   "state": "debug",
+   "player": {
+    "x": -651.7,
+    "y": 417.1,
+    "z": 8.6,
+    "speed": 1.26
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p064-unnamed-chase.png",
+   "calls": 133,
+   "triangles": 5453047,
+   "state": "ride",
+   "player": {
+    "x": -692.7,
+    "y": 423.3,
+    "z": -7.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p065-unnamed-chase.png",
+   "calls": 128,
+   "triangles": 5395612,
+   "state": "ride",
+   "player": {
+    "x": -715.6,
+    "y": 433.9,
+    "z": -11.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p066-unnamed-chase.png",
+   "calls": 130,
+   "triangles": 5336803,
+   "state": "ride",
+   "player": {
+    "x": -745.3,
+    "y": 446.7,
+    "z": -28.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p066-unnamed-left.png",
+   "calls": 179,
+   "triangles": 5449327,
+   "state": "debug",
+   "player": {
+    "x": -745.3,
+    "y": 446.7,
+    "z": -28.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p066-unnamed-right.png",
+   "calls": 112,
+   "triangles": 4892053,
+   "state": "debug",
+   "player": {
+    "x": -745.3,
+    "y": 446.7,
+    "z": -28.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p067-unnamed-chase.png",
+   "calls": 219,
+   "triangles": 7755874,
+   "state": "ride",
+   "player": {
+    "x": -771.5,
+    "y": 430.9,
+    "z": 69.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p068-unnamed-chase.png",
+   "calls": 166,
+   "triangles": 7028611,
+   "state": "ride",
+   "player": {
+    "x": -795.6,
+    "y": 440.1,
+    "z": 28.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p069-unnamed-chase.png",
+   "calls": 155,
+   "triangles": 5735079,
+   "state": "ride",
+   "player": {
+    "x": -816.3,
+    "y": 438.5,
+    "z": -1.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p069-unnamed-left.png",
+   "calls": 185,
+   "triangles": 5555392,
+   "state": "debug",
+   "player": {
+    "x": -816.3,
+    "y": 438.5,
+    "z": -1.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p069-unnamed-right.png",
+   "calls": 114,
+   "triangles": 4839695,
+   "state": "debug",
+   "player": {
+    "x": -816.3,
+    "y": 438.5,
+    "z": -1.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p070-unnamed-chase.png",
+   "calls": 143,
+   "triangles": 5444394,
+   "state": "ride",
+   "player": {
+    "x": -856.4,
+    "y": 417.1,
+    "z": 65,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p071-unnamed-chase.png",
+   "calls": 141,
+   "triangles": 6009390,
+   "state": "ride",
+   "player": {
+    "x": -903.8,
+    "y": 416.8,
+    "z": 3.8,
+    "speed": 3.41
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p072-unnamed-chase.png",
+   "calls": 145,
+   "triangles": 5302612,
+   "state": "ride",
+   "player": {
+    "x": -829.8,
+    "y": 408.5,
+    "z": 179.8,
+    "speed": 0.25
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p072-unnamed-left.png",
+   "calls": 186,
+   "triangles": 5694138,
+   "state": "debug",
+   "player": {
+    "x": -829.8,
+    "y": 408.5,
+    "z": 179.8,
+    "speed": 0.25
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p072-unnamed-right.png",
+   "calls": 118,
+   "triangles": 4466471,
+   "state": "debug",
+   "player": {
+    "x": -829.8,
+    "y": 408.5,
+    "z": 179.8,
+    "speed": 0.25
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p073-unnamed-chase.png",
+   "calls": 105,
+   "triangles": 5074729,
+   "state": "ride",
+   "player": {
+    "x": -765.2,
+    "y": 421.3,
+    "z": 99.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p074-unnamed-chase.png",
+   "calls": 196,
+   "triangles": 6533481,
+   "state": "ride",
+   "player": {
+    "x": -728.3,
+    "y": 421.3,
+    "z": 92.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p075-avenue-beauregard-chase.png",
+   "calls": 115,
+   "triangles": 5165125,
+   "state": "ride",
+   "player": {
+    "x": -690.7,
+    "y": 412.4,
+    "z": 101.8,
+    "speed": 0.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p075-avenue-beauregard-left.png",
+   "calls": 145,
+   "triangles": 5147410,
+   "state": "debug",
+   "player": {
+    "x": -690.7,
+    "y": 412.4,
+    "z": 101.8,
+    "speed": 0.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p075-avenue-beauregard-right.png",
+   "calls": 175,
+   "triangles": 7491202,
+   "state": "debug",
+   "player": {
+    "x": -690.7,
+    "y": 412.4,
+    "z": 101.8,
+    "speed": 0.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p076-avenue-frederic-cesar-de-la--chase.png",
+   "calls": 130,
+   "triangles": 5191667,
+   "state": "ride",
+   "player": {
+    "x": -639.1,
+    "y": 409.4,
+    "z": 159.8,
+    "speed": 1.26
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p077-avenue-floreal-chase.png",
+   "calls": 120,
+   "triangles": 5271589,
+   "state": "ride",
+   "player": {
+    "x": -560.5,
+    "y": 409.6,
+    "z": 194.7,
+    "speed": 0.9
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p078-rue-voltaire-chase.png",
+   "calls": 122,
+   "triangles": 5469414,
+   "state": "ride",
+   "player": {
+    "x": -504.4,
+    "y": 414.3,
+    "z": 109.7,
+    "speed": 0.27
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p078-rue-voltaire-left.png",
+   "calls": 121,
+   "triangles": 5216220,
+   "state": "debug",
+   "player": {
+    "x": -504.4,
+    "y": 414.3,
+    "z": 109.7,
+    "speed": 0.27
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p078-rue-voltaire-right.png",
+   "calls": 181,
+   "triangles": 6049529,
+   "state": "debug",
+   "player": {
+    "x": -504.4,
+    "y": 414.3,
+    "z": 109.7,
+    "speed": 0.27
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p079-avenue-du-grammont-chase.png",
+   "calls": 186,
+   "triangles": 6227974,
+   "state": "ride",
+   "player": {
+    "x": -483.8,
+    "y": 414.2,
+    "z": 134.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p080-chemin-des-delices-chase.png",
+   "calls": 168,
+   "triangles": 6323196,
+   "state": "ride",
+   "player": {
+    "x": -446.8,
+    "y": 411,
+    "z": 197.3,
+    "speed": 4.53
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p081-chemin-de-la-joliette-chase.png",
+   "calls": 190,
+   "triangles": 6246336,
+   "state": "ride",
+   "player": {
+    "x": -402.2,
+    "y": 412.2,
+    "z": 209.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p081-chemin-de-la-joliette-left.png",
+   "calls": 138,
+   "triangles": 5351799,
+   "state": "debug",
+   "player": {
+    "x": -402.2,
+    "y": 412.2,
+    "z": 209.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p081-chemin-de-la-joliette-right.png",
+   "calls": 140,
+   "triangles": 5438820,
+   "state": "debug",
+   "player": {
+    "x": -402.2,
+    "y": 412.2,
+    "z": 209.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p082-chemin-de-la-joliette-chase.png",
+   "calls": 182,
+   "triangles": 6178336,
+   "state": "ride",
+   "player": {
+    "x": -363.6,
+    "y": 417.1,
+    "z": 102.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p083-avenue-d-ouchy-chase.png",
+   "calls": 187,
+   "triangles": 6120209,
+   "state": "ride",
+   "player": {
+    "x": -300.4,
+    "y": 417,
+    "z": 148.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p084-avenue-antoine-michel-servan-chase.png",
+   "calls": 157,
+   "triangles": 5645607,
+   "state": "ride",
+   "player": {
+    "x": -264.6,
+    "y": 417.9,
+    "z": 146.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p084-avenue-antoine-michel-servan-left.png",
+   "calls": 127,
+   "triangles": 5126797,
+   "state": "debug",
+   "player": {
+    "x": -264.6,
+    "y": 417.9,
+    "z": 146.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p084-avenue-antoine-michel-servan-right.png",
+   "calls": 183,
+   "triangles": 5854614,
+   "state": "debug",
+   "player": {
+    "x": -264.6,
+    "y": 417.9,
+    "z": 146.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p085-avenue-antoine-michel-servan-chase.png",
+   "calls": 155,
+   "triangles": 5749849,
+   "state": "ride",
+   "player": {
+    "x": -202.2,
+    "y": 419.1,
+    "z": 188.6,
+    "speed": 0.24
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p086-unnamed-chase.png",
+   "calls": 131,
+   "triangles": 5305965,
+   "state": "ride",
+   "player": {
+    "x": -143.5,
+    "y": 422.9,
+    "z": 175.5,
+    "speed": 1.24
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p087-chemin-eugene-grasset-chase.png",
+   "calls": 134,
+   "triangles": 5068634,
+   "state": "ride",
+   "player": {
+    "x": -100.1,
+    "y": 427.5,
+    "z": 134.2,
+    "speed": 1.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p087-chemin-eugene-grasset-left.png",
+   "calls": 138,
+   "triangles": 4911391,
+   "state": "debug",
+   "player": {
+    "x": -100.1,
+    "y": 427.5,
+    "z": 134.2,
+    "speed": 1.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p087-chemin-eugene-grasset-right.png",
+   "calls": 140,
+   "triangles": 5133560,
+   "state": "debug",
+   "player": {
+    "x": -100.1,
+    "y": 427.5,
+    "z": 134.2,
+    "speed": 1.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p088-avenue-des-acacias-chase.png",
+   "calls": 201,
+   "triangles": 6872403,
+   "state": "ride",
+   "player": {
+    "x": -77,
+    "y": 427.8,
+    "z": 149.4,
+    "speed": 0.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p089-avenue-de-mon-loisir-chase.png",
+   "calls": 232,
+   "triangles": 7114243,
+   "state": "ride",
+   "player": {
+    "x": -25.3,
+    "y": 427.1,
+    "z": 184.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p090-avenue-de-montchoisi-chase.png",
+   "calls": 178,
+   "triangles": 5526002,
+   "state": "ride",
+   "player": {
+    "x": 22.5,
+    "y": 426.5,
+    "z": 190.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p090-avenue-de-montchoisi-left.png",
+   "calls": 132,
+   "triangles": 4776663,
+   "state": "debug",
+   "player": {
+    "x": 22.5,
+    "y": 426.5,
+    "z": 190.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p090-avenue-de-montchoisi-right.png",
+   "calls": 151,
+   "triangles": 5268574,
+   "state": "debug",
+   "player": {
+    "x": 22.5,
+    "y": 426.5,
+    "z": 190.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p091-quai-jurigoz-chase.png",
+   "calls": 169,
+   "triangles": 5839664,
+   "state": "ride",
+   "player": {
+    "x": 84.5,
+    "y": 445.4,
+    "z": 100.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p092-avenue-de-jurigoz-chase.png",
+   "calls": 180,
+   "triangles": 5914265,
+   "state": "ride",
+   "player": {
+    "x": 148.8,
+    "y": 445.9,
+    "z": 127.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p093-avenue-de-jurigoz-chase.png",
+   "calls": 176,
+   "triangles": 7270471,
+   "state": "ride",
+   "player": {
+    "x": 182.1,
+    "y": 442.1,
+    "z": 152.6,
+    "speed": 2.42
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p093-avenue-de-jurigoz-left.png",
+   "calls": 144,
+   "triangles": 5516302,
+   "state": "debug",
+   "player": {
+    "x": 182.2,
+    "y": 442.1,
+    "z": 152.7,
+    "speed": 2.45
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p093-avenue-de-jurigoz-right.png",
+   "calls": 138,
+   "triangles": 5213908,
+   "state": "debug",
+   "player": {
+    "x": 182.2,
+    "y": 442.1,
+    "z": 152.7,
+    "speed": 2.45
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p094-avenue-de-jurigoz-chase.png",
+   "calls": 155,
+   "triangles": 5821805,
+   "state": "ride",
+   "player": {
+    "x": 228.2,
+    "y": 435,
+    "z": 212.4,
+    "speed": 2.7
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p095-chemin-antoine-de-chandieu-chase.png",
+   "calls": 113,
+   "triangles": 5361286,
+   "state": "ride",
+   "player": {
+    "x": 320.7,
+    "y": 434.7,
+    "z": 182.1,
+    "speed": 0.87
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p096-chemin-de-montolivet-chase.png",
+   "calls": 165,
+   "triangles": 5630066,
+   "state": "ride",
+   "player": {
+    "x": 405.6,
+    "y": 433.7,
+    "z": 178.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p096-chemin-de-montolivet-left.png",
+   "calls": 172,
+   "triangles": 5768550,
+   "state": "debug",
+   "player": {
+    "x": 405.6,
+    "y": 433.7,
+    "z": 178.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p096-chemin-de-montolivet-right.png",
+   "calls": 117,
+   "triangles": 5118406,
+   "state": "debug",
+   "player": {
+    "x": 405.6,
+    "y": 433.7,
+    "z": 178.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p097-chemin-antoine-de-chandieu-chase.png",
+   "calls": 177,
+   "triangles": 5466257,
+   "state": "ride",
+   "player": {
+    "x": 675.3,
+    "y": 427.6,
+    "z": 224.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p098-chemin-antoine-de-chandieu-chase.png",
+   "calls": 112,
+   "triangles": 4648363,
+   "state": "ride",
+   "player": {
+    "x": 561.4,
+    "y": 428.6,
+    "z": 224,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p099-chemin-vermont-chase.png",
+   "calls": 113,
+   "triangles": 4789916,
+   "state": "ride",
+   "player": {
+    "x": 499.1,
+    "y": 419.3,
+    "z": 299.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p099-chemin-vermont-left.png",
+   "calls": 184,
+   "triangles": 5347675,
+   "state": "debug",
+   "player": {
+    "x": 499.1,
+    "y": 419.3,
+    "z": 299.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p099-chemin-vermont-right.png",
+   "calls": 115,
+   "triangles": 4250056,
+   "state": "debug",
+   "player": {
+    "x": 499.1,
+    "y": 419.3,
+    "z": 299.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p100-chemin-vermont-chase.png",
+   "calls": 139,
+   "triangles": 4887505,
+   "state": "ride",
+   "player": {
+    "x": 465.5,
+    "y": 419.1,
+    "z": 316.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p101-chemin-vermont-chase.png",
+   "calls": 121,
+   "triangles": 4756727,
+   "state": "ride",
+   "player": {
+    "x": 429.1,
+    "y": 418.9,
+    "z": 327.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p102-chemin-de-montolivet-chase.png",
+   "calls": 130,
+   "triangles": 5423789,
+   "state": "ride",
+   "player": {
+    "x": 380.1,
+    "y": 429.4,
+    "z": 225.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p102-chemin-de-montolivet-left.png",
+   "calls": 186,
+   "triangles": 5696517,
+   "state": "debug",
+   "player": {
+    "x": 380.1,
+    "y": 429.4,
+    "z": 225.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p102-chemin-de-montolivet-right.png",
+   "calls": 121,
+   "triangles": 4754471,
+   "state": "debug",
+   "player": {
+    "x": 380.1,
+    "y": 429.4,
+    "z": 225.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p103-chemin-vermont-chase.png",
+   "calls": 160,
+   "triangles": 6249057,
+   "state": "ride",
+   "player": {
+    "x": 355.6,
+    "y": 420.7,
+    "z": 329,
+    "speed": 1.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p104-chemin-vermont-chase.png",
+   "calls": 222,
+   "triangles": 7187410,
+   "state": "ride",
+   "player": {
+    "x": 317.3,
+    "y": 422.9,
+    "z": 317.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p105-unnamed-chase.png",
+   "calls": 130,
+   "triangles": 5289405,
+   "state": "ride",
+   "player": {
+    "x": 260.8,
+    "y": 428.4,
+    "z": 262.5,
+    "speed": 2.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p105-unnamed-left.png",
+   "calls": 192,
+   "triangles": 5651015,
+   "state": "debug",
+   "player": {
+    "x": 260.8,
+    "y": 428.4,
+    "z": 262.5,
+    "speed": 2.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p105-unnamed-right.png",
+   "calls": 130,
+   "triangles": 4606381,
+   "state": "debug",
+   "player": {
+    "x": 260.8,
+    "y": 428.4,
+    "z": 262.5,
+    "speed": 2.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p106-avenue-de-jurigoz-chase.png",
+   "calls": 190,
+   "triangles": 5925424,
+   "state": "ride",
+   "player": {
+    "x": 237.1,
+    "y": 431.8,
+    "z": 244.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p107-unnamed-chase.png",
+   "calls": 166,
+   "triangles": 6426966,
+   "state": "ride",
+   "player": {
+    "x": 152,
+    "y": 426.1,
+    "z": 246.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p108-avenue-de-montchoisi-chase.png",
+   "calls": 175,
+   "triangles": 5375148,
+   "state": "ride",
+   "player": {
+    "x": 98.1,
+    "y": 423.5,
+    "z": 252.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p108-avenue-de-montchoisi-left.png",
+   "calls": 133,
+   "triangles": 4459829,
+   "state": "debug",
+   "player": {
+    "x": 98.1,
+    "y": 423.5,
+    "z": 252.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p108-avenue-de-montchoisi-right.png",
+   "calls": 153,
+   "triangles": 5076418,
+   "state": "debug",
+   "player": {
+    "x": 98.1,
+    "y": 423.5,
+    "z": 252.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p109-chemin-de-passerose-chase.png",
+   "calls": 159,
+   "triangles": 5266626,
+   "state": "ride",
+   "player": {
+    "x": 67.6,
+    "y": 423.9,
+    "z": 252.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p110-avenue-maria-belgia-chase.png",
+   "calls": 250,
+   "triangles": 6312173,
+   "state": "ride",
+   "player": {
+    "x": 3.8,
+    "y": 422.9,
+    "z": 258.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p111-avenue-de-mon-loisir-chase.png",
+   "calls": 147,
+   "triangles": 5423677,
+   "state": "ride",
+   "player": {
+    "x": -59.8,
+    "y": 424,
+    "z": 211.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p111-avenue-de-mon-loisir-left.png",
+   "calls": 184,
+   "triangles": 5460019,
+   "state": "debug",
+   "player": {
+    "x": -59.8,
+    "y": 424,
+    "z": 211.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p111-avenue-de-mon-loisir-right.png",
+   "calls": 131,
+   "triangles": 4427301,
+   "state": "debug",
+   "player": {
+    "x": -59.8,
+    "y": 424,
+    "z": 211.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p112-avenue-antoine-michel-servan-chase.png",
+   "calls": 162,
+   "triangles": 5170075,
+   "state": "ride",
+   "player": {
+    "x": -91.8,
+    "y": 420,
+    "z": 263.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p113-unnamed-chase.png",
+   "calls": 183,
+   "triangles": 6472554,
+   "state": "ride",
+   "player": {
+    "x": -125.4,
+    "y": 419.9,
+    "z": 249.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p114-unnamed-chase.png",
+   "calls": 159,
+   "triangles": 5468240,
+   "state": "ride",
+   "player": {
+    "x": -147.3,
+    "y": 419.4,
+    "z": 276.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p114-unnamed-left.png",
+   "calls": 179,
+   "triangles": 5336064,
+   "state": "debug",
+   "player": {
+    "x": -147.3,
+    "y": 419.4,
+    "z": 276.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p114-unnamed-right.png",
+   "calls": 136,
+   "triangles": 4394392,
+   "state": "debug",
+   "player": {
+    "x": -147.3,
+    "y": 419.4,
+    "z": 276.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p115-avenue-de-mon-loisir-chase.png",
+   "calls": 160,
+   "triangles": 5220340,
+   "state": "ride",
+   "player": {
+    "x": -201.6,
+    "y": 418.9,
+    "z": 307.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p116-unnamed-chase.png",
+   "calls": 131,
+   "triangles": 4956612,
+   "state": "ride",
+   "player": {
+    "x": -268,
+    "y": 418,
+    "z": 289.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p117-avenue-de-l-elysee-chase.png",
+   "calls": 136,
+   "triangles": 5319624,
+   "state": "ride",
+   "player": {
+    "x": -308.7,
+    "y": 415.8,
+    "z": 306.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p117-avenue-de-l-elysee-left.png",
+   "calls": 189,
+   "triangles": 5853022,
+   "state": "debug",
+   "player": {
+    "x": -308.7,
+    "y": 415.8,
+    "z": 306.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p117-avenue-de-l-elysee-right.png",
+   "calls": 132,
+   "triangles": 4743976,
+   "state": "debug",
+   "player": {
+    "x": -308.7,
+    "y": 415.8,
+    "z": 306.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p118-avenue-d-ouchy-chase.png",
+   "calls": 190,
+   "triangles": 6275852,
+   "state": "ride",
+   "player": {
+    "x": -345.7,
+    "y": 414.2,
+    "z": 244.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p119-unnamed-chase.png",
+   "calls": 146,
+   "triangles": 5586084,
+   "state": "ride",
+   "player": {
+    "x": -387.2,
+    "y": 412.2,
+    "z": 282.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p120-chemin-des-delices-chase.png",
+   "calls": 192,
+   "triangles": 6200484,
+   "state": "ride",
+   "player": {
+    "x": -453.6,
+    "y": 410.6,
+    "z": 227.3,
+    "speed": 0.21
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p120-chemin-des-delices-left.png",
+   "calls": 130,
+   "triangles": 5169332,
+   "state": "debug",
+   "player": {
+    "x": -453.6,
+    "y": 410.6,
+    "z": 227.3,
+    "speed": 0.21
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p120-chemin-des-delices-right.png",
+   "calls": 143,
+   "triangles": 5560890,
+   "state": "debug",
+   "player": {
+    "x": -453.6,
+    "y": 410.6,
+    "z": 227.3,
+    "speed": 0.21
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p121-promenade-de-la-ficelle-chase.png",
+   "calls": 196,
+   "triangles": 6199026,
+   "state": "ride",
+   "player": {
+    "x": -478.6,
+    "y": 406.9,
+    "z": 317.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p122-avenue-du-grammont-chase.png",
+   "calls": 126,
+   "triangles": 5130086,
+   "state": "ride",
+   "player": {
+    "x": -520,
+    "y": 406.6,
+    "z": 298.6,
+    "speed": 0.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p123-avenue-floreal-chase.png",
+   "calls": 132,
+   "triangles": 5319775,
+   "state": "ride",
+   "player": {
+    "x": -564.4,
+    "y": 407.7,
+    "z": 251.1,
+    "speed": 1.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p123-avenue-floreal-left.png",
+   "calls": 163,
+   "triangles": 5738802,
+   "state": "debug",
+   "player": {
+    "x": -564.4,
+    "y": 407.7,
+    "z": 251.1,
+    "speed": 1.35
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p123-avenue-floreal-right.png",
+   "calls": 112,
+   "triangles": 5055896,
+   "state": "debug",
+   "player": {
+    "x": -564.4,
+    "y": 407.7,
+    "z": 251.1,
+    "speed": 1.35
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p124-unnamed-chase.png",
+   "calls": 179,
+   "triangles": 5787318,
+   "state": "ride",
+   "player": {
+    "x": -600.9,
+    "y": 402.3,
+    "z": 293.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p125-avenue-frederic-cesar-de-la--chase.png",
+   "calls": 183,
+   "triangles": 5914892,
+   "state": "ride",
+   "player": {
+    "x": -632.6,
+    "y": 406.1,
+    "z": 233.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p126-avenue-edouard-rod-chase.png",
+   "calls": 163,
+   "triangles": 6476326,
+   "state": "ride",
+   "player": {
+    "x": -744.3,
+    "y": 403.9,
+    "z": 250.4,
+    "speed": 1.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p126-avenue-edouard-rod-left.png",
+   "calls": 156,
+   "triangles": 5152078,
+   "state": "debug",
+   "player": {
+    "x": -744.3,
+    "y": 403.9,
+    "z": 250.4,
+    "speed": 1.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p126-avenue-edouard-rod-right.png",
+   "calls": 115,
+   "triangles": 4753301,
+   "state": "debug",
+   "player": {
+    "x": -744.3,
+    "y": 403.9,
+    "z": 250.4,
+    "speed": 1.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p127-unnamed-chase.png",
+   "calls": 194,
+   "triangles": 5958805,
+   "state": "ride",
+   "player": {
+    "x": -817.2,
+    "y": 400.6,
+    "z": 284.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p128-chemin-de-bellerive-chase.png",
+   "calls": 103,
+   "triangles": 4554429,
+   "state": "ride",
+   "player": {
+    "x": -858.4,
+    "y": 404,
+    "z": 250.6,
+    "speed": 2.84
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p129-avenue-henri-warnery-chase.png",
+   "calls": 117,
+   "triangles": 4756806,
+   "state": "ride",
+   "player": {
+    "x": -851,
+    "y": 394,
+    "z": 370.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p129-avenue-henri-warnery-left.png",
+   "calls": 104,
+   "triangles": 4556343,
+   "state": "debug",
+   "player": {
+    "x": -851,
+    "y": 394,
+    "z": 370.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p129-avenue-henri-warnery-right.png",
+   "calls": 197,
+   "triangles": 5501194,
+   "state": "debug",
+   "player": {
+    "x": -851,
+    "y": 394,
+    "z": 370.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p130-avenue-edouard-rod-chase.png",
+   "calls": 158,
+   "triangles": 6561785,
+   "state": "ride",
+   "player": {
+    "x": -800.8,
+    "y": 394.5,
+    "z": 392.7,
+    "speed": 2.04
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p131-avenue-henri-warnery-chase.png",
+   "calls": 125,
+   "triangles": 4948416,
+   "state": "ride",
+   "player": {
+    "x": -765,
+    "y": 392.2,
+    "z": 449.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p132-chemin-des-mouettes-chase.png",
+   "calls": 200,
+   "triangles": 6154714,
+   "state": "ride",
+   "player": {
+    "x": -683.9,
+    "y": 396.5,
+    "z": 419.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p132-chemin-des-mouettes-left.png",
+   "calls": 121,
+   "triangles": 5104679,
+   "state": "debug",
+   "player": {
+    "x": -683.9,
+    "y": 396.5,
+    "z": 419.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p132-chemin-des-mouettes-right.png",
+   "calls": 153,
+   "triangles": 5494808,
+   "state": "debug",
+   "player": {
+    "x": -683.9,
+    "y": 396.5,
+    "z": 419.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p133-chemin-auguste-pidou-chase.png",
+   "calls": 122,
+   "triangles": 5225192,
+   "state": "ride",
+   "player": {
+    "x": -654.8,
+    "y": 396.8,
+    "z": 440.3,
+    "speed": 0.65
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p134-avenue-frederic-cesar-de-la--chase.png",
+   "calls": 188,
+   "triangles": 5891125,
+   "state": "ride",
+   "player": {
+    "x": -620.9,
+    "y": 399.2,
+    "z": 399.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p135-rue-des-fontenailles-chase.png",
+   "calls": 129,
+   "triangles": 5002556,
+   "state": "ride",
+   "player": {
+    "x": -569.7,
+    "y": 400,
+    "z": 417.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p135-rue-des-fontenailles-left.png",
+   "calls": 128,
+   "triangles": 4703610,
+   "state": "debug",
+   "player": {
+    "x": -569.7,
+    "y": 400,
+    "z": 417.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p135-rue-des-fontenailles-right.png",
+   "calls": 201,
+   "triangles": 5589800,
+   "state": "debug",
+   "player": {
+    "x": -569.7,
+    "y": 400,
+    "z": 417.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p136-avenue-du-grammont-chase.png",
+   "calls": 173,
+   "triangles": 6768543,
+   "state": "ride",
+   "player": {
+    "x": -527,
+    "y": 404.7,
+    "z": 336.1,
+    "speed": 1.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p137-promenade-de-la-ficelle-chase.png",
+   "calls": 162,
+   "triangles": 5905859,
+   "state": "ride",
+   "player": {
+    "x": -487.5,
+    "y": 404.2,
+    "z": 356.8,
+    "speed": 1.62
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p138-avenue-d-ouchy-chase.png",
+   "calls": 203,
+   "triangles": 5759568,
+   "state": "ride",
+   "player": {
+    "x": -419.1,
+    "y": 404.6,
+    "z": 402.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p138-avenue-d-ouchy-left.png",
+   "calls": 132,
+   "triangles": 5089367,
+   "state": "debug",
+   "player": {
+    "x": -419.1,
+    "y": 404.6,
+    "z": 402.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p138-avenue-d-ouchy-right.png",
+   "calls": 142,
+   "triangles": 4758299,
+   "state": "debug",
+   "player": {
+    "x": -419.1,
+    "y": 404.6,
+    "z": 402.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p139-chemin-de-brillancourt-chase.png",
+   "calls": 132,
+   "triangles": 4828442,
+   "state": "ride",
+   "player": {
+    "x": -371.4,
+    "y": 407.1,
+    "z": 433.2,
+    "speed": 0.59
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p140-chemin-de-beau-rivage-chase.png",
+   "calls": 160,
+   "triangles": 5398642,
+   "state": "ride",
+   "player": {
+    "x": -280.4,
+    "y": 414.6,
+    "z": 419.4,
+    "speed": 1.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p141-unnamed-chase.png",
+   "calls": 257,
+   "triangles": 6233049,
+   "state": "ride",
+   "player": {
+    "x": -247.4,
+    "y": 419.5,
+    "z": 375.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p141-unnamed-left.png",
+   "calls": 127,
+   "triangles": 4531071,
+   "state": "debug",
+   "player": {
+    "x": -247.4,
+    "y": 419.5,
+    "z": 375.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p141-unnamed-right.png",
+   "calls": 143,
+   "triangles": 4584215,
+   "state": "debug",
+   "player": {
+    "x": -247.4,
+    "y": 419.5,
+    "z": 375.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p142-unnamed-chase.png",
+   "calls": 171,
+   "triangles": 5733253,
+   "state": "ride",
+   "player": {
+    "x": -222.4,
+    "y": 421.1,
+    "z": 420.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p143-avenue-de-l-elysee-chase.png",
+   "calls": 135,
+   "triangles": 4630121,
+   "state": "ride",
+   "player": {
+    "x": -167.1,
+    "y": 418.8,
+    "z": 358.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p144-avenue-de-l-elysee-chase.png",
+   "calls": 167,
+   "triangles": 5001421,
+   "state": "ride",
+   "player": {
+    "x": -59.9,
+    "y": 416.9,
+    "z": 417.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p144-avenue-de-l-elysee-left.png",
+   "calls": 133,
+   "triangles": 4616851,
+   "state": "debug",
+   "player": {
+    "x": -59.9,
+    "y": 416.9,
+    "z": 417.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p144-avenue-de-l-elysee-right.png",
+   "calls": 177,
+   "triangles": 4749917,
+   "state": "debug",
+   "player": {
+    "x": -59.9,
+    "y": 416.9,
+    "z": 417.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p145-avenue-antoine-michel-servan-chase.png",
+   "calls": 130,
+   "triangles": 4425116,
+   "state": "ride",
+   "player": {
+    "x": 26.5,
+    "y": 418.5,
+    "z": 360.2,
+    "speed": 0.13
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p146-chemin-de-passerose-chase.png",
+   "calls": 125,
+   "triangles": 4414834,
+   "state": "ride",
+   "player": {
+    "x": 104,
+    "y": 421.4,
+    "z": 334.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p147-chemin-de-passerose-chase.png",
+   "calls": 180,
+   "triangles": 5180814,
+   "state": "ride",
+   "player": {
+    "x": 133.3,
+    "y": 420.8,
+    "z": 358.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p147-chemin-de-passerose-left.png",
+   "calls": 138,
+   "triangles": 4364471,
+   "state": "debug",
+   "player": {
+    "x": 133.3,
+    "y": 420.8,
+    "z": 358.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p147-chemin-de-passerose-right.png",
+   "calls": 149,
+   "triangles": 4807757,
+   "state": "debug",
+   "player": {
+    "x": 133.3,
+    "y": 420.8,
+    "z": 358.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p148-chemin-des-allinges-chase.png",
+   "calls": 135,
+   "triangles": 4591830,
+   "state": "ride",
+   "player": {
+    "x": 176.7,
+    "y": 425,
+    "z": 403.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p149-chemin-de-montolivet-chase.png",
+   "calls": 127,
+   "triangles": 4718528,
+   "state": "ride",
+   "player": {
+    "x": 233.4,
+    "y": 423.4,
+    "z": 381.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p150-avenue-de-montchoisi-chase.png",
+   "calls": 165,
+   "triangles": 6088928,
+   "state": "ride",
+   "player": {
+    "x": 263.8,
+    "y": 422.5,
+    "z": 369.7,
+    "speed": 0.57
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p150-avenue-de-montchoisi-left.png",
+   "calls": 161,
+   "triangles": 5150303,
+   "state": "debug",
+   "player": {
+    "x": 263.8,
+    "y": 422.5,
+    "z": 369.7,
+    "speed": 0.57
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p150-avenue-de-montchoisi-right.png",
+   "calls": 137,
+   "triangles": 4586923,
+   "state": "debug",
+   "player": {
+    "x": 263.8,
+    "y": 422.5,
+    "z": 369.7,
+    "speed": 0.57
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p151-unnamed-chase.png",
+   "calls": 159,
+   "triangles": 6055525,
+   "state": "ride",
+   "player": {
+    "x": 311.8,
+    "y": 418,
+    "z": 413.9,
+    "speed": 4.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p152-avenue-de-montchoisi-chase.png",
+   "calls": 182,
+   "triangles": 5346854,
+   "state": "ride",
+   "player": {
+    "x": 373,
+    "y": 420,
+    "z": 412.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p153-chemin-de-la-vuachere-chase.png",
+   "calls": 161,
+   "triangles": 5158767,
+   "state": "ride",
+   "player": {
+    "x": 433.3,
+    "y": 419.4,
+    "z": 408.2,
+    "speed": 0.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p153-chemin-de-la-vuachere-left.png",
+   "calls": 184,
+   "triangles": 5046166,
+   "state": "debug",
+   "player": {
+    "x": 433.3,
+    "y": 419.4,
+    "z": 408.2,
+    "speed": 0.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p153-chemin-de-la-vuachere-right.png",
+   "calls": 118,
+   "triangles": 4299595,
+   "state": "debug",
+   "player": {
+    "x": 433.3,
+    "y": 419.4,
+    "z": 408.2,
+    "speed": 0.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p154-campagne-de-pierraz-portay-chase.png",
+   "calls": 120,
+   "triangles": 4456603,
+   "state": "ride",
+   "player": {
+    "x": 514.8,
+    "y": 430.4,
+    "z": 416.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p155-campagne-de-pierraz-portay-chase.png",
+   "calls": 163,
+   "triangles": 5297043,
+   "state": "ride",
+   "player": {
+    "x": 631.4,
+    "y": 445.1,
+    "z": 365.8,
+    "speed": 1.41
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p156-avenue-charles-ferdinand-ram-chase.png",
+   "calls": 184,
+   "triangles": 5423778,
+   "state": "ride",
+   "player": {
+    "x": 584.1,
+    "y": 419.4,
+    "z": 496.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p156-avenue-charles-ferdinand-ram-left.png",
+   "calls": 123,
+   "triangles": 4200050,
+   "state": "debug",
+   "player": {
+    "x": 584.1,
+    "y": 419.4,
+    "z": 496.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p156-avenue-charles-ferdinand-ram-right.png",
+   "calls": 138,
+   "triangles": 4941154,
+   "state": "debug",
+   "player": {
+    "x": 584.1,
+    "y": 419.4,
+    "z": 496.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p157-avenue-charles-ferdinand-ram-chase.png",
+   "calls": 161,
+   "triangles": 5800007,
+   "state": "ride",
+   "player": {
+    "x": 478.1,
+    "y": 419.6,
+    "z": 454.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p158-chemin-de-montolivet-chase.png",
+   "calls": 165,
+   "triangles": 5858424,
+   "state": "ride",
+   "player": {
+    "x": 233.6,
+    "y": 414.9,
+    "z": 500,
+    "speed": 3.36
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p159-chemin-des-allinges-chase.png",
+   "calls": 166,
+   "triangles": 5986731,
+   "state": "ride",
+   "player": {
+    "x": 171.5,
+    "y": 423.6,
+    "z": 489.3,
+    "speed": 1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p159-chemin-des-allinges-left.png",
+   "calls": 194,
+   "triangles": 5097732,
+   "state": "debug",
+   "player": {
+    "x": 171.5,
+    "y": 423.6,
+    "z": 489.3,
+    "speed": 1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p159-chemin-des-allinges-right.png",
+   "calls": 125,
+   "triangles": 4074698,
+   "state": "debug",
+   "player": {
+    "x": 171.5,
+    "y": 423.6,
+    "z": 489.3,
+    "speed": 1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p160-avenue-fantaisie-chase.png",
+   "calls": 186,
+   "triangles": 5735104,
+   "state": "ride",
+   "player": {
+    "x": 89,
+    "y": 415.3,
+    "z": 490.1,
+    "speed": 0.75
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p161-avenue-de-l-elysee-chase.png",
+   "calls": 175,
+   "triangles": 4919185,
+   "state": "ride",
+   "player": {
+    "x": -4,
+    "y": 414.6,
+    "z": 460.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p162-unnamed-chase.png",
+   "calls": 190,
+   "triangles": 5423584,
+   "state": "ride",
+   "player": {
+    "x": -152.8,
+    "y": 413.6,
+    "z": 499.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p162-unnamed-left.png",
+   "calls": 210,
+   "triangles": 6380567,
+   "state": "debug",
+   "player": {
+    "x": -152.8,
+    "y": 413.6,
+    "z": 499.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p162-unnamed-right.png",
+   "calls": 134,
+   "triangles": 4735750,
+   "state": "debug",
+   "player": {
+    "x": -152.8,
+    "y": 413.6,
+    "z": 499.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p163-unnamed-chase.png",
+   "calls": 133,
+   "triangles": 4714440,
+   "state": "ride",
+   "player": {
+    "x": -200.7,
+    "y": 416.5,
+    "z": 466.3,
+    "speed": 0.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p164-chemin-de-beau-rivage-chase.png",
+   "calls": 183,
+   "triangles": 6207969,
+   "state": "ride",
+   "player": {
+    "x": -291,
+    "y": 410.4,
+    "z": 460.1,
+    "speed": 3.54
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p165-chemin-de-roseneck-chase.png",
+   "calls": 148,
+   "triangles": 5145784,
+   "state": "ride",
+   "player": {
+    "x": -442.7,
+    "y": 397.3,
+    "z": 498.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p165-chemin-de-roseneck-left.png",
+   "calls": 195,
+   "triangles": 5285582,
+   "state": "debug",
+   "player": {
+    "x": -442.7,
+    "y": 397.3,
+    "z": 498.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p165-chemin-de-roseneck-right.png",
+   "calls": 132,
+   "triangles": 4561943,
+   "state": "debug",
+   "player": {
+    "x": -442.7,
+    "y": 397.3,
+    "z": 498.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p166-unnamed-chase.png",
+   "calls": 192,
+   "triangles": 5788134,
+   "state": "ride",
+   "player": {
+    "x": -512.5,
+    "y": 397.3,
+    "z": 471.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p167-passage-francois-louis-bocio-chase.png",
+   "calls": 117,
+   "triangles": 4834240,
+   "state": "ride",
+   "player": {
+    "x": -590.9,
+    "y": 395.8,
+    "z": 481.5,
+    "speed": 0.64
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p168-chemin-auguste-pidou-chase.png",
+   "calls": 120,
+   "triangles": 4872237,
+   "state": "ride",
+   "player": {
+    "x": -674.3,
+    "y": 394.7,
+    "z": 474.3,
+    "speed": 1.11
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p168-chemin-auguste-pidou-left.png",
+   "calls": 149,
+   "triangles": 5254429,
+   "state": "debug",
+   "player": {
+    "x": -674.4,
+    "y": 394.7,
+    "z": 474.4,
+    "speed": 1.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p168-chemin-auguste-pidou-right.png",
+   "calls": 119,
+   "triangles": 4851728,
+   "state": "debug",
+   "player": {
+    "x": -674.4,
+    "y": 394.7,
+    "z": 474.4,
+    "speed": 1.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/p169-avenue-edouard-rod-chase.png",
+   "calls": 101,
+   "triangles": 4387363,
+   "state": "ride",
+   "player": {
+    "x": -859.2,
+    "y": 388.7,
+    "z": 455.5,
+    "speed": 2.97
+   }
+  }
+ ]
+}

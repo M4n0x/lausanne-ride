@@ -1,0 +1,110 @@
+[
+ {
+  "name": "p050-terrasse-chase",
+  "teleport": [
+   -341.3,
+   -829.8,
+   2.006
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p053-terrasse-chase",
+  "teleport": [
+   -308.7,
+   -810.3,
+   -0.969
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p047-terrasse-chase",
+  "teleport": [
+   -370.3,
+   -861.3,
+   -2.943
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p049-terrasse-chase",
+  "teleport": [
+   -345.5,
+   -857.5,
+   -2.676
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "x16-pont-chauderon",
+  "cam": [
+   -820,
+   496,
+   -825,
+   -792,
+   487,
+   -860
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "chauderon-lifts-below",
+  "cam": [
+   -835,
+   474,
+   -875,
+   -811,
+   484,
+   -853
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "chauderon-west-pylons",
+  "cam": [
+   -806,
+   490,
+   -822,
+   -818,
+   492,
+   -804
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "chauderon-east-pylons",
+  "cam": [
+   -738,
+   492,
+   -972,
+   -721,
+   493,
+   -998
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "p009-pont-chauderon-chase",
+  "teleport": [
+   -792.6,
+   -854.9,
+   0.46
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "v15a-terrasse-jm-chase",
+  "teleport": [
+   -335.4,
+   -826.9,
+   -1.08
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ }
+]

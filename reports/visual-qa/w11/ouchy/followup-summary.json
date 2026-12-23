@@ -1,0 +1,135 @@
+{
+ "ready": true,
+ "loadMs": 2008,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 33,
+  "layers": {
+   "rail": 10,
+   "metro": 10,
+   "signs": 14,
+   "boats": 15,
+   "grass": 15,
+   "people": 35,
+   "traffic": 106,
+   "docks": 116,
+   "props": 215,
+   "landmarks": 260,
+   "heroes": 315,
+   "audio": 316,
+   "hero-ouchy": 342,
+   "hero-gare": 351,
+   "trees": 550,
+   "walls": 570,
+   "hero-palud": 702,
+   "horizon": 809,
+   "hero-lakeside": 917,
+   "buildings": 939,
+   "sky": 1024,
+   "hero-flon": 1038,
+   "terrain": 1070,
+   "hero-stfrancois": 1108,
+   "clouds": 1369,
+   "water": 1402,
+   "roads": 1685
+  },
+  "colliders": {
+   "traffic": 47,
+   "metro": 47,
+   "roads": 106,
+   "docks": 116,
+   "heroes": 315,
+   "rail": 316,
+   "hero-ouchy": 327,
+   "hero-gare": 351,
+   "hero-stfrancois": 357,
+   "hero-flon": 385,
+   "hero-palud": 387,
+   "hero-lakeside": 387,
+   "props": 422,
+   "trees": 550,
+   "walls": 570,
+   "buildings": 668
+  },
+  "ready": 1819,
+  "warmup": 35
+ },
+ "errors": [],
+ "frames": 479,
+ "loaded": {
+  "requests": 180,
+  "bytes": 28308813,
+  "failed": 0
+ },
+ "render": {
+  "calls": 128,
+  "triangles": 3980029,
+  "geometries": 374,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/ouchy/f01-p083-bellerive-pit.png",
+   "calls": 188,
+   "triangles": 4173737,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/ouchy/f02-p020-building-footpath.png",
+   "calls": 142,
+   "triangles": 4750886,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/ouchy/f03-p061-floating-pergola.png",
+   "calls": 179,
+   "triangles": 4867291,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/ouchy/f04-p114-denantou-pyramids.png",
+   "calls": 200,
+   "triangles": 4841599,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/ouchy/f05-p098-quay-tip.png",
+   "calls": 128,
+   "triangles": 3980029,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

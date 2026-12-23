@@ -7,7 +7,7 @@
 //   near LOD (built after `ready`, spread over frames, ~95k triangles): openings with reveals, cornices with
 //     modillions, relief panels, vestibule, dormers, lamps, tie rods, truss lattices, knee braces …
 // ≤ 7 draw calls at a time (one mesh per material per LOD). CPU per frame: one distance test (+ clock redraw every 30 s).
-import { Builder } from './geom.js';
+import { Builder, rgb, faceNormal } from './geom.js';
 import { stationTasks } from './station.js';
 import { buildCanopies } from './canopy.js';
 import { createMaterials } from './materials.js';
@@ -67,6 +67,28 @@ function buildSigns(B, D, hall, G) {
   }
 }
 
+/** Closed passages through the ground floor (visual QA gare-w11-02): plaster walls along the corridor edges inside
+ *  the building and a ceiling, from gare.json interior (pipeline: footprint cells that a way's corridor crosses).
+ *  Without them the footways ran through the hollow shell (single-sided facades seen from behind). */
+function buildInterior(B, D) {
+  const I = D.interior;
+  if (!I) return;
+  const H = I.height, wallCol = rgb('#b9ae9b'), ceilCol = rgb('#8f877a'), base = rgb('#6e675c');
+  const face = (pts, want, col) => {
+    const n = faceNormal(pts);
+    B.poly(n[0] * want[0] + n[1] * want[1] + n[2] * want[2] >= 0 ? pts : pts.slice().reverse(), col);
+  };
+  B.use('stone');
+  for (const [ua, va, ub, vb, g, side] of I.walls) {
+    const want = side === 1 ? [0, 0, -1] : side === -1 ? [0, 0, 1] : side === 2 ? [-1, 0, 0] : [1, 0, 0];
+    const o = 0.02; // a hair into the passage
+    const du = want[0] * o, dv = want[2] * o;
+    face([[ua + du, g - 0.4, va + dv], [ub + du, g - 0.4, vb + dv], [ub + du, g + H, vb + dv], [ua + du, g + H, va + dv]], want, wallCol);
+    face([[ua + 2 * du, g - 0.4, va + 2 * dv], [ub + 2 * du, g - 0.4, vb + 2 * dv], [ub + 2 * du, g + 0.25, vb + 2 * dv], [ua + 2 * du, g + 0.25, va + 2 * dv]], want, base); // skirting
+  }
+  for (const [ua, va, ub, vb, g] of I.ceil) face([[ua, g + H, va], [ub, g + H, va], [ub, g + H, vb], [ua, g + H, vb]], [0, -1, 0], ceilCol);
+}
+
 export default {
   name: 'hero-gare',
   async load(ctx) {
@@ -117,7 +139,7 @@ export default {
     let near = [];
     const Bn = new Builder();
     const outN = {};
-    const tasks = [...stationTasks(Bn, D, env, 'near', outN), () => buildCanopies(Bn, D, 'near'), () => buildSigns(Bn, D, outN.hallSigns, outN.G)];
+    const tasks = [...stationTasks(Bn, D, env, 'near', outN), () => buildCanopies(Bn, D, 'near'), () => buildSigns(Bn, D, outN.hallSigns, outN.G), () => buildInterior(Bn, D)];
     let tStart = null, pbrStarted = false;
     const stepNear = () => {
       if (!tasks.length) return;

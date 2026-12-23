@@ -1523,6 +1523,15 @@ def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp
     b0 = float(tmin[ground].min()) if ground.any() else gmin
     tm = np.where(np.isfinite(tmin), tmin, b0)
     base = b0 + np.round((tm - b0) / pitch) * pitch          # floor lines stay aligned across facades
+    # a facade along a sloping street (> 1 m of fall): the ground floor starts at its highest street point, so
+    # no shop window / arch / fascia sinks under the uphill pavement (QA oldtown-w11-17); downhill the plinth
+    # grows (a raised ground floor, as real buildings on Lausanne's slopes). Floor lines of such facades no
+    # longer align with the building's other facades
+    tmax = np.full(nP, -np.inf)
+    np.maximum.at(tmax, pid[vertical], tv[vertical].max(axis=1))
+    sloped = ground & np.isfinite(tmax) & (tmax - tm > 1.0)
+    base = np.where(sloped, tmax, base)
+    stats['sloped_facades_raised'] += int(sloped.sum())
     flags = np.full(nP, F_FACADE | (F_TALL if tall else 0), dtype=np.int64)
     if kind_win == K_WALL_WIN:
         nb = np.floor(L / module)
@@ -1936,6 +1945,11 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
     drop_polys = [o['poly'] for o in osm_b if o['id'] in DROP_ROOF_WAYS and not o['poly'].is_empty]
     drop_union = shapely.union_all(drop_polys).buffer(0.3) if drop_polys else None
     log('drop roof ways', len(drop_polys))
+    dropped_slabs = []
+    try:
+        metro_ent = [(e['x'], e['z']) for e in json.load(open(os.path.join(ROOT, 'public/data/metro/metro.json')))['entrances']]
+    except Exception:
+        metro_ent = None
     limit = int(os.environ.get('BLD_LIMIT', '0'))  # debugging only: stop after N buildings
     for bi, b in enumerate(all_b):
         if limit and bi >= limit:
@@ -1943,6 +1957,41 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         fp = b['fp']
         if drop_union is not None and b['walls'] is None and fp.intersection(drop_union).area > 0.5 * fp.area:
             stats_fac['dropped_stair_roofs'] += 1     # canopy over the Escaliers du Marché (heroes layer roof)
+            continue
+        # open structures (no collider: canopies, open buildings, roof-only slabs) whose roof lies at the
+        # ground: car-park / plaza roofs at street level (the Riponne), not shelters. Drawn they hovered as
+        # beige slabs over ramps and squares (QA w11 oldtown-w11-07). Removed whole; listed in meta for terrain
+        open_kind = b['kind'] in NO_COLLIDER_KINDS or id(b) in canopy_ids
+        deep_ = False
+        if open_kind and b['roofs']:
+            rT_ = np.concatenate([rT for (_, rT, _) in b['roofs']])
+            cen_ = rT_.mean(axis=1)
+            deep_ = False
+            if b['walls'] is not None and b['kind'] == 'Flugdach':
+                Wv_ = b['walls'].reshape(-1, 3)
+                deep_ = float((Wv_[:, 1] - terrain.height(Wv_[:, 0], Wv_[:, 2])).min()) < -20.0
+            # (a 'canopy roof' over walls 20 m into the ground is the lid of an underground structure whose top
+            # is a park / esplanade in reality (Montbenon): drawn over the DTM it was a ceiling, QA flon-w11-04)
+            # ... but only when fully buried: a wall standing > 2 m above the terrain is a real facade (the
+            # Montbenon car park's 19 m front on Allée Ernest-Ansermet, QA w11 regression gare-w11-05). Then the
+            # walls stay and only the roof pieces at the ground go (below)
+            exposed_ = 0.0
+            if b['walls'] is not None and len(b['walls']):
+                Wv_ = b['walls'].reshape(-1, 3)
+                exposed_ = float((Wv_[:, 1] - terrain.height(Wv_[:, 0], Wv_[:, 2])).max())
+            buried_ = exposed_ <= 2.0
+            if not buried_:
+                stats_fac['ground_slabs_kept_facade'] += 1
+            if buried_ and (deep_ or float(np.median(cen_[:, 1] - terrain.height(cen_[:, 0], cen_[:, 2]))) < 1.0):
+                stats_fac['dropped_ground_slabs'] += 1
+                dropped_slabs.append((bi, round(fp.centroid.x), round(fp.centroid.y), b['kind']))
+                continue
+        # small roof-only canopies over a metro entrance: the metro layer draws the entrance and its canopy
+        # (QA gare-w11-09: a lone slab on one pillar on Place de la Gare)
+        if id(b) in canopy_ids and b['walls'] is None and fp.area < 200 and metro_ent is not None \
+                and fp.distance(shapely.MultiPoint(metro_ent)) < 8.0:
+            stats_fac['dropped_metro_canopies'] += 1
+            dropped_slabs.append((bi, round(fp.centroid.x), round(fp.centroid.y), 'metro canopy'))
             continue
         gmin = terrain.min_under(fp)
         seed = h32(b['uuid'])
@@ -2018,6 +2067,21 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             if gap is not None:
                 for q in polys_of(gap):
                     cuts.append((q.buffer(0.05, join_style='mitre'), roof_cap(q), 'local', -1))
+        elif b['walls'] is not None and b['roofs'] and not tiny and b['kind'] == 'Offenes Gebaeude':
+            # open structures (no collider) that ways run through: a covered ramp / walk under a deck (way
+            # 363725083 through block 800 under the Terrasse Jean-Monnet, QA flon-w11-02) showed the inside of
+            # the block. Render-only passage: walls cut, a ceiling and a floor along the way
+            allroof = np.concatenate([rT for (_, rT, _) in b['roofs']])
+            rc = allroof.mean(axis=1)
+            for h, pc in ways.through(fp.buffer(0.3, join_style='mitre'), min_len=3.0, tails=True):
+                q = ways.corridor(h, pc, cap='round').intersection(fp.buffer(0.3, join_style='mitre'))
+                if q.is_empty or q.area < 1.0:
+                    continue
+                over = shapely.contains_xy(q.buffer(1.0), rc[:, 0], rc[:, 2])
+                cap_ = float(allroof[over][:, :, 1].min()) - 0.3 if over.any() else 1e9
+                for qq in polys_of(q):
+                    cuts.append((qq, cap_, 'local', -1))
+                stats_fac['open_structure_passages'] += 1
         b['cuts'] = cuts
 
         # walls
@@ -2032,7 +2096,12 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 isfloor = np.array([tuple(k) in keys for k in np.round(V * 20).astype(np.int64)])
             else:
                 isfloor = V[:, 1] <= V[:, 1].min() + 0.05
-            foot = isfloor & (V[:, 1] < ter + FOOT_CLEAR)
+            # (a floor vertex well above the building's lowest floor is the soffit of an overhang / arcade
+            # (an elevated floor part): pulled down it dragged the upper facade plane across the recessed ground
+            # floor as a white wedge (QA stfrancois-w11-04). Those only follow the terrain when within 1.2 m)
+            flo = float(V[isfloor, 1].min()) if isfloor.any() else -1e9
+            foot = isfloor & (V[:, 1] < ter + FOOT_CLEAR) & ((V[:, 1] < flo + 0.6) | (V[:, 1] < ter + 1.2))
+            stats['soffit_feet_kept'] += int((isfloor & (V[:, 1] < ter + FOOT_CLEAR) & ~foot).sum())
             if (not foot.any() or V[isfloor, 1].min() > gmin + 0.5 + FOOT_CLEAR) and b['kind'] not in NO_COLLIDER_KINDS \
                     and elevated_parts(b, terrain) < 0.5:
                 # a closed building whose base sits entirely above the DTM (it would float): ground it
@@ -2175,6 +2244,21 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 keep_ = ~shapely.contains_xy(drop_union, cen_[:, 0], cen_[:, 2])
                 stats_fac['dropped_stair_roof_tris'] += int((~keep_).sum())
                 T, n, area = T[keep_], n[keep_], area[keep_]
+            if open_kind and len(T):
+                # ... and of the others, the roof pieces at the ground (parts of slabs half buried in the DTM)
+                cen_ = T.mean(axis=1)
+                hi_ = cen_[:, 1] - terrain.height(cen_[:, 0], cen_[:, 2]) >= (4.0 if deep_ else 1.0)   # a kept esplanade lid: no ceiling a rider could be under
+                stats_fac['dropped_ground_slab_tris'] += int((~hi_).sum())
+                T, n, area = T[hi_], n[hi_], area[hi_]
+            if not open_kind and len(T):
+                # roof pieces lying on the ground (a roof park whose ground the terrain now lifts to the roof,
+                # Mon-Repos 1012, QA stfrancois-w11-01): drawn they z-fought with the lawn and paths
+                cen_ = T.mean(axis=1)
+                dz_ = np.abs(cen_[:, 1] - terrain.height(cen_[:, 0], cen_[:, 2]))
+                flat_ = np.abs(n[:, 1]) > 0.9
+                keep_ = ~(flat_ & (dz_ < 0.5))
+                stats_fac['ground_roof_tris_dropped'] += int((~keep_).sum())
+                T, n, area = T[keep_], n[keep_], area[keep_]
             cap, dropt = thin_roof_parts(T, area, fp, terrain)
             if dropt.any():
                 stats_fac['thin_roof_dropped_tris'] += int(dropt.sum())
@@ -2224,6 +2308,22 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             col_list.append(np.column_stack([np.clip(cols, 0, 255), (kinds << 6 | s6)]))
             roof_top = max(roof_top, float(T[:, :, 1].max()))
             stats['roof_tris'] += len(T)
+            # wide overhangs of walled buildings (kiosk butterfly roofs, cantilevered decks): a 0.2 m slab
+            # (underside + edge fascia) instead of a zero-thickness sheet (QA w11 ouchy-w11-05)
+            if wall_top is not None and b.get('kind') not in SHED_KINDS and len(T):
+                cen_ = T.mean(axis=1)
+                ov = ~shapely.contains_xy(fp.buffer(1.0), cen_[:, 0], cen_[:, 2])
+                ov &= cen_[:, 1] - terrain.height(cen_[:, 0], cen_[:, 2]) > 1.5
+                if ov.sum() >= 2:
+                    Ov = roof_skirts(T[ov], fp, terrain, None, 0.2)
+                    if len(Ov):
+                        tri_list.append(Ov)
+                        u_list.append(np.zeros((len(Ov), 3)))
+                        e_list.append(np.zeros((len(Ov), 3, 4)))
+                        col_list.append(np.column_stack([np.repeat(np.clip(wall_base[0] * 0.85, 0, 255)[None, :], len(Ov), axis=0),
+                                                         np.full(len(Ov), wall_kind_plain << 6 | s6)]))
+                        stats_fac['overhang_slab_tris'] += len(Ov)
+                        stats_fac['overhang_slab_roofs'] += 1
             # floating roof edges: skirt walls (walled buildings) / a fascia (roof-only canopies)
             if b.get('kind') not in SHED_KINDS and not cuts and (wall_top is not None or id(b) in canopy_ids):
                 Sk = roof_skirts(T, fp, terrain, wall_top)
@@ -2242,6 +2342,12 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         P_ = None
         if id(b) in canopy_ids and b['walls'] is None and b['roofs']:
             P_ = canopy_posts(fp, np.concatenate([rT for (_, rT, _) in b['roofs']]), terrain)
+            if len(P_) // 8 < 2 and fp.area > 25:
+                # a sizeable slab that only one post (or none) could carry: unsupported, dropped (QA gare-w11-09)
+                tri_list.clear(); col_list.clear(); u_list.clear(); e_list.clear()
+                stats_fac['dropped_unsupported_canopies'] += 1
+                dropped_slabs.append((bi, round(fp.centroid.x), round(fp.centroid.y), 'unsupported canopy'))
+                P_ = None
         elif tri_list and b['walls'] is not None and float(min(t_[:, :, 1].min() for t_ in tri_list)) > gmin + 0.5:
             # lifted structure (all of it above the ground, passages open below): posts under its underside
             P_ = canopy_posts(fp, np.concatenate(tri_list), terrain)
@@ -2411,6 +2517,8 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
     json.dump({'chunks': index}, open(os.path.join(OUT_RAW, 'chunks.json'), 'w'))
     json.dump(bera, open(os.path.join(OUT_RAW, 'eras.json'), 'w'))
     log('raw chunks written', len(index), 'tris', total_tris)
+    json.dump(dropped_slabs, open(os.path.join(OUT_RAW, 'dropped_slabs.json'), 'w'))
+    log('dropped ground slabs', dropped_slabs)
 
     # ---- footprints.bin.gz : 'CMF1' u32 count, then per ring: u32 id, f32 yMin, f32 yMax, u32 n, n*(f32 x, f32 z)
     buf = bytearray(b'CMF1')

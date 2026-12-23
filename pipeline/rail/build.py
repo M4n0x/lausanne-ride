@@ -434,6 +434,71 @@ for e in els:
             roofs.append(pg)
 canopy = unary_union(roofs).buffer(2.0) if roofs else Polygon()
 
+# ---------------------------------------------------------------- road bridges over the tracks (roads layer data)
+# Masts, portals and wire supports stand clear of road/foot bridge decks; wires pass under them (reduced system
+# height where the deck is low, as on the real line under Avenue Juste-Olivier, Pont de Chauderon ...).
+DECK_PAD = 0.8            # mast/portal clearance around a deck footprint (m)
+SYS_LO = 0.45             # messenger above contact wire at a low-clearance (bridge) support
+road_decks = []
+try:
+    _rb = json.load(open(os.path.join(ROOT, 'public/data/roads/bridges.json')))
+except FileNotFoundError:
+    _rb = {'structures': []}
+for st in _rb.get('structures', []):
+    S_ = np.array(st['stations'], float).reshape(-1, 5)
+    if len(S_) < 2:
+        continue
+    ch = LineString(S_[:, :2])
+    if ch.distance(all_tracks) > 15:
+        continue
+    hw = float(np.max(np.abs(S_[:, 3:5])))
+    ds = np.r_[0.0, np.cumsum(np.hypot(*np.diff(S_[:, :2], axis=0).T))]
+    road_decks.append({'name': st.get('name') or st['id'], 'ch': ch, 'ds': ds, 'y': S_[:, 2],
+                       'thick': float(st.get('thick', 1.0)), 'foot': Polygon(ch.buffer(hw, cap_style=2)),
+                       'env': ch.buffer(hw + DECK_PAD, cap_style=2)})
+
+
+def deck_levels(pt, env='env'):
+    """[(underside, top, deck)] of the road decks over the point (m)."""
+    out = []
+    for d in road_decks:
+        if d[env].contains(pt):
+            y = float(np.interp(d['ch'].project(pt), d['ds'], d['y']))
+            out.append((y - d['thick'], y, d))
+    return out
+
+
+def deck_clash(pt, y0, y1, env='env'):
+    """True when a deck over pt overlaps the height range [y0, y1]."""
+    return any(u < y1 and t > y0 for u, t, _ in deck_levels(pt, env))
+
+
+def deck_over_line(ln, y0, y1):
+    for d in road_decks:
+        if d['env'].intersects(ln):
+            x = d['env'].intersection(ln)
+            for t in np.linspace(0, 1, 7):
+                pt = x.interpolate(t, normalized=True) if x.geom_type == 'LineString' else x.representative_point()
+                if deck_clash(pt, y0, y1):
+                    return True
+    return False
+
+
+deck_moved = {'support': 0, 'mast': 0, 'portal': 0}
+
+
+def support_clash(g, yr):
+    """Wire support (cantilever / hanger hardware) at track point g, rail top yr, under or in a deck."""
+    return bool(road_decks) and deck_clash(Point(g), yr + CW_H - 0.3, yr + CW_H + SYS_H + 1.0)
+
+
+def arm_clash(c, g, s2, w2):
+    """Cantilever arm from mast c to track point g runs through a deck."""
+    if not road_decks:
+        return False
+    yr = float(np.interp(s2, w2['s'], w2['h'])) + RAIL_TOP
+    return deck_over_line(LineString([c, g]), yr + CW_H - 0.3, yr + CW_H + SYS_H + 1.0)
+
 # ---------------------------------------------------------------- catenary
 elec = [w for w in ways if w['tags'].get('electrified', 'no') != 'no']
 elec_lines = [(w, LineString(w['D'])) for w in elec]
@@ -448,6 +513,11 @@ def clear_spot(p):
     pt = Point(p)
     if all_tracks.distance(pt) < 2.9:
         return False
+    if road_decks and deck_levels(pt):
+        yb = bed_at(*p)[0]
+        if deck_clash(pt, yb - 1.0, yb + RAIL_TOP + CW_H + SYS_H + 1.5):
+            deck_moved['mast'] += 1
+            return False
     # on a platform only along its middle (masts stand on the island platforms at Lausanne)
     for pp in plat_polys:
         if pp.buffer(0.3).contains(pt) and pp.exterior.distance(pt) < 2.2:
@@ -465,6 +535,9 @@ for w in order:
             s += 6.0; continue
         p = np.array(L.interpolate(s).coords[0])
         if canopy.contains(Point(p)):
+            s += 6.0; continue
+        if support_clash(p, float(np.interp(s, w['s'], w['h'])) + RAIL_TOP):
+            deck_moved['support'] += 1
             s += 6.0; continue
         q = np.array(L.interpolate(min(L.length, s + 2)).coords[0]) - np.array(L.interpolate(max(0, s - 2)).coords[0])
         q /= np.linalg.norm(q); n = np.array([-q[1], q[0]])
@@ -498,10 +571,16 @@ for w in order:
             return None
         ca = find(grp[0][0], -1)
         cb = find(grp[-1][0], +1)
+        ytop = None
         if len(grp) >= 3 and ca is not None and cb is not None:
+            ytop = max(h[1]['h'][min(len(h[1]['h']) - 1, int(h[2]))] for h in grp) + RAIL_TOP + CW_H + SYS_H + 1.0
+            if road_decks and (deck_over_line(LineString([ca, cb]), ytop - 2.5, ytop + 0.8)
+                               or any(support_clash(h[3], float(np.interp(h[2], h[1]['s'], h[1]['h'])) + RAIL_TOP) for h in grp)):
+                deck_moved['portal'] += 1
+                ytop = None
+        if ytop is not None:
             ya = bed_at(*ca)[0] if True else y0
             yb = bed_at(*cb)[0]
-            ytop = max(h[1]['h'][min(len(h[1]['h']) - 1, int(h[2]))] for h in grp) + RAIL_TOP + CW_H + SYS_H + 1.0
             portals.append([round(ca[0], 2), round(ca[1], 2), round(ya, 2), round(cb[0], 2), round(cb[1], 2), round(yb, 2), round(ytop, 2)])
             for off, w2, s2, gp in grp:
                 supports[w2['id']].append(s2)
@@ -512,13 +591,16 @@ for w in order:
                     continue
                 L2 = LineString(w2['D'])
                 g2 = np.array(gp)
+                if support_clash(g2, float(np.interp(s2, w2['s'], w2['h'])) + RAIL_TOP):
+                    deck_moved['support'] += 1
+                    continue
                 q2 = np.array(L2.interpolate(min(L2.length, s2 + 2)).coords[0]) - np.array(L2.interpolate(max(0, s2 - 2)).coords[0])
                 q2 /= np.linalg.norm(q2); n2 = np.array([-q2[1], q2[0]])
                 c = None
                 for sd in (1, -1) if off >= 0 else (-1, 1):
                     for k in range(0, 4):
                         cc = g2 + n2 * sd * (3.0 + 0.4 * k)
-                        if clear_spot(cc) and not canopy.contains(Point(cc)):
+                        if clear_spot(cc) and not canopy.contains(Point(cc)) and not arm_clash(cc, g2, s2, w2):
                             c = cc; break
                     if c is not None:
                         break
@@ -570,10 +652,13 @@ def place_single(w2, s2, prefer=None):
     g2 = np.array(L2.interpolate(s2).coords[0])
     q2 = np.array(L2.interpolate(min(L2.length, s2 + 2)).coords[0]) - np.array(L2.interpolate(max(0, s2 - 2)).coords[0])
     q2 /= np.linalg.norm(q2) + 1e-9; n2 = np.array([-q2[1], q2[0]])
+    if support_clash(g2, float(np.interp(s2, w2['s'], w2['h'])) + RAIL_TOP):
+        deck_moved['support'] += 1
+        return None
     for sd in ((1, -1) if (prefer or 1) > 0 else (-1, 1)):
         for k in range(0, 5):
             cc = g2 + n2 * sd * (3.0 + 0.4 * k)
-            if clear_spot(cc) and not canopy.contains(Point(cc)):
+            if clear_spot(cc) and not canopy.contains(Point(cc)) and not arm_clash(cc, g2, s2, w2):
                 yr = float(np.interp(s2, w2['s'], w2['h']))
                 yc = bed_at(*cc)[0]
                 hd = math.atan2(g2[0] - cc[0], -(g2[1] - cc[1]))
@@ -625,6 +710,65 @@ for wr in wires:
                 del sup[:ks[0]]; sup[0][3] = 2
             n_trim += 1
 wires = [wr for wr in wires if len(wr['sup']) >= 2]
+
+# wires under road decks: where the messenger (rail + CW + SYS at supports, sagging to + 0.45) would touch a deck,
+# the span gets two bridge supports at the deck edges (flag 3) with a reduced system height in between.
+deck_low = {}
+n_lo = 0
+# floating supports (wire continues on another track) under or right next to a deck become bridge supports
+for wr in wires:
+    for sp in wr['sup']:
+        if sp[3] != 0:
+            continue
+        pt = Point(sp[0], sp[1])
+        for d in road_decks:
+            if d['foot'].distance(pt) < 4.5:
+                u = float(np.interp(d['ch'].project(pt), d['ds'], d['y'])) - d['thick']
+                if sp[2] + 2.0 < u < sp[2] + CW_H + SYS_H + 0.3:
+                    sp[3] = 3; n_lo += 1
+                    break
+for wr in wires:
+    sup = wr['sup']
+    out = [sup[0]]
+    for a_, b_ in zip(sup[:-1], sup[1:]):
+        A, B = np.array(a_[:2]), np.array(b_[:2])
+        Ls = float(np.hypot(*(B - A)))
+        n_ = max(2, int(Ls / 0.5))
+        sa = SYS_LO if a_[3] == 3 else SYS_H
+        sb = SYS_LO if b_[3] == 3 else SYS_H
+        inside = []
+        for i_ in range(n_ + 1):
+            t = i_ / n_
+            pt = Point(*(A + (B - A) * t))
+            yr = a_[2] + (b_[2] - a_[2]) * t
+            ym = yr + CW_H + sa + (sb - sa) * t - (min(sa, sb) - SYS_LO) * 4 * t * (1 - t)
+            lv = deck_levels(pt, 'foot') if road_decks else []
+            hit = [(u, d) for u, tp, d in lv if yr + 2.0 < u < ym + 0.3]
+            if hit:
+                u, d = min(hit, key=lambda h: h[0])
+                inside.append(t)
+                k_ = d['name']
+                deck_low[k_] = min(deck_low.get(k_, 99.0), round(u - (yr + CW_H), 2))
+        if inside and Ls > 4:
+            t0 = max(0.0, min(inside) - 2.0 / Ls); t1 = min(1.0, max(inside) + 2.0 / Ls)
+            for t in (t0, t1):
+                if 0.04 < t < 0.96:
+                    q = [round(a_[j] + (b_[j] - a_[j]) * t, 2) for j in range(3)] + [3]
+                    out.append(q); n_lo += 1
+                elif t <= 0.04 and a_[3] == 0:
+                    a_[3] = 3; n_lo += 1
+                elif t >= 0.96 and b_[3] == 0:
+                    b_[3] = 3; n_lo += 1
+        out.append(b_)
+    wr['sup'] = out
+# wires joining at a node share the support height
+lo_pts = {(round(sp[0], 1), round(sp[1], 1)) for wr in wires for sp in wr['sup'] if sp[3] == 3}
+for wr in wires:
+    for sp in wr['sup']:
+        if sp[3] == 0 and (round(sp[0], 1), round(sp[1], 1)) in lo_pts:
+            sp[3] = 3
+print('wire clearance under road decks (deck underside - contact wire, m):', deck_low)
+print('deck clashes avoided:', deck_moved, 'bridge supports', n_lo)
 print('portals', len(portals), 'masts', len(masts), 'wires', len(wires), 'filled', n_fill, 'anchors', n_anchor, 'trimmed', n_trim)
 
 # ---------------------------------------------------------------- rail bridges (decks + parapets)
@@ -866,7 +1010,7 @@ def enc_poly(P, scale=100):
 
 doc = {
     'version': 1,
-    'railTop': RAIL_TOP, 'platformH': PLATFORM_H, 'edge': EDGE, 'cwH': CW_H, 'sysH': SYS_H,
+    'railTop': RAIL_TOP, 'platformH': PLATFORM_H, 'edge': EDGE, 'cwH': CW_H, 'sysH': SYS_H, 'sysLo': SYS_LO,
     'tracks': [{'id': t['id'], 'ref': t['ref'], 'k': t['k'], 'e': t['e'], 'b': t['b'], 'p': enc_poly(t['P'])} for t in tracks],
     'switches': switches,
     'buffers': buffers,
@@ -888,7 +1032,7 @@ json.dump(col, open(os.path.join(OUT, 'colliders.json'), 'w'), separators=(',', 
 sz = os.path.getsize(os.path.join(OUT, 'rail.json.gz')); sc = os.path.getsize(os.path.join(OUT, 'colliders.json'))
 stats = {'trackKm': round(total_len / 1000, 2), 'tracks': len(tracks), 'switches': len(switches), 'buffers': len(buffers),
          'platforms': len(platforms), 'portals': len(portals), 'masts': len(masts), 'routes': len(routes),
-         'fences': len(fences), 'railJsonRaw': len(raw), 'railJsonGz': sz, 'collidersJson': sc}
+         'fences': len(fences), 'deckClashesAvoided': deck_moved, 'bridgeSupports': n_lo, 'railJsonRaw': len(raw), 'railJsonGz': sz, 'collidersJson': sc}
 json.dump(stats, open(os.path.join(REP, 'pipeline.json'), 'w'), indent=1)
 print(stats)
 

@@ -1,0 +1,7 @@
+[
+  { "name": "f01-p083-bellerive-pit", "cam": [-825, 382, 678, -800, 373, 665], "wait": 1500 },
+  { "name": "f02-p020-building-footpath", "cam": [-223, 411, 528, -212, 407, 523], "wait": 1500 },
+  { "name": "f03-p061-floating-pergola", "cam": [-98, 394, 692, -120, 391, 675], "wait": 1500 },
+  { "name": "f04-p114-denantou-pyramids", "cam": [118, 385, 795, 100, 386, 765], "wait": 1500 },
+  { "name": "f05-p098-quay-tip", "cam": [-356, 378, 830, -340, 373, 842], "wait": 1500 }
+]

@@ -1,6 +1,7 @@
 {
  "network": {
   "tl_routes": 51,
+  "parking_strips": 8,
   "excluded_access": 19,
   "bus_only_ways": 32,
   "excluded_name": 3,
@@ -10,27 +11,26 @@
   "links": 1132,
   "junctions": 959,
   "km": 76.3,
-  "bytes": 124419
+  "bytes": 135734
  },
  "parked": {
   "space": 129,
-  "empty_slot": 2048,
-  "lot": 2178,
-  "street_side": 854,
+  "empty_slot": 2049,
+  "lot": 2123,
+  "street_side": 877,
   "lot_has_spaces": 51,
-  "small_lot": 222,
-  "street_lane": 288,
-  "total": 3671,
-  "bytes": 67306
+  "small_lot": 223,
+  "total": 3352,
+  "bytes": 61656
  },
  "rejected": {
-  "overlap": 648,
-  "terrain": 1030,
-  "carriageway": 514,
-  "foot": 645,
-  "service": 1858,
-  "building": 284,
-  "dock": 36
+  "overlap": 553,
+  "terrain": 1033,
+  "carriageway": 688,
+  "foot": 328,
+  "service": 1765,
+  "building": 207,
+  "dock": 27
  },
  "lines": {
   "runs": 50,
@@ -80,27 +80,44 @@
   "20@-547,-1514:gap": 1
  },
  "validate": {
-  "before": 942,
-  "kept": 941,
-  "moved": 3,
-  "retyped": 1,
+  "before": 3352,
+  "kept": 786,
+  "bays": 275,
+  "moved": 215,
+  "retyped": 11,
   "dropped": {
-   "slope": 1
+   "tree": 8,
+   "bounds": 2348,
+   "foot": 31,
+   "angle": 4,
+   "junction": 9,
+   "lane": 18,
+   "slope": 97,
+   "robot": 3,
+   "crossing": 1,
+   "kerb": 14,
+   "prop": 4,
+   "pavement": 3,
+   "cars": 1,
+   "dock": 1,
+   "ground": 2,
+   "building": 3,
+   "hedge": 1
   },
-  "quantised": 0,
+  "quantised": 18,
   "rules": {
-   "lane": 22790,
+   "lane": 22805,
    "junction": 389,
    "foot": 12325,
    "steps": 883,
    "crossing": 995,
    "busstop": 155,
    "robot": 23349,
-   "pole": 894,
+   "pole": 891,
    "prop": 7923,
    "hedge": 5291
   },
-  "obstacles": 108947,
+  "obstacles": 106453,
   "layers": {
    "buildings": "ok",
    "roads": "ok",
@@ -118,14 +135,14 @@
    "hero-flon": "ok",
    "hero-lakeside": "ok"
   },
-  "ms": 1513,
-  "bytes": 16933,
+  "ms": 7213,
+  "bytes": 15190,
   "types": {
-   "hatch": 351,
-   "sedan": 129,
-   "estate": 179,
-   "suv": 234,
-   "van": 48
+   "hatch": 280,
+   "sedan": 142,
+   "estate": 133,
+   "suv": 194,
+   "van": 37
   }
  }
 }

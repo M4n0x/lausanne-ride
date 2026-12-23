@@ -603,8 +603,8 @@ export function hallTotem(e) {
 
 /**
  * Entrance in a building front (Lausanne-Gare): anthracite steel portal flush with the façade, lit glazed doors,
- * a back-lit sign band ("m", line badge, name), a cantilevered glass canopy on tie rods with downlights, a red
- * "m" light box projecting from the wall, and the totem out on the pavement. Forward (heading) = out of the wall.
+ * a back-lit sign band ("m", line badge, name), a cantilevered glass canopy on tie rods with downlights, and the
+ * totem out on the pavement. One per station (the other doors only get a totem). Forward (heading) = out of the wall.
  */
 function hall(B, G, e, H, tile) {
   const h = e.heading ?? 0, fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
@@ -650,14 +650,6 @@ function hall(B, G, e, H, tile) {
   for (const s of [-1, 1]) {
     B.bar(P(s * cw / 2, 0.45, yc), P(s * cw / 2, 0.45 + D, yc), 0.04, dark, steelRM);
     B.bar(P(s * (cw / 2 - 0.1), 0.02, yc + 1.5), P(s * (cw / 2 - 0.1), 0.45 + D - 0.1, yc + 0.03), 0.02, [0.5, 0.5, 0.52], RM.metal);
-  }
-  // red "m" light box on a bracket beside the portal, visible along the pavement
-  if (tile && tile.mark) {
-    const yb = y + HD + 0.25, d = 0.85;
-    B.bar(P(W / 2 + 0.35, 0.02, yb + 0.45), P(W / 2 + 0.35, d - 0.3, yb + 0.45), 0.03, dark, steelRM);
-    const [x, z] = at(W / 2 + 0.35, d);
-    B.box(x, yb, z, h, 0.1, 0.92, 0.82, [0.75, 0.08, 0.08], [0.4, 0, 0, 0.5]);
-    B.sign(x, yb + 0.02, z, h + Math.PI / 2, 0.86, 0.76, tile.mark(e.sign), 0.9);
   }
   // totem on the pavement
   const T = hallTotem(e);

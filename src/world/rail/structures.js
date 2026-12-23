@@ -268,7 +268,7 @@ export function buildStructures(data, heightAt) {
   for (const w of data.wires) {
     const P = w.P, n = P.length / 3;
     for (let i = 0; i < n; i++) {
-      if (!w.m[i]) continue;
+      if (!w.m[i] || w.m[i] === 3) continue;
       const x = P[3 * i], z = P[3 * i + 1], yr = P[3 * i + 2];
       for (const ps of portalSegs) {
         const t = (x - ps.xa) * ps.ux + (z - ps.za) * ps.uz;

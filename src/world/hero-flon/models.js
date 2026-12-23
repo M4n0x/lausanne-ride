@@ -9,7 +9,7 @@
 //   greenglass Rue du Port-Franc 17: pale green enamelled glass grid ("Quartier du Flon")
 // Every builder writes a near kit (full detail) and a far kit (walls + flush windows + roofs).
 import { Kit, hex, mix, mul, rnd, outwardNormals } from './kit.js';
-import { MATS, REGION, regionUV, roofUV } from './layout.js';
+import { MATS, REGION, SHOP, regionUV, roofUV } from './layout.js';
 
 const C = {
   madWhite: [0.82, 0.82, 0.82], // × the mural atlas (real colours)
@@ -57,6 +57,23 @@ function atlasOn(kits, F, H, region, flip = false) {
   for (const k of kits) k.atlas = fn;
 }
 function atlasOff(kits) { for (const k of kits) k.atlas = null; }
+
+// Ground-floor shops (flon-w11-10): the glass emitted between shopOn/shopOff is interior-mapped by the glass shader
+// (index.js: room, lamps, counters / tables / racks by kind); shopDoors adds a transom and glazed double doors.
+const shopOn = (kits, kind, floor) => { for (const k of kits) k.shop = { kind, floor }; };
+const shopOff = (kits) => { for (const k of kits) k.shop = null; };
+function shopDoors(F, u0, u1, ya, w, pitch, first) { // doors centred in every third bay from u = first
+  F.box('metal', u0, u1, ya + 2.6, ya + 2.68, w, w + 0.08, C.black);
+  for (let u = first; u + 0.7 < u1; u += pitch * 3) {
+    F.box('metal', u - 0.66, u - 0.58, ya, ya + 2.4, w, w + 0.1, C.black);
+    F.box('metal', u + 0.58, u + 0.66, ya, ya + 2.4, w, w + 0.1, C.black);
+    F.box('metal', u - 0.66, u + 0.66, ya + 2.32, ya + 2.4, w, w + 0.1, C.black);
+    F.box('metal', u - 0.025, u + 0.025, ya, ya + 2.32, w, w + 0.07, C.black);
+    F.box('metal', u - 0.5, u - 0.08, ya + 1.0, ya + 1.04, w + 0.06, w + 0.11, C.alu);
+    F.box('metal', u + 0.08, u + 0.5, ya + 1.0, ya + 1.04, w + 0.06, w + 0.11, C.alu);
+    F.box('metal', u - 0.58, u + 0.58, ya, ya + 0.12, w, w + 0.08, C.black);
+  }
+}
 
 /**
  * Punched wall with windows. wins: [{u0,u1,y0,y1, panes:[cols,rows], frame, sill, surround, door}]
@@ -175,7 +192,9 @@ function buildMad(near, far, b, y0, info) {
       // café front: four black-framed glazed bays between render piers (flon-1)
       const bays = [[0.9, 4.2], [4.8, 8.1], [8.7, 12.0], [12.6, 14.8]];
       const gwins = bays.map(([a, c]) => ({ u0: a, u1: c, y0: 0.35, y1: 3.1, panes: [3, 1], frame: C.black, glass: C.shopGlass, fw: 0.09 }));
+      shopOn([near, far], SHOP.cafe, Fn.y0);
       punched(near, far, Fn, Ff, 0, L, -0.6, 3.6, gwins, { col: C.madWhite, depth: 0.3 });
+      shopOff([near, far]);
       punched(near, far, Fn, Ff, 0, L, 3.6, H, wins, { col: C.madWhite, depth: 0.24 });
     } else if (s === 'E') {
       // east: loading doors under the canopy, small windows
@@ -469,7 +488,7 @@ function buildPathe(near, far, b, y0) {
       }
       // soffit of the overhang and the recessed ground floor
       k.quad('paint', F.P(0, GF, 0), F.P(L, GF, 0), F.P(L, GF, -REC), F.P(0, GF, -REC), hex('#d9d8d3'), [0, -1, 0]);
-      F.rect('glass', REC, L - REC, 0, GF - 0.6, -REC, C.shopGlass);
+      shopOn([k], SHOP.cinema, F.y0); F.rect('glass', REC, L - REC, 0, GF - 0.6, -REC, C.shopGlass); shopOff([k]);
       F.rect('paint', REC, L - REC, GF - 0.6, GF, -REC, hex('#3a3b3d'));
     }
     // mullions / transoms (aluminium)
@@ -477,6 +496,7 @@ function buildPathe(near, far, b, y0) {
     for (let j = 0; j <= 3; j++) { const y = GF + j * ((H - GF) / 3); Fn.box('metal', -0.02, L + 0.02, y - 0.07, y + 0.07, 0, 0.14, C.alu); }
     // ground floor: black mullions of the recessed glazing, round columns on the façade line
     for (let u = 1.5; u < L; u += 2.4) Fn.box('metal', u - 0.04, u + 0.04, 0, GF - 0.6, -REC, -REC + 0.1, C.black);
+    if (L > 6) shopDoors(Fn, REC, L - REC, 0, -REC, 2.4, 5.1);
     const nc = Math.max(2, Math.round(L / 7.5));
     for (let i = 0; i <= nc; i++) {
       const u = Math.min(L - 0.45, Math.max(0.45, (L * i) / nc));
@@ -508,7 +528,9 @@ function buildLace(near, far, b, y0, info) {
       const [Fn, Ff] = frames(near, far, f, y0), L = f.len, s = side(f);
       // inner building: dark glazed ground floor, dark render with ribbon windows behind the screen
       const gw = []; for (let u = 0.4; u + 2.6 < L; u += 3.0) gw.push({ u0: u, u1: u + 2.6, y0: 0.1, y1: GF - 0.5, panes: [2, 1], frame: C.black, glass: C.shopGlass, fw: 0.08 });
+      shopOn([near, far], SHOP.mixed, Fn.y0);
       punched(near, far, Fn, Ff, 0, L, -0.6, GF, gw, { col: hex('#3c3d3f'), depth: 0.35, frameMat: 'metal' });
+      shopOff([near, far]);
       for (const [F, k] of [[Fn, near], [Ff, far]]) {
         F.rect('paint', 0, L, GF, H, -0.7, C.laceWall);
         for (let fl = 0; fl < 3; fl++) { const ya = GF + fl * 3.45; F.rect('glass', 0.3, L - 0.3, ya + 0.9, ya + 2.95, -0.66, C.glassDark); }
@@ -556,11 +578,12 @@ function buildCushion(near, far, b, y0) {
     const [Fn, Ff] = frames(near, far, f, y0), L = f.len;
     // recessed shop glazing on the ground floor
     for (const [F, k] of [[Fn, near], [Ff, far]]) {
-      F.rect('glass', 0, L, -0.3, GF - 0.3, -1.2, C.shopGlass);
+      shopOn([k], SHOP.mixed, F.y0); F.rect('glass', 0, L, -0.3, GF - 0.3, -1.2, C.shopGlass); shopOff([k]);
       F.rect('paint', 0, L, GF - 0.3, GF, -1.2, C.steel);
       k.quad('paint', F.P(0, GF, 0), F.P(L, GF, 0), F.P(L, GF, -1.2), F.P(0, GF, -1.2), hex('#cfcfcc'), [0, -1, 0]);
     }
     for (let u = 1.2; u < L; u += 2.5) Fn.box('metal', u - 0.04, u + 0.04, -0.3, GF - 0.3, -1.2, -1.1, C.black);
+    if (L > 6) shopDoors(Fn, 0, L, 0, -1.2, 2.5, 4.95);
     const m = Math.max(2, Math.round(L / 7.5)), sw = L / m;
     const bands = 3, bh = (H - GF) / bands;
     for (let j = 0; j < bands; j++) {
@@ -622,7 +645,7 @@ function buildGreenGlass(near, far, b, y0) {
     const n = Math.round(L / 1.6);
     for (const [F, k] of [[Fn, near], [Ff, far]]) {
       // ground floor shop glazing (slightly recessed) and a dark fascia
-      F.rect('glass', 0, L, -0.3, GF - 0.5, -0.4, C.shopGlass);
+      shopOn([k], SHOP.mixed, F.y0); F.rect('glass', 0, L, -0.3, GF - 0.5, -0.4, C.shopGlass); shopOff([k]);
       F.rect('paint', 0, L, GF - 0.5, GF, 0, hex('#2f3134'));
       k.quad('paint', F.P(0, GF - 0.5, 0), F.P(L, GF - 0.5, 0), F.P(L, GF - 0.5, -0.4), F.P(0, GF - 0.5, -0.4), hex('#2f3134'), [0, -1, 0]);
       for (let fl = 0; fl < 4; fl++) {
@@ -639,6 +662,7 @@ function buildGreenGlass(near, far, b, y0) {
     for (let i = 0; i <= n; i++) { const u = (L * i) / n; Fn.box('metal', u - 0.03, u + 0.03, GF, H, 0, 0.08, C.alu); }
     for (let fl = 0; fl <= 4; fl++) { const y = GF + fl * FL; Fn.box('metal', -0.02, L + 0.02, y - 0.04, y + 0.04, 0, 0.08, C.alu); }
     for (let u = 1.6; u < L; u += 3.2) Fn.box('metal', u - 0.04, u + 0.04, -0.3, GF - 0.5, -0.4, -0.3, C.black);
+    if (L > 6) shopDoors(Fn, 0, L, 0, -0.4, 3.2, 6.4);
     // vertical "QUARTIER DU FLON" lettering near the east end of the esplanade façade (Esplanade du Flon-03)
     if (s === 'S') {
       const u = L - 1.6;
@@ -898,7 +922,7 @@ function buildBelairTop(near, far, p) {
 
 // ------------------------------------------------------------------ Terrasse Jean-Monnet (roof of building 800, visual only)
 const TJ = {
-  paving: hex('#a9a69f'), upstand: hex('#b5b0a6'), rail: hex('#3a3c3e'), planter: hex('#8f8c85'), soil: hex('#4b3c2c'),
+  paving: hex('#a98774'), upstand: hex('#b5b0a6'), rail: hex('#3a3c3e'), soil: hex('#4b3c2c'), parasol: hex('#c4c7c9'),
   green: [hex('#4f6b34'), hex('#62803d'), hex('#7a8c4a'), hex('#3f5a2c')], wood: hex('#8a6440'),
 };
 /** Plane height of the roof triangle containing (x, z), else null. */
@@ -920,101 +944,166 @@ function polyAt(pts, f) { // point at arc fraction f along a polyline
   return pts[pts.length - 1];
 }
 
-/** The terrace roof triangles with the lower ledge along the south-east edge (LOD2 489 m) raised to the deck (493 m). */
-function terraceTris(d) {
-  const top = Math.max(...d.tris.flatMap((t) => [t[1], t[4], t[7]]));
-  return d.tris.map((t) => t.map((v, i) => (i % 3 === 1 && v < top - 2 ? top : v)));
+/**
+ * Shared geometry of the drawn deck, the collider and the railing (one source, so they match): the OSM area outline
+ * (the terrace ways run on it) widened by OUT metres, sampled as K chords across the deck. Flat at the roof's top
+ * + 0.1. Gaps in the railing where other ways join the outline (stairs, lift, crossing footway).
+ */
+const TERR = { OUT: 1.0, K: 90, GAP: 2.6 };
+export function terraceGeom(d) {
+  const deck = Math.max(...d.tris.flatMap((t) => [t[1], t[4], t[7]])) + 0.1;
+  const S = [], N = [];
+  for (let i = 0; i <= TERR.K; i++) {
+    const f = i / TERR.K, s = polyAt(d.south, f), n = polyAt(d.north, f);
+    // offset along each edge's own normal (away from the other edge), so spikes in the outline keep their margin
+    const off = (P, p, q) => {
+      const a = polyAt(P, Math.max(0, f - 0.006)), b = polyAt(P, Math.min(1, f + 0.006)), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      let nn = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];
+      if ((q[0] - p[0]) * nn[0] + (q[1] - p[1]) * nn[1] > 0) nn = [-nn[0], -nn[1]];
+      return [p[0] + nn[0] * TERR.OUT, p[1] + nn[1] * TERR.OUT];
+    };
+    S.push(off(d.south, s, n)); N.push(off(d.north, n, s));
+  }
+  // push the two end chords outwards along the deck
+  for (const [i, j] of [[0, 1], [TERR.K, TERR.K - 1]]) {
+    const ci = [(S[i][0] + N[i][0]) / 2, (S[i][1] + N[i][1]) / 2], cj = [(S[j][0] + N[j][0]) / 2, (S[j][1] + N[j][1]) / 2];
+    const L = Math.hypot(ci[0] - cj[0], ci[1] - cj[1]), t = [(ci[0] - cj[0]) / L, (ci[1] - cj[1]) / L];
+    for (const P of [S, N]) P[i] = [P[i][0] + t[0] * TERR.OUT, P[i][1] + t[1] * TERR.OUT];
+  }
+  // outline edges, counter-clockwise-agnostic: south side, east end, north side (reversed), west end
+  const ring = [...S, ...N.slice().reverse()];
+  const joins = d.joins || [];
+  const edges = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L < 0.05) continue;
+    let n = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];
+    // outward: away from the chord's other end (local, robust on the banana's concave side)
+    const K = TERR.K, ci = i < K ? i : i === K ? K - 1 : i === 2 * K + 1 ? 1 : Math.max(0, Math.min(K - 1, 2 * K - i));
+    const ref = [(S[ci][0] + N[ci][0] + S[ci + 1][0] + N[ci + 1][0]) / 4, (S[ci][1] + N[ci][1] + S[ci + 1][1] + N[ci + 1][1]) / 4];
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if ((ref[0] - m[0]) * n[0] + (ref[1] - m[1]) * n[1] > 0) n = [-n[0], -n[1]];
+    // railing pieces between the gaps (the joins projected on this edge)
+    const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    const cuts = [];
+    for (const j of joins) {
+      const u = (j[0] - a[0]) * t[0] + (j[1] - a[1]) * t[1], w = Math.abs((j[0] - a[0]) * n[0] + (j[1] - a[1]) * n[1]);
+      if (w < TERR.OUT + 1.5 && u > -TERR.GAP && u < L + TERR.GAP) cuts.push([u - TERR.GAP, u + TERR.GAP]);
+    }
+    let runs = [[0, L]];
+    for (const [c0, c1] of cuts) runs = runs.flatMap(([r0, r1]) => [[r0, Math.min(r1, c0)], [Math.max(r0, c1), r1]]).filter(([r0, r1]) => r1 - r0 > 0.2);
+    edges.push({ a, b, n, L, runs });
+  }
+  return { deck, S, N, edges };
+}
+
+/** Walkable deck pieces (chords across the deck, each as wide as the gap to its neighbours), railing walls and the
+ * building volume under the deck (riders at street level stay out of the "Banane"). Node-safe, for colliders.js. */
+export function terraceColliders(d, groundAt) {
+  const g = terraceGeom(d), { S, N, deck } = g, decks = [], walls = [];
+  for (let i = 0; i <= TERR.K; i++) {
+    const sp = (P) => Math.max(i > 0 ? Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) : 0, i < TERR.K ? Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) : 0);
+    decks.push({ a: { x: S[i][0], y: deck, z: S[i][1] }, b: { x: N[i][0], y: deck, z: N[i][1] }, width: Math.max(sp(S), sp(N)) * 1.1 + 0.1 });
+  }
+  for (const e of g.edges) {
+    const t = [(e.b[0] - e.a[0]) / e.L, (e.b[1] - e.a[1]) / e.L];
+    for (const [u0, u1] of e.runs) {
+      const p = (u) => [e.a[0] + t[0] * u - e.n[0] * 0.15, e.a[1] + t[1] * u - e.n[1] * 0.15];
+      walls.push({ a: p(u0), b: p(u1), yMin: deck - 0.3, yMax: deck + 1.1 });
+    }
+  }
+  // the building under the deck: the OSM outline pulled IN m in (clear of the ramp 363725083 and its connector
+  // 992455337, which hug the outline under the deck overhang), from below the street to 0.6 m under the paving
+  const IN = 1.5, ring = [];
+  for (let i = 0; i <= TERR.K; i += 3) { const s = polyAt(d.south, i / TERR.K), n = polyAt(d.north, i / TERR.K), L = Math.hypot(n[0] - s[0], n[1] - s[1]); ring.push([s[0] + ((n[0] - s[0]) / L) * IN, s[1] + ((n[1] - s[1]) / L) * IN]); }
+  for (let i = TERR.K; i >= 0; i -= 3) { const s = polyAt(d.south, i / TERR.K), n = polyAt(d.north, i / TERR.K), L = Math.hypot(n[0] - s[0], n[1] - s[1]); ring.push([n[0] - ((n[0] - s[0]) / L) * IN, n[1] - ((n[1] - s[1]) / L) * IN]); }
+  const yMin = Math.min(...ring.map((p) => groundAt(p[0], p[1]))) - 1;
+  // as walls, open within CLR m of the passage ways (the covered ramp through the building and its connector)
+  const blockWalls = [], P = d.passages || [], CLR = 1.4, STEP = 0.25;
+  const near = (x, z) => P.some((w) => {
+    for (let k = 0; k + 3 < w.length; k += 2) {
+      const dx = w[k + 2] - w[k], dz = w[k + 3] - w[k + 1], L2 = dx * dx + dz * dz || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - w[k]) * dx + (z - w[k + 1]) * dz) / L2));
+      if (Math.hypot(x - w[k] - t * dx, z - w[k + 1] - t * dz) < CLR) return true;
+    }
+    return false;
+  });
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L < 1e-6) continue;
+    const n = Math.max(1, Math.ceil(L / STEP)), at = (k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+    let start = null;
+    for (let k = 0; k <= n; k++) {
+      const solid = !near(...at(k));
+      if (solid && start === null) start = k;
+      if ((!solid || k === n) && start !== null) { const end = solid ? k : k - 1; if (end > start) blockWalls.push({ a: at(start), b: at(end), yMin, yMax: deck - 0.6 }); start = null; }
+    }
+  }
+  return { deck, decks, walls, block: { ring, yMin, yMax: deck - 0.6, walls: blockWalls } };
 }
 
 function buildTerrace(near, far, d, groundAt) {
-  const LIFT = 0.1, tris = terraceTris(d), low = Math.min(...d.tris.flatMap((t) => [t[1], t[4], t[7]]));
-  for (const k of [near, far]) for (const t of tris) k.tri('ashlar', [t[0], t[1] + LIFT, t[2]], [t[3], t[4] + LIFT, t[5]], [t[6], t[7] + LIFT, t[8]], TJ.paving, [0, 1, 0]);
-  // open edges (used by one triangle) → upstand + railing, built inwards from the edge
-  const key = (x, z) => `${Math.round(x * 20)},${Math.round(z * 20)}`;
-  const edges = new Map();
-  for (const t of tris) for (let i = 0; i < 3; i++) {
-    const a = [t[3 * i], t[3 * i + 1], t[3 * i + 2]], b = [t[3 * ((i + 1) % 3)], t[3 * ((i + 1) % 3) + 1], t[3 * ((i + 1) % 3) + 2]];
-    const k = [key(a[0], a[2]), key(b[0], b[2])].sort().join('|');
-    const c = [(t[0] + t[3] + t[6]) / 3, (t[2] + t[5] + t[8]) / 3];
-    if (edges.has(k)) edges.get(k).n++; else edges.set(k, { a, b, c, n: 1 });
+  const g = terraceGeom(d), { S, N, deck } = g, K = TERR.K;
+  // paving (warm reddish slabs, Terrasse Jean-Monnet photos) as a strip of quads between the two long edges
+  for (let i = 0; i < K; i++) {
+    const q = [S[i], S[i + 1], N[i + 1], N[i]].map((p) => [p[0], deck, p[1]]);
+    for (const k of [near, far]) k.quad('ashlar', q[0], q[1], q[2], q[3], TJ.paving, [0, 1, 0]);
   }
+  // edges: stone fascia under the overhang (down to the street where the old roof is lower), upstand + railing
   let len = 0;
-  for (const e of edges.values()) {
-    if (e.n !== 1) continue;
-    const { a, b, c } = e, L = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    if (L < 0.3) continue;
-    len += L;
-    let n = [(b[2] - a[2]) / L, -(b[0] - a[0]) / L];
-    const m = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2];
-    if ((c[0] - m[0]) * n[0] + (c[1] - m[1]) * n[1] > 0) n = [-n[0], -n[1]];
-    const y = (a[1] + b[1]) / 2 + LIFT;
-    const Fn = near.frame([a[0], a[2]], [b[0], b[2]], n, y), Ff = far.frame([a[0], a[2]], [b[0], b[2]], n, y);
-    // the raised ledge: a stone face down to the old 489 m roof
-    const raised = d.tris.some((t) => [0, 1, 2].some((k) => Math.hypot(t[3 * k] - a[0], t[3 * k + 2] - a[2]) < 0.05 && t[3 * k + 1] < a[1] - 2));
-    // (down to the street: the ledge's own LOD2 walls stop at 489 m and would leave it floating)
-    const yb = Math.min(low, groundAt(m[0], m[1]) - 0.5) - y;
-    if (raised) { Fn.rect('ashlar', 0, L, yb, 0, 0, TJ.upstand); Ff.rect('ashlar', 0, L, yb, 0, 0, TJ.upstand); }
-    Fn.box('ashlar', 0, L, -0.05, 0.45, -0.3, 0, TJ.upstand, true);
-    Ff.box('ashlar', 0, L, -0.05, 0.45, -0.3, 0, TJ.upstand);
-    Fn.box('metal', 0, L, 1.02, 1.07, -0.2, -0.12, TJ.rail);
-    Fn.box('metal', 0, L, 0.75, 0.78, -0.18, -0.15, TJ.rail);
-    const np = Math.max(1, Math.round(L / 1.6));
-    for (let i = 0; i <= np; i++) { const u = Math.min(L - 0.03, Math.max(0.03, (L * i) / np)); Fn.box('metal', u - 0.025, u + 0.025, 0.45, 1.02, -0.18, -0.14, TJ.rail); }
+  for (const e of g.edges) {
+    const Fn = near.frame(e.a, e.b, e.n, deck), Ff = far.frame(e.a, e.b, e.n, deck), L = e.L;
+    const m = [(e.a[0] + e.b[0]) / 2 - e.n[0] * 2.5, (e.a[1] + e.b[1]) / 2 - e.n[1] * 2.5];
+    const under = terraceY(d.tris, m[0], m[1]);
+    const yb = under !== null && under < deck - 2 ? groundAt(m[0], m[1]) - 0.5 - deck : -0.75;
+    Fn.box('ashlar', 0, L, yb, -0.02, -TERR.OUT - 0.2, 0, TJ.upstand);
+    Ff.rect('ashlar', 0, L, yb, 0, 0, TJ.upstand);
+    for (const [u0, u1] of e.runs) {
+      len += u1 - u0;
+      Fn.box('ashlar', u0, u1, -0.02, 0.45, -0.3, 0, TJ.upstand, true);
+      Ff.box('ashlar', u0, u1, -0.02, 0.45, -0.3, 0, TJ.upstand);
+      Fn.box('metal', u0, u1, 1.02, 1.07, -0.2, -0.12, TJ.rail);
+      Fn.box('metal', u0, u1, 0.75, 0.78, -0.18, -0.15, TJ.rail);
+      const np = Math.max(1, Math.round((u1 - u0) / 1.6));
+      for (let i = 0; i <= np; i++) { const u = Math.min(u1 - 0.03, Math.max(u0 + 0.03, u0 + ((u1 - u0) * i) / np)); Fn.box('metal', u - 0.025, u + 0.025, 0.45, 1.02, -0.18, -0.14, TJ.rail); }
+    }
   }
-  // planters with grasses / shrubs and benches along the centre line
+  // timber-decked planter islands with grasses and a bench each side, a metal parasol on every other one
   let planters = 0;
-  const N = 14;
-  for (let i = 1; i < N; i++) {
-    const f = i / N, s = polyAt(d.south, f), nn = polyAt(d.north, f);
+  const NP = 14;
+  for (let i = 1; i < NP; i++) {
+    const f = i / NP, s = polyAt(d.south, f), nn = polyAt(d.north, f);
     const p = [(s[0] + nn[0]) / 2, (s[1] + nn[1]) / 2];
     const q0 = polyAt(d.south, f - 0.01), q1 = polyAt(d.south, f + 0.01);
     const tl = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) || 1, t = [(q1[0] - q0[0]) / tl, (q1[1] - q0[1]) / tl], n = [-t[1], t[0]];
-    const y = terraceY(tris, p[0], p[1]);
-    if (y === null) continue;
-    const ends = [[p[0] - t[0] * 1.7 - n[0] * 0.6, p[1] - t[1] * 1.7 - n[1] * 0.6], [p[0] + t[0] * 1.7 - n[0] * 0.6, p[1] + t[1] * 1.7 - n[1] * 0.6]];
-    if (ends.some((e) => terraceY(tris, e[0], e[1]) === null)) continue;
+    if (Math.hypot(nn[0] - s[0], nn[1] - s[1]) < 9) continue; // narrow ends: keep the way clear
     planters++;
-    const y0 = y + LIFT;
+    const y0 = deck;
+    const ends = [[p[0] - t[0] * 1.9 - n[0] * 0.8, p[1] - t[1] * 1.9 - n[1] * 0.8], [p[0] + t[0] * 1.9 - n[0] * 0.8, p[1] + t[1] * 1.9 - n[1] * 0.8]];
     const F = near.frame(ends[0], ends[1], [-n[0], -n[1]], y0), Ff = far.frame(ends[0], ends[1], [-n[0], -n[1]], y0);
-    F.box('stone', 0, 3.4, 0, 0.6, 0, 1.2, TJ.planter, true);
-    near.flat('gravel', [F.P(0.08, 0, 0.08), F.P(3.32, 0, 0.08), F.P(3.32, 0, 1.12), F.P(0.08, 0, 1.12)].map((q) => [q[0], q[2]]), y0 + 0.56, TJ.soil, 1);
-    Ff.box('stone', 0, 3.4, 0, 0.6, 0, 1.2, TJ.planter);
-    for (let j = 0; j < 4; j++) {
-      const u = 0.35 + j * 0.85 + rnd(i, j) * 0.2, h = 0.35 + rnd(i, j, 1) * 0.55, w = 0.25 + rnd(i, j, 2) * 0.55;
-      F.box('paint', u - 0.38, u + 0.38, 0.56, 0.56 + h, w - 0.2, w + 0.35, TJ.green[(i + j) % 4]);
+    F.box('paint', 0, 3.8, 0, 0.5, 0, 1.6, TJ.wood, true);
+    for (let k = 1; k < 8; k++) F.box('paint', (3.8 * k) / 8 - 0.008, (3.8 * k) / 8 + 0.008, 0.02, 0.5, 1.6, 1.605, mul(TJ.wood, 0.7));
+    near.flat('gravel', [F.P(0.1, 0, 0.1), F.P(3.7, 0, 0.1), F.P(3.7, 0, 1.5), F.P(0.1, 0, 1.5)].map((q) => [q[0], q[2]]), y0 + 0.47, TJ.soil, 1);
+    Ff.box('paint', 0, 3.8, 0, 0.5, 0, 1.6, TJ.wood);
+    for (let j = 0; j < 5; j++) {
+      const u = 0.4 + j * 0.75 + rnd(i, j) * 0.15, h = 0.3 + rnd(i, j, 1) * 0.5, w = 0.25 + rnd(i, j, 2) * 0.9;
+      F.box('paint', u - 0.3, u + 0.3, 0.47, 0.47 + h, w - 0.2, w + 0.3, TJ.green[(i + j) % 4]);
     }
-    // a bench on each long side
     for (const side of [-1, 1]) {
-      const wa = side < 0 ? -0.9 : 2.1, wb = wa + 0.45;
-      F.box('paint', 0.5, 2.9, 0.42, 0.47, wa, wb, TJ.wood);
-      F.box('paint', 0.5, 2.9, 0.47, 0.85, side < 0 ? wa : wb - 0.06, side < 0 ? wa + 0.06 : wb, TJ.wood);
-      for (const u of [0.7, 2.7]) F.box('metal', u - 0.04, u + 0.04, 0, 0.42, wa + 0.05, wb - 0.05, TJ.rail);
+      const wa = side < 0 ? -0.9 : 2.5, wb = wa + 0.45;
+      F.box('paint', 0.6, 3.2, 0.42, 0.47, wa, wb, TJ.wood);
+      F.box('paint', 0.6, 3.2, 0.47, 0.85, side < 0 ? wa : wb - 0.06, side < 0 ? wa + 0.06 : wb, TJ.wood);
+      for (const u of [0.8, 3.0]) F.box('metal', u - 0.04, u + 0.04, 0, 0.42, wa + 0.05, wb - 0.05, TJ.rail);
+    }
+    if (i % 2) { // parasol: steel mast and a flat octagonal canopy
+      const c = F.P(1.9, 0, 0.8);
+      near.beam('metal', [c[0] - 0.04, c[2]], [c[0] + 0.04, c[2]], 0.08, y0 + 0.47, y0 + 2.7, TJ.rail);
+      const oct = Array.from({ length: 8 }, (_, k) => [c[0] + Math.cos((k * Math.PI) / 4) * 1.7, c[2] + Math.sin((k * Math.PI) / 4) * 1.7]);
+      near.flat('metal', oct, y0 + 2.7, TJ.parasol, 1); near.flat('metal', oct, y0 + 2.68, TJ.parasol, -1);
+      far.flat('metal', oct, y0 + 2.7, TJ.parasol, 1);
     }
   }
   return { parapetM: Math.round(len), planters };
-}
-
-/**
- * Walkable deck over the Terrasse Jean-Monnet paving (Node-safe, for colliders.js): short centre-line segments between
- * the two long edges of the OSM area (the terrace ways run on that outline, so the deck reaches 0.6 m past it),
- * at the paving height; the lower east end (489 m) is its own run. → [{ a:{x,y,z}, b:{x,y,z}, width }]
- */
-export function terraceDecks(d, n = 48) {
-  const LIFT = 0.1, out = [];
-  let prev = null;
-  for (let i = 0; i <= n; i++) {
-    const f = i / n, s = polyAt(d.south, f), q = polyAt(d.north, f);
-    const c = [(s[0] + q[0]) / 2, (s[1] + q[1]) / 2], w = Math.hypot(q[0] - s[0], q[1] - s[1]) + 1.2;
-    // levels along the chord: a sample straddling the main deck (493) and the lower east end (489) breaks the run
-    const tris = terraceTris(d);
-    const ys = [0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9].map((k) => terraceY(tris, s[0] + (q[0] - s[0]) * k, s[1] + (q[1] - s[1]) * k)).filter((v) => v !== null);
-    if (!ys.length || Math.max(...ys) - Math.min(...ys) > 0.5) { prev = null; continue; }
-    const y = ys.reduce((a, b) => a + b, 0) / ys.length;
-    const p = { x: c[0], y: y + LIFT, z: c[1], w };
-    if (prev && Math.abs(prev.y - p.y) < 0.5) out.push({ a: { x: prev.x, y: prev.y, z: prev.z }, b: { x: p.x, y: p.y, z: p.z }, width: Math.max(prev.w, p.w) });
-    prev = p;
-  }
-  return out;
 }
 
 // ------------------------------------------------------------------ Interface Flon (Tschumi, 2001): footprint 901
@@ -1085,6 +1174,133 @@ function buildInterface(near, far, d, groundAt, info) {
   info.interface = { top: d.tower.top };
 }
 
+// ---------------------------------------------------------------- Pont Chauderon: lifts and end pylons
+// The "Ascenseurs du Pont Chauderon" (footprints 784/786, generic cream boxes before): two open steel lattice shafts
+// with glazed cabins and pulley head frames on a top platform (Commons AscenseursPontChauderon-1/2.jpg). The
+// bridge's two pairs of monumental pylons (1905) at its ends: rusticated plinth, tapering stone shaft with
+// recessed panels, capital, cornice, stepped cap, wrought-iron lantern arms (Commons Pylone_Pont_Chauderon.JPG).
+// 450 m from the Flon cluster, so the same geometry goes into both LODs (it stays out of the near bbox). The
+// generic footprint colliders of 784/786 stay; the pylons get their own (colliderShapes).
+const CH = { steel: hex('#858c92'), dark: hex('#3a3e41'), cabin: hex('#56636b'), stone: hex('#8e897f'), plinth: hex('#7e786e'), lamp: hex('#e8dfc4'), concrete: hex('#9c9a94') };
+export const PYLON = { hw: 1.05, top: 8.4 };
+
+function liftTower(k, L, groundAt, cabinY) {
+  const r = L.ring, n = r.length;
+  const cx = r.reduce((s, p) => s + p[0], 0) / n, cz = r.reduce((s, p) => s + p[1], 0) / n;
+  const y0 = Math.min(...r.map((p) => groundAt(p[0], p[1]))) - 0.3, yS = L.y1 - 2.4;
+  const ins = (p, d) => { const dx = cx - p[0], dz = cz - p[1], l = Math.hypot(dx, dz); return [p[0] + (dx / l) * d, p[1] + (dz / l) * d]; };
+  const c = r.map((p) => ins(p, 0.15));
+  // concrete foot
+  for (const f of facades(r)) k.frame(f.a, f.b, f.n, y0).box('stone', 0, f.len, 0, 0.6, -0.05, 0.12, CH.concrete);
+  // corner posts, girts, X bracing
+  const P3 = (p, y) => [p[0], y, p[1]];
+  for (const p of c) k.strut('metal', P3(p, y0 + 0.5), P3(p, yS), 0.2, CH.steel);
+  const panels = Math.max(1, Math.round((yS - y0 - 0.5) / 2.6)), ph = (yS - y0 - 0.5) / panels;
+  for (let j = 0; j <= panels; j++) {
+    const y = y0 + 0.5 + j * ph;
+    for (let i = 0; i < c.length; i++) k.strut('metal', P3(c[i], y), P3(c[(i + 1) % c.length], y), 0.11, CH.steel);
+  }
+  for (let j = 0; j < panels; j++) {
+    const ya = y0 + 0.5 + j * ph, yb = ya + ph;
+    for (let i = 0; i < c.length; i++) {
+      const a = c[i], b = c[(i + 1) % c.length];
+      k.strut('metal', P3(a, ya), P3(b, yb), 0.06, CH.steel); k.strut('metal', P3(b, ya), P3(a, yb), 0.06, CH.steel);
+    }
+  }
+  // glazed cabin on its guide rails
+  const cb = r.map((p) => ins(p, 0.45));
+  for (const f of facades(cb)) {
+    const F = k.frame(f.a, f.b, f.n, cabinY);
+    F.rect('glass', 0, f.len, 0.25, 2.35, 0, CH.cabin);
+    F.box('metal', 0, f.len, 0, 0.25, 0, 0.04, CH.dark); F.box('metal', 0, f.len, 2.35, 2.6, 0, 0.04, CH.dark);
+    F.box('metal', 0, 0.06, 0.25, 2.35, 0, 0.05, CH.dark);
+  }
+  k.flat('metal', cb, cabinY + 2.6, CH.dark, 1); k.flat('metal', cb, cabinY, CH.dark, -1);
+  // top platform with railing
+  const pl = r.map((p) => ins(p, -0.25));
+  for (const f of facades(pl)) {
+    const F = k.frame(f.a, f.b, f.n, yS);
+    F.box('metal', 0, f.len, -0.25, 0, -0.02, 0.05, CH.dark);
+    F.box('metal', 0, f.len, 1.0, 1.06, -0.06, 0, CH.dark);
+    for (let u = 0; u <= f.len + 0.01; u += f.len / 2) F.box('metal', Math.max(0, u - 0.03), Math.min(f.len, u + 0.03), 0, 1.0, -0.06, 0, CH.dark);
+  }
+  k.flat('metal', pl, yS, CH.dark, 1); k.flat('metal', pl, yS - 0.25, CH.dark, -1);
+  // head frame: two A-trestles carrying the pulley wheel (axis along the short side of the ring)
+  const e0 = [r[1][0] - r[0][0], r[1][1] - r[0][1]], e1 = [r[2][0] - r[1][0], r[2][1] - r[1][1]];
+  const ax = Math.hypot(...e0) < Math.hypot(...e1) ? e0 : e1, al = Math.hypot(...ax), a = [ax[0] / al, ax[1] / al];
+  const w = [-a[1], a[0]], R = 0.8, yc = yS + 1.75;
+  for (const sgn of [-1, 1]) {
+    const o = [cx + a[0] * 0.45 * sgn, cz + a[1] * 0.45 * sgn];
+    const top = [o[0], yc, o[1]];
+    for (const q of [-1, 1]) k.strut('metal', [o[0] + w[0] * 0.9 * q, yS, o[1] + w[1] * 0.9 * q], top, 0.09, CH.steel);
+  }
+  k.strut('metal', [cx - a[0] * 0.5, yc, cz - a[1] * 0.5], [cx + a[0] * 0.5, yc, cz + a[1] * 0.5], 0.1, CH.dark);
+  const seg = 14, W = (t) => [cx + w[0] * Math.cos(t) * R, yc + Math.sin(t) * R, cz + w[1] * Math.cos(t) * R];
+  for (let i = 0; i < seg; i++) k.strut('metal', W((2 * Math.PI * i) / seg), W((2 * Math.PI * (i + 1)) / seg), 0.09, CH.dark);
+  for (let i = 0; i < 4; i++) k.strut('metal', [cx, yc, cz], W((Math.PI * i) / 2 + 0.4), 0.05, CH.dark);
+  // hoist ropes down to the cabin
+  for (const q of [-1, 1]) k.strut('metal', [cx + w[0] * R * q, yc, cz + w[1] * R * q], [cx + w[0] * 0.3 * q, cabinY + 2.6, cz + w[1] * 0.3 * q], 0.03, CH.dark);
+  return { y0, yS };
+}
+
+function pylon(k, P, toward, groundAt) {
+  const t = [P.tx, P.tz], n = [-t[1], t[0]];
+  const yb = Math.min(P.y, groundAt(P.x, P.z)) - 0.4, y = P.y;
+  const sq = (mat, hw, ya, yc, col) => k.beam(mat, [P.x - t[0] * hw, P.z - t[1] * hw], [P.x + t[0] * hw, P.z + t[1] * hw], 2 * hw, ya, yc, col);
+  sq('ashlar', 1.25, yb, y + 1.0, CH.plinth);
+  sq('ashlar', 1.15, y + 1.0, y + 1.3, CH.stone);
+  const seg = [[1.3, 2.6, 0.95, 0.92], [2.6, 3.9, 0.92, 0.88], [3.9, 5.2, 0.88, 0.84], [5.2, 6.3, 0.84, 0.8]];
+  for (const [a, b, h0] of seg) sq('ashlar', h0, y + a, y + b, CH.stone);
+  // recessed panels with a carved band: slim proud frames on the four faces
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nn = [t[0] * dx + n[0] * dz, t[1] * dx + n[1] * dz], tt = [-nn[1], nn[0]];
+    const c = [P.x + nn[0] * 0.8, P.z + nn[1] * 0.8];
+    const F = k.frame([c[0] - tt[0] * 0.8, c[1] - tt[1] * 0.8], [c[0] + tt[0] * 0.8, c[1] + tt[1] * 0.8], nn, y);
+    F.box('ashlar', 0.12, 0.26, 1.6, 6.0, 0.1, 0.2, CH.stone); F.box('ashlar', 1.34, 1.48, 1.6, 6.0, 0.1, 0.2, CH.stone);
+    F.box('ashlar', 0.26, 1.34, 5.6, 6.0, 0.1, 0.2, CH.stone); F.box('ashlar', 0.26, 1.34, 1.6, 1.8, 0.1, 0.2, CH.stone);
+  }
+  sq('ashlar', 0.98, y + 6.3, y + 6.6, CH.stone); sq('ashlar', 1.12, y + 6.6, y + 6.9, CH.plinth);
+  sq('ashlar', 0.85, y + 6.9, y + 7.5, CH.stone); sq('ashlar', 0.95, y + 7.5, y + 7.7, CH.stone);
+  // pyramidal cap
+  const ap = [P.x, y + PYLON.top, P.z];
+  const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [P.x + (t[0] * p + n[0] * q) * 0.9, y + 7.7, P.z + (t[1] * p + n[1] * q) * 0.9]);
+  for (let i = 0; i < 4; i++) {
+    const A = cs[i], B = cs[(i + 1) % 4];
+    const m = [(A[0] + B[0]) / 2 - P.x, 0.9, (A[2] + B[2]) / 2 - P.z];
+    k.tri('ashlar', A, ap, B, CH.plinth, m); k.tri('ashlar', A, B, ap, CH.plinth, m);
+  }
+  // lantern arms over the footway (toward the road) and on the outer face, wrought iron
+  for (const [dir, h] of [[toward, 5.4], [[-toward[0], -toward[1]], 3.2]]) {
+    const s = [P.x + dir[0] * 0.85, P.z + dir[1] * 0.85], e = [P.x + dir[0] * 1.9, P.z + dir[1] * 1.9];
+    k.strut('metal', [s[0], y + h, s[1]], [e[0], y + h + 0.15, e[1]], 0.06, CH.dark);
+    k.strut('metal', [s[0], y + h - 0.6, s[1]], [(s[0] + e[0]) / 2, y + h + 0.05, (s[1] + e[1]) / 2], 0.04, CH.dark);
+    k.strut('metal', [e[0], y + h + 0.15, e[1]], [e[0], y + h - 0.2, e[1]], 0.03, CH.dark);
+    k.beam('glass', [e[0] - dir[0] * 0.15, e[1] - dir[1] * 0.15], [e[0] + dir[0] * 0.15, e[1] + dir[1] * 0.15], 0.3, y + h - 0.65, y + h - 0.2, CH.lamp);
+    k.beam('metal', [e[0] - dir[0] * 0.2, e[1] - dir[1] * 0.2], [e[0] + dir[0] * 0.2, e[1] + dir[1] * 0.2], 0.4, y + h - 0.2, y + h - 0.1, CH.dark);
+  }
+}
+
+/** Direction from each pylon to the road (its pair partner across the deck). */
+export function pylonToward(pylons, i) {
+  const P = pylons[i], Q = pylons[i ^ 1], l = Math.hypot(Q.x - P.x, Q.z - P.z);
+  return [(Q.x - P.x) / l, (Q.z - P.z) / l];
+}
+
+function buildChauderon(near, far, d, groundAt) {
+  const info = { lifts: [], pylons: d.pylons.length };
+  for (const k of [near, far]) {
+    d.lifts.forEach((L, i) => {
+      const yS = L.y1 - 2.4;
+      // one cabin up at the footbridge landing (≈ 484 m, way 83629360), the other down at Voie du Chariot
+      const g = Math.min(...L.ring.map((p) => groundAt(p[0], p[1])));
+      const r = liftTower(k, L, groundAt, i === 0 ? yS - 6.85 : g + 0.4);
+      if (k === near) info.lifts.push(r);
+    });
+    d.pylons.forEach((P, i) => pylon(k, P, pylonToward(d.pylons, i), groundAt));
+  }
+  return info;
+}
+
 /** Same as buildFlonSteps, all at once (tests, Node). */
 export function buildFlon(data, groundAt) {
   const job = buildFlonSteps(data, groundAt);
@@ -1119,6 +1335,12 @@ export function buildFlonSteps(data, groundAt) {
         info.interface.trianglesNear = near.triangles - tn;
         ids.push(data.interface.id);
         for (const r of [...data.interface.blocks.map((b) => b.ring), data.interface.tower.ring]) for (const p of r) { bbox.x0 = Math.min(bbox.x0, p[0]); bbox.x1 = Math.max(bbox.x1, p[0]); bbox.z0 = Math.min(bbox.z0, p[1]); bbox.z1 = Math.max(bbox.z1, p[1]); }
+      }
+      if (data.chauderon) {
+        const tn = near.triangles;
+        info.chauderon = buildChauderon(near, far, data.chauderon, groundAt);
+        info.chauderon.trianglesNear = near.triangles - tn;
+        for (const L of data.chauderon.lifts) ids.push(L.id);
       }
       const { xz } = belairFrame(d);
       const ring = d.hide.map((q) => xz(q[0], q[1]));
@@ -1189,6 +1411,12 @@ export function colliderShapes(data, groundAt) {
       const ring = [[s0 - 0.1, c - 0.4], [s0 + P.depth + 0.02, c - 0.4], [s0 + P.depth + 0.02, c + 0.4], [s0 - 0.1, c + 0.4]].map((q) => xz(q[0], q[1]));
       out.push({ ring, yMin: Math.min(...ring.map((q) => groundAt(q[0], q[1]))) - 0.5, yMax: P.lintel[1], id: `hero-flon:belair-pillar-${i}` });
     }
+  }
+  // Pont Chauderon end pylons (stone, on the parapet line)
+  for (const [i, P] of (data.chauderon?.pylons || []).entries()) {
+    const t = [P.tx, P.tz], n = [-t[1], t[0]], h = PYLON.hw;
+    const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [P.x + (t[0] * p + n[0] * q) * h, P.z + (t[1] * p + n[1] * q) * h]);
+    out.push({ ring, yMin: Math.min(P.y, groundAt(P.x, P.z)) - 1, yMax: P.y + PYLON.top, id: `hero-flon:chauderon-pylon-${i}` });
   }
   for (const b of data.buildings) {
     if (b.id === 792) {

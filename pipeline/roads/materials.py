@@ -2,7 +2,7 @@
 
 Sources: Poly Haven (CC0), 1k JPG maps downloaded to data-raw/roads-real/<asset>/ :
   <asset>_diff_1k.jpg (albedo), <asset>_nor_gl_1k.jpg (OpenGL normal), <asset>_arm_1k.jpg (AO/rough/metal).
-Run:  .venv/bin/python pipeline/roads/materials.py
+Run:  .venv/bin/python pipeline/roads/materials.py [set names, default all]
 Download (once, polite, User-Agent ca-monte-build/0.1):
   https://api.polyhaven.com/files/<asset>  ->  Diffuse/nor_gl/arm  ['1k']['jpg']['url']
 """
@@ -27,12 +27,19 @@ SETS = {
     # Wave 6: bridges (Grand-Pont: Meillerie limestone rubble ashlar; Pont Chauderon: Melan concrete arches)
     'road-ashlar': ('castle_wall_slates', 1024),
     'road-concrete': ('concrete_wall_008', 1024),
+    # QA w11 flon-14: Grand-Pont / Chauderon piers in dressed ashlar (road-ashlar stays: hero-ouchy uses it as rubble)
+    'road-dressed': ('sandstone_blocks_08', 1024),
 }
+# albedo saturation kept per set (1 = as shot): the sandstone is yellower than the grey-beige Grand-Pont stone
+SATURATION = {'road-dressed': 0.45}
 
 
 def main():
     total = 0
+    only = set(sys.argv[1:])
     for name, (asset, px) in SETS.items():
+        if only and name not in only:
+            continue
         src = os.path.join(RAW, asset)
         info = json.load(open(os.path.join(src, 'info.json')))
         dst = os.path.join(OUT, name)
@@ -40,6 +47,9 @@ def main():
         alb = Image.open(os.path.join(src, f'{asset}_diff_1k.jpg')).convert('RGB').resize((px, px), Image.LANCZOS)
         nor = Image.open(os.path.join(src, f'{asset}_nor_gl_1k.jpg')).convert('RGB').resize((px, px), Image.LANCZOS)
         arm = Image.open(os.path.join(src, f'{asset}_arm_1k.jpg')).convert('RGB').resize((px, px), Image.LANCZOS)
+        if name in SATURATION:
+            from PIL import ImageEnhance
+            alb = ImageEnhance.Color(alb).enhance(SATURATION[name])
         alb.save(os.path.join(dst, 'albedo.webp'), 'WEBP', quality=80, method=6)
         nor.save(os.path.join(dst, 'normal.webp'), 'WEBP', quality=82, method=6)
         arm.save(os.path.join(dst, 'orm.webp'), 'WEBP', quality=78, method=6)

@@ -1,0 +1,325 @@
+--- a/src/player/bike-model.js
++++ b/src/player/bike-model.js
+@@ -76,7 +76,7 @@
+   // toward it about the pivot axis (n) when braking. lp = clamp on the bar, e = outward along the bar,
+   // f = forward-down, perpendicular to the bar.
+   const LEVER = [0, 1].map((i) => {
+-    const e = GRIP_AX[i].clone(), fw = V(0, -0.42, -1);
++    const e = GRIP_AX[i].clone(), fw = V(0, -0.13, -1);
+     const f = fw.addScaledVector(e, -fw.dot(e)).normalize();
+     const lp = GRIP[i].clone().addScaledVector(e, -0.085);
+     return { e, f, lp, piv: lp.clone().addScaledVector(f, 0.026), n: V().crossVectors(e, f).normalize() };
+@@ -114,21 +114,7 @@
+   }
+   // hand frame: origin = grip centre, X = grip axis (outward for the right hand, inward for the mirrored
+   // left one), Y = toward the wrist/forearm (perpendicular to X), Z = X × Y.
+-  const hY = V(), hX = V(), hZ = V();
+-  function handFrame(out, i, centre, axis, toward) {
+-    hX.copy(axis); if (i === 0) hX.negate();
+-    hY.subVectors(toward, centre); hY.addScaledVector(hX, -hY.dot(hX));
+-    if (hY.lengthSq() < 1e-8) {
+-      hY.set(0, 1, 0).addScaledVector(hX, -hX.y); // grip and saddle axes are nearly horizontal
+-    }
+-    const d = hY.length();
+-    hY.normalize();
+-    hZ.crossVectors(hX, hY);
+-    // the wrist sits WRIST_Z over the grip line: tilt Y so elbow → wrist stays along the hand's Y (straight wrist)
+-    hY.addScaledVector(hZ, -WRIST_Z / Math.max(0.15, d)).normalize();
+-    hZ.crossVectors(hX, hY);
+-    return out.makeBasis(hX, hY, hZ).setPosition(centre);
+-  }
++  const hY = V(), hX = V(), hZ = V(), barY = V(), armAxis = V(), radial = V(), tangent = V();
+ 
+   let skinMesh;
+   const ARM = [B.upperL, B.foreL, B.handL, B.upperR, B.foreR, B.handR];
+@@ -136,7 +122,7 @@
+   const FP_HIDE = [B.head, B.torso]; // keep elbow blends at full scale
+   const anim = { effort: 0, brake: 0, foot: 0, push: 0, walk: 0, walkAmp: 0, prevSpeed: null, look: 0, fp: false, t: 0 };
+   const hipJ = [V(), V()], ankle = [V(), V()], knee = V(), pedal = V(), sho = V(), elbow = V(), wrist = V(), gnd = V();
+-  const hip = V(), pushHip = V(), walkAnk = V(), gC = V(), gA = V(), shoTmp = V();
++  const hip = V(), pushHip = V(), walkAnk = V(), gC = V(), gA = V();
+   const kneeHint = [V(-0.12, 0.25, -1), V(0.12, 0.25, -1)];
+   const elbowHint = [V(-0.36, -0.55, 0.68), V(0.36, -0.55, 0.68)];
+   const pushElbowHint = [V(0.28, -0.35, 0.85), V(-0.48, -0.6, 0.32)];
+@@ -324,20 +310,33 @@
+         gC.y += 0.105 * Math.sin(Math.PI * PU);
+         gA.lerp(SADDLE_AX, PU).normalize();
+       }
+-      // Estimate the elbow with the hand included, then solve to the actual wrist.
+-      // Keep a small upward bias when the elbow passes close to the grip axis.
+       vT.copy(elbowHint[i]).lerp(pushElbowHint[i], PU);
+       if (i === 1) vT.z += 0.6 * Math.sin(Math.PI * PU);
+-      ik(sho, gC, UA, FA_LEN + WRIST, vT, elbow);
+-      shoTmp.copy(elbow);
+-      shoTmp.y = Math.max(shoTmp.y, gC.y + 0.055);
+-      if (i === 1) shoTmp.lerp(vX.set(-0.26, SADDLE_HAND.y + 0.08, SADDLE_HAND.z), PU);
+-      handFrame(handMs[i], i, gC, gA, shoTmp);
++      // Hold a constant roll relative to the lever. Only the right hand
++      // changes its grip frame, to follow the nose of the saddle.
++      hX.copy(gA); if (i === 0) hX.negate();
++      barY.copy(LEVER[i].f).negate().applyMatrix3(rotOnly)
++        .applyAxisAngle(vX.copy(GRIP_AX[i]).applyMatrix3(rotOnly), -0.31 * s);
++      if (i === 1) barY.lerp(vX.set(-0.26, 0.08, 0).normalize().applyAxisAngle(SADDLE_AX, 0.066), PU);
++      hY.copy(barY).addScaledVector(hX, -barY.dot(hX)).normalize();
++      hZ.crossVectors(hX, hY);
++      handMs[i].makeBasis(hX, hY, hZ).setPosition(gC);
+       setBone(i === 0 ? B.handL : B.handR, handMs[i]);
+       wrist.set(0, WRIST, WRIST_Z).applyMatrix4(handMs[i]);
+       const reach = sho.distanceTo(wrist);
+       if (reach > UA + FA_LEN - 0.002) sho.lerp(wrist, 1 - (UA + FA_LEN - 0.002) / reach);
+       ik(sho, wrist, UA, FA_LEN, vT, elbow);
++      // Rotate along the two-bone IK circle toward a straighter wrist.
++      // Bound the correction and ease it out as the joint straightens.
++      armAxis.subVectors(wrist, sho).normalize();
++      radial.subVectors(elbow, sho);
++      radial.addScaledVector(armAxis, -radial.dot(armAxis));
++      const radius = radial.length();
++      if (radius > 1e-5) {
++        tangent.crossVectors(armAxis, radial).divideScalar(radius);
++        const turn = clamp(1.25 * hY.dot(tangent), -0.46, 0.46) * sstep(0.02, 0.09, radius);
++        elbow.addScaledVector(radial, Math.cos(turn) - 1).addScaledVector(tangent, radius * Math.sin(turn));
++      }
+       setBone(i === 0 ? B.upperL : B.upperR, aim(m4, sho, vT.subVectors(elbow, sho)));
+       setBone(i === 0 ? B.foreL : B.foreR, aim(m4, elbow, vT.subVectors(wrist, elbow), hZ));
+     }
+@@ -355,7 +354,7 @@
+       armQ.q[k].copy(q);
+     }
+     armQ.ok = dt > 0 || armQ.ok;
+-    // brake levers: index + middle fingers move onto the blade (skin morph 1) and pull it
++    // Index and middle fingers cover the lever at rest and follow the pull.
+     const pull = BR * RI;
+     for (let i = 0; i < 2; i++) {
+       const L = LEVER[i];
+@@ -366,10 +365,7 @@
+     }
+     if (skinMesh) {
+       skinMesh.morphTargetInfluences[0] = sstep(0, 0.45, PU);
+-      // fingers first reach the released blade (morph 2), then pull it home (morph 1) as the blade turns
+-      const q = sstep(0.4, 1, pull);
+-      skinMesh.morphTargetInfluences[1] = q;
+-      skinMesh.morphTargetInfluences[2] = sstep(0, 0.45, pull) * (1 - q);
++      skinMesh.morphTargetInfluences[1] = sstep(0.4, 1, pull) * (1 - skinMesh.morphTargetInfluences[0]);
+     }
+     if (anim.fp) for (const b of FP_HIDE) bones[b].scale.setScalar(1e-3);
+   }
+@@ -792,6 +788,9 @@
+     }
+     ringMesh(MT, blade, 10);
+   }
++  // Clamps join the bell and display to the swept centre of the bar.
++  tube(RB, 'steer', V(-0.164, 1.0, -0.327), V(-0.17, 1.016, -0.355), 0.008, COL.graphite, 10);
++  tube(RB, 'steer', V(-0.06, 0.992, -0.386), V(-0.06, 1.019, -0.39), 0.009, COL.graphite, 10);
+   ball(MT, 'steer', V(-0.17, 1.018, -0.355), 0.024, 0.014, 0.024, COL.chrome, 16, 8, { rough: 0.25 }); // bell
+   rbox(RB, 'steer', V(-0.06, 1.02, -0.39), 0.05, 0.018, 0.035, COL.plastic, new THREE.Euler(-0.4, 0, 0), { rough: 0.5 }); // display
+   box('glow', 'steer', V(-0.06, 1.0295, -0.385), 0.036, 0.0015, 0.022, 0x3b5f6b, new THREE.Euler(-0.4, 0, 0));
+@@ -865,7 +864,8 @@
+     const T = (y) => frameAt('torso', 0, y, 0);
+     const prof = [ // y, half-width, half-depth (front), half-depth (back)
+       [-0.13, 0.02, 0.02, 0.02], [-0.11, 0.11, 0.08, 0.1], [-0.07, 0.165, 0.105, 0.135], [-0.02, 0.175, 0.11, 0.135],
+-      [0.04, 0.165, 0.105, 0.115], [0.1, 0.155, 0.105, 0.1], [0.18, 0.152, 0.11, 0.1], [0.26, 0.162, 0.12, 0.105],
++      [0.045, 0.165, 0.105, 0.115], [0.069, 0.162, 0.104, 0.108], [0.078, 0.161, 0.104, 0.106],
++      [0.083, 0.166, 0.109, 0.111], [0.088, 0.167, 0.11, 0.112], [0.1, 0.16, 0.108, 0.106], [0.18, 0.152, 0.11, 0.1], [0.26, 0.162, 0.12, 0.105],
+       [0.34, 0.17, 0.125, 0.11], [0.41, 0.178, 0.112, 0.106], [0.445, 0.176, 0.094, 0.092], [0.477, 0.142, 0.07, 0.07],
+       [0.515, 0.075, 0.05, 0.05], [0.53, 0.055, 0.045, 0.045],
+     ];
+@@ -886,7 +886,7 @@
+           if (y > 0.07 && y < 0.3) { const f = 1 + 0.025 * Math.sin(7 * a + y * 40) * (1 - Math.abs(y - 0.16) / 0.15); x *= f; z *= f; }
+           return [x, z];
+         },
+-        c: y < 0.055 ? COL.trousers : y < 0.085 ? COL.belt : COL.shirt,
++        c: y < 0.055 ? COL.trousers : y < 0.08 ? COL.belt : COL.shirt,
+         r: isTrousers ? 1 : 1,
+       });
+     }
+@@ -981,12 +981,12 @@
+     }, new THREE.Matrix4().makeTranslation(0, 0.145, -0.012), { rough: 1 });
+     // nose: bridge → tip → columella, widening into the wings
+     {
+-      const crv = new THREE.CatmullRomCurve3([V(0, 0.162, -0.101), V(0, 0.145, -0.109), V(0, 0.127, -0.119), V(0, 0.117, -0.123), V(0, 0.109, -0.115), V(0, 0.106, -0.104)], false, 'centripetal');
++      const crv = new THREE.CatmullRomCurve3([V(0, 0.162, -0.101), V(0, 0.145, -0.109), V(0, 0.127, -0.119), V(0, 0.117, -0.123), V(0, 0.109, -0.115), V(0, 0.107, -0.092)], false, 'centripetal');
+       const nr = [];
+       for (let k = 0; k <= 14; k++) {
+         const t = k / 14, c = crv.getPointAt(t), tg = crv.getTangentAt(t);
+         const z = V().crossVectors(XF, tg).normalize(), x = V().crossVectors(tg, z);
+-        const w = 0.0048 + 0.0068 * sstep(0.35, 0.72, t) * (1 - 0.3 * sstep(0.85, 1, t)), d = 0.0062 + 0.0022 * sstep(0.4, 0.7, t);
++        const w = 0.0048 + 0.0068 * sstep(0.35, 0.72, t) * (1 - 0.3 * sstep(0.85, 1, t)), d = 0.0062 + 0.009 * sstep(0.1, 0.48, t) * (1 - sstep(0.49, 0.84, t));
+         nr.push({ m: restM[B.head].clone().multiply(new THREE.Matrix4().makeBasis(x, tg, z).setPosition(c)), shape: ellipse(w, d, 2.2),
+           w: [[B.head, 1]], v: t * 0.06, r: 0.95, c: t > 0.55 ? 0xc28e78 : COL.skin });
+       }
+@@ -998,7 +998,7 @@
+       .scale(1, 0.75, 1), 'head', c, new THREE.Matrix4().makeTranslation(0, y, 0), { rough: 0.8 });
+     lip(0.0965, -0.0972, 0.017, 0.0034, 0xa86b5d);
+     lip(0.0888, -0.0955, 0.015, 0.0042, 0xb37565);
+-    box('skin', 'head', V(0, 0.0928, -0.1005), 0.033, 0.0014, 0.004, 0x6b3e35);
++    box('skin', 'head', V(0, 0.0928, -0.096), 0.026, 0.0014, 0.003, 0x6b3e35);
+     // hair (short, visible below the helmet at the back and sides)
+     const hg = new THREE.SphereGeometry(1, 24, 12, Math.PI / 2 - 1.45, 2.9, Math.PI * 0.28, Math.PI * 0.42);
+     add('skin', hg, 'head', COL.hair, new THREE.Matrix4().makeScale(0.077, 0.115, 0.1).setPosition(0, 0.15, -0.005), { rough: 1.2 });
+@@ -1048,7 +1048,7 @@
+     rbox(P, 'head', V(0, 0.205, -0.122), 0.15, 0.012, 0.045, COL.black, new THREE.Euler(-0.3, 0, 0), { rough: 1.5 });
+     for (const s of [-1, 1]) curve(RB, 'head', [V(0.08 * s, 0.19, 0.0), V(0.074 * s, 0.11, -0.02), V(0.045 * s, 0.05, -0.05), V(0, 0.04, -0.055)], 0.003, COL.black, 12, 4);
+     for (const side of [-1, 1]) {
+-      curve(P, 'head', [V(side * 0.076, 0.161, -0.054), V(side * 0.078, 0.163, -0.017),
++      curve(P, 'head', [V(side * 0.056, 0.158, -0.109), V(side * 0.07, 0.16, -0.092), V(side * 0.076, 0.161, -0.054), V(side * 0.078, 0.163, -0.017),
+         V(side * 0.077, 0.159, 0.015)], 0.0032, COL.lens, 8, 6);
+     }
+     // sunglasses: two curved lenses in thin frames, bridge over the nose (temples above)
+@@ -1081,7 +1081,7 @@
+     const rings = [];
+     const T2 = V(0, KN[0] - WY, KN[1] - WZ).normalize(), Zr = V().crossVectors(XF, T2);
+     const prof = [[-0.085, 0.026, 0.0185, 0.0188], [0.035, 0.0275, 0.016, 0.0175], [0.16, 0.031, 0.013, 0.0175], [0.36, 0.036, 0.0118, 0.0175],
+-      [0.56, 0.0395, 0.0112, 0.0158], [0.74, 0.0415, 0.0115, 0.0138], [0.88, 0.0425, 0.0125, 0.0125], [0.99, 0.0405, 0.0108, 0.0108],
++      [0.56, 0.0395, 0.0112, 0.0158], [0.74, 0.0415, 0.0115, 0.0138], [0.88, 0.0425, 0.011, 0.0125], [0.99, 0.037, 0.0078, 0.0085],
+       [1.05, 0.034, 0.0072, 0.0072], [1.08, 0.022, 0.003, 0.003], [1.095, 0, 0, 0]];
+     for (const [t, hw, dd, dp] of prof) {
+       const c = V(0, lerp(WY, KN[0], t), lerp(WZ, KN[1], t));
+@@ -1104,10 +1104,10 @@
+           let d;
+           if (sa > 0) {   // back of the hand (−Z side): arched, knuckle bumps near the end
+             d = dd * (1 - 0.3 * (x / hw) ** 2);
+-            if (t > 0.7) for (const F of FING) d += 0.0032 * sstep(0.7, 0.9, t) * Math.exp(-(((xc - F.x) / 0.0062) ** 2));
++            if (t > 0.7) for (const F of FING) d += 0.0026 * sstep(0.7, 0.9, t) * Math.exp(-(((xc - F.x) / 0.0062) ** 2));
+             // extensor tendons fanning from the wrist to the knuckles
+             const tf = sstep(0.05, 0.25, t) * (1 - sstep(0.7, 0.88, t));
+-            if (tf > 0) for (const F of FING) d += 0.0011 * tf * Math.exp(-(((xc - F.x * (0.5 + 0.5 * t)) / 0.0033) ** 2));
++            if (tf > 0) for (const F of FING) d += 0.00135 * tf * Math.exp(-(((xc - F.x * (0.5 + 0.5 * t)) / 0.005) ** 2));
+             // wrist bones: ulnar head (little-finger side) and the smaller radial styloid
+             d += Math.exp(-(((t + 0.02) / 0.07) ** 2)) * (0.0034 * Math.exp(-(((xc - 0.02) / 0.006) ** 2)) + 0.0018 * Math.exp(-(((xc + 0.021) / 0.006) ** 2)));
+           } else {        // palm: thenar pad on the index side, hypothenar on the little-finger side
+@@ -1122,7 +1122,8 @@
+           if (Math.sin(a) > 0) return 0xcc9b83;
+           const x = -hw * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** (2 / 2.7) * mirror;
+           if (t > 0.7) return FING.some(F => Math.abs(F.x - x) < 0.007) ? 0xc38c75 : 0xb6806c;
+-          return t > 0.3 && Math.abs(x) < 0.026 ? 0xc9987e : COL.skin;
++          const tendon = FING.some(F => Math.abs(F.x * (0.5 + 0.5 * t) - x) < 0.0048);
++          return t > 0.15 && tendon ? 0xc9987e : 0xc18f77;
+         },
+       });
+     }
+@@ -1135,13 +1136,24 @@
+     const armProf = [[-0.03, 0.03], [0.0, 0.048], [0.05, 0.047], [0.15, 0.043], [0.24, 0.038]];
+     for (const [y, r] of armProf) rings.push({ m: frameAt(up, 0, y, 0), shape: ellipse(r, r * 0.92), w: y < 0.03 ? [[B.torso, 0.4], [B[up], 0.6]] : [[B[up], 1]], v: y, c: COL.skin, r: 1 });
+     rings.push({ m: slerpFrame(frameAt(up, 0, UA, 0), frameAt(fo, 0, 0, 0), 0.5), shape: ellipse(0.036, 0.034), w: [[B[up], 0.5], [B[fo], 0.5]], v: UA, c: COL.skin, r: 1 });
+-    for (const [y, r, rz] of [[0.05, 0.04, 0.036], [0.12, 0.037, 0.032], [0.2, 0.029, 0.024], [0.236, 0.0268, 0.0205]]) rings.push({ m: frameAt(fo, 0, y, 0), shape: ellipse(r, rz), w: [[B[fo], 1]], v: UA + y, c: COL.skin, r: 1 });
++    // Offset the radial muscle belly and taper it into the thumb side.
++    for (const [y, r, rz] of [[0.023, 0.038, 0.035], [0.065, 0.04, 0.036], [0.115, 0.037, 0.032],
++      [0.16, 0.032, 0.027], [0.2, 0.029, 0.024], [0.236, 0.0268, 0.0205]]) {
++      const side = S === 'L' ? -1 : 1, belly = Math.exp(-(((y - 0.085) / 0.066) ** 2));
++      rings.push({ m: frameAt(fo, side * belly * 0.002, y, 0), w: [[B[fo], 1]], v: UA + y,
++        shape: a => {
++          const x = Math.cos(a), z = Math.sin(a);
++          const ridge = Math.max(0, side * x * 0.8 - z * 0.6) ** 6;
++          return [x * (r + 0.003 * belly * ridge), z * (rz + 0.002 * belly * ridge)];
++        },
++        c: a => Math.sin(a) > 0.35 ? 0xce9e86 : (side * Math.cos(a) > 0.5 ? COL.skin : 0xbf8d76), r: 1.06 });
++    }
+     for (const R of palmRings(S, S === 'L' ? 0 : 1)) rings.push({ ...R, v: UA + FA_LEN + R.v });
+     ringMesh('skin', rings, 26, { uvScale: 0.05 });
+     // sleeve: loose, set into the shirt (top rings follow the torso), seam over the shoulder, folded hem
+     // with a turned-in lip so the inside never shows
+     const sl = [];
+-    for (const [y, r, wt, c] of [[-0.05, 0.034, 0.75, COL.shirt], [-0.032, 0.05, 0.6, COL.shirt], [-0.012, 0.056, 0.42, COL.shirt], [0.012, 0.058, 0.25, COL.shirt],
++    for (const [y, r, wt, c] of [[-0.063, 0, 0.83, COL.shirt], [-0.057, 0.025, 0.8, COL.shirt], [-0.05, 0.036, 0.75, COL.shirt], [-0.032, 0.05, 0.6, COL.shirt], [-0.012, 0.056, 0.42, COL.shirt], [0.012, 0.058, 0.25, COL.shirt],
+       [0.05, 0.057, 0, COL.shirt], [0.09, 0.056, 0, COL.shirt], [0.118, 0.056, 0, COL.shirt], [0.121, 0.0575, 0, 0xc9c5bc], [0.134, 0.0575, 0, COL.shirt],
+       [0.139, 0.054, 0, COL.shirt], [0.136, 0.05, 0, 0xb8b4ab], [0.11, 0.047, 0, 0xb8b4ab]]) {
+       sl.push({ m: frameAt(up, 0, y, 0), w: wt ? [[B.torso, wt], [B[up], 1 - wt]] : [[B[up], 1]], v: y, r: 1,
+@@ -1160,17 +1172,7 @@
+   // nominal 0.2 mm gap: knuckles stand proud, the PIP joints make the corner in front of the grip, the tips tuck
+   // under it, the thumb comes round underneath. Morph 0 (right hand): open hand on the saddle nose (pushing).
+   // Morph 1 (both): index + middle fingers on the pulled brake blade.
+-  const morphParts = [new Map(), new Map(), new Map()];
+-  // straight sustained braking pose (hand + bar matrices) for fitting the brake fingers; then back to rest
+-  const BRAKE_POSE = (() => {
+-    const save = { ...anim };
+-    for (let k = 0; k < 120; k++) pose({ speed: 4, braking: true }, 1 / 60);
+-    const M = (b) => new THREE.Matrix4().compose(bones[b].position, bones[b].quaternion, bones[b].scale);
+-    const r = { hand: [M(B.handL), M(B.handR)], steer: M(B.steer) };
+-    Object.assign(anim, save); armQ.ok = false; armQ.lag = false;
+-    pose({}, 0); anim.prevSpeed = null;
+-    return r;
+-  })();
++  const morphParts = [new Map(), new Map()];
+   {
+     const GR = 0.0165, WY = WRIST, WZ = WRIST_Z;
+     const palmDir = [KN[0] - WY, KN[1] - WZ], pl = Math.hypot(...palmDir); palmDir[0] /= pl; palmDir[1] /= pl;
+@@ -1280,14 +1282,13 @@
+       const addDigit = (joints, r, L, alt, opts) => {
+         const { g, cols, rough } = digit(joints, r, L, i, opts);
+         const part = add('skin', g, ha, COL.skin, null, { colors: cols, roughArr: rough });
+-        for (let m = 0; m < 3; m++) {
++        for (let m = 0; m < 2; m++) {
+           const aj = alt[m];
+           if (aj) morphParts[m].set(part, digit(aj, r, L, i, opts).g.applyMatrix4(restM[B[ha]]));
+         }
+       };
+-      // the real blade curve (released / pulled about its pivot), posed with the bar, expressed in this hand's
+-      // POSED braking frame (the hand rolls on the grip as the torso shifts back), canonical x
+-      const toHand = BRAKE_POSE.hand[i].clone().invert(), Lv = LEVER[i];
++      // The riding hand and bar turn together, so fit the curve once in bind space.
++      const toHand = restM[B[ha]].clone().invert(), Lv = LEVER[i];
+       const pulledM = new THREE.Matrix4().makeTranslation(Lv.piv.x, Lv.piv.y, Lv.piv.z)
+         .multiply(new THREE.Matrix4().makeRotationAxis(Lv.n, -LEVER_PULL)).multiply(new THREE.Matrix4().makeTranslation(-Lv.piv.x, -Lv.piv.y, -Lv.piv.z));
+       const bladePts = [false, true].map((pulled) => {
+@@ -1295,7 +1296,7 @@
+         for (let k = 0; k <= 80; k++) {
+           const p = Lv.curve.getPointAt(k / 80);
+           if (pulled) p.applyMatrix4(pulledM);
+-          p.applyMatrix4(BRAKE_POSE.steer).applyMatrix4(toHand);
++          p.applyMatrix4(toHand);
+           out.push([i ? p.x : -p.x, p.y, p.z]);
+         }
+         return out;
+@@ -1314,14 +1315,13 @@
+         const base = wrap(start, F.L, [grip], [0.32, 0.55, 0.3], [1.6, 1.95, 1.35]);
+         // open (saddle): flatter wrap round a wider, lower shape
+         const open = i ? wrap(start, F.L, [[[0.004, 0.012], 0.043 + F.r]], [0.12, 0.25, 0.15], [1.2, 1.3, 1.0]) : null;
+-        // brake: index + middle hook the pulled blade
+-        // brake: index + middle pads on the blade's outer face (blade half-height 5.2 mm + 2.2 mm, so the hand rolling at full lock stays clear)
++        // Cover the lever at rest and curl around the pulled blade.
+         let brake = null, reach = null;
+         if (f < 2) {
+-          brake = wrap(start, F.L, [grip, [bladeAt(F.x, true), 0.0074 + F.r]], [-0.8, 0.2, 0.2], [1.4, 1.9, 1.3]);
+-          reach = wrap(start, F.L, [grip, [bladeAt(F.x, false), 0.0074 + F.r]], [-0.8, 0.2, 0.2], [1.4, 1.9, 1.3]);
++          brake = wrap(start, F.L, [grip, [bladeAt(F.x, true), (f === 0 ? 0.0045 : 0.0031) + F.r]], [-0.8, 0.2, 0.2], [1.4, 1.9, 1.3]);
++          reach = wrap(start, F.L, [grip, [bladeAt(F.x, false), (f === 0 ? 0.0059 : 0.0045) + F.r]], [-0.8, 0.2, 0.2], [1.4, 1.9, 1.3]);
+         }
+-        fj.push({ F, base: toJ(base), alt: [open && toJ(open), brake && toJ(brake), reach && toJ(reach)] });
++        fj.push({ F, base: toJ(reach || base), alt: [open && toJ(open), brake && toJ(brake)] });
+       }
+       // skin webs between neighbouring fingers over the first ~40 % of the proximal phalanges: they join the
+       // finger roots into the knuckle row (no shelf in front views) and follow every morph
+@@ -1352,7 +1352,7 @@
+       for (let f = 0; f < 3; f++) {
+         const a = fj[f], b = fj[f + 1];
+         const part = add('skin', web(a.base, b.base, a.F.r, b.F.r), ha, 0xc08d77, null, { rough: 1.15 });
+-        for (let m = 0; m < 3; m++) {
++        for (let m = 0; m < 2; m++) {
+           if (!a.alt[m] && !b.alt[m]) continue;
+           morphParts[m].set(part, web(a.alt[m] || a.base, b.alt[m] || b.base, a.F.r, b.F.r).applyMatrix4(restM[B[ha]]));
+         }
+@@ -1362,7 +1362,7 @@
+       const TL = [0.042, 0.031, 0.024];
+       const tb = [V(-0.016, 0.058, -0.012), V(-0.032, 0.032, 0.009), V(-0.039, 0.007, 0.0295), V(-0.03, -0.016, 0.031)];
+       const to = [V(-0.016, 0.058, -0.012), V(-0.038, 0.035, 0.009), V(-0.052, 0.016, 0.016), V(-0.058, -0.004, 0.012)];
+-      addDigit(tb, 0.0098, TL, [i ? to : null, null, null], { thumb: true });
++      addDigit(tb, 0.0098, TL, [i ? to : null, null], { thumb: true });
+     }
+   }
+   function flipWinding(g) {
+@@ -1416,7 +1416,14 @@
+         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRough = rough;');
+       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRough;')
+         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * vRough, 0.04, 1.0);');
+-      if (skin) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', SSS);
++      if (skin) {
++        // A screen-space random rotation leaves a visible grid on nearby hands
++        // in penumbra. Use a stable disk on skin only, preserving all five taps.
++        const shadows = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
++          'interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.4 * PI2');
++        sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', SSS)
++          .replace('#include <shadowmap_pars_fragment>', shadows);
++      }
+     };
+     m.customProgramCacheKey = () => (skin ? 'bike-rough-skin' : 'bike-rough');
+     return m;

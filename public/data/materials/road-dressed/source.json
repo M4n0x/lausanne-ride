@@ -1,0 +1,14 @@
+{
+ "name": "Sandstone Blocks 08",
+ "source": "Poly Haven",
+ "url": "https://polyhaven.com/a/sandstone_blocks_08",
+ "license": "CC0-1.0",
+ "author": "Rob Tuytel",
+ "tileMetres": 3.0,
+ "maps": {
+  "albedo": "diff_1k",
+  "normal": "nor_gl_1k",
+  "orm": "arm_1k (AO, roughness, metalness)"
+ },
+ "size": 1024
+}

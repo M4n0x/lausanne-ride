@@ -114,6 +114,10 @@ for (const bd of BUILDINGS) {
   // made solid, so riders (and the chase camera) can't get inside the model (visual QA stfrancois-13)
   const gaps = gapColliders(kept, rings, bd);
   if (gaps.length) out.colliders = [...(out.colliders ?? []), ...gaps];
+  // ---- walkable low slabs: flat LOD2 roofs less than 1.2 m above the terrain (the stone terrace west of the
+  // Poste, 0–0.85 m up) become decks, so riders and walkers stand on the drawn surface (visual QA stfrancois-w11-09)
+  const decks = slabDecks(roofs, bd);
+  if (decks.length) out.colliders = [...(out.colliders ?? []), ...decks];
   out.buildings.push({ key: bd.key, name: bd.name, ids: bd.ids, osm: bd.osm, ground: bd.ground, roofColor: bd.roofColor, facets: kept, roofs: { tris: roofs.tris, kind: roofs.kind.join('') }, extras });
   total.facets += kept.length; total.wallTris += kept.reduce((a, f) => a + f.tris.length / 6, 0); total.roofTris += roofs.kind.length;
   console.log(`${bd.key}: ${kept.length} facets (${kept.filter((f) => f.style).length} styled), ${roofs.kind.length} roof tris, ${extras.length} extras`);
@@ -128,6 +132,47 @@ function covered(tris, s, y) {
     if (l1 >= -1e-3 && l2 >= -1e-3 && l1 + l2 <= 1.001) return true;
   }
   return false;
+}
+
+function slabDecks(roofs, bd) {
+  const tris = [];
+  for (let i = 0, k = 0; i < roofs.tris.length; i += 9, k++) {
+    if (roofs.kind[k] !== 'f') continue;
+    const v = [0, 1, 2].map((j) => roofs.tris.slice(i + 3 * j, i + 3 * j + 3).map((q) => q / 100));
+    const cx = (v[0][0] + v[1][0] + v[2][0]) / 3, cz = (v[0][2] + v[1][2] + v[2][2]) / 3;
+    if (v[0][1] - hf.getHeight(cx, cz) < 1.2) tris.push(v);
+  }
+  if (!tris.length) return [];
+  const inTri = (x, z) => tris.find(([a, b, c]) => {
+    const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    const l1 = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, l2 = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d;
+    return l1 >= -1e-3 && l2 >= -1e-3 && l1 + l2 <= 1.001;
+  });
+  // strips 1 m wide along the slab's longest extent (z here), scanned every 0.25 m
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const t of tris) for (const p of t) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
+  const res = [], W = 1.0, step = 0.25;
+  for (let x = x0 + W / 2; x < x1; x += W) {
+    let run = null;
+    const flush = () => {
+      if (!run || run.b - run.a < 0.5) { run = null; return; }
+      const y = run.y, pts = [];
+      // ramps down to the terrain at the open ends where the slab edge is a low step (0.15–1 m; the bike's step is
+      // 0.6 m); higher edges are the retaining wall over the slope and stay edges
+      const ga = hf.getHeight(x, run.a - 0.4), gb = hf.getHeight(x, run.b + 0.4);
+      if (y - ga > 0.15 && y - ga < 1.0) pts.push([x, run.a - Math.max(0.8, (y - ga) / 0.3), ga + 0.02]);
+      pts.push([x, run.a, y], [x, run.b, y]);
+      if (y - gb > 0.15 && y - gb < 1.0) pts.push([x, run.b + Math.max(0.8, (y - gb) / 0.3), gb + 0.02]);
+      res.push({ kind: 'deck', pts: pts.map((p) => p.map((q) => +q.toFixed(2))), width: W + 0.05, id: `stfrancois-slab:${bd.key}:${res.length}` });
+      run = null;
+    };
+    for (let z = z0; z <= z1 + 1e-6; z += step) {
+      const t = inTri(x, z);
+      if (t) { if (!run) run = { a: z, b: z, y: t[0][1] }; run.b = z; } else flush();
+    }
+    flush();
+  }
+  return res;
 }
 
 function gapColliders(facets, rings, bd) {

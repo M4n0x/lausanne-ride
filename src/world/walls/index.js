@@ -9,20 +9,23 @@
 import { parseWalls, WALLS_FILE, THICK, COPING } from './format.js';
 import { loadPbrSet } from '../../core/pbr.js';
 
-const TILE_STONE = 1.6, TILE_CONC = 2.5; // m per texture repeat
+const TILE_STONE = 1.6, TILE_CONC = 2.5, TILE_CAP = 3.0; // m per texture repeat
 
 function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
 /** Build {position, normal, uv, color, index} arrays for a list of walls. */
 export function buildWallArrays(walls) {
-  const P = [], N = [], U = [], C = [], I = [];
-  let v = 0;
+  // two outputs: the walls (stone / concrete) and the ground caps over bank and OSM walls' backfill (`cap`)
+  const mk = () => ({ P: [], N: [], U: [], C: [], I: [], v: 0 });
+  const wallBuf = mk(), capBuf = mk();
+  let cur = wallBuf;
   let tint = [1, 1, 1];
   const quad = (a, b, c, d, n, uv, col) => { // a,b,c,d counter-clockwise seen from n
+    const o = cur;
     for (const [p, t, k] of [[a, uv[0], col[0]], [b, uv[1], col[1]], [c, uv[2], col[2]], [d, uv[3], col[3]]]) {
-      P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); U.push(t[0], t[1]); C.push(k * tint[0], k * tint[1], k * tint[2]);
+      o.P.push(p[0], p[1], p[2]); o.N.push(n[0], n[1], n[2]); o.U.push(t[0], t[1]); o.C.push(k * tint[0], k * tint[1], k * tint[2]);
     }
-    I.push(v, v + 1, v + 2, v, v + 2, v + 3); v += 4;
+    o.I.push(o.v, o.v + 1, o.v + 2, o.v, o.v + 2, o.v + 3); o.v += 4;
   };
   // quad from 4 corners in any loop order, wound to face n; world-space UVs (planar on the face)
   const quadN = (a, b, c, d, n, col, tile) => {
@@ -74,17 +77,29 @@ export function buildWallArrays(walls) {
       const bp = cp - 1.3, bq = cq - 1.3;
       if (!tunnel) quad(at(q, -T, bq), at(p, -T, bp), at(p, -T, cp), at(q, -T, cq), m,
         [[uq, bq / tile], [up, bp / tile], [up, cp / tile], [uq, cq / tile]], [tone, tone, tone, tone]);
-      // backfill slab (terrain stage 12 drops the ground under it to the foot so no grid triangle crosses
-      // the face): ground-level top behind the wall, a skirt down its back edge
+      // backfill cap (w11): terrain stage 12 brings every vertex behind the face that shares a grid triangle
+      // with the ground in front down to that ground, so no triangle crosses the face; the trough is covered
+      // here, at the high side's level, as deep as the triangles sloping out of it (up to 5.7 m, short of
+      // ways and buildings). Bank / OSM walls: a ground cap (grass, its own mesh); drop walls: the walkable
+      // verge between the road edge and the parapet (the wall's own stone or concrete). A skirt down its
+      // back edge where it stops short of the high ground.
       const bk = Math.min(p.back, q.back);
       if (bk > T + 0.3) {
-        const lift = w.kind === 'drop' ? 1.0 - COPING : 0;
-        const gp = cp - lift + 0.04, gq = cq - lift + 0.04, B = -bk;
-        // top in a dark grey-green (gravel and moss), not the wall's stone tint
-        const sv = tint, g0 = tone * 0.66;
-        tint = [0.94, 1, 0.76];
-        quad(at(p, o2, gp), at(q, o2, gq), at(q, B, gq), at(p, B, gp), [0, 1, 0],
-          [[up, 0], [uq, 0], [uq, (bk - T) / tile], [up, (bk - T) / tile]], [g0, g0, g0, g0]);
+        const drop = w.kind === 'drop';
+        const lift = drop ? 1.0 - COPING : 0;
+        const gp = cp - lift + 0.05, gq = cq - lift + 0.05, B = -bk;
+        const sv = tint;
+        if (drop) {
+          const g0 = tone * 0.92;
+          quad(at(p, o2, gp), at(q, o2, gq), at(q, B, gq), at(p, B, gp), [0, 1, 0],
+            [[up, 0], [uq, 0], [uq, (bk - T) / tile], [up, (bk - T) / tile]], [g0, g0, g0, g0]);
+        } else {
+          cur = capBuf; tint = [1, 1, 1];
+          const gt = TILE_CAP, c0 = 0.5 + 0.1 * h2;
+          quad(at(p, o2, gp), at(q, o2, gq), at(q, B, gq), at(p, B, gp), [0, 1, 0],
+            [[s0 / gt, 0], [s1 / gt, 0], [s1 / gt, (bk - T) / gt], [s0 / gt, (bk - T) / gt]], [c0, c0, c0, c0]);
+          cur = wallBuf;
+        }
         tint = sv;
         const fp = Math.min(p.yb, gp - 0.5), fq = Math.min(q.yb, gq - 0.5);
         quad(at(q, B, fq), at(p, B, fp), at(p, B, gp), at(q, B, gq), m,
@@ -104,7 +119,7 @@ export function buildWallArrays(walls) {
         const rx0 = -dz / L, rz0 = dx / L;
         const fr0 = (bk[0] - e.x) * rx0 + (bk[1] - e.z) * rz0 > (gb[0] - e.x) * rx0 + (gb[1] - e.z) * rz0;
         const [r0, l0] = fr0 ? [gb, bk] : [bk, gb];
-        const yg = e.yt - (w.kind === 'drop' ? 1.0 : COPING) + 0.04, y0 = Math.min(e.yb, yg - 0.5), c1 = tone * 0.8;
+        const yg = e.yt - (w.kind === 'drop' ? 1.0 : COPING) + 0.05, y0 = Math.min(e.yb, yg - 0.5), c1 = tone * 0.8;
         quad([l0[0], y0, l0[1]], [r0[0], y0, r0[1]], [r0[0], yg, r0[1]], [l0[0], yg, l0[1]], d,
           [[0, y0 / tile], [(eb - T) / tile, y0 / tile], [(eb - T) / tile, yg / tile], [0, yg / tile]], [c1, c1, c1, c1]);
       }
@@ -174,7 +189,9 @@ export function buildWallArrays(walls) {
       }
     }
   });
-  return { position: new Float32Array(P), normal: new Float32Array(N), uv: new Float32Array(U), color: new Float32Array(C), index: v > 65535 ? new Uint32Array(I) : new Uint16Array(I) };
+  const out = (o) => ({ position: new Float32Array(o.P), normal: new Float32Array(o.N), uv: new Float32Array(o.U), color: new Float32Array(o.C),
+    index: o.v > 65535 ? new Uint32Array(o.I) : new Uint16Array(o.I) });
+  return { ...out(wallBuf), cap: out(capBuf) };
 }
 
 export default {
@@ -192,9 +209,10 @@ export default {
     }
     const shadows = ctx.quality?.shadows !== false;
     const meshes = [];
-    const make = (list, color, rough, setName) => {
+    const make = (list, color, rough, setName, pick = (x) => x) => {
       if (!list.length) return null;
-      const a = buildWallArrays(list);
+      const a = pick(buildWallArrays(list));
+      if (!a.index.length) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(a.position, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(a.normal, 3));
@@ -222,6 +240,8 @@ export default {
     };
     make(walls.filter((w) => w.mat !== 1), 0x7f7c70, 0.92, 'hero-stfrancois-ashlar');
     make(walls.filter((w) => w.mat === 1), 0x8a8984, 0.9, 'props-limestone');
+    // ground caps over the bank / OSM walls' backfill: one more draw call, the terrain's grass set
+    make(walls.filter((w) => w.kind === 'bank' || w.kind === 'osm'), 0x6f7a4a, 0.97, 'ground-grass', (a) => a.cap);
     const tris = meshes.reduce((s, m) => s + m.geometry.index.count / 3, 0);
     return {
       root, count: walls.length, triangles: tris,

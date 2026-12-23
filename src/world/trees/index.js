@@ -94,7 +94,8 @@ export default {
     far.instanceColor.setUsage(THREE.DynamicDrawUsage);
     root.add(far);
     const grates = createGrates(ctx.heightfield, 300, shadows);
-    root.add(grates.mesh);
+    const pits = createGrates(ctx.heightfield, 300, shadows, true);
+    root.add(grates.mesh, pits.mesh);
     ctx.scene.add(root);
 
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), tmp = new THREE.Matrix4(), tint = new THREE.Color();
@@ -117,11 +118,13 @@ export default {
       const fm = far.instanceMatrix.array, fc = far.instanceColor.array, fd = aTree.array;
       let nFar = 0;
       grates.begin();
+      pits.begin();
       for (const ch of visible) {
         for (const i of ch.ids) {
           const t = trees[i];
           const d2 = (t.x - cp.x) ** 2 + (t.y + t.height / 2 - cp.y) ** 2 + (t.z - cp.z) ** 2;
           if (t.paved && d2 < GRATE_DIST * GRATE_DIST) grates.add(t);
+          if (t.pit && d2 < GRATE_DIST * GRATE_DIST) pits.add(t);
           let lod = !textured || d2 > MID * MID ? 2 : d2 > NEAR * NEAR ? 1 : 0;
           while (lod < 2 && lods[lod].used >= lods[lod].cap) lod++;
           if (lod < 2) {
@@ -144,6 +147,7 @@ export default {
       }
       far.count = nFar;
       grates.end();
+      pits.end();
       for (const attr of [far.instanceMatrix, far.instanceColor, aTree]) {
         attr.clearUpdateRanges();
         attr.addUpdateRange(0, nFar * attr.itemSize);
@@ -194,6 +198,7 @@ export default {
         for (const list of models) for (const g of list) g.dispose();
         quad.dispose();
         grates.dispose();
+        pits.dispose();
         far.dispose();
         leafMaterial.dispose();
         impostorMaterial.dispose();

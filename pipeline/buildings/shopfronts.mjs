@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Buildings pipeline, step 3 (render only): shopfront panels for the ground floors that carry a sign.
-// In:  public/data/signs/shopfronts.json (signs layer: {building, x0, z0, x1, z1, kind, name, y}, y = sign centre)
+// In:  public/data/signs/shopfronts.json (signs layer: {building, x0, z0, x1, z1, kind, name, y, ybot, sill?, pitch?, off?},
+//        y = sign centre; sill / pitch / off: the rendered facade from pipeline/signs/floorlines.mjs)
 //      public/data/buildings/footprints.bin.gz (outward side of each segment), terrain heightfield (street level),
 //      data-raw/buildings/build/eras.json (build.py: footprint id -> [era, GWR class, ashlar])
 // Out: public/data/buildings/shopfronts.bin.gz
@@ -38,7 +39,7 @@ for (const r of rings) { if (!byId.has(r.id)) byId.set(r.id, []); byId.get(r.id)
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 const recs = [];
-const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0 };
+const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0, underSill: 0, upFloor: 0, onWall: 0 };
 // distance from a point to the nearest footprint edge of a building
 const wallDist = (rs, x, z) => {
   let best = Infinity;
@@ -66,6 +67,13 @@ for (const f of src) {
   if (rs.length && Math.max(wallDist(rs, x0, z0), wallDist(rs, mx, mz), wallDist(rs, x1, z1)) > 0.8) { stats.offWall++; continue; }
   const inside = rs.some((r) => pointInRing(mx + nx * 0.6, mz + nz * 0.6, r.ring));
   if (inside) { [x0, z0, x1, z1] = [x1, z1, x0, z0]; stats.flipped++; }
+  // onto the rendered wall (its LOD2 plane can stand a little in front of / behind the footprint): no glass box
+  // floating proud of the facade (QA w11 oldtown-10)
+  if (Number.isFinite(f.off) && Math.abs(f.off) > 0.03 && Math.abs(f.off) < 1.5) {
+    const L2 = Math.hypot(x1 - x0, z1 - z0), ox = (z1 - z0) / L2, oz = -(x1 - x0) / L2;
+    x0 += ox * f.off; z0 += oz * f.off; x1 += ox * f.off; z1 += oz * f.off;
+    stats.onWall++;
+  }
   const yb0 = hf.getHeight(x0, z0), yb1 = hf.getHeight(x1, z1);
   const ground = Math.max(yb0, yb1);
   // glazing top: just under the sign fascia (sign centre f.y), at least 2.3 m above the higher street end
@@ -73,6 +81,16 @@ for (const f of src) {
   // and always 0.1 m under the bottom of the sign board (signs' ybot), so letters never cross the glass or arches
   let ytop = Math.min(Math.max(f.y - 0.42, ground + 2.3), ground + 5.0);
   if (Number.isFinite(f.ybot)) ytop = Math.min(ytop, f.ybot - 0.1);
+  // never over the first-floor windows of the rendered facade (QA w11 oldtown-10 / gare-11): under the first-floor
+  // sills, or, where a steep street buries the ground floor, under the second-floor sills
+  if (Number.isFinite(f.sill) && Number.isFinite(f.pitch)) {
+    // the sign moved a floor up (signs: buried ground floor) -> the glazing runs up to it, over the buried floor
+    let cap = null;
+    const k0 = Number.isFinite(f.ybot) && f.ybot > f.sill ? 1 : 0;
+    for (let k = k0; k < 2 && cap === null; k++) if (f.sill + k * f.pitch - 0.15 - ground >= 1.9) cap = f.sill + k * f.pitch - 0.15;
+    if (cap === null) { stats.short++; continue; }
+    if (cap < ytop) { ytop = cap; if (cap > f.sill) stats.upFloor++; else stats.underSill++; }
+  }
   if (ytop - ground < 1.9) { stats.short++; continue; }
   const [era, gklas, ashlar] = eras[String(f.building)] || [0, 0, 0];
   const h = hash(`${f.building}:${f.name}:${Math.round(mx)},${Math.round(mz)}`);

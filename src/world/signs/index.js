@@ -12,7 +12,11 @@
 // Rendering: one merged static mesh (PBR, vertex colours, SDF text with alpha-to-coverage) + one for the lit
 // parts (pharmacy crosses): 2 draw calls, ~0 ms CPU per frame. No colliders (flat on walls / above head height).
 // Loaded after `ready` (pattern: boats). `?signsNow` loads at once.
-import { parseSigns, buildArrays } from './format.js';
+// Hidden buildings (ARCHITECTURE §5.6): signs on a building in ctx.hiddenBuildings / ctx.hiddenBuildingParts are left
+// out (except those placed on the hero's own walls, flag 2); the meshes are rebuilt when the hide state changes
+// (also checked in update(): two counts per frame).
+import { parseSigns, buildArrays, hiddenSigns } from './format.js';
+import { isHiddenAt, partsById } from '../buildings/hide.js';
 
 export default {
   name: 'signs',
@@ -53,7 +57,7 @@ export default {
       object3D: root,
       stats,
       get ready() { return !!built; },
-      update() {},
+      update(dt, c = ctx) { built?.sync(c); },
       dispose() {
         disposed = true;
         if (typeof offState === 'function') offState();
@@ -121,12 +125,22 @@ function geometry(THREE, a) {
 }
 
 function build(THREE, ctx, root, meta, data, tex, stats) {
-  const arr = buildArrays(meta, data);
   const meshes = [];
-  for (const [key, lit] of [['main', false], ['lit', true]]) {
+  const mats = { main: material(THREE, tex, false), lit: material(THREE, tex, true) };
+  let nHidden = -1, nParts = -1;   // hide state seen by the last build (no per-frame allocation to compare)
+  const make = (c) => {
+    for (const m of meshes) { m.geometry.dispose(); root.remove(m); }
+    meshes.length = 0;
+    stats.triangles = 0;
+    const drop = hiddenSigns(data, c.hiddenBuildings, partsById(c.hiddenBuildingParts), isHiddenAt);
+    stats.hidden = drop.reduce((a, b) => a + b, 0);
+    nHidden = c.hiddenBuildings?.size ?? 0; nParts = c.hiddenBuildingParts?.length ?? 0;
+    addMeshes(buildArrays(meta, data, drop));
+  };
+  const addMeshes = (arr) => { for (const [key, lit] of [['main', false], ['lit', true]]) {
     const a = arr[key];
     if (!a.index.length) continue;
-    const mesh = new THREE.Mesh(geometry(THREE, a), material(THREE, tex, lit));
+    const mesh = new THREE.Mesh(geometry(THREE, a), mats[key]);
     mesh.name = `signs-${key}`;
     mesh.receiveShadow = !!ctx.quality?.shadows;
     mesh.castShadow = false;
@@ -135,16 +149,21 @@ function build(THREE, ctx, root, meta, data, tex, stats) {
     root.add(mesh);
     meshes.push(mesh);
     stats.triangles += a.index.length / 3;
-  }
+  } };
+  make(ctx);
   stats.signs = data.n;
   stats.elems = data.ne;
   const onQuality = (q) => { for (const m of meshes) m.receiveShadow = !!q?.shadows; };
   const off = ctx.events?.on?.('quality', onQuality);
+  const offHidden = ctx.events?.on?.('buildings:hidden', () => make(ctx));
   return {
     meshes,
+    sync(c) { if ((c.hiddenBuildings?.size ?? 0) !== nHidden || (c.hiddenBuildingParts?.length ?? 0) !== nParts) make(c); },
     dispose() {
       if (typeof off === 'function') off();
-      for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); root.remove(m); }
+      if (typeof offHidden === 'function') offHidden();
+      for (const m of meshes) { m.geometry.dispose(); root.remove(m); }
+      mats.main.dispose(); mats.lit.dispose();
       tex.dispose();
     },
   };

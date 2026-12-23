@@ -1,0 +1,34 @@
+[
+  {
+    "name": "f01-cathedrale-sign-front",
+    "cam": [57.5, 530.5, -922.5, 68.0, 531.0, -921.5],
+    "eval": "(() => { const s = __game.ctx.scene; const hits = []; const v = new __game.THREE.Vector3(); const box = new __game.THREE.Box3(); s.traverse(o => { if (!o.isMesh) return; box.setFromObject(o); if (box.isEmpty()) return; box.getCenter(v); if (v.x >= 55 && v.x <= 78 && v.z >= -935 && v.z <= -910 && v.y >= 525 && v.y <= 538) { const mats = Array.isArray(o.material) ? o.material : [o.material]; const labels = mats.map(m => m?.name || m?.map?.image?.src || '').filter(Boolean); const pnames = []; let p = o; for (let i = 0; i < 4 && p; i++, p = p.parent) if (p.name) pnames.push(p.name); hits.push({ name: o.name, parents: pnames.join('>'), cx: +v.x.toFixed(2), cy: +v.y.toFixed(2), cz: +v.z.toFixed(2), min: [ +box.min.x.toFixed(2), +box.min.y.toFixed(2), +box.min.z.toFixed(2) ], max: [ +box.max.x.toFixed(2), +box.max.y.toFixed(2), +box.max.z.toFixed(2) ], count: o.count || null }); } }); console.warn('CATHEDRAL_SIGN_PROBE ' + JSON.stringify(hits.slice(0, 25))); })()",
+    "wait": 1500
+  },
+  {
+    "name": "f02-cathedrale-sign-closeup",
+    "cam": [59.5, 530.2, -924.8, 66.5, 530.5, -922.0],
+    "wait": 1500
+  },
+  {
+    "name": "f03-cathedrale-sign-blade",
+    "cam": [61.0, 531.2, -927.0, 64.5, 531.0, -921.5],
+    "wait": 1500
+  },
+  {
+    "name": "f04-barre-tunnel-portal-close",
+    "cam": [108, 521, -1266, 130, 519, -1266],
+    "wait": 1500
+  },
+  {
+    "name": "f05-place-de-la-louve-wide",
+    "cam": [-148, 496, -860, -165, 494, -885],
+    "wait": 1500
+  },
+  {
+    "name": "f06-terrasse-jm-rail-drop",
+    "teleport": [-335.4, -826.9, -1.08],
+    "eval": "__game.ctx.player.inputOverride = null; const s = __game.ctx.player.renderState; __game.setCamera(s.x - 6, s.y + 2.0, s.z - 5, s.x, s.y + 0.8, s.z);",
+    "wait": 2000
+  }
+]

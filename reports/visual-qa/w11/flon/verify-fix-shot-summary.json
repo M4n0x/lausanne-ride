@@ -1,0 +1,267 @@
+{
+ "ready": true,
+ "loadMs": 2046,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 37,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "grass": 11,
+   "signs": 13,
+   "boats": 13,
+   "people": 34,
+   "traffic": 34,
+   "docks": 117,
+   "landmarks": 119,
+   "props": 228,
+   "heroes": 322,
+   "hero-ouchy": 347,
+   "hero-gare": 356,
+   "audio": 406,
+   "trees": 577,
+   "walls": 600,
+   "hero-palud": 640,
+   "hero-flon": 817,
+   "horizon": 828,
+   "hero-lakeside": 901,
+   "sky": 1048,
+   "terrain": 1084,
+   "buildings": 1105,
+   "hero-stfrancois": 1137,
+   "clouds": 1401,
+   "water": 1465,
+   "roads": 1729
+  },
+  "colliders": {
+   "traffic": 47,
+   "metro": 47,
+   "roads": 107,
+   "docks": 117,
+   "heroes": 124,
+   "rail": 275,
+   "hero-ouchy": 276,
+   "hero-gare": 276,
+   "hero-stfrancois": 277,
+   "hero-flon": 278,
+   "hero-palud": 406,
+   "hero-lakeside": 407,
+   "props": 477,
+   "trees": 577,
+   "walls": 600,
+   "buildings": 722
+  },
+  "ready": 1866,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 1356,
+ "loaded": {
+  "requests": 180,
+  "bytes": 28308813,
+  "failed": 0
+ },
+ "render": {
+  "calls": 168,
+  "triangles": 5508550,
+  "geometries": 405,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/flon/verify/v-flon-w10-10-p063-left.png",
+   "calls": 214,
+   "triangles": 4638535,
+   "state": "debug",
+   "player": {
+    "x": -344,
+    "y": 479.7,
+    "z": -704.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/v-flon-w10-17-p000-left.png",
+   "calls": 161,
+   "triangles": 4955727,
+   "state": "debug",
+   "player": {
+    "x": -898.3,
+    "y": 483.5,
+    "z": -786.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/v-flon-w10-19-p018-left.png",
+   "calls": 161,
+   "triangles": 4786325,
+   "state": "debug",
+   "player": {
+    "x": -623.5,
+    "y": 479.5,
+    "z": -801.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/v-flon-w10-25-p060-right.png",
+   "calls": 140,
+   "triangles": 5522360,
+   "state": "debug",
+   "player": {
+    "x": -309.7,
+    "y": 479.5,
+    "z": -716.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/v-sec-p009-left.png",
+   "calls": 200,
+   "triangles": 5647733,
+   "state": "debug",
+   "player": {
+    "x": -730.2,
+    "y": 479.3,
+    "z": -835.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/v-sec-p009-right.png",
+   "calls": 111,
+   "triangles": 4387126,
+   "state": "debug",
+   "player": {
+    "x": -730.2,
+    "y": 479.3,
+    "z": -835.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/v-sec-p090-left.png",
+   "calls": 214,
+   "triangles": 6004785,
+   "state": "debug",
+   "player": {
+    "x": -845.8,
+    "y": 483.3,
+    "z": -744.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/v-sec-p108-right.png",
+   "calls": 145,
+   "triangles": 5113427,
+   "state": "debug",
+   "player": {
+    "x": -342.7,
+    "y": 487.5,
+    "z": -557.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/x-w11-pit-overview.png",
+   "calls": 162,
+   "triangles": 5526218,
+   "state": "debug",
+   "player": {
+    "x": -342.7,
+    "y": 487.5,
+    "z": -557.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/x-w11-p055-plaza-hole.png",
+   "calls": 172,
+   "triangles": 5970870,
+   "state": "debug",
+   "player": {
+    "x": -342.7,
+    "y": 487.5,
+    "z": -557.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/x-w11-p078-overview.png",
+   "calls": 174,
+   "triangles": 5075575,
+   "state": "debug",
+   "player": {
+    "x": -342.7,
+    "y": 487.5,
+    "z": -557.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/x-w11-p024-wall.png",
+   "calls": 138,
+   "triangles": 4837791,
+   "state": "debug",
+   "player": {
+    "x": -342.7,
+    "y": 487.5,
+    "z": -557.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/x-w11-terrasse-railing.png",
+   "calls": 154,
+   "triangles": 4975696,
+   "state": "debug",
+   "player": {
+    "x": -342.7,
+    "y": 487.5,
+    "z": -557.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/x-w11-p156-canopy.png",
+   "calls": 130,
+   "triangles": 4899722,
+   "state": "debug",
+   "player": {
+    "x": -342.7,
+    "y": 487.5,
+    "z": -557.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/x-w11-p159-overview.png",
+   "calls": 132,
+   "triangles": 5264568,
+   "state": "debug",
+   "player": {
+    "x": -342.7,
+    "y": 487.5,
+    "z": -557.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/verify/x-w11-p070-overview.png",
+   "calls": 168,
+   "triangles": 5508550,
+   "state": "debug",
+   "player": {
+    "x": -342.7,
+    "y": 487.5,
+    "z": -557.6,
+    "speed": 0
+   }
+  }
+ ]
+}

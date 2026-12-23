@@ -1,0 +1,72 @@
+[
+  {
+    "name": "c01-p045-juste-olivier-catenary",
+    "teleport": [
+      149.1,
+      68.3,
+      0.376
+    ],
+    "eval": "__game.setCamera(142.0, 456.0, 77.0, 155.0, 451.5, 52.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c02-p080-delices-black-box",
+    "teleport": [
+      -446.8,
+      197.3,
+      -2.903
+    ],
+    "eval": "__game.setCamera(-438.0, 418.0, 212.0, -456.0, 412.5, 192.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c03-p022-ouchy-underpass",
+    "teleport": [
+      -97.2,
+      -103.3,
+      0.828
+    ],
+    "eval": "__game.setCamera(-92.0, 443.5, -106.0, -76.0, 440.0, -121.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c04-p035-floating-roof",
+    "teleport": [
+      611.3,
+      -122.3,
+      0.795
+    ],
+    "eval": "__game.setCamera(598.0, 488.0, -110.0, 616.0, 480.0, -126.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c05-p037-alpes-blocking-wall",
+    "teleport": [
+      623.6,
+      13.3,
+      2.976
+    ],
+    "eval": "__game.setCamera(618.0, 464.5, 4.0, 626.0, 459.0, 28.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c06-p029-alpes-shop-wall",
+    "teleport": [
+      313.1,
+      -34.9,
+      2.001
+    ],
+    "eval": "__game.setCamera(308.0, 470.5, -30.0, 326.0, 467.0, -43.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c08-p006-milan-wall-spikes",
+    "teleport": [
+      -717.5,
+      -112.9,
+      1.824
+    ],
+    "eval": "__game.setCamera(-712.0, 427.0, -122.0, -722.0, 426.0, -96.0)",
+    "wait": 2000
+  }
+]

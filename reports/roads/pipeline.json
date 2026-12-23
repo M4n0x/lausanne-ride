@@ -1,7 +1,7 @@
 {
  "overture": {
   "osm ways matched to Overture": 6510,
-  "bridge flag disagreements": 98,
+  "bridge flag disagreements": 99,
   "widths filled from Overture": 23,
   "osm ways without an Overture segment": 189,
   "names filled from Overture": 36,
@@ -130,18 +130,18 @@
     [
      156.1,
      50.6,
-     452.1,
-     "street (cliff at end node)"
+     455,
+     "bridge"
     ],
     [
      140.7,
      89.6,
-     449.75,
-     "terrain"
+     450,
+     "bridge"
     ]
    ],
-   "maxClearance": 6.87,
-   "midClearance": 5.89,
+   "maxClearance": 8.21,
+   "midClearance": 7.47,
    "clampedNodes": 0,
    "lift": false
   },
@@ -290,12 +290,12 @@
     [
      420.9,
      124.8,
-     445.2,
+     445.12,
      "terrain"
     ]
    ],
-   "maxClearance": 3.88,
-   "midClearance": 3.88,
+   "maxClearance": 3.84,
+   "midClearance": 3.84,
    "clampedNodes": 0,
    "lift": false
   },
@@ -378,11 +378,11 @@
     [
      -240.7,
      -773.9,
-     492.41,
+     492.4,
      "terrain"
     ]
    ],
-   "maxClearance": 8.95,
+   "maxClearance": 8.99,
    "midClearance": 7.92,
    "clampedNodes": 1,
    "lift": false
@@ -410,7 +410,7 @@
      -280.3,
      -683.7,
      495.96,
-     "street (cliff at end node)"
+     "bridge"
     ]
    ],
    "maxClearance": 15.14,
@@ -463,7 +463,7 @@
     [
      -251.7,
      -769.7,
-     490.26,
+     490.27,
      "street (cliff at end node)"
     ],
     [
@@ -474,7 +474,7 @@
     ]
    ],
    "maxClearance": 14.97,
-   "midClearance": 13.06,
+   "midClearance": 13.07,
    "clampedNodes": 0,
    "lift": false
   },
@@ -499,12 +499,12 @@
     [
      171.5,
      -807.7,
-     514.66,
+     514.4,
      "street (cliff at end node)"
     ]
    ],
-   "maxClearance": 20.65,
-   "midClearance": 16.25,
+   "maxClearance": 20.42,
+   "midClearance": 16.12,
    "clampedNodes": 0,
    "lift": false
   },
@@ -528,12 +528,12 @@
     [
      495.7,
      -1401.8,
-     557.01,
+     556.72,
      "terrain"
     ]
    ],
-   "maxClearance": 0.89,
-   "midClearance": -2.16,
+   "maxClearance": 0.6,
+   "midClearance": -2.31,
    "clampedNodes": 0,
    "lift": false
   },
@@ -571,6 +571,37 @@
   {
    "chain": 18,
    "ways": [
+    23406978
+   ],
+   "names": [
+    "Passerelle du Grand-Pont"
+   ],
+   "kinds": [
+    "footway"
+   ],
+   "length": 52.6,
+   "ends": [
+    [
+     -280.3,
+     -683.7,
+     495.96,
+     "bridge"
+    ],
+    [
+     -297.2,
+     -633.9,
+     496.18,
+     "bridge"
+    ]
+   ],
+   "maxClearance": 16.2,
+   "midClearance": 9.28,
+   "clampedNodes": 0,
+   "lift": false
+  },
+  {
+   "chain": 19,
+   "ways": [
     1266301414
    ],
    "names": [],
@@ -598,7 +629,7 @@
    "lift": false
   },
   {
-   "chain": 19,
+   "chain": 20,
    "ways": [
     1528719447
    ],
@@ -627,7 +658,7 @@
    "lift": false
   },
   {
-   "chain": 20,
+   "chain": 21,
    "ways": [
     1087530964
    ],
@@ -656,7 +687,7 @@
    "lift": false
   },
   {
-   "chain": 21,
+   "chain": 22,
    "ways": [
     33819043
    ],
@@ -685,7 +716,7 @@
    "lift": false
   },
   {
-   "chain": 22,
+   "chain": 23,
    "ways": [
     1356399201
    ],
@@ -698,23 +729,23 @@
     [
      147.4,
      91.8,
-     449.67,
-     "terrain"
+     450.2,
+     "bridge"
     ],
     [
      163,
      52.7,
-     452.87,
-     "street (cliff at end node)"
+     454.6,
+     "bridge"
     ]
    ],
-   "maxClearance": 7.02,
-   "midClearance": 5.92,
+   "maxClearance": 7.78,
+   "midClearance": 6.72,
    "clampedNodes": 0,
    "lift": false
   },
   {
-   "chain": 23,
+   "chain": 24,
    "ways": [
     83629360,
     700077602
@@ -744,7 +775,7 @@
    "lift": false
   },
   {
-   "chain": 24,
+   "chain": 25,
    "ways": [
     1356397820
    ],
@@ -773,7 +804,7 @@
    "lift": false
   },
   {
-   "chain": 25,
+   "chain": 26,
    "ways": [
     933372280
    ],
@@ -802,7 +833,7 @@
    "lift": false
   },
   {
-   "chain": 26,
+   "chain": 27,
    "ways": [
     32851945,
     688498040
@@ -832,7 +863,7 @@
    "lift": false
   },
   {
-   "chain": 27,
+   "chain": 28,
    "ways": [
     46829069
    ],
@@ -861,7 +892,7 @@
    "lift": false
   },
   {
-   "chain": 28,
+   "chain": 29,
    "ways": [
     1245913104
    ],
@@ -890,7 +921,7 @@
    "lift": false
   },
   {
-   "chain": 29,
+   "chain": 30,
    "ways": [
     909930463
    ],
@@ -903,7 +934,7 @@
     [
      -252.5,
      -767.3,
-     490.42,
+     490.44,
      "bridge"
     ],
     [
@@ -914,12 +945,12 @@
     ]
    ],
    "maxClearance": 8.21,
-   "midClearance": 7.8,
+   "midClearance": 7.81,
    "clampedNodes": 0,
    "lift": false
   },
   {
-   "chain": 30,
+   "chain": 31,
    "ways": [
     934480371
    ],
@@ -948,7 +979,7 @@
    "lift": false
   },
   {
-   "chain": 31,
+   "chain": 32,
    "ways": [
     32270967
    ],
@@ -977,7 +1008,7 @@
    "lift": false
   },
   {
-   "chain": 32,
+   "chain": 33,
    "ways": [
     241870268
    ],
@@ -1006,7 +1037,7 @@
    "lift": false
   },
   {
-   "chain": 33,
+   "chain": 34,
    "ways": [
     375289921
    ],
@@ -1035,7 +1066,7 @@
    "lift": false
   },
   {
-   "chain": 34,
+   "chain": 35,
    "ways": [
     1355620605
    ],
@@ -1064,7 +1095,7 @@
    "lift": false
   },
   {
-   "chain": 35,
+   "chain": 36,
    "ways": [
     32114115
    ],
@@ -1093,7 +1124,7 @@
    "lift": false
   },
   {
-   "chain": 36,
+   "chain": 37,
    "ways": [
     24717834
    ],
@@ -1122,7 +1153,7 @@
    "lift": false
   },
   {
-   "chain": 37,
+   "chain": 38,
    "ways": [
     24717844
    ],
@@ -1153,7 +1184,7 @@
    "lift": false
   },
   {
-   "chain": 38,
+   "chain": 39,
    "ways": [
     24717830
    ],
@@ -1182,7 +1213,7 @@
    "lift": false
   },
   {
-   "chain": 39,
+   "chain": 40,
    "ways": [
     1330192747
    ],
@@ -1211,7 +1242,7 @@
    "lift": false
   },
   {
-   "chain": 40,
+   "chain": 41,
    "ways": [
     24838233
    ],
@@ -1240,7 +1271,7 @@
    "lift": false
   },
   {
-   "chain": 41,
+   "chain": 42,
    "ways": [
     24717836
    ],
@@ -1269,7 +1300,7 @@
    "lift": false
   },
   {
-   "chain": 42,
+   "chain": 43,
    "ways": [
     46824090
    ],
@@ -1282,23 +1313,23 @@
     [
      472.7,
      -1050.5,
-     556.12,
+     556.06,
      "terrain"
     ],
     [
      469.2,
      -1064.5,
-     557.51,
+     557.34,
      "terrain"
     ]
    ],
-   "maxClearance": 0.07,
-   "midClearance": -0.46,
+   "maxClearance": 0.0,
+   "midClearance": -0.57,
    "clampedNodes": 0,
    "lift": false
   },
   {
-   "chain": 43,
+   "chain": 44,
    "ways": [
     24717832
    ],
@@ -1327,7 +1358,7 @@
    "lift": false
   },
   {
-   "chain": 44,
+   "chain": 45,
    "ways": [
     241359146
    ],
@@ -1356,7 +1387,7 @@
    "lift": false
   },
   {
-   "chain": 45,
+   "chain": 46,
    "ways": [
     24814170,
     315763508,
@@ -1384,13 +1415,13 @@
      "terrain"
     ]
    ],
-   "maxClearance": 2.85,
-   "midClearance": 2.82,
+   "maxClearance": 2.86,
+   "midClearance": 2.85,
    "clampedNodes": 0,
    "lift": false
   },
   {
-   "chain": 46,
+   "chain": 47,
    "ways": [
     110450763
    ],
@@ -1419,7 +1450,7 @@
    "lift": true
   },
   {
-   "chain": 47,
+   "chain": 48,
    "ways": [
     414813179
    ],
@@ -1448,7 +1479,7 @@
    "lift": true
   },
   {
-   "chain": 48,
+   "chain": 49,
    "ways": [
     375289912
    ],
@@ -1477,7 +1508,7 @@
    "lift": false
   },
   {
-   "chain": 49,
+   "chain": 50,
    "ways": [
     85200445
    ],
@@ -1508,7 +1539,7 @@
    "lift": false
   },
   {
-   "chain": 50,
+   "chain": 51,
    "ways": [
     242600609
    ],
@@ -1537,7 +1568,7 @@
    "lift": false
   },
   {
-   "chain": 51,
+   "chain": 52,
    "ways": [
     241359148
    ],
@@ -1550,23 +1581,23 @@
     [
      841.5,
      -1447.3,
-     590.13,
+     590.08,
      "terrain"
     ],
     [
      842.8,
      -1456.4,
-     591,
+     590.76,
      "terrain"
     ]
    ],
-   "maxClearance": 0.32,
-   "midClearance": 0.18,
+   "maxClearance": 0.21,
+   "midClearance": 0.04,
    "clampedNodes": 0,
    "lift": false
   },
   {
-   "chain": 52,
+   "chain": 53,
    "ways": [
     53636725
    ],
@@ -1595,7 +1626,7 @@
    "lift": true
   },
   {
-   "chain": 53,
+   "chain": 54,
    "ways": [
     53636731
    ],
@@ -1624,7 +1655,7 @@
    "lift": true
   },
   {
-   "chain": 54,
+   "chain": 55,
    "ways": [
     46893424
    ],
@@ -1637,7 +1668,7 @@
     [
      -949.9,
      -1233.3,
-     499.16,
+     499.15,
      "terrain"
     ],
     [
@@ -1653,7 +1684,7 @@
    "lift": true
   },
   {
-   "chain": 55,
+   "chain": 56,
    "ways": [
     864114865
    ],
@@ -1684,7 +1715,7 @@
    "lift": false
   },
   {
-   "chain": 56,
+   "chain": 57,
    "ways": [
     242600613
    ],
@@ -1713,7 +1744,7 @@
    "lift": false
   },
   {
-   "chain": 57,
+   "chain": 58,
    "ways": [
     1425301684
    ],
@@ -1742,7 +1773,7 @@
    "lift": true
   },
   {
-   "chain": 58,
+   "chain": 59,
    "ways": [
     85200449
    ],
@@ -1773,7 +1804,7 @@
    "lift": false
   },
   {
-   "chain": 59,
+   "chain": 60,
    "ways": [
     241870270
    ],
@@ -1792,17 +1823,17 @@
     [
      656.1,
      -1363.2,
-     582.59,
+     582.53,
      "terrain"
     ]
    ],
-   "maxClearance": 0.06,
-   "midClearance": 0.02,
+   "maxClearance": 0.04,
+   "midClearance": -0.01,
    "clampedNodes": 0,
    "lift": false
   },
   {
-   "chain": 60,
+   "chain": 61,
    "ways": [
     344984078
    ],
@@ -1821,17 +1852,17 @@
     [
      -243.3,
      578.9,
-     396.94,
+     396.78,
      "terrain"
     ]
    ],
-   "maxClearance": 1.14,
-   "midClearance": 0.31,
+   "maxClearance": 1.03,
+   "midClearance": 0.23,
    "clampedNodes": 0,
    "lift": true
   },
   {
-   "chain": 61,
+   "chain": 62,
    "ways": [
     46785016
    ],
@@ -1850,17 +1881,17 @@
     [
      -13.2,
      -190.9,
-     449.09,
+     449.07,
      "terrain"
     ]
    ],
-   "maxClearance": 0.07,
-   "midClearance": -0.14,
+   "maxClearance": 0.06,
+   "midClearance": -0.15,
    "clampedNodes": 0,
    "lift": false
   },
   {
-   "chain": 62,
+   "chain": 63,
    "ways": [
     375289903
    ],
@@ -1873,7 +1904,7 @@
     [
      82,
      -738.5,
-     485.89,
+     485.86,
      "terrain"
     ],
     [
@@ -1883,13 +1914,13 @@
      "terrain"
     ]
    ],
-   "maxClearance": 0.01,
-   "midClearance": -0.05,
+   "maxClearance": 0.0,
+   "midClearance": -0.07,
    "clampedNodes": 0,
    "lift": false
   },
   {
-   "chain": 63,
+   "chain": 64,
    "ways": [
     46895387
    ],
@@ -1918,7 +1949,7 @@
    "lift": false
   },
   {
-   "chain": 64,
+   "chain": 65,
    "ways": [
     46507429
    ],
@@ -1947,7 +1978,7 @@
    "lift": false
   },
   {
-   "chain": 65,
+   "chain": 66,
    "ways": [
     700077601
    ],
@@ -1976,7 +2007,7 @@
    "lift": true
   },
   {
-   "chain": 66,
+   "chain": 67,
    "ways": [
     1425301685
    ],
@@ -2005,7 +2036,7 @@
    "lift": false
   },
   {
-   "chain": 67,
+   "chain": 68,
    "ways": [
     44385864
    ],
@@ -2020,7 +2051,7 @@
     [
      -269.4,
      -716.1,
-     493.81,
+     493.82,
      "bridge"
     ],
     [
@@ -2030,13 +2061,13 @@
      "bridge"
     ]
    ],
-   "maxClearance": 13.72,
-   "midClearance": 6.87,
+   "maxClearance": 13.73,
+   "midClearance": 6.88,
    "clampedNodes": 0,
    "lift": true
   },
   {
-   "chain": 68,
+   "chain": 69,
    "ways": [
     46532123
    ],
@@ -2131,22 +2162,6 @@
    "width": 6.5
   },
   {
-   "node": 280798779,
-   "pts": [
-    [
-     156.1,
-     50.6,
-     452.1
-    ],
-    [
-     156.6,
-     49.3,
-     452.1
-    ]
-   ],
-   "width": 6.5
-  },
-  {
    "node": 35295146,
    "pts": [
     [
@@ -2195,22 +2210,6 @@
    "width": 2
   },
   {
-   "node": 366945105,
-   "pts": [
-    [
-     -280.3,
-     -683.7,
-     495.96
-    ],
-    [
-     -281.26,
-     -680.86,
-     495.96
-    ]
-   ],
-   "width": 2
-  },
-  {
    "node": 9954226020,
    "pts": [
     [
@@ -2248,12 +2247,12 @@
     [
      -251.7,
      -769.7,
-     490.26
+     490.27
     ],
     [
      -250.3,
      -767.4,
-     490.26
+     490.27
     ]
    ],
    "width": 2
@@ -2280,12 +2279,12 @@
     [
      171.5,
      -807.7,
-     514.66
+     514.4
     ],
     [
      169.9,
      -809.5,
-     514.66
+     514.4
     ]
    ],
    "width": 2
@@ -2334,22 +2333,6 @@
      -1148.44,
      -572.78,
      455.96
-    ]
-   ],
-   "width": 2
-  },
-  {
-   "node": 12553825056,
-   "pts": [
-    [
-     163,
-     52.7,
-     452.87
-    ],
-    [
-     163.99,
-     49.87,
-     452.87
     ]
    ],
    "width": 2
@@ -2513,6 +2496,17 @@
   },
   {
    "ways": [
+    1356399201
+   ],
+   "pins": [
+    [
+     2.7,
+     449.88
+    ]
+   ]
+  },
+  {
+   "ways": [
     375289921
    ],
    "pins": [
@@ -2587,7 +2581,7 @@
    "id": "outline/934480363",
    "name": "Grand-Pont",
    "style": "arch",
-   "length": 141.7,
+   "length": 143.7,
    "maxClearance": 11.5,
    "piers": 7,
    "arches": 8,
@@ -2665,7 +2659,7 @@
    "name": "Avenue Juste-Olivier",
    "style": "beam",
    "length": 41.9,
-   "maxClearance": 6.9,
+   "maxClearance": 8.2,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -2713,7 +2707,7 @@
    "name": null,
    "style": "beam",
    "length": 16.0,
-   "maxClearance": 3.9,
+   "maxClearance": 3.8,
    "piers": 1,
    "arches": 0,
    "ways": [
@@ -2738,7 +2732,7 @@
    "style": "foot",
    "length": 107.0,
    "maxClearance": 15.0,
-   "piers": 6,
+   "piers": 5,
    "arches": 0,
    "ways": [
     44613019
@@ -2761,7 +2755,7 @@
    "name": null,
    "style": "low",
    "length": 66.9,
-   "maxClearance": 0.9,
+   "maxClearance": 0.7,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -2781,6 +2775,18 @@
    ]
   },
   {
+   "id": "chain/23406978",
+   "name": "Passerelle du Grand-Pont",
+   "style": "foot",
+   "length": 52.6,
+   "maxClearance": 13.7,
+   "piers": 1,
+   "arches": 0,
+   "ways": [
+    23406978
+   ]
+  },
+  {
    "id": "chain/33819043",
    "name": null,
    "style": "foot",
@@ -2797,8 +2803,8 @@
    "name": null,
    "style": "foot",
    "length": 42.1,
-   "maxClearance": 6.8,
-   "piers": 1,
+   "maxClearance": 7.8,
+   "piers": 2,
    "arches": 0,
    "ways": [
     1356399201
@@ -3063,7 +3069,7 @@
    "name": "Rue Voltaire",
    "style": "foot",
    "length": 13.2,
-   "maxClearance": 2.8,
+   "maxClearance": 2.9,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -3113,7 +3119,7 @@
    "name": null,
    "style": "low",
    "length": 9.2,
-   "maxClearance": 0.2,
+   "maxClearance": 0.1,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -3161,7 +3167,7 @@
    "name": null,
    "style": "low",
    "length": 7.0,
-   "maxClearance": 0.1,
+   "maxClearance": 0.0,
    "piers": 0,
    "arches": 0,
    "ways": [
@@ -3254,6 +3260,27 @@
    "length": 1.5
   },
   {
+   "way": 25748535,
+   "node": 280798779,
+   "deck": 455.0,
+   "ground": 453.68,
+   "length": 10.5
+  },
+  {
+   "way": 1356399201,
+   "node": 12553825054,
+   "deck": 450.2,
+   "ground": 449.7,
+   "length": 2.0
+  },
+  {
+   "way": 1356399201,
+   "node": 12553825056,
+   "deck": 454.6,
+   "ground": 453.59,
+   "length": 7.2
+  },
+  {
    "way": 1358631296,
    "node": 12574033070,
    "deck": 489.79,
@@ -3282,7 +3309,7 @@
    "x": 171.5,
    "z": -807.7,
    "deck": 509.4,
-   "ground": 513.53
+   "ground": 513.44
   }
  ],
  "approachesDropped": [
@@ -3301,8 +3328,8 @@
   }
  ],
  "decksClamped": {
-  "stations": 150,
-  "decks": 132
+  "stations": 158,
+  "decks": 134
  },
  "flaredJoints": [
   {
@@ -3317,8 +3344,8 @@
   }
  ],
  "bridgeFix": {
-  "gaps": 87,
-  "gapLength": 378.9,
+  "gaps": 91,
+  "gapLength": 388.9,
   "piersCut": 21,
   "piersRemoved": 3,
   "byStructure": {
@@ -3326,18 +3353,18 @@
     "gaps": [
      [
       -1,
-      16.83,
-      23.84
+      18.83,
+      25.87
      ],
      [
       -1,
-      60.95,
-      72.52
+      62.95,
+      74.52
      ],
      [
       1,
-      139.58,
-      141.73
+      141.58,
+      143.73
      ]
     ],
     "by": [
@@ -3465,7 +3492,7 @@
      ],
      [
       -1,
-      106.14,
+      105.39,
       106.85
      ],
      [
@@ -3480,9 +3507,11 @@
      ]
     ],
     "by": [
+     "deck/chain/23406978",
      "deck/chain/44647283",
      "deck/outline/934480363",
      "way/1288554698",
+     "way/23406978",
      "way/44647283",
      "way/5118833"
     ]
@@ -3502,7 +3531,7 @@
      [
       1,
       1.03,
-      8.16
+      8.41
      ],
      [
       1,
@@ -3511,6 +3540,7 @@
      ]
     ],
     "by": [
+     "deck/chain/23406978",
      "deck/chain/44613019",
      "deck/chain/909930463",
      "way/1068999150",
@@ -3558,6 +3588,38 @@
     ],
     "by": [
      "way/1356430451"
+    ]
+   },
+   "chain/23406978": {
+    "gaps": [
+     [
+      -1,
+      0.0,
+      1.4
+     ],
+     [
+      -1,
+      48.21,
+      52.59
+     ],
+     [
+      1,
+      0.0,
+      0.84
+     ],
+     [
+      1,
+      50.3,
+      52.59
+     ]
+    ],
+    "by": [
+     "deck/chain/44613019",
+     "deck/chain/44647283",
+     "way/1272706944",
+     "way/1307019513",
+     "way/30315789",
+     "way/44613019"
     ]
    },
    "chain/33819043": {
@@ -4059,7 +4121,7 @@
    "node": 8542795582,
    "x": 171.5,
    "z": -807.7,
-   "dy": -4.13,
+   "dy": -4.04,
    "ref": "terrain"
   }
  ],
@@ -4076,6 +4138,7 @@
   "highway area=yes pavers": 10,
   "highway area=yes skipped (layer > 0)": 2,
   "curated Place de la Navigation": 1,
+  "amenity=parking asphalt": 219,
   "place=square gravel": 2,
   "place=square asphalt": 9,
   "place=square slabs": 3,
@@ -4089,11 +4152,11 @@
  },
  "areaCuts": {
   "pavers": {
-   "ribbonsCut": 127,
+   "ribbonsCut": 109,
    "pathsInside": 112
   },
   "slabs": {
-   "ribbonsCut": 165,
+   "ribbonsCut": 157,
    "pathsInside": 100
   },
   "gravel": {
@@ -4101,8 +4164,8 @@
    "pathsInside": 18
   },
   "asphalt": {
-   "ribbonsCut": 223,
-   "pathsInside": 118
+   "ribbonsCut": 321,
+   "pathsInside": 128
   }
  },
  "inArea": [
@@ -4149,7 +4212,6 @@
   916821902,
   1494277833,
   342173068,
-  5119058,
   129871947,
   342153007,
   83377770,
@@ -4173,6 +4235,7 @@
   977584362,
   1017426237,
   1307019496,
+  5119058,
   44176028,
   1331979696,
   342145011,
@@ -4191,9 +4254,9 @@
   109747027,
   954046260,
   8019816,
-  1267664324,
   669989127,
   965336154,
+  1267664324,
   919950578,
   112208658,
   1086374705,
@@ -4286,13 +4349,13 @@
   1307019508,
   919950632,
   375289923,
-  338130539,
   338130537,
   329763649,
   329763633,
   338130531,
   329763638,
   329763636,
+  338130539,
   338130533,
   1365997331,
   1366171283,
@@ -4315,9 +4378,9 @@
   1408292806,
   1408292807,
   1408292799,
+  1395505037,
   1395505038,
   1395505036,
-  1395505037,
   338773171,
   338773169,
   338773176,
@@ -4342,6 +4405,7 @@
   30073173,
   404128023,
   46338739,
+  1453505011,
   1267082116,
   25458803,
   131422443,
@@ -4385,9 +4449,9 @@
   939537459,
   1086735519,
   706341382,
-  329819569,
   24967827,
   706341386,
+  329819569,
   347619286,
   140775100,
   1034499971,
@@ -4426,14 +4490,15 @@
   267139450,
   954046501,
   86932047,
-  1088116951,
   1088116906,
+  1088116951,
   1225608595,
   1088116908,
   1088116907,
   619386248,
   243892103,
   5119082,
+  329826426,
   769095947,
   329819571,
   769095951,
@@ -4441,9 +4506,14 @@
   769095952,
   329819572,
   769095953,
+  304120820,
+  342285148,
+  240817703,
   333455554,
   1393881554,
   1077688688,
+  541679353,
+  541679352,
   1307019511,
   1088116913,
   1330192749,
@@ -4452,6 +4522,9 @@
   25422183,
   1088116910,
   33488346,
+  293241198,
+  997464065,
+  997464052,
   344986263,
   344986265
  ],
@@ -4483,6 +4556,7 @@
   79212500,
   86932035,
   109747027,
+  109809263,
   362585308,
   375289881,
   954046260,
@@ -4494,16 +4568,20 @@
   25396220,
   25422181,
   44388148,
+  83377762,
   83377767,
   83377774,
+  83377777,
   83377780,
   129871943,
   130522931,
   130522936,
   954326687,
   954326688,
+  954326689,
   977422049,
   977422050,
+  1028614191,
   1028614192,
   1130871977,
   1130871979,
@@ -4553,14 +4631,14 @@
  ],
  "areas": {
   "pavers": {
-   "m2": 41405,
-   "verts": 27353,
-   "tris": 37450
+   "m2": 42256,
+   "verts": 26890,
+   "tris": 37226
   },
   "slabs": {
-   "m2": 37191,
-   "verts": 23003,
-   "tris": 31998
+   "m2": 37811,
+   "verts": 23034,
+   "tris": 32197
   },
   "gravel": {
    "m2": 9963,
@@ -4568,9 +4646,9 @@
    "tris": 7660
   },
   "asphalt": {
-   "m2": 71803,
-   "verts": 46785,
-   "tris": 64021
+   "m2": 110957,
+   "verts": 80684,
+   "tris": 107038
   }
  },
  "inSlabs": [
@@ -4620,7 +4698,9 @@
   23405479,
   45781027,
   83377783,
+  908724118,
   1043268363,
+  1307019508,
   1307019510,
   5119078,
   37106095,
@@ -4680,15 +4760,15 @@
   "bus_stop": 2,
   "secondary_link": 2
  },
- "bridgeWays": 78,
+ "bridgeWays": 79,
  "tunnelWays": 115,
  "hiddenWays": 329,
  "areaWays": 114,
  "lengthKm": 339.8,
  "sizes": {
-  "roads.json": 1966161,
-  "bridges.json": 161773,
-  "areas.bin.gz": 803569,
-  "render.json": 5450
+  "roads.json": 1966190,
+  "bridges.json": 169589,
+  "areas.bin.gz": 1048837,
+  "render.json": 5621
  }
 }

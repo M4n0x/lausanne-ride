@@ -1,0 +1,1422 @@
+[
+ {
+  "name": "p000-rue-pre-du-marche",
+  "x": -355,
+  "z": -1297.4,
+  "heading": -0.216,
+  "street": "Rue Pré-du-Marché",
+  "way": 554615632,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p001-rue-pre-du-marche",
+  "x": -340.5,
+  "z": -1222.8,
+  "heading": -0.178,
+  "street": "Rue Pré-du-Marché",
+  "way": 554615632,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p002-avenue-alexandre-vinet",
+  "x": -320.8,
+  "z": -1280.9,
+  "heading": 2.464,
+  "street": "Avenue Alexandre-Vinet",
+  "way": 954025117,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p003-avenue-alexandre-vinet",
+  "x": -273,
+  "z": -1221.8,
+  "heading": 2.404,
+  "street": "Avenue Alexandre-Vinet",
+  "way": 954025117,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p004-rue-du-valentin",
+  "x": -212.8,
+  "z": -1194.7,
+  "heading": -3.101,
+  "street": "Rue du Valentin",
+  "way": 1210420466,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p005-rue-du-valentin",
+  "x": -210.7,
+  "z": -1270.6,
+  "heading": -3.076,
+  "street": "Rue du Valentin",
+  "way": 1210420466,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p006-avenue-de-riant-mont",
+  "x": -149,
+  "z": -1275.7,
+  "heading": -1.059,
+  "street": "Avenue de Riant-Mont",
+  "way": 61123305,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p007-avenue-de-riant-mont",
+  "x": -126.9,
+  "z": -1295.4,
+  "heading": 2.079,
+  "street": "Avenue de Riant-Mont",
+  "way": 61423756,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p008-avenue-de-riant-mont",
+  "x": -100.2,
+  "z": -1218.6,
+  "heading": -1.681,
+  "street": "Avenue de Riant-Mont",
+  "way": 126901974,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p009-avenue-de-riant-mont",
+  "x": -77.1,
+  "z": -1246.2,
+  "heading": -2.743,
+  "street": "Avenue de Riant-Mont",
+  "way": 126901974,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p010-rue-du-tunnel",
+  "x": -54.8,
+  "z": -1189.7,
+  "heading": 0.778,
+  "street": "Rue du Tunnel",
+  "way": 23405300,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p011-rue-du-tunnel",
+  "x": -27.1,
+  "z": -1215.6,
+  "heading": -2.277,
+  "street": "Rue du Tunnel",
+  "way": 23405300,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p012-rue-des-deux-marches",
+  "x": 14,
+  "z": -1204.8,
+  "heading": -2.307,
+  "street": "Rue des Deux-Marchés",
+  "way": 24968385,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p013-place-du-tunnel",
+  "x": 24.8,
+  "z": -1261.7,
+  "heading": 2.925,
+  "street": "Place du Tunnel",
+  "way": 163226637,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p014-place-du-tunnel",
+  "x": 52.8,
+  "z": -1184.6,
+  "heading": 0.582,
+  "street": "Place du Tunnel",
+  "way": 23405179,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p015-unnamed",
+  "x": 74.8,
+  "z": -1208.2,
+  "heading": -2.564,
+  "street": null,
+  "way": 303307897,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p016-unnamed",
+  "x": 96.9,
+  "z": -1196.7,
+  "heading": -2.195,
+  "street": null,
+  "way": 939537455,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p017-place-du-tunnel",
+  "x": 100.7,
+  "z": -1265.7,
+  "heading": 1.571,
+  "street": "Place du Tunnel",
+  "way": 52501145,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p018-rue-de-la-barre",
+  "x": 157.6,
+  "z": -1211.7,
+  "heading": 2.872,
+  "street": "Rue de la Barre",
+  "way": 55346687,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p019-place-du-nord",
+  "x": 175.1,
+  "z": -1266.3,
+  "heading": 0.424,
+  "street": "Place du Nord",
+  "way": 5119081,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p020-chemin-de-couvaloup",
+  "x": 197.7,
+  "z": -1191.8,
+  "heading": 2.872,
+  "street": "Chemin de Couvaloup",
+  "way": 26486561,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p021-place-du-nord",
+  "x": 201.8,
+  "z": -1297,
+  "heading": -1.907,
+  "street": "Place du Nord",
+  "way": 243892103,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p022-placette-du-tunnel",
+  "x": 249.9,
+  "z": -1241.3,
+  "heading": 2.145,
+  "street": "Placette du Tunnel",
+  "way": 24251800,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p023-place-du-nord",
+  "x": 276.4,
+  "z": -1293.1,
+  "heading": 1.809,
+  "street": "Place du Nord",
+  "way": 243892103,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p024-rue-dr-cesar-roux",
+  "x": 290.5,
+  "z": -1185.3,
+  "heading": 2.803,
+  "street": "Rue Dr-César-Roux",
+  "way": 554615629,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p025-place-du-nord",
+  "x": 305.5,
+  "z": -1277.8,
+  "heading": -0.614,
+  "street": "Place du Nord",
+  "way": 387670437,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p026-chemin-du-calvaire",
+  "x": 348.1,
+  "z": -1250.9,
+  "heading": -1.895,
+  "street": "Chemin du Calvaire",
+  "way": 24543297,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p027-unnamed",
+  "x": 396.4,
+  "z": -1204.6,
+  "heading": -2.038,
+  "street": null,
+  "way": 329709720,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p028-chemin-du-calvaire",
+  "x": 421.5,
+  "z": -1290.7,
+  "heading": 0.957,
+  "street": "Chemin du Calvaire",
+  "way": 126788525,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p029-unnamed",
+  "x": 442.3,
+  "z": -1268.5,
+  "heading": 0.443,
+  "street": null,
+  "way": 252867417,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p030-unnamed",
+  "x": 474.9,
+  "z": -1288.4,
+  "heading": 0.699,
+  "street": null,
+  "way": 643719038,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p031-rue-du-bugnon",
+  "x": 535.4,
+  "z": -1193.4,
+  "heading": -2.878,
+  "street": "Rue du Bugnon",
+  "way": 15546213,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p032-rue-du-bugnon",
+  "x": 552.5,
+  "z": -1267.4,
+  "heading": -2.976,
+  "street": "Rue du Bugnon",
+  "way": 15546213,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p033-unnamed",
+  "x": 589.5,
+  "z": -1260.8,
+  "heading": 1.654,
+  "street": null,
+  "way": 60991622,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p034-avenue-montagibert",
+  "x": 538.5,
+  "z": -1075.3,
+  "heading": 1.424,
+  "street": "Avenue Montagibert",
+  "way": 8599815,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p035-rue-du-bugnon",
+  "x": 516.2,
+  "z": -1119.8,
+  "heading": -2.885,
+  "street": "Rue du Bugnon",
+  "way": 15546213,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p036-unnamed",
+  "x": 502.6,
+  "z": -1140.4,
+  "heading": 0.017,
+  "street": null,
+  "way": 329717974,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p037-unnamed",
+  "x": 379.7,
+  "z": -1106.6,
+  "heading": -0.621,
+  "street": null,
+  "way": 241870269,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p038-unnamed",
+  "x": 352,
+  "z": -1109.9,
+  "heading": 1.233,
+  "street": null,
+  "way": 241870268,
+  "kind": "footway",
+  "bridge": true
+ },
+ {
+  "name": "p039-rue-dr-cesar-roux",
+  "x": 310.8,
+  "z": -1126.9,
+  "heading": -0.332,
+  "street": "Rue Dr-César-Roux",
+  "way": 543519489,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p040-rue-dr-cesar-roux",
+  "x": 263.3,
+  "z": -1138.8,
+  "heading": 1.31,
+  "street": "Rue Dr-César-Roux",
+  "way": 27027817,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p041-unnamed",
+  "x": 243.4,
+  "z": -1151.6,
+  "heading": 0.251,
+  "street": null,
+  "way": 1086735516,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p042-chemin-de-couvaloup",
+  "x": 211.5,
+  "z": -1156.4,
+  "heading": -0.398,
+  "street": "Chemin de Couvaloup",
+  "way": 26486561,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p043-rue-cite-derriere",
+  "x": 172,
+  "z": -1107.9,
+  "heading": -0.768,
+  "street": "Rue Cité-Derrière",
+  "way": 109810686,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p044-esplanade-du-chateau",
+  "x": 129.3,
+  "z": -1168.4,
+  "heading": 1.481,
+  "street": "Esplanade du Château",
+  "way": 126611373,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p045-esplanade-du-chateau",
+  "x": 123,
+  "z": -1133.6,
+  "heading": 0.304,
+  "street": "Esplanade du Château",
+  "way": 126611373,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p046-esplanade-du-chateau",
+  "x": 94.4,
+  "z": -1131,
+  "heading": -1.231,
+  "street": "Esplanade du Château",
+  "way": 126611373,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p047-unnamed",
+  "x": 75.8,
+  "z": -1074.1,
+  "heading": -1.379,
+  "street": null,
+  "way": 24968094,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p048-rue-pierre-viret",
+  "x": 49.5,
+  "z": -1087.2,
+  "heading": -2.811,
+  "street": "Rue Pierre-Viret",
+  "way": 5119056,
+  "kind": "unclassified",
+  "bridge": false
+ },
+ {
+  "name": "p049-place-du-tunnel",
+  "x": 30.2,
+  "z": -1154.1,
+  "heading": -2.897,
+  "street": "Place du Tunnel",
+  "way": 23405179,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p050-rue-des-deux-marches",
+  "x": -11.1,
+  "z": -1140.5,
+  "heading": -2.694,
+  "street": "Rue des Deux-Marchés",
+  "way": 61454011,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p051-avenue-de-l-universite",
+  "x": -19.7,
+  "z": -1095.6,
+  "heading": 0.784,
+  "street": "Avenue de l'Université",
+  "way": 5119077,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p052-unnamed",
+  "x": -54.8,
+  "z": -1143.7,
+  "heading": 2.023,
+  "street": null,
+  "way": 5119078,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p053-place-de-la-riponne",
+  "x": -74.7,
+  "z": -1086.2,
+  "heading": 0.419,
+  "street": "Place de la Riponne",
+  "way": 1587109085,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p054-rue-du-valentin",
+  "x": -95.8,
+  "z": -1179,
+  "heading": -2.492,
+  "street": "Rue du Valentin",
+  "way": 50677339,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p055-place-de-la-riponne",
+  "x": -111.6,
+  "z": -1073.3,
+  "heading": -2.726,
+  "street": "Place de la Riponne",
+  "way": 389409780,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p056-rue-du-valentin",
+  "x": -154.4,
+  "z": -1103.9,
+  "heading": -0.285,
+  "street": "Rue du Valentin",
+  "way": 24696407,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p057-rue-du-valentin",
+  "x": -176.6,
+  "z": -1134.2,
+  "heading": 2.361,
+  "street": "Rue du Valentin",
+  "way": 24696407,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p058-rue-du-clos-de-bulle",
+  "x": -238,
+  "z": -1139.6,
+  "heading": 0.639,
+  "street": "Rue du Clos-de-Bulle",
+  "way": 24025793,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p059-rue-du-clos-de-bulle",
+  "x": -283.3,
+  "z": -1078.6,
+  "heading": 0.639,
+  "street": "Rue du Clos-de-Bulle",
+  "way": 24025793,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p060-rue-pre-du-marche",
+  "x": -316.5,
+  "z": -1119.6,
+  "heading": -0.373,
+  "street": "Rue Pré-du-Marché",
+  "way": 163857511,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p061-rue-saint-roch",
+  "x": -340.5,
+  "z": -1127.1,
+  "heading": 1.612,
+  "street": "Rue Saint-Roch",
+  "way": 23873629,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p062-rue-saint-roch",
+  "x": -377.4,
+  "z": -1135,
+  "heading": -1.094,
+  "street": "Rue Saint-Roch",
+  "way": 23873629,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p063-rue-de-la-tour",
+  "x": -392.8,
+  "z": -1059.1,
+  "heading": -1.219,
+  "street": "Rue de la Tour",
+  "way": 25458803,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p064-rue-de-l-ale",
+  "x": -366.7,
+  "z": -1010.4,
+  "heading": 2.004,
+  "street": "Rue de l'Ale",
+  "way": 131422443,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p065-rue-de-la-tour",
+  "x": -357,
+  "z": -1046.5,
+  "heading": 1.9,
+  "street": "Rue de la Tour",
+  "way": 25458803,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p066-rue-de-la-tour",
+  "x": -322,
+  "z": -1031.9,
+  "heading": -1.116,
+  "street": "Rue de la Tour",
+  "way": 25458803,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p067-rue-neuve",
+  "x": -294.7,
+  "z": -1016.5,
+  "heading": 1.257,
+  "street": "Rue Neuve",
+  "way": 165355277,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p068-place-aloise-corbaz",
+  "x": -288.5,
+  "z": -1055.9,
+  "heading": 2.148,
+  "street": "Place Aloïse-Corbaz",
+  "way": 361312240,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p069-rue-pre-du-marche",
+  "x": -266.5,
+  "z": -1047.8,
+  "heading": -0.983,
+  "street": "Rue Pré-du-Marché",
+  "way": 110649010,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p070-passage-jean-muret",
+  "x": -246.1,
+  "z": -989.2,
+  "heading": 2.056,
+  "street": "Passage Jean-Muret",
+  "way": 55346681,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p071-rue-chaucrau",
+  "x": -222.3,
+  "z": -972.6,
+  "heading": 0.567,
+  "street": "Rue Chaucrau",
+  "way": 44388150,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p072-unnamed",
+  "x": -208.8,
+  "z": -1045.1,
+  "heading": -2.423,
+  "street": null,
+  "way": 375442722,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p073-unnamed",
+  "x": -184.5,
+  "z": -1025.5,
+  "heading": 0.564,
+  "street": null,
+  "way": 916821919,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p074-unnamed",
+  "x": -150.7,
+  "z": -972,
+  "heading": -2.722,
+  "street": null,
+  "way": 1330183715,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p075-place-de-la-riponne",
+  "x": -125.7,
+  "z": -1041.6,
+  "heading": -2.723,
+  "street": "Place de la Riponne",
+  "way": 1301841753,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p076-place-de-la-riponne",
+  "x": -99.3,
+  "z": -1051.2,
+  "heading": -2.706,
+  "street": "Place de la Riponne",
+  "way": 44176022,
+  "kind": "unclassified",
+  "bridge": false
+ },
+ {
+  "name": "p077-unnamed",
+  "x": -73.9,
+  "z": -1044.2,
+  "heading": -2.939,
+  "street": null,
+  "way": 1493604425,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p078-unnamed",
+  "x": -36.8,
+  "z": -1049.6,
+  "heading": 0.419,
+  "street": null,
+  "way": 342267472,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p079-unnamed",
+  "x": -12.5,
+  "z": -1050.7,
+  "heading": 0.502,
+  "street": null,
+  "way": 744363601,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p080-rue-pierre-viret",
+  "x": 5.6,
+  "z": -982.3,
+  "heading": 0.103,
+  "street": "Rue Pierre-Viret",
+  "way": 5119056,
+  "kind": "unclassified",
+  "bridge": false
+ },
+ {
+  "name": "p081-rue-pierre-viret",
+  "x": 17.9,
+  "z": -1018.1,
+  "heading": -2.716,
+  "street": "Rue Pierre-Viret",
+  "way": 5119056,
+  "kind": "unclassified",
+  "bridge": false
+ },
+ {
+  "name": "p082-unnamed",
+  "x": 34,
+  "z": -942.1,
+  "heading": -0.355,
+  "street": null,
+  "way": 342157068,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p083-unnamed",
+  "x": 67.1,
+  "z": -1012,
+  "heading": 2.334,
+  "street": null,
+  "way": 342159530,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p084-rue-cite-devant",
+  "x": 102.4,
+  "z": -1017.1,
+  "heading": 0.256,
+  "street": "Rue Cité-Devant",
+  "way": 5119071,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p085-rue-cite-devant",
+  "x": 113.1,
+  "z": -1053.5,
+  "heading": 0.353,
+  "street": "Rue Cité-Devant",
+  "way": 5119071,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p086-rue-de-l-academie",
+  "x": 148.4,
+  "z": -1027,
+  "heading": 1.946,
+  "street": "Rue de l'Académie",
+  "way": 44313606,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p087-ruelle-du-lapin-vert",
+  "x": 159.7,
+  "z": -1057.8,
+  "heading": -1.202,
+  "street": "Ruelle du Lapin-Vert",
+  "way": 55419808,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p088-rue-louis-auguste-curtat",
+  "x": 205.8,
+  "z": -943.7,
+  "heading": 0.666,
+  "street": "Rue Louis-Auguste-Curtat",
+  "way": 24967827,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p089-avenue-menthon",
+  "x": 221.8,
+  "z": -1033.5,
+  "heading": -2.959,
+  "street": "Avenue Menthon",
+  "way": 109810685,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p090-rue-saint-martin",
+  "x": 251.7,
+  "z": -1054.1,
+  "heading": 3.044,
+  "street": "Rue Saint-Martin",
+  "way": 5118838,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p091-rue-saint-martin",
+  "x": 257.2,
+  "z": -940.4,
+  "heading": 0.04,
+  "street": "Rue Saint-Martin",
+  "way": 5118838,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p092-chemin-francois-louis-renou",
+  "x": 288.7,
+  "z": -1034.6,
+  "heading": -0.072,
+  "street": "Chemin François-Louis-Renou",
+  "way": 990454131,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p093-rue-dr-cesar-roux",
+  "x": 326.8,
+  "z": -944.4,
+  "heading": -2.957,
+  "street": "Rue Dr-César-Roux",
+  "way": 304536186,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p094-rue-dr-cesar-roux",
+  "x": 334.2,
+  "z": -1054.6,
+  "heading": -0.251,
+  "street": "Rue Dr-César-Roux",
+  "way": 543519489,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p095-rue-dr-cesar-roux",
+  "x": 340.1,
+  "z": -1027.3,
+  "heading": 3.048,
+  "street": "Rue Dr-César-Roux",
+  "way": 543519490,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p096-unnamed",
+  "x": 475.6,
+  "z": -951.9,
+  "heading": -3.009,
+  "street": null,
+  "way": 329819570,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p097-unnamed",
+  "x": 516.6,
+  "z": -986.3,
+  "heading": -1.449,
+  "street": null,
+  "way": 713470243,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p098-rue-du-bugnon",
+  "x": 539.2,
+  "z": -1025.5,
+  "heading": 2.882,
+  "street": "Rue du Bugnon",
+  "way": 303316826,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p099-rue-du-bugnon",
+  "x": 542.2,
+  "z": -987.8,
+  "heading": 0.068,
+  "street": "Rue du Bugnon",
+  "way": 303316826,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p100-rue-mathurin-cordier",
+  "x": 593.9,
+  "z": -914.2,
+  "heading": 1.739,
+  "street": "Rue Mathurin-Cordier",
+  "way": 24966237,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p101-unnamed",
+  "x": 543.8,
+  "z": -879.2,
+  "heading": -3.072,
+  "street": null,
+  "way": 713470229,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p102-rue-du-bugnon",
+  "x": 532.5,
+  "z": -853.1,
+  "heading": -3.02,
+  "street": "Rue du Bugnon",
+  "way": 304109911,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p103-unnamed",
+  "x": 498.7,
+  "z": -868.3,
+  "heading": -3.053,
+  "street": null,
+  "way": 330273968,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p104-unnamed",
+  "x": 488,
+  "z": -892.3,
+  "heading": -1.45,
+  "street": null,
+  "way": 330273968,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p105-rue-dr-cesar-roux",
+  "x": 456.7,
+  "z": -856.2,
+  "heading": -0.645,
+  "street": "Rue Dr-César-Roux",
+  "way": 649543119,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p106-unnamed",
+  "x": 448.4,
+  "z": -898.2,
+  "heading": 2.502,
+  "street": null,
+  "way": 46823534,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p107-rue-dr-cesar-roux",
+  "x": 406.2,
+  "z": -882.1,
+  "heading": -1.659,
+  "street": "Rue Dr-César-Roux",
+  "way": 138153390,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p108-rue-caroline",
+  "x": 389.3,
+  "z": -823,
+  "heading": 0.045,
+  "street": "Rue Caroline",
+  "way": 541305732,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p109-rue-caroline",
+  "x": 388.6,
+  "z": -851.4,
+  "heading": 3.081,
+  "street": "Rue Caroline",
+  "way": 303323950,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p110-rue-dr-cesar-roux",
+  "x": 358.2,
+  "z": -882,
+  "heading": 1.739,
+  "street": "Rue Dr-César-Roux",
+  "way": 334301590,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p111-promenade-de-la-solitude",
+  "x": 332.9,
+  "z": -825,
+  "heading": -1.802,
+  "street": "Promenade de la Solitude",
+  "way": 53181650,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p112-promenade-de-la-solitude",
+  "x": 316.4,
+  "z": -866.8,
+  "heading": -0.304,
+  "street": "Promenade de la Solitude",
+  "way": 167167747,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p113-rue-saint-martin",
+  "x": 254.3,
+  "z": -902.5,
+  "heading": -3.002,
+  "street": "Rue Saint-Martin",
+  "way": 5118838,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p114-unnamed",
+  "x": 234.5,
+  "z": -928,
+  "heading": -1.061,
+  "street": null,
+  "way": 347619285,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p115-unnamed",
+  "x": 213.2,
+  "z": -904.4,
+  "heading": 0.507,
+  "street": null,
+  "way": 347619285,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p116-unnamed",
+  "x": 191.6,
+  "z": -841.2,
+  "heading": 0.54,
+  "street": null,
+  "way": 347619285,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p117-rue-louis-auguste-curtat",
+  "x": 163.6,
+  "z": -880.8,
+  "heading": 0.488,
+  "street": "Rue Louis-Auguste-Curtat",
+  "way": 24967827,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p118-unnamed",
+  "x": 160.6,
+  "z": -820.3,
+  "heading": 2.431,
+  "street": null,
+  "way": 919950619,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p119-place-de-la-cathedrale",
+  "x": 148.1,
+  "z": -902.8,
+  "heading": 0.853,
+  "street": "Place de la Cathédrale",
+  "way": 5119068,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p120-unnamed",
+  "x": 129.4,
+  "z": -830.8,
+  "heading": 1.789,
+  "street": null,
+  "way": 916821925,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p121-rue-saint-etienne",
+  "x": 95.1,
+  "z": -877.3,
+  "heading": -3.08,
+  "street": "Rue Saint-Etienne",
+  "way": 126620681,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p122-place-de-la-cathedrale",
+  "x": 77.3,
+  "z": -909.5,
+  "heading": -1.446,
+  "street": "Place de la Cathédrale",
+  "way": 550923083,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p123-place-de-la-cathedrale",
+  "x": 57.6,
+  "z": -924.9,
+  "heading": -3.123,
+  "street": "Place de la Cathédrale",
+  "way": 126620679,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p124-unnamed",
+  "x": 25.3,
+  "z": -877.7,
+  "heading": -0.401,
+  "street": null,
+  "way": 342169745,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p125-unnamed",
+  "x": 4.5,
+  "z": -889.1,
+  "heading": -0.505,
+  "street": null,
+  "way": 342173067,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p126-escaliers-du-marche",
+  "x": -11.3,
+  "z": -868.8,
+  "heading": -2.649,
+  "street": "Escaliers du Marché",
+  "way": 5119058,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p127-rue-madeleine",
+  "x": -68.8,
+  "z": -935,
+  "heading": 0.024,
+  "street": "Rue Madeleine",
+  "way": 342153007,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p128-passage-de-l-hotel-de-ville",
+  "x": -84,
+  "z": -843.3,
+  "heading": 0.983,
+  "street": "Passage de l'Hôtel de Ville",
+  "way": 44386781,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p129-place-rene-auberjonois",
+  "x": -104.8,
+  "z": -928.4,
+  "heading": 2.271,
+  "street": "Place René Auberjonois",
+  "way": 129871947,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p130-place-de-la-palud",
+  "x": -125.8,
+  "z": -904.7,
+  "heading": -0.809,
+  "street": "Place de la Palud",
+  "way": 44176029,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p131-ruelle-grand-saint-jean",
+  "x": -150.1,
+  "z": -826.3,
+  "heading": 1.303,
+  "street": "Ruelle Grand-Saint-Jean",
+  "way": 23406904,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p132-rue-de-la-louve",
+  "x": -159.2,
+  "z": -879.3,
+  "heading": -0.041,
+  "street": "Rue de la Louve",
+  "way": 109811846,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p133-rue-saint-laurent",
+  "x": -192.8,
+  "z": -907.8,
+  "heading": -1.486,
+  "street": "Rue Saint-Laurent",
+  "way": 44388148,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p134-rue-grand-saint-jean",
+  "x": -216.1,
+  "z": -822.8,
+  "heading": -0.959,
+  "street": "Rue Grand-Saint-Jean",
+  "way": 23406875,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p135-rue-chaucrau",
+  "x": -239.2,
+  "z": -938.8,
+  "heading": -2.868,
+  "street": "Rue Chaucrau",
+  "way": 44388150,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p136-rue-adrien-pichard",
+  "x": -248.1,
+  "z": -863.6,
+  "heading": 2.703,
+  "street": "Rue Adrien-Pichard",
+  "way": 83377783,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p137-rue-saint-laurent",
+  "x": -271.2,
+  "z": -929,
+  "heading": -0.638,
+  "street": "Rue Saint-Laurent",
+  "way": 23405479,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p138-rue-william-haldimand",
+  "x": -296.9,
+  "z": -900.4,
+  "heading": -1.949,
+  "street": "Rue William-Haldimand",
+  "way": 954326688,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p139-place-bel-air",
+  "x": -332.1,
+  "z": -877.8,
+  "heading": -0.901,
+  "street": "Place Bel-Air",
+  "way": 163258307,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p140-unnamed",
+  "x": -345.5,
+  "z": -857.5,
+  "heading": 0.466,
+  "street": null,
+  "way": 363725083,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p141-terrasse-jean-monnet",
+  "x": -370.3,
+  "z": -861.3,
+  "heading": -2.943,
+  "street": "Terrasse Jean-Monnet",
+  "way": 363725084,
+  "kind": "pedestrian",
+  "bridge": false
+ }
+]

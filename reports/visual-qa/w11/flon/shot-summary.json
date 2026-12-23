@@ -1,0 +1,3795 @@
+{
+ "ready": true,
+ "loadMs": 2302,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 41,
+  "layers": {
+   "rail": 15,
+   "metro": 15,
+   "signs": 18,
+   "boats": 19,
+   "traffic": 19,
+   "people": 41,
+   "grass": 41,
+   "docks": 143,
+   "props": 256,
+   "landmarks": 310,
+   "heroes": 363,
+   "audio": 375,
+   "hero-ouchy": 414,
+   "hero-gare": 425,
+   "trees": 642,
+   "walls": 668,
+   "hero-palud": 852,
+   "horizon": 961,
+   "hero-flon": 1031,
+   "hero-lakeside": 1082,
+   "buildings": 1109,
+   "sky": 1178,
+   "terrain": 1215,
+   "hero-stfrancois": 1290,
+   "clouds": 1536,
+   "water": 1576,
+   "roads": 1932
+  },
+  "colliders": {
+   "metro": 64,
+   "traffic": 64,
+   "roads": 131,
+   "docks": 143,
+   "heroes": 362,
+   "rail": 363,
+   "hero-ouchy": 396,
+   "hero-gare": 425,
+   "hero-stfrancois": 431,
+   "hero-palud": 436,
+   "hero-flon": 459,
+   "hero-lakeside": 461,
+   "props": 496,
+   "trees": 642,
+   "walls": 668,
+   "buildings": 794
+  },
+  "ready": 2083,
+  "warmup": 36
+ },
+ "errors": [],
+ "frames": 27830,
+ "loaded": {
+  "requests": 182,
+  "bytes": 28493083,
+  "failed": 0
+ },
+ "render": {
+  "calls": 138,
+  "triangles": 5377841,
+  "geometries": 453,
+  "textures": 313
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/flon/p000-avenue-de-tivoli-chase.png",
+   "calls": 188,
+   "triangles": 5719280,
+   "state": "ride",
+   "player": {
+    "x": -894.8,
+    "y": 483.8,
+    "z": -786.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p000-avenue-de-tivoli-left.png",
+   "calls": 119,
+   "triangles": 4563862,
+   "state": "debug",
+   "player": {
+    "x": -894.8,
+    "y": 483.8,
+    "z": -786.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p000-avenue-de-tivoli-right.png",
+   "calls": 163,
+   "triangles": 4998454,
+   "state": "debug",
+   "player": {
+    "x": -894.8,
+    "y": 483.8,
+    "z": -786.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p001-unnamed-chase.png",
+   "calls": 163,
+   "triangles": 5354852,
+   "state": "ride",
+   "player": {
+    "x": -882.5,
+    "y": 462.5,
+    "z": -895.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p002-rue-de-la-vigie-chase.png",
+   "calls": 123,
+   "triangles": 4865777,
+   "state": "ride",
+   "player": {
+    "x": -874.6,
+    "y": 483.6,
+    "z": -806.8,
+    "speed": 1.72
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p003-unnamed-chase.png",
+   "calls": 108,
+   "triangles": 4775240,
+   "state": "ride",
+   "player": {
+    "x": -853.6,
+    "y": 462.9,
+    "z": -887.6,
+    "speed": 0.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p003-unnamed-left.png",
+   "calls": 159,
+   "triangles": 5175467,
+   "state": "debug",
+   "player": {
+    "x": -853.6,
+    "y": 462.9,
+    "z": -887.6,
+    "speed": 0.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p003-unnamed-right.png",
+   "calls": 113,
+   "triangles": 5193734,
+   "state": "debug",
+   "player": {
+    "x": -853.6,
+    "y": 462.9,
+    "z": -887.6,
+    "speed": 0.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p004-rue-de-la-vigie-chase.png",
+   "calls": 114,
+   "triangles": 4643713,
+   "state": "ride",
+   "player": {
+    "x": -849.6,
+    "y": 481.3,
+    "z": -832.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p005-avenue-de-tivoli-chase.png",
+   "calls": 113,
+   "triangles": 4510812,
+   "state": "ride",
+   "player": {
+    "x": -846.6,
+    "y": 485.7,
+    "z": -785,
+    "speed": 0.86
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p006-unnamed-chase.png",
+   "calls": 198,
+   "triangles": 5788545,
+   "state": "ride",
+   "player": {
+    "x": -824.8,
+    "y": 471.2,
+    "z": -854.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p006-unnamed-left.png",
+   "calls": 122,
+   "triangles": 4923945,
+   "state": "debug",
+   "player": {
+    "x": -824.8,
+    "y": 471.2,
+    "z": -854.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p006-unnamed-right.png",
+   "calls": 137,
+   "triangles": 4880028,
+   "state": "debug",
+   "player": {
+    "x": -824.8,
+    "y": 471.2,
+    "z": -854.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p007-pont-chauderon-chase.png",
+   "calls": 190,
+   "triangles": 5923108,
+   "state": "ride",
+   "player": {
+    "x": -809.6,
+    "y": 487.5,
+    "z": -821,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p008-avenue-jules-gonin-chase.png",
+   "calls": 150,
+   "triangles": 5229063,
+   "state": "ride",
+   "player": {
+    "x": -807.4,
+    "y": 486.7,
+    "z": -787.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p009-pont-chauderon-chase.png",
+   "calls": 127,
+   "triangles": 4823184,
+   "state": "ride",
+   "player": {
+    "x": -792.6,
+    "y": 487.9,
+    "z": -854.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p009-pont-chauderon-left.png",
+   "calls": 113,
+   "triangles": 4335050,
+   "state": "debug",
+   "player": {
+    "x": -792.6,
+    "y": 487.9,
+    "z": -854.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p009-pont-chauderon-right.png",
+   "calls": 213,
+   "triangles": 5347372,
+   "state": "debug",
+   "player": {
+    "x": -792.6,
+    "y": 487.9,
+    "z": -854.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p010-pont-chauderon-chase.png",
+   "calls": 134,
+   "triangles": 4821995,
+   "state": "ride",
+   "player": {
+    "x": -775.7,
+    "y": 488.4,
+    "z": -889,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p011-rue-de-la-vigie-chase.png",
+   "calls": 115,
+   "triangles": 4482737,
+   "state": "ride",
+   "player": {
+    "x": -775.8,
+    "y": 479.5,
+    "z": -817.7,
+    "speed": 1.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p012-avenue-jules-gonin-chase.png",
+   "calls": 191,
+   "triangles": 5736042,
+   "state": "ride",
+   "player": {
+    "x": -769.4,
+    "y": 487.2,
+    "z": -788.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p012-avenue-jules-gonin-left.png",
+   "calls": 116,
+   "triangles": 4574258,
+   "state": "debug",
+   "player": {
+    "x": -769.4,
+    "y": 487.2,
+    "z": -788.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p012-avenue-jules-gonin-right.png",
+   "calls": 174,
+   "triangles": 5351265,
+   "state": "debug",
+   "player": {
+    "x": -769.4,
+    "y": 487.2,
+    "z": -788.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p013-rue-de-la-vigie-chase.png",
+   "calls": 221,
+   "triangles": 7270753,
+   "state": "ride",
+   "player": {
+    "x": -738.4,
+    "y": 479.4,
+    "z": -829.5,
+    "speed": 0.14
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p014-avenue-jules-gonin-chase.png",
+   "calls": 116,
+   "triangles": 4812211,
+   "state": "ride",
+   "player": {
+    "x": -732,
+    "y": 487.8,
+    "z": -789.6,
+    "speed": 0.4
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p015-rue-de-la-vigie-chase.png",
+   "calls": 204,
+   "triangles": 6975970,
+   "state": "ride",
+   "player": {
+    "x": -715.3,
+    "y": 479.3,
+    "z": -857.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p015-rue-de-la-vigie-left.png",
+   "calls": 206,
+   "triangles": 5448317,
+   "state": "debug",
+   "player": {
+    "x": -715.3,
+    "y": 479.3,
+    "z": -857.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p015-rue-de-la-vigie-right.png",
+   "calls": 110,
+   "triangles": 4366160,
+   "state": "debug",
+   "player": {
+    "x": -715.3,
+    "y": 479.3,
+    "z": -857.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p016-unnamed-chase.png",
+   "calls": 127,
+   "triangles": 4863023,
+   "state": "ride",
+   "player": {
+    "x": -714.1,
+    "y": 479.3,
+    "z": -880.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p017-rue-des-cotes-de-montbenon-chase.png",
+   "calls": 112,
+   "triangles": 4467955,
+   "state": "ride",
+   "player": {
+    "x": -707.6,
+    "y": 479.3,
+    "z": -832.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p018-avenue-jules-gonin-chase.png",
+   "calls": 260,
+   "triangles": 7921562,
+   "state": "ride",
+   "player": {
+    "x": -706.2,
+    "y": 488.1,
+    "z": -787,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p018-avenue-jules-gonin-left.png",
+   "calls": 132,
+   "triangles": 4905615,
+   "state": "debug",
+   "player": {
+    "x": -706.2,
+    "y": 488.1,
+    "z": -787,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p018-avenue-jules-gonin-right.png",
+   "calls": 161,
+   "triangles": 5182151,
+   "state": "debug",
+   "player": {
+    "x": -706.2,
+    "y": 488.1,
+    "z": -787,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p019-voie-du-chariot-chase.png",
+   "calls": 110,
+   "triangles": 4402043,
+   "state": "ride",
+   "player": {
+    "x": -684.9,
+    "y": 479.4,
+    "z": -866.8,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p020-rue-du-port-franc-chase.png",
+   "calls": 114,
+   "triangles": 4522904,
+   "state": "ride",
+   "player": {
+    "x": -681.4,
+    "y": 479.3,
+    "z": -891.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p021-rue-des-cotes-de-montbenon-chase.png",
+   "calls": 207,
+   "triangles": 5756076,
+   "state": "ride",
+   "player": {
+    "x": -671.9,
+    "y": 479.2,
+    "z": -819.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p021-rue-des-cotes-de-montbenon-left.png",
+   "calls": 137,
+   "triangles": 4708947,
+   "state": "debug",
+   "player": {
+    "x": -671.9,
+    "y": 479.2,
+    "z": -819.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p021-rue-des-cotes-de-montbenon-right.png",
+   "calls": 156,
+   "triangles": 4910910,
+   "state": "debug",
+   "player": {
+    "x": -671.9,
+    "y": 479.2,
+    "z": -819.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p022-rue-du-port-franc-chase.png",
+   "calls": 204,
+   "triangles": 5703960,
+   "state": "ride",
+   "player": {
+    "x": -657,
+    "y": 478.9,
+    "z": -881.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p023-voie-du-chariot-chase.png",
+   "calls": 116,
+   "triangles": 4338796,
+   "state": "ride",
+   "player": {
+    "x": -651.2,
+    "y": 478.8,
+    "z": -850.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p024-rue-du-port-franc-chase.png",
+   "calls": 162,
+   "triangles": 5112674,
+   "state": "ride",
+   "player": {
+    "x": -632.5,
+    "y": 478.9,
+    "z": -894.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p024-rue-du-port-franc-left.png",
+   "calls": 209,
+   "triangles": 5322276,
+   "state": "debug",
+   "player": {
+    "x": -632.5,
+    "y": 478.9,
+    "z": -894.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p024-rue-du-port-franc-right.png",
+   "calls": 118,
+   "triangles": 4328702,
+   "state": "debug",
+   "player": {
+    "x": -632.5,
+    "y": 478.9,
+    "z": -894.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p025-rue-des-cotes-de-montbenon-chase.png",
+   "calls": 173,
+   "triangles": 5850604,
+   "state": "ride",
+   "player": {
+    "x": -623,
+    "y": 479.5,
+    "z": -801.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p026-voie-du-chariot-chase.png",
+   "calls": 214,
+   "triangles": 5672655,
+   "state": "ride",
+   "player": {
+    "x": -615.5,
+    "y": 479.4,
+    "z": -837.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p027-rue-du-port-franc-chase.png",
+   "calls": 120,
+   "triangles": 4355820,
+   "state": "ride",
+   "player": {
+    "x": -613.3,
+    "y": 478.9,
+    "z": -865,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p027-rue-du-port-franc-left.png",
+   "calls": 165,
+   "triangles": 4736023,
+   "state": "debug",
+   "player": {
+    "x": -613.3,
+    "y": 478.9,
+    "z": -865,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p027-rue-du-port-franc-right.png",
+   "calls": 131,
+   "triangles": 4545661,
+   "state": "debug",
+   "player": {
+    "x": -613.3,
+    "y": 478.9,
+    "z": -865,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p028-rue-du-port-franc-chase.png",
+   "calls": 188,
+   "triangles": 5434009,
+   "state": "ride",
+   "player": {
+    "x": -588.4,
+    "y": 479.4,
+    "z": -855.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p029-unnamed-chase.png",
+   "calls": 129,
+   "triangles": 4738178,
+   "state": "ride",
+   "player": {
+    "x": -587.3,
+    "y": 479.6,
+    "z": -879.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p030-rue-des-cotes-de-montbenon-chase.png",
+   "calls": 176,
+   "triangles": 5884536,
+   "state": "ride",
+   "player": {
+    "x": -587.2,
+    "y": 479.1,
+    "z": -788.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p030-rue-des-cotes-de-montbenon-left.png",
+   "calls": 165,
+   "triangles": 4810795,
+   "state": "debug",
+   "player": {
+    "x": -587.2,
+    "y": 479.1,
+    "z": -788.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p030-rue-des-cotes-de-montbenon-right.png",
+   "calls": 143,
+   "triangles": 4551658,
+   "state": "debug",
+   "player": {
+    "x": -587.2,
+    "y": 479.1,
+    "z": -788.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p031-voie-du-chariot-chase.png",
+   "calls": 184,
+   "triangles": 5963072,
+   "state": "ride",
+   "player": {
+    "x": -582.2,
+    "y": 479.3,
+    "z": -825.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p032-unnamed-chase.png",
+   "calls": 242,
+   "triangles": 7081475,
+   "state": "ride",
+   "player": {
+    "x": -570.4,
+    "y": 479.5,
+    "z": -898.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p033-rue-du-port-franc-chase.png",
+   "calls": 130,
+   "triangles": 4514760,
+   "state": "ride",
+   "player": {
+    "x": -552.5,
+    "y": 479.4,
+    "z": -844.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p033-rue-du-port-franc-left.png",
+   "calls": 170,
+   "triangles": 4751154,
+   "state": "debug",
+   "player": {
+    "x": -552.5,
+    "y": 479.4,
+    "z": -844.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p033-rue-du-port-franc-right.png",
+   "calls": 138,
+   "triangles": 4523667,
+   "state": "debug",
+   "player": {
+    "x": -552.5,
+    "y": 479.4,
+    "z": -844.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p034-voie-du-chariot-chase.png",
+   "calls": 211,
+   "triangles": 6128557,
+   "state": "ride",
+   "player": {
+    "x": -546.4,
+    "y": 479.4,
+    "z": -812.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p035-rue-de-geneve-chase.png",
+   "calls": 206,
+   "triangles": 5933909,
+   "state": "ride",
+   "player": {
+    "x": -520.4,
+    "y": 479.5,
+    "z": -890.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p036-esplanade-du-flon-chase.png",
+   "calls": 180,
+   "triangles": 5577398,
+   "state": "ride",
+   "player": {
+    "x": -511,
+    "y": 479.4,
+    "z": -829.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p036-esplanade-du-flon-left.png",
+   "calls": 174,
+   "triangles": 5143647,
+   "state": "debug",
+   "player": {
+    "x": -511,
+    "y": 479.4,
+    "z": -829.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p036-esplanade-du-flon-right.png",
+   "calls": 141,
+   "triangles": 4729034,
+   "state": "debug",
+   "player": {
+    "x": -511,
+    "y": 479.4,
+    "z": -829.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p037-voie-du-chariot-chase.png",
+   "calls": 133,
+   "triangles": 5256686,
+   "state": "ride",
+   "player": {
+    "x": -510.6,
+    "y": 479.3,
+    "z": -800.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p038-rue-de-geneve-chase.png",
+   "calls": 260,
+   "triangles": 7515013,
+   "state": "ride",
+   "player": {
+    "x": -498.5,
+    "y": 479.4,
+    "z": -882.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p039-esplanade-du-flon-chase.png",
+   "calls": 261,
+   "triangles": 7027239,
+   "state": "ride",
+   "player": {
+    "x": -475.2,
+    "y": 479.4,
+    "z": -816.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p039-esplanade-du-flon-left.png",
+   "calls": 138,
+   "triangles": 4820354,
+   "state": "debug",
+   "player": {
+    "x": -475.2,
+    "y": 479.4,
+    "z": -816.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p039-esplanade-du-flon-right.png",
+   "calls": 232,
+   "triangles": 7318339,
+   "state": "debug",
+   "player": {
+    "x": -475.2,
+    "y": 479.4,
+    "z": -816.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p040-voie-du-chariot-chase.png",
+   "calls": 189,
+   "triangles": 6320904,
+   "state": "ride",
+   "player": {
+    "x": -474.4,
+    "y": 479.4,
+    "z": -788.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p041-rue-de-geneve-chase.png",
+   "calls": 132,
+   "triangles": 4978256,
+   "state": "ride",
+   "player": {
+    "x": -462.9,
+    "y": 479.4,
+    "z": -869,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p042-rue-de-geneve-chase.png",
+   "calls": 192,
+   "triangles": 6000118,
+   "state": "ride",
+   "player": {
+    "x": -427,
+    "y": 479.4,
+    "z": -856.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p042-rue-de-geneve-left.png",
+   "calls": 133,
+   "triangles": 4866286,
+   "state": "debug",
+   "player": {
+    "x": -427,
+    "y": 479.4,
+    "z": -856.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p042-rue-de-geneve-right.png",
+   "calls": 180,
+   "triangles": 5525707,
+   "state": "debug",
+   "player": {
+    "x": -427,
+    "y": 479.4,
+    "z": -856.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p043-rue-du-port-franc-chase.png",
+   "calls": 187,
+   "triangles": 6865676,
+   "state": "ride",
+   "player": {
+    "x": -419,
+    "y": 479.2,
+    "z": -796,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p044-rue-de-geneve-chase.png",
+   "calls": 134,
+   "triangles": 5027968,
+   "state": "ride",
+   "player": {
+    "x": -391.4,
+    "y": 480.4,
+    "z": -843.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p045-rue-du-port-franc-chase.png",
+   "calls": 135,
+   "triangles": 5355997,
+   "state": "ride",
+   "player": {
+    "x": -382.7,
+    "y": 479.3,
+    "z": -784.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p045-rue-du-port-franc-left.png",
+   "calls": 179,
+   "triangles": 5535771,
+   "state": "debug",
+   "player": {
+    "x": -382.7,
+    "y": 479.3,
+    "z": -784.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p045-rue-du-port-franc-right.png",
+   "calls": 137,
+   "triangles": 4854919,
+   "state": "debug",
+   "player": {
+    "x": -382.7,
+    "y": 479.3,
+    "z": -784.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p046-passage-de-l-entrepot-federa-chase.png",
+   "calls": 185,
+   "triangles": 6028809,
+   "state": "ride",
+   "player": {
+    "x": -383.3,
+    "y": 479.7,
+    "z": -815.2,
+    "speed": 3.15
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p047-terrasse-jean-monnet-chase.png",
+   "calls": 250,
+   "triangles": 6890806,
+   "state": "ride",
+   "player": {
+    "x": -371.7,
+    "y": 484.2,
+    "z": -854.3,
+    "speed": 3.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p048-place-bel-air-chase.png",
+   "calls": 133,
+   "triangles": 4878370,
+   "state": "ride",
+   "player": {
+    "x": -363.1,
+    "y": 493.7,
+    "z": -899.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p048-place-bel-air-left.png",
+   "calls": 174,
+   "triangles": 5368555,
+   "state": "debug",
+   "player": {
+    "x": -363.1,
+    "y": 493.7,
+    "z": -899.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p048-place-bel-air-right.png",
+   "calls": 130,
+   "triangles": 4636675,
+   "state": "debug",
+   "player": {
+    "x": -363.1,
+    "y": 493.7,
+    "z": -899.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p049-unnamed-chase.png",
+   "calls": 235,
+   "triangles": 7389595,
+   "state": "ride",
+   "player": {
+    "x": -350.6,
+    "y": 486.8,
+    "z": -847.3,
+    "speed": 7.7
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p050-terrasse-jean-monnet-chase.png",
+   "calls": 187,
+   "triangles": 5817342,
+   "state": "ride",
+   "player": {
+    "x": -341.3,
+    "y": 493.5,
+    "z": -829.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p051-place-bel-air-chase.png",
+   "calls": 207,
+   "triangles": 6526845,
+   "state": "ride",
+   "player": {
+    "x": -332.1,
+    "y": 492.5,
+    "z": -877.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p051-place-bel-air-left.png",
+   "calls": 146,
+   "triangles": 5012649,
+   "state": "debug",
+   "player": {
+    "x": -332.1,
+    "y": 492.5,
+    "z": -877.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p051-place-bel-air-right.png",
+   "calls": 176,
+   "triangles": 5513202,
+   "state": "debug",
+   "player": {
+    "x": -332.1,
+    "y": 492.5,
+    "z": -877.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p052-rue-du-port-franc-chase.png",
+   "calls": 185,
+   "triangles": 5997873,
+   "state": "ride",
+   "player": {
+    "x": -326.1,
+    "y": 480.4,
+    "z": -791.3,
+    "speed": 0.09
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p053-terrasse-jean-monnet-chase.png",
+   "calls": 134,
+   "triangles": 5153199,
+   "state": "ride",
+   "player": {
+    "x": -308.7,
+    "y": 493.5,
+    "z": -810.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p054-rue-du-grand-pont-chase.png",
+   "calls": 178,
+   "triangles": 6149215,
+   "state": "ride",
+   "player": {
+    "x": -306.8,
+    "y": 491.8,
+    "z": -853.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p054-rue-du-grand-pont-left.png",
+   "calls": 168,
+   "triangles": 5618532,
+   "state": "debug",
+   "player": {
+    "x": -306.8,
+    "y": 491.8,
+    "z": -853.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p054-rue-du-grand-pont-right.png",
+   "calls": 155,
+   "triangles": 4992125,
+   "state": "debug",
+   "player": {
+    "x": -306.8,
+    "y": 491.8,
+    "z": -853.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p055-rue-de-geneve-chase.png",
+   "calls": 187,
+   "triangles": 6160966,
+   "state": "ride",
+   "player": {
+    "x": -293.5,
+    "y": 480.7,
+    "z": -786.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p056-rue-du-grand-pont-chase.png",
+   "calls": 195,
+   "triangles": 6577496,
+   "state": "ride",
+   "player": {
+    "x": -282.5,
+    "y": 491.4,
+    "z": -824.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p057-rue-du-grand-pont-chase.png",
+   "calls": 144,
+   "triangles": 5415259,
+   "state": "ride",
+   "player": {
+    "x": -260.8,
+    "y": 492.3,
+    "z": -793.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p057-rue-du-grand-pont-left.png",
+   "calls": 169,
+   "triangles": 5606375,
+   "state": "debug",
+   "player": {
+    "x": -260.8,
+    "y": 492.3,
+    "z": -793.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p057-rue-du-grand-pont-right.png",
+   "calls": 167,
+   "triangles": 5016783,
+   "state": "debug",
+   "player": {
+    "x": -260.8,
+    "y": 492.3,
+    "z": -793.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p058-rue-adrien-pichard-chase.png",
+   "calls": 178,
+   "triangles": 5508571,
+   "state": "ride",
+   "player": {
+    "x": -257.6,
+    "y": 497.8,
+    "z": -893.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p059-rue-adrien-pichard-chase.png",
+   "calls": 264,
+   "triangles": 7609063,
+   "state": "ride",
+   "player": {
+    "x": -247.3,
+    "y": 496.9,
+    "z": -861.9,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p060-place-grand-saint-jean-chase.png",
+   "calls": 140,
+   "triangles": 5028987,
+   "state": "ride",
+   "player": {
+    "x": -241,
+    "y": 494.9,
+    "z": -840.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p060-place-grand-saint-jean-left.png",
+   "calls": 170,
+   "triangles": 5477058,
+   "state": "debug",
+   "player": {
+    "x": -241,
+    "y": 494.9,
+    "z": -840.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p060-place-grand-saint-jean-right.png",
+   "calls": 166,
+   "triangles": 4771627,
+   "state": "debug",
+   "player": {
+    "x": -241,
+    "y": 494.9,
+    "z": -840.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p061-rue-adrien-pichard-chase.png",
+   "calls": 159,
+   "triangles": 5055855,
+   "state": "ride",
+   "player": {
+    "x": -233.8,
+    "y": 492.5,
+    "z": -793.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p062-rue-grand-saint-jean-chase.png",
+   "calls": 185,
+   "triangles": 5383856,
+   "state": "ride",
+   "player": {
+    "x": -212.9,
+    "y": 491.7,
+    "z": -820.6,
+    "speed": 2.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p063-place-grand-saint-jean-chase.png",
+   "calls": 156,
+   "triangles": 4688606,
+   "state": "ride",
+   "player": {
+    "x": -204.6,
+    "y": 495.8,
+    "z": -847.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p063-place-grand-saint-jean-left.png",
+   "calls": 142,
+   "triangles": 4561902,
+   "state": "debug",
+   "player": {
+    "x": -204.6,
+    "y": 495.8,
+    "z": -847.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p063-place-grand-saint-jean-right.png",
+   "calls": 192,
+   "triangles": 5061423,
+   "state": "debug",
+   "player": {
+    "x": -204.6,
+    "y": 495.8,
+    "z": -847.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p064-rue-grand-saint-jean-chase.png",
+   "calls": 207,
+   "triangles": 6798870,
+   "state": "ride",
+   "player": {
+    "x": -184.7,
+    "y": 488,
+    "z": -801.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p065-ruelle-grand-saint-jean-chase.png",
+   "calls": 182,
+   "triangles": 5531537,
+   "state": "ride",
+   "player": {
+    "x": -177.4,
+    "y": 492.3,
+    "z": -837.7,
+    "speed": 4.09
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p066-unnamed-chase.png",
+   "calls": 139,
+   "triangles": 5712742,
+   "state": "ride",
+   "player": {
+    "x": -173.4,
+    "y": 481,
+    "z": -753.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p066-unnamed-left.png",
+   "calls": 176,
+   "triangles": 5681879,
+   "state": "debug",
+   "player": {
+    "x": -173.4,
+    "y": 481,
+    "z": -753.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p066-unnamed-right.png",
+   "calls": 154,
+   "triangles": 4652874,
+   "state": "debug",
+   "player": {
+    "x": -173.4,
+    "y": 481,
+    "z": -753.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p067-rue-du-grand-pont-chase.png",
+   "calls": 174,
+   "triangles": 5649775,
+   "state": "ride",
+   "player": {
+    "x": -184.2,
+    "y": 492.4,
+    "z": -678.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p068-ruelle-du-grand-pont-chase.png",
+   "calls": 156,
+   "triangles": 5439730,
+   "state": "ride",
+   "player": {
+    "x": -203.4,
+    "y": 481.7,
+    "z": -750.1,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p069-rue-du-grand-pont-chase.png",
+   "calls": 137,
+   "triangles": 5638194,
+   "state": "ride",
+   "player": {
+    "x": -205.3,
+    "y": 492.4,
+    "z": -710.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p069-rue-du-grand-pont-left.png",
+   "calls": 161,
+   "triangles": 5189217,
+   "state": "debug",
+   "player": {
+    "x": -205.3,
+    "y": 492.4,
+    "z": -710.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p069-rue-du-grand-pont-right.png",
+   "calls": 156,
+   "triangles": 4827710,
+   "state": "debug",
+   "player": {
+    "x": -205.3,
+    "y": 492.4,
+    "z": -710.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p070-unnamed-chase.png",
+   "calls": 145,
+   "triangles": 5552485,
+   "state": "ride",
+   "player": {
+    "x": -214.2,
+    "y": 488.8,
+    "z": -773.9,
+    "speed": 0.21
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p071-unnamed-chase.png",
+   "calls": 198,
+   "triangles": 7252497,
+   "state": "ride",
+   "player": {
+    "x": -215.9,
+    "y": 480.4,
+    "z": -676,
+    "speed": 0.62
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p072-place-de-l-europe-chase.png",
+   "calls": 138,
+   "triangles": 5508530,
+   "state": "ride",
+   "player": {
+    "x": -235.7,
+    "y": 480.8,
+    "z": -688,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p072-place-de-l-europe-left.png",
+   "calls": 172,
+   "triangles": 5006830,
+   "state": "debug",
+   "player": {
+    "x": -235.7,
+    "y": 480.8,
+    "z": -688,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p072-place-de-l-europe-right.png",
+   "calls": 158,
+   "triangles": 5560672,
+   "state": "debug",
+   "player": {
+    "x": -235.7,
+    "y": 480.8,
+    "z": -688,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p073-rue-du-grand-pont-chase.png",
+   "calls": 185,
+   "triangles": 6627037,
+   "state": "ride",
+   "player": {
+    "x": -236.2,
+    "y": 492.4,
+    "z": -756.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p074-unnamed-chase.png",
+   "calls": 170,
+   "triangles": 5191299,
+   "state": "ride",
+   "player": {
+    "x": -244.7,
+    "y": 481.5,
+    "z": -660.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p075-route-helene-monastier-chase.png",
+   "calls": 197,
+   "triangles": 6346567,
+   "state": "ride",
+   "player": {
+    "x": -256,
+    "y": 485.3,
+    "z": -770.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p075-route-helene-monastier-left.png",
+   "calls": 170,
+   "triangles": 5891288,
+   "state": "debug",
+   "player": {
+    "x": -256,
+    "y": 485.3,
+    "z": -770.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p075-route-helene-monastier-right.png",
+   "calls": 166,
+   "triangles": 5180738,
+   "state": "debug",
+   "player": {
+    "x": -256,
+    "y": 485.3,
+    "z": -770.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p076-unnamed-chase.png",
+   "calls": 210,
+   "triangles": 6819671,
+   "state": "ride",
+   "player": {
+    "x": -268.7,
+    "y": 480,
+    "z": -735.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p077-place-de-l-europe-chase.png",
+   "calls": 178,
+   "triangles": 6365433,
+   "state": "ride",
+   "player": {
+    "x": -272.9,
+    "y": 480.6,
+    "z": -695.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p078-passerelle-du-grand-pont-chase.png",
+   "calls": 143,
+   "triangles": 4717264,
+   "state": "ride",
+   "player": {
+    "x": -286.6,
+    "y": 492.5,
+    "z": -665,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p078-passerelle-du-grand-pont-left.png",
+   "calls": 162,
+   "triangles": 5365836,
+   "state": "debug",
+   "player": {
+    "x": -286.6,
+    "y": 492.5,
+    "z": -665,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p078-passerelle-du-grand-pont-right.png",
+   "calls": 140,
+   "triangles": 4776057,
+   "state": "debug",
+   "player": {
+    "x": -286.6,
+    "y": 492.5,
+    "z": -665,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p079-place-de-l-europe-chase.png",
+   "calls": 210,
+   "triangles": 6440069,
+   "state": "ride",
+   "player": {
+    "x": -296.3,
+    "y": 479.5,
+    "z": -763.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p080-place-de-l-europe-chase.png",
+   "calls": 185,
+   "triangles": 6080473,
+   "state": "ride",
+   "player": {
+    "x": -306.7,
+    "y": 479.5,
+    "z": -726.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p081-avenue-jean-jacques-mercier--chase.png",
+   "calls": 157,
+   "triangles": 5485014,
+   "state": "ride",
+   "player": {
+    "x": -309.8,
+    "y": 479.5,
+    "z": -703,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p081-avenue-jean-jacques-mercier--left.png",
+   "calls": 186,
+   "triangles": 5429532,
+   "state": "debug",
+   "player": {
+    "x": -309.8,
+    "y": 479.5,
+    "z": -703,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p081-avenue-jean-jacques-mercier--right.png",
+   "calls": 142,
+   "triangles": 5286394,
+   "state": "debug",
+   "player": {
+    "x": -309.8,
+    "y": 479.5,
+    "z": -703,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p082-unnamed-chase.png",
+   "calls": 179,
+   "triangles": 5313225,
+   "state": "ride",
+   "player": {
+    "x": -324.2,
+    "y": 483.4,
+    "z": -677.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p083-voie-du-chariot-chase.png",
+   "calls": 186,
+   "triangles": 6851242,
+   "state": "ride",
+   "player": {
+    "x": -329.7,
+    "y": 479.5,
+    "z": -742.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p084-rue-du-port-franc-chase.png",
+   "calls": 137,
+   "triangles": 4964525,
+   "state": "ride",
+   "player": {
+    "x": -346.3,
+    "y": 479.3,
+    "z": -773.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p084-rue-du-port-franc-left.png",
+   "calls": 179,
+   "triangles": 5349243,
+   "state": "debug",
+   "player": {
+    "x": -346.3,
+    "y": 479.3,
+    "z": -773.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p084-rue-du-port-franc-right.png",
+   "calls": 139,
+   "triangles": 4710211,
+   "state": "debug",
+   "player": {
+    "x": -346.3,
+    "y": 479.3,
+    "z": -773.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p085-avenue-jean-jacques-mercier--chase.png",
+   "calls": 181,
+   "triangles": 6365702,
+   "state": "ride",
+   "player": {
+    "x": -346.9,
+    "y": 479.8,
+    "z": -704.6,
+    "speed": 0.38
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p086-voie-du-chariot-chase.png",
+   "calls": 138,
+   "triangles": 5077901,
+   "state": "ride",
+   "player": {
+    "x": -366,
+    "y": 479.4,
+    "z": -753.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p087-avenue-jean-jacques-mercier--chase.png",
+   "calls": 241,
+   "triangles": 8413787,
+   "state": "ride",
+   "player": {
+    "x": -369.7,
+    "y": 480.5,
+    "z": -707,
+    "speed": 0.59
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p087-avenue-jean-jacques-mercier--left.png",
+   "calls": 145,
+   "triangles": 5160644,
+   "state": "debug",
+   "player": {
+    "x": -369.7,
+    "y": 480.5,
+    "z": -707,
+    "speed": 0.59
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p087-avenue-jean-jacques-mercier--right.png",
+   "calls": 182,
+   "triangles": 5540313,
+   "state": "debug",
+   "player": {
+    "x": -369.7,
+    "y": 480.5,
+    "z": -707,
+    "speed": 0.59
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p088-avenue-jules-gonin-chase.png",
+   "calls": 236,
+   "triangles": 8105660,
+   "state": "ride",
+   "player": {
+    "x": -386.6,
+    "y": 494,
+    "z": -670.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p089-unnamed-chase.png",
+   "calls": 183,
+   "triangles": 6483748,
+   "state": "ride",
+   "player": {
+    "x": -390,
+    "y": 480.9,
+    "z": -714.8,
+    "speed": 1.62
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p090-voie-du-chariot-chase.png",
+   "calls": 190,
+   "triangles": 6396096,
+   "state": "ride",
+   "player": {
+    "x": -398.9,
+    "y": 477.8,
+    "z": -763.7,
+    "speed": 2.18
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p090-voie-du-chariot-left.png",
+   "calls": 148,
+   "triangles": 4982054,
+   "state": "debug",
+   "player": {
+    "x": -398.8,
+    "y": 477.8,
+    "z": -763.7,
+    "speed": 2.21
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p090-voie-du-chariot-right.png",
+   "calls": 232,
+   "triangles": 6997856,
+   "state": "debug",
+   "player": {
+    "x": -398.8,
+    "y": 477.8,
+    "z": -763.7,
+    "speed": 2.21
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p091-avenue-jules-gonin-chase.png",
+   "calls": 198,
+   "triangles": 7535928,
+   "state": "ride",
+   "player": {
+    "x": -421.5,
+    "y": 493.1,
+    "z": -687.8,
+    "speed": 0.76
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p092-avenue-jean-jacques-mercier--chase.png",
+   "calls": 192,
+   "triangles": 7164242,
+   "state": "ride",
+   "player": {
+    "x": -421.2,
+    "y": 484,
+    "z": -715.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p093-voie-du-chariot-chase.png",
+   "calls": 138,
+   "triangles": 5006418,
+   "state": "ride",
+   "player": {
+    "x": -438.8,
+    "y": 479.3,
+    "z": -777.4,
+    "speed": 0.32
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p093-voie-du-chariot-left.png",
+   "calls": 175,
+   "triangles": 5142163,
+   "state": "debug",
+   "player": {
+    "x": -438.8,
+    "y": 479.3,
+    "z": -777.4,
+    "speed": 0.32
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p093-voie-du-chariot-right.png",
+   "calls": 140,
+   "triangles": 4743513,
+   "state": "debug",
+   "player": {
+    "x": -438.8,
+    "y": 479.3,
+    "z": -777.4,
+    "speed": 0.32
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p094-rue-des-cotes-de-montbenon-chase.png",
+   "calls": 139,
+   "triangles": 5121823,
+   "state": "ride",
+   "player": {
+    "x": -443.7,
+    "y": 479.3,
+    "z": -738.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p095-unnamed-chase.png",
+   "calls": 174,
+   "triangles": 5879730,
+   "state": "ride",
+   "player": {
+    "x": -453.5,
+    "y": 493.1,
+    "z": -679.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p096-avenue-jules-gonin-chase.png",
+   "calls": 201,
+   "triangles": 6654497,
+   "state": "ride",
+   "player": {
+    "x": -455.5,
+    "y": 492.2,
+    "z": -702.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p096-avenue-jules-gonin-left.png",
+   "calls": 207,
+   "triangles": 7251365,
+   "state": "debug",
+   "player": {
+    "x": -455.5,
+    "y": 492.2,
+    "z": -702.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p096-avenue-jules-gonin-right.png",
+   "calls": 172,
+   "triangles": 5681717,
+   "state": "debug",
+   "player": {
+    "x": -455.5,
+    "y": 492.2,
+    "z": -702.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p097-rue-des-cotes-de-montbenon-chase.png",
+   "calls": 133,
+   "triangles": 4783697,
+   "state": "ride",
+   "player": {
+    "x": -479.6,
+    "y": 479.3,
+    "z": -751,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p098-allee-ernest-ansermet-chase.png",
+   "calls": 260,
+   "triangles": 7511616,
+   "state": "ride",
+   "player": {
+    "x": -489.2,
+    "y": 492.3,
+    "z": -663,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p099-avenue-jules-gonin-chase.png",
+   "calls": 183,
+   "triangles": 6618487,
+   "state": "ride",
+   "player": {
+    "x": -491.3,
+    "y": 491.3,
+    "z": -715.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p099-avenue-jules-gonin-left.png",
+   "calls": 171,
+   "triangles": 5467453,
+   "state": "debug",
+   "player": {
+    "x": -491.3,
+    "y": 491.3,
+    "z": -715.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p099-avenue-jules-gonin-right.png",
+   "calls": 151,
+   "triangles": 5190314,
+   "state": "debug",
+   "player": {
+    "x": -491.3,
+    "y": 491.3,
+    "z": -715.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p100-allee-ernest-ansermet-chase.png",
+   "calls": 130,
+   "triangles": 5129975,
+   "state": "ride",
+   "player": {
+    "x": -512.2,
+    "y": 491.7,
+    "z": -662.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p101-rue-des-cotes-de-montbenon-chase.png",
+   "calls": 131,
+   "triangles": 4614572,
+   "state": "ride",
+   "player": {
+    "x": -515.5,
+    "y": 479.4,
+    "z": -763.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p102-unnamed-chase.png",
+   "calls": 265,
+   "triangles": 7480097,
+   "state": "ride",
+   "player": {
+    "x": -524.9,
+    "y": 491.7,
+    "z": -689.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p102-unnamed-left.png",
+   "calls": 150,
+   "triangles": 5188742,
+   "state": "debug",
+   "player": {
+    "x": -524.9,
+    "y": 491.7,
+    "z": -689.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p102-unnamed-right.png",
+   "calls": 167,
+   "triangles": 5440035,
+   "state": "debug",
+   "player": {
+    "x": -524.9,
+    "y": 491.7,
+    "z": -689.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p103-avenue-jules-gonin-chase.png",
+   "calls": 201,
+   "triangles": 6261277,
+   "state": "ride",
+   "player": {
+    "x": -527.3,
+    "y": 491.2,
+    "z": -727.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p104-allee-ernest-ansermet-chase.png",
+   "calls": 199,
+   "triangles": 6389683,
+   "state": "ride",
+   "player": {
+    "x": -543.7,
+    "y": 490.9,
+    "z": -666.5,
+    "speed": 0.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p105-rue-des-cotes-de-montbenon-chase.png",
+   "calls": 131,
+   "triangles": 4461941,
+   "state": "ride",
+   "player": {
+    "x": -551.4,
+    "y": 479.2,
+    "z": -775.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p105-rue-des-cotes-de-montbenon-left.png",
+   "calls": 168,
+   "triangles": 4994031,
+   "state": "debug",
+   "player": {
+    "x": -551.4,
+    "y": 479.2,
+    "z": -775.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p105-rue-des-cotes-de-montbenon-right.png",
+   "calls": 143,
+   "triangles": 4719065,
+   "state": "debug",
+   "player": {
+    "x": -551.4,
+    "y": 479.2,
+    "z": -775.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p106-avenue-jules-gonin-chase.png",
+   "calls": 129,
+   "triangles": 4849494,
+   "state": "ride",
+   "player": {
+    "x": -563.5,
+    "y": 490.9,
+    "z": -739.3,
+    "speed": 0.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p107-allee-ernest-ansermet-chase.png",
+   "calls": 209,
+   "triangles": 6493236,
+   "state": "ride",
+   "player": {
+    "x": -570.1,
+    "y": 491,
+    "z": -680.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p108-unnamed-chase.png",
+   "calls": 253,
+   "triangles": 7929745,
+   "state": "ride",
+   "player": {
+    "x": -571.4,
+    "y": 491.4,
+    "z": -704.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p108-unnamed-left.png",
+   "calls": 147,
+   "triangles": 5116569,
+   "state": "debug",
+   "player": {
+    "x": -571.4,
+    "y": 491.4,
+    "z": -704.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p108-unnamed-right.png",
+   "calls": 159,
+   "triangles": 5373633,
+   "state": "debug",
+   "player": {
+    "x": -571.4,
+    "y": 491.4,
+    "z": -704.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p109-unnamed-chase.png",
+   "calls": 129,
+   "triangles": 4985052,
+   "state": "ride",
+   "player": {
+    "x": -587.3,
+    "y": 490.6,
+    "z": -741.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p110-unnamed-chase.png",
+   "calls": 128,
+   "triangles": 5321488,
+   "state": "ride",
+   "player": {
+    "x": -590.6,
+    "y": 488.6,
+    "z": -665.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p111-allee-ernest-ansermet-chase.png",
+   "calls": 207,
+   "triangles": 6454427,
+   "state": "ride",
+   "player": {
+    "x": -604.8,
+    "y": 490.2,
+    "z": -693.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p111-allee-ernest-ansermet-left.png",
+   "calls": 146,
+   "triangles": 5464393,
+   "state": "debug",
+   "player": {
+    "x": -604.8,
+    "y": 490.2,
+    "z": -693.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p111-allee-ernest-ansermet-right.png",
+   "calls": 156,
+   "triangles": 5516723,
+   "state": "debug",
+   "player": {
+    "x": -604.8,
+    "y": 490.2,
+    "z": -693.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p112-avenue-jules-gonin-chase.png",
+   "calls": 167,
+   "triangles": 5694817,
+   "state": "ride",
+   "player": {
+    "x": -619.6,
+    "y": 489.8,
+    "z": -758.2,
+    "speed": 0.4
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p113-allee-ernest-ansermet-chase.png",
+   "calls": 126,
+   "triangles": 4920553,
+   "state": "ride",
+   "player": {
+    "x": -635,
+    "y": 489.1,
+    "z": -710.5,
+    "speed": 0.87
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p114-unnamed-chase.png",
+   "calls": 199,
+   "triangles": 6210367,
+   "state": "ride",
+   "player": {
+    "x": -641,
+    "y": 489.1,
+    "z": -743.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p114-unnamed-left.png",
+   "calls": 124,
+   "triangles": 4745062,
+   "state": "debug",
+   "player": {
+    "x": -641,
+    "y": 489.1,
+    "z": -743.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p114-unnamed-right.png",
+   "calls": 210,
+   "triangles": 6081961,
+   "state": "debug",
+   "player": {
+    "x": -641,
+    "y": 489.1,
+    "z": -743.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p115-unnamed-chase.png",
+   "calls": 152,
+   "triangles": 5568554,
+   "state": "ride",
+   "player": {
+    "x": -650,
+    "y": 487.5,
+    "z": -683.6,
+    "speed": 1.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p116-avenue-jules-gonin-chase.png",
+   "calls": 209,
+   "triangles": 6005737,
+   "state": "ride",
+   "player": {
+    "x": -655,
+    "y": 489.1,
+    "z": -770.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p117-allee-ernest-ansermet-chase.png",
+   "calls": 176,
+   "triangles": 6561074,
+   "state": "ride",
+   "player": {
+    "x": -658.2,
+    "y": 488.3,
+    "z": -708.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p117-allee-ernest-ansermet-left.png",
+   "calls": 152,
+   "triangles": 5071244,
+   "state": "debug",
+   "player": {
+    "x": -658.2,
+    "y": 488.3,
+    "z": -708.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p117-allee-ernest-ansermet-right.png",
+   "calls": 144,
+   "triangles": 5243880,
+   "state": "debug",
+   "player": {
+    "x": -658.2,
+    "y": 488.3,
+    "z": -708.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p118-unnamed-chase.png",
+   "calls": 122,
+   "triangles": 4829946,
+   "state": "ride",
+   "player": {
+    "x": -665,
+    "y": 488.4,
+    "z": -736,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p119-allee-ernest-ansermet-chase.png",
+   "calls": 172,
+   "triangles": 6523969,
+   "state": "ride",
+   "player": {
+    "x": -685.6,
+    "y": 488.2,
+    "z": -710.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p120-unnamed-chase.png",
+   "calls": 206,
+   "triangles": 6200591,
+   "state": "ride",
+   "player": {
+    "x": -689.2,
+    "y": 488.7,
+    "z": -753.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p120-unnamed-left.png",
+   "calls": 142,
+   "triangles": 4944443,
+   "state": "debug",
+   "player": {
+    "x": -689.2,
+    "y": 488.7,
+    "z": -753.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p120-unnamed-right.png",
+   "calls": 154,
+   "triangles": 5061348,
+   "state": "debug",
+   "player": {
+    "x": -689.2,
+    "y": 488.7,
+    "z": -753.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p121-unnamed-chase.png",
+   "calls": 189,
+   "triangles": 6885458,
+   "state": "ride",
+   "player": {
+    "x": -717.8,
+    "y": 488.3,
+    "z": -763.9,
+    "speed": 0.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p122-avenue-de-savoie-chase.png",
+   "calls": 137,
+   "triangles": 5351442,
+   "state": "ride",
+   "player": {
+    "x": -734.3,
+    "y": 485.5,
+    "z": -720.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p123-avenue-de-savoie-chase.png",
+   "calls": 205,
+   "triangles": 6682747,
+   "state": "ride",
+   "player": {
+    "x": -742.3,
+    "y": 479.4,
+    "z": -677.4,
+    "speed": 3.73
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p123-avenue-de-savoie-left.png",
+   "calls": 207,
+   "triangles": 5964048,
+   "state": "debug",
+   "player": {
+    "x": -742.4,
+    "y": 479.4,
+    "z": -677.3,
+    "speed": 3.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p123-avenue-de-savoie-right.png",
+   "calls": 117,
+   "triangles": 4504026,
+   "state": "debug",
+   "player": {
+    "x": -742.4,
+    "y": 479.4,
+    "z": -677.3,
+    "speed": 3.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p124-unnamed-chase.png",
+   "calls": 205,
+   "triangles": 6321921,
+   "state": "ride",
+   "player": {
+    "x": -766.8,
+    "y": 488,
+    "z": -764.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p125-unnamed-chase.png",
+   "calls": 154,
+   "triangles": 5198827,
+   "state": "ride",
+   "player": {
+    "x": -770.2,
+    "y": 487.6,
+    "z": -692.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p126-unnamed-chase.png",
+   "calls": 121,
+   "triangles": 5100728,
+   "state": "ride",
+   "player": {
+    "x": -772.2,
+    "y": 487.1,
+    "z": -734.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p126-unnamed-left.png",
+   "calls": 130,
+   "triangles": 5021564,
+   "state": "debug",
+   "player": {
+    "x": -772.2,
+    "y": 487.1,
+    "z": -734.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p126-unnamed-right.png",
+   "calls": 163,
+   "triangles": 5612083,
+   "state": "debug",
+   "player": {
+    "x": -772.2,
+    "y": 487.1,
+    "z": -734.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p127-unnamed-chase.png",
+   "calls": 153,
+   "triangles": 5488680,
+   "state": "ride",
+   "player": {
+    "x": -794.2,
+    "y": 487.5,
+    "z": -706.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p128-avenue-andre-schnetzler-chase.png",
+   "calls": 197,
+   "triangles": 5713008,
+   "state": "ride",
+   "player": {
+    "x": -813.6,
+    "y": 480.4,
+    "z": -681.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p129-unnamed-chase.png",
+   "calls": 204,
+   "triangles": 6399177,
+   "state": "ride",
+   "player": {
+    "x": -814.8,
+    "y": 487.7,
+    "z": -747.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p129-unnamed-left.png",
+   "calls": 131,
+   "triangles": 4896280,
+   "state": "debug",
+   "player": {
+    "x": -814.8,
+    "y": 487.7,
+    "z": -747.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p129-unnamed-right.png",
+   "calls": 152,
+   "triangles": 5234457,
+   "state": "debug",
+   "player": {
+    "x": -814.8,
+    "y": 487.7,
+    "z": -747.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p130-unnamed-chase.png",
+   "calls": 176,
+   "triangles": 5923796,
+   "state": "ride",
+   "player": {
+    "x": -827.2,
+    "y": 487.7,
+    "z": -723.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p131-unnamed-chase.png",
+   "calls": 200,
+   "triangles": 5814186,
+   "state": "ride",
+   "player": {
+    "x": -841.2,
+    "y": 480.1,
+    "z": -688.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p132-avenue-louis-ruchonnet-chase.png",
+   "calls": 185,
+   "triangles": 6877846,
+   "state": "ride",
+   "player": {
+    "x": -845.5,
+    "y": 483.3,
+    "z": -745.2,
+    "speed": 1.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p132-avenue-louis-ruchonnet-left.png",
+   "calls": 263,
+   "triangles": 7806182,
+   "state": "debug",
+   "player": {
+    "x": -845.5,
+    "y": 483.3,
+    "z": -745.1,
+    "speed": 1.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p132-avenue-louis-ruchonnet-right.png",
+   "calls": 112,
+   "triangles": 4763424,
+   "state": "debug",
+   "player": {
+    "x": -845.5,
+    "y": 483.3,
+    "z": -745.1,
+    "speed": 1.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p133-avenue-louis-ruchonnet-chase.png",
+   "calls": 192,
+   "triangles": 6877824,
+   "state": "ride",
+   "player": {
+    "x": -865.8,
+    "y": 480.5,
+    "z": -705.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p134-avenue-louis-ruchonnet-chase.png",
+   "calls": 119,
+   "triangles": 4799946,
+   "state": "ride",
+   "player": {
+    "x": -874.9,
+    "y": 482,
+    "z": -731.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p135-avenue-louis-ruchonnet-chase.png",
+   "calls": 122,
+   "triangles": 4807883,
+   "state": "ride",
+   "player": {
+    "x": -875.2,
+    "y": 478.3,
+    "z": -674.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p135-avenue-louis-ruchonnet-left.png",
+   "calls": 110,
+   "triangles": 4372031,
+   "state": "debug",
+   "player": {
+    "x": -875.2,
+    "y": 478.3,
+    "z": -674.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p135-avenue-louis-ruchonnet-right.png",
+   "calls": 247,
+   "triangles": 7160979,
+   "state": "debug",
+   "player": {
+    "x": -875.2,
+    "y": 478.3,
+    "z": -674.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p136-avenue-louis-ruchonnet-chase.png",
+   "calls": 167,
+   "triangles": 5356224,
+   "state": "ride",
+   "player": {
+    "x": -875.4,
+    "y": 484.8,
+    "z": -771.2,
+    "speed": 0.88
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p137-avenue-marc-dufour-chase.png",
+   "calls": 186,
+   "triangles": 5604516,
+   "state": "ride",
+   "player": {
+    "x": -898.8,
+    "y": 476.2,
+    "z": -651.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p138-unnamed-chase.png",
+   "calls": 107,
+   "triangles": 4713660,
+   "state": "ride",
+   "player": {
+    "x": -886.7,
+    "y": 461.8,
+    "z": -553,
+    "speed": 0.73
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p138-unnamed-left.png",
+   "calls": 175,
+   "triangles": 5288864,
+   "state": "debug",
+   "player": {
+    "x": -886.7,
+    "y": 461.8,
+    "z": -553,
+    "speed": 0.73
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p138-unnamed-right.png",
+   "calls": 113,
+   "triangles": 4804021,
+   "state": "debug",
+   "player": {
+    "x": -886.7,
+    "y": 461.8,
+    "z": -553,
+    "speed": 0.73
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p139-chemin-de-villard-chase.png",
+   "calls": 112,
+   "triangles": 4797876,
+   "state": "ride",
+   "player": {
+    "x": -865.6,
+    "y": 461.6,
+    "z": -566.3,
+    "speed": 0.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p140-avenue-louis-ruchonnet-chase.png",
+   "calls": 264,
+   "triangles": 6817960,
+   "state": "ride",
+   "player": {
+    "x": -855.8,
+    "y": 475.7,
+    "z": -644.3,
+    "speed": 1.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p141-chemin-de-villard-chase.png",
+   "calls": 112,
+   "triangles": 4863467,
+   "state": "ride",
+   "player": {
+    "x": -832.9,
+    "y": 464,
+    "z": -583.7,
+    "speed": 0.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p141-chemin-de-villard-left.png",
+   "calls": 184,
+   "triangles": 5405958,
+   "state": "debug",
+   "player": {
+    "x": -832.9,
+    "y": 464,
+    "z": -583.7,
+    "speed": 0.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p141-chemin-de-villard-right.png",
+   "calls": 113,
+   "triangles": 4732374,
+   "state": "debug",
+   "player": {
+    "x": -832.9,
+    "y": 464,
+    "z": -583.7,
+    "speed": 0.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p142-avenue-louis-ruchonnet-chase.png",
+   "calls": 114,
+   "triangles": 4438794,
+   "state": "ride",
+   "player": {
+    "x": -825.6,
+    "y": 473.3,
+    "z": -625.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p143-chemin-de-villard-chase.png",
+   "calls": 157,
+   "triangles": 6009554,
+   "state": "ride",
+   "player": {
+    "x": -798.9,
+    "y": 466.4,
+    "z": -586.7,
+    "speed": 0.87
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p144-avenue-louis-ruchonnet-chase.png",
+   "calls": 183,
+   "triangles": 5576002,
+   "state": "ride",
+   "player": {
+    "x": -774.8,
+    "y": 469.6,
+    "z": -593,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p144-avenue-louis-ruchonnet-left.png",
+   "calls": 160,
+   "triangles": 4964401,
+   "state": "debug",
+   "player": {
+    "x": -774.8,
+    "y": 469.6,
+    "z": -593,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p144-avenue-louis-ruchonnet-right.png",
+   "calls": 135,
+   "triangles": 4562562,
+   "state": "debug",
+   "player": {
+    "x": -774.8,
+    "y": 469.6,
+    "z": -593,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p145-avenue-de-savoie-chase.png",
+   "calls": 198,
+   "triangles": 6257598,
+   "state": "ride",
+   "player": {
+    "x": -756.5,
+    "y": 469.6,
+    "z": -604.6,
+    "speed": 2.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p146-avenue-de-savoie-chase.png",
+   "calls": 191,
+   "triangles": 6912453,
+   "state": "ride",
+   "player": {
+    "x": -748.4,
+    "y": 474.7,
+    "z": -645.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p147-avenue-louis-ruchonnet-chase.png",
+   "calls": 187,
+   "triangles": 5520161,
+   "state": "ride",
+   "player": {
+    "x": -744.8,
+    "y": 467.5,
+    "z": -574.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p147-avenue-louis-ruchonnet-left.png",
+   "calls": 159,
+   "triangles": 4872589,
+   "state": "debug",
+   "player": {
+    "x": -744.8,
+    "y": 467.5,
+    "z": -574.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p147-avenue-louis-ruchonnet-right.png",
+   "calls": 130,
+   "triangles": 4462187,
+   "state": "debug",
+   "player": {
+    "x": -744.8,
+    "y": 467.5,
+    "z": -574.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p148-unnamed-chase.png",
+   "calls": 119,
+   "triangles": 4559942,
+   "state": "ride",
+   "player": {
+    "x": -721.5,
+    "y": 470.3,
+    "z": -624.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p149-avenue-louis-ruchonnet-chase.png",
+   "calls": 116,
+   "triangles": 4551036,
+   "state": "ride",
+   "player": {
+    "x": -717.6,
+    "y": 465.6,
+    "z": -557.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p150-unnamed-chase.png",
+   "calls": 119,
+   "triangles": 4702593,
+   "state": "ride",
+   "player": {
+    "x": -698.6,
+    "y": 471.7,
+    "z": -623.4,
+    "speed": 0.7
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p150-unnamed-left.png",
+   "calls": 157,
+   "triangles": 4736803,
+   "state": "debug",
+   "player": {
+    "x": -698.6,
+    "y": 471.7,
+    "z": -623.4,
+    "speed": 0.7
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p150-unnamed-right.png",
+   "calls": 138,
+   "triangles": 5362362,
+   "state": "debug",
+   "player": {
+    "x": -698.6,
+    "y": 471.7,
+    "z": -623.4,
+    "speed": 0.7
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p151-chemin-de-mornex-chase.png",
+   "calls": 118,
+   "triangles": 4620407,
+   "state": "ride",
+   "player": {
+    "x": -677.4,
+    "y": 464.7,
+    "z": -558.1,
+    "speed": 0.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p152-unnamed-chase.png",
+   "calls": 153,
+   "triangles": 5746052,
+   "state": "ride",
+   "player": {
+    "x": -666.7,
+    "y": 484,
+    "z": -608.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p153-unnamed-chase.png",
+   "calls": 149,
+   "triangles": 5632995,
+   "state": "ride",
+   "player": {
+    "x": -651.3,
+    "y": 485.8,
+    "z": -645.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p153-unnamed-left.png",
+   "calls": 114,
+   "triangles": 4939445,
+   "state": "debug",
+   "player": {
+    "x": -651.3,
+    "y": 485.8,
+    "z": -645.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p153-unnamed-right.png",
+   "calls": 194,
+   "triangles": 5945252,
+   "state": "debug",
+   "player": {
+    "x": -651.3,
+    "y": 485.8,
+    "z": -645.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p154-unnamed-chase.png",
+   "calls": 197,
+   "triangles": 6325397,
+   "state": "ride",
+   "player": {
+    "x": -643.4,
+    "y": 484.1,
+    "z": -619.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p155-unnamed-chase.png",
+   "calls": 184,
+   "triangles": 5621437,
+   "state": "ride",
+   "player": {
+    "x": -640.2,
+    "y": 466,
+    "z": -580.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p156-unnamed-chase.png",
+   "calls": 183,
+   "triangles": 5760423,
+   "state": "ride",
+   "player": {
+    "x": -622.2,
+    "y": 465.9,
+    "z": -550.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p156-unnamed-left.png",
+   "calls": 161,
+   "triangles": 5394552,
+   "state": "debug",
+   "player": {
+    "x": -622.2,
+    "y": 465.9,
+    "z": -550.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p156-unnamed-right.png",
+   "calls": 147,
+   "triangles": 4674922,
+   "state": "debug",
+   "player": {
+    "x": -622.2,
+    "y": 465.9,
+    "z": -550.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p157-unnamed-chase.png",
+   "calls": 118,
+   "triangles": 5080171,
+   "state": "ride",
+   "player": {
+    "x": -607.2,
+    "y": 484.5,
+    "z": -608.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p158-unnamed-chase.png",
+   "calls": 121,
+   "triangles": 4731996,
+   "state": "ride",
+   "player": {
+    "x": -605.1,
+    "y": 469.1,
+    "z": -569.4,
+    "speed": 0.98
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p159-unnamed-chase.png",
+   "calls": 263,
+   "triangles": 7346137,
+   "state": "ride",
+   "player": {
+    "x": -566.7,
+    "y": 481.7,
+    "z": -595.2,
+    "speed": 3.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p159-unnamed-left.png",
+   "calls": 164,
+   "triangles": 5594775,
+   "state": "debug",
+   "player": {
+    "x": -566.6,
+    "y": 481.7,
+    "z": -595.2,
+    "speed": 3.19
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p159-unnamed-right.png",
+   "calls": 160,
+   "triangles": 5160732,
+   "state": "debug",
+   "player": {
+    "x": -566.6,
+    "y": 481.7,
+    "z": -595.2,
+    "speed": 3.19
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p160-unnamed-chase.png",
+   "calls": 167,
+   "triangles": 5915470,
+   "state": "ride",
+   "player": {
+    "x": -570.2,
+    "y": 477.5,
+    "z": -561.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p161-unnamed-chase.png",
+   "calls": 168,
+   "triangles": 5856251,
+   "state": "ride",
+   "player": {
+    "x": -545.9,
+    "y": 486.8,
+    "z": -598,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p162-unnamed-chase.png",
+   "calls": 223,
+   "triangles": 6723877,
+   "state": "ride",
+   "player": {
+    "x": -535.2,
+    "y": 488,
+    "z": -629.8,
+    "speed": 2.65
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p162-unnamed-left.png",
+   "calls": 201,
+   "triangles": 5811195,
+   "state": "debug",
+   "player": {
+    "x": -535.3,
+    "y": 488,
+    "z": -629.7,
+    "speed": 2.68
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p162-unnamed-right.png",
+   "calls": 124,
+   "triangles": 5073317,
+   "state": "debug",
+   "player": {
+    "x": -535.3,
+    "y": 488,
+    "z": -629.7,
+    "speed": 2.68
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p163-chemin-de-preville-chase.png",
+   "calls": 215,
+   "triangles": 6107471,
+   "state": "ride",
+   "player": {
+    "x": -516.3,
+    "y": 472.1,
+    "z": -545.2,
+    "speed": 6.67
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p164-chemin-de-preville-chase.png",
+   "calls": 165,
+   "triangles": 5595757,
+   "state": "ride",
+   "player": {
+    "x": -501.5,
+    "y": 481.5,
+    "z": -591.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p165-chemin-de-preville-chase.png",
+   "calls": 212,
+   "triangles": 7286312,
+   "state": "ride",
+   "player": {
+    "x": -494.2,
+    "y": 486.2,
+    "z": -613.6,
+    "speed": 6.26
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p165-chemin-de-preville-left.png",
+   "calls": 195,
+   "triangles": 5800046,
+   "state": "debug",
+   "player": {
+    "x": -494.3,
+    "y": 486.2,
+    "z": -613.4,
+    "speed": 6.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p165-chemin-de-preville-right.png",
+   "calls": 131,
+   "triangles": 5267691,
+   "state": "debug",
+   "player": {
+    "x": -494.3,
+    "y": 486.2,
+    "z": -613.4,
+    "speed": 6.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p166-allee-ernest-ansermet-chase.png",
+   "calls": 138,
+   "triangles": 5627142,
+   "state": "ride",
+   "player": {
+    "x": -452.6,
+    "y": 492.9,
+    "z": -654.6,
+    "speed": 0.29
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p167-chemin-des-charmettes-chase.png",
+   "calls": 153,
+   "triangles": 5212972,
+   "state": "ride",
+   "player": {
+    "x": -435.9,
+    "y": 480.8,
+    "z": -560,
+    "speed": 3.58
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p168-allee-ernest-ansermet-chase.png",
+   "calls": 245,
+   "triangles": 8215875,
+   "state": "ride",
+   "player": {
+    "x": -415.2,
+    "y": 493.7,
+    "z": -645.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p168-allee-ernest-ansermet-left.png",
+   "calls": 160,
+   "triangles": 5979965,
+   "state": "debug",
+   "player": {
+    "x": -415.2,
+    "y": 493.7,
+    "z": -645.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p168-allee-ernest-ansermet-right.png",
+   "calls": 165,
+   "triangles": 5297903,
+   "state": "debug",
+   "player": {
+    "x": -415.2,
+    "y": 493.7,
+    "z": -645.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p169-chemin-des-charmettes-chase.png",
+   "calls": 189,
+   "triangles": 6230164,
+   "state": "ride",
+   "player": {
+    "x": -403.3,
+    "y": 486.4,
+    "z": -582.8,
+    "speed": 5.84
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p170-allee-ernest-ansermet-chase.png",
+   "calls": 137,
+   "triangles": 5656651,
+   "state": "ride",
+   "player": {
+    "x": -378.8,
+    "y": 494.5,
+    "z": -637.7,
+    "speed": 0.42
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p171-rue-du-petit-chene-chase.png",
+   "calls": 136,
+   "triangles": 5269065,
+   "state": "ride",
+   "player": {
+    "x": -365.8,
+    "y": 488.8,
+    "z": -571.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p171-rue-du-petit-chene-left.png",
+   "calls": 151,
+   "triangles": 4736165,
+   "state": "debug",
+   "player": {
+    "x": -365.8,
+    "y": 488.8,
+    "z": -571.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p171-rue-du-petit-chene-right.png",
+   "calls": 160,
+   "triangles": 5611824,
+   "state": "debug",
+   "player": {
+    "x": -365.8,
+    "y": 488.8,
+    "z": -571.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p172-chemin-des-charmettes-chase.png",
+   "calls": 219,
+   "triangles": 6876495,
+   "state": "ride",
+   "player": {
+    "x": -364.6,
+    "y": 494.7,
+    "z": -615.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p173-avenue-jules-gonin-chase.png",
+   "calls": 143,
+   "triangles": 5774596,
+   "state": "ride",
+   "player": {
+    "x": -352.5,
+    "y": 494.9,
+    "z": -654,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p174-rue-du-petit-chene-chase.png",
+   "calls": 164,
+   "triangles": 5750186,
+   "state": "ride",
+   "player": {
+    "x": -333.3,
+    "y": 486.9,
+    "z": -549.5,
+    "speed": 1.18
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p174-rue-du-petit-chene-left.png",
+   "calls": 163,
+   "triangles": 5906034,
+   "state": "debug",
+   "player": {
+    "x": -333.3,
+    "y": 486.9,
+    "z": -549.5,
+    "speed": 1.18
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p174-rue-du-petit-chene-right.png",
+   "calls": 150,
+   "triangles": 5338762,
+   "state": "debug",
+   "player": {
+    "x": -333.3,
+    "y": 486.9,
+    "z": -549.5,
+    "speed": 1.18
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p175-rue-du-grand-chene-chase.png",
+   "calls": 164,
+   "triangles": 5614119,
+   "state": "ride",
+   "player": {
+    "x": -331.5,
+    "y": 495.5,
+    "z": -643.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p176-unnamed-chase.png",
+   "calls": 146,
+   "triangles": 5530633,
+   "state": "ride",
+   "player": {
+    "x": -307.8,
+    "y": 496.2,
+    "z": -613.1,
+    "speed": 0.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p177-rue-du-grand-chene-chase.png",
+   "calls": 152,
+   "triangles": 5533297,
+   "state": "ride",
+   "player": {
+    "x": -280.2,
+    "y": 495.5,
+    "z": -623.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p177-rue-du-grand-chene-left.png",
+   "calls": 152,
+   "triangles": 5326282,
+   "state": "debug",
+   "player": {
+    "x": -280.2,
+    "y": 495.5,
+    "z": -623.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p177-rue-du-grand-chene-right.png",
+   "calls": 166,
+   "triangles": 5055653,
+   "state": "debug",
+   "player": {
+    "x": -280.2,
+    "y": 495.5,
+    "z": -623.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p178-unnamed-chase.png",
+   "calls": 155,
+   "triangles": 5593473,
+   "state": "ride",
+   "player": {
+    "x": -255.8,
+    "y": 489.3,
+    "z": -648.3,
+    "speed": 7.96
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p179-rue-du-petit-chene-chase.png",
+   "calls": 205,
+   "triangles": 6736224,
+   "state": "ride",
+   "player": {
+    "x": -253.7,
+    "y": 486.8,
+    "z": -551,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p180-unnamed-chase.png",
+   "calls": 142,
+   "triangles": 5218046,
+   "state": "ride",
+   "player": {
+    "x": -253,
+    "y": 495.7,
+    "z": -612.4,
+    "speed": 0.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p180-unnamed-left.png",
+   "calls": 170,
+   "triangles": 5017962,
+   "state": "debug",
+   "player": {
+    "x": -253,
+    "y": 495.7,
+    "z": -612.4,
+    "speed": 0.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p180-unnamed-right.png",
+   "calls": 152,
+   "triangles": 5153601,
+   "state": "debug",
+   "player": {
+    "x": -253,
+    "y": 495.7,
+    "z": -612.4,
+    "speed": 0.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p181-rue-du-grand-chene-chase.png",
+   "calls": 218,
+   "triangles": 6643728,
+   "state": "ride",
+   "player": {
+    "x": -225.3,
+    "y": 496.5,
+    "z": -615.3,
+    "speed": 0.42
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p182-escaliers-du-grand-pont-chase.png",
+   "calls": 134,
+   "triangles": 5287242,
+   "state": "ride",
+   "player": {
+    "x": -224.5,
+    "y": 484.2,
+    "z": -651.7,
+    "speed": 3.63
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p183-rue-du-petit-chene-chase.png",
+   "calls": 154,
+   "triangles": 5643677,
+   "state": "ride",
+   "player": {
+    "x": -215.7,
+    "y": 486.3,
+    "z": -550.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p183-rue-du-petit-chene-left.png",
+   "calls": 167,
+   "triangles": 5450218,
+   "state": "debug",
+   "player": {
+    "x": -215.7,
+    "y": 486.3,
+    "z": -550.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p183-rue-du-petit-chene-right.png",
+   "calls": 174,
+   "triangles": 5207644,
+   "state": "debug",
+   "player": {
+    "x": -215.7,
+    "y": 486.3,
+    "z": -550.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p184-rue-du-grand-chene-chase.png",
+   "calls": 140,
+   "triangles": 5299991,
+   "state": "ride",
+   "player": {
+    "x": -188.3,
+    "y": 494.8,
+    "z": -610.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/flon/p185-rue-du-grand-pont-chase.png",
+   "calls": 138,
+   "triangles": 5377841,
+   "state": "ride",
+   "player": {
+    "x": -169,
+    "y": 493,
+    "z": -656.6,
+    "speed": 0
+   }
+  }
+ ]
+}

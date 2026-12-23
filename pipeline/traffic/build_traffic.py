@@ -38,6 +38,7 @@ from common import ROOT, RAW_OSM, Heightfield, r1, to_local, write_json  # noqa:
 from routes import load_routes, node_sequence, display_lines  # noqa: E402
 
 OUT = os.path.join(ROOT, 'public', 'data', 'traffic')
+PARK_STRIP = 2.1  # m, parallel parking strip inside the carriageway edge
 REPORT = os.path.join(ROOT, 'reports', 'traffic')
 
 # speed defaults (km/h) for kinds that carry moving traffic
@@ -346,8 +347,24 @@ def main():
             flags |= 16
         if t.get('junction') in ('roundabout', 'circular'):
             flags |= 32
+        # parallel parking lanes inside the carriageway the roads layer draws (OSM width = kerb to kerb): a 2.1 m
+        # strip per side, where the rest still holds the traffic lanes (QA gare-w11-12 / ouchy-w11-10: rows
+        # placed beyond width / 2 stood on the pavement or the verge). pk[+1] = right of pts, pk[-1] = left.
+        pk = {1: 0.0, -1: 0.0}
+        for side, sgn in (('right', 1), ('left', -1)):
+            v = t.get(f'parking:{side}', t.get('parking:both'))
+            orient = t.get(f'parking:{side}:orientation', t.get('parking:both:orientation', 'parallel'))
+            if v in ('lane', 'street_side', 'yes', 'marked', 'half_on_kerb', 'on_kerb') and orient == 'parallel' \
+                    and not flags & (8 if sgn > 0 else 16):
+                pk[sgn if ow != '-1' else -sgn] = PARK_STRIP
+        need = (lf + lb) * (2.0 if k in ('residential', 'living_street', 'unclassified', 'service') else 2.75)
+        if pk[1] and pk[-1] and w['width'] - pk[1] - pk[-1] < need:  # room for one strip only: the right one
+            pk[-1] = 0.0
+        if w['width'] - pk[1] - pk[-1] < need:
+            pk = {1: 0.0, -1: 0.0}
+        report['network']['parking_strips'] += (pk[1] > 0) + (pk[-1] > 0)
         car_ways.append(dict(id=w['id'], name=w.get('name'), kind=k, width=w['width'], pts=pts, nodes=nodes, ys=ys,
-                             lf=lf, lb=lb, speed=speed, flags=flags, bridge=bool(w.get('bridge')), tags=t))
+                             lf=lf, lb=lb, speed=speed, flags=flags, bridge=bool(w.get('bridge')), tags=t, pk=pk))
     report['network']['car_ways'] = len(car_ways)
 
     # ------------------------------------------------------------------ split at junctions
@@ -378,7 +395,7 @@ def main():
                     b = jid(w['nodes'][i], p[-2], p[-1])
                     ys = [round(v, 2) for v in w['ys'][start:i + 1]] if w['ys'] else 0
                     links.append([a, b, KINDS.index(w['kind']), round(w['width'], 2), w['lf'], w['lb'], w['speed'],
-                                  w['flags'], [r1(v) for v in p], ys])
+                                  w['flags'], [r1(v) for v in p], ys, [w['pk'][1], w['pk'][-1]]])
                     link_nodes[id(links[-1])] = w['nodes'][start:i + 1]
                 start = i
     # drop small components (cars would only bounce around in them)
@@ -619,19 +636,14 @@ def main():
             add(x, z, h, 'street_side' if street else 'small_lot', TYPE_W_STREET, 0.82)
 
     # ------------------------------------------------------------------ parking lanes tagged on the street
+    # parallel rows in the strips reserved above (network links carry them: the lanes keep clear of them)
     for w in car_ways:
-        t = w['tags']
-        for side, sgn in (('right', 1), ('left', -1)):
-            v = t.get(f'parking:{side}', t.get('parking:both'))
-            if v not in ('lane', 'street_side', 'yes', 'marked', 'half_on_kerb', 'on_kerb'):
+        for sgn in (1, -1):
+            if not w['pk'][sgn]:
                 continue
-            if w['flags'] & (8 if sgn > 0 else 16):
-                continue  # cycle lane on that side: keep it free
-            orient = t.get(f'parking:{side}:orientation', t.get('parking:both:orientation', 'parallel'))
             p = w['pts']
             line = LineString([(p[2 * i], p[2 * i + 1]) for i in range(len(p) // 2)])
-            off = w['width'] / 2 + (1.0 if orient == 'parallel' else 2.6)
-            pitch = 5.8 if orient == 'parallel' else 2.6
+            off = w['width'] / 2 - w['pk'][sgn] / 2 - 0.1
             s = 8.0
             while s < line.length - 8.0:
                 a, b = line.interpolate(s - 1), line.interpolate(s + 1)
@@ -641,11 +653,8 @@ def main():
                 rx, rz = -dz, dx  # right of the drawing direction (z south): (-dz, dx)
                 c = line.interpolate(s)
                 x, z = c.x + rx * off * sgn, c.y + rz * off * sgn
-                h = heading_of(dx * sgn, dz * sgn)
-                if orient != 'parallel':
-                    h = heading_of(rx * sgn, rz * sgn) + (math.pi if rng.random() < 0.6 else 0)
-                add(x, z, h, 'street_lane', TYPE_W_STREET, 0.8)
-                s += pitch
+                add(x, z, heading_of(dx * sgn, dz * sgn), 'street_lane', TYPE_W_STREET, 0.8)
+                s += 5.8
 
     size = write_json(os.path.join(OUT, 'parked.json'), {'version': 1, 'types': TYPES, 'cars': cars})
     report['parked']['total'] = len(cars) // 4

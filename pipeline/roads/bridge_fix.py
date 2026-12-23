@@ -210,6 +210,20 @@ def postprocess(structures, ways, hf, report):
                 if wh.y_at(gx, gz) > st.y_at(st.s_of(gx, gz)) - PIER_CLEAR:
                     continue
                 pieces.append(g)
+            # (a way running along under the deck, |cos| > 0.8 to the axis, is not one an arch opening can
+            # take: the arcade keeps its piers)
+            def along(g):
+                c = np.asarray(g.coords)
+                d = c[-1] - c[0]
+                L_ = float(np.hypot(*d))
+                if L_ < 1e-6:
+                    return False
+                sm = st.s_of(*g.interpolate(0.5, normalized=True).coords[0])
+                i = int(np.clip(np.searchsorted(st.s, sm), 1, len(st.s) - 1))
+                tx_, tz_ = st.x[i] - st.x[i - 1], st.z[i] - st.z[i - 1]
+                tl_ = float(np.hypot(tx_, tz_)) or 1.0
+                return abs(d[0] * tx_ + d[1] * tz_) / (L_ * tl_) > 0.8
+            pieces = [g for g in pieces if not along(g)]
             if pieces:
                 cand.append((wh, pieces, inter.intersects(st.axis)))
         # only ways crossing under the deck, and the ways continuing from them (a ruelle turning along

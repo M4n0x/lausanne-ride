@@ -70,7 +70,7 @@ test('network: car carriageways only, right-hand lanes offset from the centrelin
 
 test('parked cars: sensible count, off the carriageways, footways and dock spawns', () => {
   // in-map cars only (the validator drops cars outside CONFIG.bounds: ~2400 used to sit off the map)
-  assert.ok(PARKED.length > 800 && PARKED.length < 8000, `${PARKED.length} parked cars`);
+  assert.ok(PARKED.length > 650 && PARKED.length < 8000, `${PARKED.length} parked cars`);
   const roads = readJSON('public/data/roads/roads.json');
   const docks = readJSON('public/data/docks/docks.json').docks;
   const CAR = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'busway']);

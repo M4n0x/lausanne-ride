@@ -32,7 +32,7 @@ const BIAS = 0.0011;          // view-space pull at level 0 (fraction of distanc
 // against the terrain mesh by depth offset instead of a lift: -4 ≈ 4 px of the surface's own depth slope,
 // i.e. a few cm of draping mismatch near the camera; things standing on the road lose ~4 px at the contact.
 const GROUND_OFFSET = -4;
-const BIAS_PER_LEVEL = 0.32;  // extra pull per level, relative to BIAS
+const BIAS_PER_LEVEL = 0.6;   // extra pull per level, relative to BIAS (0.32 lost to a few cm of draping mismatch between overlapping ways: QA w11 stfrancois-08, slopes-12)
 
 // rmat = kind: 0 asphalt, 1 sidewalk (concrete pavers), 2 gravel, 3 setts, 4 granite steps, 5 wood,
 // 6 granite curb, 7 markings (paint over asphalt), 8 bridge structure (vertex colour + stone detail, no bias)
@@ -47,14 +47,14 @@ const DETAIL = new Set(['steps', 'curb', 'markings']);
 const STRUCT = ['structure', 'ashlar', 'concrete', 'steel'];
 const GROUND_ORDER = ORDER.filter((g) => !STRUCT.includes(g));
 // texture layers (sets) and their calibration
-const SETS = ['road-asphalt', 'road-pavers', 'road-gravel', 'road-setts', 'road-granite', 'road-wood', 'road-ashlar', 'road-concrete'];
-const TILE_M = [2.08, 1.8, 2.25, 1.4, 4.6, 2.0, 2.5, 2.71];          // metres per texture repeat (setts ~10–12 cm as at Palud; granite ~0.9 m blocks)
+const SETS = ['road-asphalt', 'road-pavers', 'road-gravel', 'road-setts', 'road-granite', 'road-wood', 'road-dressed', 'road-concrete'];
+const TILE_M = [2.08, 1.8, 2.25, 1.4, 4.6, 2.0, 3.0, 2.71];          // metres per texture repeat (setts ~10–12 cm as at Palud; granite ~0.9 m blocks)
 // target mean albedo (linear) per layer: real-world values, natural and slightly desaturated
 const TARGET = [[0.10, 0.104, 0.108], [0.25, 0.24, 0.225], [0.27, 0.235, 0.19], [0.20, 0.192, 0.18],
   [0.30, 0.295, 0.285], [0.15, 0.125, 0.10],
-  [0.115, 0.115, 0.11], [0.40, 0.40, 0.385]];  // Meillerie limestone (dark grey), weathered light concrete
+  [0.25, 0.24, 0.222], [0.40, 0.40, 0.385]];  // dressed pale grey-beige ashlar (QA w11 flon-14), weathered light concrete
 const ROUGH_DEF = [0.9, 0.85, 0.95, 0.8, 0.75, 0.8, 0.85, 0.8];
-const N_STR = [1.0, 0.8, 1.0, 1.0, 0.7, 0.9, 0.65, 0.7];             // normal-map strength
+const N_STR = [1.0, 0.8, 1.0, 1.0, 0.7, 0.9, 0.9, 0.7];             // normal-map strength
 const ALB_SIZE = 1024, NRM_SIZE = 512;
 const TILES_X = 3, TILES_Z = 4, X0 = -1250, Z0 = -1500, TW = 2500 / TILES_X, TH = 3000 / TILES_Z;
 const DETAIL_DIST = 350;      // m from the camera to a tile's box beyond which steps, curbs and markings are skipped

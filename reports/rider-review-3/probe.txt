@@ -1,0 +1,20 @@
+current { triangles: 52052, drawCalls: 6, bones: 24 }
+head paint extent (m) Box3 {
+  isBox3: true,
+  min: Vector3 {
+    x: -0.09606152772903442,
+    y: 0.13902420894056866,
+    z: -0.14349524466112676
+  },
+  max: Vector3 {
+    x: 0.09604445844888687,
+    y: 0.2827698981707647,
+    z: 0.1296275939297938
+  }
+}
+mean radial agreement across wrist 0.9924112707572867
+mean wrist edge length mm 12.560094688198966
+m/s 0 lag cm 0.000004783360975368911 projected Ypx (900 high) [ 748, 717, 1312, 1368 ]
+m/s 4.8 lag cm 0.00004556346843986869 projected Ypx (900 high) [ 722, 722, 1263, 1259 ]
+m/s 8.9 lag cm 0.00004277560445575812 projected Ypx (900 high) [ 743, 743, 1445, 1447 ]
+m/s 14 lag cm 5.27850818610176e-9 projected Ypx (900 high) [ 743, 743, 1445, 1447 ]

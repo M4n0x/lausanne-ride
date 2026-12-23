@@ -18,8 +18,8 @@
  "source": "swisstopo swissALTI3D 2 m (2021), (c) swisstopo",
  "corridors": {
   "step": "pipeline/terrain/condition_corridors.py",
-  "ways": 6175,
-  "cellsChanged": 819026
+  "ways": 6174,
+  "cellsChanged": 870642
  },
- "encoded": {"file":"height.21cda7a3.gz","format":"med-zigzag-planes/u16","cols":1250,"rows":1500,"checksum":"21cda7a3","stamp":"1250x1500|300|0.01|366.99|601.6500000000001|819026","bytes":1095852,"sourceBytes":3750000,"step":"pipeline/terrain/encode_height.mjs"}
+ "encoded": {"file":"height.afa11979.gz","format":"med-zigzag-planes/u16","cols":1250,"rows":1500,"checksum":"afa11979","stamp":"1250x1500|300|0.01|366.99|601.6500000000001|870642","bytes":1114733,"sourceBytes":3750000,"step":"pipeline/terrain/encode_height.mjs"}
 }

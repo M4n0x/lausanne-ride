@@ -27,6 +27,124 @@ const DEF = {
 
 const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
 
+// Ground-floor shop windows (flon-w11-10): glass whose uv.y < −5e4 (kit.shop) shows an interior-mapped room behind
+// it: bays of 3 m with partitions, ceiling lamps, a lit back wall with shelves / bar counter / cinema posters, and a
+// row of furniture 2 m behind the glass (racks, café tables, ticket desk). kind = −uv.y / 1e5 − 1 (layout.js SHOP),
+// height above the shop floor = the rest; uv.x = metres along the wall. Emitted, so it reads by day and at dusk;
+// the glass keeps its reflections on top. No textures, no per-frame work.
+const SHOP_VERT_HEAD = /* glsl */`
+varying vec2 vShopUv;
+varying vec3 vShopW;
+varying vec3 vShopN;
+`;
+const SHOP_VERT = /* glsl */`
+vShopUv = uv;
+vShopW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vShopN = normalize(mat3(modelMatrix) * objectNormal);
+`;
+const SHOP_FRAG_HEAD = /* glsl */`
+varying vec2 vShopUv;
+varying vec3 vShopW;
+varying vec3 vShopN;
+float shHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float shBox(float x, float hw, float fw) { return 1.0 - smoothstep(hw - fw, hw + fw, abs(x)); }
+// p on the glass (x along, y above the floor, z = 0), d into the room (d.z < 0)
+vec3 shopRoom(vec3 p, vec3 d, float kind) {
+  const float W = 7.0, Hc = 3.4, D = 7.0;
+  float cell = floor(p.x / W), x0 = cell * W;
+  float seed = shHash(vec2(cell, kind + 0.37 * floor(p.x / 40.0)));
+  if (kind > 2.5) kind = seed < 0.45 ? 0.0 : seed < 0.85 ? 1.0 : 3.0;       // mixed: shops, cafés, offices
+  vec3 wallC = vec3(0.62, 0.60, 0.57), floorC = vec3(0.40, 0.38, 0.35), light = vec3(1.0, 0.96, 0.88);
+  if (kind > 0.5 && kind < 1.5) { wallC = mix(vec3(0.55, 0.40, 0.30), vec3(0.78, 0.68, 0.55), seed); floorC = vec3(0.33, 0.23, 0.16); light = vec3(1.0, 0.84, 0.62); }
+  else if (kind > 1.5 && kind < 2.5) { wallC = vec3(0.26, 0.10, 0.12); floorC = vec3(0.18, 0.08, 0.08); light = vec3(1.0, 0.78, 0.58); }
+  else if (kind > 2.5) { wallC = vec3(0.70, 0.70, 0.69); floorC = vec3(0.36, 0.36, 0.38); light = vec3(0.95, 1.0, 1.04); }
+  else wallC = mix(wallC, vec3(0.74, 0.72, 0.68), seed);
+  vec3 inv = 1.0 / d;
+  float tx = ((d.x > 0.0 ? x0 + W : x0) - p.x) * inv.x;
+  float ty = ((d.y > 0.0 ? Hc : 0.0) - p.y) * inv.y;
+  float tz = (-D - p.z) * inv.z;
+  float t = min(min(tx, ty), tz);
+  vec3 h = p + d * t;
+  vec3 c;
+  if (t == ty && d.y > 0.0) {
+    float lamp = shBox(length(vec2(fract(h.x / 1.5) - 0.5, fract(h.z / 1.6) - 0.5)), 0.10, 0.03);
+    if (kind > 2.5) lamp = shBox(fract(h.z / 1.8) - 0.5, 0.10, 0.02) * shBox(fract(h.x / 1.5) - 0.5, 0.35, 0.02);
+    c = mix(wallC * 0.75, light * 2.6, lamp);
+  } else if (t == ty) {
+    c = floorC * (0.9 + 0.1 * step(0.5, fract(h.x * 1.25 + 0.5 * step(0.5, fract(h.z * 1.25)))));
+  } else if (t == tx) {
+    // side walls: shelving / wainscot / framed pictures, darker than the lit back wall
+    c = wallC * 0.6;
+    vec2 g = floor(vec2(h.z * 3.0, h.y / 0.4));
+    if (kind < 0.5) c = mix(c, mix(vec3(0.55, 0.25, 0.2), vec3(0.7, 0.65, 0.45), shHash(g + seed)) * 0.7, step(0.3, h.y) * step(h.y, 2.2) * step(0.2, fract(h.y / 0.4)));
+    else if (kind < 1.5) c = mix(c, vec3(0.22, 0.15, 0.10), step(h.y, 1.1));
+    else c = mix(c, c * 0.6, shBox(fract(h.z / 1.6) - 0.5, 0.25, 0.01) * shBox(h.y - 1.7, 0.35, 0.01));
+  } else {
+    c = wallC;
+    float u = h.x - x0;
+    if (kind < 0.5) {         // shelves with goods
+      vec2 g = floor(vec2(u * 6.0, h.y / 0.38));
+      vec3 goods = mix(vec3(0.75, 0.30, 0.25), vec3(0.85, 0.75, 0.40), shHash(g + seed));
+      goods = mix(goods, vec3(0.30, 0.45, 0.65), step(0.65, shHash(g.yx + seed)));
+      c = mix(c, goods * (0.8 + 0.2 * shHash(g)), step(0.25, h.y) * step(h.y, 2.1) * step(0.15, fract(h.y / 0.38)));
+    } else if (kind < 1.5) {  // bar: bottle shelves over a counter
+      vec2 g = floor(vec2(u * 9.0, h.y / 0.3));
+      c = mix(c, mix(vec3(0.25, 0.45, 0.20), vec3(0.75, 0.55, 0.25), shHash(g + seed)) * 1.2, step(1.4, h.y) * step(h.y, 2.3) * step(0.3, fract(u * 9.0)) * step(0.25, fract(h.y / 0.3)));
+      c = mix(c, vec3(0.20, 0.13, 0.08), step(h.y, 1.05));
+    } else if (kind < 2.5) {  // cinema foyer: lit film posters
+      float px = fract(u / 1.5) - 0.5;
+      vec3 poster = mix(vec3(0.85, 0.35, 0.15), vec3(0.20, 0.35, 0.75), shHash(vec2(floor(u / 1.5), cell))) * 1.8;
+      c = mix(c, poster, shBox(px, 0.3, 0.01) * shBox(h.y - 1.9, 0.55, 0.01));
+    } else {                  // office: desks, screens
+      c = mix(c, vec3(0.30), step(h.y, 0.75) * step(0.72, h.y + 0.04));
+    }
+  }
+  // furniture row 2 m behind the glass (in front of what the ray hit)
+  float tf = (-2.0 - p.z) * inv.z;
+  if (tf < t) {
+    vec3 f = p + d * tf;
+    float u = f.x - x0;
+    float m = 0.0; vec3 fc = vec3(0.0);
+    if (kind < 0.5) { m = step(abs(fract(u / 1.5) - 0.5), 0.38) * step(0.35, f.y) * step(f.y, 1.45) * step(0.12, fract(f.y / 0.28)); fc = mix(vec3(0.15), mix(vec3(0.7, 0.2, 0.2), vec3(0.9, 0.85, 0.75), shHash(vec2(floor(u * 8.0), cell))), 0.85); }
+    else if (kind < 1.5) { float tb = fract(u / 1.5) - 0.5; m = max(shBox(tb, 0.38, 0.01) * shBox(f.y - 0.74, 0.03, 0.005), shBox(tb, 0.03, 0.005) * step(f.y, 0.74)); m = max(m, shBox(abs(tb) - 0.5, 0.18, 0.01) * step(f.y, 0.9) * step(0.42, f.y) * step(fract(f.y * 9.0), 0.5)); fc = vec3(0.22, 0.15, 0.10); }
+    else if (kind < 2.5) { m = step(f.y, 1.1) * shBox(u - 1.5, 1.1, 0.01); fc = vec3(0.12, 0.05, 0.05); }
+    else { m = step(f.y, 0.74) * step(0.70, f.y) * shBox(fract(u / 1.5) - 0.5, 0.4, 0.01); m = max(m, step(0.78, f.y) * step(f.y, 1.15) * shBox(fract(u / 1.5) - 0.5, 0.18, 0.01)); fc = vec3(0.10, 0.11, 0.12); }
+    c = mix(c, fc, m);
+  }
+  // light falls off away from the window and between the lamps
+  return c * light * mix(1.0, 0.45, clamp(t / D, 0.0, 1.0));
+}
+`;
+const SHOP_FRAG = /* glsl */`
+if (vShopUv.y < -5.0e4) {
+  float code = -vShopUv.y;
+  float kind = floor(code / 1.0e5) - 1.0;
+  float hy = code - 1.0e5 * (kind + 1.0);
+  vec3 N = normalize(vShopN);
+  vec3 T = normalize(vec3(-N.z, 0.0, N.x));
+  vec3 V = normalize(cameraPosition - vShopW);
+  if (dot(V, N) < 0.0) N = -N;                 // seen from inside (double-sided)
+  vec3 d = -vec3(dot(V, T), V.y, dot(V, N));
+  d.z = min(d.z, -0.05);
+  vec3 room = shopRoom(vec3(vShopUv.x, hy, 0.0), d, kind);
+  float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, N), 0.0, 1.0), 5.0);
+  diffuseColor.rgb *= 0.15;
+  totalEmissiveRadiance += room * 0.17 * (1.0 - fres);
+}
+`;
+
+export function shopInterior(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\n${SHOP_VERT_HEAD}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${SHOP_VERT}`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${SHOP_FRAG_HEAD}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHOP_FRAG}`);
+  };
+  mat.customProgramCacheKey = () => 'hero-flon-shop-v1';
+}
+
 function createMaterials(ctx, atlasCanvas, laceCanvas, ashlarCanvas) {
   const { THREE } = ctx;
   const mats = {};
@@ -39,6 +157,7 @@ function createMaterials(ctx, atlasCanvas, laceCanvas, ashlarCanvas) {
     m.name = `hero-flon:${name}`;
     mats[name] = m;
   }
+  shopInterior(mats.glass);
   // paint: atlas (uv) × vertex colour; plaster relief + roughness + AO in world metres (uv1)
   const atlas = new THREE.CanvasTexture(atlasCanvas);
   atlas.colorSpace = THREE.SRGBColorSpace;

@@ -164,3 +164,72 @@ For the roads owner, the cleaner long-term fix is to keep ribbon interiors withi
 - The bike model and camera rig tests pass 9/9.
 - `npm test` passes 323/324. The one failure, "placement: shipped parked cars pass every rule", is in the traffic layer.
 - The shoots logged no game errors.
+
+## Round 4: third Codex review (reports/rider-review-3) and Gemini w11
+
+**Shots.** All 75 review views were shot from static builds on port 4310, using [r4/shoot.sh](r4/shoot.sh). There are three sets:
+- [r4/before/](r4/before/): the round-3 code;
+- [r4/patch/](r4/patch/): the Codex patch alone;
+- [r4/after/](r4/after/): the patch plus my changes.
+
+Note the lighting: before and patch were built from the same checkout, but other agents changed the scene between that build and the final one. So the after column is brighter and its tree shadows sit elsewhere.
+
+Comparison images:
+- [before-after-r4.png](before-after-r4.png): 12 views as before | patch | after.
+- [cmp4/](cmp4/): a before | after pair for every one of the 75 views.
+- [r4/shade-crop.png](r4/shade-crop.png): native-resolution crops of the hand in shade (33-spawn-first), before | patch | after.
+- Gemini spots: [r4/w11-before/](r4/w11-before/) and [r4/w11-after/](r4/w11-after/).
+
+**Patch.** `proposed.patch` is applied in full; it touches only `bike-model.js`.
+
+**Per finding:**
+1. **Dotted grid on the hands in shade: fixed by the patch.** Skin uses a fixed PCF sampling rotation. The crop shows smooth shade where the stipple was.
+2. **Mitts on tapered forearms: improved.**
+   - The patch adds forearm volume on the thumb side, varies the inner-arm colour, broadens the tendons and tapers the palm sooner.
+   - I added knuckle domes (3.6 mm) with 1.7 mm valleys between them along the end of the palm. The fingers now leave four knuckles instead of one straight ledge.
+   - The knuckle tops and valleys are coloured lighter and darker.
+   - Still open: per-finger palm openings with shared normals.
+3. **Hollow sleeve crowns and blurred waist: fixed by the patch.** The sleeve crowns are closed, and there is a turned shirt hem with a belt row; see 51-back and 12-road-back.
+4. **Wrist at full lock (joint limits): improved.**
+   - The patch rotates the elbow around the shoulder–wrist line toward the palm axis.
+   - While riding, I raised that rotation's gain from 1.25 to 2.2 and its cap from 26° to 57°. Walking keeps the patch's values, because a stronger rotation made the pushing wrists worse (36–38°).
+   - Wrist bend from `angles.mjs`, as L/R:
+
+     | Pose | Round 3 | Patch | Now |
+     |---|---|---|---|
+     | Brake at full lock | 24 / 46.2° | 28.4 / 41.9° | 28.4 / 30.9° |
+     | Turn | — / 33.6° | 9 / 19.8° | 9 / 6.4° |
+     | Ride | — | 16.6 / 14.6° | 14.7 / 12.9° |
+     | Stop | — | 19.3 / 10.1° | 16.8 / 9.0° |
+     | Push | 44.4 / 39.1° | 32 / 34.1° | 32 / 34.1° (unchanged) |
+
+   - The 36-case transfer sweep keeps the 8.02° per-frame cap.
+5. **Blade crossing the fingers on reach and release: fixed by the patch.** The review's `sweep.mjs` finds no crossings in any of 451 frames. `contact.mjs` finds 0 crossing triangles in all 12 states (straight, lock, turn, half, quarter, release; L and R). The nearest finger vertex is 0.93–1.62 mm from the blade.
+
+Bell and display supports (the review's #6) and the face fixes (#7) are in the patch as proposed.
+
+**Gemini w11:**
+- **gare-w11-19, front tyre sinks: not reproduced.** The tyres measure −0.3/+0.2 cm against the drawn road, before and after.
+
+  While checking it, I found a round-3 problem at Palud (−52, −846). There, a coarse 2 m² road triangle climbs faster than the ground. Round 3 lifted the bike by the larger of the two wheel gaps, so the rear floated 3.9 cm.
+
+  The lift is now per wheel. Each wheel goes onto whichever is higher, the drawn road or the ground. The bike rises by the mean gap and pitches by the difference (≤ 4.6°).
+
+  | Spot | Before (F / R) | Now (F / R) |
+  |---|---|---|
+  | Palud | −1.0 / −3.9 cm | −1.1 / +0.1 cm |
+  | Gare | −0.3 / +0.2 cm | +0.2 / +0.2 cm |
+  | Flon | +0.5 / +0.3 cm | +0.5 / +0.5 cm |
+  | Ouchy (round 3) | — | +0.5 / +0.5 cm |
+  | Avenue d'Ouchy (round 3) | — | −0.2 / −0.2 cm |
+
+  Positive means the tyre sinks into the road; negative means it sits above it.
+- **oldtown-w11-28: not changed.** The left hand is on the grip while pushing; the right hand holding the saddle is the intended walking pose. The pelvis sits on the saddle centre.
+- **flon-w11-30: improved by the patch.** The elbow and sleeve are smoother, with closed crowns. The quill-stem join is untouched.
+
+**Budget:** 52,700 triangles (+648 from the patch, +0 from my changes), 6 draw calls, 24 bones. Nothing is allocated per frame.
+
+**Tests:**
+- The bike model and camera rig tests pass 9/9.
+- `npm test` passes 320/325. The 5 failures are in other layers: Tour Bel-Air (buildings), trunk placement and colliders (trees), and two parked-car tests (traffic).
+- No game errors in any shot run.

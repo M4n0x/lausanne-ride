@@ -32,3 +32,6 @@ reports/**/latest.json
 
 # reality-check reference photos (third-party, not redistributed)
 reports/realism/ref/
+
+# stray before/after images from fixers writing to the repo root (they belong under reports/)
+/compare/

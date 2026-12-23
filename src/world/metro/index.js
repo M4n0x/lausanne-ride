@@ -14,7 +14,7 @@
 import { planStructures, buildStatic } from './structures.js';
 import { createTrains } from './trains.js';
 import { createStaticMaterial, createGlassMaterial, createWireMaterial } from './material.js';
-import { createSignAtlas, signKey, tileUv, wideUv, markUv } from './signs.js';
+import { createSignAtlas, signKey, tileUv, wideUv } from './signs.js';
 import { unitState as unitStateImport } from './sim.js';
 
 const SHADOW_NEAR_LAYER = 7; // src/world/sky/math.js
@@ -85,7 +85,6 @@ async function build(ctx, root, data, q) {
   const atlas = createSignAtlas(THREE, keys);
   const tile = (key) => tileUv(keys.indexOf(key));
   tile.wide = (key) => wideUv(keys.indexOf(key));
-  tile.mark = (key) => markUv(keys.indexOf(key));
   await frame();
   const S = buildStatic(plan, hf, { entrances: ents, tile });
   await frame();

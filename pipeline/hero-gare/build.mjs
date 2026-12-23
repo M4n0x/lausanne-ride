@@ -121,14 +121,39 @@ const station = {
 // ---- west annex (u < 0): LOD2 walls (segments with top heights) and roof triangles, kept as they are ----------------
 const annexTris = ST.filter((t) => Math.max(...t.v.map((p) => p[0])) < wing.u0 - 1.0);
 const annexF = wallFacets(annexTris, { offTol: 0.25 }).filter((f) => f.area > 3 && f.y1 - f.y0 > 3);
+const annexRoofTris = annexTris.filter((t) => { const n = triNormal(t.v); return n && n.n[1] > 0.15 && Math.min(...t.v.map((p) => p[1])) > 450; });
+// outward test for the annex facets (wallFacets' normal sign is arbitrary; the walls are single-sided, so an inward
+// normal left a 14 × 5.5 m hole under the hipped roof — visual QA gare-w11-02): a point in front of the wall is
+// open air when no annex roof covers it above the wall's mid height
+const annexRoofTop = (x, z) => {
+  let best = -Infinity;
+  for (const t of annexRoofTris) {
+    const [a, b, c] = t.v;
+    const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    if (Math.abs(d) < 1e-9) continue;
+    const l1 = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, l2 = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d, l3 = 1 - l1 - l2;
+    if (l1 < -1e-3 || l2 < -1e-3 || l3 < -1e-3) continue;
+    best = Math.max(best, l1 * a[1] + l2 * b[1] + l3 * c[1]);
+  }
+  return best;
+};
+const annexOpen = (x, y, z) => annexRoofTop(x, z) < y;
 const annex = {
   walls: annexF.map((f) => {
-    const a = f.point(f.u0, 0), b = f.point(f.u1, 0);
-    // order so that the outward normal is to the right of a→b … keep the facet's normal instead
-    return { a: [r2(a[0]), r2(a[2])], b: [r2(b[0]), r2(b[2])], n: [r2(f.nx), r2(f.nz)], top: r2(f.y1), bottom: r2(f.y0) };
+    let a = f.point(f.u0, 0), b = f.point(f.u1, 0);
+    let nx = f.nx, nz = f.nz;
+    // votes along the wall at mid height, 1.5 m in front / behind
+    let front = 0, back = 0;
+    const ym = (f.y0 + f.y1) / 2;
+    for (let k = 1; k < 8; k++) {
+      const t = k / 8, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t;
+      if (annexOpen(x + nx * 1.5, ym, z + nz * 1.5)) front++;
+      if (annexOpen(x - nx * 1.5, ym, z - nz * 1.5)) back++;
+    }
+    if (back > front) { nx = -nx; nz = -nz; [a, b] = [b, a]; } // keep a→b / n handedness
+    return { a: [r2(a[0]), r2(a[2])], b: [r2(b[0]), r2(b[2])], n: [r2(nx), r2(nz)], top: r2(f.y1), bottom: r2(f.y0) };
   }),
-  roof: annexTris.filter((t) => { const n = triNormal(t.v); return n && n.n[1] > 0.15 && Math.min(...t.v.map((p) => p[1])) > 450; })
-    .map((t) => t.v.flat().map(r2)),
+  roof: annexRoofTris.map((t) => t.v.flat().map(r2)),
 };
 
 // ---- canopies --------------------------------------------------------------------------------------------------------
@@ -272,6 +297,48 @@ for (let i = 0; i <= NU; i++) {
   }
 }
 
+// ---- interior passages (visual QA gare-w11-02): the corridors cut through the solid ground floor are closed
+// halls in game — walls along the corridor edges inside the building and a ceiling (local frame u, v; the
+// floor is the ground/roads layer). Cells: inside the building footprint and in a corridor.
+const inside = new Uint8Array(NU * NV);
+for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+  const u = gu0 + (i + 0.5) * G, v = gv0 + (j + 0.5) * G;
+  inside[j * NU + i] = solidAt(u, v) && inCorridor(u, v) ? 1 : 0;
+}
+const I_ = (i, j) => (i >= 0 && j >= 0 && i < NU && j < NV ? inside[j * NU + i] : 0);
+const CEIL = 4.6; // ceiling above the passage floor (the station doors are ~4 m)
+const interior = { walls: [], ceil: [] };
+const gLoc = (u, v) => r2(groundAt(u, v));
+for (let j = 0; j <= NV; j++) { // edges of constant v between an inside cell and a solid cell
+  let run = -1, side = 0;
+  for (let i = 0; i <= NU; i++) {
+    const a = I_(i, j - 1) && S_(i, j) ? 1 : I_(i, j) && S_(i, j - 1) ? -1 : 0;
+    if (a && run < 0) { run = i; side = a; }
+    if ((!a || a !== side) && run >= 0) { const ua = gu0 + run * G, ub = gu0 + i * G, v = gv0 + j * G; interior.walls.push([r2(ua), r2(v), r2(ub), r2(v), gLoc((ua + ub) / 2, v), side]); run = a ? i : -1; side = a; }
+  }
+}
+for (let i = 0; i <= NU; i++) { // edges of constant u
+  let run = -1, side = 0;
+  for (let j = 0; j <= NV; j++) {
+    const a = I_(i - 1, j) && S_(i, j) ? 2 : I_(i, j) && S_(i - 1, j) ? -2 : 0;
+    if (a && run < 0) { run = j; side = a; }
+    if ((!a || a !== side) && run >= 0) { const va = gv0 + run * G, vb = gv0 + j * G, u = gu0 + i * G; interior.walls.push([r2(u), r2(va), r2(u), r2(vb), gLoc(u, (va + vb) / 2), side]); run = a ? j : -1; side = a; }
+  }
+}
+for (let j = 0; j < NV; j++) { // ceiling: row runs of inside cells
+  let run = -1;
+  for (let i = 0; i <= NU; i++) {
+    const a = i < NU && I_(i, j);
+    if (a && run < 0) run = i;
+    if (!a && run >= 0) {
+      const ua = gu0 + run * G, ub = gu0 + i * G, va = gv0 + j * G, vb = va + G;
+      interior.ceil.push([r2(ua), r2(va), r2(ub), r2(vb), gLoc((ua + ub) / 2, va + G / 2)]);
+      run = -1;
+    }
+  }
+}
+interior.height = CEIL;
+
 // hall + canopy columns on the platforms (centre lines), every ~10.3 m
 const platAt = (name, u) => {
   const p = platforms.find((q) => q.name === name);
@@ -291,6 +358,7 @@ const data = {
   platforms,
   canopies,
   colliders: { walls, corridors: corridors.map((c) => c.id) },
+  interior,
 };
 // canopy columns that would stand on a ground-level way (cross-platform footways to the ramps and stairs) move
 // along the platform by 1.5–3 m, or become a pair flanking the opening; layout.canopyColumns applies data.columnShift.

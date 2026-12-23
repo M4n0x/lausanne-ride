@@ -1,12 +1,14 @@
-// hero-lakeside layer (Wave 9): hand-built models of three landmarks along the lake and the lower slopes, replacing
+// hero-lakeside layer (Wave 9, MCBA in round 4 of Wave 11): hand-built models of landmarks, replacing
 // the generic swissBUILDINGS3D boxes (ARCHITECTURE §5.6). Owner: hero-lakeside agent.
 //   - Musée Olympique (museum.js): white marble and glass under the grey roof louvres, the rings over the entrance,
 //     the eight columns of the esplanade, the flame cauldron and the stele of the Parc Olympique,
 //   - Tour Haldimand (haldimand.js): the 1825 romantic ruin tower, rubble base, ashlar shaft, broken crown,
-//   - Église Anglaise / Christ Church (anglaise.js): Gothic Revival stone church with slate roofs and its flèche.
+//   - Église Anglaise / Christ Church (anglaise.js): Gothic Revival stone church with slate roofs and its flèche,
+//   - MCBA at Plateforme 10 (mcba.js): the long pale-brick volume with its fin façade, entrance box, and the 1911
+//     locomotive-hall gable on the trackside.
 // Data: public/data/hero-lakeside/lakeside.json (pipeline/hero-lakeside/build.mjs, ~1 KB: measured frames, ids,
 // OSM positions); geometry is generated here (Node-safe models.js, ~25 ms for every site and LOD).
-// Draw calls: one BatchedMesh per material (≤ 7 for the whole layer); each site has a near and a far LOD instance,
+// Draw calls: one BatchedMesh per material (≤ 8 for the whole layer); each site has a near and a far LOD instance,
 // switched by distance with hysteresis (one distance test per site per frame). Textures: CC0 / own PBR sets, loaded
 // low priority after the layer is up (flat vertex colours = real albedo until then).
 // Shadows: the batches cast into the near cascades (SHADOW_NEAR_LAYER); a merged far-LOD proxy casts into the far one.
@@ -26,6 +28,7 @@ const DEF = {
   granite: { roughness: 0.8 },
   glass: { roughness: 0.06, metalness: 0.4 },
   metal: { roughness: 0.45, metalness: 0.6 },
+  brick: { roughness: 0.9 },
 };
 
 function createMaterials(ctx) {

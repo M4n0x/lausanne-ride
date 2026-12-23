@@ -1,0 +1,639 @@
+{
+ "ready": true,
+ "loadMs": 5224,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 87,
+  "layers": {
+   "rail": 29,
+   "metro": 30,
+   "grass": 30,
+   "people": 85,
+   "traffic": 120,
+   "audio": 127,
+   "signs": 134,
+   "boats": 134,
+   "docks": 341,
+   "props": 594,
+   "landmarks": 708,
+   "heroes": 819,
+   "hero-gare": 866,
+   "trees": 1389,
+   "walls": 1482,
+   "hero-ouchy": 1506,
+   "hero-flon": 1747,
+   "hero-palud": 1873,
+   "horizon": 2081,
+   "hero-lakeside": 2187,
+   "sky": 2384,
+   "terrain": 2445,
+   "hero-stfrancois": 2597,
+   "buildings": 2848,
+   "water": 3348,
+   "clouds": 3664,
+   "roads": 4323
+  },
+  "colliders": {
+   "traffic": 125,
+   "metro": 162,
+   "roads": 315,
+   "docks": 341,
+   "heroes": 819,
+   "rail": 821,
+   "hero-ouchy": 842,
+   "hero-gare": 866,
+   "hero-stfrancois": 879,
+   "hero-flon": 938,
+   "props": 1053,
+   "hero-palud": 1056,
+   "hero-lakeside": 1056,
+   "trees": 1389,
+   "walls": 1482,
+   "buildings": 1724
+  },
+  "ready": 4668,
+  "warmup": 71
+ },
+ "errors": [],
+ "frames": 5204,
+ "loaded": {
+  "requests": 176,
+  "bytes": 26469565,
+  "failed": 0
+ },
+ "render": {
+  "calls": 110,
+  "triangles": 4866364,
+  "geometries": 449,
+  "textures": 319
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-01.png",
+   "calls": 150,
+   "triangles": 5870783,
+   "state": "ride",
+   "player": {
+    "x": 370,
+    "y": 466.1,
+    "z": -8.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-02.png",
+   "calls": 149,
+   "triangles": 5284317,
+   "state": "ride",
+   "player": {
+    "x": -225,
+    "y": 436.4,
+    "z": -138.6,
+    "speed": 2.56
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-03.png",
+   "calls": 172,
+   "triangles": 5693563,
+   "state": "debug",
+   "player": {
+    "x": -225.1,
+    "y": 436.4,
+    "z": -138.4,
+    "speed": 2.61
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-04.png",
+   "calls": 189,
+   "triangles": 6178305,
+   "state": "debug",
+   "player": {
+    "x": -225.1,
+    "y": 436.4,
+    "z": -138.4,
+    "speed": 2.61
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-05.png",
+   "calls": 149,
+   "triangles": 5906564,
+   "state": "debug",
+   "player": {
+    "x": -225.1,
+    "y": 436.4,
+    "z": -138.4,
+    "speed": 2.61
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-06.png",
+   "calls": 146,
+   "triangles": 5754074,
+   "state": "ride",
+   "player": {
+    "x": 171.4,
+    "y": 456.7,
+    "z": 10.2,
+    "speed": 2.23
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-prep-01-p087-unnamed-chase.png",
+   "calls": 119,
+   "triangles": 4780811,
+   "state": "ride",
+   "player": {
+    "x": 125.9,
+    "y": 426.8,
+    "z": 224.9,
+    "speed": 0.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-07.png",
+   "calls": 149,
+   "triangles": 5175511,
+   "state": "debug",
+   "player": {
+    "x": 125.9,
+    "y": 426.8,
+    "z": 224.9,
+    "speed": 0.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-08.png",
+   "calls": 189,
+   "triangles": 7755033,
+   "state": "ride",
+   "player": {
+    "x": -467.9,
+    "y": 414.4,
+    "z": 92,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-prep-c03.png",
+   "calls": 237,
+   "triangles": 7695071,
+   "state": "ride",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-09.png",
+   "calls": 143,
+   "triangles": 5199268,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-prep-02-p027-avenue-de-florimont-chase.png",
+   "calls": 131,
+   "triangles": 5605240,
+   "state": "ride",
+   "player": {
+    "x": 383.2,
+    "y": 480.1,
+    "z": -120.9,
+    "speed": 0.18
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-10.png",
+   "calls": 145,
+   "triangles": 5534395,
+   "state": "debug",
+   "player": {
+    "x": 383.2,
+    "y": 480.1,
+    "z": -120.9,
+    "speed": 0.18
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-11.png",
+   "calls": 120,
+   "triangles": 4941561,
+   "state": "ride",
+   "player": {
+    "x": -542.3,
+    "y": 401.8,
+    "z": 396.9,
+    "speed": 1.28
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-12.png",
+   "calls": 180,
+   "triangles": 6829597,
+   "state": "ride",
+   "player": {
+    "x": -20.3,
+    "y": 444.4,
+    "z": 0.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-13.png",
+   "calls": 178,
+   "triangles": 6133276,
+   "state": "ride",
+   "player": {
+    "x": 233.5,
+    "y": 423.5,
+    "z": 433.8,
+    "speed": 2.88
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-14.png",
+   "calls": 121,
+   "triangles": 4354155,
+   "state": "ride",
+   "player": {
+    "x": 487.8,
+    "y": 419.6,
+    "z": 458.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-prep-03-p102-chemin-vermont-chase.png",
+   "calls": 115,
+   "triangles": 4827519,
+   "state": "ride",
+   "player": {
+    "x": 365.7,
+    "y": 420.2,
+    "z": 330.3,
+    "speed": 1.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-15.png",
+   "calls": 130,
+   "triangles": 4529492,
+   "state": "debug",
+   "player": {
+    "x": 365.7,
+    "y": 420.2,
+    "z": 330.3,
+    "speed": 1.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-16.png",
+   "calls": 108,
+   "triangles": 4837777,
+   "state": "ride",
+   "player": {
+    "x": -796.8,
+    "y": 408.3,
+    "z": 179.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-prep-04-p150-avenue-charles-ferdinand-ram-chase.png",
+   "calls": 234,
+   "triangles": 6815344,
+   "state": "ride",
+   "player": {
+    "x": 529.7,
+    "y": 419.5,
+    "z": 474.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-17.png",
+   "calls": 130,
+   "triangles": 4392814,
+   "state": "debug",
+   "player": {
+    "x": 529.7,
+    "y": 419.5,
+    "z": 474.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-22b-p150r.png",
+   "calls": 150,
+   "triangles": 4827548,
+   "state": "debug",
+   "player": {
+    "x": 529.7,
+    "y": 419.5,
+    "z": 474.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-18.png",
+   "calls": 238,
+   "triangles": 6774322,
+   "state": "ride",
+   "player": {
+    "x": 513.4,
+    "y": 419.5,
+    "z": 468.4,
+    "speed": 5.45
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-prep-05-p012-boulevard-de-grancy-chase.png",
+   "calls": 143,
+   "triangles": 5422806,
+   "state": "ride",
+   "player": {
+    "x": -248.8,
+    "y": 433.9,
+    "z": -110.3,
+    "speed": 0.47
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-19.png",
+   "calls": 175,
+   "triangles": 5361277,
+   "state": "debug",
+   "player": {
+    "x": -248.8,
+    "y": 433.9,
+    "z": -110.3,
+    "speed": 0.48
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-21.png",
+   "calls": 184,
+   "triangles": 5233653,
+   "state": "ride",
+   "player": {
+    "x": 124.9,
+    "y": 423,
+    "z": 274.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-22.png",
+   "calls": 103,
+   "triangles": 4753710,
+   "state": "ride",
+   "player": {
+    "x": -869.5,
+    "y": 402.1,
+    "z": 264.8,
+    "speed": 2.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-24.png",
+   "calls": 152,
+   "triangles": 5286178,
+   "state": "debug",
+   "player": {
+    "x": -869.5,
+    "y": 402.1,
+    "z": 264.8,
+    "speed": 2.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-25.png",
+   "calls": 140,
+   "triangles": 5396773,
+   "state": "ride",
+   "player": {
+    "x": -562.8,
+    "y": 405.8,
+    "z": 297.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-prep-06-p006-avenue-edouard-dapples-chase.png",
+   "calls": 162,
+   "triangles": 5997216,
+   "state": "ride",
+   "player": {
+    "x": -520.6,
+    "y": 418.7,
+    "z": -52.1,
+    "speed": 0.38
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-26.png",
+   "calls": 177,
+   "triangles": 5843343,
+   "state": "debug",
+   "player": {
+    "x": -520.6,
+    "y": 418.7,
+    "z": -52.1,
+    "speed": 0.38
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-01b-p080.png",
+   "calls": 152,
+   "triangles": 6061147,
+   "state": "ride",
+   "player": {
+    "x": -208.9,
+    "y": 421.3,
+    "z": 130.3,
+    "speed": 0.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-01c-p050.png",
+   "calls": 160,
+   "triangles": 5730684,
+   "state": "ride",
+   "player": {
+    "x": -143.4,
+    "y": 427.8,
+    "z": 56.4,
+    "speed": 0.44
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-01d-p146.png",
+   "calls": 177,
+   "triangles": 6183348,
+   "state": "ride",
+   "player": {
+    "x": 201.9,
+    "y": 421.1,
+    "z": 478.1,
+    "speed": 1.9
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-01e-p018.png",
+   "calls": 170,
+   "triangles": 5598571,
+   "state": "ride",
+   "player": {
+    "x": -41.2,
+    "y": 442.8,
+    "z": -41.1,
+    "speed": 1.53
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-prep-07-p021-chemin-du-treyblanc-chase.png",
+   "calls": 132,
+   "triangles": 5884644,
+   "state": "ride",
+   "player": {
+    "x": 87.9,
+    "y": 453.3,
+    "z": -43.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-03b-p021r.png",
+   "calls": 138,
+   "triangles": 5503631,
+   "state": "debug",
+   "player": {
+    "x": 87.9,
+    "y": 453.3,
+    "z": -43.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-03c-p003.png",
+   "calls": 176,
+   "triangles": 5679167,
+   "state": "ride",
+   "player": {
+    "x": -654.5,
+    "y": 419,
+    "z": -28.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-06b-p016.png",
+   "calls": 149,
+   "triangles": 5299498,
+   "state": "ride",
+   "player": {
+    "x": -114.2,
+    "y": 435.2,
+    "z": -58.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-08b-c07.png",
+   "calls": 124,
+   "triangles": 5329410,
+   "state": "debug",
+   "player": {
+    "x": -114.2,
+    "y": 435.2,
+    "z": -58.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-08c-c08.png",
+   "calls": 118,
+   "triangles": 4484913,
+   "state": "debug",
+   "player": {
+    "x": -114.2,
+    "y": 435.2,
+    "z": -58.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-09b-c01.png",
+   "calls": 196,
+   "triangles": 7578675,
+   "state": "ride",
+   "player": {
+    "x": -176.8,
+    "y": 428.7,
+    "z": -27.6,
+    "speed": 1.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-10b-p122.png",
+   "calls": 137,
+   "triangles": 5373267,
+   "state": "ride",
+   "player": {
+    "x": -562.8,
+    "y": 405.8,
+    "z": 297.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-11b-f01.png",
+   "calls": 162,
+   "triangles": 7207775,
+   "state": "ride",
+   "player": {
+    "x": 386.6,
+    "y": 432.3,
+    "z": 202.5,
+    "speed": 0.9
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-13b-p065.png",
+   "calls": 193,
+   "triangles": 7345665,
+   "state": "ride",
+   "player": {
+    "x": -781.8,
+    "y": 446.8,
+    "z": 6.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/slopes/verify/v-slopes-w10-20b-f05.png",
+   "calls": 110,
+   "triangles": 4866364,
+   "state": "ride",
+   "player": {
+    "x": -853.9,
+    "y": 408.8,
+    "z": 162.7,
+    "speed": 0
+   }
+  }
+ ]
+}

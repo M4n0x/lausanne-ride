@@ -1,13 +1,14 @@
 // Ground that other layers occupy and no trunk may stand on: open metro/tram track, the railway track field and
 // platforms, stop shelters, stop poles and traffic lights. Used by build.mjs and test/trees.test.js.
 import assets from '../../src/core/assets.js';
-import { pointInRing } from '../../src/physics/collision.js';
+import { CollisionWorld, pointInRing } from '../../src/physics/collision.js';
+import { Heightfield } from '../../src/core/heightfield.js';
 import { decodePoly } from '../../src/world/rail/format.js';
 import { parseProps } from '../../src/world/props/format.js';
 
 const CELL = 16;
 
-/** → (x, z) => 'metro' | 'tram' | 'rail' | 'platform' | 'shelter' | 'stop' | 'signal' | null */
+/** → (x, z) => 'metro' | 'tram' | 'rail' | 'platform' | 'shelter' | 'stop' | 'signal' | 'deck' | 'hero' | null */
 export async function loadExclusions() {
   const grid = new Map(), rings = [];
   const add = (kind, x0, z0, x1, z1, r) => {
@@ -44,12 +45,29 @@ export async function loadExclusions() {
   for (const [kind, list, r] of [['shelter', props.shelters, 2.4], ['stop', props.stops, 1.5], ['signal', props.signals, 1.2]])
     for (const p of list) add(kind, p.x, p.z, p.x, p.z, r);
 
+  // hero models: nothing grows under their decks or inside their solids
+  const hf = await Heightfield.load();
+  const world = new CollisionWorld(hf);
+  const solids = [];
+  world.addPolygon = (ring) => solids.push(ring.flat());
+  world.addDeck = (points, width) => {
+    for (let i = 0; i + 1 < points.length; i++) add('deck', points[i][0], points[i][1], points[i + 1][0], points[i + 1][1], width / 2 + 0.5);
+  };
+  for (const layer of ['hero-flon', 'hero-gare', 'hero-lakeside', 'hero-ouchy', 'hero-palud', 'hero-stfrancois', 'heroes']) {
+    const { registerColliders } = await import(`../../src/world/${layer}/colliders.js`);
+    await registerColliders(world, { assets, heightfield: hf });
+  }
+
+  // the Terrasse Jean-Monnet slab itself (its deck colliders only cover the walkways)
+  const { terrace } = await assets.loadJSON('hero-flon/flon.json');
+  for (const t of terrace?.tris || []) solids.push([t[0], t[2], t[3], t[5], t[6], t[8]]);
   return (x, z) => {
     for (const s of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []) {
       const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz;
       const u = l2 ? Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / l2)) : 0;
       if (Math.hypot(x - s.x0 - dx * u, z - s.z0 - dz * u) < s.r) return s.kind;
     }
-    return rings.some((ring) => pointInRing(x, z, ring)) ? 'platform' : null;
+    if (rings.some((ring) => pointInRing(x, z, ring))) return 'platform';
+    return solids.some((ring) => pointInRing(x, z, ring)) ? 'hero' : null;
   };
 }

@@ -34,6 +34,7 @@ BANK_MIN = 1.8      # rise above the way level that makes a bank wall (m)
 DROP_MIN = 1.8      # fall below the way level that makes a drop wall (m)
 STEEP = 1.5         # ... and at least this much of it within the first 2.5 m beyond the wall line
 BANK_RUN = 4.5      # how far out the high / low level is read (m)
+DROP_VERGE = 2.9    # drop walls: beyond the way's riding core by one grid-cell diagonal (+ 0.07)
 MAX_H = 6.0         # wall height cap (m); higher banks keep their slope above the wall
 MIN_RUN = 5.0       # shortest wall kept (m)
 PARAPET = 1.0       # parapet above the way on drop walls (m)
@@ -173,6 +174,48 @@ decks += keep
 _pc = json.load(open(ROOT / 'public/data/traffic/parked.json'))['cars']
 _parked = [Point(_pc[k] / 10, _pc[k + 1] / 10).buffer(2.8) for k in range(0, len(_pc), 4)]
 _parked_tree = STRtree(_parked)
+# rail tracks on the ground (gare-w11-04): their ballast drapes on the heightfield, so a portal box dug
+# under them pulls the sleepers down through its ceiling
+def _rail_tracks():
+    f = ROOT / 'public/data/rail/rail.json.gz'
+    if not f.exists():
+        return []
+    out = []
+    for t in json.loads(gzip.decompress(f.read_bytes()))['tracks']:
+        if t.get('b'):
+            continue
+        q = np.cumsum(np.asarray(t['p'], float).reshape(-1, 3), 0) / 100.0
+        if len(q) > 1:
+            out.append(LineString(q[:, :2]).buffer(2.5))
+    return out
+_rails = _rail_tracks()
+# building façades from the render mesh (tools/building-facades.mjs): open structures such as the Montbenon
+# car park (1038) have no footprint ring, but their walls are in the mesh (gare-w11-05)
+def _facades():
+    import subprocess
+    try:
+        r = subprocess.run(['node', str(ROOT / 'tools/building-facades.mjs')], capture_output=True, check=True, cwd=ROOT)
+    except Exception as e:  # noqa: BLE001
+        print('walls: no building façades from the mesh:', e)
+        return []
+    seen, out = set(), []
+    for x0, z0, x1, z1, _, _ in json.loads(r.stdout):
+        k = (x0, z0, x1, z1)
+        if k not in seen and (x0, z0) != (x1, z1):
+            seen.add(k)
+            out.append(LineString([(x0, z0), (x1, z1)]))
+    return out
+_fac = _facades()
+_fac_tree = STRtree(_fac) if _fac else None
+FACADE_CLEAR = 3.0  # (radius of the façade test; drop walls test 2 m out on their low side: 0..5 m)
+
+
+def near_facade(x, z, r=FACADE_CLEAR):
+    if _fac_tree is None:
+        return False
+    p = Point(x, z)
+    return any(_fac[i].distance(p) < r for i in _fac_tree.query(p.buffer(r)))
+_rail_tree = STRtree(_rails) if _rails else None
 decks += _parked
 deck_tree = STRtree(decks) if decks else None
 
@@ -266,17 +309,39 @@ def way_walls():
         N = normals(pts)
         y0 = hgt(P[:, 0], P[:, 1])
         for side in (1, -1):
-            e = clear_r(w['hw'])
+          for kind in ('bank', 'drop'):
+            # drop walls (the way on top) stand DROP_VERGE past the way's riding core (stage 12 never moves
+            # its vertices): no grid triangle joins a road vertex to the ground in front of the face, and
+            # the wall's walkable top (the backfill cap) covers the verge back to the road edge (w11)
+            e = clear_r(w['hw']) if kind == 'bank' else max(clear_r(w['hw']), max(w['hw'] + 0.5, 2.2) + DROP_VERGE)
             wx, wz = P[:, 0] + N[:, 0] * side * e, P[:, 1] + N[:, 1] * side * e
             prof = np.stack([hgt(P[:, 0] + N[:, 0] * side * (e + o), P[:, 1] + N[:, 1] * side * (e + o)) for o in offs], 1)
-            rise, near = prof.max(1) - y0, prof[:, 4] - y0       # near = level 2.5 m out
-            fall, nearf = y0 - prof.min(1), y0 - prof[:, 4]
-            for kind, test in (('bank', (rise > BANK_MIN) & (near > STEEP)), ('drop', (fall > DROP_MIN) & (nearf > STEEP))):
+            if kind == 'bank':
+                rise, near = prof.max(1) - y0, prof[:, 4] - y0       # near = level 2.5 m out
+                test = (rise > BANK_MIN) & (near > STEEP)
+            else:
+                # the fall is measured from the way: the verge between it and the wall line is filled
+                fall, nearf = y0 - prof.min(1), y0 - prof[:, 4]
+                test = (fall > DROP_MIN) & (nearf > STEEP)
+            if True:
                 if not test.any():
                     continue
                 # holes in the height test are noise (filled); blocked points never are
                 ok = [t and not blocked(x, z, w['id'], n[1], -n[0])
                       for t, x, z, n in zip(close_gaps([bool(t) for t in test]), wx, wz, N)]
+                if kind == 'bank':
+                    # w11 (slopes-w11-05): ground rising to a façade within 3 m behind is the DTM banked up
+                    # against the building (terrain stage 14 takes it down), not a retaining wall
+                    def apron(x, z, n):
+                        q = Point(x + n[0] * side * 1.0, z + n[1] * side * 1.0)
+                        return any(fps[i].distance(q) < 3.0 for i in fp_tree.query(q.buffer(3.0)))
+                    fac = [apron(x, z, n) for x, z, n in zip(wx, wz, N)]
+                    ok = [a and not f for a, f in zip(ok, fac)]
+                else:
+                    # gare-w11-05: a drop wall in front of an exposed façade (Montbenon 1038's downhill face)
+                    # (the façade on the low side, 0..5 m in front of the face)
+                    ok = [a and not near_facade(x + n[0] * side * 2.0, z + n[1] * side * 2.0, 3.0)
+                          for a, x, z, n in zip(ok, wx, wz, N)]
                 # bank: the low side is the way, i.e. opposite to `side`; drop: the low side is `side`.
                 # s is relative to the point order of the wall line (= the way's direction)
                 s = side if kind == 'drop' else -side
@@ -295,6 +360,10 @@ SPOTS = [
 ]
 
 SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)])]
+# w11 (flon-w11-03): guard parapets round open stairwells (centre, radius just outside the shaft's rim).
+# 'nt': terrain stage 12 leaves them alone (the shaft is the terrain agent's), no backfill cap; the
+# stair's own ways cut the entrance gap
+SPOT_RINGS = [('chariot-stairwell', (-389.0, -771.0), 7.0)]
 
 
 def spot_walls():
@@ -319,6 +388,29 @@ def spot_walls():
         l = hgt(P[:, 0] - N[:, 0] * 2.5, P[:, 1] - N[:, 1] * 2.5)
         s = 1 if np.median(l - r) >= 0 else -1
         for wall in runs_from(zip(P[:, 0], P[:, 1], [True] * len(pts)), 'drop', s):
+            wall['id'] = name
+            walls.append(wall)
+    for name, (cx, cz), r in SPOT_RINGS:
+        n = max(16, int(2 * math.pi * r / DS))
+        a = np.linspace(0, 2 * math.pi, n + 1)
+        pts = [(cx + r * math.cos(t), cz + r * math.sin(t)) for t in a]
+        N = normals(pts)
+        # the low side (the shaft) is inward: normals of a counter-clockwise ring point outward or inward
+        # depending on the convention, so take the side whose ground is lower
+        P = np.asarray(pts)
+        rr = hgt(P[:, 0] + N[:, 0] * 2.0, P[:, 1] + N[:, 1] * 2.0)
+        ll = hgt(P[:, 0] - N[:, 0] * 2.0, P[:, 1] - N[:, 1] * 2.0)
+        s = 1 if np.median(ll - rr) >= 0 else -1
+        # a guard runs along the plaza's footways; only the ways that go down into the shaft cut a gap
+        ring = LineString(pts)
+        down = [LineString(w['pts']) for w in ways if len(w['pts']) > 1 and LineString(w['pts']).intersects(ring)
+                and any(math.dist(q, (cx, cz)) < r - 0.5 for q in densify(w['pts'], 0.5))]
+        hwd = [w['hw'] for w in ways if len(w['pts']) > 1 and LineString(w['pts']).intersects(ring)
+               and any(math.dist(q, (cx, cz)) < r - 0.5 for q in densify(w['pts'], 0.5))]
+        ok = [not any(L.distance(Point(x, z)) < h + 0.8 for L, h in zip(down, hwd)) and
+              not any(fps[i].contains(Point(x, z)) for i in fp_tree.query(Point(x, z)))
+              for x, z in pts]
+        for wall in runs_from(zip(P[:, 0], P[:, 1], ok), 'drop', s, nt=1):
             wall['id'] = name
             walls.append(wall)
     return walls
@@ -409,7 +501,8 @@ def portals():
                 for l in np.arange(-(hw - 0.5), hw - 0.49, 0.75):  # ~ the dug width (hw here = way hw + 1.5)
                     pt = Point(cx + dx * k + rx * l, cz + dz * k + rz * l)
                     if any(_way_surf[i].contains(pt) for i in _way_tree.query(pt) if i not in own_) or \
-                       any(_parked[i].contains(pt) for i in _parked_tree.query(pt)):
+                       any(_parked[i].contains(pt) for i in _parked_tree.query(pt)) or \
+                       (_rail_tree is not None and any(_rails[i].contains(pt) for i in _rail_tree.query(pt))):
                         hit = True
                         break
                 if hit:
@@ -484,26 +577,29 @@ def simplify(Q, exz=0.08, ey=0.25):
 
 # backfill behind the face (terrain stage 12 drops the ground there to the foot so no grid triangle
 # crosses the face; the wall mesh covers it with a slab). Stops short of ways and buildings behind.
-BACK_MAX = 3.2
-_way_surf = [LineString(w['pts']).buffer(w['hw'] + 0.4) for w in ways if w['ground']]
+BACK_MAX = 5.7  # two grid-cell diagonals: every triangle sloping down to the trough stage 12 digs
+_way_surf = [LineString(w['pts']).buffer(w['hw'] + 0.4) for w in ways if w['ground']]  # portals: ways above
 _way_tree = STRtree(_way_surf)
+_way_edge = [LineString(w['pts']).buffer(w['hw']) for w in ways if w['ground']]       # caps: to the road edge
+_edge_tree = STRtree(_way_edge)
 
 
 def backfill(w):
-    """Per point: how deep the backfill slab may reach behind the face (m), short of ways and buildings."""
+    """Per point: how deep the backfill cap may reach behind the face (m): up to a way's edge or a building,
+    at most BACK_MAX."""
     P = np.asarray(w['pts'], float)
     out = np.full(len(P), BACK_MAX)
-    if w['k'] == 'portal':
+    if w['k'] == 'portal' or w.get('nt'):
         return out * 0
     N = normals(w['pts']) * w['s']
     for k, ((x, z), (nx, nz)) in enumerate(zip(P, N)):
-        for o in np.arange(0.6, BACK_MAX + 0.01, 0.4):
+        for o in np.arange(0.6, BACK_MAX + 0.01, 0.2):
             pt = Point(x - nx * o, z - nz * o)
-            if any(_way_surf[i].contains(pt) for i in _way_tree.query(pt)) or \
+            if any(_way_edge[i].contains(pt) for i in _edge_tree.query(pt)) or \
                any(fps[i].contains(pt) for i in fp_tree.query(pt)):
-                out[k] = max(0.0, o - 0.4)
+                out[k] = max(0.0, o - 0.1)
                 break
-    # running min over neighbours: the slab never reaches past a sample that was cut short
+    # running min over neighbours: the cap never reaches past a sample that was cut short
     if len(out) > 2:
         out[1:-1] = np.minimum(out[1:-1], np.minimum(out[:-2], out[2:]))
         out[0], out[-1] = min(out[0], out[1]), min(out[-1], out[-2])

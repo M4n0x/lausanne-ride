@@ -47,7 +47,7 @@ test('placement: rules on a synthetic street (lane, kerb alignment, car gaps)', 
 });
 
 test('placement: shipped parked cars pass every rule', () => {
-  assert.ok(PARKED.length > 800, `${PARKED.length} parked cars (in the map bounds)`);
+  assert.ok(PARKED.length > 650, `${PARKED.length} parked cars (in the map bounds; kerb, asphalt and 4 % / 12 % slope rules)`);
   assert.ok(env.obstacles.n > 50000, `${env.obstacles.n} obstacles`);
   const v = violations(PARKED, env.check);
   const by = {};

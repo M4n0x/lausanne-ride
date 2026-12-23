@@ -3,6 +3,7 @@ import { Kit, localFrame } from './kit.js';
 import { MATS } from './layout.js';
 import { buildMuseum, museumColliders } from './museum.js';
 import { buildHaldimand } from './haldimand.js';
+import { buildMcba, mcbaColliders } from './mcba.js';
 import { buildAnglaise, anglaisePlan, anglaiseButtresses, ANG } from './anglaise.js';
 
 /** Geometry of one site at one LOD ('near' | 'far'). ground(x, z) → terrain height. */
@@ -11,6 +12,7 @@ export function buildSite(site, lod, ground) {
   if (site.key === 'museum') buildMuseum(kit, site, lod, ground);
   else if (site.key === 'haldimand') buildHaldimand(kit, site, lod);
   else if (site.key === 'anglaise') buildAnglaise(kit, site, lod);
+  else if (site.key === 'mcba') buildMcba(kit, site, lod, ground);
   kit.uvScale = 1; kit.uvConst = null;
   return kit;
 }
@@ -23,12 +25,13 @@ export function buildLakeside(data, ground) {
 
 /**
  * Colliders where the models differ from the generic footprints (which stay): the church's east bay and buttresses,
- * the museum's columns, flame cauldron and stele. → [{ id, ring?: [x0, z0, ...], circle?: [x, z, r], yMin, yMax }]
+ * the museum's columns, flame cauldron and stele; the MCBA's fin zone (outside the footprint) and entrance box. → [{ id, ring?: [x0, z0, ...], circle?: [x, z, r], yMin, yMax }]
  */
 export function colliderShapes(data, ground) {
   const out = [];
   for (const site of data.sites) {
     if (site.key === 'museum') for (const c of museumColliders(site, ground)) out.push({ ...c, id: `hero-lakeside:museum:${c.id}` });
+    if (site.key === 'mcba') for (const c of mcbaColliders(site, ground)) out.push({ ...c, id: `hero-lakeside:mcba:${c.id}` });
     if (site.key === 'anglaise') {
       const LF = localFrame(site.frame.ox, site.frame.oz, site.frame.deg);
       out.push({ id: 'hero-lakeside:anglaise:plan', ring: anglaisePlan().flatMap(([a, b]) => LF.W(a, b)), yMin: ANG.base - 1, yMax: ANG.ridge });

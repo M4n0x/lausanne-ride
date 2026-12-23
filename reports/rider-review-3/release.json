@@ -1,0 +1,27 @@
+[
+  {
+    "name": "55-control",
+    "eval": "window.p=__game.ctx.player;window.c=__game.ctx.camera;window.mode=(m,i={})=>{p.cameraRig.setMode(m);p.inputOverride=i};window.see=(b,x,y,z,f=20,tx=0,ty=.03,tz=0)=>{p.model.setFirstPerson(false);let obj=p.model.object3D;obj.updateWorldMatrix(true,true);let bone=obj.getObjectByName(b);let target=bone.position.clone().add({x:tx,y:ty,z:tz});let toWorld=(v)=>bone.parent.localToWorld(v).toArray();let from=toWorld(target.clone().add({x,y,z}));__game.setCamera(...from,...toWorld(target));c.fov=f;c.updateProjectionMatrix(); console.warn(JSON.stringify([b,p.state.speed,p.state.pushing,p.state.steer,p.state.pitch]))}; mode('chase')",
+    "teleport": [
+      -382.1,
+      809,
+      -1.745
+    ],
+    "wait": 2300
+  },
+  {
+    "name": "56-release",
+    "eval": "see('frame',0,0,-2);window.stepPose=(n,st)=>{for(let k=0;k<n;k++)p.model.update({...p.renderState,stopTimer:0,pedalling:false,speed:1,steer:1,braking:true,...st},1/60)};stepPose(150);see('foreL',-.62,.16,-.51,40,0,.02,0);see('handR',.45,.41,-.18,25,0,.045,0); stepPose(180,{steer:0,speed:4,braking:false}); stepPose(45,{steer:0,speed:4}); stepPose(27,{steer:0,speed:4,braking:false}); see('handR',-.35,-.23,-.28,16,0,0,0)",
+    "wait": 450
+  },
+  {
+    "name": "57-bell",
+    "eval": "see('handL',-.06,.09,-.54,27,.16,0,-.06)",
+    "wait": 450
+  },
+  {
+    "name": "58-elbows",
+    "eval": "stepPose(180,{steer:0,speed:4,braking:false});see('frame',1.33,.14,-.1,35,0,1.19,0)",
+    "wait": 450
+  }
+]

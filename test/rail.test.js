@@ -100,6 +100,44 @@ test('structures and wires build from the real data', () => {
   assert.deepEqual([...w.arrays.index.slice(0, 3)].map((v) => v - w.arrays.index[0]), [0, 2, 1]);
 });
 
+test('catenary keeps clear of road bridge decks (masts, portals, cantilevers)', () => {
+  // public/data/roads/bridges.json structures: stations [x, z, yTop, uL, uR], deck slab `thick` m
+  const decks = JSON.parse(fs.readFileSync('public/data/roads/bridges.json', 'utf8')).structures.map((s) => ({ name: s.name || s.id, S: s.stations, thick: s.thick ?? 1 }));
+  const over = (x, z, y0, y1) => {
+    for (const d of decks) {
+      const S = d.S, n = S.length / 5;
+      for (let i = 0; i < n - 1; i++) {
+        const ax = S[5 * i], az = S[5 * i + 1], bx = S[5 * i + 5], bz = S[5 * i + 6];
+        const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+        const t = ((x - ax) * dx + (z - az) * dz) / L2;
+        if (t < 0 || t > 1) continue;
+        const hw = Math.max(Math.abs(S[5 * i + 3]), Math.abs(S[5 * i + 4])) + 0.3;
+        if (Math.abs((x - ax) * dz - (z - az) * dx) / Math.sqrt(L2) > hw) continue;
+        const top = S[5 * i + 2] + (S[5 * i + 7] - S[5 * i + 2]) * t;
+        if (top - d.thick < y1 && top > y0) return d.name;
+      }
+    }
+    return null;
+  };
+  const bad = [];
+  for (const [x, z, y, , h] of RAIL.masts) { const r = over(x, z, y, y + h); if (r) bad.push(['mast', r, x, z]); }
+  for (const [xa, za, ya, xb, zb, yb, yt] of RAIL.portals) {
+    for (let k = 0; k <= 10; k++) {
+      const t = k / 10, r = over(xa + (xb - xa) * t, za + (zb - za) * t, (k % 10 ? yt - 1.2 : Math.min(ya, yb)), yt + 0.3);
+      if (r) { bad.push(['portal', r, xa, za]); break; }
+    }
+  }
+  for (const [mx, mz, tx, tz, yr] of RAIL.cants) {
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6, r = over(mx + (tx - mx) * t, mz + (tz - mz) * t, yr + RAIL.cwH - 0.2, yr + RAIL.cwH + RAIL.sysH + 0.5);
+      if (r) { bad.push(['cantilever', r, mx, mz]); break; }
+    }
+  }
+  assert.deepEqual(bad, []);
+  // supports at a bridge deck edge (flag 3) carry the reduced system height
+  assert.ok(RAIL.wires.some((w) => w.m.includes(3)) && RAIL.sysLo < RAIL.sysH);
+});
+
 test('car bodies: every type builds, real dimensions, pantograph head at the contact wire', () => {
   for (const key of TYPE_KEYS) {
     const c = buildCar(key, TYPE_DECALS[key] || []);

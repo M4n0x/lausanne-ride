@@ -1,0 +1,483 @@
+{
+ "ready": true,
+ "loadMs": 4407,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 64,
+  "layers": {
+   "metro": 24,
+   "rail": 25,
+   "people": 65,
+   "grass": 66,
+   "signs": 89,
+   "boats": 89,
+   "traffic": 95,
+   "docks": 248,
+   "landmarks": 252,
+   "props": 470,
+   "heroes": 653,
+   "hero-gare": 689,
+   "audio": 750,
+   "trees": 1159,
+   "walls": 1215,
+   "hero-ouchy": 1232,
+   "hero-palud": 1374,
+   "hero-flon": 1633,
+   "horizon": 1763,
+   "hero-lakeside": 1844,
+   "sky": 2021,
+   "terrain": 2098,
+   "hero-stfrancois": 2221,
+   "buildings": 2276,
+   "water": 2898,
+   "clouds": 3190,
+   "roads": 3721
+  },
+  "colliders": {
+   "traffic": 95,
+   "metro": 95,
+   "roads": 222,
+   "docks": 248,
+   "heroes": 261,
+   "rail": 261,
+   "hero-ouchy": 263,
+   "hero-gare": 264,
+   "hero-stfrancois": 265,
+   "hero-flon": 268,
+   "hero-palud": 751,
+   "hero-lakeside": 752,
+   "props": 806,
+   "trees": 1159,
+   "walls": 1215,
+   "buildings": 1481
+  },
+  "ready": 3993,
+  "warmup": 71
+ },
+ "errors": [],
+ "frames": 3196,
+ "loaded": {
+  "requests": 180,
+  "bytes": 28308813,
+  "failed": 0
+ },
+ "render": {
+  "calls": 217,
+  "triangles": 7592196,
+  "geometries": 453,
+  "textures": 317
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v01-mcba-cu04.png",
+   "calls": 114,
+   "triangles": 4468416,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v01b-mcba-north-facade.png",
+   "calls": 126,
+   "triangles": 4480042,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v01c-mcba-south-tracks.png",
+   "calls": 127,
+   "triangles": 4677917,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v02-fraisse-south-cu05.png",
+   "calls": 184,
+   "triangles": 5386127,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v02b-fraisse-north-cu18.png",
+   "calls": 135,
+   "triangles": 4783163,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v02c-fraisse-inside.png",
+   "calls": 179,
+   "triangles": 5240732,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v03-m2-direct-cu17.png",
+   "calls": 183,
+   "triangles": 6024225,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v03b-m2-west-cu17b.png",
+   "calls": 233,
+   "triangles": 8288735,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v04-saugettes-p083.png",
+   "calls": 137,
+   "triangles": 5246917,
+   "state": "ride",
+   "player": {
+    "x": -204.3,
+    "y": 441,
+    "z": -192,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v04b-fraisse-wall-p066-left.png",
+   "calls": 169,
+   "triangles": 5320197,
+   "state": "debug",
+   "player": {
+    "x": -573.5,
+    "y": 436.1,
+    "z": -302.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v05-grancy-p080.png",
+   "calls": 134,
+   "triangles": 5420886,
+   "state": "ride",
+   "player": {
+    "x": -445.9,
+    "y": 432.9,
+    "z": -174.9,
+    "speed": 0.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v06-traffic-tissot-p088.png",
+   "calls": 159,
+   "triangles": 6078582,
+   "state": "ride",
+   "player": {
+    "x": 64.8,
+    "y": 455,
+    "z": -161.1,
+    "speed": 1.89
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v07-simplon-p081-right.png",
+   "calls": 139,
+   "triangles": 4783133,
+   "state": "debug",
+   "player": {
+    "x": -297.3,
+    "y": 438.6,
+    "z": -190.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v18-simplon-p081-left.png",
+   "calls": 169,
+   "triangles": 5170364,
+   "state": "debug",
+   "player": {
+    "x": -297.3,
+    "y": 438.6,
+    "z": -190.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v07b-petit-chene-p012-left.png",
+   "calls": 162,
+   "triangles": 5170292,
+   "state": "debug",
+   "player": {
+    "x": -308.7,
+    "y": 463.1,
+    "z": -450.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v08-place-gare-p063-left.png",
+   "calls": 163,
+   "triangles": 5933698,
+   "state": "debug",
+   "player": {
+    "x": -414.1,
+    "y": 448,
+    "z": -354.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v09-trees-ecole-sup-p029.png",
+   "calls": 181,
+   "triangles": 5522195,
+   "state": "ride",
+   "player": {
+    "x": 370.3,
+    "y": 496,
+    "z": -530.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v09b-trees-grotte-p020.png",
+   "calls": 175,
+   "triangles": 6031225,
+   "state": "ride",
+   "player": {
+    "x": -5.4,
+    "y": 484.1,
+    "z": -509.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v10-gare-tracks-cu03.png",
+   "calls": 163,
+   "triangles": 5367251,
+   "state": "debug",
+   "player": {
+    "x": -5.4,
+    "y": 484.1,
+    "z": -509.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v10b-gare-tracks-wide-west.png",
+   "calls": 187,
+   "triangles": 5720184,
+   "state": "debug",
+   "player": {
+    "x": -5.4,
+    "y": 484.1,
+    "z": -509.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v10c-gare-tracks-wide-east.png",
+   "calls": 149,
+   "triangles": 5392680,
+   "state": "debug",
+   "player": {
+    "x": -5.4,
+    "y": 484.1,
+    "z": -509.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v11-kebab-ruchonnet-p009-left.png",
+   "calls": 176,
+   "triangles": 4838363,
+   "state": "debug",
+   "player": {
+    "x": -482.3,
+    "y": 451.1,
+    "z": -415.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v12-saddle-cu20.png",
+   "calls": 138,
+   "triangles": 6026099,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v13-trolleybus-cu01.png",
+   "calls": 165,
+   "triangles": 6302137,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v13b-trolleybus-cu19.png",
+   "calls": 154,
+   "triangles": 5833002,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v14-stairs-p021.png",
+   "calls": 164,
+   "triangles": 5680884,
+   "state": "ride",
+   "player": {
+    "x": 19.3,
+    "y": 475.4,
+    "z": -419.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v15-grassbleed-p087.png",
+   "calls": 206,
+   "triangles": 7732692,
+   "state": "ride",
+   "player": {
+    "x": 31.3,
+    "y": 451.9,
+    "z": -180.2,
+    "speed": 1.65
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v17-plaza-offices-cu02.png",
+   "calls": 183,
+   "triangles": 5537621,
+   "state": "debug",
+   "player": {
+    "x": 31.2,
+    "y": 451.9,
+    "z": -180.3,
+    "speed": 1.7
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v19-rider-cars-cu08.png",
+   "calls": 170,
+   "triangles": 5683210,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v19b-rider-hands-cu16.png",
+   "calls": 170,
+   "triangles": 5645124,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v19c-first-person-cu09.png",
+   "calls": 152,
+   "triangles": 6111969,
+   "state": "ride",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v19d-riding-motion-cu10.png",
+   "calls": 208,
+   "triangles": 6795896,
+   "state": "ride",
+   "player": {
+    "x": -340.2,
+    "y": 447.7,
+    "z": -338.1,
+    "speed": 5.11
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v21-hedges-p054.png",
+   "calls": 162,
+   "triangles": 5698493,
+   "state": "ride",
+   "player": {
+    "x": 64.2,
+    "y": 466.6,
+    "z": -362.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w11/gare/verify/v22-roof-p086.png",
+   "calls": 221,
+   "triangles": 6643017,
+   "state": "ride",
+   "player": {
+    "x": -9.4,
+    "y": 448.5,
+    "z": -204.6,
+    "speed": 3
+   }
+  }
+ ]
+}

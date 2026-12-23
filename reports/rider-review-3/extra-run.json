@@ -1,0 +1,246 @@
+{
+ "ready": true,
+ "loadMs": 4431,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 65,
+  "layers": {
+   "rail": 22,
+   "metro": 22,
+   "grass": 25,
+   "people": 63,
+   "signs": 67,
+   "boats": 68,
+   "traffic": 68,
+   "docks": 233,
+   "props": 422,
+   "landmarks": 512,
+   "heroes": 599,
+   "hero-gare": 635,
+   "audio": 696,
+   "hero-ouchy": 911,
+   "trees": 1053,
+   "walls": 1090,
+   "hero-palud": 1191,
+   "hero-flon": 1489,
+   "horizon": 1581,
+   "hero-lakeside": 1671,
+   "sky": 1900,
+   "buildings": 1990,
+   "terrain": 2054,
+   "hero-stfrancois": 2106,
+   "water": 2748,
+   "clouds": 3011,
+   "roads": 3599
+  },
+  "colliders": {
+   "traffic": 91,
+   "metro": 91,
+   "roads": 209,
+   "docks": 233,
+   "rail": 515,
+   "heroes": 598,
+   "hero-ouchy": 617,
+   "hero-gare": 635,
+   "hero-stfrancois": 646,
+   "hero-flon": 691,
+   "hero-palud": 697,
+   "hero-lakeside": 697,
+   "props": 755,
+   "trees": 1053,
+   "walls": 1090,
+   "buildings": 1344
+  },
+  "ready": 3898,
+  "warmup": 75
+ },
+ "errors": [],
+ "frames": 458,
+ "loaded": {
+  "requests": 176,
+  "bytes": 26469565,
+  "failed": 0
+ },
+ "render": {
+  "calls": 127,
+  "triangles": 5322260,
+  "geometries": 222,
+  "textures": 317
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "warning: [\"frame\",0,false,0,0.004061645043541839]",
+  "warning: [\"foreL\",0,false,0,0.004061645043541839]",
+  "warning: [\"handR\",0,false,0,0.004061645043541839]",
+  "warning: [\"handR\",0,false,0,0.004061645043541839]",
+  "warning: [\"handR\",0,false,0,0.004061645043541839]",
+  "warning: [\"handR\",0,false,0,0.004061645043541839]",
+  "warning: [\"handR\",0,false,0,0.004061645043541839]",
+  "warning: [\"handR\",0,false,0,0.004061645043541839]",
+  "warning: [\"handR\",0,false,0,0.004061645043541839]",
+  "warning: [\"foreL\",0,false,0,0.004061645043541839]",
+  "warning: [\"handR\",0,false,0,0.004061645043541839]",
+  "warning: [\"handL\",0,false,0,0.004061645043541839]",
+  "warning: [\"head\",0,false,0,0.004061645043541839]",
+  "warning: [\"torso\",0,false,0,0.004061645043541839]"
+ ],
+ "shots": [
+  {
+   "file": "reports/rider-review-3/shots/39-control.png",
+   "calls": 133,
+   "triangles": 5551539,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/40-lock-right.png",
+   "calls": 97,
+   "triangles": 3586063,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/41-lock-blade.png",
+   "calls": 107,
+   "triangles": 3844455,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/42-grip.png",
+   "calls": 125,
+   "triangles": 4231428,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/43-reach.png",
+   "calls": 125,
+   "triangles": 4213422,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/44-pull.png",
+   "calls": 123,
+   "triangles": 4258072,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/45-braked.png",
+   "calls": 121,
+   "triangles": 4239759,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/46-braked-end.png",
+   "calls": 104,
+   "triangles": 3711508,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/47-elbow.png",
+   "calls": 99,
+   "triangles": 3802868,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/48-saddle.png",
+   "calls": 177,
+   "triangles": 6279717,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/49-push-bar.png",
+   "calls": 98,
+   "triangles": 3824603,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/50-profile.png",
+   "calls": 110,
+   "triangles": 3864122,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-3/shots/51-back.png",
+   "calls": 127,
+   "triangles": 5322260,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

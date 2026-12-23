@@ -3,14 +3,16 @@
 
   .venv/bin/python pipeline/hero-lakeside/textures.py
 
-Writes public/data/materials/hero-lakeside-{rubble,marble}/ (albedo.webp sRGB, normal.webp OpenGL, orm.webp
+Writes public/data/materials/hero-lakeside-{rubble,marble,brick}/ (albedo.webp sRGB, normal.webp OpenGL, orm.webp
 AO/roughness/metalness, source.json with "maps", "tileMetres" and "meanAlbedo" = the linear mean of the albedo map,
 which the layer divides the vertex colours by, so a vertex colour is the real albedo).
 - rubble: random rubble masonry (the tuff/limestone base of the Tour Haldimand, the park's retaining walls):
   irregular rounded stones 0.15-0.55 m, deep recessed mortar, pitted surfaces, moss in the joints.
 - marble: white marble cladding (Musée Olympique): square 0.9 m panels with fine open joints, soft grey veining,
   per-panel tone, polished-honed roughness.
-Both are neutral (near-grey) so vertex colours give the tone. Seamless tiles.
+- brick: the MCBA's long-format pale grey brick (Barozzi Veiga, 2019): 0.48 × 0.063 m bricks in stretcher bond,
+  thin recessed bed joints, per-brick tone and rough fired faces (run: textures.py brick).
+All are neutral (near-grey) so vertex colours give the tone. Seamless tiles.
 """
 import json, os
 import numpy as np
@@ -147,6 +149,40 @@ def marble():
          'notes': 'square 0.9 m panels, open joints, soft grey veining; honed finish'})
 
 
+def brick():
+    tile = 2.4  # 32 courses of 0.075 m, 5 bricks of 0.48 m per course
+    n = N
+    rows, per = 32, 5
+    ch = n / rows
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    row = np.floor(yy / ch).astype(np.int32)
+    off = (row % 2) * 0.5
+    bl = n / per
+    col = np.floor(xx / bl + off).astype(np.int32) % per
+    lab = row * per + col
+    gy = yy - row * ch                       # px into the course
+    gx = (xx / bl + off) % 1.0 * bl          # px into the brick
+    bed = np.clip(1 - (gy - 0.5) / 4.0, 0, 1)            # bed joint at the bottom of each course (~0.012 m)
+    head = np.clip(1 - np.minimum(gx, bl - gx) / 2.2, 0, 1)
+    joint = np.maximum(bed, head)
+    r = np.random.default_rng(2019)
+    tone = r.uniform(0.86, 1.12, rows * per)[lab]
+    warm = r.uniform(-0.025, 0.03, rows * per)[lab]
+    grain = noise(n, [64, 12, 4], [0.03, 0.035, 0.03], 31)
+    base = 0.52 * tone * (1 + grain)
+    alb = np.stack([base * (1 + warm), base, base * (1 - warm * 1.2)], -1)
+    mort = np.array([0.56, 0.55, 0.52])
+    alb = alb * (1 - joint[..., None]) + mort * joint[..., None]
+    h = (1 - joint) * 0.6 + noise(n, [16, 4], [0.05, 0.04], 33) - joint * 0.4
+    nrm = normal_from_height(h, 5.0)
+    ao = np.clip(1 - joint * 0.35, 0, 1)
+    rough = np.clip(0.88 + noise(n, [16], [0.03], 35), 0, 1)
+    save('hero-lakeside-brick', alb, nrm, ao, rough, {'name': 'Long-format pale grey brick (MCBA, Plateforme 10)', 'tile': tile,
+         'notes': '0.48 x 0.063 m bricks, stretcher bond, thin recessed joints in a matching mortar; neutral tone'})
+
+
 if __name__ == '__main__':
-    rubble()
-    marble()
+    import sys
+    want = sys.argv[1:] or ['rubble', 'marble', 'brick']
+    for k in want:
+        globals()[k]()

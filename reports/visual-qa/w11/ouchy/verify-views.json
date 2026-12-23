@@ -1,0 +1,80 @@
+[
+  { "name": "v00-spawn-default", "wait": 2500 },
+  { "name": "v00-ride-forward", "eval": "__game.ctx.player.inputOverride = { throttle: 1, steer: 0.05 }", "wait": 3500 },
+  { "name": "v00-first-person", "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig.setMode('first')", "teleport": [-420, 799, -1.47], "wait": 2000 },
+  { "name": "v00-first-person-pedaling", "teleport": [-450, 798, 1.67], "eval": "__game.ctx.player.cameraRig.setMode('first'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0.1 }", "wait": 2500 },
+
+  { "name": "v01-w10-01-elysee-chase", "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig.setMode('chase')", "teleport": [111.5, 532.8, -1.005], "wait": 2000 },
+  { "name": "v01-w10-01-elysee-right", "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()", "wait": 1200 },
+  { "name": "v01b-w10-01-pont-diable", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [592.0, 567.0, 2.3], "wait": 2000 },
+
+  { "name": "v02-w10-02-oscherins-slab", "cam": [-364, 378, 725, -385, 380, 745], "wait": 1500 },
+  { "name": "v02b-w10-02-oscherins-chase", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-372.4, 733.8, 2.878], "wait": 2000 },
+
+  { "name": "v03-w10-03-pont-diable-traffic", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [640.3, 633.9, 1.769], "wait": 2500 },
+
+  { "name": "v04-w10-04-vuachere-chase", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [596, 1009, -3.029], "wait": 2500 },
+  { "name": "v04b-w10-04-vuachere-close", "cam": [592, 377.5, 1004, 602, 374.0, 1028], "wait": 1500 },
+
+  { "name": "v05-w10-05-kiosk-chase", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-660.3, 850.9, 2.316], "wait": 1800 },
+  { "name": "v05-w10-05-kiosk-left", "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()", "wait": 1200 },
+
+  { "name": "v06-w10-06-elysee-parked-chase", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [229.1, 598.4, -0.989], "wait": 1800 },
+  { "name": "v06-w10-06-elysee-parked-right", "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()", "wait": 1200 },
+  { "name": "v19-w10-19-elysee-roof-left", "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()", "wait": 1200 },
+
+  { "name": "v07-w10-07-pedestrians-nav", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-606.6, 825.3, -2.403], "wait": 2500 },
+
+  { "name": "v08-w10-08-olympic-facade", "cam": [0, 408, 695, -5, 406, 610], "wait": 1500 },
+  { "name": "v08b-w10-08-olympic-hill", "cam": [-15, 378, 775, -15, 398, 680], "wait": 1500 },
+
+  { "name": "v09-w10-09-rider-setup", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-440, 797, 1.67], "wait": 1500 },
+  { "name": "v09-w10-09-rider-side-cam", "cam": [-438.2, 374.5, 799.2, -440.0, 374.3, 797.0], "wait": 1200 },
+  { "name": "v09b-w10-09-rider-rear-wheels", "cam": [-441.8, 374.0, 797.2, -440.0, 373.8, 797.0], "wait": 1200 },
+  { "name": "v09c-w10-09-rider-front", "cam": [-437.4, 374.9, 796.6, -440.0, 374.7, 797.0], "wait": 1200 },
+
+  { "name": "v10-w10-10-zone30-metairie", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [558.3, 503.7, 0.329], "wait": 2500 },
+
+  { "name": "v11-w10-11-tree-grates-beaurivage", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-190.1, 675.8, 1.9], "wait": 2500 },
+
+  { "name": "v12-w10-12-guisan-junction", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [644.8, 853.4, 1.626], "wait": 2500 },
+
+  { "name": "v13-w10-13-beaurivage-garden", "cam": [-255, 406, 755, -295, 392, 670], "wait": 1500 },
+
+  { "name": "v14-w10-14-15-cgn-chase", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-521.7, 1001.4, -2.907], "wait": 1800 },
+  { "name": "v14-w10-14-15-cgn-right", "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()", "wait": 1200 },
+  { "name": "v14b-w10-14-15-cgn-pier", "cam": [-512, 379, 978, -535, 376, 1035], "wait": 1500 },
+
+  { "name": "v16-w10-16-guisan-cars", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [690.4, 855.2, -1.531], "wait": 2500 },
+
+  { "name": "v17-w10-17-ouchy-windows-chase", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-517.1, 688.4, -3.068], "wait": 1800 },
+  { "name": "v17-w10-17-ouchy-windows-right", "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()", "wait": 1200 },
+
+  { "name": "v18-w10-18-nautique-path", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-843.3, 709.7, 1.217], "wait": 2500 },
+
+  { "name": "v20-w10-20-catenary-chase", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-513.2, 778.1, -2.982], "wait": 1800 },
+  { "name": "v20-w10-20-catenary-right", "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()", "wait": 1200 },
+
+  { "name": "v21-w10-21-breakwater", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-654.1, 1040.5, -0.754], "wait": 2500 },
+
+  { "name": "v22-w10-22-nautique-glare", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-885.6, 725.3, -1.925], "wait": 2500 },
+
+  { "name": "v23-w10-23-trunks-chase", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-445.6, 996.3, 0.725], "wait": 1800 },
+  { "name": "v23-w10-23-trunks-right", "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()", "wait": 1200 },
+
+  { "name": "v24-w10-24-rue-du-lac", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-623.7, 726.1, -2.654], "wait": 2500 },
+
+  { "name": "v25-w10-25-parking-meter", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [379.8, 943.0, 1.945], "wait": 2500 },
+
+  { "name": "v26-w10-26-cap-vaudaire", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-402.8, 998.1, -1.978], "wait": 2500 },
+
+  { "name": "v27-w10-27-lawn-border-chase", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-352.4, 806.3, 1.695], "wait": 1800 },
+  { "name": "v27-w10-27-lawn-border-left", "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()", "wait": 1200 },
+
+  { "name": "chateau-01-south-high", "cam": [-515, 408, 895, -515, 388, 825], "wait": 1500 },
+  { "name": "chateau-02-north-high", "cam": [-515, 408, 755, -515, 388, 825], "wait": 1500 },
+  { "name": "chateau-03-east-high", "cam": [-445, 406, 825, -515, 388, 825], "wait": 1500 },
+  { "name": "chateau-04-west-high", "cam": [-585, 406, 825, -515, 388, 825], "wait": 1500 },
+  { "name": "chateau-05-top-sw", "cam": [-555, 428, 865, -515, 388, 820], "wait": 1500 },
+  { "name": "chateau-06-top-ne", "cam": [-475, 428, 780, -515, 388, 820], "wait": 1500 }
+]

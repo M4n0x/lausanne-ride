@@ -1,0 +1,164 @@
+[
+  {
+    "id": "oldtown-w10-01",
+    "status": "improved",
+    "note": "Terrain spikes are cleared at Avenue de Riant-Mont and Rue Dr-César-Roux (v01b, v01e) and upper Escaliers du Marché is much cleaner (v01d), but massive asphalt/stone terrain pyramids still erupt through retaining walls on Rue Louis-Auguste-Curtat (v01a, v01c) and severely at Place du Tunnel (p017), Place de la Riponne (p053), and Rue Dr-César-Roux (p105).",
+    "image": "v01a-curtat-retaining-wall-right.png"
+  },
+  {
+    "id": "oldtown-w10-02",
+    "status": "improved",
+    "note": "The new Terrasse Jean-Monnet deck removes the arched-wall clip at [-303.2, -823.8] (v02a), though the rider now clips or floats outside the new deck railing (v15a) and still clips halfway inside the facade on Place Marc-Louis-Arlaud (v02b).",
+    "image": "v02b-marc-louis-arlaud-chase.png"
+  },
+  {
+    "id": "oldtown-w10-03",
+    "status": "not_fixed",
+    "note": "The long horizontal beige concrete slab still hovers ~2 m above the steep lumpy west ramp on Place de la Riponne with pedestrians clipping underneath and distorted yellow crosswalk stripes.",
+    "image": "v03a-riponne-slab-chase.png"
+  },
+  {
+    "id": "oldtown-w10-04",
+    "status": "improved",
+    "note": "Checkerboard cobblestone z-fighting on Rue du Valentin (v04a) and Rue du Bugnon (v04c) is gone, leaving clean asphalt carriageways, though overlapping cobble/tile/asphalt patches still cut across Place de la Riponne (v03a, p076), Chemin du Calvaire (p026), and Rue du Bugnon (p035).",
+    "image": "v04a-valentin-zfight-chase.png"
+  },
+  {
+    "id": "oldtown-w10-05",
+    "status": "not_fixed",
+    "note": "Massive featureless tan ceiling slabs still hang across the sky over west Terrasse Jean-Monnet above lumpy terrain mounds burying the arcades (v05a, p141), as well as over Rue de la Tour (v05b, p066), Place Marc-Louis-Arlaud (v02b), and Rue Chaucrau (p135).",
+    "image": "v05a-terrasse-jean-monnet-slab-chase.png"
+  },
+  {
+    "id": "oldtown-w10-06",
+    "status": "not_fixed",
+    "note": "Protruding translucent glass storefront boxes and fascia signs (BANG & OLUFSEN, MAISON TRICOT, Onaluah) still jut outward in front of historic facades and overlap first-floor windows and shutters.",
+    "image": "v06a-haldimand-storefront-chase.png"
+  },
+  {
+    "id": "oldtown-w10-07",
+    "status": "not_fixed",
+    "note": "Both the Ancien Évêché (Musée Historique) beside the Cathedral (v07a, v07b, p120) and the Place de la Riponne west block (v03b) still render as huge blank windowless concrete monoliths.",
+    "image": "v07a-mercerie-eveche-left.png"
+  },
+  {
+    "id": "oldtown-w10-08",
+    "status": "not_fixed",
+    "note": "The sharp pink diagonal coplanar z-fighting triangle still slices directly across the yellow facade, grey shutter, and window sill on Rue Cité-Devant.",
+    "image": "v08a-cite-devant-zfight-right.png"
+  },
+  {
+    "id": "oldtown-w10-09",
+    "status": "not_fixed",
+    "note": "The OSM cobblestone/asphalt footway and lumpy z-fighting ground still route directly inside Palais de Rumine's enclosed stone courtyard/hall (v09a, v09b, p079).",
+    "image": "v09a-rumine-inside-cam.png"
+  },
+  {
+    "id": "oldtown-w10-10",
+    "status": "not_fixed",
+    "note": "Dark grey/black horizontal striping still z-fights across the lower center treads of Palais de Rumine's perron steps (v10a), both Vaud shields still read 'LIBERTE ET ATRIE' without the 'P' (v10c), and the left wing dome stays flat untextured orange (v10b).",
+    "image": "v10a-rumine-perron-steps.png"
+  },
+  {
+    "id": "oldtown-w10-11",
+    "status": "improved",
+    "note": "The Pont Charles-Bessières bridge deck itself is cleaner and smoother (v11c), but the steep lumpy cobblestone hump and sharp grey terrain pyramid behind the left obelisk still obstruct the north approach (v11a, p118) and the torn white building triangle beside the roundabout remains (v11b).",
+    "image": "v11a-bessieres-on-bridge-chase.png"
+  },
+  {
+    "id": "oldtown-w10-12",
+    "status": "improved",
+    "note": "The ~2 m floating brown doors on Chemin de Couvaloup (v12a) and Rue Louis-Auguste-Curtat (v01c) are replaced with grounded framed street doors, but ground-floor windows and storefront arches still sink halfway or completely into steep sloped sidewalks (v12a, v12b, p108, p101).",
+    "image": "v12a-couvaloup-doors-right.png"
+  },
+  {
+    "id": "oldtown-w10-13",
+    "status": "not_fixed",
+    "note": "Black fascia and blade signs reading 'TOUR DU BE...' (layer:signs signs-main at exact world box x=[68.12,68.38], y=[528.51,529.12], z=[-927.90,-926.41] on the west face of the southwest tower bay south of Portail Montfalcon) and a close-LOD modern glass storefront still clip straight into the Cathédrale stonework, and the cathedral nave/aisle roofs remain bright flat orange.",
+    "image": "p123-place-de-la-cathedrale-left.png"
+  },
+  {
+    "id": "oldtown-w10-14",
+    "status": "not_fixed",
+    "note": "A white hatchback/SUV is still parked sideways and tilted on the steep grassy embankment along Avenue Montagibert (v14a), cars still tilt on steep banks at Pont Bessières (p118) and Rue du Bugnon (v21a), and delivery vans remain boxy with pitch-black opaque windshields (p109, p035).",
+    "image": "v14a-montagibert-parked-suv-chase.png"
+  },
+  {
+    "id": "oldtown-w10-15",
+    "status": "improved",
+    "note": "Solid-brown door rectangles have been replaced across many streets by framed street doors with handles (v12a, p042), though blurry spray-painted stipple window decals remain on several facades (p141, v02b, p126-left).",
+    "image": "v15a-terrasse-jm-windows-right.png"
+  },
+  {
+    "id": "oldtown-w10-16",
+    "status": "not_fixed",
+    "note": "Sunlit pale plaster facades on Place du Tunnel (v16a) and Rue Saint-Martin (p090-left) still blow out to glaring near-pure white, washing out upper window mullions.",
+    "image": "v16a-place-du-tunnel-blownout-right.png"
+  },
+  {
+    "id": "oldtown-w10-17",
+    "status": "not_fixed",
+    "note": "FLEURISTE LE MIMOSA and LA FERME VAUDOISE lettering still intersects the black arch hoops above blocky Lego-like colored cubes and bookshelf stripes (v17a), while other shop signs clip or overhang wall corners (p129-left, v25b).",
+    "image": "v17a-palud-shops-left.png"
+  },
+  {
+    "id": "oldtown-w10-18",
+    "status": "not_fixed",
+    "note": "The rider's left handlebar still grazes the stone parapet on Esplanade du Château (v18a, and clips deeply into the corner parapet at p046), and the smeared pale-green terrain slope still cuts across the Cathédrale terrace stair gap (v18b).",
+    "image": "v18a-esplanade-parapet-chase.png"
+  },
+  {
+    "id": "oldtown-w10-19",
+    "status": "not_fixed",
+    "note": "The wooden park bench on the sloped lane beside Escaliers du Marché still floats with its downhill right legs hanging in mid-air (v19a), and another bench sits half-buried on a steep dark slope on Rue de la Barre (p018-right).",
+    "image": "v19a-cathedrale-floating-bench-chase.png"
+  },
+  {
+    "id": "oldtown-w10-20",
+    "status": "improved",
+    "note": "Pedestrians now have painted faces (eyes, eyebrows, mouths, beards in p123, p136) and yield cleanly on squares (v08b, v20a), though limbs/shoulders remain stiff mannequins and a pedestrian still bumps the rider in narrow passages (p128).",
+    "image": "v20a-palud-square-chase.png"
+  },
+  {
+    "id": "oldtown-w10-21",
+    "status": "not_fixed",
+    "note": "Hospital campus grounds east of Rue du Bugnon still render as wide barren pale-sand slopes with parked cars tilted directly on bare sand (v21a, p033).",
+    "image": "v21a-bugnon-sand-chase.png"
+  },
+  {
+    "id": "oldtown-w10-22",
+    "status": "improved",
+    "note": "Bare asphalt street trees on Place du Tunnel were removed (v22b) and paved-area trees use circular grates (p119), though straight/kinked wooden branches still pierce foliage and clip walls on footpaths (p027-right, p029).",
+    "image": "v22b-place-du-tunnel-trees-chase.png"
+  },
+  {
+    "id": "oldtown-w10-23",
+    "status": "not_fixed",
+    "note": "Passage de l'Hôtel de Ville still renders as a dark featureless grey tunnel partially obstructed by a grey wall (v23a, p128), and a cobblestone wedge still climbs the left side of Église Saint-Laurent's front perron steps (v23b).",
+    "image": "v23a-passage-hdv-chase.png"
+  },
+  {
+    "id": "oldtown-w10-24",
+    "status": "not_fixed",
+    "note": "Lady Justice and the red flower bed atop Fontaine de la Justice remain blocky geometric primitives (v24a), and the grey cobblestone wedge still protrudes at the downhill edge of the octagonal base (v25a, v25b).",
+    "image": "v24a-fountain-justice-cam.png"
+  },
+  {
+    "id": "oldtown-w10-25",
+    "status": "improved",
+    "note": "The bike now sits cleanly on the drawn road with a sprung saddle, refined helmet trim, and reworked hands/wrists (v25b, v25c), though the rider's pelvis still sits slightly forward of the rear saddle tail and stair-pushing holds only the saddle (v25e).",
+    "image": "v25b-rider-closeup-side.png"
+  },
+  {
+    "id": "oldtown-w10-26",
+    "status": "not_fixed",
+    "note": "Yellow pedestrian crosswalk stripes still cut directly across the raised granite kerb island on Place du Tunnel.",
+    "image": "v08b-place-du-tunnel-chase.png"
+  },
+  {
+    "id": "oldtown-w10-27",
+    "status": "not_fixed",
+    "note": "The faint vertical dashed black/white seam still runs down the beige rusticated facade on Rue Louis-Auguste-Curtat (right third).",
+    "image": "v01c-curtat-south-chase.png"
+  }
+]

@@ -297,7 +297,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
     // Wave 9: lawn mask (grass layer, ouchy-29) — the ground agrees with the grass blades; the sample point
     // is warped by noise so lawn edges are not ruler-straight, and a narrow worn band (flon-31) rings
     // the lawn. Sports pitches (slopes-25): nearest-texel pitch ids, painted below.
-    float worn = 0.0; vec2 pid = vec2(0.0);
+    float worn = 0.0; vec2 pid = vec2(0.0); float pvK = 1.0;
     if (uClsOn > 0.5 && near > 0.0) {
       vec2 jit = (vec2(gN(P.xz * 0.37), gN(P.xz * 0.37 + 17.0)) - 0.5) * 2.4;
       float lr = texture(uCls, (P.xz + jit - uClsRect.xy) / uClsRect.zw).r + (gN(P.xz * 2.1 + 5.0) - 0.5) * 0.18;
@@ -309,6 +309,12 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       float pv = texture(uCls, (P.xz - uClsRect.xy) / uClsRect.zw).a;
       pv = smoothstep(0.3, 0.7, pv);
       veg *= 1.0 - pv; earth *= 1.0 - pv; worn *= 1.0 - pv;
+      pvK = pv;
+      // w11 (slopes-w11-13): an embankment (> ~10°) that is no way or area is not pavement, whatever
+      // the photo's grey says (rail yards, Quai Jurigoz): grass and earth
+      float bankF = smoothstep(0.985, 0.95, N.y) * (1.0 - pv);
+      float pm = max(1.0 - veg - earth, 0.0) * bankF;
+      veg += pm * 0.6; earth += pm * 0.4;
       pave = max(1.0 - veg - earth, 0.0);
       ivec2 ci = ivec2(floor((P.xz - uClsRect.xy) / uClsRect.zw * vec2(textureSize(uCls, 0))));
       pid = floor(texelFetch(uCls, ci, 0).gb * 255.0 + 0.5);
@@ -336,7 +342,8 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       w[5] = settsBox ? 0.0 : pave * (1.0 - asphW); w[6] = pave * asphW; w[4] = 0.0;
       if (steep > 0.0) { // banks: grass where the neighbourhood is green, else gravel / ballast (not the stretched photo class)
         for (int k = 0; k < 7; k++) w[k] *= 1.0 - steep;
-        w[0] += steep * vegB; w[2] += steep * (1.0 - vegB);
+        // (slopes-w11-13) bare banks read as grass and soil, as on the real railway banks, not pale gravel
+        w[0] += steep * (vegB + (1.0 - vegB) * 0.55); w[1] += steep * (1.0 - vegB) * 0.3; w[2] += steep * (1.0 - vegB) * 0.15;
       }
       // the two strongest layers
       int i0 = 0, i1 = 1;
@@ -451,7 +458,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       float Lt = clamp(gLum(tintRef), 0.10, 0.32);
       float big = TRI(0.12, 0.0), mid = TRI(0.9, 3.0), fine = TRI(6.0, 7.0), grit = TRI(24.0, 1.0);
       // --- earth / grass (25–35°, and the grass tufts on rock) ---
-      float grassM = smoothstep(0.42, 0.58, 0.5 + big * 0.5 + mid * 0.45 + (vegB - 0.35) * 1.1 + fine * 0.15);
+      float grassM = smoothstep(0.42, 0.58, 0.5 + big * 0.5 + mid * 0.45 + (vegB - 0.2) * 1.1 + fine * 0.15);
       // bare banks (slopes-07, oldtown-28): stony grey (ballast, rubble, concrete) tinted a little by the
       // photo; brown soil only where the neighbourhood photo really is brown. No pale sand.
       float mxB = max(qb.r, max(qb.g, qb.b));
@@ -584,7 +591,7 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v6-near' : 'terrain-ground-v6-far');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v7-near' : 'terrain-ground-v7-far');
   return material;
 }
 
