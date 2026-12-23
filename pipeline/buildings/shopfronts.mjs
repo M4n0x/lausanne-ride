@@ -92,7 +92,7 @@ for (let ci = 0; ci < cand.length; ci++) {
   // floating proud of the facade (QA w11 oldtown-10)
   // (the wall offset measured for this very segment; the signs' f.off is for their whole slot: QA w12 flon-27)
   const off = fr ? fr.off : f.off;
-  if (Number.isFinite(off) && Math.abs(off) > 0.03 && Math.abs(off) < 1.5) {
+  if (Number.isFinite(off) && Math.abs(off) > 0.03 && Math.abs(off) < 3.0) {   // = the signs' own snapping range (QA w13 oldtown-07)
     const L2 = Math.hypot(x1 - x0, z1 - z0), ox = (z1 - z0) / L2, oz = -(x1 - x0) / L2;
     x0 += ox * off; z0 += oz * off; x1 += ox * off; z1 += oz * off;
     stats.onWall++;

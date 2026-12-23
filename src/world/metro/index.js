@@ -5,7 +5,7 @@
 //   cutting, cable railings, the short bridge), the m2 deck under the Pont Charles-Bessières, the m1 from
 //   the Vigie portal over its viaduct with catenary, the grooved rails and contact wires of tram 5 (in
 //   passenger service since 13 December 2026) from Lausanne-Flon westwards. Tunnel portals with dark mouths.
-// - Station entrances: tl totems (drawn sign atlas, signs.js), glass lift kiosks at Bessières.
+// - Station entrances (entrances.js): every m2 door, lift kiosk, station hall and open stair, with the tl signs (signs.js).
 // - Trains (trains.js): m2 Be 8/8 two-car units, m1 Bem 4/6 double units, Tramlink trams; timetable from
 //   the wall clock (sim.js), 1 m/s² acceleration and braking, ~20 s dwell with doors open, lit interiors.
 //   Hidden in tunnels; clipped at the portal plane so they slide in and out of the mouths.
@@ -14,7 +14,7 @@
 import { planStructures, buildStatic } from './structures.js';
 import { createTrains } from './trains.js';
 import { createStaticMaterial, createGlassMaterial, createWireMaterial } from './material.js';
-import { createSignAtlas, signKey, tileUv, wideUv } from './signs.js';
+import { bandKey, createSignAtlas, signKey, signKeys, signSlots, tileUv, wideUv } from './signs.js';
 import { unitState as unitStateImport } from './sim.js';
 
 const SHADOW_NEAR_LAYER = 7; // src/world/sky/math.js
@@ -68,28 +68,19 @@ async function build(ctx, root, data, q) {
   const t0 = performance.now();
   const hf = ctx.heightfield;
   const plan = planStructures(data, hf);
-  // entrance totems: one atlas tile per (station, lines)
-  const keys = [];
-  const ents = (data.entrances || []).map((e) => {
-    const key = signKey(e.name, e.lines);
-    if (!keys.includes(key)) keys.push(key);
-    const wide = e.kind === 'hall' ? `${key}|wide` : null;
-    if (wide && !keys.includes(wide)) keys.push(wide);
-    return { ...e, sign: key, band: wide };
-  });
-  for (const st of data.tramStops || []) {
-    const key = signKey(st.name, ['5']);
-    if (!keys.includes(key)) keys.push(key);
-    ents.push({ ...st, kind: 'totem', sign: key });
-  }
-  const wells = (data.stairwells || []).map((w) => {
-    const key = signKey(w.name, w.lines);
-    for (const k of [key, `${key}|wide`]) if (!keys.includes(k)) keys.push(k);
-    return { ...w, sign: key, band: `${key}|wide` };
-  });
+  // signs: one column face per (station, lines), one band per station, the two special bands (signs.js)
+  const keys = signKeys(data);
+  const ents = (data.entrances || []).map((e) => ({ ...e, sign: signKey(e.name, e.lines), band: bandKey(e) }));
+  const wells = (data.stairwells || []).map((w) => ({ ...w, sign: signKey(w.name, w.lines), band: bandKey(w), word: 'metro|wide' }));
+  // the generic models of the station buildings drawn here (ARCHITECTURE §5.6)
+  const hide = [...ents, ...wells].flatMap((e) => e.hide ?? []);
+  const hidden = (ctx.hiddenBuildings ??= new Set());
+  for (const id of hide) hidden.add(id);
+  ctx.events?.emit?.('buildings:hidden', { ids: hide });
   const atlas = createSignAtlas(THREE, keys);
-  const tile = (key) => tileUv(keys.indexOf(key));
-  tile.wide = (key) => wideUv(keys.indexOf(key));
+  const slots = signSlots(keys);
+  const tile = (key) => tileUv(slots.get(key));
+  tile.wide = (key) => wideUv(slots.get(key));
   await frame();
   const S = buildStatic(plan, hf, { entrances: ents, tile, stairwells: wells });
   await frame();
@@ -167,6 +158,7 @@ async function build(ctx, root, data, q) {
       wireSegments: S.wires.index.length / 6, buildMs: Math.round(tBuild), cpuMs: +cpu.toFixed(3),
       drawCalls: 3 + trains.meshes.filter((m) => m.count > 0).length }),
     dispose() {
+      for (const id of hide) hidden.delete(id);
       opaque.geometry.dispose(); staticMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
       wires.geometry.dispose(); wireMat.dispose(); atlas?.dispose?.(); trains.dispose();
     },

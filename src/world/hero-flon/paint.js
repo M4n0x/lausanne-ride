@@ -4,6 +4,7 @@
 //   laceTile():   the Pépinières aluminium lace (tileable Voronoi web, alpha = metal), 3 m per tile
 // Owner: hero-flon agent. Layout in layout.js (REGION); the white texel is kit.js WHITE_UV.
 import { ATLAS, REGION } from './layout.js';
+import { logo as metroLogo, NAVY as METRO_NAVY } from '../metro/signs.js';
 
 /** Small seeded PRNG */
 function prng(seed) {
@@ -199,13 +200,12 @@ function strips(g) {
   g.font = `500 ${h * 0.16}px Futura, "Century Gothic", Arial, sans-serif`;
   let lx = r[0] + w * 0.5 - h * 0.62; for (const ch of 'LAUSANNE') { g.fillText(ch, lx, r[1] + h * 0.86); lx += h * 0.18; }
   g.textAlign = 'start';
-  // "métro" sign (Interface Flon): white panel, red tl square with a white m, dark lettering
+  // "métro" sign (Interface Flon): white panel, the tl metro disc, navy lettering (as on the station signs)
   r = REGION.metro; w = r[2] - r[0]; h = r[3] - r[1];
   g.fillStyle = '#f2f2ef'; g.fillRect(r[0], r[1], w, h);
-  g.fillStyle = '#d2232a'; g.fillRect(r[0] + w * 0.08, r[1] + h * 0.18, h * 0.64, h * 0.64);
-  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `700 ${h * 0.5}px "Helvetica Neue", Arial, sans-serif`; g.fillText('m', r[0] + w * 0.08 + h * 0.32, r[1] + h * 0.47);
-  g.fillStyle = '#2b2b2d'; g.font = `600 ${h * 0.46}px "Helvetica Neue", Arial, sans-serif`; g.fillText('métro', r[0] + w * 0.6, r[1] + h * 0.52);
+  metroLogo(g, r[0] + w * 0.08 + h * 0.36, r[1] + h * 0.5, h * 0.36);
+  g.fillStyle = METRO_NAVY; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `700 ${h * 0.5}px "Frutiger", "Helvetica Neue", Arial, sans-serif`; g.fillText('métro', r[0] + w * 0.62, r[1] + h * 0.52);
   g.textAlign = 'start'; g.textBaseline = 'alphabetic';
   // ENTREPÔT band (spare, used on the far LOD only through the MAD east mural)
   r = REGION.entrepot; g.fillStyle = '#d9c24d'; g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);

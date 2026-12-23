@@ -379,10 +379,12 @@ registered in `layers.js`, one owner each): `metro` (M2 and M1: open-air track, 
 `rail` (the Gare: tracks, platforms, catenary, SBB trains), `signs` (shop, hotel, bank and pharmacy
 signs from OSM and Overture places), `people` (pedestrians). Existing owners extend theirs: traffic
 (tl buses on their real lines), roads (Swiss road markings), props (Swiss street furniture).
-- **Real names, our own drawing.** Shop names, brands, line numbers and liveries are real (they come
-  from OSM and photos), but every sign, livery and logo-like mark is drawn by us: text in the brand's
-  colours and a similar style of typeface. Never copy logo image files or other trademarked artwork
-  into the repo. Fonts in `public/` must be OFL or similar, with the licence recorded.
+- **Real names, real shop logos.** Shop names, brands, line numbers and liveries are real (they come
+  from OSM and photos). Since Wave 14 the known brands carry their real logo on the shop signs: one
+  vector file each in `pipeline/signs/logos/`, with its source and licence in `sources.json`. Files
+  without an open licence stay out of the repository (`.gitignore` there); only the finished sign
+  atlas ships. Everything else (vehicle liveries, other shops' lettering) is drawn by us. Bike-share
+  docks stay generic. Fonts in `public/` must be OFL or similar, with the licence recorded.
 - **Reference photos first.** Find photos of the real thing (Wikimedia Commons; Panoramax for colour
   only) before modelling it. Keep them in `reports/<you>/ref/` (git-ignored) and compare side by side.
 - **Moving things are cheap.** Vehicles and people move on the CPU with instanced or batched meshes and

@@ -6,11 +6,11 @@
  "chains": 87,
  "walls_from_rendered": 4275,
  "anchor_pole": 1027,
- "anchor_none": 517,
+ "anchor_none": 518,
  "anchor_wall": 877,
  "wall_single_dropped": 59,
- "wall_too_low": 143,
- "anchor_relaxed": 69,
+ "wall_too_low": 144,
+ "anchor_relaxed": 70,
  "wall_far_pole": 93,
  "pole_reused": 86,
  "wall_bracket": 12,
@@ -22,5 +22,5 @@
  "arms": 251,
  "poles": 1027,
  "pair_km": 42.9,
- "bytes": 198049
+ "bytes": 198040
 }

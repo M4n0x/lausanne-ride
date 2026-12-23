@@ -14,6 +14,7 @@
 // tracks for the tyres, the safety rails and sleepers between them, guide bars, a raised divider between
 // the two tracks, gratings, grey concrete walls with a steel cable railing. The m1 (standard gauge, 750 V
 // catenary) sits on ballast and on a concrete viaduct; tram 5 has grooved rails in a concrete slab.
+import { meshEntrance, meshWell } from './entrances.js';
 import { Track, F_OPEN, F_BRIDGE, F_COVERED, F_CORE } from './track.js';
 
 const STEP = 2.0;
@@ -80,7 +81,7 @@ export function planStructures(data, hf) {
         const q = tr.at(Math.min(tr.length, Math.max(0, s + dir * 6)), {});
         const hIn = H(q.x, q.z) ?? p.y + 6;
         plan.portals.push({ line: line.id, k, x: p.x, z: p.z, y: p.y, heading: p.heading + (dir < 0 ? Math.PI : 0),
-          top: Math.min(Math.max(p.y + 5.2, hIn + 0.4), p.y + 7.5), covered: ((openA ? b : a) & F_COVERED) !== 0 });
+          top: Math.min(Math.max(p.y + 5.2, hIn + 0.4), p.y + 7.5), slab: hIn, covered: ((openA ? b : a) & F_COVERED) !== 0 });
       }
     });
   }
@@ -88,10 +89,12 @@ export function planStructures(data, hf) {
   const ports = [];
   for (const p of plan.portals) {
     const q = ports.find((o) => o.line === p.line && Math.hypot(o.x - p.x, o.z - p.z) < 8);
-    if (q) { q.x = (q.x + p.x) / 2; q.z = (q.z + p.z) / 2; q.y = Math.min(q.y, p.y); q.top = Math.max(q.top, p.top); q.double = true; }
+    if (q) { q.x = (q.x + p.x) / 2; q.z = (q.z + p.z) / 2; q.y = Math.min(q.y, p.y); q.top = Math.max(q.top, p.top); q.slab = Math.max(q.slab, p.slab); q.double = true; }
     else ports.push({ ...p });
   }
-  plan.portals = ports;
+  for (const h of data.holes ?? []) for (const p of ports) if (Math.hypot(h.a[0] - p.x, h.a[1] - p.z) < 5) { p.out = h.out; p.glass = h.glass; }
+  for (const p of ports) p.depth = recessDepth(H, p);
+  plan.portals = ports; plan.holes = data.holes;
 
   // walls / fences / piers / poles per run
   for (const r of plan.runs) {
@@ -282,15 +285,15 @@ export class MeshBuilder {
     }
   }
   /** a free-standing quad panel carrying an atlas tile on both faces */
-  sign(x, y0, z, h, w, height, uvRect, emit = 0) {
+  sign(x, y0, z, h, w, height, uvRect, emit = 0, off = 0.061) {
     const fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
     const P = (a, y, d = 0) => [x + rx * a + fx * d, y, z + rz * a + fz * d];
     const [u0, v0, u1, v1] = uvRect;
     const rm = [0.35, 0, 0, emit];
     // front faces −forward (towards the viewer standing in front, i.e. at −d); back mirrored
-    this.quad(P(-w / 2, y0, -0.061), P(w / 2, y0, -0.061), P(w / 2, y0 + height, -0.061), P(-w / 2, y0 + height, -0.061),
+    this.quad(P(-w / 2, y0, -off), P(w / 2, y0, -off), P(w / 2, y0 + height, -off), P(-w / 2, y0 + height, -off),
       [1, 1, 1], rm, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
-    this.quad(P(w / 2, y0, 0.061), P(-w / 2, y0, 0.061), P(-w / 2, y0 + height, 0.061), P(w / 2, y0 + height, 0.061),
+    this.quad(P(w / 2, y0, off), P(-w / 2, y0, off), P(-w / 2, y0 + height, off), P(w / 2, y0 + height, off),
       [1, 1, 1], rm, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
   }
   arrays() {
@@ -373,8 +376,8 @@ export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells 
   }
   for (const p of plan.portals) portal(B, p);
   catenary(B, W, plan);
-  for (const e of entrances) entrance(B, G, e, H, tile);
-  for (const sw of stairwells) stairwell(B, G, sw, H, tile);
+  for (const e of entrances) meshEntrance(B, G, e, H, tile, plan.holes);
+  for (const sw of stairwells) meshWell(B, G, sw, H, tile);
   return { opaque: B.arrays(), glass: G.arrays(), wires: W.arrays() };
 }
 
@@ -501,9 +504,27 @@ function tramTrack(B, r) {
   }
 }
 
+/** Depth (m) of the cap behind a headwall whose ground is cut away; the cut (metro.json `holes`) ends under it. */
+export const PORTAL_CAP = 3.0;
+const MOUTH = (p) => (p.double ? 3.9 : 2.0), MOUTH_H = 4.4; // half width, height (m)
+
+/** How far (m, up to 9) the dark recess can go in before the ground over it dips below its ceiling: past that its
+ *  corner stood in the grass as a black pyramid (w14, Délices). */
+function recessDepth(H, p) {
+  const max = p.out && !p.glass ? PORTAL_CAP : 9, fx = Math.sin(p.heading), fz = -Math.cos(p.heading), m = MOUTH(p) + 0.3;
+  if (p.glass) return max; // a station stands on it
+  for (let d = 2; d <= max; d += 0.5) {
+    for (let a = -m; a <= m + 1e-6; a += m / 3) {
+      const g = H(p.x - fz * a + fx * d, p.z + fx * a + fz * d);
+      if (g !== null && g !== undefined && g < p.y + MOUTH_H + 0.05) return p.out && !p.glass ? max : Math.max(1.5, d - 0.5);
+    }
+  }
+  return max;
+}
+
 function portal(B, p) {
   // headwall across the corridor with a dark recessed mouth (the trains are clipped at the mouth plane)
-  const hw = p.double ? 5.0 : 2.9, mouth = p.double ? 3.9 : 2.0, mh = 4.4;
+  const hw = p.double ? 5.0 : 2.9, mouth = MOUTH(p), mh = MOUTH_H;
   const h = p.heading;
   const fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
   const Q = (a, y, d) => [p.x + rx * a + fx * d, y, p.z + rz * a + fz * d];
@@ -515,12 +536,21 @@ function portal(B, p) {
   face(-mouth, mouth, p.y + mh, y1);
   // coping on top
   B.box(p.x + fx * 0.2, y1, p.z + fz * 0.2, h, hw * 2 + 0.2, 0.8, 0.25, C.concreteDark, RM.concrete);
-  // recess: dark walls + ceiling going 9 m in
-  const D = 9;
+  // where the ground is cut away inside the opening (metro.json `holes`), its last cell dips behind the
+  // headwall and left a black slit in the slab (w14, Délices): a solid cap level with the slab covers the cut
+  if (p.out && !p.glass) {
+    const yc = p.y + mh + 0.05;
+    B.box(p.x + fx * (PORTAL_CAP / 2 + 0.05), yc, p.z + fz * (PORTAL_CAP / 2 + 0.05), h, hw * 2, PORTAL_CAP - 0.1, Math.min(y1, p.slab + 0.2) - yc, C.concrete, RM.concrete);
+  }
+  // recess: dark walls + ceiling going up to 9 m in
+  const D = p.depth ?? 9;
   B.quad(Q(-mouth, y0, 0), Q(-mouth, y0, D), Q(-mouth, p.y + mh, D), Q(-mouth, p.y + mh, 0), C.black, RM.dark);
   B.quad(Q(mouth, y0, D), Q(mouth, y0, 0), Q(mouth, p.y + mh, 0), Q(mouth, p.y + mh, D), C.black, RM.dark);
   B.quad(Q(-mouth, p.y + mh, 0), Q(-mouth, p.y + mh, D), Q(mouth, p.y + mh, D), Q(mouth, p.y + mh, 0), C.black, RM.dark);
   B.quad(Q(-mouth, p.y + mh, D), Q(-mouth, y0, D), Q(mouth, y0, D), Q(mouth, p.y + mh, D), C.black, RM.dark);
+  // floor of the recess (the terrain may be cut away inside: metro.json `holes`)
+  const o = -(p.out ?? 0);
+  B.quad(Q(-mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, o), Q(mouth, p.y - 0.12, D), Q(-mouth, p.y - 0.12, D), C.black, RM.dark);
   // side wing walls back into the slope
   B.box(p.x + rx * (hw - 0.2) - fx * 2, y0, p.z + rz * (hw - 0.2) - fz * 2, h, 0.4, 4, y1 - y0 - 0.3, C.concrete, RM.concrete);
   B.box(p.x - rx * (hw - 0.2) - fx * 2, y0, p.z - rz * (hw - 0.2) - fz * 2, h, 0.4, 4, y1 - y0 - 0.3, C.concrete, RM.concrete);
@@ -595,169 +625,4 @@ function catenary(B, W, plan) {
       for (let i = 0; i < r.P.length; i += 4) W.line([contact[i], messenger[i]], 0.003);
     }
   }
-}
-
-// ---------------------------------------------------------------------------------------------- entrances
-/**
- * Station entrance: a tl totem (pillar + double-sided panel: red "m" square, line badge, station name)
- * at the entrance node; lift kiosks get a glazed box with a steel canopy (Bessières).
- */
-function entrance(B, G, e, H, tile) {
-  if (e.kind === 'hall') { hall(B, G, e, H, tile); return; }
-  const y = H(e.x, e.z) ?? e.y;
-  const h = e.heading ?? 0;
-  if (e.kind === 'lift') {
-    const fx = Math.sin(h), fz = -Math.cos(h);
-    // glass box 2.3 × 2.0 × 2.7 on a steel frame, canopy 3.6 × 3.0 above
-    G.box(e.x, y, e.z, h, 2.3, 2.0, 2.7, [0.7, 0.8, 0.78], [0.05, 0, 0, 0]);
-    for (const a of [-1.15, 1.15]) for (const d of [-1.0, 1.0]) {
-      const rx = -fz, rz = fx;
-      const x = e.x + rx * a + fx * d, z = e.z + rz * a + fz * d;
-      B.bar([x, y, z], [x, y + 2.75, z], 0.04, C.steel, RM.metal);
-    }
-    B.box(e.x - fx * 0.4, y + 2.75, e.z - fz * 0.4, h, 3.6, 3.0, 0.12, [0.55, 0.56, 0.57], RM.metal, { bottom: true });
-    B.box(e.x, y, e.z, h, 2.3, 2.0, 0.08, C.concreteDark, RM.concrete);
-  }
-  // totem: pillar 0.16 m, panel 0.62 × 0.95 at 2.35–3.3 m
-  const t = tile ? tile(e.sign) : null;
-  const px = e.kind === 'lift' ? e.x + Math.cos(h) * 1.8 : e.x, pz = e.kind === 'lift' ? e.z + Math.sin(h) * 1.8 : e.z;
-  B.box(px, y - 0.1, pz, h, 0.16, 0.16, 2.45, [0.12, 0.12, 0.13], RM.paint);
-  B.box(px, y + 2.3, pz, h, 0.66, 0.11, 1.02, [0.12, 0.12, 0.13], RM.paint);
-  if (t) B.sign(px, y + 2.33, pz, h, 0.62, 0.96, t, 0.25);
-}
-
-/** where the totem of a hall entrance stands: out on the pavement beside the door, panel across the façade */
-export function hallTotem(e) {
-  const h = e.heading ?? 0, fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
-  const a = -((e.width ?? 4.6) / 2 + 1.1), d = 2.4;
-  return { x: e.x + rx * a + fx * d, z: e.z + rz * a + fz * d, heading: h + Math.PI / 2 };
-}
-
-/**
- * Entrance in a building front (Lausanne-Gare): anthracite steel portal flush with the façade, lit glazed doors,
- * a back-lit sign band ("m", line badge, name), a cantilevered glass canopy on tie rods with downlights, and the
- * totem out on the pavement. One per station (the other doors only get a totem). Forward (heading) = out of the wall.
- */
-function hall(B, G, e, H, tile) {
-  const h = e.heading ?? 0, fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
-  const W = e.width ?? 4.6;
-  const y = H(e.x + fx * 1.5, e.z + fz * 1.5) ?? e.y;
-  const P = (a, d, yy) => [e.x + rx * a + fx * d, yy, e.z + rz * a + fz * d];
-  const at = (a, d) => [e.x + rx * a + fx * d, e.z + rz * a + fz * d];
-  const dark = [0.05, 0.055, 0.06], steelRM = [0.45, 0.7, 0.15, 0];
-  const lit = [0.1, 0.095, 0.085], litRM = [0.2, 0, 0, 0.55];
-  const HD = 3.0; // door head
-  // portal: jambs, head beam / sign box, sill
-  for (const s of [-1, 1]) { const [x, z] = at(s * (W / 2 + 0.16), 0.12); B.box(x, y - 0.05, z, h, 0.32, 0.36, HD + 0.95, dark, steelRM); }
-  { const [x, z] = at(0, 0.2); B.box(x, y + HD, z, h, W + 0.64, 0.5, 0.9, dark, steelRM, { bottom: true }); }
-  { const [x, z] = at(0, 0.25); B.box(x, y - 0.06, z, h, W, 0.5, 0.08, [0.3, 0.3, 0.31], RM.concrete); }
-  // sign band on the front of the sign box
-  if (tile && tile.wide && e.band) {
-    const yb = y + HD + 0.14, yt = y + HD + 0.76, d = 0.452;
-    B.quad(P(W / 2, d, yb), P(-W / 2, d, yb), P(-W / 2, d, yt), P(W / 2, d, yt), [1, 1, 1], [0.35, 0, 0, 0.9], tile.wide(e.band));
-  }
-  // downlights under the sign box
-  for (let k = -2; k <= 2; k++) {
-    const a = k * W / 5, d0 = 0.3, s = 0.09;
-    B.quad(P(a - s, d0 + s, y + HD - 0.005), P(a + s, d0 + s, y + HD - 0.005), P(a + s, d0 - s, y + HD - 0.005), P(a - s, d0 - s, y + HD - 0.005),
-      [1, 0.95, 0.85], [0.3, 0, 0, 2.5]);
-  }
-  // glazed front: lit hall behind dark mullions (the stairs/escalators down are inside the block)
-  const dG = 0.06;
-  B.quad(P(W / 2, dG, y), P(-W / 2, dG, y), P(-W / 2, dG, y + HD), P(W / 2, dG, y + HD), lit, litRM);
-  // brighter ceiling strip seen through the transom
-  B.quad(P(W / 2, dG + 0.005, y + HD - 0.55), P(-W / 2, dG + 0.005, y + HD - 0.55), P(-W / 2, dG + 0.005, y + HD - 0.4), P(W / 2, dG + 0.005, y + HD - 0.4),
-    [0.85, 0.82, 0.74], [0.3, 0, 0, 0.5]);
-  const mull = 4;
-  for (let k = 0; k <= mull; k++) {
-    const a = -W / 2 + (k * W) / mull;
-    B.bar(P(a, dG + 0.05, y), P(a, dG + 0.05, y + HD), 0.04, dark, steelRM);
-  }
-  B.bar(P(-W / 2, dG + 0.05, y + HD - 0.6), P(W / 2, dG + 0.05, y + HD - 0.6), 0.035, dark, steelRM); // transom
-  for (const a of [-W / 8, W / 8]) B.bar(P(a, dG + 0.12, y + 0.95), P(a, dG + 0.12, y + 1.15), 0.018, [0.6, 0.6, 0.6], RM.metal); // door pulls
-  // cantilevered glass canopy 2.6 m deep, steel edge, tie rods back to the wall
-  const yc = y + HD + 0.95, D = 2.6, cw = W + 1.2;
-  { const [x, z] = at(0, 0.45 + D / 2); G.box(x, yc, z, h, cw, D, 0.03, [0.6, 0.7, 0.7], [0.05, 0, 0, 0]); }
-  B.bar(P(-cw / 2, 0.45 + D, yc), P(cw / 2, 0.45 + D, yc), 0.05, dark, steelRM);
-  for (const s of [-1, 1]) {
-    B.bar(P(s * cw / 2, 0.45, yc), P(s * cw / 2, 0.45 + D, yc), 0.04, dark, steelRM);
-    B.bar(P(s * (cw / 2 - 0.1), 0.02, yc + 1.5), P(s * (cw / 2 - 0.1), 0.45 + D - 0.1, yc + 0.03), 0.02, [0.5, 0.5, 0.52], RM.metal);
-  }
-  // totem on the pavement
-  const T = hallTotem(e);
-  const ty = H(T.x, T.z) ?? y;
-  B.box(T.x, ty - 0.1, T.z, T.heading, 0.16, 0.16, 2.45, [0.12, 0.12, 0.13], RM.paint);
-  B.box(T.x, ty + 2.3, T.z, T.heading, 0.66, 0.11, 1.02, [0.12, 0.12, 0.13], RM.paint);
-  if (tile) B.sign(T.x, ty + 2.33, T.z, T.heading, 0.62, 0.96, tile(e.sign), 0.25);
-}
-
-/** frame of an open stairwell: u along the stair (0 at the open top end, L where it goes on under the square), v across */
-export function stairwellFrame(sw) {
-  const [ax, az] = sw.a, [bx, bz] = sw.b;
-  const L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L;
-  const rx = -tz, rz = tx;
-  return { L, tx, tz, rx, rz, hw: sw.w / 2, at: (u, v) => [ax + tx * u + rx * v, az + tz * u + rz * v], heading: Math.atan2(tx, -tz) };
-}
-
-/**
- * Open stairwell from the square down to the station (Lausanne-Gare: OSM wall 862089270 around steps 315754583):
- * concrete upstand + glass balustrade + steel handrail on three sides, the mouth open at the top end, steps going
- * down, lined pit walls, and at the bottom the way on under the square: a dark opening with the station band over it.
- * The terrain carves the pit (metro.json `stairwells`); the colliders close all four sides (no riding down the stairs).
- */
-function stairwell(B, G, sw, H, tile) {
-  const F = stairwellFrame(sw);
-  const { L, hw } = F;
-  const y = sw.y, drop = sw.drop;
-  const P = (u, v, yy) => { const [x, z] = F.at(u, v); return [x, yy, z]; };
-  const conc = [0.47, 0.46, 0.43], step = [0.36, 0.35, 0.33], dark = [0.05, 0.055, 0.06], steelRM = [0.45, 0.7, 0.15, 0];
-  const t = 0.22, inner = hw - t;
-  // steps: from a 0.3 m top landing down to a landing at the far end
-  const N = Math.max(4, Math.round(drop / 0.165)), rise = drop / N, run = (L - 0.9) / N;
-  for (let k = 0; k < N; k++) {
-    const u0 = 0.3 + k * run, u1 = u0 + run, yt = y - (k + 1) * rise;
-    B.quad(P(u0, -inner, yt), P(u0, inner, yt), P(u0, inner, yt + rise), P(u0, -inner, yt + rise), [0.2, 0.2, 0.2], RM.metal); // riser + nosing
-    B.quad(P(u0, -inner, yt), P(u0, inner, yt), P(u1, inner, yt), P(u1, -inner, yt), step, RM.concrete);
-  }
-  B.quad(P(-0.3, -hw, y + 0.01), P(-0.3, hw, y + 0.01), P(0.3, hw, y + 0.01), P(0.3, -hw, y + 0.01), [0.42, 0.41, 0.39], RM.concrete);
-  const yb = y - drop;
-  B.quad(P(L - 0.6, -inner, yb), P(L - 0.6, inner, yb), P(L + 1.5, inner, yb), P(L + 1.5, -inner, yb), step, RM.concrete);
-  // pit walls (both faces drawn by the double-sided material), from the top of the upstand down below the steps
-  for (const v of [-inner, inner]) {
-    B.quad(P(0, v, y + 0.35), P(L, v, y + 0.35), P(L, v, yb - 0.1), P(0, v, y - 0.25), conc, RM.concrete);
-  }
-  // end wall: lintel over the dark way on under the square
-  const dh = 2.25;
-  B.quad(P(L, -inner, yb + dh), P(L, inner, yb + dh), P(L, inner, y + 0.35), P(L, -inner, y + 0.35), conc, RM.concrete);
-  B.quad(P(L + 1.5, -inner, yb), P(L + 1.5, inner, yb), P(L + 1.5, inner, yb + dh), P(L + 1.5, -inner, yb + dh), [0.09, 0.085, 0.08], [0.3, 0, 0, 0.6]); // lit corridor end
-  B.quad(P(L, -inner, yb + dh), P(L, inner, yb + dh), P(L + 1.5, inner, yb + dh), P(L + 1.5, -inner, yb + dh), [0.75, 0.72, 0.66], [0.3, 0, 0, 0.6]); // ceiling light
-  for (const v of [-inner, inner]) B.quad(P(L, v, yb), P(L + 1.5, v, yb), P(L + 1.5, v, yb + dh), P(L, v, yb + dh), [0.3, 0.29, 0.27], RM.concrete);
-  if (tile && tile.wide && sw.band) {
-    const bw = Math.min(1.6, inner - 0.1), y0 = yb + dh + 0.08, y1 = Math.min(y0 + 0.4, y + 0.3);
-    if (y1 > y0 + 0.2) B.quad(P(L - 0.02, -bw, y0), P(L - 0.02, bw, y0), P(L - 0.02, bw, y1), P(L - 0.02, -bw, y1), [1, 1, 1], [0.35, 0, 0, 0.9], tile.wide(sw.band));
-  }
-  // balustrade on the two long sides and the far end
-  const sides = [
-    [P(0, -hw + t / 2, 0), P(L, -hw + t / 2, 0)],
-    [P(0, hw - t / 2, 0), P(L, hw - t / 2, 0)],
-    [P(L - t / 2, -hw, 0), P(L - t / 2, hw, 0)],
-  ];
-  for (const [p0, p1] of sides) {
-    const dx = p1[0] - p0[0], dz = p1[2] - p0[2], len = Math.hypot(dx, dz), h = Math.atan2(dx / len, -dz / len);
-    B.box((p0[0] + p1[0]) / 2, y - 0.05, (p0[2] + p1[2]) / 2, h, t, len, 0.4, conc, RM.concrete);
-    const g0 = [p0[0], y + 0.37, p0[2]], g1 = [p1[0], y + 0.37, p1[2]];
-    G.quad(g0, g1, [p1[0], y + 1.08, p1[2]], [p0[0], y + 1.08, p0[2]], [0.6, 0.7, 0.7], [0.05, 0, 0, 0]);
-    B.bar([p0[0], y + 1.12, p0[2]], [p1[0], y + 1.12, p1[2]], 0.03, [0.55, 0.56, 0.57], RM.metal);
-    const n = Math.max(1, Math.round(len / 1.3));
-    for (let k = 0; k <= n; k++) {
-      const f = k / n, x = p0[0] + dx * f, z = p0[2] + dz * f;
-      B.bar([x, y + 0.35, z], [x, y + 1.12, z], 0.022, dark, steelRM);
-    }
-  }
-  // totem beside the open mouth
-  const [tx0, tz0] = F.at(-0.5, hw + 0.5);
-  const th = F.heading + Math.PI / 2;
-  B.box(tx0, y - 0.1, tz0, th, 0.16, 0.16, 2.45, [0.12, 0.12, 0.13], RM.paint);
-  B.box(tx0, y + 2.3, tz0, th, 0.66, 0.11, 1.02, [0.12, 0.12, 0.13], RM.paint);
-  if (tile && sw.sign) B.sign(tx0, y + 2.33, tz0, th, 0.62, 0.96, tile(sw.sign), 0.25);
 }

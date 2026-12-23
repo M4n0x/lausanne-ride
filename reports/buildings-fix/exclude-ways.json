@@ -331,6 +331,21 @@
    "id": 1554168053,
    "building": 2753,
    "why": "footway (bicycle=dismount) runs 18.7 m through the Le Lacustre restaurant from its door (round-6 buildings fixer)"
+  },
+  {
+   "id": 796231203,
+   "building": null,
+   "why": "footway into the metro station Ouchy-Olympique: its last metre lies behind the closed station doors [w14 metro]"
+  },
+  {
+   "id": 796231201,
+   "building": null,
+   "why": "footway into the metro station Ouchy-Olympique (north-west side): its first metre lies behind the closed station doors [w14 robot]"
+  },
+  {
+   "id": 1394931032,
+   "building": null,
+   "why": "footway into the metro station Lausanne-Flon (north side): its end lies behind the closed station doors [w14 robot]"
   }
  ]
 }

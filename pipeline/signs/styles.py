@@ -1,5 +1,5 @@
-"""Sign styles: brand table (our own drawing: brand colours + an OFL typeface of a similar style) and the
-neutral styles for unbranded shops. Colours are sRGB hex; the runtime converts to linear.
+"""Text sign styles: chains without a logo file (their colours + an OFL typeface of a similar style; the real logos are
+in logo_styles.py and win) and the neutral styles for unbranded shops. Colours are sRGB hex; the runtime converts to linear.
 
 A style is a dict:
   font      key into FONTS
@@ -156,7 +156,7 @@ BOARD_PALETTE = [
     ('#0f3a4a', '#f2efe6'), ('#7b2a1e', '#f4e8cf'), ('#f4f1ea', '#7b2a1e'), ('#26323b', '#c9a75b'),
     ('#3b2f2a', '#efe6d2'), ('#d9cdb4', '#1f3a2f'),
 ]
-LETTER_COLORS = ['#1b1b1b', '#2a2622', '#1f3529', '#3a2418', '#1d2a3c', 'brass', 'brass', 'steel', '#6b1d1d']
+LETTER_COLORS = ['#1b1b1b', '#2a2622', '#1f3529', '#3a2418', '#1d2a3c', 'brass', 'brass', '#45484b', '#6b1d1d']
 SANS = ['grotesk', 'geo', 'geo-l', 'cond', 'cond2', 'deco', 'grotesk-m', 'bebas']
 SERIF = ['didone', 'serif', 'bask', 'roman', 'slab', 'didone-r', 'roman-r']
 CAFE = ['serif', 'didone', 'script', 'bask', 'deco', 'geo-l', 'slab']
@@ -167,7 +167,7 @@ AWNING_TEXT = ['#f3eee2', '#efe7d2', '#f3eee2']
 HOTELS = {
     # pathe-1/2: yellow rounded "PATHÉ!" over the Flon entrance, ~5-6 m up. Anchored on Pathé's east wall as drawn
     # by hero-flon (their coordinates, Wave 8): the footprint wall near the POI is an inner one
-    'pathé flon': dict(font='round', fg='#ffd200', place='frieze', cap=1.0, y=5.4, text='PATHÉ!', track=0.02,
+    'pathé flon': dict(font='round', fg='#ffd200', art='pathe', place='frieze', cap=2.2, y=5.9, text='PATHÉ!', track=0.02,
                        at=[-528.93, -867.45, 1.914], w=12.0),
     # place: 'frieze' = letters on the facade `y` m above the street; at = [x, z, heading] anchors (raycast on the
     # rendered walls, pipeline/signs/raycast.mjs) where the footprint file has no wall; face = preferred heading (deg)

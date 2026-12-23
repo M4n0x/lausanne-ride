@@ -11,10 +11,17 @@
   "roads",
   "trees",
   "props",
+  "walls",
   "heroes",
   "traffic",
   "rail",
-  "metro"
+  "metro",
+  "hero-ouchy",
+  "hero-gare",
+  "hero-stfrancois",
+  "hero-palud",
+  "hero-flon",
+  "hero-lakeside"
  ],
  "seeds": 21,
  "placed": 21,
@@ -60,7 +67,7 @@
    "name": "Riponne",
    "source": "osm-history:node/11688746195",
    "moved": 6,
-   "heightRange": 0.67,
+   "heightRange": 0.66,
    "clearAhead": 40,
    "street": "Place de la Riponne"
   },
@@ -69,7 +76,7 @@
    "name": "Chauderon",
    "source": "osm-history:node/6640225939",
    "moved": 3,
-   "heightRange": 0.44,
+   "heightRange": 0.61,
    "clearAhead": 40,
    "street": "Place Chauderon"
   },
@@ -78,7 +85,7 @@
    "name": "Bel-Air",
    "source": "square:Place Bel-Air",
    "moved": 15,
-   "heightRange": 0.28,
+   "heightRange": 0.13,
    "clearAhead": 40,
    "street": "Place Bel-Air"
   },
@@ -87,7 +94,7 @@
    "name": "Cathédrale",
    "source": "square:Place de la Cathédrale",
    "moved": 12,
-   "heightRange": 0.33,
+   "heightRange": 0.68,
    "clearAhead": 40,
    "street": "Place de la Cathédrale"
   },
@@ -96,7 +103,7 @@
    "name": "Palud",
    "source": "square:Place de la Palud",
    "moved": 9.4,
-   "heightRange": 0.91,
+   "heightRange": 0.89,
    "clearAhead": 40,
    "street": "Place de la Palud"
   },
@@ -114,7 +121,7 @@
    "name": "Ours",
    "source": "osm-history:node/11359754345",
    "moved": 0.1,
-   "heightRange": 1.12,
+   "heightRange": 1.17,
    "clearAhead": 40,
    "street": "Passage Vincent-Perdonnet"
   },
@@ -123,7 +130,7 @@
    "name": "Flon",
    "source": "osm-history:node/5263764351",
    "moved": 2,
-   "heightRange": 0.87,
+   "heightRange": 0.78,
    "clearAhead": 40,
    "street": "Place de l'Europe"
   },
@@ -132,7 +139,7 @@
    "name": "Montbenon",
    "source": "square:Esplanade de Montbenon",
    "moved": 0,
-   "heightRange": 0.55,
+   "heightRange": 0.54,
    "clearAhead": 40,
    "street": "footway"
   },
@@ -159,7 +166,7 @@
    "name": "Georgette",
    "source": "square:Promenade Lucienne-Schnegg",
    "moved": 0,
-   "heightRange": 0.54,
+   "heightRange": 0.81,
    "clearAhead": 40,
    "street": "footway"
   },
@@ -168,7 +175,7 @@
    "name": "Gare",
    "source": "osm-history:node/11359754346",
    "moved": 14.2,
-   "heightRange": 0.22,
+   "heightRange": 0.24,
    "clearAhead": 40,
    "street": "Place de la Gare"
   },
@@ -186,8 +193,8 @@
    "name": "Gare Sud",
    "source": "osm-history:node/11359754347",
    "moved": 16.2,
-   "heightRange": 0.54,
-   "clearAhead": 35,
+   "heightRange": 0.2,
+   "clearAhead": 40,
    "street": "Passage des Saugettes"
   },
   {

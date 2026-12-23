@@ -56,8 +56,9 @@ comes from open data or is drawn by us.
   stopping at the real stops under their overhead wires. The M2 and the M1 where they run in the
   open, tram line 5, and SBB trains at the Gare. Parked and moving cars.
 - **Shops:** about 3,300 signs from OpenStreetMap and Overture places: Migros, Coop, pharmacies,
-  banks, cafés, hotels, the Pathé. Names are real, but every sign is drawn by us, with no logo
-  files.
+  banks, cafés, hotels, the Pathé. About 140 well-known brands show their real logo, to help you find
+  your way; the logos are trademarks of their owners and only depict the real shops (sources and
+  licences: `pipeline/signs/logos/SOURCES.md`). The other signs are drawn by us.
 - **People:** about 600 pedestrians walk the pavements, sit on benches and terraces, wait at stops,
   and step aside for your bike.
 - **Nature:** 24,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva

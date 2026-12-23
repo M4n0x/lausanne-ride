@@ -6,9 +6,18 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { Track, F_OPEN, F_CORE, F_BRIDGE } from '../src/world/metro/track.js';
 import { profileRun, buildSchedule, unitState, unitVisible, ACCEL } from '../src/world/metro/sim.js';
 import { buildCar, unitLength, TYPES, carLayout } from '../src/world/metro/vehicles.js';
-import { planStructures, buildStatic } from '../src/world/metro/structures.js';
+import { planStructures, buildStatic, PORTAL_CAP } from '../src/world/metro/structures.js';
 import { placeCars } from '../src/world/metro/trains.js';
 import { addMetroColliders } from '../src/world/metro/colliders.js';
+import { frameOf, wellFrame, wellLanding } from '../src/world/metro/entrances.js';
+import { signKeys, signSlots } from '../src/world/metro/signs.js';
+import { loadGroundHoles } from '../src/world/terrain/ground-shader.js';
+import assets from '../src/core/assets.js';
+import { loadWorld } from '../src/robot/load-world.js';
+import { buildGraph, dijkstra, routeFromEdges, densify, offroad, joinRoutes } from '../src/robot/graph.js';
+import { createFollower } from '../src/robot/controller.js';
+import { placeOn } from '../src/robot/mission.js';
+import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const data = JSON.parse(readFileSync(`${ROOT}public/data/metro/metro.json`, 'utf8'));
@@ -135,8 +144,8 @@ test('structures: m2 cutting, Bessières deck, m1 viaduct, tram rails; finite bu
   const tile = () => [0, 0, 1, 1];
   tile.wide = () => [[0, 0], [1, 0], [1, 1], [0, 1]];
   const S = buildStatic(plan, hf, { entrances: data.entrances.map((e) => ({ ...e, sign: 'x', band: 'x' })), tile,
-    stairwells: (data.stairwells || []).map((w) => ({ ...w, sign: 'x', band: 'x' })) });
-  assert.ok((data.stairwells || []).some((w) => w.name === 'Lausanne-Gare' && w.drop > 2 && w.y > 440), 'Gare stairwell');
+    stairwells: data.stairwells.map((w) => ({ ...w, sign: 'x', band: 'x', word: 'x' })) });
+  assert.ok(data.stairwells.some((w) => w.name === 'Lausanne-Gare' && w.drop > 4 && w.y > 440), 'Gare stairwell');
   assert.ok(S.opaque.triangles > 10_000 && S.opaque.triangles < 400_000, `${S.opaque.triangles} triangles`);
   for (const v of S.opaque.position) assert.ok(Number.isFinite(v));
   for (const v of S.wires.position) assert.ok(Number.isFinite(v));
@@ -145,12 +154,12 @@ test('structures: m2 cutting, Bessières deck, m1 viaduct, tram rails; finite bu
 test('colliders: the cutting is fenced, the street under the Bessières deck is free', () => {
   const world = new CollisionWorld(hf);
   const n = addMetroColliders(world, data, hf);
-  assert.ok(n.walls > 100 && n.entrances >= 15 && n.stairwells >= 1);
-  // Place de la Gare: riding north across the open stairwell (or into its mouth) is blocked by its balustrade
-  for (const [x0, z0, dx, dz] of [[-347.5, -362, 0, -1], [-356, -368, 1, 0]]) {
-    const h = world.raycast(x0, z0, dx, dz, 12, hf.getHeight(x0, z0));
-    assert.ok(h && h.dist < 8, `stairwell open from (${x0}, ${z0}): ${h?.dist}`);
-  }
+  assert.ok(n.walls > 100 && n.entrances >= 24 && n.stairwells >= 6);
+  // Place de la Gare: riding north across the open stairwell is blocked by its balustrade, its mouth is open
+  const side = world.raycast(-347.5, -362, 0, -1, 12, hf.getHeight(-347.5, -362));
+  assert.ok(side && side.dist < 8, `balustrade ${side?.dist}`);
+  const mouth = world.raycast(-355, -369.4, 0.977, 0.21, 9, hf.getHeight(-355, -369.4));
+  assert.ok(!mouth, `mouth blocked by ${mouth?.id} at ${mouth?.dist}`);
   // from the lawn west of the Grancy–Délices cutting, ride east across it: blocked within ~12 m
   const x = -440, z = 80, y = hf.getHeight(x, z);
   const hit = world.raycast(x, z, 1, 0, 25, y);
@@ -159,4 +168,98 @@ test('colliders: the cutting is fenced, the street under the Bessières deck is 
   const yb = hf.getHeight(198, -768);
   const r2 = world.raycast(185, -755, 1, -1, 25, yb);
   assert.ok(!r2 || r2.id !== 'metro:m2', 'nothing of ours under the deck');
+});
+
+// ---- w14: every m2 entrance is there, and a rider gets to it from the street network
+const M2_STATIONS = ['Ouchy-Olympique', 'Jordils', 'Délices', 'Grancy', 'Lausanne-Gare', 'Lausanne-Flon', 'Riponne - Maurice Béjart', 'Bessières', 'Ours', 'CHUV'];
+/** where a rider should get to: [name, outside point, inside point | null] */
+function goals() {
+  const out = [];
+  data.entrances.forEach((e, i) => {
+    if (!e.lines.includes('m2') || e.kind === 'station') return;
+    const F = frameOf(e), d = { door: 1.0, edicule: 0.9, lift: (e.size?.[1] ?? 0) / 2 + 0.8, totem: 1.2, shelter: 0 }[e.kind];
+    const [x, z] = F.at(0, d);
+    out.push({ id: `${e.name} ${e.kind} #${i}`, x, z, y: e.kind === 'totem' ? NaN : e.y, r: 1.0 });
+  });
+  data.stairwells.forEach((w, i) => {
+    const F = wellFrame(w), [x, z] = F.at(-1.6, 0), l = wellLanding(w);
+    out.push({ id: `${w.name} stairs #${i}`, x, z, y: hf.getHeight(x, z), r: 0.9, via: F.at(0.5, 0), landing: l });
+  });
+  return out;
+}
+
+test('entrances: every station of the area, each with a door, a lift or a stair; the signs fit the atlas', () => {
+  for (const n of M2_STATIONS) {
+    assert.ok([...data.entrances, ...data.stairwells].filter((e) => e.name === n && e.kind !== 'station' && e.kind !== 'totem').length >= 1, n);
+  }
+  signSlots(signKeys(data)); // throws when it does not fit
+  // the reachable landing is at the foot of the stair, and a rider on the ground beside the cut can't fall in
+  for (const w of data.stairwells) assert.ok(Math.abs(wellLanding(w).y - (w.y - w.drop)) < 0.01, `${w.name} landing`);
+});
+
+test('robot: from ~30 m away on the street network a rider reaches every m2 entrance and goes down to its landing', async () => {
+  const { world, heightfield, roads, colliders } = await loadWorld();
+  assert.ok(colliders.metro.stairwells >= 6, JSON.stringify(colliders.metro));
+  const g = buildGraph(roads, { heightfield, world });
+  const N = g.nodes, H = (x, z) => heightfield.getHeight(x, z), bad = [];
+  const nodeY = (n) => (Number.isFinite(n.y) ? n.y : H(n.x, n.z));
+  for (const T of goals()) {
+    // graph nodes with a straight clear run to the entrance, nearest first
+    const near = N.map((n, i) => ({ i, d: Math.hypot(n.x - T.x, n.z - T.z) })).filter((q) => q.d < 40 && N[q.i].adj.length
+      && Math.abs(nodeY(N[q.i]) - (T.y || H(T.x, T.z))) < 1.5 + q.d * 0.2).sort((a, b) => a.d - b.d);
+    let why = near.length ? '' : 'no street node within 40 m', ok = false;
+    for (const q of near.slice(0, 30)) {
+      const n = N[q.i];
+      if (q.d > 0.5 && world.raycast(n.x, n.z, T.x - n.x, T.z - n.z, q.d, nodeY(n))) { why ||= 'no clear run from the street'; continue; }
+      const far = dijkstra(g, q.i, (i) => i !== q.i && Math.hypot(N[i].x - T.x, N[i].z - T.z) > 27 && Math.hypot(N[i].x - T.x, N[i].z - T.z) < 70, 160);
+      if (!far) { why = 'dead end'; continue; }
+      const back = dijkstra(g, far.target, (i) => i === q.i, 400);
+      if (!back) continue;
+      const pts = joinRoutes(routeFromEdges(g, far.target, back.edges), offroad(n, T, T.y));
+      const inner = T.landing ? [[T.x, T.z, T.y], [...T.via, T.y], [T.landing.x, T.landing.z, T.landing.y]] : null;
+      const res = ride(world, heightfield, densify(pts, 1), T.landing ? { ...T, r: 1.3 } : T);
+      if (!res.ok) { why = `stopped at ${res.at} (${res.hit})`; continue; }
+      if (inner) {
+        const down = ride(world, heightfield, densify(inner.map(([x, z, y]) => ({ x, z, y, way: -1 })), 0.5), { ...T.landing, r: 0.6 }, res.state);
+        if (!down.ok) { why = `on the stair: stopped at ${down.at} (${down.hit})`; continue; }
+        if (Math.abs(down.state.y - T.landing.y) > 0.35) { why = `not on the landing: y ${down.state.y} for ${T.landing.y}`; continue; }
+        // rest there a moment, then ride back up into the open
+        const up = ride(world, heightfield, densify(inner.map(([x, z, y]) => ({ x, z, y, way: -1 })).reverse(), 0.5), { x: T.x, z: T.z, r: 1.0 }, down.state);
+        if (!up.ok) { why = `can't get back out: stopped at ${up.at} (${up.hit})`; continue; }
+      }
+      ok = true; break;
+    }
+    if (!ok) bad.push(`${T.id}: ${why}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+function ride(world, heightfield, route, goal, st = null) {
+  const a = route[0], b = route[Math.min(3, route.length - 1)];
+  const h = Math.atan2(b.x - a.x, -(b.z - a.z));
+  if (!st) { st = createBikeState({ x: a.x, z: a.z, heading: h }, world); placeOn(st, world, heightfield, a.x, a.z, h, a.y); }
+  const f = createFollower(route), lim = 30 + route[route.length - 1].s / 0.9;
+  let hit = 'ok';
+  for (let t = 0; t < lim; t += STEP) {
+    if (Math.hypot(st.x - goal.x, st.z - goal.z) < goal.r) return { ok: true, state: st };
+    stepBike(st, f.done ? { throttle: 0.4 } : f.update(st, STEP), STEP, world);
+    if (st.lastHit?.id) hit = st.lastHit.id;
+  }
+  const c = world.collide(st.x, st.z, 0.7, st.y, {});
+  return { ok: false, state: st, at: `${st.x.toFixed(1)}, ${st.z.toFixed(1)}, y ${st.y.toFixed(1)}`, hit: c.hit ? c.id : hit };
+}
+
+test('ground cut-outs: every stair and track mouth has a slot, and none opens a hole behind a headwall (w14)', async () => {
+  const slots = () => Array.from({ length: 20 }, () => { const v = []; v.set = (...a) => { v.splice(0, 4, ...a); }; return v; });
+  const u = { uHoleA: { value: slots() }, uHoleB: { value: slots() }, uHoleC: { value: slots() }, uHoleN: { value: 0 } };
+  const n = await loadGroundHoles(assets, u);
+  assert.ok(n >= data.stairwells.length + data.holes.length + 1 && n <= 20, `${n} slots used`);
+  for (const h of data.holes) {
+    if (h.glass) continue; // a station stands on it
+    const L = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]), tx = (h.b[0] - h.a[0]) / L, tz = (h.b[1] - h.a[1]) / L;
+    let low = Infinity;
+    // past the cap behind the headwall the ground must lie over the cut
+    for (let d = PORTAL_CAP; d <= L; d += 0.25) for (let a = -h.w / 2; a <= h.w / 2; a += 0.25) low = Math.min(low, hf.getHeight(h.a[0] + tx * d - tz * a, h.a[1] + tz * d + tx * a));
+    assert.ok(low > h.top + 0.05, `${h.name}: ground at ${low.toFixed(2)} m, cut up to ${h.top} m`);
+  }
 });

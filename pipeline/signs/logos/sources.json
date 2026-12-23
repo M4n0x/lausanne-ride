@@ -1,0 +1,873 @@
+{
+ "activ-fitness": {
+  "source": "https://www.activfitness.ch/app/themes/activfitness/public/images/activfitness-logo.da1860.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "aesop": {
+  "source": "https://commons.wikimedia.org/wiki/File:Aesop_logo_2013.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "afflelou": {
+  "source": "https://www.afflelou.ch/static/version1797339570/frontend/Afflelou/default/fr_CH/images/logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "script element removed"
+ },
+ "aldi": {
+  "source": "https://commons.wikimedia.org/wiki/File:Aldi_S%C3%BCd_2017_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "the German \"SÜD\" line covered (the Swiss shops do not have it)"
+ },
+ "amavita": {
+  "source": "https://commons.wikimedia.org/wiki/File:Amavita_Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "american-vintage": {
+  "source": "https://www.americanvintage-store.com/on/demandware.static/Sites-AMV-Site/-/default/dwf54d3f8f/medias/images/logo-dark.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "amplifon": {
+  "source": "https://commons.wikimedia.org/wiki/File:Amplifon_-_logo_(Italy,_2016).svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "armani": {
+  "source": "https://commons.wikimedia.org/wiki/File:Giorgio_Armani.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "avis": {
+  "source": "https://commons.wikimedia.org/wiki/File:AVIS_logo_2012.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "baechli": {
+  "source": "https://www.baechli-bergsport.ch/v261217145102/indiv.ras1/Bach/Template/assets/img/logo_fr.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "bally": {
+  "source": "https://www.bally.com/cdn/shop/files/Bally_Logo_Dark.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "baloise": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_Baloise.png",
+  "kind": "Wikimedia Commons (bitmap)",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "traced from the bitmap (potrace)"
+ },
+ "bang-olufsen": {
+  "source": "https://images.ctfassets.net/8cd2csgvqd3m/5KPtvnQ0EniDy6b2JYJqFm/aa487bb292309085837312372d4939e2/primary-logo-black.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "bata": {
+  "source": "https://commons.wikimedia.org/wiki/File:Bata.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "bcv": {
+  "source": "https://commons.wikimedia.org/wiki/File:Banque_Cantonale_Vaudoise_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "beldona": {
+  "source": "https://www.beldona.com/on/demandware.static/Sites-BD-Site/-/default/dw61312ad7/images/logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "benetton": {
+  "source": "https://it.benetton.com/cdn/shop/files/benetton_logo_primary.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "benu": {
+  "source": "https://commons.wikimedia.org/wiki/File:BENU_Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "bershka": {
+  "source": "https://commons.wikimedia.org/wiki/File:Bershka_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "blue-tomato": {
+  "source": "https://www.blue-tomato.com/fr-CH/ (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "bolia": {
+  "source": "https://www.bolia.com/layout/svg/icon-bolia-logo-simple-white.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "bompard": {
+  "source": "https://www.eric-bompard.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "bongenie": {
+  "source": "https://www.bongenie-grieder.ch (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "boss": {
+  "source": "https://commons.wikimedia.org/wiki/File:Hugo_Boss_logo_2021.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "\"BOSS\" only, as on the stores"
+ },
+ "bucherer": {
+  "source": "https://www.bucherer.com/static/img/svg/bucherer_logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "burger-king": {
+  "source": "https://commons.wikimedia.org/wiki/File:Burger_King_2020.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "ca": {
+  "source": "https://commons.wikimedia.org/wiki/File:C%26A_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "calida": {
+  "source": "https://www.calida.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "calzedonia": {
+  "source": "https://www.calzedonia.com/on/demandware.static/-/Library-Sites-CalzedoniaContentLibrary/de_CH/Calzedonia_logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "caritas": {
+  "source": "https://commons.wikimedia.org/wiki/File:Caritas_Switzerland-logo2.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "wordmark only, without the four small language lines"
+ },
+ "chicoree": {
+  "source": "https://chicoree.ch/static/img/logo-chicoree-green.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "christ": {
+  "source": "https://commons.wikimedia.org/wiki/File:Christ-Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "claires": {
+  "source": "https://www.claires.com/cdn/shop/t/29/assets/claires-logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "cler": {
+  "source": "https://www.cler.ch/-/media/static-media/bc/logo/logo-bank-cler.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "coop": {
+  "source": "https://commons.wikimedia.org/wiki/File:Coop.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "coop-pronto": {
+  "source": "https://www.coop-pronto.ch/assets/images/logo-coop-pronto.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "credit-agricole": {
+  "source": "https://commons.wikimedia.org/wiki/File:Cr%C3%A9dit_Agricole_2020_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "credit-suisse": {
+  "source": "https://commons.wikimedia.org/wiki/File:Credit_Suisse_Logo_2022.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "css": {
+  "source": "https://www.css.ch/fr (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "denner": {
+  "source": "https://commons.wikimedia.org/wiki/File:Denner_Logo_2014.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "depot": {
+  "source": "https://www.depot-online.com/assets/images/logo.60bf9ca37641dfa52185.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "dior": {
+  "source": "https://commons.wikimedia.org/wiki/File:Dior_Logo_2022.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "douglas": {
+  "source": "https://commons.wikimedia.org/wiki/File:Douglas_Logo_06.2018.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "dpam": {
+  "source": "https://www.dpam.com/cdn/shop/files/DPAM_LogoLong_2026_Rouge.png",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "traced from the bitmap (potrace)"
+ },
+ "esprit": {
+  "source": "https://commons.wikimedia.org/wiki/File:Esprit_Logo_neu.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "falconeri": {
+  "source": "https://www.falconeri.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "fielmann": {
+  "source": "https://commons.wikimedia.org/wiki/File:Fielmann_logo,_2016.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0, Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23",
+  "author": "Fielmann AG"
+ },
+ "five-guys": {
+  "source": "https://www.fiveguys.ch/wp-content/themes/five-guys/assets/svg/static/branding/logo-five-guys.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "red margin cropped"
+ },
+ "flying-tiger": {
+  "source": "https://flyingtiger.com/cdn/shop/files/logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "fooby": {
+  "source": "https://fooby.ch/etc/designs/fooby/frontend/default/assets/images/logo-header-desktop.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "foot-locker": {
+  "source": "https://commons.wikimedia.org/wiki/File:Foot_Locker_wordmark_1988.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "freitag": {
+  "source": "https://www.freitag.ch/_next/static/media/F-logo.43d753f6.jpg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "traced from the bitmap (potrace)"
+ },
+ "fust": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_Dipl._Ing._Fust.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "gidor": {
+  "source": "https://www.gidor.ch/wp-content/themes/gidor/dist/images/gidor-logo-2025_a43327aa.jpg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "traced from the bitmap (potrace)"
+ },
+ "gifi": {
+  "source": "https://www.gifi.fr (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "globus": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_Globus.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "hermes": {
+  "source": "https://commons.wikimedia.org/wiki/File:Hermes_wordmark.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "hertz": {
+  "source": "https://commons.wikimedia.org/wiki/File:Hertz_Car_Rental_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "hm": {
+  "source": "https://commons.wikimedia.org/wiki/File:H%26M-Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "holy-cow": {
+  "source": "https://holycow.ch/wp-content/uploads/2024/01/HC_Logo_Blanc_tete.png",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "traced from the bitmap (potrace)"
+ },
+ "hunkemoller": {
+  "source": "https://www.hunkemoller.com/on/demandware.static/-/Library-Sites-hkm-content-global/default/dwcf728530/images/HKM_Logo_Burgundy.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "ibis": {
+  "source": "https://commons.wikimedia.org/wiki/File:Ibis-logo-2019.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "import-parfumerie": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_Import_Parfumerie.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "interdiscount": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_Interdiscount.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "intimissimi": {
+  "source": "https://www.intimissimi.com/on/demandware.static/-/Library-Sites-IntimissimiContentLibrary/default/dw69511bf1/images/hp/splash/intimissimi-logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "jack-jones": {
+  "source": "https://www.jackjones.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "jld": {
+  "source": "https://www.jeanlouisdavid.com/_next/static/media/JLD-logo-negative-v2.a22b884c.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "k-kiosk": {
+  "source": "https://www.kkiosk.ch/fr (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "\"kiosk\" in white, as on the blue shop signs (photo reports/signs/ref/kkiosk-1.jpg)"
+ },
+ "kfc": {
+  "source": "https://www.kfc-suisse.ch/_assets/fa8034ecf72d82701a1cfbae71dd8768/Frontend/Images/logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "kiehls": {
+  "source": "https://commons.wikimedia.org/wiki/File:Kiehl%27s_SVG_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "kiko": {
+  "source": "https://www.kikocosmetics.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "kookai": {
+  "source": "https://www.kookai.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "krispy-kreme": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo.KrispyKreme.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0, Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23",
+  "author": "Krispy Kreme (uploaded by Ferzanflores01)"
+ },
+ "kuoni": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_Kuoni_(2009).svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "la-poste": {
+  "source": "https://commons.wikimedia.org/wiki/File:Swiss_Post_logo_2023.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "lacoste": {
+  "source": "https://commons.wikimedia.org/wiki/File:Lacoste_wordmark_2011.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "laderach": {
+  "source": "https://laderach.com/static/version1793779748/frontend/Laederach/Hyva/en_US/images/logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "lebara": {
+  "source": "https://www.lebara.ch/resources/brand/logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "lets-go-fitness": {
+  "source": "https://www.letsgofitness.ch/static/816b5ef761854ef85b46b087a6fc616f/82014/logo_c70662499f.webp",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "traced from the bitmap (potrace)"
+ },
+ "levis": {
+  "source": "https://commons.wikimedia.org/wiki/File:Levi%27s_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "lidl": {
+  "source": "https://www.lidl.ch/cdn/assets/logos/1.0.1/lidl-logo-shop-cdn.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "llaollao": {
+  "source": "https://llaollaoweb.com/wp-content/uploads/2026/08/logo_llaollao.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "loccitane": {
+  "source": "https://commons.wikimedia.org/wiki/File:L%E2%80%99Occitane_en_Provence_Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "longchamp": {
+  "source": "https://commons.wikimedia.org/wiki/File:Longchamp_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "louis-vuitton": {
+  "source": "https://commons.wikimedia.org/wiki/File:Louis_Vuitton_logo_and_wordmark.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "lovisa": {
+  "source": "https://www.lovisa.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "maje": {
+  "source": "https://ch.maje.com/on/demandware.static/-/Sites/default/dwef39e50b/Logo/Maje-logo-nofill-new-50.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "mango": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_of_Mango_(new).svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "manor": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_Manor.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "lettering in white, as on the dark banners of the Rue Saint-Laurent (photo reports/signs/ref/manor-1.jpg)"
+ },
+ "marionnaud": {
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_Marionnaud.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "mccafe": {
+  "source": "https://commons.wikimedia.org/wiki/File:McCaf%C3%A9_logo_2026.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "mcdonalds": {
+  "source": "https://commons.wikimedia.org/wiki/File:McDonald%27s_Golden_Arches.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "migros": {
+  "source": "https://commons.wikimedia.org/wiki/File:Migros.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "migros-bank": {
+  "source": "https://commons.wikimedia.org/wiki/File:Migros-Bank-Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "mobilezone": {
+  "source": "https://www.mobilezone.ch/assets/img/Logo_mobilezone_header.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "moxy": {
+  "source": "https://commons.wikimedia.org/wiki/File:Moxy_Hotels_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "nature-decouvertes": {
+  "source": "https://www.natureetdecouvertes.com/fstrz/r/s/cache.natureetdecouvertes.com/wwwStaticContent/ned/PrismicImage/ndecommerce/86241c47-7d16-4f33-82b9-8e5e8b45ef57_logo_nd.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "nespresso": {
+  "source": "https://www.nespresso.com/ch/fr/ (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "new-yorker": {
+  "source": "https://commons.wikimedia.org/wiki/File:New_Yorker.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "oakberry": {
+  "source": "https://www.oakberry.com/_next/static/media/Logo.dc575c7b.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "ochsner-shoes": {
+  "source": "https://asset.deichmann.com/image/upload/v1738845111/logo-ochsnershoes-black.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "optic-2000": {
+  "source": "https://www.optic2000.ch/wp-content/uploads/2024/12/logo-optic-2000.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "ottos": {
+  "source": "https://www.ottos.ch/svg/logo-ottos.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "paillasse": {
+  "source": "https://www.paillasse1993.ch/assets/logo-paillasse-noir.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "traced from the bitmap embedded in the official file"
+ },
+ "pain-quotidien": {
+  "source": "https://www.lepainquotidien.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "pathe": {
+  "source": "https://media.pathe.ch/files_ch/logo/logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "the lettering of the official logo without the balloon, in yellow, as on the Pathé Flon facade (photo reports/signs/ref/pathe-2.jpg); the É redrawn"
+ },
+ "petit-bateau": {
+  "source": "https://www.petit-bateau.fr/on/demandware.static/Sites-PB_FR-Site/-/default/dwf23a535c/images/logo-petit-bateau.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "pharmacieplus": {
+  "source": "https://www.pharmacieplus.ch (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "pimkie": {
+  "source": "https://commons.wikimedia.org/wiki/File:Pimkie_Logo_03.2022.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "pkz": {
+  "source": "https://commons.wikimedia.org/wiki/File:PkZ_Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "polestar": {
+  "source": "https://commons.wikimedia.org/wiki/File:Polestar_logo_2020.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "postfinance": {
+  "source": "https://commons.wikimedia.org/wiki/File:PostFinance_Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "promod": {
+  "source": "https://www.promod.ch (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "pull-bear": {
+  "source": "https://commons.wikimedia.org/wiki/File:Pull%26Bear_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "raiffeisen": {
+  "source": "https://commons.wikimedia.org/wiki/File:Raiffeisen_Schweiz_Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "rituals": {
+  "source": "https://www.rituals.com/fr-ch/home (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "salt": {
+  "source": "https://www.salt.ch/sites/default/files/svg/2022-08/Salt_Logo_Black.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "sandro": {
+  "source": "https://ch.sandro-paris.com/on/demandware.static/Sites-Sandro-CH-Site/-/default/dw74581e64/images/brand-logo/logo-sandro-black.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "snipes": {
+  "source": "https://commons.wikimedia.org/wiki/File:Snipes_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "lettering in white, as on the black fascias"
+ },
+ "starbucks": {
+  "source": "https://www.starbucks.ch/fr (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "stradivarius": {
+  "source": "https://commons.wikimedia.org/wiki/File:Stradivarius_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "subway": {
+  "source": "https://commons.wikimedia.org/wiki/File:Subway_bi_(2015).svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "sun-store": {
+  "source": "https://images.sunstore.ch/cdn-images/-0042GS (header of www.sunstore.ch)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "sunrise": {
+  "source": "https://commons.wikimedia.org/wiki/File:Sunrise_2022.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "swarovski": {
+  "source": "https://commons.wikimedia.org/wiki/File:Swarovski_new_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "swatch": {
+  "source": "https://www.swatch.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "swisscom": {
+  "source": "https://commons.wikimedia.org/wiki/File:Swisscom_Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "tally-weijl": {
+  "source": "https://www.tally-weijl.com/tw-assets/main_assets__tw-icons/svg/logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "tesla": {
+  "source": "https://commons.wikimedia.org/wiki/File:Tesla,_Inc._-_Logo_(black_script_version).svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "tezenis": {
+  "source": "https://www.tezenis.com/on/demandware.static/-/Library-Sites-TezenisContentLibrary/default/dw112fcaa7/logo-default.png",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23",
+  "changes": "traced from the bitmap (potrace)"
+ },
+ "tissot": {
+  "source": "https://www.tissotwatches.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "transa": {
+  "source": "https://www.transa.ch (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "tui": {
+  "source": "https://images.ctfassets.net/wft38qt3w1fi/72f00dNYyK0zKUSUusLIFf/6b3a4bf18257fee65e3f77e3e1711348/TUI_normal_tuilogo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "ubs": {
+  "source": "https://www.ubs.com/etc.clientlibs/ubs/fit/design/resources/img/logo/UBS_Logo_Semibold.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "vero-moda": {
+  "source": "https://www.veromoda.com (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "victorinox": {
+  "source": "https://assets.victorinox.com/_ui/static/media/victorinox-logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "visilab": {
+  "source": "https://www.visilab.ch/assets/VISILAB_Logo.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "we": {
+  "source": "https://www.wefashion.ch (inline SVG of the page header)",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "wir": {
+  "source": "https://commons.wikimedia.org/wiki/File:Wirbank_logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Copyrighted free use (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "zadig-voltaire": {
+  "source": "https://zadig-et-voltaire.com/_nuxt/zv-logo.9HykS0Q0.svg",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "zara": {
+  "source": "https://commons.wikimedia.org/wiki/File:Zara_Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ },
+ "zebra": {
+  "source": "https://commons.wikimedia.org/wiki/File:Zebra_Fashion_Logo.svg",
+  "kind": "Wikimedia Commons",
+  "licence": "Public domain (Commons tag); trademark of the owner",
+  "retrieved": "2026-12-23"
+ }
+}

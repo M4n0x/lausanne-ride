@@ -1,10 +1,12 @@
 // Metro colliders (Node-safe: no three.js, no DOM). Owner: metro agent.
 // Walls along the open m2 cutting and m1 track, parapets on the decks, a wall across the top of each tunnel
-// mouth (so the bike can't drop into a cutting from above), viaduct piers, lift kiosks and sign totems.
+// mouth (so the bike can't drop into a cutting from above), viaduct piers, the station entrances (closed glass doors, lift kiosks, sign
+// columns) and the open stairs and ramps, which have a rideable floor under the terrain (CollisionWorld.addTunnel).
 // Computed from the same plan as the meshes (structures.js planStructures over metro.json + heightfield).
 // Browser: metro.json is not part of the boot download — the colliders are added once `__game.ready`
 // (the rider starts at Ouchy, far from any open track). Node (robot): awaited.
-import { planStructures, hallTotem, stairwellFrame } from './structures.js';
+import { planStructures } from './structures.js';
+import { frameOf, totemOf, wellFrame, wellStations, wellPosts, shelterLifts, shelterPosts, GUARD } from './entrances.js';
 
 const IS_NODE = typeof window === 'undefined';
 
@@ -29,37 +31,59 @@ export function addMetroColliders(world, data, heightfield) {
     world.addWall(p.x - rx * hw, p.z - rz * hw, p.x + rx * hw, p.z + rz * hw, { yMin: p.y + 2.5, yMax: p.top + 1.2, kind: 'wall', id: 'metro:portal' });
     out.portals++;
   }
+  // the generic colliders of the halls one can enter (Ours, the Riponne portico) go; ours replace them
+  for (const e of [...(data.entrances || []), ...(data.stairwells || [])]) for (const id of e.open ?? []) world.removeById(`building:${id}`);
+  const H = (x, z) => heightfield.getHeight(x, z);
+  const totem = (T) => {
+    if (!T) return;
+    const y = H(T.x, T.z), rx = Math.cos(T.heading) * 0.2, rz = Math.sin(T.heading) * 0.2;
+    for (const s of [-1, 1]) world.addCircle(T.x + rx * s, T.z + rz * s, 0.18, { yMin: y - 0.2, yMax: y + 4, kind: 'prop', id: 'metro:totem' });
+  };
+  const box = (e, w0, w1, d0, d1, y0, y1, id) => {
+    const F = frameOf(e);
+    world.addPolygon([F.at(w0, d0), F.at(w1, d0), F.at(w1, d1), F.at(w0, d1)], { yMin: y0, yMax: y1, kind: 'building', id });
+  };
   for (const e of data.entrances || []) {
-    const y = heightfield.getHeight(e.x, e.z);
-    const h = e.heading ?? 0;
-    if (e.kind === 'lift') {
-      const fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
-      const ring = [[-1.15, -1.0], [1.15, -1.0], [1.15, 1.0], [-1.15, 1.0]].map(([u, v]) => [e.x + rx * u + fx * v, e.z + rz * u + fz * v]);
-      world.addPolygon(ring, { yMin: y - 0.2, yMax: y + 2.8, kind: 'building', id: 'metro:lift' });
-      world.addCircle(e.x + Math.cos(h) * 1.8, e.z + Math.sin(h) * 1.8, 0.12, { yMin: y - 0.2, yMax: y + 3.3, kind: 'prop', id: 'metro:totem' });
-    } else if (e.kind === 'hall') {
-      // portal jambs stand 0.3 m proud of the façade; the totem is out on the pavement
-      const fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx, W = e.width ?? 4.6;
-      for (const sd of [-1, 1]) {
-        const a = sd * (W / 2 + 0.16);
-        world.addCircle(e.x + rx * a + fx * 0.15, e.z + rz * a + fz * 0.15, 0.2, { yMin: y - 0.2, yMax: y + 3.9, kind: 'prop', id: 'metro:portal' });
-      }
-      const T = hallTotem(e);
-      world.addCircle(T.x, T.z, 0.12, { yMin: heightfield.getHeight(T.x, T.z) - 0.2, yMax: heightfield.getHeight(T.x, T.z) + 3.3, kind: 'prop', id: 'metro:totem' });
-    } else {
-      world.addCircle(e.x, e.z, 0.12, { yMin: y - 0.2, yMax: y + 3.3, kind: 'prop', id: 'metro:totem' });
+    const y = e.y;
+    totem(totemOf(e));
+    if (e.kind === 'door') { // closed glass doors in the wall
+      const F = frameOf(e), w = (e.plate?.[0] ?? e.W + 0.4) / 2, p = F.at(-w, 0.2), q = F.at(w, 0.2);
+      world.addWall(p[0], p[1], q[0], q[1], { yMin: y - 1.5, yMax: y + Math.max(3.2, e.plate?.[1] ?? 0), kind: 'building', id: 'metro:door' });
+    } else if (e.kind === 'edicule') box(e, -e.W / 2 - 0.28, e.W / 2 + 0.28, -e.depth - 0.1, 0.12, y - 2, y + 3.2, 'metro:door');
+    else if (e.kind === 'lift') box(e, -e.size[0] / 2, e.size[0] / 2, -e.size[1] / 2, e.size[1] / 2, y - 7, y + 4.4, 'metro:lift');
+    else if (e.kind === 'shelter') {
+      for (const l of shelterLifts(e)) box(l, -l.size[0] / 2, l.size[0] / 2, -l.size[1] / 2, l.size[1] / 2, y - 1, y + 3.4, 'metro:lift');
+      for (const [x, z] of shelterPosts(e)) world.addCircle(x, z, 0.08, { yMin: y - 1, yMax: y + 3.4, kind: 'prop', id: 'metro:post' });
     }
     out.entrances++;
   }
-  // open stairwells: closed on all four sides (balustrade on three, the open mouth too: no riding down the stairs)
+  // stairs and ramps: a floor under the terrain, walls up to the guard on the long sides, closed ends, open mouths
+  out.stairwells = 0;
   for (const sw of data.stairwells || []) {
-    const F = stairwellFrame(sw);
-    const c = [F.at(-0.05, -F.hw), F.at(F.L, -F.hw), F.at(F.L, F.hw), F.at(-0.05, F.hw)];
-    for (let k = 0; k < 4; k++) {
-      const p = c[k], q = c[(k + 1) % 4];
-      world.addWall(p[0], p[1], q[0], q[1], { yMin: sw.y - sw.drop - 0.5, yMax: sw.y + 1.15, kind: k === 3 ? 'railing' : 'wall', id: 'metro:stairwell' });
+    const F = wellFrame(sw), S = wellStations(sw, F, 4), [endA, endB] = sw.ends ?? ['open', 'door'];
+    const over = 0.6; // the floor starts a little outside an open mouth, so the terrain edge never lips up
+    const pt = (u, uf) => { const [x, z] = F.at(u, 0), y = F.floor(uf); return { x, z, y, top: uf > F.cover + 0.01 ? y + 2.65 : y + 9 }; };
+    const pts = S.map((u) => pt(u, u));
+    if (endA === 'open') pts.unshift(pt(-over, 0));
+    if (endB === 'open') pts.push(pt(F.L + over, F.L));
+    world.addTunnel(pts, 2 * F.inner, { id: 'metro:stair', walls: false });
+    const wall = (p, q, y0, y1) => world.addWall(p[0], p[1], q[0], q[1], { yMin: y0, yMax: y1, kind: 'wall', id: 'metro:stairwell' });
+    for (const sd of [-1, 1]) for (let i = 0; i + 1 < S.length; i++) {
+      const u0 = S[i], u1 = S[i + 1], cov = u0 >= F.cover - 1e-6;
+      const lo = Math.min(F.floor(u0), F.floor(u1)) - 0.5;
+      const hi = cov ? Math.max(F.floor(u0), F.floor(u1)) + 2.65 : Math.max(F.rim(u0, sd), F.rim(u1, sd), F.floor(u0), F.floor(u1)) + GUARD;
+      wall(F.at(u0, sd * F.inner), F.at(u1, sd * F.inner), lo, hi);
+      if (!cov) wall(F.at(u0, sd * F.hw), F.at(u1, sd * F.hw), Math.max(lo, Math.min(F.rim(u0, sd), F.rim(u1, sd)) - 0.6), hi);
     }
-    out.stairwells = (out.stairwells || 0) + 1;
+    const across = (u, y0, y1) => wall(F.at(u, -F.hw), F.at(u, F.hw), y0, y1);
+    if (F.cover < F.L - 0.05) across(F.cover + 0.1, F.floor(F.cover) + 2.5, Math.max(F.rim(F.cover, -1), F.rim(F.cover, 1)) + GUARD);
+    for (const [end, u] of [[endA, 0], [endB, F.L]]) {
+      if (end === 'open') continue;
+      across(u, F.floor(u) - 0.5, u > F.cover ? F.floor(u) + 2.65 : Math.max(F.rim(u, -1), F.rim(u, 1)) + GUARD);
+    }
+    for (const [u, v] of wellPosts(sw)) { const [x, z] = F.at(u, v); world.addCircle(x, z, 0.16, { yMin: sw.y - 3, yMax: sw.y + 3, kind: 'prop', id: 'metro:post' }); }
+    if (sw.totem) { const [x, z] = F.at(sw.totem[0], sw.totem[1]); totem({ x, z, heading: F.heading }); }
+    out.stairwells++;
   }
   return out;
 }

@@ -123,3 +123,57 @@ test('signs: signs on hidden buildings are left out, hero-wall signs (flag 2) st
   assert.ok(b.main.index.length < a.main.index.length);
   assert.equal(hiddenSigns(data, new Set(), null, isHiddenAt).reduce((x, y) => x + y, 0), 0);
 });
+
+// ---- real logos (Wave 14)
+const LOGO_SRC = new URL('../pipeline/signs/logos/', import.meta.url);
+const elems = (fn) => { for (let i = 0; i < data.n; i++) for (let e = data.first[i]; e < data.first[i] + data.count[i]; e++) fn(i, e); };
+
+test('logos: every logo in the atlases hangs on at least one shop, tiles inside the atlas', () => {
+  const used = new Set(), glyphs = new Set(data.glyphs);
+  elems((i, e) => { if (data.type[e] >= 8) used.add(data.num[e]); });
+  assert.equal(meta.logos.ids.length, meta.logos.uv.length);
+  meta.logos.ids.forEach((id, k) => {
+    assert.ok(used.has(k), `logo tile ${id} is not on any shop`);
+    const [u0, v0, u1, v1] = meta.logos.uv[k];
+    assert.ok(u0 >= 0 && v0 >= 0 && u1 <= 1 && v1 <= 1 && u1 > u0 && v1 > v0, `${id}: bad uv`);
+  });
+  for (const k of used) assert.ok(meta.logos.ids[k], `logo index ${k} missing`);
+  for (const [id, g] of Object.entries(meta.logos.glyphs)) assert.ok(glyphs.has(g), `logo cut-out ${id} is not on any shop`);
+  assert.ok(fs.statSync(new URL('logos.webp', DIR)).size <= 500 * 1024, 'logo atlas > 500 KB');
+});
+
+test('logos: the most common brands of the area carry their real logo', () => {
+  const have = new Set([...meta.logos.ids, ...Object.keys(meta.logos.glyphs)]);
+  for (const id of ['migros', 'coop', 'denner', 'la-poste', 'bcv', 'ubs', 'k-kiosk', 'mcdonalds', 'starbucks', 'swisscom', 'sunrise', 'salt',
+    'amavita', 'benu', 'interdiscount', 'aldi', 'lidl', 'manor', 'globus', 'hm', 'zara', 'ca', 'raiffeisen', 'postfinance', 'burger-king']) {
+    assert.ok(have.has(id), `no logo for ${id}`);
+  }
+  const shops = JSON.parse(read('source.json')).logos.shops;
+  let logo = 0, text = 0;
+  for (const [a, b] of Object.values(shops)) { logo += a; text += b; }
+  assert.ok(logo >= 150, `only ${logo} shops with a real logo`);
+  assert.ok(logo / (logo + text) > 0.7, `${text} of ${logo + text} brand shops still as text`);
+});
+
+test('logos: every vector file has a source and a licence, and holds no script or bitmap', () => {
+  const src = JSON.parse(fs.readFileSync(new URL('sources.json', LOGO_SRC), 'utf8'));
+  const files = fs.readdirSync(LOGO_SRC).filter((f) => f.endsWith('.svg'));
+  for (const f of files) {
+    const s = src[f.slice(0, -4)];
+    assert.ok(s?.source && s?.licence, `${f}: no source / licence`);
+    assert.doesNotMatch(fs.readFileSync(new URL(f, LOGO_SRC), 'utf8'), /<script|<image|<foreignObject/i, f);
+  }
+  for (const id of [...meta.logos.ids, ...Object.keys(meta.logos.glyphs)]) assert.ok(src[id], `${id}: no source`);
+});
+
+test('signs: one name per awning valance, no two wall signs across each other (QA w13 flon-12, oldtown-15)', () => {
+  const at = new Map();
+  for (let i = 0; i < data.n; i++) {
+    const kind = KIND_NAMES[data.kind[i]];
+    if (kind !== 'valance' && kind !== 'canopy') continue;
+    const k = `${data.x[i].toFixed(1)},${data.y[i].toFixed(1)},${data.z[i].toFixed(1)}`;
+    assert.ok(!at.has(k), `two names on the awning at ${k}`);
+    at.set(k, i);
+  }
+  assert.ok(at.size > 300);
+});

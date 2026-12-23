@@ -1,7 +1,7 @@
 // Signs data format + geometry arrays. Node-safe (no three.js, no DOM): the tests use it.
 //
 // signs.bin.gz (pipeline/signs/build.py):
-//   'CMS3' | u32 nSigns | u32 nElems
+//   'CMS4' | u32 nSigns | u32 nElems
 //   signs: nSigns × (f32 x, y, z, heading, u32 firstElem, u16 count, u8 kind, u8 flags, u32 building + 1)  28 B
 //          (building = footprint id of the wall it hangs on, 0 = freestanding / hand-anchored; 'CMS2': 24 B, no id)
 //   elems: boxes (u8 type 0|3, u8 colour, u16 0, i16 u, v, w [mm], u16 su, sv, sw [mm])                   16 B
@@ -12,19 +12,20 @@
 // (right = +y, up = -right): vertical text reading upward (banners).
 // Types: 0 box (centre u,v,w, size su,sv,sw), 3 lit box; 4 text facing +w, 5 text facing -w (reads correctly from
 // behind: blade backs), 6 / 7 the same lit. Sign flag 2: on a hero model's wall (placed on the hero's walls on
-// purpose, kept when that hero hides the generic building). Text runs are centred on u with the baseline at v; glyph metrics come
+// purpose, kept when that hero hides the generic building). Types 8 / 9: a brand logo, a quad of the
+// colour atlas facing +w / -w (box record: u16 = logo index in signs.json `logos.uv`, sw = 0). Text runs are centred on u with the baseline at v; glyph metrics come
 // from signs.json `glyphs`: [advance, x0, y0, x1, y1, u0, v0, u1, v1] (em; y up from the baseline; atlas UV).
 
 export const SIGN_BYTES = 28;
 export const ELEM_BYTES = 16;
-export const KIND_NAMES = ['board', 'letters', 'blade', 'cross', 'valance', 'hotel', 'totem', 'lightbox', 'banner'];
+export const KIND_NAMES = ['board', 'letters', 'blade', 'cross', 'valance', 'hotel', 'totem', 'lightbox', 'banner', 'canopy', 'vinyl'];
 
 export function parseSigns(buf) {
   const u8 = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
-  if (magic !== 'CMS2' && magic !== 'CMS3') throw new Error(`signs: bad magic ${magic}`);
-  const SB = magic === 'CMS3' ? 28 : 24;
+  if (!/^CMS[234]$/.test(magic)) throw new Error(`signs: bad magic ${magic}`);
+  const SB = magic === 'CMS2' ? 24 : 28;
   const n = dv.getUint32(4, true);
   const ne = dv.getUint32(8, true);
   const s = { n, ne, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), h: new Float32Array(n),
@@ -46,7 +47,7 @@ export function parseSigns(buf) {
     const g = s.geo;
     g[6 * e] = dv.getInt16(o + 4, true) / 1000; g[6 * e + 1] = dv.getInt16(o + 6, true) / 1000;
     g[6 * e + 2] = dv.getInt16(o + 8, true) / 1000;
-    if (t >= 4) {
+    if (t >= 4 && t < 8) {
       g[6 * e + 3] = dv.getUint16(o + 10, true) / 1000; g[6 * e + 4] = dv.getInt16(o + 12, true) / 1000;
       o += ELEM_BYTES;
       s.gstart[e] = gl.length;
@@ -82,7 +83,10 @@ export function hiddenSigns(s, hidden, parts, isHiddenAt) {
   return drop;
 }
 
+const isLit = (t) => t === 3 || t === 6 || t === 7;
+
 /** Merged geometry arrays: { main, lit } each { position, normal (i8), color, uv, mat (u8 metal, rough), index }.
+ * uv: < 0 plain box, 0..1 glyph atlas, 2..3 logo atlas (+2 in both axes).
  * drop (optional, Uint8Array per sign): signs left out (hiddenSigns). */
 export function buildArrays(meta, s, drop = null) {
   const pal = meta.colours.map(([r, g, b, metal, rough, lit]) => ({
@@ -94,8 +98,9 @@ export function buildArrays(meta, s, drop = null) {
     if (drop && drop[i]) continue;
     for (let e = s.first[i], end = s.first[i] + s.count[i]; e < end; e++) {
       const t = s.type[e];
-      const k = t === 3 || t >= 6 ? 'lit' : 'main';
+      const k = isLit(t) ? 'lit' : 'main';
       if (t === 0 || t === 3) nv[k] += 24;
+      else if (t >= 8) nv.main += 4;
       else for (let q = 0; q < s.num[e]; q++) if (G[s.glyphs[s.gstart[e] + q]].length > 1) nv[k] += 4;
     }
   }
@@ -136,7 +141,7 @@ export function buildArrays(meta, s, drop = null) {
     const X = s.x[i], Y = s.y[i], Z = s.z[i];
     for (let e = s.first[i], end = s.first[i] + s.count[i]; e < end; e++) {
       const t = s.type[e];
-      const A = t === 3 || t >= 6 ? out.lit : out.main;
+      const A = isLit(t) ? out.lit : out.main;
       const col = pal[s.col[e]];
       const g = s.geo;
       const u = g[6 * e], v = g[6 * e + 1], w = g[6 * e + 2];
@@ -152,6 +157,14 @@ export function buildArrays(meta, s, drop = null) {
         quad(A, cx - Rx, cy - Ry, cz - Rz, Ox, 0, Oz, Ux, Uy, Uz, -rx, -ry, -rz, col, null);         // left
         quad(A, cx + Ux, cy + Uy, cz + Uz, Rx, Ry, Rz, -Ox, 0, -Oz, ux, uy, uz, col, null);          // top
         quad(A, cx - Ux, cy - Uy, cz - Uz, Rx, Ry, Rz, Ox, 0, Oz, -ux, -uy, -uz, col, null);         // bottom
+        continue;
+      }
+      if (t >= 8) {                                      // logo quad (colour atlas)
+        const su = g[6 * e + 3] / 2, sv = g[6 * e + 4] / 2, sd = t === 9 ? -1 : 1;
+        const cx = X + rx * u + ux * v + ox * w, cy = Y + ry * u + uy * v, cz = Z + rz * u + uz * v + oz * w;
+        const q = meta.logos.uv[s.num[e]];
+        quad(A, cx, cy, cz, sd * rx * su, sd * ry * su, sd * rz * su, ux * sv, uy * sv, uz * sv, sd * ox, 0, sd * oz, col,
+          [q[0] + 2, q[1] + 2, q[2] + 2, q[3] + 2]);
         continue;
       }
       // text run, centred on u, baseline at v

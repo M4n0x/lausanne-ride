@@ -62,6 +62,8 @@ CARVE_GUARD = 4.0   # ground kept within this of deck ends and railing gaps (rid
 CARVE_DRIFT = 2     # cells kept around the riding cells of ground ways at deck level
 PIN_R0, PIN_R1 = 3.0, 7.0  # baked points (docks, spawns, landmarks): original ground within R0, blend to R1
 LIP_MAX = 1.0       # max change of the 2-D slope-limit pass
+LIP_REACH = 5       # cells: ...and only this close to a step between two ways (w14: with no limit the lower street under a
+# retaining wall pulled the upper one 1 m down for up to 36 m around, 11 000 street cells; Rue du Grand-Pont)
 EDGE_BREAK = 2.5    # 2-D pass: neighbours (2 m apart) differing by more than this are a wall, not smoothed
 AREA_RES = 0.35     # pedestrian areas: smoothed residual from the fitted surface bounded to this
 AREA_DEV = 3.0      # …and cells further than this from it are another level, left alone
@@ -95,6 +97,7 @@ TERRACES = [
 # nodes 35295146 / 35295147): the street there always meets the deck (the DTM dips 8 m at the west abutment)
 PINNED_DECK_ENDS = {35295146, 35295147}
 PIN_DECK_REACH = 14.0
+NO_CARVE = {'46829069'}   # decks resting on a bump of the DTM
 PIN_DECK_FLAT = 10.0   # street flush with the deck this far from a pinned end (the outline deck reaches 8 m past it)
 MIX_TOL = 0.6       # overlapping ways: only targets within this of the dominant one are averaged
 
@@ -248,9 +251,101 @@ def lipschitz2d(T, M, G, res, max_change, iters=40, brk=EDGE_BREAK):
         if np.array_equal(U, U0) and np.array_equal(L, L0):
             break
     out = T.copy()
-    mid = 0.5 * (U + L)
-    out[M] = np.clip(mid[M], T[M] - max_change, T[M] + max_change)
+    dl = np.where(M, np.clip(np.where(M, 0.5 * (U + L), 0) - np.where(M, T, 0), -max_change, max_change), 0.0)
+    # full at the cells of a step, fading out over LIP_REACH cells of the corridor
+    step = np.zeros(T.shape, bool)
+    for dj, di, Gn in pre:
+        with np.errstate(invalid='ignore'):
+            step |= np.isfinite(Gn) & (np.abs(sh(Tm, dj, di, np.nan) - Tm) > Gn + 0.05)
+    near = np.where(step, 1.0, 0.0)
+    for _ in range(LIP_REACH):
+        grow = near
+        for dj, di, Gn in pre:
+            grow = np.maximum(grow, np.where(np.isfinite(Gn), sh(near, dj, di, 0.0) - 1.0 / LIP_REACH, 0.0))
+        near = np.where(M, grow, 0.0)
+    out[M] = (T + dl * near)[M]
     return out
+
+
+SIDE_KINDS = {'footway', 'path', 'cycleway', 'pedestrian'}
+STREET_KINDS = {'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'primary_link',
+                'secondary_link', 'tertiary_link', 'busway'}
+
+
+class Streets:
+    """Centre lines of the ground streets, for sidewalks drawn on the edge of a retaining wall (w14)."""
+
+    def __init__(self, ways):
+        self.w = [w for w in ways if w['kind'] in STREET_KINDS and not (w.get('bridge') or w.get('tunnel') or w.get('indoor')
+                                                                          or w.get('area') or w.get('ys')) and len(w['pts']) >= 4]
+        self.lines = [LineString(np.asarray(w['pts'], float).reshape(-1, 2)) for w in self.w]
+        self.hw = [float(w.get('width') or 6.0) / 2 for w in self.w]
+        self.tree = shapely.STRtree(self.lines)
+        self.n = 0
+
+    def side_level(self, gb, x, z, nx, nz, d, D, moved, cliff=1.2, edge=4.5, tol=0.6):
+        """Where the ground left and right of a sidewalk's centre line differs by more than `cliff`, the line lies on a
+        wall: its median reads the wall's face, 1-2 m under the street it belongs to (Rue du Grand-Pont: the 2-D pass
+        then drew the whole street down). There d and D take the ground on the side of the nearest street (kerb within
+        `edge`) that lies at that street's level; `moved` marks the samples."""
+        u = np.array([0.8, 1.2, 1.6, 2.0, 2.4])
+        r = np.median(gb.height(x[:, None] + u * nx[:, None], z[:, None] + u * nz[:, None]), axis=1)
+        l = np.median(gb.height(x[:, None] - u * nx[:, None], z[:, None] - u * nz[:, None]), axis=1)
+        for i in np.nonzero(np.abs(r - l) > cliff)[0]:
+            q = Point(x[i], z[i]); best = None
+            for k in self.tree.query(q.buffer(edge + 8.0)):
+                gap = self.lines[k].distance(q) - self.hw[k]
+                if gap > edge or (best is not None and gap >= best[0]):
+                    continue
+                c = self.lines[k].interpolate(self.lines[k].project(q))
+                s = (c.x - x[i]) * nx[i] + (c.y - z[i]) * nz[i]
+                lv = r[i] if s > 0 else l[i]
+                if abs(s) >= 1.0 and abs(lv - float(gb.height(np.array([c.x]), np.array([c.y]))[0])) <= tol:
+                    best = (gap, lv)
+            if best is not None:
+                self.n += abs(best[1] - d[i]) > 0.15
+                d[i] = best[1]; D[i, :] = best[1]; moved[i] = True
+
+
+def dense_deck(a, step=1.0):
+    """Deck points at most `step` m apart. (w14: build_roads.py adds points to a deck only where it touches the ground,
+    so the lowest height per segment, and with it the ground under two steep decks, flipped with every bake.)"""
+    out = [a[0]]
+    for p, q in zip(a[:-1], a[1:]):
+        n = max(1, int(np.ceil(np.hypot(*(q - p)[:2]) / step - 1e-6)))
+        out += [p + (q - p) * k / n for k in range(1, n + 1)]
+    return np.array(out)
+
+
+def local_corrections(cs, cv, g):
+    """Corrections cv at arc lengths cs, fading to none at half the way's grade g between anchors far apart (w14: they
+    ran linearly to the next anchor, so 1.7 m at the south end of the Grand-Pont humped 60 m of street)."""
+    r = 4.0 + np.abs(cv) / (0.5 * g)
+    s_, v_ = [cs[0] - r[0]], [0.0]
+    for k in range(len(cs)):
+        s_.append(cs[k]); v_.append(cv[k])
+        if k + 1 < len(cs) and cs[k + 1] - cs[k] > r[k] + r[k + 1]:
+            s_ += [cs[k] + r[k], cs[k + 1] - r[k + 1]]; v_ += [0.0, 0.0]
+    return np.array(s_ + [cs[-1] + r[-1]]), np.array(v_ + [0.0])
+
+
+def end_cliff(ss, sn, d, D, y, moved, reach=PIN_DECK_REACH, tol=0.35, back=1.0):
+    """Profile d and cross-sections D of a street at a deck end (arc length sn, deck height y): on each side of the end,
+    samples more than tol off the deck, up to the first one within `back` of it (at most `reach` away), are replaced
+    by the line from the deck to that sample."""
+    for side in (1, -1):
+        k = np.nonzero((side * (ss - sn) >= -1e-6) & (side * (ss - sn) <= reach))[0]
+        if side < 0:
+            k = k[::-1]
+        if len(k) < 2 or abs(d[k[0]] - y) <= tol:
+            continue
+        ok = np.nonzero(np.abs(d[k] - y) <= back)[0]
+        if not len(ok):
+            continue
+        e = min(ok[0] + 1, len(k) - 1)   # one sample past the lip
+        f = np.abs(ss[k[:e]] - sn) / max(abs(ss[k[e]] - sn), 1e-6)
+        v = y + (d[k[e]] - y) * f
+        d[k[:e]] = v; D[k[:e]] = v[:, None]; moved[k[:e]] = True
 
 
 def cell_corners(grid, W, cols):
@@ -441,9 +536,10 @@ def main():
         roads = json.load(f)
     with open(os.path.join(ROOT, 'public', 'data', 'roads', 'bridges.json')) as f:
         bridges = json.load(f)
-    # the approach ramps build_roads.py derives from this heightfield at pinned deck ends are not ground to
-    # keep: the street there rises to the deck here, and --bridges-only rebuilds (shrinks) them afterwards
-    bridges['decks'] = [d for d in bridges['decks'] if d.get('id') not in {f'approach/{n}' for n in PINNED_DECK_ENDS}]
+    # The approach ramps build_roads.py derives from this heightfield are never ground to keep: the street rises to the
+    # deck here and --bridges-only shrinks them afterwards. (w14: frozen as decks they moved with every bake, and the
+    # bake flipped between two states, up to 8 m apart at the Grand-Pont and Bessieres ends.)
+    bridges['decks'] = [d for d in bridges['decks'] if not d.get('approach')]
 
     # (w13) roof parks enter the source ground: way profiles, junctions and the frozen interiors then
     # follow the roof (the footway on it was profiled through the 9 m DTM hole under it); stage 16 below
@@ -457,10 +553,18 @@ def main():
     # bridge decks: footprint (+0.25 m) and the lowest deck height over each vertex
     deck_m = np.zeros((rows, cols), bool)
     deck_y = np.full((rows, cols), np.inf)
+    # (w14) short steep decks (steps, a lift) at their own end heights: build_roads.py lifts them onto this ground
+    short = {}
+    for w in roads['ways']:
+        if w.get('bridge') and w.get('ys') and len(w['ys']) == len(w['pts']) // 2:
+            q = np.c_[np.asarray(w['pts'], float).reshape(-1, 2), np.asarray(w['ys'], float)]
+            if np.hypot(*np.diff(q[:, :2], axis=0).T).sum() < 6.0:
+                short[f"way/{w['id']}"] = q
     for d in bridges['decks']:
         a = np.asarray(d['pts'], float)
         if len(a) < 2:
             continue
+        a = dense_deck(short.get(str(d['id']), a))
         for k in range(len(a) - 1):
             w = float(max(a[k, 3], a[k + 1, 3])) if a.shape[1] > 3 else 6.0
             seg = LineString(a[k:k + 2, :2])
@@ -540,6 +644,7 @@ def main():
                 bridge_node_y[nid] = y
     ways = []
     skipped = {}
+    streets = Streets(roads['ways'])
     for w in roads['ways']:
         why = None
         if w.get('bridge'): why = 'bridge'
@@ -584,12 +689,20 @@ def main():
         Dm[allw] = D[allw]
         d = np.nanmedian(Dm, axis=1)
         D = np.where(np.isnan(Dm), d[:, None], Dm)
+        moved = np.zeros(len(d), bool)   # samples not read from the ground on the centre line
+        if w['kind'] in SIDE_KINDS and not w.get('steps'):
+            streets.side_level(gb, x, z, nx, nz, d, D, moved)
         # (w13) at a pinned deck end the abutment's DTM cliff is not the street: its last PIN_DECK_REACH m
         # read the deck height (else the grade envelope drags the street 1.5-2 m down 30 m back)
         for nid, sn in zip(nodes, snode):
             if nid in PINNED_DECK_ENDS and nid in bridge_node_y:
                 near = np.abs(ss - sn) <= PIN_DECK_REACH
                 d[near] = bridge_node_y[nid]; D[near] = bridge_node_y[nid]
+            elif nid in bridge_node_y:
+                # (w14) any other deck end: the DTM's cliff between the end node and the street behind it is bridged
+                # by a straight line, where the street comes back to deck level within PIN_DECK_REACH (Grand-Pont
+                # south: 4.5 m deep, 3 m wide; its correction humped 60 m of street by up to 1.8 m)
+                end_cliff(ss, sn, d, D, bridge_node_y[nid], moved)
         # cross-fall: least-squares slope across the corridor, clamped
         uc = u - u.mean()
         c = ((D - D.mean(axis=1, keepdims=True)) * uc).sum(axis=1) / max((uc * uc).sum(), 1e-9)
@@ -622,9 +735,9 @@ def main():
         resting = deck_m & (H0 >= deck_y - UNDER_DECK)
         fr = (resting | (bld_m & ~bld_edge))[jj, ii]
         ways.append(dict(id=w['id'], kind=w['kind'], steps=steps, hw=hw, pts=pts, nodes=nodes, snode=snode,
-                         ss=ss, x=x, z=z, p=p, c=c, g=g, frozen=fr, d0=grid.height(x, z),
+                         ss=ss, x=x, z=z, p=p, c=c, g=g, frozen=fr, d0=np.where(moved, d, grid.height(x, z)),
                          wk=1.0 + float(w.get('width') or 2.0), need=need, dref=dref))
-    print(f'profiles: {len(ways)} ways, skipped {skipped} ({time.time() - t0:.1f}s)')
+    print(f'profiles: {len(ways)} ways, skipped {skipped}, {streets.n * DS:.0f} m of sidewalks on wall edges set to their street\'s level ({time.time() - t0:.1f}s)')
 
     # --- 3. junction consistency + anchors
     for W in ways:
@@ -666,7 +779,7 @@ def main():
                 continue
             o = np.argsort(cs, kind='stable')
             cs = np.asarray(cs)[o]; cv = np.asarray(cv)[o]
-            W['p'] = W['p'] + np.interp(W['ss'], cs, cv)
+            W['p'] = W['p'] + np.interp(W['ss'], *local_corrections(cs, cv, W['g']))
             if it < 2:
                 W['p'] = lipschitz_mid(W['p'], W['g'], DS)
                 if np.any(W['need'] > W['p']):
@@ -948,6 +1061,14 @@ def main():
     guard |= ndimage.binary_dilation(near_lvl, structure=np.ones((3, 3), bool), iterations=CARVE_DRIFT)
     guard &= ~deck_core
     keep = hard | claim.reshape(rows, cols) | guard
+    # (w14) decks lifted over a bump of the survey by build_roads.py: carving the bump away under them lowered the deck,
+    # which brought the bump back at the next bake (footbridge at Place du Tunnel, 3.3 m)
+    for d in bridges['decks']:
+        if str(d['id']).split('/')[-1] in NO_CARVE:
+            a = np.asarray(d['pts'], float)
+            r_ = rasterize_window(grid, LineString(a[:, :2]).buffer(4.0, cap_style='flat'))
+            if r_ is not None:
+                keep[r_[0]] |= r_[1]
     # a near-vertical retaining face under the deck, but a gentle embankment next to the riding surface
     # of a way passing below the deck (no new ledge or pier across it)
     slope_m = np.where(ndimage.binary_dilation(riding2 & ~near_lvl, structure=np.ones((3, 3), bool), iterations=1),
@@ -1536,7 +1657,8 @@ def main():
     # station opening and the sunken bowl around it on Place de l'Europe: 7 m deep slot in a 3 m bowl, 20 x 28 m, unguarded, nothing in the game fills it). Inside the
     # box, vertices below `below` are refilled by a Laplace fill from the rim (a smooth ramp between the
     # plaza and the lower ground). (x0, x1, z0, z1, below)
-    PIT_FILLS = [(-297.0, -277.0, -764.0, -734.0, 479.0)]
+    # w14 (flon-w13-03): the north end of the same slot, beside the red lift tower of the Interface Flon
+    PIT_FILLS = [(-297.0, -277.0, -764.0, -734.0, 479.0), (-300.0, -279.0, -737.0, -707.0, 479.3)]
     for x0_, x1_, z0_, z1_, below in PIT_FILLS:
         js_, is_ = grid.nearest(np.array([x0_, x1_]), np.array([z0_, z1_]))
         j0_, j1_ = sorted(int(v) for v in js_); i0_, i1_ = sorted(int(v) for v in is_)
@@ -1554,6 +1676,21 @@ def main():
             f_[pit] = avg[pit]
         print(f'pit fill ({x0_:.0f}, {z0_:.0f}): {int(pit.sum())} vertices raised, mean {float((f_ - sub)[pit].mean()):.2f} m')
         Hn[j0_ - 1:j1_ + 2, i0_ - 1:i1_ + 2] = f_
+
+    # --- 18a. station slab (w14, slopes-w13-02): the roof of the m2 station Délices, 412.5-413.2 m in the DTM, about
+    # 2 m over the footpaths along both sides (its doors open onto them). The corridor and wall stages wore it down
+    # and the old metro bed left a pit in it; inside the slab (centre, axis a -> b, half width) the DTM comes back.
+    SLABS = [((-451.6, 187.6), (-461.0, 231.0), 4.9)]
+    for (ax, az), (bx, bz), hw_ in SLABS:
+        j0, j1, i0, i1 = grid.window(min(ax, bx) - hw_, min(az, bz) - hw_, max(ax, bx) + hw_, max(az, bz) + hw_)
+        jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+        dx, dz = bx - ax, bz - az; L_ = np.hypot(dx, dz)
+        cx, cz = grid.x0 + ii * grid.res - ax, grid.z0 + jj * grid.res - az
+        u_, v_ = (cx * dx + cz * dz) / L_, (cx * dz - cz * dx) / L_
+        in_ = (u_ >= 0) & (u_ <= L_) & (np.abs(v_) <= hw_)
+        sl = np.s_[j0:j1 + 1, i0:i1 + 1]
+        print(f'station slab ({ax:.0f}, {az:.0f}): {int((in_ & (H0[sl] > Hn[sl] + 0.05)).sum())} vertices raised')
+        Hn[sl] = np.where(in_, np.maximum(Hn[sl], H0[sl]), Hn[sl])
 
     # --- 18b. quay shore (w13, ouchy-w13-01): the land under every quay's coping slab at the promenade
     # level (surface_polish.quay_shore), so src/world/water/quays.js can lay the coping flush with it

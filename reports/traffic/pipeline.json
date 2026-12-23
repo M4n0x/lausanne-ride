@@ -11,26 +11,26 @@
   "links": 1135,
   "junctions": 959,
   "km": 76.5,
-  "bytes": 136075
+  "bytes": 136069
  },
  "parked": {
   "space": 130,
-  "empty_slot": 2021,
-  "lot": 2144,
-  "street_side": 878,
+  "empty_slot": 1936,
+  "lot": 2139,
+  "street_side": 875,
   "lot_has_spaces": 51,
-  "small_lot": 233,
-  "total": 3385,
-  "bytes": 62213
+  "small_lot": 227,
+  "total": 3371,
+  "bytes": 61965
  },
  "rejected": {
-  "overlap": 590,
-  "terrain": 1020,
-  "carriageway": 693,
-  "foot": 333,
-  "service": 1732,
-  "building": 202,
-  "dock": 27
+  "overlap": 605,
+  "terrain": 1029,
+  "carriageway": 694,
+  "foot": 321,
+  "service": 1868,
+  "building": 247,
+  "dock": 32
  },
  "lines": {
   "runs": 42,
@@ -74,29 +74,28 @@
   "20@-547,-1514:gap": 1
  },
  "validate": {
-  "before": 3385,
-  "kept": 779,
-  "bays": 276,
-  "moved": 203,
-  "retyped": 13,
+  "before": 3371,
+  "kept": 825,
+  "bays": 286,
+  "moved": 219,
+  "retyped": 17,
   "dropped": {
    "tree": 8,
-   "bounds": 2389,
-   "foot": 31,
-   "angle": 4,
+   "bounds": 2337,
+   "angle": 2,
    "junction": 8,
-   "lane": 17,
+   "lane": 18,
    "slope": 92,
-   "crossing": 2,
-   "kerb": 24,
-   "prop": 4,
-   "building": 3,
+   "crossing": 1,
+   "kerb": 15,
+   "prop": 3,
+   "foot": 30,
    "robot": 2,
-   "cars": 1,
    "dock": 1,
-   "ground": 1
+   "ground": 2,
+   "building": 3
   },
-  "quantised": 19,
+  "quantised": 24,
   "rules": {
    "lane": 22849,
    "junction": 389,
@@ -106,10 +105,10 @@
    "busstop": 143,
    "robot": 23331,
    "pole": 1027,
-   "prop": 7792,
+   "prop": 7803,
    "hedge": 5476
   },
-  "obstacles": 107372,
+  "obstacles": 107679,
   "layers": {
    "buildings": "ok",
    "roads": "ok",
@@ -127,12 +126,12 @@
    "hero-flon": "ok",
    "hero-lakeside": "ok"
   },
-  "ms": 7404,
-  "bytes": 15047,
+  "ms": 7728,
+  "bytes": 15890,
   "types": {
-   "hatch": 291,
-   "sedan": 122,
-   "estate": 151,
+   "hatch": 327,
+   "sedan": 124,
+   "estate": 159,
    "suv": 184,
    "van": 31
   }

@@ -7,9 +7,12 @@
 //   signs/signs.bin.gz  signs (local frames) and their elements (boxes, glyph quads)  — format in format.js
 //   signs/signs.json    colour palette, glyph atlas UVs
 //   signs/atlas.webp    signed-distance glyph atlas (OFL fonts; licences in signs/source.json)
-// Every name is drawn by us (text in the brand colours, similar typeface); no logo artwork.
+//   signs/logos.webp    colour atlas of the real shop logos (sources and licences: pipeline/signs/logos/SOURCES.md)
+// Known chains carry their real logo (trademarks of their owners, shown only to depict the real shops); other shops
+// keep their name as text.
 //
-// Rendering: one merged static mesh (PBR, vertex colours, SDF text with alpha-to-coverage) + one for the lit
+// Rendering: one merged static mesh (PBR, vertex colours, SDF text with alpha-to-coverage, logo quads
+// from an opaque mipmapped atlas) + one for the lit
 // parts (pharmacy crosses): 2 draw calls, ~0 ms CPU per frame. No colliders (flat on walls / above head height).
 // Loaded after `ready` (pattern: boats). `?signsNow` loads at once.
 // Hidden buildings (ARCHITECTURE §5.6): signs on a building in ctx.hiddenBuildings / ctx.hiddenBuildingParts are left
@@ -39,10 +42,11 @@ export default {
         ctx.assets.loadBinary('signs/signs.bin.gz'),
       ]).then(async ([meta, buf]) => {
         if (disposed) return;
-        const tex = await loadAtlas(THREE, ctx, meta.atlas.file);
-        if (disposed) { tex.dispose(); return; }
+        const [tex, logos] = await Promise.all([loadAtlas(THREE, ctx, meta.atlas.file, false),
+          loadAtlas(THREE, ctx, meta.logos.file, true)]);
+        if (disposed) { tex.dispose(); logos.dispose(); return; }
         const t1 = performance.now();
-        built = build(THREE, ctx, root, meta, parseSigns(buf), tex, stats);
+        built = build(THREE, ctx, root, meta, parseSigns(buf), { tex, logos }, stats);
         stats.buildMs = Math.round((performance.now() - t1) * 10) / 10;
         stats.loadMs = Math.round(performance.now() - t0);
         if (ctx.timings?.layers) ctx.timings.layers.signsData = stats.loadMs;
@@ -68,11 +72,11 @@ export default {
   },
 };
 
-async function loadAtlas(THREE, ctx, rel) {
+async function loadAtlas(THREE, ctx, rel, colour) {
   const url = ctx.assets.dataUrl ? ctx.assets.dataUrl(rel) : `data/${rel}`;
   const tex = await new Promise((resolve, reject) => new THREE.TextureLoader().load(url, resolve, undefined, reject));
   tex.flipY = false;
-  tex.colorSpace = THREE.NoColorSpace;          // distances, not colours
+  tex.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;   // glyph atlas: distances, not colours
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
@@ -81,18 +85,22 @@ async function loadAtlas(THREE, ctx, rel) {
   return tex;
 }
 
-function material(THREE, tex, lit) {
+function material(THREE, { tex, logos }, lit) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, alphaToCoverage: true });
   m.name = lit ? 'signs-lit' : 'signs';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uSdf = { value: tex };
+    sh.uniforms.uLogos = { value: logos };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aSdfUv;\nattribute vec2 aMat;\nvarying vec2 vSdfUv;\nvarying vec2 vMat;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSdfUv = aSdfUv;\nvMat = aMat;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uSdf;\nvarying vec2 vSdfUv;\nvarying vec2 vMat;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uSdf;\nuniform sampler2D uLogos;\nvarying vec2 vSdfUv;\nvarying vec2 vMat;')
       .replace('#include <alphatest_fragment>', `
-        if (vSdfUv.x >= 0.0) {
+        if (vSdfUv.x >= 1.5) {
+          // a real logo on its fascia colour: opaque tile, trilinear + anisotropic (no shimmer at distance)
+          diffuseColor.rgb *= texture2D(uLogos, vSdfUv - 2.0).rgb;
+        } else if (vSdfUv.x >= 0.0) {
           // signed distance: 0.5 = glyph edge; a slight negative mip bias keeps distant letters crisp
           float sd = texture2D(uSdf, vSdfUv, -0.45).r;
           float w = clamp(fwidth(sd) * 0.75, 0.004, 0.25);
@@ -124,9 +132,9 @@ function geometry(THREE, a) {
   return g;
 }
 
-function build(THREE, ctx, root, meta, data, tex, stats) {
+function build(THREE, ctx, root, meta, data, atlases, stats) {
   const meshes = [];
-  const mats = { main: material(THREE, tex, false), lit: material(THREE, tex, true) };
+  const mats = { main: material(THREE, atlases, false), lit: material(THREE, atlases, true) };
   let nHidden = -1, nParts = -1;   // hide state seen by the last build (no per-frame allocation to compare)
   const make = (c) => {
     for (const m of meshes) { m.geometry.dispose(); root.remove(m); }
@@ -164,7 +172,7 @@ function build(THREE, ctx, root, meta, data, tex, stats) {
       if (typeof offHidden === 'function') offHidden();
       for (const m of meshes) { m.geometry.dispose(); root.remove(m); }
       mats.main.dispose(); mats.lit.dispose();
-      tex.dispose();
+      atlases.tex.dispose(); atlases.logos.dispose();
     },
   };
 }

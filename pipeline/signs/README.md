@@ -1,13 +1,24 @@
 # Signs (Wave 7, city life)
 
 Storefront signs on Lausanne's streets: shops, supermarkets, pharmacies, banks, post offices, cafés, restaurants,
-hotels, cinemas. Real names (OpenStreetMap + Overture), our own drawing: text in the brand's colours with an OFL
-typeface of a similar style, baked into one signed-distance-field atlas. No logo artwork is copied.
+hotels, cinemas. Real names (OpenStreetMap + Overture). Chains carry their real logo (`logos/*.svg`, one colour atlas);
+the other shops have text in an OFL typeface from one signed-distance-field atlas.
+
+**Logos.** `logos/<id>.svg` + `logos/sources.json` (where each file comes from, its licence, what was changed;
+`logos/SOURCES.md` is the readable version). They are trademarks of their owners, shown only to depict the real shops
+in a non-commercial project. `logo_styles.py` says which shop names get which logo, the fascia colour behind it, its size,
+blade sign and window vinyl. To add one: put the SVG there, add the `sources.json` entry and a `logo_styles.py` line, run
+`build.py`. A logo no shop uses fails `test/signs.test.js`. Bike-share docks stay generic.
 
 ```
 .venv/bin/python pipeline/signs/fetch_pois.py     # once: Overpass -> data-raw/signs/pois.json (cached)
 # fonts: data-raw/signs/fonts/*.ttf + OFL-*.txt (google/fonts, ofl/<family>; see public/data/signs/source.json)
-.venv/bin/python pipeline/signs/build.py          # ~15 s -> public/data/signs/*  (TRACE=<name> prints placement)
+.venv/bin/python pipeline/signs/build.py          # -> public/data/signs/*  (TRACE=<name> prints placement; --fast while
+                                                  #    iterating: bigger atlas files, don't commit those)
+GAME_URL=http://127.0.0.1:<port> node pipeline/signs/raycast.mjs --probe    # where the rendered walls are (only what is new; --all)
+.venv/bin/python pipeline/signs/build.py          # again when the probe found new positions
+node pipeline/buildings/shopfronts.mjs            # glass shopfronts under the signs
+.venv/bin/python pipeline/signs/logo_views.py out.json 'Migros#1' 'Zara@8'   # rider-height views for tools/shot.mjs
 ```
 
 Check views (dev server on :5283): `views.py` writes `tools/shot.mjs` views (street cameras or "look at sign X"),
@@ -27,20 +38,26 @@ rendered buildings (used to anchor hotel names on walls the footprint file lacks
    (≤ 9 m per shop, 14 m hotels / supermarkets, 34 m big stores); closer than 2 m: the more important one wins.
 4. **Height.** Fascia centre = street + 3.15 m (`base + plinth − 0.5` of the facade shader's shop fascia), at least
    2.75 m above the uphill end of the slot; bridges use the deck height. Where the buildings layer hangs awnings
-   (`details.bin.gz`), signs go 0.3 m above the awning top so the canvas doesn't hide them.
-5. **Styles** (`styles.py`): brand table (Migros, Coop, Denner, Manor, Globus, pharmacies, BCV, UBS, La Poste,
-   k kiosk, chains…) and neutral styles for the rest, hashed from the name: boards in 14 colour pairs, individual
-   letters (painted or brushed metal, with a darker return for thickness), serif / sans / condensed / script.
+   (`details.bin.gz`), signs go at least 0.28 m above the awning top so the canvas doesn't hide them; without room for
+   that under the first-floor sills the name goes on the awning (chains: their fascia on the canopy front). One awning
+   belongs to one shop.
+5. **Styles**: `logo_styles.py` first (real logos), then the text table of `styles.py` for chains whose logo is missing,
+   and neutral styles for the rest, hashed from the name: boards in 14 colour pairs, individual
+   letters (painted or brushed metal, with a darker return for thickness), serif / sans / condensed / script, capitals
+   set tight or spaced.
    Cafés and restaurants write their name on the awning valance when there is one; ~⅓ get a blade sign; every
    pharmacy gets the lit green cross; named hotels get their name on the main facade (hand-checked positions).
 6. **Atlas.** Every glyph used, rendered at 4× and turned into a signed distance field (spread 7 px, 52 px/em),
-   shelf-packed into one 2048² greyscale webp (lossless).
+   shelf-packed into one 2048² greyscale webp (lossless). Logos: one opaque tile per (logo, fascia colour) in
+   `logos.webp` (138 px per metre, 10 px gutter in the fascia colour so mipmaps don't bleed); one-colour logos cut out
+   of a wall or a window are glyphs of the SDF atlas (font `@<logo id>`).
 
 ## Output (`public/data/signs/`)
 | file | content |
 |---|---|
-| `signs.bin.gz` | `CMS2`: signs (local frame) + elements (boxes, text runs) — format in `src/world/signs/format.js` |
+| `signs.bin.gz` | `CMS4`: signs (local frame) + elements (boxes, text runs) — format in `src/world/signs/format.js` |
 | `signs.json` | colour palette (sRGB, metalness, roughness, lit), glyph metrics + atlas UVs |
 | `atlas.webp` | SDF glyph atlas |
+| `logos.webp` | colour logo atlas, sampled by the same material (no extra draw call) |
 | `shopfronts.json` | hand-off to the facades owner: `{building, x0, z0, x1, z1, y, kind, name, brand?}` per sign slot |
 | `source.json` | sources, fonts, licences, brand counts |

@@ -50,3 +50,30 @@ test('walls: geometry builds, colliders register', async () => {
   assert.equal(r.walls, segs.length);
   assert.ok(segs.length > 1000);
 });
+
+test('no wall stands where a metro train passes in the open (w14, Grancy and the m1)', () => {
+  const metro = JSON.parse(fs.readFileSync(data('metro/metro.json'), 'utf8'));
+  const segs = [];
+  for (const l of metro.lines) for (const t of l.tracks) {
+    for (let i = 0; i + 5 < t.pts.length; i += 3) segs.push([l.id, ...t.pts.slice(i, i + 6)]);
+  }
+  const hit = [];
+  json.walls.forEach((w, n) => {
+    let m = 0;
+    for (let i = 0; i + 7 < w.p.length; i += 4) {
+      const [ax, az, , , bx, bz] = w.p.slice(i, i + 8), L = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.round(L));
+      for (let j = 0; j < k; j++) {
+        const f = (j + 0.5) / k, x = ax + (bx - ax) * f, z = az + (bz - az) * f;
+        const base = w.p[i + 2] + (w.p[i + 6] - w.p[i + 2]) * f, top = w.p[i + 3] + (w.p[i + 7] - w.p[i + 3]) * f;
+        for (const [, x0, z0, y0, x1, z1, y1] of segs) {
+          const dx = x1 - x0, dz = z1 - z0, t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
+          const y = y0 + (y1 - y0) * t;
+          // half a train is 1.22 m wide; 0.3 m over the rail to its roof
+          if (Math.hypot(x0 + dx * t - x, z0 + dz * t - z) < 1.3 && top > y + 0.3 && base < y + 3.6) { m += L / k; break; }
+        }
+      }
+    }
+    if (m > 1) hit.push(`${n} ${w.k} ${w.id ?? w.w}: ${m.toFixed(1)} m at (${w.p[0]}, ${w.p[1]})`);
+  });
+  assert.deepEqual(hit, []);
+});

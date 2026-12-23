@@ -2,10 +2,10 @@
 """Storefront signs: OSM + Overture POIs -> signs on the real swissBUILDINGS3D walls + an SDF text atlas.
 
   .venv/bin/python pipeline/signs/fetch_pois.py      # once: Overpass -> data-raw/signs/pois.json
-  .venv/bin/python pipeline/signs/build.py           # -> public/data/signs/*
+  .venv/bin/python pipeline/signs/build.py [--fast]  # -> public/data/signs/* (--fast: while iterating, bigger atlases)
 
 Outputs (public/data/signs/):
-  signs.bin.gz     'CMS2' | u32 nSigns | u32 nElems
+  signs.bin.gz     'CMS4' | u32 nSigns | u32 nElems
                    signs: nSigns × (f32 x, y, z, heading, u32 firstElem, u16 count, u8 kind, u8 flags)  24 B
                    elems: boxes  (u8 type 0|3, u8 colour, u16 0, i16 u, v, w [mm], u16 su, sv, sw [mm])     16 B
                           text   (u8 type 4-7, u8 colour, u16 n, i16 u, v, w [mm], u16 em [mm], i16 track [1/1000 em],
@@ -13,10 +13,12 @@ Outputs (public/data/signs/):
                    A sign is a local frame: origin (x, y, z), heading = its front normal (dir = (sin h, 0, -cos h)),
                    u = to the right as seen from the front, v = up, w = out of the front face.
                    Types: 0 box (centre, size), 3 lit box; 4 text facing +w, 5 text facing -w (blade backs: reads
-                   correctly from behind), 6 lit text +w, 7 lit text -w. Text: centred on u, baseline at v.
+                   correctly from behind), 6 lit text +w, 7 lit text -w; 8 / 9 logo quad facing +w / -w (a box record,
+                   u16 = index into signs.json logos.uv). Text: centred on u, baseline at v.
   signs.json       { colours: [[r, g, b, metal, rough, lit]...] (sRGB 0-255), glyphs: [[advance, x0, y0, x1, y1, u0, v0,
                    u1, v1]...] (em units, y up from the baseline, quad incl. SDF padding; atlas UV v down from the top;
                    spaces have only the advance), atlas: {file, w, h, spread, pxPerEm} }
+  logos.webp       colour atlas of the real shop logos (pipeline/signs/logos/*.svg, logo_styles.py), opaque tiles
   atlas.webp       single-channel signed-distance glyph atlas (0.5 = glyph edge), stored as grey
   shopfronts.json  hand-off to the facades owner: [{building, x0, z0, x1, z1, kind, name}]
   source.json      data sources, fonts and their licences
@@ -49,6 +51,7 @@ from shapely.strtree import STRtree
 sys.path.insert(0, os.path.dirname(__file__))
 from styles import (AWNING_TEXT, BLACK, BOARD_PALETTE, BRANDS, CAFE, FONTS, HOTELS, LETTER_COLORS, PHARMA_GREEN,  # noqa: E402
                     SANS, SERIF, WHITE)
+from logo_styles import LOGOS, logo_of  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public/data/signs')
@@ -59,6 +62,7 @@ MAX_WALL = 12.0          # POI -> wall
 DEDUPE = 25.0
 FASCIA_C = 3.15          # fascia centre above the street (facade shader: base + plinth - 0.5, plinth 3.4-3.9)
 DEBUG = '--debug' in sys.argv
+WEBP_METHOD = 1 if '--fast' in sys.argv else 6     # --fast: bigger atlas files, for iterating
 TRACE = os.environ.get('TRACE', '').lower()
 
 
@@ -558,6 +562,10 @@ class Fonts:
     def glyph(self, key, ch):
         """em-space metrics: advance, quad box incl. SDF padding (x0, y0, x1, y1; y up from the baseline)."""
         k = (key, ch)
+        if key[0] == '@':        # a one-colour logo as a glyph: 1 em = the logo's height, baseline = its bottom
+            pad = SPREAD / LOGO_S
+            asp = ART.aspect(key[1:])
+            return asp, (-pad, -pad, asp + pad, 1 + pad)
         if k not in self.metrics:
             ft = self.font(key)
             adv = ft.getlength(ch) / REF
@@ -576,6 +584,8 @@ class Fonts:
         return self.used[k]
 
     def cap(self, key):
+        if key[0] == '@':
+            return 1.0
         bb = self.font(key).getbbox('H', anchor='ls')
         return -bb[1] / REF
 
@@ -584,6 +594,62 @@ class Fonts:
 
 
 FONTS_ = Fonts()
+
+
+# ------------------------------------------------------------------ real logos (pipeline/signs/logos/*.svg)
+LOGO_S = 54             # atlas px of a logo drawn as an SDF glyph (its height)
+LOGO_PPM = 138          # colour atlas px per metre of sign (one texel per pixel at ~7 m, 900 px high view)
+LOGO_DIR = os.path.join(ROOT, 'data-raw/signs/logos')
+LOGO_PAD = 0.06         # margin of fascia colour kept around the artwork (share of its height)
+
+
+class Art:
+    """The logos in use: masters rasterised by logos.mjs, one opaque tile per (logo, fascia colour, tint)."""
+
+    def __init__(self):
+        self.index = None
+        self.tiles = {}      # (id, bg, tint) -> [tile index, largest drawn height in m]
+        self.cands = []      # every shop of a known brand: (brand key, logo key or None, name, x, z)
+
+    def load(self):
+        subprocess.run(['node', os.path.join(ROOT, 'pipeline/signs/logos.mjs')], check=True)
+        self.index = json.load(open(os.path.join(LOGO_DIR, 'index.json')))
+
+    def has(self, lid):
+        return lid in self.index
+
+    def aspect(self, lid):
+        e = self.index[lid]
+        return e['w'] / e['h']
+
+    def tile(self, lid, bg, tint, h):
+        t = self.tiles.setdefault((lid, bg, tint), [len(self.tiles), 0.0])
+        t[1] = max(t[1], h)
+        return t[0]
+
+    def border(self, lid):
+        """The colour of a logo that brings its own panel, taken just inside its left edge."""
+        im = self.master(lid)
+        px = np.asarray(im)[im.height // 3: 2 * im.height // 3, 6:12, :3].reshape(-1, 3)
+        return '#%02x%02x%02x' % tuple(int(v) for v in np.median(px, axis=0))
+
+    def master(self, lid):
+        return Image.open(os.path.join(LOGO_DIR, lid + '.png')).convert('RGBA')
+
+
+ART = Art()
+
+
+def hex_rgb(c):
+    return tuple(int(c.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def put_art(sg, st, uc, vc, h, w_, back=False):
+    """The logo of style st, h m high, centred on (uc, vc), on the face w_ (facing -w when back)."""
+    lid, m = st['art'], h * LOGO_PAD
+    i = ART.tile(lid, st['bg'], st.get('tint'), h)
+    sg.el.append((9 if back else 8, PAL('#ffffff', 0.0, 0.42), i, uc, vc, w_, h * ART.aspect(lid) + 2 * m, h + 2 * m, 0.0))
+    sg.logo = lid
 
 
 def clean_text(s, upper=False, font=None):
@@ -730,6 +796,34 @@ def brand_of(p):
     return None, None
 
 
+# lettering by trade (shop / amenity / cuisine words of the POI): jewellers in light romans, hairdressers thin or
+# scripted, garages and phone shops in heavy grotesques, bookshops in book faces...
+TRADE_FONTS = [
+    (('jewel', 'watch', 'perfum', 'boutique', 'fashion', 'leather', 'antique', 'art', 'gallery', 'interior'),
+     ['roman', 'roman-r', 'didone-r', 'geo-l', 'bask', 'didone']),
+    (('clothes', 'shoes', 'bag'), ['geo-l', 'didone', 'grotesk-m', 'roman-r', 'cond2', 'geo']),
+    (('hairdresser', 'beauty', 'massage', 'cosmetics', 'nail', 'florist'), ['script', 'geo-l', 'didone-r', 'deco', 'grotesk-m', 'cond2']),
+    (('books', 'stationery', 'wine', 'cheese', 'chocolate', 'confectionery', 'tea', 'deli', 'butcher'),
+     ['bask', 'serif', 'slab', 'roman', 'script', 'didone']),
+    (('electronics', 'mobile', 'computer', 'car', 'bicycle', 'sports', 'hardware', 'convenience', 'kiosk', 'laundry', 'fitness', 'copyshop'),
+     ['grotesk', 'cond', 'bebas', 'geo', 'cond2', 'grotesk']),
+    (('estate', 'insurance', 'travel', 'optician', 'bank', 'employment', 'lawyer'), ['grotesk-m', 'geo', 'geo-l', 'bask', 'grotesk']),
+    (('pizza', 'italian', 'french', 'regional'), ['script', 'serif', 'bask', 'didone', 'slab']),
+    (('burger', 'kebab', 'asian', 'sushi', 'chinese', 'thai', 'fast_food', 'chicken'), ['bebas', 'cond', 'geo', 'slab', 'round-b']),
+    (('bar', 'pub', 'nightclub'), ['deco', 'slab', 'bebas', 'script', 'cond2']),
+]
+
+
+def trade_font(p, hsh):
+    t = p.get('tags') or {}
+    words = ' '.join(str(t.get(k, '')) for k in ('shop', 'amenity', 'cuisine', 'craft', 'office', 'leisure', 'tourism')).lower()
+    words = re.findall(r'[a-z_]+', words)
+    for keys, fonts in TRADE_FONTS:
+        if any(w.startswith(k) for w in words for k in keys):
+            return fonts[(hsh >> 8) % len(fonts)]
+    return None
+
+
 def generic_style(p, hsh, ped=False):
     cat = p['cat']
     r = (hsh >> 4) % 100
@@ -739,18 +833,22 @@ def generic_style(p, hsh, ped=False):
         font = ['geo', 'grotesk', 'geo-l', 'serif'][(hsh >> 8) % 4]
     else:
         font = (SERIF if (hsh >> 12) % 3 == 0 else SANS)[(hsh >> 8) % (len(SERIF) if (hsh >> 12) % 3 == 0 else len(SANS))]
+    if cat != 'pharmacy':
+        font = trade_font(p, hsh) or font
     upper = font in ('bebas', 'roman', 'roman-r', 'cond', 'cond2') or (hsh >> 16) % 3 == 0
     if font == 'script':
         upper = False
+    # spaced capitals, as sign writers set them: none, a little or a lot (roman / light faces)
+    track = [0.0, 0.0, 0.04, 0.08][(hsh >> 18) % 4] + (0.06 if font in ('roman', 'roman-r', 'didone-r', 'geo-l', 'deco') else 0.0) if upper else 0.0
     if cat == 'pharmacy':
         bg, fg = [(WHITE, PHARMA_GREEN), (PHARMA_GREEN, WHITE), ('#f4f3ef', '#1d6b3a')][(hsh >> 20) % 3]
         return dict(font=font, upper=True, form='board', bg=bg, fg=fg, blade='cross')
     if r < 52:
         bg, fg = BOARD_PALETTE[(hsh >> 20) % len(BOARD_PALETTE)]
-        st = dict(font=font, upper=upper, form='board', bg=bg, fg=fg)
+        st = dict(font=font, upper=upper, form='board', bg=bg, fg=fg, track=track)
     else:
         fg = LETTER_COLORS[(hsh >> 20) % len(LETTER_COLORS)]
-        st = dict(font=font, upper=upper, form='letters', fg=fg, cap=0.28 + 0.14 * ((hsh >> 24) % 4) / 3)
+        st = dict(font=font, upper=upper, form='letters', fg=fg, cap=0.28 + 0.14 * ((hsh >> 24) % 4) / 3, track=track)
     # blades: the old town's pedestrian streets are full of them (photos rue-de-bourg-1, rue-st-francois-1)
     q = (hsh >> 27) % 20
     if q < (11 if ped else 8 if cat in ('cafe', 'restaurant', 'bar', 'bakery') else 4):
@@ -761,17 +859,21 @@ def generic_style(p, hsh, ped=False):
 def compose_board(sg, name, st, slot_w, hsh, y_lim=None):
     """Fascia board centred on the sign origin (v = 0)."""
     big = st.get('big')
-    Hb = st.get('h', 0.95 if big else [0.58, 0.66, 0.74, 0.82][hsh % 4])
+    Hb = st.get('h', 0.95 if big else 0.7 if st.get('art') else [0.58, 0.66, 0.74, 0.82][hsh % 4])
     if y_lim:
         Hb = min(Hb, y_lim)
+    if st.get('art'):
+        return compose_logo_board(sg, st, slot_w, Hb)
     cap = Hb * (0.46 if st['font'] not in ('script',) else 0.36)
     logo = st.get('logo')
     lw = Hb * 0.86 if logo in ('cross', 'mbox', 'keys', 'bcv') else 0.0
     pad = Hb * 0.55
     max_w = slot_w - 2 * pad - lw - 0.3
-    s, em, tw = fit_text(st.get('text') or name, st['font'], st['upper'], cap, max_w)
+    tr = 0.0 if st.get('parts') else st.get('track', 0.0)
+    s, em, tw = fit_text(st.get('text') or name, st['font'], st['upper'], cap, max_w / (1 + tr * 1.4))
     if not s:
         return False
+    tw += tr * em * max(len(s) - 1, 0)
     full = (hsh >> 3) % 3 == 0 or big
     bw = min(slot_w - 0.3, max(tw + 2 * pad + lw, min(slot_w * 0.9, tw + lw + 6.0) if full else 0))
     bw = max(bw, tw + lw + 2 * Hb * 0.25)
@@ -800,8 +902,75 @@ def compose_board(sg, name, st, slot_w, hsh, y_lim=None):
             x0 += pw
     else:
         sg.text(s, st['font'], em, uc, -em * capr / 2, 0.096, PAL(st['fg'], 0.0, 0.4, lit=1 if st.get('lit') else 0),
-                lit=bool(st.get('lit')))
+                lit=bool(st.get('lit')), track=tr)
     sg.span = bw
+    return True
+
+
+def board_box(sg, W_, H_, bg, w0=0.02, w1=0.09):
+    sg.box(-W_ / 2, W_ / 2, -H_ / 2, H_ / 2, w0, w1, PAL(bg, 0.0, 0.42))
+    for v in (-H_ / 2, H_ / 2):       # thin metal frame
+        sg.box(-W_ / 2 - 0.012, W_ / 2 + 0.012, v - 0.01, v + 0.01, w0 - 0.005, w1 + 0.004, PAL('#3a3a3a', 0.6, 0.5))
+
+
+def compose_logo_board(sg, st, slot_w, Hb):
+    """A chain's fascia: its colour across the shopfront with the real logo on it (and its wording, `text`)."""
+    asp = ART.aspect(st['art'])
+    if slot_w < 0.8:
+        return False
+    h = Hb * st['fit']
+    tw = em = 0.0
+    if st.get('text'):
+        em = Hb * 0.36 / FONTS_.cap(st['font'])
+        tw = FONTS_.width(st['font'], st['text']) * em + 0.3 * Hb
+    max_w = slot_w - 0.3 - 0.36 * Hb
+    k = min(1.0, max_w / (h * asp + tw))
+    if tw and k < 0.75:               # no room for the wording: the mark alone
+        tw, k = 0.0, min(1.0, max_w / (h * asp))
+    h, tw, em = h * k, tw * k, em * k
+    if h < 0.1:
+        return False
+    if k < 0.8:
+        Hb = max(h / st['fit'], Hb * 0.7)
+    lw = h * asp
+    # the fascia runs along most of the shopfront, as chains do (at most ~3 logo widths)
+    bw = min(slot_w - 0.3, max(lw + tw + 0.36 * Hb, min(slot_w * 0.92, 3.2 * (lw + tw) + 1.5)))
+    board_box(sg, bw, Hb, st['bg'])
+    put_art(sg, st, -tw / 2, 0.0, h, 0.0935)
+    if tw:
+        t_ = tw - 0.3 * Hb * k
+        sg.text(st['text'], st['font'], em, -tw / 2 + lw / 2 + 0.3 * Hb * k + t_ / 2, -em * FONTS_.cap(st['font']) / 2, 0.096,
+                PAL(st['fg'], 0.0, 0.4))
+    sg.span = bw
+    return True
+
+
+def compose_canopy(st, awn, signs):
+    """A chain under awnings: its fascia hangs on the front of the canopy (box over the valance, 1.42 m out; not probed), where
+    the street sees it. A wall sign right above the canvas is hidden behind it from below (QA w13 gare-09)."""
+    d = np.array([math.sin(awn['h']), -math.cos(awn['h'])])
+    c = np.array([awn['x'], awn['z']]) + d * 1.4
+    asp = ART.aspect(st['art'])
+    H_, W_ = 0.62 if asp < 1.7 else 0.46, awn['w'] + 0.04
+    sg = Sign(c[0], awn['y'] - 0.87 + H_ / 2, c[1], awn['h'], 'canopy')
+    h = min(H_ * 0.84 if asp < 3 else H_ * 0.66, (W_ - 0.2) / asp)
+    board_box(sg, W_, H_, st['bg'], 0.0, 0.045)
+    put_art(sg, st, 0.0, 0.0, h, 0.0485)
+    sg.span = W_
+    signs.append(sg)
+    return True
+
+
+def compose_vinyl(st, f, s, y, signs):
+    """A white cut-out of the logo on the shop window at eye level (glass: 4 cm proud of the wall)."""
+    lid = st['art']
+    asp = ART.aspect(lid)
+    h = min(0.2, 1.1 / asp)
+    c = f.at(s, 0.0)
+    sg = Sign(c[0], y, c[1], f.h, 'vinyl')
+    sg.text('X', '@' + lid, h, 0.0, -h / 2, 0.062, PAL('#f4f4f2', 0.0, 0.5))
+    sg.span = h * asp
+    signs.append(sg)
     return True
 
 
@@ -819,8 +988,15 @@ def compose_banner(p, st, f, s_pos, y_bot, hsh, signs, n=2, gap=2.6):
         sg = Sign(c[0], y_bot + H_ / 2, c[1], f.h + math.pi / 2, 'banner')
         sg.flags = 1
         sg.off = off
-        sg.box(-H_ / 2, H_ / 2, -W_ / 2, W_ / 2, -0.012, 0.012, PAL(st['bg'], 0.0, 0.85))
+        sg.box(-H_ / 2, H_ / 2, -W_ / 2, W_ / 2, -0.012, 0.012, PAL(st.get('banner_bg', st['bg']), 0.0, 0.85))
         sg.box(H_ / 2 - 0.02, H_ / 2 + 0.03, W_ / 2 - 0.02, off, -0.02, 0.02, PAL('#2a2a2a', 0.7, 0.45))   # rod
+        if st.get('art'):
+            h_ = min(0.5, (H_ - 0.5) / ART.aspect(st['art']))
+            for back in (False, True):
+                put_art(sg, dict(st, bg=st['banner_bg']), 0.0, 0.0, h_, -0.014 if back else 0.014, back=back)
+            signs.append(sg)
+            ok = True
+            continue
         m = 0.11
         for du, dv in ((-1, 0), (1, 0), (0, -1), (0, 1)):          # four-petal mark
             cu, cv = H_ / 2 - 0.32 + du * m, dv * m
@@ -838,6 +1014,15 @@ def compose_banner(p, st, f, s_pos, y_bot, hsh, signs, n=2, gap=2.6):
 
 def compose_letters(sg, name, st, slot_w, hsh, cap=None):
     cap = cap or st.get('cap', 0.3)
+    if st.get('art'):                 # the logo cut out and fixed on the wall: one SDF glyph
+        asp = ART.aspect(st['art'])
+        em = min(cap, (slot_w - 0.5) / asp)
+        if em < 0.1:
+            return False
+        sg.text('X', '@' + st['art'], em, 0.0, -em / 2, 0.03, PAL(st['fg'], 0.0, 0.45) if st['fg'][0] == '#' else PAL(st['fg']))
+        sg.span = em * asp
+        sg.logo = st['art']
+        return True
     logo = st.get('logo')
     lw = cap * 1.6 if logo else 0.0
     tr = st.get('track', 0.0)
@@ -923,6 +1108,23 @@ def compose_blade(p, st, f, s_pos, y_c, hsh, signs):
         sg.box(-a - 0.015, a + 0.015, -b - 0.015, b + 0.015, -0.05, 0.05, rim)
         signs.append(sg)
         return True
+    if st.get('art') and kind:        # the chain's blade: its logo on both sides
+        asp = ART.aspect(st['art'])
+        bg = st['bg'] if st['form'] == 'board' or not st.get('fg', '')[:1] == '#' else WHITE
+        h = 0.58 if asp < 1.25 else 0.76 / asp if asp < 4 else 0.92 / asp
+        W_, H_ = max(h * asp + 0.12, 0.5), max(h + 0.12, 0.26)
+        off = 0.2 + W_ / 2
+        c = f.at(s_pos, off)
+        sg = Sign(c[0], y_c, c[1], hb, 'blade')
+        sg.off = off
+        sg.box(-off, -W_ / 2, H_ / 2 + 0.03, H_ / 2 + 0.06, -0.012, 0.012, PAL('#2a2a2a', 0.7, 0.45))
+        sg.box(-off, -off + 0.02, -H_ / 2 + 0.05, H_ / 2 + 0.06, -0.025, 0.025, PAL('#2a2a2a', 0.7, 0.45))
+        sg.box(-W_ / 2, W_ / 2, -H_ / 2, H_ / 2, -0.035, 0.035, PAL(bg, 0, 0.42))
+        for sd in (1, -1):
+            put_art(sg, dict(st, bg=bg, tint=st.get('tint') or (st['fg'] if st['form'] == 'letters' and st['fg'][0] == '#' else None)),
+                    0.0, 0.0, h, sd * 0.0385, back=sd < 0)
+        signs.append(sg)
+        return True
     W_ = [0.5, 0.6, 0.7][hsh % 3]
     H_ = [0.5, 0.6, 0.45, 0.7][(hsh >> 2) % 4]
     off = 0.2 + W_ / 2
@@ -971,8 +1173,8 @@ def compose_valance(p, st, awn, f, hsh, signs):
     d = np.array([math.sin(hd), -math.cos(hd)])
     c = np.array([awn['x'], awn['z']]) + d * (1.425 + 0.0)
     sg = Sign(c[0], awn['y'] - 0.675, c[1], hd, 'valance')
-    font = st['font'] if st['font'] in CAFE + SANS + SERIF else 'serif'
-    s, em, tw = fit_text(p['name'], font, st['upper'], 0.12, awn['w'] * 0.86, min_cap=0.07)
+    font = st['font'] if st['font'] in CAFE + SANS + SERIF + ['round-b'] else 'serif'
+    s, em, tw = fit_text(p['name'], font, st['upper'], 0.14, awn['w'] * 0.88, min_cap=0.06)
     if not s:
         return False
     capr = FONTS_.cap(font)
@@ -1064,6 +1266,7 @@ def landmark_ids(rings):
 LANDMARK_NAME = re.compile(r'^(tour du beffroi|beffroi|cath[ée]drale|[ée]glise|temple|chapelle|basilique)\b', re.I)
 FREESTANDING_TOTEMS = False   # kiosk totems need a kiosk model under them (none yet)
 HEAD = 2.15        # sign bottom over the uphill end of its slot (m)
+AWN_CLEAR = 0.28   # sign bottom over an awning's top: nearer, the canvas hides it from the street (QA w13 gare-09)
 SILL_GAP = 0.22    # sign top under the sill line (the sill stone and window surround reach ~0.17 m below it)
 FLOOR_REQ = os.path.join(ROOT, 'data-raw/signs/floor-req.json')
 FLOOR_RES = os.path.join(ROOT, 'data-raw/signs/floor-res.json')
@@ -1104,7 +1307,7 @@ def scale_sign(sg, k):
     """Shrink a wall sign uniformly about its origin (boards, letters: a smaller fascia fits under the sills)."""
     el = []
     for e in sg.el:
-        if e[0] >= 4:
+        if 4 <= e[0] < 8:
             t, col, gids, u, v, w, em, track = e
             el.append((t, col, gids, u * k, v * k, w, em * k, track))
         else:
@@ -1133,6 +1336,8 @@ def wall_backed(shopfronts, skipped):
     """Same wall-coverage rule as pipeline/buildings/shopfronts.mjs (floorlines `cov`): a shopfront whose rendered
     wall backs less than 1.9 m of it gets no panel there, so it is not handed over (QA w12 flon-27 / gare-11)."""
     req = [[str(i), e['building'], *[round(v, 2) for v in e['_seg']]] for i, e in enumerate(shopfronts)]
+    probes = json.load(open(PROBE_RES)) if os.path.exists(PROBE_RES) else {}
+    preq = json.load(open(PROBE_REQ))
     rq, rs = FLOOR_REQ.replace('.json', '-sf.json'), FLOOR_RES.replace('.json', '-sf.json')
     json.dump(req, open(rq, 'w'))
     subprocess.run(['node', os.path.join(ROOT, 'pipeline/signs/floorlines.mjs'), rq, rs], check=True)
@@ -1141,6 +1346,20 @@ def wall_backed(shopfronts, skipped):
     for i, e in enumerate(shopfronts):
         seg = e.pop('_seg')
         r = res.get(str(i))
+        if not r:
+            # no wall of that building here in the floor-line data: ask the raycast (3 rays), and no glass box standing
+            # free on the pavement (QA w13 stfrancois-02, Rue du Lion-d'Or)
+            x0, z0, x1, z1 = seg
+            L = math.hypot(x1 - x0, z1 - z0)
+            nx, nz = (z1 - z0) / L, -(x1 - x0) / L
+            keys = []
+            for q in (0.15, 0.5, 0.85):
+                x, z, y = x0 + (x1 - x0) * q, z0 + (z1 - z0) * q, e['ybot'] - 0.6
+                keys.append(f'sf{x:.1f},{y:.1f},{z:.1f}')
+                preq.append([keys[-1], round(x, 2), round(y, 2), round(z, 2), round(nx, 4), round(nz, 4)])
+            if sum(q in probes and (probes[q] is None or abs(probes[q]) > 1.0) for q in keys) >= 2:
+                skipped['shopfront: no rendered wall'] += 1
+                continue
         if r and r.get('cov'):
             L = math.hypot(seg[2] - seg[0], seg[3] - seg[1])
             a = r['cov'][0] + 0.1 if r['cov'][0] > 0.05 else 0.0
@@ -1149,6 +1368,7 @@ def wall_backed(shopfronts, skipped):
                 skipped['shopfront: rendered wall too short'] += 1
                 continue
         out.append(e)
+    json.dump(preq, open(PROBE_REQ, 'w'))
     return out
 
 
@@ -1194,6 +1414,7 @@ def hero_zones():
 
 def main():
     terr = Terrain()
+    ART.load()
     osm, ovt, n_osm = load_pois()
     pois = dedupe(osm, ovt)
     print(f'POIs: osm {n_osm}, overture {len(ovt)} -> {len(pois)} after dedupe')
@@ -1227,7 +1448,9 @@ def main():
     for p in pois:
         pt = Point(p['x'], p['z'])
         best = None
-        maxd = MAX_WALL if p.get('osm_type', 'node') == 'node' and p['cat'] not in ('hotel', 'supermarket', 'cinema') else 30.0
+        chain = p['ext'] == 'osm' and logo_of(p['brand'], p['name'])[0]
+        maxd = MAX_WALL if p.get('osm_type', 'node') == 'node' and p['cat'] not in ('hotel', 'supermarket', 'cinema') \
+            and not chain else 30.0      # chains fill big buildings: their node sits deep inside
         for j in ftree.query(pt.buffer(maxd)):
             j = int(j)
             d = fl[j].distance(pt)
@@ -1239,6 +1462,8 @@ def main():
             side = float(np.dot(np.array([p['x'], p['z']]) - f.a, f.n))
             if side < -0.5 and not any(polys[int(k)].contains(pt) for k in ptree.query(pt)):
                 sc += 6.0
+            if chain and f.L < 2.4:       # no room for a fascia on a wall stub: the wall next to it
+                sc += 8.0
             if best is None or sc < best[0]:
                 best = (sc, j)
         if TRACE and TRACE in p['name'].lower():
@@ -1333,6 +1558,8 @@ def main():
             sg.fixed = bool(hs.get('at'))
             st_h = dict(font=hs['font'], upper=True, form='letters', fg=hs['fg'], cap=hs['cap'], text=hs.get('text'),
                         track=hs.get('track', 0.0))
+            if hs.get('art') and ART.has(hs['art']):
+                st_h['art'] = hs['art']
             ok = compose_letters(sg, p['name'], st_h, min(width, 45.0), hsh, cap=hs['cap'])
             if ok:
                 signs.append(sg)
@@ -1353,6 +1580,10 @@ def main():
                 continue
             kept.append((s, p))
         n = len(kept)
+        # every awning belongs to one shop: the one whose stretch of wall it hangs on (two names were printed on one
+        # valance, QA w13 flon-12)
+        cuts = [(kept[k - 1][0] + kept[k][0]) / 2 for k in range(1, n)]
+        awn_owner = [(int(np.searchsorted(cuts, s_)), s_, a) for s_, a in f.awn]
         for k, (s, p) in enumerate(kept):
             if p.get('done'):
                 continue
@@ -1370,11 +1601,35 @@ def main():
                 skipped['hero lettering'] += 1
                 continue
             bkey, st = brand_of(p)
+            lkey, lst = logo_of(p['brand'], p['name'])
+            if lkey and ART.has(lst.get('art', lkey)):
+                if lst['bg'] == 'art':
+                    lst['bg'] = ART.border(lst.get('art', lkey))
+                st = dict(lst, art=lst.get('art', lkey), font=lst.get('font', 'grotesk'), upper=False)
+                bkey = bkey or lkey
+                if lkey == 'globus' and p['name'].lower() == 'globus':
+                    st['yabove'] = 12.5          # photo globus-1 (Rue Centrale): panel at the 4th floor
+                if lkey == 'manor':
+                    st['form'] = 'banner'        # photo manor-1 (Rue St-Laurent): vertical banners
+                    st['banner_bg'] = '#2a2230'
+            else:
+                lkey = None
             if bkey:
                 brands_found[bkey] += 1
+            if (bkey or (p['brand'] and p['ext'] == 'osm')) and 'concert hall' not in p['name'].lower():       # Overture's brand guesses are unreliable
+                ART.cands.append((bkey or p['brand'].lower(), lkey, p['name'], *(float(v) for v in f.at(s))))
             big = st and st.get('big')
             maxw = 34.0 if big else (14.0 if p['cat'] in ('hotel', 'supermarket', 'cinema') else 9.0)
             lo, hi = max(lo, s - maxw / 2), min(hi, s + maxw / 2)
+            if fl_ and fl_.get('cov') and fl_['cov'][1] - fl_['cov'][0] > 1.5:
+                # not past the corner of the rendered wall (QA w13 oldtown-15: Le Comptoir des 3 Places in mid-air)
+                c0, c1 = fl_['cov']
+                if fl_['flip']:
+                    c0, c1 = f.L - c1, f.L - c0
+                if c0 - 0.5 <= s <= c1 + 0.5 and min(hi, c1) - max(lo, c0) >= 1.4:
+                    if lo < c0 - 0.05 or hi > c1 + 0.05:
+                        stats['slots clamped to the rendered wall'] += 1
+                    lo, hi = max(lo, c0 + 0.1), min(hi, c1 - 0.1)
             if TRACE and TRACE in p['name'].lower():
                 print('TRACE slot', p['name'], round(lo, 1), round(hi, 1), 'of', round(f.L, 1), [q['name'] for _, q in kept])
             if hi - lo < 1.2:
@@ -1383,7 +1638,9 @@ def main():
             sc = (lo + hi) / 2
             if p['cat'] == 'hotel':
                 hk = next((k_ for k_ in HOTELS if k_ in p['name'].lower()), None)
-                if hk is None:
+                if hk is None and lkey:
+                    pass             # a hotel chain with its real logo
+                elif hk is None:
                     st = dict(font=['didone', 'roman', 'serif', 'bask', 'geo-l'][hsh % 5], upper=True, form='letters',
                               fg=['brass', '#1a1a1a', 'brass', '#2b2b2b', 'gold'][(hsh >> 4) % 5], cap=0.32)
                 else:
@@ -1396,7 +1653,9 @@ def main():
                 if p['cat'] in ('bank', 'post'):
                     st = dict(st, form='board')
             st = dict(st)
-            if bkey and ped and st.get('form') == 'board' and not st.get('blade') and not st.get('big') and (hsh >> 9) % 5 < 2:
+            if lkey and st.get('blade') is not False and (st.get('blade') or ped or (hsh >> 9) % 5 < 2):
+                st['blade'] = 'logo'
+            if bkey and not lkey and ped and st.get('form') == 'board' and not st.get('blade') and not st.get('big') and (hsh >> 9) % 5 < 2:
                 st['blade'] = 'text'     # chains hang a blade in their colours too (C&A, Ochsner, Vögele...)
             # ground and fascia height for this slot
             ss = np.linspace(lo, hi, 6)
@@ -1410,7 +1669,8 @@ def main():
                 tt = rl.project(Point(*f.at(sc, 1.6)), normalized=True)
                 ys = road['ys']
                 gmin = gmax = float(np.interp(tt, np.linspace(0, 1, len(ys)), ys))
-            awn_in = [(s_, a) for (s_, a) in f.awn if lo - 0.3 <= s_ <= hi + 0.3]
+            awn_in = [(s_, a) for (s_, a) in f.awn if s_ + a['w'] / 2 > lo + 0.05 and s_ - a['w'] / 2 < hi - 0.05]   # over this slot
+            awn_own = [a for (o_, _, a) in awn_owner if o_ == k]
             awn_f = [a for (_, a) in f.awn]
             if awn_f:
                 # the awnings hang from the shop fascia (buildings: awning top = base + plinth - 0.55): signs go
@@ -1436,8 +1696,8 @@ def main():
                 if slot_w - 1.3 >= 2.0:
                     lo2, hi2 = (lo + 1.3, hi) if at_lo else (lo, hi - 1.3)
                     sc, slot_w = (lo2 + hi2) / 2, hi2 - lo2
-            if p['cat'] in ('cafe', 'restaurant', 'bar', 'bakery') and awn_in and not bkey:
-                for _, a in awn_in[:4]:
+            if p['cat'] in ('cafe', 'restaurant', 'bar', 'bakery') and awn_own and not lkey:
+                for a in awn_own[:4]:
                     if compose_valance(p, st, a, f, hsh, signs):
                         used_valance = True
                         stats['valance'] += 1
@@ -1448,15 +1708,14 @@ def main():
                 if awn_in:
                     yc = max(float(np.median([a['y'] for _, a in awn_in])) + 0.33, gmax + 2.75)
                     y_lim = 0.5
-                    if st.get('big'):     # big stores keep their full-height band, above the awnings
-                        yc += (st.get('h', 0.95) - 0.5) / 2
-                        y_lim = None
+                    if lkey and fl_:      # chains: as tall as the wall between the canvas and the sills allows
+                        y_lim = min(0.95, max(0.42, fl_['sill'] - SILL_GAP - max(a['y'] for _, a in awn_in) - AWN_CLEAR - 0.03))
                 c = f.at(sc, 0.0)
                 sg = Sign(c[0], yc, c[1], f.h, st.get('form', 'board'))
                 if st.get('yabove'):        # high panels / letters (Globus 4th floor, Pathé)
                     sg.y = gmin + st['yabove']
                 if st.get('form') == 'banner':
-                    ok = compose_banner(p, st, f, sc, gmin + 4.3, hsh, signs)
+                    ok = compose_banner(p, st, f, sc, gmin + 4.3 if not awn_in else max(gmin + 4.3, max(a['y'] for _, a in awn_in) + 0.3), hsh, signs)
                     if ok:
                         stats['banner'] += 1
                         stats_kind = 'banner'
@@ -1472,14 +1731,17 @@ def main():
                 else:
                     if 'bg' not in st:
                         st['bg'], st['fg'] = BOARD_PALETTE[(hsh >> 20) % len(BOARD_PALETTE)]
-                    ok = compose_board(sg, p['name'], st, slot_w, hsh, y_lim=y_lim)
+                    if lkey and awn_own and y_lim and y_lim < 0.6 and ART.aspect(st['art']) < 1.7:
+                        ok = False       # a compact mark would be tiny there: on the canopy front (below)
+                    else:
+                        ok = compose_board(sg, p['name'], st, slot_w, hsh, y_lim=y_lim)
                 if ok and sg is not None and fl_ and not st.get('yabove') and sg.y - yc < 1.5:
                     # keep the board / letters on the wall between window rows of the rendered facade: under the
                     # first-floor sills (QA w11 gare-11 / oldtown-10: 'H Coiffure' on the sills, B&O over the
                     # shutters), over its own awnings, at head height over the uphill end; a ground floor buried by a
                     # steep street moves the sign up one floor, between the window rows
                     v0, v1 = sign_vext(sg)
-                    floor_ = max(a['y'] for _, a in awn_in) + 0.03 if awn_in else -1e9
+                    floor_ = max(a['y'] for _, a in awn_in) + AWN_CLEAR if awn_in else -1e9
                     band = wall_band(fl_, floor_, v1 - v0, gmax, kmax=1)
                     for k_s in (0.85, 0.7, 0.6):
                         if band is not None:
@@ -1512,6 +1774,21 @@ def main():
                         sg.y = y_new
                         sign_top = sg.y + v1
                     sg.fl_off = fl_['off']
+                elif ok and sg is not None and awn_in and not st.get('yabove'):
+                    sg.y = max(sg.y, max(a['y'] for _, a in awn_in) + AWN_CLEAR - sign_vext(sg)[0])
+                if not ok and awn_own and st.get('form') != 'banner':
+                    # no wall free above the awnings: the name goes on them (chains: their fascia on the canopy front)
+                    mid = sorted(awn_own, key=lambda a: math.hypot(a['x'] - c[0], a['z'] - c[1]))
+                    if lkey:
+                        for a in mid[:2 if len(mid) > 3 else 1]:
+                            compose_canopy(st, a, signs)
+                        stats['canopy'] += 1
+                        stats_kind = 'canopy'
+                    else:
+                        for a in mid[:3]:
+                            if compose_valance(p, st, a, f, hsh, signs):
+                                stats['valance'] += 1
+                                stats_kind = 'valance'
                 if ok and sg is not None:
                     sg.room = max((slot_w - getattr(sg, 'span', slot_w)) / 2, 0.0)   # free wall on each side
                     signs.append(sg)
@@ -1575,6 +1852,14 @@ def main():
                 e['_seg'] = [float(v) for v in ((*b, *a) if flip_ else (*a, *b))]
                 shopfronts.append(e)
                 stats['shops'] += 1
+                if st.get('vinyl') and lkey and hi - lo > 2.5:
+                    sv = lo + (hi - lo) * (0.24 if hsh & 1 else 0.76)
+                    n_b = len(signs)
+                    pv = f.at(sv, 1.0)
+                    compose_vinyl(st, f, sv, float(terr.height(*pv)) + 1.55, signs)
+                    stats['vinyl'] += 1
+                    if fl_:
+                        signs[n_b].fl_off = fl_['off']
     # freestanding kiosk signs (kiosks in squares, no wall near)
     rl, rmeta = [], []
     for w in roads:
@@ -1619,7 +1904,9 @@ def main():
         if sg.bid in HERO_IDS:
             sg.flags |= 2
     snap_to_rendered_walls(signs, stats)
+    settle(signs, shopfronts, stats)
     shopfronts[:] = wall_backed(shopfronts, skipped)
+    print('logos on signs', sum(hasattr(sg, 'logo') for sg in signs), 'tiles', len(ART.tiles))
     print('signs', len(signs), dict(stats), 'skipped', dict(skipped))
     print('brands', brands_found.most_common())
     write(signs, shopfronts, stats, brands_found, n_osm, len(ovt), len(pois))
@@ -1639,10 +1926,10 @@ def sign_vext(sg):
     """Vertical extent (v0, v1) of a sign in its own frame, from its elements."""
     v0, v1 = 0.0, 0.0
     for e in sg.el:
-        if e[0] in (0, 3):
+        if e[0] in (0, 3, 8, 9):
             v0, v1 = min(v0, e[4] - e[7] / 2), max(v1, e[4] + e[7] / 2)
         else:
-            v0, v1 = min(v0, e[4] - 0.2 * e[6]), max(v1, e[4] + 0.75 * e[6])
+            v0, v1 = min(v0, e[4] - 0.2 * e[6]), max(v1, e[4] + (1.0 if getattr(sg, 'logo', None) else 0.75) * e[6])
     return v0, v1
 
 
@@ -1708,7 +1995,7 @@ def snap_to_rendered_walls(signs, stats):
     res = json.load(open(PROBE_RES)) if os.path.exists(PROBE_RES) else {}
     moved, dropped, slid, keep, later = 0, 0, 0, [], []
     for sg in signs:
-        if sg.kind == 'valance' or getattr(sg, 'fixed', False):
+        if sg.kind in ('valance', 'canopy') or getattr(sg, 'fixed', False):      # they hang on the awning front
             keep.append(sg)
             continue
         nx, nz = wall_normal(sg)
@@ -1733,6 +2020,16 @@ def snap_to_rendered_walls(signs, stats):
             continue
         req.append([key, round(wx, 2), round(sg.y, 2), round(wz, 2), round(nx, 4), round(nz, 4)])
         off = res.get(key)
+        half = getattr(sg, 'span', 0.0) / 2 - 0.1
+        ends = None
+        if half > 0.5 and sg.kind not in ('blade', 'cross', 'banner', 'totem', 'vinyl') and not sg.flags & 2:
+            # both ends of a wide sign too: a wall that bends towards the street swallowed the last letters
+            # ('Cave du Chardon', QA w13 oldtown-15)
+            rx, rz = -math.cos(sg.h), -math.sin(sg.h)
+            ends = [f'{key}#{half:.1f}{e}' for e in '-+']
+            for k_, e in zip(ends, (-half, half)):
+                req.append([k_, round(wx + rx * e, 2), round(sg.y, 2), round(wz + rz * e, 2), round(nx, 4), round(nz, 4)])
+            ends = [res.get(k_) for k_ in ends]
         if sg.flags & 2:          # hero blades / crosses: on the hero wall or not at all
             if res and (off is None or abs(off + getattr(sg, 'off', 0.0)) >= 3.0):
                 dropped += 1
@@ -1746,6 +2043,10 @@ def snap_to_rendered_walls(signs, stats):
                     moved += 1
             continue
         keep.append(sg)
+        if key in res and (off is None or off < -3.0) and sg.kind != 'vinyl':
+            keep.pop()           # nothing rendered behind it: a sign floating in the air (QA w13 stfrancois-02)
+            stats['no rendered wall behind (dropped)'] += 1
+            continue
         if off is None and getattr(sg, 'fl_off', None) is not None:
             # no probe for this position (moved under the sills since): the rendered facade plane (floorlines.mjs)
             if 0.03 < abs(sg.fl_off) < 3.0 and (sg.kind not in ('blade', 'cross', 'banner') or sg.fl_off >= 0):
@@ -1760,12 +2061,19 @@ def snap_to_rendered_walls(signs, stats):
             off = off + getattr(sg, 'off', 0.0)
             if off < 0:
                 continue
+        if ends and None not in ends and max(abs(e - off) for e in ends) < 0.9 and max(ends) > off + 0.03:
+            # hung along the chord between the two ends, in front of the wall in the middle
+            dn = ends[1] - ends[0]
+            off = max(off, sum(ends) / 2)
+            hx, hz = nx * 2 * half - rx * dn, nz * 2 * half - rz * dn
+            sg.h = math.atan2(hx, -hz)
+            stats['signs: along a bent wall'] += 1
         if 0.03 < abs(off) < 3.0:
             sg.x += nx * off
             sg.z += nz * off
             moved += 1
     # hero wall signs last, each on its best spot that doesn't run into a sign already there
-    placed = [sign_box(q) for q in keep if q.kind != 'valance']
+    placed = [sign_box(q) for q in keep if q.kind not in ('valance', 'canopy')]
     for sg, fits, rx, rz, nx, nz in later:
         x0, y0, z0 = sg.x, sg.y, sg.z
         for du, dv, off in fits:
@@ -1786,6 +2094,47 @@ def snap_to_rendered_walls(signs, stats):
     stats['hero: no clear wall (dropped)'] = dropped
 
 
+WALL_KINDS = ('board', 'letters')
+
+
+def settle(signs, shopfronts, stats):
+    """After snapping: one sign per shop name and place (Kiehl's twice on one wall), no two wall signs across each
+    other, and every shop window stays under all the signs hanging over it, its neighbours' too (QA w13 oldtown-07 /
+    stfrancois-26)."""
+    placed, keep = [], []
+    order = sorted(range(len(signs)), key=lambda i: (signs[i].kind not in ('hotel',), not hasattr(signs[i], 'logo'), i))
+    drop = set()
+    for i in order:
+        sg = signs[i]
+        if sg.kind not in WALL_KINDS + ('hotel',):
+            continue
+        bx = sign_box(sg)
+        nm = norm(sg.name)
+        for bq, nq in placed:
+            if boxes_clash(bx, bq) or (nm and nm == nq and math.hypot(bx[0] - bq[0], bx[1] - bq[1]) < 9.0):
+                drop.add(i)
+                stats['wall signs: duplicate / clash (dropped)'] += 1
+                break
+        else:
+            placed.append((bx, nm))
+    signs[:] = [sg for i, sg in enumerate(signs) if i not in drop]
+    pts = [(sg, sign_box(sg)) for sg in signs if sg.kind in WALL_KINDS]
+    tree = STRtree([Point(b[0], b[1]) for _, b in pts])
+    for e in shopfronts:
+        x0, z0, x1, z1 = e['_seg']
+        L = math.hypot(x1 - x0, z1 - z0)
+        t = ((x1 - x0) / L, (z1 - z0) / L)
+        for j in tree.query(LineString([(x0, z0), (x1, z1)]).buffer(9.0)):
+            _, (x, z, h, half, y0, _) = pts[int(j)]
+            if abs((x - x0) * t[1] - (z - z0) * t[0]) > 2.2 or abs(math.sin(h) * t[0] - math.cos(h) * t[1]) > 0.35:
+                continue
+            a = (x - x0) * t[0] + (z - z0) * t[1]
+            if a + half < 0.05 or a - half > L - 0.05 or y0 >= e['ybot'] or e['ybot'] - y0 > 1.2:
+                continue
+            e['ybot'] = round(float(y0), 2)
+            stats['shop windows lowered under a sign'] += 1
+
+
 # ------------------------------------------------------------------ atlas + output
 def bake_atlas():
     keys = sorted(FONTS_.used.items(), key=lambda kv: kv[1])
@@ -1794,8 +2143,9 @@ def bake_atlas():
         adv, box = FONTS_.glyph(font, ch)
         if box is None:
             continue
-        w = int(math.ceil((box[2] - box[0]) * S)) + 1
-        h = int(math.ceil((box[3] - box[1]) * S)) + 1
+        s_ = LOGO_S if font[0] == '@' else S
+        w = int(math.ceil((box[2] - box[0]) * s_)) + 1
+        h = int(math.ceil((box[3] - box[1]) * s_)) + 1
         cells.append((gid, font, ch, box, w, h))
     # shelf packing, tallest first
     order = sorted(cells, key=lambda c: -c[5])
@@ -1817,14 +2167,19 @@ def bake_atlas():
     HI = 4
     uv = [None] * len(keys)
     for gid, font, ch, box, w, h in cells:
-        ft = FONTS_.font(font, S * HI)
         W, H = w * HI, h * HI
         im = Image.new('L', (W, H), 0)
-        dr = ImageDraw.Draw(im)
-        # glyph origin (baseline-left) inside the padded cell
-        ox = -box[0] * S * HI
-        oy = box[3] * S * HI
-        dr.text((ox, oy), ch, font=ft, fill=255, anchor='ls')
+        if font[0] == '@':        # a one-colour logo: its alpha mask
+            a_ = ART.master(font[1:]).getchannel('A')
+            im.paste(a_.resize((max(1, round(FONTS_.glyph(font, ch)[0] * LOGO_S * HI)), LOGO_S * HI), Image.LANCZOS),
+                     (SPREAD * HI, SPREAD * HI))
+        else:
+            ft = FONTS_.font(font, S * HI)
+            dr = ImageDraw.Draw(im)
+            # glyph origin (baseline-left) inside the padded cell
+            ox = -box[0] * S * HI
+            oy = box[3] * S * HI
+            dr.text((ox, oy), ch, font=ft, fill=255, anchor='ls')
         m = np.asarray(im) > 127
         din = ndimage.distance_transform_edt(m)
         dout = ndimage.distance_transform_edt(~m)
@@ -1847,7 +2202,7 @@ def bake_atlas():
     a8 = (img * 255 + 0.5).astype(np.uint8)
     im = Image.fromarray(a8, 'L')
     path = os.path.join(OUT, 'atlas.webp')
-    im.save(path, 'WEBP', lossless=True, method=6)
+    im.save(path, 'WEBP', lossless=True, method=WEBP_METHOD)
     if os.path.getsize(path) > 1_400_000:
         im.save(path, 'WEBP', quality=92, method=6)
     if DEBUG:
@@ -1855,12 +2210,109 @@ def bake_atlas():
     return uv, solid, (AW, AH)
 
 
+def bake_logos():
+    """Colour atlas of the logo tiles: each logo on its fascia colour (opaque: clean minification, no alpha fringes),
+    with a gutter of that colour for the mip levels. -> dict(file, w, h, uv, ids)"""
+    GUT = 10
+    cells = []
+    for (lid, bg, tint), (i, h) in ART.tiles.items():
+        ph = max(36, min(150, round(h * LOGO_PPM)))
+        asp = ART.aspect(lid)
+        if ph * asp > 760:
+            ph = round(760 / asp)
+        pw = max(8, round(ph * asp))
+        m = round(ph * LOGO_PAD)
+        cells.append((i, lid, bg, tint, pw, ph, m))
+    AW = 2048
+    order = sorted(cells, key=lambda c: (-(c[5] + 2 * c[6]), -c[4]))
+    shelves, pos, yy = [], {}, 0        # shelf packing, first shelf with room
+    for c in order:
+        w, h = c[4] + 2 * (c[6] + GUT), c[5] + 2 * (c[6] + GUT)
+        for sh in shelves:
+            if sh[2] + w <= AW and h <= sh[1]:
+                break
+        else:
+            sh = [yy, h, 0]
+            shelves.append(sh)
+            yy += h
+        pos[c[0]] = (sh[2], sh[0])
+        sh[2] += w
+    AH = 256
+    while AH < yy:
+        AH *= 2
+    assert AH <= 2048, f'logo atlas {yy} px high'
+    atlas = Image.new('RGB', (AW, AH), (128, 128, 128))
+    uv, ids = [None] * len(cells), [None] * len(cells)
+    for i, lid, bg, tint, pw, ph, m in cells:
+        x, y = pos[i]
+        cell = Image.new('RGB', (pw + 2 * (m + GUT), ph + 2 * (m + GUT)), hex_rgb(bg))
+        art = ART.master(lid)
+        if tint:
+            art = Image.merge('RGBA', [Image.new('L', art.size, v) for v in hex_rgb(tint)] + [art.getchannel('A')])
+        # premultiplied downsampling: no dark fringe from the transparent pixels
+        a = np.asarray(art, np.float32) / 255
+        pre = [Image.fromarray((a[..., k] * a[..., 3]).astype(np.float32)).resize((pw, ph), Image.LANCZOS) for k in range(3)]
+        al = np.clip(np.asarray(Image.fromarray(a[..., 3]).resize((pw, ph), Image.LANCZOS)), 0, 1)
+        b = np.array(hex_rgb(bg), np.float32) / 255
+        rgb = np.stack([np.asarray(q) + b[k] * (1 - al) for k, q in enumerate(pre)], -1)
+        cell.paste(Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)), (m + GUT, m + GUT))
+        atlas.paste(cell, (x, y))
+        uv[i] = [round((x + GUT) / AW, 6), round((y + GUT) / AH, 6), round((x + GUT + pw + 2 * m) / AW, 6),
+                 round((y + GUT + ph + 2 * m) / AH, 6)]
+        ids[i] = lid
+    path = os.path.join(OUT, 'logos.webp')
+    png = os.path.join(LOGO_DIR, 'atlas.png')
+    atlas.save(png)
+    subprocess.run(['node', '--input-type=module', '-e', "import s from 'sharp'; await s(process.argv[1]).webp({ quality: 82, "
+                    "smartSubsample: true, effort: +process.argv[3] }).toFile(process.argv[2])", png, path, str(WEBP_METHOD)], check=True, cwd=ROOT)
+    print('logo atlas', AW, AH, 'used', yy, 'tiles', len(cells), os.path.getsize(path), 'B')
+    return dict(file='signs/logos.webp', w=AW, h=AH, uv=uv, ids=ids)
+
+
+def logo_coverage(signs):
+    """{brand: [shops with the real logo, shops with text only]} over the shops that carry a sign."""
+    by_name, rows = defaultdict(list), []
+    for sg in signs:
+        by_name[sg.name].append(sg)
+    cov, n_shop = defaultdict(lambda: [0, 0]), 0
+    for bkey, lkey, name, x, z in ART.cands:
+        own = [sg for sg in by_name[name] if math.hypot(sg.x - x, sg.z - z) < 22.0 and sg.kind != 'cross']
+        if own:
+            real = any(getattr(sg, 'logo', None) for sg in own)
+            cov[lkey or bkey][0 if real else 1] += 1
+            rows.append([lkey or bkey, real, name, round(x, 1), round(z, 1)])
+    json.dump(rows, open(os.path.join(ROOT, 'data-raw/signs/debug-logos.json'), 'w'), ensure_ascii=False)
+    return dict(sorted(cov.items(), key=lambda e: (-sum(e[1]), e[0])))
+
+
+def prune_atlases(signs):
+    """Keeps only the glyphs and logo tiles of the signs that are really written (some were composed, then dropped)."""
+    gid, tid = {}, {}
+    assert len({id(sg.el) for sg in signs}) == len(signs), 'signs share an element list'
+    for sg in signs:
+        for k, el in enumerate(sg.el):
+            if 4 <= el[0] < 8:
+                el = (*el[:2], [gid.setdefault(g, len(gid)) for g in el[2]], *el[3:])
+            elif el[0] >= 8:
+                el = (*el[:2], tid.setdefault(el[2], len(tid)), *el[3:])
+            sg.el[k] = el
+    key_g = {g: k for k, g in FONTS_.used.items()}
+    FONTS_.used = {key_g[g]: n for g, n in gid.items()}
+    key_t = {t[0]: (k, t[1]) for k, t in ART.tiles.items()}
+    ART.tiles = {key_t[i][0]: [n, key_t[i][1]] for i, n in tid.items()}
+
+
 def write(signs, shopfronts, stats, brands, n_osm, n_ovt, n_pois):
     os.makedirs(OUT, exist_ok=True)
+    prune_atlases(signs)
+    logos = bake_logos()
+    logos['glyphs'] = {k[0][1:]: g for k, g in FONTS_.used.items() if k[0][0] == '@'}     # one-colour cut-outs: SDF glyph ids
+    cov = logo_coverage(signs)
+    print('coverage: shops with a real logo', sum(a for a, _ in cov.values()), 'brand shops as text', sum(b for _, b in cov.values()))
     uv, solid, (AW, AH) = bake_atlas()
     sb, eb = bytearray(), bytearray()
     KINDS = {'board': 0, 'letters': 1, 'blade': 2, 'cross': 3, 'valance': 4, 'hotel': 5, 'totem': 6, 'lightbox': 7,
-             'banner': 8}
+             'banner': 8, 'canopy': 9, 'vinyl': 10}
     ne = 0
     mm = lambda v: int(max(-32767, min(32767, round(v * 1000))))
     um = lambda v: int(max(0, min(65535, round(v * 1000))))
@@ -1868,7 +2320,7 @@ def write(signs, shopfronts, stats, brands, n_osm, n_ovt, n_pois):
         sb += struct.pack('<ffffIHBBI', sg.x, sg.y, sg.z, sg.h, ne, len(sg.el), KINDS.get(sg.kind, 0), sg.flags,
                           max(0, int(sg.bid) + 1))
         for el in sg.el:
-            if el[0] >= 4:   # text run: header + n × u16 glyph ids
+            if 4 <= el[0] < 8:   # text run: header + n × u16 glyph ids
                 t, col, gids, u, v, w, em, track = el
                 eb += struct.pack('<BBHhhhHhH', t, col, len(gids), mm(u), mm(v), mm(w), um(em), mm(track), 0)
                 eb += struct.pack(f'<{len(gids)}H', *gids)
@@ -1876,11 +2328,11 @@ def write(signs, shopfronts, stats, brands, n_osm, n_ovt, n_pois):
                 t, col, g, u, v, w, su, sv, sw = el
                 eb += struct.pack('<BBHhhhHHH', t, col, g, mm(u), mm(v), mm(w), um(su), um(sv), um(sw))
             ne += 1
-    buf = b'CMS3' + struct.pack('<II', len(signs), ne) + bytes(sb) + bytes(eb)
+    buf = b'CMS4' + struct.pack('<II', len(signs), ne) + bytes(sb) + bytes(eb)
     with open(os.path.join(OUT, 'signs.bin.gz'), 'wb') as fo:
         fo.write(gzip.compress(buf, 9, mtime=0))
     meta = dict(version=1, atlas=dict(file='signs/atlas.webp', w=AW, h=AH, spread=SPREAD, pxPerEm=S),
-                colours=PAL.list, glyphs=uv, solid=solid, signs=len(signs), elems=ne,
+                colours=PAL.list, glyphs=uv, solid=solid, logos=logos, signs=len(signs), elems=ne,
                 kinds=KINDS, stats=dict(stats))
     json.dump(meta, open(os.path.join(OUT, 'signs.json'), 'w'), separators=(',', ':'))
     json.dump(dict(version=1, note='Ground floors with a sign (signs agent). Segment x0,z0 -> x1,z1 on the footprint '
@@ -1904,12 +2356,14 @@ def write(signs, shopfronts, stats, brands, n_osm, n_ovt, n_pois):
               dict(name='Overture Maps places 2026-12-16 (gap filling)', licence='CDLA-Permissive-2.0', count=n_ovt),
               dict(name='swisstopo swissBUILDINGS3D footprints (via public/data/buildings)', licence='© swisstopo')],
         fonts=fonts,
-        note='All signs are drawn by us: brand colours and an OFL typeface of a similar style. No logo artwork.',
+        note='Known chains carry their real logo; every other shop has its name as text in an OFL typeface.',
+        logos=dict(note='Logos are trademarks of their owners, shown only to depict the real shops. Source and licence '
+                        'of each file: pipeline/signs/logos/SOURCES.md', shops=cov),
         atlas='SDF glyph atlas baked from the fonts above (pipeline/signs/build.py)',
         brands=dict(brands.most_common()), pois=n_pois)
     json.dump(src, open(os.path.join(OUT, 'source.json'), 'w'), indent=1, ensure_ascii=False)
     json.dump([dict(name=sg.name, kind=sg.kind, x=round(sg.x, 2), y=round(sg.y, 2), z=round(sg.z, 2), h=round(sg.h, 3),
-                    bid=sg.bid, span=round(getattr(sg, 'span', 0.0), 2))
+                    bid=sg.bid, logo=getattr(sg, 'logo', None), span=round(getattr(sg, 'span', 0.0), 2))
                for sg in signs], open(os.path.join(ROOT, 'data-raw/signs/debug-signs.json'), 'w'), ensure_ascii=False)
     for fn in ('signs.bin.gz', 'signs.json', 'atlas.webp', 'shopfronts.json'):
         print(fn, os.path.getsize(os.path.join(OUT, fn)))

@@ -175,7 +175,7 @@ uniform float uClsOn;
 // and the far mouth show. Per segment: (ax, az, bx, bz), (half width, ceiling at a, ceiling at b, height),
 // (reach past a, reach past b (m), -, -): at the barrel's ends the hole reaches one grid diagonal out of the
 // mouth, there only above the road (the grid triangle from the road to the hilltop rose in front of it)
-#define HOLE_MAX 16
+#define HOLE_MAX 20
 uniform vec4 uHoleA[HOLE_MAX], uHoleB[HOLE_MAX], uHoleC[HOLE_MAX];
 uniform int uHoleN;
 uniform highp sampler2D uPitch;  // 2 texels per pitch: (cx, cz, cos a, sin a), (half length, half width, type, marks)
@@ -245,6 +245,7 @@ vec4 gPitch(float k, vec2 p, float pw) {
 `;
 
 // Fragment body inserted after <map_fragment>. Declares gBumpH (used after normal_fragment_maps).
+const HOLE_SLOTS = 20; // = HOLE_MAX
 const MAP = /* glsl */ `
 for (int k = 0; k < HOLE_MAX; k++) {
   if (k >= uHoleN) break;
@@ -659,14 +660,72 @@ export function groundUniforms(THREE, opts = {}) {
     uPbrScale: { value: GROUND_LAYERS.map((l) => 1 / l.sizeM) },
     uPbrHue: { value: GROUND_LAYERS.map((l) => l.hue) },
     uCls: { value: null },
-    uHoleA: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
-    uHoleB: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
-    uHoleC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
+    uHoleA: { value: Array.from({ length: HOLE_SLOTS }, () => new THREE.Vector4()) },
+    uHoleB: { value: Array.from({ length: HOLE_SLOTS }, () => new THREE.Vector4()) },
+    uHoleC: { value: Array.from({ length: HOLE_SLOTS }, () => new THREE.Vector4()) },
     uHoleN: { value: 0 },
     uClsRect: { value: new THREE.Vector4(-1250, -1500, 2500, 3000) },
     uClsOn: { value: 0 },
     uPitch: { value: null },
   };
+}
+
+/**
+ * Where the terrain is cut away: tunnel barrels, open metro stairs, track mouths. The walls and metro layers load
+ * the same two files at boot, so the cuts are there with the first frame (w14: they came with the lawn mask 4 s
+ * after `ready`; until then tunnels and metro stairs looked filled in).
+ */
+export async function loadGroundHoles(assets, uniforms) {
+  // w12: through-barrel holes (walls/walls.json.gz, k = 'barrel': p = x, z, floor, ceiling per point)
+  try {
+    const wj = await assets.loadJSON('walls/walls.json.gz');
+    let n = 0;
+    for (const w of wj?.walls ?? []) {
+      if (w.k !== 'barrel') continue;
+      const p = w.p, hw = (w.open?.[0] ?? 7) / 2 + 0.05;
+      for (let k = 0; k + 7 < p.length && n < HOLE_SLOTS; k += 4, n++) {
+        uniforms.uHoleA.value[n].set(p[k], p[k + 1], p[k + 4], p[k + 5]);
+        uniforms.uHoleB.value[n].set(hw, p[k + 3] + 0.05, p[k + 7] + 0.05, (w.open?.[1] ?? 4.5) + 0.05);
+        uniforms.uHoleC.value[n].set(k === 0 ? 2.9 : 0, k + 8 >= p.length ? 2.9 : 0, 0, 0);
+      }
+    }
+    uniforms.uHoleN.value = n;
+  } catch (err) { console.warn('[ground] no tunnel holes', err); }
+  // w12, w14: open stairs and ramps down to the metro (metro/metro.json `stairwells`, drawn by the metro layer):
+  // the terrain inside the pit walls is discarded so the flight shows. Same hole slots as the barrels. Past
+  // `cover` the stair is under the ground anyway.
+  try {
+    const mj = await assets.loadJSON('metro/metro.json');
+    let n = uniforms.uHoleN.value;
+    for (const s of mj?.stairwells ?? []) {
+      const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), tx = (s.b[0] - s.a[0]) / L, tz = (s.b[1] - s.a[1]) / L;
+      if (n >= HOLE_SLOTS) { console.warn('[ground] out of terrain hole slots'); break; }
+      const u0 = s.prof[0][0], u1 = Math.min(s.cover ?? L, L);
+      let c = -Infinity;
+      for (const r of s.rim) c = Math.max(c, r[1], r[2]);
+      c += 0.6;   // ceiling: over the ground beside the cut
+      uniforms.uHoleA.value[n].set(s.a[0] + tx * u0, s.a[1] + tz * u0, s.a[0] + tx * u1, s.a[1] + tz * u1);
+      uniforms.uHoleB.value[n].set(s.w / 2 - 0.18, c, c, s.drop + 1);
+      uniforms.uHoleC.value[n].set(0, 0, 0, 0);
+      n++;
+      if (!s.under || n >= HOLE_SLOTS) continue;
+      // the ground also dips into the covered end: cut it there up to the ceiling (2.7 m over the last floor)
+      const f = s.prof[s.prof.length - 1][1] + 2.7;
+      uniforms.uHoleA.value[n].set(s.a[0] + tx * u1, s.a[1] + tz * u1, s.b[0], s.b[1]);
+      uniforms.uHoleB.value[n].set(s.w / 2 - 0.18, f, f, 6);
+      uniforms.uHoleC.value[n].set(0, 0, 0, 0);
+      n++;
+    }
+    for (const h of mj?.holes ?? []) {   // track mouths whose grid cell climbs inside the opening
+      if (n >= HOLE_SLOTS) { console.warn('[ground] out of terrain hole slots'); break; }
+      uniforms.uHoleA.value[n].set(h.a[0], h.a[1], h.b[0], h.b[1]);
+      uniforms.uHoleB.value[n].set(h.w / 2, h.top, h.top, h.h);
+      uniforms.uHoleC.value[n].set(h.out, 0, 0, 0);
+      n++;
+    }
+    uniforms.uHoleN.value = n;
+  } catch (err) { console.warn('[ground] no stairwell holes', err); }
+  return uniforms.uHoleN.value;
 }
 
 /**
@@ -752,38 +811,6 @@ export async function loadGroundClasses(ctx, uniforms) {
   uniforms.uCls.value = tex;
   uniforms.uPitch.value = ptex;
   uniforms.uClsRect.value.set(x0, z0, cols * res, rows * res);
-  // w12: through-barrel holes (walls/walls.json.gz, k = 'barrel': p = x, z, floor, ceiling per point)
-  try {
-    const wj = await assets.loadJSON('walls/walls.json.gz');
-    let n = 0;
-    for (const w of wj?.walls ?? []) {
-      if (w.k !== 'barrel') continue;
-      const p = w.p, hw = (w.open?.[0] ?? 7) / 2 + 0.05;
-      for (let k = 0; k + 7 < p.length && n < 16; k += 4, n++) {
-        uniforms.uHoleA.value[n].set(p[k], p[k + 1], p[k + 4], p[k + 5]);
-        uniforms.uHoleB.value[n].set(hw, p[k + 3] + 0.05, p[k + 7] + 0.05, (w.open?.[1] ?? 4.5) + 0.05);
-        uniforms.uHoleC.value[n].set(k === 0 ? 2.9 : 0, k + 8 >= p.length ? 2.9 : 0, 0, 0);
-      }
-    }
-    uniforms.uHoleN.value = n;
-  } catch (err) { console.warn('[ground] no tunnel holes', err); }
-  // w12 (gare-w12-01): open stairwells down to the metro (metro/metro.json `stairwells`, drawn by the metro
-  // layer, colliders closed on all four sides): the plaza terrain inside the pit walls is discarded so the
-  // flight shows. Same hole slots as the barrels; the pit starts past the 0.3 m top landing plate.
-  try {
-    const mj = await assets.loadJSON('metro/metro.json');
-    let n = uniforms.uHoleN.value;
-    for (const s of mj?.stairwells ?? []) {
-      if (n >= 16) break;
-      const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), tx = (s.b[0] - s.a[0]) / L, tz = (s.b[1] - s.a[1]) / L;
-      const c = s.y + 0.6;   // ceiling: the square's surface over the pit
-      uniforms.uHoleA.value[n].set(s.a[0] + tx * 0.3, s.a[1] + tz * 0.3, s.b[0], s.b[1]);
-      uniforms.uHoleB.value[n].set(s.w / 2 - 0.24, c, c, s.drop + 1);
-      uniforms.uHoleC.value[n].set(0, 0, 0, 0);
-      n++;
-    }
-    uniforms.uHoleN.value = n;
-  } catch (err) { console.warn('[ground] no stairwell holes', err); }
   // w12 (stfrancois-w12-14): paving first. The lawn pass below takes seconds (1500 rows, yielding); until
   // the paved mask is up the shader read tree crowns over streets as grass. 0.75 = paved only (the rules
   // that need the lawn mask wait for 1)

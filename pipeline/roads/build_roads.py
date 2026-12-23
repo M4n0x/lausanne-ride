@@ -219,7 +219,21 @@ def classify(w):
 # ----------------------------------------------------------------------------------------------
 # Bridge ends pinned to the real street level: way id -> (height at the first node, at the last node).
 # See bridge_heights() for the Pont Bessieres sources. bridge_structures() doesn't extend the deck past them.
-DECK_ENDS = {5119055: (515.3, None), 1576963663: (None, 514.8)}
+DECK_ENDS = {5119055: (515.3, None), 1576963663: (None, 514.8),
+             # Pont Marc-Dufour (w14): the avenue climbs at an even 6.6 % from 453.4 m (raw swissALTI3D, 6 m before the
+             # south end) to 457.4 m (10 m behind the north end); the end nodes lie on the DTM's abutment cliffs, the
+             # deck was 1.1-1.3 m under that line
+             10111876: (453.8, 456.8)}
+# ends with a fixed height whose axis may still grow to the bridge outline (w14)
+DECK_END_Y = {**DECK_ENDS,
+              # Pont Chauderon, north end: Place Chauderon is at 491.6-491.8 m 6-14 m behind it, the deck was 489.8
+              552145167: (491.4, None), 1358631296: (491.4, 487.5),
+              # sidewalks and cycleway of the Pont Marc-Dufour, on the same slope
+              1266301414: (454.0, 457.3), 1528719447: (453.9, 457.2), 1087530964: (453.4, 456.5),
+              # small decks that took their end from the baked ground: 5-20 cm more or less at each bake was enough to
+              # flip the carving of the valley under the Grand-Pont by 2 m. Fixed at the level they had.
+              909930463: (490.42, 485.4), 375289921: (491.5, 485.51), 241870268: (544.8, 525.53),
+              46532123: (467.2, 461.9)}
 
 
 def bridge_heights(ways, hf, report):
@@ -342,7 +356,7 @@ def bridge_heights(ways, hf, report):
     # and ~514.8 m beyond the west one (Cité); de.wikipedia: the deck is 23 m above the Rue Saint-Martin (~493.5 m).
     # way id: (height at the first node, at the last node)
     for w in ways:
-        fx = DECK_ENDS.get(w['osm']['id'])
+        fx = DECK_END_Y.get(w['osm']['id'])
         if fx and w['bridge']:
             for k, v in ((0, fx[0]), (-1, fx[1])):
                 if v is not None:

@@ -10,7 +10,7 @@
 import {
   buildChunkArrays, chunkCounts, chunkExtents, chunkEdgeError, chunkVertexRange, rewriteUVs, lakeFlagsFromMask, LOD_STEPS,
 } from './geometry.js';
-import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses } from './ground-shader.js';
+import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses, loadGroundHoles } from './ground-shader.js';
 import { loadPbrImages } from '../../core/pbr.js';
 import { loadWaterMask } from '../water/mask.js';
 import { createImagery } from '../imagery/service.js';
@@ -53,6 +53,7 @@ export default {
 
     const distScale = ctx.quality?.preset === 'low' ? 0.65 : 1;
     const ground = groundUniforms(THREE);
+    const holesReady = loadGroundHoles(ctx.assets, ground); // awaited below: no frame without the cuts
     // ?noground = wave-1 look (A/B and perf comparison)
     const nearDetail = ctx.quality?.preset !== 'low' && !(typeof location !== 'undefined' && /[?&]noground\b/.test(location.search));
 
@@ -325,6 +326,7 @@ export default {
     }
 
     const loadMs = performance.now() - t0;
+    await holesReady;
     const instance = {
       root,
       chunks,

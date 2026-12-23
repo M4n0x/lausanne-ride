@@ -3,6 +3,7 @@
 //   node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json    → [[x, z, r], ...] (m)
 import fs from 'node:fs';
 import { parseProps, SHELTER } from '../../src/world/props/format.js';
+import { frameOf, totemOf } from '../../src/world/metro/entrances.js';
 import { dockCircles } from '../../src/world/docks/layout.js';
 const root = new URL('../../public/data/', import.meta.url);
 const P = parseProps(JSON.parse(fs.readFileSync(new URL('props/props.json', root), 'utf8')));
@@ -28,5 +29,13 @@ for (const s of M.stairwells || []) {
   for (let u = 0; u <= L + 1e-6; u += Math.max(0.5, L / Math.ceil(L / r))) {
     c(s.a[0] + (s.b[0] - s.a[0]) * u / L, s.a[1] + (s.b[1] - s.a[1]) * u / L, r);
   }
+}
+// metro lifts, Délices / Flon edicules and the white totems (metro.json `entrances`)
+for (const e of M.entrances) {
+  const E = frameOf(e), [w, d] = e.kind === 'lift' ? e.size : e.kind === 'edicule' ? [e.W + 0.6, e.depth] : [0, 0];
+  const n = w ? Math.ceil(w / 1.5) : 0, m = d ? Math.ceil(d / 1.5) : 0, back = e.kind === 'edicule' ? -d / 2 : 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const q = E.at(w * ((i + 0.5) / n - 0.5), back + d * ((j + 0.5) / m - 0.5)); c(q[0], q[1], 1.05); }
+  const t = e.kind === 'totem' ? e : e.totem ? totemOf(e) : null;
+  if (t) c(t.x, t.z, 0.6);
 }
 process.stdout.write(JSON.stringify(out));

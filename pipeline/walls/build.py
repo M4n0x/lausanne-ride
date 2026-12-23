@@ -226,6 +226,61 @@ def near_facade(x, z, r=FACADE_CLEAR, lvl=None):
     return any(_fac[i].distance(p) < r and (lvl is None or lvl - 2.5 <= _fac_top[i] <= lvl + 1.0)
                for i in _fac_tree.query(p.buffer(r)))
 _rail_tree = STRtree(_rails) if _rails else None
+
+# metro tracks (w14, Grancy): the edge wall of the footpath above the M2 cutting fell between the two tracks,
+# and trains drove through eight more on the M1. No generated wall stands within TRAIN_HALF of a centreline
+# (a path beside the line gets its parapet between its own edge and the trains: edge_walls),
+# nor between the two tracks of a line, in a cutting, at grade or on an embankment (over a tunnel or under a
+# bridge it may: the lowest one clears the street by 5 m). SPOT walls keep their hand-placed line.
+TRAIN_HALF = 1.45  # half a train (1.22) and half a wall
+TRAIN_SPACE = (-4.8, 3.6)  # ground at the wall against the rail: embankment .. cutting
+TRACK_PAIR = 4.6   # the two distances add up to less than this between a line's two tracks (3.5-4 m apart)
+
+
+def _metro_tracks():
+    f = ROOT / 'public/data/metro/metro.json'
+    if not f.exists():
+        return []
+    out = []
+    for line in json.loads(f.read_text())['lines']:
+        ts = [np.asarray(t['pts'], float).reshape(-1, 3) for t in line['tracks']]
+        out.append([(t[:-1], t[1:]) for t in ts if len(t) > 1])
+    return out
+
+
+_metro = _metro_tracks()
+_metro_cells = set()  # 4 m cells near a track: everything else is rejected without the maths
+for _ts in _metro:
+    for _a, _b in _ts:
+        for _p, _q in zip(_a[:, :2], _b[:, :2]):
+            for _t in np.linspace(0, 1, max(2, int(math.dist(_p, _q)) + 1)):
+                _i, _j = int((_p[0] + (_q[0] - _p[0]) * _t) // 4), int((_p[1] + (_q[1] - _p[1]) * _t) // 4)
+                _metro_cells.update((_i + _u, _j + _v) for _u in (-1, 0, 1) for _v in (-1, 0, 1))
+
+
+def on_metro(x, z):
+    """Rail level where a metro train passes in the open, else None."""
+    if (int(x // 4), int(z // 4)) not in _metro_cells:
+        return None
+    g = None
+    for tracks in _metro:
+        ds = []
+        for a, b in tracks:
+            d = b[:, :2] - a[:, :2]
+            t = np.clip(((x - a[:, 0]) * d[:, 0] + (z - a[:, 1]) * d[:, 1]) / np.maximum((d ** 2).sum(1), 1e-9), 0, 1)
+            r = np.hypot(a[:, 0] + t * d[:, 0] - x, a[:, 1] + t * d[:, 1] - z)
+            k = int(r.argmin())
+            ds.append((float(r[k]), float(a[k, 2] + t[k] * (b[k, 2] - a[k, 2]))))
+        if not ds:
+            continue
+        ds.sort()
+        if ds[0][0] < TRAIN_HALF or (len(ds) > 1 and ds[0][0] + ds[1][0] < TRACK_PAIR):
+            g = float(hgt(x, z)) if g is None else g
+            if TRAIN_SPACE[0] < g - ds[0][1] < TRAIN_SPACE[1]:
+                return ds[0][1]
+    return None
+
+
 decks += _parked
 deck_tree = STRtree(decks) if decks else None
 
@@ -269,7 +324,7 @@ def blocked(x, z, own=None, tx=None, tz=None):
                 return True
     if deck_tree is not None and any(decks[i].contains(p) for i in deck_tree.query(p)):
         return True
-    return float(hgt(x, z)) <= LAKE + 0.3
+    return float(hgt(x, z)) <= LAKE + 0.3 or on_metro(x, z) is not None
 
 
 # ------------------------------------------------------------------ lines
@@ -365,6 +420,7 @@ def way_walls():
     return walls
 
 
+RAIL_DROP = 0.8  # a road or path this much above a metro track beside it gets a parapet (m)
 EDGE_GAP = 0.0   # edge walls: least room between the two ways' edges (m); 0: the bands touch (Grand-Pont sidewalk)
 # no edge walls here: the robot rides into them (w13 robot-2: footways at Sévelin / Malley, where the lower way
 # turns across the edge line)
@@ -374,7 +430,7 @@ EDGE_SKIP = [(-935.0, -1080.0, -850.0, -1060.0), (-918.0, -1216.0, -898.0, -1198
 def edge_walls(w, P, N, y0, side, e, test, ok):
     """Drop walls at the edge between this way and a lower way closer than the verge (w13). Per sample
     whose drop test holds but whose verge point is blocked: scan out from the edge to the first other way's
-    surface; when that way runs >= DROP_MIN lower and leaves EDGE_GAP of room, the wall goes midway."""
+    surface or metro train; when that runs >= DROP_MIN (rail: RAIL_DROP) lower and leaves EDGE_GAP of room, the wall goes midway."""
     hw, n_ = w['hw'], len(P)
     off = np.full(n_, np.nan)
     low = [None] * n_
@@ -386,9 +442,11 @@ def edge_walls(w, P, N, y0, side, e, test, ok):
         for o in np.arange(hw + 0.2, e + 0.01, 0.2):
             q = Point(x + nx * o, z + nz * o)
             hit = [i for i in _edge_tree.query(q) if surf_ids[i] != w['id'] and _way_edge[i].contains(q)]
-            if not hit:
+            rail = None if hit else on_metro(q.x, q.y)
+            if not hit and rail is None:
                 continue
-            if o - hw >= EDGE_GAP and float(hgt(x + nx * (o + 0.6), z + nz * (o + 0.6))) <= y0[k] - DROP_MIN:
+            below = float(hgt(x + nx * (o + 0.6), z + nz * (o + 0.6))) if rail is None else rail
+            if o - hw >= EDGE_GAP and below <= y0[k] - (DROP_MIN if rail is None else RAIL_DROP):
                 off[k] = (hw + o - 0.2) / 2
                 low[k] = set(surf_ids[i] for i in hit)
             break
@@ -414,7 +472,8 @@ def edge_walls(w, P, N, y0, side, e, test, ok):
                any(junctions[i].contains(p) for i in junc_tree.query(p)) or
                any(fps[i].contains(p) for i in fp_tree.query(p)) or
                (deck_tree is not None and any(decks[i].contains(p) for i in deck_tree.query(p))) or
-               any(x0 <= wx <= x1 and z0 <= wz <= z1 for x0, z0, x1, z1 in EDGE_SKIP))
+               any(x0 <= wx <= x1 and z0 <= wz <= z1 for x0, z0, x1, z1 in EDGE_SKIP) or
+               on_metro(wx, wz) is not None or any(g.distance(p) < 1.2 for g in _spot_drop_lines))
         samples.append((wx, wz, not bad))
     return runs_from(samples, 'drop', side, w=w['kind'], e=1)
 
@@ -430,6 +489,7 @@ SPOTS = [
 ]
 
 SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)])]
+_spot_drop_lines = [LineString(g) for _, g in SPOT_DROPS]  # an edge wall beside one of these would double it
 # w11 (flon-w11-03): guard parapets round open stairwells (centre, radius just outside the shaft's rim).
 # 'nt': terrain stage 12 leaves them alone (the shaft is the terrain agent's), no backfill cap; the
 # stair's own ways cut the entrance gap

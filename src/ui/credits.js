@@ -11,6 +11,7 @@ export const ATTRIBUTION = [
   { who: 'Terrain Tiles on AWS', what: 'Distant terrain — EU-DEM produced using Copernicus data and information funded by the European Union; SRTM and GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 by NOAA', url: 'https://registry.opendata.aws/terrain-tiles/' },
   { who: 'Federal Statistical Office (FSO)', what: 'Federal Register of Buildings and Dwellings (GWR/RegBL): construction periods for the façade styles', url: 'https://www.housing-stat.ch' },
   { who: 'Fonts on signs', what: 'Libre Baskerville, Bebas Neue, Oswald, Barlow Condensed, Josefin Sans, Playfair Display, Montserrat and others — SIL Open Font License 1.1 (see public/data/signs/source.json)', url: 'https://openfontlicense.org' },
+  { who: 'Shop logos', what: 'Trademarks of their owners, shown only to depict the real shops; vector files from Wikimedia Commons and the brands\' own sites (see pipeline/signs/logos/SOURCES.md)', url: 'https://commons.wikimedia.org' },
   { who: 'ambientCG and Poly Haven', what: 'PBR material textures, CC0 (public domain): see public/data/materials/*/source.json', url: 'https://ambientcg.com' },
   { who: 'Sentinel-2 cloudless 2016 by EOX IT Services GmbH', what: 'Distant imagery, CC BY 4.0 — contains modified Copernicus Sentinel data 2016', url: 'https://s2maps.eu' },
 ];

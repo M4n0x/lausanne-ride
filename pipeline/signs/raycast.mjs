@@ -1,4 +1,4 @@
-// Raycast the rendered buildings (+ heroes) in the running game (dev server on :5283).
+// Raycast the rendered buildings (+ heroes) in the running game (GAME_URL, default the dev server on :5283).
 //
 //   node pipeline/signs/raycast.mjs '[[x,y,z,dx,dy,dz], ...]'     -> [{hit, normal, heading, dist, object} | null]
 //   node pipeline/signs/raycast.mjs --probe                        -> data-raw/signs/probe-res.json
@@ -17,34 +17,41 @@ const probe = process.argv[2] === '--probe';
 const REQ = 'data-raw/signs/probe-req.json';
 const RES = 'data-raw/signs/probe-res.json';
 let rays;
-let keys = null;
+let keys = null, prev = {};
 if (probe) {
   const req = JSON.parse(fs.readFileSync(REQ, 'utf8'));
-  keys = req.map((r) => r[0]);
-  rays = req.map(([, x, y, z, nx, nz]) => [x + 4 * nx, y, z + 4 * nz, -nx, 0, -nz]);
+  // incremental: only the rays without an answer yet (--all: every ray, after a change of the buildings / heroes)
+  prev = !process.argv.includes('--all') && fs.existsSync(RES) ? JSON.parse(fs.readFileSync(RES, 'utf8')) : {};
+  const todo = req.filter((r) => !(r[0] in prev));
+  if (!todo.length) { console.log('probe: nothing new'); process.exit(0); }
+  keys = todo.map((r) => r[0]);
+  rays = todo.map(([, x, y, z, nx, nz]) => [x + 4 * nx, y, z + 4 * nz, -nx, 0, -nz]);
 } else rays = JSON.parse(process.argv[2]);
 
 const LAYERS = 'sky,terrain,buildings,heroes,hero-ouchy,hero-gare,hero-stfrancois,hero-palud,hero-flon,hero-lakeside';
 const b = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=metal'] });
-const p = await b.newPage({ viewport: { width: 640, height: 360 } });
-// other agents edit files while this runs: keep Vite's HMR socket mocked so the page never reloads under us
-await p.routeWebSocket(/.*/, () => {});
-await p.goto(`http://127.0.0.1:5283/?skipIntro&nohud&layers=${LAYERS}`);
-await p.waitForFunction(() => window.__game?.ready && typeof window.__game.setCamera === "function", null, { timeout: 180000 });
-await p.evaluate(() => window.__game.setCamera(-350, 420, 600, -300, 390, 690));
-// wait until the building + hero meshes stop arriving
-const count = () => p.evaluate(() => {
-  let c = 0;
-  window.__game.ctx.scene.children.forEach((g) => { if (/^layer:(buildings|hero)/.test(g.name)) g.traverse((o) => { if (o.isMesh) c++; }); });
-  return c;
-});
-let last = -1;
-for (let k = 0; k < 40; k++) {
-  await new Promise((r) => setTimeout(r, 1000));
-  const n = await count();
-  if (n === last && n > 0) break;
-  last = n;
-}
+const open = async () => {
+  const p = await b.newPage({ viewport: { width: 640, height: 360 } });
+  // other agents edit files while this runs: keep Vite's HMR socket mocked so the page never reloads under us
+  await p.routeWebSocket(/.*/, () => {});
+  await p.goto(`${process.env.GAME_URL || 'http://127.0.0.1:5283'}/?skipIntro&nohud&layers=${LAYERS}`);
+  await p.waitForFunction(() => window.__game?.ready && typeof window.__game.setCamera === "function", null, { timeout: 180000 });
+  await p.evaluate(() => window.__game.setCamera(-350, 420, 600, -300, 390, 690));
+  // wait until the building + hero meshes stop arriving
+  const count = () => p.evaluate(() => {
+    let c = 0;
+    window.__game.ctx.scene.children.forEach((g) => { if (/^layer:(buildings|hero)/.test(g.name)) g.traverse((o) => { if (o.isMesh) c++; }); });
+    return c;
+  });
+  let last = -1;
+  for (let k = 0; k < 40; k++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const n = await count();
+    if (n === last && n > 0) break;
+    last = n;
+  }
+  return p;
+};
 // The hero layers switch between a near and a far model by camera distance: cast per 120 m cell with the camera
 // above that cell, against the meshes visible then (no hidden LODs, no shadow-only proxies).
 const cells = new Map();
@@ -54,11 +61,12 @@ rays.forEach((r, i) => {
   cells.get(k).push(i);
 });
 const out = new Array(rays.length).fill(null);
-for (const idx of cells.values()) {
+const queue = [...cells.values()];
+const work = async () => { const p = await open(); for (let idx = queue.shift(); idx; idx = queue.shift()) {
   const cx = idx.reduce((a, i) => a + rays[i][0], 0) / idx.length, cz = idx.reduce((a, i) => a + rays[i][2], 0) / idx.length;
   const cy = idx.reduce((a, i) => a + rays[i][1], 0) / idx.length;
   await p.evaluate(([x, y, z]) => window.__game.setCamera(x + 8, y + 25, z + 8, x, y, z), [cx, cy, cz]);
-  await new Promise((r) => setTimeout(r, idx.length > 1 || cells.size < 4 ? 900 : 400));
+  await new Promise((r) => setTimeout(r, 450));
   const res = await p.evaluate(({ sub, far }) => {
     const { THREE, scene } = window.__game.ctx;
     const shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
@@ -89,14 +97,16 @@ for (const idx of cells.values()) {
     });
   }, { sub: idx.map((i) => rays[i]), far: probe ? 8 : 200 });
   idx.forEach((i, k) => { out[i] = res[k]; });
-}
+} };
+await Promise.all(Array.from({ length: Math.min(4, Math.ceil(cells.size / 8)) }, work));
 await b.close();
 if (probe) {
-  const res = {};
+  const res = { ...prev };
   let hits = 0;
   out.forEach((h, i) => {
     // only walls (near-vertical faces) count
     if (h && Math.abs(h.normal[1]) < 0.3) { res[keys[i]] = +(4 - h.dist).toFixed(3); hits++; }
+    else res[keys[i]] = null;                    // probed, nothing there: build.py drops what would float
   });
   fs.writeFileSync(RES, JSON.stringify(res));
   console.log(`probe: ${hits} / ${rays.length} hits -> ${RES}`);

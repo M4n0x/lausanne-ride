@@ -4,18 +4,18 @@
  "switches": 101,
  "buffers": 32,
  "platforms": 4,
- "portals": 56,
- "masts": 115,
+ "portals": 57,
+ "masts": 114,
  "routes": 15,
- "fences": 823,
+ "fences": 824,
  "deckClashesAvoided": {
-  "support": 9,
-  "mast": 3,
-  "portal": 2,
-  "portalNear": 2
+  "support": 3,
+  "mast": 0,
+  "portal": 3,
+  "portalNear": 1
  },
  "bridgeSupports": 18,
- "railJsonRaw": 253483,
- "railJsonGz": 69569,
- "collidersJson": 36665
+ "railJsonRaw": 253239,
+ "railJsonGz": 69564,
+ "collidersJson": 36713
 }

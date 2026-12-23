@@ -101,15 +101,655 @@
    "source": "https://github.com/google/fonts/tree/main/ofl/zillaslab"
   }
  ],
- "note": "All signs are drawn by us: brand colours and an OFL typeface of a similar style. No logo artwork.",
+ "note": "Known chains carry their real logo; every other shop has its name as text in an OFL typeface.",
+ "logos": {
+  "note": "Logos are trademarks of their owners, shown only to depict the real shops. Source and licence of each file: pipeline/signs/logos/SOURCES.md",
+  "shops": {
+   "migros": [
+    9,
+    0
+   ],
+   "amavita": [
+    6,
+    0
+   ],
+   "coop": [
+    6,
+    0
+   ],
+   "la-poste": [
+    6,
+    0
+   ],
+   "paillasse": [
+    6,
+    0
+   ],
+   "mcdonalds": [
+    5,
+    0
+   ],
+   "sun-store": [
+    5,
+    0
+   ],
+   "benu": [
+    4,
+    0
+   ],
+   "caritas": [
+    4,
+    0
+   ],
+   "denner": [
+    4,
+    0
+   ],
+   "holy-cow": [
+    4,
+    0
+   ],
+   "k-kiosk": [
+    4,
+    0
+   ],
+   "ateapic": [
+    0,
+    3
+   ],
+   "bcv": [
+    3,
+    0
+   ],
+   "christ": [
+    3,
+    0
+   ],
+   "import-parfumerie": [
+    3,
+    0
+   ],
+   "interdiscount": [
+    3,
+    0
+   ],
+   "mccafe": [
+    3,
+    0
+   ],
+   "ochsner-shoes": [
+    3,
+    0
+   ],
+   "starbucks": [
+    3,
+    0
+   ],
+   "sunrise": [
+    3,
+    0
+   ],
+   "swisscom": [
+    3,
+    0
+   ],
+   "update fitness": [
+    0,
+    3
+   ],
+   "amplifon": [
+    2,
+    0
+   ],
+   "baechli": [
+    2,
+    0
+   ],
+   "bongenie": [
+    2,
+    0
+   ],
+   "boss": [
+    2,
+    0
+   ],
+   "bucherer": [
+    2,
+    0
+   ],
+   "claires": [
+    2,
+    0
+   ],
+   "coop-pronto": [
+    2,
+    0
+   ],
+   "fooby": [
+    2,
+    0
+   ],
+   "fust": [
+    2,
+    0
+   ],
+   "globus": [
+    2,
+    0
+   ],
+   "lidl": [
+    2,
+    0
+   ],
+   "longchamp": [
+    2,
+    0
+   ],
+   "salt": [
+    2,
+    0
+   ],
+   "zadig-voltaire": [
+    2,
+    0
+   ],
+   "activ-fitness": [
+    1,
+    0
+   ],
+   "aesop": [
+    1,
+    0
+   ],
+   "afflelou": [
+    1,
+    0
+   ],
+   "aldi": [
+    1,
+    0
+   ],
+   "american-vintage": [
+    1,
+    0
+   ],
+   "armani": [
+    1,
+    0
+   ],
+   "avis": [
+    1,
+    0
+   ],
+   "açaí concept": [
+    0,
+    1
+   ],
+   "bally": [
+    1,
+    0
+   ],
+   "baloise": [
+    1,
+    0
+   ],
+   "bang-olufsen": [
+    1,
+    0
+   ],
+   "basta": [
+    0,
+    1
+   ],
+   "bata": [
+    1,
+    0
+   ],
+   "beldona": [
+    1,
+    0
+   ],
+   "benetton": [
+    1,
+    0
+   ],
+   "bershka": [
+    1,
+    0
+   ],
+   "blue-tomato": [
+    1,
+    0
+   ],
+   "bolia": [
+    1,
+    0
+   ],
+   "bompard": [
+    1,
+    0
+   ],
+   "burger-king": [
+    1,
+    0
+   ],
+   "ca": [
+    1,
+    0
+   ],
+   "caffè spettacolo": [
+    0,
+    1
+   ],
+   "calida": [
+    1,
+    0
+   ],
+   "calzedonia": [
+    1,
+    0
+   ],
+   "chicoree": [
+    1,
+    0
+   ],
+   "cler": [
+    1,
+    0
+   ],
+   "coop-city": [
+    1,
+    0
+   ],
+   "credit-agricole": [
+    1,
+    0
+   ],
+   "credit-suisse": [
+    1,
+    0
+   ],
+   "css": [
+    1,
+    0
+   ],
+   "depot": [
+    1,
+    0
+   ],
+   "dior": [
+    1,
+    0
+   ],
+   "dosenbach": [
+    0,
+    1
+   ],
+   "douglas": [
+    1,
+    0
+   ],
+   "dpam": [
+    1,
+    0
+   ],
+   "esprit": [
+    1,
+    0
+   ],
+   "etam": [
+    0,
+    1
+   ],
+   "falconeri": [
+    1,
+    0
+   ],
+   "fassbind": [
+    0,
+    1
+   ],
+   "fielmann": [
+    1,
+    0
+   ],
+   "five-guys": [
+    1,
+    0
+   ],
+   "flying-tiger": [
+    1,
+    0
+   ],
+   "foot-locker": [
+    1,
+    0
+   ],
+   "freitag": [
+    1,
+    0
+   ],
+   "gidor": [
+    1,
+    0
+   ],
+   "gifi": [
+    1,
+    0
+   ],
+   "hermes": [
+    1,
+    0
+   ],
+   "hertz": [
+    1,
+    0
+   ],
+   "hm": [
+    1,
+    0
+   ],
+   "hunkemoller": [
+    1,
+    0
+   ],
+   "ibis": [
+    1,
+    0
+   ],
+   "ibis styles": [
+    0,
+    1
+   ],
+   "intimissimi": [
+    1,
+    0
+   ],
+   "jack-jones": [
+    1,
+    0
+   ],
+   "jld": [
+    1,
+    0
+   ],
+   "kfc": [
+    1,
+    0
+   ],
+   "kiehls": [
+    1,
+    0
+   ],
+   "kiko": [
+    1,
+    0
+   ],
+   "kookai": [
+    1,
+    0
+   ],
+   "krispy-kreme": [
+    1,
+    0
+   ],
+   "kuoni": [
+    1,
+    0
+   ],
+   "lacoste": [
+    1,
+    0
+   ],
+   "laderach": [
+    1,
+    0
+   ],
+   "lebara": [
+    1,
+    0
+   ],
+   "lets-go-fitness": [
+    1,
+    0
+   ],
+   "levis": [
+    1,
+    0
+   ],
+   "llaollao": [
+    1,
+    0
+   ],
+   "loccitane": [
+    1,
+    0
+   ],
+   "louis-vuitton": [
+    1,
+    0
+   ],
+   "lovisa": [
+    1,
+    0
+   ],
+   "lush": [
+    0,
+    1
+   ],
+   "maje": [
+    1,
+    0
+   ],
+   "mango": [
+    1,
+    0
+   ],
+   "manor": [
+    1,
+    0
+   ],
+   "marionnaud": [
+    1,
+    0
+   ],
+   "migros-bank": [
+    1,
+    0
+   ],
+   "mobilezone": [
+    1,
+    0
+   ],
+   "moxy": [
+    1,
+    0
+   ],
+   "nature-decouvertes": [
+    1,
+    0
+   ],
+   "nespresso": [
+    1,
+    0
+   ],
+   "new-yorker": [
+    1,
+    0
+   ],
+   "oakberry": [
+    1,
+    0
+   ],
+   "optic-2000": [
+    1,
+    0
+   ],
+   "ottos": [
+    1,
+    0
+   ],
+   "pain-quotidien": [
+    1,
+    0
+   ],
+   "pathe": [
+    1,
+    0
+   ],
+   "petit-bateau": [
+    1,
+    0
+   ],
+   "pharmacie populaire": [
+    0,
+    1
+   ],
+   "pharmacieplus": [
+    1,
+    0
+   ],
+   "phase eight": [
+    0,
+    1
+   ],
+   "pimkie": [
+    1,
+    0
+   ],
+   "pkz": [
+    1,
+    0
+   ],
+   "polestar": [
+    1,
+    0
+   ],
+   "postfinance": [
+    1,
+    0
+   ],
+   "promod": [
+    1,
+    0
+   ],
+   "proxi": [
+    0,
+    1
+   ],
+   "pull-bear": [
+    1,
+    0
+   ],
+   "raiffeisen": [
+    1,
+    0
+   ],
+   "rituals": [
+    1,
+    0
+   ],
+   "sandro": [
+    1,
+    0
+   ],
+   "snipes": [
+    1,
+    0
+   ],
+   "stradivarius": [
+    1,
+    0
+   ],
+   "subway": [
+    1,
+    0
+   ],
+   "sushi shop": [
+    0,
+    1
+   ],
+   "swarovski": [
+    1,
+    0
+   ],
+   "swatch": [
+    1,
+    0
+   ],
+   "tally-weijl": [
+    1,
+    0
+   ],
+   "tesla": [
+    1,
+    0
+   ],
+   "tezenis": [
+    1,
+    0
+   ],
+   "tissot": [
+    1,
+    0
+   ],
+   "transa": [
+    1,
+    0
+   ],
+   "tui": [
+    1,
+    0
+   ],
+   "ubs": [
+    1,
+    0
+   ],
+   "undiz": [
+    0,
+    1
+   ],
+   "vero-moda": [
+    1,
+    0
+   ],
+   "victorinox": [
+    1,
+    0
+   ],
+   "visilab": [
+    1,
+    0
+   ],
+   "we": [
+    1,
+    0
+   ],
+   "wir": [
+    1,
+    0
+   ],
+   "zara": [
+    1,
+    0
+   ],
+   "zebra": [
+    1,
+    0
+   ]
+  }
+ },
  "atlas": "SDF glyph atlas baked from the fonts above (pipeline/signs/build.py)",
  "brands": {
-  "migros": 9,
+  "migros": 10,
   "amavita": 6,
   "coop": 6,
+  "paillasse": 6,
   "mcdonald's": 5,
   "denner": 5,
   "k kiosk": 5,
+  "la-poste": 4,
+  "caritas": 4,
   "benu": 4,
   "ateapic": 4,
   "bcv": 3,
@@ -121,6 +761,8 @@
   "update fitness": 3,
   "sun store": 3,
   "christ": 3,
+  "ochsner-shoes": 3,
+  "import-parfumerie": 3,
   "globus": 3,
   "la poste": 2,
   "coop pronto": 2,
@@ -128,47 +770,132 @@
   "ubs": 2,
   "salt": 2,
   "pharmacie populaire": 2,
+  "bucherer": 2,
+  "holy-cow": 2,
   "longchamp": 2,
+  "baechli": 2,
+  "zadig-voltaire": 2,
+  "bongenie": 2,
+  "jack-jones": 2,
+  "boss": 2,
   "banque cantonale vaudoise": 2,
+  "sun-store": 2,
+  "claire's": 2,
+  "fooby": 2,
+  "amplifon": 2,
   "dosenbach": 2,
+  "fust": 2,
+  "pkz": 2,
   "aldi": 2,
   "lidl": 2,
   "holy cow!": 2,
+  "wir": 1,
+  "migros bank": 1,
+  "brezelkönig": 1,
   "subway": 1,
+  "avis": 1,
   "le pain quotidien": 1,
+  "transa": 1,
   "pathé": 1,
   "marionnaud": 1,
   "let's go fitness": 1,
   "crédit agricole": 1,
+  "intimissimi": 1,
   "coop city": 1,
   "bally": 1,
   "lacoste": 1,
+  "bompard": 1,
   "louis vuitton": 1,
   "hermès": 1,
+  "beldona": 1,
+  "american-vintage": 1,
   "credit suisse": 1,
+  "tui": 1,
   "sushi shop": 1,
+  "douglas": 1,
+  "falconeri": 1,
+  "petit-bateau": 1,
+  "victorinox": 1,
+  "promod": 1,
+  "swatch": 1,
+  "esprit": 1,
+  "swarovski": 1,
+  "tissot": 1,
+  "moxy": 1,
   "activ fitness": 1,
+  "baloise": 1,
+  "kfc": 1,
+  "flying-tiger": 1,
+  "we": 1,
+  "snipes": 1,
   "manor": 1,
   "burger king": 1,
+  "zebra": 1,
+  "lovisa": 1,
+  "new-yorker": 1,
+  "cler": 1,
+  "gifi": 1,
+  "loccitane": 1,
   "kiko": 1,
+  "calzedonia": 1,
+  "gidor": 1,
+  "oakberry": 1,
+  "lebara": 1,
+  "tesla": 1,
+  "blue-tomato": 1,
   "läderach": 1,
   "tally weijl": 1,
+  "vero-moda": 1,
+  "mobilezone": 1,
+  "foot-locker": 1,
   "kuoni": 1,
+  "levis": 1,
+  "depot": 1,
   "mango": 1,
+  "dpam": 1,
+  "bershka": 1,
+  "css": 1,
   "bata": 1,
+  "bolia": 1,
+  "krispy-kreme": 1,
+  "bang-olufsen": 1,
   "raiffeisen": 1,
-  "claire's": 1,
+  "calida": 1,
+  "rituals": 1,
+  "chicoree": 1,
+  "armani": 1,
   "otto's": 1,
   "postfinance": 1,
+  "freitag": 1,
+  "aesop": 1,
   "pharmacieplus": 1,
   "nespresso": 1,
-  "fust": 1,
+  "polestar": 1,
+  "dior": 1,
+  "kookai": 1,
+  "h&m": 1,
   "fielmann": 1,
   "zara": 1,
   "c&a": 1,
   "visilab": 1,
   "optic 2000": 1,
-  "caffè spettacolo": 1
+  "hertz": 1,
+  "nature-decouvertes": 1,
+  "pull-bear": 1,
+  "benetton": 1,
+  "tezenis": 1,
+  "llaollao": 1,
+  "stradivarius": 1,
+  "afflelou": 1,
+  "ibis": 1,
+  "kiehls": 1,
+  "five-guys": 1,
+  "pimkie": 1,
+  "hunkemoller": 1,
+  "jld": 1,
+  "caffè spettacolo": 1,
+  "sandro": 1,
+  "maje": 1
  },
  "pois": 2351
 }

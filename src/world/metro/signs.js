@@ -1,114 +1,115 @@
 // Station sign atlas (canvas, drawn by us; no logo files). Owner: metro agent.
-// Tile = one totem panel, 256 × 384 px: the tl metro mark (white lower-case "m" on a red square), the line
-// badges (white "m1"/"m2" on the line colour) and the station name in black on white, as on the real
-// totems and lift signs (photos Lausanne-Bessières-métro-a.jpg, Entree-metro-lausanne-flon.jpg). Tram
-// stops: a white "5" on the line's ultramarine.
-export const TILE_W = 256, TILE_H = 384, COLS = 8, ROWS = 3;
-const RED = '#d8232a', LINE = { m1: '#e2007a', m2: '#e2007a', 5: '#2b39c4' };
+// The tl metro signs as on the photos Lausanne-Riponne-métro-a/b/d and Lausanne-Bessières-métro-a: a red disc with
+// three slanted white strokes (the "m"), "métro" in navy, white columns with the name written upwards and the blue
+// "tl" tag at the foot, white bands with the disc, the line number in a circle and the station name.
+//   column faces: COLS tiles of 146 × 820 px in the top row;  bands: 3 × 4 tiles of 680 × 80 px below
+const W = 2048, H = 1152, COL_W = 146, COL_H = 820, BAND_W = 680, BAND_H = 80;
+const RED = '#c8102e', PAPER = '#f4f4f1', INK = '#22252b';
+export const NAVY = '#1d2f7e';
 
 export function signKey(name, lines) { return `${name}|${lines.join(',')}`; }
+/** key of the band over an entrance (its `sign` = a special one: 'metro', 'ouchy'), null where there is none */
+export function bandKey(e) { return e.kind === 'totem' || e.kind === 'station' ? null : `${e.sign ?? signKey(e.name, e.lines)}|wide`; }
+/** every tile the data needs, in atlas order */
+export function signKeys(data) {
+  const S = new Set();
+  for (const e of [...(data.entrances || []), ...(data.stairwells || [])]) { S.add(signKey(e.name, e.lines)); const b = bandKey(e); if (b) S.add(b); if (e.canopy?.length) S.add('metro|wide'); }
+  return [...S];
+}
+const isBand = (key) => key.endsWith('|wide');
 
-/** uv rect [u0, v0, u1, v1] (three.js flipY convention: v = 1 at the top of the canvas) */
-export function tileUv(i) {
-  const c = i % COLS, r = Math.floor(i / COLS);
-  const W = COLS * TILE_W, H = ROWS * TILE_H;
-  const pad = 2;
-  return [(c * TILE_W + pad) / W, 1 - ((r + 1) * TILE_H - pad) / H, ((c + 1) * TILE_W - pad) / W, 1 - (r * TILE_H + pad) / H];
+/** key → pixel rect of its tile */
+export function signSlots(keys) {
+  const m = new Map();
+  let c = 0, b = 0;
+  for (const k of keys) {
+    if (isBand(k)) { m.set(k, [(b % 3) * BAND_W, COL_H + 4 + Math.floor(b / 3) * (BAND_H + 2), BAND_W, BAND_H]); b++; }
+    else { m.set(k, [c * COL_W, 0, COL_W, COL_H]); c++; }
+  }
+  if (c > 14 || b > 12) throw new Error(`metro signs: ${c} columns, ${b} bands do not fit the atlas`);
+  return m;
+}
+
+/** uv rect [u0, v0, u1, v1] of a column face (three.js flipY convention: v = 1 at the top of the canvas) */
+export function tileUv([x, y, w, h]) { return [(x + 1) / W, 1 - (y + h - 1) / H, (x + w - 1) / W, 1 - (y + 1) / H]; }
+/** uv of the corners of a band [bottom-left, bottom-right, top-right, top-left] as seen from the front */
+export function wideUv(r) { const [u0, v0, u1, v1] = tileUv(r); return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; }
+
+/** the disc: three slanted strokes, the outer two shorter, on red (also painted by hero-flon) */
+export function logo(g, cx, cy, r) {
+  g.fillStyle = RED; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = r * 0.25;
+  const s = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(cx + x0 * r, cy + y0 * r); g.lineTo(cx + x1 * r, cy + y1 * r); g.stroke(); };
+  s(-0.62, 0.22, -0.1, -0.42);
+  s(-0.3, 0.5, 0.34, -0.42);
+  s(0.12, 0.5, 0.64, -0.2);
+}
+function lineBadge(g, x, y, r, l) {
+  g.strokeStyle = INK; g.lineWidth = r * 0.14; g.fillStyle = '#fff';
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = font(700, r * 1.35); g.fillText(l.replace('m', ''), x, y + r * 0.08);
+}
+const font = (w, px) => `${w} ${Math.round(px)}px "Frutiger", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+const label = (name) => name.replace('Riponne - Maurice Béjart', 'Riponne - M. Béjart');
+
+function column(g, name, lines) {
+  g.fillStyle = PAPER; g.fillRect(0, 0, COL_W, COL_H);
+  logo(g, 73, 76, 54);
+  g.fillStyle = NAVY; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.font = font(700, 38); g.fillText('métro', 73, 172);
+  lines.forEach((l, i) => lineBadge(g, 73 + (i - (lines.length - 1) / 2) * 52, 208, 20, l));
+  g.save();
+  g.translate(73, 690); g.rotate(-Math.PI / 2);
+  g.fillStyle = NAVY; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = font(700, 58);
+  g.fillText(label(name), 0, 4, 430);
+  g.restore();
+  g.fillStyle = NAVY; g.fillRect(14, 722, 44, 60);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = font(700, 38); g.fillText('tl', 36, 766);
+}
+
+function band(g, key) {
+  const [name, ls] = key.split('|');
+  g.fillStyle = PAPER; g.fillRect(0, 0, BAND_W, BAND_H);
+  g.textBaseline = 'middle';
+  if (name === 'metro') { // the wide edge of the Riponne portico and the Flon door: disc left, word right
+    logo(g, 52, 40, 35);
+    g.fillStyle = NAVY; g.textAlign = 'right'; g.font = font(700, 72); g.fillText('métro', BAND_W - 18, 38);
+    return;
+  }
+  if (name === 'ouchy') { // photo Ouchy_Eingang: slab serif, the M on a red bar
+    g.fillStyle = INK; g.textAlign = 'center'; g.font = '700 62px "Rockwell", "Roboto Slab", "Courier New", serif';
+    const w = g.measureText('Métro-Ouchy').width, wm = g.measureText('M').width;
+    g.fillStyle = RED; g.fillRect(BAND_W / 2 - w / 2, 62, wm, 13);
+    g.fillStyle = INK; g.fillText('Métro-Ouchy', BAND_W / 2, 38);
+    return;
+  }
+  logo(g, 46, 40, 30);
+  const lines = ls.split(',');
+  lines.forEach((l, i) => lineBadge(g, 112 + i * 60, 40, 24, l));
+  g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = font(700, 48);
+  const x = 96 + lines.length * 60;
+  g.fillText(label(name), x, 42, BAND_W - x - 14);
 }
 
 export function createSignAtlas(THREE, keys) {
   if (typeof document === 'undefined') return null;
   const cv = document.createElement('canvas');
-  cv.width = COLS * TILE_W; cv.height = ROWS * TILE_H;
+  cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
-  const font = (w, px) => `${w} ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
-  keys.forEach((key, i) => {
-    const [name, ls, mode] = key.split('|');
-    const lines = ls ? ls.split(',') : [];
-    const x0 = (i % COLS) * TILE_W, y0 = Math.floor(i / COLS) * TILE_H;
-    if (mode === 'wide') { wideBand(g, x0, y0, name, lines, font); return; }
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  for (const [key, [x, y, w, h]] of signSlots(keys)) {
     g.save();
-    g.translate(x0, y0);
-    g.fillStyle = '#f4f3ef'; g.fillRect(0, 0, TILE_W, TILE_H);
-    const tram = lines.includes('5');
-    // mark
-    g.fillStyle = tram ? LINE[5] : RED;
-    g.fillRect(14, 14, 228, 200);
-    g.fillStyle = '#fff';
-    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    if (tram) {
-      g.font = font(800, 170); g.fillText('5', 128, 182);
-    } else {
-      g.font = font(700, 190); g.fillText('m', 128, 178);
-    }
-    // line badges
-    let bx = 128 - (lines.length * 74 - 10) / 2;
-    if (!tram) for (const l of lines) {
-      g.fillStyle = LINE[l] || RED;
-      roundRect(g, bx, 226, 64, 40, 8); g.fill();
-      g.fillStyle = '#fff'; g.font = font(700, 30); g.fillText(l, bx + 32, 257);
-      bx += 74;
-    }
-    // name, up to two lines
-    g.fillStyle = '#111';
-    const words = name.replace(' - ', ' – ').split(' ');
-    const rows = [];
-    let cur = '';
-    g.font = font(700, 34);
-    for (const w of words) {
-      const t = cur ? `${cur} ${w}` : w;
-      if (g.measureText(t).width > 228 && cur) { rows.push(cur); cur = w; } else cur = t;
-    }
-    if (cur) rows.push(cur);
-    const size = rows.length > 2 ? 26 : 34;
-    g.font = font(700, size);
-    rows.slice(0, 3).forEach((t, k) => g.fillText(t, 128, (tram ? 262 : 306) + k * (size + 6), 236));
+    g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.translate(x, y);
+    if (isBand(key)) band(g, key);
+    else { const [name, ls] = key.split('|'); column(g, name, ls.split(',')); }
     g.restore();
-  });
+  }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   return tex;
-}
-
-/**
- * Sign band over a station door (white on anthracite: red "m", line badge, station name), drawn rotated by 90°
- * down the left WIDE_H px of a tile so it gets the tile's full 384 px length. See wideUv().
- */
-export const WIDE_H = 46;
-function wideBand(g, x0, y0, name, lines, font) {
-  g.save();
-  g.translate(x0 + WIDE_H, y0);
-  g.rotate(Math.PI / 2); // local u → canvas +y, local v → canvas −x
-  const L = TILE_H, Hh = WIDE_H;
-  g.fillStyle = '#1d1f22'; g.fillRect(0, 0, L, Hh);
-  g.fillStyle = RED; g.fillRect(6, 5, 40, Hh - 10);
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.font = font(700, 38); g.fillText('m', 26, Hh - 13);
-  let bx = 54;
-  for (const l of lines) {
-    g.fillStyle = LINE[l] || RED; roundRect(g, bx, 11, 40, Hh - 22, 5); g.fill();
-    g.fillStyle = '#fff'; g.font = font(700, 18); g.fillText(l, bx + 20, Hh - 17);
-    bx += 46;
-  }
-  g.fillStyle = '#f2f2f0'; g.textAlign = 'left'; g.font = font(700, 25);
-  g.fillText(name, bx + 6, Hh - 15, L - bx - 12);
-  g.restore();
-}
-
-/** uv of the four corners of a wide band [bottom-left, bottom-right, top-right, top-left] as seen from the front */
-export function wideUv(i) {
-  const c = i % COLS, r = Math.floor(i / COLS);
-  const W = COLS * TILE_W, H = ROWS * TILE_H, x0 = c * TILE_W, y0 = r * TILE_H;
-  const U = (x) => x / W, V = (y) => 1 - y / H;
-  return [[U(x0 + 1), V(y0 + 1)], [U(x0 + 1), V(y0 + TILE_H - 1)], [U(x0 + WIDE_H - 1), V(y0 + TILE_H - 1)], [U(x0 + WIDE_H - 1), V(y0 + 1)]];
-}
-
-function roundRect(g, x, y, w, h, r) {
-  g.beginPath();
-  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }

@@ -394,11 +394,19 @@ export function dashes(geo, hf, pts, ys, { dash, gap, width, start = 0, end = 0,
   }
 }
 
+const RISER_MIN = 0.12, PT = {}; // m per step, unless the treads would get shorter than 0.32 m
+const SOLID_FROM = 0.06; // m a tread's side may hang clear of the ground along its whole length
 /** Stairs: real treads + risers following the terrain (or bridge deck) profile. */
 export function stairs(geo, hf, pts, ys, width, stepCount) {
   const pl = polyline(pts, ys);
   if (pl.L < 0.6) return;
   let n = Math.max(1, Math.round(pl.L / 0.32));
+  if (!ys) {
+    // a gentle flight has deeper treads, not 3 cm ripples (w14): as many steps as its climb needs at RISER_MIN each
+    let climb = 0;
+    for (let k = 0, h0; k <= n; k++) { pl.at((pl.L * k) / n, PT); const h = hf.getHeight(PT.x, PT.z); if (k) climb += Math.abs(h - h0); h0 = h; }
+    n = Math.max(1, Math.ceil(pl.L / 0.9), Math.min(n, Math.ceil(climb / RISER_MIN)));
+  }
   if (stepCount && pl.L / stepCount > 0.22 && pl.L / stepCount < 0.9) n = stepCount;
   const hw = width / 2;
   const p = {};
@@ -445,11 +453,21 @@ export function stairs(geo, hf, pts, ys, width, stepCount) {
     }
     B.push({ x: p.x, z: p.z, tx: p.tx, tz: p.tz, xl, zl, xr, zr, hl, hr });
   }
+  // level of each tread: the higher of its two edges, and of the ground's crest between them when it is deep
+  const crest = (k) => {
+    if (ys || pl.L / n < 0.4) return -Infinity;
+    pl.at((pl.L * (k + 0.5)) / n, PT);
+    let m = -Infinity;
+    for (const f of [-1, 0, 1]) m = Math.max(m, hf.getHeight(PT.x - PT.tz * hw * f, PT.z + PT.tx * hw * f));
+    return m;
+  };
+  const T = [];
+  for (let k = 0; k < n; k++) { const c = crest(k); T.push([Math.max(B[k].hl, B[k + 1].hl, c), Math.max(B[k].hr, B[k + 1].hr, c)]); }
   const o = OFF + 0.006;
   const lv = 2;
   for (let k = 0; k < n; k++) {
     const a = B[k], b = B[k + 1];
-    const yl = Math.max(a.hl, b.hl) + o, yr = Math.max(a.hr, b.hr) + o;
+    const yl = T[k][0] + o, yr = T[k][1] + o;
     // tread (uv.y along: 0 at the front edge -> 1 at the back, for the nosing stripe)
     const up = b.hl + b.hr > a.hl + a.hr; // stairs climb toward b
     const v0 = up ? 1 : 0, v1 = up ? 0 : 1;
@@ -468,23 +486,24 @@ export function stairs(geo, hf, pts, ys, width, stepCount) {
       if (wx * nx + wz * nz >= 0) { geo.t(j0, j1, j2); geo.t(j1, j3, j2); } else { geo.t(j0, j2, j1); geo.t(j1, j2, j3); }
     };
     if (k + 1 < n) {
-      const c = B[k + 2];
-      const ylN = Math.max(b.hl, c.hl) + o, yrN = Math.max(b.hr, c.hr) + o;
+      const ylN = T[k + 1][0] + o, yrN = T[k + 1][1] + o;
       riser(b, yl, yr, ylN, yrN);
     }
     // solid sides where a flight stands above the ground (folded switchbacks, stairs up an embankment:
-    // QA w11 slopes-09 "floating flights with no stringers")
+    // QA w11 slopes-09 "floating flights with no stringers"; w14: also where a level tread hangs clear
+    // along its whole side on a cross slope, a slab in the air at CHUV's metro doors)
     for (const [ax, az, bx, bz, y, sgn] of [[a.xl, a.zl, b.xl, b.zl, yl, 1], [a.xr, a.zr, b.xr, b.zr, yr, -1]]) {
       const ga = hf.getHeight(ax, az), gb = hf.getHeight(bx, bz);
-      if (y - Math.min(ga, gb) < 0.4) continue;
+      if (y - Math.max(ga, gb) < SOLID_FROM && y - Math.min(ga, gb) < 0.4) continue;
       const nx = -a.tz * sgn, nz = a.tx * sgn;
       const j0 = geo.v(ax, y, az, nx, 0, nz, 0, 0.98, lv), j1 = geo.v(bx, y, bz, nx, 0, nz, 1, 0.98, lv);
       const j2 = geo.v(ax, ga - 0.05, az, nx, 0, nz, 0, 0.98, lv), j3 = geo.v(bx, gb - 0.05, bz, nx, 0, nz, 1, 0.98, lv);
       const wx = (bz - az), wz = -(bx - ax);   // (b - a) × down, horizontal: the face normal of (j0, j1, j2)
       if (wx * nx + wz * nz >= 0) { geo.t(j0, j1, j2); geo.t(j1, j3, j2); } else { geo.t(j0, j2, j1); geo.t(j1, j2, j3); }
     }
-    if (k === 0) riser(a, Math.min(a.hl, b.hl) + o - 0.02, Math.min(a.hr, b.hr) + o - 0.02, yl, yr);
-    if (k === n - 1) riser(b, yl, yr, Math.min(a.hl, b.hl) + o - 0.02, Math.min(a.hr, b.hr) + o - 0.02);
+    const foot = (c, y) => Math.min(y, hf.getHeight(c.xl, c.zl), hf.getHeight(c.xr, c.zr), hf.getHeight(c.x, c.z)) - 0.05;
+    if (k === 0) { const f = foot(a, Math.min(a.hl, b.hl) + o); riser(a, f, f, yl, yr); }
+    if (k === n - 1) { const f = foot(b, Math.min(a.hl, b.hl) + o); riser(b, yl, yr, f, f); }
   }
 }
 
@@ -1132,8 +1151,9 @@ export function busStopZigzag(geo, hf, pts, hw, { t, side }, mask = null) {
 }
 
 // ways whose surface a hero layer models (treads, plaza): never drawn by roads. 342267473 steps and
-// 1587109082 footway up the middle of the Palais de Rumine perron (src/world/heroes).
-export const HERO_SURFACES = new Set([342267473, 1587109082]);
+// 1587109082 footway up the middle of the Palais de Rumine perron (src/world/heroes); 130073008 the open stair
+// down to the metro Riponne (src/world/metro).
+export const HERO_SURFACES = new Set([342267473, 1587109082, 130073008]);
 
 /**
  * Heightfield seen by the roads layer: the ground, except in front of through-tunnel mouths (render.json

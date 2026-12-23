@@ -5,7 +5,7 @@ import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders } from '../src/world/roads/colliders.js';
-import { buildRoads, decodeAreas, GROUPS, CURB_H, stationChain } from '../src/world/roads/build.js';
+import { buildRoads, decodeAreas, GROUPS, CURB_H, stationChain, stairs } from '../src/world/roads/build.js';
 import { bridgeLayout } from '../src/world/roads/bridges.js';
 
 const roads = await assets.loadJSON('roads/roads.json');
@@ -246,4 +246,26 @@ test('through-tunnels run on the grade between their portals', async () => {
     if (x > 117 && x < 185) worst = Math.max(worst, y - 517.0);
   }
   assert.ok(worst < 0.5, `Barre surface rises ${worst.toFixed(2)} m over the portals`);
+});
+
+test('stairs are solid down to the ground: no tread floats on a cross slope (w14, CHUV metro)', () => {
+  // 6 m down along x, 8 % across: every level tread stands clear of the ground on its low side
+  const ground = { getHeight: (x, z) => 100 - 0.25 * x - 0.08 * z };
+  const vs = [], tris = [];
+  const geo = {
+    v: (x, y, z) => vs.push([x, y, z]) - 1,
+    t: (a, b, c) => tris.push([a, b, c]),
+    up: (a, b, c) => tris.push([a, b, c]),
+  };
+  stairs(geo, ground, [0, 0, 6, 0], null, 2.2, 0);
+  const lowest = new Map(); // the lowest drawn point above each corner of the flight's outline
+  for (const [x, y, z] of tris.flat().map((i) => vs[i])) {
+    const k = `${x.toFixed(2)},${z.toFixed(2)}`;
+    lowest.set(k, Math.min(lowest.get(k) ?? Infinity, y));
+  }
+  assert.ok(lowest.size > 20 && lowest.size < 34, `${lowest.size / 2 - 1} steps for a climb of 1.5 m`); // 12 cm each
+  for (const [k, y] of lowest) {
+    const [x, z] = k.split(',').map(Number);
+    assert.ok(y - ground.getHeight(x, z) < 0.07, `open gap of ${(y - ground.getHeight(x, z)).toFixed(2)} m under (${k})`);
+  }
 });

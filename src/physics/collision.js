@@ -34,6 +34,7 @@ export class CollisionWorld {
     this.decks = [];
     this.polys = [];
     this.tunnels = [];
+    this._gone = new Set(); // ids taken out by removeById
     this._gc = {};
     this._q = 0;
   }
@@ -52,10 +53,23 @@ export class CollisionWorld {
     return b;
   }
 
+  /**
+   * Take every wall and polygon with this id out of the world, now and when it is added later (w14: a layer that
+   * replaces a generic building by an open hall; layers register in any order).
+   */
+  removeById(id) {
+    this._gone.add(id);
+    for (const b of this.grid.values()) {
+      b.walls = b.walls.filter((i) => this.walls[i].id !== id);
+      b.polys = b.polys.filter((i) => this.polys[i].id !== id);
+    }
+  }
+
   /** Vertical wall segment. opts: { yMin=-Inf, yMax=+Inf, kind='wall', id } */
   addWall(x0, z0, x1, z1, opts = {}) {
     const w = { x0, z0, x1, z1, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'wall', id: opts.id ?? null, _q: 0 };
     const idx = this.walls.push(w) - 1;
+    if (w.id !== null && this._gone.has(w.id)) return idx;
     this._cellsFor(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), (k) => this._bucket(k).walls.push(idx));
     return idx;
   }
@@ -79,6 +93,7 @@ export class CollisionWorld {
     }
     const poly = { ring: Float64Array.from(flat.slice(0, 2 * n)), minX, minZ, maxX, maxZ, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind, id: opts.id ?? null, _q: 0 };
     const idx = this.polys.push(poly) - 1;
+    if (poly.id !== null && this._gone.has(poly.id)) return idx;
     this._cellsFor(minX, minZ, maxX, maxZ, (k) => this._bucket(k).polys.push(idx));
     if (opts.walls !== false) {
       for (let i = 0; i < n; i++) {
