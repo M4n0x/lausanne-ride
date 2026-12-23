@@ -1,0 +1,111 @@
+{
+ "ready": true,
+ "loadMs": 3932,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 43,
+  "layers": {
+   "rail": 12,
+   "metro": 12,
+   "grass": 13,
+   "people": 36,
+   "boats": 39,
+   "traffic": 39,
+   "signs": 40,
+   "docks": 190,
+   "props": 310,
+   "landmarks": 364,
+   "heroes": 420,
+   "hero-ouchy": 451,
+   "hero-gare": 465,
+   "audio": 514,
+   "trees": 735,
+   "walls": 770,
+   "hero-palud": 848,
+   "horizon": 1085,
+   "hero-flon": 1202,
+   "buildings": 1274,
+   "sky": 1359,
+   "terrain": 1408,
+   "hero-stfrancois": 1423,
+   "hero-lakeside": 1468,
+   "clouds": 1774,
+   "water": 1835,
+   "roads": 2253
+  },
+  "colliders": {
+   "traffic": 66,
+   "metro": 66,
+   "roads": 178,
+   "docks": 190,
+   "heroes": 419,
+   "rail": 420,
+   "hero-ouchy": 433,
+   "hero-gare": 452,
+   "hero-stfrancois": 452,
+   "hero-flon": 454,
+   "hero-palud": 515,
+   "hero-lakeside": 516,
+   "props": 592,
+   "trees": 735,
+   "walls": 770,
+   "buildings": 925
+  },
+  "ready": 3539,
+  "warmup": 1145
+ },
+ "errors": [],
+ "frames": 268,
+ "loaded": {
+  "requests": 187,
+  "bytes": 28588141,
+  "failed": 0
+ },
+ "render": {
+  "calls": 166,
+  "triangles": 4868544,
+  "geometries": 340,
+  "textures": 327
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu13-rider-tire-clean.png",
+   "calls": 175,
+   "triangles": 6008448,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu14-car-front-windshield.png",
+   "calls": 160,
+   "triangles": 5491282,
+   "state": "debug",
+   "player": {
+    "x": -402.9,
+    "y": 433.3,
+    "z": -155.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu15-p075-canopy-wide.png",
+   "calls": 166,
+   "triangles": 4868544,
+   "state": "debug",
+   "player": {
+    "x": -402.9,
+    "y": 433.3,
+    "z": -155.8,
+    "speed": 0
+   }
+  }
+ ]
+}

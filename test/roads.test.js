@@ -28,7 +28,8 @@ test('roads.json: schema', () => {
     assert.ok(w.pts.every(Number.isFinite), `finite pts ${w.id}`);
     assert.equal(w.nodes.length, w.pts.length / 2, `nodes ${w.id}`);
     assert.ok(w.nodes.every(Number.isInteger), `node ids ${w.id}`);
-    if (w.bridge) {
+    // (bridge decks, and through-tunnels on the grade between their portals)
+    if (w.bridge || (w.tunnel && w.ys)) {
       assert.equal(w.ys.length, w.nodes.length, `ys ${w.id}`);
       assert.ok(w.ys.every(Number.isFinite));
     } else assert.equal(w.ys, undefined);
@@ -189,4 +190,28 @@ test('render geometry fits the budget', async () => {
   for (let i = 0; i < decals.length; i += 7) assert.ok(decals[i + 4] === 0 || decals[i + 4] === 1);
   // yellow bus-stop zigzags on the carriageway next to most OSM stops
   assert.ok(stats.busStops > busStops.stops.length * 0.4, `bus stops ${stats.busStops} / ${busStops.stops.length}`);
+});
+
+// QA w12 oldtown-01: through-tunnels (a walls portal at each mouth) run on the straight grade between the
+// mouths' road levels, not over the hill; the draped approaches stop climbing the headwall's grid cell
+test('through-tunnels run on the grade between their portals', async () => {
+  const render = await assets.loadJSON('roads/render.json');
+  const want = { 23405137: [516.93, 516.97], 24976122: [436.2, 442.49], 274137051: [442.73, 441.17] };
+  for (const [id, [ya, yb]] of Object.entries(want)) {
+    const w = roads.ways.find((q) => q.id === +id);
+    assert.ok(w && w.tunnel && w.ys, `tunnel ${id} has ys`);
+    assert.ok(Math.abs(w.ys[0] - ya) < 0.05 && Math.abs(w.ys.at(-1) - yb) < 0.05, `tunnel ${id} ends ${w.ys[0]} ${w.ys.at(-1)}`);
+    for (let k = 1; k < w.ys.length; k++) assert.ok(Math.abs(w.ys[k] - w.ys[k - 1]) <= Math.abs(yb - ya) + 0.01);
+  }
+  assert.ok(render.mouths.length >= 6, `mouths ${render.mouths.length}`);
+  const { geos } = await buildRoads({ roads: { ways: roads.ways.filter((w) => w.id === 23405137 || w.id === 27336568 || w.id === 544983837) }, render, bridges: { structures: [], decks: [] }, areaData: null, hf });
+  // nothing of the Barre tunnel and its approaches stands more than 0.5 m over the floor grade near the mouths
+  const P = geos.asphalt.arrays().position;
+  assert.ok(P.length > 300, 'Barre ribbons drawn');
+  let worst = 0;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i], y = P[i + 1];
+    if (x > 117 && x < 185) worst = Math.max(worst, y - 517.0);
+  }
+  assert.ok(worst < 0.5, `Barre surface rises ${worst.toFixed(2)} m over the portals`);
 });

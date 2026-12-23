@@ -1,0 +1,141 @@
+[
+ {
+  "name": "x-w12-terrasse-monolith",
+  "cam": [
+   -325,
+   504,
+   -850,
+   -348,
+   494,
+   -844
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "x-w12-europe-tram-hedge",
+  "cam": [
+   -286,
+   487,
+   -772,
+   -267,
+   480,
+   -752
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "p047-terrasse-jean-monnet-chase",
+  "teleport": [
+   -356.5,
+   -836.1,
+   -1.232
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p048-terrasse-jean-monnet-chase",
+  "teleport": [
+   -339.1,
+   -859.8,
+   2.303
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p053-unnamed-chase",
+  "teleport": [
+   -298.4,
+   -801.2,
+   2.264
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p054-rue-du-grand-pont-chase",
+  "teleport": [
+   -279.8,
+   -820.9,
+   -0.644
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p054-rue-du-grand-pont-left",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+  "wait": 900
+ },
+ {
+  "name": "p078-voie-du-chariot-chase",
+  "teleport": [
+   -308.2,
+   -736.1,
+   1.849
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "ramp-under-deck",
+  "cam": [
+   -350,
+   488.5,
+   -846,
+   -341,
+   489,
+   -861
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "shell-from-street",
+  "cam": [
+   -318,
+   497,
+   -868,
+   -336,
+   494,
+   -856
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "europe-sign-back",
+  "cam": [
+   -262,
+   492,
+   -708,
+   -276,
+   487,
+   -718
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "europe-top",
+  "cam": [
+   -236,
+   500,
+   -690,
+   -256,
+   487,
+   -712
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "europe-tower-close",
+  "cam": [
+   -262,
+   484,
+   -735,
+   -276,
+   490,
+   -718
+  ],
+  "wait": 1500
+ }
+]

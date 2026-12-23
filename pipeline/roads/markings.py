@@ -581,9 +581,10 @@ def main():
                 if not free((q[0] + d[0] * 2.3, q[1] + d[1] * 2.3, d[0] / tn, d[1] / tn, 2.3 + 0.3, wdt / 2 + 0.3)):
                     continue
                 # the driver reads "ZONE" over "30" (QA w10 stfrancois-09: near-to-far read as "30 ZONE")
-                glyph('30', q, d, 3.0, wdt, WHITE, w['id'], True)
-                q2 = (q[0] + d[0] * 3.6, q[1] + d[1] * 3.6)
-                glyph('ZONE', q2, d, 1.6, wdt, WHITE, w['id'], True)
+                # (sized as painted: '30' about 2.4 m long and under 2 m across, QA w12 ouchy-15 'oversized')
+                glyph('30', q, d, 2.4, min(wdt, 1.9), WHITE, w['id'], True)
+                q2 = (q[0] + d[0] * 3.0, q[1] + d[1] * 3.0)
+                glyph('ZONE', q2, d, 1.4, min(wdt, 2.2), WHITE, w['id'], True)
                 st['zone30'] += 1
                 break
 

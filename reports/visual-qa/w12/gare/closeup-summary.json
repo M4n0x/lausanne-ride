@@ -1,0 +1,219 @@
+{
+ "ready": true,
+ "loadMs": 3654,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 50,
+  "layers": {
+   "rail": 17,
+   "metro": 17,
+   "people": 49,
+   "grass": 49,
+   "signs": 79,
+   "boats": 83,
+   "traffic": 86,
+   "docks": 272,
+   "props": 433,
+   "landmarks": 518,
+   "heroes": 595,
+   "hero-gare": 627,
+   "audio": 682,
+   "hero-ouchy": 875,
+   "trees": 1027,
+   "walls": 1075,
+   "hero-palud": 1207,
+   "hero-flon": 1433,
+   "horizon": 1499,
+   "sky": 1718,
+   "buildings": 1775,
+   "terrain": 1844,
+   "hero-stfrancois": 1898,
+   "hero-lakeside": 1922,
+   "water": 2440,
+   "clouds": 2541,
+   "roads": 3072
+  },
+  "colliders": {
+   "traffic": 87,
+   "metro": 87,
+   "roads": 253,
+   "docks": 272,
+   "rail": 521,
+   "heroes": 594,
+   "hero-ouchy": 611,
+   "hero-gare": 627,
+   "hero-stfrancois": 638,
+   "hero-flon": 678,
+   "hero-palud": 683,
+   "hero-lakeside": 684,
+   "props": 727,
+   "trees": 1027,
+   "walls": 1075,
+   "buildings": 1291
+  },
+  "ready": 3286,
+  "warmup": 57
+ },
+ "errors": [],
+ "frames": 1327,
+ "loaded": {
+  "requests": 188,
+  "bytes": 28588572,
+  "failed": 0
+ },
+ "render": {
+  "calls": 135,
+  "triangles": 4487601,
+  "geometries": 398,
+  "textures": 327
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu01-rider-tire-clean.png",
+   "calls": 178,
+   "triangles": 5974485,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu02-p002-pillar-trap.png",
+   "calls": 115,
+   "triangles": 4298589,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu03-p084-buried-windows.png",
+   "calls": 134,
+   "triangles": 4576054,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu04-p141-sushizen-sky-sign.png",
+   "calls": 170,
+   "triangles": 5433292,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu05-p075-gare-floating-canopy.png",
+   "calls": 158,
+   "triangles": 5199304,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu06-p072-skybridge.png",
+   "calls": 183,
+   "triangles": 5173051,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu07-p126-doors-on-wall.png",
+   "calls": 136,
+   "triangles": 5009331,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu08-p109-inside-wall.png",
+   "calls": 143,
+   "triangles": 4993047,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu09-p098-viaduct-turn.png",
+   "calls": 161,
+   "triangles": 5731361,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu10-car-closeup-grancy.png",
+   "calls": 156,
+   "triangles": 5305798,
+   "state": "debug",
+   "player": {
+    "x": -402.9,
+    "y": 433.3,
+    "z": -155.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu11-p006-mornex-canopy.png",
+   "calls": 210,
+   "triangles": 6453318,
+   "state": "debug",
+   "player": {
+    "x": -402.9,
+    "y": 433.3,
+    "z": -155.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/verify/cu12-mcba-east-plaza.png",
+   "calls": 135,
+   "triangles": 4487601,
+   "state": "debug",
+   "player": {
+    "x": -402.9,
+    "y": 433.3,
+    "z": -155.8,
+    "speed": 0
+   }
+  }
+ ]
+}

@@ -6,7 +6,7 @@ outside the wall. The street-side ground is the surface 3 m out (extrapolated to
 the grade between 3 and 5 m out where the ground falls away from the wall). A sample more than TOL above that line is a wedge (a triangle whose
 inside corner, under the building, stands higher than the pavement).
 
-Samples whose 0.1 m or 5 m point lies in another footprint (party walls, courtyards narrower than
+Samples whose 0.1, 1.5, 3 or 5 m point lies in another footprint (party walls, courtyards narrower than
 5 m) or below lake + 0.5 m are skipped.
 
     .venv/bin/python pipeline/terrain/facade_check.py [height.bin] [--json out.json]
@@ -69,6 +69,9 @@ def main():
         hit[idx] = True
         return hit
     ok = ~inside_any(X + NX * 0.1, Z + NZ * 0.1) & ~inside_any(X + NX * 5, Z + NZ * 5)
+    if '--strict-gap' not in sys.argv:  # (w12) the 1.5-3 m points in another footprint: no street there either
+        for d_ in (1.5, 3.0):
+            ok &= ~inside_any(X + NX * d_, Z + NZ * d_)
     X, Z, NX, NZ, B = X[ok], Z[ok], NX[ok], NZ[ok], B[ok]
 
     h3 = grid.height(X + NX * 3, Z + NZ * 3)

@@ -82,6 +82,10 @@ def leaf_tile(spec):
     a = np.asarray(im.resize((T, T), Image.LANCZOS)).astype(np.float32)
     solid = a[..., 3] > 128
     a[..., :3] = np.clip(a[..., :3] * (np.array(target) / a[..., :3][solid].mean(0)), 0, 255)
+    # the per-channel gain that greens the leaves turns brown twigs and stalks violet: keep wood olive-brown
+    wood = a[..., 1] < np.maximum(a[..., 0], a[..., 2]) * 1.04
+    lum = a[..., :3] @ np.array([0.3, 0.55, 0.15])
+    a[..., :3] = np.where(wood[..., None], lum[..., None] * np.array([1.08, 1.0, 0.68]), a[..., :3])
     return finish(a)
 
 def bark_tile(name, target, sat, contrast=1.0):
@@ -111,7 +115,7 @@ def finish(a):
 
 def main():
     tiles = [leaf_tile(spec) for spec in LEAVES]
-    tiles += [bark_tile('bark_platanus', (178, 172, 154), .65, .6), bark_tile('bark_brown_02', (150, 142, 126), .65), birch(),
+    tiles += [bark_tile('bark_platanus', (178, 172, 154), .65, .95), bark_tile('bark_brown_02', (150, 142, 126), .65), birch(),
               bark_tile('pine_bark', (122, 100, 82), .7)]
     atlas = Image.new('RGBA', (4 * T, 4 * T), (80, 104, 48, 0))
     for i, t in enumerate(tiles):

@@ -7,8 +7,11 @@
 // One instanced panel per shopfront, 4 cm proud of the wall, ONE draw call; the shading is all procedural in
 // the fragment shader (no textures). Loaded after `ready`. Panels of ctx.hiddenBuildings are dropped (§5.6).
 // Receives shadows; casts none (it lies on the wall).
+// Also hands the facade shader the street level and a mask of the drawn panels (facade.js setStreetData /
+// setPanelMask): no procedural shop windows, arches or fascia behind a panel.
 
 import { isHiddenAt, partsById, hideStamp } from './hide.js';
+import { setStreetData, setPanelMask, STREET_U } from './facade.js';
 
 const FILE = 'buildings/shopfronts.bin.gz';
 const PROUD = 0.04;
@@ -331,6 +334,9 @@ float sfRough = mix(0.55, 0.06, open * (1.0 - frameM));
 
 export async function createShopfronts(ctx, assetsLoad, shadows) {
   const { THREE } = ctx;
+  // the facade shader's ground floors: street level + where our panels stand (facade.js STREET_U)
+  const mask = setStreetData(THREE, ctx.renderer, ctx.heightfield);
+  ctx.facadeStreet = STREET_U;   // tools: uBStOn.value = 0 shows the plain floor-line ground floors
   let data;
   try { data = parseShopfronts(await assetsLoad(FILE)); } catch (e) { console.warn('[buildings] shopfronts unavailable', e?.message || e); return null; }
   const base = new THREE.PlaneGeometry(1, 1, 1, 1);
@@ -375,6 +381,7 @@ export async function createShopfronts(ctx, assetsLoad, shadows) {
       k++;
     }
     geom.instanceCount = k;
+    setPanelMask(mask, seg, k);
     aSeg.needsUpdate = aY.needsUpdate = aSt.needsUpdate = true;
     stamp = hideStamp(c);
     return k;

@@ -59,7 +59,7 @@ export function buildWires(data) {
         const xm = a.xc + (b.xc - a.xc) * t, zm = a.zc + (b.zc - a.zc) * t;
         const yr = a.y + (b.y - a.y) * t;
         const yc = yr + CW - 0.04 * 4 * t * (1 - t);              // slight presag of the contact wire
-        const ym = yr + CW + a.sys + (b.sys - a.sys) * t - (Math.min(a.sys, b.sys) - 0.45) * 4 * t * (1 - t); // messenger (parabola)
+        const ym = yr + CW + a.sys + (b.sys - a.sys) * t - Math.max(0, Math.min(a.sys, b.sys) - 0.45) * 4 * t * (1 - t); // messenger (parabola)
         cw.push([x, yc, z]);
         ms.push([xm, ym, zm]);
         if (j > 0 && j < k) { R.line([[x, yc + 0.01, z], [xm, ym, zm]], R_DROPPER); droppers++; }

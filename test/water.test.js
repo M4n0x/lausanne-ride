@@ -124,3 +124,14 @@ test('reflection stand-in parses (CMR1: terrain grid + building blocks)', async 
   g.computeBoundingBox();
   assert.ok(g.boundingBox.min.y >= CONFIG.lakeLevel, 'nothing below the lake');
 });
+
+test('quays: isolated fragments shorter than 14 m are dropped, chains kept', async () => {
+  const { dropFragments } = await import('../src/world/water/quays.js');
+  // a 20 m chain (10 × 2 m) and a separate 4 m fragment, 0.05 m units
+  const segs = [];
+  for (let i = 0; i < 10; i++) segs.push(i * 40, 0, (i + 1) * 40, 0, 100);
+  segs.push(1000, 1000, 1040, 1000, 100, 1040, 1000, 1080, 1000, 100);
+  const { rec, n } = dropFragments(new Int16Array(segs));
+  assert.equal(n, 10);
+  assert.equal(rec[0], 0);
+});

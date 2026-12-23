@@ -1,0 +1,3015 @@
+{
+ "ready": true,
+ "loadMs": 2282,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 38,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "people": 36,
+   "grass": 38,
+   "signs": 39,
+   "boats": 39,
+   "traffic": 52,
+   "docks": 179,
+   "props": 289,
+   "landmarks": 339,
+   "heroes": 388,
+   "hero-ouchy": 415,
+   "hero-gare": 424,
+   "audio": 426,
+   "trees": 673,
+   "walls": 702,
+   "hero-palud": 847,
+   "hero-flon": 1001,
+   "horizon": 1004,
+   "buildings": 1089,
+   "terrain": 1147,
+   "sky": 1197,
+   "hero-stfrancois": 1258,
+   "hero-lakeside": 1280,
+   "clouds": 1547,
+   "water": 1614,
+   "roads": 1921
+  },
+  "colliders": {
+   "traffic": 52,
+   "metro": 52,
+   "roads": 168,
+   "docks": 179,
+   "heroes": 342,
+   "rail": 343,
+   "hero-ouchy": 343,
+   "hero-gare": 424,
+   "hero-stfrancois": 432,
+   "hero-palud": 437,
+   "hero-flon": 461,
+   "hero-lakeside": 473,
+   "props": 509,
+   "trees": 673,
+   "walls": 702,
+   "buildings": 842
+  },
+  "ready": 2065,
+  "warmup": 36
+ },
+ "errors": [],
+ "frames": 21091,
+ "loaded": {
+  "requests": 190,
+  "bytes": 28771116,
+  "failed": 0
+ },
+ "render": {
+  "calls": 202,
+  "triangles": 6074963,
+  "geometries": 504,
+  "textures": 325
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w12/gare/p000-unnamed-chase.png",
+   "calls": 192,
+   "triangles": 5634333,
+   "state": "ride",
+   "player": {
+    "x": -851.5,
+    "y": 447.3,
+    "z": -492.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p000-unnamed-left.png",
+   "calls": 156,
+   "triangles": 5120992,
+   "state": "debug",
+   "player": {
+    "x": -851.5,
+    "y": 447.3,
+    "z": -492.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p000-unnamed-right.png",
+   "calls": 133,
+   "triangles": 4411808,
+   "state": "debug",
+   "player": {
+    "x": -851.5,
+    "y": 447.3,
+    "z": -492.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p001-unnamed-chase.png",
+   "calls": 114,
+   "triangles": 4554554,
+   "state": "ride",
+   "player": {
+    "x": -813.2,
+    "y": 447.2,
+    "z": -477.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p002-unnamed-chase.png",
+   "calls": 198,
+   "triangles": 5629663,
+   "state": "ride",
+   "player": {
+    "x": -767.1,
+    "y": 437.6,
+    "z": -466.6,
+    "speed": 0.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p003-avenue-william-fraisse-chase.png",
+   "calls": 167,
+   "triangles": 5338433,
+   "state": "ride",
+   "player": {
+    "x": -714.1,
+    "y": 447.3,
+    "z": -463.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p003-avenue-william-fraisse-left.png",
+   "calls": 133,
+   "triangles": 4495191,
+   "state": "debug",
+   "player": {
+    "x": -714.1,
+    "y": 447.3,
+    "z": -463.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p003-avenue-william-fraisse-right.png",
+   "calls": 189,
+   "triangles": 5364377,
+   "state": "debug",
+   "player": {
+    "x": -714.1,
+    "y": 447.3,
+    "z": -463.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p004-avenue-william-fraisse-chase.png",
+   "calls": 188,
+   "triangles": 5563442,
+   "state": "ride",
+   "player": {
+    "x": -683.1,
+    "y": 447.1,
+    "z": -446.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p005-avenue-louis-ruchonnet-chase.png",
+   "calls": 201,
+   "triangles": 5660395,
+   "state": "ride",
+   "player": {
+    "x": -652.7,
+    "y": 460.7,
+    "z": -517.1,
+    "speed": 1.53
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p006-chemin-de-mornex-chase.png",
+   "calls": 133,
+   "triangles": 4541702,
+   "state": "ride",
+   "player": {
+    "x": -642,
+    "y": 465.1,
+    "z": -548.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p006-chemin-de-mornex-left.png",
+   "calls": 222,
+   "triangles": 6102476,
+   "state": "debug",
+   "player": {
+    "x": -642,
+    "y": 465.1,
+    "z": -548.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p006-chemin-de-mornex-right.png",
+   "calls": 215,
+   "triangles": 6437839,
+   "state": "debug",
+   "player": {
+    "x": -642,
+    "y": 465.1,
+    "z": -548.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p007-unnamed-chase.png",
+   "calls": 249,
+   "triangles": 7446047,
+   "state": "ride",
+   "player": {
+    "x": -602.1,
+    "y": 457.1,
+    "z": -476,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p008-avenue-louis-ruchonnet-chase.png",
+   "calls": 246,
+   "triangles": 7238612,
+   "state": "ride",
+   "player": {
+    "x": -560.4,
+    "y": 454.5,
+    "z": -460.1,
+    "speed": 2.27
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p009-avenue-louis-ruchonnet-chase.png",
+   "calls": 148,
+   "triangles": 4658235,
+   "state": "ride",
+   "player": {
+    "x": -536.7,
+    "y": 453.3,
+    "z": -445.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p009-avenue-louis-ruchonnet-left.png",
+   "calls": 161,
+   "triangles": 4588903,
+   "state": "debug",
+   "player": {
+    "x": -536.7,
+    "y": 453.3,
+    "z": -445.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p009-avenue-louis-ruchonnet-right.png",
+   "calls": 175,
+   "triangles": 4879908,
+   "state": "debug",
+   "player": {
+    "x": -536.7,
+    "y": 453.3,
+    "z": -445.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p010-chemin-des-charmettes-chase.png",
+   "calls": 160,
+   "triangles": 5060642,
+   "state": "ride",
+   "player": {
+    "x": -466.6,
+    "y": 468.6,
+    "z": -486.9,
+    "speed": 1.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p011-chemin-de-mornex-chase.png",
+   "calls": 142,
+   "triangles": 4999216,
+   "state": "ride",
+   "player": {
+    "x": -439,
+    "y": 468.1,
+    "z": -473.2,
+    "speed": 1.76
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p012-rue-du-petit-chene-chase.png",
+   "calls": 161,
+   "triangles": 5710518,
+   "state": "ride",
+   "player": {
+    "x": -363.9,
+    "y": 455.7,
+    "z": -428,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p012-rue-du-petit-chene-left.png",
+   "calls": 180,
+   "triangles": 5383617,
+   "state": "debug",
+   "player": {
+    "x": -363.9,
+    "y": 455.7,
+    "z": -428,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p012-rue-du-petit-chene-right.png",
+   "calls": 171,
+   "triangles": 6066445,
+   "state": "debug",
+   "player": {
+    "x": -363.9,
+    "y": 455.7,
+    "z": -428,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p013-rue-du-petit-chene-chase.png",
+   "calls": 228,
+   "triangles": 7327413,
+   "state": "ride",
+   "player": {
+    "x": -298.7,
+    "y": 486.8,
+    "z": -549.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p014-rue-du-petit-chene-chase.png",
+   "calls": 158,
+   "triangles": 5406426,
+   "state": "ride",
+   "player": {
+    "x": -269.4,
+    "y": 468.2,
+    "z": -476.7,
+    "speed": 2.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p015-avenue-louis-agassiz-chase.png",
+   "calls": 161,
+   "triangles": 5300316,
+   "state": "ride",
+   "player": {
+    "x": -228.9,
+    "y": 471,
+    "z": -477.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p015-avenue-louis-agassiz-left.png",
+   "calls": 171,
+   "triangles": 4756841,
+   "state": "debug",
+   "player": {
+    "x": -228.9,
+    "y": 471,
+    "z": -477.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p015-avenue-louis-agassiz-right.png",
+   "calls": 174,
+   "triangles": 5468732,
+   "state": "debug",
+   "player": {
+    "x": -228.9,
+    "y": 471,
+    "z": -477.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p016-avenue-sainte-luce-chase.png",
+   "calls": 157,
+   "triangles": 5454424,
+   "state": "ride",
+   "player": {
+    "x": -201.1,
+    "y": 466.1,
+    "z": -431,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p017-rue-du-midi-chase.png",
+   "calls": 162,
+   "triangles": 5651134,
+   "state": "ride",
+   "player": {
+    "x": -180.5,
+    "y": 476.3,
+    "z": -494.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p018-rue-edward-gibbon-chase.png",
+   "calls": 158,
+   "triangles": 5586818,
+   "state": "ride",
+   "player": {
+    "x": -156.7,
+    "y": 480,
+    "z": -512.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p018-rue-edward-gibbon-left.png",
+   "calls": 177,
+   "triangles": 4999395,
+   "state": "debug",
+   "player": {
+    "x": -156.7,
+    "y": 480,
+    "z": -512.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p018-rue-edward-gibbon-right.png",
+   "calls": 172,
+   "triangles": 5256133,
+   "state": "debug",
+   "player": {
+    "x": -156.7,
+    "y": 480,
+    "z": -512.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p019-rue-du-midi-chase.png",
+   "calls": 151,
+   "triangles": 5277627,
+   "state": "ride",
+   "player": {
+    "x": -141.2,
+    "y": 476.3,
+    "z": -483.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p020-rue-du-midi-chase.png",
+   "calls": 161,
+   "triangles": 5519689,
+   "state": "ride",
+   "player": {
+    "x": -101.9,
+    "y": 476.4,
+    "z": -471.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p021-rue-edward-gibbon-chase.png",
+   "calls": 151,
+   "triangles": 5489536,
+   "state": "ride",
+   "player": {
+    "x": -58.8,
+    "y": 479,
+    "z": -484.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p021-rue-edward-gibbon-left.png",
+   "calls": 174,
+   "triangles": 5275469,
+   "state": "debug",
+   "player": {
+    "x": -58.8,
+    "y": 479,
+    "z": -484.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p021-rue-edward-gibbon-right.png",
+   "calls": 175,
+   "triangles": 5066501,
+   "state": "debug",
+   "player": {
+    "x": -58.8,
+    "y": 479,
+    "z": -484.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p022-rue-de-la-grotte-chase.png",
+   "calls": 175,
+   "triangles": 5725251,
+   "state": "ride",
+   "player": {
+    "x": -4.8,
+    "y": 483.4,
+    "z": -503.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p023-unnamed-chase.png",
+   "calls": 150,
+   "triangles": 5396133,
+   "state": "ride",
+   "player": {
+    "x": 45.5,
+    "y": 494.6,
+    "z": -549.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p024-avenue-du-theatre-chase.png",
+   "calls": 182,
+   "triangles": 5884128,
+   "state": "ride",
+   "player": {
+    "x": 83.4,
+    "y": 493.7,
+    "z": -536.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p024-avenue-du-theatre-left.png",
+   "calls": 177,
+   "triangles": 5090252,
+   "state": "debug",
+   "player": {
+    "x": 83.4,
+    "y": 493.7,
+    "z": -536.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p024-avenue-du-theatre-right.png",
+   "calls": 150,
+   "triangles": 4916331,
+   "state": "debug",
+   "player": {
+    "x": 83.4,
+    "y": 493.7,
+    "z": -536.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p025-unnamed-chase.png",
+   "calls": 142,
+   "triangles": 5466859,
+   "state": "ride",
+   "player": {
+    "x": 131.6,
+    "y": 499,
+    "z": -545.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p026-unnamed-chase.png",
+   "calls": 183,
+   "triangles": 6703661,
+   "state": "ride",
+   "player": {
+    "x": 165.1,
+    "y": 481.4,
+    "z": -427.4,
+    "speed": 2.68
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p027-avenue-du-theatre-chase.png",
+   "calls": 188,
+   "triangles": 5783116,
+   "state": "ride",
+   "player": {
+    "x": 197.5,
+    "y": 486.9,
+    "z": -470.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p027-avenue-du-theatre-left.png",
+   "calls": 176,
+   "triangles": 5329961,
+   "state": "debug",
+   "player": {
+    "x": 197.5,
+    "y": 486.9,
+    "z": -470.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p027-avenue-du-theatre-right.png",
+   "calls": 141,
+   "triangles": 4952352,
+   "state": "debug",
+   "player": {
+    "x": 197.5,
+    "y": 486.9,
+    "z": -470.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p028-unnamed-chase.png",
+   "calls": 167,
+   "triangles": 5090206,
+   "state": "ride",
+   "player": {
+    "x": 201.4,
+    "y": 483.1,
+    "z": -428,
+    "speed": 4.06
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p029-chemin-des-magnolias-chase.png",
+   "calls": 190,
+   "triangles": 5762191,
+   "state": "ride",
+   "player": {
+    "x": 234.8,
+    "y": 490.2,
+    "z": -500.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p030-unnamed-chase.png",
+   "calls": 243,
+   "triangles": 7944866,
+   "state": "ride",
+   "player": {
+    "x": 250.3,
+    "y": 503.7,
+    "z": -528,
+    "speed": 1.15
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p030-unnamed-left.png",
+   "calls": 161,
+   "triangles": 4717779,
+   "state": "debug",
+   "player": {
+    "x": 250.2,
+    "y": 503.7,
+    "z": -528,
+    "speed": 1.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p030-unnamed-right.png",
+   "calls": 161,
+   "triangles": 5179268,
+   "state": "debug",
+   "player": {
+    "x": 250.2,
+    "y": 503.7,
+    "z": -528,
+    "speed": 1.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p031-rue-de-l-ecole-superieure-chase.png",
+   "calls": 189,
+   "triangles": 5626168,
+   "state": "ride",
+   "player": {
+    "x": 291.8,
+    "y": 502,
+    "z": -541.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p032-rue-de-l-ecole-superieure-chase.png",
+   "calls": 184,
+   "triangles": 5528160,
+   "state": "ride",
+   "player": {
+    "x": 332.2,
+    "y": 498.6,
+    "z": -538.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p033-avenue-villamont-chase.png",
+   "calls": 207,
+   "triangles": 6655010,
+   "state": "ride",
+   "player": {
+    "x": 366.5,
+    "y": 490.7,
+    "z": -486.8,
+    "speed": 3.28
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p033-avenue-villamont-left.png",
+   "calls": 126,
+   "triangles": 4488993,
+   "state": "debug",
+   "player": {
+    "x": 366.4,
+    "y": 490.7,
+    "z": -486.7,
+    "speed": 3.35
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p033-avenue-villamont-right.png",
+   "calls": 180,
+   "triangles": 5024119,
+   "state": "debug",
+   "player": {
+    "x": 366.4,
+    "y": 490.7,
+    "z": -486.7,
+    "speed": 3.35
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p034-unnamed-chase.png",
+   "calls": 183,
+   "triangles": 5254123,
+   "state": "ride",
+   "player": {
+    "x": 382.2,
+    "y": 489.4,
+    "z": -461.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p035-passage-belle-rose-chase.png",
+   "calls": 184,
+   "triangles": 5248322,
+   "state": "ride",
+   "player": {
+    "x": 402.2,
+    "y": 493.4,
+    "z": -495.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p036-rue-etraz-chase.png",
+   "calls": 131,
+   "triangles": 4814576,
+   "state": "ride",
+   "player": {
+    "x": 429.3,
+    "y": 499.1,
+    "z": -548.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p036-rue-etraz-left.png",
+   "calls": 129,
+   "triangles": 4578667,
+   "state": "debug",
+   "player": {
+    "x": 429.3,
+    "y": 499.1,
+    "z": -548.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p036-rue-etraz-right.png",
+   "calls": 157,
+   "triangles": 4879771,
+   "state": "debug",
+   "player": {
+    "x": 429.3,
+    "y": 499.1,
+    "z": -548.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p037-avenue-des-toises-chase.png",
+   "calls": 234,
+   "triangles": 7111167,
+   "state": "ride",
+   "player": {
+    "x": 467,
+    "y": 494.1,
+    "z": -440.2,
+    "speed": 1.26
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p038-unnamed-chase.png",
+   "calls": 182,
+   "triangles": 5843922,
+   "state": "ride",
+   "player": {
+    "x": 497.9,
+    "y": 495.6,
+    "z": -430.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p039-rue-belle-fontaine-chase.png",
+   "calls": 205,
+   "triangles": 6254282,
+   "state": "ride",
+   "player": {
+    "x": 501.9,
+    "y": 497.1,
+    "z": -458.5,
+    "speed": 2.19
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p039-rue-belle-fontaine-left.png",
+   "calls": 127,
+   "triangles": 4747981,
+   "state": "debug",
+   "player": {
+    "x": 501.9,
+    "y": 497,
+    "z": -458.4,
+    "speed": 2.21
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p039-rue-belle-fontaine-right.png",
+   "calls": 189,
+   "triangles": 5301536,
+   "state": "debug",
+   "player": {
+    "x": 501.9,
+    "y": 497,
+    "z": -458.4,
+    "speed": 2.21
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p040-avenue-mon-repos-chase.png",
+   "calls": 195,
+   "triangles": 5603440,
+   "state": "ride",
+   "player": {
+    "x": 547.4,
+    "y": 502,
+    "z": -506.3,
+    "speed": 0.5
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p041-unnamed-chase.png",
+   "calls": 186,
+   "triangles": 7194310,
+   "state": "ride",
+   "player": {
+    "x": 579,
+    "y": 505.4,
+    "z": -526.4,
+    "speed": 2.22
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p042-avenue-de-l-avant-poste-chase.png",
+   "calls": 189,
+   "triangles": 5550982,
+   "state": "ride",
+   "player": {
+    "x": 592.4,
+    "y": 502.4,
+    "z": -439.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p042-avenue-de-l-avant-poste-left.png",
+   "calls": 218,
+   "triangles": 6679036,
+   "state": "debug",
+   "player": {
+    "x": 592.4,
+    "y": 502.4,
+    "z": -439.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p042-avenue-de-l-avant-poste-right.png",
+   "calls": 123,
+   "triangles": 4780652,
+   "state": "debug",
+   "player": {
+    "x": 592.4,
+    "y": 502.4,
+    "z": -439.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p043-avenue-mon-repos-chase.png",
+   "calls": 193,
+   "triangles": 5655970,
+   "state": "ride",
+   "player": {
+    "x": 614.5,
+    "y": 504.2,
+    "z": -467.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p044-unnamed-chase.png",
+   "calls": 154,
+   "triangles": 5298688,
+   "state": "ride",
+   "player": {
+    "x": 643.6,
+    "y": 508.4,
+    "z": -479.8,
+    "speed": 4.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p045-unnamed-chase.png",
+   "calls": 121,
+   "triangles": 4866721,
+   "state": "ride",
+   "player": {
+    "x": 659.4,
+    "y": 514.1,
+    "z": -548.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p045-unnamed-left.png",
+   "calls": 180,
+   "triangles": 5490089,
+   "state": "debug",
+   "player": {
+    "x": 659.4,
+    "y": 514.1,
+    "z": -548.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p045-unnamed-right.png",
+   "calls": 125,
+   "triangles": 4692168,
+   "state": "debug",
+   "player": {
+    "x": 659.4,
+    "y": 514.1,
+    "z": -548.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p046-avenue-de-l-avant-poste-chase.png",
+   "calls": 209,
+   "triangles": 7112577,
+   "state": "ride",
+   "player": {
+    "x": 684.9,
+    "y": 503,
+    "z": -394.9,
+    "speed": 2.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p047-rue-orient-ville-chase.png",
+   "calls": 121,
+   "triangles": 4887462,
+   "state": "ride",
+   "player": {
+    "x": 680.1,
+    "y": 499.6,
+    "z": -345.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p048-avenue-de-l-avant-poste-chase.png",
+   "calls": 122,
+   "triangles": 5063231,
+   "state": "ride",
+   "player": {
+    "x": 652.8,
+    "y": 497.8,
+    "z": -339.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p048-avenue-de-l-avant-poste-left.png",
+   "calls": 186,
+   "triangles": 5552314,
+   "state": "debug",
+   "player": {
+    "x": 652.8,
+    "y": 497.8,
+    "z": -339.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p048-avenue-de-l-avant-poste-right.png",
+   "calls": 117,
+   "triangles": 4754675,
+   "state": "debug",
+   "player": {
+    "x": 652.8,
+    "y": 497.8,
+    "z": -339.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p049-unnamed-chase.png",
+   "calls": 183,
+   "triangles": 5706820,
+   "state": "ride",
+   "player": {
+    "x": 631.6,
+    "y": 497.4,
+    "z": -355.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p050-avenue-de-l-avant-poste-chase.png",
+   "calls": 186,
+   "triangles": 5615070,
+   "state": "ride",
+   "player": {
+    "x": 613.4,
+    "y": 499,
+    "z": -394.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p051-avenue-des-toises-chase.png",
+   "calls": 187,
+   "triangles": 5746808,
+   "state": "ride",
+   "player": {
+    "x": 556.8,
+    "y": 496.7,
+    "z": -397.3,
+    "speed": 0.34
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p051-avenue-des-toises-left.png",
+   "calls": 165,
+   "triangles": 5165983,
+   "state": "debug",
+   "player": {
+    "x": 556.8,
+    "y": 496.7,
+    "z": -397.3,
+    "speed": 0.34
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p051-avenue-des-toises-right.png",
+   "calls": 125,
+   "triangles": 4952573,
+   "state": "debug",
+   "player": {
+    "x": 556.8,
+    "y": 496.7,
+    "z": -397.3,
+    "speed": 0.34
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p052-avenue-des-toises-chase.png",
+   "calls": 130,
+   "triangles": 4789679,
+   "state": "ride",
+   "player": {
+    "x": 520.3,
+    "y": 496.2,
+    "z": -411.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p053-rue-belle-fontaine-chase.png",
+   "calls": 176,
+   "triangles": 6784883,
+   "state": "ride",
+   "player": {
+    "x": 457.9,
+    "y": 488.1,
+    "z": -375,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p054-avenue-gabriel-de-rumine-chase.png",
+   "calls": 191,
+   "triangles": 5686054,
+   "state": "ride",
+   "player": {
+    "x": 431.1,
+    "y": 485,
+    "z": -336.2,
+    "speed": 0.4
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p054-avenue-gabriel-de-rumine-left.png",
+   "calls": 161,
+   "triangles": 5208361,
+   "state": "debug",
+   "player": {
+    "x": 431.1,
+    "y": 485,
+    "z": -336.2,
+    "speed": 0.4
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p054-avenue-gabriel-de-rumine-right.png",
+   "calls": 137,
+   "triangles": 5201249,
+   "state": "debug",
+   "player": {
+    "x": 431.1,
+    "y": 485,
+    "z": -336.2,
+    "speed": 0.4
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p055-chemin-des-trois-rois-chase.png",
+   "calls": 218,
+   "triangles": 6000659,
+   "state": "ride",
+   "player": {
+    "x": 399,
+    "y": 485.6,
+    "z": -403.1,
+    "speed": 2.83
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p056-unnamed-chase.png",
+   "calls": 129,
+   "triangles": 5100018,
+   "state": "ride",
+   "player": {
+    "x": 366.2,
+    "y": 482.4,
+    "z": -361.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p057-avenue-gabriel-de-rumine-chase.png",
+   "calls": 128,
+   "triangles": 5030415,
+   "state": "ride",
+   "player": {
+    "x": 332.2,
+    "y": 480.9,
+    "z": -392.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p057-avenue-gabriel-de-rumine-left.png",
+   "calls": 136,
+   "triangles": 4867551,
+   "state": "debug",
+   "player": {
+    "x": 332.2,
+    "y": 480.9,
+    "z": -392.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p057-avenue-gabriel-de-rumine-right.png",
+   "calls": 166,
+   "triangles": 5061388,
+   "state": "debug",
+   "player": {
+    "x": 332.2,
+    "y": 480.9,
+    "z": -392.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p058-avenue-villamont-chase.png",
+   "calls": 166,
+   "triangles": 5264107,
+   "state": "ride",
+   "player": {
+    "x": 321.9,
+    "y": 481.1,
+    "z": -420.5,
+    "speed": 3.24
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p059-avenue-du-theatre-chase.png",
+   "calls": 184,
+   "triangles": 5328692,
+   "state": "ride",
+   "player": {
+    "x": 302.1,
+    "y": 480.8,
+    "z": -409.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p060-avenue-du-theatre-chase.png",
+   "calls": 139,
+   "triangles": 4930957,
+   "state": "ride",
+   "player": {
+    "x": 279.4,
+    "y": 481.9,
+    "z": -423,
+    "speed": 1.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p060-avenue-du-theatre-left.png",
+   "calls": 134,
+   "triangles": 4674477,
+   "state": "debug",
+   "player": {
+    "x": 279.4,
+    "y": 481.9,
+    "z": -423,
+    "speed": 1.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p060-avenue-du-theatre-right.png",
+   "calls": 163,
+   "triangles": 4806210,
+   "state": "debug",
+   "player": {
+    "x": 279.4,
+    "y": 481.9,
+    "z": -423,
+    "speed": 1.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p061-rue-charles-monnard-chase.png",
+   "calls": 204,
+   "triangles": 6588641,
+   "state": "ride",
+   "player": {
+    "x": 251.5,
+    "y": 481.7,
+    "z": -410.3,
+    "speed": 3.27
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p062-rue-beau-sejour-chase.png",
+   "calls": 133,
+   "triangles": 5172207,
+   "state": "ride",
+   "player": {
+    "x": 218.6,
+    "y": 477,
+    "z": -375.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p063-rue-beau-sejour-chase.png",
+   "calls": 140,
+   "triangles": 5265609,
+   "state": "ride",
+   "player": {
+    "x": 139.8,
+    "y": 476.8,
+    "z": -398.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p063-rue-beau-sejour-left.png",
+   "calls": 167,
+   "triangles": 5411215,
+   "state": "debug",
+   "player": {
+    "x": 139.8,
+    "y": 476.8,
+    "z": -398.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p063-rue-beau-sejour-right.png",
+   "calls": 161,
+   "triangles": 5027367,
+   "state": "debug",
+   "player": {
+    "x": 139.8,
+    "y": 476.8,
+    "z": -398.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p064-unnamed-chase.png",
+   "calls": 180,
+   "triangles": 5836838,
+   "state": "ride",
+   "player": {
+    "x": 96,
+    "y": 469.4,
+    "z": -369.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p065-avenue-de-la-gare-chase.png",
+   "calls": 137,
+   "triangles": 5422569,
+   "state": "ride",
+   "player": {
+    "x": 70.2,
+    "y": 466.4,
+    "z": -362.2,
+    "speed": 0.06
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p066-avenue-de-la-gare-chase.png",
+   "calls": 219,
+   "triangles": 7838600,
+   "state": "ride",
+   "player": {
+    "x": 44.5,
+    "y": 460,
+    "z": -308.2,
+    "speed": 1.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p066-avenue-de-la-gare-left.png",
+   "calls": 158,
+   "triangles": 4957224,
+   "state": "debug",
+   "player": {
+    "x": 44.4,
+    "y": 460,
+    "z": -308.2,
+    "speed": 1.13
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p066-avenue-de-la-gare-right.png",
+   "calls": 184,
+   "triangles": 5697722,
+   "state": "debug",
+   "player": {
+    "x": 44.4,
+    "y": 460,
+    "z": -308.2,
+    "speed": 1.13
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p067-unnamed-chase.png",
+   "calls": 176,
+   "triangles": 5615310,
+   "state": "ride",
+   "player": {
+    "x": 17.4,
+    "y": 475.6,
+    "z": -420.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p068-rue-de-la-grotte-chase.png",
+   "calls": 220,
+   "triangles": 6640764,
+   "state": "ride",
+   "player": {
+    "x": 0.2,
+    "y": 467.1,
+    "z": -391.7,
+    "speed": 3.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p069-avenue-sainte-luce-chase.png",
+   "calls": 147,
+   "triangles": 5648478,
+   "state": "ride",
+   "player": {
+    "x": -17.5,
+    "y": 466,
+    "z": -379.6,
+    "speed": 0.99
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p069-avenue-sainte-luce-left.png",
+   "calls": 177,
+   "triangles": 5389857,
+   "state": "debug",
+   "player": {
+    "x": -17.5,
+    "y": 466,
+    "z": -379.6,
+    "speed": 1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p069-avenue-sainte-luce-right.png",
+   "calls": 173,
+   "triangles": 5422158,
+   "state": "debug",
+   "player": {
+    "x": -17.5,
+    "y": 466,
+    "z": -379.6,
+    "speed": 1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p070-avenue-sainte-luce-chase.png",
+   "calls": 230,
+   "triangles": 6825245,
+   "state": "ride",
+   "player": {
+    "x": -73.4,
+    "y": 466.8,
+    "z": -391,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p071-avenue-de-la-gare-chase.png",
+   "calls": 152,
+   "triangles": 5943922,
+   "state": "ride",
+   "player": {
+    "x": -114.3,
+    "y": 453.8,
+    "z": -323.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p072-avenue-de-la-gare-chase.png",
+   "calls": 225,
+   "triangles": 6582403,
+   "state": "ride",
+   "player": {
+    "x": -156.3,
+    "y": 452.4,
+    "z": -328.6,
+    "speed": 0.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p072-avenue-de-la-gare-left.png",
+   "calls": 166,
+   "triangles": 5015491,
+   "state": "debug",
+   "player": {
+    "x": -156.3,
+    "y": 452.4,
+    "z": -328.6,
+    "speed": 0.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p072-avenue-de-la-gare-right.png",
+   "calls": 181,
+   "triangles": 5541049,
+   "state": "debug",
+   "player": {
+    "x": -156.3,
+    "y": 452.4,
+    "z": -328.6,
+    "speed": 0.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p073-avenue-de-la-gare-chase.png",
+   "calls": 160,
+   "triangles": 5899283,
+   "state": "ride",
+   "player": {
+    "x": -206.7,
+    "y": 450.7,
+    "z": -335.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p074-unnamed-chase.png",
+   "calls": 182,
+   "triangles": 5393326,
+   "state": "ride",
+   "player": {
+    "x": -239.1,
+    "y": 448.3,
+    "z": -320.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p075-avenue-de-la-gare-chase.png",
+   "calls": 162,
+   "triangles": 5700686,
+   "state": "ride",
+   "player": {
+    "x": -261.9,
+    "y": 448.9,
+    "z": -342.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p075-avenue-de-la-gare-left.png",
+   "calls": 186,
+   "triangles": 5180775,
+   "state": "debug",
+   "player": {
+    "x": -261.9,
+    "y": 448.9,
+    "z": -342.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p075-avenue-de-la-gare-right.png",
+   "calls": 169,
+   "triangles": 4905582,
+   "state": "debug",
+   "player": {
+    "x": -261.9,
+    "y": 448.9,
+    "z": -342.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p076-unnamed-chase.png",
+   "calls": 166,
+   "triangles": 5720193,
+   "state": "ride",
+   "player": {
+    "x": -306.5,
+    "y": 449,
+    "z": -361.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p077-rue-du-petit-chene-chase.png",
+   "calls": 213,
+   "triangles": 7700135,
+   "state": "ride",
+   "player": {
+    "x": -346.1,
+    "y": 456.5,
+    "z": -418.4,
+    "speed": 2.35
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p078-rue-du-petit-chene-chase.png",
+   "calls": 183,
+   "triangles": 6126115,
+   "state": "ride",
+   "player": {
+    "x": -361.5,
+    "y": 451.6,
+    "z": -391.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p078-rue-du-petit-chene-left.png",
+   "calls": 155,
+   "triangles": 5318105,
+   "state": "debug",
+   "player": {
+    "x": -361.5,
+    "y": 451.6,
+    "z": -391.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p078-rue-du-petit-chene-right.png",
+   "calls": 166,
+   "triangles": 5645755,
+   "state": "debug",
+   "player": {
+    "x": -361.5,
+    "y": 451.6,
+    "z": -391.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p079-place-de-la-gare-chase.png",
+   "calls": 236,
+   "triangles": 7487304,
+   "state": "ride",
+   "player": {
+    "x": -376,
+    "y": 447.8,
+    "z": -345.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p080-unnamed-chase.png",
+   "calls": 202,
+   "triangles": 7010014,
+   "state": "ride",
+   "player": {
+    "x": -404.6,
+    "y": 447.6,
+    "z": -316.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p081-unnamed-chase.png",
+   "calls": 172,
+   "triangles": 6509137,
+   "state": "ride",
+   "player": {
+    "x": -426.9,
+    "y": 449.2,
+    "z": -386.5,
+    "speed": 0.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p081-unnamed-left.png",
+   "calls": 184,
+   "triangles": 5587945,
+   "state": "debug",
+   "player": {
+    "x": -426.9,
+    "y": 449.2,
+    "z": -386.5,
+    "speed": 0.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p081-unnamed-right.png",
+   "calls": 153,
+   "triangles": 5320909,
+   "state": "debug",
+   "player": {
+    "x": -426.9,
+    "y": 449.2,
+    "z": -386.5,
+    "speed": 0.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p082-avenue-louis-ruchonnet-chase.png",
+   "calls": 153,
+   "triangles": 5032779,
+   "state": "ride",
+   "player": {
+    "x": -452.6,
+    "y": 450,
+    "z": -396.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p083-avenue-william-fraisse-chase.png",
+   "calls": 198,
+   "triangles": 6534563,
+   "state": "ride",
+   "player": {
+    "x": -491.1,
+    "y": 445.9,
+    "z": -368.6,
+    "speed": 2.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p084-avenue-william-fraisse-chase.png",
+   "calls": 175,
+   "triangles": 5749374,
+   "state": "ride",
+   "player": {
+    "x": -526.9,
+    "y": 447.1,
+    "z": -397.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p084-avenue-william-fraisse-left.png",
+   "calls": 177,
+   "triangles": 4974368,
+   "state": "debug",
+   "player": {
+    "x": -526.9,
+    "y": 447.1,
+    "z": -397.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p084-avenue-william-fraisse-right.png",
+   "calls": 270,
+   "triangles": 7076326,
+   "state": "debug",
+   "player": {
+    "x": -526.9,
+    "y": 447.1,
+    "z": -397.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p085-avenue-william-fraisse-chase.png",
+   "calls": 185,
+   "triangles": 5760255,
+   "state": "ride",
+   "player": {
+    "x": -605.2,
+    "y": 447.1,
+    "z": -421,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p086-chemin-des-epinettes-chase.png",
+   "calls": 117,
+   "triangles": 4432271,
+   "state": "ride",
+   "player": {
+    "x": -807,
+    "y": 436.3,
+    "z": -345.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p087-chemin-des-epinettes-chase.png",
+   "calls": 199,
+   "triangles": 5771612,
+   "state": "ride",
+   "player": {
+    "x": -848.8,
+    "y": 438.4,
+    "z": -358.8,
+    "speed": 0.04
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p087-chemin-des-epinettes-left.png",
+   "calls": 161,
+   "triangles": 4846957,
+   "state": "debug",
+   "player": {
+    "x": -848.8,
+    "y": 438.4,
+    "z": -358.8,
+    "speed": 0.04
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p087-chemin-des-epinettes-right.png",
+   "calls": 141,
+   "triangles": 4772980,
+   "state": "debug",
+   "player": {
+    "x": -848.8,
+    "y": 438.4,
+    "z": -358.8,
+    "speed": 0.04
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p088-chemin-du-mont-tendre-chase.png",
+   "calls": 190,
+   "triangles": 6426509,
+   "state": "ride",
+   "player": {
+    "x": -885.5,
+    "y": 433.8,
+    "z": -327.4,
+    "speed": 3.49
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p089-chemin-des-fleurettes-chase.png",
+   "calls": 186,
+   "triangles": 6510772,
+   "state": "ride",
+   "player": {
+    "x": -900.1,
+    "y": 437.2,
+    "z": -371.9,
+    "speed": 1.8
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p090-unnamed-chase.png",
+   "calls": 149,
+   "triangles": 5193871,
+   "state": "ride",
+   "player": {
+    "x": -889.3,
+    "y": 420.8,
+    "z": -215.5,
+    "speed": 1.82
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p090-unnamed-left.png",
+   "calls": 209,
+   "triangles": 5755110,
+   "state": "debug",
+   "player": {
+    "x": -889.3,
+    "y": 420.8,
+    "z": -215.4,
+    "speed": 1.86
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p090-unnamed-right.png",
+   "calls": 108,
+   "triangles": 4432402,
+   "state": "debug",
+   "player": {
+    "x": -889.3,
+    "y": 420.8,
+    "z": -215.4,
+    "speed": 1.86
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p091-avenue-du-mont-d-or-chase.png",
+   "calls": 108,
+   "triangles": 4355503,
+   "state": "ride",
+   "player": {
+    "x": -856.5,
+    "y": 427.5,
+    "z": -273.5,
+    "speed": 0.64
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p092-avenue-de-milan-chase.png",
+   "calls": 176,
+   "triangles": 6337208,
+   "state": "ride",
+   "player": {
+    "x": -819.5,
+    "y": 423,
+    "z": -234.4,
+    "speed": 1.93
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p093-unnamed-chase.png",
+   "calls": 118,
+   "triangles": 4593357,
+   "state": "ride",
+   "player": {
+    "x": -813.4,
+    "y": 420.7,
+    "z": -189.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p093-unnamed-left.png",
+   "calls": 127,
+   "triangles": 4776807,
+   "state": "debug",
+   "player": {
+    "x": -813.4,
+    "y": 420.7,
+    "z": -189.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p093-unnamed-right.png",
+   "calls": 190,
+   "triangles": 4884389,
+   "state": "debug",
+   "player": {
+    "x": -813.4,
+    "y": 420.7,
+    "z": -189.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p094-avenue-du-mont-d-or-chase.png",
+   "calls": 203,
+   "triangles": 5624886,
+   "state": "ride",
+   "player": {
+    "x": -733.1,
+    "y": 430.3,
+    "z": -286.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p095-rue-du-cret-chase.png",
+   "calls": 178,
+   "triangles": 6111301,
+   "state": "ride",
+   "player": {
+    "x": -715.3,
+    "y": 426.3,
+    "z": -220,
+    "speed": 2.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p096-chemin-des-epinettes-chase.png",
+   "calls": 127,
+   "triangles": 4954236,
+   "state": "ride",
+   "player": {
+    "x": -679.6,
+    "y": 431.4,
+    "z": -287.6,
+    "speed": 1.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p096-chemin-des-epinettes-left.png",
+   "calls": 163,
+   "triangles": 5051019,
+   "state": "debug",
+   "player": {
+    "x": -679.6,
+    "y": 431.4,
+    "z": -287.6,
+    "speed": 1.72
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p096-chemin-des-epinettes-right.png",
+   "calls": 146,
+   "triangles": 5051502,
+   "state": "debug",
+   "player": {
+    "x": -679.6,
+    "y": 431.4,
+    "z": -287.6,
+    "speed": 1.72
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p097-avenue-william-fraisse-chase.png",
+   "calls": 136,
+   "triangles": 4953904,
+   "state": "ride",
+   "player": {
+    "x": -649.5,
+    "y": 426.5,
+    "z": -180.4,
+    "speed": 1.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p098-avenue-william-fraisse-chase.png",
+   "calls": 182,
+   "triangles": 5680653,
+   "state": "ride",
+   "player": {
+    "x": -628,
+    "y": 429.7,
+    "z": -218.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p099-chemin-des-epinettes-chase.png",
+   "calls": 129,
+   "triangles": 4895949,
+   "state": "ride",
+   "player": {
+    "x": -605.8,
+    "y": 434,
+    "z": -288.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p099-chemin-des-epinettes-left.png",
+   "calls": 137,
+   "triangles": 5000149,
+   "state": "debug",
+   "player": {
+    "x": -605.8,
+    "y": 434,
+    "z": -288.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p099-chemin-des-epinettes-right.png",
+   "calls": 237,
+   "triangles": 7029525,
+   "state": "debug",
+   "player": {
+    "x": -605.8,
+    "y": 434,
+    "z": -288.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p100-unnamed-chase.png",
+   "calls": 134,
+   "triangles": 4795829,
+   "state": "ride",
+   "player": {
+    "x": -586.4,
+    "y": 431.6,
+    "z": -225.9,
+    "speed": 0.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p101-rue-du-simplon-chase.png",
+   "calls": 132,
+   "triangles": 5018802,
+   "state": "ride",
+   "player": {
+    "x": -574.1,
+    "y": 434.2,
+    "z": -275.5,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p102-passage-de-montriond-chase.png",
+   "calls": 184,
+   "triangles": 5756961,
+   "state": "ride",
+   "player": {
+    "x": -544.9,
+    "y": 431.6,
+    "z": -205.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p102-passage-de-montriond-left.png",
+   "calls": 139,
+   "triangles": 4850830,
+   "state": "debug",
+   "player": {
+    "x": -544.9,
+    "y": 431.6,
+    "z": -205.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p102-passage-de-montriond-right.png",
+   "calls": 171,
+   "triangles": 5417191,
+   "state": "debug",
+   "player": {
+    "x": -544.9,
+    "y": 431.6,
+    "z": -205.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p103-passage-de-montriond-chase.png",
+   "calls": 186,
+   "triangles": 5954297,
+   "state": "ride",
+   "player": {
+    "x": -534.9,
+    "y": 432.5,
+    "z": -229.2,
+    "speed": 2.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p104-rue-du-simplon-chase.png",
+   "calls": 142,
+   "triangles": 5134563,
+   "state": "ride",
+   "player": {
+    "x": -491.1,
+    "y": 436.5,
+    "z": -251.8,
+    "speed": 0.37
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p105-rue-du-simplon-chase.png",
+   "calls": 147,
+   "triangles": 5225738,
+   "state": "ride",
+   "player": {
+    "x": -455.4,
+    "y": 437.1,
+    "z": -240.5,
+    "speed": 0.22
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p105-rue-du-simplon-left.png",
+   "calls": 156,
+   "triangles": 5239318,
+   "state": "debug",
+   "player": {
+    "x": -455.4,
+    "y": 437.1,
+    "z": -240.5,
+    "speed": 0.22
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p105-rue-du-simplon-right.png",
+   "calls": 277,
+   "triangles": 8121551,
+   "state": "debug",
+   "player": {
+    "x": -455.4,
+    "y": 437.1,
+    "z": -240.5,
+    "speed": 0.22
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p106-rue-du-simplon-chase.png",
+   "calls": 162,
+   "triangles": 5562187,
+   "state": "ride",
+   "player": {
+    "x": -422.4,
+    "y": 437.6,
+    "z": -230.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p107-rue-du-simplon-chase.png",
+   "calls": 162,
+   "triangles": 5493300,
+   "state": "ride",
+   "player": {
+    "x": -397.7,
+    "y": 437.8,
+    "z": -221.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p108-unnamed-chase.png",
+   "calls": 214,
+   "triangles": 6743961,
+   "state": "ride",
+   "player": {
+    "x": -315.8,
+    "y": 438.1,
+    "z": -206.7,
+    "speed": 5.69
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p108-unnamed-left.png",
+   "calls": 153,
+   "triangles": 5098479,
+   "state": "debug",
+   "player": {
+    "x": -315.9,
+    "y": 438.1,
+    "z": -206.5,
+    "speed": 5.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p108-unnamed-right.png",
+   "calls": 150,
+   "triangles": 5063686,
+   "state": "debug",
+   "player": {
+    "x": -315.9,
+    "y": 438.1,
+    "z": -206.5,
+    "speed": 5.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p109-unnamed-chase.png",
+   "calls": 221,
+   "triangles": 7056546,
+   "state": "ride",
+   "player": {
+    "x": -290.8,
+    "y": 447.6,
+    "z": -290,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p110-passage-des-saugettes-chase.png",
+   "calls": 187,
+   "triangles": 6057494,
+   "state": "ride",
+   "player": {
+    "x": -234,
+    "y": 440.5,
+    "z": -201,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p111-avenue-d-ouchy-chase.png",
+   "calls": 160,
+   "triangles": 5395357,
+   "state": "ride",
+   "player": {
+    "x": -57.6,
+    "y": 445.4,
+    "z": -206.6,
+    "speed": 2.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p111-avenue-d-ouchy-left.png",
+   "calls": 144,
+   "triangles": 5222648,
+   "state": "debug",
+   "player": {
+    "x": -57.6,
+    "y": 445.4,
+    "z": -206.6,
+    "speed": 2.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p111-avenue-d-ouchy-right.png",
+   "calls": 150,
+   "triangles": 5297515,
+   "state": "debug",
+   "player": {
+    "x": -57.6,
+    "y": 445.4,
+    "z": -206.6,
+    "speed": 2.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p112-avenue-d-ouchy-chase.png",
+   "calls": 210,
+   "triangles": 7307058,
+   "state": "ride",
+   "player": {
+    "x": -42.1,
+    "y": 450.6,
+    "z": -258.6,
+    "speed": 3.88
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p113-unnamed-chase.png",
+   "calls": 191,
+   "triangles": 7126890,
+   "state": "ride",
+   "player": {
+    "x": -9.6,
+    "y": 453,
+    "z": -257.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p114-avenue-de-la-rasude-chase.png",
+   "calls": 138,
+   "triangles": 5335484,
+   "state": "ride",
+   "player": {
+    "x": 20.1,
+    "y": 453.6,
+    "z": -245.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p114-avenue-de-la-rasude-left.png",
+   "calls": 156,
+   "triangles": 5146734,
+   "state": "debug",
+   "player": {
+    "x": 20.1,
+    "y": 453.6,
+    "z": -245.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p114-avenue-de-la-rasude-right.png",
+   "calls": 156,
+   "triangles": 5321418,
+   "state": "debug",
+   "player": {
+    "x": 20.1,
+    "y": 453.6,
+    "z": -245.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p115-unnamed-chase.png",
+   "calls": 147,
+   "triangles": 5867159,
+   "state": "ride",
+   "player": {
+    "x": 58.9,
+    "y": 455.2,
+    "z": -187,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p116-avenue-de-la-gare-chase.png",
+   "calls": 178,
+   "triangles": 6212009,
+   "state": "ride",
+   "player": {
+    "x": 92.9,
+    "y": 462.7,
+    "z": -303.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p117-unnamed-chase.png",
+   "calls": 213,
+   "triangles": 7508860,
+   "state": "ride",
+   "player": {
+    "x": 119.4,
+    "y": 461.4,
+    "z": -272,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p117-unnamed-left.png",
+   "calls": 137,
+   "triangles": 5189851,
+   "state": "debug",
+   "player": {
+    "x": 119.4,
+    "y": 461.4,
+    "z": -272,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p117-unnamed-right.png",
+   "calls": 287,
+   "triangles": 8085676,
+   "state": "debug",
+   "player": {
+    "x": 119.4,
+    "y": 461.4,
+    "z": -272,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p118-avenue-de-la-gare-chase.png",
+   "calls": 177,
+   "triangles": 7511323,
+   "state": "ride",
+   "player": {
+    "x": 166,
+    "y": 467.1,
+    "z": -295.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p119-avenue-de-la-gare-chase.png",
+   "calls": 129,
+   "triangles": 5612573,
+   "state": "ride",
+   "player": {
+    "x": 234,
+    "y": 471.4,
+    "z": -288.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p120-avenue-juste-olivier-chase.png",
+   "calls": 199,
+   "triangles": 7823391,
+   "state": "ride",
+   "player": {
+    "x": 256.7,
+    "y": 473.9,
+    "z": -217.8,
+    "speed": 1.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p120-avenue-juste-olivier-left.png",
+   "calls": 134,
+   "triangles": 5477076,
+   "state": "debug",
+   "player": {
+    "x": 256.7,
+    "y": 473.9,
+    "z": -217.7,
+    "speed": 1.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p120-avenue-juste-olivier-right.png",
+   "calls": 177,
+   "triangles": 5996728,
+   "state": "debug",
+   "player": {
+    "x": 256.7,
+    "y": 473.9,
+    "z": -217.7,
+    "speed": 1.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p121-avenue-de-florimont-chase.png",
+   "calls": 138,
+   "triangles": 5666454,
+   "state": "ride",
+   "player": {
+    "x": 306.2,
+    "y": 477.7,
+    "z": -226.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p122-avenue-de-florimont-chase.png",
+   "calls": 137,
+   "triangles": 5622110,
+   "state": "ride",
+   "player": {
+    "x": 329.6,
+    "y": 480.7,
+    "z": -192.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p123-chemin-francois-de-lucinge-chase.png",
+   "calls": 199,
+   "triangles": 7737159,
+   "state": "ride",
+   "player": {
+    "x": 391.6,
+    "y": 482.7,
+    "z": -195.3,
+    "speed": 1.45
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p123-chemin-francois-de-lucinge-left.png",
+   "calls": 130,
+   "triangles": 5470143,
+   "state": "debug",
+   "player": {
+    "x": 391.6,
+    "y": 482.7,
+    "z": -195.2,
+    "speed": 1.46
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p123-chemin-francois-de-lucinge-right.png",
+   "calls": 174,
+   "triangles": 5946650,
+   "state": "debug",
+   "player": {
+    "x": 391.6,
+    "y": 482.7,
+    "z": -195.2,
+    "speed": 1.46
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p124-chemin-francois-de-lucinge-chase.png",
+   "calls": 156,
+   "triangles": 5773541,
+   "state": "ride",
+   "player": {
+    "x": 418.9,
+    "y": 484.4,
+    "z": -226.2,
+    "speed": 1.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p125-chemin-francois-de-lucinge-chase.png",
+   "calls": 169,
+   "triangles": 5936519,
+   "state": "ride",
+   "player": {
+    "x": 449.4,
+    "y": 485.7,
+    "z": -255.5,
+    "speed": 0.27
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p126-unnamed-chase.png",
+   "calls": 118,
+   "triangles": 5119989,
+   "state": "ride",
+   "player": {
+    "x": 519.9,
+    "y": 487,
+    "z": -304,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p126-unnamed-left.png",
+   "calls": 231,
+   "triangles": 6586841,
+   "state": "debug",
+   "player": {
+    "x": 519.9,
+    "y": 487,
+    "z": -304,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p126-unnamed-right.png",
+   "calls": 124,
+   "triangles": 4865326,
+   "state": "debug",
+   "player": {
+    "x": 519.9,
+    "y": 487,
+    "z": -304,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p127-avenue-gabriel-de-rumine-chase.png",
+   "calls": 164,
+   "triangles": 6865003,
+   "state": "ride",
+   "player": {
+    "x": 540.8,
+    "y": 486.5,
+    "z": -270.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p128-unnamed-chase.png",
+   "calls": 160,
+   "triangles": 5780174,
+   "state": "ride",
+   "player": {
+    "x": 581.2,
+    "y": 484.3,
+    "z": -210.9,
+    "speed": 1.39
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p129-chemin-du-trabandan-chase.png",
+   "calls": 167,
+   "triangles": 6815861,
+   "state": "ride",
+   "player": {
+    "x": 599.3,
+    "y": 480.6,
+    "z": -181.5,
+    "speed": 3.37
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p129-chemin-du-trabandan-left.png",
+   "calls": 113,
+   "triangles": 4983944,
+   "state": "debug",
+   "player": {
+    "x": 599.4,
+    "y": 480.6,
+    "z": -181.4,
+    "speed": 3.41
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p129-chemin-du-trabandan-right.png",
+   "calls": 165,
+   "triangles": 5473267,
+   "state": "debug",
+   "player": {
+    "x": 599.4,
+    "y": 480.6,
+    "z": -181.4,
+    "speed": 3.41
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p130-unnamed-chase.png",
+   "calls": 206,
+   "triangles": 7661591,
+   "state": "ride",
+   "player": {
+    "x": 609.7,
+    "y": 488,
+    "z": -257.4,
+    "speed": 3.22
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p131-avenue-gabriel-de-rumine-chase.png",
+   "calls": 189,
+   "triangles": 6025280,
+   "state": "ride",
+   "player": {
+    "x": 686.7,
+    "y": 487.4,
+    "z": -183.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p132-chemin-du-trabandan-chase.png",
+   "calls": 171,
+   "triangles": 6959857,
+   "state": "ride",
+   "player": {
+    "x": 622.4,
+    "y": 476,
+    "z": -148.4,
+    "speed": 3.24
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p132-chemin-du-trabandan-left.png",
+   "calls": 116,
+   "triangles": 4907953,
+   "state": "debug",
+   "player": {
+    "x": 622.5,
+    "y": 476,
+    "z": -148.2,
+    "speed": 3.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p132-chemin-du-trabandan-right.png",
+   "calls": 171,
+   "triangles": 5481012,
+   "state": "debug",
+   "player": {
+    "x": 622.5,
+    "y": 476,
+    "z": -148.2,
+    "speed": 3.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p133-avenue-eglantine-chase.png",
+   "calls": 119,
+   "triangles": 5350165,
+   "state": "ride",
+   "player": {
+    "x": 516.6,
+    "y": 482.7,
+    "z": -175.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p134-avenue-de-florimont-chase.png",
+   "calls": 169,
+   "triangles": 7486268,
+   "state": "ride",
+   "player": {
+    "x": 434,
+    "y": 482.4,
+    "z": -162.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p135-avenue-de-florimont-chase.png",
+   "calls": 177,
+   "triangles": 6275661,
+   "state": "ride",
+   "player": {
+    "x": 354.5,
+    "y": 481.1,
+    "z": -158.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p135-avenue-de-florimont-left.png",
+   "calls": 154,
+   "triangles": 5729573,
+   "state": "debug",
+   "player": {
+    "x": 354.5,
+    "y": 481.1,
+    "z": -158.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p135-avenue-de-florimont-right.png",
+   "calls": 116,
+   "triangles": 5498585,
+   "state": "debug",
+   "player": {
+    "x": 354.5,
+    "y": 481.1,
+    "z": -158.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p136-unnamed-chase.png",
+   "calls": 146,
+   "triangles": 6020474,
+   "state": "ride",
+   "player": {
+    "x": 227.4,
+    "y": 469.8,
+    "z": -159.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p137-avenue-samuel-auguste-andre--chase.png",
+   "calls": 226,
+   "triangles": 6847587,
+   "state": "ride",
+   "player": {
+    "x": 35.2,
+    "y": 452.2,
+    "z": -177.9,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p138-avenue-charles-dickens-chase.png",
+   "calls": 143,
+   "triangles": 5424586,
+   "state": "ride",
+   "player": {
+    "x": -45,
+    "y": 444.3,
+    "z": -168.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p138-avenue-charles-dickens-left.png",
+   "calls": 161,
+   "triangles": 5456144,
+   "state": "debug",
+   "player": {
+    "x": -45,
+    "y": 444.3,
+    "z": -168.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p138-avenue-charles-dickens-right.png",
+   "calls": 145,
+   "triangles": 5007629,
+   "state": "debug",
+   "player": {
+    "x": -45,
+    "y": 444.3,
+    "z": -168.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p139-passage-des-saugettes-chase.png",
+   "calls": 143,
+   "triangles": 5037160,
+   "state": "ride",
+   "player": {
+    "x": -158.3,
+    "y": 441.6,
+    "z": -167.2,
+    "speed": 0.67
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p140-rue-du-simplon-chase.png",
+   "calls": 144,
+   "triangles": 5218167,
+   "state": "ride",
+   "player": {
+    "x": -260.3,
+    "y": 438.7,
+    "z": -178.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p141-rue-du-simplon-chase.png",
+   "calls": 195,
+   "triangles": 6223254,
+   "state": "ride",
+   "player": {
+    "x": -333.1,
+    "y": 434.5,
+    "z": -147.7,
+    "speed": 1.75
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p141-rue-du-simplon-left.png",
+   "calls": 155,
+   "triangles": 5317410,
+   "state": "debug",
+   "player": {
+    "x": -333.1,
+    "y": 434.5,
+    "z": -147.6,
+    "speed": 1.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p141-rue-du-simplon-right.png",
+   "calls": 151,
+   "triangles": 5178626,
+   "state": "debug",
+   "player": {
+    "x": -333.1,
+    "y": 434.5,
+    "z": -147.6,
+    "speed": 1.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p142-boulevard-de-grancy-chase.png",
+   "calls": 150,
+   "triangles": 5526779,
+   "state": "ride",
+   "player": {
+    "x": -402.9,
+    "y": 433.3,
+    "z": -155.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p143-unnamed-chase.png",
+   "calls": 133,
+   "triangles": 5043062,
+   "state": "ride",
+   "player": {
+    "x": -544.7,
+    "y": 427.1,
+    "z": -154.4,
+    "speed": 0.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p144-unnamed-chase.png",
+   "calls": 183,
+   "triangles": 5568617,
+   "state": "ride",
+   "player": {
+    "x": -668.5,
+    "y": 424.4,
+    "z": -155,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p144-unnamed-left.png",
+   "calls": 116,
+   "triangles": 4400837,
+   "state": "debug",
+   "player": {
+    "x": -668.5,
+    "y": 424.4,
+    "z": -155,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p144-unnamed-right.png",
+   "calls": 171,
+   "triangles": 5367035,
+   "state": "debug",
+   "player": {
+    "x": -668.5,
+    "y": 424.4,
+    "z": -155,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p145-avenue-edouard-dapples-chase.png",
+   "calls": 177,
+   "triangles": 5555819,
+   "state": "ride",
+   "player": {
+    "x": -790.5,
+    "y": 420.8,
+    "z": -172.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/gare/p146-unnamed-chase.png",
+   "calls": 202,
+   "triangles": 6074963,
+   "state": "ride",
+   "player": {
+    "x": -861.7,
+    "y": 419,
+    "z": -172.1,
+    "speed": 0
+   }
+  }
+ ]
+}

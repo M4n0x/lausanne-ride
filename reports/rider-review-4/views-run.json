@@ -1,0 +1,574 @@
+{
+ "ready": true,
+ "loadMs": 5797,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 78,
+  "layers": {
+   "rail": 72,
+   "metro": 72,
+   "boats": 82,
+   "grass": 121,
+   "people": 177,
+   "signs": 177,
+   "docks": 483,
+   "landmarks": 488,
+   "traffic": 617,
+   "props": 892,
+   "heroes": 1123,
+   "hero-gare": 1178,
+   "audio": 1278,
+   "trees": 1627,
+   "walls": 1713,
+   "hero-ouchy": 1918,
+   "hero-palud": 1918,
+   "hero-flon": 2072,
+   "horizon": 2290,
+   "sky": 2553,
+   "hero-stfrancois": 2804,
+   "terrain": 2914,
+   "buildings": 2988,
+   "hero-lakeside": 2998,
+   "water": 3660,
+   "clouds": 4062,
+   "roads": 4883
+  },
+  "colliders": {
+   "traffic": 179,
+   "metro": 179,
+   "roads": 448,
+   "docks": 483,
+   "heroes": 499,
+   "rail": 500,
+   "hero-ouchy": 502,
+   "hero-gare": 504,
+   "hero-stfrancois": 505,
+   "hero-flon": 511,
+   "props": 591,
+   "hero-palud": 1280,
+   "hero-lakeside": 1281,
+   "trees": 1626,
+   "walls": 1713,
+   "buildings": 2050
+  },
+  "ready": 5248,
+  "warmup": 73
+ },
+ "errors": [],
+ "frames": 1892,
+ "loaded": {
+  "requests": 188,
+  "bytes": 28588572,
+  "failed": 0
+ },
+ "render": {
+  "calls": 296,
+  "triangles": 6816655,
+  "geometries": 434,
+  "textures": 325
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "warning: [\"handR\",0,false,0,0.0040616450437084934]",
+  "warning: [\"handR\",0,false,0,0.0040616450437084934]",
+  "warning: [\"handR\",0,false,0,0.0040616450437084934]",
+  "warning: [\"handR\",0,false,0,0.0040616450437084934]",
+  "warning: [\"handL\",0,false,0,0.0040616450437084934]",
+  "warning: [\"frame\",0,false,0,0.0040616450437084934]",
+  "warning: [\"head\",0,false,0,0.0040616450437084934]",
+  "warning: [\"handR\",5.145385326904435,false,0,0.017280166198856285]",
+  "warning: [\"handR\",5.145385326904435,false,0,0.017280166198856285]",
+  "warning: [\"handR\",5.145385326904435,false,0,0.017280166198856285]",
+  "warning: [\"handR\",5.145385326904435,false,0,0.017280166198856285]",
+  "warning: [\"frame\",5.145385326904435,false,0,0.017280166198856285]",
+  "warning: [\"frame\",5.145385326904435,false,0,0.017280166198856285]",
+  "warning: [\"torso\",5.145385326904435,false,0,0.017280166198856285]",
+  "warning: [\"handL\",4.770097807261453,false,0.65,-0.0033706187139207503]",
+  "warning: [\"handL\",4.770097807261453,false,0.65,-0.0033706187139207503]",
+  "warning: [\"handL\",4.770097807261453,false,0.65,-0.0033706187139207503]",
+  "warning: [\"handL\",4.770097807261453,false,0.65,-0.0033706187139207503]",
+  "warning: [\"frame\",4.770097807261453,false,0.65,-0.0033706187139207503]",
+  "warning: [\"handR\",4.770097807261453,false,0.65,-0.0033706187139207503]",
+  "warning: [\"handR\",1.3,true,0,0.43208492877167376]",
+  "warning: [\"handR\",1.3,true,0,0.43208492877167376]",
+  "warning: [\"handR\",1.3,true,0,0.43208492877167376]",
+  "warning: [\"handR\",1.3,true,0,0.43208492877167376]",
+  "warning: [\"handL\",1.3,true,0,0.43208492877167376]",
+  "warning: [\"handL\",1.3,true,0,0.43208492877167376]",
+  "warning: [\"handL\",1.3,true,0,0.43208492877167376]",
+  "warning: [\"handL\",1.3,true,0,0.43208492877167376]",
+  "warning: [\"frame\",1.3,true,0,0.43208492877167376]",
+  "warning: [\"frame\",1.3,true,0,0.43208492877167376]"
+ ],
+ "shots": [
+  {
+   "file": "reports/rider-review-4/shots/01-stop-chase.png",
+   "calls": 137,
+   "triangles": 5557812,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/02-stop-first.png",
+   "calls": 145,
+   "triangles": 5966337,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/03-stop-top.png",
+   "calls": 100,
+   "triangles": 3678145,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/03-stop-side.png",
+   "calls": 107,
+   "triangles": 3828460,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/03-stop-front.png",
+   "calls": 136,
+   "triangles": 4811659,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/03-stop-quarter.png",
+   "calls": 112,
+   "triangles": 3867694,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/04-stop-left.png",
+   "calls": 152,
+   "triangles": 4849876,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/05-stop-body.png",
+   "calls": 122,
+   "triangles": 4317107,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/06-stop-face.png",
+   "calls": 130,
+   "triangles": 4845697,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/07-road-chase.png",
+   "calls": 302,
+   "triangles": 7953606,
+   "state": "ride",
+   "player": {
+    "x": -49.7,
+    "y": 500.7,
+    "z": -1076.9,
+    "speed": 4.07
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/08-road-first.png",
+   "calls": 308,
+   "triangles": 8032659,
+   "state": "ride",
+   "player": {
+    "x": -49.2,
+    "y": 500.9,
+    "z": -1066.3,
+    "speed": 5.15
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/09-road-top.png",
+   "calls": 110,
+   "triangles": 4529310,
+   "state": "debug",
+   "player": {
+    "x": -49.2,
+    "y": 500.9,
+    "z": -1066.3,
+    "speed": 5.15
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/09-road-side.png",
+   "calls": 131,
+   "triangles": 4678254,
+   "state": "debug",
+   "player": {
+    "x": -49.2,
+    "y": 500.9,
+    "z": -1066.3,
+    "speed": 5.15
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/09-road-front.png",
+   "calls": 120,
+   "triangles": 4964647,
+   "state": "debug",
+   "player": {
+    "x": -49.2,
+    "y": 500.9,
+    "z": -1066.3,
+    "speed": 5.15
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/09-road-quarter.png",
+   "calls": 121,
+   "triangles": 4504033,
+   "state": "debug",
+   "player": {
+    "x": -49.2,
+    "y": 500.9,
+    "z": -1066.3,
+    "speed": 5.15
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/10-road-body.png",
+   "calls": 142,
+   "triangles": 5037239,
+   "state": "debug",
+   "player": {
+    "x": -49.2,
+    "y": 500.9,
+    "z": -1066.3,
+    "speed": 5.15
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/11-road-pedals.png",
+   "calls": 273,
+   "triangles": 7557399,
+   "state": "debug",
+   "player": {
+    "x": -49.2,
+    "y": 500.9,
+    "z": -1066.3,
+    "speed": 5.15
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/12-road-back.png",
+   "calls": 211,
+   "triangles": 5923479,
+   "state": "debug",
+   "player": {
+    "x": -49.2,
+    "y": 500.9,
+    "z": -1066.3,
+    "speed": 5.15
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/13-turn-chase.png",
+   "calls": 249,
+   "triangles": 8273164,
+   "state": "ride",
+   "player": {
+    "x": -385.1,
+    "y": 373.5,
+    "z": 807.3,
+    "speed": 3.2
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/14-turn-first.png",
+   "calls": 202,
+   "triangles": 7003433,
+   "state": "ride",
+   "player": {
+    "x": -381.9,
+    "y": 373.6,
+    "z": 801.5,
+    "speed": 4.74
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/15-turn-top.png",
+   "calls": 167,
+   "triangles": 5863508,
+   "state": "debug",
+   "player": {
+    "x": -381.7,
+    "y": 373.6,
+    "z": 801.5,
+    "speed": 4.77
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/15-turn-side.png",
+   "calls": 105,
+   "triangles": 3687517,
+   "state": "debug",
+   "player": {
+    "x": -381.7,
+    "y": 373.6,
+    "z": 801.5,
+    "speed": 4.77
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/15-turn-front.png",
+   "calls": 125,
+   "triangles": 4732448,
+   "state": "debug",
+   "player": {
+    "x": -381.7,
+    "y": 373.6,
+    "z": 801.5,
+    "speed": 4.77
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/15-turn-quarter.png",
+   "calls": 116,
+   "triangles": 3897846,
+   "state": "debug",
+   "player": {
+    "x": -381.7,
+    "y": 373.6,
+    "z": 801.5,
+    "speed": 4.77
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/16-turn-arms.png",
+   "calls": 136,
+   "triangles": 5532338,
+   "state": "debug",
+   "player": {
+    "x": -381.7,
+    "y": 373.6,
+    "z": 801.5,
+    "speed": 4.77
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/17-turn-right.png",
+   "calls": 172,
+   "triangles": 5003128,
+   "state": "debug",
+   "player": {
+    "x": -381.7,
+    "y": 373.6,
+    "z": 801.5,
+    "speed": 4.77
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/18-stairs.png",
+   "calls": 223,
+   "triangles": 6648416,
+   "state": "ride",
+   "player": {
+    "x": -8,
+    "y": 496.3,
+    "z": -875,
+    "speed": 2.53
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/19-push-chase.png",
+   "calls": 157,
+   "triangles": 5002933,
+   "state": "ride",
+   "player": {
+    "x": -2.6,
+    "y": 502,
+    "z": -889.9,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/20-push-first.png",
+   "calls": 159,
+   "triangles": 4684731,
+   "state": "ride",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/21-push-saddle-top.png",
+   "calls": 114,
+   "triangles": 3781536,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/21-push-saddle-side.png",
+   "calls": 141,
+   "triangles": 4225000,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/21-push-saddle-front.png",
+   "calls": 148,
+   "triangles": 4286096,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/21-push-saddle-quarter.png",
+   "calls": 152,
+   "triangles": 4254885,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/22-push-bar-top.png",
+   "calls": 115,
+   "triangles": 3790682,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/22-push-bar-side.png",
+   "calls": 154,
+   "triangles": 4359606,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/22-push-bar-front.png",
+   "calls": 149,
+   "triangles": 4318776,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/22-push-bar-quarter.png",
+   "calls": 172,
+   "triangles": 4469986,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/23-push-body.png",
+   "calls": 191,
+   "triangles": 4928251,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/rider-review-4/shots/24-push-shoulders.png",
+   "calls": 296,
+   "triangles": 6816655,
+   "state": "debug",
+   "player": {
+    "x": -1,
+    "y": 503.1,
+    "z": -891.4,
+    "speed": 1.3
+   }
+  }
+ ]
+}

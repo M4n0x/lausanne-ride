@@ -1,0 +1,62 @@
+[
+ {
+  "name": "gare-p060-avenue-du-theatre-right",
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })(), 3500)",
+  "wait": 5000,
+  "teleport": [
+   277.3,
+   -424.2,
+   2.091
+  ]
+ },
+ {
+  "name": "gare-p141-rue-du-simplon-right",
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })(), 3500)",
+  "wait": 5000,
+  "teleport": [
+   -332.2,
+   -150.7,
+   -2.855
+  ]
+ },
+ {
+  "name": "ouchy-p051-unnamed-left",
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })(), 3500)",
+  "wait": 5000,
+  "teleport": [
+   19.2,
+   705.8,
+   2.521
+  ]
+ },
+ {
+  "name": "flon-p060-rue-grand-saint-jean-chase",
+  "teleport": [
+   -188.5,
+   -803.8,
+   2.135
+  ],
+  "eval": "setTimeout(() => __game.ctx.player.cameraRig?.setMode?.('chase'), 3500)",
+  "wait": 5000
+ },
+ {
+  "name": "oldtown-p126-place-bel-air-left",
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })(), 3500)",
+  "wait": 5000,
+  "teleport": [
+   -361.9,
+   -898.8,
+   2.146
+  ]
+ },
+ {
+  "name": "slopes-p105-avenue-antoine-michel-servan-right",
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })(), 3500)",
+  "wait": 5000,
+  "teleport": [
+   -56.6,
+   286.9,
+   -0.97
+  ]
+ }
+]

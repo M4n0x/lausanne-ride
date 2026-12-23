@@ -20,6 +20,7 @@ import assets from '../../src/core/assets.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { parseFootprints, FOOTPRINTS_FILE } from '../../src/world/buildings/colliders.js';
 import { pointInRing } from '../../src/physics/collision.js';
+import { floorLines } from '../signs/floorlines.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'public', 'data', 'buildings', 'shopfronts.bin.gz');
@@ -27,7 +28,7 @@ const KIND = { supermarket: 0, cafe: 1, restaurant: 2, bar: 2, bakery: 3, pharma
 // the signs layer's finer shop type (QA w9 flon-27, gare-16, stfrancois-26) -> interior
 const TYPE = { hairdresser: 11, beauty: 11, jewelry: 12, optician: 12, books: 13, art: 13, toys: 13, florist: 14,
   electronics: 15, office: 16, funeral: 16, travel: 16, cars: 16, laundry: 16, food: 7, sweets: 7, wine: 7, tobacco: 7,
-  clothes: 6, shoes: 6, sports: 6, home: 6, other: 6 };
+  clothes: 6, sports: 6, shoes: 7, home: 7, other: 7 };   // shelves of goods; racks only for apparel (QA w11 gare-21)
 const ERA_OLD = 1, ERA_BELLE = 2;
 
 const src = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/signs/shopfronts.json'), 'utf8')).shopfronts;
@@ -39,7 +40,7 @@ for (const r of rings) { if (!byId.has(r.id)) byId.set(r.id, []); byId.get(r.id)
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 const recs = [];
-const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0, underSill: 0, upFloor: 0, onWall: 0 };
+const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0, underSill: 0, upFloor: 0, onWall: 0, trimmed: 0, uncovered: 0 };
 // distance from a point to the nearest footprint edge of a building
 const wallDist = (rs, x, z) => {
   let best = Infinity;
@@ -54,6 +55,8 @@ const wallDist = (rs, x, z) => {
   }
   return best;
 };
+// pass 1: segments on the footprint, turned outward
+const cand = [];
 for (const f of src) {
   let { x0, z0, x1, z1 } = f;
   const L = Math.hypot(x1 - x0, z1 - z0);
@@ -67,11 +70,31 @@ for (const f of src) {
   if (rs.length && Math.max(wallDist(rs, x0, z0), wallDist(rs, mx, mz), wallDist(rs, x1, z1)) > 0.8) { stats.offWall++; continue; }
   const inside = rs.some((r) => pointInRing(mx + nx * 0.6, mz + nz * 0.6, r.ring));
   if (inside) { [x0, z0, x1, z1] = [x1, z1, x0, z0]; stats.flipped++; }
+  cand.push({ f, x0, z0, x1, z1, mx, mz });
+}
+// pass 2: only along the part of the segment the rendered wall really backs (floorlines cov): no glass past a wall
+// corner or over a gap of the LOD2 facade (QA w12 flon-27: a panel standing out at right angles onto the street)
+const FLR = await floorLines(cand.map((c, i) => [String(i), c.f.building, c.x0, c.z0, c.x1, c.z1]));
+for (let ci = 0; ci < cand.length; ci++) {
+  let { f, x0, z0, x1, z1, mx, mz } = cand[ci];
+  const fr = FLR.get(String(ci));
+  if (fr && fr.cov) {
+    const L1 = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L1, tz = (z1 - z0) / L1;
+    const a = fr.cov[0] > 0.05 ? fr.cov[0] + 0.1 : 0, b = fr.cov[1] < L1 - 0.05 ? fr.cov[1] - 0.1 : L1;
+    if (b - a < 1.9) { stats.uncovered++; continue; }
+    if (a > 0 || b < L1) {
+      [x0, z0, x1, z1] = [x0 + tx * a, z0 + tz * a, x0 + tx * b, z0 + tz * b];
+      mx = (x0 + x1) / 2; mz = (z0 + z1) / 2;
+      stats.trimmed++;
+    }
+  }
   // onto the rendered wall (its LOD2 plane can stand a little in front of / behind the footprint): no glass box
   // floating proud of the facade (QA w11 oldtown-10)
-  if (Number.isFinite(f.off) && Math.abs(f.off) > 0.03 && Math.abs(f.off) < 1.5) {
+  // (the wall offset measured for this very segment; the signs' f.off is for their whole slot: QA w12 flon-27)
+  const off = fr ? fr.off : f.off;
+  if (Number.isFinite(off) && Math.abs(off) > 0.03 && Math.abs(off) < 1.5) {
     const L2 = Math.hypot(x1 - x0, z1 - z0), ox = (z1 - z0) / L2, oz = -(x1 - x0) / L2;
-    x0 += ox * f.off; z0 += oz * f.off; x1 += ox * f.off; z1 += oz * f.off;
+    x0 += ox * off; z0 += oz * off; x1 += ox * off; z1 += oz * off;
     stats.onWall++;
   }
   const yb0 = hf.getHeight(x0, z0), yb1 = hf.getHeight(x1, z1);

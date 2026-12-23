@@ -329,7 +329,7 @@ function slatScreen(B, pts, h) {
  * Mesh the plan. hf: {getHeight}. signs: {tile(name) → [u0, v0, u1, v1]} for entrance totems (optional).
  * Returns { opaque: arrays(), glass: arrays(), wires: {position, aWire, index} }.
  */
-export function buildStatic(plan, hf, { entrances = [], tile = null } = {}) {
+export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells = [] } = {}) {
   const B = new MeshBuilder();
   const G = new MeshBuilder(); // glass
   const W = new WireBuilder();
@@ -348,6 +348,7 @@ export function buildStatic(plan, hf, { entrances = [], tile = null } = {}) {
   for (const p of plan.portals) portal(B, p);
   catenary(B, W, plan);
   for (const e of entrances) entrance(B, G, e, H, tile);
+  for (const sw of stairwells) stairwell(B, G, sw, H, tile);
   return { opaque: B.arrays(), glass: G.arrays(), wires: W.arrays() };
 }
 
@@ -657,4 +658,75 @@ function hall(B, G, e, H, tile) {
   B.box(T.x, ty - 0.1, T.z, T.heading, 0.16, 0.16, 2.45, [0.12, 0.12, 0.13], RM.paint);
   B.box(T.x, ty + 2.3, T.z, T.heading, 0.66, 0.11, 1.02, [0.12, 0.12, 0.13], RM.paint);
   if (tile) B.sign(T.x, ty + 2.33, T.z, T.heading, 0.62, 0.96, tile(e.sign), 0.25);
+}
+
+/** frame of an open stairwell: u along the stair (0 at the open top end, L where it goes on under the square), v across */
+export function stairwellFrame(sw) {
+  const [ax, az] = sw.a, [bx, bz] = sw.b;
+  const L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L;
+  const rx = -tz, rz = tx;
+  return { L, tx, tz, rx, rz, hw: sw.w / 2, at: (u, v) => [ax + tx * u + rx * v, az + tz * u + rz * v], heading: Math.atan2(tx, -tz) };
+}
+
+/**
+ * Open stairwell from the square down to the station (Lausanne-Gare: OSM wall 862089270 around steps 315754583):
+ * concrete upstand + glass balustrade + steel handrail on three sides, the mouth open at the top end, steps going
+ * down, lined pit walls, and at the bottom the way on under the square: a dark opening with the station band over it.
+ * The terrain carves the pit (metro.json `stairwells`); the colliders close all four sides (no riding down the stairs).
+ */
+function stairwell(B, G, sw, H, tile) {
+  const F = stairwellFrame(sw);
+  const { L, hw } = F;
+  const y = sw.y, drop = sw.drop;
+  const P = (u, v, yy) => { const [x, z] = F.at(u, v); return [x, yy, z]; };
+  const conc = [0.47, 0.46, 0.43], step = [0.36, 0.35, 0.33], dark = [0.05, 0.055, 0.06], steelRM = [0.45, 0.7, 0.15, 0];
+  const t = 0.22, inner = hw - t;
+  // steps: from a 0.3 m top landing down to a landing at the far end
+  const N = Math.max(4, Math.round(drop / 0.165)), rise = drop / N, run = (L - 0.9) / N;
+  for (let k = 0; k < N; k++) {
+    const u0 = 0.3 + k * run, u1 = u0 + run, yt = y - (k + 1) * rise;
+    B.quad(P(u0, -inner, yt), P(u0, inner, yt), P(u0, inner, yt + rise), P(u0, -inner, yt + rise), [0.2, 0.2, 0.2], RM.metal); // riser + nosing
+    B.quad(P(u0, -inner, yt), P(u0, inner, yt), P(u1, inner, yt), P(u1, -inner, yt), step, RM.concrete);
+  }
+  B.quad(P(-0.3, -hw, y + 0.01), P(-0.3, hw, y + 0.01), P(0.3, hw, y + 0.01), P(0.3, -hw, y + 0.01), [0.42, 0.41, 0.39], RM.concrete);
+  const yb = y - drop;
+  B.quad(P(L - 0.6, -inner, yb), P(L - 0.6, inner, yb), P(L + 1.5, inner, yb), P(L + 1.5, -inner, yb), step, RM.concrete);
+  // pit walls (both faces drawn by the double-sided material), from the top of the upstand down below the steps
+  for (const v of [-inner, inner]) {
+    B.quad(P(0, v, y + 0.35), P(L, v, y + 0.35), P(L, v, yb - 0.1), P(0, v, y - 0.25), conc, RM.concrete);
+  }
+  // end wall: lintel over the dark way on under the square
+  const dh = 2.25;
+  B.quad(P(L, -inner, yb + dh), P(L, inner, yb + dh), P(L, inner, y + 0.35), P(L, -inner, y + 0.35), conc, RM.concrete);
+  B.quad(P(L + 1.5, -inner, yb), P(L + 1.5, inner, yb), P(L + 1.5, inner, yb + dh), P(L + 1.5, -inner, yb + dh), [0.09, 0.085, 0.08], [0.3, 0, 0, 0.6]); // lit corridor end
+  B.quad(P(L, -inner, yb + dh), P(L, inner, yb + dh), P(L + 1.5, inner, yb + dh), P(L + 1.5, -inner, yb + dh), [0.75, 0.72, 0.66], [0.3, 0, 0, 0.6]); // ceiling light
+  for (const v of [-inner, inner]) B.quad(P(L, v, yb), P(L + 1.5, v, yb), P(L + 1.5, v, yb + dh), P(L, v, yb + dh), [0.3, 0.29, 0.27], RM.concrete);
+  if (tile && tile.wide && sw.band) {
+    const bw = Math.min(1.6, inner - 0.1), y0 = yb + dh + 0.08, y1 = Math.min(y0 + 0.4, y + 0.3);
+    if (y1 > y0 + 0.2) B.quad(P(L - 0.02, -bw, y0), P(L - 0.02, bw, y0), P(L - 0.02, bw, y1), P(L - 0.02, -bw, y1), [1, 1, 1], [0.35, 0, 0, 0.9], tile.wide(sw.band));
+  }
+  // balustrade on the two long sides and the far end
+  const sides = [
+    [P(0, -hw + t / 2, 0), P(L, -hw + t / 2, 0)],
+    [P(0, hw - t / 2, 0), P(L, hw - t / 2, 0)],
+    [P(L - t / 2, -hw, 0), P(L - t / 2, hw, 0)],
+  ];
+  for (const [p0, p1] of sides) {
+    const dx = p1[0] - p0[0], dz = p1[2] - p0[2], len = Math.hypot(dx, dz), h = Math.atan2(dx / len, -dz / len);
+    B.box((p0[0] + p1[0]) / 2, y - 0.05, (p0[2] + p1[2]) / 2, h, t, len, 0.4, conc, RM.concrete);
+    const g0 = [p0[0], y + 0.37, p0[2]], g1 = [p1[0], y + 0.37, p1[2]];
+    G.quad(g0, g1, [p1[0], y + 1.08, p1[2]], [p0[0], y + 1.08, p0[2]], [0.6, 0.7, 0.7], [0.05, 0, 0, 0]);
+    B.bar([p0[0], y + 1.12, p0[2]], [p1[0], y + 1.12, p1[2]], 0.03, [0.55, 0.56, 0.57], RM.metal);
+    const n = Math.max(1, Math.round(len / 1.3));
+    for (let k = 0; k <= n; k++) {
+      const f = k / n, x = p0[0] + dx * f, z = p0[2] + dz * f;
+      B.bar([x, y + 0.35, z], [x, y + 1.12, z], 0.022, dark, steelRM);
+    }
+  }
+  // totem beside the open mouth
+  const [tx0, tz0] = F.at(-0.5, hw + 0.5);
+  const th = F.heading + Math.PI / 2;
+  B.box(tx0, y - 0.1, tz0, th, 0.16, 0.16, 2.45, [0.12, 0.12, 0.13], RM.paint);
+  B.box(tx0, y + 2.3, tz0, th, 0.66, 0.11, 1.02, [0.12, 0.12, 0.13], RM.paint);
+  if (tile && sw.sign) B.sign(tx0, y + 2.33, tz0, th, 0.62, 0.96, tile(sw.sign), 0.25);
 }

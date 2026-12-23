@@ -123,3 +123,23 @@ test('wall coping stays level over a ramp cut and follows a plain slope', async 
   assert.deepEqual(levelCoping(run([4, 4, 3, 3, 4, 4])).flat(), Array(10).fill(4));
   assert.deepEqual(levelCoping(run([1, 2, 3, 4])), [[1, 2], [2, 3], [3, 4]]);
 });
+
+test('benches and shelters stand level: every foot / post reaches the ground (legs run 0.35 / 0.4 m below)', async () => {
+  const hf = await Heightfield.load();
+  const g = (x, z) => hf.getHeight(x, z);
+  const worst = (items, feet) => items.map((it) => {
+    const c = Math.cos(it.heading), s = Math.sin(it.heading), y = g(it.x, it.z);
+    return { it, d: Math.max(...feet.map(([u, v]) => y - g(it.x + u * c - v * s, it.z + u * s + v * c))) };
+  }).filter((k) => k.d > 0).sort((a, b) => b.d - a.d);
+  const b = worst(data.benches, [[-0.78, -0.2], [0.78, -0.2], [-0.78, 0.26], [0.78, 0.26]]);
+  const sh = worst(data.shelters, [[-1.7, -0.65], [1.7, -0.65], [-1.7, 0.7], [1.7, 0.7]]);
+  // a re-baked terrain may shift a few spots: re-run pipeline/props/build.py when this fails
+  assert.ok(b.filter((k) => k.d > 0.35).length <= 3, `benches with a foot in the air: ${b.slice(0, 5).map((k) => `${k.it.x.toFixed(1)},${k.it.z.toFixed(1)} ${k.d.toFixed(2)}`)}`);
+  assert.ok(sh.filter((k) => k.d > 0.4).length <= 1, `shelters with a post in the air: ${sh.slice(0, 5).map((k) => `${k.it.x.toFixed(1)},${k.it.z.toFixed(1)} ${k.d.toFixed(2)}`)}`);
+});
+
+test('one stop totem per stop name within 15 m', () => {
+  for (const [i, a] of data.stops.entries()) {
+    for (const b of data.stops.slice(i + 1)) assert.ok(a.name !== b.name || Math.hypot(a.x - b.x, a.z - b.z) >= 15, `${a.name} twice at ${a.x.toFixed(1)},${a.z.toFixed(1)}`);
+  }
+});

@@ -8,7 +8,7 @@ const bell = (t, c, k) => Math.sqrt(Math.max(0, 1 - ((t - c) * k) ** 2));
 // radius(t) = crown profile 0..1 up the crown; clumps = leaf masses, card = leaf-cluster half size
 const SPECIES = [
   // quay plane: pale trunk, low-domed umbrella with a flat underside
-  { bark: 'plane', trunk: 0.018, limbs: 8, clumps: 34, card: 0.085, radius: (t) => bell(t, 0.3, 1.35) },
+  { bark: 'plane', trunk: 0.016, limbs: 8, clumps: 34, card: 0.085, radius: (t) => bell(t, 0.3, 1.35) },
   { bark: 'furrow', trunk: 0.019, limbs: 7, clumps: 38, card: 0.08, radius: (t) => bell(t, 0.4, 1.62) },
   { bark: 'furrow', trunk: 0.022, limbs: 7, clumps: 42, card: 0.09, radius: (t) => bell(t, 0.46, 1.75) },
   { bark: 'furrow', trunk: 0.019, limbs: 7, clumps: 34, card: 0.085, radius: (t) => bell(t, 0.48, 1.8) },
@@ -102,7 +102,7 @@ function model(type, lod, variant) {
 
   // trunk: flared foot, slight bends; one bark tile is about a tenth of the tree (~1.2 m)
   const mid = bend().setY(s.base * 0.9 + 0.04), end = bend().setY(top);
-  if (near) b.tube([V(0, -0.02, 0), V(0, 0.035, 0), mid, end], [s.trunk * 1.5, s.trunk, s.trunk * 0.6, s.trunk * 0.04], 10, bark, 0.9, 0.11);
+  if (near) b.tube([V(0, -0.02, 0), V(0, 0.035, 0), mid, end], [s.trunk * 1.55, s.trunk, s.trunk * 0.6, s.trunk * 0.04], 10, bark, 0.9, 0.11);
   else b.tube([V(0, -0.02, 0), mid, end], [s.trunk * 1.1, s.trunk * 0.8, s.trunk * 0.04], 5, bark, 0.8, 0.2);
 
   // leaf masses on and inside the crown shell: they make the lumpy outline, the gaps and the light and shade
@@ -117,17 +117,30 @@ function model(type, lod, variant) {
     }
   }
   if (near) {
+    // limbs leave the trunk at staggered heights and sweep upward; even side counts keep the mirrored bark whole
+    const curve = (from, via, to, radii, sides, ao, tile) => {
+      const points = radii.map((_, i) => {
+        const f = i / (radii.length - 1);
+        return from.clone().multiplyScalar((1 - f) ** 2).addScaledVector(via, 2 * f * (1 - f)).addScaledVector(to, f * f);
+      });
+      b.tube(points, radii, sides, bark, ao, tile);
+    };
     for (let i = 0; i < s.limbs; i++) {
       const a = (i / s.limbs) * Math.PI * 2 + rnd() * 0.7;
-      const t = 0.2 + rnd() * 0.5, r = 0.5 * s.radius(t) * (0.6 + rnd() * 0.25);
-      const from = V(0, s.base * (0.8 + rnd() * 0.25), 0);
+      const rise = (i * 0.618) % 1;
+      const t = Math.min(0.85, 0.15 + rise * 0.6 + rnd() * 0.15), r = 0.5 * s.radius(t) * (0.55 + rnd() * 0.25);
+      const from = V(0, s.base * (0.85 + rnd() * 0.1) + crown * rise * 0.3, 0);
       const to = V(Math.cos(a) * r, s.base + crown * t, Math.sin(a) * r);
-      const elbow = from.clone().lerp(to, 0.45).add(V(0, 0.06, 0));
-      const wrist = elbow.clone().lerp(to, 0.55).add(V((rnd() - 0.5) * 0.09, (rnd() - 0.3) * 0.06, (rnd() - 0.5) * 0.09));
-      b.tube([from, elbow, wrist, to], [s.trunk * 0.52, s.trunk * 0.3, s.trunk * 0.15, s.trunk * 0.02], 5, bark, 0.55, 0.12);
+      // out first, then up
+      const via = V(to.x * (0.6 + rnd() * 0.3), from.y + (to.y - from.y) * (0.15 + rnd() * 0.2), to.z * (0.6 + rnd() * 0.3));
+      curve(from, via, to, [0.46, 0.31, 0.21, 0.12, 0.02].map((k) => k * s.trunk), 6, 0.55, 0.12);
     }
     // a twig into every leaf mass: nothing floats, and the gaps show wood
-    for (const k of clumps) b.tube([V(0, s.base + (k.c.y - s.base) * 0.45, 0), k.c], [s.trunk * 0.24, s.trunk * 0.02], 3, bark, 0.5, 0.2);
+    for (const k of clumps) {
+      const from = V(0, s.base + (k.c.y - s.base) * 0.45, 0);
+      const via = V(k.c.x * (0.4 + rnd() * 0.3), from.y + (k.c.y - from.y) * 0.3, k.c.z * (0.4 + rnd() * 0.3));
+      curve(from, via, k.c, [0.2, 0.11, 0.02].map((q) => q * s.trunk), 4, 0.5, 0.2);
+    }
   }
 
   const shade = (p, sunward) => {

@@ -1,0 +1,293 @@
+[
+{
+"name": "f01-p027-floating-roof",
+"cam": [
+98,
+416.5,
+514,
+122,
+418,
+522
+],
+"wait": 1500
+},
+{
+"name": "f04-p036-floating-cap",
+"cam": [
+452,
+407.5,
+574,
+470,
+410,
+584
+],
+"wait": 1500
+},
+{
+"name": "p036-chemin-du-pont-du-diable-left__tp",
+"teleport": [
+460.4,
+578.7,
+-3.044
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p036-chemin-du-pont-du-diable-left",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 900
+},
+{
+"name": "p027-unnamed-right__tp",
+"teleport": [
+77.4,
+501.2,
+0.222
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p027-unnamed-right",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 900
+},
+{
+"name": "p138-jetee-d-osches-chase",
+"teleport": [
+-656.5,
+1028.5,
+0.253
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p066-unnamed-left__tp",
+"teleport": [
+-857.5,
+64,
+2.292
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p066-unnamed-left",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 900
+},
+{
+"name": "p022-chemin-du-treyblanc-chase",
+"teleport": [
+-28,
+-116.4,
+2.119
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p030-unnamed-chase",
+"teleport": [
+252,
+-528.3,
+-1.727
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "f02-placette-tunnel-east-portal",
+"cam": [
+195,
+519,
+-1260,
+172,
+518,
+-1262
+],
+"wait": 1500
+},
+{
+"name": "p020-placette-du-tunnel-chase",
+"teleport": [
+199,
+-1259.9,
+-1.439
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p076-place-de-l-europe-chase",
+"teleport": [
+-296.7,
+-761.8,
+0.277
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p148-unnamed-chase",
+"teleport": [
+-568.1,
+-569,
+-2.851
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p116-unnamed-chase",
+"teleport": [
+-2.1,
+-550.9,
+-2.985
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p062-unnamed-chase",
+"teleport": [
+578.9,
+-679.8,
+-1.368
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p027-unnamed-chase",
+"teleport": [
+224,
+-725.4,
+0.735
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p021-pont-charles-bessieres-chase",
+"teleport": [
+156.6,
+-815.2,
+2.399
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "v-slopes-w11-03",
+"teleport": [
+-97.2,
+-103.3,
+0.828
+],
+"eval": "__game.setCamera(-92.0, 443.5, -106.0, -76.0, 440.0, -121.0)",
+"wait": 2000
+},
+{
+"name": "v-slopes-w11-13",
+"teleport": [
+-20.3,
+0.8,
+2.758
+],
+"eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "c03-montolivet-underpass-blocked",
+"teleport": [
+405.4,
+179.9,
+0.123
+],
+"eval": "__game.setCamera(406.0, 437.5, 170.0, 408.5, 434.0, 140.0)",
+"wait": 2000
+},
+{
+"name": "w11_04-v02b-fraisse-north-cu18",
+"cam": [
+-536,
+443.0,
+-358,
+-562,
+439.0,
+-330
+],
+"wait": 1500
+},
+{
+"name": "w11_04_ex-v02-fraisse-south-cu05",
+"cam": [
+-585,
+437,
+-280,
+-562,
+443,
+-328
+],
+"wait": 1500
+},
+{
+"name": "v29-w11-29-cap-vaudaire",
+"eval": "__game.ctx.player.cameraRig.setMode('chase')",
+"teleport": [
+-402.8,
+998.1,
+-1.978
+],
+"wait": 2000
+},
+{
+"name": "w11-01-barre-portal",
+"cam": [
+108,
+521,
+-1266,
+130,
+519,
+-1266
+],
+"wait": 1500
+},
+{
+"name": "w11-21-bugnon-sand",
+"teleport": [
+586,
+-1261.1,
+1.654
+],
+"eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "v-flon-w11-03-v-flon-w10-01-x24-p034-sinkhole-closeup",
+"cam": [
+-410,
+483,
+-766,
+-395,
+478,
+-771
+],
+"wait": 1500
+},
+{
+"name": "x-w12-montbenon-obelisk",
+"cam": [
+-555,
+487,
+-562,
+-572,
+482,
+-582
+],
+"wait": 1500
+}
+]

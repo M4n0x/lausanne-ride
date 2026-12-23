@@ -336,6 +336,11 @@ LIFTS = {'Bessières'}  # glass lift kiosks at street level (photo Lausanne-Bess
 # Lausanne-Gare: the m2 entrance nodes sit ~2 m inside the block on the north side of the Place de la Gare; the
 # façade line was measured on the swissBUILDINGS3D block in the game (ray casts). The entrance becomes a glazed
 # portal with a lit sign band, a glass canopy and a projecting "m" box; the totem moves out onto the pavement.
+# open stairwells down to a station from the street (OSM: barrier=wall way 862089270 around steps way 315754583,
+# 26 steps, level 0 → -1, onto the m2 platform under the Place de la Gare). a = open top end (mouth), b = the end
+# where the stair goes on under the square; w = width between the parapets; drop = depth of the open part at b.
+STAIRWELLS = [dict(name='Lausanne-Gare', lines=['m2'], a=[-351.25, -368.65], b=[-343.75, -367.05], w=4.0, drop=2.9,
+                   osm=[862089270, 315754583])]
 HALLS = {'Lausanne-Gare': ((-336.0, -372.53), (0.977, 0.213), 4.6)}
 
 
@@ -496,9 +501,18 @@ def main():
     print('wall gaps (bridges over open track):', gaps)
     for e in ent:
         e['y'] = round(terrain(e['x'], e['z']) or 0, 2)
+    wells = []
+    for w in STAIRWELLS:
+        (ax, az), (bx, bz) = w['a'], w['b']
+        L = math.hypot(bx - ax, bz - az)
+        tx, tz = (bx - ax) / L, (bz - az) / L
+        # plaza level: ground 3 m outside the well on both sides (the pit itself may already be carved)
+        hs = [terrain((ax + bx) / 2 + sd * -tz * (w['w'] / 2 + 3), (az + bz) / 2 + sd * tx * (w['w'] / 2 + 3)) for sd in (-1, 1)]
+        hs = [h for h in hs if h is not None]
+        wells.append(dict(w, y=round(sum(hs) / len(hs), 2)))
     os.makedirs(OUT, exist_ok=True)
     data = dict(version=1, source='OpenStreetMap contributors (ODbL), Overpass ' + d['osm3s']['timestamp_osm_base'],
-                lines=out_lines, entrances=ent, gaps=gaps)
+                lines=out_lines, entrances=ent, gaps=gaps, stairwells=wells)
     p = os.path.join(OUT, 'metro.json')
     json.dump(data, open(p, 'w'), separators=(',', ':'))
     print('wrote', p, os.path.getsize(p), 'bytes;', len(ent), 'entrances')

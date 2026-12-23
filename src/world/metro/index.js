@@ -82,11 +82,16 @@ async function build(ctx, root, data, q) {
     if (!keys.includes(key)) keys.push(key);
     ents.push({ ...st, kind: 'totem', sign: key });
   }
+  const wells = (data.stairwells || []).map((w) => {
+    const key = signKey(w.name, w.lines);
+    for (const k of [key, `${key}|wide`]) if (!keys.includes(k)) keys.push(k);
+    return { ...w, sign: key, band: `${key}|wide` };
+  });
   const atlas = createSignAtlas(THREE, keys);
   const tile = (key) => tileUv(keys.indexOf(key));
   tile.wide = (key) => wideUv(keys.indexOf(key));
   await frame();
-  const S = buildStatic(plan, hf, { entrances: ents, tile });
+  const S = buildStatic(plan, hf, { entrances: ents, tile, stairwells: wells });
   await frame();
 
   const geo = (a) => {

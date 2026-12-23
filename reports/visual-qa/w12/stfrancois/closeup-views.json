@@ -1,0 +1,138 @@
+[
+  {
+    "name": "cu01-monrepos-pyramids-angle",
+    "cam": [
+      472,
+      504.1,
+      -562,
+      502,
+      503.6,
+      -540
+    ],
+    "wait": 1800
+  },
+  {
+    "name": "cu02-p108-passage-center",
+    "cam": [
+      -91,
+      497.0,
+      -654,
+      -72,
+      500.0,
+      -654
+    ],
+    "wait": 1800
+  },
+  {
+    "name": "cu03-p067-blocking-box",
+    "cam": [
+      521,
+      513.6,
+      -565,
+      533,
+      512.6,
+      -582
+    ],
+    "wait": 1800
+  },
+  {
+    "name": "cu04-p062-p065-dropoff",
+    "cam": [
+      588,
+      534.8,
+      -674,
+      555,
+      527.8,
+      -692
+    ],
+    "wait": 1800
+  },
+  {
+    "name": "cu05-p025-stmartin-parapet",
+    "cam": [
+      190,
+      514.3,
+      -772,
+      204,
+      510.8,
+      -756
+    ],
+    "wait": 1800
+  },
+  {
+    "name": "cu06-p116-trench-overview",
+    "cam": [
+      -1,
+      493.1,
+      -544,
+      -4,
+      487.6,
+      -565
+    ],
+    "wait": 1800
+  },
+  {
+    "name": "cu07-p051-lawn-gap",
+    "cam": [
+      678,
+      543.8,
+      -756,
+      675,
+      542.3,
+      -735
+    ],
+    "wait": 1800
+  },
+  {
+    "name": "cu08-w11-16-mathurin-wide",
+    "cam": [
+      601,
+      513.5,
+      -798,
+      616,
+      515.0,
+      -796
+    ],
+    "wait": 1800
+  },
+  {
+    "name": "cu09-w11-16-cheneau-left__setup",
+    "teleport": [
+      186.8,
+      -698.2,
+      0
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1500
+  },
+  {
+    "name": "cu09-w11-16-cheneau-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "cu10-w11-25-bg-cafe",
+    "teleport": [
+      -1.6,
+      -655.1,
+      -0.08
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1500
+  },
+  {
+    "name": "cu11-w11-25-bikes-tribunal__setup",
+    "teleport": [
+      462.7,
+      -671.5,
+      1.202
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1500
+  },
+  {
+    "name": "cu11-w11-25-bikes-tribunal",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1500
+  }
+]

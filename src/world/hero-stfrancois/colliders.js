@@ -3,8 +3,9 @@
 // standing columns of the UBS portico on Place Saint-François (circles) and the strips where a street-level
 // hero wall stands proud of the cadastral footprint, e.g. the BCV avant-corps (polygons; stfrancois.json → colliders).
 export const DATA_FILE = 'hero-stfrancois/stfrancois.json';
-/** swissBUILDINGS3D footprint ids replaced by this layer (also listed per building in the data file). */
-export const HIDDEN_IDS = [1011, 1075, 1131, 1070];
+/** swissBUILDINGS3D footprint ids replaced by this layer (also listed per building in the data file; 874 is the
+ *  Chapelle de Guillaume Tell on Montbenon, data → chapel). */
+export const HIDDEN_IDS = [1011, 1075, 1131, 1070, 874];
 
 export async function registerColliders(world, { assets }) {
   let data;

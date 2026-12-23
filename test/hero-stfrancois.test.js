@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { assets } from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
+import { buildChapel } from '../src/world/hero-stfrancois/chapel.js';
 import { registerColliders, DATA_FILE, HIDDEN_IDS } from '../src/world/hero-stfrancois/colliders.js';
 import { buildStFrancois } from '../src/world/hero-stfrancois/build.js';
 import { cutWall } from '../src/world/hero-stfrancois/wall.js';
@@ -13,7 +14,7 @@ const byKey = Object.fromEntries(data.buildings.map((b) => [b.key, b]));
 
 test('stfrancois.json: four buildings, the ids to hide, facets and roofs near the square', () => {
   assert.deepEqual(Object.keys(byKey).sort(), ['bcv', 'church', 'poste', 'ubs']);
-  assert.deepEqual(data.buildings.flatMap((b) => b.ids).sort(), [...HIDDEN_IDS].sort());
+  assert.deepEqual([...data.buildings.flatMap((b) => b.ids), ...data.chapel.ids].sort(), [...HIDDEN_IDS].sort());
   for (const b of data.buildings) {
     assert.ok(b.facets.length > 20, `${b.key} facets`);
     assert.ok(b.facets.filter((f) => f.style).length > 5, `${b.key} styled facets`);
@@ -78,4 +79,23 @@ test('colliders: UBS portico columns and the BCV avant-corps are solid, the pave
   assert.ok(hit && hit.kind === 'prop' && Math.abs(hit.dist - (3 - c.r)) < 0.6, `column hit ${JSON.stringify(hit)}`);
   const along = world.raycast(c.x - 8, c.z - 2.2, 1, 0, 16, y);
   assert.ok(!along || along.kind !== 'prop', 'pavement in front of the portico free of portico colliders');
+});
+
+test('Chapelle de Guillaume Tell (Montbenon): footprint frame, LOD2 heights, small finite model, steps and fountain colliders', async () => {
+  const c = data.chapel;
+  assert.equal(c.key, 'tell');
+  // on Montbenon, ~7 m square, porch to the south-south-west, eave ~3.5 m above the ground, apex ~500 m
+  assert.ok(Math.hypot(c.o[0] + 661.5, c.o[1] + 757.6) < 1.5, `origin ${c.o}`);
+  assert.ok(c.h > 3 && c.h < 4.2, `half size ${c.h}`);
+  assert.ok(c.n[1] > 0.9 && c.n[0] < 0, `front normal ${c.n}`);
+  assert.ok(c.eave - c.ground > 3 && c.eave - c.ground < 4.5 && c.apex > 498 && c.apex < 502);
+  const { builder: B, triangles } = buildChapel(c);
+  assert.ok(triangles > 600 && triangles < 4000, `triangles ${triangles}`);
+  for (const p of Object.values(B.parts)) for (const a of [p.pos, p.nrm, p.col, p.uv]) for (const v of a.array) assert.ok(Number.isFinite(v));
+  assert.ok(Object.keys(B.parts).every((k) => ['stone', 'molasse', 'tiles', 'slate', 'paint', 'glass'].includes(k)));
+  const world = new CollisionWorld();
+  await registerColliders(world, { assets });
+  const [sx, sz] = [c.o[0] + c.n[0] * (c.h + c.p + 0.5), c.o[1] + c.n[1] * (c.h + c.p + 0.5)];
+  assert.ok(world.insideSolid(sx, sz, c.ground + 0.2), 'porch steps solid');
+  assert.ok(!world.insideSolid(c.o[0] + c.n[0] * (c.h + 3), c.o[1] + c.n[1] * (c.h + 3), c.ground + 0.5), 'gravel in front free');
 });

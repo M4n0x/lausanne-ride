@@ -1,0 +1,159 @@
+{
+ "ready": true,
+ "loadMs": 3498,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 57,
+  "layers": {
+   "rail": 17,
+   "metro": 17,
+   "people": 53,
+   "grass": 54,
+   "boats": 54,
+   "signs": 87,
+   "traffic": 93,
+   "docks": 287,
+   "props": 451,
+   "landmarks": 530,
+   "heroes": 607,
+   "audio": 626,
+   "hero-gare": 642,
+   "hero-ouchy": 901,
+   "trees": 1037,
+   "walls": 1083,
+   "hero-palud": 1309,
+   "hero-flon": 1428,
+   "horizon": 1465,
+   "sky": 1759,
+   "terrain": 1799,
+   "buildings": 1852,
+   "hero-stfrancois": 1928,
+   "hero-lakeside": 1949,
+   "water": 2429,
+   "clouds": 2545,
+   "roads": 2977
+  },
+  "colliders": {
+   "traffic": 90,
+   "metro": 90,
+   "roads": 266,
+   "docks": 287,
+   "heroes": 606,
+   "rail": 607,
+   "hero-ouchy": 609,
+   "hero-gare": 642,
+   "hero-stfrancois": 651,
+   "hero-flon": 693,
+   "hero-palud": 697,
+   "hero-lakeside": 697,
+   "props": 749,
+   "trees": 1037,
+   "walls": 1083,
+   "buildings": 1283
+  },
+  "ready": 3189,
+  "warmup": 52
+ },
+ "errors": [],
+ "frames": 649,
+ "loaded": {
+  "requests": 188,
+  "bytes": 28588572,
+  "failed": 0
+ },
+ "render": {
+  "calls": 109,
+  "triangles": 4306210,
+  "geometries": 266,
+  "textures": 326
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w12/ouchy/f01-p027-floating-roof.png",
+   "calls": 129,
+   "triangles": 4105900,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/ouchy/f01b-p027-floating-roof-high.png",
+   "calls": 127,
+   "triangles": 3983899,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/ouchy/f02-p102-floating-wing.png",
+   "calls": 123,
+   "triangles": 4067249,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/ouchy/f03-p037-concrete-block.png",
+   "calls": 124,
+   "triangles": 3972690,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/ouchy/f04-p036-floating-cap.png",
+   "calls": 111,
+   "triangles": 4218279,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/ouchy/f05-p051-buried-shopfront.png",
+   "calls": 166,
+   "triangles": 4663549,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/ouchy/f06-p125-shore-cliff.png",
+   "calls": 109,
+   "triangles": 4306210,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

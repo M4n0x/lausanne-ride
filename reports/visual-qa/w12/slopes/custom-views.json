@@ -1,0 +1,80 @@
+[
+  {
+    "name": "c01a-delices-south-portal",
+    "teleport": [-445.2, 190.6, -2.903],
+    "eval": "__game.setCamera(-454.5, 421.5, 168.0, -456.5, 411.5, 204.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c01b-delices-south-trench-deep",
+    "teleport": [-445.2, 190.6, -2.903],
+    "eval": "__game.setCamera(-456.0, 417.0, 195.0, -460.0, 407.5, 240.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c02-juste-olivier-footbridge-catenary",
+    "teleport": [167.0, 98.4, -1.118],
+    "eval": "__game.setCamera(162.0, 456.5, 96.0, 146.0, 451.5, 76.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c03-montolivet-underpass-blocked",
+    "teleport": [405.4, 179.9, 0.123],
+    "eval": "__game.setCamera(406.0, 437.5, 170.0, 408.5, 434.0, 140.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c04-p001-crooked-stairs",
+    "teleport": [-861.2, -28.3, -2.286],
+    "eval": "__game.setCamera(-856.0, 432.5, -24.0, -870.0, 428.5, -37.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c05-p012-rondpoint-canopy-checker",
+    "teleport": [-471.0, -142.1, 1.671],
+    "eval": "__game.setCamera(-471.0, 432.5, -144.0, -471.0, 433.5, -126.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c06-p036-alpes-mound-spikes",
+    "teleport": [623.9, -5.7, -1.82],
+    "eval": "__game.setCamera(632.0, 466.0, -3.0, 608.0, 463.0, -10.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c07-p111-signal-in-wall",
+    "teleport": [-378.7, 272.0, 1.917],
+    "eval": "__game.setCamera(-382.5, 415.0, 270.0, -371.0, 414.5, 276.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c08-p147-musee-olympique-shelter",
+    "teleport": [89.5, 487.4, 0.178],
+    "eval": "__game.setCamera(92.0, 418.0, 492.0, 99.0, 417.0, 474.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c09-p004-red-faceted-mesh",
+    "teleport": [-765.4, -64.4, -2.949],
+    "eval": "__game.setCamera(-762.0, 444.5, -60.0, -782.0, 443.5, -72.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c10-p020-saugettes-tilted-car",
+    "teleport": [-125.7, -141.7, 2.236],
+    "eval": "__game.setCamera(-112.0, 442.0, -155.0, -88.0, 437.0, -172.0)",
+    "wait": 2000
+  },
+  {
+    "name": "c11-rider-first-person",
+    "teleport": [-216.7, 21.7, 0.585],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig.setMode('first')",
+    "wait": 2000
+  },
+  {
+    "name": "c12-rider-pedalling",
+    "teleport": [-216.7, 21.7, 0.585],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0.05 }",
+    "wait": 3500
+  }
+]

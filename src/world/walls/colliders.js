@@ -12,6 +12,7 @@ export async function registerColliders(world, { assets }) {
   }
   let n = 0;
   for (const w of walls) {
+    if (w.kind === 'barrel') continue; // render-only, under the embankment
     const lip = w.kind === 'drop' || w.kind === 'portal' ? 0 : 0.25;
     for (let k = 0; k + 1 < w.pts.length; k++) {
       const a = w.pts[k], b = w.pts[k + 1];

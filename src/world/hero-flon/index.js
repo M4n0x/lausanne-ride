@@ -49,11 +49,23 @@ varying vec3 vShopN;
 float shHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float shBox(float x, float hw, float fw) { return 1.0 - smoothstep(hw - fw, hw + fw, abs(x)); }
 // p on the glass (x along, y above the floor, z = 0), d into the room (d.z < 0)
+// lift tower: an open shaft 2.5 m deep with landings every 3.3 m, guide rails and a lit cabin
+vec3 shaftRoom(vec3 p, vec3 d) {
+  float t = (-2.5 - p.z) / d.z;
+  vec3 h = p + d * t;
+  vec3 c = vec3(0.16, 0.17, 0.18) * (0.8 + 0.2 * step(0.5, fract(h.x * 0.8)));
+  c = mix(c, vec3(0.45, 0.46, 0.46), shBox(fract(h.y / 3.3) - 0.03, 0.04, 0.01));           // slab edges
+  c = mix(c, vec3(0.08), shBox(fract(h.x / 2.2) - 0.5, 0.03, 0.005));                        // guide rails
+  float tc = (-1.2 - p.z) / d.z; vec3 q = p + d * tc;                                         // the cabin
+  float cab = shBox(q.y - 9.0, 1.2, 0.02) * shBox(fract(q.x / 6.0) - 0.5, 0.17, 0.005);
+  c = mix(c, vec3(1.6, 1.5, 1.35) * (0.7 + 0.3 * shBox(q.y - 9.6, 0.25, 0.02)), cab);
+  return c;
+}
 vec3 shopRoom(vec3 p, vec3 d, float kind) {
   const float W = 7.0, Hc = 3.4, D = 7.0;
   float cell = floor(p.x / W), x0 = cell * W;
   float seed = shHash(vec2(cell, kind + 0.37 * floor(p.x / 40.0)));
-  if (kind > 2.5) kind = seed < 0.45 ? 0.0 : seed < 0.85 ? 1.0 : 3.0;       // mixed: shops, cafés, offices
+  if (kind > 2.5 && kind < 3.5) kind = seed < 0.45 ? 0.0 : seed < 0.85 ? 1.0 : 3.0;       // mixed: shops, cafés, offices
   vec3 wallC = vec3(0.62, 0.60, 0.57), floorC = vec3(0.40, 0.38, 0.35), light = vec3(1.0, 0.96, 0.88);
   if (kind > 0.5 && kind < 1.5) { wallC = mix(vec3(0.55, 0.40, 0.30), vec3(0.78, 0.68, 0.55), seed); floorC = vec3(0.33, 0.23, 0.16); light = vec3(1.0, 0.84, 0.62); }
   else if (kind > 1.5 && kind < 2.5) { wallC = vec3(0.26, 0.10, 0.12); floorC = vec3(0.18, 0.08, 0.08); light = vec3(1.0, 0.78, 0.58); }
@@ -126,7 +138,13 @@ if (vShopUv.y < -5.0e4) {
   if (dot(V, N) < 0.0) N = -N;                 // seen from inside (double-sided)
   vec3 d = -vec3(dot(V, T), V.y, dot(V, N));
   d.z = min(d.z, -0.05);
-  vec3 room = shopRoom(vec3(vShopUv.x, hy, 0.0), d, kind);
+  vec3 room;
+  if (kind > 3.5) {
+    // tinted glass (red panels): the shaft seen through the glass colour, which keeps more of its diffuse
+    vec3 tint = vColor.rgb / max(max(vColor.r, vColor.g), max(vColor.b, 0.05));
+    room = shaftRoom(vec3(vShopUv.x, hy, 0.0), d) * tint;
+    diffuseColor.rgb *= 2.0;
+  } else room = shopRoom(vec3(vShopUv.x, hy, 0.0), d, kind);
   float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(V, N), 0.0, 1.0), 5.0);
   diffuseColor.rgb *= 0.15;
   totalEmissiveRadiance += room * 0.17 * (1.0 - fres);
@@ -142,7 +160,7 @@ export function shopInterior(mat) {
       .replace('#include <common>', `#include <common>\n${SHOP_FRAG_HEAD}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHOP_FRAG}`);
   };
-  mat.customProgramCacheKey = () => 'hero-flon-shop-v1';
+  mat.customProgramCacheKey = () => 'hero-flon-shop-v2';
 }
 
 function createMaterials(ctx, atlasCanvas, laceCanvas, ashlarCanvas) {

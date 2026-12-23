@@ -1,0 +1,51 @@
+[
+ {
+  "name": "warm",
+  "cam": [
+   -345,
+   450.0,
+   -354,
+   -342,
+   450.2,
+   -382
+  ],
+  "wait": 4000
+ },
+ {
+  "name": "gare-w12-01",
+  "cam": [
+   -345,
+   450.0,
+   -354,
+   -342,
+   450.2,
+   -382
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "gare-w12-01-propswall-hidden",
+  "cam": [
+   -345,
+   450.0,
+   -354,
+   -342,
+   450.2,
+   -382
+  ],
+  "eval": "__game.ctx.scene.getObjectByName('layer:props').visible=false",
+  "wait": 1500
+ },
+ {
+  "name": "stairwell-top",
+  "cam": [
+   -356,
+   456,
+   -372,
+   -346,
+   448,
+   -367
+  ],
+  "wait": 1500
+ }
+]

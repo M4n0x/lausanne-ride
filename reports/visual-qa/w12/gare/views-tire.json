@@ -1,0 +1,19 @@
+[
+  {
+    "name": "cu13-rider-tire-clean",
+    "teleport": [-365, -344, -1.355],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x + fx*1.8 + rx*1.6, s.y + 0.55, s.z + fz*1.8 + rz*1.6, s.x + fx*0.35, s.y + 0.3, s.z + fz*0.35); })()",
+    "wait": 1500
+  },
+  {
+    "name": "cu14-car-front-windshield",
+    "teleport": [-402.9, -155.8, -1.151],
+    "eval": "(() => { const s = __game.ctx.player.renderState; __game.setCamera(s.x - 16.0, s.y + 1.5, s.z - 5.5, s.x - 10.0, s.y + 1.1, s.z - 2.0); })()",
+    "wait": 1500
+  },
+  {
+    "name": "cu15-p075-canopy-wide",
+    "cam": [-240, 453, -330, -255, 451, -305],
+    "wait": 1500
+  }
+]

@@ -2,7 +2,7 @@
 export const FLON_FILE = 'hero-flon/flon.json';
 export const NEAR_DIST = 160; // m from the cluster's bounding box: full detail within, cheap LOD beyond
 // shop kinds of the interior-mapped ground-floor glazing (kit.shop, index.js glass shader)
-export const SHOP = { shop: 0, cafe: 1, cinema: 2, mixed: 3 };
+export const SHOP = { shop: 0, cafe: 1, cinema: 2, mixed: 3, shaft: 4 }; // shaft: glazed lift tower (tinted by the glass colour)
 export const MATS = ['paint', 'stone', 'roof', 'gravel', 'glass', 'metal', 'lace', 'ashlar'];
 
 // Paint atlas (paint.js draws it, models.js maps façades onto it). Canvas pixels, 2048², y down.

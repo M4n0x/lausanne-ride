@@ -1,0 +1,505 @@
+[
+  {
+    "name": "v-slopes-w11-01",
+    "teleport": [
+      149.1,
+      68.3,
+      0.376
+    ],
+    "eval": "__game.setCamera(142.0, 456.0, 77.0, 155.0, 451.5, 52.0)",
+    "wait": 2000
+  },
+  {
+    "name": "v-slopes-w11-02",
+    "teleport": [
+      -445.2,
+      190.6,
+      -2.903
+    ],
+    "cam": [
+      -454.5,
+      421.5,
+      165.0,
+      -456.5,
+      411.5,
+      202.0
+    ],
+    "wait": 2000,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w11-02-south-trench",
+    "teleport": [
+      -445.2,
+      190.6,
+      -2.903
+    ],
+    "cam": [
+      -455.0,
+      420.0,
+      185.0,
+      -460.0,
+      408.0,
+      232.0
+    ],
+    "wait": 1800,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w11-02-p080-footpath",
+    "teleport": [
+      -445.2,
+      190.6,
+      -2.903
+    ],
+    "wait": 2500,
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')"
+  },
+  {
+    "name": "v-slopes-w11-03",
+    "teleport": [
+      -97.2,
+      -103.3,
+      0.828
+    ],
+    "eval": "__game.setCamera(-92.0, 443.5, -106.0, -76.0, 440.0, -121.0)",
+    "wait": 2000
+  },
+  {
+    "name": "prep-slopes-w11-04",
+    "teleport": [
+      -717.5,
+      -112.9,
+      1.824
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-04",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w11-05",
+    "teleport": [
+      313.1,
+      -34.9,
+      2.001
+    ],
+    "eval": "__game.setCamera(308.0, 470.5, -30.0, 326.0, 467.0, -43.0)",
+    "wait": 2000
+  },
+  {
+    "name": "v-slopes-w11-06",
+    "teleport": [
+      -692.9,
+      -45.3,
+      -0.033
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-07",
+    "teleport": [
+      623.6,
+      13.3,
+      2.976
+    ],
+    "eval": "__game.setCamera(618.0, 464.5, 4.0, 626.0, 459.0, 28.0)",
+    "wait": 2000
+  },
+  {
+    "name": "v-slopes-w11-08",
+    "teleport": [
+      611.3,
+      -122.3,
+      0.795
+    ],
+    "eval": "__game.setCamera(598.0, 488.0, -110.0, 616.0, 480.0, -126.0)",
+    "wait": 2000
+  },
+  {
+    "name": "v-slopes-w11-09",
+    "cam": [
+      -393.0,
+      421.5,
+      17.0,
+      -408.0,
+      419.5,
+      2.0
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "prep-slopes-w11-10",
+    "teleport": [
+      124.8,
+      224,
+      2.256
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-10",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w11-11",
+    "teleport": [
+      172.7,
+      6.8,
+      -2.787
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-12",
+    "teleport": [
+      -541.9,
+      395,
+      -2.923
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-13",
+    "teleport": [
+      -20.3,
+      0.8,
+      2.758
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-14",
+    "teleport": [
+      309.1,
+      407.7,
+      2.732
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-15",
+    "teleport": [
+      -216.7,
+      21.7,
+      0.585
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "prep-slopes-w11-16",
+    "teleport": [
+      -187.6,
+      81,
+      2.154
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-16",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "prep-slopes-w11-17",
+    "teleport": [
+      691.8,
+      -71,
+      2.069
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-17",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w11-18",
+    "teleport": [
+      -796.8,
+      179.3,
+      -1.327
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "prep-slopes-w11-19",
+    "teleport": [
+      179.1,
+      150.3,
+      2.228
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-19",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w11-20",
+    "teleport": [
+      529.7,
+      474.9,
+      -1.193
+    ],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 }",
+    "wait": 4500
+  },
+  {
+    "name": "prep-slopes-w11-21",
+    "teleport": [
+      -248.1,
+      -110.2,
+      -1.375
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-21",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "prep-slopes-w11-22",
+    "teleport": [
+      -521.2,
+      -52.3,
+      1.975
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-22",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w11-23",
+    "teleport": [
+      124.9,
+      274.5,
+      -0.891
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "prep-slopes-w11-24",
+    "teleport": [
+      529.7,
+      474.9,
+      -1.193
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-24",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w11-25",
+    "cam": [
+      -368.0,
+      411.5,
+      440.0,
+      -357.0,
+      408.5,
+      435.5
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w11-26",
+    "teleport": [
+      -802.2,
+      -37.7,
+      0.282
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-27",
+    "teleport": [
+      -562.8,
+      297.1,
+      2.4
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "prep-slopes-w11-28",
+    "teleport": [
+      -521.2,
+      -52.3,
+      1.975
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-28",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w11-01-chase",
+    "teleport": [
+      149.1,
+      68.3,
+      0.376
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-04-alpes",
+    "teleport": [
+      370.0,
+      -8.9,
+      0.2
+    ],
+    "cam": [
+      373.0,
+      469.0,
+      -5.0,
+      360.0,
+      468.5,
+      -22.0
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w11-04-ramuz",
+    "teleport": [
+      478.1,
+      454.5,
+      1.945
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-06-eglise",
+    "cam": [
+      -175.0,
+      429.0,
+      36.0,
+      -188.0,
+      429.0,
+      18.0
+    ],
+    "wait": 1500,
+    "eval": "__game.ctx.player.inputOverride = null;"
+  },
+  {
+    "name": "v-slopes-w11-06-delices-prep",
+    "teleport": [
+      -453.7,
+      227.6,
+      0.216
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-06-delices-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 900
+  },
+  {
+    "name": "v-slopes-w11-07-w10-08",
+    "teleport": [
+      -467.9,
+      92,
+      2.81
+    ],
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-10-rondpoint",
+    "teleport": [
+      -545.1,
+      -149.5,
+      -1.471
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-10-beaurivage",
+    "teleport": [
+      -289.4,
+      454.7,
+      -2.85
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-15-monloisir",
+    "teleport": [
+      -25.3,
+      184.4,
+      -0.041
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-16-dapples",
+    "teleport": [
+      -300.9,
+      29.5,
+      -1.303
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-16-montolivet",
+    "teleport": [
+      233.4,
+      381.8,
+      3.035
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-slopes-w11-26-p068",
+    "teleport": [
+      -795.6,
+      28.3,
+      -0.687
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  }
+]

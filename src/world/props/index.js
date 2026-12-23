@@ -19,7 +19,9 @@ const FAR = { mast: 700, lampTall: 420, lampStreet: 340, lampHeritage: 300, lant
 
 /** [model, x, y, z, heading, scaleXZ] for every instance. */
 const square = (r) => [[-r, -r], [r, -r], [-r, r], [r, r]];
-const FEET = { bench: [[-0.8, -0.2], [0.8, -0.2], [-0.8, 0.26], [0.8, 0.26]], bin: square(0.2), planter: square(0.35), table: square(0.4), recycling: square(0.6), trough: square(0.5) };
+// benches and shelters stand at their centre with posts reaching 0.35-0.4 m below (level seat / floor on a gentle
+// slope; the pipeline drops steeper spots), which is also where the people layer seats its sitters
+const FEET = { bin: square(0.2), planter: square(0.35), table: square(0.4), recycling: square(0.6), trough: square(0.5) };
 
 function placements(data, ground) {
   const out = [];

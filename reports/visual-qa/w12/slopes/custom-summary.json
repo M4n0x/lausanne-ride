@@ -1,0 +1,231 @@
+{
+ "ready": true,
+ "loadMs": 2341,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 39,
+  "layers": {
+   "rail": 15,
+   "metro": 15,
+   "people": 37,
+   "grass": 38,
+   "signs": 48,
+   "boats": 51,
+   "traffic": 55,
+   "docks": 202,
+   "props": 318,
+   "landmarks": 372,
+   "heroes": 430,
+   "hero-ouchy": 461,
+   "hero-gare": 472,
+   "audio": 511,
+   "trees": 742,
+   "walls": 774,
+   "hero-palud": 849,
+   "horizon": 1120,
+   "hero-flon": 1187,
+   "buildings": 1237,
+   "terrain": 1285,
+   "sky": 1342,
+   "hero-stfrancois": 1410,
+   "hero-lakeside": 1460,
+   "clouds": 1729,
+   "water": 1761,
+   "roads": 2161
+  },
+  "colliders": {
+   "traffic": 54,
+   "metro": 54,
+   "roads": 186,
+   "docks": 202,
+   "heroes": 377,
+   "rail": 378,
+   "hero-ouchy": 378,
+   "hero-gare": 379,
+   "hero-stfrancois": 380,
+   "hero-flon": 381,
+   "hero-palud": 512,
+   "hero-lakeside": 512,
+   "props": 549,
+   "trees": 742,
+   "walls": 774,
+   "buildings": 909
+  },
+  "ready": 2315,
+  "warmup": 40
+ },
+ "errors": [],
+ "frames": 1812,
+ "loaded": {
+  "requests": 188,
+  "bytes": 28588572,
+  "failed": 0
+ },
+ "render": {
+  "calls": 228,
+  "triangles": 8095375,
+  "geometries": 435,
+  "textures": 328
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c01a-delices-south-portal.png",
+   "calls": 143,
+   "triangles": 5436454,
+   "state": "debug",
+   "player": {
+    "x": -445.2,
+    "y": 412.2,
+    "z": 190.6,
+    "speed": 0.09
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c01b-delices-south-trench-deep.png",
+   "calls": 140,
+   "triangles": 5403609,
+   "state": "debug",
+   "player": {
+    "x": -445.2,
+    "y": 412.2,
+    "z": 190.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c02-juste-olivier-footbridge-catenary.png",
+   "calls": 189,
+   "triangles": 5709825,
+   "state": "debug",
+   "player": {
+    "x": 167,
+    "y": 450.1,
+    "z": 98.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c03-montolivet-underpass-blocked.png",
+   "calls": 165,
+   "triangles": 5525272,
+   "state": "debug",
+   "player": {
+    "x": 405.4,
+    "y": 433.6,
+    "z": 179.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c04-p001-crooked-stairs.png",
+   "calls": 112,
+   "triangles": 4797501,
+   "state": "debug",
+   "player": {
+    "x": -861.2,
+    "y": 428.7,
+    "z": -28.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c05-p012-rondpoint-canopy-checker.png",
+   "calls": 153,
+   "triangles": 5154769,
+   "state": "debug",
+   "player": {
+    "x": -471,
+    "y": 429.3,
+    "z": -142.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c06-p036-alpes-mound-spikes.png",
+   "calls": 200,
+   "triangles": 5702931,
+   "state": "debug",
+   "player": {
+    "x": 623.9,
+    "y": 461.2,
+    "z": -5.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c07-p111-signal-in-wall.png",
+   "calls": 149,
+   "triangles": 5371328,
+   "state": "debug",
+   "player": {
+    "x": -378.7,
+    "y": 412.3,
+    "z": 272,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c08-p147-musee-olympique-shelter.png",
+   "calls": 193,
+   "triangles": 4809177,
+   "state": "debug",
+   "player": {
+    "x": 89.5,
+    "y": 415.4,
+    "z": 487.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c09-p004-red-faceted-mesh.png",
+   "calls": 119,
+   "triangles": 4585688,
+   "state": "debug",
+   "player": {
+    "x": -765.4,
+    "y": 441.5,
+    "z": -64.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c10-p020-saugettes-tilted-car.png",
+   "calls": 148,
+   "triangles": 5082902,
+   "state": "debug",
+   "player": {
+    "x": -125.7,
+    "y": 440.5,
+    "z": -141.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c11-rider-first-person.png",
+   "calls": 195,
+   "triangles": 6507711,
+   "state": "ride",
+   "player": {
+    "x": -216.7,
+    "y": 423.5,
+    "z": 21.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/slopes/custom/c12-rider-pedalling.png",
+   "calls": 228,
+   "triangles": 8095375,
+   "state": "ride",
+   "player": {
+    "x": -211.7,
+    "y": 424,
+    "z": 15.6,
+    "speed": 3.34
+   }
+  }
+ ]
+}

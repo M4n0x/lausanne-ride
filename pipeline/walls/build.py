@@ -21,12 +21,17 @@ import gzip, json, math, pathlib, struct, sys
 import numpy as np
 from pyproj import Transformer
 from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import substring
 from shapely.strtree import STRtree
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/data/walls/walls.json.gz'
 META = json.load(open(ROOT / 'public/data/terrain/meta.json'))
-H = np.fromfile(ROOT / 'public/data/terrain/height.bin', '<u2').reshape(META['rows'], META['cols']) * META['scale'] + META['offset']
+# detection reads the ground before stage 12 (data-raw/terrain/height.pre-walls.bin, written by
+# condition_corridors.py) so the wall set doesn't drift bake to bake; --heights reads the baked ground
+_PRE = ROOT / 'data-raw/terrain/height.pre-walls.bin'
+_HF = ROOT / 'public/data/terrain/height.bin' if ('--heights' in sys.argv or not _PRE.exists()) else _PRE
+H = np.fromfile(_HF, '<u2').reshape(META['rows'], META['cols']) * META['scale'] + META['offset']
 LAKE = META['lakeLevel']
 
 DS = 1.0            # sampling step along ways (m)
@@ -263,17 +268,18 @@ def blocked(x, z, own=None, tx=None, tz=None):
 
 
 # ------------------------------------------------------------------ lines
-def runs_from(samples, kind, side, **extra):
+def runs_from(samples, kind, side, min_run=None, **extra):
     """samples: [(x, z, ok)] -> list of point runs (consecutive ok samples, >= MIN_RUN long)."""
+    mr = MIN_RUN if min_run is None else min_run
     out, cur = [], []
     for x, z, ok in samples:
         if ok:
             cur.append((x, z))
         else:
-            if len(cur) * DS >= MIN_RUN:
+            if len(cur) * DS >= mr:
                 out.append(cur)
             cur = []
-    if len(cur) * DS >= MIN_RUN:
+    if len(cur) * DS >= mr:
         out.append(cur)
     return [dict(k=kind, s=side, pts=r, **extra) for r in out]
 
@@ -363,7 +369,13 @@ SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)])]
 # w11 (flon-w11-03): guard parapets round open stairwells (centre, radius just outside the shaft's rim).
 # 'nt': terrain stage 12 leaves them alone (the shaft is the terrain agent's), no backfill cap; the
 # stair's own ways cut the entrance gap
-SPOT_RINGS = [('chariot-stairwell', (-389.0, -771.0), 7.0)]
+SPOT_RINGS = [('chariot-stairwell', (-389.0, -771.0), 7.0),
+              # w12 (ouchy-w11-02): the Bellerive stair down to the underpass under Avenue de Rhodanie
+              ('bellerive-stair', (-812.6, 668.2), 3.2)]
+# w12: underpass mouths at the foot of a stair with no tunnel way in the data: (name, a, b, y0, top). The
+# opening faces the a->b normal (s = 1); depth 0 (a dark opening, no box, no dig: the ground is below
+# lake + 0.5 m here, which stage 12 never moves)
+SPOT_PORTALS = [('bellerive-underpass', (-809.5, 668.0), (-811.1, 670.8), 371.2, 375.2)]
 
 
 def spot_walls():
@@ -407,12 +419,20 @@ def spot_walls():
                 and any(math.dist(q, (cx, cz)) < r - 0.5 for q in densify(w['pts'], 0.5))]
         hwd = [w['hw'] for w in ways if len(w['pts']) > 1 and LineString(w['pts']).intersects(ring)
                and any(math.dist(q, (cx, cz)) < r - 0.5 for q in densify(w['pts'], 0.5))]
+        mouths = [LineString([a, b]) for _, a, b, _, _ in SPOT_PORTALS]
+        near_ways = [w for w in ways if len(w['pts']) > 1 and LineString(w['pts']).distance(Point(cx, cz)) < r + 3]
         ok = [not any(L.distance(Point(x, z)) < h + 0.8 for L, h in zip(down, hwd)) and
-              not any(fps[i].contains(Point(x, z)) for i in fp_tree.query(Point(x, z)))
+              not any(fps[i].contains(Point(x, z)) for i in fp_tree.query(Point(x, z))) and
+              not any(m.distance(Point(x, z)) < 1.0 for m in mouths) and
+              not any(LineString(w['pts']).distance(Point(x, z)) < w['hw'] + 0.3 for w in near_ways)
               for x, z in pts]
-        for wall in runs_from(zip(P[:, 0], P[:, 1], ok), 'drop', s, nt=1):
+        for wall in runs_from(zip(P[:, 0], P[:, 1], ok), 'drop', s, min_run=2.5, nt=1):
             wall['id'] = name
             walls.append(wall)
+    for name, a, b, y0, top in SPOT_PORTALS:
+        L = math.dist(a, b)
+        walls.append(dict(k='portal', s=1, pts=[a, b], open=[round(L - 1.0, 2), round(min(top - y0 - 0.8, 5.0), 2)],
+                          top=top, y0=y0, id=name, d=0.0))
     return walls
 
 
@@ -509,14 +529,91 @@ def portals():
                     dmax = min(dmax, k - 3.5)
                     break
             out.append(dict(k='portal', s=1, pts=p, open=[round(w['hw'] * 2 + 1.0, 2), round(min(top - y - 0.8, 5.0), 2)],
-                            top=round(top + 0.2, 2), y0=round(y, 2), id=w['id'], d=round(max(0.0, dmax), 1)))
-    return out
+                            top=round(top + 0.2, 2), y0=round(y, 2), id=w['id'], d=round(max(0.0, dmax), 1),
+                            _node=node, _way=w, _end=end))
+            # w12 (slopes-w11-03, oldtown-w11-01): wing walls from the headwall's ends out along the road. The
+            # way walls stop short of the mouth (junction gaps), and the hill came down to the road there in fins.
+            # Only on no way's surface or footprint; heights() sizes them, the 0.8 m step test drops flat ones
+            for e0 in p:
+                wp = [(e0[0] - dx * t_, e0[1] - dz * t_) for t_ in np.arange(0.0, WING_LEN + 0.01, DS)]
+                okw = [not any(_way_surf[i].contains(Point(x_, z_)) for i in _way_tree.query(Point(x_, z_))) and
+                       not any(fps[i].contains(Point(x_, z_)) for i in fp_tree.query(Point(x_, z_)))
+                       for x_, z_ in wp]
+                okw = okw[:okw.index(False)] if False in okw else okw  # only the run touching the headwall
+                if len(okw) * DS < 3.0:
+                    continue
+                wp = wp[:len(okw)]
+                Pw, Nw = np.asarray(wp), normals(wp)
+                r_ = hgt(Pw[:, 0] + Nw[:, 0] * 2.5, Pw[:, 1] + Nw[:, 1] * 2.5)
+                l_ = hgt(Pw[:, 0] - Nw[:, 0] * 2.5, Pw[:, 1] - Nw[:, 1] * 2.5)
+                out.append(dict(k='bank', s=(1 if np.median(l_ - r_) >= 0 else -1), pts=wp, w=w['kind'], id=f"wing-{w['id']}"))
+    return barrels(out)
+
+
+WING_LEN = 10.0
+BARREL_MAX = 75.0  # m: tunnels up to this long (mouth to mouth) get a through-barrel
+
+
+def barrels(out):
+    """w12 (slopes-w12-01, gare-w12-06, oldtown-w12-01): a short tunnel with a portal at both ends is drawn
+    as one barrel from headwall to headwall, both ends open, so the far mouth's daylight shows. No dig: both
+    portals get d = 0 (the embankment and anything draped on it stay); the ground shader discards terrain
+    inside the barrel volume instead (src/world/terrain/ground-shader.js, loadGroundClasses)."""
+    tun_by_node = {}
+    for w in ways:
+        if w['tunnel']:
+            for n in (w['w']['nodes'][0], w['w']['nodes'][-1]):
+                tun_by_node.setdefault(n, []).append(w)
+    ground_nodes = {n for w in ways if w['ground'] for n in w['w']['nodes']}
+    by_mouth = {p['_node']: p for p in out if p['k'] == 'portal' and '_node' in p}
+    done, extra = set(), []
+    for pa in list(by_mouth.values()):
+        if pa['_node'] in done:
+            continue
+        w, end = pa['_way'], pa['_end']
+        line = list(w['pts'] if end == 0 else w['pts'][::-1])
+        node = w['w']['nodes'][-1 if end == 0 else 0]
+        seen = {w['id']}
+        while node not in by_mouth and node not in ground_nodes:
+            nxt = [o for o in tun_by_node.get(node, []) if o['id'] not in seen]
+            if len(nxt) != 1:
+                break
+            o = nxt[0]; seen.add(o['id'])
+            fwd = o['w']['nodes'][0] == node
+            line += list((o['pts'] if fwd else o['pts'][::-1]))[1:]
+            node = o['w']['nodes'][-1] if fwd else o['w']['nodes'][0]
+        pb = by_mouth.get(node)
+        if pb is None or pb is pa:
+            continue
+        L = sum(math.dist(a, b) for a, b in zip(line, line[1:]))
+        if L > BARREL_MAX or L < 4.0:
+            continue
+        ls = LineString(line)
+        ls = substring(ls, 0.3, L - 0.3)  # headwall to headwall (each 0.3 m inside its mouth)
+        q = list(ls.coords)
+        s_ = np.concatenate([[0.0], np.cumsum([math.dist(a, b) for a, b in zip(q, q[1:])])])
+        fl = pa['y0'] + (pb['y0'] - pa['y0']) * s_ / max(s_[-1], 1e-6)
+        ow = min(pa['open'][0], pb['open'][0]); oh = min(pa['open'][1], pb['open'][1])
+        extra.append(dict(k='barrel', s=1, pts=[(float(x), float(z)) for x, z in q], open=[ow, oh],
+                          _yb=fl, _yt=fl + oh, id=f"barrel-{pa['id']}"))
+        for p_ in (pa, pb):
+            p_['d'] = 0.0; p_['thru'] = 1
+        done |= {pa['_node'], pb['_node']}
+    for p_ in out:
+        for k in ('_node', '_way', '_end'):
+            p_.pop(k, None)
+    return out + extra
 
 
 def heights(wall):
     """Sample yBottom / yTop per point from the current heightfield."""
     P = np.asarray(wall['pts'], float)
     N = normals(wall['pts']) * wall['s']  # towards the low side
+    if wall['k'] == 'barrel':  # floor and ceiling from the pairing (or the file, with --heights)
+        if '_yb' in wall:
+            return np.asarray(wall['_yb'], float), np.asarray(wall['_yt'], float)
+        p = wall['p']
+        return np.asarray(p[2::4], float), np.asarray(p[3::4], float)
     if wall['k'] == 'portal':
         yb = np.full(len(P), wall['y0'] - 0.6)
         yt = np.full(len(P), wall['top'])
@@ -549,7 +646,7 @@ ROADKINDS = {'primary', 'secondary', 'tertiary', 'residential', 'service', 'uncl
 def material(w, P):
     """0 molasse / limestone ashlar (old town, OSM walls, paths and stairs), 1 grey concrete (portals,
     walls along roads outside the old town)."""
-    if w['k'] == 'portal':
+    if w['k'] in ('portal', 'barrel'):
         return 1
     x, z = P[len(P) // 2]
     old = -450 <= x <= 350 and -1250 <= z <= -550
@@ -620,7 +717,7 @@ def main():
     for w in walls:
         yb, yt = heights(w)
         P = w['pts']
-        if w['k'] != 'portal':  # w10 QA (gare-w10-03): no wall where the ground barely steps
+        if w['k'] not in ('portal', 'barrel'):  # w10 QA (gare-w10-03): no wall where the ground barely steps
             step = (yt - (PARAPET if w['k'] == 'drop' else COPING)) - (yb + 0.4)
             if float(np.median(step)) < 0.8:
                 continue
@@ -629,10 +726,10 @@ def main():
         for k in keep:
             (x, z), a, b = P[k], yb[k], yt[k]
             flat += [round(x, 1), round(z, 1), round(float(a), 1), round(float(b), 1)]
-        rec = {k: v for k, v in w.items() if k not in ('pts', 'p', 'm')}
+        rec = {k: v for k, v in w.items() if k not in ('pts', 'p', 'm') and not k.startswith('_')}
         rec['m'] = material(w, P)
         rec['p'] = flat
-        if w['k'] != 'portal':
+        if w['k'] not in ('portal', 'barrel'):
             reuse = heights_only and isinstance(w.get('b'), list) and len(w['b']) == len(P)
             bk = np.asarray(w['b'], float) if reuse else backfill(w)
             rec['b'] = [round(float(bk[k]), 1) for k in keep]

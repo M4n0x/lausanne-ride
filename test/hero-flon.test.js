@@ -51,7 +51,7 @@ test('budgets: ≤ 250k triangles near, ≤ 40k far, ≤ 8 materials (draw calls
   assert.ok(real.far.triangles < real.near.triangles / 5);
   assert.ok(built.near.triangles <= 265_000, `flat-ground near ${built.near.triangles}`);
   assert.ok(Object.keys(built.near.parts).length <= MATS.length && MATS.length <= 8);
-  assert.deepEqual(built.ids.sort((a, b) => a - b), [770, 780, 784, 786, 792, 797, 802, 824, 834, 841, 901]);
+  assert.deepEqual(built.ids.sort((a, b) => a - b), [770, 780, 784, 786, 792, 797, 802, 824, 834, 841, 901, 919]);
 });
 
 test('geometry: finite, unit normals, consistent attributes, atlas uvs in [0, 1]', () => {
@@ -134,6 +134,8 @@ test('colliders: dock and MAD stair outside the footprints, clear of the passage
   const wallDist = (x, z) => Math.min(...walls.map((w) => distToRing([[w.x0, w.z0], [w.x1, w.z1]], x, z)));
   if (way) for (let i = 0; i < way.pts.length; i += 2) {
     assert.ok(onDeck(way.pts[i], way.pts[i + 1]) !== false, `terrace way point ${way.pts[i]}, ${way.pts[i + 1]} off the deck`);
+    // the outline's tooth to the stair heads (stairs arriving from 5 m below, closed by the railing: QA flon-w12-03)
+    if ((data.terrace.heads || []).some((h) => Math.hypot(h[0] - way.pts[i], h[1] - way.pts[i + 1]) < 3)) continue;
     assert.ok(wallDist(way.pts[i], way.pts[i + 1]) >= 0.6, `terrace way point ${way.pts[i]}, ${way.pts[i + 1]} at the railing`);
   }
   for (const [x, z] of data.terrace.joins) assert.ok(wallDist(x, z) > 0.9, `join ${x}, ${z} blocked by the railing`);
@@ -157,7 +159,8 @@ test('camera ceilings: under the MAD canopy and the twins glass roof, null in th
 
 test('Tour Bel-Air: partial hiding of block 742, footprint fidelity, height, build steps < 50 ms', async () => {
   const d = data.belair;
-  assert.equal(built.parts.length, 1);
+  assert.equal(built.parts.length, 2); // + the shell of 800 over the terrace (its own test)
+  built.parts.sort((a, b) => (a.id === 742 ? -1 : b.id === 742 ? 1 : 0));
   assert.equal(built.parts[0].id, 742);
   assert.ok(built.parts[0].ring.length >= 8 && built.parts[0].ring.length % 2 === 0);
   // geometry from the swissBUILDINGS3D footprint of 742 (public/data/buildings/footprints.bin.gz)
@@ -198,8 +201,8 @@ test('Terrasse Jean-Monnet (visual only) and Interface Flon (901, within its foo
   const t = built.info.terrace;
   assert.ok(t.planters >= 8 && t.parapetM > 150, JSON.stringify(t));
   assert.ok(data.terrace.tris.length >= 10);
-  // Interface Flon walls stay within 0.35 m of footprint 901 (both parts), 3–15 m up
-  const rings = [...data.interface.blocks.map((b) => b.ring), data.interface.tower.ring];
+  // Interface Flon walls stay within 0.35 m of footprint 901 (both parts) and the TL pavilion (919), 3–15 m up
+  const rings = [...data.interface.blocks.map((b) => b.ring), data.interface.tower.ring, data.interface.pavilion.ring];
   let n = 0;
   for (const p of Object.values(built.far.parts)) for (let i = 0; i < p.pos.length; i += 3) {
     const x = p.pos[i], y = p.pos[i + 1] - G, z = p.pos[i + 2];
@@ -232,4 +235,18 @@ test('Pont Chauderon: lattice lifts within footprints 784/786, four end pylons o
     assert.ok(w > 8 && w < 20, `pylon pair ${i} ${w}`);
   }
   for (const s of shapes) assert.ok(s.yMax - s.yMin > 8);
+});
+
+test('Terrasse Jean-Monnet: nothing of 800 rises through the paving; the shell is hidden and rebuilt below the deck', () => {
+  const sh = data.terrace.shell, deck = Math.max(...data.terrace.tris.flatMap((t) => [t[1], t[4], t[7]])) + 0.1;
+  assert.ok(sh && sh.ring.length >= 4 && sh.top > deck, JSON.stringify(sh));
+  assert.ok(Math.abs(deck - 493.53) < 0.3, `deck ${deck}`);
+  const part = built.parts.find((p) => p.id === 800);
+  assert.ok(part && part.ring.length === sh.ring.length * 2);
+  // the rebuilt wall stays under the paving
+  for (const p of Object.values(built.near.parts)) for (let i = 0; i < p.pos.length; i += 3) {
+    const x = p.pos[i], y = p.pos[i + 1], z = p.pos[i + 2];
+    if (inside(sh.ring, x, z) || distToRing(sh.ring, x, z) < 0.05) assert.ok(y < deck + 1.3, `shell vertex ${x}, ${y}, ${z}`);
+  }
+  assert.deepEqual(data.terrace.joins, []); // no way reaches the deck level: the railing is closed all round
 });

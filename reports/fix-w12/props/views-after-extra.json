@@ -1,0 +1,7 @@
+[
+{"name":"mo-shelter-close","cam":[86,404,478,95.9,400.5,484.8],"wait":1500},
+{"name":"bench-cathedrale-close","cam":[22.5,0,-872,25.5,0,-876],"wait":1500},
+{"name":"robot-obelisk","teleport":[161.9,-800.3,2.401],"wait":2500},
+{"name":"robot-m1","teleport":[-849.0,-868.0,0.345],"wait":2500},
+{"name":"rue-de-la-barre","teleport":[60,-940,0.5],"wait":2500}
+]

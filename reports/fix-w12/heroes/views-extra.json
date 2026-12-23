@@ -1,0 +1,5 @@
+[
+ {"name":"_warm","cam":[-240,453,-330,-255,451,-305],"wait":3000},
+ {"name":"gare-w12-13-cu15-zoom","cam":[-240,453,-330,-251.5,461.5,-306],"wait":1500},
+ {"name":"oldtown-w12-05-parapet-side","teleport":[106.9,-1172.7,-2.822],"eval":"(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x - fx*3 + rx*2.5, s.y + 1.6, s.z - fz*3 + rz*2.5, s.x, s.y + 0.6, s.z); })()","wait":2000}
+]

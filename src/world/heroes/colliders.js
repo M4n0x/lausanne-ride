@@ -5,7 +5,7 @@
 import { stairStations, RISE } from './profile.js';
 import { POST_SPACING, POST_OFFSET, ROOF_CLEAR } from './layout.js';
 import { roofSections, postXZ } from './roof.js';
-import { parapetPoints, PARAPET_H } from './parapets.js';
+import { parapetPoints, PARAPET_H, PARAPET_HALF } from './parapets.js';
 
 export const MF_OPEN = 6.6, MF_PIER = 1.05, MF_DEPTH = 1.6; // Montfalcon porch (builders.js MF)
 export const PORCH_DEPTH = 1.25; // the Portail peint porch screen stands this far in front of the LOD2 porch face (m)
@@ -71,9 +71,16 @@ export async function registerColliders(world, { assets, heightfield }) {
   // terrace parapets (cathedral terrace, Esplanade du Château): one wall per segment, terrace-top high
   for (const p of data.parapets ?? []) {
     const P = parapetPoints(p);
+    // the drawn stone is 0.54 m thick with the coping (builders.js parapet(): T = 0.22 + 0.05): each segment is a
+    // solid strip of that width (+3 cm), not a line on the centre, so the bike can't overlap the visible stone
+    // (visual QA oldtown-w12-05) and insideSolid() sees the parapet (push-out after a teleport)
+    const W = PARAPET_HALF + 0.03;
     for (let i = 0; i + 1 < P.length; i++) {
-      const a = P[i], b = P[i + 1];
-      world.addWall(a.x, a.z, b.x, b.z, { yMin: Math.min(a.low, b.low) - 1, yMax: Math.max(a.y, b.y) + PARAPET_H, kind: 'wall', id: 'heroes:parapet' });
+      const a = P[i], b = P[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z);
+      if (l < 1e-3) continue;
+      const nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+      world.addPolygon([[a.x - nx * W, a.z - nz * W], [b.x - nx * W, b.z - nz * W], [b.x + nx * W, b.z + nz * W], [a.x + nx * W, a.z + nz * W]],
+        { yMin: Math.min(a.low, b.low) - 1, yMax: Math.max(a.y, b.y) + PARAPET_H, kind: 'wall', id: 'heroes:parapet' });
     }
     counts.parapets = (counts.parapets ?? 0) + 1;
   }

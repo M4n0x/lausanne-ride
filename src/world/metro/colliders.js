@@ -4,7 +4,7 @@
 // Computed from the same plan as the meshes (structures.js planStructures over metro.json + heightfield).
 // Browser: metro.json is not part of the boot download — the colliders are added once `__game.ready`
 // (the rider starts at Ouchy, far from any open track). Node (robot): awaited.
-import { planStructures, hallTotem } from './structures.js';
+import { planStructures, hallTotem, stairwellFrame } from './structures.js';
 
 const IS_NODE = typeof window === 'undefined';
 
@@ -50,6 +50,16 @@ export function addMetroColliders(world, data, heightfield) {
       world.addCircle(e.x, e.z, 0.12, { yMin: y - 0.2, yMax: y + 3.3, kind: 'prop', id: 'metro:totem' });
     }
     out.entrances++;
+  }
+  // open stairwells: closed on all four sides (balustrade on three, the open mouth too: no riding down the stairs)
+  for (const sw of data.stairwells || []) {
+    const F = stairwellFrame(sw);
+    const c = [F.at(-0.05, -F.hw), F.at(F.L, -F.hw), F.at(F.L, F.hw), F.at(-0.05, F.hw)];
+    for (let k = 0; k < 4; k++) {
+      const p = c[k], q = c[(k + 1) % 4];
+      world.addWall(p[0], p[1], q[0], q[1], { yMin: sw.y - sw.drop - 0.5, yMax: sw.y + 1.15, kind: k === 3 ? 'railing' : 'wall', id: 'metro:stairwell' });
+    }
+    out.stairwells = (out.stairwells || 0) + 1;
   }
   return out;
 }

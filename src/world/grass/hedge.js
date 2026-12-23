@@ -107,7 +107,7 @@ vec2 hMid = hA + hDir * (position.x * hLen);
 float hVar = 1.0 + (hN(vec3(hMid.x, 0.0, hMid.y) * 0.35) - 0.5) * 0.3;
 float hH0 = aDim.x * hVar;
 // the body is the dark interior: a bit smaller than the hedge, the cards make up the outer leaves
-float core = mix(0.9, 1.0, isCard);
+float core = mix(0.8, 1.0, isCard);
 // rounded ends (≈ 35 cm): free ends look clipped, joints between segments overlap and hide it
 float endD = min(position.x, 1.0 - position.x) * hLen;
 core *= mix(0.6, 1.0, smoothstep(0.0, 0.45, endD));
@@ -178,7 +178,7 @@ if (vHedgeCard > 0.5) {
   // the core: leaves too (the same atlas, triplanar, 0.8 m per tile), deep shade where the atlas is empty
   // the core is seen through the gaps: inner leaves in shade, dappled at two scales, never a flat shell
   float hl1 = hN(vHedgeW * 11.0) * 0.6 + hN(vHedgeW * 31.0 + 5.0) * 0.4;
-  vec3 hc = vec3(0.03, 0.05, 0.018) * (0.35 + 1.3 * hl1 * hl1);
+  vec3 hc = vec3(0.045, 0.075, 0.026) * (0.6 + 1.1 * hl1 * hl1);
   if (uHasLeaf > 0.5) {
     vec3 w3 = pow(abs(vHedgeN), vec3(3.0)); w3 /= (w3.x + w3.y + w3.z);
     vec3 p = vHedgeW / 0.4;
@@ -191,9 +191,9 @@ if (vHedgeCard > 0.5) {
       vec2 tuv = hLeafUv(hTile(vHedgeSp, hH(vec3(floor(pl[k]), float(k)))), f);
       acc += wt[k] * textureGrad(uLeaf, tuv, dFdx(pl[k]) * 0.24, dFdy(pl[k]) * 0.24);
     }
-    hc = mix(hc, acc.rgb * leafTint * 0.9, smoothstep(0.15, 0.45, acc.a));
+    hc = mix(hc, acc.rgb * leafTint * 1.15, smoothstep(0.1, 0.35, acc.a));
   }
-  hc *= mix(0.55, 1.0, smoothstep(-0.15, 0.15, vHedgeLump));
+  hc *= mix(0.75, 1.0, smoothstep(-0.15, 0.15, vHedgeLump)) * (0.55 + 0.9 * hN(vHedgeW * 5.0 + 2.0)); // mottle: clumps of leaves, not a smooth blob
   diffuseColor.rgb *= hc * depthAO;
 }
 `;
@@ -233,7 +233,7 @@ reflectedLight.indirectSpecular *= 0.5;
 }
 #endif`);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-hedge-v3';
+  mat.customProgramCacheKey = () => 'ca-monte-hedge-v5';
   return mat;
 }
 

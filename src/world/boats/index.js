@@ -7,7 +7,7 @@
 // - the Belle Époque paddle steamer at the Ouchy landing stage, where the orthophoto shows it.
 //
 // Draw calls: 3 kit LODs (InstancedMesh, one geometry holding a sailboat + motorboat, parts masked
-// per instance) + steamer + marina pontoons + wakes = 6. One shared material (material.js): PBR gelcoat, teak,
+// per instance) + steamer + marina pontoons (+ breakwater riprap and light) + wakes = 6. One shared material (material.js): PBR gelcoat, teak,
 // stainless, canvas, glass; bobbing on the water layer's swell in the vertex shader.
 // LOD selection every frame on the CPU: nearest boats in view → LOD 0 (≤ LOD0_MAX), then LOD 1
 // out to LOD1_RANGE, LOD 2 beyond; boats behind the camera are dropped (horizontal cone, wide
@@ -18,6 +18,7 @@ import { decodeMoored, lakePose, BITS } from './format.js';
 import { createBoatMaterial } from './material.js';
 import { createWakes } from './wake.js';
 import { buildPontoons } from './pontoons.js';
+import { buildBreakwater } from './breakwater.js';
 import { buildLanding, toSteamerFrame, mergeMeshes } from './landing.js';
 
 export const LOD0_MAX = 24;
@@ -158,7 +159,9 @@ function build(ctx, root, data, lake) {
     root.add(steamer);
   }
   // pontoons: world-space geometry, one identity instance with no bobbing
-  const pk = buildPontoons(data.pontoons || []);
+  const hf = ctx.heightfield;
+  const pk = mergeMeshes(buildPontoons(data.pontoons || []),
+    buildBreakwater(data.breakwater, hf?.getHeight ? (x, z) => hf.getHeight(x, z) - lake : null));
   const pontoons = instancedMesh(THREE, kitGeometry(THREE, pk), material, depthMaterial, 1, 'boats-pontoons');
   {
     pontoons.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, lake, 0));

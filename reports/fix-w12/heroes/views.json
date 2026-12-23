@@ -1,0 +1,10 @@
+[
+ {"name":"_warm","cam":[-661,500,-730,-661,492,-757],"wait":3000},
+ {"name":"flon-w12-14-chapel-front-right","cam":[-657.4,490.6,-744.1,-661.3,492.8,-757.9],"wait":2500},
+ {"name":"flon-w12-14-chapel-wide","cam":[-650,494,-730,-662,493,-757],"wait":1500},
+ {"name":"flon-w12-14-chapel-back-left","cam":[-672,491,-766,-661.3,493,-757.9],"wait":1500},
+ {"name":"flon-w12-14-p110-chase","teleport":[-688.5,-724.3,0.306],"eval":"__game.ctx.player.cameraRig?.setMode?.('chase')","wait":2500},
+ {"name":"oldtown-w12-05-p044-chase","teleport":[106.9,-1172.7,-2.822],"eval":"__game.ctx.player.cameraRig?.setMode?.('chase')","wait":2500},
+ {"name":"gare-w12-13-p084-left","teleport":[-289.7,-310.3,0.208],"eval":"(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()","wait":1800},
+ {"name":"gare-w12-13-cu15-canopy-wide","cam":[-240,453,-330,-255,451,-305],"wait":1500}
+]

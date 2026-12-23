@@ -22,6 +22,7 @@ import { vehicleState, junctions as signalJunctions } from '../props/signals.js'
 import { parseProps, PROPS_FILE } from '../props/format.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { WIRES_FILE, parseWires, createWireMeshes } from './wires.js';
+import { mouthField } from '../roads/build.js';
 
 const LOD0 = 28, LOD1 = 110, PARKED_FAR = 420, MOVING_FAR = 480;
 const CAR_TYPES = 5;
@@ -76,9 +77,9 @@ export default {
 
     async function init() {
       const t0 = performance.now();
-      const [netJson, parkedJson, wiresJson, linesJson, propsJson] = await Promise.all([ctx.assets.loadJSON(NETWORK_FILE), ctx.assets.loadJSON(PARKED_FILE),
+      const [netJson, parkedJson, wiresJson, linesJson, propsJson, roadsRender] = await Promise.all([ctx.assets.loadJSON(NETWORK_FILE), ctx.assets.loadJSON(PARKED_FILE),
         ctx.assets.loadJSON(WIRES_FILE).catch(() => null), ctx.assets.loadJSON(LINES_FILE).catch(() => null),
-        ctx.assets.loadJSON(PROPS_FILE).catch(() => null)]);
+        ctx.assets.loadJSON(PROPS_FILE).catch(() => null), ctx.assets.loadJSON('roads/render.json').catch(() => null)]);
       const signals = propsJson ? signalHeads(parseProps(propsJson)) : null;
       const lines = linesJson ? parseLines(linesJson).lines : [];
       // one display row per (line, terminus)
@@ -123,7 +124,10 @@ export default {
       await nextFrame();
       // ---- parked cars
       parked = parseParked(parkedJson);
-      const hf = ctx.heightfield;
+      // the ground the roads layer drapes on: in front of the through-tunnel mouths (Barre, Fraisse, Ouchy) the
+      // heightfield cell straddles the headwall (Barre: +5 m in the last 2.5 m); roads caps it at the portal grade
+      // (render.json `mouths`), so cars on the approach links stay on the drawn asphalt (QA oldtown-w12-01)
+      const hf = mouthField(ctx.heightfield, roadsRender?.mouths);
       const all = [...geos.car.flatMap((g) => [g.l0, g.l1, g.l2])];
       const sizeOf = (list) => list.reduce((a, g) => [a[0] + g.attributes.position.count, a[1] + g.index.count], [0, 0]);
       let [nv, ni] = sizeOf(all);
@@ -538,7 +542,9 @@ export default {
           pv.multiplyMatrices(c.camera.projectionMatrix, c.camera.matrixWorldInverse);
           frustum.setFromProjectionMatrix(pv);
           const visible = (x, z) => { sph.center.set(x, c.heightfield.getHeight(x, z) + 1, z); sph.radius = 5; return frustum.intersectsSphere(sph); };
-          const ps = c.state === 'ride' ? c.player?.state : null;
+          // the rider stands in the street whenever the game isn't in the intro flyover: riding, and also under a
+          // tool / photo camera ('debug', QA views), where cars used to drive straight through the stopped bike
+          const ps = (c.state === 'ride' || c.state === 'debug') ? c.player?.state : null;
           // spawn ring follows the camera's ground position (aerial views look ahead of the camera)
           // street level: a dense ring (buildings hide the rest); from the air a wider, sparser one
           const agl = Math.max(0, cam.y - c.heightfield.getHeight(cam.x, cam.z));

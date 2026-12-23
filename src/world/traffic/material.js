@@ -61,17 +61,47 @@ float rbox( vec2 p, vec2 lo, vec2 hi, float r ) {           // signed distance t
   return length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - r;
 }
 float cover( float d ) { float aa = max( fwidth( d ), 1e-4 ); return 1.0 - smoothstep( -aa, aa, d ); }
-// black trim on car paint: x = coverage, y = 1 grille (satin) / 0 textured plastic (lower bumpers, intake)
-vec2 vehicleTrim( vec3 p, float code ) {
+// black trim on car paint: x = coverage, y = luminance, z = roughness, w = clear coat kept (glass) —
+// grille with horizontal slats in a satin frame, a diamond mesh in the lower intake, black lower bumpers,
+// and on vans the rear doors: two glazed windows with rubber seals, a handle and hinges
+vec4 vehicleTrim( vec3 p, float code ) {
   int t = clamp( int( floor( code * 10.0 + 0.5 ) ) - 1, 0, 4 );
-  vec4 C = uPanels[ t * PV + 2 ], E = uPanels[ t * PV + 3 ], F = uPanels[ t * PV + 4 ], H = uPanels[ t * PV + 6 ];
+  vec4 B = uPanels[ t * PV + 1 ], C = uPanels[ t * PV + 2 ], E = uPanels[ t * PV + 3 ], F = uPanels[ t * PV + 4 ], H = uPanels[ t * PV + 6 ];
   float x = abs( p.x ), y = p.y, z = p.z;
+  float on = step( 0.05, code );
   float ends = max( cover( z - ( E.x + 0.3 ) ), cover( ( C.z - 0.3 ) - z ) );
   float bumper = ends * cover( y - H.z );
   float nose = cover( z - ( E.x + 0.12 ) );
-  float grille = nose * cover( rbox( vec2( x, y ), vec2( -H.x, F.x - 0.15 ), vec2( H.x, F.y - 0.04 ), 0.04 ) );
-  float intake = nose * cover( rbox( vec2( x, y ), vec2( -0.6, H.y - 0.17 ), vec2( 0.6, H.y - 0.04 ), 0.05 ) );
-  return vec2( max( bumper, max( grille, intake ) ), grille ) * step( 0.05, code );
+  float dG = rbox( vec2( x, y ), vec2( -H.x, F.x - 0.15 ), vec2( H.x, F.y - 0.04 ), 0.04 );
+  float grille = nose * cover( dG );
+  float dI = rbox( vec2( x, y ), vec2( -0.6, H.y - 0.17 ), vec2( 0.6, H.y - 0.04 ), 0.05 );
+  float intake = nose * cover( dI );
+  // slats (38 mm pitch) and mesh (30 mm), averaged out where they would alias
+  float aa = clamp( fwidth( y ) * 30.0, 0.0, 1.0 );
+  float fy = fract( ( y - F.x ) / 0.038 );
+  float slat = mix( smoothstep( 0.08, 0.22, fy ) * ( 1.0 - smoothstep( 0.5, 0.64, fy ) ), 0.42, aa );
+  vec2 mq = abs( fract( vec2( p.x + y, p.x - y ) / 0.03 ) - 0.5 );
+  float mesh = mix( smoothstep( 0.32, 0.4, max( mq.x, mq.y ) ), 0.3, aa );
+  float frame = grille * ( 1.0 - cover( dG + 0.014 ) );
+  float lum = 0.028, rough = 0.72, keep = 0.0;
+  lum = mix( lum, mix( 0.006, 0.055, slat ), grille ); rough = mix( rough, mix( 0.8, 0.38, slat ), grille );
+  lum = mix( lum, 0.16, frame ); rough = mix( rough, 0.3, frame );
+  lum = mix( lum, mix( 0.006, 0.04, mesh ), intake * ( 1.0 - grille ) );
+  float cov = max( bumper, max( grille, intake ) );
+  // van rear doors (E.y = van): windows, seals, handle, hinges
+  float vanRear = E.y * step( C.z - 0.1, z );
+  float dW = rbox( vec2( x, y ), vec2( 0.07, 1.22 ), vec2( B.w - 0.22, 1.76 ), 0.06 );
+  float win = vanRear * cover( dW );
+  float seal = vanRear * cover( dW - 0.018 ) * ( 1.0 - win );
+  float handle = vanRear * cover( rbox( vec2( p.x, y ), vec2( 0.03, 1.0 ), vec2( 0.19, 1.05 ), 0.015 ) );
+  float hinge = vanRear * max( cover( rbox( vec2( x, y ), vec2( B.w - 0.16, 0.55 ), vec2( B.w - 0.09, 0.64 ), 0.01 ) ),
+                               cover( rbox( vec2( x, y ), vec2( B.w - 0.16, 1.5 ), vec2( B.w - 0.09, 1.59 ), 0.01 ) ) );
+  float hw = max( handle, hinge );
+  lum = mix( lum, 0.03, hw ); rough = mix( rough, 0.5, hw );
+  lum = mix( lum, 0.01, seal ); rough = mix( rough, 0.85, seal );
+  lum = mix( lum, 0.014, win ); rough = mix( rough, 0.04, win ); keep = max( keep, win );
+  cov = max( cov, max( max( win, seal ), hw ) );
+  return vec4( cov, lum, rough, keep ) * on;
 }
 // cabin seen through car glass (code 7 + 0.1 × type): light from the far windows, seat backs and headrests
 // as silhouettes on two planes (front seats at the B pillar, rear bench ahead of the rear axle)
@@ -83,7 +113,7 @@ float seatMask( vec2 h, float yb ) {
 }
 vec3 carInterior( vec3 p, vec3 d, float code ) {
   int t = clamp( int( floor( ( code - 7.0 ) * 10.0 + 0.5 ) ), 0, 4 );
-  vec4 A = uPanels[ t * PV ], B = uPanels[ t * PV + 1 ], E = uPanels[ t * PV + 3 ];
+  vec4 A = uPanels[ t * PV ], B = uPanels[ t * PV + 1 ], C = uPanels[ t * PV + 2 ], E = uPanels[ t * PV + 3 ];
   float yb = B.y, hw = B.w - 0.12;
   // far side: where the ray leaves the cabin (side wall or rear / front glass), lit if above the belt line
   float tx = d.x != 0.0 ? ( sign( d.x ) * hw - p.x ) / d.x : 1e3;
@@ -99,9 +129,25 @@ vec3 carInterior( vec3 p, vec3 d, float code ) {
       if ( abs( h.x ) < hw ) seat = max( seat, seatMask( h.xy, yb ) );
     }
   }
-  return vec3( 0.03, 0.031, 0.033 ) * far * ( 1.0 - 0.85 * seat ) + vec3( 0.006 ) * seat + vec3( 0.002 );
+  // dashboard top (a dark shelf from the windscreen base back ~0.55 m) and the steering wheel on the left
+  float dash = 0.0;
+  float yd = yb + 0.06;
+  float td = ( yd - p.y ) / ( abs( d.y ) > 1e-4 ? d.y : -1e-4 );
+  if ( td > 0.0 && td < tFar + 0.5 ) {
+    vec3 h = p + d * td;
+    dash = step( abs( h.x ), hw ) * step( C.x - 0.15, h.z ) * step( h.z, C.x + 0.55 );
+  }
+  float zw = C.x + 0.62;
+  float tw = ( zw - p.z ) / ( abs( d.z ) > 1e-4 ? d.z : 1e-4 );
+  if ( tw > 0.02 && tw < tFar + 0.5 ) {
+    vec3 h = p + d * tw;
+    float r = length( h.xy - vec2( -0.37, yb + 0.16 ) );
+    dash = max( dash, 1.0 - smoothstep( 0.018, 0.026, abs( r - 0.17 ) ) );
+  }
+  float occ = max( seat, dash );
+  return vec3( 0.045, 0.046, 0.048 ) * far * ( 1.0 - 0.85 * occ ) + vec3( 0.006 ) * occ + vec3( 0.002 );
 }
-vec4 vehicleLamps( vec3 p, float code ) {
+vec4 vehicleLamps( vec3 p, float code, out vec2 lensDetail ) {
   int t = clamp( int( floor( code * 10.0 + 0.5 ) ) - 1, 0, 4 );
   vec4 B = uPanels[ t * PV + 1 ], C = uPanels[ t * PV + 2 ], E = uPanels[ t * PV + 3 ];
   vec4 F = uPanels[ t * PV + 4 ], G = uPanels[ t * PV + 5 ];
@@ -110,11 +156,15 @@ vec4 vehicleLamps( vec3 p, float code ) {
   float dT = max( rbox( vec2( x, y ), vec2( G.y, F.z ), vec2( hw + 0.3, F.w ), 0.035 ), ( C.z - G.z ) - z );
   float tail = cover( dT ) * step( 0.05, code );
   float ledT = tail * ( 1.0 - smoothstep( 0.007, 0.015, abs( y - ( F.w - mix( 0.045, 0.14, G.w ) ) ) ) );
+  // clear reverse-light chamber at the inner lower end of the tail lens, smoked border round the lens
+  float rev = tail * cover( rbox( vec2( x, y ), vec2( G.y - 0.1, F.z - 0.1 ), mix( vec2( G.y + 0.11, F.z + 0.4 * ( F.w - F.z ) ), vec2( hw + 0.3, F.z + 0.22 * ( F.w - F.z ) ), G.w ), 0.02 ) );
+  float rim = tail * ( 1.0 - cover( dT + 0.022 ) );
   // head: lens over the front corner (chrome reflector behind clear glass), DRL strip along its upper edge
   float dH = max( rbox( vec2( x, y ), vec2( G.x, F.x ), vec2( hw + 0.3, F.y ), 0.03 ), z - ( E.x + 0.3 ) );
   float head = cover( dH ) * step( 0.05, code );
   float ledH = head * ( 1.0 - smoothstep( 0.006, 0.013, abs( y - ( F.y - 0.028 ) ) ) );
   float isHead = step( 0.5, head );
+  lensDetail = vec2( rev * ( 1.0 - ledT ), rim ) * ( 1.0 - isHead );
   return vec4( max( head, tail ), isHead, max( ledH, ledT ), 0.0 );
 }
 `;
@@ -141,6 +191,12 @@ vec3 streetReflection( vec3 dir, float rough ) {
   vec3 ground = hz * 0.075;
   vec3 c = mix( ground, facade, smoothstep( -w, w, dir.y + 0.015 ) );
   c = mix( c, sky, smoothstep( top - w, top + w, dir.y ) );
+  // street trees: dark green crowns over part of the skyline (what windscreens and bonnets catch most)
+  float a2 = a * 0.6, j = floor( a2 ), fr = fract( a2 );
+  float tree = step( 0.45, vhash( j + 13.7 ) );
+  float crown = top + tree * ( 0.1 + 0.22 * vhash( j + 5.3 ) ) * sqrt( max( 0.0, sin( 3.14159 * fr ) ) );
+  float inCrown = tree * smoothstep( top - w - 0.02, top + w, dir.y ) * ( 1.0 - smoothstep( crown - w - 0.03, crown + w + 0.03, dir.y ) );
+  c = mix( c, hz * vec3( 0.2, 0.25, 0.17 ) + sky * 0.05, inCrown );
   return c * envMapIntensity;
 }
 #endif
@@ -216,24 +272,28 @@ ${PANEL_GLSL}`)
           'return streetReflection( reflectVec, roughness );\n\t\t\tvec4 envMapColor = vec4( 0.0 );'))
       .replace('#include <map_fragment>', /* glsl */`
         // panel gaps on car paint (computed for every fragment: derivatives need uniform control flow)
-        vec4 lamp = vehicleLamps(vObj, vPanel);
-        vec2 trim = vehicleTrim(vObj, vPanel) * (1.0 - lamp.x);
+        vec2 lens;
+        vec4 lamp = vehicleLamps(vObj, vPanel, lens);
+        vec4 trim = vehicleTrim(vObj, vPanel);
+        trim.x *= 1.0 - lamp.x;
         float panelMask = vehiclePanels(vObj, vPanel) * (1.0 - lamp.x) * (1.0 - trim.x);
         diffuseColor.rgb *= 1.0 - 0.82 * panelMask;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(mix(0.03, 0.018, trim.y)), trim.x);
-        // lamp lenses: deep red tail glass, dark chrome head reflector (both under the clear coat)
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.11, 0.004, 0.004), vec3(0.3, 0.31, 0.32), lamp.y), lamp.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(trim.y), trim.x);
+        // lamp lenses: deep red tail glass with a smoked rim and a clear reverse chamber, dark chrome head
+        // reflector (all under the clear coat)
+        vec3 tailCol = mix(vec3(0.11, 0.004, 0.004), vec3(0.2, 0.2, 0.21), lens.x) * (1.0 - 0.6 * lens.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(tailCol, vec3(0.3, 0.31, 0.32), lamp.y), lamp.x);
         #ifdef USE_MAP
         {
           float mcode = vPbr.w;
           vec2 puv = vMapUv;
           puv.y += step(puv.y, ${PLATE_UV.rows * PLATE_UV.rowH - 0.001}) * ${PLATE_UV.rowH} * mod(vRow, ${PLATE_UV.rows}.0); // plate number variant
           if (mcode > 5.5 && mcode < 6.5) diffuseColor *= texture2D(uBusTex, vMapUv);       // bus body detail
-          else if (mcode < 4.5 || mcode > 6.5) diffuseColor *= texture2D(map, puv);         // plates, decals
+          else if (mcode < 4.5) diffuseColor *= texture2D(map, puv);                         // plates, decals (car glass uses uv for its frit)
         }
         #endif
       `)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(vPbr.x, mix(0.72, 0.42, trim.y), trim.x), 0.1, lamp.x);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(vPbr.x, trim.z, trim.x), 0.1, lamp.x);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vPbr.y, lamp.y, lamp.x);')
       .replace('#include <emissivemap_fragment>', /* glsl */`
         {
@@ -242,17 +302,21 @@ ${PANEL_GLSL}`)
           float code = vPbr.w;
           // car lamps (drawn on the paint): DRL strip when driving; tail glass glows a little, the LED guide more, all on braking
           totalEmissiveRadiance += lamp.y * lamp.z * vec3(1.0, 0.97, 0.93) * 1.6 * driving;
-          totalEmissiveRadiance += (1.0 - lamp.y) * lamp.x * vec3(1.0, 0.012, 0.004) * ((0.05 + 0.4 * lamp.z) * driving + 0.75 * braking);
+          totalEmissiveRadiance += (1.0 - lamp.y) * lamp.x * (1.0 - lens.x) * vec3(1.0, 0.012, 0.004) * ((0.015 + 0.3 * lamp.z) * driving + 0.75 * braking);
           // car glass: the cabin behind it, dim at the seats, brighter where the far windows let the street through
           #ifdef USE_ENVMAP
           if (code > 6.5 && code < 7.5) {
+            float frit = 0.0;
+            #ifdef USE_MAP
+            frit = smoothstep(0.78, 0.95, vMapUv.x);   // black ceramic band round each pane (models.js glass uv)
+            #endif
             vec3 irr = getIBLIrradiance(normal);
-            totalEmissiveRadiance += carInterior(vObj, normalize(-vCamObj), code) * irr;
+            totalEmissiveRadiance += carInterior(vObj, normalize(-vCamObj), code) * irr * (1.0 - frit);
             // glass: a stronger Fresnel street / sky reflection than the dielectric default (windscreens are raked
-            // and catch the sky; read as glass, not matte paint)
+            // and catch the sky and the trees; read as glass, not matte paint)
             vec3 V = normalize(vViewPosition);
-            float F = pow(1.0 - saturate(dot(normal, V)), 4.0);
-            totalEmissiveRadiance += getIBLRadiance(V, normal, 0.03) * (0.1 + 0.7 * F);
+            float F = pow(1.0 - saturate(dot(normal, V)), 3.0);
+            totalEmissiveRadiance += getIBLRadiance(V, normal, 0.03) * (0.2 + 0.65 * F) * (1.0 - 0.3 * frit);
           }
           #endif
           if (code > 0.5 && code < 1.5) totalEmissiveRadiance += vec3(1.0, 0.97, 0.93) * 1.6 * driving;
@@ -270,9 +334,9 @@ ${PANEL_GLSL}`)
         }
       `)
       .replace('#include <lights_physical_fragment>', ShaderChunk.lights_physical_fragment
-        .replace('material.clearcoat = clearcoat;', 'material.clearcoat = clearcoat * step(0.25, vPbr.z) * (1.0 - 0.9 * panelMask) * (1.0 - trim.x);'));
+        .replace('material.clearcoat = clearcoat;', 'material.clearcoat = clearcoat * step(0.25, vPbr.z) * (1.0 - 0.9 * panelMask) * (1.0 - trim.x * (1.0 - trim.w));'));
   };
-  mat.customProgramCacheKey = () => 'traffic-vehicle-v8';
+  mat.customProgramCacheKey = () => 'traffic-vehicle-v9';
   return mat;
 }
 

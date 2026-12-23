@@ -24,7 +24,7 @@
 //          camera), shifted by the per-group lean × roof height, with a CC0 tile normal / roughness close up.
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
-export const FACADE_CACHE_KEY = 'buildings-facade-v9';
+export const FACADE_CACHE_KEY = 'buildings-facade-v13';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse', 'roof-tiles'];
 
 const VERT_HEAD = /* glsl */`
@@ -83,6 +83,24 @@ uniform vec4 uBImgRect[4];
 uniform vec4 uBGrid;    // xMin, zMin, chunk size, -
 uniform vec2 uBCell;    // chunk index (cx, cz) of the group's first (north-west) chunk
 uniform vec2 uBLean;    // orthophoto lean: metres of image shift per metre of roof height
+uniform sampler2D uBSt;  // street level (terrain heightfield, every 2nd vertex: 4 m), R32F (setStreetData)
+uniform sampler2D uBPm;  // shopfront panels (2 m cells): R 0 none / 1 + heading (0..253 = 0..2π), G wall offset, RG8
+uniform float uBStOn;
+uniform vec4 uBStG;      // street texture: x0, z0 (first vertex), width, height (texels)
+uniform vec4 uBPmG;      // panel mask: x0, z0 (cell corner), width, height
+float bStreet(vec2 p) { return textureLod(uBSt, ((p - uBStG.xy) * 0.25 + 0.5) / uBStG.zw, 0.0).r; }
+// 1 where a panel facing like this wall (outward nH) stands in the 2 m cell; cells keep the panel's heading
+// and the signed distance of its wall line from the cell centre (G: cm + 128): only that wall matches
+float bPanel(vec2 p, vec2 nH) {
+  vec2 c = (p - uBPmG.xy) * 0.5;
+  vec2 m = textureLod(uBPm, c / uBPmG.zw, 0.0).rg * 255.0;
+  float pv = floor(m.x + 0.5);
+  float a = (pv - 1.0) / 253.0 * 6.2831853;
+  vec2 n = vec2(sin(a), -cos(a));
+  vec2 cc = uBPmG.xy + (floor(c) + 0.5) * 2.0;           // cell centre
+  float dl = dot(p - cc, n) + (floor(m.y + 0.5) - 128.0) * 0.01;
+  return step(0.5, pv) * step(0.9, dot(nH, n)) * step(abs(dl), 0.3);
+}
 float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bHash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float bNoise(vec2 p) {
@@ -322,6 +340,10 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   float foot = 1.0 - smoothstep(0.0, 0.9 + 0.6 * hB, bV);
   wall *= (1.0 - 0.16 * topStreak) * (1.0 - 0.22 * foot);
   wall = mix(wall, wall * vec3(0.92, 0.95, 0.88), foot * 0.5);   // greenish damp at the foot
+  // pale plaster: soft knee on the albedo (linear luminance over 0.40 -> slope 0.3, white ~0.52 = sRGB ~0.75) so
+  // sunlit white facades keep their window frames and mullions instead of blowing out (QA w12 oldtown-19, slopes-28)
+  float wL = dot(wall, vec3(0.2126, 0.7152, 0.0722));
+  wall *= wL > 0.40 ? (0.40 + (wL - 0.40) * 0.3) / wL : 1.0;
   vec3 col = wall;
   col = mix(col, bLin(vec3(0.42, 0.43, 0.44)), houseEdge);    // zinc downpipe on the party wall
   bHgt += 0.05 * houseEdge;
@@ -361,6 +383,20 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     float xm = (fract(vBU) - 0.5) * bBay;          // metres from the bay centre
     float wx = bWu * bBay;                          // pixel footprint across the wall, metres
     float rhythm = 1.0 - smoothstep(0.35, 0.9, max(wx, bWv));   // bay smaller than ~3 px -> averaged
+    // ---- the street in front of this bay (QA w11 oldtown-17, ouchy-21, stfrancois-16): the highest street level
+    // over the bay, in facade metres (gS). Openings it would slice are lifted (shop windows) or left out (windows),
+    // and the fascia band goes where the ground floor is buried. pnl: a shopfront panel stands here (shopfronts
+    // layer): no procedural shop windows, arches or fascia behind it (QA w11 stfrancois-15, oldtown-18, flon-25)
+    float gS = -1000.0, pnl = 0.0;
+    if (uBStOn > 0.5) {
+      vec2 nH = normalize(bN.xz + vec2(1e-5));
+      vec2 tH = normalize(bTw.xz + vec2(1e-5));
+      vec2 b0 = bP.xz - tH * ((fract(vBU) - 0.5) * bBay), bc = b0 + nH * 1.2;
+      float hwb = max(0.5 * bBay - 0.25, 0.2);
+      gS = max(bStreet(bc - tH * hwb), bStreet(bc + tH * hwb)) - (bP.y - bV);
+      // per bay (centre and both edges), so no window is cut where a 2 m mask cell ends
+      pnl = max(bPanel(b0, nH), max(bPanel(b0 - tH * hwb, nH), bPanel(b0 + tH * hwb, nH)));
+    }
     // ---- upper floors
     float ww = min(1.1 + 0.25 * hA, bBay - 0.7), wh = min(1.5 + 0.3 * hB, pitch - 1.15), sillH = 0.9;
     if (eOld > 0.5) { ww = min(0.95 + 0.2 * hA, bBay - 0.6); wh = min(1.45 + 0.2 * hB, pitch - 1.0); sillH = 0.85; }
@@ -388,6 +424,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     float hh = 0.5 * (wTop - sill), hw = 0.5 * ww;
     float ym = yFl - (sill + hh);                   // metres from the window centre
     float up = 1.0 - inPl;
+    up *= step(gS + 0.15, plinthH + flIdx * pitch + sill);     // a window the street would cut: plain wall
     float win = bOpening(xm, ym, hw, hh, wx, bWv, bTall) * up;
     float sW = eOld > 0.5 ? 0.17 : eBelle > 0.5 ? 0.16 : eInter > 0.5 ? 0.08 : (ePost + eMod) > 0.5 ? 0.0 : 0.14;
     float surround = sW > 0.0 ? bOpening(xm, ym, hw + sW, hh + sW, wx, bWv, bTall) * up - win : 0.0;
@@ -445,17 +482,24 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     float gy = bV;
     float shopWin = 0.0, door = 0.0, gWin = 0.0, fascia = 0.0, shopFrame = 0.0;
     float rnd = bHash(vec2(bayIdx, bSeed));
+    // shop window: sill 0.35 m over the floor line, or 8 cm over the highest street of the bay; head plinth - 0.8
+    // under the fascia, or plinth - 0.35 where the street is too high for one (the window keeps >= 1 m of glass)
+    float fasOK = step(gS + 2.3, plinthH - 0.74);
+    float sBot = max(0.35, gS + 0.08), sHalf = 0.5 * (plinthH - 0.35 - 0.45 * fasOK - sBot);
     if (bShop > 0.5) {
-      float sh = 0.5 * (plinthH - 1.15);
-      shopWin = bOpening(xm, gy - 0.35 - sh, 0.5 * bBay - 0.28, sh, wx, bWv, 2.0 * eBelle);
-      shopFrame = bOpening(xm, gy - 0.35 - sh, 0.5 * bBay - 0.2, sh + 0.08, wx, bWv, 2.0 * eBelle) - shopWin;
-      fascia = bBox(gy - (plinthH - 0.5), 0.24, bWv);
+      float okS = step(1.0, 2.0 * sHalf) * (1.0 - pnl);
+      shopWin = okS * bOpening(xm, gy - sBot - sHalf, 0.5 * bBay - 0.28, sHalf, wx, bWv, 2.0 * eBelle);
+      shopFrame = okS * bOpening(xm, gy - sBot - sHalf, 0.5 * bBay - 0.2, sHalf + 0.08, wx, bWv, 2.0 * eBelle) - shopWin;
+      fascia = (1.0 - pnl) * fasOK * bBox(gy - (plinthH - 0.5), 0.24, bWv);
     } else {
       // street doors are instanced on the piers with their sill on the local street (details.js, QA w10)
-      gWin = bBox(xm, hw * 0.85, wx) * bBox(gy - 0.5 * (plinthH + 0.6), 0.5 * (plinthH - 1.9), bWv);
+      gWin = (1.0 - pnl) * step(gS + 0.25, 1.25) * bBox(xm, hw * 0.85, wx) * bBox(gy - 0.5 * (plinthH + 0.6), 0.5 * (plinthH - 1.9), bWv);
     }
-    vec3 signCol = bLin(fract(rnd * 7.0) < 0.25 ? vec3(0.16, 0.30, 0.22) : fract(rnd * 7.0) < 0.5 ? vec3(0.42, 0.12, 0.14)
-                 : fract(rnd * 7.0) < 0.75 ? vec3(0.13, 0.17, 0.30) : vec3(0.15, 0.15, 0.15));
+    // fascia: painted timber / metal in the muted tones of Lausanne's shop bands (charcoal, bronze, olive grey,
+    // slate, or the wall's own stone) instead of saturated primaries (QA w11 stfrancois-17)
+    float rc7 = fract(rnd * 7.0);
+    vec3 signCol = rc7 < 0.3 ? bLin(vec3(0.17, 0.17, 0.17)) : rc7 < 0.5 ? bLin(vec3(0.27, 0.22, 0.16))
+                 : rc7 < 0.65 ? bLin(vec3(0.24, 0.26, 0.22)) : rc7 < 0.8 ? bLin(vec3(0.22, 0.24, 0.27)) : wall * 0.78;
     // ---- glass: parallax reveal + interior room (near only)
     float glassA = win + shopWin + gWin;
     vec3 glassCol = vec3(0.03, 0.035, 0.04);
@@ -470,9 +514,9 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       vec2 off = d.xy * (rec / -d.z);
       bool shopG = shopWin > 0.5;
       float gxm = xm + off.x;
-      float gym = (shopG ? gy - 0.35 - 0.5 * (plinthH - 1.15) : (gWin > 0.5 ? gy - 0.5 * (plinthH + 0.6) : ym)) + off.y;
+      float gym = (shopG ? gy - sBot - sHalf : (gWin > 0.5 ? gy - 0.5 * (plinthH + 0.6) : ym)) + off.y;
       float ghw = shopG ? 0.5 * bBay - 0.28 : (gWin > 0.5 ? hw * 0.85 : hw);
-      float ghh = shopG ? 0.5 * (plinthH - 1.15) : (gWin > 0.5 ? 0.5 * (plinthH - 1.9) : hh);
+      float ghh = shopG ? sHalf : (gWin > 0.5 ? 0.5 * (plinthH - 1.9) : hh);
       float inGlass = bOpening(gxm, gym, ghw, ghh, wx, bWv, shopG ? 2.0 * eBelle : bTall);
       revealA = 1.0 - inGlass;
       // room behind: floor at the floor line
@@ -512,6 +556,12 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
                 + bBox(gym - ghh * 0.4, fr, bWv) * (shopG || bTall > 0.5 ? 0.0 : 1.0);
       frm = clamp(frm, 0.0, 1.0) * inGlass;
       glassCol = room * (shopG ? 0.75 : 0.55);
+      if (shopG) {
+        // shop glass reads as glass, not as a pale wall inside an arch (QA w12 flon-12, Lausanne Palace): the lit room
+        // dimmed behind the pane, plus the street / sky reflected in it (dark at the foot, sky-blue at the head)
+        vec3 refl = mix(vec3(0.035, 0.038, 0.042), bLin(vec3(0.52, 0.60, 0.70)), smoothstep(-ghh, ghh * 1.2, gym));
+        glassCol = room * 0.42 + refl * 0.2;
+      }
       vec3 frC = shopG || eMod > 0.5 ? vec3(0.06, 0.06, 0.065) : ePost > 0.5 ? bLin(vec3(0.62, 0.60, 0.56)) : vec3(0.72, 0.71, 0.68);
       glassCol = mix(glassCol, frC, frm);
       glassCol = mix(glassCol, rollC, rollM * (1.0 - frm));
@@ -657,7 +707,9 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   bRough = mix(0.8, mix(0.7, 0.95, bRO.g), uBPbr);
   bAO *= mix(1.0, bRO.r, uBPbr * closeR);
   // underside of an eave / overhang (back face of an outward-wound roof): a plastered / timber soffit
-  if (!gl_FrontFacing) bAlbedo = bLin(vec3(0.80, 0.75, 0.66));
+  // in its own shadow: a mid timber / plaster tone and occluded, not a bright paper triangle at the eaves
+  // (QA w12 slopes-21, ouchy-19)
+  if (!gl_FrontFacing) { bAlbedo = bLin(vec3(0.42, 0.38, 0.33)); bAO *= 0.55; }
 }
 diffuseColor.rgb *= bAlbedo;`;
 
@@ -691,8 +743,10 @@ const FRAG_NORMAL = /* glsl */`
 const FRAG_AO = /* glsl */`
 {
   float bDown = smoothstep(0.2, 0.9, -bN.y);
-  reflectedLight.indirectDiffuse *= bAO * (1.0 + bDown * (bFront > 0.5 ? 0.8 : 1.8));
+  reflectedLight.indirectDiffuse *= bAO * (1.0 + bDown * (bFront > 0.5 ? 0.8 : 0.4));
   reflectedLight.indirectSpecular *= mix(1.0, bAO, 0.7);
+  // back faces of the (single-surface) roofs: a real eave is a slab whose underside the sun hardly reaches
+  if (bFront < 0.5) { reflectedLight.directDiffuse *= 0.3; reflectedLight.directSpecular *= 0.3; }
 }`;
 
 /** Uniforms shared by every group's material (PBR arrays, grid). */
@@ -706,6 +760,68 @@ export function createSharedUniforms(THREE, grid) {
     uBScale: { value: [0.4, 0.5, 0.5] },
     uBGrid: { value: new THREE.Vector4(grid.xMin, grid.zMin, grid.chunk, 0) },
   };
+}
+
+// Street level + shopfront panel mask for the ground floors (shared by every building material; set once the
+// heightfield is known, by the shopfronts layer: setStreetData / setPanelMask). Off until then.
+export const STREET_U = {
+  uBSt: { value: null }, uBPm: { value: null }, uBStOn: { value: 0 },
+  uBStG: { value: [0, 0, 1, 1] }, uBPmG: { value: [0, 0, 1, 1] },
+};
+
+/** Street-level texture from the heightfield (every 2nd vertex, 4 m) and an empty 2 m panel mask. -> mask */
+export function setStreetData(THREE, renderer, hf) {
+  if (!hf?.data || STREET_U.uBStOn.value) return STREET_U.mask || null;
+  const W = Math.ceil(hf.cols / 2), H = Math.ceil(hf.rows / 2);
+  const d = new Float32Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) d[j * W + i] = hf.data[Math.min(2 * j, hf.rows - 1) * hf.cols + Math.min(2 * i, hf.cols - 1)];
+  const t = new THREE.DataTexture(d, W, H, THREE.RedFormat, THREE.FloatType);
+  const lin = renderer?.extensions?.has?.('OES_texture_float_linear');
+  t.minFilter = t.magFilter = lin ? THREE.LinearFilter : THREE.NearestFilter;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  const MW = hf.cols, MH = hf.rows;
+  const m = new THREE.DataTexture(new Uint8Array(MW * MH * 2), MW, MH, THREE.RGFormat, THREE.UnsignedByteType);
+  m.minFilter = m.magFilter = THREE.NearestFilter;
+  m.generateMipmaps = false;
+  m.unpackAlignment = 1;      // 2-byte texels, rows of 2·hf.cols bytes
+  m.needsUpdate = true;
+  STREET_U.uBSt.value = t;
+  STREET_U.uBPm.value = m;
+  STREET_U.uBStG.value = [hf.x0, hf.z0, W, H];
+  STREET_U.uBPmG.value = [hf.x0 - hf.res / 2, hf.z0 - hf.res / 2, MW, MH];
+  STREET_U.uBStOn.value = 1;
+  STREET_U.mask = { tex: m, data: m.image.data, x0: hf.x0 - hf.res / 2, z0: hf.z0 - hf.res / 2, W: MW, H: MH, res: hf.res };
+  return STREET_U.mask;
+}
+
+/** Rasterize wall segments [x0, z0, x1, z1] × n (Float32Array, stride 4; outward = (dz, -dx)) into the panel mask,
+ * 1 m in from the ends; each cell keeps the panel's outward heading, so a wall round the corner doesn't match. */
+export function setPanelMask(mask, segs, n) {
+  if (!mask) return;
+  const D = mask.data;
+  D.fill(0);
+  for (let k = 0; k < n; k++) {
+    const x0 = segs[4 * k], z0 = segs[4 * k + 1], x1 = segs[4 * k + 2], z1 = segs[4 * k + 3];
+    const L = Math.hypot(x1 - x0, z1 - z0);
+    if (L < 1.4) continue;
+    const tx = (x1 - x0) / L, tz = (z1 - z0) / L;
+    const hd = Math.atan2(tz, tx);   // outward (tz, -tx) = (sin h, -cos h)
+    const val = 1 + Math.round((((hd / (2 * Math.PI)) % 1) + 1) % 1 * 253);
+    for (let s = Math.min(1.0, L / 2); s <= L - Math.min(1.0, L / 2) + 1e-6; s += 0.5) {
+      const x = x0 + tx * s, z = z0 + tz * s;
+      const i = Math.floor((x - mask.x0) / mask.res), j = Math.floor((z - mask.z0) / mask.res);
+      if (i < 0 || j < 0 || i >= mask.W || j >= mask.H) continue;
+      // signed distance of the cell centre from the wall line, along the outward normal (tz, -tx)
+      const cx = mask.x0 + (i + 0.5) * mask.res, cz = mask.z0 + (j + 0.5) * mask.res;
+      const dc = (cx - x) * tz - (cz - z) * tx;
+      if (Math.abs(dc) > 1.27) continue;
+      D[2 * (j * mask.W + i)] = val;
+      D[2 * (j * mask.W + i) + 1] = 128 + Math.round(dc * 100);
+    }
+  }
+  mask.tex.needsUpdate = true;
 }
 
 /**
@@ -734,7 +850,7 @@ export function createBuildingMaterial(THREE, shared = createSharedUniforms(THRE
   };
   mat.userData.img = img;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, img);
+    Object.assign(shader.uniforms, shared, img, STREET_U);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
       // No normal attribute (flat shading uses screen-space derivatives); give the shadow normal-bias

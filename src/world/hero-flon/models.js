@@ -997,6 +997,16 @@ export function terraceGeom(d) {
   return { deck, S, N, edges };
 }
 
+/** Is plan point q within r m of one of the passage polylines ([[x0, z0, x1, z1, ...], ...])? */
+function nearPassage(q, P, r) {
+  for (const w of P || []) for (let k = 0; k + 3 < w.length; k += 2) {
+    const dx = w[k + 2] - w[k], dz = w[k + 3] - w[k + 1], L2 = dx * dx + dz * dz || 1e-9;
+    const t = Math.max(0, Math.min(1, ((q[0] - w[k]) * dx + (q[1] - w[k + 1]) * dz) / L2));
+    if (Math.hypot(q[0] - w[k] - t * dx, q[1] - w[k + 1] - t * dz) < r) return true;
+  }
+  return false;
+}
+
 /** Walkable deck pieces (chords across the deck, each as wide as the gap to its neighbours), railing walls and the
  * building volume under the deck (riders at street level stay out of the "Banane"). Node-safe, for colliders.js. */
 export function terraceColliders(d, groundAt) {
@@ -1009,7 +1019,15 @@ export function terraceColliders(d, groundAt) {
     const t = [(e.b[0] - e.a[0]) / e.L, (e.b[1] - e.a[1]) / e.L];
     for (const [u0, u1] of e.runs) {
       const p = (u) => [e.a[0] + t[0] * u - e.n[0] * 0.15, e.a[1] + t[1] * u - e.n[1] * 0.15];
-      walls.push({ a: p(u0), b: p(u1), yMin: deck - 0.3, yMax: deck + 1.1 });
+      // open (collision only) where the covered ramp passes under the deck edge with < 2 m headroom, so riders
+      // on the ramp don't hit the railing above their heads
+      const n = Math.max(1, Math.ceil((u1 - u0) / 0.25)), at = (k) => u0 + ((u1 - u0) * k) / n;
+      let start = null;
+      for (let k = 0; k <= n; k++) {
+        const solid = !nearPassage(p(at(k)), d.passages, 1.4);
+        if (solid && start === null) start = k;
+        if ((!solid || k === n) && start !== null) { const end = solid ? k : k - 1; if (end > start) walls.push({ a: p(at(start)), b: p(at(end)), yMin: deck - 0.3, yMax: deck + 1.1 }); start = null; }
+      }
     }
   }
   // the building under the deck: the OSM outline pulled IN m in (clear of the ramp 363725083 and its connector
@@ -1150,6 +1168,9 @@ function buildInterface(near, far, d, groundAt, info) {
     for (const [k, F] of [[near, Fn], [far, Ff]]) {
       k.atlas = (q) => { const u = (q[0] - F.a[0]) * F.t[0] + (q[2] - F.a[1]) * F.t[2]; return R(clamp01((u - u0) / (u1 - u0)), clamp01((q[1] - top - 1.0) / 1.2)); };
       F.rect('paint', u0, u1, 1.0, 2.2, -0.41, C.WK);
+      // the back of the sign reads too (seen from the passerelle and the square behind, QA flon-w12-04)
+      k.atlas = (q) => { const u = (q[0] - F.a[0]) * F.t[0] + (q[2] - F.a[1]) * F.t[2]; return R(clamp01((u1 - u) / (u1 - u0)), clamp01((q[1] - top - 1.0) / 1.2)); };
+      F.rect('paint', u0, u1, 1.0, 2.2, -0.63, C.WK, -1);
       k.atlas = null;
     }
   }
@@ -1157,6 +1178,7 @@ function buildInterface(near, far, d, groundAt, info) {
   // the lift is ridden as the ramp way 44385864 / landing 864114865 (roads), as with the generic model.
   {
     const ring = d.tower.ring, top = d.tower.top, y0 = base(ring) - 0.6, H = top - y0;
+    shopOn([near, far], SHOP.shaft, y0); // see-through: the lift shaft, landings and the cabin behind the glass (flon-w12-04)
     for (const f of facades(ring)) {
       const Fn = near.frame(f.a, f.b, f.n, y0), Ff = far.frame(f.a, f.b, f.n, y0), L = f.len;
       const np = Math.max(1, Math.round(L / 1.2));
@@ -1169,9 +1191,52 @@ function buildInterface(near, far, d, groundAt, info) {
       for (let y = 0.6; y < H; y += 3.3) Fn.box('metal', 0, L, y, y + 0.12, 0, 0.14, IF.steel);
       Fn.box('metal', -0.1, L + 0.1, H - 0.5, H, 0, 0.2, IF.steel); Ff.box('metal', 0, L, H - 0.5, H, 0, 0.15, IF.steel);
     }
+    shopOff([near, far]);
     for (const k of [near, far]) k.flat('metal', ring, top + 0.02, IF.steel, 1);
   }
+  if (d.pavilion) buildPavilion(near, far, d.pavilion, groundAt);
   info.interface = { top: d.tower.top };
+}
+
+// The TL agency pavilion on Place de l'Europe (919): a glazed hall with black mullions under a thin black fascia, the
+// roof planted in strips of greens and white flowers (Commons Agence_TL_Flon.jpg).
+const PV = { fascia: hex('#1d1e20'), soil: hex('#4a3f33'), strips: [hex('#5d7432'), hex('#7d8c4a'), hex('#c9cbc0'), hex('#4a6129'), hex('#97a066'), hex('#687f38')] };
+function buildPavilion(near, far, P, groundAt) {
+  const ring = P.ring, y0 = Math.min(...ring.map((p) => groundAt(p[0], p[1]))) - 0.3, H = P.top - y0, GF = H - 0.75;
+  shopOn([near, far], SHOP.shop, y0 + 0.3);
+  for (const f of facades(ring)) {
+    const Fn = near.frame(f.a, f.b, f.n, y0), Ff = far.frame(f.a, f.b, f.n, y0), L = f.len;
+    Fn.rect('glass', 0, L, 0, GF, 0, C.shopGlass); Ff.rect('glass', 0, L, 0, GF, 0, C.shopGlass);
+  }
+  shopOff([near, far]);
+  for (const f of facades(ring)) {
+    const Fn = near.frame(f.a, f.b, f.n, y0), Ff = far.frame(f.a, f.b, f.n, y0), L = f.len;
+    const n = Math.max(1, Math.round(L / 1.35));
+    for (let i = 0; i <= n; i++) { const u = Math.min(L - 0.04, Math.max(0.04, (L * i) / n)); Fn.box('metal', u - 0.04, u + 0.04, 0, GF, 0, 0.1, PV.fascia); }
+    Fn.box('metal', 0, L, 0, 0.35, 0, 0.08, PV.fascia); Fn.box('metal', 0, L, 2.7, 2.76, 0, 0.08, PV.fascia);
+    Fn.box('metal', -0.25, L + 0.25, GF, H, 0, 0.3, PV.fascia, true); Ff.box('metal', 0, L, GF, H, 0, 0.2, PV.fascia);
+  }
+  for (const k of [near, far]) k.flat('paint', ring, P.top - 0.05, PV.soil, 1);
+  // planted strips across the long axis: each strip clipped to the (convex) outline at its centre line
+  let e = [1, 0], best = 0;
+  for (const f of facades(ring)) if (f.len > best) { best = f.len; e = [(f.b[0] - f.a[0]) / f.len, (f.b[1] - f.a[1]) / f.len]; }
+  const w = [-e[1], e[0]], ws = ring.map((p) => p[0] * w[0] + p[1] * w[1]), w0 = Math.min(...ws), w1 = Math.max(...ws);
+  const SW = 1.6;
+  for (let k = 0, c = w0 + 0.7 + SW / 2; c < w1 - 0.7; k++, c += SW) {
+    const ss = [];
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length], da = a[0] * w[0] + a[1] * w[1] - c, db = b[0] * w[0] + b[1] * w[1] - c;
+      if ((da > 0) === (db > 0)) continue;
+      const t = da / (da - db), x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+      ss.push(x * e[0] + z * e[1]);
+    }
+    if (ss.length < 2) continue;
+    const s0 = Math.min(...ss) + 0.6, s1 = Math.max(...ss) - 0.6;
+    if (s1 - s0 < 1) continue;
+    const Pq = (s, ww) => [e[0] * s + w[0] * ww, e[1] * s + w[1] * ww];
+    const a = Pq(s0, c - SW * 0.45), b = Pq(s1, c - SW * 0.45);
+    for (const kk of [near, far]) kk.frame(a, b, w, P.top - 0.05).box('paint', 0, s1 - s0, 0, 0.14, 0, SW * 0.9, PV.strips[(k * 5 + 1) % PV.strips.length]);
+  }
 }
 
 // ---------------------------------------------------------------- Pont Chauderon: lifts and end pylons
@@ -1328,12 +1393,22 @@ export function buildFlonSteps(data, groundAt) {
       });
     }
     steps.push(() => {
-      if (data.terrace) { const tn = near.triangles; info.terrace = buildTerrace(near, far, data.terrace, groundAt); info.terrace.trianglesNear = near.triangles - tn; }
+      if (data.terrace) {
+        const tn = near.triangles; info.terrace = buildTerrace(near, far, data.terrace, groundAt); info.terrace.trianglesNear = near.triangles - tn;
+        // the LOD2 shell of 800 that rose through the paving (QA flon-w12-03): hidden, rebuilt up to the deck only
+        const sh = data.terrace.shell;
+        if (sh) {
+          parts.push({ id: data.terrace.id, ring: sh.ring.flat() });
+          const top = terraceGeom(data.terrace).deck - 0.03;
+          for (const f of facades(sh.ring)) for (const k of [near, far]) k.frame(f.a, f.b, f.n, sh.y0).rect('paint', 0, f.len, 0, top - sh.y0, 0, TJ.upstand);
+        }
+      }
       if (data.interface) {
         const tn = near.triangles;
         buildInterface(near, far, data.interface, groundAt, info);
         info.interface.trianglesNear = near.triangles - tn;
         ids.push(data.interface.id);
+        if (data.interface.pavilion) ids.push(data.interface.pavilion.id);
         for (const r of [...data.interface.blocks.map((b) => b.ring), data.interface.tower.ring]) for (const p of r) { bbox.x0 = Math.min(bbox.x0, p[0]); bbox.x1 = Math.max(bbox.x1, p[0]); bbox.z0 = Math.min(bbox.z0, p[1]); bbox.z1 = Math.max(bbox.z1, p[1]); }
       }
       if (data.chauderon) {

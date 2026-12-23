@@ -132,7 +132,11 @@ test('structures: m2 cutting, Bessières deck, m1 viaduct, tram rails; finite bu
   const kinds = new Set(plan.runs.map((r) => `${r.line}:${r.kind}`));
   for (const k of ['m2:trench', 'm2:bridge', 'm1:viaduct', 'm1:ballast', 't5:street']) assert.ok(kinds.has(k), k);
   assert.ok(plan.portals.length >= 4 && plan.piers.length >= 5 && plan.poles.length > 20);
-  const S = buildStatic(plan, hf, { entrances: data.entrances.map((e) => ({ ...e, sign: 'x' })), tile: () => [0, 0, 1, 1] });
+  const tile = () => [0, 0, 1, 1];
+  tile.wide = () => [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const S = buildStatic(plan, hf, { entrances: data.entrances.map((e) => ({ ...e, sign: 'x', band: 'x' })), tile,
+    stairwells: (data.stairwells || []).map((w) => ({ ...w, sign: 'x', band: 'x' })) });
+  assert.ok((data.stairwells || []).some((w) => w.name === 'Lausanne-Gare' && w.drop > 2 && w.y > 440), 'Gare stairwell');
   assert.ok(S.opaque.triangles > 10_000 && S.opaque.triangles < 400_000, `${S.opaque.triangles} triangles`);
   for (const v of S.opaque.position) assert.ok(Number.isFinite(v));
   for (const v of S.wires.position) assert.ok(Number.isFinite(v));
@@ -141,7 +145,12 @@ test('structures: m2 cutting, Bessières deck, m1 viaduct, tram rails; finite bu
 test('colliders: the cutting is fenced, the street under the Bessières deck is free', () => {
   const world = new CollisionWorld(hf);
   const n = addMetroColliders(world, data, hf);
-  assert.ok(n.walls > 100 && n.entrances >= 15);
+  assert.ok(n.walls > 100 && n.entrances >= 15 && n.stairwells >= 1);
+  // Place de la Gare: riding north across the open stairwell (or into its mouth) is blocked by its balustrade
+  for (const [x0, z0, dx, dz] of [[-347.5, -362, 0, -1], [-356, -368, 1, 0]]) {
+    const h = world.raycast(x0, z0, dx, dz, 12, hf.getHeight(x0, z0));
+    assert.ok(h && h.dist < 8, `stairwell open from (${x0}, ${z0}): ${h?.dist}`);
+  }
   // from the lawn west of the Grancy–Délices cutting, ride east across it: blocked within ~12 m
   const x = -440, z = 80, y = hf.getHeight(x, z);
   const hit = world.raycast(x, z, 1, 0, 25, y);

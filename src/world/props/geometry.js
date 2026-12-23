@@ -131,6 +131,9 @@ function bench(k) {
   for (const x of [-0.78, 0.78]) {
     k.tube('post', [[x, 0, -0.2], [x, 0.42, -0.18], [x, 0.43, 0.16], [x, 0.9, 0.28]], 0.024, 20, 8);
     k.bar('post', [x, 0, 0.26], [x, 0.43, 0.14], 0.024);
+    // legs run on below the frame so the downhill feet still reach a sloping pavement (pipeline: <= 0.3 m relief)
+    k.bar('post', [x, -0.35, -0.2], [x, 0.01, -0.2], 0.024, 6);
+    k.bar('post', [x, -0.35, 0.26], [x, 0.01, 0.26], 0.024, 6);
     if (k.hi) k.tube('post', [[x, 0.43, -0.2], [x, 0.62, -0.19], [x, 0.66, 0], [x, 0.64, 0.22]], 0.02, 12, 6);
   }
 }
@@ -329,7 +332,8 @@ const signOnly = (k) => { k.cyl('galv', 0.03, 0.03, 2.5, 0, 1.25, 0, 10); };
 // ------------------------------------------------------------------ street
 function shelter(k) {
   const { width: w, depth: d } = SHELTER;
-  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2 + 0.05, d / 2]) k.box('post', 0.07, 2.42, 0.07, x, 1.21, z, { r: 0.015 });
+  // posts run 0.4 m below the floor: on a gentle slope (pipeline: <= 0.35 m relief) the downhill ones still reach the ground
+  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2 + 0.05, d / 2]) k.box('post', 0.07, 2.82, 0.07, x, 1.01, z, { r: 0.015 });
   k.box('galv', w + 0.34, 0.1, d + 0.36, 0, 2.47, -0.02, { r: 0.04 });
   k.box('black', w + 0.2, 0.03, d + 0.22, 0, 2.53, -0.02);
   for (const y of [0.22, 2.1]) k.box('post', w, 0.05, 0.05, 0, y, d / 2);

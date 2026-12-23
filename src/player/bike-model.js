@@ -197,6 +197,22 @@ export function createBikeModel(THREE) {
     return 0.5 * (RS.gap[0] + RS.gap[1]);
   }
 
+  // torso cross-section (shirt profile, torso-bone space): y, half-width, half-depth front (−z), back (+z)
+  const RIB = [[0.05, 0.165, 0.105, 0.115], [0.1, 0.16, 0.108, 0.106], [0.18, 0.152, 0.11, 0.1], [0.26, 0.162, 0.12, 0.105],
+    [0.34, 0.17, 0.125, 0.11], [0.41, 0.178, 0.112, 0.106], [0.44, 0.176, 0.094, 0.092]];
+  const invTorso = new THREE.Matrix4(), exC = V(), exR = V(), exT = V(), exP = V(), exQ = V();
+  function ribScore(p, mg) { // (x/a)² + (z/b)² against the inflated section; < 1 = inside
+    if (p.y < RIB[0][0] || p.y > RIB[RIB.length - 1][0]) return 9;
+    let k = 0; while (p.y > RIB[k + 1][0]) k++;
+    const A = RIB[k], C = RIB[k + 1], t = (p.y - A[0]) / (C[0] - A[0]);
+    const w = A[1] + (C[1] - A[1]) * t + mg, d = (p.z < 0 ? A[2] + (C[2] - A[2]) * t : A[3] + (C[3] - A[3]) * t) + mg;
+    return (p.x / w) ** 2 + (p.z / d) ** 2;
+  }
+  const exM = [0, 0]; // margins (m) for the elbow and the upper-arm midpoint, set per arm in pose()
+  function armClear(e) { // elbow and upper-arm midpoint (uses sho; invTorso set per pose)
+    return Math.min(ribScore(exQ.copy(e).applyMatrix4(invTorso), exM[0]), ribScore(exQ.copy(e).add(sho).multiplyScalar(0.5).applyMatrix4(invTorso), exM[1]));
+  }
+
   function pose(state = {}, dt = 0) {
     dt = clamp(fin(dt), 0, 0.25);
     const speed = fin(state.speed), slope = clamp(fin(state.slope), -2, 2);
@@ -268,6 +284,7 @@ export function createBikeModel(THREE) {
       .multiply(m4.makeRotationZ(0.04 * E * Math.cos(ph) + 0.08 * F));
     torsoM.multiply(m4.makeRotationX(-(Math.PI / 2 - ang)));
     setBone(B.torso, torsoM);
+    invTorso.copy(torsoM).invert();
     m4.copy(torsoM).multiply(mA.makeTranslation(0, 0.52, 0))
       .multiply(mB.makeRotationX((Math.PI / 2 - ang) * 0.97 - 0.02));
     m4.multiply(mA.makeRotationY((0.65 * delta - anim.look) * RI + 0.3 * PU));
@@ -338,6 +355,28 @@ export function createBikeModel(THREE) {
         const cap = 0.46 + 0.54 * RI; // riding: up to 57° round the circle (full lock); walking keeps 26°
         const turn = clamp((1.25 + 0.95 * RI) * hY.dot(tangent), -cap, cap) * sstep(0.02, 0.09, radius);
         elbow.addScaledVector(radial, Math.cos(turn) - 1).addScaledVector(tangent, radius * Math.sin(turn));
+      }
+      // keep the elbow and upper arm outside the rib cage: on the dismount / remount the hand path to the saddle
+      // swept the right elbow through the shirt, and at full lock the upper arm sank into the chest. Turn the
+      // elbow round the shoulder–wrist axis to the nearest clear angle (right arm, walking and transfers only:
+      // riding poses keep their wrist alignment).
+      // riding: only a buried elbow (stopped at full lock it sat inside the chest); walking: elbow + upper arm
+      exM[0] = 0.02 + 0.02 * PU; exM[1] = 0.035 * PU;
+      if (i === 1 && armClear(elbow) < 1) {
+        armAxis.subVectors(wrist, sho).normalize();
+        exC.copy(sho).addScaledVector(armAxis, exR.subVectors(elbow, sho).dot(armAxis));
+        exR.subVectors(elbow, exC); exT.crossVectors(armAxis, exR);
+        let bestS = armClear(elbow), bestT = 0;
+        search: for (let k = 1; k <= 14; k++) {
+          for (let sg = -1; sg <= 1; sg += 2) {
+            const th = sg * k * 0.11;
+            const sc = armClear(exP.copy(exC).addScaledVector(exR, Math.cos(th)).addScaledVector(exT, Math.sin(th)));
+            if (sc > bestS) { bestS = sc; bestT = th; }
+            if (sc >= 1) break search;
+          }
+        }
+        const th = bestT;
+        elbow.copy(exC).addScaledVector(exR, Math.cos(th)).addScaledVector(exT, Math.sin(th));
       }
       setBone(i === 0 ? B.upperL : B.upperR, aim(m4, sho, vT.subVectors(elbow, sho)));
       setBone(i === 0 ? B.foreL : B.foreR, aim(m4, elbow, vT.subVectors(wrist, elbow), hZ));
@@ -615,8 +654,8 @@ export function createBikeModel(THREE) {
     for (const s of [-1, 1]) {
       curve(MT, 'frame', [V(0.02 * s, 0.948, 0.2), V(0.034 * s, 0.934, 0.27), V(0.04 * s, 0.926, 0.33), V(0.046 * s, 0.91, 0.41), V(0.047 * s, 0.902, 0.43)], 0.0045, COL.steel, 16, 6);
       const coil = [];
-      for (let k = 0; k <= 56; k++) { const t = k / 56, a = t * Math.PI * 2 * 5.5; coil.push(V(0.047 * s + 0.0115 * Math.cos(a), 0.905 + 0.039 * t, 0.43 + 0.0115 * Math.sin(a))); }
-      curve(MT, 'frame', coil, 0.0026, COL.chrome, 56, 5, { rough: 0.3 });
+      for (let k = 0; k <= 44; k++) { const t = k / 44, a = t * Math.PI * 2 * 5.5; coil.push(V(0.047 * s + 0.0115 * Math.cos(a), 0.905 + 0.039 * t, 0.43 + 0.0115 * Math.sin(a))); }
+      curve(MT, 'frame', coil, 0.0026, COL.chrome, 44, 5, { rough: 0.3 });
       rbox(MT, 'frame', V(0.047 * s, 0.946, 0.43), 0.032, 0.005, 0.032, COL.black, null, { rough: 1.5 }); // spring cup under the saddle
       rbox(MT, 'frame', V(0.047 * s, 0.903, 0.43), 0.03, 0.006, 0.03, COL.steel, null, { rough: 1.2 }); // spring seat on the rail end
     }
@@ -829,7 +868,7 @@ export function createBikeModel(THREE) {
   for (const bone of ['wheelF', 'wheelR']) {
     const R0 = WR - 0.021, tr = 0.021;
     const rings = [];
-    const NT = 72;
+    const NT = 60;
     for (let i = 0; i <= NT; i++) {
       const a = (i / NT) * Math.PI * 2;
       const c = V(0, R0 * Math.cos(a), R0 * Math.sin(a));
@@ -844,9 +883,9 @@ export function createBikeModel(THREE) {
         c: (t) => { const st = Math.sin(t); return st > 0.5 ? COL.tread : st > -0.75 ? COL.wall : COL.black; },
       });
     }
-    ringMesh(RB, rings, 12, { uvScale: 0.03 });
+    ringMesh(RB, rings, 10, { uvScale: 0.03 });
     // rim: box-section, braking flank
-    add(MT, new THREE.TorusGeometry(WR - 0.045, 0.01, 6, 64).rotateY(Math.PI / 2).scale(1.9, 1, 1), bone, COL.alu, null, { rough: 1.3 });
+    add(MT, new THREE.TorusGeometry(WR - 0.045, 0.01, 6, 48).rotateY(Math.PI / 2).scale(1.9, 1, 1), bone, COL.alu, null, { rough: 1.3 });
     add(MT, new THREE.CylinderGeometry(0.02, 0.02, 0.11, 16, 1, true).rotateZ(Math.PI / 2), bone, COL.alu, null, { rough: 1.1 });
     for (const s of [-1, 1]) add(MT, new THREE.CylinderGeometry(0.031, 0.031, 0.005, 20).rotateZ(Math.PI / 2), bone, COL.alu, new THREE.Matrix4().makeTranslation(0.034 * s, 0, 0), { rough: 1.1 });
     if (bone === 'wheelR') add(MT, new THREE.CylinderGeometry(0.042, 0.042, 0.06, 24).rotateZ(Math.PI / 2), bone, COL.alu, null, { rough: 1.2 }); // internal gear hub
@@ -897,7 +936,9 @@ export function createBikeModel(THREE) {
   // ---- backpack (small urban daypack): rounded-box body with its back panel on the shirt, front pocket, zips,
   // grab loop; padded shoulder straps with stitched edges, ladder adjusters and a sternum strap
   {
-    const sbox = (hx, hy, hz, n, flatBack = 0) => {
+    // soft (0..1): loaded cloth instead of a rigid pill. The front sags into the lower half, the contents sit a
+    // little off-centre, the top corners slump, and the lower strap anchors pinch the sides in.
+    const sbox = (hx, hy, hz, n, flatBack = 0, soft = 0) => {
       const g = new THREE.SphereGeometry(1, 22, 16);
       const pos = g.attributes.position;
       const e = 2 / n;
@@ -906,18 +947,26 @@ export function createBikeModel(THREE) {
         const f = (v) => Math.sign(v) * Math.abs(v) ** e;
         let zz = f(z) * hz;
         if (z < 0) zz *= 1 - flatBack; // flatter back panel
-        pos.setXYZ(i, f(x) * hx * (1 - 0.06 * Math.max(0, y)), f(y) * hy, zz + (z > 0 ? 0.012 * (1 - y * y) * (1 - x * x) : 0));
+        let X = f(x) * hx * (1 - 0.06 * Math.max(0, y)), Y = f(y) * hy, Z = zz + (z > 0 ? 0.012 * (1 - y * y) * (1 - x * x) : 0);
+        if (soft) {
+          const fx = f(x), fy = f(y);
+          if (z > 0) Z += soft * hz * (1 - fx * fx) * (0.28 * (1 - sstep(-0.7, 0.35, fy)) + 0.1 * Math.exp(-(((fx - 0.35) / 0.4) ** 2) - (((fy + 0.1) / 0.5) ** 2)));
+          Y -= soft * hy * 0.07 * fx * fx * Math.max(0, fy) ** 2;          // slumped top corners
+          const q = soft * Math.exp(-(((Math.abs(fx) - 0.86) / 0.22) ** 2) - (((fy + 0.74) / 0.22) ** 2)); // strap anchors
+          X *= 1 - 0.1 * q; Z *= 1 - 0.3 * q;
+        }
+        pos.setXYZ(i, X, Y, Z);
       }
       g.computeVertexNormals();
       return g;
     };
     // torso back ≈ z 0.105 … 0.11 between y 0.18 and 0.41: the back panel sits on it
-    add('cloth', sbox(0.132, 0.17, 0.058, 3.4), 'torso', COL.pack, new THREE.Matrix4().makeTranslation(0, 0.275, 0.158), { uv: [6, 6] });
-    add('cloth', sbox(0.105, 0.075, 0.026, 3.0), 'torso', 0x262a29, new THREE.Matrix4().makeTranslation(0, 0.19, 0.205), { uv: [4, 3], rough: 1.05 });
+    add('cloth', sbox(0.132, 0.17, 0.058, 3.4, 0, 1), 'torso', COL.pack, new THREE.Matrix4().makeTranslation(0, 0.275, 0.158), { uv: [6, 6] });
+    add('cloth', sbox(0.105, 0.075, 0.026, 3.0, 0, 0.8), 'torso', 0x262a29, new THREE.Matrix4().makeTranslation(0, 0.19, 0.217), { uv: [4, 3], rough: 1.05 });
     const zip = (pts, c = 0x161818) => curve('cloth', 'torso', pts, 0.0024, c, 24, 4, { rough: 0.6 });
     // main zip round the top, pocket zip across, grab loop
     zip([V(-0.128, 0.2, 0.19), V(-0.12, 0.36, 0.19), V(-0.07, 0.433, 0.19), V(0, 0.446, 0.19), V(0.07, 0.433, 0.19), V(0.12, 0.36, 0.19), V(0.128, 0.2, 0.19)]);
-    zip([V(-0.09, 0.248, 0.226), V(0, 0.255, 0.234), V(0.09, 0.248, 0.226)]);
+    zip([V(-0.09, 0.248, 0.238), V(0, 0.255, 0.246), V(0.09, 0.248, 0.238)]);
     curve('cloth', 'torso', [V(-0.022, 0.438, 0.15), V(-0.016, 0.468, 0.152), V(0.016, 0.468, 0.152), V(0.022, 0.438, 0.15)], 0.004, 0x1f2221, 12, 5);
     // shoulder straps: padded over the shoulder, webbing below, stitched edges
     for (const s of [-1, 1]) {
@@ -953,7 +1002,7 @@ export function createBikeModel(THREE) {
     for (const [y, r, wH] of [[0.46, 0.056, 0], [0.5, 0.055, 0.2], [0.53, 0.054, 0.5]]) rings.push({ m: frameAt('torso', 0, y, 0), shape: ellipse(r, r * 0.95), w: [[B.torso, 1 - wH], [B.head, wH]], v: y, c: COL.skin, r: 1 });
     for (const [y, r] of [[0.05, 0.053], [0.09, 0.05], [0.11, 0.04], [0.12, 0.001]]) rings.push({ m: frameAt('head', 0, y, 0.01), shape: ellipse(r, r * 0.95), w: [[B.head, 1]], v: 0.5 + y, c: COL.skin, r: 1 });
     ringMesh('skin', rings, 18, { uvScale: 0.05 });
-    const g = new THREE.SphereGeometry(1, 32, 24);
+    const g = new THREE.SphereGeometry(1, 64, 44, 0, Math.PI * 2, Math.PI * 0.22, Math.PI * 0.78); // scalp cap (always under the helmet) left out
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -967,6 +1016,9 @@ export function createBikeModel(THREE) {
         z += 0.06 * front * (g2(0.36, 0.13, 0.18, 0.1) + g2(-0.36, 0.13, 0.18, 0.1));
         z -= 0.035 * front * (g2(0.5, -0.08, 0.2, 0.12) + g2(-0.5, -0.08, 0.2, 0.12));
         x *= 1 + 0.03 * (g2(0.6, -0.05, 0.25, 0.15) + g2(-0.6, -0.05, 0.25, 0.15));
+        // Continuous nasal bridge, tip and alae. Fade into both cheeks.
+        z -= front * (0.14 * g2(0, -0.09, 0.125, 0.24) + 0.16 * g2(0, -0.24, 0.146, 0.102)
+          + 0.109 * g2(Math.sign(x) * 0.137, -0.277, 0.088, 0.067));
         z -= 0.03 * front * g2(0, -0.45, 0.3, 0.15) + 0.05 * front * g2(0, -0.78, 0.25, 0.12);
       }
       pos.setXYZ(i, x * 0.073, y * 0.112, z * 0.095);
@@ -981,19 +1033,6 @@ export function createBikeModel(THREE) {
       if (jaw) hc.lerp(STUB, 0.13 * clamp((-0.3 - ny) / 0.15, 0, 1) * clamp((0.6 - nz) / 0.6, 0, 1));
       return hc.getHex();
     }, new THREE.Matrix4().makeTranslation(0, 0.145, -0.012), { rough: 1 });
-    // nose: bridge → tip → columella, widening into the wings
-    {
-      const crv = new THREE.CatmullRomCurve3([V(0, 0.162, -0.101), V(0, 0.145, -0.109), V(0, 0.127, -0.119), V(0, 0.117, -0.123), V(0, 0.109, -0.115), V(0, 0.107, -0.092)], false, 'centripetal');
-      const nr = [];
-      for (let k = 0; k <= 14; k++) {
-        const t = k / 14, c = crv.getPointAt(t), tg = crv.getTangentAt(t);
-        const z = V().crossVectors(XF, tg).normalize(), x = V().crossVectors(tg, z);
-        const w = 0.0048 + 0.0068 * sstep(0.35, 0.72, t) * (1 - 0.3 * sstep(0.85, 1, t)), d = 0.0062 + 0.009 * sstep(0.1, 0.48, t) * (1 - sstep(0.49, 0.84, t));
-        nr.push({ m: restM[B.head].clone().multiply(new THREE.Matrix4().makeBasis(x, tg, z).setPosition(c)), shape: ellipse(w, d, 2.2),
-          w: [[B.head, 1]], v: t * 0.06, r: 0.95, c: t > 0.55 ? 0xc28e78 : COL.skin });
-      }
-      ringMesh('skin', nr, 12, { uvScale: 0.05 });
-    }
     for (const s of [-1, 1]) ball('skin', 'head', V(0.072 * s, 0.145, 0.0), 0.012, 0.028, 0.02, COL.skinDark, 12, 10);
     // lips + mouth line
     const lip = (y, z, w, r, c) => add('skin', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -0.5, 0, 0.5, 1].map((u) => V(u * w, -0.0012 * u * u, z + 0.011 * u * u)), false, 'centripetal'), 10, r, 6, false)
@@ -1077,14 +1116,14 @@ export function createBikeModel(THREE) {
     { x: 0.0276, r: 0.0082, L: [0.034, 0.02, 0.018], a: 1.62, R: 0.0298 },     // little
   ];
   const KN = MCP(1.69, 0.0312);
+  const palms = {}, roots = {};
   function palmRings(S, i) {
     const ha = 'hand' + S, WY = WRIST, WZ = WRIST_Z;
     // palm: lofted wrist → knuckles, back of the hand arched, thenar / hypothenar pads underneath, knuckle ridge
     const rings = [];
     const T2 = V(0, KN[0] - WY, KN[1] - WZ).normalize(), Zr = V().crossVectors(XF, T2);
     const prof = [[-0.085, 0.026, 0.0185, 0.0188], [0.035, 0.0275, 0.016, 0.0175], [0.16, 0.031, 0.013, 0.0175], [0.36, 0.036, 0.0118, 0.0175],
-      [0.56, 0.0395, 0.0112, 0.0158], [0.74, 0.0415, 0.0115, 0.0138], [0.88, 0.0425, 0.011, 0.0125], [0.99, 0.037, 0.0078, 0.0085],
-      [1.05, 0.034, 0.0072, 0.0072], [1.08, 0.022, 0.003, 0.003], [1.095, 0, 0, 0]];
+      [0.56, 0.0395, 0.0112, 0.0158], [0.74, 0.0415, 0.0115, 0.0138], [0.87, 0.0395, 0.0105, 0.012]];
     for (const [t, hw, dd, dp] of prof) {
       const c = V(0, lerp(WY, KN[0], t), lerp(WZ, KN[1], t));
       const mirror = i ? 1 : -1;
@@ -1099,7 +1138,6 @@ export function createBikeModel(THREE) {
           // The forearm's +X points toward hand −X. Advance by half a turn
           // to join corresponding points while keeping the dorsal relief on −Z.
           const ca = -Math.cos(a), sa = -Math.sin(a);
-          if (!hw) return [0, 0]; // close the palm between the finger roots
           let x = hw * Math.sign(ca) * Math.abs(ca) ** (2 / 2.7);
           if (x * mirror < 0) x *= 1 + 0.11 * Math.exp(-(((t - 0.3) / 0.17) ** 2)); // thumb mound on the index side
           const xc = x * mirror; // canonical (right-hand) x
@@ -1108,12 +1146,12 @@ export function createBikeModel(THREE) {
             d = dd * (1 - 0.3 * (x / hw) ** 2);
             if (t > 0.7) {
               // knuckle domes with valleys between them, so the fingers leave four knuckles, not one straight ledge
-              for (const F of FING) d += 0.0036 * sstep(0.7, 0.92, t) * Math.exp(-(((xc - F.x) / 0.0056) ** 2));
+              for (const F of FING) d += 0.0025 * sstep(0.7, 0.88, t) * Math.exp(-(((xc - F.x) / 0.0056) ** 2));
               for (let k = 0; k < 3; k++) d -= 0.0017 * sstep(0.84, 1, t) * Math.exp(-(((xc - 0.5 * (FING[k].x + FING[k + 1].x)) / 0.0036) ** 2));
             }
             // extensor tendons fanning from the wrist to the knuckles
             const tf = sstep(0.05, 0.25, t) * (1 - sstep(0.7, 0.88, t));
-            if (tf > 0) for (const F of FING) d += 0.00135 * tf * Math.exp(-(((xc - F.x * (0.5 + 0.5 * t)) / 0.005) ** 2));
+            if (tf > 0) for (const F of FING) d += 0.00175 * tf * Math.exp(-(((xc - F.x * (0.5 + 0.5 * t)) / 0.005) ** 2));
             // wrist bones: ulnar head (little-finger side) and the smaller radial styloid
             d += Math.exp(-(((t + 0.02) / 0.07) ** 2)) * (0.0034 * Math.exp(-(((xc - 0.02) / 0.006) ** 2)) + 0.0018 * Math.exp(-(((xc + 0.021) / 0.006) ** 2)));
           } else {        // palm: thenar pad on the index side, hypothenar on the little-finger side
@@ -1129,7 +1167,7 @@ export function createBikeModel(THREE) {
           const x = -hw * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** (2 / 2.7) * mirror;
           if (t > 0.7) return FING.some(F => Math.abs(F.x - x) < 0.0045) ? 0xc79079 : FING.some(F => Math.abs(F.x - x) < 0.0075) ? 0xbd8670 : 0xae7864;
           const tendon = FING.some(F => Math.abs(F.x * (0.5 + 0.5 * t) - x) < 0.0048);
-          return t > 0.15 && tendon ? 0xc9987e : 0xc18f77;
+          return t > 0.15 && tendon ? 0xc9957c : 0xb98670;
         },
       });
     }
@@ -1139,8 +1177,16 @@ export function createBikeModel(THREE) {
   for (const S of ['L', 'R']) {
     const up = 'upper' + S, fo = 'fore' + S, ha = 'hand' + S;
     const rings = [];
+    // Shoulder line: the sleeve crown (and the skin under it) is flattened on the side facing the torso's up
+    // axis, so the sleeves no longer stand above the shoulders like pads in chase / rear views.
+    const upL = V().setFromMatrixColumn(restM[B.torso], 1).transformDirection(restM[B[up]].clone().invert());
+    const ul = Math.hypot(upL.x, upL.z) || 1, ux = upL.x / ul, uz = upL.z / ul;
+    const crown = (k, y, sh) => (a) => {
+      const p = sh(a), f = 1 - k * (1 - sstep(0.02, 0.075, y)) * Math.max(0, Math.cos(a) * ux + Math.sin(a) * uz) ** 2;
+      return [p[0] * f, p[1] * f];
+    };
     const armProf = [[-0.03, 0.03], [0.0, 0.048], [0.05, 0.047], [0.15, 0.043], [0.24, 0.038]];
-    for (const [y, r] of armProf) rings.push({ m: frameAt(up, 0, y, 0), shape: ellipse(r, r * 0.92), w: y < 0.03 ? [[B.torso, 0.4], [B[up], 0.6]] : [[B[up], 1]], v: y, c: COL.skin, r: 1 });
+    for (const [y, r] of armProf) rings.push({ m: frameAt(up, 0, y, 0), shape: crown(0.27, y, ellipse(r, r * 0.92)), w: y < 0.03 ? [[B.torso, 0.4], [B[up], 0.6]] : [[B[up], 1]], v: y, c: COL.skin, r: 1 });
     rings.push({ m: slerpFrame(frameAt(up, 0, UA, 0), frameAt(fo, 0, 0, 0), 0.5), shape: ellipse(0.036, 0.034), w: [[B[up], 0.5], [B[fo], 0.5]], v: UA, c: COL.skin, r: 1 });
     // Offset the radial muscle belly and taper it into the thumb side.
     for (const [y, r, rz] of [[0.023, 0.038, 0.035], [0.065, 0.04, 0.036], [0.115, 0.037, 0.032],
@@ -1155,7 +1201,7 @@ export function createBikeModel(THREE) {
         c: a => Math.sin(a) > 0.35 ? 0xce9e86 : (side * Math.cos(a) > 0.5 ? COL.skin : 0xbf8d76), r: 1.06 });
     }
     for (const R of palmRings(S, S === 'L' ? 0 : 1)) rings.push({ ...R, v: UA + FA_LEN + R.v });
-    ringMesh('skin', rings, 26, { uvScale: 0.05 });
+    palms[S] = ringMesh('skin', rings, 26, { uvScale: 0.05 });
     // sleeve: loose, set into the shirt (top rings follow the torso), seam over the shoulder, folded hem
     // with a turned-in lip so the inside never shows
     const sl = [];
@@ -1163,10 +1209,10 @@ export function createBikeModel(THREE) {
       [0.05, 0.057, 0, COL.shirt], [0.09, 0.056, 0, COL.shirt], [0.118, 0.056, 0, COL.shirt], [0.121, 0.0575, 0, 0xc9c5bc], [0.134, 0.0575, 0, COL.shirt],
       [0.139, 0.054, 0, COL.shirt], [0.136, 0.05, 0, 0xb8b4ab], [0.11, 0.047, 0, 0xb8b4ab]]) {
       sl.push({ m: frameAt(up, 0, y, 0), w: wt ? [[B.torso, wt], [B[up], 1 - wt]] : [[B[up], 1]], v: y, r: 1,
-        shape: (a) => {
+        shape: crown(0.2, y, (a) => {
           const f = 1 + (y > 0.02 && y < 0.12 ? 0.035 * Math.sin(5 * a + y * 30) + 0.02 * Math.sin(9 * a + 1) : 0.012 * Math.sin(7 * a));
           return [r * f * Math.cos(a), r * 0.94 * f * Math.sin(a)];
-        },
+        }),
         c: (a) => (y < 0.02 && Math.abs(Math.cos(a) + 0.0) < 0.06 ? 0xc0bcb2 : c) });
     }
     ringMesh('cloth', sl, 22, { uvScale: 0.05 });
@@ -1211,7 +1257,7 @@ export function createBikeModel(THREE) {
     const NAIL = new THREE.Color(0xd7a593), NAILTIP = new THREE.Color(0xdfbcac), KNUC = new THREE.Color(0xb98270),
       CREASE = new THREE.Color(0x9a6a58), PALMC = new THREE.Color(0xd6a48d), SKIN = new THREE.Color(COL.skin);
     const SIDES = 12;
-    function digit(joints, r, L, side, { thumb = false } = {}) {
+    function digit(joints, r, L, side, { thumb = false, finger } = {}) {
       const pts = [], segLen = [];
       const dirs = [];
       for (let k = 0; k < joints.length - 1; k++) { const d = joints[k + 1].clone().sub(joints[k]); segLen.push(d.length()); dirs.push(d.normalize()); }
@@ -1254,6 +1300,18 @@ export function createBikeModel(THREE) {
           const back = o.dot(out) / o.length();
           const nail = se > jointS[2] + 0.3 * L[2] && back > 0.42;
           const v = p.clone().addScaledVector(o, rad * (nail ? 1.03 : 1) * (back > 0 ? 1 - 0.06 * back * back : 1));
+          if (!thumb) {
+            // Compress the side pads near the neighbouring finger, keeping
+            // the nail and dorsal profile round. Preserve a narrow crease.
+            const F = FING[finger], neighbour = FING[finger + Math.sign(o.x)];
+            if (neighbour) {
+              const limit = 0.5 * (F.x + neighbour.x) - Math.sign(o.x) * 0.00028;
+              const distance = (limit - v.x) * Math.sign(o.x);
+              if (distance < 0.002) {
+                v.x = limit - Math.sign(o.x) * 0.002 * Math.exp(distance / 0.002 - 1);
+              }
+            }
+          }
           xyz.push(v.x, v.y, v.z);
           uvs.push(j / SIDES * 2 * Math.PI * r / 0.05, (isCap ? se + (1 - capK) * rEnd : s) / 0.05);
           cc.copy(SKIN);
@@ -1261,12 +1319,37 @@ export function createBikeModel(THREE) {
           for (let jj = 1; jj < jointS.length - 1; jj++) {   // knuckle colour + 2 fine creases over each joint
             const ds = se - jointS[jj];
             if (back > 0) cc.lerp(KNUC, 0.45 * back * Math.exp(-((ds / (0.7 * r)) ** 2)));
-            if (back > -0.2 && (Math.abs(ds - 0.0025) < 0.0009 || Math.abs(ds + 0.0015) < 0.0008)) cc.lerp(CREASE, 0.5);
+            if (back > -0.2 && (Math.abs(ds - 0.0025) < 0.0012 || Math.abs(ds + 0.0015) < 0.0011)) cc.lerp(CREASE, 0.34);
+          }
+          if (!thumb) {
+            const valley = Math.abs(o.x) ** 4 * (FING[finger + Math.sign(o.x)] ? 1 : 0);
+            cc.lerp(CREASE, 0.42 * valley);
+            cc.lerp(KNUC, 0.34 * Math.exp(-((se / 0.009) ** 2)));
           }
           if (nail) cc.copy(se > jointS.at(-1) - 0.0018 ? NAILTIP : NAIL);
           cols.push(cc.r, cc.g, cc.b); rough.push(nail ? 0.75 : 1.12);
           const u = k * SIDES + j, nx = k * SIDES + (j + 1) % SIDES;
           if (k) idx.push(u - SIDES, u, nx - SIDES, nx - SIDES, u, nx);
+        }
+      }
+      if (!thumb) {
+        // A common knuckle plane for all poses. The two inner edges of each
+        // adjacent pair form a recessed crotch, shared below in the index.
+        const P = joints[0];
+        for (let j = 0; j < SIDES; j++) {
+          const a = j * Math.PI / 6, x = Math.cos(a), d = Math.sin(a);
+          const other = FING[finger + Math.sign(x)];
+          const shared = other && Math.abs(x) > 0.85;
+          const root = shared
+            ? V((P.x + other.x) / 2, -0.004 + 0.009 * Math.max(0, -d), -0.031 - d * 0.013)
+            : V(P.x + x * r * 1.08, P.y + Math.abs(d) * 0.0025, P.z - d * r * 1.13);
+          const next = V().fromArray(xyz, 6 * SIDES + 3 * j);
+          // Taper the first phalanx away from the web.
+          if (other) next.x = lerp(P.x, next.x, 0.97);
+          next.toArray(xyz, 6 * SIDES + 3 * j);
+          root.toArray(xyz, 3 * j);
+          root.lerp(next, 0.5).toArray(xyz, 3 * (SIDES + j));
+          if (shared) for (let c = 0; c < 3; c++) cols[3 * j + c] *= 0.78;
         }
       }
       // close the tip
@@ -1292,6 +1375,7 @@ export function createBikeModel(THREE) {
           const aj = alt[m];
           if (aj) morphParts[m].set(part, digit(aj, r, L, i, opts).g.applyMatrix4(restM[B[ha]]));
         }
+        return part;
       };
       // The riding hand and bar turn together, so fit the curve once in bind space.
       const toHand = restM[B[ha]].clone().invert(), Lv = LEVER[i];
@@ -1316,7 +1400,7 @@ export function createBikeModel(THREE) {
       for (const [f, F] of FING.entries()) {
         const gap = 0.0002, start = MCP(F.a, F.R);
         const grip = [[0, 0], GR + F.r + gap];
-        const drift = (k) => F.x * (1 - 0.05 * k);
+        const drift = (k) => F.x * (1 - 0.012 * k);
         const toJ = (pts) => pts.map((p, k) => at3(drift(k), p));
         const base = wrap(start, F.L, [grip], [0.32, 0.55, 0.3], [1.6, 1.95, 1.35]);
         // open (saddle): flatter wrap round a wider, lower shape
@@ -1329,47 +1413,70 @@ export function createBikeModel(THREE) {
         }
         fj.push({ F, base: toJ(reach || base), alt: [open && toJ(open), brake && toJ(brake)] });
       }
-      // skin webs between neighbouring fingers over the first ~40 % of the proximal phalanges: they join the
-      // finger roots into the knuckle row (no shelf in front views) and follow every morph
-      const web = (A, B, rA, rB) => {
-        const xyz = [], uvs = [], idx = [], SD = 10, NR = 7, rr = (rA + rB) / 2;
-        for (let k = 0; k < NR; k++) {
-          const u = lerp(-0.15, 0.42, k / (NR - 1)), e = k / (NR - 1);
-          const pa = A[0].clone().lerp(A[1], u), pb = B[0].clone().lerp(B[1], u);
-          const c = pa.clone().add(pb).multiplyScalar(0.5);
-          const t = A[1].clone().sub(A[0]).normalize().add(B[1].clone().sub(B[0]).normalize()).normalize();
-          const z = V().crossVectors(XF, t).normalize(), x = V().crossVectors(t, z);
-          const hw = Math.abs(pb.clone().sub(pa).dot(x)) / 2 + rr * 0.45 * (1 - e), d = rr * lerp(0.9, 0.38, e * e);
-          const off = -0.25 * rr * e;   // the free edge sits toward the palm side
-          for (let j = 0; j < SD; j++) {
-            const a = j / SD * Math.PI * 2, v = c.clone().addScaledVector(x, hw * Math.cos(a)).addScaledVector(z, d * Math.sin(a) + off);
-            xyz.push(v.x, v.y, v.z); uvs.push(j / SD * 0.06 / 0.05, u * 0.04 / 0.05);
-            if (k) { const q = k * SD + j, nx = k * SD + (j + 1) % SD; idx.push(q - SD, q, nx - SD, nx - SD, q, nx); }
-          }
-        }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
-        g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-        g.setIndex(idx);
-        g.computeVertexNormals();
-        if (!i) { g.scale(-1, 1, 1); flipWinding(g); }
-        return g;
-      };
-      for (let f = 0; f < 3; f++) {
-        const a = fj[f], b = fj[f + 1];
-        const part = add('skin', web(a.base, b.base, a.F.r, b.F.r), ha, 0xc08d77, null, { rough: 1.15 });
-        for (let m = 0; m < 2; m++) {
-          if (!a.alt[m] && !b.alt[m]) continue;
-          morphParts[m].set(part, web(a.alt[m] || a.base, b.alt[m] || b.base, a.F.r, b.F.r).applyMatrix4(restM[B[ha]]));
-        }
-      }
-      for (const { F, base, alt } of fj) addDigit(base, F.r, F.L, alt);
+      roots[S] = fj.map(({ F, base, alt }, finger) => addDigit(base, F.r, F.L, alt, { finger }));
       // thumb: from the thenar pad round under the grip toward the index tip (opposed on +Z)
       const TL = [0.042, 0.031, 0.024];
-      const tb = [V(-0.016, 0.058, -0.012), V(-0.032, 0.032, 0.009), V(-0.039, 0.007, 0.0295), V(-0.03, -0.016, 0.031)];
+      const tb = [V(-0.016, 0.058, -0.012), V(-0.032, 0.032, 0.009), V(-0.039, 0.007, 0.0275), V(-0.03, -0.016, 0.0235)];
       const to = [V(-0.016, 0.058, -0.012), V(-0.038, 0.035, 0.009), V(-0.052, 0.016, 0.016), V(-0.058, -0.004, 0.012)];
       addDigit(tb, 0.0098, TL, [i ? to : null, null], { thumb: true });
     }
+  }
+  // Stitch the open palm to the four first phalanges once, after merging.
+  // Sharing indices also keeps the web closed during both morphs.
+  function joinKnuckles(g, list) {
+    const offsets = new Map();
+    let cursor = 0;
+    for (const part of list) {
+      offsets.set(part, cursor);
+      cursor += part.attributes.position.count;
+    }
+    const indices = Array.from(g.index.array), weld = new Map(), seam = new Set();
+    const at = j => V().fromBufferAttribute(g.attributes.position, j);
+    for (const S of ['L', 'R']) {
+      const f = roots[S].map(part => offsets.get(part));
+      for (let k = 1; k < 4; k++) {
+        for (let j = -1; j <= 1; j++) weld.set(f[k] + 6 - j, f[k - 1] + (12 + j) % 12);
+      }
+      // From the index edge across the pads, around the little finger
+      // and back across the knuckles. Reverse the mirrored hand.
+      const rim = [f[0] + 6];
+      for (const start of f) rim.push(start + 7, start + 8, start + 9, start + 10);
+      rim.push(f[3] + 11, f[3]);
+      for (const start of f.slice().reverse()) rim.push(start + 1, start + 2, start + 3, start + 4);
+      rim.push(f[0] + 5);
+      if (S === 'L') {
+        rim.reverse();
+        rim.push(...rim.splice(0, rim.length / 2 - 1));
+      }
+      const last = offsets.get(palms[S]) + palms[S].attributes.position.count - 27;
+      const palm = Array.from({ length: 27 }, (_, j) => last + j);
+      rim.push(rim[0]);
+      // Advance the side that gives the shorter diagonal.
+      for (let a = 0, b = 0; a < 26 || b < rim.length - 1;) {
+        const p = palm[a], q = rim[b];
+        if (b === rim.length - 1 || (a < 26 && at(palm[a + 1]).distanceToSquared(at(q)) < at(rim[b + 1]).distanceToSquared(at(p)))) {
+          indices.push(p, q, palm[++a]);
+        } else indices.push(p, q, rim[++b]);
+      }
+      for (const j of palm) seam.add(j);
+      for (const start of f) for (let j = 0; j < 12; j++) seam.add(start + j);
+    }
+    g.setIndex(indices.map(j => weld.get(j) ?? j));
+    // Recompute just the join normals in bind, saddle and brake poses.
+    const patch = new THREE.BufferGeometry(), triangles = [];
+    const ix = g.index.array;
+    for (let j = 0; j < ix.length; j += 3) {
+      if (seam.has(ix[j]) || seam.has(ix[j + 1]) || seam.has(ix[j + 2])) triangles.push(ix[j], ix[j + 1], ix[j + 2]);
+    }
+    patch.setIndex(triangles);
+    const update = (position, normal) => {
+      patch.setAttribute('position', position);
+      patch.computeVertexNormals();
+      for (const j of seam) if (!weld.has(j)) normal.copyAt(j, patch.attributes.normal, j);
+    };
+    update(g.attributes.position, g.attributes.normal);
+    g.morphAttributes.position.forEach((p, i) => update(p, g.morphAttributes.normal[i]));
+    patch.dispose();
   }
   function flipWinding(g) {
     if (!g.index) indexify(g);
@@ -1494,7 +1601,6 @@ export function createBikeModel(THREE) {
     const g = new THREE.BufferGeometry();
     for (const [name, s, T] of ATTRS) g.setAttribute(name, T === Uint16Array ? new THREE.Uint16BufferAttribute(arrs[name], s) : new THREE.BufferAttribute(arrs[name], s));
     g.setIndex(new THREE.BufferAttribute(index, 1));
-    triangles += ni / 3;
     if (key === 'skin') {
       // hand morphs (bind space): 0 = open hand on the saddle (right), 1 = index + middle on the brake blades
       for (const attr of ['position', 'normal']) {
@@ -1509,7 +1615,9 @@ export function createBikeModel(THREE) {
           return target;
         });
       }
+      joinKnuckles(g, list);
     }
+    triangles += g.index.count / 3;
     const mesh = new THREE.SkinnedMesh(g, mats[key]);
     mesh.name = `bike-${key}`;
     mesh.castShadow = key !== 'glow';

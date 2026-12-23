@@ -1,0 +1,171 @@
+{
+ "ready": true,
+ "loadMs": 3442,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 64,
+  "layers": {
+   "rail": 18,
+   "metro": 18,
+   "boats": 23,
+   "grass": 26,
+   "people": 59,
+   "signs": 93,
+   "traffic": 95,
+   "docks": 267,
+   "landmarks": 270,
+   "props": 453,
+   "heroes": 635,
+   "hero-gare": 669,
+   "audio": 725,
+   "hero-ouchy": 837,
+   "trees": 1031,
+   "walls": 1089,
+   "hero-palud": 1172,
+   "horizon": 1401,
+   "hero-flon": 1516,
+   "sky": 1710,
+   "buildings": 1808,
+   "terrain": 1847,
+   "hero-stfrancois": 1897,
+   "hero-lakeside": 1909,
+   "water": 2384,
+   "clouds": 2508,
+   "roads": 2900
+  },
+  "colliders": {
+   "traffic": 94,
+   "metro": 95,
+   "roads": 249,
+   "docks": 267,
+   "heroes": 278,
+   "rail": 278,
+   "hero-ouchy": 279,
+   "hero-gare": 281,
+   "hero-stfrancois": 282,
+   "hero-flon": 543,
+   "hero-palud": 726,
+   "hero-lakeside": 727,
+   "props": 782,
+   "trees": 1030,
+   "walls": 1089,
+   "buildings": 1253
+  },
+  "ready": 3103,
+  "warmup": 44
+ },
+ "errors": [],
+ "frames": 900,
+ "loaded": {
+  "requests": 188,
+  "bytes": 28588572,
+  "failed": 0
+ },
+ "render": {
+  "calls": 180,
+  "triangles": 6124651,
+  "geometries": 394,
+  "textures": 327
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w12/flon/extra/x-w12-terrasse-monolith.png",
+   "calls": 148,
+   "triangles": 4967644,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/flon/extra/x-w12-passerelle-buried.png",
+   "calls": 166,
+   "triangles": 5285642,
+   "state": "ride",
+   "player": {
+    "x": -286.9,
+    "y": 496.1,
+    "z": -664.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/flon/extra/x-w12-p057-deck-step.png",
+   "calls": 150,
+   "triangles": 5369450,
+   "state": "debug",
+   "player": {
+    "x": -286.9,
+    "y": 496.1,
+    "z": -664.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/flon/extra/x-w12-europe-tram-hedge.png",
+   "calls": 192,
+   "triangles": 6255639,
+   "state": "debug",
+   "player": {
+    "x": -286.9,
+    "y": 496.1,
+    "z": -664.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/flon/extra/x-w12-montbenon-obelisk.png",
+   "calls": 197,
+   "triangles": 6983450,
+   "state": "debug",
+   "player": {
+    "x": -286.9,
+    "y": 496.1,
+    "z": -664.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/flon/extra/x-w12-chauderon-pylons.png",
+   "calls": 163,
+   "triangles": 4985097,
+   "state": "debug",
+   "player": {
+    "x": -286.9,
+    "y": 496.1,
+    "z": -664.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/flon/extra/x-w12-riding-flon.png",
+   "calls": 273,
+   "triangles": 7443674,
+   "state": "ride",
+   "player": {
+    "x": -595.9,
+    "y": 479.3,
+    "z": -830.4,
+    "speed": 4.56
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/flon/extra/x-w12-first-person.png",
+   "calls": 180,
+   "triangles": 6124651,
+   "state": "ride",
+   "player": {
+    "x": -239.6,
+    "y": 480.8,
+    "z": -690,
+    "speed": 0.35
+   }
+  }
+ ]
+}

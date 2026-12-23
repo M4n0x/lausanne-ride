@@ -12,7 +12,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'public/data/rail/rail.json.gz')
 doc = json.loads(gzip.open(src).read())
 CW, SYS, RT = doc['cwH'], doc['sysH'], doc['railTop']
-SYS_LO = 0.45
+SYS_LO = doc.get('sysLo', 0.45)
 
 decks = []
 for st in json.load(open(os.path.join(ROOT, 'public/data/roads/bridges.json')))['structures']:
@@ -23,6 +23,7 @@ for st in json.load(open(os.path.join(ROOT, 'public/data/roads/bridges.json')))[
     hw = float(np.max(np.abs(S[:, 3:5])))
     ds = np.r_[0.0, np.cumsum(np.hypot(*np.diff(S[:, :2], axis=0).T))]
     decks.append({'name': st.get('name') or st['id'], 'ch': ch, 'ds': ds, 'y': S[:, 2], 'thick': float(st.get('thick', 1.0)),
+                  'head': 2.6 if st.get('style') == 'foot' else 4.6,  # railings/people, vehicles
                   'foot': ch.buffer(hw + 0.3, cap_style=2)})
 
 
@@ -30,7 +31,7 @@ def hit(pt, y0, y1):
     for d in decks:
         if d['foot'].contains(pt):
             y = float(np.interp(d['ch'].project(pt), d['ds'], d['y']))
-            if y - d['thick'] < y1 and y > y0:
+            if y - d['thick'] < y1 and y + d['head'] > y0:
                 return d['name']
     return None
 
@@ -74,7 +75,7 @@ for w in doc['wires']:
         for j in range(n + 1):
             t = j / n
             yr = a[2] + (b[2] - a[2]) * t
-            ym = yr + CW + sa + (sb - sa) * t - (min(sa, sb) - SYS_LO) * 4 * t * (1 - t)
+            ym = yr + CW + sa + (sb - sa) * t - max(0.0, min(sa, sb) - 0.45) * 4 * t * (1 - t)
             r = hit(Point(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), yr + CW - 0.05, ym)
             if r:
                 out['spans'].append((r, round(float(a[0]), 1), round(float(a[1]), 1)))

@@ -1,0 +1,200 @@
+[
+  {
+    "id": "flon-w11-01",
+    "status": "not_fixed",
+    "note": "Although the Passerelle du Grand-Pont deck is raised in overview (x-w11-p078-overview), teleporting to p078 still drops the bike nose-down into a narrow side chasm, the new p075 stop buries the rider waist-deep in an adjacent slab, and the blurry satellite-photo parking roof remains unchanged.",
+    "image": "verify/v-flon-w11-01-p078-passerelle-du-grand-pont-chase.png"
+  },
+  {
+    "id": "flon-w11-02",
+    "status": "improved",
+    "note": "All four round-3 Terrasse Jean-Monnet stops (p050, p053, p047, p043) now land cleanly inside the railing on the new terracotta deck, but the jagged roadside trench with sideways hydrant (p043), the diagonal ramp slicing lower windows (p054-left), an 8 m railing gap (p047), and a curved concrete passage monolith poking 3 m up through the deck (p048) remain.",
+    "image": "verify/v-flon-w11-02-p050-terrasse-jean-monnet-chase.png"
+  },
+  {
+    "id": "flon-w11-03",
+    "status": "improved",
+    "note": "A curved concrete guard parapet now rings the Voie du Chariot pit and the back-wall terrain spikes are gone, though the floating orange rim strip, a jagged concrete wedge on the right parapet end, and pedestrians inside the lower pit remain.",
+    "image": "verify/v-flon-w11-03-v-flon-w10-01-x24-p034-sinkhole-closeup.png"
+  },
+  {
+    "id": "flon-w11-04",
+    "status": "improved",
+    "note": "The giant flat beige Montbenon ceiling over p159 is completely removed and p070 now opens onto stairs beside Fresco, but p155 still traps the bike in a narrow retaining-wall canyon, p024 still faces a blank solid wall, and new w12 footways (p145, p147) remain trapped in dead-end canyons.",
+    "image": "verify/v-flon-w11-04-p159-unnamed-right.png"
+  },
+  {
+    "id": "flon-w11-05",
+    "status": "improved",
+    "note": "The diagonal black-and-white saw-tooth slabs crashing over the foreground stairs at p178 are gone, but a dark rocky cliff still seals the foot of Escaliers du Grand-Pont (p182, new p168) and a rocky mound still erupts straight through the seated café patron outside Kony Bubble Tea Taïwan (p074, new p072).",
+    "image": "verify/v-flon-w11-05-p178-unnamed-chase.png"
+  },
+  {
+    "id": "flon-w11-06",
+    "status": "improved",
+    "note": "The masonry pyramid swallowing the building corner on Avenue de Savoie (p123-right) is fixed, but the five tall dark-grey terrain pyramids burying storefronts on Rue des Côtes-de-Montbenon (p097, new p096), the pyramids behind Passerelle du Flon (x21), and the shark-fin spikes near Avenue Louis-Ruchonnet remain.",
+    "image": "verify/v-flon-w11-06-p097-rue-des-cotes-de-montbenon-chase.png"
+  },
+  {
+    "id": "flon-w11-07",
+    "status": "improved",
+    "note": "The green grass pyramid piercing the retaining wall on Rue du Petit-Chêne (p171) and the bright sky slits in the M1 Vigie masonry wall (p006-right) are fixed, but grass wedges still pierce retaining walls on Rue de la Vigie (p011) and a huge zigzag saw-tooth retaining wall scars Place de l'Europe (p076).",
+    "image": "verify/v-flon-w11-07-p171-rue-du-petit-chene-chase.png"
+  },
+  {
+    "id": "flon-w11-08",
+    "status": "not_fixed",
+    "note": "The left grass wedge became a pale concrete ramp wedge, while Chemin des Charmettes still warps into a steep road ridge beside an unguarded stepped drop with a clipping pedestrian and a detached floating beige roof slab ahead.",
+    "image": "verify/v-flon-w11-08-v-flon-w10-03-p106-chemin-des-charmettes-chase.png"
+  },
+  {
+    "id": "flon-w11-09",
+    "status": "not_fixed",
+    "note": "The twin-turret château above Grand-Pont still has the exact same missing roof face and detached floating slabs between its spires, and giant detached overhangs still hang across Place Grand-Saint-Jean (p063-right) and Chemin de Mornex (p140).",
+    "image": "verify/v-flon-w11-09-v-flon-w10-06-x28-chateau-hollow-roof.png"
+  },
+  {
+    "id": "flon-w11-10",
+    "status": "improved",
+    "note": "Flon warehouse ground floors along Voie du Chariot and Rue du Port-Franc (p020, p031) are now glazed with interior-mapped shop windows, but Lausanne Palace on Rue du Grand-Chêne (p181, new p166) still renders empty black outline arches and the giant blank grey box still blocks five arched bays on Rue de Genève (v-sec-p033, new p042).",
+    "image": "verify/v-flon-w11-10-v-flon-w10-08-p020-voie-du-chariot-chase.png"
+  },
+  {
+    "id": "flon-w11-11",
+    "status": "not_fixed",
+    "note": "Allée Ernest-Ansermet (p085 and new stop p109) still routes the bicycle straight into the same blank dark-grey dead-end interior wall with a vertical slit exposing an arch on the right.",
+    "image": "verify/v-flon-w11-11-v-flon-w10-09-p085-allee-ernest-ansermet-chase.png"
+  },
+  {
+    "id": "flon-w11-12",
+    "status": "improved",
+    "note": "The horizontal beam slicing the left building's windows at p052 is gone, but the sharp vertical south-approach notch onto Grand-Pont, the missing left guardrail over the 15 m drop at p057, and a new north-end deck step causing buses to float 1.5 m in mid-air (x-w12-p057-deck-step) remain.",
+    "image": "verify/v-flon-w11-12-v-flon-w10-11-p052-rue-du-grand-pont-chase.png"
+  },
+  {
+    "id": "flon-w11-13",
+    "status": "not_fixed",
+    "note": "Excluding the real street-level line-5 tram, the Interface Flon lift tower still uses flat opaque red panels, the rooftop metro sign back is still blank white, a ~5 m unguarded crater gapes beside the tracks, the low pavilion roof shows blurry grass, and a dark-green hedge sits directly on the tram tracks (x-w12-europe-tram-hedge).",
+    "image": "verify/v-flon-w11-13-x-w11-p055-plaza-hole.png"
+  },
+  {
+    "id": "flon-w11-14",
+    "status": "improved",
+    "note": "Pont Chauderon now features open steel lattice lift towers, dark steel walkways, and monumental Art Nouveau stone pylons (x16, p009-left, p007), and Grand-Pont arches now use pale dressed ashlar with radial voussoirs (x23); only Chapelle de Guillaume Tell (x17) remains an unchanged yellow timber-sided shed.",
+    "image": "verify/v-flon-w11-14-v-flon-w10-14-x16-pont-chauderon-clean.png"
+  },
+  {
+    "id": "flon-w11-15",
+    "status": "improved",
+    "note": "Asphalt paving now covers part of the OSM car-park polygon outside Brasserie de Montbenon, but the rear halves of the entire right-hand row of ~9 parked cars still sit directly on green park grass with no kerb.",
+    "image": "verify/v-flon-w11-15-v-montbenon-carpark-close.png"
+  },
+  {
+    "id": "flon-w11-16",
+    "status": "not_fixed",
+    "note": "Dark asphalt still tears jaggedly across the leftmost yellow crosswalk bars at Place de l'Europe (p058), and white/yellow lane lines still slice straight through crosswalk stripes across Avenue de Tivoli, Avenue Jules-Gonin, and Avenue Louis-Ruchonnet.",
+    "image": "verify/v-flon-w11-16-v-flon-w10-16-p058-place-de-l-europe-chase.png"
+  },
+  {
+    "id": "flon-w11-17",
+    "status": "improved",
+    "note": "The detached floating leaf strips and disembodied trunk stump in the sky at p018-right and the circular metal tree grates on grass lawns (v-sec-p009-right, p124) are completely gone, leaving only slightly layered flat-disc conifers on Montbenon.",
+    "image": "verify/v-flon-w11-17-p018-avenue-jules-gonin-right.png"
+  },
+  {
+    "id": "flon-w11-18",
+    "status": "improved",
+    "note": "Vehicle windshields now show subtle tinted sky reflection and interior depth (and kerb-straddling parked cars like the SUV at p098 were removed), though side mirrors still appear detached and estate-wagon rears remain awkwardly lumpy.",
+    "image": "verify/v-flon-w11-18-v-flon-w10-18-p098-avenue-louis-ruchonnet-chase.png"
+  },
+  {
+    "id": "flon-w11-19",
+    "status": "not_fixed",
+    "note": "Arched ground-floor window mullions still exhibit heavy black-and-white stippled aliasing at close range (p018-left, new p027-left), and curved historic mansard roofs (e.g. Casino de Montbenon in p120-left) remain dark-smudged and overly glossy.",
+    "image": "verify/v-flon-w11-19-v-flon-w10-19-p018-left.png"
+  },
+  {
+    "id": "flon-w11-20",
+    "status": "not_fixed",
+    "note": "Duplicate white Lausanne-Flon bus totems still sit on the road edge and flush against the shelter at Place de l'Europe (p056), a bus totem still stands in the Place Bel-Air bus lane (p048-left), and parked bicycles still sit on grass (p020).",
+    "image": "verify/v-flon-w11-20-v-flon-w10-20-p056-place-de-l-europe-chase.png"
+  },
+  {
+    "id": "flon-w11-21",
+    "status": "not_fixed",
+    "note": "Rue du Petit-Chêne still renders as a barren smooth grey asphalt slope with plain walls rather than cobblestones and boutiques, and removing the left retaining wall at p110 exposed three sharp grey-and-green terrain pyramids erupting onto the sidewalk.",
+    "image": "verify/v-flon-w11-21-v-flon-w10-21-p110-rue-du-petit-chene-chase.png"
+  },
+  {
+    "id": "flon-w11-22",
+    "status": "not_fixed",
+    "note": "Esplanade de Montbenon park paths still meet bright green grass along a knife-sharp straight line with no edging (p075, new p097), and bright green grass still bleeds directly across paved plazas and sidewalks (p022, p099, p159-right).",
+    "image": "verify/v-flon-w11-22-v-flon-w10-22-p075-allee-ernest-ansermet-chase.png"
+  },
+  {
+    "id": "flon-w11-23",
+    "status": "not_fixed",
+    "note": "Both the Voie du Chariot underpass (p013, new p019) and Rue du Port-Franc underpass (new p024) remain sterile featureless smooth grey chutes with horizontally smeared shading and zero masonry, beams, or lighting.",
+    "image": "verify/v-flon-w11-23-v-flon-w10-23-p013-voie-du-chariot-chase.png"
+  },
+  {
+    "id": "flon-w11-24",
+    "status": "fixed",
+    "note": "The dense low conifer fronds that obstructed half of the chase camera along Allée Ernest-Ansermet (p072) are completely gone, leaving a clear unobstructed view down the path.",
+    "image": "verify/v-flon-w11-24-v-flon-w10-24-p072-allee-ernest-ansermet-chase.png"
+  },
+  {
+    "id": "flon-w11-25",
+    "status": "not_fixed",
+    "note": "Shop fascia lettering (POMPES FUNÈBRES, Punk Bar, MY SANDWICH, BeYouty Salon, animshop) still clips directly across black arch mullions, and Candies (p052) still displays hanging clothing racks inside.",
+    "image": "verify/v-flon-w11-25-v-flon-w10-25-p060-right.png"
+  },
+  {
+    "id": "flon-w11-26",
+    "status": "not_fixed",
+    "note": "The straight pedestrian sidewalks along Pont Chauderon (x16, new p009, p010) still use the high-frequency concentric curved fan cobble texture with distracting moiré ripples.",
+    "image": "verify/v-flon-w11-26-v-flon-w10-14-x16-pont-chauderon-clean.png"
+  },
+  {
+    "id": "flon-w11-27",
+    "status": "not_fixed",
+    "note": "Pedestrians still clip straight through the wooden bench slats on Rue du Grand-Pont (p057), stand on the stepped cliff at Chemin des Charmettes (p106), and sink waist-deep into stairs below Bel-Air (x-w12-terrasse-monolith).",
+    "image": "verify/v-flon-w11-27-p057-rue-du-grand-pont-chase.png"
+  },
+  {
+    "id": "flon-w11-28",
+    "status": "not_fixed",
+    "note": "The pale pentagonal concrete patch still overlaps the left asphalt carriageway on Avenue Jules-Gonin (p099, new p095), alongside abrupt pale patches on Voie du Chariot (x-w12-riding-flon), Place de l'Europe, and Chemin de Préville.",
+    "image": "verify/v-flon-w11-28-p099-avenue-jules-gonin-chase.png"
+  },
+  {
+    "id": "flon-w11-29",
+    "status": "not_fixed",
+    "note": "Procedural street doors (p183-right, new p096, p151) still render as flat solid-colour unpanelled rectangles inside white frames.",
+    "image": "verify/v-flon-w11-29-p183-rue-du-petit-chene-right.png"
+  },
+  {
+    "id": "flon-w11-30",
+    "status": "improved",
+    "note": "The rider's elbow bend is smoother and the T-shirt sleeve cuff gap is cleanly closed at close range, leaving only the minor stepped joint where the black quill stem meets the handlebars.",
+    "image": "verify/v-flon-w11-30-v-flon-w10-29-x18-rider-hands-closeup.png"
+  },
+  {
+    "id": "flon-w11-31",
+    "status": "fixed",
+    "note": "The hairline dark dotted horizontal façade seam across the upper-floor windows of the left cream building on Chemin des Charmettes (x09) is completely gone.",
+    "image": "verify/v-flon-w11-31-v-flon-w10-30-x09-charmettes-closeup.png"
+  },
+  {
+    "id": "flon-w11-32",
+    "status": "fixed",
+    "note": "Terrasse Jean-Monnet now features warm reddish-terracotta deck paving, wider timber-decked planter islands, wooden benches, and tall white parasols.",
+    "image": "verify/v-flon-w11-32-v-flon-w10-31-x22-terrasse-deck-top.png"
+  },
+  {
+    "id": "flon-w11-33",
+    "status": "fixed",
+    "note": "Both the kerb-clipping parked car at p147-right and the stray foliage tufts poking through the concrete building façade on Chemin de Préville (p163) are completely gone.",
+    "image": "verify/v-flon-w11-33-p147-avenue-louis-ruchonnet-right.png"
+  }
+]

@@ -1,0 +1,170 @@
+[
+  {
+    "id": "slopes-w11-01",
+    "status": "improved",
+    "note": "The Avenue Juste-Olivier road bridge deck is now cleanly raised with all catenary poles, truss, and wires cleared from the carriageway, but a catenary lattice mast still slices through the adjacent pedestrian footbridge (custom/c02-juste-olivier-footbridge-catenary.png) and green terrain spikes remain on the rail wall.",
+    "image": "verify/v-slopes-w11-01.png"
+  },
+  {
+    "id": "slopes-w11-02",
+    "status": "improved",
+    "note": "The unlit pitch-black back box beside the Chemin des Délices footpath is gone and the open trench extends further south, but a large beige terrain pyramid still bulges into the east M2 track and massive stone-and-grass spikes choke the extended trench mouth in front of the south portal.",
+    "image": "custom/c01b-delices-south-trench-deep.png"
+  },
+  {
+    "id": "slopes-w11-03",
+    "status": "not_fixed",
+    "note": "Jagged grey terrain mounds still heave straight through the Avenue d'Ouchy underpass asphalt and yellow zig-zags, a solid dark-grey wall still seals the entire tunnel mouth, the thin gravel deck lip still overhangs, and the Closelet bus totem still sits on the upper rail deck.",
+    "image": "verify/v-slopes-w11-03.png"
+  },
+  {
+    "id": "slopes-w11-04",
+    "status": "improved",
+    "note": "Terrain spike heights decreased on the Parc de Milan and Ramuz walls, but sharp green grass and stone-textured sawtooth pyramids still poke straight through retaining walls in Parc de Milan (p066-unnamed-left.png), along the SBB rail wall (p087-unnamed-right.png), on Avenue des Alpes, and beside Avenue Fantaisie (p147-avenue-fantaisie-right.png).",
+    "image": "verify/v-slopes-w11-04.png"
+  },
+  {
+    "id": "slopes-w11-05",
+    "status": "fixed",
+    "note": "The standalone concrete retaining wall and twin dark dirt mounds blocking LA DÉGRIFFONNE on Avenue des Alpes are completely gone and the arched shopfronts sit cleanly along the sidewalk.",
+    "image": "verify/v-slopes-w11-05.png"
+  },
+  {
+    "id": "slopes-w11-06",
+    "status": "improved",
+    "note": "The floating white slab in Parc de Milan and single-post brown plank at Chemin des Délices are gone and the rail-yard deck now has posts, but the razor-thin beige roof strip on Avenue de l'Église-Anglaise (verify/v-slopes-w11-06-eglise.png) and a wide overhanging canopy slab on Avenue du Rond-Point (p012-avenue-du-rond-point-right.png) still float unsupported.",
+    "image": "verify/v-slopes-w11-06.png"
+  },
+  {
+    "id": "slopes-w11-07",
+    "status": "not_fixed",
+    "note": "The Avenue des Alpes service road still dead-ends into the blank concrete annex, the w10-08 passage still has the exact blocking wall, vertical corner daylight slit, and floating beige bar (verify/v-slopes-w11-07-w10-08.png), and footpaths still slam into walls at p056, p109, and p132.",
+    "image": "verify/v-slopes-w11-07.png"
+  },
+  {
+    "id": "slopes-w11-08",
+    "status": "not_fixed",
+    "note": "Mapped pedestrian way 48396709 east of Avenue des Alpes still spawns the cyclist on top of an unguarded elevated flat garage roof slab with a sheer drop-off and an open sky gap beneath the rim (p034-unnamed-chase.png).",
+    "image": "verify/v-slopes-w11-08.png"
+  },
+  {
+    "id": "slopes-w11-09",
+    "status": "improved",
+    "note": "Concrete side skirts now close the empty gaps under the upper stair treads beside the Chemin des Délices M2 overpass, but the staircase still zig-zags crookedly across the steep slope without continuous stringers or handrails.",
+    "image": "verify/v-slopes-w11-09.png"
+  },
+  {
+    "id": "slopes-w11-10",
+    "status": "not_fixed",
+    "note": "Although uphill ground-floor windows on Avenue du Rond-Point were raised, the ~2 m rocky/grass terrain ridge at Montchoisi still bulges straight into the apartment facade and slices across the entrance door, and rising asphalt still buries ground windows at p058 and p087.",
+    "image": "verify/v-slopes-w11-10.png"
+  },
+  {
+    "id": "slopes-w11-11",
+    "status": "not_fixed",
+    "note": "Turning vehicles still cut diagonally across the right curb and sidewalk on Avenue Juste-Olivier, a black car drove straight through the stationary cyclist on Avenue des Alpes (verify/v-slopes-w11-05.png), two cars clipped through each other on Avenue d'Ouchy (verify/v-slopes-w11-15.png), and an SUV tilted ~35 degrees up the Saugettes underpass bank.",
+    "image": "verify/v-slopes-w11-11.png"
+  },
+  {
+    "id": "slopes-w11-12",
+    "status": "not_fixed",
+    "note": "The sharp pale triangular sidewalk prong still cuts into the Avenue du Grammont lane, and junction wedges, orphan curb blocks, and jagged footpath edges persist at p030, p042, p043, p099, p106, and p113.",
+    "image": "verify/v-slopes-w11-12.png"
+  },
+  {
+    "id": "slopes-w11-13",
+    "status": "not_fixed",
+    "note": "The Quai Jurigoz verge along the SBB railway fence still renders as a wide smooth bare pale-beige sand embankment (also at p045-quai-jurigoz-right.png and p022-chemin-du-treyblanc-chase.png).",
+    "image": "verify/v-slopes-w11-13.png"
+  },
+  {
+    "id": "slopes-w11-14",
+    "status": "not_fixed",
+    "note": "The towering blank windowless concrete monolith and stray right-hand concrete block on Chemin de Montolivet (also p139-chemin-de-montolivet-chase.png), the blank Passage des Saugettes wall, and the blank white Parc de Milan Quonset pavilion (p064) remain unchanged.",
+    "image": "verify/v-slopes-w11-14.png"
+  },
+  {
+    "id": "slopes-w11-15",
+    "status": "not_fixed",
+    "note": "Yellow zebra crossing stripes still fuse into distorted oversized solid yellow slabs on Avenue d'Ouchy, Avenue de Mon-Loisir (verify/v-slopes-w11-15-monloisir.png), Avenue Fantaisie (p138-avenue-fantaisie-chase.png), and p071-unnamed-chase.png.",
+    "image": "verify/v-slopes-w11-15.png"
+  },
+  {
+    "id": "slopes-w11-16",
+    "status": "improved",
+    "note": "Circular metal tree grates are completely removed from grass lawns on Avenue des Acacias, Avenue Edouard-Dapples, and Chemin de Montolivet, though a few grates still straddle grass/paving edges (p049, p091), encroach on footpaths (p119), or hover slightly on park gravel slopes (p063).",
+    "image": "verify/v-slopes-w11-16.png"
+  },
+  {
+    "id": "slopes-w11-17",
+    "status": "not_fixed",
+    "note": "Roadside bushes still expose dark charcoal solid inner core spheres at Chemin du Trabandan, p042-left, p056, and p091, and trees still grow out of bare asphalt without pits on Avenue Floréal (p115) and Avenue de l'Église-Anglaise (p048-left).",
+    "image": "verify/v-slopes-w11-17.png"
+  },
+  {
+    "id": "slopes-w11-18",
+    "status": "not_fixed",
+    "note": "Yellow dashed bike lanes still cut directly across the white ZONE 30 stencil on Avenue de Cour, and white center lines plus yellow bus-bay zig-zags slice through ZONE 30 on Avenue Fantaisie (p147-avenue-fantaisie-chase.png).",
+    "image": "verify/v-slopes-w11-18.png"
+  },
+  {
+    "id": "slopes-w11-19",
+    "status": "improved",
+    "note": "The roadside tree was moved clear of the Métairie bus shelter roof (verify/v-slopes-w11-24.png), but TL bus stop totems at Jurigoz and Métairie still visibly lean ~8–12 degrees off-vertical, shelter glass stays milky opaque, and the Musée Olympique shelter clips into a steep grass/asphalt berm (custom/c08-p147-musee-olympique-shelter.png).",
+    "image": "verify/v-slopes-w11-19.png"
+  },
+  {
+    "id": "slopes-w11-20",
+    "status": "not_fixed",
+    "note": "Protruding bright beige triangular gable fascia slabs and scattered single-pixel white pinhole sparkles on dark brown pitched roofs remain unchanged on Avenue Charles Ferdinand Ramuz, Avenue des Acacias, and Chemin de Montolivet.",
+    "image": "verify/v-slopes-w11-20.png"
+  },
+  {
+    "id": "slopes-w11-21",
+    "status": "not_fixed",
+    "note": "The green grass strip still pokes through the paved retail sidewalk along Boulevard de Grancy and shop windows still display blocky low-resolution pale interior placeholder rectangles.",
+    "image": "verify/v-slopes-w11-21.png"
+  },
+  {
+    "id": "slopes-w11-22",
+    "status": "not_fixed",
+    "note": "Parked and moving cars still render front grilles as flat matte-black rectangles (or a blurry dark gradient smudge on close oncoming vehicles in custom/c12-rider-pedalling.png) with dark opaque windows lacking interior depth.",
+    "image": "verify/v-slopes-w11-22.png"
+  },
+  {
+    "id": "slopes-w11-23",
+    "status": "not_fixed",
+    "note": "Both pedestrian signal heads on Avenue de Montchoisi still face vehicle traffic instead of perpendicular across the zebra crossing, and the white stop bar is still missing on the right approach lane (also p101-avenue-de-montchoisi-chase.png).",
+    "image": "verify/v-slopes-w11-23.png"
+  },
+  {
+    "id": "slopes-w11-24",
+    "status": "not_fixed",
+    "note": "The black overhead trolleybus wire still terminates abruptly in empty blue sky above Avenue Charles Ferdinand Ramuz.",
+    "image": "verify/v-slopes-w11-24.png"
+  },
+  {
+    "id": "slopes-w11-25",
+    "status": "not_fixed",
+    "note": "Overlapping building parts still slice second-floor windows horizontally in half at Chemin de Brillancourt, and ground-floor windows still touch rooflines on low courtyard annexes (p123-chemin-des-mouettes-right.png).",
+    "image": "verify/v-slopes-w11-25.png"
+  },
+  {
+    "id": "slopes-w11-26",
+    "status": "fixed",
+    "note": "Low-hanging conifer and broadleaf branches are cleanly lifted above both Parc de Milan mapped footpaths (verify/v-slopes-w11-26.png and verify/v-slopes-w11-26-p068.png), leaving unobstructed headroom.",
+    "image": "verify/v-slopes-w11-26.png"
+  },
+  {
+    "id": "slopes-w11-27",
+    "status": "not_fixed",
+    "note": "Sunlit light-cream apartment facades on Avenue Floréal still appear slightly flat and washed out with light contact occlusion in window reveals.",
+    "image": "verify/v-slopes-w11-27.png"
+  },
+  {
+    "id": "slopes-w11-28",
+    "status": "improved",
+    "note": "The 'Janz Sports' canopy-over-sign overlap is gone on Avenue Edouard-Dapples, while the angled mono-pitch attic gable intersecting the neighboring white house remains.",
+    "image": "verify/v-slopes-w11-28.png"
+  }
+]

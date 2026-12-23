@@ -928,7 +928,7 @@ def main():
         mb_r = np.full((rows, cols), np.inf)   # the ballast itself: no way's riding cell stands on it
         # (w11, slopes-w11-02) the open trench next to a portal (the metro opens tunnel points while the
         # cover is < 5 m, Délices south) may be cut deeper: MB_PORTAL within MB_PORTAL_LEN of a portal
-        MB_PORTAL, MB_PORTAL_LEN = 5.0, 60.0
+        MB_PORTAL, MB_PORTAL_LEN = 8.5, 60.0  # (w12: the metro grade-limits the opened run, cover reaches 7.9 m)
         mb_cap = np.full((rows, cols), MB_MAX)
         for ln in mlines:
             if ln.get('id') != 'm2':  # M1 runs on streets and in the Flon trench (roads and quays own those)
@@ -1027,12 +1027,20 @@ def main():
     # untouched, except in RW_RIDE_OK boxes where two levels share grid points (flon-10: the Grand-Pont
     # sidewalk, way 1068999150, beside Ruelle du Grand-Pont / Route Helene-Monastier 3 m lower).
     wf_ = os.path.join(ROOT, 'public', 'data', 'walls', 'walls.json.gz')
+    # w12: the ground before any wall touched it, for pipeline/walls/build.py's detection (it used to read
+    # the baked height.bin, which already held the last stage 12, so the wall set drifted bake to bake)
+    try:
+        np.clip(np.round((Hn - meta['offset']) / meta['scale']), 0, 65535).astype('<u2').tofile(
+            os.path.join(ROOT, 'data-raw', 'terrain', 'height.pre-walls.bin'))
+    except OSError as e:
+        print('pre-walls heightfield not written:', e)
     if os.path.exists(wf_):
         import gzip as gzip_
         RW_REACH, RW_OFF, RW_COPING, RW_PARAPET = 3.0, 0.6, 0.15, 1.0
         RW_RIDE_OK = [(-318.0, -858.0, -262.0, -785.0)]
         walls_ = json.loads(gzip_.decompress(open(wf_, 'rb').read()))['walls']
         H_rw = Hn.copy(); rw_n = 0
+        walls_ = [w for w in walls_ if w['k'] != 'barrel']  # w12: through-barrels are render-only (no dig)
         for w in walls_:
             if w['k'] == 'portal':
                 # gare-w10-02: dig the recessed tunnel box (src/world/walls/index.js) out of the ground, the
@@ -1143,8 +1151,48 @@ def main():
                     if must.any():
                         Hn[sl] = np.where(must, np.maximum(fmin, lake + LAKE_PAD + 0.03), blk)
                         rw_e += int(must.sum())
-        rw_n += rw_e
-        print(f'retaining walls: {len(walls_)} walls, {rw_n} cell moves ({rw_e} by the face rule)')
+        # w12 (oldtown-w11-02, Rue Curtat): past a wall's ends nothing covers the bank, so a low-side vertex
+        # within a cell diagonal of an end that stands above the street level 4 m further out on the low
+        # side (the ground the wall stood on) comes down to it
+        rw_x = 0
+        for w in walls_:
+            if w['k'] == 'portal' or w.get('nt'):
+                continue
+            P = np.asarray(w['p'], float).reshape(-1, 4)
+            if len(P) < 2:
+                continue
+            for (ex, ez, _, _), (qx, qz, _, _) in ((P[0], P[1]), (P[-1], P[-2])):
+                ux, uz = ex - qx, ez - qz; L = np.hypot(ux, uz)  # outward along the wall at this end
+                if L < 1e-6:
+                    continue
+                ux, uz = ux / L, uz / L
+                # low side of the wall (w['s'] is relative to the point order)
+                (sx, sz) = (P[1][0] - P[0][0], P[1][1] - P[0][1]) if (ex, ez) == (P[0][0], P[0][1]) else (P[-1][0] - P[-2][0], P[-1][1] - P[-2][1])
+                sL = np.hypot(sx, sz) or 1.0
+                nx, nz = -sz / sL * w['s'], sx / sL * w['s']
+                j0, j1, i0, i1 = grid.window(ex - 3.5, ez - 3.5, ex + 3.5, ez + 3.5)
+                if j1 < j0 or i1 < i0:
+                    continue
+                jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+                cx, cz = grid.x0 + ii * grid.res, grid.z0 + jj * grid.res
+                sl = (slice(j0, j1 + 1), slice(i0, i1 + 1))
+                along = (cx - ex) * ux + (cz - ez) * uz
+                sd = (cx - ex) * nx + (cz - ez) * nz
+                cand = ((along > 0) & (np.hypot(cx - ex, cz - ez) < 2.9) & (sd >= 0)
+                        & ~riding2[sl] & ~lake_m[sl] & ~deck_m[sl] & ~bld_m[sl] & ~frozen[sl])
+                if not cand.any():
+                    continue
+                fx, fz = cx + nx * 4.0, cz + nz * 4.0
+                fi = np.clip(np.rint((fx - grid.x0) / grid.res).astype(int), 0, Hn.shape[1] - 1)
+                fj = np.clip(np.rint((fz - grid.z0) / grid.res).astype(int), 0, Hn.shape[0] - 1)
+                tgt = np.maximum(Hn[fj, fi], lake + LAKE_PAD + 0.03)
+                blk = Hn[sl]
+                low = cand & (blk > tgt + 0.3) & (blk > lake + LAKE_PAD)
+                if low.any():
+                    Hn[sl] = np.where(low, tgt, blk)
+                    rw_x += int(low.sum())
+        rw_n += rw_e + rw_x
+        print(f'retaining walls: {len(walls_)} walls, {rw_n} cell moves ({rw_e} by the face rule, {rw_x} at wall ends)')
 
     # --- 10b. open metro bed, again (Wave 10, slopes-w10-04): no wall bank over the M2 track
     if mb_core is not None:
@@ -1211,11 +1259,19 @@ def main():
     nb_min = ndimage.minimum_filter(out_h, size=3, mode='nearest')
     fs_tgt = np.maximum(nb_min, np.where(np.isfinite(wall_floor), wall_floor, -np.inf))
     fs_tgt = np.maximum(fs_tgt, lake + LAKE_PAD + 0.03)
-    fs = bld_m & np.isfinite(nb_min) & ~riding2 & ~lake_m & (Hn > fs_tgt + 0.01)
+    # (w12) a way's riding corner that reaches one vertex into a footprint is under the wall (the building
+    # collider keeps riders out); only real passages (riding cells deeper inside) keep their level
+    din_f = ndimage.distance_transform_edt(bld_m)
+    passage = ndimage.binary_dilation(riding2 & bld_m & (din_f >= 2), structure=np.ones((3, 3), bool), iterations=2)
+    seal_ok = ~riding2 | ~passage
+    # ...but a corner the way's centreline crosses carries the rider: such corners drop FS_RIDE_DROP at most (0.3 broke the 0.3 m step test)
+    FS_RIDE_DROP = 0.15
+    fs_tgt = np.where(riding2, np.maximum(fs_tgt, Hn - FS_RIDE_DROP), fs_tgt)
+    fs = bld_m & np.isfinite(nb_min) & seal_ok & ~lake_m & (Hn > fs_tgt + 0.01)
     if os.environ.get('CC_NO_SEAL'):
         fs[:] = False
     print(f'facade seal: {int(fs.sum())} inner-ring vertices lowered, mean {float((Hn - fs_tgt)[fs].mean()) if fs.any() else 0:.2f} m, '
-          f'{int((bld_m & np.isfinite(nb_min) & (Hn > nb_min + 0.01) & ~fs & ~riding2 & ~lake_m).sum())} held by the wall foot')
+          f'{int((bld_m & np.isfinite(nb_min) & (Hn > nb_min + 0.01) & ~fs & seal_ok & ~lake_m).sum())} held by the wall foot')
     Hn = np.where(fs, fs_tgt, Hn)
 
     # 15b. the outer ring: the DTM's building bump also spills a metre or two past the footprint, so the
@@ -1223,21 +1279,29 @@ def main():
     # of the free vertices 2-3 cells out in a 7x7 window, extrapolated towards the wall where the ground
     # falls away from it (the ring 4-5 cells out). Only lowers, by up to FS_MAX (more is a real terrace).
     FS_MAX = 3.0
+    # (w12: two rings, 2.3 / 2.9-4.3 / 6.3, measured worse: 9.8 % against 8.0 %)
+    FS_RING, FS_REF0, FS_REF1, FS_EXT1 = 1.5, 2.0, 3.2, 5.2
     d_b2 = ndimage.distance_transform_edt(~bld_m)
     free_o = ~bld_m & ~riding2 & ~lake_m & ~frozen
-    r1 = free_o & (d_b2 <= 1.5)
+    r1 = free_o & (d_b2 <= FS_RING)
 
     def ring_mean(mask):
         w = mask.astype(float)
         s_ = ndimage.uniform_filter(np.where(mask, Hn, 0.0), size=7, mode='nearest')
         c_ = ndimage.uniform_filter(w, size=7, mode='nearest')
         return np.where(c_ > 1e-6, s_ / np.maximum(c_, 1e-6), np.nan)
-    ref23 = ring_mean(~bld_m & ~lake_m & (d_b2 >= 2) & (d_b2 <= 3.2))
-    ref45 = ring_mean(~bld_m & ~lake_m & (d_b2 > 3.2) & (d_b2 <= 5.2))
+    ref23 = ring_mean(~bld_m & ~lake_m & (d_b2 >= FS_REF0) & (d_b2 <= FS_REF1))
+    ref45 = ring_mean(~bld_m & ~lake_m & (d_b2 > FS_REF1) & (d_b2 <= FS_EXT1))
     grade = np.where(np.isfinite(ref45), np.maximum(ref23 - ref45, 0.0), 0.0)
     tgt_o = ref23 + 0.75 * grade + 0.05
+    # (w12, flon-w12-06) a thin building between two levels (a shop strip with the upper road behind it)
+    # lifts the ring mean: the vertex also never stands more than FS_NB above its lowest outside neighbour
+    FS_NB = 0.3
+    # (only beside a way: its riding neighbours are the pavement; a terrace edge keeps its level)
+    nb_out = ndimage.minimum_filter(np.where(riding2 & ~bld_m & ~lake_m, Hn, np.inf), size=3, mode='nearest')
+    tgt_o = np.where(np.isfinite(nb_out), np.where(np.isfinite(tgt_o), np.minimum(tgt_o, nb_out + FS_NB), nb_out + FS_NB), tgt_o)
     tgt_o = np.maximum(tgt_o, lake + LAKE_PAD + 0.03)
-    ob = r1 & np.isfinite(ref23) & (Hn > tgt_o + 0.1) & (Hn - tgt_o <= FS_MAX)
+    ob = r1 & np.isfinite(tgt_o) & (Hn > tgt_o + 0.1) & (Hn - tgt_o <= FS_MAX)
     if os.environ.get('CC_NO_SEAL'):
         ob[:] = False
     print(f'facade seal (outer ring): {int(ob.sum())} vertices lowered, mean {float((Hn - tgt_o)[ob].mean()) if ob.any() else 0:.2f} m')
@@ -1246,7 +1310,8 @@ def main():
     out_h = np.where(bld_m, np.inf, Hn)
     nb_min = ndimage.minimum_filter(out_h, size=3, mode='nearest')
     fs_tgt = np.maximum(np.maximum(nb_min, np.where(np.isfinite(wall_floor), wall_floor, -np.inf)), lake + LAKE_PAD + 0.03)
-    fs = bld_m & np.isfinite(nb_min) & ~riding2 & ~lake_m & (Hn > fs_tgt + 0.01) & ~bool(os.environ.get('CC_NO_SEAL'))
+    fs_tgt = np.where(riding2, np.maximum(fs_tgt, Hn - FS_RIDE_DROP), fs_tgt)
+    fs = bld_m & np.isfinite(nb_min) & seal_ok & ~lake_m & (Hn > fs_tgt + 0.01) & (not os.environ.get('CC_NO_SEAL'))
     Hn = np.where(fs, fs_tgt, Hn)
 
     # --- 16. roof parks (Wave 11, stfrancois-w11-01): parks laid on a car-park roof (Mon-Repos) that the
@@ -1269,8 +1334,63 @@ def main():
             med = float(np.nanmedian(ry))
             ry = np.where(ry > med + 2.0, med, ry)
             up = np.isfinite(ry) & (ry > Hn[pj, pi]) & ~lake_m[pj, pi]
+            # (w12, stfrancois-w12-01) only vertices whose 8 neighbours are all on the roof: an edge vertex
+            # lifted alone stood as an 8 m pyramid against the Avenue Mon-Repos facade
+            on_roof = np.zeros((rows, cols), bool); on_roof[pj, pi] = True
+            inner = ndimage.binary_erosion(on_roof, structure=np.ones((3, 3), bool))
+            # (tried: riding edge vertices lift too, so footway 360123305 keeps the roof level at the edge;
+            # it brought 79 more >2 m wedges back along the facade, where that footway hugs the edge)
+            up &= inner[pj, pi]
             print(f'roof park {key}: {int(up.sum())} vertices lifted, mean {float((ry - Hn[pj, pi])[up].mean()) if up.any() else 0:.2f} m')
             Hn[pj[up], pi[up]] = ry[up]
+
+    # --- 17. riding spikes (w12, oldtown-w12-03 Curtat): a lone riding vertex left at the DTM level
+    # where a way runs along the foot of a retaining wall (wall end, near_wall cells keep their level)
+    # stood up to 3 m above every riding neighbour. It takes the median of its riding neighbours.
+    RS_MAX = 0.5
+    rs_src = riding2 & ~bld_m & ~lake_m & ~deck_m
+    nb_stack = []
+    for dj in (-1, 0, 1):
+        for di in (-1, 0, 1):
+            if dj == 0 and di == 0:
+                continue
+            sh = np.full((rows, cols), np.nan)
+            src = np.where(rs_src, Hn, np.nan)
+            sh[max(dj, 0):rows + min(dj, 0), max(di, 0):cols + min(di, 0)] = \
+                src[max(-dj, 0):rows + min(-dj, 0), max(-di, 0):cols + min(-di, 0)]
+            nb_stack.append(sh)
+    nb_stack = np.stack(nb_stack)
+    with np.errstate(all='ignore'):
+        nb_cnt = np.isfinite(nb_stack).sum(0)
+        nb_max = np.nanmax(np.where(nb_cnt > 0, nb_stack, 0.0), axis=0)
+        nb_med = np.nanmedian(np.where(nb_cnt > 0, nb_stack, 0.0), axis=0)
+    rs = rs_src & (nb_cnt >= 3) & (Hn > nb_max + RS_MAX) & (not os.environ.get('CC_NO_RS'))
+    del nb_stack
+    print(f'riding spikes: {int(rs.sum())} vertices lowered, mean {float((Hn - nb_med)[rs].mean()) if rs.any() else 0:.2f} m')
+    Hn = np.where(rs, nb_med, Hn)
+
+    # --- 18. pit fills (w12, flon-w12-04): slots the DTM keeps where a structure was removed (the LEB
+    # station opening and the sunken bowl around it on Place de l'Europe: 7 m deep slot in a 3 m bowl, 20 x 28 m, unguarded, nothing in the game fills it). Inside the
+    # box, vertices below `below` are refilled by a Laplace fill from the rim (a smooth ramp between the
+    # plaza and the lower ground). (x0, x1, z0, z1, below)
+    PIT_FILLS = [(-297.0, -277.0, -764.0, -734.0, 479.0)]
+    for x0_, x1_, z0_, z1_, below in PIT_FILLS:
+        js_, is_ = grid.nearest(np.array([x0_, x1_]), np.array([z0_, z1_]))
+        j0_, j1_ = sorted(int(v) for v in js_); i0_, i1_ = sorted(int(v) for v in is_)
+        sub = Hn[j0_ - 1:j1_ + 2, i0_ - 1:i1_ + 2].copy()
+        pit = np.zeros(sub.shape, bool)
+        pit[1:-1, 1:-1] = sub[1:-1, 1:-1] < below
+        pit &= ~(bld_m | lake_m | riding2 | deck_m)[j0_ - 1:j1_ + 2, i0_ - 1:i1_ + 2]
+        if not pit.any():
+            continue
+        f_ = np.where(pit, np.nan, sub)
+        f_[pit] = np.nanmean(np.where(pit, np.nan, sub))
+        for _ in range(400):
+            p_ = np.pad(f_, 1, mode='edge')
+            avg = (p_[:-2, 1:-1] + p_[2:, 1:-1] + p_[1:-1, :-2] + p_[1:-1, 2:]) * 0.25
+            f_[pit] = avg[pit]
+        print(f'pit fill ({x0_:.0f}, {z0_:.0f}): {int(pit.sum())} vertices raised, mean {float((f_ - sub)[pit].mean()):.2f} m')
+        Hn[j0_ - 1:j1_ + 2, i0_ - 1:i1_ + 2] = f_
 
     def pin_field(pins):
         pw = np.zeros((rows, cols))

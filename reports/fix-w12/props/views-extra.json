@@ -1,0 +1,7 @@
+[
+{"name":"poste-lantern","teleport":[-82,-578,-1.571],"wait":2500},
+{"name":"mo-near-1","teleport":[100,470,-0.3],"wait":2500},
+{"name":"flon-near","teleport":[-205,-672,-1.4],"wait":2500},
+{"name":"cathedrale-near","teleport":[40,-890,-0.6],"wait":2500},
+{"name":"croix-near","teleport":[-395,262,1.2],"wait":2500}
+]

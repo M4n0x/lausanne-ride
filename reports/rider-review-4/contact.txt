@@ -1,0 +1,13 @@
+src/player/bike-model.js
+straight L nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '1.45', 0 ], [ '1.62', 0 ] ]
+straight R nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '1.45', 0 ], [ '1.62', 0 ] ]
+lock L nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '1.45', 0 ], [ '1.62', 0 ] ]
+lock R nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '1.45', 0 ], [ '1.62', 0 ] ]
+turn L nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '1.45', 0 ], [ '1.62', 0 ] ]
+turn R nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '1.45', 0 ], [ '1.62', 0 ] ]
+half-pull L nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '0.93', 0 ], [ '1.11', 0 ] ]
+half-pull R nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '0.93', 0 ], [ '1.11', 0 ] ]
+quarter-pull L nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '0.98', 0 ], [ '1.13', 0 ] ]
+quarter-pull R nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '0.98', 0 ], [ '1.13', 0 ] ]
+release L nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '1.25', 0 ], [ '1.18', 0 ] ]
+release R nearest index / middle vertex to blade (mm), finger triangles crossing blade [ [ '1.25', 0 ], [ '1.18', 0 ] ]

@@ -1,0 +1,419 @@
+[
+ {
+  "name": "slopes-w11-12",
+  "teleport": [
+   -541.9,
+   395,
+   -2.923
+  ],
+  "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "oldtown-w11-15",
+  "teleport": [
+   -99.3,
+   -1051.2,
+   -2.706
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-w11-08",
+  "teleport": [
+   110.2,
+   -715.9,
+   1.571
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w11-01",
+  "teleport": [
+   -286.4,
+   -665.7,
+   -2.815
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w11-12",
+  "teleport": [
+   -167,
+   -653.7,
+   -0.607
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "oldtown-w11-07",
+  "teleport": [
+   -88.3,
+   -1061.5,
+   0.451
+  ],
+  "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "oldtown-w11-13",
+  "teleport": [
+   155,
+   -817,
+   2.35
+  ],
+  "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-w11-03",
+  "teleport": [
+   -216.3,
+   523.8,
+   1.852
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w11-08",
+  "teleport": [
+   -397.4,
+   -581.3,
+   1.735
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-w11-06",
+  "teleport": [
+   -155.7,
+   -708.8,
+   1.244
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-w11-08",
+  "teleport": [
+   611.3,
+   -122.3,
+   0.795
+  ],
+  "eval": "__game.setCamera(598.0, 488.0, -110.0, 616.0, 480.0, -126.0)",
+  "wait": 2000
+ },
+ {
+  "name": "slopes-w11-09",
+  "cam": [
+   -393,
+   421.5,
+   17,
+   -408,
+   419.5,
+   2
+  ],
+  "wait": 1500,
+  "eval": "__game.ctx.player.inputOverride = null;"
+ },
+ {
+  "name": "ouchy-w11-22",
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "teleport": [
+   -843.3,
+   709.7,
+   1.217
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "flon-w11-16",
+  "teleport": [
+   -269.5,
+   -695.1,
+   -1.344
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-w11-21",
+  "teleport": [
+   344.1,
+   -706.9,
+   -2.341
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-w11-25",
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "teleport": [
+   -885.6,
+   725.3,
+   -1.925
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "flon-w11-21",
+  "teleport": [
+   -271.2,
+   -551.4,
+   1.592
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w11-28",
+  "teleport": [
+   -491.3,
+   -715.4,
+   -1.235
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "gare-w11-17",
+  "teleport": [
+   19.3,
+   -419.7,
+   -1.287
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-w11-12",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+  "wait": 900
+ },
+ {
+  "name": "flon-w11-15",
+  "cam": [
+   -680,
+   495,
+   -718,
+   -710,
+   490,
+   -745
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "flon-w11-26",
+  "cam": [
+   -820,
+   496,
+   -825,
+   -792,
+   487,
+   -860
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "gare-w11-16",
+  "teleport": [
+   191,
+   -474.3,
+   2.096
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-w11-15",
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "teleport": [
+   596,
+   1009,
+   -3.029
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-w11-16",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+  "wait": 900
+ },
+ {
+  "name": "gare-w11-25",
+  "teleport": [
+   19.3,
+   -419.7,
+   -1.287
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-w11-26",
+  "cam": [
+   8,
+   499,
+   -580,
+   22,
+   499,
+   -562
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "oldtown-w11-29",
+  "teleport": [
+   59.5,
+   -1192.7,
+   0.743
+  ],
+  "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-w11-09",
+  "teleport": [
+   -687.4,
+   699.6,
+   -2.606
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-w11-15",
+  "teleport": [
+   -216.7,
+   21.7,
+   0.585
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w11-14-flon-w10-14-x16-pont-chauderon-clean",
+  "cam": [
+   -820,
+   496,
+   -825,
+   -792,
+   487,
+   -860
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "flon-w11-14-sec-x23-grand-pont-piers-under",
+  "cam": [
+   -235,
+   482,
+   -730,
+   -210,
+   485,
+   -690
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "oldtown-w11-12",
+  "cam": [
+   -52,
+   504,
+   -1056,
+   -24,
+   505,
+   -1048
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "slopes-w11-01",
+  "teleport": [
+   149.1,
+   68.3,
+   0.376
+  ],
+  "eval": "__game.setCamera(142.0, 456.0, 77.0, 155.0, 451.5, 52.0)",
+  "wait": 2000
+ },
+ {
+  "name": "slopes-w11-01-under",
+  "teleport": [
+   149.1,
+   68.3,
+   0.376
+  ],
+  "eval": "__game.setCamera(125.0, 449.0, 60.0, 155.0, 449.0, 68.0)",
+  "wait": 2000
+ },
+ {
+  "name": "flon-w11-11",
+  "teleport": [
+   -685.7,
+   -710.5,
+   -2.875
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-w11-07",
+  "teleport": [
+   623.6,
+   13.3,
+   2.976
+  ],
+  "eval": "__game.setCamera(618.0, 464.5, 4.0, 626.0, 459.0, 28.0)",
+  "wait": 2000
+ },
+ {
+  "name": "oldtown-w11-05",
+  "teleport": [
+   352,
+   -1109.9,
+   1.233
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "gare-w11-14",
+  "teleport": [
+   -882,
+   -418.6,
+   -0.285
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-w11-18",
+  "teleport": [
+   -796.8,
+   179.3,
+   -1.327
+  ],
+  "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w11-14",
+  "cam": [
+   -820,
+   496,
+   -825,
+   -792,
+   487,
+   -860
+  ],
+  "wait": 1500
+ }
+]

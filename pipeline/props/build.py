@@ -52,6 +52,29 @@ def height(x, z):
     return float(HF[j, i])
 
 
+def height_at(x, z):
+    fx, fz = (x - META['x0']) / META['res'], (z - META['z0']) / META['res']
+    i = min(max(int(fx), 0), META['cols'] - 2)
+    j = min(max(int(fz), 0), META['rows'] - 2)
+    a, b = fx - i, fz - j
+    return float((HF[j, i] * (1 - a) + HF[j, i + 1] * a) * (1 - b) + (HF[j + 1, i] * (1 - a) + HF[j + 1, i + 1] * a) * b)
+
+
+def rect_relief(x, z, h, u0, u1, v0, v1, step=0.35):
+    """Ground height range over a rectangle in the item's frame (u along its right axis, v towards its back; -v = front)."""
+    c, s = math.cos(math.radians(h)), math.sin(math.radians(h))
+    us = np.linspace(u0, u1, max(2, int(math.ceil((u1 - u0) / step)) + 1))
+    vs = np.linspace(v0, v1, max(2, int(math.ceil((v1 - v0) / step)) + 1))
+    ys = [height_at(x + u * c - v * s, z + u * s + v * c) for u in us for v in vs]
+    return max(ys) - min(ys)
+
+
+BENCH_RELIEF = 0.3     # m over the bench and the place for your feet: steeper is a bank, not a seat
+SHELTER_RELIEF = 0.35  # m over the shelter floor: the posts reach 0.4 m below the floor
+TABLE_RELIEF = 0.45    # m over a terrace table and its chairs (old-town terraces do stand on gentle slopes)
+FACADE_GAP = 0.6       # m between a signal / sign pole and any facade (the heads overhang the pole)
+
+
 # ---- ways (tunnels are not rideable at ground level)
 ways = []
 for w in ROADS:
@@ -327,12 +350,19 @@ points['lamp'] = [l for l in points['lamp'] if all(math.hypot(l[0] - a, l[1] - b
 
 # ---- walls and fences
 lines = {'wall': [], 'fence': []}
-for k in ('ways_wall', 'ways_fence', 'ways_retaining_skipped', 'pieces_kept', 'pieces_skipped_corridor', 'ways_fully_skipped'):
+for k in ('ways_wall', 'ways_fence', 'ways_retaining_skipped', 'pieces_kept', 'pieces_skipped_corridor', 'ways_fully_skipped',
+          'ways_metro_owned'):
     stats[k] = 0
+# walls the metro layer draws itself (stairwell parapets: public/data/metro/metro.json "stairwells")
+_metro = json.loads((ROOT / 'public/data/metro/metro.json').read_text())
+METRO_OWNED = {i for s in _metro.get('stairwells', []) for i in s.get('osm', [])}
 for e in OSM:
     t = e.get('tags', {})
     b = t.get('barrier')
     if e['type'] != 'way' or b not in ('wall', 'retaining_wall', 'fence', 'city_wall'):
+        continue
+    if e.get('id') in METRO_OWNED:
+        stats['ways_metro_owned'] += 1
         continue
     g = geom(e)
     if len(g) < 2 or not any(inside(*p) for p in g):
@@ -418,6 +448,16 @@ def facade(x, z, reach):
 def in_fp(x, z):
     p = Point(x, z)
     return any(fp[i].contains(p) for i in fp_tree.query(p))
+
+
+def fp_gap(x, z, reach=2.0):
+    """Distance to the nearest footprint or OSM building outline (capped at reach)."""
+    p, best = Point(x, z), reach
+    for i in fp_tree.query(p.buffer(reach)):
+        best = min(best, fp[i].exterior.distance(p))
+    for i in b_tree.query(p.buffer(reach)):
+        best = min(best, buildings[i].exterior.distance(p))
+    return best
 
 
 occupied = {}
@@ -526,7 +566,8 @@ def roadside(x, z, way, direction, off=0.55):
     c = line.interpolate(s)
     for extra_off in (off, off + 0.8, off + 1.8, off + 3.0):
         px, pz = c.x - tz * (way['half'] + extra_off), c.y + tx * (way['half'] + extra_off)
-        if clear(px, pz, 0.15) and not in_corridor(Point(px, pz), 0.9, vehicles_only=True):  # never between two lanes
+        # never between two lanes, and the head (0.4 m wide, overhanging) never in a facade
+        if clear(px, pz, 0.15) and not in_corridor(Point(px, pz), 0.9, vehicles_only=True) and fp_gap(px, pz) >= FACADE_GAP:
             return px, pz, heading_to(0, 0, -tx, -tz)
 
 
@@ -612,7 +653,8 @@ for (cx, cz), t in sorted(cafes, key=lambda c: not focus(*c[0])):
     for out_d in (1.7, 4.0, 6.3):
         for along in (0, -2.4, 2.4, -4.8, 4.8):
             x, z = qx + nx * out_d - nz * along, qz + nz * out_d + nx * along
-            if len(got) < want and clear(x, z, 0.85) and centre_dist(x, z) >= 3.0:  # umbrellas off the riding line
+            # umbrellas off the riding line; a terrace only on level paving
+            if len(got) < want and clear(x, z, 0.85) and centre_dist(x, z) >= 3.0 and rect_relief(x, z, 0, -1.0, 1.0, -1.0, 1.0) <= TABLE_RELIEF:
                 got.append((x, z))
                 occupy(x, z, 0.95)
                 extra['tables'].append((x, z, heading_to(0, 0, nx, nz) + rnd.uniform(-25, 25), um if len(got) % 2 and focus(x, z) else 0))
@@ -734,14 +776,17 @@ for x, z in json.load(open(ROOT / 'public/data/roads/busstops.json'))['stops']:
         if clear(px, pz, 0.12):
             spot = (px, pz)
             break
-    if not spot or any(math.dist(spot, (s[0], s[1])) < 8 for s in extra['stops']):
+    # one totem per stop and direction: a second pole of the same name within 15 m is a mapping duplicate
+    if not spot or any(math.dist(spot, (s[0], s[1])) < 8 or (names[s[3]] == name and math.dist(spot, (s[0], s[1])) < 15)
+                       for s in extra['stops']):
+        stats['stopsDuplicate'] = stats.get('stopsDuplicate', 0) + 1
         continue
     h = heading_to(*spot, qx, qz)
     extra['stops'].append((*spot, h, name_id(name), name_id(' '.join(refs))))
     occupy(*spot, 0.3)
     if (covered or any(b in name for b in BUSY)) and not any(math.dist(spot, (s[0], s[1])) < 18 for s in points['shelter']):
         tx, tz = (b.x - a.x) / L, (b.y - a.y) / L
-        for along, back in ((3.5, 0.6), (-3.5, 0.6), (3.5, 1.6), (-3.5, 1.6), (6, 1.0), (-6, 1.0)):
+        for along, back in ((4.6, 0.6), (-4.6, 0.6), (4.6, 1.6), (-4.6, 1.6), (6.5, 1.0), (-6.5, 1.0)):
             px, pz = spot[0] + tx * along + nx * side * back, spot[1] + tz * along + nz * side * back
             ex, ez = math.cos(math.radians(h)) * 1.7, math.sin(math.radians(h)) * 1.7
             if clear(px, pz, 0.8) and not shelter_hits_pole(px, pz, h) and all(clear(px + ex * k, pz + ez * k, 0.2) for k in (-1, 1)):
@@ -749,7 +794,36 @@ for x, z in json.load(open(ROOT / 'public/data/roads/busstops.json'))['stops']:
                 occupy(px, pz, 1.9)
                 break
 
-# pedestrian heads with push-buttons: both ends of every signalled crossing
+# pedestrian heads with push-buttons: both ends of every signalled crossing. The crossed road is the one the
+# OSM crossing way runs across (near a junction the nearest centreline is often the side street, which turned the
+# heads to face the traffic instead of the far kerb)
+cross_dir = {}
+for e in OSM:
+    if e['type'] == 'way' and e.get('tags', {}).get('footway') == 'crossing' and len(e.get('geometry', [])) >= 2:
+        g = geom(e)
+        L = math.dist(g[0], g[-1])
+        if L > 0.5:
+            for nid in e.get('nodes', []):
+                cross_dir[nid] = ((g[-1][0] - g[0][0]) / L, (g[-1][1] - g[0][1]) / L)
+
+
+def crossed_way(x, z, d):
+    """Vehicle way within 3 m of (x, z) most nearly perpendicular to the crossing direction d."""
+    best = None
+    for w, dist in near_ways(Point(x, z), 3):
+        if w['kind'] in FOOT or dist > w['half'] + 3:
+            continue
+        line = w['line']
+        s_ = line.project(Point(x, z))
+        a, b = line.interpolate(max(s_ - 1, 0)), line.interpolate(min(s_ + 1, line.length))
+        L = math.dist((a.x, a.y), (b.x, b.y)) or 1
+        along = abs(((b.x - a.x) * d[0] + (b.y - a.y) * d[1]) / L)
+        if best is None or (along, dist) < best[0]:
+            best = ((along, dist), w)
+    return best[1] if best else None
+
+
+stats['pedsByCrossingWay'] = 0
 for e in tagged:
     t = e['tags']
     if e['type'] != 'node' or t.get('highway') != 'crossing' or not (t.get('crossing') == 'traffic_signals' or t.get('crossing:signals') == 'yes'):
@@ -759,13 +833,16 @@ for e in tagged:
     if not n or any(math.dist((x, z), (a, b)) < 6 for a, b, *_ in extra['peds']):
         continue
     w = n[0]
+    if e['id'] in cross_dir:
+        w = crossed_way(x, z, cross_dir[e['id']]) or w
+        stats['pedsByCrossingWay'] += w is not n[0]
     s_ = w['line'].project(Point(x, z))
     a, b = w['line'].interpolate(max(s_ - 1, 0)), w['line'].interpolate(s_ + 1)
     L = math.dist((a.x, a.y), (b.x, b.y)) or 1
     nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
     for side in (-1, 1):
         px, pz = x + nx * side * (w['half'] + 0.65) + 1.6 * nz, z + nz * side * (w['half'] + 0.65) - 1.6 * nx
-        if clear(px, pz, 0.1):
+        if clear(px, pz, 0.1) and fp_gap(px, pz) >= FACADE_GAP:
             extra['peds'].append((px, pz, heading_to(0, 0, -nx * side, -nz * side)))
             occupy(px, pz, 0.2)
 
@@ -897,7 +974,9 @@ for x, z, h in extra['lanterns']:
         if all(math.dist((cx, cz), q[:2]) > 9 for q in hung) and all(math.dist((cx, cz), q[:2]) > 1.2 for q in extra['plates']):
             hung.append((cx, cz, heading_to(cx, cz, cx + nx, cz + nz)))
             break
-extra['lanterns'] = hung
+# raised decks the DTM does not know (lantern would hang at deck/ankle height): Hotel des Postes west terrace
+LANTERN_SKIP = [(-94.7, -577.5, 12.0)]
+extra['lanterns'] = [q for q in hung if all(math.dist(q[:2], (a, b)) > r for a, b, r in LANTERN_SKIP)]
 
 # benches and bins: not through a tree trunk; benches only where both ends touch the ground
 _t = gzip.decompress((ROOT / 'public/data/trees/trees.bin.gz').read_bytes())
@@ -909,18 +988,14 @@ def hits_trunk(g, d):
 
 
 def bench_ok(x, z, h):
+    """No trunk through it, and a bench you could sit on: the seat stays level, so the ground under it and in front
+    of it (feet) may only fall BENCH_RELIEF (the legs reach 0.35 m below the seat frame, src/world/props/geometry.js)."""
     ux, uz = math.cos(math.radians(h)) * 0.85, math.sin(math.radians(h)) * 0.85
     a, b = (x - ux, z - uz), (x + ux, z + uz)
-    return not hits_trunk(LineString([a, b]), 0.6) and abs(height_at(*a) - height_at(*b)) <= 0.2
+    return not hits_trunk(LineString([a, b]), 0.6) and rect_relief(x, z, h, -1.0, 1.0, -0.9, 0.45) <= BENCH_RELIEF
 
 
-def height_at(x, z):
-    fx, fz = (x - META['x0']) / META['res'], (z - META['z0']) / META['res']
-    i, j = int(fx), int(fz)
-    a, b = fx - i, fz - j
-    return float((HF[j, i] * (1 - a) + HF[j, i + 1] * a) * (1 - b) + (HF[j + 1, i] * (1 - a) + HF[j + 1, i + 1] * a) * b)
-
-
+stats['benchesSteep'] = sum(not bench_ok(*p) for p in points['bench'])
 points['bench'] = [p for p in points['bench'] if bench_ok(*p)]
 for k, d in (('bins', 0.55), ('tables', 1.0), ('planters', 0.6), ('racks', 1.0)):
     extra[k] = [p for p in extra[k] if not hits_trunk(Point(p[:2]), d)]
@@ -980,12 +1055,22 @@ def under_roof(x, z, h):
     return any(abs((a - x) * c + (b - z) * s) < 2.2 and abs(-(a - x) * s + (b - z) * c) < 1.2 for a, b in posts)
 
 
+def shelter_level(x, z, h):
+    """The floor (plus 0.3 m around it) is level enough for the posts, which reach 0.4 m below it."""
+    from_ = -SHELTER_W / 2 - 0.3
+    return rect_relief(x, z, h, from_, -from_, -SHELTER_D / 2 - 0.3, SHELTER_D / 2 + 0.3) <= SHELTER_RELIEF
+
+
+SHELTER_W, SHELTER_D = 3.4, 1.4  # src/world/props/format.js SHELTER
+
+
 def unposted(x, z, h):
     c, s = math.cos(math.radians(h)), math.sin(math.radians(h))
     for k in (0, 1, -1, 2, -2, 3, -3):
         px, pz = x + c * k, z + s * k
-        if not under_roof(px, pz, h) and (k == 0 or clear_of_ways(px, pz)):
+        if not under_roof(px, pz, h) and (k == 0 or clear_of_ways(px, pz)) and shelter_level(px, pz, h):
             return px, pz, h
+    stats['sheltersSteep'] = stats.get('sheltersSteep', 0) + (not any(shelter_level(x + c * k, z + s * k, h) for k in (0, 1, -1, 2, -2, 3, -3)))
 
 
 def clear_of_ways(x, z):

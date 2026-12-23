@@ -1,0 +1,164 @@
+[
+  {
+    "id": "stfrancois-w11-01",
+    "status": "improved",
+    "note": "The floating beige ceiling slabs over the Parc de Mon-Repos car-park roof lawn and footway are completely gone, revealing clear sky, but giant flat beige ceilings still hover unsupported over the Rue Centrale retaining wall (verify/ex-w11-01-centrale-p000-left.png) and span an interior courtyard (verify/ex-w11-01-courtyard-p099-left.png).",
+    "image": "verify/v-stfrancois-w11-01.png"
+  },
+  {
+    "id": "stfrancois-w11-02",
+    "status": "improved",
+    "note": "The two grey pyramids beside the Grand-Pont abutment are gone and the left half of the east Mon-Repos wall is cleaner, but large green grass mounds still bulge through the right half of that wall, stone-brick cones still jut from Rue Centrale, Rue Mathurin-Cordier's coping rail still floats, and seven giant stone-brick-and-grass pyramids now erupt along Avenue Mon-Repos.",
+    "image": "verify/v-stfrancois-w11-02.png"
+  },
+  {
+    "id": "stfrancois-w11-03",
+    "status": "improved",
+    "note": "The bright-green oval turf strip across the Place Saint-François cobblestone plaza is completely fixed, though green grass still bleeds across asphalt on Rue Mathurin-Cordier, paved sidewalks on Avenue Mon-Repos and Avenue du Tribunal-Fédéral, and the Mon-Repos park footway edge.",
+    "image": "verify/v-stfrancois-w11-03.png"
+  },
+  {
+    "id": "stfrancois-w11-04",
+    "status": "not_fixed",
+    "note": "The exact same giant white triangular corrupted facade polygon still slices diagonally across the corner shopfronts on Rue Saint-Martin beneath Pont Charles-Bessières.",
+    "image": "verify/v-stfrancois-w11-04.png"
+  },
+  {
+    "id": "stfrancois-w11-05",
+    "status": "not_fixed",
+    "note": "Overlapping double facades and the giant blank dark-grey ground-floor box on Rue Caroline—as well as sidewalk-encroaching blank boxes on Rue Saint-Pierre, Rue Marterey, and Rue du Rôtillon—are unchanged.",
+    "image": "verify/v-stfrancois-w11-05.png"
+  },
+  {
+    "id": "stfrancois-w11-06",
+    "status": "not_fixed",
+    "note": "Both the curved unsupported white-beige horizontal ribbon floating across the pink corner building on Rue Centrale and the hovering rectangular beige sky beam across the Rue Mercerie alley remain.",
+    "image": "verify/v-stfrancois-w11-06.png"
+  },
+  {
+    "id": "stfrancois-w11-07",
+    "status": "improved",
+    "note": "The giant floating white sign slab and extruded stone retaining-wall wedge are gone from Place de la Louve and glazed arches now appear on the right, but the blank dark-grey dead-end wall, cobble mound, ground-buried CINÉMA sign, and floating upper-right cream bar remain.",
+    "image": "verify/v-stfrancois-w11-07.png"
+  },
+  {
+    "id": "stfrancois-w11-08",
+    "status": "not_fixed",
+    "note": "Severe jagged triangular paving z-fighting still slices across Rue Sophie-Mercier beneath the bike, and the light-grey concrete polygon bleed persists on Rue Philippe-François-de-Langallerie.",
+    "image": "verify/v-stfrancois-w11-08.png"
+  },
+  {
+    "id": "stfrancois-w11-09",
+    "status": "improved",
+    "note": "The raised stone terrace along the west side of Hôtel des Postes is now walkable so both the rider and pedestrians stand flush on top without sinking, though a wall lantern on the terrace still sits buried at ankle height (verify/ex-w11-09-poste-corner.png).",
+    "image": "verify/v-stfrancois-w11-09.png"
+  },
+  {
+    "id": "stfrancois-w11-10",
+    "status": "not_fixed",
+    "note": "The Pont Charles-Bessières footway still slams into jagged stair-stepped stone cliffs trapping a pedestrian waist-deep beneath a floating glass shelter and floating Pont-Bessières totem, and the unrailed rooftop ledge and Rue Saint-Martin rock mound remain.",
+    "image": "verify/v-stfrancois-w11-10.png"
+  },
+  {
+    "id": "stfrancois-w11-11",
+    "status": "not_fixed",
+    "note": "The exact same curved/pinched grey metallic facade ribbon with a floating white triangular lip still peels detached off the building corner on Rue Charles-Augustin-Sainte-Beuve.",
+    "image": "verify/v-stfrancois-w11-11.png"
+  },
+  {
+    "id": "stfrancois-w11-12",
+    "status": "not_fixed",
+    "note": "Yellow BUS road stencils still collide directly across the yellow bus-bay zig-zags in front of Hôtel des Postes on Place Saint-François.",
+    "image": "verify/v-stfrancois-w11-12.png"
+  },
+  {
+    "id": "stfrancois-w11-13",
+    "status": "not_fixed",
+    "note": "Galerie Saint-François and Galeries Benjamin-Constant still render as windowless flat-grey/beige tunnels with solid opaque ceilings.",
+    "image": "verify/v-stfrancois-w11-13.png"
+  },
+  {
+    "id": "stfrancois-w11-14",
+    "status": "not_fixed",
+    "note": "Black metal railing posts still pass straight through the dark-grey flat roof slab on Rue Mercerie (now with a beige wedge poking through below), and three detached blue awnings still float on Rue Sophie-Mercier.",
+    "image": "verify/v-stfrancois-w11-14.png"
+  },
+  {
+    "id": "stfrancois-w11-15",
+    "status": "not_fixed",
+    "note": "Flat 2D black wireframe blind arches still collide with rectangular shopframes (Holy Cow, TECHNIC-HOBBY LAUSANNE), and clothing boutiques still use flat 2D grey mannequin cutouts and striped racks.",
+    "image": "verify/v-stfrancois-w11-15.png"
+  },
+  {
+    "id": "stfrancois-w11-16",
+    "status": "fixed",
+    "note": "Raising steep-street ground floors to uphill street level completely eliminated diagonally sliced ground-floor windows on Rue Mathurin-Cordier (replaced with a solid banded plinth and flush doors) and Rue Cheneau-de-Bourg (closeup/cu09-w11-16-cheneau-left.png).",
+    "image": "verify/v-stfrancois-w11-16.png"
+  },
+  {
+    "id": "stfrancois-w11-17",
+    "status": "not_fixed",
+    "note": "Saturated primary red, green, and blue horizontal fascia stripe bands—along with the reddish color bleed onto the Rue Centrale sidewalk—remain unchanged.",
+    "image": "verify/v-stfrancois-w11-17.png"
+  },
+  {
+    "id": "stfrancois-w11-18",
+    "status": "not_fixed",
+    "note": "At Passage Saint-François, the foreground pedestrian still holds both arms stiffly forward around nothing with a detached floating grey backpack and stark bald-sided haircap ring.",
+    "image": "verify/v-stfrancois-w11-18.png"
+  },
+  {
+    "id": "stfrancois-w11-19",
+    "status": "not_fixed",
+    "note": "Although no car passed during the timed Avenue Benjamin-Constant verification shot, the same overly pinched, flat-backed boxy estate/minivan rear bodywork remains visible across the district (e.g. p082-rue-marterey-chase.png).",
+    "image": "verify/v-stfrancois-w11-19.png"
+  },
+  {
+    "id": "stfrancois-w11-20",
+    "status": "not_fixed",
+    "note": "The vertical pole-mounted roadside sign at the east end of Grand-Pont still renders with the broken cream placeholder face and thick kinked black vertical bar.",
+    "image": "verify/v-stfrancois-w11-20.png"
+  },
+  {
+    "id": "stfrancois-w11-21",
+    "status": "not_fixed",
+    "note": "Washed-out pale concrete side strips still flank the narrow cobblestone center band on Rue Marterey, and sharp dark-asphalt polygons still end abruptly over cobblestones at Escaliers des Grandes-Roches, Rue Saint-François, and Rue du Petit-Chêne.",
+    "image": "verify/v-stfrancois-w11-21.png"
+  },
+  {
+    "id": "stfrancois-w11-22",
+    "status": "not_fixed",
+    "note": "Distant trolleybus overhead catenary wire segments along Avenue Benjamin-Constant still break up from sub-pixel culling, leaving hanger crossbars floating in the sky.",
+    "image": "verify/v-stfrancois-w11-22.png"
+  },
+  {
+    "id": "stfrancois-w11-23",
+    "status": "improved",
+    "note": "Tree trunks and conifer branches poking through the Parc de Mon-Repos concrete retaining wall are completely fixed, though a dark inner core still peeks slightly through the Rue Mathurin-Cordier hedge (verify/ex-w11-23-mathurin-hedge.png).",
+    "image": "verify/v-stfrancois-w11-23.png"
+  },
+  {
+    "id": "stfrancois-w11-24",
+    "status": "not_fixed",
+    "note": "Église Saint-François still has the abrupt stepping red-tile side-chapel eave lip, and the round dark shadow/AO blotch remains on the lower-left NW stone corner of Hôtel des Postes (verify/ex-w11-09-poste-corner.png).",
+    "image": "verify/v-stfrancois-w11-24.png"
+  },
+  {
+    "id": "stfrancois-w11-25",
+    "status": "improved",
+    "note": "LA DURÉE on Rue de Bourg and BG café on Rue Saint-François (closeup/cu10-w11-25-bg-cafe.png) no longer overlap window shutters and parked bikes on Avenue du Tribunal-Fédéral are cleanly separated (closeup/cu11-w11-25-bikes-tribunal.png), though BG café sits unusually high above a 1st-floor window and Allegoria Ins... is clipped on Rue Étraz.",
+    "image": "verify/v-stfrancois-w11-25.png"
+  },
+  {
+    "id": "stfrancois-w11-26",
+    "status": "not_fixed",
+    "note": "White stop bars still cross into yellow bus-bay zig-zags on Place Saint-François, white/yellow lane lines overlap on Rue Caroline, and a white turn arrow now collides directly with a yellow zebra crosswalk on Avenue Benjamin-Constant (p123-avenue-benjamin-constant-chase.png).",
+    "image": "verify/v-stfrancois-w11-26.png"
+  },
+  {
+    "id": "stfrancois-w11-27",
+    "status": "not_fixed",
+    "note": "Sunlit pale concrete sidewalks on Rue Marterey still run near-white (now with a new dark-grey triangular polygon cutting diagonally across the left sidewalk), and first-person rider forearms remain smooth (verify/ex-w11-27-first-person.png).",
+    "image": "verify/v-stfrancois-w11-27.png"
+  }
+]

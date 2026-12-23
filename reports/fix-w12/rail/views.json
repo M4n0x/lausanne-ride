@@ -1,0 +1,71 @@
+[
+ {
+  "name": "slopes-w12-05-footbridge",
+  "teleport": [
+   167,
+   98.4,
+   -1.118
+  ],
+  "wait": 3500
+ },
+ {
+  "name": "footbridge-from-above",
+  "cam": [
+   185,
+   475,
+   105,
+   155,
+   449,
+   72
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "footbridge-side",
+  "cam": [
+   200,
+   452,
+   80,
+   150,
+   450,
+   78
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "juste-olivier-track-level",
+  "cam": [
+   112,
+   451,
+   46,
+   152,
+   450,
+   66
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "top",
+  "cam": [
+   160,
+   540,
+   75.5,
+   160,
+   440,
+   75
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "marc-dufour",
+  "cam": [
+   -1140,
+   458,
+   -545,
+   -1180,
+   451,
+   -566
+  ],
+  "wait": 2000
+ }
+]

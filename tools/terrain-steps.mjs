@@ -35,7 +35,7 @@ const by = {};
 const K = (k) => (by[k] ??= { walls: 0, front: 0, peak01: 0, peak03: 0, peak10: 0, above10: 0, back: 0, dipHidden: 0, dipVisible: 0 });
 const spots = [];
 for (const w of walls) {
-  if (w.kind === 'portal') continue;
+  if (w.kind === 'portal' || w.kind === 'barrel') continue;
   const lift = w.kind === 'drop' ? 1.0 : COPING;
   const c = K(w.kind); c.walls++;
   let worst = 0, wx = 0, wz = 0, cnt = 0;

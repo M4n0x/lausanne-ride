@@ -36,6 +36,14 @@ export const HULLS = ['#e9e8e2', '#f1efe6', '#dedcd3', '#1f2b40', '#e3d8bf', '#2
 // + 7 bottle green, 8 white, 9 black, 10 teal
 export const COVERS = ['#1d2f52', '#28498a', '#4f6f8f', '#d9d6cb', '#b9ab88', '#7c8186', '#5a2329', '#2f4436', '#e6e3d8', '#2a2b2d', '#2d6170'];
 
+// Rendered footprint of a moored boat (kit.js LOD 0, scaled by len / 9 and beam / 3): the raked bow
+// reaches 4.95 m ahead of the reference centre, the transom 4.62 m (sail) / 5.24 m (motor, swim platform)
+// aft, fenders hang 1.7 m out on a 3 m beam. build.mjs spaces berths on this, not on len × beam.
+export const FOOT = Object.freeze({ fore: 4.95 / 9, aftSail: 4.62 / 9, aftMotor: 5.24 / 9, side: 1.7 / 1.5 });
+export function footprint(b) {
+  return { fore: b.len * FOOT.fore, aft: b.len * (b.type === 1 ? FOOT.aftMotor : FOOT.aftSail), half: (b.beam / 2) * FOOT.side };
+}
+
 export function encodeMoored(boats) {
   const out = [];
   for (const b of boats) {

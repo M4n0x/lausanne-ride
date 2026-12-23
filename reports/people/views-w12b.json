@@ -1,0 +1,59 @@
+[
+ {
+  "name": "ouchy-w12-16",
+  "teleport": [
+   -402.8,
+   998.1,
+   -1.978
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 7000
+ },
+ {
+  "name": "oldtown-w12-26",
+  "teleport": [
+   186.2,
+   -832.2,
+   0.541
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 7000
+ },
+ {
+  "name": "flon-w12-24",
+  "teleport": [
+   -260.8,
+   -793.4,
+   -0.589
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 7000
+ },
+ {
+  "name": "gare-w12-22",
+  "cam": [
+   -640,
+   456,
+   -455,
+   -675,
+   459,
+   -415
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "stfrancois-w12-19",
+  "teleport": [
+   -77.3,
+   -682.9,
+   1.836
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 7000
+ },
+ {
+  "name": "bench-sitters",
+  "eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-414.4,998.7);__game.setCamera(-414.4,g+1.5,1001.6,-414.4,g+0.5,998.7);})()",
+  "wait": 9000
+ }
+]

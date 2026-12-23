@@ -438,7 +438,9 @@ canopy = unary_union(roofs).buffer(2.0) if roofs else Polygon()
 # Masts, portals and wire supports stand clear of road/foot bridge decks; wires pass under them (reduced system
 # height where the deck is low, as on the real line under Avenue Juste-Olivier, Pont de Chauderon ...).
 DECK_PAD = 0.8            # mast/portal clearance around a deck footprint (m)
-SYS_LO = 0.45             # messenger above contact wire at a low-clearance (bridge) support
+SYS_LO = 0.15             # messenger above contact wire at a low-clearance (bridge) support
+DECK_HEAD_FOOT = 2.6      # no catenary steel this far above a footbridge deck (railing, people)
+DECK_HEAD_ROAD = 4.6      # ... above a road deck (vehicles)
 road_decks = []
 try:
     _rb = json.load(open(os.path.join(ROOT, 'public/data/roads/bridges.json')))
@@ -455,6 +457,8 @@ for st in _rb.get('structures', []):
     ds = np.r_[0.0, np.cumsum(np.hypot(*np.diff(S_[:, :2], axis=0).T))]
     road_decks.append({'name': st.get('name') or st['id'], 'ch': ch, 'ds': ds, 'y': S_[:, 2],
                        'thick': float(st.get('thick', 1.0)), 'foot': Polygon(ch.buffer(hw, cap_style=2)),
+                       # clear space above the deck: railings and walkers on a footbridge, vehicles on a road
+                       'head': DECK_HEAD_FOOT if st.get('style') == 'foot' else DECK_HEAD_ROAD,
                        'env': ch.buffer(hw + DECK_PAD, cap_style=2)})
 
 
@@ -469,8 +473,8 @@ def deck_levels(pt, env='env'):
 
 
 def deck_clash(pt, y0, y1, env='env'):
-    """True when a deck over pt overlaps the height range [y0, y1]."""
-    return any(u < y1 and t > y0 for u, t, _ in deck_levels(pt, env))
+    """True when a deck (from its underside up to its headroom) over pt overlaps the height range [y0, y1]."""
+    return any(u < y1 and t + d['head'] > y0 for u, t, d in deck_levels(pt, env))
 
 
 def deck_over_line(ln, y0, y1):
@@ -484,7 +488,26 @@ def deck_over_line(ln, y0, y1):
     return False
 
 
-deck_moved = {'support': 0, 'mast': 0, 'portal': 0}
+deck_moved = {'support': 0, 'mast': 0, 'portal': 0, 'portalNear': 0}
+PORTAL_STANDOFF = 12.0    # portal girder at least this far (plan) from a deck it reaches above
+
+
+def portal_near_deck(girder, ytop):
+    (gx0, gz0), (gx1, gz1) = girder.coords[0], girder.coords[-1]
+    gu = np.array([gx1 - gx0, gz1 - gz0]); gu /= np.linalg.norm(gu) + 1e-9
+    for d in road_decks:
+        if d['foot'].distance(girder) < PORTAL_STANDOFF:
+            # only a girder running alongside the deck (within 30 deg) reads as part of it
+            k = d['ch'].project(girder.centroid)
+            a_, b_ = d['ch'].interpolate(max(0.0, k - 2)), d['ch'].interpolate(min(d['ch'].length, k + 2))
+            du = np.array([b_.x - a_.x, b_.y - a_.y]); du /= np.linalg.norm(du) + 1e-9
+            if abs(float(gu @ du)) < math.cos(math.radians(30)):
+                continue
+            near = d['ch'].interpolate(k)
+            yd = float(np.interp(d['ch'].project(near), d['ds'], d['y']))
+            if ytop > yd - d['thick'] - 1.0:
+                return True
+    return False
 
 
 def support_clash(g, yr):
@@ -507,6 +530,17 @@ masts = []        # [x, z, y, heading(rad, the side it faces), height]
 portals = []      # [xa, za, ya, xb, zb, yb, beamHeightAboveRail(abs y)]
 cants = []        # cantilevers: [xMast, zMast, yRail, xTrack, zTrack, yRailTrack] (arm from mast to wire)
 occupied = []
+
+
+def add_mast(c, yc, yr, hd):
+    """New single mast at c, or an existing one within 2 m (it then carries a second cantilever)."""
+    top = yr + RAIL_TOP + CW_H + SYS_H + 0.7
+    for m in masts:
+        if math.hypot(m[0] - c[0], m[1] - c[1]) < 2.0:
+            m[4] = round(max(m[2] + m[4], top) - m[2], 2)
+            return np.array(m[:2])
+    masts.append([round(c[0], 2), round(c[1], 2), round(min(yc, yr), 2), round(hd, 3), round(top - min(yc, yr), 2)])
+    return c
 
 
 def clear_spot(p):
@@ -578,6 +612,10 @@ for w in order:
                                or any(support_clash(h[3], float(np.interp(h[2], h[1]['s'], h[1]['h'])) + RAIL_TOP) for h in grp)):
                 deck_moved['portal'] += 1
                 ytop = None
+            elif road_decks and portal_near_deck(LineString([ca, cb]), ytop):
+                # a lattice portal alongside a bridge reads as running through it: single masts there instead
+                deck_moved['portalNear'] += 1
+                ytop = None
         if ytop is not None:
             ya = bed_at(*ca)[0] if True else y0
             yb = bed_at(*cb)[0]
@@ -609,7 +647,7 @@ for w in order:
                 yr = float(np.interp(s2, w2['s'], w2['h']))
                 yc = bed_at(*c)[0]
                 hd = math.atan2(g2[0] - c[0], -(g2[1] - c[1]))
-                masts.append([round(c[0], 2), round(c[1], 2), round(min(yc, yr), 2), round(hd, 3), round(yr + RAIL_TOP + CW_H + SYS_H + 0.7 - min(yc, yr), 2)])
+                c = add_mast(c, yc, yr, hd)
                 cants.append([round(c[0], 2), round(c[1], 2), round(g2[0], 2), round(g2[1], 2), round(yr + RAIL_TOP, 2)])
                 supports[w2['id']].append(s2)
         have = supports[w['id']]
@@ -662,7 +700,7 @@ def place_single(w2, s2, prefer=None):
                 yr = float(np.interp(s2, w2['s'], w2['h']))
                 yc = bed_at(*cc)[0]
                 hd = math.atan2(g2[0] - cc[0], -(g2[1] - cc[1]))
-                masts.append([round(cc[0], 2), round(cc[1], 2), round(min(yc, yr), 2), round(hd, 3), round(yr + RAIL_TOP + CW_H + SYS_H + 0.7 - min(yc, yr), 2)])
+                cc = add_mast(cc, yc, yr, hd)
                 cants.append([round(cc[0], 2), round(cc[1], 2), round(g2[0], 2), round(g2[1], 2), round(yr + RAIL_TOP, 2)])
                 return cc
     return None
@@ -741,7 +779,7 @@ for wr in wires:
             t = i_ / n_
             pt = Point(*(A + (B - A) * t))
             yr = a_[2] + (b_[2] - a_[2]) * t
-            ym = yr + CW_H + sa + (sb - sa) * t - (min(sa, sb) - SYS_LO) * 4 * t * (1 - t)
+            ym = yr + CW_H + sa + (sb - sa) * t - max(0.0, min(sa, sb) - 0.45) * 4 * t * (1 - t)
             lv = deck_levels(pt, 'foot') if road_decks else []
             hit = [(u, d) for u, tp, d in lv if yr + 2.0 < u < ym + 0.3]
             if hit:

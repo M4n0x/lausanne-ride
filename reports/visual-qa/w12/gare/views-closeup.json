@@ -1,0 +1,64 @@
+[
+  {
+    "name": "cu01-rider-tire-clean",
+    "teleport": [-365, -344, -1.355],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x + fx*2.0 - rx*1.4, s.y + 0.65, s.z + fz*2.0 - rz*1.4, s.x + fx*0.3, s.y + 0.35, s.z + fz*0.3); })()",
+    "wait": 2000
+  },
+  {
+    "name": "cu02-p002-pillar-trap",
+    "cam": [-765, 444, -466, -777, 439, -467],
+    "wait": 1500
+  },
+  {
+    "name": "cu03-p084-buried-windows",
+    "cam": [-518, 451, -395, -532, 448, -391],
+    "wait": 1500
+  },
+  {
+    "name": "cu04-p141-sushizen-sky-sign",
+    "cam": [-335, 437.5, -148, -322, 439.5, -155],
+    "wait": 1500
+  },
+  {
+    "name": "cu05-p075-gare-floating-canopy",
+    "cam": [-258, 453, -340, -295, 452, -315],
+    "wait": 1500
+  },
+  {
+    "name": "cu06-p072-skybridge",
+    "cam": [-152, 456, -328, -162, 458, -342],
+    "wait": 1500
+  },
+  {
+    "name": "cu07-p126-doors-on-wall",
+    "cam": [517, 489.5, -308, 523, 488.5, -297],
+    "wait": 1500
+  },
+  {
+    "name": "cu08-p109-inside-wall",
+    "cam": [-285, 453, -285, -291, 448, -290],
+    "wait": 1500
+  },
+  {
+    "name": "cu09-p098-viaduct-turn",
+    "cam": [-880, 446, -412, -892, 443, -424],
+    "wait": 1500
+  },
+  {
+    "name": "cu10-car-closeup-grancy",
+    "teleport": [-402.9, -155.8, -1.151],
+    "eval": "(() => { const s = __game.ctx.player.renderState; __game.setCamera(s.x - 5.5, s.y + 1.5, s.z - 2.0, s.x - 10.5, s.y + 1.1, s.z - 5.5); })()",
+    "wait": 1800
+  },
+  {
+    "name": "cu11-p006-mornex-canopy",
+    "cam": [-642, 469, -549, -640, 468, -568],
+    "wait": 1500
+  },
+  {
+    "name": "cu12-mcba-east-plaza",
+    "cam": [-585, 459, -445, -645, 458, -425],
+    "wait": 1500
+  }
+]

@@ -1,0 +1,82 @@
+[
+ {
+  "name": "tun-probe-barre",
+  "teleport": [
+   228,
+   -1258,
+   4.71
+  ],
+  "eval": "new Promise(r=>{const M=[[-571.6,-305.45,-0.5358,0.8443,4.74,6,436.2],[-543,-350.65,0.5358,-0.8443,4.74,6,442.49],[-69.65,-151.95,0.2346,-0.9721,4.89,6,442.73],[-83.65,-117.05,-0.5675,0.8234,4.9,6,441.17],[123.7,-1264.6,-0.9959,-0.0905,4.92,6,516.93],[178.3,-1261.7,0.9987,0.0517,4.91,6,516.97]];const out=M.map(()=>({n:0,max:-99}));let inT=0,n=0;const iv=setInterval(()=>{const S=__game.ctx.layers.traffic?.sim;if(!S)return;n++;for(const c of S.cars){M.forEach((m,i)=>{const dx=c.x-m[0],dz=c.z-m[1],a=dx*m[2]+dz*m[3],l=Math.abs(dx*m[3]-dz*m[2]);if(a>-1&&a<m[5]&&l<m[4]){out[i].n++;out[i].max=Math.max(out[i].max,c.y-m[6]);}if(a<-1&&a>-30&&l<4)inT++;});}},100);setTimeout(()=>{clearInterval(iv);console.warn('TUNPROBE '+JSON.stringify({samples:n,inBarrel:inT,mouths:out.map(o=>({n:o.n,maxAboveY0:+o.max.toFixed(2)}))}));r();},30000);})",
+  "wait": 500
+ },
+ {
+  "name": "oldtown-w12-01-barre-east",
+  "cam": [
+   195,
+   519,
+   -1260,
+   172,
+   518,
+   -1262
+  ],
+  "wait": 4000
+ },
+ {
+  "name": "oldtown-w12-01-barre-east-street",
+  "cam": [
+   214,
+   520.5,
+   -1258,
+   190,
+   517.5,
+   -1261
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "tun-probe-ouchy",
+  "teleport": [
+   -60,
+   -185,
+   6.05
+  ],
+  "eval": "new Promise(r=>setTimeout(r,25000))",
+  "wait": 500
+ },
+ {
+  "name": "oldtown-w12-01-ouchy-north",
+  "cam": [
+   -64,
+   444.5,
+   -165,
+   -75,
+   442,
+   -138
+  ],
+  "wait": 4000
+ },
+ {
+  "name": "oldtown-w12-01-barre-west",
+  "cam": [
+   108,
+   519.5,
+   -1266,
+   135,
+   517.5,
+   -1264
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "oldtown-w12-01-fraisse-north",
+  "cam": [
+   -536,
+   444.5,
+   -358,
+   -562,
+   439.0,
+   -330
+  ],
+  "wait": 4000
+ }
+]

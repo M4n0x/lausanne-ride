@@ -233,3 +233,59 @@ Bell and display supports (the review's #6) and the face fixes (#7) are in the p
 - The bike model and camera rig tests pass 9/9.
 - `npm test` passes 320/325. The 5 failures are in other layers: Tour Bel-Air (buildings), trunk placement and colliders (trees), and two parked-car tests (traffic).
 - No game errors in any shot run.
+
+## Round 5: fourth Codex review (reports/rider-review-4)
+
+**Shots.** All 75 review views were shot from static builds on port 4310 (final build in `/tmp/fix5-rider`), into three sets:
+- [r5/before/](r5/before/): round 4;
+- [r5/patch/](r5/patch/): the Codex patch alone;
+- [r5/after/](r5/after/): the patch plus my changes.
+
+The sheet is [r5/before-after.png](r5/before-after.png): 16 views, before | after. Every view also has its own pair in [r5/cmp/](r5/cmp/). Moving shots differ in timing and pedestrians between runs.
+
+**Patch.** `proposed.patch` is applied in full: finger topology, thumb placement and the face sculpt.
+
+**Checks after all changes:**
+
+| Check | Result |
+|---|---|
+| Blade sweep ([r5/sweep.txt](r5/sweep.txt)) | 0 crossings in 451 frames |
+| Blade contact, review-4 `study-contact.mjs` ([r5/contact.txt](r5/contact.txt)) | 0 crossing triangles in all 12 states; nearest finger vertex 0.89–1.58 mm |
+| Opposing join normals, review-4 `check.mjs` | 0 at rest, pull and saddle |
+| Transfer sweep ([r5/transfer.txt](r5/transfer.txt)) | the 8.02° per-frame cap holds |
+
+The review-3 `contact.mjs` reads the wrong vertices now that the patch removed the webs. Use review-4's `study-contact.mjs` instead.
+
+**Per finding:**
+1. **Fused lever fingers growing out of a shelf: improved by the patch.** The palm is open and stitched to four finger loops with shared normals, and there are no right-hand digit-pair crossings at rest, pull or saddle. The two lever fingers still point forward together; varying their rest flexion is open.
+2. **Thumb and forearm look unloaded: improved by the patch.** The distal thumb is now 1.01 mm from the grip sleeve. Still open: contact shadow, flattened loaded pads, and tendon ridges through the wrist.
+3. **Shoulders and backpack in chase: improved.**
+   - The sleeve crown, and the upper-arm skin under it, are flattened on the side facing the torso's up axis, by 20% and 27%, fading out 2–7.5 cm down the arm. The shoulder line drops a little in 51-back and 32-spawn-chase. The left sleeve top still bulges in the walking view (24-push-shoulders).
+   - The pack has a soft-cloth deformation with no extra triangles. Its lower front sags under load, the contents sit slightly off-centre, the top corners slump, and the sides pinch at the lower strap anchors. The pocket also sags below its zip and moved out 1.2 cm with its zip.
+4. **Right arm through the shirt on dismount: fixed.** There is a new rib-cage exclusion, an elliptical section from the shirt profile in torso space. If the right elbow or the upper-arm midpoint is inside it, the elbow turns round the shoulder–wrist axis to the nearest clear angle. The search costs at most 28 evaluations, only when something is inside, and allocates nothing.
+   - The margin is 2 cm for the elbow when riding, rising to 4 cm for the elbow and 3.5 cm for the upper arm while walking.
+   - Worst arm point across the dismount and remount, before → after: 0.17–0.29 → 0.68–0.96 (1 = touching the inflated section; [r5/armprobe.mjs](r5/armprobe.mjs), [r5/armprobe.txt](r5/armprobe.txt)).
+   - It also fixes the stopped full-lock pose: the right elbow sat about halfway inside the chest, and now sits at its surface.
+5. **Walking and full-lock wrists: not improved.** Wrist bend ([r5/angles.txt](r5/angles.txt)), as L/R:
+
+   | Pose | Round 4 | Now |
+   |---|---|---|
+   | Stop | 16.8 / 9° | 16.8 / 9° |
+   | Ride | 14.7 / 12.9° | 14.7 / 12.9° |
+   | Turn | 9 / 6.4° | 9 / 6.4° |
+   | Push | 32 / 34.1° | 32 / 36° |
+   | Lock | 28.4 / 30.9° | 28.4 / 33° |
+
+   The arm clearance costs 2° on the right wrist. Letting the palm roll on the saddle nose, as the review suggests, is open.
+6. **Daylight through the nose: fixed by the patch.** The bridge, tip and wings are sculpted into the head, and 50-profile shows a continuous profile. The lips are unchanged.
+
+**Budget:**
+- The patch took the model from 52,700 to 56,920 triangles: the head sphere went from 32×24 to 64×56.
+- I left out the scalp cap of the head sphere, which is always under the helmet: 64×44 over 0.78π instead of 64×56. The face resolution is unchanged.
+- Tyres go from 72×12 to 60×10 rings, rim tori from 64 to 48 segments, and coil springs from 56 to 44 segments.
+- Result: **53,768 triangles** (+1,068 over round 4), 6 draw calls, 24 bones, no per-frame allocations.
+
+**Tests:**
+- The bike model and camera rig tests pass 9/9.
+- `npm test` passes 328/330. The 2 failures are in other layers: `roads.test.js` "render geometry fits the budget", and walls "no wall point on a rideable way surface".
+- No game errors or failed loads in any shot run.

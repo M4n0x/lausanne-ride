@@ -1121,10 +1121,35 @@ def wall_band(fl, floor, H, gmax, kmax=2):
     windows (ground floor buried by a steep street). None: no band within two floors."""
     for k in range(kmax):
         hi = fl['sill'] + k * fl['pitch'] - SILL_GAP
+        if fl.get('top'):
+            hi = min(hi, fl['top'] - 0.12)      # one-storey fronts: under the roof edge (QA w12 gare-08)
         lo = -1e9 if k == 0 else fl['sill'] + (k - 1) * fl['pitch'] + win_head(fl) + 0.1
         if hi - H >= max(floor, lo, gmax + HEAD) - 1e-6:
             return lo, hi, k
     return None
+
+
+def wall_backed(shopfronts, skipped):
+    """Same wall-coverage rule as pipeline/buildings/shopfronts.mjs (floorlines `cov`): a shopfront whose rendered
+    wall backs less than 1.9 m of it gets no panel there, so it is not handed over (QA w12 flon-27 / gare-11)."""
+    req = [[str(i), e['building'], *[round(v, 2) for v in e['_seg']]] for i, e in enumerate(shopfronts)]
+    rq, rs = FLOOR_REQ.replace('.json', '-sf.json'), FLOOR_RES.replace('.json', '-sf.json')
+    json.dump(req, open(rq, 'w'))
+    subprocess.run(['node', os.path.join(ROOT, 'pipeline/signs/floorlines.mjs'), rq, rs], check=True)
+    res = json.load(open(rs))
+    out = []
+    for i, e in enumerate(shopfronts):
+        seg = e.pop('_seg')
+        r = res.get(str(i))
+        if r and r.get('cov'):
+            L = math.hypot(seg[2] - seg[0], seg[3] - seg[1])
+            a = r['cov'][0] + 0.1 if r['cov'][0] > 0.05 else 0.0
+            b = r['cov'][1] - 0.1 if r['cov'][1] < L - 0.05 else L
+            if b - a < 1.9:
+                skipped['shopfront: rendered wall too short'] += 1
+                continue
+        out.append(e)
+    return out
 
 
 def glazing_fits(e, ground):
@@ -1504,7 +1529,19 @@ def main():
                     yb = max(yb, max(a['y'] for _, a in awn_in) + 0.5)
                 if sign_top is not None:
                     yb = max(yb, sign_top + 0.5)
-                if fl_ and fl_.get('bay', 0) > 0:
+                if fl_ and fl_.get('top') and end is not None:
+                    # never above the wall it hangs from (QA w12 gare-08: Sushizen Grancy over a one-storey front):
+                    # lower it beside the fascia, or no blade when the wall is too low for head room under it
+                    y_cap = fl_['top'] - 0.55
+                    if yb > y_cap:
+                        y_min = max(gmax + HEAD + 0.45, (max(a['y'] for _, a in awn_in) + 0.5) if awn_in else -1e9)
+                        if y_cap >= y_min:
+                            yb = y_cap
+                            stats['blades: lowered under the roof edge'] += 1
+                        else:
+                            end = None
+                            skipped['blade: wall too low'] += 1
+                if fl_ and fl_.get('bay', 0) > 0 and end is not None:
                     # on a pier between two windows, not out of a window pane (QA w11 gare-11)
                     cands = sorted({pier_at(fl_, f, end + d_) for d_ in (-fl_['bay'], 0.0, fl_['bay'])},
                                    key=lambda q: abs(q - end))
@@ -1534,6 +1571,8 @@ def main():
                 if not glazing_fits(e, float(max(terr.height(*a), terr.height(*b)))):
                     skipped['shopfront: no room for the glazing'] += 1
                     continue
+                flip_ = float(np.dot(np.array([f.t[1], -f.t[0]]), f.n)) < 0   # outward normal on the left of a->b
+                e['_seg'] = [float(v) for v in ((*b, *a) if flip_ else (*a, *b))]
                 shopfronts.append(e)
                 stats['shops'] += 1
     # freestanding kiosk signs (kiosks in squares, no wall near)
@@ -1580,6 +1619,7 @@ def main():
         if sg.bid in HERO_IDS:
             sg.flags |= 2
     snap_to_rendered_walls(signs, stats)
+    shopfronts[:] = wall_backed(shopfronts, skipped)
     print('signs', len(signs), dict(stats), 'skipped', dict(skipped))
     print('brands', brands_found.most_common())
     write(signs, shopfronts, stats, brands_found, n_osm, len(ovt), len(pois))

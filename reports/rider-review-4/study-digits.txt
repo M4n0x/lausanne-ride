@@ -1,0 +1,4 @@
+reports/rider-review-4/bike-model.js { triangles: 56920, drawCalls: 6, bones: 24 }
+rest triangles opposing normals 0
+pull triangles opposing normals 0
+saddle triangles opposing normals 0

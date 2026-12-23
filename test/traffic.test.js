@@ -287,3 +287,48 @@ test('rider: teleporting onto a busy lane clears the cars around it, no car body
   assert.ok(tries >= 3, `${tries} landings`);
   assert.equal(overlaps, 0, `car bodies overlapping the bike: ${overlaps} frames`);
 });
+
+test('rider stopped in a lane or in a junction: no car or bus body ever overlaps the bike (QA slopes-w12-03)', () => {
+  const sat = (a, b) => {
+    const tx = b.x - a.x, tz = b.z - a.z;
+    for (const [ax, az] of [[a.dx, a.dz], [-a.dz, a.dx], [b.dx, b.dz], [-b.dz, b.dx]]) {
+      const ra = a.hl * Math.abs(a.dx * ax + a.dz * az) + a.hw * Math.abs(-a.dz * ax + a.dx * az);
+      const rb = b.hl * Math.abs(b.dx * ax + b.dz * az) + b.hw * Math.abs(-b.dz * ax + b.dx * az);
+      if (Math.abs(tx * ax + tz * az) > ra + rb) return false;
+    }
+    return true;
+  };
+  const front = (c) => { // the leading body (bus: front section), sides 0.1 m in for the rounded body
+    const sh = Math.sin(c.heading), ch = Math.cos(c.heading), hl = c.bus ? 6 : c.T.L / 2, off = c.front - hl;
+    return { x: c.x + sh * off, z: c.z - ch * off, dx: sh, dz: -ch, hl, hw: c.T.W / 2 - 0.1 };
+  };
+  const probe = createTraffic(NET, { seed: 2, maxCars: 1, heightAt: () => 0 });
+  const busy = (j) => probe.lanes.filter((l) => l.type === 'lane' && (l.to === j || l.from === j)).length >= 6;
+  const spots = [];
+  // junctions: the bike in the middle of busy crossings near the station
+  NET.junctions.forEach((j, i) => { if (spots.length < 3 && Math.hypot(j.x + 150, j.z + 250) < 260 && busy(i)) spots.push({ x: j.x, z: j.z, heading: 0.7, at: 'junction' }); });
+  // lanes: the bike standing in the middle of a long lane, facing along it
+  for (const l of probe.lanes) {
+    if (spots.length >= 6) break;
+    if (l.type !== 'lane' || l.len < 60 || Math.hypot(l.cx + 150, l.cz + 250) > 260) continue;
+    const p = {}; elPoint(l, l.len / 2, p);
+    spots.push({ x: p.x, z: p.z, heading: Math.atan2(p.dx, -p.dz), at: 'lane' });
+  }
+  assert.ok(spots.filter((s) => s.at === 'junction').length >= 2 && spots.filter((s) => s.at === 'lane').length >= 2, `${spots.length} spots`);
+  let overlaps = 0, near = 0;
+  for (const s of spots) {
+    const sim = createTraffic(NET, { seed: 4, maxCars: 150, heightAt: () => 0 });
+    const bike = { x: s.x, z: s.z, y: 0, heading: s.heading, speed: 0 };
+    const bb = { x: bike.x, z: bike.z, dx: Math.sin(bike.heading), dz: -Math.cos(bike.heading), hl: 0.9, hw: 0.3 };
+    for (let i = 0; i < 60 * 40; i++) {
+      sim.step(1 / 60, { x: bike.x, z: bike.z }, bike);
+      for (const c of sim.cars) {
+        if (Math.abs(c.x - bike.x) > 15 || Math.abs(c.z - bike.z) > 15) continue;
+        near++;
+        if (sat(front(c), bb)) overlaps++;
+      }
+    }
+  }
+  assert.ok(near > 1000, `cars came by the bike (${near} car-frames within 15 m)`);
+  assert.equal(overlaps, 0, `car bodies overlapping the stopped bike: ${overlaps} car-frames`);
+});

@@ -249,7 +249,7 @@ def main():
 
     # ------------------------------------------------------------------ tl routes (bus lines)
     routes, route_nodes = load_routes()
-    way_nodes = {w['id']: list(w['nodes']) for w in roads['ways'] if not w.get('tunnel') and not w.get('indoor')}
+    way_nodes = {w['id']: list(w['nodes']) for w in roads['ways'] if not (w.get('tunnel') and not w.get('ys')) and not w.get('indoor')}
     route_seqs = [(r, node_sequence(r, way_nodes)) for r in routes]
     for w in roads['ways']:
         for k, nd in enumerate(w['nodes']):
@@ -267,7 +267,7 @@ def main():
     car_ways = []
     for w in roads['ways']:
         k = w['kind']
-        if w.get('tunnel') or w.get('indoor') or w.get('area'):
+        if (w.get('tunnel') and not w.get('ys')) or w.get('indoor') or w.get('area'):  # graded through-tunnels (roads tunnel_grades) carry traffic
             continue
         bus_used = w['id'] in bus_way_ids and any((a, b) in used_dir or (b, a) in used_dir for a, b in zip(w['nodes'], w['nodes'][1:]))
         if k not in CAR_KINDS:

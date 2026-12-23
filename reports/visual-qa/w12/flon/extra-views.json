@@ -1,0 +1,45 @@
+[
+  {
+    "name": "x-w12-terrasse-monolith",
+    "cam": [-325, 504, -850, -348, 494, -844],
+    "wait": 1500
+  },
+  {
+    "name": "x-w12-passerelle-buried",
+    "teleport": [-286.9, -664.3, -2.815],
+    "cam": [-295, 502, -672, -286.9, 496.5, -664.3],
+    "wait": 1500
+  },
+  {
+    "name": "x-w12-p057-deck-step",
+    "cam": [-250, 496, -782, -262, 493, -795],
+    "wait": 1500
+  },
+  {
+    "name": "x-w12-europe-tram-hedge",
+    "cam": [-286, 487, -772, -267, 480, -752],
+    "wait": 2000
+  },
+  {
+    "name": "x-w12-montbenon-obelisk",
+    "cam": [-555, 487, -562, -572, 482, -582],
+    "wait": 1500
+  },
+  {
+    "name": "x-w12-chauderon-pylons",
+    "cam": [-825, 495, -800, -796, 491, -830],
+    "wait": 1500
+  },
+  {
+    "name": "x-w12-riding-flon",
+    "teleport": [-605.7, -834, 1.922],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 };",
+    "wait": 3000
+  },
+  {
+    "name": "x-w12-first-person",
+    "teleport": [-240, -690, 1.65],
+    "eval": "__game.ctx.player.inputOverride = { throttle: 0, steer: 0 }; __game.ctx.player.cameraRig.setMode('first');",
+    "wait": 1500
+  }
+]

@@ -26,7 +26,7 @@ test('walls: no wall point on a rideable way surface', () => {
     .filter((w) => !w.bridge && !w.tunnel && !w.ys && !['elevator', 'platform', 'corridor', 'bus_stop'].includes(w.kind));
   let bad = 0;
   for (const w of walls) {
-    if (w.kind === 'portal') continue;
+    if (w.kind === 'portal' || w.kind === 'barrel') continue;
     for (const p of w.pts) {
       for (const r of ways) {
         const hw = Math.max(r.width || 2, 1.2) / 2 - 0.1, q = r.pts;

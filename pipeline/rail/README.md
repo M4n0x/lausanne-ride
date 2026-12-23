@@ -51,7 +51,8 @@ Owner: rail agent. Runtime: `src/world/rail/` (layer `rail`, colliders `rail`).
 - `pairs.py` — photo | game sheets from `reports/rail/ref/` (see `reports/rail/README.md`).
 - `deck_check.py [rail.json.gz]` — counts masts, portals, cantilevers and wire spans that run into a road or foot
   bridge deck (`public/data/roads/bridges.json`). The build keeps supports out of deck footprints and gives the
-  wires a reduced system height (flag 3 supports, `sysLo`) where they pass under a deck.
+  wires a reduced system height (flag 3 supports, `sysLo`) where they pass under a deck; no steel within 2.6 m
+  (footbridge) or 4.6 m (road) above a deck, and no lattice portal alongside a deck (single masts there).
 
 URL debug params (rail layer): `?railNow` (load at boot), `?railT=s` (shift the timetable), `?railAt=s`
 (freeze the timetable at s seconds of the hour).

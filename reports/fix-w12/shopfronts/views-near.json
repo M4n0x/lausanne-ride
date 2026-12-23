@@ -1,0 +1,102 @@
+[
+ {
+  "name": "oldtown-w11-17-neara",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+  "wait": 900,
+  "teleport": [
+   389.7498481403766,
+   -832.9898767084784,
+   0.045
+  ]
+ },
+ {
+  "name": "oldtown-w11-17-nearb",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+  "wait": 900,
+  "teleport": [
+   388.8501518596234,
+   -813.0101232915216,
+   0.045
+  ]
+ },
+ {
+  "name": "stfrancois-w11-15-neara",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+  "wait": 900,
+  "teleport": [
+   179.69449210240595,
+   -654.445398579145,
+   -2.878
+  ]
+ },
+ {
+  "name": "stfrancois-w11-15-nearb",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+  "wait": 900,
+  "teleport": [
+   184.90550789759408,
+   -673.754601420855,
+   -2.878
+  ]
+ },
+ {
+  "name": "oldtown-w11-18-neara",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x, s.y + 1.65, s.z, s.x + -1 * rx * 14, s.y + 4, s.z + -1 * rz * 14); })()",
+  "wait": 900,
+  "teleport": [
+   -101.51524800962511,
+   -869.3137266478807,
+   -2.432
+  ]
+ },
+ {
+  "name": "oldtown-w11-18-nearb",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x, s.y + 1.65, s.z, s.x + -1 * rx * 14, s.y + 4, s.z + -1 * rz * 14); })()",
+  "wait": 900,
+  "teleport": [
+   -88.48475199037489,
+   -884.4862733521193,
+   -2.432
+  ]
+ },
+ {
+  "name": "stfrancois-w11-17-neara",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+  "wait": 900,
+  "teleport": [
+   -75.95195902789241,
+   -735.772358254813,
+   1.269
+  ]
+ },
+ {
+  "name": "stfrancois-w11-17-nearb",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+  "wait": 900,
+  "teleport": [
+   -95.04804097210759,
+   -729.827641745187,
+   1.269
+  ]
+ },
+ {
+  "name": "ouchy-w11-21-neara",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()",
+  "wait": 1200,
+  "teleport": [
+   -517.8352624342876,
+   698.3729328260409,
+   -3.068
+  ]
+ },
+ {
+  "name": "ouchy-w11-21-nearb",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()",
+  "wait": 1200,
+  "teleport": [
+   -516.3647375657124,
+   678.427067173959,
+   -3.068
+  ]
+ }
+]

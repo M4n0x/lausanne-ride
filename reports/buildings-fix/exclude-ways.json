@@ -221,6 +221,106 @@
    "id": 956209883,
    "building": 621,
    "why": "indoor way of the Palais de Rumine hall, partly inside the closed hero collider rumine:hall (oldtown-w11-11)"
+  },
+  {
+   "id": 48358974,
+   "building": 1754,
+   "why": "service driveway looping over an underground garage roof (2 m step); OSM tags no passage (the tunnel=yes part is the layer -1 ramp) [w12 robot]"
+  },
+  {
+   "id": 48246286,
+   "building": 1618,
+   "why": "layer=1 driveway 25 m through the Saint-Jacques centre collider; no building_passage in OSM [w12 robot]"
+  },
+  {
+   "id": 1566675277,
+   "building": 1895,
+   "why": "parking aisle ends 2 m inside the building (garage door); no passage in OSM [w12 robot]"
+  },
+  {
+   "id": 23406978,
+   "building": 973,
+   "why": "Passerelle du Grand-Pont end that runs 17 m over/into building 973 (OSM note: 'attenant à une maison à 20 m du sol') [w12 robot]"
+  },
+  {
+   "id": 44613019,
+   "building": 973,
+   "why": "Passerelle du Grand-Pont bridge piece, 22 m inside building 973's collider; no passage in OSM [w12 robot]"
+  },
+  {
+   "id": 375289926,
+   "building": 893,
+   "why": "footway stub to a door, wholly inside the footprint, under the overhang [w12 robot]"
+  },
+  {
+   "id": 375289899,
+   "building": 893,
+   "why": "13 steps to the same door, inside the footprint [w12 robot]"
+  },
+  {
+   "id": 48473261,
+   "building": 1361,
+   "why": "footway stub wholly inside building 1361 (robot spawns inside-solid); no passage in OSM [w12 robot]"
+  },
+  {
+   "id": 1266416183,
+   "building": 1634,
+   "why": "layer=1 path 4 m into building 1634; no passage in OSM [w12 robot]"
+  },
+  {
+   "id": 1330192747,
+   "building": 1124,
+   "why": "bridge=yes footway that docks into building 1124 at an upper floor [w12 robot]"
+  },
+  {
+   "id": 414813179,
+   "building": 1124,
+   "why": "bridge=yes access=no footway that docks into building 1124 [w12 robot]"
+  },
+  {
+   "id": 988892691,
+   "building": 666,
+   "why": "service way onto building 666's low roof plaza / into its tall block; no passage in OSM [w12 robot]"
+  },
+  {
+   "id": 1060258414,
+   "building": 666,
+   "why": "layer=1 footway along building 666's sunken wall and steps; no passage in OSM [w12 robot]"
+  },
+  {
+   "id": 1077688689,
+   "building": 1099,
+   "why": "layer=1 steps running 15 m inside building 1099's footprint; no passage in OSM [w12 robot]"
+  },
+  {
+   "id": 1388024388,
+   "building": 2753,
+   "why": "footway 25 m through building 2753 (no ground opening in LOD2, no passage in OSM) [w12 robot]"
+  },
+  {
+   "id": 1267082122,
+   "building": 490,
+   "why": "sidewalk 9 m through building 490's corner (OSM sidewalk drawn across the building) [w12 robot]"
+  },
+  {
+   "id": 1281924459,
+   "building": 490,
+   "why": "sidewalk 6 m through building 490's collider (same corner) [w12 robot]"
+  },
+  {
+   "id": 375442722,
+   "building": 569,
+   "why": "layer=1 footway 24 m through the Basilique Notre-Dame (Valentin) collider; walls cross it at ground level [w12 robot]"
+  },
+  {
+   "id": 46827172,
+   "building": 138,
+   "why": "footway stub 8 m into building 138; no passage in OSM [w12 robot]"
+  },
+  {
+   "id": 362585308,
+   "building": 936,
+   "why": "footway stub ending on building 936's façade (door) [w12 robot]"
   }
  ]
 }

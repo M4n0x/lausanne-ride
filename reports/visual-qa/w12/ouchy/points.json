@@ -1,0 +1,1452 @@
+[
+ {
+  "name": "p000-avenue-edouard-rod",
+  "x": -889.9,
+  "z": 519.9,
+  "heading": -2.563,
+  "street": "Avenue Edouard-Rod",
+  "way": 24845825,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p001-unnamed",
+  "x": -877.9,
+  "z": 554.2,
+  "heading": 2.971,
+  "street": null,
+  "way": 161796859,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p002-unnamed",
+  "x": -831.6,
+  "z": 615.3,
+  "heading": -0.821,
+  "street": null,
+  "way": 541679359,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p003-chemin-des-mouettes",
+  "x": -752.9,
+  "z": 545.5,
+  "heading": 0.524,
+  "street": "Chemin des Mouettes",
+  "way": 688367376,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p004-unnamed",
+  "x": -743.5,
+  "z": 516.5,
+  "heading": 0.48,
+  "street": null,
+  "way": 1359073882,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p005-unnamed",
+  "x": -722.8,
+  "z": 607.2,
+  "heading": -2.719,
+  "street": null,
+  "way": 25119014,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p006-chemin-auguste-pidou",
+  "x": -701.4,
+  "z": 515.2,
+  "heading": 2.079,
+  "street": "Chemin Auguste-Pidou",
+  "way": 24845962,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p007-unnamed",
+  "x": -661.1,
+  "z": 603.9,
+  "heading": 2.237,
+  "street": null,
+  "way": 1091551257,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p008-avenue-frederic-cesar-de-la-",
+  "x": -639.4,
+  "z": 618.2,
+  "heading": 0.521,
+  "street": "Avenue Frédéric-César-de-La-Harpe",
+  "way": 172330210,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p009-avenue-frederic-cesar-de-la-",
+  "x": -619.2,
+  "z": 582.5,
+  "heading": -2.64,
+  "street": "Avenue Frédéric-César-de-La-Harpe",
+  "way": 172330210,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p010-avenue-frederic-cesar-de-la-",
+  "x": -610.8,
+  "z": 552.7,
+  "heading": 3.128,
+  "street": "Avenue Frédéric-César-de-La-Harpe",
+  "way": 1358270142,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p011-chemin-du-funiculaire",
+  "x": -556,
+  "z": 589.7,
+  "heading": -2.951,
+  "street": "Chemin du Funiculaire",
+  "way": 541670754,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p012-unnamed",
+  "x": -539.1,
+  "z": 567.8,
+  "heading": 0.218,
+  "street": null,
+  "way": 376837184,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p013-avenue-d-ouchy",
+  "x": -494.1,
+  "z": 600.4,
+  "heading": -2.852,
+  "street": "Avenue d'Ouchy",
+  "way": 461919241,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p014-avenue-d-ouchy",
+  "x": -469.5,
+  "z": 522.2,
+  "heading": -2.786,
+  "street": "Avenue d'Ouchy",
+  "way": 461919241,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p015-chemin-de-roseneck",
+  "x": -362.2,
+  "z": 520.6,
+  "heading": 1.839,
+  "street": "Chemin de Roseneck",
+  "way": 24839127,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p016-chemin-de-beau-rivage",
+  "x": -321.9,
+  "z": 597.7,
+  "heading": -3.122,
+  "street": "Chemin de Beau-Rivage",
+  "way": 24969090,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p017-chemin-de-beau-rivage",
+  "x": -293.7,
+  "z": 540.5,
+  "heading": -1.229,
+  "street": "Chemin de Beau-Rivage",
+  "way": 44787265,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p018-unnamed",
+  "x": -243.5,
+  "z": 587.4,
+  "heading": -2.868,
+  "street": null,
+  "way": 344984081,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p019-unnamed",
+  "x": -214.8,
+  "z": 524.2,
+  "heading": 1.852,
+  "street": null,
+  "way": 344986251,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p020-unnamed",
+  "x": -177.1,
+  "z": 535.7,
+  "heading": -1.298,
+  "street": null,
+  "way": 344984093,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p021-unnamed",
+  "x": -159.1,
+  "z": 570.2,
+  "heading": -2.87,
+  "street": null,
+  "way": 44787266,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p022-unnamed",
+  "x": -116.6,
+  "z": 582.3,
+  "heading": 1.961,
+  "street": null,
+  "way": 344986259,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p023-unnamed",
+  "x": -97,
+  "z": 555.1,
+  "heading": -1.396,
+  "street": null,
+  "way": 672536641,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p024-unnamed",
+  "x": -91.6,
+  "z": 504.9,
+  "heading": 2.616,
+  "street": null,
+  "way": 44787274,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p025-unnamed",
+  "x": -63.4,
+  "z": 524.9,
+  "heading": 0.145,
+  "street": null,
+  "way": 44853554,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p026-unnamed",
+  "x": 32.3,
+  "z": 599.2,
+  "heading": 1.052,
+  "street": null,
+  "way": 693768468,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p027-unnamed",
+  "x": 77.4,
+  "z": 501.2,
+  "heading": 0.222,
+  "street": null,
+  "way": 1101867079,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p028-avenue-de-l-elysee",
+  "x": 148.3,
+  "z": 554.6,
+  "heading": -1.082,
+  "street": "Avenue de l'Élysée",
+  "way": 130000922,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p029-avenue-de-l-elysee",
+  "x": 220.7,
+  "z": 593,
+  "heading": -1.02,
+  "street": "Avenue de l'Élysée",
+  "way": 130000922,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p030-chemin-de-montolivet",
+  "x": 234.1,
+  "z": 505.1,
+  "heading": 3.06,
+  "street": "Chemin de Montolivet",
+  "way": 24695280,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p031-chemin-de-montolivet",
+  "x": 254.6,
+  "z": 519.2,
+  "heading": -1.51,
+  "street": "Chemin de Montolivet",
+  "way": 24717841,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p032-chemin-du-pont-du-diable",
+  "x": 318.1,
+  "z": 513.7,
+  "heading": -1.643,
+  "street": "Chemin du Pont-du-Diable",
+  "way": 24717842,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p033-avenue-du-denantou",
+  "x": 385.6,
+  "z": 592.7,
+  "heading": -3.099,
+  "street": "Avenue du Denantou",
+  "way": 44785257,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p034-chemin-de-la-vuachere",
+  "x": 405.2,
+  "z": 531.5,
+  "heading": -0.445,
+  "street": "Chemin de la Vuachère",
+  "way": 248108292,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p035-chemin-de-la-vuachere",
+  "x": 412.9,
+  "z": 611.2,
+  "heading": -0.048,
+  "street": "Chemin de la Vuachère",
+  "way": 248108292,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p036-chemin-du-pont-du-diable",
+  "x": 460.4,
+  "z": 578.7,
+  "heading": -3.044,
+  "street": "Chemin du Pont-du-Diable",
+  "way": 24717845,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p037-chemin-de-la-metairie",
+  "x": 532.6,
+  "z": 591.7,
+  "heading": -3.016,
+  "street": "Chemin de la Métairie",
+  "way": 163214602,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p038-chemin-de-la-metairie",
+  "x": 555,
+  "z": 513.1,
+  "heading": 0.329,
+  "street": "Chemin de la Métairie",
+  "way": 163214602,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p039-avenue-charles-ferdinand-ram",
+  "x": 596.7,
+  "z": 501.2,
+  "heading": -1.206,
+  "street": "Avenue Charles Ferdinand Ramuz",
+  "way": 32342225,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p040-avenue-charles-ferdinand-ram",
+  "x": 635,
+  "z": 515.8,
+  "heading": 1.936,
+  "street": "Avenue Charles Ferdinand Ramuz",
+  "way": 32342225,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p041-avenue-charles-ferdinand-ram",
+  "x": 673.3,
+  "z": 530.4,
+  "heading": -1.206,
+  "street": "Avenue Charles Ferdinand Ramuz",
+  "way": 32342225,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p042-chemin-du-pont-du-diable",
+  "x": 670.7,
+  "z": 640,
+  "heading": 1.769,
+  "street": "Chemin du Pont-du-Diable",
+  "way": 24717848,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p043-chemin-du-pont-du-diable",
+  "x": 590.4,
+  "z": 623.8,
+  "heading": 1.754,
+  "street": "Chemin du Pont-du-Diable",
+  "way": 24717848,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p044-avenue-du-denantou",
+  "x": 428.9,
+  "z": 705,
+  "heading": -0.074,
+  "street": "Avenue du Denantou",
+  "way": 44785257,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p045-avenue-du-denantou",
+  "x": 415.6,
+  "z": 666.9,
+  "heading": 2.554,
+  "street": "Avenue du Denantou",
+  "way": 44785257,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p046-avenue-du-denantou",
+  "x": 384.1,
+  "z": 705.3,
+  "heading": 1.895,
+  "street": "Avenue du Denantou",
+  "way": 52169347,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p047-avenue-du-denantou",
+  "x": 313.7,
+  "z": 665.3,
+  "heading": 2.259,
+  "street": "Avenue du Denantou",
+  "way": 52169347,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p048-chemin-edouard-sandoz",
+  "x": 280.4,
+  "z": 669.8,
+  "heading": 0.575,
+  "street": "Chemin Edouard-Sandoz",
+  "way": 24717839,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p049-unnamed",
+  "x": 164.5,
+  "z": 723,
+  "heading": 2.377,
+  "street": null,
+  "way": 44785453,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p050-unnamed",
+  "x": 110.8,
+  "z": 737.8,
+  "heading": 1.178,
+  "street": null,
+  "way": 44784094,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p051-unnamed",
+  "x": 19.2,
+  "z": 705.8,
+  "heading": 2.521,
+  "street": null,
+  "way": 339247309,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p052-unnamed",
+  "x": 7.7,
+  "z": 665,
+  "heading": -1.185,
+  "street": null,
+  "way": 44784266,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p053-unnamed",
+  "x": -11,
+  "z": 689.4,
+  "heading": 2.139,
+  "street": null,
+  "way": 339387281,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p054-unnamed",
+  "x": -37.3,
+  "z": 624,
+  "heading": 0.018,
+  "street": null,
+  "way": 1494542502,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p055-unnamed",
+  "x": -55.3,
+  "z": 722.4,
+  "heading": -2.797,
+  "street": null,
+  "way": 44787271,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p056-unnamed",
+  "x": -85.9,
+  "z": 689.8,
+  "heading": -1.321,
+  "street": null,
+  "way": 44787273,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p057-unnamed",
+  "x": -125.6,
+  "z": 680.9,
+  "heading": 1.534,
+  "street": null,
+  "way": 44787273,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p058-chemin-de-beau-rivage",
+  "x": -167.6,
+  "z": 679.7,
+  "heading": -1.463,
+  "street": "Chemin de Beau-Rivage",
+  "way": 44784069,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p059-unnamed",
+  "x": -217.5,
+  "z": 643.2,
+  "heading": 1.948,
+  "street": null,
+  "way": 344993601,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p060-unnamed",
+  "x": -267.9,
+  "z": 634,
+  "heading": 2.159,
+  "street": null,
+  "way": 397986128,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p061-chemin-de-beau-rivage",
+  "x": -327.3,
+  "z": 660.7,
+  "heading": -1.656,
+  "street": "Chemin de Beau-Rivage",
+  "way": 44784069,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p062-chemin-de-beau-rivage",
+  "x": -366.9,
+  "z": 647,
+  "heading": 1.126,
+  "street": "Chemin de Beau-Rivage",
+  "way": 24969091,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p063-chemin-de-beau-rivage",
+  "x": -393.3,
+  "z": 666.3,
+  "heading": 1.503,
+  "street": "Chemin de Beau-Rivage",
+  "way": 44784066,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p064-unnamed",
+  "x": -433.8,
+  "z": 742.3,
+  "heading": 1.32,
+  "street": null,
+  "way": 1382702097,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p065-unnamed",
+  "x": -494.9,
+  "z": 705.1,
+  "heading": 1.415,
+  "street": null,
+  "way": 688004115,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p066-avenue-d-ouchy",
+  "x": -516.9,
+  "z": 686.4,
+  "heading": 0.074,
+  "street": "Avenue d'Ouchy",
+  "way": 1358270176,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p067-rue-du-liseron",
+  "x": -533.4,
+  "z": 662,
+  "heading": -1.357,
+  "street": "Rue du Liseron",
+  "way": 24857230,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p068-passage-du-liseron",
+  "x": -576.1,
+  "z": 693.9,
+  "heading": -2.925,
+  "street": "Passage du Liseron",
+  "way": 195434831,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p069-rue-du-lac",
+  "x": -605.4,
+  "z": 682.7,
+  "heading": 2.076,
+  "street": "Rue du Lac",
+  "way": 44780940,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p070-rue-du-lac",
+  "x": -619.1,
+  "z": 717.3,
+  "heading": -2.656,
+  "street": "Rue du Lac",
+  "way": 44780940,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p071-avenue-frederic-cesar-de-la-",
+  "x": -672.1,
+  "z": 674.4,
+  "heading": 0.56,
+  "street": "Avenue Frédéric-César-de-La-Harpe",
+  "way": 1376637261,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p072-unnamed",
+  "x": -690.9,
+  "z": 628.7,
+  "heading": -1.057,
+  "street": null,
+  "way": 25119014,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p073-avenue-de-rhodanie",
+  "x": -730.3,
+  "z": 704,
+  "heading": -0.966,
+  "street": "Avenue de Rhodanie",
+  "way": 956320035,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p074-avenue-de-rhodanie",
+  "x": -781.7,
+  "z": 668.6,
+  "heading": -0.978,
+  "street": "Avenue de Rhodanie",
+  "way": 541679360,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p075-unnamed",
+  "x": -808.4,
+  "z": 666.2,
+  "heading": -0.976,
+  "street": null,
+  "way": 45779408,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p076-unnamed",
+  "x": -828.7,
+  "z": 682.1,
+  "heading": 0.737,
+  "street": null,
+  "way": 956063204,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p077-quai-de-la-nautique",
+  "x": -841.5,
+  "z": 709,
+  "heading": 1.217,
+  "street": "Quai de la Nautique",
+  "way": 8020206,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p078-quai-de-la-nautique",
+  "x": -879.9,
+  "z": 723.2,
+  "heading": -1.925,
+  "street": "Quai de la Nautique",
+  "way": 8020206,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p079-quai-des-savoyards",
+  "x": -719.1,
+  "z": 796.7,
+  "heading": -0.826,
+  "street": "Quai des Savoyards",
+  "way": 796231202,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p080-avenue-de-rhodanie",
+  "x": -660.9,
+  "z": 752.8,
+  "heading": -0.971,
+  "street": "Avenue de Rhodanie",
+  "way": 5118826,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p081-unnamed",
+  "x": -632.8,
+  "z": 854.1,
+  "heading": 0.738,
+  "street": null,
+  "way": 796231204,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p082-avenue-de-rhodanie",
+  "x": -619,
+  "z": 781.8,
+  "heading": -0.97,
+  "street": "Avenue de Rhodanie",
+  "way": 1537507228,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p083-avenue-d-ouchy",
+  "x": -572.4,
+  "z": 806.3,
+  "heading": 1.637,
+  "street": "Avenue d'Ouchy",
+  "way": 24693195,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p084-avenue-d-ouchy",
+  "x": -535.4,
+  "z": 790.3,
+  "heading": -2.08,
+  "street": "Avenue d'Ouchy",
+  "way": 24693195,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p085-quai-de-belgique",
+  "x": -485.3,
+  "z": 788.4,
+  "heading": -1.462,
+  "street": "Quai de Belgique",
+  "way": 53616817,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p086-vieux-port",
+  "x": -466,
+  "z": 812.7,
+  "heading": 0.185,
+  "street": "Vieux-Port",
+  "way": 338773145,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p087-place-du-general-henri-guisa",
+  "x": -424.1,
+  "z": 773.7,
+  "heading": 2.873,
+  "street": "Place du Général Henri-Guisan",
+  "way": 24969092,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p088-place-du-general-henri-guisa",
+  "x": -386,
+  "z": 762.1,
+  "heading": -1.837,
+  "street": "Place du Général Henri-Guisan",
+  "way": 24969092,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p089-unnamed",
+  "x": -350.1,
+  "z": 834.5,
+  "heading": -1.028,
+  "street": null,
+  "way": 338980343,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p090-place-du-general-henri-guisa",
+  "x": -334.6,
+  "z": 748,
+  "heading": 1.305,
+  "street": "Place du Général Henri-Guisan",
+  "way": 24837530,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p091-place-du-general-henri-guisa",
+  "x": -302.9,
+  "z": 784,
+  "heading": -0.285,
+  "street": "Place du Général Henri-Guisan",
+  "way": 24969083,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p092-quai-de-belgique",
+  "x": -235.9,
+  "z": 781.7,
+  "heading": -1.916,
+  "street": "Quai de Belgique",
+  "way": 37994597,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p093-quai-de-belgique",
+  "x": -197,
+  "z": 769,
+  "heading": 1.349,
+  "street": "Quai de Belgique",
+  "way": 37994597,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p094-quai-de-belgique",
+  "x": -115.8,
+  "z": 760.5,
+  "heading": 1.647,
+  "street": "Quai de Belgique",
+  "way": 37994597,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p095-quai-d-ouchy",
+  "x": -44.7,
+  "z": 776.5,
+  "heading": -1.197,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p096-quai-d-ouchy",
+  "x": -6.5,
+  "z": 791.4,
+  "heading": 1.931,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p097-quai-d-ouchy",
+  "x": 31.7,
+  "z": 806.3,
+  "heading": -1.196,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p098-unnamed",
+  "x": 88.3,
+  "z": 768.4,
+  "heading": -3.043,
+  "street": null,
+  "way": 44784094,
+  "kind": "path",
+  "bridge": false
+ },
+ {
+  "name": "p099-quai-d-ouchy",
+  "x": 108,
+  "z": 836.3,
+  "heading": -1.196,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p100-quai-d-ouchy",
+  "x": 146.2,
+  "z": 851.3,
+  "heading": 1.945,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p101-quai-d-ouchy",
+  "x": 184.3,
+  "z": 866.4,
+  "heading": -1.191,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p102-chemin-edouard-sandoz",
+  "x": 255.2,
+  "z": 746.5,
+  "heading": 0.265,
+  "street": "Chemin Edouard-Sandoz",
+  "way": 24717839,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p103-unnamed",
+  "x": 263.1,
+  "z": 845.7,
+  "heading": -1.118,
+  "street": null,
+  "way": 34642907,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p104-unnamed",
+  "x": 315.8,
+  "z": 848.4,
+  "heading": 0.743,
+  "street": null,
+  "way": 26571623,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p105-unnamed",
+  "x": 341.3,
+  "z": 816.4,
+  "heading": -2.533,
+  "street": null,
+  "way": 26571623,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p106-unnamed",
+  "x": 375.3,
+  "z": 851.7,
+  "heading": 2.695,
+  "street": null,
+  "way": 338790617,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p107-unnamed",
+  "x": 451.4,
+  "z": 796.3,
+  "heading": 1.196,
+  "street": null,
+  "way": 26571624,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p108-avenue-du-denantou",
+  "x": 488,
+  "z": 796.1,
+  "heading": 2.356,
+  "street": "Avenue du Denantou",
+  "way": 541572134,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p109-avenue-du-denantou",
+  "x": 520.8,
+  "z": 820.4,
+  "heading": -1.103,
+  "street": "Avenue du Denantou",
+  "way": 541572134,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p110-avenue-du-general-guisan",
+  "x": 549.1,
+  "z": 832.8,
+  "heading": 1.902,
+  "street": "Avenue du Général Guisan",
+  "way": 32342223,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p111-avenue-du-general-guisan",
+  "x": 588.2,
+  "z": 844.9,
+  "heading": -1.346,
+  "street": "Avenue du Général Guisan",
+  "way": 32342223,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p112-avenue-du-general-guisan",
+  "x": 642.8,
+  "z": 853.3,
+  "heading": -1.515,
+  "street": "Avenue du Général Guisan",
+  "way": 553754323,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p113-chemin-de-champittet",
+  "x": 686.4,
+  "z": 788.2,
+  "heading": -2.678,
+  "street": "Chemin de Champittet",
+  "way": 24678748,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p114-chemin-du-manoir",
+  "x": 698.4,
+  "z": 765.8,
+  "heading": -1.533,
+  "street": "Chemin du Manoir",
+  "way": 327810105,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p115-unnamed",
+  "x": 644.5,
+  "z": 878.7,
+  "heading": 0.375,
+  "street": null,
+  "way": 1355408664,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p116-avenue-de-la-tour-haldimand",
+  "x": 609.6,
+  "z": 955.6,
+  "heading": -2.754,
+  "street": "Avenue de la Tour Haldimand",
+  "way": 25738307,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p117-unnamed",
+  "x": 574.9,
+  "z": 958.8,
+  "heading": -1.916,
+  "street": null,
+  "way": 338790650,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p118-unnamed",
+  "x": 545.1,
+  "z": 973.4,
+  "heading": -3.011,
+  "street": null,
+  "way": 45569157,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p119-unnamed",
+  "x": 516,
+  "z": 901,
+  "heading": 2.278,
+  "street": null,
+  "way": 338768261,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p120-quai-d-ouchy",
+  "x": 489.6,
+  "z": 986.2,
+  "heading": -1.194,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p121-quai-d-ouchy",
+  "x": 451.5,
+  "z": 971.2,
+  "heading": 1.945,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p122-quai-d-ouchy",
+  "x": 413.3,
+  "z": 956.2,
+  "heading": -1.197,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p123-unnamed",
+  "x": 402.1,
+  "z": 881.7,
+  "heading": -0.935,
+  "street": null,
+  "way": 338790617,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p124-unnamed",
+  "x": 367.8,
+  "z": 892.3,
+  "heading": -1.352,
+  "street": null,
+  "way": 45569157,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p125-unnamed",
+  "x": 330.3,
+  "z": 950.6,
+  "heading": 2.731,
+  "street": null,
+  "way": 345037915,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p126-quai-d-ouchy",
+  "x": 298.8,
+  "z": 911.3,
+  "heading": 1.944,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p127-quai-d-ouchy",
+  "x": 222.4,
+  "z": 881.7,
+  "heading": 1.951,
+  "street": "Quai d'Ouchy",
+  "way": 37538271,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p128-unnamed",
+  "x": -440.9,
+  "z": 987.6,
+  "heading": -2.907,
+  "street": null,
+  "way": 119156518,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p129-vieux-port",
+  "x": -496.9,
+  "z": 888.3,
+  "heading": 0.425,
+  "street": "Vieux-Port",
+  "way": 338773145,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p130-unnamed",
+  "x": -507.5,
+  "z": 961.8,
+  "heading": 1.544,
+  "street": null,
+  "way": 85636967,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p131-unnamed",
+  "x": -527.5,
+  "z": 871.5,
+  "heading": 2.191,
+  "street": null,
+  "way": 338684265,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p132-unnamed",
+  "x": -561.5,
+  "z": 927.6,
+  "heading": 0.647,
+  "street": null,
+  "way": 85636957,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p133-unnamed",
+  "x": -576,
+  "z": 898.4,
+  "heading": -0.01,
+  "street": null,
+  "way": 338684266,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p134-quai-des-savoyards",
+  "x": -625.4,
+  "z": 883.3,
+  "heading": 2.319,
+  "street": "Quai des Savoyards",
+  "way": 35603492,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p135-jetee-d-osches",
+  "x": -646.2,
+  "z": 988.8,
+  "heading": -2.887,
+  "street": "Jetée d'Osches",
+  "way": 24509117,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p136-quai-de-la-nautique",
+  "x": -776.4,
+  "z": 927.4,
+  "heading": 1.626,
+  "street": "Quai de la Nautique",
+  "way": 32851947,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p137-quai-de-la-nautique",
+  "x": -857.6,
+  "z": 919.1,
+  "heading": 1.839,
+  "street": "Quai de la Nautique",
+  "way": 32851947,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p138-jetee-d-osches",
+  "x": -656.5,
+  "z": 1028.5,
+  "heading": 0.253,
+  "street": "Jetée d'Osches",
+  "way": 24509117,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p139-unnamed",
+  "x": -521.3,
+  "z": 999.4,
+  "heading": 0.235,
+  "street": null,
+  "way": 338686350,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p140-quai-jean-pascal-delamuraz",
+  "x": -480.2,
+  "z": 1011.3,
+  "heading": -0.851,
+  "street": "Quai Jean-Pascal-Delamuraz",
+  "way": 85636959,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p141-unnamed",
+  "x": -408.3,
+  "z": 1000.4,
+  "heading": 1.163,
+  "street": null,
+  "way": 338684270,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p142-quai-de-belgique",
+  "x": 555.6,
+  "z": 1043.5,
+  "heading": 1.976,
+  "street": "Quai de Belgique",
+  "way": 72442950,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p143-quai-d-ouchy",
+  "x": 595.8,
+  "z": 1011,
+  "heading": -3.029,
+  "street": "Quai d'Ouchy",
+  "way": 45871571,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p144-sentier-des-rives-du-lac",
+  "x": 663.3,
+  "z": 1044.3,
+  "heading": -1.407,
+  "street": "Sentier des Rives du Lac",
+  "way": 85200448,
+  "kind": "footway",
+  "bridge": false
+ }
+]

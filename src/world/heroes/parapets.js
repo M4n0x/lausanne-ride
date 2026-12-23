@@ -10,3 +10,5 @@ export function parapetPoints(p) {
   });
 }
 export const PARAPET_H = 0.95;
+/** Half thickness of the drawn parapet with its coping overhang (builders.js parapet(): 0.22 + 0.05). */
+export const PARAPET_HALF = 0.27;

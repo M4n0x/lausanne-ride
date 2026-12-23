@@ -4,10 +4,12 @@
 //     stage, corner turrets and green copper spire
 //   - Hôtel des Postes (1900), Banque Cantonale Vaudoise (1903) and Place Saint-François 16 (UBS): limestone
 //     palaces with rusticated ground floors, columns, cornices, balustrades, slate mansards and dormers
+//   - Chapelle de Guillaume Tell on Montbenon (chapel.js, hand-built; in both LOD groups, it is far from the square)
 // Data: public/data/hero-stfrancois/stfrancois.json (pipeline/hero-stfrancois/build.mjs). Geometry is generated
 // here (build.js, Node-safe) in two LODs: 'near' (within NEAR_DIST of the square) and 'far'. One mesh per material
 // and LOD → ≤ 6 draw calls on screen. CPU per frame: one distance test.
 import { buildStFrancois } from './build.js';
+import { buildChapel } from './chapel.js';
 import { DATA_FILE, HIDDEN_IDS } from './colliders.js';
 import { loadPbrSet } from '../../core/pbr.js';
 
@@ -88,7 +90,7 @@ export default {
     const { THREE, scene, assets } = ctx;
     const data = await assets.loadJSON(DATA_FILE);
     // hide the generic buildings we replace (ARCHITECTURE §5.6)
-    const ids = data.buildings.flatMap((b) => b.ids);
+    const ids = [...data.buildings.flatMap((b) => b.ids), ...(data.chapel?.ids ?? [])];
     const hidden = (ctx.hiddenBuildings ??= new Set());
     for (const id of ids) hidden.add(id);
     ctx.events?.emit?.('buildings:hidden', { ids });
@@ -108,6 +110,11 @@ export default {
         builders.push(builder);
         (stats.buildings[bd.key] ??= {})[lod] = st[bd.key];
         await frame();
+      }
+      if (data.chapel) {
+        const { builder, triangles } = buildChapel(data.chapel);
+        builders.push(builder);
+        (stats.buildings[data.chapel.key] ??= {})[lod] = triangles;
       }
       const meshes = toMeshes(THREE, builders, mats, lod);
       const grp = new THREE.Group();

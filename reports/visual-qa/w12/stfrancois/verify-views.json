@@ -1,0 +1,541 @@
+[
+  {
+    "name": "v-stfrancois-w11-01",
+    "teleport": [
+      454.5,
+      -615.7,
+      0.551
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-02__setup",
+    "teleport": [
+      691.4,
+      -559,
+      1.878
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-stfrancois-w11-02",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-stfrancois-w11-03",
+    "teleport": [
+      -25.7,
+      -645.6,
+      1.216
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-04",
+    "teleport": [
+      174.6,
+      -744.2,
+      2.096
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-05",
+    "cam": [
+      365,
+      524,
+      -776,
+      353,
+      524,
+      -792
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w11-06",
+    "teleport": [
+      -155.7,
+      -708.8,
+      1.244
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-07",
+    "cam": [
+      -104,
+      491,
+      -812,
+      -96,
+      488,
+      -821
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w11-08",
+    "teleport": [
+      110.2,
+      -715.9,
+      1.571
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-09",
+    "teleport": [
+      -93.8,
+      -563.7,
+      0.205
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-10",
+    "teleport": [
+      223,
+      -724.3,
+      0.735
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-11__setup",
+    "teleport": [
+      422,
+      -711.7,
+      -0.988
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-stfrancois-w11-11",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-stfrancois-w11-12__setup",
+    "teleport": [
+      -46.1,
+      -567.9,
+      1.797
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-stfrancois-w11-12",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-stfrancois-w11-13",
+    "teleport": [
+      74.7,
+      -624.8,
+      0.258
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-14__setup",
+    "teleport": [
+      82.7,
+      -815.8,
+      1.406
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-stfrancois-w11-14",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-stfrancois-w11-15__setup",
+    "teleport": [
+      182.3,
+      -664.1,
+      -2.878
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-stfrancois-w11-15",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-stfrancois-w11-16__setup",
+    "teleport": [
+      606.3,
+      -797.9,
+      -2.997
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-stfrancois-w11-16",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-stfrancois-w11-17__setup",
+    "teleport": [
+      -85.5,
+      -732.8,
+      1.269
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-stfrancois-w11-17",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-stfrancois-w11-18",
+    "teleport": [
+      -77.3,
+      -682.9,
+      1.836
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-19",
+    "teleport": [
+      141,
+      -553.2,
+      1.793
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-20",
+    "cam": [
+      -147,
+      495.2,
+      -612,
+      -135,
+      492.2,
+      -622
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w11-21",
+    "teleport": [
+      344.1,
+      -706.9,
+      -2.341
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-22",
+    "teleport": [
+      259.4,
+      -555.4,
+      -2.622
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-stfrancois-w11-23__setup",
+    "teleport": [
+      672.8,
+      -659.7,
+      -1.896
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-stfrancois-w11-23",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-stfrancois-w11-24",
+    "cam": [
+      -68,
+      501,
+      -636,
+      -52,
+      501,
+      -622
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w11-25__setup",
+    "teleport": [
+      20.8,
+      -656.1,
+      -1.638
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-stfrancois-w11-25",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-stfrancois-w11-26",
+    "cam": [
+      8,
+      499,
+      -580,
+      22,
+      499,
+      -562
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "v-stfrancois-w11-27",
+    "teleport": [
+      378.5,
+      -735.9,
+      -2.14
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "ex-w11-01-monrepos-p146",
+    "teleport": [
+      488.3,
+      -572.8,
+      2.119
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "ex-w11-01-centrale-p000-left__setup",
+    "teleport": [
+      -159,
+      -707.7,
+      -1.898
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "ex-w11-01-centrale-p000-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "ex-w11-01-courtyard-p099-left__setup",
+    "teleport": [
+      221.3,
+      -605.8,
+      -0.633
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "ex-w11-01-courtyard-p099-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "ex-w11-02-mathurin-left__setup",
+    "teleport": [
+      606.3,
+      -797.9,
+      -2.997
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "ex-w11-02-mathurin-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "ex-w11-02-grandpont-abutment",
+    "cam": [
+      -146,
+      487.5,
+      -707,
+      -162,
+      489.5,
+      -715
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "ex-w11-03-bethusy-right__setup",
+    "teleport": [
+      644.9,
+      -760.6,
+      -1.439
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "ex-w11-03-bethusy-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "ex-w11-03-monrepos-p147",
+    "teleport": [
+      537.5,
+      -555.8,
+      -0.534
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "ex-w11-06-mercerie-right__setup",
+    "teleport": [
+      65.3,
+      -817.4,
+      -1.373
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "ex-w11-06-mercerie-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "ex-w11-08-langallerie",
+    "teleport": [
+      322.9,
+      -648,
+      2.132
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "ex-w11-09-poste-corner",
+    "cam": [
+      -96,
+      498.5,
+      -590,
+      -76,
+      499.5,
+      -568
+    ],
+    "wait": 2000
+  },
+  {
+    "name": "ex-w11-10-bessieres-ledge",
+    "teleport": [
+      125.2,
+      -792,
+      1.378
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "ex-w11-10-stmartin-left__setup",
+    "teleport": [
+      196.9,
+      -761.6,
+      0.528
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "ex-w11-10-stmartin-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "ex-w11-14-mercerie-right__setup",
+    "teleport": [
+      65.3,
+      -817.4,
+      -1.373
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "ex-w11-14-mercerie-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "ex-w11-23-mathurin-hedge",
+    "teleport": [
+      606.3,
+      -797.9,
+      -2.997
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "ex-w11-27-first-person__setup",
+    "teleport": [
+      -85,
+      -588,
+      1.72
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "ex-w11-27-first-person",
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig.setMode('first')",
+    "wait": 2000
+  },
+  {
+    "name": "ex-ride-stfrancois-setup",
+    "teleport": [
+      -35.0,
+      -567.0,
+      1.57
+    ],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1500
+  },
+  {
+    "name": "ex-ride-stfrancois-moving",
+    "eval": "__game.ctx.player.inputOverride = { throttle: 1, steer: 0.05 }",
+    "wait": 3500
+  },
+  {
+    "name": "ex-ride-stfrancois-stop",
+    "eval": "__game.ctx.player.inputOverride = null",
+    "wait": 500
+  }
+]

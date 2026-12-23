@@ -220,3 +220,13 @@ Re-run `pipeline/walls/build.py --heights`, quays and landmarks afterwards.
 - **14, façade aprons.** This covers free ground within 2 cells of a footprint and 5 cells of a way's riding cells. It
   drops to the nearest riding level + 0.15 m + 12% per metre where it stands 0.8–3.5 m above that. It only lowers
   (about 7.5k cells, mean 1.7 m), and it fixed the mound at the end of the Place de la Louve alley.
+
+## Wave 12 stages (after 16, roof parks)
+
+- **17, riding spikes:** a riding vertex (not a building, lake or deck vertex) that stands more than `RS_MAX`
+  (0.5 m) above all of its riding 8-neighbours takes their median. It needs at least 3 such neighbours. The case it
+  targets: wall ends that left a single core vertex at the DTM level. `CC_NO_RS=1` skips it.
+- **18, pit fills:** `PIT_FILLS` boxes (x0, x1, z0, z1, below). Inside a box, vertices below `below` get a Laplace
+  fill from the rim. The one listed box is the Place de l'Europe slot, a structure removed from the DTM.
+- **16, roof parks:** only vertices whose 8 neighbours are all on the roof grid get lifted.
+- **15b, outer ring:** a vertex stays at most `FS_NB` (0.3 m) above its lowest riding neighbour.

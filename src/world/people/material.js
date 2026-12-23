@@ -302,7 +302,7 @@ if (reg == ${REGION.TORSO}) {
     col = mix(col, mix(skinC, hairC, 0.35) * 0.85, pl * 0.8);
   }
   if (crop) {
-    col = mix(skinC, hairC * 0.8, (0.78 + 0.18 * pNoise(b.xy * 1500.0 + b.z * 900.0)) * smoothstep(0.0, 0.25, vT)); // fades into the skin at the hairline
+    col = mix(mix(skinC, hairC * 0.7, 0.55), hairC * 0.8, (0.78 + 0.18 * pNoise(b.xy * 1500.0 + b.z * 900.0)) * smoothstep(0.0, 0.25, vT)); // fades into the shaded scalp at the hairline (no pale ring)
   }
   // sheen: a broken highlight band across the upper head, along the strands
   vec3 nv = normalize(vNormal); if (!pFront) nv = -nv;
@@ -312,7 +312,7 @@ if (reg == ${REGION.TORSO}) {
   rough = curly ? 0.6 : 0.42;
   // ragged ends and the outer strand shell: alpha-tested strands break the silhouette
   if (reg == ${REGION.FUZZ}) { if (strand < 0.62 - 0.1 * vT) discard; col *= 0.92; }
-  else if (vT < 0.14 && !crop && reg == ${REGION.HAIR} && strand < (0.14 - vT) / 0.14 * 0.85) discard;
+  else if (vT < 0.14 && !crop && reg == ${REGION.HAIR} && strand < (0.14 - vT) / 0.14 * 0.55) discard;
   if (!pFront) col *= 0.6; // inside of the hair volume
 } else if (reg == ${REGION.SKIRT}) {
   col = botC; cloth = 1.0;
@@ -321,6 +321,8 @@ if (reg == ${REGION.TORSO}) {
   col = accC; cloth = 1.0;
 } else if (reg == ${REGION.BAG}) {
   col = accC; rough = 0.55; cloth = 0.5;
+} else if (reg == ${REGION.PHONE}) {
+  col = vec3(0.025, 0.026, 0.03); rough = 0.22;
 } else if (reg == ${REGION.STRAP}) {
   col = accC * 0.7; rough = 0.6;
 } else if (reg == ${REGION.SHOPBAG}) {
@@ -364,12 +366,12 @@ export function createPeopleMaterial(THREE, boneTex) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing', 'pFront'));
   };
-  mat.customProgramCacheKey = () => 'people-v5';
+  mat.customProgramCacheKey = () => 'people-v6';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', SKIN_PRE + BEGIN_VERTEX);
   };
-  depth.customProgramCacheKey = () => 'people-depth-v5';
+  depth.customProgramCacheKey = () => 'people-depth-v6';
   return { material: mat, depthMaterial: depth, uniforms };
 }

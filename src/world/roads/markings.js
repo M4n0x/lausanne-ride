@@ -104,6 +104,30 @@ function strip(geo, hf, a0, a1, b0, b1, level, color, maxSeg = 0.9) {
   }
 }
 
+/** Lateral offsets for a zebra bar: ends, middle, and every 0.25 m sample where the drawn surface under any
+ *  row departs > 4 mm from the straight line between the kept neighbours (3 passes). */
+function barColumns(hf, rows, hw) {
+  const n = Math.max(2, Math.ceil((2 * hw) / 0.25));
+  const U = [], keep = new Uint8Array(n + 1), Y = rows.map(() => new Float64Array(n + 1));
+  for (let i = 0; i <= n; i++) U.push(-hw + (2 * hw * i) / n);
+  rows.forEach(([px, pz, tx, tz], r) => { for (let i = 0; i <= n; i++) Y[r][i] = hf.getHeight(px - tz * U[i], pz + tx * U[i]); });
+  keep[0] = keep[n] = keep[n >> 1] = 1;
+  for (let pass = 0; pass < 3; pass++) {
+    let a = 0;
+    for (let b = 1; b <= n; b++) {
+      if (!keep[b]) continue;
+      let worst = -1, wd = 0.004;
+      for (let i = a + 1; i < b; i++) {
+        const t = (i - a) / (b - a);
+        for (const y of Y) { const d = Math.abs(y[i] - (y[a] + (y[b] - y[a]) * t)); if (d > wd) { wd = d; worst = i; } }
+      }
+      if (worst >= 0) keep[worst] = 1;
+      a = b;
+    }
+  }
+  return U.filter((_, i) => keep[i]);
+}
+
 /** Painted line along a polyline: continuous (dash 0) or dashed, centred pattern, follows the bends. */
 export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip = null) {
   const n = pts.length / 2;
@@ -143,17 +167,23 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
       for (let j = 0; j < m; j++) dense.push(ss[k] + ((ss[k + 1] - ss[k]) * j) / m);
     }
     dense.push(b);
-    let prev = null;
-    for (const s of dense) {
+    // rows: position + direction; columns across: every 1.5 m, or for a zebra bar (short dash, wide) only
+    // where the surface under it bends (QA w11 flon-16: 4 m bars on 1.33 m columns sank up to 4 cm under a
+    // junction crown and tore). Same columns on every row of the dash.
+    const rowsP = dense.map((s) => {
       const p = at(s), q = at(Math.min(L, s + 0.3)), r = at(Math.max(0, s - 0.3));
       let tx = q[2] + r[2], tz = q[3] + r[3];
-      const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+      const tl = Math.hypot(tx, tz) || 1;
+      return [p[0], p[1], tx / tl, tz / tl];
+    });
+    let us = null;
+    if (clip && dash && dash <= 1) us = barColumns(hf, rowsP, hw);
+    else { us = []; for (let c = 0; c <= across; c++) us.push(-hw + (2 * hw * c) / across); }
+    let prev = null;
+    for (const [px, pz, tx, tz] of rowsP) {
       const row = [];
-      for (let c = 0; c <= across; c++) {
-        const u = -hw + (2 * hw * c) / across;
-        row.push(put(geo, hf, p[0] - tz * u, p[1] + tx * u, level, color));
-      }
-      if (prev) for (let c = 0; c < across; c++) { geo.up(prev[c], row[c], prev[c + 1]); geo.up(prev[c + 1], row[c], row[c + 1]); quads++; }
+      for (const u of us) row.push(put(geo, hf, px - tz * u, pz + tx * u, level, color));
+      if (prev) for (let c = 0; c < us.length - 1; c++) { geo.up(prev[c], row[c], prev[c + 1]); geo.up(prev[c + 1], row[c], row[c + 1]); quads++; }
       prev = row;
     }
   }

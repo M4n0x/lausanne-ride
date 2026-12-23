@@ -1,0 +1,142 @@
+[
+ {
+  "name": "w12-11-f06-haldimand",
+  "cam": [
+   323,
+   378,
+   945,
+   336,
+   373,
+   958
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "w12-11-p125",
+  "teleport": [
+   330.3,
+   950.6,
+   2.731
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w12-11-v11-quay-tip",
+  "cam": [
+   -356,
+   378,
+   830,
+   -340,
+   373,
+   842
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "w12-11-p089",
+  "teleport": [
+   -350.1,
+   834.5,
+   -1.028
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w12-11-v11b-cap-vaudaire",
+  "teleport": [
+   -539.1,
+   1063.5,
+   -2.88
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w12-11-p144",
+  "teleport": [
+   663.3,
+   1044.3,
+   -1.407
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "w12-11-p144-left",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = -Math.cos(h), rz = -Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()",
+  "wait": 1500
+ },
+ {
+  "name": "w12-12-v13-breakwater",
+  "teleport": [
+   -654.1,
+   1040.5,
+   -0.754
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w12-12-p135",
+  "teleport": [
+   -646.2,
+   988.8,
+   -2.887
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "w12-12-p135-right",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()",
+  "wait": 1500
+ },
+ {
+  "name": "w12-12-p136",
+  "teleport": [
+   -776.4,
+   927.4,
+   1.626
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w12-12-breakwater-aerial",
+  "cam": [
+   -640,
+   395,
+   1000,
+   -700,
+   372,
+   1060
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "w12-24-25-v18-right",
+  "teleport": [
+   -521.7,
+   1001.4,
+   -2.907
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "w12-24-25-v18-right-cam",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()",
+  "wait": 1500
+ },
+ {
+  "name": "w12-24-25-v18b-pier",
+  "cam": [
+   -512,
+   379,
+   978,
+   -535,
+   376,
+   1035
+  ],
+  "wait": 2000
+ }
+]

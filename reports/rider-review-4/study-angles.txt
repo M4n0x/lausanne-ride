@@ -1,0 +1,32 @@
+stop L elb [ '-0.20', '1.09', '0.02' ] target [ '-0.20', '1.16', '-0.00' ] rotate 1.6 floor 16.8
+stop R elb [ '0.21', '1.12', '0.01' ] target [ '0.20', '1.16', '-0.00' ] rotate 0.9 floor 9.0
+stop [
+  { side: 'L', bend: 16.8, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 9, forearm: 255, shoulderOffset: 0 }
+]
+ride L elb [ '-0.21', '1.10', '0.02' ] target [ '-0.20', '1.16', '-0.00' ] rotate 3.1 floor 14.6
+ride R elb [ '0.21', '1.11', '0.02' ] target [ '0.20', '1.16', '-0.00' ] rotate 2.2 floor 12.9
+ride [
+  { side: 'L', bend: 14.7, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 12.9, forearm: 255, shoulderOffset: 0 }
+]
+turn L elb [ '-0.27', '1.14', '-0.04' ] target [ '-0.25', '1.18', '-0.05' ] rotate 0.3 floor 9.0
+turn R elb [ '0.13', '1.12', '0.04' ] target [ '0.14', '1.15', '0.03' ] rotate 2.1 floor 6.3
+turn [
+  { side: 'L', bend: 9, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 6.4, forearm: 255, shoulderOffset: 0 }
+]
+push L elb [ '-0.34', '1.19', '-0.03' ] target [ '-0.20', '1.16', '-0.00' ] rotate 9.1 floor 31.0
+push R elb [ '-0.25', '1.15', '0.14' ] target [ '-0.32', '1.07', '0.25' ] rotate 2.0 floor 34.1
+push [
+  { side: 'L', bend: 32, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 34.1, forearm: 255, shoulderOffset: 0 }
+]
+brake L elb [ '-0.19', '1.23', '-0.17' ] target [ '-0.31', '1.21', '-0.15' ] rotate 43.0 floor 26.8
+brake R elb [ '0.16', '1.17', '0.10' ] target [ '0.03', '1.14', '0.06' ] rotate 35.7 floor 24.7
+brake [
+  { side: 'L', bend: 28.4, forearm: 255, shoulderOffset: 24 },
+  { side: 'R', bend: 30.9, forearm: 255, shoulderOffset: 0 }
+]
+L 2438 0
+R 2438 0

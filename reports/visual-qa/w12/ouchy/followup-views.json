@@ -1,0 +1,9 @@
+[
+  { "name": "f01-p027-floating-roof", "cam": [98, 416.5, 514, 122, 418, 522], "wait": 1500 },
+  { "name": "f01b-p027-floating-roof-high", "cam": [92, 424, 508, 124, 416, 525], "wait": 1500 },
+  { "name": "f02-p102-floating-wing", "cam": [242, 401, 738, 272, 395, 749], "wait": 1500 },
+  { "name": "f03-p037-concrete-block", "cam": [534, 408, 610, 524, 404, 650], "wait": 1500 },
+  { "name": "f04-p036-floating-cap", "cam": [452, 407.5, 574, 470, 410, 584], "wait": 1500 },
+  { "name": "f05-p051-buried-shopfront", "cam": [18, 390, 712, 34, 390, 698], "wait": 1500 },
+  { "name": "f06-p125-shore-cliff", "cam": [323, 378, 945, 336, 373, 958], "wait": 1500 }
+]

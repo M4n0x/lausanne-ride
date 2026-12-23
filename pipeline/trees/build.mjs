@@ -12,6 +12,8 @@ import { buildRoads } from '../../src/world/roads/build.js';
 import { registerColliders as buildings } from '../../src/world/buildings/colliders.js';
 import { dockLayout } from '../../src/world/docks/layout.js';
 import { loadExclusions } from './exclusions.mjs';
+import { loadOverhead } from './overhead.mjs';
+import { parseProps } from '../../src/world/props/format.js';
 import { createModels, leafBottom, VARIANTS } from '../../src/world/trees/geometry.js';
 import { encodeTrees, LIFT, SPECIES_COUNT, TYPE } from '../../src/world/trees/format.js';
 
@@ -73,6 +75,8 @@ function nearDock(x, z) {
       || (along >= 1 && along < 27 && side < 1.5); // open road ahead of the start
   });
 }
+// places where the robot rider, a little wide of a footway, ran into a trunk (reports/robot/w11-final)
+const KEEP_CLEAR = [[-407.3, -162.2], [788.5, -464.2], [1229.2, -121.6]];
 const inBuilding = (x, z) => world.insideSolid(x, z) !== null;
 const inCore = (x, z) => x >= -1245 && x <= 1245 && z >= -1495 && z <= 1495;
 
@@ -200,6 +204,7 @@ console.log({ steep });
 
 // Ground cover: the grass mask and the rendered paved areas.
 const gz = (p) => gunzipSync(fs.readFileSync(new URL(p, root)));
+const json = (p) => JSON.parse(fs.readFileSync(new URL(p, root)));
 const grass = gz('public/data/grass/mask.bin.gz'); // u8 density, 2500 x 3000 at 1 m, row 0 = north
 const near3 = [-3, -2, -1, 0, 1, 2, 3];
 const lawn = (x, z) => near3.some((i) => near3.some((j) => grass[(Math.floor(z + 1500) + j) * 2500 + Math.floor(x + 1250) + i] > 0));
@@ -269,6 +274,7 @@ for (let i = trees.length - 1; i >= 0; i--) {
   }
   if (names.size > 1) { trees.splice(i, 1); road.dropped++; }
 }
+for (let i = trees.length - 1; i >= 0; i--) if (KEEP_CLEAR.some(([x, z]) => Math.hypot(trees[i].x - x, trees[i].z - z) < 2)) { trees.splice(i, 1); road.dropped++; }
 console.log({ road });
 
 // Musée Olympique colonnade: crown and trunk stay 1.5 m clear of every column.
@@ -332,6 +338,44 @@ const lip = trees.length;
 for (let i = trees.length - 1; i >= 0; i--) if (onLip(trees[i])) trees.splice(i, 1);
 console.log({ lip: lip - trees.length });
 
+// Trunks stay out of roofs and canopies (dropped: a crown beside a slab would still cut it), and move clear of
+// shop awnings (1.4 m deep), street lamps and, for big trees, the edges of footpaths.
+const overhead = await loadOverhead();
+const lamps = parseProps(json('public/data/props/props.json')).lamps;
+const underRoof = (t) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) =>
+  (overhead.roofs.get(`${Math.floor((t.x + dx) / overhead.CELL)},${Math.floor((t.z + dz) / overhead.CELL)}`) || [])
+    .some((r) => r.y > hf.getHeight(t.x, t.z) + 1.5 && pointInRing(t.x + dx, t.z + dz, r.ring)));
+const footpaths = roads.ways.filter((w) => !w.tunnel && !w.indoor && /^(footway|path|pedestrian|cycleway|steps)$/.test(w.kind) && w.width <= 3);
+const nearLine = (p, x, z, r) => {
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], u = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(x - p[i] - dx * u, z - p[i + 1] - dz * u) < r) return true;
+  }
+  return false;
+};
+const onFootpath = (x, z) => footpaths.some((w) => nearLine(w.pts, x, z, w.width / 2 + 1.5));
+const crowded = (x, z, h) => overhead.awnings.some((a) => {
+  const ox = Math.sin(a.h), oz = -Math.cos(a.h), dx = x - a.x, dz = z - a.z, out = dx * ox + dz * oz;
+  return out > -0.5 && out < 2.1 && Math.abs(dz * ox - dx * oz) < a.w / 2 + 0.6;
+}) || lamps.some((l) => Math.hypot(l.x - x, l.z - z) < 1) || (h > 15 && onFootpath(x, z));
+const tight = { roof: 0, moved: 0, dropped: 0, kept: 0 };
+for (let i = trees.length - 1; i >= 0; i--) {
+  const t = trees[i];
+  if (underRoof(t)) { trees.splice(i, 1); tight.roof++; continue; }
+  if (!crowded(t.x, t.z, t.height)) continue;
+  let spot = null;
+  for (let d = 0.5; d <= 4 && !spot; d += 0.5) {
+    for (let a = 0; a < 16 && !spot; a++) {
+      const x = Math.round((t.x + Math.cos(a * Math.PI / 8) * d) * 10) / 10, z = Math.round((t.z + Math.sin(a * Math.PI / 8) * d) * 10) / 10;
+      if (free(x, z) && toSolid(x, z, 1.5) > 1.5 && !crowded(x, z, t.height) && !underRoof({ x, z })) spot = [x, z];
+    }
+  }
+  if (spot) { [t.x, t.z] = spot; tight.moved++; }
+  // a big park tree with nowhere else to go stays beside its path; awnings and lamps do not yield
+  else if (crowded(t.x, t.z, 0)) { trees.splice(i, 1); tight.dropped++; } else tight.kept++;
+}
+console.log({ tight });
+
 // No thickets of poles: tall trunks keep 4 m apart, others 2 m (the taller tree stays).
 const kept = new Map(), before = trees.length;
 const thinned = [...trees].sort((a, b) => b.height - a.height).filter((t) => {
@@ -388,7 +432,6 @@ console.log({ clearance });
 // Street trees: a cast-iron grate, or a gravel pit where one does not fit, for every trunk on hard ground.
 // The ground is what the game draws: the roads layer's triangles first, then (on bare terrain, which shows the
 // orthophoto) OSM car parks and the grass mask, then the pavement behind a kerb.
-const json = (p) => JSON.parse(fs.readFileSync(new URL(p, root)));
 const unzip = (p) => { const b = gz(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const drawn = await buildRoads({
   roads: json('public/data/roads/roads.json'), render: json('public/data/roads/render.json'), bridges: json('public/data/roads/bridges.json'),
@@ -420,6 +463,8 @@ for (const t of trees) {
   ground[kind] = (ground[kind] || 0) + 1;
   t.paved = t.pit = false;
   if (kind === 'lawn (grass mask)' || kind === 'green terrain' || kind === 'bank') continue;
+  // Shaded park turf fails the photo's green test, so bare terrain only counts as pavement beside a carriageway.
+  if (kind === 'paved terrain' && !carriageways.some((w) => nearLine(w.pts, t.x, t.z, w.width / 2 + 4))) continue;
   // a grate is flat iron: gravel paths and steep or cramped spots get a gravel pit
   if (kind === 'gravel' || slope(t.x, t.z) > 0.15 || ring.some(([dx, dz]) => inBuilding(t.x + dx, t.z + dz))) t.pit = true;
   else t.paved = true;

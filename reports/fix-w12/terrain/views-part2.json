@@ -1,0 +1,12 @@
+[
+ {"name":"stfrancois-w12-01","teleport":[491.0,-550.5,-0.96],"wait":2500},
+ {"name":"stfrancois-w12-04","teleport":[529.3,-577.0,0.464],"wait":2500},
+ {"name":"flon-w12-06","teleport":[-486.7,-753.4,-1.237],"wait":2500},
+ {"name":"flon-w12-07","teleport":[-202.3,-751.1,0.84],"wait":2500},
+ {"name":"gare-w12-07","teleport":[-774.0,-466.8,1.599],"wait":2500},
+ {"name":"flon-w12-04","teleport":[-269,-754,2.264],"wait":2500},
+ {"name":"oldtown-w12-13","teleport":[57.7,-926.4,-3.123],"wait":2500},
+ {"name":"oldtown-w12-03","teleport":[378.8,-1107.8,-0.621],"wait":2500},
+ {"name":"oldtown-w11-02-curtat","teleport":[456.7,-856.2,-0.645],"wait":2500},
+ {"name":"gare-w12-03","teleport":[-159.4,-168.1,2.236],"wait":2500}
+]

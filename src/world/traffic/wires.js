@@ -18,6 +18,7 @@ export const R_HANGER = 0.005;
 export const R_SPREADER = 0.012;       // insulated spreader bar between the two wires of a pair (thin: at a distance
                                        // it must fade with the contact wires, not float on its own)
 export const R_ARM = 0.035;            // bracket arm tube
+export const R_ROSETTE = 0.07;         // wall rosette (anchor plate) seen edge-on from the street
 
 /** wires.json → { pairs: [[x,y,z]...][], spans, arms, poles: [{x,z,y,h}] } (y up, points as arrays) */
 export function parseWires(json) {
@@ -25,7 +26,10 @@ export function parseWires(json) {
   const poles = [];
   const p = json?.poles || [];
   for (let i = 0; i + 3 < p.length; i += 4) poles.push({ x: p[i], z: p[i + 1], y: p[i + 2], h: p[i + 3] });
-  return { pairs: (json?.pairs || []).map(tri), spans: (json?.spans || []).map(tri), arms: (json?.arms || []).map(tri), poles };
+  const rosettes = [];
+  const r = json?.rosettes || [];
+  for (let i = 0; i + 4 < r.length; i += 5) rosettes.push({ x: r[i], z: r[i + 1], y: r[i + 2], nx: r[i + 3], nz: r[i + 4] });
+  return { pairs: (json?.pairs || []).map(tri), spans: (json?.spans || []).map(tri), arms: (json?.arms || []).map(tri), poles, rosettes };
 }
 
 /** Ribbon buffers: position (wire centre line), wire = (tangent xyz, ±radius). Two vertices per point. */
@@ -101,6 +105,11 @@ export function buildWireRibbons(data) {
     }
   }
   for (const a of data.arms) rb.line(a, R_ARM);
+  // wall rosettes: a round anchor plate on the facade with a short eye bolt where a span wire is tied on
+  for (const o of data.rosettes || []) {
+    rb.line([[o.x - o.nx * 0.01, o.y, o.z - o.nz * 0.01], [o.x + o.nx * 0.03, o.y, o.z + o.nz * 0.03]], R_ROSETTE);
+    rb.line([[o.x, o.y, o.z], [o.x + o.nx * 0.12, o.y, o.z + o.nz * 0.12]], R_SPREADER);
+  }
   return rb;
 }
 
@@ -172,7 +181,11 @@ varying float vCov;`)
         float wPx = wD * uPx;                             // world size of one pixel here
         float wHw = max(wR, 0.5 * ${WIRE_MIN_PX.toFixed(3)} * wPx);
         vCov = min(1.0, ${WIRE_COV_GAIN.toFixed(2)} * wR / wHw);
-        if (vCov < 0.03) wHw = 0.0;                       // sub-visible: collapse (no fragments)
+        // thick parts (spreaders, rosettes, arms) never outlast the contact wires they belong to: far away they
+        // fade together, instead of the bars floating on their own (QA stfrancois-w12-23)
+        float cRef = ${WIRE_COV_GAIN.toFixed(2)} * ${R_CONTACT} / max(${R_CONTACT}, 0.5 * ${WIRE_MIN_PX.toFixed(3)} * wPx);
+        vCov = min(vCov, 2.5 * cRef) * smoothstep(0.008, 0.03, cRef);
+        if (vCov < 0.004) wHw = 0.0;                      // sub-visible: collapse (no fragments)
         float wSide = sign(wire.w);
         vec3 objectNormal = normalize(wF * 0.55 + wS * wSide * 0.84);`)
       .replace('#include <begin_vertex>', `vec3 transformed = position + wS * wSide * wHw;`);
@@ -180,7 +193,7 @@ varying float vCov;`)
       .replace('#include <common>', '#include <common>\nvarying float vCov;')
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vCov;');
   };
-  mat.customProgramCacheKey = () => 'traffic-wires-v2';
+  mat.customProgramCacheKey = () => 'traffic-wires-v3';
   return mat;
 }
 

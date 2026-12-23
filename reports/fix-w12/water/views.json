@@ -1,0 +1,146 @@
+[
+ {
+  "name": "w11-13-p155-jetee",
+  "teleport": [
+   -634.7,
+   944.8,
+   -2.887
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3500
+ },
+ {
+  "name": "w11-13-boats-close",
+  "cam": [
+   -600,
+   380,
+   925,
+   -640,
+   372.5,
+   950
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "w11-13-pair-close",
+  "cam": [
+   -638,
+   375.5,
+   916,
+   -652,
+   372.8,
+   932
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "w11-13-port-rows",
+  "cam": [
+   -700,
+   385,
+   880,
+   -680,
+   372.5,
+   930
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "w11-13-v21-breakwater",
+  "teleport": [
+   -654.1,
+   1040.5,
+   -0.754
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w11-13-p087",
+  "teleport": [
+   -685.7,
+   827.6,
+   -0.826
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w11-13-p156",
+  "teleport": [
+   -792.9,
+   926.9,
+   1.571
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w11-11-f05-quay-tip",
+  "cam": [
+   -356,
+   378,
+   830,
+   -340,
+   373,
+   842
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "w11-11-p159",
+  "teleport": [
+   -539.1,
+   1063.5,
+   -2.88
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w11-18-19-v14-right",
+  "teleport": [
+   -521.7,
+   1001.4,
+   -2.907
+  ],
+  "wait": 3000
+ },
+ {
+  "name": "w11-18-19-v14-right-cam",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + rx * 1.4, ez = s.z + rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + rx * 14, s.y + 4, ez + rz * 14); })()",
+  "wait": 1500
+ },
+ {
+  "name": "w11-18-v14b-pier",
+  "cam": [
+   -512,
+   379,
+   978,
+   -535,
+   376,
+   1035
+  ],
+  "wait": 2000
+ },
+ {
+  "name": "w11-29-v26-cap-vaudaire",
+  "teleport": [
+   -402.8,
+   998.1,
+   -1.978
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "w11-29-p105",
+  "teleport": [
+   -70.9,
+   785.5,
+   -1.299
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+  "wait": 3000
+ }
+]

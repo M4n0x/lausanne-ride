@@ -636,7 +636,8 @@ for i in range(0, len(B), 3):
     b = busy_at(bx, bz)
     for sx in (-0.5, 0.5):
         # local (sx, 0, +0.0) -> world: x' = x cos h - z sin h, z' = x sin h + z cos h
-        add_anchor(bx + sx * math.cos(h), bz + sx * math.sin(h), h, 0, 0.12 + 0.55 * b)
+        # y = terrain at the bench centre: the props layer levels the seat there (instance y = that - 0.03)
+        add_anchor(bx + sx * math.cos(h), bz + sx * math.sin(h), h, 0, 0.12 + 0.55 * b, y=height(bx, bz))
 T = props['tables']
 for i in range(0, len(T), 4):
     tx, tz, h, umb = T[i] * u, T[i + 1] * u, math.radians(T[i + 2]), T[i + 3]
@@ -731,6 +732,10 @@ for k, (a, b, p, kd, hw) in enumerate(edge_list):
         continue
     seg = LineString([(nodes2[a][0], nodes2[a][1]), (nodes2[b][0], nodes2[b][1])])
     d = min((buildings[i].distance(seg) for i in btree.query(seg.buffer(hw + 0.4))), default=99)
+    # street furniture too (benches as their 1.8 x 0.5 m footprint, racks, bins, shelters, docks...): 0.4 m clear
+    for i in otree.query(seg.buffer(hw + 1.4)):
+        ox, oz, r = OBST[i]
+        d = min(d, seg.distance(Point(ox, oz)) - r + 0.35 - 0.4)
     if d < hw + 0.35:
         edge_list[k] = (a, b, p, kd, max(0.0, d - 0.35))
         nclamp += 1

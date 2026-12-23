@@ -66,8 +66,41 @@ def main():
     docks = json.load(open(os.path.join(ROOT, 'public', 'data', 'docks', 'docks.json')))['docks']
     hf = Heightfield()
     tags_of = {e['id']: e.get('tags', {}) for e in osm if e['type'] == 'way'}
-    ways = {w['id']: w for w in roads['ways'] if not w.get('tunnel') and not w.get('indoor') and len(w['pts']) >= 4}
+    # graded through-tunnels (roads tunnel_grades: Barre, Fraisse, Avenue d'Ouchy) carry their wires through
+    ways = {w['id']: w for w in roads['ways'] if not (w.get('tunnel') and not w.get('ys')) and not w.get('indoor') and len(w['pts']) >= 4}
+    # contact wire height in a tunnel: under the lower portal opening (walls.json.gz portals `open` [w, h])
+    tun_h = {}
+    try:
+        import gzip
+        for wl in json.load(gzip.open(os.path.join(ROOT, 'public', 'data', 'walls', 'walls.json.gz')))['walls']:
+            if wl.get('k') == 'portal' and wl.get('thru') and wl.get('id') in ways:
+                tun_h[wl['id']] = min(tun_h.get(wl['id'], CONTACT_H), wl['open'][1] - 0.4)
+    except (OSError, KeyError, ValueError):
+        pass
+    for wid, w in ways.items():
+        if w.get('tunnel'):
+            tun_h.setdefault(wid, CONTACT_H - 1.0)
+    n_tun = sum(1 for w in ways.values() if w.get('tunnel'))
+    # the ground the roads layer drapes on in front of the tunnel mouths (render.json `mouths`, mirrors
+    # mouthField in src/world/roads/build.js): the heightfield cell there straddles the headwall (Barre +5 m)
+    try:
+        mouths = json.load(open(os.path.join(ROOT, 'public', 'data', 'roads', 'render.json'))).get('mouths') or []
+    except (OSError, ValueError):
+        mouths = []
+
+    def ground(x, z):
+        g = float(hf.h(x, z))
+        for mx, mz, ux, uz, hw, run, y0, yr in mouths:
+            dx, dz = x - mx, z - mz
+            a, l = dx * ux + dz * uz, abs(dx * uz - dz * ux)
+            if a < -1 or a > run or l > hw:
+                continue
+            lin = y0 + (yr - y0) * max(0.0, a) / run
+            cap = y0 + 0.15 * min(1.0, max(0.0, a) / 1.5) if a < 2.9 else float('inf')
+            return max(lin, min(g, cap))
+        return g
     report = defaultdict(int)
+    report['tunnel_ways'] = n_tun
 
     # node positions / heights from the road geometry
     pos = {}
@@ -90,7 +123,7 @@ def main():
         if nd in yat:
             return yat[nd]
         x, z = pos[nd]
-        return float(hf.h(x, z))
+        return ground(x, z)
 
     # ------------------------------------------------------------------ directed segments + turns
     dseg = set()      # (a, b) driven a -> b under wires
@@ -241,6 +274,34 @@ def main():
         low = t.get('building') in NO_ANCHOR or (lv.replace('.', '').isdigit() and float(lv) < 2)
         bpolys.append((Polygon(ring).buffer(0), low))
     btree = STRtree([p for p, _ in bpolys])
+    # the facades actually drawn (buildings layer, swissBUILDINGS3D): a wall takes a span wire only where the drawn
+    # building is there and stands higher than the anchor (QA slopes-w12-25: a span tied to the air above a
+    # one-storey building that OSM does not tag as low)
+    tops = [None] * len(bpolys)
+    fp_path = os.path.join(ROOT, 'public', 'data', 'buildings', 'footprints.bin.gz')
+    if os.path.exists(fp_path):
+        import gzip, struct
+        buf = gzip.decompress(open(fp_path, 'rb').read())
+        assert buf[:4] == b'CMF1'
+        n_r = struct.unpack_from('<I', buf, 4)[0]
+        o = 8
+        rings_r, ymax_r = [], []
+        for _ in range(n_r):
+            _bid, _y0, y1, n = struct.unpack_from('<IffI', buf, o)
+            o += 16
+            xy = struct.unpack_from('<%df' % (2 * n), buf, o)
+            o += 8 * n
+            if n >= 3:
+                rings_r.append(Polygon(list(zip(xy[0::2], xy[1::2]))).buffer(0))
+                ymax_r.append(y1)
+        rtree = STRtree(rings_r)
+        for k, (poly, _low) in enumerate(bpolys):
+            best = None
+            for j in rtree.query(poly):
+                if rings_r[j].intersects(poly) and rings_r[j].intersection(poly).area > 0.2 * min(poly.area, rings_r[j].area):
+                    best = ymax_r[j] if best is None else max(best, ymax_r[j])
+            tops[k] = best if best is not None else -1e9
+        report['walls_from_rendered'] = sum(1 for t in tops if t is not None and t > -1e8)
     car_lines, foot_lines = [], []
     for w in roads['ways']:
         if w.get('tunnel') or w.get('indoor') or w.get('area'):
@@ -269,6 +330,7 @@ def main():
     ktree_car = STRtree(keep_car)
 
     poles = []   # [x, z, yb, top]
+    rosettes = []  # wall anchors: [x, z, y, nx, nz] (outward normal)
     pole_pts = []
 
     def pole_ok(x, z, road_y, footway_ok=False):
@@ -300,10 +362,12 @@ def main():
             for h in pts:
                 d = math.hypot(h.x - px, h.y - pz)
                 if best is None or d < best[0]:
-                    best = (d, h.x, h.y, low)
+                    best = (d, h.x, h.y, low or (tops[i] is not None and tops[i] < ry + ANCHOR_H + 0.4))
+        if best and best[3] and tops[0] is not None:
+            report['wall_too_low'] += 1
         if best and not best[3]:
             report['anchor_wall'] += 1
-            return ('wall', best[1] - dx * 0.05, best[2] - dz * 0.05, ry + ANCHOR_H)
+            return ('wall', best[1] - dx * 0.05, best[2] - dz * 0.05, ry + ANCHOR_H, -dx, -dz)
         # pole at the kerb (behind the parking lane if there is one)
         base = width / 2 + (2.5 if parking else 0.5)
         for extra in ((0.0, 0.8, 1.6, 2.4, 3.2, 4.0, 5.0) if relaxed else (0.0, 0.8, 1.6)):
@@ -393,6 +457,22 @@ def main():
             stations.append(min(best, t1))
         if t1 - t0 < 2.0:
             stations = [t0]
+        # tunnel mouths: a station right at each portal (hung from the headwall), none within 2 m of it, so the
+        # wire is at tunnel height where it enters the barrel instead of cutting through the headwall
+        tun = [bool(ways[wd].get('tunnel')) for wd in wids]
+        mouth_s = [cum[k] for k in range(1, len(ch) - 1) if tun[k - 1] != tun[k] and t0 < cum[k] < t1]
+        if mouth_s:
+            stations = sorted([st for st in stations if all(abs(st - m) > 2.0 for m in mouth_s) or st in (t0, t1)] + mouth_s)
+
+        def contact_h(st):
+            i = int(np.clip(np.searchsorted(cum, st) - 1, 0, len(seglen) - 1))
+            if tun[i]:
+                return tun_h[wids[i]], True
+            for k in range(1, len(ch) - 1):   # at a portal: the tunnel side's height
+                if tun[k - 1] != tun[k] and abs(cum[k] - st) < 0.6:
+                    return tun_h[wids[k - 1] if tun[k - 1] else wids[k]], True
+            return CONTACT_H, False
+        hcs = [contact_h(st) for st in stations]
         # per station: normal = bisector of the neighbouring chords (smooth on curves)
         sts = []
         for k, s in enumerate(stations):
@@ -409,6 +489,15 @@ def main():
             if not on:
                 continue
             nx, nz = -uz, ux
+            hc, in_tun = hcs[k]
+            if in_tun:
+                # in the barrel / at the portal: a short hanger from the ceiling over each pair, no span or pole
+                off_t = max(0.0, widths[i] / 2 - LANE_HALF)
+                for c in sorted({(sgn * off_t) for sgn in on}):
+                    arms.append([(x + nx * c, z + nz * c, ry + hc + 0.4), (x + nx * c, z + nz * c, ry + hc + 0.05)])
+                sup[k] = True
+                report['tunnel_hung'] += 1
+                continue
             w = widths[i]
             off = max(0.0, w / 2 - LANE_HALF)
             t = tags_of.get(wids[i], {})
@@ -429,18 +518,39 @@ def main():
                     report['anchor_relaxed'] += 1
             over = [(x + nx * c, z + nz * c, ry + CONTACT_H + 0.32) for c in cross]
             sup[k] = bool(A or B)
+            def rosette(E):
+                if E[0] == 'wall':
+                    rosettes.append((E[1] + E[4] * 0.03, E[2] + E[5] * 0.03, E[3], E[4], E[5]))
             if A and B:
                 spans.append([(A[1], A[2], A[3])] + over + [(B[1], B[2], B[3])])
+                rosette(A); rosette(B)
             elif A or B:
                 S = A or B
-                # bracket arm from the pole across the wires (or a span to the far pair from a wall)
-                far = over[-1] if S is A else over[0]
-                fx, fz = far[0] + (nx if S is A else -nx) * 0.5, far[1] + (nz if S is A else -nz) * 0.5
-                if S[0] == 'pole':
+                if S[0] == 'wall':
+                    # a span from a wall must end on something across the street (visual QA ouchy-w12-28,
+                    # slopes-w12-25: wall spans ended in mid-air over the far pair): a pole further back first
+                    side = 1 if S is A else -1
+                    T = anchor(x, z, nx, nz, side, wids[i], ry, w, True, relaxed=True)   # not on a footway
+                    if T:
+                        report['wall_far_pole'] += 1
+                        A, B = (S, T) if S is A else (T, S)
+                        spans.append([(A[1], A[2], A[3])] + over + [(B[1], B[2], B[3])])
+                        rosette(A); rosette(B)
+                        S = None
+                    elif math.hypot(S[1] - over[-1 if S is A else 0][0], S[2] - over[-1 if S is A else 0][1]) > 7.0:
+                        # nothing across and too far for a wall bracket: no span here (the pair runs on to the
+                        # next station) rather than a wire ending in the air
+                        report['wall_single_dropped'] += 1
+                        S = None
+                if S is not None:
+                    # bracket arm from the pole (or a wall bracket) across the wires, the span wire as its stay
+                    far = over[-1] if S is A else over[0]
+                    fx, fz = far[0] + (nx if S is A else -nx) * 0.5, far[1] + (nz if S is A else -nz) * 0.5
+                    if S[0] == 'wall':
+                        report['wall_bracket'] += 1
                     arms.append([(S[1], S[2], S[3] - 0.5), (fx, fz, far[2] + 0.05)])
                     spans.append([(S[1], S[2], S[3])] + (over if S is A else over[::-1]))
-                else:
-                    spans.append([(S[1], S[2], S[3])] + (over if S is A else over[::-1]))
+                    rosette(S)
             else:
                 report['span_unsupported'] += 1
 
@@ -459,7 +569,7 @@ def main():
                     continue
                 off = max(0.0, widths[i] / 2 - LANE_HALF)
                 rx, rz = -uz * sgn, ux * sgn   # right of the travel direction
-                run.append((x + rx * off, z + rz * off, ry + CONTACT_H, k))
+                run.append((x + rx * off, z + rz * off, ry + hcs[k][0], k))
             run = trim_run(run, sup, len(sts), open_start, open_end)
             if len(run) >= 2 or (len(run) == 1 and len(sts) == 1):
                 pairs.append(run)
@@ -477,7 +587,8 @@ def main():
                     off = max(0.0, widths[i] / 2 - LANE_HALF)
                     tx, tz = ux * sgn, uz * sgn
                     rx, rz = -tz, tx
-                    ends[(which, seg)] = (x + rx * off, z + rz * off, ry + CONTACT_H, tx, tz)
+                    hk = hcs[0 if (which == 'start') == (sgn == 1) else -1][0]
+                    ends[(which, seg)] = (x + rx * off, z + rz * off, ry + hk, tx, tz)
     # ------------------------------------------------------------------ crossovers at junctions
     nconn = 0
     for p, n, q in turns:
@@ -513,6 +624,7 @@ def main():
         'pairs': [[v for (x, z, y, _) in run for v in (r1(x), r1(z), r2(y))] for run in pairs if len(run) >= 2],
         'spans': [[v for (x, z, y) in sp for v in (r1(x), r1(z), r2(y))] for sp in spans],
         'arms': [[v for (x, z, y) in a for v in (r1(x), r1(z), r2(y))] for a in arms],
+        'rosettes': [v for (x, z, y, ox, oz) in rosettes for v in (r1(x), r1(z), r2(y), round(ox, 3), round(oz, 3))],
         'poles': [v for (x, z, yb, top) in poles for v in (r1(x), r1(z), r2(yb), r2(top - yb))],
     }
     size = write_json(os.path.join(OUT, 'wires.json'), out)

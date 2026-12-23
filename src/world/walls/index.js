@@ -38,6 +38,41 @@ export function buildWallArrays(walls) {
     const uv = pts.map((p) => flat ? [p[0] / tile, p[2] / tile] : [(p[0] * n[2] - p[2] * n[0]) / tile, p[1] / tile]);
     quad(pts[0], pts[1], pts[2], pts[3], n, uv, cs);
   };
+  // w12: through-barrel of a short tunnel, headwall to headwall: floor, walls and ceiling in ~3 m slices,
+  // daylight near both mouths falling to the lit-tunnel level inside, a light strip every ~6 m
+  const barrel = (w, tone) => {
+    const [ow] = w.open || [7, 4.5], h = ow / 2;
+    const pts = w.pts;
+    let tot = 0; for (let k = 0; k + 1 < pts.length; k++) tot += Math.hypot(pts[k + 1].x - pts[k].x, pts[k + 1].z - pts[k].z);
+    const lum = (s) => { const e = Math.min(s, tot - s); return tone * (0.12 + 0.55 * Math.exp(-e / 4)); };
+    let s0 = 0, nextLight = 3;
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = pts[k], b = pts[k + 1], len = Math.hypot(b.x - a.x, b.z - a.z);
+      if (len < 1e-3) continue;
+      const nx = -(b.z - a.z) / len, nz = (b.x - a.x) / len; // right of the direction
+      const S = Math.max(1, Math.ceil(len / 3));
+      for (let j = 0; j < S; j++) {
+        const t0 = j / S, t1 = (j + 1) / S, sa = s0 + len * t0, sb = s0 + len * t1;
+        const P = (t, o, top) => {
+          const y = top ? a.yt + (b.yt - a.yt) * t : a.yb + (b.yb - a.yb) * t;
+          return [a.x + (b.x - a.x) * t + nx * o, y, a.z + (b.z - a.z) * t + nz * o];
+        };
+        const ca = lum(sa), cb = lum(sb);
+        quadN(P(t0, -h, false), P(t1, -h, false), P(t1, h, false), P(t0, h, false), [0, 1, 0], [ca * 0.55, cb * 0.55, cb * 0.55, ca * 0.55], TILE_CONC);
+        quadN(P(t0, -h, true), P(t1, -h, true), P(t1, h, true), P(t0, h, true), [0, -1, 0], [ca * 0.7, cb * 0.7, cb * 0.7, ca * 0.7], TILE_CONC);
+        quadN(P(t0, -h, false), P(t1, -h, false), P(t1, -h, true), P(t0, -h, true), [nx, 0, nz], [ca, cb, cb, ca], TILE_CONC);
+        quadN(P(t0, h, false), P(t1, h, false), P(t1, h, true), P(t0, h, true), [-nx, 0, -nz], [ca, cb, cb, ca], TILE_CONC);
+        while (nextLight >= sa && nextLight < sb && nextLight < tot - 2) { // ceiling light strip
+          const tm = (nextLight - s0) / len, dt = 0.4 / len, yl = (q) => P(q, 0, true)[1] - 0.02;
+          const L0 = P(tm - dt, -0.5, true), L1 = P(tm + dt, -0.5, true), L2 = P(tm + dt, 0.5, true), L3 = P(tm - dt, 0.5, true);
+          L0[1] = yl(tm - dt); L1[1] = yl(tm + dt); L2[1] = yl(tm + dt); L3[1] = yl(tm - dt);
+          quadN(L0, L1, L2, L3, [0, -1, 0], 1.6, TILE_CONC);
+          nextLight += 6;
+        }
+      }
+      s0 += len;
+    }
+  };
   walls.forEach((w, wi) => {
     // stone: between grey-green molasse and grey-beige limestone, darker than the raw scan; concrete: grey
     const h = hash(wi + w.pts[0].x * 0.13), h2 = hash(wi * 3.1 + w.pts[0].z * 0.07);
@@ -45,7 +80,8 @@ export function buildWallArrays(walls) {
     tint = w.mat === 1 ? [1, 1, 0.98] : (h2 < 0.55 ? [0.92, 0.97, 0.9] : [1.04, 1.0, 0.9]);
     const tile = w.mat === 1 ? TILE_CONC : TILE_STONE;
     const T = w.kind === 'portal' ? 0.8 : THICK;
-    const tunnel = w.kind === 'portal' && w.open && w.depth > 2 && w.y0 != null;
+    const tunnel = w.kind === 'portal' && w.open && (w.depth > 2 || w.thru) && w.y0 != null;
+    if (w.kind === 'barrel') { barrel(w, tone); return; }
     let s0 = 0;
     for (let k = 0; k + 1 < w.pts.length; k++) {
       const a = w.pts[k], b = w.pts[k + 1];
@@ -60,9 +96,11 @@ export function buildWallArrays(walls) {
       const fl = w.side > 0 ? [a, b] : [b, a], ul = w.side > 0 ? [ua, ub] : [ub, ua];
       const [p, q] = fl, [up, uq] = ul;
       const cp = p.yt - COPING, cq = q.yt - COPING;
-      if (!tunnel) quad(at(p, 0, p.yb), at(q, 0, q.yb), at(q, 0, cq), at(p, 0, cp), n,
-        [[up, p.yb / tile], [uq, q.yb / tile], [uq, cq / tile], [up, cp / tile]],
-        [foot(p.yb, p.yb), foot(q.yb, q.yb), foot(q.yb, cq), foot(p.yb, cp)]);
+      // w12 (ouchy-w12-04): the face runs up behind the coping lip to the top. Stopping at the lip's foot left
+      // its 6 cm overhang open underneath: seen from below, a slit of sky through the hollow coping slab
+      if (!tunnel) quad(at(p, 0, p.yb), at(q, 0, q.yb), at(q, 0, q.yt), at(p, 0, p.yt), n,
+        [[up, p.yb / tile], [uq, q.yb / tile], [uq, q.yt / tile], [up, p.yt / tile]],
+        [foot(p.yb, p.yb), foot(q.yb, q.yb), foot(q.yb, q.yt), foot(p.yb, p.yt)]);
       // coping lip (front), top, back lip
       const o1 = 0.06, o2 = -(T + 0.06);
       const ct = tone * 1.06;
@@ -147,6 +185,7 @@ export function buildWallArrays(walls) {
       quadN(Pt(h, 0, yb), Pt(Lh, 0, yb), Pt(Lh, 0, cp), Pt(h, 0, cp), n, tf, tl);
       if (cp > yo) quadN(Pt(-h, 0, yo), Pt(h, 0, yo), Pt(h, 0, cp), Pt(-h, 0, cp), n, tf, tl);
       quadN(Pt(-h, 0, yb), Pt(h, 0, yb), Pt(h, 0, y0), Pt(-h, 0, y0), n, tf * 0.8, tl);
+      if (w.thru) return; // the barrel (its own entry) runs from here to the far mouth
       // interior, in depth slices: the light falls off into the hill
       const S = 8, lum = (o) => Math.max(0.015, 0.32 * Math.pow(1 - o / D, 1.6));
       for (let k = 0; k < S; k++) {

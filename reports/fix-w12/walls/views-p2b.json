@@ -1,0 +1,97 @@
+[
+{
+"name": "p048-rue-mathurin-cordier-chase",
+"teleport": [
+607.7,
+-807.8,
+-2.997
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p081-avenue-du-tribunal-federal-chase",
+"teleport": [
+322.5,
+-596.6,
+1.165
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p069-unnamed-chase",
+"teleport": [
+484.5,
+-575.1,
+2.119
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p022-chemin-du-treyblanc-chase",
+"teleport": [
+-28,
+-116.4,
+2.119
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "v-slopes-w11-13",
+"teleport": [
+-20.3,
+0.8,
+2.758
+],
+"eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "slopes-w11-04",
+"teleport": [
+-717.5,
+-112.9,
+1.824
+],
+"wait": 3500
+},
+{
+"name": "gare-w11-18",
+"teleport": [
+-358.0,
+-358.0,
+0.0
+],
+"wait": 3500
+},
+{
+"name": "stfrancois-w11-02",
+"teleport": [
+691.4,
+-559.0,
+1.878
+],
+"wait": 3500
+},
+{
+"name": "oldtown-w11-02",
+"teleport": [
+456.7,
+-856.2,
+-0.645
+],
+"wait": 3500
+},
+{
+"name": "ouchy-w11-17",
+"teleport": [
+-295.0,
+670.0,
+-1.656
+],
+"wait": 3500
+}
+]

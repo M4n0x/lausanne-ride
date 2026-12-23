@@ -265,6 +265,34 @@ def main():
         r_ = (w.get('width', 3) / 2 + 2.0) / RES
         for u, v in (pts[0], pts[-1]):
             dd.ellipse([u - r_, v - r_, u + r_, v + r_], fill=1)
+    # rail and tram tracks (+ platforms): 1.435 m gauge, sleepers and the swept train ~3 m, plus 1 m
+    rail = json.loads(gzip.decompress((ROOT / 'public/data/rail/rail.json.gz').read_bytes()))
+    def dec(arr):
+        q = np.cumsum(np.array(arr[:len(arr) // 3 * 3], np.float64).reshape(-1, 3), 0) / 100
+        return [px(x, z) for x, z, _ in q]
+    for t in rail.get('tracks', []):
+        pts = dec(t['p'])
+        if len(pts) > 1:
+            dd.line(pts, fill=1, width=int(round(5.0 / RES)), joint='curve')
+    for pl in rail.get('platforms', []):
+        for side in ('L', 'R'):
+            if side in pl and len(pl[side]) >= 6:
+                pts = dec(pl[side])
+                dd.line(pts, fill=1, width=int(round(4.0 / RES)), joint='curve')
+    # metro m1 / m2 and tram 5 where they run in the open (metro.json flags: 1 open air, 2 bridge)
+    for line in json.loads((ROOT / 'public/data/metro/metro.json').read_text())['lines']:
+        for t in line['tracks']:
+            q, fl = t['pts'], t['flags']
+            run = []
+            for i in range(len(fl)):
+                if fl[i] & 1 and not fl[i] & 2:
+                    run.append(px(q[3 * i], q[3 * i + 1]))
+                    continue
+                if len(run) > 1:
+                    dd.line(run, fill=1, width=int(round(5.0 / RES)), joint='curve')
+                run = []
+            if len(run) > 1:
+                dd.line(run, fill=1, width=int(round(5.0 / RES)), joint='curve')
     built = built | np.asarray(drive_img, bool)
     excl_hard = np.asarray(ex_img, bool) | np.asarray(bad_img, bool) | water_land_mask()
     excl_hard = ndi.binary_dilation(excl_hard, iterations=1)  # 0.5 m margin: kerbs, wall feet

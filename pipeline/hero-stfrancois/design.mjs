@@ -161,3 +161,9 @@ const ubs = {
 };
 
 export const BUILDINGS = [church, poste, bcv, ubs];
+
+/** Chapelle de Guillaume Tell on the Esplanade de Montbenon (visual QA flon-w12-14), hand-built in
+ *  src/world/hero-stfrancois/chapel.js: the footprint under `at` gives the frame and size, `frontHd` picks the
+ *  porch side (LOD2 gable protrusion, south-south-west), `eave` is the LOD2 eave/cornice (492.2–492.4 m) and the
+ *  apex is the footprint top (500.0 m). Photo: Commons File:Chapelle_de_Guillaume_Tell.JPG (CC BY-SA 3.0, Sissssou). */
+export const CHAPEL = { key: 'tell', name: 'Chapelle de Guillaume Tell', at: [-661.5, -757.5], frontHd: 198, porch: 0.35, eave: 492.4 };

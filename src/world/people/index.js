@@ -103,6 +103,7 @@ function lineup(ctx, renderer) {
     c.s[i] = L.scale;
     c.clip[i] = names[col];
     c.look0.set(L.look0, i * 4); c.look1.set(L.look1, i * 4);
+    if (names[col] === 'phone') c.look1[i * 4 + 2] += 1 << 15; // phone mesh
     c.phase[i] = (i * 0.137) % 1;
   }
   c.update = (dt) => {

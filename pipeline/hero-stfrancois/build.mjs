@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import { loadFootprints, massing, pointInRing, distToRing } from './massing.mjs';
 import { topAt } from '../heroes/lod2.mjs';
 import { Heightfield } from '../../src/core/heightfield.js';
-import { BUILDINGS } from './design.mjs';
+import { BUILDINGS, CHAPEL } from './design.mjs';
 
 const OUT = new URL('../../public/data/hero-stfrancois/stfrancois.json', import.meta.url);
 const hf = await Heightfield.load();
@@ -204,6 +204,45 @@ function gapColliders(facets, rings, bd) {
     }
   }
   return res;
+}
+
+// ---- Chapelle de Guillaume Tell (Montbenon; visual QA flon-w12-14): drawn by hand in chapel.js on the frame of
+// its footprint. Axis from the longest footprint edge, front = the side nearest CHAPEL.frontHd; the body is the
+// square that fits the footprint behind the porch projection.
+{
+  const C = CHAPEL;
+  const fp = fps.find((f) => pointInRing(C.at[0], C.at[1], f.ring));
+  if (!fp) throw new Error('chapel footprint not found');
+  const r = fp.ring, n = r.length / 2;
+  let best = 0, tx = 1, tz = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, dx = r[2 * j] - r[2 * i], dz = r[2 * j + 1] - r[2 * i + 1], L = Math.hypot(dx, dz);
+    if (L > best) { best = L; tx = dx / L; tz = dz / L; }
+  }
+  const want = [Math.sin(C.frontHd / DEG), -Math.cos(C.frontHd / DEG)];
+  let nn = [tz, -tx];
+  for (const cand of [[tz, -tx], [-tz, tx], [tx, tz], [-tx, -tz]]) if (cand[0] * want[0] + cand[1] * want[1] > nn[0] * want[0] + nn[1] * want[1]) nn = cand;
+  const [nx, nz] = nn, ax = nz, az = -nx; // a: right when facing the front
+  let x0 = 0, z0 = 0;
+  for (let i = 0; i < n; i++) { x0 += r[2 * i] / n; z0 += r[2 * i + 1] / n; }
+  let a0 = Infinity, a1 = -Infinity, k0 = Infinity, k1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const dx = r[2 * i] - x0, dz = r[2 * i + 1] - z0, a = dx * ax + dz * az, k = dx * nx + dz * nz;
+    a0 = Math.min(a0, a); a1 = Math.max(a1, a); k0 = Math.min(k0, k); k1 = Math.max(k1, k);
+  }
+  const h = ((a1 - a0) + (k1 - C.porch - k0)) / 4, am = (a0 + a1) / 2, km = (k0 + k1 - C.porch) / 2;
+  const ox = x0 + am * ax + km * nx, oz = z0 + am * az + km * nz;
+  const at = (a, k) => hf.getHeight(ox + a * ax + k * nx, oz + a * az + k * nz);
+  const ground = at(0, h + C.porch + 0.8), base = Math.min(...[[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, k]) => at(a, k)));
+  const r2 = (v) => +v.toFixed(2), r3 = (v) => +v.toFixed(4);
+  out.chapel = { key: C.key, name: C.name, ids: [fp.id], o: [r2(ox), r2(oz)], n: [r3(nx), r3(nz)], h: r2(h), p: C.porch, ground: r2(ground), base: r2(base), eave: C.eave, apex: r2(fp.yMax) };
+  // the porch steps and the fountain trough stand outside the footprint (its generic collider stays)
+  const P = (a, k) => [r2(ox + a * ax + k * nx), r2(oz + a * az + k * nz)];
+  const kf = h + C.porch, wa = Math.min(1.95, h * 0.55);
+  out.colliders = [...(out.colliders ?? []),
+    { kind: 'poly', ring: [P(-wa, kf - 0.2), P(wa, kf - 0.2), P(wa, kf + 1.02), P(-wa, kf + 1.02)], yMin: r2(ground - 1), yMax: r2(ground + 0.5), id: 'stfrancois-chapel:steps' },
+    { kind: 'poly', ring: [P(h - 0.2, -1.05), P(h + 0.9, -1.05), P(h + 0.9, 1.05), P(h - 0.2, 1.05)].map(([x, z]) => [x, z]), yMin: r2(ground - 1), yMax: r2(ground + 1.9), id: 'stfrancois-chapel:fountain' }];
+  console.log('chapel:', out.chapel);
 }
 
 fs.mkdirSync(new URL('.', OUT), { recursive: true });

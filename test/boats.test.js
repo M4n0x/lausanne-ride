@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { buildKit, hullPoint, REF } from '../src/world/boats/kit.js';
 import { buildSteamer, steamerDims } from '../src/world/boats/steamer.js';
 import { buildPontoons } from '../src/world/boats/pontoons.js';
-import { decodeMoored, encodeMoored, lakePose, selectNear, BITS, MOORED_FIELDS } from '../src/world/boats/format.js';
+import { decodeMoored, encodeMoored, lakePose, selectNear, BITS, MOORED_FIELDS, footprint } from '../src/world/boats/format.js';
 import { PART } from '../src/world/boats/builder.js';
 import { PART_TABLE, NPARTS } from '../src/world/boats/material.js';
 
@@ -170,8 +170,9 @@ test('pontoons: geometry from the data, all materials defined', () => {
 test('no two moored hulls touch (oriented rectangles, 0.15 m margin each)', () => {
   const boats = decodeMoored(data.moored);
   const corners = (b) => {
-    const hx = Math.sin(b.h), hz = -Math.cos(b.h), L = b.len / 2 + 0.1, B = b.beam / 2 + 0.1;
-    return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([s, t]) => [b.x + hx * L * s - hz * B * t, b.z + hz * L * s + hx * B * t]);
+    // rendered footprint: raked bow, swim platform, fenders (format.js footprint), 0.1 m margin each
+    const hx = Math.sin(b.h), hz = -Math.cos(b.h), f = footprint(b), B = f.half + 0.1;
+    return [[f.fore + 0.1, 1], [f.fore + 0.1, -1], [-f.aft - 0.1, -1], [-f.aft - 0.1, 1]].map(([L, t]) => [b.x + hx * L - hz * B * t, b.z + hz * L + hx * B * t]);
   };
   const sep = (A, B) => {
     for (const P of [A, B]) for (let i = 0; i < 4; i++) {
@@ -184,7 +185,7 @@ test('no two moored hulls touch (oriented rectangles, 0.15 m margin each)', () =
   let hits = 0;
   for (let i = 0; i < boats.length; i++) for (let j = i + 1; j < boats.length; j++) {
     const a = boats[i], b = boats[j];
-    if (Math.hypot(a.x - b.x, a.z - b.z) > (a.len + b.len) / 2 + 1) continue;
+    if (Math.hypot(a.x - b.x, a.z - b.z) > (a.len + b.len) * 0.6 + 1.5) continue;
     if (!sep(corners(a), corners(b))) hits++;
   }
   assert.equal(hits, 0);
@@ -207,4 +208,19 @@ test('CGN landing gear: stage deck, piles, bollards, ropes, gangways, hut, signs
   const m = mergeMeshes(buildSteamer(data.steamer), toSteamerFrame(k, data.steamer));
   checkMesh(m, 'steamer+landing');
   assert.ok(m.triangleCount < 9000);
+});
+
+test('breakwater: riprap boulders on the island off the Jetée d\'Osches, harbour light at the entrance end', async () => {
+  const { buildBreakwater } = await import('../src/world/boats/breakwater.js');
+  const bw = data.breakwater;
+  assert.ok(bw && bw.rocks.length > 300 && bw.rocks.length < 1500, `rocks ${bw?.rocks.length}`);
+  for (const [x, z, y, r] of bw.rocks) {
+    assert.ok(x > -800 && x < -660 && z > 940 && z < 1070, `rock at ${x}, ${z}`);
+    assert.ok(r >= 0.5 && r <= 1.2 && y > -2 && y < 3);
+  }
+  const [lx, lz, crest] = bw.light;
+  assert.ok(Math.hypot(lx + 646, lz - 990) < 70 && crest > 0.5, 'light near the harbour entrance, on the crest');
+  const k = buildBreakwater(bw);
+  checkMesh(k, 'breakwater');
+  assert.ok(k.triangleCount < 20000, `${k.triangleCount} triangles`);
 });

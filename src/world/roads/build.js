@@ -146,9 +146,28 @@ export class Geo {
   }
 }
 
+/** Polyline [x, z, ...] without `a` metres at the start and `b` at the end (null when nothing is left). */
+export function trimPolyline(pts, a, b) {
+  const n = pts.length / 2, cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[2 * i] - pts[2 * i - 2], pts[2 * i + 1] - pts[2 * i - 1]));
+  const L = cum[n - 1], s0 = a, s1 = L - b;
+  if (s1 - s0 < 0.3) return null;
+  const at = (s) => {
+    let i = 0;
+    while (i < n - 2 && cum[i + 1] < s) i++;
+    const f = (s - cum[i]) / (cum[i + 1] - cum[i] || 1);
+    return [pts[2 * i] + (pts[2 * i + 2] - pts[2 * i]) * f, pts[2 * i + 1] + (pts[2 * i + 3] - pts[2 * i + 1]) * f];
+  };
+  const out = [...at(s0)];
+  for (let i = 1; i < n - 1; i++) if (cum[i] > s0 + 0.05 && cum[i] < s1 - 0.05) out.push(pts[2 * i], pts[2 * i + 1]);
+  out.push(...at(s1));
+  return out;
+}
+
 /** Render style for one way, or null (not drawn). */
 export function wayStyle(w, hints) {
-  if (w.tunnel || w.indoor || w.area) return null;
+  // (a through-tunnel with `ys` runs on the grade between its portals: drawn like a deck, QA w12 oldtown-01)
+  if ((w.tunnel && !w.ys) || w.indoor || w.area) return null;
   const k = w.kind;
   if (SKIP_KINDS.has(k)) return null;
   if (hints.lift.has(w.id)) return null;
@@ -304,11 +323,23 @@ export function ribbon(geo, hf, pts, width, level, ys = null, uvScale = 0.25) {
 }
 
 /** Filled disc at a junction node (draped or flat at y). */
-export function disc(geo, hf, x, z, r, level, y = null, uvScale = 0.25) {
-  const seg = r > 4 ? 14 : r > 2 ? 10 : 6;
+export function disc(geo, hf, x, z, r, level, y = null, uvScale = 0.25, top = null) {
+  const seg = r > 4 ? 10 : r > 2 ? 8 : 5;   // (on the ribbons now: fewer sides needed)
   const nrm = { x: 0, y: 1, z: 0 };
   const off = OFF + level * LV;
-  const vy = (px, pz) => (y !== null ? y + DECK_UP + level * LV : hf.getHeight(px, pz) + off);
+  // draped discs sit on the ribbons that meet there (`top`: their drawn surface, + 1 mm), not on the
+  // terrain: ribbon cross-sections are clamped and simplified, so they run up to ~20 cm under the ground at
+  // a junction and a terrain-draped disc stood over them as a polygon that cut the crossing paint
+  // (QA w11 flon-16 torn zebra bars, slopes-12 / stfrancois-08 polygonal junction wedges)
+  // (off the ribbons: the terrain, shifted by how far the ribbons sit under it at the centre)
+  const h0 = hf.getHeight(x, z), t0 = top ? top(x, z, h0) : -Infinity;
+  const shift = t0 > -Infinity ? Math.min(off, t0 + 0.001 - h0) : off;
+  const vy = (px, pz) => {
+    if (y !== null) return y + DECK_UP + level * LV;
+    const h = hf.getHeight(px, pz);
+    if (top) { const t = top(px, pz, h); if (t > -Infinity) return t + 0.001; }
+    return h + shift;
+  };
   const put = (px, pz) => {
     if (y !== null) { nrm.x = 0; nrm.y = 1; nrm.z = 0; } else hf.getNormal(px, pz, nrm);
     return geo.v(px, vy(px, pz), pz, nrm.x, nrm.y, nrm.z, px * uvScale, pz * uvScale, level);
@@ -401,7 +432,14 @@ export function stairs(geo, hf, pts, ys, width, stepCount) {
     const nx = -p.tz, nz = p.tx;
     const xl = p.x + nx * hw, zl = p.z + nz * hw, xr = p.x - nx * hw, zr = p.z - nz * hw;
     const yf = y0 + ((y1 - y0) * k) / n;
-    const hl = ys ? p.y : fold ? yf : hf.getHeight(xl, zl), hr = ys ? p.y : fold ? yf : hf.getHeight(xr, zr);
+    let hl = ys ? p.y : fold ? yf : hf.getHeight(xl, zl), hr = ys ? p.y : fold ? yf : hf.getHeight(xr, zr);
+    if (!ys && !fold) {
+      // level treads over the highest ground across the flight (edges, quarter points, centre): the terrain
+      // bulged through tilted treads as dark triangles (QA w12 oldtown-07, Escaliers Marc-Louis-Arlaud)
+      let m = Math.max(hl, hr);
+      for (const f of [-0.5, 0, 0.5]) m = Math.max(m, hf.getHeight(p.x + nx * hw * f, p.z + nz * hw * f));
+      hl = hr = m;
+    }
     B.push({ x: p.x, z: p.z, tx: p.tx, tz: p.tz, xl, zl, xr, zr, hl, hr });
   }
   const o = OFF + 0.006;
@@ -435,7 +473,7 @@ export function stairs(geo, hf, pts, ys, width, stepCount) {
     // QA w11 slopes-09 "floating flights with no stringers")
     for (const [ax, az, bx, bz, y, sgn] of [[a.xl, a.zl, b.xl, b.zl, yl, 1], [a.xr, a.zr, b.xr, b.zr, yr, -1]]) {
       const ga = hf.getHeight(ax, az), gb = hf.getHeight(bx, bz);
-      if (y - Math.min(ga, gb) < 0.2) continue;
+      if (y - Math.min(ga, gb) < 0.4) continue;
       const nx = -a.tz * sgn, nz = a.tx * sgn;
       const j0 = geo.v(ax, y, az, nx, 0, nz, 0, 0.98, lv), j1 = geo.v(bx, y, bz, nx, 0, nz, 1, 0.98, lv);
       const j2 = geo.v(ax, ga - 0.05, az, nx, 0, nz, 0, 0.98, lv), j3 = geo.v(bx, gb - 0.05, bz, nx, 0, nz, 1, 0.98, lv);
@@ -926,13 +964,45 @@ export function busStopZigzag(geo, hf, pts, hw, { t, side }) {
 // 1587109082 footway up the middle of the Palais de Rumine perron (src/world/heroes).
 export const HERO_SURFACES = new Set([342267473, 1587109082]);
 
-export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn = null, budgetMs = 12, skipSteps = null, busStops = null, markings = null }) {
+/**
+ * Heightfield seen by the roads layer: the ground, except in front of through-tunnel mouths (render.json
+ * `mouths`: [x, z, ux, uz, halfWidth, run, y0, yRun], built by pipeline/roads/build_roads.py
+ * tunnel_grades). There the heightfield cell straddles the headwall and climbs the hill above the tunnel
+ * (Barre: 517 → 522 m in the last 2 m), so the approach ribbons, kerbs, discs and paint stay on the ground
+ * capped at the portal's road level y0 near the mouth (from -1 m inside it), and over the straight grade
+ * from y0 to the ground `run` m out.
+ */
+const HOLE_REACH = 2.9;
+export function mouthField(hf, mouths) {
+  if (!mouths?.length) return hf;
+  const Z = mouths.map(([x, z, ux, uz, hw, run, y0, yR]) => ({ x, z, ux, uz, hw, run, y0, yR, r: Math.hypot(run + 1, hw) + 0.5 }));
+  const base = hf.getHeight.bind(hf);
+  const f = Object.create(hf);
+  f.getHeight = (x, z) => {
+    for (let i = 0; i < Z.length; i++) {
+      const m = Z[i], dx = x - m.x, dz = z - m.z;
+      if (Math.abs(dx) > m.r || Math.abs(dz) > m.r) continue;
+      const a = dx * m.ux + dz * m.uz, l = Math.abs(dx * m.uz - dz * m.ux);
+      if (a < -1 || a > m.run || l > m.hw) continue;
+      // the ground, but never under the straight grade, and within the walls layer's terrain hole (2.9 m out
+      // of the mouth, terrain cut above floor + 0.15 m: ground-shader.js uHole*) never over the floor
+      const g = base(x, z), lin = m.y0 + (m.yR - m.y0) * Math.max(0, a) / m.run;
+      const cap = a < HOLE_REACH ? m.y0 + 0.15 * Math.min(1, Math.max(0, a) / 1.5) : Infinity;
+      return Math.max(lin, Math.min(g, cap));
+    }
+    return base(x, z);
+  };
+  return f;
+}
+
+export async function buildRoads({ roads, render, bridges, areaData, hf: ground, yieldFn = null, budgetMs = 12, skipSteps = null, busStops = null, markings = null }) {
+  const hf = mouthField(ground, render?.mouths);
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   let t0 = now();
   const tick = async () => { if (yieldFn && now() - t0 > budgetMs) { await yieldFn(); t0 = now(); } };
   const geos = {};
   for (const g of GROUPS) geos[g] = new Geo(COLOR_GROUPS.has(g));
-  const hints = { inSquare: new Set(render?.inSquare || []), inSlabs: new Set(render?.inSlabs || []), inArea: new Set(render?.inArea || []), lift: new Set(render?.lift || []) };
+  const hints = { trim: render?.trim || {}, inSquare: new Set(render?.inSquare || []), inSlabs: new Set(render?.inSlabs || []), inArea: new Set(render?.inArea || []), lift: new Set(render?.lift || []) };
   const stats = { ways: 0, ribbons: 0, steps: 0, zebras: 0, centre: 0, discs: 0, structures: 0 };
 
   // junction bookkeeping
@@ -964,6 +1034,21 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
   const paintJobs = [];   // paint is laid after all ground surfaces (see SurfaceGrid below)
   // zebra ways already drawn (two crossing ways mapped side by side fused into yellow blobs: QA w11 slopes-15)
   const zebraAt = [];
+  // zebras laid out by pipeline/roads/markings.py (one straight line per crossing node, across the whole
+  // carriageway): a crossing way drawn there too doubled the bars at an offset (QA w11 slopes-15 'fused
+  // blobs'); the markings line wins
+  const mkZebra = [];
+  for (const l of markings?.lines || []) {
+    if (l[0] === 1 && l[1] >= 2.5 && l[2] > 0 && l[2] <= 1 && l.length >= 9) mkZebra.push(l[5], l[6], l[l.length - 2], l[l.length - 1]);
+  }
+  const nearMkZebra = (x, z) => {
+    for (let i = 0; i < mkZebra.length; i += 4) {
+      const ax = mkZebra[i], az = mkZebra[i + 1], dx = mkZebra[i + 2] - ax, dz = mkZebra[i + 3] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(ax + dx * t - x, az + dz * t - z) < 2.5) return true;
+    }
+    return false;
+  };
   for (const w of roads.ways) {
     const st = wayStyle(w, hints);
     if (!st) continue;
@@ -978,8 +1063,10 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
     }
     if (!inside) continue;
     stats.ways++;
-    let ys = w.bridge && w.ys ? w.ys : null;
+    let ys = (w.bridge || w.tunnel) && w.ys ? w.ys : null;
     let pts = w.pts;
+    const tr = hints.trim[w.id];
+    if (tr && !ys) { pts = trimPolyline(pts, tr[0], tr[1]); if (!pts) continue; stats.trimmed = (stats.trimmed || 0) + 1; }
     const clipped = clipToBounds(pts, ys, bounds);
     if (!clipped) continue;
     if (clipped !== true) { pts = clipped.pts; ys = clipped.ys; }
@@ -988,7 +1075,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
       // one zebra per crossing
       const L = zp.length;
       const mx = (zp[0] + zp[L - 2]) / 2, mz = (zp[1] + zp[L - 1]) / 2;
-      if (zebraAt.some(([x, z]) => Math.hypot(x - mx, z - mz) < 3.0)) { stats.zebraDup = (stats.zebraDup || 0) + 1; continue; }
+      if (nearMkZebra(mx, mz) || zebraAt.some(([x, z]) => Math.hypot(x - mx, z - mz) < 3.0)) { stats.zebraDup = (stats.zebraDup || 0) + 1; continue; }
       zebraAt.push([mx, mz]);
       paintJobs.push((pf) => dashes(geos.markings, pf, zp, zy, { dash: 0.5, gap: 0.5, width: 4.0, start: 0.4, end: 0.4, level: 6, color: COLORS.yellow, clip: zy ? null : pf.onCarriageway }));
       stats.zebras++;
@@ -1046,10 +1133,26 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
         if (x < bounds.x0 || x > bounds.x1 || z < bounds.z0 || z > bounds.z1) continue;
         touch(w.nodes[k], w.pts[2 * k], w.pts[2 * k + 1], st.mat, w.width / 2, st.level, k === 0 || k === nn - 1, ys ? ys[k] : null);
       }
+      // through-tunnel mouths: the disc lies on the tunnel and approach ribbons, never on the hill above
+      if (w.tunnel && ys) for (const k of [0, nn - 1]) { const e = nodeInfo.get(w.nodes[k]); if (e) e.grade = true; }
     }
     await tick();
   }
-  // junction discs
+  // ramps from an outline bridge's end down / up to the street (pipeline: abutment cliff in the DTM at the
+  // deck end, QA w12 flon-02): asphalt on the ramp profile over the street ribbon
+  for (const d of bridges?.decks || []) {
+    if (!d.approach || !String(d.id).startsWith('approach/outline/')) continue;
+    const pts = [], ys = [];
+    for (const q of d.pts) { pts.push(q[0], q[1]); ys.push(q[2] - DECK_UP + 0.012); }
+    geos.asphalt.seed = 0;
+    ribbon(geos.asphalt, hf, pts, d.width, 4.5, ys);
+    stats.ramps = (stats.ramps || 0) + 1;
+  }
+  // junction discs, on the ribbons drawn so far
+  const ribGrid = new SurfaceGrid(geos, ['asphalt', 'sidewalk', 'pavers', 'gravel', 'wood']);
+  await ribGrid.build(tick);
+  const rq = { y: -Infinity, group: null };
+  const ribTop = (px, pz, h) => ribGrid.top(px, pz, rq, h + 0.5).y;
   for (const e of nodeInfo.values()) {
     if (!(e.count >= 3 || (e.end && e.count >= 2))) continue;
     // a carriageway junction is asphalt: no setts / slab / sidewalk disc on top of it (QA w10 oldtown-04,
@@ -1061,7 +1164,10 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
       const ground = hf.getHeight(e.x, e.z);
       const y = e.y !== null && e.y > ground + 0.3 ? e.y : null;
       // a touch above the ribbons that meet here: the junction shows plain surface (no lane wear / gutter)
-      disc(geos[mat], hf, e.x, e.z, m.r, m.level + 0.25, y);
+      if (e.grade) {
+        const lv = OFF + (m.level + 0.25) * LV - 0.001;
+        disc(geos[mat], hf, e.x, e.z, m.r, m.level + 0.25, null, 0.25, (px, pz) => { const t = ribTop(px, pz, e.y); return t > -Infinity ? t : e.y + lv; });
+      } else disc(geos[mat], hf, e.x, e.z, m.r, m.level + 0.25, y, 0.25, ribTop);
       stats.discs++;
     }
   }

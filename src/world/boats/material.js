@@ -24,7 +24,7 @@ export const PART_TABLE = {
   [PART.GOLD]: ['#b8923f', 0.35, 1], [PART.FLAG_CH]: ['#d52b1e', 0.75, 0], [PART.FLAG_VD]: ['#1f7a3a', 0.75, 0],
   [PART.RAIL]: ['#e6e4dd', 0.42, 0], [PART.RED]: ['#b0302a', 0.6, 0], [PART.PILE]: ['#6f6b62', 0.85, 0],
   [PART.SDECK]: ['#9c8768', 0.78, 0], [PART.CONCRETE]: ['#a7a39a', 0.88, 0], [PART.PONTOON_SIDE]: ['#7d7a73', 0.8, 0],
-  [PART.SIGN]: ['#1c3561', 0.4, 0],
+  [PART.SIGN]: ['#1c3561', 0.4, 0], [PART.ROCK]: ['#a39d90', 0.9, 0], [PART.GREEN]: ['#1f6b38', 0.45, 0],
 };
 export const NPARTS = Math.max(...Object.keys(PART_TABLE).map(Number)) + 1;
 
@@ -126,6 +126,23 @@ mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
 `;
 
+// Steamer saloon / wheelhouse panes: a sky-and-lake reflection (Fresnel, floored so the glass never reads
+// as a flat black void) over a dim, warm, lamp-lit saloon that varies window to window.
+const GLASS_EMISSIVE = /* glsl */`
+if (bGlass > 0.5) {
+  vec3 gV = normalize(vViewPosition);
+  float gCos = clamp(abs(dot(normal, gV)), 0.0, 1.0);
+  vec3 gR = inverseTransformDirection(reflect(-gV, normal), viewMatrix);
+  vec3 gSky = mix(vec3(0.34, 0.42, 0.52), vec3(0.12, 0.22, 0.42), smoothstep(0.0, 0.7, gR.y));
+  vec3 gRefl = gR.y > -0.03 ? gSky : mix(vec3(0.03, 0.05, 0.07), vec3(0.16, 0.18, 0.18), smoothstep(-0.35, -0.03, gR.y));
+  float gF = 0.04 + 0.96 * pow(1.0 - gCos, 5.0);
+  float lamp = smoothstep(0.55, 0.95, bWinY) * (0.6 + 0.4 * bWinVar);   // ceiling lamps / bright far-side panes
+  float seat = 1.0 - smoothstep(0.0, 0.35, bWinY);                      // seat backs and tables below the sill
+  vec3 gIn = vec3(0.10, 0.065, 0.035) * (0.45 + 0.9 * bWinVar) * (1.0 + 1.6 * lamp) * (1.0 - 0.6 * seat);
+  totalEmissiveRadiance += gIn * (1.0 - gF) + gRefl * max(gF, 0.14);
+}
+`;
+
 const FRAG_HEAD = /* glsl */`
 uniform vec4 uPartCol[${NPARTS}];
 uniform float uPartMet[${NPARTS}];
@@ -164,6 +181,7 @@ vec3 boatPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float fd) {
 
 const FRAG_COLOR = /* glsl */`
 if (boatHole()) discard;
+float bGlass = 0.0, bWinY = 0.0, bWinVar = 0.0; // steamer window panes (see GLASS_EMISSIVE)
 int bPart = int(vPart + 0.5);
 vec4 bpc = uPartCol[bPart];
 vec3 bCol = bpc.rgb;
@@ -234,6 +252,9 @@ if (bPart == ${PART.HULL} && (bFin & 1) != 0) {
   if (win) {
     bCol = mix(vec3(0.012, 0.016, 0.02), vec3(0.05, 0.035, 0.02), bNoise(vec2(along * 0.7, y)) * 0.6);
     bRough = 0.05;
+    bGlass = 1.0;
+    bWinY = band2 ? (y - 5.25) / 1.2 : (y - 2.0) / 1.5;
+    bWinVar = bHash(vec2(floor(along / per + 0.5), band2 ? 3.0 : 1.0));
   } else {
     bH = 0.003 * smoothstep(0.42, 0.46, abs(u)) * (band1 ? 1.0 : 0.0);
   }
@@ -268,6 +289,15 @@ if (bPart == ${PART.HULL} && (bFin & 1) != 0) {
   bCol *= (0.9 + 0.14 * bNoise(lp.xz * 0.8)) * (1.0 - 0.25 * slab) * (0.95 + 0.08 * bNoise(lp.xz * 9.0));
 } else if (bPart == ${PART.PONTOON_SIDE}) {
   bCol *= mix(0.55, 1.0, smoothstep(-0.1, 0.25, lp.y));
+} else if (bPart == ${PART.ROCK}) {
+  // limestone riprap: per-boulder tone, speckle, lichen on top, wet and algae-dark at the waterline
+  float rb = bNoise(floor(lp.xz / 1.3) * 3.7);
+  bCol *= (0.72 + 0.4 * rb) * (0.88 + 0.2 * bNoise(lp.xz * 5.0 + lp.y * 3.0));
+  bCol = mix(bCol, vec3(0.36, 0.38, 0.27), smoothstep(0.6, 1.0, vLocalN.y) * 0.25 * bNoise(lp.xz * 0.9));
+  float wetR = 1.0 - smoothstep(0.05, 0.5, lp.y);
+  bCol = mix(bCol, vec3(0.13, 0.15, 0.10), wetR * 0.8);
+  bRough = mix(0.9, 0.35, wetR);
+  bH = 0.01 * bNoise(lp.xz * 7.0 + lp.y * 5.0);
 } else if (bPart == ${PART.FUNNEL}) {
   bCol *= 0.93 + 0.08 * n2;
 }
@@ -307,10 +337,11 @@ boatBob(instanceMatrix[3].xyz);`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = bRough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = bMet;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GLASS_EMISSIVE)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec2 dH = vec2(dFdx(bH), dFdy(bH)) * 40.0; normal = boatPerturb(-vViewPosition, normal, dH, faceDirection); }`);
   };
-  mat.customProgramCacheKey = () => 'boats-v1';
+  mat.customProgramCacheKey = () => 'boats-v3';
 
   // shadow pass: same hiding, swing, bob and railing holes
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });

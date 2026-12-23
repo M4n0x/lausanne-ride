@@ -75,7 +75,7 @@ export function buildStFrancois(data, { lod = 'near', only = null } = {}) {
 }
 
 /** UVs on a roof plane: u along the eaves (horizontal), v up the slope (metres), so tile courses run level. */
-function roofUv(a, b, c) {
+export function roofUv(a, b, c) {
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
   let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
   const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;

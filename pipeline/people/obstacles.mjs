@@ -21,4 +21,12 @@ for (const p of P.tables) c(p.x, p.z, p.umbrella ? 0.8 : 0.75);
 for (const p of P.racks) { const rx = Math.cos(p.heading), rz = Math.sin(p.heading); for (const s of [-0.65, 0.65]) c(p.x + rx * s, p.z + rz * s, 0.6); }
 for (const f of P.fountains) c(f.x, f.z, f.r);
 for (const d of D.docks) for (const q of dockCircles(d, d.id === D.spawnId)) c(q.x, q.z, q.r);
+// open metro stairwells (metro.json `stairwells`): circles along the pit, past its balustrade
+const M = JSON.parse(fs.readFileSync(new URL('metro/metro.json', root), 'utf8'));
+for (const s of M.stairwells || []) {
+  const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), r = s.w / 2 + 0.3;
+  for (let u = 0; u <= L + 1e-6; u += Math.max(0.5, L / Math.ceil(L / r))) {
+    c(s.a[0] + (s.b[0] - s.a[0]) * u / L, s.a[1] + (s.b[1] - s.a[1]) * u / L, r);
+  }
+}
 process.stdout.write(JSON.stringify(out));

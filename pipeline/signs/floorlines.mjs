@@ -17,6 +17,8 @@
 //     shop   1 when the facade shader draws its own shop windows + fascia band there
 //     bay, u0, du  window grid: U(along) = u0 + du·along (bay units; windows centred on U + 0.5, piers at integer U);
 //            bay 0 = no regular grid
+//     cov    [a, b]: the longest run of the segment (m along a->b) that the frontmost wall plane really backs down to
+//            the ground floor (a panel past a wall corner / over a gap would stand free: QA w12 flon-27, gare-11)
 // Also importable: floorLines(requests) -> Map(key -> result).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -81,7 +83,7 @@ export async function floorLines(requests) {
     let sill = Infinity, base = -Infinity, plinth = 0, pitch = 0, era = 0, shop = 0, top = -Infinity, bay = 0;
     let sx = 0, su = 0, sxx = 0, sxu = 0, sn = 0;
     let best = null;   // frontmost plane: { off, area }
-    const planes = [];
+    const planes = [], spans = [];
     for (const [ci, s0, n] of runs) {
       const d = decode(chunks[ci]);
       const { pos, col, ext, idx, o, s } = d;
@@ -105,10 +107,13 @@ export async function floorLines(requests) {
         const off = (mx - ax) * nx + (mz - az) * nz;
         const xs = [P[0], P[3], P[6]].map((x, k) => (x - ax) * tx + (P[3 * k + 2] - az) * tz);
         if (Math.max(...xs) < 0.3 || Math.min(...xs) > L - 0.3 || Math.abs(off) > 3.0) continue;
-        if (along < -1.0 || along > L + 1.0) continue;
         const ymin = Math.min(P[1], P[4], P[7]);
         const vv = ext[4 * a] * 0.01 - 100.0;
         const b = P[3 * 0 + 1] - vv;            // y - v: the facade's floor-line base
+        // any triangle over the segment (coverage), with the spread of its vertices' offsets (a wall turning away)
+        const vo = [0, 1, 2].map((k) => (P[3 * k] - ax) * nx + (P[3 * k + 2] - az) * nz);
+        spans.push([off, Math.min(...xs), Math.max(...xs), ymin - b, Math.min(...vo), Math.max(...vo)]);
+        if (along < -1.0 || along > L + 1.0) continue;
         const seed6 = col[4 * a + 3] & 63;
         const e = ext[4 * a + 2] >> 13;
         const tall = !!(fl & F_TALL);
@@ -148,7 +153,17 @@ export async function floorLines(requests) {
     }
     if (!Number.isFinite(sill)) { out.set(key, null); continue; }
     const r2 = (x) => Math.round(x * 100) / 100;
+    // coverage: along-intervals of the frontmost plane's triangles that reach the ground floor, merged
+    const iv = spans.filter((q) => q[4] >= best.off - 0.35 && q[5] <= best.off + 0.35 && q[3] <= plinth + 0.5)
+      .map((q) => [Math.max(0, q[1]), Math.min(L, q[2])]).filter((q) => q[1] > q[0]).sort((p, q) => p[0] - q[0]);
+    let cov = [0, 0], cur = null;
+    for (const q of iv) {
+      if (cur && q[0] <= cur[1] + 0.15) cur[1] = Math.max(cur[1], q[1]);
+      else cur = [q[0], q[1]];
+      if (cur[1] - cur[0] > cov[1] - cov[0]) cov = [cur[0], cur[1]];
+    }
     out.set(key, { base: r2(base), plinth: r2(plinth), pitch: r2(pitch), era, sill: r2(sill), shop, off: r2(best.off), top: r2(top),
+      cov: [r2(cov[0]), r2(cov[1])],
       bay: u0 === null ? 0 : bay, u0: u0 === null ? 0 : Math.round(u0 * 1000) / 1000, du: Math.round(du * 10000) / 10000 });
   }
   return out;

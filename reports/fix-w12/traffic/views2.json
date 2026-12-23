@@ -1,0 +1,99 @@
+[
+{
+"name": "slopes-w12-03-rider",
+"teleport": [
+313.1,
+-34.9,
+2.001
+],
+"eval": "__game.setCamera(308.0, 470.5, -30.0, 326.0, 467.0, -43.0)",
+"wait": 2000
+},
+{
+"name": "slopes-w12-03-rider-20s",
+"eval": "new Promise(r=>setTimeout(r,20000))",
+"wait": 500
+},
+{
+"name": "slopes-w12-03-juste-olivier",
+"teleport": [
+172.7,
+6.8,
+-2.787
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "slopes-w12-03-monloisir",
+"teleport": [
+-216.7,
+21.7,
+0.585
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "ouchy-w12-28-setup",
+"teleport": [
+-513.2,
+778.1,
+-2.982
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 1800
+},
+{
+"name": "ouchy-w12-28",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 1200
+},
+{
+"name": "slopes-w12-25-setup",
+"teleport": [
+529.7,
+474.9,
+-1.193
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "slopes-w12-25",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 900
+},
+{
+"name": "stfrancois-w12-23",
+"teleport": [
+259.4,
+-555.4,
+-2.622
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "oldtown-w12-23",
+"teleport": [
+111.9,
+-824.7,
+-1.714
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "flon-w12-15",
+"cam": [
+-680,
+495,
+-718,
+-710,
+490,
+-745
+],
+"wait": 1500
+}
+]

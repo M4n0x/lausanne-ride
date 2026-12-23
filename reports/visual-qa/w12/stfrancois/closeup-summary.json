@@ -1,0 +1,231 @@
+{
+ "ready": true,
+ "loadMs": 3889,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 46,
+  "layers": {
+   "metro": 14,
+   "rail": 14,
+   "boats": 18,
+   "people": 72,
+   "grass": 73,
+   "signs": 73,
+   "traffic": 203,
+   "docks": 226,
+   "landmarks": 229,
+   "props": 380,
+   "heroes": 506,
+   "audio": 521,
+   "hero-gare": 533,
+   "hero-ouchy": 647,
+   "trees": 806,
+   "walls": 844,
+   "hero-palud": 1002,
+   "horizon": 1101,
+   "hero-flon": 1283,
+   "sky": 1338,
+   "terrain": 1390,
+   "buildings": 1440,
+   "hero-stfrancois": 1498,
+   "hero-lakeside": 1537,
+   "clouds": 1867,
+   "water": 1942,
+   "roads": 2336
+  },
+  "colliders": {
+   "traffic": 74,
+   "metro": 74,
+   "roads": 201,
+   "docks": 226,
+   "heroes": 235,
+   "rail": 236,
+   "hero-ouchy": 236,
+   "hero-gare": 533,
+   "hero-stfrancois": 549,
+   "hero-palud": 557,
+   "hero-flon": 584,
+   "hero-lakeside": 587,
+   "props": 619,
+   "trees": 806,
+   "walls": 844,
+   "buildings": 982
+  },
+  "ready": 3566,
+  "warmup": 1102
+ },
+ "errors": [],
+ "frames": 1497,
+ "loaded": {
+  "requests": 188,
+  "bytes": 28588572,
+  "failed": 0
+ },
+ "render": {
+  "calls": 194,
+  "triangles": 6330587,
+  "geometries": 369,
+  "textures": 329
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu01-monrepos-pyramids-angle.png",
+   "calls": 130,
+   "triangles": 4699830,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu02-p108-passage-center.png",
+   "calls": 154,
+   "triangles": 5642120,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu03-p067-blocking-box.png",
+   "calls": 118,
+   "triangles": 4947111,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu04-p062-p065-dropoff.png",
+   "calls": 182,
+   "triangles": 4729205,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu05-p025-stmartin-parapet.png",
+   "calls": 153,
+   "triangles": 4817681,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu06-p116-trench-overview.png",
+   "calls": 166,
+   "triangles": 5894677,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu07-p051-lawn-gap.png",
+   "calls": 268,
+   "triangles": 7378473,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu08-w11-16-mathurin-wide.png",
+   "calls": 160,
+   "triangles": 5716431,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu09-w11-16-cheneau-left__setup.png",
+   "calls": 139,
+   "triangles": 5034600,
+   "state": "ride",
+   "player": {
+    "x": 186.8,
+    "y": 498.4,
+    "z": -700.6,
+    "speed": 2.56
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu09-w11-16-cheneau-left.png",
+   "calls": 186,
+   "triangles": 5185440,
+   "state": "debug",
+   "player": {
+    "x": 186.8,
+    "y": 498.4,
+    "z": -700.6,
+    "speed": 2.56
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu10-w11-25-bg-cafe.png",
+   "calls": 167,
+   "triangles": 5191446,
+   "state": "ride",
+   "player": {
+    "x": -1.7,
+    "y": 494.4,
+    "z": -655.8,
+    "speed": 0.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu11-w11-25-bikes-tribunal__setup.png",
+   "calls": 126,
+   "triangles": 4649168,
+   "state": "ride",
+   "player": {
+    "x": 462.7,
+    "y": 517.4,
+    "z": -671.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/stfrancois/closeup/cu11-w11-25-bikes-tribunal.png",
+   "calls": 149,
+   "triangles": 4764548,
+   "state": "debug",
+   "player": {
+    "x": 462.7,
+    "y": 517.4,
+    "z": -671.5,
+    "speed": 0
+   }
+  }
+ ]
+}

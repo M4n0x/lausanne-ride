@@ -60,6 +60,7 @@ The ref-view cameras are estimates: the game cameras for st-francois-1 and st-fr
 | [L'église Saint-François à Lausanne (avril 2019).jpg](https://commons.wikimedia.org/wiki/File:L%27%C3%A9glise_Saint-Fran%C3%A7ois_%C3%A0_Lausanne_(avril_2019).jpg) | Benoît Prieur | CC0 | 2019-04-13 |
 | [Lausanne, Eglise réformée Saint-François.jpg](https://commons.wikimedia.org/wiki/File:Lausanne,_Eglise_r%C3%A9form%C3%A9e_Saint-Fran%C3%A7ois.jpg) | Odrade123 | CC BY-SA 3.0 | 2011-07-27 |
 | [Lausanne - Église Saint-François 20140823-01.JPG](https://commons.wikimedia.org/wiki/File:Lausanne_-_%C3%89glise_Saint-Fran%C3%A7ois_20140823-01.JPG) | Pymouss | CC BY-SA 4.0 | 2014-08-23 |
+| [Chapelle de Guillaume Tell.JPG](https://commons.wikimedia.org/wiki/File:Chapelle_de_Guillaume_Tell.JPG) (Montbenon chapel, `chapel.js`; saved as `ref/tell-chapel.jpg`) | Sissssou | CC BY-SA 3.0 | 2013-09-16 |
 | [Lausanne - Église Saint-François 20140823-02.JPG](https://commons.wikimedia.org/wiki/File:Lausanne_-_%C3%89glise_Saint-Fran%C3%A7ois_20140823-02.JPG) | Pymouss | CC BY-SA 4.0 | 2014-08-23 |
 | [Lausanne - Église Saint-François 20140823-03.JPG](https://commons.wikimedia.org/wiki/File:Lausanne_-_%C3%89glise_Saint-Fran%C3%A7ois_20140823-03.JPG) | Pymouss | CC BY-SA 4.0 | 2014-08-23 |
 | [Place Saint-Francois 15 in Lausanne.jpg](https://commons.wikimedia.org/wiki/File:Place_Saint-Francois_15_in_Lausanne.jpg) | Krzysztof Golik | CC BY-SA 4.0 | 2020-08-26 |
@@ -97,3 +98,13 @@ After shots are in `w10-after/`. The before image is `reports/visual-qa/w10/stfr
 - **Gap at the Poste north-west corner:** a 32 m LOD2 wall sliver lies 2.02 m from the footprint, just beyond the massing tolerance of 2.0 m, so it was dropped. The tolerance is now 2.6 m.
 - **Poste stone colour:** toned to a greyer limestone (`#aaa598`).
 - **UBS portico ("colonnade"):** it is now one continuous dark loggia behind free-standing columns, with a shopfront in every bay and the entrance in the middle bays. Before, each bay was a separate 2.6 m deep recess, and from an angle the side walls between bays read as solid stone.
+
+## Round 5 (w12): Chapelle de Guillaume Tell
+
+flon-w12-14: the chapel on the Esplanade de Montbenon (footprint 874, found by the pipeline under
+`design.mjs` CHAPEL.at) is now a hand-built model, `src/world/hero-stfrancois/chapel.js` (about 1.1k triangles,
+in both LOD groups, same 6 materials). It has ochre freestone ashlar on a plinth, a pyramidal tile roof to the
+LOD2 apex (500.05 m) with hip ridges and a copper finial, and a porch avant-corps with a gable, an archivolt, an
+iron gate and steps. Mercié's Tell stands in the dark behind the gate. The sides and back have barred windows,
+and the fountain is on the east wall. The steps and the fountain trough have small colliders. Shots are in
+`reports/fix-w12/heroes/after/flon-w12-14-*.png`.

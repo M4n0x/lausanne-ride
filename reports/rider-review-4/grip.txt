@@ -1,0 +1,11 @@
+src/player/bike-model.js { triangles: 52700, drawCalls: 6, bones: 24 }
+false index min mm 5.45 distal 44.76
+false middle min mm 6.09 distal 44.31
+false ring min mm 1.22 distal 1.22
+false little min mm 1.33 distal 1.33
+false thumb min mm 1.53 distal 4.38
+true index min mm 5.44 distal 41.94
+true middle min mm 3.54 distal 3.54
+true ring min mm 1.22 distal 1.22
+true little min mm 1.33 distal 1.33
+true thumb min mm 1.53 distal 4.38

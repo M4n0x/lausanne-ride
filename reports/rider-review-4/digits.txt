@@ -1,0 +1,13 @@
+src/player/bike-model.js { triangles: 52700, drawCalls: 6, bones: 24 }
+rest triangles opposing normals 0
+crossing triangle pairs 0 1 94 first digit rows 1 2 3 4 5 6 7 8 9 12 13 14
+crossing triangle pairs 1 2 20 first digit rows 0 1
+crossing triangle pairs 2 3 68 first digit rows 0 1 2 3 4 5 6 11 12
+pull triangles opposing normals 0
+crossing triangle pairs 0 1 62 first digit rows 1 2 3 4 5 6 7 8
+crossing triangle pairs 1 2 24 first digit rows 0 1 2
+crossing triangle pairs 2 3 68 first digit rows 0 1 2 3 4 5 6 11 12
+saddle triangles opposing normals 0
+crossing triangle pairs 0 1 64 first digit rows 1 2 3 4 5 6 7 8
+crossing triangle pairs 1 2 70 first digit rows 0 1 2 3 4 5 6 7 8
+crossing triangle pairs 2 3 42 first digit rows 0 1 2 3 4

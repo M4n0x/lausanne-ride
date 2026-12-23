@@ -244,3 +244,36 @@ test('hedges stand clear of carriageways (visual QA gare-13)', () => {
   }
   assert.ok(bad / h.length < 0.005, `${bad} of ${h.length} hedges overlap a way`);
 });
+
+test('hedges stand clear of rail, metro and tram tracks (visual QA flon-w12-04)', async () => {
+  const { decodeRail } = await import('../src/world/rail/format.js');
+  const rail = decodeRail(JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/rail/rail.json.gz', import.meta.url)))));
+  const metro = JSON.parse(fs.readFileSync(new URL('../public/data/metro/metro.json', import.meta.url), 'utf8'));
+  const segs = [];   // [ax, az, bx, bz]
+  for (const t of rail.tracks) for (let i = 0; i + 5 < t.P.length; i += 3) segs.push([t.P[i], t.P[i + 1], t.P[i + 3], t.P[i + 4]]);
+  for (const l of metro.lines) for (const t of l.tracks) for (let i = 0; i + 1 < t.flags.length; i++) {
+    if ((t.flags[i] & 1) && (t.flags[i + 1] & 1) && !(t.flags[i] & 2)) segs.push([t.pts[3 * i], t.pts[3 * i + 1], t.pts[3 * i + 3], t.pts[3 * i + 4]]);
+  }
+  const grid = new Map();
+  segs.forEach((s, k) => {
+    const n = Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) / 15);
+    const keys = new Set();
+    for (let q = 0; q <= n; q++) keys.add(`${Math.floor((s[0] + (s[2] - s[0]) * q / n) / 30)},${Math.floor((s[1] + (s[3] - s[1]) * q / n) / 30)}`);
+    for (const key of keys) (grid.get(key) ?? grid.set(key, []).get(key)).push(k);
+  });
+  const h = parseHedges(zlib.gunzipSync(fs.readFileSync(new URL(meta.hedges, DIR))));
+  let bad = 0;
+  for (const s of h) {
+    const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2;
+    let hit = false;
+    for (let j = -1; j <= 1 && !hit; j++) for (let i = -1; i <= 1 && !hit; i++) {
+      for (const k of grid.get(`${Math.floor(mx / 30) + i},${Math.floor(mz / 30) + j}`) ?? []) {
+        const [ax, az, bx, bz] = segs[k], dx = bx - ax, dz = bz - az;
+        const u = Math.min(1, Math.max(0, ((mx - ax) * dx + (mz - az) * dz) / Math.max(dx * dx + dz * dz, 1e-9)));
+        if (Math.hypot(mx - ax - u * dx, mz - az - u * dz) < 1.6 + s.width / 2) { hit = true; break; }
+      }
+    }
+    if (hit) bad++;
+  }
+  assert.ok(bad === 0, `${bad} hedges on a track`);
+});

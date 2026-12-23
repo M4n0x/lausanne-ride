@@ -1,0 +1,41 @@
+[
+{
+"name": "p051__tp",
+"teleport": [
+678.1,
+-756.2,
+1.7
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "p051-avenue-de-bethusy-right",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 900
+},
+{
+"name": "cu07-p051-lawn-gap",
+"cam": [
+678,
+543.8,
+-756,
+675,
+542.3,
+-735
+],
+"wait": 1800
+},
+{
+"name": "bethusy-high",
+"cam": [
+640,
+575,
+-760,
+683,
+541,
+-720
+],
+"wait": 1500
+}
+]

@@ -1,0 +1,420 @@
+[
+{
+"name": "ouchy-w12-01--f01b-p027-floating-roof-high",
+"cam": [
+92,
+424,
+508,
+124,
+416,
+525
+],
+"wait": 1500
+},
+{
+"name": "ouchy-w12-01--p027-unnamed-right",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+77.4,
+501.2,
+0.222
+]
+},
+{
+"name": "ouchy-w12-01--f01-p027-floating-roof",
+"cam": [
+98,
+416.5,
+514,
+122,
+418,
+522
+],
+"wait": 1500
+},
+{
+"name": "ouchy-w12-02--f02-p102-floating-wing",
+"cam": [
+242,
+401,
+738,
+272,
+395,
+749
+],
+"wait": 1500
+},
+{
+"name": "ouchy-w12-02--p102-chemin-edouard-sandoz-right",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+255.2,
+746.5,
+0.265
+]
+},
+{
+"name": "gare-w12-02--p075-avenue-de-la-gare-right",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+-261.9,
+-342.6,
+1.588
+]
+},
+{
+"name": "gare-w12-02--cu15-p075-canopy-wide",
+"cam": [
+-240,
+453,
+-330,
+-255,
+451,
+-305
+],
+"wait": 1500
+},
+{
+"name": "gare-w12-04--p006-chemin-de-mornex-right",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+-642,
+-548.8,
+-1.3
+]
+},
+{
+"name": "gare-w12-04--cu11-p006-mornex-canopy",
+"cam": [
+-642,
+469,
+-549,
+-640,
+468,
+-568
+],
+"wait": 1500
+},
+{
+"name": "slopes-w12-06--p012-avenue-du-rond-point-right",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+-471,
+-142.1,
+1.671
+]
+},
+{
+"name": "slopes-w12-06--c05-p012-rondpoint-canopy-checker",
+"teleport": [
+-471.0,
+-142.1,
+1.671
+],
+"eval": "__game.setCamera(-471.0, 432.5, -144.0, -471.0, 433.5, -126.0)",
+"wait": 2000
+},
+{
+"name": "oldtown-w12-08--w11-04b-rue-de-la-tour",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+-334.1,
+-1037.8,
+-1.116
+]
+},
+{
+"name": "oldtown-w12-08--w11-28d-rider-pedal",
+"teleport": [
+-60,
+-855,
+1.2
+],
+"eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0.05 }",
+"wait": 3500
+},
+{
+"name": "oldtown-w12-08--w11-04c-auberjonois",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+-334.1,
+-1037.8,
+-1.116
+]
+},
+{
+"name": "stfrancois-w12-03--ex-w11-01-centrale-p000-left",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+-159.0,
+-708.0,
+1.24
+]
+},
+{
+"name": "stfrancois-w12-03--ex-w11-01-courtyard-p099-left",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+-159.0,
+-708.0,
+1.24
+]
+},
+{
+"name": "stfrancois-w12-08--v-stfrancois-w11-06",
+"teleport": [
+-155.7,
+-708.8,
+1.244
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "stfrancois-w12-08--p000-place-des-pionnieres-chase",
+"teleport": [
+-157.9,
+-741.1,
+2.727
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "stfrancois-w12-08--p006-rue-centrale-chase",
+"teleport": [
+-87.4,
+-732.2,
+-1.873
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "gare-w12-01--w11_03-v03-m2-direct-cu17",
+"cam": [
+-345,
+450.0,
+-354,
+-342,
+450.2,
+-382
+],
+"wait": 2000
+},
+{
+"name": "gare-w12-01--w11_03_ex-v03b-m2-west-cu17b",
+"cam": [
+-358,
+450.0,
+-358,
+-356,
+450.0,
+-382
+],
+"wait": 1500
+},
+{
+"name": "gare-w12-01--w11_03_ex-v08-place-gare-p063-left",
+"teleport": [
+-414.1,
+-354.2,
+1.787
+],
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })()",
+"wait": 1500
+},
+{
+"name": "gare-w12-10--p126-unnamed-chase",
+"teleport": [
+519.9,
+-304,
+0.528
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "gare-w12-10--p126-unnamed-left",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+519.9,
+-304,
+0.528
+]
+},
+{
+"name": "ouchy-w12-09--f03-p037-concrete-block",
+"cam": [
+534,
+408,
+610,
+524,
+404,
+650
+],
+"wait": 1500
+},
+{
+"name": "ouchy-w12-09--p037-chemin-de-la-metairie-chase",
+"teleport": [
+532.6,
+591.7,
+-3.016
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "slopes-w12-16--p139-chemin-de-montolivet-chase",
+"teleport": [
+235.7,
+423.5,
+-3.033
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "slopes-w12-16--v-slopes-w11-14",
+"teleport": [
+309.1,
+407.7,
+2.732
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "slopes-w12-16--p064-unnamed-chase",
+"teleport": [
+-773,
+-24.1,
+0.167
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "oldtown-w12-09--p093-rue-du-bugnon-left",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+532.3,
+-851.6,
+0.121
+]
+},
+{
+"name": "oldtown-w12-09--f03-bugnon-origami-roof",
+"cam": [
+535,
+541,
+-855,
+520,
+541,
+-848
+],
+"wait": 1500
+},
+{
+"name": "oldtown-w12-10--w11-09-eveche",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+125.7,
+-826.8,
+-0.635
+]
+},
+{
+"name": "oldtown-w12-10--p108-rue-louis-auguste-curtat-right",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+151.1,
+-849.4,
+-2.845
+]
+},
+{
+"name": "oldtown-w12-10--w11-09b-cathedrale-terrace",
+"teleport": [
+49,
+-892,
+1.1
+],
+"eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "flon-w12-12--p166-rue-du-grand-chene-chase",
+"teleport": [
+-224.5,
+-615.2,
+1.7
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "flon-w12-12--p169-rue-du-grand-chene-chase",
+"teleport": [
+-183.8,
+-609.8,
+-1.436
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "flon-w12-12--p042-rue-de-geneve-chase",
+"teleport": [
+-419.9,
+-854.1,
+1.922
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "flon-w12-01--p075-passerelle-du-grand-pont-chase",
+"teleport": [
+-286.9,
+-664.3,
+-2.815
+],
+"eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+"wait": 2500
+},
+{
+"name": "flon-w12-01--p075-passerelle-du-grand-pont-left",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+-286.9,
+-664.3,
+-2.815
+]
+},
+{
+"name": "flon-w12-01--p075-passerelle-du-grand-pont-right",
+"eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+"wait": 2500,
+"teleport": [
+-286.9,
+-664.3,
+-2.815
+]
+}
+]

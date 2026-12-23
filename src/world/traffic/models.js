@@ -26,6 +26,7 @@ export const MAT = {
   well: { c: [0.012, 0.012, 0.012], p: [0.97, 0, 0, 0] },
   cabin: { c: [0.055, 0.056, 0.058], p: [0.85, 0, 0, 0] },        // bus interior seen through an open door
   chrome: { c: [0.75, 0.76, 0.78], p: [0.18, 1, 0, 0] },
+  mirror: { c: [0.62, 0.64, 0.67], p: [0.04, 1, 0, 0] },          // door mirror glass
   head: { c: [0.24, 0.245, 0.255], p: [0.12, 1, 0.5, 0] },    // chrome reflector under a clear cover (reflects the street)
   drl: { c: [0.85, 0.85, 0.85], p: [0.1, 0, 0, 1] },
   tail: { c: [0.13, 0.006, 0.006], p: [0.08, 0, 0.5, 2] },    // deep red lens under a clear cover
@@ -168,11 +169,11 @@ function spec(type) {
   switch (T.name) {
     case 'hatch':
       Object.assign(s, {
-        zTop: curve([[0, 0.98], [0.06, 1.0, 'lin'], [0.12, 1.12], [0.4, 1.40], [0.8, 1.45], [1.9, 1.46], [2.2, 1.435], [3.1, 0.99], [3.6, 0.9], [4.1, 0.8], [4.28, 0.7]]),
+        zTop: curve([[0, 0.98], [0.06, 1.0, 'lin'], [0.1, 1.06], [0.32, 1.39], [0.7, 1.45], [1.9, 1.46], [2.2, 1.435], [3.1, 0.99], [3.6, 0.9], [4.1, 0.8], [4.28, 0.7]]),
         zBelt: curve([[0, 0.96], [0.15, 1.01], [0.8, 1.01], [3.05, 0.95], [3.6, 0.88], [4.1, 0.79], [4.28, 0.69]]),
         zBot: curve([[0, 0.38], [0.12, 0.24], [0.5, 0.16], [3.75, 0.15], [4.15, 0.22], [4.28, 0.3]]),
-        ws: [2.2, 3.1], rw: [0.13, 0.5], side: [0.92, 3.04], pillars: [[1.9, 2.0, 'trim']], cPillar: [0.13, 0.92],
-        head: [0.6, 0.76], tail: [0.82, 1.02], tailWrap: true, plateR: [0.5, 'tall'],
+        ws: [2.2, 3.1], rw: [0.06, 0.36], side: [0.92, 3.04], pillars: [[1.9, 2.0, 'trim']], cPillar: [0.06, 0.92],
+        head: [0.6, 0.76], tail: [0.82, 1.02], tailWrap: true, plateR: [0.5, 'tall'], rr: 0.32, tumble: 0.2, noseR: [0.15, 0.08, 0.42],
       });
       break;
     case 'sedan':
@@ -186,19 +187,19 @@ function spec(type) {
       break;
     case 'estate':
       Object.assign(s, {
-        zTop: curve([[0, 0.97], [0.06, 1.0, 'lin'], [0.12, 1.18], [0.36, 1.43], [0.8, 1.46], [2.2, 1.47], [2.44, 1.44], [3.34, 0.98], [3.9, 0.88], [4.55, 0.77], [4.69, 0.67]]),
+        zTop: curve([[0, 0.97], [0.06, 1.0, 'lin'], [0.1, 1.06], [0.3, 1.42], [0.6, 1.46], [2.2, 1.47], [2.44, 1.44], [3.34, 0.98], [3.9, 0.88], [4.55, 0.77], [4.69, 0.67]]),
         zBelt: curve([[0, 0.96], [0.15, 1.0], [1.0, 1.0], [3.3, 0.96], [3.9, 0.87], [4.55, 0.76], [4.69, 0.66]]),
         zBot: curve([[0, 0.36], [0.12, 0.23], [0.55, 0.15], [4.15, 0.14], [4.58, 0.2], [4.69, 0.28]]),
-        ws: [2.44, 3.34], rw: [0.13, 0.4], side: [0.42, 3.28], pillars: [[2.2, 2.3, 'trim'], [0.8, 0.92, 'paint']], cPillar: [0.13, 0.42],
-        head: [0.6, 0.74], tail: [0.84, 1.04], tailWrap: true, plateR: [0.52, 'wide'],
+        ws: [2.44, 3.34], rw: [0.06, 0.34], side: [0.42, 3.28], pillars: [[2.2, 2.3, 'trim'], [0.8, 0.92, 'paint']], cPillar: [0.06, 0.42],
+        head: [0.6, 0.74], tail: [0.84, 1.04], tailWrap: true, plateR: [0.52, 'wide'], rr: 0.3, tumble: 0.19, noseR: [0.14, 0.07, 0.42],
       });
       break;
     case 'suv':
       Object.assign(s, {
-        zTop: curve([[0, 1.08], [0.06, 1.12, 'lin'], [0.14, 1.36], [0.4, 1.62], [0.8, 1.655], [2.2, 1.66], [2.4, 1.63], [3.15, 1.14], [3.7, 1.05], [4.4, 0.96], [4.51, 0.86]]),
+        zTop: curve([[0, 1.08], [0.06, 1.12, 'lin'], [0.1, 1.18], [0.34, 1.6], [0.7, 1.655], [2.2, 1.66], [2.4, 1.63], [3.15, 1.14], [3.7, 1.05], [4.4, 0.96], [4.51, 0.86]]),
         zBelt: curve([[0, 1.08], [0.15, 1.13], [1.0, 1.14], [3.1, 1.11], [3.7, 1.04], [4.4, 0.95], [4.51, 0.85]]),
         zBot: curve([[0, 0.48], [0.14, 0.32], [0.5, 0.21], [3.9, 0.2], [4.38, 0.28], [4.51, 0.36]]),
-        ws: [2.4, 3.15], rw: [0.14, 0.4], side: [0.44, 3.09], pillars: [[2.05, 2.17, 'trim'], [0.78, 0.9, 'paint']], cPillar: [0.14, 0.44],
+        ws: [2.4, 3.15], rw: [0.07, 0.36], side: [0.44, 3.09], pillars: [[2.05, 2.17, 'trim'], [0.78, 0.9, 'paint']], cPillar: [0.07, 0.44],
         head: [0.78, 0.92], tail: [0.95, 1.14], tailWrap: true, plateR: [0.62, 'wide'], clad: true, clear: 0.2, tumble: 0.2, noseF: [0.34, 0.68, 0.48],
       });
       break;
@@ -207,7 +208,7 @@ function spec(type) {
         zTop: curve([[0, 1.9], [0.05, 1.97], [0.2, 1.99], [3.75, 1.99], [4.0, 1.9], [4.55, 1.14], [4.85, 1.04], [5.0, 0.98], [5.05, 0.86]]),
         zBelt: curve([[0, 1.9], [0.05, 1.97], [2.72, 1.98], [2.88, 1.12], [4.5, 1.1], [4.85, 1.02], [5.05, 0.86]]),
         zBot: curve([[0, 0.45], [0.1, 0.3], [0.4, 0.2], [4.6, 0.2], [4.95, 0.28], [5.05, 0.36]]),
-        ws: [3.98, 4.6], rw: [0.08, 0.6], side: [2.9, 4.54], pillars: [], cPillar: null, rearGlass: [1.1, 1.85],
+        ws: [3.98, 4.6], rw: [0, 0], side: [2.9, 4.54], pillars: [], cPillar: null,
         head: [0.82, 0.98], tail: [0.62, 1.22], tailVertical: true, plateR: [0.5, 'wide'], tumble: 0.1, clear: 0.2, rr: 0.18, rf: 0.4, noseF: [0.3, 0.72, 0.45], noseR: [0.08, 0.06, 0.4],
       });
       break;
@@ -367,6 +368,9 @@ function bodyMesh(type, lod, { wheels = true } = {}) {
       // quarter glass in the D pillar of estates / SUVs
       if (lo >= 8 && u > s.cPillar[0] + 0.1 && u < s.cPillar[1] - 0.06) return MAT.glass;
     }
+    // tailgate glass (hatch / estate / SUV): the whole rear-facing part of the greenhouse, not just the roof rows
+    // (the D-pillar paint used to wrap round the rear and pinch the window to a slot)
+    if (lo >= 8 && s.cPillar && s.T.name !== 'sedan' && winIn(u, s.rw, 0.04) && cx < W - 0.24 && cz > s.tail[1] + 0.03) return MAT.glass;
     if (s.rearGlass && rear && u < 0.06 && cz > s.rearGlass[0] && cz < s.rearGlass[1] && cx < W - 0.12) return MAT.glass;
     if (lo === 10 && hi === 11 && s.side && winIn(u, s.side, 0)) return MAT.trim; // roof seal
     if (lo >= 11) {
@@ -385,9 +389,21 @@ function bodyMesh(type, lod, { wheels = true } = {}) {
     const dirt = 0.3 * (1 - smooth(0.2, 0.6, y));
     return [ao, dirt, 0.1 * (type + 1)];
   };
-  gridSurface(out, P, { wrap: true, matOf, colourOf });
+  // glass vertices on the edge of a pane (touching a non-glass quad) get uv.x = 1, inner ones 0: the material
+  // draws the black ceramic frit band around each pane from it (glass is not textured)
+  const M = us.slice(0, -1).map((_, i) => Array.from({ length: n }, (_, j) => matOf(i, j)));
+  const uvOf = (i, j, mat) => {
+    if (mat !== MAT.glass) return null;
+    let edge = 0;
+    for (const ii of [i - 1, i]) for (const jj of [j - 1, j]) {
+      const m = ii >= 0 && ii < M.length ? M[ii][(jj + n) % n] : null;
+      if (m !== MAT.glass) edge = 1;
+    }
+    return [edge, 0];
+  };
+  gridSurface(out, P, { wrap: true, matOf: (i, j) => M[i][j], colourOf, uvOf });
   if (lod <= 1) addMirrors(out, s, uMid, lod);
-  if (lod === 0) addPlates(out, s, uMid, secs, us);
+  if (lod <= 1) addPlates(out, s, uMid, secs, us, lod);
   if (wheels) {
     const wm = wheelMesh(lod === 0 ? 0 : lod === 1 ? 1 : 2);
     for (const M of wheelMatrices(type)) out.append(wm, M);
@@ -395,23 +411,61 @@ function bodyMesh(type, lod, { wheels = true } = {}) {
   return out;
 }
 
+/**
+ * Door mirrors: a black sail plate on the door at the front corner of the side window, a short arm out of it
+ * and a body-coloured housing (rounded, deeper at the front, flat at the back) with the mirror glass in its
+ * rear face. The sail and arm start inside the door skin, so the mirror is visibly mounted.
+ */
 function addMirrors(out, s, uMid, lod) {
   const { T } = s;
-  const u = s.ws[1] - 0.24, z = s.zBelt(u) + 0.1;
+  const W = T.W / 2;
+  const u = Math.min(s.ws[1] - 0.16, (s.side ? s.side[1] : s.ws[1]) - 0.08);
+  const yB = s.zBelt(u);
+  const zc = -(u - uMid) + 0.03;                     // housing centre (slightly behind the window corner)
+  const xIn = W - 0.03, xOut = W + 0.165;            // housing span (outer edge ≤ W/2 + 0.17: placement MIRROR)
+  const yc = yB + 0.1, ay = 0.068, az = 0.052;
+  const segs = lod === 0 ? 12 : 6, rows = lod === 0 ? 7 : 4;
+  const se = (c, e) => Math.sign(c) * Math.pow(Math.abs(c), e);
+  const mirror = MAT.mirror;
   for (const side of [1, -1]) {
-    const cx = side * (T.W / 2 + 0.05), cz = -(u - uMid);
+    // housing: superellipse rings swept outwards, both ends rounded
     const P = [];
-    const segs = lod === 0 ? 8 : 4, rings = lod === 0 ? 6 : 3;
-    for (let a = 0; a <= rings; a++) {
-      const th = (a / rings) * Math.PI;
+    for (let a = 0; a <= rows; a++) {
+      const t = a / rows;                                     // 0 inner end → 1 outer end
+      const k = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * t - 1), 5)), 1 / 5);
+      const x = xIn + (xOut - xIn) * t;
+      const sy = ay * (0.86 + 0.14 * t) * k, sz = az * (1 - 0.25 * t) * k; // a little taller and slimmer outboard
       const row = [];
       for (let b = 0; b < segs; b++) {
         const ph = (b / segs) * Math.PI * 2;
-        row.push([cx + side * 0.1 * Math.cos(th), z + 0.075 * Math.sin(th) * Math.cos(ph), cz + 0.055 * Math.sin(th) * Math.sin(ph) - 0.02]);
+        const cy = Math.cos(ph), cz = Math.sin(ph);
+        // back face (+z) flat, front face round
+        const zz = cz > 0 ? se(cz, 0.35) * sz * 0.55 : cz * sz * 1.25;
+        row.push([side * x, yc + se(cy, 0.55) * sy, zc + zz]);
       }
       P.push(row);
     }
-    gridSurface(out, P, { wrap: true, flip: side < 0, matOf: (i, j) => (P[i][j][2] > cz - 0.02 && i < rings * 0.7 ? MAT.trim : MAT.paint), colourOf: (i, j, m) => (m === MAT.paint ? [0.95, 0.05, 0] : null) });
+    gridSurface(out, P, { wrap: true, flip: side > 0, matOf: () => MAT.paint, colourOf: () => [0.95, 0.05, 0] });
+    // mirror glass: a flat pane in the back face
+    const zg = zc + az * 0.55 * 0.97 + 0.003, gx0 = xIn + 0.035, gx1 = xOut - 0.03, gy0 = yc - ay * 0.68, gy1 = yc + ay * 0.72;
+    const n = [0, 0, 1];
+    const q = [[gx0, gy0], [gx1, gy0], [gx1, gy1], [gx0, gy1]].map(([x, y]) => out.vert([side * x, y, zg], n, mirror));
+    if (side > 0) { out.tri(q[0], q[1], q[2]); out.tri(q[0], q[2], q[3]); } else { out.tri(q[0], q[2], q[1]); out.tri(q[0], q[3], q[2]); }
+    // sail plate + arm (black): from inside the door skin at the belt line to under the housing
+    const x0 = W - 0.12, x1 = xIn + 0.05, y0 = yB - 0.02, y1 = yc - 0.01, z0 = zc - 0.09, z1 = zc + 0.035;
+    const B = (x, y, z) => [side * x, y, z];
+    const c = [B(x0, y0, z0), B(x1, y1 - 0.035, z0 + 0.035), B(x1, y1 - 0.035, z1), B(x0, y0, z1),
+      B(x0, y1 + 0.02, z0 + 0.02), B(x1, y1, z0 + 0.04), B(x1, y1, z1), B(x0, y1 + 0.02, z1)];
+    const face = (a, b, cc, d, nn) => {
+      const nv = [side * nn[0], nn[1], nn[2]];
+      const i = [a, b, cc, d].map((k) => out.vert(c[k], nv, MAT.trim));
+      if (side > 0) { out.tri(i[0], i[1], i[2]); out.tri(i[0], i[2], i[3]); } else { out.tri(i[0], i[2], i[1]); out.tri(i[0], i[3], i[2]); }
+    };
+    face(0, 1, 2, 3, [0, -1, 0]);   // bottom
+    face(4, 7, 6, 5, [0, 1, 0]);    // top
+    face(0, 4, 5, 1, [0, 0, -1]);   // front
+    face(3, 2, 6, 7, [0, 0, 1]);    // back
+    face(1, 5, 6, 2, [1, 0, 0]);    // outer end (under the housing)
   }
 }
 
@@ -420,7 +474,7 @@ function addMirrors(out, s, uMid, lod) {
  * (format.js PLATE_UV; the material shifts the row per car for different numbers). Each plate sits on a black
  * holder that reaches back to the bumper, at the body's tip at that height (plates used to sink into round noses).
  */
-function addPlates(out, s, uMid, secs, us) {
+function addPlates(out, s, uMid, secs, us, lod = 0) {
   // body extent at height y: the furthest station (from the front or the rear end) whose section spans y,
   // and the furthest one that is at least `hw` wide there
   const sideX = (sec, y) => {
@@ -452,6 +506,7 @@ function addPlates(out, s, uMid, secs, us) {
     const a = V(x0, y0, zf, [0, 0, nz], MAT.plate, [rect[0], rect[1]]), b = V(x1, y0, zf, [0, 0, nz], MAT.plate, [rect[2], rect[1]]);
     const c = V(x1, y1, zf, [0, 0, nz], MAT.plate, [rect[2], rect[3]]), d = V(x0, y1, zf, [0, 0, nz], MAT.plate, [rect[0], rect[3]]);
     out.tri(a, b, c); out.tri(a, c, d);
+    if (lod > 0) return; // mid LOD: the plate only (front plates used to vanish past ~25 m)
     // holder: a 6 mm black rim around the plate and its sides back to the bumper
     const r = 0.006, X0 = x0 - sx * r, X1 = x1 + sx * r, Y0 = y0 - r, Y1 = y1 + r, zr = zf - nz * 0.002;
     const quad = (p0, p1, p2, p3, n) => {

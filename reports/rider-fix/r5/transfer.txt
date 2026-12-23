@@ -1,0 +1,4 @@
+  upperR: { value: 8.021, pitch: 0.6, steer: 1, j: 62 },
+  foreR: { value: 8.021, pitch: 0.6, steer: 1, j: 61 },
+  handR: { value: 8.021, pitch: 0.6, steer: -0.5, j: 58 }
+}

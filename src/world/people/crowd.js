@@ -20,6 +20,7 @@ const M = { OFF: 0, WALK: 1, STAND: 2, SIT: 3, BOARD: 4 };
 export const DYN_ANCHORS = 120;
 export const MODES = M;
 const ANCHOR = { BENCH: 0, CAFE: 1, STOP: 2, GROUP: 3, CAFE3: 4 };
+const PHONE_BIT = 1 << 15; // body GROUP.PHONE (16) − 1
 
 /** Parse people.bin(.gz already gunzipped) → typed arrays + adjacency + spatial cells. */
 export function parsePeople(buf) {
@@ -296,8 +297,10 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
       clipA[i] = t === ANCHOR.BENCH ? CI.sit : sit ? (r < 0.6 ? CI.sitTable : CI.sit)
         : t === ANCHOR.GROUP ? (r < 0.6 ? CI.chat : r < 0.85 ? CI.idle : CI.phone)
           : (r < 0.45 ? CI.phone : CI.idle);
+      if (clipA[i] === CI.phone) c.look1[i * 4 + 2] += PHONE_BIT; // the phone mesh in the right hand
       phA[i] = hash(a, 5);
-      c.x[i] = A.x[a]; c.z[i] = A.z[a]; c.y[i] = sit ? y - 0.09 : y; c.h[i] = hT[i] = A.h[a];
+      // bench sitters on the level seat: the anchor carries the terrain height at the bench centre (as props places it)
+      c.x[i] = A.x[a]; c.z[i] = A.z[a]; c.y[i] = t === ANCHOR.BENCH && A.y[a] ? A.y[a] - 0.03 : sit ? y - 0.09 : y; c.h[i] = hT[i] = A.h[a];
       if (sit) c.s[i] = Math.max(0.95, Math.min(1.05, c.s[i])); // adults on the furniture (seat height)
     }
   }
@@ -389,7 +392,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   let frameNo = 0;
   function settle(i, x, z, yRef, dt) {
     if (col?.collide && (i + frameNo) % 3 === 0) {
-      const r = col.collide(x, z, 0.36, c.y[i], cOut);
+      const r = col.collide(x, z, Math.abs(dodX[i]) + Math.abs(dodZ[i]) > 0.2 ? 0.24 : 0.36, c.y[i], cOut); // flatten against the wall for the bike
       const k = Math.min(1, dt * 3 * 6);
       wallX[i] += ((r.hit ? r.dx : 0) - wallX[i]) * k; wallZ[i] += ((r.hit ? r.dz : 0) - wallZ[i]) * k;
     }
@@ -438,7 +441,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
         if (d2 > 6.25 || Math.abs(c.y[j] - y) > 1.2) continue;
         const d = Math.sqrt(d2) + 1e-4, still = c.mode[j] !== M.WALK;
         const R = still ? 0.7 : 0.6;
-        if (d < R) { const k = (R - d) * (still ? 5 : 3.5) / d; vx += rx * k; vz += rz * k; }
+        if (d < R) { const k = (R - d) * (still ? 5 : (leader[i] === j || leader[j] === i ? 7 : 5)) / d; vx += rx * k; vz += rz * k; } // companions too
         const ahead = -(rx * fx + rz * fz);
         const same = !still && Math.sin(hT[j]) * fx - Math.cos(hT[j]) * fz > 0.5; // walking my way: only when close
         if (ahead > 0.05 && ahead < (same ? 0.9 : 2.5)) {
@@ -455,7 +458,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       for (let s = sHead[gKey(ix + a, iz + b)]; s >= 0; s = sNext[s]) {
         const rx = x - A.x[s], rz = z - A.z[s], d = Math.hypot(rx, rz) + 1e-4;
-        if (d < 0.65) { const k = (0.65 - d) * 4 / d; vx += rx * k; vz += rz * k; }
+        if (d < 0.75) { const k = (0.75 - d) * 6 / d; vx += rx * k; vz += rz * k; }
       }
     }
     if (P) { // the rider and bike, moving or not: keep 1.3 m clear
@@ -466,7 +469,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
       const rx = x - view.cx, rz = z - view.cz, d = Math.hypot(rx, rz) + 1e-4;
       if (d < 1.4) { const k = (1.4 - d) * 4 / d; vx += rx * k; vz += rz * k; }
     }
-    const v = Math.hypot(vx, vz), vmax = 1.3;
+    const v = Math.hypot(vx, vz), vmax = 1.6;
     if (v > vmax) { vx *= vmax / v; vz *= vmax / v; }
     const decay = Math.max(0, 1 - dt * (v > 0.01 ? 0.15 : 0.45));
     sepX[i] = sepX[i] * decay + vx * dt; sepZ[i] = sepZ[i] * decay + vz * dt;

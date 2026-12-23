@@ -14,11 +14,12 @@
 
 import { BONES, B } from './rig.js';
 
-export const REGION = { SKIN: 0, TORSO: 1, ARM: 2, LEG: 3, SHOE: 4, HAIR: 5, BAG: 6, SKIRT: 7, HEAD: 8, CAP: 9, STRAP: 10, SHOPBAG: 11, HAND: 12, FUZZ: 13 };
+export const REGION = { SKIN: 0, TORSO: 1, ARM: 2, LEG: 3, SHOE: 4, HAIR: 5, BAG: 6, SKIRT: 7, HEAD: 8, CAP: 9, STRAP: 10, SHOPBAG: 11, HAND: 12, FUZZ: 13, PHONE: 14 };
 // variant groups (bit = group − 1 in the instance style bits)
 export const GROUP = {
   HAIR_SHORT: 1, HAIR_BOB: 2, HAIR_LONG: 3, HAIR_BUN: 4, HAIR_CURLY: 5, CAP: 6, SKIRT: 7, BACKPACK: 8, CROSSBODY: 9, SHOPBAG: 10, HAIR_PONY: 11,
   HAIR_CROP: 12, HAIR_QUIFF: 13, HAIR_AFRO: 14, HAIR_WAVY: 15,
+  PHONE: 16, // shown by the crowd while the 'phone' clip plays (bit 15)
 };
 // 0 = bald / shaved head
 export const HAIR_GROUPS = [0, GROUP.HAIR_SHORT, GROUP.HAIR_BOB, GROUP.HAIR_LONG, GROUP.HAIR_BUN, GROUP.HAIR_CURLY, GROUP.HAIR_PONY, GROUP.HAIR_CROP, GROUP.HAIR_QUIFF, GROUP.HAIR_AFRO, GROUP.HAIR_WAVY];
@@ -48,7 +49,7 @@ class Mesh {
  * Ring point at angle θ: c + u·ru·cosθ + v·(sinθ<0 ? rvn : rvp)·sinθ. Optional pole caps at either end.
  * Ring vertex order goes counter-clockwise seen from the tube's end so faces point outward.
  */
-function tube(M, rings, segs, { region, mask = 0, capStart = null, capEnd = null, flip = false, bump = null }) {
+function tube(M, rings, segs, { region, mask = 0, capStart = null, capEnd = null, flip = false, bump = null, skin = null }) {
   M.begin();
   const base = M.pos.length / 3;
   const ids = [];
@@ -61,7 +62,9 @@ function tube(M, rings, segs, { region, mask = 0, capStart = null, capEnd = null
       let y = r.c[1] + r.u[1] * r.ru * ca + r.v[1] * rv * sa;
       let z = r.c[2] + r.u[2] * r.ru * ca + r.v[2] * rv * sa;
       if (bump) [x, y, z] = bump(x, y, z, ca, sa, r);
-      row.push(M.v(x, y, z, r.b0, r.b1 ?? r.b0, r.w ?? 1, r.region ?? region, r.t ?? 0, mask));
+      const sk = skin && skin(x, y, z);
+      if (sk) row.push(M.v(x, y, z, sk[0], sk[1], sk[2], r.region ?? region, r.t ?? 0, mask));
+      else row.push(M.v(x, y, z, r.b0, r.b1 ?? r.b0, r.w ?? 1, r.region ?? region, r.t ?? 0, mask));
     }
     ids.push(row);
   }
@@ -124,7 +127,13 @@ function torso(M, S) {
     const e = 1 - 0.32 * k, rv = sa < 0 ? r.rvn : r.rvp;
     return [r.ru * Math.sign(ca) * Math.abs(ca) ** e, y, rv * Math.sign(sa) * Math.abs(sa) ** e];
   };
-  tube(M, rings, S.torso, { region: REGION.TORSO, capEnd: [0, 0.81, 0.005], flip: false, bump });
+  // the deltoid cap on the torso follows the upper arm (up to 55 %), so the shoulder rolls with the arm swing
+  // instead of the arm pivoting like a ball joint inside a rigid torso
+  const skin = (x, y) => {
+    const k = smooth(0.11, 0.19, Math.abs(x)) * smooth(1.31, 1.37, y) * (1 - smooth(1.44, 1.48, y));
+    return k > 0.01 ? [C, x < 0 ? B.armL : B.armR, 1 - 0.55 * k] : null;
+  };
+  tube(M, rings, S.torso, { region: REGION.TORSO, capEnd: [0, 0.81, 0.005], flip: false, bump, skin });
 }
 
 // ------------------------------------------------------------------ head, face, ears
@@ -365,21 +374,21 @@ function hair(M, S, HDp) {
     line: (ca, sa) => 1.664 + (0.03 + 0.012 * ca) * front(ca, sa) ** 2,
     drop: (ca, sa) => sa < -0.55 ? 1.664 + (0.03 + 0.012 * ca) * front(ca, sa) ** 2 : 1.56 + 0.035 * front(ca, sa),
     thick: (ca, sa, u) => 0.011 + 0.006 * (1 - u) + 0.007 * sinU(u),
-    part: { x: -0.028, w: 0.01, d: 0.6 }, clump: { n: 13, amp: 0.006 }, jag: 0.012, fuzz: 0.005, rows: 9,
+    part: { x: -0.028, w: 0.01, d: 0.6 }, clump: { n: 13, amp: 0.006 }, jag: 0.007, fuzz: 0.005, rows: 9,
   });
   // long: past the shoulders at the back, straight
   hairShell(M, S, HDp, GROUP.HAIR_LONG, {
     line: (ca, sa) => 1.676 + 0.022 * front(ca, sa) ** 2,
     drop: (ca, sa) => sa < -0.6 ? 1.676 + 0.022 * front(ca, sa) ** 2 : 1.40 + 0.1 * Math.max(0, -sa) + 0.05 * (1 - back(ca, sa)),
     thick: (ca, sa, u) => 0.0095 + 0.012 * (1 - u) * (0.5 + 0.5 * back(ca, sa)) + 0.006 * sinU(u),
-    part: { x: 0.022, w: 0.01, d: 0.6 }, clump: { n: 12, amp: 0.008, ph: 0.7 }, jag: 0.035, fuzz: 0.005, rows: 11,
+    part: { x: 0.022, w: 0.01, d: 0.6 }, clump: { n: 12, amp: 0.008, ph: 0.7 }, jag: 0.018, fuzz: 0.005, rows: 11,
   });
   // wavy: shoulder length, big and loose
   hairShell(M, S, HDp, GROUP.HAIR_WAVY, {
     line: (ca, sa) => 1.672 + 0.022 * front(ca, sa) ** 2,
     drop: (ca, sa) => sa < -0.6 ? 1.672 + 0.022 * front(ca, sa) ** 2 : 1.465 + 0.06 * Math.max(0, -sa) + 0.02 * (1 - back(ca, sa)),
     thick: (ca, sa, u) => 0.016 + 0.018 * (1 - u) + 0.007 * sinU(u) + 0.005 * Math.sin(u * 26 + Math.atan2(sa, ca) * 3),
-    part: { x: -0.02, w: 0.01, d: 0.55 }, clump: { n: 9, amp: 0.012, ph: 1.3 }, jag: 0.03, fuzz: 0.007, rows: 12,
+    part: { x: -0.02, w: 0.01, d: 0.55 }, clump: { n: 9, amp: 0.012, ph: 1.3 }, jag: 0.016, fuzz: 0.007, rows: 12,
   });
   // bun / tied back: thin cap, centre parting + a bun at the back of the crown
   hairShell(M, S, HDp, GROUP.HAIR_BUN, {
@@ -591,7 +600,7 @@ function strap(M, S, pts, bone, mask, r = 0.012, bones = null) {
 function bags(M, S) {
   const C = B.chest, P = B.pelvis;
   // backpack
-  box(M, S, 0, 1.21, 0.165, 0.29, 0.4, 0.13, C, REGION.BAG, GROUP.BACKPACK, { bone1: B.spine, w0: 0.8 });
+  box(M, S, 0, 1.21, 0.158, 0.29, 0.4, 0.125, C, REGION.BAG, GROUP.BACKPACK, { bone1: B.spine, w0: 0.8 });
   for (const sx of [-1, 1]) {
     strap(M, S, [[sx * 0.09, 1.36, 0.105], [sx * 0.105, 1.465, 0.06], [sx * 0.11, 1.475, -0.02], [sx * 0.115, 1.42, -0.1], [sx * 0.13, 1.3, -0.118], [sx * 0.15, 1.2, -0.105], [sx * 0.162, 1.13, -0.06], [sx * 0.155, 1.08, 0.04], [sx * 0.12, 1.06, 0.11]], C, GROUP.BACKPACK, 0.012);
   }
@@ -599,6 +608,8 @@ function bags(M, S) {
   box(M, S, 0.135, 0.99, -0.115, 0.2, 0.15, 0.055, P, REGION.BAG, GROUP.CROSSBODY, { bone1: B.spine, w0: 0.7, ry: -0.35 });
   strap(M, S, [[0.17, 1.06, -0.1], [0.12, 1.2, -0.12], [0.0, 1.33, -0.118], [-0.09, 1.44, -0.085], [-0.12, 1.48, 0.0], [-0.1, 1.42, 0.09], [-0.02, 1.28, 0.105], [0.1, 1.12, 0.105], [0.17, 1.03, 0.06], [0.18, 1.02, -0.06]], C, GROUP.CROSSBODY, 0.01,
     [[P, C, 0.6], [C, P, 0.8], [C, C, 1], [C, C, 1], [C, C, 1], [C, C, 1], [C, C, 1], [C, P, 0.8], [P, C, 0.7], [P, C, 0.7]]);
+  // phone in the right palm (screen toward the face in the phone pose); near LODs only
+  if (!S.noStraps) box(M, S, 0.166, 0.80, -0.006, 0.009, 0.14, 0.068, B.handR, REGION.PHONE, GROUP.PHONE);
   // shopping bag carried in the right hand
   const hx = 0.195;
   box(M, S, hx + 0.02, 0.62, 0.0, 0.11, 0.3, 0.27, B.handR, REGION.SHOPBAG, GROUP.SHOPBAG);
@@ -660,6 +671,26 @@ function normals(M) {
   return N;
 }
 
+// Where the arm tube leaves the torso the two surfaces meet at a crease that reads as a ball joint. Bend both
+// surfaces' normals toward one rounded shoulder (a sphere inside the deltoid) so the light flows across the seam.
+function shoulderNormals(M, N) {
+  const P = M.pos;
+  for (let i = 0, v = 0; i < P.length; i += 3, v++) {
+    const reg = M.region[v], x = P[i], y = P[i + 1], z = P[i + 2], ax = Math.abs(x);
+    let k = 0;
+    if (reg === REGION.ARM) k = 0.75 * smooth(1.31, 1.4, y);
+    else if (reg === REGION.TORSO) k = 0.6 * smooth(0.14, 0.2, ax) * smooth(1.31, 1.37, y) * (1 - smooth(1.44, 1.48, y));
+    if (k <= 0) continue;
+    const cx = Math.sign(x) * 0.15, cy = 1.36, cz = 0.01;
+    let nx = x - cx, ny = (y - cy) * 0.8, nz = z - cz;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx = N[i] + (nx / l - N[i]) * k; ny = N[i + 1] + (ny / l - N[i + 1]) * k; nz = N[i + 2] + (nz / l - N[i + 2]) * k;
+    const m = Math.hypot(nx, ny, nz) || 1;
+    N[i] = nx / m; N[i + 1] = ny / m; N[i + 2] = nz / m;
+  }
+  return N;
+}
+
 export function buildBody({ lod = 0 } = {}) {
   const S = LODS[lod];
   const base = build(S, { f: 0, w: 0, c: 0 });
@@ -671,7 +702,7 @@ export function buildBody({ lod = 0 } = {}) {
   const index = nv < 65536 ? new Uint16Array(base.index) : new Uint32Array(base.index);
   return {
     position: new Float32Array(base.pos),
-    normal: normals(base),
+    normal: shoulderNormals(base, normals(base)),
     bones: new Float32Array(base.bones),
     weight: new Float32Array(base.weight),
     region: new Float32Array(base.region),

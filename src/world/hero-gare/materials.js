@@ -83,12 +83,14 @@ export function createMaterials(ctx) {
   const uniforms = { uGround: { value: 447.4 } };
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   const mats = {
-    stone: std({ roughness: 0.86 }),
-    roof: std({ roughness: 0.78 }),
+    // stone, roofs, window voids and panes are double-sided (shadows as before: back faces): the shell is single-skin,
+    // and a camera beside the passages (or under an eave) saw through it into the hollow (visual QA gare-w12-13)
+    stone: std({ roughness: 0.86, side: THREE.DoubleSide, shadowSide: THREE.BackSide }),
+    roof: std({ roughness: 0.78, side: THREE.DoubleSide, shadowSide: THREE.BackSide }),
     metal: std({ roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide }),
-    glass: std({ roughness: 1, metalness: 0.0 }),
+    glass: std({ roughness: 1, metalness: 0.0, side: THREE.DoubleSide, shadowSide: THREE.BackSide }),
     glazing: std({ roughness: 0.18, metalness: 0.0, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide }),
-    dark: std({ roughness: 0.9 }),
+    dark: std({ roughness: 0.9, side: THREE.DoubleSide, shadowSide: THREE.BackSide }),
     sign: new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, alphaTest: 0.5, side: THREE.DoubleSide }),
   };
   stoneShader(mats.stone, uniforms);

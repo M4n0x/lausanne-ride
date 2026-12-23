@@ -1,0 +1,125 @@
+{
+ "ready": true,
+ "loadMs": 2724,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 47,
+  "layers": {
+   "rail": 13,
+   "metro": 13,
+   "boats": 17,
+   "grass": 18,
+   "people": 43,
+   "signs": 57,
+   "docks": 194,
+   "landmarks": 197,
+   "traffic": 203,
+   "props": 348,
+   "heroes": 471,
+   "hero-ouchy": 503,
+   "hero-gare": 514,
+   "audio": 554,
+   "trees": 787,
+   "walls": 824,
+   "hero-palud": 915,
+   "horizon": 1103,
+   "hero-flon": 1208,
+   "sky": 1348,
+   "buildings": 1415,
+   "terrain": 1448,
+   "hero-stfrancois": 1501,
+   "hero-lakeside": 1512,
+   "clouds": 1841,
+   "water": 1917,
+   "roads": 2298
+  },
+  "colliders": {
+   "traffic": 58,
+   "metro": 58,
+   "roads": 181,
+   "docks": 194,
+   "heroes": 202,
+   "rail": 202,
+   "hero-ouchy": 204,
+   "hero-gare": 205,
+   "hero-stfrancois": 217,
+   "hero-flon": 221,
+   "hero-palud": 555,
+   "hero-lakeside": 555,
+   "props": 599,
+   "trees": 787,
+   "walls": 824,
+   "buildings": 981
+  },
+  "ready": 2469,
+  "warmup": 41
+ },
+ "errors": [],
+ "frames": 359,
+ "loaded": {
+  "requests": 188,
+  "bytes": 28588572,
+  "failed": 0
+ },
+ "render": {
+  "calls": 194,
+  "triangles": 5169988,
+  "geometries": 365,
+  "textures": 328
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "view eval: page.evaluate: TypeError: Cannot read properties of undefined (reading 'Raycaster')\n    at eval (eval at evaluate (:377:30), <anonymous>:1:66)\n    at eval (eval at evaluate (:377:30), <anonymous>:1:615)\n    at eval (<anonymous>)\n    at UtilityScript.evaluate (<anonymous>:377:30)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)"
+ ],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w12/oldtown/f01-terrasse-jm-curved-wall.png",
+   "calls": 133,
+   "triangles": 4968652,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/oldtown/f02-placette-tunnel-east-portal.png",
+   "calls": 149,
+   "triangles": 4869351,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/oldtown/f03-bugnon-origami-roof.png",
+   "calls": 337,
+   "triangles": 8046531,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w12/oldtown/f04-marc-louis-arlaud-stairs.png",
+   "calls": 194,
+   "triangles": 5169988,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

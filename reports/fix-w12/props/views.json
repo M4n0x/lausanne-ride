@@ -1,0 +1,11 @@
+[
+{"name":"slopes-w12-13","teleport":[89.5,487.4,0.178],"wait":2500},
+{"name":"slopes-w12-12","teleport":[-378.7,272,1.917],"wait":2500},
+{"name":"slopes-w12-24","teleport":[124.9,274.5,-0.891],"wait":2500},
+{"name":"oldtown-w12-20","teleport":[26.7,-874.5,-0.401],"wait":2500},
+{"name":"flon-w12-18","teleport":[-225.4,-686.2,1.685],"wait":2500},
+{"name":"oldtown-w12-17","teleport":[-282.4,-1079.8,0.639],"wait":2500},
+{"name":"stfrancois-w12-24","teleport":[-93.8,-563.7,0.205],"wait":2500},
+{"name":"robot-obelisk","teleport":[160.0,-790.0,2.401],"wait":2500},
+{"name":"robot-m1","teleport":[-849.0,-868.0,0.345],"wait":2500}
+]

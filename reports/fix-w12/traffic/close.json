@@ -1,0 +1,67 @@
+[
+{
+"name": "00-wait",
+"eval": "new Promise(r=>{const f=()=>window.__game.ctx.layers.traffic.state.ready?r():setTimeout(f,200);f();})",
+"wait": 300
+},
+{
+"name": "hatch-front34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-325.2, y+1.35, 765.9, -328.6, y+0.85, 768.9);})()",
+"wait": 1200
+},
+{
+"name": "hatch-rear34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-335.0, y+1.45, 765.9, -331.6, y+0.9, 768.9);})()",
+"wait": 1200
+},
+{
+"name": "sedan-front34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-325.2, y+1.35, 769.3, -328.6, y+0.85, 772.3);})()",
+"wait": 1200
+},
+{
+"name": "sedan-rear34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-335.0, y+1.45, 769.3, -331.6, y+0.9, 772.3);})()",
+"wait": 1200
+},
+{
+"name": "estate-front34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-325.2, y+1.35, 772.8, -328.6, y+0.85, 775.8);})()",
+"wait": 1200
+},
+{
+"name": "estate-rear34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-335.0, y+1.45, 772.8, -331.6, y+0.9, 775.8);})()",
+"wait": 1200
+},
+{
+"name": "suv-front34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-325.2, y+1.35, 776.3, -328.6, y+0.85, 779.3);})()",
+"wait": 1200
+},
+{
+"name": "suv-rear34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-335.0, y+1.45, 776.3, -331.6, y+0.9, 779.3);})()",
+"wait": 1200
+},
+{
+"name": "van-front34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-325.2, y+1.35, 779.9, -328.6, y+0.85, 782.9);})()",
+"wait": 1200
+},
+{
+"name": "van-rear34",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-335.0, y+1.45, 779.9, -331.6, y+0.9, 782.9);})()",
+"wait": 1200
+},
+{
+"name": "estate-side",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-330, y+1.1, 769.3, -330, y+0.9, 775.8);})()",
+"wait": 1200
+},
+{
+"name": "sedan-mirror",
+"eval": "(()=>{const L=__game.ctx.layers.traffic; if(!window.__sr){L.showroom(-330,768,Math.PI/2,0,[0,2,0,6,0]);window.__sr=1;} const y=__game.ctx.heightfield.getHeight(-330,775); __game.setCamera(-327.6, y+1.35, 770.0999999999999, -328.6, y+1.0, 771.4);})()",
+"wait": 1200
+}
+]

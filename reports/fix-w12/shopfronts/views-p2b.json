@@ -1,0 +1,52 @@
+[
+ {
+  "name": "p166-rue-du-grand-chene-chase",
+  "teleport": [
+   -224.5,
+   -615.2,
+   1.7
+  ],
+  "eval": "setTimeout(() => __game.ctx.player.cameraRig?.setMode?.('chase'), 3500)",
+  "wait": 5000
+ },
+ {
+  "name": "v-slopes-w11-20",
+  "teleport": [
+   529.7,
+   474.9,
+   -1.193
+  ],
+  "eval": "setTimeout(() => { __game.ctx.player.cameraRig.setMode('chase'); }, 3500)",
+  "wait": 5000
+ },
+ {
+  "name": "v23-w11-23-elysee-roof-left",
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x - rx * 1.4, ez = s.z - rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex - rx * 14, s.y + 4, ez - rz * 14); })(), 3500)",
+  "wait": 5000,
+  "teleport": [
+   229.1,
+   598.4,
+   -0.989
+  ]
+ },
+ {
+  "name": "stfrancois-w11-17",
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })(), 3500)",
+  "wait": 5000,
+  "teleport": [
+   -85.5,
+   -732.8,
+   1.269
+  ]
+ },
+ {
+  "name": "gare-w11-11",
+  "eval": "setTimeout(() => (() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })(), 3500)",
+  "wait": 5000,
+  "teleport": [
+   555.7,
+   -235.5,
+   0.517
+  ]
+ }
+]
