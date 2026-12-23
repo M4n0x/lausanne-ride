@@ -24,7 +24,7 @@
 //          camera), shifted by the per-group lean × roof height, with a CC0 tile normal / roughness close up.
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
-export const FACADE_CACHE_KEY = 'buildings-facade-v8';
+export const FACADE_CACHE_KEY = 'buildings-facade-v9';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse', 'roof-tiles'];
 
 const VERT_HEAD = /* glsl */`
@@ -451,9 +451,8 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       shopFrame = bOpening(xm, gy - 0.35 - sh, 0.5 * bBay - 0.2, sh + 0.08, wx, bWv, 2.0 * eBelle) - shopWin;
       fascia = bBox(gy - (plinthH - 0.5), 0.24, bWv);
     } else {
-      float isDoor = step(0.8, bHash(vec2(bayIdx, bSeed * 0.7)));
-      door = isDoor * bBox(xm, 0.6, wx) * bBox(gy - 1.2, 1.2, bWv);
-      gWin = (1.0 - isDoor) * bBox(xm, hw * 0.85, wx) * bBox(gy - 0.5 * (plinthH + 0.6), 0.5 * (plinthH - 1.9), bWv);
+      // street doors are instanced on the piers with their sill on the local street (details.js, QA w10)
+      gWin = bBox(xm, hw * 0.85, wx) * bBox(gy - 0.5 * (plinthH + 0.6), 0.5 * (plinthH - 1.9), bWv);
     }
     vec3 signCol = bLin(fract(rnd * 7.0) < 0.25 ? vec3(0.16, 0.30, 0.22) : fract(rnd * 7.0) < 0.5 ? vec3(0.42, 0.12, 0.14)
                  : fract(rnd * 7.0) < 0.75 ? vec3(0.13, 0.17, 0.30) : vec3(0.15, 0.15, 0.15));

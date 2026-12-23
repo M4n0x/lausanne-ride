@@ -12,7 +12,7 @@ import { EXTRAS } from './extras.js';
 /** Real albedo (sRGB) per building. */
 export const PALETTE = {
   church: { wall: '#8a8b7c', reveal: '#818274', roof: '#9b5b43', frame: '#3d3a35', glass: '#45504c', door: '#4a2e22' },
-  poste: { wall: '#bab2a2', reveal: '#aaa292', roof: '#4b4f57', frame: '#dcd8cf', glass: '#2a3337', door: '#3a2b22' },
+  poste: { wall: '#aaa598', reveal: '#9c978b', roof: '#4b4f57', frame: '#dcd8cf', glass: '#2a3337', door: '#3a2b22' },
   bcv: { wall: '#c0b49f', reveal: '#b0a590', roof: '#474c56', frame: '#e2ded5', glass: '#283135', door: '#2d2a26' },
   ubs: { wall: '#c3bdb1', reveal: '#b3ada2', roof: '#7a5a4a', frame: '#e6e2da', glass: '#273034', door: '#2b2420' },
 };

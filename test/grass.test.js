@@ -147,7 +147,7 @@ test('paved squares have no grass; the lawns cut out of them do', () => {
 });
 
 test('hedges are not the low skirts of tree crowns', async () => {
-  const { parseTrees, CROWN_BASE } = await import('../src/world/trees/format.js');
+  const { parseTrees, CROWN_BASE, LIFT = [0] } = await import('../src/world/trees/format.js');
   const tb = zlib.gunzipSync(fs.readFileSync(new URL('../public/data/trees/trees.bin.gz', import.meta.url)));
   const trees = parseTrees(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.byteLength));
   const grid = new Map();
@@ -166,7 +166,7 @@ test('hedges are not the low skirts of tree crowns', async () => {
         const u = Math.min(1, Math.max(0, ((t.x - s.x0) * dx + (t.z - s.z0) * dz) / l2));
         const d = Math.hypot(t.x - s.x0 - u * dx, t.z - s.z0 - u * dz);
         // crownR = radius × 1.1 (trees/colliders.js); crown bottom at hedge height = a skirt, not a hedge
-        if (d < t.radius * 1.1 + s.width / 2 - 0.4 && t.height * CROWN_BASE[t.type] < s.height + 1.1) { hit = true; break; }
+        if (d < t.radius * 1.1 + s.width / 2 - 0.4 && t.height * Math.max(CROWN_BASE[t.type], LIFT[t.lift ?? 0] ?? 0) < s.height + 1.1) { hit = true; break; }
       }
     }
     if (hit) skirts++;

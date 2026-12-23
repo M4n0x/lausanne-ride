@@ -303,7 +303,13 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       float lr = texture(uCls, (P.xz + jit - uClsRect.xy) / uClsRect.zw).r + (gN(P.xz * 2.1 + 5.0) - 0.5) * 0.18;
       float lawn = smoothstep(0.42, 0.62, lr) * near;
       worn = smoothstep(0.14, 0.34, lr) * (1.0 - smoothstep(0.42, 0.62, lr)) * (0.55 + 0.45 * gN(P.xz * 1.3)) * near;
-      veg = max(veg, lawn); earth *= 1.0 - lawn; pave = max(1.0 - veg - earth, 0.0);
+      veg = max(veg, lawn); earth *= 1.0 - lawn;
+      // round 3 (gare-w10-15, stfrancois-w10-10): ways, squares and areas (A) are never lawn or earth, even
+      // where the photo has tree canopy over the street and the terrain shows through
+      float pv = texture(uCls, (P.xz - uClsRect.xy) / uClsRect.zw).a;
+      pv = smoothstep(0.3, 0.7, pv);
+      veg *= 1.0 - pv; earth *= 1.0 - pv; worn *= 1.0 - pv;
+      pave = max(1.0 - veg - earth, 0.0);
       ivec2 ci = ivec2(floor((P.xz - uClsRect.xy) / uClsRect.zw * vec2(textureSize(uCls, 0))));
       pid = floor(texelFetch(uCls, ci, 0).gb * 255.0 + 0.5);
     }
@@ -578,7 +584,7 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v5-near' : 'terrain-ground-v5-far');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v6-near' : 'terrain-ground-v6-far');
   return material;
 }
 
@@ -640,6 +646,46 @@ export async function loadGroundClasses(ctx, uniforms) {
       if ((j & 127) === 127) await new Promise((r) => setTimeout(r, 0));
     }
   }
+  // A: paved (ground ways at their width, squares and areas), rasterised at the cell centres
+  try {
+    const rj = await assets.loadJSON('roads/roads.json');
+    const ways = Array.isArray(rj) ? rj : rj.ways;
+    const cell = (x, z) => [(x - x0) / res - 0.5, (z - z0) / res - 0.5];
+    for (const w of ways) {
+      if (w.bridge || w.tunnel || w.indoor || !w.pts || w.pts.length < 4) continue;
+      const pts = w.pts, n = pts.length / 2;
+      if (w.area && n >= 3) { // even-odd fill over the bbox
+        let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+        for (let k = 0; k < n; k++) { const [ci, cj] = cell(pts[2 * k], pts[2 * k + 1]); a0 = Math.min(a0, ci); a1 = Math.max(a1, ci); b0 = Math.min(b0, cj); b1 = Math.max(b1, cj); }
+        for (let j = Math.max(0, Math.ceil(b0)); j <= Math.min(rows - 1, Math.floor(b1)); j++) {
+          const zc = z0 + (j + 0.5) * res;
+          for (let i = Math.max(0, Math.ceil(a0)); i <= Math.min(cols - 1, Math.floor(a1)); i++) {
+            const xc = x0 + (i + 0.5) * res;
+            let inside = false;
+            for (let k = 0, l = n - 1; k < n; l = k++) {
+              const xk = pts[2 * k], zk = pts[2 * k + 1], xl = pts[2 * l], zl = pts[2 * l + 1];
+              if ((zk > zc) !== (zl > zc) && xc < ((xl - xk) * (zc - zk)) / (zl - zk) + xk) inside = !inside;
+            }
+            if (inside) data[(j * cols + i) * 4 + 3] = 255;
+          }
+        }
+        continue;
+      }
+      const hw = Math.max(w.width || 2, 1.2) / 2;
+      for (let k = 0; k + 1 < n; k++) {
+        const ax = pts[2 * k], az = pts[2 * k + 1], bx = pts[2 * k + 2], bz = pts[2 * k + 3];
+        const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+        const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - hw - x0) / res)), i1 = Math.min(cols - 1, Math.ceil((Math.max(ax, bx) + hw - x0) / res));
+        const j0 = Math.max(0, Math.floor((Math.min(az, bz) - hw - z0) / res)), j1 = Math.min(rows - 1, Math.ceil((Math.max(az, bz) + hw - z0) / res));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const px = x0 + (i + 0.5) * res - ax, pz = z0 + (j + 0.5) * res - az;
+          const t = Math.max(0, Math.min(1, (px * dx + pz * dz) / L2));
+          const ex = px - dx * t, ez = pz - dz * t;
+          if (ex * ex + ez * ez <= hw * hw) data[(j * cols + i) * 4 + 3] = 255;
+        }
+      }
+    }
+  } catch (err) { console.warn('[ground] no paved mask', err); }
   const pitches = (pj?.pitches ?? []).slice(0, 254);
   const frames = new Float32Array(Math.max(pitches.length, 1) * 8);
   pitches.forEach((p, k) => {

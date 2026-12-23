@@ -1,0 +1,3291 @@
+{
+ "ready": true,
+ "loadMs": 2013,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 35,
+  "layers": {
+   "rail": 10,
+   "metro": 10,
+   "signs": 13,
+   "boats": 13,
+   "grass": 14,
+   "people": 34,
+   "traffic": 106,
+   "docks": 115,
+   "props": 218,
+   "landmarks": 263,
+   "heroes": 310,
+   "hero-ouchy": 336,
+   "hero-gare": 345,
+   "audio": 387,
+   "trees": 545,
+   "walls": 562,
+   "hero-palud": 658,
+   "horizon": 802,
+   "hero-lakeside": 914,
+   "buildings": 937,
+   "hero-flon": 958,
+   "sky": 1035,
+   "terrain": 1068,
+   "hero-stfrancois": 1119,
+   "clouds": 1392,
+   "water": 1422,
+   "roads": 1701
+  },
+  "colliders": {
+   "metro": 46,
+   "traffic": 46,
+   "roads": 106,
+   "docks": 115,
+   "heroes": 310,
+   "rail": 310,
+   "hero-ouchy": 320,
+   "hero-gare": 345,
+   "hero-stfrancois": 347,
+   "hero-flon": 347,
+   "hero-palud": 388,
+   "hero-lakeside": 388,
+   "props": 431,
+   "trees": 545,
+   "walls": 562,
+   "buildings": 702
+  },
+  "ready": 1834,
+  "warmup": 33
+ },
+ "errors": [],
+ "frames": 25593,
+ "loaded": {
+  "requests": 179,
+  "bytes": 26122703,
+  "failed": 0
+ },
+ "render": {
+  "calls": 79,
+  "triangles": 2907142,
+  "geometries": 424,
+  "textures": 316
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/ouchy/p000-avenue-edouard-rod-chase.png",
+   "calls": 139,
+   "triangles": 5728179,
+   "state": "ride",
+   "player": {
+    "x": -896.1,
+    "y": 381.1,
+    "z": 529.3,
+    "speed": 0.96
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p000-avenue-edouard-rod-left.png",
+   "calls": 179,
+   "triangles": 5495116,
+   "state": "debug",
+   "player": {
+    "x": -896.1,
+    "y": 381.1,
+    "z": 529.3,
+    "speed": 0.96
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p000-avenue-edouard-rod-right.png",
+   "calls": 139,
+   "triangles": 5044190,
+   "state": "debug",
+   "player": {
+    "x": -896.1,
+    "y": 381.1,
+    "z": 529.3,
+    "speed": 0.96
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p001-avenue-de-rhodanie-chase.png",
+   "calls": 106,
+   "triangles": 4179506,
+   "state": "ride",
+   "player": {
+    "x": -883,
+    "y": 375,
+    "z": 619.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p002-chemin-des-mouettes-chase.png",
+   "calls": 228,
+   "triangles": 6940316,
+   "state": "ride",
+   "player": {
+    "x": -784.6,
+    "y": 379.6,
+    "z": 603.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p003-chemin-des-mouettes-chase.png",
+   "calls": 142,
+   "triangles": 6131197,
+   "state": "ride",
+   "player": {
+    "x": -755.7,
+    "y": 385.5,
+    "z": 550.2,
+    "speed": 2.58
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p003-chemin-des-mouettes-left.png",
+   "calls": 145,
+   "triangles": 4835929,
+   "state": "debug",
+   "player": {
+    "x": -755.7,
+    "y": 385.5,
+    "z": 550.2,
+    "speed": 2.58
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p003-chemin-des-mouettes-right.png",
+   "calls": 114,
+   "triangles": 4593481,
+   "state": "debug",
+   "player": {
+    "x": -755.7,
+    "y": 385.5,
+    "z": 550.2,
+    "speed": 2.58
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p004-chemin-auguste-pidou-chase.png",
+   "calls": 142,
+   "triangles": 5002177,
+   "state": "ride",
+   "player": {
+    "x": -724.4,
+    "y": 387.6,
+    "z": 544.3,
+    "speed": 0.45
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p005-chemin-auguste-pidou-chase.png",
+   "calls": 142,
+   "triangles": 5005415,
+   "state": "ride",
+   "player": {
+    "x": -710.2,
+    "y": 391.8,
+    "z": 510.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p006-chemin-auguste-pidou-chase.png",
+   "calls": 116,
+   "triangles": 4730225,
+   "state": "ride",
+   "player": {
+    "x": -690.2,
+    "y": 386.7,
+    "z": 572.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p006-chemin-auguste-pidou-left.png",
+   "calls": 104,
+   "triangles": 4470496,
+   "state": "debug",
+   "player": {
+    "x": -690.2,
+    "y": 386.7,
+    "z": 572.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p006-chemin-auguste-pidou-right.png",
+   "calls": 196,
+   "triangles": 5342984,
+   "state": "debug",
+   "player": {
+    "x": -690.2,
+    "y": 386.7,
+    "z": 572.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p007-chemin-auguste-pidou-chase.png",
+   "calls": 191,
+   "triangles": 6534760,
+   "state": "ride",
+   "player": {
+    "x": -654,
+    "y": 385.8,
+    "z": 600.3,
+    "speed": 0.34
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p008-chemin-auguste-pidou-chase.png",
+   "calls": 115,
+   "triangles": 4693630,
+   "state": "ride",
+   "player": {
+    "x": -653.9,
+    "y": 391.9,
+    "z": 537.6,
+    "speed": 1.66
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p009-chemin-auguste-pidou-chase.png",
+   "calls": 119,
+   "triangles": 4658284,
+   "state": "ride",
+   "player": {
+    "x": -631.7,
+    "y": 390.8,
+    "z": 554.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p009-chemin-auguste-pidou-left.png",
+   "calls": 120,
+   "triangles": 4598418,
+   "state": "debug",
+   "player": {
+    "x": -631.7,
+    "y": 390.8,
+    "z": 554.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p009-chemin-auguste-pidou-right.png",
+   "calls": 197,
+   "triangles": 5275126,
+   "state": "debug",
+   "player": {
+    "x": -631.7,
+    "y": 390.8,
+    "z": 554.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p010-avenue-frederic-cesar-de-la--chase.png",
+   "calls": 193,
+   "triangles": 5608733,
+   "state": "ride",
+   "player": {
+    "x": -620.2,
+    "y": 388.2,
+    "z": 584.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p011-rue-du-liseron-chase.png",
+   "calls": 117,
+   "triangles": 4541261,
+   "state": "ride",
+   "player": {
+    "x": -617.4,
+    "y": 384.9,
+    "z": 625.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p012-avenue-frederic-cesar-de-la--chase.png",
+   "calls": 181,
+   "triangles": 5383481,
+   "state": "ride",
+   "player": {
+    "x": -611.7,
+    "y": 392.6,
+    "z": 521.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p012-avenue-frederic-cesar-de-la--left.png",
+   "calls": 110,
+   "triangles": 4511407,
+   "state": "debug",
+   "player": {
+    "x": -611.7,
+    "y": 392.6,
+    "z": 521.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p012-avenue-frederic-cesar-de-la--right.png",
+   "calls": 156,
+   "triangles": 4925457,
+   "state": "debug",
+   "player": {
+    "x": -611.7,
+    "y": 392.6,
+    "z": 521.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p013-avenue-des-jordils-chase.png",
+   "calls": 196,
+   "triangles": 5608030,
+   "state": "ride",
+   "player": {
+    "x": -593.8,
+    "y": 390.8,
+    "z": 556.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p014-chemin-du-funiculaire-chase.png",
+   "calls": 129,
+   "triangles": 4682083,
+   "state": "ride",
+   "player": {
+    "x": -557.7,
+    "y": 388.6,
+    "z": 598.4,
+    "speed": 2.04
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p015-avenue-des-jordils-chase.png",
+   "calls": 116,
+   "triangles": 4501839,
+   "state": "ride",
+   "player": {
+    "x": -556.5,
+    "y": 393.1,
+    "z": 534.4,
+    "speed": 1.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p015-avenue-des-jordils-left.png",
+   "calls": 138,
+   "triangles": 4711001,
+   "state": "debug",
+   "player": {
+    "x": -556.5,
+    "y": 393.1,
+    "z": 534.4,
+    "speed": 1.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p015-avenue-des-jordils-right.png",
+   "calls": 155,
+   "triangles": 4792549,
+   "state": "debug",
+   "player": {
+    "x": -556.5,
+    "y": 393.1,
+    "z": 534.4,
+    "speed": 1.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p016-avenue-des-jordils-chase.png",
+   "calls": 167,
+   "triangles": 5513969,
+   "state": "ride",
+   "player": {
+    "x": -517.4,
+    "y": 395.6,
+    "z": 510,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p017-avenue-d-ouchy-chase.png",
+   "calls": 198,
+   "triangles": 5783546,
+   "state": "ride",
+   "player": {
+    "x": -502.1,
+    "y": 384.9,
+    "z": 629.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p018-avenue-d-ouchy-chase.png",
+   "calls": 133,
+   "triangles": 5140502,
+   "state": "ride",
+   "player": {
+    "x": -490.6,
+    "y": 388.6,
+    "z": 588.3,
+    "speed": 1.84
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p018-avenue-d-ouchy-left.png",
+   "calls": 192,
+   "triangles": 6499304,
+   "state": "debug",
+   "player": {
+    "x": -490.6,
+    "y": 388.6,
+    "z": 588.3,
+    "speed": 1.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p018-avenue-d-ouchy-right.png",
+   "calls": 125,
+   "triangles": 4685875,
+   "state": "debug",
+   "player": {
+    "x": -490.6,
+    "y": 388.6,
+    "z": 588.3,
+    "speed": 1.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p019-avenue-d-ouchy-chase.png",
+   "calls": 235,
+   "triangles": 7294741,
+   "state": "ride",
+   "player": {
+    "x": -477.4,
+    "y": 392.6,
+    "z": 542.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p020-avenue-d-ouchy-chase.png",
+   "calls": 127,
+   "triangles": 4561590,
+   "state": "ride",
+   "player": {
+    "x": -464,
+    "y": 396.1,
+    "z": 503.6,
+    "speed": 2.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p021-chemin-de-roseneck-chase.png",
+   "calls": 183,
+   "triangles": 6447381,
+   "state": "ride",
+   "player": {
+    "x": -396,
+    "y": 397.4,
+    "z": 511.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p021-chemin-de-roseneck-left.png",
+   "calls": 185,
+   "triangles": 5139415,
+   "state": "debug",
+   "player": {
+    "x": -396,
+    "y": 397.4,
+    "z": 511.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p021-chemin-de-roseneck-right.png",
+   "calls": 126,
+   "triangles": 4423939,
+   "state": "debug",
+   "player": {
+    "x": -396,
+    "y": 397.4,
+    "z": 511.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p022-chemin-de-roseneck-chase.png",
+   "calls": 137,
+   "triangles": 4619273,
+   "state": "ride",
+   "player": {
+    "x": -352.7,
+    "y": 397.7,
+    "z": 523.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p023-chemin-de-beau-rivage-chase.png",
+   "calls": 128,
+   "triangles": 4537811,
+   "state": "ride",
+   "player": {
+    "x": -322.1,
+    "y": 389.7,
+    "z": 607.7,
+    "speed": 2.69
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p024-chemin-de-beau-rivage-chase.png",
+   "calls": 179,
+   "triangles": 5905423,
+   "state": "ride",
+   "player": {
+    "x": -319.6,
+    "y": 394.2,
+    "z": 563.3,
+    "speed": 2.73
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p024-chemin-de-beau-rivage-left.png",
+   "calls": 137,
+   "triangles": 4587516,
+   "state": "debug",
+   "player": {
+    "x": -319.6,
+    "y": 394.2,
+    "z": 563.4,
+    "speed": 2.75
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p024-chemin-de-beau-rivage-right.png",
+   "calls": 128,
+   "triangles": 4380048,
+   "state": "debug",
+   "player": {
+    "x": -319.6,
+    "y": 394.2,
+    "z": 563.4,
+    "speed": 2.75
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p025-chemin-de-beau-rivage-chase.png",
+   "calls": 134,
+   "triangles": 4400028,
+   "state": "ride",
+   "player": {
+    "x": -310.5,
+    "y": 399.4,
+    "z": 525,
+    "speed": 2.63
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p026-avenue-de-l-elysee-chase.png",
+   "calls": 131,
+   "triangles": 4051532,
+   "state": "ride",
+   "player": {
+    "x": 48.8,
+    "y": 414.4,
+    "z": 501.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p027-avenue-de-l-elysee-chase.png",
+   "calls": 174,
+   "triangles": 4836742,
+   "state": "ride",
+   "player": {
+    "x": 111.5,
+    "y": 414.4,
+    "z": 532.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p027-avenue-de-l-elysee-left.png",
+   "calls": 131,
+   "triangles": 4238780,
+   "state": "debug",
+   "player": {
+    "x": 111.5,
+    "y": 414.4,
+    "z": 532.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p027-avenue-de-l-elysee-right.png",
+   "calls": 199,
+   "triangles": 5953627,
+   "state": "debug",
+   "player": {
+    "x": 111.5,
+    "y": 414.4,
+    "z": 532.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p028-avenue-de-l-elysee-chase.png",
+   "calls": 171,
+   "triangles": 4699088,
+   "state": "ride",
+   "player": {
+    "x": 150,
+    "y": 412.9,
+    "z": 555.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p029-avenue-de-l-elysee-chase.png",
+   "calls": 115,
+   "triangles": 4041828,
+   "state": "ride",
+   "player": {
+    "x": 191.7,
+    "y": 410.1,
+    "z": 577.3,
+    "speed": 1.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p030-avenue-de-l-elysee-chase.png",
+   "calls": 179,
+   "triangles": 4886045,
+   "state": "ride",
+   "player": {
+    "x": 229.1,
+    "y": 407.6,
+    "z": 598.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p030-avenue-de-l-elysee-left.png",
+   "calls": 122,
+   "triangles": 4146180,
+   "state": "debug",
+   "player": {
+    "x": 229.1,
+    "y": 407.6,
+    "z": 598.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p030-avenue-de-l-elysee-right.png",
+   "calls": 150,
+   "triangles": 4549471,
+   "state": "debug",
+   "player": {
+    "x": 229.1,
+    "y": 407.6,
+    "z": 598.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p031-chemin-de-montolivet-chase.png",
+   "calls": 187,
+   "triangles": 5196426,
+   "state": "ride",
+   "player": {
+    "x": 234,
+    "y": 411.4,
+    "z": 540.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p032-avenue-du-denantou-chase.png",
+   "calls": 116,
+   "triangles": 4075989,
+   "state": "ride",
+   "player": {
+    "x": 253.1,
+    "y": 405.9,
+    "z": 615.7,
+    "speed": 1.24
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p033-chemin-de-montolivet-chase.png",
+   "calls": 150,
+   "triangles": 4847147,
+   "state": "ride",
+   "player": {
+    "x": 256.6,
+    "y": 412.5,
+    "z": 519.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p033-chemin-de-montolivet-left.png",
+   "calls": 119,
+   "triangles": 4164386,
+   "state": "debug",
+   "player": {
+    "x": 256.6,
+    "y": 412.5,
+    "z": 519.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p033-chemin-de-montolivet-right.png",
+   "calls": 186,
+   "triangles": 5068520,
+   "state": "debug",
+   "player": {
+    "x": 256.6,
+    "y": 412.5,
+    "z": 519.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p034-chemin-de-montolivet-chase.png",
+   "calls": 116,
+   "triangles": 4408783,
+   "state": "ride",
+   "player": {
+    "x": 289.3,
+    "y": 410.5,
+    "z": 546.5,
+    "speed": 1.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p035-avenue-du-denantou-chase.png",
+   "calls": 111,
+   "triangles": 4129056,
+   "state": "ride",
+   "player": {
+    "x": 371.9,
+    "y": 404.9,
+    "z": 548.6,
+    "speed": 0.34
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p036-avenue-du-denantou-chase.png",
+   "calls": 174,
+   "triangles": 5047737,
+   "state": "ride",
+   "player": {
+    "x": 386.3,
+    "y": 404,
+    "z": 578.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p036-avenue-du-denantou-left.png",
+   "calls": 146,
+   "triangles": 4476295,
+   "state": "debug",
+   "player": {
+    "x": 386.3,
+    "y": 404,
+    "z": 578.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p036-avenue-du-denantou-right.png",
+   "calls": 111,
+   "triangles": 3934425,
+   "state": "debug",
+   "player": {
+    "x": 386.3,
+    "y": 404,
+    "z": 578.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p037-avenue-du-denantou-chase.png",
+   "calls": 116,
+   "triangles": 3955298,
+   "state": "ride",
+   "player": {
+    "x": 391.5,
+    "y": 401.6,
+    "z": 623.3,
+    "speed": 0.15
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p038-chemin-du-pont-du-diable-chase.png",
+   "calls": 170,
+   "triangles": 5018789,
+   "state": "ride",
+   "player": {
+    "x": 490.5,
+    "y": 405.9,
+    "z": 604,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p039-chemin-de-la-metairie-chase.png",
+   "calls": 154,
+   "triangles": 5392379,
+   "state": "ride",
+   "player": {
+    "x": 531.7,
+    "y": 408.3,
+    "z": 598,
+    "speed": 5.54
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p039-chemin-de-la-metairie-left.png",
+   "calls": 143,
+   "triangles": 5278471,
+   "state": "debug",
+   "player": {
+    "x": 531.7,
+    "y": 408.2,
+    "z": 598.2,
+    "speed": 5.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p039-chemin-de-la-metairie-right.png",
+   "calls": 170,
+   "triangles": 4796637,
+   "state": "debug",
+   "player": {
+    "x": 531.7,
+    "y": 408.2,
+    "z": 598.2,
+    "speed": 5.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p040-chemin-du-pont-du-diable-chase.png",
+   "calls": 104,
+   "triangles": 3914323,
+   "state": "ride",
+   "player": {
+    "x": 552,
+    "y": 405.7,
+    "z": 616.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p041-chemin-de-la-metairie-chase.png",
+   "calls": 141,
+   "triangles": 4881124,
+   "state": "ride",
+   "player": {
+    "x": 558.3,
+    "y": 418.6,
+    "z": 503.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p042-chemin-de-la-metairie-chase.png",
+   "calls": 103,
+   "triangles": 3852737,
+   "state": "ride",
+   "player": {
+    "x": 562.9,
+    "y": 414.8,
+    "z": 559.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p042-chemin-de-la-metairie-left.png",
+   "calls": 149,
+   "triangles": 4723295,
+   "state": "debug",
+   "player": {
+    "x": 562.9,
+    "y": 414.8,
+    "z": 559.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p042-chemin-de-la-metairie-right.png",
+   "calls": 118,
+   "triangles": 4117492,
+   "state": "debug",
+   "player": {
+    "x": 562.9,
+    "y": 414.8,
+    "z": 559.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p043-chemin-du-pont-du-diable-chase.png",
+   "calls": 102,
+   "triangles": 3846281,
+   "state": "ride",
+   "player": {
+    "x": 596.2,
+    "y": 406.5,
+    "z": 625,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p044-chemin-de-la-metairie-chase.png",
+   "calls": 178,
+   "triangles": 4929987,
+   "state": "ride",
+   "player": {
+    "x": 606.2,
+    "y": 415,
+    "z": 571.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p045-avenue-charles-ferdinand-ram-chase.png",
+   "calls": 102,
+   "triangles": 4084818,
+   "state": "ride",
+   "player": {
+    "x": 613.5,
+    "y": 419.4,
+    "z": 507.6,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p045-avenue-charles-ferdinand-ram-left.png",
+   "calls": 130,
+   "triangles": 4843456,
+   "state": "debug",
+   "player": {
+    "x": 613.5,
+    "y": 419.4,
+    "z": 507.6,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p045-avenue-charles-ferdinand-ram-right.png",
+   "calls": 117,
+   "triangles": 4061101,
+   "state": "debug",
+   "player": {
+    "x": 613.5,
+    "y": 419.4,
+    "z": 507.6,
+    "speed": 0.01
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p046-chemin-du-pont-du-diable-chase.png",
+   "calls": 94,
+   "triangles": 3801564,
+   "state": "ride",
+   "player": {
+    "x": 640.3,
+    "y": 407.5,
+    "z": 633.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p047-chemin-de-la-metairie-chase.png",
+   "calls": 97,
+   "triangles": 3925145,
+   "state": "ride",
+   "player": {
+    "x": 649.6,
+    "y": 415.5,
+    "z": 583.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p048-avenue-charles-ferdinand-ram-chase.png",
+   "calls": 223,
+   "triangles": 6358836,
+   "state": "ride",
+   "player": {
+    "x": 655.6,
+    "y": 419.3,
+    "z": 523.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p048-avenue-charles-ferdinand-ram-left.png",
+   "calls": 120,
+   "triangles": 3871914,
+   "state": "debug",
+   "player": {
+    "x": 655.6,
+    "y": 419.3,
+    "z": 523.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p048-avenue-charles-ferdinand-ram-right.png",
+   "calls": 134,
+   "triangles": 4743330,
+   "state": "debug",
+   "player": {
+    "x": 655.6,
+    "y": 419.3,
+    "z": 523.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p049-chemin-de-la-metairie-chase.png",
+   "calls": 176,
+   "triangles": 5057380,
+   "state": "ride",
+   "player": {
+    "x": 693.1,
+    "y": 415.5,
+    "z": 595.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p050-avenue-charles-ferdinand-ram-chase.png",
+   "calls": 103,
+   "triangles": 3876401,
+   "state": "ride",
+   "player": {
+    "x": 697.6,
+    "y": 419.1,
+    "z": 539.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p051-chemin-de-champittet-chase.png",
+   "calls": 106,
+   "triangles": 4053157,
+   "state": "ride",
+   "player": {
+    "x": 697.9,
+    "y": 391.1,
+    "z": 765.2,
+    "speed": 2.89
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p051-chemin-de-champittet-left.png",
+   "calls": 94,
+   "triangles": 3886755,
+   "state": "debug",
+   "player": {
+    "x": 697.9,
+    "y": 391.1,
+    "z": 765.3,
+    "speed": 2.92
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p051-chemin-de-champittet-right.png",
+   "calls": 181,
+   "triangles": 4813617,
+   "state": "debug",
+   "player": {
+    "x": 697.9,
+    "y": 391.1,
+    "z": 765.3,
+    "speed": 2.92
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p052-chemin-du-pont-du-diable-chase.png",
+   "calls": 97,
+   "triangles": 3877427,
+   "state": "ride",
+   "player": {
+    "x": 684.5,
+    "y": 408.7,
+    "z": 642.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p053-avenue-du-denantou-chase.png",
+   "calls": 197,
+   "triangles": 4782677,
+   "state": "ride",
+   "player": {
+    "x": 454.9,
+    "y": 390.2,
+    "z": 759.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p054-avenue-du-denantou-chase.png",
+   "calls": 112,
+   "triangles": 3850438,
+   "state": "ride",
+   "player": {
+    "x": 429.1,
+    "y": 395.3,
+    "z": 706.8,
+    "speed": 2.37
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p054-avenue-du-denantou-left.png",
+   "calls": 110,
+   "triangles": 3661797,
+   "state": "debug",
+   "player": {
+    "x": 429.1,
+    "y": 395.3,
+    "z": 706.8,
+    "speed": 2.38
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p054-avenue-du-denantou-right.png",
+   "calls": 134,
+   "triangles": 4087982,
+   "state": "debug",
+   "player": {
+    "x": 429.1,
+    "y": 395.3,
+    "z": 706.8,
+    "speed": 2.38
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p055-avenue-du-denantou-chase.png",
+   "calls": 184,
+   "triangles": 4833067,
+   "state": "ride",
+   "player": {
+    "x": 412.2,
+    "y": 399.1,
+    "z": 661.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p056-avenue-du-denantou-chase.png",
+   "calls": 138,
+   "triangles": 4436629,
+   "state": "ride",
+   "player": {
+    "x": 403.3,
+    "y": 395.7,
+    "z": 712.8,
+    "speed": 1.67
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p057-avenue-du-denantou-chase.png",
+   "calls": 168,
+   "triangles": 4676510,
+   "state": "ride",
+   "player": {
+    "x": 358.6,
+    "y": 398.4,
+    "z": 696.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p057-avenue-du-denantou-left.png",
+   "calls": 105,
+   "triangles": 3837871,
+   "state": "debug",
+   "player": {
+    "x": 358.6,
+    "y": 398.4,
+    "z": 696.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p057-avenue-du-denantou-right.png",
+   "calls": 159,
+   "triangles": 4640347,
+   "state": "debug",
+   "player": {
+    "x": 358.6,
+    "y": 398.4,
+    "z": 696.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p058-avenue-du-denantou-chase.png",
+   "calls": 151,
+   "triangles": 4927780,
+   "state": "ride",
+   "player": {
+    "x": 322.8,
+    "y": 400.7,
+    "z": 672.8,
+    "speed": 1.22
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p059-avenue-du-denantou-chase.png",
+   "calls": 185,
+   "triangles": 4987214,
+   "state": "ride",
+   "player": {
+    "x": 286.6,
+    "y": 403.3,
+    "z": 643.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p060-chemin-edouard-sandoz-chase.png",
+   "calls": 188,
+   "triangles": 4999660,
+   "state": "ride",
+   "player": {
+    "x": 264.7,
+    "y": 397.4,
+    "z": 700.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p060-chemin-edouard-sandoz-left.png",
+   "calls": 154,
+   "triangles": 4368851,
+   "state": "debug",
+   "player": {
+    "x": 264.7,
+    "y": 397.4,
+    "z": 700.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p060-chemin-edouard-sandoz-right.png",
+   "calls": 125,
+   "triangles": 3778859,
+   "state": "debug",
+   "player": {
+    "x": 264.7,
+    "y": 397.4,
+    "z": 700.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p061-chemin-edouard-sandoz-chase.png",
+   "calls": 115,
+   "triangles": 4300569,
+   "state": "ride",
+   "player": {
+    "x": 255,
+    "y": 392.2,
+    "z": 747.5,
+    "speed": 1.97
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p062-espace-jacques-rogge-chase.png",
+   "calls": 128,
+   "triangles": 4914134,
+   "state": "ride",
+   "player": {
+    "x": -14.5,
+    "y": 374.8,
+    "z": 767.7,
+    "speed": 1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p063-quai-d-ouchy-chase.png",
+   "calls": 140,
+   "triangles": 5622256,
+   "state": "ride",
+   "player": {
+    "x": -81.9,
+    "y": 373.8,
+    "z": 765.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p063-quai-d-ouchy-left.png",
+   "calls": 105,
+   "triangles": 4055735,
+   "state": "debug",
+   "player": {
+    "x": -81.9,
+    "y": 373.8,
+    "z": 765.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p063-quai-d-ouchy-right.png",
+   "calls": 198,
+   "triangles": 5602185,
+   "state": "debug",
+   "player": {
+    "x": -81.9,
+    "y": 373.8,
+    "z": 765.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p064-quai-de-belgique-chase.png",
+   "calls": 131,
+   "triangles": 4954235,
+   "state": "ride",
+   "player": {
+    "x": -134.8,
+    "y": 373.6,
+    "z": 759.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p065-quai-de-belgique-chase.png",
+   "calls": 145,
+   "triangles": 5690735,
+   "state": "ride",
+   "player": {
+    "x": -179.4,
+    "y": 373.5,
+    "z": 765,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p066-chemin-de-beau-rivage-chase.png",
+   "calls": 134,
+   "triangles": 4797756,
+   "state": "ride",
+   "player": {
+    "x": -188.5,
+    "y": 383.3,
+    "z": 676.4,
+    "speed": 0.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p066-chemin-de-beau-rivage-left.png",
+   "calls": 190,
+   "triangles": 4958366,
+   "state": "debug",
+   "player": {
+    "x": -188.5,
+    "y": 383.3,
+    "z": 676.4,
+    "speed": 0.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p066-chemin-de-beau-rivage-right.png",
+   "calls": 120,
+   "triangles": 4311931,
+   "state": "debug",
+   "player": {
+    "x": -188.5,
+    "y": 383.3,
+    "z": 676.4,
+    "speed": 0.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p067-chemin-de-beau-rivage-chase.png",
+   "calls": 182,
+   "triangles": 5690610,
+   "state": "ride",
+   "player": {
+    "x": -234.2,
+    "y": 380.7,
+    "z": 660.9,
+    "speed": 1.06
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p068-chemin-de-beau-rivage-chase.png",
+   "calls": 138,
+   "triangles": 4916032,
+   "state": "ride",
+   "player": {
+    "x": -276.5,
+    "y": 380.6,
+    "z": 656.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p069-chemin-de-beau-rivage-chase.png",
+   "calls": 120,
+   "triangles": 4495595,
+   "state": "ride",
+   "player": {
+    "x": -321.3,
+    "y": 381.5,
+    "z": 660.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p069-chemin-de-beau-rivage-left.png",
+   "calls": 165,
+   "triangles": 5712460,
+   "state": "debug",
+   "player": {
+    "x": -321.3,
+    "y": 381.5,
+    "z": 660.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p069-chemin-de-beau-rivage-right.png",
+   "calls": 194,
+   "triangles": 4963839,
+   "state": "debug",
+   "player": {
+    "x": -321.3,
+    "y": 381.5,
+    "z": 660.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p070-place-du-general-henri-guisa-chase.png",
+   "calls": 185,
+   "triangles": 5894922,
+   "state": "ride",
+   "player": {
+    "x": -336.5,
+    "y": 374.7,
+    "z": 748.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p071-chemin-de-beau-rivage-chase.png",
+   "calls": 177,
+   "triangles": 6038985,
+   "state": "ride",
+   "player": {
+    "x": -346,
+    "y": 385.3,
+    "z": 637.8,
+    "speed": 2.49
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p072-chemin-de-beau-rivage-chase.png",
+   "calls": 132,
+   "triangles": 4609211,
+   "state": "ride",
+   "player": {
+    "x": -371.6,
+    "y": 383.1,
+    "z": 649.3,
+    "speed": 2.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p072-chemin-de-beau-rivage-left.png",
+   "calls": 129,
+   "triangles": 4709191,
+   "state": "debug",
+   "player": {
+    "x": -371.7,
+    "y": 383.1,
+    "z": 649.3,
+    "speed": 2.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p072-chemin-de-beau-rivage-right.png",
+   "calls": 185,
+   "triangles": 5082864,
+   "state": "debug",
+   "player": {
+    "x": -371.7,
+    "y": 383.1,
+    "z": 649.3,
+    "speed": 2.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p073-avenue-des-oscherins-chase.png",
+   "calls": 127,
+   "triangles": 4863557,
+   "state": "ride",
+   "player": {
+    "x": -371.6,
+    "y": 375.4,
+    "z": 736.8,
+    "speed": 2.02
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p074-place-du-general-henri-guisa-chase.png",
+   "calls": 129,
+   "triangles": 5493102,
+   "state": "ride",
+   "player": {
+    "x": -387.9,
+    "y": 374.7,
+    "z": 762.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p075-chemin-de-beau-rivage-chase.png",
+   "calls": 146,
+   "triangles": 5172019,
+   "state": "ride",
+   "player": {
+    "x": -391.4,
+    "y": 381.3,
+    "z": 666.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p075-chemin-de-beau-rivage-left.png",
+   "calls": 192,
+   "triangles": 5152687,
+   "state": "debug",
+   "player": {
+    "x": -391.4,
+    "y": 381.3,
+    "z": 666.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p075-chemin-de-beau-rivage-right.png",
+   "calls": 174,
+   "triangles": 6693834,
+   "state": "debug",
+   "player": {
+    "x": -391.4,
+    "y": 381.3,
+    "z": 666.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p076-chemin-de-beau-rivage-chase.png",
+   "calls": 152,
+   "triangles": 5253287,
+   "state": "ride",
+   "player": {
+    "x": -435.8,
+    "y": 381.3,
+    "z": 672.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p077-chemin-de-beau-rivage-chase.png",
+   "calls": 126,
+   "triangles": 4739900,
+   "state": "ride",
+   "player": {
+    "x": -480.7,
+    "y": 381.5,
+    "z": 671.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p078-avenue-d-ouchy-chase.png",
+   "calls": 166,
+   "triangles": 7046618,
+   "state": "ride",
+   "player": {
+    "x": -517.3,
+    "y": 379.7,
+    "z": 691.6,
+    "speed": 2.04
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p078-avenue-d-ouchy-left.png",
+   "calls": 197,
+   "triangles": 7430485,
+   "state": "debug",
+   "player": {
+    "x": -517.3,
+    "y": 379.7,
+    "z": 691.7,
+    "speed": 2.06
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p078-avenue-d-ouchy-right.png",
+   "calls": 124,
+   "triangles": 4405862,
+   "state": "debug",
+   "player": {
+    "x": -517.3,
+    "y": 379.7,
+    "z": 691.7,
+    "speed": 2.06
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p079-avenue-d-ouchy-chase.png",
+   "calls": 246,
+   "triangles": 7425225,
+   "state": "ride",
+   "player": {
+    "x": -517.2,
+    "y": 376.7,
+    "z": 733.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p080-rue-du-liseron-chase.png",
+   "calls": 122,
+   "triangles": 4522020,
+   "state": "ride",
+   "player": {
+    "x": -535.4,
+    "y": 383.2,
+    "z": 661.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p081-rue-du-liseron-chase.png",
+   "calls": 146,
+   "triangles": 5190191,
+   "state": "ride",
+   "player": {
+    "x": -578.2,
+    "y": 384.4,
+    "z": 648,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p081-rue-du-liseron-left.png",
+   "calls": 197,
+   "triangles": 5269546,
+   "state": "debug",
+   "player": {
+    "x": -578.2,
+    "y": 384.4,
+    "z": 648,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p081-rue-du-liseron-right.png",
+   "calls": 117,
+   "triangles": 4472448,
+   "state": "debug",
+   "player": {
+    "x": -578.2,
+    "y": 384.4,
+    "z": 648,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p082-rue-du-lac-chase.png",
+   "calls": 139,
+   "triangles": 5083893,
+   "state": "ride",
+   "player": {
+    "x": -603.4,
+    "y": 381.4,
+    "z": 687.8,
+    "speed": 1.11
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p083-rue-du-lac-chase.png",
+   "calls": 119,
+   "triangles": 4873131,
+   "state": "ride",
+   "player": {
+    "x": -626,
+    "y": 376.9,
+    "z": 730.4,
+    "speed": 3.05
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p084-avenue-frederic-cesar-de-la--chase.png",
+   "calls": 139,
+   "triangles": 4994059,
+   "state": "ride",
+   "player": {
+    "x": -653.9,
+    "y": 382.7,
+    "z": 643.8,
+    "speed": 2.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p084-avenue-frederic-cesar-de-la--left.png",
+   "calls": 184,
+   "triangles": 6129145,
+   "state": "debug",
+   "player": {
+    "x": -654,
+    "y": 382.7,
+    "z": 643.8,
+    "speed": 2.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p084-avenue-frederic-cesar-de-la--right.png",
+   "calls": 114,
+   "triangles": 4512579,
+   "state": "debug",
+   "player": {
+    "x": -654,
+    "y": 382.7,
+    "z": 643.8,
+    "speed": 2.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p085-avenue-de-rhodanie-chase.png",
+   "calls": 127,
+   "triangles": 4561276,
+   "state": "ride",
+   "player": {
+    "x": -662.6,
+    "y": 375.6,
+    "z": 751.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p086-avenue-frederic-cesar-de-la--chase.png",
+   "calls": 198,
+   "triangles": 5263450,
+   "state": "ride",
+   "player": {
+    "x": -675.3,
+    "y": 379.1,
+    "z": 679.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p087-avenue-de-rhodanie-chase.png",
+   "calls": 143,
+   "triangles": 5465813,
+   "state": "ride",
+   "player": {
+    "x": -699.2,
+    "y": 375.8,
+    "z": 725.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p087-avenue-de-rhodanie-left.png",
+   "calls": 215,
+   "triangles": 5133847,
+   "state": "debug",
+   "player": {
+    "x": -699.2,
+    "y": 375.8,
+    "z": 725.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p087-avenue-de-rhodanie-right.png",
+   "calls": 108,
+   "triangles": 4208940,
+   "state": "debug",
+   "player": {
+    "x": -699.2,
+    "y": 375.8,
+    "z": 725.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p088-avenue-de-rhodanie-chase.png",
+   "calls": 179,
+   "triangles": 5726720,
+   "state": "ride",
+   "player": {
+    "x": -731.9,
+    "y": 375.7,
+    "z": 702.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p089-quai-des-savoyards-chase.png",
+   "calls": 121,
+   "triangles": 3915997,
+   "state": "ride",
+   "player": {
+    "x": -759.6,
+    "y": 373.4,
+    "z": 759.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p090-unnamed-chase.png",
+   "calls": 145,
+   "triangles": 4763769,
+   "state": "ride",
+   "player": {
+    "x": -760.5,
+    "y": 375.6,
+    "z": 691.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p090-unnamed-left.png",
+   "calls": 198,
+   "triangles": 4732518,
+   "state": "debug",
+   "player": {
+    "x": -760.5,
+    "y": 375.6,
+    "z": 691.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p090-unnamed-right.png",
+   "calls": 102,
+   "triangles": 3600731,
+   "state": "debug",
+   "player": {
+    "x": -760.5,
+    "y": 375.6,
+    "z": 691.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p091-avenue-de-rhodanie-chase.png",
+   "calls": 139,
+   "triangles": 4582474,
+   "state": "ride",
+   "player": {
+    "x": -783.3,
+    "y": 375.5,
+    "z": 667.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p092-quai-des-savoyards-chase.png",
+   "calls": 132,
+   "triangles": 4251599,
+   "state": "ride",
+   "player": {
+    "x": -792.7,
+    "y": 373.3,
+    "z": 728.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p093-chemin-des-mouettes-chase.png",
+   "calls": 98,
+   "triangles": 3846118,
+   "state": "ride",
+   "player": {
+    "x": -804.9,
+    "y": 375.5,
+    "z": 646.2,
+    "speed": 2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p093-chemin-des-mouettes-left.png",
+   "calls": 134,
+   "triangles": 4149330,
+   "state": "debug",
+   "player": {
+    "x": -804.9,
+    "y": 375.5,
+    "z": 646.2,
+    "speed": 2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p093-chemin-des-mouettes-right.png",
+   "calls": 118,
+   "triangles": 4573830,
+   "state": "debug",
+   "player": {
+    "x": -804.9,
+    "y": 375.5,
+    "z": 646.2,
+    "speed": 2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p094-avenue-de-rhodanie-chase.png",
+   "calls": 101,
+   "triangles": 4137286,
+   "state": "ride",
+   "player": {
+    "x": -831.6,
+    "y": 375.2,
+    "z": 642.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p095-quai-de-la-nautique-chase.png",
+   "calls": 188,
+   "triangles": 4822760,
+   "state": "ride",
+   "player": {
+    "x": -843.3,
+    "y": 373.3,
+    "z": 709.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p096-quai-de-la-nautique-chase.png",
+   "calls": 117,
+   "triangles": 4215811,
+   "state": "ride",
+   "player": {
+    "x": -885.6,
+    "y": 373.4,
+    "z": 725.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p096-quai-de-la-nautique-left.png",
+   "calls": 97,
+   "triangles": 3220825,
+   "state": "debug",
+   "player": {
+    "x": -885.6,
+    "y": 373.4,
+    "z": 725.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p096-quai-de-la-nautique-right.png",
+   "calls": 144,
+   "triangles": 3954431,
+   "state": "debug",
+   "player": {
+    "x": -885.6,
+    "y": 373.4,
+    "z": 725.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p097-quai-des-savoyards-chase.png",
+   "calls": 133,
+   "triangles": 5063233,
+   "state": "ride",
+   "player": {
+    "x": -726.5,
+    "y": 373.4,
+    "z": 789.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p098-quai-des-savoyards-chase.png",
+   "calls": 126,
+   "triangles": 4656928,
+   "state": "ride",
+   "player": {
+    "x": -693.4,
+    "y": 373.4,
+    "z": 820.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p099-quai-des-savoyards-chase.png",
+   "calls": 128,
+   "triangles": 4900948,
+   "state": "ride",
+   "player": {
+    "x": -660.3,
+    "y": 373.5,
+    "z": 850.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p099-quai-des-savoyards-left.png",
+   "calls": 222,
+   "triangles": 6321289,
+   "state": "debug",
+   "player": {
+    "x": -660.3,
+    "y": 373.5,
+    "z": 850.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p099-quai-des-savoyards-right.png",
+   "calls": 162,
+   "triangles": 5138817,
+   "state": "debug",
+   "player": {
+    "x": -660.3,
+    "y": 373.5,
+    "z": 850.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p100-quai-des-savoyards-chase.png",
+   "calls": 126,
+   "triangles": 4932312,
+   "state": "ride",
+   "player": {
+    "x": -626.9,
+    "y": 373.4,
+    "z": 881.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p101-avenue-de-rhodanie-chase.png",
+   "calls": 146,
+   "triangles": 6082201,
+   "state": "ride",
+   "player": {
+    "x": -620.7,
+    "y": 375.1,
+    "z": 780.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p102-unnamed-chase.png",
+   "calls": 155,
+   "triangles": 7659595,
+   "state": "ride",
+   "player": {
+    "x": -606.6,
+    "y": 374.9,
+    "z": 825.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p102-unnamed-left.png",
+   "calls": 134,
+   "triangles": 5190977,
+   "state": "debug",
+   "player": {
+    "x": -606.6,
+    "y": 374.9,
+    "z": 825.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p102-unnamed-right.png",
+   "calls": 134,
+   "triangles": 5771392,
+   "state": "debug",
+   "player": {
+    "x": -606.6,
+    "y": 374.9,
+    "z": 825.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p103-avenue-d-ouchy-chase.png",
+   "calls": 153,
+   "triangles": 5013519,
+   "state": "ride",
+   "player": {
+    "x": -578.3,
+    "y": 374.8,
+    "z": 805.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p104-unnamed-chase.png",
+   "calls": 213,
+   "triangles": 6787434,
+   "state": "ride",
+   "player": {
+    "x": -576.1,
+    "y": 374.4,
+    "z": 896.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p105-allee-des-bacounis-chase.png",
+   "calls": 119,
+   "triangles": 4802528,
+   "state": "ride",
+   "player": {
+    "x": -551.9,
+    "y": 374.6,
+    "z": 868.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p105-allee-des-bacounis-left.png",
+   "calls": 208,
+   "triangles": 5305168,
+   "state": "debug",
+   "player": {
+    "x": -551.9,
+    "y": 374.6,
+    "z": 868.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p105-allee-des-bacounis-right.png",
+   "calls": 109,
+   "triangles": 4893488,
+   "state": "debug",
+   "player": {
+    "x": -551.9,
+    "y": 374.6,
+    "z": 868.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p106-avenue-d-ouchy-chase.png",
+   "calls": 119,
+   "triangles": 5244602,
+   "state": "ride",
+   "player": {
+    "x": -537.2,
+    "y": 374.8,
+    "z": 791.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p107-allee-des-bacounis-chase.png",
+   "calls": 167,
+   "triangles": 6095904,
+   "state": "ride",
+   "player": {
+    "x": -524.2,
+    "y": 374.6,
+    "z": 904.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p108-avenue-d-ouchy-chase.png",
+   "calls": 123,
+   "triangles": 5192869,
+   "state": "ride",
+   "player": {
+    "x": -513.4,
+    "y": 375.1,
+    "z": 779.1,
+    "speed": 0.62
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p108-avenue-d-ouchy-left.png",
+   "calls": 146,
+   "triangles": 5243989,
+   "state": "debug",
+   "player": {
+    "x": -513.4,
+    "y": 375.1,
+    "z": 779.1,
+    "speed": 0.62
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p108-avenue-d-ouchy-right.png",
+   "calls": 123,
+   "triangles": 4683158,
+   "state": "debug",
+   "player": {
+    "x": -513.4,
+    "y": 375.1,
+    "z": 779.1,
+    "speed": 0.62
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p109-vieux-port-chase.png",
+   "calls": 264,
+   "triangles": 8443010,
+   "state": "ride",
+   "player": {
+    "x": -496.1,
+    "y": 374.1,
+    "z": 886.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p110-quai-de-belgique-chase.png",
+   "calls": 167,
+   "triangles": 6985791,
+   "state": "ride",
+   "player": {
+    "x": -487.3,
+    "y": 374.6,
+    "z": 788.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p111-vieux-port-chase.png",
+   "calls": 118,
+   "triangles": 5181435,
+   "state": "ride",
+   "player": {
+    "x": -477.6,
+    "y": 373.9,
+    "z": 845.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p111-vieux-port-left.png",
+   "calls": 134,
+   "triangles": 4293784,
+   "state": "debug",
+   "player": {
+    "x": -477.6,
+    "y": 373.9,
+    "z": 845.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p111-vieux-port-right.png",
+   "calls": 133,
+   "triangles": 5341427,
+   "state": "debug",
+   "player": {
+    "x": -477.6,
+    "y": 373.9,
+    "z": 845.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p112-quai-de-belgique-chase.png",
+   "calls": 146,
+   "triangles": 4717145,
+   "state": "ride",
+   "player": {
+    "x": -440.1,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.17
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p113-quai-de-belgique-chase.png",
+   "calls": 168,
+   "triangles": 6364534,
+   "state": "ride",
+   "player": {
+    "x": -395.6,
+    "y": 373.6,
+    "z": 801.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p114-quai-de-belgique-chase.png",
+   "calls": 140,
+   "triangles": 5006690,
+   "state": "ride",
+   "player": {
+    "x": -352.4,
+    "y": 373.4,
+    "z": 806.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p114-quai-de-belgique-left.png",
+   "calls": 202,
+   "triangles": 5414887,
+   "state": "debug",
+   "player": {
+    "x": -352.4,
+    "y": 373.4,
+    "z": 806.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p114-quai-de-belgique-right.png",
+   "calls": 114,
+   "triangles": 4257863,
+   "state": "debug",
+   "player": {
+    "x": -352.4,
+    "y": 373.4,
+    "z": 806.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p115-quai-de-belgique-chase.png",
+   "calls": 134,
+   "triangles": 5332191,
+   "state": "ride",
+   "player": {
+    "x": -307.8,
+    "y": 373.4,
+    "z": 806.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p116-quai-de-belgique-chase.png",
+   "calls": 199,
+   "triangles": 6912575,
+   "state": "ride",
+   "player": {
+    "x": -265.1,
+    "y": 373.4,
+    "z": 792.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p117-quai-de-belgique-chase.png",
+   "calls": 124,
+   "triangles": 5064312,
+   "state": "ride",
+   "player": {
+    "x": -222.8,
+    "y": 373.4,
+    "z": 777,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p117-quai-de-belgique-left.png",
+   "calls": 106,
+   "triangles": 3872293,
+   "state": "debug",
+   "player": {
+    "x": -222.8,
+    "y": 373.4,
+    "z": 777,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p117-quai-de-belgique-right.png",
+   "calls": 198,
+   "triangles": 4921986,
+   "state": "debug",
+   "player": {
+    "x": -222.8,
+    "y": 373.4,
+    "z": 777,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p118-quai-d-ouchy-chase.png",
+   "calls": 124,
+   "triangles": 5077785,
+   "state": "ride",
+   "player": {
+    "x": -39.1,
+    "y": 373.9,
+    "z": 778.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p119-quai-d-ouchy-chase.png",
+   "calls": 150,
+   "triangles": 6066419,
+   "state": "ride",
+   "player": {
+    "x": 2.8,
+    "y": 373.9,
+    "z": 795,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p120-quai-d-ouchy-chase.png",
+   "calls": 125,
+   "triangles": 4953334,
+   "state": "ride",
+   "player": {
+    "x": 44.7,
+    "y": 373.9,
+    "z": 811.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p120-quai-d-ouchy-left.png",
+   "calls": 192,
+   "triangles": 5352555,
+   "state": "debug",
+   "player": {
+    "x": 44.7,
+    "y": 373.9,
+    "z": 811.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p120-quai-d-ouchy-right.png",
+   "calls": 101,
+   "triangles": 4128296,
+   "state": "debug",
+   "player": {
+    "x": 44.7,
+    "y": 373.9,
+    "z": 811.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p121-quai-d-ouchy-chase.png",
+   "calls": 163,
+   "triangles": 6016666,
+   "state": "ride",
+   "player": {
+    "x": 86.6,
+    "y": 373.8,
+    "z": 827.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p122-quai-d-ouchy-chase.png",
+   "calls": 116,
+   "triangles": 4097894,
+   "state": "ride",
+   "player": {
+    "x": 128.5,
+    "y": 373.8,
+    "z": 844.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p123-quai-d-ouchy-chase.png",
+   "calls": 171,
+   "triangles": 5282395,
+   "state": "ride",
+   "player": {
+    "x": 170.4,
+    "y": 373.8,
+    "z": 860.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p123-quai-d-ouchy-left.png",
+   "calls": 100,
+   "triangles": 3574399,
+   "state": "debug",
+   "player": {
+    "x": 170.4,
+    "y": 373.8,
+    "z": 860.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p123-quai-d-ouchy-right.png",
+   "calls": 214,
+   "triangles": 6042823,
+   "state": "debug",
+   "player": {
+    "x": 170.4,
+    "y": 373.8,
+    "z": 860.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p124-quai-d-ouchy-chase.png",
+   "calls": 115,
+   "triangles": 4249969,
+   "state": "ride",
+   "player": {
+    "x": 212.2,
+    "y": 373.8,
+    "z": 877.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p125-quai-d-ouchy-chase.png",
+   "calls": 174,
+   "triangles": 5420271,
+   "state": "ride",
+   "player": {
+    "x": 254.1,
+    "y": 373.8,
+    "z": 893.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p126-avenue-du-denantou-chase.png",
+   "calls": 107,
+   "triangles": 3609762,
+   "state": "ride",
+   "player": {
+    "x": 491.8,
+    "y": 385.8,
+    "z": 799.9,
+    "speed": 2.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p126-avenue-du-denantou-left.png",
+   "calls": 120,
+   "triangles": 3934877,
+   "state": "debug",
+   "player": {
+    "x": 491.8,
+    "y": 385.8,
+    "z": 799.9,
+    "speed": 2.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p126-avenue-du-denantou-right.png",
+   "calls": 117,
+   "triangles": 4053423,
+   "state": "debug",
+   "player": {
+    "x": 491.8,
+    "y": 385.8,
+    "z": 799.9,
+    "speed": 2.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p127-avenue-du-general-guisan-chase.png",
+   "calls": 145,
+   "triangles": 5025853,
+   "state": "ride",
+   "player": {
+    "x": 551,
+    "y": 382.4,
+    "z": 833.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p128-avenue-du-general-guisan-chase.png",
+   "calls": 170,
+   "triangles": 4640555,
+   "state": "ride",
+   "player": {
+    "x": 594.1,
+    "y": 382.1,
+    "z": 846.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p129-avenue-du-general-guisan-chase.png",
+   "calls": 93,
+   "triangles": 3475559,
+   "state": "ride",
+   "player": {
+    "x": 644.8,
+    "y": 382,
+    "z": 853.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p129-avenue-du-general-guisan-left.png",
+   "calls": 172,
+   "triangles": 4617049,
+   "state": "debug",
+   "player": {
+    "x": 644.8,
+    "y": 382,
+    "z": 853.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p129-avenue-du-general-guisan-right.png",
+   "calls": 99,
+   "triangles": 3409677,
+   "state": "debug",
+   "player": {
+    "x": 644.8,
+    "y": 382,
+    "z": 853.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p130-chemin-de-champittet-chase.png",
+   "calls": 131,
+   "triangles": 4632844,
+   "state": "ride",
+   "player": {
+    "x": 678.2,
+    "y": 386.4,
+    "z": 804.6,
+    "speed": 2.88
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p131-avenue-general-guisan-chase.png",
+   "calls": 156,
+   "triangles": 4704348,
+   "state": "ride",
+   "player": {
+    "x": 690.4,
+    "y": 381.9,
+    "z": 855.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p132-chemin-de-cyrano-chase.png",
+   "calls": 125,
+   "triangles": 4172959,
+   "state": "ride",
+   "player": {
+    "x": 676.5,
+    "y": 375.5,
+    "z": 964.9,
+    "speed": 0.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p132-chemin-de-cyrano-left.png",
+   "calls": 175,
+   "triangles": 4376870,
+   "state": "debug",
+   "player": {
+    "x": 676.5,
+    "y": 375.5,
+    "z": 964.9,
+    "speed": 0.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p132-chemin-de-cyrano-right.png",
+   "calls": 86,
+   "triangles": 3103437,
+   "state": "debug",
+   "player": {
+    "x": 676.5,
+    "y": 375.5,
+    "z": 964.9,
+    "speed": 0.33
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p133-avenue-de-la-tour-haldimand-chase.png",
+   "calls": 101,
+   "triangles": 3546275,
+   "state": "ride",
+   "player": {
+    "x": 628.5,
+    "y": 379.4,
+    "z": 907.5,
+    "speed": 1.25
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p134-avenue-de-la-tour-haldimand-chase.png",
+   "calls": 152,
+   "triangles": 4710114,
+   "state": "ride",
+   "player": {
+    "x": 610.3,
+    "y": 376.8,
+    "z": 953.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p135-quai-d-ouchy-chase.png",
+   "calls": 125,
+   "triangles": 4857968,
+   "state": "ride",
+   "player": {
+    "x": 596,
+    "y": 374.8,
+    "z": 1009.2,
+    "speed": 0.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p135-quai-d-ouchy-left.png",
+   "calls": 98,
+   "triangles": 3528233,
+   "state": "debug",
+   "player": {
+    "x": 596,
+    "y": 374.8,
+    "z": 1009.2,
+    "speed": 0.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p135-quai-d-ouchy-right.png",
+   "calls": 156,
+   "triangles": 4761273,
+   "state": "debug",
+   "player": {
+    "x": 596,
+    "y": 374.8,
+    "z": 1009.2,
+    "speed": 0.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p136-quai-d-ouchy-chase.png",
+   "calls": 151,
+   "triangles": 5579988,
+   "state": "ride",
+   "player": {
+    "x": 543.2,
+    "y": 374.2,
+    "z": 1000.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p137-quai-d-ouchy-chase.png",
+   "calls": 216,
+   "triangles": 7289860,
+   "state": "ride",
+   "player": {
+    "x": 505.4,
+    "y": 373.8,
+    "z": 992.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p138-quai-d-ouchy-chase.png",
+   "calls": 104,
+   "triangles": 4244547,
+   "state": "ride",
+   "player": {
+    "x": 463.6,
+    "y": 373.8,
+    "z": 975.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p138-quai-d-ouchy-left.png",
+   "calls": 170,
+   "triangles": 4891752,
+   "state": "debug",
+   "player": {
+    "x": 463.6,
+    "y": 373.8,
+    "z": 975.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p138-quai-d-ouchy-right.png",
+   "calls": 89,
+   "triangles": 3459258,
+   "state": "debug",
+   "player": {
+    "x": 463.6,
+    "y": 373.8,
+    "z": 975.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p139-quai-d-ouchy-chase.png",
+   "calls": 171,
+   "triangles": 4958582,
+   "state": "ride",
+   "player": {
+    "x": 421.7,
+    "y": 373.8,
+    "z": 959.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p140-quai-d-ouchy-chase.png",
+   "calls": 113,
+   "triangles": 4424324,
+   "state": "ride",
+   "player": {
+    "x": 379.8,
+    "y": 373.8,
+    "z": 943,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p141-quai-d-ouchy-chase.png",
+   "calls": 169,
+   "triangles": 4914580,
+   "state": "ride",
+   "player": {
+    "x": 337.9,
+    "y": 373.8,
+    "z": 926.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p141-quai-d-ouchy-left.png",
+   "calls": 94,
+   "triangles": 3644092,
+   "state": "debug",
+   "player": {
+    "x": 337.9,
+    "y": 373.8,
+    "z": 926.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p141-quai-d-ouchy-right.png",
+   "calls": 178,
+   "triangles": 4755654,
+   "state": "debug",
+   "player": {
+    "x": 337.9,
+    "y": 373.8,
+    "z": 926.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p142-quai-d-ouchy-chase.png",
+   "calls": 117,
+   "triangles": 4373211,
+   "state": "ride",
+   "player": {
+    "x": 296,
+    "y": 373.8,
+    "z": 910.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p143-unnamed-chase.png",
+   "calls": 102,
+   "triangles": 3993391,
+   "state": "ride",
+   "player": {
+    "x": -402.8,
+    "y": 373.9,
+    "z": 998.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p144-unnamed-chase.png",
+   "calls": 208,
+   "triangles": 5077833,
+   "state": "ride",
+   "player": {
+    "x": -445.6,
+    "y": 374,
+    "z": 996.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p144-unnamed-left.png",
+   "calls": 149,
+   "triangles": 5796358,
+   "state": "debug",
+   "player": {
+    "x": -445.6,
+    "y": 374,
+    "z": 996.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p144-unnamed-right.png",
+   "calls": 106,
+   "triangles": 3502244,
+   "state": "debug",
+   "player": {
+    "x": -445.6,
+    "y": 374,
+    "z": 996.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p145-unnamed-chase.png",
+   "calls": 142,
+   "triangles": 4749162,
+   "state": "ride",
+   "player": {
+    "x": -457,
+    "y": 374.1,
+    "z": 959,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p146-cap-de-vaudaire-chase.png",
+   "calls": 98,
+   "triangles": 3349650,
+   "state": "ride",
+   "player": {
+    "x": -465.5,
+    "y": 373.9,
+    "z": 1025.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p147-unnamed-chase.png",
+   "calls": 99,
+   "triangles": 4107660,
+   "state": "ride",
+   "player": {
+    "x": -487.9,
+    "y": 374.4,
+    "z": 976.2,
+    "speed": 0.52
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p147-unnamed-left.png",
+   "calls": 112,
+   "triangles": 4085285,
+   "state": "debug",
+   "player": {
+    "x": -487.9,
+    "y": 374.4,
+    "z": 976.2,
+    "speed": 0.52
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p147-unnamed-right.png",
+   "calls": 160,
+   "triangles": 6390629,
+   "state": "debug",
+   "player": {
+    "x": -487.9,
+    "y": 374.4,
+    "z": 976.2,
+    "speed": 0.52
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p148-unnamed-chase.png",
+   "calls": 142,
+   "triangles": 5483405,
+   "state": "ride",
+   "player": {
+    "x": -503.9,
+    "y": 374.5,
+    "z": 935.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p149-unnamed-chase.png",
+   "calls": 143,
+   "triangles": 5106107,
+   "state": "ride",
+   "player": {
+    "x": -513.5,
+    "y": 374.2,
+    "z": 962,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p150-unnamed-chase.png",
+   "calls": 92,
+   "triangles": 3073104,
+   "state": "ride",
+   "player": {
+    "x": -521.7,
+    "y": 373.7,
+    "z": 1001.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p150-unnamed-left.png",
+   "calls": 125,
+   "triangles": 3922948,
+   "state": "debug",
+   "player": {
+    "x": -521.7,
+    "y": 373.7,
+    "z": 1001.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p150-unnamed-right.png",
+   "calls": 105,
+   "triangles": 3181851,
+   "state": "debug",
+   "player": {
+    "x": -521.7,
+    "y": 373.7,
+    "z": 1001.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p151-unnamed-chase.png",
+   "calls": 213,
+   "triangles": 7178360,
+   "state": "ride",
+   "player": {
+    "x": -532.1,
+    "y": 374.4,
+    "z": 930.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p152-unnamed-chase.png",
+   "calls": 220,
+   "triangles": 7282967,
+   "state": "ride",
+   "player": {
+    "x": -562.7,
+    "y": 373.9,
+    "z": 929.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p153-jetee-d-osches-chase.png",
+   "calls": 96,
+   "triangles": 3163907,
+   "state": "ride",
+   "player": {
+    "x": -626.1,
+    "y": 373.7,
+    "z": 911.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p153-jetee-d-osches-left.png",
+   "calls": 141,
+   "triangles": 4898429,
+   "state": "debug",
+   "player": {
+    "x": -626.1,
+    "y": 373.7,
+    "z": 911.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p153-jetee-d-osches-right.png",
+   "calls": 111,
+   "triangles": 3339180,
+   "state": "debug",
+   "player": {
+    "x": -626.1,
+    "y": 373.7,
+    "z": 911.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p154-jetee-d-osches-chase.png",
+   "calls": 214,
+   "triangles": 5439360,
+   "state": "ride",
+   "player": {
+    "x": -637.4,
+    "y": 373.8,
+    "z": 954.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p155-jetee-d-osches-chase.png",
+   "calls": 83,
+   "triangles": 2811250,
+   "state": "ride",
+   "player": {
+    "x": -648.7,
+    "y": 373.7,
+    "z": 998.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p156-jetee-d-osches-chase.png",
+   "calls": 127,
+   "triangles": 3602863,
+   "state": "ride",
+   "player": {
+    "x": -654.1,
+    "y": 373.4,
+    "z": 1040.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p156-jetee-d-osches-left.png",
+   "calls": 80,
+   "triangles": 2715491,
+   "state": "debug",
+   "player": {
+    "x": -654.1,
+    "y": 373.4,
+    "z": 1040.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p156-jetee-d-osches-right.png",
+   "calls": 204,
+   "triangles": 4930174,
+   "state": "debug",
+   "player": {
+    "x": -654.1,
+    "y": 373.4,
+    "z": 1040.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p157-cap-de-vaudaire-chase.png",
+   "calls": 211,
+   "triangles": 5411220,
+   "state": "ride",
+   "player": {
+    "x": -540,
+    "y": 373.5,
+    "z": 1066.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p158-cap-de-vaudaire-chase.png",
+   "calls": 177,
+   "triangles": 4233121,
+   "state": "ride",
+   "player": {
+    "x": -504.9,
+    "y": 373.6,
+    "z": 1046.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p159-quai-de-belgique-chase.png",
+   "calls": 101,
+   "triangles": 3599895,
+   "state": "ride",
+   "player": {
+    "x": 563.2,
+    "y": 373.9,
+    "z": 1045.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p159-quai-de-belgique-left.png",
+   "calls": 253,
+   "triangles": 7000863,
+   "state": "debug",
+   "player": {
+    "x": 563.2,
+    "y": 373.9,
+    "z": 1045.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/p159-quai-de-belgique-right.png",
+   "calls": 79,
+   "triangles": 2907142,
+   "state": "debug",
+   "player": {
+    "x": 563.2,
+    "y": 373.9,
+    "z": 1045.6,
+    "speed": 0
+   }
+  }
+ ]
+}

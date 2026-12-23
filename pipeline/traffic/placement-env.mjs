@@ -16,6 +16,7 @@ import { parseProps } from '../../src/world/props/format.js';
 import { parseMask, parseHedges, densityAt } from '../../src/world/grass/format.js';
 import { parseWires } from '../../src/world/traffic/wires.js';
 import { buildRules, obstaclesFromWorld, createChecker } from '../../src/world/traffic/placement.js';
+import { planCurbs, decodeAreas } from '../../src/world/roads/build.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -54,8 +55,20 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
   const lake = heightfield.lakeLevel ?? 372.13;
   const b = CONFIG.bounds;
   const lim = slack ? { cross: 0.09, along: 0.2, clear: 0.25, grass: 0.3 } : {};
+  // kerbs (the roads layer's curb lines, from the same plan) and OSM lawns / parking areas
+  const areasBuf = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'public/data/roads/areas.bin.gz')));
+  const areas = decodeAreas(areasBuf.buffer.slice(areasBuf.byteOffset, areasBuf.byteOffset + areasBuf.byteLength));
+  const render = readJSON('public/data/roads/render.json');
+  const hints = { inSquare: new Set(render.inSquare || []), inSlabs: new Set(render.inSlabs || []), inArea: new Set(render.inArea || []), lift: new Set(render.lift || []) };
+  const curbs = await planCurbs(roads, hints, areas);
+  const kerb = kerbIndex(curbs);
+  const lcPath = path.join(ROOT, 'data-raw/traffic/landcover.json');
+  const land = fs.existsSync(lcPath) ? polyIndex(JSON.parse(fs.readFileSync(lcPath, 'utf8'))) : null;
   const check = createChecker(rules, obstacles, heightAt, (c) => {
     if (c.x < b.xMin + 10 || c.x > b.xMax - 10 || c.z < b.zMin + 10 || c.z > b.zMax - 10) return 'bounds';
+    const inPark = land ? land.inParking(c.x, c.z) : false;
+    if (!inPark && kerbHit(c, kerb)) return 'kerb';
+    if (land && !inPark && lawnFraction(c, land) > (slack ? 0.3 : 0.2)) return 'lawn';
     return surfaceCheck(c, heightAt, mask, lake, lim);
   });
   return { net, roads, docks, poles, props, heightfield, rules, obstacles, check, layers };
@@ -93,4 +106,87 @@ export function surfaceCheck(c, heightAt, mask, lake, { cross = MAX_CROSS_SLOPE,
   }
   if (grass / n > maxGrass) return 'grass';
   return null;
+}
+
+/** curb segments (consecutive samples of planCurbs runs) in an 8 m grid: [ax, az, bx, bz, ox, oz] */
+export function kerbIndex(plan) {
+  const grid = new Map(), key = (i, j) => i * 100003 + j;
+  for (const { runs } of plan.values()) for (const r of runs) {
+    for (let k = 0; k + 1 < r.samples.length; k++) {
+      const a = r.samples[k], q = r.samples[k + 1];
+      const seg = [a.x, a.z, q.x, q.z, (a.ox + q.ox) / 2, (a.oz + q.oz) / 2];
+      for (let i = Math.floor(Math.min(a.x, q.x) / 8); i <= Math.floor(Math.max(a.x, q.x) / 8); i++)
+        for (let j = Math.floor(Math.min(a.z, q.z) / 8); j <= Math.floor(Math.max(a.z, q.z) / 8); j++) {
+          const kk = key(i, j); if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(seg);
+        }
+    }
+  }
+  return { grid, key };
+}
+
+/**
+ * A parked car is on the carriageway side of every kerb near it, 0.15 m clear of the kerb line (no wheels up on
+ * the kerb, no car on the pavement behind it: QA ouchy-w10-06, oldtown-w10-14). Checked where the car's centre
+ * lies along the kerb segment and within 6 m of it.
+ */
+export function kerbHit(c, { grid, key }) {
+  const T = TYPES[c.type] ?? TYPES[0];
+  const dx = Math.sin(c.heading), dz = -Math.cos(c.heading), rx = -dz, rz = dx, hl = T.L / 2, hw = T.W / 2;
+  const corners = [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw]].map(([f, r]) => [c.x + dx * f + rx * r, c.z + dz * f + rz * r]);
+  const seen = new Set();
+  for (let i = Math.floor((c.x - 8) / 8); i <= Math.floor((c.x + 8) / 8); i++) for (let j = Math.floor((c.z - 8) / 8); j <= Math.floor((c.z + 8) / 8); j++) {
+    for (const s of grid.get(key(i, j)) || []) {
+      if (seen.has(s)) continue; seen.add(s);
+      const [ax, az, bx, bz, ox, oz] = s, L = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / L, tz = (bz - az) / L;
+      const ca = (c.x - ax) * tx + (c.z - az) * tz, cd = (c.x - ax) * ox + (c.z - az) * oz;
+      if (ca < -1 || ca > L + 1 || cd > 6 || cd < -(hw + hl + 0.5)) continue;
+      for (const [x, z] of corners) {
+        const along = (x - ax) * tx + (z - az) * tz;
+        if (along < -0.3 || along > L + 0.3) continue;
+        if ((x - ax) * ox + (z - az) * oz > -0.15) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** point-in-polygon index over landcover.json lawn / parking rings */
+export function polyIndex(lc) {
+  const mk = (rings) => {
+    const grid = new Map();
+    for (const r of rings) {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); }
+      const it = { r, x0, z0, x1, z1 };
+      for (let i = Math.floor(x0 / 32); i <= Math.floor(x1 / 32); i++) for (let j = Math.floor(z0 / 32); j <= Math.floor(z1 / 32); j++) {
+        const k = i * 100003 + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(it);
+      }
+    }
+    return (x, z) => {
+      for (const it of grid.get(Math.floor(x / 32) * 100003 + Math.floor(z / 32)) || []) {
+        if (x < it.x0 || x > it.x1 || z < it.z0 || z > it.z1) continue;
+        const r = it.r; let inside = false;
+        for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+          if ((r[i + 1] > z) !== (r[j + 1] > z) && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside;
+        }
+        if (inside) return true;
+      }
+      return false;
+    };
+  };
+  return { inLawn: mk(lc.lawn || []), inParking: mk(lc.parking || []) };
+}
+
+/** share of the car's footprint (5 × 3 samples) on an OSM lawn / park outside parking areas */
+export function lawnFraction(c, land) {
+  const T = TYPES[c.type] ?? TYPES[0];
+  const dx = Math.sin(c.heading), dz = -Math.cos(c.heading), rx = -dz, rz = dx;
+  let n = 0, g = 0;
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
+    const f = (i / 4 - 0.5) * (T.L - 0.3), r = (j / 2 - 0.5) * (T.W - 0.3);
+    const x = c.x + dx * f + rx * r, z = c.z + dz * f + rz * r;
+    n++;
+    if (land.inLawn(x, z) && !land.inParking(x, z)) g++;
+  }
+  return g / n;
 }

@@ -16,7 +16,7 @@ export const LV = 0.0015;          // m per render level (asphalt 4 → 6 mm, pa
 export const PAINT_UP = 0.006;     // paint over the surface it is laid on
 export const DECK_UP = 0.012;      // riding surface over a deck's collision height (bridges.json ys)
 export const STEP = 2.0;          // max sample spacing along lines (m) = terrain grid
-const SIMPLIFY_TOL = 0.04;        // drop samples whose height is linear within this (m)
+const SIMPLIFY_TOL = 0.03;        // drop samples whose height is linear within this (m)
 
 export const GROUPS = ['asphalt', 'sidewalk', 'gravel', 'pavers', 'steps', 'wood', 'curb', 'markings', 'structure',
   'ashlar', 'concrete', 'steel', 'iron', 'slabs'];
@@ -237,8 +237,11 @@ export function ribbon(geo, hf, pts, width, level, ys = null, uvScale = 0.25) {
   }
   S.push({ x: pl.xs[n - 1], z: pl.zs[n - 1], y: pl.ys[n - 1], mx: snx[n - 2], mz: snz[n - 2], vert: true });
 
-  const wide = width > 4.5;
-  const cols = wide ? 3 : 2;
+  // lateral height points ≤ 3 m apart (left edge … right edge): wide roads follow hollow ground instead
+  // of spanning it (rider QA: up to 3 cm above the heightfield with edges + centre only)
+  const cols = width > 4.5 ? Math.ceil(width / 3) + 1 : 2;
+  const U = [];
+  for (let c = 0; c < cols; c++) U.push(hw - (2 * hw * c) / (cols - 1));
   const off = OFF + level * LV;
   const H = new Float64Array(S.length * cols);
   for (let k = 0; k < S.length; k++) {
@@ -246,13 +249,15 @@ export function ribbon(geo, hf, pts, width, level, ys = null, uvScale = 0.25) {
     if (ys) {
       for (let c = 0; c < cols; c++) H[k * cols + c] = p.y + DECK_UP + level * LV;
     } else {
-      // edges follow the ground, but not up a terrace or wall beside the way (Route Hélène-Monastier along
-      // the Grand-Pont: the east edge climbed 1.3–3 m onto the bridge-side ground): cross slope ≤ ~15 %
-      const hc = hf.getHeight(p.x, p.z) + off, cross = 0.15 * hw + 0.1;
-      const clampE = (h) => Math.min(hc + cross, Math.max(hc - cross, h));
-      H[k * cols] = clampE(hf.getHeight(p.x + p.mx * hw, p.z + p.mz * hw) + off);
-      H[k * cols + 1] = clampE(hf.getHeight(p.x - p.mx * hw, p.z - p.mz * hw) + off);
-      if (wide) H[k * cols + 2] = hc;
+      // the cross section follows the ground, but not up a terrace or wall beside the way (Route Hélène-
+      // Monastier along the Grand-Pont: the east edge climbed 1.3–3 m; ≤ 15 % up) nor down into a channel or
+      // hollow (ouchy-w10-04, Vuachère mouth: the path spans it like a slab; ≤ 5 % down)
+      const hc = hf.getHeight(p.x, p.z) + off;
+      for (let c = 0; c < cols; c++) {
+        const u = U[c], up = 0.15 * Math.abs(u) + 0.1, down = 0.05 * Math.abs(u) + 0.05;
+        const h = hf.getHeight(p.x + p.mx * u, p.z + p.mz * u) + off;
+        H[k * cols + c] = Math.min(hc + up, Math.max(hc - down, h));
+      }
     }
   }
   // simplify: drop non-vertex samples whose heights are linear between neighbours
@@ -279,16 +284,13 @@ export function ribbon(geo, hf, pts, width, level, ys = null, uvScale = 0.25) {
   for (let k = 0; k < S.length; k++) {
     if (!keep[k]) continue;
     const p = S[k];
-    const xl = p.x + p.mx * hw, zl = p.z + p.mz * hw, xr = p.x - p.mx * hw, zr = p.z - p.mz * hw;
     const row = [];
     const put = (x, z, y, lat) => {
       if (ys) { nrm.x = 0; nrm.y = 1; nrm.z = 0; } else hf.getNormal(x, z, nrm);
       geo.lat = lat;
       row.push(geo.v(x, y, z, nrm.x, nrm.y, nrm.z, x * uvScale, z * uvScale, level));
     };
-    put(xl, zl, H[k * cols], hw);
-    if (wide) put(p.x, p.z, H[k * cols + 2], 0);
-    put(xr, zr, H[k * cols + 1], -hw);
+    for (let c = 0; c < cols; c++) put(p.x + p.mx * U[c], p.z + p.mz * U[c], H[k * cols + c], U[c]);
     if (prev) {
       for (let c = 0; c < row.length - 1; c++) {
         geo.up(prev[c], row[c], prev[c + 1]);
@@ -1023,8 +1025,12 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
   // junction discs
   for (const e of nodeInfo.values()) {
     if (!(e.count >= 3 || (e.end && e.count >= 2))) continue;
+    // a carriageway junction is asphalt: no setts / slab / sidewalk disc on top of it (QA w10 oldtown-04,
+    // stfrancois-05: a paved side street's disc showed as a patch in the lanes)
+    const carriage = e.mats.asphalt && e.mats.asphalt.r >= 2;
     for (const [mat, m] of Object.entries(e.mats)) {
       if (m.r < 0.6) continue;
+      if (carriage && mat !== 'asphalt') continue;
       const ground = hf.getHeight(e.x, e.z);
       const y = e.y !== null && e.y > ground + 0.3 ? e.y : null;
       // a touch above the ribbons that meet here: the junction shows plain surface (no lane wear / gutter)

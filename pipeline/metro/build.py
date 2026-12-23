@@ -210,6 +210,18 @@ def build_track(rel, ways, line):
         if flags[i] & 1 and not flags[i] & 2 and not np.isnan(y[i - 1]) and not np.isnan(y[i + 1]):
             yo[i] = np.median([y[i - 1], y[i], y[i + 1]])
     y = yo
+    # m2 at grade: the rack-free line climbs at most 12 %; DTM kinks (bridge abutments, kerbs) gave 30 % steps.
+    # Lower envelope with that grade (only lowers, so the track stays at or under the ground; the trench walls
+    # and the terrain's metro bed follow). Bridge decks and their approach ramps are left alone.
+    if line['kind'] == 'm2':
+        G = 0.125
+        near_bridge = [any(abs(s[k] - se) < 12 for se, _ in ends) for k in range(n)]
+        free = [bool(flags[k] & 1 and not flags[k] & 2 and not near_bridge[k] and not np.isnan(y[k])) for k in range(n)]
+        for rng in (range(1, n), range(n - 2, -1, -1)):
+            for k in rng:
+                j = k - 1 if rng.step == 1 else k + 1
+                if free[k] and not np.isnan(y[j]) and flags[j] & 1:
+                    y[k] = min(y[k], y[j] + G * abs(s[k] - s[j]))
     # tunnels / covered / outside the core: linear between known anchors
     known = ~np.isnan(y)
     if not known.any():

@@ -1,0 +1,147 @@
+{
+ "ready": true,
+ "loadMs": 2007,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 35,
+  "layers": {
+   "rail": 10,
+   "metro": 10,
+   "signs": 15,
+   "boats": 15,
+   "grass": 16,
+   "people": 36,
+   "traffic": 36,
+   "docks": 120,
+   "props": 222,
+   "landmarks": 271,
+   "heroes": 316,
+   "audio": 326,
+   "hero-ouchy": 353,
+   "hero-gare": 362,
+   "trees": 570,
+   "walls": 585,
+   "hero-palud": 726,
+   "horizon": 827,
+   "hero-lakeside": 939,
+   "buildings": 961,
+   "sky": 1029,
+   "hero-flon": 1042,
+   "terrain": 1074,
+   "hero-stfrancois": 1137,
+   "clouds": 1379,
+   "water": 1442,
+   "roads": 1693
+  },
+  "colliders": {
+   "traffic": 48,
+   "metro": 48,
+   "roads": 110,
+   "docks": 120,
+   "heroes": 315,
+   "rail": 316,
+   "hero-ouchy": 337,
+   "hero-gare": 362,
+   "hero-stfrancois": 368,
+   "hero-flon": 393,
+   "hero-palud": 395,
+   "hero-lakeside": 396,
+   "props": 431,
+   "trees": 570,
+   "walls": 585,
+   "buildings": 682
+  },
+  "ready": 1826,
+  "warmup": 33
+ },
+ "errors": [],
+ "frames": 834,
+ "loaded": {
+  "requests": 179,
+  "bytes": 26122703,
+  "failed": 0
+ },
+ "render": {
+  "calls": 145,
+  "triangles": 4916027,
+  "geometries": 312,
+  "textures": 313
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/oldtown/f01-rider-first-person.png",
+   "calls": 160,
+   "triangles": 5475437,
+   "state": "ride",
+   "player": {
+    "x": -60,
+    "y": 491.2,
+    "z": -855,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/oldtown/f02-rider-pedalling-chase.png",
+   "calls": 239,
+   "triangles": 7763006,
+   "state": "ride",
+   "player": {
+    "x": -53.5,
+    "y": 491.3,
+    "z": -854.8,
+    "speed": 3.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/oldtown/f03-cathedrale-west-portal-clear.png",
+   "calls": 143,
+   "triangles": 4919491,
+   "state": "debug",
+   "player": {
+    "x": -53.5,
+    "y": 491.3,
+    "z": -854.8,
+    "speed": 3.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/oldtown/f04-st-laurent-front-full.png",
+   "calls": 176,
+   "triangles": 5059039,
+   "state": "debug",
+   "player": {
+    "x": -53.5,
+    "y": 491.3,
+    "z": -854.8,
+    "speed": 3.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/oldtown/f05-rumine-perron-steps.png",
+   "calls": 163,
+   "triangles": 5232214,
+   "state": "debug",
+   "player": {
+    "x": -53.5,
+    "y": 491.3,
+    "z": -854.8,
+    "speed": 3.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/oldtown/f06-escaliers-pushing.png",
+   "calls": 145,
+   "triangles": 4916027,
+   "state": "ride",
+   "player": {
+    "x": 4.4,
+    "y": 506.2,
+    "z": -895.9,
+    "speed": 1.3
+   }
+  }
+ ]
+}

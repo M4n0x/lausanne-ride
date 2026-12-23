@@ -1,0 +1,141 @@
+[
+ {
+  "name": "oldtown-w10-04",
+  "teleport": [
+   -178,
+   -1047.6,
+   -2.598
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-w10-05",
+  "teleport": [
+   144.4,
+   -552.5,
+   1.793
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-w10-11",
+  "teleport": [
+   -541.9,
+   395,
+   -2.923
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-w10-09",
+  "cam": [
+   -135,
+   513,
+   -618,
+   -70,
+   513,
+   -578
+  ],
+  "wait": 2000
+ },
+ {
+  "teleport": [
+   -88.3,
+   -1061.5,
+   0.451
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500,
+  "name": "oldtown-w10-03"
+ },
+ {
+  "name": "flon-w10-03",
+  "teleport": [
+   -397.4,
+   -581.3,
+   1.735
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w10-04",
+  "teleport": [
+   -303.2,
+   -823.8,
+   -0.644
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w10-10",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4;\n          __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+  "wait": 900
+ },
+ {
+  "name": "flon-w10-11",
+  "teleport": [
+   -167,
+   -653.7,
+   -0.607
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-w10-05",
+  "cam": [
+   -393,
+   421.5,
+   17,
+   -408,
+   419.5,
+   2
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "stfrancois-w10-07",
+  "teleport": [
+   -155.7,
+   -708.8,
+   1.244
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-w10-18",
+  "teleport": [
+   -843.3,
+   709.7,
+   1.217
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w10-16",
+  "teleport": [
+   -269.5,
+   -695.1,
+   -1.344
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "gare-w10-14",
+  "teleport": [
+   19.3,
+   -419.7,
+   -1.287
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ }
+]

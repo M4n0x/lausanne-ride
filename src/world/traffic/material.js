@@ -73,6 +73,34 @@ vec2 vehicleTrim( vec3 p, float code ) {
   float intake = nose * cover( rbox( vec2( x, y ), vec2( -0.6, H.y - 0.17 ), vec2( 0.6, H.y - 0.04 ), 0.05 ) );
   return vec2( max( bumper, max( grille, intake ) ), grille ) * step( 0.05, code );
 }
+// cabin seen through car glass (code 7 + 0.1 × type): light from the far windows, seat backs and headrests
+// as silhouettes on two planes (front seats at the B pillar, rear bench ahead of the rear axle)
+float seatMask( vec2 h, float yb ) {
+  float x = abs( h.x );
+  float rest = 1.0 - smoothstep( 0.0, 0.015, rbox( vec2( x, h.y ), vec2( 0.24, yb + 0.17 ), vec2( 0.5, yb + 0.38 ), 0.06 ) );
+  float back = 1.0 - smoothstep( 0.0, 0.02, rbox( vec2( x, h.y ), vec2( 0.1, yb - 0.6 ), vec2( 0.66, yb + 0.12 ), 0.1 ) );
+  return max( rest, back );
+}
+vec3 carInterior( vec3 p, vec3 d, float code ) {
+  int t = clamp( int( floor( ( code - 7.0 ) * 10.0 + 0.5 ) ), 0, 4 );
+  vec4 A = uPanels[ t * PV ], B = uPanels[ t * PV + 1 ], E = uPanels[ t * PV + 3 ];
+  float yb = B.y, hw = B.w - 0.12;
+  // far side: where the ray leaves the cabin (side wall or rear / front glass), lit if above the belt line
+  float tx = d.x != 0.0 ? ( sign( d.x ) * hw - p.x ) / d.x : 1e3;
+  float tFar = max( 0.0, tx );
+  float yFar = p.y + d.y * tFar;
+  float far = smoothstep( yb - 0.05, yb + 0.12, yFar ) * ( 1.0 - smoothstep( yb + 0.75, yb + 0.95, yFar ) );
+  float seat = 0.0;
+  for ( int k = 0; k < 2; k++ ) {
+    float zs = k == 0 ? A.y + 0.05 : E.z - 0.12;
+    float ts = ( zs - p.z ) / ( abs( d.z ) > 1e-4 ? d.z : 1e-4 );
+    if ( ts > 0.02 && ts < tFar + 0.5 ) {
+      vec3 h = p + d * ts;
+      if ( abs( h.x ) < hw ) seat = max( seat, seatMask( h.xy, yb ) );
+    }
+  }
+  return vec3( 0.03, 0.031, 0.033 ) * far * ( 1.0 - 0.85 * seat ) + vec3( 0.006 ) * seat + vec3( 0.002 );
+}
 vec4 vehicleLamps( vec3 p, float code ) {
   int t = clamp( int( floor( code * 10.0 + 0.5 ) ) - 1, 0, 4 );
   vec4 B = uPanels[ t * PV + 1 ], C = uPanels[ t * PV + 2 ], E = uPanels[ t * PV + 3 ];
@@ -136,7 +164,16 @@ export function createVehicleMaterial(THREE, plateTexture, display = null, busTe
     shader.uniforms.uInterior = uInterior;
     shader.uniforms.uPanels = uPanels;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 pbr;\nvarying vec4 vPbr;\nvarying float vState;\nvarying float vRow;\nvarying vec3 vObj;\nvarying float vPanel;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 pbr;\nvarying vec4 vPbr;\nvarying float vState;\nvarying float vRow;\nvarying vec3 vObj;\nvarying float vPanel;\nvarying vec3 vCamObj;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        {
+          mat4 mw = modelMatrix;
+          #ifdef USE_BATCHING
+          mw = mw * batchingMatrix;
+          #endif
+          // camera seen from the vehicle (model space; instance matrices are rotation + translation)
+          vCamObj = transpose( mat3( mw ) ) * ( cameraPosition - ( mw * vec4( transformed, 1.0 ) ).xyz );
+        }`)
       .replace('#include <color_vertex>', /* glsl */`
         vec4 bc = vec4(1.0);
         #ifdef USE_BATCHING_COLOR
@@ -166,6 +203,7 @@ varying float vState;
 varying float vRow;
 varying vec3 vObj;
 varying float vPanel;
+varying vec3 vCamObj;
 uniform sampler2D uDisplay;
 uniform float uRows;
 uniform sampler2D uBusTex;
@@ -207,7 +245,15 @@ ${PANEL_GLSL}`)
           totalEmissiveRadiance += (1.0 - lamp.y) * lamp.x * vec3(1.0, 0.012, 0.004) * ((0.05 + 0.4 * lamp.z) * driving + 0.75 * braking);
           // car glass: the cabin behind it, dim at the seats, brighter where the far windows let the street through
           #ifdef USE_ENVMAP
-          if (code > 6.5 && code < 7.5) totalEmissiveRadiance += getIBLIrradiance(normal) * (0.004 + 0.012 * smoothstep(1.05, 1.45, vObj.y));
+          if (code > 6.5 && code < 7.5) {
+            vec3 irr = getIBLIrradiance(normal);
+            totalEmissiveRadiance += carInterior(vObj, normalize(-vCamObj), code) * irr;
+            // glass: a stronger Fresnel street / sky reflection than the dielectric default (windscreens are raked
+            // and catch the sky; read as glass, not matte paint)
+            vec3 V = normalize(vViewPosition);
+            float F = pow(1.0 - saturate(dot(normal, V)), 4.0);
+            totalEmissiveRadiance += getIBLRadiance(V, normal, 0.03) * (0.1 + 0.7 * F);
+          }
           #endif
           if (code > 0.5 && code < 1.5) totalEmissiveRadiance += vec3(1.0, 0.97, 0.93) * 1.6 * driving;
           else if (code > 1.5 && code < 2.5) totalEmissiveRadiance += vec3(1.0, 0.012, 0.004) * (0.1 * driving + 0.8 * braking); // kept low: brighter red desaturates to pink under the tone curve
@@ -226,7 +272,7 @@ ${PANEL_GLSL}`)
       .replace('#include <lights_physical_fragment>', ShaderChunk.lights_physical_fragment
         .replace('material.clearcoat = clearcoat;', 'material.clearcoat = clearcoat * step(0.25, vPbr.z) * (1.0 - 0.9 * panelMask) * (1.0 - trim.x);'));
   };
-  mat.customProgramCacheKey = () => 'traffic-vehicle-v7';
+  mat.customProgramCacheKey = () => 'traffic-vehicle-v8';
   return mat;
 }
 

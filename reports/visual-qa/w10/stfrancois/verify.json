@@ -1,0 +1,182 @@
+[
+  {
+    "id": "stfrancois-01",
+    "status": "fixed",
+    "note": "The detached floating roof truss, dangling vertical rods, and hovering stone blocks above Église Saint-François are completely gone, and the decorative frieze is now cleanly limited to the tower.",
+    "image": "custom/c05-hotel-des-postes-roof-hole.png"
+  },
+  {
+    "id": "stfrancois-02",
+    "status": "improved",
+    "note": "The floating beige roof box atop Hôtel des Postes is removed, but the west facade remains washed-out cream with a 4-story open triangular gap at the northwest corner exposing sky/interior, and the neighboring bank colonnade bays are still sealed by flat banded stone walls.",
+    "image": "custom/u04-poste-corner-bcv-colonnade.png"
+  },
+  {
+    "id": "stfrancois-03",
+    "status": "fixed",
+    "note": "Sloped-street shopfront awnings along Rue de Bourg, Rue Cheneau-de-Bourg, Rue Saint-François, and Rue du Petit-Chêne are now mounted above head height and fascia signs (Tissot, By Nikole, Maje, The Fish Club) sit cleanly above doorways instead of sunk at ankle height.",
+    "image": "p072-rue-de-bourg-chase.png"
+  },
+  {
+    "id": "stfrancois-04",
+    "status": "not_fixed",
+    "note": "The exact same intersecting yellow and white/olive facades, giant blank charcoal and olive ground-floor boxes, and tall concrete wall jutting across the Rue Caroline sidewalk remain unchanged.",
+    "image": "custom/c08-rue-caroline-overlap.png"
+  },
+  {
+    "id": "stfrancois-05",
+    "status": "improved",
+    "note": "All 3D green grass blades are gone from the yellow crosswalks and asphalt at Grand-Pont, but flat green terrain grass patches still bleed onto asphalt lanes on Avenue du Tribunal-Fédéral and Rue Mathurin-Cordier, and an unintended green turf strip sits across the cobblestone Place Saint-François plaza.",
+    "image": "custom/c06-grand-pont-grass.png"
+  },
+  {
+    "id": "stfrancois-06",
+    "status": "not_fixed",
+    "note": "The exact same unsupported curved beige roadway slab ribbon still floats roughly 7 m in mid-air across the upper windows of the pink corner building on Rue Centrale.",
+    "image": "p001-rue-centrale-chase.png"
+  },
+  {
+    "id": "stfrancois-07",
+    "status": "improved",
+    "note": "Cars no longer sink 75% into the Rue Caroline underpass ramp, but moving traffic still clips directly through the rider on Avenue de Béthusy (rider sticking out of a white car's hood) and Avenue Mon-Repos (rider emerging from a silver car's roof), and several cars have wheels sunk ~20 cm into intersections.",
+    "image": "p043-avenue-de-bethusy-chase.png"
+  },
+  {
+    "id": "stfrancois-08",
+    "status": "not_fixed",
+    "note": "Although the floating wall lantern is gone, Place de la Louve still dead-ends against the same blank dark-grey wall over the surging cobblestone mound with the giant floating white sign slab spanning the alley and a new jutting retaining-wall wedge on the right.",
+    "image": "custom/c02-place-louve-wall-p005.png"
+  },
+  {
+    "id": "stfrancois-09",
+    "status": "fixed",
+    "note": "The systemic 1-pixel horizontal white dotted aliasing/seam lines slicing across procedural walls and glass windows are completely eliminated across the district.",
+    "image": "p021-escaliers-des-grandes-roches-right.png"
+  },
+  {
+    "id": "stfrancois-10",
+    "status": "improved",
+    "note": "Yellow zebra crossing bars are now clipped neatly inside stone curbs across the district, but painted ZONE 30 and BUS road stencils still render upside-down, rotated sideways across lanes, or colliding with yellow bus-bay zig-zags.",
+    "image": "p047-avenue-du-tribunal-federal-chase.png"
+  },
+  {
+    "id": "stfrancois-11",
+    "status": "fixed",
+    "note": "Traffic vehicles and vans have been rebuilt with smoother clearcoat bodywork, tinted windshields, proper headlights/taillights, rear van details, and varied Swiss VD license plates instead of identical '418' plates.",
+    "image": "p061-avenue-benjamin-constant-chase.png"
+  },
+  {
+    "id": "stfrancois-12",
+    "status": "improved",
+    "note": "Shaded asphalt on Place Saint-François is now readable dark charcoal and sunlit facades retain much better stone and window detail, though sunlit concrete sidewalks and pale facades on Rue Marterey still run slightly bright.",
+    "image": "p082-place-saint-francois-chase.png"
+  },
+  {
+    "id": "stfrancois-13",
+    "status": "fixed",
+    "note": "Inside the south-east Place Saint-François colonnade, the protruding stone shelves, crooked floor corner slab, duplicate thin post, and green terrain gap are all gone.",
+    "image": "p077-unnamed-chase.png"
+  },
+  {
+    "id": "stfrancois-14",
+    "status": "improved",
+    "note": "The inverted 1.2 m miniature road-in-road on Rue de l'Ancienne-Douane is completely fixed, but large flat light-grey concrete/sidewalk polygons still poke straight through dark asphalt lanes across Place Saint-François, Avenue Benjamin-Constant, Rue du Grand-Pont, and Rue Philippe-François-de-Langallerie.",
+    "image": "p032-rue-de-l-ancienne-douane-chase.png"
+  },
+  {
+    "id": "stfrancois-15",
+    "status": "fixed",
+    "note": "Car silhouettes no longer leak through the Pont Charles-Bessières bridge deck onto the underside of the green steel arch girders.",
+    "image": "custom/c14-pont-bessieres-shadow-leak.png"
+  },
+  {
+    "id": "stfrancois-16",
+    "status": "improved",
+    "note": "Articulated tl trolleybuses now have dark accordion bellows and proper red rectangular tail lights instead of pastel-pink quads, but their twin roof collector poles still angle off into open sky misaligned from the overhead wires.",
+    "image": "custom/u01-trolleybus-stfrancois-1.png"
+  },
+  {
+    "id": "stfrancois-17",
+    "status": "not_fixed",
+    "note": "Galerie Saint-François is still rendered as a featureless flat-grey windowless tunnel with an opaque ceiling slab instead of a glass-and-iron vaulted skylight arcade.",
+    "image": "p074-galerie-saint-francois-chase.png"
+  },
+  {
+    "id": "stfrancois-18",
+    "status": "improved",
+    "note": "The Grand-Pont wall lantern is now outside the arched window, but the black metal railing still passes straight through the flat roof slab on Rue Mercerie, Coop's red awnings still intersect storefront mullions on Rue Caroline, and a wall lantern sits inside window glass on Rue du Rôtillon.",
+    "image": "p015-rue-mercerie-right.png"
+  },
+  {
+    "id": "stfrancois-19",
+    "status": "fixed",
+    "note": "Both bicycle tires now sit flush on the cobblestones and in first-person view the rider's hands and wrists grip squarely on the brown rubber handlebar grips instead of bare metal.",
+    "image": "custom/c12-first-person-stfrancois.png"
+  },
+  {
+    "id": "stfrancois-20",
+    "status": "improved",
+    "note": "Near-camera screen-door pedestrian fade dithering ghosts are completely eliminated and pedestrian wrists are connected, though close-up faces and hair still look rigid and mannequin-like with blocky hairline seams.",
+    "image": "p088-rue-pepinet-chase.png"
+  },
+  {
+    "id": "stfrancois-21",
+    "status": "improved",
+    "note": "The sharp horizontal cut/seam ring on mature tree trunks is completely fixed, though occasional detached green foliage tufts still float disconnected in the sky above tree crowns.",
+    "image": "custom/c10-rider-side-closeup.png"
+  },
+  {
+    "id": "stfrancois-22",
+    "status": "improved",
+    "note": "Mirrored shop lettering ('KA institut'), upside-down awning gusset brackets, and the stray 'Paillasse' bakery sign on Église Saint-François are all fixed, but garish red/blue/green horizontal fascia stripes still band downtown buildings.",
+    "image": "p032-rue-de-l-ancienne-douane-chase.png"
+  },
+  {
+    "id": "stfrancois-23",
+    "status": "improved",
+    "note": "The lumpy cobblestone mound against Église Saint-François is much smoother, but sloped streets still slice diagonally across ground-floor windows without stepped stone foundation plinths on Rue Mathurin-Cordier, Avenue Mon-Repos, and Rue Sainte-Beuve.",
+    "image": "p042-rue-mathurin-cordier-right.png"
+  },
+  {
+    "id": "stfrancois-24",
+    "status": "improved",
+    "note": "Foreground trolleybus catenary wires now connect much more reliably to span crossbars, though distant thin wires still drop out intermittently leaving floating hanger bars in the sky.",
+    "image": "p061-avenue-benjamin-constant-chase.png"
+  },
+  {
+    "id": "stfrancois-25",
+    "status": "improved",
+    "note": "New stone retaining walls now line the Parc de Mon-Repos / Avenue du Tribunal-Fédéral embankments and most hedges look fuller, though a dark core block still peeks through the hedge on Rue Mathurin-Cordier and the new retaining walls exhibit severe prism/terrain clipping elsewhere.",
+    "image": "p047-avenue-du-tribunal-federal-chase.png"
+  },
+  {
+    "id": "stfrancois-26",
+    "status": "improved",
+    "note": "Shopfronts now show category-specific interiors (jewelry counters in Tissot, wine racks in Le Passeur de Vin, café tables, telecom counters in Swisscom), though fashion stores still use flat 2D mannequin/stripe cutouts and pasted 2D black wireframe arches remain widespread.",
+    "image": "p072-rue-de-bourg-left.png"
+  },
+  {
+    "id": "stfrancois-27",
+    "status": "fixed",
+    "note": "The artificial low-frequency two-tone puddle blobs and repeating pen-drawn black crack loops on asphalt roads are gone.",
+    "image": "p028-rue-caroline-chase.png"
+  },
+  {
+    "id": "stfrancois-28",
+    "status": "fixed",
+    "note": "Église Saint-François's Gothic lancet windows now display multicolored leaded stained-glass panes instead of solid flat black.",
+    "image": "custom/c15-church-stained-glass.png"
+  },
+  {
+    "id": "stfrancois-29",
+    "status": "fixed",
+    "note": "The floating POI label bleed-through is gone, and tl bus shelters and totems now display proper Swiss stop names (Saint-François, Benjamin Constant, Ours) and printed timetables.",
+    "image": "p060-place-benjamin-constant-right.png"
+  },
+  {
+    "id": "stfrancois-30",
+    "status": "improved",
+    "note": "The stop-bar cross artifact on Rue Philippe-François-de-Langallerie is gone, but white stop bars still intersect yellow bus zig-zags on Place Saint-François and short curb stubs remain at Place Benjamin-Constant.",
+    "image": "p056-rue-philippe-francois-de-lan-chase.png"
+  }
+]

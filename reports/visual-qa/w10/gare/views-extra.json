@@ -1,0 +1,33 @@
+[
+  {
+    "name": "cu17-m2-entrances-direct",
+    "cam": [-345, 450.0, -354, -342, 450.2, -382],
+    "wait": 2000
+  },
+  {
+    "name": "cu17b-m2-west-wall",
+    "cam": [-358, 450.0, -358, -356, 450.0, -382],
+    "wait": 1500
+  },
+  {
+    "name": "cu18-fraisse-underpass-north",
+    "cam": [-536, 443.0, -358, -562, 439.0, -330],
+    "wait": 1500
+  },
+  {
+    "name": "cu19-trolleybus-gare",
+    "cam": [-352, 450.8, -358, -368, 450.8, -332],
+    "wait": 3000
+  },
+  {
+    "name": "cu20-bike-rear-saddle",
+    "teleport": [-365, -344, -1.355],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x - fx*1.2 + rx*0.75, s.y + 0.95, s.z - fz*1.2 + rz*0.75, s.x, s.y + 0.72, s.z); })()",
+    "wait": 1500
+  },
+  {
+    "name": "cu21-eglantine-marking",
+    "cam": [553, 491.5, -246, 558, 485.7, -237],
+    "wait": 1500
+  }
+]

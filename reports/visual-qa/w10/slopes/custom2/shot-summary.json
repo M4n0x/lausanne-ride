@@ -1,0 +1,135 @@
+{
+ "ready": true,
+ "loadMs": 1981,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 35,
+  "layers": {
+   "rail": 10,
+   "metro": 10,
+   "signs": 14,
+   "boats": 14,
+   "grass": 14,
+   "people": 33,
+   "traffic": 34,
+   "docks": 116,
+   "props": 214,
+   "landmarks": 259,
+   "heroes": 315,
+   "audio": 315,
+   "hero-ouchy": 340,
+   "hero-gare": 349,
+   "trees": 545,
+   "walls": 563,
+   "hero-palud": 679,
+   "horizon": 808,
+   "hero-lakeside": 905,
+   "buildings": 944,
+   "sky": 1019,
+   "hero-flon": 1033,
+   "terrain": 1079,
+   "hero-stfrancois": 1101,
+   "clouds": 1367,
+   "water": 1396,
+   "roads": 1685
+  },
+  "colliders": {
+   "traffic": 45,
+   "metro": 45,
+   "roads": 106,
+   "docks": 115,
+   "heroes": 314,
+   "rail": 315,
+   "hero-ouchy": 326,
+   "hero-gare": 349,
+   "hero-stfrancois": 355,
+   "hero-flon": 381,
+   "hero-palud": 383,
+   "hero-lakeside": 384,
+   "props": 418,
+   "trees": 545,
+   "walls": 563,
+   "buildings": 665
+  },
+  "ready": 1816,
+  "warmup": 33
+ },
+ "errors": [],
+ "frames": 728,
+ "loaded": {
+  "requests": 179,
+  "bytes": 26122703,
+  "failed": 0
+ },
+ "render": {
+  "calls": 106,
+  "triangles": 4711604,
+  "geometries": 334,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/slopes/custom2/f01-p092-intersection.png",
+   "calls": 116,
+   "triangles": 5221882,
+   "state": "ride",
+   "player": {
+    "x": 386.5,
+    "y": 432.3,
+    "z": 202.5,
+    "speed": 0.87
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom2/f02-p041-wall-closeup.png",
+   "calls": 150,
+   "triangles": 5734606,
+   "state": "ride",
+   "player": {
+    "x": 370,
+    "y": 466.1,
+    "z": -8.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom2/f03-p002-bus-closeup.png",
+   "calls": 166,
+   "triangles": 5046345,
+   "state": "ride",
+   "player": {
+    "x": -660.5,
+    "y": 423.9,
+    "z": -146.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom2/f04-p150-ramuz-ride.png",
+   "calls": 184,
+   "triangles": 5226116,
+   "state": "ride",
+   "player": {
+    "x": 516,
+    "y": 419.5,
+    "z": 469.5,
+    "speed": 5.18
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom2/f05-p066-shelter-closeup.png",
+   "calls": 106,
+   "triangles": 4711604,
+   "state": "ride",
+   "player": {
+    "x": -853.9,
+    "y": 408.8,
+    "z": 162.7,
+    "speed": 0
+   }
+  }
+ ]
+}

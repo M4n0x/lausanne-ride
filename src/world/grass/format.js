@@ -175,7 +175,7 @@ export function parseHedges(buf) {
 
 /**
  * Leaf cards over a unit hedge (x 0..1 along, profile = [[z, y], ...] across, outward normals pn [[nz, ny]]).
- * Cards are spread by surface area (sides, top, 16 % on the end caps), stratified along x so no stretch is
+ * Cards are spread by surface area (sides, top, 24 % on the end caps), stratified along x so no stretch is
  * bare. → Float32Array(count * 11): x, y, z, nx, ny, nz, size m, roll rad, tilt, push-out m, tile 0..1.
  */
 export function cardLayout(count, prof, pn, seed = 1, size = [0.5, 0.85]) {
@@ -191,7 +191,7 @@ export function cardLayout(count, prof, pn, seed = 1, size = [0.5, 0.85]) {
   const out = new Float32Array(count * 11);
   for (let k = 0; k < count; k++) {
     let x, y, z, nx = 0, ny, nz;
-    if (rnd() < 0.16) {
+    if (rnd() < 0.24) {
       // end cap: a point inside the profile, facing out of the end (and a little sideways)
       x = rnd() < 0.5 ? 0 : 1; nx = x ? 1 : -1;
       y = 0.12 + 0.82 * rnd(); z = (rnd() - 0.5) * 0.95; ny = 0.15; nz = z * 0.8;

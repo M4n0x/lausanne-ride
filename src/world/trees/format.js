@@ -4,7 +4,7 @@ export const TYPE = { PLANE: 0, LIME: 1, CHESTNUT: 2, MAPLE: 3, BIRCH: 4, POPLAR
 export const SPECIES_COUNT = 10;
 export const CROWN_BASE = [0.4, 0.2, 0.22, 0.24, 0.3, 0.08, 0.1, 0.52, 0.18, 0.36]; // crown bottom / tree height, per species
 // lift level: lowest leaf raised to this fraction of the height, so crowns over traffic clear buses
-export const LIFT = [0, 0.48, 0.68];
+export const LIFT = [0, 0.3, 0.48, 0.68];
 export const TREES_FILE = 'trees/trees.bin.gz';
 const STRIDE = 11;
 

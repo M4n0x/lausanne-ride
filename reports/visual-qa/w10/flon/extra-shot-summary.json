@@ -1,0 +1,351 @@
+{
+ "ready": true,
+ "loadMs": 3978,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 62,
+  "layers": {
+   "rail": 19,
+   "metro": 19,
+   "signs": 26,
+   "boats": 26,
+   "people": 62,
+   "grass": 62,
+   "traffic": 85,
+   "docks": 218,
+   "props": 398,
+   "landmarks": 482,
+   "heroes": 562,
+   "hero-gare": 596,
+   "audio": 650,
+   "hero-ouchy": 844,
+   "trees": 987,
+   "walls": 1017,
+   "hero-palud": 1118,
+   "hero-flon": 1397,
+   "horizon": 1430,
+   "hero-lakeside": 1567,
+   "sky": 1739,
+   "buildings": 1824,
+   "terrain": 1886,
+   "hero-stfrancois": 1932,
+   "water": 2500,
+   "clouds": 2750,
+   "roads": 3266
+  },
+  "colliders": {
+   "traffic": 84,
+   "metro": 84,
+   "roads": 185,
+   "docks": 218,
+   "heroes": 562,
+   "rail": 563,
+   "hero-ouchy": 579,
+   "hero-gare": 596,
+   "hero-stfrancois": 607,
+   "hero-flon": 646,
+   "hero-palud": 651,
+   "hero-lakeside": 651,
+   "props": 708,
+   "trees": 987,
+   "walls": 1017,
+   "buildings": 1255
+  },
+  "ready": 3532,
+  "warmup": 62
+ },
+ "errors": [],
+ "frames": 2346,
+ "loaded": {
+  "requests": 175,
+  "bytes": 24283455,
+  "failed": 0
+ },
+ "render": {
+  "calls": 182,
+  "triangles": 6077708,
+  "geometries": 439,
+  "textures": 317
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/flon/x01-europe-overview.png",
+   "calls": 176,
+   "triangles": 5656350,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x02-europe-metro.png",
+   "calls": 231,
+   "triangles": 7459516,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x03-grand-pont-arches.png",
+   "calls": 165,
+   "triangles": 5389813,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x04-pont-chauderon-side.png",
+   "calls": 170,
+   "triangles": 5111162,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x05-terrasse-slab-overview.png",
+   "calls": 154,
+   "triangles": 4965020,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x06-tour-bel-air.png",
+   "calls": 130,
+   "triangles": 4839960,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x07-flon-sinkhole.png",
+   "calls": 133,
+   "triangles": 4920651,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x08-montbenon-casino.png",
+   "calls": 126,
+   "triangles": 4833385,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x09-charmettes-closeup.png",
+   "calls": 167,
+   "triangles": 5499787,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x10-flon-miroiterie-mercier.png",
+   "calls": 142,
+   "triangles": 5040171,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x11-rider-front.png",
+   "calls": 194,
+   "triangles": 5753569,
+   "state": "debug",
+   "player": {
+    "x": -501.1,
+    "y": 479.4,
+    "z": -826,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x12-rider-pedalling.png",
+   "calls": 187,
+   "triangles": 6607462,
+   "state": "ride",
+   "player": {
+    "x": -507.6,
+    "y": 479.4,
+    "z": -828.3,
+    "speed": 4.04
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x13-first-person.png",
+   "calls": 230,
+   "triangles": 7973861,
+   "state": "ride",
+   "player": {
+    "x": -220.2,
+    "y": 480.5,
+    "z": -685.6,
+    "speed": 3.11
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x14-traffic-motion.png",
+   "calls": 112,
+   "triangles": 4410414,
+   "state": "ride",
+   "player": {
+    "x": -812.8,
+    "y": 486.6,
+    "z": -787,
+    "speed": 4.52
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x15-europe-metro-train.png",
+   "calls": 174,
+   "triangles": 5644659,
+   "state": "debug",
+   "player": {
+    "x": -812.9,
+    "y": 486.6,
+    "z": -787,
+    "speed": 4.53
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x16-pont-chauderon-clean.png",
+   "calls": 146,
+   "triangles": 4842759,
+   "state": "debug",
+   "player": {
+    "x": -812.9,
+    "y": 486.6,
+    "z": -787,
+    "speed": 4.53
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x17-montbenon-palais-casino.png",
+   "calls": 214,
+   "triangles": 7084280,
+   "state": "debug",
+   "player": {
+    "x": -812.9,
+    "y": 486.6,
+    "z": -787,
+    "speed": 4.53
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x18-rider-hands-closeup.png",
+   "calls": 134,
+   "triangles": 4776131,
+   "state": "debug",
+   "player": {
+    "x": -501.1,
+    "y": 479.4,
+    "z": -826,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x19-first-person-static.png",
+   "calls": 136,
+   "triangles": 4913103,
+   "state": "ride",
+   "player": {
+    "x": -501.1,
+    "y": 479.4,
+    "z": -826,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x20-tour-bel-air-front.png",
+   "calls": 129,
+   "triangles": 4712434,
+   "state": "debug",
+   "player": {
+    "x": -501.1,
+    "y": 479.4,
+    "z": -826,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x21-interface-flon-pavilion.png",
+   "calls": 189,
+   "triangles": 5957992,
+   "state": "debug",
+   "player": {
+    "x": -501.1,
+    "y": 479.4,
+    "z": -826,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x22-terrasse-deck-top.png",
+   "calls": 140,
+   "triangles": 5071841,
+   "state": "debug",
+   "player": {
+    "x": -501.1,
+    "y": 479.4,
+    "z": -826,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x23-grand-pont-piers-under.png",
+   "calls": 182,
+   "triangles": 6077708,
+   "state": "debug",
+   "player": {
+    "x": -501.1,
+    "y": 479.4,
+    "z": -826,
+    "speed": 0
+   }
+  }
+ ]
+}

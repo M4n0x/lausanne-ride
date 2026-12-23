@@ -537,6 +537,16 @@ export function createTraffic(net, opts = {}) {
     }
   };
   const box = (x, z, h, hl, hw, owner, v) => ({ x, z, dx: Math.sin(h), dz: -Math.cos(h), hl, hw, owner, v, h, _q: 0 });
+  /** separating-axis test of two boxes made by box() */
+  const obbOverlap = (a, b) => {
+    const tx = b.x - a.x, tz = b.z - a.z;
+    for (const [ax, az] of [[a.dx, a.dz], [-a.dz, a.dx], [b.dx, b.dz], [-b.dz, b.dx]]) {
+      const ra = a.hl * Math.abs(a.dx * ax + a.dz * az) + a.hw * Math.abs(-a.dz * ax + a.dx * az);
+      const rb = b.hl * Math.abs(b.dx * ax + b.dz * az) + b.hw * Math.abs(-b.dz * ax + b.dx * az);
+      if (Math.abs(tx * ax + tz * az) > ra + rb) return false;
+    }
+    return true;
+  };
   function buildRadar(player, others, cam) {
     rgrid.clear();
     rboxes = [];
@@ -794,7 +804,20 @@ export function createTraffic(net, opts = {}) {
     car.v = Math.max(0, v + acc * dt);
     if (hardStop) { car.v = 0; car.a = Math.min(0, acc); } // something is right at the bumper: never drive into it
     if (car.v === 0 && acc < 0) car.a = 0;
-    car.braking = acc < -0.6 || (car.v < 0.2 && acc <= 0);
+    car.braking = false;
+    // last guard: the car's body at its next position must not overlap the rider's (bike + 0.3 m). Stops dead
+    // unless the rider is already behind its rear axle (driving away from it).
+    if (player && car.v > 0 && Number.isFinite(player.x)) {
+      const dx = player.x - car.x, dz = player.z - car.z;
+      if (dx * dx + dz * dz < 400 && Math.abs((player.y ?? car.y) - car.y) < 3) {
+        const sh = Math.sin(car.heading), ch = Math.cos(car.heading), step = car.v * dt + 0.3;
+        const off = car.front - car.T.L / 2 + step / 2;
+        const cb = box(car.x + sh * off, car.z - ch * off, car.heading, (car.bus ? car.front : car.T.L / 2) + step / 2, car.T.W / 2 + 0.3, car, car.v);
+        const pb = box(player.x, player.z, player.heading ?? 0, 0.95, 0.35, 'player', 0);
+        if (dx * sh - dz * ch > -car.rear + 0.5 && obbOverlap(cb, pb)) { car.v = 0; car.a = 0; car.braking = true; stats.bikeGuard = (stats.bikeGuard || 0) + 1; }
+      }
+    }
+    car.braking = car.braking || acc < -0.6 || (car.v < 0.2 && acc <= 0);
     const ds = car.v * dt;
     car.s += ds;
     car.dist += ds;
@@ -845,11 +868,21 @@ export function createTraffic(net, opts = {}) {
    * chase-camera keep-out), player: { x, z, y, heading, speed } | null, visible(x, z): optional frustum test
    * (no pop-in in view), others: [{ x, z, r }] people near the road, dt in s.
    */
-  let curPlayer = null;
+  let curPlayer = null, lastPlayer = null;
   function step(dt, view, player = null, visible = null, others = null) {
     time += dt;
     curPlayer = player;
     dt = Math.min(dt, 0.1);
+    // the rider appears somewhere (teleport, respawn, start of the ride): clear the cars around the new spot
+    if (player && Number.isFinite(player.x)) {
+      if (!lastPlayer || Math.hypot(player.x - lastPlayer.x, player.z - lastPlayer.z) > 8) {
+        for (let i = cars.length - 1; i >= 0; i--) {
+          const c = cars[i];
+          if (Math.hypot(c.x - player.x, c.z - player.z) < 15 + (c.bus ? c.front + c.rear : 0)) { despawn(c); stats.clearedForRider = (stats.clearedForRider || 0) + 1; }
+        }
+      }
+      lastPlayer = { x: player.x, z: player.z };
+    } else lastPlayer = null;
     frameNo++;
     buildRadar(player, others, view.cam);
     for (const j of junctions) { j.eta = j.etaNext; j.etaNext = Infinity; }

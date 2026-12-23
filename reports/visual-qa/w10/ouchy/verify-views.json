@@ -1,0 +1,22 @@
+[
+  { "name": "c01-spawn-default", "wait": 2500 },
+  { "name": "c02-ride-forward", "eval": "__game.ctx.player.inputOverride = { throttle: 1, steer: 0.05 }", "wait": 3500 },
+  { "name": "c03-first-person", "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig.setMode('first')", "teleport": [-420, 799, -1.47], "wait": 2000 },
+  { "name": "c04-rider-closeup-side", "eval": "__game.ctx.player.cameraRig.setMode('chase')", "teleport": [-440, 797, 1.67], "cam": [-438.4, 374.8, 799.2, -440.0, 374.6, 797.0], "wait": 1500 },
+  { "name": "c05-rider-closeup-front", "cam": [-437.4, 374.9, 796.6, -440.0, 374.7, 797.0], "wait": 1200 },
+  { "name": "c06-chateau-ouchy-hero", "cam": [-470, 384, 835, -455, 382, 765], "wait": 1500 },
+  { "name": "c07-beau-rivage-south", "cam": [-260, 386, 775, -280, 388, 690], "wait": 1500 },
+  { "name": "c08-olympic-museum-hill", "cam": [-15, 378, 775, -15, 398, 680], "wait": 1500 },
+  { "name": "c09-tour-haldimand-closeup", "cam": [545, 379, 1002, 585, 381, 1018], "wait": 1500 },
+  { "name": "c10-p159-warped-wall-closeup", "cam": [558, 376.5, 1044, 600, 375.5, 1052], "wait": 1500 },
+  { "name": "c11-p155-jetty-defects", "cam": [-646, 379, 982, -650, 374, 1015], "wait": 1500 },
+  { "name": "c12-cgn-steamer-pier", "cam": [-512, 379, 978, -535, 376, 1035], "wait": 1500 },
+  { "name": "c13-place-navigation-hotel-roof", "cam": [-415, 388, 815, -460, 385, 755], "wait": 1500 },
+  { "name": "c14-oscherins-floating-slab", "cam": [-364, 378, 725, -385, 380, 745], "wait": 1500 },
+  { "name": "c15-beau-rivage-clear", "cam": [-255, 406, 755, -295, 392, 670], "wait": 1500 },
+  { "name": "c16-chateau-ouchy-clear", "cam": [-495, 386, 815, -455, 385, 778], "wait": 1500 },
+  { "name": "c17-olympic-museum-facade", "cam": [0, 408, 695, -5, 406, 610], "wait": 1500 },
+  { "name": "c18-hotel-angleterre-close", "cam": [-480, 384, 800, -495, 385, 750], "wait": 1500 },
+  { "name": "c19-place-du-port-houses", "cam": [-395, 382, 815, -415, 383, 765], "wait": 1500 },
+  { "name": "c20-first-person-pedaling", "teleport": [-450, 798, 1.67], "eval": "__game.ctx.player.cameraRig.setMode('first'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0.1 }", "wait": 2500 }
+]

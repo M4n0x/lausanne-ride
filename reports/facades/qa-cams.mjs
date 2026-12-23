@@ -3,13 +3,13 @@
 import fs from 'node:fs';
 import { Heightfield } from '../../src/core/heightfield.js';
 const hf = await Heightfield.load();
-const all = Object.values(JSON.parse(fs.readFileSync('reports/visual-qa/w9/by-owner.json', 'utf8'))).flat();
+const all = Object.values(JSON.parse(fs.readFileSync(`reports/visual-qa/${process.env.QA_W || 'w9'}/by-owner.json`, 'utf8'))).flat();
 const want = process.argv[2] ? new Set(process.argv[2].split(',')) : null;
 for (const f of all) {
   if (want && !want.has(f.id)) continue;
   if (/closeups|custom/.test(f.image)) {
     const zone = f.zone, cu = /\/([^/]+)\.png$/.exec(f.image)[1];
-    const vf = [`reports/visual-qa/w9/${zone}/views-closeups.json`, `reports/visual-qa/w9/${zone}/custom-views.json`].find((p) => fs.existsSync(p));
+    const vf = [`reports/visual-qa/${process.env.QA_W || 'w9'}/${zone}/views-closeups.json`, `reports/visual-qa/${process.env.QA_W || 'w9'}/${zone}/custom-views.json`].find((p) => fs.existsSync(p));
     const cv = vf && JSON.parse(fs.readFileSync(vf, 'utf8')).find((v) => v.name === cu || cu.startsWith(v.name));
     if (cv?.cam) { console.log(f.id, cv.cam.join(',')); continue; }
   }

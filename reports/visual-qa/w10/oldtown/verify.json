@@ -1,0 +1,194 @@
+[
+  {
+    "id": "oldtown-01",
+    "status": "improved",
+    "note": "Palais de Rumine interior/courtyard walls are now solid double-sided ashlar stone (eliminating floating black windows and backwards text in the sky), but the OSM footway, pedestrians, and lumpy z-fighting cobblestone floor still route inside the enclosed palace hall.",
+    "image": "v_c18-rumine-missing-wall-back.png"
+  },
+  {
+    "id": "oldtown-02",
+    "status": "not_fixed",
+    "note": "The rider and bicycle still clip halfway inside the second arched bay along the jaggedly stepped asphalt path on Terrasse Jean-Monnet, and similarly graze/clip walls on Place Marc-Louis-Arlaud.",
+    "image": "v_p106-terrasse-jean-monnet-chase.png"
+  },
+  {
+    "id": "oldtown-03",
+    "status": "fixed",
+    "note": "The stone chimney is now cleanly seated down into H\u00f4tel de Ville's pitched roof and the dark storefront box clipping into its leftmost ground-floor arcade has been removed.",
+    "image": "v_c02-palud-hdv-front.png"
+  },
+  {
+    "id": "oldtown-04",
+    "status": "fixed",
+    "note": "Knee- and ankle-height shop awnings on sloped streets (Rue Mauborget, Rue Chaucrau, Rue Madeleine) have been removed or raised cleanly above head height.",
+    "image": "v_p058-rue-mauborget-chase.png"
+  },
+  {
+    "id": "oldtown-05",
+    "status": "not_fixed",
+    "note": "Protruding translucent storefront boxes and fascia signs (BANG & OLUFSEN, MAISON TRICOT, Onaluah) still jut outward in front of historic facades and overlap first-floor windows and shutters.",
+    "image": "v_p060-rue-william-haldimand-chase.png"
+  },
+  {
+    "id": "oldtown-06",
+    "status": "not_fixed",
+    "note": "Jagged asphalt, cobble, and stone paving polygons still overlap and z-fight across Place de la Riponne, Rue du Valentin, Rue William-Haldimand, and Rue Chaucrau.",
+    "image": "v_p047-place-de-la-riponne-chase.png"
+  },
+  {
+    "id": "oldtown-07",
+    "status": "improved",
+    "note": "The mound burying the van on Rue Pierre-Viret is replaced by a stepped stone retaining wall, but sharp terrain pyramids still erupt through upper Escaliers du March\u00e9, Pont Bessi\u00e8res approach, Avenue de Riant-Mont, and the new retaining walls on Rue Louis-Auguste-Curtat.",
+    "image": "v_p041-rue-pierre-viret-chase.png"
+  },
+  {
+    "id": "oldtown-08",
+    "status": "not_fixed",
+    "note": "The horizontal beige slab still hovers ~2 m above the steep lumpy concrete ramp on the west side of Place de la Riponne, with pedestrians clipping underneath and distorted yellow crosswalk stripes on the slope.",
+    "image": "v_p047-place-de-la-riponne-chase.png"
+  },
+  {
+    "id": "oldtown-09",
+    "status": "fixed",
+    "note": "Ch\u00e2teau Saint-Maire has been replaced by a convincing hand-built castle with molasse stone lower walls, corbelled machicolations, red-brick Lombard upper floor, round corner turrets, dormers, and arched wooden portal.",
+    "image": "v_c21-chateau-st-maire-west.png"
+  },
+  {
+    "id": "oldtown-10",
+    "status": "improved",
+    "note": "\u00c9glise Saint-Laurent is now a hand-built neoclassical stone church with arched windows, pilasters, wooden double doors, and bell cupola, but the Place de la Riponne west block and Ancien \u00c9v\u00each\u00e9 next to the Cathedral still render as giant windowless concrete monoliths.",
+    "image": "v_p105-rue-adrien-pichard-right.png"
+  },
+  {
+    "id": "oldtown-11",
+    "status": "improved",
+    "note": "Rebuilt cars now have clean rectangular taillights, readable Swiss VD license plates, and smoother profiles, though delivery vans remain boxy with opaque black windows/sunk wheels and a parked SUV still sits tilted on a grassy bank.",
+    "image": "v_p050-rue-du-valentin-chase.png"
+  },
+  {
+    "id": "oldtown-12",
+    "status": "fixed",
+    "note": "Low chest- and head-height projecting balconies along Promenade de la Solitude have been suppressed so balconies only appear safely on upper stories.",
+    "image": "v_p094-promenade-de-la-solitude-chase.png"
+  },
+  {
+    "id": "oldtown-13",
+    "status": "not_fixed",
+    "note": "The massive featureless tan ceiling slab still hangs across the sky over Terrasse Jean-Monnet while a lumpy sandy-grey terrain mound swallows the lower half of the arched arcade ahead.",
+    "image": "v_p109-terrasse-jean-monnet-chase.png"
+  },
+  {
+    "id": "oldtown-14",
+    "status": "improved",
+    "note": "Stone parapets with coping now guard both Esplanade du Ch\u00e2teau and the Cath\u00e9drale terrace, though the Esplanade du Ch\u00e2teau path still runs so tight to the wall that the rider's handlebar grazes the parapet top.",
+    "image": "v_p039-esplanade-du-chateau-chase.png"
+  },
+  {
+    "id": "oldtown-15",
+    "status": "improved",
+    "note": "Dashed white/black facade seams and rustication lines across window glass are gone on Rue Saint-Martin and almost all old-town buildings, with only faint residual vertical dashed seams left on a few walls like Rue Louis-Auguste-Curtat.",
+    "image": "v_p021-rue-saint-martin-right.png"
+  },
+  {
+    "id": "oldtown-16",
+    "status": "improved",
+    "note": "The off-road yellow crosswalk bars across the sidewalk and grass near Rue Dr-C\u00e9sar-Roux are gone, though the two sharp grass-and-concrete terrain pyramids still jut from the building wall and a crosswalk still crosses a kerb median on Place du Tunnel.",
+    "image": "v_p082-unnamed-chase.png"
+  },
+  {
+    "id": "oldtown-17",
+    "status": "improved",
+    "note": "Cath\u00e9drale de Lausanne's west front now features the Gothic Portail Montfalcon archivolts, stepped stone buttresses, lancet windows, and coursed ashlar, but its nave roofs remain flat bright orange instead of dark slate and a shop sign/door clips inside its north-west buttress.",
+    "image": "v_d03-cathedrale-west-facade.png"
+  },
+  {
+    "id": "oldtown-18",
+    "status": "improved",
+    "note": "Phantom car shadows no longer bleed onto the underside of Pont Charles-Bessi\u00e8res's green steel arch, but the torn white triangle on the right building corner, uncurbed roundabout ring, and broken north bridge approach hump remain.",
+    "image": "v_d04-bessieres-arch-clean.png"
+  },
+  {
+    "id": "oldtown-19",
+    "status": "not_fixed",
+    "note": "Ground-floor brown doors still float ~2 m above downhill pavements while neighboring windows and doors sink halfway into sloped sidewalks on Chemin de Couvaloup and other steep streets.",
+    "image": "v_p018-chemin-de-couvaloup-right.png"
+  },
+  {
+    "id": "oldtown-20",
+    "status": "fixed",
+    "note": "Awning side-gussets now hang cleanly underneath the canopies instead of sticking upward through shop fascia signs like CONFISERIE.",
+    "image": "v_d09-rider-side-flat.png"
+  },
+  {
+    "id": "oldtown-21",
+    "status": "improved",
+    "note": "Florists like FLEURISTE LE MIMOSA replaced the dress mannequin with crude blocky colored flower cubes, but shop signs still collide directly with black arch frames and food shops still display bookshelf stripes.",
+    "image": "v_p102-place-de-la-palud-left.png"
+  },
+  {
+    "id": "oldtown-22",
+    "status": "improved",
+    "note": "The park bench impaled by a tree trunk on Promenade de la Solitude has been removed, though benches still hover off sloped pavements and trash bins tilt on steep cobblestone banks elsewhere.",
+    "image": "v_p093-promenade-de-la-solitude-right.png"
+  },
+  {
+    "id": "oldtown-23",
+    "status": "improved",
+    "note": "First-person hands and wrists are now cleanly sculpted gripping the handlebars and the reduced fountain steps no longer swallow the bike wheels, though the pelvis still sits slightly forward of the rear saddle nose and stair-pushing still holds only the saddle.",
+    "image": "f01-rider-first-person.png"
+  },
+  {
+    "id": "oldtown-24",
+    "status": "improved",
+    "note": "Fontaine de la Justice now has a realistic 2-step octagonal stone basin and arcing translucent water jets from its bronze spouts, though Lady Justice and the flower ring remain blocky primitives with a small base wedge on the downhill cobbles.",
+    "image": "v_d01-fountain-full-statue.png"
+  },
+  {
+    "id": "oldtown-25",
+    "status": "improved",
+    "note": "Pedestrians now stay grounded on the Palais de Rumine steps and sloped streets without sinking knee-deep, though they still read as rigid plastic mannequins with featureless faces.",
+    "image": "f05-rumine-perron-steps.png"
+  },
+  {
+    "id": "oldtown-26",
+    "status": "not_fixed",
+    "note": "Sunlit pale facades on Place du Tunnel still blow out to glaring near-pure white washing out window frames, and tall downhill foundation skirts remain flat matte-grey/brown walls.",
+    "image": "v_p015-place-du-tunnel-right.png"
+  },
+  {
+    "id": "oldtown-27",
+    "status": "improved",
+    "note": "Many branches now taper and circular tree grates appear on several squares, but tapered branches look like rigid straight wooden spears, some close-up limbs still end bluntly or kinked with leaf-card dithering, and asphalt street trees like Place du Tunnel still lack tree pits.",
+    "image": "v_c12-cathedrale-west-portal.png"
+  },
+  {
+    "id": "oldtown-28",
+    "status": "improved",
+    "note": "A paved walkway and low stone retaining walls were added near Rue du Bugnon, but the surrounding hospital grounds still render as vast barren pale-sand slopes with parked cars tilted on bare sand.",
+    "image": "v_p029-unnamed-chase.png"
+  },
+  {
+    "id": "oldtown-29",
+    "status": "not_fixed",
+    "note": "Blurry spray-painted stippled window decals still appear flush on stucco walls on Terrasse Jean-Monnet and Rue Mercerie, alongside flat solid-brown door rectangles.",
+    "image": "v_p108-terrasse-jean-monnet-right.png"
+  },
+  {
+    "id": "oldtown-30",
+    "status": "fixed",
+    "note": "The wall lantern that floated directly in front of the middle second-floor window pane on Rue Saint-Martin has been removed.",
+    "image": "v_p021-rue-saint-martin-right.png"
+  },
+  {
+    "id": "oldtown-31",
+    "status": "improved",
+    "note": "The coarse blocky checkerboard dither on near-camera awning undersides is completely gone, though a faint dark centerline seam still appears on some asphalt carriageways.",
+    "image": "f02-rider-pedalling-chase.png"
+  },
+  {
+    "id": "oldtown-32",
+    "status": "improved",
+    "note": "Palais de Rumine's main entrance door now has carved wooden panels and the Vaud shields have stone relief framing, though the motto drops the P ('LIBERTE ET ATRIE'), the left dome stays smooth orange, and dark striping z-fights across the lower perron steps.",
+    "image": "v_c17-rumine-portico-close.png"
+  }
+]

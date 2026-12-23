@@ -1,0 +1,147 @@
+{
+ "ready": true,
+ "loadMs": 2078,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 37,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "people": 31,
+   "grass": 31,
+   "signs": 34,
+   "traffic": 34,
+   "boats": 34,
+   "docks": 120,
+   "landmarks": 122,
+   "props": 232,
+   "heroes": 323,
+   "hero-ouchy": 349,
+   "hero-gare": 370,
+   "audio": 403,
+   "trees": 571,
+   "walls": 587,
+   "hero-palud": 659,
+   "horizon": 836,
+   "hero-lakeside": 935,
+   "buildings": 981,
+   "hero-flon": 1001,
+   "sky": 1071,
+   "terrain": 1103,
+   "hero-stfrancois": 1145,
+   "clouds": 1416,
+   "water": 1481,
+   "roads": 1741
+  },
+  "colliders": {
+   "traffic": 47,
+   "metro": 47,
+   "roads": 110,
+   "docks": 120,
+   "heroes": 126,
+   "rail": 126,
+   "hero-ouchy": 127,
+   "hero-gare": 128,
+   "hero-stfrancois": 128,
+   "hero-flon": 128,
+   "hero-palud": 404,
+   "hero-lakeside": 404,
+   "props": 450,
+   "trees": 571,
+   "walls": 587,
+   "buildings": 708
+  },
+  "ready": 1879,
+  "warmup": 35
+ },
+ "errors": [],
+ "frames": 1047,
+ "loaded": {
+  "requests": 179,
+  "bytes": 26122703,
+  "failed": 0
+ },
+ "render": {
+  "calls": 134,
+  "triangles": 5538240,
+  "geometries": 333,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/stfrancois/custom/u01-trolleybus-stfrancois-1.png",
+   "calls": 146,
+   "triangles": 5283865,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/stfrancois/custom/u02-trolleybus-stfrancois-2.png",
+   "calls": 162,
+   "triangles": 5399909,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/stfrancois/custom/u03-trolleybus-stfrancois-3.png",
+   "calls": 171,
+   "triangles": 4959174,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/stfrancois/custom/u04-poste-corner-bcv-colonnade.png",
+   "calls": 153,
+   "triangles": 4924591,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/stfrancois/custom/u05-p022-white-wedge-closeup.png",
+   "calls": 125,
+   "triangles": 4613712,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/stfrancois/custom/u06-p001-floating-ribbon-closeup.png",
+   "calls": 134,
+   "triangles": 5538240,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

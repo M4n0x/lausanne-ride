@@ -44,7 +44,7 @@ GAP = 0.6           # (legacy) minimum wall offset beyond the riding surface edg
 def clear_r(hw):
     """Distance from a way's centreline that stays free of walls: the band a rider (and the robot,
     src/robot/rider.js onWay) can drift into through bends, + 0.1 m."""
-    return max(2.6, hw + 1.6)
+    return max(3.1, hw + 2.0)  # hw + 2.0: past the robot's band hw + 1.5 + its body; 3.1: beyond the robot's on-way band (2.5 m) + its body (robot w10c: a footway's parapet at 2.6, then 2.9 m was hit)
 SKIP = {'elevator', 'platform', 'corridor', 'bus_stop'}
 
 
@@ -55,6 +55,21 @@ def hgt(x, z):
     i, j = np.floor(fx).astype(int), np.floor(fz).astype(int)
     u, v = fx - i, fz - j
     return (H[j, i] * (1 - u) * (1 - v) + H[j, i + 1] * u * (1 - v) + H[j + 1, i] * (1 - u) * v + H[j + 1, i + 1] * u * v)
+
+
+_HO = None
+
+
+def hgt_orig(x, z):
+    """Bilinear height on the unconditioned DTM (portals: stage 12 digs the tunnel box out of the ground)."""
+    global _HO
+    if _HO is None:
+        _HO = np.fromfile(ROOT / 'data-raw/terrain/height.orig.bin', '<u2').astype(np.float32).reshape(H.shape) * META['scale'] + META['offset']
+    fx = np.clip((np.asarray(x, float) - META['x0']) / META['res'], 0, META['cols'] - 1.001)
+    fz = np.clip((np.asarray(z, float) - META['z0']) / META['res'], 0, META['rows'] - 1.001)
+    i, j = np.floor(fx).astype(int), np.floor(fz).astype(int)
+    u, v = fx - i, fz - j
+    return (_HO[j, i] * (1 - u) * (1 - v) + _HO[j, i + 1] * u * (1 - v) + _HO[j + 1, i] * (1 - u) * v + _HO[j + 1, i + 1] * u * v)
 
 
 def densify(pts, ds):
@@ -96,7 +111,7 @@ def extended(pts, d):
 
 # the gap a way cuts through any wall: its width + GAP_SIDE each side, ends pushed out by GAP_END
 # (a way running along the wall, within 30°, only needs PARALLEL_CLEAR beyond its edge)
-GAP_SIDE, GAP_END, PARALLEL_CLEAR, FP_CLEAR = 1.0, 1.2, 0.6, 2.0
+GAP_SIDE, GAP_END, PARALLEL_CLEAR, FP_CLEAR = 1.0, 1.2, 2.0, 2.0  # parallel: past the robot band hw + 1.5 + body
 surf_lines = [LineString(w['pts']) for w in ways if w['ground']]
 surf_hw = [w['hw'] for w in ways if w['ground']]
 NARROW = {'footway', 'steps', 'path', 'cycleway', 'pedestrian', 'track', 'bridleway'}
@@ -154,6 +169,11 @@ deck_tree = STRtree(decks) if decks else None
 keep = [LineString([(c[0], c[1]), (c[2], c[3])]).buffer(c[4] + 0.6)
         for d in json.load(open(ROOT / 'public/data/docks/docks.json'))['docks'] for c in d.get('clear', [])]
 decks += keep
+# parked cars (traffic/parked.json, x/z in dm): a wall never cuts through one
+_pc = json.load(open(ROOT / 'public/data/traffic/parked.json'))['cars']
+_parked = [Point(_pc[k] / 10, _pc[k + 1] / 10).buffer(2.8) for k in range(0, len(_pc), 4)]
+_parked_tree = STRtree(_parked)
+decks += _parked
 deck_tree = STRtree(decks) if decks else None
 
 
@@ -274,6 +294,8 @@ SPOTS = [
     ('beau-rivage-east', [(-275, 739.5), (-263, 739.5), (-263, 731), (-243, 728), (-222, 724), (-218, 718), (-216, 713)]),
 ]
 
+SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)])]
+
 
 def spot_walls():
     walls = []
@@ -285,6 +307,18 @@ def spot_walls():
         s = 1 if np.median(l - r) >= 0 else -1
         ok = [not blocked(x, z, None, n[1], -n[0]) for (x, z), n in zip(pts, N)]
         for wall in runs_from(zip(P[:, 0], P[:, 1], ok), 'osm', s):
+            wall['id'] = name
+            walls.append(wall)
+    # slopes-w10-04: the open M2 cutting north of Chemin des Delices, footway 84237728 / 1210773781 up to
+    # 3 m above the track (stage 10b): a parapet wall on the footway's edge, 2 m off the track centreline.
+    # No way gap test: the footway runs along it by design.
+    for name, g in SPOT_DROPS:
+        pts = densify(g, DS)
+        P, N = np.asarray(pts), normals(pts)
+        r = hgt(P[:, 0] + N[:, 0] * 2.5, P[:, 1] + N[:, 1] * 2.5)
+        l = hgt(P[:, 0] - N[:, 0] * 2.5, P[:, 1] - N[:, 1] * 2.5)
+        s = 1 if np.median(l - r) >= 0 else -1
+        for wall in runs_from(zip(P[:, 0], P[:, 1], [True] * len(pts)), 'drop', s):
             wall['id'] = name
             walls.append(wall)
     return walls
@@ -352,9 +386,10 @@ def portals():
             (ax, az), (bx, bz) = pts[0], pts[1]
             L = math.hypot(bx - ax, bz - az) or 1
             dx, dz = (bx - ax) / L, (bz - az) / L          # into the tunnel
-            y = float(hgt(ax, az))
-            top = float(max(hgt(ax + dx * k, az + dz * k) for k in (3, 5, 8)))
-            if top - y < 2.5:
+            y = float(hgt(ax - dx * 2.5, az - dz * 2.5))  # the road before the mouth (stage 12 digs behind it)
+            top = float(max(hgt_orig(ax + dx * k, az + dz * k) for k in (3, 5, 8)))
+            top = min(top, y + 10.0)  # a headwall, not a cliff (the ground above stands behind the lid)
+            if top - y < 2.5 or top - y - 0.8 < 2.5 or y < LAKE + 2.0:  # no ~2 m garage mouths, none at the shore
                 continue
             hw = w['hw'] + 1.5
             # the headwall: across the mouth, 0.3 m inside it; face towards the open road
@@ -362,8 +397,26 @@ def portals():
             rx, rz = -dz, dx
             p = [(cx - rx * hw, cz - rz * hw), (cx + rx * hw, cz + rz * hw)]
             # low side = the open road = -d; right of the headwall direction (+r) is (-rz, rx) = -d -> s = +1
+            # recessed interior (src/world/walls/index.js): d m deep, at most half the tunnel
+            tl = sum(math.dist(a_, b_) for a_, b_ in zip(w['pts'], w['pts'][1:]))
+            # the dug box (and its lid) stops 3.5 m short of anything on the ground above it: a way or a
+            # parked car would sit on the pit (physics and placement use the heightfield, not the lid)
+            dmax = min(20.0, tl / 2 - 0.5)
+            mouth = Point(ax, az)
+            own_ = {i for i in _way_tree.query(mouth.buffer(3.0)) if _way_surf[i].distance(mouth) < 1.5}  # the road out
+            for k in np.arange(2.0, dmax + 3.6, 0.5):
+                hit = False
+                for l in np.arange(-(hw - 0.5), hw - 0.49, 0.75):  # ~ the dug width (hw here = way hw + 1.5)
+                    pt = Point(cx + dx * k + rx * l, cz + dz * k + rz * l)
+                    if any(_way_surf[i].contains(pt) for i in _way_tree.query(pt) if i not in own_) or \
+                       any(_parked[i].contains(pt) for i in _parked_tree.query(pt)):
+                        hit = True
+                        break
+                if hit:
+                    dmax = min(dmax, k - 3.5)
+                    break
             out.append(dict(k='portal', s=1, pts=p, open=[round(w['hw'] * 2 + 1.0, 2), round(min(top - y - 0.8, 5.0), 2)],
-                            top=round(top + 0.2, 2), y0=round(y, 2), id=w['id']))
+                            top=round(top + 0.2, 2), y0=round(y, 2), id=w['id'], d=round(max(0.0, dmax), 1)))
     return out
 
 
@@ -376,10 +429,13 @@ def heights(wall):
         yt = np.full(len(P), wall['top'])
         return yb, yt
     lo = np.min(np.stack([hgt(P[:, 0] + N[:, 0] * o, P[:, 1] + N[:, 1] * o) for o in (0.6, 1.5, 2.5)], 1), 1)
-    hi = np.max(np.stack([hgt(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) for o in (0.6, 1.5, 2.5, 3.5)], 1), 1)
+    hi = np.max(np.stack([hgt(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) for o in (0.6, 1.5, 2.5, 3.5, 4.5)], 1), 1)
     if wall['k'] == 'drop':
         # the way is on the high side: parapet above its level
-        top = hgt(P[:, 0] - N[:, 0] * 0.6, P[:, 1] - N[:, 1] * 0.6) + PARAPET
+        # (beyond the backfill trough stage 12 digs behind the face)
+        bk = max(0.6, (max(wall['b']) if isinstance(wall.get('b'), list) else wall.get('b', 0)) + 0.3)
+        top = np.maximum(hgt(P[:, 0] - N[:, 0] * 0.6, P[:, 1] - N[:, 1] * 0.6),
+                         hgt(P[:, 0] - N[:, 0] * bk, P[:, 1] - N[:, 1] * bk)) + PARAPET
     else:
         top = hi + COPING
     # smooth along the wall (3-sample running max for the top, min for the foot) and cap the height
@@ -426,6 +482,34 @@ def simplify(Q, exz=0.08, ey=0.25):
     return sorted(keep)
 
 
+# backfill behind the face (terrain stage 12 drops the ground there to the foot so no grid triangle
+# crosses the face; the wall mesh covers it with a slab). Stops short of ways and buildings behind.
+BACK_MAX = 3.2
+_way_surf = [LineString(w['pts']).buffer(w['hw'] + 0.4) for w in ways if w['ground']]
+_way_tree = STRtree(_way_surf)
+
+
+def backfill(w):
+    """Per point: how deep the backfill slab may reach behind the face (m), short of ways and buildings."""
+    P = np.asarray(w['pts'], float)
+    out = np.full(len(P), BACK_MAX)
+    if w['k'] == 'portal':
+        return out * 0
+    N = normals(w['pts']) * w['s']
+    for k, ((x, z), (nx, nz)) in enumerate(zip(P, N)):
+        for o in np.arange(0.6, BACK_MAX + 0.01, 0.4):
+            pt = Point(x - nx * o, z - nz * o)
+            if any(_way_surf[i].contains(pt) for i in _way_tree.query(pt)) or \
+               any(fps[i].contains(pt) for i in fp_tree.query(pt)):
+                out[k] = max(0.0, o - 0.4)
+                break
+    # running min over neighbours: the slab never reaches past a sample that was cut short
+    if len(out) > 2:
+        out[1:-1] = np.minimum(out[1:-1], np.minimum(out[:-2], out[2:]))
+        out[0], out[-1] = min(out[0], out[1]), min(out[-1], out[-2])
+    return out
+
+
 def main():
     heights_only = '--heights' in sys.argv
     if heights_only and OUT.exists():
@@ -440,6 +524,10 @@ def main():
     for w in walls:
         yb, yt = heights(w)
         P = w['pts']
+        if w['k'] != 'portal':  # w10 QA (gare-w10-03): no wall where the ground barely steps
+            step = (yt - (PARAPET if w['k'] == 'drop' else COPING)) - (yb + 0.4)
+            if float(np.median(step)) < 0.8:
+                continue
         keep = simplify(np.column_stack([np.asarray(P, float), yb, yt]))
         flat = []
         for k in keep:
@@ -448,6 +536,10 @@ def main():
         rec = {k: v for k, v in w.items() if k not in ('pts', 'p', 'm')}
         rec['m'] = material(w, P)
         rec['p'] = flat
+        if w['k'] != 'portal':
+            reuse = heights_only and isinstance(w.get('b'), list) and len(w['b']) == len(P)
+            bk = np.asarray(w['b'], float) if reuse else backfill(w)
+            rec['b'] = [round(float(bk[k]), 1) for k in keep]
         out.append(rec)
         total += sum(math.dist(a, b) for a, b in zip(P, P[1:]))
     OUT.parent.mkdir(parents=True, exist_ok=True)

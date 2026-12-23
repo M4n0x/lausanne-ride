@@ -110,7 +110,7 @@ float hH0 = aDim.x * hVar;
 float core = mix(0.9, 1.0, isCard);
 // rounded ends (≈ 35 cm): free ends look clipped, joints between segments overlap and hide it
 float endD = min(position.x, 1.0 - position.x) * hLen;
-core *= mix(0.72, 1.0, smoothstep(0.0, 0.35, endD));
+core *= mix(0.6, 1.0, smoothstep(0.0, 0.45, endD));
 float ySurf = position.y * mix(core, 1.0, 1.0 - position.y);       // feet keep their footprint
 vec2 hP = hA + hDir * (position.x * (hLen + 0.5) - 0.25) + hSide * position.z * aDim.y * core;
 float hY = mix(aDim.z, aDim.w, position.x) + ySurf * hH0 - 0.05;

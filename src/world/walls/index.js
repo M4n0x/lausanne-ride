@@ -24,6 +24,17 @@ export function buildWallArrays(walls) {
     }
     I.push(v, v + 1, v + 2, v, v + 2, v + 3); v += 4;
   };
+  // quad from 4 corners in any loop order, wound to face n; world-space UVs (planar on the face)
+  const quadN = (a, b, c, d, n, col, tile) => {
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const fw = cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] >= 0;
+    const pts = fw ? [a, b, c, d] : [d, c, b, a];
+    const cs0 = Array.isArray(col) ? col : [col, col, col, col], cs = fw ? cs0 : [cs0[3], cs0[2], cs0[1], cs0[0]];
+    const flat = Math.abs(n[1]) > 0.5;
+    const uv = pts.map((p) => flat ? [p[0] / tile, p[2] / tile] : [(p[0] * n[2] - p[2] * n[0]) / tile, p[1] / tile]);
+    quad(pts[0], pts[1], pts[2], pts[3], n, uv, cs);
+  };
   walls.forEach((w, wi) => {
     // stone: between grey-green molasse and grey-beige limestone, darker than the raw scan; concrete: grey
     const h = hash(wi + w.pts[0].x * 0.13), h2 = hash(wi * 3.1 + w.pts[0].z * 0.07);
@@ -31,6 +42,7 @@ export function buildWallArrays(walls) {
     tint = w.mat === 1 ? [1, 1, 0.98] : (h2 < 0.55 ? [0.92, 0.97, 0.9] : [1.04, 1.0, 0.9]);
     const tile = w.mat === 1 ? TILE_CONC : TILE_STONE;
     const T = w.kind === 'portal' ? 0.8 : THICK;
+    const tunnel = w.kind === 'portal' && w.open && w.depth > 2 && w.y0 != null;
     let s0 = 0;
     for (let k = 0; k + 1 < w.pts.length; k++) {
       const a = w.pts[k], b = w.pts[k + 1];
@@ -45,7 +57,7 @@ export function buildWallArrays(walls) {
       const fl = w.side > 0 ? [a, b] : [b, a], ul = w.side > 0 ? [ua, ub] : [ub, ua];
       const [p, q] = fl, [up, uq] = ul;
       const cp = p.yt - COPING, cq = q.yt - COPING;
-      quad(at(p, 0, p.yb), at(q, 0, q.yb), at(q, 0, cq), at(p, 0, cp), n,
+      if (!tunnel) quad(at(p, 0, p.yb), at(q, 0, q.yb), at(q, 0, cq), at(p, 0, cp), n,
         [[up, p.yb / tile], [uq, q.yb / tile], [uq, cq / tile], [up, cp / tile]],
         [foot(p.yb, p.yb), foot(q.yb, q.yb), foot(q.yb, cq), foot(p.yb, cp)]);
       // coping lip (front), top, back lip
@@ -60,8 +72,24 @@ export function buildWallArrays(walls) {
         [[uq, cq / tile], [up, cp / tile], [up, p.yt / tile], [uq, q.yt / tile]], [ct, ct, ct, ct]);
       // back face, buried ~1 m into the high ground (or down to the way behind a parapet)
       const bp = cp - 1.3, bq = cq - 1.3;
-      quad(at(q, -T, bq), at(p, -T, bp), at(p, -T, cp), at(q, -T, cq), m,
+      if (!tunnel) quad(at(q, -T, bq), at(p, -T, bp), at(p, -T, cp), at(q, -T, cq), m,
         [[uq, bq / tile], [up, bp / tile], [up, cp / tile], [uq, cq / tile]], [tone, tone, tone, tone]);
+      // backfill slab (terrain stage 12 drops the ground under it to the foot so no grid triangle crosses
+      // the face): ground-level top behind the wall, a skirt down its back edge
+      const bk = Math.min(p.back, q.back);
+      if (bk > T + 0.3) {
+        const lift = w.kind === 'drop' ? 1.0 - COPING : 0;
+        const gp = cp - lift + 0.04, gq = cq - lift + 0.04, B = -bk;
+        // top in a dark grey-green (gravel and moss), not the wall's stone tint
+        const sv = tint, g0 = tone * 0.66;
+        tint = [0.94, 1, 0.76];
+        quad(at(p, o2, gp), at(q, o2, gq), at(q, B, gq), at(p, B, gp), [0, 1, 0],
+          [[up, 0], [uq, 0], [uq, (bk - T) / tile], [up, (bk - T) / tile]], [g0, g0, g0, g0]);
+        tint = sv;
+        const fp = Math.min(p.yb, gp - 0.5), fq = Math.min(q.yb, gq - 0.5);
+        quad(at(q, B, fq), at(p, B, fp), at(p, B, gp), at(q, B, gq), m,
+          [[uq, fq / tile], [up, fp / tile], [up, gp / tile], [uq, gq / tile]], [tone * 0.8, tone * 0.8, tone * 0.8, tone * 0.8]);
+      }
       s0 = s1;
     }
     // end caps
@@ -71,6 +99,15 @@ export function buildWallArrays(walls) {
       const d = [dx / L, 0, dz / L]; // outward along the wall
       // corners: front (off 0.06) and back (-(T+0.06)); winding seen from +d
       const f = [e.x + e.nx * 0.06, e.z + e.nz * 0.06], bk = [e.x - e.nx * (T + 0.06), e.z - e.nz * (T + 0.06)];
+      if (Math.min(e.back, o.back) > T + 0.3) { // the slab's end: from the wall's back to the slab's back edge, foot to ground
+        const eb = Math.min(e.back, o.back), gb = [e.x - e.nx * eb, e.z - e.nz * eb];
+        const rx0 = -dz / L, rz0 = dx / L;
+        const fr0 = (bk[0] - e.x) * rx0 + (bk[1] - e.z) * rz0 > (gb[0] - e.x) * rx0 + (gb[1] - e.z) * rz0;
+        const [r0, l0] = fr0 ? [gb, bk] : [bk, gb];
+        const yg = e.yt - (w.kind === 'drop' ? 1.0 : COPING) + 0.04, y0 = Math.min(e.yb, yg - 0.5), c1 = tone * 0.8;
+        quad([l0[0], y0, l0[1]], [r0[0], y0, r0[1]], [r0[0], yg, r0[1]], [l0[0], yg, l0[1]], d,
+          [[0, y0 / tile], [(eb - T) / tile, y0 / tile], [(eb - T) / tile, yg / tile], [0, yg / tile]], [c1, c1, c1, c1]);
+      }
       // right of +d is (-dz, dx); choose order so the quad faces +d
       const rx = -d[2], rz = d[0];
       const fr = (f[0] - e.x) * rx + (f[1] - e.z) * rz > 0;
@@ -79,8 +116,47 @@ export function buildWallArrays(walls) {
       quad([l[0], yb, l[1]], [r[0], yb, r[1]], [r[0], yt, r[1]], [l[0], yt, l[1]], d,
         [[0, yb / tile], [(T + 0.12) / tile, yb / tile], [(T + 0.12) / tile, yt / tile], [0, yt / tile]], [c0, c0, c0, c0]);
     }
-    // portal opening: a dark arch-topped panel 3 cm proud of the face
-    if (w.kind === 'portal' && w.open) {
+    // recessed tunnel (gare-w10-02): the headwall face around the opening, a box D m deep (floor, walls,
+    // ceiling with lights) fading to dark, and a concrete lid with skirts over it (terrain stage 12 digs
+    // the ground out of the box)
+    if (tunnel) {
+      const [ow, oh] = w.open, a = w.pts[0], b = w.pts[w.pts.length - 1];
+      const ux0 = b.x - a.x, uz0 = b.z - a.z, ul = Math.hypot(ux0, uz0) || 1, ux = ux0 / ul, uz = uz0 / ul;
+      const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, nx = a.nx, nz = a.nz, D = w.depth;
+      const Pt = (l, o, y) => [cx + ux * l + nx * o, y, cz + uz * l + nz * o];
+      const n = [nx, 0, nz], m = [-nx, 0, -nz], U = [ux, 0, uz], Um = [-ux, 0, -uz];
+      const Lh = ul / 2, h = ow / 2, y0 = w.y0, yb = a.yb, cp = a.yt - COPING, yo = y0 + oh;
+      const tf = tone, tl = tile;
+      // headwall face: left, right, above and below the opening
+      quadN(Pt(-Lh, 0, yb), Pt(-h, 0, yb), Pt(-h, 0, cp), Pt(-Lh, 0, cp), n, tf, tl);
+      quadN(Pt(h, 0, yb), Pt(Lh, 0, yb), Pt(Lh, 0, cp), Pt(h, 0, cp), n, tf, tl);
+      if (cp > yo) quadN(Pt(-h, 0, yo), Pt(h, 0, yo), Pt(h, 0, cp), Pt(-h, 0, cp), n, tf, tl);
+      quadN(Pt(-h, 0, yb), Pt(h, 0, yb), Pt(h, 0, y0), Pt(-h, 0, y0), n, tf * 0.8, tl);
+      // interior, in depth slices: the light falls off into the hill
+      const S = 8, lum = (o) => Math.max(0.015, 0.32 * Math.pow(1 - o / D, 1.6));
+      for (let k = 0; k < S; k++) {
+        const o0 = -(D * k) / S, o1 = -(D * (k + 1)) / S, c0 = lum(-o0), c1 = lum(-o1);
+        quadN(Pt(-h, o0, y0 + 0.03), Pt(h, o0, y0 + 0.03), Pt(h, o1, y0 + 0.03), Pt(-h, o1, y0 + 0.03), [0, 1, 0], [c0 * 0.7, c0 * 0.7, c1 * 0.7, c1 * 0.7], tl);
+        quadN(Pt(-h, o0, yo), Pt(h, o0, yo), Pt(h, o1, yo), Pt(-h, o1, yo), [0, -1, 0], [c0 * 0.8, c0 * 0.8, c1 * 0.8, c1 * 0.8], tl);
+        quadN(Pt(-h, o0, y0), Pt(-h, o1, y0), Pt(-h, o1, yo), Pt(-h, o0, yo), U, [c0, c1, c1, c0], tl);
+        quadN(Pt(h, o0, y0), Pt(h, o1, y0), Pt(h, o1, yo), Pt(h, o0, yo), Um, [c0, c1, c1, c0], tl);
+        // a light strip on the ceiling every slice
+        const om = (o0 + o1) / 2, L = Math.max(0.5, 1.6 * lum(-om) / 0.32 + 0.35);
+        quadN(Pt(-0.5, om - 0.4, yo - 0.02), Pt(0.5, om - 0.4, yo - 0.02), Pt(0.5, om + 0.4, yo - 0.02), Pt(-0.5, om + 0.4, yo - 0.02), [0, -1, 0], L, tl);
+      }
+      quadN(Pt(-h, -D, y0), Pt(h, -D, y0), Pt(h, -D, yo), Pt(-h, -D, yo), n, 0.01, tl);
+      // lid over the dug-out ground (stage 12: |l| <= Lh + 0.5, depth 0.3..D), one grid cell beyond it
+      const LW = Lh + 0.5 + 3.0, L0 = -T, L1 = -(D + 3.0), ly = a.yt - COPING + 0.05, ld = Math.min(yb, y0 - 0.6);
+      const lc = tone * 0.85;
+      quadN(Pt(-LW, L0, ly), Pt(LW, L0, ly), Pt(LW, L1, ly), Pt(-LW, L1, ly), [0, 1, 0], lc, TILE_CONC);
+      quadN(Pt(-LW, L0, ld), Pt(-LW, L1, ld), Pt(-LW, L1, ly), Pt(-LW, L0, ly), Um, lc * 0.9, TILE_CONC);
+      quadN(Pt(LW, L0, ld), Pt(LW, L1, ld), Pt(LW, L1, ly), Pt(LW, L0, ly), U, lc * 0.9, TILE_CONC);
+      quadN(Pt(-LW, L1, ld), Pt(LW, L1, ld), Pt(LW, L1, ly), Pt(-LW, L1, ly), m, lc * 0.9, TILE_CONC);
+      for (const s of [-1, 1]) // wing faces beside the headwall
+        quadN(Pt(s * Lh, L0, ld), Pt(s * LW, L0, ld), Pt(s * LW, L0, ly), Pt(s * Lh, L0, ly), n, lc * 0.9, TILE_CONC);
+    }
+    // portal opening (no interior data): a dark arch-topped panel 3 cm proud of the face
+    if (w.kind === 'portal' && w.open && !tunnel) {
       const [ow, oh] = w.open, a = w.pts[0], b = w.pts[w.pts.length - 1];
       const cx = (a.x + b.x) / 2 + a.nx * 0.03, cz = (a.z + b.z) / 2 + a.nz * 0.03, y0 = a.yb + 0.6;
       const tx = (b.x - a.x), tz = (b.z - a.z), tl = Math.hypot(tx, tz) || 1;

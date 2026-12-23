@@ -1,0 +1,8 @@
+[
+  { "name": "f01-rider-side-close", "teleport": [-440, 797, 1.67], "wait": 1200 },
+  { "name": "f02-rider-side-cam", "cam": [-438.2, 374.5, 799.2, -440.0, 374.3, 797.0], "wait": 1200 },
+  { "name": "f03-rider-rear-wheels", "cam": [-441.8, 374.0, 797.2, -440.0, 373.8, 797.0], "wait": 1200 },
+  { "name": "f04-vuachere-mouth-close", "cam": [592, 377.5, 1004, 602, 374.0, 1028], "wait": 1500 },
+  { "name": "f05-sports-ground-close", "cam": [-55, 384, 745, -15, 377, 735], "wait": 1500 },
+  { "name": "f06-tour-haldimand-south", "cam": [592, 379, 1034, 583, 381, 1016], "wait": 1500 }
+]

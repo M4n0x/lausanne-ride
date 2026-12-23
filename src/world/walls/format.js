@@ -1,6 +1,7 @@
 // Retaining walls data (pipeline/walls/build.py → public/data/walls/walls.json.gz). Node-safe. Owner: walls.
 //   { walls: [{ k: 'osm'|'bank'|'drop'|'portal', s: ±1 (low side right of the point order = +1),
-//               p: [x, z, yBottom, yTop, ...], m: 0 stone ashlar | 1 concrete, open?: [width, height] (portals) }] }
+//               p: [x, z, yBottom, yTop, ...], m: 0 stone ashlar | 1 concrete, open?: [width, height] (portals),
+//               b?: [backfill depth per point (m)], d?: tunnel box depth, y0?: road level at the mouth }] }
 
 export const WALLS_FILE = 'walls/walls.json.gz';
 /** Wall body thickness (m) and coping height (m). */
@@ -13,7 +14,7 @@ export function parseWalls(json) {
     const p = w.p, n = p.length / 4;
     const pts = [];
     for (let k = 0; k < n; k++) {
-      const q = { x: p[k * 4], z: p[k * 4 + 1], yb: p[k * 4 + 2], yt: p[k * 4 + 3], nx: 0, nz: 0 };
+      const q = { x: p[k * 4], z: p[k * 4 + 1], yb: p[k * 4 + 2], yt: p[k * 4 + 3], nx: 0, nz: 0, back: Array.isArray(w.b) ? (w.b[k] ?? 0) : (w.b || 0) };
       const l = pts[pts.length - 1];
       if (!l || Math.hypot(q.x - l.x, q.z - l.z) > 0.05) pts.push(q); // drop repeated points
     }
@@ -24,7 +25,7 @@ export function parseWalls(json) {
       const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
       pts[k].nx = (-dz / L) * w.s; pts[k].nz = (dx / L) * w.s; // right of the direction × side
     }
-    out.push({ kind: w.k, side: w.s, pts, open: w.open || null, mat: w.m ?? (w.k === 'portal' ? 1 : 0) });
+    out.push({ kind: w.k, side: w.s, pts, open: w.open || null, mat: w.m ?? (w.k === 'portal' ? 1 : 0), depth: w.d || 0, y0: w.y0 ?? null });
   }
   return out;
 }

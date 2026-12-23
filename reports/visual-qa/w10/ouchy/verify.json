@@ -1,0 +1,176 @@
+[
+  {
+    "id": "ouchy-01",
+    "status": "fixed",
+    "note": "The ~5 m gap, roller-coaster U-shaped dip, and floating coping strip on Quai de Belgique (c10, p159) and the V-notch on Quai d'Ouchy (p120-right) are completely gone; the lakeside stone parapet wall now runs level and continuous.",
+    "image": "c10-p159-warped-wall-closeup.png"
+  },
+  {
+    "id": "ouchy-02",
+    "status": "not_fixed",
+    "note": "The tan slab was replaced by a concrete retaining wall strip that still floats ~4 m in mid-air above the same hollow white void, with a full-sized tree trunk punching straight through it, an adjacent tree trunk severed/floating on the left, and huge green terrain pyramids bursting out its front on p073.",
+    "image": "c14-oscherins-floating-slab.png"
+  },
+  {
+    "id": "ouchy-03",
+    "status": "improved",
+    "note": "The pole/meter/sign impalement on p140 and the yellow bus-stop encroachment on p137 are fixed, but rows of parked cars still sit on green grass lawns (p019, p025, p093-right, p122) and straddle concrete sidewalks and curbs (p030-right, p088).",
+    "image": "p140-quai-d-ouchy-chase.png"
+  },
+  {
+    "id": "ouchy-04",
+    "status": "fixed",
+    "note": "Detached floating leaf-card clusters and stretched diagonal foliage ribbons in open sky are completely gone across all checked views, including the default spawn (c01), Quai d'Ouchy (p120-right), and Jetée d'Osches (p155, c11).",
+    "image": "p120-quai-d-ouchy-right.png"
+  },
+  {
+    "id": "ouchy-05",
+    "status": "fixed",
+    "note": "Both the dark-grey asphalt patch poking through Jetée d'Osches under the bike and the rectangular blue water cutout hole on the concrete breakwater edge are closed, leaving continuous grey paving.",
+    "image": "p155-jetee-d-osches-chase.png"
+  },
+  {
+    "id": "ouchy-06",
+    "status": "improved",
+    "note": "The blue triangular void holes along Quai des Savoyards are closed by a solid concrete harbor wall, but moored sailboat forestays/jibs still clip directly into the concrete wall (p092, p097) and green triangular terrain teeth protrude through the concrete basin wall near the CGN pier (p150-right, c12).",
+    "image": "p092-quai-des-savoyards-chase.png"
+  },
+  {
+    "id": "ouchy-07",
+    "status": "not_fixed",
+    "note": "Lakeside kiosks and pavilions (p147-left, p099-left, p102, p149, p150, p158) still have zero-thickness untextured flat tan roof planes hovering above blank white walls with visible gaps and no fascia or columns.",
+    "image": "p147-unnamed-left.png"
+  },
+  {
+    "id": "ouchy-08",
+    "status": "improved",
+    "note": "Cars have been rebuilt with crisper bodies, reflective tinted side windows, and properly formatted varied Swiss VD license plates, though rear windshields look like flat dark slabs, taillights read as flat neon-red stickers, a stray dark triangle floats on white trunk lids (p046), and some fronts still lack license plates (p122).",
+    "image": "p113-quai-de-belgique-chase.png"
+  },
+  {
+    "id": "ouchy-09",
+    "status": "not_fixed",
+    "note": "Vehicles no longer appear as hollow single-sided ghost rigs, but AI cars, vans, and buses still drive straight through the rider and into the chase camera (p043, p046, p052, p101, p017, p050, p131), swallowing the rider up to the helmet or filling most of the viewport.",
+    "image": "p046-chemin-du-pont-du-diable-chase.png"
+  },
+  {
+    "id": "ouchy-10",
+    "status": "improved",
+    "note": "Pure clipping white highlight blowout at Place de la Navigation is reduced and tiled stone paving reads cleanly near spawn (c01, c13), though open sunlit concrete aprons on Place de la Navigation (p113, c02) and Quai de la Nautique (p096) still look overly bright, flat cream with minimal texture.",
+    "image": "p113-quai-de-belgique-chase.png"
+  },
+  {
+    "id": "ouchy-11",
+    "status": "not_fixed",
+    "note": "New vertical retaining walls were placed along steep streets, but the coarse crinkled stone-and-grass terrain mesh was not recessed behind them, so large triangular terrain pyramids burst straight through the front faces of the new walls (p027-right, p038, p040, p043, p070, p073).",
+    "image": "p027-avenue-de-l-elysee-right.png"
+  },
+  {
+    "id": "ouchy-12",
+    "status": "fixed",
+    "note": "Tour Haldimand is now a hand-built romantic gothic ruin tower with a battered fieldstone base, weathered sandstone masonry, recessed slit openings, and a jagged crumbling crenellated top.",
+    "image": "c09-tour-haldimand-closeup.png"
+  },
+  {
+    "id": "ouchy-13",
+    "status": "improved",
+    "note": "The Musée Olympique now has a hand-built white-marble classical colonnade, five-color Olympic rings, and bronze flame cauldron (c17), but full-sized trees clip straight into its left and right marble columns and the Parc Olympique slope below (c08) still shows a large blurred swirled bare orthophoto patch.",
+    "image": "c17-olympic-museum-facade.png"
+  },
+  {
+    "id": "ouchy-14",
+    "status": "improved",
+    "note": "The rider's face, sunglasses, helmet strap, hands, wrists, and first-person handlebars (c03, c05, c20, f02) are greatly improved and the dark jaw-band is gone, but both bicycle tires still visibly sink ~6–8 cm into the pavement (c05, f02, f03).",
+    "image": "f02-rider-side-cam.png"
+  },
+  {
+    "id": "ouchy-15",
+    "status": "improved",
+    "note": "Harsh screen-door dithering is gone and pedestrians remain grounded, but close-up models still have doll faces and detached bulbous ball-joint shoulder seams (p102), walk into the rider, trees (p120-left), and lake water (p150-right), and interpenetrate on benches (p143) and paths (p098).",
+    "image": "p102-unnamed-chase.png"
+  },
+  {
+    "id": "ouchy-16",
+    "status": "fixed",
+    "note": "The sharp white and black closed contour-line loops on asphalt surfaces are completely gone in both first-person (c03, c20) and chase views (p122, p096).",
+    "image": "c03-first-person.png"
+  },
+  {
+    "id": "ouchy-17",
+    "status": "improved",
+    "note": "Beau-Rivage Palace itself is rebuilt with a smooth ribbed copper rotunda dome, crisp slate mansard roofs with dormers, and yellow sun blinds (c15, p069-left), though the octagonal drum below the dome is blank flat cream and the formal lakefront garden directly beneath it remains a heavily blurred low-res aerial orthophoto.",
+    "image": "c15-beau-rivage-clear.png"
+  },
+  {
+    "id": "ouchy-18",
+    "status": "improved",
+    "note": "Floating storefront text over glass mullions (White Horse on p078-right and stray S on p108-right) is fixed, but ZONE 30 and the yield triangle on Chemin de la Métairie (p041) are still upside-down and clip over the cobbled gutter.",
+    "image": "p041-chemin-de-la-metairie-chase.png"
+  },
+  {
+    "id": "ouchy-19",
+    "status": "improved",
+    "note": "Château d'Ouchy's winter garden (p111-right) now shows reflective translucent glass with warm interior light and Hôtel d'Angleterre's arches (p108-right) have glossy reflections, but the CGN paddle steamer's arched saloon windows (p150-right, c12, p157) remain flat pitch-black opaque voids.",
+    "image": "p150-unnamed-right.png"
+  },
+  {
+    "id": "ouchy-20",
+    "status": "fixed",
+    "note": "The Place du Port lakefront row (Hôtel d'Angleterre, Hôtel du Port, Café du Vieil Ouchy, and adjacent houses) is replaced with crisp hand-built models (c13, c18, f02, p113), eliminating the wedge dormers, dark roof smears, shark-fin gables, and tree-through-roof defect.",
+    "image": "c13-place-navigation-hotel-roof.png"
+  },
+  {
+    "id": "ouchy-21",
+    "status": "improved",
+    "note": "Bright white horizontal floor-slab z-fighting lines on procedural facades (p082, p083) are gone, but sloped sidewalks still diagonally slice ground-floor and basement windows in half (p078-right, p041, p039-left, p003-right, p072-right).",
+    "image": "p078-avenue-d-ouchy-right.png"
+  },
+  {
+    "id": "ouchy-22",
+    "status": "improved",
+    "note": "Promenade plane tree trunks are slimmer than round 1 and circular iron grates were added, but trunks remain noticeably thick and cylindrical with blurry bark and occasional horizontal UV seams (p144-right, p159-left), while iron grates are mistakenly placed on sloped park lawns (p066, p135, p155).",
+    "image": "p144-unnamed-right.png"
+  },
+  {
+    "id": "ouchy-23",
+    "status": "improved",
+    "note": "Place de la Navigation flagpole banners now display crisp vertical LAUSANNE and OUCHY lettering (p103, p108-right), but overhead trolleybus catenary wires still terminate in mid-air (p108-right) and the black metal fence at the CGN pier still slices through a tree trunk (p150).",
+    "image": "p108-avenue-d-ouchy-right.png"
+  },
+  {
+    "id": "ouchy-24",
+    "status": "improved",
+    "note": "A new CGN wooden landing pontoon with railings, ticket pavilion, gangway, and blue CGN LAUSANNE-OUCHY signage was added (c12, p150), though mooring bollards/fenders remain sparse and the adjacent Débarcadère terminal is still a drab grey office box.",
+    "image": "c12-cgn-steamer-pier.png"
+  },
+  {
+    "id": "ouchy-25",
+    "status": "improved",
+    "note": "Moored Port d'Ouchy boats now vary in hull color and sail covers (p099-right, p096-left), but adjacent boats still touch/crowd closely (p099-right, p153-right) and the outer breakwater tip (p156) remains a smooth rounded pale-beige sandbar blob.",
+    "image": "p099-quai-des-savoyards-right.png"
+  },
+  {
+    "id": "ouchy-26",
+    "status": "not_fixed",
+    "note": "AI vehicles still cut sharply across curbs, crosswalks, and hedges on Avenue du Général Guisan (p129), drive across pedestrian lakefront plazas (p062, c19), and clip directly through the rider (p043, p046, p101, p110, c13).",
+    "image": "p129-avenue-du-general-guisan-chase.png"
+  },
+  {
+    "id": "ouchy-27",
+    "status": "not_fixed",
+    "note": "The large blank solid ochre-yellow wall on Rue du Lac (p083) and the flat brown wooden utility shed and stark 3-story cube at Port d'Ouchy (p090-right) remain completely featureless untextured boxes.",
+    "image": "p083-rue-du-lac-chase.png"
+  },
+  {
+    "id": "ouchy-28",
+    "status": "fixed",
+    "note": "PubliBike stations at Place de la Navigation (c01, c02) and Espace Jacques Rogge (p062) now use realistic dark charcoal metallic docks and totems instead of flat bright plastic-red boxes.",
+    "image": "c02-ride-forward.png"
+  },
+  {
+    "id": "ouchy-29",
+    "status": "improved",
+    "note": "Sparse stiff black grass spikes on Espace Jacques Rogge (p062) are replaced by denser, softer turf blending, though bare swirled orthophoto dirt patches still remain on Parc Olympique's lower slope (c08) and jagged lawn edges appear along gravel paths (p114-left).",
+    "image": "p062-espace-jacques-rogge-chase.png"
+  }
+]

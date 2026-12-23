@@ -1,0 +1,219 @@
+{
+ "ready": true,
+ "loadMs": 2095,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 37,
+  "layers": {
+   "rail": 12,
+   "metro": 12,
+   "grass": 13,
+   "people": 34,
+   "signs": 47,
+   "boats": 47,
+   "traffic": 49,
+   "audio": 61,
+   "docks": 133,
+   "props": 238,
+   "landmarks": 288,
+   "heroes": 338,
+   "hero-ouchy": 365,
+   "hero-gare": 375,
+   "trees": 599,
+   "walls": 615,
+   "hero-palud": 754,
+   "horizon": 895,
+   "hero-flon": 939,
+   "hero-lakeside": 971,
+   "buildings": 996,
+   "sky": 1057,
+   "terrain": 1107,
+   "hero-stfrancois": 1164,
+   "clouds": 1452,
+   "water": 1500,
+   "roads": 1756
+  },
+  "colliders": {
+   "traffic": 49,
+   "metro": 49,
+   "roads": 123,
+   "docks": 133,
+   "heroes": 337,
+   "rail": 338,
+   "hero-ouchy": 350,
+   "hero-gare": 375,
+   "hero-stfrancois": 381,
+   "hero-flon": 403,
+   "hero-palud": 416,
+   "hero-lakeside": 416,
+   "props": 445,
+   "trees": 599,
+   "walls": 615,
+   "buildings": 695
+  },
+  "ready": 1896,
+  "warmup": 35
+ },
+ "errors": [],
+ "frames": 1349,
+ "loaded": {
+  "requests": 179,
+  "bytes": 26122703,
+  "failed": 0
+ },
+ "render": {
+  "calls": 131,
+  "triangles": 4347484,
+  "geometries": 335,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c01-rider-fp.png",
+   "calls": 143,
+   "triangles": 5565546,
+   "state": "ride",
+   "player": {
+    "x": -176.7,
+    "y": 428.8,
+    "z": -27.7,
+    "speed": 1.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c02-rider-pedalling.png",
+   "calls": 192,
+   "triangles": 7331365,
+   "state": "ride",
+   "player": {
+    "x": -190.8,
+    "y": 427.1,
+    "z": -15.4,
+    "speed": 7.54
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c03-rider-front-closeup.png",
+   "calls": 225,
+   "triangles": 7512966,
+   "state": "ride",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c03b-rider-front-cam.png",
+   "calls": 141,
+   "triangles": 5101485,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c04-p051-floating-slab.png",
+   "calls": 163,
+   "triangles": 5476731,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c05-p057-delices-bridge.png",
+   "calls": 138,
+   "triangles": 5609923,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c06-p057-m2-overpass-top.png",
+   "calls": 183,
+   "triangles": 6001703,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c07-p058-wall-blocking-path.png",
+   "calls": 115,
+   "triangles": 5171654,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c08-p087-overhang-wall.png",
+   "calls": 112,
+   "triangles": 4338889,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c09-p011-cam-clip-context.png",
+   "calls": 153,
+   "triangles": 5469856,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c10-p139-cam-clip-context.png",
+   "calls": 162,
+   "triangles": 5125108,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/slopes/custom/c11-elysee-park.png",
+   "calls": 131,
+   "triangles": 4347484,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  }
+ ]
+}

@@ -253,6 +253,19 @@ def main():
         u, v = px(d['x'], d['z']); r_ = 7 / RES
         ed.ellipse([u - r_, v - r_, u + r_, v + r_], fill=1)
     built = np.asarray(ex_img, bool) | np.asarray(pa_img, bool)      # ways (+ 0.4 m), footprints, docks, squares
+    # drivable lanes get a wider berth (+ 1 m each side, + 2 m around every node: junction fillets, driveways)
+    drive_img, dd = canvas()
+    for w in roads:
+        if w.get('tunnel') or w.get('indoor') or w.get('area') or w['kind'] in (
+                'footway', 'path', 'steps', 'cycleway', 'bridleway', 'track', 'pedestrian', 'corridor'):
+            continue
+        p = w['pts']; pts = [px(p[i], p[i + 1]) for i in range(0, len(p), 2)]
+        wd = w.get('width', 3) + 2.0
+        dd.line(pts, fill=1, width=max(1, int(round(wd / RES))), joint='curve')
+        r_ = (w.get('width', 3) / 2 + 2.0) / RES
+        for u, v in (pts[0], pts[-1]):
+            dd.ellipse([u - r_, v - r_, u + r_, v + r_], fill=1)
+    built = built | np.asarray(drive_img, bool)
     excl_hard = np.asarray(ex_img, bool) | np.asarray(bad_img, bool) | water_land_mask()
     excl_hard = ndi.binary_dilation(excl_hard, iterations=1)  # 0.5 m margin: kerbs, wall feet
     excl = (excl_hard | ndi.binary_dilation(np.asarray(pa_img, bool), iterations=1)) & ~cut_lawn
@@ -380,7 +393,9 @@ def load_trees():
     a = np.frombuffer(b, np.uint8, n * 11, 8).reshape(n, 11)
     xz = a[:, :4].copy().view('<i2').astype(np.float64) / 10
     h = a[:, 4] / 4.0
-    return xz, h, a[:, 5] / 10.0 * 1.1, h * np.array(CROWN_BASE)[np.minimum(a[:, 6], 9)]   # xz, top, crownR, crownBase
+    sp, lift = a[:, 6] & 15, (a[:, 6] >> 4) & 3                      # species byte: + 16 × lift, + 128 on paving
+    cb = np.maximum(np.array(CROWN_BASE)[np.minimum(sp, 9)], np.array([0, 0.3, 0.48, 0.68])[lift])
+    return xz, h, a[:, 5] / 10.0 * 1.1, h * cb   # xz, top, crownR, crownBase (lifted crowns clear the street)
 
 def seg_dist(px, pz, s):
     ax, az, bx, bz = s[:4]

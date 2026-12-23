@@ -1,0 +1,170 @@
+[
+  {
+    "id": "slopes-01",
+    "status": "fixed",
+    "note": "Both Chemin de Brillancourt (p139) and Rue de l'Eglise Anglaise (p011) now hold a clean chase-camera standoff behind the rider with zero clipping into the rider mesh.",
+    "image": "p139-chemin-de-brillancourt-chase.png"
+  },
+  {
+    "id": "slopes-02",
+    "status": "improved",
+    "note": "The floating handrails and right stone abutment terrain cone are cleaned up, but the concrete pedestrian staircase on the left abutment is still mangled into disconnected, crooked overhanging stair flights over a steep dark bank.",
+    "image": "custom/c05-p057-delices-bridge.png"
+  },
+  {
+    "id": "slopes-03",
+    "status": "not_fixed",
+    "note": "The upper paper-thin beige roof slab at p051, the two cantilevered white slabs on Avenue de la Harpe (p003), and the huge elevated slab spanning the SBB rail yard (p021-right) still float unsupported in mid-air.",
+    "image": "custom/c04-p051-floating-slab.png"
+  },
+  {
+    "id": "slopes-04",
+    "status": "improved",
+    "note": "Rebuilt cars now feature crisp body silhouettes, wing mirrors, clean rectangular taillights, and randomized Swiss VD license plates, though windshields, rear windows, and front grilles still render as opaque matte-black surfaces with no reflection or interior depth.",
+    "image": "p006-avenue-edouard-dapples-left.png"
+  },
+  {
+    "id": "slopes-05",
+    "status": "improved",
+    "note": "Cars buried in foliage on Avenue de l'Elysee (p142) are gone, but parked cars still straddle sidewalks (p016, p091), vehicles still drive across curbs and sidewalks (p044, p103, p106, p118), a car buries its nose into the Delices stair wall (c06), and traffic cars still intersect each other (p146) and drive straight through the rider (f02, p013).",
+    "image": "p044-avenue-juste-olivier-chase.png"
+  },
+  {
+    "id": "slopes-06",
+    "status": "fixed",
+    "note": "The grey trolleybus/utility pole has been moved ~2 m clear to the right of the Jardin botanique bus shelter canopy and no longer pierces the roof.",
+    "image": "custom2/f05-p066-shelter-closeup.png"
+  },
+  {
+    "id": "slopes-07",
+    "status": "improved",
+    "note": "New concrete retaining walls now cover several formerly sandy slopes (p018, p050, p149), but Quai Jurigoz at p047 is still a bare pale-beige sand embankment and the new retaining walls introduce severe sawtooth terrain pyramids bursting through their bases.",
+    "image": "p018-quai-jurigoz-chase.png"
+  },
+  {
+    "id": "slopes-08",
+    "status": "improved",
+    "note": "The articulated TL bus on Avenue William-Fraisse now has a properly aligned black ribbed accordion bellows and tree crowns are lifted cleanly above the bus lane, while trolleybus rear fascia/pole alignment could not be re-observed in the current traffic timing at p150.",
+    "image": "p002-avenue-william-fraisse-chase.png"
+  },
+  {
+    "id": "slopes-09",
+    "status": "improved",
+    "note": "Sunlit bushes no longer blow out to glaring white, but large bushes with exposed dark solid inner spheres still sit directly in paved intersections (p029, p027-right, p104) and full-size trees still grow straight out of bare asphalt carriageways without tree pits (p122, p036, p078-left).",
+    "image": "p029-avenue-de-florimont-chase.png"
+  },
+  {
+    "id": "slopes-10",
+    "status": "fixed",
+    "note": "Sunlit asphalt roads and sidewalks now retain natural matte grey values and surface texture without pure-white specular blowout across all previously affected streets.",
+    "image": "p104-chemin-de-montolivet-chase.png"
+  },
+  {
+    "id": "slopes-11",
+    "status": "improved",
+    "note": "First-person rider hands, thumbs, and wrists on the handlebars are much cleaner and more natural (c01), but both bicycle tires and the rider's left shoe still sink ~10-15 cm beneath the asphalt surface (c03b).",
+    "image": "custom/c03b-rider-front-cam.png"
+  },
+  {
+    "id": "slopes-12",
+    "status": "not_fixed",
+    "note": "At p058 the solid dark grey building wall still dead-ends the mapped path with the exact same vertical daylight corner slit and floating horizontal beige bar, and p087 still has the blank overhanging wall grazing the route.",
+    "image": "p058-unnamed-chase.png"
+  },
+  {
+    "id": "slopes-13",
+    "status": "fixed",
+    "note": "The dangling upward-angled SBB railway catenary wires terminating in empty sky above Quai Jurigoz are completely gone, leaving only valid gantry-supported spans.",
+    "image": "p045-quai-jurigoz-left.png"
+  },
+  {
+    "id": "slopes-14",
+    "status": "not_fixed",
+    "note": "Cobblestone gutters still dead-end abruptly at intersections (p098, p128), detached standalone concrete curb blocks still jut into junctions (f01-p092), and sharp polygonal sidewalk/asphalt wedges still cut across carriageways (p114, p136, p146).",
+    "image": "p098-chemin-vermont-chase.png"
+  },
+  {
+    "id": "slopes-15",
+    "status": "improved",
+    "note": "Eglise Anglaise (Christ Church Lausanne) is now convincingly modeled as a Neo-Gothic stone church with arched lancet windows, buttresses, spire, and slate roof, though the massive blank windowless concrete wall on Chemin de Montolivet (p147) remains.",
+    "image": "p054-avenue-de-l-eglise-anglaise-chase.png"
+  },
+  {
+    "id": "slopes-16",
+    "status": "not_fixed",
+    "note": "The pale beige terrain embankment still bulges directly across and completely buries the right-hand open-air Metro M2 concrete track immediately north of the Chemin des Delices overpass.",
+    "image": "custom/c06-p057-m2-overpass-top.png"
+  },
+  {
+    "id": "slopes-17",
+    "status": "improved",
+    "note": "Sparkling dashed white z-fighting seams along horizontal stringcourses are gone on p072 and p102-right, though overlapping building parts still slice upper-floor windows horizontally in half (c10-p139) and faint horizontal seam lines persist on a few walls (p029).",
+    "image": "p072-avenue-floreal-chase.png"
+  },
+  {
+    "id": "slopes-18",
+    "status": "improved",
+    "note": "Shop awning side flaps now hang cleanly downward and step properly along sloped streets (p015-right, p105-left), but blocky low-resolution rectangular shop window interiors and green grass strips poking through the Boulevard de Grancy retail sidewalk (p012-right) remain.",
+    "image": "p015-avenue-d-ouchy-right.png"
+  },
+  {
+    "id": "slopes-19",
+    "status": "not_fixed",
+    "note": "Blue parking lines still slice through the white 30 ZONE stencil on Chemin du Closelet (p016), yellow dashed bike lanes still cross through 30 ZONE (p067) and bus-bay zig-zags (p003, f05-p066), and bus zig-zags still overlap cobblestone gutters (p150).",
+    "image": "p016-chemin-du-closelet-chase.png"
+  },
+  {
+    "id": "slopes-20",
+    "status": "improved",
+    "note": "The four duplicate traffic signal poles on Avenue de Montchoisi are now consolidated onto two clean shared poles, but the pedestrian signal heads still face vehicle traffic instead of across the zebra crossing and the right-lane stop bar is still missing.",
+    "image": "p109-avenue-de-montchoisi-chase.png"
+  },
+  {
+    "id": "slopes-21",
+    "status": "fixed",
+    "note": "The dark horizontal ring seam ~40-50 cm up deciduous tree trunks is completely eliminated across the district and upper branching looks much cleaner.",
+    "image": "custom/c09-p011-cam-clip-context.png"
+  },
+  {
+    "id": "slopes-22",
+    "status": "not_fixed",
+    "note": "Residential entrance and garage doors remain flat, featureless dark brown rectangles with no frame, recess, handle, or threshold, frequently floating ~1 m above sloped sidewalks (p054, p044, p143) while adjacent ground-floor windows sink partway into the pavement (p048-right).",
+    "image": "p102-chemin-vermont-right.png"
+  },
+  {
+    "id": "slopes-23",
+    "status": "improved",
+    "note": "Pedestrians now stand grounded on sidewalks rather than floating, but they still retain stiff mannequin proportions and still spawn or stand directly merged inside each other (p150-left) or inside roadside trees and bushes (p150-left, p150-chase).",
+    "image": "p150-avenue-charles-ferdinand-ram-left.png"
+  },
+  {
+    "id": "slopes-24",
+    "status": "not_fixed",
+    "note": "Villa gable roofs on Avenue Charles Ferdinand Ramuz still exhibit the same detached bright beige triangular fascia slabs protruding sharply from the eaves, and pitched brown roofs now also show scattered bright white pinhole speckles.",
+    "image": "p150-avenue-charles-ferdinand-ram-chase.png"
+  },
+  {
+    "id": "slopes-25",
+    "status": "fixed",
+    "note": "Sports grounds near Chemin Eugene-Grasset and Avenue de l'Elysee now render with real red-clay tennis courts, white court markings, and lined asphalt pitches (p036-right), and Piscine de Montchoisi now displays a turquoise outdoor pool basin (p141-left).",
+    "image": "p114-chemin-eugene-grasset-left.png"
+  },
+  {
+    "id": "slopes-26",
+    "status": "fixed",
+    "note": "Both the oversized smooth curved tar-crack loops and the razor-straight longitudinal centerline seam are completely gone, leaving clean realistic weathered asphalt.",
+    "image": "p021-chemin-du-treyblanc-chase.png"
+  },
+  {
+    "id": "slopes-27",
+    "status": "improved",
+    "note": "Bus shelter timetable boards now display a crisp blue-header Horaire schedule graphic instead of placeholder bars (p150-left), but shelter glass still shows a milky smudge and TL bus stop totems visibly lean ~8 degrees off-vertical on sloped sidewalks (p150-left, p066-right).",
+    "image": "p150-avenue-charles-ferdinand-ram-left.png"
+  },
+  {
+    "id": "slopes-28",
+    "status": "improved",
+    "note": "Direct-sun highlight clipping on pale cream apartment facades is calmer than in round 1, though sunlit light-plaster buildings still look slightly flat with minimal ambient occlusion around window reveals (p122, p048-right).",
+    "image": "p122-avenue-floreal-chase.png"
+  }
+]

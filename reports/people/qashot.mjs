@@ -9,7 +9,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=metal'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const load = async () => {
-  await page.goto('http://127.0.0.1:5284/?skipIntro');
+  await page.goto('http://127.0.0.1:5284/?skipIntro' + (process.env.QS || ''));
   await page.waitForFunction(() => window.__game?.ready === true && typeof window.__game.setCamera === 'function', null, { timeout: 240000 });
 };
 await load();
@@ -24,6 +24,7 @@ for (const v of views) {
       await page.waitForFunction(() => window.__game?.state !== 'loading', null, { timeout: 90000, polling: 250 });
       await page.waitForTimeout(v.wait || 2500);
       if (v.eval && !v.teleport) await page.evaluate(v.eval);
+      await page.evaluate(() => { if (window.__game?.ctx?.player) window.__game.ctx.player.inputOverride = null; }).catch(() => {});
       if (v.cam) await page.evaluate((c) => window.__game.setCamera(...c), v.cam);
       await page.waitForTimeout(300);
       const now = await page.evaluate(() => [performance.timeOrigin, window.__game?.state]);

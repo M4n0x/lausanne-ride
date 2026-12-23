@@ -71,7 +71,7 @@ const poste = {
   // under it: it floated over the roof in game (visual QA stfrancois-02), so it is dropped
   trimWall: (f) => f.y[0] > 526 && inBox(f.mid[0], f.mid[1], POSTE_BOX),
   trimRoof: ([x, y, z]) => y > 526 && inBox(x, z, POSTE_BOX),
-  noGap: [[-91.5, -576.5, -90, -575]], // the footway round the north-west corner runs on the wall line
+  noGap: [[-91.5, -576.5, -90, -575], [-103, -536, -98.5, -531]], // footways round the north-west and west-rear corners run on the wall line
   style(f, { facets }) {
     const north = { hd: 13, at: [-52.6, -570.4], r: 2, min: 40 };
     if (is(f, north) && f.y[1] > 510) { const [a, b] = range(facets, { ...north, min: 60 }); return { kind: 'poste', a, b, pav: 11.75, bays: 13 }; }

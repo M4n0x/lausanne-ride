@@ -7,6 +7,7 @@ import assets from '../../src/core/assets.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { CollisionWorld, pointInRing } from '../../src/physics/collision.js';
 import { decodeAreas } from '../../src/world/roads/build.js';
+import { colliderShapes } from '../../src/world/hero-lakeside/models.js';
 import { registerColliders as buildings } from '../../src/world/buildings/colliders.js';
 import { dockLayout } from '../../src/world/docks/layout.js';
 import { loadExclusions } from './exclusions.mjs';
@@ -196,7 +197,32 @@ const onBank = (t) => Array.from({ length: 16 }, (_, a) => [Math.cos(a * Math.PI
 for (let i = trees.length - 1; i >= 0; i--) if (trees[i].type === TYPE.YOUNG && onBank(trees[i])) { trees.splice(i, 1); steep.dropped++; }
 console.log({ steep });
 
-// Bus clearance: where a crown reaches over a drivable lane, nothing may hang below 4.5 m above the road.
+// Ground cover: the grass mask and the rendered paved areas.
+const gz = (p) => gunzipSync(fs.readFileSync(new URL(p, root)));
+const grass = gz('public/data/grass/mask.bin.gz'); // u8 density, 2500 x 3000 at 1 m, row 0 = north
+const near3 = [-3, -2, -1, 0, 1, 2, 3];
+const lawn = (x, z) => near3.some((i) => near3.some((j) => grass[(Math.floor(z + 1500) + j) * 2500 + Math.floor(x + 1250) + i] > 0));
+const areaBytes = gz('public/data/roads/areas.bin.gz');
+const areas = decodeAreas(areaBytes.buffer.slice(areaBytes.byteOffset, areaBytes.byteOffset + areaBytes.length));
+const squaresOf = (mats) => {
+ const squares = new Map();
+ for (const mat of mats) {
+  const { xz, idx } = areas[mat] || { idx: [] };
+  for (let i = 0; i < idx.length; i += 3) {
+    const tri = [0, 1, 2].map((k) => [xz[idx[i + k] * 2] / 20, xz[idx[i + k] * 2 + 1] / 20]);
+    const xs = tri.map((p) => p[0]), zs = tri.map((p) => p[1]);
+    for (let a = Math.floor(Math.min(...xs) / 4); a <= Math.floor(Math.max(...xs) / 4); a++)
+      for (let b = Math.floor(Math.min(...zs) / 4); b <= Math.floor(Math.max(...zs) / 4); b++) {
+        const k = `${a},${b}`; if (!squares.has(k)) squares.set(k, []); squares.get(k).push(tri);
+      }
+  }
+}
+ return (x, z) => (squares.get(`${Math.floor(x / 4)},${Math.floor(z / 4)}`) || []).some((t) => pointInRing(x, z, t.flat()));
+};
+const inAsphalt = squaresOf(['asphalt']), inSquare = squaresOf(['pavers', 'slabs']);
+
+// Carriageway: trunks keep 1.4 m from every drivable lane edge and out of asphalt areas; move away or drop.
+const DRIVABLE = /^(primary|secondary|tertiary|residential|unclassified|living_street|service|busway|bus_guideway)(_link)?$/;
 const lanes = new Map();
 const addLane = (p, half) => {
   for (let i = 0; i + 3 < p.length; i += 2) {
@@ -207,13 +233,75 @@ const addLane = (p, half) => {
       }
   }
 };
-const DRIVABLE = /^(primary|secondary|tertiary|residential|unclassified|living_street|service|busway|bus_guideway)(_link)?$/;
 for (const w of roads.ways) if (!w.tunnel && !w.indoor && DRIVABLE.test(w.kind)) addLane(w.pts, w.width / 2);
 for (const l of JSON.parse(fs.readFileSync(new URL('public/data/traffic/network.json', root))).links) addLane(l[8], l[3] / 2);
+const onRoad = (x, z) => inAsphalt(x, z) || (lanes.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []).some(([x0, z0, x1, z1, half]) => {
+  const dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - x0 - dx * u, z - z0 - dz * u) < half + 1.4;
+});
+const free = (x, z) => !onRoad(x, z) && slope(x, z) < STEEP && !roadHit(x, z, CLEAR) && !inBuilding(x, z) && !hf.isLake(x, z) && !nearDock(x, z) && !occupied(x, z) && inCore(x, z);
+const road = { moved: 0, dropped: 0 };
+for (let i = trees.length - 1; i >= 0; i--) {
+  const t = trees[i];
+  if (!onRoad(t.x, t.z)) continue;
+  let spot = null;
+  for (let d = 0.5; d <= 3 && !spot; d += 0.5) {
+    for (let a = 0; a < 16 && !spot; a++) {
+      const x = Math.round((t.x + Math.cos(a * Math.PI / 8) * d) * 10) / 10, z = Math.round((t.z + Math.sin(a * Math.PI / 8) * d) * 10) / 10;
+      if (free(x, z)) spot = [x, z];
+    }
+  }
+  if (spot) { [t.x, t.z] = spot; road.moved++; } else { trees.splice(i, 1); road.dropped++; }
+}
+// A bare strip squeezed between two roads reads as tarmac: no tree there unless it is lawn.
+const carriageways = roads.ways.filter((w) => !w.tunnel && !w.indoor && DRIVABLE.test(w.kind));
+for (let i = trees.length - 1; i >= 0; i--) {
+  const t = trees[i];
+  if (lawn(t.x, t.z)) continue;
+  const names = new Set();
+  for (const w of carriageways) {
+    for (let k = 0; k + 3 < w.pts.length; k += 2) {
+      const [x0, z0, x1, z1] = w.pts.slice(k, k + 4), dx = x1 - x0, dz = z1 - z0;
+      const u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < w.width / 2 + 2.5) { names.add(w.name || w.kind); break; }
+    }
+  }
+  if (names.size > 1) { trees.splice(i, 1); road.dropped++; }
+}
+console.log({ road });
+
+// Musée Olympique colonnade: crown and trunk stay 1.5 m clear of every column.
+const lakeside = JSON.parse(fs.readFileSync(new URL('public/data/hero-lakeside/lakeside.json', root)));
+const columns = colliderShapes(lakeside, (x, z) => hf.getHeight(x, z)).filter((c) => c.id.includes(':col'));
+const colonnade = { narrowed: 0, dropped: 0 };
+for (let i = trees.length - 1; i >= 0; i--) {
+  const t = trees[i];
+  const gap = Math.min(...columns.map((c) => Math.hypot(t.x - c.circle[0], t.z - c.circle[1]) - c.circle[2]));
+  if (gap >= t.radius * 1.15 + 1.5) continue;
+  const fit = (gap - 1.5) / 1.15;
+  if (fit >= 1.5) { t.radius = fit; colonnade.narrowed++; } else { trees.splice(i, 1); colonnade.dropped++; }
+}
+console.log({ columns: columns.length, colonnade });
+
+// No thickets of poles: tall trunks keep 4 m apart, others 2 m (the taller tree stays).
+const kept = new Map(), before = trees.length;
+const thinned = [...trees].sort((a, b) => b.height - a.height).filter((t) => {
+  const i = Math.floor(t.x / 8), j = Math.floor(t.z / 8);
+  for (let a = i - 1; a <= i + 1; a++)
+    for (let b = j - 1; b <= j + 1; b++)
+      for (const o of kept.get(`${a},${b}`) || []) if (Math.hypot(o.x - t.x, o.z - t.z) < (Math.min(o.height, t.height) > 15 ? 4 : 2)) return false;
+  const k = `${i},${j}`; if (!kept.has(k)) kept.set(k, []); kept.get(k).push(t);
+  return true;
+});
+const stay = new Set(thinned);
+for (let i = trees.length - 1; i >= 0; i--) if (!stay.has(trees[i])) trees.splice(i, 1);
+console.log({ thinned: before - trees.length });
+
+// Bus clearance: where a crown reaches over a drivable lane, nothing may hang below 4.5 m above the road.
 const models = [createModels(0), createModels(1)];
 const lowest = Array.from({ length: SPECIES_COUNT }, (_, type) =>
   Math.min(...models.flatMap((m) => Array.from({ length: VARIANTS }, (_, v) => leafBottom(m[type * VARIANTS + v])))));
-const clearance = { lift1: 0, lift2: 0, narrowed: 0 };
+const clearance = { lift1: 0, lift2: 0, lift3: 0, narrowed: 0 };
 for (const t of trees) {
   // highest road surface under this crown, and the distance to the nearest lane edge
   let gap = Infinity, road = -Infinity;
@@ -234,27 +322,26 @@ for (const t of trees) {
 }
 console.log({ clearance });
 
-// Paving: a tree there gets a cast-iron grate. Paved = in a rendered square, or beside a way with no lawn around.
-const gz = (p) => gunzipSync(fs.readFileSync(new URL(p, root)));
-const grass = gz('public/data/grass/mask.bin.gz'); // u8 density, 2500 x 3000 at 1 m, row 0 = north
-const near3 = [-3, -2, -1, 0, 1, 2, 3];
-const lawn = (x, z) => near3.some((i) => near3.some((j) => grass[(Math.floor(z + 1500) + j) * 2500 + Math.floor(x + 1250) + i] > 0));
-const areaBytes = gz('public/data/roads/areas.bin.gz');
-const areas = decodeAreas(areaBytes.buffer.slice(areaBytes.byteOffset, areaBytes.byteOffset + areaBytes.length));
-const squares = new Map();
-for (const mat of ['pavers', 'asphalt', 'slabs']) {
-  const { xz, idx } = areas[mat] || { idx: [] };
-  for (let i = 0; i < idx.length; i += 3) {
-    const tri = [0, 1, 2].map((k) => [xz[idx[i + k] * 2] / 20, xz[idx[i + k] * 2 + 1] / 20]);
-    const xs = tri.map((p) => p[0]), zs = tri.map((p) => p[1]);
-    for (let a = Math.floor(Math.min(...xs) / 4); a <= Math.floor(Math.max(...xs) / 4); a++)
-      for (let b = Math.floor(Math.min(...zs) / 4); b <= Math.floor(Math.max(...zs) / 4); b++) {
-        const k = `${a},${b}`; if (!squares.has(k)) squares.set(k, []); squares.get(k).push(tri);
+// Grates: only in paving (squares, footways, sidewalks), never on lawn or ground steeper than 8 %.
+const walks = new Map();
+for (const w of roads.ways) {
+  if (w.tunnel || w.indoor) continue;
+  const walk = /^(footway|pedestrian)$/.test(w.kind), reach = walk ? w.width / 2 + 1.2 : DRIVABLE.test(w.kind) ? w.width / 2 + 2.5 : 0;
+  if (!reach) continue;
+  for (let i = 0; i + 3 < w.pts.length; i += 2) {
+    const g = [w.pts[i], w.pts[i + 1], w.pts[i + 2], w.pts[i + 3], reach];
+    for (let a = Math.floor((Math.min(g[0], g[2]) - 9) / CELL); a <= Math.floor((Math.max(g[0], g[2]) + 9) / CELL); a++)
+      for (let b = Math.floor((Math.min(g[1], g[3]) - 9) / CELL); b <= Math.floor((Math.max(g[1], g[3]) + 9) / CELL); b++) {
+        const k = `${a},${b}`; if (!walks.has(k)) walks.set(k, []); walks.get(k).push(g);
       }
   }
 }
-const inSquare = (x, z) => (squares.get(`${Math.floor(x / 4)},${Math.floor(z / 4)}`) || []).some((t) => pointInRing(x, z, t.flat()));
-for (const t of trees) t.paved = inSquare(t.x, t.z) || (roadHit(t.x, t.z, 1.6) !== null && !lawn(t.x, t.z));
+const segDist = (x, z, [x0, z0, x1, z1]) => {
+  const dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - x0 - dx * u, z - z0 - dz * u);
+};
+const byWalk = (x, z) => (walks.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []).some((g) => segDist(x, z, g) < g[4]);
+for (const t of trees) t.paved = slope(t.x, t.z) < 0.08 && !lawn(t.x, t.z) && (inSquare(t.x, t.z) || byWalk(t.x, t.z));
 console.log({ paved: trees.filter((t) => t.paved).length });
 
 const bin = gzipSync(encodeTrees(trees), { level: 9 });

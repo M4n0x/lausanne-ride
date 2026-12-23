@@ -130,3 +130,37 @@ The mouth reads as a frown in the low k2 and k5 views; it's fine at normal camer
 - `node --test test/bike-model.test.js` passes 9/9 (rider and camera rig).
 - `npm test` passes 317/320. The 3 failures are in other layers: buildings shopfront panels, building geometry budgets, and "data: compact and small".
 - Rides logged no rider errors. During the shoot, two errors came from other agents' layers: a syntax error in `terrain/ground-shader.js` at 03:29, fixed by its owner a minute later, and `hero-flon/models.js:991` (`yMax` of undefined).
+
+## Round 3: Gemini w10 (reports/visual-qa/w10, key "rider-bike")
+
+**Sheet:** [before-after-r3.png](before-after-r3.png): low side and low front views of the wheels at Ouchy (−440, 797) and Avenue d'Ouchy (−175.5, −29.1), and saddle close-ups at the Gare and Ouchy. Before is on the left, after on the right. All shots are in [study/r3-before/](study/r3-before/) and [study/r3-after/](study/r3-after/), and the views are in [r3.json](r3.json).
+
+**Wheel and shoe sink (ouchy-w10-09, slopes-w10-09).** The model is not offset: physics y equals the heightfield exactly, and the tyre's outer radius is 0.35 m with its bottom at physics y. The drawn road (`roads:tile:*`) sits higher than the heightfield:
+
+| spot | drawn road − tyre bottom, before (F / R) | after (F / R) |
+|---|---|---|
+| Quai de Belgique (−440, 797) | 3.2 / 2.7 cm | 0.5 / 0.0 cm |
+| Avenue d'Ouchy (−175.5, −29.1) | 0.7 / 1.2 cm | −0.7 / −0.2 cm |
+| Place de la Gare (−365, −344) | 0.9 / 1.4 cm | −0.3 / 0.2 cm |
+
+Positive values mean the tyre sinks into the road; negative values mean it sits above it.
+
+The excess over the designed 6 mm asphalt level comes from `src/world/roads/build.js`. A ribbon has only 2–3 height columns across its width, and the "simplify" pass drops samples, so the ribbon bridges concave ground as a chord.
+
+The fix is in `bike-model.js` only; there are no physics changes:
+- Every 2.5 m of travel, the road-tile triangles within 4.5 m are copied into a preallocated buffer (≤ 4096 triangles, 0.25 ms per gather).
+- Each frame, the drawn height under each wheel's contact point lifts the whole model by the largest positive gap. The lift is capped at 8 cm and smoothed. Only roads within −5/+12 cm of the contact count, so bridges overhead are ignored.
+- The planted shoe moves with the model.
+- No per-frame allocations.
+
+For the roads owner, the cleaner long-term fix is to keep ribbon interiors within a few mm of `hf + level·LV`: add cross columns on wide roads, or bound the simplify error against the heightfield. The model lift then drops to the 6 mm asphalt level.
+
+**Saddle springs (gare-w10-12).** The coils stood on 3.5 mm rails that vanish at chase distance. The rails are now 4.5 mm. Each coil sits on a steel spring seat, and a cross-bar joins the two rail ends under the coils, the "U" of a sprung saddle frame, so the springs read as standing on the frame the post clamp holds.
+
+**Conifer branches across the chase view (flon-w10-24):** not changed. It needs foliage fading near the camera line in the trees layer, or a camera-rig crown rule. Neither is simple from the rider side.
+
+**Budget and tests:**
+- The model is 52,052 triangles, 6 draw calls, 24 bones.
+- The bike model and camera rig tests pass 9/9.
+- `npm test` passes 323/324. The one failure, "placement: shipped parked cars pass every rule", is in the traffic layer.
+- The shoots logged no game errors.

@@ -111,7 +111,7 @@ out.belair = BEL;
   out.terrace = {
     id: 800, name: 'Terrasse Jean-Monnet (roof of Rue de Genève 2–6, "la Banane")',
     tris: up.map((t) => t.v.flat().map((v) => +v.toFixed(2))),
-    south: osmT.slice(1, 15), north: osmT.slice(15).reverse(),
+    south: osmT.slice(1, 15), north: [osmT[0], ...osmT.slice(15).reverse()],
   };
 }
 

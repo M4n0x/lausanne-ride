@@ -1,9 +1,10 @@
 # before | after sheets for the w9 QA findings: reports/facades/w9/sheets/<id>.png and grouped pages
 import json, os, sys
 from PIL import Image, ImageDraw
-R = 'reports/facades/w9'
+W = os.environ.get('QA_W', 'w9')
+R = f'reports/facades/{W}'
 os.makedirs(f'{R}/sheets', exist_ok=True)
-qa = {f['id']: f for v in json.load(open('reports/visual-qa/w9/by-owner.json')).values() for f in v}
+qa = {f['id']: f for v in json.load(open(f'reports/visual-qa/{W}/by-owner.json')).values() for f in v}
 ids = sorted(f[:-4] for f in os.listdir(f'{R}/after') if f.endswith('.png') and not f.startswith('_'))
 tiles = []
 for i in ids:

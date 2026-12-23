@@ -715,6 +715,36 @@ for (gi, gj), (a, b) in grid_nodes.items():
         ng += 1
 print(f"platform-sided stops {nplat}; standing spots clear of props: moved {spot_fix['moved']}, dropped {spot_fix['dropped']}"); print(f'anchors {len(anchors)} (bus stops {nstop}, group slots {ng})  ({time.time() - t0:.1f}s)')
 
+# ------------------------------------------------------------------ clearances
+_grid = {}
+def add_pt(x, z):
+    _grid.setdefault((int(x // 1), int(z // 1)), []).append((x, z))
+def near_pts(x, z):
+    gx, gz = int(x // 1), int(z // 1)
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            yield from _grid.get((gx + i, gz + j), ())
+# lanes: centre line +- halfWidth must stay 0.35 m off façades (walkers spread across the width)
+nclamp = 0
+for k, (a, b, p, kd, hw) in enumerate(edge_list):
+    if hw <= 0:
+        continue
+    seg = LineString([(nodes2[a][0], nodes2[a][1]), (nodes2[b][0], nodes2[b][1])])
+    d = min((buildings[i].distance(seg) for i in btree.query(seg.buffer(hw + 0.4))), default=99)
+    if d < hw + 0.35:
+        edge_list[k] = (a, b, p, kd, max(0.0, d - 0.35))
+        nclamp += 1
+# standing / sitting spots never share a body's space (adjacent benches, a group slot next to a stop spot)
+keep = []
+for an in sorted(anchors, key=lambda t: t[4] not in (0, 1, 4)):  # seats first
+    x, z = an[0], an[1]
+    if any(math.hypot(x - u, z - v) < 0.55 for (u, v) in near_pts(x, z)):
+        continue
+    keep.append(an); add_pt(x, z)
+ndup = len(anchors) - len(keep)
+anchors = keep
+print(f'lanes clamped off façades {nclamp}, overlapping spots dropped {ndup}')
+
 # ------------------------------------------------------------------ write
 OUT.mkdir(parents=True, exist_ok=True)
 REPORT.mkdir(parents=True, exist_ok=True)

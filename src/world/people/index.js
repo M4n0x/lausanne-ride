@@ -68,7 +68,7 @@ function lineup(ctx, renderer) {
   const n = 40;
   const C = renderer.clips;
   const c = {
-    n, live: n, active: new Uint8Array(n).fill(1),
+    n, live: n, active: new Uint8Array(n).fill(1), mode: new Uint8Array(n).fill(2), // same shape as the crowd (traffic / audio read it)
     x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), h: new Float32Array(n), s: new Float32Array(n),
     animA: new Float32Array(n * 4), animB: new Float32Array(n * 4), look0: new Float32Array(n * 4), look1: new Float32Array(n * 4),
     phase: new Float32Array(n), clip: [],

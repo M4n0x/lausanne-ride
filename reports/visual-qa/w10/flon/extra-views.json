@@ -1,0 +1,123 @@
+[
+  {
+    "name": "x01-europe-overview",
+    "cam": [-295, 505, -755, -245, 482, -700],
+    "wait": 2000
+  },
+  {
+    "name": "x02-europe-metro",
+    "cam": [-255, 483, -725, -285, 483, -695],
+    "wait": 1500
+  },
+  {
+    "name": "x03-grand-pont-arches",
+    "cam": [-248, 483, -700, -210, 486, -715],
+    "wait": 1500
+  },
+  {
+    "name": "x04-pont-chauderon-side",
+    "cam": [-832, 484, -842, -792, 484, -858],
+    "wait": 2000
+  },
+  {
+    "name": "x05-terrasse-slab-overview",
+    "cam": [-370, 518, -825, -330, 490, -860],
+    "wait": 1500
+  },
+  {
+    "name": "x06-tour-bel-air",
+    "cam": [-310, 500, -850, -375, 520, -915],
+    "wait": 1500
+  },
+  {
+    "name": "x07-flon-sinkhole",
+    "cam": [-398, 483, -762, -415, 476, -772],
+    "wait": 1500
+  },
+  {
+    "name": "x08-montbenon-casino",
+    "cam": [-665, 492, -715, -675, 494, -765],
+    "wait": 1500
+  },
+  {
+    "name": "x09-charmettes-closeup",
+    "cam": [-402, 491, -582, -370, 489, -586],
+    "wait": 1500
+  },
+  {
+    "name": "x10-flon-miroiterie-mercier",
+    "cam": [-472, 484, -818, -518, 486, -798],
+    "wait": 1500
+  },
+  {
+    "name": "x11-rider-front",
+    "teleport": [-501.1, -826, -1.229],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x + fx*2.4 + rx*1.4, s.y + 1.4, s.z + fz*2.4 + rz*1.4, s.x, s.y + 1.0, s.z); })()",
+    "wait": 1500
+  },
+  {
+    "name": "x12-rider-pedalling",
+    "teleport": [-501.1, -826, -1.229],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 };",
+    "wait": 2500
+  },
+  {
+    "name": "x13-first-person",
+    "teleport": [-225.4, -686.2, 1.685],
+    "eval": "__game.ctx.player.inputOverride = { throttle: 0.7, steer: 0 }; __game.ctx.player.cameraRig.setMode('first');",
+    "wait": 2500
+  },
+  {
+    "name": "x14-traffic-motion",
+    "teleport": [-803.9, -787.6, -1.636],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 };",
+    "wait": 3000
+  },
+  {
+    "name": "x15-europe-metro-train",
+    "cam": [-265, 492, -738, -280, 481, -708],
+    "wait": 1500
+  },
+  {
+    "name": "x16-pont-chauderon-clean",
+    "cam": [-820, 496, -825, -792, 487, -860],
+    "wait": 1500
+  },
+  {
+    "name": "x17-montbenon-palais-casino",
+    "cam": [-640, 496, -735, -678, 494, -768],
+    "wait": 1500
+  },
+  {
+    "name": "x18-rider-hands-closeup",
+    "teleport": [-501.1, -826, -1.229],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x - fx*0.35 + rx*0.55, s.y + 1.25, s.z - fz*0.35 + rz*0.55, s.x + fx*0.45, s.y + 0.98, s.z + fz*0.45); })()",
+    "wait": 1200
+  },
+  {
+    "name": "x19-first-person-static",
+    "teleport": [-501.1, -826, -1.229],
+    "eval": "__game.ctx.player.inputOverride = { throttle: 0, steer: 0 }; __game.ctx.player.cameraRig.setMode('first');",
+    "wait": 1500
+  },
+  {
+    "name": "x20-tour-bel-air-front",
+    "cam": [-345, 504, -858, -365, 520, -908],
+    "wait": 1500
+  },
+  {
+    "name": "x21-interface-flon-pavilion",
+    "cam": [-295, 486, -715, -262, 486, -702],
+    "wait": 1500
+  },
+  {
+    "name": "x22-terrasse-deck-top",
+    "cam": [-315, 502, -845, -355, 496, -865],
+    "wait": 1500
+  },
+  {
+    "name": "x23-grand-pont-piers-under",
+    "cam": [-235, 482, -730, -210, 485, -690],
+    "wait": 1500
+  }
+]

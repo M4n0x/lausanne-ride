@@ -207,3 +207,16 @@ About 75 cells move. On the 2 m grid, the step takes one cell.
 to its low level (never to lake level, never on riding cells, buildings, decks). Exception box
 `RW_RIDE_OK` (flon-10, Grand-Pont sidewalk 1068999150): the upper way's riding cells may rise to its own level.
 Re-run `pipeline/walls/build.py --heights`, quays and landmarks afterwards.
+
+### Wave 10: metro bed after walls, stairwells, façade aprons
+
+- **10 / 10b, metro bed.** `MB_SINK` is now 0. The bed sits at track level, so the metro re-bake, which takes the band
+  minimum, no longer lowers the track on every round. After stage 12 (retaining walls), the bed's core is imposed again
+  (centreline + 3 m). This includes riding corners within `MB_BALLAST` (1.6 m) of the centreline, such as the footway
+  beside the M2 north of Délices.
+- **13, stairwells** (`STAIRWELLS`, currently the Voie du Chariot pit at (−388.5, −771.5), r 4 m). The shaft gets a
+  flat floor at the landing level (the pit's 10th percentile). A 2.5 m rim follows the nearest plaza cell outside, so
+  the side takes one cell. The spiral stair west of it keeps its corridor profile.
+- **14, façade aprons.** This covers free ground within 2 cells of a footprint and 5 cells of a way's riding cells. It
+  drops to the nearest riding level + 0.15 m + 12% per metre where it stands 0.8–3.5 m above that. It only lowers
+  (about 7.5k cells, mean 1.7 m), and it fixed the mound at the end of the Place de la Louve alley.

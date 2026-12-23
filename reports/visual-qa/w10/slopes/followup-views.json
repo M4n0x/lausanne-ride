@@ -1,0 +1,33 @@
+[
+  {
+    "name": "f01-p092-intersection",
+    "teleport": [385.6, 202.2, 1.842],
+    "cam": [380.0, 438.0, 204.0, 404.0, 432.5, 196.0],
+    "wait": 2000
+  },
+  {
+    "name": "f02-p041-wall-closeup",
+    "teleport": [370.0, -8.9, 0.2],
+    "cam": [373.0, 469.0, -5.0, 360.0, 468.5, -22.0],
+    "wait": 1500
+  },
+  {
+    "name": "f03-p002-bus-closeup",
+    "teleport": [-660.5, -146.3, 0.095],
+    "cam": [-661.0, 426.0, -142.0, -666.0, 425.5, -160.0],
+    "wait": 2000
+  },
+  {
+    "name": "f04-p150-ramuz-ride",
+    "teleport": [529.7, 474.9, -1.193],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 }",
+    "wait": 4500
+  },
+  {
+    "name": "f05-p066-shelter-closeup",
+    "teleport": [-853.9, 162.7, -1.087],
+    "eval": "__game.ctx.player.inputOverride = null",
+    "cam": [-857.0, 410.5, 161.0, -864.0, 410.2, 152.0],
+    "wait": 1500
+  }
+]

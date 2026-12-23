@@ -1,0 +1,33 @@
+[
+  {
+    "name": "x24-p034-sinkhole-closeup",
+    "cam": [-410, 483, -766, -395, 478, -771],
+    "wait": 1500
+  },
+  {
+    "name": "x25-p063-floating-curb",
+    "teleport": [-393.5, -714.4, -1.264],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x - rx*3, s.y + 3.0, s.z - rz*3, s.x - rx*14, s.y + 2.0, s.z - rz*14); })()",
+    "wait": 1500
+  },
+  {
+    "name": "x26-europe-tram-wait1",
+    "cam": [-290, 495, -745, -245, 482, -695],
+    "wait": 4000
+  },
+  {
+    "name": "x27-europe-tram-wait2",
+    "cam": [-290, 495, -745, -245, 482, -695],
+    "wait": 6000
+  },
+  {
+    "name": "x28-chateau-hollow-roof",
+    "cam": [-240, 512, -710, -170, 502, -610],
+    "wait": 1500
+  },
+  {
+    "name": "x29-m1-vigie-train",
+    "cam": [-795, 490, -830, -760, 494, -850],
+    "wait": 2000
+  }
+]

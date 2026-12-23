@@ -220,6 +220,31 @@ export default {
     }
 
     const tmpM = new THREE.Matrix4(), wheelM = new THREE.Matrix4(), rotM = new THREE.Matrix4(), steerM = new THREE.Matrix4();
+    /** the car's ground box (padded) is crossed by the line camera → rider, or holds the rider (chase view) */
+    function occludesRider(car, cam, p) {
+      if (!p || !Number.isFinite(p.x)) return false;
+      const lx = p.x - cam.x, lz = p.z - cam.z, L = Math.hypot(lx, lz);
+      if (L > 14 || Math.hypot(car.x - p.x, car.z - p.z) > 30) return false;
+      if (cam.y > car.y + (car.T?.H ?? 1.5) + 1.6) return false; // from above the roof the rider shows anyway
+      const sh = Math.sin(car.heading), ch = Math.cos(car.heading);
+      const hl = car.bus ? (car.front + car.rear) / 2 : car.T.L / 2, off = car.bus ? (car.front - car.rear) / 2 : car.front - car.T.L / 2;
+      const cx = car.x + sh * off, cz = car.z - ch * off, hw = car.T.W / 2 + 0.35, hl2 = hl + 0.35;
+      // segment in box coordinates (u along the car, w across), slab test
+      const toU = (x, z) => (x - cx) * sh - (z - cz) * ch, toW = (x, z) => (x - cx) * ch + (z - cz) * sh;
+      const u0 = toU(cam.x, cam.z), w0 = toW(cam.x, cam.z), u1 = toU(p.x, p.z), w1 = toW(p.x, p.z);
+      let t0 = 0, t1 = 1;
+      for (const [a, b, h] of [[u0, u1, hl2], [w0, w1, hw]]) {
+        const dd = b - a;
+        if (Math.abs(dd) < 1e-6) { if (Math.abs(a) > h) return false; continue; }
+        let ta = (-h - a) / dd, tb = (h - a) / dd;
+        if (ta > tb) [ta, tb] = [tb, ta];
+        t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+        if (t0 > t1) return false;
+      }
+      return true;
+    }
+
+    let rider = null;
     function updateMoving(cam) {
       const ids = movingMesh.userData.ids;
       const live = new Set();
@@ -240,7 +265,8 @@ export default {
         }
         const S = slotList[si];
         const d = Math.hypot(car.x - cam.x, car.y - cam.y, car.z - cam.z);
-        const lod = d < LOD0 ? 0 : d < LOD1 ? 1 : d < MOVING_FAR ? 2 : 3;
+        // hidden while it stands between the chase camera and the rider, or the rider is inside it
+        const lod = occludesRider(car, cam, rider) ? 3 : d < LOD0 ? 0 : d < LOD1 ? 1 : d < MOVING_FAR ? 2 : 3;
         const st = car.braking ? STATE_BRAKING : STATE_DRIVING;
         const open = !!(car.bus && car.doors && lod <= 1);
         let recolour = st !== S.state;
@@ -375,10 +401,14 @@ export default {
         const sx = s[3] - s[0], sz = s[5] - s[2], L2 = sx * sx + sz * sz;
         if (L2 < 1e-6) continue;
         const L = Math.sqrt(L2);
-        if ((sx * dx + sz * dz) / L < 0.5) continue; // the other direction's pair
+        // a pair along the bus (its points run in road-chain order, either way: wires.json pairs of both
+        // directions are stored station by station); the nearest one is the bus's own
+        const along = (sx * dx + sz * dz) / L;
+        if (Math.abs(along) < 0.5) continue;
         const t = Math.max(0, Math.min(1, ((x - s[0]) * sx + (z - s[2]) * sz) / L2));
         const px = s[0] + sx * t, pz = s[2] + sz * t, d2 = (px - x) ** 2 + (pz - z) ** 2;
-        if (d2 < best) { best = d2; hit = s; near.x = px; near.z = pz; near.y = s[1] + (s[4] - s[1]) * t; near.rx = -sz / L; near.rz = sx / L; }
+        const sg = along > 0 ? 1 : -1; // across vector to the right of the bus, whatever the pair's order
+        if (d2 < best) { best = d2; hit = s; near.x = px; near.z = pz; near.y = s[1] + (s[4] - s[1]) * t; near.rx = (-sz / L) * sg; near.rz = (sx / L) * sg; }
       }
       }
       return hit ? near : null;
@@ -494,6 +524,7 @@ export default {
           // street level: a dense ring (buildings hide the rest); from the air a wider, sparser one
           const agl = Math.max(0, cam.y - c.heightfield.getHeight(cam.x, cam.z));
           sim.step(dt, { x: cam.x, z: cam.z, r: Math.min(460, 230 + agl * 1.3), cam: agl < 12 ? cam : null }, ps, visible, peopleNear(c, cam));
+          rider = ps;
           updateMoving(cam);
         }
         const ms = performance.now() - t0;

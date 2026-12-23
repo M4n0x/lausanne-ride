@@ -4,7 +4,7 @@
 // public/data/buildings/details.bin.gz:
 //   'CMD1', u32 n, n × (f32 x, y, z, heading, width, u8 kind, u8 variant, u16 building)
 //   building = footprint id + 1 (0 = unknown): details of ctx.hiddenBuildings are skipped (ARCHITECTURE §5.6)
-//   kind 0 balcony, 1 awning, 2 wrought-iron balcony
+//   kind 0 balcony, 1 awning, 2 wrought-iron balcony, 3 street door (sill on the local street level)
 // heading = outward normal of the facade (dir = (sin h, 0, −cos h)), y = balcony slab top / awning top.
 // Three InstancedMeshes (3 draw calls + their casts into the near cascades: SHADOW_NEAR_LAYER); only instances within RADIUS of the camera are
 // uploaded (re-picked when the camera moved), scaled down to nothing at the edge so they don't pop.
@@ -131,6 +131,30 @@ function awningGeometry(THREE) {
   return g;
 }
 
+// street door (unit width = 1.3 m opening incl. surround): a stone surround and step (untinted) and a panel
+// (tinted per instance). Origin at the sill on the street, facade plane z = 0, outward = −z
+function doorGeometry(THREE, part) {
+  const pos = [], nrm = [], col = [];
+  const st = [0.80, 0.77, 0.70];
+  if (part === 'frame') {
+    boxInto(pos, nrm, col, -0.5, -0.38, 0, 2.42, -0.07, 0.02, st);             // jambs
+    boxInto(pos, nrm, col, 0.38, 0.5, 0, 2.42, -0.07, 0.02, st);
+    boxInto(pos, nrm, col, -0.5, 0.5, 2.28, 2.46, -0.08, 0.02, st);            // lintel
+    boxInto(pos, nrm, col, -0.5, 0.5, -0.6, 0.04, -0.32, 0.02, [0.62, 0.61, 0.58]); // step (into the pavement)
+  } else {
+    boxInto(pos, nrm, col, -0.38, 0.38, 0.04, 2.28, -0.025, 0.02, [1, 1, 1]);  // leaf
+    boxInto(pos, nrm, col, -0.36, 0.36, 1.85, 2.25, -0.03, -0.02, [0.35, 0.37, 0.40]); // fanlight glass
+    boxInto(pos, nrm, col, 0.24, 0.3, 1.0, 1.06, -0.07, -0.02, [3.2, 3.0, 2.6]); // handle (brass, ×tint)
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+const DOOR_TINT = [[0.27, 0.19, 0.13], [0.20, 0.25, 0.21], [0.16, 0.16, 0.18], [0.38, 0.26, 0.16], [0.30, 0.12, 0.10],
+  [0.22, 0.27, 0.33], [0.33, 0.24, 0.17], [0.45, 0.43, 0.40]];
+
 const BALC_TINT = [[1, 1, 1], [0.95, 0.93, 0.9], [0.85, 0.86, 0.86], [1.0, 0.97, 0.92]];
 const AWN = [[0.42, 0.10, 0.10], [0.13, 0.27, 0.18], [0.12, 0.16, 0.30], [0.60, 0.52, 0.38], [0.25, 0.25, 0.26], [0.55, 0.20, 0.08]];
 
@@ -159,6 +183,9 @@ export async function createDetails(ctx, assetsLoad, shadows) {
   const awn = mk(awningGeometry(THREE), awnMat, 'buildings-awnings');
   const ironMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.0 });
   const iron = mk(ironBalconyGeometry(THREE), ironMat, 'buildings-iron-balconies');
+  const doorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+  const doorF = mk(doorGeometry(THREE, 'frame'), doorMat, 'buildings-door-frames');
+  const doorL = mk(doorGeometry(THREE, 'leaf'), doorMat, 'buildings-doors');
   ctx.scene.add(root);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), yAxis = new THREE.Vector3(0, 1, 0);
   const colr = new THREE.Color();
@@ -181,7 +208,7 @@ export async function createDetails(ctx, assetsLoad, shadows) {
     const parts = partsById(c.hiddenBuildingParts);
     const hs = (hidden && hidden.size) || parts;
     last.copy(cam);
-    let nb = 0, na = 0, ni = 0;
+    let nb = 0, na = 0, ni = 0, nd = 0;
     const r = Math.ceil(RADIUS / CELL);
     const ci = Math.floor(cam.x / CELL), cj = Math.floor(cam.z / CELL);
     for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
@@ -208,6 +235,15 @@ export async function createDetails(ctx, assetsLoad, shadows) {
           const t = BALC_TINT[data.variant[i] % BALC_TINT.length];
           iron.setColorAt(ni, colr.setRGB(t[0], t[1], t[2]));
           ni++;
+        } else if (data.kind[i] === 3 && nd < MAX_VISIBLE) {
+          s.set(data.w[i], 1, 1);
+          m4.compose(p, q, s);
+          doorF.setMatrixAt(nd, m4);
+          doorL.setMatrixAt(nd, m4);
+          doorF.setColorAt(nd, colr.setRGB(1, 1, 1));
+          const t = DOOR_TINT[data.variant[i] % DOOR_TINT.length];
+          doorL.setColorAt(nd, colr.setRGB(t[0], t[1], t[2]));
+          nd++;
         } else if (data.kind[i] === 1 && na < MAX_VISIBLE) {
           awn.setMatrixAt(na, m4);
           const t = AWN[data.variant[i] % AWN.length];
@@ -216,18 +252,21 @@ export async function createDetails(ctx, assetsLoad, shadows) {
         }
       }
     }
-    balc.count = nb; awn.count = na; iron.count = ni;
+    balc.count = nb; awn.count = na; iron.count = ni; doorF.count = nd; doorL.count = nd;
     balc.instanceMatrix.needsUpdate = true; awn.instanceMatrix.needsUpdate = true; iron.instanceMatrix.needsUpdate = true;
     if (iron.instanceColor) iron.instanceColor.needsUpdate = true;
     if (balc.instanceColor) balc.instanceColor.needsUpdate = true;
     if (awn.instanceColor) awn.instanceColor.needsUpdate = true;
+    doorF.instanceMatrix.needsUpdate = true; doorL.instanceMatrix.needsUpdate = true;
+    if (doorF.instanceColor) doorF.instanceColor.needsUpdate = true;
+    if (doorL.instanceColor) doorL.instanceColor.needsUpdate = true;
   }
   return {
     root, count: data.n, balconies: balc, awnings: awn, ironBalconies: iron,
     update(dt, c) { refresh(c); },
     /** re-pick now (after ctx.hiddenBuildings changed) */
     invalidate() { last.set(1e9, 0, 0); },
-    stats() { return { total: data.n, balconies: balc.count, awnings: awn.count, iron: iron.count }; },
+    stats() { return { total: data.n, balconies: balc.count, awnings: awn.count, iron: iron.count, doors: doorL.count }; },
     dispose() { ctx.scene.remove(root); balc.dispose(); awn.dispose(); iron.dispose(); balcMat.dispose(); awnMat.dispose(); ironMat.dispose(); },
   };
 }

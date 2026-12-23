@@ -576,10 +576,10 @@ def main():
                 q = (p[0] + nx * lc, p[1] + nz * lc)
                 if not clear(q, d, 5.4, wdt):
                     continue
-                # read from near to far: ZONE, then 30
-                glyph('ZONE', q, d, 1.6, wdt, WHITE, w['id'], True)
-                q2 = (q[0] + d[0] * 2.4, q[1] + d[1] * 2.4)
-                glyph('30', q2, d, 3.0, wdt, WHITE, w['id'], True)
+                # the driver reads "ZONE" over "30" (QA w10 stfrancois-09: near-to-far read as "30 ZONE")
+                glyph('30', q, d, 3.0, wdt, WHITE, w['id'], True)
+                q2 = (q[0] + d[0] * 3.6, q[1] + d[1] * 3.6)
+                glyph('ZONE', q2, d, 1.6, wdt, WHITE, w['id'], True)
                 st['zone30'] += 1
                 break
 

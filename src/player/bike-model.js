@@ -142,6 +142,75 @@ export function createBikeModel(THREE) {
   const pushElbowHint = [V(0.28, -0.35, 0.85), V(-0.48, -0.6, 0.32)];
   const rotOnly = new THREE.Matrix3();
 
+  // ---- drawn-road contact. Physics rides the heightfield; the road ribbons are draped on it but sit 0.6 cm
+  // (asphalt level) to ~3 cm (chords across concave ground, Quai d'Ouchy) above it, which cut a visible chord
+  // off both tyres and the planted shoe. Every 2.5 m the road triangles within 4.5 m are copied into a small
+  // buffer; each frame the drawn height under each wheel lifts the whole model by the positive gap (≤ 8 cm).
+  const RS = { tri: new Float32Array(9 * 4096), n: 0, cx: 1e9, cz: 1e9, layer: null, scan: -1e9, lift: 0, t: 0 };
+  const rsBox = new THREE.Box3();
+  function roadGather(x, z, y) {
+    RS.n = 0; RS.cx = x; RS.cz = z;
+    const R = 4.5;
+    for (const o of RS.layer.children) {
+      if (!o.isMesh || o.isInstancedMesh || !o.name.startsWith('roads:tile')) continue;
+      const g = o.geometry, P = g.attributes.position;
+      if (!P) continue;
+      if (!g.boundingBox) g.computeBoundingBox();
+      o.updateWorldMatrix(true, false);
+      rsBox.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+      if (x < rsBox.min.x - R || x > rsBox.max.x + R || z < rsBox.min.z - R || z > rsBox.max.z + R) continue;
+      const e = o.matrixWorld.elements, I = g.index, pa = P.array, st = P.isInterleavedBufferAttribute ? P.data.stride : P.itemSize;
+      const off = P.isInterleavedBufferAttribute ? P.offset : 0, nt = (I ? I.count : P.count) / 3;
+      for (let t = 0; t < nt && RS.n < 4096; t++) {
+        let inX = 0, inZ = 0;
+        const base = RS.n * 9;
+        for (let v = 0; v < 3; v++) {
+          const vi = I ? I.array[t * 3 + v] : t * 3 + v, q = vi * st + off;
+          const px = pa[q], py = pa[q + 1], pz = pa[q + 2];
+          const wx = e[0] * px + e[4] * py + e[8] * pz + e[12], wy = e[1] * px + e[5] * py + e[9] * pz + e[13], wz = e[2] * px + e[6] * py + e[10] * pz + e[14];
+          RS.tri[base + v * 3] = wx; RS.tri[base + v * 3 + 1] = wy; RS.tri[base + v * 3 + 2] = wz;
+          inX |= wx < x - R ? 1 : wx > x + R ? 2 : 3; inZ |= wz < z - R ? 1 : wz > z + R ? 2 : 3;
+          if (Math.abs(wy - y) > 3) { inX = 0; break; }
+        }
+        if (inX & 2 && inX & 1 && inZ & 2 && inZ & 1) RS.n++; // the triangle's x and z spans overlap the window
+      }
+    }
+  }
+  function roadY(x, z, yRef) { // highest drawn road under (x, z) within [yRef − 5 cm, yRef + 12 cm], NaN if none
+    let best = NaN;
+    const T = RS.tri;
+    for (let i = 0, b = 0; i < RS.n; i++, b += 9) {
+      const ax = T[b], az = T[b + 2], bx = T[b + 3] - ax, bz = T[b + 5] - az, cx = T[b + 6] - ax, cz = T[b + 8] - az;
+      const d = bx * cz - bz * cx;
+      if (Math.abs(d) < 1e-9) continue;
+      const px = x - ax, pz = z - az, u = (px * cz - pz * cx) / d, v = (bx * pz - bz * px) / d;
+      if (u < -1e-4 || v < -1e-4 || u + v > 1 + 1e-4) continue;
+      const y = T[b + 1] + u * (T[b + 4] - T[b + 1]) + v * (T[b + 7] - T[b + 1]);
+      if (y > yRef - 0.05 && y < yRef + 0.12 && !(y < best)) best = y;
+    }
+    return best;
+  }
+  function roadLift(state, pitch, dt) {
+    const x = state.x, z = state.z, y = state.y, h = fin(state.heading);
+    if (!Number.isFinite(x + z + y)) return 0;
+    RS.t += dt;
+    if (!RS.layer && RS.t - RS.scan > 2) {
+      RS.scan = RS.t;
+      let s = root; while (s.parent) s = s.parent;
+      RS.layer = s.getObjectByName?.('layer:roads') || null;
+      if (RS.layer) RS.cx = 1e9;
+    }
+    if (!RS.layer) return 0;
+    if (Math.abs(x - RS.cx) > 2.5 || Math.abs(z - RS.cz) > 2.5) roadGather(x, z, y);
+    const sh = Math.sin(h), ch = Math.cos(h), hc = WB * Math.cos(pitch), vs = WB * Math.sin(pitch);
+    let lift = 0;
+    for (let i = 0; i < 2; i++) { // front (s = +1: forward = (sin h, −cos h)), rear
+      const s = 1 - 2 * i, cy = y + s * vs, ry = roadY(x + s * hc * sh, z - s * hc * ch, cy);
+      if (ry - cy > lift) lift = ry - cy;
+    }
+    return Math.min(lift, 0.08);
+  }
+
   function pose(state = {}, dt = 0) {
     dt = clamp(fin(dt), 0, 0.25);
     const speed = fin(state.speed), slope = clamp(fin(state.slope), -2, 2);
@@ -176,6 +245,9 @@ export function createBikeModel(THREE) {
 
     const tilt = 0.16 * F;
     pitchG.rotation.x = pitch - 0.025 * BR;
+    const lift = roadLift(state, pitch, dt);
+    RS.lift += (lift - RS.lift) * (dt > 0 ? 1 - Math.exp(-(lift > RS.lift ? 30 : 12) * dt) : 1);
+    pitchG.position.y = RS.lift;
     leanG.rotation.z = (-clamp(fin(state.lean), -0.7, 0.7) + tilt) * RI;
 
     setBone(B.frame, m4.identity());
@@ -543,12 +615,16 @@ export function createBikeModel(THREE) {
     // saddle's rear plate (spring tops touch the underside at y ≈ 0.945)
     box(MT, 'frame', V(0, 0.929, 0.32), 0.085, 0.012, 0.03, COL.steel, null, { rough: 1.2 });
     for (const s of [-1, 1]) {
-      curve(MT, 'frame', [V(0.02 * s, 0.948, 0.2), V(0.034 * s, 0.934, 0.27), V(0.04 * s, 0.926, 0.33), V(0.046 * s, 0.91, 0.41), V(0.047 * s, 0.904, 0.43)], 0.0035, COL.steel, 16, 6);
+      curve(MT, 'frame', [V(0.02 * s, 0.948, 0.2), V(0.034 * s, 0.934, 0.27), V(0.04 * s, 0.926, 0.33), V(0.046 * s, 0.91, 0.41), V(0.047 * s, 0.902, 0.43)], 0.0045, COL.steel, 16, 6);
       const coil = [];
       for (let k = 0; k <= 56; k++) { const t = k / 56, a = t * Math.PI * 2 * 5.5; coil.push(V(0.047 * s + 0.0115 * Math.cos(a), 0.905 + 0.039 * t, 0.43 + 0.0115 * Math.sin(a))); }
       curve(MT, 'frame', coil, 0.0026, COL.chrome, 56, 5, { rough: 0.3 });
       rbox(MT, 'frame', V(0.047 * s, 0.946, 0.43), 0.032, 0.005, 0.032, COL.black, null, { rough: 1.5 }); // spring cup under the saddle
+      rbox(MT, 'frame', V(0.047 * s, 0.903, 0.43), 0.03, 0.006, 0.03, COL.steel, null, { rough: 1.2 }); // spring seat on the rail end
     }
+    // the rail ends are joined under both coils (the "U" of a sprung saddle frame), so the springs read as
+    // standing on the frame that the post clamp holds
+    tube(MT, 'frame', V(-0.047, 0.901, 0.43), V(0.047, 0.901, 0.43), 0.0045, COL.steel, 10);
   }
   // ---- rear rack (black aluminium) + rear light + reflector
   for (const s of [-1, 1]) {

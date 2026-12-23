@@ -786,6 +786,12 @@ def build_areas(ways, elements, hf, report):
                 if P.area > 2:
                     buildings.append(P)
     btree = shapely.STRtree(buildings)
+    # canyon fills stay clear of carriageways (+ 2.5 m: the sidewalk ribbons are the surface there; QA w10
+    # oldtown-04 / stfrancois-05: setts and slabs filled medians and lane edges between carriageways)
+    motor = [(LineString(list(zip(w['x'], w['z']))), w['width'] / 2) for w in ways
+             if w['kind'] in MOTOR - {'living_street', 'service', 'track', 'construction'} and not w['hidden'] and not w['bridge'] and not w['tunnel'] and not w['area']
+             and len(w['nodes']) >= 2]
+    mtree = shapely.STRtree([l for l, _ in motor])
     fills = 0
     for w in ways:
         t = w['tags']
@@ -807,6 +813,9 @@ def build_areas(ways, elements, hf, report):
         if built < 0.22:
             continue
         free = buf.difference(bunion)
+        mc = [motor[i][0].buffer(motor[i][1] + 2.5) for i in mtree.query(buf)]
+        if mc:
+            free = free.difference(unary_union(mc)).buffer(0)
         keep = [g for g in getattr(free, 'geoms', [free]) if g.distance(line) < 0.5 and g.area > 4]
         m = paver_material(w)
         if keep and m:
@@ -840,6 +849,18 @@ def build_areas(ways, elements, hf, report):
             continue
         ribbons.append((w, ln))
     rtree = shapely.STRtree([ln for _, ln in ribbons])
+    # carriageway junction discs (QA w10 oldtown-04, stfrancois-05: the renderer draws an asphalt disc of
+    # the widest carriageway's half width at each junction): squares and canyon fills stop at them too
+    deg, nhw, npos = collections.Counter(), {}, {}
+    for w, ln in ribbons:
+        if w['kind'] not in MOTOR:
+            continue
+        for k, n in enumerate(w['nodes']):
+            deg[n] += 1 if 0 < k < len(w['nodes']) - 1 else 0.5
+            nhw[n] = max(nhw.get(n, 0), w['width'] / 2)
+            npos[n] = (w['x'][k], w['z'][k])
+    discs = [Point(npos[n]).buffer(max(0.3, nhw[n] - 0.1)) for n, d in deg.items() if d >= 1.5]
+    junctions = unary_union(discs) if discs else None
 
     out = {}
     taken = None
@@ -865,6 +886,8 @@ def build_areas(ways, elements, hf, report):
                 cut.append(ln.buffer(max(0.3, w['width'] / 2 - 0.1), cap_style='flat' if w['kind'] == 'steps' else 'round'))
         if cut:
             U = U.difference(unary_union(cut)).buffer(0)
+        if junctions is not None and mat != 'asphalt':
+            U = U.difference(junctions).buffer(0)
         report.setdefault('areaCuts', {})[mat] = {'ribbonsCut': len(cut), 'pathsInside': len(inside_ids)}
         report.setdefault('inArea', []).extend(inside_ids)
         clipped = U.intersection(box(-1248, -1498, 1248, 1498))
@@ -1043,6 +1066,22 @@ def main():
     groups, approaches = bridge_heights(ways, hf, report)
     structures, decks = bridge_structures(ways, groups, elements, hf, report)
     approaches = bridge_fix.fix_ends(ways, approaches, hf, report)
+    # an approach must start at its deck's end height: where the deck was levelled elsewhere (Bessières
+    # north sidewalk 919950620 at 509.4, its street 5 m up at 514.7: QA w10 oldtown-11, the terrain
+    # pinned a 5 m spike to the stray approach) the street meets the deck at another level: no approach
+    end_y = {}
+    for w in ways:
+        if w['bridge'] and w.get('ys') is not None:
+            for k in (0, -1):
+                end_y.setdefault(w['nodes'][k], []).append(w['ys'][k])
+    keep_ap = []
+    for ap in approaches:
+        ys_ = end_y.get(ap['node'])
+        if ys_ and min(abs(y - ap['pts'][0][2]) for y in ys_) > 0.6:
+            report.setdefault('approachesDropped', []).append(ap['node'])
+            continue
+        keep_ap.append(ap)
+    approaches = keep_ap
     for ap in approaches:
         decks.append({'id': f"approach/{ap['node']}", 'name': None, 'railings': False, 'width': ap['width'],
                       'pts': ap['pts'], 'approach': True})

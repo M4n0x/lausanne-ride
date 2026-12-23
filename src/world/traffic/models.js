@@ -797,7 +797,10 @@ export function poleMesh() {
 
 /** Geometry for a car type at an LOD. lod 0 without wheels = for moving cars near the camera (wheels are instances). */
 export function vehicleMesh(type, lod, opts) {
-  return bodyMesh(type, lod, opts);
+  const m = bodyMesh(type, lod, opts);
+  // glass carries the car type (code 7 + 0.1 × type): the material draws the seats behind it from panelData
+  for (let i = 3; i < m.pbr.length; i += 4) if (m.pbr[i] === 7) m.pbr[i] = 7 + 0.1 * type;
+  return m;
 }
 
 export const CAR_TYPES = 5;

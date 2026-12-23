@@ -386,7 +386,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   let frameNo = 0;
   function settle(i, x, z, yRef, dt) {
     if (col?.collide && (i + frameNo) % 3 === 0) {
-      const r = col.collide(x, z, 0.3, c.y[i], cOut);
+      const r = col.collide(x, z, 0.36, c.y[i], cOut);
       const k = Math.min(1, dt * 3 * 6);
       wallX[i] += ((r.hit ? r.dx : 0) - wallX[i]) * k; wallZ[i] += ((r.hit ? r.dz : 0) - wallZ[i]) * k;
     }
@@ -415,30 +415,35 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
       gNext[i] = gHead[k]; gHead[k] = i;
     }
   }
-  function separate(i, dt, view) {
+  function separate(i, dt, view, P) {
     const x = c.x[i], z = c.z[i], y = c.y[i];
     const fx = Math.sin(hT[i]), fz = -Math.cos(hT[i]);
     let vx = 0, vz = 0;
     const ix = Math.floor(x / GC), iz = Math.floor(z / GC);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
       for (let j = gHead[gKey(ix + a, iz + b)]; j >= 0; j = gNext[j]) {
         if (j === i) continue;
         const rx = x - c.x[j], rz = z - c.z[j], d2 = rx * rx + rz * rz;
-        if (d2 > GC * GC || Math.abs(c.y[j] - y) > 1.2) continue;
+        if (d2 > 9 || Math.abs(c.y[j] - y) > 1.2) continue;
         const d = Math.sqrt(d2) + 1e-4, still = c.mode[j] !== M.WALK;
         const R = still ? 0.7 : 0.6;
         if (d < R) { const k = (R - d) * (still ? 5 : 3.5) / d; vx += rx * k; vz += rz * k; }
         const ahead = -(rx * fx + rz * fz);
-        if (ahead > 0.05 && ahead < 1.4) {
+        const same = !still && Math.sin(hT[j]) * fx - Math.cos(hT[j]) * fz > 0.5; // walking my way: only when close
+        if (ahead > 0.05 && ahead < (same ? 0.9 : 3)) {
           const side = -(rx * -fz + rz * fx); // their offset to my right
-          const w = 0.6 - Math.abs(side);
+          const w = 0.7 - Math.abs(side);
           if (w > 0) {
             const sg = side > 0.08 ? -1 : 1; // pass on the right unless they are already there
-            const k = w * (1.4 - ahead) * 1.6 * sg;
+            const k = w * (3 - ahead) * 0.9 * sg;
             vx += -fz * k; vz += fx * k;
           }
         }
       }
+    }
+    if (P) { // the rider and bike, moving or not: keep 1.3 m clear
+      const rx = x - P.x, rz = z - P.z, d = Math.hypot(rx, rz) + 1e-4;
+      if (d < 1.3) { const k = (1.3 - d) * 4 / d; vx += rx * k; vz += rz * k; }
     }
     if (view && view.cy - y < 2.6) { // the camera (chase / first person): keep 1.4 m away
       const rx = x - view.cx, rz = z - view.cz, d = Math.hypot(rx, rz) + 1e-4;
@@ -458,20 +463,21 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     if (P) {
       const rx = c.x[i] - P.x, rz = c.z[i] - P.z;
       const d2 = rx * rx + rz * rz;
-      if (d2 < 100 && P.speed > 1.2) {
+      if (d2 < 625 && P.speed > 1.2) {
         const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
         const along = rx * fx + rz * fz, side = rx * -fz + rz * fx; // side > 0: right of the bike
-        if (along > -0.5 && along < 6 + P.speed * 0.6 && Math.abs(side) < 1.7) {
+        // seen from ~2 s ahead (8 m + 1.4 s of travel): step out of the line early, wait at the side when close
+        if (along > -0.8 && along < 8 + P.speed * 1.4 && Math.abs(side) < 2.0) {
           const sgn = side >= 0 ? 1 : -1;
-          const push = (1.8 - Math.abs(side)) * sgn;
+          const push = (2.1 - Math.abs(side)) * sgn;
           tx = -fz * push; tz = fx * push;
-          if (along < 3.5 && c.mode[i] === M.WALK) stop = true;
+          if (along < 5 && c.mode[i] === M.WALK) stop = true;
         }
       }
     }
     // step aside while threatened (~1.3 m/s sideways at most), drift back to the path when clear
     const threat = tx !== 0 || tz !== 0;
-    const k = Math.min(1, dt * (threat ? 3.2 : 1.2));
+    const k = Math.min(1, dt * (threat ? 4.0 : 1.0));
     dodX[i] += ((threat ? tx : 0) - dodX[i]) * k;
     dodZ[i] += ((threat ? tz : 0) - dodZ[i]) * k;
     if (!threat && Math.abs(dodX[i]) + Math.abs(dodZ[i]) < 0.01) dodX[i] = dodZ[i] = 0;
@@ -687,7 +693,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
         if (ddx * ddx + ddz * ddz > R2 && (ddx * ddx + ddz * ddz > (RADIUS + 20) ** 2 || !inView(c.x[i], c.z[i], c.y[i], view))) { release(i); continue; }
         // out of view and over target: recycle to keep the density where the data says
         if (walkers > target + 2 && leader[i] < 0 && !inView(c.x[i], c.z[i], c.y[i], view) && rand() < 0.08) { release(i); walkers--; continue; }
-        separate(i, dt, view);
+        separate(i, dt, view, P);
         walk(i, dt);
         if (recycle[i]) { recycle[i] = 0; release(i); walkers--; continue; }
         const stop = bike(i, dt, P);
@@ -715,7 +721,8 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
         const k = CLIP[CI.walk];
         if (moving) phA[i] = (phA[i] + (dt * speed[i]) / (cycle * c.s[i])) % 1;
         wB[i] = Math.max(0, Math.min(1, wB[i] + (moving ? -dt * 3 : dt * 3)));
-        c.animA[q] = k.row; c.animA[q + 1] = k.frames; c.animA[q + 2] = phA[i]; c.animA[q + 3] = 0;
+        // personal arm swing: from full (brisk walkers) to ~half (hands in a relaxed hang), by look
+        c.animA[q] = k.row; c.animA[q + 1] = k.frames; c.animA[q + 2] = phA[i]; c.animA[q + 3] = 0.5 * hash(Math.floor(c.look1[q] * 97 + c.look0[q]), 11) ** 1.5;
         const kb = CLIP[CI.idle];
         phB[i] = (phB[i] + dt / LOOP[CI.idle]) % 1;
         c.animB[q] = kb.row; c.animB[q + 1] = kb.frames; c.animB[q + 2] = phB[i]; c.animB[q + 3] = wB[i];

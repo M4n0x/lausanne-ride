@@ -1,0 +1,147 @@
+{
+ "ready": true,
+ "loadMs": 2010,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 35,
+  "layers": {
+   "rail": 30,
+   "metro": 30,
+   "people": 30,
+   "grass": 30,
+   "signs": 33,
+   "boats": 33,
+   "traffic": 34,
+   "docks": 118,
+   "props": 220,
+   "landmarks": 266,
+   "heroes": 314,
+   "hero-ouchy": 341,
+   "hero-gare": 350,
+   "audio": 391,
+   "trees": 562,
+   "walls": 579,
+   "hero-palud": 634,
+   "horizon": 826,
+   "hero-flon": 862,
+   "hero-lakeside": 886,
+   "buildings": 928,
+   "sky": 1046,
+   "terrain": 1075,
+   "hero-stfrancois": 1085,
+   "clouds": 1377,
+   "water": 1425,
+   "roads": 1697
+  },
+  "colliders": {
+   "traffic": 46,
+   "metro": 46,
+   "roads": 108,
+   "docks": 118,
+   "heroes": 314,
+   "rail": 314,
+   "hero-ouchy": 325,
+   "hero-gare": 350,
+   "hero-stfrancois": 355,
+   "hero-flon": 378,
+   "hero-palud": 402,
+   "hero-lakeside": 402,
+   "props": 475,
+   "trees": 562,
+   "walls": 579,
+   "buildings": 685
+  },
+  "ready": 1831,
+  "warmup": 35
+ },
+ "errors": [],
+ "frames": 1045,
+ "loaded": {
+  "requests": 179,
+  "bytes": 26122703,
+  "failed": 0
+ },
+ "render": {
+  "calls": 166,
+  "triangles": 5292128,
+  "geometries": 337,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/flon/x24-p034-sinkhole-closeup.png",
+   "calls": 166,
+   "triangles": 5138998,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x25-p063-floating-curb.png",
+   "calls": 172,
+   "triangles": 5474315,
+   "state": "debug",
+   "player": {
+    "x": -393.5,
+    "y": 481.2,
+    "z": -714.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x26-europe-tram-wait1.png",
+   "calls": 180,
+   "triangles": 5747725,
+   "state": "debug",
+   "player": {
+    "x": -393.5,
+    "y": 481.2,
+    "z": -714.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x27-europe-tram-wait2.png",
+   "calls": 178,
+   "triangles": 5665373,
+   "state": "debug",
+   "player": {
+    "x": -393.5,
+    "y": 481.2,
+    "z": -714.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x28-chateau-hollow-roof.png",
+   "calls": 170,
+   "triangles": 5118788,
+   "state": "debug",
+   "player": {
+    "x": -393.5,
+    "y": 481.2,
+    "z": -714.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/flon/x29-m1-vigie-train.png",
+   "calls": 166,
+   "triangles": 5292128,
+   "state": "debug",
+   "player": {
+    "x": -393.5,
+    "y": 481.2,
+    "z": -714.4,
+    "speed": 0
+   }
+  }
+ ]
+}

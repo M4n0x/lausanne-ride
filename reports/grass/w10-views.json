@@ -1,0 +1,5 @@
+[{"name":"warm","cam":[-450,420,1050,-500,375,820],"wait":3000},
+{"name":"stfrancois-w10-10","teleport":[-25.7,-645.6,1.216],"eval":"window.__game.ctx.player.cameraRig.setMode('chase')"},
+{"name":"slopes-w10-10","eval":"(()=>{const h=window.__game.ctx.heightfield;window.__game.setCamera(392,h.getHeight(392,-112)+1.6,-112,383,h.getHeight(383,-125)+0.8,-125)})()"},
+{"name":"flon-w10-22","teleport":[-515.6,-663.8,-1.253],"eval":"window.__game.ctx.player.cameraRig.setMode('chase')"},
+{"name":"flon-w10-22-edge","eval":"(()=>{const h=window.__game.ctx.heightfield;window.__game.setCamera(-512,h.getHeight(-512,-662)+1.4,-662,-522,h.getHeight(-522,-668),-668)})()"}]

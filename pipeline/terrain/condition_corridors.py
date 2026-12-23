@@ -918,10 +918,14 @@ def main():
     # cells untouched.
     mf = os.path.join(ROOT, 'public', 'data', 'metro', 'metro.json')
     if os.path.exists(mf):
-        MB_HALF, MB_SINK, MB_SLOPE, MB_REACH, MB_MAX = 2.0, 0.1, 1.0, 4.0, 2.5
+        # MB_SINK 0: the metro bakes its track at the band minimum, so the bed at track level is a fixed
+        # point of the metro re-bake (a sink would lower the track a little more on every round)
+        MB_HALF, MB_SINK, MB_SLOPE, MB_REACH, MB_MAX, MB_CORE = 2.0, 0.0, 1.0, 4.0, 2.5, 1.0
+        MB_BALLAST = 1.6  # a footway's riding corners this close to the centreline (slopes-w10-04) drop too
         with open(mf) as f:
             mlines = json.load(f).get('lines', [])
-        mb_t = np.full((rows, cols), np.inf)
+        mb_t = np.full((rows, cols), np.inf); mb_c = np.full((rows, cols), np.inf)
+        mb_r = np.full((rows, cols), np.inf)   # the ballast itself: no way's riding cell stands on it
         for ln in mlines:
             if ln.get('id') != 'm2':  # M1 runs on streets and in the Flon trench (roads and quays own those)
                 continue
@@ -942,10 +946,20 @@ def main():
                     d = np.hypot(cx - ax - t * dx, cz - az - t * dz)
                     tg = np.where(d <= r, ay + t * (by - ay) - MB_SINK + MB_SLOPE * np.maximum(d - MB_HALF, 0), np.inf)
                     mb_t[j0:j1 + 1, i0:i1 + 1] = np.minimum(mb_t[j0:j1 + 1, i0:i1 + 1], tg)
+                    mb_c[j0:j1 + 1, i0:i1 + 1] = np.minimum(mb_c[j0:j1 + 1, i0:i1 + 1],
+                                                            np.where(d <= MB_HALF + MB_CORE, tg, np.inf))
+                    mb_r[j0:j1 + 1, i0:i1 + 1] = np.minimum(mb_r[j0:j1 + 1, i0:i1 + 1],
+                                                            np.where(d <= MB_BALLAST, tg, np.inf))
         # a bank more than MB_MAX above the rails is a cover or a portal mouth, not a dune: leave it
         mb_m = (Hn > mb_t) & (Hn - mb_t <= MB_MAX) & ~bld_m & ~lake_m & ~riding2
         print(f'metro bed: {int(mb_m.sum())} cells lowered, max {float((Hn - mb_t)[mb_m].max()) if mb_m.any() else 0:.2f} m')
         Hn = np.where(mb_m, mb_t, Hn)
+        # the bed's core (within MB_HALF + MB_CORE of the centreline) is re-imposed after stage 12, whose
+        # wall banks may stand on it (slopes-w10-04); the core of a cover / portal mouth stays excluded
+        mb_core = np.isfinite(mb_c) & (Hn - mb_c <= MB_MAX) & ~bld_m & ~lake_m & ~riding2
+        mb_core |= np.isfinite(mb_r) & (Hn - mb_r <= MB_MAX + 1.0) & ~bld_m & ~lake_m
+    else:
+        mb_core = None
 
     # --- 11. terrace edges (Wave 9, oldtown-14): the heroes' parapets (Esplanade du Château, cathedral
     # terrace) stand on a bank the DTM smooths over ~3 m. Make the edge a step: within TE_REACH of a
@@ -1011,6 +1025,23 @@ def main():
         H_rw = Hn.copy(); rw_n = 0
         for w in walls_:
             if w['k'] == 'portal':
+                # gare-w10-02: dig the recessed tunnel box (src/world/walls/index.js) out of the ground, the
+                # headwall's width + 0.5 m each side, 0.3 m behind its face to the box's back; a lid covers it
+                if w.get('d', 0) > 2 and w.get('open'):
+                    (ax, az, _, _), (bx, bz, _, _) = np.asarray(w['p'], float).reshape(-1, 4)[[0, -1]]
+                    L = np.hypot(bx - ax, bz - az); ux, uz = (bx - ax) / L, (bz - az) / L
+                    nx, nz = -uz, ux  # s = +1: towards the open road
+                    mx, mz = (ax + bx) / 2, (az + bz) / 2
+                    R_ = L / 2 + w['d'] + 5
+                    j0, j1, i0, i1 = grid.window(mx - R_, mz - R_, mx + R_, mz + R_)
+                    sl = (slice(j0, j1 + 1), slice(i0, i1 + 1))
+                    jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+                    cx, cz = grid.x0 + ii * grid.res - mx, grid.z0 + jj * grid.res - mz
+                    lat, dep = cx * ux + cz * uz, -(cx * nx + cz * nz)
+                    box = (np.abs(lat) <= L / 2 + 0.5) & (dep >= 0.3) & (dep <= w['d'] + 2.9) & ~lake_m[sl]
+                    box &= Hn[sl] > lake + LAKE_PAD  # shoreline guard
+                    blk = Hn[sl]; new = np.where(box, np.maximum(np.minimum(blk, w['y0'] - 0.4), lake + LAKE_PAD + 0.03), blk)
+                    rw_n += int((np.abs(new - blk) > 0.05).sum()); Hn[sl] = new
                 continue
             P = np.asarray(w['p'], float).reshape(-1, 4)
             for k in range(len(P) - 1):
@@ -1044,13 +1075,87 @@ def main():
                     if hs.size:
                         yhi = np.where(ride_ok, np.maximum(yhi, np.percentile(hs, 90)), yhi)
                 blk = Hn[sl]
-                hi = inb & (sd < -RW_OFF)
+                # w10 QA (spikes through the face): a grid triangle joining a raised vertex behind the face
+                # to a lowered one in front pokes a pyramid through it. Vertices behind the face that share
+                # a triangle (8-neighbourhood) with one in front drop to the foot instead; the wall mesh
+                # covers that trough with its backfill slab (w['b'] m deep, stopping short of ways/buildings).
+                tin = (t >= 0.0) & (t <= 1.0)
+                front = tin & (sd >= 0) & (sd <= RW_REACH)
+                nb = front.copy()
+                nb[1:, :] |= front[:-1, :]; nb[:-1, :] |= front[1:, :]
+                nb[:, 1:] |= nb[:, :-1].copy(); nb[:, :-1] |= nb[:, 1:].copy()
+                bv = w.get('b', 0.0)
+                bf = float(min(bv[k], bv[k + 1])) if isinstance(bv, list) and len(bv) == len(P) else float(min(bv) if isinstance(bv, list) else bv)
+                must = tin & (sd < 0) & (sd > -bf) & nb
+                hi = inb & (sd < -RW_OFF) & ~must
                 # the low side never digs a riding cell (in RW_RIDE_OK boxes only the upper way is lifted)
-                lo = inb & (sd >= -RW_OFF) & ~riding2[sl] & (H_rw[sl] < yhi - 0.3)
+                # the trough also takes building-edge cells (a footprint behind the wall: the building hides it);
+                # never riding, deck or lake cells
+                must &= (np.abs(sd) <= RW_REACH) & ~lake_m[sl] & ~deck_m[sl] & ~riding2[sl] & ~frozen[sl] | (must & bld_m[sl] & ~lake_m[sl] & ~deck_m[sl] & ~riding2[sl])
+                # within one grid diagonal in front of the face the ground always drops to the foot (a bank
+                # reaching past the face would stand a pyramid on the pavement); further out only where it is
+                # already below the top (terrace corners stay)
+                lo = (inb & ~riding2[sl] & (sd >= -RW_OFF) & ((H_rw[sl] < yhi - 0.3) | (tin & (sd <= 2.9)))) | must
+                # riding-band cells there too, when they are a bank remnant standing > 0.5 m above the foot level
+                # (the way itself is at the foot; this only takes the bump off its edge)
+                lo |= tin & (sd >= 0) & (sd <= 2.9) & riding2[sl] & ~frozen[sl] & ~lake_m[sl] & ~deck_m[sl] & (Hn[sl] > ylo + 0.5)
                 new = np.where(hi, np.maximum(blk, yhi), np.where(lo, np.minimum(blk, ylo), blk))
                 rw_n += int((np.abs(new - blk) > 0.05).sum())
                 Hn[sl] = new
         print(f'retaining walls: {len(walls_)} walls, {rw_n} cell moves')
+
+    # --- 10b. open metro bed, again (Wave 10, slopes-w10-04): no wall bank over the M2 track
+    if mb_core is not None:
+        mb2 = mb_core & (Hn > mb_c + 0.05)
+        print(f'metro bed (after walls): {int(mb2.sum())} cells lowered back')
+        Hn = np.where(mb2, mb_c, Hn)
+
+    # --- 13. open stairwells (Wave 10, flon-w10-01): the DTM rounds a stairwell (Voie du Chariot: a spiral
+    # stair round a lift, ways 1380921254 / 1380921256, down to the Flon level) into a 10 m grass crater.
+    # Make it a shaft: inside SW_R a flat floor at the landing level (the pit's low percentile), from
+    # SW_R to SW_R + SW_RIM the level of the nearest plaza cell beyond, so the side is one cell. Buildings are untouched; the stair's riding cells inside are part of the shaft.
+    STAIRWELLS = [(-388.5, -771.5, 4.0)]   # centre x, z, shaft radius (m)
+    SW_RIM = 2.5
+    for (sx, sz, sr) in STAIRWELLS:
+        R_ = sr + SW_RIM + 3.0
+        j0, j1, i0, i1 = grid.window(sx - R_, sz - R_, sx + R_, sz + R_)
+        sl = (slice(j0, j1 + 1), slice(i0, i1 + 1))
+        jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+        rr = np.hypot(grid.x0 + ii * grid.res - sx, grid.z0 + jj * grid.res - sz)
+        blk = Hn[sl]; free = ~bld_m[sl] & ~lake_m[sl]
+        inner = free & (rr <= sr)
+        rim = free & (rr > sr) & (rr <= sr + SW_RIM)
+        outer = free & (rr > sr + SW_RIM)
+        if not (inner.any() and outer.any()):
+            continue
+        floor_ = float(np.percentile(blk[inner], 10)); plaza = float(np.median(blk[outer]))
+        # the rim follows the plaza beside it (its own slope), not one level
+        _, (oj, oi) = ndimage.distance_transform_edt(~outer, return_indices=True)
+        new = np.where(inner, floor_, np.where(rim, np.maximum(blk, blk[oj, oi]), blk))
+        # (walls agent, round 3) shoreline guard: lake-level cells stay, nothing sinks to lake + LAKE_PAD
+        new = np.where(blk <= lake + LAKE_PAD, blk, np.maximum(new, lake + LAKE_PAD + 0.03))
+        print(f'stairwell ({sx:.0f}, {sz:.0f}): floor {floor_:.2f}, plaza {plaza:.2f}, '
+              f'{int((np.abs(new - blk) > 0.05).sum())} cells')
+        Hn[sl] = new
+
+    # --- 14. facade aprons (Wave 10, slopes-w10-07, stfrancois-w10-08): between a street and a facade the
+    # DTM can bank up against the wall (the building interpolated into the bare earth), burying doors and
+    # windows. Free ground within AP_WALL cells of a footprint and AP_WAY cells of a way's riding cells
+    # drops to the nearest riding level + AP_KERB + AP_GRADE per metre from it, where it stands more than
+    # AP_MOUND above that (up to AP_MAX: more is a real terrace). Only lowers.
+    AP_WALL, AP_WAY, AP_KERB, AP_GRADE, AP_MOUND, AP_MAX = 2, 5, 0.15, 0.12, 0.8, 3.5
+    d_b = ndimage.distance_transform_edt(~bld_m)
+    d_r, (rj, ri) = ndimage.distance_transform_edt(~riding2, return_indices=True)
+    ap = (~bld_m & ~riding2 & ~lake_m & ~frozen & (d_b <= AP_WALL) & (d_r <= AP_WAY))
+    if mb_core is not None:
+        ap &= ~mb_core
+    tgt_ap = np.maximum(Hn[rj, ri] + AP_KERB + AP_GRADE * d_r * grid.res, lake + LAKE_PAD + 0.03)  # shoreline stays
+    # (walls agent, round 3) shoreline guard: lake-level cells stay, nothing sinks to lake + LAKE_PAD
+    ap &= Hn > lake + LAKE_PAD
+    tgt_ap = np.maximum(tgt_ap, lake + LAKE_PAD + 0.03)
+    ap &= (Hn - tgt_ap > AP_MOUND) & (Hn - tgt_ap <= AP_MAX)
+    print(f'facade aprons: {int(ap.sum())} cells lowered, mean {float((Hn - tgt_ap)[ap].mean()) if ap.any() else 0:.2f} m')
+    Hn = np.where(ap, tgt_ap, Hn)
 
     def pin_field(pins):
         pw = np.zeros((rows, cols))

@@ -1,0 +1,80 @@
+[
+ {
+  "name": "slopes-w10-04",
+  "cam": [
+   -410,
+   429,
+   -6,
+   -401,
+   421,
+   -50
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "flon-w10-01",
+  "cam": [
+   -414.2,
+   483,
+   -765,
+   -391.5,
+   475.7,
+   -772.9
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-w10-08",
+  "cam": [
+   -103.3,
+   491.2,
+   -821,
+   -80.6,
+   485.3,
+   -813.1
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-w10-07",
+  "cam": [
+   120.2,
+   430.8,
+   227.8,
+   138.7,
+   431,
+   212.6
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-w10-04",
+  "cam": [
+   596.7,
+   378.7,
+   1015,
+   594,
+   376.6,
+   991.1
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "oldtown-w10-11",
+  "cam": [
+   150.7,
+   516.4,
+   -812.8,
+   167.8,
+   516.5,
+   -829.6
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ }
+]

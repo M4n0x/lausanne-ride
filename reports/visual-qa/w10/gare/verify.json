@@ -1,0 +1,140 @@
+[
+  {
+    "id": "gare-01",
+    "status": "not_fixed",
+    "note": "The detached air gap is gone, but it was replaced by a massive ~12-15 m tall solid windowless beige box extruded directly on top of the 4-story glass Plateforme 10 / MCBA building.",
+    "image": "closeups/cu04-plateforme10-slab.png"
+  },
+  {
+    "id": "gare-02",
+    "status": "improved",
+    "note": "Concrete tunnel portals now replace the raw brick cliff on both sides of Avenue William-Fraisse, but both portals are still sealed by flat opaque dark walls that dead-end the road and swallow cars, with a terrain spike poking into the south arch and an open gap under the rail bridge on the north side.",
+    "image": "closeups/cu05-fraisse-underpass.png"
+  },
+  {
+    "id": "gare-03",
+    "status": "fixed",
+    "note": "All three central entrance arches of Gare de Lausanne now have closed vaulted ceilings and arch fan lights with zero sky leaks, and the canopy-piercing streetlamp pole was replaced by a shorter black pedestal lamp cleanly underneath the canopy.",
+    "image": "closeups/cu12-gare-central-pediment.png"
+  },
+  {
+    "id": "gare-04",
+    "status": "improved",
+    "note": "A glazed steel-truss skylight strip now reveals some tracks and platforms under the hall roof, but massive flat opaque dark-grey and light-grey slabs still cover most of the rail yard behind and south of the station.",
+    "image": "closeups/cu03-gare-tracks-overview.png"
+  },
+  {
+    "id": "gare-05",
+    "status": "not_fixed",
+    "note": "Although new concrete retaining walls were added, jagged brick-textured and grassy terrain pyramids still burst straight through them and engulf building facades, doors, windows, and road ramps across steep streets, while the new retaining wall on Avenue William-Fraisse buries ~90% of a building facade.",
+    "image": "p083-passage-des-saugettes-chase.png"
+  },
+  {
+    "id": "gare-06",
+    "status": "improved",
+    "note": "Ankle- and knee-high awnings on sloped streets are fixed, but shopfront boxes still project over procedural ground-floor arches (Rue du Petit-Chêne, Avenue Louis-Ruchonnet), 'M3 KEBAB & PIZZA' text still overlaps and z-fights with window sills, and a detached blue awning floats off a corner in cu07.",
+    "image": "p009-avenue-louis-ruchonnet-left.png"
+  },
+  {
+    "id": "gare-07",
+    "status": "fixed",
+    "note": "Cars and delivery vans have been completely rebuilt with smooth-shaded silhouettes, proper rectangular headlights/taillights, dark grilles, and crisp varied Swiss VD license plates without overlapping crests.",
+    "image": "p022-avenue-du-theatre-chase.png"
+  },
+  {
+    "id": "gare-08",
+    "status": "not_fixed",
+    "note": "Two blue cars still clip inside each other on Place de la Gare (cu19), moving cars repeatedly swallow or intersect the cyclist (p088, cu08, cu20), a parked car sits diagonally across the sidewalk ramp on Rue Beau-Séjour (p053), and a wagon rides over a raised curb island on Avenue Gabriel-de-Rumine (p099-left).",
+    "image": "p088-avenue-samuel-auguste-andre--chase.png"
+  },
+  {
+    "id": "gare-09",
+    "status": "improved",
+    "note": "Articulated tl trolleybuses now feature ribbed dark accordion bellows, tl branding, and readable amber LED route displays ('1 LAUSANNE BLÉCHERETTE'), though roof trolley poles still stay folded/disconnected from overhead wires and windows still show faint 2D passenger cutouts.",
+    "image": "closeups/cu01-gare-facade-center.png"
+  },
+  {
+    "id": "gare-10",
+    "status": "improved",
+    "note": "Two new M2 Lausanne-Gare entrances with lit sign bands, canopies, totems, and ticket machines were added in the north building front, but the barren plaza still has the lone single-pillar beige umbrella slab, sharp 90-degree asphalt corner, zero tl bus shelters, a freestanding 'k kiosk' pole sign, grass bleed, and a stone retaining wall blocking the left M2 entrance.",
+    "image": "p063-place-de-la-gare-left.png"
+  },
+  {
+    "id": "gare-11",
+    "status": "improved",
+    "note": "Both bicycle wheels now sit cleanly on the road surface and the rider's sleeves, hands, wrists, helmet, backpack, and first-person view are dramatically improved, but the two chrome saddle springs still float completely detached beneath the seat.",
+    "image": "closeups/cu20-bike-rear-saddle.png"
+  },
+  {
+    "id": "gare-12",
+    "status": "fixed",
+    "note": "The corrupted 'OZ' and fragmented bike road marking on Avenue Eglantine was replaced by a clean Swiss yield triangle (confirmed overhead in cu21), and the z-fighting yellow crosswalk on Place de la Gare stone plaza is gone.",
+    "image": "closeups/cu21-eglantine-marking.png"
+  },
+  {
+    "id": "gare-13",
+    "status": "improved",
+    "note": "The lane-blocking hedge on Avenue Eglantine and the cliff-perched bicycle on Avenue d'Ouchy are fixed, but four mature trees still grow directly out of the asphalt roadway on Rue de l'Ecole-Supérieure and a tree trunk stands in the intersection asphalt on Rue de la Grotte.",
+    "image": "p029-rue-de-l-ecole-superieure-chase.png"
+  },
+  {
+    "id": "gare-14",
+    "status": "not_fixed",
+    "note": "The skewed left building on Rue du Simplon still clips diagonally into its neighbor while asphalt buries the storefronts with no sidewalk, and stops p002-unnamed-chase and p012-rue-du-petit-chene-left still land inside hollow building interiors.",
+    "image": "p081-rue-du-simplon-right.png"
+  },
+  {
+    "id": "gare-15",
+    "status": "fixed",
+    "note": "The systemic white-and-black dotted horizontal aliasing seams and masonry rustication grooves slicing across window glass and frames have been cleanly eliminated across the district.",
+    "image": "p096-avenue-eglantine-chase.png"
+  },
+  {
+    "id": "gare-16",
+    "status": "improved",
+    "note": "Many shopfronts now display varied category interiors (café tables, dark jewelry display, metal shutters), but the recycled striped clothing rack and 2D white mannequin still appear in mismatched shops (e.g. Aife Cbd Lausanne) and residential doors remain flat brown rectangles.",
+    "image": "p081-rue-du-simplon-left.png"
+  },
+  {
+    "id": "gare-17",
+    "status": "fixed",
+    "note": "Gare de Lausanne's ground-floor entrance doors are now glazed with warm lit concourse interiors and crisp mullions, and the white light-leak streaks along the upper stone dentil cornice are completely gone.",
+    "image": "p063-place-de-la-gare-right.png"
+  },
+  {
+    "id": "gare-18",
+    "status": "improved",
+    "note": "Pedestrians are consistently grounded and generally better spaced on sidewalks and plazas, though pairs and small groups still periodically clip through one another (p009-left, p063-right, cu08).",
+    "image": "p063-place-de-la-gare-right.png"
+  },
+  {
+    "id": "gare-19",
+    "status": "not_fixed",
+    "note": "Pedestrian staircases are still rendered as flat black bars painted onto smooth inclined white ramps with no 3D steps or handrails (p021-unnamed-chase), and stray cobblestone strips still cut abruptly across asphalt roads (p028).",
+    "image": "p021-unnamed-chase.png"
+  },
+  {
+    "id": "gare-20",
+    "status": "improved",
+    "note": "Thin black wireframe outline ticks around windows on plastered facades are gone, but the large commercial blocks facing Place de la Gare and Avenue de la Gare still read as sterile flat beige blind grids.",
+    "image": "closeups/cu02-gare-m2-plaza.png"
+  },
+  {
+    "id": "gare-21",
+    "status": "improved",
+    "note": "Direct-sunlight blowout on cobblestones (Rue du Petit-Chêne) is noticeably toned down and stretched foliage spikes are less prevalent, though roadside hedges still expose dark grey inner core blobs on Avenue de la Gare service road.",
+    "image": "p013-rue-du-petit-chene-chase.png"
+  },
+  {
+    "id": "gare-22",
+    "status": "not_fixed",
+    "note": "Smooth, uniform vector-like dark tar-crack curves still bleed directly onto stone paving slabs on pedestrian paths (p021-unnamed-chase).",
+    "image": "p021-unnamed-chase.png"
+  },
+  {
+    "id": "gare-23",
+    "status": "fixed",
+    "note": "Floating 3D POI label pills are now hidden under ?nohud so carved facade lettering like 'Lausanne Capitale Olympique' is completely unobstructed, and the disconnected overhead wire crossbar near Église Saint-François is gone.",
+    "image": "closeups/cu12-gare-central-pediment.png"
+  }
+]

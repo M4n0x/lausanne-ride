@@ -78,6 +78,7 @@ MOLASSE_NAMES = ('Hôtel de Ville', 'Palais de Rumine', 'Parlement vaudois', 'An
 # ---- facade shader attributes (second vertex stream "ext": u16 v, u16 flags; see README "Facades")
 EXT_V_OFF = 100.0          # v stored as (v + 100 m) * 100
 F_SHOP, F_SHED, F_FACADE = 1 << 10, 1 << 11, 1 << 12   # flags; bits 0-9 = bay width in cm
+BLIND_BRICK = {'Musée Cantonal des Beaux-Arts': '#6f6b66'}   # QA w10 gare-01: the MCBA is a blind grey-brick volume
 SHED_KINDS = ('Flugdach',)   # swisstopo 'canopy roof' (the Gare platform roofs, ...)
 SHED_MIN_AREA = 400.0
 F_BALC = 1 << 14           # facade with balconies (pattern code in ext.w): the shader turns those bays into doors
@@ -1177,7 +1178,7 @@ def canopy_posts(fp, T, terrain):
     ua, ub = a / la, b / lb
 
     def ticks(L):
-        if L < 3.0:
+        if L < 1.5:     # (was 3 m: small shelters stood on one central pillar like an umbrella, QA w10 gare-08)
             return [L / 2]
         n = max(2, int(math.ceil((L - 0.8) / POST_SPACING)) + 1)
         return list(np.linspace(0.4, L - 0.4, n))
@@ -1566,7 +1567,7 @@ def facade_attrs(T, U, pid, vertical, kinds, nP, s6, gmin, terrain, kind_win, fp
     return U, E, kinds, info
 
 
-D_BALCONY, D_AWNING, D_IRON = 0, 1, 2
+D_BALCONY, D_AWNING, D_IRON, D_DOOR = 0, 1, 2, 3
 BALC_KINDS = ('Gebaeude Einzelhaus', 'osm:apartments', 'osm:yes', 'osm:residential')
 RESIDENTIAL_GKLAS = (1110, 1121, 1122, 1130)
 # per era: (share of street facades with balconies, detail kind, allowed bay patterns)
@@ -1645,6 +1646,25 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
                     out.append((D_AWNING, hsh % 6, q[0], y, q[1], ang, bay - 0.35))
                     stats['awnings'] += 1
             continue
+        # street doors (instanced, details.js): each sill on the street in front of it, not on the facade's
+        # floor-line base (that left doors 2 m up on downhill pavements and half buried uphill, QA w9/w10
+        # oldtown-19 / oldtown-w10-12). On the piers between bays, every third pier, at least one per facade
+        if terrain is not None and info['ground'][p_] and bay >= 2.7 and nb >= 2:
+            piers = [k for k in range(1, nb) if (h32(f'{hsh}:door{k}') % 3) == 0] or [nb // 2]
+            for k in piers:
+                uc = k * bay
+                q = o + t * uc
+                sp = np.array([q + nrm * 0.5 + t * s_ for s_ in (-0.5, 0.0, 0.5)])
+                gq = terrain.height(sp[:, 0], sp[:, 1])
+                y = float(gq.min()) - 0.04
+                if float(gq.max()) - float(gq.min()) > 0.6 or y + 2.3 > base + plinth - 0.1:
+                    stats['doors_skipped'] += 1
+                    continue
+                if not poly.contains(shapely.box(uc - 0.65, y + 0.1, uc + 0.65, y + 2.3)):
+                    continue
+                qq = q + nrm * 0.01
+                out.append((D_DOOR, (hsh >> 3) % 8, qq[0], y, qq[1], ang, 1.3))
+                stats['doors'] += 1
         if shops_only:
             continue
         # balconies: a share of the street facades per era; per facade a bay pattern
@@ -1766,14 +1786,16 @@ def edge_components(T):
     return np.array([find(t) for t in range(n)])
 
 
-def roof_skirts(T, fp, terrain, wall_top=None, fascia=0.3):
+def roof_skirts(T, fp, terrain, wall_top=None, fascia=0.2):
     """Floating roof edges get a skirt (QA w9 floating slabs: gare-01 = building 1216, walls to +11 m, its
     roof at +22 m). One rule for every roof:
-      - a building with walls: an open roof edge more than 1.5 m above the highest wall of the building cannot
+      - a building with walls: an open roof edge more than 0.5 m above the highest wall of the building cannot
         rest on any wall; over the footprint a wall drops from it to the terrain, within 4 m outside it down to
         the wall top, further out a 1 m fascia;
       - a roof-only canopy (wall_top None): every open edge gets a fascia `fascia` m deep, so the slab
-        reads as a slab with a thickness and not as a paper sheet (its posts come from canopy_posts).
+        reads as a slab with a thickness and not as a paper sheet (its posts come from canopy_posts), and an
+        underside `fascia` m below the roof, facing down (the material is single-sided: from below a bare roof
+        sheet was invisible / paper-thin, QA w10).
     Returns (n, 3, 3) triangles."""
     if not len(T):
         return np.zeros((0, 3, 3))
@@ -1793,7 +1815,7 @@ def roof_skirts(T, fp, terrain, wall_top=None, fascia=0.3):
         if np.hypot(*(A - B)[[0, 2]]) < 0.05:
             continue
         if wall_top is not None:
-            if min(A[1], B[1]) < wall_top + 1.5:
+            if min(A[1], B[1]) < wall_top + 0.5:
                 continue
             m = (A + B) / 2
             pm = shapely.Point(m[0], m[2])
@@ -1807,6 +1829,13 @@ def roof_skirts(T, fp, terrain, wall_top=None, fascia=0.3):
             ya, yb = A[1] - fascia, B[1] - fascia
         A2, B2 = np.array([A[0], ya, A[2]]), np.array([B[0], yb, B[2]])
         out += [[A, B, B2], [A, B2, A2]]
+    if wall_top is None:
+        U_ = T.copy()
+        U_[:, :, 1] -= fascia
+        n_ = np.cross(U_[:, 1] - U_[:, 0], U_[:, 2] - U_[:, 0])
+        up = n_[:, 1] > 0
+        U_[up] = U_[up][:, [0, 2, 1]]          # wound to face down
+        out += list(U_)
     return np.asarray(out, dtype=np.float64).reshape(-1, 3, 3)
 
 
@@ -1948,6 +1977,9 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         tall = b['style'] == 'oldstone' and 'Château' in bname   # neo-Gothic châteaux: windows + stone courses
         wall_kind_win = K_STONE if b['style'] in ('stone', 'oldstone') and not tall else K_WALL_WIN
         wall_kind_plain = K_STONE if b['style'] in ('stone', 'oldstone') and not tall else K_WALL
+        if bname in BLIND_BRICK:      # blind brick volumes (MCBA, Plateforme 10): grey brick, no windows
+            wall_base = [hex_rgb(BLIND_BRICK[bname])]
+            wall_kind_win = K_WALL
         if tall:
             stats_fac['tall_window_buildings'] += 1
         bheight_top = gmin

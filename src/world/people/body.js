@@ -434,9 +434,9 @@ function arm(M, S, side) {
   // y, rx (side-to-side), front, back, bones, region t (0 shoulder → 1 fingertips)
   const T = (y) => (1.49 - y) / 0.79;
   const rows = [
-    [1.432, m(0.03, -0.004, 0.008), 0.034, 0.034, A, C, 0.45],
-    [1.418, m(0.045, -0.006, 0.014, -0.006), m(0.047, -0.006, 0.014), m(0.045, -0.006, 0.012), A, C, 0.65],
-    [1.395, m(0.05, -0.008, 0.017, -0.008), m(0.05, -0.008, 0.016), m(0.048, -0.007, 0.014), A, A, 1],
+    [1.432, m(0.026, -0.004, 0.008), 0.03, 0.03, A, C, 0.4],
+    [1.418, m(0.04, -0.006, 0.012, -0.006), m(0.042, -0.006, 0.012), m(0.04, -0.006, 0.011), A, C, 0.6],
+    [1.395, m(0.045, -0.007, 0.015, -0.008), m(0.046, -0.007, 0.015), m(0.044, -0.006, 0.013), A, C, 0.85],
     [1.34, m(0.047, -0.008, 0.017, -0.009), m(0.047, -0.007, 0.017), m(0.045, -0.007, 0.015), A, A, 1],
     [1.25, m(0.042, -0.007, 0.016, -0.009), m(0.044, -0.006, 0.016), m(0.042, -0.006, 0.014), A, A, 1],
     [1.17, m(0.037, -0.005, 0.012, -0.008), m(0.038, -0.004, 0.012), m(0.038, -0.004, 0.012), A, F, 0.6],
@@ -446,7 +446,7 @@ function arm(M, S, side) {
     [0.9, m(0.024, -0.003, 0.005, -0.004), m(0.029, -0.004, 0.006), m(0.026, -0.004, 0.005), F, HN, 0.5],
   ];
   const rings = rows.map(([y, rx, f, b, b0, b1, w]) => H(xs(y), y, 0.012, rx, f, b, b0, b1, w, T(y), REGION.ARM));
-  tube(M, rings, S.arm, { region: REGION.ARM, capStart: [xs(1.44), 1.44, 0.012] });
+  tube(M, rings, S.arm, { region: REGION.ARM, capStart: [xs(1.437), 1.437, 0.012] });
   // hand: rounded mitten with relaxed curled fingers, thumb side forward. The top ring starts inside the sleeve /
   // forearm and is skinned half to the forearm, so the wrist never opens a gap when the hand bends.
   const hrows = [

@@ -1,0 +1,147 @@
+{
+ "ready": true,
+ "loadMs": 2030,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 34,
+  "layers": {
+   "rail": 30,
+   "metro": 30,
+   "people": 30,
+   "grass": 30,
+   "signs": 32,
+   "boats": 32,
+   "traffic": 35,
+   "docks": 116,
+   "landmarks": 118,
+   "props": 223,
+   "heroes": 307,
+   "hero-ouchy": 344,
+   "audio": 344,
+   "hero-gare": 353,
+   "trees": 558,
+   "walls": 575,
+   "hero-palud": 719,
+   "horizon": 830,
+   "hero-lakeside": 942,
+   "buildings": 965,
+   "sky": 1033,
+   "hero-flon": 1046,
+   "terrain": 1076,
+   "hero-stfrancois": 1126,
+   "clouds": 1379,
+   "water": 1460,
+   "roads": 1664
+  },
+  "colliders": {
+   "traffic": 46,
+   "metro": 46,
+   "roads": 107,
+   "docks": 116,
+   "heroes": 122,
+   "rail": 123,
+   "hero-ouchy": 329,
+   "hero-gare": 353,
+   "hero-stfrancois": 359,
+   "hero-palud": 376,
+   "hero-flon": 392,
+   "hero-lakeside": 395,
+   "props": 421,
+   "trees": 558,
+   "walls": 575,
+   "buildings": 692
+  },
+  "ready": 1798,
+  "warmup": 35
+ },
+ "errors": [],
+ "frames": 538,
+ "loaded": {
+  "requests": 179,
+  "bytes": 26122703,
+  "failed": 0
+ },
+ "render": {
+  "calls": 212,
+  "triangles": 5522773,
+  "geometries": 337,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/ouchy/f01-rider-side-close.png",
+   "calls": 149,
+   "triangles": 5055799,
+   "state": "ride",
+   "player": {
+    "x": -440,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/f02-rider-side-cam.png",
+   "calls": 164,
+   "triangles": 5500217,
+   "state": "debug",
+   "player": {
+    "x": -440,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/f03-rider-rear-wheels.png",
+   "calls": 150,
+   "triangles": 5576752,
+   "state": "debug",
+   "player": {
+    "x": -440,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/f04-vuachere-mouth-close.png",
+   "calls": 92,
+   "triangles": 3347923,
+   "state": "debug",
+   "player": {
+    "x": -440,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/f05-sports-ground-close.png",
+   "calls": 149,
+   "triangles": 4593546,
+   "state": "debug",
+   "player": {
+    "x": -440,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.07
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/f06-tour-haldimand-south.png",
+   "calls": 212,
+   "triangles": 5522773,
+   "state": "debug",
+   "player": {
+    "x": -440,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.07
+   }
+  }
+ ]
+}

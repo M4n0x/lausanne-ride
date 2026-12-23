@@ -251,3 +251,39 @@ test('simulation: cars overtake a bike at the kerb with 1.5 m when the oncoming 
   assert.ok(passed, 'the car got past the bike');
   assert.ok(minClear > 1.3, `side clearance ${minClear.toFixed(2)} m`);
 });
+
+test('rider: teleporting onto a busy lane clears the cars around it, no car body ever overlaps the bike', () => {
+  const sim = createTraffic(NET, { seed: 9, maxCars: 150, heightAt: () => 0 });
+  const view = { x: -150, z: -250 };
+  for (let i = 0; i < 60 * 20; i++) sim.step(1 / 60, view);
+  const sat = (a, b) => {
+    const tx = b.x - a.x, tz = b.z - a.z;
+    for (const [ax, az] of [[a.dx, a.dz], [-a.dz, a.dx], [b.dx, b.dz], [-b.dz, b.dx]]) {
+      const ra = a.hl * Math.abs(a.dx * ax + a.dz * az) + a.hw * Math.abs(-a.dz * ax + a.dx * az);
+      const rb = b.hl * Math.abs(b.dx * ax + b.dz * az) + b.hw * Math.abs(-b.dz * ax + b.dx * az);
+      if (Math.abs(tx * ax + tz * az) > ra + rb) return false;
+    }
+    return true;
+  };
+  const bodyOf = (c) => {
+    const sh = Math.sin(c.heading), ch = Math.cos(c.heading), off = c.front - c.T.L / 2;
+    return { x: c.x + sh * off, z: c.z - ch * off, dx: sh, dz: -ch, hl: c.bus ? c.front : c.T.L / 2, hw: c.T.W / 2 };
+  };
+  let overlaps = 0, tries = 0;
+  for (const car of sim.cars.filter((c) => !c.bus && c.v > 3).slice(0, 6)) {
+    if (!sim.cars.includes(car)) continue;
+    // the bike lands 4 m ahead of a moving car, standing across its lane (QA teleports, a rider turning in)
+    const sh = Math.sin(car.heading), ch = Math.cos(car.heading), ahead = car.front + 4;
+    const bike = { x: car.x + sh * ahead, z: car.z - ch * ahead, y: car.y, heading: car.heading + Math.PI / 2, speed: 0 };
+    const bb = { x: bike.x, z: bike.z, dx: Math.sin(bike.heading), dz: -Math.cos(bike.heading), hl: 0.9, hw: 0.3 };
+    tries++;
+    for (let i = 0; i < 60 * 15; i++) {
+      sim.step(1 / 60, { x: bike.x, z: bike.z }, bike);
+      for (const c of sim.cars) if (Math.hypot(c.x - bike.x, c.z - bike.z) < 15 && sat(bodyOf(c), bb)) overlaps++;
+    }
+    assert.ok(!sim.cars.includes(car) || Math.hypot(car.x - bike.x, car.z - bike.z) > 3, 'the car next to the landing spot was cleared');
+    sim.step(1 / 60, { x: bike.x, z: bike.z }, null); // rider gone (menu): the next landing is a new teleport
+  }
+  assert.ok(tries >= 3, `${tries} landings`);
+  assert.equal(overlaps, 0, `car bodies overlapping the bike: ${overlaps} frames`);
+});

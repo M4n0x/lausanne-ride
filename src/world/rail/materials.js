@@ -92,7 +92,7 @@ vec3 gBallastN; float gBallastAO;`)
   float rail = 1.0 - smoothstep(0.0, 0.25, abs(abs(o) - ${GAUGE_HALF.toFixed(4)}));
   float inner = 1.0 - smoothstep(0.55, 1.0, abs(o));
   float rustAmt = clamp(0.55 * inner + 0.6 * rail, 0.0, 1.0) * (kind > 1.5 ? 0.75 : 1.0) * (0.6 + 0.6 * rfbm(wp * 0.6));
-  col = mix(col, vec3(0.11, 0.065, 0.04), rustAmt * 0.65);
+  col = mix(col, vec3(0.11, 0.065, 0.04), rustAmt * mix(0.32, 0.65, detail));   // far: the grey ballast dominates
   col *= 1.0 - 0.25 * inner * smoothstep(0.55, 0.9, rfbm(wp * 0.3 + 11.0));
   // shoulders: weathered, dirtier, a little green
   float sh = smoothstep(1.6, 2.6, abs(o));

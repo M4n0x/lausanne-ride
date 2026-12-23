@@ -32,7 +32,8 @@ const out = { version: 1, source: 'swisstopo swissBUILDINGS3D 3.0 (LOD2 walls/ro
 let total = { facets: 0, wallTris: 0, roofTris: 0 };
 
 for (const bd of BUILDINGS) {
-  const m = await massing(bd.ids, fps, { clip: bd.clip });
+  // tol 2.6 m: the Poste north-west corner has a 32 m wall sliver 2.02 m from the footprint (visual QA stfrancois-w10-01)
+  const m = await massing(bd.ids, fps, { clip: bd.clip, tol: 2.6 });
   const rings = m.rings;
   const inFoot = (x, z) => rings.some((r) => pointInRing(x, z, r.ring));
   const roofTop = (x, z) => topAt(m.roofs, x, z);

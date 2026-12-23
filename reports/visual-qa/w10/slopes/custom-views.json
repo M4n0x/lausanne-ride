@@ -1,0 +1,64 @@
+[
+  {
+    "name": "c01-rider-fp",
+    "teleport": [-175.5, -29.1, -2.444],
+    "eval": "__game.ctx.player.cameraRig.setMode('first')",
+    "wait": 2000
+  },
+  {
+    "name": "c02-rider-pedalling",
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0.05 }",
+    "wait": 3500
+  },
+  {
+    "name": "c03-rider-front-closeup",
+    "teleport": [-175.5, -29.1, 0],
+    "eval": "__game.ctx.player.inputOverride = null",
+    "wait": 1200
+  },
+  {
+    "name": "c03b-rider-front-cam",
+    "cam": [-173.4, 430.1, -31.8, -175.5, 429.7, -29.1],
+    "wait": 1500
+  },
+  {
+    "name": "c04-p051-floating-slab",
+    "cam": [-175.0, 429.0, 36.0, -188.0, 429.0, 18.0],
+    "wait": 1500
+  },
+  {
+    "name": "c05-p057-delices-bridge",
+    "cam": [-393.0, 421.5, 17.0, -408.0, 419.5, 2.0],
+    "wait": 1500
+  },
+  {
+    "name": "c06-p057-m2-overpass-top",
+    "cam": [-415.0, 428.0, 18.0, -396.0, 421.0, 4.0],
+    "wait": 1500
+  },
+  {
+    "name": "c07-p058-wall-blocking-path",
+    "cam": [-462.0, 420.0, 82.0, -472.0, 416.0, 98.0],
+    "wait": 1500
+  },
+  {
+    "name": "c08-p087-overhang-wall",
+    "cam": [116.0, 433.0, 214.0, 132.0, 428.5, 232.0],
+    "wait": 1500
+  },
+  {
+    "name": "c09-p011-cam-clip-context",
+    "cam": [-287.0, 433.5, -69.5, -276.0, 430.5, -71.5],
+    "wait": 1500
+  },
+  {
+    "name": "c10-p139-cam-clip-context",
+    "cam": [-368.0, 411.5, 440.0, -357.0, 408.5, 435.5],
+    "wait": 1500
+  },
+  {
+    "name": "c11-elysee-park",
+    "cam": [-250.0, 428.0, 325.0, -250.0, 416.0, 390.0],
+    "wait": 1500
+  }
+]

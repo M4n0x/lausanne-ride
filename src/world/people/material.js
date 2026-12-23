@@ -46,7 +46,9 @@ mat4 pBoneClip(int b, vec4 a) {
 }
 mat4 pBone(int b) {
   mat4 m = pBoneClip(b, iAnimA);
-  if (iAnimB.w > 0.002) m = m * (1.0 - iAnimB.w) + pBoneClip(b, iAnimB) * iAnimB.w;
+  // arms (bones 5–10): walkers carry a personal swing damping in iAnimA.w (blend toward the idle clip in B)
+  float w = (b >= 5 && b <= 10) ? max(iAnimB.w, iAnimA.w) : iAnimB.w;
+  if (w > 0.002) m = m * (1.0 - w) + pBoneClip(b, iAnimB) * w;
   return m;
 }
 float pParam(float div, float mod_) { return mod(floor(iLook1.w / div + 0.0001), mod_); }
@@ -196,7 +198,9 @@ if (reg == ${REGION.TORSO}) {
   float backv = clamp((b.z - 0.016) / 0.095, 0.0, 1.0);
   float line = 1.64 + 0.062 * pow(front, 1.5) - 0.035 * backv * backv;
   int hairBits = bits & ${HAIR_MASK};
-  float scalp = smoothstep(line - 0.004, line + 0.006, b.y);
+  // soft, slightly irregular hairline (fine hairs thin out over ~1.5 cm instead of a painted cap edge)
+  line += 0.003 * (pNoise(vec2(b.x * 260.0, b.z * 260.0)) - 0.5);
+  float scalp = smoothstep(line - 0.011, line + 0.009, b.y) * (0.75 + 0.25 * pNoise(vec2(b.x * 1400.0, b.y * 500.0)));
   if (hairBits == 0) {
     float top = smoothstep(1.69, 1.705, b.y) * smoothstep(0.0, -0.03, b.z) + smoothstep(1.715, 1.73, b.y);
     float fringe = smoothstep(1.6, 1.61, b.y) * smoothstep(-0.03, 0.02, b.z) * (1.0 - clamp(top, 0.0, 1.0));
@@ -224,6 +228,14 @@ if (reg == ${REGION.TORSO}) {
     col = mix(col, col * vec3(1.06, 0.84, 0.82), 0.45 * exp(-pow((ax - 0.046) / 0.017, 2.0) - pow((fy - 1.607) / 0.013, 2.0)));
     col = mix(col, col * vec3(1.05, 0.86, 0.84), 0.4 * exp(-pow(ax / 0.009, 2.0) - pow((fy - 1.603) / 0.008, 2.0)));
     col *= 1.0 - 0.12 * exp(-pow((ax - 0.031) / 0.014, 2.0) - pow((fy - 1.6245) / 0.005, 2.0));
+    // painted occlusion so the face reads at 3–10 m: eye sockets under the brow ridge, sides of the nose bridge,
+    // under the nose, the lower-lip crease and the temples; a soft highlight on the cheekbones
+    col *= 1.0 - 0.3 * exp(-pow((ax - 0.03) / 0.017, 2.0) - pow((fy - 1.638) / 0.0085, 2.0));
+    col *= 1.0 - 0.16 * exp(-pow((ax - 0.0125) / 0.0045, 2.0) - pow((fy - 1.618) / 0.014, 2.0));
+    col *= 1.0 - 0.22 * exp(-pow(ax / 0.012, 2.0) - pow((fy - 1.5935) / 0.0028, 2.0));
+    col *= 1.0 - 0.2 * exp(-pow(ax / 0.016, 2.0) - pow((fy - 1.5735) / 0.0035, 2.0));
+    col *= 1.0 - 0.14 * smoothstep(0.05, 0.068, ax) * smoothstep(1.6, 1.625, fy);
+    col *= 1.0 + 0.07 * exp(-pow((ax - 0.044) / 0.012, 2.0) - pow((fy - 1.616) / 0.008, 2.0));
     // eyes: almond, sclera, iris, pupil, lid shadow, lash line, crease
     float ex = (ax - 0.032) / 0.0125;
     float ey = fy - 1.6345;
@@ -244,14 +256,14 @@ if (reg == ${REGION.TORSO}) {
     float by = fy - (1.6482 + 0.0034 * (1.0 - bx * bx) - 0.0012 * bx);
     float bth = mix(0.0027, 0.0017, fem);
     float brow = smoothstep(1.05, 0.7, abs(bx)) * smoothstep(bth, bth * 0.35, abs(by)) * (0.8 + 0.2 * pNoise(vec2(b.x * 900.0, b.y * 300.0)));
-    col = mix(col, hairC * 0.5, brow * 0.88);
+    col = mix(col, hairC * 0.42, brow * 0.92);
     // nose: nostrils, shadow under the tip
     col *= 1.0 - 0.6 * exp(-pow((ax - 0.0068) / 0.0032, 2.0) - pow((fy - 1.5958) / 0.0018, 2.0));
     col *= 1.0 - 0.16 * exp(-pow(ax / 0.017, 2.0) - pow((fy - 1.5925) / 0.0035, 2.0));
     // lips + mouth line
     float lx = clamp(1.0 - pow(ax / 0.0205, 2.0), 0.0, 1.0), lx2 = clamp(1.0 - pow(ax / 0.018, 2.0), 0.0, 1.0);
     float lip = max(exp(-pow((fy - 1.5868) / 0.0026, 2.0)) * lx, exp(-pow((fy - 1.5793) / 0.0033, 2.0)) * lx2);
-    vec3 lipC = col * vec3(0.86, 0.6, 0.58);
+    vec3 lipC = col * vec3(0.82, 0.52, 0.5);
     if (fem > 0.5 && h2 > 0.6) lipC = mix(lipC, vec3(0.42, 0.1, 0.12), 0.45);
     col = mix(col, lipC, clamp(lip * 1.3, 0.0, 1.0) * 0.85);
     col *= 1.0 - 0.55 * exp(-pow((fy - 1.5831) / 0.0009, 2.0)) * smoothstep(1.0, 0.75, ax / 0.021);
@@ -347,12 +359,12 @@ export function createPeopleMaterial(THREE, boneTex) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing', 'pFront'));
   };
-  mat.customProgramCacheKey = () => 'people-v3';
+  mat.customProgramCacheKey = () => 'people-v4';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', SKIN_PRE + BEGIN_VERTEX);
   };
-  depth.customProgramCacheKey = () => 'people-depth-v3';
+  depth.customProgramCacheKey = () => 'people-depth-v4';
   return { material: mat, depthMaterial: depth, uniforms };
 }

@@ -89,3 +89,11 @@ Before and after shots are in `qa-before/` and `qa-after/` (views `qa-*` in `vie
 - **stfrancois-02 (box floating over the Poste roof):** LOD2 has a 16 × 3.6 m box at 526.8–530.4 m with no support under it. It is dropped.
 - **stfrancois-13 (inside the BCV avant-corps):** riders could enter the 0.5–1.5 m strip between the cadastral footprint and the LOD2 wall. Facade-gap polygon colliders now cover these strips, except where a ridden way crosses (`noGap` in design.mjs). The robot results near the square are unchanged.
 - **stfrancois-28 (black church windows):** the leaded windows now have stained-glass quarries in varied tints between the leads.
+
+## Visual QA w10 fixes (stfrancois-w10-01)
+
+After shots are in `w10-after/`. The before image is `reports/visual-qa/w10/stfrancois/custom/u04-poste-corner-bcv-colonnade.png`.
+
+- **Gap at the Poste north-west corner:** a 32 m LOD2 wall sliver lies 2.02 m from the footprint, just beyond the massing tolerance of 2.0 m, so it was dropped. The tolerance is now 2.6 m.
+- **Poste stone colour:** toned to a greyer limestone (`#aaa598`).
+- **UBS portico ("colonnade"):** it is now one continuous dark loggia behind free-standing columns, with a shopfront in every bay and the entrance in the middle bays. Before, each bay was a separate 2.6 m deep recess, and from an angle the side walls between bays read as solid stone.

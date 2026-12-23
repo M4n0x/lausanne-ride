@@ -150,23 +150,30 @@ export function buildOpening(B, W, o, { lod = 'near', revealMat, revealCol, fram
     return;
   }
   if (o.glazing === 'recess' || o.glazing === 'recessDoor') {
-    // a loggia: back wall at −D with a tall window (or the entrance door) in it
+    // a loggia / arcade: shaded back wall at −D with shopfronts (or the entrance) — full-width glazing on a dark
+    // stall riser, mullions, a transom and a dark fascia; the loggia ceiling is in shadow. o.fronts (arcade behind
+    // free-standing columns): one shopfront per bay [[s, w, door?], ...] on a single continuous back wall
     B.use(revealMat);
-    fan(B, W, out, -D, revealCol);
-    const ww = Math.min(o.w - 0.5, 2.4), wy0 = o.y0 + (o.glazing === 'recessDoor' ? 0.05 : 0.7), wy1 = o.y1 - 0.9;
-    if (o.glazing === 'recessDoor') {
+    fan(B, W, out, -D, revealCol.map((q) => q * 0.55));
+    const fronts = o.fronts ?? [[o.s, o.w - 0.3, o.glazing === 'recessDoor']];
+    const c = -D + 0.02, cf = -D + 0.05, fc = [0.03, 0.03, 0.03], dark = [0.025, 0.024, 0.022];
+    for (const [fs, fw, door] of fronts) {
+      const x0 = fs - fw / 2, x1 = fs + fw / 2;
+      const yb = o.y0 + (door ? 0.02 : 0.45), yt = Math.min(o.y1 - 1.3, o.y0 + 5.6);
       B.use('paint');
-      B.quad(W(o.s - ww / 2, wy0, -D + 0.02), W(o.s + ww / 2, wy0, -D + 0.02), W(o.s + ww / 2, o.y0 + 3.8, -D + 0.02), W(o.s - ww / 2, o.y0 + 3.8, -D + 0.02), doorCol);
+      if (!door) B.quad(W(x0, o.y0, c), W(x1, o.y0, c), W(x1, yb, c), W(x0, yb, c), dark); // stall riser
+      B.quad(W(x0, yt, c), W(x1, yt, c), W(x1, yt + 0.9, c), W(x0, yt + 0.9, c), [0.05, 0.048, 0.045]); // fascia
       B.use('glass');
-      B.quad(W(o.s - ww / 2, o.y0 + 3.9, -D + 0.02), W(o.s + ww / 2, o.y0 + 3.9, -D + 0.02), W(o.s + ww / 2, wy1, -D + 0.02), W(o.s - ww / 2, wy1, -D + 0.02), glassCol);
-    } else {
-      B.use('glass');
-      B.quad(W(o.s - ww / 2, wy0, -D + 0.02), W(o.s + ww / 2, wy0, -D + 0.02), W(o.s + ww / 2, wy1, -D + 0.02), W(o.s - ww / 2, wy1, -D + 0.02), glassCol);
+      B.quad(W(x0, yb, c), W(x1, yb, c), W(x1, yt, c), W(x0, yt, c), glassCol);
       B.use('paint');
-      const fc = [0.03, 0.03, 0.03];
-      for (const y of [wy0 + (wy1 - wy0) * 0.45, wy0 + (wy1 - wy0) * 0.72]) B.quad(W(o.s - ww / 2, y, -D + 0.04), W(o.s + ww / 2, y, -D + 0.04), W(o.s + ww / 2, y + 0.07, -D + 0.04), W(o.s - ww / 2, y + 0.07, -D + 0.04), fc);
-      B.quad(W(o.s - 0.04, wy0, -D + 0.04), W(o.s + 0.04, wy0, -D + 0.04), W(o.s + 0.04, wy1, -D + 0.04), W(o.s - 0.04, wy1, -D + 0.04), fc);
+      const ytr = door ? o.y0 + 3.4 : yb + (yt - yb) * 0.72;
+      B.quad(W(x0, ytr, cf), W(x1, ytr, cf), W(x1, ytr + 0.08, cf), W(x0, ytr + 0.08, cf), fc);
+      const nm = Math.max(2, Math.round(fw / 1.2));
+      for (let k = 0; k <= nm; k++) { const x = x0 + (fw * k) / nm; B.quad(W(x - 0.04, yb, cf), W(x + 0.04, yb, cf), W(x + 0.04, yt, cf), W(x - 0.04, yt, cf), fc); }
     }
+    // loggia ceiling (soffit) at the top of the opening, dark
+    B.use(revealMat);
+    B.quad(W(o.s - o.w / 2, o.y1, -D), W(o.s + o.w / 2, o.y1, -D), W(o.s + o.w / 2, o.y1, 0), W(o.s - o.w / 2, o.y1, 0), revealCol.map((q) => q * 0.4));
     return;
   }
   if (o.glazing === 'door') {

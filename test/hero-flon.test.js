@@ -99,10 +99,23 @@ test('colliders: dock and MAD stair outside the footprints, clear of the passage
   }
   // registerColliders through a mock world / assets
   const polys = [];
-  const world = { addPolygon: (ring, o) => polys.push({ ring, o }) };
+  const decks = [];
+  const world = { addPolygon: (ring, o) => polys.push({ ring, o }), addDeck: (pts, w, o) => decks.push({ pts, w, o }) };
   const assets = { loadJSON: async () => data };
   const r = await registerColliders(world, { assets, heightfield: { getHeight: () => G }, config: {} });
   assert.equal(r.count, shapes.length); assert.equal(polys.length, shapes.length);
+  // Terrasse Jean-Monnet deck: covers the QA points at paving height (+0.1 over the roof), terrace ways on its outline
+  assert.ok(r.decks > 20 && decks.length === r.decks);
+  const onDeck = (x, z) => decks.some(({ pts: [a, b], w }) => {
+    const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2));
+    return Math.hypot(x - a.x - t * dx, z - a.z - t * dz) <= w / 2 ? a.y + t * (b.y - a.y) : false;
+  });
+  for (const [x, z] of [[-303, -824], [-335, -856], [-350, -850]]) {
+    const y = decks.map(({ pts: [a, b], w }) => { const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2)); return Math.hypot(x - a.x - t * dx, z - a.z - t * dz) <= w / 2 ? a.y + t * (b.y - a.y) : -1; });
+    assert.ok(Math.max(...y) > 493.3 && Math.max(...y) < 493.7, `deck at (${x}, ${z}): ${Math.max(...y)}`);
+  }
+  const way = JSON.parse(fs.readFileSync(new URL('../public/data/roads/roads.json', import.meta.url))).ways.find((w) => w.id === 363725084);
+  if (way) for (let i = 0; i < way.pts.length; i += 2) assert.ok(onDeck(way.pts[i], way.pts[i + 1]) !== false, `terrace way point ${way.pts[i]}, ${way.pts[i + 1]} off the deck`);
   for (const p of polys) assert.ok(p.o.yMax > p.o.yMin && p.ring.length === 8);
   for (const s of shapes.filter((q) => q.id.startsWith('hero-flon:belair'))) {
     const st = s.ring.map((q) => belairFrame(data.belair).st(q[0], q[1]));

@@ -1,0 +1,267 @@
+{
+ "ready": true,
+ "loadMs": 4780,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 81,
+  "layers": {
+   "rail": 24,
+   "metro": 24,
+   "signs": 25,
+   "boats": 31,
+   "grass": 34,
+   "people": 79,
+   "docks": 279,
+   "landmarks": 283,
+   "traffic": 298,
+   "props": 554,
+   "heroes": 768,
+   "hero-gare": 808,
+   "audio": 897,
+   "trees": 1279,
+   "walls": 1325,
+   "hero-ouchy": 1367,
+   "hero-palud": 1467,
+   "hero-flon": 1747,
+   "horizon": 1859,
+   "hero-lakeside": 2005,
+   "sky": 2213,
+   "terrain": 2351,
+   "hero-stfrancois": 2375,
+   "buildings": 2721,
+   "water": 3093,
+   "clouds": 3386,
+   "roads": 4043
+  },
+  "colliders": {
+   "traffic": 128,
+   "metro": 128,
+   "roads": 256,
+   "docks": 279,
+   "heroes": 293,
+   "rail": 294,
+   "hero-ouchy": 295,
+   "hero-gare": 297,
+   "hero-stfrancois": 298,
+   "hero-flon": 298,
+   "hero-palud": 898,
+   "hero-lakeside": 899,
+   "props": 971,
+   "trees": 1278,
+   "walls": 1325,
+   "buildings": 1590
+  },
+  "ready": 4339,
+  "warmup": 62
+ },
+ "errors": [],
+ "frames": 1455,
+ "loaded": {
+  "requests": 175,
+  "bytes": 24283455,
+  "failed": 0
+ },
+ "render": {
+  "calls": 159,
+  "triangles": 5620710,
+  "geometries": 372,
+  "textures": 317
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu01-gare-facade-center.png",
+   "calls": 164,
+   "triangles": 6001518,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu02-gare-m2-plaza.png",
+   "calls": 177,
+   "triangles": 5247156,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu03-gare-tracks-overview.png",
+   "calls": 161,
+   "triangles": 5214646,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu04-plateforme10-slab.png",
+   "calls": 110,
+   "triangles": 4286621,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu05-fraisse-underpass.png",
+   "calls": 177,
+   "triangles": 5308680,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu06-ouchy-bridge-cliff.png",
+   "calls": 174,
+   "triangles": 5144737,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu07-petit-chene-shops.png",
+   "calls": 155,
+   "triangles": 5296822,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu08-rider-front-3q.png",
+   "calls": 160,
+   "triangles": 5493720,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu09-first-person-gare.png",
+   "calls": 151,
+   "triangles": 5845208,
+   "state": "ride",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu10-riding-motion-gare.png",
+   "calls": 143,
+   "triangles": 5900091,
+   "state": "ride",
+   "player": {
+    "x": -340.9,
+    "y": 447.7,
+    "z": -338.3,
+    "speed": 5.2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu11-gare-east-overview.png",
+   "calls": 143,
+   "triangles": 5223660,
+   "state": "debug",
+   "player": {
+    "x": -341.1,
+    "y": 447.7,
+    "z": -338.3,
+    "speed": 5.23
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu12-gare-central-pediment.png",
+   "calls": 163,
+   "triangles": 5596392,
+   "state": "debug",
+   "player": {
+    "x": -341.1,
+    "y": 447.7,
+    "z": -338.3,
+    "speed": 5.23
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu13-m2-entrance-closeup.png",
+   "calls": 160,
+   "triangles": 6396656,
+   "state": "debug",
+   "player": {
+    "x": -341.1,
+    "y": 447.7,
+    "z": -338.3,
+    "speed": 5.23
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu14-m2-north-front-wide.png",
+   "calls": 178,
+   "triangles": 5969775,
+   "state": "debug",
+   "player": {
+    "x": -341.1,
+    "y": 447.7,
+    "z": -338.3,
+    "speed": 5.23
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu15-fraisse-underpass-north.png",
+   "calls": 263,
+   "triangles": 7126355,
+   "state": "debug",
+   "player": {
+    "x": -341.1,
+    "y": 447.7,
+    "z": -338.3,
+    "speed": 5.23
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu16-rider-hands-closeup.png",
+   "calls": 159,
+   "triangles": 5620710,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  }
+ ]
+}

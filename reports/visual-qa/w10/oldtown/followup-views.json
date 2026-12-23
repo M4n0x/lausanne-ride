@@ -1,0 +1,68 @@
+[
+ {
+  "name": "f01-rider-first-person",
+  "teleport": [
+   -60,
+   -855,
+   1.2
+  ],
+  "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig.setMode('first')",
+  "wait": 2000
+ },
+ {
+  "name": "f02-rider-pedalling-chase",
+  "teleport": [
+   -60,
+   -855,
+   1.2
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0.05 }",
+  "wait": 3500
+ },
+ {
+  "name": "f03-cathedrale-west-portal-clear",
+  "cam": [
+   51,
+   531,
+   -911,
+   68,
+   535,
+   -912
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "f04-st-laurent-front-full",
+  "cam": [
+   -266,
+   496,
+   -894,
+   -242,
+   503,
+   -896
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "f05-rumine-perron-steps",
+  "cam": [
+   -52,
+   504,
+   -1056,
+   -24,
+   505,
+   -1048
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "f06-escaliers-pushing",
+  "teleport": [
+   2.0,
+   -893.5,
+   0.78
+  ],
+  "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 }",
+  "wait": 3000
+ }
+]

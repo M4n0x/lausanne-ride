@@ -1,0 +1,315 @@
+{
+ "ready": true,
+ "loadMs": 2063,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 36,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "signs": 14,
+   "boats": 14,
+   "grass": 15,
+   "people": 35,
+   "traffic": 35,
+   "docks": 121,
+   "props": 231,
+   "landmarks": 280,
+   "heroes": 326,
+   "audio": 337,
+   "hero-ouchy": 364,
+   "hero-gare": 373,
+   "trees": 577,
+   "walls": 593,
+   "hero-palud": 712,
+   "horizon": 839,
+   "hero-lakeside": 937,
+   "buildings": 977,
+   "hero-flon": 1012,
+   "sky": 1061,
+   "terrain": 1112,
+   "hero-stfrancois": 1132,
+   "clouds": 1403,
+   "water": 1434,
+   "roads": 1745
+  },
+  "colliders": {
+   "traffic": 47,
+   "metro": 47,
+   "roads": 110,
+   "docks": 121,
+   "heroes": 325,
+   "rail": 326,
+   "hero-ouchy": 348,
+   "hero-gare": 373,
+   "hero-stfrancois": 379,
+   "hero-palud": 386,
+   "hero-flon": 405,
+   "hero-lakeside": 407,
+   "props": 444,
+   "trees": 577,
+   "walls": 593,
+   "buildings": 694
+  },
+  "ready": 1881,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 2288,
+ "loaded": {
+  "requests": 179,
+  "bytes": 26122703,
+  "failed": 0
+ },
+ "render": {
+  "calls": 189,
+  "triangles": 6949566,
+  "geometries": 309,
+  "textures": 318
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/ouchy/c01-spawn-default.png",
+   "calls": 129,
+   "triangles": 5364125,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c02-ride-forward.png",
+   "calls": 175,
+   "triangles": 7603384,
+   "state": "ride",
+   "player": {
+    "x": -391.5,
+    "y": 373.6,
+    "z": 809.6,
+    "speed": 4.34
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c03-first-person.png",
+   "calls": 139,
+   "triangles": 6522393,
+   "state": "ride",
+   "player": {
+    "x": -420,
+    "y": 373.8,
+    "z": 799,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c04-rider-closeup-side.png",
+   "calls": 146,
+   "triangles": 5488697,
+   "state": "ride",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c05-rider-closeup-front.png",
+   "calls": 123,
+   "triangles": 5509900,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c06-chateau-ouchy-hero.png",
+   "calls": 207,
+   "triangles": 6758779,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c07-beau-rivage-south.png",
+   "calls": 198,
+   "triangles": 4759281,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c08-olympic-museum-hill.png",
+   "calls": 199,
+   "triangles": 5134540,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c09-tour-haldimand-closeup.png",
+   "calls": 107,
+   "triangles": 3800693,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c10-p159-warped-wall-closeup.png",
+   "calls": 98,
+   "triangles": 3602909,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c11-p155-jetty-defects.png",
+   "calls": 88,
+   "triangles": 2789272,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c12-cgn-steamer-pier.png",
+   "calls": 95,
+   "triangles": 3523360,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c13-place-navigation-hotel-roof.png",
+   "calls": 171,
+   "triangles": 5459380,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c14-oscherins-floating-slab.png",
+   "calls": 124,
+   "triangles": 5590857,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c15-beau-rivage-clear.png",
+   "calls": 190,
+   "triangles": 4460088,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c16-chateau-ouchy-clear.png",
+   "calls": 208,
+   "triangles": 6355770,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c17-olympic-museum-facade.png",
+   "calls": 190,
+   "triangles": 4906955,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c18-hotel-angleterre-close.png",
+   "calls": 195,
+   "triangles": 5281649,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c19-place-du-port-houses.png",
+   "calls": 196,
+   "triangles": 5698367,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/ouchy/c20-first-person-pedaling.png",
+   "calls": 189,
+   "triangles": 6949566,
+   "state": "ride",
+   "player": {
+    "x": -444.2,
+    "y": 374.1,
+    "z": 799.5,
+    "speed": 3.98
+   }
+  }
+ ]
+}

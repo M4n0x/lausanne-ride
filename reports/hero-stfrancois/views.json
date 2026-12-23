@@ -245,5 +245,31 @@
 ],
 "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=48.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
 "wait": 2500
+},
+{
+"name": "w10-u04",
+"cam": [
+-112,
+499.0,
+-594,
+-82,
+500.5,
+-566
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=48.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 2500
+},
+{
+"name": "w10-ubs-portico",
+"cam": [
+-110,
+496,
+-600,
+-125,
+497,
+-588
+],
+"eval": "(()=>{const c=window.__game.ctx.camera;c.fov=48.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+"wait": 2500
 }
 ]

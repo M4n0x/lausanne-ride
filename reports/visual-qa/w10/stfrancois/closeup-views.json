@@ -1,0 +1,32 @@
+[
+  {
+    "name": "u01-trolleybus-stfrancois-1",
+    "cam": [-88, 496.5, -588, -50, 496.0, -581],
+    "wait": 2500
+  },
+  {
+    "name": "u02-trolleybus-stfrancois-2",
+    "cam": [-38, 496.8, -588, -76, 495.8, -582],
+    "wait": 4000
+  },
+  {
+    "name": "u03-trolleybus-stfrancois-3",
+    "cam": [-65, 497.5, -596, -65, 495.5, -578],
+    "wait": 4000
+  },
+  {
+    "name": "u04-poste-corner-bcv-colonnade",
+    "cam": [-112, 499.0, -594, -82, 500.5, -566],
+    "wait": 2000
+  },
+  {
+    "name": "u05-p022-white-wedge-closeup",
+    "cam": [182, 495.5, -743.5, 198, 495.5, -742.5],
+    "wait": 2000
+  },
+  {
+    "name": "u06-p001-floating-ribbon-closeup",
+    "cam": [-146, 487.5, -707, -162, 489.5, -715],
+    "wait": 2000
+  }
+]

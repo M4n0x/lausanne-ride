@@ -920,8 +920,14 @@ function polyAt(pts, f) { // point at arc fraction f along a polyline
   return pts[pts.length - 1];
 }
 
-function buildTerrace(near, far, d) {
-  const LIFT = 0.1, tris = d.tris;
+/** The terrace roof triangles with the lower ledge along the south-east edge (LOD2 489 m) raised to the deck (493 m). */
+function terraceTris(d) {
+  const top = Math.max(...d.tris.flatMap((t) => [t[1], t[4], t[7]]));
+  return d.tris.map((t) => t.map((v, i) => (i % 3 === 1 && v < top - 2 ? top : v)));
+}
+
+function buildTerrace(near, far, d, groundAt) {
+  const LIFT = 0.1, tris = terraceTris(d), low = Math.min(...d.tris.flatMap((t) => [t[1], t[4], t[7]]));
   for (const k of [near, far]) for (const t of tris) k.tri('ashlar', [t[0], t[1] + LIFT, t[2]], [t[3], t[4] + LIFT, t[5]], [t[6], t[7] + LIFT, t[8]], TJ.paving, [0, 1, 0]);
   // open edges (used by one triangle) → upstand + railing, built inwards from the edge
   const key = (x, z) => `${Math.round(x * 20)},${Math.round(z * 20)}`;
@@ -943,6 +949,11 @@ function buildTerrace(near, far, d) {
     if ((c[0] - m[0]) * n[0] + (c[1] - m[1]) * n[1] > 0) n = [-n[0], -n[1]];
     const y = (a[1] + b[1]) / 2 + LIFT;
     const Fn = near.frame([a[0], a[2]], [b[0], b[2]], n, y), Ff = far.frame([a[0], a[2]], [b[0], b[2]], n, y);
+    // the raised ledge: a stone face down to the old 489 m roof
+    const raised = d.tris.some((t) => [0, 1, 2].some((k) => Math.hypot(t[3 * k] - a[0], t[3 * k + 2] - a[2]) < 0.05 && t[3 * k + 1] < a[1] - 2));
+    // (down to the street: the ledge's own LOD2 walls stop at 489 m and would leave it floating)
+    const yb = Math.min(low, groundAt(m[0], m[1]) - 0.5) - y;
+    if (raised) { Fn.rect('ashlar', 0, L, yb, 0, 0, TJ.upstand); Ff.rect('ashlar', 0, L, yb, 0, 0, TJ.upstand); }
     Fn.box('ashlar', 0, L, -0.05, 0.45, -0.3, 0, TJ.upstand, true);
     Ff.box('ashlar', 0, L, -0.05, 0.45, -0.3, 0, TJ.upstand);
     Fn.box('metal', 0, L, 1.02, 1.07, -0.2, -0.12, TJ.rail);
@@ -981,6 +992,29 @@ function buildTerrace(near, far, d) {
     }
   }
   return { parapetM: Math.round(len), planters };
+}
+
+/**
+ * Walkable deck over the Terrasse Jean-Monnet paving (Node-safe, for colliders.js): short centre-line segments between
+ * the two long edges of the OSM area (the terrace ways run on that outline, so the deck reaches 0.6 m past it),
+ * at the paving height; the lower east end (489 m) is its own run. → [{ a:{x,y,z}, b:{x,y,z}, width }]
+ */
+export function terraceDecks(d, n = 48) {
+  const LIFT = 0.1, out = [];
+  let prev = null;
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, s = polyAt(d.south, f), q = polyAt(d.north, f);
+    const c = [(s[0] + q[0]) / 2, (s[1] + q[1]) / 2], w = Math.hypot(q[0] - s[0], q[1] - s[1]) + 1.2;
+    // levels along the chord: a sample straddling the main deck (493) and the lower east end (489) breaks the run
+    const tris = terraceTris(d);
+    const ys = [0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9].map((k) => terraceY(tris, s[0] + (q[0] - s[0]) * k, s[1] + (q[1] - s[1]) * k)).filter((v) => v !== null);
+    if (!ys.length || Math.max(...ys) - Math.min(...ys) > 0.5) { prev = null; continue; }
+    const y = ys.reduce((a, b) => a + b, 0) / ys.length;
+    const p = { x: c[0], y: y + LIFT, z: c[1], w };
+    if (prev && Math.abs(prev.y - p.y) < 0.5) out.push({ a: { x: prev.x, y: prev.y, z: prev.z }, b: { x: p.x, y: p.y, z: p.z }, width: Math.max(prev.w, p.w) });
+    prev = p;
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ Interface Flon (Tschumi, 2001): footprint 901
@@ -1078,7 +1112,7 @@ export function buildFlonSteps(data, groundAt) {
       });
     }
     steps.push(() => {
-      if (data.terrace) { const tn = near.triangles; info.terrace = buildTerrace(near, far, data.terrace); info.terrace.trianglesNear = near.triangles - tn; }
+      if (data.terrace) { const tn = near.triangles; info.terrace = buildTerrace(near, far, data.terrace, groundAt); info.terrace.trianglesNear = near.triangles - tn; }
       if (data.interface) {
         const tn = near.triangles;
         buildInterface(near, far, data.interface, groundAt, info);

@@ -1,0 +1,147 @@
+{
+ "ready": true,
+ "loadMs": 2016,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 36,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "signs": 13,
+   "boats": 13,
+   "grass": 14,
+   "people": 34,
+   "traffic": 34,
+   "docks": 118,
+   "landmarks": 120,
+   "props": 229,
+   "hero-ouchy": 305,
+   "heroes": 348,
+   "hero-gare": 357,
+   "audio": 398,
+   "trees": 561,
+   "walls": 578,
+   "hero-palud": 651,
+   "horizon": 817,
+   "hero-lakeside": 909,
+   "buildings": 968,
+   "hero-flon": 989,
+   "sky": 1056,
+   "terrain": 1090,
+   "hero-stfrancois": 1102,
+   "clouds": 1393,
+   "water": 1455,
+   "roads": 1697
+  },
+  "colliders": {
+   "traffic": 46,
+   "metro": 46,
+   "roads": 108,
+   "docks": 118,
+   "heroes": 125,
+   "rail": 125,
+   "hero-ouchy": 126,
+   "hero-gare": 126,
+   "hero-stfrancois": 127,
+   "hero-flon": 127,
+   "hero-palud": 399,
+   "hero-lakeside": 399,
+   "props": 447,
+   "trees": 561,
+   "walls": 578,
+   "buildings": 698
+  },
+  "ready": 1832,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 714,
+ "loaded": {
+  "requests": 179,
+  "bytes": 26122703,
+  "failed": 0
+ },
+ "render": {
+  "calls": 123,
+  "triangles": 5004789,
+  "geometries": 331,
+  "textures": 316
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu17-m2-entrances-direct.png",
+   "calls": 176,
+   "triangles": 5905511,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu17b-m2-west-wall.png",
+   "calls": 176,
+   "triangles": 6085493,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu18-fraisse-underpass-north.png",
+   "calls": 127,
+   "triangles": 4529349,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu19-trolleybus-gare.png",
+   "calls": 156,
+   "triangles": 5731320,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu20-bike-rear-saddle.png",
+   "calls": 140,
+   "triangles": 5913509,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w10/gare/closeups/cu21-eglantine-marking.png",
+   "calls": 123,
+   "triangles": 5004789,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  }
+ ]
+}

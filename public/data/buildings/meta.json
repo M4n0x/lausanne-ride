@@ -4,7 +4,7 @@
  "buildings": 2754,
  "canopies": 55,
  "colliderRings": 3802,
- "triangles": 564820,
+ "triangles": 568192,
  "stats": {
   "wall_tris": 308659,
   "roof_tris": 232023,
@@ -4021,15 +4021,15 @@
  ],
  "mesh": {
   "file": "buildings/buildings.bin.gz",
-  "bytes": 4291420,
-  "rawBytes": 5161024,
+  "bytes": 4306377,
+  "rawBytes": 5178216,
   "chunks": 100,
-  "triangles": 564820,
-  "vertices": 661280
+  "triangles": 568192,
+  "vertices": 664416
  },
  "footprints": {
   "file": "buildings/footprints.bin.gz",
   "bytes": 396946
  },
- "totalBytes": 4688366
+ "totalBytes": 4703323
 }

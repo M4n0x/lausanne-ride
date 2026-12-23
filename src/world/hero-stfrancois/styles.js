@@ -541,10 +541,15 @@ function ubs(kit, p) {
     kit.column(s, g + 0.2, g + 8.2, 0.48, { order: 'doric', engaged: 0.55, far: true });
   }
   // the ground floor behind: openings at the facade line read as the recess (deep dark voids with glazing far back)
+  // one continuous loggia behind the free-standing columns (no walls between the bays), a shopfront per bay
+  // and the bank entrance in the middle two bays (visual QA stfrancois-w10-01: the bays read as sealed)
+  const fronts = [];
   for (let k = 0; k < nCol - 1; k++) {
-    const s0 = pa + (pl * (k + 0.5)) / nCol + 0.62, s1 = pa + (pl * (k + 1.5)) / nCol - 0.62;
-    kit.open({ s: (s0 + s1) / 2, w: s1 - s0, y0: g + 0.2, y1: g + 8.15, shape: 'rect', glazing: k === Math.floor((nCol - 1) / 2) || k === Math.floor((nCol - 1) / 2) - 1 ? 'recessDoor' : 'recess', depth: rec, bars: [2, 2] }, 0.02);
+    const s0 = pa + (pl * (k + 0.5)) / nCol + 0.3, s1 = pa + (pl * (k + 1.5)) / nCol - 0.3;
+    fronts.push([(s0 + s1) / 2, s1 - s0, k === Math.floor((nCol - 1) / 2) || k === Math.floor((nCol - 1) / 2) - 1]);
   }
+  const la = pa + (pl * 0.5) / nCol - 0.45, lb = pa + (pl * (nCol - 0.5)) / nCol + 0.45;
+  kit.open({ s: (la + lb) / 2, w: lb - la, y0: g + 0.2, y1: g + 8.15, shape: 'rect', glazing: 'recess', depth: rec, fronts }, 0.02);
   // upper floors: 8 bays (window centres spread over the full width between the piers + inside the piers)
   const nb = p.bays ?? 8;
   const ws = [];

@@ -1,0 +1,87 @@
+[
+  {
+    "name": "cu01-gare-facade-center",
+    "cam": [-360, 452, -372, -365, 457, -320],
+    "wait": 2000
+  },
+  {
+    "name": "cu02-gare-m2-plaza",
+    "cam": [-340, 452, -335, -310, 451, -375],
+    "wait": 1500
+  },
+  {
+    "name": "cu03-gare-tracks-overview",
+    "cam": [-350, 475, -245, -370, 448, -315],
+    "wait": 2000
+  },
+  {
+    "name": "cu04-plateforme10-slab",
+    "cam": [-555, 458, -408, -645, 463, -420],
+    "wait": 1500
+  },
+  {
+    "name": "cu05-fraisse-underpass",
+    "cam": [-585, 437, -280, -562, 443, -328],
+    "wait": 1500
+  },
+  {
+    "name": "cu06-ouchy-bridge-cliff",
+    "cam": [-72, 446, -182, -100, 451, -225],
+    "wait": 1500
+  },
+  {
+    "name": "cu07-petit-chene-shops",
+    "cam": [-298, 465.5, -456, -312, 464.5, -445],
+    "wait": 1500
+  },
+  {
+    "name": "cu08-rider-front-3q",
+    "teleport": [-365, -344, -1.355],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x + fx*2.4 + rx*1.5, s.y + 1.35, s.z + fz*2.4 + rz*1.5, s.x, s.y + 0.95, s.z); })()",
+    "wait": 1500
+  },
+  {
+    "name": "cu09-first-person-gare",
+    "teleport": [-365, -344, -1.355],
+    "eval": "__game.ctx.player.cameraRig.setMode('first')",
+    "wait": 1500
+  },
+  {
+    "name": "cu10-riding-motion-gare",
+    "teleport": [-326, -335, -1.355],
+    "eval": "__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0 };",
+    "wait": 4000
+  },
+  {
+    "name": "cu11-gare-east-overview",
+    "eval": "__game.ctx.player.inputOverride = null;",
+    "cam": [-255, 456, -342, -370, 452, -346],
+    "wait": 1500
+  },
+  {
+    "name": "cu12-gare-central-pediment",
+    "cam": [-372, 453, -356, -365, 461, -322],
+    "wait": 1500
+  },
+  {
+    "name": "cu13-m2-entrance-closeup",
+    "cam": [-365, 451.5, -352, -375, 452, -382],
+    "wait": 1500
+  },
+  {
+    "name": "cu14-m2-north-front-wide",
+    "cam": [-370, 453, -335, -360, 452, -382],
+    "wait": 1500
+  },
+  {
+    "name": "cu15-fraisse-underpass-north",
+    "cam": [-572, 444, -365, -562, 440, -325],
+    "wait": 1500
+  },
+  {
+    "name": "cu16-rider-hands-closeup",
+    "teleport": [-365, -344, -1.355],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x + fx*1.15 + rx*0.55, s.y + 1.38, s.z + fz*1.15 + rz*0.55, s.x + fx*0.35, s.y + 1.05, s.z + fz*0.35); })()",
+    "wait": 1500
+  }
+]

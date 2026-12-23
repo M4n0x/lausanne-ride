@@ -7,15 +7,15 @@
   "indoor": 172,
   "kind": 42
  },
- "cellsChanged": 816798,
+ "cellsChanged": 819026,
  "maxRaise": 15.420000000000073,
- "maxLower": 17.519999999999982,
- "lakeChanged": 1885,
- "frozenChanged": 13673,
- "releasedUnderDeck": 787,
+ "maxLower": 19.360000000000014,
+ "lakeChanged": 1898,
+ "frozenChanged": 13710,
+ "releasedUnderDeck": 790,
  "underDecks": {
-  "cellsLowered": 299,
-  "meanDrop": 5.9,
+  "cellsLowered": 319,
+  "meanDrop": 5.68,
   "structures": [
    {
     "id": "outline/934480363",
@@ -60,6 +60,13 @@
     "maxDrop": 4.23
    },
    {
+    "id": "chain/46829069",
+    "name": null,
+    "cells": 14,
+    "meanDrop": 2.44,
+    "maxDrop": 4.13
+   },
+   {
     "id": "chain/25748535",
     "name": "Avenue Juste-Olivier",
     "cells": 9,
@@ -96,17 +103,17 @@
    }
   ]
  },
- "buildingInteriorChanged": 101569,
+ "buildingInteriorChanged": 101567,
  "waysWithStepOver0.3": {
-  "before": 1043,
-  "after": 195
+  "before": 1044,
+  "after": 205
  },
  "centrelineSteps": {
-  "samples": 313386,
-  "samples>0.3 before": 6099,
-  "samples>0.3 after": 674,
-  "samples>0.6 before": 1802,
-  "samples>0.6 after": 210
+  "samples": 313364,
+  "samples>0.3 before": 6094,
+  "samples>0.3 after": 661,
+  "samples>0.6 before": 1794,
+  "samples>0.6 after": 186
  },
  "worstAfter": [
   {
@@ -114,12 +121,6 @@
    "before": 6.291,
    "id": 1394931027,
    "kind": "footway"
-  },
-  {
-   "step": 6.612,
-   "before": 7.609,
-   "id": 23407480,
-   "kind": "service"
   },
   {
    "step": 5.458,
@@ -152,6 +153,12 @@
    "kind": "footway"
   },
   {
+   "step": 2.917,
+   "before": 5.927,
+   "id": 1307019504,
+   "kind": "footway"
+  },
+  {
    "step": 2.895,
    "before": 2.844,
    "id": 988892691,
@@ -161,12 +168,6 @@
    "step": 2.806,
    "before": 2.012,
    "id": 1358629991,
-   "kind": "footway"
-  },
-  {
-   "step": 2.736,
-   "before": 5.71,
-   "id": 1086374544,
    "kind": "footway"
   },
   {
@@ -218,6 +219,12 @@
    "kind": "footway"
   },
   {
+   "step": 1.212,
+   "before": 1.089,
+   "id": 1307019506,
+   "kind": "footway"
+  },
+  {
    "step": 1.206,
    "before": 6.35,
    "id": 1060440268,
@@ -230,6 +237,12 @@
    "kind": "footway"
   },
   {
+   "step": 1.157,
+   "before": 2.046,
+   "id": 1016917368,
+   "kind": "footway"
+  },
+  {
    "step": 1.153,
    "before": 0.94,
    "id": 126785736,
@@ -239,12 +252,6 @@
    "step": 1.117,
    "before": 1.039,
    "id": 86033697,
-   "kind": "steps"
-  },
-  {
-   "step": 1.065,
-   "before": 1.02,
-   "id": 340412366,
    "kind": "steps"
   },
   {
@@ -263,6 +270,12 @@
    "step": 1.007,
    "before": 3.346,
    "id": 23406978,
+   "kind": "footway"
+  },
+  {
+   "step": 0.994,
+   "before": 0.32,
+   "id": 546414807,
    "kind": "footway"
   },
   {
@@ -342,13 +355,7 @@
    "before": 1.003,
    "id": 1358629994,
    "kind": "footway"
-  },
-  {
-   "step": 0.721,
-   "before": 7.063,
-   "id": 352463580,
-   "kind": "footway"
   }
  ],
- "seconds": 16.5
+ "seconds": 15.9
 }
