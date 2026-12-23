@@ -1,0 +1,52 @@
+[
+ {
+  "name": "k1-full-front",
+  "eval": "// Study helpers for frozen rider poses in the real game (pasted as the first view's eval).\nwindow.p = __game.ctx.player; window.c = __game.ctx.camera;\nif (!p.model.__orig) {\n  p.model.__orig = p.model.update;\n  p.model.update = (s, dt) => { if (window.freeze) return; p.model.__orig(window.poseOv ? { ...s, ...window.poseOv } : s, dt); };\n}\nwindow.hold = (st, n = 120) => {\n  window.freeze = false; window.poseOv = { stopTimer: 0, pedalling: false, braking: false, pushing: false, steer: 0, lean: 0, pitch: 0, slope: 0, ...st };\n  for (let k = 0; k < n; k++) p.model.__orig({ ...p.renderState, ...window.poseOv, pedalPhase: (st.pedalPhase ?? 1) }, 1 / 60);\n  window.freeze = true;\n};\nwindow.see = (b, x, y, z, f = 20, tx = 0, ty = 0.03, tz = 0) => {\n  p.model.setFirstPerson(false);\n  const obj = p.model.object3D; obj.updateWorldMatrix(true, true);\n  const bone = obj.getObjectByName(b);\n  const target = bone.position.clone().add({ x: tx, y: ty, z: tz });\n  const toWorld = (v) => bone.parent.localToWorld(v).toArray();\n  __game.setCamera(...toWorld(target.clone().add({ x, y, z })), ...toWorld(target));\n  c.fov = f; c.updateProjectionMatrix();\n};\nwindow.hold2=(n)=>{hold({speed:4},120);window.freeze=false;window.poseOv={...window.poseOv,braking:true};for(let k=0;k<n;k++)p.model.__orig({...p.renderState,...window.poseOv},1/60);window.freeze=true;};hold({speed:4,braking:true});see('handR',0.05,0.02,-0.56)",
+  "wait": 2500,
+  "teleport": [
+   -382.1,
+   809,
+   -1.745
+  ]
+ },
+ {
+  "name": "k2-full-below",
+  "eval": "see('handR',0.25,-0.35,-0.3)",
+  "wait": 300
+ },
+ {
+  "name": "k3-full-side",
+  "eval": "see('handR',0.5,0.0,-0.1)",
+  "wait": 300
+ },
+ {
+  "name": "k4-half-front",
+  "eval": "hold2(4);see('handR',0.05,0.02,-0.56)",
+  "wait": 300
+ },
+ {
+  "name": "k5-half-below",
+  "eval": "see('handR',0.25,-0.35,-0.3)",
+  "wait": 300
+ },
+ {
+  "name": "k6-left-full",
+  "eval": "hold({speed:4,braking:true});see('handL',-0.25,-0.35,-0.3)",
+  "wait": 300
+ },
+ {
+  "name": "k7-lock",
+  "eval": "hold({speed:1,steer:1,braking:true});see('handR',0.25,-0.35,-0.3)",
+  "wait": 300
+ },
+ {
+  "name": "h-front",
+  "eval": "hold({speed:4.5,pedalling:true});see('handR',0.05,0.02,-0.56)",
+  "wait": 300
+ },
+ {
+  "name": "h-side",
+  "eval": "see('handR',0.57,0.04,0.01)",
+  "wait": 300
+ }
+]

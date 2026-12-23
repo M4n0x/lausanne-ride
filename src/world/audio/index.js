@@ -3,6 +3,7 @@
 // (remembered in localStorage); KeyB rings the bell.
 import { createGraph } from './graph.js';
 import { createEngine } from './engine.js';
+import { createCity } from './cityEngine.js';
 
 const STORE = 'ca-monte.sound';
 const EVENTS = ['bell', 'player:splash', 'dock:checkin', 'landmark:near'];
@@ -14,7 +15,8 @@ export default {
   name: 'audio',
   async load(ctx) {
     let enabled = read();
-    let ac = null, graph = null, engine = null, failed = false;
+    let ac = null, graph = null, engine = null, city = null, failed = false;
+    let cpuAvg = 0, cpuMax = 0, frames = 0;
     let pausedFor = 0, bellAt = -1e9;
 
     // Must run inside a gesture handler (Safari); the graph itself waits for the end of loading.
@@ -34,6 +36,7 @@ export default {
       if (graph || !ac) return;
       graph = createGraph(ac);
       engine = createEngine(graph);
+      city = createCity(graph);
     }
 
     function toggle() {
@@ -87,9 +90,15 @@ export default {
           if (!document.hidden) ac.resume().catch(() => {});
           return; // don't pile up one-shots on a frozen clock
         }
+        const t0 = performance.now();
         engine.update(dt, ctx);
+        city.update(dt, ctx);
+        const ms = performance.now() - t0;
+        cpuAvg += (ms - cpuAvg) / Math.min(++frames, 300);
+        if (frames > 10) cpuMax = Math.max(cpuMax, ms); // skip the one-off set-up frames
       },
-      stats: () => ({ enabled, context: ac?.state ?? 'none', ...(graph?.stats() ?? { persistentNodes: 0, oneShots: 0 }) }),
+      stats: () => ({ enabled, context: ac?.state ?? 'none', ...(graph?.stats() ?? { persistentNodes: 0, oneShots: 0 }),
+        cpuAvgMs: +cpuAvg.toFixed(4), cpuMaxMs: +cpuMax.toFixed(3), city: city?.stats() ?? null }),
       dispose() {
         window.removeEventListener('keydown', onKey);
         window.removeEventListener('pointerdown', unlock);

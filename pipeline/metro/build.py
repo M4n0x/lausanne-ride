@@ -298,6 +298,11 @@ LINES_AT = {
     'CHUV': ['m2'], 'Vigie': ['m1'],
 }
 LIFTS = {'Bessières'}  # glass lift kiosks at street level (photo Lausanne-Bessières-métro-a.jpg)
+# stations whose entrances are doors in a building front: (a point on the façade, façade direction, door width).
+# Lausanne-Gare: the m2 entrance nodes sit ~2 m inside the block on the north side of the Place de la Gare; the
+# façade line was measured on the swissBUILDINGS3D block in the game (ray casts). The entrance becomes a glazed
+# portal with a lit sign band, a glass canopy and a projecting "m" box; the totem moves out onto the pavement.
+HALLS = {'Lausanne-Gare': ((-336.0, -372.53), (0.977, 0.213), 4.6)}
 
 
 def entrances(els, roads):
@@ -345,6 +350,7 @@ def entrances(els, roads):
             feet.append((p[i], p[i + 1], p[i + 2], p[i + 3], w.get('width') or 2))
     out = []
     for x, z, name, ids, n in groups:
+        gx, gz = x, z
         best = None
         for ax, az, bx, bz, wd in segs:
             if abs(ax - x) > 60 and abs(bx - x) > 60:
@@ -383,6 +389,13 @@ def entrances(els, roads):
                     else:
                         vx, vz = x - px, z - pz; L = d
                     x, z = px + vx / L * need, pz + vz / L * need
+        if name in HALLS:
+            (fx0, fz0), (tx, tz), width = HALLS[name]
+            t = (gx - fx0) * tx + (gz - fz0) * tz
+            nx, nz = -tz, tx  # outward normal (towards the square)
+            out.append(dict(x=round(fx0 + tx * t, 2), z=round(fz0 + tz * t, 2), name=name, lines=LINES_AT[name],
+                            heading=round(math.atan2(nx, -nz), 3), kind='hall', width=width, osm=ids))
+            continue
         out.append(dict(x=round(x, 2), z=round(z, 2), name=name, lines=LINES_AT[name], heading=round(heading, 3),
                         kind='lift' if name in LIFTS else 'totem', osm=ids))
     return out

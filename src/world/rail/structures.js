@@ -225,6 +225,20 @@ export function buildStructures(data, heightAt) {
     B.cyl([mx + ux * 0.15, yCw + 0.35, mz + uz * 0.15], [mx + ux * 0.55, yCw + 0.35, mz + uz * 0.55], 0.06, C.insul, M.paint, 8, false);
   }
 
+  // ---------------- anchors at the end of a wire run: the contact and messenger wires are pulled down to the
+  // mast, through a pulley to a tension weight stack hanging on the mast's back
+  for (const [mx, mz, yr, ex, ez] of data.anchors || []) {
+    const dx = ex - mx, dz = ez - mz, L = Math.hypot(dx, dz) || 1;
+    const ux = dx / L, uz = dz / L;
+    const yCw = yr + CW, ySup = yCw + SYS;
+    B.cyl([ex, yCw, ez], [mx + ux * 0.2, yCw + 0.45, mz + uz * 0.2], 0.008, C.galvDark, M.galv, 4, false);
+    B.cyl([ex, ySup, ez], [mx + ux * 0.2, ySup - 0.15, mz + uz * 0.2], 0.008, C.galvDark, M.galv, 4, false);
+    B.cyl([mx + ux * 0.25, yCw + 0.45, mz + uz * 0.25], [mx + ux * 0.25, ySup - 0.15, mz + uz * 0.25], 0.05, C.insul, M.paint, 8, false);
+    B.cyl([mx - ux * 0.3, ySup + 0.1, mz - uz * 0.3], [mx - ux * 0.3, yr + 3.0, mz - uz * 0.3], 0.006, C.galvDark, M.galv, 4, false);
+    B.box([mx - ux * 0.3, yr + 1.7, mz - uz * 0.3], [0.32, 1.3, 0.32], Math.atan2(ux, uz), C.concreteDark, M.galv);
+    B.cyl([mx - ux * 0.3, ySup + 0.1, mz - uz * 0.3], [mx + ux * 0.1, ySup + 0.1, mz + uz * 0.1], 0.09, C.galvDark, M.galv, 8, false); // pulley
+  }
+
   // ---------------- portals: two lattice masts + lattice girder
   const portalSegs = [];
   for (const [xa, za, ya, xb, zb, yb, yTop] of data.portals) {

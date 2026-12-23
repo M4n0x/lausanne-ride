@@ -2,7 +2,8 @@
 // blocks), wrought-iron balconies on a thin stone slab (old town, Belle Époque 1st / top floors) and shop
 // awnings. Placed by the pipeline (pipeline/buildings/build.py facade_details, by construction era) in
 // public/data/buildings/details.bin.gz:
-//   'CMD1', u32 n, n × (f32 x, y, z, heading, width, u8 kind, u8 variant, u16 0)
+//   'CMD1', u32 n, n × (f32 x, y, z, heading, width, u8 kind, u8 variant, u16 building)
+//   building = footprint id + 1 (0 = unknown): details of ctx.hiddenBuildings are skipped (ARCHITECTURE §5.6)
 //   kind 0 balcony, 1 awning, 2 wrought-iron balcony
 // heading = outward normal of the facade (dir = (sin h, 0, −cos h)), y = balcony slab top / awning top.
 // Three InstancedMeshes (3 draw calls + their casts into the near cascades: SHADOW_NEAR_LAYER); only instances within RADIUS of the camera are
@@ -10,6 +11,7 @@
 // Loaded after `ready`.
 
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
+import { isHiddenAt, partsById, hideStamp } from './hide.js';
 
 const FILE = 'buildings/details.bin.gz';
 const RADIUS = 260;
@@ -21,11 +23,11 @@ export function parseDetails(buf) {
   const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
   if (magic !== 'CMD1') throw new Error(`details: bad magic ${magic}`);
   const n = dv.getUint32(4, true);
-  const out = { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), h: new Float32Array(n), w: new Float32Array(n), kind: new Uint8Array(n), variant: new Uint8Array(n) };
+  const out = { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), h: new Float32Array(n), w: new Float32Array(n), kind: new Uint8Array(n), variant: new Uint8Array(n), building: new Int32Array(n) };
   for (let i = 0, o = 8; i < n; i++, o += 24) {
     out.x[i] = dv.getFloat32(o, true); out.y[i] = dv.getFloat32(o + 4, true); out.z[i] = dv.getFloat32(o + 8, true);
     out.h[i] = dv.getFloat32(o + 12, true); out.w[i] = dv.getFloat32(o + 16, true);
-    out.kind[i] = dv.getUint8(o + 20); out.variant[i] = dv.getUint8(o + 21);
+    out.kind[i] = dv.getUint8(o + 20); out.variant[i] = dv.getUint8(o + 21); out.building[i] = dv.getUint16(o + 22, true) - 1;
   }
   return out;
 }
@@ -96,21 +98,32 @@ function ironBalconyGeometry(THREE) {
 }
 
 function awningGeometry(THREE) {
-  // sloped canvas from the wall (y = 0) out 1.4 m, down 0.55 m, with a 0.25 m valance; thin box so it is
-  // two-sided and casts a shadow
+  // sloped canvas from the wall (y = 0) out 1.4 m, down 0.55 m, with a 0.25 m valance. A closed slab 2.5 cm
+  // thick (single-sided material): the old two coincident sheets z-fought and the down-facing one fed the
+  // shadow normal bias the wrong way (QA w9 oldtown-31 acne). No side arms: they stuck up past the canvas
+  // ends and read as flaps (QA w9 oldtown-20, slopes-18)
   const pos = [], nrm = [], col = [];
-  const segs = 1;
-  const c = [1, 1, 1];
-  for (let s = 0; s < segs; s++) {
-    const a0 = [0, 0], a1 = [-1.4, -0.55];
-    const P = [[-0.5, a0[1], a0[0]], [0.5, a0[1], a0[0]], [0.5, a1[1], a1[0]], [-0.5, a1[1], a1[0]]];
-    const n = [0, 0.93, -0.37];
-    for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...P[k]); nrm.push(...n); col.push(...c); }
-    for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(...P[k]); nrm.push(0, -0.93, 0.37); col.push(...c.map((v) => v * 0.8)); }
+  const c = [1, 1, 1], under = [0.8, 0.8, 0.8], T = 0.025;
+  const quad = (A, B, C, D, n, cc) => {   // A B C D counter-clockwise seen along -n
+    for (const P of [A, B, C, A, C, D]) { pos.push(...P); nrm.push(...n); col.push(...cc); }
+  };
+  const k = Math.hypot(1.4, 0.55), ny = 1.4 / k, nz = -0.55 / k;
+  const tw0 = [-0.5, 0, 0], tw1 = [0.5, 0, 0], tt1 = [0.5, -0.55, -1.4], tt0 = [-0.5, -0.55, -1.4];
+  const dn = (P) => [P[0], P[1] - T, P[2]];
+  quad(tw0, tt0, tt1, tw1, [0, ny, nz], c);                                   // top, up and out
+  quad(dn(tw0), dn(tw1), dn(tt1), dn(tt0), [0, -ny, -nz], under);              // underside
+  quad(tt0, dn(tt0), dn(tt1), tt1, [0, 0, -1], c);                             // front edge
+  quad(tw0, tw1, dn(tw1), dn(tw0), [0, 0, 1], under);                          // back (against the wall)
+  quad(tw0, dn(tw0), dn(tt0), tt0, [-1, 0, 0], c);                             // ends
+  quad(tw1, tt1, dn(tt1), dn(tw1), [1, 0, 0], c);
+  boxInto(pos, nrm, col, -0.5, 0.5, -0.8, -0.55 - T, -1.42, -1.39, c);       // valance
+  // fix the winding against the declared normals (CCW from outside)
+  for (let t = 0; t < pos.length; t += 9) {
+    const ux = pos[t + 3] - pos[t], uy = pos[t + 4] - pos[t + 1], uz = pos[t + 5] - pos[t + 2];
+    const vx = pos[t + 6] - pos[t], vy = pos[t + 7] - pos[t + 1], vz = pos[t + 8] - pos[t + 2];
+    const d = (uy * vz - uz * vy) * nrm[t] + (uz * vx - ux * vz) * nrm[t + 1] + (ux * vy - uy * vx) * nrm[t + 2];
+    if (d < 0) for (let e = 0; e < 3; e++) { const a = pos[t + 3 + e]; pos[t + 3 + e] = pos[t + 6 + e]; pos[t + 6 + e] = a; }
   }
-  boxInto(pos, nrm, col, -0.5, 0.5, -0.8, -0.55, -1.42, -1.39, c);   // valance
-  boxInto(pos, nrm, col, -0.5, -0.48, -0.55, 0, -1.4, 0, [0.15, 0.15, 0.15]); // arms
-  boxInto(pos, nrm, col, 0.48, 0.5, -0.55, 0, -1.4, 0, [0.15, 0.15, 0.15]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
@@ -141,7 +154,7 @@ export async function createDetails(ctx, assetsLoad, shadows) {
     return m;
   };
   const balcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.0 });
-  const awnMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+  const awnMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   const balc = mk(balconyGeometry(THREE), balcMat, 'buildings-balconies');
   const awn = mk(awningGeometry(THREE), awnMat, 'buildings-awnings');
   const ironMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.0 });
@@ -158,9 +171,15 @@ export async function createDetails(ctx, assetsLoad, shadows) {
     if (!cells.has(k)) cells.set(k, []);
     cells.get(k).push(i);
   }
+  let stamp = '';
   function refresh(c) {
     c.camera.getWorldPosition(cam);
-    if (cam.distanceToSquared(last) < 15 * 15) return;
+    const hidden = c.hiddenBuildings;
+    const st = hideStamp(c);
+    if (cam.distanceToSquared(last) < 15 * 15 && st === stamp) return;
+    stamp = st;
+    const parts = partsById(c.hiddenBuildingParts);
+    const hs = (hidden && hidden.size) || parts;
     last.copy(cam);
     let nb = 0, na = 0, ni = 0;
     const r = Math.ceil(RADIUS / CELL);
@@ -169,6 +188,8 @@ export async function createDetails(ctx, assetsLoad, shadows) {
       const list = cells.get(`${ci + a},${cj + b}`);
       if (!list) continue;
       for (const i of list) {
+        // anchor 0.5 m inside the wall (heading = outward normal) for the part rings
+        if (hs && isHiddenAt(data.building[i], data.x[i] - Math.sin(data.h[i]) * 0.5, data.z[i] + Math.cos(data.h[i]) * 0.5, hidden, parts)) continue;
         const dx = data.x[i] - cam.x, dy = data.y[i] - cam.y, dz = data.z[i] - cam.z;
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d > RADIUS) continue;
@@ -204,6 +225,8 @@ export async function createDetails(ctx, assetsLoad, shadows) {
   return {
     root, count: data.n, balconies: balc, awnings: awn, ironBalconies: iron,
     update(dt, c) { refresh(c); },
+    /** re-pick now (after ctx.hiddenBuildings changed) */
+    invalidate() { last.set(1e9, 0, 0); },
     stats() { return { total: data.n, balconies: balc.count, awnings: awn.count, iron: iron.count }; },
     dispose() { ctx.scene.remove(root); balc.dispose(); awn.dispose(); iron.dispose(); balcMat.dispose(); awnMat.dispose(); ironMat.dispose(); },
   };

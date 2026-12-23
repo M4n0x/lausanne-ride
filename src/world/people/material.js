@@ -6,7 +6,7 @@
 //            sandals, stripes and prints, cloth folds and grain, cavity darkening, roughness per material.
 // Per instance: instanceMatrix (position, heading, scale), iAnimA / iAnimB (row0, frames, phase, weightB),
 // iLook0 (top, bottom, shoe, accent: packed sRGB), iLook1 (skin, hair, style bits, params) — see looks.js.
-import { REGION, GROUP } from './body.js';
+import { REGION, GROUP, HAIR_MASK } from './body.js';
 import { SLEEVES, LEGS, HEMS, SKIRTS, FLAG } from './looks.js';
 
 const f = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
@@ -26,6 +26,7 @@ uniform sampler2D uBones;
 varying vec3 vBind;
 varying float vRegion;
 varying float vT;
+varying float vMirror;
 varying vec4 vLook0;
 varying vec4 vLook1;
 const float SKIRT_LEN[4] = float[4](${arr(SKIRTS)});
@@ -51,37 +52,54 @@ mat4 pBone(int b) {
 float pParam(float div, float mod_) { return mod(floor(iLook1.w / div + 0.0001), mod_); }
 `;
 
-const BEGIN_VERTEX = /* glsl */`
+// shared prologue: variant visibility, per-person hair variation, morphs, skin matrix (computed once; the main
+// material runs it in beginnormal_vertex, the depth material in begin_vertex)
+const SKIN_PRE = /* glsl */`
 float pFem = pParam(1.0, 16.0) / 15.0;
 float pWide = -0.4 + pParam(16.0, 16.0) / 15.0 * 1.6;
 float pChild = pParam(256.0, 16.0) / 15.0;
-vec3 transformed = position + aMorphF * pFem + aMorphW * pWide + aMorphC * pChild;
 float aRegion = aPart.x, aT = aPart.y, aMask = aPart.z;
 int pReg = int(aRegion + 0.5);
+int pMask = int(aMask + 0.5);
+int pBits = int(iLook1.z + 0.5);
+bool pHidden = pMask > 0 && ((pBits >> (pMask - 1)) & 1) == 0;
+vec3 pPos = position;
+vec3 pMorph = aMorphF * pFem + aMorphW * pWide + aMorphC * pChild;
+float pMirror = 0.0;
+if (pReg == ${REGION.HAIR} || pReg == ${REGION.FUZZ}) {
+  // per person: parting side (mirror), volume, length of long hair
+  float hh = fract(iLook1.y * 0.000917 + iLook1.x * 0.000331);
+  if (hh > 0.5) { pPos.x = -pPos.x; pMorph.x = -pMorph.x; pMirror = 1.0; }
+  float vol = 0.97 + 0.12 * fract(hh * 7.31);
+  vec3 hc = vec3(0.0, 1.655, 0.018);
+  pPos = hc + (pPos - hc) * vec3(vol, 1.0 + (vol - 1.0) * 0.6, vol);
+  if (pPos.y < 1.56) pPos.y = 1.56 - (1.56 - pPos.y) * (0.72 + 0.5 * fract(hh * 13.7));
+}
+mat4 pSkin = mat4(1.0);
+if (!pHidden) pSkin = pBone(int(aSkin.x + 0.5)) * aSkin.z + pBone(int(aSkin.y + 0.5)) * (1.0 - aSkin.z);
+`;
+
+const BEGIN_VERTEX = /* glsl */`
+vec3 transformed = pPos + pMorph;
 if (pReg == ${REGION.SKIRT}) {
   float len = SKIRT_LEN[int(pParam(2097152.0, 4.0))];
   transformed.y = 1.03 - (1.03 - transformed.y) * len;
   transformed.xz *= 1.0 + (len - 1.0) * aT * 0.35;
 }
-int pMask = int(aMask + 0.5);
-int pBits = int(iLook1.z + 0.5);
-bool pHidden = pMask > 0 && ((pBits >> (pMask - 1)) & 1) == 0;
-vBind = position;
+vBind = pPos;
 vRegion = aRegion;
 vT = aT;
+vMirror = pMirror;
 vLook0 = iLook0;
 vLook1 = iLook1;
-mat4 pSkin = pBone(int(aSkin.x + 0.5)) * aSkin.z + pBone(int(aSkin.y + 0.5)) * (1.0 - aSkin.z);
 transformed = (pSkin * vec4(transformed, 1.0)).xyz;
 if (pHidden) transformed = vec3(0.0, -50.0, 0.0);
 `;
 
-const BEGIN_NORMAL = /* glsl */`
+const BEGIN_NORMAL = SKIN_PRE + /* glsl */`
 vec3 objectNormal = normal;
-{
-  mat4 pSkinN = pBone(int(aSkin.x + 0.5)) * aSkin.z + pBone(int(aSkin.y + 0.5)) * (1.0 - aSkin.z);
-  objectNormal = normalize(mat3(pSkinN) * normal);
-}
+if (pMirror > 0.5) objectNormal.x = -objectNormal.x;
+objectNormal = normalize(mat3(pSkin) * objectNormal);
 #ifdef USE_TANGENT
 vec3 objectTangent = vec3(tangent.xyz);
 #endif
@@ -91,10 +109,10 @@ const FRAG_HEAD = /* glsl */`
 varying vec3 vBind;
 varying float vRegion;
 varying float vT;
+varying float vMirror;
 varying vec4 vLook0;
 varying vec4 vLook1;
 const float SLEEVE_T[5] = float[5](${arr(SLEEVES)});
-const float BAYER4[16] = float[16](0.03, 0.53, 0.16, 0.66, 0.78, 0.28, 0.91, 0.41, 0.22, 0.72, 0.09, 0.59, 0.97, 0.47, 0.84, 0.34);
 const float LEG_T[6] = float[6](${arr(LEGS)});
 const float HEM_Y[4] = float[4](${arr(HEMS)});
 vec3 pRGB(float v) {
@@ -111,14 +129,7 @@ float pPar(float div, float mod_) { return mod(floor(vLook1.w / div + 0.0001), m
 `;
 
 const FRAG_COLOR = /* glsl */`
-{ // screen-door fade when the camera gets inside / right against someone
-  float camD = length(vViewPosition);
-  if (camD < 1.8) {
-    ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
-    float bayer = BAYER4[q.y * 4 + q.x];
-    if ((camD - 0.6) / 1.2 < bayer) discard;
-  }
-}
+bool pFront = gl_FrontFacing != (vMirror > 0.5);
 int reg = int(vRegion + 0.5);
 int bits = int(vLook1.z + 0.5);
 vec3 skinC = pRGB(vLook1.x), hairC = pRGB(vLook1.y);
@@ -142,7 +153,7 @@ if (reg == ${REGION.TORSO}) {
   col *= 1.0 - 0.18 * smoothstep(0.012, 0.0, abs(b.y - hemY));
   // armpits & sides under the arms
   ao *= 1.0 - 0.22 * smoothstep(0.12, 0.17, abs(b.x)) * smoothstep(1.2, 1.36, b.y) * smoothstep(1.47, 1.40, b.y);
-  ao *= 1.0 - 0.25 * smoothstep(0.92, 0.84, b.y);
+  ao *= 1.0 - 0.1 * smoothstep(0.92, 0.84, b.y);
   if (b.y > 1.47) col = mix(col, skinC, smoothstep(1.478, 1.49, b.y) * step(b.z, 0.0) * step(abs(b.x), 0.065));
 } else if (reg == ${REGION.ARM}) {
   bool covered = vT < sleeveT;
@@ -157,7 +168,7 @@ if (reg == ${REGION.TORSO}) {
   col = covered ? botC : skinC; cloth = covered ? 1.0 : 0.0;
   if (!covered && (bits & ${FLAG.SOCKS}) != 0 && b.y < 0.13) { col = vec3(0.75, 0.74, 0.72); cloth = 1.0; }
   if (b.y < 0.115 && (bits & ${FLAG.SANDALS}) == 0) col = shoeC;
-  ao *= 1.0 - 0.25 * smoothstep(0.02, 0.0, abs(b.x) - 0.07) * smoothstep(0.6, 0.85, b.y);
+  ao *= 1.0 - 0.12 * smoothstep(0.02, 0.0, abs(b.x) - 0.07) * smoothstep(0.6, 0.85, b.y);
   col *= 1.0 - 0.12 * smoothstep(0.012, 0.0, vT - legT) * step(0.0, vT - legT);
 } else if (reg == ${REGION.SHOE}) {
   col = shoeC; rough = 0.62;
@@ -174,40 +185,118 @@ if (reg == ${REGION.TORSO}) {
   }
   ao *= mix(0.75, 1.0, smoothstep(0.0, 0.03, b.y));
 } else if (reg == ${REGION.HEAD}) {
-  col = skinC;
-  // scalp: hair colour under every style; stubble shade for shaved heads
-  float front = max(0.0, -b.z / 0.1);
-  float backv = max(0.0, b.z / 0.12);
-  float line = 1.64 + 0.048 * pow(min(front, 1.0), 1.5) - 0.035 * backv * backv;
-  int hairBits = bits & ${(1 << GROUP.HAIR_SHORT - 1) | (1 << GROUP.HAIR_BOB - 1) | (1 << GROUP.HAIR_LONG - 1) | (1 << GROUP.HAIR_BUN - 1) | (1 << GROUP.HAIR_CURLY - 1) | (1 << GROUP.HAIR_PONY - 1)};
+  float ax = abs(b.x);
+  float fem = pPar(1.0, 16.0) / 15.0;
+  float h2 = fract(seed * 7.13 + 0.37);
+  col = skinC * (0.955 + 0.07 * pNoise(b.xy * 150.0 + seed * 13.0) + 0.03 * pNoise(b.zy * 45.0));
+  rough = 0.5;
+  // scalp under the hair; shaved heads: short fringe round the sides and back, bare shiny top
+  // same angular parameter as the hair shells' hairline (front = −sin θ about the head centre)
+  float front = clamp((0.016 - b.z) / 0.085, 0.0, 1.0);
+  float backv = clamp((b.z - 0.016) / 0.095, 0.0, 1.0);
+  float line = 1.64 + 0.062 * pow(front, 1.5) - 0.035 * backv * backv;
+  int hairBits = bits & ${HAIR_MASK};
   float scalp = smoothstep(line - 0.004, line + 0.006, b.y);
-  col = mix(col, hairC * (hairBits == 0 ? 1.4 : 0.8), scalp * (hairBits == 0 ? 0.55 : 1.0));
-  // face (unscaled bind coordinates; face is at −z)
-  if (b.z < -0.05) {
-    float ax = abs(b.x);
-    vec2 e = vec2((ax - 0.031) / 0.0135, (b.y - 1.633) / 0.0065);
-    float eye = smoothstep(1.0, 0.6, length(e));
-    col = mix(col, vec3(0.03, 0.025, 0.022), eye * 0.85);
-    vec2 w = vec2((ax - 0.031) / 0.006, (b.y - 1.633) / 0.005);
-    col = mix(col, vec3(0.55), smoothstep(1.0, 0.5, length(vec2(abs(e.x) - 0.55, e.y) * vec2(2.2, 1.0))) * eye * 0.0);
-    float brow = smoothstep(1.0, 0.5, length(vec2((ax - 0.032) / 0.019, (b.y - 1.6505) / 0.0038)));
-    col = mix(col, hairC * 0.7, brow * 0.75);
-    float lips = smoothstep(1.0, 0.4, length(vec2(ax / 0.021, (b.y - 1.584) / 0.0055)));
-    col = mix(col, col * vec3(0.78, 0.55, 0.52), lips * 0.85);
-    // under the nose, around the eyes
-    col *= 1.0 - 0.18 * smoothstep(1.0, 0.0, length(vec2((ax - 0.03) / 0.03, (b.y - 1.626) / 0.014)));
-    rough = 0.45;
+  if (hairBits == 0) {
+    float top = smoothstep(1.69, 1.705, b.y) * smoothstep(0.0, -0.03, b.z) + smoothstep(1.715, 1.73, b.y);
+    float fringe = smoothstep(1.6, 1.61, b.y) * smoothstep(-0.03, 0.02, b.z) * (1.0 - clamp(top, 0.0, 1.0));
+    col = mix(col, hairC * 0.75, fringe * (0.5 + 0.25 * pNoise(b.xz * 900.0)));
+    rough = mix(rough, 0.4, clamp(top, 0.0, 1.0));
+  } else col = mix(col, hairC * 0.7, scalp);
+  // beard: stubble or full, jaw + chin + moustache
+  if ((bits & ${FLAG.BEARD}) != 0) {
+    float jaw = smoothstep(1.607, 1.597, b.y) * smoothstep(0.0, -0.03, b.z) * smoothstep(1.546, 1.553, b.y);
+    float cheek = smoothstep(0.0, 0.012, ax - 0.03 + (1.6 - b.y) * 0.9);
+    float stache = smoothstep(0.004, 0.0, abs(b.y - 1.5918) - 0.003) * smoothstep(0.03, 0.022, ax) * step(b.z, -0.045);
+    float lipsZone = smoothstep(0.004, 0.0, abs(b.y - 1.5828) - 0.0065) * smoothstep(0.024, 0.016, ax);
+    float m = max(jaw * max(cheek, step(b.y, 1.578)), stache) * (1.0 - lipsZone);
+    m *= 0.75 + 0.25 * pNoise(b.xy * 700.0);
+    col = mix(col, hairC * (0.55 + 0.3 * pNoise(vec2(b.x * 400.0, b.y * 1200.0))), m * (h2 > 0.55 ? 0.92 : 0.42));
+  }
+  if (vT > 0.5) {
+    // ear: a little redder, shadowed hollow on the outer side
+    col *= vec3(1.03, 0.95, 0.93);
+    col *= mix(0.72, 1.0, smoothstep(0.074, 0.081, ax)); // where it meets the head
+    col *= 1.0 - 0.38 * exp(-pow((b.y - 1.633) / 0.013, 2.0) - pow((b.z - 0.016) / 0.0075, 2.0)) * smoothstep(0.077, 0.083, ax);
+  } else if (b.z < -0.035) {
+    float fy = b.y;
+    // skin tone: cheeks, nose tip, under the eyes
+    col = mix(col, col * vec3(1.06, 0.84, 0.82), 0.45 * exp(-pow((ax - 0.046) / 0.017, 2.0) - pow((fy - 1.607) / 0.013, 2.0)));
+    col = mix(col, col * vec3(1.05, 0.86, 0.84), 0.4 * exp(-pow(ax / 0.009, 2.0) - pow((fy - 1.603) / 0.008, 2.0)));
+    col *= 1.0 - 0.12 * exp(-pow((ax - 0.031) / 0.014, 2.0) - pow((fy - 1.6245) / 0.005, 2.0));
+    // eyes: almond, sclera, iris, pupil, lid shadow, lash line, crease
+    float ex = (ax - 0.032) / 0.0125;
+    float ey = fy - 1.6345;
+    float up = 0.0058 * (1.0 - ex * ex) + 0.0004, lo = -0.0039 * (1.0 - ex * ex);
+    float em = step(abs(ex), 1.0) * smoothstep(0.0, 0.0011, up - ey) * smoothstep(0.0, 0.0009, ey - lo);
+    vec3 irisC = h2 < 0.55 ? vec3(0.09, 0.05, 0.03) : (h2 < 0.75 ? vec3(0.2, 0.14, 0.06) : (h2 < 0.9 ? vec3(0.16, 0.24, 0.33) : vec3(0.14, 0.2, 0.12)));
+    float ir = length(vec2(ax - 0.0312, fy - 1.6343));
+    vec3 eyeC = mix(skinC, vec3(0.8, 0.77, 0.74), 0.72) * 0.82;
+    eyeC = mix(eyeC, irisC, smoothstep(0.0057, 0.0047, ir));
+    eyeC = mix(eyeC, vec3(0.012), smoothstep(0.0022, 0.0016, ir));
+    eyeC *= mix(0.5, 1.0, smoothstep(up, up - 0.0028, ey));
+    col = mix(col, eyeC, em);
+    float lash = exp(-pow((ey - up - 0.0003) / mix(0.0009, 0.0013, fem), 2.0)) * smoothstep(1.2, 0.9, abs(ex + 0.08));
+    col = mix(col, vec3(0.025, 0.02, 0.018), lash * mix(0.65, 0.9, fem));
+    col *= 1.0 - 0.18 * exp(-pow((ey - up - 0.0048) / 0.0017, 2.0)) * smoothstep(1.3, 0.8, abs(ex));
+    // brows: arched band
+    float bx = (ax - 0.0315) / 0.021;
+    float by = fy - (1.6482 + 0.0034 * (1.0 - bx * bx) - 0.0012 * bx);
+    float bth = mix(0.0027, 0.0017, fem);
+    float brow = smoothstep(1.05, 0.7, abs(bx)) * smoothstep(bth, bth * 0.35, abs(by)) * (0.8 + 0.2 * pNoise(vec2(b.x * 900.0, b.y * 300.0)));
+    col = mix(col, hairC * 0.5, brow * 0.88);
+    // nose: nostrils, shadow under the tip
+    col *= 1.0 - 0.6 * exp(-pow((ax - 0.0068) / 0.0032, 2.0) - pow((fy - 1.5958) / 0.0018, 2.0));
+    col *= 1.0 - 0.16 * exp(-pow(ax / 0.017, 2.0) - pow((fy - 1.5925) / 0.0035, 2.0));
+    // lips + mouth line
+    float lx = clamp(1.0 - pow(ax / 0.0205, 2.0), 0.0, 1.0), lx2 = clamp(1.0 - pow(ax / 0.018, 2.0), 0.0, 1.0);
+    float lip = max(exp(-pow((fy - 1.5868) / 0.0026, 2.0)) * lx, exp(-pow((fy - 1.5793) / 0.0033, 2.0)) * lx2);
+    vec3 lipC = col * vec3(0.86, 0.6, 0.58);
+    if (fem > 0.5 && h2 > 0.6) lipC = mix(lipC, vec3(0.42, 0.1, 0.12), 0.45);
+    col = mix(col, lipC, clamp(lip * 1.3, 0.0, 1.0) * 0.85);
+    col *= 1.0 - 0.55 * exp(-pow((fy - 1.5831) / 0.0009, 2.0)) * smoothstep(1.0, 0.75, ax / 0.021);
+    // forehead and nose a touch shinier
+    rough = 0.47 - 0.08 * exp(-pow(ax / 0.012, 2.0)) * smoothstep(1.59, 1.6, fy) - 0.05 * smoothstep(1.655, 1.67, fy);
   }
   ao *= mix(0.72, 1.0, smoothstep(1.552, 1.575, b.y));
 } else if (reg == ${REGION.SKIN}) {
   col = skinC; ao *= mix(0.7, 1.0, smoothstep(1.5, 1.56, b.y));
-} else if (reg == ${REGION.HAIR}) {
-  float strand = pNoise(vec2(atan(b.x, b.z) * 60.0, b.y * 6.0 + seed * 9.0));
-  float strand2 = pNoise(vec2(atan(b.x, b.z) * 150.0, b.y * 3.0));
-  col = hairC * (0.72 + 0.35 * strand + 0.15 * strand2);
-  col *= mix(0.6, 1.0, smoothstep(1.4, 1.62, b.y));
-  if (!gl_FrontFacing) col *= 0.4; // inside of the hair volume
-  rough = 0.5;
+} else if (reg == ${REGION.HAIR} || reg == ${REGION.FUZZ}) {
+  // strands run down from the crown; clumps, fine strands, darker roots, sun-lighter ends, sheen band
+  vec3 hp = vec3(b.x, b.y - 1.66, b.z - 0.02);
+  float az = atan(hp.x, hp.z);
+  bool crop = ((bits >> ${GROUP.HAIR_CROP - 1}) & 1) == 1;
+  bool curly = (bits & ${(1 << (GROUP.HAIR_CURLY - 1)) | (1 << (GROUP.HAIR_AFRO - 1))}) != 0;
+  float sc = curly ? 3.0 : 1.0;
+  float clumpN = pNoise(vec2(az * 26.0 * sc, b.y * (curly ? 90.0 : 12.0) + seed * 7.0));
+  float sF = pNoise(vec2(az * 150.0 + clumpN * 4.0, b.y * (curly ? 160.0 : 7.0)));
+  float sF2 = pNoise(vec2(az * 420.0 + clumpN * 2.0, b.y * 15.0 + 5.0));
+  float strand = 0.55 * sF + 0.45 * sF2;
+  float lumH = dot(hairC, vec3(0.3, 0.6, 0.1));
+  float con = mix(1.0, 0.55, smoothstep(0.08, 0.35, lumH)); // light / grey hair: softer strand contrast
+  col = hairC * (0.74 + con * (0.26 * (clumpN - 0.5) * 2.0 * 0.5 + 0.14 * (sF - 0.5) * 2.0 + 0.1 * (sF2 - 0.5) * 2.0));
+  col *= mix(0.8, 1.06, vT) * mix(0.72, 1.0, smoothstep(1.4, 1.6, b.y));
+  // parting line (scalp shows through)
+  float px = vMirror > 0.5 ? -b.x : b.x;
+  float partX = (bits & ${1 << (GROUP.HAIR_BOB - 1)}) != 0 ? -0.028 : ((bits & ${1 << (GROUP.HAIR_LONG - 1)}) != 0 ? 0.022 : ((bits & ${1 << (GROUP.HAIR_WAVY - 1)}) != 0 ? -0.02 : ((bits & ${(1 << (GROUP.HAIR_SHORT - 1)) | (1 << (GROUP.HAIR_QUIFF - 1))}) != 0 ? 0.034 : 0.0)));
+  bool parted = (bits & ${(1 << (GROUP.HAIR_BOB - 1)) | (1 << (GROUP.HAIR_LONG - 1)) | (1 << (GROUP.HAIR_WAVY - 1)) | (1 << (GROUP.HAIR_SHORT - 1)) | (1 << (GROUP.HAIR_QUIFF - 1)) | (1 << (GROUP.HAIR_BUN - 1)) | (1 << (GROUP.HAIR_PONY - 1))}) != 0;
+  if (parted && reg == ${REGION.HAIR} && vT > 0.45 && b.z < 0.01) {
+    float pl = smoothstep(0.0024, 0.0006, abs(px - partX)) * smoothstep(0.01, -0.02, b.z);
+    col = mix(col, mix(skinC, hairC, 0.35) * 0.85, pl * 0.8);
+  }
+  if (crop) {
+    col = mix(skinC, hairC * 0.8, (0.78 + 0.18 * pNoise(b.xy * 1500.0 + b.z * 900.0)) * smoothstep(0.0, 0.25, vT)); // fades into the skin at the hairline
+  }
+  // sheen: a broken highlight band across the upper head, along the strands
+  vec3 nv = normalize(vNormal); if (!pFront) nv = -nv;
+  float band = smoothstep(0.1, 0.4, nv.y) * smoothstep(0.85, 0.5, nv.y) * smoothstep(-0.2, 0.3, nv.z);
+  float lum = dot(hairC, vec3(0.3, 0.6, 0.1));
+  col += (hairC * 0.6 + vec3(0.02 + 0.06 * lum)) * band * (0.25 + 0.75 * sF) * (crop ? 0.25 : (curly ? 0.4 : 0.65));
+  rough = curly ? 0.6 : 0.42;
+  // ragged ends and the outer strand shell: alpha-tested strands break the silhouette
+  if (reg == ${REGION.FUZZ}) { if (strand < 0.62 - 0.1 * vT) discard; col *= 0.92; }
+  else if (vT < 0.14 && !crop && reg == ${REGION.HAIR} && strand < (0.14 - vT) / 0.14 * 0.85) discard;
+  if (!pFront) col *= 0.6; // inside of the hair volume
 } else if (reg == ${REGION.SKIRT}) {
   col = botC; cloth = 1.0;
   ao *= mix(0.75, 1.0, smoothstep(0.0, 0.15, vT));
@@ -226,8 +315,12 @@ if (cloth > 0.0) {
   rough = mix(rough, 0.88, cloth);
   // prints: soft blotches in a lighter / darker tone
   if ((bits & ${FLAG.PRINT}) != 0 && reg != ${REGION.LEG}) {
-    float pr = pNoise(b.xy * 55.0 + seed * 31.0) * pNoise(b.zy * 40.0 + 3.0);
-    col = mix(col, mix(vec3(0.85, 0.82, 0.74), col * 0.3, step(0.5, seed)), smoothstep(0.25, 0.4, pr) * 0.8);
+    // small scattered flowers / dots
+    vec2 pq = vec2((b.x + b.z) * 55.0, b.y * 55.0 + seed * 9.0);
+    vec2 cell = floor(pq);
+    vec2 fp = fract(pq) - 0.5 + (vec2(pHash(cell), pHash(cell + 3.1)) - 0.5) * 0.45;
+    float dt = smoothstep(0.3, 0.2, length(fp)) * step(0.25, pHash(cell + 7.7));
+    col = mix(col, mix(vec3(0.86, 0.83, 0.76), col * 0.35, step(0.5, seed)), dt * 0.85);
   }
   float grain = pNoise(vec2(b.x * 900.0 + b.z * 700.0, b.y * 900.0));
   float folds = pNoise(vec2(b.x * 30.0 + b.z * 25.0, b.y * 9.0 + seed * 17.0));
@@ -251,14 +344,15 @@ export function createPeopleMaterial(THREE, boneTex) {
     patchVertex(sh);
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOR + '\n')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing', 'pFront'));
   };
-  mat.customProgramCacheKey = () => 'people-v1';
+  mat.customProgramCacheKey = () => 'people-v3';
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depth.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', BEGIN_VERTEX);
+    sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', SKIN_PRE + BEGIN_VERTEX);
   };
-  depth.customProgramCacheKey = () => 'people-depth-v1';
+  depth.customProgramCacheKey = () => 'people-depth-v3';
   return { material: mat, depthMaterial: depth, uniforms };
 }

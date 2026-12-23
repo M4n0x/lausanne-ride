@@ -1,0 +1,167 @@
+{
+ "ready": true,
+ "loadMs": 3436,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 67,
+  "layers": {
+   "rail": 20,
+   "metro": 20,
+   "signs": 21,
+   "boats": 26,
+   "hero-lakeside": 26,
+   "people": 66,
+   "grass": 66,
+   "traffic": 67,
+   "docks": 132,
+   "props": 350,
+   "audio": 458,
+   "landmarks": 460,
+   "heroes": 558,
+   "hero-gare": 595,
+   "hero-ouchy": 716,
+   "hero-palud": 834,
+   "hero-flon": 853,
+   "trees": 934,
+   "horizon": 1324,
+   "terrain": 1597,
+   "sky": 1688,
+   "hero-stfrancois": 1774,
+   "buildings": 1899,
+   "water": 2306,
+   "clouds": 2406,
+   "roads": 2832
+  },
+  "colliders": {
+   "hero-lakeside": 26,
+   "traffic": 92,
+   "metro": 92,
+   "roads": 111,
+   "docks": 132,
+   "heroes": 558,
+   "rail": 560,
+   "hero-ouchy": 578,
+   "hero-gare": 595,
+   "hero-stfrancois": 607,
+   "hero-flon": 652,
+   "hero-palud": 685,
+   "props": 781,
+   "trees": 935,
+   "buildings": 1139
+  },
+  "ready": 3074,
+  "warmup": 58
+ },
+ "errors": [],
+ "frames": 686,
+ "loaded": {
+  "requests": 166,
+  "bytes": 25389833,
+  "failed": 0
+ },
+ "render": {
+  "calls": 131,
+  "triangles": 4824937,
+  "geometries": 174,
+  "textures": 289
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "warning: {\"speed\":0,\"braking\":false,\"dist\":4.400000000000001,\"fov\":60}",
+  "warning: {\"speed\":0,\"braking\":false,\"dist\":0.3088115669481322,\"fov\":90}",
+  "warning: {\"speed\":7.24631248491363,\"braking\":false,\"dist\":6.450807804012554,\"fov\":65.72051146984315}",
+  "warning: {\"speed\":8.689744372333529,\"braking\":false,\"dist\":0.2020958900061566,\"fov\":89.99999887603599}",
+  "warning: {\"speed\":6.607456079670207,\"braking\":true,\"dist\":0.22013973089772845,\"fov\":89.99999887603599}",
+  "warning: [\"handR\",3.7278989886645446,false,0,-0.001315552389101925]",
+  "warning: {\"speed\":3.7278989886645446,\"braking\":true,\"dist\":0.8723482580952013,\"fov\":23}",
+  "warning: [\"handR\",3.7278989886645446,false,0,-0.001315552389101925]",
+  "warning: {\"speed\":3.7278989886645446,\"braking\":true,\"dist\":0.6793141187639983,\"fov\":24}"
+ ],
+ "shots": [
+  {
+   "file": "reports/rider-review-2/shots/32-spawn-chase.png",
+   "calls": 124,
+   "triangles": 5504926,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-2/shots/33-spawn-first.png",
+   "calls": 132,
+   "triangles": 5903118,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/rider-review-2/shots/34-lake-chase.png",
+   "calls": 164,
+   "triangles": 7356716,
+   "state": "ride",
+   "player": {
+    "x": -402.3,
+    "y": 373.6,
+    "z": 812.6,
+    "speed": 7.56
+   }
+  },
+  {
+   "file": "reports/rider-review-2/shots/35-lake-first.png",
+   "calls": 161,
+   "triangles": 6444627,
+   "state": "ride",
+   "player": {
+    "x": -417.4,
+    "y": 373.5,
+    "z": 815.2,
+    "speed": 8.92
+   }
+  },
+  {
+   "file": "reports/rider-review-2/shots/36-brake-first.png",
+   "calls": 168,
+   "triangles": 7754756,
+   "state": "ride",
+   "player": {
+    "x": -421.9,
+    "y": 373.5,
+    "z": 816,
+    "speed": 3.73
+   }
+  },
+  {
+   "file": "reports/rider-review-2/shots/37-brake-side.png",
+   "calls": 94,
+   "triangles": 3401112,
+   "state": "debug",
+   "player": {
+    "x": -421.9,
+    "y": 373.5,
+    "z": 816,
+    "speed": 3.73
+   }
+  },
+  {
+   "file": "reports/rider-review-2/shots/38-brake-below.png",
+   "calls": 131,
+   "triangles": 4824937,
+   "state": "debug",
+   "player": {
+    "x": -421.9,
+    "y": 373.5,
+    "z": 816,
+    "speed": 3.73
+   }
+  }
+ ]
+}

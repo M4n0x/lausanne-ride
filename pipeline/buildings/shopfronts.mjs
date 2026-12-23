@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// Buildings pipeline, step 3 (render only): shopfront panels for the ground floors that carry a sign.
+// In:  public/data/signs/shopfronts.json (signs layer: {building, x0, z0, x1, z1, kind, name, y}, y = sign centre)
+//      public/data/buildings/footprints.bin.gz (outward side of each segment), terrain heightfield (street level),
+//      data-raw/buildings/build/eras.json (build.py: footprint id -> [era, GWR class, ashlar])
+// Out: public/data/buildings/shopfronts.bin.gz
+//   'CMS1', u32 n, n × (f32 x0, z0, x1, z1  — segment on the wall, outward normal = left of (x1-x0, z1-z0) turned
+//                       so it points out of the footprint; f32 yb0, yb1 street level at both ends; f32 ytop glazing top;
+//                       u8 interior kind, u8 style, u16 building id + 1)                                   = 32 B
+//   interior kind: 0 supermarket, 1 café, 2 restaurant / bar, 3 bakery, 4 pharmacy, 5 bank / post, 6 fashion / shop,
+//                  7 kiosk, 8 hotel lobby, 9 fitness, 10 cinema, 11 salon, 12 jeweller / optician, 13 books, 14 florist,
+//                  15 tech, 16 office / funeral / agency (blinds) — from the signs layer's finer `type`
+//   style: bit 0 arched bays (Belle Époque / old town stone), bits 1-3 frame colour, bits 4-7 seed
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import assets from '../../src/core/assets.js';
+import { Heightfield } from '../../src/core/heightfield.js';
+import { parseFootprints, FOOTPRINTS_FILE } from '../../src/world/buildings/colliders.js';
+import { pointInRing } from '../../src/physics/collision.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const OUT = path.join(ROOT, 'public', 'data', 'buildings', 'shopfronts.bin.gz');
+const KIND = { supermarket: 0, cafe: 1, restaurant: 2, bar: 2, bakery: 3, pharmacy: 4, bank: 5, post: 5, shop: 6, kiosk: 7, hotel: 8, fitness: 9, cinema: 10 };
+// the signs layer's finer shop type (QA w9 flon-27, gare-16, stfrancois-26) -> interior
+const TYPE = { hairdresser: 11, beauty: 11, jewelry: 12, optician: 12, books: 13, art: 13, toys: 13, florist: 14,
+  electronics: 15, office: 16, funeral: 16, travel: 16, cars: 16, laundry: 16, food: 7, sweets: 7, wine: 7, tobacco: 7,
+  clothes: 6, shoes: 6, sports: 6, home: 6, other: 6 };
+const ERA_OLD = 1, ERA_BELLE = 2;
+
+const src = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/signs/shopfronts.json'), 'utf8')).shopfronts;
+const eras = JSON.parse(fs.readFileSync(path.join(ROOT, 'data-raw/buildings/build/eras.json'), 'utf8'));
+const hf = await Heightfield.load();
+const rings = parseFootprints(await assets.loadBinary(FOOTPRINTS_FILE));
+const byId = new Map();
+for (const r of rings) { if (!byId.has(r.id)) byId.set(r.id, []); byId.get(r.id).push(r); }
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+
+const recs = [];
+const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0 };
+// distance from a point to the nearest footprint edge of a building
+const wallDist = (rs, x, z) => {
+  let best = Infinity;
+  for (const { ring } of rs) {
+    const n = ring.length >> 1;   // flat [x0, z0, x1, z1, ...]
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, ax = ring[2 * i], az = ring[2 * i + 1], bx = ring[2 * j], bz = ring[2 * j + 1];
+      const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2));
+      best = Math.min(best, Math.hypot(ax + ex * t - x, az + ez * t - z));
+    }
+  }
+  return best;
+};
+for (const f of src) {
+  let { x0, z0, x1, z1 } = f;
+  const L = Math.hypot(x1 - x0, z1 - z0);
+  if (L < 1.2) { stats.short++; continue; }
+  // outward = (dz, -dx)/L (left of the direction in x/z with z south); flip the segment if that points inside
+  const nx = (z1 - z0) / L, nz = -(x1 - x0) / L;
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+  const rs = byId.get(f.building) || [];
+  if (!rs.length) stats.noRing++;
+  // a panel must stand on a wall: free-standing glass (QA gare-06, oldtown-05) is dropped
+  if (rs.length && Math.max(wallDist(rs, x0, z0), wallDist(rs, mx, mz), wallDist(rs, x1, z1)) > 0.8) { stats.offWall++; continue; }
+  const inside = rs.some((r) => pointInRing(mx + nx * 0.6, mz + nz * 0.6, r.ring));
+  if (inside) { [x0, z0, x1, z1] = [x1, z1, x0, z0]; stats.flipped++; }
+  const yb0 = hf.getHeight(x0, z0), yb1 = hf.getHeight(x1, z1);
+  const ground = Math.max(yb0, yb1);
+  // glazing top: just under the sign fascia (sign centre f.y), at least 2.3 m above the higher street end
+  // (capped at 5 m: a sign high on the facade still means a ground-floor shop, not a two-storey window)
+  // and always 0.1 m under the bottom of the sign board (signs' ybot), so letters never cross the glass or arches
+  let ytop = Math.min(Math.max(f.y - 0.42, ground + 2.3), ground + 5.0);
+  if (Number.isFinite(f.ybot)) ytop = Math.min(ytop, f.ybot - 0.1);
+  if (ytop - ground < 1.9) { stats.short++; continue; }
+  const [era, gklas, ashlar] = eras[String(f.building)] || [0, 0, 0];
+  const h = hash(`${f.building}:${f.name}:${Math.round(mx)},${Math.round(mz)}`);
+  const arched = (era === ERA_BELLE || (era === ERA_OLD && ashlar)) && ytop - ground > 3.0 && (h & 7) < 6;
+  if (arched) stats.arched++;
+  const frame = (h >> 4) & 7;
+  const style = (arched ? 1 : 0) | (frame << 1) | (((h >> 8) & 15) << 4);
+  recs.push([x0, z0, x1, z1, yb0, yb1, ytop, TYPE[f.type] ?? KIND[f.type] ?? KIND[f.kind] ?? 6, style, Math.min(65535, f.building + 1)]);
+}
+const buf = Buffer.alloc(8 + recs.length * 32);
+buf.write('CMS1', 0, 'ascii');
+buf.writeUInt32LE(recs.length, 4);
+recs.forEach((r, i) => {
+  const o = 8 + i * 32;
+  for (let k = 0; k < 7; k++) buf.writeFloatLE(r[k], o + 4 * k);
+  buf.writeUInt8(r[7], o + 28); buf.writeUInt8(r[8], o + 29); buf.writeUInt16LE(r[9], o + 30);
+});
+fs.writeFileSync(OUT, zlib.gzipSync(buf, { level: 9 }));
+stats.out = recs.length;
+console.log(JSON.stringify({ ...stats, bytes: fs.statSync(OUT).size }));

@@ -1,0 +1,239 @@
+{
+ "ready": true,
+ "loadMs": 2828,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 60,
+  "layers": {
+   "rail": 20,
+   "metro": 20,
+   "people": 57,
+   "grass": 58,
+   "signs": 62,
+   "boats": 62,
+   "traffic": 85,
+   "docks": 127,
+   "props": 312,
+   "landmarks": 399,
+   "heroes": 478,
+   "hero-gare": 509,
+   "audio": 562,
+   "hero-ouchy": 653,
+   "hero-palud": 725,
+   "hero-flon": 742,
+   "trees": 793,
+   "horizon": 1163,
+   "sky": 1396,
+   "terrain": 1475,
+   "hero-stfrancois": 1532,
+   "buildings": 1580,
+   "water": 1987,
+   "clouds": 2155,
+   "roads": 2322
+  },
+  "colliders": {
+   "traffic": 84,
+   "metro": 84,
+   "roads": 118,
+   "docks": 127,
+   "heroes": 477,
+   "rail": 478,
+   "hero-ouchy": 493,
+   "hero-gare": 509,
+   "hero-stfrancois": 520,
+   "hero-flon": 527,
+   "hero-palud": 563,
+   "props": 618,
+   "trees": 793,
+   "buildings": 1048
+  },
+  "ready": 2532,
+  "warmup": 58
+ },
+ "errors": [],
+ "frames": 1681,
+ "loaded": {
+  "requests": 166,
+  "bytes": 25286429,
+  "failed": 0
+ },
+ "render": {
+  "calls": 128,
+  "triangles": 4866891,
+  "geometries": 414,
+  "textures": 264
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/flon/x01-europe-overview.png",
+   "calls": 153,
+   "triangles": 5354172,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x02-europe-metro.png",
+   "calls": 148,
+   "triangles": 5184039,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x03-grand-pont-arches.png",
+   "calls": 153,
+   "triangles": 4944142,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x04-pont-chauderon-side.png",
+   "calls": 157,
+   "triangles": 5046953,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x05-terrasse-slab-overview.png",
+   "calls": 133,
+   "triangles": 4569751,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x06-tour-bel-air.png",
+   "calls": 113,
+   "triangles": 4402341,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x07-flon-sinkhole.png",
+   "calls": 162,
+   "triangles": 5932105,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x08-montbenon-casino.png",
+   "calls": 112,
+   "triangles": 4399748,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x09-charmettes-closeup.png",
+   "calls": 154,
+   "triangles": 5162574,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x10-flon-miroiterie-mercier.png",
+   "calls": 129,
+   "triangles": 4546493,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x11-rider-front.png",
+   "calls": 184,
+   "triangles": 5275162,
+   "state": "debug",
+   "player": {
+    "x": -501.1,
+    "y": 479.4,
+    "z": -826,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x12-rider-pedalling.png",
+   "calls": 165,
+   "triangles": 5338612,
+   "state": "ride",
+   "player": {
+    "x": -507.7,
+    "y": 479.4,
+    "z": -828.3,
+    "speed": 4.06
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x13-first-person.png",
+   "calls": 216,
+   "triangles": 6840546,
+   "state": "ride",
+   "player": {
+    "x": -220.5,
+    "y": 480.5,
+    "z": -685.6,
+    "speed": 3.04
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x14-traffic-motion.png",
+   "calls": 128,
+   "triangles": 4866891,
+   "state": "ride",
+   "player": {
+    "x": -812.4,
+    "y": 486.6,
+    "z": -787,
+    "speed": 4.43
+   }
+  }
+ ]
+}

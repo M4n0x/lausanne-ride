@@ -19,7 +19,7 @@ import gzip, json, os, shutil, struct, sys, time
 import numpy as np
 from scipy import ndimage
 import shapely
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import surface_polish as polish  # noqa: E402
@@ -52,6 +52,14 @@ MUST_DEV = 12.0     # …except the corners of the cells under the riding surfac
 UNDER_DECK = 2.0    # a deck this far above the ground is a bridge over something (ground may be shaped)
 G_AREA = 0.15
 BRIDGE_FLAT = 4.0   # m of street kept flush with a deck end
+WALL_RING = 2       # building feet: vertices this many cells inside a footprint follow the pavement outside
+WALL_RISE = 0.3     # ...rising this much per cell inwards
+WALL_MOUND, WALL_TRENCH, WALL_CLIFF = 0.5, 1.0, 3.0   # ...where the DTM there stands this far above / below that
+CARVE_CLEAR = 2.5   # Wave 8: ground within this of the deck above it is DTM fill stuffed under a bridge
+CARVE_SLOPE = 3.0   # retaining slope (m/m) down from abutments and ground meeting the deck
+CARVE_SLOPE_WAY = 1.0   # ...within two cells of a way's riding surface
+CARVE_GUARD = 4.0   # ground kept within this of deck ends and railing gaps (riders leave the deck there)
+CARVE_DRIFT = 2     # cells kept around the riding cells of ground ways at deck level
 PIN_R0, PIN_R1 = 3.0, 7.0  # baked points (docks, spawns, landmarks): original ground within R0, blend to R1
 LIP_MAX = 1.0       # max change of the 2-D slope-limit pass
 EDGE_BREAK = 2.5    # 2-D pass: neighbours (2 m apart) differing by more than this are a wall, not smoothed
@@ -730,6 +738,114 @@ def main():
     Hn = np.where(~lake_m, np.maximum(Hn, lake + LAKE_PAD + 0.01), Hn)
     Hn[frozen] = H0[frozen]
 
+    # --- 7b. under the bridges (Wave 8): swissALTI3D interpolates across some bridges, so the bare earth
+    # rises into the arches (Grand-Pont west half). Lower it to the true ground: the ways passing under
+    # (their profile), else a harmonic valley floor from the open ground around the deck; abutments and
+    # ground meeting the deck keep an embankment slope. Piers are drawn down to the ground at runtime.
+    hard = bld_m | lake_m
+    # where riders can leave a deck sideways (railing gaps: a way joins the deck there) or off its end,
+    # the ground stays as it is within CARVE_GUARD (it slopes away from there at CARVE_SLOPE)
+    guard = np.zeros((rows, cols), bool)
+    # a gap or end landing on another deck (deck to deck, e.g. the footbridge onto the Grand-Pont) needs none
+    dk_ids, dk_geo = [], []
+    for d in bridges['decks']:
+        a = np.asarray(d['pts'], float)
+        if len(a) < 2:
+            continue
+        w = a[:, 3].min() if a.shape[1] > 3 else float(d.get('width') or 2.0)
+        dk_ids.append(d['id']); dk_geo.append(LineString(a[:, :2]).buffer(w / 2, cap_style='flat'))
+    dk_tree = shapely.STRtree(dk_geo)
+
+    def on_other_deck(xs, zs, own):
+        pts = [Point(x, z) for x, z in zip(xs, zs)]
+        on = [any(dk_ids[k] != own for k in dk_tree.query(p_.buffer(0.5), predicate='intersects')) for p_ in pts]
+        return np.mean(on) >= 0.7   # (the decks overlap along most of the gap: riders cross deck to deck)
+    # ...outside the deck colliders (deck_core: > one cell inside a deck's edge, riders are carried there)
+    deck_core = np.zeros((rows, cols), bool)
+    for d in bridges['decks']:
+        a = np.asarray(d['pts'], float)
+        for k in range(len(a) - 1):
+            w = float(min(a[k, 3], a[k + 1, 3])) if a.shape[1] > 3 else float(d.get('width') or 2.0)
+            if w / 2 <= grid.res:
+                continue
+            seg = LineString(a[k:k + 2, :2])
+            if seg.length < 1e-6:
+                continue
+            r_ = rasterize_window(grid, seg.buffer(w / 2 - grid.res, cap_style='flat'))
+            if r_ is not None:
+                deck_core[r_[0]] |= r_[1]
+    for st_ in bridges['structures']:
+        a = np.asarray(st_['stations'], float).reshape(-1, 5)
+        if len(a) < 2 or not st_.get('gaps'):
+            continue
+        sa = np.r_[0, np.cumsum(np.hypot(np.diff(a[:, 0]), np.diff(a[:, 1])))]
+        tx = np.gradient(a[:, 0]); tz = np.gradient(a[:, 1]); tl = np.hypot(tx, tz) + 1e-9
+        nx, nz = -tz / tl, tx / tl
+        for side, s0, s1 in st_['gaps']:
+            ss_ = np.linspace(s0, s1, max(2, int((s1 - s0) / 0.5) + 1))
+            u = np.interp(ss_, sa, a[:, 3] if side < 0 else a[:, 4])
+            gx = np.interp(ss_, sa, a[:, 0]) + np.interp(ss_, sa, nx) * u
+            gz = np.interp(ss_, sa, a[:, 1]) + np.interp(ss_, sa, nz) * u
+            if on_other_deck(gx, gz, st_['id']):
+                continue
+            r_ = rasterize_window(grid, LineString(np.c_[gx, gz]).buffer(CARVE_GUARD))
+            if r_ is not None:
+                guard[r_[0]] |= r_[1]
+    for d in bridges['decks']:
+        a = np.asarray(d['pts'], float)
+        if len(a) < 2:
+            continue
+        for e in (a[0], a[-1]):
+            if on_other_deck([e[0]], [e[1]], d['id']):
+                continue
+            r_ = rasterize_window(grid, Point(e[0], e[1]).buffer(CARVE_GUARD))
+            if r_ is not None:
+                guard[r_[0]] |= r_[1]
+    # ...and next to the riding surface of ground ways at deck level (approaches, ways along the deck):
+    # riders drift a metre or two off their way
+    idx_ = ndimage.distance_transform_edt(~deck_m, return_distances=False, return_indices=True)
+    # (at gaps and ends only ground still near deck level catches a rider; lower ground may go on down)
+    guard &= Hn > deck_y[idx_[0], idx_[1]] - CARVE_CLEAR
+    near_lvl = riding2 & (np.abs(Hn - deck_y[idx_[0], idx_[1]]) < 1.5)
+    guard |= ndimage.binary_dilation(near_lvl, structure=np.ones((3, 3), bool), iterations=CARVE_DRIFT)
+    guard &= ~deck_core
+    keep = hard | claim.reshape(rows, cols) | guard
+    # a near-vertical retaining face under the deck, but a gentle embankment next to the riding surface
+    # of a way passing below the deck (no new ledge or pier across it)
+    slope_m = np.where(ndimage.binary_dilation(riding2 & ~near_lvl, structure=np.ones((3, 3), bool), iterations=1),
+                       CARVE_SLOPE_WAY, CARVE_SLOPE)
+    if os.environ.get('CC_NO_CARVE'):   # A/B runs: the heightfield without this stage
+        deck_m_c = np.zeros_like(deck_m)
+    else:
+        deck_m_c = deck_m
+    Hc, carved, _ = polish.carve_under_decks(Hn, deck_m_c, deck_y, keep, hard, release.reshape(rows, cols),
+                                             lake + LAKE_PAD + 0.01, clear=CARVE_CLEAR, slope=slope_m)
+    carve_stats = []
+    for st_ in bridges['structures']:
+        a = np.asarray(st_['stations'], float).reshape(-1, 5)
+        if len(a) < 2:
+            continue
+        tx = np.gradient(a[:, 0]); tz = np.gradient(a[:, 1]); tl = np.hypot(tx, tz) + 1e-9
+        nx, nz = -tz / tl, tx / tl
+        poly = Polygon(list(zip(a[:, 0] + nx * a[:, 3], a[:, 1] + nz * a[:, 3])) +
+                       list(zip(a[::-1, 0] + nx[::-1] * a[::-1, 4], a[::-1, 1] + nz[::-1] * a[::-1, 4]))).buffer(0.5)
+        r_ = rasterize_window(grid, poly)
+        if r_ is None:
+            continue
+        sl, inn = r_
+        c_ = carved[sl] & inn
+        if c_.any():
+            dz = (Hn - Hc)[sl][c_]
+            carve_stats.append(dict(id=st_['id'], name=st_.get('name'), cells=int(c_.sum()),
+                                    meanDrop=round(float(dz.mean()), 2), maxDrop=round(float(dz.max()), 2)))
+    print(f'under decks: {int(carved.sum())} cells lowered, mean {float((Hn - Hc)[carved].mean()) if carved.any() else 0:.2f} m, '
+          f'max {float((Hn - Hc)[carved].max()) if carved.any() else 0:.2f} m, {len(carve_stats)} structures')
+    for c_ in sorted(carve_stats, key=lambda c: -c['cells']):
+        print(f"  {c_['id']:24} {str(c_['name'])[:24]:24} {c_['cells']:5d} cells, mean {c_['meanDrop']:.1f} m, max {c_['maxDrop']:.1f} m")
+    Hc_drop = Hn - Hc
+    Hn = Hc
+    carved_near = ndimage.binary_dilation(carved, iterations=2)
+
     # --- pins: points other layers baked from the original heightfield keep it (docks y, dock spawn +
     # the 20 m start line, landmark y); original within PIN_R0, smooth blend out to PIN_R1
     # --- 8. quay promenades (Wave 4d): the land side of every quay wall (pipeline/water/build_quays.py)
@@ -766,6 +882,176 @@ def main():
                   f'{int((quay_m & lake_m).sum())} low shore cells raised')
             Hn = Hq_
 
+    # --- 9. building feet (Wave 9): the DTM inside a footprint (a hillside, a bank) must not rise out of
+    # the triangles that cross a wall onto the pavement (mounds against facades, pyramids in windows).
+    # The vertices within WALL_RING cells inside a footprint follow the ground just outside the nearest
+    # wall (+ WALL_RISE per cell inwards): lower on the downhill side, raised (hidden) on the uphill side;
+    # never below the buried wall foot. Passages (a way's riding cells) keep their level.
+    din, (wj, wi) = ndimage.distance_transform_edt(bld_m, return_indices=True)
+    ring_in = bld_m & (din <= WALL_RING) & ~riding2 & ~lake_m
+    # parked cars were validated on the ground beside them (public/data/traffic/parked.json)
+    pf = os.path.join(ROOT, 'public', 'data', 'traffic', 'parked.json')
+    if os.path.exists(pf):
+        with open(pf) as f:
+            ca = np.asarray(json.load(f).get('cars', []), float).reshape(-1, 4)
+        if len(ca):
+            cj, ci = grid.nearest(ca[:, 0] / 10, ca[:, 1] / 10)
+            car_m = np.zeros((rows, cols), bool); car_m[cj, ci] = True
+            ring_in &= ~ndimage.binary_dilation(car_m, structure=np.ones((3, 3), bool), iterations=3)
+    h_out = Hn[wj, wi]
+    tgt_in = h_out + WALL_RISE * np.maximum(din - 1.0, 0.0)
+    tgt_in = np.maximum(tgt_in, np.where(np.isfinite(wall_floor[wj, wi]), wall_floor[wj, wi], -np.inf))
+    tgt_in = np.maximum(tgt_in, lake + LAKE_PAD + 0.01)
+    # only real mounds (> WALL_MOUND above the pavement) and trenches (> WALL_TRENCH below it)
+    # a drop over WALL_CLIFF is a building on a cliff edge (Rue du Grand-Pont), not a mound: lowering
+    # its inner ring would notch the cliff top in a saw-tooth
+    if os.environ.get('CC_NO_FEET'):
+        ring_in[:] = False
+    ring_in &= ((Hn - tgt_in > WALL_MOUND) & (Hn - tgt_in <= WALL_CLIFF)) | (tgt_in - Hn > WALL_TRENCH)
+    Hn = np.where(ring_in, tgt_in, Hn)
+    print(f'building feet: {int(ring_in.sum())} ring cells, {int((ring_in & (np.abs(tgt_in - H0) > 0.3)).sum())} moved > 0.3 m')
+
+    # --- 10. open metro bed (Wave 9): the track's level is the DTM minimum across a 2.4 m band (smoothed),
+    # so a bank between the rails can stand above the sleepers (M2 north of Délices). Lower the ground
+    # under open, at-grade track (flag 1 set, bridge 2 / covered 4 clear) to the track level - MB_SINK
+    # within MB_HALF, then a MB_SLOPE side slope. M2 only, drops up to MB_MAX; buildings, lake and riding
+    # cells untouched.
+    mf = os.path.join(ROOT, 'public', 'data', 'metro', 'metro.json')
+    if os.path.exists(mf):
+        MB_HALF, MB_SINK, MB_SLOPE, MB_REACH, MB_MAX = 2.0, 0.1, 1.0, 4.0, 2.5
+        with open(mf) as f:
+            mlines = json.load(f).get('lines', [])
+        mb_t = np.full((rows, cols), np.inf)
+        for ln in mlines:
+            if ln.get('id') != 'm2':  # M1 runs on streets and in the Flon trench (roads and quays own those)
+                continue
+            for tr in ln.get('tracks', []):
+                P = np.asarray(tr['pts'], float).reshape(-1, 3); fl = tr['flags']
+                for k in range(len(P) - 1):
+                    if not all((fl[q] & 1) and not (fl[q] & 6) for q in (k, k + 1)):
+                        continue
+                    (ax, az, ay), (bx, bz, by) = P[k], P[k + 1]
+                    r = MB_HALF + MB_REACH
+                    j0, j1, i0, i1 = grid.window(min(ax, bx) - r, min(az, bz) - r, max(ax, bx) + r, max(az, bz) + r)
+                    if j1 < j0 or i1 < i0:
+                        continue
+                    jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+                    cx, cz = grid.x0 + ii * grid.res, grid.z0 + jj * grid.res
+                    dx, dz = bx - ax, bz - az; L2 = dx * dx + dz * dz or 1e-9
+                    t = np.clip(((cx - ax) * dx + (cz - az) * dz) / L2, 0, 1)
+                    d = np.hypot(cx - ax - t * dx, cz - az - t * dz)
+                    tg = np.where(d <= r, ay + t * (by - ay) - MB_SINK + MB_SLOPE * np.maximum(d - MB_HALF, 0), np.inf)
+                    mb_t[j0:j1 + 1, i0:i1 + 1] = np.minimum(mb_t[j0:j1 + 1, i0:i1 + 1], tg)
+        # a bank more than MB_MAX above the rails is a cover or a portal mouth, not a dune: leave it
+        mb_m = (Hn > mb_t) & (Hn - mb_t <= MB_MAX) & ~bld_m & ~lake_m & ~riding2
+        print(f'metro bed: {int(mb_m.sum())} cells lowered, max {float((Hn - mb_t)[mb_m].max()) if mb_m.any() else 0:.2f} m')
+        Hn = np.where(mb_m, mb_t, Hn)
+
+    # --- 11. terrace edges (Wave 9, oldtown-14): the heroes' parapets (Esplanade du Château, cathedral
+    # terrace) stand on a bank the DTM smooths over ~3 m. Make the edge a step: within TE_REACH of a
+    # parapet line, vertices on the high side (signed offset < TE_WALL, the wall's centre) rise to the
+    # plateau y; on the low side they drop to the bank TE_REACH out. Buildings and the lake are untouched.
+    hf_ = os.path.join(ROOT, 'public', 'data', 'heroes', 'heroes.json')
+    if os.path.exists(hf_):
+        TE_REACH, TE_WALL = 3.5, 0.35
+        with open(hf_) as f:
+            parapets = json.load(f).get('parapets', [])
+        H_te = Hn.copy(); te_n = 0
+        samp = lambda x, z: float(H_te[grid.nearest(np.array([x]), np.array([z]))][0])
+        for par in parapets:
+            P = np.asarray(par['pts'], float).reshape(-1, 4)
+            for k in range(len(P) - 1):
+                (ax, ay, az, _), (bx, by, bz, _) = P[k], P[k + 1]
+                dx, dz = bx - ax, bz - az; L = np.hypot(dx, dz)
+                if L < 1e-6:
+                    continue
+                nx, nz = dz / L, -dx / L
+                mx, mz = (ax + bx) / 2, (az + bz) / 2
+                if samp(mx + nx * TE_REACH, mz + nz * TE_REACH) > samp(mx - nx * TE_REACH, mz - nz * TE_REACH):
+                    nx, nz = -nx, -nz  # n points to the low side
+                j0, j1, i0, i1 = grid.window(min(ax, bx) - TE_REACH, min(az, bz) - TE_REACH,
+                                             max(ax, bx) + TE_REACH, max(az, bz) + TE_REACH)
+                if j1 < j0 or i1 < i0:
+                    continue
+                jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+                cx, cz = grid.x0 + ii * grid.res, grid.z0 + jj * grid.res
+                t = ((cx - ax) * dx + (cz - az) * dz) / (L * L)
+                s = (cx - ax) * nx + (cz - az) * nz
+                inb = (t >= 0) & (t <= 1) & (np.abs(s) <= TE_REACH)
+                inb &= ~bld_m[j0:j1 + 1, i0:i1 + 1] & ~lake_m[j0:j1 + 1, i0:i1 + 1]
+                if not inb.any():
+                    continue
+                y = ay + np.clip(t, 0, 1) * (by - ay)
+                # low-side bank level: the pre-stage ground TE_REACH beyond the line, per cell
+                lx, lz = ax + np.clip(t, 0, 1) * dx + nx * (TE_REACH + 0.5), az + np.clip(t, 0, 1) * dz + nz * (TE_REACH + 0.5)
+                lj, li = grid.nearest(lx, lz)
+                low = np.minimum(H_te[lj, li], y - 0.5)
+                blk = Hn[j0:j1 + 1, i0:i1 + 1]
+                hi = inb & (s < TE_WALL)
+                # only the bank itself drops: ground still at plateau level on the 'low' side is another
+                # terrace (corners, lines along the platform) and stays
+                lo = inb & (s >= TE_WALL) & (H_te[j0:j1 + 1, i0:i1 + 1] < y - 0.5)
+                new = np.where(hi, np.maximum(blk, y), np.where(lo, np.minimum(blk, low), blk))
+                te_n += int((np.abs(new - blk) > 0.05).sum())
+                Hn[j0:j1 + 1, i0:i1 + 1] = new
+        print(f'terrace edges: {len(parapets)} parapets, {te_n} cell moves')
+
+    # --- 12. retaining walls (Wave 9): pipeline/walls/build.py draws a wall face along each line
+    # (OSM retaining walls, way-edge banks / drops). Make the ground step there, as in stage 11: within
+    # RW_REACH of the line, vertices on the high side (more than RW_OFF behind the face) rise to the
+    # wall's high level, the rest drop to its low level. Riding cells, buildings, decks and the lake are
+    # untouched, except in RW_RIDE_OK boxes where two levels share grid points (flon-10: the Grand-Pont
+    # sidewalk, way 1068999150, beside Ruelle du Grand-Pont / Route Helene-Monastier 3 m lower).
+    wf_ = os.path.join(ROOT, 'public', 'data', 'walls', 'walls.json.gz')
+    if os.path.exists(wf_):
+        import gzip as gzip_
+        RW_REACH, RW_OFF, RW_COPING, RW_PARAPET = 3.0, 0.6, 0.15, 1.0
+        RW_RIDE_OK = [(-318.0, -858.0, -262.0, -785.0)]
+        walls_ = json.loads(gzip_.decompress(open(wf_, 'rb').read()))['walls']
+        H_rw = Hn.copy(); rw_n = 0
+        for w in walls_:
+            if w['k'] == 'portal':
+                continue
+            P = np.asarray(w['p'], float).reshape(-1, 4)
+            for k in range(len(P) - 1):
+                (ax, az, ayb, ayt), (bx, bz, byb, byt) = P[k], P[k + 1]
+                dx, dz = bx - ax, bz - az; L = np.hypot(dx, dz)
+                if L < 1e-6:
+                    continue
+                nx, nz = -dz / L * w['s'], dx / L * w['s']  # towards the low side
+                j0, j1, i0, i1 = grid.window(min(ax, bx) - RW_REACH, min(az, bz) - RW_REACH,
+                                             max(ax, bx) + RW_REACH, max(az, bz) + RW_REACH)
+                if j1 < j0 or i1 < i0:
+                    continue
+                jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+                cx, cz = grid.x0 + ii * grid.res, grid.z0 + jj * grid.res
+                t = ((cx - ax) * dx + (cz - az) * dz) / (L * L)
+                sd = (cx - ax) * nx + (cz - az) * nz
+                ride_ok = np.zeros_like(t, bool)
+                for (x0_, z0_, x1_, z1_) in RW_RIDE_OK:
+                    ride_ok |= (cx >= x0_) & (cx <= x1_) & (cz >= z0_) & (cz <= z1_)
+                sl = (slice(j0, j1 + 1), slice(i0, i1 + 1))
+                free = ~frozen[sl] & ~lake_m[sl] & ~bld_m[sl] & (~riding2[sl] | ride_ok)
+                inb = (t >= -0.05) & (t <= 1.05) & (np.abs(sd) <= RW_REACH) & free
+                if not inb.any():
+                    continue
+                tc = np.clip(t, 0, 1)
+                yt = ayt + tc * (byt - ayt); yb = ayb + tc * (byb - ayb)
+                yhi = yt - (RW_PARAPET if w['k'] == 'drop' else RW_COPING)
+                ylo = np.maximum(yb + 0.4, lake + LAKE_PAD + 0.03)  # never moves the shoreline
+                if ride_ok.any():  # the upper way's own level, not its dips
+                    hs = H_rw[sl][(sd < -RW_OFF) & (sd > -RW_REACH - 1) & (t >= -0.5) & (t <= 1.5)]
+                    if hs.size:
+                        yhi = np.where(ride_ok, np.maximum(yhi, np.percentile(hs, 90)), yhi)
+                blk = Hn[sl]
+                hi = inb & (sd < -RW_OFF)
+                # the low side never digs a riding cell (in RW_RIDE_OK boxes only the upper way is lifted)
+                lo = inb & (sd >= -RW_OFF) & ~riding2[sl] & (H_rw[sl] < yhi - 0.3)
+                new = np.where(hi, np.maximum(blk, yhi), np.where(lo, np.minimum(blk, ylo), blk))
+                rw_n += int((np.abs(new - blk) > 0.05).sum())
+                Hn[sl] = new
+        print(f'retaining walls: {len(walls_)} walls, {rw_n} cell moves')
+
     def pin_field(pins):
         pw = np.zeros((rows, cols))
         for px, pz in pins:
@@ -788,8 +1074,14 @@ def main():
     # landmarks: a point height only; pinned to the original only if the surface moved > 0.6 m there,
     # otherwise the triangle under it is nudged (exact_points below)
     gtmp = Grid(meta, Hn)
-    pins += [(l['x'], l['z']) for l in landmarks
-             if l['id'] not in ramp_lm and abs(float(gtmp.height(l['x'], l['z'])) - l['y']) > 0.6]
+    # landmarks on carved ground are neither pinned to the old DTM nor nudged (a nudge raises a mound
+    # under the arch): their y is re-baked from this heightfield (pipeline/landmarks/build.py)
+    lm_carved = [l['id'] for l in landmarks if carved_near[grid.nearest(l['x'], l['z'])]
+                 and abs(float(Grid(meta, Hn).height(l['x'], l['z'])) - l['y']) > 0.05]
+    if lm_carved:
+        print('landmarks on carved ground (re-bake their y: pipeline/landmarks/build.py):', lm_carved)
+    pins += [(l['x'], l['z']) for l in landmarks if l['id'] not in ramp_lm
+             and not carved_near[grid.nearest(l['x'], l['z'])] and abs(float(gtmp.height(l['x'], l['z'])) - l['y']) > 0.6]
     Hn = Hn + pin_field(pins) * (H0 - Hn)
     # spawn + start line: only where the conditioned ground would start the rider uphill
     gtmp = Grid(meta, Hn)
@@ -805,7 +1097,10 @@ def main():
     if sp_pins:
         Hn = Hn + pin_field(sp_pins) * (H0 - Hn)
     print(f'pins: {len(pins)} dock/landmark, {len(sp_pins) // 3} uphill spawns pinned')
-    bad = polish.exact_points(grid, Hn, [(l['x'], l['z'], l['y']) for l in landmarks])
+    on_c = [bool(carved_near[grid.nearest(l['x'], l['z'])]) for l in landmarks]
+    bad = polish.exact_points(grid, Hn, [(l['x'], l['z'], l['y']) for l, c in zip(landmarks, on_c) if not c])
+    bad += polish.exact_points(grid, Hn, [(l['x'], l['z'], l['y']) for l, c in zip(landmarks, on_c)
+                                          if c and l['id'] not in lm_carved], max_fix=1.0)
     if bad:
         print('WARNING: landmark heights off by more than 0.6 m:', bad)
 
@@ -839,6 +1134,9 @@ def main():
            'lakeChanged': int((np.abs(Hq - H0)[lake_m] > 0.005).sum()),
            'frozenChanged': int((np.abs(Hq - H0)[frozen] > 0.005).sum()),
            'releasedUnderDeck': int(release.sum()),
+           'underDecks': {'cellsLowered': int(carved.sum()),
+                          'meanDrop': round(float((Hc_drop[carved]).mean()), 2) if carved.any() else 0.0,
+                          'structures': sorted(carve_stats, key=lambda c: -c['cells'])},
            'buildingInteriorChanged': int((np.abs(Hq - H0)[bld_m] > 0.005).sum())}
     worst = []
     over = {'before': 0, 'after': 0}
@@ -871,7 +1169,7 @@ def main():
         import pickle
         with open('/tmp/cc_debug.pkl', 'wb') as f:
             pickle.dump(dict(ways=ways, H0=H0, Hq=Hq, base=base, frozen=frozen, near_wall=near_wall,
-                             deck=deck_m, bld=bld_m, lake=lake_m, Wmax=Wmax, T=T, meta=meta,
+                             deck=deck_m, bld=bld_m, lake=lake_m, carved=carved, deck_y=deck_y, guard=guard, keep=keep, claim=claim.reshape(rows, cols), near_lvl=near_lvl, deck_core=deck_core, Wmax=Wmax, T=T, meta=meta,
                              dom=dom, editable=editable, core=core, area=area_m, anchors=anchors, riding=riding2), f)
     os.makedirs(REPORT, exist_ok=True)
     with open(os.path.join(REPORT, 'condition.json'), 'w') as f:

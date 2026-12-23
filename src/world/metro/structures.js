@@ -571,6 +571,7 @@ function catenary(B, W, plan) {
  * at the entrance node; lift kiosks get a glazed box with a steel canopy (Bessières).
  */
 function entrance(B, G, e, H, tile) {
+  if (e.kind === 'hall') { hall(B, G, e, H, tile); return; }
   const y = H(e.x, e.z) ?? e.y;
   const h = e.heading ?? 0;
   if (e.kind === 'lift') {
@@ -591,4 +592,77 @@ function entrance(B, G, e, H, tile) {
   B.box(px, y - 0.1, pz, h, 0.16, 0.16, 2.45, [0.12, 0.12, 0.13], RM.paint);
   B.box(px, y + 2.3, pz, h, 0.66, 0.11, 1.02, [0.12, 0.12, 0.13], RM.paint);
   if (t) B.sign(px, y + 2.33, pz, h, 0.62, 0.96, t, 0.25);
+}
+
+/** where the totem of a hall entrance stands: out on the pavement beside the door, panel across the façade */
+export function hallTotem(e) {
+  const h = e.heading ?? 0, fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
+  const a = -((e.width ?? 4.6) / 2 + 1.1), d = 2.4;
+  return { x: e.x + rx * a + fx * d, z: e.z + rz * a + fz * d, heading: h + Math.PI / 2 };
+}
+
+/**
+ * Entrance in a building front (Lausanne-Gare): anthracite steel portal flush with the façade, lit glazed doors,
+ * a back-lit sign band ("m", line badge, name), a cantilevered glass canopy on tie rods with downlights, a red
+ * "m" light box projecting from the wall, and the totem out on the pavement. Forward (heading) = out of the wall.
+ */
+function hall(B, G, e, H, tile) {
+  const h = e.heading ?? 0, fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
+  const W = e.width ?? 4.6;
+  const y = H(e.x + fx * 1.5, e.z + fz * 1.5) ?? e.y;
+  const P = (a, d, yy) => [e.x + rx * a + fx * d, yy, e.z + rz * a + fz * d];
+  const at = (a, d) => [e.x + rx * a + fx * d, e.z + rz * a + fz * d];
+  const dark = [0.05, 0.055, 0.06], steelRM = [0.45, 0.7, 0.15, 0];
+  const lit = [0.1, 0.095, 0.085], litRM = [0.2, 0, 0, 0.55];
+  const HD = 3.0; // door head
+  // portal: jambs, head beam / sign box, sill
+  for (const s of [-1, 1]) { const [x, z] = at(s * (W / 2 + 0.16), 0.12); B.box(x, y - 0.05, z, h, 0.32, 0.36, HD + 0.95, dark, steelRM); }
+  { const [x, z] = at(0, 0.2); B.box(x, y + HD, z, h, W + 0.64, 0.5, 0.9, dark, steelRM, { bottom: true }); }
+  { const [x, z] = at(0, 0.25); B.box(x, y - 0.06, z, h, W, 0.5, 0.08, [0.3, 0.3, 0.31], RM.concrete); }
+  // sign band on the front of the sign box
+  if (tile && tile.wide && e.band) {
+    const yb = y + HD + 0.14, yt = y + HD + 0.76, d = 0.452;
+    B.quad(P(W / 2, d, yb), P(-W / 2, d, yb), P(-W / 2, d, yt), P(W / 2, d, yt), [1, 1, 1], [0.35, 0, 0, 0.9], tile.wide(e.band));
+  }
+  // downlights under the sign box
+  for (let k = -2; k <= 2; k++) {
+    const a = k * W / 5, d0 = 0.3, s = 0.09;
+    B.quad(P(a - s, d0 + s, y + HD - 0.005), P(a + s, d0 + s, y + HD - 0.005), P(a + s, d0 - s, y + HD - 0.005), P(a - s, d0 - s, y + HD - 0.005),
+      [1, 0.95, 0.85], [0.3, 0, 0, 2.5]);
+  }
+  // glazed front: lit hall behind dark mullions (the stairs/escalators down are inside the block)
+  const dG = 0.06;
+  B.quad(P(W / 2, dG, y), P(-W / 2, dG, y), P(-W / 2, dG, y + HD), P(W / 2, dG, y + HD), lit, litRM);
+  // brighter ceiling strip seen through the transom
+  B.quad(P(W / 2, dG + 0.005, y + HD - 0.55), P(-W / 2, dG + 0.005, y + HD - 0.55), P(-W / 2, dG + 0.005, y + HD - 0.4), P(W / 2, dG + 0.005, y + HD - 0.4),
+    [0.85, 0.82, 0.74], [0.3, 0, 0, 0.5]);
+  const mull = 4;
+  for (let k = 0; k <= mull; k++) {
+    const a = -W / 2 + (k * W) / mull;
+    B.bar(P(a, dG + 0.05, y), P(a, dG + 0.05, y + HD), 0.04, dark, steelRM);
+  }
+  B.bar(P(-W / 2, dG + 0.05, y + HD - 0.6), P(W / 2, dG + 0.05, y + HD - 0.6), 0.035, dark, steelRM); // transom
+  for (const a of [-W / 8, W / 8]) B.bar(P(a, dG + 0.12, y + 0.95), P(a, dG + 0.12, y + 1.15), 0.018, [0.6, 0.6, 0.6], RM.metal); // door pulls
+  // cantilevered glass canopy 2.6 m deep, steel edge, tie rods back to the wall
+  const yc = y + HD + 0.95, D = 2.6, cw = W + 1.2;
+  { const [x, z] = at(0, 0.45 + D / 2); G.box(x, yc, z, h, cw, D, 0.03, [0.6, 0.7, 0.7], [0.05, 0, 0, 0]); }
+  B.bar(P(-cw / 2, 0.45 + D, yc), P(cw / 2, 0.45 + D, yc), 0.05, dark, steelRM);
+  for (const s of [-1, 1]) {
+    B.bar(P(s * cw / 2, 0.45, yc), P(s * cw / 2, 0.45 + D, yc), 0.04, dark, steelRM);
+    B.bar(P(s * (cw / 2 - 0.1), 0.02, yc + 1.5), P(s * (cw / 2 - 0.1), 0.45 + D - 0.1, yc + 0.03), 0.02, [0.5, 0.5, 0.52], RM.metal);
+  }
+  // red "m" light box on a bracket beside the portal, visible along the pavement
+  if (tile && tile.mark) {
+    const yb = y + HD + 0.25, d = 0.85;
+    B.bar(P(W / 2 + 0.35, 0.02, yb + 0.45), P(W / 2 + 0.35, d - 0.3, yb + 0.45), 0.03, dark, steelRM);
+    const [x, z] = at(W / 2 + 0.35, d);
+    B.box(x, yb, z, h, 0.1, 0.92, 0.82, [0.75, 0.08, 0.08], [0.4, 0, 0, 0.5]);
+    B.sign(x, yb + 0.02, z, h + Math.PI / 2, 0.86, 0.76, tile.mark(e.sign), 0.9);
+  }
+  // totem on the pavement
+  const T = hallTotem(e);
+  const ty = H(T.x, T.z) ?? y;
+  B.box(T.x, ty - 0.1, T.z, T.heading, 0.16, 0.16, 2.45, [0.12, 0.12, 0.13], RM.paint);
+  B.box(T.x, ty + 2.3, T.z, T.heading, 0.66, 0.11, 1.02, [0.12, 0.12, 0.13], RM.paint);
+  if (tile) B.sign(T.x, ty + 2.33, T.z, T.heading, 0.62, 0.96, tile(e.sign), 0.25);
 }

@@ -1,0 +1,42 @@
+[
+  {
+    "name": "32-spawn-chase",
+    "eval": "window.p=__game.ctx.player;window.c=__game.ctx.camera;window.mode=(m,i={})=>{p.cameraRig.setMode(m);p.inputOverride=i};window.see=(b,x,y,z,f=20,tx=0,ty=.03,tz=0)=>{p.model.setFirstPerson(false);let obj=p.model.object3D;obj.updateWorldMatrix(true,true);let bone=obj.getObjectByName(b);let target=bone.position.clone().add({x:tx,y:ty,z:tz});let toWorld=(v)=>bone.parent.localToWorld(v).toArray();let from=toWorld(target.clone().add({x,y,z}));__game.setCamera(...from,...toWorld(target));c.fov=f;c.updateProjectionMatrix(); console.warn(JSON.stringify([b,p.state.speed,p.state.pushing,p.state.steer,p.state.pitch]))}; mode('chase');setTimeout(()=>console.warn(JSON.stringify({speed:p.state.speed,braking:p.state.braking,dist:Math.hypot(c.position.x-p.state.x,c.position.z-p.state.z),fov:c.fov})),2525)",
+    "wait": 2600
+  },
+  {
+    "name": "33-spawn-first",
+    "eval": "mode('first');setTimeout(()=>console.warn(JSON.stringify({speed:p.state.speed,braking:p.state.braking,dist:Math.hypot(c.position.x-p.state.x,c.position.z-p.state.z),fov:c.fov})),1475)",
+    "wait": 1550
+  },
+  {
+    "name": "34-lake-chase",
+    "eval": "mode('chase',{throttle:1,boost:true});setTimeout(()=>console.warn(JSON.stringify({speed:p.state.speed,braking:p.state.braking,dist:Math.hypot(c.position.x-p.state.x,c.position.z-p.state.z),fov:c.fov})),4125)",
+    "wait": 4200,
+    "teleport": [
+      -382.1,
+      809,
+      -1.745
+    ]
+  },
+  {
+    "name": "35-lake-first",
+    "eval": "mode('first',{throttle:1,boost:true});setTimeout(()=>console.warn(JSON.stringify({speed:p.state.speed,braking:p.state.braking,dist:Math.hypot(c.position.x-p.state.x,c.position.z-p.state.z),fov:c.fov})),1475)",
+    "wait": 1550
+  },
+  {
+    "name": "36-brake-first",
+    "eval": "mode('first',{brake:true});setTimeout(()=>console.warn(JSON.stringify({speed:p.state.speed,braking:p.state.braking,dist:Math.hypot(c.position.x-p.state.x,c.position.z-p.state.z),fov:c.fov})),305)",
+    "wait": 380
+  },
+  {
+    "name": "37-brake-side",
+    "eval": "see('handR',.46,.06,-.16,23);setTimeout(()=>console.warn(JSON.stringify({speed:p.state.speed,braking:p.state.braking,dist:Math.hypot(c.position.x-p.state.x,c.position.z-p.state.z),fov:c.fov})),275)",
+    "wait": 350
+  },
+  {
+    "name": "38-brake-below",
+    "eval": "see('handR',.04,-.36,-.3,24);setTimeout(()=>console.warn(JSON.stringify({speed:p.state.speed,braking:p.state.braking,dist:Math.hypot(c.position.x-p.state.x,c.position.z-p.state.z),fov:c.fov})),275)",
+    "wait": 350
+  }
+]

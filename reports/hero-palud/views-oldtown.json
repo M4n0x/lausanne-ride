@@ -1,0 +1,11 @@
+[{"name": "c02-palud-hdv-front", "cam": [-52, 496, -850, -82, 503, -859], "wait": 4000},
+{"name": "c03-palud-hdv-closeup", "cam": [-64, 494, -845, -80, 498, -857], "wait": 4000},
+{"name": "c16-rumine-front-wide", "cam": [-68, 510, -1070, -12, 516, -1048], "wait": 4000},
+{"name": "c17-rumine-portico-close", "cam": [-42, 508, -1058, -15, 512, -1046], "wait": 4000},
+{"name": "c18-rumine-missing-wall-back", "cam": [2, 513, -1028, -8, 514, -1052], "wait": 4000},
+{"name": "c20-chateau-st-maire-south", "cam": [135, 543, -1132, 137, 549, -1173], "wait": 4000},
+{"name": "c21-chateau-st-maire-west", "cam": [102, 545, -1165, 137, 548, -1173], "wait": 4000},
+{"name": "p043-rumine-court-chase", "teleport": [-4.1, -1041.9, 0.432]},
+{"name": "p105-stlaurent-chase", "teleport": [-256.8, -889.7, 1.357]},
+{"name": "c09-stmaire-chase", "teleport": [140, -1142, 0.05]},
+{"name": "sl-eye", "cam": [-258.5, 500.6, -889.5, -243, 508.5, -900], "wait": 4000}]

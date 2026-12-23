@@ -24,6 +24,7 @@ export function createGraph(ac) {
   const ride = gain(0, master);    // bike sounds
   const ambient = gain(0, master); // wind, lake, city
   const fx = gain(0, master);      // bells, splash, chime
+  const city = gain(0, master);    // street sources (cityEngine.js): a background bed
 
   // One shared 2 s noise loop.
   const noise = ac.createBuffer(1, Math.round(ac.sampleRate * 2), ac.sampleRate);
@@ -40,7 +41,9 @@ export function createGraph(ac) {
     return { f, g };
   };
   const windV = voice('bandpass', 400, 0.6, ambient);
-  const lapV = voice('lowpass', 500, 0.8, ambient);
+  const lapPan = count(ac.createStereoPanner());
+  lapPan.connect(ambient);
+  const lapV = voice('lowpass', 500, 0.8, lapPan);
   const humV = voice('lowpass', 140, 0.5, ambient);
 
   // Tyre: noise → lowpass → bump tremolo → level
@@ -140,9 +143,11 @@ export function createGraph(ac) {
 
   return {
     ac, sounds, set,
-    buses: { master, ride, ambient, fx },
+    kit: { count, gain, filter, osc, noiseSrc, tone, burst },
+    shore: { dist: Infinity }, // nearest quay, filled in by cityEngine.js
+    buses: { master, ride, ambient, fx, city },
     voices: {
-      wind: windV, lap: lapV, hum: humV,
+      wind: windV, lap: lapV, lapPan, hum: humV,
       tyre: { g: tyreG, f: tyreF, depth: bumpDepth, lfo: bumpLfo },
       squeal: { g: squealG, f: squealF, a: squealA, b: squealB },
       motor: { g: motorG, a: motorA, b: motorB },

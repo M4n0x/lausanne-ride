@@ -1,11 +1,12 @@
-// Trees layer: LiDAR-placed trees in three LODs, one draw call each.
+// Trees layer: LiDAR-placed trees in three LODs, one draw call each, plus one for grates on paving.
 //   near (< 60 m)  full models   BatchedMesh, casts shadows
 //   mid  (< 220 m) light models  BatchedMesh, casts shadows
 //   far            impostors     InstancedMesh, baked from the models once the textures are in
 import * as THREE from 'three';
 import { loadPbrSet } from '../../core/pbr.js';
-import { parseTrees, TREES_FILE } from './format.js';
+import { parseTrees, SPECIES_COUNT, TREES_FILE } from './format.js';
 import { createModels, VARIANTS } from './geometry.js';
+import { createGrates, GRATE_DIST } from './grates.js';
 import { bakeImpostors, makeImpostorMaterial, makeLeafMaterial } from './materials.js';
 
 const CHUNK = 125;
@@ -87,10 +88,13 @@ export default {
     const far = new THREE.InstancedMesh(quad, impostorMaterial, trees.length);
     far.name = 'trees:far';
     far.frustumCulled = false;
+    far.visible = false; // until the impostors are baked
     far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     far.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 3), 3);
     far.instanceColor.setUsage(THREE.DynamicDrawUsage);
     root.add(far);
+    const grates = createGrates(ctx.heightfield, 300, shadows);
+    root.add(grates.mesh);
     ctx.scene.add(root);
 
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), tmp = new THREE.Matrix4(), tint = new THREE.Color();
@@ -112,15 +116,17 @@ export default {
       for (const l of lods) l.used = 0;
       const fm = far.instanceMatrix.array, fc = far.instanceColor.array, fd = aTree.array;
       let nFar = 0;
+      grates.begin();
       for (const ch of visible) {
         for (const i of ch.ids) {
           const t = trees[i];
           const d2 = (t.x - cp.x) ** 2 + (t.y + t.height / 2 - cp.y) ** 2 + (t.z - cp.z) ** 2;
+          if (t.paved && d2 < GRATE_DIST * GRATE_DIST) grates.add(t);
           let lod = !textured || d2 > MID * MID ? 2 : d2 > NEAR * NEAR ? 1 : 0;
           while (lod < 2 && lods[lod].used >= lods[lod].cap) lod++;
           if (lod < 2) {
             const l = lods[lod], k = l.used++;
-            l.mesh.setGeometryIdAt(k, l.geometryIds[t.type * VARIANTS + ((t.seed >> 1) % VARIANTS)]);
+            l.mesh.setGeometryIdAt(k, l.geometryIds[(t.lift * SPECIES_COUNT + t.type) * VARIANTS + ((t.seed >> 1) % VARIANTS)]);
             l.mesh.setMatrixAt(k, tmp.fromArray(matrix, i * 16));
             l.mesh.setColorAt(k, tint.fromArray(color, i * 3));
           } else {
@@ -137,6 +143,7 @@ export default {
         l.mesh.visible = l.used > 0;
       }
       far.count = nFar;
+      grates.end();
       for (const attr of [far.instanceMatrix, far.instanceColor, aTree]) {
         attr.clearUpdateRanges();
         attr.addUpdateRange(0, nFar * attr.itemSize);
@@ -176,6 +183,7 @@ export default {
           uniforms.uBaked.value = 1;
           pending = null;
           textured = force = true;
+          far.visible = true;
         }
         refresh(c.camera, force);
       },
@@ -185,6 +193,7 @@ export default {
         for (const l of lods) l.mesh.dispose();
         for (const list of models) for (const g of list) g.dispose();
         quad.dispose();
+        grates.dispose();
         far.dispose();
         leafMaterial.dispose();
         impostorMaterial.dispose();

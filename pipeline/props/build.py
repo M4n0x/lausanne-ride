@@ -14,7 +14,7 @@ HF = np.fromfile(ROOT / 'public/data/terrain/height.bin', '<u2').reshape(META['r
 TR = Transformer.from_crs(4326, 2056, always_xy=True)
 
 XMAX, ZMAX = 1245, 1495
-WALL_MARGIN = 0.6      # clearance beyond the half width of every way (rider radius + corner cutting)
+WALL_MARGIN = 0.55     # clearance beyond the half width of every way (rider radius + corner cutting)
 WALL_MIN = 1.7         # minimum wall/fence distance from any centreline (narrow footways)
 POST_CLEAR = 1.2       # posts keep this far from every centreline
 DOCK_CLEAR = 1.5       # free space around dock row, bikes and terminal
@@ -450,6 +450,39 @@ def find(x, z, r, reach=3.0):
     return None
 
 
+# trolleybus poles (traffic layer, pipeline/traffic/build_wires.py): nothing of ours may stand in one
+_p = json.load(open(ROOT / 'public/data/traffic/wires.json'))['poles']
+POLES = [(_p[i], _p[i + 1]) for i in range(0, len(_p), 4)]
+
+
+def shelter_hits_pole(x, z, h):
+    c, s = math.cos(math.radians(h)), math.sin(math.radians(h))
+    return any(abs((a - x) * c + (b - z) * s) < 2.6 and abs(-(a - x) * s + (b - z) * c) < 1.6 for a, b in POLES)
+
+
+def shelter_clear_of_poles(x, z, h):
+    c, s = math.cos(math.radians(h)), math.sin(math.radians(h))
+    for k in (0, 1.5, -1.5, 2.5, -2.5, 3.5, -3.5, 4.5, -4.5):
+        if not shelter_hits_pole(x + c * k, z + s * k, h):
+            return x + c * k, z + s * k, h
+    return None
+
+
+def not_on_pole(x, z, r=0.9):
+    return all(math.hypot(x - a, z - b) >= r for a, b in POLES)
+
+
+points['shelter'] = [q for q in (shelter_clear_of_poles(*p) for p in points['shelter']) if q]
+points['lamp'] = [l for l in points['lamp'] if not_on_pole(*l[:2])]
+# benches mapped twice (or closer than one bench length) clip into each other
+_b = []
+for p in points['bench']:
+    if not_on_pole(*p[:2]) and all(math.dist(p[:2], q[:2]) >= 1.9 for q in _b):
+        _b.append(p)
+points['bench'] = _b
+for p in POLES:
+    occupy(*p, 0.6)
+
 for k, rad in (('lamp', 0.2), ('bench', 0.9), ('fountain', None), ('shelter', 1.8)):
     for it in points[k]:
         occupy(it[0], it[1], it[2] if rad is None else rad)
@@ -493,7 +526,7 @@ def roadside(x, z, way, direction, off=0.55):
     c = line.interpolate(s)
     for extra_off in (off, off + 0.8, off + 1.8, off + 3.0):
         px, pz = c.x - tz * (way['half'] + extra_off), c.y + tx * (way['half'] + extra_off)
-        if clear(px, pz, 0.15):
+        if clear(px, pz, 0.15) and not in_corridor(Point(px, pz), 0.9, vehicles_only=True):  # never between two lanes
             return px, pz, heading_to(0, 0, -tx, -tz)
 
 
@@ -579,7 +612,7 @@ for (cx, cz), t in sorted(cafes, key=lambda c: not focus(*c[0])):
     for out_d in (1.7, 4.0, 6.3):
         for along in (0, -2.4, 2.4, -4.8, 4.8):
             x, z = qx + nx * out_d - nz * along, qz + nz * out_d + nx * along
-            if len(got) < want and clear(x, z, 0.85):
+            if len(got) < want and clear(x, z, 0.85) and centre_dist(x, z) >= 3.0:  # umbrellas off the riding line
                 got.append((x, z))
                 occupy(x, z, 0.95)
                 extra['tables'].append((x, z, heading_to(0, 0, nx, nz) + rnd.uniform(-25, 25), um if len(got) % 2 and focus(x, z) else 0))
@@ -598,6 +631,20 @@ for e in tagged:
         if p:
             extra['bins'].append((*p, rnd.uniform(0, 360)))
             occupy(*p, 0.35)
+_m = gzip.decompress((ROOT / 'public/data/grass/mask.bin.gz').read_bytes())
+GRASS = np.frombuffer(_m, np.uint8, 2500 * 3000).reshape(3000, 2500)
+
+
+def on_grass(x, z):
+    i, j = int(x + 1250), int(z + 1500)
+    return bool(GRASS[max(j - 1, 0):j + 2, max(i - 1, 0):i + 2].any())
+
+
+def relief(x, z):
+    hs = [height(x + a, z + b) for a in (-1.5, 0, 1.5) for b in (-1.5, 0, 1.5)]
+    return max(hs) - min(hs)
+
+
 for e in tagged:
     t = e['tags']
     if t.get('amenity') == 'bicycle_parking' and not underground(t) and len(extra['racks']) < 220:
@@ -607,6 +654,9 @@ for e in tagged:
             h = heading_to(*p, n[2], n[3]) if n else 0
             rx, rz = math.cos(math.radians(h)), math.sin(math.radians(h))
             if any(centre_dist(p[0] + rx * k, p[1] + rz * k) < 1.7 for k in (-0.65, 0.65)):
+                continue
+            kerbside = any(d <= w['half'] + 3.0 for w, d in near_ways(Point(p), 4)) or facade(*p, 3.5)
+            if on_grass(*p) or relief(*p) > 0.6 or not kerbside:  # paved, level ground only
                 continue
             extra['racks'].append((*p, h, rnd.randrange(3)))
             occupy(*p, 1.4)
@@ -679,7 +729,7 @@ for x, z in json.load(open(ROOT / 'public/data/roads/busstops.json'))['stops']:
     nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
     side = 1 if d < 0.6 or (x - qx) * nx + (z - qz) * nz > 0 else -1
     spot = None
-    for off in (0.7, 1.3, 2.0, 2.8, 3.8):
+    for off in (1.4, 2.0, 2.8, 3.8, 0.9):
         px, pz = qx + nx * side * (w['half'] + off), qz + nz * side * (w['half'] + off)
         if clear(px, pz, 0.12):
             spot = (px, pz)
@@ -694,7 +744,7 @@ for x, z in json.load(open(ROOT / 'public/data/roads/busstops.json'))['stops']:
         for along, back in ((3.5, 0.6), (-3.5, 0.6), (3.5, 1.6), (-3.5, 1.6), (6, 1.0), (-6, 1.0)):
             px, pz = spot[0] + tx * along + nx * side * back, spot[1] + tz * along + nz * side * back
             ex, ez = math.cos(math.radians(h)) * 1.7, math.sin(math.radians(h)) * 1.7
-            if clear(px, pz, 0.8) and all(clear(px + ex * k, pz + ez * k, 0.2) for k in (-1, 1)):
+            if clear(px, pz, 0.8) and not shelter_hits_pole(px, pz, h) and all(clear(px + ex * k, pz + ez * k, 0.2) for k in (-1, 1)):
                 points['shelter'].append((px, pz, h))
                 occupy(px, pz, 1.9)
                 break
@@ -718,6 +768,11 @@ for e in tagged:
         if clear(px, pz, 0.1):
             extra['peds'].append((px, pz, heading_to(0, 0, -nx * side, -nz * side)))
             occupy(px, pz, 0.2)
+
+for i, p in enumerate(extra['peds']):
+    s_ = min(extra['signals'], key=lambda q: math.dist(p[:2], q[:2]), default=None)
+    if s_ and math.dist(p[:2], s_[:2]) < 3.0:
+        extra['peds'][i] = (s_[0], s_[1], p[2])
 
 # road signs. kinds: 0 one-way, 1 no entry, 2 pedestrian zone, 3 zone 30, 4 parking, 5 give way, 6 priority road, 7 stop, 8 meeting zone
 osm_ways = {e['id']: e for e in OSM if e['type'] == 'way' and 'highway' in e.get('tags', {})}
@@ -788,11 +843,38 @@ for w in ROADS:  # priority road: along primaries, after junctions
     if w['kind'] == 'primary' and len(w['pts']) >= 4 and not w['bridge'] and not w['tunnel']:
         end_sign(6, w, True, False, 220, 14)
 
-# street-name plates on the building corners next to junctions
+# street-name plates: on the facade right beside the building corner next to a junction
+def corners(j, reach=16):
+    """(distance, x, z, nx, nz) plate spots 0.45 m from each real footprint corner near j, facing the street."""
+    out = []
+    for i in fp_tree.query(Point(j).buffer(reach)):
+        ring = list(fp[i].exterior.coords)[:-1]
+        n = len(ring)
+        for k in range(n):
+            c = ring[k]
+            if math.dist(c, j) > reach:
+                continue
+            for other, third in ((ring[k - 1], ring[(k + 1) % n]), (ring[(k + 1) % n], ring[k - 1])):
+                L, M2 = math.dist(c, other), math.dist(c, third)
+                if L < 1.4 or M2 < 1.0:
+                    continue
+                ux, uz = (other[0] - c[0]) / L, (other[1] - c[1]) / L
+                vx, vz = (third[0] - c[0]) / M2, (third[1] - c[1]) / M2
+                if ux * vx + uz * vz < -0.77:  # nearly straight: not a corner
+                    continue
+                x, z = c[0] + ux * 0.45, c[1] + uz * 0.45
+                nx, nz = -uz, ux
+                if fp[i].contains(Point(x + nx * 0.2, z + nz * 0.2)):
+                    nx, nz = -nx, -nz
+                if in_fp(x + nx * 0.6, z + nz * 0.6) or (j[0] - x) * nx + (j[1] - z) * nz <= 0.5 or centre_dist(x + nx * 0.2, z + nz * 0.2) < 1.2:
+                    continue
+                out.append((math.dist((x, z), j), x + nx * 0.03, z + nz * 0.03, nx, nz))
+    return sorted(out)
+
+
 done = []
 for nid, lst in ends.items():
-    here = {w['name'] for w in lst if w['name']}
-    if len(here) < 2:
+    if len({w['name'] for w in lst if w['name']}) < 2:
         continue
     for w in lst:
         if not w['name'] or w['kind'] == 'platform':
@@ -801,17 +883,47 @@ for nid, lst in ends.items():
         j = (w['pts'][2 * k], w['pts'][2 * k + 1]) if 2 * k + 1 < len(w['pts']) else None
         if not j or not inside(*j) or any(n == w['name'] and math.dist(j, q) < 55 for n, q in done):
             continue
-        near_f = []
-        for dx, dz in ((0, 0), (6, 0), (-6, 0), (0, 6), (0, -6)):
-            f = facade(j[0] + dx, j[1] + dz, 12)
-            if f and centre_dist(f[1] + f[3] * 0.1, f[2] + f[4] * 0.1) > 1.2:
-                near_f.append(f)
-        if near_f:
-            f = min(near_f, key=lambda f: math.dist(j, (f[1], f[2])))
-            x, z = f[1] + f[3] * 0.04, f[2] + f[4] * 0.04
-            if math.dist(j, (x, z)) < 16 and not any(math.dist((x, z), (a, b)) < 1.3 for a, b, *_ in extra['plates']):
-                extra['plates'].append((x, z, heading_to(x, z, x + f[3], z + f[4]), name_id(w['name'])))
+        for _, x, z, nx, nz in corners(j):
+            if not any(math.dist((x, z), (a, b)) < 1.3 for a, b, *_ in extra['plates']):
+                extra['plates'].append((x, z, heading_to(x, z, x + nx, z + nz), name_id(w['name'])))
                 done.append((w['name'], j))
+                break
+
+# wall lanterns hang on the pier beside a building corner, never across a window
+hung = []
+for x, z, h in extra['lanterns']:
+    j = (x + 2 * math.sin(math.radians(h)), z - 2 * math.cos(math.radians(h)))
+    for _, cx, cz, nx, nz in corners(j, 9):
+        if all(math.dist((cx, cz), q[:2]) > 9 for q in hung) and all(math.dist((cx, cz), q[:2]) > 1.2 for q in extra['plates']):
+            hung.append((cx, cz, heading_to(cx, cz, cx + nx, cz + nz)))
+            break
+extra['lanterns'] = hung
+
+# benches and bins: not through a tree trunk; benches only where both ends touch the ground
+_t = gzip.decompress((ROOT / 'public/data/trees/trees.bin.gz').read_bytes())
+TRUNKS = STRtree([Point(a / 10, b / 10) for a, b in (struct.unpack_from('<hh', _t, 8 + 11 * i) for i in range(struct.unpack_from('<I', _t, 4)[0]))])
+
+
+def hits_trunk(g, d):
+    return len(TRUNKS.query(g, predicate='dwithin', distance=d)) > 0
+
+
+def bench_ok(x, z, h):
+    ux, uz = math.cos(math.radians(h)) * 0.85, math.sin(math.radians(h)) * 0.85
+    a, b = (x - ux, z - uz), (x + ux, z + uz)
+    return not hits_trunk(LineString([a, b]), 0.6) and abs(height_at(*a) - height_at(*b)) <= 0.2
+
+
+def height_at(x, z):
+    fx, fz = (x - META['x0']) / META['res'], (z - META['z0']) / META['res']
+    i, j = int(fx), int(fz)
+    a, b = fx - i, fz - j
+    return float((HF[j, i] * (1 - a) + HF[j, i + 1] * a) * (1 - b) + (HF[j + 1, i] * (1 - a) + HF[j + 1, i + 1] * a) * b)
+
+
+points['bench'] = [p for p in points['bench'] if bench_ok(*p)]
+for k, d in (('bins', 0.55), ('tables', 1.0), ('planters', 0.6), ('racks', 1.0)):
+    extra[k] = [p for p in extra[k] if not hits_trunk(Point(p[:2]), d)]
 
 # post boxes, recycling, machines, meters, hydrants, bollards
 for e in CITY:
@@ -846,6 +958,87 @@ for k in range(22):
     if p:
         extra['flags'].append((*p, 100, k % 4 == 3))
         occupy(*p, 0.7)
+
+# the tall masts of the Place de la Navigation stand where OSM maps them
+MASTS = []
+for e in tagged:
+    if e['type'] == 'node' and e['tags'].get('highway') == 'street_lamp':
+        x, z = pos(e)
+        if -745 < x < -640 and 760 < z < 865:
+            MASTS.append((x, z, heading_to(x, z, x + 1, z - 1)))
+keep = [(l, s) for l, s in zip(points['lamp'], lamp_style) if all(math.dist(l[:2], m[:2]) > 9 for m in MASTS)]
+points['lamp'] = [l for l, _ in keep] + MASTS
+lamp_style = [s for _, s in keep] + [3] * len(MASTS)
+stats['masts'] = len(MASTS)
+
+# no post of any kind (ours or the trolley poles) under a shelter roof: slide the shelter along, else drop it
+posts = [(q[0], q[1]) for q in points['lamp'] + [it for k in ('signals', 'peds', 'signs', 'roadsigns', 'stops') for it in extra[k]]] + POLES
+
+
+def under_roof(x, z, h):
+    c, s = math.cos(math.radians(h)), math.sin(math.radians(h))
+    return any(abs((a - x) * c + (b - z) * s) < 2.2 and abs(-(a - x) * s + (b - z) * c) < 1.2 for a, b in posts)
+
+
+def unposted(x, z, h):
+    c, s = math.cos(math.radians(h)), math.sin(math.radians(h))
+    for k in (0, 1, -1, 2, -2, 3, -3):
+        px, pz = x + c * k, z + s * k
+        if not under_roof(px, pz, h) and (k == 0 or clear_of_ways(px, pz)):
+            return px, pz, h
+
+
+def clear_of_ways(x, z):
+    return centre_dist(x, z) >= 2.0 and not in_fp(x, z) and not in_corridor(Point(x, z), 0.8, vehicles_only=True)
+
+
+points['shelter'] = [q for q in (unposted(*p) for p in points['shelter']) if q]
+
+# fences stop at tree trunks instead of slicing through them
+split = []
+for h, r in lines['fence']:
+    run = [r[0]]
+    for a, b in zip(r, r[1:]):
+        if len(TRUNKS.query(LineString([a, b]), predicate='dwithin', distance=0.45)):
+            split.append((h, run))
+            run = [b]
+        else:
+            run.append(b)
+    split.append((h, run))
+stats['fenceTrunkCuts'] = len(split) - len(lines['fence'])
+lines['fence'] = [(h, r) for h, r in split if len(r) > 1]
+
+# the Gare's iron marquees (station frame, mirrors src/world/hero-gare/station.js): no mast or lamp head in them
+_g = json.load(open(ROOT / 'public/data/hero-gare/gare.json'))
+_f, _st = _g['frame'], _g.get('station', _g)
+_c, _s = math.cos(_f['theta']), math.sin(_f['theta'])
+_w, _hall, _ep = _st['wing'], _st['hall'], _st['eastPav']
+MARQUEES = [(_w['u0'], _w['u1'], _w['vN'] - 6.15), (_hall['u0'] - 0.6, _hall['u1'] + 0.6, _hall['vN'] - 4.6),
+            (_ep['u0'], _ep['u1'], _ep['vN'] - 5.8)]
+
+
+def off_marquee(x, z):
+    """Push a lamp that stands within 2.9 m of a marquee's front edge (or under it) out to 2.9 m north of it."""
+    u, v = (x - _f['ox']) * _c + (z - _f['oz']) * _s, -(x - _f['ox']) * _s + (z - _f['oz']) * _c
+    edge = min((e for a, b, e in MARQUEES if a - 1.5 < u < b + 1.5 and e - 2.9 < v < _w['vN'] + 1), default=None)
+    if edge is None:
+        return x, z
+    v = edge - 2.9
+    return _f['ox'] + u * _c - v * _s, _f['oz'] + u * _s + v * _c
+
+
+moved = []
+for i, (x, z, h) in enumerate(points['lamp']):
+    q = off_marquee(x, z)
+    if q == (x, z):
+        continue
+    if in_corridor(Point(q), 0.3, vehicles_only=True):  # no room further out: a 4.5 m post-top stays clear of the glazing
+        lamp_style[i] = 1
+    else:
+        points['lamp'][i] = (*q, h)
+    moved.append((i, lamp_style[i]))
+stats['lampsOffMarquee'] = len(moved)
+print('marquee lamps (index, style)', moved)
 
 dm = lambda v: int(round(v * 10))
 out = dict(version=1, unit=0.1,

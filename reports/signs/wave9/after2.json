@@ -1,0 +1,153 @@
+{
+ "ready": true,
+ "loadMs": 5159,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 16,
+  "layers": {
+   "hero-lakeside": 0,
+   "grass": 32,
+   "docks": 41,
+   "signs": 41,
+   "landmarks": 42,
+   "traffic": 92,
+   "boats": 92,
+   "rail": 93,
+   "metro": 93,
+   "people": 110,
+   "trees": 148,
+   "horizon": 150,
+   "heroes": 291,
+   "props": 454,
+   "audio": 470,
+   "hero-palud": 490,
+   "hero-ouchy": 541,
+   "hero-gare": 548,
+   "hero-flon": 552,
+   "buildings": 698,
+   "sky": 917,
+   "water": 1019,
+   "terrain": 1075,
+   "hero-stfrancois": 1179,
+   "clouds": 1324,
+   "roads": 1651
+  },
+  "colliders": {
+   "hero-lakeside": 1,
+   "rail": 2,
+   "hero-ouchy": 2,
+   "hero-stfrancois": 2,
+   "traffic": 24,
+   "trees": 32,
+   "docks": 41,
+   "hero-gare": 66,
+   "heroes": 70,
+   "metro": 93,
+   "hero-palud": 111,
+   "buildings": 209,
+   "props": 249,
+   "hero-flon": 293,
+   "roads": 318
+  },
+  "ready": 1781,
+  "warmup": 37
+ },
+ "errors": [],
+ "frames": 15,
+ "loaded": {
+  "requests": 111,
+  "bytes": 35004405,
+  "failed": 0
+ },
+ "render": {
+  "calls": 110,
+  "triangles": 4845257,
+  "geometries": 147,
+  "textures": 262
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "error: THREE.WebGLProgram: Shader Error 0 - VALIDATE_STATUS false\n\nMaterial Name: \nMaterial Type: MeshStandardMaterial\n\nProgram Info Log: Fragment shader is not compiled.\n\nFRAGMENT\n\nERROR: 0:1839: '<' : wrong operand types - no operation '<' exists that takes a left-hand operand of type 'highp int' and a right operand of type 'const float' (or there is no acceptable conversion)\nERROR: 0:1839: '>' : wrong operand types - no operation '>' exists that takes a left-hand operand of type 'highp int' a",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid",
+  "warning: WebGL: INVALID_OPERATION: useProgram: program not valid"
+ ],
+ "shots": [
+  {
+   "file": "reports/signs/wave9/after2/s-PathéFlon-18.png",
+   "calls": 110,
+   "triangles": 4845257,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/after2/s-BrasserieBelleville-9.png",
+   "calls": 119,
+   "triangles": 3993987,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/after2/s-Mangiobevo-10.png",
+   "calls": 122,
+   "triangles": 4020429,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/after2/qa-flon27-europe.png",
+   "calls": 110,
+   "triangles": 4845257,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

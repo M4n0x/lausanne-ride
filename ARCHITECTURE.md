@@ -212,6 +212,30 @@ Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ obj
   with walk-under roofs push one in `load()` (`(ctx.cameraCeilings ??= []).push(fn)`) and remove it in
   `dispose()`. The camera rig keeps the chase camera at least 0.3 m under any ceiling it is beneath.
   First user: heroes (the covered Escaliers du Marché).
+- Building replacement (Wave 8): a layer that draws its own model of a swissBUILDINGS3D building hides
+  the generic one: `(ctx.hiddenBuildings ??= new Set()).add(id)` for each id, then
+  `ctx.events.emit('buildings:hidden', { ids })`. Do it in `load()`, before or after the buildings layer
+  is up: the buildings layer applies the set when it builds and again on the event. Its render geometry
+  (walls, roof, details, balconies, awnings, shadow proxies) disappears; the colliders stay, so keep your
+  model within ~0.3 m of the footprint or register your own colliders where it differs (arcades,
+  porches, marquees). Ids are the footprint ids of `buildings/footprints.bin.gz` (`parseFootprints` in
+  `src/world/buildings/colliders.js`). Hero layers: `hero-ouchy`, `hero-gare`, `hero-stfrancois`,
+  `hero-palud`, `hero-flon`, `hero-lakeside` (Wave 9: Musée Olympique, Tour Haldimand, Église Anglaise),
+  plus the original `heroes`.
+  Part of a merged block (swissBUILDINGS3D merges row houses, e.g. the Hôtel de Ville inside block 814):
+  `(ctx.hiddenBuildingParts ??= []).push({ id, ring: [x0, z0, x1, z1, ...] })`, then the same event. The
+  buildings layer drops that building's render triangles whose centroid falls inside the ring (walls,
+  roof, details); the rest of the block stays.
+
+- Retaining walls (Wave 9, layer `walls`): `pipeline/walls/` builds `walls/walls.json.gz` from OSM
+  barrier=retaining_wall ways, banks beside streets, drops beside streets (with a parapet) and road tunnel
+  portals; terrain stage 12 (`pipeline/terrain/condition_corridors.py`) steps the ground under each wall.
+  Order and rules: `pipeline/walls/README.md`. Walls never stand on a way: a way crossing a wall line gets a
+  gap. Colliders: `src/world/walls/colliders.js` (drop walls block both ways; bank walls let a rider on
+  the high side roll off).
+- Ground surfaces (Wave 9): the ground shader projects steep cells (> ~45°) on the nearest vertical plane,
+  takes its lawn weight from the grass layer's `grass/mask.bin.gz`, and draws OSM pitches/tracks from
+  `terrain/pitches.json` (clay, tartan, turf, hard court, with line markings).
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
 | key | action | owner |

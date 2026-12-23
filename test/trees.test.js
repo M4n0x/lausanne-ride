@@ -6,6 +6,7 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders as buildings } from '../src/world/buildings/colliders.js';
 import { registerColliders } from '../src/world/trees/colliders.js';
+import { loadExclusions } from '../pipeline/trees/exclusions.mjs';
 import { parseTrees, TREES_FILE } from '../src/world/trees/format.js';
 
 const trees = parseTrees(await assets.loadBinary(TREES_FILE));
@@ -17,7 +18,7 @@ test('data: enough trees, compact, on the ground, out of the lake', () => {
   for (const t of trees) {
     assert.ok(Math.abs(t.x) <= 1250 && Math.abs(t.z) <= 1500);
     assert.ok(!hf.isLake(t.x, t.z), `in lake ${t.x},${t.z}`);
-    assert.ok(t.type >= 0 && t.type <= 8 && t.height >= 2);
+    assert.ok(t.type >= 0 && t.type <= 9 && t.height >= 2);
   }
 });
 
@@ -85,4 +86,10 @@ test('tree colliders expose crown sizes for the camera', async () => {
     assert.ok(c.crownR >= 1 && c.crownBase < c.top, c.id);
     assert.ok(Math.abs(c.yMin + 0.5 - hf.getHeight(c.x, c.z)) < 1e-6, 'base on the current terrain');
   }
+});
+
+test('no trunk on open metro/tram track, railway, platforms, shelters, stop poles or traffic lights', async () => {
+  const occupied = await loadExclusions();
+  const bad = trees.map((t) => [occupied(t.x, t.z), t.x, t.z]).filter((b) => b[0]);
+  assert.equal(bad.length, 0, `${bad.length} ${JSON.stringify(bad.slice(0, 4))}`);
 });

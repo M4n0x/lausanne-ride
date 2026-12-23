@@ -5,7 +5,7 @@
 // Not colliders: people step aside for the bike instead. Data loads after `ready`.
 import { createPeopleRenderer } from './render.js';
 import { createCrowd } from './crowd.js';
-import { makeLook } from './looks.js';
+import { makeLook, HAIR_MASK, HEAD_ROW } from './looks.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 
 export const CAP = 600;
@@ -77,7 +77,24 @@ function lineup(ctx, renderer) {
   const P = sp.get('peopleTest'), freeze = sp.has('peopleFreeze');
   const [bx, bz, bh] = typeof P === 'string' && P.includes(',') ? P.split(',').map(Number) : [-560, 840, 0];
   const names = ['walk', 'walk', 'idle', 'walk', 'phone', 'walk', 'chat', 'walk', 'sit', 'walk'];
+  // &peopleHeads: one row of standing people, every hair style, for 2–5 m close-ups (camera at z − 2.6)
+  const heads = sp.has('peopleHeads') ? HEAD_ROW : null;
   for (let i = 0; i < n; i++) {
+    if (heads) {
+      const [fem, age, hairBits, sd] = heads[i % heads.length];
+      let L, k = 0;
+      do L = makeLook(sd + 1000 * k++, { age }); while (L.female !== fem && k < 200);
+      const keep = L.look1[2] & ~HAIR_MASK;
+      L.look1 = [L.look1[0], L.look1[1], keep | hairBits, L.look1[3]];
+      const row = Math.floor(i / heads.length);
+      c.x[i] = bx + (i % heads.length - (heads.length - 1) / 2) * 0.75; c.z[i] = bz + row * 40;
+      c.y[i] = ctx.heightfield.getHeight(c.x[i], c.z[i]) + 0.02;
+      c.h[i] = bh + ((i % 3) - 1) * 0.25;
+      c.s[i] = L.scale; c.clip[i] = 'idle';
+      c.look0.set(L.look0, i * 4); c.look1.set(L.look1, i * 4);
+      c.phase[i] = (i * 0.137) % 1;
+      continue;
+    }
     const L = makeLook(i * 7 + 3);
     const row = Math.floor(i / 10), col = i % 10;
     c.x[i] = bx + (col - 4.5) * 1.3; c.z[i] = bz + row * 2.2;

@@ -1,0 +1,116 @@
+[
+ {
+  "name": "p018-quai-jurigoz-chase",
+  "teleport": [
+   -39.9,
+   -39.2,
+   -0.588
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 8000
+ },
+ {
+  "name": "p029-unnamed-chase",
+  "teleport": [
+   586,
+   -1261.1,
+   1.654
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p041-rue-pierre-viret-chase",
+  "teleport": [
+   45.1,
+   -1077.7,
+   -2.713
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p027-avenue-de-l-elysee-right-pre",
+  "teleport": [
+   111.5,
+   532.8,
+   -1.005
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p027-avenue-de-l-elysee-right",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          __game.setCamera(s.x, s.y + 1.65, s.z, s.x + 1 * rx * 14, s.y + 4, s.z + 1 * rz * 14); })()",
+  "wait": 900
+ },
+ {
+  "name": "p034-voie-du-chariot-chase",
+  "teleport": [
+   -408.5,
+   -767,
+   1.902
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p059-place-de-l-europe-chase",
+  "teleport": [
+   -297.3,
+   -759.9,
+   0.277
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p106-chemin-des-charmettes-chase",
+  "teleport": [
+   -397.4,
+   -581.3,
+   1.735
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p066-avenue-william-fraisse-left-pre",
+  "teleport": [
+   -573.5,
+   -302.6,
+   -2.559
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 2500
+ },
+ {
+  "name": "p066-avenue-william-fraisse-left",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h);\n          __game.setCamera(s.x, s.y + 1.65, s.z, s.x + -1 * rx * 14, s.y + 4, s.z + -1 * rz * 14); })()",
+  "wait": 900
+ },
+ {
+  "name": "c06-p057-m2-overpass-top",
+  "cam": [
+   -415.0,
+   428.0,
+   18.0,
+   -396.0,
+   421.0,
+   4.0
+  ],
+  "wait": 1500
+ },
+ {
+  "name": "cu05-fraisse-underpass",
+  "cam": [
+   -585,
+   437,
+   -280,
+   -562,
+   443,
+   -328
+  ],
+  "wait": 1500
+ }
+]

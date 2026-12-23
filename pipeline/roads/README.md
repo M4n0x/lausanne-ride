@@ -86,3 +86,63 @@ Named bridges (`src/world/roads/bridges.js`; `bridgeLayout` is shared by the ren
 
 New sets: road-ashlar (castle_wall_slates) and road-concrete (concrete_wall_008), both CC0 from Poly Haven; the
 set total is 3.1 MB.
+
+## Wave 7: slab squares and Swiss road markings
+
+```sh
+.venv/bin/python pipeline/roads/build_roads.py --areas-only   # squares: setts / slabs / gravel / asphalt from the OSM surface
+.venv/bin/python pipeline/roads/markings.py                   # -> public/data/roads/markings.json.gz
+```
+
+Area material now follows the OSM `surface` tag:
+- `sett`, `cobblestone` and the like give setts.
+- `paving_stones` and `concrete` give slabs. Pedestrian areas and untagged squares default to slabs.
+- `gravel` and `fine_gravel` give gravel.
+- `asphalt` gives asphalt.
+
+Before this change, every pedestrian area was drawn as setts.
+
+Where areas overlap, setts win over slabs, slabs over gravel, and gravel over asphalt.
+
+`CURATED_SQUARES` adds outlines that OSM lacks. Place de la Navigation was traced from the orthophoto and runs from the lawn strips to the quay edge. Riponne is drawn as slabs.
+
+Slab vertices carry the course direction: the long side of each square's minimum rotated rectangle. It is stored as a trailer after the groups in areas.bin.gz (`ANG1` + uint16 per slab vertex), and older readers ignore it.
+
+The shader (kind 13) draws the slabs:
+- 0.6 m courses with slabs of 1.2 m and 0.9 m.
+- Each slab shows the inside of one granite block, so the texture's own joints never appear.
+- A tone per slab, dark joints filled with grime, stains, an occasional cracked slab, and a slight tilt per slab.
+
+The markings follow SSV chapter 6 (diagrams and photos in reports/roads/ref/, sources.json):
+- 6.17 yellow zebras at crossing nodes.
+- 6.03 lane lines (they replace the renderer's own centre line on those ways).
+- 6.08 bus lanes with BUS.
+- 6.09 cycle lanes with a bicycle.
+- Parking bays: white (paid), blue (zone), yellow (private), plus parking_space outlines.
+- 6.10 stop lines at signals.
+- 6.13 shark teeth and 6.14 triangle where a minor road meets a main road.
+- 6.06 arrows from turn:lanes.
+- "ZONE 30" gateways.
+
+Glyphs keep clear of crossings, stop lines and each other. Everything goes into the existing `markings` group, so there are no new draw calls, and it wears through the road shader. The renderer is src/world/roads/markings.js, which uses a stroke font and polygon arrows draped on the heightfield.
+
+### Side joints between decks (terrain follow-up)
+
+`bridge_fix.flare_joints` (before `postprocess`): a structure that ends on the side of another deck at an
+angle (footbridge `outline/934480365` off the Grand-Pont) is extended back along its axis until its end line
+lies on the host deck, and widened on each side over the narrow wedge up to the host's edge. Railing gaps
+from deck overlap now use 0.25 m samples, ±0.15 m and a 0.15 m distance; gaps from way crossings are trimmed
+to the part next to the way or another deck. Railings therefore open only where the decks really touch.
+
+### Visual QA w9 (surfaces, paint, contact)
+
+- Ground surfaces lie on the heightfield (`build.js` OFF = 0, LV = 1.5 mm per level); the road tiles win
+  against the terrain by `polygonOffset` (index.js GROUND_OFFSET = -4), not by a lift: tyres, feet and
+  wheels stand on the drawn asphalt.
+- One surface per spot: `build_areas` cuts carriageways, stairs and skirting paths out of the squares and
+  lists paths mostly inside a square in `render.json inArea` (not drawn). Area=yes highways with
+  layer > 0 (roof terraces) are skipped. Motor-road widths have a floor (`MIN_WIDTH`).
+- Paint is laid last, on the surface actually drawn (`src/world/roads/surface.js` SurfaceGrid); zebra
+  bars are clipped to the carriageway. markings.py: ZONE 30 only where one-way traffic enters, stencils
+  clear of the gutters and of parking bays, lane lines stop at stop lines, parking bands fit the width.
+- Bridge bodies are their own mesh and cast shadows (16 draw calls).

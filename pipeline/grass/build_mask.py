@@ -224,12 +224,38 @@ def main():
             r_ = wd / 2 / RES
             for u, v in pts:                                  # round caps / joints
                 ed.ellipse([u - r_, v - r_, u + r_, v + r_], fill=1)
-    paved_areas(ed)
+    pa_img, pd = canvas()
+    paved_areas(pd)
+    # lawns the roads layer cut out of its squares (pipeline/roads/lawns.py): they must get grass
+    # ... but only those that are green in the photo: a traced 'lawn' over a yellow zebra crossing (Grand-Pont
+    # east end, visual QA stfrancois-05) must not force grass onto the carriageway
+    lawn_img, ld = canvas()
+    lp = ROOT / 'data-raw/roads-real/lawns.json'
+    exg0 = (2 * g - r - b) / (r + g + b + 1)
+    rejected = []
+    if lp.exists():
+        for ring in json.loads(lp.read_text())['lawns']:
+            one, od = canvas()
+            pts = [px(ring[i], ring[i + 1]) for i in range(0, len(ring), 2)]
+            od.polygon(pts, fill=1)
+            m = np.asarray(one, bool)
+            # a zebra crossing: not green (g ≈ r) and striped (bright paint on dark asphalt); dry lawns are even
+            lum_m = 0.3 * r[m] + 0.6 * g[m] + 0.1 * b[m]
+            zebra = np.median(g[m]) < np.median(r[m]) * 1.04 and np.percentile(lum_m, 90) - np.percentile(lum_m, 10) > 30
+            if m.sum() and not zebra:
+                ld.polygon(pts, fill=1)
+            else:
+                rejected.append([round(ring[0], 1), round(ring[1], 1)])
+    print('road-cut "lawns" that are zebra crossings in the photo, ignored:', rejected)
+    cut_lawn = ndi.binary_erosion(np.asarray(lawn_img, bool), iterations=1)   # 0.5 m inset: kerbs stay bare
+    print('road-cut lawns m2', cut_lawn.sum() * RES * RES)
     for d in json.loads((ROOT / 'public/data/docks/docks.json').read_text())['docks']:
         u, v = px(d['x'], d['z']); r_ = 7 / RES
         ed.ellipse([u - r_, v - r_, u + r_, v + r_], fill=1)
-    excl = np.asarray(ex_img, bool) | np.asarray(bad_img, bool) | water_land_mask()
-    excl = ndi.binary_dilation(excl, iterations=1)           # 0.5 m margin: kerbs, wall feet
+    built = np.asarray(ex_img, bool) | np.asarray(pa_img, bool)      # ways (+ 0.4 m), footprints, docks, squares
+    excl_hard = np.asarray(ex_img, bool) | np.asarray(bad_img, bool) | water_land_mask()
+    excl_hard = ndi.binary_dilation(excl_hard, iterations=1)  # 0.5 m margin: kerbs, wall feet
+    excl = (excl_hard | ndi.binary_dilation(np.asarray(pa_img, bool), iterations=1)) & ~cut_lawn
 
     # ---- vegetation from the photo
     print('classify...')
@@ -269,7 +295,10 @@ def main():
     # shrubs / hedges (0.9-2.2 m, green): no grass under them
     shrub = (chm > 0.9) & (chm < 2.2) & (exg_s > 0.02)
     dens[shrub] *= 0.2
+    # road-cut lawns: full lawn (their shape already comes from the photo), clear of ways and buildings
+    dens = np.where(cut_lawn & ~excl_hard, np.maximum(dens, 0.8), dens)
     dens = ndi.median_filter(dens, 5)
+    dens[cut_lawn & ~excl_hard] = np.maximum(dens[cut_lawn & ~excl_hard], 0.8)   # small beds survive the filter
 
     # ---- blade length
     L = np.full(dens.shape, 0.11, np.float32)                 # private gardens, verges
@@ -280,7 +309,7 @@ def main():
     L[cls == WILD] = 0.30
     # unmown banks: steep slopes outside formal lawns grow long
     steep = np.clip((slope - 18) / 14, 0, 1)
-    L = np.maximum(L, np.where(cls == LAWN, 0.06 + 0.12 * steep, 0.11 + 0.3 * steep))
+    L = np.maximum(L, np.where(cls == LAWN, 0.06 + 0.08 * steep, 0.11 + 0.14 * steep))
     # dry, yellow photo patches in unmapped green: longer, seeded grass
     dry = np.clip((r - g * 0.92) / 20, 0, 1) * (cls == 0)
     L = np.maximum(L, 0.11 + 0.2 * dry)
@@ -308,6 +337,8 @@ def main():
                 keep.append(sgm)
         print('hedge segments under crowns dropped', len(hedges) - len(keep))
         hedges = keep
+    hedges = drop_crown_edges(hedges, chm)
+    hedges = drop_on_ways(hedges, built)
 
     # ---- 1 m output
     d1 = dens.reshape(3000, 2, 2500, 2).mean(axis=(1, 3))
@@ -338,6 +369,89 @@ def main():
     (OUT / 'meta.json').write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta, indent=1))
     debug(rgb, d1, l1, hedges)
+
+# trees layer (public/data/trees/trees.bin.gz): crown bottom / height per species (src/world/trees/format.js CROWN_BASE)
+CROWN_BASE = [0.4, 0.2, 0.22, 0.24, 0.3, 0.08, 0.1, 0.52, 0.18, 0.36]
+
+def load_trees():
+    b = gzip.decompress((ROOT / 'public/data/trees/trees.bin.gz').read_bytes())
+    assert b[:4] == b'CMT2'
+    n = struct.unpack_from('<I', b, 4)[0]
+    a = np.frombuffer(b, np.uint8, n * 11, 8).reshape(n, 11)
+    xz = a[:, :4].copy().view('<i2').astype(np.float64) / 10
+    h = a[:, 4] / 4.0
+    return xz, h, a[:, 5] / 10.0 * 1.1, h * np.array(CROWN_BASE)[np.minimum(a[:, 6], 9)]   # xz, top, crownR, crownBase
+
+def seg_dist(px, pz, s):
+    ax, az, bx, bz = s[:4]
+    dx, dz = bx - ax, bz - az
+    t = np.clip(((px - ax) * dx + (pz - az) * dz) / max(dx * dx + dz * dz, 1e-6), 0, 1)
+    return np.hypot(px - ax - t * dx, pz - az - t * dz)
+
+def drop_crown_edges(hedges, chm):
+    """The low skirts of tree crowns pass the hedge test (green, 0.7-2.8 m, elongated). Two checks:
+    (1) the trees layer's colliders: inside a crown's footprint (crownR) whose bottom (crownBase) hangs at
+        hedge height -> crown skirt, not a hedge (a real hedge under a high crown stays);
+    (2) LiDAR: a trimmed hedge stands free; a crown edge rises into taller canopy right beside it. Drop when
+        > 45 % of a 1.2 m band around the segment is canopy at least 1.5 m above the 'hedge' top."""
+    from scipy.spatial import cKDTree
+    txz, top, cr, cb = load_trees()
+    kd = cKDTree(txz)
+    keep, drop = [], []
+    why = {'collider': 0, 'lidar': 0}
+    for sgm in hedges:
+        h, w = sgm[4], sgm[5]
+        mx_, mz_ = (sgm[0] + sgm[2]) / 2, (sgm[1] + sgm[3]) / 2
+        bad = None
+        for k in kd.query_ball_point([mx_, mz_], 30):
+            d = seg_dist(txz[k, 0], txz[k, 1], sgm)
+            if d < cr[k] + w / 2 - 0.3 and cb[k] < h + 1.2:
+                bad = 'collider'; break
+        if bad is None:
+            # band w/2 .. w/2 + 1.2 m around the axis (0.5 m grid)
+            x0, x1 = min(sgm[0], sgm[2]) - w / 2 - 1.5, max(sgm[0], sgm[2]) + w / 2 + 1.5
+            z0, z1 = min(sgm[1], sgm[3]) - w / 2 - 1.5, max(sgm[1], sgm[3]) + w / 2 + 1.5
+            i0, i1 = int((x0 + 1250) / RES), int((x1 + 1250) / RES) + 1
+            j0, j1 = int((z0 + 1500) / RES), int((z1 + 1500) / RES) + 1
+            if i0 >= 0 and j0 >= 0 and i1 < W and j1 < H:
+                jj, ii = np.mgrid[j0:j1, i0:i1]
+                d = seg_dist((ii + 0.5) * RES - 1250, (jj + 0.5) * RES - 1500, sgm)
+                band = (d > w / 2) & (d < w / 2 + 1.2)
+                if band.sum() and (chm[j0:j1, i0:i1][band] > max(3.0, h + 1.5)).mean() > 0.45:
+                    bad = 'lidar'
+        if bad:
+            why[bad] += 1; drop.append(sgm)
+        else:
+            keep.append(sgm)
+    print('crown-edge "hedges" dropped', len(drop), why)
+    rep = ROOT / 'reports/grass/pipeline'
+    rep.mkdir(parents=True, exist_ok=True)
+    (rep / 'crown-edges.json').write_text(json.dumps([[round(v, 1) for v in s] for s in drop]))
+    return keep
+
+def drop_on_ways(hedges, built):
+    """A hedge never stands on a carriageway, footway, square or building (visual QA gare-13: Avenue
+    Eglantine). The LiDAR blob is often wider than the hedge (overhanging leaves, parked cars): trim the
+    segment's width until its footprint (+ the leaves' ~0.3 m overhang) is clear of the ways; drop it if even
+    a 0.6 m hedge would touch them."""
+    keep, n_drop, n_trim = [], 0, 0
+    for sgm in hedges:
+        x0, x1 = min(sgm[0], sgm[2]) - 2.5, max(sgm[0], sgm[2]) + 2.5
+        z0, z1 = min(sgm[1], sgm[3]) - 2.5, max(sgm[1], sgm[3]) + 2.5
+        i0, i1 = max(0, int((x0 + 1250) / RES)), min(W, int((x1 + 1250) / RES) + 1)
+        j0, j1 = max(0, int((z0 + 1500) / RES)), min(H, int((z1 + 1500) / RES) + 1)
+        jj, ii = np.mgrid[j0:j1, i0:i1]
+        d = seg_dist((ii + 0.5) * RES - 1250, (jj + 0.5) * RES - 1500, sgm)
+        b = built[j0:j1, i0:i1]
+        clear = float(d[b].min()) if b.any() else 9.0                  # m from the axis to the nearest way pixel
+        w = min(sgm[5], 2 * (clear - 0.3 - RES / 2))
+        if w < 0.6:
+            n_drop += 1; continue
+        if w < sgm[5]:
+            n_trim += 1; sgm = sgm[:5] + [w]
+        keep.append(sgm)
+    print('hedges on ways: dropped', n_drop, 'narrowed', n_trim)
+    return keep
 
 def vectorise_hedges(hmask, chm):
     """Thin elongated components -> polyline segments along their principal axis (pieces of <= 6 m)."""
@@ -382,7 +496,7 @@ def debug(rgb, d1, l1, hedges):
     rep = ROOT / 'reports/grass/pipeline'
     rep.mkdir(parents=True, exist_ok=True)
     for name, (x, z) in {'ouchy': (-450, 830), 'montbenon': (-480, -620), 'olympic': (-40, 720),
-                         'cathedral': (80, -880)}.items():
+                         'cathedral': (80, -880), 'elysee': (-20, 440), 'navigation': (-380, 800)}.items():
         i0, j0 = int(x - 150 + 1250), int(z - 150 + 1500)
         ph = Image.fromarray(rgb[j0 * 2:(j0 + 300) * 2, i0 * 2:(i0 + 300) * 2].astype(np.uint8))
         ov = np.zeros((300, 300, 3), np.uint8)
@@ -396,6 +510,12 @@ def debug(rgb, d1, l1, hedges):
             u1, v1 = (s[2] - (x - 150)) * 2, (s[3] - (z - 150)) * 2
             if 0 <= u0 < 600 and 0 <= v0 < 600:
                 dr.line([u0, v0, u1, v1], fill=(255, 0, 255), width=2)
+        ce = rep / 'crown-edges.json'
+        for s in (json.loads(ce.read_text()) if ce.exists() else []):   # dropped crown edges: red
+            u0, v0 = (s[0] - (x - 150)) * 2, (s[1] - (z - 150)) * 2
+            u1, v1 = (s[2] - (x - 150)) * 2, (s[3] - (z - 150)) * 2
+            if 0 <= u0 < 600 and 0 <= v0 < 600:
+                dr.line([u0, v0, u1, v1], fill=(255, 40, 0), width=2)
         im.save(rep / f'mask_{name}.png')
 
 if __name__ == '__main__':

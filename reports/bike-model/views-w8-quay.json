@@ -1,0 +1,40 @@
+[
+ {
+  "name": "w8-quay-00",
+  "teleport": [
+   -318,
+   768,
+   -1.5708
+  ],
+  "eval": "(() => { const p = __game.ctx.player; p.cameraRig.setMode('chase'); const t0 = performance.now(); p.inputOverride = { throttle: 0.7, steer: 0 }; clearInterval(window.__weave); window.__weave = setInterval(() => { const t = (performance.now() - t0) / 1000; p.inputOverride = { throttle: 0.7, steer: 0.45 * Math.sin(t * 1.4) }; }, 50); })()",
+  "wait": 1500
+ },
+ {
+  "name": "w8-quay-01",
+  "wait": 1500
+ },
+ {
+  "name": "w8-quay-02",
+  "wait": 1500
+ },
+ {
+  "name": "w8-quay-03",
+  "wait": 1500
+ },
+ {
+  "name": "w8-quay-04",
+  "wait": 1500
+ },
+ {
+  "name": "w8-quay-05",
+  "wait": 1500
+ },
+ {
+  "name": "w8-quay-06",
+  "wait": 1500
+ },
+ {
+  "name": "w8-quay-07",
+  "wait": 1500
+ }
+]

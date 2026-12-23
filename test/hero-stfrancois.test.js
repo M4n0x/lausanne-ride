@@ -1,0 +1,81 @@
+// hero-stfrancois: Église Saint-François, Hôtel des Postes, BCV, UBS (Place St-François 16). Run: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { assets } from '../src/core/assets.js';
+import { Heightfield } from '../src/core/heightfield.js';
+import { CollisionWorld } from '../src/physics/collision.js';
+import { registerColliders, DATA_FILE, HIDDEN_IDS } from '../src/world/hero-stfrancois/colliders.js';
+import { buildStFrancois } from '../src/world/hero-stfrancois/build.js';
+import { cutWall } from '../src/world/hero-stfrancois/wall.js';
+
+const data = await assets.loadJSON(DATA_FILE);
+const byKey = Object.fromEntries(data.buildings.map((b) => [b.key, b]));
+
+test('stfrancois.json: four buildings, the ids to hide, facets and roofs near the square', () => {
+  assert.deepEqual(Object.keys(byKey).sort(), ['bcv', 'church', 'poste', 'ubs']);
+  assert.deepEqual(data.buildings.flatMap((b) => b.ids).sort(), [...HIDDEN_IDS].sort());
+  for (const b of data.buildings) {
+    assert.ok(b.facets.length > 20, `${b.key} facets`);
+    assert.ok(b.facets.filter((f) => f.style).length > 5, `${b.key} styled facets`);
+    assert.equal(b.roofs.tris.length / 9, b.roofs.kind.length);
+    for (const f of b.facets) {
+      assert.ok(Math.abs(Math.hypot(f.n[0], f.n[1]) - 1) < 1e-3, `${b.key} facet normal`);
+      // every facet sits within ~180 m of the square centre (-40, -575)
+      assert.ok(Math.hypot(f.mid[0] + 40, f.mid[1] + 575) < 180, `${b.key} facet position`);
+    }
+  }
+  // the church tower carries the copper spire (apex ~546.6 m) and four corner turrets
+  const ex = byKey.church.extras;
+  assert.equal(ex.filter((e) => e.kind === 'spire').length, 1);
+  assert.equal(ex.filter((e) => e.kind === 'turret').length, 4);
+});
+
+test('geometry: near ≤ 250k and far ≤ 40k triangles in total, ≤ 6 materials (draw calls), finite buffers', () => {
+  const t0 = performance.now();
+  const near = buildStFrancois(data, { lod: 'near' }), far = buildStFrancois(data, { lod: 'far' });
+  const ms = performance.now() - t0;
+  const nt = near.builder.triangles, ft = far.builder.triangles;
+  assert.ok(nt > 80000 && nt <= 250000, `near ${nt}`);
+  assert.ok(ft > 8000 && ft <= 40000, `far ${ft}`);
+  for (const B of [near.builder, far.builder]) {
+    assert.ok(Object.keys(B.parts).length <= 6, 'materials');
+    for (const p of Object.values(B.parts)) {
+      const pos = p.pos.array, nrm = p.nrm.array, uv = p.uv.array, col = p.col.array;
+      assert.equal(pos.length / 3, uv.length / 2);
+      assert.equal(pos.length, col.length);
+      assert.equal(pos.length, nrm.length);
+      assert.equal(pos.length % 9, 0);
+      for (const a of [pos, nrm, uv, col]) for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) assert.fail('non-finite');
+    }
+  }
+  for (const k of Object.keys(byKey)) assert.ok(near.stats[k] > far.stats[k], `${k} near > far`);
+  assert.ok(ms < 4000, `build ${ms} ms`);
+});
+
+test('wall cutting keeps the wall area minus the openings', () => {
+  // 10 × 6 m wall (two triangles), two 1 × 2 m openings
+  const tris = [[0, 0, 10, 0, 10, 6], [0, 0, 10, 6, 0, 6]];
+  let area = 0;
+  cutWall(tris.flat(), [{ s0: 2, s1: 3, y0: 1, y1: 3 }, { s0: 6, s1: 7, y0: 2, y1: 4 }], (poly) => {
+    let a = 0;
+    for (let i = 0; i < poly.length; i++) { const q = poly[(i + 1) % poly.length]; a += poly[i][0] * q[1] - q[0] * poly[i][1]; }
+    area += Math.abs(a) / 2;
+  });
+  assert.ok(Math.abs(area - 56) < 1e-6, `area ${area}`);
+});
+
+test('colliders: UBS portico columns and the BCV avant-corps are solid, the pavement in front of the portico stays free', async () => {
+  const hf = await Heightfield.load();
+  const world = new CollisionWorld();
+  const r = await registerColliders(world, { assets, heightfield: hf });
+  assert.equal(r.circles, 7);
+  assert.ok(r.polys >= 5, 'facade-gap strips');
+  // the BCV avant-corps stands ~1.5 m proud of the cadastral footprint: the strip in front of it is solid
+  assert.ok(world.insideSolid(25.5, -552.9, 495.5), 'BCV avant-corps strip solid');
+  const c = data.colliders.filter((q) => q.kind === 'circle')[3], y = hf.getHeight(c.x, c.z);
+  // riding south at the middle column hits it; riding along the pavement 2 m in front of the portico is free
+  const hit = world.raycast(c.x, c.z - 3, 0, 1, 4, y);
+  assert.ok(hit && hit.kind === 'prop' && Math.abs(hit.dist - (3 - c.r)) < 0.6, `column hit ${JSON.stringify(hit)}`);
+  const along = world.raycast(c.x - 8, c.z - 2.2, 1, 0, 16, y);
+  assert.ok(!along || along.kind !== 'prop', 'pavement in front of the portico free of portico colliders');
+});

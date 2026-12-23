@@ -1,0 +1,67 @@
+[
+ {
+  "name": "01-stop-chase",
+  "eval": "window.p=__game.ctx.player;window.c=__game.ctx.camera;window.mode=(m,i={})=>{p.cameraRig.setMode(m);p.inputOverride=i};window.see=(b,x,y,z,f=20,tx=0,ty=.03,tz=0)=>{p.model.setFirstPerson(false);let obj=p.model.object3D;obj.updateWorldMatrix(true,true);let bone=obj.getObjectByName(b);let target=bone.position.clone().add({x:tx,y:ty,z:tz});let toWorld=(v)=>bone.parent.localToWorld(v).toArray();let from=toWorld(target.clone().add({x,y,z}));__game.setCamera(...from,...toWorld(target));c.fov=f;c.updateProjectionMatrix(); console.warn(JSON.stringify([b,p.state.speed,p.state.pushing,p.state.steer,p.state.pitch]))}; mode('chase')",
+  "wait": 2700,
+  "teleport": [
+   -382.1,
+   809,
+   -1.745
+  ]
+ },
+ {
+  "name": "02-stop-first",
+  "eval": "mode('first')",
+  "wait": 1700
+ },
+ {
+  "name": "07-road-chase",
+  "eval": "mode('chase',{throttle:1})",
+  "wait": 3000,
+  "teleport": [
+   -50,
+   -1085,
+   3.1
+  ]
+ },
+ {
+  "name": "08-road-first",
+  "eval": "mode('first',{throttle:1})",
+  "wait": 1500
+ },
+ {
+  "name": "13-turn-chase",
+  "eval": "mode('chase',{throttle:1,steer:.65})",
+  "wait": 1750,
+  "teleport": [
+   -382.1,
+   809,
+   -1.745
+  ]
+ },
+ {
+  "name": "14-turn-first",
+  "eval": "mode('first',{throttle:1,steer:.65})",
+  "wait": 1350
+ },
+ {
+  "name": "18-stairs",
+  "eval": "mode('chase')",
+  "wait": 1400,
+  "teleport": [
+   -8.4,
+   -873,
+   0.2
+  ]
+ },
+ {
+  "name": "19-push-chase",
+  "eval": "mode('chase',{throttle:1})",
+  "wait": 9000
+ },
+ {
+  "name": "20-push-first",
+  "eval": "mode('first',{throttle:1})",
+  "wait": 1350
+ }
+]

@@ -73,34 +73,129 @@ export function createCameraRig(ctx) {
   }
   // push the camera position out of any collider it overlaps (kiosks, wall slabs beside it, posts)
   const C0 = {};
-  function pushOut(p) {
+  function pushOut(p, radius = CAM_RADIUS) {
     if (!collision?.collide) return;
     for (let i = 0; i < 3; i++) {
-      const c = collision.collide(p.x, p.z, CAM_RADIUS, p.y - 1.0, C0);
+      const c = collision.collide(p.x, p.z, radius, p.y - 1.0, C0);
       if (!c || !c.hit || !Number.isFinite(c.x + c.z)) return;
       p.x = c.x; p.z = c.z;
     }
+  }
+  // Smoothed push-out: the full-radius correction is eased in (≈0.1 s) so sliding past a post or trunk
+  // doesn't pop; a hard push-out at a smaller radius still guarantees the lens never enters it.
+  function pushOutSmooth(p, st, dt, snap) {
+    const x = p.x, z = p.z;
+    pushOut(p);
+    const tx = p.x - x, tz = p.z - z;
+    const k = snap ? 1 : 1 - Math.exp(-12 * dt);
+    st.ox += (tx - st.ox) * k; st.oz += (tz - st.oz) * k;
+    p.x = x + st.ox; p.z = z + st.oz;
+    pushOut(p, 0.3);
+  }
+
+  // ---- thin occluders (wave 8): trunks, poles, lamp / sign posts (CollisionWorld circles of kind tree/prop).
+  // The horizontal rays above skip them on purpose (no hard pull-in for every post going by); here the
+  // rider→camera sight line is tested against their real height (a trunk up to its crown base), and the
+  // chase / cinematic camera swings sideways or eases in in front of them. Foliage is NOT an obstacle (wave 9,
+  // flon-14): the camera passes through crowns rather than being pulled into the rider. Own 8 m grid,
+  // rebuilt when layers add circles.
+  const TCELL = 8, THIN_R = 1.0, SOFT_V = 4; // SOFT_V: max dolly-in speed (m/s) in front of a post
+  const thin = { n: -1, grid: new Map(), q: 0, near: [] };
+  const tkey = (ix, iz) => (ix + 40000) * 80000 + (iz + 40000);
+  function thinIndex() {
+    const cs = collision?.circles;
+    if (!Array.isArray(cs)) return null;
+    if (thin.n === cs.length) return thin;
+    thin.n = cs.length; thin.grid.clear();
+    for (const c of cs) {
+      if (c.kind !== 'tree' && c.kind !== 'prop') continue;
+      if (!(c.r <= THIN_R)) continue; // fountain basins etc.: low and wide, the push-out handles them
+      const trunkTop = c.kind === 'tree' && Number.isFinite(c.crownBase) ? Math.max(c.yMax, c.crownBase) : c.yMax;
+      const o = { x: c.x, z: c.z, r: c.r, y0: c.yMin, y1: trunkTop, _q: 0 };
+      const e = o.r;
+      for (let ix = Math.floor((o.x - e) / TCELL); ix <= Math.floor((o.x + e) / TCELL); ix++)
+        for (let iz = Math.floor((o.z - e) / TCELL); iz <= Math.floor((o.z + e) / TCELL); iz++) {
+          const k = tkey(ix, iz);
+          let b = thin.grid.get(k);
+          if (!b) thin.grid.set(k, b = []);
+          b.push(o);
+        }
+    }
+    return thin;
+  }
+  // thin occluders within `rad` of (x, z) → thin.near (deduplicated)
+  function gatherThin(x, z, rad) {
+    const near = thin.near; near.length = 0;
+    if (!thinIndex()) return near;
+    const q = ++thin.q;
+    for (let ix = Math.floor((x - rad) / TCELL); ix <= Math.floor((x + rad) / TCELL); ix++)
+      for (let iz = Math.floor((z - rad) / TCELL); iz <= Math.floor((z + rad) / TCELL); iz++) {
+        const b = thin.grid.get(tkey(ix, iz));
+        if (!b) continue;
+        for (const o of b) { if (o._q !== q) { o._q = q; near.push(o); } }
+      }
+    return near;
+  }
+  // Rider sight point A=(ax, ay, az) → camera at horizontal distance L along (bx, bz), height cy. Returns the
+  // largest camera distance that keeps every gathered post / trunk out of the sight line (Infinity if
+  // none blocks). The tested radius widens a little toward the camera (≈8°) so a trunk right beside the lens
+  // that would fill a third of the frame also counts.
+  function thinClear(ax, ay, az, bx, bz, L, cy) {
+    const near = thin.near;
+    let best = Infinity;
+    for (let i = 0; i < near.length; i++) {
+      const o = near[i];
+      const ox = o.x - ax, oz = o.z - az;
+      const along = ox * bx + oz * bz;               // distance of the post along the boom
+      if (along <= 0.3 || along > L + o.r + 0.3) continue;
+      const lat = Math.abs(ox * bz - oz * bx);
+      // trunk / post: vertical cylinder up to its visible top
+      const y = ay + (cy - ay) * clamp(along / L, 0, 1);
+      if (y > o.y0 && y < o.y1 + 0.3 && lat < o.r + 0.25 + 0.15 * along) best = Math.min(best, along - o.r - 0.6);
+    }
+    return best;
+  }
+  // ---- never inside the rider or the bike (wave 9, flon-14 / slopes-01). Bike-local box: ±0.5 m across (the
+  // walking rider's side too while pushing), 1.0 m ahead / behind the contact midpoint (wheels + 0.1), up to
+  // 2.05 m (helmet). A camera inside is moved horizontally to the box's nearest side face behind or beside the
+  // rider (continuous, so no pop); it is never moved forward through the rider.
+  function keepOffRider(p, state) {
+    const h = fin(state.heading), fx = Math.sin(h), fz = -Math.cos(h);
+    const yF = fin(state.y);
+    if (p.y > yF + 2.05 || p.y < yF - 0.3) return;
+    const dx = p.x - state.x, dz = p.z - state.z;
+    const lz = -(dx * fx + dz * fz);           // + behind the rider
+    const lx = dx * -fz + dz * fx;             // + to the rider's right
+    const xMin = state.pushing ? -0.95 : -0.5, xMax = 0.5, zMax = 1.0, zMin = -1.0;
+    if (lx <= xMin || lx >= xMax || lz <= zMin || lz >= zMax) return;
+    // candidate exits: behind, left, right (never forward); take the shortest
+    let nlx = lx, nlz = zMax, cost = zMax - lz;
+    if (lx - xMin < cost) { cost = lx - xMin; nlx = xMin; nlz = lz; }
+    if (xMax - lx < cost) { nlx = xMax; nlz = lz; }
+    p.x = state.x + nlx * -fz - nlz * fx;
+    p.z = state.z + nlx * fx - nlz * fz;
   }
 
   // ---- camera ceilings (ARCHITECTURE §5.6): covered stairs, canopies. ctx.cameraCeilings = [(x, z) => yUnderside | null]
   const CEIL_GAP = 0.3;
   function ceilingAt(x, z, above) {
-    const list = ctx.cameraCeilings;
+    const list = ctx.cameraCeilings || [];
     let m = Infinity;
     for (let i = 0; i < list.length; i++) {
       let y;
       try { y = list[i](x, z); } catch { y = null; }
       if (y != null && Number.isFinite(y) && y > above && y < m) m = y;
     }
+    if (m < Infinity) capOut.roof = true; // a real roof: shorten the boom too
     return m;
   }
   // Lowest allowed camera height for a rider→camera boom ending at (px, pz): min(ceiling − gap) over the
   // rider, samples along the boom and a little beyond (→ out.now, a hard limit), and over points where
   // the rider will be in ≈0.5–1.5 s (→ out.ahead, so the camera starts lowering before the roof edge).
   // Infinity when nothing covers it. No ceilings registered → no work at all.
-  const capOut = { now: Infinity, ahead: Infinity };
+  const capOut = { now: Infinity, ahead: Infinity, roof: false };
   function boomCap(state, px, pz) {
-    capOut.now = capOut.ahead = Infinity;
+    capOut.now = capOut.ahead = Infinity; capOut.roof = false;
     if (!ctx.cameraCeilings?.length) return capOut;
     const above = fin(state.y) + 1.0; // ignore "roofs" below the rider's head (e.g. riding on top of one)
     for (const t of [0, 0.25, 0.5, 0.75, 1, 1.2]) {
@@ -121,7 +216,8 @@ export function createCameraRig(ctx) {
     if (!ctx.cameraCeilings?.length && rs.cover === 0) return;
     const { now, ahead } = boomCap(state, p.x, p.z);
     const covered = now < Infinity || ahead < Infinity;
-    rs.cover = snap ? (now < Infinity ? 1 : 0) : clamp(rs.cover + (covered ? 1 : -1) * dt / 0.6, 0, 1);
+    const roof = capOut.roof;
+    rs.cover = snap ? (roof ? 1 : 0) : clamp(rs.cover + (roof ? 1 : -1) * dt / 0.6, 0, 1);
     // smoothed cap: the real/anticipated one, or (uncovered) well above the camera so it releases slowly
     const target = covered ? Math.min(now, ahead) : p.y + 1.5;
     if (snap || !Number.isFinite(rs.cap)) rs.cap = target;
@@ -151,7 +247,7 @@ export function createCameraRig(ctx) {
 
   // ------------------------------------------------------------------ chase
   const SWINGS = [0, -0.35, 0.35, -0.7, 0.7, -1.05, 1.05];
-  const chase = { roof: { cover: 0, cap: Infinity }, yaw: 0, swing: 0, swingT: 0, dist: 5, look: new THREE.Vector3(), pos: new THREE.Vector3(), fov: baseFov, lat: 0, ok: false };
+  const chase = { push: { ox: 0, oz: 0 }, roof: { cover: 0, cap: Infinity }, yaw: 0, swing: 0, swingT: 0, dist: 5, look: new THREE.Vector3(), pos: new THREE.Vector3(), fov: baseFov, lat: 0, ok: false };
   const head = new THREE.Vector3();
   function chaseWant(state, outPos, outLook, snap) {
     const v = Math.max(0, fin(state.speed));
@@ -161,9 +257,14 @@ export function createCameraRig(ctx) {
     const yF = fin(state.y);
     // Boxed in behind (kiosk, wall slab, narrow passage)? Swing the boom sideways toward the most open
     // side. Score = clear distance − penalty for swinging; hysteresis keeps the choice stable (no jitter).
+    // posts / trunks near the boom (gathered once per frame) — tested along the sight line
+    gatherThin(state.x, state.z, distW + 2);
+    const camY = yF + 1.75 + 0.05 * v, eyeY = yF + 1.25;
+    const softFor = (a) => thin.near.length ? thinClear(state.x, eyeY, state.z, -Math.sin(a), Math.cos(a), distW, camY) : Infinity;
     const clearFor = (o) => {
       const a = yaw + o;
-      return Math.max(0.5, Math.min(distW, blockedAt(state.x, state.z, -Math.sin(a), Math.cos(a), distW + 0.6, yF + 0.6) - 0.45));
+      const hard = blockedAt(state.x, state.z, -Math.sin(a), Math.cos(a), distW + 0.6, yF + 0.6) - 0.45;
+      return Math.max(0.5, Math.min(distW, hard, softFor(a)));
     };
     const cur = clearFor(chase.swingT);
     if (cur < distW - 0.01 || chase.swingT !== 0) {
@@ -180,14 +281,17 @@ export function createCameraRig(ctx) {
     const bx = -Math.sin(a), bz = Math.cos(a);
     const blocked = blockedAt(state.x, state.z, bx, bz, distW + 0.6, yF + 0.6);
     const dMax = Math.max(0.5, Math.min(distW, blocked - 0.45));
-    // pull in instantly, ease out slowly
-    chase.dist = snap || dMax < chase.dist ? dMax : chase.dist + (dMax - chase.dist) * (1 - Math.exp(-1.6 * chase.dt));
+    const dSoft = Math.max(1.4, Math.min(dMax, softFor(a))); // a post never pulls the camera into the rider
+    // solid obstacles: pull in instantly; posts / trunks: ease in (≈0.25 s) — a brief partial occlusion
+    // beats a pop; ease out slowly
+    if (snap || dMax < chase.dist) chase.dist = snap ? dSoft : dMax;
+    else chase.dist += Math.max(-SOFT_V * chase.dt, (dSoft - chase.dist) * (1 - Math.exp(-(dSoft < chase.dist ? 4 : 1.6) * chase.dt)));
     const d = chase.dist;
     const near = 1 - clamp((d - 1.1) / 3, 0, 1); // close to a wall: go higher, look down more
     const h = 1.75 + 0.05 * v + 1.2 * near;
     const slope = clamp(fin(state.pitch), -0.5, 0.5);
     outPos.set(state.x + bx * d, yF + h - Math.tan(slope) * d * 0.55, state.z + bz * d);
-    const ahead = 2.2 + 0.25 * v;
+    const ahead = (2.2 + 0.25 * v) * (1 - 0.55 * near); // boxed in close: aim nearer so the rider stays in frame
     outLook.set(state.x + fx * ahead + (-fz) * chase.lat, yF + 1.15 - 0.25 * near, state.z + fz * ahead + fx * chase.lat);
     return outPos;
   }
@@ -212,9 +316,10 @@ export function createCameraRig(ctx) {
       }
     }
     head.set(state.x, fin(state.y) + 1.5, state.z);
-    pushOut(chase.pos);
+    pushOutSmooth(chase.pos, chase.push, dt, snap);
     clearTerrain(chase.pos, head);
     applyCeiling(chase.pos, state, chase.roof, dt, snap);
+    keepOffRider(chase.pos, state);
     const fovT = clamp(baseFov + 0.85 * v, baseFov, baseFov + 18);
     chase.fov = snap ? fovT : chase.fov + (fovT - chase.fov) * (1 - Math.exp(-2 * dt));
     return lookPose(chase.pos, chase.look, chase.fov);
@@ -230,27 +335,35 @@ export function createCameraRig(ctx) {
   }
 
   // ------------------------------------------------------------------ first person
-  const fp = { pos: new THREE.Vector3(), ok: false, roll: 0 };
+  const fp = { height: 0, ox: 0, oz: 0, ok: false, roll: 0, push: 0 };
   const FP = pose();
   function firstStep(dt, state, snap) {
     const model = ctx.player?.model;
     const h = fin(state.heading);
-    if (model?.getEye) { model.getEye(tmp); tmp.x += Math.sin(h) * 0.17; tmp.z -= Math.cos(h) * 0.17; tmp.y += 0.1; } // head up and out over the bar so the front tyre clears the lamp
+    // pushing (walking left of the bike): look down and a little right so the hand on the bar stays in view
+    fp.push = clamp(fp.push + (state.pushing ? 1 : -1) * (snap ? 1 : dt / 0.4), 0, 1);
+    const pu = fp.push * fp.push * (3 - 2 * fp.push);
+    if (model?.getEye) { model.getEye(tmp); tmp.x += Math.sin(h) * 0.03; tmp.z -= Math.cos(h) * 0.03; } // eye just over the bar: both hands at the lower edge
     else tmp.set(state.x - Math.sin(h) * 0.08, fin(state.y) + 1.62, state.z + Math.cos(h) * 0.08);
     if (!Number.isFinite(tmp.x + tmp.y + tmp.z)) tmp.set(state.x, fin(state.y) + 1.6, state.z);
-    if (snap || !fp.ok) { fp.pos.copy(tmp); fp.ok = true; }
-    else fp.pos.lerp(tmp, 1 - Math.exp(-25 * dt)); // damp pedalling bob a little
-    FP.pos.copy(fp.pos);
+    // Horizontally only the eye's offset from the bike is damped (25/s), never the bike's own travel: no
+    // world-space lag that put the eye behind the shoulders at speed and exposed the near-clipped arms, while
+    // pedalling and torso sway stay filtered. Height keeps the old 25/s damping (kerbs, steps, bob).
+    const k = snap || !fp.ok ? 1 : 1 - Math.exp(-25 * dt), bx = fin(state.x), bz = fin(state.z);
+    fp.ox += (tmp.x - bx - fp.ox) * k; fp.oz += (tmp.z - bz - fp.oz) * k;
+    fp.height += (tmp.y - fp.height) * k;
+    fp.ok = true;
+    FP.pos.set(bx + fp.ox, fp.height, bz + fp.oz);
     const rollT = -fin(state.lean) * 0.55;
     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
-    eul.set(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 - 0.6, -h - clamp(fin(state.steer), -1, 1) * 0.12, fp.roll, 'YXZ');
+    eul.set(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - 0.64 - 0.2 * pu, -h - clamp(fin(state.steer), -1, 1) * 0.12 - 0.3 * pu, fp.roll, 'YXZ');
     FP.quat.setFromEuler(eul);
     FP.fov = baseFov + 30; // wide enough to see the bar, hands and the front wheel below it
     return FP;
   }
 
   // ------------------------------------------------------------------ cinematic
-  const cin = { roof: { cover: 0, cap: Infinity }, a: 0, t: 0, center: new THREE.Vector3(), pos: new THREE.Vector3(), ok: false, dist: 8 };
+  const cin = { push: { ox: 0, oz: 0 }, roof: { cover: 0, cap: Infinity }, a: 0, t: 0, center: new THREE.Vector3(), pos: new THREE.Vector3(), ok: false, dist: 8 };
   const CP = pose();
   const cLook = new THREE.Vector3();
   function cinStep(dt, state, snap) {
@@ -267,13 +380,30 @@ export function createCameraRig(ctx) {
     const blocked = blockedAt(cin.center.x, cin.center.z, dx, dz, R + 0.6, fin(state.y) + 0.6);
     if (blocked < 2.5) cin.a += dt * 1.2; // wall right there: keep orbiting to an open side
     const dMax = Math.max(0.5, Math.min(R, blocked - 0.45));
-    cin.dist = dMax < cin.dist || snap || !cin.ok ? dMax : cin.dist + (dMax - cin.dist) * (1 - Math.exp(-1.2 * dt));
     const hgt = 1.0 + 1.6 * (0.5 + 0.5 * Math.sin(cin.t * 0.07 + 1));
+    gatherThin(cin.center.x, cin.center.z, R + 2);
+    // test the current angle and where the orbit will be in ≈1.5 s, so the dolly starts early; while a post
+    // hides the rider, orbit faster to get past it
+    let soft = Infinity;
+    if (thin.near.length) {
+      const sy = cin.center.y + 1.05, cy = cin.center.y + hgt, a2 = cin.a + 0.3;
+      soft = thinClear(cin.center.x, sy, cin.center.z, dx, dz, R, cy);
+      if (soft < R) cin.a += dt * 0.35;
+      soft = Math.min(soft, thinClear(cin.center.x, sy, cin.center.z, Math.sin(a2), -Math.cos(a2), R, cy));
+      // …and from where the rider will be in ≈1 s (posts sweep into the line as the bike rolls by)
+      const ld = clamp(fin(state.speed), 0, 15);
+      if (ld > 0.5) soft = Math.min(soft, thinClear(cin.center.x + Math.sin(hh) * ld, sy, cin.center.z - Math.cos(hh) * ld, dx, dz, R, cy));
+    }
+    const dSoft = Math.max(1.4, Math.min(dMax, soft));
+    if (snap || !cin.ok) cin.dist = dSoft;
+    else if (dMax < cin.dist) cin.dist = dMax;
+    else cin.dist += Math.max(-SOFT_V * dt, (dSoft - cin.dist) * (1 - Math.exp(-(dSoft < cin.dist ? 3 : 1.2) * dt)));
     cin.pos.set(cin.center.x + dx * cin.dist, cin.center.y + hgt, cin.center.z + dz * cin.dist);
     head.set(state.x, fin(state.y) + 1.5, state.z);
-    pushOut(cin.pos);
+    pushOutSmooth(cin.pos, cin.push, dt, snap || !cin.ok);
     clearTerrain(cin.pos, head);
     applyCeiling(cin.pos, state, cin.roof, dt, snap || !cin.ok);
+    keepOffRider(cin.pos, state);
     cin.ok = true;
     cLook.set(cin.center.x, cin.center.y + 1.05, cin.center.z);
     return lookPose(cin.pos, cLook, baseFov - 12, CP);

@@ -1,5 +1,5 @@
 // Props layer: street furniture, fountains, shelters, signs, terraces, walls and railings.
-// 6 draw calls (incl. signal lenses and the lettering atlas): a BatchedMesh with every opaque model (near / far geometry per instance), the merged
+// 7 draw calls (incl. signal lenses and the lettering atlas): a BatchedMesh with every opaque model (near / far geometry per instance), the merged
 // wall and railing strips (same material) and the shelter glass.
 import * as THREE from 'three';
 import { parseProps, PROPS_FILE } from './format.js';
@@ -8,17 +8,32 @@ import { createMaterial } from './material.js';
 import { buildWalls, buildFences } from './strips.js';
 import { createSignals } from './signals.js';
 import { createText } from './text.js';
+import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 
 const CHUNK = 125;
 const RADIUS = CHUNK * 0.75;
+// big things cast into every shadow cascade; everything else only into the near ones
+const BIG = new Set(['lampTall', 'mast', 'shelter', 'fountain', 'bigBasin', 'trough', 'recycling', 'flagWhite', 'flagRed', 'table1', 'table2', 'table3']);
 const NEAR = 38; // m, detailed geometry inside this distance
-const FAR = { lampTall: 420, lampStreet: 340, lampHeritage: 300, lanternWall: 140, bench: 170, bin: 90, bollard: 90, planter: 150, trough: 200, fountain: 320, bigBasin: 600, shelter: 420, signal: 220, signCrossing: 180, signGiveWay: 180, stopPole: 220, pedHead: 180, postbox: 110, recycling: 180, ticketMachine: 140, meter: 90, hydrant: 90, signOnly: 180, graniteBlock: 120, flagWhite: 600, flagRed: 600, table: 220, rack: 130 };
+const FAR = { mast: 700, lampTall: 420, lampStreet: 340, lampHeritage: 300, lanternWall: 140, bench: 170, bin: 90, bollard: 90, planter: 150, trough: 200, fountain: 320, bigBasin: 600, shelter: 420, signal: 220, signCrossing: 180, signGiveWay: 180, stopPole: 220, pedHead: 180, postbox: 110, recycling: 180, ticketMachine: 140, meter: 90, hydrant: 90, signOnly: 180, graniteBlock: 120, flagWhite: 600, flagRed: 600, table: 220, rack: 130 };
 
 /** [model, x, y, z, heading, scaleXZ] for every instance. */
+const square = (r) => [[-r, -r], [r, -r], [-r, r], [r, r]];
+const FEET = { bench: [[-0.8, -0.2], [0.8, -0.2], [-0.8, 0.26], [0.8, 0.26]], bin: square(0.2), planter: square(0.35), table: square(0.4), recycling: square(0.6), trough: square(0.5) };
+
 function placements(data, ground) {
   const out = [];
-  const put = (model, it, dy = -0.03, scale = 1) => out.push([model, it.x, ground(it.x, it.z) + dy, it.z, it.heading || 0, scale]);
-  data.lamps.forEach((l, i) => put(['lampTall', 'lampStreet', 'lampHeritage'][data.lampStyle[i]], l));
+  const put = (model, it, dy = -0.03, scale = 1) => out.push([model, it.x, seat(model, it) + dy, it.z, it.heading || 0, scale]);
+  // on a slope, furniture sits on its lowest foot instead of hovering over it
+  const seat = (model, it) => {
+    let y = ground(it.x, it.z);
+    const feet = FEET[model.startsWith('table') ? 'table' : model];
+    if (!feet) return y;
+    const c = Math.cos(it.heading || 0), s = Math.sin(it.heading || 0);
+    for (const [u, v] of feet) y = Math.min(y, ground(it.x + u * c - v * s, it.z + u * s + v * c) + 0.02);
+    return y;
+  };
+  data.lamps.forEach((l, i) => put(['lampTall', 'lampStreet', 'lampHeritage', 'mast'][data.lampStyle[i]], l));
   for (const k of ['bench', 'bin', 'planter', 'shelter', 'signal']) for (const it of data[{ bench: 'benches', bin: 'bins' }[k] ?? `${k}s`]) put(k, it);
   for (const it of data.bollards) put(it.x < -250 && it.z > 650 ? 'graniteBlock' : 'bollard', it);
   for (const it of data.lanterns) put('lanternWall', it, 0);
@@ -38,13 +53,13 @@ function placements(data, ground) {
   return out;
 }
 
-function createBatch(items, material) {
+function createBatch(name, items, material) {
   const geos = new Map(); // model -> [near, far]
   for (const [model] of items) if (!geos.has(model)) geos.set(model, [G.buildModel(model, true), G.buildModel(model, false)]);
   let verts = 0;
   for (const pair of geos.values()) for (const g of pair) verts += g.attributes.position.count;
   const mesh = new THREE.BatchedMesh(items.length, verts, verts * 2, material);
-  mesh.name = 'props:batch';
+  mesh.name = `props:${name}`;
   mesh.sortObjects = false;
   mesh.perObjectFrustumCulled = true;
   const ids = new Map([...geos].map(([model, pair]) => [model, pair.map((g) => { const id = mesh.addGeometry(g); g.dispose(); return id; })]));
@@ -114,7 +129,9 @@ export default {
     const { material, loadTextures, dispose: disposeMaterial } = createMaterial();
     const glass = new THREE.MeshPhysicalMaterial({ color: 0xbfd6d8, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 2 });
 
-    const batch = createBatch(placements(data, ground), material);
+    const items = placements(data, ground);
+    const batch = createBatch('batch', items.filter(([m]) => BIG.has(m)), material);
+    const small = createBatch('batch-small', items.filter(([m]) => !BIG.has(m)), material);
     const walls = merged('walls', buildWalls(data.walls, ground), material, 450, 150000);
     const fences = merged('fences', buildFences(data.fences, ground), material, 200, 120000);
 
@@ -136,7 +153,7 @@ export default {
     const root = new THREE.Group();
     root.name = 'layer:props';
     const shadows = !!ctx.quality?.shadows;
-    for (const mesh of [batch.mesh, walls.mesh, fences.mesh]) {
+    for (const mesh of [batch.mesh, small.mesh, walls.mesh, fences.mesh]) {
       mesh.castShadow = shadows;
       mesh.receiveShadow = shadows;
       root.add(mesh);
@@ -153,7 +170,7 @@ export default {
       const moved = camera.position.distanceToSquared(lastPos) > 9;
       if (!moved && Math.abs(camera.quaternion.dot(lastQuat)) > 0.9995 && proj === lastProj) return;
       const cp = camera.position;
-      if (moved) batch.update(cp);
+      if (moved) { batch.update(cp); small.update(cp); }
       lastQuat.copy(camera.quaternion);
       lastProj = proj;
       if (moved) lastPos.copy(cp);
@@ -179,8 +196,10 @@ export default {
 
     return {
       data,
-      count: batch.count,
+      count: batch.count + small.count,
       update(dt, c) {
+        // the sky layer enables this layer on the camera; until then the mesh stays on layer 0
+        if (c.camera.layers.isEnabled(SHADOW_NEAR_LAYER)) small.mesh.layers.set(SHADOW_NEAR_LAYER);
         if (!textures && c.state !== 'loading') textures = loadTextures().catch((e) => console.warn('[props] textures', e));
         pane.visible = c.camera.position.y - c.focus.y < 250;
         refresh(c.camera);
@@ -190,6 +209,7 @@ export default {
       dispose() {
         ctx.scene.remove(root);
         batch.mesh.dispose();
+        small.mesh.dispose();
         for (const m of [walls.mesh, fences.mesh, pane]) m.geometry.dispose();
         glass.dispose();
         signals.mesh.geometry.dispose();

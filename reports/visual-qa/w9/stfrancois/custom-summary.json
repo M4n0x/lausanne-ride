@@ -1,0 +1,263 @@
+{
+ "ready": true,
+ "loadMs": 2849,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 38,
+  "layers": {
+   "rail": 12,
+   "metro": 12,
+   "grass": 14,
+   "people": 38,
+   "signs": 40,
+   "boats": 40,
+   "traffic": 55,
+   "docks": 84,
+   "props": 206,
+   "landmarks": 259,
+   "heroes": 311,
+   "hero-ouchy": 326,
+   "hero-gare": 336,
+   "audio": 376,
+   "hero-palud": 482,
+   "hero-flon": 487,
+   "trees": 526,
+   "horizon": 766,
+   "sky": 938,
+   "buildings": 987,
+   "terrain": 1016,
+   "hero-stfrancois": 1063,
+   "clouds": 1309,
+   "water": 1337,
+   "roads": 1508
+  },
+  "colliders": {
+   "traffic": 55,
+   "metro": 55,
+   "roads": 70,
+   "docks": 84,
+   "heroes": 311,
+   "rail": 312,
+   "hero-ouchy": 322,
+   "hero-gare": 336,
+   "hero-stfrancois": 343,
+   "hero-flon": 348,
+   "hero-palud": 377,
+   "props": 414,
+   "trees": 526,
+   "buildings": 695
+  },
+  "ready": 2639,
+  "warmup": 1033
+ },
+ "errors": [],
+ "frames": 2180,
+ "loaded": {
+  "requests": 166,
+  "bytes": 25286429,
+  "failed": 0
+ },
+ "render": {
+  "calls": 144,
+  "triangles": 4958126,
+  "geometries": 337,
+  "textures": 265
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c01-floating-ribbon-p001.png",
+   "calls": 118,
+   "triangles": 4564424,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c02-place-louve-wall-p005.png",
+   "calls": 130,
+   "triangles": 3789295,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c03-hotel-des-postes-front.png",
+   "calls": 160,
+   "triangles": 4980375,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c04-eglise-stfrancois-overview.png",
+   "calls": 142,
+   "triangles": 5420672,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c05-hotel-des-postes-roof-hole.png",
+   "calls": 139,
+   "triangles": 5050566,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c06-grand-pont-grass.png",
+   "calls": 148,
+   "triangles": 5743964,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c07-rue-de-bourg-awnings.png",
+   "calls": 152,
+   "triangles": 5010133,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c08-rue-caroline-overlap.png",
+   "calls": 136,
+   "triangles": 4590388,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c09-rue-caroline-sunk-car.png",
+   "calls": 108,
+   "triangles": 4416471,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c10-rider-teleport.png",
+   "calls": 134,
+   "triangles": 5953187,
+   "state": "ride",
+   "player": {
+    "x": -35,
+    "y": 494.8,
+    "z": -642,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c10-rider-side-closeup.png",
+   "calls": 143,
+   "triangles": 5377878,
+   "state": "debug",
+   "player": {
+    "x": -35,
+    "y": 494.8,
+    "z": -642,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c11-rider-pedalling-start.png",
+   "calls": 139,
+   "triangles": 5321911,
+   "state": "ride",
+   "player": {
+    "x": -85,
+    "y": 493.8,
+    "z": -588,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c11-rider-pedalling.png",
+   "calls": 188,
+   "triangles": 7203604,
+   "state": "ride",
+   "player": {
+    "x": -72.7,
+    "y": 494,
+    "z": -586.2,
+    "speed": 4.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c12-first-person-stfrancois.png",
+   "calls": 202,
+   "triangles": 6526551,
+   "state": "ride",
+   "player": {
+    "x": -62.3,
+    "y": 494,
+    "z": -584.6,
+    "speed": 4.08
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c13-grand-pont-west.png",
+   "calls": 127,
+   "triangles": 4775963,
+   "state": "ride",
+   "player": {
+    "x": -150,
+    "y": 492.5,
+    "z": -616,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/stfrancois/custom/c14-pont-bessieres-shadow-leak.png",
+   "calls": 144,
+   "triangles": 4958126,
+   "state": "debug",
+   "player": {
+    "x": -150,
+    "y": 492.5,
+    "z": -616,
+    "speed": 0
+   }
+  }
+ ]
+}

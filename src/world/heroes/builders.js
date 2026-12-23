@@ -1,9 +1,10 @@
 // Hero model builders (Node-safe; return triangle soups, see geom.js). index.js turns them into meshes.
 import { Builder, rgb, frame, wallFrame, fbox, archOutline, archRise, circleOutline, fan, ring, cyl, obox } from './geom.js';
 import { stairTreads, RISE } from './profile.js';
-import { stairLayout, PORCH_DEPTH } from './colliders.js';
+import { parapetPoints, PARAPET_H } from './parapets.js';
+import { stairLayout, PORCH_DEPTH, MF_OPEN, MF_PIER, MF_DEPTH } from './colliders.js';
 import { sectionOf, eaveAt } from './roof.js';
-import { STAIR_W, POST_OFFSET, FOUNTAIN } from './layout.js';
+import { STAIR_W, POST_OFFSET } from './layout.js';
 
 const hash = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -146,7 +147,7 @@ function buildRoof(B, st, sections, postList) {
     // ---- a lantern under the ridge of each longer section (the only emissive surface)
     if (len > 3.4) {
       const s = len * 0.5, c = P(s, 0, 0), yTopL = yU(s, 0) - 0.24, yb = e(s) + 0.3;
-      B.use('plain');
+      B.use('paint');
       obox(B, c[0], c[2], yb + 0.42, yTopL, 0.01, 0.01, hd, rgb(C.lampFrame)); // hanger
       obox(B, c[0], c[2], yb + 0.36, yb + 0.42, 0.13, 0.13, hd, rgb(C.lampFrame), { bottom: true });
       obox(B, c[0], c[2], yb - 0.04, yb, 0.11, 0.11, hd, rgb(C.lampFrame), { bottom: true });
@@ -219,7 +220,23 @@ const K = {
   pRed: '#8a3d2f', pBlue: '#41546f', pGreen: '#56634a', pOchre: '#a8864a', pCream: '#cdc3a8', pSkin: '#c49d80', pGold: '#a98a45',
 };
 
-export function buildCathedral(features) {
+
+/** Terrace parapet: coursed molasse wall from below the drop to 0.95 m above the terrace, moulded coping. */
+function parapet(B, p) {
+  const P = parapetPoints(p);
+  const T = 0.22;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
+    const ya = a.y + PARAPET_H, yb = b.y + PARAPET_H, ba = a.low - 0.35, bb = b.low - 0.35;
+    const c = (q, s, y) => [q.x + nx * s, y, q.z + nz * s];
+    B.use('ashlar');
+    B.hexa([c(a, -T, ba), c(b, -T, bb), c(b, T, bb), c(a, T, ba), c(a, -T, ya - 0.12), c(b, -T, yb - 0.12), c(b, T, yb - 0.12), c(a, T, ya - 0.12)], rgb(K.stone, 0.95 + 0.06 * hash(i)));
+    B.use('molasse');
+    B.hexa([c(a, -T - 0.05, ya - 0.12), c(b, -T - 0.05, yb - 0.12), c(b, T + 0.05, yb - 0.12), c(a, T + 0.05, ya - 0.12), c(a, -T, ya), c(b, -T, yb), c(b, T, yb), c(a, T, ya)], rgb(K.cap), { bottom: true });
+  }
+}
+
+export function buildCathedral(features, parapets = []) {
   const B = new Builder('molasse');
   const counts = {};
   for (const f of features) {
@@ -231,8 +248,12 @@ export function buildCathedral(features) {
     else if (f.t === 'triplet') triplet(B, f);
     else if (f.t === 'portal') porch(B, f);
     else if (f.t === 'pinnacle') pinnacle(B, f);
+    else if (f.t === 'montfalcon') montfalcon(B, f);
+    else if (f.t === 'facing') facing(B, f, features);
     else if (f.t === 'band') band(B, f);
   }
+  for (const p of parapets) parapet(B, p);
+  counts.parapets = parapets.length;
   B.use('molasse');
   return { builder: B, counts };
 }
@@ -550,6 +571,142 @@ function paintedPortal(B, F, dw, dh) {
   B.use('molasse');
 }
 
+/** Coursed ashlar facing + plinth on the lower west walls, kept clear of the great arch and the windows above. */
+function facing(B, f, features) {
+  const n = f.n, l = Math.hypot(n[0], n[1]) || 1, nx = n[0] / l, nz = n[1] / l;
+  const tx = nz, tz = -nx; // wallFrame T
+  const ax = f.a[0], az = f.a[2], y0 = f.a[1];
+  const len = (f.b[0] - ax) * tx + (f.b[2] - az) * tz;
+  const sgn = Math.sign(len) || 1;
+  let top = f.top;
+  const onPlane = (o) => Math.abs((o[0] - ax) * nx + (o[2] - az) * nz) < 0.8;
+  const along = (o) => ((o[0] - ax) * tx + (o[2] - az) * tz) * sgn;
+  for (const q of features) if (q.t === 'lancet' && onPlane(q.o)) {
+    const u = along(q.o);
+    if (u > -q.w && u < Math.abs(len) + q.w) top = Math.min(top, q.o[1] - 0.55);
+  }
+  // spans left free by the great arch of the Portail Montfalcon
+  let spans = [[0, Math.abs(len)]];
+  for (const q of features) if (q.t === 'montfalcon' && onPlane(q.o)) {
+    const u = along(q.o), hw = MF.open / 2 + MF.pier + 0.05;
+    spans = spans.flatMap(([a, b]) => [[a, Math.min(b, u - hw)], [Math.max(a, u + hw), b]]).filter(([a, b]) => b - a > 0.3);
+  }
+  const P = (u, y, c) => [ax + tx * u * sgn + nx * c, y, az + tz * u * sgn + nz * c];
+  B.use('ashlar');
+  for (const [u0, u1] of spans) {
+    B.quad(P(u0, y0, 0.05), P(u1, y0, 0.05), P(u1, top, 0.05), P(u0, top, 0.05), rgb(K.stone, 0.98));
+    // plinth (projecting base course) and a chamfered string course on top
+    B.hexa([P(u0, y0, -0.02), P(u1, y0, -0.02), P(u1, y0, 0.16), P(u0, y0, 0.16), P(u0, y0 + 0.75, -0.02), P(u1, y0 + 0.75, -0.02), P(u1, y0 + 0.75, 0.16), P(u0, y0 + 0.75, 0.16)], rgb(K.stoneD, 0.95));
+    B.hexa([P(u0, top - 0.02, -0.02), P(u1, top - 0.02, -0.02), P(u1, top - 0.02, 0.2), P(u0, top - 0.02, 0.2), P(u0, top + 0.18, -0.02), P(u1, top + 0.18, -0.02), P(u1, top + 0.18, 0.08), P(u0, top + 0.18, 0.08)], rgb(K.cap), { bottom: true });
+  }
+  B.use('molasse');
+}
+
+/** Montfalcon west portal dimensions (shared with the colliders). */
+export const MF = { open: MF_OPEN, pier: MF_PIER, depth: MF_DEPTH, apex: 14.2, k: 0.78 };
+
+/** A standing stone figure (column statue) on a socle at frame point (a, c), feet at height b. */
+function statue(B, F, a, b, c, h, robe, { socle = true, canopy = true } = {}) {
+  const p = F(a, b, c), x = p[0], z = p[2], y = p[1];
+  if (socle) fbox(B, F, a - 0.24, a + 0.24, b - 0.5, b, c - 0.24, c + 0.2, rgb(K.cap));
+  cyl(B, x, z, y, y + h * 0.55, h * 0.13, h * 0.1, 12, robe, { cap: false });
+  cyl(B, x, z, y + h * 0.55, y + h * 0.82, h * 0.1, h * 0.085, 12, rgb(K.pale, 0.96), { cap: false }); // mantle / torso
+  cyl(B, x, z, y + h * 0.82, y + h * 0.86, h * 0.05, h * 0.045, 10, robe, { cap: false });
+  cyl(B, x, z, y + h * 0.86, y + h, h * 0.06, h * 0.045, 10, rgb(K.pale), {});           // head
+  const q = F(a, b, c + h * 0.1);
+  obox(B, q[0], q[2], y + h * 0.55, y + h * 0.66, h * 0.06, h * 0.03, 0, rgb(K.paleD));    // book / attribute
+  if (canopy) {
+    fbox(B, F, a - 0.26, a + 0.26, b + h + 0.1, b + h + 0.42, c - 0.24, c + 0.24, rgb(K.pale));
+    const t0 = F(a, b + h + 0.95, c);
+    cyl(B, t0[0], t0[2], y + h + 0.42, y + h + 1.0, 0.2, 0.02, 4, rgb(K.paleD), { cap: false });
+  }
+}
+
+/**
+ * Portail Montfalcon (1515–36, restored 1892–1909): the great pointed arch of the west porch, 1.6 m deep with
+ * stepped orders and shafts; inside it the portal with its double door, trumeau Virgin, carved tympanum,
+ * archivolts of statuettes, an ogee gable with crockets, and the apostles on the splays under canopies; a tall
+ * traceried window above.
+ */
+function montfalcon(B, f) {
+  const F = wallFrame(f.o, f.n[0], f.n[1]);
+  const { open: w, pier, depth: D, apex, k } = MF;
+  const hs = apex - archRise(w, k);
+  const st = rgb(K.stone), stD = rgb(K.stoneD), pale = rgb(K.pale), paleD = rgb(K.paleD), tr = rgb(K.tracery);
+  // back wall of the porch, its side walls (the reveal of the great arch), the floor and a step
+  fan(B, F, archOutline(w, hs, { k, seg: 10 }), 0.03, rgb(K.stoneD, 0.9));
+  fbox(B, F, -w / 2 - pier, w / 2 + pier, -0.45, 0.1, -0.05, D + 0.35, rgb(K.cap));
+  fbox(B, F, -w / 2 - pier + 0.2, w / 2 + pier - 0.2, -0.45, -0.06, D + 0.35, D + 0.75, rgb(K.cap, 0.95));
+  // piers (the porch's side walls) with four shafts each, up to the springing
+  for (const s of [-1, 1]) {
+    const a0 = s * (w / 2), a1 = s * (w / 2 + pier), [lo, hi] = s < 0 ? [a1, a0] : [a0, a1];
+    fbox(B, F, lo, hi, 0.1, hs, -0.05, D, st);
+    fbox(B, F, lo - 0.05, hi + 0.05, 0.1, 0.9, -0.05, D + 0.1, stD); // base
+    for (let i = 0; i < 4; i++) colonnette(B, F, a0 + s * (0.12 + i * 0.26), D - 0.05 - i * 0.12, 0.9, hs, 0.075, tr, rgb(K.cap));
+    // apostles on the splays (three each side, in the porch, under canopies)
+    for (let i = 0; i < 3; i++) statue(B, F, s * (w / 2 - 0.4), 1.45, 0.4 + i * 0.5, 1.85, rgb(K.pale, 0.92 - i * 0.03), {});
+  }
+  // great arch: four stepped orders, deepest outermost, then a hood mould with crockets
+  for (let o = 0; o < 4; o++) {
+    const inner = archOutline(w, hs, { k, seg: 10, grow: o * 0.26 }), outer = archOutline(w, hs, { k, seg: 10, grow: (o + 1) * 0.26 });
+    const c1 = D - 0.35 + o * 0.12;
+    ring(B, F, inner, outer, -0.05, c1, o % 2 ? st : tr, { closed: false, skip: (i) => i < 1, cIn: o === 0 ? 0.03 : c1 - 0.12, side: stD });
+  }
+  const G = 4 * 0.26;
+  ring(B, F, archOutline(w, hs, { k, seg: 10, grow: G }), archOutline(w, hs, { k, seg: 10, grow: G + 0.16 }), -0.05, D, rgb(K.cap), { closed: false, skip: (i) => i < 2 });
+  // ---- the portal at the back of the porch
+  const dw = 3.4, dh = 4.0, pk = 0.62, phs = dh + 0.15, papex = phs + archRise(dw, pk);
+  B.use('paint');
+  fbox(B, F, -dw / 2, dw / 2, 0.1, dh, 0.04, 0.1, rgb(K.door)); // double door (oak)
+  for (const s of [-1, 1]) for (let i = 1; i < 4; i++) fbox(B, F, s * 0.2 + (s < 0 ? -dw / 2 + 0.2 : 0), s < 0 ? -0.2 : dw / 2 - 0.2, 0.1 + i * 0.95, 0.14 + i * 0.95, 0.1, 0.12, rgb('#2a211b'));
+  B.use('molasse');
+  fbox(B, F, -0.2, 0.2, 0.1, dh, 0.04, 0.45, pale);                       // trumeau
+  statue(B, F, 0, 1.6, 0.5, 1.75, rgb(K.pale, 0.95), { socle: true, canopy: true }); // Virgin and Child
+  fbox(B, F, -dw / 2 - 0.15, dw / 2 + 0.15, dh, dh + 0.3, 0.02, 0.4, pale); // lintel
+  // tympanum with carved figures (Coronation of the Virgin, Last Judgement)
+  const tym = archOutline(dw, phs, { k: pk, seg: 8 }).filter(([, b]) => b >= phs - 0.001);
+  fan(B, F, [[dw / 2, dh + 0.3], ...tym, [-dw / 2, dh + 0.3]], 0.06, rgb(K.stone, 0.92));
+  for (let i = -2; i <= 2; i++) {
+    const hgt = i === 0 ? 1.0 : 0.75 - Math.abs(i) * 0.08;
+    fbox(B, F, i * 0.55 - 0.16, i * 0.55 + 0.16, dh + 0.4, dh + 0.4 + hgt, 0.06, 0.24, pale);
+    fbox(B, F, i * 0.55 - 0.07, i * 0.55 + 0.07, dh + 0.4 + hgt, dh + 0.55 + hgt, 0.08, 0.22, paleD);
+  }
+  // archivolts: three orders of statuettes under little canopies
+  for (let o = 0; o < 3; o++) {
+    const g0 = o * 0.3, inner = archOutline(dw, phs, { k: pk, seg: 9, grow: g0 }), outer = archOutline(dw, phs, { k: pk, seg: 9, grow: g0 + 0.28 });
+    ring(B, F, inner, outer, 0.02, 0.32 + o * 0.06, o === 1 ? paleD : pale, { closed: false, skip: (i) => i < 1, side: stD });
+    const mid = archOutline(dw, phs, { k: pk, seg: 9, grow: g0 + 0.14 });
+    for (let i = 2; i < mid.length - 1; i += 1) {
+      const [ma, mb] = mid[i];
+      fbox(B, F, ma - 0.07, ma + 0.07, mb - 0.12, mb + 0.1, 0.3 + o * 0.06, 0.42 + o * 0.06, paleD);
+    }
+  }
+  // jamb shafts of the portal and its ogee gable (accolade) with crockets and a finial
+  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) colonnette(B, F, s * (dw / 2 + 0.15 + i * 0.22), 0.25 + i * 0.1, 0.1, phs, 0.06, pale, paleD);
+  const og = [];
+  const G2 = 0.95, half = dw / 2 + G2, rise = papex + 2.6 - phs;
+  for (let i = 0; i <= 12; i++) { // ogee: concave then convex S-curve from the springing to the apex
+    const t = i / 12, a = half * (1 - t), b = phs + rise * (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
+    og.push([a, b]);
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < og.length - 1; i++) {
+    const [a0, b0] = og[i], [a1, b1] = og[i + 1];
+    const dx = a1 - a0, dy = b1 - b0, l2 = Math.hypot(dx, dy), nx = (-dy / l2) * 0.2, ny = (dx / l2) * 0.2;
+    const q = (a, b, c) => F(s * a, b, c);
+    B.hexa([q(a0, b0, 0.3), q(a1, b1, 0.3), q(a1, b1, 0.62), q(a0, b0, 0.62), q(a0 - s * nx * s, b0 + Math.abs(ny), 0.3), q(a1 - s * nx * s, b1 + Math.abs(ny), 0.3), q(a1 - s * nx * s, b1 + Math.abs(ny), 0.62), q(a0 - s * nx * s, b0 + Math.abs(ny), 0.62)], pale);
+    if (i % 2 === 1) fbox(B, F, s * a1 - 0.08, s * a1 + 0.08, b1 + 0.18, b1 + 0.36, 0.4, 0.66, paleD); // crocket
+  }
+  const fin = F(0, papex + 2.6, 0.46);
+  spire(B, fin[0], fin[2], fin[1], 1.2, 0.14, pale);
+  for (const s of [-1, 1]) { const q = F(s * (half + 0.1), 0, 0.45); spire(B, q[0], q[2], f.o[1] + phs + 0.2, 2.2, 0.16, pale); }
+  // tall traceried window above the porch
+  const wy = apex + G + 1.4, wh = Math.min(8, f.top - f.o[1] - wy - 1.2);
+  if (wh > 4) {
+    const o = F(0, wy, 0);
+    lancet(B, { o, n: f.n, w: 3.2, h: wh, twin: true });
+  }
+}
+
 function pinnacle(B, f) {
   // turret caps of the towers: a crocketed spirelet (where the LOD2 cap is low) and a finial on the apex
   const [x, y, z] = f.o;
@@ -565,7 +722,18 @@ function band(B, f) {
 }
 
 // ------------------------------------------------------------------ Fontaine de la Justice
-const J = { basin: '#a39c88', basinD: '#8b8472', water: '#1f2b2c', column: '#aea592', gold: '#b08a3c', red: '#8f3328', blue: '#34507f', skin: '#c9a184', white: '#ddd6c6', dark: '#3b3631' };
+// After the photos (palud-1/2): a low octagonal basin of weathered grey stone on a round paved platform, a bed of
+// red geraniums round the grey stone pillar, four wrought-iron arms with spouts, then the painted column (green
+// acanthus foot, red shaft with gold garlands, green capital) and the painted Justice (blue gown, gold bodice,
+// white sleeves, raised sword, scales). Real albedo, slightly faded paint.
+const J = {
+  plat: '#9b968b', kerb: '#a8a397', plinth: '#77736a', basin: '#8e8a7f', rim: '#a19c90', water: '#1b2426',
+  pillar: '#a29d91', iron: '#1f1d1b', soil: '#3a2e24', leaf: '#33502a', leafB: '#40602f',
+  bloom: ['#b3141c', '#c4212a', '#9e1119', '#c8333a'],
+  green: '#3d6a42', greenB: '#4f8350', red: '#a12a21', gold: '#c09a44', goldD: '#9c7a32',
+  blue: '#3f5f9c', bodice: '#d0a543', white: '#e4ded0', skin: '#d1a88a', hair: '#7a5a34', steel: '#c9cdd0', dark: '#3b3631',
+};
+const FOUNTAIN_HEADING = 1.4; // Justice faces east, towards the Escaliers (photo palud-1 sees her front from there)
 
 /** Fountain base height: same rule as the props layer (highest ground under the basin, at most +0.3). */
 export function fountainBase(f, hf) {
@@ -575,101 +743,224 @@ export function fountainBase(f, hf) {
   return y;
 }
 
+/** Thin square rod from a to b (half thickness r). */
+function rod(B, a, b, r, col) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1;
+  let sx = -dz, sy = 0, sz = dx;
+  if (Math.hypot(sx, sz) < 1e-3 * l) { sx = 1; sz = 0; }
+  const sl = Math.hypot(sx, sy, sz);
+  strut(B, a, b, [sx / sl, sy / sl, sz / sl], r, r, col);
+}
+
+/** Small octahedron (a geranium bloom cluster). */
+function blob(B, x, y, z, r, col) {
+  const P = [[x + r, y, z], [x, y, z + r], [x - r, y, z], [x, y, z - r]];
+  const T = [x, y + r * 0.8, z], D = [x, y - r * 0.6, z];
+  for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4]; B.tri(p, q, T, col); B.tri(q, p, D, col); }
+}
+
+/**
+ * Water jet: a thin tube along a parabola from p0 (horizontal direction d, horizontal speed v m/s) down to the
+ * water at yEnd. UV v runs along the stream (the water material scrolls it), u around.
+ */
+function jet(B, p0, d, v, yEnd) {
+  const g = 9.81, drop = p0[1] - yEnd, T = Math.sqrt((2 * Math.max(0.05, drop)) / g), n = 10, m = 6;
+  const uv = new Map();
+  const ring = [];
+  let len = 0, prev = null;
+  for (let i = 0; i <= n; i++) {
+    const t = (T * i) / n, cx = p0[0] + d[0] * v * t, cz = p0[2] + d[1] * v * t, cy = p0[1] - 0.5 * g * t * t;
+    if (prev) len += Math.hypot(cx - prev[0], cy - prev[1], cz - prev[2]);
+    prev = [cx, cy, cz];
+    const r = 0.022 + 0.012 * (i / n); // the stream thickens as it falls
+    const pts = [];
+    for (let k = 0; k < m; k++) {
+      const a = (k / m) * Math.PI * 2;
+      const q = [cx - d[1] * Math.cos(a) * r, cy + Math.sin(a) * r, cz + d[0] * Math.cos(a) * r];
+      uv.set(q, [k / m, len * 2]);
+      pts.push(q);
+    }
+    ring.push(pts);
+  }
+  B.uvp = (q) => uv.get(q) ?? [0, 0];
+  for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) {
+    const k2 = (k + 1) % m;
+    B.quad(ring[i][k], ring[i][k2], ring[i + 1][k2], ring[i + 1][k], rgb('#c4d6da'));
+  }
+  B.uvp = null;
+}
+
 export function buildFountain(f, hf) {
   const B = new Builder('stone');
-  const y = fountainBase(f, hf);
   const { x, z } = f;
-  const R = FOUNTAIN.basinR, rim = FOUNTAIN.rimH;
-  // octagonal basin: wall, rim, water
-  const oct = (r) => { const p = []; for (let i = 0; i < 8; i++) { const t = (i + 0.5) * Math.PI / 4; p.push([x + r * Math.cos(t), z + r * Math.sin(t)]); } return p; };
-  const o0 = oct(R), o1 = oct(R - 0.28), oRim = oct(R + 0.06);
-  for (let i = 0; i < 8; i++) {
-    const j = (i + 1) % 8;
-    B.quad([o0[i][0], y - 0.6, o0[i][1]], [o0[j][0], y - 0.6, o0[j][1]], [o0[j][0], y + rim - 0.12, o0[j][1]], [o0[i][0], y + rim - 0.12, o0[i][1]], rgb(J.basin, i % 2 ? 1 : 0.94));
-    // rim slab (slightly proud)
-    B.hexa([[oRim[i][0], y + rim - 0.12, oRim[i][1]], [oRim[j][0], y + rim - 0.12, oRim[j][1]], [o1[j][0], y + rim - 0.12, o1[j][1]], [o1[i][0], y + rim - 0.12, o1[i][1]],
-      [oRim[i][0], y + rim, oRim[i][1]], [oRim[j][0], y + rim, oRim[j][1]], [o1[j][0], y + rim, o1[j][1]], [o1[i][0], y + rim, o1[i][1]]], rgb(J.basin, 1.08));
-    // inner wall to the water
-    B.quad([o1[i][0], y + rim - 0.2, o1[i][1]], [o1[j][0], y + rim - 0.2, o1[j][1]], [o1[j][0], y + rim, o1[j][1]], [o1[i][0], y + rim, o1[i][1]], rgb(J.basinD));
-    B.use('glass');
-    B.tri([x, y + rim - 0.2, z], [o1[j][0], y + rim - 0.2, o1[j][1]], [o1[i][0], y + rim - 0.2, o1[i][1]], rgb(J.water));
-    B.use('stone');
-  }
-  // square pedestal with spouts (encloses the props layer's generic column)
-  const P = FOUNTAIN.pedestal;
-  obox(B, x, z, y, y + 0.35, P + 0.1, P + 0.1, Math.PI / 4, rgb(J.basinD));
-  obox(B, x, z, y + 0.35, y + 2.3, P, P, Math.PI / 4, rgb(J.column));
-  obox(B, x, z, y + 2.3, y + 2.5, P + 0.1, P + 0.1, Math.PI / 4, rgb(J.basinD));
-  for (let i = 0; i < 4; i++) {
-    const t = Math.PI / 4 + (i * Math.PI) / 2, cx = x + Math.cos(t) * (P + 0.05), cz = z + Math.sin(t) * (P + 0.05);
-    B.use('paint');
-    obox(B, cx + Math.cos(t) * 0.2, cz + Math.sin(t) * 0.2, y + 1.15, y + 1.22, 0.25, 0.03, t, rgb(J.gold)); // spout
-    // water jet (thin falling stream)
-    B.use('glass');
-    const sx = cx + Math.cos(t) * 0.45, sz = cz + Math.sin(t) * 0.45;
-    cyl(B, sx + Math.cos(t) * 0.15, sz + Math.sin(t) * 0.15, y + rim - 0.2, y + 1.15, 0.035, 0.03, 8, rgb('#9fb4b8'), { cap: false });
-    B.use('stone');
-  }
-  // column: base, shaft, capital
-  const c0 = y + 2.5, c1 = y + FOUNTAIN.columnTop;
-  cyl(B, x, z, c0, c0 + 0.25, 0.42, 0.36, 24, rgb(J.column));
-  cyl(B, x, z, c0 + 0.25, c1 - 0.35, 0.3, 0.26, 24, rgb(J.column, 1.04));
-  B.use('paint');
-  cyl(B, x, z, c1 - 0.35, c1 - 0.15, 0.27, 0.42, 24, rgb(J.gold, 0.85));
-  B.use('stone');
-  obox(B, x, z, c1 - 0.15, c1, 0.46, 0.46, 0.0, rgb(J.basin));
-  B.use('paint');
-  // Justice: painted statue facing south-west (towards the square)
-  const h = -0.65; // heading of her front (radians clockwise from north); dir = (sin h, −cos h)
-  const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
-  const S = (a, b, yy) => [x + rx * a + fx * b, yy, z + rz * a + fz * b];
-  const base = c1;
-  // robe (red), flaring skirt
-  const skirt = (y0, y1, r0, r1, col) => {
-    const seg = 8;
-    for (let i = 0; i < seg; i++) {
-      const a = (i / seg) * Math.PI * 2, b = ((i + 1) / seg) * Math.PI * 2;
-      B.quad(S(Math.cos(a) * r0, Math.sin(a) * r0 * 0.8, y0), S(Math.cos(b) * r0, Math.sin(b) * r0 * 0.8, y0), S(Math.cos(b) * r1, Math.sin(b) * r1 * 0.8, y1), S(Math.cos(a) * r1, Math.sin(a) * r1 * 0.8, y1), col);
+  const R = f.r, N = 8;
+  const hd = FOUNTAIN_HEADING;
+  // The square slopes ~10 % and the heightfield carries a LiDAR hump under the basin. The basin stands on a
+  // low octagonal stone plinth only 0.3 m wider than the basin, its top level with the paving on the uphill
+  // side; where the paving falls away by more than ~0.25 m one octagonal step takes up the rest.
+  const ringH = (r) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < 16; i++) { const t = (i / 16) * Math.PI * 2, g = hf.getHeight(x + Math.cos(t) * r, z + Math.sin(t) * r); lo = Math.min(lo, g); hi = Math.max(hi, g); } return [lo, hi]; };
+  const RP = R + 0.3, RS = R + 0.62;
+  const [, high] = ringH(RP + 0.1);
+  const [low] = ringH(RS + 0.1);
+  const yp = high + 0.04, y = yp;
+  // ---- octagonal basin, one face towards Justice's front
+  const poly = (r) => { const p = []; for (let i = 0; i < N; i++) { const t = hd - Math.PI / 2 + ((i + 0.5) * Math.PI * 2) / N; p.push([x + r * Math.cos(t), z + r * Math.sin(t)]); } return p; };
+  const ring8 = (rIn, rOut, y0, y1, col, top = col) => {
+    const a = poly(rOut), b = rIn > 0 ? poly(rIn) : null;
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      B.quad([a[j][0], y0, a[j][1]], [a[i][0], y0, a[i][1]], [a[i][0], y1, a[i][1]], [a[j][0], y1, a[j][1]], col);
+      if (b) {
+        B.quad([b[i][0], y0, b[i][1]], [b[j][0], y0, b[j][1]], [b[j][0], y1, b[j][1]], [b[i][0], y1, b[i][1]], col);
+        B.quad([a[i][0], y1, a[i][1]], [b[i][0], y1, b[i][1]], [b[j][0], y1, b[j][1]], [a[j][0], y1, a[j][1]], top);
+      }
     }
   };
-  skirt(base, base + 0.9, 0.34, 0.24, rgb(J.red));
-  skirt(base + 0.9, base + 1.35, 0.24, 0.2, rgb(J.red, 0.92));
-  // blue mantle over the shoulders and back
-  skirt(base + 0.35, base + 1.38, 0.36, 0.25, rgb(J.blue));
-  // gold belt
-  skirt(base + 0.88, base + 0.95, 0.245, 0.245, rgb(J.gold));
-  // head + crown
-  const hc = S(0, 0.02, base + 1.52);
-  cyl(B, hc[0], hc[2], base + 1.38, base + 1.44, 0.07, 0.07, 6, rgb(J.skin));
-  cyl(B, hc[0], hc[2], base + 1.44, base + 1.62, 0.11, 0.1, 8, rgb(J.skin));
-  cyl(B, hc[0], hc[2], base + 1.62, base + 1.7, 0.1, 0.03, 8, rgb('#5a3a22'));
-  cyl(B, hc[0], hc[2], base + 1.6, base + 1.7, 0.115, 0.12, 8, rgb(J.gold), { cap: false });
-  // right arm raised with the sword (blade up), left arm holding the scales
-  const arm = (a0, b0, y0, a1, b1, y1, r, col) => {
-    const p = S(a0, b0, y0), q = S(a1, b1, y1);
-    const dx = q[0] - p[0], dz = q[2] - p[2], dy = q[1] - p[1];
-    const hd = Math.atan2(dz, dx);
-    // a thin box from p to q
-    const L = Math.hypot(dx, dy, dz);
-    const ux = dx / L, uy = dy / L, uz = dz / L;
-    const sx = -Math.sin(hd) * r, sz = Math.cos(hd) * r;
-    const v = (pt, s1, s2) => [pt[0] + sx * s1, pt[1] + r * s2, pt[2] + sz * s1];
-    void ux; void uy; void uz;
-    B.hexa([v(p, -1, -1), v(p, 1, -1), v(q, 1, -1), v(q, -1, -1), v(p, -1, 1), v(p, 1, 1), v(q, 1, 1), v(q, -1, 1)], col, { bottom: true });
+  const slab = (r, y0, y1, col, top) => {
+    ring8(0, r, y0, y1, col);
+    const a = poly(r);
+    for (let i = 1; i + 1 < N; i++) B.tri([a[0][0], y1, a[0][1]], [a[i + 1][0], y1, a[i + 1][1]], [a[i][0], y1, a[i][1]], top);
   };
-  arm(0.24, 0, base + 1.3, 0.38, 0.1, base + 1.05, 0.055, rgb(J.red, 0.9));   // right upper arm, down-out
-  arm(0.38, 0.1, base + 1.05, 0.4, 0.3, base + 1.12, 0.05, rgb(J.skin));       // forearm forward
-  arm(0.4, 0.3, base + 1.08, 0.4, 0.34, base + 1.95, 0.025, rgb('#d9dde0'));   // sword blade, up
-  arm(0.32, 0.3, base + 1.12, 0.48, 0.3, base + 1.12, 0.03, rgb(J.gold));      // cross-guard
-  arm(-0.24, 0, base + 1.3, -0.4, 0.05, base + 1.32, 0.055, rgb(J.blue));      // left arm out
-  arm(-0.4, 0.05, base + 1.32, -0.55, 0.12, base + 1.45, 0.045, rgb(J.skin));  // raised forearm
-  // scales: beam + two pans on chains
-  const sc = S(-0.58, 0.12, base + 1.5);
-  obox(B, sc[0], sc[2], base + 1.48, base + 1.52, 0.24, 0.015, -h, rgb(J.gold));
+  if (yp - low > 0.25) slab(RS, low - 0.4, (yp + low) / 2, rgb(J.kerb, 0.97), rgb(J.plat, 0.98));
+  slab(RP, low - 0.4, yp, rgb(J.kerb), rgb(J.plat));
+  const yw = yp + 0.5, yr = yp + 0.62, yt = yp + 0.74;
+  ring8(R - 0.2, R + 0.07, yp - 0.05, yp + 0.16, rgb(J.plinth));           // plinth
+  ring8(R - 0.2, R, yp + 0.16, yr, rgb(J.basin));                          // wall
+  ring8(R - 0.26, R + 0.05, yr, yt, rgb(J.rim), rgb(J.rim, 1.04));          // rim slab
+  // corner pilasters (slightly proud strips at each corner of the wall)
+  const corners = poly(R + 0.025);
+  for (let i = 0; i < N; i++) obox(B, corners[i][0], corners[i][1], yp + 0.16, yr, 0.09, 0.05, hd - Math.PI / 2 + ((i + 0.5) * Math.PI * 2) / N, rgb(J.basin, 0.92));
+  B.use('glass');
+  const w = poly(R - 0.2);
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N; B.tri([x, yw, z], [w[j][0], yw, w[j][1]], [w[i][0], yw, w[i][1]], rgb(J.water)); }
+  // ---- geranium bed round the pillar (summer)
+  B.use('stone');
+  const rb0 = 0.42, rb1 = 1.5;
+  cyl(B, x, z, yw - 0.1, yw + 0.22, rb1, rb1, 28, rgb(J.basin, 0.95), { cap: false });
+  B.use('paint');
+  const seg = 28;
+  for (let i = 0; i < seg; i++) {
+    const t0 = (i / seg) * Math.PI * 2, t1 = ((i + 1) / seg) * Math.PI * 2;
+    const p = (r, t, yy) => [x + r * Math.cos(t), yy, z + r * Math.sin(t)];
+    B.quad(p(rb1, t1, yw + 0.24), p(rb1, t0, yw + 0.24), p((rb0 + rb1) / 2, t0, yw + 0.5), p((rb0 + rb1) / 2, t1, yw + 0.5), rgb(i % 2 ? J.leaf : J.leafB));
+    B.quad(p((rb0 + rb1) / 2, t1, yw + 0.5), p((rb0 + rb1) / 2, t0, yw + 0.5), p(rb0, t0, yw + 0.4), p(rb0, t1, yw + 0.4), rgb(i % 2 ? J.leafB : J.leaf));
+  }
+  let k = 0;
+  for (let r = rb0 + 0.08; r < rb1 - 0.04; r += 0.12) {
+    const n = Math.floor((2 * Math.PI * r) / 0.12);
+    for (let i = 0; i < n; i++) {
+      const t = ((i + hash(k) * 0.6) / n) * Math.PI * 2, rr = r + (hash(k + 3) - 0.5) * 0.08;
+      const mound = yw + 0.24 + 0.26 * (1 - Math.abs((rr - (rb0 + rb1) / 2) / ((rb1 - rb0) / 2)));
+      blob(B, x + rr * Math.cos(t), mound + 0.03 + hash(k + 5) * 0.12, z + rr * Math.sin(t), 0.045 + 0.035 * hash(k + 7), rgb(J.bloom[k % 4], 0.9 + 0.2 * hash(k + 9)));
+      k++;
+    }
+  }
+  // ---- grey stone pillar
+  B.use('stone');
+  const y0 = yw - 0.1, yc = yp + 2.7;
+  cyl(B, x, z, y0, y0 + 0.9, 0.42, 0.4, 24, rgb(J.pillar, 0.95));
+  cyl(B, x, z, y0 + 0.9, y0 + 1.0, 0.4, 0.32, 24, rgb(J.pillar));
+  cyl(B, x, z, y0 + 1.0, yc - 0.18, 0.3, 0.29, 24, rgb(J.pillar));
+  cyl(B, x, z, yc - 0.18, yc, 0.29, 0.38, 24, rgb(J.pillar, 1.03));
+  // ---- wrought-iron arms with scrolls and spouts (four, diagonal to her front)
+  B.use('paint');
+  const iron = rgb(J.iron);
+  for (let q = 0; q < 4; q++) {
+    const t = hd - Math.PI / 2 + Math.PI / 4 + (q * Math.PI) / 2, c = Math.cos(t), s = Math.sin(t);
+    const P = (r, yy) => [x + c * r, yy, z + s * r];
+    const ya = yp + 1.75;
+    rod(B, P(0.3, ya), P(1.55, ya), 0.022, iron);
+    rod(B, P(0.3, ya + 0.55), P(1.0, ya + 0.02), 0.018, iron); // stay
+    // scroll at the end and a smaller one under the bar
+    for (const [rc, yc0, sc, turns] of [[1.38, ya + 0.17, 0.17, 1.6], [0.75, ya - 0.13, 0.12, 1.3]]) {
+      let prev = null;
+      for (let i = 0; i <= 14; i++) {
+        const u = (i / 14) * turns * Math.PI * 2, rad = sc * (1 - (i / 14) * 0.75);
+        const pt = P(rc + Math.sin(u) * rad, yc0 - Math.cos(u) * rad);
+        if (prev) rod(B, prev, pt, 0.016, iron);
+        prev = pt;
+      }
+    }
+    // bronze spout along the arm, its mouth turned down over the water, and the arcing jet (animated water)
+    const ys = yp + 1.42;
+    rod(B, P(0.28, ys), P(1.62, ys), 0.028, rgb(J.goldD));
+    rod(B, P(1.62, ys + 0.02), P(1.7, ys - 0.1), 0.03, rgb(J.goldD));
+    B.use('water');
+    jet(B, P(1.72, ys - 0.12), [c, s], 0.75, yw);
+    B.use('paint');
+  }
+  // ---- painted column: acanthus foot, red shaft with gold garlands, green capital
+  B.use('paint');
+  const P2 = (hex, m = 1) => rgb(hex, m);
+  cyl(B, x, z, yc, yc + 0.75, 0.31, 0.22, 24, P2(J.green));
+  for (let i = 0; i < 10; i++) { // acanthus leaves: tongues curling out
+    const t = (i / 10) * Math.PI * 2 + 0.3, c = Math.cos(t), s = Math.sin(t), tc = -s, ts = c;
+    const L = (r, dy, o) => [x + c * r + tc * o, yc + dy, z + s * r + ts * o];
+    B.quad(L(0.31, 0.05, -0.1), L(0.31, 0.05, 0.1), L(0.33, 0.52, 0.07), L(0.33, 0.52, -0.07), P2(J.greenB));
+    B.tri(L(0.33, 0.52, -0.07), L(0.33, 0.52, 0.07), L(0.42, 0.68, 0), P2(J.gold));
+  }
+  cyl(B, x, z, yc + 0.75, yc + 0.83, 0.24, 0.24, 24, P2(J.gold));
+  cyl(B, x, z, yc + 0.83, yc + 2.0, 0.2, 0.19, 24, P2(J.red), { cap: false });
+  for (const yb of [yc + 1.08, yc + 1.82]) cyl(B, x, z, yb, yb + 0.05, 0.205, 0.205, 24, P2(J.gold), { cap: false });
+  cyl(B, x, z, yc + 1.5, yc + 1.6, 0.205, 0.205, 24, P2(J.green), { cap: false });
+  for (let i = 0; i < 8; i++) { // garland swags and rosettes
+    const t = (i / 8) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    const tn = ((i + 1) / 8) * Math.PI * 2;
+    for (let u = 0; u < 4; u++) {
+      const a0 = t + ((tn - t) * u) / 4, a1 = t + ((tn - t) * (u + 1)) / 4, sag = (v) => 0.16 * Math.sin((v / 4) * Math.PI);
+      rod(B, [x + Math.cos(a0) * 0.215, yc + 1.42 - sag(u), z + Math.sin(a0) * 0.215], [x + Math.cos(a1) * 0.215, yc + 1.42 - sag(u + 1), z + Math.sin(a1) * 0.215], 0.018, P2(J.gold));
+    }
+    blob(B, x + c * 0.215, yc + 1.7, z + s * 0.215, 0.04, P2(J.gold));
+  }
+  cyl(B, x, z, yc + 2.0, yc + 2.07, 0.22, 0.22, 24, P2(J.gold));
+  cyl(B, x, z, yc + 2.07, yc + 2.42, 0.2, 0.36, 24, P2(J.green));
+  cyl(B, x, z, yc + 2.42, yc + 2.48, 0.38, 0.38, 24, P2(J.gold));
+  obox(B, x, z, yc + 2.48, yc + 2.62, 0.4, 0.4, -hd, P2(J.greenB, 0.9));
+  // ---- Justice (≈ 1.9 m), facing FOUNTAIN_HEADING
+  const fx = Math.sin(hd), fz = -Math.cos(hd), rx = Math.cos(hd), rz = Math.sin(hd);
+  const SC = 1.22; // she is about 2.3 m tall, a quarter of the whole fountain
+  const S = (a, b, yy) => [x + (rx * a + fx * b) * SC, yy, z + (rz * a + fz * b) * SC];
+  const base = yc + 2.62;
+  // a small kneeling figure at her feet (front left)
+  const kf = S(-0.2, 0.24, 0);
+  cyl(B, kf[0], kf[2], base, base + 0.32 * SC, 0.11, 0.08, 12, P2(J.red));
+  cyl(B, kf[0], kf[2], base + 0.32 * SC, base + 0.44 * SC, 0.06, 0.055, 12, P2(J.skin));
+  // gown: elliptical lathe (front a little flatter), gold hem
+  const gown = (y0, y1, r0, r1, col, seg2 = 20) => {
+    for (let i = 0; i < seg2; i++) {
+      const a = (i / seg2) * Math.PI * 2, b = ((i + 1) / seg2) * Math.PI * 2;
+      const E = (r, t, yy) => S(Math.cos(t) * r, Math.sin(t) * r * 0.82, yy); // S scales by SC
+      const cx2 = (S(0, 0, 0));
+      B.np = (p) => { const dx = p[0] - cx2[0], dz = p[2] - cx2[2], l = Math.hypot(dx, dz) || 1; return [dx / l, 0.15, dz / l]; };
+      B.quad(E(r0, b, y0), E(r0, a, y0), E(r1, a, y1), E(r1, b, y1), col);
+      B.np = null;
+    }
+  };
+  gown(base, base + 0.08 * SC, 0.4, 0.39, P2(J.gold));
+  gown(base + 0.08 * SC, base + 1.05 * SC, 0.39, 0.23, P2(J.blue));
+  gown(base + 1.05 * SC, base + 1.12 * SC, 0.235, 0.235, P2(J.goldD));
+  gown(base + 1.12 * SC, base + 1.45 * SC, 0.22, 0.25, P2(J.bodice));
+  gown(base + 1.45 * SC, base + 1.53 * SC, 0.25, 0.12, P2(J.white));
+  // head, hair, small crown
+  const hc = S(0, 0.01, 0);
+  cyl(B, hc[0], hc[2], base + 1.5 * SC, base + 1.58 * SC, 0.07, 0.07, 12, P2(J.skin), { cap: false });
+  cyl(B, hc[0], hc[2], base + 1.58 * SC, base + 1.7 * SC, 0.12, 0.125, 14, P2(J.skin), { cap: false });
+  cyl(B, hc[0], hc[2], base + 1.7 * SC, base + 1.8 * SC, 0.125, 0.05, 14, P2(J.hair));
+  cyl(B, hc[0], hc[2], base + 1.71 * SC, base + 1.78 * SC, 0.132, 0.135, 14, P2(J.gold), { cap: false });
+  // right arm raised with the sword, left arm out with the scales (white sleeves, bare forearms)
+  rod(B, S(0.25, 0, base + 1.42 * SC), S(0.36, 0.08, base + 1.2 * SC), 0.06, P2(J.white));
+  rod(B, S(0.36, 0.08, base + 1.2 * SC), S(0.4, 0.22, base + 1.38 * SC), 0.045, P2(J.skin));
+  rod(B, S(0.4, 0.23, base + 1.3 * SC), S(0.4, 0.24, base + 1.42 * SC), 0.03, P2(J.gold));          // grip
+  rod(B, S(0.31, 0.24, base + 1.42 * SC), S(0.49, 0.24, base + 1.42 * SC), 0.022, P2(J.gold));     // cross-guard
+  rod(B, S(0.4, 0.24, base + 1.44 * SC), S(0.42, 0.3, base + 2.35 * SC), 0.024, P2(J.steel));      // blade, up
+  rod(B, S(-0.25, 0, base + 1.42 * SC), S(-0.42, 0.06, base + 1.28 * SC), 0.06, P2(J.white));
+  rod(B, S(-0.42, 0.06, base + 1.28 * SC), S(-0.56, 0.16, base + 1.42 * SC), 0.045, P2(J.skin));
+  const sc = S(-0.6, 0.18, 0);
+  obox(B, sc[0], sc[2], base + 1.48 * SC, base + 1.52 * SC, 0.26, 0.014, -hd, P2(J.gold));
   for (const s of [-1, 1]) {
-    const pc = S(-0.58 + s * 0.22, 0.12, 0);
-    obox(B, pc[0], pc[2], base + 1.22, base + 1.48, 0.006, 0.006, 0, rgb(J.dark));
-    cyl(B, pc[0], pc[2], base + 1.18, base + 1.23, 0.04, 0.09, 8, rgb(J.gold));
+    const pc = S(-0.6 + s * 0.24, 0.18, 0);
+    rod(B, [sc[0] + (pc[0] - sc[0]), base + 1.5 * SC, sc[2] + (pc[2] - sc[2])], [pc[0], base + 1.24 * SC, pc[2]], 0.005, P2(J.dark));
+    cyl(B, pc[0], pc[2], base + 1.19 * SC, base + 1.24 * SC, 0.04, 0.1, 12, P2(J.gold));
   }
   B.use('stone');
   return { builder: B, y };

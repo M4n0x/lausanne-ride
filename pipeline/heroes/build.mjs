@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import { lod2Triangles, topAt } from './lod2.mjs';
 import { wallFacets } from './facets.mjs';
+import { findParapets, osmParapets } from './parapets.mjs';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { wgs84ToLocal } from '../../src/core/geo.js';
 
@@ -46,8 +47,8 @@ const PIECES = [
     { pts: wayPts(5119057), type: 'F', roof: false },
     { pts: wayPts(302056842), type: 'S', roof: true },
     { pts: [[35.4, -925.1], [34.6, -928.5]], type: 'F', roof: true },
-    { pts: wayPts(1493604434, { to: 3 }), type: 'S', roof: true },
-    { pts: wayPts(1493604434, { from: 3 }), type: 'S', roof: false },
+    // OSM covered=yes over the whole way: the covered gallery runs on up to the cathedral terrace
+    { pts: wayPts(1493604434), type: 'S', roof: true },
   ] },
   { id: 'viret', name: 'Escaliers du Marché (Rue Viret branch)', parts: [
     { pts: wayPts(302056845), type: 'S', roof: true },
@@ -211,6 +212,44 @@ const head = -171 * Math.PI / 180;
   reserved.push([g, iv[0] - 0.5, iv[1] + 0.5]);
 }
 
+// West massif (first view at the top of the climb): Portail Montfalcon in the deep great arch of the central bay,
+// stepped buttresses at the bay edges, coursed ashlar facing on the lower west walls (the builder keeps it clear of
+// the portal and of the windows above).
+{
+  const west = facets.filter((g) => g.nx < -0.9 && g.area > 25);
+  const on = (g, x, z) => { const u = x * g.tx + z * g.tz; return Math.abs(x * g.nx + z * g.nz - g.d) < 1 && u > g.u0 && u < g.u1; };
+  const g = west.filter((h) => on(h, 68.6, -939)).sort((a, b) => b.area - a.area)[0];
+  if (!g) throw new Error('west facet not found');
+  const gy0 = ground(68.6 - 2, -939);
+  const u = 68.6 * g.tx + -939 * g.tz;
+  const iv = intervals(g, gy0 + 2).find(([a, b]) => a <= u && b >= u);
+  const uc = (iv[0] + iv[1]) / 2, width = iv[1] - iv[0];
+  const [gx, , gz] = g.point(uc, 0);
+  const gy = ground(gx - g.nx * 2, gz - g.nz * 2 * 0 + g.nz * 2);
+  const col = column(g, uc);
+  features.push({ t: 'montfalcon', o: pt(g.point(uc, gy - 0.05)), n: nrm(g), face: r2(width), top: r2(col.top) });
+  reserved.push([g, iv[0], iv[1]]);
+  for (const ua of [iv[0] + 0.55, iv[1] - 0.55]) {
+    const [bx, , bz] = g.point(ua, 0);
+    features.push({ t: 'buttress', o: pt([bx, ground(bx, bz) - 0.4, bz]), n: nrm(g), w: 1.1, d: 1.7, h: r2(Math.min(18, col.top - gy)) });
+  }
+  for (const h of west) {
+    if (h.y0 > gy + 1 || h.point(h.u0, 0)[0] > 75) continue; // the west massif only
+    for (const [a, b] of intervals(h, gy + 1)) {
+      if (b - a < 1.5) continue;
+      const [ax, , az] = h.point(a, 0), [bx, , bz] = h.point(b, 0);
+      features.push({ t: 'facing', a: pt([ax, Math.min(ground(ax, az), ground(bx, bz)) - 0.3, az]), b: pt([bx, 0, bz]), n: nrm(h), top: r2(Math.max(ground(ax, az), ground(bx, bz)) + 7.5) });
+    }
+  }
+  // the tower's outer corner buttress
+  const tw = west.filter((h) => on(h, 68.7, -928.9)).sort((a, b) => b.area - a.area)[0];
+  if (tw) {
+    const [bx, , bz] = tw.point(tw.u0 + 0.6, 0), [cx, , cz] = tw.point(tw.u1 - 0.6, 0);
+    const end = Math.abs(bz + 925.6) < Math.abs(cz + 925.6) ? [bx, bz] : [cx, cz];
+    features.push({ t: 'buttress', o: pt([end[0], ground(end[0], end[1]) - 0.4, end[1]]), n: nrm(tw), w: 1.2, d: 1.8, h: 20 });
+  }
+}
+
 const BAY = 5.2;
 let nLancets = 0, nButtress = 0, nBands = 0;
 for (const g of facets) {
@@ -267,6 +306,7 @@ for (const g of facets) {
         if (!col) continue;
         const top = col.top - 0.8;
         if (!g.rectCovered(ub - 0.4, ub + 0.4, gy + 0.3, top) || !openAir(g, ub, gy + 0.5, 1.2)) continue;
+        if (reserved.some(([h, a, b]) => h === g && ub > a && ub < b)) continue; // portal bays keep their own
         const [bx, , bz] = g.point(ub, 0);
         features.push({ t: 'buttress', o: pt([bx, ground(bx, bz) - 0.4, bz]), n: nrm(g), w: 0.9, d: r2(Math.min(1.6, 0.6 + 0.06 * (top - gy))), h: r2(top - ground(bx, bz) + 0.4) });
         nButtress++;
@@ -315,11 +355,37 @@ fx /= fRing.length - 1; fz /= fRing.length - 1;
 let fr = 0;
 for (const [x, z] of fRing) fr = Math.max(fr, Math.hypot(x - fx, z - fz));
 
+// ------------------------------------------------------------------ terrace parapets (cathedral terrace, Esplanade du Château)
+const parapets = [];
+{
+  const roadPts = roads.ways.map((w) => w.pts);
+  const props = read('public/data/props/props.json');
+  const propsWalls = [...props.walls, ...props.fences].map((w) => w.slice(1).map((v) => v * props.unit));
+  const geomOf = (e) => e.geometry.flatMap((g) => { const p = wgs84ToLocal(g.lat, g.lon); return [p.x, p.z]; });
+  const osmWalls = osm.elements.filter((e) => e.type === 'way' && /^(wall|retaining_wall)$/.test(e.tags?.barrier ?? '') && e.geometry).map(geomOf);
+  const parTris = await lod2Triangles(25, -1210, 180, -850);
+  const stairs = pieces.map((p) => p.pts);
+  const nearStairs = (x, z) => stairs.some((P) => { for (let i = 0; i + 3 < P.length; i += 2) { const ax = P[i], az = P[i + 1], dx = P[i + 2] - ax, dz = P[i + 3] - az, l2 = dx * dx + dz * dz; const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0; if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 2.5) return true; } return false; });
+  const lines = [...osmParapets(hf, { osmWalls, propsWalls, roads: roadPts }),
+    ...findParapets(hf, { roads: roadPts, walls: osmWalls, tris: parTris }).map((l) => ({ ...l, pts: l.pts.map((p) => ({ x: p.x, z: p.z, y: p.y, low: hf.getHeight(p.x + p.dx * 1.5, p.z + p.dz * 1.5) })) }))];
+  const kept = [];
+  for (const l of lines) {
+    let run = [];
+    const flush = () => { if (run.length >= 5) { parapets.push({ zone: l.zone, pts: run.flatMap((p) => [r2(p.x), r2(p.y), r2(p.z), r2(p.low)]) }); kept.push(...run); } run = []; };
+    for (const p of l.pts) {
+      if (nearStairs(p.x, p.z) || kept.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.9)) { flush(); continue; }
+      run.push(p);
+    }
+    flush();
+  }
+}
+
 const out = {
   version: 1,
   source: 'OpenStreetMap contributors (ways, outlines); swisstopo swissBUILDINGS3D 3.0 (cathedral walls, canopies)',
   escaliers: { pieces, clear, roadWays: [23395578, 1494277834, 302056840, 302056842, 1493604434, 302056845] },
   cathedral: { id: CATH_ID, features },
+  parapets,
   fountains: [{ id: 'justice', name: 'Fontaine de la Justice', x: r2(fx), z: r2(fz), r: r2(fr) }],
 };
 fs.mkdirSync(new URL('public/data/heroes/', ROOT), { recursive: true });

@@ -1,0 +1,32 @@
+[
+{
+"name": "hf-a",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-560,840);__game.setCamera(-562.6,g+1.62,837.6,-562.6,g+1.52,840);const c=__game.ctx.camera;c.fov=40;c.updateProjectionMatrix();})()",
+"wait": 1500
+},
+{
+"name": "hf-b",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-560,840);__game.setCamera(-559.6,g+1.62,837.6,-559.6,g+1.52,840);const c=__game.ctx.camera;c.fov=40;c.updateProjectionMatrix();})()",
+"wait": 1500
+},
+{
+"name": "hf-c",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-560,840);__game.setCamera(-556.8,g+1.62,837.6,-556.8,g+1.52,840);const c=__game.ctx.camera;c.fov=40;c.updateProjectionMatrix();})()",
+"wait": 1500
+},
+{
+"name": "h-back",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-560,840);__game.setCamera(-561,g+1.65,842.8,-561,g+1.5,840);const c=__game.ctx.camera;c.fov=45;c.updateProjectionMatrix();})()",
+"wait": 1500
+},
+{
+"name": "h-3q",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-560,840);__game.setCamera(-565.6,g+1.65,837.8,-562.4,g+1.5,840);const c=__game.ctx.camera;c.fov=40;c.updateProjectionMatrix();})()",
+"wait": 1500
+},
+{
+"name": "h-5m",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-560,840);__game.setCamera(-560,g+1.75,835,-560,g+1.35,840);const c=__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();})()",
+"wait": 1500
+}
+]

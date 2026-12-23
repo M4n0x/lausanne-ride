@@ -166,3 +166,45 @@ test('pontoons: geometry from the data, all materials defined', () => {
   assert.ok(k.triangleCount < 8000);
   assert.ok(NPARTS > PART.PONTOON_SIDE);
 });
+
+test('no two moored hulls touch (oriented rectangles, 0.15 m margin each)', () => {
+  const boats = decodeMoored(data.moored);
+  const corners = (b) => {
+    const hx = Math.sin(b.h), hz = -Math.cos(b.h), L = b.len / 2 + 0.1, B = b.beam / 2 + 0.1;
+    return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([s, t]) => [b.x + hx * L * s - hz * B * t, b.z + hz * L * s + hx * B * t]);
+  };
+  const sep = (A, B) => {
+    for (const P of [A, B]) for (let i = 0; i < 4; i++) {
+      const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % 4], nx = z0 - z1, nz = x1 - x0;
+      const pa = A.map(([x, z]) => x * nx + z * nz), pb = B.map(([x, z]) => x * nx + z * nz);
+      if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) return true;
+    }
+    return false;
+  };
+  let hits = 0;
+  for (let i = 0; i < boats.length; i++) for (let j = i + 1; j < boats.length; j++) {
+    const a = boats[i], b = boats[j];
+    if (Math.hypot(a.x - b.x, a.z - b.z) > (a.len + b.len) / 2 + 1) continue;
+    if (!sep(corners(a), corners(b))) hits++;
+  }
+  assert.equal(hits, 0);
+  // variety: several hull colours, rig heights and finishes in use
+  assert.ok(new Set(boats.map((b) => b.hull)).size >= 8);
+  assert.ok(Math.max(...boats.map((b) => b.mast)) - Math.min(...boats.map((b) => b.mast)) > 0.2);
+  assert.ok(boats.some((b) => b.finish & 1) && boats.some((b) => b.finish & 2));
+});
+
+test('CGN landing gear: stage deck, piles, bollards, ropes, gangways, hut, signs', async () => {
+  const { buildLanding, toSteamerFrame, mergeMeshes, STAGE } = await import('../src/world/boats/landing.js');
+  const k = buildLanding(data.steamer);
+  checkMesh(k, 'landing');
+  const parts = new Set(k.part);
+  for (const p of [PART.SDECK, PART.PILE, PART.BLACK, PART.ROPE, PART.RAIL, PART.WINDOWS, PART.SIGN, PART.SWHITE]) assert.ok(parts.has(p), `part ${p}`);
+  // the hut and signs stand on the stage deck (inside its ring), not over the water
+  const R = STAGE.ring;
+  const inside = (x, z) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, zi] = R[i], [xj, zj] = R[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
+  for (let i = 0; i < k.vertexCount; i++) if (k.part[i] === PART.WINDOWS || k.part[i] === PART.SIGN) assert.ok(inside(k.position[i * 3], k.position[i * 3 + 2]) || k.position[i * 3 + 1] > 3.5, 'on the deck');
+  const m = mergeMeshes(buildSteamer(data.steamer), toSteamerFrame(k, data.steamer));
+  checkMesh(m, 'steamer+landing');
+  assert.ok(m.triangleCount < 9000);
+});

@@ -20,6 +20,11 @@
    "what": "bus stops",
    "source": "public/data/roads/busstops.json (OSM)",
    "licence": "ODbL"
+  },
+  {
+   "what": "stop sides, prop clearance",
+   "source": "public/data/roads/roads.json platforms, public/data/props/props.json, public/data/docks/docks.json (OSM)",
+   "licence": "ODbL"
   }
  ],
  "notes": "No third-party meshes, textures or motion capture are used."

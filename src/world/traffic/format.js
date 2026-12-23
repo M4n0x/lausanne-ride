@@ -48,12 +48,41 @@ export const BUS_SECTIONS = {
 export const POLE_BASE = { fromFront: 8.0, y: 3.62, x: 0.32, len: 6.1 }; // trolley poles on the front section
 
 /**
+ * Bus close-up detail texture (material.js createBusDetailTexture, sampled with pbr.w 5 = window with the
+ * interior behind it, 6 = body panel detail). Along the bus: u = distance from the section front / LEN.
+ *   body:     v0..v1 ↔ height y0..y1 (panel seams, grime, streaks; multiplies paint and livery)
+ *   interior: v0..v1 ↔ window band y0..y1 (seats, stanchions, ceiling lights, far-side windows; emissive)
+ *   cab:      u0..u1 × v0..v1 ↔ windscreen x −W..W, y0..y1 (dashboard, driver's seat, the aisle)
+ */
+export const BUS_TEX = {
+  LEN: 12.4,
+  body: { v0: 0.0, v1: 0.48, y0: 0.3, y1: 3.1 },
+  interior: { v0: 0.5, v1: 0.84, y0: 1.26, y1: 2.64 },
+  cab: { u0: 0.0, u1: 0.5, v0: 0.86, v1: 0.995, y0: 0.95, y1: 2.8 },
+  SEAM: 1.37, // body panel pitch (m)
+};
+
+/**
+ * Plate / decal atlas (material.js createPlateTexture, 1024²): PLATE_UV.rows rows of plates, row k at
+ * v = k × rowH (row 0 = the rects below; the material adds rowH × the car's plate variant), the tl decal on top,
+ * plain white in the top-right corner. Rects are [u0, v0, u1, v1] with the plates' real aspect ratios.
+ */
+export const PLATE_UV = {
+  rows: 8, rowH: 0.1,
+  rear: [0.004, 0.004, 0.454, 0.0956],     // 500 × 110 mm
+  front: [0.47, 0.0125, 0.75, 0.0875],     // 300 × 80
+  tall: [0.775, 0.0, 0.965, 0.1],          // 300 × 160
+  decal: [0.0, 0.8, 0.32, 1.0],            // "tl" patch (buses)
+  white: [0.98, 0.98],
+};
+
+/**
  * Paint colours (linear-ish sRGB 0..1) + metallic flag. Index = colour id in parked.json.
- * Swiss fleet: mostly white, black, greys and silver; some dark blue and red; a few greens / beige.
+ * Lausanne street mix: mostly grey, black, white and silver; some dark blue; a few red, dark green, beige.
  */
 export const COLOURS = [
-  { name: 'white', rgb: [0.86, 0.87, 0.87], metal: 0 },
-  { name: 'pearl', rgb: [0.80, 0.80, 0.77], metal: 1 },
+  { name: 'white', rgb: [0.78, 0.79, 0.79], metal: 0 },
+  { name: 'pearl', rgb: [0.74, 0.74, 0.71], metal: 1 },
   { name: 'silver', rgb: [0.62, 0.64, 0.66], metal: 1 },
   { name: 'grey', rgb: [0.36, 0.37, 0.38], metal: 1 },
   { name: 'anthracite', rgb: [0.15, 0.155, 0.165], metal: 1 },
@@ -63,8 +92,9 @@ export const COLOURS = [
   { name: 'darkgreen', rgb: [0.07, 0.12, 0.09], metal: 1 },
   { name: 'beige', rgb: [0.52, 0.47, 0.38], metal: 1 },
 ];
-// few true blacks: from above a black car reads as a hole/shadow; anthracite and dark grey instead
-export const COLOUR_WEIGHTS = [0.2, 0.06, 0.14, 0.16, 0.14, 0.09, 0.09, 0.05, 0.03, 0.04];
+// ≈ 30 % greys, 24 % white / pearl, 15 % black, 12 % silver, 9 % blue, 5 % red, 3 % green, 2 % beige
+// (black reads as a car, not a hole, now that the paint reflects the street: material.js streetReflection)
+export const COLOUR_WEIGHTS = [0.19, 0.05, 0.12, 0.17, 0.13, 0.15, 0.09, 0.05, 0.03, 0.02];
 export const TYPE_WEIGHTS = [0.3, 0.18, 0.2, 0.25, 0.07]; // moving traffic (buses are spawned separately)
 
 /** parked.json → [{ x, z, heading (rad), type, colour }] */

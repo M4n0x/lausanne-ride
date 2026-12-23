@@ -1,0 +1,145 @@
+[
+ {
+  "name": "gare-1",
+  "cam": [
+   -449,
+   451.5,
+   -389.5,
+   -411.5,
+   455,
+   -342.6
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=51.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "gare-2",
+  "cam": [
+   -470,
+   449.5,
+   -368,
+   -400,
+   457,
+   -350
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=51.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "gare-3",
+  "cam": [
+   -360,
+   449.8,
+   -350,
+   -420,
+   458,
+   -335
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=51.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "front-hall",
+  "cam": [
+   -355.68,
+   450.74,
+   -373.94,
+   -364.75,
+   459.4,
+   -332.93
+  ],
+  "wait": 2500,
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=62;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()"
+ },
+ {
+  "name": "oblique-east",
+  "cam": [
+   -251.52,
+   450.96,
+   -331.66,
+   -349.01,
+   456.4,
+   -322.5
+  ],
+  "wait": 2500,
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()"
+ },
+ {
+  "name": "oblique-west",
+  "cam": [
+   -462.79,
+   449.83,
+   -370.22,
+   -383.42,
+   456.4,
+   -330.12
+  ],
+  "wait": 2500,
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()"
+ },
+ {
+  "name": "close-hall",
+  "cam": [
+   -369.54,
+   449.58,
+   -348.33,
+   -364.75,
+   454.4,
+   -332.93
+  ],
+  "wait": 2500,
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=70;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()"
+ },
+ {
+  "name": "aerial",
+  "cam": [
+   -446.6,
+   587.4,
+   -518.44,
+   -372.65,
+   452.4,
+   -297.23
+  ],
+  "wait": 2500,
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=45;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()"
+ },
+ {
+  "name": "platform-hall",
+  "cam": [
+   -424.22,
+   449.4,
+   -280.58,
+   -347.19,
+   452,
+   -258.42
+  ],
+  "wait": 2500,
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=65;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()"
+ },
+ {
+  "name": "hall-west",
+  "cam": [
+   -530.15,
+   448.73,
+   -334.14,
+   -463.4,
+   456,
+   -288.64
+  ],
+  "wait": 2500,
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()"
+ },
+ {
+  "name": "platform-1",
+  "cam": [
+   -329.88,
+   449.4,
+   -290.33,
+   -417.11,
+   451,
+   -312.71
+  ],
+  "wait": 2500,
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()"
+ }
+]

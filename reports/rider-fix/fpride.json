@@ -1,0 +1,9 @@
+[
+ {"name":"f1-riponne-2s","teleport":[-50,-1085,3.14159],"eval":"window.p=__game.ctx.player;p.cameraRig.setMode('first');p.inputOverride={throttle:1,boost:true}","wait":2500},
+ {"name":"f2-riponne-5s","wait":2500},
+ {"name":"f3-riponne-7s","wait":2000},
+ {"name":"f4-brake-at-speed","eval":"p.inputOverride={brake:true}","wait":350},
+ {"name":"f5-brake-turn","eval":"p.inputOverride={brake:true,steer:0.6}","wait":300},
+ {"name":"f6-cobbles","teleport":[-50,-842,1.2],"eval":"p.inputOverride={throttle:1}","wait":4000},
+ {"name":"f7-stairs-push","teleport":[-8.4,-873,0.2],"eval":"p.cameraRig.setMode('first');p.inputOverride={throttle:1}","wait":5000}
+]

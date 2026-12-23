@@ -1,0 +1,4 @@
+[
+ {"name":"warm","eval":"(()=>{const g=__game.ctx.heightfield.getHeight(-50,-590);__game.setCamera(-40,g+12,-568,-56,g+0.5,-597);})()","wait":6000},
+ {"name":"stf-stop","eval":"(()=>{const g=__game.ctx.heightfield.getHeight(-50,-590);__game.setCamera(-40,g+12,-568,-56,g+0.5,-597);const c=__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();})()","wait":14000}
+]

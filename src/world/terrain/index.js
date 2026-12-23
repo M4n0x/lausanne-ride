@@ -10,7 +10,7 @@
 import {
   buildChunkArrays, chunkCounts, chunkExtents, chunkEdgeError, chunkVertexRange, rewriteUVs, lakeFlagsFromMask, LOD_STEPS,
 } from './geometry.js';
-import { groundUniforms, patchGroundMaterial, loadGroundPbr } from './ground-shader.js';
+import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses } from './ground-shader.js';
 import { loadPbrImages } from '../../core/pbr.js';
 import { loadWaterMask } from '../water/mask.js';
 import { createImagery } from '../imagery/service.js';
@@ -346,6 +346,12 @@ export default {
               .then((r) => { instance.groundPbr = r; })
               .catch((err) => console.warn('[terrain] ground PBR unavailable', err)), 2500);
           }
+          // lawn mask + sports pitches (Wave 9), after the PBR sets
+          if (nearDetail) {
+            setTimeout(() => loadGroundClasses(ctx, ground)
+              .then((r) => { instance.groundClasses = r; })
+              .catch((err) => console.warn('[terrain] ground classes unavailable', err)), 4000);
+          }
         }
         updateGroups();
       },
@@ -369,6 +375,7 @@ export default {
         for (const g of groups) { for (const gg of Object.values(g.geoms)) gg.dispose(); g.mesh.material?.dispose(); }
         for (const sh of atlas?.sheets ?? []) { sh.tex.image?.close?.(); sh.tex.dispose(); }
         for (const t of instance.groundPbr?.textures ?? []) t.dispose();
+        for (const t of instance.groundClasses?.textures ?? []) t.dispose();
         imagery?.dispose?.();
       },
     };

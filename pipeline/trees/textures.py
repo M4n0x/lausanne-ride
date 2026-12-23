@@ -71,9 +71,9 @@ def compose(im, leaves, kind, count, size):
             stamp(im, pick(), x, y, s, ang, k)
 
 # species order: target mean leaf colour (sRGB) = olive / blue-green, linear albedo about 0.08-0.11
-LEAVES = [('010', 'leaf', (78, 94, 46), 115, .15), ('004', 'leaf', (66, 88, 44), 170, .115), ('014', 'palmate', (58, 80, 38), 42, .15),
-          ('010', 'leaf', (68, 90, 42), 135, .13), ('001', 'leaf', (86, 106, 54), 190, .085), ('004', 'leaf', (76, 96, 50), 180, .095),
-          ('019', 'fir', (40, 62, 44), 70, .34), ('019', 'tuft', (58, 80, 56), 45, .22), ('019', 'fir', (66, 90, 80), 85, .28)]
+LEAVES = [('010', 'leaf', (92, 108, 66), 200, .11), ('004', 'leaf', (84, 106, 64), 300, .085), ('014', 'palmate', (70, 92, 54), 70, .115),
+          ('010', 'leaf', (82, 102, 60), 230, .095), ('001', 'leaf', (102, 118, 74), 290, .068), ('004', 'leaf', (90, 110, 68), 290, .072),
+          ('019', 'fir', (52, 74, 56), 75, .33), ('019', 'tuft', (70, 90, 68), 50, .21), ('019', 'fir', (82, 104, 96), 90, .27)]
 
 def leaf_tile(spec):
     n, kind, target, count, size = spec
@@ -84,10 +84,11 @@ def leaf_tile(spec):
     a[..., :3] = np.clip(a[..., :3] * (np.array(target) / a[..., :3][solid].mean(0)), 0, 255)
     return finish(a)
 
-def bark_tile(name, target, sat):
+def bark_tile(name, target, sat, contrast=1.0):
     a = np.asarray(Image.open(RAW / name / 'diff.jpg').convert('RGB').resize((T, T), Image.LANCZOS)).astype(np.float32)
     grey = a.mean(2, keepdims=True)
     a = grey + (a - grey) * sat
+    a = a.mean((0, 1)) + (a - a.mean((0, 1))) * contrast
     a *= np.array(target) / a.reshape(-1, 3).mean(0)
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA')
 
@@ -110,8 +111,8 @@ def finish(a):
 
 def main():
     tiles = [leaf_tile(spec) for spec in LEAVES]
-    tiles += [bark_tile('bark_platanus', (150, 142, 122), .65), bark_tile('bark_brown_02', (92, 82, 68), .7), birch(),
-              bark_tile('pine_bark', (90, 72, 58), .75)]
+    tiles += [bark_tile('bark_platanus', (178, 172, 154), .65, .6), bark_tile('bark_brown_02', (150, 142, 126), .65), birch(),
+              bark_tile('pine_bark', (122, 100, 82), .7)]
     atlas = Image.new('RGBA', (4 * T, 4 * T), (80, 104, 48, 0))
     for i, t in enumerate(tiles):
         atlas.paste(t, ((i % 4) * T, (i // 4) * T))

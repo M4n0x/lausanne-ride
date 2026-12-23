@@ -1,0 +1,419 @@
+{
+ "ready": true,
+ "loadMs": 2852,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 38,
+  "layers": {
+   "rail": 14,
+   "metro": 14,
+   "signs": 19,
+   "boats": 19,
+   "people": 52,
+   "grass": 53,
+   "traffic": 65,
+   "docks": 84,
+   "props": 200,
+   "landmarks": 254,
+   "heroes": 305,
+   "audio": 306,
+   "hero-ouchy": 321,
+   "hero-gare": 332,
+   "hero-palud": 490,
+   "hero-flon": 494,
+   "trees": 533,
+   "horizon": 814,
+   "sky": 961,
+   "terrain": 992,
+   "buildings": 1024,
+   "hero-stfrancois": 1094,
+   "clouds": 1354,
+   "water": 1374,
+   "roads": 1514
+  },
+  "colliders": {
+   "traffic": 54,
+   "metro": 56,
+   "roads": 79,
+   "docks": 84,
+   "heroes": 258,
+   "rail": 258,
+   "hero-ouchy": 316,
+   "hero-gare": 331,
+   "hero-stfrancois": 338,
+   "hero-flon": 365,
+   "hero-palud": 374,
+   "props": 414,
+   "trees": 533,
+   "buildings": 648
+  },
+  "ready": 2656,
+  "warmup": 1043
+ },
+ "errors": [],
+ "frames": 3572,
+ "loaded": {
+  "requests": 166,
+  "bytes": 25286429,
+  "failed": 0
+ },
+ "render": {
+  "calls": 127,
+  "triangles": 4324170,
+  "geometries": 343,
+  "textures": 265
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/oldtown/c01-palud-square-chase.png",
+   "calls": 195,
+   "triangles": 6346054,
+   "state": "ride",
+   "player": {
+    "x": -55,
+    "y": 491,
+    "z": -848,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c02-palud-hdv-front.png",
+   "calls": 134,
+   "triangles": 4912641,
+   "state": "debug",
+   "player": {
+    "x": -55,
+    "y": 491,
+    "z": -848,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c03-palud-hdv-closeup.png",
+   "calls": 128,
+   "triangles": 4651048,
+   "state": "debug",
+   "player": {
+    "x": -55,
+    "y": 491,
+    "z": -848,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c04-palud-fountain-front.png",
+   "calls": 135,
+   "triangles": 4858201,
+   "state": "debug",
+   "player": {
+    "x": -55,
+    "y": 491,
+    "z": -848,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c05-palud-fountain-angle.png",
+   "calls": 127,
+   "triangles": 4438330,
+   "state": "debug",
+   "player": {
+    "x": -55,
+    "y": 491,
+    "z": -848,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c06-escaliers-bottom.png",
+   "calls": 182,
+   "triangles": 5822718,
+   "state": "ride",
+   "player": {
+    "x": -8,
+    "y": 496.5,
+    "z": -877.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c07-escaliers-inside-mid.png",
+   "calls": 126,
+   "triangles": 4594562,
+   "state": "ride",
+   "player": {
+    "x": 2,
+    "y": 504.8,
+    "z": -893.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c08-escaliers-pushing.png",
+   "calls": 181,
+   "triangles": 6228156,
+   "state": "ride",
+   "player": {
+    "x": 4.5,
+    "y": 506.2,
+    "z": -896,
+    "speed": 1.3
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c09-escaliers-stop-push.png",
+   "calls": 126,
+   "triangles": 4603345,
+   "state": "ride",
+   "player": {
+    "x": 4.7,
+    "y": 506.3,
+    "z": -896.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c10-escaliers-upper-chase.png",
+   "calls": 127,
+   "triangles": 4346489,
+   "state": "ride",
+   "player": {
+    "x": 31.5,
+    "y": 515.2,
+    "z": -921,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c11-escaliers-exterior-cam.png",
+   "calls": 123,
+   "triangles": 4491299,
+   "state": "debug",
+   "player": {
+    "x": 31.5,
+    "y": 515.2,
+    "z": -921,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c12-cathedrale-west-portal.png",
+   "calls": 198,
+   "triangles": 5968312,
+   "state": "debug",
+   "player": {
+    "x": 31.5,
+    "y": 515.2,
+    "z": -921,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c13-cathedrale-south-wide.png",
+   "calls": 125,
+   "triangles": 4334943,
+   "state": "debug",
+   "player": {
+    "x": 31.5,
+    "y": 515.2,
+    "z": -921,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c14-cathedrale-terrace-chase.png",
+   "calls": 127,
+   "triangles": 4451095,
+   "state": "ride",
+   "player": {
+    "x": 49,
+    "y": 525.8,
+    "z": -892,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c15-cathedrale-north-side.png",
+   "calls": 196,
+   "triangles": 5225966,
+   "state": "debug",
+   "player": {
+    "x": 49,
+    "y": 525.8,
+    "z": -892,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c16-rumine-front-wide.png",
+   "calls": 150,
+   "triangles": 5243390,
+   "state": "debug",
+   "player": {
+    "x": 49,
+    "y": 525.8,
+    "z": -892,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c17-rumine-portico-close.png",
+   "calls": 150,
+   "triangles": 5061142,
+   "state": "debug",
+   "player": {
+    "x": 49,
+    "y": 525.8,
+    "z": -892,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c18-rumine-missing-wall-back.png",
+   "calls": 104,
+   "triangles": 4488822,
+   "state": "debug",
+   "player": {
+    "x": 49,
+    "y": 525.8,
+    "z": -892,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c19-riponne-ramp-glitch.png",
+   "calls": 145,
+   "triangles": 5285201,
+   "state": "debug",
+   "player": {
+    "x": 49,
+    "y": 525.8,
+    "z": -892,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c20-chateau-st-maire-south.png",
+   "calls": 93,
+   "triangles": 3943505,
+   "state": "debug",
+   "player": {
+    "x": 49,
+    "y": 525.8,
+    "z": -892,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c21-chateau-st-maire-west.png",
+   "calls": 104,
+   "triangles": 4207297,
+   "state": "debug",
+   "player": {
+    "x": 49,
+    "y": 525.8,
+    "z": -892,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c22-bessieres-on-bridge-chase.png",
+   "calls": 133,
+   "triangles": 4974002,
+   "state": "ride",
+   "player": {
+    "x": 157,
+    "y": 512.9,
+    "z": -815,
+    "speed": 2.24
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c23-bessieres-arch-side.png",
+   "calls": 111,
+   "triangles": 4228529,
+   "state": "debug",
+   "player": {
+    "x": 157,
+    "y": 512.9,
+    "z": -815,
+    "speed": 2.24
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c24-bessieres-arch-other-side.png",
+   "calls": 182,
+   "triangles": 5206696,
+   "state": "debug",
+   "player": {
+    "x": 157,
+    "y": 512.9,
+    "z": -815,
+    "speed": 2.24
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c25-rider-setup.png",
+   "calls": 140,
+   "triangles": 4614464,
+   "state": "ride",
+   "player": {
+    "x": -52,
+    "y": 491.1,
+    "z": -846,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c26-rider-closeup-front.png",
+   "calls": 134,
+   "triangles": 4715403,
+   "state": "debug",
+   "player": {
+    "x": -52,
+    "y": 491.1,
+    "z": -846,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c27-rider-closeup-side.png",
+   "calls": 127,
+   "triangles": 4297834,
+   "state": "debug",
+   "player": {
+    "x": -52,
+    "y": 491.1,
+    "z": -846,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c28-rider-first-person.png",
+   "calls": 127,
+   "triangles": 4346718,
+   "state": "debug",
+   "player": {
+    "x": -52,
+    "y": 491.1,
+    "z": -846,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/c29-rider-pedalling.png",
+   "calls": 127,
+   "triangles": 4324170,
+   "state": "debug",
+   "player": {
+    "x": -52,
+    "y": 491.1,
+    "z": -846,
+    "speed": 0
+   }
+  }
+ ]
+}

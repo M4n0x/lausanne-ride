@@ -2,13 +2,16 @@
 // Placement: LiDAR crowns (lidar.py) + OSM species hints (extract.py), minus roads, buildings, lake and docks
 // -> public/data/trees/trees.bin.gz
 import fs from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import assets from '../../src/core/assets.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { CollisionWorld, pointInRing } from '../../src/physics/collision.js';
+import { decodeAreas } from '../../src/world/roads/build.js';
 import { registerColliders as buildings } from '../../src/world/buildings/colliders.js';
 import { dockLayout } from '../../src/world/docks/layout.js';
-import { encodeTrees, TYPE } from '../../src/world/trees/format.js';
+import { loadExclusions } from './exclusions.mjs';
+import { createModels, leafBottom, VARIANTS } from '../../src/world/trees/geometry.js';
+import { encodeTrees, LIFT, SPECIES_COUNT, TYPE } from '../../src/world/trees/format.js';
 
 const root = new URL('../../', import.meta.url);
 const input = JSON.parse(fs.readFileSync(new URL('data-raw/trees/local.json', root)));
@@ -127,6 +130,7 @@ function species(c, tags) {
 
 // ---------------------------------------------------------------- placement
 const trees = [];
+const REPLANTED = [[-600, -880, -430, -780]]; // x0, z0, x1, z1: Esplanade du Flon
 const stats = { lidar: 0, osmOnly: 0, moved: 0, dropped: 0 };
 // Trunks stay out of every rideable corridor: nudge (the crown still covers the same spot), else drop.
 function nudge(x, z, reach) {
@@ -146,9 +150,11 @@ function nudge(x, z, reach) {
 function put(c, tags, src) {
   const p = nudge(c.x, c.z, Math.max(2, Math.min(c.r, 5)));
   if (!p || !inCore(...p)) { stats.dropped++; return; }
-  const type = species(c, tags);
+  // replanted squares: LiDAR heights are right, but the crowns are young and open (flon-1/2 photos)
+  const young = src === 'osmOnly' || (c.h <= 12 && REPLANTED.some(([x0, z0, x1, z1]) => c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1));
+  const type = young ? TYPE.YOUNG : species(c, tags);
   trees.push({ x: Math.round(p[0] * 10) / 10, z: Math.round(p[1] * 10) / 10, height: c.h,
-    radius: Math.max(1, c.h * 0.29, Math.min(c.r * 1.15, c.h * 0.6, 11)), type, seed: Math.floor(rnd() * 256), rgb: c.rgb });
+    radius: young ? Math.max(1.1, Math.min(c.r * 0.85, c.h * 0.22)) : Math.max(1, c.h * 0.29, Math.min(c.r * 1.15, c.h * 0.6, 11)), type, seed: Math.floor(rnd() * 256), rgb: c.rgb });
   const last = trees[trees.length - 1];
   if (type === TYPE.PLANE) last.radius = Math.max(last.radius, Math.min(last.height * 0.4, 7));
   stats[src]++;
@@ -159,6 +165,97 @@ for (const n of input.trees) {
   if (!inCore(n.x, n.z) || crownAt(n.x, n.z, 4.5)) continue;
   put({ x: n.x, z: n.z, h: range(4, 6), r: range(1.2, 2), peaked: 0.2, lum: 255, rgb: meanRgb }, n.tags, 'osmOnly');
 }
+
+// last pass (placement and seeds above stay as they were): nothing on track, platforms or street furniture
+const occupied = await loadExclusions(), removed = {};
+for (let i = trees.length - 1; i >= 0; i--) {
+  const why = occupied(trees[i].x, trees[i].z);
+  if (why) { removed[why] = (removed[why] || 0) + 1; trees.splice(i, 1); }
+}
+console.log({ removed });
+
+// Steep banks and walls: move to the nearest gentle spot (top or foot of the bank), else drop.
+const slope = (x, z) => Math.hypot(hf.getHeight(x + 1, z) - hf.getHeight(x - 1, z), hf.getHeight(x, z + 1) - hf.getHeight(x, z - 1)) / 2;
+const STEEP = Math.tan(35 * Math.PI / 180);
+const steep = { moved: 0, dropped: 0 };
+for (let i = trees.length - 1; i >= 0; i--) {
+  const t = trees[i];
+  if (slope(t.x, t.z) <= STEEP) continue;
+  let spot = null;
+  for (let d = 1; d <= 6 && !spot; d++) {
+    for (let a = 0; a < 16 && !spot; a++) {
+      const x = Math.round((t.x + Math.cos(a * Math.PI / 8) * d) * 10) / 10, z = Math.round((t.z + Math.sin(a * Math.PI / 8) * d) * 10) / 10;
+      if (slope(x, z) < STEEP * 0.8 && !roadHit(x, z, CLEAR) && !inBuilding(x, z) && !hf.isLake(x, z) && !nearDock(x, z) && !occupied(x, z) && inCore(x, z)) spot = [x, z];
+    }
+  }
+  if (spot) { [t.x, t.z] = spot; steep.moved++; } else { trees.splice(i, 1); steep.dropped++; }
+}
+// Saplings have no roots to hold a bank: drop any with a face steeper than 35 degrees within 3 m.
+const onBank = (t) => Array.from({ length: 16 }, (_, a) => [Math.cos(a * Math.PI / 8), Math.sin(a * Math.PI / 8)])
+  .some(([c, n]) => [1.5, 3].some((d) => Math.abs(hf.getHeight(t.x + c * d, t.z + n * d) - hf.getHeight(t.x, t.z)) / d > STEEP));
+for (let i = trees.length - 1; i >= 0; i--) if (trees[i].type === TYPE.YOUNG && onBank(trees[i])) { trees.splice(i, 1); steep.dropped++; }
+console.log({ steep });
+
+// Bus clearance: where a crown reaches over a drivable lane, nothing may hang below 4.5 m above the road.
+const lanes = new Map();
+const addLane = (p, half) => {
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const g = [p[i], p[i + 1], p[i + 2], p[i + 3], half];
+    for (let a = Math.floor((Math.min(g[0], g[2]) - 16) / CELL); a <= Math.floor((Math.max(g[0], g[2]) + 16) / CELL); a++)
+      for (let b = Math.floor((Math.min(g[1], g[3]) - 16) / CELL); b <= Math.floor((Math.max(g[1], g[3]) + 16) / CELL); b++) {
+        const k = `${a},${b}`; if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(g);
+      }
+  }
+};
+const DRIVABLE = /^(primary|secondary|tertiary|residential|unclassified|living_street|service|busway|bus_guideway)(_link)?$/;
+for (const w of roads.ways) if (!w.tunnel && !w.indoor && DRIVABLE.test(w.kind)) addLane(w.pts, w.width / 2);
+for (const l of JSON.parse(fs.readFileSync(new URL('public/data/traffic/network.json', root))).links) addLane(l[8], l[3] / 2);
+const models = [createModels(0), createModels(1)];
+const lowest = Array.from({ length: SPECIES_COUNT }, (_, type) =>
+  Math.min(...models.flatMap((m) => Array.from({ length: VARIANTS }, (_, v) => leafBottom(m[type * VARIANTS + v])))));
+const clearance = { lift1: 0, lift2: 0, narrowed: 0 };
+for (const t of trees) {
+  // highest road surface under this crown, and the distance to the nearest lane edge
+  let gap = Infinity, road = -Infinity;
+  for (const [x0, z0, x1, z1, half] of lanes.get(`${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`) || []) {
+    const dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz || 1)));
+    const px = x0 + dx * u, pz = z0 + dz * u, d = Math.hypot(t.x - px, t.z - pz) - half;
+    gap = Math.min(gap, d);
+    if (d < t.radius * 1.2) road = Math.max(road, hf.getHeight(px, pz));
+  }
+  if (road === -Infinity) continue;
+  const need = (road + 4.6 - (hf.getHeight(t.x, t.z) - 0.2)) / t.height; // in tree heights
+  if (lowest[t.type] >= need) continue;
+  const lift = LIFT.findIndex((b) => b >= need);
+  if (lift > 0) { t.lift = lift; clearance[`lift${lift}`]++; continue; }
+  // too short to raise: keep the crown beside the lane
+  t.radius = Math.max(1, Math.min(t.radius, gap / 1.2));
+  clearance.narrowed++;
+}
+console.log({ clearance });
+
+// Paving: a tree there gets a cast-iron grate. Paved = in a rendered square, or beside a way with no lawn around.
+const gz = (p) => gunzipSync(fs.readFileSync(new URL(p, root)));
+const grass = gz('public/data/grass/mask.bin.gz'); // u8 density, 2500 x 3000 at 1 m, row 0 = north
+const near3 = [-3, -2, -1, 0, 1, 2, 3];
+const lawn = (x, z) => near3.some((i) => near3.some((j) => grass[(Math.floor(z + 1500) + j) * 2500 + Math.floor(x + 1250) + i] > 0));
+const areaBytes = gz('public/data/roads/areas.bin.gz');
+const areas = decodeAreas(areaBytes.buffer.slice(areaBytes.byteOffset, areaBytes.byteOffset + areaBytes.length));
+const squares = new Map();
+for (const mat of ['pavers', 'asphalt', 'slabs']) {
+  const { xz, idx } = areas[mat] || { idx: [] };
+  for (let i = 0; i < idx.length; i += 3) {
+    const tri = [0, 1, 2].map((k) => [xz[idx[i + k] * 2] / 20, xz[idx[i + k] * 2 + 1] / 20]);
+    const xs = tri.map((p) => p[0]), zs = tri.map((p) => p[1]);
+    for (let a = Math.floor(Math.min(...xs) / 4); a <= Math.floor(Math.max(...xs) / 4); a++)
+      for (let b = Math.floor(Math.min(...zs) / 4); b <= Math.floor(Math.max(...zs) / 4); b++) {
+        const k = `${a},${b}`; if (!squares.has(k)) squares.set(k, []); squares.get(k).push(tri);
+      }
+  }
+}
+const inSquare = (x, z) => (squares.get(`${Math.floor(x / 4)},${Math.floor(z / 4)}`) || []).some((t) => pointInRing(x, z, t.flat()));
+for (const t of trees) t.paved = inSquare(t.x, t.z) || (roadHit(t.x, t.z, 1.6) !== null && !lawn(t.x, t.z));
+console.log({ paved: trees.filter((t) => t.paved).length });
 
 const bin = gzipSync(encodeTrees(trees), { level: 9 });
 fs.mkdirSync(new URL('public/data/trees/', root), { recursive: true });

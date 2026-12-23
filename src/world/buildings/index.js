@@ -8,9 +8,11 @@
 // The facade shader (windows snapped per wall, ground floor / shopfronts, shed roofs) lives in facade.js.
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadMaybeGz } from './load.js';
-import { SHADOW_LAYER } from '../sky/math.js';
+import { SHADOW_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 import { createBuildingMaterial, createSharedUniforms, loadFacadePbr } from './facade.js';
 import { createDetails } from './details.js';
+import { createShopfronts } from './shopfronts.js';
+import { inRing, partsById } from './hide.js';
 import { loadPbrImages } from '../../core/pbr.js';
 
 const FILE = 'buildings/buildings.bin.gz';
@@ -31,7 +33,11 @@ function parseHeader(buf) {
 //   full    every triangle (near)
 //   far     triangles ≥ FAR_AREA m² (beyond FAR_DIST the dropped ones are < 1 px at 1080p)
 //   shadow  triangles ≥ SHADOW_AREA m² (SHADOW_FAR_AREA for far groups) — the shadow-only proxy used while the sun's shadow box is the
-//           big aerial one (half-size > PROXY_MIN_HALF, texel ≥ 0.7 m). Proxies live on SHADOW_LAYER: the main camera never draws them.
+//           big aerial one (half-size > PROXY_MIN_HALF, texel ≥ 0.7 m). Proxies live on SHADOW_PROXY_LAYER (the sky's far
+//           cascade draws only those) and, while aerial, also on SHADOW_LAYER (near cascades); the main camera never draws them.
+// Building replacement (ARCHITECTURE §5.6): header chunk.bld = [[footprint id, triStart, triCount], ...] (one run per
+// building); the triangles of ctx.hiddenBuildings are dropped from all four index buffers (and the details), at build
+// time and again on the 'buildings:hidden' event. Colliders are a separate file and never change.
 const GROUP = 2;
 const FAR_DIST = 900;
 const FAR_AREA = 1.0;
@@ -178,6 +184,9 @@ export default {
         if (ln) gmat.userData.img.uBLean.value.set(lx / ln, lz / ln);
       }
       const m = parts.length === 1 ? { ...parts[0], ranges: [[0, parts[0].idx.length]] } : mergeChunks(parts, origin, scale);
+      // building runs in group triangle units: [id, triStart, triCount] × n
+      const bldRuns = [];
+      for (let k = 0; k < parts.length; k++) for (const [id, s0, n] of parts[k].c.bld || []) bldRuns.push(id, m.ranges[k][0] / 3 + s0, n);
       const areas = triAreas(m.pos, m.idx, scale);
       const ib = new THREE.InterleavedBuffer(m.pos, 4);
       const pAttr = new THREE.InterleavedBufferAttribute(ib, 3, 0, false);
@@ -245,7 +254,7 @@ export default {
       if (shadows) {
         proxy = new THREE.Mesh(shadow, material);
         proxy.name = `buildings-shadow:${label}`;
-        proxy.layers.set(SHADOW_LAYER);
+        proxy.layers.set(SHADOW_PROXY_LAYER);
         proxy.castShadow = true;
         proxy.receiveShadow = false;
         proxy.visible = false;
@@ -258,11 +267,96 @@ export default {
       mesh.castShadow = false; // shadows come from the casters / proxy (SHADOW_LAYER)
       // casters further than ~150 m outside the view can't throw a shadow into it (≤ 60 m tall, sun at 30°)
       const reach = box.clone().expandByScalar(150);
-      groups.push({ mesh, mat: gmat, cell, proxy, casters, full, far, shadow, shadowFar, box, reach, isFar: false, isShadowFar: false });
+      groups.push({ mesh, mat: gmat, cell, proxy, casters, full, far, shadow, shadowFar, box, reach, isFar: false, isShadowFar: false,
+        src: { idx: m.idx, areas, ranges: m.ranges }, bld: Int32Array.from(bldRuns), ids: new Set(bldRuns.filter((_, i) => i % 3 === 0)), hiddenKey: '' });
       await yieldMaybe(0.5 + 0.45 * (g / sets.length));
     }
     scene.add(root);
     root.updateMatrixWorld(true);
+
+    // ---- building replacement (§5.6): drop the triangles of hidden buildings from every index buffer
+    const hiddenStats = { buildings: 0, triangles: 0, partTriangles: 0 };
+    function applyHidden() {
+      const hidden = ctx.hiddenBuildings;
+      const parts = partsById(ctx.hiddenBuildingParts);
+      let nb = 0, nt = 0, np = 0;
+      const partIds = new Set();
+      for (const g of groups) {
+        const mine = [];
+        if (hidden && hidden.size) for (const id of g.ids) if (hidden.has(id)) mine.push(id);
+        // parts of merged blocks (§5.6 hiddenBuildingParts): triangles of that building with the centroid in a ring
+        const myParts = [];
+        if (parts) for (const [id, rings] of parts) if (g.ids.has(id) && !mine.includes(id)) myParts.push([id, rings]);
+        const key = mine.sort((a, b) => a - b).join(',') + '|' + myParts.map(([id, rs]) => `${id}:${rs.map((r) => `${r.length},${r[0]},${r[1]}`).join(';')}`).join('/');
+        nb += mine.length + myParts.length;
+        for (const [id] of myParts) partIds.add(id);
+        if (key === g.hiddenKey) { nt += g.hiddenTris || 0; np += g.partTris || 0; continue; }
+        g.hiddenKey = key;
+        const { idx, areas, ranges } = g.src;
+        const nT = areas.length;
+        const keep = new Uint8Array(nT).fill(1);
+        let drop = 0;
+        if (mine.length) {
+          const hs = new Set(mine);
+          for (let r = 0; r < g.bld.length; r += 3) {
+            if (!hs.has(g.bld[r])) continue;
+            keep.fill(0, g.bld[r + 1], g.bld[r + 1] + g.bld[r + 2]);
+            drop += g.bld[r + 2];
+          }
+        }
+        g.partTris = 0;
+        if (myParts.length) {
+          const pm = new Map(myParts);
+          const P = g.full.attributes.position, sc = g.mesh.scale.x, o = g.mesh.position;
+          for (let r = 0; r < g.bld.length; r += 3) {
+            const rings = pm.get(g.bld[r]);
+            if (!rings) continue;
+            for (let t = g.bld[r + 1]; t < g.bld[r + 1] + g.bld[r + 2]; t++) {
+              let cx = 0, cz = 0;
+              for (let k = 0; k < 3; k++) { const v = idx[3 * t + k]; cx += P.getX(v); cz += P.getZ(v); }
+              cx = o.x + (cx / 3) * sc; cz = o.z + (cz / 3) * sc;
+              if (rings.some((ring) => inRing(cx, cz, ring))) { keep[t] = 0; drop++; g.partTris++; }
+            }
+          }
+        }
+        g.hiddenTris = drop; nt += drop; np += g.partTris;
+        const sub = (minArea) => {
+          let n = 0;
+          for (let t = 0; t < nT; t++) if (keep[t] && areas[t] >= minArea) n++;
+          const out = new (idx.constructor)(n * 3);
+          let k = 0;
+          for (let t = 0; t < nT; t++) {
+            if (!keep[t] || areas[t] < minArea) continue;
+            out[k++] = idx[3 * t]; out[k++] = idx[3 * t + 1]; out[k++] = idx[3 * t + 2];
+          }
+          return new THREE.BufferAttribute(out, 1);
+        };
+        const fullIdx = drop ? sub(-1) : new THREE.BufferAttribute(idx, 1);
+        g.full.setIndex(fullIdx);
+        g.far.setIndex(sub(FAR_AREA));
+        g.shadow.setIndex(sub(SHADOW_AREA));
+        g.shadowFar.setIndex(sub(SHADOW_FAR_AREA));
+        // per-chunk casters: draw ranges of the new full index
+        for (let k = 0; k < g.casters.length; k++) {
+          const t0 = ranges[k][0] / 3, t1 = t0 + ranges[k][1] / 3;
+          let before = 0, inside = 0;
+          for (let t = 0; t < t1; t++) if (keep[t]) { if (t < t0) before++; else inside++; }
+          g.casters[k].geometry.setIndex(fullIdx);
+          g.casters[k].geometry.setDrawRange(before * 3, inside * 3);
+        }
+      }
+      hiddenStats.buildings = nb; hiddenStats.triangles = nt; hiddenStats.partTriangles = np;
+      details?.invalidate?.();
+      shopfronts?.invalidate?.();
+      // part-hiding is live: tell the hero layers (hero-palud waits for this or for layer.hiddenParts)
+      if (partIds.size) ctx.events?.emit?.('buildings:parts-applied', { ids: [...partIds], triangles: np });
+    }
+    const onHidden = (e) => {
+      if (e?.ids) { const set = (ctx.hiddenBuildings ??= new Set()); for (const id of e.ids) set.add(id); }
+      if (e?.parts) { const list = (ctx.hiddenBuildingParts ??= []); for (const p of e.parts) if (!list.includes(p)) list.push(p); }
+      applyHidden();
+    };
+    const offHidden = ctx.events?.on?.('buildings:hidden', onHidden);
 
     // ---- orthophoto on the roofs: the terrain's imagery textures (high-res near the camera), per group
     let imagery = null;
@@ -282,12 +376,13 @@ export default {
       }
     }
     // ---- after `ready`: PBR detail sets + balconies / awnings
-    let lateStarted = false, details = null, pbr = null;
+    let lateStarted = false, details = null, pbr = null, shopfronts = null;
     function startLate(c) {
       lateStarted = true;
       setTimeout(() => {
         loadFacadePbr(c, shared, loadPbrImages).then((r) => { pbr = r; }).catch((e) => console.warn('[buildings] facade PBR unavailable', e));
         createDetails(c, (rel) => loadMaybeGz(assets, rel), shadows).then((d) => { details = d; }).catch((e) => console.warn('[buildings] details', e));
+        createShopfronts(c, (rel) => loadMaybeGz(assets, rel), shadows).then((s) => { shopfronts = s; }).catch((e) => console.warn('[buildings] shopfronts', e));
       }, 2000);
     }
 
@@ -298,6 +393,7 @@ export default {
       refreshImagery(c);
       if (!lateStarted && c.state && c.state !== 'loading') startLate(c);
       details?.update(dt, c);
+      shopfronts?.update(dt, c);
       const cp = c.camera.getWorldPosition(camPos);
       pv.multiplyMatrices(c.camera.projectionMatrix, c.camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(pv, c.camera.coordinateSystem, c.camera.reversedDepth);
@@ -314,10 +410,15 @@ export default {
       const aerial = shadows && half > PROXY_MIN_HALF;
       if (aerial !== aerialShadows) {
         aerialShadows = aerial;
-        for (const g of groups) for (const cm of g.casters) cm.visible = shadows && !aerial;
+        for (const g of groups) {
+          for (const cm of g.casters) cm.visible = shadows && !aerial;
+          // the far cascade always draws the proxies (SHADOW_PROXY_LAYER); while aerial the near ones do too
+          if (g.proxy) { if (aerial) g.proxy.layers.enable(SHADOW_LAYER); else g.proxy.layers.disable(SHADOW_LAYER); }
+        }
       }
-      for (const g of groups) if (g.proxy) g.proxy.visible = aerial && frustum.intersectsBox(g.reach);
+      for (const g of groups) if (g.proxy) g.proxy.visible = frustum.intersectsBox(g.reach);
     }
+    applyHidden();
     update(0, ctx);
 
     const stats = {
@@ -325,6 +426,7 @@ export default {
       fetchMs: Math.round(tLoad - t0), buildMs: Math.round(performance.now() - tLoad),
       farTriangles: groups.reduce((s, g) => s + g.far.index.count / 3, 0),
       shadowTriangles: groups.reduce((s, g) => s + g.shadow.index.count / 3, 0),
+      get hidden() { return { ...hiddenStats }; },
     };
     ctx.progress('layer:buildings', 1, 'Bâtiments');
     return {
@@ -334,13 +436,20 @@ export default {
       stats,
       groups,
       get details() { return details; },
+      get shopfronts() { return shopfronts; },
       get pbr() { return pbr; },
+      /** §5.6 partial hiding (ctx.hiddenBuildingParts) is supported; 'buildings:parts-applied' follows each apply. */
+      hiddenParts: true,
+      /** Re-apply ctx.hiddenBuildings / ctx.hiddenBuildingParts now (the 'buildings:hidden' event does this). */
+      applyHidden,
       update,
       dispose() {
         scene.remove(root);
+        offHidden?.();
         for (const g of groups) { g.full.dispose(); g.far.dispose(); g.shadow.dispose(); g.shadowFar.dispose(); for (const cm of g.casters) cm.geometry.dispose(); }
         for (const m of materials) m.dispose();
         details?.dispose();
+        shopfronts?.dispose();
       },
     };
   },

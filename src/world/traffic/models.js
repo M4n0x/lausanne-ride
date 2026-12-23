@@ -9,24 +9,27 @@
 //
 // Model space: metres, x right, y up (0 = road), −z forward; origin = middle of the wheelbase.
 // Output geometry: { position, normal, color, pbr, uv (Float32Array), index (Uint32Array) } where
-//   color = base colour (non-paint) or (ao, dirt, 0) for paint; pbr = (roughness, metalness, paintMask, lampCode)
-//   lampCode: 0 none, 1 daytime running light, 2 tail / brake light, 3 turn indicator (amber, unlit)
-import { TYPES, BUS, BUS_SOLO, BUS_SECTIONS, BELLOWS, POLE_BASE } from './format.js';
+//   color = base colour (non-paint) or (ao, dirt, panelType) for paint; pbr = (roughness, metalness, paintMask, lampCode)
+//   panelType = 0.1 × (car type + 1) on body paint: the material draws that type's panel gaps (doors, hood,
+//   tailgate, handles, fuel flap) from panelData() in model space, so they stay crisp at every LOD.
+//   lampCode: 0 none, 1 daytime running light, 2 tail / brake light, 3 turn indicator (amber, unlit), 7 car glass
+//   (cars: head / tail lamps are drawn by the material on the body paint, see material.js vehicleLamps)
+import { TYPES, BUS, BUS_SOLO, BUS_SECTIONS, BELLOWS, POLE_BASE, BUS_TEX, PLATE_UV } from './format.js';
 
 export const MAT = {
   paint: { c: [1, 0, 0], p: [0.35, 0, 1, 0] },
   seam: { c: [0.25, 0.2, 0], p: [0.6, 0, 1, 0] },
-  glass: { c: [0.012, 0.014, 0.017], p: [0.03, 0, 0, 0] },
+  glass: { c: [0.026, 0.03, 0.033], p: [0.03, 0, 0.5, 7] },   // tinted, clear-coated: street reflections (material.js) over a dim interior
   trim: { c: [0.018, 0.018, 0.019], p: [0.42, 0, 0, 0] },
   plastic: { c: [0.03, 0.03, 0.031], p: [0.72, 0, 0, 0] },
   under: { c: [0.02, 0.02, 0.02], p: [0.95, 0, 0, 0] },
   well: { c: [0.012, 0.012, 0.012], p: [0.97, 0, 0, 0] },
   cabin: { c: [0.055, 0.056, 0.058], p: [0.85, 0, 0, 0] },        // bus interior seen through an open door
   chrome: { c: [0.75, 0.76, 0.78], p: [0.18, 1, 0, 0] },
-  head: { c: [0.32, 0.33, 0.35], p: [0.06, 0.7, 0, 0] },
+  head: { c: [0.24, 0.245, 0.255], p: [0.12, 1, 0.5, 0] },    // chrome reflector under a clear cover (reflects the street)
   drl: { c: [0.85, 0.85, 0.85], p: [0.1, 0, 0, 1] },
-  tail: { c: [0.30, 0.012, 0.01], p: [0.1, 0, 0, 2] },
-  amber: { c: [0.5, 0.22, 0.02], p: [0.12, 0, 0, 3] },
+  tail: { c: [0.13, 0.006, 0.006], p: [0.08, 0, 0.5, 2] },    // deep red lens under a clear cover
+  amber: { c: [0.16, 0.07, 0.012], p: [0.1, 0, 0.5, 3] },
   tyre: { c: [0.028, 0.028, 0.03], p: [0.86, 0, 0, 0] },
   rim: { c: [0.58, 0.59, 0.61], p: [0.28, 1, 0, 0] },
   rimdark: { c: [0.03, 0.03, 0.03], p: [0.6, 0.2, 0, 0] },
@@ -38,11 +41,18 @@ export const MAT = {
   tlblue: { c: [0.016, 0.043, 0.36], p: [0.34, 0, 0.5, 0] },
   tlmark: { c: [1, 1, 1], p: [0.34, 0, 0.5, 0] },        // decal from the plate/decal atlas (map)
   display: { c: [0.004, 0.004, 0.004], p: [0.2, 0, 0, 4] }, // LED destination display (emissive, display atlas)
+  // bus close-up (LOD 0/1, BUS_TEX detail texture): code 6 = panel detail × paint / livery, 5 = glass + interior
+  bpaint: { c: [1, 0, 0], p: [0.35, 0, 1, 6] },
+  bblue: { c: [0.016, 0.043, 0.36], p: [0.34, 0, 0.5, 6] },
+  bwin: { c: [0.018, 0.021, 0.024], p: [0.05, 0, 0.5, 5] },
+  bscreen: { c: [0.018, 0.021, 0.024], p: [0.04, 0, 0.5, 5] },
+  rubber: { c: [0.012, 0.012, 0.013], p: [0.75, 0, 0, 0] },
+  bopen: { c: [0.01, 0.01, 0.01], p: [0.9, 0, 0, 5] },   // open doorway: the interior, no glass
   // bus glazing: tinted, with a clear coat so the sky reads in it (pure black glass looked like holes)
   busglass: { c: [0.035, 0.042, 0.046], p: [0.05, 0, 0.5, 0] },
   screen: { c: [0.06, 0.066, 0.07], p: [0.05, 0, 0.5, 0] },      // windscreen (cab interior shows through)
 };
-const WHITE_UV = [0.98, 0.98]; // plate texture: the top-right corner is plain white
+const WHITE_UV = PLATE_UV.white; // plate texture: the top-right corner is plain white
 
 // ------------------------------------------------------------------ geometry accumulator
 export class Mesh {
@@ -161,7 +171,7 @@ function spec(type) {
         zTop: curve([[0, 0.98], [0.06, 1.0, 'lin'], [0.12, 1.12], [0.4, 1.40], [0.8, 1.45], [1.9, 1.46], [2.2, 1.435], [3.1, 0.99], [3.6, 0.9], [4.1, 0.8], [4.28, 0.7]]),
         zBelt: curve([[0, 0.96], [0.15, 1.01], [0.8, 1.01], [3.05, 0.95], [3.6, 0.88], [4.1, 0.79], [4.28, 0.69]]),
         zBot: curve([[0, 0.38], [0.12, 0.24], [0.5, 0.16], [3.75, 0.15], [4.15, 0.22], [4.28, 0.3]]),
-        ws: [2.2, 3.1], rw: [0.13, 0.5], side: [0.66, 2.22], pillars: [[1.22, 1.32, 'trim']], cPillar: [0.13, 0.66],
+        ws: [2.2, 3.1], rw: [0.13, 0.5], side: [0.92, 3.04], pillars: [[1.9, 2.0, 'trim']], cPillar: [0.13, 0.92],
         head: [0.6, 0.76], tail: [0.82, 1.02], tailWrap: true, plateR: [0.5, 'tall'],
       });
       break;
@@ -170,7 +180,7 @@ function spec(type) {
         zTop: curve([[0, 0.86], [0.04, 0.95], [0.12, 1.02], [0.6, 1.06], [0.78, 1.09], [1.45, 1.38], [1.8, 1.43], [2.4, 1.43], [2.58, 1.405], [3.46, 0.98], [4.0, 0.88], [4.6, 0.76], [4.71, 0.66]]),
         zBelt: curve([[0, 0.86], [0.1, 1.0], [1.0, 1.02], [3.4, 0.96], [4.0, 0.87], [4.6, 0.75], [4.71, 0.65]]),
         zBot: curve([[0, 0.36], [0.15, 0.22], [0.6, 0.15], [4.2, 0.14], [4.6, 0.2], [4.71, 0.28]]),
-        ws: [2.58, 3.46], rw: [0.8, 1.48], side: [1.3, 2.6], pillars: [[1.86, 1.96, 'trim']], cPillar: [0.8, 1.3],
+        ws: [2.58, 3.46], rw: [0.8, 1.48], side: [1.3, 3.4], pillars: [[2.25, 2.35, 'trim']], cPillar: [0.8, 1.3],
         head: [0.6, 0.74], tail: [0.8, 0.98], tailWrap: false, plateR: [0.62, 'wide'],
       });
       break;
@@ -179,7 +189,7 @@ function spec(type) {
         zTop: curve([[0, 0.97], [0.06, 1.0, 'lin'], [0.12, 1.18], [0.36, 1.43], [0.8, 1.46], [2.2, 1.47], [2.44, 1.44], [3.34, 0.98], [3.9, 0.88], [4.55, 0.77], [4.69, 0.67]]),
         zBelt: curve([[0, 0.96], [0.15, 1.0], [1.0, 1.0], [3.3, 0.96], [3.9, 0.87], [4.55, 0.76], [4.69, 0.66]]),
         zBot: curve([[0, 0.36], [0.12, 0.23], [0.55, 0.15], [4.15, 0.14], [4.58, 0.2], [4.69, 0.28]]),
-        ws: [2.44, 3.34], rw: [0.13, 0.4], side: [0.42, 2.46], pillars: [[1.5, 1.6, 'trim'], [0.8, 0.92, 'paint']], cPillar: [0.13, 0.42],
+        ws: [2.44, 3.34], rw: [0.13, 0.4], side: [0.42, 3.28], pillars: [[2.2, 2.3, 'trim'], [0.8, 0.92, 'paint']], cPillar: [0.13, 0.42],
         head: [0.6, 0.74], tail: [0.84, 1.04], tailWrap: true, plateR: [0.52, 'wide'],
       });
       break;
@@ -188,16 +198,16 @@ function spec(type) {
         zTop: curve([[0, 1.08], [0.06, 1.12, 'lin'], [0.14, 1.36], [0.4, 1.62], [0.8, 1.655], [2.2, 1.66], [2.4, 1.63], [3.15, 1.14], [3.7, 1.05], [4.4, 0.96], [4.51, 0.86]]),
         zBelt: curve([[0, 1.08], [0.15, 1.13], [1.0, 1.14], [3.1, 1.11], [3.7, 1.04], [4.4, 0.95], [4.51, 0.85]]),
         zBot: curve([[0, 0.48], [0.14, 0.32], [0.5, 0.21], [3.9, 0.2], [4.38, 0.28], [4.51, 0.36]]),
-        ws: [2.4, 3.15], rw: [0.14, 0.4], side: [0.44, 2.42], pillars: [[1.45, 1.57, 'trim'], [0.78, 0.9, 'paint']], cPillar: [0.14, 0.44],
+        ws: [2.4, 3.15], rw: [0.14, 0.4], side: [0.44, 3.09], pillars: [[2.05, 2.17, 'trim'], [0.78, 0.9, 'paint']], cPillar: [0.14, 0.44],
         head: [0.78, 0.92], tail: [0.95, 1.14], tailWrap: true, plateR: [0.62, 'wide'], clad: true, clear: 0.2, tumble: 0.2, noseF: [0.34, 0.68, 0.48],
       });
       break;
     case 'van':
       Object.assign(s, {
         zTop: curve([[0, 1.9], [0.05, 1.97], [0.2, 1.99], [3.75, 1.99], [4.0, 1.9], [4.55, 1.14], [4.85, 1.04], [5.0, 0.98], [5.05, 0.86]]),
-        zBelt: curve([[0, 1.9], [0.05, 1.97], [3.4, 1.98], [3.62, 1.12], [4.5, 1.1], [4.85, 1.02], [5.05, 0.86]]),
+        zBelt: curve([[0, 1.9], [0.05, 1.97], [2.72, 1.98], [2.88, 1.12], [4.5, 1.1], [4.85, 1.02], [5.05, 0.86]]),
         zBot: curve([[0, 0.45], [0.1, 0.3], [0.4, 0.2], [4.6, 0.2], [4.95, 0.28], [5.05, 0.36]]),
-        ws: [3.98, 4.6], rw: [0.08, 0.6], side: [3.42, 3.98], pillars: [], cPillar: null, rearGlass: [1.1, 1.85],
+        ws: [3.98, 4.6], rw: [0.08, 0.6], side: [2.9, 4.54], pillars: [], cPillar: null, rearGlass: [1.1, 1.85],
         head: [0.82, 0.98], tail: [0.62, 1.22], tailVertical: true, plateR: [0.5, 'wide'], tumble: 0.1, clear: 0.2, rr: 0.18, rf: 0.4, noseF: [0.3, 0.72, 0.45], noseR: [0.08, 0.06, 0.4],
       });
       break;
@@ -221,13 +231,38 @@ function stations(s, lod) {
     for (const k of ['ws', 'rw', 'side', 'cPillar', 'rearGlass']) if (s[k]) for (const u of s[k]) { set.add(u); if (lod === 0) { set.add(+(u + 0.03).toFixed(4)); set.add(+(u - 0.03).toFixed(4)); } }
     for (const p of s.pillars) { set.add(p[0]); set.add(p[1]); }
   }
-  if (lod === 0) for (const u of seams(s)) { set.add(+(u - 0.005).toFixed(4)); set.add(+(u + 0.005).toFixed(4)); }
   return [...set].filter((u) => u >= 0 && u <= L).sort((a, b) => a - b);
 }
-function seams(s) {
-  if (s.T.name === 'van') return [s.ws[0] - 0.62, 2.0];
-  const out = [s.ws[0] - 0.1, s.uR + s.T.R + 0.12];
-  for (const p of s.pillars) if (p[2] === 'trim') out.push((p[0] + p[1]) / 2);
+
+/**
+ * Panel gaps per car type for the material (uniform vec4 uPanels[4 × CAR_TYPES]), model space (z = −(u − uMid)):
+ *   [zA door front, zB B pillar, zCh rear door rear edge above the arch, zCl … below it],
+ *   [yArch (dog-leg height), yBelt, ySill, half width], [zCowl, yHood front edge, zRear end, yTailgate bottom],
+ *   [zFront end, van flag (rear door split, no fuel flap), zFuel flap, zDeck (rear lid starts)],
+ *   lamps: [head y0, y1, tail y0, y1], [head inner x, tail inner x, tail wrap onto the flank (m), vertical tail (van)]
+ */
+export const PANEL_VEC4 = 7;
+export function panelData() {
+  const out = new Float32Array(PANEL_VEC4 * 4 * 5);
+  for (let t = 0; t < 5; t++) {
+    const s = spec(t), T = s.T, uMid = s.RO + T.WB / 2, Z = (u) => -(u - uMid);
+    const van = T.name === 'van';
+    const trim = s.pillars.find((p) => p[2] === 'trim'), paint = s.pillars.find((p) => p[2] === 'paint');
+    const uA = s.uF - T.R - 0.14;
+    const uB = van ? s.side[0] - 0.04 : (trim[0] + trim[1]) / 2;
+    const uCh = van ? 1.7 : paint ? (paint[0] + paint[1]) / 2 : s.side[0];
+    const uCl = van ? 1.7 : Math.max(uCh, s.uR + T.R + 0.1);
+    const ySill = s.zBot(uMid) + s.clear - 0.15 + 0.1;
+    out.set([
+      Z(uA), Z(uB), Z(uCh), Z(uCl),
+      van ? 0 : 2 * T.R + 0.1, s.zBelt(uMid) - 0.015, ySill, T.W / 2,
+      Z(s.ws[1] + 0.04), s.head[1] + 0.025, Z(0), van ? 0.55 : s.tail[0] - 0.05,
+      Z(s.L), van ? 1 : 0, Z(s.uR - 0.05), Z(Math.max(0.3, s.rw[0])),
+      s.head[0], s.head[1], s.tail[0], s.tail[1],
+      0.5 * T.W / 2, T.W / 2 - (van ? 0.15 : s.tailWrap ? 0.44 : 0.56), van ? 0.08 : s.tailWrap ? 0.3 : 0.16, van ? 1 : 0,
+      van ? 0.5 : 0.4, s.noseF[2], s.clad ? 0.42 : 0.3, 0,
+    ], t * PANEL_VEC4 * 4);
+  }
   return out;
 }
 
@@ -317,23 +352,9 @@ function bodyMesh(type, lod, { wheels = true } = {}) {
     if (recessed >= 1 && hi <= 7) return MAT.well;
     void fl;
     if (hi <= 1) return MAT.under;
-    // lamps & fascias (by position on the end faces)
-    const front = u > L - 0.3, rear = u < 0.3;
-    const face = lo >= 2 && hi <= 11;
-    if (front && face && cz > s.head[0] && cz < s.head[1] && cx > W * 0.45 && u > L - 0.26) {
-      if (cz > s.head[1] - 0.03) return MAT.drl;
-      return cx > W - 0.1 && cz < s.head[0] + 0.04 ? MAT.amber : MAT.head;
-    }
-    if (front && face && u > L - 0.12) {
-      if (cx < 0.4 && cz > s.head[0] - 0.15 && cz < s.head[1] - 0.04) return MAT.trim; // grille
-      if (cx < 0.6 && cz > s.noseF[2] - 0.17 && cz < s.noseF[2] - 0.04) return MAT.plastic; // lower intake
-    }
-    if (s.tailVertical) {
-      if (rear && u < 0.06 && cx > W - 0.13 && cz > s.tail[0] && cz < s.tail[1] && lo >= 3) return cz < s.tail[0] + 0.12 ? MAT.amber : MAT.tail;
-    } else if (rear && cz > s.tail[0] && cz < s.tail[1] && cx > W - (s.tailWrap ? 0.4 : 0.55) && lo >= 3) {
-      if (u < 0.15 || cx > W - 0.12) return cz < s.tail[0] + 0.04 ? MAT.amber : MAT.tail;
-    }
-    if ((front || rear) && cz < (s.clad ? 0.42 : 0.3) && lo >= 1) return MAT.plastic; // lower bumper
+    const rear = u < 0.3;
+    // head and tail lamps are drawn by the material on the paint (smooth lens shapes in model space, any LOD)
+    // grille, lower intake and black lower bumpers are drawn by the material too (vehicleTrim), so their edges are smooth
     if (s.clad && lo >= 2 && hi <= 4) return MAT.plastic; // SUV cladding along the sills
     // greenhouse
     if (lo >= 7 && hi <= 10 && s.side && winIn(u, s.side)) {
@@ -355,19 +376,18 @@ function bodyMesh(type, lod, { wheels = true } = {}) {
       if (winIn(u, s.rw, 0.0) && cx < W - 0.1) return MAT.trim;
     }
     if (lo === 0 || hi <= 1) return MAT.under;
-    if (lod === 0) for (const sm of seams(s)) if (Math.abs(u - sm) < 0.006 && lo >= 3 && hi <= 8) return MAT.seam;
     return MAT.paint;
   };
   const colourOf = (i, j, mat) => {
-    if (mat !== MAT.paint && mat !== MAT.seam) return null;
+    if (mat !== MAT.paint) return null;
     const y = P[i][j][1];
-    const ao = mat === MAT.seam ? 0.25 : 0.72 + 0.28 * smooth(0.12, 0.55, y);
+    const ao = 0.72 + 0.28 * smooth(0.12, 0.55, y);
     const dirt = 0.3 * (1 - smooth(0.2, 0.6, y));
-    return [ao, dirt, 0];
+    return [ao, dirt, 0.1 * (type + 1)];
   };
   gridSurface(out, P, { wrap: true, matOf, colourOf });
   if (lod <= 1) addMirrors(out, s, uMid, lod);
-  if (lod === 0) addPlates(out, s, uMid);
+  if (lod === 0) addPlates(out, s, uMid, secs, us);
   if (wheels) {
     const wm = wheelMesh(lod === 0 ? 0 : lod === 1 ? 1 : 2);
     for (const M of wheelMatrices(type)) out.append(wm, M);
@@ -377,7 +397,7 @@ function bodyMesh(type, lod, { wheels = true } = {}) {
 
 function addMirrors(out, s, uMid, lod) {
   const { T } = s;
-  const u = s.ws[0] - 0.12, z = s.zBelt(u) + 0.12;
+  const u = s.ws[1] - 0.24, z = s.zBelt(u) + 0.1;
   for (const side of [1, -1]) {
     const cx = side * (T.W / 2 + 0.05), cz = -(u - uMid);
     const P = [];
@@ -395,23 +415,64 @@ function addMirrors(out, s, uMid, lod) {
   }
 }
 
-/** Swiss plates: front 300 × 80 mm, rear 500 × 110 (wide) or 300 × 160 (tall). UVs into the plate atlas. */
-function addPlates(out, s, uMid) {
-  const quad = (cx, cy, cz, w, h, nz, uv0, uv1) => {
-    const n = [0, 0, nz];
-    const sx = nz > 0 ? 1 : -1;
-    const a = out.vert([cx - (w / 2) * sx, cy - h / 2, cz], n, MAT.plate, [uv0[0], uv0[1]]);
-    const b = out.vert([cx + (w / 2) * sx, cy - h / 2, cz], n, MAT.plate, [uv1[0], uv0[1]]);
-    const c = out.vert([cx + (w / 2) * sx, cy + h / 2, cz], n, MAT.plate, [uv1[0], uv1[1]]);
-    const d = out.vert([cx - (w / 2) * sx, cy + h / 2, cz], n, MAT.plate, [uv0[0], uv1[1]]);
+/**
+ * Swiss plates: front 300 × 80 mm, rear 500 × 110 (wide) or 300 × 160 (tall), UVs into the plate atlas row 0
+ * (format.js PLATE_UV; the material shifts the row per car for different numbers). Each plate sits on a black
+ * holder that reaches back to the bumper, at the body's tip at that height (plates used to sink into round noses).
+ */
+function addPlates(out, s, uMid, secs, us) {
+  // body extent at height y: the furthest station (from the front or the rear end) whose section spans y,
+  // and the furthest one that is at least `hw` wide there
+  const sideX = (sec, y) => {
+    let x = -1;
+    for (let k = 0; k + 1 < sec.length; k++) {
+      const [x0, y0] = sec[k], [x1, y1] = sec[k + 1];
+      if ((y0 - y) * (y1 - y) <= 0 && y0 !== y1) x = Math.max(x, x0 + ((x1 - x0) * (y - y0)) / (y1 - y0));
+    }
+    return x;
+  };
+  const extent = (y, hw, front) => {
+    const order = front ? [...us.keys()].reverse() : [...us.keys()];
+    let tip = null, edge = null;
+    for (const i of order) {
+      const x = sideX(secs[i], y);
+      if (tip === null && x >= 0) tip = us[i];
+      if (edge === null && x >= hw) { edge = us[i]; break; }
+    }
+    return [tip ?? (front ? s.L : 0), edge ?? (front ? s.L - 0.3 : 0.3)];
+  };
+  const Z = (u) => -(u - uMid);
+  const V = (x, y, z, n, mat, uv) => out.vert([x, y, z], n, mat, uv);
+  const plate = (cy, w, h, front, rect) => {
+    const [tip, edge] = extent(cy, w / 2 + 0.01, front);
+    const nz = front ? -1 : 1;
+    const zf = Z(tip) + nz * 0.008, zb = Z(edge) - nz * 0.02;      // plate face, holder back (inside the bumper)
+    const sx = front ? -1 : 1;                                    // plate x axis as seen from outside
+    const x0 = -sx * w / 2, x1 = sx * w / 2, y0 = cy - h / 2, y1 = cy + h / 2;
+    const a = V(x0, y0, zf, [0, 0, nz], MAT.plate, [rect[0], rect[1]]), b = V(x1, y0, zf, [0, 0, nz], MAT.plate, [rect[2], rect[1]]);
+    const c = V(x1, y1, zf, [0, 0, nz], MAT.plate, [rect[2], rect[3]]), d = V(x0, y1, zf, [0, 0, nz], MAT.plate, [rect[0], rect[3]]);
     out.tri(a, b, c); out.tri(a, c, d);
+    // holder: a 6 mm black rim around the plate and its sides back to the bumper
+    const r = 0.006, X0 = x0 - sx * r, X1 = x1 + sx * r, Y0 = y0 - r, Y1 = y1 + r, zr = zf - nz * 0.002;
+    const quad = (p0, p1, p2, p3, n) => {
+      const i0 = V(...p0, n, MAT.plastic), i1 = V(...p1, n, MAT.plastic), i2 = V(...p2, n, MAT.plastic), i3 = V(...p3, n, MAT.plastic);
+      out.tri(i0, i1, i2); out.tri(i0, i2, i3);
+    };
+    const nf = [0, 0, nz];
+    quad([X0, Y0, zr], [X1, Y0, zr], [x1, y0, zr], [x0, y0, zr], nf);
+    quad([x0, y1, zr], [x1, y1, zr], [X1, Y1, zr], [X0, Y1, zr], nf);
+    quad([X0, Y0, zr], [x0, y0, zr], [x0, y1, zr], [X0, Y1, zr], nf);
+    quad([x1, y0, zr], [X1, Y0, zr], [X1, Y1, zr], [x1, y1, zr], nf);
+    // sides (winding: outward normals)
+    quad([X0, Y1, zr], [X1, Y1, zr], [X1, Y1, zb], [X0, Y1, zb], [0, 1, 0]);
+    quad([X0, Y0, zb], [X1, Y0, zb], [X1, Y0, zr], [X0, Y0, zr], [0, -1, 0]);
+    quad([X1, Y0, zr], [X1, Y0, zb], [X1, Y1, zb], [X1, Y1, zr], [sx, 0, 0]);
+    quad([X0, Y0, zb], [X0, Y0, zr], [X0, Y1, zr], [X0, Y1, zb], [-sx, 0, 0]);
   };
   const [ry, kind] = s.plateR;
-  const rz = -(0 - uMid) + 0.012;
-  if (kind === 'wide') quad(0, ry, rz, 0.5, 0.11, 1, [0, 0.5], [0.62, 0.75]);
-  else quad(0, ry, rz, 0.3, 0.16, 1, [0.64, 0.5], [0.96, 0.85]);
-  const fz = -(s.L - uMid) - 0.012;
-  quad(0, Math.min(0.42, s.head[0] - 0.12), fz, 0.3, 0.08, -1, [0, 0.1], [0.62, 0.35]);
+  if (kind === 'wide') plate(ry, 0.5, 0.11, false, PLATE_UV.rear);
+  else plate(ry, 0.3, 0.16, false, PLATE_UV.tall);
+  plate(Math.min(0.42, s.head[0] - 0.12), 0.3, 0.08, true, PLATE_UV.front);
 }
 
 /** 3×4 matrices for the 4 wheels (FL, FR, RL, RR) of a type: left wheels turned 180° so the rim faces out. */
@@ -434,7 +495,8 @@ export function wheelMatrices(type) {
  * Wheel of radius 0.32 m (scaled per type) around the x axis, rim facing +x, centre at the origin.
  * lod 0: 30 segments, tyre profile + 5-spoke rim; lod 1: 14 segments; lod 2: 7 segments, flat.
  */
-export function wheelMesh(lod = 0) {
+export function wheelMesh(lod = 0, { bus = false } = {}) {
+  if (bus && lod === 0) return busWheelMesh();
   const R = 0.32, Wt = 0.2;
   const seg = lod === 0 ? 26 : lod === 1 ? 12 : 7;
   // profile (r, x) from the inner side of the tyre, over the tread, down the outer sidewall, over the rim to the hub
@@ -478,10 +540,54 @@ export function wheelMesh(lod = 0) {
   return out;
 }
 
+/**
+ * Bus wheel (LOD 0), same unit frame as wheelMesh (R 0.32, scaled to the bus's 0.5 m): high-sidewall
+ * 275/70 R22.5 tyre with a tread shoulder, deep-dish rim with 10 hand holes, 10 wheel nuts and a hub cap.
+ */
+function busWheelMesh() {
+  const R = 0.32, Wt = 0.18, seg = 30;
+  const tyre = [[R - 0.135, -Wt / 2 + 0.01], [R - 0.07, -Wt / 2], [R - 0.012, -Wt / 2 + 0.006], [R, -Wt / 2 + 0.022], [R, Wt / 2 - 0.022],
+    [R - 0.012, Wt / 2 - 0.006], [R - 0.07, Wt / 2], [R - 0.128, Wt / 2 - 0.006]];
+  const rr = R - 0.128;                                  // rim flange radius
+  const rim = [[rr, Wt / 2 - 0.006], [rr - 0.006, Wt / 2 - 0.012], [rr - 0.012, Wt / 2 - 0.045], [0.15, Wt / 2 - 0.06], [0.112, Wt / 2 - 0.062],
+    [0.082, Wt / 2 - 0.062], [0.07, Wt / 2 - 0.058], [0.05, Wt / 2 - 0.058], [0.044, Wt / 2 - 0.045], [0.0, Wt / 2 - 0.042]];
+  const prof = [...tyre, ...rim.slice(1)];
+  const nT = tyre.length;
+  const P = prof.map(([r, x]) => {
+    const row = [];
+    for (let k = 0; k < seg; k++) { const a = (k / seg) * Math.PI * 2; row.push([x, r * Math.cos(a), r * Math.sin(a)]); }
+    return row;
+  });
+  const out = new Mesh();
+  gridSurface(out, P, {
+    wrap: true,
+    flip: true,
+    matOf: (i, j) => {
+      if (i < nT - 1) return MAT.tyre;
+      const ia = i - (nT - 1);
+      const a = ((j + 0.5) / seg) * 10, f = a - Math.floor(a);
+      if (ia <= 1) return MAT.rim;                       // flange
+      if (ia === 2) return MAT.rimdark;                  // well (shadowed)
+      if (ia === 3) return f > 0.3 && f < 0.7 ? MAT.under : MAT.rim;   // 10 hand holes
+      if (ia === 4) return MAT.rim;
+      if (ia === 5) return f > 0.62 && f < 0.88 ? MAT.chrome : MAT.rim; // wheel nuts
+      if (ia === 6) return MAT.rim;
+      return ia >= 8 ? MAT.busgrey : MAT.rimdark;        // hub cap
+    },
+  });
+  const inner = [[R - 0.135, -Wt / 2 + 0.01], [0.0, -Wt / 2 + 0.03]].map(([r, x]) => {
+    const row = [];
+    for (let k = 0; k < seg; k++) { const a = (k / seg) * Math.PI * 2; row.push([x, r * Math.cos(a), r * Math.sin(a)]); }
+    return row;
+  });
+  gridSurface(out, inner, { wrap: true, matOf: () => MAT.well });
+  return out;
+}
+
 // ------------------------------------------------------------------ bus (articulated, 18.7 m)
 /** Bus section: 'front' (11.1 m, driver end at −z) or 'rear' (7.0 m + bellows). Origin: front = middle of its 2 axles. */
 /** atlas rect of the "tl" decal in the plate/decal texture (material.js createPlateTexture) */
-export const TL_DECAL_UV = [0.64, 0.1, 0.96, 0.3];
+export const TL_DECAL_UV = PLATE_UV.decal;
 
 /**
  * One section of a tl bus (BUS_SECTIONS[type][idx]). Local frame: x right, y up, front = −z; origin = middle
@@ -489,7 +595,7 @@ export const TL_DECAL_UV = [0.64, 0.1, 0.96, 0.3];
  * Livery after the 2020s Hess fleet (photos in reports/traffic/ref): white body, black window band, tl-blue
  * roof cap and front corner, blue "tl" patch on the side; LED destination displays front and side.
  */
-export function busMesh(type = BUS, idx = 0, lod = 0, { wheels = true, open = false } = {}) {
+export function busMesh(type = BUS, idx = 0, lod = 0, { wheels = true, open = false, trolley = true } = {}) {
   if (typeof type === 'string') { idx = type === 'front' ? 0 : 1; type = BUS; } // legacy: busMesh('front'|'rear', lod)
   const T = TYPES[type];
   const secs = BUS_SECTIONS[type];
@@ -502,6 +608,12 @@ export function busMesh(type = BUS, idx = 0, lod = 0, { wheels = true, open = fa
   const doors = sec.doors.map(([a, b]) => [U(b), U(a)]);
   const decal = cab ? [U(sec.doors[1][1] + 1.35), U(sec.doors[1][1] + 0.1)] : null; // "tl" patch behind the 2nd door (kerb side)
   const decalL = cab ? [U(1.62), U(1.02)] : null;  // "tl" on the blue front corner (left side), as on the Hess fleet
+  // close-up detail: textured panels / interior (LOD 0–1); window pillars and door seals as geometry (LOD 0)
+  const detail = lod <= 1;
+  const M = detail ? { paint: MAT.bpaint, blue: MAT.bblue, glass: MAT.bwin, screen: MAT.bscreen } : { paint: MAT.paint, blue: MAT.tlblue, glass: MAT.busglass, screen: MAT.screen };
+  const PILLAR = 0.035, SEAL = 0.035;
+  const pillars = [];
+  if (lod === 0) for (let d = cab ? 1.75 : 0.45; d < Ls - 0.3; d += 1.55) pillars.push(d);
   const step = lod === 0 ? 0.25 : lod === 1 ? 0.8 : 2.5;
   const set = new Set();
   for (let u = 0; u <= Ls + 1e-6; u += step) set.add(+u.toFixed(3));
@@ -512,6 +624,10 @@ export function busMesh(type = BUS, idx = 0, lod = 0, { wheels = true, open = fa
     if (decal) { set.add(+decal[0].toFixed(3)); set.add(+decal[1].toFixed(3)); }
     if (decalL) { set.add(+decalL[0].toFixed(3)); set.add(+decalL[1].toFixed(3)); }
     if (cab) { for (const d of [1.7, 2.8]) set.add(+U(d).toFixed(3)); set.add(3.4); }
+  }
+  if (lod === 0) {
+    for (const d of pillars) for (const e of [-PILLAR, PILLAR]) set.add(+U(d + e).toFixed(3));
+    for (const [a, b] of doors) for (const e of [a + SEAL, b - SEAL]) set.add(+e.toFixed(3));
   }
   const R = T.R;
   if (lod <= 1) for (const ua of axles) for (let k = 0; k <= (lod === 0 ? 10 : 4); k++) set.add(+(ua - 0.6 + (1.2 * k) / (lod === 0 ? 10 : 4)).toFixed(3));
@@ -547,6 +663,7 @@ export function busMesh(type = BUS, idx = 0, lod = 0, { wheels = true, open = fa
   const out = new Mesh();
   out.uMid = uMid;
   const inDoor = (u) => doors.some(([a, b]) => u > a && u < b);
+  const onPillar = (dF, right) => pillars.some((d) => Math.abs(dF - d) < PILLAR && !(right && inDoor(U(d))));
   gridSurface(out, P, {
     wrap: true,
     matOf: (i, j) => {
@@ -561,39 +678,53 @@ export function busMesh(type = BUS, idx = 0, lod = 0, { wheels = true, open = fa
       if (hi <= 1) return MAT.under;
       const endFront = cab && u > Ls - 0.08, endRear = u < 0.05;
       if (endFront) {
-        if (cz > 2.78) return MAT.tlblue;                                   // blue cap over the windscreen
-        if (cz > 0.95 && cz < 2.8 && cx < W - 0.1) return MAT.screen;
+        if (cz > 2.78) return M.blue;                                       // blue cap over the windscreen
+        if (cz > 0.95 && cz < 2.8 && cx < W - 0.1) return M.screen;
         if (cz > 0.5 && cz < 0.68 && cx > W - 0.5 && cx < W - 0.08) return cz > 0.63 ? MAT.drl : MAT.head;
-        if (sx < -W * 0.3 && cz < 0.95) return MAT.tlblue;                  // blue lower corner (left)
+        if (sx < -W * 0.3 && cz < 0.95) return M.blue;                      // blue lower corner (left)
         if (cz < 0.42) return MAT.busgrey;
-        return MAT.paint;
+        return M.paint;
       }
       if (endRear) {
         if (tail) {
           if (cz > 0.55 && cz < 1.1 && cx > W - 0.32 && cx < W - 0.05) return MAT.tail;
-          return cz > 1.4 && cz < 2.6 && cx < W - 0.2 ? MAT.busglass : cz > 2.7 ? MAT.tlblue : cz < 0.45 ? MAT.busgrey : MAT.paint;
+          return cz > 1.4 && cz < 2.6 && cx < W - 0.2 ? MAT.busglass : cz > 2.7 ? M.blue : cz < 0.45 ? MAT.busgrey : M.paint;
         }
-        return MAT.bellows; // joint face
+        return MAT.rubber; // joint face (behind the bellows)
       }
-      if (cab && hi >= 11 && dF < 2.8) return MAT.tlblue;                   // roof cap
-      if (cab && lo >= 10 && dF < 2.8) return MAT.tlblue;
-      if (lo >= 10 && hi <= 11 && (!cab || u < 3.4)) return MAT.tlblue;     // blue roof-edge band behind the poles
+      if (cab && hi >= 11 && dF < 2.8) return M.blue;                       // roof cap
+      if (cab && lo >= 10 && dF < 2.8) return M.blue;
+      if (lo >= 10 && hi <= 11 && (!cab || u < 3.4)) return M.blue;         // blue roof-edge band behind the poles
       // sides
       if (sx > 0 && inDoor(u) && lo >= 3 && hi <= 10) {             // doors on the kerb side only
         const dd = doors.find(([a, b]) => u > a && u < b);
-        if (open) return MAT.cabin;
+        if (open) return detail ? MAT.bopen : MAT.cabin;
         if (Math.abs(u - (dd[0] + dd[1]) / 2) < 0.02) return MAT.trim;
-        return cz > 1.0 ? MAT.busglass : MAT.busgrey;
+        if (lod === 0 && (u - dd[0] < SEAL || dd[1] - u < SEAL)) return MAT.rubber;   // door seals
+        return cz > 1.0 ? M.glass : MAT.busgrey;
       }
-      if (lo >= 7 && hi <= 10) return MAT.busglass;                         // dark window band
+      if (lo >= 7 && hi <= 10) return onPillar(dF, sx > 0) ? MAT.trim : M.glass;   // window band (pillars)
       if (decalL && sx < 0 && u > decalL[0] && u < decalL[1] && lo >= 3 && hi <= 6) return MAT.tlmark;
-      if (cab && sx < 0 && dF < 1.7 && hi <= 6) return MAT.tlblue;          // corner wraps onto the left side
+      if (cab && sx < 0 && dF < 1.7 && hi <= 6) return M.blue;              // corner wraps onto the left side
       if (decal && sx > 0 && u > decal[0] && u < decal[1] && lo >= 3 && hi <= 6) return MAT.tlmark;
       if (hi <= 2) return MAT.busgrey; // skirt
-      return MAT.paint;
+      return M.paint;
     },
-    colourOf: (i, j, m) => (m === MAT.paint ? [0.95 + 0.05 * smooth(0.3, 1.2, P[i][j][1]), 0.1 * (1 - smooth(0.3, 0.9, P[i][j][1])), 0] : null),
+    colourOf: (i, j, m) => (m === MAT.paint || m === MAT.bpaint ? [0.95 + 0.05 * smooth(0.3, 1.2, P[i][j][1]), (m === MAT.bpaint ? 0.04 : 0.1) * (1 - smooth(0.3, 0.9, P[i][j][1])), 0] : null),
     uvOf: (i, j, m) => {
+      const [x, y] = P[i][j], dF = Ls - us[i];
+      if (m === MAT.bpaint || m === MAT.bblue) {
+        const B = BUS_TEX.body;
+        return [dF / BUS_TEX.LEN, B.v0 + (B.v1 - B.v0) * clamp((y - B.y0) / (B.y1 - B.y0), 0.01, 0.99)];
+      }
+      if (m === MAT.bwin || m === MAT.bopen) {
+        const I = BUS_TEX.interior, lo = m === MAT.bopen ? 0.08 : 0.012;
+        return [dF / BUS_TEX.LEN, I.v0 + (I.v1 - I.v0) * clamp((y - I.y0) / (I.y1 - I.y0), lo, m === MAT.bopen ? 0.94 : 0.988)]; // off the region edges (mip bleed)
+      }
+      if (m === MAT.bscreen) {
+        const C = BUS_TEX.cab;
+        return [C.u0 + (C.u1 - C.u0) * clamp((x + W) / (2 * W), 0.01, 0.99), C.v0 + (C.v1 - C.v0) * clamp((y - C.y0) / (C.y1 - C.y0), 0.03, 0.97)];
+      }
       if (m !== MAT.tlmark) return null;
       const right = P[i][j][0] > 0;
       const d = right ? decal : decalL;
@@ -625,22 +756,24 @@ export function busMesh(type = BUS, idx = 0, lod = 0, { wheels = true, open = fa
     };
     if (cab) {
       box(0, H, -(U(4.2) - uMid), 1.9, 0.32, 3.4, MAT.paint);
-      if (type !== BUS_SOLO) for (const sx of [-1, 1]) box(sx * POLE_BASE.x, H, -(U(POLE_BASE.fromFront) - uMid), 0.3, 0.55, 0.5, MAT.trim); // pole bases
+      if (type !== BUS_SOLO && trolley) for (const sx of [-1, 1]) box(sx * POLE_BASE.x, H, -(U(POLE_BASE.fromFront) - uMid), 0.3, 0.55, 0.5, MAT.trim); // pole bases
     } else box(0, H, -(Ls / 2 - uMid), 1.6, 0.24, Math.min(2.4, Ls - 2), MAT.paint);
   }
   if (bellowsAhead) {
-    // bellows: accordion between sections, in front of this section
-    const Pb = [];
-    const z0 = -(Ls - uMid), folds = lod === 0 ? 10 : 3;
-    for (let k = 0; k <= folds; k++) {
-      const zz = z0 - (k / folds) * BELLOWS, inset = k % 2 ? 0.06 : 0;
-      const ww = W - 0.08 - inset, hh = H - 0.08 - inset;
-      Pb.push([[ww, 0.4], [ww, hh], [-ww, hh], [-ww, 0.4]].map(([x, y]) => [x, y, zz]));
+    // bellows: black rubber accordion from this section's front to 0.15 m inside the section ahead (no gap on
+    // curves: the hinge is in its middle); each fold is its own strip so the ribs keep crisp light/dark faces
+    const z0 = -(Ls - uMid) + 0.05, len = BELLOWS + 0.2, folds = lod === 0 ? 18 : lod === 1 ? 8 : 3;
+    const ring = (ww, hh) => [[ww, 0.42], [ww, hh - 0.16], [ww - 0.16, hh], [-(ww - 0.16), hh], [-ww, hh - 0.16], [-ww, 0.42]];
+    for (let k = 0; k < folds; k++) {
+      const za = z0 - (k / folds) * len, zb = z0 - ((k + 1) / folds) * len;
+      const ia = k % 2 ? 0.09 : 0.02, ib = k % 2 ? 0.02 : 0.09;
+      const Pb = [ring(W - ia, H - 0.04 - ia).map(([x, y]) => [x, y, za]), ring(W - ib, H - 0.04 - ib).map(([x, y]) => [x, y, zb])];
+      // both faces: half of the zigzag faces away from the viewer and would be culled (see-through ribs)
+      for (const flip of [true, false]) gridSurface(out, Pb, { wrap: false, flip, matOf: () => MAT.rubber });
     }
-    gridSurface(out, Pb, { wrap: true, flip: true, matOf: () => MAT.bellows });
   }
   if (wheels) {
-    const wm = wheelMesh(lod === 0 ? 0 : lod === 1 ? 1 : 2);
+    const wm = wheelMesh(lod === 0 ? 0 : lod === 1 ? 1 : 2, { bus: true });
     for (const ua of axles) for (const side of [-1, 1]) {
       const sc = R / 0.32, c = side > 0 ? 1 : -1;
       out.append(wm, [c * sc, 0, 0, side * (T.T / 2 + 0.02), 0, sc, 0, R, 0, 0, c * sc, -(ua - uMid)]);

@@ -1,0 +1,56 @@
+// Cast-iron tree grates for trees standing on paving: one instanced disc, only near the camera.
+import * as THREE from 'three';
+
+export const GRATE_DIST = 90;
+
+function grateTexture() {
+  const n = 128, data = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) / n * 2 - 1, y = (j + 0.5) / n * 2 - 1;
+      const r = Math.hypot(x, y), a = Math.atan2(y, x) / (Math.PI * 2) + 0.5;
+      const noise = ((i * 37 + j * 91) * 2654435761 >>> 27) - 16;
+      let c = [74, 70, 66]; // iron
+      if (r < 0.42) c = [66, 52, 38]; // soil around the trunk
+      else if (r > 0.48 && r < 0.9 && !(r > 0.67 && r < 0.71) && (a * 40) % 1 < 0.42) c = [30, 26, 22]; // slots
+      else if (r > 0.93) c = [112, 108, 100]; // frame
+      data.set([c[0] + noise / 2, c[1] + noise / 2, c[2] + noise / 2, 255], (j * n + i) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(data, n, n);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+export function createGrates(heightfield, capacity, shadows) {
+  const geometry = new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2);
+  const material = new THREE.MeshStandardMaterial({
+    map: grateTexture(), roughness: 0.75, metalness: 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
+  mesh.name = 'trees:grates';
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = shadows;
+  mesh.count = 0;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0), normal = new THREE.Vector3();
+  return {
+    mesh,
+    begin() { mesh.count = 0; },
+    /** A grate under tree t, lying on the slope. */
+    add(t) {
+      if (mesh.count >= capacity) return;
+      const h = (dx, dz) => heightfield.getHeight(t.x + dx, t.z + dz);
+      normal.set(h(-0.8, 0) - h(0.8, 0), 1.6, h(0, -0.8) - h(0, 0.8)).normalize();
+      const d = Math.min(2.6, Math.max(1.5, 1.3 + t.radius * 0.14));
+      mesh.setMatrixAt(mesh.count++, m.compose(p.set(t.x, t.y + 0.095, t.z), q.setFromUnitVectors(up, normal), s.set(d, 1, d)));
+    },
+    end() { mesh.instanceMatrix.needsUpdate = true; },
+    dispose() { geometry.dispose(); material.map.dispose(); material.dispose(); mesh.dispose(); },
+  };
+}

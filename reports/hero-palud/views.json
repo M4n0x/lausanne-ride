@@ -1,0 +1,177 @@
+[
+ {
+  "name": "palud-1",
+  "cam": [
+   -41.9,
+   493.1,
+   -845.6,
+   -101.8,
+   491.2,
+   -841.4
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=62.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "palud-2",
+  "cam": [
+   -65.0,
+   492.5,
+   -846.5,
+   -2.0,
+   499.7,
+   -845.5
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=48.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "palud-3",
+  "cam": [
+   -74.5,
+   493.8,
+   -872.7,
+   -86.2,
+   505.0,
+   -850.6
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=62.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "hdv-front",
+  "cam": [
+   -50.0,
+   493.0,
+   -833.0,
+   -84.0,
+   503.0,
+   -860.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "rumine-front",
+  "cam": [
+   -95.0,
+   506.0,
+   -1075.0,
+   -20.0,
+   518.0,
+   -1045.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "rumine-air",
+  "cam": [
+   -250.0,
+   700.0,
+   -1100.0,
+   0.0,
+   515.0,
+   -1040.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "hdv-air",
+  "cam": [
+   -20.0,
+   560.0,
+   -800.0,
+   -85.0,
+   508.0,
+   -850.0
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "rum-5",
+  "cam": [
+   -92.56,
+   505.5,
+   -1080.32,
+   -30.65,
+   516,
+   -1052.2
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=51.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "rum-1",
+  "cam": [
+   -70.88,
+   502.3,
+   -999.9,
+   -22.06,
+   514,
+   -1046.92
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=51.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "hdv-street",
+  "cam": [
+   -57.21,
+   492.8,
+   -846.59,
+   -84.34,
+   500,
+   -859.59
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=62.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "rum-close",
+  "cam": [
+   -57.96,
+   502.4,
+   -1064.6,
+   -26.09,
+   511,
+   -1050.13
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "hdv-arcade-eye",
+  "cam": [
+   -72.4,
+   492.9,
+   -857.04,
+   -85.07,
+   493.5,
+   -858.91
+  ],
+  "fov": 60
+ },
+ {
+  "name": "hdv-bike",
+  "teleport": [
+   -72.93,
+   -862.01,
+   -2.32
+  ]
+ },
+ {
+  "name": "hdv-string-close",
+  "cam": [
+   -80.05,
+   493.0,
+   -860.85,
+   -82.98,
+   495.1,
+   -858.12
+  ],
+  "fov": 50
+ }
+]

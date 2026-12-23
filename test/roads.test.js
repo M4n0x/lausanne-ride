@@ -148,13 +148,26 @@ test('bridge piers block riders underneath but not riders on top', async () => {
 });
 
 test('render geometry fits the budget', async () => {
-  const [render, bridges, ab, busStops] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadJSON('roads/busstops.json')]);
+  const [render, bridges, ab, busStops, mb] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadJSON('roads/busstops.json'), assets.loadBinary('roads/markings.json.gz')]);
+  const markings = JSON.parse(new TextDecoder().decode(mb));
   const t0 = performance.now();
-  const { stats, geos, curbs, decals } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf, busStops });
+  const { stats, geos, curbs, decals } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf, busStops, markings });
   const ms = performance.now() - t0;
-  assert.ok(stats.triangles.total <= 600_000, `triangles ${stats.triangles.total}`);
+  assert.ok(stats.triangles.total <= 680_000, `triangles ${stats.triangles.total}`);   // markings: detail tier (≤ 350 m)
   assert.ok(stats.ribbons > 3000 && stats.steps > 100 && stats.structures > 10, JSON.stringify(stats));
   assert.ok(ms < 3000, `build ${ms} ms`);
+  // Swiss markings (pipeline/roads/markings.py): every kind is there
+  const ms6 = markings.stats;
+  for (const k of ['laneLines', 'busLanes', 'cycleLanes', 'zebraNodes', 'stopLines', 'giveWay', 'arrows', 'zone30', 'parkingBays', 'parkingSpaces']) assert.ok(ms6[k] > 10, `${k} ${ms6[k]}`);
+  assert.ok(stats.markLines > 1500 && stats.markGlyphs > 1000, `${stats.markLines} lines, ${stats.markGlyphs} glyphs`);
+  const types = new Set(markings.glyphs.map((g) => g[0]));
+  for (const t of ['BUS', 'bike', 'tooth', 'tri', '30', 'ZONE', 'arrowS']) assert.ok(types.has(t), t);
+  // slab squares: Place de la Navigation and the Esplanade du Flon are slabs, with a course direction
+  const ad = decodeAreas(ab);
+  assert.ok(ad.slabs && ad.slabs.angle && ad.slabs.angle.length === ad.slabs.xz.length / 2);
+  const inSlabs = (x, z) => { for (let i = 0; i < ad.slabs.idx.length; i += 3) { const v = [0, 1, 2].map((k) => ad.slabs.idx[i + k]); const P = v.map((j) => [ad.slabs.xz[2 * j] / 20, ad.slabs.xz[2 * j + 1] / 20]); const s = (a, b) => (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]); const d = [s(P[0], P[1]), s(P[1], P[2]), s(P[2], P[0])]; if (d.every((q) => q >= 0) || d.every((q) => q <= 0)) return true; } return false; };
+  assert.ok(inSlabs(-680, 805), 'Place de la Navigation');
+  assert.ok(inSlabs(-505, -811), 'Esplanade du Flon');
   // every group the merged material knows about, with per-vertex way info for the shader
   for (const g of GROUPS) {
     const a = geos[g].arrays();

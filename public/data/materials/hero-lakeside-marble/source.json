@@ -1,0 +1,19 @@
+{
+ "name": "White marble cladding (Mus\u00e9e Olympique)",
+ "source": "procedural (pipeline/hero-lakeside/textures.py)",
+ "url": "",
+ "license": "CC0-1.0",
+ "author": "\u00c7a monte (hero-lakeside agent)",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ],
+ "tileMetres": 3.6,
+ "meanAlbedo": [
+  0.7482,
+  0.7502,
+  0.733
+ ],
+ "notes": "square 0.9 m panels, open joints, soft grey veining; honed finish"
+}

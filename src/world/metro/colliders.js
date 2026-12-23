@@ -4,7 +4,7 @@
 // Computed from the same plan as the meshes (structures.js planStructures over metro.json + heightfield).
 // Browser: metro.json is not part of the boot download — the colliders are added once `__game.ready`
 // (the rider starts at Ouchy, far from any open track). Node (robot): awaited.
-import { planStructures } from './structures.js';
+import { planStructures, hallTotem } from './structures.js';
 
 const IS_NODE = typeof window === 'undefined';
 
@@ -37,6 +37,15 @@ export function addMetroColliders(world, data, heightfield) {
       const ring = [[-1.15, -1.0], [1.15, -1.0], [1.15, 1.0], [-1.15, 1.0]].map(([u, v]) => [e.x + rx * u + fx * v, e.z + rz * u + fz * v]);
       world.addPolygon(ring, { yMin: y - 0.2, yMax: y + 2.8, kind: 'building', id: 'metro:lift' });
       world.addCircle(e.x + Math.cos(h) * 1.8, e.z + Math.sin(h) * 1.8, 0.12, { yMin: y - 0.2, yMax: y + 3.3, kind: 'prop', id: 'metro:totem' });
+    } else if (e.kind === 'hall') {
+      // portal jambs stand 0.3 m proud of the façade; the totem is out on the pavement
+      const fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx, W = e.width ?? 4.6;
+      for (const sd of [-1, 1]) {
+        const a = sd * (W / 2 + 0.16);
+        world.addCircle(e.x + rx * a + fx * 0.15, e.z + rz * a + fz * 0.15, 0.2, { yMin: y - 0.2, yMax: y + 3.9, kind: 'prop', id: 'metro:portal' });
+      }
+      const T = hallTotem(e);
+      world.addCircle(T.x, T.z, 0.12, { yMin: heightfield.getHeight(T.x, T.z) - 0.2, yMax: heightfield.getHeight(T.x, T.z) + 3.3, kind: 'prop', id: 'metro:totem' });
     } else {
       world.addCircle(e.x, e.z, 0.12, { yMin: y - 0.2, yMax: y + 3.3, kind: 'prop', id: 'metro:totem' });
     }

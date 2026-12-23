@@ -8,9 +8,9 @@ import { bake } from './rig.js';
 import { createPeopleMaterial } from './material.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 
-export const NEAR_RANGE = 30;   // m: detailed mesh, casts shadows
+export const NEAR_RANGE = 24;   // m: detailed mesh (faces, strand shells), casts shadows
 export const MID_RANGE = 85;    // m: medium mesh
-export const NEAR_MAX = 140;
+export const NEAR_MAX = 100;
 export const SHADOW_BEHIND = 14; // m: people just outside the view still cast into it
 
 const LOD_SPECS = [0, 1, 2];
@@ -96,7 +96,9 @@ export function createPeopleRenderer(ctx, root, cap) {
       const px = x[i], py = y[i] + 0.9 * s[i], pz = z[i];
       const dx = px - cx, dy = py - cy, dz = pz - cz;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < 0.8) continue; // inside / against the camera: never fill the screen with a torso
+      // inside / against the camera: never fill the screen with a torso. Hard cut (no screen-door fade, which read as
+      // a grey checkerboard ghost); the crowd steers walkers out of the camera's way so this rarely triggers.
+      if (d2 < 0.8 || (dx * dx + dz * dz < 0.5 && cy > y[i] - 0.3 && cy < y[i] + 1.9 * s[i])) continue;
       const r = 1.1 * s[i];
       let inside = true;
       for (let k = 0; k < 6; k++) {

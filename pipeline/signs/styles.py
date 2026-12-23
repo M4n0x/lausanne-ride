@@ -165,10 +165,10 @@ AWNING_TEXT = ['#f3eee2', '#efe7d2', '#f3eee2']
 # Hotels: where the name goes (from photos). 'roof' = letters along the top of the street / lake facade,
 # 'entrance' = letters above the ground floor, both = both.
 HOTELS = {
-    # pathe-1/2: yellow rounded "PATHÉ!" over the Flon entrance, ~5-6 m up on the glass facade. The footprint file has
-    # an inner wall where the POI sits, so it's anchored on the rendered east wall (street side, King Size Pub awnings) (raycast.mjs) like the hotels below
+    # pathe-1/2: yellow rounded "PATHÉ!" over the Flon entrance, ~5-6 m up. Anchored on Pathé's east wall as drawn
+    # by hero-flon (their coordinates, Wave 8): the footprint wall near the POI is an inner one
     'pathé flon': dict(font='round', fg='#ffd200', place='frieze', cap=1.0, y=5.4, text='PATHÉ!', track=0.02,
-                       at=[-520.39, -864.31, 1.914], w=12.0),
+                       at=[-528.93, -867.45, 1.914], w=12.0),
     # place: 'frieze' = letters on the facade `y` m above the street; at = [x, z, heading] anchors (raycast on the
     # rendered walls, pipeline/signs/raycast.mjs) where the footprint file has no wall; face = preferred heading (deg)
     # lausanne-palace-2/3: "LAVSANNE-PALACE" gilded serif caps in the frieze over the porte-cochère, ~4.5 m
@@ -178,10 +178,14 @@ HOTELS = {
     'beau-rivage palace': dict(font='roman', fg='gold', place='frieze', cap=0.6, yabs=390.9, text='BEAU-RIVAGE', track=0.12,
                                at=[-258.0, 694.25, 3.049], w=40.0),
     # angleterre-1: "HOTEL ANGLETERRE ET RÉSIDENCE" dark serif caps under the eaves
-    'angleterre': dict(font='didone', fg='#3a3a3a', place='frieze', cap=0.35, y=None, eaves=1.4, face=180,
-                       text='HOTEL ANGLETERRE ET RÉSIDENCE', track=0.06),
-    "hôtel du port": dict(font='didone', fg='#2e2e2e', place='frieze', cap=0.4, y=4.6, text='HÔTEL DU PORT', track=0.06,
-                          face=180),
+    # anchored on the hero-ouchy model (Wave 9): lake front of the Angleterre part of block 2667 (facet 0), in the
+    # band between the top-floor window heads (384.0) and the eaves (385.5), on the frieze 8 cm proud of the facet
+    'angleterre': dict(font='didone', fg='#3a3a3a', place='frieze', cap=0.35, yabs=384.75,
+                       text='HOTEL ANGLETERRE ET RÉSIDENCE', track=0.06, at=[-445.457, 770.657, 2.882], w=26.0),
+    # Place du Port 5, between the Café du Vieil Ouchy (3) and the Crêperie (7): the hero's white house (facet 0),
+    # under the eaves (window heads 382.7, eaves 384.4)
+    "hôtel du port": dict(font='didone', fg='#2e2e2e', place='frieze', cap=0.4, yabs=383.55, text='HÔTEL DU PORT',
+                          track=0.06, at=[-469.41, 776.22, 2.818], w=9.0),
     # royal-savoy-1: framed panel on the central tower, olive-gold "ROYAL" over a smaller "HOTEL"
     'royal savoy': dict(font='deco', fg='#a89a5a', place='panel', cap=0.9, yabs=427.0, text='ROYAL', sub='HOTEL', bg='#2b2a26',
                         at=[-432.0, 327.48, -2.688]),

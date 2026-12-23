@@ -1,0 +1,19 @@
+{
+ "name": "Limestone ashlar (Place Saint-Fran\u00e7ois palaces)",
+ "source": "procedural (pipeline/hero-stfrancois/textures.py)",
+ "url": "",
+ "license": "CC0-1.0",
+ "author": "ca-monte hero-stfrancois agent",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ],
+ "meanAlbedo": [
+  0.4975,
+  0.49,
+  0.4726
+ ],
+ "tileMetres": 3.0,
+ "notes": "0.5 m courses, 0.8-1.6 m blocks, neutral albedo (vertex colours give the real limestone tone)"
+}

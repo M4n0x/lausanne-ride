@@ -8,7 +8,7 @@
 // Rendering (3 draw calls, no shadow casting):
 //   near  every 4 m tile within NEAR_R of the camera that has grass: the full patch (1400 blades)
 //   far   tiles out to FAR_R: the first FAR_FRACTION of the same patch (a Halton prefix, evenly spread)
-//   hedges segments within HEDGE_R: one instanced unit hedge with leafy noise
+//   hedges segments within HEDGE_R: one instanced unit hedge, lumpy core + alpha-cut leaf cards (hedge.js)
 // Tiles are recycled every frame: instance attributes hold only the tile origins (CPU frustum + mask
 // culling); blades are built in the vertex shader (see material.js). Nothing is drawn when the camera
 // is more than MAX_CAM_AGL above the ground, so the flyover never pays for it.
@@ -17,13 +17,17 @@ import {
   GRASS_META, TILE, NEAR_R, FAR_R, FAR_FRACTION, MAX_CAM_AGL,
   parseMask, createTileIndex, selectTiles, bladeLayout, parseHedges,
 } from './format.js';
-import { makeGrassMaterial, makeHedgeMaterial } from './material.js';
+import { makeGrassMaterial } from './material.js';
+import { hedgeGeometry, makeHedgeMaterial, makeHedgeDepthMaterial } from './hedge.js';
+import { SHADOW_NEAR_LAYER } from '../sky/math.js';
+import { loadPbrSet } from '../../core/pbr.js';
 
 const BLADES = 1400;          // per 4 m tile (88 / m²) in the near ring
 const MAX_NEAR = 200;         // tiles
 const MAX_FAR = 1400;
 const HEDGE_R = 160;          // m
 const MAX_HEDGES = 3000;
+const HEDGE_SHADOW_R = 70;    // m: hedges this close cast into the near sun cascades (c0 ±28 m, c1 ±140 m)
 const HEDGE_CELL = 40;        // m, spatial hash for hedge selection
 const VERTS = 7;              // per blade: 3 pairs + tip
 const BLADE_LEVELS = [0, 0.35, 0.7];
@@ -67,38 +71,6 @@ function ringGeometry(THREE, shared, maxTiles, blades) {
   g.setAttribute('aTile', tiles);
   g.setDrawRange(0, blades * 15);
   g.instanceCount = 0;
-  return g;
-}
-
-/** Unit hedge segment along +x (0..1), rounded profile across z (−0.5..0.5), y 0..1, with end caps. */
-function hedgeGeometry(THREE) {
-  const prof = [[-0.46, 0], [-0.52, 0.3], [-0.53, 0.6], [-0.47, 0.84], [-0.3, 0.97], [0, 1.0], [0.3, 0.97], [0.47, 0.84], [0.53, 0.6], [0.52, 0.3], [0.46, 0]];
-  const pn = prof.map(([z, y], i) => {
-    const a = prof[Math.max(0, i - 1)], b = prof[Math.min(prof.length - 1, i + 1)];
-    const dz = b[0] - a[0], dy = b[1] - a[1];
-    const l = Math.hypot(dz, dy) || 1;
-    return [-dy / l, dz / l]; // outward (z, y) for a ccw walk
-  });
-  const RINGS = 13;
-  const pos = [], nor = [], idx = [];
-  for (let r = 0; r < RINGS; r++) {
-    const x = r / (RINGS - 1);
-    prof.forEach(([z, y], i) => { pos.push(x, y, z); nor.push(0, pn[i][1], pn[i][0]); });
-  }
-  const P = prof.length;
-  for (let r = 0; r < RINGS - 1; r++) for (let i = 0; i < P - 1; i++) {
-    const a = r * P + i, b = a + 1, c = a + P, d = c + 1;
-    idx.push(a, c, b, b, c, d);
-  }
-  for (const [x, nx] of [[0, -1], [1, 1]]) {
-    const base = pos.length / 3;
-    prof.forEach(([z, y]) => { pos.push(x, y, z); nor.push(nx, 0, 0); });
-    for (let i = 1; i < P - 1; i++) nx < 0 ? idx.push(base, base + i, base + i + 1) : idx.push(base, base + i + 1, base + i);
-  }
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setIndex(idx);
   return g;
 }
 
@@ -219,12 +191,24 @@ export default {
         seg.setUsage(THREE.DynamicDrawUsage); dim.setUsage(THREE.DynamicDrawUsage);
         g.setAttribute('aSeg', seg); g.setAttribute('aDim', dim);
         g.instanceCount = 0;
-        const m = new THREE.Mesh(g, makeHedgeMaterial(THREE, { uTime: u.uTime }));
+        const hu = { uTime: u.uTime, uLeaf: { value: dummy }, uHasLeaf: { value: 0 } };
+        const m = new THREE.Mesh(g, makeHedgeMaterial(THREE, hu));
+        // leaf cards: the trees layer's CC0 leaf atlas (shared texture, already requested by the trees)
+        loadPbrSet(ctx, 'trees-foliage').then((set) => {
+          if (disposed || !set?.maps?.map) return;
+          hu.uLeaf.value = set.maps.map; hu.uHasLeaf.value = 1;
+        }).catch(() => {});
         m.name = 'grass:hedges';
         m.frustumCulled = false;
         m.receiveShadow = !!ctx.quality?.shadows;
+        // shadows: near cascades only (SHADOW_NEAR_LAYER, once the sky enables it on the camera), nearest instances only
+        m.castShadow = !!ctx.quality?.shadows;
+        m.customDepthMaterial = makeHedgeDepthMaterial(THREE, hu);
+        let full = 0;
+        m.onBeforeShadow = (r, o, cam, sc, geo) => { full = geo.instanceCount; geo.instanceCount = Math.min(full, hedge.nShadow); };
+        m.onAfterShadow = (r, o, cam, sc, geo) => { geo.instanceCount = full; };
         root.add(m);
-        hedge = { geo: g, mesh: m, seg, dim, lastX: Infinity, lastZ: Infinity };
+        hedge = { geo: g, mesh: m, seg, dim, lastX: Infinity, lastZ: Infinity, nShadow: 0, pick: [] };
       }
     }
 
@@ -260,25 +244,34 @@ export default {
       if (!hedge) return;
       if (Math.hypot(cam.x - hedge.lastX, cam.z - hedge.lastZ) < 10) return;
       hedge.lastX = cam.x; hedge.lastZ = cam.z;
-      let n = 0;
+      // nearest first: the shadow pass draws only the first nShadow instances
+      const pick = hedge.pick; pick.length = 0;
       const r = Math.ceil(HEDGE_R / HEDGE_CELL);
       const ci = Math.floor(cam.x / HEDGE_CELL), cj = Math.floor(cam.z / HEDGE_CELL);
       const S = hedge.seg.array, D = hedge.dim.array;
-      for (let j = cj - r; j <= cj + r && n < MAX_HEDGES; j++) for (let i = ci - r; i <= ci + r && n < MAX_HEDGES; i++) {
+      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
         const list = hedgeGrid.get(`${i},${j}`);
         if (!list) continue;
         for (const k of list) {
           const s = hedgeData[k];
-          if (Math.hypot((s.x0 + s.x1) / 2 - cam.x, (s.z0 + s.z1) / 2 - cam.z) > HEDGE_R) continue;
-          S.set([s.x0, s.z0, s.x1, s.z1], n * 4);
-          D.set([s.height, s.width, s.y0, s.y1], n * 4);
-          if (++n >= MAX_HEDGES) break;
+          const d = Math.hypot((s.x0 + s.x1) / 2 - cam.x, (s.z0 + s.z1) / 2 - cam.z);
+          if (d <= HEDGE_R) pick.push(d, k);
         }
+      }
+      const order = Array.from({ length: pick.length / 2 }, (_, q) => q).sort((a, b) => pick[a * 2] - pick[b * 2]);
+      let n = 0;
+      hedge.nShadow = 0;
+      for (const q of order) {
+        const s = hedgeData[pick[q * 2 + 1]];
+        S.set([s.x0, s.z0, s.x1, s.z1], n * 4);
+        D.set([s.height, s.width, s.y0, s.y1], n * 4);
+        if (pick[q * 2] <= HEDGE_SHADOW_R) hedge.nShadow = n + 1;
+        if (++n >= MAX_HEDGES) break;
       }
       hedge.geo.instanceCount = n;
       hedge.seg.needsUpdate = hedge.dim.needsUpdate = true;
       hedge.seg.addUpdateRange(0, n * 4); hedge.dim.addUpdateRange(0, n * 4);
-      stats.hedges = n;
+      stats.hedges = n; stats.hedgeShadow = hedge.nShadow;
     }
 
     const inst = {
@@ -320,6 +313,7 @@ export default {
           const a = ring.geo.attributes.aTile;
           a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true;
         }
+        if (hedge && c.camera.layers.isEnabled(SHADOW_NEAR_LAYER)) hedge.mesh.layers.set(SHADOW_NEAR_LAYER);
         updateHedges(camXYZ);
         stats.near = res.nNear; stats.far = res.nFar;
         stats.blades = res.nNear * BLADES + res.nFar * Math.round(BLADES * FAR_FRACTION);

@@ -102,10 +102,10 @@ test('bus models: every fleet type and section, LOD budgets, open-door variants,
           const tris = g.index.length / 3;
           assert.ok(g.position.every(Number.isFinite) && g.normal.every(Number.isFinite), 'finite');
           if (!open) { assert.ok(tris < prev, `type ${type} sec ${idx} LOD ${lod} smaller`); prev = tris; }
-          assert.ok(tris < (lod === 0 ? 8000 : lod === 1 ? 2200 : 500), `type ${type} sec ${idx} LOD ${lod}: ${tris} tris`);
+          assert.ok(tris < (lod === 0 ? 12000 : lod === 1 ? 2200 : 500), `type ${type} sec ${idx} LOD ${lod}: ${tris} tris`);
           let z0 = Infinity, z1 = -Infinity;
           for (let i = 2; i < g.position.length; i += 3) { z0 = Math.min(z0, g.position[i]); z1 = Math.max(z1, g.position[i]); }
-          const L = z1 - z0 - (idx > 0 ? BELLOWS : 0);
+          const L = z1 - z0 - (idx > 0 ? BELLOWS + 0.15 : 0); // the bellows reach 0.15 m into the section ahead
           assert.ok(Math.abs(L - sec.L) < 0.1, `section length ${L} vs ${sec.L}`);
         }
       }

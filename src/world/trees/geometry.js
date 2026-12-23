@@ -1,26 +1,31 @@
 // Tree models, unit size: height 1 (y 0..1), crown radius 0.5. One indexed geometry per species and LOD with
 // position, normal, uv (atlas), color (baked ambient occlusion) and leaf (1 = leaf card, 0 = wood).
 import * as THREE from 'three';
-import { CROWN_BASE, SPECIES_COUNT } from './format.js';
+import { CROWN_BASE, LIFT, SPECIES_COUNT } from './format.js';
 
 const BARK = { plane: 9, furrow: 10, birch: 11, conifer: 12 };
 const bell = (t, c, k) => Math.sqrt(Math.max(0, 1 - ((t - c) * k) ** 2));
 // radius(t) = crown profile 0..1 up the crown; clumps = leaf masses, card = leaf-cluster half size
 const SPECIES = [
   // quay plane: pale trunk, low-domed umbrella with a flat underside
-  { bark: 'plane', trunk: 0.05, limbs: 8, clumps: 34, card: 0.085, radius: (t) => bell(t, 0.3, 1.35) },
-  { bark: 'furrow', trunk: 0.038, limbs: 7, clumps: 38, card: 0.08, radius: (t) => bell(t, 0.4, 1.62) },
-  { bark: 'furrow', trunk: 0.046, limbs: 7, clumps: 42, card: 0.09, radius: (t) => bell(t, 0.46, 1.75) },
-  { bark: 'furrow', trunk: 0.038, limbs: 7, clumps: 34, card: 0.085, radius: (t) => bell(t, 0.48, 1.8) },
-  { bark: 'birch', trunk: 0.026, limbs: 6, clumps: 24, card: 0.07, radius: (t) => 0.9 * bell(t, 0.4, 1.6) },
-  { bark: 'furrow', trunk: 0.06, limbs: 6, clumps: 30, card: 0.13, radius: (t) => bell(t, 0.42, 1.7) },
-  { bark: 'conifer', trunk: 0.045, limbs: 0, cards: 300, card: 0.14, radius: (t) => (1 - t) ** 0.85, tiers: 11 },
-  { bark: 'conifer', trunk: 0.038, limbs: 6, clumps: 20, card: 0.085, radius: (t) => bell(t, 0.35, 1.5) },
-  { bark: 'conifer', trunk: 0.05, limbs: 0, cards: 340, card: 0.13, radius: (t) => (1 - t) ** 0.5 * (0.75 + 0.25 * Math.sin(t * 19)), tiers: 7 },
-].map((s, i) => ({ ...s, base: CROWN_BASE[i] }));
+  { bark: 'plane', trunk: 0.024, limbs: 8, clumps: 34, card: 0.085, radius: (t) => bell(t, 0.3, 1.35) },
+  { bark: 'furrow', trunk: 0.024, limbs: 7, clumps: 38, card: 0.08, radius: (t) => bell(t, 0.4, 1.62) },
+  { bark: 'furrow', trunk: 0.028, limbs: 7, clumps: 42, card: 0.09, radius: (t) => bell(t, 0.46, 1.75) },
+  { bark: 'furrow', trunk: 0.024, limbs: 7, clumps: 34, card: 0.085, radius: (t) => bell(t, 0.48, 1.8) },
+  { bark: 'birch', trunk: 0.021, limbs: 6, clumps: 24, card: 0.07, radius: (t) => 0.9 * bell(t, 0.4, 1.6) },
+  { bark: 'furrow', trunk: 0.036, limbs: 6, clumps: 30, card: 0.13, radius: (t) => bell(t, 0.42, 1.7) },
+  { bark: 'conifer', trunk: 0.033, limbs: 0, cards: 300, card: 0.14, radius: (t) => (1 - t) ** 0.85, tiers: 11 },
+  { bark: 'conifer', trunk: 0.029, limbs: 6, clumps: 20, card: 0.085, radius: (t) => bell(t, 0.35, 1.5) },
+  { bark: 'conifer', trunk: 0.036, limbs: 0, cards: 340, card: 0.13, radius: (t) => (1 - t) ** 0.5 * (0.75 + 0.25 * Math.sin(t * 19)), tiers: 7 },
+  // recently planted: thin stem, small airy crown with sky through it
+  { bark: 'furrow', leaf: 3, trunk: 0.018, limbs: 5, clumps: 17, card: 0.062, radius: (t) => bell(t, 0.42, 1.65) },
+].map((s, i) => ({ ...s, base: CROWN_BASE[i], leaf: s.leaf ?? i }));
 export const VARIANTS = 2;
 
-const tileUV = (tile, u, v) => [(tile % 4 + 0.01 + u * 0.98) / 4, (3 - Math.floor(tile / 4) + 0.01 + v * 0.98) / 4];
+const tileUV = (tile, u, v) => {
+  const g = tile >= BARK.plane ? 0.04 : 0.01;
+  return [(tile % 4 + g + u * (1 - 2 * g)) / 4, (3 - Math.floor(tile / 4) + g + v * (1 - 2 * g)) / 4];
+};
 
 function builder() {
   const pos = [], nor = [], uv = [], col = [], leaf = [], index = [];
@@ -28,31 +33,41 @@ function builder() {
     pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(t[0], t[1]); col.push(ao, ao, ao); leaf.push(isLeaf);
     return pos.length / 3 - 1;
   };
-  /** Tapered tube along points with radii; the bark tile repeats (mirrored) about every `tile` units. */
+  /** Tapered tube along points with radii; the bark tile repeats (mirrored) about every `tile` units.
+   *  Neighbouring segments share their ring, so joints have no slit, and the bark keeps one scale along the tube. */
   function tube(points, radii, sides, bark, ao, tile = Infinity) {
-    let v = 0;
-    for (let s = 0; s + 1 < points.length; s++) {
-      const a = points[s], b = points[s + 1];
-      const axis = b.clone().sub(a);
-      const parts = Math.max(1, Math.round(axis.length() / tile));
-      axis.normalize();
+    const dirs = points.slice(1).map((p, i) => p.clone().sub(points[i]).normalize());
+    const lengths = points.slice(1).map((p, i) => p.distanceTo(points[i]));
+    const period = Number.isFinite(tile) ? tile : lengths.reduce((a, l) => a + l, 0);
+    const ring = (k, f, d) => { // at fraction f of segment k, d = distance along the tube
+      const axis = dirs[k].clone();
+      if (f === 0 && k > 0) axis.add(dirs[k - 1]).normalize();
+      if (f === 1 && k + 1 < dirs.length) axis.add(dirs[k + 1]).normalize();
       const side = new THREE.Vector3(1, 0, 0).addScaledVector(axis, -axis.x).normalize();
       const other = axis.clone().cross(side);
-      for (let part = 0; part < parts; part++) {
-        const v1 = 1 - v;
-        const rows = [[part / parts, v], [(part + 1) / parts, v1]].map(([f, tv]) => {
-          const c = a.clone().lerp(b, f), r = radii[s] + (radii[s + 1] - radii[s]) * f;
-          const row = [];
-          for (let i = 0; i <= sides; i++) {
-            const th = (i / sides) * Math.PI * 2;
-            const n = side.clone().multiplyScalar(Math.cos(th)).addScaledVector(other, Math.sin(th));
-            row.push(vert(c.clone().addScaledVector(n, r), n, tileUV(bark, i / sides, tv), ao, 0));
-          }
-          return row;
-        });
-        v = v1;
-        for (let i = 0; i < sides; i++) index.push(rows[0][i], rows[0][i + 1], rows[1][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]);
+      const c = points[k].clone().lerp(points[k + 1], f), r = radii[k] + (radii[k + 1] - radii[k]) * f;
+      const m = (d / period) % 2, tv = m > 1 ? 2 - m : m;
+      const row = [];
+      for (let i = 0; i <= sides; i++) {
+        const th = (i / sides) * Math.PI * 2;
+        const n = side.clone().multiplyScalar(Math.cos(th)).addScaledVector(other, Math.sin(th));
+        row.push(vert(c.clone().addScaledVector(n, r), n, tileUV(bark, i / sides, tv), ao, 0));
       }
+      return row;
+    };
+    let d = 0, last = ring(0, 0, 0);
+    for (let k = 0; k < dirs.length; k++) {
+      const end = d + lengths[k];
+      while (true) {
+        const turn = (Math.floor(d / period + 1e-6) + 1) * period; // where the mirrored tile turns around
+        const stop = Math.min(turn, end), f = stop >= end - 1e-9 ? 1 : (stop - (end - lengths[k])) / lengths[k];
+        const next = ring(k, f, stop);
+        for (let i = 0; i < sides; i++) index.push(last[i], last[i + 1], next[i], last[i + 1], next[i + 1], next[i]);
+        last = next;
+        d = stop;
+        if (f === 1) break;
+      }
+      d = end;
     }
   }
   function card(centre, right, up, normal, tile, ao) {
@@ -87,8 +102,8 @@ function model(type, lod, variant) {
 
   // trunk: flared foot, slight bends; one bark tile is about a tenth of the tree (~1.2 m)
   const mid = bend().setY(s.base * 0.9 + 0.04), end = bend().setY(top);
-  if (near) b.tube([V(0, -0.02, 0), V(0, 0.035, 0), mid, end], [s.trunk * 1.6, s.trunk, s.trunk * 0.78, s.trunk * 0.2], 10, bark, 0.9, 0.11);
-  else b.tube([V(0, -0.02, 0), mid, end], [s.trunk * 1.15, s.trunk * 0.8, s.trunk * 0.2], 5, bark, 0.8, 0.2);
+  if (near) b.tube([V(0, -0.02, 0), V(0, 0.035, 0), mid, end], [s.trunk * 1.35, s.trunk, s.trunk * 0.72, s.trunk * 0.04], 10, bark, 0.9, 0.11);
+  else b.tube([V(0, -0.02, 0), mid, end], [s.trunk * 1.1, s.trunk * 0.8, s.trunk * 0.04], 5, bark, 0.8, 0.2);
 
   // leaf masses on and inside the crown shell: they make the lumpy outline, the gaps and the light and shade
   const clumps = [];
@@ -97,7 +112,7 @@ function model(type, lod, variant) {
     for (let i = 0; i < n; i++) {
       const t = 0.06 + 0.9 * ((i + rnd()) / n), a = i * 2.39996 + rnd();
       const R = 0.5 * s.radius(t);
-      const r = R * (i % 5 === 4 ? 0.35 : 0.62 + 0.3 * rnd());
+      const r = R * (i % 5 === 4 ? 0.35 : 0.55 + 0.27 * rnd());
       clumps.push({ c: V(Math.cos(a) * r, s.base + crown * t, Math.sin(a) * r), size: (0.13 + 0.07 * rnd()) * (type === 7 ? 1.1 : 1), t });
     }
   }
@@ -108,13 +123,10 @@ function model(type, lod, variant) {
       const from = V(0, s.base * (0.8 + rnd() * 0.25), 0);
       const to = V(Math.cos(a) * r, s.base + crown * t, Math.sin(a) * r);
       const elbow = from.clone().lerp(to, 0.45).add(V(0, 0.06, 0));
-      b.tube([from, elbow, to], [s.trunk * 0.52, s.trunk * 0.32, s.trunk * 0.1], 6, bark, 0.55, 0.12);
+      b.tube([from, elbow, to], [s.trunk * 0.52, s.trunk * 0.28, s.trunk * 0.02], 6, bark, 0.55, 0.12);
     }
-    // twigs into every other leaf mass, so the gaps show wood
-    clumps.forEach((k, i) => {
-      if (i % 2) return;
-      b.tube([V(0, s.base + (k.c.y - s.base) * 0.45, 0), k.c], [s.trunk * 0.16, s.trunk * 0.04], 3, bark, 0.45, 0.2);
-    });
+    // a twig into every leaf mass: nothing floats, and the gaps show wood
+    for (const k of clumps) b.tube([V(0, s.base + (k.c.y - s.base) * 0.45, 0), k.c], [s.trunk * 0.24, s.trunk * 0.02], 3, bark, 0.5, 0.2);
   }
 
   const shade = (p, sunward) => {
@@ -122,7 +134,7 @@ function model(type, lod, variant) {
     const h = Math.min(1, Math.max(0, (p.y - s.base) / crown));
     const rad = Math.min(1, Math.hypot(p.x, p.z) / (0.5 * s.radius(Math.min(0.98, h)) + 0.03));
     const depth = Math.max(rad, Math.abs(h - 0.45) * 1.7);
-    return Math.min(1, 0.16 + 0.55 * depth * depth + 0.22 * h + 0.14 * sunward + (rnd() - 0.5) * 0.1);
+    return Math.min(1, 0.45 + 0.36 * depth * depth + 0.16 * h + 0.1 * sunward + (rnd() - 0.5) * 0.1);
   };
   const leafCard = (p, n, k, ao, up, right) => {
     right.multiplyScalar(k);
@@ -130,7 +142,7 @@ function model(type, lod, variant) {
     // instances are about 0.75 as wide as tall: pre-squash so leaf clusters don't stretch into streaks
     right.y *= 0.75;
     up.y *= 0.75;
-    b.card(p, right, up, n, type, ao);
+    b.card(p, right, up, n, s.leaf, ao);
   };
 
   if (conical) {
@@ -147,15 +159,16 @@ function model(type, lod, variant) {
       const n = out.clone().multiplyScalar(0.85).setY(0.5).normalize();
       const up = out.clone().setY((type === 6 ? -0.4 : 0.05) + (rnd() - 0.5) * 0.4).normalize();
       const right = V(-out.z, (rnd() - 0.5) * 0.5, out.x).normalize();
-      leafCard(p, n, size * (0.75 + rnd() * 0.5) * (1 - 0.55 * t), Math.min(1, 0.2 + 0.7 * f * f + 0.2 * t), up, right);
+      leafCard(p, n, size * (0.75 + rnd() * 0.5) * (1 - 0.55 * t), Math.min(1, 0.45 + 0.45 * f * f + 0.15 * t), up, right);
     }
     for (let k = 0; k < 2; k++) b.card(V(0, 0.955, 0), V(k ? 0 : 0.035, 0, k ? 0.035 : 0), V(0, 0.055, 0), V(0, 1, 0), type, 0.9);
   } else {
-    const per = near ? Math.round(330 / s.clumps) : 1;
+    const per = near ? (type === 9 ? 9 : Math.round(330 / s.clumps)) : 1;
     clumps.forEach((k) => {
       for (let j = 0; j < per; j++) {
         const d = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize();
-        const p = k.c.clone().addScaledVector(d, near ? k.size * (0.45 + 0.55 * rnd()) : 0);
+        const p = k.c.clone().addScaledVector(d, near ? k.size * (0.3 + 0.5 * rnd()) : 0);
+        if (near) { p.x -= (p.x - k.c.x) * 0.2; p.z -= (p.z - k.c.z) * 0.2; }
         // shading normal: the crown as one volume, broken up by the clump it belongs to
         const n = p.clone().sub(centre);
         n.y *= 1.4;
@@ -172,6 +185,31 @@ function model(type, lod, variant) {
   return b.build();
 }
 
-/** lod 0 = near, 1 = mid → one geometry per species and variant: index = species * VARIANTS + variant. */
+/** Height of the lowest leaf vertex, in tree heights. */
+export function leafBottom(g) {
+  const p = g.attributes.position, leaf = g.attributes.leaf;
+  let y = 1;
+  for (let i = 0; i < p.count; i++) if (leaf.getX(i)) y = Math.min(y, p.getY(i));
+  return y;
+}
+
+/** Stretch the stem and squeeze the crown so that no leaf sits below `base`. */
+function raise(g, base) {
+  const p = g.attributes.position, low = leafBottom(g);
+  if (low >= base) return g;
+  g.computeBoundingBox();
+  const top = g.boundingBox.max.y;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    if (y > low) p.setY(i, base + (y - low) * (top - base) / (top - low));
+    else if (y > 0) p.setY(i, y * base / low);
+  }
+  return g;
+}
+
+/** lod 0 = near, 1 = mid → one geometry per species and variant: index = species * VARIANTS + variant, then the same again per lift level. */
 export const createModels = (lod) =>
-  Array.from({ length: SPECIES_COUNT * VARIANTS }, (_, i) => model(Math.floor(i / VARIANTS), lod, i % VARIANTS));
+  LIFT.flatMap((base) => Array.from({ length: SPECIES_COUNT * VARIANTS }, (_, i) => {
+    const g = model(Math.floor(i / VARIANTS), lod, i % VARIANTS);
+    return base ? raise(g, base) : g;
+  }));

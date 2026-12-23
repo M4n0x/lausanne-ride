@@ -1,0 +1,132 @@
+# Rider fix (hands first)
+
+Files changed: `src/player/bike-model.js` and the first-person part of `src/player/camera-rig.js`. I kept the camera agent's collision and tree work in `camera-rig.js`. Nothing is committed.
+
+**Before/after sheet:** [before-after.png](before-after.png). It has 12 review views, with the review's shot on the left and the current game on the right. Every one of the 51 review views also has its own pair in [cmp/](cmp/), and the after shots are in [after/](after/).
+
+## What changed
+
+**The Codex patch** ([../rider-review/proposed.patch](../rider-review/proposed.patch)) is applied and checked in the game. I fixed two things on top of it:
+- **Stale eye position:** `getEye()` used a world matrix from the previous frame, so the first-person camera lagged one frame (≈13 cm at 8 m/s). It now updates the matrix first.
+- **Brake lean:** the patch's small brake recoil let the forward fork dive win, so the rider leaned forward when braking. That failed the existing test, and it looked wrong. The weight now shifts back (hips +28 mm, torso +4°), and the shift fades out toward full steering lock.
+
+**Hands** (all new geometry):
+- **Palm:** a loft from the wrist to the knuckles. It has an arched back, tendons, a knuckle ridge, and thumb-side and little-finger-side pads. It is part of the arm's surface, so the wrist has no seam.
+- **Fingers:** three bones each, at anatomical lengths. Each joint bends just far enough to wrap the 33 mm grip with a relaxed 1.5 mm gap. The knuckles stand proud, the middle joints make the corner in front of the grip, and the fingertips tuck underneath.
+- **Thumb:** it comes round under the grip from the base of the thumb.
+- **Detail:** the joints have rounded bulges. Nails, knuckle colour, two fine creases over each joint and a lighter palm side are all done with vertex colours.
+- **Wrist:** the forearm line passes 18 mm above the grip, and the hand frame is tilted so the wrist stays straight.
+- **Wrist angles** ([samples-after.txt](samples-after.txt), measured the same way as the review): 17–19° while riding, 13–23° when stopped. The review measured about 70° before.
+
+**Skin shading:**
+- Low sheen, no clearcoat.
+- Wrap lighting with a warm band at the shadow edge, which gives a hint of subsurface scattering.
+- A generated pore/crease normal map.
+- Warmer cheeks and knuckles, and light stubble.
+
+**Brake levers:**
+- Each lever is now a real two-finger blade on its own bone (`leverL`/`leverR`, 24 bones in total).
+- When braking, a skin morph moves the index and middle fingers onto the blade and the blade pulls in 10° toward the grip. The ring and little fingers stay on the grip.
+
+**Pushing the bike:**
+- A morph opens the right hand over the saddle nose.
+- While mounting and dismounting, the arm bones turn at most about 8° per frame until they catch up. The review's 36-case sweep went from a 42° single-frame jump (review baseline; 24° after the patch) to 8° ([sweep-after.txt](sweep-after.txt)).
+
+**First person:**
+- The eye now sits 3 cm forward instead of 8 cm, and the view pitches down slightly more, so both hands are in frame when riding and turning.
+- While pushing, the camera looks a little further down and to the right, so the hand on the bar is visible on stairs.
+
+**Rider and bike details:**
+- **Backpack:** a rounded-box body that sits on the shirt, a front pocket, zips and a grab loop. The old egg shape and floating disc are gone.
+- **Straps:** padded over the shoulders with stitched edges, ladder adjusters and a sternum strap with a buckle.
+- **Sleeves:** set into a wider shirt shoulder, with a seam over the shoulder, wrinkles, and a folded hem with a turned-in lip.
+- **Saddle springs:** real coil springs standing on the rails and capped under the saddle. Before, they were flat rings floating below the seat.
+- **Helmet:** a separate rounded rim band and a raised centre stripe, so the edges are clean.
+- **Face:** sculpted eye sockets, cheekbones, mouth and chin, a lofted nose, lips, and two-lens sunglasses with frames. The old wrap band read as a line across the face.
+- **Head:** it now looks ahead instead of chin-down.
+
+**Budget:** 6 draw calls and 51.4k triangles (`node reports/rider-fix/tri.mjs`), about 1.4k over the 50k target. To stay close to it, the tyres, rims, head, backpack and fingers use fewer segments. No per-frame allocations were added; the motion pass reuses preallocated quaternions.
+
+## Wheel sink (gare-11, flon-21, ouchy-14, slopes-11, oldtown-23): not the model
+
+[sink-probe.js](sink-probe.js) raycasts the rendered surface under each wheel in the game:
+- The tyre bottom sits exactly at `state.y`, which equals `heightfield.getHeight`.
+- The **road meshes render 7.6–10.1 cm above the heightfield**: `roads:tile:*` at Gare, Ouchy, Brillancourt and Flon. On plain terrain the gap is 0.4 cm.
+
+So the bike rides on the heightfield while the road surface is drawn higher: `src/world/roads/build.js` offsets each road vertex by `OFF` and `+0.04…0.05` above the heightfield. One of two things needs to change:
+- the roads owner renders road tiles flush with the heightfield, or
+- physics (`groundAt`) returns the road surface height.
+
+Neither file is mine, so I didn't touch either.
+
+## Tests
+
+- **Bike model and camera rig:** 9/9 pass.
+- **`npm test`:** 300/302 pass. The 2 failures are `test/buildings-facade*.test.js`, which hit a `SyntaxError: Unexpected identifier 'wid'` in the buildings code another agent is editing.
+
+## What remains
+
+- **Brake at full lock:** the far shoulder still moves 24 mm to reach. The wrist measures 46° on the turned-in hand while braking at lock and 34° in a hard turn.
+- **Wrist while pushing:** about 40–44°, because the hands follow the saddle and the bar while walking.
+- **Face:** still a stylised low-detail head, with no eyes behind the glasses and no hair strands.
+- **Pocket and arms:** the front pocket is smooth fabric with no texture of its own. The arm muscles are still simple profiles.
+- **Wrist crease:** a faint light line can show at the crease in some front views.
+- **Chase view:** I checked it from the review's live shots and crops. The rider is small in frame there.
+
+Tools in this folder:
+- [study-setup.js](study-setup.js), [study.json](study.json) and [study.sh](study.sh): frozen-pose close-ups in the real game.
+- [live.json](live.json): the live chase and first-person views.
+- [vite.nohmr.config.mjs](vite.nohmr.config.mjs): a dev server without reloads, so other agents' edits don't reload the page mid-run.
+
+## Round 2: second Codex review (reports/rider-review-2)
+
+**Sheets:** [before-after-r2.png](before-after-r2.png) shows 12 views, round 1 on the left and round 2 on the right. All 51 review views have their own pairs in [cmp2/](cmp2/), and the after shots are in [after2/](after2/). The braking-hand close-ups are in [study/r2-brake.png](study/r2-brake.png): full pull, half pull, left hand and full lock. The fast first-person ride is in [study/r2-fpride.png](study/r2-fpride.png): the Riponne descent at 8.7 m/s, braking at speed, braking while turning, and pushing up the stairs.
+
+**Patch:** `proposed.patch` is applied in full.
+- It fixes the helmet trim, which was transformed twice, and the wrist twist band. It also fixes the skin-shader glare.
+- It adds the straight grip sleeve with collars and plug, plus the thumb and palm-end changes.
+- It moves the pack panel and changes first person to hide only the head and torso.
+
+I changed one thing in the patch: the first-person eye smoothing, in `camera-rig.js` `firstStep`.
+
+**Eye smoothing:** the patch made horizontal eye motion follow immediately. On the round-1 recordings that raised horizontal jerk by 15–45%, because the low-pass had been filtering pedalling and torso sway. The camera now damps, at 25/s, only the eye's offset from the bike. The bike's own travel is not filtered. Height keeps the old 25/s damping.
+
+The probe ([fp-motion.js](fp-motion.js), [motion.json](motion.json)) replays the three filters over the same recorded eye path. Values are second differences per frame, RMS, in mm:
+
+| route | vertical r1 / patch / now | horizontal (world) r1 / patch / now | relative to the bike r1 / patch / now | mean lag r1 / now |
+|---|---|---|---|---|
+| Escaliers du Marché, pushing | 2.39 / 2.39 / 2.39 | 9.72 / 7.75 / **6.05** | 10.23 / 5.79 / **4.30** | 7.1 cm / 1.1 cm |
+| Riponne descent, 8.7 m/s | 0.74 / 0.74 / 0.74 | 11.43 / 1.09 / **1.20** | 11.41 / 0.77 / **0.91** | 18.3 cm / 0.5 cm |
+| Palud cobbles, 5.5 m/s | 0.88 / 0.88 / 0.88 | 5.77 / 5.74 / **5.05** | 5.94 / 3.24 / **1.90** | 5.5 cm / 0.7 cm |
+
+- Vertical bob is unchanged on every route.
+- Horizontal motion is now less than in round 1 on every route.
+- The world-space lag that put the eye behind the shoulders is gone.
+
+**a. Brake blade through the fingers (#7):**
+- I store each blade's centreline. I sample it released and pulled, meaning after the pivot rotation of −0.17 rad. I then transform the samples into each hand's frame in the real braking pose, captured once at build time by running `pose()` for 2 s of braking.
+- The finger solver wraps the index and middle fingers on the outer face of the blade, with 7.4 mm of clearance at the axis.
+- Each hand has two morphs, pull (morph 1) and reach (morph 2). Half pull blends them, and release is pure reach.
+- Results:
+  - [contact2.mjs](contact2.mjs) finds 0 crossing triangles in all six states (straight, lock and turn, left and right). It found 17–23 before.
+  - The finger pads sit 2.6 mm from the blade at full pull, 6.9 mm at half pull and 7.2 mm at release ([dbg.mjs](dbg.mjs)).
+
+**b. Shelf above the fingers (#5):** neighbouring fingers are joined into the knuckle row by skin webs: 7 rings × 10 sides each, running from just behind the knuckles to a third of the proximal phalanx. They taper and are offset toward the palm, and they follow the open, brake and reach morphs.
+
+**c. Flat skin (#4):** the palm loft now has a thumb mound, extensor tendons fanning to the knuckles, the ulnar head and the radial styloid. The webs and the knuckle row have warmer, darker colour variation. The patch's shader fix removes the waxy rim.
+
+**d. Joint limits (#8):** not done; it isn't cheap. Wrist angles are unchanged from round 1: up to 46° on the far hand when braking at full lock, and 39–44° when pushing.
+
+**e. Face (#9):**
+- Hair is now a cap centred at the back and trimmed behind the ears; it had been a slab across one cheek.
+- Each lens now rotates about its optical centre.
+- The lips are curved tubes with a slight smile curve, replacing the straight capsules.
+
+The mouth reads as a frown in the low k2 and k5 views; it's fine at normal camera distances.
+
+**Budget:** 51,600 triangles, 6 draw calls, 24 bones. No per-frame allocations were added.
+
+**Tests:**
+- `node --test test/bike-model.test.js` passes 9/9 (rider and camera rig).
+- `npm test` passes 317/320. The 3 failures are in other layers: buildings shopfront panels, building geometry budgets, and "data: compact and small".
+- Rides logged no rider errors. During the shoot, two errors came from other agents' layers: a syntax error in `terrain/ground-shader.js` at 03:29, fixed by its owner a minute later, and `hero-flon/models.js:991` (`yMax` of undefined).

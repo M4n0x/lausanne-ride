@@ -8,6 +8,8 @@
 // relative to the sign origin (+ = in front of it), or absent when nothing is hit within 8 m. build.py then moves
 // the signs onto the walls players actually see (upper floors over arcades, cornices, stone plinths...).
 // Also used to anchor hotel names on walls the footprint file lacks (Beau-Rivage, Royal Savoy).
+// Casts against the buildings and every hero layer (Wave 8 building replacement), with the camera over each 120 m
+// cell so the heroes show their near models; hidden meshes (other LOD, shadow proxies) are ignored.
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -22,37 +24,72 @@ if (probe) {
   rays = req.map(([, x, y, z, nx, nz]) => [x + 4 * nx, y, z + 4 * nz, -nx, 0, -nz]);
 } else rays = JSON.parse(process.argv[2]);
 
+const LAYERS = 'sky,terrain,buildings,heroes,hero-ouchy,hero-gare,hero-stfrancois,hero-palud,hero-flon,hero-lakeside';
 const b = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=metal'] });
 const p = await b.newPage({ viewport: { width: 640, height: 360 } });
-await p.goto('http://127.0.0.1:5283/?skipIntro&nohud&layers=sky,terrain,buildings,heroes');
-await p.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
+// other agents edit files while this runs: keep Vite's HMR socket mocked so the page never reloads under us
+await p.routeWebSocket(/.*/, () => {});
+await p.goto(`http://127.0.0.1:5283/?skipIntro&nohud&layers=${LAYERS}`);
+await p.waitForFunction(() => window.__game?.ready && typeof window.__game.setCamera === "function", null, { timeout: 180000 });
 await p.evaluate(() => window.__game.setCamera(-350, 420, 600, -300, 390, 690));
-// wait until the building meshes stop arriving
+// wait until the building + hero meshes stop arriving
+const count = () => p.evaluate(() => {
+  let c = 0;
+  window.__game.ctx.scene.children.forEach((g) => { if (/^layer:(buildings|hero)/.test(g.name)) g.traverse((o) => { if (o.isMesh) c++; }); });
+  return c;
+});
 let last = -1;
-for (let k = 0; k < 30; k++) {
+for (let k = 0; k < 40; k++) {
   await new Promise((r) => setTimeout(r, 1000));
-  const n = await p.evaluate(() => { let c = 0; window.__game.ctx.scene.getObjectByName('layer:buildings')?.traverse((o) => { if (o.isMesh) c++; }); return c; });
+  const n = await count();
   if (n === last && n > 0) break;
   last = n;
 }
-const out = await p.evaluate(async ({ rays, far }) => {
-  const { THREE, scene } = window.__game.ctx;
-  const meshes = [];
-  scene.getObjectByName('layer:buildings')?.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry?.index) meshes.push(o); });
-  scene.getObjectByName('layer:heroes')?.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); });
-  const rc = new THREE.Raycaster();
-  rc.far = far;
-  const o = new THREE.Vector3(), d = new THREE.Vector3();
-  return rays.map(([x, y, z, dx, dy, dz]) => {
-    rc.set(o.set(x, y, z), d.set(dx, dy, dz).normalize());
-    const h = rc.intersectObjects(meshes, false)[0];
-    if (!h) return null;
-    const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3();
-    if (n.dot(rc.ray.direction) > 0) n.negate();
-    return { hit: h.point.toArray().map((v) => +v.toFixed(2)), normal: n.toArray().map((v) => +v.toFixed(3)),
-      heading: +Math.atan2(n.x, -n.z).toFixed(3), dist: +h.distance.toFixed(3), object: h.object.name };
-  });
-}, { rays, far: probe ? 8 : 200 });
+// The hero layers switch between a near and a far model by camera distance: cast per 120 m cell with the camera
+// above that cell, against the meshes visible then (no hidden LODs, no shadow-only proxies).
+const cells = new Map();
+rays.forEach((r, i) => {
+  const k = `${Math.floor(r[0] / 120)},${Math.floor(r[2] / 120)}`;
+  if (!cells.has(k)) cells.set(k, []);
+  cells.get(k).push(i);
+});
+const out = new Array(rays.length).fill(null);
+for (const idx of cells.values()) {
+  const cx = idx.reduce((a, i) => a + rays[i][0], 0) / idx.length, cz = idx.reduce((a, i) => a + rays[i][2], 0) / idx.length;
+  const cy = idx.reduce((a, i) => a + rays[i][1], 0) / idx.length;
+  await p.evaluate(([x, y, z]) => window.__game.setCamera(x + 8, y + 25, z + 8, x, y, z), [cx, cy, cz]);
+  await new Promise((r) => setTimeout(r, idx.length > 1 || cells.size < 4 ? 900 : 400));
+  const res = await p.evaluate(({ sub, far }) => {
+    const { THREE, scene } = window.__game.ctx;
+    const shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+    const meshes = [];
+    for (const g of scene.children) {
+      // the walls only (buildings:<chunk>): not the shopfront boxes / awnings / balconies drawn in front of them,
+      // so the signs sit on the real wall plane even where those stick out (QA w9 oldtown-05)
+      if (g.name === 'layer:buildings') g.traverse((o) => { if (o.isMesh && /^buildings:/.test(o.name) && !o.isInstancedMesh && o.geometry?.index && shown(o)) meshes.push(o); });
+      else if (/^layer:hero/.test(g.name)) g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !/shadow|proxy|caster/.test(o.name) && shown(o)) meshes.push(o); });
+    }
+    // bounds can be stale when a layer fills its geometry after creating the mesh: recompute once per geometry
+    const fresh = (window.__signsFresh ??= new WeakSet());
+    for (const m of meshes) if (!fresh.has(m.geometry)) { m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); fresh.add(m.geometry); }
+    const rc = new THREE.Raycaster();
+    rc.far = far;
+    // near hero models live on the camera's extra render layers (SHADOW_NEAR_LAYER), not layer 0: test what the camera draws
+    rc.layers.mask = window.__game.ctx.camera?.layers.mask ?? 0xffffffff;
+    const o = new THREE.Vector3(), d = new THREE.Vector3();
+    return sub.map(([x, y, z, dx, dy, dz]) => {
+      rc.set(o.set(x, y, z), d.set(dx, dy, dz).normalize());
+      const h = rc.intersectObjects(meshes, false)[0];
+      if (!h) return null;
+      const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3();
+      if (n.dot(rc.ray.direction) > 0) n.negate();
+      let lay = h.object; while (lay.parent && !/^layer:/.test(lay.name)) lay = lay.parent;
+      return { hit: h.point.toArray().map((v) => +v.toFixed(2)), normal: n.toArray().map((v) => +v.toFixed(3)),
+        heading: +Math.atan2(n.x, -n.z).toFixed(3), dist: +h.distance.toFixed(3), object: h.object.name, layer: lay.name };
+    });
+  }, { sub: idx.map((i) => rays[i]), far: probe ? 8 : 200 });
+  idx.forEach((i, k) => { out[i] = res[k]; });
+}
 await b.close();
 if (probe) {
   const res = {};

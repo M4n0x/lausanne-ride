@@ -1,0 +1,401 @@
+--- a/src/player/bike-model.js
++++ b/src/player/bike-model.js
+@@ -63,16 +63,16 @@
+   const AX = new THREE.Vector3().subVectors(HT_T, HT_B).normalize(); // steering axis (up)
+   const STEM = HT_T.clone().addScaledVector(AX, 0.1);
+   // grips: centre + axis (outward along the swept-back bar end)
+-  const GRIP = [V(-0.272, 1.005, -0.244), V(0.272, 1.005, -0.244)];
+-  const GRIP_AX = [V(-0.057, 0.003, 0.094).normalize(), V(0.057, 0.003, 0.094).normalize()];
++  const GRIP = [V(-0.272, 1.005, -0.287), V(0.272, 1.005, -0.287)];
++  const GRIP_AX = [V(-1, 0.03, 0.23).normalize(), V(1, 0.03, 0.23).normalize()];
+   const SADDLE = V(0, 0.958, 0.33);
+-  const SADDLE_HAND = V(0.0, 1.0, 0.235);
++  const SADDLE_HAND = V(0, 0.977, 0.251);
+   const SADDLE_AX = V(0, 0, 1);
+   const HIP = V(0, 1.03, 0.31);
+   const L1 = 0.44, L2 = 0.445;               // thigh, shin (knee → ankle)
+   const UA = 0.285, FA_LEN = 0.255;          // upper arm, forearm (elbow → wrist)
+   const WRIST = 0.075;                       // grip centre → wrist (hand frame +y)
+-  const ANKLE_OFF = V(0, 0.072, 0.07);       // pedal spindle → ankle (foot frame)
++  const ANKLE_OFF = V(0, 0.085, 0.07);       // pedal spindle → ankle (foot frame)
+ 
+   // ------------------------------------------------------------------ skeleton + pose
+   const bones = BONES.map((n) => { const b = new THREE.Bone(); b.name = n; leanG.add(b); return b; });
+@@ -108,19 +108,22 @@
+   function handFrame(out, i, centre, axis, toward) {
+     hX.copy(axis); if (i === 0) hX.negate();
+     hY.subVectors(toward, centre); hY.addScaledVector(hX, -hY.dot(hX));
+-    if (hY.lengthSq() < 1e-8) hY.set(0, 1, 0);
++    if (hY.lengthSq() < 1e-8) {
++      hY.set(0, 1, 0).addScaledVector(hX, -hX.y); // grip and saddle axes are nearly horizontal
++    }
+     hY.normalize();
+     hZ.crossVectors(hX, hY);
+     return out.makeBasis(hX, hY, hZ).setPosition(centre);
+   }
+ 
++  let skinMesh;
+   const FP_HIDE = [B.head, B.torso, B.upperL, B.upperR];
+   const anim = { effort: 0, brake: 0, foot: 0, push: 0, walk: 0, walkAmp: 0, prevSpeed: null, look: 0, fp: false, t: 0 };
+   const hipJ = [V(), V()], ankle = [V(), V()], knee = V(), pedal = V(), sho = V(), elbow = V(), wrist = V(), gnd = V();
+   const hip = V(), pushHip = V(), walkAnk = V(), gC = V(), gA = V(), shoTmp = V();
+   const kneeHint = [V(-0.12, 0.25, -1), V(0.12, 0.25, -1)];
+-  const elbowHint = [V(-0.7, -0.45, 0.45), V(0.7, -0.45, 0.45)];
+-  const pushElbowHint = [V(-0.5, -0.6, 0.3), V(-0.2, -0.6, 0.5)];
++  const elbowHint = [V(-0.36, -0.55, 0.68), V(0.36, -0.55, 0.68)];
++  const pushElbowHint = [V(0.28, -0.35, 0.85), V(-0.48, -0.6, 0.32)];
+   const rotOnly = new THREE.Matrix3();
+ 
+   function pose(state = {}, dt = 0) {
+@@ -172,10 +175,10 @@
+ 
+     // pelvis + torso
+     const W = anim.walk, WA = anim.walkAmp;
+-    const ang = ((60 - 15 * E + 7 * BR + 6 * F) * RI + 78 * PU) * Math.PI / 180;
++    const ang = ((58 - 13 * E + BR + 6 * F) * RI + 78 * PU) * Math.PI / 180;
+     const bob = 0.01 * E * Math.abs(Math.sin(ph));
+-    hip.set(0, HIP.y - 0.045 * F + bob, HIP.z + 0.035 * BR - 0.1 * F);
+-    pushHip.set(-0.42, 0.93 + 0.018 * WA * Math.abs(Math.cos(W)), 0.05);
++    hip.set(0, HIP.y - 0.045 * F + bob, HIP.z + 0.012 * BR - 0.1 * F);
++    pushHip.set(-0.42, 0.93 + 0.018 * WA * Math.abs(Math.cos(W)), 0.13);
+     hip.lerp(pushHip, PU);
+     hip.y += 0.1 * Math.sin(Math.PI * PU);
+     const upright = -pitch * PU;
+@@ -184,13 +187,13 @@
+     setBone(B.pelvis, pelvisM);
+     torsoM.makeTranslation(hip.x, hip.y, hip.z)
+       .multiply(mA.makeRotationX(upright))
+-      .multiply(mB.makeRotationY(0.05 * E * Math.sin(ph) - 0.35 * PU))
++      .multiply(mB.makeRotationY(0.05 * E * Math.sin(ph) - 0.35 * PU - 0.65 * delta * RI))
+       .multiply(m4.makeRotationZ(0.04 * E * Math.cos(ph) + 0.08 * F));
+     torsoM.multiply(m4.makeRotationX(-(Math.PI / 2 - ang)));
+     setBone(B.torso, torsoM);
+     m4.copy(torsoM).multiply(mA.makeTranslation(0, 0.52, 0))
+       .multiply(mB.makeRotationX((Math.PI / 2 - ang) * 0.8 - 0.05));
+-    m4.multiply(mA.makeRotationY(-anim.look * RI + 0.3 * PU));
++    m4.multiply(mA.makeRotationY((0.65 * delta - anim.look) * RI + 0.3 * PU));
+     setBone(B.head, m4);
+ 
+     // legs
+@@ -204,7 +207,7 @@
+       setBone(i === 0 ? B.pedalL : B.pedalR, m4.makeTranslation(pedal.x - 0.03 * s, pedal.y, pedal.z).multiply(mA.makeRotationX(fp)));
+       ankle[i].copy(ANKLE_OFF).applyAxisAngle(XF, fp).add(pedal);
+       if (i === 0 && F > 0.001) {
+-        gnd.set(-0.36, 0, -0.02).applyAxisAngle(Z_AXIS, -leanG.rotation.z);
++        gnd.set(-0.32, 0, 0.06).applyAxisAngle(Z_AXIS, -leanG.rotation.z);
+         gnd.y += 0.075;
+         ankle[i].lerp(gnd, F); ankle[i].y += 0.12 * Math.sin(Math.PI * F);
+         fp *= 1 - F;
+@@ -226,16 +229,29 @@
+       sho.set(0.18 * s, 0.45, 0.0).applyMatrix4(torsoM);
+       gC.copy(GRIP[i]).applyMatrix4(steerM);
+       gA.copy(GRIP_AX[i]).applyMatrix3(rotOnly);
+-      if (i === 1 && PU > 0.001) { gC.lerp(SADDLE_HAND, PU); gA.lerp(SADDLE_AX, PU).normalize(); }
+-      shoTmp.copy(sho).add(vT.set(0, 0.05, 0.08));
++      if (i === 1) {
++        gC.lerp(SADDLE_HAND, PU);
++        gC.y += 0.105 * Math.sin(Math.PI * PU);
++        gA.lerp(SADDLE_AX, PU).normalize();
++      }
++      // Estimate the elbow with the hand included, then solve to the actual wrist.
++      // Keep a small upward bias when the elbow passes close to the grip axis.
++      vT.copy(elbowHint[i]).lerp(pushElbowHint[i], PU);
++      if (i === 1) vT.z += 0.6 * Math.sin(Math.PI * PU);
++      ik(sho, gC, UA, FA_LEN + WRIST, vT, elbow);
++      shoTmp.copy(elbow);
++      shoTmp.y = Math.max(shoTmp.y, gC.y + 0.055);
++      if (i === 1) shoTmp.lerp(vX.set(-0.26, SADDLE_HAND.y + 0.08, SADDLE_HAND.z), PU);
+       handFrame(handMs[i], i, gC, gA, shoTmp);
+       setBone(i === 0 ? B.handL : B.handR, handMs[i]);
+-      wrist.set(0, WRIST, 0.012).applyMatrix4(handMs[i]);
+-      vT.copy(elbowHint[i]).lerp(pushElbowHint[i], PU);
++      wrist.set(0, WRIST, 0).applyMatrix4(handMs[i]);
++      const reach = sho.distanceTo(wrist);
++      if (reach > UA + FA_LEN - 0.002) sho.lerp(wrist, 1 - (UA + FA_LEN - 0.002) / reach);
+       ik(sho, wrist, UA, FA_LEN, vT, elbow);
+       setBone(i === 0 ? B.upperL : B.upperR, aim(m4, sho, vT.subVectors(elbow, sho)));
+-      setBone(i === 0 ? B.foreL : B.foreR, aim(m4, elbow, vT.subVectors(wrist, elbow)));
+-    }
++      setBone(i === 0 ? B.foreL : B.foreR, aim(m4, elbow, vT.subVectors(wrist, elbow), hZ));
++    }
++    if (skinMesh) skinMesh.morphTargetInfluences[0] = sstep(0, 0.45, PU);
+     if (anim.fp) for (const b of FP_HIDE) bones[b].scale.setScalar(1e-3);
+   }
+ 
+@@ -614,18 +630,19 @@
+   tube(MT, 'steer', HT_T, STEM, 0.0145, COL.black, 16, 0.0145, { rough: 2 });
+   curve(MT, 'steer', [STEM, V(0, 0.975, -0.36), V(0, 0.99, -0.385)], 0.0155, COL.black, 10, 14, { rough: 2 });
+   rbox(MT, 'steer', V(0, 0.99, -0.387), 0.05, 0.036, 0.036, COL.black, null, { rough: 2 });
+-  curve(MT, 'steer', [V(-0.3, 1.005, -0.2), V(-0.27, 1.005, -0.25), V(-0.2, 1.0, -0.335), V(-0.08, 0.993, -0.383), V(0, 0.99, -0.388),
+-    V(0.08, 0.993, -0.383), V(0.2, 1.0, -0.335), V(0.27, 1.005, -0.25), V(0.3, 1.005, -0.2)], 0.0111, COL.chrome, 48, 12, { rough: 0.25 });
++  const onBar = (i, t) => GRIP[i].clone().addScaledVector(GRIP_AX[i], t);
++  curve(MT, 'steer', [onBar(0, 0.045), GRIP[0], onBar(0, -0.085), V(-0.08, 0.993, -0.383), V(0, 0.99, -0.388),
++    V(0.08, 0.993, -0.383), onBar(1, -0.085), GRIP[1], onBar(1, 0.045)], 0.0111, COL.chrome, 48, 12, { rough: 0.25 });
+   for (const [i, s] of [[0, -1], [1, 1]]) {
+-    // ergonomic grip: palm wing on the outside-top
+-    const a = GRIP[i].clone().addScaledVector(GRIP_AX[i], -0.06), b = GRIP[i].clone().addScaledVector(GRIP_AX[i], 0.065);
+-    add(RB, new THREE.CapsuleGeometry(0.0165, a.distanceTo(b) - 0.03, 4, 16), 'steer', COL.leather, between(a, b), { rough: 0.6, uv: [2, 4] });
+-    rbox(RB, 'steer', GRIP[i].clone().addScaledVector(GRIP_AX[i], 0.02).add(V(0.012 * s, 0.006, 0.0)), 0.05, 0.02, 0.09, COL.leather,
+-      new THREE.Euler(0, Math.atan2(GRIP_AX[i].x, GRIP_AX[i].z), 0), { rough: 0.6 });
++    // Match the finger contact cylinder. Keep the end flares clear of the fingers.
++    const a = onBar(i, -0.06), b = onBar(i, 0.065);
++    add(RB, new THREE.CapsuleGeometry(0.0165, a.distanceTo(b) - 0.033, 4, 20), 'steer', COL.leather, between(a, b), { rough: 0.95, uv: [2, 4] });
+     // brake lever + clamp + hydraulic reservoir
+     const lp = GRIP[i].clone().addScaledVector(GRIP_AX[i], -0.085);
+     rbox(MT, 'steer', lp.clone().add(V(0, 0.012, 0)), 0.03, 0.03, 0.04, COL.black, null, { rough: 1.6 });
+-    curve(MT, 'steer', [lp.clone().add(V(0, 0.0, -0.025)), lp.clone().add(V(0.05 * s, -0.005, -0.04)), lp.clone().add(V(0.1 * s, -0.006, -0.03))], 0.0045, COL.alu, 10, 6, { rough: 1.2 });
++    const tip = onBar(i, 0.018).add(V(0, -0.025, -0.062));
++    curve(MT, 'steer', [lp, lp.clone().add(V(0.008 * s, -0.012, -0.042)), onBar(i, -0.04).add(V(0, -0.021, -0.059)), tip], 0.0045, COL.alu, 14, 8, { rough: 1.2 });
++    ball(MT, 'steer', tip, 0.006, 0.006, 0.006, COL.alu, 8, 6);
+   }
+   ball(MT, 'steer', V(-0.17, 1.018, -0.355), 0.024, 0.014, 0.024, COL.chrome, 16, 8, { rough: 0.25 }); // bell
+   rbox(RB, 'steer', V(-0.06, 1.02, -0.39), 0.05, 0.018, 0.035, COL.plastic, new THREE.Euler(-0.4, 0, 0), { rough: 0.5 }); // display
+@@ -733,10 +750,24 @@
+     const pos = g.attributes.position;
+     for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) * (pos.getZ(i) < 0 ? 0.35 : 0.55));
+     g.computeVertexNormals();
+-    add('cloth', g, 'torso', COL.pack, new THREE.Matrix4().makeScale(1.05, 1, 1).setPosition(0, 0.27, 0.155), { uv: [6, 6] });
+-    rbox('cloth', 'torso', V(0, 0.2, 0.235), 0.17, 0.1, 0.03, 0x262928);
++    add('cloth', g, 'torso', COL.pack, new THREE.Matrix4().makeScale(1.05, 1, 1).setPosition(0, 0.27, 0.137), { uv: [6, 6] });
++    rbox('cloth', 'torso', V(0, 0.2, 0.205), 0.17, 0.1, 0.03, 0x262928);
+     // shoulder straps: flat webbing over the shoulders, tucked under the arms (front part hugs the chest)
+-    for (const s of [-1, 1]) add('cloth', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0.075 * s, 0.41, 0.14), V(0.09 * s, 0.472, 0.06), V(0.095 * s, 0.47, -0.02), V(0.1 * s, 0.42, -0.105), V(0.11 * s, 0.33, -0.122)], false, 'centripetal'), 20, 0.006, 6, false), 'torso', 0x1f2221, new THREE.Matrix4().makeScale(1.6, 1, 1));
++    for (const s of [-1, 1]) {
++      const path = new THREE.CatmullRomCurve3([
++        V(0.075 * s, 0.389, 0.151), V(0.099 * s, 0.452, 0.082), V(0.105 * s, 0.50, 0.014),
++        V(0.112 * s, 0.47, -0.058), V(0.114 * s, 0.397, -0.095), V(0.128 * s, 0.32, -0.102),
++        V(0.159 * s, 0.25, -0.048), V(0.159 * s, 0.202, 0.027), V(0.106 * s, 0.155, 0.13),
++      ]);
++      const webbing = [];
++      for (let k = 0; k <= 40; k++) {
++        const t = k / 40, p = path.getPointAt(t), y = path.getTangentAt(t);
++        const z = V().crossVectors(XF, y).normalize(), x = V().crossVectors(y, z);
++        webbing.push({ m: restM[B.torso].clone().multiply(new THREE.Matrix4().makeBasis(x, y, z).setPosition(p)),
++          shape: ellipse(0.018, 0.004, 3), w: [[B.torso, 1]], v: t, c: 0x1f2221 });
++      }
++      ringMesh('cloth', webbing, 8);
++    }
+   }
+   // ---- neck + head (skin), hair, ears, nose; helmet (paint), sunglasses (paint)
+   {
+@@ -757,18 +788,19 @@
+     g.computeVertexNormals();
+     add('skin', g, 'head', COL.skin, new THREE.Matrix4().makeTranslation(0, 0.145, -0.012), { rough: 1 });
+     // nose
+-    const ng = new THREE.ConeGeometry(0.016, 0.042, 12, 1).rotateX(Math.PI * 0.62);
+-    add('skin', ng, 'head', COL.skin, new THREE.Matrix4().makeTranslation(0, 0.14, -0.105));
++    const ng = new THREE.ConeGeometry(0.016, 0.042, 12, 1).rotateX(-Math.PI * 0.62);
++    add('skin', ng, 'head', COL.skin, new THREE.Matrix4().makeTranslation(0, 0.129, -0.105));
+     for (const s of [-1, 1]) ball('skin', 'head', V(0.072 * s, 0.145, 0.0), 0.012, 0.028, 0.02, COL.skinDark, 12, 10);
+     // lips hint
+-    box('skin', 'head', V(0, 0.095, -0.097), 0.03, 0.006, 0.006, 0x9c6458);
++    box('skin', 'head', V(0, 0.095, -0.091), 0.03, 0.004, 0.006, 0x9c6458);
+     // hair (short, visible below the helmet at the back and sides)
+-    const hg = new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, Math.PI * 0.28, Math.PI * 0.42);
++    const hg = new THREE.SphereGeometry(1, 32, 16, -1.72, 3.44, Math.PI * 0.28, Math.PI * 0.42);
+     add('skin', hg, 'head', COL.hair, new THREE.Matrix4().makeScale(0.077, 0.115, 0.1).setPosition(0, 0.15, -0.005), { rough: 1.2 });
+     // helmet: shell with vents and a short visor
+     const helm = new THREE.SphereGeometry(1, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.55);
+     const hp = helm.attributes.position;
+-    for (let i = 0; i < hp.count; i++) { const z = hp.getZ(i); if (z > 0) hp.setZ(i, z * 1.05); }
++    for (let i = 0; i < hp.count; i++) { const z = hp.getZ(i); if (z > 0) hp.setZ(i, z * 1.05);
++      else hp.setY(i, hp.getY(i) - 0.24 * z * clamp(1 - hp.getY(i), 0, 1)); }
+     helm.computeVertexNormals();
+     add(P, helm, 'head', (p) => {
+       const lx = p.x / 0.09, lz = p.z / 0.118, ly = (p.y - 0.17) / 0.11;
+@@ -778,10 +810,14 @@
+     }, new THREE.Matrix4().makeScale(0.092, 0.11, 0.12).setPosition(0, 0.17, 0.0), { rough: 1.3 });
+     rbox(P, 'head', V(0, 0.205, -0.122), 0.15, 0.012, 0.045, COL.black, new THREE.Euler(-0.3, 0, 0), { rough: 1.5 });
+     for (const s of [-1, 1]) curve(RB, 'head', [V(0.08 * s, 0.19, 0.0), V(0.074 * s, 0.11, -0.02), V(0.045 * s, 0.05, -0.05), V(0, 0.04, -0.055)], 0.003, COL.black, 12, 4);
++    for (const side of [-1, 1]) {
++      curve(P, 'head', [V(side * 0.076, 0.161, -0.054), V(side * 0.078, 0.163, -0.017),
++        V(side * 0.077, 0.159, 0.015)], 0.0032, COL.lens, 8, 6);
++    }
+     // wrap-around sunglasses
+     const sg = new THREE.CylinderGeometry(0.094, 0.094, 0.036, 32, 1, false, Math.PI * 0.62, Math.PI * 0.76);
+-    add(P, sg, 'head', COL.lens, new THREE.Matrix4().makeScale(0.88, 1, 1.32).setPosition(0, 0.163, -0.008), { rough: 0.15 });
+-    box(P, 'head', V(0, 0.176, -0.123), 0.03, 0.008, 0.01, COL.lens, null, { rough: 0.3 }); // bridge
++    add(P, sg, 'head', COL.lens, new THREE.Matrix4().makeScale(0.88, 1, 1.32).setPosition(0, 0.156, -0.008), { rough: 0.15 });
++    box(P, 'head', V(0, 0.162, -0.123), 0.03, 0.008, 0.01, COL.lens, null, { rough: 0.3 }); // bridge
+   }
+   // ---- arms (skin, continuous shoulder → wrist) + short sleeves (cloth)
+   for (const S of ['L', 'R']) {
+@@ -791,41 +827,85 @@
+     for (const [y, r] of armProf) rings.push({ m: frameAt(up, 0, y, 0), shape: ellipse(r, r * 0.92), w: y < 0.03 ? [[B.torso, 0.4], [B[up], 0.6]] : [[B[up], 1]], v: y, c: COL.skin, r: 1 });
+     rings.push({ m: slerpFrame(frameAt(up, 0, UA, 0), frameAt(fo, 0, 0, 0), 0.5), shape: ellipse(0.036, 0.034), w: [[B[up], 0.5], [B[fo], 0.5]], v: UA, c: COL.skin, r: 1 });
+     for (const [y, r, rz] of [[0.05, 0.04, 0.036], [0.12, 0.037, 0.032], [0.2, 0.029, 0.024], [0.24, 0.026, 0.02]]) rings.push({ m: frameAt(fo, 0, y, 0), shape: ellipse(r, rz), w: [[B[fo], 1]], v: UA + y, c: COL.skin, r: 1 });
+-    rings.push({ m: frameAt(fo, 0, FA_LEN + 0.005, 0), shape: ellipse(0.027, 0.019), w: [[B[fo], 0.5], [B[ha], 0.5]], v: UA + FA_LEN, c: COL.skin, r: 1 });
+-    rings.push({ m: frameAt(fo, 0, FA_LEN + 0.03, 0), shape: ellipse(0.006, 0.006), w: [[B[ha], 1]], v: UA + FA_LEN + 0.03, c: COL.skin, r: 1 });
++    rings.push({ m: frameAt(fo, 0, FA_LEN, 0), shape: ellipse(0.027, 0.019), w: [[B[fo], 0.5], [B[ha], 0.5]], v: UA + FA_LEN, c: COL.skin, r: 1 });
++    rings.push({ m: frameAt(ha, 0, WRIST - 0.024, 0, new THREE.Matrix4().makeRotationZ(Math.PI)), shape: ellipse(0.018, 0.012), w: [[B[ha], 1]], v: UA + FA_LEN + 0.03, c: COL.skin, r: 1 });
+     ringMesh('skin', rings, 16, { uvScale: 0.05 });
+     // sleeve: loose, ends above the elbow with a hem
+     const sl = [];
+-    for (const [y, r] of [[-0.04, 0.048], [0.0, 0.056], [0.05, 0.056], [0.11, 0.055], [0.13, 0.056], [0.135, 0.046]]) {
++    for (const [y, r] of [[-0.058, 0.001], [-0.049, 0.031], [-0.028, 0.052], [0.0, 0.056], [0.05, 0.056], [0.11, 0.055], [0.13, 0.056], [0.135, 0.046]]) {
+       sl.push({ m: frameAt(up, 0, y, 0), shape: (a) => { const f = 1 + 0.04 * Math.sin(5 * a + y * 30); return [r * f * Math.cos(a), r * 0.95 * f * Math.sin(a)]; }, w: y < 0.03 ? [[B.torso, 0.45], [B[up], 0.55]] : [[B[up], 1]], v: y, c: COL.shirt, r: 1 });
+     }
+     ringMesh('cloth', sl, 18, { uvScale: 0.05 });
+   }
+-  // ---- hands: palm wrapped around the grip, four curled fingers, thumb (hand-local: X along the grip)
++  // ---- hands. X runs along the bar, +Y points to the wrist, -Z is the knuckle side.
++  const openHand = new Map();
+   for (const [i, S] of [[0, 'L'], [1, 'R']]) {
+     const ha = 'hand' + S;
+-    const mir = i === 0 ? new THREE.Matrix4().makeScale(-1, 1, 1) : null; // mirrored left hand
+-    const addH = (geo, m) => {
+-      if (mir) { geo.applyMatrix4(m || new THREE.Matrix4()); geo.applyMatrix4(mir); flipWinding(geo); add('skin', geo, ha, COL.skin, null); }
+-      else add('skin', geo, ha, COL.skin, m || null);
+-    };
+-    // palm: flattened rounded block between the wrist and the grip
+-    const pg = new THREE.CapsuleGeometry(0.03, 0.035, 6, 16);
+-    addH(pg, new THREE.Matrix4().makeScale(1.3, 1.0, 0.62).setPosition(0, 0.038, 0.012));
+-    // fingers: arcs around the grip axis (X), from the palm side over the top/front and underneath
+-    const gr = 0.0165 + 0.0095;
+-    for (let f = 0; f < 4; f++) {
+-      const x = -0.03 + f * 0.0195, r = 0.0095 - (f === 3 ? 0.0015 : 0);
+-      const arc = new Arc(V(0, 0, 0), gr, Math.PI / 2 - 0.3, Math.PI / 2 - 0.3 - (Math.PI * 1.25 - f * 0.05), 0);
+-      // Arc param: (y = R sin a, z = −R cos a) — rotate into hand space where Y points to the wrist
+-      const g = new THREE.TubeGeometry(arc, 14, r, 10, false);
+-      addH(g, new THREE.Matrix4().makeTranslation(x, 0, 0));
+-      addH(new THREE.SphereGeometry(r, 10, 8), new THREE.Matrix4().makeTranslation(x, 0, 0).multiply(new THREE.Matrix4().makeTranslation(...arc.getPoint(1).toArray())));
+-    }
+-    // thumb: from the palm's inner side around the other way
+-    const th = new THREE.CatmullRomCurve3([V(-0.04, 0.045, -0.015), V(-0.045, 0.025, -0.03), V(-0.035, 0.004, -0.032), V(-0.022, -0.012, -0.025)], false, 'centripetal');
+-    addH(new THREE.TubeGeometry(th, 12, 0.0105, 10, false));
+-    addH(new THREE.SphereGeometry(0.0105, 10, 8), new THREE.Matrix4().makeTranslation(-0.022, -0.012, -0.025));
++    const palm = [
++      [0.009, 0.030, 0.005, -0.026], [0.017, 0.039, 0.009, -0.024],
++      [0.029, 0.041, 0.016, -0.016], [0.044, 0.038, 0.021, -0.006],
++      [0.060, 0.032, 0.021, -0.002], [0.073, 0.027, 0.019, 0],
++      [0.078, 0.024, 0.016, 0], [0.081, 0.001, 0.001, 0],
++    ];
++    ringMesh('skin', palm.map(([y, w, d, z]) => ({
++      m: frameAt(ha, 0, y, z), shape: ellipse(w, d, 2.5), w: [[B[ha], 1]], v: y, c: COL.skin, r: 1.14,
++    })), 20);
++    // Keep a consistent transverse axis across both poses. A free Frenet frame can
++    // choose opposite starting normals and collapse the fingers halfway through.
++    function digit(points, radius) {
++      const path = new THREE.CatmullRomCurve3(points, false, 'centripetal');
++      const rows = [], n = 18, sides = 12;
++      for (let k = 0; k <= n; k++) {
++        const t = k / n;
++        const r = radius * (1.09 - 0.22 * t + 0.055 * Math.cos(4 * Math.PI * t));
++        rows.push([path.getPointAt(t), path.getTangentAt(t), r]);
++      }
++      const [end, dir, r] = rows[n];
++      for (let j = 1; j <= 4; j++) {
++        const a = j * Math.PI / 8;
++        rows.push([end.clone().addScaledVector(dir, r * Math.sin(a)), dir, r * Math.cos(a)]);
++      }
++      const xyz = [], idx = [];
++      for (const [k, [p, t, rad]] of rows.entries()) {
++        const z = V().crossVectors(XF, t).normalize(), x = V().crossVectors(t, z);
++        for (let j = 0; j < sides; j++) {
++          const a = j * 2 * Math.PI / sides;
++          const v = p.clone().addScaledVector(x, rad * Math.cos(a)).addScaledVector(z, rad * Math.sin(a));
++          xyz.push(v.x, v.y, v.z);
++          const u = k * sides + j, next = k * sides + (j + 1) % sides;
++          if (k) idx.push(u - sides, u, next - sides, next - sides, u, next);
++        }
++      }
++      const g = new THREE.BufferGeometry();
++      g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
++      g.setIndex(idx);
++      g.computeVertexNormals();
++      if (!i) { g.scale(-1, 1, 1); flipWinding(g); }
++      return g;
++    }
++    function addDigit(closed, open, radius) {
++      const part = add('skin', digit(closed, radius), ha, COL.skin, null, { rough: 1.15 });
++      if (i) openHand.set(part, digit(open, radius).applyMatrix4(restM[B[ha]]));
++    }
++    for (const [x, r, finish, drop] of [
++      [-0.029, 0.0096, 3.75, 0.001], [-0.0093, 0.0097, 3.92, 0.009],
++      [0.0098, 0.0092, 3.76, 0.006], [0.0276, 0.0081, 3.27, -0.003],
++    ]) {
++      const wrap = [V(x * 0.91, 0.037, -0.007), V(x, 0.026, -0.014)];
++      for (let j = 0; j <= 8; j++) {
++        const t = j / 8, a = lerp(0.92, finish, t), rad = 0.0165 + r * (1.02 - 0.15 * t);
++        wrap.push(V(x, rad * Math.cos(a), -rad * Math.sin(a)));
++      }
++      const h = 0.029 + x * 0.19;
++      addDigit(wrap, [V(x * 0.91, 0.037, -0.007), V(x, 0.022, -h + 0.008),
++        V(x, 0, -h), V(x, -0.024, -h + 0.005), V(x, -0.037, -0.008),
++        V(x, -0.036, 0.006 + drop)], r);
++    }
++    // Oppose the index on +Z. The base is buried inside the thenar pad.
++    addDigit([V(-0.016, 0.056, -0.001), V(-0.030, 0.043, 0.009),
++      V(-0.040, 0.026, 0.019), V(-0.041, 0.009, 0.026), V(-0.029, -0.006, 0.028)],
++      [V(-0.016, 0.056, -0.001), V(-0.032, 0.043, 0.009),
++        V(-0.046, 0.030, 0.014), V(-0.054, 0.015, 0.016), V(-0.057, 0.002, 0.012)], 0.011);
+   }
+   function flipWinding(g) {
+     if (!g.index) indexify(g);
+@@ -880,7 +960,7 @@
+     metal: withRough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 1.0 })),
+     rubber: withRough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.0 })),
+     cloth: withRough(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, sheen: 0.3, sheenRoughness: 0.85, sheenColor: new THREE.Color(0x9a9a9a) })),
+-    skin: withRough(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, sheen: 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffd9c8), clearcoat: 0.08, clearcoatRoughness: 0.5 })),
++    skin: withRough(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, sheen: 0.06, sheenRoughness: 0.7, sheenColor: new THREE.Color(0xffd9c8) })),
+     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+   };
+   let triangles = 0;
+@@ -910,6 +990,19 @@
+     for (const [name, s, T] of ATTRS) g.setAttribute(name, T === Uint16Array ? new THREE.Uint16BufferAttribute(arrs[name], s) : new THREE.BufferAttribute(arrs[name], s));
+     g.setIndex(new THREE.BufferAttribute(index, 1));
+     triangles += ni / 3;
++    if (key === 'skin') {
++      // Alternate open grip for the saddle. Both targets are in bind space.
++      for (const attr of ['position', 'normal']) {
++        const target = g.attributes[attr].clone();
++        let offset = 0;
++        for (const part of list) {
++          const alt = openHand.get(part);
++          if (alt) target.array.set(alt.attributes[attr].array, offset);
++          offset += part.attributes[attr].array.length;
++        }
++        g.morphAttributes[attr] = [target];
++      }
++    }
+     const mesh = new THREE.SkinnedMesh(g, mats[key]);
+     mesh.name = `bike-${key}`;
+     mesh.castShadow = key !== 'glow';
+@@ -917,13 +1010,11 @@
+     mesh.frustumCulled = false;
+     leanG.add(mesh);
+     mesh.bind(skeleton, new THREE.Matrix4());
++    if (key === 'skin') skinMesh = mesh;
+     meshes.push(mesh);
+   }
+ 
+-  // first-person eye anchor (head bone)
+-  const eye = new THREE.Object3D();
+-  eye.position.set(0, 0.15, -0.01);
+-  bones[B.head].add(eye);
++  // The visibility scale on the head must never move the camera.
+ 
+   // ------------------------------------------------------------------ textures (after `ready`, browser only)
+   let disposed = false;
+@@ -948,8 +1039,8 @@
+     update: pose,
+     stats: { triangles, drawCalls: meshes.length, bones: bones.length },
+     getEye(out = new THREE.Vector3()) {
+-      root.updateWorldMatrix(true, true);
+-      return eye.getWorldPosition(out);
++      const head = bones[B.head];
++      return leanG.localToWorld(out.set(0, 0.15, -0.01).applyQuaternion(head.quaternion).add(head.position));
+     },
+     setFirstPerson(v) { anim.fp = !!v; for (const b of FP_HIDE) bones[b].scale.setScalar(anim.fp ? 1e-3 : 1); },
+     dispose() {
+--- a/src/player/camera-rig.js
++++ b/src/player/camera-rig.js
+@@ -346,7 +346,7 @@
+   function firstStep(dt, state, snap) {
+     const model = ctx.player?.model;
+     const h = fin(state.heading);
+-    if (model?.getEye) { model.getEye(tmp); tmp.x += Math.sin(h) * 0.17; tmp.z -= Math.cos(h) * 0.17; tmp.y += 0.1; } // head up and out over the bar so the front tyre clears the lamp
++    if (model?.getEye) { model.getEye(tmp); tmp.x += Math.sin(h) * 0.08; tmp.z -= Math.cos(h) * 0.08; } // leave space for the hands at the lower edge
+     else tmp.set(state.x - Math.sin(h) * 0.08, fin(state.y) + 1.62, state.z + Math.cos(h) * 0.08);
+     if (!Number.isFinite(tmp.x + tmp.y + tmp.z)) tmp.set(state.x, fin(state.y) + 1.6, state.z);
+     if (snap || !fp.ok) { fp.pos.copy(tmp); fp.ok = true; }

@@ -1,0 +1,98 @@
+[
+{
+"name": "00-wait",
+"eval": "new Promise(r=>{const f=()=>window.__game.ctx.layers.traffic?.wires?r():setTimeout(f,200);f();})",
+"wait": 300
+},
+{
+"name": "liseron-chase",
+"teleport": [
+-535.4,
+661.6,
+-1.24
+],
+"wait": 14000
+},
+{
+"name": "liseron-street",
+"cam": [
+-532.3314158279671,
+1.65,
+664.9799099365441,
+-549.1281704189518,
+0.8,
+658.4715280170315
+],
+"eval": "(()=>{const y=__game.ctx.heightfield.getHeight(-535.4,661.6);const sh=-0.945783999449539,ch=-0.32479628443877623,rx=0.32479628443877623,rz=-0.945783999449539;__game.setCamera(-535.4-rx*2.2-sh*4,y+1.65,661.6-rz*2.2-ch*4,-535.4-rx*1.5+sh*14,y+0.8,661.6-rz*1.5+ch*14);})()",
+"wait": 800
+},
+{
+"name": "liseron-street-r",
+"eval": "(()=>{const y=__game.ctx.heightfield.getHeight(-535.4,661.6);const sh=-0.945783999449539,ch=-0.32479628443877623,rx=0.32479628443877623,rz=-0.945783999449539;__game.setCamera(-535.4+rx*2.2-sh*4,y+1.65,661.6+rz*2.2-ch*4,-535.4+rx*1.5+sh*14,y+0.8,661.6+rz*1.5+ch*14);})()",
+"wait": 800
+},
+{
+"name": "ouchy-chase",
+"teleport": [
+-466.4,
+513.2,
+-2.83
+],
+"wait": 14000
+},
+{
+"name": "ouchy-street",
+"cam": [
+-463.07963773347734,
+1.65,
+510.06707893188286,
+-469.2642800450589,
+0.8,
+526.9857136131387
+],
+"eval": "(()=>{const y=__game.ctx.heightfield.getHeight(-466.4,513.2);const sh=-0.30657498638352293,ch=0.9518465095402424,rx=-0.9518465095402424,rz=-0.30657498638352293;__game.setCamera(-466.4-rx*2.2-sh*4,y+1.65,513.2-rz*2.2-ch*4,-466.4-rx*1.5+sh*14,y+0.8,513.2-rz*1.5+ch*14);})()",
+"wait": 800
+},
+{
+"name": "ouchy-street-r",
+"eval": "(()=>{const y=__game.ctx.heightfield.getHeight(-466.4,513.2);const sh=-0.30657498638352293,ch=0.9518465095402424,rx=-0.9518465095402424,rz=-0.30657498638352293;__game.setCamera(-466.4+rx*2.2-sh*4,y+1.65,513.2+rz*2.2-ch*4,-466.4+rx*1.5+sh*14,y+0.8,513.2+rz*1.5+ch*14);})()",
+"wait": 800
+},
+{
+"name": "centrale-chase",
+"teleport": [
+87.0,
+-748.7,
+1.57
+],
+"wait": 14000
+},
+{
+"name": "centrale-street",
+"cam": [
+82.99824934950904,
+1.65,
+-750.8968139956071,
+100.99880107097958,
+0.8,
+-750.2111480983481
+],
+"eval": "(()=>{const y=__game.ctx.heightfield.getHeight(87.0,-748.7);const sh=0.9999996829318346,ch=-0.0007963267107332633,rx=0.0007963267107332633,rz=0.9999996829318346;__game.setCamera(87.0-rx*2.2-sh*4,y+1.65,-748.7-rz*2.2-ch*4,87.0-rx*1.5+sh*14,y+0.8,-748.7-rz*1.5+ch*14);})()",
+"wait": 800
+},
+{
+"name": "centrale-street-r",
+"eval": "(()=>{const y=__game.ctx.heightfield.getHeight(87.0,-748.7);const sh=0.9999996829318346,ch=-0.0007963267107332633,rx=0.0007963267107332633,rz=0.9999996829318346;__game.setCamera(87.0+rx*2.2-sh*4,y+1.65,-748.7+rz*2.2-ch*4,87.0+rx*1.5+sh*14,y+0.8,-748.7+rz*1.5+ch*14);})()",
+"wait": 800
+},
+{
+"name": "showroom",
+"eval": "(()=>{const L=__game.ctx.layers.traffic;const x=-300,z=560;const c=L.showroom(x,z,1.2,0,[5,0,2,6,7,3]);window.__sr=c;const y=__game.ctx.heightfield.getHeight(c.x,c.z);__game.setCamera(c.x+Math.sin(1.2)*9-Math.cos(1.2)*0,y+2.2,c.z-Math.cos(1.2)*9,c.x,y+0.7,c.z);return JSON.stringify(c);})()",
+"wait": 1500
+},
+{
+"name": "showroom-close",
+"eval": "(()=>{const c=window.__sr;const y=__game.ctx.heightfield.getHeight(c.x,c.z);__game.setCamera(c.x+Math.sin(1.2)*4.5+Math.cos(1.2)*1.5,y+1.4,c.z-Math.cos(1.2)*4.5+Math.sin(1.2)*1.5,c.x-Math.cos(1.2)*2,y+0.7,c.z-Math.sin(1.2)*2);})()",
+"wait": 800
+}
+]

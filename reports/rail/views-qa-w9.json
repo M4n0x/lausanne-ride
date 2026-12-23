@@ -1,0 +1,4 @@
+[{"name":"cu03-gare-tracks-overview","cam":[-350,475,-245,-370,448,-315],"wait":5000},
+ {"name":"fraisse-bridge-east","cam":[-548,452,-352,-430,449,-300],"wait":1500},
+ {"name":"east-throat-west","cam":[-215,458,-228,-330,450,-268],"wait":1500},
+ {"name":"hall-inside","cam":[-400,450,-285,-330,451,-262],"wait":1500}]

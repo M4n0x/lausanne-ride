@@ -1,0 +1,221 @@
+--- a/src/player/bike-model.js
++++ b/src/player/bike-model.js
+@@ -133,7 +133,7 @@
+   let skinMesh;
+   const ARM = [B.upperL, B.foreL, B.handL, B.upperR, B.foreR, B.handR];
+   const armQ = { ok: false, lag: false, q: ARM.map(() => new THREE.Quaternion()) };
+-  const FP_HIDE = [B.head, B.torso, B.upperL, B.upperR];
++  const FP_HIDE = [B.head, B.torso]; // keep elbow blends at full scale
+   const anim = { effort: 0, brake: 0, foot: 0, push: 0, walk: 0, walkAmp: 0, prevSpeed: null, look: 0, fp: false, t: 0 };
+   const hipJ = [V(), V()], ankle = [V(), V()], knee = V(), pedal = V(), sho = V(), elbow = V(), wrist = V(), gnd = V();
+   const hip = V(), pushHip = V(), walkAnk = V(), gC = V(), gA = V(), shoTmp = V();
+@@ -685,9 +685,14 @@
+   curve(MT, 'steer', [onBar(0, 0.045), GRIP[0], onBar(0, -0.085), V(-0.08, 0.993, -0.383), V(0, 0.99, -0.388),
+     V(0.08, 0.993, -0.383), onBar(1, -0.085), GRIP[1], onBar(1, 0.045)], 0.0111, COL.chrome, 48, 12, { rough: 0.25 });
+   for (const [i, s] of [[0, -1], [1, 1]]) {
+-    // Match the finger contact cylinder. Keep the end flares clear of the fingers.
+-    const a = onBar(i, -0.06), b = onBar(i, 0.065);
+-    add(RB, new THREE.CapsuleGeometry(0.0165, a.distanceTo(b) - 0.033, 4, 20), 'steer', COL.leather, between(a, b), { rough: 0.95, uv: [2, 4] });
++    // Straight leather sleeve, dark lock ring and a flat bar-end plug outside the pinky.
++    tube(RB, 'steer', onBar(i, -0.060), onBar(i, 0.060), 0.0165, COL.leather, 24, 0.0165, { rough: 1.18, uv: [2, 4] });
++    for (const t of [-0.062, 0.062]) {
++      add(RB, new THREE.CylinderGeometry(0.0168, 0.0168, 0.004, 24), 'steer', COL.graphite,
++        between(onBar(i, t - 0.002), onBar(i, t + 0.002)), { rough: 1.2 });
++    }
++    add(RB, new THREE.CylinderGeometry(0.014, 0.0155, 0.002, 24), 'steer', COL.black,
++      between(onBar(i, 0.064), onBar(i, 0.066)), { rough: 1.2 });
+     // hydraulic brake: clamp + reservoir on the bar, pivot boss, two-finger blade on its own bone
+     const { e, f, lp, piv, n } = LEVER[i];
+     const lb = i ? 'leverR' : 'leverL';
+@@ -826,7 +831,7 @@
+       return g;
+     };
+     // torso back ≈ z 0.105 … 0.11 between y 0.18 and 0.41: the back panel sits on it
+-    add('cloth', sbox(0.132, 0.17, 0.058, 3.4, 0.35), 'torso', COL.pack, new THREE.Matrix4().makeTranslation(0, 0.275, 0.158), { uv: [6, 6] });
++    add('cloth', sbox(0.132, 0.17, 0.058, 3.4), 'torso', COL.pack, new THREE.Matrix4().makeTranslation(0, 0.275, 0.158), { uv: [6, 6] });
+     add('cloth', sbox(0.105, 0.075, 0.026, 3.0), 'torso', 0x262a29, new THREE.Matrix4().makeTranslation(0, 0.19, 0.205), { uv: [4, 3], rough: 1.05 });
+     const zip = (pts, c = 0x161818) => curve('cloth', 'torso', pts, 0.0024, c, 24, 4, { rough: 0.6 });
+     // main zip round the top, pocket zip across, grab loop
+@@ -926,7 +931,7 @@
+     helm.computeVertexNormals();
+     const hpos = helm.attributes.position, hnrm = helm.attributes.normal, WS = 40, HS = 18;
+     const hv = (ix, iy, out = 0) => V().fromBufferAttribute(hpos, iy * (WS + 1) + ix).addScaledVector(V().fromBufferAttribute(hnrm, iy * (WS + 1) + ix), out);
+-    add(P, helm, 'head', COL.white, null, { rough: 1.3 });
++    // add() bakes the bind transform. Sample hv() in head-local space first.
+     // shell rim: a separate rounded black band over the lower edge (clean line instead of a vertex-colour step)
+     {
+       const loop = [];
+@@ -958,6 +963,7 @@
+       }
+       ringMesh(P, st, 10);
+     }
++    add(P, helm, 'head', COL.white, null, { rough: 1.3 });
+     rbox(P, 'head', V(0, 0.205, -0.122), 0.15, 0.012, 0.045, COL.black, new THREE.Euler(-0.3, 0, 0), { rough: 1.5 });
+     for (const s of [-1, 1]) curve(RB, 'head', [V(0.08 * s, 0.19, 0.0), V(0.074 * s, 0.11, -0.02), V(0.045 * s, 0.05, -0.05), V(0, 0.04, -0.055)], 0.003, COL.black, 12, 4);
+     for (const side of [-1, 1]) {
+@@ -993,17 +999,24 @@
+     // palm: lofted wrist → knuckles, back of the hand arched, thenar / hypothenar pads underneath, knuckle ridge
+     const rings = [];
+     const T2 = V(0, KN[0] - WY, KN[1] - WZ).normalize(), Zr = V().crossVectors(XF, T2);
+-    const prof = [[-0.06, 0.0262, 0.0175, 0.0175], [0, 0.0275, 0.0158, 0.0172], [0.16, 0.031, 0.013, 0.0175], [0.36, 0.036, 0.0118, 0.0175],
++    const prof = [[-0.085, 0.026, 0.0185, 0.0188], [0.035, 0.0275, 0.016, 0.0175], [0.16, 0.031, 0.013, 0.0175], [0.36, 0.036, 0.0118, 0.0175],
+       [0.56, 0.0395, 0.0112, 0.0158], [0.74, 0.0415, 0.0115, 0.0138], [0.88, 0.0425, 0.0125, 0.0125], [0.99, 0.0405, 0.0108, 0.0108],
+-      [1.05, 0.034, 0.0072, 0.0072], [1.08, 0.022, 0.003, 0.003]];
++      [1.05, 0.034, 0.0072, 0.0072], [1.08, 0.022, 0.003, 0.003], [1.095, 0, 0, 0]];
+     for (const [t, hw, dd, dp] of prof) {
+       const c = V(0, lerp(WY, KN[0], t), lerp(WZ, KN[1], t));
+       const mirror = i ? 1 : -1;
++      const palm = restM[B[ha]].clone().multiply(new THREE.Matrix4().makeBasis(XF.clone().negate(), T2, Zr.clone().negate()).setPosition(c));
++      const fore = 'fore' + S;
++      const mix = sstep(-0.23, 0.2, t);
+       rings.push({
+-        m: restM[B[ha]].clone().multiply(new THREE.Matrix4().makeBasis(XF.clone().negate(), T2, Zr.clone().negate()).setPosition(c)), v: t * 0.09, r: 1.12,
+-        w: t < 0.0 ? [[B[ha], 0.5], [B['fore' + S], 0.5]] : t < 0.1 ? [[B[ha], 0.8], [B['fore' + S], 0.2]] : [[B[ha], 1]],
++        m: mix === 1 ? palm : slerpFrame(frameAt(fore, 0, FA_LEN + t * 0.08, 0), palm, mix),
++        v: t * 0.08, r: 1.12,
++        w: [[B[ha], mix], [B[fore], 1 - mix]],
+         shape: (a) => {
+-          const ca = Math.cos(a), sa = Math.sin(a);
++          // The forearm's +X points toward hand −X. Advance by half a turn
++          // to join corresponding points while keeping the dorsal relief on −Z.
++          const ca = -Math.cos(a), sa = -Math.sin(a);
++          if (!hw) return [0, 0]; // close the palm between the finger roots
+           const x = hw * Math.sign(ca) * Math.abs(ca) ** (2 / 2.7), xc = x * mirror; // canonical (right-hand) x
+           let d;
+           if (sa > 0) {   // back of the hand (−Z side): arched, knuckle bumps near the end
+@@ -1017,7 +1030,13 @@
+           }
+           return [-x, -Math.sign(sa) * d * Math.abs(sa) ** (2 / 2.4)]; // frame turned π about Y (matches the forearm rings)
+         },
+-        c: (a) => { const sa = Math.sin(a); if (sa > 0) return t > 0.78 && t < 1.02 ? 0xbd8a73 : COL.skin; return 0xcf9d86; },
++        c: (a) => {
++          if (t <= 0) return COL.skin;
++          if (Math.sin(a) > 0) return 0xcc9b83;
++          const x = -hw * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** (2 / 2.7) * mirror;
++          if (t > 0.7) return FING.some(F => Math.abs(F.x - x) < 0.007) ? 0xc38c75 : 0xb6806c;
++          return t > 0.3 && Math.abs(x) < 0.026 ? 0xc9987e : COL.skin;
++        },
+       });
+     }
+     return rings;
+@@ -1029,7 +1048,7 @@
+     const armProf = [[-0.03, 0.03], [0.0, 0.048], [0.05, 0.047], [0.15, 0.043], [0.24, 0.038]];
+     for (const [y, r] of armProf) rings.push({ m: frameAt(up, 0, y, 0), shape: ellipse(r, r * 0.92), w: y < 0.03 ? [[B.torso, 0.4], [B[up], 0.6]] : [[B[up], 1]], v: y, c: COL.skin, r: 1 });
+     rings.push({ m: slerpFrame(frameAt(up, 0, UA, 0), frameAt(fo, 0, 0, 0), 0.5), shape: ellipse(0.036, 0.034), w: [[B[up], 0.5], [B[fo], 0.5]], v: UA, c: COL.skin, r: 1 });
+-    for (const [y, r, rz] of [[0.05, 0.04, 0.036], [0.12, 0.037, 0.032], [0.2, 0.029, 0.024], [0.24, 0.026, 0.02]]) rings.push({ m: frameAt(fo, 0, y, 0), shape: ellipse(r, rz), w: [[B[fo], 1]], v: UA + y, c: COL.skin, r: 1 });
++    for (const [y, r, rz] of [[0.05, 0.04, 0.036], [0.12, 0.037, 0.032], [0.2, 0.029, 0.024], [0.236, 0.0268, 0.0205]]) rings.push({ m: frameAt(fo, 0, y, 0), shape: ellipse(r, rz), w: [[B[fo], 1]], v: UA + y, c: COL.skin, r: 1 });
+     for (const R of palmRings(S, S === 'L' ? 0 : 1)) rings.push({ ...R, v: UA + FA_LEN + R.v });
+     ringMesh('skin', rings, 26, { uvScale: 0.05 });
+     // sleeve: loose, set into the shirt (top rings follow the torso), seam over the shoulder, folded hem
+@@ -1051,7 +1070,7 @@
+   // the wrist, −Z = over the grip (back of the hand / knuckles), +Z = under it (thumb). Angle a around the grip
+   // axis: (y, z) = R (cos a, −sin a), so a = π/2 is over the grip, π in front of it, 3π/2 under it.
+   // Fingers are 3-phalanx chains (anatomical lengths) whose joints flex just enough to wrap the grip with a
+-  // relaxed 1.5 mm gap: knuckles stand proud, the PIP joints make the corner in front of the grip, the tips tuck
++  // nominal 0.2 mm gap: knuckles stand proud, the PIP joints make the corner in front of the grip, the tips tuck
+   // under it, the thumb comes round underneath. Morph 0 (right hand): open hand on the saddle nose (pushing).
+   // Morph 1 (both): index + middle fingers on the pulled brake blade.
+   const morphParts = [new Map(), new Map()];
+@@ -1120,14 +1139,15 @@
+       const o = V(), out = V(), cc = new THREE.Color();
+       for (const [k, [p, t, s, capK]] of rows.entries()) {
+         const z = V().crossVectors(XF, t).normalize(), x = V().crossVectors(t, z);
+-        const isCap = capK !== undefined, rad = isCap ? rEnd * capK : r * prof(s);
++        // Bury the open starter ring inside the palm in both morphs.
++        const isCap = capK !== undefined, rad = isCap ? rEnd * capK : r * prof(s) * (k === 0 ? 0.32 : 1);
+         out.set(0, p.y, p.z).normalize();          // away from the grip axis: the back of the finger
+         const se = isCap ? L.reduce((a, b) => a + b, 0) : s;
+         for (let j = 0; j < SIDES; j++) {
+           const a = j * 2 * Math.PI / SIDES;
+           o.copy(x).multiplyScalar(Math.cos(a) * 1.05).addScaledVector(z, Math.sin(a) * 0.95);
+           const back = o.dot(out) / o.length();
+-          const nail = se > jointS[side ? 2 : 2] + 0.3 * L[2] && back > 0.42;
++          const nail = se > jointS[2] + 0.3 * L[2] && back > 0.42;
+           const v = p.clone().addScaledVector(o, rad * (nail ? 1.03 : 1) * (back > 0 ? 1 - 0.06 * back * back : 1));
+           xyz.push(v.x, v.y, v.z);
+           uvs.push(j / SIDES * 2 * Math.PI * r / 0.05, (isCap ? se + (1 - capK) * rEnd : s) / 0.05);
+@@ -1182,7 +1202,7 @@
+         return [best[1], best[2]];
+       };
+       for (const [f, F] of FING.entries()) {
+-        const gap = 0.0015, start = MCP(F.a, F.R);
++        const gap = 0.0002, start = MCP(F.a, F.R);
+         const grip = [[0, 0], GR + F.r + gap];
+         const drift = (k) => F.x * (1 - 0.05 * k);
+         const toJ = (pts) => pts.map((p, k) => at3(drift(k), p));
+@@ -1196,8 +1216,8 @@
+       }
+       // thumb: from the thenar pad round under the grip toward the index tip (opposed on +Z)
+       const TL = [0.042, 0.031, 0.024];
+-      const tb = [V(-0.019, 0.066, 0.003), V(-0.036, 0.035, 0.016), V(-0.039, 0.007, 0.0295), V(-0.03, -0.016, 0.031)];
+-      const to = [V(-0.019, 0.066, 0.003), V(-0.04, 0.038, 0.012), V(-0.052, 0.016, 0.016), V(-0.058, -0.004, 0.012)];
++      const tb = [V(-0.016, 0.058, -0.012), V(-0.032, 0.032, 0.009), V(-0.039, 0.007, 0.0295), V(-0.03, -0.016, 0.031)];
++      const to = [V(-0.016, 0.058, -0.012), V(-0.038, 0.035, 0.009), V(-0.052, 0.016, 0.016), V(-0.058, -0.004, 0.012)];
+       addDigit(tb, 0.0098, TL, [i ? to : null, null], { thumb: true });
+     }
+   }
+@@ -1241,8 +1261,11 @@
+   const skeleton = new THREE.Skeleton(bones, restM.map((m) => m.clone().invert()));
+   // skin: wrap diffuse with a warm terminator (cheap subsurface look: light bleeds red past the shadow line)
+   const SSS = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+-    'vec3 irradiance = dotNL * directLight.color;',
+-    'float wrapNL = saturate( ( dot( geometryNormal, directLight.direction ) + 0.5 ) / 1.5 );\n\tvec3 irradiance = ( dotNL + vec3( 0.32, 0.1, 0.05 ) * ( wrapNL - dotNL ) ) * directLight.color;');
++    // Wrapping the shared irradiance also feeds grazing GGX and sheen at dotNL = 0.
++    'reflectedLight.directDiffuse += irradiance * diffuseBRDF',
++    `float wrapNL = saturate( ( dot( geometryNormal, directLight.direction ) + 0.4 ) / 1.4 );
++    vec3 skinWrap = vec3( 0.24, 0.085, 0.04 ) * ( wrapNL - dotNL ) * directLight.color;
++    reflectedLight.directDiffuse += ( irradiance + skinWrap ) * diffuseBRDF`);
+   const withRough = (m, skin = false) => {
+     m.onBeforeCompile = (sh) => {
+       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rough;\nvarying float vRough;')
+@@ -1272,10 +1295,10 @@
+       const dx = h[y * N + (x + 1) % N] - h[y * N + (x + N - 1) % N], dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x];
+       const l = Math.hypot(dx, dy, 2);
+       const i = (y * N + x) * 4;
+-      data[i] = 128 - 127 * dx / l; data[i + 1] = 128 - 127 * dy / l; data[i + 2] = 255 * 2 / l; data[i + 3] = 255;
++      data[i] = 128 - 127 * dx / l; data[i + 1] = 128 - 127 * dy / l; data[i + 2] = 127 + 128 * 2 / l; data[i + 3] = 255;
+     }
+     const t = new THREE.DataTexture(data, N, N);
+-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
++    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.5, 1.5); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+     t.generateMipmaps = true; t.needsUpdate = true;
+     return t;
+   }
+@@ -1284,8 +1307,8 @@
+     metal: withRough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 1.0 })),
+     rubber: withRough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.0 })),
+     cloth: withRough(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, sheen: 0.3, sheenRoughness: 0.85, sheenColor: new THREE.Color(0x9a9a9a) })),
+-    skin: withRough(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, sheen: 0.12, sheenRoughness: 0.8, sheenColor: new THREE.Color(0xd9785a),
+-      specularIntensity: 0.6, normalMap: skinNormalMap(), normalScale: new THREE.Vector2(0.35, 0.35) }), true),
++    skin: withRough(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.64, metalness: 0, sheen: 0.04, sheenRoughness: 0.8, sheenColor: new THREE.Color(0xd9785a),
++      specularIntensity: 0.38, normalMap: skinNormalMap(), normalScale: new THREE.Vector2(0.35, 0.35) }), true),
+     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+   };
+   let triangles = 0;
+--- a/src/player/camera-rig.js
++++ b/src/player/camera-rig.js
+@@ -335,7 +335,7 @@
+   }
+ 
+   // ------------------------------------------------------------------ first person
+-  const fp = { pos: new THREE.Vector3(), ok: false, roll: 0, push: 0 };
++  const fp = { height: 0, ok: false, roll: 0, push: 0 };
+   const FP = pose();
+   function firstStep(dt, state, snap) {
+     const model = ctx.player?.model;
+@@ -346,9 +346,12 @@
+     if (model?.getEye) { model.getEye(tmp); tmp.x += Math.sin(h) * 0.03; tmp.z -= Math.cos(h) * 0.03; } // eye just over the bar: both hands at the lower edge
+     else tmp.set(state.x - Math.sin(h) * 0.08, fin(state.y) + 1.62, state.z + Math.cos(h) * 0.08);
+     if (!Number.isFinite(tmp.x + tmp.y + tmp.z)) tmp.set(state.x, fin(state.y) + 1.6, state.z);
+-    if (snap || !fp.ok) { fp.pos.copy(tmp); fp.ok = true; }
+-    else fp.pos.lerp(tmp, 1 - Math.exp(-25 * dt)); // damp pedalling bob a little
+-    FP.pos.copy(fp.pos);
++    // Damp only the rider's bob. Filtering world translation puts the eye
++    // behind the shoulders as speed increases and exposes the near-clipped arms.
++    const baseY = fin(state.y), height = tmp.y - baseY;
++    fp.height = snap || !fp.ok ? height : fp.height + (height - fp.height) * (1 - Math.exp(-25 * dt));
++    fp.ok = true;
++    FP.pos.set(tmp.x, baseY + fp.height, tmp.z);
+     const rollT = -fin(state.lean) * 0.55;
+     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
+     eul.set(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - 0.64 - 0.2 * pu, -h - clamp(fin(state.steer), -1, 1) * 0.12 - 0.3 * pu, fp.roll, 'YXZ');

@@ -1,0 +1,99 @@
+{
+ "ready": true,
+ "loadMs": 2096,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "grass": 70,
+   "signs": 71,
+   "landmarks": 73,
+   "docks": 87,
+   "traffic": 110,
+   "trees": 164,
+   "walls": 175,
+   "boats": 178,
+   "rail": 187,
+   "people": 257,
+   "metro": 257,
+   "horizon": 267,
+   "heroes": 398,
+   "props": 533,
+   "audio": 614,
+   "hero-ouchy": 682,
+   "hero-gare": 692,
+   "hero-palud": 819,
+   "buildings": 845,
+   "sky": 971,
+   "hero-flon": 1036,
+   "water": 1170,
+   "terrain": 1197,
+   "hero-lakeside": 1202,
+   "hero-stfrancois": 1328,
+   "clouds": 1372,
+   "roads": 1713
+  },
+  "colliders": {
+   "rail": 2,
+   "hero-ouchy": 2,
+   "hero-stfrancois": 2,
+   "trees": 70,
+   "traffic": 70,
+   "walls": 77,
+   "docks": 78,
+   "hero-gare": 112,
+   "heroes": 115,
+   "roads": 239,
+   "metro": 257,
+   "hero-palud": 263,
+   "buildings": 313,
+   "props": 341,
+   "hero-flon": 419,
+   "hero-lakeside": 790
+  },
+  "ready": 1849,
+  "warmup": 33
+ },
+ "errors": [],
+ "frames": 302,
+ "loaded": {
+  "requests": 181,
+  "bytes": 51556827,
+  "failed": 0
+ },
+ "render": {
+  "calls": 167,
+  "triangles": 4463707,
+  "geometries": 284,
+  "textures": 319
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/wave9/ouchy2/s-HotelAngleterre-30.png",
+   "calls": 198,
+   "triangles": 5961759,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/ouchy2/s-BeauRivage-45.png",
+   "calls": 167,
+   "triangles": 4463707,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

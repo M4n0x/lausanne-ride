@@ -1,0 +1,4 @@
+[
+ {"name":"p058","teleport":[-366.5,-937.3,0.479],"eval":"__game.ctx.player.cameraRig?.setMode?.('chase')","wait":3000},
+ {"name":"p058-noshadow","eval":"__game.ctx.events.emit('quality', { ...__game.ctx.quality, shadows: false })","wait":1500}
+]

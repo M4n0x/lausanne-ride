@@ -1,0 +1,17 @@
+[
+  {
+    "name": "x15-europe-metro-train",
+    "cam": [-265, 492, -738, -280, 481, -708],
+    "wait": 1500
+  },
+  {
+    "name": "x16-pont-chauderon-clean",
+    "cam": [-820, 496, -825, -792, 487, -860],
+    "wait": 1500
+  },
+  {
+    "name": "x17-montbenon-palais-casino",
+    "cam": [-640, 496, -735, -678, 494, -768],
+    "wait": 1500
+  }
+]

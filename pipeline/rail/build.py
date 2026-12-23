@@ -184,6 +184,63 @@ for w in ways:
         h = gaussian_filter1d(h, 1.5, mode='nearest')
     w['h'] = np.maximum(h, floor - 0.02)
 
+# dead ends (track continuing into a tunnel or under a building: those parts are excluded; buffer stops): the
+# DTM climbs the hillside there and would drag the bed and the catenary up. Grade-limit the last 80 m, from
+# the inside towards the end (only lowers).
+G_MAX = 0.03
+node_count = {}
+for w in ways:
+    for nd in w['nodes']:
+        node_count[nd] = node_count.get(nd, 0) + 1
+n_graded = 0
+for w in ways:
+    h, s = w['h'].copy(), w['s']
+    for end in (0, -1):
+        nd = w['nodes'][end]
+        if nd < 0 or node_count.get(nd, 0) > 1:
+            continue          # synthetic clip node at the core edge, or connected
+        idx = range(1, len(h)) if end == -1 else range(len(h) - 2, -1, -1)
+        for i in idx:
+            j = i - 1 if end == -1 else i + 1
+            d_end = (s[-1] - s[i]) if end == -1 else s[i]
+            if d_end > 80:
+                continue
+            lim = h[j] + G_MAX * abs(s[i] - s[j])
+            if h[i] > lim:
+                h[i] = lim
+    dl = w['h'] - h
+    n_graded += int((dl > 0.05).sum())
+    if dl.max() > 0.5:
+        k = int(dl.argmax()); print('  graded', w['id'], w['tags'].get('ref', ''), 'max %.1f m at' % dl[k], np.round(w['D'][k]))
+    w['h'] = h
+print('grade-limited points', n_graded)
+
+# Steps left where the floor lifted a way but not its neighbour (typically next to a rail bridge whose end node
+# was averaged with the underpass dip): raise-only grade limit (fill), then re-join the ways at their shared end
+# nodes (max) and redraw the bridges straight between them; a few rounds.
+G_FILL = 0.03
+for _round in range(4):
+    for w in ways:
+        h, s = w['h'], w['s']
+        for i in range(1, len(h)):
+            h[i] = max(h[i], h[i - 1] - G_FILL * (s[i] - s[i - 1]))
+        for i in range(len(h) - 2, -1, -1):
+            h[i] = max(h[i], h[i + 1] - G_FILL * (s[i + 1] - s[i]))
+    node_h2 = {}
+    for w in ways:
+        for k in (0, -1):
+            node_h2[w['nodes'][k]] = max(node_h2.get(w['nodes'][k], -1e9), float(w['h'][k]))
+    for w in ways:
+        s = w['s']
+        a0 = node_h2[w['nodes'][0]] - w['h'][0]; a1 = node_h2[w['nodes'][-1]] - w['h'][-1]
+        if w['bridge']:
+            w['h'] = node_h2[w['nodes'][0]] + (node_h2[w['nodes'][-1]] - node_h2[w['nodes'][0]]) * s / s[-1]
+        elif a0 > 1e-4 or a1 > 1e-4:
+            L = s[-1]
+            fa = np.clip(1 - s / min(30, L), 0, 1); fb = np.clip(1 - (L - s) / min(30, L), 0, 1)
+            w['h'] = w['h'] + a0 * fa + a1 * fb
+
+
 # ---------------------------------------------------------------- simplify for output
 def rdp(P, eps):
     keep = np.zeros(len(P), bool); keep[0] = keep[-1] = True
@@ -496,8 +553,79 @@ for w in elec:
         x = float(np.interp(s, w['s'], w['D'][:, 0])); z = float(np.interp(s, w['s'], w['D'][:, 1]))
         y = float(np.interp(s, w['s'], w['h'])) + RAIL_TOP
         sup.append([round(x, 2), round(z, 2), round(y, 2), 1 if s in S else 0])
-    wires.append({'id': w['id'], 'sup': sup})
-print('portals', len(portals), 'masts', len(masts), 'wires', len(wires))
+    wires.append({'id': w['id'], 'sup': sup, 'w': w})
+
+# Every wire run must hang from something: supports in the open that only interpolate a long gap get a mast;
+# a run that ends (dead end / tunnel portal / track no longer electrified) ends at an anchor mast with tension
+# weights (flag 2), or is trimmed back to its last mast. Ends at the core edge (synthetic nodes) or where another
+# electrified track continues stay as they are (the wire carries on there).
+elec_nodes = {}
+for w in elec:
+    for nd in w['nodes']:
+        elec_nodes[nd] = elec_nodes.get(nd, 0) + 1
+
+
+def place_single(w2, s2, prefer=None):
+    L2 = LineString(w2['D'])
+    g2 = np.array(L2.interpolate(s2).coords[0])
+    q2 = np.array(L2.interpolate(min(L2.length, s2 + 2)).coords[0]) - np.array(L2.interpolate(max(0, s2 - 2)).coords[0])
+    q2 /= np.linalg.norm(q2) + 1e-9; n2 = np.array([-q2[1], q2[0]])
+    for sd in ((1, -1) if (prefer or 1) > 0 else (-1, 1)):
+        for k in range(0, 5):
+            cc = g2 + n2 * sd * (3.0 + 0.4 * k)
+            if clear_spot(cc) and not canopy.contains(Point(cc)):
+                yr = float(np.interp(s2, w2['s'], w2['h']))
+                yc = bed_at(*cc)[0]
+                hd = math.atan2(g2[0] - cc[0], -(g2[1] - cc[1]))
+                masts.append([round(cc[0], 2), round(cc[1], 2), round(min(yc, yr), 2), round(hd, 3), round(yr + RAIL_TOP + CW_H + SYS_H + 0.7 - min(yc, yr), 2)])
+                cants.append([round(cc[0], 2), round(cc[1], 2), round(g2[0], 2), round(g2[1], 2), round(yr + RAIL_TOP, 2)])
+                return cc
+    return None
+
+
+anchors = []      # [xMast, zMast, yRailTop, xWireEnd, zWireEnd]
+n_fill = n_anchor = n_trim = 0
+for wr in wires:
+    w, sup = wr['w'], wr['sup']
+    S = [None] * len(sup)
+    # arc position of each support
+    Lw = LineString(w['D'])
+    for k, sp in enumerate(sup):
+        S[k] = Lw.project(Point(sp[0], sp[1]))
+    # interior floating supports in the open
+    for k in range(1, len(sup) - 1):
+        if sup[k][3] == 0 and not canopy.contains(Point(sup[k][0], sup[k][1])):
+            if place_single(w, S[k]) is not None:
+                sup[k][3] = 1; n_fill += 1
+    # ends
+    for end in (0, -1):
+        nd = w['nodes'][end]
+        if nd < 0 or elec_nodes.get(nd, 0) > 1 or sup[end][3]:
+            continue
+        if canopy.contains(Point(sup[end][0], sup[end][1])):
+            continue
+        # anchor a little before the end of the track (buffer stop / portal)
+        s_end = S[end]
+        s_a = max(0.0, s_end - 4.0) if end == -1 else min(Lw.length, s_end + 4.0)
+        c = place_single(w, s_a)
+        if c is not None:
+            x = float(np.interp(s_a, w['s'], w['D'][:, 0])); z = float(np.interp(s_a, w['s'], w['D'][:, 1]))
+            y = float(np.interp(s_a, w['s'], w['h'])) + RAIL_TOP
+            sup[end] = [round(x, 2), round(z, 2), round(y, 2), 2]
+            anchors.append([round(c[0], 2), round(c[1], 2), round(y, 2), round(x, 2), round(z, 2)])
+            n_anchor += 1
+        else:
+            # trim back to the last real support (which becomes the anchor point)
+            ks = [k for k in range(len(sup)) if sup[k][3]]
+            if not ks:
+                sup[:] = []; n_trim += 1; continue
+            if end == -1:
+                del sup[ks[-1] + 1:]; sup[-1][3] = 2
+            else:
+                del sup[:ks[0]]; sup[0][3] = 2
+            n_trim += 1
+wires = [wr for wr in wires if len(wr['sup']) >= 2]
+print('portals', len(portals), 'masts', len(masts), 'wires', len(wires), 'filled', n_fill, 'anchors', n_anchor, 'trimmed', n_trim)
 
 # ---------------------------------------------------------------- rail bridges (decks + parapets)
 bridges = []
@@ -745,6 +873,7 @@ doc = {
     'platforms': [{'name': p['name'], 'edges': p['edges'], 'L': enc_poly(p['L']), 'R': enc_poly(p['R'])} for p in platforms],
     'masts': masts, 'cants': cants, 'portals': portals,
     'wires': [{'id': w['id'], 'sup': enc_poly([s[:3] for s in w['sup']]), 'm': [s[3] for s in w['sup']]} for w in wires],
+    'anchors': anchors,
     'bridges': [enc_poly(b) for b in bridges],
     'routes': [{'ref': r['ref'], 'east': r['east'], 'stop': r['stop'], 'p': enc_poly(r['P'][::1])} for r in routes],
     'signals': signals,

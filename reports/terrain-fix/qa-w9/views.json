@@ -1,0 +1,197 @@
+[
+ {
+  "name": "gare-05",
+  "cam": [
+   -570.2,
+   443,
+   -307.6,
+   -583.4,
+   435.9,
+   -287.6
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "flon-05",
+  "cam": [
+   -532.9,
+   481.5,
+   -769.4,
+   -555.6,
+   480.7,
+   -777.4
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "oldtown-07",
+  "cam": [
+   47.6,
+   515.6,
+   -1083.2,
+   37.6,
+   515,
+   -1061.3
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-07",
+  "cam": [
+   -36.6,
+   445.5,
+   -34.2,
+   -49.9,
+   443.4,
+   -54.2
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "oldtown-14",
+  "cam": [
+   93.4,
+   541,
+   -1134,
+   101.8,
+   542.7,
+   -1156.4
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "ouchy-11",
+  "cam": [
+   116.6,
+   416.5,
+   536,
+   96.3,
+   416.1,
+   523.2
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "flon-10",
+  "cam": [
+   -298.9,
+   481.7,
+   -754.1,
+   -292.4,
+   482.1,
+   -777.2
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "flon-01",
+  "cam": [
+   -414.2,
+   481.3,
+   -769,
+   -391.5,
+   479.3,
+   -761.1
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "gare-02",
+  "cam": [
+   -602,
+   434.4,
+   -260,
+   -588.5,
+   435.5,
+   -279.9
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-08",
+  "cam": [
+   -103.3,
+   488.3,
+   -817,
+   -80.6,
+   489.9,
+   -824.9
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "oldtown-28",
+  "cam": [
+   580,
+   579.1,
+   -1261.6,
+   603.9,
+   577.5,
+   -1259.6
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "stfrancois-23",
+  "cam": [
+   -62.3,
+   496.6,
+   -632.1,
+   -84.8,
+   495.3,
+   -623.7
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-25",
+  "cam": [
+   -132.6,
+   420.1,
+   316.6,
+   -138.1,
+   419.6,
+   339.9
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "flon-24",
+  "cam": [
+   -766.4,
+   489.9,
+   -690.3,
+   -790,
+   489.1,
+   -695
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "slopes-16",
+  "cam": [
+   -410,
+   429,
+   -6,
+   -401,
+   421,
+   -50
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ }
+]

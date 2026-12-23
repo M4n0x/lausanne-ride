@@ -1,16 +1,16 @@
 import { chromium } from 'playwright';
 const b = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=metal', '--enable-webgl'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
-await p.goto('http://127.0.0.1:5213/?skipIntro&spawn=dock:palud');
+await p.goto('http://127.0.0.1:5213/?skipIntro&spawn=dock:navigation');
 await p.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
-await p.waitForTimeout(1500);
+await p.waitForTimeout(4000);
 const r = await p.evaluate(() => {
   const s = __game.ctx.scene;
   const out = {};
-  for (const n of ['posts', 'bikes', 'terminals', 'markers']) {
+  for (const n of ['posts', 'bikes', 'bikes-far', 'terminals', 'markers', 'plates']) {
     const m = s.getObjectByName('docks:' + n);
     const tri = m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3;
-    out[n] = { tri, count: m.count, total: tri * m.count };
+    out[n] = { tri, count: m.count ?? 1, total: tri * (m.count ?? 1) };
   }
   const L = __game.ctx.layers.docks;
   const r = __game.ctx.renderer;

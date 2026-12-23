@@ -1,0 +1,19 @@
+{
+ "name": "Random rubble masonry (Tour Haldimand base, park walls)",
+ "source": "procedural (pipeline/hero-lakeside/textures.py)",
+ "url": "",
+ "license": "CC0-1.0",
+ "author": "\u00c7a monte (hero-lakeside agent)",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ],
+ "tileMetres": 2.0,
+ "meanAlbedo": [
+  0.3019,
+  0.2998,
+  0.2936
+ ],
+ "notes": "stones 0.15-0.55 m, recessed mortar with moss, pitted tuff-like faces; neutral tone (vertex colours give the stone)"
+}

@@ -17,6 +17,7 @@ export const CELL = 40;
 const UNIT = 0.1;
 const TAU = Math.PI * 2;
 const M = { OFF: 0, WALK: 1, STAND: 2, SIT: 3, BOARD: 4 };
+export const DYN_ANCHORS = 120;
 export const MODES = M;
 const ANCHOR = { BENCH: 0, CAFE: 1, STOP: 2, GROUP: 3, CAFE3: 4 };
 
@@ -40,7 +41,9 @@ export function parsePeople(buf) {
     ep[i] = dv.getUint16(o + 8, true) / 1000; ek[i] = u8[o + 10]; ehw[i] = u8[o + 11] / 10;
     el[i] = Math.max(0.05, Math.hypot(nx[eb[i]] - nx[ea[i]], nz[eb[i]] - nz[ea[i]]));
   }
-  const ax = new Float32Array(na), az = new Float32Array(na), ay = new Float32Array(na), ah = new Float32Array(na), at = new Uint8Array(na), ao = new Float32Array(na), ab = new Float32Array(na);
+  // + DYN_ANCHORS spare slots for waiting spots learned at run time (where buses really halt)
+  const ac = na + DYN_ANCHORS;
+  const ax = new Float32Array(ac), az = new Float32Array(ac), ay = new Float32Array(ac), ah = new Float32Array(ac), at = new Uint8Array(ac), ao = new Float32Array(ac), ab = new Float32Array(ac);
   for (let i = 0; i < na; i++, o += 10) {
     ax[i] = dv.getInt16(o, true) * unit; az[i] = dv.getInt16(o + 2, true) * unit;
     const y = dv.getUint16(o + 4, true); ay[i] = y ? 300 + y / 100 : 0;
@@ -64,7 +67,7 @@ export function parsePeople(buf) {
   return {
     nodes: { n: nn, x: nx, z: nz, y: ny },
     edges: { n: ne, a: ea, b: eb, ppl: ep, kind: ek, hw: ehw, len: el },
-    anchors: { n: na, x: ax, z: az, y: ay, h: ah, type: at, occ: ao, busy: ab },
+    anchors: { n: na, cap: ac, x: ax, z: az, y: ay, h: ah, type: at, occ: ao, busy: ab },
     adjStart: deg, adj, cells, key,
   };
 }
@@ -84,6 +87,28 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   const { nodes: N, edges: E, anchors: A } = net;
   const hf = ctx.heightfield;
   const groundY = (x, z) => (hf ? hf.getHeight(x, z) : 372) + 0.06;
+  // Walkable surface under the body: bridge decks / footbridges from the collision world (the layer people are on
+  // is picked by yRef, their current feet height), else the terrain. Never registers colliders, read only.
+  const col = ctx.collision, gOut = {}, cOut = {};
+  const ground = (x, z, yRef) => {
+    if (col?.groundAt) {
+      const yr = Number.isFinite(yRef) ? yRef : (hf ? hf.getHeight(x, z) : 372);
+      const r = col.groundAt(x, z, yr + 0.3, gOut);
+      if (Number.isFinite(r.y)) {
+        // a deck well above the expected feet height is a lift shaft / stair flight in the data (e.g. the Passerelle
+        // du Grand-Pont drops 14 m in 3 m at its pillar): it is not stepped onto, or walkers would climb it frame by frame
+        if (r.onDeck && r.y > yr + 0.4 && hf) {
+          const y0 = r.y, q = y0 + 0.3;
+          const sx = Math.abs(col.groundAt(x + 0.5, z, q, gOut).y - col.groundAt(x - 0.5, z, q, gOut).y);
+          const sz = Math.abs(col.groundAt(x, z + 0.5, q, gOut).y - col.groundAt(x, z - 0.5, q, gOut).y);
+          if (Math.max(sx, sz) > 1.0) { const t = hf.getHeight(x, z); if (t <= yr + 0.4) return t + 0.06; }
+          return y0 + 0.02;
+        }
+        return r.y + (r.onDeck ? 0.02 : 0.06);
+      }
+    }
+    return groundY(x, z);
+  };
 
   const n = cap;
   const c = {
@@ -95,7 +120,8 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   // per person state
   const edge = new Int32Array(n), dir = new Int8Array(n), dist = new Float32Array(n), lat = new Float32Array(n), latT = new Float32Array(n);
   const speed = new Float32Array(n), base = new Float32Array(n), pause = new Float32Array(n), leader = new Int32Array(n).fill(-1);
-  const dodX = new Float32Array(n), dodZ = new Float32Array(n), anchor = new Int32Array(n).fill(-1);
+  const dodX = new Float32Array(n), dodZ = new Float32Array(n), sepX = new Float32Array(n), sepZ = new Float32Array(n);
+  const wallX = new Float32Array(n), wallZ = new Float32Array(n), anchor = new Int32Array(n).fill(-1);
   const clipA = new Uint8Array(n), phA = new Float32Array(n), phB = new Float32Array(n), wB = new Float32Array(n);
   const hT = new Float32Array(n), tgtX = new Float32Array(n), tgtZ = new Float32Array(n), followDs = new Float32Array(n), followDl = new Float32Array(n);
   const elderly = new Uint8Array(n), recycle = new Uint8Array(n), spawnDens = new Float32Array(n);
@@ -105,8 +131,8 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   const LOOP = [1, 9, 10, 6.5, 8, 7];
   const free = [];
   for (let i = n - 1; i >= 0; i--) free.push(i);
-  const anchorPerson = new Int32Array(A.n).fill(-1);
-  const anchorCool = new Float32Array(A.n); // seconds until a vacated anchor may refill
+  const anchorPerson = new Int32Array(A.cap ?? A.n).fill(-1);
+  const anchorCool = new Float32Array(A.cap ?? A.n); // seconds until a vacated anchor may refill
   let rnd = seed >>> 0 || 1;
   const rand = () => { rnd = (rnd + 0x6d2b79f5) >>> 0; let t = rnd; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   let lookSeq = 1 + Math.floor(hash(seed) * 1e6);
@@ -119,7 +145,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     c.look0.set(L.look0, i * 4); c.look1.set(L.look1, i * 4);
     c.s[i] = L.scale; base[i] = L.speed; elderly[i] = L.elderly ? 1 : 0;
   }
-  function alloc() { const i = free.pop(); if (i === undefined) return -1; c.active[i] = 1; c.live++; leader[i] = -1; anchor[i] = -1; dodX[i] = dodZ[i] = 0; wB[i] = 0; pause[i] = 0; return i; }
+  function alloc() { const i = free.pop(); if (i === undefined) return -1; c.active[i] = 1; c.live++; leader[i] = -1; anchor[i] = -1; dodX[i] = dodZ[i] = sepX[i] = sepZ[i] = wallX[i] = wallZ[i] = 0; wB[i] = 0; pause[i] = 0; return i; }
   function release(i) {
     if (!c.active[i]) return;
     if (anchor[i] >= 0) { anchorPerson[anchor[i]] = -1; anchor[i] = -1; }
@@ -200,9 +226,10 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     for (let tries = 0; tries < 8; tries++) {
       const e = pickEdge();
       if (e < 0) return -1;
+      if (steep[e]) continue;
       const d = rand() < 0.5 ? 1 : -1, s = rand() * E.len[e], l = laneFor(e, d);
       edgePos(e, d, s, l, tmp);
-      const y = Number.isNaN(tmp[3]) ? groundY(tmp[0], tmp[1]) : tmp[3];
+      const y = ground(tmp[0], tmp[1], tmp[3]);
       if (!firstFill && inView(tmp[0], tmp[1], y, view)) continue;
       if (view && Math.hypot(tmp[0] - view.cx, tmp[1] - view.cz) < 6) continue; // not on top of the camera
       const i = alloc();
@@ -253,7 +280,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
       if (hash(a, 7) > A.occ[a]) continue;
       if (Math.hypot(A.x[a] - fx, A.z[a] - fz) > ANCHOR_RADIUS) continue;
       if (used >= maxAnch || free.length < 2) break;
-      const y = A.y[a] || groundY(A.x[a], A.z[a]);
+      const y = ground(A.x[a], A.z[a], A.y[a] || NaN);
       if (!firstFill && inView(A.x[a], A.z[a], y, view) && Math.hypot(A.x[a] - fx, A.z[a] - fz) < 90) continue;
       const i = alloc();
       if (i < 0) break;
@@ -275,7 +302,25 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
   // ---------------------------------------------------------------- walking
   // Next edge at a node: probability ∝ walker density of the edge × a preference for going straight;
   // turning back competes with a small weight so walkers tend to stay where the data puts people.
-  const dens = (e) => E.ppl[e] / E.len[e] + 0.001;
+  const steep = new Uint8Array(E.len.length);
+  for (let e = 0; e < steep.length; e++) {
+    const a = E.a[e], b = E.b[e];
+    const ya = N.y[a] || groundY(N.x[a], N.z[a]), yb = N.y[b] || groundY(N.x[b], N.z[b]);
+    if (Math.abs(ya - yb) > 1.5 && Math.abs(ya - yb) > 0.75 * E.len[e]) steep[e] = 1;
+    // ground steeper than ~30° (QA: walkers climbing the bank under Ruelle du Grand-Pont): on terrain edges that
+    // are not stairs, a steep grade keeps walkers off the edge; a steep cross-slope pulls the lanes onto the path line
+    if (!hf || N.y[a] || N.y[b]) continue;
+    const L = E.len[e], ux = (N.x[b] - N.x[a]) / L, uz = (N.z[b] - N.z[a]) / L;
+    if (E.kind[e] !== 2 && L > 1 && Math.abs(ya - yb) > 0.6 * L) steep[e] = 1;
+    const off = Math.max(0.6, E.hw[e]);
+    let bank = 0;
+    for (const t of [0.25, 0.5, 0.75]) {
+      const x = N.x[a] + (N.x[b] - N.x[a]) * t, z = N.z[a] + (N.z[b] - N.z[a]) * t, y = hf.getHeight(x, z);
+      bank = Math.max(bank, Math.abs(hf.getHeight(x - uz * off, z + ux * off) - y), Math.abs(hf.getHeight(x + uz * off, z - ux * off) - y));
+    }
+    if (bank > 0.58 * off) E.hw[e] = Math.min(E.hw[e], 0.25);
+  }
+  const dens = (e) => (steep[e] ? 0 : E.ppl[e] / E.len[e]) + 0.001;
   function nextEdge(i, node, from) {
     const s0 = net.adjStart[node], s1 = net.adjStart[node + 1];
     const inDx = Math.sin(hT[i]), inDz = -Math.cos(hT[i]);
@@ -334,9 +379,77 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     lat[i] += Math.sign(dl) * Math.min(Math.abs(dl), 0.35 * dt);
     edgePos(e, dir[i], dist[i], lat[i], tmp);
     hT[i] = tmp[2];
-    const x = tmp[0] + dodX[i], z = tmp[1] + dodZ[i];
+    settle(i, tmp[0] + dodX[i] + sepX[i], tmp[1] + dodZ[i] + sepZ[i], Number.isNaN(tmp[3]) ? c.y[i] - 0.06 : tmp[3], dt);
+  }
+  // final body position: keep 0.3 m off walls / props (collision world, re-checked every 3rd frame per person, the
+  // offset eased so nobody jitters along a façade), feet on the surface under the body every frame
+  let frameNo = 0;
+  function settle(i, x, z, yRef, dt) {
+    if (col?.collide && (i + frameNo) % 3 === 0) {
+      const r = col.collide(x, z, 0.3, c.y[i], cOut);
+      const k = Math.min(1, dt * 3 * 6);
+      wallX[i] += ((r.hit ? r.dx : 0) - wallX[i]) * k; wallZ[i] += ((r.hit ? r.dz : 0) - wallZ[i]) * k;
+    }
+    x += wallX[i]; z += wallZ[i];
+    if (hf && (sepX[i] || sepZ[i] || dodX[i] || dodZ[i]) && !(yRef > hf.getHeight(x, z) + 0.5)) {
+      const ox = sepX[i] + dodX[i], oz = sepZ[i] + dodZ[i], o = Math.hypot(ox, oz);
+      const x0 = x - ox, z0 = z - oz;
+      if (o > 0.05 && Math.abs(hf.getHeight(x, z) - hf.getHeight(x0, z0)) > 0.58 * o + 0.04) {
+        x = x0 + ox * 0.3; z = z0 + oz * 0.3; sepX[i] *= 0.9; sepZ[i] *= 0.9;
+      }
+    }
     c.x[i] = x; c.z[i] = z;
-    c.y[i] = Number.isNaN(tmp[3]) ? groundY(x, z) : tmp[3];
+    c.y[i] = ground(x, z, yRef);
+  }
+
+  // ---------------------------------------------------------------- personal space
+  // Spatial hash of everyone (1.5 m cells). Walkers keep ~0.6 m apart, sidestep to their right for someone in their
+  // lane ahead, give standing / sitting people room and keep out of the camera's way (a torso filling the screen).
+  const GH = 4096, gHead = new Int32Array(GH), gNext = new Int32Array(n), GC = 1.5;
+  const gKey = (ix, iz) => ((Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663)) >>> 0) & (GH - 1);
+  function buildGrid() {
+    gHead.fill(-1);
+    for (let i = 0; i < n; i++) {
+      if (!c.active[i]) continue;
+      const k = gKey(Math.floor(c.x[i] / GC), Math.floor(c.z[i] / GC));
+      gNext[i] = gHead[k]; gHead[k] = i;
+    }
+  }
+  function separate(i, dt, view) {
+    const x = c.x[i], z = c.z[i], y = c.y[i];
+    const fx = Math.sin(hT[i]), fz = -Math.cos(hT[i]);
+    let vx = 0, vz = 0;
+    const ix = Math.floor(x / GC), iz = Math.floor(z / GC);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      for (let j = gHead[gKey(ix + a, iz + b)]; j >= 0; j = gNext[j]) {
+        if (j === i) continue;
+        const rx = x - c.x[j], rz = z - c.z[j], d2 = rx * rx + rz * rz;
+        if (d2 > GC * GC || Math.abs(c.y[j] - y) > 1.2) continue;
+        const d = Math.sqrt(d2) + 1e-4, still = c.mode[j] !== M.WALK;
+        const R = still ? 0.7 : 0.6;
+        if (d < R) { const k = (R - d) * (still ? 5 : 3.5) / d; vx += rx * k; vz += rz * k; }
+        const ahead = -(rx * fx + rz * fz);
+        if (ahead > 0.05 && ahead < 1.4) {
+          const side = -(rx * -fz + rz * fx); // their offset to my right
+          const w = 0.6 - Math.abs(side);
+          if (w > 0) {
+            const sg = side > 0.08 ? -1 : 1; // pass on the right unless they are already there
+            const k = w * (1.4 - ahead) * 1.6 * sg;
+            vx += -fz * k; vz += fx * k;
+          }
+        }
+      }
+    }
+    if (view && view.cy - y < 2.6) { // the camera (chase / first person): keep 1.4 m away
+      const rx = x - view.cx, rz = z - view.cz, d = Math.hypot(rx, rz) + 1e-4;
+      if (d < 1.4) { const k = (1.4 - d) * 4 / d; vx += rx * k; vz += rz * k; }
+    }
+    const v = Math.hypot(vx, vz), vmax = 1.3;
+    if (v > vmax) { vx *= vmax / v; vz *= vmax / v; }
+    const decay = Math.max(0, 1 - dt * (v > 0.01 ? 0.15 : 0.45));
+    sepX[i] = sepX[i] * decay + vx * dt; sepZ[i] = sepZ[i] * decay + vz * dt;
+    const m = Math.hypot(sepX[i], sepZ[i]);
+    if (m > 1.4) { sepX[i] *= 1.4 / m; sepZ[i] *= 1.4 / m; }
   }
 
   // ---------------------------------------------------------------- the bike
@@ -367,27 +480,94 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
 
   // ---------------------------------------------------------------- buses (traffic layer)
   const busSeen = new Map(); // key -> time first seen stopped
+  const busAlit = new Map(); // key -> time its passengers got off
+  // kerb side of a stopped bus: from its centre line through the doors; people across the road don't board
+  function kerbSide(b, d, x, z) {
+    const nx = d.x - b.x, nz = d.z - b.z, hx = Math.sin(b.heading), hz = -Math.cos(b.heading);
+    const s = nx * -hz + nz * hx; // door side of the axis (right > 0)
+    const px = x - d.x, pz = z - d.z;
+    return (px * -hz + pz * hx) * Math.sign(s || 1) > -1.0;
+  }
+  // Learned stops: OSM stop poles and the places where tl buses actually halt can be 10–30 m apart (or on the
+  // other side of a junction). The first time a bus is seen halted somewhere, waiting spots are added on its
+  // kerb side (only where the walk network runs, so never inside a wall); later buses find people waiting there.
+  const learned = [];
+  function learnStop(b) {
+    let mx = 0, mz = 0;
+    for (const d of b.doors) { mx += d.x; mz += d.z; }
+    mx /= b.doors.length; mz /= b.doors.length;
+    for (let k = 0; k < learned.length; k += 2) if (Math.abs(learned[k] - mx) + Math.abs(learned[k + 1] - mz) < 10) return;
+    learned.push(mx, mz);
+    const hx = Math.sin(b.heading), hz = -Math.cos(b.heading);
+    const s = Math.sign((mx - b.x) * -hz + (mz - b.z) * hx || 1), nx = -hz * s, nz = hx * s;
+    const face = Math.atan2(-nx, nz); // looking at the road
+    for (let k = 0; k < 6 && A.n < A.cap; k++) {
+      const along = ((k % 3) - 1) * 2.4 + (hash(learned.length, k) - 0.5) * 0.8, out = 1.7 + Math.floor(k / 3) * 1.1 + hash(k, learned.length) * 0.4;
+      const x = mx + hx * along + nx * out, z = mz + hz * along + nz * out;
+      if (netDist(x, z) > 3.5) continue;
+      const a = A.n++;
+      A.x[a] = x; A.z[a] = z; A.y[a] = 0; A.h[a] = face + (hash(a, 3) - 0.5) * 1.0; A.type[a] = ANCHOR.STOP; A.occ[a] = 0.75; A.busy[a] = 0.8;
+      anchorPerson[a] = -1; anchorCool[a] = 0;
+      const cell = net.cells.get(net.key(x, z));
+      if (cell) cell.anchors.push(a);
+      anchorList.unshift(a); // ahead of benches and café chairs when the anchor share is full
+      c.counts.learnedSpots = (c.counts.learnedSpots || 0) + 1;
+    }
+  }
+  // distance from (x, z) to the nearest walk-network edge (segment) in its cell
+  function netDist(x, z) {
+    const cell = net.cells.get(net.key(x, z));
+    if (!cell) return 1e9;
+    let best = 1e9;
+    for (const e of cell.edges) {
+      const ax = N.x[E.a[e]], az = N.z[E.a[e]], bx = N.x[E.b[e]], bz = N.z[E.b[e]];
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+      best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+    }
+    return best;
+  }
+  // a spot just outside the door, spread along the bus so a crowd doesn't merge into one point
+  function doorTarget(i, b, d) {
+    const hx = Math.sin(b.heading), hz = -Math.cos(b.heading);
+    const nx = d.x - b.x, nz = d.z - b.z, s = Math.sign(nx * -hz + nz * hx || 1);
+    const a = (rand() - 0.5) * 1.0, o = 0.3 + rand() * 0.3;
+    tgtX[i] = d.x + hx * a - hz * s * o; tgtZ[i] = d.z + hz * a + hx * s * o;
+  }
   let busClock = 0;
   function buses(ctx, fx, fz) {
-    const near = ctx.layers?.traffic?.busesNear?.(fx, fz, 180);
-    if (!near || !near.length) return;
+    const near = ctx.layers?.traffic?.busesNear?.(fx, fz, 180) || [];
+    // boarders whose bus has pulled out (doors no longer there): missed it, carry on walking
+    const open = [];
+    for (const b of near) if (b.stopped && b.doors) for (const d of b.doors) open.push(d.x, d.z);
+    for (let i = 0; i < n; i++) {
+      if (!c.active[i] || c.mode[i] !== M.BOARD || followDs[i] === 1) continue;
+      let ok = false;
+      for (let k = 0; k < open.length && !ok; k += 2) ok = Math.abs(open[k] - tgtX[i]) + Math.abs(open[k + 1] - tgtZ[i]) < 3.5;
+      if (ok) continue;
+      joinNetwork(i);
+    }
+    if (!near.length) return;
     c.counts.busesSeen = near.length;
     const now = new Set();
     for (const b of near) {
       if (!b.stopped || !b.doors?.length) continue;
       const key = `${Math.round(b.x)},${Math.round(b.z)}`;
+      learnStop(b);
       now.add(key);
       const first = !busSeen.has(key);
       if (first) busSeen.set(key, time);
       // boarding: people waiting at a stop within 14 m of a door
       for (let i = 0; i < n; i++) {
         if (!c.active[i] || c.mode[i] !== M.STAND || anchor[i] < 0 || A.type[anchor[i]] !== ANCHOR.STOP) continue;
-        let best = 1e9, bx = 0, bz = 0;
-        for (const d of b.doors) { const dd = Math.hypot(d.x - c.x[i], d.z - c.z[i]); if (dd < best) { best = dd; bx = d.x; bz = d.z; } }
-        if (best > 14) continue;
+        let best = 1e9, bd = null;
+        for (const d of b.doors) { const dd = Math.hypot(d.x - c.x[i], d.z - c.z[i]); if (dd < best) { best = dd; bd = d; } }
+        if (best > 30) continue; // OSM stop pole vs. where the bus actually halts: up to ~30 m apart
+        if (!kerbSide(b, bd, c.x[i], c.z[i])) continue; // the stop across the road is for the other direction
         anchorCool[anchor[i]] = time + 40 + 60 * rand();
         anchorPerson[anchor[i]] = -1; anchor[i] = -1;
-        c.mode[i] = M.BOARD; tgtX[i] = bx; tgtZ[i] = bz; clipA[i] = CI.walk; speed[i] = base[i] * 1.1;
+        doorTarget(i, b, bd);
+        c.mode[i] = M.BOARD; clipA[i] = CI.walk; speed[i] = base[i] * 1.1;
       }
       // a few passers-by catch the bus too
       if (b.doorsOpen) {
@@ -395,16 +575,17 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
         for (let i = 0; i < n && taken < 2; i++) {
           if (!c.active[i] || c.mode[i] !== M.WALK || leader[i] >= 0 || hash(i, Math.floor(time / 30)) > 0.35) continue;
           for (const d of b.doors) {
-            if (Math.hypot(d.x - c.x[i], d.z - c.z[i]) < 12) {
-              c.mode[i] = M.BOARD; tgtX[i] = d.x; tgtZ[i] = d.z; speed[i] = base[i] * 1.15; followDs[i] = 0; taken++;
-              for (let j = 0; j < n; j++) if (leader[j] === i) { c.mode[j] = M.BOARD; leader[j] = -1; tgtX[j] = d.x; tgtZ[j] = d.z; speed[j] = speed[i]; followDs[j] = 0; }
+            if (Math.hypot(d.x - c.x[i], d.z - c.z[i]) < 15 && kerbSide(b, d, c.x[i], c.z[i])) {
+              c.mode[i] = M.BOARD; doorTarget(i, b, d); speed[i] = base[i] * 1.15; followDs[i] = 0; taken++;
+              for (let j = 0; j < n; j++) if (leader[j] === i) { c.mode[j] = M.BOARD; leader[j] = -1; doorTarget(j, b, d); speed[j] = speed[i]; followDs[j] = 0; }
               break;
             }
           }
         }
       }
       // alighting: 0–3 passengers when the bus has just stopped
-      if (first && b.doorsOpen !== false) {
+      if (b.doorsOpen && !busAlit.has(key)) {
+        busAlit.set(key, time);
         const k = Math.floor(rand() * 4);
         for (let q = 0; q < k; q++) {
           const d = b.doors[q % b.doors.length];
@@ -415,7 +596,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
           const ax = d.x - b.x, az = d.z - b.z;
           const hx = Math.sin(b.heading), hz = -Math.cos(b.heading);
           const sd = ax * -hz + az * hx >= 0 ? 1 : -1;
-          c.x[j] = d.x + (rand() - 0.5) * 0.6; c.z[j] = d.z + (rand() - 0.5) * 0.6; c.y[j] = groundY(c.x[j], c.z[j]);
+          c.x[j] = d.x + (rand() - 0.5) * 0.6; c.z[j] = d.z + (rand() - 0.5) * 0.6; c.y[j] = ground(c.x[j], c.z[j], Infinity);
           tgtX[j] = d.x - hz * sd * 3 + hx * (rand() - 0.5) * 4; tgtZ[j] = d.z + hx * sd * 3 + hz * (rand() - 0.5) * 4;
           c.mode[j] = M.BOARD; anchor[j] = -2 - 0; clipA[j] = CI.walk; speed[j] = base[j]; phA[j] = rand();
           followDs[j] = 1; // 1 = alighting (join the network on arrival)
@@ -424,6 +605,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
       }
     }
     for (const k of busSeen.keys()) if (!now.has(k)) busSeen.delete(k);
+    for (const k of busAlit.keys()) if (!now.has(k)) busAlit.delete(k);
   }
   function nearestNode(x, z) {
     const cell = net.cells.get(net.key(x, z));
@@ -434,15 +616,27 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     }
     return best;
   }
+  // back onto the walk network from wherever the person stands: nearest edge, projected (no jump; the lateral
+  // offset eases back onto the path)
+  function joinNetwork(i) {
+    const e = nearestNode(c.x[i], c.z[i]);
+    if (e < 0) { release(i); return; }
+    const d = rand() < 0.5 ? 1 : -1;
+    const a = d > 0 ? E.a[e] : E.b[e], b = d > 0 ? E.b[e] : E.a[e];
+    const L = E.len[e], ux = (N.x[b] - N.x[a]) / L, uz = (N.z[b] - N.z[a]) / L;
+    const px = c.x[i] - N.x[a], pz = c.z[i] - N.z[a];
+    c.mode[i] = M.WALK; edge[i] = e; dir[i] = d; anchor[i] = -1; followDs[i] = 0;
+    dist[i] = Math.max(0, Math.min(L, px * ux + pz * uz));
+    lat[i] = -px * uz + pz * ux;
+    latT[i] = Math.max(-E.hw[e], Math.min(E.hw[e], lat[i]));
+    spawnDens[i] = dens(e); recycle[i] = 0; speed[i] = base[i];
+  }
   function board(i, dt) {
     const dx = tgtX[i] - c.x[i], dz = tgtZ[i] - c.z[i], d = Math.hypot(dx, dz);
-    if (d < 0.35) {
+    if (d < (followDs[i] === 1 ? 0.35 : 0.5)) {
       if (followDs[i] === 1) { // alighted: continue as a walker
-        followDs[i] = 0; anchor[i] = -1;
-        const e = nearestNode(c.x[i], c.z[i]);
-        if (e < 0) { release(i); return; }
-        c.mode[i] = M.WALK; edge[i] = e; dir[i] = rand() < 0.5 ? 1 : -1; dist[i] = rand() * E.len[e]; lat[i] = latT[i] = 0; spawnDens[i] = dens(e); recycle[i] = 0;
-        speed[i] = base[i];
+        followDs[i] = 0;
+        joinNetwork(i);
         return;
       }
       release(i); // boarded
@@ -450,7 +644,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
       return;
     }
     const v = Math.min(d, speed[i] * dt);
-    c.x[i] += (dx / d) * v; c.z[i] += (dz / d) * v; c.y[i] = groundY(c.x[i], c.z[i]);
+    c.x[i] += (dx / d) * v; c.z[i] += (dz / d) * v; c.y[i] = ground(c.x[i], c.z[i], c.y[i] - 0.06);
     hT[i] = Math.atan2(dx, -dz);
   }
 
@@ -481,6 +675,8 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
     firstFill = false;
 
     const P = ctx.player?.state && ctx.state === 'ride' ? ctx.player.state : null;
+    frameNo++;
+    buildGrid();
     const cnt = c.counts; cnt.walking = cnt.standing = cnt.sitting = cnt.boarding = 0;
     const R2 = (effR + 25) ** 2;
     for (let i = 0; i < n; i++) {
@@ -491,6 +687,7 @@ export function createCrowd(ctx, buf, { cap = 600, clips, cycle = 1.4, makeLook,
         if (ddx * ddx + ddz * ddz > R2 && (ddx * ddx + ddz * ddz > (RADIUS + 20) ** 2 || !inView(c.x[i], c.z[i], c.y[i], view))) { release(i); continue; }
         // out of view and over target: recycle to keep the density where the data says
         if (walkers > target + 2 && leader[i] < 0 && !inView(c.x[i], c.z[i], c.y[i], view) && rand() < 0.08) { release(i); walkers--; continue; }
+        separate(i, dt, view);
         walk(i, dt);
         if (recycle[i]) { recycle[i] = 0; release(i); walkers--; continue; }
         const stop = bike(i, dt, P);

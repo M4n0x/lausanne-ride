@@ -14,7 +14,7 @@ Output : public/data/traffic/wires.json
                                           (the runtime hangs the pair's spreader bar there)
            arms:  [[x, z, y, x, z, y]]    rigid bracket arms (pole on one side only)
            poles: [x, z, yBase, height, ...] }
-Run    : after build_traffic.py, before prune.mjs (prune drops parked cars that touch a pole).
+Run    : after build_traffic.py, before validate.mjs (the validator drops parked cars that touch a pole).
 
 Model (tl practice, roughly): one pair per driven direction over the right-hand lane, 5.75 m above the road,
 hung every <= 28 m (closer on curves so the polygonal wire stays within 0.25 m of the lane), span wires to wall
@@ -265,13 +265,18 @@ def main():
             dx, dz = math.sin(s['heading']), -math.cos(s['heading'])
             keepout.append(LineString([(s['x'], s['z']), (s['x'] + dx * 24, s['z'] + dz * 24)]).buffer(2.5))
     ktree = STRtree(keepout)
+    keep_car = [g for g in keepout if not any(g is f for f in foot_lines)]
+    ktree_car = STRtree(keep_car)
 
     poles = []   # [x, z, yb, top]
     pole_pts = []
 
-    def pole_ok(x, z, road_y):
+    def pole_ok(x, z, road_y, footway_ok=False):
         pt = Point(x, z).buffer(0.2)
-        if any(keepout[i].intersects(pt) for i in ktree.query(pt)):
+        if footway_ok:  # last resort: at the edge of a pavement, still clear of carriageways and docks
+            if any(keep_car[i].intersects(pt) for i in ktree_car.query(pt)):
+                return None
+        elif any(keepout[i].intersects(pt) for i in ktree.query(pt)):
             return None
         if any(bpolys[i][0].intersects(pt.buffer(0.3)) for i in btree.query(pt.buffer(0.3))):
             return None
@@ -280,7 +285,7 @@ def main():
             return None
         return g
 
-    def anchor(px, pz, nx, nz, sgn, wid, ry, width, parking):
+    def anchor(px, pz, nx, nz, sgn, wid, ry, width, parking, relaxed=False):
         """span anchor on side sgn (+1 right of the travel direction (nx, nz) = right normal)."""
         dx, dz = nx * sgn, nz * sgn
         # facade: first building edge the ray hits
@@ -301,25 +306,42 @@ def main():
             return ('wall', best[1] - dx * 0.05, best[2] - dz * 0.05, ry + ANCHOR_H)
         # pole at the kerb (behind the parking lane if there is one)
         base = width / 2 + (2.5 if parking else 0.5)
-        for extra in (0.0, 0.8, 1.6):
+        for extra in ((0.0, 0.8, 1.6, 2.4, 3.2, 4.0, 5.0) if relaxed else (0.0, 0.8, 1.6)):
             x, z = px + dx * (base + extra), pz + dz * (base + extra)
             for q in pole_pts:
                 if (q[0] - x) ** 2 + (q[1] - z) ** 2 < POLE_REUSE ** 2 and (q[0] - px) * dx + (q[1] - pz) * dz > 0:
                     report['pole_reused'] += 1
                     return ('pole', q[0], q[1], ry + ANCHOR_H)
-            g = pole_ok(x, z, ry)
+            g = pole_ok(x, z, ry, footway_ok=relaxed == 2)
             if g is not None:
                 poles.append([x, z, g, ry + ANCHOR_H + POLE_EXTRA])
                 pole_pts.append((x, z))
                 report['anchor_pole'] += 1
                 return ('pole', x, z, ry + ANCHOR_H)
-        report['anchor_none'] += 1
+        if not relaxed:
+            report['anchor_none'] += 1
         return None
 
     # ------------------------------------------------------------------ pairs along each chain
     pairs = []
     spans = []
     arms = []
+    def trim_run(run, sup, n, open_start, open_end):
+        """drop unsupported stations at the open ends of a run (k = station index; chain ends at a junction
+        continue into the crossover and stay)"""
+        if not run:
+            return run
+        lo, hi = 0, len(run)
+        def is_open(k):
+            return (k == 0 and open_start) or (k == n - 1 and open_end) or 0 < k < n - 1
+        while hi - lo > 1 and not sup[run[lo][3]] and is_open(run[lo][3]):
+            lo += 1
+        while hi - lo > 1 and not sup[run[hi - 1][3]] and is_open(run[hi - 1][3]):
+            hi -= 1
+        if hi - lo < len(run):
+            report['run_ends_trimmed'] += len(run) - (hi - lo)
+        return run[lo:hi]
+
     ends = {}   # directed segment at the chain end -> (point, tangent) of the pair end / start
     for ch in chains:
         P = np.array([pos[n] for n in ch], dtype=float)
@@ -380,11 +402,57 @@ def main():
                 xb, zb = at(stations[k + 1])[:2]
                 ux, uz = unit(xb - xa, zb - za)
             sts.append((x, z, ux, uz, ry, i))
-        # pairs per direction, split where the direction has no wires
+        # span wires at every station that carries a pair (sup[k]: the station hangs from something)
+        sup = [False] * len(sts)
+        for k, (x, z, ux, uz, ry, i) in enumerate(sts):
+            on = [sgn for sgn in (1, -1) if dirs[sgn][i]]
+            if not on:
+                continue
+            nx, nz = -uz, ux
+            w = widths[i]
+            off = max(0.0, w / 2 - LANE_HALF)
+            t = tags_of.get(wids[i], {})
+            pk = lambda side: t.get(f'parking:{side}', t.get('parking:both', 'no')) in ('lane', 'street_side', 'yes', 'marked', 'half_on_kerb', 'on_kerb')
+            # pair centres across the street, from left (-n) to right (+n)
+            cross = sorted({(sgn * off) for sgn in on})
+            A = anchor(x, z, nx, nz, -1, wids[i], ry, w, pk('left'))
+            B = anchor(x, z, nx, nz, 1, wids[i], ry, w, pk('right'))
+            if not A and not B:
+                # no wall, no room at the kerb: a pole further back (every station must hang from something,
+                # or the wires float: visual QA ouchy-23 / stfrancois-24)
+                A = anchor(x, z, nx, nz, -1, wids[i], ry, w, True, relaxed=True)
+                B = B or anchor(x, z, nx, nz, 1, wids[i], ry, w, True, relaxed=True)
+                if not A and not B:
+                    A = anchor(x, z, nx, nz, -1, wids[i], ry, w, False, relaxed=2)
+                    B = B or anchor(x, z, nx, nz, 1, wids[i], ry, w, False, relaxed=2)
+                if A or B:
+                    report['anchor_relaxed'] += 1
+            over = [(x + nx * c, z + nz * c, ry + CONTACT_H + 0.32) for c in cross]
+            sup[k] = bool(A or B)
+            if A and B:
+                spans.append([(A[1], A[2], A[3])] + over + [(B[1], B[2], B[3])])
+            elif A or B:
+                S = A or B
+                # bracket arm from the pole across the wires (or a span to the far pair from a wall)
+                far = over[-1] if S is A else over[0]
+                fx, fz = far[0] + (nx if S is A else -nx) * 0.5, far[1] + (nz if S is A else -nz) * 0.5
+                if S[0] == 'pole':
+                    arms.append([(S[1], S[2], S[3] - 0.5), (fx, fz, far[2] + 0.05)])
+                    spans.append([(S[1], S[2], S[3])] + (over if S is A else over[::-1]))
+                else:
+                    spans.append([(S[1], S[2], S[3])] + (over if S is A else over[::-1]))
+            else:
+                report['span_unsupported'] += 1
+
+        # pairs per direction, split where the direction has no wires; a run that ends in the open (dead end,
+        # or where its direction stops having wires) is cut back to its last supported station (visual QA ouchy-23)
+        open_start = len(und[ch[0]]) == 1 and not closed
+        open_end = len(und[ch[-1]]) == 1 and not closed
         for sgn in (1, -1):
             run = []
             for k, (x, z, ux, uz, ry, i) in enumerate(sts):
                 if not dirs[sgn][i]:
+                    run = trim_run(run, sup, len(sts), open_start, open_end)
                     if len(run) >= 2:
                         pairs.append(run)
                     run = []
@@ -392,6 +460,7 @@ def main():
                 off = max(0.0, widths[i] / 2 - LANE_HALF)
                 rx, rz = -uz * sgn, ux * sgn   # right of the travel direction
                 run.append((x + rx * off, z + rz * off, ry + CONTACT_H, k))
+            run = trim_run(run, sup, len(sts), open_start, open_end)
             if len(run) >= 2 or (len(run) == 1 and len(sts) == 1):
                 pairs.append(run)
             # chain-end records for the crossovers
@@ -409,36 +478,6 @@ def main():
                     tx, tz = ux * sgn, uz * sgn
                     rx, rz = -tz, tx
                     ends[(which, seg)] = (x + rx * off, z + rz * off, ry + CONTACT_H, tx, tz)
-        # span wires at every station that carries a pair
-        for k, (x, z, ux, uz, ry, i) in enumerate(sts):
-            on = [sgn for sgn in (1, -1) if dirs[sgn][i]]
-            if not on:
-                continue
-            nx, nz = -uz, ux
-            w = widths[i]
-            off = max(0.0, w / 2 - LANE_HALF)
-            t = tags_of.get(wids[i], {})
-            pk = lambda side: t.get(f'parking:{side}', t.get('parking:both', 'no')) in ('lane', 'street_side', 'yes', 'marked', 'half_on_kerb', 'on_kerb')
-            # pair centres across the street, from left (-n) to right (+n)
-            cross = sorted({(sgn * off) for sgn in on})
-            A = anchor(x, z, nx, nz, -1, wids[i], ry, w, pk('left'))
-            B = anchor(x, z, nx, nz, 1, wids[i], ry, w, pk('right'))
-            over = [(x + nx * c, z + nz * c, ry + CONTACT_H + 0.32) for c in cross]
-            if A and B:
-                spans.append([(A[1], A[2], A[3])] + over + [(B[1], B[2], B[3])])
-            elif A or B:
-                S = A or B
-                # bracket arm from the pole across the wires (or a span to the far pair from a wall)
-                far = over[-1] if S is A else over[0]
-                fx, fz = far[0] + (nx if S is A else -nx) * 0.5, far[1] + (nz if S is A else -nz) * 0.5
-                if S[0] == 'pole':
-                    arms.append([(S[1], S[2], S[3] - 0.5), (fx, fz, far[2] + 0.05)])
-                    spans.append([(S[1], S[2], S[3])] + (over if S is A else over[::-1]))
-                else:
-                    spans.append([(S[1], S[2], S[3])] + (over if S is A else over[::-1]))
-            else:
-                report['span_unsupported'] += 1
-
     # ------------------------------------------------------------------ crossovers at junctions
     nconn = 0
     for p, n, q in turns:

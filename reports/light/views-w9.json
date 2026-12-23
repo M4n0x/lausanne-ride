@@ -1,0 +1,62 @@
+[
+ {
+  "name": "stfrancois-p082",
+  "teleport": [
+   -40.7,
+   -583.9,
+   1.731
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "gare-avenue-p057",
+  "teleport": [
+   -37.4,
+   -316.8,
+   1.676
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "gare-avenue-p052",
+  "teleport": [
+   127.2,
+   -299.7,
+   -1.47
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "petit-chene-p013",
+  "teleport": [
+   -271.1,
+   -476.1,
+   -1.931
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "jules-gonin-p008",
+  "teleport": [
+   -758.9,
+   -789,
+   1.55
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 3000
+ },
+ {
+  "name": "mauborget-p058",
+  "teleport": [
+   -366.5,
+   -937.3,
+   0.479
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 3000
+ }
+]

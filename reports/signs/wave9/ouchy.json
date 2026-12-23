@@ -1,0 +1,159 @@
+{
+ "ready": true,
+ "loadMs": 2169,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 14,
+  "layers": {
+   "grass": 70,
+   "docks": 102,
+   "landmarks": 108,
+   "signs": 112,
+   "trees": 160,
+   "walls": 171,
+   "traffic": 185,
+   "boats": 187,
+   "rail": 187,
+   "metro": 241,
+   "people": 264,
+   "horizon": 273,
+   "heroes": 361,
+   "audio": 441,
+   "hero-ouchy": 569,
+   "hero-gare": 578,
+   "props": 675,
+   "buildings": 798,
+   "hero-palud": 847,
+   "sky": 974,
+   "hero-flon": 1050,
+   "hero-lakeside": 1153,
+   "terrain": 1182,
+   "water": 1206,
+   "hero-stfrancois": 1331,
+   "clouds": 1418,
+   "roads": 1736
+  },
+  "colliders": {
+   "rail": 2,
+   "hero-ouchy": 2,
+   "hero-stfrancois": 2,
+   "trees": 70,
+   "traffic": 70,
+   "docks": 93,
+   "hero-gare": 104,
+   "walls": 106,
+   "heroes": 112,
+   "roads": 241,
+   "metro": 241,
+   "hero-palud": 246,
+   "buildings": 313,
+   "props": 390,
+   "hero-flon": 415,
+   "hero-lakeside": 745
+  },
+  "ready": 1904,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 1103,
+ "loaded": {
+  "requests": 181,
+  "bytes": 51556827,
+  "failed": 0
+ },
+ "render": {
+  "calls": 105,
+  "triangles": 4369453,
+  "geometries": 304,
+  "textures": 319
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/signs/wave9/ouchy/s-HotelAngleterre-30.png",
+   "calls": 196,
+   "triangles": 5892321,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/ouchy/s-HôtelduPort-22.png",
+   "calls": 199,
+   "triangles": 5734052,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/ouchy/s-BeauRivage-60.png",
+   "calls": 194,
+   "triangles": 4563361,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/ouchy/port.png",
+   "calls": 115,
+   "triangles": 4650505,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/ouchy/s-Crêperie-14.png",
+   "calls": 202,
+   "triangles": 5518687,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/ouchy/s-Accademia-14.png",
+   "calls": 238,
+   "triangles": 8216581,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/ouchy/top.png",
+   "calls": 105,
+   "triangles": 4369453,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

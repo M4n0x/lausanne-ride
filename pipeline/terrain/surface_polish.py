@@ -334,3 +334,75 @@ def quay_promenade(grid, Hn, quays, sd_water, keep_out, lake, level_to=15.0, ble
         ring &= ~protect   # e.g. vertices under trees standing at the water's edge
     out = np.where(ring, np.minimum(out, lake - D), out)
     return out, changed | ring
+
+
+def carve_under_decks(Hn, deck_m, deck_y, keep, hard, anchor_m, lake_floor, clear=2.5, slope=1.0, reach=12, tol=0.3, band=3):
+    """Wave 8: lower the bare earth swissALTI3D interpolated across bridges (fill stuffed into the arches).
+
+    Domain: deck cells (deck_m) outside `keep` (buildings, lake, riding cells of at-grade ways at deck
+    level: OSM keeps those on the ground). `hard` (buildings, lake) is never a ring cell. A domain cell is 'stuffed' if the ground is within `clear` of the deck above it.
+    The true ground there is a harmonic (Laplace) fill of the stuffed cells, Dirichlet on
+      - domain cells already open under the deck (ground > clear below it),
+      - `anchor_m` cells (riding cells of ways passing under the deck, already on their profile),
+      - the ring of cells just outside the deck whose ground lies > clear below the deck (valley floor,
+        streets and squares beside the bridge);
+    ring cells near deck level (abutments, ways and plateaus meeting the deck) are no Dirichlet value
+    but bound the fill from below by an embankment cone (height - slope * distance; slope may be a
+    per-cell array), so the ground
+    still meets the deck at the abutments. Cells are only ever lowered (by more than `tol`).
+    Returns (H, carved mask, target G)."""
+    from scipy import sparse
+    from scipy.sparse.linalg import spsolve
+    rows, cols = Hn.shape
+    D = deck_m & ~keep
+    # deck height over every cell near a deck (nearest deck cell's), for the ring tests
+    idx = ndimage.distance_transform_edt(~deck_m, return_distances=False, return_indices=True)
+    dy = deck_y[idx[0], idx[1]]
+    S = D & (Hn > dy - clear)
+    # the DTM's transition from the fill to the open ground (a slope inside the next arch) goes too
+    S = S | (D & ndimage.binary_dilation(S, structure=np.ones((3, 3), bool), iterations=band))
+    ring = ndimage.binary_dilation(D, structure=np.ones((3, 3), bool), iterations=2) & ~D & ~hard
+    lowR = ring & (Hn < dy - clear)
+    highR = ring & ~lowR
+    fixed = (D & ~S) | (anchor_m & D) | lowR
+    S = S & ~(anchor_m & D)
+    # components of stuffed cells touching at least one fixed cell
+    lab, n = ndimage.label(S)
+    touch = ndimage.binary_dilation(fixed, structure=np.ones((3, 3), bool)) & S
+    good = np.zeros(n + 1, bool); good[np.unique(lab[touch])] = True; good[0] = False
+    S = good[lab]
+    G = Hn.copy()
+    if S.any():
+        sid = -np.ones((rows, cols), int)
+        J, I = np.nonzero(S)
+        sid[J, I] = np.arange(len(J))
+        r_, c_, v_ = [], [], []
+        b = np.zeros(len(J))
+        deg = np.zeros(len(J))
+        for dj, di in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            jn, in_ = J + dj, I + di
+            ok = (jn >= 0) & (jn < rows) & (in_ >= 0) & (in_ < cols)
+            k = np.nonzero(ok)[0]
+            jn, in_ = jn[k], in_[k]
+            nb_s = S[jn, in_]
+            nb_f = fixed[jn, in_] & ~nb_s
+            deg[k[nb_s | nb_f]] += 1
+            r_ += list(k[nb_s]); c_ += list(sid[jn[nb_s], in_[nb_s]]); v_ += [-1.0] * int(nb_s.sum())
+            np.add.at(b, k[nb_f], Hn[jn[nb_f], in_[nb_f]])
+        deg = np.maximum(deg, 1e-9)
+        A = sparse.coo_matrix((v_ + list(deg), (r_ + list(range(len(J))), c_ + list(range(len(J))))),
+                              shape=(len(J), len(J))).tocsr()
+        G[J, I] = spsolve(A, b)
+    # embankment cone from the high ring (abutments): the fill never goes below it
+    C = np.where(highR, Hn, -np.inf)
+    reg = S | highR
+    for _ in range(reach):
+        Cn = C.copy()
+        for dj, di, w in N8:
+            d = 2.0 if w == 1.0 else 2.0 * np.sqrt(2.0)
+            Cn = np.maximum(Cn, shift(C, dj, di, -np.inf) - slope * d)   # slope: scalar or per cell
+        C = np.where(reg, Cn, -np.inf)
+    T = np.maximum(np.maximum(G, C), lake_floor)
+    carved = S & (Hn - T > tol)
+    H = np.where(carved, T, Hn)
+    return H, carved, T

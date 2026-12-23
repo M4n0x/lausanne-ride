@@ -5,7 +5,7 @@ import {
   ATMO, SUN_SCALE, buildAtmosphere, groundLighting, aerial, layerDepth, skyViewV, skyViewEl, rayleighPhase, miePhase, luminance,
 } from '../src/world/sky/atmosphere.js';
 import { installSkyChunks, aerialGlsl, SKY_CASCADES } from '../src/world/sky/chunks.js';
-import { sunDirection, cascadeHalves, RIDE_CASCADES, agx, neutral, toneMap, cameraCurve } from '../src/world/sky/math.js';
+import { sunDirection, cascadeHalves, RIDE_CASCADES, agx, neutral, toneMap, cameraCurve, displayColorWith } from '../src/world/sky/math.js';
 
 const s = sunDirection(235, 30);
 const SUN = [s.x, s.y, s.z];
@@ -179,4 +179,28 @@ test('SHADOW_NEAR_LAYER: rendered by the near cascades only', async () => {
   cs.setProxyMode(true);
   assert.equal(probe.test(cs.lights[cs.lights.length - 1].shadow.camera.layers), false);
   assert.ok(NEAR_CASCADES >= 1 && NEAR_CASCADES < cs.lights.length);
+});
+
+test('exposure + curve + fill: pale stone in sun below clipping, street shade readable, shade 3–6× darker', async () => {
+  const { SKY } = await import('../src/world/sky/index.js');
+  const { BOUNCE_TINT } = await import('../src/world/sky/chunks.js');
+  const { toLight } = await import('../src/world/sky/atmosphere.js');
+  const A = await atmoP;
+  const sky0 = toLight(Array.from(A.skyIrradiance));
+  const ls = 0.2126 * sky0[0] + 0.7152 * sky0[1] + 0.0722 * sky0[2];
+  const sky = sky0.map((v) => ls + (v - ls) * SKY.envSkySaturation); // the env bake desaturates the sky
+  // horizontal irradiance in shade: skylight + (fill − 1) × its luminance as warm bounce (chunks.js diffuseFill)
+  const fill = sky.map((v, i) => (v + (SKY.diffuseFill - 1) * ls * BOUNCE_TINT[i]) * SKY.envIntensity);
+  const sun = toLight(g.sunGround);
+  const show = (alb, cos) => displayColorWith('camera', alb.map((a, i) => (a * (sun[i] * cos + fill[i])) / Math.PI), SKY.exposure).map((v) => v * 255);
+  for (const a of [0.5, 0.6, 0.7]) {
+    const c = show([a, a * 0.97, a * 0.9], 1); // pale stone / plaster facing the sun
+    assert.ok(Math.max(...c) < 247 && Math.min(...c) > 185, `stone ${a}: ${c.map(Math.round)}`);
+  }
+  // shade on the ground vs sunlit ground (scene radiance), and readable shaded asphalt (albedo 0.1)
+  const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  const ratio = (lum(sun) * s.y + lum(fill)) / lum(fill);
+  assert.ok(ratio > 3 && ratio < 6, `sun/shade ${ratio}`);
+  const asphalt = displayColorWith('camera', fill.map((v) => (0.1 * v) / Math.PI), SKY.exposure).map((v) => v * 255);
+  assert.ok(Math.min(...asphalt) > 35 && Math.max(...asphalt) - Math.min(...asphalt) < 12, `asphalt shade ${asphalt.map(Math.round)}`);
 });

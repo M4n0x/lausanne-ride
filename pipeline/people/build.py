@@ -92,8 +92,11 @@ ZONES = [
     (49, -892, 45, 0.55),    # cathedral esplanade
     (61, -911, 55, 0.5),
     (-50, -1085, 85, 0.6),   # Riponne
-    (-369, -314, 75, 0.65),  # Gare forecourt
-    (-50, -608, 110, 0.65),  # St-François
+    (-369, -314, 75, 0.65),  # Gare
+    (-398, -345, 70, 1.0),   # Gare forecourt (Place de la Gare, in front of the hall; reality photos gare-1..3)
+    (-50, -608, 110, 0.8),   # St-François
+    (-88, -586, 50, 0.95),   # St-François: colonnade pavement + bus stops (photo st-francois-1)
+    (-40, -622, 45, 0.9),    # St-François church square
     (-209, -714, 55, 0.5),   # Grand-Pont
     (-349, -894, 50, 0.5),   # Bel-Air
     (-579, -1043, 50, 0.4),  # Chauderon
@@ -102,12 +105,12 @@ ZONES = [
 ]
 STREETS = {  # busy shopping streets (name -> b)
     'Rue Centrale': 0.6, 'Rue du Pont': 0.65, 'Rue de Bourg': 0.65, 'Rue Saint-François': 0.6, 'Place Saint-François': 0.65,
-    'Rue de la Madeleine': 0.5, 'Rue Saint-Laurent': 0.55, 'Rue de la Louve': 0.5, 'Rue du Petit-Chêne': 0.55,
+    'Rue de la Madeleine': 0.5, 'Rue Saint-Laurent': 0.55, 'Rue de la Louve': 0.5, 'Rue du Petit-Chêne': 0.65,
     'Escaliers du Marché': 0.6, 'Rue Pépinet': 0.5, 'Rue du Grand-Chêne': 0.45, 'Rue de la Mercerie': 0.45,
     'Rue Haldimand': 0.45, 'Rue des Deux-Marchés': 0.4, 'Place de la Palud': 0.65, 'Place de la Riponne': 0.6,
     "Place de l'Europe": 0.65, 'Esplanade du Flon': 0.6, 'Rue de Genève': 0.4, 'Quai de Belgique': 1.0, "Quai d'Ouchy": 1.0,
-    'Quai Jean-Pascal-Delamuraz': 0.8, 'Avenue de la Gare': 0.4, "Avenue d'Ouchy": 0.35, 'Place de la Navigation': 1.0,
-    'Rue du Grand-Pont': 0.55, 'Place de la Gare': 0.6, 'Rue de la Paix': 0.35, 'Avenue Benjamin-Constant': 0.4,
+    'Quai Jean-Pascal-Delamuraz': 0.8, 'Avenue de la Gare': 0.5, "Avenue d'Ouchy": 0.35, 'Place de la Navigation': 1.0,
+    'Rue du Grand-Pont': 0.55, 'Place de la Gare': 0.85, 'Rue de la Paix': 0.35, 'Avenue Benjamin-Constant': 0.4,
     'Rue Cité-Devant': 0.45, 'Rue Cité-Derrière': 0.35, 'Place de la Cathédrale': 0.55, 'Rue Pierre-Viret': 0.35,
 }
 OLD_TOWN = box(-480, -1220, 260, -500)
@@ -562,7 +565,7 @@ for (a, b) in edges:
 edges = {k: v for k, v in edges.items() if comp_len[find(k[0])] >= 40}
 
 # expected people per edge: lines per metre, grids per m2
-PER_M = lambda b: 0.006 + 0.11 * b ** 1.4
+PER_M = lambda b: 0.006 + 0.2 * b ** 1.7  # busy pavements (Gare, Bourg, St-François) ~0.15–0.2 people/m
 PER_M2 = lambda b: 0.0006 + 0.03 * b ** 1.6
 edge_list = []
 for (a, b), (kind, hw, bz) in edges.items():
@@ -584,9 +587,46 @@ print(f'graph: {len(nodes2)} nodes, {len(edge_list)} edges, expected walkers tot
 anchors = []  # x, z, y, heading, type, occ, busy
 
 
+# street furniture + dock footprints (from the props / docks parsers): standing spots keep 0.6 m clear of them
+import subprocess
+OBST = json.loads(subprocess.run(['node', str(ROOT / 'pipeline/people/obstacles.mjs')], check=True, capture_output=True, text=True).stdout)
+(ROOT / 'data-raw/people').mkdir(parents=True, exist_ok=True)
+(ROOT / 'data-raw/people/obstacles.json').write_text(json.dumps(OBST))
+otree = STRtree([Point(o[0], o[1]) for o in OBST])
+CLEAR = 0.6
+spot_fix = {'moved': 0, 'dropped': 0}
+
+
+def clear_of_props(x, z):
+    """(x, z) pushed out of nearby footprints (r + CLEAR), or None when it cannot be freed within 3 tries."""
+    for _ in range(3):
+        hit = None
+        for i in otree.query(Point(x, z).buffer(CLEAR + 1.0)):
+            ox, oz, r = OBST[i]
+            d = math.hypot(x - ox, z - oz)
+            if d < r + CLEAR and (hit is None or d - r < hit[0]):
+                hit = (d - r, ox, oz, r, d)
+        if hit is None:
+            return x, z
+        _, ox, oz, r, d = hit
+        if d < 1e-3:
+            return None
+        k = (r + CLEAR + 0.02) / d
+        x, z = ox + (x - ox) * k, oz + (z - oz) * k
+    return None
+
+
 def add_anchor(x, z, h, typ, occ, y=0.0):
     if not inside_core(x, z):
         return
+    if typ in (2, 3):  # standing (bus stop, group): never inside a rack, bin, shelter, dock...
+        q = clear_of_props(x, z)
+        if q is None or (q != (x, z) and (in_building(q[0], q[1], 0.3) or on_lake(q[0], q[1]))):
+            spot_fix['dropped'] += 1
+            return
+        if q != (x, z):
+            spot_fix['moved'] += 1
+            x, z = q
     anchors.append((x, z, y, h % (2 * math.pi), typ, max(0.0, min(1.0, occ)), busy_at(x, z)))
 
 
@@ -608,7 +648,12 @@ for i in range(0, len(T), 4):
         ddx = dx * math.cos(h) - dz * math.sin(h)
         ddz = dx * math.sin(h) + dz * math.cos(h)
         add_anchor(wx, wz, math.atan2(ddx, -ddz), 1 if k < 2 else 4, 0.3 + 0.45 * b)
-nstop = 0
+# OSM platform ways mark the kerb where people actually wait (and where tl buses halt); the stop node itself sits on
+# the carriageway centre line, so its side is ambiguous
+platforms = [LineString([(w['pts'][k], w['pts'][k + 1]) for k in range(0, len(w['pts']), 2)])
+             for w in roads['ways'] if w.get('kind') == 'platform' and len(w.get('pts', [])) >= 4]
+ptree = STRtree(platforms) if platforms else None
+nstop = nplat = 0
 for s in stops:
     sx, sz = s[0], s[1]
     best = None
@@ -623,7 +668,19 @@ for s in stops:
     pr = ls.interpolate(ls.project(Point(sx, sz)))
     vx, vz = sx - pr.x, sz - pr.y
     L = math.hypot(vx, vz)
-    if L < 0.5:  # stop on the centre line: pick the side away from buildings
+    plat = None
+    if ptree is not None:
+        for i in ptree.query(Point(sx, sz).buffer(25)):
+            d = platforms[i].distance(Point(sx, sz))
+            if d <= 25 and (plat is None or d < plat[0]):
+                plat = (d, i)
+    if plat is not None:  # wait on the side of the nearest platform
+        q = platforms[plat[1]].interpolate(platforms[plat[1]].project(pr))
+        wx, wz = q.x - pr.x, q.y - pr.y
+        if math.hypot(wx, wz) > 0.5:
+            vx, vz, L = wx, wz, math.hypot(wx, wz)
+            nplat += 1
+    if L < 0.5:  # stop on the centre line, no platform near: pick a side
         p2 = ls.interpolate(min(ls.length, ls.project(pr) + 1))
         tx, tz = p2.x - pr.x, p2.y - pr.y
         tl = math.hypot(tx, tz) or 1
@@ -634,13 +691,17 @@ for s in stops:
     ax, az = -vz, vx
     h = math.atan2(-vx, vz)  # face the road
     nstop += 1
-    for k in range(4):
-        along = (k - 1.5) * 1.6 + ((k * 37) % 7) / 7 - 0.5
-        back = off + 0.3 + ((k * 53) % 5) / 5
+    # busy stops (St-François, Gare, Bel-Air...) get a second row of waiting spots
+    bs = busy_at(pr.x + vx * (off + 1), pr.y + vz * (off + 1))
+    nspot = 4 + int(round(6 * min(1, max(0, (bs - 0.35) / 0.5))))
+    for k in range(nspot):
+        row, kk = divmod(k, 5)
+        along = (kk - 2) * 1.5 + ((k * 37) % 7) / 7 - 0.5
+        back = off + 0.3 + row * 1.1 + ((k * 53) % 5) / 5
         x, z = pr.x + vx * back + ax * along, pr.y + vz * back + az * along
         if in_building(x, z, 0.3) or on_lake(x, z):
             continue
-        add_anchor(x, z, h + (((k * 29) % 9) / 9 - 0.5) * 1.2, 2, [0.75, 0.6, 0.45, 0.3][k] * (0.6 + 0.5 * busy_at(x, z)))
+        add_anchor(x, z, h + (((k * 29) % 9) / 9 - 0.5) * 1.2, 2, [0.75, 0.6, 0.45, 0.3, 0.5, 0.65, 0.55, 0.45, 0.4, 0.35][k] * (0.6 + 0.5 * busy_at(x, z)))
 # standing groups on busy squares: every ~4th grid node in busy places gets a slot pair
 ng = 0
 for (gi, gj), (a, b) in grid_nodes.items():
@@ -652,7 +713,7 @@ for (gi, gj), (a, b) in grid_nodes.items():
         hh = h + k * math.pi
         add_anchor(x + math.sin(hh) * 0.45, z - math.cos(hh) * 0.45, hh + math.pi, 3, 0.28 * b)
         ng += 1
-print(f'anchors {len(anchors)} (bus stops {nstop}, group slots {ng})  ({time.time() - t0:.1f}s)')
+print(f"platform-sided stops {nplat}; standing spots clear of props: moved {spot_fix['moved']}, dropped {spot_fix['dropped']}"); print(f'anchors {len(anchors)} (bus stops {nstop}, group slots {ng})  ({time.time() - t0:.1f}s)')
 
 # ------------------------------------------------------------------ write
 OUT.mkdir(parents=True, exist_ok=True)
@@ -677,6 +738,7 @@ src = {
         {'what': 'walk network, squares, crossings, steps', 'source': 'OpenStreetMap contributors via public/data/roads/roads.json', 'licence': 'ODbL'},
         {'what': 'benches, café tables', 'source': 'public/data/props/props.json (OSM + own placement)', 'licence': 'ODbL / own work'},
         {'what': 'bus stops', 'source': 'public/data/roads/busstops.json (OSM)', 'licence': 'ODbL'},
+        {'what': 'stop sides, prop clearance', 'source': 'public/data/roads/roads.json platforms, public/data/props/props.json, public/data/docks/docks.json (OSM)', 'licence': 'ODbL'},
     ],
     'notes': 'No third-party meshes, textures or motion capture are used.',
 }

@@ -100,6 +100,19 @@ test('vehicles: closed bodies with sane sizes and unit normals; cars stay couple
     for (let i = 0; i < g.position.length; i += 3) { minX = Math.min(minX, g.position[i]); maxX = Math.max(maxX, g.position[i]); maxY = Math.max(maxY, g.position[i + 1]); }
     assert.ok(Math.abs(maxX - minX - TYPES[type].w) < 0.1, `${type} width`);
     assert.ok(maxY > TYPES[type].h && maxY < TYPES[type].h + 2.1, `${type} height`);
+    // the shell (sides, nose, rear cap) faces outwards: front-face culling must keep the roof (visual QA flon-08)
+    const P = g.position, I = g.index, cy = (TYPES[type].b + TYPES[type].h) / 2;
+    let inward = 0, shell = 0;
+    for (let t = 0; t < g.faceEnd; t += 3) {
+      const v = (k) => [P[3 * I[k]], P[3 * I[k] + 1], P[3 * I[k] + 2]];
+      const [A, B, C] = [v(t), v(t + 1), v(t + 2)];
+      const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      if (Math.hypot(...n) < 1e-9) continue;
+      const m = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3 - cy, (A[2] + B[2] + C[2]) / 3];
+      shell++; if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) inward++;
+    }
+    assert.ok(shell > 500 && inward === 0, `${type}: ${inward}/${shell} shell triangles face inwards`);
   }
   assert.ok(Math.abs(unitLength('m2') - 31.3) < 0.5);
   assert.ok(Math.abs(unitLength('tram') - 45) < 1);

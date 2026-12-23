@@ -1,0 +1,52 @@
+[
+ {
+  "name": "w8-trunk-4m-behind",
+  "teleport": [
+   -386.3,
+   766.5,
+   -1.5708
+  ],
+  "eval": "(() => { const p = __game.ctx.player; clearInterval(window.__weave); p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 0, steer: 0 }; })()",
+  "wait": 2500
+ },
+ {
+  "name": "w8-trunk-2.5m-behind",
+  "teleport": [
+   -384.8,
+   766.5,
+   -1.5708
+  ],
+  "eval": "(() => { const p = __game.ctx.player; clearInterval(window.__weave); p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 0, steer: 0 }; })()",
+  "wait": 2500
+ },
+ {
+  "name": "w8-trunk-offset",
+  "teleport": [
+   -387.0,
+   767.6,
+   -1.5708
+  ],
+  "eval": "(() => { const p = __game.ctx.player; clearInterval(window.__weave); p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 0, steer: 0 }; })()",
+  "wait": 2500
+ },
+ {
+  "name": "w8-low-crown",
+  "teleport": [
+   -283.3,
+   775.0,
+   0
+  ],
+  "eval": "(() => { const p = __game.ctx.player; clearInterval(window.__weave); p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 0, steer: 0 }; })()",
+  "wait": 2500
+ },
+ {
+  "name": "w8-grove-east",
+  "teleport": [
+   -372.0,
+   768.0,
+   1.5708
+  ],
+  "eval": "(() => { const p = __game.ctx.player; clearInterval(window.__weave); p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 0, steer: 0 }; })()",
+  "wait": 2500
+ }
+]

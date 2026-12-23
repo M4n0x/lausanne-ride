@@ -25,11 +25,11 @@
    "y": 536.24,
    "radius": 60,
    "anchor": [
-    144.1,
+    142.2,
     572.0,
-    -1173.0
+    -1173.4
    ],
-   "clear": 29,
+   "clear": 27,
    "blurb": "Once the bishops' castle, this square stronghold is now the seat of the cantonal government.",
    "source": "osm:way/53158012"
   },
@@ -73,11 +73,11 @@
    "y": 510.7,
    "radius": 60,
    "anchor": [
-    -23.9,
+    -4.2,
     545.0,
-    -1012.0
+    -1041.1
    ],
-   "clear": 58,
+   "clear": 76,
    "blurb": "A grand Italian Renaissance-style palace on Place de la Riponne, home to museums and a library.",
    "source": "osm:way/53013854"
   },
@@ -102,11 +102,11 @@
    "name": "Grand-Pont",
    "x": -219.2,
    "z": -733.5,
-   "y": 484.94,
+   "y": 481.17,
    "radius": 55,
    "anchor": [
     -219.2,
-    499.4,
+    499.3,
     -733.5
    ],
    "clear": 20,
@@ -154,7 +154,7 @@
    "radius": 70,
    "anchor": [
     -767.9,
-    495.5,
+    495.3,
     -904.6
    ],
    "clear": 20,
@@ -233,11 +233,11 @@
    "y": 402.32,
    "radius": 70,
    "anchor": [
-    -1.4,
+    -5.7,
     411.2,
-    622.4
+    620.3
    ],
-   "clear": 51,
+   "clear": 55,
    "blurb": "The museum of the Olympic Games, set in a sculpture park that slopes down to the lake.",
    "source": "osm:way/44784574"
   },

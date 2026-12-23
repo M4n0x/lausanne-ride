@@ -24,7 +24,7 @@
 //          camera), shifted by the per-group lean × roof height, with a CC0 tile normal / roughness close up.
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
-export const FACADE_CACHE_KEY = 'buildings-facade-v6';
+export const FACADE_CACHE_KEY = 'buildings-facade-v8';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse', 'roof-tiles'];
 
 const VERT_HEAD = /* glsl */`
@@ -40,6 +40,7 @@ flat varying float vBF;
 flat varying float vBH;
 flat varying float vBB;
 flat varying float vBE;
+flat varying float vBRE;
 flat varying float vBM;`;
 
 const VERT_BODY = /* glsl */`
@@ -51,7 +52,8 @@ vBH = mod(aExt.z, 8192.0) * 0.05;
 vBE = floor(aExt.z / 8192.0 + 0.01);
 vBB = aExt.w;
 vBR = mod(aExt.w, 4096.0) * 0.5;
-vBM = floor(aExt.w / 4096.0 + 0.01);
+vBM = mod(floor(aExt.w / 4096.0 + 0.01), 2.0);
+vBRE = floor(aExt.w / 8192.0 + 0.01);   // roofs: construction era (facades: balcony code bits, unused)
 vBWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`;
 
 const FRAG_HEAD = /* glsl */`
@@ -64,6 +66,7 @@ flat varying float vBF;
 flat varying float vBH;
 flat varying float vBB;
 flat varying float vBE;
+flat varying float vBRE;
 flat varying float vBM;
 uniform float uBPbr;
 uniform sampler2DArray uBAlb;
@@ -91,6 +94,15 @@ float bNoise(vec2 p) {
 float bBox(float d, float h, float w) { return clamp((h - abs(d)) / max(w, 1e-4) + 0.5, 0.0, 1.0); }
 // anti-aliased step: 1 where x < e
 float bBelow(float x, float e, float w) { return clamp((e - x) / max(w, 1e-4) + 0.5, 0.0, 1.0); }
+// box-filtered periodic lines: coverage of lines wid wide (in periods) centred on the integers, averaged
+// over a pixel footprint fw (in periods). Energy-conserving: a sub-pixel joint fades to wid instead of
+// staying at half contrast (which drew dotted seams, QA w9)
+float bLineI(float x, float wid) { return floor(x) * wid + min(fract(x), wid); }
+float bLines(float x, float wid, float fw) {
+  fw = max(fw, 1e-3);
+  float a = x + 0.5 * wid - 0.5 * fw, b = x + 0.5 * wid + 0.5 * fw;
+  return clamp((bLineI(b, wid) - bLineI(a, wid)) / fw, 0.0, 1.0);
+}
 vec3 bLin(vec3 c) { return c * c; }   // cheap sRGB -> linear for constants
 // window opening: rectangle; type 1: a pointed lancet arch on top (neo-Gothic châteaux); 2: a round arch
 float bOpening(float x, float y, float hw, float hh, float wx, float wy, float tall) {
@@ -121,7 +133,7 @@ float bStone(float u, float v) {
   float h = bHash(vec2(row, col));
   vec2 fw = fwidth(vec2(u / 0.95, v / 0.45));
   float fade = 1.0 - smoothstep(0.25, 0.6, max(fw.x, fw.y));
-  float joint = (1.0 - bBox(fract(v / 0.45) - 0.5, 0.45, fw.y)) * 0.10 * fade;
+  float joint = bLines(v / 0.45, 0.1, fw.y) * 0.10 * fade;
   return (0.93 + 0.12 * h * fade) * (1.0 - joint);
 }
 // Interior mapping: a room box behind the glass. p = point on the glass (x from the bay centre, y above the
@@ -208,7 +220,9 @@ vec3 bTw = normalize(vec3(-bN.z, 0.0, bN.x) + 1e-5);
   bTw *= dot(bTw, tc) < 0.0 ? -1.0 : 1.0;
 }
 // ---- PBR detail samples (layer 0 plaster, 1 molasse, 2 roof tiles)
-float bLayer = (bKind > 2.5 || bStoneM > 0.5) ? 1.0 : 0.0;
+// Belle Époque ashlar (bStoneM, windowed) is smooth dressed limestone: the plaster detail + drawn courses, not
+// the rough molasse layer (that read as grey rubble, Wave 8)
+float bLayer = bKind > 2.5 ? 1.0 : 0.0;
 vec2 bUvW = vec2(bUm, bP.y) * uBScale[int(bLayer)];
 vec4 bPA = texture(uBAlb, vec3(bUvW, bLayer));
 vec4 bPN = texture(uBNrm, vec3(bUvW, bLayer));
@@ -315,10 +329,13 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   // ground-floor stone: darker, cooler, rusticated joints
   // (old town: grey-green molasse; Belle Époque: deep rustication; post-war / modern: plain darker base)
   vec3 stone = mix(wall * vec3(0.74, 0.74, 0.72), bLin(vec3(0.60, 0.61, 0.54)) * (0.9 + 0.2 * macro), eOld * 0.85);
-  float joint = (1.0 - bBox(fract(bV / 0.42) - 0.5, 0.46, bWv / 0.42)) * bNear * (1.0 - ePost - eMod);
+  float joint = bLines(bV / 0.42, 0.08, bWv / 0.42) * bNear * (1.0 - ePost - eMod);
   stone *= 1.0 - (0.18 + 0.12 * eBelle) * joint;
   col = mix(col, stone, inPl);
-  bHgt += inPl * (0.04 - 0.02 * joint);
+  // joint relief only where the 3.4 cm joint spans ~3 px: a thinner step makes the screen-space derivative
+  // bump draw dotted bright lines along every course (QA w9 seams)
+  float plJ = inPl * joint * (1.0 - smoothstep(0.006, 0.015, bWv));
+  bHgt += inPl * 0.04 - 0.02 * plJ;
   // string course over the ground floor, cornice under the eaves (relief + shadow line)
   float ledge = bBox(bV - (plinthH + 0.12), 0.12, bWv);
   col = mix(col, wall * 1.05, ledge);
@@ -515,6 +532,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     det = mix(det, bLin(vec3(0.14, 0.14, 0.15)), clamp(shopFrame, 0.0, 1.0) * bShop);
     det = mix(det, bLin(vec3(0.27, 0.19, 0.13)) * (0.8 + 0.2 * bNoise(vec2(xm * 2.0, gy * 9.0))), door);
     det = mix(det, glassCol, glassA * (1.0 - door));
+    bHgt += 0.02 * plJ * clamp(win + gWin + shopWin + glassA + door, 0.0, 1.0);   // no joints across openings
     bHgt += (eInter > 0.5 ? 0.012 : 0.05) * surround + 0.09 * sillB + 0.04 * lintel + 0.025 * shut + 0.06 * fascia - 0.04 * door + 0.08 * ped;
     vec3 simple = mix(col, vec3(0.05, 0.055, 0.06), win + gWin);
     simple = mix(simple, vec3(0.06, 0.06, 0.06), shopWin);
@@ -602,13 +620,37 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     // capture sun (relative to flat ground), then use it as albedo.
     vec3 Lc = vec3(0.19, 0.82, 0.54);
     float sPh = 0.35 + 0.65 * max(dot(bN, Lc), 0.0);
-    vec3 ph = bPhoto * clamp((0.35 + 0.65 * Lc.y) / sPh, 0.7, 1.5) * 0.7;
+    vec3 ph = bPhoto * clamp((0.35 + 0.65 * Lc.y) / sPh, 0.6, 1.5) * 0.66;
+    // Wave 8 (vs SWISSIMAGE + photos): the capture's hazy blue lift makes worn tiles read salmon-pink once lit;
+    // pull the blue out of warm pixels (pink -> red-brown), deepen the mid-tones (brown, dark slate) and keep
+    // the saturation boost mild
+    ph = pow(max(ph, 0.0), vec3(1.12));
     float l = dot(ph, vec3(0.2126, 0.7152, 0.0722));
-    bAlbedo = max(mix(vec3(l), ph, 1.35), 0.0);
+    // tiled roofs (warm pixels): the hazy capture flattens Lausanne's terracotta into beige / salmon. Re-tint
+    // them with a per-building tile colour (red-brown, brown, dark red, aged orange) that keeps the photo's
+    // light / dark pattern; grey pixels (slate, gravel, metal, flat roofs) keep the photo, mildly saturated
+    float chroma = (ph.r - ph.b) / max(l, 0.02);
+    // pre-1945 pitched roofs (old town, Belle Époque, interwar) are nearly all tile: tint them unless the photo is
+    // clearly blue-grey (slate mansards, zinc)
+    float warm = max(smoothstep(0.0, 0.18, chroma), (vBRE > 0.5 && vBRE < 3.5 ? 0.85 : 0.0) * smoothstep(-0.12, 0.0, chroma))
+               * (1.0 - smoothstep(0.95, 0.985, bN.y));   // pitched only
+    float th = bHash(vec2(floor(bSeed + 0.5), 31.0));
+    vec3 tile = th < 0.30 ? vec3(0.60, 0.29, 0.20) : th < 0.55 ? vec3(0.54, 0.30, 0.22) : th < 0.72 ? vec3(0.66, 0.34, 0.22)
+              : th < 0.88 ? vec3(0.47, 0.29, 0.23) : vec3(0.42, 0.33, 0.29);
+    vec3 tileL = bLin(tile) * clamp(l / 0.11, 0.6, 1.0) * 0.62;
+    vec3 grey = max(mix(vec3(l), ph, 1.15), 0.0);
+    bAlbedo = mix(grey, tileL, 0.8 * warm);
   } else {
     float bG = bHash(floor(bP.xz * 1.7));
     vec2 bFw = fwidth(bP.xz * 1.7);
     bAlbedo *= 1.0 + (bG - 0.5) * 0.08 * (1.0 - smoothstep(0.3, 0.8, max(bFw.x, bFw.y)));
+    // no photo here: the same terracotta re-tint of warm pitched roofs as above (baked roof colour)
+    float l = dot(bAlbedo, vec3(0.2126, 0.7152, 0.0722));
+    float warm = smoothstep(0.0, 0.18, (bAlbedo.r - bAlbedo.b) / max(l, 0.02)) * (1.0 - smoothstep(0.95, 0.985, bN.y));
+    float th = bHash(vec2(floor(bSeed + 0.5), 31.0));
+    vec3 tile = th < 0.30 ? vec3(0.60, 0.29, 0.20) : th < 0.55 ? vec3(0.54, 0.30, 0.22) : th < 0.72 ? vec3(0.66, 0.34, 0.22)
+              : th < 0.88 ? vec3(0.47, 0.29, 0.23) : vec3(0.42, 0.33, 0.29);
+    bAlbedo = mix(bAlbedo, bLin(tile) * clamp(l / 0.13, 0.6, 1.0) * 0.62, 0.8 * warm);
   }
   float closeR = (1.0 - smoothstep(40.0, 90.0, bDist)) * step(0.15, abs(bN.y)) * step(abs(bN.y), 0.995) * bFront;
   bUseN = uBPbr * closeR;
@@ -635,7 +677,13 @@ const FRAG_NORMAL = /* glsl */`
     vec3 tn = bTanN; tn.xy *= 0.8;
     nW = normalize(T * tn.x + B * tn.y + nW * tn.z);
   }
-  if (bKind > 0.5) nW = bBump(bP, nW, vec2(dFdx(bHgt), dFdy(bHgt)));
+  if (bKind > 0.5) {
+    // limit the relief slope to ~0.5 per pixel: a 1-px step otherwise tilts the normal by up to 70 degrees
+    // and the 2x2-quad derivatives turn thin features into bright dotted lines
+    vec2 dH = vec2(dFdx(bHgt), dFdy(bHgt));
+    float bPx = max(length(dFdx(bP)), length(dFdy(bP)));
+    nW = bBump(bP, nW, clamp(dH, -0.5 * bPx, 0.5 * bPx));
+  }
   if (bFront > 0.5) normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
 }`;
 

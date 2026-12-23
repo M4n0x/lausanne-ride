@@ -1,0 +1,9 @@
+[
+ {"name":"warmup","cam":[0,600,1500,0,380,0],"wait":3000},
+ {"name":"start-chase","teleport":[-382.1,809,-1.745],"wait":3000},
+ {"name":"c10-belgique-wall","cam":[558,376.5,1044,600,375.5,1052],"wait":2500},
+ {"name":"c10-belgique-wide","cam":[540,381,1030,600,374,1052],"wait":2500},
+ {"name":"p092-savoyards-chase","teleport":[-792.7,728.9,2.309],"wait":3000},
+ {"name":"quay-ouchy-along","cam":[-560,377.5,930,-470,374,960],"wait":2500},
+ {"name":"c12-cgn-pier","cam":[-512,379,978,-535,376,1035],"wait":2500}
+]

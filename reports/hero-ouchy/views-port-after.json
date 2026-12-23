@@ -1,0 +1,67 @@
+[
+ {
+  "name": "start",
+  "cam": [
+   -374.2,
+   376.8,
+   807.6,
+   -480,
+   380,
+   826
+  ],
+  "eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "start-north",
+  "cam": [
+   -382.1,
+   375.6,
+   809,
+   -425,
+   383,
+   752
+  ],
+  "eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "quay-angleterre",
+  "cam": [
+   -405,
+   375.8,
+   795,
+   -432,
+   384,
+   757
+  ],
+  "eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "quay-port",
+  "cam": [
+   -470,
+   375.6,
+   805,
+   -482,
+   381,
+   770
+  ],
+  "eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+  "wait": 3500
+ },
+ {
+  "name": "quay-west",
+  "cam": [
+   -430,
+   375.6,
+   792,
+   -495,
+   381,
+   772
+  ],
+  "eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+  "wait": 3500
+ }
+]

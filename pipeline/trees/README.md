@@ -20,3 +20,9 @@ Needs the data-raw swissalti3d and swissimage caches. Re-run `build.mjs` when ro
 Cost check: `node reports/trees/measure.mjs` (dev server on 5211).
 
 Colliders carry `top`, `crownBase` (m a.s.l.) and `crownR` (m). Ground heights are read from the live heightfield.
+
+Also removed: trunks within 3 m of open metro/tram track, 3.3 m of rail axes, on platforms, or at stop shelters,
+stop poles and traffic lights (`exclusions.mjs`). Re-run `build.mjs` when metro, rail or props data change.
+
+Mapped trees too small for the canopy model, and the replanted Esplanade du Flon, use the YOUNG form (small, open crown).
+All Overture building polygons are masked out of the canopy model (green and copper roofs read as trees).

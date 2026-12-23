@@ -1,0 +1,694 @@
+{
+ "ready": true,
+ "loadMs": 2338,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 15,
+  "layers": {
+   "grass": 26,
+   "signs": 26,
+   "landmarks": 27,
+   "docks": 30,
+   "horizon": 59,
+   "traffic": 127,
+   "boats": 127,
+   "metro": 127,
+   "rail": 127,
+   "people": 144,
+   "trees": 214,
+   "heroes": 272,
+   "audio": 275,
+   "props": 385,
+   "hero-ouchy": 406,
+   "hero-flon": 409,
+   "hero-gare": 415,
+   "hero-palud": 441,
+   "buildings": 576,
+   "sky": 757,
+   "water": 820,
+   "terrain": 965,
+   "hero-stfrancois": 977,
+   "clouds": 1128,
+   "roads": 1279
+  },
+  "colliders": {
+   "rail": 2,
+   "hero-ouchy": 2,
+   "hero-stfrancois": 2,
+   "traffic": 19,
+   "trees": 26,
+   "docks": 28,
+   "hero-gare": 30,
+   "heroes": 32,
+   "hero-palud": 58,
+   "buildings": 127,
+   "metro": 127,
+   "roads": 148,
+   "hero-flon": 148,
+   "props": 177
+  },
+  "ready": 1378,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 114,
+ "loaded": {
+  "requests": 142,
+  "bytes": 39927022,
+  "failed": 0
+ },
+ "render": {
+  "calls": 187,
+  "triangles": 7041974,
+  "geometries": 162,
+  "textures": 265
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "setCamera: page.evaluate: TypeError: window.__game.setCamera is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:1:22)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)",
+  "error: [main] layer traffic failed SyntaxError: The requested module '/src/world/traffic/format.js?t=1797984412981' does not provide an export named 'PLATE_UV'",
+  "error: [main] layer traffic failed SyntaxError: The requested module '/src/world/traffic/format.js?t=1797984412981' does not provide an export named 'PLATE_UV'",
+  "setCamera: page.evaluate: TypeError: window.__game.setCamera is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:1:22)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)",
+  "setCamera: page.evaluate: TypeError: window.__game.setCamera is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:1:22)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)",
+  "setCamera: page.evaluate: TypeError: window.__game.setCamera is not a function\n    at eval (eval at evaluate (:377:30), <anonymous>:1:22)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)"
+ ],
+ "shots": [
+  {
+   "file": "reports/signs/wave8/after/hdv.png",
+   "calls": 1,
+   "triangles": 12,
+   "state": "loading",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/gare.png",
+   "calls": 167,
+   "triangles": 5985305,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-ChâteaudOuchy-30.png",
+   "calls": 124,
+   "triangles": 4683110,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-OuchyTime-8.png",
+   "calls": 158,
+   "triangles": 4552910,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-CaféContemplation-8.png",
+   "calls": 158,
+   "triangles": 4683630,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Louíse-8.png",
+   "calls": 159,
+   "triangles": 4711781,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-LaRiviera-8.png",
+   "calls": 248,
+   "triangles": 5877970,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-SUSHIZENOuchy-8.png",
+   "calls": 116,
+   "triangles": 4323352,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-BazarOuchy-8.png",
+   "calls": 116,
+   "triangles": 4789624,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-LaMosaique-8.png",
+   "calls": 185,
+   "triangles": 4834029,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-MétroOuchy-8.png",
+   "calls": 194,
+   "triangles": 5048007,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-CoopPronto-8.png",
+   "calls": 114,
+   "triangles": 4248031,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-WhiteHorse-8.png",
+   "calls": 0,
+   "triangles": 0,
+   "state": "loading",
+   "player": null
+  },
+  {
+   "file": "reports/signs/wave8/after/s-LAlpageSuisse-8.png",
+   "calls": 167,
+   "triangles": 6460609,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-AuxArtsDivinatoires-8.png",
+   "calls": 135,
+   "triangles": 4749392,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-TheFishClubLausanne-8.png",
+   "calls": 136,
+   "triangles": 4697311,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Lavento-8.png",
+   "calls": 189,
+   "triangles": 5413132,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-UBS-1-8.png",
+   "calls": 165,
+   "triangles": 4717026,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Alphacoiffure-8.png",
+   "calls": 226,
+   "triangles": 7125152,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Qwertz-8.png",
+   "calls": 167,
+   "triangles": 6307763,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-LeSaxo-8.png",
+   "calls": 171,
+   "triangles": 6586179,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-InstaOffice-8.png",
+   "calls": 121,
+   "triangles": 4488696,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-ThaïAway-8.png",
+   "calls": 175,
+   "triangles": 4735861,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-ThaïOrchidée-8.png",
+   "calls": 175,
+   "triangles": 4720917,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-KingSizepub-8.png",
+   "calls": 105,
+   "triangles": 3481441,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-LeClub-8.png",
+   "calls": 271,
+   "triangles": 6137828,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-BulldogBarResto-8.png",
+   "calls": 157,
+   "triangles": 4743776,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-TeslaLausanne-8.png",
+   "calls": 114,
+   "triangles": 3754928,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-BowlBarFlon-8.png",
+   "calls": 113,
+   "triangles": 3445282,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Tokyo-8.png",
+   "calls": 157,
+   "triangles": 3930212,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-CiprianoBar-8.png",
+   "calls": 1,
+   "triangles": 12,
+   "state": "loading",
+   "player": null
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Notshy-8.png",
+   "calls": 125,
+   "triangles": 4955274,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-MoyardPopUpstore-8.png",
+   "calls": 111,
+   "triangles": 3779924,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-BanqueAlternativeSui-8.png",
+   "calls": 154,
+   "triangles": 4203790,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-NOLFbar-8.png",
+   "calls": 154,
+   "triangles": 4287052,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Nolf-1-8.png",
+   "calls": 127,
+   "triangles": 5073959,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-JazzCorner-8.png",
+   "calls": 178,
+   "triangles": 4563464,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-BCVConcertHall-8.png",
+   "calls": 259,
+   "triangles": 5844990,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-AtriumdelEJMA-8.png",
+   "calls": 159,
+   "triangles": 4870807,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-AuditoriumdelEJMA-8.png",
+   "calls": 210,
+   "triangles": 4612953,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Postfinance-8.png",
+   "calls": 164,
+   "triangles": 5449966,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-loomgelateria-8.png",
+   "calls": 173,
+   "triangles": 4656131,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-BrasserieBelleville-8.png",
+   "calls": 115,
+   "triangles": 3880014,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-MangiobevoÉpicerieIt-8.png",
+   "calls": 117,
+   "triangles": 3983786,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Mangiobevo-1-8.png",
+   "calls": 1,
+   "triangles": 12,
+   "state": "loading",
+   "player": null
+  },
+  {
+   "file": "reports/signs/wave8/after/s-AntiquitésduXXesiècl-8.png",
+   "calls": 131,
+   "triangles": 5199566,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-BrasserieBelleville-1-8.png",
+   "calls": 119,
+   "triangles": 4022822,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-Polestar-8.png",
+   "calls": 217,
+   "triangles": 5787032,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-TheNailBar-1-8.png",
+   "calls": 162,
+   "triangles": 5307522,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-MexicanaGrill-8.png",
+   "calls": 125,
+   "triangles": 4151418,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-41-8.png",
+   "calls": 148,
+   "triangles": 4878208,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave8/after/s-PathéFlon-16.png",
+   "calls": 1,
+   "triangles": 12,
+   "state": "loading",
+   "player": null
+  },
+  {
+   "file": "reports/signs/wave8/after/s-PathéFlon-30.png",
+   "calls": 187,
+   "triangles": 7041974,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

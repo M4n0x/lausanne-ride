@@ -39,30 +39,60 @@ const joins = (a, b) => !!a && !!b && Math.hypot(a.bx - b.ax, a.bz - b.az) < 0.0
 const STONES = ['#ffffff', '#ece6da', '#f4f2ea', '#dcdad0'];
 const ASHLAR = [0.9, 0, 3], COPING = [0.8, 0, 2], STEEL = [0.45, 0.8, 0];
 
+const FILL = 9; // m: dips narrower than about twice this (ramps to the water) are bridged by a level coping
+
+/** Per segment [capA, capB]: the coping base, never sagging into a dip. Slopes and crests are left alone. */
+export function levelCoping(segments) {
+  const caps = [];
+  for (let i = 0; i < segments.length;) {
+    let j = i + 1;
+    while (j < segments.length && joins(segments[j - 1], segments[j])) j++;
+    const run = segments.slice(i, j), at = [0], y = [run[0].ya];
+    for (const s of run) {
+      at.push(at[at.length - 1] + Math.hypot(s.bx - s.ax, s.bz - s.az));
+      y.push(s.yb);
+    }
+    const level = y.map((own, k) => {
+      let before = own, after = own;
+      for (let m = 0; m < y.length; m++) {
+        if (Math.abs(at[m] - at[k]) > FILL) continue;
+        if (m < k) before = Math.max(before, y[m]);
+        else after = Math.max(after, y[m]);
+      }
+      return Math.max(own, Math.min(before, after));
+    });
+    run.forEach((_, k) => caps.push([level[k], level[k + 1]]));
+    i = j;
+  }
+  return caps;
+}
+
 export function buildWalls(walls, ground) {
   const b = builder();
   walls.forEach((w, wi) => {
     const t = w.height > 2.5 ? 0.3 : 0.17; // half thickness
     const { segments } = groundStrip(w.pts, ground);
+    const caps = levelCoping(segments);
     segments.forEach(({ ax, az, ya, bx, bz, yb }, i) => {
+      const [ca, cb] = caps[i];
       const len = Math.hypot(bx - ax, bz - az) || 1;
       const nx = -(bz - az) / len, nz = (bx - ax) / len;
       const h = w.height;
       const hex = STONES[(wi + (i >> 1)) % STONES.length];
       b.at(ax, az);
       const P = (x, z, s, y) => [x + nx * t * s, y, z + nz * t * s];
-      b.quad(P(ax, az, 1, ya - 0.5), P(bx, bz, 1, yb - 0.5), P(bx, bz, 1, yb + h), P(ax, az, 1, ya + h), [nx, 0, nz], hex, ASHLAR);
-      b.quad(P(bx, bz, -1, yb - 0.5), P(ax, az, -1, ya - 0.5), P(ax, az, -1, ya + h), P(bx, bz, -1, yb + h), [-nx, 0, -nz], hex, ASHLAR);
+      b.quad(P(ax, az, 1, ya - 0.5), P(bx, bz, 1, yb - 0.5), P(bx, bz, 1, cb + h), P(ax, az, 1, ca + h), [nx, 0, nz], hex, ASHLAR);
+      b.quad(P(bx, bz, -1, yb - 0.5), P(ax, az, -1, ya - 0.5), P(ax, az, -1, ca + h), P(bx, bz, -1, cb + h), [-nx, 0, -nz], hex, ASHLAR);
       const o = 1.35, lip = 0.11;
-      b.quad(P(ax, az, o, ya + h + lip), P(bx, bz, o, yb + h + lip), P(bx, bz, -o, yb + h + lip), P(ax, az, -o, ya + h + lip), [0, 1, 0], '#e8e4da', COPING,
+      b.quad(P(ax, az, o, ca + h + lip), P(bx, bz, o, cb + h + lip), P(bx, bz, -o, cb + h + lip), P(ax, az, -o, ca + h + lip), [0, 1, 0], '#e8e4da', COPING,
         [[i * 1.9, 0], [(i + 1) * 1.9, 0], [(i + 1) * 1.9, 0.3], [i * 1.9, 0], [(i + 1) * 1.9, 0.3], [i * 1.9, 0.3]]);
-      b.quad(P(ax, az, o, ya + h), P(bx, bz, o, yb + h), P(bx, bz, o, yb + h + lip), P(ax, az, o, ya + h + lip), [nx, 0, nz], '#d8d4ca', COPING);
-      b.quad(P(bx, bz, -o, yb + h), P(ax, az, -o, ya + h), P(ax, az, -o, ya + h + lip), P(bx, bz, -o, yb + h + lip), [-nx, 0, -nz], '#d8d4ca', COPING);
+      b.quad(P(ax, az, o, ca + h), P(bx, bz, o, cb + h), P(bx, bz, o, cb + h + lip), P(ax, az, o, ca + h + lip), [nx, 0, nz], '#d8d4ca', COPING);
+      b.quad(P(bx, bz, -o, cb + h), P(ax, az, -o, ca + h), P(ax, az, -o, ca + h + lip), P(bx, bz, -o, cb + h + lip), [-nx, 0, -nz], '#d8d4ca', COPING);
       const first = !joins(segments[i - 1], segments[i]), last = !joins(segments[i], segments[i + 1]);
-      for (const [end, x, z, y, s] of [[first, ax, az, ya, -1], [last, bx, bz, yb, 1]]) {
+      for (const [end, x, z, y, top, s] of [[first, ax, az, ya, ca, -1], [last, bx, bz, yb, cb, 1]]) {
         if (!end) continue;
         const n = [(bx - ax) / len * s, 0, (bz - az) / len * s];
-        b.quad(P(x, z, -s, y - 0.5), P(x, z, s, y - 0.5), P(x, z, s, y + h), P(x, z, -s, y + h), n, hex, ASHLAR);
+        b.quad(P(x, z, -s, y - 0.5), P(x, z, s, y - 0.5), P(x, z, s, top + h), P(x, z, -s, top + h), n, hex, ASHLAR);
       }
     });
   });

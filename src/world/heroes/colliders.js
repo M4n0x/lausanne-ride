@@ -3,9 +3,11 @@
 //   smooth ramp that touches every tread nosing), thin circles for the roof posts.
 // - Fontaine de la Justice: the octagonal basin (the props layer's generic fountain sits inside it).
 import { stairStations, RISE } from './profile.js';
-import { POST_SPACING, POST_OFFSET, ROOF_CLEAR, FOUNTAIN } from './layout.js';
+import { POST_SPACING, POST_OFFSET, ROOF_CLEAR } from './layout.js';
 import { roofSections, postXZ } from './roof.js';
+import { parapetPoints, PARAPET_H } from './parapets.js';
 
+export const MF_OPEN = 6.6, MF_PIER = 1.05, MF_DEPTH = 1.6; // Montfalcon porch (builders.js MF)
 export const PORCH_DEPTH = 1.25; // the Portail peint porch screen stands this far in front of the LOD2 porch face (m)
 
 export const HEROES_FILE = 'heroes/heroes.json';
@@ -55,9 +57,29 @@ export async function registerColliders(world, { assets, heightfield }) {
     world.addPolygon([P(-fw, -0.3), P(fw, -0.3), P(fw, c1), P(-fw, c1)], { yMin: f.o[1] - 2, yMax: f.o[1] + 12, kind: 'building', id: 'cathedral:porch' });
     counts.porch = 1;
   }
+  // the Montfalcon porch piers (builders.js montfalcon(), dimensions in MF)
+  for (const f of data.cathedral?.features ?? []) {
+    if (f.t !== 'montfalcon') continue;
+    const l = Math.hypot(f.n[0], f.n[1]) || 1, nx = f.n[0] / l, nz = f.n[1] / l, tx = nz, tz = -nx;
+    const P = (a, c) => [f.o[0] + tx * a + nx * c, f.o[2] + tz * a + nz * c];
+    for (const s of [-1, 1]) {
+      const a0 = s * (MF_OPEN / 2), a1 = s * (MF_OPEN / 2 + MF_PIER);
+      world.addPolygon([P(a0, -0.3), P(a1, -0.3), P(a1, MF_DEPTH + 0.1), P(a0, MF_DEPTH + 0.1)], { yMin: f.o[1] - 2, yMax: f.o[1] + 14, kind: 'building', id: 'cathedral:montfalcon' });
+    }
+    counts.montfalcon = 1;
+  }
+  // terrace parapets (cathedral terrace, Esplanade du Château): one wall per segment, terrace-top high
+  for (const p of data.parapets ?? []) {
+    const P = parapetPoints(p);
+    for (let i = 0; i + 1 < P.length; i++) {
+      const a = P[i], b = P[i + 1];
+      world.addWall(a.x, a.z, b.x, b.z, { yMin: Math.min(a.low, b.low) - 1, yMax: Math.max(a.y, b.y) + PARAPET_H, kind: 'wall', id: 'heroes:parapet' });
+    }
+    counts.parapets = (counts.parapets ?? 0) + 1;
+  }
   for (const f of data.fountains ?? []) {
     const y = heightfield.getHeight(f.x, f.z);
-    world.addCircle(f.x, f.z, FOUNTAIN.basinR * Math.cos(Math.PI / 8), { yMin: y - 1, yMax: y + 1, kind: 'prop', id: `fountain:${f.id}` });
+    world.addCircle(f.x, f.z, (f.r + 0.05) * Math.cos(Math.PI / 8), { yMin: y - 1, yMax: y + 1, kind: 'prop', id: `fountain:${f.id}` });
     counts.fountains++;
   }
   return counts;

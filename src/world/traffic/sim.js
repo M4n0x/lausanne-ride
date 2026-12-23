@@ -9,6 +9,9 @@
 // (one departure per headway per direction, a virtual position along the line at ~15 km/h incl. stops);
 // a bus is materialised when its virtual position enters the ring, stops at every stop (decelerate, doors,
 // 15–30 s dwell), and returns to its timetable slot once it has left the ring again.
+// Traffic lights: opts.signals (vehicle heads with the props layer's junction axis + cycle offset) are matched
+// to the lane ends they face; opts.signalState(t, axis) (props/signals.js vehicleState) at opts.signalTime()
+// holds cars at the stop line on red, red+amber and on amber when they can still stop comfortably.
 import { TYPES, BUS, LINK_FLAGS, TYPE_WEIGHTS, COLOUR_WEIGHTS, BUS_SECTIONS, BELLOWS, isBus } from './format.js';
 
 const RANK = { primary: 5, primary_link: 4, secondary: 4, secondary_link: 3, tertiary: 3, tertiary_link: 2, residential: 1, unclassified: 1, busway: 3 };
@@ -138,7 +141,9 @@ export function buildLanes(net) {
         // k = 0: rightmost lane
         let off;
         if (l.lb === 0 || l.lf === 0) off = (nl * lw) / 2 - (k + 0.5) * lw;
-        else off = Math.max(0.95, (nl - k - 0.5) * lw);
+        // two-way: the divider sits where the lane counts put it (1 + 3 lanes on 13 m: 3.25 m right of the
+        // centreline), so the outer lanes of the wider side stay on the carriageway
+        else off = ((dir > 0 ? l.lb : l.lf) - nl) * lw / 2 + Math.max(0.95, (nl - k - 0.5) * lw);
         const [xs0, zs0] = offsetPolyline(pts, off);
         const [xs, zs, yy] = trimPolyline(xs0, zs0, ys, t0, t1);
         const el = makeEl(xs, zs, yy, {
@@ -146,6 +151,9 @@ export function buildLanes(net) {
           speed: l.speed, bus: !!(l.flags & LINK_FLAGS.bus), t0,
           busOnly: !!(l.flags & LINK_FLAGS.busOnly) || (dir < 0 && !!(l.flags & LINK_FLAGS.contraBus)),
           dest: !!(l.flags & LINK_FLAGS.destination), conns: new Map(),
+          // how far left a car may swing out to pass the bike: into the opposite / next lane, else only within
+          // its own lane (parked cars keep placement.js laneClearance from every lane centreline)
+          passRoom: (l.lf && l.lb) || k < nl - 1 ? 1.6 : 0.3,
         });
         curveLimits(el, l.speed);
         let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -202,12 +210,44 @@ export function connector(net, A, B) {
   const v = Math.max(2.5, Math.min(c.speed, Math.sqrt(A_LAT * R)));
   c.vmax.fill(v);
   A.conns.set(B.id, c);
+  (B.inConns ||= []).push(c);
   return c;
+}
+
+/**
+ * Match traffic-light heads to the lanes they control: the head faces the oncoming driver (its heading points
+ * back along the lane), stands within 22 m of the lane end (near-side or far-side head) and 12 m to the side.
+ * Sets el.sig = { axis, offset } on matched lanes; returns the count.
+ */
+export function attachSignals(lanes, heads) {
+  let n = 0;
+  for (const el of lanes) {
+    if (el.type !== 'lane' || el.len < 4) continue;
+    const m = el.cum.length;
+    const ex = el.pts[2 * m - 2], ez = el.pts[2 * m - 1];
+    let dx = ex - el.pts[2 * m - 4], dz = ez - el.pts[2 * m - 3];
+    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    let best = null, bestScore = Infinity;
+    for (const h of heads) {
+      const fx = Math.sin(h.heading), fz = -Math.cos(h.heading);
+      if (fx * dx + fz * dz > -0.6) continue;                 // must face the driver
+      const ax = h.x - ex, az = h.z - ez;
+      const along = ax * dx + az * dz, lat = -ax * dz + az * dx;
+      if (along < -10 || along > 22 || Math.abs(lat) > 12) continue;
+      const score = Math.abs(along) + Math.abs(lat) * 0.5;
+      if (score < bestScore) { bestScore = score; best = h; }
+    }
+    if (best) { el.sig = { axis: best.axis, offset: best.offset }; n++; }
+  }
+  return n;
 }
 
 // ------------------------------------------------------------------ simulation
 export function createTraffic(net, opts = {}) {
   const { lanes, junctions } = buildLanes(net);
+  const signalState = opts.signalState ?? null;
+  const signalTime = opts.signalTime ?? (() => time);
+  const signalLanes = opts.signals && signalState ? attachSignals(lanes, opts.signals) : 0;
   const rand = rngOf(opts.seed ?? 7);
   const heightAt = opts.heightAt ?? (() => 0);
   const maxCars = opts.maxCars ?? 150;
@@ -257,7 +297,7 @@ export function createTraffic(net, opts = {}) {
   const lastView = { x: Infinity, z: Infinity };
   const tmp = {}, tmp2 = {};
   let candidates = [], candW = [], candBus = [], candBusW = [], candAt = { x: 1e9, z: 1e9 };
-  const stats = { spawned: 0, despawned: 0, deadEnd: 0, ghosted: 0, playerBrakes: 0 };
+  const stats = { spawned: 0, despawned: 0, deadEnd: 0, ghosted: 0, playerBrakes: 0, signalLanes, redStops: 0 };
 
   function refreshCandidates(cx, cz) {
     candidates = []; candW = []; candBus = []; candBusW = [];
@@ -479,6 +519,105 @@ export function createTraffic(net, opts = {}) {
     return A_MAX * (free - (ss / Math.max(gap, 0.1)) ** 2);
   };
 
+  // ---- collision radar: every vehicle body (bus sections too), the bike + chase camera, pedestrians, in a grid;
+  // a car samples its own path ahead and brakes for the first body that would touch it. This catches what the
+  // lane/junction rules miss (crossing connectors in big squares, long buses swinging through a junction, the
+  // rider stopped in the lane, people crossing). Deadlocks: of two cars that block each other the lower id goes.
+  const RG = 12, rgrid = new Map();
+  let rboxes = [];
+  const rput = (b) => {
+    const r = Math.max(b.hl, b.hw);
+    for (let ix = Math.floor((b.x - r) / RG); ix <= Math.floor((b.x + r) / RG); ix++) {
+      for (let iz = Math.floor((b.z - r) / RG); iz <= Math.floor((b.z + r) / RG); iz++) {
+        const k = ix * 65536 + iz;
+        let a = rgrid.get(k);
+        if (!a) rgrid.set(k, (a = []));
+        a.push(b);
+      }
+    }
+  };
+  const box = (x, z, h, hl, hw, owner, v) => ({ x, z, dx: Math.sin(h), dz: -Math.cos(h), hl, hw, owner, v, h, _q: 0 });
+  function buildRadar(player, others, cam) {
+    rgrid.clear();
+    rboxes = [];
+    for (const c of cars) {
+      const T = c.T, off = c.front - T.L / 2;
+      if (!c.bus) { rboxes.push(box(c.x + Math.sin(c.heading) * off, c.z - Math.cos(c.heading) * off, c.heading, T.L / 2, T.W / 2, c, c.v)); continue; }
+      const secs = BUS_SECTIONS[c.type];
+      const a0 = T.WB / 2 + T.FO - secs[0].L / 2;
+      rboxes.push(box(c.x + Math.sin(c.heading) * a0, c.z - Math.cos(c.heading) * a0, c.heading, secs[0].L / 2 + BELLOWS / 2, T.W / 2, c, c.v));
+      secs.slice(1).forEach((sec, k) => {
+        const o = c.secs[k], a = sec.axles[0] - sec.L / 2;
+        rboxes.push(box(o.x + Math.sin(o.h) * a, o.z - Math.cos(o.h) * a, o.h, sec.L / 2 + BELLOWS / 2, T.W / 2, c, c.v));
+      });
+    }
+    if (player && Number.isFinite(player.x)) {
+      const ph = player.heading ?? 0;
+      rboxes.push(box(player.x, player.z, ph, 1.0, 0.45, 'player', (player.speed || 0)));
+      // the chase camera hangs behind the bike: queue behind it, not through it
+      if (cam && Math.hypot(cam.x - player.x, cam.z - player.z) < 10 && Math.abs((cam.y ?? player.y ?? 0) - (player.y ?? 0)) < 5) {
+        const dx = player.x - cam.x, dz = player.z - cam.z, L = Math.hypot(dx, dz) || 1;
+        rboxes.push(box((player.x + cam.x) / 2, (player.z + cam.z) / 2, Math.atan2(dx, -dz), L / 2 + 0.6, 0.75, 'player', player.speed || 0));
+      }
+    }
+    for (const o of others || []) rboxes.push(box(o.x, o.z, 0, o.r ?? 0.35, o.r ?? 0.35, 'ped', 0));
+    for (const b of rboxes) rput(b);
+  }
+  const rp = {}, near = [];
+  let qStamp = 1, frameNo = 0;
+  /** first body on the car's path ahead: { d (m from the front bumper), v, owner } or null */
+  function radar(car) {
+    const D = Math.min(32, 5 + car.v * 1.2 + (car.v * car.v) / 6);
+    near.length = 0;
+    const cx = car.x, cz = car.z, rr = D + car.front + 2;
+    const hx = Math.sin(car.heading), hz = -Math.cos(car.heading);
+    for (let ix = Math.floor((cx - rr) / RG); ix <= Math.floor((cx + rr) / RG); ix++) {
+      for (let iz = Math.floor((cz - rr) / RG); iz <= Math.floor((cz + rr) / RG); iz++) {
+        const a = rgrid.get(ix * 65536 + iz);
+        if (!a) continue;
+        for (const b of a) {
+          if (b.owner === car || b._q === qStamp) continue;
+          b._q = qStamp;
+          const dx = b.x - cx, dz = b.z - cz, reach = rr + b.hl;
+          if (dx * dx + dz * dz > reach * reach) continue;
+          if (dx * hx + dz * hz < car.front - b.hl - 1) continue; // wholly behind our front bumper
+          near.push(b);
+        }
+      }
+    }
+    qStamp++;
+    if (!near.length) return null;
+    const hw = car.T.W / 2 + 0.05;
+    for (let k = 0; k <= D; k += 0.9) {
+      pathXZ(car, car.s + car.front + k, rp);
+      // the lateral swing when passing the bike moves the whole car
+      const px = rp.x - rp.dz * car.lat, pz = rp.z + rp.dx * car.lat;
+      for (const b of near) {
+        const ux = px - b.x, uz = pz - b.z;
+        const lim = b.hl + hw + 0.5;
+        if (ux * ux + uz * uz > lim * lim) continue;
+        const u = Math.abs(ux * b.dx + uz * b.dz) - b.hl, w = Math.abs(-ux * b.dz + uz * b.dx) - b.hw;
+        if (u > hw || w > hw || Math.hypot(Math.max(0, u), Math.max(0, w)) > hw) continue;
+        const o = b.owner;
+        if (o && typeof o === 'object') {
+          if (o.blockBy === car.id && car.id < o.id) continue;           // it waits for us
+          // a car right behind us on our own path isn't ahead
+          if ((b.x - car.x) * Math.sin(car.heading) - (b.z - car.z) * Math.cos(car.heading) < 0 && k < 1) continue;
+        }
+        return { d: k, v: Math.max(0, b.v * (rp.dx * b.dx + rp.dz * b.dz)), owner: o };
+      }
+    }
+    return null;
+  }
+  function pathXZ(car, d, out) {
+    let i = car.ci;
+    while (d > car.els[i].len && i < car.els.length - 1) { d -= car.els[i].len; i++; }
+    const el = car.els[i];
+    if (d > el.len) { elPoint(el, el.len, out); const k = d - el.len; out.x += out.dx * k; out.z += out.dz * k; }
+    else elPoint(el, d, out);
+    return out;
+  }
+
   function stepCar(car, dt, player) {
     const el = car.els[car.ci];
     const v = car.v;
@@ -513,6 +652,19 @@ export function createTraffic(net, opts = {}) {
           d += e.len;
         }
       }
+      // merging: cars on the other connectors into the same lane that are closer to the merge point
+      if (el.type === 'conn' && car.els[car.ci + 1]?.inConns) {
+        const mine = el.len - car.s;
+        for (const sib of car.els[car.ci + 1].inConns) {
+          if (sib === el) continue;
+          for (const o of sib.cars) {
+            const rem = sib.len - o.s;
+            if (rem >= mine - 0.1) continue;
+            const g = mine - rem - o.rear - car.front;
+            if (g < gap) { gap = g; vl = o.v; }
+          }
+        }
+      }
       if (gap < Infinity) acc = Math.min(acc, idm(v, v0, gap, vl));
     }
     // ---- bus stops: brake to the stop, doors, dwell, pull out
@@ -541,6 +693,28 @@ export function createTraffic(net, opts = {}) {
         }
       }
     }
+    // ---- traffic lights on this lane or the next ones (within 70 m): red, red+amber, or amber when a
+    // comfortable stop is still possible → the stop line (lane end) is an obstacle
+    let held = false, green = false;
+    if (signalState) {
+      let d = -car.s - car.front;
+      for (let i = car.ci; i < car.els.length && d < 70; i++) {
+        const e = car.els[i], nx = car.els[i + 1];
+        d += e.len;
+        if (e.type !== 'lane' || !e.sig || !nx || nx.type !== 'conn') continue;
+        const st = signalState(signalTime() + e.sig.offset, e.sig.axis);
+        const canStop = d > (v * v) / (2 * 3.2) + 0.8 || (v < 1 && d > -0.3);
+        if (car.resConn === nx) {                                       // reserved on green:
+          if (i === car.ci && (st.r || st.a) && canStop) release(car);  // still behind the line → stop after all
+          else break;                                                   // committed
+        }
+        if (st.r || (st.a && canStop)) {
+          acc = Math.min(acc, idm(v, v0, Math.max(0.05, d + 0.3), 0, 0.5));
+          if (i === car.ci) { held = true; if (v < 0.3 && d < 1.5) car.redWait = (car.redWait || 0) + dt; }
+        } else if (i === car.ci) green = !!st.g;
+        break;
+      }
+    }
     // ---- junction ahead: stop line unless we hold / get the junction
     const nxt = car.els[car.ci + 1];
     if (el.type === 'lane') {
@@ -548,11 +722,13 @@ export function createTraffic(net, opts = {}) {
       if (!nxt) {
         // dead end / network edge: stop at the end
         acc = Math.min(acc, idm(v, v0, toEnd + 1, 0, 0.5));
-      } else if (nxt.type === 'conn' && car.resConn !== nxt) {
+      }
+      if (el.type === 'lane' && nxt && nxt.type === 'conn' && car.resConn !== nxt) {
         const j = junctions[nxt.junction];
         if (car.reserved >= 0 && toEnd < 30) release(car); // still holding the previous junction: let it go
-        if (car.reserved < 0 && (j.deg >= 3 || j.merge) && toEnd < Math.max(14, (v * v) / (2 * B_COMF) + 8)) {
-          const mainComing = el.rank < j.maxRank && j.eta < 3.2;
+        if (!held && car.redWait) { stats.redStops++; car.redWait = 0; }
+        if (!held && car.reserved < 0 && (j.deg >= 3 || j.merge || green) && toEnd < Math.max(14, (v * v) / (2 * B_COMF) + 8)) {
+          const mainComing = !green && el.rank < j.maxRank && j.eta < 3.2;
           if (!mainComing && canEnter(j, nxt, car)) {
             j.active.set(nxt, (j.active.get(nxt) || 0) + 1);
             car.reserved = nxt.junction; car.resConn = nxt; car.wait = 0;
@@ -581,7 +757,7 @@ export function createTraffic(net, opts = {}) {
           const vp = Math.max(0, (player.speed || 0) * Math.cos((player.heading ?? 0) - car.heading));
           // room to pass on the left: car centre at most 1.6 m left of its lane, 1.5 m from the bike
           const need = lat - hw - 1.5;
-          const canPass = !car.bus && need > -1.6 && el.type === 'lane' && !oncoming(car, el);
+          const canPass = !car.bus && el.type === 'lane' && need > -el.passRoom && !oncoming(car, el);
           if (canPass && fwd < 30) {
             latTarget = Math.min(0, need);
             if (Math.abs(lat) < hw + 1.5 && fwd > 0) acc = Math.min(acc, idm(v, Math.min(v0, vp + 5), fwd + 6, vp + 5, 1));
@@ -594,6 +770,20 @@ export function createTraffic(net, opts = {}) {
       }
     }
     car.lat += Math.max(-0.9 * dt, Math.min(0.9 * dt, latTarget - car.lat));
+    // ---- collision radar (see buildRadar)
+    let hardStop = false;
+    car.blockBy = 0;
+    // the radar runs every other frame per car (halves its cost); in between the last hit is carried forward
+    let hit;
+    if ((frameNo + car.id) & 1 || !car.radarAt) { hit = radar(car); car.radarAt = hit ? { d: hit.d, v: hit.v, owner: hit.owner } : null; car.radarFresh = true; }
+    else { hit = car.radarAt; if (hit) hit.d -= Math.max(0, v - hit.v) * dt; car.radarFresh = false; }
+    if (hit) {
+      acc = Math.min(acc, idm(v, v0, Math.max(0.05, hit.d - 0.7), hit.v, 0.9));
+      if (typeof hit.owner === 'object') car.blockBy = hit.owner.id;
+      if (hit.d < 0.9) hardStop = true;
+      if (hit.owner === 'player' || hit.owner === 'ped') stats.playerBrakes++;
+      if (v < 0.5) car.wait += dt;
+    }
     // stuck for long: let it through (rare gridlock)
     if (car.wait > 14) {
       if (car.reserved < 0 && nxt?.type === 'conn') { const j = junctions[nxt.junction]; j.active.set(nxt, (j.active.get(nxt) || 0) + 1); car.reserved = nxt.junction; car.resConn = nxt; if (j.prio === nxt) j.prio = null; stats.ghosted++; }
@@ -602,6 +792,7 @@ export function createTraffic(net, opts = {}) {
     acc = Math.max(-B_MAX, Math.min(A_MAX, acc));
     car.a = acc;
     car.v = Math.max(0, v + acc * dt);
+    if (hardStop) { car.v = 0; car.a = Math.min(0, acc); } // something is right at the bumper: never drive into it
     if (car.v === 0 && acc < 0) car.a = 0;
     car.braking = acc < -0.6 || (car.v < 0.2 && acc <= 0);
     const ds = car.v * dt;
@@ -650,14 +841,17 @@ export function createTraffic(net, opts = {}) {
   }
 
   /**
-   * Advance the simulation. view: { x, z } (camera ground position), player: { x, z, y, heading, speed } | null,
-   * visible(x, z): optional frustum test (no pop-in in view), dt in s.
+   * Advance the simulation. view: { x, z, r?, cam? } (camera ground position; cam = camera {x, y, z} for the
+   * chase-camera keep-out), player: { x, z, y, heading, speed } | null, visible(x, z): optional frustum test
+   * (no pop-in in view), others: [{ x, z, r }] people near the road, dt in s.
    */
   let curPlayer = null;
-  function step(dt, view, player = null, visible = null) {
+  function step(dt, view, player = null, visible = null, others = null) {
     time += dt;
     curPlayer = player;
     dt = Math.min(dt, 0.1);
+    frameNo++;
+    buildRadar(player, others, view.cam);
     for (const j of junctions) { j.eta = j.etaNext; j.etaNext = Infinity; }
     // a jump (teleport, camera cut): refill the whole ring at once instead of trickling in from the edge
     if (Math.hypot(view.x - lastView.x, view.z - lastView.z) > 120) warm = false;
@@ -752,7 +946,8 @@ export function createTraffic(net, opts = {}) {
     const d = Math.hypot(tmp.x - view.x, tmp.z - view.z);
     if (d > R) return null;
     if (rand() > 1.15 - 0.8 * (d / R)) return null; // denser near the camera, where it shows
-    if (curPlayer && Math.hypot(tmp.x - curPlayer.x, tmp.z - curPlayer.z) < 14) return null;
+    if (curPlayer && Math.hypot(tmp.x - curPlayer.x, tmp.z - curPlayer.z) < 16) return null;
+    if (Math.hypot(tmp.x - view.x, tmp.z - view.z) < 12) return null; // never on top of the camera
     if (warm) {
       if (d < 90) return null;
       if (visible && d < 260 && visible(tmp.x, tmp.z)) return null;

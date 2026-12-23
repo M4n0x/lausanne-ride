@@ -42,8 +42,8 @@ test('network: car carriageways only, right-hand lanes offset from the centrelin
   assert.ok(!near(-13, -867, 12), 'nothing on the Escaliers du Marché');
   assert.ok(!near(-300, -741, 20), "nothing on Place de l'Europe (Flon)");
   const { lanes } = buildLanes(NET);
-  // a two-way lane sits right of its link's centreline (x east, z south: right of (dx, dz) is (−dz, dx))
-  let right = 0, checked = 0;
+  // a two-way lane sits right of its link's direction divider (x east, z south: right of (dx, dz) is (−dz, dx))
+  let right = 0, checked = 0, outside = 0;
   for (const el of lanes) {
     const l = NET.links[el.link];
     if (!l.lf || !l.lb || el.len < 20) continue;
@@ -55,16 +55,22 @@ test('network: car carriageways only, right-hand lanes offset from the centrelin
       const x0 = l.pts[i], z0 = l.pts[i + 1], dx = l.pts[i + 2] - x0, dz = l.pts[i + 3] - z0, L2 = dx * dx + dz * dz;
       const t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / L2));
       const d = Math.hypot(p.x - x0 - dx * t, p.z - z0 - dz * t);
-      if (d < best) { best = d; side = (-dz * (p.x - x0) + dx * (p.z - z0)) * el.dir; }
+      if (d < best) { best = d; side = ((-dz * (p.x - x0) + dx * (p.z - z0)) / Math.sqrt(L2)) * el.dir; }
     }
+    // the divider between the directions sits where the lane counts put it (1 + 3 lanes: off the centreline)
+    const lw = Math.max(2.5, Math.min(3.4, l.width / (l.lf + l.lb)));
+    const nl = el.dir > 0 ? l.lf : l.lb, other = el.dir > 0 ? l.lb : l.lf;
     checked++;
-    if (side > 0 && best > 0.8) right++;
+    if (side - ((other - nl) * lw) / 2 > 0.8) right++;
+    if (best + lw / 2 > l.width / 2 + 0.5) outside++; // Rue Caroline: the 3rd lane of a 1 + 3 road off the kerb
   }
   assert.ok(checked > 200 && right / checked > 0.97, `right-hand lanes ${right}/${checked}`);
+  assert.ok(outside / checked < 0.01, `lanes off the carriageway ${outside}/${checked}`);
 });
 
 test('parked cars: sensible count, off the carriageways, footways and dock spawns', () => {
-  assert.ok(PARKED.length > 1500 && PARKED.length < 8000, `${PARKED.length} parked cars`);
+  // in-map cars only (the validator drops cars outside CONFIG.bounds: ~2400 used to sit off the map)
+  assert.ok(PARKED.length > 800 && PARKED.length < 8000, `${PARKED.length} parked cars`);
   const roads = readJSON('public/data/roads/roads.json');
   const docks = readJSON('public/data/docks/docks.json').docks;
   const CAR = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'busway']);
@@ -198,10 +204,14 @@ test('simulation: 150 cars, safe gaps, give way to the bike, < 1 ms per step', (
   const p = {};
   elPoint(car.els[car.ci], car.s + 25, p);
   const bike = { x: p.x, z: p.z, y: car.y, heading: Math.atan2(p.dx, -p.dz), speed: 0 };
-  for (let i = 0; i < 60 * 12; i++) sim.step(1 / 60, view, bike);
+  // 20 s: the car may first queue behind another one that is between it and the bike
+  let dMin = Infinity;
+  for (let i = 0; i < 60 * 20; i++) {
+    sim.step(1 / 60, view, bike);
+    if (sim.cars.includes(car)) dMin = Math.min(dMin, Math.hypot(car.x - bike.x, car.z - bike.z));
+  }
   if (sim.cars.includes(car)) {
-    const d = Math.hypot(car.x - bike.x, car.z - bike.z);
-    assert.ok(d > car.front + 0.8, `stopped ${d.toFixed(1)} m from the bike`);
+    assert.ok(dMin > car.front + 0.8, `stopped ${dMin.toFixed(1)} m from the bike`);
     assert.ok(car.v < 0.5, `car speed ${car.v}`);
   }
 });

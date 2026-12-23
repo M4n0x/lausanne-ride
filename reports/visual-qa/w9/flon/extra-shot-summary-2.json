@@ -1,0 +1,107 @@
+{
+ "ready": true,
+ "loadMs": 2738,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 57,
+  "layers": {
+   "rail": 21,
+   "metro": 21,
+   "people": 60,
+   "grass": 60,
+   "signs": 96,
+   "boats": 96,
+   "traffic": 102,
+   "docks": 143,
+   "props": 315,
+   "landmarks": 396,
+   "heroes": 468,
+   "hero-ouchy": 490,
+   "hero-gare": 504,
+   "audio": 553,
+   "hero-palud": 719,
+   "hero-flon": 728,
+   "trees": 786,
+   "horizon": 1166,
+   "sky": 1365,
+   "terrain": 1426,
+   "buildings": 1551,
+   "hero-stfrancois": 1582,
+   "water": 1912,
+   "clouds": 2092,
+   "roads": 2251
+  },
+  "colliders": {
+   "traffic": 101,
+   "metro": 101,
+   "roads": 134,
+   "docks": 143,
+   "heroes": 468,
+   "rail": 469,
+   "hero-ouchy": 483,
+   "hero-gare": 504,
+   "hero-stfrancois": 515,
+   "hero-flon": 522,
+   "hero-palud": 555,
+   "props": 598,
+   "trees": 786,
+   "buildings": 1039
+  },
+  "ready": 2455,
+  "warmup": 57
+ },
+ "errors": [],
+ "frames": 200,
+ "loaded": {
+  "requests": 166,
+  "bytes": 25286429,
+  "failed": 0
+ },
+ "render": {
+  "calls": 108,
+  "triangles": 4194055,
+  "geometries": 318,
+  "textures": 266
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/flon/x15-europe-metro-train.png",
+   "calls": 148,
+   "triangles": 5311982,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x16-pont-chauderon-clean.png",
+   "calls": 125,
+   "triangles": 4728138,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/flon/x17-montbenon-palais-casino.png",
+   "calls": 108,
+   "triangles": 4194055,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

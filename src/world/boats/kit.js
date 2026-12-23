@@ -304,7 +304,7 @@ function buildMooring(b, fm, type) {
       b.tube([[x, y - 0.08, zAt(t)], [side * deckX(fm, t) * 0.97, y + 0.05, zAt(t)]], 0.008, 3, PART.ROPE, F);
     }
     // bow lines down to the pontoon, stern lines back to the piles
-    b.tube([[side * 0.15, deckY(fm, 0.02) + 0.05, zAt(0.02)], [side * 0.9, 0.5, -6.2]], 0.012, 3, PART.ROPE, L);
+    b.tube([[side * 0.15, deckY(fm, 0.02) + 0.05, zAt(0.02)], [side * 0.55, 0.75, -5.6], [side * 0.9, 0.5, -6.2]], 0.012, 3, PART.ROPE, L, { aux: (p) => (p[2] < -6 ? 3 : 0) });
     b.tube([[side * deckX(fm, 1) * 0.8, deckY(fm, 1) + 0.03, zAt(1) - 0.1], [side * 1.6, 0.4, 8.0]], 0.012, 3, PART.ROPE, L);
   }
   if (fm === 'sail') b.tube([[1.65, -0.5, 8.1], [1.65, 1.05, 8.1]], 0.15, 8, PART.PILE, L, { cap: true });

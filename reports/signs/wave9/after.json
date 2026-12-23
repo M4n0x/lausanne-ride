@@ -1,0 +1,163 @@
+{
+ "ready": true,
+ "loadMs": 2115,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 15,
+  "layers": {
+   "hero-lakeside": 0,
+   "landmarks": 22,
+   "signs": 30,
+   "docks": 37,
+   "grass": 38,
+   "horizon": 93,
+   "traffic": 93,
+   "boats": 94,
+   "rail": 94,
+   "metro": 94,
+   "people": 113,
+   "trees": 258,
+   "heroes": 294,
+   "audio": 300,
+   "props": 415,
+   "hero-ouchy": 439,
+   "hero-flon": 442,
+   "hero-gare": 449,
+   "hero-palud": 504,
+   "buildings": 634,
+   "sky": 822,
+   "water": 927,
+   "terrain": 1006,
+   "hero-stfrancois": 1015,
+   "clouds": 1225,
+   "roads": 1502
+  },
+  "colliders": {
+   "hero-lakeside": 0,
+   "rail": 2,
+   "hero-ouchy": 2,
+   "hero-stfrancois": 2,
+   "traffic": 21,
+   "trees": 30,
+   "docks": 37,
+   "hero-gare": 38,
+   "heroes": 41,
+   "hero-palud": 65,
+   "metro": 94,
+   "roads": 97,
+   "hero-flon": 114,
+   "buildings": 168,
+   "props": 194
+  },
+  "ready": 1615,
+  "warmup": 34
+ },
+ "errors": [],
+ "frames": 180,
+ "loaded": {
+  "requests": 168,
+  "bytes": 41692883,
+  "failed": 0
+ },
+ "render": {
+  "calls": 122,
+  "triangles": 4107860,
+  "geometries": 211,
+  "textures": 290
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [
+  "setCamera: page.evaluate: TypeError: Cannot read properties of undefined (reading 'setCamera')\n    at eval (eval at evaluate (:377:30), <anonymous>:1:22)\n    at UtilityScript.evaluate (<anonymous>:379:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:47)"
+ ],
+ "shots": [
+  {
+   "file": "reports/signs/wave9/after/qa-stf03-bourg.png",
+   "calls": 147,
+   "triangles": 5170437,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/after/qa-stf22-douane.png",
+   "calls": 138,
+   "triangles": 4896409,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/after/qa-old21-palud.png",
+   "calls": 165,
+   "triangles": 4775334,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/after/qa-old05-haldimand.png",
+   "calls": 127,
+   "triangles": 4717632,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/after/qa-flon27-europe.png",
+   "calls": 110,
+   "triangles": 4850921,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/after/s-PathéFlon-18.png",
+   "player": null
+  },
+  {
+   "file": "reports/signs/wave9/after/s-BrasserieBelleville-9.png",
+   "calls": 114,
+   "triangles": 5047443,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/signs/wave9/after/s-Mangiobevo-10.png",
+   "calls": 122,
+   "triangles": 4107860,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

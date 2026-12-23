@@ -106,3 +106,141 @@ test('hedges decode to plausible segments', () => {
     assert.ok(s.width >= 0.5 && s.width <= 1.7);
   }
 });
+
+test('paved squares have no grass; the lawns cut out of them do', () => {
+  const buf = zlib.gunzipSync(fs.readFileSync(new URL('../public/data/roads/areas.bin.gz', import.meta.url)));
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  const dv = new DataView(ab);
+  const groups = dv.getInt32(0, true);
+  let off = 4 + groups * 12, n = 0, bad = 0;
+  for (let g = 0; g < groups; g++) {
+    const nv = dv.getInt32(8 + g * 12, true), nt = dv.getInt32(12 + g * 12, true);
+    const xz = new Int16Array(ab.slice(off, off + nv * 4));
+    off += nv * 4; if (off % 4) off += 4 - (off % 4);
+    const idx = new Uint32Array(ab.slice(off, off + nt * 12));
+    off += nt * 12;
+    for (let t = 0; t < nt; t++) {
+      let x = 0, z = 0;
+      for (let k = 0; k < 3; k++) { x += xz[idx[t * 3 + k] * 2] / 60; z += xz[idx[t * 3 + k] * 2 + 1] / 60; }
+      n++;
+      if (densityAt(mask, x, z) > 0.5) bad++;
+    }
+  }
+  assert.ok(n > 1000 && bad / n < 0.01, `${bad} of ${n} paved triangles have grass`);
+  const lawnsFile = new URL('../data-raw/roads-real/lawns.json', import.meta.url);
+  if (!fs.existsSync(lawnsFile)) return; // raw cache is gitignored
+  let cells = 0, green = 0;
+  for (const r of JSON.parse(fs.readFileSync(lawnsFile, 'utf8')).lawns) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); }
+    for (let z = Math.floor(z0) + 0.5; z < z1; z++) for (let x = Math.floor(x0) + 0.5; x < x1; x++) {
+      let inside = false;
+      for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+        if ((r[i + 1] > z) !== (r[j + 1] > z) && x < r[i] + (z - r[i + 1]) * (r[j] - r[i]) / (r[j + 1] - r[i + 1])) inside = !inside;
+      }
+      if (!inside) continue;
+      cells++;
+      if (densityAt(mask, x, z) > 0.5) green++;
+    }
+  }
+  assert.ok(green / cells > 0.75, `${green}/${cells} road-cut lawn cells have grass`);
+});
+
+test('hedges are not the low skirts of tree crowns', async () => {
+  const { parseTrees, CROWN_BASE } = await import('../src/world/trees/format.js');
+  const tb = zlib.gunzipSync(fs.readFileSync(new URL('../public/data/trees/trees.bin.gz', import.meta.url)));
+  const trees = parseTrees(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.byteLength));
+  const grid = new Map();
+  trees.forEach((t) => {
+    const key = `${Math.floor(t.x / 20)},${Math.floor(t.z / 20)}`;
+    (grid.get(key) ?? grid.set(key, []).get(key)).push(t);
+  });
+  const h = parseHedges(zlib.gunzipSync(fs.readFileSync(new URL(meta.hedges, DIR))));
+  let skirts = 0;
+  for (const s of h) {
+    const mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2;
+    const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = Math.max(dx * dx + dz * dz, 1e-6);
+    let hit = false;
+    for (let j = -1; j <= 1 && !hit; j++) for (let i = -1; i <= 1 && !hit; i++) {
+      for (const t of grid.get(`${Math.floor(mx / 20) + i},${Math.floor(mz / 20) + j}`) ?? []) {
+        const u = Math.min(1, Math.max(0, ((t.x - s.x0) * dx + (t.z - s.z0) * dz) / l2));
+        const d = Math.hypot(t.x - s.x0 - u * dx, t.z - s.z0 - u * dz);
+        // crownR = radius × 1.1 (trees/colliders.js); crown bottom at hedge height = a skirt, not a hedge
+        if (d < t.radius * 1.1 + s.width / 2 - 0.4 && t.height * CROWN_BASE[t.type] < s.height + 1.1) { hit = true; break; }
+      }
+    }
+    if (hit) skirts++;
+  }
+  assert.ok(skirts / h.length < 0.01, `${skirts} of ${h.length} hedges sit in a low tree crown`);
+});
+
+test('hedge leaf cards are small (street-scale leaves) and cover the whole hedge', async () => {
+  const { cardLayout } = await import('../src/world/grass/format.js');
+  const prof = [[-0.5, 0], [-0.5, 1], [0.5, 1], [0.5, 0]], pn = [[-1, 0], [-0.7, 0.7], [0.7, 0.7], [1, 0]];
+  const L = cardLayout(560, prof, pn, 7, [0.3, 0.5]);
+  const xs = new Set();
+  for (let k = 0; k < 560; k++) {
+    const size = L[k * 11 + 6];
+    assert.ok(size >= 0.3 && size <= 0.5, `card ${size} m`);
+    xs.add(Math.min(19, Math.floor(L[k * 11] * 20)));
+  }
+  assert.equal(xs.size, 20, 'every 5 % of the length has cards');
+});
+
+const ROADS = JSON.parse(fs.readFileSync(new URL('../public/data/roads/roads.json', import.meta.url), 'utf8')).ways
+  .filter((w) => !w.tunnel && !w.indoor && !w.area && w.pts.length >= 4);
+
+test('no grass on carriageways, crossings or bridge decks (visual QA stfrancois-05)', () => {
+  let n = 0, bad = 0;
+  for (const w of ROADS) {
+    if (['footway', 'path', 'track', 'steps', 'cycleway', 'bridleway'].includes(w.kind)) continue;
+    const p = w.pts;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const L = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
+      for (let t = 0; t < L; t += 2) {
+        const x = p[i] + (p[i + 2] - p[i]) * t / L, z = p[i + 1] + (p[i + 3] - p[i + 1]) * t / L;
+        if (Math.abs(x) > 1240 || Math.abs(z) > 1490) continue;
+        n++;
+        if (densityAt(mask, x, z) > 0.3) bad++;
+      }
+    }
+  }
+  assert.ok(bad / n < 0.002, `${bad} of ${n} carriageway samples have grass`);
+  // the zebra crossing at the east end of the Grand-Pont (traced as a 'lawn' by the roads data)
+  for (const [x, z] of [[-142, -620], [-140, -618], [-144, -622]]) assert.ok(densityAt(mask, x, z) < 0.2, `grass at ${x},${z}`);
+});
+
+test('hedges stand clear of carriageways (visual QA gare-13)', () => {
+  const h = parseHedges(zlib.gunzipSync(fs.readFileSync(new URL(meta.hedges, DIR))));
+  const grid = new Map();
+  ROADS.forEach((w, k) => {
+    const p = w.pts;
+    for (let i = 0; i < p.length; i += 2) {
+      const key = `${Math.floor(p[i] / 30)},${Math.floor(p[i + 1] / 30)}`;
+      const l = grid.get(key) ?? grid.set(key, new Set()).get(key);
+      l.add(k);
+    }
+  });
+  const segD = (px, pz, ax, az, bx, bz) => {
+    const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / Math.max(dx * dx + dz * dz, 1e-9)));
+    return Math.hypot(px - ax - t * dx, pz - az - t * dz);
+  };
+  let bad = 0;
+  for (const s of h) {
+    const near = new Set();
+    for (const [x, z] of [[s.x0, s.z0], [s.x1, s.z1]]) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++)
+      for (const k of grid.get(`${Math.floor(x / 30) + i},${Math.floor(z / 30) + j}`) ?? []) near.add(k);
+    let hit = false;
+    for (const k of near) {
+      const w = ROADS[k], p = w.pts;
+      for (let i = 0; i + 3 < p.length && !hit; i += 2) {
+        for (const [x, z] of [[s.x0, s.z0], [(s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2], [s.x1, s.z1]]) {
+          if (segD(x, z, p[i], p[i + 1], p[i + 2], p[i + 3]) < w.width / 2 + s.width / 2) { hit = true; break; }
+        }
+      }
+      if (hit) break;
+    }
+    if (hit) bad++;
+  }
+  assert.ok(bad / h.length < 0.005, `${bad} of ${h.length} hedges overlap a way`);
+});

@@ -1,0 +1,119 @@
+// Traffic: the parked-car placement validator (src/world/traffic/placement.js, pipeline/traffic/validate.mjs)
+// and the moving traffic against the parked cars.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseParked, parseLines, TYPES, BUS_SECTIONS, isBus } from '../src/world/traffic/format.js';
+import { createTraffic } from '../src/world/traffic/sim.js';
+import { carBox, boxGap, buildRules, createChecker, validateParked, violations, createCarIndex, GAP_CARS } from '../src/world/traffic/placement.js';
+import { loadPlacementEnv, readJSON } from '../pipeline/traffic/placement-env.mjs';
+
+const env = await loadPlacementEnv({ slack: true });
+const PARKED = parseParked(readJSON('public/data/traffic/parked.json'));
+const LINES = parseLines(readJSON('public/data/traffic/lines.json'));
+const D = Math.PI / 180;
+
+test('placement: box gap', () => {
+  const a = carBox({ x: 0, z: 0, heading: 0, type: 0 }, 0, false);
+  const b = carBox({ x: 1.79 + 1, z: 0, heading: 0, type: 0 }, 0, false);
+  assert.ok(Math.abs(boxGap(a, b) - 1) < 1e-6);
+  assert.equal(boxGap(a, carBox({ x: 1, z: 1, heading: 30 * D, type: 1 }, 0, false)), 0);
+  // nose to tail, one rotated by 90°
+  const c = carBox({ x: 0, z: -(4.28 / 2 + 0.6 + 1.79 / 2), heading: 90 * D, type: 0 }, 0, false);
+  assert.ok(Math.abs(boxGap(a, c) - 0.6) < 1e-6, String(boxGap(a, c)));
+});
+
+test('placement: rules on a synthetic street (lane, kerb alignment, car gaps)', () => {
+  // one two-way residential street along +x (lanes 1.375 m either side of the centreline)
+  const net = { kinds: [], junctions: [{ x: 0, z: 0 }, { x: 100, z: 0 }], links: [{ a: 0, b: 1, kind: 'residential', width: 5.5, lf: 1, lb: 1, speed: 30 / 3.6, flags: 0, pts: [0, 0, 100, 0], ys: null }] };
+  const check = createChecker(buildRules({ net, roads: { ways: [] } }));
+  const E = 90 * D;
+  assert.equal(check({ x: 50, z: 0, heading: 0, type: 1 }), 'lane', 'across the road');
+  assert.equal(check({ x: 50, z: 3.4, heading: E, type: 1 }), 'lane', 'parallel but in the lane');
+  assert.equal(check({ x: 50, z: 4.0, heading: E, type: 1 }), null, 'parallel at the kerb');
+  assert.equal(check({ x: 50, z: 5.4, heading: 30 * D, type: 1 }), 'angle', 'at an angle next to the lane');
+  assert.equal(check({ x: 50, z: 5.4, heading: 45 * D, type: 1 }), null, 'diagonal bay');
+  const cars = [
+    { x: 30, z: 4.0, heading: E, type: 1, colour: 0 },
+    { x: 34, z: 4.0, heading: E, type: 2, colour: 0 },   // overlaps the first: moves back or goes
+    { x: 60, z: 3.5, heading: E, type: 4, colour: 0 },   // van in the lane: moves to the kerb
+    { x: 70, z: 0.5, heading: 0, type: 3, colour: 0 },   // across the road: dropped
+  ];
+  const res = validateParked(cars, check);
+  assert.equal(violations(res.cars, check).length, 0);
+  assert.ok(!res.cars.some((c) => c.x === 70), 'car across the road dropped');
+  assert.ok(res.cars.some((c) => Math.abs(c.x - 60) < 2 && c.z >= 3.5), 'van moved out of the lane');
+  const idx = createCarIndex();
+  for (const c of res.cars) { assert.ok(idx.gap(c) >= GAP_CARS, 'cars ≥ 0.5 m apart'); idx.add(c); }
+});
+
+test('placement: shipped parked cars pass every rule', () => {
+  assert.ok(PARKED.length > 800, `${PARKED.length} parked cars (in the map bounds)`);
+  assert.ok(env.obstacles.n > 50000, `${env.obstacles.n} obstacles`);
+  const v = violations(PARKED, env.check);
+  const by = {};
+  for (const x of v) by[x.reason] = (by[x.reason] || 0) + 1;
+  assert.equal(v.length, 0, `violations ${JSON.stringify(by)} e.g. ${JSON.stringify(v.slice(0, 3))}`);
+});
+
+/** body boxes of a moving vehicle (car: one; bus: one per section) */
+function movingBoxes(c) {
+  const out = [];
+  if (!isBus(c.type)) {
+    const T = TYPES[c.type], off = T.WB / 2 + T.FO - T.L / 2;
+    out.push(carBox({ x: c.x + Math.sin(c.heading) * off, z: c.z - Math.cos(c.heading) * off, heading: c.heading, type: c.type }, 0, true));
+    return out;
+  }
+  const secs = BUS_SECTIONS[c.type], T = TYPES[c.type];
+  const box = (x, z, h, L, ahead) => ({ x: x + Math.sin(h) * ahead, z: z - Math.cos(h) * ahead, h, dx: Math.sin(h), dz: -Math.cos(h), hl: L / 2, hw: T.W / 2 + 0.1 });
+  out.push(box(c.x, c.z, c.heading, secs[0].L, T.WB / 2 + T.FO - secs[0].L / 2));
+  secs.slice(1).forEach((s, k) => { const o = c.secs[k]; out.push(box(o.x, o.z, o.h, s.L, s.axles[0] - s.L / 2)); });
+  return out;
+}
+
+test('placement: moving traffic never spawns in or drives through parked cars or each other', (t) => {
+  const parked = createCarIndex();
+  for (const c of PARKED) parked.add(c);
+  const near = (b) => {
+    let d = Infinity;
+    // parked index stores body boxes (no mirrors); the moving box has its mirrors
+    for (const o of parked.boxes) if (Math.abs(o.x - b.x) < 16 && Math.abs(o.z - b.z) < 16) d = Math.min(d, boxGap(b, o));
+    return d;
+  };
+  const views = [
+    { x: -535.4, z: 661.6 },  // Rue du Liseron (perpendicular bays both sides)
+    { x: -466.4, z: 513.2 },  // Avenue d'Ouchy
+    { x: 87.0, z: -748.7 },   // Rue Centrale
+    { x: -625, z: -1021 },    // Chauderon
+  ];
+  let minParked = Infinity, minSpawn = Infinity, samples = 0, spawned = 0;
+  let worst = null;
+  for (const view of views) {
+    const sim = createTraffic(env.net, { seed: 5, maxCars: 150, maxBuses: 10, lines: LINES.lines, heightAt: () => 0, radius: 260 });
+    const seen = new Set();
+    for (let f = 0; f < 30 * 90; f++) {
+      sim.step(1 / 30, view);
+      const fresh = sim.cars.filter((c) => !seen.has(c.id));
+      for (const c of fresh) {
+        seen.add(c.id); spawned++;
+        const bs = movingBoxes(c);
+        for (const o of sim.cars) {
+          if (o === c) continue;
+          for (const b of bs) for (const ob of movingBoxes(o)) minSpawn = Math.min(minSpawn, boxGap(b, ob));
+        }
+      }
+      if (f % 3) continue;
+      for (const c of sim.cars) {
+        if (Math.hypot(c.x - view.x, c.z - view.z) > 260) continue;
+        for (const b of movingBoxes(c)) {
+          const d = near(b);
+          samples++;
+          if (d < minParked) { minParked = d; worst = { x: +c.x.toFixed(1), z: +c.z.toFixed(1), type: c.type, el: c.els[c.ci].type }; }
+        }
+      }
+    }
+  }
+  t.diagnostic(`spawns ${spawned}, samples ${samples}, min spawn gap ${minSpawn.toFixed(2)} m, closest pass to parked ${minParked.toFixed(2)} m`);
+  assert.ok(spawned > 100 && samples > 10000, `${spawned} spawns, ${samples} samples`);
+  assert.ok(minSpawn > 0.5, `spawn gap to other vehicles ${minSpawn.toFixed(2)} m`);
+  assert.ok(minParked > 0.1, `closest pass to a parked car ${minParked.toFixed(2)} m at ${JSON.stringify(worst)}`);
+});

@@ -1,0 +1,922 @@
+[
+ {
+  "name": "p000-place-des-pionnieres",
+  "x": -158.7,
+  "z": -742.9,
+  "heading": -0.414,
+  "street": "Place des Pionnières",
+  "way": 1240091226,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p001-rue-centrale",
+  "x": -155.7,
+  "z": -708.8,
+  "heading": 1.244,
+  "street": "Rue Centrale",
+  "way": 23406965,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p002-rue-grand-saint-jean",
+  "x": -152.5,
+  "z": -789.8,
+  "heading": 1.729,
+  "street": "Rue Grand-Saint-Jean",
+  "way": 23406875,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p003-rue-de-la-louve",
+  "x": -134.5,
+  "z": -811.5,
+  "heading": -0.197,
+  "street": "Rue de la Louve",
+  "way": 109811846,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p004-place-pepinet",
+  "x": -121.5,
+  "z": -762.9,
+  "heading": 2.824,
+  "street": "Place Pépinet",
+  "way": 47433617,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p005-place-de-la-louve",
+  "x": -97.6,
+  "z": -819,
+  "heading": 1.237,
+  "street": "Place de la Louve",
+  "way": 345026555,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p006-rue-centrale",
+  "x": -85.5,
+  "z": -732.8,
+  "heading": 1.269,
+  "street": "Rue Centrale",
+  "way": 5118834,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p007-rue-du-petit-saint-jean",
+  "x": -83,
+  "z": -773.5,
+  "heading": -0.785,
+  "street": "Rue du Petit-Saint-Jean",
+  "way": 44387764,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p008-rue-du-pont",
+  "x": -49.2,
+  "z": -817.7,
+  "heading": 0.025,
+  "street": "Rue du Pont",
+  "way": 5119065,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p009-rue-centrale",
+  "x": -42.3,
+  "z": -745.4,
+  "heading": -1.826,
+  "street": "Rue Centrale",
+  "way": 5118834,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p010-rue-du-pont",
+  "x": -40,
+  "z": -774,
+  "heading": 2.811,
+  "street": "Rue du Pont",
+  "way": 5119065,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p011-rue-saint-francois",
+  "x": -14.6,
+  "z": -725.3,
+  "heading": -0.495,
+  "street": "Rue Saint-François",
+  "way": 5119067,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p012-rue-centrale",
+  "x": -5.6,
+  "z": -751.1,
+  "heading": 1.532,
+  "street": "Rue Centrale",
+  "way": 79212497,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p013-rue-centrale",
+  "x": 39.4,
+  "z": -750.5,
+  "heading": -1.536,
+  "street": "Rue Centrale",
+  "way": 79212497,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p014-rue-du-rotillon",
+  "x": 47.3,
+  "z": -707.6,
+  "heading": 0.66,
+  "street": "Rue du Rôtillon",
+  "way": 45780262,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p015-rue-mercerie",
+  "x": 82.7,
+  "z": -815.8,
+  "heading": 1.406,
+  "street": "Rue Mercerie",
+  "way": 148395156,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p016-rue-centrale",
+  "x": 84.3,
+  "z": -748.8,
+  "heading": 1.609,
+  "street": "Rue Centrale",
+  "way": 79212497,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p017-rue-du-rotillon",
+  "x": 90.4,
+  "z": -698.2,
+  "heading": -1.185,
+  "street": "Rue du Rôtillon",
+  "way": 45780262,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p018-rue-centrale",
+  "x": 129.3,
+  "z": -747.9,
+  "heading": -1.55,
+  "street": "Rue Centrale",
+  "way": 79212497,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p019-rue-du-rotillon",
+  "x": 133.2,
+  "z": -697.1,
+  "heading": 1.025,
+  "street": "Rue du Rôtillon",
+  "way": 45780262,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p020-pont-charles-bessieres",
+  "x": 155.2,
+  "z": -816.6,
+  "heading": -0.743,
+  "street": "Pont Charles-Bessières",
+  "way": 5119054,
+  "kind": "unclassified",
+  "bridge": false
+ },
+ {
+  "name": "p021-escaliers-des-grandes-roches",
+  "x": 169.2,
+  "z": -778.1,
+  "heading": 3.096,
+  "street": "Escaliers des Grandes-Roches",
+  "way": 713539284,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p022-rue-saint-martin",
+  "x": 178,
+  "z": -743.6,
+  "heading": 1.48,
+  "street": "Rue Saint-Martin",
+  "way": 919950622,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p023-rue-cheneau-de-bourg",
+  "x": 186.8,
+  "z": -708.7,
+  "heading": 0,
+  "street": "Rue Cheneau-de-Bourg",
+  "way": 5118837,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p024-rue-saint-martin",
+  "x": 211.6,
+  "z": -778.4,
+  "heading": -2.57,
+  "street": "Rue Saint-Martin",
+  "way": 1088690320,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p025-rue-saint-martin",
+  "x": 232.2,
+  "z": -818.3,
+  "heading": 0.382,
+  "street": "Rue Saint-Martin",
+  "way": 1088690320,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p026-rue-caroline",
+  "x": 259.4,
+  "z": -733.3,
+  "heading": 0.769,
+  "street": "Rue Caroline",
+  "way": 27336723,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p027-rue-philippe-francois-de-lan",
+  "x": 265.6,
+  "z": -696.6,
+  "heading": 2.405,
+  "street": "Rue Philippe-François-de-Langallerie",
+  "way": 8019815,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p028-rue-caroline",
+  "x": 305,
+  "z": -768.2,
+  "heading": 1.345,
+  "street": "Rue Caroline",
+  "way": 923819740,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p029-rue-marterey",
+  "x": 344.1,
+  "z": -706.9,
+  "heading": -2.341,
+  "street": "Rue Marterey",
+  "way": 29992432,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p030-rue-caroline",
+  "x": 360,
+  "z": -780,
+  "heading": -2.045,
+  "street": "Rue Caroline",
+  "way": 541305731,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p031-rue-marterey",
+  "x": 378.5,
+  "z": -735.9,
+  "heading": -2.14,
+  "street": "Rue Marterey",
+  "way": 29992432,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p032-rue-de-l-ancienne-douane",
+  "x": 394.6,
+  "z": -784.5,
+  "heading": 3.011,
+  "street": "Rue de l'Ancienne-Douane",
+  "way": 15546210,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p033-rue-charles-augustin-sainte-",
+  "x": 413.9,
+  "z": -718.2,
+  "heading": -0.72,
+  "street": "Rue Charles-Augustin-Sainte-Beuve",
+  "way": 15538098,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p034-rue-marterey",
+  "x": 415.3,
+  "z": -761.7,
+  "heading": -2.205,
+  "street": "Rue Marterey",
+  "way": 5118835,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p035-rue-charles-augustin-sainte-",
+  "x": 452.9,
+  "z": -696.4,
+  "heading": 2.017,
+  "street": "Rue Charles-Augustin-Sainte-Beuve",
+  "way": 15538098,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p036-rue-marterey",
+  "x": 455.2,
+  "z": -781.8,
+  "heading": -1.867,
+  "street": "Rue Marterey",
+  "way": 112208658,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p037-place-de-l-ours",
+  "x": 481.6,
+  "z": -815.8,
+  "heading": 2.492,
+  "street": "Place de l'Ours",
+  "way": 304109910,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p038-passage-vincent-perdonnet",
+  "x": 494.7,
+  "z": -730.1,
+  "heading": 0.121,
+  "street": "Passage Vincent-Perdonnet",
+  "way": 46788218,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p039-passage-vincent-perdonnet",
+  "x": 500.1,
+  "z": -774.8,
+  "heading": -3.028,
+  "street": "Passage Vincent-Perdonnet",
+  "way": 46788218,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p040-avenue-de-bethusy",
+  "x": 530.4,
+  "z": -784.3,
+  "heading": -1.207,
+  "street": "Avenue de Béthusy",
+  "way": 540763254,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p041-avenue-de-bethusy",
+  "x": 579.7,
+  "z": -771.3,
+  "heading": -1.358,
+  "street": "Avenue de Béthusy",
+  "way": 239851119,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p042-rue-mathurin-cordier",
+  "x": 606.3,
+  "z": -797.9,
+  "heading": -2.997,
+  "street": "Rue Mathurin-Cordier",
+  "way": 1352266268,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p043-avenue-de-bethusy",
+  "x": 627.6,
+  "z": -762.9,
+  "heading": 1.708,
+  "street": "Avenue de Béthusy",
+  "way": 239851118,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p044-avenue-de-bethusy",
+  "x": 672.2,
+  "z": -757,
+  "heading": -1.439,
+  "street": "Avenue de Béthusy",
+  "way": 239851118,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p045-avenue-du-tribunal-federal",
+  "x": 676.1,
+  "z": -595.6,
+  "heading": 2,
+  "street": "Avenue du Tribunal-Fédéral",
+  "way": 45580275,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p046-avenue-du-tribunal-federal",
+  "x": 635.1,
+  "z": -614.4,
+  "heading": -1.141,
+  "street": "Avenue du Tribunal-Fédéral",
+  "way": 45580275,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p047-avenue-du-tribunal-federal",
+  "x": 594.2,
+  "z": -633.1,
+  "heading": 2,
+  "street": "Avenue du Tribunal-Fédéral",
+  "way": 45580275,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p048-avenue-du-tribunal-federal",
+  "x": 531.6,
+  "z": -660.7,
+  "heading": 1.985,
+  "street": "Avenue du Tribunal-Fédéral",
+  "way": 465126507,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p049-avenue-du-tribunal-federal",
+  "x": 490.4,
+  "z": -678.7,
+  "heading": -1.135,
+  "street": "Avenue du Tribunal-Fédéral",
+  "way": 465126507,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p050-avenue-mon-repos",
+  "x": 489.3,
+  "z": -551.6,
+  "heading": -0.995,
+  "street": "Avenue Mon-Repos",
+  "way": 334300802,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p051-avenue-mon-repos",
+  "x": 450.5,
+  "z": -574.4,
+  "heading": -1.071,
+  "street": "Avenue Mon-Repos",
+  "way": 334300802,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p052-avenue-mon-repos",
+  "x": 423,
+  "z": -581.8,
+  "heading": 2.118,
+  "street": "Avenue Mon-Repos",
+  "way": 541308420,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p053-avenue-du-tribunal-federal",
+  "x": 417.9,
+  "z": -652.8,
+  "heading": -2.01,
+  "street": "Avenue du Tribunal-Fédéral",
+  "way": 24857526,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p054-avenue-mon-repos",
+  "x": 384.7,
+  "z": -605.3,
+  "heading": 2.132,
+  "street": "Avenue Mon-Repos",
+  "way": 541308420,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p055-rue-etraz",
+  "x": 368.2,
+  "z": -565,
+  "heading": 1.821,
+  "street": "Rue Etraz",
+  "way": 131239512,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p056-rue-philippe-francois-de-lan",
+  "x": 351.5,
+  "z": -630.2,
+  "heading": 2.125,
+  "street": "Rue Philippe-François-de-Langallerie",
+  "way": 541305729,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p057-rue-philippe-francois-de-lan",
+  "x": 325.8,
+  "z": -646.1,
+  "heading": -1.009,
+  "street": "Rue Philippe-François-de-Langallerie",
+  "way": 1544998153,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p058-avenue-du-tribunal-federal",
+  "x": 320.7,
+  "z": -595.8,
+  "heading": 1.165,
+  "street": "Avenue du Tribunal-Fédéral",
+  "way": 550923087,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p059-rue-philippe-francois-de-lan",
+  "x": 297.6,
+  "z": -665.1,
+  "heading": -0.89,
+  "street": "Rue Philippe-François-de-Langallerie",
+  "way": 8019815,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p060-place-benjamin-constant",
+  "x": 284,
+  "z": -581.1,
+  "heading": -1.95,
+  "street": "Place Benjamin-Constant",
+  "way": 44422902,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p061-avenue-benjamin-constant",
+  "x": 259.4,
+  "z": -555.4,
+  "heading": -2.622,
+  "street": "Avenue Benjamin-Constant",
+  "way": 1352266528,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p062-rue-saint-pierre",
+  "x": 238.9,
+  "z": -596.4,
+  "heading": 2.15,
+  "street": "Rue Saint-Pierre",
+  "way": 20571702,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p063-rue-caroline",
+  "x": 238.7,
+  "z": -672.2,
+  "heading": -2.79,
+  "street": "Rue Caroline",
+  "way": 109809840,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p064-rue-caroline",
+  "x": 226.9,
+  "z": -644.7,
+  "heading": -2.665,
+  "street": "Rue Caroline",
+  "way": 1086803342,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p065-rue-de-la-paix",
+  "x": 198.9,
+  "z": -604.1,
+  "heading": 0.634,
+  "street": "Rue de la Paix",
+  "way": 32643743,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p066-rue-cheneau-de-bourg",
+  "x": 182.3,
+  "z": -664.1,
+  "heading": -2.878,
+  "street": "Rue Cheneau-de-Bourg",
+  "way": 5118837,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p067-rue-de-la-paix",
+  "x": 172.2,
+  "z": -567.9,
+  "heading": 0.634,
+  "street": "Rue de la Paix",
+  "way": 32643743,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p068-rue-de-bourg",
+  "x": 154.4,
+  "z": -646,
+  "heading": 1.508,
+  "street": "Rue de Bourg",
+  "way": 79212500,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p069-avenue-benjamin-constant",
+  "x": 144.4,
+  "z": -552.5,
+  "heading": 1.793,
+  "street": "Avenue Benjamin-Constant",
+  "way": 550923103,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p070-rue-du-lion-d-or",
+  "x": 139,
+  "z": -623.6,
+  "heading": 0.252,
+  "street": "Rue du Lion-d'Or",
+  "way": 5119125,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p071-rue-du-lion-d-or",
+  "x": 127.8,
+  "z": -580,
+  "heading": -2.89,
+  "street": "Rue du Lion-d'Or",
+  "way": 5119125,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p072-rue-de-bourg",
+  "x": 109.5,
+  "z": -644.5,
+  "heading": -1.598,
+  "street": "Rue de Bourg",
+  "way": 79212500,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p073-avenue-benjamin-constant",
+  "x": 95.7,
+  "z": -563,
+  "heading": -1.365,
+  "street": "Avenue Benjamin-Constant",
+  "way": 550923108,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p074-galerie-saint-francois",
+  "x": 65.9,
+  "z": -591.4,
+  "heading": 0.258,
+  "street": "Galerie Saint-François",
+  "way": 345573044,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p075-rue-de-bourg",
+  "x": 65.5,
+  "z": -653.8,
+  "heading": 1.817,
+  "street": "Rue de Bourg",
+  "way": 79212500,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p076-avenue-du-theatre",
+  "x": 55.5,
+  "z": -555.2,
+  "heading": -0.884,
+  "street": "Avenue du Théâtre",
+  "way": 8019802,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p077-unnamed",
+  "x": 26,
+  "z": -552.4,
+  "heading": 1.752,
+  "street": null,
+  "way": 340615588,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p078-rue-de-bourg",
+  "x": 20.8,
+  "z": -656.1,
+  "heading": -1.638,
+  "street": "Rue de Bourg",
+  "way": 79212500,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p079-rue-saint-francois",
+  "x": -3.8,
+  "z": -682.5,
+  "heading": 3.062,
+  "street": "Rue Saint-François",
+  "way": 5119067,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p080-place-saint-francois",
+  "x": -7.9,
+  "z": -578.3,
+  "heading": 1.747,
+  "street": "Place Saint-François",
+  "way": 238239023,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p081-place-saint-francois",
+  "x": -25.7,
+  "z": -645.6,
+  "heading": 1.216,
+  "street": "Place Saint-François",
+  "way": 86932035,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p082-place-saint-francois",
+  "x": -40.7,
+  "z": -583.9,
+  "heading": 1.731,
+  "street": "Place Saint-François",
+  "way": 1311290535,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p083-passage-saint-francois",
+  "x": -67.1,
+  "z": -680.1,
+  "heading": 1.836,
+  "street": "Passage Saint-François",
+  "way": 86932047,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p084-place-saint-francois",
+  "x": -67.9,
+  "z": -630,
+  "heading": -1.926,
+  "street": "Place Saint-François",
+  "way": 86932035,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p085-unnamed",
+  "x": -76.2,
+  "z": -580.7,
+  "heading": 1.782,
+  "street": null,
+  "way": 340615588,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p086-passage-saint-francois",
+  "x": -91.1,
+  "z": -656.1,
+  "heading": 3.108,
+  "street": "Passage Saint-François",
+  "way": 86932047,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p087-place-saint-francois",
+  "x": -100.9,
+  "z": -596.2,
+  "heading": 1.856,
+  "street": "Place Saint-François",
+  "way": 8019818,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p088-rue-pepinet",
+  "x": -123.3,
+  "z": -640.9,
+  "heading": -0.296,
+  "street": "Rue Pépinet",
+  "way": 109747025,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p089-rue-pepinet",
+  "x": -131.6,
+  "z": -684.6,
+  "heading": 0.126,
+  "street": "Rue Pépinet",
+  "way": 109747025,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p090-rue-du-grand-pont",
+  "x": -140.1,
+  "z": -617.7,
+  "heading": 2.369,
+  "street": "Rue du Grand-Pont",
+  "way": 5118833,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p091-rue-du-petit-chene",
+  "x": -145.8,
+  "z": -577.4,
+  "heading": 0.371,
+  "street": "Rue du Petit-Chêne",
+  "way": 86932058,
+  "kind": "pedestrian",
+  "bridge": false
+ }
+]

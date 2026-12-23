@@ -1,0 +1,47 @@
+[
+ {
+  "name": "m1-stairs",
+  "teleport": [
+   -8.4,
+   -873,
+   0.2
+  ],
+  "eval": "// First-person head-motion probe: record the real eye target each frame, replay the old (r1: whole vector\n// damped at 25/s) and the new (horizontal immediate, height damped at 25/s) filters over the same path.\nwindow.fpRec = (label) => {\n  const p = __game.ctx.player, out = [];\n  let last = performance.now();\n  const T = new p.model.object3D.position.constructor();\n  const tick = () => {\n    const now = performance.now(), dt = (now - last) / 1000; last = now;\n    p.model.getEye(T); const h = p.renderState.heading;\n    out.push([dt, T.x + Math.sin(h) * 0.03, T.y, T.z - Math.cos(h) * 0.03, p.renderState.speed, p.renderState.x, p.renderState.z]);\n    if (out.length < 400) requestAnimationFrame(tick); else window['rec_' + label] = out;\n  };\n  requestAnimationFrame(tick);\n};\nwindow.fpStats = (label) => {\n  const r = window['rec_' + label]; if (!r) return console.warn('FPSTAT ' + label + ' none');\n  const run = (mode) => { // 0 = r1 world damping, 1 = review-2 patch (horizontal immediate), 2 = bike-relative offset damping\n    let x = r[0][1], y = r[0][2], z = r[0][3], ox = x - r[0][5], oz = z - r[0][6]; const pos = [];\n    for (const [dt, ex, ey, ez, , sx, sz] of r) {\n      const k = 1 - Math.exp(-25 * dt);\n      if (mode === 1) { x = ex; z = ez; } else if (mode === 2) { ox += (ex - sx - ox) * k; oz += (ez - sz - oz) * k; x = sx + ox; z = sz + oz; }\n      else { x += (ex - x) * k; z += (ez - z) * k; }\n      y += (ey - y) * k; pos.push([x, y, z, ex, ey, ez, x - sx, z - sz]);\n    }\n    let v2 = 0, h2 = 0, r2 = 0, lag = 0, n = 0;\n    for (let i = 2; i < pos.length; i++) {\n      const a = pos[i], b = pos[i - 1], c = pos[i - 2];\n      v2 += (a[1] - 2 * b[1] + c[1]) ** 2; h2 += (a[0] - 2 * b[0] + c[0]) ** 2 + (a[2] - 2 * b[2] + c[2]) ** 2;\n      r2 += (a[6] - 2 * b[6] + c[6]) ** 2 + (a[7] - 2 * b[7] + c[7]) ** 2;\n      lag += Math.hypot(a[0] - a[3], a[2] - a[5]); n++;\n    }\n    return { vertJerkMm: +(1000 * Math.sqrt(v2 / n)).toFixed(2), horizJerkMm: +(1000 * Math.sqrt(h2 / n)).toFixed(2), relJerkMm: +(1000 * Math.sqrt(r2 / n)).toFixed(2), meanHorizLagCm: +(100 * lag / n).toFixed(1) };\n  };\n  const sp = r.reduce((a, q) => Math.max(a, q[4]), 0);\n  console.warn('FPSTAT ' + JSON.stringify({ label, frames: r.length, maxSpeed: +sp.toFixed(1), r1: run(0), patch: run(1), now: run(2) }));\n};\nwindow.p=__game.ctx.player;window.mode=(m,i={})=>{p.cameraRig.setMode(m);p.inputOverride=i};mode('first',{throttle:1});fpRec('stairs')",
+  "wait": 7500
+ },
+ {
+  "name": "m1-stairs-b",
+  "eval": "fpStats('stairs')",
+  "wait": 100
+ },
+ {
+  "name": "m2-riponne-descent",
+  "teleport": [
+   -50,
+   -1085,
+   3.14159
+  ],
+  "eval": "mode('first',{throttle:1,boost:true});fpRec('riponne')",
+  "wait": 7500
+ },
+ {
+  "name": "m2-b",
+  "eval": "fpStats('riponne')",
+  "wait": 100
+ },
+ {
+  "name": "m4-palud-cobbles",
+  "teleport": [
+   -50,
+   -842,
+   1.2
+  ],
+  "eval": "mode('first',{throttle:1});fpRec('palud')",
+  "wait": 7500
+ },
+ {
+  "name": "m4-b",
+  "eval": "fpStats('palud')",
+  "wait": 100
+ }
+]

@@ -1,0 +1,42 @@
+[
+ {
+  "name": "w9-flon-14",
+  "teleport": [
+   -469.2,
+   -658.5,
+   1.801
+  ],
+  "eval": "(() => { const p = __game.ctx.player; p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 0, steer: 0 }; })()",
+  "wait": 2500
+ },
+ {
+  "name": "w9-flon-14-riding",
+  "teleport": [
+   -469.2,
+   -658.5,
+   1.801
+  ],
+  "eval": "(() => { const p = __game.ctx.player; p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 0.5, steer: 0 }; })()",
+  "wait": 2500
+ },
+ {
+  "name": "w9-slopes-01",
+  "teleport": [
+   -361,
+   437.5,
+   1.956
+  ],
+  "eval": "(() => { const p = __game.ctx.player; p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 0, steer: 0 }; })()",
+  "wait": 2500
+ },
+ {
+  "name": "w9-ouchy-14",
+  "teleport": [
+   -440,
+   797,
+   1.67
+  ],
+  "eval": "(() => { const p = __game.ctx.player; p.cameraRig.setMode('chase'); p.inputOverride = { throttle: 0, steer: 0 }; })()",
+  "wait": 2500
+ }
+]

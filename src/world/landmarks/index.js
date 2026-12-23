@@ -2,6 +2,8 @@
 import { createTracker } from './logic.js';
 
 const RANGE = 250; // m, label visibility when near the ground
+// ?nohud (clean screenshots, visual QA): no place labels either, like the dock pins
+const NOHUD = typeof location !== "undefined" && new URLSearchParams(location.search).has("nohud");
 const RANGE_MAX = 800; // m, when looking from high up
 const LABEL_PX = 30; // on-screen label height
 const TEX_H = 64;
@@ -101,7 +103,7 @@ export default {
         if (ctx.state === 'ride' && ctx.player?.position) {
           tracker.update(ctx.player.position.x, ctx.player.position.z, ctx.time);
         }
-        root.visible = ctx.state !== 'flyover' && ctx.state !== 'loading';
+        root.visible = !NOHUD && ctx.state !== 'flyover' && ctx.state !== 'loading';
         if (!root.visible) return;
 
         const cam = camera.position;

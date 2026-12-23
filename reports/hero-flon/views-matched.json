@@ -1,0 +1,1 @@
+[{"name": "flon-1", "cam": [-511, 481.2, -811, -519.7, 481.2, -860.2], "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=67.4;c.setViewOffset(1600,1468,0,0,1600,988);c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()", "wait": 2500}]

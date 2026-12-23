@@ -9,7 +9,7 @@ Outputs: public/data/traffic/network.json  car carriageways split at junctions
          reports/traffic/pipeline.json     counts and rejection reasons
 
 Run: .venv/bin/python -I pipeline/traffic/build_traffic.py && .venv/bin/python -I pipeline/traffic/build_wires.py \
-       && node pipeline/traffic/prune.mjs
+       && node pipeline/traffic/validate.mjs   (placement validator: moves / drops violators)
 
 FORMAT (keep in sync with src/world/traffic/format.js)
 network.json: { version, kinds: [..], junctions: [x, z, ...],
@@ -56,7 +56,7 @@ WIDTH = [1.79, 1.83, 1.83, 1.86, 1.90]
 TYPE_W_STREET = [0.30, 0.18, 0.20, 0.25, 0.07]
 TYPE_W_LOT = [0.28, 0.20, 0.22, 0.25, 0.05]
 # colours (index = colour id): white, pearl, silver, grey, anthracite, black, dark blue, red, dark green, beige
-COLOUR_W = [0.20, 0.06, 0.14, 0.16, 0.14, 0.09, 0.09, 0.05, 0.03, 0.04]  # keep in sync with format.js
+COLOUR_W = [0.19, 0.05, 0.12, 0.17, 0.13, 0.15, 0.09, 0.05, 0.03, 0.02]  # keep in sync with format.js
 
 rng = random.Random(1291)
 NPOS = {}
@@ -456,7 +456,7 @@ def main():
                 report['rejected'][why] += 1
                 return False
         for q in placed:
-            if q.distance(fp) < 0.25:
+            if q.distance(fp) < 0.42:  # footprints are padded 0.05 m: ≥ 0.52 m between bodies (validate.mjs wants 0.5)
                 report['rejected']['overlap'] += 1
                 return False
         cs = np.array(fp.exterior.coords)[:4]
@@ -601,7 +601,7 @@ def main():
         if orient == 'parallel':
             pitch = 5.7
         elif orient == 'diagonal':
-            pitch = 3.3
+            pitch = 3.5  # 45° stalls: 3.5 × sin 45° − 1.9 m ≥ 0.5 m between cars
         else:
             pitch = 2.55
         n = max(1, int((L + 0.3) // pitch))

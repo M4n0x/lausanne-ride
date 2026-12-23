@@ -65,7 +65,21 @@ def parse_levels(v):
     return out
 
 
+# narrowest believable carriageway per kind: OSM / Overture widths below this are kerb-to-kerb of something
+# else (QA w9 stfrancois-14: Rue de l'Ancienne-Douane at 1.8 m drew a kerbed mini-road down the street)
+MIN_WIDTH = {'primary': 6.0, 'secondary': 6.0, 'tertiary': 5.0, 'unclassified': 4.0, 'residential': 4.0,
+             'living_street': 3.0, 'service': 2.5}
+
+
 def way_width(kind, t, ovt_width=None):
+    w, src = _way_width(kind, t, ovt_width)
+    lo = MIN_WIDTH.get(kind)
+    if lo and w < lo:
+        return lo, src + '+min'
+    return w, src
+
+
+def _way_width(kind, t, ovt_width=None):
     w = parse_width(t.get('width')) or parse_width(t.get('est_width'))
     if w:
         return w, 'osm:width'
@@ -662,29 +676,87 @@ def bridge_structures(ways, groups, elements, hf, report):
 
 
 # ----------------------------------------------------------------------------------------------
+SETT_SURF = {'sett', 'cobblestone', 'unhewn_cobblestone', 'stone', 'pebblestone'}
+SLAB_SURF = {'paving_stones', 'paving_stones:30', 'concrete:plates', 'concrete', 'paved'}
+GRAVEL_SURF = {'gravel', 'fine_gravel', 'compacted', 'dirt', 'ground', 'earth'}
+AREA_MATS = ['pavers', 'slabs', 'gravel', 'asphalt']   # priority where they overlap ('pavers' = setts)
+
+
+def surface_material(s):
+    if s in SETT_SURF:
+        return 'pavers'
+    if s in SLAB_SURF:
+        return 'slabs'
+    if s in GRAVEL_SURF:
+        return 'gravel'
+    if s == 'asphalt':
+        return 'asphalt'
+    if s in ('grass', 'grass_paver', 'wood'):
+        return None
+    return ''
+
+
 def paver_material(w):
-    t = w['tags']
-    s = t.get('surface')
+    """Area material from the OSM surface: setts ('pavers'), slabs, gravel, asphalt, or None (not paved).
+    Pedestrian areas without a surface are slabs (the usual Swiss square: granite or concrete slabs)."""
     if w['kind'] == 'service':
         return 'asphalt'
-    if s in PAVED_STONE or w['kind'] in ('pedestrian', 'living_street', 'footway', 'platform', 'steps'):
-        return 'pavers'
+    m = surface_material(w['tags'].get('surface'))
+    if m != '':
+        return m
+    if w['kind'] in ('pedestrian', 'living_street', 'footway', 'platform', 'steps'):
+        return 'slabs'
     return 'asphalt'
+
+
+# Squares OSM doesn't outline (orthophoto-traced, local x/z in m) and their material.
+CURATED_SQUARES = {
+    # slabs run from the lawn strips down to the quay edge (the lawns are cut out again by lawns.py)
+    'Place de la Navigation': ('slabs', [(-707, 764), (-690, 766), (-648, 800), (-645, 817), (-652, 838),
+                                         (-660, 846), (-731, 794), (-719, 782)]),
+}
+CURATED_MAT = {24695210: 'slabs'}   # Place de la Riponne: grey slabs over the car park
+
+
+def slab_angle(P):
+    """Direction of the slab courses: the long side of the minimum rotated rectangle, in [0, pi)."""
+    r = P.minimum_rotated_rectangle
+    c = np.array(r.exterior.coords)[:3]
+    e0, e1 = c[1] - c[0], c[2] - c[1]
+    e = e0 if np.hypot(*e0) >= np.hypot(*e1) else e1
+    return float(math.atan2(e[1], e[0]) % math.pi)
 
 
 def build_areas(ways, elements, hf, report):
     """Paved squares: OSM area=yes highways, place=square outlines, curated squares, and 'canyon fills'
     (wall-to-wall paving of pedestrian streets between buildings). Triangulated on the terrain grid."""
-    polys = {'pavers': [], 'asphalt': []}
+    polys = {m: [] for m in AREA_MATS}
     src = collections.Counter()
     for w in ways:
         if w['area'] and not w['hidden'] and not w['bridge'] and len(w['nodes']) >= 4:
+            try:
+                raised = float(str(w['tags'].get('layer', '0')).split(';')[0]) > 0
+            except ValueError:
+                raised = False
+            if raised:
+                # a terrace on a roof (Terrasse Jean-Monnet, layer 1): draped on the ground it ran through the
+                # shops below (QA w9 flon-04); the buildings layer draws the roof
+                src['highway area=yes skipped (layer > 0)'] += 1
+                continue
             P = Polygon(list(zip(w['x'], w['z']))).buffer(0)
-            if P.area > 4:
-                polys[paver_material(w)].append(P)
-                src['highway area=yes'] += 1
+            m = paver_material(w)
+            if P.area > 4 and m:
+                polys[m].append(P)
+                src['highway area=yes ' + m] += 1
     buildings = []
     CURATED = {24695210: 'Place de la Riponne (outline of the square = roof of the Riponne car park)'}
+    for name, (m, pts) in CURATED_SQUARES.items():
+        polys[m].append(Polygon(pts).buffer(0))
+        src['curated ' + name] += 1
+    lines = [(LineString(list(zip(w['x'], w['z']))), paver_material(w)) for w in ways
+             if w['kind'] in ('pedestrian', 'footway', 'living_street') and not w['hidden'] and len(w['nodes']) >= 2
+             and w['tags'].get('surface')]
+    ltree = shapely.STRtree([l for l, _ in lines])
     for e in elements:
         t = e.get('tags') or {}
         if e['type'] != 'way' or len(e.get('geometry') or []) < 4:
@@ -695,8 +767,18 @@ def build_areas(ways, elements, hf, report):
             if np.abs(x).max() < 1300 and np.abs(z).max() < 1550:
                 P = Polygon(list(zip(x, z))).buffer(0)
                 if P.area > 10:
-                    polys['pavers'].append(P)
-                    src['place=square' if e['id'] not in CURATED else 'curated'] += 1
+                    m = CURATED_MAT.get(e['id']) or surface_material(t.get('surface'))
+                    if m == '':
+                        # untagged square: what the paths across it are made of (by length), else slabs
+                        votes = collections.Counter()
+                        for i in ltree.query(P):
+                            l, lm = lines[i]
+                            if lm:
+                                votes[lm] += l.intersection(P).length
+                        m = votes.most_common(1)[0][0] if votes else 'slabs'
+                    if m:
+                        polys[m].append(P)
+                        src[('place=square ' if e['id'] not in CURATED else 'curated ') + m] += 1
         elif 'building' in t and t.get('building') != 'roof' and t.get('layer', '0')[:1] != '-':
             x, z = to_local([p['lon'] for p in g], [p['lat'] for p in g])
             if np.abs(x).min() < 1350 and np.abs(z).min() < 1600:
@@ -726,8 +808,9 @@ def build_areas(ways, elements, hf, report):
             continue
         free = buf.difference(bunion)
         keep = [g for g in getattr(free, 'geoms', [free]) if g.distance(line) < 0.5 and g.area > 4]
-        if keep:
-            polys['pavers'].append(unary_union(keep))
+        m = paver_material(w)
+        if keep and m:
+            polys[m].append(unary_union(keep))
             fills += 1
     src['canyon fills (pedestrian streets between buildings)'] = fills
     report['areaSources'] = dict(src)
@@ -741,16 +824,65 @@ def build_areas(ways, elements, hf, report):
         lawns = unary_union([Polygon(list(zip(r[0::2], r[1::2]))).buffer(0) for r in rings])
         report['lawnsCut'] = {'polygons': len(rings), 'm2': round(lawns.area)}
 
+    # one surface per spot (QA w9 flon-06, oldtown-06, ouchy-05): the ribbons are draped at their own
+    # vertices (± a few cm), the squares exactly on the 2 m grid, so wherever both are drawn one pokes
+    # through the other in jagged patches. Carriageways, stairs and footpaths that only skirt a square are
+    # cut out of it (their ribbon is the surface there, 0.1 m overlap under its edge); footpaths mostly
+    # inside a square are not drawn at all (render.json inSlabs / inArea: the square is the surface).
+    ribbons = []
+    for w in ways:
+        if w['hidden'] or w['bridge'] or w['area'] or w['tunnel'] or len(w['nodes']) < 2:
+            continue
+        if w['tags'].get('footway') == 'crossing':
+            continue
+        ln = LineString(list(zip(w['x'], w['z'])))
+        if ln.length < 0.5:
+            continue
+        ribbons.append((w, ln))
+    rtree = shapely.STRtree([ln for _, ln in ribbons])
+
     out = {}
-    for mat, ps in polys.items():
+    taken = None
+    for mat in AREA_MATS:                      # setts > slabs > gravel > asphalt where they overlap
+        ps = polys[mat]
         if not ps:
             continue
         U = unary_union(ps).buffer(0.2).buffer(-0.2).simplify(0.25)
         if lawns is not None:
             U = U.difference(lawns).buffer(0)
+        if taken is not None:
+            U = U.difference(taken).buffer(0)
+        taken = U if taken is None else unary_union([taken, U])
+        shapely.prepare(U)
+        cut, inside_ids = [], []
+        for i in rtree.query(U):
+            w, ln = ribbons[i]
+            foot = w['kind'] not in MOTOR and w['kind'] != 'steps'
+            frac = ln.intersection(U).length / ln.length
+            if foot and frac >= 0.5:
+                inside_ids.append(w['osm']['id'])          # not drawn: the square is the surface
+            elif frac > 0:
+                cut.append(ln.buffer(max(0.3, w['width'] / 2 - 0.1), cap_style='flat' if w['kind'] == 'steps' else 'round'))
+        if cut:
+            U = U.difference(unary_union(cut)).buffer(0)
+        report.setdefault('areaCuts', {})[mat] = {'ribbonsCut': len(cut), 'pathsInside': len(inside_ids)}
+        report.setdefault('inArea', []).extend(inside_ids)
         clipped = U.intersection(box(-1248, -1498, 1248, 1498))
-        out[mat] = triangulate_draped(clipped, hf)
-        if mat == 'pavers':
+        if mat == 'slabs':
+            # one triangulation per square, each with its slab direction (per-vertex angle)
+            verts, idx, ang = [], [], []
+            for part in getattr(clipped, 'geoms', [clipped]):
+                if part.is_empty or part.geom_type != 'Polygon' or part.area < 1:
+                    continue
+                v, ix = triangulate_draped(part, hf)
+                base = len(verts) // 2
+                verts += v
+                idx += [i + base for i in ix]
+                ang += [slab_angle(part)] * (len(v) // 2)
+            out[mat] = (verts, idx, ang)
+        else:
+            out[mat] = triangulate_draped(clipped, hf)
+        if mat in ('pavers', 'slabs'):
             shapely.prepare(clipped)
             sq = []
             for w in ways:
@@ -759,7 +891,7 @@ def build_areas(ways, elements, hf, report):
                     ln = LineString(list(zip(w['x'], w['z'])))
                     if ln.length > 0 and ln.intersection(clipped).length / ln.length >= 0.6:
                         sq.append(w['osm']['id'])
-            report['inSquare'] = sq
+            report['inSquare' if mat == 'pavers' else 'inSlabs'] = sq
         report.setdefault('areas', {})[mat] = {'m2': round(clipped.area), 'verts': len(out[mat][0]) // 2,
                                                 'tris': len(out[mat][1]) // 3}
     return out
@@ -828,17 +960,23 @@ def triangulate_draped(geom, hf):
 
 
 def write_areas(path, areas):
-    order = ['pavers', 'asphalt']
+    """int32 nGroups, (mat, nVerts, nTris) per group, then per group int16 x,z x20 (padded to 4 B) + uint32
+    indices. Trailer (readers that stop after the groups ignore it): b'ANG1' + uint16 slab angle per
+    'slabs' vertex (0..65535 = 0..pi)."""
+    order = ['pavers', 'asphalt', 'slabs', 'gravel']
     head = [len(order)]
     body = b''
     for i, mat in enumerate(order):
-        v, ix = areas.get(mat, ([], []))
+        a = areas.get(mat, ([], []))
+        v, ix = a[0], a[1]
         head += [i, len(v) // 2, len(ix) // 3]
         q = np.round(np.array(v, dtype=np.float64) * 20).astype('<i2') if v else np.zeros(0, '<i2')
         b = q.tobytes()
         if len(b) % 4:
             b += b'\0' * (4 - len(b) % 4)
         body += b + np.array(ix, dtype='<u4').tobytes()
+    ang = areas.get('slabs', ([], [], []))[2] if 'slabs' in areas else []
+    body += b'ANG1' + np.round(np.array(ang, dtype=np.float64) / math.pi * 65535).clip(0, 65535).astype('<u2').tobytes()
     data = struct.pack(f'<{len(head)}i', *head) + body
     with open(path, 'wb') as f:
         f.write(gzip.compress(data, 9, mtime=0))
@@ -863,7 +1001,8 @@ def main():
         with open(os.path.join(OUT, 'render.json')) as f:
             lift = json.load(f).get('lift', [])          # from the bridge pass of a full run
         sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {
-            'version': 1, 'inSquare': report.get('inSquare', []), 'lift': lift})
+            'version': 1, 'inSquare': report.get('inSquare', []), 'inSlabs': report.get('inSlabs', []),
+            'inArea': sorted(set(report.get('inArea', []))), 'lift': lift})
         print(json.dumps({k: report.get(k) for k in ('areaSources', 'areas', 'lawnsCut')} | {'sizes': sizes}))
         return
 
@@ -909,8 +1048,30 @@ def main():
                       'pts': ap['pts'], 'approach': True})
     bridge_fix.join_hanging(structures, decks, report)
     bridge_fix.clamp_decks(structures, decks, hf, report)
+    bridge_fix.flare_joints(structures, decks, report)
     bridge_fix.postprocess(structures, ways, hf, report)
     bridge_fix.end_seams(ways, hf, report, approaches)
+
+    # a ground way passing through a node of a deck way far above or below it (OSM: Ruelle du Grand-Pont under
+    # the Grand-Pont sidewalks, node 9812552798): the ground way gets its own node id there (9e12 + id) so
+    # the network does not connect two levels; the shared position stays
+    deck_y = {}
+    for w in ways:
+        if w['bridge'] and w.get('ys') is not None:
+            for n, y in zip(w['nodes'], w['ys']):
+                deck_y.setdefault(n, y)
+    split = []
+    for w in ways:
+        if w['bridge'] and w.get('ys') is not None:
+            continue
+        for k, n in enumerate(w['nodes']):
+            # (interior nodes only: a way ending on a deck is an approach, kept connected)
+            if 0 < k < len(w['nodes']) - 1 and n in deck_y and abs(hf.h(w['x'][k], w['z'][k]) - deck_y[n]) > 2.5:
+                w['nodes'] = list(w['nodes'])
+                w['nodes'][k] = 9_000_000_000_000 + n
+                split.append([w['osm']['id'], n])
+    report['levelSplitNodes'] = split
+    print(f'level-split nodes: {len(split)}', split[:10])
 
     # roads.json
     out_ways = []
@@ -958,8 +1119,8 @@ def main():
     areas = build_areas(ways, elements, hf, report)
     sizes['areas.bin.gz'] = write_areas(os.path.join(OUT, 'areas.bin.gz'), areas)
     sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {
-        'version': 1, 'inSquare': report.get('inSquare', []),
-        'lift': [w['osm']['id'] for w in ways if w.get('lift')]})
+        'version': 1, 'inSquare': report.get('inSquare', []), 'inSlabs': report.get('inSlabs', []),
+        'inArea': sorted(set(report.get('inArea', []))), 'lift': [w['osm']['id'] for w in ways if w.get('lift')]})
 
     report['ways'] = len(out_ways)
     report['kinds'] = dict(collections.Counter(w['kind'] for w in ways).most_common())

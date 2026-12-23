@@ -24,9 +24,10 @@ export function createSignAtlas(THREE, keys) {
   g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
   const font = (w, px) => `${w} ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
   keys.forEach((key, i) => {
-    const [name, ls] = key.split('|');
+    const [name, ls, mode] = key.split('|');
     const lines = ls ? ls.split(',') : [];
     const x0 = (i % COLS) * TILE_W, y0 = Math.floor(i / COLS) * TILE_H;
+    if (mode === 'wide') { wideBand(g, x0, y0, name, lines, font); return; }
     g.save();
     g.translate(x0, y0);
     g.fillStyle = '#f4f3ef'; g.fillRect(0, 0, TILE_W, TILE_H);
@@ -71,6 +72,46 @@ export function createSignAtlas(THREE, keys) {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   return tex;
+}
+
+/**
+ * Sign band over a station door (white on anthracite: red "m", line badge, station name), drawn rotated by 90°
+ * down the left WIDE_H px of a tile so it gets the tile's full 384 px length. See wideUv().
+ */
+export const WIDE_H = 46;
+function wideBand(g, x0, y0, name, lines, font) {
+  g.save();
+  g.translate(x0 + WIDE_H, y0);
+  g.rotate(Math.PI / 2); // local u → canvas +y, local v → canvas −x
+  const L = TILE_H, Hh = WIDE_H;
+  g.fillStyle = '#1d1f22'; g.fillRect(0, 0, L, Hh);
+  g.fillStyle = RED; g.fillRect(6, 5, 40, Hh - 10);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.font = font(700, 38); g.fillText('m', 26, Hh - 13);
+  let bx = 54;
+  for (const l of lines) {
+    g.fillStyle = LINE[l] || RED; roundRect(g, bx, 11, 40, Hh - 22, 5); g.fill();
+    g.fillStyle = '#fff'; g.font = font(700, 18); g.fillText(l, bx + 20, Hh - 17);
+    bx += 46;
+  }
+  g.fillStyle = '#f2f2f0'; g.textAlign = 'left'; g.font = font(700, 25);
+  g.fillText(name, bx + 6, Hh - 15, L - bx - 12);
+  g.restore();
+}
+
+/** uv of the four corners of a wide band [bottom-left, bottom-right, top-right, top-left] as seen from the front */
+export function wideUv(i) {
+  const c = i % COLS, r = Math.floor(i / COLS);
+  const W = COLS * TILE_W, H = ROWS * TILE_H, x0 = c * TILE_W, y0 = r * TILE_H;
+  const U = (x) => x / W, V = (y) => 1 - y / H;
+  return [[U(x0 + 1), V(y0 + 1)], [U(x0 + 1), V(y0 + TILE_H - 1)], [U(x0 + WIDE_H - 1), V(y0 + TILE_H - 1)], [U(x0 + WIDE_H - 1), V(y0 + 1)]];
+}
+
+/** uv rect of the red "m" square of a totem tile (for projecting box signs) */
+export function markUv(i) {
+  const c = i % COLS, r = Math.floor(i / COLS), W = COLS * TILE_W, H = ROWS * TILE_H;
+  const x0 = c * TILE_W, y0 = r * TILE_H;
+  return [(x0 + 16) / W, 1 - (y0 + 212) / H, (x0 + 240) / W, 1 - (y0 + 16) / H];
 }
 
 function roundRect(g, x, y, w, h, r) {

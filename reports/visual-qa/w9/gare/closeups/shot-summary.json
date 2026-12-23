@@ -1,0 +1,215 @@
+{
+ "ready": true,
+ "loadMs": 1817,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 38,
+  "layers": {
+   "rail": 12,
+   "metro": 12,
+   "signs": 15,
+   "boats": 15,
+   "people": 37,
+   "grass": 37,
+   "traffic": 37,
+   "landmarks": 77,
+   "docks": 83,
+   "props": 202,
+   "heroes": 291,
+   "hero-gare": 301,
+   "hero-ouchy": 316,
+   "audio": 321,
+   "hero-palud": 458,
+   "hero-flon": 465,
+   "trees": 512,
+   "horizon": 758,
+   "sky": 957,
+   "terrain": 985,
+   "buildings": 1015,
+   "hero-stfrancois": 1048,
+   "clouds": 1287,
+   "water": 1311,
+   "roads": 1487
+  },
+  "colliders": {
+   "traffic": 60,
+   "metro": 60,
+   "roads": 74,
+   "docks": 83,
+   "heroes": 85,
+   "rail": 85,
+   "hero-ouchy": 86,
+   "hero-gare": 292,
+   "hero-stfrancois": 321,
+   "hero-flon": 350,
+   "hero-palud": 368,
+   "props": 433,
+   "trees": 512,
+   "buildings": 636
+  },
+  "ready": 1622,
+  "warmup": 38
+ },
+ "errors": [],
+ "frames": 1451,
+ "loaded": {
+  "requests": 168,
+  "bytes": 25515393,
+  "failed": 0
+ },
+ "render": {
+  "calls": 152,
+  "triangles": 5562545,
+  "geometries": 346,
+  "textures": 266
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu01-gare-facade-center.png",
+   "calls": 151,
+   "triangles": 6074430,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu02-gare-m2-plaza.png",
+   "calls": 161,
+   "triangles": 5329267,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu03-gare-tracks-overview.png",
+   "calls": 146,
+   "triangles": 5194147,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu04-plateforme10-slab.png",
+   "calls": 101,
+   "triangles": 4313860,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu05-fraisse-underpass.png",
+   "calls": 164,
+   "triangles": 5331490,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu06-ouchy-bridge-cliff.png",
+   "calls": 158,
+   "triangles": 5142513,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu07-petit-chene-shops.png",
+   "calls": 146,
+   "triangles": 5099457,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu08-rider-front-3q.png",
+   "calls": 141,
+   "triangles": 5538903,
+   "state": "debug",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu09-first-person-gare.png",
+   "calls": 139,
+   "triangles": 5813801,
+   "state": "ride",
+   "player": {
+    "x": -365,
+    "y": 447.8,
+    "z": -344,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu10-riding-motion-gare.png",
+   "calls": 134,
+   "triangles": 5817008,
+   "state": "ride",
+   "player": {
+    "x": -338.6,
+    "y": 447.7,
+    "z": -337.8,
+    "speed": 4.93
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu11-gare-east-overview.png",
+   "calls": 128,
+   "triangles": 5139536,
+   "state": "debug",
+   "player": {
+    "x": -338.7,
+    "y": 447.7,
+    "z": -337.8,
+    "speed": 4.94
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/gare/closeups/cu12-gare-central-pediment.png",
+   "calls": 152,
+   "triangles": 5562545,
+   "state": "debug",
+   "player": {
+    "x": -338.7,
+    "y": 447.7,
+    "z": -337.8,
+    "speed": 4.94
+   }
+  }
+ ]
+}

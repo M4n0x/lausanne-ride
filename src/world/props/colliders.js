@@ -20,7 +20,7 @@ export async function registerColliders(world, { assets, heightfield }) {
     world.addCircle(x, z, r, { yMin: y - 0.5, yMax: y + h, kind: 'prop', id: 'props' });
     counts.posts++;
   };
-  for (const l of data.lamps) post(l.x, l.z, 0.16, 5.5);
+  data.lamps.forEach((l, i) => post(l.x, l.z, data.lampStyle[i] === 3 ? 0.29 : 0.16, 5.5));
   for (const s of data.shelters) {
     const rx = Math.cos(s.heading), rz = Math.sin(s.heading); // right-hand axis of the shelter
     for (const side of [-1, 1]) post(s.x + rx * side * SHELTER.width / 2, s.z + rz * side * SHELTER.width / 2, 0.18, 2.5);
@@ -35,7 +35,8 @@ export async function registerColliders(world, { assets, heightfield }) {
     const rx = Math.cos(p.heading), rz = Math.sin(p.heading);
     for (const s of [-0.65, 0.65]) post(p.x + rx * s, p.z + rz * s, 0.6, 1.1);
   }
-  for (const p of [...data.stops, ...data.peds, ...data.roadsigns]) post(p.x, p.z, 0.08, 2.8);
+  for (const p of [...data.peds, ...data.roadsigns]) post(p.x, p.z, 0.08, 2.8);
+  for (const p of data.stops) post(p.x, p.z, 0.17, 2.7);
   for (const p of data.postboxes) post(p.x, p.z, 0.28, 1.2);
   for (const p of data.recycling) post(p.x, p.z, 0.95, 1.6);
   for (const p of data.ticketm) post(p.x, p.z, 0.42, 1.8);

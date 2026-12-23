@@ -1,0 +1,52 @@
+[
+{
+"name": "warm",
+"cam": [
+-450,
+420,
+1050,
+-500,
+375,
+820
+],
+"wait": 3000
+},
+{
+"name": "navigation-gardens",
+"eval": "(()=>{const h=window.__game.ctx.heightfield;window.__game.setCamera(-395,h.getHeight(-395,792)+1.6,792,-340,h.getHeight(-340,788)+0.2,788)})()"
+},
+{
+"name": "navigation-chase",
+"teleport": [
+-402.9,
+808,
+1.9
+],
+"eval": "window.__game.ctx.player.cameraRig.setMode('chase')"
+},
+{
+"name": "navigation-hedges",
+"eval": "(()=>{const h=window.__game.ctx.heightfield;window.__game.setCamera(-378,h.getHeight(-378,746)+1.6,746,-412,h.getHeight(-412,733)+0.9,733)})()"
+},
+{
+"name": "elysee-chase",
+"teleport": [
+-60,
+417,
+2.23
+],
+"eval": "window.__game.ctx.player.cameraRig.setMode('chase')"
+},
+{
+"name": "elysee-hedge",
+"eval": "(()=>{const h=window.__game.ctx.heightfield;window.__game.setCamera(-22,h.getHeight(-22,442)+1.6,442,-40,h.getHeight(-40,424)+0.8,424)})()"
+},
+{
+"name": "elysee-close",
+"eval": "(()=>{const h=window.__game.ctx.heightfield;window.__game.setCamera(-32,h.getHeight(-32,432)+1.5,432,-40,h.getHeight(-40,424)+0.9,424)})()"
+},
+{
+"name": "elysee-high",
+"eval": "(()=>{const h=window.__game.ctx.heightfield;window.__game.setCamera(-20,h.getHeight(-20,445)+7,445,-42,h.getHeight(-42,424)+0,424)})()"
+}
+]

@@ -39,10 +39,17 @@ comes from open data or is drawn by us.
   occlusion, bloom and filmic tone mapping, and drifting clouds.
 - **City:** about 2,900 buildings from swissBUILDINGS3D, with roofs taken from the aerial photos.
   Façades follow each building's construction period from the federal building register: old-town
-  houses with shutters, Belle Époque stone, interwar render, post-war concrete, modern glass. Hero
-  models for the cathedral, the covered Escaliers du Marché and the Fontaine de la Justice.
+  houses with shutters, Belle Époque stone, interwar render, post-war concrete, modern glass, with
+  shopfronts and interiors behind the glass. Hand-built models of the landmarks: the cathedral with
+  the Portail Montfalcon, the covered Escaliers du Marché, the Fontaine de la Justice, the Hôtel de
+  Ville, the Palais de Rumine, Château Saint-Maire, Église Saint-Laurent, Saint-François, the Gare,
+  the Flon warehouses, Tour Bel-Air, the Interface Flon, the Château d'Ouchy, the Beau-Rivage Palace,
+  the Hôtel d'Angleterre and Place du Port, the Musée Olympique, Tour Haldimand and the Église
+  Anglaise.
 - **Streets:** roads, squares and stairs from OpenStreetMap, with kerbs, drains and markings. 52
   bridges, among them the Grand-Pont's stone arches, the Pont Chauderon and the Pont Bessières.
+  About 1,000 retaining walls and tunnel portals hold the banks along the steep streets, and sports
+  grounds have their real surfaces and lines.
   Street furniture: tl stops and shelters, traffic lights that cycle, blue street-name plates, road
   signs, post boxes, hydrants and more.
 - **Transport:** tl buses and trolleybuses on their real lines with real destinations ("2 Désert"),
@@ -75,6 +82,12 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
   (`node tools/bench-load.mjs`): the first frame of the flyover shows in about 3.6 s at 25 Mbit/s.
 - **Reality check:** 31 photos of the same viewpoints, laid side by side with game frames
   (`tools/ref-pairs.py`).
+- **Visual QA on the road:** a swarm of Gemini inspectors rides every street of six districts,
+  stopping every 45 m (`tools/road-views.mjs` makes the stops), and logs each visual defect with a
+  crop and an owner (`tools/qa-merge.mjs` merges them). The first pass found 177 issues; the fixer
+  agents worked through them. Codex reviewed the rider and his hands twice; its patches were applied.
+- **Clean console:** `node tools/console-check.mjs <url> --visit start,gare,europe,cathedral` loads
+  the game, teleports through the city and lists any failed request or console error.
 
 `ARCHITECTURE.md` is the contract the agents worked from. `reports/` holds their reports.
 
@@ -83,7 +96,7 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/  (?skipIntro, ?robot=1, ?spawn=dock:gare, ?debug)
-npm test             # node:test, about 250 tests
+npm test             # node:test, about 320 tests
 npm run build        # static site in dist/ (deployed to GitHub Pages by .github/workflows/pages.yml)
 ```
 

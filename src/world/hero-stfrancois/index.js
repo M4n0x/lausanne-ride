@@ -1,0 +1,154 @@
+// hero-stfrancois layer (Wave 8): faithful models of the landmark buildings around Place Saint-François, replacing
+// the generic swissBUILDINGS3D blocks (ARCHITECTURE §5.6 "Building replacement").
+//   - Église Saint-François: molasse walls with tracery windows and buttresses, red tile roofs, the tower's belfry
+//     stage, corner turrets and green copper spire
+//   - Hôtel des Postes (1900), Banque Cantonale Vaudoise (1903) and Place Saint-François 16 (UBS): limestone
+//     palaces with rusticated ground floors, columns, cornices, balustrades, slate mansards and dormers
+// Data: public/data/hero-stfrancois/stfrancois.json (pipeline/hero-stfrancois/build.mjs). Geometry is generated
+// here (build.js, Node-safe) in two LODs: 'near' (within NEAR_DIST of the square) and 'far'. One mesh per material
+// and LOD → ≤ 6 draw calls on screen. CPU per frame: one distance test.
+import { buildStFrancois } from './build.js';
+import { DATA_FILE, HIDDEN_IDS } from './colliders.js';
+import { loadPbrSet } from '../../core/pbr.js';
+
+export const CENTER = { x: -40, z: -575 };
+export const NEAR_DIST = 290; // camera within this distance of the square centre → near LOD (hysteresis ±20 m)
+
+/** set: CC0 PBR set, size: metres per tile, mean: linear mean albedo of the set's albedo map. */
+const MATS = {
+  stone: { set: 'hero-stfrancois-ashlar', size: 3.0, mean: [0.5, 0.5, 0.5], roughness: 0.85 },
+  molasse: { set: 'hero-stfrancois-molasse', size: 3.0, mean: [0.5, 0.5, 0.5], roughness: 0.9 },
+  tiles: { set: 'roof-tiles', size: 2.0, mean: [0.2815, 0.1051, 0.0541], roughness: 0.8 },
+  slate: { set: 'hero-stfrancois-slate', size: 2.0, mean: [0.5, 0.5, 0.5], roughness: 0.7 },
+  paint: { roughness: 0.6 },
+  glass: { roughness: 0.06, metalness: 0.0, side: 'front' },
+};
+
+function createMaterials(ctx) {
+  const { THREE } = ctx;
+  const mats = {};
+  for (const [name, d] of Object.entries(MATS)) {
+    const m = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: d.roughness, metalness: d.metalness ?? 0,
+      side: d.side === 'front' ? THREE.FrontSide : THREE.DoubleSide,
+    });
+    m.name = `hero-stfrancois:${name}`;
+    if (name === 'glass') m.envMapIntensity = 1.4;
+    mats[name] = m;
+    if (d.set) {
+      loadPbrSet(ctx, d.set, { repeat: [1 / d.size, 1 / d.size] }).then((r) => {
+        if (!r || m.userData.disposed) return;
+        const mean = r.source?.meanAlbedo ?? d.mean;
+        Object.assign(m, r.maps);
+        if (r.maps.roughnessMap) m.roughness = 1;
+        if (r.maps.metalnessMap) m.metalness = 1; // ORM blue channel is 0 → dielectric
+        m.color.setRGB(1 / mean[0], 1 / mean[1], 1 / mean[2]); // vertex colour = real albedo
+        m.needsUpdate = true;
+      }).catch((e) => console.warn(`[hero-stfrancois] PBR set ${d.set} unavailable`, e?.message || e));
+    }
+  }
+  return mats;
+}
+
+function toMeshes(THREE, builders, mats, tag) {
+  const out = [];
+  for (const name of Object.keys(MATS)) {
+    const parts = builders.map((b) => b.parts[name]).filter((p) => p && p.pos.n);
+    if (!parts.length) continue;
+    const cat = (k) => {
+      const n = parts.reduce((a, p) => a + p[k].n, 0);
+      const arr = new Float32Array(n);
+      let o = 0;
+      for (const p of parts) { arr.set(p[k].array, o); o += p[k].n; }
+      return arr;
+    };
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(cat('pos'), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(cat('nrm'), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(cat('col'), 3));
+    const uv = new THREE.BufferAttribute(cat('uv'), 2);
+    g.setAttribute('uv', uv);
+    g.setAttribute('uv1', uv);
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mats[name]);
+    m.name = `hero-stfrancois:${tag}:${name}`;
+    m.matrixAutoUpdate = false;
+    m.updateMatrix();
+    m.userData.shadow = name !== 'glass';
+    out.push(m);
+  }
+  return out;
+}
+
+const frame = () => new Promise((r) => setTimeout(r, 0));
+
+export default {
+  name: 'hero-stfrancois',
+  async load(ctx) {
+    const { THREE, scene, assets } = ctx;
+    const data = await assets.loadJSON(DATA_FILE);
+    // hide the generic buildings we replace (ARCHITECTURE §5.6)
+    const ids = data.buildings.flatMap((b) => b.ids);
+    const hidden = (ctx.hiddenBuildings ??= new Set());
+    for (const id of ids) hidden.add(id);
+    ctx.events?.emit?.('buildings:hidden', { ids });
+
+    const root = new THREE.Group();
+    root.name = 'layer:hero-stfrancois';
+    const mats = createMaterials(ctx);
+    const stats = { near: { triangles: 0, drawCalls: 0 }, far: { triangles: 0, drawCalls: 0 }, buildings: {}, ids, buildMs: 0 };
+    // build one building per task (each well under 50 ms), far LOD first (it is what the flyover sees)
+    const lods = {};
+    for (const lod of ['far', 'near']) {
+      const builders = [];
+      for (const bd of data.buildings) {
+        const t0 = performance.now();
+        const { builder, stats: st } = buildStFrancois(data, { lod, only: [bd.key] });
+        stats.buildMs += performance.now() - t0;
+        builders.push(builder);
+        (stats.buildings[bd.key] ??= {})[lod] = st[bd.key];
+        await frame();
+      }
+      const meshes = toMeshes(THREE, builders, mats, lod);
+      const grp = new THREE.Group();
+      grp.name = `hero-stfrancois:${lod}`;
+      for (const m of meshes) {
+        m.castShadow = m.userData.shadow && !!ctx.quality?.shadows;
+        m.receiveShadow = true;
+        stats[lod].triangles += m.geometry.attributes.position.count / 3;
+        stats[lod].drawCalls++;
+        grp.add(m);
+      }
+      lods[lod] = grp;
+      root.add(grp);
+    }
+    stats.buildMs = Math.round(stats.buildMs);
+    lods.near.visible = false;
+    scene.add(root);
+    ctx.heroStFrancois = stats;
+
+    const all = [...lods.near.children, ...lods.far.children];
+    const offQuality = ctx.events?.on?.('quality', (q) => { for (const m of all) m.castShadow = m.userData.shadow && !!q.shadows; });
+    const cam = new THREE.Vector3();
+    let near = false;
+    const update = () => {
+      ctx.camera.getWorldPosition(cam);
+      const d = Math.hypot(cam.x - CENTER.x, cam.z - CENTER.z, Math.max(0, cam.y - 560) * 0.8);
+      const want = near ? d < NEAR_DIST + 20 : d < NEAR_DIST - 20;
+      if (want !== near) { near = want; lods.near.visible = near; lods.far.visible = !near; }
+    };
+    update();
+    return {
+      stats,
+      update,
+      dispose() {
+        if (typeof offQuality === 'function') offQuality();
+        scene.remove(root);
+        for (const m of all) m.geometry.dispose();
+        for (const m of Object.values(mats)) { m.userData.disposed = true; m.dispose(); }
+        for (const id of ids) hidden.delete(id);
+        ctx.events?.emit?.('buildings:hidden', { ids: [] });
+      },
+    };
+  },
+};

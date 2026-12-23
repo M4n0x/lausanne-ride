@@ -1,0 +1,2279 @@
+{
+ "ready": true,
+ "loadMs": 2919,
+ "state": "ride",
+ "timings": {
+  "boot": 0,
+  "heightfield": 64,
+  "layers": {
+   "rail": 18,
+   "metro": 18,
+   "signs": 19,
+   "boats": 24,
+   "people": 57,
+   "grass": 74,
+   "traffic": 75,
+   "docks": 101,
+   "landmarks": 104,
+   "heroes": 208,
+   "props": 376,
+   "hero-gare": 476,
+   "audio": 531,
+   "hero-ouchy": 623,
+   "hero-palud": 693,
+   "trees": 756,
+   "hero-flon": 763,
+   "horizon": 1079,
+   "sky": 1378,
+   "hero-stfrancois": 1499,
+   "terrain": 1532,
+   "buildings": 1573,
+   "water": 2001,
+   "clouds": 2167,
+   "roads": 2348
+  },
+  "colliders": {
+   "traffic": 75,
+   "metro": 75,
+   "roads": 93,
+   "docks": 101,
+   "heroes": 111,
+   "rail": 112,
+   "hero-ouchy": 113,
+   "hero-gare": 114,
+   "hero-stfrancois": 115,
+   "hero-flon": 117,
+   "hero-palud": 532,
+   "props": 587,
+   "trees": 756,
+   "buildings": 961
+  },
+  "ready": 2589,
+  "warmup": 58
+ },
+ "errors": [],
+ "frames": 18175,
+ "loaded": {
+  "requests": 166,
+  "bytes": 25286429,
+  "failed": 0
+ },
+ "render": {
+  "calls": 234,
+  "triangles": 6056532,
+  "geometries": 435,
+  "textures": 265
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/oldtown/p000-rue-pre-du-marche-chase.png",
+   "calls": 92,
+   "triangles": 4893678,
+   "state": "ride",
+   "player": {
+    "x": -349.1,
+    "y": 517.2,
+    "z": -1270.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p000-rue-pre-du-marche-left.png",
+   "calls": 116,
+   "triangles": 5150690,
+   "state": "debug",
+   "player": {
+    "x": -349.1,
+    "y": 517.2,
+    "z": -1270.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p000-rue-pre-du-marche-right.png",
+   "calls": 118,
+   "triangles": 5249632,
+   "state": "debug",
+   "player": {
+    "x": -349.1,
+    "y": 517.2,
+    "z": -1270.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p001-unnamed-chase.png",
+   "calls": 93,
+   "triangles": 4816178,
+   "state": "ride",
+   "player": {
+    "x": -332.6,
+    "y": 512.5,
+    "z": -1199.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p002-avenue-alexandre-vinet-chase.png",
+   "calls": 92,
+   "triangles": 4810171,
+   "state": "ride",
+   "player": {
+    "x": -314.2,
+    "y": 519.9,
+    "z": -1272.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p003-avenue-alexandre-vinet-chase.png",
+   "calls": 96,
+   "triangles": 4564050,
+   "state": "ride",
+   "player": {
+    "x": -255.2,
+    "y": 519.4,
+    "z": -1205,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p003-avenue-alexandre-vinet-left.png",
+   "calls": 158,
+   "triangles": 5228868,
+   "state": "debug",
+   "player": {
+    "x": -255.2,
+    "y": 519.4,
+    "z": -1205,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p003-avenue-alexandre-vinet-right.png",
+   "calls": 96,
+   "triangles": 4447214,
+   "state": "debug",
+   "player": {
+    "x": -255.2,
+    "y": 519.4,
+    "z": -1205,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p004-rue-du-valentin-chase.png",
+   "calls": 201,
+   "triangles": 6065729,
+   "state": "ride",
+   "player": {
+    "x": -211.8,
+    "y": 520.2,
+    "z": -1219.2,
+    "speed": 2.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p005-unnamed-chase.png",
+   "calls": 165,
+   "triangles": 6486630,
+   "state": "ride",
+   "player": {
+    "x": -184.6,
+    "y": 525.8,
+    "z": -1259.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p006-avenue-de-riant-mont-chase.png",
+   "calls": 150,
+   "triangles": 5289665,
+   "state": "ride",
+   "player": {
+    "x": -150.6,
+    "y": 528.2,
+    "z": -1239.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p006-avenue-de-riant-mont-left.png",
+   "calls": 87,
+   "triangles": 4147562,
+   "state": "debug",
+   "player": {
+    "x": -150.6,
+    "y": 528.2,
+    "z": -1239.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p006-avenue-de-riant-mont-right.png",
+   "calls": 184,
+   "triangles": 5301729,
+   "state": "debug",
+   "player": {
+    "x": -150.6,
+    "y": 528.2,
+    "z": -1239.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p007-avenue-de-riant-mont-chase.png",
+   "calls": 101,
+   "triangles": 4480759,
+   "state": "ride",
+   "player": {
+    "x": -110.5,
+    "y": 529.8,
+    "z": -1219.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p008-rue-du-valentin-chase.png",
+   "calls": 97,
+   "triangles": 4334119,
+   "state": "ride",
+   "player": {
+    "x": -97.9,
+    "y": 513.3,
+    "z": -1176.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p009-rue-du-tunnel-chase.png",
+   "calls": 147,
+   "triangles": 4799380,
+   "state": "ride",
+   "player": {
+    "x": -52.4,
+    "y": 508.7,
+    "z": -1192.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p009-rue-du-tunnel-left.png",
+   "calls": 98,
+   "triangles": 4309575,
+   "state": "debug",
+   "player": {
+    "x": -52.4,
+    "y": 508.7,
+    "z": -1192.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p009-rue-du-tunnel-right.png",
+   "calls": 167,
+   "triangles": 5096174,
+   "state": "debug",
+   "player": {
+    "x": -52.4,
+    "y": 508.7,
+    "z": -1192.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p010-rue-du-tunnel-chase.png",
+   "calls": 173,
+   "triangles": 5336140,
+   "state": "ride",
+   "player": {
+    "x": -19.6,
+    "y": 510.1,
+    "z": -1221.4,
+    "speed": 0.64
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p011-rue-des-deux-marches-chase.png",
+   "calls": 105,
+   "triangles": 4221759,
+   "state": "ride",
+   "player": {
+    "x": 17.2,
+    "y": 506,
+    "z": -1206.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p012-place-du-tunnel-chase.png",
+   "calls": 194,
+   "triangles": 5577294,
+   "state": "ride",
+   "player": {
+    "x": 20.4,
+    "y": 512.5,
+    "z": -1280.4,
+    "speed": 0.59
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p012-place-du-tunnel-left.png",
+   "calls": 97,
+   "triangles": 4052806,
+   "state": "debug",
+   "player": {
+    "x": 20.4,
+    "y": 512.5,
+    "z": -1280.4,
+    "speed": 0.59
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p012-place-du-tunnel-right.png",
+   "calls": 133,
+   "triangles": 4638409,
+   "state": "debug",
+   "player": {
+    "x": 20.4,
+    "y": 512.5,
+    "z": -1280.4,
+    "speed": 0.59
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p013-place-du-tunnel-chase.png",
+   "calls": 102,
+   "triangles": 4168103,
+   "state": "ride",
+   "player": {
+    "x": 59,
+    "y": 512.7,
+    "z": -1259.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p014-avenue-de-l-universite-chase.png",
+   "calls": 237,
+   "triangles": 7238053,
+   "state": "ride",
+   "player": {
+    "x": 78.1,
+    "y": 517.9,
+    "z": -1174.9,
+    "speed": 3.74
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p015-place-du-tunnel-chase.png",
+   "calls": 120,
+   "triangles": 4562212,
+   "state": "ride",
+   "player": {
+    "x": 101.8,
+    "y": 515.2,
+    "z": -1265.7,
+    "speed": 1.56
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p015-place-du-tunnel-left.png",
+   "calls": 208,
+   "triangles": 5127931,
+   "state": "debug",
+   "player": {
+    "x": 101.7,
+    "y": 515.2,
+    "z": -1265.7,
+    "speed": 1.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p015-place-du-tunnel-right.png",
+   "calls": 172,
+   "triangles": 5670914,
+   "state": "debug",
+   "player": {
+    "x": 101.7,
+    "y": 515.2,
+    "z": -1265.7,
+    "speed": 1.6
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p016-esplanade-du-chateau-chase.png",
+   "calls": 133,
+   "triangles": 5142983,
+   "state": "ride",
+   "player": {
+    "x": 115.5,
+    "y": 541.5,
+    "z": -1174.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p017-rue-de-la-barre-chase.png",
+   "calls": 199,
+   "triangles": 5262459,
+   "state": "ride",
+   "player": {
+    "x": 161.6,
+    "y": 534.6,
+    "z": -1177.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p018-chemin-de-couvaloup-chase.png",
+   "calls": 92,
+   "triangles": 4097144,
+   "state": "ride",
+   "player": {
+    "x": 194.9,
+    "y": 516.6,
+    "z": -1209,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p018-chemin-de-couvaloup-left.png",
+   "calls": 128,
+   "triangles": 4492798,
+   "state": "debug",
+   "player": {
+    "x": 194.9,
+    "y": 516.6,
+    "z": -1209,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p018-chemin-de-couvaloup-right.png",
+   "calls": 109,
+   "triangles": 4166092,
+   "state": "debug",
+   "player": {
+    "x": 194.9,
+    "y": 516.6,
+    "z": -1209,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p019-place-du-nord-chase.png",
+   "calls": 195,
+   "triangles": 6273342,
+   "state": "ride",
+   "player": {
+    "x": 205.2,
+    "y": 525.1,
+    "z": -1297.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p020-place-du-nord-chase.png",
+   "calls": 151,
+   "triangles": 5064137,
+   "state": "ride",
+   "player": {
+    "x": 256.9,
+    "y": 519.3,
+    "z": -1298,
+    "speed": 3.92
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p021-rue-saint-martin-chase.png",
+   "calls": 192,
+   "triangles": 5367833,
+   "state": "ride",
+   "player": {
+    "x": 257.3,
+    "y": 516.5,
+    "z": -1183.3,
+    "speed": 0.81
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p021-rue-saint-martin-left.png",
+   "calls": 116,
+   "triangles": 4249310,
+   "state": "debug",
+   "player": {
+    "x": 257.3,
+    "y": 516.5,
+    "z": -1183.2,
+    "speed": 0.82
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p021-rue-saint-martin-right.png",
+   "calls": 123,
+   "triangles": 4425235,
+   "state": "debug",
+   "player": {
+    "x": 257.3,
+    "y": 516.5,
+    "z": -1183.2,
+    "speed": 0.82
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p022-place-du-nord-chase.png",
+   "calls": 98,
+   "triangles": 4263057,
+   "state": "ride",
+   "player": {
+    "x": 303.9,
+    "y": 518.9,
+    "z": -1280.1,
+    "speed": 2.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p023-unnamed-chase.png",
+   "calls": 129,
+   "triangles": 4913159,
+   "state": "ride",
+   "player": {
+    "x": 376.6,
+    "y": 560.2,
+    "z": -1179.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p024-unnamed-chase.png",
+   "calls": 185,
+   "triangles": 5612623,
+   "state": "ride",
+   "player": {
+    "x": 405,
+    "y": 565,
+    "z": -1210.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p024-unnamed-left.png",
+   "calls": 130,
+   "triangles": 4852964,
+   "state": "debug",
+   "player": {
+    "x": 405,
+    "y": 565,
+    "z": -1210.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p024-unnamed-right.png",
+   "calls": 87,
+   "triangles": 4197559,
+   "state": "debug",
+   "player": {
+    "x": 405,
+    "y": 565,
+    "z": -1210.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p025-unnamed-chase.png",
+   "calls": 115,
+   "triangles": 4796778,
+   "state": "ride",
+   "player": {
+    "x": 439,
+    "y": 559.8,
+    "z": -1258.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p026-unnamed-chase.png",
+   "calls": 216,
+   "triangles": 6518664,
+   "state": "ride",
+   "player": {
+    "x": 480.2,
+    "y": 570.1,
+    "z": -1294.7,
+    "speed": 1.44
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p027-rue-du-bugnon-chase.png",
+   "calls": 181,
+   "triangles": 5447102,
+   "state": "ride",
+   "player": {
+    "x": 536.2,
+    "y": 564.4,
+    "z": -1196.2,
+    "speed": 2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p027-rue-du-bugnon-left.png",
+   "calls": 106,
+   "triangles": 4183387,
+   "state": "debug",
+   "player": {
+    "x": 536.1,
+    "y": 564.3,
+    "z": -1196.1,
+    "speed": 2.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p027-rue-du-bugnon-right.png",
+   "calls": 130,
+   "triangles": 4649444,
+   "state": "debug",
+   "player": {
+    "x": 536.1,
+    "y": 564.3,
+    "z": -1196.1,
+    "speed": 2.03
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p028-rue-du-bugnon-chase.png",
+   "calls": 181,
+   "triangles": 5538074,
+   "state": "ride",
+   "player": {
+    "x": 555.4,
+    "y": 571,
+    "z": -1284.8,
+    "speed": 1.8
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p029-unnamed-chase.png",
+   "calls": 98,
+   "triangles": 4095033,
+   "state": "ride",
+   "player": {
+    "x": 586,
+    "y": 577.2,
+    "z": -1261.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p030-unnamed-chase.png",
+   "calls": 100,
+   "triangles": 4298068,
+   "state": "ride",
+   "player": {
+    "x": 546.5,
+    "y": 557.2,
+    "z": -1082.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p030-unnamed-left.png",
+   "calls": 90,
+   "triangles": 4072826,
+   "state": "debug",
+   "player": {
+    "x": 546.5,
+    "y": 557.2,
+    "z": -1082.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p030-unnamed-right.png",
+   "calls": 155,
+   "triangles": 4963315,
+   "state": "debug",
+   "player": {
+    "x": 546.5,
+    "y": 557.2,
+    "z": -1082.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p031-rue-du-bugnon-chase.png",
+   "calls": 134,
+   "triangles": 5883742,
+   "state": "ride",
+   "player": {
+    "x": 521.2,
+    "y": 555.5,
+    "z": -1069,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p032-unnamed-chase.png",
+   "calls": 133,
+   "triangles": 5160334,
+   "state": "ride",
+   "player": {
+    "x": 377.7,
+    "y": 547.8,
+    "z": -1109.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p033-rue-dr-cesar-roux-chase.png",
+   "calls": 96,
+   "triangles": 4287100,
+   "state": "ride",
+   "player": {
+    "x": 326,
+    "y": 520.7,
+    "z": -1081.5,
+    "speed": 0.32
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p033-rue-dr-cesar-roux-left.png",
+   "calls": 180,
+   "triangles": 4931125,
+   "state": "debug",
+   "player": {
+    "x": 326,
+    "y": 520.7,
+    "z": -1081.5,
+    "speed": 0.32
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p033-rue-dr-cesar-roux-right.png",
+   "calls": 100,
+   "triangles": 4193195,
+   "state": "debug",
+   "player": {
+    "x": 326,
+    "y": 520.7,
+    "z": -1081.5,
+    "speed": 0.32
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p034-unnamed-chase.png",
+   "calls": 132,
+   "triangles": 5755265,
+   "state": "ride",
+   "player": {
+    "x": 306.4,
+    "y": 519.3,
+    "z": -1155,
+    "speed": 0.19
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p035-rue-dr-cesar-roux-chase.png",
+   "calls": 147,
+   "triangles": 6007569,
+   "state": "ride",
+   "player": {
+    "x": 266.7,
+    "y": 516.1,
+    "z": -1139.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p036-rue-saint-martin-chase.png",
+   "calls": 236,
+   "triangles": 7281590,
+   "state": "ride",
+   "player": {
+    "x": 245.7,
+    "y": 514.5,
+    "z": -1110.3,
+    "speed": 0.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p036-rue-saint-martin-left.png",
+   "calls": 109,
+   "triangles": 4407089,
+   "state": "debug",
+   "player": {
+    "x": 245.7,
+    "y": 514.5,
+    "z": -1110.3,
+    "speed": 0.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p036-rue-saint-martin-right.png",
+   "calls": 169,
+   "triangles": 5263716,
+   "state": "debug",
+   "player": {
+    "x": 245.7,
+    "y": 514.5,
+    "z": -1110.3,
+    "speed": 0.16
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p037-rue-cite-derriere-chase.png",
+   "calls": 97,
+   "triangles": 4018462,
+   "state": "ride",
+   "player": {
+    "x": 178.3,
+    "y": 536.3,
+    "z": -1089.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p038-rue-cite-devant-chase.png",
+   "calls": 100,
+   "triangles": 4219239,
+   "state": "ride",
+   "player": {
+    "x": 138,
+    "y": 536.1,
+    "z": -1110.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p039-esplanade-du-chateau-chase.png",
+   "calls": 100,
+   "triangles": 4260263,
+   "state": "ride",
+   "player": {
+    "x": 95.5,
+    "y": 539.2,
+    "z": -1139.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p039-esplanade-du-chateau-left.png",
+   "calls": 121,
+   "triangles": 4285303,
+   "state": "debug",
+   "player": {
+    "x": 95.5,
+    "y": 539.2,
+    "z": -1139.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p039-esplanade-du-chateau-right.png",
+   "calls": 221,
+   "triangles": 6797452,
+   "state": "debug",
+   "player": {
+    "x": 95.5,
+    "y": 539.2,
+    "z": -1139.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p040-unnamed-chase.png",
+   "calls": 101,
+   "triangles": 4502029,
+   "state": "ride",
+   "player": {
+    "x": 58.5,
+    "y": 514.6,
+    "z": -1149.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p041-rue-pierre-viret-chase.png",
+   "calls": 201,
+   "triangles": 5364139,
+   "state": "ride",
+   "player": {
+    "x": 45.1,
+    "y": 513.4,
+    "z": -1077.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p042-rue-pierre-viret-chase.png",
+   "calls": 102,
+   "triangles": 4173115,
+   "state": "ride",
+   "player": {
+    "x": 26.4,
+    "y": 513.6,
+    "z": -1036.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p042-rue-pierre-viret-left.png",
+   "calls": 117,
+   "triangles": 4264959,
+   "state": "debug",
+   "player": {
+    "x": 26.4,
+    "y": 513.6,
+    "z": -1036.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p042-rue-pierre-viret-right.png",
+   "calls": 141,
+   "triangles": 4719223,
+   "state": "debug",
+   "player": {
+    "x": 26.4,
+    "y": 513.6,
+    "z": -1036.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p043-unnamed-chase.png",
+   "calls": 106,
+   "triangles": 4190305,
+   "state": "ride",
+   "player": {
+    "x": -3.4,
+    "y": 509.6,
+    "z": -1043.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p044-avenue-de-l-universite-chase.png",
+   "calls": 109,
+   "triangles": 4774623,
+   "state": "ride",
+   "player": {
+    "x": -17.2,
+    "y": 503.4,
+    "z": -1098.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p045-unnamed-chase.png",
+   "calls": 200,
+   "triangles": 6247227,
+   "state": "ride",
+   "player": {
+    "x": -51.9,
+    "y": 500.9,
+    "z": -1108.3,
+    "speed": 1.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p045-unnamed-left.png",
+   "calls": 153,
+   "triangles": 5446023,
+   "state": "debug",
+   "player": {
+    "x": -51.9,
+    "y": 500.9,
+    "z": -1108.3,
+    "speed": 1.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p045-unnamed-right.png",
+   "calls": 114,
+   "triangles": 4554443,
+   "state": "debug",
+   "player": {
+    "x": -51.9,
+    "y": 500.9,
+    "z": -1108.3,
+    "speed": 1.12
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p046-place-de-la-riponne-chase.png",
+   "calls": 150,
+   "triangles": 6689021,
+   "state": "ride",
+   "player": {
+    "x": -72.9,
+    "y": 500.5,
+    "z": -1090.4,
+    "speed": 0.58
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p047-place-de-la-riponne-chase.png",
+   "calls": 109,
+   "triangles": 4940355,
+   "state": "ride",
+   "player": {
+    "x": -88.3,
+    "y": 501.2,
+    "z": -1061.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p048-rue-du-valentin-chase.png",
+   "calls": 255,
+   "triangles": 6334677,
+   "state": "ride",
+   "player": {
+    "x": -130.3,
+    "y": 515.3,
+    "z": -1134,
+    "speed": 6.81
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p048-rue-du-valentin-left.png",
+   "calls": 158,
+   "triangles": 5482492,
+   "state": "debug",
+   "player": {
+    "x": -130.5,
+    "y": 515.3,
+    "z": -1133.8,
+    "speed": 6.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p048-rue-du-valentin-right.png",
+   "calls": 105,
+   "triangles": 4333773,
+   "state": "debug",
+   "player": {
+    "x": -130.5,
+    "y": 515.3,
+    "z": -1133.8,
+    "speed": 6.85
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p049-rue-du-valentin-chase.png",
+   "calls": 152,
+   "triangles": 4936074,
+   "state": "ride",
+   "player": {
+    "x": -154.7,
+    "y": 510.7,
+    "z": -1086.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p050-rue-du-valentin-chase.png",
+   "calls": 218,
+   "triangles": 6863621,
+   "state": "ride",
+   "player": {
+    "x": -178,
+    "y": 507.8,
+    "z": -1047.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p051-unnamed-chase.png",
+   "calls": 98,
+   "triangles": 4293390,
+   "state": "ride",
+   "player": {
+    "x": -208.5,
+    "y": 511.1,
+    "z": -1047.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p051-unnamed-left.png",
+   "calls": 158,
+   "triangles": 4811014,
+   "state": "debug",
+   "player": {
+    "x": -208.5,
+    "y": 511.1,
+    "z": -1047.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p051-unnamed-right.png",
+   "calls": 101,
+   "triangles": 4406294,
+   "state": "debug",
+   "player": {
+    "x": -208.5,
+    "y": 511.1,
+    "z": -1047.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p052-rue-pre-du-marche-chase.png",
+   "calls": 111,
+   "triangles": 4441664,
+   "state": "ride",
+   "player": {
+    "x": -236.7,
+    "y": 505,
+    "z": -1030.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p053-rue-du-clos-de-bulle-chase.png",
+   "calls": 98,
+   "triangles": 4729203,
+   "state": "ride",
+   "player": {
+    "x": -281.2,
+    "y": 508.4,
+    "z": -1081.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p054-place-aloise-corbaz-chase.png",
+   "calls": 107,
+   "triangles": 4737276,
+   "state": "ride",
+   "player": {
+    "x": -313.6,
+    "y": 507.3,
+    "z": -1055.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p054-place-aloise-corbaz-left.png",
+   "calls": 95,
+   "triangles": 4091509,
+   "state": "debug",
+   "player": {
+    "x": -313.6,
+    "y": 507.3,
+    "z": -1055.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p054-place-aloise-corbaz-right.png",
+   "calls": 182,
+   "triangles": 5389559,
+   "state": "debug",
+   "player": {
+    "x": -313.6,
+    "y": 507.3,
+    "z": -1055.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p055-rue-saint-roch-chase.png",
+   "calls": 149,
+   "triangles": 6208518,
+   "state": "ride",
+   "player": {
+    "x": -344,
+    "y": 509.5,
+    "z": -1127.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p056-rue-de-la-tour-chase.png",
+   "calls": 165,
+   "triangles": 5572031,
+   "state": "ride",
+   "player": {
+    "x": -375.3,
+    "y": 503.6,
+    "z": -1052.7,
+    "speed": 0.61
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p057-rue-des-terreaux-chase.png",
+   "calls": 171,
+   "triangles": 5277396,
+   "state": "ride",
+   "player": {
+    "x": -390.5,
+    "y": 496.1,
+    "z": -965.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p057-rue-des-terreaux-left.png",
+   "calls": 107,
+   "triangles": 4279687,
+   "state": "debug",
+   "player": {
+    "x": -390.5,
+    "y": 496.1,
+    "z": -965.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p057-rue-des-terreaux-right.png",
+   "calls": 162,
+   "triangles": 4860488,
+   "state": "debug",
+   "player": {
+    "x": -390.5,
+    "y": 496.1,
+    "z": -965.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p058-rue-mauborget-chase.png",
+   "calls": 109,
+   "triangles": 4315164,
+   "state": "ride",
+   "player": {
+    "x": -366.5,
+    "y": 495.2,
+    "z": -937.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p059-rue-de-l-ale-chase.png",
+   "calls": 113,
+   "triangles": 4528524,
+   "state": "ride",
+   "player": {
+    "x": -344.9,
+    "y": 499.1,
+    "z": -1000.9,
+    "speed": 0.4
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p060-rue-william-haldimand-chase.png",
+   "calls": 136,
+   "triangles": 4720988,
+   "state": "ride",
+   "player": {
+    "x": -296.4,
+    "y": 496.1,
+    "z": -900.7,
+    "speed": 1.68
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p060-rue-william-haldimand-left.png",
+   "calls": 221,
+   "triangles": 6128708,
+   "state": "debug",
+   "player": {
+    "x": -296.5,
+    "y": 496.1,
+    "z": -900.7,
+    "speed": 1.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p060-rue-william-haldimand-right.png",
+   "calls": 103,
+   "triangles": 3883463,
+   "state": "debug",
+   "player": {
+    "x": -296.5,
+    "y": 496.1,
+    "z": -900.7,
+    "speed": 1.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p061-passage-jean-muret-chase.png",
+   "calls": 167,
+   "triangles": 5835250,
+   "state": "ride",
+   "player": {
+    "x": -281,
+    "y": 502.4,
+    "z": -995.5,
+    "speed": 1.32
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p062-rue-chaucrau-chase.png",
+   "calls": 106,
+   "triangles": 4151506,
+   "state": "ride",
+   "player": {
+    "x": -238.2,
+    "y": 500.4,
+    "z": -942.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p063-rue-chaucrau-chase.png",
+   "calls": 165,
+   "triangles": 5446017,
+   "state": "ride",
+   "player": {
+    "x": -217.1,
+    "y": 503.9,
+    "z": -980.2,
+    "speed": 0.77
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p063-rue-chaucrau-left.png",
+   "calls": 167,
+   "triangles": 4688951,
+   "state": "debug",
+   "player": {
+    "x": -217.2,
+    "y": 503.9,
+    "z": -980.2,
+    "speed": 0.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p063-rue-chaucrau-right.png",
+   "calls": 112,
+   "triangles": 4201567,
+   "state": "debug",
+   "player": {
+    "x": -217.2,
+    "y": 503.9,
+    "z": -980.2,
+    "speed": 0.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p064-rue-william-haldimand-chase.png",
+   "calls": 160,
+   "triangles": 5078180,
+   "state": "ride",
+   "player": {
+    "x": -183,
+    "y": 500.9,
+    "z": -952.5,
+    "speed": 1.06
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p065-place-marc-louis-arlaud-chase.png",
+   "calls": 103,
+   "triangles": 4185776,
+   "state": "ride",
+   "player": {
+    "x": -143.1,
+    "y": 491.8,
+    "z": -934.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p066-place-de-la-palud-chase.png",
+   "calls": 114,
+   "triangles": 4654149,
+   "state": "ride",
+   "player": {
+    "x": -130.5,
+    "y": 488.2,
+    "z": -907.8,
+    "speed": 1.11
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p066-place-de-la-palud-left.png",
+   "calls": 168,
+   "triangles": 4932977,
+   "state": "debug",
+   "player": {
+    "x": -130.5,
+    "y": 488.2,
+    "z": -907.8,
+    "speed": 1.11
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p066-place-de-la-palud-right.png",
+   "calls": 117,
+   "triangles": 4260120,
+   "state": "debug",
+   "player": {
+    "x": -130.5,
+    "y": 488.2,
+    "z": -907.8,
+    "speed": 1.11
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p067-place-rene-auberjonois-chase.png",
+   "calls": 172,
+   "triangles": 4927718,
+   "state": "ride",
+   "player": {
+    "x": -102.2,
+    "y": 493.2,
+    "z": -926.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p068-rue-madeleine-chase.png",
+   "calls": 113,
+   "triangles": 4183150,
+   "state": "ride",
+   "player": {
+    "x": -68.9,
+    "y": 496.3,
+    "z": -931.5,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p069-unnamed-chase.png",
+   "calls": 242,
+   "triangles": 5940509,
+   "state": "ride",
+   "player": {
+    "x": -10.7,
+    "y": 512.6,
+    "z": -952.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p069-unnamed-left.png",
+   "calls": 163,
+   "triangles": 4909130,
+   "state": "debug",
+   "player": {
+    "x": -10.7,
+    "y": 512.6,
+    "z": -952.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p069-unnamed-right.png",
+   "calls": 117,
+   "triangles": 4119867,
+   "state": "debug",
+   "player": {
+    "x": -10.7,
+    "y": 512.6,
+    "z": -952.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p070-rue-pierre-viret-chase.png",
+   "calls": 124,
+   "triangles": 4835785,
+   "state": "ride",
+   "player": {
+    "x": 22.6,
+    "y": 512.6,
+    "z": -908.8,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p071-place-de-la-cathedrale-chase.png",
+   "calls": 120,
+   "triangles": 4457417,
+   "state": "ride",
+   "player": {
+    "x": 57.7,
+    "y": 525.8,
+    "z": -928.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p072-unnamed-chase.png",
+   "calls": 142,
+   "triangles": 4826348,
+   "state": "ride",
+   "player": {
+    "x": 70,
+    "y": 531.5,
+    "z": -1010.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p072-unnamed-left.png",
+   "calls": 108,
+   "triangles": 4072469,
+   "state": "debug",
+   "player": {
+    "x": 70,
+    "y": 531.5,
+    "z": -1010.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p072-unnamed-right.png",
+   "calls": 205,
+   "triangles": 5195248,
+   "state": "debug",
+   "player": {
+    "x": 70,
+    "y": 531.5,
+    "z": -1010.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p073-rue-cite-devant-chase.png",
+   "calls": 168,
+   "triangles": 5662429,
+   "state": "ride",
+   "player": {
+    "x": 95.2,
+    "y": 527.6,
+    "z": -983.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p074-place-de-la-cathedrale-chase.png",
+   "calls": 126,
+   "triangles": 4622086,
+   "state": "ride",
+   "player": {
+    "x": 113.4,
+    "y": 526.3,
+    "z": -958.8,
+    "speed": 0.06
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p075-rue-de-l-academie-chase.png",
+   "calls": 125,
+   "triangles": 4607998,
+   "state": "ride",
+   "player": {
+    "x": 145.2,
+    "y": 532.1,
+    "z": -1028.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p075-rue-de-l-academie-left.png",
+   "calls": 103,
+   "triangles": 3850697,
+   "state": "debug",
+   "player": {
+    "x": 145.2,
+    "y": 532.1,
+    "z": -1028.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p075-rue-de-l-academie-right.png",
+   "calls": 206,
+   "triangles": 5048181,
+   "state": "debug",
+   "player": {
+    "x": 145.2,
+    "y": 532.1,
+    "z": -1028.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p076-rue-cite-derriere-chase.png",
+   "calls": 101,
+   "triangles": 4041799,
+   "state": "ride",
+   "player": {
+    "x": 159,
+    "y": 530.6,
+    "z": -1003.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p077-rue-louis-auguste-curtat-chase.png",
+   "calls": 195,
+   "triangles": 5420116,
+   "state": "ride",
+   "player": {
+    "x": 190.8,
+    "y": 516.7,
+    "z": -920.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p078-rue-louis-auguste-curtat-chase.png",
+   "calls": 153,
+   "triangles": 5684117,
+   "state": "ride",
+   "player": {
+    "x": 221.6,
+    "y": 515.6,
+    "z": -957.2,
+    "speed": 1.95
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p078-rue-louis-auguste-curtat-left.png",
+   "calls": 117,
+   "triangles": 4432602,
+   "state": "debug",
+   "player": {
+    "x": 221.6,
+    "y": 515.6,
+    "z": -957.2,
+    "speed": 1.95
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p078-rue-louis-auguste-curtat-right.png",
+   "calls": 131,
+   "triangles": 4602878,
+   "state": "debug",
+   "player": {
+    "x": 221.6,
+    "y": 515.6,
+    "z": -957.2,
+    "speed": 1.95
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p079-unnamed-chase.png",
+   "calls": 181,
+   "triangles": 5434320,
+   "state": "ride",
+   "player": {
+    "x": 237.1,
+    "y": 507.2,
+    "z": -926.6,
+    "speed": 4.41
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p080-rue-saint-martin-chase.png",
+   "calls": 166,
+   "triangles": 5271778,
+   "state": "ride",
+   "player": {
+    "x": 255.7,
+    "y": 501.5,
+    "z": -912.7,
+    "speed": 1.94
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p081-rue-dr-cesar-roux-chase.png",
+   "calls": 168,
+   "triangles": 5857592,
+   "state": "ride",
+   "player": {
+    "x": 325.1,
+    "y": 523.8,
+    "z": -934.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p081-rue-dr-cesar-roux-left.png",
+   "calls": 107,
+   "triangles": 4806340,
+   "state": "debug",
+   "player": {
+    "x": 325.1,
+    "y": 523.8,
+    "z": -934.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p081-rue-dr-cesar-roux-right.png",
+   "calls": 159,
+   "triangles": 5296997,
+   "state": "debug",
+   "player": {
+    "x": 325.1,
+    "y": 523.8,
+    "z": -934.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p082-unnamed-chase.png",
+   "calls": 162,
+   "triangles": 5393732,
+   "state": "ride",
+   "player": {
+    "x": 349.6,
+    "y": 522.1,
+    "z": -1027,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p083-unnamed-chase.png",
+   "calls": 218,
+   "triangles": 6650173,
+   "state": "ride",
+   "player": {
+    "x": 404,
+    "y": 532.4,
+    "z": -904,
+    "speed": 8.95
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p084-unnamed-chase.png",
+   "calls": 205,
+   "triangles": 7511020,
+   "state": "ride",
+   "player": {
+    "x": 445.9,
+    "y": 537.9,
+    "z": -921.9,
+    "speed": 1.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p084-unnamed-left.png",
+   "calls": 105,
+   "triangles": 4810098,
+   "state": "debug",
+   "player": {
+    "x": 445.9,
+    "y": 537.9,
+    "z": -921.9,
+    "speed": 1.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p084-unnamed-right.png",
+   "calls": 170,
+   "triangles": 5499812,
+   "state": "debug",
+   "player": {
+    "x": 445.9,
+    "y": 537.9,
+    "z": -921.9,
+    "speed": 1.31
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p085-unnamed-chase.png",
+   "calls": 103,
+   "triangles": 4642126,
+   "state": "ride",
+   "player": {
+    "x": 513.5,
+    "y": 547.7,
+    "z": -987,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p086-rue-du-bugnon-chase.png",
+   "calls": 96,
+   "triangles": 4433873,
+   "state": "ride",
+   "player": {
+    "x": 538.2,
+    "y": 544.5,
+    "z": -932.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p087-rue-du-bugnon-chase.png",
+   "calls": 207,
+   "triangles": 7047255,
+   "state": "ride",
+   "player": {
+    "x": 541.2,
+    "y": 547.5,
+    "z": -974.1,
+    "speed": 1.97
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p087-rue-du-bugnon-left.png",
+   "calls": 99,
+   "triangles": 4392660,
+   "state": "debug",
+   "player": {
+    "x": 541.2,
+    "y": 547.5,
+    "z": -974,
+    "speed": 2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p087-rue-du-bugnon-right.png",
+   "calls": 168,
+   "triangles": 5350694,
+   "state": "debug",
+   "player": {
+    "x": 541.2,
+    "y": 547.5,
+    "z": -974,
+    "speed": 2
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p088-rue-du-bugnon-chase.png",
+   "calls": 100,
+   "triangles": 4433078,
+   "state": "ride",
+   "player": {
+    "x": 532.1,
+    "y": 538.3,
+    "z": -849.6,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p089-unnamed-chase.png",
+   "calls": 165,
+   "triangles": 5495179,
+   "state": "ride",
+   "player": {
+    "x": 491.4,
+    "y": 538.3,
+    "z": -891.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p090-unnamed-chase.png",
+   "calls": 254,
+   "triangles": 6738831,
+   "state": "ride",
+   "player": {
+    "x": 461.7,
+    "y": 537.7,
+    "z": -892.3,
+    "speed": 1.9
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p090-unnamed-left.png",
+   "calls": 126,
+   "triangles": 5191765,
+   "state": "debug",
+   "player": {
+    "x": 461.6,
+    "y": 537.7,
+    "z": -892.3,
+    "speed": 1.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p090-unnamed-right.png",
+   "calls": 108,
+   "triangles": 4927251,
+   "state": "debug",
+   "player": {
+    "x": 461.6,
+    "y": 537.7,
+    "z": -892.3,
+    "speed": 1.91
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p091-rue-dr-cesar-roux-chase.png",
+   "calls": 220,
+   "triangles": 7624685,
+   "state": "ride",
+   "player": {
+    "x": 406.4,
+    "y": 528,
+    "z": -882.2,
+    "speed": 1.78
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p092-rue-caroline-chase.png",
+   "calls": 100,
+   "triangles": 4882081,
+   "state": "ride",
+   "player": {
+    "x": 388.4,
+    "y": 525.9,
+    "z": -854.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p093-promenade-de-la-solitude-chase.png",
+   "calls": 141,
+   "triangles": 5531794,
+   "state": "ride",
+   "player": {
+    "x": 338,
+    "y": 523.7,
+    "z": -865.2,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p093-promenade-de-la-solitude-left.png",
+   "calls": 165,
+   "triangles": 5620314,
+   "state": "debug",
+   "player": {
+    "x": 338,
+    "y": 523.7,
+    "z": -865.2,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p093-promenade-de-la-solitude-right.png",
+   "calls": 100,
+   "triangles": 4836806,
+   "state": "debug",
+   "player": {
+    "x": 338,
+    "y": 523.7,
+    "z": -865.2,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p094-promenade-de-la-solitude-chase.png",
+   "calls": 217,
+   "triangles": 6681275,
+   "state": "ride",
+   "player": {
+    "x": 289.8,
+    "y": 499.4,
+    "z": -826,
+    "speed": 5.79
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p095-unnamed-chase.png",
+   "calls": 102,
+   "triangles": 4278952,
+   "state": "ride",
+   "player": {
+    "x": 224.4,
+    "y": 494.8,
+    "z": -828.4,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p096-unnamed-chase.png",
+   "calls": 213,
+   "triangles": 6562628,
+   "state": "ride",
+   "player": {
+    "x": 179,
+    "y": 512.9,
+    "z": -820.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p096-unnamed-left.png",
+   "calls": 127,
+   "triangles": 4570083,
+   "state": "debug",
+   "player": {
+    "x": 179,
+    "y": 512.9,
+    "z": -820.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p096-unnamed-right.png",
+   "calls": 142,
+   "triangles": 4595807,
+   "state": "debug",
+   "player": {
+    "x": 179,
+    "y": 512.9,
+    "z": -820.2,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p097-rue-louis-auguste-curtat-chase.png",
+   "calls": 114,
+   "triangles": 4415303,
+   "state": "ride",
+   "player": {
+    "x": 151.7,
+    "y": 516.1,
+    "z": -851.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p098-rue-saint-etienne-chase.png",
+   "calls": 232,
+   "triangles": 6901958,
+   "state": "ride",
+   "player": {
+    "x": 94.3,
+    "y": 518,
+    "z": -864.3,
+    "speed": 5.48
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p099-rue-mercerie-chase.png",
+   "calls": 193,
+   "triangles": 5385253,
+   "state": "ride",
+   "player": {
+    "x": 31.3,
+    "y": 502,
+    "z": -827.8,
+    "speed": 4.69
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p099-rue-mercerie-left.png",
+   "calls": 169,
+   "triangles": 4793153,
+   "state": "debug",
+   "player": {
+    "x": 31.2,
+    "y": 502,
+    "z": -827.8,
+    "speed": 4.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p099-rue-mercerie-right.png",
+   "calls": 121,
+   "triangles": 4457572,
+   "state": "debug",
+   "player": {
+    "x": 31.2,
+    "y": 502,
+    "z": -827.8,
+    "speed": 4.71
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p100-rue-mercerie-chase.png",
+   "calls": 203,
+   "triangles": 6370756,
+   "state": "ride",
+   "player": {
+    "x": -1.1,
+    "y": 496.7,
+    "z": -845.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p101-rue-madeleine-chase.png",
+   "calls": 186,
+   "triangles": 5302466,
+   "state": "ride",
+   "player": {
+    "x": -69.8,
+    "y": 492.9,
+    "z": -883.2,
+    "speed": 1.97
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p102-place-de-la-palud-chase.png",
+   "calls": 119,
+   "triangles": 4274870,
+   "state": "ride",
+   "player": {
+    "x": -96.6,
+    "y": 490.5,
+    "z": -878.3,
+    "speed": 1.29
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p102-place-de-la-palud-left.png",
+   "calls": 169,
+   "triangles": 4638080,
+   "state": "debug",
+   "player": {
+    "x": -96.6,
+    "y": 490.5,
+    "z": -878.3,
+    "speed": 1.29
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p102-place-de-la-palud-right.png",
+   "calls": 131,
+   "triangles": 4239327,
+   "state": "debug",
+   "player": {
+    "x": -96.6,
+    "y": 490.5,
+    "z": -878.3,
+    "speed": 1.29
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p103-ruelle-grand-saint-jean-chase.png",
+   "calls": 113,
+   "triangles": 4068151,
+   "state": "ride",
+   "player": {
+    "x": -179.1,
+    "y": 492.7,
+    "z": -839.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p104-place-grand-saint-jean-chase.png",
+   "calls": 195,
+   "triangles": 6675247,
+   "state": "ride",
+   "player": {
+    "x": -229,
+    "y": 493.4,
+    "z": -825.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p105-rue-adrien-pichard-chase.png",
+   "calls": 100,
+   "triangles": 4102733,
+   "state": "ride",
+   "player": {
+    "x": -256.8,
+    "y": 497.8,
+    "z": -889.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p105-rue-adrien-pichard-left.png",
+   "calls": 124,
+   "triangles": 4258889,
+   "state": "debug",
+   "player": {
+    "x": -256.8,
+    "y": 497.8,
+    "z": -889.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p105-rue-adrien-pichard-right.png",
+   "calls": 143,
+   "triangles": 4332962,
+   "state": "debug",
+   "player": {
+    "x": -256.8,
+    "y": 497.8,
+    "z": -889.7,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p106-terrasse-jean-monnet-chase.png",
+   "calls": 125,
+   "triangles": 4588248,
+   "state": "ride",
+   "player": {
+    "x": -303.8,
+    "y": 487.7,
+    "z": -824.3,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p107-unnamed-chase.png",
+   "calls": 160,
+   "triangles": 4617093,
+   "state": "ride",
+   "player": {
+    "x": -320.1,
+    "y": 493.9,
+    "z": -893,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p108-terrasse-jean-monnet-chase.png",
+   "calls": 118,
+   "triangles": 4283890,
+   "state": "ride",
+   "player": {
+    "x": -335.4,
+    "y": 481.1,
+    "z": -826.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p108-terrasse-jean-monnet-left.png",
+   "calls": 149,
+   "triangles": 4639916,
+   "state": "debug",
+   "player": {
+    "x": -335.4,
+    "y": 481.1,
+    "z": -826.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p108-terrasse-jean-monnet-right.png",
+   "calls": 118,
+   "triangles": 4125640,
+   "state": "debug",
+   "player": {
+    "x": -335.4,
+    "y": 481.1,
+    "z": -826.9,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/p109-terrasse-jean-monnet-chase.png",
+   "calls": 234,
+   "triangles": 6056532,
+   "state": "ride",
+   "player": {
+    "x": -371.9,
+    "y": 484.1,
+    "z": -853.4,
+    "speed": 6.17
+   }
+  }
+ ]
+}

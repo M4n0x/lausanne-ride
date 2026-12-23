@@ -1,0 +1,132 @@
+[
+ {
+  "name": "gp-ref-1",
+  "cam": [
+   -271,
+   491,
+   -699,
+   -214.6,
+   488,
+   -719.5
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=40.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "gp-ref-2",
+  "cam": [
+   -265,
+   495,
+   -690,
+   -177.8,
+   485,
+   -739
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=40.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "gp-ref-3",
+  "cam": [
+   -270,
+   497,
+   -695,
+   -215,
+   487,
+   -748
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=15.0;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "gp-route-monastier",
+  "cam": [
+   -282,
+   480.2,
+   -742,
+   -232,
+   487,
+   -765
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "gp-place-europe",
+  "cam": [
+   -250,
+   482.1,
+   -708,
+   -236,
+   486,
+   -760
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "gp-wide-sw",
+  "cam": [
+   -300,
+   485.6,
+   -700,
+   -215,
+   486,
+   -745
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "arch-europe-close",
+  "cam": [
+   -238,
+   480.3,
+   -716,
+   -221,
+   485,
+   -738
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "arch-under",
+  "cam": [
+   -232,
+   483.2,
+   -728,
+   -214,
+   485,
+   -742
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=70;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "arch-high",
+  "cam": [
+   -265,
+   502.3,
+   -700,
+   -220,
+   483,
+   -737
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ },
+ {
+  "name": "arch-from-centrale",
+  "cam": [
+   -200,
+   482.5,
+   -722,
+   -226,
+   485,
+   -742
+  ],
+  "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=55;c.updateProjectionMatrix();const p=window.__game.ctx.player;if(p)p.object3D.visible=false;})()",
+  "wait": 2500
+ }
+]

@@ -11,6 +11,7 @@ export const TILE = [1, 0.9, 1.6, 2.2];
 
 /** [hex, roughness, metalness, layer, emissive] */
 const M = {
+  champagne: ['#b7ad9c', 0.38, 0.75], anthracite: ['#3b3e42', 0.55, 0.4], bronze: ['#7b765f', 0.5, 0.55], steel: ['#8f9497', 0.42, 0.8], concrete: ['#dbd9d2', 0.75, 0],
   swissYellow: ['#f7c600', 0.32, 0.1], recGreen: ['#2f5d3a', 0.5, 0.3], recGrey: ['#777d80', 0.45, 0.6], hydrant: ['#b0231c', 0.38, 0.2],
   post: ['#2b2f31', 0.42, 0.75], galv: ['#868c8e', 0.45, 0.85], black: ['#141516', 0.55, 0.4],
   wood: ['#ffffff', 0.62, 0, 1], stone: ['#ffffff', 0.78, 0, 2], stoneD: ['#b9b6ae', 0.85, 0, 2],
@@ -135,7 +136,7 @@ function bench(k) {
 }
 function bin(k) {
   k.cyl('post', 0.03, 0.03, 0.25, 0, 0.12, 0, 8);
-  k.cyl('green', 0.215, 0.19, 0.66, 0, 0.55, 0, 24, true);
+  k.cyl('steel', 0.215, 0.19, 0.66, 0, 0.55, 0, 24, true);
   k.lathe('galv', [[0.215, 0.875], [0.235, 0.89], [0.23, 0.92], [0.2, 0.93]], 24);
   k.disc('black', 0.2, 0.86);
   if (k.hi) for (const y of [0.34, 0.76]) k.lathe('galv', [[0.213, y], [0.222, y + 0.012], [0.213, y + 0.024]], 24);
@@ -245,51 +246,69 @@ function bigBasin(k) {
   k.lathe('foam', [[0.035, 0.88], [0.012, 1.7], [0.001, 1.85]], 8);
 }
 // ------------------------------------------------------------------ Swiss street objects (text faces live in text.js)
-function stopPole(k) { // tl stop: mast, timetable case, the flag panels carry the name
-  k.cyl('galv', 0.045, 0.045, 2.64, 0, 1.32, 0, 12);
-  k.box('post', 0.05, 0.62, 0.44, 0.075, 1.5, 0, { r: 0.012 });
-  k.box('white', 0.012, 0.54, 0.38, 0.104, 1.5, 0);
-  if (k.hi) for (let i = 0; i < 10; i++) k.box(i ? 'black' : 'blue', 0.004, i ? 0.012 : 0.07, 0.32, 0.112, i ? 1.66 - i * 0.045 : 1.71, 0);
-  k.cyl('post', 0.09, 0.11, 0.1, 0, 0.05, 0, 12);
+function stopPole(k) { // tl totem: tall white panel on a grey plinth; lettering comes from text.js
+  k.box('galv', 0.13, 0.12, 0.4, 0, 0.06, 0, { r: 0.012 });
+  k.box('white', 0.085, 2.6, 0.34, 0, 1.42, 0, { r: 0.015 });
 }
 function pedHead(k) {
-  k.cyl('galv', 0.045, 0.05, 2.5, 0, 1.25, 0, 12);
-  k.box('black', 0.24, 0.52, 0.18, 0, 2.66, -0.02, { r: 0.04 });
+  k.cyl('galv', 0.05, 0.055, 2.5, 0, 1.25, 0, 12);
+  k.cyl('white', 0.058, 0.058, 0.45, 0, 0.225, 0, 12, true);
+  k.box('cream', 0.3, 0.6, 0.15, 0, 2.66, -0.005, { r: 0.05 });
+  k.box('black', 0.22, 0.52, 0.18, 0, 2.66, -0.02, { r: 0.03 });
   k.box('yellow', 0.11, 0.17, 0.09, 0, 1.1, -0.075, { r: 0.02 });
   if (k.hi) k.add(new THREE.CircleGeometry(0.032, 10).rotateY(Math.PI).translate(0, 1.08, -0.121), 'black');
 }
-function postbox(k) { // Swiss Post yellow box on a post
+function postbox(k) { // Swiss Post: yellow box with a rounded crown, on a post
   k.box('galv', 0.07, 0.72, 0.07, 0, 0.36, 0);
-  k.box('swissYellow', 0.46, 0.58, 0.3, 0, 1.0, 0, { r: 0.05 });
-  k.box('black', 0.3, 0.035, 0.012, 0, 1.17, -0.152);
-  k.box('white', 0.22, 0.12, 0.006, 0, 0.96, -0.153);
+  k.box('swissYellow', 0.48, 0.5, 0.28, 0, 0.96, 0, { r: 0.04 });
+  k.add(new THREE.CylinderGeometry(0.24, 0.24, 0.28, k.hi ? 20 : 6, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, 0.45, 1).translate(0, 1.21, 0), 'swissYellow');
+  k.box('black', 0.3, 0.03, 0.012, 0, 1.19, -0.142);
+  k.box('white', 0.32, 0.13, 0.006, 0, 1.03, -0.143);
+  if (k.hi) for (let i = 0; i < 3; i++) k.box('black', 0.24, 0.01, 0.004, 0, 1.065 - i * 0.032, -0.147);
 }
-function recycling(k) { // glass / metal containers
-  for (const x of [-0.55, 0.55]) {
-    k.cyl(x < 0 ? 'recGreen' : 'recGrey', 0.46, 0.46, 1.35, x, 0.7, 0, 20);
-    k.cyl('black', 0.48, 0.48, 0.08, x, 1.41, 0, 20);
-    k.add(new THREE.CircleGeometry(0.1, 16).rotateY(Math.PI).translate(x, 1.12, -0.465), 'black');
-    k.box('white', 0.34, 0.16, 0.01, x, 0.72, -0.46);
+function recycling(k) { // Lausanne street containers: champagne steel bins with round dark drum lids
+  for (const x of [-0.56, 0.56]) {
+    k.box('champagne', 1.0, 1.05, 0.8, x, 0.53, 0, { r: 0.07 });
+    k.add(new THREE.CylinderGeometry(0.36, 0.36, 0.84, k.hi ? 24 : 8).rotateX(Math.PI / 2).translate(x, 1.08, 0), 'anthracite');
+    k.add(new THREE.CircleGeometry(0.075, 16).rotateY(Math.PI).translate(x, 1.24, -0.426), 'black');
+    k.box('black', 0.56, 0.014, 0.01, x, 1.06, -0.425);
+    k.box('white', 0.26, 0.09, 0.008, x, 0.92, -0.424);
   }
 }
-function ticketMachine(k) { // tl ticket automat: white body, blue head, dark screen
-  k.box('white', 0.66, 1.45, 0.4, 0, 0.73, 0, { r: 0.035 });
-  k.box('blue', 0.68, 0.34, 0.42, 0, 1.62, 0, { r: 0.035 });
-  k.box('black', 0.4, 0.3, 0.012, 0, 1.2, -0.205);
-  k.box('galv', 0.28, 0.14, 0.02, 0.05, 0.86, -0.208);
-  k.box('yellow', 0.09, 0.09, 0.02, -0.2, 0.9, -0.208);
+function ticketMachine(k) { // grey steel cabinet, white face, wedge-shaped screen
+  k.box('steel', 0.62, 1.9, 0.36, 0, 0.95, 0, { r: 0.03 });
+  k.box('white', 0.44, 1.2, 0.014, 0, 1.2, -0.184);
+  k.box('steel', 0.36, 0.26, 0.14, 0, 1.18, -0.23, { r: 0.02, rx: 0.35 });
+  k.box('black', 0.27, 0.17, 0.012, 0, 1.2, -0.31, { rx: 0.35 });
+  k.box('blue', 0.44, 0.09, 0.016, 0, 1.73, -0.186);
+  k.box('black', 0.16, 0.05, 0.02, 0.08, 0.86, -0.188);
 }
-function meter(k) {
-  k.box('post', 0.3, 1.25, 0.22, 0, 0.625, 0, { r: 0.03 });
-  k.box('blue', 0.32, 0.22, 0.24, 0, 1.36, 0, { r: 0.04 });
-  k.box('black', 0.18, 0.12, 0.012, 0, 1.08, -0.112);
-  k.box('black', 0.3, 0.02, 0.3, 0, 1.49, -0.02, { rx: -0.2 });
+function meter(k) { // slim light-grey column with the blue P
+  k.box('cream', 0.22, 1.82, 0.16, 0, 0.91, 0, { r: 0.025 });
+  k.box('blue', 0.18, 0.22, 0.012, 0, 1.64, -0.084);
+  k.box('white', 0.028, 0.15, 0.006, -0.035, 1.64, -0.092);
+  for (const y of [1.701, 1.643]) k.box('white', 0.07, 0.026, 0.006, 0, y, -0.092);
+  k.box('white', 0.026, 0.084, 0.006, 0.033, 1.672, -0.092);
+  k.box('black', 0.13, 0.09, 0.012, 0, 1.3, -0.084);
+  k.box('black', 0.07, 0.014, 0.012, 0, 1.1, -0.084);
 }
-function hydrant(k) { // Lausanne pillar hydrant
-  k.lathe('hydrant', [[0.16, 0], [0.16, 0.06], [0.105, 0.09], [0.1, 0.56], [0.135, 0.59], [0.135, 0.66], [0.1, 0.69], [0.09, 0.78], [0.06, 0.84], [0.001, 0.87]], 20);
-  for (const s of [-1, 1]) k.bar('hydrant', [0, 0.48, 0], [s * 0.17, 0.48, 0], 0.052, 12);
-  k.bar('hydrant', [0, 0.38, 0], [0, 0.38, -0.17], 0.065, 12);
+function hydrant(k) { // Lausanne pillar hydrant: grey-bronze body, red cap
+  k.lathe('bronze', [[0.16, 0], [0.16, 0.06], [0.105, 0.09], [0.1, 0.56], [0.135, 0.59], [0.135, 0.66], [0.1, 0.68]], 20);
+  k.lathe('hydrant', [[0.1, 0.68], [0.105, 0.78], [0.07, 0.84], [0.001, 0.87]], 20);
+  for (const s of [-1, 1]) k.bar('bronze', [0, 0.48, 0], [s * 0.17, 0.48, 0], 0.052, 12);
+  k.bar('bronze', [0, 0.38, 0], [0, 0.38, -0.17], 0.065, 12);
   k.cyl('galv', 0.022, 0.022, 0.05, 0, 0.89, 0, 8);
+}
+function mast(k) { // Place de la Navigation: pale concrete column carrying a curved wing reflector
+  k.cyl('concrete', 0.22, 0.28, 10.6, 0, 5.3, 0, 24);
+  if (k.hi) for (let y = 1.4; y < 10; y += 1.45) k.cyl('galv', 0.282 - y * 0.0057, 0.283 - y * 0.0057, 0.015, 0, y, 0, 24, true);
+  for (const x of [-0.11, 0.11]) k.box('white', 0.05, 0.72, 0.07, x, 10.96, 0);
+  k.box('white', 0.3, 0.05, 0.07, 0, 11.05, 0);
+  for (let i = -2; i <= 2; i++) k.box('white', 0.37, 0.045, 0.6, i * 0.355, 11.42 - i * i * 0.028, 0, { rz: -i * 0.078 });
+  for (const [y, x] of [[10.55, -0.27], [9.75, -0.3]]) {
+    k.box('white', 0.14, 0.13, 0.2, x, y, 0, { r: 0.03 });
+    k.box('lens', 0.1, 0.012, 0.15, x, y - 0.072, 0);
+  }
 }
 function flagpole(k, cloth) { // Place de la Navigation: white mast with a tall vertical banner
   k.cyl('white', 0.04, 0.075, 8.6, 0, 4.3, 0, 12);
@@ -318,11 +337,7 @@ function shelter(k) {
   for (const x of [-w * 0.36, w * 0.12]) k.box('post', 0.05, 0.46, 0.26, x, 0.23, d / 2 - 0.25);
   k.box('galv', 0.66, 0.96, 0.05, w / 2 - 0.45, 1.35, d / 2 - 0.04, { r: 0.012 });
   k.box('white', 0.58, 0.88, 0.012, w / 2 - 0.45, 1.35, d / 2 - 0.072);
-  if (k.hi) for (let i = 0; i < 9; i++) k.box(i ? 'black' : 'blue', i ? 0.46 : 0.58, i ? 0.014 : 0.1, 0.004, w / 2 - 0.45, i ? 1.62 - i * 0.075 : 1.74, d / 2 - 0.08);
-  // stop flag on its own pole, outside the roof
-  k.cyl('galv', 0.035, 0.035, 2.9, -w / 2 - 0.4, 1.45, -d / 2, 10);
-  k.box('blue', 0.52, 0.3, 0.05, -w / 2 - 0.4, 2.92, -d / 2, { r: 0.015 });
-  k.box('white', 0.4, 0.07, 0.056, -w / 2 - 0.4, 2.92, -d / 2);
+  k.box('white', 1.72, 0.3, 0.05, 0, 2.27, -d / 2 - 0.1); // stop name panel (lettering: text.js)
 }
 export function shelterGlassGeometry() {
   const { width: w, depth: d } = SHELTER;
@@ -331,7 +346,9 @@ export function shelterGlassGeometry() {
 }
 function signal(k) {
   k.cyl('galv', 0.06, 0.07, 3.0, 0, 1.5, 0, 14);
-  k.box('black', 0.3, 0.88, 0.22, 0, 3.4, -0.02, { r: 0.05 });
+  k.cyl('white', 0.078, 0.078, 0.5, 0, 0.25, 0, 14, true);
+  k.box('cream', 0.4, 0.98, 0.19, 0, 3.4, -0.015, { r: 0.07 });
+  k.box('black', 0.3, 0.88, 0.22, 0, 3.4, -0.02, { r: 0.04 });
   if (k.hi) for (const y of [3.67, 3.4, 3.13]) k.add(new THREE.CylinderGeometry(0.115, 0.115, 0.14, 16, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, y, -0.19), 'black');
   k.box('yellow', 0.09, 0.14, 0.09, 0, 1.15, -0.09, { r: 0.015 });
 }
@@ -354,7 +371,7 @@ function signGiveWay(k) { // inverted triangle, red border
 
 const MODELS = {
   lampTall, lampStreet, lampHeritage, lanternWall, bench, bin, bollard, planter, trough, fountain, bigBasin,
-  shelter, signal, signCrossing, signGiveWay, stopPole, pedHead, postbox, recycling, ticketMachine, meter, hydrant, signOnly, graniteBlock,
+  shelter, signal, signCrossing, signGiveWay, stopPole, pedHead, postbox, recycling, ticketMachine, meter, hydrant, mast, signOnly, graniteBlock,
   flagWhite: (k) => flagpole(k, 'white'), flagRed: (k) => flagpole(k, 'wine'),
   table0: (k) => terrace(k, 0), table1: (k) => terrace(k, 1), table2: (k) => terrace(k, 2), table3: (k) => terrace(k, 3),
   rack0: (k) => rack(k, 0), rack1: (k) => rack(k, 1), rack2: (k) => rack(k, 2),

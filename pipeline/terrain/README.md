@@ -133,3 +133,77 @@ This step reads the walls in `public/data/water/quays.bin.gz` (land on the right
   - lake vertices on a riding surface;
   - lake vertices within 2 cells of a tree.
 - **Order.** Re-run `pipeline/water/build_quays.py` afterwards: the coping height is sampled from this heightfield.
+
+## Wave 8: under the bridges (stage 7b, `surface_polish.carve_under_decks`)
+
+swissALTI3D interpolates across some bridges, so the bare earth fills the arches. The worst case is the Grand-Pont: its
+western ~68 m was a flat fill at deck level, about 492.4 m. Inside the deck footprints (`bridges.json` decks), ground
+within `CARVE_CLEAR` (2.5 m) of the deck counts as stuffed. So does ground within 3 cells of stuffed ground: that is the
+DTM slope from the fill down to the open ground.
+
+Stuffed ground is replaced by a harmonic (Laplace) fill. The fixed values come from three places:
+
+- open ground under the deck;
+- the riding cells of ways passing below the deck, which keep their profile;
+- the ring of cells beside the deck that lie well below it: the valley floor, streets and squares.
+
+Ground near deck level is never a fixed value. It bounds the fill from below with a slope instead: 3:1 (a retaining
+face), or 1:1 within 2 cells of a way passing below. The ground is only ever lowered.
+
+Some ground stays as it is, so riders who leave a deck land at its level:
+
+- buildings and the lake;
+- riding cells of ground ways at deck level, plus `CARVE_DRIFT` (2) cells around them;
+- ground within `CARVE_GUARD` (4 m) of deck ends and railing gaps, but only outside the deck collider core.
+
+Piers of the named bridges reach the ground at runtime, so they extend on their own.
+
+A landmark on carved ground is neither pinned to the old DTM nor nudged, because a nudge raises a mound under the arch.
+Its y is re-baked afterwards: `.venv/bin/python pipeline/landmarks/build.py`.
+
+At railing gaps and deck ends, guard ground that is already more than `CARVE_CLEAR` below the deck is carved too: it
+cannot catch a rider anyway. The 1:1 embankment next to ways passing below is limited to 1 cell. This opened the
+Grand-Pont arch at about (−223, −736). `CC_NO_CARVE=1` skips the stage for A/B runs.
+
+Result: 285 cells lowered, by 4.9 m on average, across 12 structures. Grand-Pont: 107 cells, mean drop 8.4 m. The table
+is in `reports/terrain-fix/condition.json` under `underDecks`. Shots are in `reports/terrain-fix/bridges/compare`.
+
+Guard ground is dropped where at least 70% of a gap or deck-end probe lies on another deck. A deck-to-deck seam, such as
+the Grand-Pont and footbridge 934480365, needs no landing. Result now: 319 cells across 12 structures; Grand-Pont: 114
+cells, mean drop 9.4 m.
+
+### Building feet (Wave 9, stage 9)
+
+Inside a footprint, the DTM can rise out of the triangles that cross a wall: mounds against façades, pyramids in
+windows. Up to `WALL_RING` (2) cells inside a wall, a vertex is moved to the ground just outside the nearest wall,
+plus `WALL_RISE` (0.3 m) per cell. It moves only if it stands more than `WALL_MOUND` (0.5 m) above that target or more
+than `WALL_TRENCH` (1.0 m) below it. It never goes below the buried wall foot or the lake pad. Riding cells, lake cells
+and cells within 3 of a parked car in `traffic/parked.json` are left alone. About 21.5k cells move.
+
+### Open metro bed (Wave 9, stage 10)
+
+The M2 track level is the DTM minimum across a 2.4 m band, so a bank could stand between the rails (north of Délices).
+Under open, at-grade M2 track (flag 1 set, flags 2 and 4 clear), the ground is lowered to the track level − 0.1 m within
+2 m of the centreline, with a 1:1 slope beyond. A drop is limited to 2.5 m; a higher bank is a cover or a portal. The
+stage leaves buildings, the lake and riding cells alone. About 340 cells move.
+Building feet skip drops over `WALL_CLIFF` (3 m). Such a drop is a building on a cliff edge, and lowering its inner ring
+would notch the cliff top. `CC_NO_FEET=1` turns the stage off for A/B runs.
+
+### Terrace edges (Wave 9, stage 11)
+
+The heroes' parapets (`heroes.json` → `parapets`, on the Esplanade du Château and the cathedral terrace) stand on a bank
+that the DTM smooths over about 3 m. Within 3.5 m of a parapet line:
+
+- on the high side (signed offset below 0.35 m, the wall's centre), the ground rises to the plateau y;
+- on the low side, bank cells drop to the level of the bank 4 m out;
+- low-side ground still at plateau level (another terrace) stays as it is.
+
+About 75 cells move. On the 2 m grid, the step takes one cell.
+
+## Wave 9: retaining walls (stage 12)
+
+`condition_corridors.py` stage 12 reads `public/data/walls/walls.json.gz` (pipeline/walls/README.md): within
+3 m of each wall line, vertices more than 0.6 m behind the face rise to the wall's high level, the others drop
+to its low level (never to lake level, never on riding cells, buildings, decks). Exception box
+`RW_RIDE_OK` (flon-10, Grand-Pont sidewalk 1068999150): the upper way's riding cells may rise to its own level.
+Re-run `pipeline/walls/build.py --heights`, quays and landmarks afterwards.

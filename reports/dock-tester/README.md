@@ -1,6 +1,6 @@
 # Dock tester report
 
-Run 2026-12-22T22:47:13.986Z. 21 docks, spawnId `navigation`. Regenerate: `node tools/dock-tester.mjs` (dev server on 5224).
+Run 2026-12-23T02:04:09.016Z. 21 docks, spawnId `navigation`. Regenerate: `node tools/dock-tester.mjs` (dev server on 5224).
 
 ## Failures
 
@@ -49,14 +49,14 @@ All 42 screenshots reviewed on the contact sheets, suspects at full size. No doc
 
 | dock | ride-away (8 s) | 12 m ahead | road | spacing |
 |---|---|---|---|---|
-| navigation | 33.7 m, straight | 12 m clear | nearest carriageway edge 2.9 m | nearest ouchy 211 m |
+| navigation | 33.6 m, straight | 12 m clear | nearest carriageway edge 2.9 m | nearest ouchy 211 m |
 | nord | 45.4 m, straight | 12 m clear | nearest carriageway edge 39.1 m | nearest chateau 183 m |
 | tunnel | 39.6 m, straight | 12 m clear | nearest carriageway edge 3.5 m | nearest chateau 168 m |
-| chateau | 29.8 m, straight | 12 m clear | nearest carriageway edge 14.1 m | nearest tunnel 168 m |
+| chateau | 29.9 m, straight | 12 m clear | nearest carriageway edge 14.1 m | nearest tunnel 168 m |
 | riponne | 46.2 m, straight | 12 m clear | nearest carriageway edge 3.4 m | nearest tunnel 227 m |
-| chauderon | 34.0 m, straight | 12 m clear | nearest carriageway edge 4.7 m | nearest esplanade-flon 255 m |
+| chauderon | 34.2 m, straight | 12 m clear | nearest carriageway edge 4.7 m | nearest esplanade-flon 255 m |
 | bel-air | 39.2 m, straight | 12 m clear | nearest carriageway edge 6.7 m | nearest esplanade-flon 185 m |
-| cathedrale | 35.4 m, straight | 12 m clear | nearest carriageway edge 68.3 m | nearest palud 191 m |
+| cathedrale | 34.8 m, straight | 12 m clear | nearest carriageway edge 68.3 m | nearest palud 191 m |
 | palud | 49.9 m, straight | 12 m clear | nearest carriageway edge 85.6 m | nearest cathedrale 191 m |
 | esplanade-flon | 34.3 m, straight | 12 m clear | nearest carriageway edge 62.4 m | nearest montbenon 177 m |
 | ours | 51.6 m, straight | 12 m clear | nearest carriageway edge 19.1 m | nearest mon-repos 200 m |
@@ -64,8 +64,8 @@ All 42 screenshots reviewed on the contact sheets, suspects at full size. No doc
 | montbenon | 42.6 m, straight | 12 m clear | nearest carriageway edge 74.5 m | nearest esplanade-flon 177 m |
 | mon-repos | 52.7 m, straight | 12 m clear | nearest carriageway edge 21.6 m | nearest ours 200 m |
 | st-francois | 35.2 m, straight | 12 m clear | nearest carriageway edge 1.3 m | nearest flon 216 m |
-| schnegg | 44.7 m, straight | 12 m clear | nearest carriageway edge 20.2 m | nearest mirabeau 208 m |
-| gare | 40.9 m, straight | 12 m clear | nearest carriageway edge 1.3 m | nearest gare-sud 144 m |
+| schnegg | 29.3 m, straight | 12 m clear | nearest carriageway edge 20.2 m | nearest mirabeau 208 m |
+| gare | 33.5 m, straight | 12 m clear | nearest carriageway edge 1.3 m | nearest gare-sud 144 m |
 | mirabeau | 39.9 m, straight | 12 m clear | nearest carriageway edge 4.2 m | nearest schnegg 208 m |
 | gare-sud | 35.5 m, straight | 12 m clear | nearest carriageway edge 5.7 m | nearest gare 144 m |
 | musee-olympique | 25.2 m, steer 0.1 for 8 s (straight: 25.0 m) | 12 m clear | nearest carriageway edge 12.5 m | nearest navigation 368 m |
@@ -75,7 +75,7 @@ All 42 screenshots reviewed on the contact sheets, suspects at full size. No doc
 
 - Persistence: pass — stored 21 → 21 after reload, 21/21 docks flagged visited, HUD counter “21/21”
 - `?spawn=dock:navigation`: pass — 0.00 m from spawn pose, current dock navigation
-- `?spawn=dock:ours`: pass — 1.44 m from spawn pose, current dock ours
+- `?spawn=dock:ours`: pass — 1.17 m from spawn pose, current dock ours
 - `?spawn=dock:ouchy`: pass — 0.00 m from spawn pose, current dock ouchy
 - Browser errors: none
 

@@ -130,15 +130,23 @@ OLD_TOWN = Polygon([(-520, -1135), (-330, -1065), (-200, -1125), (40, -1265), (2
 # plaster / stone palettes per era (sRGB), sampled from the reality-check photos (reports/realism/ref,
 # escaliers-1, palud-1, av-ouchy-1, st-francois-1, gare-2) and kept in the §9 albedo range
 ERA_PALETTE = {
-    ERA_OLD: ['#e3ded3', '#e3ded3', '#e4d8bf', '#e4d8bf', '#d9c49f', '#ddb5a2', '#d8afa3', '#c9cdbd',
-              '#e0d5b2', '#d3d8d9', '#e8dccb'],
-    ERA_BELLE: ['#e2dbcd', '#d8d0c0', '#e6e0d4', '#d3c6ab', '#dcd4c4'],
-    ERA_INTER: ['#dcd6ca', '#d0c9ba', '#e2ddd2', '#d2c4a6', '#cbc7bd'],
-    ERA_POST: ['#e0ded7', '#d5d2c9', '#c9c6bd', '#ddd8cb', '#cfcabd'],
-    ERA_MOD: ['#c9c6be', '#9c9ea0', '#d8d5cd', '#7b7874', '#b8a58c', '#dfddd7'],
+    # Lausanne plaster, checked against SWISSIMAGE / street photos (Wave 8): white and cream dominate, with real
+    # ochre, pale yellow, pink / salmon and grey façades between them (old town most varied, post-war greyest)
+    ERA_OLD: ['#e9e6df', '#e6dcc4', '#e6d49c', '#d8b77e', '#deb4a4', '#d6a594', '#c6c4bc', '#c8ccbb',
+              '#cdd2d2', '#dbc7a6', '#e4cfa0', '#ead9c6'],
+    ERA_BELLE: ['#e5dbc6', '#e6d7a9', '#d4b88a', '#ebe8e1', '#ddbfae', '#d0c9bb', '#d8d5ce', '#e2cfa8',
+                '#e8e2d4', '#edebe6', '#e9e8e3', '#d9d9d5'],
+    ERA_INTER: ['#dcd6ca', '#e3ddd1', '#dacb9f', '#cfc3ae', '#c6c3bb', '#dcbba9', '#e6e2d8', '#ecebe7',
+                '#d3d5d3'],
+    ERA_POST: ['#e9e7e1', '#d6d3ca', '#bdbbb4', '#ddd4bd', '#cfcabd', '#dfd4a9', '#c3c9cc', '#e2c7b4',
+               '#eeedea', '#ebebe8', '#d9dcdc'],
+    ERA_MOD: ['#c9c6be', '#9c9ea0', '#e6e4de', '#7b7874', '#b8a58c', '#dfddd7', '#d9d2c2'],
     ERA_SMALL: ['#8a7056', '#7b6956', '#6f6257', '#92806a'],
     ERA_GARAGE: ['#cfcac0', '#bdb8ae', '#d6d0c4'],
 }
+# Belle Époque ashlar only for public / commercial classes (hotels, offices, shops, station, culture, schools);
+# the apartment blocks (and mixed 'other' classes) are plastered
+ASHLAR_GKLAS = (1211, 1212, 1220, 1230, 1241, 1261, 1262, 1263, 1264, 1265)
 BELLE_STONE = ['#d6cdbb', '#cfc5b0', '#dbd3c3', '#ccc2ad']   # ashlar of Belle Époque public buildings (Gare, banks)
 
 
@@ -238,7 +246,15 @@ def shop_points():
                 lon.append(f['geometry']['coordinates'][0])
                 lat.append(f['geometry']['coordinates'][1])
     e, n = tr.transform(np.array(lon), np.array(lat))
-    return np.column_stack([e - ORIGIN_E, ORIGIN_N - n])
+    pts = np.column_stack([e - ORIGIN_E, ORIGIN_N - n])
+    # ground floors with a sign (signs layer, public/data/signs/shopfronts.json): segment midpoints, so the facade
+    # shader's shop ground floor matches the shopfront panels (src/world/buildings/shopfronts.js)
+    sp = os.path.join(ROOT, 'public/data/signs/shopfronts.json')
+    if os.path.exists(sp):
+        sf = json.load(open(sp))['shopfronts']
+        if sf:
+            pts = np.vstack([pts, np.array([[(f['x0'] + f['x1']) / 2, (f['z0'] + f['z1']) / 2] for f in sf])])
+    return pts
 ROOF_PALETTE = ['#9c5a3c', '#7d4b35', '#5b5f66', '#8e8b85', '#a7a39a', '#6e6a64', '#74805a', '#8a6a52']
 
 
@@ -1565,7 +1581,8 @@ BALC_ERA = {
 }
 
 
-def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed, stats, era=ERA_UNK, gklas=0):
+def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed, stats, era=ERA_UNK, gklas=0,
+                   terrain=None):
     """Balconies (residential blocks, by era, hashed) and awnings (shopfronts) for one building's facades.
     Returns [(kind, variant, x, y, z, angle, width)] with angle = heading of the outward normal."""
     out, codes = [], {}
@@ -1613,6 +1630,16 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
                     continue
                 uc = (k + 0.5) * bay
                 y = base + plinth - 0.55
+                if terrain is not None:
+                    # on a slope the awning follows the street, not the building base: its top stays 2.75 m over
+                    # the highest ground under its span (1.4 m out, = the signs layer's rule); dropped when that
+                    # pushes it past the first-floor windows (QA w9 slopes)
+                    sp = np.array([o + t * (uc + s_ * (bay / 2 - 0.2)) + nrm * d_ for s_ in (-1, 0, 1) for d_ in (0.3, 1.4)])
+                    gmax = float(terrain.height(sp[:, 0], sp[:, 1]).max())
+                    y = max(y, gmax + 2.75)
+                    if y > base + plinth + 0.8:
+                        stats['awnings_dropped_slope'] += 1
+                        continue
                 if poly.contains(shapely.box(uc - bay / 2 + 0.2, y - 0.3, uc + bay / 2 - 0.2, y + 0.2)):
                     q = o + t * uc + nrm * 0.02
                     out.append((D_AWNING, hsh % 6, q[0], y, q[1], ang, bay - 0.35))
@@ -1650,6 +1677,12 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
                 if not poly.contains(shapely.box(uc - w / 2, y - 0.3, uc + w / 2, y + 2.6)):
                     continue
                 q = o + t * uc
+                if terrain is not None:
+                    # head room under the balcony slab (also over a footpath climbing along the wall)
+                    sp = np.array([q + t * s_ * w / 2 + nrm * d_ for s_ in (-1, 0, 1) for d_ in (0.2, 1.2)])
+                    if y - 0.2 - float(terrain.height(sp[:, 0], sp[:, 1]).max()) < 2.4:
+                        stats['balconies_dropped_low'] += 1
+                        continue
                 var = (hsh >> 4) % 4 + (4 if era_p == ERA_MOD else 0)
                 out.append((dkind, var, q[0], y, q[1], ang, w))
                 stats['balconies' if dkind == D_BALCONY else 'iron_balconies'] += 1
@@ -1662,11 +1695,48 @@ def facade_details(T, Um, pid, vertical, kinds, info, tan, nsum, u0, fp, b, seed
     return out, codes
 
 
+def drop_details_under_bridges(details):
+    """Balconies / awnings on walls that a bridge deck runs along or over (Pont Bessières, Grand-Pont): they
+    read as floating next to / under the deck. Decks: public/data/roads/bridges.json structures[].stations
+    (x, z, y, u0, u1 per station; u = signed offsets of the deck edges)."""
+    p = os.path.join(ROOT, 'public/data/roads/bridges.json')
+    if not os.path.exists(p):
+        return details
+    segs = []
+    for st in json.load(open(p)).get('structures', []):
+        a = np.array(st.get('stations') or [], float).reshape(-1, 5)
+        if len(a) < 2:
+            continue
+        half = float(np.abs(a[:, 3:5]).max())
+        line = LineString(a[:, :2])
+        segs.append((line.buffer(half + 1.5), line, a))
+    if not segs:
+        return details
+    out, dropped = [], 0
+    for d_ in details:
+        x, y, z = d_[2], d_[3], d_[4]
+        pt = shapely.Point(x, z)
+        hit = False
+        for poly, line, a in segs:
+            if poly.contains(pt):
+                k = int(np.argmin(np.hypot(a[:, 0] - x, a[:, 1] - z)))
+                if y < a[k, 2] + 1.0:
+                    hit = True
+                    break
+        if hit:
+            dropped += 1
+        else:
+            out.append(d_)
+    log('details dropped under / along bridge decks', dropped)
+    return out
+
+
 def write_details(details):
-    """public/data/buildings/details.bin.gz: 'CMD1', u32 n, n × (f32 x, y, z, angle, width, u8 kind, u8 variant, u16 0)."""
+    """public/data/buildings/details.bin.gz: 'CMD1', u32 n, n × (f32 x, y, z, angle, width, u8 kind, u8 variant,
+    u16 building id + 1 (footprint id of footprints.bin.gz; 0 = none) — used to hide replaced buildings)."""
     buf = bytearray(b'CMD1') + struct.pack('<I', len(details))
-    for (k, var, x, y, z, a, w) in details:
-        buf += struct.pack('<fffffBBH', x, y, z, a, w, k, var, 0)
+    for (k, var, x, y, z, a, w, bi) in details:
+        buf += struct.pack('<fffffBBH', x, y, z, a, w, k, var, min(65535, bi + 1))
     with open(os.path.join(OUT, 'details.bin.gz'), 'wb') as f:
         f.write(gzip.compress(bytes(buf), compresslevel=9, mtime=0))
 
@@ -1694,6 +1764,50 @@ def edge_components(T):
             else:
                 seen[e] = t
     return np.array([find(t) for t in range(n)])
+
+
+def roof_skirts(T, fp, terrain, wall_top=None, fascia=0.3):
+    """Floating roof edges get a skirt (QA w9 floating slabs: gare-01 = building 1216, walls to +11 m, its
+    roof at +22 m). One rule for every roof:
+      - a building with walls: an open roof edge more than 1.5 m above the highest wall of the building cannot
+        rest on any wall; over the footprint a wall drops from it to the terrain, within 4 m outside it down to
+        the wall top, further out a 1 m fascia;
+      - a roof-only canopy (wall_top None): every open edge gets a fascia `fascia` m deep, so the slab
+        reads as a slab with a thickness and not as a paper sheet (its posts come from canopy_posts).
+    Returns (n, 3, 3) triangles."""
+    if not len(T):
+        return np.zeros((0, 3, 3))
+    q = np.round(T * 20).astype(np.int64)
+    cnt = {}
+    for t in range(len(T)):
+        for k in range(3):
+            a, b_ = tuple(q[t, k]), tuple(q[t, (k + 1) % 3])
+            e = (a, b_) if a < b_ else (b_, a)
+            cnt[e] = cnt.get(e, 0) + 1
+    out = []
+    inner = fp.buffer(0.3)
+    for (a, b_), c in cnt.items():
+        if c != 1:
+            continue
+        A, B = np.array(a) / 20.0, np.array(b_) / 20.0
+        if np.hypot(*(A - B)[[0, 2]]) < 0.05:
+            continue
+        if wall_top is not None:
+            if min(A[1], B[1]) < wall_top + 1.5:
+                continue
+            m = (A + B) / 2
+            pm = shapely.Point(m[0], m[2])
+            if inner.contains(pm):
+                ya, yb = terrain.height(np.array([A[0], B[0]]), np.array([A[2], B[2]])) - 0.5
+            elif fp.distance(pm) < 4.0:
+                ya = yb = wall_top - 0.3      # an overhang just past the walls: close the gap down to them
+            else:
+                ya, yb = A[1] - 1.0, B[1] - 1.0
+        else:
+            ya, yb = A[1] - fascia, B[1] - fascia
+        A2, B2 = np.array([A[0], ya, A[2]]), np.array([B[0], yb, B[2]])
+        out += [[A, B, B2], [A, B2, A2]]
+    return np.asarray(out, dtype=np.float64).reshape(-1, 3, 3)
 
 
 def thin_roof_parts(T, area, fp, terrain):
@@ -1755,12 +1869,13 @@ def shed_attrs(T, fp, b, vertical, n, others=None, terrain=None):
 
 def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pass, filled, t0):
     # ---- per building processing
-    chunks = defaultdict(lambda: {'T': [], 'C': [], 'U': [], 'E': []})
+    chunks = defaultdict(lambda: {'T': [], 'C': [], 'U': [], 'E': [], 'B': []})
     shops = shop_points()
     gwr = gwr_points()
     gwr_tree = shapely.STRtree(shapely.points(gwr[0])) if len(gwr[0]) else None
     log('gwr buildings', len(gwr[0]))
     details = []
+    bera = {}   # footprint id -> [era, GWR class, ashlar] (pipeline/buildings/shopfronts.mjs)
     shop_tree = shapely.STRtree(shapely.points(shops)) if len(shops) else None
     log('shop points', len(shops))
     stats_fac = defaultdict(int)
@@ -1821,7 +1936,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             is_molasse = True
             wall_base = [jitter(hex_rgb(MOLASSE[seed % len(MOLASSE)]), seed >> 8, 0.02)]
             stats_fac['molasse_buildings'] += 1
-        elif era == ERA_BELLE and fp.area > 350 and gklas not in (1110, 1121, 1122, 1130):
+        elif era == ERA_BELLE and fp.area > 450 and gklas in ASHLAR_GKLAS:
             ashlar = True        # Belle Époque public / commercial buildings: ashlar (Gare, banks, hotels)
             wall_base = [jitter(hex_rgb(BELLE_STONE[seed % len(BELLE_STONE)]), seed >> 8, 0.02)]
             stats_fac['ashlar_buildings'] += 1
@@ -1973,8 +2088,8 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                                               wall_kind_win, fp, shop_tree, shops, stats_fac, tall, plane_era)
             if finfo is not None and not (is_molasse or tall or ashlar):   # no balconies on civic stone buildings
                 dets, codes = facade_details(T, Um, pid, vertical, kinds, finfo, tan, nsum, u0, fp, b, seed, stats_fac,
-                                             plane_era, gklas)
-                details.extend(dets)
+                                             plane_era, gklas, terrain)
+                details.extend(tuple(d_) + (bi,) for d_ in dets)
                 for p_, code in codes.items():
                     msk = (pid == p_) & vertical
                     E[msk, :, 3] = code
@@ -2018,6 +2133,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
 
         # roofs
         roof_top = gmin
+        wall_top = float(b['walls'][:, :, 1].max()) if b['walls'] is not None and len(b['walls']) else None
         for (ru, T, rp) in b['roofs']:
             n, area = tri_normals(T)
             ok = area > 1e-4
@@ -2064,7 +2180,10 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             Er = np.zeros((len(T), 3, 4)) if Er is None else Er
             # roof height above the DTM (orthophoto lean correction in the shader)
             Er[:, :, 3] = np.clip(T[:, :, 1] - terrain.height(T[:, :, 0], T[:, :, 2]), 0, 600)
-            # roof material code (ext.w bits 12-13 after the ×2): 1 = copper (green patina) spires
+            # construction era of the building on its roofs too (ext.w bits 13-15 after the ×2): the shader re-tints
+            # old-town pitched roofs to tile even where the orthophoto reads grey-beige
+            Er[:, :, 3] += int(era) * 4096
+            # roof material code (ext.w bit 12 after the ×2): 1 = copper (green patina) spires
             if any(k_ in bname for k_ in COPPER_SPIRES):
                 steep = (np.abs(n[:, 1]) < 0.6) & (T[:, :, 1].min(axis=1) > gmin + COPPER_SPIRES[next(k_ for k_ in COPPER_SPIRES if k_ in bname)])
                 Er[steep, :, 3] += 2048
@@ -2073,6 +2192,18 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             col_list.append(np.column_stack([np.clip(cols, 0, 255), (kinds << 6 | s6)]))
             roof_top = max(roof_top, float(T[:, :, 1].max()))
             stats['roof_tris'] += len(T)
+            # floating roof edges: skirt walls (walled buildings) / a fascia (roof-only canopies)
+            if b.get('kind') not in SHED_KINDS and not cuts and (wall_top is not None or id(b) in canopy_ids):
+                Sk = roof_skirts(T, fp, terrain, wall_top)
+                if len(Sk):
+                    tri_list.append(Sk)
+                    u_list.append(np.zeros((len(Sk), 3)))
+                    e_list.append(np.zeros((len(Sk), 3, 4)))
+                    sc = wall_base[0] * (1.0 if wall_top is not None else 0.8)
+                    col_list.append(np.column_stack([np.repeat(np.clip(sc, 0, 255)[None, :], len(Sk), axis=0),
+                                                     np.full(len(Sk), wall_kind_plain << 6 | s6)]))
+                    stats_fac['roof_skirt_tris' if wall_top is not None else 'canopy_fascia_tris'] += len(Sk)
+                    stats_fac['roof_skirt_buildings' if wall_top is not None else 'canopy_fascias'] += 1
 
         # roof-only structures stand on posts down to the current terrain (which later pipeline stages
         # may have flattened under them)
@@ -2087,8 +2218,10 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
                 tri_list.append(P_)
                 u_list.append(np.zeros((len(P_), 3)))
                 e_list.append(np.zeros((len(P_), 3, 4)))
-                col_list.append(np.column_stack([np.repeat(wall_base[0][None, :], len(P_), axis=0),
-                                                 np.full(len(P_), wall_kind_plain << 6 | s6)]))
+                # painted steel / cast-iron columns (Gare platforms: dark green-grey), not the building's plaster
+                post_rgb = np.array(hex_rgb('#4b5650'), float)
+                col_list.append(np.column_stack([np.repeat(post_rgb[None, :], len(P_), axis=0),
+                                                 np.full(len(P_), K_WALL << 6 | s6)]))
                 stats['canopy_posts'] += len(P_) // 8
         if not tri_list:
             continue
@@ -2108,6 +2241,8 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         chunks[ck]['C'].append(C)
         chunks[ck]['U'].append(Uc)
         chunks[ck]['E'].append(Ec)
+        bera[bi] = [int(era), int(gklas or 0), int(ashlar)]
+        chunks[ck]['B'].append(np.full(len(T), bi, np.int64))   # footprint id per triangle (building replacement)
         b['top'] = top
         b['gmin'] = gmin
         b['chunk'] = ck
@@ -2226,17 +2361,23 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
             idx = inv.reshape(-1, 3)
             good = (idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])
             idx = idx[good].ravel()
+            tb = np.concatenate(chunks[(cx, cz)]['B'])[good]     # building (footprint id) per triangle, contiguous runs
+            cut = np.flatnonzero(np.diff(tb)) + 1
+            starts = np.concatenate([[0], cut])
+            counts = np.diff(np.concatenate([starts, [len(tb)]]))
+            bld = [[int(tb[s_]), int(s_), int(n_)] for s_, n_ in zip(starts, counts)]
             blobs = [pos.tobytes(), col.tobytes(), idx.astype(np.uint32).tobytes(), ext.tobytes()]
             o_ = np.cumsum([off] + [len(b_) for b_ in blobs])
             entry = {'cx': cx, 'cz': cz, 'verts': len(pos), 'tris': len(idx) // 3,
                      'pos': [int(o_[0]), len(blobs[0])], 'col': [int(o_[1]), len(blobs[1])],
-                     'idx': [int(o_[2]), len(blobs[2])], 'ext': [int(o_[3]), len(blobs[3])]}
+                     'idx': [int(o_[2]), len(blobs[2])], 'ext': [int(o_[3]), len(blobs[3])], 'bld': bld}
             for bl in blobs:
                 f.write(bl)
                 off += len(bl)
             index.append(entry)
             total_tris += entry['tris']
     json.dump({'chunks': index}, open(os.path.join(OUT_RAW, 'chunks.json'), 'w'))
+    json.dump(bera, open(os.path.join(OUT_RAW, 'eras.json'), 'w'))
     log('raw chunks written', len(index), 'tris', total_tris)
 
     # ---- footprints.bin.gz : 'CMF1' u32 count, then per ring: u32 id, f32 yMin, f32 yMax, u32 n, n*(f32 x, f32 z)
@@ -2249,6 +2390,7 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         f.write(bytes(buf))
 
     # ---- details.bin.gz (render only): balconies + awnings as instances
+    details = drop_details_under_bridges(details)
     write_details(details)
     log('details', len(details), dict(stats_fac))
 

@@ -1,0 +1,69 @@
+{
+ "version": 1,
+ "source": "© swisstopo swissBUILDINGS3D (footprints, LOD2 heights), © OpenStreetMap contributors (ODbL); models: hero-lakeside agent",
+ "sites": [
+  {
+   "key": "museum",
+   "name": "Musée Olympique",
+   "ids": [
+    2540
+   ],
+   "nearDist": 230,
+   "frame": {
+    "ox": -11.7,
+    "oz": 578.3,
+    "deg": 22.18
+   },
+   "flame": [
+    2.21,
+    655.99
+   ],
+   "stele": [
+    9.3,
+    657.66
+   ],
+   "center": [
+    8.3,
+    615.4
+   ],
+   "radius": 58.5,
+   "yMax": 409.2
+  },
+  {
+   "key": "haldimand",
+   "name": "Tour Haldimand",
+   "ids": [
+    2752
+   ],
+   "nearDist": 140,
+   "center": [
+    565.85,
+    1015.83
+   ],
+   "r": 2.34,
+   "g": 373.86,
+   "doorAngle": -1.57,
+   "radius": 3.8,
+   "yMax": 380.9
+  },
+  {
+   "key": "anglaise",
+   "name": "Église Anglaise",
+   "ids": [
+    1760
+   ],
+   "nearDist": 180,
+   "frame": {
+    "ox": -281.9,
+    "oz": -28.4,
+    "deg": 11.58
+   },
+   "center": [
+    -268,
+    -17.3
+   ],
+   "radius": 21.8,
+   "yMax": 451.1
+  }
+ ]
+}

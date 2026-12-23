@@ -1,0 +1,127 @@
+[
+{
+"name": "zz-warm",
+"eval": "0",
+"wait": 4000
+},
+{
+"name": "hd-00",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-564.125,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[0]; const hy=g+0.02+1.66*s;__game.setCamera(-564.125,hy+0.02,837.4,-564.125,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-00",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-564.125,840);const c=__game.ctx.layers.people.crowd;const s=c.s[0];const hy=g+0.02+1.66*s;__game.setCamera(-564.125-1.2,hy+0.05,841.6,-564.125,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-01",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-563.375,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[1]; const hy=g+0.02+1.66*s;__game.setCamera(-563.375,hy+0.02,837.4,-563.375,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-01",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-563.375,840);const c=__game.ctx.layers.people.crowd;const s=c.s[1];const hy=g+0.02+1.66*s;__game.setCamera(-563.375-1.2,hy+0.05,841.6,-563.375,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-02",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-562.625,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[2]; const hy=g+0.02+1.66*s;__game.setCamera(-562.625,hy+0.02,837.4,-562.625,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-02",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-562.625,840);const c=__game.ctx.layers.people.crowd;const s=c.s[2];const hy=g+0.02+1.66*s;__game.setCamera(-562.625-1.2,hy+0.05,841.6,-562.625,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-03",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-561.875,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[3]; const hy=g+0.02+1.66*s;__game.setCamera(-561.875,hy+0.02,837.4,-561.875,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-03",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-561.875,840);const c=__game.ctx.layers.people.crowd;const s=c.s[3];const hy=g+0.02+1.66*s;__game.setCamera(-561.875-1.2,hy+0.05,841.6,-561.875,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-04",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-561.125,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[4]; const hy=g+0.02+1.66*s;__game.setCamera(-561.125,hy+0.02,837.4,-561.125,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-04",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-561.125,840);const c=__game.ctx.layers.people.crowd;const s=c.s[4];const hy=g+0.02+1.66*s;__game.setCamera(-561.125-1.2,hy+0.05,841.6,-561.125,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-05",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-560.375,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[5]; const hy=g+0.02+1.66*s;__game.setCamera(-560.375,hy+0.02,837.4,-560.375,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-05",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-560.375,840);const c=__game.ctx.layers.people.crowd;const s=c.s[5];const hy=g+0.02+1.66*s;__game.setCamera(-560.375-1.2,hy+0.05,841.6,-560.375,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-06",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-559.625,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[6]; const hy=g+0.02+1.66*s;__game.setCamera(-559.625,hy+0.02,837.4,-559.625,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-06",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-559.625,840);const c=__game.ctx.layers.people.crowd;const s=c.s[6];const hy=g+0.02+1.66*s;__game.setCamera(-559.625-1.2,hy+0.05,841.6,-559.625,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-07",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-558.875,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[7]; const hy=g+0.02+1.66*s;__game.setCamera(-558.875,hy+0.02,837.4,-558.875,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-07",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-558.875,840);const c=__game.ctx.layers.people.crowd;const s=c.s[7];const hy=g+0.02+1.66*s;__game.setCamera(-558.875-1.2,hy+0.05,841.6,-558.875,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-08",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-558.125,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[8]; const hy=g+0.02+1.66*s;__game.setCamera(-558.125,hy+0.02,837.4,-558.125,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-08",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-558.125,840);const c=__game.ctx.layers.people.crowd;const s=c.s[8];const hy=g+0.02+1.66*s;__game.setCamera(-558.125-1.2,hy+0.05,841.6,-558.125,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-09",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-557.375,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[9]; const hy=g+0.02+1.66*s;__game.setCamera(-557.375,hy+0.02,837.4,-557.375,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-09",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-557.375,840);const c=__game.ctx.layers.people.crowd;const s=c.s[9];const hy=g+0.02+1.66*s;__game.setCamera(-557.375-1.2,hy+0.05,841.6,-557.375,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-10",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-556.625,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[10]; const hy=g+0.02+1.66*s;__game.setCamera(-556.625,hy+0.02,837.4,-556.625,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-10",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-556.625,840);const c=__game.ctx.layers.people.crowd;const s=c.s[10];const hy=g+0.02+1.66*s;__game.setCamera(-556.625-1.2,hy+0.05,841.6,-556.625,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+},
+{
+"name": "hd-11",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-555.875,840);const p=__game.ctx.layers.people;const c=p.crowd;const s=c.s[11]; const hy=g+0.02+1.66*s;__game.setCamera(-555.875,hy+0.02,837.4,-555.875,hy,840);const cam=__game.ctx.camera;cam.fov=9.5;cam.updateProjectionMatrix();})()",
+"wait": 700
+},
+{
+"name": "hb-11",
+"eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-555.875,840);const c=__game.ctx.layers.people.crowd;const s=c.s[11];const hy=g+0.02+1.66*s;__game.setCamera(-555.875-1.2,hy+0.05,841.6,-555.875,hy,840);const cam=__game.ctx.camera;cam.fov=13;cam.updateProjectionMatrix();})()",
+"wait": 500
+}
+]

@@ -14,7 +14,7 @@
 import { planStructures, buildStatic } from './structures.js';
 import { createTrains } from './trains.js';
 import { createStaticMaterial, createGlassMaterial, createWireMaterial } from './material.js';
-import { createSignAtlas, signKey, tileUv } from './signs.js';
+import { createSignAtlas, signKey, tileUv, wideUv, markUv } from './signs.js';
 import { unitState as unitStateImport } from './sim.js';
 
 const SHADOW_NEAR_LAYER = 7; // src/world/sky/math.js
@@ -73,7 +73,9 @@ async function build(ctx, root, data, q) {
   const ents = (data.entrances || []).map((e) => {
     const key = signKey(e.name, e.lines);
     if (!keys.includes(key)) keys.push(key);
-    return { ...e, sign: key };
+    const wide = e.kind === 'hall' ? `${key}|wide` : null;
+    if (wide && !keys.includes(wide)) keys.push(wide);
+    return { ...e, sign: key, band: wide };
   });
   for (const st of data.tramStops || []) {
     const key = signKey(st.name, ['5']);
@@ -82,6 +84,8 @@ async function build(ctx, root, data, q) {
   }
   const atlas = createSignAtlas(THREE, keys);
   const tile = (key) => tileUv(keys.indexOf(key));
+  tile.wide = (key) => wideUv(keys.indexOf(key));
+  tile.mark = (key) => markUv(keys.indexOf(key));
   await frame();
   const S = buildStatic(plan, hf, { entrances: ents, tile });
   await frame();

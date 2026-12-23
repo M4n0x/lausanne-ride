@@ -166,6 +166,74 @@ vec3 gPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
   vec3 grad = sign(det) * (dHdxy.x * r1 + dHdxy.y * r2);
   return normalize(abs(det) * surfNorm - grad);
 }
+
+// ---- Wave 9: ground classes (lawn mask + sports pitches), loaded after ready (uClsOn = 0 until then)
+uniform sampler2D uCls;          // 2 m texels: R lawn weight (grass layer's mask), G pitch index + 1 (/255), B pitch under it
+uniform vec4 uClsRect;           // x0, z0, width, height (m)
+uniform float uClsOn;
+uniform highp sampler2D uPitch;  // 2 texels per pitch: (cx, cz, cos a, sin a), (half length, half width, type, marks)
+// anti-aliased line of width w (m) at signed distance d, coverage-preserving when w < pixel footprint
+float gLn(float d, float w, float pw) {
+  float e = max(w, pw);
+  return (1.0 - smoothstep(e * 0.5 - pw * 0.5, e * 0.5 + pw * 0.5, abs(d))) * (w / e);
+}
+// Pitch k at p: rgb = linear surface colour, a = coverage (0 outside). Markings drawn in white.
+vec4 gPitch(float k, vec2 p, float pw) {
+  int ik = int(k + 0.5) - 1;
+  vec4 f0 = texelFetch(uPitch, ivec2(ik * 2, 0), 0), f1 = texelFetch(uPitch, ivec2(ik * 2 + 1, 0), 0);
+  vec2 d = p - f0.xy;
+  float u = dot(d, f0.zw), v = dot(d, vec2(-f0.w, f0.z));
+  float hl = f1.x, hw = f1.y, au = abs(u), av = abs(v);
+  int typ = int(f1.z + 0.5), mk = int(f1.w + 0.5);
+  float edge = mk == 4 ? hw - (au <= hl - hw ? av : length(vec2(au - (hl - hw), v)))
+                       : min(hl - au, hw - av);
+  float cov = smoothstep(-pw, pw, edge);
+  if (cov <= 0.0) return vec4(0.0);
+  vec3 col;
+  float n = gN(p * 0.7);
+  if (typ == 0) col = vec3(0.060, 0.150, 0.030) * (0.92 + 0.16 * step(0.5, fract(u / 10.0)) * gAA(0.1, pw) + 0.1 * n);
+  else if (typ == 1) col = vec3(0.040, 0.130, 0.035) * (0.95 + 0.08 * step(0.5, fract(u / 10.0)) + 0.05 * n);
+  else if (typ == 2) col = vec3(0.290, 0.065, 0.040) * (0.94 + 0.12 * n);
+  else if (typ == 3) col = vec3(0.420, 0.150, 0.060) * (0.90 + 0.20 * n);
+  else if (typ == 4) col = vec3(0.060, 0.140, 0.100) * (0.95 + 0.10 * n);
+  else if (typ == 5) col = vec3(0.090, 0.090, 0.088) * (0.92 + 0.16 * n);
+  else if (typ == 6) col = vec3(0.480, 0.400, 0.280) * (0.90 + 0.20 * n);
+  else col = vec3(0.300, 0.260, 0.200) * (0.85 + 0.30 * n);
+  float ln = 0.0, w = 0.08;
+  if (mk == 4) {
+    // running track: tartan ring (8 lanes of 1.22 m), natural-grass infield
+    float r = hw - edge, tw = min(9.76, hw * 0.45);
+    if (edge > tw) col = vec3(0.060, 0.150, 0.030) * (0.95 + 0.1 * n);
+    else ln = gLn((fract(edge / 1.22 + 0.5) - 0.5) * 1.22, 0.05, pw);
+  } else if (mk > 0) {
+    ln = max(gLn(au - (hl - 0.06), w, pw) * step(av, hw), gLn(av - (hw - 0.06), w, pw) * step(au, hl));
+    if (mk == 1) { // soccer
+      float sc = clamp(hw / 34.0, 0.3, 1.0);
+      ln = max(ln, gLn(u, 0.12, pw));
+      ln = max(ln, gLn(length(vec2(u, v)) - 9.15 * sc, 0.12, pw));
+      float pa = hl - 16.5 * sc, pb = 20.16 * sc, ga = hl - 5.5 * sc, gb = 9.16 * sc;
+      ln = max(ln, max(gLn(au - pa, 0.12, pw) * step(av, pb), gLn(av - pb, 0.12, pw) * step(pa, au)));
+      ln = max(ln, max(gLn(au - ga, 0.12, pw) * step(av, gb), gLn(av - gb, 0.12, pw) * step(ga, au)));
+    } else if (mk == 2) { // tennis: doubles court centred in the polygon
+      float HL = min(hl - 0.1, 11.885), HW = min(hw - 0.1, 5.485), SW = HW * 0.75;
+      ln = gLn(au - HL, 0.06, pw) * step(av, HW) + gLn(av - HW, 0.05, pw) * step(au, HL);
+      ln = max(ln, gLn(av - SW, 0.05, pw) * step(au, HL));
+      ln = max(ln, gLn(au - 6.40, 0.05, pw) * step(av, SW));
+      ln = max(ln, gLn(v, 0.05, pw) * step(au, 6.40));
+      col = mix(col, vec3(0.03), gLn(u, 0.12, pw) * step(av, HW + 0.9)); // net shadow line
+    } else { // basketball / multi
+      float HL = hl - 0.06;
+      ln = max(ln, max(gLn(u, 0.05, pw), gLn(length(vec2(u, v)) - 1.8, 0.05, pw)));
+      if (mk == 3) {
+        ln = max(ln, max(gLn(au - (HL - 5.8), 0.05, pw) * step(av, 2.45), gLn(av - 2.45, 0.05, pw) * step(HL - 5.8, au)));
+        float b = length(vec2(au - (HL - 1.575), v));
+        ln = max(ln, gLn(b - 6.75, 0.05, pw) * step(au, HL - 1.575 + 0.01) + gLn(av - 6.6, 0.05, pw) * step(HL - 1.575, au) * 0.0);
+      }
+    }
+  }
+  col = mix(col, vec3(0.72, 0.72, 0.70), clamp(ln, 0.0, 1.0));
+  return vec4(col, cov);
+}
 #endif
 `;
 
@@ -223,6 +291,22 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
     float lq = dot(q, vec3(0.2126, 0.7152, 0.0722));
     float earth = (1.0 - veg) * smoothstep(0.10, 0.22, sat) * smoothstep(0.03, 0.09, q.r - q.b) * smoothstep(0.32, 0.45, lq);
     float pave = max(1.0 - veg - earth, 0.0);
+    // slope context from the 24 m blur (used by the PBR layer choice on banks and by the slope palette)
+    vec3 qb = sqrt(max(cb2, 0.0));
+    float vegB = smoothstep(0.0, 0.07, 2.0 * qb.g - qb.r - qb.b);
+    // Wave 9: lawn mask (grass layer, ouchy-29) — the ground agrees with the grass blades; the sample point
+    // is warped by noise so lawn edges are not ruler-straight, and a narrow worn band (flon-31) rings
+    // the lawn. Sports pitches (slopes-25): nearest-texel pitch ids, painted below.
+    float worn = 0.0; vec2 pid = vec2(0.0);
+    if (uClsOn > 0.5 && near > 0.0) {
+      vec2 jit = (vec2(gN(P.xz * 0.37), gN(P.xz * 0.37 + 17.0)) - 0.5) * 2.4;
+      float lr = texture(uCls, (P.xz + jit - uClsRect.xy) / uClsRect.zw).r + (gN(P.xz * 2.1 + 5.0) - 0.5) * 0.18;
+      float lawn = smoothstep(0.42, 0.62, lr) * near;
+      worn = smoothstep(0.14, 0.34, lr) * (1.0 - smoothstep(0.42, 0.62, lr)) * (0.55 + 0.45 * gN(P.xz * 1.3)) * near;
+      veg = max(veg, lawn); earth *= 1.0 - lawn; pave = max(1.0 - veg - earth, 0.0);
+      ivec2 ci = ivec2(floor((P.xz - uClsRect.xy) / uClsRect.zw * vec2(textureSize(uCls, 0))));
+      pid = floor(texelFetch(uCls, ci, 0).gb * 255.0 + 0.5);
+    }
     // orthophoto artefacts on paved ground (parked cars, people, smears): pixels that stand out from
     // the local paved colour — dark or saturated blobs — are flattened towards it near the camera
     {
@@ -244,6 +328,10 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       w[0] = veg * (1.0 - forestF); w[3] = veg * forestF;
       w[1] = earth * (1.0 - gravF); w[2] = earth * gravF;
       w[5] = settsBox ? 0.0 : pave * (1.0 - asphW); w[6] = pave * asphW; w[4] = 0.0;
+      if (steep > 0.0) { // banks: grass where the neighbourhood is green, else gravel / ballast (not the stretched photo class)
+        for (int k = 0; k < 7; k++) w[k] *= 1.0 - steep;
+        w[0] += steep * vegB; w[2] += steep * (1.0 - vegB);
+      }
       // the two strongest layers
       int i0 = 0, i1 = 1;
       for (int k = 1; k < 7; k++) if (w[k] > w[i0]) i0 = k;
@@ -252,6 +340,15 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       float ws = w[i0] + w[i1];
       if (ws > 0.02) {
         vec2 tw = vec2(P.x, -P.z), twx = vec2(dpx.x, -dpx.z), twy = vec2(dpy.x, -dpy.z);
+        // steeper than ~45°: project on the dominant vertical plane (no smear); the switch line is
+        // jittered by noise so it doesn't follow the 2 m facets
+        vec3 Tu = vec3(1.0, 0.0, 0.0), Tv = vec3(0.0, 0.0, -1.0);
+        if (N.y + (gN(P.xz * 0.9 + P.y * 0.7) - 0.5) * 0.12 < 0.707) {
+          bool xd = abs(N.x) + (gN(P.zx * 0.8 + P.y) - 0.5) * 0.2 > abs(N.z);
+          Tu = xd ? vec3(0.0, 0.0, N.x >= 0.0 ? -1.0 : 1.0) : vec3(N.z >= 0.0 ? 1.0 : -1.0, 0.0, 0.0);
+          Tv = vec3(0.0, 1.0, 0.0);
+          tw = vec2(dot(P, Tu), dot(P, Tv)); twx = vec2(dot(dpx, Tu), dot(dpx, Tv)); twy = vec2(dot(dpy, Tu), dot(dpy, Tv));
+        }
         vec3 acc = vec3(0.0), nacc = vec3(0.0), oacc = vec3(0.0), base = c;
         for (int j = 0; j < 2; j++) {
           int L = j == 0 ? i0 : i1;
@@ -279,8 +376,8 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
         pbrN = normalize(nacc); pbrK = k;
         gRough = oacc.g; gRoughK = k;
         c *= mix(1.0, oacc.r, 0.35 * k); // baked AO of the material (cavities)
-        // tangent frame on the terrain: T = +x projected, B = N x T (uv v = -z)
-        vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x), B = cross(N, T);
+        // tangent frame of the projection plane, projected onto the terrain
+        vec3 T = normalize(Tu - N * dot(N, Tu)), B = normalize(Tv - N * dot(N, Tv));
         gNW = normalize(T * pbrN.x + B * pbrN.y + N * pbrN.z); gNk = k;
         if (uGroundDebug > 2.5) {
           vec3 pal[7] = vec3[7](vec3(0.1, 0.5, 0.05), vec3(0.4, 0.2, 0.05), vec3(0.6, 0.55, 0.4), vec3(0.6, 0.15, 0.6),
@@ -320,6 +417,18 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       }
       c *= mix(vec3(1.0), mul, near * procK);
       h *= procK;
+      // worn lawn edge: trodden soil, patchy
+      if (worn > 0.01) {
+        vec3 soil = vec3(0.16, 0.12, 0.08) * (0.8 + 0.4 * gN(p * 3.1));
+        c = mix(c, soil * clamp(gLum(c) / 0.1, 0.7, 1.3), worn * 0.55);
+      }
+      if (pid.x > 0.5) {
+        vec4 pa = gPitch(pid.x, p, pw);
+        if (pa.a < 0.999 && pid.y > 0.5) { vec4 pb = gPitch(pid.y, p, pw); pa = vec4(mix(pb.rgb, pa.rgb, pa.a), max(pa.a, pb.a)); }
+        float k = pa.a * near;
+        c = mix(c, pa.rgb, k);
+        h *= 1.0 - k; gNk *= 1.0 - k * 0.8; gRough = mix(gRough, 0.9, k); gRoughK = max(gRoughK, k);
+      }
     }
     // 4. slopes, at every distance (the photo is stretched there):
     //    25–35°: earth / grass, tinted from the photo's local average;
@@ -334,13 +443,19 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       #define TRI(f, o) (gAA(f, pw) * (w3.x * gN(ua * (f) + (o)) + w3.z * gN(ub * (f) + (o)) + w3.y * gN(uc * (f) + (o)) - 0.5))
       vec3 tintRef = mix(cRef, cb2, 0.5);
       float Lt = clamp(gLum(tintRef), 0.10, 0.32);
-      vec3 qb = sqrt(cb2);
-      float vegB = smoothstep(0.0, 0.07, 2.0 * qb.g - qb.r - qb.b);
       float big = TRI(0.12, 0.0), mid = TRI(0.9, 3.0), fine = TRI(6.0, 7.0), grit = TRI(24.0, 1.0);
       // --- earth / grass (25–35°, and the grass tufts on rock) ---
-      float grassM = smoothstep(0.42, 0.58, 0.5 + big * 0.5 + mid * 0.45 + (vegB - 0.5) * 0.9 + fine * 0.15);
-      vec3 earthHue = mix(vec3(1.20, 1.0, 0.70), tintRef / max(gLum(tintRef), 1e-3), 0.45);
-      vec3 earthC = earthHue * Lt * (0.95 + big * 0.5 + mid * 0.35 + fine * 0.35 + grit * 0.3);
+      float grassM = smoothstep(0.42, 0.58, 0.5 + big * 0.5 + mid * 0.45 + (vegB - 0.35) * 1.1 + fine * 0.15);
+      // bare banks (slopes-07, oldtown-28): stony grey (ballast, rubble, concrete) tinted a little by the
+      // photo; brown soil only where the neighbourhood photo really is brown. No pale sand.
+      float mxB = max(qb.r, max(qb.g, qb.b));
+      float satB = (mxB - min(qb.r, min(qb.g, qb.b))) / max(mxB, 1e-3);
+      float soilB = smoothstep(0.12, 0.24, satB) * smoothstep(0.02, 0.06, qb.r - qb.b) * (1.0 - vegB);
+      vec3 hueT = tintRef / max(gLum(tintRef), 1e-3);
+      vec3 stoneC = mix(vec3(1.0, 0.99, 0.96), hueT, 0.2) * clamp(gLum(tintRef) * 0.75, 0.06, 0.15);
+      vec3 soilC = mix(vec3(1.10, 0.95, 0.78), hueT, 0.5) * clamp(Lt * 0.7, 0.06, 0.14);
+      float peb = smoothstep(0.1, 0.35, grit + fine * 0.5);
+      vec3 earthC = mix(stoneC, soilC, soilB) * (0.9 + big * 0.5 + mid * 0.35 + fine * 0.45 + grit * 0.55) * (0.85 + 0.3 * peb);
       vec3 grassC = mix(vec3(0.064, 0.171, 0.026), vec3(0.114, 0.275, 0.042), 0.5 + big)
         * (clamp(Lt, 0.10, 0.2) / 0.16) * (0.95 + mid * 0.4 + fine * 0.45 + grit * 0.35);
       // slope grass: muted, pulled towards the photo's own hue so lawn edges don't glow from the air
@@ -354,12 +469,16 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
         float yb = P.y + big * 3.0 + mid * 0.6; // wavy bedding planes
         float bed = gN(vec2(yb * 0.9, 0.0)) * 0.6 + gN(vec2(yb * 3.1, 5.0)) * 0.4 * gAA(3.1, pw);
         float bedLine = (1.0 - smoothstep(0.0, 0.12 + pw * 0.6, abs(fract(yb * 0.55) - 0.5) * 2.0 - 0.86)) * gAA(1.2, pw);
-        vec3 molasse = mix(vec3(0.40, 0.35, 0.24), vec3(0.33, 0.33, 0.26), bed); // #a89c7c ↔ greener grey
+        vec3 molasse = mix(vec3(0.31, 0.29, 0.23), vec3(0.26, 0.27, 0.23), bed); // grey-green molasse sandstone
         molasse = mix(molasse, tintRef * (0.36 / Lt), 0.25);
         float rv = 0.92 + (bed - 0.5) * 0.35 + mid * 0.3 + fine * 0.3 + grit * 0.25 - bedLine * 0.25;
         vec3 rockC = molasse * rv;
         float tuft = smoothstep(0.62, 0.72, 0.5 + mid * 0.6 + fine * 0.4 + (vegB - 0.5) * 0.5) * (1.0 - wall);
         rockC = mix(rockC, grassC, tuft);
+        // vegetated banks: ivy / shrubs instead of bare rock (also climbs the lower walls a little)
+        float ivy = smoothstep(0.45, 0.7, vegB + mid * 0.6 + fine * 0.35) * (1.0 - wall * 0.6);
+        vec3 ivyC = mix(vec3(0.030, 0.070, 0.018), vec3(0.055, 0.105, 0.030), smoothstep(0.3, 0.7, fine + 0.5)) * (0.75 + grit * 0.9 + mid * 0.4);
+        rockC = mix(rockC, ivyC, ivy);
         float rh = bed * 0.06 + fine * 0.03 + grit * 0.012 - bedLine * 0.03;
         if (uPbr > 0.5 && nearP > 0.0) {
           // triplanar CC0 rock (Golus whiteout blend), detail ratio on the molasse colour
@@ -374,7 +493,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
           vec3 w3t = w3 * step(vec3(0.12), w3); w3t /= max(w3t.x + w3t.y + w3t.z, 1e-4);
           vec3 ra = aX * w3t.x + aY * w3t.y + aZ * w3t.z;
           vec3 rr = clamp(ra / max(uPbrMean[4], vec3(1e-3)), 0.25, 3.0);
-          rockC = mix(rockC, molasse * (0.92 + (bed - 0.5) * 0.3 - bedLine * 0.2) * mix(vec3(gLum(rr)), rr, 0.35), nearP);
+          rockC = mix(rockC, molasse * (0.92 + (bed - 0.5) * 0.3 - bedLine * 0.2) * mix(vec3(gLum(rr)), rr, 0.35), nearP * (1.0 - ivy));
           vec3 tnX = vec3(nX.xy + N.zy, abs(nX.z) * N.x);
           vec3 tnY = vec3(nY.xy + N.xz, abs(nY.z) * N.y);
           vec3 tnZ = vec3(nZ.xy + N.xy, abs(nZ.z) * N.z);
@@ -459,7 +578,7 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v4-near' : 'terrain-ground-v4-far');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v5-near' : 'terrain-ground-v5-far');
   return material;
 }
 
@@ -481,7 +600,75 @@ export function groundUniforms(THREE, opts = {}) {
     uPbrMean: { value: GROUND_LAYERS.map(() => new THREE.Vector3(0.2, 0.2, 0.2)) },
     uPbrScale: { value: GROUND_LAYERS.map((l) => 1 / l.sizeM) },
     uPbrHue: { value: GROUND_LAYERS.map((l) => l.hue) },
+    uCls: { value: null },
+    uClsRect: { value: new THREE.Vector4(-1250, -1500, 2500, 3000) },
+    uClsOn: { value: 0 },
+    uPitch: { value: null },
   };
+}
+
+/**
+ * Wave 9 ground classes, after `ready`: the grass layer's lawn mask (grass/mask.bin.gz, same request as the
+ * grass layer: assets dedupe by path) averaged to 2 m, and the OSM pitches (terrain/pitches.json, ~5 KB)
+ * rasterised as nearest ids. One RGBA8 texture 1250 × 1500 (R lawn, G pitch id + 1, B the pitch under it)
+ * plus a float texture of pitch frames. Resolves to a summary, or null when the data is missing.
+ */
+export async function loadGroundClasses(ctx, uniforms) {
+  const { THREE, assets } = ctx;
+  const [{ parseMask }, meta, pj] = await Promise.all([
+    import('../grass/format.js'),
+    assets.loadJSON('grass/meta.json').catch(() => null),
+    assets.loadJSON('terrain/pitches.json').catch(() => null),
+  ]);
+  const cols = 1250, rows = 1500, res = 2, x0 = -1250, z0 = -1500;
+  const data = new Uint8Array(cols * rows * 4);
+  let lawnCells = 0;
+  if (meta?.mask) {
+    const mask = parseMask(new Uint8Array(await assets.loadBinary(`grass/${meta.mask}`, { priority: 'low' })), meta);
+    const f = res / mask.res, oi = Math.round((x0 - mask.x0) / mask.res), oj = Math.round((z0 - mask.z0) / mask.res);
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        let s = 0;
+        for (let b = 0; b < f; b++) for (let a = 0; a < f; a++) {
+          const mi = oi + i * f + a, mj = oj + j * f + b;
+          if (mi >= 0 && mj >= 0 && mi < mask.cols && mj < mask.rows) s += mask.density[mj * mask.cols + mi];
+        }
+        const v = Math.round((s / (3 * f * f)) * 255);
+        data[(j * cols + i) * 4] = v;
+        if (v > 127) lawnCells++;
+      }
+      if ((j & 127) === 127) await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  const pitches = (pj?.pitches ?? []).slice(0, 254);
+  const frames = new Float32Array(Math.max(pitches.length, 1) * 8);
+  pitches.forEach((p, k) => {
+    const ca = Math.cos(p.a), sa = Math.sin(p.a);
+    frames.set([p.c[0], p.c[1], ca, sa, p.l, p.w, p.t, p.m], k * 8);
+    const r = Math.hypot(p.l, p.w) + 2;
+    const i0 = Math.max(0, Math.floor((p.c[0] - r - x0) / res)), i1 = Math.min(cols - 1, Math.ceil((p.c[0] + r - x0) / res));
+    const j0 = Math.max(0, Math.floor((p.c[1] - r - z0) / res)), j1 = Math.min(rows - 1, Math.ceil((p.c[1] + r - z0) / res));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dx = x0 + (i + 0.5) * res - p.c[0], dz = z0 + (j + 0.5) * res - p.c[1];
+      const u = dx * ca + dz * sa, v = -dx * sa + dz * ca;
+      if (Math.abs(u) > p.l + 2 || Math.abs(v) > p.w + 2) continue;
+      const o = (j * cols + i) * 4;
+      if (data[o + 1] && data[o + 1] !== k + 1) data[o + 2] = data[o + 1];
+      data[o + 1] = k + 1;
+    }
+  });
+  const tex = new THREE.DataTexture(data, cols, rows, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  const ptex = new THREE.DataTexture(frames, Math.max(pitches.length, 1) * 2, 1, THREE.RGBAFormat, THREE.FloatType);
+  ptex.magFilter = ptex.minFilter = THREE.NearestFilter; ptex.generateMipmaps = false;
+  ptex.needsUpdate = true;
+  uniforms.uCls.value = tex;
+  uniforms.uPitch.value = ptex;
+  uniforms.uClsRect.value.set(x0, z0, cols * res, rows * res);
+  uniforms.uClsOn.value = 1;
+  return { pitches: pitches.length, lawnCells, textures: [tex, ptex] };
 }
 
 /**

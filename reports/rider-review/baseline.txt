@@ -1,0 +1,63 @@
+{ triangles: 45404, drawCalls: 6, bones: 22 }
+rest
+L reach 472.2 forearm 255 bend 62.2 shin 445 elbow [ -301.6, 1178, -4.4 ]
+R reach 472.2 forearm 255 bend 62.2 shin 445 elbow [ 301.6, 1178, -4.4 ]
+stop
+L reach 401.9 forearm 255 bend 76.7 shin 474.3 elbow [ -355.5, 1136.9, -10.6 ]
+R reach 433.6 forearm 255 bend 63.4 shin 445 elbow [ 305.6, 1174.7, -4.2 ]
+straight
+L reach 430.5 forearm 255 bend 70.1 shin 445 elbow [ -328, 1154.2, -3.4 ]
+R reach 435.7 forearm 255 bend 67.9 shin 445 elbow [ 319.9, 1160.5, -2.7 ]
+steer
+L reach 486.4 forearm 255 bend 49.2 shin 445 elbow [ -298, 1173.5, -89.3 ]
+R reach 399.5 forearm 255 bend 66.8 shin 445 elbow [ 318.4, 1153.9, 59.9 ]
+lock
+L reach 544.8 forearm 259.9 bend 22.2 shin 445 elbow [ -210.1, 1243.4, -136.9 ]
+R reach 428 forearm 255 bend 59.9 shin 445 elbow [ 300.3, 1161.6, 74.2 ]
+brake
+L reach 625.1 forearm 340.2 bend 23.5 shin 445 elbow [ -207, 1277.4, -60.3 ]
+R reach 492.9 forearm 255 bend 54 shin 445 elbow [ 259.3, 1185.6, 79.5 ]
+walk
+L reach 359.2 forearm 255 bend 81 shin 445 elbow [ -530.5, 1040.1, -174.2 ]
+R reach 489.1 forearm 255 bend 49.6 shin 449.9 elbow [ -229.3, 1149.4, 81.6 ]
+walkL
+L reach 444.6 forearm 255 bend 40.5 shin 445 elbow [ -483.7, 1053, -114.8 ]
+R reach 480 forearm 255 bend 51.8 shin 445 elbow [ -236.4, 1134.4, 81.4 ]
+walkR
+L reach 398 forearm 255 bend 112.9 shin 445 elbow [ -458.6, 1050.6, -257.3 ]
+R reach 488.1 forearm 255 bend 49.9 shin 451.2 elbow [ -230.1, 1147.9, 81.6 ]
+sweep { speed: 1, pedalling: true } {
+  foreL: { angle: 0.3, steer: 1 },
+  foreR: { angle: 0.3, steer: -0.94 },
+  upperL: { angle: 0.3, steer: 1 },
+  upperR: { angle: 0.3, steer: -0.89 },
+  handL: { angle: 0.5, steer: -0.79 },
+  handR: { angle: 0.5, steer: 0.29 }
+}
+sweep { speed: 1, pushing: true, pitch: 0.32 } {
+  foreL: { angle: 0.3, steer: -0.49 },
+  foreR: { angle: 0.1, steer: -0.99 },
+  upperL: { angle: 0.3, steer: -0.94 },
+  upperR: { angle: 0, steer: 1 },
+  handL: { angle: 0.8, steer: 1 },
+  handR: { angle: 0, steer: 1 }
+}
+sweep { speed: 1, braking: true } {
+  foreL: { angle: 2.1, steer: -0.11 },
+  foreR: { angle: 2.1, steer: 0.12 },
+  upperL: { angle: 1.8, steer: -0.11 },
+  upperR: { angle: 1.8, steer: 0.12 },
+  handL: { angle: 0.5, steer: -0.99 },
+  handR: { angle: 0.5, steer: 0.03 }
+}
+eye shift (mm) [ -0.9, -146.5, 33 ]
+{
+  shoulderL: { value: 0, pitch: 0.6, steer: 1, j: 36 },
+  shoulderR: { value: 0, pitch: 0.6, steer: 1, j: 36 },
+  upperL: { value: 6.536, pitch: 0.6, steer: 1, j: 2 },
+  foreL: { value: 12.262, pitch: 0, steer: 1, j: 27 },
+  handL: { value: 7.178, pitch: 0.6, steer: 0.5, j: 14 },
+  upperR: { value: 42.342, pitch: 0.6, steer: 1, j: 11 },
+  foreR: { value: 36.571, pitch: 0.6, steer: 1, j: 12 },
+  handR: { value: 8.129, pitch: 0.6, steer: -1, j: 7 }
+}

@@ -10,27 +10,27 @@
   "links": 1132,
   "junctions": 959,
   "km": 76.3,
-  "bytes": 124431
+  "bytes": 124427
  },
  "parked": {
-  "space": 167,
-  "empty_slot": 2055,
-  "lot": 2314,
-  "street_side": 864,
+  "space": 129,
+  "empty_slot": 2114,
+  "lot": 2146,
+  "street_side": 881,
   "lot_has_spaces": 51,
-  "small_lot": 212,
-  "street_lane": 280,
-  "total": 3837,
-  "bytes": 70500
+  "small_lot": 223,
+  "street_lane": 296,
+  "total": 3675,
+  "bytes": 67420
  },
  "rejected": {
-  "overlap": 178,
-  "terrain": 1083,
-  "carriageway": 538,
-  "foot": 614,
-  "service": 1962,
-  "building": 255,
-  "dock": 25
+  "overlap": 604,
+  "terrain": 1001,
+  "carriageway": 529,
+  "foot": 637,
+  "service": 1814,
+  "building": 256,
+  "dock": 32
  },
  "lines": {
   "runs": 50,
@@ -79,12 +79,50 @@
   "25@1281,512:gap": 1,
   "20@-547,-1514:gap": 1
  },
- "prune": {
-  "segments": 23349,
-  "dropped": 47,
-  "droppedDock": 3,
-  "poles": 799,
-  "kept": 3787,
-  "bytes": 69600
+ "validate": {
+  "before": 985,
+  "kept": 985,
+  "moved": 0,
+  "retyped": 0,
+  "dropped": {},
+  "quantised": 0,
+  "rules": {
+   "lane": 22790,
+   "junction": 389,
+   "foot": 12325,
+   "steps": 883,
+   "crossing": 995,
+   "busstop": 155,
+   "robot": 23349,
+   "pole": 894,
+   "prop": 7923,
+   "hedge": 5726
+  },
+  "obstacles": 105794,
+  "layers": {
+   "buildings": "ok",
+   "roads": "ok",
+   "trees": "ok",
+   "docks": "ok",
+   "props": "ok",
+   "heroes": "ok",
+   "rail": "ok",
+   "metro": "ok",
+   "hero-ouchy": "ok",
+   "hero-gare": "ok",
+   "hero-stfrancois": "ok",
+   "hero-palud": "ok",
+   "hero-flon": "ok",
+   "hero-lakeside": "ok"
+  },
+  "ms": 471,
+  "bytes": 17646,
+  "types": {
+   "hatch": 356,
+   "sedan": 164,
+   "estate": 193,
+   "suv": 242,
+   "van": 30
+  }
  }
 }

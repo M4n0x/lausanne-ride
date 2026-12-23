@@ -11,7 +11,7 @@
 // Lake: a few boats sailing slow loops offshore (checked against the water mask by test/boats.test.js).
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { encodeMoored, MOORED_FIELDS, BITS, HULLS, COVERS } from '../../src/world/boats/format.js';
+import { encodeMoored, MOORED_FIELDS, BITS, HULLS, COVERS, FINISH } from '../../src/world/boats/format.js';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const det = JSON.parse(readFileSync(`${ROOT}data-raw/boats/detected.json`)).boats;
@@ -28,14 +28,19 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // hull colour weights (index into HULLS): white gelcoat dominates, a few dark/cream/colour hulls
-const HULL_W = [62, 10, 5, 4, 3, 3, 3, 2, 3];
+// mostly white / off-white, then navy, wood, greys, a few colours
+const HULL_W = [40, 16, 12, 7, 4, 2, 2, 2, 2, 4, 5, 4];
 function makeBoat({ x, z, heading, len, beam, motor, blueCover, area, sailing = false }) {
   const r1 = rnd(x, z, 1), r2 = rnd(x, z, 2), r3 = rnd(x, z, 3), r4 = rnd(x, z, 4);
   let hull = pick(r1, HULL_W);
-  if (motor && hull > 2 && r2 < 0.6) hull = 0;
+  if (motor && hull > 2 && hull !== 9 && r2 < 0.5) hull = 0;
   let cover;
   if (blueCover) cover = r3 < 0.55 ? 0 : r3 < 0.85 ? 1 : 2;            // navy / royal / steel blue
-  else cover = pick(r3, [18, 10, 6, 14, 10, 5, 4]);
+  else cover = pick(r3, [16, 9, 6, 12, 9, 6, 4, 5, 6, 4, 3]);
+  const r5 = rnd(x, z, 5), r6 = rnd(x, z, 6);
+  const mast = 0.86 + 0.28 * r5;
+  let finish = hull === 9 ? FINISH.WOOD_HULL | FINISH.TEAK_DECK : 0;
+  if (r6 < (motor ? 0.35 : 0.22)) finish |= FINISH.TEAK_DECK;
   let bits = BITS.HULL | BITS.FENDERS | BITS.LINES;
   if (motor) {
     bits |= BITS.MOTOR;
@@ -46,7 +51,7 @@ function makeBoat({ x, z, heading, len, beam, motor, blueCover, area, sailing = 
   }
   if (sailing) bits = (bits & ~(BITS.MAIN_COVER | BITS.FENDERS | BITS.LINES)) | (motor ? 0 : BITS.SAILS_UP);
   if (area === 'buoy') bits = (bits & ~(BITS.FENDERS | BITS.LINES)) | BITS.BUOY;
-  return { x, z, h: wrap(heading), len, beam, type: motor ? 1 : 0, hull, cover, bits };
+  return { x, z, h: wrap(heading), len, beam, type: motor ? 1 : 0, hull, cover, bits, mast, finish, gap: 0 };
 }
 
 const moored = [];
@@ -67,7 +72,22 @@ for (const b of det) {
     const d0 = Math.abs(wrap(heading - toPier)), d1 = Math.abs(wrap(heading + Math.PI - toPier));
     if (d1 < d0) heading += Math.PI;
   }
-  moored.push(makeBoat({ x: b.x, z: b.z, heading, len, beam, motor, blueCover: blue, area: inRow ? 'row' : 'buoy' }));
+  let x = b.x, z = b.z, gap = 0;
+  if (inRow && b.pier) {
+    // keep the bow (+ pulpit / forestay overhang) clear of the pontoon edge or the quay face
+    const hx = Math.sin(heading), hz = -Math.cos(heading);
+    const pontoon = b.row.startsWith('pier-');
+    const face = pontoon ? 1.2 : 0.0;                    // pontoon half-width; quay rows are traced on the face
+    const clear = pontoon ? 0.55 : 1.0;
+    const along = (b.pier[0] - x) * hx + (b.pier[1] - z) * hz; // pier line ahead of the centre (m)
+    const need = len / 2 + face + clear;
+    if (along < need) { x -= hx * (need - along); z -= hz * (need - along); }
+    gap = Math.max(clear, along - len / 2 - face);
+  }
+  const boat = makeBoat({ x: +x.toFixed(2), z: +z.toFixed(2), heading, len, beam, motor, blueCover: blue, area: inRow ? 'row' : 'buoy' });
+  boat.gap = inRow ? gap : 0;
+  boat.row = b.row;
+  moored.push(boat);
 }
 
 // ------------------------------------------------------------------ Port de Vidy (OSM pontoons A–F)
@@ -97,7 +117,9 @@ for (const p of osm.piers) {
         const heading = Math.atan2(-nx, nz); // bow toward the pontoon
         const motor = rnd(x, z, 13) < 0.22;
         const blue = !motor && rnd(x, z, 14) < 0.35;
-        moored.push(makeBoat({ x: +x.toFixed(2), z: +z.toFixed(2), heading, len, beam: len * (motor ? 0.36 : 0.33), motor, blueCover: blue, area: 'row' }));
+        const vb = makeBoat({ x: +x.toFixed(2), z: +z.toFixed(2), heading, len, beam: len * (motor ? 0.36 : 0.33), motor, blueCover: blue, area: 'row' });
+        vb.gap = 0.6;
+        moored.push(vb);
         vidy++;
       }
     }
@@ -157,6 +179,44 @@ const lake = [
     if (Math.abs(along) < steamer.length / 2 + 6 && Math.abs(across) < steamer.paddleBeam / 2 + 8) moored.splice(i, 1);
   }
 }
+
+// ------------------------------------------------------------------ no two hulls touch
+// oriented-rectangle overlap (separating axes) with a 0.3 m margin: narrow the beam toward
+// 0.29 × length, then drop the smaller boat
+function corners(b, m = 0.15) {
+  const hx = Math.sin(b.h), hz = -Math.cos(b.h), L = b.len / 2 + m, B = b.beam / 2 + m;
+  return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([s, t]) => [b.x + hx * L * s - hz * B * t, b.z + hz * L * s + hx * B * t]);
+}
+export function overlaps(a, b) {
+  if (Math.hypot(a.x - b.x, a.z - b.z) > (a.len + b.len) / 2 + 1) return false;
+  const A = corners(a), B = corners(b);
+  for (const P of [A, B]) for (let i = 0; i < 4; i++) {
+    const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % 4];
+    const nx = -(z1 - z0), nz = x1 - x0;
+    const pa = A.map(([x, z]) => x * nx + z * nz), pb = B.map(([x, z]) => x * nx + z * nz);
+    if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) return false;
+  }
+  return true;
+}
+let dropped = 0, narrowed = 0;
+for (let pass = 0; pass < 40; pass++) {
+  let hits = 0;
+  for (let i = 0; i < moored.length; i++) for (let j = i + 1; j < moored.length; j++) {
+    const a = moored[i], b = moored[j];
+    if (!a || !b || !overlaps(a, b)) continue;
+    hits++;
+    const big = a.beam / a.len >= b.beam / b.len ? a : b;
+    if (big.beam > big.len * 0.3 + 0.01) { big.beam = Math.max(big.len * 0.29, big.beam - 0.25); narrowed++; continue; }
+    const small = a.len < b.len ? a : b;
+    if (small.len > 6.2) { small.len -= 0.4; small.beam = Math.min(small.beam, small.len * 0.36); continue; }
+    moored[moored.indexOf(small)] = null; dropped++;
+  }
+  for (let i = moored.length - 1; i >= 0; i--) if (!moored[i]) moored.splice(i, 1);
+  if (!hits) break;
+}
+let left = 0;
+for (let i = 0; i < moored.length; i++) for (let j = i + 1; j < moored.length; j++) if (overlaps(moored[i], moored[j])) left++;
+console.log(`overlaps: narrowed ${narrowed}, dropped ${dropped}, left ${left}`);
 
 const out = {
   version: 1,

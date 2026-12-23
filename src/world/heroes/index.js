@@ -25,7 +25,24 @@ const MATS = {
   glass: { roughness: 0.12, metalness: 0.1 },
   porch: { roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.55 },
   lamp: { roughness: 0.4, emissive: [1.0, 0.66, 0.34], emissiveIntensity: 1.6 },
+  ashlar: { set: 'hero-stfrancois-molasse', size: 3.0, mean: [0.5002, 0.497, 0.4886], roughness: 0.9 }, // coursed masonry
+  water: { roughness: 0.05, transparent: true, opacity: 0.62, streaks: true },                          // fountain jets
 };
+
+/** Falling-water streaks (alpha-ish luminance stripes along v), scrolled every frame. */
+function streakTexture(THREE) {
+  const W = 8, H = 64, d = new Uint8Array(W * H * 4);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const v = 0.72 + 0.28 * Math.sin(j * 0.9 + i * 2.1) * Math.sin(j * 0.37 + 1.3 * i);
+    const k = (j * W + i) * 4;
+    d[k] = d[k + 1] = d[k + 2] = Math.round(255 * Math.min(1, v)); d[k + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, W, H);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
 
 function createMaterials(ctx) {
   const { THREE } = ctx;
@@ -36,6 +53,7 @@ function createMaterials(ctx) {
       transparent: !!d.transparent, opacity: d.opacity ?? 1, depthWrite: !d.transparent,
     });
     if (d.emissive) { m.emissive.setRGB(...d.emissive); m.emissiveIntensity = d.emissiveIntensity; }
+    if (d.streaks) { m.map = streakTexture(THREE); m.userData.scroll = m.map; }
     m.name = `heroes:${name}`;
     mats[name] = m;
     if (d.set) {
@@ -124,7 +142,7 @@ export default {
       stats[`fountain-${f.id}`] = { triangles: fo.builder.triangles };
       return fo.builder;
     });
-    const cath = buildCathedral(data.cathedral.features);
+    const cath = buildCathedral(data.cathedral.features, data.parapets ?? []);
     stats.cathedral = { triangles: cath.builder.triangles, ...cath.counts };
 
     const near = toMeshes(THREE, [esc.builder, ...fountains], mats, 'near');
@@ -151,6 +169,8 @@ export default {
     return {
       stats,
       update() {
+        const flow = mats.water.userData.scroll;
+        if (flow) flow.offset.y = -((performance.now() / 1000) * 1.6) % 1; // water runs down the jets
         ctx.camera.getWorldPosition(cam);
         for (const m of meshes) {
           const d = m.userData.cull;
@@ -165,7 +185,7 @@ export default {
         if (typeof offQuality === 'function') offQuality();
         scene.remove(root);
         for (const m of meshes) m.geometry.dispose();
-        for (const m of Object.values(mats)) { m.userData.disposed = true; m.dispose(); }
+        for (const m of Object.values(mats)) { m.userData.disposed = true; m.userData.scroll?.dispose(); m.dispose(); }
       },
     };
   },

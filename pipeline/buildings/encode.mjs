@@ -5,7 +5,9 @@
 // File layout (after gunzip):
 //   'CMB1' | u32 headerBytes | header JSON (utf8, padded to 4) | blob
 //   header.chunks[i] = { cx, cz, origin:[x,y,z], scale, verts, tris, indexSize,
-//                        pos:[offset,bytes], col:[offset,bytes], idx:[offset,bytes] }   (offsets into blob)
+//                        pos:[offset,bytes], col:[offset,bytes], idx:[offset,bytes],   (offsets into blob)
+//                        bld:[[footprint id, triStart, triCount], ...] }  — each building's triangles are one run
+//                        (footprint ids of footprints.bin.gz; the runtime drops runs of hidden buildings, §5.6)
 //   pos: meshopt vertex stream, u16 x,y,z,u (8 B/vertex)  -> local = origin + q * scale;
 //        u = metres along the wall plane × 100 (window shader), 0 on roofs
 //   col: meshopt vertex stream, u8 r,g,b (sRGB), info (kind << 6 | seed) (4 B/vertex)
@@ -41,8 +43,41 @@ for (const c of index.chunks) {
   const idx = view(c.idx[0], c.idx[1], Uint32Array);
   const ext = c.ext ? view(c.ext[0], c.ext[1], Uint16Array) : new Uint16Array(c.verts * 4);
   const n = c.verts;
-  // optimise for vertex cache + fetch
+  // building (footprint id) per triangle, from build.py's contiguous runs [id, triStart, triCount]
+  const nT = idx.length / 3;
+  const tb = new Int32Array(nT).fill(-1);
+  const bldOrder = new Map();
+  for (const [id, s, n] of c.bld || []) { tb.fill(id, s, s + n); if (!bldOrder.has(id)) bldOrder.set(id, bldOrder.size); }
+  const orig = idx.slice();
+  // optimise for vertex cache + fetch (reorders triangles across buildings)
   const [remap, unique] = MeshoptEncoder.reorderMesh(idx, true, false);
+  // then regroup the triangles by building (stable: keeps the cache order inside each building) so a
+  // building's render geometry is one index range the runtime can drop (ARCHITECTURE §5.6)
+  let bld = null;
+  if (c.bld) {
+    const triKey = (a, b, d) => { const m = [a, b, d].sort((x, y) => x - y); return `${m[0]},${m[1]},${m[2]}`; };
+    const owner = new Map();
+    for (let t = 0; t < nT; t++) {
+      const k = triKey(remap[orig[3 * t]], remap[orig[3 * t + 1]], remap[orig[3 * t + 2]]);
+      const l = owner.get(k); if (l) l.push(tb[t]); else owner.set(k, [tb[t]]);
+    }
+    const newB = new Int32Array(nT);
+    for (let t = 0; t < nT; t++) {
+      const l = owner.get(triKey(idx[3 * t], idx[3 * t + 1], idx[3 * t + 2]));
+      newB[t] = l && l.length ? l.shift() : -1;
+      if (newB[t] < 0) throw new Error(`encode: lost the building of a triangle in chunk ${c.cx},${c.cz}`);
+    }
+    const order = Array.from({ length: nT }, (_, t) => t).sort((x, y) => (bldOrder.get(newB[x]) - bldOrder.get(newB[y])) || (x - y));
+    const sorted = new Uint32Array(idx.length);
+    bld = [];
+    for (let k = 0; k < nT; k++) {
+      const t = order[k];
+      sorted[3 * k] = idx[3 * t]; sorted[3 * k + 1] = idx[3 * t + 1]; sorted[3 * k + 2] = idx[3 * t + 2];
+      const last = bld[bld.length - 1];
+      if (last && last[0] === newB[t]) last[2]++; else bld.push([newB[t], k, 1]);
+    }
+    idx.set(sorted);
+  }
   const P = new Float32Array(unique * 4);
   const C = new Uint8Array(unique * 4);
   const X = new Uint16Array(unique * 4);
@@ -73,6 +108,7 @@ for (const c of index.chunks) {
   const encExt = MeshoptEncoder.encodeVertexBuffer(new Uint8Array(X.buffer), unique, 8);
   const encIdx = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(I.buffer, I.byteOffset, I.byteLength), I.length, indexSize);
   const entry = { cx: c.cx, cz: c.cz, origin, scale, verts: unique, tris: idx.length / 3, indexSize };
+  if (bld) entry.bld = bld; // [[footprint id, triStart, triCount], ...] — one run per building
   for (const [name, enc] of [['pos', encPos], ['col', encCol], ['idx', encIdx], ['ext', encExt]]) {
     entry[name] = [blobLen, enc.byteLength];
     parts.push(enc);

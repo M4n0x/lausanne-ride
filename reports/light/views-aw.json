@@ -1,0 +1,7 @@
+[
+ {"name":"aw0-setup","teleport":[-60,-855,1.2],"wait":1500},
+ {"name":"aw1-first","eval":"__game.ctx.player.cameraRig.setMode('first')","wait":1500},
+ {"name":"aw2-chase","eval":"__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0.05 }","wait":3500},
+ {"name":"aw3-stopped","eval":"__game.ctx.player.inputOverride = { throttle: 0, steer: 0, brake: true }","wait":1500},
+ {"name":"aw4-noshadow","eval":"__game.ctx.events.emit('quality', { ...__game.ctx.quality, shadows: false })","wait":1500}
+]

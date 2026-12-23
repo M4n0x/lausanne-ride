@@ -3,7 +3,7 @@
 (async () => {
   const g = window.__game, post = g.post || g.ctx.post, scene = g.ctx.scene;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const spots = [['olympic', -26, 750, 0.4], ['belgique', -402.9, 808, 1.9], ['montbenon', -560, -640, 3.6], ['olympic-first', -26, 750, 0.4, 'first']];
+  const spots = [['olympic', -26, 750, 0.4], ['belgique', -402.9, 808, 1.9], ['montbenon', -560, -640, 3.6], ['olympic-first', -26, 750, 0.4, 'first'], ['edge-east', 900, -400, 1.57], ['navigation', -402.9, 808, 1.9], ['elysee', -60, 417, 2.23]];
   const out = {};
   for (const [name, x, z, h, mode] of spots) {
     g.teleport(x, z, h);
@@ -20,7 +20,7 @@
       await sleep(1200);
       const k = on ? 'with' : 'without';
       r[k] = Math.min(r[k] ?? 1e9, post.stats.gpu.scene);
-      if (on) r.stats = { near: g.ctx.grass.near, far: g.ctx.grass.far, blades: g.ctx.grass.blades, hedges: g.ctx.grass.hedges }, r.calls = g.ctx.renderer.info.render.calls;
+      if (on) r.stats = { near: g.ctx.grass.near, far: g.ctx.grass.far, blades: g.ctx.grass.blades, hedges: g.ctx.grass.hedges, hedgeShadow: g.ctx.grass.hedgeShadow }, r.calls = g.ctx.renderer.info.render.calls;
     }
     for (const o of hidden) o.visible = true;
     g.ctx.layers.grass.enabled = true;

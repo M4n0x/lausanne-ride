@@ -3,17 +3,19 @@ import * as THREE from 'three';
 import { SPECIES_COUNT } from './format.js';
 import { VARIANTS } from './geometry.js';
 
-// light through the leaves: only on the side turned away from the sun, strongest looking toward it
+// Leaves pass light: a crown seen against the sun glows yellow-green instead of going black.
 const TRANSMISSION = /* glsl */`
 #include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 {
-  float toSun = saturate(dot(-geometryViewDir, directionalLights[0].direction));
-  float backlit = saturate(0.35 - dot(normal, directionalLights[0].direction));
-  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.2, 1.3, 0.4) * directionalLights[0].color
-    * (0.16 * pow(toSun, 4.0) * backlit) * vLeaf;
-  // leaves shadow each other: less sky light than a solid surface gets, no glossy sheen
-  reflectedLight.indirectDiffuse *= mix(1.0, 0.62, vLeaf);
+  vec3 sunDir = directionalLights[0].direction;
+  float toSun = saturate(dot(-geometryViewDir, sunDir));
+  float backlit = saturate(0.6 - dot(normal, sunDir));
+  // through the leaf (not shadow-tested: it stands for light scattered all through the crown)
+  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.1, 1.15, 0.7) * directionalLights[0].color
+    * ((0.028 + 0.09 * pow(toSun, 3.0)) * backlit + 0.01) * vLeaf;
+  // sky and leaf-to-leaf bounce fill the inside of the crown; no glossy sheen
+  reflectedLight.indirectDiffuse *= mix(1.0, 1.2, vLeaf);
   reflectedLight.indirectSpecular *= mix(1.0, 0.2, vLeaf);
   reflectedLight.directSpecular *= mix(1.0, 0.3, vLeaf);
 }
@@ -44,6 +46,12 @@ export function makeLeafMaterial(uniforms) {
           vec2 texel = vMapUv * vec2(textureSize(map, 0));
           float mip = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));
           diffuseColor.a *= 1.0 + mip * 0.22;
+          #ifndef FLAT_SHADED
+          vec3 facet = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+          diffuseColor.a *= mix(1.0, smoothstep(0.08, 0.42, abs(dot(facet, normalize(vViewPosition)))), vLeaf);
+          #endif
+          // the chase camera may sit inside a crown: leaves right in front of the lens fade out
+          diffuseColor.a *= mix(1.0, smoothstep(1.1, 2.2, length(vViewPosition)), vLeaf);
         #endif
         #include <alphatest_fragment>`)
       // leaves are lit with the crown's rounded normal on both faces
@@ -57,7 +65,7 @@ export function makeLeafMaterial(uniforms) {
 
 const VIEWS = [0, 30, 60, 88]; // baked elevations (degrees)
 const FRAME = 1.45;            // ortho frame side, unit-tree space
-const GRID = 6;                // 6 × 6 tiles = 9 species × 4 views (first variant of each)
+const GRID = 7;                // 7 × 7 tiles for 10 species × 4 views (first variant of each)
 
 /** Far trees: one camera-facing quad per tree, relit from a baked albedo + normal atlas. */
 export function makeImpostorMaterial(uniforms) {
@@ -131,7 +139,7 @@ void main() {
 }`;
 
 /** Render every species from the four elevations → { albedo, normals } render targets. */
-export function bakeImpostors(renderer, models, map, tileSize = 256) {
+export function bakeImpostors(renderer, models, map, tileSize = 224) {
   const size = GRID * tileSize;
   const make = (colorSpace) => {
     const rt = new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });

@@ -116,3 +116,10 @@ test('city life: stops, signals, plates, signs', async () => {
   const { layout } = await import('../src/world/props/text.js');
   assert.ok(layout(data).height <= 4096, `atlas ${layout(data).height}`);
 });
+
+test('wall coping stays level over a ramp cut and follows a plain slope', async () => {
+  const { levelCoping } = await import('../src/world/props/strips.js');
+  const run = (ys) => ys.slice(1).map((yb, i) => ({ ax: i * 2, az: 0, ya: ys[i], bx: i * 2 + 2, bz: 0, yb }));
+  assert.deepEqual(levelCoping(run([4, 4, 3, 3, 4, 4])).flat(), Array(10).fill(4));
+  assert.deepEqual(levelCoping(run([1, 2, 3, 4])), [[1, 2], [2, 3], [3, 4]]);
+});

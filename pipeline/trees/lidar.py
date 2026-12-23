@@ -6,6 +6,7 @@ import numpy as np, tifffile
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
+from pyproj import Transformer
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RES, W, H = 0.5, 5000, 6000               # 0.5 m grid over x -1250..1250, z -1500..1500
@@ -54,6 +55,26 @@ def mask_polys():
         if w.get('bridge'):
             p = w['pts']
             d.line([px(p[i], p[i + 1]) for i in range(0, len(p), 2)], fill=1, width=int((w['width'] + 2) / RES))
+    # hero and green roofs are missing from the game footprints: also mask every Overture/OSM building
+    tr = Transformer.from_crs(4326, 2056, always_xy=True)
+    def ring_px(r):
+        e, n = tr.transform([p[0] for p in r], [p[1] for p in r])
+        return [px(a - 2538250, 1151750 - b) for a, b in zip(e, n)]
+    for f in json.loads((ROOT / 'data-raw/overture/building.geojson').read_text())['features']:
+        g = f['geometry']
+        for poly in ([g['coordinates']] if g['type'] == 'Polygon' else g['coordinates'] if g['type'] == 'MultiPolygon' else []):
+            own = Image.new('1', (W, H), 0) if len(poly) > 1 else None   # courtyards keep their trees
+            if own is None:
+                d.polygon(ring_px(poly[0]), fill=1)
+                continue
+            pts = [ring_px(r) for r in poly]
+            x0, y0 = (int(min(v[k] for v in pts[0])) for k in (0, 1))
+            x1, y1 = (int(max(v[k] for v in pts[0])) + 2 for k in (0, 1))
+            sm = Image.new('1', (x1 - x0, y1 - y0), 0)
+            sd = ImageDraw.Draw(sm)
+            for i, r in enumerate(pts):
+                sd.polygon([(a - x0, b - y0) for a, b in r], fill=0 if i else 1)
+            img.paste(1, (x0, y0), sm)
     return ndi.binary_dilation(np.asarray(img, bool), iterations=2)   # 1 m: eaves, gutters
 
 def split_stands(seg, n, chm):

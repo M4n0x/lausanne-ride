@@ -27,12 +27,20 @@ const ASSET_FILES_1 = {
   buildings: ['buildings/roofways.json'], // colliders, after footprints (tiny: saves a round trip at the end)
   docks: ['docks/docks.json'],
   props: ['props/props.json'],
+  walls: ['walls/walls.json.gz'],
   landmarks: ['landmarks/landmarks.json'],
   heroes: ['heroes/heroes.json'],
   // colliders that register at boot (the layers' own render data loads after `ready`)
   rail: ['rail/colliders.json'],
   metro: ['metro/metro.json'],
   traffic: ['traffic/parked.json', 'traffic/wires.json'],
+  // landmark hero models (layer + colliders read the same file at boot)
+  'hero-ouchy': ['hero-ouchy/ouchy.json'],
+  'hero-gare': ['hero-gare/gare.json'],
+  'hero-stfrancois': ['hero-stfrancois/stfrancois.json'],
+  'hero-palud': ['hero-palud/palud.json'],
+  'hero-flon': ['hero-flon/flon.json', 'hero-flon/roofs.webp'],
+  'hero-lakeside': ['hero-lakeside/lakeside.json'],
 };
 const ASSET_FILES_2 = {
   roads: ['roads/roads.json'],

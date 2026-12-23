@@ -1,5 +1,5 @@
 {
- "date": "2026-12-22T22:47:13.986Z",
+ "date": "2026-12-23T02:04:09.016Z",
  "spawnId": "navigation",
  "docks": [
   {
@@ -36,11 +36,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "33.7 m, straight"
+     "detail": "33.6 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "33.7 m, straight"
+     "detail": "33.6 m, straight"
     }
    }
   },
@@ -162,11 +162,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "29.8 m, straight"
+     "detail": "29.9 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "29.8 m, straight"
+     "detail": "29.9 m, straight"
     }
    }
   },
@@ -246,11 +246,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "34.0 m, straight"
+     "detail": "34.2 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "34.0 m, straight"
+     "detail": "34.2 m, straight"
     }
    }
   },
@@ -330,11 +330,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "35.4 m, straight"
+     "detail": "34.8 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "35.4 m, straight"
+     "detail": "34.8 m, straight"
     }
    }
   },
@@ -666,11 +666,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "44.7 m, straight"
+     "detail": "29.3 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "44.7 m, straight"
+     "detail": "29.3 m, straight"
     }
    }
   },
@@ -708,11 +708,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "40.9 m, straight"
+     "detail": "33.5 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "40.9 m, straight"
+     "detail": "33.5 m, straight"
     }
    }
   },
@@ -920,7 +920,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 1.41 m after teleport"
+     "detail": "moved 1.43 m after teleport"
     }
    },
    "tunnel": {
@@ -938,7 +938,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.42 m after teleport"
+     "detail": "moved 0.43 m after teleport"
     }
    },
    "chateau": {
@@ -974,7 +974,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.60 m after teleport"
+     "detail": "moved 0.62 m after teleport"
     }
    },
    "chauderon": {
@@ -1028,7 +1028,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.41 m after teleport"
+     "detail": "moved 0.13 m after teleport"
     }
    },
    "palud": {
@@ -1046,7 +1046,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 1.04 m after teleport"
+     "detail": "moved 1.11 m after teleport"
     }
    },
    "esplanade-flon": {
@@ -1082,7 +1082,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 1.36 m after teleport"
+     "detail": "moved 1.39 m after teleport"
     }
    },
    "flon": {
@@ -1118,7 +1118,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.29 m after teleport"
+     "detail": "moved 0.28 m after teleport"
     }
    },
    "mon-repos": {
@@ -1136,7 +1136,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.83 m after teleport"
+     "detail": "moved 0.81 m after teleport"
     }
    },
    "st-francois": {
@@ -1190,7 +1190,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.41 m after teleport"
+     "detail": "moved 0.43 m after teleport"
     }
    },
    "mirabeau": {
@@ -1208,7 +1208,7 @@
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.83 m after teleport"
+     "detail": "moved 0.88 m after teleport"
     }
    },
    "gare-sud": {
@@ -1280,7 +1280,7 @@
    {
     "id": "ours",
     "ok": true,
-    "detail": "1.44 m from spawn pose, current dock ours"
+    "detail": "1.17 m from spawn pose, current dock ours"
    },
    {
     "id": "ouchy",

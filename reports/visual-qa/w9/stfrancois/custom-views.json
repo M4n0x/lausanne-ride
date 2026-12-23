@@ -1,0 +1,83 @@
+[
+  {
+    "name": "c01-floating-ribbon-p001",
+    "cam": [-152, 488, -708, -162, 489, -725],
+    "wait": 2000
+  },
+  {
+    "name": "c02-place-louve-wall-p005",
+    "cam": [-104, 491, -812, -96, 488, -821],
+    "wait": 2000
+  },
+  {
+    "name": "c03-hotel-des-postes-front",
+    "cam": [-55, 504, -610, -45, 504, -565],
+    "wait": 2000
+  },
+  {
+    "name": "c04-eglise-stfrancois-overview",
+    "cam": [5, 507, -605, -50, 504, -622],
+    "wait": 2000
+  },
+  {
+    "name": "c05-hotel-des-postes-roof-hole",
+    "cam": [-135, 513, -618, -70, 513, -578],
+    "wait": 2000
+  },
+  {
+    "name": "c06-grand-pont-grass",
+    "cam": [-147, 495.2, -612, -135, 492.2, -622],
+    "wait": 2000
+  },
+  {
+    "name": "c07-rue-de-bourg-awnings",
+    "cam": [117, 506.5, -644.5, 102, 505, -644.5],
+    "wait": 2000
+  },
+  {
+    "name": "c08-rue-caroline-overlap",
+    "cam": [365, 524, -776, 353, 524, -792],
+    "wait": 2000
+  },
+  {
+    "name": "c09-rue-caroline-sunk-car",
+    "cam": [256, 517, -730, 275, 514, -752],
+    "wait": 2000
+  },
+  {
+    "name": "c10-rider-teleport",
+    "teleport": [-35, -642, 1.57],
+    "wait": 1500
+  },
+  {
+    "name": "c10-rider-side-closeup",
+    "cam": [-34.5, 496.0, -639.0, -35.0, 495.5, -642.0],
+    "wait": 1500
+  },
+  {
+    "name": "c11-rider-pedalling-start",
+    "teleport": [-85, -588, 1.72],
+    "wait": 1500
+  },
+  {
+    "name": "c11-rider-pedalling",
+    "eval": "__game.ctx.player.inputOverride = { throttle: 1, steer: 0 }",
+    "wait": 4000
+  },
+  {
+    "name": "c12-first-person-stfrancois",
+    "eval": "__game.ctx.player.inputOverride = null; __game.ctx.player.cameraRig.setMode('first')",
+    "wait": 2000
+  },
+  {
+    "name": "c13-grand-pont-west",
+    "eval": "__game.ctx.player.cameraRig.setMode('chase')",
+    "teleport": [-150, -616, -1.35],
+    "wait": 2500
+  },
+  {
+    "name": "c14-pont-bessieres-shadow-leak",
+    "cam": [186, 496.5, -743, 165, 503, -764],
+    "wait": 2000
+  }
+]

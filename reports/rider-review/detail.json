@@ -1,0 +1,67 @@
+[
+  {
+    "name": "25-stop-wide",
+    "eval": "window.p=__game.ctx.player;window.c=__game.ctx.camera;window.mode=(m,i={})=>{p.cameraRig.setMode(m);p.inputOverride=i};window.see=(b,x,y,z,f=20,tx=0,ty=.03,tz=0)=>{p.model.setFirstPerson(false);let obj=p.model.object3D;obj.updateWorldMatrix(true,true);let bone=obj.getObjectByName(b);let target=bone.position.clone().add({x:tx,y:ty,z:tz});let toWorld=(v)=>bone.parent.localToWorld(v).toArray();let from=toWorld(target.clone().add({x,y,z}));__game.setCamera(...from,...toWorld(target));c.fov=f;c.updateProjectionMatrix(); console.warn(JSON.stringify([b,p.state.speed,p.state.pushing,p.state.steer,p.state.pitch]))}; mode('chase')",
+    "teleport": [
+      -382.1,
+      809,
+      -1.745
+    ],
+    "wait": 2300
+  },
+  {
+    "name": "26-brake-lock",
+    "eval": "see('frame',0,0,-2);window.stepPose=(n,st)=>{for(let k=0;k<n;k++)p.model.update({...p.renderState,stopTimer:0,pedalling:false,speed:1,steer:1,braking:true,...st},1/60)};stepPose(150);see('foreL',-.62,.16,-.51,40,0,.02,0)",
+    "wait": 350
+  },
+  {
+    "name": "27-brake-wrist",
+    "eval": "see('handL',-.42,.04,-.24,22,0,.074,0)",
+    "wait": 350
+  },
+  {
+    "name": "28-dismount-start",
+    "eval": "window.walk={steer:0,pushing:true,braking:false};stepPose(150,{...walk,pushing:false});see('frame',1.18,.35,.02,40,0,1.14,0)",
+    "wait": 350
+  },
+  {
+    "name": "29-dismount-1",
+    "eval": "stepPose(3,walk)",
+    "wait": 350
+  },
+  {
+    "name": "29-dismount-2",
+    "eval": "stepPose(3,walk)",
+    "wait": 350
+  },
+  {
+    "name": "29-dismount-3",
+    "eval": "stepPose(3,walk)",
+    "wait": 350
+  },
+  {
+    "name": "29-dismount-4",
+    "eval": "stepPose(3,walk)",
+    "wait": 350
+  },
+  {
+    "name": "29-dismount-5",
+    "eval": "stepPose(3,walk)",
+    "wait": 350
+  },
+  {
+    "name": "29-dismount-6",
+    "eval": "stepPose(3,walk)",
+    "wait": 350
+  },
+  {
+    "name": "30-saddle-inside",
+    "eval": "see('handR',-.38,-.02,-.4,23,0,.017,0)",
+    "wait": 350
+  },
+  {
+    "name": "31-push-outside",
+    "eval": "see('handL',-.38,.14,-.45,26,0,.03,0)",
+    "wait": 350
+  }
+]

@@ -147,7 +147,7 @@ export function buildCar(type, L = TYPES[type].len) {
   for (let r = 0; r < grid.length - 1; r++) {
     for (let k = 0; k < N; k++) {
       const k1 = (k + 1) % N;
-      B.quad(grid[r][k], grid[r + 1][k], grid[r + 1][k1], grid[r][k1]);
+      B.quad(grid[r][k], grid[r][k1], grid[r + 1][k1], grid[r + 1][k]); // outward (CCW seen from outside)
     }
   }
   const sideEnd = B.index.length;
@@ -172,7 +172,7 @@ export function buildCar(type, L = TYPES[type].len) {
   // --- rear cap (flat, slightly inset) + bellows
   const capC = B.v(0, cy, zR, PART.BODY);
   const cap = loop.map(([x, y]) => B.v(x * 0.985, T.b + (y - T.b) * 0.99, zR, PART.BODY));
-  for (let k = 0; k < N; k++) B.tri(capC, cap[(k + 1) % N], cap[k]);
+  for (let k = 0; k < N; k++) B.tri(capC, cap[k], cap[(k + 1) % N]);
   const faceEnd = B.index.length;
   const bw = type === 'tram' ? T.w / 2 - 0.13 : Math.min(T.w / 2 - 0.25, 0.95), gb = type === 'tram' ? T.b + 0.08 : T.b + 0.25, gt = type === 'tram' ? T.h - 0.12 : T.h - 0.45;
   B.box(-bw, gb, zR - 0.02, bw, gt, zR + (type === 'tram' ? T.gap : T.gap * 0.5) + 0.02, PART.BELLOWS);

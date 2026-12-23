@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { bake, fk, poseWalk, poseSit, B, NB, walkCycleLength, skinPoint } from '../src/world/people/rig.js';
-import { buildBody, LODS, GROUP } from '../src/world/people/body.js';
-import { makeLook, packParams, unpackParams } from '../src/world/people/looks.js';
+import { buildBody, LODS, GROUP, HAIR_GROUPS, faceDepth } from '../src/world/people/body.js';
+import { makeLook, packParams, unpackParams, HEAD_ROW } from '../src/world/people/looks.js';
 import { createCrowd, parsePeople, MODES } from '../src/world/people/crowd.js';
 
 const DATA = new URL('../public/data/people/people.bin.gz', import.meta.url);
@@ -52,8 +52,28 @@ test('body: LODs within triangle budgets, valid indices, unit normals, variant g
     for (let i = 0; i < nv; i++) { const y = b.position[i * 3 + 1]; if (b.mask[i] === 0) { ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); } }
     assert.ok(Math.abs(ymin) < 0.01 && ymax > 1.72 && ymax < 1.78, `height ${ymin}..${ymax}`);
   }
-  assert.ok(tris[0] <= 6000 && tris[1] <= 3000 && tris[2] <= 1600, `triangles ${tris}`);
+  // all variants live in one mesh (hidden ones collapse in the vertex shader): totals, then one visible person
+  assert.ok(tris[0] <= 15000 && tris[1] <= 3600 && tris[2] <= 1600, `triangles ${tris}`);
   assert.ok(tris[0] > tris[1] && tris[1] > tris[2]);
+  const b0 = buildBody({ lod: 0 });
+  const per = new Map();
+  for (let i = 0; i < b0.index.length; i += 3) { const g = b0.mask[b0.index[i]]; per.set(g, (per.get(g) || 0) + 1); }
+  const visible = per.get(0) + Math.max(...HAIR_GROUPS.filter(Boolean).map((g) => per.get(g) || 0)) + (per.get(GROUP.BACKPACK) || 0);
+  assert.ok(visible <= 8000, `visible triangles of one near person ${visible}`);
+});
+
+test('body: every hair style exists at every LOD; face has a nose, eye sockets and lips', () => {
+  for (let lod = 0; lod < LODS.length; lod++) {
+    const groups = new Set(buildBody({ lod }).mask);
+    for (const g of HAIR_GROUPS.filter(Boolean)) assert.ok(groups.has(g), `lod ${lod} hair group ${g}`);
+  }
+  assert.ok(HAIR_GROUPS.length >= 11, 'bald + 10 styles');
+  assert.ok(faceDepth(0, 1.6025, 0) > 0.015, 'nose tip');
+  assert.ok(faceDepth(0.032, 1.6355, 0) < faceDepth(0.032, 1.62, 0), 'eye socket deeper than the cheek');
+  assert.ok(faceDepth(0, 1.5872, 0) > faceDepth(0, 1.583, 0), 'upper lip over the mouth line');
+  // close-up row covers every style once
+  const styles = new Set(HEAD_ROW.map((r) => r[2]));
+  assert.equal(styles.size, 11 + 0);
 });
 
 test('looks: deterministic, real heights and walking speeds, params round-trip', () => {
@@ -175,8 +195,51 @@ test('crowd: people at a stop board a stopped bus, passengers alight', () => {
   assert.ok(w >= 0, 'someone waits at the stop');
   const door = { x: c.x[w] + 2.5, z: c.z[w] };
   ctx.layers.traffic = { busesNear: () => [{ x: door.x + 1.5, z: door.z, heading: 0, line: '2', stopped: true, doorsOpen: true, doors: [door] }] };
-  const before = c.counts.boarded;
-  for (let k = 0; k < 150; k++) c.update(1 / 30, ctx, null);
+  const before = c.counts.boarded, nStatic = c.net.anchors.n;
+  let left = false;
+  for (let k = 0; k < 150; k++) { c.update(1 / 30, ctx, null); if (!c.active[w] || c.mode[w] === MODES.BOARD) left = true; }
   assert.ok(c.counts.boarded > before, `boarded ${c.counts.boarded}`);
-  assert.equal(c.active[w] && c.mode[w] === MODES.STAND && c.debug.anchor[w] >= 0, false, 'the waiting person left the stop');
+  assert.ok(left, 'the waiting person left the stop for the door');
+  assert.ok(c.net.anchors.n > nStatic, `waiting spots learned where the bus halted (${c.net.anchors.n - nStatic})`);
+});
+
+test('crowd: feet on the collision surface (decks), off walls, apart from each other (read-only collision)', () => {
+  const { raw } = loadData();
+  const { clips, cycle } = bake();
+  const ctx = fakeCtx([-560, 830]);
+  let added = 0;
+  // a deck 0.4 m above the terrain over x > -560 (reachable step), a wall along z = 830 for x < -560
+  ctx.collision = {
+    groundAt: (x, z, yRef, out) => { const deck = x > -560 && yRef + 0.6 >= 372.6; out.y = deck ? 372.6 : 372.2; out.onDeck = deck; return out; },
+    collide: (x, z, r, y, out) => {
+      out.hit = false; out.dx = out.dz = 0; out.x = x; out.z = z;
+      if (x < -560 && Math.abs(z - 830) < r) { const s = z >= 830 ? 1 : -1; out.hit = true; out.dz = s * r - (z - 830); out.z = z + out.dz; }
+      return out;
+    },
+    addWall: () => added++, addCircle: () => added++, addDeck: () => added++,
+  };
+  const c = createCrowd(ctx, raw, { cap: 600, clips, cycle, makeLook, seed: 3 });
+  const close = () => {
+    let pairs = 0, walkers = 0;
+    for (let i = 0; i < c.n; i++) {
+      if (!c.active[i] || c.mode[i] !== MODES.WALK) continue;
+      walkers++;
+      for (let j = 0; j < c.n; j++) if (j !== i && c.active[j] && Math.hypot(c.x[i] - c.x[j], c.z[i] - c.z[j]) < 0.35) { pairs++; break; }
+    }
+    return pairs / Math.max(1, walkers);
+  };
+  for (let k = 0; k < 90; k++) c.update(1 / 30, ctx, null);
+  for (let k = 0; k < 600; k++) c.update(1 / 30, ctx, null);
+  let onDeck = 0, inWall = 0;
+  for (let i = 0; i < c.n; i++) {
+    if (!c.active[i] || c.mode[i] !== MODES.WALK) continue;
+    const want = c.x[i] > -560 && c.y[i] > 372.4 ? 372.62 : 372.26;
+    assert.ok(Math.abs(c.y[i] - want) < 0.03 || Math.abs(c.y[i] - 372.26) < 0.03, `feet on a surface: ${c.y[i]}`);
+    if (c.y[i] > 372.5) onDeck++;
+    if (c.x[i] < -560.5 && Math.abs(c.z[i] - 830) < 0.15) inWall++;
+  }
+  assert.equal(added, 0, 'never registers colliders');
+  assert.ok(inWall === 0, `walkers inside the wall: ${inWall}`);
+  const f = close();
+  assert.ok(f < 0.004, `walkers overlapping someone: ${(f * 100).toFixed(1)}%`);
 });

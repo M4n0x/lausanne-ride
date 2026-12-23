@@ -67,6 +67,7 @@ export function decodeRail(doc) {
     platforms: (doc.platforms || []).map((p) => ({ name: p.name, edges: p.edges, L: decodePoly(p.L), R: decodePoly(p.R) })),
     masts: doc.masts || [],
     cants: doc.cants || [],
+    anchors: doc.anchors || [],
     portals: doc.portals || [],
     wires: (doc.wires || []).map((w) => ({ id: w.id, P: decodePoly(w.sup), m: w.m })),
     bridges: (doc.bridges || []).map(decodePoly),

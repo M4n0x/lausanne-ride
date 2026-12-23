@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+// hero-stfrancois pipeline: Place Saint-François landmark buildings → public/data/hero-stfrancois/stfrancois.json
+//
+//   node pipeline/hero-stfrancois/build.mjs          (< 2 s)
+//
+// Inputs (read-only): public/data/buildings/{buildings,footprints}.bin.gz (swissBUILDINGS3D LOD2 walls and roofs
+// of the hidden footprint ids), public/data/terrain (ground heights in front of each facade).
+// Output: per building its planar wall facets (triangles in wall coordinates, outward normal checked against
+// the footprint and the roofs), roof triangles (material from the SWISSIMAGE roof colour and the slope), the
+// facade style of each facet (src/world/hero-stfrancois/styles.js draws them) and the special pieces (tower,
+// spire, portico, domes, chimneys) placed on the LOD2 geometry.
+import fs from 'node:fs';
+import { loadFootprints, massing, pointInRing, distToRing } from './massing.mjs';
+import { topAt } from '../heroes/lod2.mjs';
+import { Heightfield } from '../../src/core/heightfield.js';
+import { BUILDINGS } from './design.mjs';
+
+const OUT = new URL('../../public/data/hero-stfrancois/stfrancois.json', import.meta.url);
+const hf = await Heightfield.load();
+const fps = loadFootprints();
+const cm = (v) => Math.round(v * 100);
+const DEG = 180 / Math.PI;
+
+function triNormal([a, b, c]) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+  const L = Math.hypot(...n);
+  return { n: n.map((q) => q / (L || 1)), area: L / 2 };
+}
+
+const out = { version: 1, source: 'swisstopo swissBUILDINGS3D 3.0 (LOD2 walls/roofs of the replaced buildings); design: Wikimedia Commons photos (reports/hero-stfrancois/README.md)', buildings: [] };
+let total = { facets: 0, wallTris: 0, roofTris: 0 };
+
+for (const bd of BUILDINGS) {
+  const m = await massing(bd.ids, fps, { clip: bd.clip });
+  const rings = m.rings;
+  const inFoot = (x, z) => rings.some((r) => pointInRing(x, z, r.ring));
+  const roofTop = (x, z) => topAt(m.roofs, x, z);
+  // open air in front of a wall point: outside the footprint (eave overhangs don't count) or above the roof there
+  const open = (x, y, z) => {
+    if (!inFoot(x, z)) return true;
+    const t = roofTop(x, z);
+    return t !== null && t < y - 0.2;
+  };
+  // ---- facets: orient outward, drop internal walls, dedupe coplanar duplicates
+  const facets = [];
+  const seen = new Set();
+  for (const g of m.facets) {
+    let vf = 0, vb = 0;
+    for (const t of g.tris) {
+      const c = [0, 1, 2].map((k) => (t.v[0][k] + t.v[1][k] + t.v[2][k]) / 3);
+      const a = triNormal(t.v).area;
+      if (open(c[0] + g.nx * 1.5, c[1], c[2] + g.nz * 1.5)) vf += a;
+      if (open(c[0] - g.nx * 1.5, c[1], c[2] - g.nz * 1.5)) vb += a;
+    }
+    let nx = g.nx, nz = g.nz, d = g.d;
+    if (vf < 0.3 * g.area && vb < 0.3 * g.area) continue; // internal
+    if (vb > vf) { nx = -nx; nz = -nz; d = -d; }
+    // wall coordinates: s = x·nz − z·nx (right when facing the wall), y
+    const tris = [];
+    for (const t of g.tris) {
+      const key = t.v.map((p) => `${cm(p[0])},${cm(p[1])},${cm(p[2])}`).sort().join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const q = t.v.map((p) => [p[0] * nz - p[2] * nx, p[1]]);
+      const ar = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]);
+      if (Math.abs(ar) < 0.02) continue;
+      tris.push(...q.flat().map(cm));
+    }
+    if (!tris.length) continue;
+    let s0 = Infinity, s1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < tris.length; i += 2) { s0 = Math.min(s0, tris[i]); s1 = Math.max(s1, tris[i]); y0 = Math.min(y0, tris[i + 1]); y1 = Math.max(y1, tris[i + 1]); }
+    s0 /= 100; s1 /= 100; y0 /= 100; y1 /= 100;
+    // ground in front of the facade, every ~2 m
+    const ground = [];
+    const P = (s, c) => [nx * (d + c) + nz * s, nz * (d + c) - nx * s];
+    const nG = Math.max(1, Math.round((s1 - s0) / 2));
+    for (let k = 0; k <= nG; k++) { const s = s0 + ((s1 - s0) * k) / nG; const [x, z] = P(s, 1.0); ground.push(cm(hf.getHeight(x, z))); }
+    const hd = ((Math.atan2(nx, -nz) * DEG) + 360) % 360;
+    const mid = P((s0 + s1) / 2, 0);
+    facets.push({ n: [+nx.toFixed(5), +nz.toFixed(5)], d: +d.toFixed(3), hd: Math.round(hd), s: [+s0.toFixed(2), +s1.toFixed(2)], y: [+y0.toFixed(2), +y1.toFixed(2)],
+      mid: mid.map((v) => +v.toFixed(1)), ground, tris });
+  }
+  // ---- roofs
+  const roofs = { tris: [], kind: [] };
+  for (const t of m.roofs) {
+    const { n } = triNormal(t.v);
+    if (n[1] < 0) continue; // undersides (overhangs) — none expected
+    const flat = n[1] > 0.97;
+    const red = t.rgb[0] > t.rgb[2] * 1.35;
+    const kind = flat ? 'flat' : bd.roof === 'tiles' || red ? 'tiles' : 'slate';
+    roofs.tris.push(...t.v.flat().map(cm));
+    roofs.kind.push(kind[0]);
+  }
+  // ---- styles + special pieces (design.mjs)
+  const ctx = { facets, roofs, hf, roofTop, inFoot };
+  if (bd.fixFacet) for (const f of facets) bd.fixFacet(f);
+  for (const f of facets) f.style = bd.style ? bd.style(f, ctx) : null;
+  if (bd.colliders) out.colliders = [...(out.colliders ?? []), ...bd.colliders(ctx)];
+  const extras = bd.extras ? bd.extras(ctx) : [];
+  if (bd.trimRoof) { // drop LOD2 roof triangles replaced by modelled pieces (e.g. the tower top)
+    const keep = [], kinds = [];
+    for (let i = 0, k = 0; i < roofs.tris.length; i += 9, k++) {
+      const v = roofs.tris.slice(i, i + 9).map((q) => q / 100);
+      if (bd.trimRoof([(v[0] + v[3] + v[6]) / 3, (v[1] + v[4] + v[7]) / 3, (v[2] + v[5] + v[8]) / 3])) continue;
+      keep.push(...roofs.tris.slice(i, i + 9)); kinds.push(roofs.kind[k]);
+    }
+    roofs.tris = keep; roofs.kind = kinds;
+  }
+  const kept = bd.trimWall ? facets.filter((f) => !bd.trimWall(f)) : facets;
+  // ---- facade-gap colliders: where a street-level LOD2 wall stands outside the generic footprint (projecting
+  // avant-corps, facades drawn ~1 m proud of the cadastral line), the strip between the wall and the footprint is
+  // made solid, so riders (and the chase camera) can't get inside the model (visual QA stfrancois-13)
+  const gaps = gapColliders(kept, rings, bd);
+  if (gaps.length) out.colliders = [...(out.colliders ?? []), ...gaps];
+  out.buildings.push({ key: bd.key, name: bd.name, ids: bd.ids, osm: bd.osm, ground: bd.ground, roofColor: bd.roofColor, facets: kept, roofs: { tris: roofs.tris, kind: roofs.kind.join('') }, extras });
+  total.facets += kept.length; total.wallTris += kept.reduce((a, f) => a + f.tris.length / 6, 0); total.roofTris += roofs.kind.length;
+  console.log(`${bd.key}: ${kept.length} facets (${kept.filter((f) => f.style).length} styled), ${roofs.kind.length} roof tris, ${extras.length} extras`);
+}
+
+function covered(tris, s, y) {
+  for (let t = 0; t < tris.length; t += 6) {
+    const ax = tris[t] / 100, ay = tris[t + 1] / 100, bx = tris[t + 2] / 100, by = tris[t + 3] / 100, cx = tris[t + 4] / 100, cy = tris[t + 5] / 100;
+    const d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (Math.abs(d) < 1e-9) continue;
+    const l1 = ((s - ax) * (cy - ay) - (cx - ax) * (y - ay)) / d, l2 = ((bx - ax) * (y - ay) - (s - ax) * (by - ay)) / d;
+    if (l1 >= -1e-3 && l2 >= -1e-3 && l1 + l2 <= 1.001) return true;
+  }
+  return false;
+}
+
+function gapColliders(facets, rings, bd) {
+  const res = [];
+  const inF = (x, z) => rings.some((r) => pointInRing(x, z, r.ring));
+  const dist = (x, z) => Math.min(...rings.map((r) => distToRing(x, z, r.ring)));
+  for (const f of facets) {
+    const [nx, nz] = f.n;
+    const g0 = Math.min(...f.ground) / 100, g1 = Math.max(...f.ground) / 100;
+    if (f.y[0] > g1 + 1.5 || f.s[1] - f.s[0] < 1) continue;
+    const hs = [0.5, 2, 4, 6].map((h) => g0 + h);
+    const P = (s, c) => [nx * (f.d + c) + nz * s, nz * (f.d + c) - nx * s];
+    const step = 0.5, runs = [];
+    let cur = null;
+    for (let s = f.s[0] + 0.05; s <= f.s[1] - 0.05 + 1e-6; s += step) {
+      const [x, z] = P(s, 0);
+      const out = hs.some((y) => covered(f.tris, s, y)) && !inF(x, z) ? dist(x, z) : 0;
+      if (out > 0.3) { if (!cur) cur = { a: s, b: s, dmax: 0 }; cur.b = s; cur.dmax = Math.max(cur.dmax, out); } else if (cur) { runs.push(cur); cur = null; }
+    }
+    if (cur) runs.push(cur);
+    for (const r of runs) {
+      const a = Math.max(f.s[0], r.a - step / 2), b = Math.min(f.s[1], r.b + step / 2), dep = -(r.dmax + 0.4);
+      // ring CCW in plan doesn't matter for addPolygon; walls on each edge
+      const ring = [P(a, 0), P(b, 0), P(b, dep), P(a, dep)].map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]);
+      const cx = ring.reduce((q, p) => q + p[0], 0) / 4, cz = ring.reduce((q, p) => q + p[1], 0) / 4;
+      // ways the robot rides cross some LOD2 walls (passages, corners): those strips stay open (design noGap)
+      if ((bd.noGap ?? []).some(([x0, z0, x1, z1]) => cx > x0 && cx < x1 && cz > z0 && cz < z1)) continue;
+      res.push({ kind: 'poly', ring, yMin: +(g0 - 2).toFixed(2), yMax: +(g1 + 6).toFixed(2), id: `stfrancois-gap:${bd.key}:${res.length}` });
+    }
+  }
+  return res;
+}
+
+fs.mkdirSync(new URL('.', OUT), { recursive: true });
+fs.writeFileSync(OUT, JSON.stringify(out));
+console.log(`stfrancois.json: ${fs.statSync(OUT).size} B`, total);

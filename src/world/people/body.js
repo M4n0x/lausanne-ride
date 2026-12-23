@@ -14,10 +14,15 @@
 
 import { BONES, B } from './rig.js';
 
-export const REGION = { SKIN: 0, TORSO: 1, ARM: 2, LEG: 3, SHOE: 4, HAIR: 5, BAG: 6, SKIRT: 7, HEAD: 8, CAP: 9, STRAP: 10, SHOPBAG: 11, HAND: 12 };
+export const REGION = { SKIN: 0, TORSO: 1, ARM: 2, LEG: 3, SHOE: 4, HAIR: 5, BAG: 6, SKIRT: 7, HEAD: 8, CAP: 9, STRAP: 10, SHOPBAG: 11, HAND: 12, FUZZ: 13 };
 // variant groups (bit = group − 1 in the instance style bits)
-export const GROUP = { HAIR_SHORT: 1, HAIR_BOB: 2, HAIR_LONG: 3, HAIR_BUN: 4, HAIR_CURLY: 5, CAP: 6, SKIRT: 7, BACKPACK: 8, CROSSBODY: 9, SHOPBAG: 10, HAIR_PONY: 11 };
-export const HAIR_GROUPS = [0, GROUP.HAIR_SHORT, GROUP.HAIR_BOB, GROUP.HAIR_LONG, GROUP.HAIR_BUN, GROUP.HAIR_CURLY, GROUP.HAIR_PONY];
+export const GROUP = {
+  HAIR_SHORT: 1, HAIR_BOB: 2, HAIR_LONG: 3, HAIR_BUN: 4, HAIR_CURLY: 5, CAP: 6, SKIRT: 7, BACKPACK: 8, CROSSBODY: 9, SHOPBAG: 10, HAIR_PONY: 11,
+  HAIR_CROP: 12, HAIR_QUIFF: 13, HAIR_AFRO: 14, HAIR_WAVY: 15,
+};
+// 0 = bald / shaved head
+export const HAIR_GROUPS = [0, GROUP.HAIR_SHORT, GROUP.HAIR_BOB, GROUP.HAIR_LONG, GROUP.HAIR_BUN, GROUP.HAIR_CURLY, GROUP.HAIR_PONY, GROUP.HAIR_CROP, GROUP.HAIR_QUIFF, GROUP.HAIR_AFRO, GROUP.HAIR_WAVY];
+export const HAIR_MASK = HAIR_GROUPS.reduce((m, g) => (g ? m | (1 << (g - 1)) : m), 0);
 
 const TAU = Math.PI * 2;
 const bind = (b) => BONES[b][2];
@@ -111,6 +116,74 @@ function torso(M, S) {
   tube(M, rings, S.torso, { region: REGION.TORSO, capEnd: [0, 0.81, 0.005], flip: false });
 }
 
+// ------------------------------------------------------------------ head, face, ears
+// head profile (unscaled, 1.75 m adult): y, half-width, front (−z) radius, back (+z) radius, centre z
+const HEAD_ROWS = [
+  [1.548, 0.03, 0.04, 0.03, 0.0],
+  [1.556, 0.05, 0.072, 0.045, 0.004],
+  [1.575, 0.061, 0.086, 0.064, 0.008],
+  [1.60, 0.07, 0.092, 0.083, 0.012],
+  [1.628, 0.075, 0.094, 0.095, 0.014],
+  [1.66, 0.078, 0.09, 0.1, 0.016],
+  [1.69, 0.076, 0.082, 0.098, 0.018],
+  [1.715, 0.066, 0.068, 0.086, 0.02],
+  [1.735, 0.048, 0.048, 0.064, 0.022],
+  [1.748, 0.026, 0.026, 0.034, 0.024],
+  [1.753, 0.004, 0.004, 0.004, 0.024],
+];
+// smooth (Catmull-Rom) head half-widths at unscaled height y → [rx, front, back, cz]
+function headProf(y) {
+  const R = HEAD_ROWS, n = R.length;
+  if (y <= R[0][0]) return R[0].slice(1);
+  if (y >= R[n - 1][0]) return R[n - 1].slice(1);
+  let i = 0;
+  while (R[i + 1][0] < y) i++;
+  const t = (y - R[i][0]) / (R[i + 1][0] - R[i][0]);
+  const p0 = R[Math.max(0, i - 1)], p1 = R[i], p2 = R[i + 1], p3 = R[Math.min(n - 1, i + 2)];
+  const out = [];
+  for (let k = 1; k <= 4; k++) {
+    const a = p0[k], b = p1[k], c = p2[k], d = p3[k];
+    out.push(Math.max(0, 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t)));
+  }
+  return out;
+}
+const gs = (x, s) => Math.exp(-((x / s) ** 2));
+const lerpTab = (tab, y) => {
+  if (y <= tab[0][0]) return tab[0][1];
+  for (let i = 0; i + 1 < tab.length; i++) if (y <= tab[i + 1][0]) { const [y0, v0] = tab[i], [y1, v1] = tab[i + 1]; return v0 + (v1 - v0) * (y - y0) / (y1 - y0); }
+  return tab[tab.length - 1][1];
+};
+const NOSE = [[1.584, 0], [1.590, 0.004], [1.5955, 0.015], [1.6025, 0.021], [1.61, 0.0175], [1.622, 0.012], [1.638, 0.0072], [1.648, 0.0042], [1.656, 0.0015], [1.662, 0]];
+const NOSE_W = [[1.59, 0.012], [1.603, 0.0115], [1.62, 0.0082], [1.645, 0.0072], [1.66, 0.009]];
+/** forward (−z) displacement of the face surface at unscaled (x, y); fem = feminine weight; full = all features */
+export function faceDepth(x, y, fem, full = true) {
+  const ax = Math.abs(x);
+  let d = lerpTab(NOSE, y) * gs(x, lerpTab(NOSE_W, y));
+  d += (0.004 + 0.003 * (1 - fem)) * gs(x, 0.02) * gs(y - 1.559, 0.008); // chin
+  if (!full) return d;
+  d += 0.0055 * gs(ax - 0.0135, 0.0055) * gs(y - 1.5985, 0.0055); // nostril wings
+  d -= 0.0085 * gs(ax - 0.032, 0.016) * gs(y - 1.6355, 0.0105); // eye sockets
+  d += 0.0042 * gs(ax - 0.032, 0.0095) * gs(y - 1.634, 0.0058); // eyeballs under the lids
+  d += (0.0035 + 0.002 * (1 - fem)) * gs(y - 1.6525, 0.0065) * gs(ax - 0.028, 0.03); // brow ridge
+  d += 0.0042 * gs(ax - 0.047, 0.014) * gs(y - 1.613, 0.012); // cheekbones
+  d += (0.0042 + 0.0008 * fem) * gs(x, 0.017) * gs(y - 1.5872, 0.0038); // upper lip
+  d += (0.0048 + 0.001 * fem) * gs(x, 0.0145) * gs(y - 1.5788, 0.0042); // lower lip
+  d -= 0.0022 * gs(ax - 0.0225, 0.0045) * gs(y - 1.583, 0.005); // mouth corners
+  d -= 0.0028 * gs(x, 0.03) * gs(y - 1.5705, 0.0035); // fold under the lower lip
+  return d;
+}
+// LOD0 rows: dense through the face
+const HEAD_Y_DETAIL = [1.548, 1.552, 1.556, 1.5615, 1.567, 1.5715, 1.5755, 1.579, 1.5825, 1.586, 1.5895, 1.593, 1.5965, 1.6005, 1.605, 1.6095, 1.614,
+  1.619, 1.6235, 1.628, 1.632, 1.636, 1.64, 1.6445, 1.649, 1.6535, 1.658, 1.664, 1.672, 1.682, 1.693, 1.704, 1.715, 1.726, 1.736, 1.744, 1.749];
+// LOD0 angles: 14 behind, 28 in front, packed toward the face centre
+function headAngles(S) {
+  if (!S.headDetail) return Array.from({ length: S.head }, (_, k) => (k / S.head) * TAU);
+  const nb = 14, nf = 28, out = [];
+  for (let k = 0; k < nb; k++) out.push((k / nb) * Math.PI);
+  for (let j = 0; j < nf; j++) { const s = -1 + (2 * j) / nf; out.push(1.5 * Math.PI + (Math.PI / 2) * (0.55 * s + 0.45 * s * s * s)); }
+  return out;
+}
+
 function neckHead(M, S) {
   const m = M.m.bind(M);
   const N = B.neck, HD = B.head, C = B.chest;
@@ -124,150 +197,221 @@ function neckHead(M, S) {
     H(0, 1.47, 0.008, m(0.068, -0.01, 0.016), m(0.06, -0.008, 0.01), m(0.064, -0.008, 0.012), N, C, 0.5, 0, REGION.SKIN),
   ], S.neck, { region: REGION.SKIN });
 
-  // head: rings bottom (chin) → top; centre z of the skull slightly behind the neck axis
-  const rows = [
-    [1.548, 0.03, 0.04, 0.03, 0.0],
-    [1.556, 0.05, 0.072, 0.045, 0.004],
-    [1.575, 0.061, 0.086, 0.064, 0.008],
-    [1.60, 0.07, 0.092, 0.083, 0.012],
-    [1.628, 0.075, 0.094, 0.095, 0.014],
-    [1.66, 0.078, 0.09, 0.1, 0.016],
-    [1.69, 0.076, 0.082, 0.098, 0.018],
-    [1.715, 0.066, 0.068, 0.086, 0.02],
-    [1.735, 0.048, 0.048, 0.064, 0.022],
-    [1.748, 0.026, 0.026, 0.034, 0.024],
-  ];
+  // head: rings chin → crown on the smooth profile; face features displaced forward
   const fem = M.p.f;
-  const rings = rows.map(([y, rx, f, b, cz]) => H(0, Y(y), cz * hs, R(rx * (1 - 0.03 * fem)), R(f * (1 - 0.02 * fem)), R(b), HD, HD, 1, 0, REGION.HEAD));
-  const bump = (x, y, z, ca, sa, r) => {
-    const yy = cy + (y - cy) / hs; // unscaled head height
-    const ax = Math.abs(x) / hs;
-    // nose: front centre, 1.585 – 1.64
-    if (sa < -0.85 && ax < 0.02) {
-      const k = Math.max(0, 1 - Math.abs(yy - 1.605) / 0.035) * (1 - ax / 0.02);
-      z -= 0.02 * k * hs;
-    }
-    // brow ridge / cheekbones
-    if (sa < -0.5 && yy > 1.64 && yy < 1.67) z -= 0.004 * hs;
-    // eye sockets
-    if (sa < -0.6 && Math.abs(ax - 0.032) < 0.014 && Math.abs(yy - 1.632) < 0.01) z += 0.006 * hs;
-    // chin / jaw slightly squarer for men
-    if (yy < 1.58 && sa < -0.3) z -= 0.004 * (1 - fem) * hs;
-    // ears
-    if (Math.abs(ca) > 0.93 && yy > 1.6 && yy < 1.66) x += Math.sign(x) * 0.012 * hs;
-    return [x, y, z];
-  };
-  tube(M, rings, S.head, { region: REGION.HEAD, capStart: [0, Y(1.546), 0.0], capEnd: [0, Y(1.752), 0.024 * hs], flip: true, bump });
-  return { Y, R, hs };
-}
-
-// hair & cap shells: follow the head rows, inflated, from a hairline (per angle) up to the crown
-function headRadius(y) { // unscaled head half-widths at height y (matches neckHead rows)
-  const rows = [[1.556, 0.05, 0.072, 0.045, 0.004], [1.575, 0.061, 0.086, 0.064, 0.008], [1.60, 0.07, 0.092, 0.083, 0.012], [1.628, 0.075, 0.094, 0.095, 0.014], [1.66, 0.078, 0.09, 0.1, 0.016], [1.69, 0.076, 0.082, 0.098, 0.018], [1.715, 0.066, 0.068, 0.086, 0.02], [1.735, 0.048, 0.048, 0.064, 0.022], [1.748, 0.026, 0.026, 0.034, 0.024], [1.753, 0.004, 0.004, 0.004, 0.024]];
-  if (y <= rows[0][0]) return rows[0].slice(1);
-  for (let i = 0; i + 1 < rows.length; i++) {
-    const a = rows[i], b = rows[i + 1];
-    if (y <= b[0]) { const t = (y - a[0]) / (b[0] - a[0]); return [1, 2, 3, 4].map((k) => a[k] + (b[k] - a[k]) * t); }
-  }
-  return rows[rows.length - 1].slice(1);
-}
-
-function hairShell(M, S, HDp, group, { line, thick, drop = null, crown = 1.758, region = REGION.HAIR, rows = 7 }) {
-  const { Y, hs } = HDp;
-  const segs = S.hair;
-  const ringsPts = [];
-  // rows from the lowest hair point (drop) or the hairline up to the crown
-  const nr = Math.max(2, Math.round(rows * (S.hairRows ?? 1)));
+  const ys = S.headDetail ? HEAD_Y_DETAIL : HEAD_ROWS.slice(0, -1).map((r) => r[0]);
+  const angs = headAngles(S);
   M.begin();
   const ids = [];
-  for (let i = 0; i <= nr; i++) {
-    const u = i / nr;
+  for (const y of ys) {
+    let [rx, f, b, cz] = headProf(y);
+    rx *= 1 - 0.03 * fem; f *= 1 - 0.02 * fem;
+    // jaw: squarer and wider for men
+    if (y < 1.6) rx += 0.005 * (1 - fem) * Math.min(1, (1.6 - y) / 0.02) * Math.min(1, (y - 1.548) / 0.012);
     const row = [];
-    for (let k = 0; k < segs; k++) {
-      const a = (k / segs) * TAU, ca = Math.cos(a), sa = Math.sin(a);
-      const yl = line(ca, sa); // hairline height at this angle
-      const yd = drop ? Math.min(yl, drop(ca, sa)) : yl;
-      const y = yd + (crown - yd) * Math.pow(u, 0.85);
-      const yh = Math.max(y, 1.565);
-      let [rx, f, b, cz] = headRadius(Math.min(yh, 1.753));
-      if (y < 1.64) { const r2 = headRadius(1.64); rx = Math.max(rx, r2[0] * (y < 1.6 ? 0.98 : 1)); b = Math.max(b, r2[2] * 0.97); f = Math.max(f, r2[1] * 0.8); }
-      const th = thick(ca, sa, u);
-      const rv = sa < 0 ? f : b;
-      let x = (rx + th) * ca, z = cz + (rv + th) * sa;
-      if (u >= 1) { x = 0; z = 0.024; }
-      // bone: head; long hair below the jaw follows the chest a little
-      const w = y < 1.5 ? 0.4 : (y < 1.56 ? 0.75 : 1);
-      row.push(M.v(x * hs, Y(y), z * hs, B.head, B.chest, w, region, u, group));
-      if (u >= 1) { row.length = 1; break; }
+    for (const a of angs) {
+      const ca = Math.cos(a), sa = Math.sin(a);
+      let x = rx * ca, z = cz + (sa < 0 ? f : b) * sa;
+      if (sa < 0) z -= faceDepth(x, y, fem, !!S.headDetail) * Math.min(1, Math.max(0, (-sa - 0.25) / 0.35));
+      row.push(M.v(x * hs, Y(y), z * hs, HD, HD, 1, REGION.HEAD, 0, 0));
     }
     ids.push(row);
   }
+  const nseg = angs.length;
   for (let i = 0; i + 1 < ids.length; i++) {
-    const A = ids[i], Bn = ids[i + 1];
-    for (let k = 0; k < segs; k++) {
-      const k1 = (k + 1) % segs;
-      if (Bn.length === 1) M.index.push(A[k], Bn[0], A[k1]);
-      else M.index.push(A[k], Bn[k], A[k1], A[k1], Bn[k], Bn[k1]);
+    for (let k = 0; k < nseg; k++) {
+      const k1 = (k + 1) % nseg;
+      M.index.push(ids[i][k], ids[i + 1][k], ids[i][k1], ids[i][k1], ids[i + 1][k], ids[i + 1][k1]);
     }
   }
-  // inner lip so the shell edge has thickness from below
+  const c0 = M.v(0, Y(1.545), 0.0, HD, HD, 1, REGION.HEAD, 0, 0), c1 = M.v(0, Y(1.7525), 0.024 * hs, HD, HD, 1, REGION.HEAD, 0, 0);
+  for (let k = 0; k < nseg; k++) {
+    const k1 = (k + 1) % nseg;
+    M.index.push(c0, ids[0][k], ids[0][k1]);
+    M.index.push(c1, ids[ids.length - 1][k1], ids[ids.length - 1][k]);
+  }
   M.end();
-  ringsPts.push(ids);
+  const HDp = { Y, R, hs };
+  ears(M, S, HDp);
+  return HDp;
+}
+
+// ears: flat discs on the sides of the head, top tilted back, narrow lobe (region HEAD, t = 1)
+function ears(M, S, HDp) {
+  if (!S.ear) return;
+  const { Y, hs } = HDp;
+  const fem = M.p.f;
+  for (const sx of [-1, 1]) {
+    const rings = [];
+    for (let i = 0; i <= S.ear; i++) {
+      const u = i / S.ear; // 0 top → 1 lobe
+      const y = 1.665 - 0.067 * u;
+      const prof = Math.sin(Math.PI * (0.05 + u * 0.9)) ** 0.6;
+      const depth = 0.0175 * prof * (1 - 0.4 * u * u);
+      const rx = headProf(y)[0] * (1 - 0.03 * fem);
+      const cx = sx * (rx + 0.0025 + 0.004 * (1 - u));
+      const cz = 0.018 + 0.008 * (1 - u);
+      rings.push({ c: [cx * hs, Y(y), cz * hs], u: [1, 0, 0], v: [0, 0, 1], ru: 0.005 * hs * (0.5 + 0.5 * prof), rvn: depth * hs, rvp: depth * hs * 1.05, b0: B.head, b1: B.head, w: 1, t: 1, region: REGION.HEAD });
+    }
+    const top = rings[0].c, bot = rings[rings.length - 1].c;
+    tube(M, rings, S.earSegs, { region: REGION.HEAD, capStart: [top[0], top[1] + 0.002 * hs, top[2]], capEnd: [bot[0], bot[1] - 0.002 * hs, bot[2]] });
+  }
+}
+
+// ------------------------------------------------------------------ hair
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const jagAt = (k) => { const s = Math.sin(k * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
+
+/**
+ * Hair shell: rings from the lowest hair point (hairline / drop) up to the crown, following the smoothed head
+ * profile, inflated by thick(ca, sa, u). Options: part {x, w, d} groove along the parting (front-top), clump
+ * {n, amp, ph} lumps around the head, jag = ragged tips on the lower edge (strands of different lengths), wave,
+ * fuzz = outer strand shell (REGION.FUZZ, alpha-tested in the shader, LOD0 only). Vertex t = u (0 edge → 1 crown).
+ */
+function hairShell(M, S, HDp, group, o) {
+  const { line, thick, drop = null, region = REGION.HAIR, rows = 8, part = null, clump = null, jag = 0, fuzz = 0 } = o;
+  const { Y, hs } = HDp;
+  const segs = S.hair;
+  const nr = Math.max(2, Math.round(rows * (S.hairRows ?? 1)));
+  const layers = fuzz && S.fuzz ? [0, fuzz] : [0];
+  for (const extra of layers) {
+    M.begin();
+    const ids = [];
+    for (let i = 0; i <= nr; i++) {
+      const u = i / nr;
+      const row = [];
+      for (let k = 0; k < segs; k++) {
+        const a = (k / segs) * TAU, ca = Math.cos(a), sa = Math.sin(a);
+        const yl = line(ca, sa); // hairline height at this angle
+        const yd0 = drop ? Math.min(yl, drop(ca, sa)) : yl;
+        const hanging = yd0 < yl - 0.01;
+        const yd = yd0 - jag * jagAt(k + (extra ? 7 : 0)) * (hanging ? 1 : 0.3);
+        // base point on the (smoothed) head, hairline → top of the head; long hair hangs straight below 1.64
+        const yb = yd + (1.753 - yd) * Math.pow(u, 0.85);
+        let [rx, f, b, cz] = headProf(Math.min(Math.max(yb, 1.565), 1.753));
+        if (yb < 1.64) { const r2 = headProf(1.64); rx = Math.max(rx, r2[0] * (yb < 1.6 ? 0.98 : 1)); b = Math.max(b, r2[2] * 0.97); f = Math.max(f, r2[1] * 0.8); }
+        let th = thick(ca, sa, u);
+        if (clump) th += clump.amp * (0.5 + 0.5 * Math.cos(clump.n * a + (clump.ph ?? 0))) ** 2;
+        if (part) {
+          const x0 = rx * ca;
+          th *= 1 - (part.d ?? 0.6) * gs(x0 - part.x, part.w) * smooth(0.3, 0.7, u) * (sa < 0 ? 1 : Math.max(0, 1 - sa * 3));
+        }
+        if (!hanging) th *= 0.3 + 0.7 * smooth(0, 0.16, u); // edge tucked onto the scalp at the hairline
+        th += extra * (0.6 + 0.4 * u);
+        let px = rx * ca, pz = cz + (sa < 0 ? f : b) * sa;
+        // offset outward from the head centre (spherical above the ears, horizontal below)
+        let nx = px, ny = yb - Math.min(yb, 1.655), nz = pz - 0.018;
+        if (u >= 1) { px = 0; pz = 0.024; nx = 0; ny = 1; nz = 0; }
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        const x = px + (nx / nl) * th, y = yb + (ny / nl) * th, z = pz + (nz / nl) * th;
+        // bone: head; long hair below the jaw follows the chest a little
+        const w = y < 1.5 ? 0.4 : (y < 1.56 ? 0.75 : 1);
+        row.push(M.v(x * hs, Y(y), z * hs, B.head, B.chest, w, extra ? REGION.FUZZ : region, u, group));
+        if (u >= 1) { row.length = 1; break; }
+      }
+      ids.push(row);
+    }
+    for (let i = 0; i + 1 < ids.length; i++) {
+      const A = ids[i], Bn = ids[i + 1];
+      for (let k = 0; k < segs; k++) {
+        const k1 = (k + 1) % segs;
+        if (Bn.length === 1) M.index.push(A[k], Bn[0], A[k1]);
+        else M.index.push(A[k], Bn[k], A[k1], A[k1], Bn[k], Bn[k1]);
+      }
+    }
+    M.end();
+  }
 }
 
 function hair(M, S, HDp) {
   const front = (ca, sa) => sa < 0 ? -sa : 0; // 0 at sides/back, 1 at the face centre
   const back = (ca, sa) => sa > 0 ? sa : 0;
-  // short (men): hairline 1.685 at the forehead, 1.635 over the ears, 1.6 at the nape
+  const sinU = (u) => Math.sin(Math.PI * u);
+  // men: hairline 1.685 at the forehead (temples a little higher), 1.635 over the ears, 1.6 at the nape
+  const menLine = (ca, sa) => 1.636 + 0.062 * front(ca, sa) ** 1.5 - 0.035 * back(ca, sa) ** 2 + 0.014 * gs(Math.abs(ca) - 0.52, 0.14) * (sa < 0 ? 1 : 0);
+  const tiedLine = (ca, sa) => 1.64 + 0.058 * front(ca, sa) ** 1.5 - 0.03 * back(ca, sa) ** 2;
+
+  // short: tapered sides, volume on top, side parting
   hairShell(M, S, HDp, GROUP.HAIR_SHORT, {
-    line: (ca, sa) => 1.635 + 0.05 * front(ca, sa) ** 1.5 - 0.035 * back(ca, sa) ** 2,
-    thick: (ca, sa, u) => 0.007 + 0.009 * Math.sin(Math.PI * Math.min(1, u * 1.4)) + 0.006 * u,
+    line: menLine,
+    thick: (ca, sa, u) => 0.003 + 0.0035 * smooth(0.1, 0.4, u) + 0.0095 * smooth(0.42, 0.85, u) * (0.75 + 0.25 * front(ca, sa)),
+    part: { x: 0.032, w: 0.009, d: 0.55 }, clump: { n: 15, amp: 0.0035 }, jag: 0.003, fuzz: 0.0035,
   });
-  // bob: to the jaw, fringe
+  // crop / buzz cut: a few millimetres all over
+  hairShell(M, S, HDp, GROUP.HAIR_CROP, {
+    line: (ca, sa) => menLine(ca, sa) - 0.003,
+    thick: (ca, sa, u) => 0.0022 + 0.0016 * u,
+    rows: 6,
+  });
+  // quiff / swept: short sides, long top lifted at the front, deep side parting
+  hairShell(M, S, HDp, GROUP.HAIR_QUIFF, {
+    line: menLine,
+    thick: (ca, sa, u) => 0.0032 + 0.024 * smooth(0.18, 0.75, u) * (0.6 + 0.4 * front(ca, sa)) + 0.006 * front(ca, sa) ** 2 * smooth(0.05, 0.4, u) * (1 - u),
+    part: { x: 0.036, w: 0.008, d: 0.75 }, clump: { n: 11, amp: 0.006 }, jag: 0.004, fuzz: 0.0045, rows: 9,
+  });
+  // bob: to the jaw, light fringe, side parting
   hairShell(M, S, HDp, GROUP.HAIR_BOB, {
-    line: (ca, sa) => 1.668 + (0.03 + 0.012 * ca) * front(ca, sa) ** 2,
-    drop: (ca, sa) => sa < -0.55 ? 1.668 + (0.03 + 0.012 * ca) * front(ca, sa) ** 2 : 1.56 + 0.035 * front(ca, sa),
-    thick: (ca, sa, u) => 0.011 + 0.006 * (1 - u) + 0.008 * Math.sin(Math.PI * u),
+    line: (ca, sa) => 1.664 + (0.03 + 0.012 * ca) * front(ca, sa) ** 2,
+    drop: (ca, sa) => sa < -0.55 ? 1.664 + (0.03 + 0.012 * ca) * front(ca, sa) ** 2 : 1.56 + 0.035 * front(ca, sa),
+    thick: (ca, sa, u) => 0.011 + 0.006 * (1 - u) + 0.007 * sinU(u),
+    part: { x: -0.028, w: 0.01, d: 0.6 }, clump: { n: 13, amp: 0.006 }, jag: 0.012, fuzz: 0.005, rows: 9,
   });
-  // long: past the shoulders at the back
+  // long: past the shoulders at the back, straight
   hairShell(M, S, HDp, GROUP.HAIR_LONG, {
-    line: (ca, sa) => 1.67 + 0.02 * front(ca, sa) ** 2,
-    drop: (ca, sa) => sa < -0.6 ? 1.67 + 0.02 * front(ca, sa) ** 2 : 1.40 + 0.1 * Math.max(0, -sa) + 0.05 * (1 - back(ca, sa)),
-    thick: (ca, sa, u) => 0.012 + 0.016 * (1 - u) * (0.5 + 0.5 * back(ca, sa)) + 0.006 * Math.sin(Math.PI * u),
-    rows: 9,
+    line: (ca, sa) => 1.676 + 0.022 * front(ca, sa) ** 2,
+    drop: (ca, sa) => sa < -0.6 ? 1.676 + 0.022 * front(ca, sa) ** 2 : 1.40 + 0.1 * Math.max(0, -sa) + 0.05 * (1 - back(ca, sa)),
+    thick: (ca, sa, u) => 0.0095 + 0.012 * (1 - u) * (0.5 + 0.5 * back(ca, sa)) + 0.006 * sinU(u),
+    part: { x: 0.022, w: 0.01, d: 0.6 }, clump: { n: 12, amp: 0.008, ph: 0.7 }, jag: 0.035, fuzz: 0.005, rows: 11,
   });
-  // bun / tied back: thin cap + a bun at the back of the crown
+  // wavy: shoulder length, big and loose
+  hairShell(M, S, HDp, GROUP.HAIR_WAVY, {
+    line: (ca, sa) => 1.672 + 0.022 * front(ca, sa) ** 2,
+    drop: (ca, sa) => sa < -0.6 ? 1.672 + 0.022 * front(ca, sa) ** 2 : 1.465 + 0.06 * Math.max(0, -sa) + 0.02 * (1 - back(ca, sa)),
+    thick: (ca, sa, u) => 0.016 + 0.018 * (1 - u) + 0.007 * sinU(u) + 0.005 * Math.sin(u * 26 + Math.atan2(sa, ca) * 3),
+    part: { x: -0.02, w: 0.01, d: 0.55 }, clump: { n: 9, amp: 0.012, ph: 1.3 }, jag: 0.03, fuzz: 0.007, rows: 12,
+  });
+  // bun / tied back: thin cap, centre parting + a bun at the back of the crown
   hairShell(M, S, HDp, GROUP.HAIR_BUN, {
-    line: (ca, sa) => 1.64 + 0.045 * front(ca, sa) ** 1.5 - 0.03 * back(ca, sa) ** 2,
-    thick: (ca, sa, u) => 0.006 + 0.004 * Math.sin(Math.PI * u),
+    line: tiedLine,
+    thick: (ca, sa, u) => 0.0045 + 0.003 * sinU(u),
+    part: { x: 0, w: 0.006, d: 0.5 }, clump: { n: 22, amp: 0.0015 }, fuzz: 0.003, rows: 7,
   });
   const { Y, hs } = HDp;
   const bun = [];
-  const nb = 6;
+  const nb = 7;
   for (let i = 0; i <= nb; i++) {
-    const a = (i / nb) * Math.PI, r = 0.045 * Math.sin(a);
-    bun.push(H(0, Y(1.715 + 0.042 * Math.cos(a)), 0.105 * hs, r * hs, r * hs, r * hs * 0.9, B.head, B.head, 1, 1, REGION.HAIR));
+    const a = (i / nb) * Math.PI, r = 0.046 * Math.sin(a);
+    bun.push(H(0, Y(1.715 + 0.043 * Math.cos(a)), 0.106 * hs, r * hs, r * hs, r * hs * 0.9, B.head, B.head, 1, 0.5, REGION.HAIR));
   }
-  tube(M, bun.slice(1, -1), Math.max(6, S.hair >> 1), { region: REGION.HAIR, mask: GROUP.HAIR_BUN, capStart: [0, Y(1.757), 0.105 * hs], capEnd: [0, Y(1.673), 0.105 * hs] });
-  // ponytail: tied-back cap + tail hanging from the back of the head
+  const lump = (x, y, z, ca, sa, r) => { const k = 1 + 0.09 * Math.cos(5 * Math.atan2(sa, ca) + r.c[1] * 140); return [r.c[0] + (x - r.c[0]) * k, y, r.c[2] + (z - r.c[2]) * k]; };
+  tube(M, bun.slice(1, -1), Math.max(6, S.hair >> 1), { region: REGION.HAIR, mask: GROUP.HAIR_BUN, capStart: [0, Y(1.758), 0.106 * hs], capEnd: [0, Y(1.672), 0.106 * hs], bump: S.fuzz ? lump : null });
+  // ponytail: tied-back cap + tapered tail hanging from the back of the head, swinging out a little
   hairShell(M, S, HDp, GROUP.HAIR_PONY, {
-    line: (ca, sa) => 1.64 + 0.045 * front(ca, sa) ** 1.5 - 0.03 * back(ca, sa) ** 2,
-    thick: (ca, sa, u) => 0.006 + 0.004 * Math.sin(Math.PI * u),
+    line: tiedLine,
+    thick: (ca, sa, u) => 0.0045 + 0.003 * sinU(u),
+    part: { x: 0, w: 0.006, d: 0.5 }, clump: { n: 22, amp: 0.0015 }, fuzz: 0.003, rows: 7,
   });
   const pony = [];
-  const pts = [[1.69, 0.1, 0.026], [1.64, 0.118, 0.03], [1.57, 0.118, 0.026], [1.5, 0.11, 0.02], [1.45, 0.105, 0.01]];
-  pts.forEach(([y, z, r], i) => pony.push(H(0, Y(y), z * hs, r * hs, r * hs * 0.8, r * hs * 0.8, B.head, B.chest, i < 2 ? 1 : 0.6, i / 4, REGION.HAIR)));
-  tube(M, pony, Math.max(6, S.hair >> 1), { region: REGION.HAIR, mask: GROUP.HAIR_PONY, capStart: [0, Y(1.70), 0.095 * hs], capEnd: [0, Y(1.43), 0.1 * hs] });
-  // curly / afro: thick even volume
+  const pts = [[1.69, 0.1, 0.022, 0.5], [1.665, 0.116, 0.028, 0.5], [1.62, 0.126, 0.031, 0.5], [1.57, 0.126, 0.029, 0.45], [1.52, 0.12, 0.024, 0.35], [1.48, 0.114, 0.017, 0.2], [1.45, 0.11, 0.008, 0.04]];
+  pts.forEach(([y, z, r, t], i) => pony.push(H(0, Y(y), z * hs, r * hs, r * hs * 0.8, r * hs * 0.8, B.head, B.chest, i < 3 ? 1 : 0.6, t, REGION.HAIR)));
+  tube(M, pony, Math.max(6, S.hair >> 1), { region: REGION.HAIR, mask: GROUP.HAIR_PONY, capStart: [0, Y(1.70), 0.095 * hs], capEnd: [0, Y(1.435), 0.108 * hs] });
+  // curly: tight curls, even volume
   hairShell(M, S, HDp, GROUP.HAIR_CURLY, {
-    line: (ca, sa) => 1.64 + 0.045 * front(ca, sa) ** 1.5 - 0.02 * back(ca, sa) ** 2,
-    thick: (ca, sa, u) => 0.022 + 0.02 * Math.sin(Math.PI * Math.min(1, u * 1.2)),
+    line: (ca, sa) => 1.645 + 0.048 * front(ca, sa) ** 1.5 - 0.02 * back(ca, sa) ** 2,
+    thick: (ca, sa, u) => 0.016 + 0.012 * smooth(0, 0.6, u) + 0.006 * Math.cos(9 * Math.atan2(sa, ca)) * Math.cos(u * 16 + Math.atan2(sa, ca) * 2) * (S.fuzz ? 1 : 0.4),
+    jag: 0.006, fuzz: 0.006, rows: 10,
+  });
+  // afro: big rounded volume
+  hairShell(M, S, HDp, GROUP.HAIR_AFRO, {
+    line: (ca, sa) => 1.628 + 0.062 * front(ca, sa) ** 1.5 - 0.02 * back(ca, sa) ** 2,
+    thick: (ca, sa, u) => 0.032 + 0.022 * smooth(0, 0.35, u) + 0.005 * Math.cos(11 * Math.atan2(sa, ca)) * Math.cos(u * 20) * (S.fuzz ? 1 : 0.4),
+    fuzz: 0.008, rows: 11,
   });
   // cap (with short hair beneath): crown + brim
   hairShell(M, S, HDp, GROUP.CAP, {
     line: (ca, sa) => 1.675 + 0.012 * front(ca, sa),
-    thick: (ca, sa, u) => 0.014 + 0.006 * Math.sin(Math.PI * u),
-    region: REGION.CAP, crown: 1.77,
+    thick: (ca, sa, u) => 0.012 + 0.005 * sinU(u),
+    region: REGION.CAP,
   });
   const brim = [];
   const nbr = S.hair;
@@ -281,7 +425,6 @@ function hair(M, S, HDp) {
   for (let k = 0; k < nbr; k++) M.index.push(c0, brim[k], brim[k + 1]);
   M.end();
 }
-
 function arm(M, S, side) {
   const m = M.m.bind(M);
   const sx = side === 'L' ? -1 : 1;
@@ -304,15 +447,18 @@ function arm(M, S, side) {
   ];
   const rings = rows.map(([y, rx, f, b, b0, b1, w]) => H(xs(y), y, 0.012, rx, f, b, b0, b1, w, T(y), REGION.ARM));
   tube(M, rings, S.arm, { region: REGION.ARM, capStart: [xs(1.44), 1.44, 0.012] });
-  // hand: flat mitten (thin across x), thumb side forward
+  // hand: rounded mitten with relaxed curled fingers, thumb side forward. The top ring starts inside the sleeve /
+  // forearm and is skinned half to the forearm, so the wrist never opens a gap when the hand bends.
   const hrows = [
-    [0.885, 0.019, 0.03, 0.028],
-    [0.85, 0.018, 0.042, 0.032],
-    [0.81, 0.016, 0.044, 0.03],
-    [0.77, 0.013, 0.038, 0.026],
-    [0.74, 0.01, 0.026, 0.018],
+    [0.915, 0.022, 0.026, 0.024, F, HN, 0.5],
+    [0.885, 0.023, 0.031, 0.028, HN, F, 0.8],
+    [0.85, 0.024, 0.041, 0.031, HN, HN, 1],
+    [0.81, 0.022, 0.042, 0.03, HN, HN, 1],
+    [0.775, 0.019, 0.036, 0.026, HN, HN, 1],
+    [0.745, 0.014, 0.025, 0.019, HN, HN, 1],
   ];
-  const hr = hrows.map(([y, rx, f, b]) => H(xs(0.9) + sx * 0.002, y, 0.006, m(rx, -0.002, 0.003, -0.003), m(f, -0.006, 0.004, -0.006), m(b, -0.004, 0.003, -0.005), HN, HN, 1, T(y), REGION.HAND));
+  if (S.hand < 6) hrows.splice(4, 1); // far LODs: one ring less
+  const hr = hrows.map(([y, rx, f, b, b0, b1, w]) => H(xs(0.9) + sx * 0.002, y, 0.006, m(rx, -0.002, 0.003, -0.003), m(f, -0.006, 0.004, -0.006), m(b, -0.004, 0.003, -0.005), b0, b1, w, T(y), REGION.HAND));
   tube(M, hr, S.hand, { region: REGION.HAND, capEnd: [xs(0.9) + sx * 0.002, 0.725, 0.004] });
 }
 
@@ -363,10 +509,10 @@ function skirt(M, S) {
   const rows = [
     [1.03, m(0.158, 0.0, 0.05, -0.02), m(0.104, 0, 0.06), m(0.098, 0.008, 0.032)],
     [0.95, m(0.182, 0.008, 0.046), m(0.112, 0, 0.044), m(0.13, 0.012, 0.036)],
-    [0.84, m(0.2, 0.008, 0.042), m(0.135, 0, 0.036), m(0.148, 0.01, 0.034)],
-    [0.7, m(0.222, 0.008, 0.04), m(0.162, 0, 0.034), m(0.168, 0.008, 0.032)],
-    [0.56, m(0.24, 0.008, 0.04), m(0.185, 0, 0.034), m(0.188, 0.008, 0.03)],
-    [0.5, m(0.245, 0.008, 0.04), m(0.192, 0, 0.034), m(0.194, 0.008, 0.03)],
+    [0.84, m(0.2, 0.008, 0.042), m(0.142, 0, 0.036), m(0.152, 0.01, 0.034)],
+    [0.7, m(0.222, 0.008, 0.04), m(0.18, 0, 0.034), m(0.18, 0.008, 0.032)],
+    [0.56, m(0.24, 0.008, 0.04), m(0.212, 0, 0.034), m(0.205, 0.008, 0.03)],
+    [0.5, m(0.245, 0.008, 0.04), m(0.222, 0, 0.034), m(0.212, 0.008, 0.03)],
   ];
   M.begin();
   const segs = S.skirt;
@@ -378,7 +524,8 @@ function skirt(M, S) {
       const x = rx * ca, z = (sa < 0 ? f : b) * sa;
       const fold = 1 + 0.035 * Math.sin(a * 9) * Math.min(1, (1.0 - y) / 0.3);
       // lower skirt follows the nearer thigh
-      const follow = Math.max(0, Math.min(1, (0.98 - y) / 0.46)) * 0.6 * Math.min(1, Math.abs(ca) * 1.3);
+      // (most of the front and back panels too, so a striding knee pushes the hem instead of poking through)
+      const follow = Math.max(0, Math.min(1, (0.98 - y) / 0.46)) * 0.8 * Math.min(1, Math.abs(ca) * 2.4);
       const thigh = ca < 0 ? B.thighL : B.thighR;
       row.push(M.v(x * fold, y, z * fold, P, thigh, 1 - follow, REGION.SKIRT, (1.03 - y) / 0.53, GROUP.SKIRT));
     }
@@ -449,8 +596,8 @@ function bags(M, S) {
 
 // ------------------------------------------------------------------ assembly
 export const LODS = [
-  { torso: 18, neck: 10, head: 18, hair: 18, arm: 10, hand: 8, leg: 12, shoe: 10, skirt: 20, bag: 8 },
-  { torso: 10, neck: 6, head: 10, hair: 10, arm: 6, hand: 4, leg: 7, shoe: 6, skirt: 10, bag: 4, hairRows: 0.6 },
+  { torso: 18, neck: 10, head: 40, headDetail: true, ear: 6, earSegs: 8, hair: 22, hairRows: 1.0, fuzz: true, arm: 10, hand: 8, leg: 12, shoe: 10, skirt: 20, bag: 8 },
+  { torso: 12, neck: 6, head: 12, hair: 12, arm: 6, hand: 4, leg: 7, shoe: 6, skirt: 10, bag: 4, hairRows: 0.6 },
   { torso: 6, neck: 4, head: 6, hair: 6, arm: 4, hand: 3, leg: 5, shoe: 4, skirt: 6, bag: 4, hairRows: 0.35, noStraps: true },
 ];
 

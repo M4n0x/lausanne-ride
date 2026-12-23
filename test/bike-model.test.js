@@ -219,3 +219,77 @@ test('camera rig: stays ≥ 0.3 m under camera ceilings (fake covered strip), sm
     rig.dispose();
   }
 });
+
+test('camera rig: trunks / posts between camera and rider → swing or ease in; foliage never pulls it into the rider; no pops', () => {
+  const flat = { getHeight: () => 500, lakeLevel: 372.13 };
+  // sight line rider (1.25 m) → camera vs a vertical cylinder (r, up to top)
+  const blocks = (st, c, t) => {
+    const ax = st.x, az = st.z, bx = c.x - ax, bz = c.z - az, L2 = bx * bx + bz * bz;
+    const s = Math.max(0, Math.min(1, ((t.x - ax) * bx + (t.z - az) * bz) / L2));
+    const y = 501.25 + (c.y - 501.25) * s;
+    return s > 0.05 && y < t.top && Math.hypot(ax + bx * s - t.x, az + bz * s - t.z) < t.r;
+  };
+  for (const CB of [504.2, 501.0]) {  // plane-tree avenue; then low-hanging foliage (not an obstacle)
+    const trees = [];
+    for (let z = -400; z < 40; z += 9) {
+      trees.push({ x: 0.15 * Math.sin(z), z, r: 0.45, top: CB, crownR: 3.5 });
+      trees.push({ x: 3.5, z: z + 4, r: 0.12, top: 503.5 }); // lamp posts
+    }
+    for (const mode of ['chase', 'cinematic']) {
+      const world = new CollisionWorld(flat);
+      for (const t of trees) {
+        const k = world.addCircle(t.x, t.z, t.r, { yMin: 499.5, yMax: t.crownR ? Math.min(504, CB) : t.top, kind: t.crownR ? 'tree' : 'prop' });
+        if (t.crownR) Object.assign(world.circles[k], { top: 510, crownBase: CB, crownR: t.crownR });
+      }
+      const camera = new THREE.PerspectiveCamera(60, 1, 0.25, 1000);
+      const rig = createCameraRig({ THREE, camera, collision: world, heightfield: flat, state: 'ride' });
+      rig.setMode(mode);
+      // slalom through the trunk row so trunks keep crossing the camera → rider line
+      const v = 5, st = { x: 0.9, y: 500, z: 30, heading: 0, speed: v, yawRate: 0 };
+      rig.snap(st);
+      let prev = camera.position.clone(), hidden = 0, maxStep = 0, n = 0, ph = 0;
+      for (let i = 0; i < 60 * 60; i++) {
+        const h = Math.atan2((2.2 / 110) * Math.cos(i / 110) * 60, v);
+        st.yawRate = (h - ph) * 60; ph = h; st.heading = h;
+        st.x = 2.2 * Math.sin(i / 110) + 0.9; st.z -= (v / 60) * Math.cos(h);
+        rig.update(1 / 60, st);
+        const c = camera.position;
+        if (i > 120) {
+          n++;
+          if (trees.some((t) => blocks(st, c, t))) hidden++;
+          // never inside the rider / bike box (bike-local ±0.5 across, ±1.0 along, up to 2.05 m)
+          const fx = Math.sin(st.heading), fz = -Math.cos(st.heading), dx = c.x - st.x, dz = c.z - st.z;
+          const inBox = Math.abs(dx * -fz + dz * fx) < 0.5 - 1e-6 && Math.abs(dx * fx + dz * fz) < 1.0 - 1e-6 && c.y < 502.05;
+          assert.ok(!inBox, `${mode}: camera inside the rider/bike`);
+          if (mode === 'chase') assert.ok(Math.hypot(dx, dz) > 1.0, `${mode}: pulled into the rider (${Math.hypot(dx, dz).toFixed(2)} m)`);
+          maxStep = Math.max(maxStep, c.distanceTo(prev));
+        }
+        prev = c.clone();
+      }
+      // before wave 8: chase 7.7 %, cinematic 9.1 % hidden
+      const lim = mode === 'chase' ? 0.03 : 0.06;
+      assert.ok(hidden / n < lim, `${mode}: rider hidden behind a trunk/post ${(100 * hidden / n).toFixed(1)}% of frames`);
+      if (mode === 'chase') assert.ok(maxStep < 0.25, `${mode}: camera pop ${maxStep.toFixed(3)} m/frame`);
+      rig.dispose();
+    }
+  }
+});
+
+test('camera rig: wall right behind + low roof → camera still never inside the rider / bike', () => {
+  const flat = { getHeight: () => 500, lakeLevel: 372.13 };
+  const world = new CollisionWorld(flat);
+  world.addWall(-20, 0.9, 20, 0.9, { yMin: 495, yMax: 520, kind: 'building' }); // 0.9 m behind the contact point
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.25, 1000);
+  for (const pushing of [false, true]) {
+    const rig = createCameraRig({ THREE, camera, collision: world, heightfield: flat, state: 'ride', cameraCeilings: [() => 502.2] });
+    const st = { x: 0, y: 500, z: 0, heading: 0, speed: 0.5, pushing };
+    rig.snap(st);
+    for (let i = 0; i < 180; i++) {
+      rig.update(1 / 60, st);
+      const c = camera.position;
+      const inBox = Math.abs(c.x) < (pushing && c.x < 0 ? 0.95 : 0.5) - 1e-6 && Math.abs(c.z) < 1.0 - 1e-6 && c.y < 502.05;
+      assert.ok(!inBox, `inside the rider/bike at ${c.x.toFixed(2)},${c.y.toFixed(2)},${c.z.toFixed(2)} (pushing ${pushing})`);
+    }
+    rig.dispose();
+  }
+});

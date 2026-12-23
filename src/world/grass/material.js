@@ -81,7 +81,12 @@ vec3 grassN;
   // cheap early-out first (tile ground height, mask, rank): most blades of a ring end here
   float keep = grassKeep(distance(vec3(wp.x, aTile.w, wp.y), cameraPosition));
   vec2 muv = (wp - uMask.xy) / uMask.zw;
-  float dens = smoothstep(0.2, 0.62, texture(uDens, muv).r);   // lone low cells: nothing, lawns: full
+  // lawn edges are never ruled lines: the edge wanders ±0.5 m (0.8 m noise), and the outer ~0.6 m is a worn
+  // strip of short, yellowed grass (visual QA flon-31). Thin mask levels (lone shade cells) grow nothing: a
+  // sprinkle of stiff tufts on bare ground reads wrong (visual QA ouchy-29)
+  float rawD = texture(uDens, muv).r + (gN2(wp * 1.25 + 3.0) - 0.5) * 0.36;
+  float dens = smoothstep(0.5, 0.62, rawD);                     // narrow: the edge is a line of short worn grass, not loose tufts
+  float worn = 1.0 - smoothstep(0.62, 0.95, rawD);
   if (uDebug > 0.5 && uDebug < 1.5) dens = 1.0;
   // thin lawns (shade, worn ground) grow in clumps with bare gaps, not as an even sprinkle
   float h1 = mix(gH2(wp * 97.0), gN2(wp * 1.7 + 19.0), smoothstep(0.95, 0.5, dens) * 0.75);
@@ -100,7 +105,12 @@ vec3 grassN;
   keep = grassKeep(dist);
   // density thinning by an independent random, distance thinning by rank (prefix = even spread)
   float g1 = clamp((keep - aBlade.z) * 10.0, 0.0, 1.0);
-  float g2 = clamp((dens * smoothstep(0.62, 0.75, ny) * 1.15 - h1) * 5.0, 0.0, 1.0);   // > ~50°: walls
+  // steep banks (> ~28°): the terrain draws earth / rock there, so the blades fade out with it
+  // only where the photo is green: the terrain picks its ground from the same photo, so blades never stand
+  // on ground it draws as earth, gravel or paving (visual QA ouchy-29)
+  vec3 ortho = uHasOrtho > 0.5 ? grassOrtho(wp) : vec3(0.09, 0.16, 0.04);
+  float greenR = ortho.g / max(ortho.r + ortho.g + ortho.b, 1e-4);
+  float g2 = clamp((dens * smoothstep(0.855, 0.875, ny) * smoothstep(0.338, 0.365, greenR) * 1.15 - h1) * 5.0, 0.0, 1.0);
   float grow = g1 * g2;
   // large-scale patches: dry (straw), lush, clover
   float pDry = gN2(wp * 0.07 + 13.0) * 0.65 + gN2(wp * 0.31) * 0.35;
@@ -113,7 +123,7 @@ vec3 grassN;
   float flowerP = mix(0.012, 0.06, tall) * smoothstep(0.35, 0.8, fl) + clover * 0.05;
   float isFlower = step(gH2(wp * 29.0 + 11.0), flowerP);
   float L = lenM * (0.55 + 0.9 * h3 * h3) * mix(1.0, 1.25, isFlower) * (1.0 - 0.35 * clover);
-  L *= sqrt(grow);
+  L *= sqrt(grow) * mix(1.0, 0.45, worn) * mix(0.5, 1.0, smoothstep(0.86, 0.93, ny));
   // blade frame: random facing, leaning out of its plane
   float phi = h4 * 6.2832;
   vec2 rightD = vec2(cos(phi), sin(phi));
@@ -157,7 +167,7 @@ vec3 grassN;
   vec3 bn = normalize(vec3(leanD.x, 0.35 + 0.6 * t, leanD.y) + vec3(rightD.x, 0.0, rightD.y) * side * 0.5);
   grassN = normalize(mix(bn, vec3(0.0, 1.0, 0.0), 0.62));
   // colour: the photo under the blade, graded like the terrain's near-field lawn
-  vec3 c = uHasOrtho > 0.5 ? grassOrtho(wp) : vec3(0.09, 0.16, 0.04);
+  vec3 c = ortho;
   vec3 lawn = mix(vec3(0.064, 0.171, 0.026), vec3(0.114, 0.275, 0.042), gN2(wp * 0.35));
   float Lv = gLum2(c);
   c = mix(c, lawn * (clamp(Lv, 0.07, 0.2) / gLum2(lawn)), 0.6);
@@ -168,7 +178,7 @@ vec3 grassN;
   c *= 1.0 + (h3 - 0.5) * mix(0.36, 0.16, smoothstep(6.0, 30.0, dist));   // per-blade value
   c = mix(c, c * vec3(1.06, 1.0, 0.8), h1 * 0.5);              // per-blade hue
   vec3 straw = vec3(0.30, 0.25, 0.11) * (gLum2(c) / 0.25) * 1.25;
-  c = mix(c, straw, dry * (0.35 + 0.5 * h2));
+  c = mix(c, straw, max(dry, worn * 0.7) * (0.35 + 0.5 * h2));
   c = mix(c, c * vec3(0.85, 1.08, 0.8), pLush * 0.5 * (1.0 - dry));
   c = mix(c, vec3(0.045, 0.12, 0.05), clover * 0.6);
   // roots in the shade of the sward, tips catch light and dry out
@@ -228,81 +238,3 @@ ${COMMON}`)
   return mat;
 }
 
-// ------------------------------------------------------------------------------------------- hedges
-// Unit segment geometry along +x (0..1) with a rounded profile; per instance aSeg = (x0, z0, x1, z1),
-// aDim = (height, width, y0, y1). Leafy look: world-space noise bulges (continuous across segments),
-// leaf-cluster value noise and a derivative bump in the fragment shader.
-const HEDGE_COMMON = /* glsl */ `
-uint hPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float hH(vec3 c) { ivec3 i = ivec3(floor(c)); return float(hPcg(uint(i.x) + hPcg(uint(i.y) + hPcg(uint(i.z) ^ 0x9e3779b9u)))) * (1.0 / 4294967295.0); }
-float hN(vec3 p) {
-  vec3 i = floor(p), f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hH(i), hH(i + vec3(1,0,0)), u.x), mix(hH(i + vec3(0,1,0)), hH(i + vec3(1,1,0)), u.x), u.y),
-             mix(mix(hH(i + vec3(0,0,1)), hH(i + vec3(1,0,1)), u.x), mix(hH(i + vec3(0,1,1)), hH(i + vec3(1,1,1)), u.x), u.y), u.z);
-}
-`;
-
-export function makeHedgeMaterial(THREE, u) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, u);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-attribute vec4 aSeg;
-attribute vec4 aDim;
-uniform float uTime;
-varying vec3 vHedgeW;
-varying float vHedgeH;
-${HEDGE_COMMON}`)
-      .replace('#include <beginnormal_vertex>', `
-vec2 hA = aSeg.xy, hB = aSeg.zw;
-vec2 hDir = hB - hA; float hLen = max(length(hDir), 1e-3); hDir /= hLen;
-vec2 hSide = vec2(-hDir.y, hDir.x);
-// overlap neighbours a little so joints never gap
-vec2 hP = hA + hDir * (position.x * (hLen + 0.5) - 0.25) + hSide * position.z * aDim.y;
-float hY = mix(aDim.z, aDim.w, position.x) + position.y * aDim.x - 0.05;
-vec3 hW = vec3(hP.x, hY, hP.y);
-vec3 hn = normalize(vec3(hSide.x * normal.z + hDir.x * normal.x, normal.y, hSide.y * normal.z + hDir.y * normal.x));
-float bulge = (hN(hW * 0.9) - 0.5) * 0.4 + (hN(hW * 2.7 + 3.0) - 0.5) * 0.16;
-float hs = step(0.02, position.y);  // feet stay put
-hW += hn * bulge * hs;
-hW.xz += vec2(0.7, 0.4) * sin(uTime * 1.3 + hW.x * 0.4 + hW.z * 0.3) * 0.012 * position.y;
-vHedgeW = hW;
-vHedgeH = position.y;
-vec3 objectNormal = hn;`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = hW;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vHedgeW;\nvarying float vHedgeH;\n${HEDGE_COMMON}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-float hl1 = hN(vHedgeW * 9.0), hl2 = hN(vHedgeW * 23.0 + 5.0), hl3 = hN(vHedgeW * 1.3 + 9.0);
-float hb = hN(vHedgeW * 0.9) * 0.7 + hN(vHedgeW * 2.7 + 3.0) * 0.3;     // the vertex bulges
-float leaves = hl1 * 0.6 + hl2 * 0.4;
-vec3 hc = mix(vec3(0.035, 0.07, 0.022), vec3(0.075, 0.12, 0.035), hl3);   // privet / laurel / beech olive
-hc *= 0.5 + 0.8 * leaves;
-hc *= mix(0.55, 1.1, smoothstep(0.25, 0.75, hb));                          // hollows between the lumps
-hc = mix(hc, hc * vec3(1.25, 1.1, 0.6), smoothstep(0.72, 0.95, hl2) * 0.6); // young / sunlit leaf tips
-hc *= mix(0.4, 1.0, smoothstep(0.0, 0.6, vHedgeH));                      // dark, bare bottom
-diffuseColor.rgb *= hc;`)
-      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-{
-  // leaf-scale relief (m): clusters at ~10 cm, single leaves at ~4 cm, plus the 1 m lumps
-  float hh = (hN(vHedgeW * 9.0) * 0.6 + hN(vHedgeW * 23.0 + 5.0) * 0.4) * 0.06
-           + (hN(vHedgeW * 2.7 + 3.0)) * 0.12;
-  vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
-  float dhx = dFdx(hh), dhy = dFdy(hh);
-  vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
-  float det = dot(dpx, r1);
-  vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
-  normal = normalize(abs(det) * normal - grad);
-}`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-#if NUM_DIR_LIGHTS > 0
-{
-  float toSun = saturate(dot(-geometryViewDir, directionalLights[0].direction));
-  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.15, 0.5) * directionalLights[0].color * 0.12 * pow(toSun, 4.0);
-}
-#endif`);
-  };
-  mat.customProgramCacheKey = () => 'ca-monte-hedge-v1';
-  return mat;
-}

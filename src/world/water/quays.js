@@ -3,14 +3,18 @@
 // [x0, z0, x1, z1 (0.05 m), top above lake (cm)], one per 2 m shoreline segment on the water mask's
 // sd = 0 line, oriented with the land on the right (inland normal = (−dz, dx)).
 // Each segment → a vertical face from the lake bed to the quay top + a coping slab that covers the
-// terrain's sloped shore cell behind it. One merged mesh, one draw call.
+// terrain's sloped shore cell behind it + a short skirt under the slab's inland edge (no see-through
+// seam where the paving dips below the slab). The top follows the live heightfield (sampled across the
+// slab, smoothed along the wall) so the coping sits flush with the promenade even after the terrain is
+// re-graded; the baked top is the fallback. One merged mesh, one draw call.
 
 const FACE_OUT = 0.08;   // face sits this far on the water side of the sd = 0 line
 const CAP_IN = 1.7;      // coping reaches this far inland (past the first land vertex)
 const BED = 3.2;         // face bottom below lake level (lake bed is drawn 2.5 m down)
 const LIP = 0.04;        // coping above the sampled ground
+const SKIRT = 1.2;       // skirt depth under the coping's inland edge
 
-export function createQuayWalls(THREE, buffer, { lake }) {
+export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
   const rec = new Int16Array(buffer);
   const n = Math.floor(rec.length / 5);
   // continuous tops: average the top of segments that share an endpoint
@@ -35,10 +39,43 @@ export function createQuayWalls(THREE, buffer, { lake }) {
   }
   const inlandAt = (a, b) => { const e = nrm.get(key(a, b)); const l = Math.hypot(e[0], e[1]) || 1; return [e[0] / l, e[1] / l]; };
 
-  const pos = new Float32Array(n * 8 * 3);
-  const nor = new Float32Array(n * 8 * 3);
-  const uvs = new Float32Array(n * 8 * 2); // (along-wall metres, 0 = face / 1 = cap)
-  const idx = new Uint32Array(n * 12);
+  // tops from the live terrain: mean ground across the slab, then 3 passes of neighbour smoothing along
+  // the wall (endpoints shared by segments)
+  if (heightfield?.getHeight) {
+    const nb = new Map();
+    for (let k = 0; k < n; k++) {
+      const o = k * 5, ka = key(rec[o], rec[o + 1]), kb = key(rec[o + 2], rec[o + 3]);
+      if (!nb.has(ka)) nb.set(ka, []);
+      if (!nb.has(kb)) nb.set(kb, []);
+      nb.get(ka).push(kb); nb.get(kb).push(ka);
+    }
+    let top = new Map();
+    for (const kk of acc.keys()) {
+      const [a, b] = kk.split(',').map(Number);
+      const [ix, iz] = inlandAt(a, b);
+      const x = a * 0.05, z = b * 0.05;
+      let g = 0;
+      for (const d of [0.5, 1.0, 1.6]) g += heightfield.getHeight(x + ix * d, z + iz * d);
+      g = g / 3 - lake;
+      top.set(kk, Number.isFinite(g) ? Math.min(6, Math.max(0.3, g)) : topAt(a, b));
+    }
+    for (let it = 0; it < 3; it++) {
+      const next = new Map();
+      for (const [kk, t] of top) {
+        const ns = nb.get(kk) || [];
+        let s = t * 2, c = 2;
+        for (const m of ns) { s += top.get(m); c++; }
+        next.set(kk, s / c);
+      }
+      top = next;
+    }
+    for (const [kk, t] of top) acc.set(kk, { s: t, c: 1 });
+  }
+
+  const pos = new Float32Array(n * 12 * 3);
+  const nor = new Float32Array(n * 12 * 3);
+  const uvs = new Float32Array(n * 12 * 2); // (along-wall metres, 0 = face / 1 = cap)
+  const idx = new Uint32Array(n * 18);
   let v = 0, ii = 0;
   const put = (x, y, z, nx, ny, nz, u, w) => {
     pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
@@ -68,6 +105,12 @@ export function createQuayWalls(THREE, buffer, { lake }) {
     const g = put(x1 + bx * CAP_IN, t1, z1 + bz * CAP_IN, 0, 1, 0, ux1, 1);
     const h = put(x0 + ax * CAP_IN, t0, z0 + az * CAP_IN, 0, 1, 0, ux0, 1);
     idx[ii++] = e; idx[ii++] = g; idx[ii++] = f; idx[ii++] = e; idx[ii++] = h; idx[ii++] = g; // CCW from above
+    // skirt under the inland edge (normal inland), hidden wherever the paving meets the slab
+    const sh = put(x0 + ax * CAP_IN, t0, z0 + az * CAP_IN, ax, 0, az, ux0, 0);
+    const sg = put(x1 + bx * CAP_IN, t1, z1 + bz * CAP_IN, bx, 0, bz, ux1, 0);
+    const shb = put(x0 + ax * CAP_IN, t0 - SKIRT, z0 + az * CAP_IN, ax, 0, az, ux0, 0);
+    const sgb = put(x1 + bx * CAP_IN, t1 - SKIRT, z1 + bz * CAP_IN, bx, 0, bz, ux1, 0);
+    idx[ii++] = shb; idx[ii++] = sgb; idx[ii++] = sg; idx[ii++] = shb; idx[ii++] = sg; idx[ii++] = sh;
   }
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, v * 3), 3));
@@ -118,7 +161,7 @@ float qHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32
   }
 }`);
   };
-  mat.customProgramCacheKey = () => 'water-quays-v1';
+  mat.customProgramCacheKey = () => 'water-quays-v2';
 
   const mesh = new THREE.Mesh(geom, mat);
   mesh.name = 'water:quays';

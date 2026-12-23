@@ -17,3 +17,10 @@ node pipeline/boats/measure.mjs --url "http://127.0.0.1:5259/?skipIntro&nohud" -
 - **Port de Vidy** lies outside the orthophoto: rows along OSM pontoons A–F, both sides, 3.4 m pitch, 88 % full.
 - **Steamer**: measured on the orthophoto (bow −541.9/996.3, stern −558.1/1056.9) at landing stage 3.
 - **Pontoons**: OSM pier lines (non-area) that lie on the water mask.
+- **Variety / spacing** (`build.mjs`): hull palette (whites, navy, varnished wood, greys…), rig height
+  (`mast`), teak decks / wood planking (`finish`), freeboard jitter at runtime; bows kept ≥ 0.55 m off a
+  pontoon edge and ≥ 1 m off a quay face; oriented-rectangle overlap pass (narrow beam, shorten, else drop)
+  so no two hulls touch; `gap` = bow-to-face distance the bow lines stretch to (vertex shader).
+- **CGN landing stage 3** (`src/world/boats/landing.js`): stage deck on piles (OSM 108522505), fender piles
+  + walers, bollards, bow/stern lines and springs, two gangways, hut with CGN fascia lettering, pole sign —
+  merged into the steamer mesh (no extra draw call). Text is our own stroke font.

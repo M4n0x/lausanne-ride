@@ -28,15 +28,24 @@ import { buildRoads, decodeAreas } from './build.js';
 import { loadPbrImages } from '../../core/pbr.js';
 
 const BIAS = 0.0011;          // view-space pull at level 0 (fraction of distance)
+// The ground tiles lie on the heightfield (build.js OFF = 0: tyres, feet and wheels stand on it). They win
+// against the terrain mesh by depth offset instead of a lift: -4 ≈ 4 px of the surface's own depth slope,
+// i.e. a few cm of draping mismatch near the camera; things standing on the road lose ~4 px at the contact.
+const GROUND_OFFSET = -4;
 const BIAS_PER_LEVEL = 0.32;  // extra pull per level, relative to BIAS
 
 // rmat = kind: 0 asphalt, 1 sidewalk (concrete pavers), 2 gravel, 3 setts, 4 granite steps, 5 wood,
 // 6 granite curb, 7 markings (paint over asphalt), 8 bridge structure (vertex colour + stone detail, no bias)
-// 9 ashlar (bridge stone), 10 concrete (bridge), 11 painted steel, 12 cast-iron balustrade (own mesh: discard)
+// 9 ashlar (bridge stone), 10 concrete (bridge), 11 painted steel, 12 cast-iron balustrade (own mesh: discard),
+// 13 stone slabs (squares: procedural courses, granite grain; info.x = course direction)
 const KIND = { asphalt: 0, sidewalk: 1, gravel: 2, pavers: 3, steps: 4, wood: 5, curb: 6, markings: 7, structure: 8,
-  ashlar: 9, concrete: 10, steel: 11, iron: 12 };
-const ORDER = ['structure', 'ashlar', 'concrete', 'steel', 'asphalt', 'sidewalk', 'gravel', 'pavers', 'wood', 'steps', 'curb', 'markings'];
+  ashlar: 9, concrete: 10, steel: 11, iron: 12, slabs: 13 };
+const ORDER = ['structure', 'ashlar', 'concrete', 'steel', 'asphalt', 'sidewalk', 'gravel', 'pavers', 'slabs', 'wood', 'steps', 'curb', 'markings'];
 const DETAIL = new Set(['steps', 'curb', 'markings']);
+// bridge bodies are one mesh of their own that casts shadows (QA w9 stfrancois-15: car shadows fell through
+// the Bessières deck onto the arch); the ground tiles only receive
+const STRUCT = ['structure', 'ashlar', 'concrete', 'steel'];
+const GROUND_ORDER = ORDER.filter((g) => !STRUCT.includes(g));
 // texture layers (sets) and their calibration
 const SETS = ['road-asphalt', 'road-pavers', 'road-gravel', 'road-setts', 'road-granite', 'road-wood', 'road-ashlar', 'road-concrete'];
 const TILE_M = [2.08, 1.8, 2.25, 1.4, 4.6, 2.0, 2.5, 2.71];          // metres per texture repeat (setts ~10–12 cm as at Palud; granite ~0.9 m blocks)
@@ -84,7 +93,7 @@ vRoadW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vRoadN = normalize(mat3(modelMatrix) * normal);`)
       // ground geometry pulls toward the camera (no z-fighting with the terrain LODs); structure doesn't
       .replace('#include <project_vertex>', `#include <project_vertex>
-  float roadPull = rmat > 7.5 ? 0.0 : uRoadBias * (1.0 + ${BIAS_PER_LEVEL.toFixed(3)} * lvl);
+  float roadPull = rmat > 7.5 && rmat < 12.5 ? 0.0 : uRoadBias * (1.0 + ${BIAS_PER_LEVEL.toFixed(3)} * lvl);
   mvPosition.xyz *= 1.0 - roadPull;
   gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader = sh.fragmentShader
@@ -114,7 +123,7 @@ void rdTex(vec2 uv, float layer, bool stoch, vec2 dx, vec2 dy, out vec4 A, out v
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 int roadKind = int(vRoadMat + 0.5);
-int roadLayer = roadKind == 6 || roadKind == 8 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? 6 : roadKind >= 10 ? 7 : roadKind;
+int roadLayer = roadKind == 6 || roadKind == 8 || roadKind == 13 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? 6 : roadKind >= 10 ? 7 : roadKind;
 float roadL = float(roadLayer);
 vec3 roadNg = normalize(vRoadN) * (gl_FrontFacing ? 1.0 : -1.0);
 // projection: planar from above, dominant axis on walls / risers / curb faces
@@ -128,6 +137,22 @@ roadB = normalize(roadB - roadNg * dot(roadNg, roadB) - roadT * dot(roadT, roadB
 float roadTile = uRoadTile[roadLayer];
 vec2 roadUv = roadP / roadTile;
 vec2 roadDx = dFdx(roadUv), roadDy = dFdy(roadUv);
+// slabs: courses 0.6 m deep along info.x, slabs 1.2 m (some 0.9 m), random bond; each slab shows the inside
+// of one granite block of the texture (its own joints never show), so every slab differs
+vec2 slabF = vec2(0.0), slabId = vec2(0.0), slabL = vec2(1.2, 0.6);
+if (roadKind == 13) {
+  float ca = cos(vRoadInfo.x), sa = sin(vRoadInfo.x);
+  vec2 q = vec2(ca * vRoadW.x + sa * vRoadW.z, -sa * vRoadW.x + ca * vRoadW.z);
+  float row = floor(q.y / 0.6);
+  slabL.x = rdH(vec2(row, 7.0)) < 0.25 ? 0.9 : 1.2;
+  float xo = q.x + rdH(vec2(row, 3.0)) * slabL.x;
+  slabId = vec2(floor(xo / slabL.x), row);
+  slabF = vec2(xo - slabId.x * slabL.x, q.y - row * 0.6);          // m inside the slab
+  // granite tile: 5 x 5 blocks per repeat; 1 m of slab = 0.12 of a repeat (block interior 0.03..0.17)
+  vec2 blk = floor(vec2(rdH(slabId + 1.0), rdH(slabId + 2.0)) * 5.0);
+  roadUv = (blk + 0.15) / 5.0 + slabF * 0.105;
+  vec2 qc = q * 0.105; roadDx = dFdx(qc); roadDy = dFdy(qc);
+}
 vec2 roadSUv = roadP / uRoadTile[3];                       // setts (gutter band)
 vec2 roadSDx = dFdx(roadSUv), roadSDy = dFdy(roadSUv);
 vec4 roadA = vec4(uRoadTarget[roadLayer], uRoadRoughDef[roadLayer]), roadM = vec4(0.5, 0.5, 1.0, 1.0);
@@ -168,40 +193,47 @@ if (roadKind == 0 || roadKind == 7) {
     }
   }
   // patches of newer, darker asphalt with crisp edges
-  float pn = rdN(vRoadW.xz * 0.085 + 31.0) * 0.8 + rdN(vRoadW.xz * 0.5) * 0.2;
-  float pw = fwidth(pn);
+  // (subtle: big crisp two-tone blobs read as puddles, QA w9 stfrancois-27)
+  float pn = rdN(vRoadW.xz * 0.085 + 31.0) * 0.7 + rdN(vRoadW.xz * 0.5) * 0.2 + rdN(vRoadW.xz * 2.3) * 0.1;
+  float pw = fwidth(pn) + 0.012;
   float roadPatch = smoothstep(0.7 - pw, 0.7 + pw, pn);
-  roadAlb *= 1.0 - 0.25 * roadPatch;
+  roadAlb *= 1.0 - 0.1 * roadPatch;
   roadNt *= 1.0 - 0.4 * roadPatch;
   // sealed cracks (bitumen-filled, ~12 mm wide, a bit glossy): along the lane joints in places, and
   // short irregular networks in rare spots. Coverage-based width, so they fade out instead of aliasing.
   float crack = 0.0;
   float cwPx = 0.012 / roadPx;                                          // crack width in pixels
-  if (ahw > 0.5 && cwPx > 0.08) {
+  // lane-joint cracks only on two-lane streets, in short pieces (a continuous one read as a black seam
+  // down the middle of the old-town streets: QA w9 oldtown-31)
+  if (ahw > 3.0 && cwPx > 0.08) {
     float width = 2.0 * ahw, nl = max(1.0, floor(width / 3.0 + 0.5)), lw = width / nl;
     float x = roadLat + ahw + 0.12 * (rdN(vRoadW.xz * 0.7 + 9.0) - 0.5);
     float dj = abs(x - floor(x / lw + 0.5) * lw);                       // to the nearest lane joint (m)
     float inside = step(0.4, x) * step(x, width - 0.4);
     crack = inside * clamp((max(0.006, 0.5 * roadPx) - dj) / roadPx + 0.5, 0.0, 1.0) * min(1.0, cwPx)
-          * smoothstep(0.5, 0.6, rdN(vRoadW.xz * 0.05 + 21.0));
+          * smoothstep(0.62, 0.7, rdN(vRoadW.xz * 0.05 + 21.0)) * smoothstep(0.45, 0.55, rdN(vRoadW.xz * 0.6 + 2.0));
   }
   if (cwPx > 0.08) {
     vec2 cp = vRoadW.xz * 1.1 + 5.0;
     float c0 = rdN(cp) - 0.5;
     vec2 cg = vec2(rdN(cp + vec2(0.01, 0.0)) - 0.5 - c0, rdN(cp + vec2(0.0, 0.01)) - 0.5 - c0) / (0.01 / 1.1);
     float dm = abs(c0) / max(length(cg), 1e-3);                         // metres to the iso-line
+    // rare, and broken into short pieces (a whole iso-line read as pen-drawn closed loops: QA w9 ouchy-16)
+    float pieces = smoothstep(0.55, 0.62, rdN(vRoadW.xz * 0.9 + 13.0));
     float net = clamp((max(0.006, 0.5 * roadPx) - dm) / roadPx + 0.5, 0.0, 1.0) * min(1.0, cwPx)
-              * smoothstep(0.76, 0.8, rdN(vRoadW.xz * 0.045 + 3.0));
+              * smoothstep(0.84, 0.88, rdN(vRoadW.xz * 0.045 + 3.0)) * pieces;
     crack = max(crack, net);
   }
-  roadAlb = mix(roadAlb, vec3(0.03, 0.03, 0.029), crack * 0.8);
-  roadRough = mix(roadRough, 0.38, crack);
+  // sealed cracks read as a slight darkening, not ink (QA w9 stfrancois-27, gare-22, slopes-26)
+  roadAlb = mix(roadAlb, roadAlb * 0.55, crack * 0.6);
+  roadRough = mix(roadRough, 0.7, crack);
 }
 if (roadKind == 7) {
   // worn road paint (vertex colour = paint): the asphalt texture shows through, a few bare spots
   vec3 paint = vColor.rgb * 0.78 * mix(vec3(1.0), roadA.rgb / max(uRoadTarget[0], vec3(0.01)), 0.25);
   float wear = rdN(vRoadW.xz * 3.1 + vRoadInfo.x * 97.0) * 0.65 + rdN(vRoadW.xz * 11.0) * 0.35;
-  float cover = smoothstep(0.2, 0.34, wear) * (0.9 + 0.1 * roadM1);
+  // worn, not eaten away: bare spots stay half covered (they read as z-fighting blotches: QA w9 stfrancois-10)
+  float cover = mix(0.55, 1.0, smoothstep(0.12, 0.3, wear)) * (0.92 + 0.08 * roadM1);
   roadAlb = mix(roadAlb, paint, cover);
   roadRough = mix(roadRough, 0.62, cover);
   roadNt *= 1.0 - 0.6 * cover;
@@ -228,6 +260,34 @@ if (roadKind == 7) {
   } else {
     roadNt *= 0.8;
   }
+} else if (roadKind == 13) {
+  // slabs: warm grey granite, tone per slab, dark joints with grime, some stained / cracked slabs
+  float h1 = rdH(slabId + 11.0), h2 = rdH(slabId + 23.0), h3 = rdH(slabId + 37.0);
+  roadAlb = roadAlb / max(uRoadTarget[4], vec3(0.01)) * vec3(0.25, 0.228, 0.205);
+  roadAlb *= mix(0.84, 1.12, h1) * vec3(1.0 + 0.04 * (h2 - 0.5), 1.0, 1.0 - 0.04 * (h2 - 0.5));
+  // grime: dark smudges across slabs (chewing gum, tyres, rain), brighter worn walking lines
+  float sm = smoothstep(0.55, 0.85, rdN(vRoadW.xz * 0.35 + 5.0)) * (0.6 + 0.4 * roadM3);
+  roadAlb *= 1.0 - 0.22 * sm;
+  // joints: 6 mm, dark, filled with dirt; coverage-filtered (average darkening far away)
+  float dj = min(min(slabF.x, slabL.x - slabF.x), min(slabF.y, 0.6 - slabF.y));
+  float jw = 0.004 + 0.003 * rdN(vRoadW.xz * 4.0);
+  float jFar = 2.0 * jw * (1.0 / slabL.x + 1.0 / 0.6);
+  float joint = mix(clamp((jw - dj) / roadPx + 0.5, 0.0, 1.0), jFar, smoothstep(0.01, 0.05, roadPx));
+  float edge = 1.0 - smoothstep(0.0, 0.05, dj);                          // dirt along the slab edges
+  roadAlb *= 1.0 - 0.12 * edge * (1.0 - smoothstep(0.02, 0.08, roadPx));
+  roadAlb = mix(roadAlb, vec3(0.045, 0.043, 0.04), joint * 0.85);
+  roadRough = mix(clamp(roadRough * 0.9 + 0.06 * (h3 - 0.5), 0.72, 0.92), 0.95, joint);
+  // a few cracked slabs: one iso-line inside the slab
+  if (h3 > 0.93 && roadPx < 0.02) {
+    float c0 = rdN(slabF * 2.5 + slabId * 7.0) - 0.5;
+    vec2 cg = vec2(dFdx(c0), dFdy(c0));
+    float dc = abs(c0) / max(length(cg), 1e-4);                         // pixels to the crack
+    roadAlb *= 1.0 - 0.7 * clamp(1.2 - dc, 0.0, 1.0);
+  }
+  // slabs never lie perfectly flat: a small tilt each (sheen differs slab to slab against the light)
+  roadNt = roadNt * 0.6 + (vec2(h2, h3) - 0.5) * 0.05;
+  float ca = cos(vRoadInfo.x), sa = sin(vRoadInfo.x);
+  roadNt = vec2(ca * roadNt.x - sa * roadNt.y, sa * roadNt.x + ca * roadNt.y);
 } else if (roadKind >= 11) {
   // painted steel / cast iron: paint colour, slight chalking and rust-brown run-off
   float w1 = rdN(roadP * vec2(0.6, 0.9) + 5.0);
@@ -237,6 +297,9 @@ if (roadKind == 7) {
   roadRough = mix(0.42, 0.7, w1 * 0.5 + rust * 0.5);
   roadNt *= 0.12;
 }
+// ground surfaces stay rough: asphalt and paving bloomed into white glare against the low sun
+// (QA w9 slopes-10, ouchy-10); worn road paint a little smoother
+if (roadKind < 8 || roadKind > 12) roadRough = max(roadRough, roadKind == 7 ? 0.7 : 0.8);
 #ifdef ROAD_IRON
 {
   // 1892 cast-iron balustrade, procedural: base bar, top rail, two mid rails, balusters every 12 cm,
@@ -262,7 +325,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
   };
-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v2-iron' : 'roads-pbr-v2');
+  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v4-iron' : 'roads-pbr-v4');
   return mat;
 }
 
@@ -350,14 +413,14 @@ async function loadArrays(THREE, ctx, yieldFn, marks = []) {
 }
 
 /** All groups -> TILES_X × TILES_Z tiles, each one vertex set, index = base groups then detail groups. */
-async function mergeTiles(THREE, geos, yieldFn) {
-  const nTiles = TILES_X * TILES_Z;
-  const tileOf = (x, z) => {
+async function mergeTiles(THREE, geos, yieldFn, order = GROUND_ORDER, single = false) {
+  const nTiles = single ? 1 : TILES_X * TILES_Z;
+  const tileOf = single ? () => 0 : (x, z) => {
     const ix = Math.max(0, Math.min(TILES_X - 1, Math.floor((x - X0) / TW)));
     const iz = Math.max(0, Math.min(TILES_Z - 1, Math.floor((z - Z0) / TH)));
     return iz * TILES_X + ix;
   };
-  const per = ORDER.map((g) => {
+  const per = order.map((g) => {
     const a = geos[g].arrays();
     const nt = a.index.length / 3, p = a.position, tiles = new Int32Array(nt), counts = new Int32Array(nTiles);
     for (let t = 0; t < nt; t++) {
@@ -489,6 +552,8 @@ function decalMeshes(THREE, ctx, decals, shadows) {
   mvPosition.xyz *= 1.0 - ${BIAS.toFixed(5)} * (1.0 + ${BIAS_PER_LEVEL.toFixed(3)} * 7.0);
   gl_Position = dist > ${DECAL_DIST.toFixed(1)} ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * mvPosition;`);
     };
+    // over the road tiles' polygon offset (see GROUND_OFFSET)
+    mat.polygonOffset = true; mat.polygonOffsetFactor = GROUND_OFFSET - 1; mat.polygonOffsetUnits = GROUND_OFFSET - 1;
     mat.customProgramCacheKey = () => `roads-decal-${type}`;
     const im = new THREE.InstancedMesh(geo, mat, idx.length);
     im.name = type === 0 ? 'roads:drains' : 'roads:manholes';
@@ -535,7 +600,7 @@ export default {
     root.name = 'layer:roads';
     scene.add(root);
 
-    const [roads, render, bridges, areaBuf, heroes, busStops] = await Promise.all([
+    const [roads, render, bridges, areaBuf, heroes, busStops, markings] = await Promise.all([
       assets.loadJSON('roads/roads.json'),
       assets.loadJSON('roads/render.json').catch(() => null),
       assets.loadJSON('roads/bridges.json').catch(() => null),
@@ -543,6 +608,9 @@ export default {
       // the heroes layer models the covered Escaliers du Marché; skip our own steps there (same deduped fetch)
       assets.loadJSON('heroes/heroes.json').catch(() => null),
       assets.loadJSON('roads/busstops.json').catch(() => null), // yellow zigzags (pipeline/roads/busstops.py)
+      // Swiss markings laid out by pipeline/roads/markings.py
+      loadMaybeGzip(assets, 'roads/markings.json.gz').then((b) => JSON.parse(new TextDecoder().decode(b)))
+        .catch((e) => { console.warn('[roads] markings', e); return null; }),
     ]);
     ctx.roads = roads;
     ctx.progress?.('layer:roads', 0.3, 'Streets');
@@ -551,7 +619,7 @@ export default {
     const yieldFn = () => new Promise((r) => setTimeout(r, 0));
     const { geos, stats, curbs, decals } = await buildRoads({
       roads, render, bridges, areaData: areaBuf ? decodeAreas(areaBuf) : null, hf, yieldFn, budgetMs: 14,
-      skipSteps: new Set(heroes?.escaliers?.roadWays ?? []), busStops,
+      skipSteps: new Set(heroes?.escaliers?.roadWays ?? []), busStops, markings,
     });
     roads.curbs = curbs; // kerb lines (road side) for the traffic layer: { way, side, pts: [x, z, ...] }
     ctx.progress?.('layer:roads', 0.8, 'Bridges');
@@ -569,6 +637,8 @@ export default {
       uRoadNStr: { value: N_STR },
     };
     const material = makeMaterial(THREE, uniforms);
+    material.polygonOffset = true; material.polygonOffsetFactor = GROUND_OFFSET; material.polygonOffsetUnits = GROUND_OFFSET;
+    const structMaterial = makeMaterial(THREE, uniforms);   // bridge bodies: real geometry, no offset
     const shadows = !!ctx.quality?.shadows;
 
     let tris = 0, meshes = 0;
@@ -597,6 +667,19 @@ export default {
       tiles.push({ mesh: m, box: geom.boundingBox, total: a.index.length, base: a.baseCount, near: true });
       tris += a.index.length / 3;
       meshes++;
+    }
+    {
+      const [a] = await mergeTiles(THREE, geos, yieldFn, STRUCT, true);
+      if (a) {
+        const geom = new THREE.BufferGeometry();
+        for (const [k, n] of [['position', 3], ['normal', 3], ['info', 3], ['lvl', 1], ['rmat', 1], ['color', 3]]) geom.setAttribute(k, new THREE.BufferAttribute(a[k], n));
+        geom.setIndex(new THREE.BufferAttribute(a.index, 1));
+        geom.computeBoundingSphere();
+        const m = new THREE.Mesh(geom, structMaterial);
+        m.name = 'roads:structures';
+        m.receiveShadow = shadows; m.castShadow = shadows; m.matrixAutoUpdate = false;
+        root.add(m); meshes++; tris += a.index.length / 3;
+      }
     }
     const decalMs = decalMeshes(THREE, ctx, decals, shadows);
     for (const d of decalMs) { root.add(d); meshes++; tris += d.count * 2; }

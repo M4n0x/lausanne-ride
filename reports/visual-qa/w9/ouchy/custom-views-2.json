@@ -1,0 +1,5 @@
+[
+  { "name": "c15-beau-rivage-clear", "cam": [-255, 406, 755, -295, 392, 670], "wait": 1500 },
+  { "name": "c16-chateau-ouchy-clear", "cam": [-495, 386, 815, -455, 385, 778], "wait": 1500 },
+  { "name": "c17-olympic-museum-facade", "cam": [0, 408, 695, -5, 406, 610], "wait": 1500 }
+]

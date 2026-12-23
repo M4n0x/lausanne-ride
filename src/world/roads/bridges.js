@@ -33,6 +33,71 @@ function groundAt(hf, chain, s, u) {
   return hf.getHeight(st.x + st.nx * u, st.z + st.nz * u);
 }
 
+/** Split piers where a ground way crossing under the deck passes through them (struct.under: [hw, x0, z0, x1, z1, ...] from
+ *  pipeline/roads/bridge_fix.py): pieces shorter than 0.6 m are dropped. */
+function cutPiers(piers, under) {
+  if (!under?.length) return piers;
+  const out = [];
+  const segDist = (px, pz, l) => {
+    let d = Infinity;
+    for (let i = 1; i + 3 < l.length; i += 2) {
+      const ax = l[i], az = l[i + 1], bx = l[i + 2], bz = l[i + 3];
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
+      const f = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2));
+      d = Math.min(d, Math.hypot(px - ax - dx * f, pz - az - dz * f));
+    }
+    return d;
+  };
+  for (const p of piers) {
+    const nx = -p.tz, nz = p.tx;
+    let run = null;
+    const flush = (u) => { if (run !== null && u - run > 0.6) out.push({ ...p, u0: run, u1: u }); run = null; };
+    for (let u = p.u0; u <= p.u1 + 1e-6; u += 0.2) {
+      const px = p.x + nx * u, pz = p.z + nz * u;
+      const blocked = under.some((l) => segDist(px, pz, l) < Math.min(l[0], 1.5) + p.t / 2 + 0.3);
+      if (blocked) flush(u - 0.1);
+      else if (run === null) run = u;
+    }
+    flush(p.u1);
+  }
+  return out;
+}
+
+/** Slide each interior arch pier (every clear opening kept within [openLo, openHi]; end piers stay on
+ *  the abutments) so ground ways in struct.under pass through an opening rather than a pier. */
+function slidePiers(cs, chain, t, inset, under, openLo, openHi) {
+  if (!under?.length || cs.length < 3) return cs;
+  const blocked = (c) => {
+    const st = chain.at(c);
+    const p = { x: st.x, z: st.z, tx: st.tx, tz: st.tz, u0: st.uL + inset, u1: st.uR - inset, t };
+    return (p.u1 - p.u0) - cutPiers([p], under).reduce((a, q) => a + q.u1 - q.u0, 0);
+  };
+  // the whole arcade first (≤ ±half a pitch, inside the deck), then each interior pier
+  const pitch = (cs[cs.length - 1] - cs[0]) / (cs.length - 1);
+  let shift = 0, sh = Infinity;
+  for (let d = -pitch / 2; d <= pitch / 2 + 1e-6; d += 0.1) {
+    if (cs[0] + d < t / 2 || cs[cs.length - 1] + d > chain.L - t / 2) continue;
+    const h = cs.reduce((a, c) => a + blocked(c + d), 0) + 0.01 * Math.abs(d);
+    if (h < sh) { sh = h; shift = d; }
+  }
+  cs = cs.map((c) => c + shift);
+  const out = cs.slice();
+  for (let k = 1; k + 1 < out.length; k++) {
+    let best = out[k], bh = blocked(best);
+    const lo = Math.max(out[k - 1] + t + openLo, cs[k + 1] - t - openHi);
+    const hi = Math.min(out[k - 1] + t + openHi, cs[k + 1] - t - openLo);
+    for (let d = 0.1; bh > 0 && d <= openHi - openLo + 1e-6; d += 0.1) {
+      for (const c of [cs[k] - d, cs[k] + d]) {
+        if (c < lo || c > hi) continue;
+        const h = blocked(c);
+        if (h < bh - 0.05) { best = c; bh = h; }
+      }
+    }
+    out[k] = best;
+  }
+  return out;
+}
+
 function pierRecord(chain, s, t, u0, u1, y0, y1) {
   const st = chain.at(s);
   return { s, x: st.x, z: st.z, tx: st.tx, tz: st.tz, u0, u1, t, y0, y1 };
@@ -51,16 +116,20 @@ export function bridgeLayout(struct, chain, hf) {
   const width = (s) => { const st = chain.at(s); return [st.uL, st.uR]; };
   if (look === 'grandpont') {
     const sA = GP.end, sB = L - GP.end;
-    const n = Math.max(1, Math.round((sB - sA - GP.pier) / (GP.open + GP.pier)));
+    let n = Math.max(1, Math.round((sB - sA - GP.pier) / (GP.open + GP.pier)));
     const pitch = (sB - sA - GP.pier) / n;
     const cs = [];
     for (let k = 0; k <= n; k++) cs.push(sA + GP.pier / 2 + k * pitch);
+    cs.splice(0, cs.length, ...slidePiers(cs, chain, GP.pier, GP.inset, struct.under, 6.6, 7.7));
     for (const c of cs) {
       const [uL, uR] = width(c);
       const u0 = uL + GP.inset, u1 = uR - GP.inset;
       const g = Math.min(groundAt(hf, chain, c, u0), groundAt(hf, chain, c, u1));
       piers.push(pierRecord(chain, c, GP.pier, u0, u1, g - 0.5, chain.at(c).y - GP.slab));
     }
+    piers.splice(0, piers.length, ...cutPiers(piers, struct.under));
+    cs.splice(0, cs.length, ...cs.filter((c, k) => k === 0 || k === cs.length - 1 || piers.some((p) => p.s === c)));
+    n = cs.length - 1;
     for (let k = 0; k < n; k++) {
       const a0 = cs[k] + GP.pier / 2, a1 = cs[k + 1] - GP.pier / 2;
       const crown = chain.at((a0 + a1) / 2).y - GP.slab - GP.overCrown;
@@ -75,16 +144,20 @@ export function bridgeLayout(struct, chain, hf) {
       if (c > CH.clear) { if (sA === null) sA = s; sB = s; }
     }
     if (sA === null || sB - sA < CH.span) return null;
-    const n = Math.max(1, Math.round((sB - sA - CH.pier) / CH.span));
+    let n = Math.max(1, Math.round((sB - sA - CH.pier) / CH.span));
     const pitch = (sB - sA - CH.pier) / n;
     const cs = [];
     for (let k = 0; k <= n; k++) cs.push(sA + CH.pier / 2 + k * pitch);
+    cs.splice(0, cs.length, ...slidePiers(cs, chain, CH.pier, CH.inset, struct.under, 0.6 * CH.span - CH.pier, 1.4 * CH.span - CH.pier));
     for (const c of cs) {
       const [uL, uR] = width(c);
       const u0 = uL + CH.inset, u1 = uR - CH.inset;
       const g = Math.min(groundAt(hf, chain, c, u0), groundAt(hf, chain, c, u1));
       piers.push(pierRecord(chain, c, CH.pier, u0, u1, g - 0.5, chain.at(c).y - CH.slab));
     }
+    piers.splice(0, piers.length, ...cutPiers(piers, struct.under));
+    cs.splice(0, cs.length, ...cs.filter((c, k) => k === 0 || k === cs.length - 1 || piers.some((p) => p.s === c)));
+    n = cs.length - 1;
     for (let k = 0; k < n; k++) {
       const a0 = cs[k] + CH.pier / 2, a1 = cs[k + 1] - CH.pier / 2;
       const crown = chain.at((a0 + a1) / 2).y - CH.slab - CH.overCrown;

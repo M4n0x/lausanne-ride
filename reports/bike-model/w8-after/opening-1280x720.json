@@ -1,0 +1,288 @@
+{
+ "size": "1280x720",
+ "results": [
+  {
+   "name": "fly-00",
+   "file": "reports/bike-model/w8-after/opening-fly-00-1280x720.png",
+   "fps": 58,
+   "calls": 144,
+   "tris": 3454224,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -610,
+    740,
+    1503
+   ]
+  },
+  {
+   "name": "fly-04",
+   "file": "reports/bike-model/w8-after/opening-fly-04-1280x720.png",
+   "fps": 60.3,
+   "calls": 153,
+   "tris": 3699351,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -551,
+    541,
+    1096
+   ]
+  },
+  {
+   "name": "fly-08",
+   "file": "reports/bike-model/w8-after/opening-fly-08-1280x720.png",
+   "fps": 59.9,
+   "calls": 136,
+   "tris": 4499533,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -386,
+    497,
+    457
+   ]
+  },
+  {
+   "name": "fly-12",
+   "file": "reports/bike-model/w8-after/opening-fly-12-1280x720.png",
+   "fps": 60.2,
+   "calls": 118,
+   "tris": 4290386,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -316,
+    557,
+    -198
+   ]
+  },
+  {
+   "name": "fly-16",
+   "file": "reports/bike-model/w8-after/opening-fly-16-1280x720.png",
+   "fps": 59.6,
+   "calls": 112,
+   "tris": 3493916,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -73,
+    645,
+    -793
+   ]
+  },
+  {
+   "name": "fly-20",
+   "file": "reports/bike-model/w8-after/opening-fly-20-1280x720.png",
+   "fps": 59.6,
+   "calls": 136,
+   "tris": 4439570,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    250,
+    652,
+    -930
+   ]
+  },
+  {
+   "name": "fly-24",
+   "file": "reports/bike-model/w8-after/opening-fly-24-1280x720.png",
+   "fps": 60.3,
+   "calls": 128,
+   "tris": 3755576,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -13,
+    637,
+    -717
+   ]
+  },
+  {
+   "name": "fly-28",
+   "file": "reports/bike-model/w8-after/opening-fly-28-1280x720.png",
+   "fps": 59.9,
+   "calls": 111,
+   "tris": 4243990,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -118,
+    528,
+    0
+   ]
+  },
+  {
+   "name": "fly-32",
+   "file": "reports/bike-model/w8-after/opening-fly-32-1280x720.png",
+   "fps": 59.9,
+   "calls": 102,
+   "tris": 2984049,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -200,
+    459,
+    717
+   ]
+  },
+  {
+   "name": "fly-36",
+   "file": "reports/bike-model/w8-after/opening-fly-36-1280x720.png",
+   "fps": 59.8,
+   "calls": 102,
+   "tris": 3384805,
+   "state": "flyover",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -349,
+    390,
+    792
+   ]
+  },
+  {
+   "name": "landing",
+   "file": "reports/bike-model/w8-after/opening-landing-1280x720.png",
+   "fps": 59.9,
+   "calls": 105,
+   "tris": 3322504,
+   "state": "ride",
+   "player": [
+    -382.1,
+    373.5,
+    809,
+    -1.75,
+    0
+   ],
+   "cam": [
+    -378,
+    375,
+    808
+   ]
+  },
+  {
+   "name": "ride-2s",
+   "file": "reports/bike-model/w8-after/opening-ride-2s-1280x720.png",
+   "fps": 60.3,
+   "calls": 105,
+   "tris": 3293662,
+   "state": "ride",
+   "player": [
+    -385.7,
+    373.5,
+    809.6,
+    -1.75,
+    3.2
+   ],
+   "cam": [
+    -381,
+    375,
+    809
+   ]
+  },
+  {
+   "name": "ride-5s",
+   "file": "reports/bike-model/w8-after/opening-ride-5s-1280x720.png",
+   "fps": 59.8,
+   "calls": 105,
+   "tris": 3289697,
+   "state": "ride",
+   "player": [
+    -399.1,
+    373.6,
+    812,
+    -1.75,
+    5.4
+   ],
+   "cam": [
+    -393,
+    376,
+    811
+   ]
+  },
+  {
+   "name": "ride-10s",
+   "file": "reports/bike-model/w8-after/opening-ride-10s-1280x720.png",
+   "fps": 59.8,
+   "calls": 135,
+   "tris": 4347138,
+   "state": "ride",
+   "player": [
+    -418.4,
+    373.5,
+    815.4,
+    -1.75,
+    6.8
+   ],
+   "cam": [
+    -412,
+    376,
+    814
+   ]
+  }
+ ],
+ "log": [
+  "error: [main] layer people failed SyntaxError: The requested module '/src/world/people/looks.js' does not provide an export named 'HAIR_MASK'"
+ ]
+}

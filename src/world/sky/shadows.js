@@ -13,6 +13,9 @@ import { SKY_CASCADES } from './chunks.js';
 
 const REFRESH = [1, 8, 16]; // max frames between re-renders per cascade
 const AERIAL_MIN = [1, 2, 3]; // min frames between re-renders while flying (big boxes move every frame)
+const qp = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+/** Shadow bias in shadow-map texels (URL ?nbias= ?dbias= for tuning). */
+export const BIAS = { normal: Number(qp.get('nbias')) || 1.5, depth: Number(qp.get('dbias')) || 1.2 };
 const RADIUS = [2.0, 1.6, 1.2]; // PCF radius (texels): soft near, the texel size softens the far ones anyway
 
 export function createCascades(ctx, { root, dir, color, intensity, mapSize = 2048 }) {
@@ -72,8 +75,8 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
     }
     const texel = (2 * half) / l.shadow.mapSize.x;
     // normal offset ~1 texel kills acne on sun-grazing walls; depth bias tiny (no peter-panning)
-    l.shadow.normalBias = texel * 1.5;
-    l.shadow.bias = -(texel * 0.3) / (sc.far - sc.near);
+    l.shadow.normalBias = texel * BIAS.normal;
+    l.shadow.bias = -(texel * BIAS.depth) / (sc.far - sc.near);
     l.shadow.radius = RADIUS[k] ?? 1;
     l.shadow.needsUpdate = true;
   }

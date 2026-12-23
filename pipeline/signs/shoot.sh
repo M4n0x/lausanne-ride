@@ -1,7 +1,9 @@
 #!/bin/sh
 # pipeline/signs/shoot.sh <views.json> <outdir> [size]  — screenshots (other layers isolated) + a contact sheet
 L="sky,horizon,clouds,terrain,water,buildings,roads,trees,grass,signs,heroes,boats,metro,rail,landmarks"
-node tools/shot.mjs --url "http://127.0.0.1:5283/?skipIntro&nohud&signsNow&layers=${LAYERS:-$L}" --views "$1" --outdir "$2" --size "${3:-1280x720}" > "$2.json" 2>&1
+# LAYERS=all: the full game (no layer isolation)
+Q="&layers=${LAYERS:-$L}"; [ "$LAYERS" = all ] && Q=""
+node tools/shot.mjs --url "http://127.0.0.1:5283/?skipIntro&nohud&signsNow$Q" --views "$1" --outdir "$2" --size "${3:-1280x720}" > "$2.json" 2>&1
 .venv/bin/python - "$2" <<'PY'
 import glob, json, sys
 from PIL import Image

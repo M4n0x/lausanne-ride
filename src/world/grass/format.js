@@ -172,3 +172,42 @@ export function parseHedges(buf) {
   }
   return out;
 }
+
+/**
+ * Leaf cards over a unit hedge (x 0..1 along, profile = [[z, y], ...] across, outward normals pn [[nz, ny]]).
+ * Cards are spread by surface area (sides, top, 16 % on the end caps), stratified along x so no stretch is
+ * bare. → Float32Array(count * 11): x, y, z, nx, ny, nz, size m, roll rad, tilt, push-out m, tile 0..1.
+ */
+export function cardLayout(count, prof, pn, seed = 1, size = [0.5, 0.85]) {
+  let s = seed >>> 0 || 1;
+  const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < prof.length - 1; i++) {
+    const [z0, y0] = prof[i], [z1, y1] = prof[i + 1];
+    const len = Math.hypot(z1 - z0, y1 - y0);
+    segs.push([total, len, i]); total += len;
+  }
+  const out = new Float32Array(count * 11);
+  for (let k = 0; k < count; k++) {
+    let x, y, z, nx = 0, ny, nz;
+    if (rnd() < 0.16) {
+      // end cap: a point inside the profile, facing out of the end (and a little sideways)
+      x = rnd() < 0.5 ? 0 : 1; nx = x ? 1 : -1;
+      y = 0.12 + 0.82 * rnd(); z = (rnd() - 0.5) * 0.95; ny = 0.15; nz = z * 0.8;
+    } else {
+      x = (k + rnd()) / count;                               // stratified along the hedge
+      let t = rnd() * total, i = 0;
+      while (i < segs.length - 1 && t > segs[i][0] + segs[i][1]) i++;
+      const [start, len, j] = segs[i];
+      const f = Math.min(1, Math.max(0, (t - start) / len));
+      const [z0, y0] = prof[j], [z1, y1] = prof[j + 1];
+      z = z0 + (z1 - z0) * f; y = y0 + (y1 - y0) * f;
+      nz = pn[j][0] + (pn[j + 1][0] - pn[j][0]) * f; ny = pn[j][1] + (pn[j + 1][1] - pn[j][1]) * f;
+      if (y < 0.08) { y = 0.08 + rnd() * 0.1; }               // no cards dragging on the ground
+    }
+    const l = Math.hypot(nx, ny, nz) || 1;
+    out.set([x, y, z, nx / l, ny / l, nz / l, size[0] + (size[1] - size[0]) * rnd(), rnd() * Math.PI * 2, 0.15 + 0.75 * rnd(), rnd() * 0.12, rnd()], k * 11);
+  }
+  return out;
+}

@@ -1,0 +1,19 @@
+{
+ "name": "Natural slate roofing (Place Saint-Fran\u00e7ois mansards)",
+ "source": "procedural (pipeline/hero-stfrancois/textures.py)",
+ "url": "",
+ "license": "CC0-1.0",
+ "author": "ca-monte hero-stfrancois agent",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ],
+ "meanAlbedo": [
+  0.4694,
+  0.4841,
+  0.5183
+ ],
+ "tileMetres": 2.0,
+ "notes": "0.115 m exposure, 0.24 m wide slates, half-bond; v runs up the slope"
+}

@@ -1,0 +1,19 @@
+{
+ "name": "Molasse sandstone ashlar (\u00c9glise Saint-Fran\u00e7ois)",
+ "source": "procedural (pipeline/hero-stfrancois/textures.py)",
+ "url": "",
+ "license": "CC0-1.0",
+ "author": "ca-monte hero-stfrancois agent",
+ "maps": [
+  "albedo",
+  "normal",
+  "orm"
+ ],
+ "meanAlbedo": [
+  0.5002,
+  0.497,
+  0.4886
+ ],
+ "tileMetres": 3.0,
+ "notes": "irregular 0.32-0.48 m courses, 0.5-1.15 m blocks, ~22% yellowish blocks; neutral grey-green comes from vertex colours"
+}

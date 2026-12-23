@@ -1,0 +1,10 @@
+{
+  shoulderL: { value: 17.461, pitch: 0, steer: 1, j: 12 },
+  shoulderR: { value: 0, pitch: 0.6, steer: 1, j: 34 },
+  upperL: { value: 7.235, pitch: 0.6, steer: 1, j: 14 },
+  foreL: { value: 5.219, pitch: 0, steer: -1, j: 29 },
+  handL: { value: 6.326, pitch: 0, steer: 0.75, j: 14 },
+  upperR: { value: 8.021, pitch: 0.6, steer: 1, j: 33 },
+  foreR: { value: 8.021, pitch: 0.6, steer: 1, j: 34 },
+  handR: { value: 8.021, pitch: 0.6, steer: -0.5, j: 27 }
+}

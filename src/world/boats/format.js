@@ -3,12 +3,15 @@
 // public/data/boats/boats.json
 //   moored: { fields: MOORED_FIELDS, count, data: flat number array (count × fields) }
 //           x, z (local m), h (bow heading, rad cw from north), len, beam (m),
-//           type (0 sail, 1 motor), hull / cover (palette index), bits (BITS: parts shown)
+//           type (0 sail, 1 motor), hull / cover (palette index), bits (BITS: parts shown), mast, finish, gap
 //   steamer: { name, x, z, heading, length, beam, paddleBeam }
 //   lake:    [{ type, len, cx, cz, rx, rz, rot, speed, phase, hull, cover }]  ellipse loops
 //   hulls / covers: sRGB hex palettes
 
-export const MOORED_FIELDS = ['x', 'z', 'h', 'len', 'beam', 'type', 'hull', 'cover', 'bits'];
+export const MOORED_FIELDS = ['x', 'z', 'h', 'len', 'beam', 'type', 'hull', 'cover', 'bits', 'mast', 'finish', 'gap'];
+// mast: rig height factor (≈ 0.85–1.15); finish: FINISH bits; gap: metres from the bow to the pontoon / quay
+// face the bow lines run to (0 = no bow lines)
+export const FINISH = Object.freeze({ WOOD_HULL: 1, TEAK_DECK: 2 });
 
 /** Part groups. Per vertex: the bits it requires; per instance: the bits it has. Drawn when all are present. */
 export const BITS = Object.freeze({
@@ -26,14 +29,18 @@ export const BITS = Object.freeze({
 });
 
 // Gelcoat / paint (sRGB). Real albedo: white gelcoat ≈ 0.75–0.8, never pure white.
-export const HULLS = ['#e9e8e2', '#f1efe6', '#dedcd3', '#1f2b40', '#e3d8bf', '#24392f', '#6f1f23', '#9fb2bd', '#2f3337'];
+// 0-2 whites / off-whites, 3 navy, 4 cream, 5 dark green, 6 burgundy, 7 pale blue-grey, 8 charcoal, 9 varnished wood,
+// 10 mid grey, 11 light grey
+export const HULLS = ['#e9e8e2', '#f1efe6', '#dedcd3', '#1f2b40', '#e3d8bf', '#24392f', '#6f1f23', '#9fb2bd', '#2f3337', '#7a4a2a', '#8d9296', '#bfc2c1'];
 // Sail covers / canvas (sRGB): navy, royal, steel blue, off-white, sand, grey, burgundy
-export const COVERS = ['#1d2f52', '#28498a', '#4f6f8f', '#d9d6cb', '#b9ab88', '#7c8186', '#5a2329'];
+// + 7 bottle green, 8 white, 9 black, 10 teal
+export const COVERS = ['#1d2f52', '#28498a', '#4f6f8f', '#d9d6cb', '#b9ab88', '#7c8186', '#5a2329', '#2f4436', '#e6e3d8', '#2a2b2d', '#2d6170'];
 
 export function encodeMoored(boats) {
   const out = [];
   for (const b of boats) {
-    out.push(+b.x.toFixed(2), +b.z.toFixed(2), +b.h.toFixed(3), +b.len.toFixed(2), +b.beam.toFixed(2), b.type, b.hull, b.cover, b.bits);
+    out.push(+b.x.toFixed(2), +b.z.toFixed(2), +b.h.toFixed(3), +b.len.toFixed(2), +b.beam.toFixed(2), b.type, b.hull, b.cover, b.bits,
+      +(b.mast ?? 1).toFixed(2), b.finish ?? 0, +(b.gap ?? 0).toFixed(2));
   }
   return out;
 }

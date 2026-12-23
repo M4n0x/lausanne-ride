@@ -1,0 +1,32 @@
+[
+ {
+  "name": "00-wait",
+  "eval": "new Promise(r=>{const f=()=>window.__game.ctx.layers.traffic?.wires?r():setTimeout(f,200);f();})",
+  "wait": 300
+ },
+ {
+  "name": "showroom",
+  "eval": "(()=>{const L=__game.ctx.layers.traffic;const x=-300,z=560;const c=L.showroom(x,z,1.2,0,[5,0,2,6,7,3]);window.__sr=c;const y=__game.ctx.heightfield.getHeight(c.x,c.z);__game.setCamera(c.x+Math.sin(1.2)*9-Math.cos(1.2)*0,y+2.2,c.z-Math.cos(1.2)*9,c.x,y+0.7,c.z);return JSON.stringify(c);})()",
+  "wait": 1500
+ },
+ {
+  "name": "showroom-close",
+  "eval": "(()=>{const c=window.__sr;const y=__game.ctx.heightfield.getHeight(c.x,c.z);__game.setCamera(c.x+Math.sin(1.2)*4.5+Math.cos(1.2)*1.5,y+1.4,c.z-Math.cos(1.2)*4.5+Math.sin(1.2)*1.5,c.x-Math.cos(1.2)*2,y+0.7,c.z-Math.sin(1.2)*2);})()",
+  "wait": 800
+ },
+ {
+  "name": "showroom-side",
+  "eval": "(()=>{const c=window.__sr;const y=__game.ctx.heightfield.getHeight(c.x,c.z);const h=1.2,dx=Math.sin(h),dz=-Math.cos(h),rx=-dz,rz=dx;const px=c.x-rx*(c.x-c.x)-rx*4.4, pz=c.z-rz*4.4;__game.setCamera(px-rx*2.2+dx*0.3- rx*0, y+1.3, pz-rz*2.2+dz*0.3, px+rx*3, y+0.75, pz+rz*3);})()",
+  "wait": 800
+ },
+ {
+  "name": "showroom-rear",
+  "eval": "(()=>{const c=window.__sr;const y=__game.ctx.heightfield.getHeight(c.x,c.z);const h=1.2,dx=Math.sin(h),dz=-Math.cos(h),rx=-dz,rz=dx;__game.setCamera(c.x-dx*6-rx*5,y+1.5,c.z-dz*6-rz*5,c.x-rx*1,y+0.7,c.z-rz*1);})()",
+  "wait": 800
+ },
+ {
+  "name": "showroom-front34",
+  "eval": "(()=>{const c=window.__sr;const y=__game.ctx.heightfield.getHeight(c.x,c.z);const h=1.2,dx=Math.sin(h),dz=-Math.cos(h),rx=-dz,rz=dx;const px=c.x-rx*(4.4+2.6), pz=c.z-rz*(4.4+2.6);__game.setCamera(px+dx*4.2-rx*3.2, y+1.45, pz+dz*4.2-rz*3.2, px+dx*0.6, y+0.7, pz+dz*0.6);})()",
+  "wait": 800
+ }
+]

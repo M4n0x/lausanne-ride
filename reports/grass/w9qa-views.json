@@ -1,0 +1,68 @@
+[
+{
+"name": "warm",
+"cam": [
+-450,
+420,
+1050,
+-500,
+375,
+820
+],
+"wait": 3000
+},
+{
+"name": "stfrancois-05-grand-pont",
+"teleport": [
+-140.1,
+-617.7,
+2.369
+],
+"eval": "window.__game.ctx.player.cameraRig.setMode('chase')"
+},
+{
+"name": "stfrancois-25-mathurin",
+"teleport": [
+606.3,
+-797.9,
+-2.997
+],
+"eval": "window.__game.ctx.player.cameraRig.setMode('chase')"
+},
+{
+"name": "gare-13-eglantine",
+"teleport": [
+478.7,
+-161.8,
+-0.934
+],
+"eval": "window.__game.ctx.player.cameraRig.setMode('chase')"
+},
+{
+"name": "flon-31-montbenon",
+"teleport": [
+-515.6,
+-663.8,
+-1.253
+],
+"eval": "window.__game.ctx.player.cameraRig.setMode('chase')"
+},
+{
+"name": "slopes-09-florimont",
+"teleport": [
+434,
+-137.3,
+-2.525
+],
+"eval": "window.__game.ctx.player.cameraRig.setMode('chase')"
+},
+{
+"name": "ouchy-29-rogge",
+"teleport": [
+-13.2,
+767.6,
+-1.626
+],
+"eval": "window.__game.ctx.player.cameraRig.setMode('chase')"
+}
+]

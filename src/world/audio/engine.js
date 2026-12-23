@@ -113,7 +113,7 @@ export function createEngine(graph) {
       // Lapping: two slow swells out of step.
       const height = M.fin(at.y, 500) - (ctx.config?.lakeLevel ?? 372.13);
       const swell = Math.max(0, Math.sin(t * 1.9)) ** 3 + 0.7 * Math.max(0, Math.sin(t * 1.27 + 2)) ** 4;
-      set(v.lap.g.gain, M.lapping(shore, height) * (0.03 + 0.22 * swell), 0.12);
+      set(v.lap.g.gain, M.lapping(Math.min(shore, graph.shore.dist), height) * (0.03 + 0.22 * swell), 0.12);
       set(v.lap.f.frequency, 350 + 700 * swell, 0.12);
 
       const high = M.clamp(1 - (height - 250) / 600, 0.25, 1); // the city fades with altitude

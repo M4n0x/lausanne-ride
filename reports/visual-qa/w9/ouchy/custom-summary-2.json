@@ -1,0 +1,107 @@
+{
+ "ready": true,
+ "loadMs": 1662,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 37,
+  "layers": {
+   "rail": 11,
+   "metro": 11,
+   "signs": 15,
+   "boats": 15,
+   "grass": 16,
+   "traffic": 16,
+   "people": 37,
+   "docks": 68,
+   "landmarks": 70,
+   "props": 179,
+   "heroes": 268,
+   "hero-ouchy": 281,
+   "hero-gare": 291,
+   "audio": 337,
+   "hero-palud": 422,
+   "hero-flon": 437,
+   "trees": 472,
+   "horizon": 687,
+   "sky": 881,
+   "terrain": 907,
+   "buildings": 928,
+   "hero-stfrancois": 962,
+   "clouds": 1201,
+   "water": 1222,
+   "roads": 1360
+  },
+  "colliders": {
+   "traffic": 50,
+   "metro": 50,
+   "roads": 63,
+   "docks": 68,
+   "heroes": 267,
+   "rail": 268,
+   "hero-ouchy": 277,
+   "hero-gare": 291,
+   "hero-stfrancois": 296,
+   "hero-flon": 300,
+   "hero-palud": 337,
+   "props": 389,
+   "trees": 472,
+   "buildings": 589
+  },
+  "ready": 1487,
+  "warmup": 35
+ },
+ "errors": [],
+ "frames": 281,
+ "loaded": {
+  "requests": 166,
+  "bytes": 25286429,
+  "failed": 0
+ },
+ "render": {
+  "calls": 173,
+  "triangles": 4578601,
+  "geometries": 304,
+  "textures": 266
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/ouchy/c15-beau-rivage-clear.png",
+   "calls": 156,
+   "triangles": 3764170,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c16-chateau-ouchy-clear.png",
+   "calls": 194,
+   "triangles": 5714177,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c17-olympic-museum-facade.png",
+   "calls": 173,
+   "triangles": 4578601,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  }
+ ]
+}

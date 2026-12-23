@@ -1,0 +1,112 @@
+[
+ {
+  "name": "h-top",
+  "eval": "// Study helpers for frozen rider poses in the real game (pasted as the first view's eval).\nwindow.p = __game.ctx.player; window.c = __game.ctx.camera;\nif (!p.model.__orig) {\n  p.model.__orig = p.model.update;\n  p.model.update = (s, dt) => { if (window.freeze) return; p.model.__orig(window.poseOv ? { ...s, ...window.poseOv } : s, dt); };\n}\nwindow.hold = (st, n = 120) => {\n  window.freeze = false; window.poseOv = { stopTimer: 0, pedalling: false, braking: false, pushing: false, steer: 0, lean: 0, pitch: 0, slope: 0, ...st };\n  for (let k = 0; k < n; k++) p.model.__orig({ ...p.renderState, ...window.poseOv, pedalPhase: (st.pedalPhase ?? 1) }, 1 / 60);\n  window.freeze = true;\n};\nwindow.see = (b, x, y, z, f = 20, tx = 0, ty = 0.03, tz = 0) => {\n  p.model.setFirstPerson(false);\n  const obj = p.model.object3D; obj.updateWorldMatrix(true, true);\n  const bone = obj.getObjectByName(b);\n  const target = bone.position.clone().add({ x: tx, y: ty, z: tz });\n  const toWorld = (v) => bone.parent.localToWorld(v).toArray();\n  __game.setCamera(...toWorld(target.clone().add({ x, y, z })), ...toWorld(target));\n  c.fov = f; c.updateProjectionMatrix();\n};\n;hold({speed:4.5,pedalling:true,pedalPhase:1.0});see('handR',0.05,0.54,-0.045)",
+  "wait": 2500,
+  "teleport": [
+   -382.1,
+   809,
+   -1.745
+  ]
+ },
+ {
+  "name": "h-side",
+  "eval": "see('handR',0.57,0.04,0.01)",
+  "wait": 300
+ },
+ {
+  "name": "h-front",
+  "eval": "see('handR',0,0.02,-0.56)",
+  "wait": 300
+ },
+ {
+  "name": "h-quarter",
+  "eval": "see('handR',0.36,-0.22,-0.33)",
+  "wait": 300
+ },
+ {
+  "name": "h-under",
+  "eval": "see('handR',0.1,-0.5,-0.15)",
+  "wait": 300
+ },
+ {
+  "name": "h-inside",
+  "eval": "see('handR',-0.45,0.1,-0.25)",
+  "wait": 300
+ },
+ {
+  "name": "h-left",
+  "eval": "see('handL',-.37,.12,-.35)",
+  "wait": 300
+ },
+ {
+  "name": "h-rider3q",
+  "eval": "see('handR',0.9,0.25,-0.9,30)",
+  "wait": 300
+ },
+ {
+  "name": "b-side",
+  "eval": "see('frame',2.5,.3,-1.35,43,0,.9,0)",
+  "wait": 300
+ },
+ {
+  "name": "b-face",
+  "eval": "see('head',.4,.05,-.8,32,0,.1,0)",
+  "wait": 300
+ },
+ {
+  "name": "b-back",
+  "eval": "see('torso',0.5,0.5,1.6,35,0,0.3,0)",
+  "wait": 300
+ },
+ {
+  "name": "k-quarter",
+  "eval": "hold({speed:4,braking:true});see('handR',0.36,-0.22,-0.33)",
+  "wait": 300
+ },
+ {
+  "name": "k-front",
+  "eval": "see('handR',0.05,0.02,-0.56)",
+  "wait": 300
+ },
+ {
+  "name": "k-left",
+  "eval": "see('handL',-.37,.12,-.35)",
+  "wait": 300
+ },
+ {
+  "name": "p-saddle",
+  "eval": "hold({speed:1.3,pushing:true});see('handR',0.3,0.35,-0.3,25)",
+  "wait": 300
+ },
+ {
+  "name": "p-saddle2",
+  "eval": "see('handR',-0.45,0.15,0.2,25)",
+  "wait": 300
+ },
+ {
+  "name": "c-shoulder",
+  "eval": "hold({speed:4.5,pedalling:true,pedalPhase:1.0});see('torso',0.75,0.55,0.25,30,0,0.4,0)",
+  "wait": 300
+ },
+ {
+  "name": "c-face",
+  "eval": "see('head',.15,.06,-.55,22,0,.12,0)",
+  "wait": 300
+ },
+ {
+  "name": "c-face3q",
+  "eval": "see('head',.4,.03,-.38,22,0,.12,0)",
+  "wait": 300
+ },
+ {
+  "name": "c-saddle",
+  "eval": "see('frame',0.45,0.1,0.55,22,0,0.93,0.38)",
+  "wait": 300
+ },
+ {
+  "name": "c-packside",
+  "eval": "see('torso',1.1,0.3,0.4,35,0,0.3,0)",
+  "wait": 300
+ }
+]

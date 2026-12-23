@@ -18,8 +18,9 @@ import { decodeMoored, lakePose, BITS } from './format.js';
 import { createBoatMaterial } from './material.js';
 import { createWakes } from './wake.js';
 import { buildPontoons } from './pontoons.js';
+import { buildLanding, toSteamerFrame, mergeMeshes } from './landing.js';
 
-export const LOD0_MAX = 28;
+export const LOD0_MAX = 24;
 export const LOD0_RANGE = 130;
 export const LOD1_RANGE = 450;
 export const FAR_RANGE = 6000;
@@ -69,9 +70,9 @@ function kitGeometry(THREE, k) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(k.position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(k.normal, 3));
-  g.setAttribute('aPart', new THREE.BufferAttribute(k.part, 1));
-  g.setAttribute('aMask', new THREE.BufferAttribute(k.mask, 1));
-  g.setAttribute('aAux', new THREE.BufferAttribute(k.aux, 1));
+  const pma = new Float32Array(k.vertexCount * 3);
+  for (let i = 0; i < k.vertexCount; i++) { pma[i * 3] = k.part[i]; pma[i * 3 + 1] = k.mask[i]; pma[i * 3 + 2] = k.aux[i]; }
+  g.setAttribute('aPMA', new THREE.BufferAttribute(pma, 3));
   g.setAttribute('aMorph', new THREE.BufferAttribute(k.morph, 3));
   g.setAttribute('aMorphN', new THREE.BufferAttribute(k.morphN, 3));
   g.setIndex(new THREE.BufferAttribute(k.index, 1));
@@ -82,8 +83,8 @@ function instancedMesh(THREE, geom, material, depthMaterial, cap, name) {
   geom.setAttribute('iHull', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
   geom.setAttribute('iCover', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
   geom.setAttribute('iInfo', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
-  geom.setAttribute('iBits', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1));
-  for (const n of ['iHull', 'iCover', 'iInfo', 'iBits']) geom.getAttribute(n).setUsage(THREE.DynamicDrawUsage);
+  geom.setAttribute('iVar', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4).fill(1), 4));
+  for (const n of ['iHull', 'iCover', 'iInfo', 'iVar']) geom.getAttribute(n).setUsage(THREE.DynamicDrawUsage);
   const m = new THREE.InstancedMesh(geom, material, cap);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.customDepthMaterial = depthMaterial;
@@ -107,26 +108,26 @@ function build(ctx, root, data, lake) {
   const moored = decodeMoored(data.moored);
   const boats = []; // {x, z, r, mat(16), hull, cover, info[4], bits, lake?}
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-  const scaleOf = (len, beam) => sc.set(beam / REF.B, Math.pow(len / REF.L, 0.9), len / REF.L);
-  const compose = (out, x, z, h, len, beam, heel = 0, pitch = 0, y = lake) => {
+  const scaleOf = (len, beam, fy = 1) => sc.set(beam / REF.B, Math.pow(len / REF.L, 0.9) * fy, len / REF.L);
+  const compose = (out, x, z, h, len, beam, heel = 0, pitch = 0, y = lake, fy = 1) => {
     e.set(pitch, -h, heel, 'YXZ');
     q.setFromEuler(e);
-    m4.compose(pos.set(x, y, z), q, scaleOf(len, beam));
+    m4.compose(pos.set(x, y, z), q, scaleOf(len, beam, fy));
     m4.toArray(out);
   };
   for (const b of moored) {
     const mat = new Float32Array(16);
-    compose(mat, b.x, b.z, b.h, b.len, b.beam);
     const seed = ((b.x * 12.9898 + b.z * 78.233) % 6.283 + 6.283) % 6.283;
+    compose(mat, b.x, b.z, b.h, b.len, b.beam, 0, 0, lake, 0.93 + 0.14 * ((seed * 7.31) % 1)); // freeboard varies
     boats.push({ x: b.x, z: b.z, r: b.len * 1.6, mat, hull: hulls[b.hull], cover: covers[b.cover],
-      info: [b.type, seed, 0.45, 0], bits: b.bits, type: b.type });
+      info: [b.type, seed, 0.45, 0], bits: b.bits, type: b.type, vari: [b.mast ?? 1, b.finish ?? 0, b.gap ?? 0, 0] });
   }
   const lakeBoats = [];
   for (const L of data.lake) {
     const motor = L.type === 1;
     const bits = BITS.HULL | (motor ? BITS.MOTOR : BITS.SAIL | BITS.SAILS_UP | BITS.COCKPIT);
     const o = { x: L.cx, z: L.cz, r: L.len * 1.6, mat: new Float32Array(16), hull: hulls[L.hull], cover: covers[L.cover],
-      info: [motor ? 1 : 0, L.phase, 1.0, 0], bits, type: L.type, lake: L, pose: {}, heel: 0 };
+      info: [motor ? 1 : 0, L.phase, 1.0, 0], bits, type: L.type, lake: L, pose: {}, heel: 0, vari: [1, motor ? 2 : 0, 0, 0] };
     boats.push(o); lakeBoats.push(o);
   }
 
@@ -140,7 +141,8 @@ function build(ctx, root, data, lake) {
   });
   const shadows = () => { const on = !!ctx.quality?.shadows; meshes[0].castShadow = on; steamer.castShadow = on; };
 
-  const sk = buildSteamer(data.steamer, 0);
+  // steamer + the CGN landing gear (piles, bollards, mooring lines, gangways, hut, signs), one mesh
+  const sk = mergeMeshes(buildSteamer(data.steamer, 0), toSteamerFrame(buildLanding(data.steamer), data.steamer));
   const steamer = instancedMesh(THREE, kitGeometry(THREE, sk), material, depthMaterial, 1, 'boats-steamer');
   {
     const mat = new THREE.Matrix4().compose(new THREE.Vector3(data.steamer.x, lake, data.steamer.z),
@@ -150,7 +152,7 @@ function build(ctx, root, data, lake) {
     steamer.geometry.getAttribute('iHull').setXYZ(0, white.r, white.g, white.b);
     steamer.geometry.getAttribute('iCover').setXYZ(0, 0.8, 0.8, 0.8);
     steamer.geometry.getAttribute('iInfo').setXYZW(0, 0, 1.7, 0.12, 0);
-    steamer.geometry.getAttribute('iBits').setX(0, BITS.HULL);
+    steamer.geometry.getAttribute('iVar').setXYZW(0, 1, 0, 0, BITS.HULL);
     steamer.count = 1;
     steamer.receiveShadow = true;
     root.add(steamer);
@@ -163,7 +165,7 @@ function build(ctx, root, data, lake) {
     pontoons.geometry.getAttribute('iHull').setXYZ(0, 1, 1, 1);
     pontoons.geometry.getAttribute('iCover').setXYZ(0, 0.5, 0.5, 0.5);
     pontoons.geometry.getAttribute('iInfo').setXYZW(0, 0, 0, 0, 0);
-    pontoons.geometry.getAttribute('iBits').setX(0, BITS.HULL);
+    pontoons.geometry.getAttribute('iVar').setXYZW(0, 1, 0, 0, BITS.HULL);
     pontoons.count = 1;
     pontoons.receiveShadow = true;
     root.add(pontoons);
@@ -185,18 +187,18 @@ function build(ctx, root, data, lake) {
   function fill(mesh, list) {
     const g = mesh.geometry;
     const im = mesh.instanceMatrix.array, h = g.getAttribute('iHull').array, c = g.getAttribute('iCover').array,
-      inf = g.getAttribute('iInfo').array, bt = g.getAttribute('iBits').array;
+      inf = g.getAttribute('iInfo').array, va = g.getAttribute('iVar').array;
     for (let k = 0; k < list.length; k++) {
       const b = boats[list[k]];
       im.set(b.mat, k * 16);
       h[k * 3] = b.hull.r; h[k * 3 + 1] = b.hull.g; h[k * 3 + 2] = b.hull.b;
       c[k * 3] = b.cover.r; c[k * 3 + 1] = b.cover.g; c[k * 3 + 2] = b.cover.b;
       inf[k * 4] = b.info[0]; inf[k * 4 + 1] = b.info[1]; inf[k * 4 + 2] = b.info[2]; inf[k * 4 + 3] = b.info[3];
-      bt[k] = b.bits;
+      va[k * 4] = b.vari[0]; va[k * 4 + 1] = b.vari[1]; va[k * 4 + 2] = b.vari[2]; va[k * 4 + 3] = b.bits;
     }
     mesh.count = list.length;
     mesh.instanceMatrix.needsUpdate = true;
-    for (const n of ['iHull', 'iCover', 'iInfo', 'iBits']) g.getAttribute(n).needsUpdate = true;
+    for (const n of ['iHull', 'iCover', 'iInfo', 'iVar']) g.getAttribute(n).needsUpdate = true;
   }
 
   function updateLake(dt) {

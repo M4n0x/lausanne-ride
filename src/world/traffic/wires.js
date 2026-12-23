@@ -15,7 +15,8 @@ export const PAIR_HALF = 0.3;          // the two contact wires of a pair are 0.
 export const R_CONTACT = 0.0065;       // grooved copper contact wire, 107 mm²
 export const R_SPAN = 0.0055;
 export const R_HANGER = 0.005;
-export const R_SPREADER = 0.022;       // insulated spreader bar between the two wires of a pair
+export const R_SPREADER = 0.012;       // insulated spreader bar between the two wires of a pair (thin: at a distance
+                                       // it must fade with the contact wires, not float on its own)
 export const R_ARM = 0.035;            // bracket arm tube
 
 /** wires.json → { pairs: [[x,y,z]...][], spans, arms, poles: [{x,z,y,h}] } (y up, points as arrays) */

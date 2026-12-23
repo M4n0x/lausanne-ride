@@ -143,10 +143,20 @@ def postprocess(structures, ways, hf, report):
                     if sin < 0.25:
                         continue  # running along the edge (a member sidewalk): not a crossing
                     half = (wh.hw + 0.8) / max(sin, 0.5)
-                    gaps[side].append((s - half, s + half))
+                    # keep only the part of that opening that leads somewhere: next to the way itself or
+                    # onto another deck (an acute crossing would otherwise open the railing past the
+                    # footbridge corner, over the air)
+                    sub = []
+                    for sv in np.arange(s - half, s + half + 1e-6, 0.25):
+                        q = Point(*st.edge_pt(side, min(max(sv, 0.0), st.L)))
+                        if wh.line.distance(q) < wh.hw + 0.5 or any(
+                                S[oi].poly.distance(q) < 0.15 for oi in stree.query(q.buffer(0.4)) if oi != si):
+                            sub.append(sv)
+                    if sub:
+                        gaps[side].append((min(sub) - 0.15, max(sub) + 0.15))
                     why.append(('way', wh.id))
             # 2) railing lying on another structure's deck at about the same height
-            n = max(2, int(st.L / 0.5) + 1)
+            n = max(2, int(st.L / 0.25) + 1)
             for s in np.linspace(0, st.L, n):
                 px, pz = st.edge_pt(side, s)
                 p = Point(px, pz)
@@ -160,11 +170,13 @@ def postprocess(structures, ways, hf, report):
                     if oi == si:
                         continue
                     o = S[oi]
-                    if o.poly.distance(p) > 0.35:
+                    if o.poly.distance(p) > 0.15:
                         continue
                     so = o.s_of(px, pz)
                     if abs(o.y_at(so) - st.y_at(s)) < OVERLAP_DY:
-                        gaps[side].append((s - 0.5, s + 0.5))
+                        # ±0.15 m: samples are ≤ 0.25 m apart, so runs on a deck stay contiguous without
+                        # opening the railing past the other deck's corner
+                        gaps[side].append((s - 0.15, s + 0.15))
                         why.append(('deck', o.d['id']))
                         break
         out = []
@@ -179,6 +191,39 @@ def postprocess(structures, ways, hf, report):
             st.d['gaps'] = out
             rep['byStructure'][st.d['id']] = {'gaps': out, 'by': sorted({f'{a}/{b}' for a, b in why})}
 
+        # 3a) ground ways passing under the deck (for the named bridges, whose piers are laid out at
+        # runtime by src/world/roads/bridges.js: it cuts them the same way, QA robot: a Grand-Pont pier
+        # stood across Ruelle 934480368)
+        under = []
+        zone = st.poly.buffer(3.0)
+        cand = []   # (way, in-zone geometry, crosses the axis)
+        for wi in wtree.query(zone):
+            wh = W[wi]
+            if wh.bridge:
+                continue
+            inter = wh.line.intersection(zone)
+            pieces = []
+            for g in getattr(inter, 'geoms', [inter]):
+                if g.is_empty or g.geom_type != 'LineString' or g.length < 0.5:
+                    continue
+                gx, gz = g.interpolate(0.5, normalized=True).coords[0]
+                if wh.y_at(gx, gz) > st.y_at(st.s_of(gx, gz)) - PIER_CLEAR:
+                    continue
+                pieces.append(g)
+            if pieces:
+                cand.append((wh, pieces, inter.intersects(st.axis)))
+        # only ways crossing under the deck, and the ways continuing from them (a ruelle turning along
+        # under the arches); a sidewalk along the deck edge, on the deck's level before the terrain carve
+        # lowered the DTM under it, does not count
+        ends = [Point(c) for wh, _, x in cand if x for c in (wh.line.coords[0], wh.line.coords[-1])]
+        for wh, pieces, x in cand:
+            if not x and not any(Point(c).distance(e) < 0.5 for e in ends
+                                 for c in (wh.line.coords[0], wh.line.coords[-1])):
+                continue
+            for g in pieces:
+                under.append([round(wh.hw, 2)] + [round(v, 2) for c in g.coords for v in c])
+        if under:
+            st.d['under'] = under
         # 3) piers: cut where a way passes under the deck through them
         new_piers = []
         for p in st.d.get('piers') or []:
@@ -479,3 +524,109 @@ def join_hanging(structures, decks, report, grade=0.12):
                     p[2] = round(float(target(p[0], p[1], p[2])), 2)
             done.append({'chain': st.d['id'], 'onto': o.d['id'], 'maxShift': round(dmax, 2)})
     report['hangingJoined'] = done
+
+
+
+def flare_joints(structures, decks, report, dy_max=0.6, max_ext=5.0, max_fill=4.5):
+    """Footbridges leaving another deck sideways at an angle (outline/934480365 off the Grand-Pont): the
+    two slabs only touch along part of the joint and leave holes — a triangle on the acute side between
+    the two edges, and the corner of the end line poking past the host's edge on the obtuse side. The end
+    structure is (1) extended back along its axis until its whole end line lies on the host deck, and
+    (2) widened on each side over the narrow wedge until its edge reaches the host deck; the railings
+    (postprocess) then open where it lies on the host and close where it leaves it, so they meet at the
+    corners. Stations, piers and the collision deck of the end structure are updated. Run before
+    postprocess."""
+    S = [Struct(s) for s in structures]
+    by_id = {d['id']: d for d in decks}
+    rep = []
+    for st in S:
+        for end in (0, -1):
+            pe = Point(st.x[end], st.z[end])
+            for o in S:
+                if o is st or o.poly.distance(pe) > 1.5:
+                    continue
+                so = o.s_of(pe.x, pe.y)
+                if abs(o.y_at(so) - st.y[end]) > dy_max or so < 1.0 or so > o.L - 1.0:
+                    continue
+                inner = o.poly.buffer(-0.2)
+                corners = [Point(*st.edge_pt(side, 0.0 if end == 0 else st.L)) for side in (-1, 1)]
+                if all(inner.contains(c) for c in corners):
+                    continue
+                # side joint only: the end structure leaves the host's edge, it does not run along it
+                k1 = 1 if end == 0 else -2
+                tx, tz = st.x[end] - st.x[k1], st.z[end] - st.z[k1]
+                tl = math.hypot(tx, tz) or 1.0
+                tx, tz = tx / tl, tz / tl  # outward (towards the host)
+                stn = np.array(st.d['stations'], dtype=float).reshape(-1, 5)
+                if end == -1:
+                    stn = stn[::-1].copy()
+                    stn[:, 3], stn[:, 4] = -stn[:, 4].copy(), -stn[:, 3].copy()
+                # (1) extend back onto the host
+                uL0, uR0 = stn[0, 3], stn[0, 4]
+                ext = 0.0
+                while ext < max_ext:
+                    ext += 0.5
+                    cx, cz = stn[0, 0] + tx * ext, stn[0, 1] + tz * ext
+                    nx, nz = -(-tz), -tx  # left normal of the forward direction (−t)
+                    ok = all(inner.contains(Point(cx + nx * u, cz + nz * u)) for u in (uL0, uR0))
+                    if ok:
+                        break
+                else:
+                    continue
+                add = []
+                for e_ in np.arange(ext, 0.0, -1.25):
+                    cx, cz = stn[0, 0] + tx * e_, stn[0, 1] + tz * e_
+                    add.append([cx, cz, o.y_at(o.s_of(cx, cz)), uL0, uR0])
+                stn = np.vstack([np.array(add), stn])
+                # (2) widen over the narrow wedge on each side
+                n = len(stn)
+                ss = _cum(stn[:, 0], stn[:, 1])
+                filled = {-1: 0, 1: 0}
+                for side, col in ((-1, 3), (1, 4)):
+                    for k in range(n):
+                        if ss[k] > ext + 16:
+                            break
+                        kn = min(n - 1, k + 1)
+                        kp = max(0, k - 1)
+                        fx, fz = stn[kn, 0] - stn[kp, 0], stn[kn, 1] - stn[kp, 1]
+                        fl = math.hypot(fx, fz) or 1.0
+                        nx, nz = -fz / fl, fx / fl
+                        u = stn[k, col]
+                        p0 = Point(stn[k, 0] + nx * u, stn[k, 1] + nz * u)
+                        if o.poly.buffer(0.05).contains(p0):
+                            continue
+                        ray = LineString([(p0.x, p0.y), (p0.x + nx * side * max_fill, p0.y + nz * side * max_fill)])
+                        hit = ray.intersection(o.poly)
+                        if hit.is_empty:
+                            if ss[k] > ext + 1.0:
+                                break
+                            continue
+                        dist = p0.distance(hit)
+                        stn[k, col] = u + side * (dist + 0.3)
+                        filled[side] += 1
+                if end == -1:
+                    stn = stn[::-1].copy()
+                    stn[:, 3], stn[:, 4] = -stn[:, 4].copy(), -stn[:, 3].copy()
+                st.d['stations'] = [round(float(v), 2) for v in stn.reshape(-1)]
+                if end == 0:
+                    for pr in st.d.get('piers') or []:
+                        pr['s'] = round(pr['s'] + ext, 2)
+                    st.d['arches'] = [[round(a + ext, 2), round(b + ext, 2)] for a, b in st.d.get('arches') or []]
+                d = by_id.get(st.d['id'])
+                if d is not None:
+                    ss = _cum(stn[:, 0], stn[:, 1])
+                    pts = []
+                    for k in range(len(stn)):
+                        kn, kp = min(len(stn) - 1, k + 1), max(0, k - 1)
+                        fx, fz = stn[kn, 0] - stn[kp, 0], stn[kn, 1] - stn[kp, 1]
+                        fl = math.hypot(fx, fz) or 1.0
+                        nx, nz = -fz / fl, fx / fl
+                        c = (stn[k, 3] + stn[k, 4]) / 2
+                        pts.append([round(stn[k, 0] + nx * c, 2), round(stn[k, 1] + nz * c, 2),
+                                    round(stn[k, 2] - 0.02, 2), round(stn[k, 4] - stn[k, 3], 2)])
+                    d['pts'] = pts
+                rep.append({'id': st.d['id'], 'host': o.d['id'], 'end': end, 'extended': ext,
+                            'widened': {'L': filled[-1], 'R': filled[1]}})
+                st = Struct(st.d)
+    report['flaredJoints'] = rep
+    return rep

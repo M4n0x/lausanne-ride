@@ -1,0 +1,11 @@
+[
+  {"name":"d01-fountain-full-statue","cam":[-41,494.5,-839,-48.8,495.5,-843.3],"wait":1500},
+  {"name":"d02-cathedrale-portail-peint","cam":[72,529,-890,72,535,-912],"wait":1500},
+  {"name":"d03-cathedrale-west-facade","cam":[25,534,-905,60,542,-912],"wait":1500},
+  {"name":"d04-bessieres-arch-clean","cam":[165,498,-735,198,505,-770],"wait":1500},
+  {"name":"d05-bessieres-m2-under","cam":[198,497,-795,188,504,-770],"wait":1500},
+  {"name":"d06-rider-flat-setup","teleport":[-60,-855,1.2],"wait":1500},
+  {"name":"d07-rider-first-person","eval":"__game.ctx.player.cameraRig.setMode('first')","wait":1500},
+  {"name":"d08-rider-pedalling-chase","eval":"__game.ctx.player.cameraRig.setMode('chase'); __game.ctx.player.inputOverride = { throttle: 1, steer: 0.05 }","wait":3500},
+  {"name":"d09-rider-side-flat","cam":[-58,492.5,-851,-60,491.8,-855],"wait":1500}
+]

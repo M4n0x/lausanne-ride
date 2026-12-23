@@ -4,9 +4,11 @@
 //   look1: [skin, hair, styleBits, params], height (m), scale, speed (m/s), child, elderly }
 // styleBits = variant group bits (body.js GROUP − 1) | pattern flags (FLAG); params packs morph weights
 // and cut indices (see PARAM).
-import { GROUP } from './body.js';
+import { GROUP, HAIR_MASK } from './body.js';
+export { HAIR_MASK };
 
-export const FLAG = { STRIPES: 1 << 12, PRINT: 1 << 13, SANDALS: 1 << 14, DARKSOLE: 1 << 15, BELT: 1 << 16, SOCKS: 1 << 17 };
+// pattern flags live above the variant group bits (groups 1–16 → bits 0–15); all < 2^24 (exact in float32)
+export const FLAG = { STRIPES: 1 << 16, PRINT: 1 << 17, SANDALS: 1 << 18, DARKSOLE: 1 << 19, BELT: 1 << 20, SOCKS: 1 << 21, BEARD: 1 << 22 };
 // cut tables (shared with the shader): sleeve end (arm t), trouser end (leg t), torso hem y, skirt length
 export const SLEEVES = [0.03, 0.2, 0.27, 0.52, 0.8];
 export const LEGS = [0.0, 0.36, 0.47, 0.58, 0.8, 0.985];
@@ -108,12 +110,17 @@ export function makeLook(seed, opts = {}) {
   let bits = 0;
   const g = (k) => { bits |= 1 << (k - 1); };
   // hair
-  if (female) g(pick(r, [[34, GROUP.HAIR_LONG], [20, GROUP.HAIR_BOB], [14, GROUP.HAIR_PONY], [14, GROUP.HAIR_BUN], [7, GROUP.HAIR_CURLY], [elderly ? 18 : 4, GROUP.HAIR_SHORT]]));
-  else {
-    const h = pick(r, [[62, GROUP.HAIR_SHORT], [elderly ? 26 : 12, 0], [8, GROUP.HAIR_CURLY], [child ? 0 : 3, GROUP.HAIR_BOB]]);
+  if (female) {
+    g(pick(r, [[24, GROUP.HAIR_LONG], [12, GROUP.HAIR_WAVY], [17, GROUP.HAIR_BOB], [14, GROUP.HAIR_PONY], [13, GROUP.HAIR_BUN],
+      [5, GROUP.HAIR_CURLY], [skin < 0x9a7050 ? 6 : 1, GROUP.HAIR_AFRO], [elderly ? 20 : 4, GROUP.HAIR_SHORT], [elderly ? 6 : 1, GROUP.HAIR_CROP]]));
+  } else {
+    const h = pick(r, [[34, GROUP.HAIR_SHORT], [elderly ? 6 : 18, GROUP.HAIR_QUIFF], [elderly ? 10 : 14, GROUP.HAIR_CROP], [elderly ? 26 : 8, 0],
+      [6, GROUP.HAIR_CURLY], [skin < 0x9a7050 ? 6 : 1, GROUP.HAIR_AFRO], [child ? 0 : 3, GROUP.HAIR_BOB], [child ? 0 : 2, GROUP.HAIR_BUN]]);
     if (h) g(h);
-    if (!elderly && r() < (child ? 0.15 : 0.08)) { g(GROUP.CAP); if (!h) g(GROUP.HAIR_SHORT); }
+    if (!elderly && r() < (child ? 0.15 : 0.08)) { g(GROUP.CAP); if (!h || h === GROUP.HAIR_AFRO || h === GROUP.HAIR_QUIFF) { bits &= ~HAIR_MASK; g(GROUP.HAIR_SHORT); } }
   }
+  let beard = 0;
+  if (!female && !child && r() < (elderly ? 0.3 : 0.26)) beard = FLAG.BEARD;
 
   // clothes
   let top = vary(r, pick(r, female ? TOP_F : TOP_M));
@@ -166,8 +173,17 @@ export function makeLook(seed, opts = {}) {
   const speed = elderly ? 0.95 + 0.25 * r() : child ? 1.05 + 0.3 * r() : 1.15 + 0.32 * r();
   return {
     look0: [top, bottom, shoe, accent],
-    look1: [skin, hairCol, bits | flags, params],
+    look1: [skin, hairCol, bits | flags | beard, params],
     height, scale, speed, child, elderly, female,
     hasShopBag: !!(bits & (1 << (GROUP.SHOPBAG - 1))),
   };
 }
+
+// close-up test row (index.js &peopleHeads): [female, age, hair group bits, seed] — every hair style
+const hb = (g) => (g ? 1 << (g - 1) : 0);
+export const HEAD_ROW = [
+  [false, 'adult', hb(GROUP.HAIR_SHORT), 11], [true, 'adult', hb(GROUP.HAIR_LONG), 12], [false, 'adult', hb(GROUP.HAIR_QUIFF), 13],
+  [true, 'adult', hb(GROUP.HAIR_BOB), 14], [false, 'elderly', 0, 15], [true, 'adult', hb(GROUP.HAIR_PONY), 16],
+  [false, 'adult', hb(GROUP.HAIR_CROP), 17], [true, 'adult', hb(GROUP.HAIR_BUN), 18], [false, 'adult', hb(GROUP.HAIR_AFRO), 19],
+  [true, 'adult', hb(GROUP.HAIR_CURLY), 20], [true, 'adult', hb(GROUP.HAIR_WAVY), 21], [false, 'elderly', hb(GROUP.HAIR_SHORT), 22],
+];

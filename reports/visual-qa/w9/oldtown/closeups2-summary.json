@@ -1,0 +1,179 @@
+{
+ "ready": true,
+ "loadMs": 2141,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 41,
+  "layers": {
+   "metro": 19,
+   "rail": 19,
+   "people": 47,
+   "grass": 48,
+   "signs": 63,
+   "boats": 64,
+   "traffic": 67,
+   "audio": 89,
+   "docks": 99,
+   "props": 238,
+   "landmarks": 303,
+   "heroes": 361,
+   "hero-ouchy": 378,
+   "hero-gare": 390,
+   "hero-palud": 551,
+   "trees": 607,
+   "hero-flon": 628,
+   "horizon": 903,
+   "terrain": 1032,
+   "sky": 1093,
+   "buildings": 1170,
+   "hero-stfrancois": 1215,
+   "water": 1547,
+   "clouds": 1573,
+   "roads": 1741
+  },
+  "colliders": {
+   "traffic": 78,
+   "metro": 78,
+   "roads": 94,
+   "docks": 99,
+   "heroes": 361,
+   "rail": 361,
+   "hero-ouchy": 373,
+   "hero-gare": 390,
+   "hero-stfrancois": 397,
+   "hero-flon": 429,
+   "props": 464,
+   "hero-palud": 474,
+   "trees": 607,
+   "buildings": 707
+  },
+  "ready": 1903,
+  "warmup": 48
+ },
+ "errors": [],
+ "frames": 1066,
+ "loaded": {
+  "requests": 166,
+  "bytes": 25286429,
+  "failed": 0
+ },
+ "render": {
+  "calls": 125,
+  "triangles": 4579087,
+  "geometries": 323,
+  "textures": 265
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/oldtown/d01-fountain-full-statue.png",
+   "calls": 130,
+   "triangles": 4596360,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/d02-cathedrale-portail-peint.png",
+   "calls": 121,
+   "triangles": 4523753,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/d03-cathedrale-west-facade.png",
+   "calls": 127,
+   "triangles": 4315508,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/d04-bessieres-arch-clean.png",
+   "calls": 112,
+   "triangles": 4579692,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/d05-bessieres-m2-under.png",
+   "calls": 169,
+   "triangles": 5056029,
+   "state": "debug",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/d06-rider-flat-setup.png",
+   "calls": 143,
+   "triangles": 4891429,
+   "state": "ride",
+   "player": {
+    "x": -60,
+    "y": 491.2,
+    "z": -855,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/d07-rider-first-person.png",
+   "calls": 147,
+   "triangles": 4977748,
+   "state": "ride",
+   "player": {
+    "x": -60,
+    "y": 491.2,
+    "z": -855,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/d08-rider-pedalling-chase.png",
+   "calls": 221,
+   "triangles": 6699818,
+   "state": "ride",
+   "player": {
+    "x": -53.1,
+    "y": 491.3,
+    "z": -854.6,
+    "speed": 3.66
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/oldtown/d09-rider-side-flat.png",
+   "calls": 125,
+   "triangles": 4579087,
+   "state": "debug",
+   "player": {
+    "x": -53.1,
+    "y": 491.3,
+    "z": -854.6,
+    "speed": 3.66
+   }
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+[
+ {"name":"heads-front","eval":"(()=>{const g=__game.ctx.heightfield.getHeight(-561,840);__game.setCamera(-561.6,g+1.65,836.6,-561.6,g+1.45,840);const c=__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()","wait":1500},
+ {"name":"heads-3m","eval":"(()=>{const g=__game.ctx.heightfield.getHeight(-561,840);__game.setCamera(-563.5,g+1.7,836.2,-563.5,g+1.5,840);const c=__game.ctx.camera;c.fov=40;c.updateProjectionMatrix();})()","wait":800},
+ {"name":"heads-back","eval":"(()=>{const g=__game.ctx.heightfield.getHeight(-561,842);__game.setCamera(-561.6,g+1.65,846.4,-561.6,g+1.45,842.2);const c=__game.ctx.camera;c.fov=50;c.updateProjectionMatrix();})()","wait":800},
+ {"name":"heads-side","eval":"(()=>{const g=__game.ctx.heightfield.getHeight(-561,840);__game.setCamera(-569.5,g+1.65,840.4,-563,g+1.5,840.4);const c=__game.ctx.camera;c.fov=40;c.updateProjectionMatrix();})()","wait":800}
+]

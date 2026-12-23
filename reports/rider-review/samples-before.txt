@@ -1,0 +1,22 @@
+stop [
+  { side: 'L', bend: 76.7, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 63.4, forearm: 255, shoulderOffset: 0 }
+]
+ride [
+  { side: 'L', bend: 71.8, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 69.1, forearm: 255, shoulderOffset: 0 }
+]
+turn [
+  { side: 'L', bend: 61.9, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 70.3, forearm: 255, shoulderOffset: 0 }
+]
+push [
+  { side: 'L', bend: 83.1, forearm: 255, shoulderOffset: 0 },
+  { side: 'R', bend: 54.9, forearm: 255, shoulderOffset: 0 }
+]
+brake [
+  { side: 'L', bend: 23.5, forearm: 340.2, shoulderOffset: 0 },
+  { side: 'R', bend: 54, forearm: 255, shoulderOffset: 0 }
+]
+L 2444 0
+R 2444 0

@@ -4,6 +4,8 @@ import * as M from '../src/world/audio/mapping.js';
 import { createGraph } from '../src/world/audio/graph.js';
 import { createEngine } from '../src/world/audio/engine.js';
 import { createSurfaceProbe } from '../src/world/audio/surface.js';
+import * as C from '../src/world/audio/city.js';
+import { createCity } from '../src/world/audio/cityEngine.js';
 
 // Minimal AudioContext fake: every AudioParam rejects non-finite values, like the real one.
 function fakeContext() {
@@ -22,6 +24,7 @@ function fakeContext() {
   return {
     currentTime: 0, sampleRate: 8000, destination: {},
     createGain: node, createOscillator: node, createBiquadFilter: node, createBufferSource: node, createDynamicsCompressor: node,
+    createStereoPanner: () => ({ ...node(), pan: param() }),
     createBuffer: (c, n) => { const d = new Float32Array(n); return { getChannelData: () => d }; },
   };
 }
@@ -96,4 +99,53 @@ test('engine drives the graph through every state and event without NaN', () => 
   state.z = 840; state.y = 373; state.x = NaN; run();
   ctx.state = 'paused'; run(2);
   assert.equal(graph.buses.master.gain.value, 0);
+});
+
+test('street helpers: attenuation, pan, tones, strokes, quays', () => {
+  assert.equal(C.attenuation(200, 6, 70), 0);
+  assert.equal(C.attenuation(3, 6, 70), 1);
+  assert.ok(C.attenuation(10, 6, 70) > C.attenuation(40, 6, 70));
+  assert.ok(C.panOf(10, 0, 1, 0) > 0 && C.panOf(-10, 0, 1, 0) < 0);
+  for (const kind of Object.keys(C.RANGE)) {
+    Object.values(C.vehicleTone(kind, NaN)).forEach((v) => typeof v === 'number' && assert.ok(Number.isFinite(v)));
+  }
+  assert.deepEqual([0, 1, 12, 13, 23].map(C.strokes), [12, 1, 12, 1, 11]);
+  assert.equal(C.nearestQuay(new Int16Array([0, 200, 40, 200, 50]), 1, 0).dist, 10);
+});
+
+test('city: pooled voices, stop sounds, signals, hour bells, no NaN, no node growth', () => {
+  const ac = fakeContext();
+  let made = 0;
+  for (const k of ['createGain', 'createOscillator', 'createBiquadFilter', 'createBufferSource', 'createStereoPanner']) {
+    const f = ac[k]; ac[k] = () => { made++; return f(); };
+  }
+  const graph = createGraph(ac);
+  const city = createCity(graph, { random: () => 0.01 });
+  const bus = { x: 10, z: 0, heading: 0, line: '60', stopped: false, doorsOpen: false, doors: [{ x: 9, z: 0 }] };
+  const clock = { hours: 14.999 };
+  const ctx = {
+    state: 'ride', time: 0, clock, camera: { position: { x: 0, y: 375, z: 0 } }, config: { places: { cathedral: { x: 61, z: -911 } } },
+    assets: { loadBinary: async () => new Int16Array([0, 100, 40, 100, 50]).buffer },
+    layers: {
+      traffic: { busesNear: () => [{ ...bus }, ...Array.from({ length: 12 }, (_, i) => ({ ...bus, x: 20 + i * 3, line: '9' }))] },
+      metro: { trainsNear: () => [{ x: 30, z: 5, speed: 9, line: 'm2' }, { x: 1, z: 1, speed: 9, line: 'm2', underground: true }] },
+      rail: { trainsNear: () => [{ x: 40, z: 5, speed: 6 }] },
+      props: { data: { signals: [{ x: 5, z: 5, heading: 0 }], peds: [{ x: 4, z: 4, heading: 1.57 }] } },
+      people: { crowd: { n: 3, active: [1, 1, 1], x: [1, 2, 3], z: [0, 0, 0] } },
+    },
+  };
+  const run = (n) => { for (let i = 0; i < n; i++) { ac.currentTime += 1 / 60; ctx.time += 1 / 60; bus.x += 0.1; city.update(1 / 60, ctx); } };
+  run(20);
+  const base = graph.stats().persistentNodes;
+  bus.stopped = true; run(12); bus.doorsOpen = true;
+  let before = graph.stats().oneShots; run(12);
+  assert.ok(graph.stats().oneShots > before, 'door chime and kneel');
+  assert.equal(city.stats().vehicles.length, 6);
+  assert.ok(['walk', 'wait'].includes(city.stats().signal));
+  before = made; clock.hours = 15.001; run(12);
+  assert.ok(made - before >= 3 * 5 * 2, 'three strokes at 15:00');
+  run(600);
+  assert.equal(graph.stats().persistentNodes, base);
+  ctx.layers = {}; run(30);
+  assert.equal(city.stats().vehicles.length, 0);
 });

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-22T23:46:45.593Z",
+        "reason": "orchestrator decision: ARCHITECTURE.md §9 fixes the game UI as Swiss-poster black type on paper #f6f3ee with one red accent #e3262f (src/style.css --paper); deliberate palette from the HUD design, predates this session; the page background only shows behind the loading screen"
+      }
+    ]
+  }
+}

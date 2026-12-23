@@ -3,37 +3,80 @@
   "enabled": true,
   "context": "none",
   "persistentNodes": 0,
-  "oneShots": 0
+  "oneShots": 0,
+  "cpuAvgMs": 0,
+  "cpuMaxMs": 0,
+  "city": null
  },
  "pedalling": {
   "enabled": true,
   "context": "running",
-  "persistentNodes": 25,
-  "oneShots": 4
+  "persistentNodes": 96,
+  "oneShots": 5,
+  "cpuAvgMs": 0.1277,
+  "cpuMaxMs": 0.2,
+  "city": {
+   "vehicles": [],
+   "people": 0,
+   "signal": null,
+   "quay": 12
+  }
  },
  "coastAndBell": {
   "enabled": true,
   "context": "running",
-  "persistentNodes": 25,
-  "oneShots": 31
+  "persistentNodes": 96,
+  "oneShots": 34,
+  "cpuAvgMs": 0.0937,
+  "cpuMaxMs": 0.2,
+  "city": {
+   "vehicles": [],
+   "people": 1,
+   "signal": null,
+   "quay": 10
+  }
  },
  "off": {
   "enabled": false,
   "context": "suspended",
-  "persistentNodes": 25,
-  "oneShots": 31
+  "persistentNodes": 96,
+  "oneShots": 34,
+  "cpuAvgMs": 0.0937,
+  "cpuMaxMs": 0.2,
+  "city": {
+   "vehicles": [],
+   "people": 1,
+   "signal": null,
+   "quay": 10
+  }
  },
  "on": {
   "enabled": true,
   "context": "running",
-  "persistentNodes": 25,
-  "oneShots": 37
+  "persistentNodes": 96,
+  "oneShots": 40,
+  "cpuAvgMs": 0.0854,
+  "cpuMaxMs": 0.2,
+  "city": {
+   "vehicles": [],
+   "people": 1,
+   "signal": null,
+   "quay": 9
+  }
  },
  "paused": {
   "enabled": true,
   "context": "suspended",
-  "persistentNodes": 25,
-  "oneShots": 37
+  "persistentNodes": 96,
+  "oneShots": 40,
+  "cpuAvgMs": 0.0854,
+  "cpuMaxMs": 0.2,
+  "city": {
+   "vehicles": [],
+   "people": 1,
+   "signal": null,
+   "quay": 9
+  }
  },
  "offline": {
   "idle": {
@@ -62,6 +105,10 @@
    "nan": 0
   }
  },
- "gameErrors": [],
- "console": []
+ "gameErrors": [
+  "layer people: SyntaxError: The requested module '/src/world/people/looks.js' does not provide an export named 'HAIR_MASK'"
+ ],
+ "console": [
+  "[main] layer people failed SyntaxError: The requested module '/src/world/people/looks.js' does not provide an export named 'HAIR_MASK'"
+ ]
 }

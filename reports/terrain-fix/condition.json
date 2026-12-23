@@ -7,23 +7,106 @@
   "indoor": 172,
   "kind": 42
  },
- "cellsChanged": 798273,
+ "cellsChanged": 816798,
  "maxRaise": 15.420000000000073,
  "maxLower": 17.519999999999982,
- "lakeChanged": 1871,
- "frozenChanged": 1871,
- "releasedUnderDeck": 791,
- "buildingInteriorChanged": 83913,
+ "lakeChanged": 1885,
+ "frozenChanged": 13673,
+ "releasedUnderDeck": 787,
+ "underDecks": {
+  "cellsLowered": 299,
+  "meanDrop": 5.9,
+  "structures": [
+   {
+    "id": "outline/934480363",
+    "name": "Grand-Pont",
+    "cells": 114,
+    "meanDrop": 9.37,
+    "maxDrop": 11.34
+   },
+   {
+    "id": "outline/934480362",
+    "name": "Pont Chauderon",
+    "cells": 32,
+    "meanDrop": 5.91,
+    "maxDrop": 6.95
+   },
+   {
+    "id": "chain/44613019",
+    "name": "Passerelle du Grand-Pont",
+    "cells": 27,
+    "meanDrop": 3.46,
+    "maxDrop": 6.54
+   },
+   {
+    "id": "outline/1265082473",
+    "name": "Pont Marc-Dufour",
+    "cells": 25,
+    "meanDrop": 1.05,
+    "maxDrop": 2.74
+   },
+   {
+    "id": "outline/934480365",
+    "name": null,
+    "cells": 24,
+    "meanDrop": 9.07,
+    "maxDrop": 11.34
+   },
+   {
+    "id": "chain/248108291",
+    "name": "Chemin de la Vuach\u00e8re",
+    "cells": 23,
+    "meanDrop": 2.77,
+    "maxDrop": 4.23
+   },
+   {
+    "id": "chain/25748535",
+    "name": "Avenue Juste-Olivier",
+    "cells": 9,
+    "meanDrop": 3.72,
+    "maxDrop": 5.79
+   },
+   {
+    "id": "chain/281308703",
+    "name": "Chemin du Trabandan",
+    "cells": 5,
+    "meanDrop": 2.9,
+    "maxDrop": 5.14
+   },
+   {
+    "id": "chain/1164427999",
+    "name": null,
+    "cells": 5,
+    "meanDrop": 2.05,
+    "maxDrop": 2.46
+   },
+   {
+    "id": "chain/24811789",
+    "name": "Chemin du Ch\u00e2teau-Sec",
+    "cells": 3,
+    "meanDrop": 0.89,
+    "maxDrop": 1.28
+   },
+   {
+    "id": "chain/1356397820",
+    "name": null,
+    "cells": 3,
+    "meanDrop": 1.74,
+    "maxDrop": 2.38
+   }
+  ]
+ },
+ "buildingInteriorChanged": 101569,
  "waysWithStepOver0.3": {
-  "before": 1044,
-  "after": 196
+  "before": 1043,
+  "after": 195
  },
  "centrelineSteps": {
-  "samples": 313347,
-  "samples>0.3 before": 6089,
-  "samples>0.3 after": 668,
-  "samples>0.6 before": 1792,
-  "samples>0.6 after": 205
+  "samples": 313386,
+  "samples>0.3 before": 6099,
+  "samples>0.3 after": 674,
+  "samples>0.6 before": 1802,
+  "samples>0.6 after": 210
  },
  "worstAfter": [
   {
@@ -69,12 +152,6 @@
    "kind": "footway"
   },
   {
-   "step": 2.917,
-   "before": 5.927,
-   "id": 1307019504,
-   "kind": "footway"
-  },
-  {
    "step": 2.895,
    "before": 2.844,
    "id": 988892691,
@@ -84,6 +161,12 @@
    "step": 2.806,
    "before": 2.012,
    "id": 1358629991,
+   "kind": "footway"
+  },
+  {
+   "step": 2.736,
+   "before": 5.71,
+   "id": 1086374544,
    "kind": "footway"
   },
   {
@@ -102,6 +185,12 @@
    "step": 2.145,
    "before": 2.155,
    "id": 1330250780,
+   "kind": "footway"
+  },
+  {
+   "step": 1.981,
+   "before": 2.448,
+   "id": 1068999150,
    "kind": "footway"
   },
   {
@@ -129,12 +218,6 @@
    "kind": "footway"
   },
   {
-   "step": 1.212,
-   "before": 1.089,
-   "id": 1307019506,
-   "kind": "footway"
-  },
-  {
    "step": 1.206,
    "before": 6.35,
    "id": 1060440268,
@@ -147,12 +230,6 @@
    "kind": "footway"
   },
   {
-   "step": 1.157,
-   "before": 2.046,
-   "id": 1016917368,
-   "kind": "footway"
-  },
-  {
    "step": 1.153,
    "before": 0.94,
    "id": 126785736,
@@ -162,6 +239,12 @@
    "step": 1.117,
    "before": 1.039,
    "id": 86033697,
+   "kind": "steps"
+  },
+  {
+   "step": 1.065,
+   "before": 1.02,
+   "id": 340412366,
    "kind": "steps"
   },
   {
@@ -189,9 +272,15 @@
    "kind": "steps"
   },
   {
-   "step": 0.98,
+   "step": 0.981,
    "before": 1.692,
    "id": 1358627124,
+   "kind": "footway"
+  },
+  {
+   "step": 0.883,
+   "before": 1.187,
+   "id": 298634583,
    "kind": "footway"
   },
   {
@@ -259,13 +348,7 @@
    "before": 7.063,
    "id": 352463580,
    "kind": "footway"
-  },
-  {
-   "step": 0.72,
-   "before": 0.623,
-   "id": 46893425,
-   "kind": "footway"
   }
  ],
- "seconds": 27.5
+ "seconds": 16.5
 }

@@ -3,7 +3,7 @@
 //   per vertex   aPart (PART id → albedo / roughness / metalness / procedural detail), aMask (required
 //                BITS), aAux (swing / flag / rail height), aMorph(+N) (motorboat hull morph)
 //   per instance iHull, iCover (linear colours), iInfo (morph 0/1, phase, bob amplitude, sail swing rad),
-//                iBits (parts shown)
+//                iVar (rig height, finish, bow-line gap, parts shown)
 // Vertex: hides parts the instance lacks (degenerate triangles), swings sails/boom about the mast,
 // flutters flags, and bobs/pitches/rolls the boat on the same swell the water layer renders
 // (its heightAt() formula, time synced from water.time).
@@ -24,19 +24,22 @@ export const PART_TABLE = {
   [PART.GOLD]: ['#b8923f', 0.35, 1], [PART.FLAG_CH]: ['#d52b1e', 0.75, 0], [PART.FLAG_VD]: ['#1f7a3a', 0.75, 0],
   [PART.RAIL]: ['#e6e4dd', 0.42, 0], [PART.RED]: ['#b0302a', 0.6, 0], [PART.PILE]: ['#6f6b62', 0.85, 0],
   [PART.SDECK]: ['#9c8768', 0.78, 0], [PART.CONCRETE]: ['#a7a39a', 0.88, 0], [PART.PONTOON_SIDE]: ['#7d7a73', 0.8, 0],
+  [PART.SIGN]: ['#1c3561', 0.4, 0],
 };
 export const NPARTS = Math.max(...Object.keys(PART_TABLE).map(Number)) + 1;
 
 const VERT_HEAD = /* glsl */`
-attribute float aPart;
-attribute float aMask;
-attribute float aAux;
+attribute vec3 aPMA;    // part id, required BITS, aux
+#define aPart aPMA.x
+#define aMask aPMA.y
+#define aAux aPMA.z
 attribute vec3 aMorph;
 attribute vec3 aMorphN;
 attribute vec3 iHull;
 attribute vec3 iCover;
 attribute vec4 iInfo;
-attribute float iBits;
+attribute vec4 iVar;   // mast height factor, finish bits, bow-line gap (m), shown BITS
+#define iBits iVar.w
 uniform float uTime;
 uniform vec2 uPivots; // mast z, tack z (kit frame)
 varying float vPart;
@@ -47,6 +50,7 @@ varying vec3 vHull;
 varying vec3 vCover;
 varying vec2 vFlagUV;
 varying float vSeed;
+varying float vFinish;
 mat3 bobR = mat3(1.0);
 float bobH = 0.0;
 void boatBob(vec3 o) {
@@ -85,6 +89,17 @@ vec2 boatSwing(vec2 xz) {
 
 const BEGIN_VERTEX = /* glsl */`
 vec3 transformed = position + aMorph * iInfo.x;
+{
+  int vm = int(aMask + 0.5);
+  // rig height varies per boat (mast, rigging, covers, sails above the cabin top)
+  if ((vm & 14) != 0 && transformed.y > 1.7) transformed.y = 1.7 + (transformed.y - 1.7) * iVar.x;
+  // bow lines reach the pontoon / quay face, whatever the boat's length
+  if (aAux > 2.5 && aAux < 3.5) {
+    float sz = length(instanceMatrix[2].xyz), sy = length(instanceMatrix[1].xyz);
+    transformed.z = -4.95 - max(iVar.z, 0.3) / max(sz, 0.1);
+    transformed.y = 0.5 / max(sy, 0.1);
+  }
+}
 transformed.xz = boatSwing(transformed.xz);
 if (aAux >= 10.0) {
   float dd = aAux - 10.0;
@@ -98,6 +113,7 @@ vHull = iHull;
 vCover = iCover;
 vSeed = iInfo.y;
 vFlagUV = aMorph.xy;
+vFinish = iVar.y;
 if (!boatShown()) transformed = vec3(0.0);
 `;
 
@@ -123,6 +139,7 @@ varying vec3 vHull;
 varying vec3 vCover;
 varying vec2 vFlagUV;
 varying float vSeed;
+varying float vFinish;
 float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -156,7 +173,18 @@ float bH = 0.0;          // bump height (m-ish units, scaled per pattern)
 vec3 lp = vLocal;
 float n1 = bNoise(lp.xz * 1.7 + vSeed * 13.0);
 float n2 = bNoise(lp.zy * vec2(0.9, 6.0) + vSeed * 7.0);
-if (bPart == ${PART.HULL}) {
+int bFin = int(vFinish + 0.5);
+if (bPart == ${PART.DECK} && (bFin & 2) != 0) bPart = ${PART.TEAK}, bCol = uPartCol[${PART.TEAK}].rgb, bRough = uPartCol[${PART.TEAK}].a;
+if (bPart == ${PART.HULL} && (bFin & 1) != 0) {
+  // varnished carvel planking
+  float py = lp.y / 0.17;
+  float seam = smoothstep(0.08, 0.0, abs(fract(py) - 0.5) - 0.42);
+  float plank = bHash(vec2(floor(py), floor(lp.z / 2.7 + bHash(vec2(floor(py), 4.0)) * 3.0)));
+  bCol = vHull * (0.82 + 0.3 * plank) * (0.93 + 0.1 * bNoise(vec2(lp.z * 9.0, py * 2.0)));
+  bCol = mix(bCol, bCol * 0.45, seam);
+  bH = -0.0015 * seam;
+  bRough = 0.22;
+} else if (bPart == ${PART.HULL}) {
   bCol = vHull;
   // waterline grime, faint vertical run streaks, sun-faded gelcoat
   float wl = smoothstep(0.0, 0.32, lp.y);
@@ -180,7 +208,7 @@ if (bPart == ${PART.HULL}) {
 } else if (bPart == ${PART.TEAK} || bPart == ${PART.SDECK}) {
   float pw = bPart == ${PART.SDECK} ? 0.11 : 0.07;
   float px = lp.x / pw;
-  float seam = smoothstep(0.06, 0.0, abs(fract(px) - 0.5) - 0.44);
+  float seam = smoothstep(0.06, 0.0, abs(fract(px) - 0.5) - 0.44) * (1.0 - smoothstep(0.15, 0.5, fwidth(px)));
   float plank = bHash(vec2(floor(px), floor(lp.z / 3.1 + bHash(vec2(floor(px), 1.0)))));
   bCol *= (0.85 + 0.25 * plank) * (0.92 + 0.12 * bNoise(vec2(px * 3.0, lp.z * 14.0)));
   bCol = mix(bCol, vec3(0.03, 0.028, 0.025), seam * 0.85);

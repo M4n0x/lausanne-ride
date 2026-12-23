@@ -1,0 +1,93 @@
+[
+{
+"name": "start",
+"cam": [
+-374.2,
+376.8,
+807.6,
+-480,
+380,
+826
+],
+"eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+"wait": 3500
+},
+{
+"name": "start-east",
+"cam": [
+-382.1,
+375.6,
+809,
+-300,
+388,
+702
+],
+"eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+"wait": 3500
+},
+{
+"name": "start-north",
+"cam": [
+-382.1,
+375.6,
+809,
+-425,
+383,
+752
+],
+"eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+"wait": 3500
+},
+{
+"name": "quay-angleterre",
+"cam": [
+-405,
+375.8,
+795,
+-432,
+384,
+757
+],
+"eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+"wait": 3500
+},
+{
+"name": "quay-beaurivage",
+"cam": [
+-250,
+375.4,
+785,
+-300,
+392,
+702
+],
+"eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+"wait": 3500
+},
+{
+"name": "lake",
+"cam": [
+-290,
+374.2,
+900,
+-330,
+386,
+720
+],
+"eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+"wait": 3500
+},
+{
+"name": "lake-wide",
+"cam": [
+-140,
+374.5,
+1100,
+-420,
+385,
+760
+],
+"eval": "(()=>{const g=window.__game.ctx;const c=g.camera;c.fov=60;c.updateProjectionMatrix();if(g.player)g.player.object3D.visible=false;})()",
+"wait": 3500
+}
+]

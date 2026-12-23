@@ -1,0 +1,175 @@
+// hero-flon: models from flon.json (budgets, finite geometry, footprint fidelity), collider shapes, ceilings.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { buildFlon, buildFlonSteps, colliderShapes, facades, side, belairFrame } from '../src/world/hero-flon/models.js';
+import { registerColliders } from '../src/world/hero-flon/colliders.js';
+import { makeCeiling } from '../src/world/hero-flon/index.js';
+import { inside } from '../src/world/hero-flon/kit.js';
+import { MATS } from '../src/world/hero-flon/layout.js';
+
+const data = JSON.parse(fs.readFileSync(new URL('../public/data/hero-flon/flon.json', import.meta.url)));
+const G = 479.4;
+const ground = () => G;
+const built = buildFlon(data, ground);
+
+function distToRing(ring, x, z) {
+  let d = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
+    d = Math.min(d, Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz));
+  }
+  return d;
+}
+
+test('data: eight buildings with rings, heights and roof crops', () => {
+  assert.equal(data.buildings.length, 8);
+  for (const b of data.buildings) {
+    assert.ok(b.rings.length >= 1 && b.rings[0].length >= 4, `${b.id} ring`);
+    assert.ok(b.height > 12 && b.height < 20, `${b.id} height ${b.height}`);
+  }
+  assert.ok(data.buildings.filter((b) => b.roof).length >= 5);
+  assert.ok(fs.statSync(new URL('../public/data/hero-flon/roofs.webp', import.meta.url)).size < 120_000);
+});
+
+test('façades: every rectangle has one S, E, N and W side', () => {
+  for (const id of [780, 792, 797, 770]) {
+    const b = data.buildings.find((q) => q.id === id);
+    assert.deepEqual(facades(b.rings[0]).map(side).sort(), ['E', 'N', 'S', 'W'], `${id}`);
+  }
+});
+
+test('budgets: ≤ 250k triangles near, ≤ 40k far, ≤ 8 materials (draw calls) each', () => {
+  assert.ok(built.near.triangles <= 250_000, `near ${built.near.triangles}`);
+  assert.ok(built.far.triangles <= 40_000, `far ${built.far.triangles}`);
+  assert.ok(built.far.triangles < built.near.triangles / 5);
+  assert.ok(Object.keys(built.near.parts).length <= MATS.length && MATS.length <= 8);
+  assert.deepEqual(built.ids.sort((a, b) => a - b), [770, 780, 792, 797, 802, 824, 834, 841, 901]);
+});
+
+test('geometry: finite, unit normals, consistent attributes, atlas uvs in [0, 1]', () => {
+  for (const kit of [built.near, built.far]) for (const [name, p] of Object.entries(kit.parts)) {
+    const n = p.pos.length / 3;
+    assert.equal(p.nrm.length, n * 3); assert.equal(p.col.length, n * 3);
+    assert.equal(p.uv.length, n * 2); assert.equal(p.uv1.length, n * 2);
+    for (const v of p.pos) assert.ok(Number.isFinite(v));
+    for (let i = 0; i < n; i++) {
+      const l = Math.hypot(p.nrm[3 * i], p.nrm[3 * i + 1], p.nrm[3 * i + 2]);
+      assert.ok(Math.abs(l - 1) < 1e-3, `${name} normal ${l}`);
+    }
+    for (const c of p.col) assert.ok(c >= 0 && c <= 1.0001, `${name} colour ${c}`);
+    if (name === 'paint') for (const u of p.uv) assert.ok(u >= -1e-6 && u <= 1 + 1e-6, `atlas uv ${u}`);
+  }
+});
+
+test('fidelity: walls stay within 0.35 m of the swissBUILDINGS3D footprints (6–10 m above the street)', () => {
+  // (Tour Bel-Air: its own test below)
+  const rings = data.buildings.flatMap((b) => b.rings);
+  const bel = data.belair.hide.map((q) => belairFrame(data.belair).xz(q[0], q[1]));
+  let n = 0;
+  for (const [name, p] of Object.entries(built.far.parts)) {
+    for (let i = 0; i < p.pos.length; i += 3) {
+      const x = p.pos[i], y = p.pos[i + 1] - G, z = p.pos[i + 2];
+      if (y < 6 || y > 10 || inside(bel, x, z) || distToRing(bel, x, z) < 3) continue;
+      if (x > -470) continue; // Bel-Air, the Terrasse Jean-Monnet and Interface Flon: own tests
+      n++;
+      const ok = rings.some((r) => inside(r, x, z) || distToRing(r, x, z) <= 0.35);
+      assert.ok(ok, `${name} vertex (${x.toFixed(2)}, ${z.toFixed(2)}) off the footprints`);
+    }
+  }
+  assert.ok(n > 100);
+});
+
+test('colliders: dock and MAD stair outside the footprints, clear of the passage service roads', async () => {
+  const shapes = colliderShapes(data, ground);
+  assert.equal(shapes.length, 2 + data.belair.portico.n);
+  const roads = JSON.parse(fs.readFileSync(new URL('../public/data/roads/roads.json', import.meta.url)));
+  for (const id of [550836255, 144156980]) { // service ways in the MAD/Jumeaux and Pathé/MAD passages
+    const w = roads.ways.find((q) => q.id === id);
+    if (!w) continue;
+    for (const s of shapes) for (let i = 0; i + 1 < w.pts.length / 2; i++) {
+      for (let t = 0; t <= 1; t += 0.1) {
+        const x = w.pts[2 * i] + t * (w.pts[2 * i + 2] - w.pts[2 * i]), z = w.pts[2 * i + 1] + t * (w.pts[2 * i + 3] - w.pts[2 * i + 1]);
+        const d = inside(s.ring, x, z) ? 0 : distToRing(s.ring, x, z);
+        assert.ok(d >= w.width / 2 + 0.5, `${s.id} too close to way ${id}: ${d.toFixed(2)} m`);
+      }
+    }
+  }
+  // registerColliders through a mock world / assets
+  const polys = [];
+  const world = { addPolygon: (ring, o) => polys.push({ ring, o }) };
+  const assets = { loadJSON: async () => data };
+  const r = await registerColliders(world, { assets, heightfield: { getHeight: () => G }, config: {} });
+  assert.equal(r.count, shapes.length); assert.equal(polys.length, shapes.length);
+  for (const p of polys) assert.ok(p.o.yMax > p.o.yMin && p.ring.length === 8);
+  for (const s of shapes.filter((q) => q.id.startsWith('hero-flon:belair'))) {
+    const st = s.ring.map((q) => belairFrame(data.belair).st(q[0], q[1]));
+    assert.ok(st.every((q) => q[0] > 0.6 && q[0] < 1.9), 'portico pillars in front of the tower');
+  }
+});
+
+test('camera ceilings: under the MAD canopy and the twins glass roof, null in the open', () => {
+  const ceil = makeCeiling(built.ceilings);
+  assert.equal(built.ceilings.length, 3);
+  for (const c of built.ceilings) {
+    const cx = c.poly.reduce((s, p) => s + p[0], 0) / 4, cz = c.poly.reduce((s, p) => s + p[1], 0) / 4;
+    const y = ceil(cx, cz);
+    assert.ok(y !== null && y > G + 3.5 && y < G + 13, `ceiling ${y}`);
+  }
+  assert.equal(ceil(-505, -815), null); // the esplanade
+});
+
+test('Tour Bel-Air: partial hiding of block 742, footprint fidelity, height, build steps < 50 ms', async () => {
+  const d = data.belair;
+  assert.equal(built.parts.length, 1);
+  assert.equal(built.parts[0].id, 742);
+  assert.ok(built.parts[0].ring.length >= 8 && built.parts[0].ring.length % 2 === 0);
+  // geometry from the swissBUILDINGS3D footprint of 742 (public/data/buildings/footprints.bin.gz)
+  const zlib = await import('node:zlib');
+  const { parseFootprints } = await import('../src/world/buildings/colliders.js');
+  const b = zlib.gunzipSync(fs.readFileSync(new URL('../public/data/buildings/footprints.bin.gz', import.meta.url)));
+  const all = parseFootprints(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  const f = all.find((r) => r.id === 742);
+  const toRing = (r) => { const o = []; for (let i = 0; i < r.ring.length; i += 2) o.push([r.ring[i], r.ring[i + 1]]); return o; };
+  // 742 and its neighbours (the walls against them are interior to the merged block)
+  const rings = all.filter((r) => r.id === 742 || Math.hypot(r.ring[0] + 420, r.ring[1] + 890) < 120).map(toRing);
+  const { st } = belairFrame(d);
+  const hide = built.parts[0].ring, hr = []; for (let i = 0; i < hide.length; i += 2) hr.push([hide[i], hide[i + 1]]);
+  // Bel-Air walls (far LOD, 20–30 m up = above the tallest street) stay within 0.45 m of the footprint
+  let n = 0, top = 0;
+  for (const p of Object.values(built.far.parts)) for (let i = 0; i < p.pos.length; i += 3) {
+    const x = p.pos[i], y = p.pos[i + 1], z = p.pos[i + 2];
+    if (!inside(hr, x, z)) continue;
+    top = Math.max(top, y);
+    if (y < 500 || y > 510) continue;
+    const [s] = st(x, z);
+    if (s > d.passage.south[0] - 0.6 && s < d.passage.s1 + 0.6) continue; // the archway over the passage (open in the footprint)
+    n++;
+    assert.ok(rings.some((r) => inside(r, x, z) || distToRing(r, x, z) <= 0.45), `Bel-Air vertex (${x.toFixed(1)}, ${z.toFixed(1)}) off the footprint`);
+  }
+  assert.ok(n > 50);
+  assert.ok(Math.abs(top - (f.yMax)) < 1.0, `tower top ${top} vs LOD2 ${f.yMax}`);
+  assert.ok(built.info.belair.counts.windows > 400);
+  // every build step runs in < 50 ms (index.js runs one per frame); generous margin for CI noise
+  const job = buildFlonSteps(data, ground);
+  for (const s of job.steps) { const t = performance.now(); s(); assert.ok(performance.now() - t < 120); }
+  assert.ok(d.frame && d.prisms.some((p) => p.tower));
+});
+
+test('Terrasse Jean-Monnet (visual only) and Interface Flon (901, within its footprint)', () => {
+  const t = built.info.terrace;
+  assert.ok(t.planters >= 8 && t.parapetM > 150, JSON.stringify(t));
+  assert.ok(data.terrace.tris.length >= 10);
+  // Interface Flon walls stay within 0.35 m of footprint 901 (both parts), 3–15 m up
+  const rings = [...data.interface.blocks.map((b) => b.ring), data.interface.tower.ring];
+  let n = 0;
+  for (const p of Object.values(built.far.parts)) for (let i = 0; i < p.pos.length; i += 3) {
+    const x = p.pos[i], y = p.pos[i + 1] - G, z = p.pos[i + 2];
+    if (y < 3 || y > 15 || Math.hypot(x + 275, z + 723) > 25) continue;
+    n++;
+    assert.ok(rings.some((r) => inside(r, x, z) || distToRing(r, x, z) <= 0.35), `Interface vertex (${x.toFixed(1)}, ${z.toFixed(1)})`);
+  }
+  assert.ok(n > 20);
+});

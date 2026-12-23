@@ -7,13 +7,19 @@
 //                    wheel instances, far ones use bodies with baked wheels.
 // tl buses run their real lines (lines.json) with line number + terminus on the LED displays, stop at the
 // real stops with doors open, and (trolleybuses) keep their poles on the overhead wires.
+// Cars and buses obey the props layer's traffic lights (props/signals.js: same heads, junction grouping and
+// cycle on ctx.time). Parked + moving vehicles cast shadows into the near cascades only (SHADOW_NEAR_LAYER).
+// Close-up buses (LOD 0/1) sample a drawn detail texture: panel seams + grime, interior behind the glass.
 // API for other layers: busesNear(x, z, r) -> [{ x, z, heading, line, to, stopped, doorsOpen, doors: [{ x, z }] }].
 // Data (public/data/traffic/, ~400 kB) is fetched after `ready`; models are generated procedurally
 // (models.js) across a few frames. Simulation: sim.js (Node-safe). Colliders for parked cars: colliders.js.
-import { NETWORK_FILE, PARKED_FILE, LINES_FILE, TYPES, BUS, BUS_SOLO, BUS_SECTIONS, POLE_BASE, COLOURS, isBus, parseNetwork, parseParked, parseLines } from './format.js';
+import { NETWORK_FILE, PARKED_FILE, LINES_FILE, TYPES, BUS, BUS_SOLO, BUS_SECTIONS, POLE_BASE, COLOURS, PLATE_UV, isBus, parseNetwork, parseParked, parseLines } from './format.js';
 import { vehicleMesh, busMesh, poleMesh, wheelMesh, wheelMatrices } from './models.js';
-import { createVehicleMaterial, createPlateTexture, createDisplayTexture, STATE_PARKED, STATE_DRIVING, STATE_BRAKING } from './material.js';
+import { createVehicleMaterial, createPlateTexture, createDisplayTexture, createBusDetailTexture, STATE_PARKED, STATE_DRIVING, STATE_BRAKING } from './material.js';
 import { createTraffic, busDoors } from './sim.js';
+import { vehicleState, junctions as signalJunctions } from '../props/signals.js';
+import { parseProps, PROPS_FILE } from '../props/format.js';
+import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { WIRES_FILE, parseWires, createWireMeshes } from './wires.js';
 
 const LOD0 = 28, LOD1 = 110, PARKED_FAR = 420, MOVING_FAR = 480;
@@ -52,7 +58,7 @@ export default {
     const slots = new Map(); // car id -> slot
     let freeSlots = [], slotList = [];
     let wheelLocal = null;
-    let wireSet = null, display = null, wireGrid = null;
+    let wireSet = null, display = null, wireGrid = null, busTex = null;
 
     function setShadows(on) {
       for (const m of [parkedMesh, movingMesh]) if (m) { m.castShadow = !!on; m.receiveShadow = !!on; }
@@ -60,10 +66,19 @@ export default {
     }
     const offQuality = ctx.events?.on?.('quality', (q2) => setShadows(q2?.shadows));
 
+    /** vehicle signal heads with their junction axis and cycle offset, exactly as props/signals.js groups them */
+    function signalHeads(data) {
+      const heads = [...data.signals.map((h) => ({ ...h, ped: false })), ...data.peds.map((h) => ({ ...h, ped: true }))];
+      const info = signalJunctions(heads);
+      return data.signals.map((h, i) => ({ x: h.x, z: h.z, heading: h.heading, axis: info[i].axis, offset: info[i].j.offset }));
+    }
+
     async function init() {
       const t0 = performance.now();
-      const [netJson, parkedJson, wiresJson, linesJson] = await Promise.all([ctx.assets.loadJSON(NETWORK_FILE), ctx.assets.loadJSON(PARKED_FILE),
-        ctx.assets.loadJSON(WIRES_FILE).catch(() => null), ctx.assets.loadJSON(LINES_FILE).catch(() => null)]);
+      const [netJson, parkedJson, wiresJson, linesJson, propsJson] = await Promise.all([ctx.assets.loadJSON(NETWORK_FILE), ctx.assets.loadJSON(PARKED_FILE),
+        ctx.assets.loadJSON(WIRES_FILE).catch(() => null), ctx.assets.loadJSON(LINES_FILE).catch(() => null),
+        ctx.assets.loadJSON(PROPS_FILE).catch(() => null)]);
+      const signals = propsJson ? signalHeads(parseProps(propsJson)) : null;
       const lines = linesJson ? parseLines(linesJson).lines : [];
       // one display row per (line, terminus)
       const entries = [], seen = new Set();
@@ -74,7 +89,10 @@ export default {
       plate = createPlateTexture(THREE);
       display = createDisplayTexture(THREE, entries);
       for (const l of lines) l.displayRow = display?.index.get(l.displayKey) ?? 0;
-      material = createVehicleMaterial(THREE, plate, display);
+      const tTex = performance.now();
+      busTex = createBusDetailTexture(THREE);
+      state.busTexMs = Math.round(performance.now() - tTex);
+      material = createVehicleMaterial(THREE, plate, display, busTex);
       // ---- geometries (a few per frame so no frame blocks for long)
       geos = { car: [], bus: {}, wheel: null };
       for (let t = 0; t < CAR_TYPES; t++) {
@@ -91,6 +109,10 @@ export default {
           for (const l of [0, 1, 2]) {
             geos.bus[`${t}:${i}:${l}`] = toGeometry(THREE, busMesh(t, i, l));
             if (l <= 1) geos.bus[`${t}:${i}:${l}o`] = toGeometry(THREE, busMesh(t, i, l, { open: true }));
+            if (t === BUS && i === 0 && l <= 1) {                    // diesel articulated (17, 18, 60): no pole bases
+              geos.bus[`${t}:${i}:${l}d`] = toGeometry(THREE, busMesh(t, i, l, { trolley: false }));
+              geos.bus[`${t}:${i}:${l}od`] = toGeometry(THREE, busMesh(t, i, l, { trolley: false, open: true }));
+            }
           }
         });
         await nextFrame();
@@ -121,19 +143,25 @@ export default {
         const id = parkedMesh.addInstance(pid[c.type].l2);
         parkedMesh.setMatrixAt(id, m4);
         const C = COLOURS[c.colour] ?? COLOURS[0];
-        parkedMesh.setColorAt(id, col.set(C.rgb[0] + 2 * C.metal, C.rgb[1], C.rgb[2], STATE_PARKED));
+        parkedMesh.setColorAt(id, col.set(C.rgb[0] + 2 * C.metal, C.rgb[1], C.rgb[2], STATE_PARKED + 2 * (i % PLATE_UV.rows))); // + plate number variant
         parkedMesh.setVisibleAt(id, false);
         parkedMats.push(c);
         c.id = id; c.y = y;
       }
       parkedMesh.userData.ids = pid;
+      parkedMesh.layers.set(SHADOW_NEAR_LAYER); // casts into the near cascades only (ARCHITECTURE §5.3)
       root.add(parkedMesh);
       state.parked = parked.length;
       await nextFrame();
       // ---- moving traffic
       const net = parseNetwork(netJson);
       const maxCars = ctx.quality?.preset === 'low' ? 80 : 150;
-      sim = createTraffic(net, { seed: 11, maxCars, maxBuses: ctx.quality?.preset === 'low' ? 10 : 22, lines, heightAt: (x, z) => hf.getHeight(x, z) });
+      sim = createTraffic(net, {
+        seed: 11, maxCars, maxBuses: ctx.quality?.preset === 'low' ? 10 : 22, lines, heightAt: (x, z) => hf.getHeight(x, z),
+        // the props layer's lamps run on ctx.time: same heads, same junction grouping, same clock
+        signals, signalState: vehicleState, signalTime: () => ctx.time ?? 0,
+      });
+      state.signalLanes = sim.stats.signalLanes;
       const mvList = [...geos.car.flatMap((g) => [g.l0n, g.l1, g.l2]), ...Object.values(geos.bus), geos.wheel, geos.pole];
       [nv, ni] = sizeOf(mvList);
       const nSlots = maxCars + 8;
@@ -157,6 +185,7 @@ export default {
       freeSlots = slotList.map((_, i) => i).reverse();
       // wheel local transforms (per type): translation + left/right flip + scale
       wheelLocal = TYPES.map((T, t) => (isBus(t) ? null : wheelMatrices(t).map((M) => new THREE.Matrix4().set(M[0], M[1], M[2], M[3], M[4], M[5], M[6], M[7], M[8], M[9], M[10], M[11], 0, 0, 0, 1))));
+      movingMesh.layers.set(SHADOW_NEAR_LAYER);
       root.add(movingMesh);
       await nextFrame();
       // ---- trolleybus overhead line
@@ -205,7 +234,7 @@ export default {
           S.car = car; S.lod = -1;
           const C = COLOURS[car.colour] ?? COLOURS[0];
           S.paint = [C.rgb[0] + 2 * C.metal, C.rgb[1], C.rgb[2]];
-          S.row = 0;
+          S.row = car.id % PLATE_UV.rows; // cars: plate number variant (buses: display row)
           if (car.bus) { S.paint = [0.8, 0.81, 0.82]; S.row = car.route?.run.line.displayRow ?? 0; S.tips = null; }
           S.state = -1; S.open = false;
         }
@@ -221,7 +250,8 @@ export default {
             const nT = BUS_SECTIONS[car.type].length - 1, o = open ? 'o' : '';
             const poles = lod <= 1 && (car.route ? car.route.run.line.trolley : car.type !== BUS_SOLO);
             movingMesh.setVisibleAt(S.body, true);
-            movingMesh.setGeometryIdAt(S.body, ids.bus[`${car.type}:0:${lod}${o}`]);
+            const diesel = car.type === BUS && lod <= 1 && car.route && !car.route.run.line.trolley ? 'd' : '';
+            movingMesh.setGeometryIdAt(S.body, ids.bus[`${car.type}:0:${lod}${o}${diesel}`]);
             for (let k = 0; k < 2; k++) {
               movingMesh.setVisibleAt(S.extra[k], k < nT);
               if (k < nT) movingMesh.setGeometryIdAt(S.extra[k], ids.bus[`${car.type}:${k + 1}:${lod}${o}`]);
@@ -293,14 +323,14 @@ export default {
       // expected tips: 5.7 m behind the bases, 2 m up
       pB.set(0, POLE_BASE.y, zl).applyMatrix4(M);
       const ex = pB.x - sh * 5.6, ez = pB.z - ch * 5.6;
-      const w = wireGrid ? nearestPair(ex, ez, sh, ch) : null;
+      const w = wireGrid ? nearestPair(ex, ez, sh, ch, pB.y + 2) : null;
       const blend = S.tips[2] ? 0.25 : 1;
       S.tips[2] = 1;
       for (let k = 0; k < 2; k++) {
         const side = k === 0 ? -1 : 1;
         pB.set(side * POLE_BASE.x, POLE_BASE.y, zl).applyMatrix4(M);
         if (w) pT.set(w.x + w.rx * side * 0.3, w.y - 0.05, w.z + w.rz * side * 0.3);
-        else pT.set(pB.x - sh * POLE_BASE.len, pB.y + 0.25, pB.z - ch * POLE_BASE.len); // lowered onto the roof hooks
+        else pT.set(pB.x - sh * POLE_BASE.len, pB.y + 0.12, pB.z - ch * POLE_BASE.len); // lowered onto the roof hooks
         S.tips[k].lerp(pT, blend);
         az.subVectors(S.tips[k], pB);
         const len = az.length() || 1;
@@ -331,12 +361,17 @@ export default {
       return { grid, C };
     }
     const near = { x: 0, y: 0, z: 0, rx: 0, rz: 0 };
-    /** closest wire-pair point to (x, z) whose pair runs along the bus direction (dx, dz); null if > 3.5 m */
-    function nearestPair(x, z, dx, dz) {
-      const l = wireGrid.grid.get(Math.floor(x / wireGrid.C) * 100003 + Math.floor(z / wireGrid.C));
-      if (!l) return null;
-      let best = 3.5 * 3.5, hit = null;
+    /** closest wire-pair point to (x, z) whose pair runs along the bus direction (dx, dz), at a height a pole
+     *  from a roof at y0 − 2 can reach; null if > 4.5 m away */
+    function nearestPair(x, z, dx, dz, y0) {
+      let best = 4.5 * 4.5, hit = null;
+      const gx = Math.floor(x / wireGrid.C), gz = Math.floor(z / wireGrid.C);
+      for (let ix = gx - 1; ix <= gx + 1; ix++) for (let iz = gz - 1; iz <= gz + 1; iz++) {
+      const l = wireGrid.grid.get(ix * 100003 + iz);
+      if (!l) continue;
       for (const s of l) {
+        // only wires a pole can reach from this roof (not a line on a bridge above or a street below)
+        if (Math.abs((s[1] + s[4]) / 2 - y0) > 2.6) continue;
         const sx = s[3] - s[0], sz = s[5] - s[2], L2 = sx * sx + sz * sz;
         if (L2 < 1e-6) continue;
         const L = Math.sqrt(L2);
@@ -345,7 +380,24 @@ export default {
         const px = s[0] + sx * t, pz = s[2] + sz * t, d2 = (px - x) ** 2 + (pz - z) ** 2;
         if (d2 < best) { best = d2; hit = s; near.x = px; near.z = pz; near.y = s[1] + (s[4] - s[1]) * t; near.rx = -sz / L; near.rz = sx / L; }
       }
+      }
       return hit ? near : null;
+    }
+
+    // people walking / standing within 70 m of the camera (people layer crowd arrays): cars brake for them
+    const peds = [];
+    function peopleNear(c, cam) {
+      peds.length = 0;
+      const cr = c.layers?.people?.crowd;
+      if (!cr?.active || !cr.x) return peds;
+      const modes = cr.modes || { WALK: 1, STAND: 2 };
+      for (let i = 0; i < cr.n; i++) {
+        if (!cr.active[i] || (cr.mode[i] !== modes.WALK && cr.mode[i] !== modes.STAND)) continue;
+        const dx = cr.x[i] - cam.x, dz = cr.z[i] - cam.z;
+        if (dx * dx + dz * dz > 70 * 70) continue;
+        peds.push({ x: cr.x[i], z: cr.z[i], r: 0.35 });
+      }
+      return peds;
     }
 
     /** Buses near (x, z) for other layers (people boarding): positions, line, stopped, kerb-side door centres. */
@@ -386,7 +438,7 @@ export default {
           m4.compose(vp.set(px + sh * f, ctx.heightfield.getHeight(px, pz), pz + ch * f), q, vs.set(1, 1, 1));
           bm.setMatrixAt(id, m4);
           const C = COLOURS[colours[t] ?? 0];
-          bm.setColorAt(id, col.set(t === BUS ? 0.86 : C.rgb[0] + 2 * C.metal, t === BUS ? 0.87 : C.rgb[1], t === BUS ? 0.87 : C.rgb[2], STATE_DRIVING));
+          bm.setColorAt(id, col.set(t === BUS ? 0.86 : C.rgb[0] + 2 * C.metal, t === BUS ? 0.87 : C.rgb[1], t === BUS ? 0.87 : C.rgb[2], STATE_DRIVING + (t === BUS ? 0 : 2 * t)));
         });
       }
       bm.castShadow = bm.receiveShadow = true;
@@ -441,7 +493,7 @@ export default {
           // spawn ring follows the camera's ground position (aerial views look ahead of the camera)
           // street level: a dense ring (buildings hide the rest); from the air a wider, sparser one
           const agl = Math.max(0, cam.y - c.heightfield.getHeight(cam.x, cam.z));
-          sim.step(dt, { x: cam.x, z: cam.z, r: Math.min(460, 230 + agl * 1.3) }, ps, visible);
+          sim.step(dt, { x: cam.x, z: cam.z, r: Math.min(460, 230 + agl * 1.3), cam: agl < 12 ? cam : null }, ps, visible, peopleNear(c, cam));
           updateMoving(cam);
         }
         const ms = performance.now() - t0;
@@ -454,7 +506,7 @@ export default {
         ctx.scene.remove(root);
         parkedMesh?.dispose(); movingMesh?.dispose();
         if (geos) { for (const g of geos.car) for (const x of Object.values(g)) x.dispose(); for (const g of Object.values(geos.bus)) g.dispose(); geos.wheel.dispose(); geos.pole?.dispose(); }
-        material?.dispose(); plate?.dispose(); display?.texture.dispose();
+        material?.dispose(); plate?.dispose(); display?.texture.dispose(); busTex?.dispose();
         if (wireSet) for (const m of [wireSet.wires, wireSet.poles]) { m.geometry.dispose(); m.material.dispose(); }
       },
     };

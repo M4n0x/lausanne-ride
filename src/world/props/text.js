@@ -2,11 +2,13 @@
 // atlas (system fonts, no logo files) and shown as merged quads: one draw call.
 // Reference: Lausanne plates are blue enamel, white condensed serif capitals, white rim (reports/props/ref).
 import * as THREE from 'three';
+import { SHELTER } from './format.js';
 
 const W = 2048, H = 4096;
 // cell sizes in the atlas; the drawing functions work at DRAW size and are scaled down
-const DRAW = { plate: [192, 88], flag: [256, 160], sign: [256, 256] };
-const PLATE = [168, 77], FLAG = [200, 125], SIGN = 200;
+const DRAW = { plate: [192, 88], flag: [96, 512], sign: [256, 256], band: [448, 72], times: [192, 296], banner: [96, 512] };
+const PLATE = [168, 77], FLAG = [64, 340], SIGN = 200;
+const BAND = [252, 40], TIMES = [80, 124], BANNER = [32, 170];
 export const SIGN_KINDS = 9; // one-way, no entry, pedestrian, zone 30, parking, give way, priority, stop, meeting zone
 
 const BLUE = '#1b4fb4', RED = '#c8101a', WHITE = '#f4f4f0';
@@ -42,20 +44,69 @@ function drawPlate(g, name) {
   lines.forEach((l, i) => text(g, l, w / 2, h / 2 + (lines.length === 1 ? 0 : i ? 18 : -18), 31, w - 24, WHITE, SERIF));
 }
 
+/** tl totem face: name running bottom to top, bus pictogram and line numbers below, a red accent. */
 function drawFlag(g, name, lines) {
   const [w, h] = DRAW.flag;
   g.fillStyle = WHITE; g.fillRect(0, 0, w, h);
-  g.fillStyle = BLUE; g.fillRect(0, 0, w, 58);
-  g.font = "italic bold 46px 'Helvetica Neue', Arial, sans-serif";
-  g.fillStyle = WHITE; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('tl', 14, 30);
-  text(g, 'arrêt', w - 48, 32, 22, 80, WHITE);
-  text(g, name, w / 2, 86, 32, w - 16, '#14161a');
-  const list = lines ? lines.split(' ') : [];
-  list.forEach((n, i) => {
-    const x = w / 2 + (i - (list.length - 1) / 2) * 48;
-    g.fillStyle = BLUE; g.beginPath(); g.roundRect(x - 21, 112, 42, 38, 6); g.fill();
-    text(g, n, x, 132, 27, 38, WHITE);
+  g.fillStyle = RED; g.fillRect(0, 318, 7, 44);
+  g.save();
+  g.translate(w / 2 + 2, 166);
+  g.rotate(-Math.PI / 2);
+  text(g, name, 0, 0, 46, 296, '#1d2b6b');
+  g.restore();
+  // bus pictogram
+  g.fillStyle = '#23262c'; g.beginPath(); g.roundRect(30, 340, 36, 34, 6); g.fill();
+  g.fillStyle = WHITE; g.fillRect(34, 346, 28, 14);
+  g.fillStyle = '#23262c'; g.fillRect(34, 372, 7, 7); g.fillRect(55, 372, 7, 7);
+  (lines ? lines.split(' ') : []).slice(0, 4).forEach((n, i) => {
+    if (n.startsWith('N')) { g.fillStyle = '#f5d000'; g.fillRect(20, 386 + i * 31, 56, 28); }
+    text(g, n, w / 2, 401 + i * 31, 30, 80, '#16181d');
   });
+}
+
+/** Shelter fascia panel with the stop name. */
+function drawBand(g, name) {
+  const [w, h] = DRAW.band;
+  g.fillStyle = WHITE; g.fillRect(0, 0, w, h);
+  g.fillStyle = RED; g.fillRect(0, h - 8, w, 8);
+  text(g, name, w / 2, h / 2 - 3, 44, w - 24, '#1d2b6b');
+}
+
+/** Timetable poster: one header per line, then hours with minutes (made up, not tl's real times). */
+function drawTimes(g, lines) {
+  const [w, h] = DRAW.times;
+  g.fillStyle = WHITE; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1d2b6b'; g.fillRect(0, 0, w, 40);
+  const nums = lines ? lines.split(' ').slice(0, 4) : [];
+  text(g, nums.join('  ') || 'Horaire', w / 2, 21, 24, w - 16, WHITE);
+  for (let i = 0; i < 16; i++) {
+    const y = 56 + i * 15;
+    if (i % 2 === 0) { g.fillStyle = '#e3e6ea'; g.fillRect(6, y - 7, w - 12, 15); }
+    text(g, String(5 + i).padStart(2, '0'), 22, y, 12, 24, '#16181d');
+    const m = (i * 7 + nums.length * 3) % 10;
+    text(g, [m, m + 12, m + 24, m + 36, m + 48].map((v) => String(v).padStart(2, '0')).join('  '), 114, y, 11, 140, '#3a3d44');
+  }
+}
+
+/** Lettering on the quay banners. */
+function drawBanner(g, spec) { // white lettering for wine cloth, navy for white cloth
+  const [label, dark] = spec.split(':');
+  const [w, h] = DRAW.banner;
+  g.save();
+  g.translate(w / 2, h / 2);
+  g.rotate(-Math.PI / 2);
+  text(g, label, 0, 0, 62, h - 30, dark || label === 'LAUSANNE' ? '#1d2b6b' : WHITE);
+  g.restore();
+}
+
+/** The stop a shelter belongs to (nearest within 30 m). */
+export function shelterStop(data, shelter) {
+  let best = null, d = 30;
+  for (const s of data.stops) {
+    const q = Math.hypot(s.x - shelter.x, s.z - shelter.z);
+    if (q < d) { d = q; best = s; }
+  }
+  return best;
 }
 
 function disc(g, r, colour) { g.fillStyle = colour; g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.fill(); }
@@ -111,6 +162,10 @@ export function layout(data) {
   };
   grid([...Array.from({ length: SIGN_KINDS }, (_, k) => `sign:${k}`), 'grey'], [SIGN, SIGN]);
   grid(flags.map((f) => `flag:${f}`), FLAG);
+  const at = data.shelters.map((s) => shelterStop(data, s)).filter(Boolean);
+  grid([...new Set(at.map((s) => `band:${s.name}`))], BAND);
+  grid([...new Set(at.map((s) => `times:${s.lines}`))], TIMES);
+  grid(['banner:LAUSANNE', 'banner:OUCHY', 'banner:OUCHY:dark'], BANNER);
   grid(plateNames.map((n) => `plate:${n}`), PLATE);
   return { cells, height: y, plateNames, flags };
 }
@@ -128,6 +183,9 @@ export function createText(data, ground) {
     if (kind === 'sign') drawSign(g, +rest);
     else if (kind === 'flag') drawFlag(g, ...rest.split('|'));
     else if (kind === 'plate') drawPlate(g, rest);
+    else if (kind === 'band') drawBand(g, rest);
+    else if (kind === 'times') drawTimes(g, rest);
+    else if (kind === 'banner') drawBanner(g, rest);
     else { g.fillStyle = '#8a8f91'; g.fillRect(0, 0, c.w, c.h); }
     g.restore();
   }
@@ -147,13 +205,23 @@ export function createText(data, ground) {
     const T = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
     for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...P[i].toArray()); nor.push(...n.toArray()); uv.push(...T[i]); }
   };
-  for (const p of data.plates) quad(p, `plate:${p.name}`, 0.64, 0.29, 0, 2.9, -0.015);
+  for (const p of data.plates) quad(p, `plate:${p.name}`, 0.62, 0.28, 0, 2.75, -0.02);
   for (const s of data.stops) {
     const key = `flag:${s.name}|${s.lines}`;
-    // flag stands across the pavement so it reads for people walking along the street
-    quad(s, key, 0.58, 0.36, 0, 2.82, 0, Math.PI / 2);
-    quad(s, key, 0.58, 0.36, 0, 2.82, 0, -Math.PI / 2);
+    // the totem stands across the pavement so it reads for people walking along the street
+    quad(s, key, 0.31, 1.65, -0.046, 1.82, 0, Math.PI / 2);
+    quad(s, key, 0.31, 1.65, 0.046, 1.82, 0, -Math.PI / 2);
   }
+  for (const s of data.shelters) {
+    const stop = shelterStop(data, s);
+    if (!stop) continue;
+    quad(s, `band:${stop.name}`, 1.68, 0.27, 0, 2.27, -SHELTER.depth / 2 - 0.13);
+    quad(s, `times:${stop.lines}`, 0.56, 0.86, SHELTER.width / 2 - 0.45, 1.35, SHELTER.depth / 2 - 0.083);
+  }
+  data.flags.forEach((f, i) => {
+    const key = f.red ? 'banner:OUCHY' : i % 2 ? 'banner:OUCHY:dark' : 'banner:LAUSANNE';
+    for (const [lz, yaw] of [[-0.1, 0], [0.1, Math.PI]]) quad(f, key, 0.6, 3.2, 0.44, 6.3, lz, yaw);
+  });
   for (const s of data.roadsigns) {
     const size = s.kind === 2 || s.kind === 3 ? 0.8 : 0.64;
     quad(s, `sign:${s.kind}`, size, size, 0, 2.42, -0.045);

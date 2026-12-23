@@ -8,6 +8,7 @@ swissBUILDINGS3D 3.0 (LOD2, 2020 sheets) → per-chunk compressed meshes + colli
 .venv/bin/python -I pipeline/buildings/fetch.py    # raw downloads → data-raw/buildings/ (cached, ~110 MB)
 .venv/bin/python -I pipeline/buildings/build.py    # ~20 s → data-raw/buildings/build/ + public/data/buildings/footprints.bin.gz
 node pipeline/buildings/encode.mjs                 # <1 s  → public/data/buildings/buildings.bin.gz + meta.json
+node pipeline/buildings/shopfronts.mjs             # <1 s  → public/data/buildings/shopfronts.bin.gz (after the signs layer)
 node --test test/buildings.test.js
 ```
 
@@ -135,7 +136,20 @@ encode.mjs quantizes positions to u16 (1 cm, chunk origin), packs u into the 4th
 | `public/data/buildings/buildings.bin.gz` | `CMB1` + JSON header (chunks: origin, scale, counts, offsets) + meshopt streams |
 | `public/data/buildings/footprints.bin.gz` | `CMF1`, u32 count, per ring: u32 id, f32 yMin, f32 yMax, u32 n, n × (f32 x, f32 z) |
 | `public/data/buildings/meta.json` | counts, sizes, landmarks / notable buildings (OSM name, local x/z, building ids, top y), passages, `colliders` stats, `solidProbes` (500 interior test points) |
+| `public/data/buildings/shopfronts.bin.gz` | `CMS1`, u32 n, n × (f32 x0, z0, x1, z1, yb0, yb1, ytop, u8 interior kind, u8 style, u16 building + 1): shopfront panels from `public/data/signs/shopfronts.json` (render only, `src/world/buildings/shopfronts.js`) |
 | `public/data/buildings/roofways.json` | `{version, decks:[{building, way, width, pts:[[x,y,z]…]}]}` walkways over walkable roofs (added as `kind:'roof'` decks) |
 
 Note: the Vite dev server serves `*.gz` with `Content-Encoding: gzip`; `src/world/buildings/load.js`
 therefore fetches in the browser itself and gunzips only if the gzip magic is still present.
+
+## Building replacement (Wave 8, ARCHITECTURE §5.6)
+
+Every chunk of the header carries `bld: [[footprint id, triStart, triCount], ...]`: build.py writes each
+building's triangles as one run, encode.mjs regroups them after meshopt's cache reorder (stable inside a
+building). Details store `building + 1` in their last u16. The runtime drops the runs / details / shopfronts of
+`ctx.hiddenBuildings` (at build time and on `buildings:hidden`); colliders are untouched.
+One footprint id = one swissBUILDINGS3D object (a merged block is hidden as a whole).
+Parts of a merged block: `ctx.hiddenBuildingParts = [{ id, ring }]` drops that building's triangles whose centroid
+lies in the ring (and details / shopfronts whose anchor, 0.5 m inside the wall, does); the layer exposes
+`hiddenParts: true` and emits `buildings:parts-applied` `{ ids, triangles }` after each apply with parts
+(`src/world/buildings/hide.js`).

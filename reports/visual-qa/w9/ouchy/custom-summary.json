@@ -1,0 +1,239 @@
+{
+ "ready": true,
+ "loadMs": 3087,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 32,
+  "layers": {
+   "rail": 26,
+   "metro": 26,
+   "people": 78,
+   "grass": 79,
+   "traffic": 79,
+   "signs": 83,
+   "boats": 83,
+   "audio": 99,
+   "docks": 121,
+   "props": 249,
+   "landmarks": 306,
+   "heroes": 359,
+   "hero-ouchy": 375,
+   "hero-gare": 386,
+   "hero-palud": 547,
+   "hero-flon": 551,
+   "trees": 594,
+   "horizon": 913,
+   "terrain": 1014,
+   "sky": 1086,
+   "buildings": 1141,
+   "hero-stfrancois": 1210,
+   "clouds": 1519,
+   "water": 1525,
+   "roads": 1688
+  },
+  "colliders": {
+   "traffic": 97,
+   "metro": 97,
+   "roads": 114,
+   "docks": 121,
+   "heroes": 359,
+   "rail": 360,
+   "hero-ouchy": 370,
+   "hero-gare": 386,
+   "hero-stfrancois": 393,
+   "hero-flon": 421,
+   "props": 462,
+   "hero-palud": 474,
+   "trees": 594,
+   "buildings": 690
+  },
+  "ready": 2849,
+  "warmup": 1065
+ },
+ "errors": [],
+ "frames": 1555,
+ "loaded": {
+  "requests": 168,
+  "bytes": 25515393,
+  "failed": 0
+ },
+ "render": {
+  "calls": 121,
+  "triangles": 4920868,
+  "geometries": 289,
+  "textures": 267
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/ouchy/c01-spawn-default.png",
+   "calls": 125,
+   "triangles": 5214347,
+   "state": "ride",
+   "player": {
+    "x": -382.1,
+    "y": 373.5,
+    "z": 809,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c02-ride-forward.png",
+   "calls": 166,
+   "triangles": 6049383,
+   "state": "ride",
+   "player": {
+    "x": -392.2,
+    "y": 373.6,
+    "z": 809.5,
+    "speed": 4.45
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c03-first-person.png",
+   "calls": 134,
+   "triangles": 6234397,
+   "state": "ride",
+   "player": {
+    "x": -420,
+    "y": 373.8,
+    "z": 799,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c04-rider-closeup-side.png",
+   "calls": 128,
+   "triangles": 5222640,
+   "state": "ride",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c05-rider-closeup-front.png",
+   "calls": 118,
+   "triangles": 5093095,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c06-chateau-ouchy-hero.png",
+   "calls": 201,
+   "triangles": 6314032,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c07-beau-rivage-south.png",
+   "calls": 176,
+   "triangles": 4281769,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c08-olympic-museum-hill.png",
+   "calls": 182,
+   "triangles": 4878816,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c09-tour-haldimand-closeup.png",
+   "calls": 93,
+   "triangles": 3523117,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c10-p159-warped-wall-closeup.png",
+   "calls": 90,
+   "triangles": 3327711,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c11-p155-jetty-defects.png",
+   "calls": 79,
+   "triangles": 2475863,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c12-cgn-steamer-pier.png",
+   "calls": 87,
+   "triangles": 3361605,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c13-place-navigation-hotel-roof.png",
+   "calls": 164,
+   "triangles": 5093793,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/ouchy/c14-oscherins-floating-slab.png",
+   "calls": 121,
+   "triangles": 4920868,
+   "state": "debug",
+   "player": {
+    "x": -439.9,
+    "y": 374.1,
+    "z": 797,
+    "speed": 0.1
+   }
+  }
+ ]
+}

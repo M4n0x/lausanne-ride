@@ -32,3 +32,13 @@ Dev helpers: `dump-buildings.mjs` (LOD2 triangles in a bbox), `hf.mjs` (terrain 
   colours are real albedo; textured materials divide by the set's mean albedo when the maps arrive.
 - Porch: the glazed screen stands 1.25 m in front of the LOD2 porch face (collider polygon `cathedral:porch`), with
   the painted portal (column figures, voussoirs, tympanum) behind semi-transparent glass.
+
+## Wave 9 (visual QA)
+- **oldtown-17, west façade:**
+  - Portail Montfalcon (`montfalcon` feature): deep stepped arch, ogee gable, trumeau Virgin, apostles, archivolt statuettes, oak doors.
+  - Buttresses at the west-massif edges.
+  - `facing` features: coursed ashlar in the `hero-stfrancois-molasse` PBR set, with plinth and string course.
+- **oldtown-14, parapets:** `parapets.mjs` finds terrace edges in two ways: OSM barrier=wall lines with a ≥ 0.8 m drop, and heightfield brinks in two zones (cathedral terrace, Esplanade du Château).
+  - Each wall is ashlar, 0.44 m thick, its top 0.95 m above the plateau, with a molasse coping. Each segment gets a collider wall (`heroes:parapet`). The shared helper is `src/world/heroes/parapets.js`.
+  - Terrain stage 11 (condition_corridors.py) reads these lines and sharpens the bank. Re-run this build after a terrain change.
+- **oldtown-24, fountain:** the round 3-step platform is now an octagonal plinth 0.3 m wider than the basin, plus one octagonal step only where the paving falls more than 0.25 m. Parabolic `water` jets with scrolling streaks.

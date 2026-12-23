@@ -174,7 +174,7 @@ export function neutral(rgb, exposure = 1) {
  * highlight shoulder — but WITHOUT Neutral's toe offset, which crushes the smallest channel of dark colours and
  * turned shade navy blue.
  */
-export const CAMERA_CURVE = { contrast: 1.22, saturation: 1.2, shoulderStart: 0.76, desaturation: 0.15 };
+export const CAMERA_CURVE = { contrast: 1.05, saturation: 1.08, shoulderStart: 0.5, desaturation: 0.12 };
 export function cameraCurve(rgb, exposure = 1, P = CAMERA_CURVE) {
   let c = rgb.map((v) => Math.max(0, v * exposure));
   const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];

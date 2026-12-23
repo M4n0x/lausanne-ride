@@ -5,10 +5,10 @@
  "buffers": 32,
  "platforms": 4,
  "portals": 59,
- "masts": 82,
+ "masts": 111,
  "routes": 15,
- "fences": 841,
- "railJsonRaw": 250316,
- "railJsonGz": 69385,
- "collidersJson": 37501
+ "fences": 828,
+ "railJsonRaw": 253021,
+ "railJsonGz": 69294,
+ "collidersJson": 36880
 }

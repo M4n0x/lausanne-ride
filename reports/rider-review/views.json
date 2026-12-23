@@ -1,0 +1,217 @@
+[
+  {
+    "name": "01-stop-chase",
+    "eval": "window.p=__game.ctx.player;window.c=__game.ctx.camera;window.mode=(m,i={})=>{p.cameraRig.setMode(m);p.inputOverride=i};window.see=(b,x,y,z,f=20,tx=0,ty=.03,tz=0)=>{p.model.setFirstPerson(false);let obj=p.model.object3D;obj.updateWorldMatrix(true,true);let bone=obj.getObjectByName(b);let target=bone.position.clone().add({x:tx,y:ty,z:tz});let toWorld=(v)=>bone.parent.localToWorld(v).toArray();let from=toWorld(target.clone().add({x,y,z}));__game.setCamera(...from,...toWorld(target));c.fov=f;c.updateProjectionMatrix(); console.warn(JSON.stringify([b,p.state.speed,p.state.pushing,p.state.steer,p.state.pitch]))}; mode('chase')",
+    "wait": 2700,
+    "teleport": [
+      -382.1,
+      809,
+      -1.745
+    ]
+  },
+  {
+    "name": "02-stop-first",
+    "eval": "mode('first')",
+    "wait": 1700
+  },
+  {
+    "name": "03-stop-top",
+    "eval": "see('handR',0.05,0.54,-0.045)",
+    "wait": 400
+  },
+  {
+    "name": "03-stop-side",
+    "eval": "see('handR',0.57,0.04,0.01)",
+    "wait": 400
+  },
+  {
+    "name": "03-stop-front",
+    "eval": "see('handR',0,0.02,-0.56)",
+    "wait": 400
+  },
+  {
+    "name": "03-stop-quarter",
+    "eval": "see('handR',0.36,-0.22,-0.33)",
+    "wait": 400
+  },
+  {
+    "name": "04-stop-left",
+    "eval": "see('handL',-.37,.12,-.35)",
+    "wait": 400
+  },
+  {
+    "name": "05-stop-body",
+    "eval": "see('frame',2.5,.3,-1.35,43,0,.9,0)",
+    "wait": 400
+  },
+  {
+    "name": "06-stop-face",
+    "eval": "see('head',.4,.05,-.8,32,0,.1,0)",
+    "wait": 400
+  },
+  {
+    "name": "07-road-chase",
+    "eval": "mode('chase',{throttle:1})",
+    "wait": 3000,
+    "teleport": [
+      -50,
+      -1085,
+      3.1
+    ]
+  },
+  {
+    "name": "08-road-first",
+    "eval": "mode('first',{throttle:1})",
+    "wait": 1500
+  },
+  {
+    "name": "09-road-top",
+    "eval": "see('handR',0.05,0.54,-0.045)",
+    "wait": 400
+  },
+  {
+    "name": "09-road-side",
+    "eval": "see('handR',0.57,0.04,0.01)",
+    "wait": 400
+  },
+  {
+    "name": "09-road-front",
+    "eval": "see('handR',0,0.02,-0.56)",
+    "wait": 400
+  },
+  {
+    "name": "09-road-quarter",
+    "eval": "see('handR',0.36,-0.22,-0.33)",
+    "wait": 400
+  },
+  {
+    "name": "10-road-body",
+    "eval": "see('frame',2.7,.1,0,43,0,.9,0)",
+    "wait": 400
+  },
+  {
+    "name": "11-road-pedals",
+    "eval": "see('frame',.96,-.15,.21,36,0,.28,.17)",
+    "wait": 400
+  },
+  {
+    "name": "12-road-back",
+    "eval": "see('torso',-.54,.18,.82,45,0,.26,-.12)",
+    "wait": 400
+  },
+  {
+    "name": "13-turn-chase",
+    "eval": "mode('chase',{throttle:1,steer:.65})",
+    "wait": 1750,
+    "teleport": [
+      -382.1,
+      809,
+      -1.745
+    ]
+  },
+  {
+    "name": "14-turn-first",
+    "eval": "mode('first',{throttle:1,steer:.65})",
+    "wait": 1350
+  },
+  {
+    "name": "15-turn-top",
+    "eval": "see('handL',0.05,0.54,-0.045)",
+    "wait": 400
+  },
+  {
+    "name": "15-turn-side",
+    "eval": "see('handL',-0.57,0.04,0.01)",
+    "wait": 400
+  },
+  {
+    "name": "15-turn-front",
+    "eval": "see('handL',0,0.02,-0.56)",
+    "wait": 400
+  },
+  {
+    "name": "15-turn-quarter",
+    "eval": "see('handL',-0.36,-0.22,-0.33)",
+    "wait": 400
+  },
+  {
+    "name": "16-turn-arms",
+    "eval": "see('frame',.22,.39,-1.25,48,0,1.25,-.1)",
+    "wait": 400
+  },
+  {
+    "name": "17-turn-right",
+    "eval": "see('handR',.53,.1,-.12,28,0,.065,0)",
+    "wait": 400
+  },
+  {
+    "name": "18-stairs",
+    "eval": "mode('chase')",
+    "wait": 1400,
+    "teleport": [
+      -8.4,
+      -873,
+      0.2
+    ]
+  },
+  {
+    "name": "19-push-chase",
+    "eval": "mode('chase',{throttle:1})",
+    "wait": 9000
+  },
+  {
+    "name": "20-push-first",
+    "eval": "mode('first',{throttle:1})",
+    "wait": 1350
+  },
+  {
+    "name": "21-push-saddle-top",
+    "eval": "see('handR',0.05,0.54,-0.045)",
+    "wait": 400
+  },
+  {
+    "name": "21-push-saddle-side",
+    "eval": "see('handR',0.57,0.04,0.01)",
+    "wait": 400
+  },
+  {
+    "name": "21-push-saddle-front",
+    "eval": "see('handR',0,0.02,-0.56)",
+    "wait": 400
+  },
+  {
+    "name": "21-push-saddle-quarter",
+    "eval": "see('handR',0.36,-0.22,-0.33)",
+    "wait": 400
+  },
+  {
+    "name": "22-push-bar-top",
+    "eval": "see('handL',0.05,0.54,-0.045)",
+    "wait": 400
+  },
+  {
+    "name": "22-push-bar-side",
+    "eval": "see('handL',-0.57,0.04,0.01)",
+    "wait": 400
+  },
+  {
+    "name": "22-push-bar-front",
+    "eval": "see('handL',0,0.02,-0.56)",
+    "wait": 400
+  },
+  {
+    "name": "22-push-bar-quarter",
+    "eval": "see('handL',-0.36,-0.22,-0.33)",
+    "wait": 400
+  },
+  {
+    "name": "23-push-body",
+    "eval": "see('frame',-2.35,.1,-1,47,-.2,.9,0)",
+    "wait": 400
+  },
+  {
+    "name": "24-push-shoulders",
+    "eval": "see('frame',-1,.5,.49,48,-.23,1.23,0)",
+    "wait": 400
+  }
+]

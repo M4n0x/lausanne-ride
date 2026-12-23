@@ -8,12 +8,18 @@
 // roads < markings. Same-material overlaps (junctions) are identical colour + identical terrain normal,
 // so they cannot flicker visibly.
 
-export const OFF = 0.06;          // m above terrain for draped ribbons
+// Draped ground surfaces sit ON the heightfield (the bike, cars and people stand on it: a 6-10 cm lift made
+// the tyres sink into the asphalt, QA w9 gare-11). Order against the terrain and between surfaces comes
+// from the material's depth bias (index.js: polygonOffset + per-level view-space pull), plus LV per level.
+export const OFF = 0.0;            // m above terrain for draped ribbons
+export const LV = 0.0015;          // m per render level (asphalt 4 → 6 mm, paint 6 → 9 mm + PAINT_UP)
+export const PAINT_UP = 0.006;     // paint over the surface it is laid on
+export const DECK_UP = 0.012;      // riding surface over a deck's collision height (bridges.json ys)
 export const STEP = 2.0;          // max sample spacing along lines (m) = terrain grid
 const SIMPLIFY_TOL = 0.04;        // drop samples whose height is linear within this (m)
 
 export const GROUPS = ['asphalt', 'sidewalk', 'gravel', 'pavers', 'steps', 'wood', 'curb', 'markings', 'structure',
-  'ashlar', 'concrete', 'steel', 'iron'];
+  'ashlar', 'concrete', 'steel', 'iron', 'slabs'];
 // geometry groups with a per-vertex colour (tint for the textured bridge stone / concrete)
 const COLOR_GROUPS = new Set(['markings', 'structure', 'ashlar', 'concrete', 'steel', 'iron']);
 
@@ -21,6 +27,8 @@ const MOTOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 
   'living_street', 'service', 'busway', 'primary_link', 'secondary_link', 'tertiary_link', 'road', 'track',
   'construction', 'trunk_link', 'motorway_link']);
 import { buildNamedBridge, bridgeLayout } from './bridges.js';
+import { buildMarkings } from './markings.js';
+import { SurfaceGrid, paintField } from './surface.js';
 
 const STONE = new Set(['sett', 'paving_stones', 'cobblestone', 'unhewn_cobblestone', 'stone', 'grass_paver',
   'paving_stones:30', 'concrete:plates']);
@@ -154,7 +162,10 @@ export function wayStyle(w, hints) {
     const centre = CENTRE_LINE.has(k) && !w.oneway && w.laneMarkings !== false && w.width >= 6;
     return { type: 'ribbon', mat: 'asphalt', level: k === 'service' || k === 'track' ? 3 : 4, centre };
   }
-  if (k === 'pedestrian') return { type: 'ribbon', mat: s && !SETT.has(s) && s !== 'paved' ? 'sidewalk' : 'pavers', level: 2 };
+  // inside a paved square (any material, pipeline/roads/build_roads.py build_areas): the square is the
+  // surface — a ribbon on it would z-fight with it
+  if (hints.inSlabs?.has(w.id) || hints.inArea?.has(w.id)) return null;
+  if (k === 'pedestrian') return { type: 'ribbon', mat: s === 'asphalt' ? 'asphalt' : s && !SETT.has(s) && s !== 'paved' ? 'sidewalk' : 'pavers', level: 2 };
   if (hints.inSquare.has(w.id) || SETT.has(s)) return { type: 'ribbon', mat: 'pavers', level: 2 };
   if (UNPAVED.has(s) || ((k === 'path' || k === 'bridleway') && !s)) return { type: 'ribbon', mat: 'gravel', level: 0 };
   return { type: 'ribbon', mat: 'sidewalk', level: 1 };
@@ -228,16 +239,20 @@ export function ribbon(geo, hf, pts, width, level, ys = null, uvScale = 0.25) {
 
   const wide = width > 4.5;
   const cols = wide ? 3 : 2;
-  const off = OFF + level * 0.004;
+  const off = OFF + level * LV;
   const H = new Float64Array(S.length * cols);
   for (let k = 0; k < S.length; k++) {
     const p = S[k];
     if (ys) {
-      for (let c = 0; c < cols; c++) H[k * cols + c] = p.y + 0.04 + level * 0.004;
+      for (let c = 0; c < cols; c++) H[k * cols + c] = p.y + DECK_UP + level * LV;
     } else {
-      H[k * cols] = hf.getHeight(p.x + p.mx * hw, p.z + p.mz * hw) + off;
-      H[k * cols + 1] = hf.getHeight(p.x - p.mx * hw, p.z - p.mz * hw) + off;
-      if (wide) H[k * cols + 2] = hf.getHeight(p.x, p.z) + off;
+      // edges follow the ground, but not up a terrace or wall beside the way (Route Hélène-Monastier along
+      // the Grand-Pont: the east edge climbed 1.3–3 m onto the bridge-side ground): cross slope ≤ ~15 %
+      const hc = hf.getHeight(p.x, p.z) + off, cross = 0.15 * hw + 0.1;
+      const clampE = (h) => Math.min(hc + cross, Math.max(hc - cross, h));
+      H[k * cols] = clampE(hf.getHeight(p.x + p.mx * hw, p.z + p.mz * hw) + off);
+      H[k * cols + 1] = clampE(hf.getHeight(p.x - p.mx * hw, p.z - p.mz * hw) + off);
+      if (wide) H[k * cols + 2] = hc;
     }
   }
   // simplify: drop non-vertex samples whose heights are linear between neighbours
@@ -289,8 +304,8 @@ export function ribbon(geo, hf, pts, width, level, ys = null, uvScale = 0.25) {
 export function disc(geo, hf, x, z, r, level, y = null, uvScale = 0.25) {
   const seg = r > 4 ? 14 : r > 2 ? 10 : 6;
   const nrm = { x: 0, y: 1, z: 0 };
-  const off = OFF + level * 0.004;
-  const vy = (px, pz) => (y !== null ? y + 0.04 + level * 0.004 : hf.getHeight(px, pz) + off);
+  const off = OFF + level * LV;
+  const vy = (px, pz) => (y !== null ? y + DECK_UP + level * LV : hf.getHeight(px, pz) + off);
   const put = (px, pz) => {
     if (y !== null) { nrm.x = 0; nrm.y = 1; nrm.z = 0; } else hf.getNormal(px, pz, nrm);
     return geo.v(px, vy(px, pz), pz, nrm.x, nrm.y, nrm.z, px * uvScale, pz * uvScale, level);
@@ -305,12 +320,12 @@ export function disc(geo, hf, x, z, r, level, y = null, uvScale = 0.25) {
 }
 
 /** Dashed marking along a polyline (centre dashes, zebra bars). */
-export function dashes(geo, hf, pts, ys, { dash, gap, width, start = 0, end = 0, level = 6, color }) {
+export function dashes(geo, hf, pts, ys, { dash, gap, width, start = 0, end = 0, level = 6, color, clip = null }) {
   const pl = polyline(pts, ys);
   if (pl.L < dash) return;
   const hw = width / 2;
   const nrm = { x: 0, y: 1, z: 0 };
-  const off = OFF + level * 0.004 + 0.01;
+  const off = OFF + level * LV + PAINT_UP;
   const p = {};
   const period = dash + gap;
   // centre the pattern on the line
@@ -320,6 +335,10 @@ export function dashes(geo, hf, pts, ys, { dash, gap, width, start = 0, end = 0,
   const s0 = start + (usable - (count * period - gap)) / 2;
   for (let d = 0; d < count; d++) {
     const a = s0 + d * period;
+    if (clip) {   // zebra bars: only on the carriageway (not over the kerb onto the pavement / verge)
+      pl.at(a + dash / 2, p);
+      if (!clip(p.x, p.z)) continue;
+    }
     const sub = dash > 1.6 ? 2 : 1;
     let prev = null;
     for (let q = 0; q <= sub; q++) {
@@ -328,7 +347,7 @@ export function dashes(geo, hf, pts, ys, { dash, gap, width, start = 0, end = 0,
       const row = [];
       for (const u of (width > 3 ? [hw, 0, -hw] : [hw, -hw])) {
         const x = p.x + nx * u, z = p.z + nz * u;
-        const y = ys ? p.y + 0.05 + level * 0.004 : hf.getHeight(x, z) + off;
+        const y = ys ? p.y + DECK_UP + PAINT_UP + level * LV : hf.getHeight(x, z) + off;
         if (ys) { nrm.x = 0; nrm.y = 1; nrm.z = 0; } else hf.getNormal(x, z, nrm);
         row.push(geo.v(x, y, z, nrm.x, nrm.y, nrm.z, 0, 0, level, color));
       }
@@ -346,15 +365,43 @@ export function stairs(geo, hf, pts, ys, width, stepCount) {
   if (stepCount && pl.L / stepCount > 0.22 && pl.L / stepCount < 0.9) n = stepCount;
   const hw = width / 2;
   const p = {};
+  // a switchback stair (flight, turn > 100°, flight back: slopes-02 by the M2 overpass) climbs evenly
+  // from end to end; the heightfield across its folded flights is meaningless
+  let fold = false;
+  const segs = [];
+  for (let i = 0; i + 3 < pts.length; i += 2) {
+    const dx = pts[i + 2] - pts[i], dz = pts[i + 3] - pts[i + 1], l = Math.hypot(dx, dz) || 1;
+    segs.push([dx / l, dz / l]);
+  }
+  // (a turn > 100°, or two turns in a row that send the stair back the way it came)
+  for (let i = 1; !ys && i < segs.length; i++) {
+    const c1 = segs[i - 1][0] * segs[i][0] + segs[i - 1][1] * segs[i][1];
+    const c2 = i > 1 ? segs[i - 2][0] * segs[i][0] + segs[i - 2][1] * segs[i][1] : 1;
+    if (c1 < -0.17 || c2 < -0.5) fold = true;
+  }
+  if (fold) {
+    // one straight flight per leg, climbing evenly by arc length from end to end
+    const y0 = hf.getHeight(pts[0], pts[1]), y1 = hf.getHeight(pts[pts.length - 2], pts[pts.length - 1]);
+    let acc = 0;
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const l = Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]);
+      const ya = y0 + ((y1 - y0) * acc) / pl.L, yb = y0 + ((y1 - y0) * (acc + l)) / pl.L;
+      acc += l;
+      stairs(geo, hf, pts.slice(i, i + 4), [ya, yb], width, stepCount ? Math.max(1, Math.round((stepCount * l) / pl.L)) : 0);
+    }
+    return;
+  }
+  const y0 = 0, y1 = 0;
   const B = []; // boundaries: {x,z,nx,nz,hl,hr}
   for (let k = 0; k <= n; k++) {
     pl.at((pl.L * k) / n, p);
     const nx = -p.tz, nz = p.tx;
     const xl = p.x + nx * hw, zl = p.z + nz * hw, xr = p.x - nx * hw, zr = p.z - nz * hw;
-    const hl = ys ? p.y : hf.getHeight(xl, zl), hr = ys ? p.y : hf.getHeight(xr, zr);
+    const yf = y0 + ((y1 - y0) * k) / n;
+    const hl = ys ? p.y : fold ? yf : hf.getHeight(xl, zl), hr = ys ? p.y : fold ? yf : hf.getHeight(xr, zr);
     B.push({ x: p.x, z: p.z, tx: p.tx, tz: p.tz, xl, zl, xr, zr, hl, hr });
   }
-  const o = OFF + 0.01;
+  const o = OFF + 0.006;
   const lv = 2;
   for (let k = 0; k < n; k++) {
     const a = B[k], b = B[k + 1];
@@ -394,7 +441,7 @@ export function decodeAreas(buf) {
   for (let g = 0; g < groups; g++) heads.push([dv.getInt32(4 + g * 12, true), dv.getInt32(8 + g * 12, true), dv.getInt32(12 + g * 12, true)]);
   let off = 4 + groups * 12;
   const out = {};
-  const names = ['pavers', 'asphalt'];
+  const names = ['pavers', 'asphalt', 'slabs', 'gravel'];
   for (const [mat, nv, nt] of heads) {
     const xz = new Int16Array(buf.slice(off, off + nv * 4));
     off += nv * 4; if (off % 4) off += 4 - (off % 4);
@@ -402,18 +449,25 @@ export function decodeAreas(buf) {
     off += nt * 12;
     out[names[mat]] = { xz, idx };
   }
+  // trailer: slab course direction per 'slabs' vertex (uint16, 0..65535 = 0..pi)
+  if (out.slabs && off + 4 + out.slabs.xz.length <= buf.byteLength && dv.getUint32(off, true) === 0x31474e41) {
+    const a = new Uint16Array(buf.slice(off + 4, off + 4 + out.slabs.xz.length));
+    out.slabs.angle = Float32Array.from(a, (v) => (v / 65535) * Math.PI);
+  }
   return out;
 }
 
 export function areas(geo, hf, a, level, uvScale = 0.25) {
   const base = geo.n;
   const nrm = { x: 0, y: 1, z: 0 };
-  const off = OFF + level * 0.004;
+  const off = OFF + level * LV;
   for (let i = 0; i < a.xz.length / 2; i++) {
     const x = a.xz[2 * i] / 20, z = a.xz[2 * i + 1] / 20;
     hf.getNormal(x, z, nrm);
+    if (a.angle) geo.seed = a.angle[i];   // slabs: course direction in info.x
     geo.v(x, hf.getHeight(x, z) + off, z, nrm.x, nrm.y, nrm.z, x * uvScale, z * uvScale, level);
   }
+  geo.seed = 0;
   for (let i = 0; i < a.idx.length; i += 3) geo.t(base + a.idx[i], base + a.idx[i + 1], base + a.idx[i + 2]);
 }
 
@@ -473,8 +527,7 @@ export async function planCurbs(roads, hints, areaData = null, tick = null) {
     }
     if (motor && CURB_KINDS.has(w.kind) && st.mat === 'asphalt' && !w.tunnel) cand.push(w);
   }
-  const sq = areaData?.pavers;
-  if (sq) for (let i = 0; i < sq.xz.length / 2; i++) { const x = sq.xz[2 * i] / 20, z = sq.xz[2 * i + 1] / 20; ped.add(x, z, x, z, 0, { x, z, hw: 1 }); }
+  for (const sq of [areaData?.pavers, areaData?.slabs]) if (sq) for (let i = 0; i < sq.xz.length / 2; i++) { const x = sq.xz[2 * i] / 20, z = sq.xz[2 * i + 1] / 20; ped.add(x, z, x, z, 0, { x, z, hw: 1 }); }
 
   const out = new Map();
   const p = {};
@@ -529,8 +582,8 @@ export async function planCurbs(roads, hints, areaData = null, tick = null) {
 export function curbRun(geo, hf, run, level, deck) {
   const S = run.samples;
   const H = CURB_H, W = CURB_W;
-  const base = (s) => (deck ? s.y + 0.04 + level * 0.004 : hf.getHeight(s.x, s.z) + OFF + level * 0.004);
-  const back = (s) => (deck ? base(s) : hf.getHeight(s.x + s.ox * W, s.z + s.oz * W) + OFF + 0.004);
+  const base = (s) => (deck ? s.y + DECK_UP + level * LV : hf.getHeight(s.x, s.z) + OFF + level * LV);
+  const back = (s) => (deck ? base(s) : hf.getHeight(s.x + s.ox * W, s.z + s.oz * W) + OFF + LV);
   // keep samples where the line or the heights bend
   const keep = [0];
   for (let k = 1; k < S.length - 1; k++) {
@@ -845,15 +898,21 @@ export function busStopZigzag(geo, hf, pts, hw, { t, side }) {
     }
     prev = cur;
   }
+  // 6.21: the zigzag is closed by a bar across at each end
+  for (const s of [a, a + len]) {
+    pl.at(s, p);
+    const l0 = side * (hw - 0.3), l1 = side * (hw - 1.3);
+    dashes(geo, hf, [p.x - p.tz * l0, p.z + p.tx * l0, p.x - p.tz * l1, p.z + p.tx * l1], null, { dash: 0.999, gap: 0, width: 0.15, level: 6, color: COLORS.yellow });
+  }
 }
 
-export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn = null, budgetMs = 12, skipSteps = null, busStops = null }) {
+export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn = null, budgetMs = 12, skipSteps = null, busStops = null, markings = null }) {
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   let t0 = now();
   const tick = async () => { if (yieldFn && now() - t0 > budgetMs) { await yieldFn(); t0 = now(); } };
   const geos = {};
   for (const g of GROUPS) geos[g] = new Geo(COLOR_GROUPS.has(g));
-  const hints = { inSquare: new Set(render?.inSquare || []), lift: new Set(render?.lift || []) };
+  const hints = { inSquare: new Set(render?.inSquare || []), inSlabs: new Set(render?.inSlabs || []), inArea: new Set(render?.inArea || []), lift: new Set(render?.lift || []) };
   const stats = { ways: 0, ribbons: 0, steps: 0, zebras: 0, centre: 0, discs: 0, structures: 0 };
 
   // junction bookkeeping
@@ -878,9 +937,11 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
     if (!inside(x, z)) return;
     const nrm = { x: 0, y: 1, z: 0 };
     hf.getNormal(x, z, nrm);
-    decals.push(x, hf.getHeight(x, z) + OFF + level * 0.004 + 0.006, z, heading, type, nrm.x, nrm.z);
+    decals.push(x, hf.getHeight(x, z) + OFF + level * LV + 0.004, z, heading, type, nrm.x, nrm.z);
   };
   const stopsByWay = snapBusStops(roads, busStops, hints);
+  const markedCentre = new Set(markings?.centre || []);   // lane lines laid out by pipeline/roads/markings.py
+  const paintJobs = [];   // paint is laid after all ground surfaces (see SurfaceGrid below)
   for (const w of roads.ways) {
     const st = wayStyle(w, hints);
     if (!st) continue;
@@ -899,7 +960,8 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
     if (!clipped) continue;
     if (clipped !== true) { pts = clipped.pts; ys = clipped.ys; }
     if (st.type === 'zebra') {
-      dashes(geos.markings, hf, pts, ys, { dash: 0.5, gap: 0.5, width: 4.0, start: 0.4, end: 0.4, level: 6, color: COLORS.yellow });
+      const zp = pts, zy = ys;
+      paintJobs.push((pf) => dashes(geos.markings, pf, zp, zy, { dash: 0.5, gap: 0.5, width: 4.0, start: 0.4, end: 0.4, level: 6, color: COLORS.yellow, clip: zy ? null : pf.onCarriageway }));
       stats.zebras++;
     } else if (st.type === 'steps') {
       // stair ways the heroes layer models itself (covered Escaliers du Marché): no second stair mesh
@@ -940,11 +1002,13 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
         }
       }
       for (const stop of (!ys && stopsByWay.get(w.id)) || []) {
-        busStopZigzag(geos.markings, hf, pts, w.width / 2, stop);
+        const bp = pts, hw = w.width / 2;
+        paintJobs.push((pf) => busStopZigzag(geos.markings, pf, bp, hw, stop));
         stats.busStops = (stats.busStops || 0) + 1;
       }
-      if (st.centre) {
-        dashes(geos.markings, hf, pts, ys, { dash: 3, gap: 5, width: 0.15, start: 4, end: 4, level: 6, color: COLORS.white });
+      if (st.centre && !markedCentre.has(w.id)) {
+        const cp = pts, cy = ys;
+        paintJobs.push((pf) => dashes(geos.markings, pf, cp, cy, { dash: 3, gap: 5, width: 0.15, start: 4, end: 4, level: 6, color: COLORS.white }));
         stats.centre++;
       }
       const nn = w.nodes.length;
@@ -973,7 +1037,21 @@ export async function buildRoads({ roads, render, bridges, areaData, hf, yieldFn
   if (areaData) {
     if (areaData.pavers) areas(geos.pavers, hf, areaData.pavers, 1);
     if (areaData.asphalt) areas(geos.asphalt, hf, areaData.asphalt, 2.5);
+    if (areaData.slabs) areas(geos.slabs, hf, areaData.slabs, 2.6);   // over footpath ribbons, under carriageways
+    if (areaData.gravel) areas(geos.gravel, hf, areaData.gravel, 0.5);
   }
+  await tick();
+  // paint last, on the surfaces actually drawn (surface.js): crossings, bus stops, centre lines, and the
+  // Swiss markings (lanes, bus / cycle lanes, parking, stop and give-way lines, arrows, zone 30)
+  const grid = new SurfaceGrid(geos, ['asphalt', 'sidewalk', 'pavers', 'slabs', 'gravel', 'wood']);
+  await grid.build(tick);
+  const pf = paintField(hf, grid, OFF + 6 * LV + PAINT_UP);
+  for (let i = 0; i < paintJobs.length; i++) {
+    paintJobs[i](pf);
+    if ((i & 63) === 63) await tick();
+  }
+  const ms = await buildMarkings(geos.markings, pf, markings, inside, tick);
+  stats.markLines = ms.lines; stats.markGlyphs = ms.glyphs;
   await tick();
   // bridges
   for (const s of bridges?.structures || []) {

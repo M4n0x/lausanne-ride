@@ -1,0 +1,215 @@
+{
+ "ready": true,
+ "loadMs": 2771,
+ "state": "debug",
+ "timings": {
+  "boot": 0,
+  "heightfield": 36,
+  "layers": {
+   "rail": 11,
+   "metro": 12,
+   "signs": 15,
+   "boats": 15,
+   "grass": 16,
+   "people": 36,
+   "traffic": 58,
+   "docks": 68,
+   "props": 173,
+   "landmarks": 231,
+   "heroes": 276,
+   "hero-ouchy": 288,
+   "hero-gare": 297,
+   "audio": 331,
+   "hero-palud": 431,
+   "hero-flon": 434,
+   "trees": 469,
+   "horizon": 680,
+   "sky": 845,
+   "buildings": 890,
+   "terrain": 917,
+   "hero-stfrancois": 960,
+   "clouds": 1182,
+   "water": 1203,
+   "roads": 1350
+  },
+  "colliders": {
+   "traffic": 48,
+   "metro": 48,
+   "roads": 62,
+   "docks": 68,
+   "heroes": 275,
+   "rail": 276,
+   "hero-ouchy": 284,
+   "hero-gare": 297,
+   "hero-stfrancois": 302,
+   "hero-flon": 324,
+   "hero-palud": 332,
+   "props": 368,
+   "trees": 469,
+   "buildings": 596
+  },
+  "ready": 2459,
+  "warmup": 1019
+ },
+ "errors": [],
+ "frames": 1358,
+ "loaded": {
+  "requests": 168,
+  "bytes": 25515393,
+  "failed": 0
+ },
+ "render": {
+  "calls": 122,
+  "triangles": 4159096,
+  "geometries": 327,
+  "textures": 266
+ },
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+ "console": [],
+ "shots": [
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c01-rider-fp.png",
+   "calls": 169,
+   "triangles": 7115018,
+   "state": "ride",
+   "player": {
+    "x": -176.6,
+    "y": 428.8,
+    "z": -27.8,
+    "speed": 1.67
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c02-rider-pedalling.png",
+   "calls": 169,
+   "triangles": 7101413,
+   "state": "ride",
+   "player": {
+    "x": -190.6,
+    "y": 427.1,
+    "z": -15.7,
+    "speed": 7.51
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c03-rider-front-closeup.png",
+   "calls": 161,
+   "triangles": 5687672,
+   "state": "ride",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c03b-rider-front-cam.png",
+   "calls": 126,
+   "triangles": 4969323,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c04-p051-floating-slab.png",
+   "calls": 147,
+   "triangles": 5342391,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c05-p057-delices-bridge.png",
+   "calls": 128,
+   "triangles": 5660668,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c06-p057-m2-overpass-top.png",
+   "calls": 164,
+   "triangles": 5981146,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c07-p058-wall-blocking-path.png",
+   "calls": 110,
+   "triangles": 5066058,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c08-p087-overhang-wall.png",
+   "calls": 98,
+   "triangles": 4109101,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c09-p011-cam-clip-context.png",
+   "calls": 139,
+   "triangles": 5442054,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c10-p139-cam-clip-context.png",
+   "calls": 147,
+   "triangles": 4882232,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  },
+  {
+   "file": "reports/visual-qa/w9/slopes/custom/c11-elysee-park.png",
+   "calls": 122,
+   "triangles": 4159096,
+   "state": "debug",
+   "player": {
+    "x": -175.5,
+    "y": 428.9,
+    "z": -29.1,
+    "speed": 0
+   }
+  }
+ ]
+}

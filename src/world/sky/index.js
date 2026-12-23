@@ -25,15 +25,16 @@ export const SKY = {
   azimuth: 235, // ° clockwise from north (SW)
   elevation: 30, // ° above horizon
   toneMapping: 'camera', // 'camera' (CustomToneMapping, math.js cameraCurve) | 'agx' | 'aces' | 'neutral'  (URL ?tm=)
-  exposure: 1.8, // URL ?exposure= overrides (chosen against the reality pairs: shade p10 ≈ photos, sunlit plaster ~220–235, zenith ≈ (60–80,125–140,210–225))
+  exposure: 1.55, // URL ?exposure= overrides (Wave 9: shaded asphalt ~50–60 sRGB and readable, sunlit pale stone ≤ ~240, unclipped)
   disc: 1, // sun disc on/off in the background
   discMax: 3000, // cap of the disc radiance (half-float targets; it is white after tone mapping anyway)
-  envIntensity: Number(urlParams0().get('env')) || 0.7, // sky light in the IBL: physically 1, but the IBL has no sky occlusion in street canyons (AO only darkens contacts) → 0.7 (URL ?env=)
+  envIntensity: Number(urlParams0().get('env')) || 1.0, // the sky's own radiance in the IBL (diffuse + specular) — physically 1 (URL ?env=)
+  diffuseFill: Number(urlParams0().get('fill')) || 2.0, // × IBL irradiance only: skylight + the town's bounce light into the street (URL ?fill=)
   groundAlbedo: 0.22, // town + fields around the viewer (bounce light in the environment's lower half)
   envSkySaturation: 0.5, // saturation of the sky in the environment light (shade: grey with a cool tint, not blue)
-  skySaturation: Number(urlParams0().get('skysat')) || 1.4, // background dome grade, zenith (URL ?skysat=)
-  skyZenithGain: Number(urlParams0().get('skygain')) || 1.45, // background dome brightness towards the zenith
-  horizonSaturation: Number(urlParams0().get('hzsat')) || 0.7, // background dome saturation at the horizon (whiter)
+  skySaturation: Number(urlParams0().get('skysat')) || 1.3, // background dome grade, zenith (URL ?skysat=)
+  skyZenithGain: Number(urlParams0().get('skygain')) || 1.6, // background dome brightness towards the zenith
+  horizonSaturation: Number(urlParams0().get('hzsat')) || 0.55, // background dome saturation at the horizon (whiter)
   bounceAlbedo: 0.4, // façades around the viewer (warm bounce near the environment's horizon)
   shadowMap: 2048, // per cascade
 };
@@ -53,8 +54,8 @@ const apConsts = {
   msE: toLight(ground0.msGround),
 };
 const curve = { ...CAMERA_CURVE };
-for (const k of ['contrast', 'saturation']) if (Number(urlParams.get(k))) curve[k] = Number(urlParams.get(k)); // URL ?contrast= ?saturation=
-const chunkInfo = installSkyChunks(THREE, apConsts, { curve });
+for (const k of ['contrast', 'saturation', 'shoulderStart', 'desaturation']) if (Number(urlParams.get(k))) curve[k] = Number(urlParams.get(k)); // URL ?contrast= ?saturation=
+const chunkInfo = installSkyChunks(THREE, apConsts, { curve, fill: SKY.diffuseFill });
 
 // ------------------------------------------------------------------ sky dome (samples the sky-view LUT)
 const SKY_VERT = /* glsl */`
@@ -90,7 +91,7 @@ void main() {
   if (uFlatGround > 0.5) {
     // background only (the env keeps the physical sky): a camera-like grade of the dome → a whiter horizon and a
     // deeper, lighter cyan-blue zenith (polariser-free photos of the Léman sky), not a grey-blue one
-    float w = smoothstep(0.02, 0.6, d.y);
+    float w = smoothstep(0.0, 0.85, d.y); // a broad gradient: hazy-white low, deep only high up
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = max(mix(vec3(l), col, mix(uHzSat, uBgSat, w)), 0.0) * mix(1.0, uBgGain, w);
   }

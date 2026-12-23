@@ -1,0 +1,127 @@
+[
+ {
+  "name": "warm",
+  "teleport": [
+   -693.4,
+   820.4,
+   -0.826
+  ],
+  "wait": 6000
+ },
+ {
+  "name": "ouchy-15",
+  "teleport": [
+   -693.4,
+   820.4,
+   -0.826
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 4000
+ },
+ {
+  "name": "stfrancois-20",
+  "teleport": [
+   -140.1,
+   -617.7,
+   2.369
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 5000
+ },
+ {
+  "name": "flon-15-x15",
+  "cam": [
+   -265,
+   492,
+   -738,
+   -280,
+   481,
+   -708
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "flon-15-x02",
+  "cam": [
+   -255,
+   483,
+   -725,
+   -285,
+   483,
+   -695
+  ],
+  "wait": 2500
+ },
+ {
+  "name": "flon-15-p057",
+  "teleport": [
+   -234.3,
+   -753.9,
+   2.554
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 5000
+ },
+ {
+  "name": "flon-15-p056",
+  "teleport": [
+   -225.4,
+   -686.2,
+   1.685
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 4000
+ },
+ {
+  "name": "gare-18",
+  "teleport": [
+   -414.1,
+   -354.2,
+   1.787
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 5000
+ },
+ {
+  "name": "gare-18-right",
+  "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x, s.y + 1.65, s.z, s.x + rx * 14, s.y + 1.5, s.z + rz * 14); })()",
+  "wait": 1200
+ },
+ {
+  "name": "slopes-23",
+  "teleport": [
+   -399.5,
+   9.2,
+   0.217
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 5000
+ },
+ {
+  "name": "oldtown-25",
+  "teleport": [
+   -55,
+   -848,
+   1
+  ],
+  "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+  "wait": 5000
+ },
+ {
+  "name": "oldtown-25-rumine",
+  "cam": [
+   -68,
+   510,
+   -1070,
+   -12,
+   516,
+   -1048
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "limbs-ouchy",
+  "eval": "(()=>{const g=__game.ctx.heightfield.getHeight(-612,818);__game.setCamera(-618,g+1.55,826,-604,g+1.0,814);const c=__game.ctx.camera;c.fov=38;c.updateProjectionMatrix();})()",
+  "wait": 8000
+ }
+]
