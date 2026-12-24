@@ -24,7 +24,8 @@ The patches some reports mention are all applied and not kept here, except `wall
 | Front doors that float more than 30 cm over the street | 42 | 3 |
 | Blank façade panels | 147,000 m² | 59,000 m² |
 | Plates and lanterns without a wall behind them | not measured | 0 of 789 |
-| Tests | 397 | 454 |
+| Walls whose back ended over the ground behind them | 4.1 of 23.3 km (found at the end of wave 17) | 0 |
+| Tests | 397 | 455 |
 
 The bridge numbers include two footbridges that end on roof terraces, where nobody rides off (4 % of the points).
 
@@ -63,5 +64,7 @@ the triangles beside an opening do (`splitAtHoles`), and the ground is drawn las
   up to 3 m at its end, where a garage door should be.
 - Greenway 921499181 is 2 to 3 m too low over 250 m. The hospital's yards are coarse.
 - Building 2834 was drawn from the 2020 model and seems to be gone in 2025; building 2656 has the wrong colours.
+- On ordinary screens (pixel ratio 1), paving seen almost edge-on behind a parapet can show through it as a hairline: streets win 4
+  pixels against the ground (`GROUND_OFFSET`). Measured in 360 views: with less, the ground shows through the streets.
 - The rider's wrist bends too far at full left lock on stairs; in first person the sleeve hides most of the left hand there.
 - Measured on one Mac with Chrome only. No other browser and no weaker graphics card was at hand.

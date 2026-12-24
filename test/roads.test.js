@@ -176,15 +176,30 @@ test('Pont Bessières: deck at street level, arch springing over the m2 portals,
   assert.ok(Math.abs(top.y - m.y) < 0.3, `deck collider ${top.y} vs ${m.y}`);
 });
 
-test('render geometry fits the budget', async () => {
+/** Speed of this machine right now: ms for a fixed piece of work of the kind the street build does (small arrays, square roots, a map). */
+function yardstick() {
+  const t = performance.now(), map = new Map();
+  let sum = 0;
+  for (let i = 0; i < 1_000_000; i++) {
+    const p = [(i * 0.37) % 97, (i * 0.71) % 89, i % 13], k = (i * 7919) % 50_021, d = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2]), l = map.get(k);
+    sum += d;
+    if (l) l.push(d); else map.set(k, [d]);
+  }
+  assert.ok(sum > 0 && map.size === 50_021);
+  return performance.now() - t;
+}
+
+test('render geometry fits the budget', async (t) => {
   const [render, bridges, ab, busStops, mb] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadJSON('roads/busstops.json'), assets.loadBinary('roads/markings.json.gz')]);
   const markings = JSON.parse(new TextDecoder().decode(mb));
-  const t0 = performance.now();
+  const y0 = yardstick(), t0 = performance.now();
   const { stats, geos, curbs, decals } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf, busStops, markings });
-  const ms = performance.now() - t0;
+  const ms = performance.now() - t0, yards = ms / ((y0 + yardstick()) / 2);
+  t.diagnostic(`street build ${ms.toFixed(0)} ms, ${yards.toFixed(1)} yardsticks`);
   assert.ok(stats.triangles.total <= 680_000, `triangles ${stats.triangles.total}`);   // markings: detail tier (≤ 350 m)
   assert.ok(stats.ribbons > 3000 && stats.steps > 100 && stats.structures > 10, JSON.stringify(stats));
-  assert.ok(ms < 3000, `build ${ms} ms`);
+  // (w17) was 3 s, five times what a fast laptop needs and too little for a slow CI runner; 10.5 yardsticks alone, 9.7-11.1 inside the whole suite
+  assert.ok(yards < 25, `build ${ms.toFixed(0)} ms = ${yards.toFixed(1)} yardsticks`);
   // Swiss markings (pipeline/roads/markings.py): every kind is there
   const ms6 = markings.stats;
   for (const k of ['laneLines', 'busLanes', 'cycleLanes', 'zebraNodes', 'stopLines', 'giveWay', 'arrows', 'zone30', 'parkingBays', 'parkingSpaces']) assert.ok(ms6[k] > 10, `${k} ${ms6[k]}`);

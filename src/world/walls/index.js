@@ -19,12 +19,27 @@ const BEHIND = 0.3; // m: a wall right behind a building's façade (`g`); its co
 // (w16) A second sheet inside each wall and around each tunnel, for the shadow map only. A thin shell shades what touches it no
 // closer than the map's bias: a line of sunlight ran along the foot of every wall in its own shade and along the tunnels' edges.
 const CORE = 0.3, SKIN = 0.6; // m behind the face
+const BACK = 1.3, UNDER = 0.2; // m: a wall's back goes this far down below its coping, or this far into the ground behind where that is lower (w17)
 const BED = 2.6; // m under the lake's surface: its bed is drawn that deep (terrain/geometry.js LAKE_DROP), a wall in the water goes down to it
 
 function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
+/** Lowest lower edge of a wall's back between its points p and q, so that no gap opens over the ground behind: [y at p, y at q]. */
+export function backFoot(ground, p, q, T) {
+  const S = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z))), Y = [];
+  for (let j = 0; j <= S; j++) {
+    const t = j / S, x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, nx = p.nx + (q.nx - p.nx) * t, nz = p.nz + (q.nz - p.nz) * t;
+    Y.push(Math.min(ground(x - nx * (T + 0.1), z - nz * (T + 0.1)), ground(x - nx * (T + 0.5), z - nz * (T + 0.5))));
+  }
+  const a = Y[0], b = Y[S];
+  let over = 0;
+  for (let j = 1; j < S; j++) over = Math.max(over, a + ((b - a) * j) / S - Y[j]);
+  return [a - over - UNDER, b - over - UNDER];
+}
+
 /** Build {position, normal, uv, color, wall, index} arrays for a list of walls (wall: see material.js).
- *  `ground` (x, z) => y: closes the step where the street lies higher than the floor of an open tunnel. */
+ *  `ground` (x, z) => y: closes the step where the street lies higher than the floor of an open tunnel, and the back of a wall
+ *  down to the ground behind it (w17: 4 of 23 km ended above it: a floating slab, or the bare frame of its coping). */
 export function buildWallArrays(walls, ground = null) {
   const o = { P: [], N: [], U: [], C: [], W: [], I: [], v: 0 };
   let tint = [1, 1, 1], seed = 0;
@@ -173,7 +188,8 @@ export function buildWallArrays(walls, ground = null) {
       quad(at(q, o2, cq), at(p, o2, cp), at(p, o2, p.yt), at(q, o2, q.yt), m,
         [[uq, cq / tile], [up, cp / tile], [up, p.yt / tile], [uq, q.yt / tile]], [ct, ct, ct, ct]);
       // back face, buried ~1 m into the high ground (or down to the way behind a parapet); up behind its lip to the top as well (w17)
-      const bp = cp - 1.3, bq = cq - 1.3;
+      const [gp, gq] = ground ? backFoot(ground, p, q, T) : [Infinity, Infinity], lintel = tunnel ? w.y0 + w.open[1] + 0.1 : -Infinity; // (never across an opening)
+      const bp = Math.max(lintel, Math.min(cp - BACK, gp)), bq = Math.max(lintel, Math.min(cq - BACK, gq));
       if (!tunnel || w.railed) quad(at(q, -T, bq), at(p, -T, bp), at(p, -T, p.yt), at(q, -T, q.yt), m,
         [[uq, bq / tile], [up, bp / tile], [up, p.yt / tile], [uq, q.yt / tile]], [tone, tone, tone, tone]);
       s0 = s1;
@@ -189,7 +205,8 @@ export function buildWallArrays(walls, ground = null) {
       const rx = -d[2], rz = d[0];
       const fr = (f[0] - e.x) * rx + (f[1] - e.z) * rz > 0;
       const [r, l] = fr ? [bk, f] : [f, bk]; // f on the +(rx, rz) side = the viewer's left
-      const yb = e.yb, yt = e.yt, c0 = tone * 0.9;
+      const low = (o) => ground(e.x + d[0] * 0.1 - e.nx * o, e.z + d[2] * 0.1 - e.nz * o) - UNDER;
+      const yb = ground ? Math.min(e.yb, low(0), low(T / 2), low(T)) : e.yb, yt = e.yt, c0 = tone * 0.9;
       quad([l[0], yb, l[1]], [r[0], yb, r[1]], [r[0], yt, r[1]], [l[0], yt, l[1]], d,
         [[0, yb / tile], [(T + 0.12) / tile, yb / tile], [(T + 0.12) / tile, yt / tile], [0, yt / tile]], [c0, c0, c0, c0]);
     }
@@ -210,6 +227,15 @@ export function buildWallArrays(walls, ground = null) {
       quadN(Pt(-Lh, -CORE, yb), Pt(-h - 0.1, -CORE, yb), Pt(-h - 0.1, -CORE, cp), Pt(-Lh, -CORE, cp), n, 0, tl);
       quadN(Pt(h + 0.1, -CORE, yb), Pt(Lh, -CORE, yb), Pt(Lh, -CORE, cp), Pt(h + 0.1, -CORE, cp), n, 0, tl);
       if (cp > yo + 0.1) quadN(Pt(-h - 0.1, -CORE, yo + 0.1), Pt(h + 0.1, -CORE, yo + 0.1), Pt(h + 0.1, -CORE, cp), Pt(-h - 0.1, -CORE, cp), n, 0, tl);
+      // its back, where the ground behind the headwall lies under the coping (w17: an empty frame in the street); clear of the opening
+      const [ga, gb] = ground && !w.railed ? backFoot(ground, a, b, T) : [Infinity, Infinity];
+      if (Math.min(ga, gb) + UNDER < cp - 0.02) {
+        const g = (l) => Math.min(ga + ((gb - ga) * (l + Lh)) / ul, cp);
+        quadN(Pt(-Lh, -T, g(-Lh)), Pt(-h, -T, g(-h)), Pt(-h, -T, a.yt), Pt(-Lh, -T, a.yt), m, tf, tl);
+        quadN(Pt(h, -T, g(h)), Pt(Lh, -T, g(Lh)), Pt(Lh, -T, a.yt), Pt(h, -T, a.yt), m, tf, tl);
+        const top = Math.max(yo + 0.1, Math.min(g(-h), g(h)));
+        if (a.yt > top) quadN(Pt(-h, -T, top), Pt(h, -T, top), Pt(h, -T, a.yt), Pt(-h, -T, a.yt), m, tf, tl);
+      }
       const yf = w.thru ? y0 : y0 + 0.03; // its threshold: up to the floor inside (there was a slit under that floor's edge)
       quadN(Pt(-h, 0, yb), Pt(h, 0, yb), Pt(h, 0, yf), Pt(-h, 0, yf), n, tf * 0.8, tl);
       if (w.thru) { // the barrel (its own entry) runs from here to the far mouth

@@ -257,6 +257,7 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   banks beside streets, drops beside streets (with a parapet) and road tunnel portals; terrain stage 12
   (`pipeline/terrain/condition_corridors.py`) steps the ground under each wall, and `cut.js` cuts the height grid
   along its face, for `getHeight()` and the mesh alike. Weather, joints and ivy: `src/world/walls/material.js`.
+  A wall is drawn from its outside only; its back and ends reach down to the ground they stand on (`backFoot`, w17).
   Order and rules: `pipeline/walls/README.md`. Walls never stand on a way: a way crossing a wall line gets a
   gap. Colliders: `src/world/walls/colliders.js` (drop walls block both ways; bank walls let a rider on
   the high side roll off).

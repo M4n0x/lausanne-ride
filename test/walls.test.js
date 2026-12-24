@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { parseWalls } from '../src/world/walls/format.js';
+import { parseWalls, THICK } from '../src/world/walls/format.js';
 import { buildWallArrays } from '../src/world/walls/index.js';
 import { registerColliders } from '../src/world/walls/colliders.js';
 import { Heightfield } from '../src/core/heightfield.js';
@@ -95,6 +95,47 @@ test('walls: no sky under the coping, seen from below on either side and at a tu
       assert.ok(hit(o, [0, 1, -s * side]) < 2, `${name}, ${side > 0 ? 'front' : 'back'}: sky under the coping`);
     }
   }
+});
+
+// (w17) 4 of 23 km of walls ended over the ground behind them: slabs hanging over the paving at the Riponne, the bare frame of a
+// coping at the hospital and in the street above an underpass
+test('walls: the back and the ends of every wall reach the ground they stand on', async () => {
+  const hf = await Heightfield.load(), ground = (x, z) => hf.getHeight(x, z), open = [];
+  let checked = 0;
+  for (const w of walls) {
+    if (w.kind === 'barrel') continue;
+    const a = buildWallArrays([w], ground), mouth = w.kind === 'portal' && w.open && w.y0 != null, T = w.kind === 'portal' && !w.railed ? 0.8 : THICK;
+    /** Lowest point of the upright faces on the line A–B (plan) at the share t of its length. */
+    const lowest = (A, B, t) => {
+      const dx = B[0] - A[0], dz = B[1] - A[1], L2 = dx * dx + dz * dz;
+      let y = Infinity;
+      for (let i = 0; i < a.index.length; i += 3) {
+        const V = [0, 1, 2].map((k) => { const v = a.index[i + k] * 3, x = a.position[v] - A[0], z = a.position[v + 2] - A[1]; return [(x * dx + z * dz) / L2, a.position[v + 1], Math.abs(x * dz - z * dx) / Math.sqrt(L2)]; });
+        if (V.some((v) => v[2] > 0.01)) continue;
+        for (let k = 0; k < 3; k++) {
+          const [s0, y0] = V[k], [s1, y1] = V[(k + 1) % 3];
+          if (Math.min(s0, s1) <= t + 2e-3 && Math.max(s0, s1) >= t - 2e-3) y = Math.min(y, Math.abs(s1 - s0) < 1e-6 ? Math.min(y0, y1) : y0 + (y1 - y0) * Math.min(1, Math.max(0, (t - s0) / (s1 - s0))));
+        }
+      }
+      return y;
+    };
+    for (let k = 0; k + 1 < w.pts.length; k++) {
+      const p = w.pts[k], q = w.pts[k + 1], at = (e) => [e.x - e.nx * T, e.z - e.nz * T], L = Math.hypot(q.x - p.x, q.z - p.z), n = Math.ceil(L);
+      for (let j = 0; j <= n; j++) {
+        const t = j / n, x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, nx = p.nx + (q.nx - p.nx) * t, nz = p.nz + (q.nz - p.nz) * t;
+        if (mouth && Math.abs(L * t - L / 2) < w.open[0] / 2 + 0.2) continue; // its opening
+        const g = ground(x - nx * (T + 0.1), z - nz * (T + 0.1)), top = p.yt + (q.yt - p.yt) * t;
+        checked++;
+        if (g < top - 0.2 && lowest(at(p), at(q), t) > g + 0.02) { open.push(`${w.kind} ${w.id ?? ''} at (${x.toFixed(1)}, ${z.toFixed(1)})`); break; }
+      }
+    }
+    for (const [e, o] of [[w.pts[0], w.pts[1]], [w.pts[w.pts.length - 1], w.pts[w.pts.length - 2]]]) {
+      const L = Math.hypot(e.x - o.x, e.z - o.z), dx = (e.x - o.x) / L, dz = (e.z - o.z) / L, g = ground(e.x + dx * 0.1 - e.nx * T / 2, e.z + dz * 0.1 - e.nz * T / 2);
+      if (lowest([e.x + e.nx * 0.06, e.z + e.nz * 0.06], [e.x - e.nx * (T + 0.06), e.z - e.nz * (T + 0.06)], 0.5) > g + 0.02) open.push(`end of ${w.kind} ${w.id ?? ''} at (${e.x}, ${e.z})`);
+    }
+  }
+  assert.ok(checked > 20_000, `${checked} places`);
+  assert.equal(open.length, 0, `${open.length} open: ${open.slice(0, 8).join('; ')}`);
 });
 
 test('no wall stands where a metro train passes in the open (w14, Grancy and the m1)', () => {
