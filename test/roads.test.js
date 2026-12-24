@@ -1,14 +1,15 @@
 // Roads layer: data contract (ARCHITECTURE §6), bridge decks in the collision world, budgets.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders } from '../src/world/roads/colliders.js';
-import { buildRoads, busStopZigzag, decodeAreas, fitFootways, mouthField, offStreets, GROUPS, CURB_H, stationChain, stairs } from '../src/world/roads/build.js';
+import { buildRoads, decodeAreas, fitFootways, mouthField, offStreets, GROUPS, CURB_H, stationChain, stairs } from '../src/world/roads/build.js';
 import { paintField } from '../src/world/roads/surface.js';
-import { PaintMask } from '../src/world/roads/markings.js';
 import { bridgeLayout } from '../src/world/roads/bridges.js';
+import { WALLS_FILE, parseWalls } from '../src/world/walls/format.js';
 import { slowness } from './yardstick.js';
 
 const roads = await assets.loadJSON('roads/roads.json');
@@ -178,21 +179,24 @@ test('Pont Bessières: deck at street level, arch springing over the m2 portals,
 });
 
 test('render geometry fits the budget', async (t) => {
-  const [render, bridges, ab, busStops, mb] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadJSON('roads/busstops.json'), assets.loadBinary('roads/markings.json.gz')]);
+  const [render, bridges, ab, mb] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadBinary('roads/markings.json.gz')]);
   const markings = JSON.parse(new TextDecoder().decode(mb));
   const s0 = slowness(), t0 = performance.now();
-  const { stats, geos, curbs, decals } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf, busStops, markings });
+  const { stats, geos, curbs, decals } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf, markings });
   const ms = performance.now() - t0, slow = (s0 + slowness()) / 2;
   t.diagnostic(`street build ${ms.toFixed(0)} ms on a machine ${slow.toFixed(1)} times slower: ${(ms / slow).toFixed(0)} ms`);
-  assert.ok(stats.triangles.total <= 680_000, `triangles ${stats.triangles.total}`);   // markings: detail tier (≤ 350 m)
+  // (w18: 665,000 before the streets had their real width, kerbs on both sides and pavements that vary: 103 km of streets;
+  // kerbs, steps and markings, a third of it, are the detail tier: drawn up to 350 m)
+  const { curb, steps, markings: paint, total } = stats.triangles;
+  assert.ok(total <= 1_100_000 && total - curb - steps - paint <= 680_000, `triangles ${JSON.stringify(stats.triangles)}`);
   assert.ok(stats.ribbons > 3000 && stats.steps > 100 && stats.structures > 10, JSON.stringify(stats));
   assert.ok(ms / slow < 1800, `build ${ms.toFixed(0)} ms / ${slow.toFixed(1)}`);   // (w17) 620 ms
   // Swiss markings (pipeline/roads/markings.py): every kind is there
   const ms6 = markings.stats;
-  for (const k of ['laneLines', 'busLanes', 'cycleLanes', 'zebraNodes', 'stopLines', 'giveWay', 'arrows', 'zone30', 'parkingBays', 'parkingSpaces']) assert.ok(ms6[k] > 10, `${k} ${ms6[k]}`);
+  for (const k of ['laneRuns', 'centreRuns', 'busRuns', 'busSigns', 'taxiSigns', 'busStarts', 'cycleRuns', 'cycle2Runs', 'bicycles', 'bikeBoxes', 'redLanes', 'zigzags', 'zebras', 'stopLines', 'giveWay', 'arrows', 'zones', 'noStopping', 'noParking', 'parkingBays', 'parkingSpaces']) assert.ok(ms6[k] > 10, `${k} ${ms6[k]}`);
   assert.ok(stats.markLines > 1500 && stats.markGlyphs > 1000, `${stats.markLines} lines, ${stats.markGlyphs} glyphs`);
   const types = new Set(markings.glyphs.map((g) => g[0]));
-  for (const t of ['BUS', 'bike', 'tooth', 'tri', '30', 'ZONE', 'arrowS']) assert.ok(types.has(t), t);
+  for (const t of ['BUS', 'TAXI', 'bike', 'barrow', 'tooth', '30', 'ZONE', 'STOP', 'arrowS', 'arrowL', 'arrowR', 'arrowSL', 'arrowSR']) assert.ok(types.has(t), t);
   // slab squares: Place de la Navigation and the Esplanade du Flon are slabs, with a course direction
   const ad = decodeAreas(ab);
   assert.ok(ad.slabs && ad.slabs.angle && ad.slabs.angle.length === ad.slabs.xz.length / 2);
@@ -202,7 +206,7 @@ test('render geometry fits the budget', async (t) => {
   // every group the merged material knows about, with per-vertex way info for the shader
   for (const g of GROUPS) {
     const a = geos[g].arrays();
-    assert.equal(a.info.length, a.position.length, `info ${g}`);
+    assert.equal(a.info.length / 4, a.position.length / 3, `info ${g}`);
   }
   assert.ok(geos.wood.arrays().index.length > 0, 'surface=wood decks');
   // granite curbs where sidewalks meet carriageways: tens of km, 0.12–0.15 m high
@@ -218,8 +222,6 @@ test('render geometry fits the budget', async (t) => {
   assert.equal(decals.length % 7, 0);
   assert.ok(decals.length / 7 > 1000, `decals ${decals.length / 7}`);
   for (let i = 0; i < decals.length; i += 7) assert.ok(decals[i + 4] === 0 || decals[i + 4] === 1);
-  // yellow bus-stop zigzags on the carriageway next to most OSM stops
-  assert.ok(stats.busStops > busStops.stops.length * 0.4, `bus stops ${stats.busStops} / ${busStops.stops.length}`);
 });
 
 // QA w12 oldtown-01: through-tunnels (a walls portal at each mouth) run on the straight grade between the
@@ -235,7 +237,7 @@ test('through-tunnels run on the grade between their portals', async () => {
     for (let k = 1; k < w.ys.length; k++) assert.ok(Math.abs(w.ys[k] - w.ys[k - 1]) <= Math.abs(w.ys.at(-1) - w.ys[0]) + 0.01, `tunnel ${id} leaves its grade at ${k}`);
   }
   assert.ok(render.mouths.length >= 6, `mouths ${render.mouths.length}`);
-  const { geos } = await buildRoads({ roads: { ways: roads.ways.filter((w) => w.id === 23405137 || w.id === 27336568 || w.id === 544983837) }, render, bridges: { structures: [], decks: [] }, areaData: null, hf });
+  const { geos } = await buildRoads({ roads: { ways: roads.ways.filter((w) => w.id === 23405137 || w.id === 27336568 || w.id === 544983837) }, render: { ...render, corners: [], islands: [] }, bridges: { structures: [], decks: [] }, areaData: null, hf });
   // nothing of the Barre tunnel and its approaches stands more than 0.5 m over the floor grade near the mouths
   const P = geos.asphalt.arrays().position;
   // the road is drawn all the way through: no gap over 12 m between vertices from mouth to mouth
@@ -275,29 +277,63 @@ test('stairs are solid down to the ground: no tread floats on a cross slope (w14
   }
 });
 
+test('a street goes on from its bridge without a lip (w18: it cut through the crossing at the end of the Pont Chauderon)', async () => {
+  const [render, bridges] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json')]);
+  const road = mouthField(hf, render.mouths, render.lips), ramps = bridges.decks.filter((d) => String(d.id).startsWith('approach/lip/'));
+  assert.ok(render.lips.length >= 12 && ramps.length === render.lips.length, `${render.lips.length} ends, ${ramps.length} ramps`);
+  for (const [x, z, ux, uz, left, right, y, run] of render.lips) for (const f of [-0.7, -0.35, 0, 0.35, 0.7]) {
+    const t = f * (f < 0 ? left : right), at = (a) => road.getHeight(x + ux * a - uz * t, z + uz * a + ux * t);
+    assert.ok(at(0.01) > y - 0.02 && at(0.01) < y + 0.6, `${(at(0.01) - y).toFixed(2)} m at ${x}, ${z}, ${t.toFixed(1)} m across`);
+    if (Math.abs(f) < 0.5) for (let a = 0.01; a < run + 0.5; a += 0.25) assert.ok(Math.abs(at(a + 0.25) - at(a)) < 0.08, `a step ${a.toFixed(1)} m past the deck at ${x}, ${z}: ${(at(a + 0.25) - at(a)).toFixed(2)} m`);
+  }
+  // every carriageway that leaves a deck
+  const MOTOR = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service']), at = new Map();
+  for (const w of roads.ways) if (MOTOR.has(w.kind) && !w.tunnel) for (const n of [w.nodes[0], w.nodes.at(-1)]) at.set(n, [...(at.get(n) || []), w]);
+  const open = [];
+  for (const w of roads.ways) {
+    if (!MOTOR.has(w.kind) || !w.bridge || w.tunnel || !w.ys) continue;
+    for (const [i, j] of [[0, 1], [w.nodes.length - 1, w.nodes.length - 2]]) {
+      const on = at.get(w.nodes[i]).filter((o) => o !== w);
+      if (!on.length || on.some((o) => o.bridge)) continue;
+      const [x, z, px, pz] = [w.pts[2 * i], w.pts[2 * i + 1], w.pts[2 * j], w.pts[2 * j + 1]];
+      if (Math.abs(x) > 1249 || Math.abs(z) > 1499) continue;
+      const l = Math.hypot(x - px, z - pz), d = road.getHeight(x + ((x - px) / l) * 0.2, z + ((z - pz) / l) * 0.2) - w.ys[i];
+      if (d < -0.06) open.push(`${w.name || w.id}: ${d.toFixed(2)} m`);
+    }
+  }
+  assert.ok(open.length <= 1, open.join(', '));       // (a private drive over a cellar)
+});
+
 test('the ground does not show through the roads (w15: pale, green or cobbled patches on the asphalt)', async () => {
   const [render, bridges, areas] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz')]);
   const { geos } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(areas), hf });
   // in front of a tunnel mouth the ground is cut away over the road (build.js mouthField)
-  const mouth = mouthField(hf, render.mouths), over = [0, 0], where = new Map();
+  const mouth = mouthField(hf, render.mouths), over = [0, 0, 0], where = new Map();
+  // (beside the end of a wall the bank comes down over the edge of the paving, a square decimetre or two)
+  const ends = parseWalls(await assets.loadJSON(WALLS_FILE)).filter((w) => w.kind !== 'barrel').flatMap((w) => [w.pts[0], w.pts.at(-1)]);
+  let all = 0;
   for (const g of ['asphalt', 'sidewalk', 'pavers', 'slabs']) {
     const { position: P, index: I } = geos[g].arrays();
     for (let t = 0; t < I.length; t += 3) {
       const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
       const area = Math.abs((P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[c] - P[a]) * (P[b + 2] - P[a + 2])) / 2;
       const n = Math.max(1, Math.ceil(Math.sqrt(area / 0.25))), part = area / (n * (n + 1) / 2);
+      all += area;
       for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
         const u = (i + 1 / 3) / n, v = (j + 1 / 3) / n, at = (k) => P[a + k] + u * (P[b + k] - P[a + k]) + v * (P[c + k] - P[a + k]);
         const x = at(0), z = at(2), d = Math.min(hf.getHeight(x, z), mouth.getHeight(x, z)) - at(1);
         if (d < 0.04 || d > 0.6) continue;      // (more than 0.6 m: a street under a deck or in a tunnel)
         over[0] += part;
-        if (d > 0.08) { over[1] += part; const k = `${Math.round(x / 10) * 10},${Math.round(z / 10) * 10}`; where.set(k, (where.get(k) || 0) + part); }
+        if (d > 0.08 && ends.some((e) => Math.hypot(e.x - x, e.z - z) < 2.9)) over[2] += part;
+        else if (d > 0.08) { over[1] += part; const k = `${Math.round(x / 10) * 10},${Math.round(z / 10) * 10}`; where.set(k, (where.get(k) || 0) + part); }
       }
     }
   }
   const worst = [...where].sort((p, q) => q[1] - p[1]).slice(0, 5).map(([k, v]) => `${k}: ${v.toFixed(1)} m2`).join('; ');
-  assert.ok(over[0] < 300, `${over[0].toFixed(0)} m2 of road more than 4 cm under the ground`);
-  assert.ok(over[1] < 50, `${over[1].toFixed(0)} m2 of road more than 8 cm under the ground (${worst})`);
+  // (300 and 50 m2 of the 1.26 million before the streets had their real width, w18)
+  assert.ok(over[0] < 238e-6 * all, `${over[0].toFixed(0)} of ${all.toFixed(0)} m2 of road more than 4 cm under the ground`);
+  assert.ok(over[1] < 15e-6 * all, `${over[1].toFixed(0)} of ${all.toFixed(0)} m2 of road more than 8 cm under the ground (${worst})`);
+  assert.ok(over[2] < 0.02 * ends.length, `${over[2].toFixed(0)} m2 of it at ${ends.length} ends of walls`);
 });
 
 test('no path leads out over the lake (w15: harbour footway 68906789)', () => {
@@ -371,9 +407,9 @@ test('zebra bars stop at kerbs and islands (w15: Place du Tunnel)', () => {
   assert.deepEqual(pf.bar(0, 3, 1, 0, 1), []);
 });
 
-test('road paint: stencils stay between the lane lines, bus zigzags on the asphalt (w17)', async () => {
+test('road paint: stencils stay between the lane lines (w17)', async () => {
   const marks = await assets.loadJSON('roads/markings.json.gz');
-  // sample every painted lengthwise line; a ZONE / 30 stencil may not have one running through it
+  // sample every painted lengthwise line; no stencil may have one running through it
   const cells = new Map(), key = (x, z) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
   for (const l of marks.lines) if (l[1] < 0.3) for (let i = 5; i + 3 < l.length; i += 2) {
     const n = Math.ceil(Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]) / 0.4) || 1;
@@ -383,24 +419,21 @@ test('road paint: stencils stay between the lane lines, bus zigzags on the aspha
       cells.get(c).push(p);
     }
   }
-  let n = 0, crossed = 0;
+  const count = {}, crossed = {};
   for (const [name, x, z, dx, dz, len, wid] of marks.glyphs) {
-    if (name !== 'ZONE') continue;
-    n++;
+    if (!['ZONE', 'BUS', 'TAXI', 'STOP', 'bike'].includes(name)) continue;
+    count[name] = (count[name] || 0) + 1;
+    const cx = x + (dx * len) / 2, cz = z + (dz * len) / 2;
     let hit = false;
-    for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) for (const p of cells.get(key(x + a, z + b)) || []) {
-      const px = p[0] - x, pz = p[1] - z;
-      if (Math.abs(px * dx + pz * dz) < len / 2 && Math.abs(pz * dx - px * dz) < wid / 2 - 0.05) hit = true;
+    for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) for (const p of cells.get(key(cx + a, cz + b)) || []) {
+      const px = p[0] - cx, pz = p[1] - cz;
+      if (Math.abs(px * dx + pz * dz) < len / 2 && Math.abs(pz * dx - px * dz) < wid / 2 - 0.1) hit = true;
     }
-    if (hit) crossed++;
+    if (hit) crossed[name] = (crossed[name] || 0) + 1;
   }
-  assert.ok(n > 60, `ZONE stencils: ${n}`);
-  assert.ok(crossed <= 1, `ZONE stencils crossed by a line: ${crossed}`);     // one where two ways overlap at a junction
-  // the zigzag beside a 7 m street (kerb at 3.5 m, gutter from 3.14 m), and lane lines breaking at it
-  const xs = [], geo = { vert: (x) => xs.push(x) - 1, tri() {}, quad() {} }, mask = new PaintMask();
-  const rec = new Proxy(geo, { get: (t, k) => (k in t ? t[k] : (x) => (typeof x === 'number' && xs.push(x), 0)) });
-  busStopZigzag(rec, { getHeight: () => 0, getNormal: (x, z, o) => Object.assign(o || {}, { x: 0, y: 1, z: 0 }) }, [0, 0, 0, 60], 3.5, { t: 30, side: 1 }, mask);
-  const off = Math.max(...xs.map(Math.abs));
-  assert.ok(off > 2.5 && off < 3.14, `zigzag reaches ${off.toFixed(2)} m from the centre line`);
-  assert.ok(mask.hit(-2.45, 30) && !mask.hit(0, 30) && !mask.hit(-2.45, 55));
+  const { signs } = JSON.parse(await readFile(new URL('../pipeline/roads/street_survey.json', import.meta.url))), read = (k) => signs.filter((q) => q[0] === k).length;
+  for (const [k, least] of [['ZONE', 20], ['BUS', read('bus')], ['TAXI', read('taxi')], ['STOP', 9], ['bike', 450]]) {
+    assert.ok(count[k] >= least, `${k}: ${count[k]}`);
+    assert.ok((crossed[k] || 0) <= 0.02 * count[k], `${k} with a line through it: ${crossed[k]} of ${count[k]}`);
+  }
 });

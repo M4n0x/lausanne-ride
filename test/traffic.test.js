@@ -10,6 +10,7 @@ import { createTraffic, buildLanes, elPoint } from '../src/world/traffic/sim.js'
 import { addParkedColliders } from '../src/world/traffic/colliders.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { slowness } from './yardstick.js';
+import { pieces, edgeGap } from './spans.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -43,27 +44,21 @@ test('network: car carriageways only, right-hand lanes offset from the centrelin
   assert.ok(!near(-13, -867, 12), 'nothing on the Escaliers du Marché');
   assert.ok(!near(-300, -741, 20), "nothing on Place de l'Europe (Flon)");
   const { lanes } = buildLanes(NET);
+  const street = readJSON('public/data/roads/roads.json').ways.filter((w) => !w.tunnel && !w.area && kinds.has(w.kind)).flatMap(pieces);
+  const onStreet = (x, z) => street.some((p) => edgeGap(p, x, z) < -0.7);
   // a two-way lane sits right of its link's direction divider (x east, z south: right of (dx, dz) is (−dz, dx))
   let right = 0, checked = 0, outside = 0;
   for (const el of lanes) {
     const l = NET.links[el.link];
     if (!l.lf || !l.lb || el.len < 20) continue;
+    checked++;
+    // its middle and the middle of the nearest lane the other way: at least two metres apart, on the right side of each other
+    const nearest = (list) => Math.min(...list);
+    // (in a street less than four metres wide, as far apart as it allows: a car stays about a metre off either kerb)
+    if (l.at && nearest(l.at[0]) + nearest(l.at[1]) > Math.min(1.9, l.width - 2.1) - 0.05) right++;
     const p = {};
     elPoint(el, el.len / 2, p);
-    // nearest centreline segment
-    let best = Infinity, side = 0;
-    for (let i = 0; i + 3 < l.pts.length; i += 2) {
-      const x0 = l.pts[i], z0 = l.pts[i + 1], dx = l.pts[i + 2] - x0, dz = l.pts[i + 3] - z0, L2 = dx * dx + dz * dz;
-      const t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / L2));
-      const d = Math.hypot(p.x - x0 - dx * t, p.z - z0 - dz * t);
-      if (d < best) { best = d; side = ((-dz * (p.x - x0) + dx * (p.z - z0)) / Math.sqrt(L2)) * el.dir; }
-    }
-    // the divider between the directions sits where the lane counts put it (1 + 3 lanes: off the centreline)
-    const lw = Math.max(2.5, Math.min(3.4, l.width / (l.lf + l.lb)));
-    const nl = el.dir > 0 ? l.lf : l.lb, other = el.dir > 0 ? l.lb : l.lf;
-    checked++;
-    if (side - ((other - nl) * lw) / 2 > 0.8) right++;
-    if (best + lw / 2 > l.width / 2 + 0.5) outside++; // Rue Caroline: the 3rd lane of a 1 + 3 road off the kerb
+    if (!onStreet(p.x, p.z)) outside++;
   }
   assert.ok(checked > 200 && right / checked > 0.97, `right-hand lanes ${right}/${checked}`);
   assert.ok(outside / checked < 0.01, `lanes off the carriageway ${outside}/${checked}`);
@@ -77,14 +72,17 @@ test('parked cars: sensible count, off the carriageways, footways and dock spawn
   const CAR = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'busway']);
   const FOOT = new Set(['footway', 'cycleway', 'path', 'steps']);
   const CELL = 32, grid = new Map();
+  const add = ([x0, z0, x1, z1], room) => {
+    const k = `${Math.floor(x0 / CELL)},${Math.floor(z0 / CELL)}`;
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push([x0, z0, x1, z1, room]);
+  };
   for (const w of roads.ways) {
     if (w.tunnel || w.indoor || w.area || !(CAR.has(w.kind) || FOOT.has(w.kind))) continue;
-    for (let i = 0; i + 3 < w.pts.length; i += 2) {
-      const k = `${Math.floor(w.pts[i] / CELL)},${Math.floor(w.pts[i + 1] / CELL)}`;
-      if (!grid.has(k)) grid.set(k, []);
-      grid.get(k).push([w.pts[i], w.pts[i + 1], w.pts[i + 2], w.pts[i + 3], CAR.has(w.kind) ? w.width / 2 - 0.45 : 0.8]);
-    }
+    if (!(CAR.has(w.kind) && w.e)) for (const p of pieces(w)) add([p.x0, p.z0, p.x1, p.z1], CAR.has(w.kind) ? p.half - 0.45 : 0.8);
   }
+  // a surveyed kerb lies behind the parked cars: there the lanes stay free
+  for (const el of buildLanes(NET).lanes) for (let i = 0; i + 3 < el.pts.length; i += 2) add(el.pts.slice(i, i + 4), 1);
   let bad = 0;
   for (const c of PARKED) {
     const T = TYPES[c.type];
@@ -286,9 +284,15 @@ test('rider: teleporting onto a busy lane clears the cars around it, no car body
     const sh = Math.sin(c.heading), ch = Math.cos(c.heading), off = c.front - c.T.L / 2;
     return { x: c.x + sh * off, z: c.z - ch * off, dx: sh, dz: -ch, hl: c.bus ? c.front : c.T.L / 2, hw: c.T.W / 2 };
   };
-  let overlaps = 0, tries = 0;
-  for (const car of sim.cars.filter((c) => !c.bus && c.v > 3).slice(0, 6)) {
-    if (!sim.cars.includes(car)) continue;
+  let overlaps = 0, tries = 0, last = view;
+  const met = new Set();
+  while (tries < 6) {
+    // a car on its way now: those that drove at the start are gone or parked after a few landings
+    const next = () => sim.cars.find((c) => !c.bus && c.v > 3 && !met.has(c));
+    for (let i = 0; i < 60 * 30 && !next(); i++) sim.step(1 / 60, last);
+    const car = next();
+    if (!car) break;
+    met.add(car);
     // the bike lands 4 m ahead of a moving car, standing across its lane (QA teleports, a rider turning in)
     const sh = Math.sin(car.heading), ch = Math.cos(car.heading), ahead = car.front + 4;
     const bike = { x: car.x + sh * ahead, z: car.z - ch * ahead, y: car.y, heading: car.heading + Math.PI / 2, speed: 0 };
@@ -299,9 +303,10 @@ test('rider: teleporting onto a busy lane clears the cars around it, no car body
       for (const c of sim.cars) if (Math.hypot(c.x - bike.x, c.z - bike.z) < 15 && sat(bodyOf(c), bb)) overlaps++;
     }
     assert.ok(!sim.cars.includes(car) || Math.hypot(car.x - bike.x, car.z - bike.z) > 3, 'the car next to the landing spot was cleared');
-    sim.step(1 / 60, { x: bike.x, z: bike.z }, null); // rider gone (menu): the next landing is a new teleport
+    last = { x: bike.x, z: bike.z };
+    sim.step(1 / 60, last, null); // rider gone (menu): the next landing is a new teleport
   }
-  assert.ok(tries >= 3, `${tries} landings`);
+  assert.equal(tries, 6, `${tries} landings`);
   assert.equal(overlaps, 0, `car bodies overlapping the bike: ${overlaps} frames`);
 });
 

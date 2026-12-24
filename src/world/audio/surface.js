@@ -1,5 +1,6 @@
 // Lazy spatial hash over roads.json: what is under the wheels? (cosmetic only)
 import { wayRoughness, clamp } from './mapping.js';
+import { pieces } from '../roads/edges.js';
 
 const CELL = 24;
 
@@ -27,8 +28,7 @@ export function createSurfaceProbe(roads) {
       }
       add(x0, z0, x1, z1, { ring: p, rough });
     } else {
-      const half = clamp((w.width || 3) / 2, 1, 8);
-      for (let k = 0; k + 3 < p.length; k += 2) add(p[k], p[k + 1], p[k + 2], p[k + 3], { s: p.slice(k, k + 4), half, rough });
+      for (const { x0, z0, x1, z1, half } of pieces(w)) add(x0, z0, x1, z1, { s: [x0, z0, x1, z1], half: clamp(half, 1, 8), rough });
     }
   }
   return function roughness(x, z) {

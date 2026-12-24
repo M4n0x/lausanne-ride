@@ -94,11 +94,12 @@ export class SurfaceGrid {
  * getHeight + paintOff (build.js OFF + 6 LV + PAINT_UP), so with drop = paintOff − 6 mm every paint
  * vertex is ≥ 6 mm over whatever surface is drawn there (+ the level bias of the material). Also `bar(x, z, tx, tz, hw)`:
  * the parts [u0, u1] of a zebra bar, across the crossing line at (x, z), that lie on asphalt and clear of the kerbs
- * (`curbs`: [{ pts }], ctx.roads.curbs): no bars over islands, kerbs and pavements (w13 oldtown-30).
+ * (`curbs`: [{ pts }], ctx.roads.curbs): no bars over kerbs and pavements
+ * (w13 oldtown-30). The surveyed islands stand clear of the bars; their paving is no asphalt.
  */
 export function paintField(hf, grid, paintOff, curbs = []) {
   const segs = new Map(), key = (i, j) => i * 100003 + j;
-  for (const { pts } of curbs) for (let i = 0; i + 3 < pts.length; i += 2) {
+  for (const { pts, island } of curbs) for (let i = 0; !island && i + 3 < pts.length; i += 2) {
     const s = pts.slice(i, i + 4);
     for (let a = Math.floor((Math.min(s[0], s[2]) - KERB) / CELL); a <= Math.floor((Math.max(s[0], s[2]) + KERB) / CELL); a++) {
       for (let b = Math.floor((Math.min(s[1], s[3]) - KERB) / CELL); b <= Math.floor((Math.max(s[1], s[3]) + KERB) / CELL); b++) {
@@ -127,13 +128,18 @@ export function paintField(hf, grid, paintOff, curbs = []) {
     }
     return out;
   };
-  return {
+  const over = (base) => ({
     getHeight(x, z) {
-      const h = hf.getHeight(x, z);
+      const h = base.getHeight(x, z);
       grid.top(x, z, q, h + 0.5);
       return q.y - drop > h ? q.y - drop : h;
     },
-    getNormal(x, z, out) { return hf.getNormal(x, z, out); },
+    getNormal(x, z, out) { return base.getNormal(x, z, out); },
+  });
+  return {
+    ...over(hf),
+    /** The same over another ground: a bridge deck. */
+    over,
     bar: (x, z, tx, tz, hw) => parts(x, z, tx, tz, hw, ['asphalt']),
     /** The same in a car park, which is bare ground between its aisles. */
     lotBar: (x, z, tx, tz, hw) => parts(x, z, tx, tz, hw, ['asphalt', null]),

@@ -211,18 +211,21 @@ test('robot: from ~30 m away on the street network a rider reaches every m2 entr
   const N = g.nodes, H = (x, z) => heightfield.getHeight(x, z), bad = [];
   const nodeY = (n) => (Number.isFinite(n.y) ? n.y : H(n.x, n.z));
   for (const T of goals()) {
-    // graph nodes with a straight clear run to the entrance, nearest first
-    const near = N.map((n, i) => ({ i, d: Math.hypot(n.x - T.x, n.z - T.z) })).filter((q) => q.d < 40 && N[q.i].adj.length
-      && Math.abs(nodeY(N[q.i]) - (T.y || H(T.x, T.z))) < 1.5 + q.d * 0.2).sort((a, b) => a.d - b.d);
+    // places on the ways with a straight clear run to the entrance, nearest first: their corners, and the points right beside it
+    const near = N.flatMap((n, i) => [{ i, p: n }, ...n.adj.map((e) => {
+      const m = N[e.to], dx = m.x - n.x, dz = m.z - n.z, t = Math.max(0, Math.min(1, ((T.x - n.x) * dx + (T.z - n.z) * dz) / (dx * dx + dz * dz || 1)));
+      return { i, p: { x: n.x + dx * t, z: n.z + dz * t, y: n.y + (m.y - n.y) * t } };
+    })]).map((q) => ({ ...q, d: Math.hypot(q.p.x - T.x, q.p.z - T.z) })).filter((q) => q.d < 40 && N[q.i].adj.length
+      && Math.abs(nodeY(q.p) - (T.y || H(T.x, T.z))) < 1.5 + q.d * 0.2).sort((a, b) => a.d - b.d);
     let why = near.length ? '' : 'no street node within 40 m', ok = false;
-    for (const q of near.slice(0, 30)) {
-      const n = N[q.i];
+    for (const q of near.slice(0, 60)) {
+      const n = q.p;
       if (q.d > 0.5 && world.raycast(n.x, n.z, T.x - n.x, T.z - n.z, q.d, nodeY(n))) { why ||= 'no clear run from the street'; continue; }
       const far = dijkstra(g, q.i, (i) => i !== q.i && Math.hypot(N[i].x - T.x, N[i].z - T.z) > 27 && Math.hypot(N[i].x - T.x, N[i].z - T.z) < 70, 160);
       if (!far) { why = 'dead end'; continue; }
       const back = dijkstra(g, far.target, (i) => i === q.i, 400);
       if (!back) continue;
-      const pts = joinRoutes(routeFromEdges(g, far.target, back.edges), offroad(n, T, T.y));
+      const pts = joinRoutes(routeFromEdges(g, far.target, back.edges), offroad(N[q.i], n, n.y), offroad(n, T, T.y));
       const inner = T.landing ? [[T.x, T.z, T.y], ...T.via.map((p) => [...p, T.y]), [T.landing.x, T.landing.z, T.landing.y]] : null;
       const res = ride(world, heightfield, densify(pts, 1), T.landing ? { ...T, r: 1.3 } : T);
       if (!res.ok) { why = `stopped at ${res.at} (${res.hit})`; continue; }

@@ -7,6 +7,7 @@ import {
   parseMask, densityAt, lengthAt, createTileIndex, keepAt, bladeLayout, selectTiles, parseHedges,
   TILE, NEAR_R, FAR_R, FAR_FRACTION, MAX_CAM_AGL,
 } from '../src/world/grass/format.js';
+import { pieces, edgeGap } from './spans.js';
 
 const DIR = new URL('../public/data/grass/', import.meta.url);
 const meta = JSON.parse(fs.readFileSync(new URL('meta.json', DIR), 'utf8'));
@@ -232,11 +233,11 @@ test('hedges stand clear of carriageways (visual QA gare-13)', () => {
       for (const k of grid.get(`${Math.floor(x / 30) + i},${Math.floor(z / 30) + j}`) ?? []) near.add(k);
     let hit = false;
     for (const k of near) {
-      const w = ROADS[k], p = w.pts;
-      for (let i = 0; i + 3 < p.length && !hit; i += 2) {
+      for (const p of pieces(ROADS[k])) {
         for (const [x, z] of [[s.x0, s.z0], [(s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2], [s.x1, s.z1]]) {
-          if (segD(x, z, p[i], p[i + 1], p[i + 2], p[i + 3]) < w.width / 2 + s.width / 2) { hit = true; break; }
+          if (edgeGap(p, x, z) < s.width / 2) { hit = true; break; }
         }
+        if (hit) break;
       }
       if (hit) break;
     }

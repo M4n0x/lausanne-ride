@@ -144,7 +144,7 @@ test('corridor: named streets have no step > 0.3 m along the centreline', () => 
   assert.ok(n >= 40, `only ${n} named way pieces checked`);
 });
 
-test('corridor: all ways — steps ≤ 0.3 m on ≥ 96 %, ≤ 0.6 m (STEP_UP) on ≥ 98.5 %', () => {
+test('corridor: all ways — steps ≤ 0.3 m on ≥ 97 %, ≤ 0.6 m (STEP_UP) on ≥ 99 %', () => {
   // every way, not a sample of them: with one in seven the share moves by 2 % when a single way comes or goes
   const sample = roads.ways.filter(rideable);
   let ok3 = 0, ok6 = 0;
@@ -157,8 +157,8 @@ test('corridor: all ways — steps ≤ 0.3 m on ≥ 96 %, ≤ 0.6 m (STEP_UP) on
   }
   const f3 = ok3 / sample.length, f6 = ok6 / sample.length;
   assert.ok(sample.length > 5000, `only ${sample.length} ways`);
-  assert.ok(f3 >= 0.96, `only ${(f3 * 100).toFixed(1)} % of ${sample.length} ways ≤ 0.3 m`);
-  assert.ok(f6 >= 0.985, `only ${(f6 * 100).toFixed(1)} % ≤ 0.6 m: ${bad.slice(0, 10).join('; ')}`);
+  assert.ok(f3 >= 0.97, `only ${(f3 * 100).toFixed(1)} % of ${sample.length} ways ≤ 0.3 m`);
+  assert.ok(f6 >= 0.99, `only ${(f6 * 100).toFixed(1)} % ≤ 0.6 m: ${bad.slice(0, 10).join('; ')}`);
 });
 
 test('corridor: lake and shoreline cells are untouched', () => {

@@ -221,12 +221,13 @@ def main():
             continue
         if w.get('area') and len(pts) >= 3:
             ed.polygon(pts, fill=1)
-        else:
+        elif not (w.get('e') and not w.get('bridge')):       # (a surveyed street is in paved.bin, with its pavements and corners)
             wd = max(1.0, w.get('width', 2)) + 0.4          # + kerb / trodden edge
             ed.line(pts, fill=1, width=max(1, int(round(wd / RES))), joint='curve')
             r_ = wd / 2 / RES
             for u, v in pts:                                  # round caps / joints
                 ed.ellipse([u - r_, v - r_, u + r_, v + r_], fill=1)
+    ex_img.paste(1, (0, 0), Image.frombytes('L', (W, H), (ROOT / 'data-raw/grass/paved.bin').read_bytes()).point(lambda v: v * 255))
     for o in json.loads((ROOT / 'public/data/buildings/openings.json').read_text())['openings']:     # (w15) passages through a house
         ed.polygon([px(*q) for q in zip(o['p'][::2], o['p'][1::2])], fill=1)
     for w in UNDERPASSES:  # (w15) no blades in or against an open stairwell
@@ -264,7 +265,7 @@ def main():
     drive_img, dd = canvas()
     for w in roads:
         if w.get('tunnel') or w.get('indoor') or w.get('area') or w['kind'] in (
-                'footway', 'path', 'steps', 'cycleway', 'bridleway', 'track', 'pedestrian', 'corridor'):
+                'footway', 'path', 'steps', 'cycleway', 'bridleway', 'track', 'pedestrian', 'corridor') or (w.get('e') and not w.get('bridge')):
             continue
         p = w['pts']; pts = [px(p[i], p[i + 1]) for i in range(0, len(p), 2)]
         wd = w.get('width', 3) + 2.0

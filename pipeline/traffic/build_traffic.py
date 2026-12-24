@@ -13,10 +13,12 @@ Run: .venv/bin/python -I pipeline/traffic/build_traffic.py && .venv/bin/python -
 
 FORMAT (keep in sync with src/world/traffic/format.js)
 network.json: { version, kinds: [..], junctions: [x, z, ...],
-                links: [[a, b, kindIdx, width, lanesFwd, lanesBwd, speedKmh, flags, [x, z, ...], [y, ...] | 0], ...] }
+                links: [[a, b, kindIdx, width, lanesFwd, lanesBwd, speedKmh, flags, [x, z, ...], [y, ...] | 0, [parked right, left],
+                         [[lanes along], [lanes against]]], ...] }   (lanes: m right of the line in the direction of travel, rightmost first)
               a/b: junction indices at the first/last point. lanesFwd: lanes in drawing order, lanesBwd: against it.
               flags: 1 bus line (trolley wire / busway), 2 bus only, 4 destination only (low spawn weight),
-                     8 cycle lane on the right, 16 cycle lane on the left, 32 roundabout.
+                     8 cycle lane on the right, 16 cycle lane on the left, 32 roundabout, 64 bus lane against a one-way street,
+                     128 (256) the rightmost lane along (against) the drawing order is a bus lane: cars keep out of it.
 parked.json:  { version, cars: [x*10, z*10, headingDeg, type*16 + colour, ...] }
 """
 import json
@@ -34,11 +36,14 @@ from shapely.affinity import rotate, translate
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'roads'))
 sys.path.insert(0, HERE)
+import lanes as way_lanes  # noqa: E402
+import street as cross  # noqa: E402  (the real cross-sections)
 from common import ROOT, RAW_OSM, Heightfield, r1, to_local, write_json  # noqa: E402
 from routes import load_routes, node_sequence, display_lines  # noqa: E402
 
 OUT = os.path.join(ROOT, 'public', 'data', 'traffic')
 PARK_STRIP = 2.1  # m, parallel parking strip inside the carriageway edge
+LANE_CLEAR = 1.3  # m each side of a lane's middle without parked cars (placement.js has the exact rule)
 REPORT = os.path.join(ROOT, 'reports', 'traffic')
 
 # speed defaults (km/h) for kinds that carry moving traffic
@@ -322,9 +327,13 @@ def main():
                 if lanes == 0 and w['width'] < 5.6:  # narrow residential: still two-way, single shared lanes
                     lf, lb = 1, 1
         lf, lb = min(lf, 3), min(lb, 3)
+        real, lanes_bus = way_lanes.count(w, ow == '-1'), 0
+        if real and (real[1] > 0 or oneway) and real[0]:     # surveyed: as many lanes as the street has
+            lf, lb = real[0], 0 if oneway else real[1]
+            lanes_bus = (128 if real[2] else 0) | (256 if real[3] and lb else 0)
         ms = t.get('maxspeed', '')
         speed = int(ms) if ms.isdigit() else CAR_KINDS[k]
-        flags = 0
+        flags = lanes_bus
         if t.get('trolley_wire') == 'yes' or k == 'busway':
             flags |= 1
         if bus_only or k == 'busway' or t.get('motor_vehicle') == 'no' and t.get('bus') in ('yes', 'designated'):
@@ -363,9 +372,16 @@ def main():
         if w['width'] - pk[1] - pk[-1] < need:
             pk = {1: 0.0, -1: 0.0}
         report['network']['parking_strips'] += (pk[1] > 0) + (pk[-1] > 0)
-        car_ways.append(dict(id=w['id'], name=w.get('name'), kind=k, width=w['width'], pts=pts, nodes=nodes, ys=ys,
+        car_ways.append(dict(id=w['id'], name=w.get('name'), kind=k, width=w['width'], pts=pts, nodes=nodes, ys=ys, rec=w, turned=ow == '-1',
                              lf=lf, lb=lb, speed=speed, flags=flags, bridge=bool(w.get('bridge')), tags=t, pk=pk))
     report['network']['car_ways'] = len(car_ways)
+    os.makedirs(os.path.join(ROOT, 'data-raw', 'traffic'), exist_ok=True)
+    with open(os.path.join(ROOT, 'data-raw', 'traffic', 'way_lanes.json'), 'w') as f:      # way: [lanes along it, lanes against it], for build_wires.py
+        per = {}
+        for w in car_ways:
+            a_, b_ = way_lanes.offsets(w['rec'], w['lf'], w['lb'], (w['pk'][1], w['pk'][-1]), turned=w['turned'])[2:]
+            per[w['id']] = [b_, a_] if w['turned'] else [a_, b_]
+        json.dump(per, f)
 
     # ------------------------------------------------------------------ split at junctions
     deg = Counter()
@@ -394,8 +410,13 @@ def main():
                     a = jid(w['nodes'][start], p[0], p[1])
                     b = jid(w['nodes'][i], p[-2], p[-1])
                     ys = [round(v, 2) for v in w['ys'][start:i + 1]] if w['ys'] else 0
-                    links.append([a, b, KINDS.index(w['kind']), round(w['width'], 2), w['lf'], w['lb'], w['speed'],
-                                  w['flags'], [r1(v) for v in p], ys, [w['pk'][1], w['pk'][-1]]])
+                    # its real kerbs and lanes on this stretch (w18)
+                    s0 = sum(math.hypot(w['pts'][2 * k + 2] - w['pts'][2 * k], w['pts'][2 * k + 3] - w['pts'][2 * k + 1]) for k in range(start))
+                    whole = cross.of(w['rec']).L
+                    span = (whole - s0 - L, whole - s0) if w['turned'] else (s0, s0 + L)
+                    left, right, f_, b_ = way_lanes.offsets(w['rec'], w['lf'], w['lb'], (w['pk'][1], w['pk'][-1]), *span, turned=w['turned'])
+                    links.append([a, b, KINDS.index(w['kind']), round(left + right, 2), w['lf'], w['lb'], w['speed'],
+                                  w['flags'], [r1(v) for v in p], ys, [w['pk'][1], w['pk'][-1]], [f_, b_]])
                     link_nodes[id(links[-1])] = w['nodes'][start:i + 1]
                 start = i
     # drop small components (cars would only bounce around in them)
@@ -446,14 +467,29 @@ def main():
         if n < 2:
             continue
         line = LineString([(p[2 * i], p[2 * i + 1]) for i in range(n)])
-        if w['kind'] in CAR_KINDS:
-            hard.append((line.buffer(max(1.4, w['width'] / 2 - 0.3), cap_style='flat'), 'carriageway'))
+        if w.get('e') and w['id'] in per:                       # the kerb lies behind the parked cars: only its lanes stay free
+            sec = cross.of(w)
+            for t in per[w['id']][0] + [-v for v in per[w['id']][1]]:
+                hard.append((sec.band(lambda q: np.full(len(q), t - LANE_CLEAR), lambda q: np.full(len(q), t + LANE_CLEAR)), 'carriageway'))
+        elif w.get('e') and w['kind'] == 'service':
+            hard.append((LineString(cross.middle(w)[0]).buffer(1.55, cap_style='flat'), 'service'))
+        elif w['kind'] in CAR_KINDS:
+            hard.append((cross.outline(w, -.3) if w.get('e') else line.buffer(max(1.4, w['width'] / 2 - 0.3), cap_style='flat'), 'carriageway'))
         elif w['kind'] == 'service':
             hard.append((line.buffer(max(1.2, w['width'] / 2 - 0.2), cap_style='flat'), 'service'))
         elif w['kind'] in FOOT:
             hard.append((line.buffer(1.0), 'foot'))
         else:
             hard.append((line.buffer(1.0), 'other'))
+    # nobody parks on the paint of a cycle or bus lane, a bus stop, a no-parking line, a stop bar or a crossing
+    sv, two = cross.survey(), lambda p: list(zip(p[::2], p[1::2]))
+    for p in [l[5] for l in sv['lines'] if l[0] in ('cycle', 'cycle2', 'bus')] + [z[1:] for z in sv['zigzags']] + [n[1] for n in sv['noparking']]:
+        if len(p) >= 4:
+            hard.append((LineString(two(p)).buffer(.1), 'paint'))
+    for b in sv['bars']:
+        hard.append((LineString([b[2:4], b[4:6]]).buffer(.6), 'paint'))
+    for z in sv['zebras']:
+        hard.append((LineString([z[2:4], z[4:6]]).buffer(z[6] / 2 + 1.5, cap_style='flat'), 'paint'))
     for d in docks:
         hard.append((Point(d['x'], d['z']).buffer(7), 'dock'))
         s = d.get('spawn')
@@ -643,7 +679,7 @@ def main():
                 continue
             p = w['pts']
             line = LineString([(p[2 * i], p[2 * i + 1]) for i in range(len(p) // 2)])
-            off = w['width'] / 2 - w['pk'][sgn] / 2 - 0.1
+            sec, side = cross.of(w['rec']), -sgn if w['turned'] else sgn
             s = 8.0
             while s < line.length - 8.0:
                 a, b = line.interpolate(s - 1), line.interpolate(s + 1)
@@ -652,6 +688,7 @@ def main():
                 dx, dz = dx / ln, dz / ln
                 rx, rz = -dz, dx  # right of the drawing direction (z south): (-dz, dx)
                 c = line.interpolate(s)
+                off = float(sec.kerb(line.length - s if w['turned'] else s, side)) - w['pk'][sgn] / 2 - 0.1      # at the real kerb
                 x, z = c.x + rx * off * sgn, c.y + rz * off * sgn
                 add(x, z, heading_of(dx * sgn, dz * sgn), 'street_lane', TYPE_W_STREET, 0.8)
                 s += 5.8

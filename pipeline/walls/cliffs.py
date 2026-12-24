@@ -126,14 +126,17 @@ def trace(H, x0, z0, res, sigma=SIGMA, slope_min=SLOPE_MIN, min_len=4.0):
         if (len(P) - 1) * DS < min_len:
             continue
         P = smooth(P, closed=closed)
-        # direction: the high ground on the left (right-hand normal = down)
-        k = len(P) // 2
-        i, j = (P[k] - (x0, z0)) / res
-        d = P[min(k + 1, len(P) - 1)] - P[max(k - 1, 0)]
-        g = np.array([gx[int(round(j)), int(round(i))], gz[int(round(j)), int(round(i))]])
-        if (-d[1]) * g[0] + d[0] * g[1] > 0:
-            P = P[::-1]
-        out.append(P)
+        # direction: the high ground on the left (right-hand normal = down). Where a second step begins or ends beside the first,
+        # the line turns back between the two: each stretch gets its own direction (w18: before, the middle point's held for all
+        # of a line, and the other stretches got no wall: 14 m of rock beside the Pont Bessieres)
+        d = np.gradient(P, axis=0)
+        i, j = np.clip(np.rint((P - (x0, z0)) / res).astype(int), 0, (H.shape[1] - 1, H.shape[0] - 1)).T
+        left = d[:, 0] * gz[j, i] - d[:, 1] * gx[j, i] <= 0
+        left = np.convolve(np.pad(left.astype(int), 2, 'edge'), np.ones(5, int), 'valid') > 2
+        cut = np.concatenate([[0], np.nonzero(np.diff(left))[0] + 1, [len(P)]])
+        for a, b in zip(cut, cut[1:]):
+            if (b - a - 1) * DS >= min_len or len(cut) == 2:
+                out.append(P[a:b] if left[a] else P[a:b][::-1])
     return out
 
 

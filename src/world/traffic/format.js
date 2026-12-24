@@ -107,7 +107,7 @@ export function parseParked(json) {
   return out;
 }
 
-export const LINK_FLAGS = { bus: 1, busOnly: 2, destination: 4, cycleRight: 8, cycleLeft: 16, roundabout: 32, contraBus: 64 };
+export const LINK_FLAGS = { bus: 1, busOnly: 2, destination: 4, cycleRight: 8, cycleLeft: 16, roundabout: 32, contraBus: 64, busLane: 128, busLaneBack: 256 };
 
 /** lines.json → { names, lines: [{ ref, to, display: [..], vehicle, type, trolley, headway, hops: [[link, dir]], stops: [{ hop, s, name }] }] } */
 export function parseLines(json) {
@@ -124,7 +124,7 @@ export function parseLines(json) {
   return { names, lines };
 }
 
-/** network.json → { kinds, junctions: [{x, z}], links: [{ a, b, kind, width, lf, lb, speed (m/s), flags, pts, ys, pkR, pkL }] } */
+/** network.json → { kinds, junctions: [{x, z}], links: [{ a, b, kind, width, lf, lb, speed (m/s), flags, pts, ys, pkR, pkL, at }] } */
 export function parseNetwork(json) {
   const J = json?.junctions || [];
   const junctions = [];
@@ -135,6 +135,8 @@ export function parseNetwork(json) {
     speed: l[6] / 3.6, flags: l[7], pts: l[8], ys: Array.isArray(l[9]) ? l[9] : null,
     // parallel parking strips inside the carriageway (m): right / left of the pts direction
     pkR: l[10]?.[0] ?? 0, pkL: l[10]?.[1] ?? 0,
+    // the lanes (w18): m to the right of the line in the direction of travel, the rightmost first: [along pts, against them]
+    at: Array.isArray(l[11]) ? l[11] : null,
   }));
   return { kinds, junctions, links };
 }

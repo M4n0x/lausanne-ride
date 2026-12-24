@@ -2,13 +2,16 @@
 
 Streets, paths, squares, steps and bridges for the `roads` layer.
 
+Widths, kerbs, pavements and paint are measured, not guessed: [SURVEY.md](SURVEY.md) says from what, how, and what the file
+`street_survey.json` holds.
+
 ## Regenerate
 
 ```sh
 # from the repo root; needs data-raw/osm/osm.json, data-raw/overture/segment.geojson
 # and the baked terrain (public/data/terrain/height.bin + meta.json)
 .venv/bin/python pipeline/roads/build_roads.py      # ~3 s
-node --test test/roads.test.js                       # contract + Grand-Pont + budget checks
+node --test test/roads.test.js test/streets.test.js  # contract + Grand-Pont + budget checks
 ```
 
 Re-run it whenever the OSM extract **or the terrain heightfield** changes (bridge deck heights,
@@ -129,7 +132,7 @@ The markings follow SSV chapter 6 (diagrams and photos in reports/roads/ref/, so
 - 6.03 lane lines (they replace the renderer's own centre line on those ways).
 - 6.08 bus lanes with BUS.
 - 6.09 cycle lanes with a bicycle.
-- Parking bays: white (paid), blue (zone), yellow (private), plus parking_space outlines.
+- Parking bays along a street only as measured (since wave 18), plus parking_space outlines.
 - 6.10 stop lines at signals.
 - 6.13 shark teeth and 6.14 triangle where a minor road meets a main road.
 - 6.06 arrows from turn:lanes.

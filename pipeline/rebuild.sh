@@ -49,9 +49,11 @@ city() {
   wait
   run wellposts node pipeline/buildings/well_posts.mjs
   say "traffic, props, trees"
-  run traffic $PY -I pipeline/traffic/build_traffic.py && run wires $PY -I pipeline/traffic/build_wires.py && run props $PY pipeline/props/build.py
+  run traffic $PY -I pipeline/traffic/build_traffic.py && run wires $PY -I pipeline/traffic/build_wires.py
+  run docks0 node pipeline/docks/build.mjs --spawns-only   # (props keep clear of the bikes, and the bikes of the props)
+  run props $PY pipeline/props/build.py
   run green $PY pipeline/trees/green.py && run trees node pipeline/trees/build.mjs
-  run grass $PY -I pipeline/grass/build_mask.py
+  run paved node pipeline/grass/paved.mjs && run grass $PY pipeline/grass/build_mask.py   # no blade of grass on a street
   run validate node pipeline/traffic/validate.mjs & run docks node pipeline/docks/build.mjs --spawns-only & wait
   say "people"
   node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json 2> "$LOG/obstacles.log" || { echo "FAILED obstacles"; echo obstacles >> "$LOG/failed"; }

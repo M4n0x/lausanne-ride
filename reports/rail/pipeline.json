@@ -7,15 +7,15 @@
  "portals": 57,
  "masts": 114,
  "routes": 15,
- "fences": 820,
+ "fences": 816,
  "deckClashesAvoided": {
   "support": 3,
-  "mast": 12,
-  "portal": 2,
+  "mast": 24,
+  "portal": 1,
   "portalNear": 1
  },
- "bridgeSupports": 18,
- "railJsonRaw": 254804,
- "railJsonGz": 69769,
- "collidersJson": 36547
+ "bridgeSupports": 20,
+ "railJsonRaw": 253936,
+ "railJsonGz": 69681,
+ "collidersJson": 36359
 }

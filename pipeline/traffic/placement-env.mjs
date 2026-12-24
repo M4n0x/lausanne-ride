@@ -17,8 +17,26 @@ import { parseMask, parseHedges, densityAt } from '../../src/world/grass/format.
 import { parseWires } from '../../src/world/traffic/wires.js';
 import { buildRules, obstaclesFromWorld, createChecker } from '../../src/world/traffic/placement.js';
 import { planCurbs, decodeAreas, wayStyle } from '../../src/world/roads/build.js';
+import { pieces, edgeGap } from '../../src/world/roads/edges.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+/** Paint nobody parks on (pipeline/roads/street_survey.json): the middle of the cycle lanes, the zigzags at the bus stops, the pedestrian strips. */
+export function paintedKeepOut(survey) {
+  const out = [];
+  for (const [kind, , side, along, , xz] of survey.lines) {
+    if (kind !== 'cycle') continue;
+    const pts = [], n = xz.length / 2, sg = side * along;      // (the lane lies 1.5 m wide on this side of its line)
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = xz[2 * b] - xz[2 * a], dz = xz[2 * b + 1] - xz[2 * a + 1], l = Math.hypot(dx, dz) || 1;
+      pts.push(xz[2 * i] - (dz / l) * 0.75 * sg, xz[2 * i + 1] + (dx / l) * 0.75 * sg);
+    }
+    out.push({ pts, clear: 0.45 });
+  }
+  for (const [, ...pts] of survey.zigzags) out.push({ pts, clear: 0.1 });
+  for (const [, , pts] of survey.foot) out.push({ pts, clear: 0.1 });
+  return out;
+}
+
 export const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 
 // slack: the tests check the shipped data with a little tolerance on the terrain rules (other layers' pipelines
@@ -50,7 +68,7 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
   const gz = (f) => zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'public/data/grass', f)));
   const mask = parseMask(gz(gmeta.mask), gmeta);
   const hedges = parseHedges(gz(gmeta.hedges));
-  const rules = buildRules({ net, roads, docks, poles, graph: buildGraph(roads, {}), props, hedges });
+  const rules = buildRules({ net, roads, docks, poles, graph: buildGraph(roads, {}), props, hedges, painted: paintedKeepOut(readJSON('pipeline/roads/street_survey.json')) });
   const heightAt = (x, z) => heightfield.getHeight(x, z);
   const lake = heightfield.lakeLevel ?? 372.13;
   const b = CONFIG.bounds;
@@ -231,7 +249,7 @@ export function lawnFraction(c, land) {
   return g / n;
 }
 
-/** carriageway ribbons the roads layer draws as asphalt (motor ways: centre line ± width / 2), 8 m grid */
+/** carriageway ribbons the roads layer draws as asphalt (motor ways: from kerb to kerb), 8 m grid */
 export function roadRibbons(roads, hints) {
   const grid = new Map(), C = 8;
   const MOTOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service',
@@ -240,21 +258,16 @@ export function roadRibbons(roads, hints) {
     if (!MOTOR.has(w.kind) || w.tunnel) continue;
     const st = wayStyle(w, hints);
     if (!st || st.type !== 'ribbon') continue;
-    const hw = w.width / 2, p = w.pts;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const seg = [p[i], p[i + 1], p[i + 2], p[i + 3], hw];
-      for (let a = Math.floor((Math.min(p[i], p[i + 2]) - hw) / C); a <= Math.floor((Math.max(p[i], p[i + 2]) + hw) / C); a++)
-        for (let b = Math.floor((Math.min(p[i + 1], p[i + 3]) - hw) / C); b <= Math.floor((Math.max(p[i + 1], p[i + 3]) + hw) / C); b++) {
-          const k = a * 100003 + b; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(seg);
+    for (const p of pieces(w)) {
+      const { x0, z0, x1, z1, half } = p;
+      for (let a = Math.floor((Math.min(x0, x1) - half) / C); a <= Math.floor((Math.max(x0, x1) + half) / C); a++)
+        for (let b = Math.floor((Math.min(z0, z1) - half) / C); b <= Math.floor((Math.max(z0, z1) + half) / C); b++) {
+          const k = a * 100003 + b; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p);
         }
     }
   }
   return (x, z) => {
-    for (const [ax, az, bx, bz, hw] of grid.get(Math.floor(x / C) * 100003 + Math.floor(z / C)) || []) {
-      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-      if (Math.hypot(ax + dx * t - x, az + dz * t - z) <= hw + 0.1) return true;
-    }
+    for (const p of grid.get(Math.floor(x / C) * 100003 + Math.floor(z / C)) || []) if (edgeGap(p, x, z) <= 0.1) return true;
     return false;
   };
 }

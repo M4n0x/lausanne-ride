@@ -11,6 +11,7 @@
 //     steps, footways / paths / pedestrian ways / cycleways / platforms, robot-graph links, trolleybus poles,
 //     dock keep-outs, bus-stop zones (11 m around the stop pole), hedges, and every piece of street furniture
 //     in props.json (lamp posts, sign poles, meters, benches, bins, racks, tables, …) with 0.3 m to spare;
+//   - off the painted cycle lanes, bus-stop zigzags and pedestrian strips (`painted`, from the street survey);
 //   - out of solid obstacles: building footprints and walls, tree trunks, props, hero colliders (validate.mjs
 //     builds them from the collider modules) — only what overlaps the car's height band counts.
 import { TYPES, segRectDistance, dockKeepOut, carInKeepOut, footprintRing } from './format.js';
@@ -102,7 +103,7 @@ export const PROP_R = {
 };
 export const BUS_STOP_ZONE = 11;
 
-export function buildRules({ net, roads, docks = null, poles = [], graph = null, props = null, hedges = null }) {
+export function buildRules({ net, roads, docks = null, poles = [], graph = null, props = null, hedges = null, painted = [] }) {
   const segs = new Grid(16);
   const counts = {};
   const put = (ax, az, bx, bz, clear, reason) => {
@@ -114,6 +115,7 @@ export function buildRules({ net, roads, docks = null, poles = [], graph = null,
   const putLine = (pts, clear, reason, stride = 2) => {
     for (let i = 0; i + stride < pts.length; i += stride) put(pts[i], pts[i + 1], pts[i + stride], pts[i + stride + 1], clear, reason);
   };
+  for (const { pts, clear } of painted) putLine(pts, clear, 'paint');
   // driving lanes + every connector the simulation may build across a junction
   if (net) {
     const { lanes, junctions } = buildLanes(net);
@@ -165,7 +167,8 @@ export function buildRules({ net, roads, docks = null, poles = [], graph = null,
         if (e.dir < 0 || e.to === i) continue;
         const b = graph.nodes[e.to];
         const w = e.way >= 0 ? graph.ways[e.way] : null;
-        put(n.x, n.z, b.x, b.z, w && CAR.has(w.kind) ? Math.max(1.1, w.width / 2 - 0.4) : 1.1, 'robot');
+        // (a surveyed width reaches from kerb to kerb, behind the parked cars: there the driving lanes above say how much stays free)
+        put(n.x, n.z, b.x, b.z, w && CAR.has(w.kind) && !w.surveyed ? Math.max(1.1, w.width / 2 - 0.4) : 1.1, 'robot');
       }
     }
   }

@@ -133,7 +133,7 @@ export default {
       // the ground the roads layer drapes on: in front of the through-tunnel mouths (Barre, Fraisse, Ouchy) the
       // heightfield cell straddles the headwall (Barre: +5 m in the last 2.5 m); roads caps it at the portal grade
       // (render.json `mouths`), so cars on the approach links stay on the drawn asphalt (QA oldtown-w12-01)
-      const hf = mouthField(ctx.heightfield, roadsRender?.mouths);
+      const hf = mouthField(ctx.heightfield, roadsRender?.mouths, roadsRender?.lips);
       const all = [...geos.car.flatMap((g) => [g.l0, g.l1, g.l2])];
       const sizeOf = (list) => list.reduce((a, g) => [a[0] + g.attributes.position.count, a[1] + g.index.count], [0, 0]);
       let [nv, ni] = sizeOf(all);

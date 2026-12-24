@@ -33,6 +33,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'roads'))
+import street as cross  # noqa: E402  (the real cross-sections)
 from common import ROOT, RAW_OSM, Heightfield, r1, r2, to_local, write_json  # noqa: E402
 
 OUT = os.path.join(ROOT, 'public', 'data', 'traffic')
@@ -365,7 +366,7 @@ def main():
             continue
         line = LineString([(p[2 * i], p[2 * i + 1]) for i in range(len(p) // 2)])
         if w['kind'] in CAR_KINDS:
-            car_lines.append(line.buffer(max(1.3, w['width'] / 2 + 0.3), cap_style='flat'))
+            car_lines.append(cross.outline(w, .3) if w.get('e') else line.buffer(max(1.3, w['width'] / 2 + 0.3), cap_style='flat'))
         elif w['kind'] in FOOT:
             # paths: clear of the edge by 0.6 m (riders use the whole width); sidewalks: poles stand at their
             # kerb edge as in the street, so only the walking line is kept clear
@@ -410,11 +411,11 @@ def main():
             return None
         return g
 
-    def anchor(px, pz, nx, nz, sgn, wid, ry, width, parking, relaxed=False):
-        """span anchor on side sgn (+1 right of the travel direction (nx, nz) = right normal)."""
+    def anchor(px, pz, nx, nz, sgn, wid, ry, half, parking, relaxed=False):
+        """span anchor on side sgn (+1 right of the travel direction (nx, nz) = right normal); half: m to the kerb on that side."""
         dx, dz = nx * sgn, nz * sgn
         # facade: first building edge the ray hits
-        ray = LineString([(px + dx * (width / 2 + 0.4), pz + dz * (width / 2 + 0.4)), (px + dx * WALL_RANGE, pz + dz * WALL_RANGE)])
+        ray = LineString([(px + dx * (half + 0.4), pz + dz * (half + 0.4)), (px + dx * WALL_RANGE, pz + dz * WALL_RANGE)])
         best = None
         # the wall as drawn, not the OSM outline: those differ by up to a few metres, which left the wire's end hanging
         # in the air in front of the facade or inside the house (QA w17 gare-16)
@@ -435,7 +436,7 @@ def main():
             report['anchor_wall'] += 1
             return ('wall', best[1] - dx * 0.05, best[2] - dz * 0.05, ry + ANCHOR_H, -dx, -dz)
         # pole at the kerb (behind the parking lane if there is one)
-        base = width / 2 + (2.5 if parking else 0.5)
+        base = half + (0.5 if measured(wid) else 2.5 if parking else 0.5)      # (a surveyed kerb lies behind the parked cars)
         steps = (0.0, 0.8, 1.6, 2.4, 3.2, 4.0, 5.0) if relaxed else (0.0, 0.8, 1.6)
         if relaxed == 2:  # on a pavement: the first place beside its walking line, else the one furthest from it (w17: poles stood
             # right on the line, in front of the crossings at the Grand-Pont)
@@ -456,6 +457,36 @@ def main():
         if not relaxed:
             report['anchor_none'] += 1
         return None
+
+    # the real kerbs, and the lanes the buses drive in (build_traffic.py -> lanes.py; w18)
+    with open(os.path.join(ROOT, 'data-raw', 'traffic', 'way_lanes.json')) as f:
+        way_lanes = {int(k): v for k, v in json.load(f).items()}
+    sections = {}
+
+    def section(wid):
+        if wid not in sections:
+            sections[wid] = cross.of(ways[wid])
+        return sections[wid]
+
+    def measured(wid):
+        return section(wid).measured
+
+    def beside(wid, x, z, nx, nz):
+        """(m along the way at (x, z), +1 where (nx, nz) points to the right of the way, else -1)"""
+        c = section(wid)
+        s = c.locate(x, z)[0]
+        a, b = c.point(max(s - .5, 0), 0), c.point(min(s + .5, c.L), 0)
+        return s, 1 if -(b[1] - a[1]) * nx + (b[0] - a[0]) * nz > 0 else -1
+
+    def to_kerb(wid, x, z, nx, nz, sgn):
+        s, side = beside(wid, x, z, nx * sgn, nz * sgn)
+        return float(section(wid).kerb(s, side))
+
+    def lane_off(wid, x, z, ux, uz, sgn):
+        """m from the line to the middle of the lane a bus drives in, to the right of its direction (ux, uz) * sgn"""
+        s, side = beside(wid, x, z, -uz * sgn, ux * sgn)            # side +1: it drives along the way
+        own = way_lanes.get(wid, [[], []])[0 if side > 0 else 1]
+        return own[0] if own else max(0.0, float(section(wid).kerb(s, side)) - LANE_HALF)
 
     # ------------------------------------------------------------------ pairs along each chain
     pairs = []
@@ -487,7 +518,6 @@ def main():
         cum = np.concatenate([[0], np.cumsum(seglen)])
         total = cum[-1]
         Y = np.array([road_y(n) for n in ch])
-        widths = [ways[seg_way[(ch[i], ch[i + 1])]]['width'] for i in range(len(ch) - 1)]
         wids = [seg_way[(ch[i], ch[i + 1])] for i in range(len(ch) - 1)]
         dirs = {1: [(ch[i], ch[i + 1]) in dseg for i in range(len(ch) - 1)],
                 -1: [(ch[i + 1], ch[i]) in dseg for i in range(len(ch) - 1)]}
@@ -564,34 +594,32 @@ def main():
             hc, in_tun = hcs[k]
             if in_tun:
                 # in the barrel / at the portal: a short hanger from the ceiling over each pair, no span or pole
-                off_t = max(0.0, widths[i] / 2 - LANE_HALF)
-                for c in sorted({(sgn * off_t) for sgn in on}):
+                for c in sorted({sgn * lane_off(wids[i], x, z, ux, uz, sgn) for sgn in on}):
                     arms.append([(x + nx * c, z + nz * c, ry + hc + 0.4), (x + nx * c, z + nz * c, ry + hc + 0.05)])
                     held[node_key(x + nx * c, z + nz * c)] = (nx, nz, 0.0)
                 sup[k] = True
                 report['tunnel_hung'] += 1
                 continue
-            w = widths[i]
-            off = max(0.0, w / 2 - LANE_HALF)
+            wl, wr = (to_kerb(wids[i], x, z, nx, nz, sgn) for sgn in (-1, 1))
             t = tags_of.get(wids[i], {})
             pk = lambda side: t.get(f'parking:{side}', t.get('parking:both', 'no')) in ('lane', 'street_side', 'yes', 'marked', 'half_on_kerb', 'on_kerb')
             # pair centres across the street, from left (-n) to right (+n)
-            cross = sorted({(sgn * off) for sgn in on})
-            A = anchor(x, z, nx, nz, -1, wids[i], ry, w, pk('left'))
-            B = anchor(x, z, nx, nz, 1, wids[i], ry, w, pk('right'))
+            pairs_at = sorted({sgn * lane_off(wids[i], x, z, ux, uz, sgn) for sgn in on})
+            A = anchor(x, z, nx, nz, -1, wids[i], ry, wl, pk('left'))
+            B = anchor(x, z, nx, nz, 1, wids[i], ry, wr, pk('right'))
             if not A and not B:
                 # no wall, no room at the kerb: a pole further back (every station must hang from something,
                 # or the wires float: visual QA ouchy-23 / stfrancois-24)
-                A = anchor(x, z, nx, nz, -1, wids[i], ry, w, True, relaxed=True)
-                B = B or anchor(x, z, nx, nz, 1, wids[i], ry, w, True, relaxed=True)
+                A = anchor(x, z, nx, nz, -1, wids[i], ry, wl, True, relaxed=True)
+                B = B or anchor(x, z, nx, nz, 1, wids[i], ry, wr, True, relaxed=True)
                 if not A and not B:
-                    A = anchor(x, z, nx, nz, -1, wids[i], ry, w, False, relaxed=2)
-                    B = B or anchor(x, z, nx, nz, 1, wids[i], ry, w, False, relaxed=2)
+                    A = anchor(x, z, nx, nz, -1, wids[i], ry, wl, False, relaxed=2)
+                    B = B or anchor(x, z, nx, nz, 1, wids[i], ry, wr, False, relaxed=2)
                 if A or B:
                     report['anchor_relaxed'] += 1
-            over = [(x + nx * c, z + nz * c, ry + CONTACT_H + 0.32) for c in cross]
+            over = [(x + nx * c, z + nz * c, ry + CONTACT_H + 0.32) for c in pairs_at]
             sup[k] = bool(A or B)
-            for c in cross:
+            for c in pairs_at:
                 held[node_key(x + nx * c, z + nz * c)] = (nx, nz, 1.2 if A and B else 0.4)   # a bracket arm is short
             def rosette(E):
                 if E[0] == 'wall':
@@ -605,7 +633,7 @@ def main():
                     # a span from a wall must end on something across the street (visual QA ouchy-w12-28,
                     # slopes-w12-25: wall spans ended in mid-air over the far pair): a pole further back first
                     side = 1 if S is A else -1
-                    T = anchor(x, z, nx, nz, side, wids[i], ry, w, True, relaxed=True)   # not on a footway
+                    T = anchor(x, z, nx, nz, side, wids[i], ry, wr if side > 0 else wl, True, relaxed=True)   # not on a footway
                     if T:
                         report['wall_far_pole'] += 1
                         A, B = (S, T) if S is A else (T, S)
@@ -642,7 +670,7 @@ def main():
                         pairs.append(run)
                     run = []
                     continue
-                off = max(0.0, widths[i] / 2 - LANE_HALF)
+                off = lane_off(wids[i], x, z, ux, uz, sgn)
                 rx, rz = -uz * sgn, ux * sgn   # right of the travel direction
                 run.append((x + rx * off, z + rz * off, ry + hcs[k][0], k))
             run = trim_run(run, sup, len(sts), open_start, open_end)
@@ -659,7 +687,7 @@ def main():
                 for which, (x, z, ux, uz, ry, i), seg in (('start', seq[0], first_seg), ('end', seq[-1], last_seg)):
                     if seg not in dseg:
                         continue
-                    off = max(0.0, widths[i] / 2 - LANE_HALF)
+                    off = lane_off(wids[i], x, z, ux, uz, sgn)
                     tx, tz = ux * sgn, uz * sgn
                     rx, rz = -tz, tx
                     hk = hcs[0 if (which == 'start') == (sgn == 1) else -1][0]

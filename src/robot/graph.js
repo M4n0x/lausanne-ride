@@ -1,7 +1,7 @@
 // Routable graph over roads.json for the robot cyclist. Node-safe (no three.js, no DOM).
 //
 //   const g = buildGraph(roads, { heightfield, world, bounds });
-//   g.ways[i]   one in-bounds piece of a way: { idx, id, name, kind, width, bridge, steps, pts, ys, nodes, segLen, len }
+//   g.ways[i]   one in-bounds piece of a way: { idx, id, name, kind, width, surveyed (width from kerb to kerb), bridge, steps, pts, ys, nodes, segLen, len }
 //   g.nodes[i]  { x, z, y (NaN = on the ground), adj: [{ to, len, cost, way, seg, dir, kind, area }] , comp }
 //   g.areas[i]  pedestrian squares / area polygons { idx, id, name, kind, ring, cx, cz, junctions }
 //   dijkstra(g, src, isTarget) -> { target, edges } | null      (multi-target, stops at the first)
@@ -116,7 +116,7 @@ export function buildGraph(roads, opts = {}) {
       segLen[s] = Math.hypot(pts[2 * s + 2] - pts[2 * s], pts[2 * s + 3] - pts[2 * s + 1]);
       len += segLen[s];
     }
-    const piece = { idx, id: w.id, name: w.name ?? null, kind: w.kind, width: w.width ?? 3, bridge: !!w.bridge, steps: !!w.steps || w.kind === 'steps', footway: w.footway ?? null, pts, ys, nodes: nIdx, segLen, len };
+    const piece = { idx, id: w.id, name: w.name ?? null, kind: w.kind, width: w.width ?? 3, surveyed: !!w.e, bridge: !!w.bridge, steps: !!w.steps || w.kind === 'steps', footway: w.footway ?? null, pts, ys, nodes: nIdx, segLen, len };
     ways.push(piece);
     for (let s = 0; s < m - 1; s++) {
       if (segLen[s] < 1e-3 || nIdx[s] === nIdx[s + 1]) continue;

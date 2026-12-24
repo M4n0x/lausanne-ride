@@ -28,6 +28,7 @@ from shapely.ops import unary_union, linemerge  # noqa: E402
 from common import (BOUNDS, OUT, RAW_OSM, RAW_OVT, REPORT, Heightfield, r1, r2, to_local,  # noqa: E402
                     write_json)
 import bridge_fix
+import street  # noqa: E402
 import surveyed  # noqa: E402
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'metro'))
 import wells as open_wells  # noqa: E402
@@ -1115,7 +1116,7 @@ CURATED_SQUARES = {
                                        (1.5, -889.6), (-5.4, -880.6), (-5.6, -873.7), (-11.0, -865.5)]),
 }
 STEEP_SQUARES = ['Escaliers du Marché']   # really paved on a slope: fit_areas.mjs drops other pieces above 25 degrees
-CURATED_MAT = {24695210: 'slabs'}   # Place de la Riponne: grey slabs over the car park
+CURATED_MAT = {24695210: 'slabs', 1307019522: 'asphalt'}   # Place de la Riponne: grey slabs over the car park; the bus stop at the Grand-Chêne
 
 
 def slab_angle(P):
@@ -1248,10 +1249,14 @@ def build_areas(ways, elements, hf, report):
     # canyon fills stay clear of carriageways (+ 2.5 m: the sidewalk ribbons are the surface there; QA w10
     # oldtown-04 / stfrancois-05: setts and slabs filled medians and lane edges between carriageways)
     # (not of cobbled streets: there the setts go from wall to wall, Rue Marterey: w13 stfrancois-24)
-    motor = [(LineString(list(zip(w['x'], w['z']))), w['width'] / 2) for w in ways
+    motor = [(LineString(list(zip(w['x'], w['z']))), w['width'] / 2, w) for w in ways
              if w['kind'] in MOTOR - {'living_street', 'service', 'track', 'construction'} and w['surface'] not in PAVED_STONE and not w['hidden'] and not w['bridge'] and not w['tunnel'] and not w['area']
              and len(w['nodes']) >= 2]
-    mtree = shapely.STRtree([l for l, _ in motor])
+    mtree = shapely.STRtree([m[0] for m in motor])
+
+    def clear_of(w):
+        c = street.Section(list(zip(w['x'], w['z'])), w['width'], w['e'])
+        return c.band(lambda q: -c.kerb(q, -1) - c.pavement(q, -1), lambda q: c.kerb(q, 1) + c.pavement(q, 1))
     fills = 0
     for w in ways:
         t = w['tags']
@@ -1274,7 +1279,8 @@ def build_areas(ways, elements, hf, report):
         if built < (0.1 if w['kind'] in ('residential', 'living_street') else 0.22):
             continue
         free = buf.difference(bunion)
-        mc = [motor[i][0].buffer(motor[i][1] + 2.5) for i in mtree.query(buf)]
+        # (surveyed streets: up to the end of their own pavement, or right to the kerb)
+        mc = [clear_of(motor[i][2]) if motor[i][2].get('e') else motor[i][0].buffer(motor[i][1] + 2.5) for i in mtree.query(buf)]
         if mc:
             free = free.difference(unary_union(mc)).buffer(0)
         keep = [g for g in getattr(free, 'geoms', [free]) if g.distance(line) < 0.5 and g.area > 4]
@@ -1318,7 +1324,11 @@ def build_areas(ways, elements, hf, report):
             continue
         for k, n in enumerate(w['nodes']):
             deg[n] += 1 if 0 < k < len(w['nodes']) - 1 else 0.5
-            nhw[n] = max(nhw.get(n, 0), w['width'] / 2)
+            half = w['width'] / 2
+            if w.get('e'):       # (the renderer's disc stays inside both kerbs)
+                c = street.Section(list(zip(w['x'], w['z'])), w['width'], w['e'])
+                half = float(min(c.at(c.cum[k])[:2]))
+            nhw[n] = max(nhw.get(n, 0), half)
             npos[n] = (w['x'][k], w['z'][k])
     discs = [Point(npos[n]).buffer(max(0.3, nhw[n] - 0.1)) for n, d in deg.items() if d >= 1.5]
     junctions = unary_union(discs) if discs else None
@@ -1366,7 +1376,8 @@ def build_areas(ways, elements, hf, report):
                     inside_ids.append(w['osm']['id'])          # not drawn: the square is the surface
                 continue
             if ln.intersection(U).length > 0:
-                cut.append(ln.buffer(max(0.3, w['width'] / 2 - 0.1), cap_style='flat' if w['kind'] == 'steps' else 'round'))
+                cut.append(street.Section(list(zip(w['x'], w['z'])), w['width'], w['e']).carriageway(-0.1) if w.get('e') else
+                           ln.buffer(max(0.3, w['width'] / 2 - 0.1), cap_style='flat' if w['kind'] == 'steps' else 'round'))
         if cut:
             U = U.difference(unary_union(cut)).buffer(0)
         if junctions is not None and mat != 'asphalt':
@@ -1400,6 +1411,7 @@ def build_areas(ways, elements, hf, report):
             out[mat] = triangulate_draped(clipped, hf)
         if mat in ('pavers', 'slabs'):
             shapely.prepare(clipped)
+            report.setdefault('_squares', []).append(clipped)
             sq = []
             for w in ways:
                 if w['kind'] in ('footway', 'path', 'cycleway', 'pedestrian', 'living_street') and not w['bridge'] \
@@ -1503,6 +1515,30 @@ def write_areas(path, areas):
 MOUTH_RUN = 6.0   # m outside a tunnel mouth over which the draped road eases from the portal level to the ground
 
 
+def drawn_walls():
+    """the retaining walls, tunnel mouths and barrels as drawn (public/data/walls, from the last run of pipeline/walls), or []"""
+    try:
+        return json.loads(gzip.open(os.path.join(OUT, '..', 'walls', 'walls.json.gz')).read())['walls']
+    except (OSError, KeyError, ValueError):
+        return []
+
+
+def drawn_houses(hf):
+    """the footprints of the houses as drawn where they stand on the ground (public/data/buildings, from the last run of pipeline/buildings), or []"""
+    try:
+        raw = gzip.open(os.path.join(OUT, '..', 'buildings', 'footprints.bin.gz')).read()
+    except OSError:
+        return []
+    out, o = [], 8
+    for _ in range(struct.unpack_from('<I', raw, 4)[0]):
+        _, y0, _, n = struct.unpack_from('<IffI', raw, o)
+        ring = np.frombuffer(raw, '<f4', 2 * n, o + 16).reshape(-1, 2).astype(float)
+        o += 16 + 8 * n
+        if n > 2 and y0 < float(hf.h(*ring[0])) + 2:        # (not a floor over a passage)
+            out.append(Polygon(ring).buffer(0))
+    return out
+
+
 def tunnel_grades(ways, hf, report):
     """Open tunnels (QA w12 oldtown-01: Barre, Fraisse, Avenue d'Ouchy; w15: Chauderon, Montbenon): a tunnel way that runs
     along a walls barrel (public/data/walls, `k: barrel`, behind `thru` portals) lies on its floor (straight between the two
@@ -1510,10 +1546,8 @@ def tunnel_grades(ways, hf, report):
     deck. Each mouth, open or closed, also gets a zone (render.json `mouths`)
     where the draped surfaces outside it ease from y0 to the ground over MOUTH_RUN m instead of climbing the
     headwall's heightfield cell."""
-    path = os.path.join(OUT, '..', 'walls', 'walls.json.gz')
-    try:
-        walls = json.loads(gzip.open(path).read())['walls']
-    except (OSError, KeyError, ValueError):
+    walls = drawn_walls()
+    if not walls:
         return []
     portals = [((p[0] + p[4]) / 2, (p[1] + p[5]) / 2, float(e['y0']), math.hypot(p[4] - p[0], p[5] - p[1]) / 2)
                for e in walls if e.get('k') == 'portal' and e.get('thru') for p in [e['p']]]
@@ -1613,6 +1647,8 @@ def main():
     for w in ways:
         if w.get('survey') and surveyed.DECKS[w['osm']['id']].get('width'):
             w['width'], w['wsrc'] = float(surveyed.DECKS[w['osm']['id']]['width']), 'survey'
+    street.widths(ways, report)                    # kerb to kerb as surveyed
+    street.fit_sidewalks(ways, report, drawn_walls(), drawn_houses(hf))
     wids = {w['osm']['id'] for w in ways}
     oc['overture road segments (whole extract)'] = n_ovt
     oc['overture-referenced OSM ways absent from our OSM core set'] = 0
@@ -1707,10 +1743,13 @@ def main():
     print(f'level-split nodes: {len(split)}', split[:10])
     mouths = tunnel_grades(ways, hf, report)
     ways = cut_ways(ways, report)
+    areas = None if '--bridges-only' in sys.argv else build_areas(ways, elements, hf, report)
+    street.clear_squares(ways, report.pop('_squares', []), report)
 
     # roads.json
     out_ways = []
-    dropped_indoor = 0
+    zebras = {q[0] for q in street.survey()['zebras']}
+    dropped_indoor, tags_of = 0, {}
     # (the station passages the gare hero layer keeps open: hero-gare colliders.corridors, ways it needs)
     try:
         keep_ids = set(json.load(open(os.path.join(OUT, '..', 'hero-gare', 'gare.json')))['colliders']['corridors'])
@@ -1732,6 +1771,8 @@ def main():
                'pts': [v for k in range(len(w['nodes'])) for v in (r1(w['x'][k]), r1(w['z'][k]))]}
         if (w['bridge'] or w.get('grade')) and 'ys' in w:
             rec['ys'] = [r2(y) for y in w['ys']]
+        if w.get('e') and abs(w['e'][-5] / 10 - LineString(list(zip(w['x'], w['z']))).length) < 0.6:
+            rec['e'] = w['e']
         if w['area']:
             rec['area'] = True
         if w['indoor']:
@@ -1740,9 +1781,7 @@ def main():
         if t.get('footway') in ('sidewalk', 'crossing', 'traffic_island'):
             rec['footway'] = t['footway']
             if t['footway'] == 'crossing':
-                m = t.get('crossing:markings')
-                rec['marked'] = (m not in (None, 'no') or t.get('crossing') in ('marked', 'zebra', 'traffic_signals')) \
-                    and t.get('crossing') != 'unmarked' and m != 'no'
+                rec['marked'] = w['osm']['id'] in zebras
         if t.get('lanes'):
             rec['lanes'] = t['lanes']
         if t.get('step_count'):
@@ -1752,7 +1791,16 @@ def main():
                 pass
         if t.get('lane_markings') == 'no':
             rec['laneMarkings'] = False
+        tags_of[rec['id']] = t
         out_ways.append(rec)
+    lanes = street.Lanes(out_ways)
+    for rec in out_ways:                # lane centres, cm right of the line: [against it, along it]; 1 where the outermost one is a bus lane
+        if rec.get('e') and rec['kind'] not in street.NO_LANES:
+            rec['lc'], bus = lanes.of(rec, tags_of[rec['id']])
+            if any(bus):
+                rec['bus'] = bus
+    lips = bridge_fix.end_lips(out_ways, decks, hf, MOTOR, report)
+    report['deckLips'] = len(lips)
     sizes = {}
     sizes['roads.json'] = write_json(os.path.join(OUT, 'roads.json'), {
         'version': 1, 'source': 'OpenStreetMap contributors (ODbL), Overture Maps (names/surfaces fill-in)',
@@ -1767,13 +1815,13 @@ def main():
         print(json.dumps(report['bridgeFix'] | {'byStructure': len(report['bridgeFix']['byStructure'])}),
               'endSeams', len(report['endSeams']))
         return
-    areas = build_areas(ways, elements, hf, report)
     write_areas(os.path.join(OUT, 'areas.bin.gz'), areas)
     sizes['render.json'] = write_json(os.path.join(OUT, 'render.json'), {
         'version': 1, 'inSquare': report.get('inSquare', []), 'inSlabs': report.get('inSlabs', []),
         'inArea': sorted(set(report.get('inArea', []))), 'lift': [w['osm']['id'] for w in ways if w.get('lift')], 'trim': report.get('trim', {}),
         'steep': [[round(c, 1) for p in CURATED_SQUARES[k][1] for c in p] for k in STEEP_SQUARES],
-        'mouths': mouths})
+        'mouths': mouths, 'lips': lips, 'corners': street.corners(out_ways),
+        'islands': [q[1:] for q in street.survey()['islands'] if q[0] not in {w['osm']['id'] for w in ways if w['bridge']}]})
     # squares off the steep banks, and only the triangles the ground needs
     subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fit_areas.mjs')], check=True)
     sizes['areas.bin.gz'] = os.path.getsize(os.path.join(OUT, 'areas.bin.gz'))

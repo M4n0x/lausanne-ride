@@ -1,7 +1,7 @@
 {
  "network": {
   "tl_routes": 51,
-  "parking_strips": 8,
+  "parking_strips": 17,
   "excluded_access": 19,
   "bus_only_ways": 32,
   "excluded_name": 3,
@@ -11,26 +11,28 @@
   "links": 1138,
   "junctions": 960,
   "km": 76.8,
-  "bytes": 136717
+  "bytes": 156617
  },
  "parked": {
-  "space": 129,
-  "empty_slot": 2028,
-  "lot": 2162,
-  "street_side": 867,
+  "space": 103,
+  "empty_slot": 1912,
+  "lot": 2215,
+  "street_side": 846,
   "lot_has_spaces": 51,
-  "small_lot": 234,
-  "total": 3392,
-  "bytes": 62390
+  "small_lot": 227,
+  "street_lane": 99,
+  "total": 3490,
+  "bytes": 64008
  },
  "rejected": {
-  "overlap": 552,
-  "terrain": 978,
-  "carriageway": 697,
-  "foot": 299,
-  "service": 1806,
-  "building": 213,
-  "dock": 13
+  "carriageway": 820,
+  "overlap": 706,
+  "terrain": 1043,
+  "foot": 441,
+  "service": 1934,
+  "building": 204,
+  "paint": 33,
+  "dock": 34
  },
  "lines": {
   "runs": 42,
@@ -74,40 +76,42 @@
   "20@-547,-1514:gap": 1
  },
  "validate": {
-  "before": 3392,
-  "kept": 801,
-  "bays": 288,
-  "moved": 195,
-  "retyped": 13,
+  "before": 3490,
+  "kept": 791,
+  "bays": 243,
+  "moved": 210,
+  "retyped": 14,
   "dropped": {
-   "tree": 8,
-   "bounds": 2379,
-   "foot": 34,
-   "angle": 3,
-   "junction": 8,
-   "lane": 17,
+   "lane": 69,
+   "kerb": 39,
+   "prop": 2,
+   "bounds": 2377,
+   "angle": 7,
+   "foot": 61,
    "slope": 89,
+   "junction": 10,
    "crossing": 1,
-   "kerb": 20,
-   "building": 4,
-   "robot": 3,
-   "prop": 3,
-   "ground": 2
+   "robot": 11,
+   "ground": 3,
+   "paint": 5,
+   "building": 2,
+   "busstop": 1
   },
-  "quantised": 20,
+  "quantised": 22,
   "rules": {
-   "lane": 22907,
+   "paint": 4620,
+   "lane": 23789,
    "junction": 390,
-   "foot": 12378,
+   "foot": 16919,
    "steps": 915,
    "crossing": 995,
-   "busstop": 159,
-   "robot": 23430,
-   "pole": 987,
-   "prop": 7521,
-   "hedge": 5494
+   "busstop": 162,
+   "robot": 27852,
+   "pole": 862,
+   "prop": 7179,
+   "hedge": 5367
   },
-  "obstacles": 107672,
+  "obstacles": 111537,
   "layers": {
    "buildings": "ok",
    "roads": "ok",
@@ -126,14 +130,14 @@
    "hero-flon": "ok",
    "hero-lakeside": "ok"
   },
-  "ms": 7550,
-  "bytes": 15502,
+  "ms": 7969,
+  "bytes": 15142,
   "types": {
-   "hatch": 304,
-   "sedan": 138,
-   "estate": 142,
-   "suv": 189,
-   "van": 28
+   "hatch": 285,
+   "sedan": 142,
+   "estate": 156,
+   "suv": 179,
+   "van": 29
   }
  }
 }

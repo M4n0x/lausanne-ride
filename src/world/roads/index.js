@@ -12,13 +12,14 @@
 // normal + AO (512²) — sampled with world-space planar / dominant-axis projection, real tile sizes,
 // albedo calibrated to real-world values (asphalt ≈ 0.085). Until they arrive: flat calibrated colours.
 // Breaking repetition: stochastic tile offsets (asphalt, gravel), two octaves of macro variation.
-// Asphalt: lighter polished wheel tracks per lane, darker patches, sealed cracks, a sett gutter where a
-// curb runs alongside, dirt toward the edges. Markings: Swiss white lines / yellow crossings, worn paint
+// Asphalt: lighter polished wheel tracks per lane (where the survey has the lanes: build.js laneCode), darker
+// patches, sealed cracks, a sett gutter where a curb runs alongside, dirt toward the edges. Markings: Swiss white lines / yellow crossings, worn paint
 // with the asphalt showing through. Curbs: granite kerb geometry (0.13 m) where sidewalks or squares
 // meet carriageways (ctx.roads.curbs = kerb lines for the traffic layer). Drains and manholes: two
 // instanced decal meshes (procedural cast-iron textures, our own work).
 //
-// Render cost: ONE material for all road geometry (kind per vertex: attribute rmat), merged into
+// Render cost: ONE material for all road geometry (kind per vertex: attribute rmat, + 16 / 32: setts along the
+// right / left kerb), merged into
 // TILES_X × TILES_Z spatial tiles (≤ 12 draw calls) + 2 decal draws. Each tile's index is ordered base
 // first, detail last (steps, curbs, markings): beyond DETAIL_DIST from the tile the draw range stops
 // before the detail. Ground-hugging geometry pulls its vertices toward the camera in view space
@@ -84,17 +85,18 @@ function makeMaterial(THREE, uniforms, iron = false) {
       .replace('#include <common>', `#include <common>
 attribute float lvl;
 attribute float rmat;
-attribute vec3 info;
+attribute vec4 info;
 uniform float uRoadBias;
 varying float vRoadMat;
-varying vec3 vRoadW, vRoadN, vRoadInfo;`)
+varying vec3 vRoadW, vRoadN;
+varying vec4 vRoadInfo;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vRoadMat = rmat; vRoadInfo = info;
 vRoadW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vRoadN = normalize(mat3(modelMatrix) * normal);`)
       // ground geometry pulls toward the camera (no z-fighting with the terrain LODs); structure doesn't
       .replace('#include <project_vertex>', `#include <project_vertex>
-  float roadPull = rmat > 7.5 && rmat < 12.5 ? 0.0 : uRoadBias * (1.0 + ${BIAS_PER_LEVEL.toFixed(3)} * lvl);
+  float roadK = mod(rmat, 16.0), roadPull = roadK > 7.5 && roadK < 12.5 ? 0.0 : uRoadBias * (1.0 + ${BIAS_PER_LEVEL.toFixed(3)} * lvl);
   mvPosition.xyz *= 1.0 - roadPull;
   gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader = sh.fragmentShader
@@ -105,7 +107,8 @@ uniform float uRoadPbr;
 uniform vec3 uRoadGain[NSETS], uRoadTarget[NSETS];
 uniform float uRoadTile[NSETS], uRoadRoughDef[NSETS], uRoadNStr[NSETS];
 varying float vRoadMat;
-varying vec3 vRoadW, vRoadN, vRoadInfo;
+varying vec3 vRoadW, vRoadN;
+varying vec4 vRoadInfo;
 ${NOISE}
 // albedo+roughness and normal+AO of one layer; stochastic: blend two offset copies (no visible repeat)
 void rdTex(vec2 uv, float layer, bool stoch, vec2 dx, vec2 dy, out vec4 A, out vec4 M) {
@@ -123,7 +126,8 @@ void rdTex(vec2 uv, float layer, bool stoch, vec2 dx, vec2 dy, out vec4 A, out v
   A = mix(a1, a2, w); M = mix(m1, m2, w);
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-int roadKind = int(vRoadMat + 0.5);
+int roadKind = int(vRoadMat + 0.5), roadGut = roadKind >> 4;
+roadKind &= 15;
 int roadLayer = roadKind == 6 || roadKind == 8 || roadKind == 13 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? 6 : roadKind >= 10 ? 7 : roadKind;
 float roadL = float(roadLayer);
 vec3 roadNg = normalize(vRoadN) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -173,18 +177,24 @@ roadRough = clamp(roadRough + (roadM1 - 0.5) * 0.08, 0.05, 1.0);
 float roadHw = vRoadInfo.z, roadLat = vRoadInfo.y;
 float roadPx = max(length(fwidth(vRoadW.xz)), 1e-4);                 // metres per pixel
 if (roadKind == 0 || roadKind == 7) {
-  float ahw = abs(roadHw);
+  float ahw = roadHw;
+  // lanes: n1 + 1 of them, lw apart, the first centre at l0; surveyed (m off the way's own line) or shared out evenly
+  float n1 = max(0.0, floor(ahw / 1.5 + 0.5) - 1.0), lw = 2.0 * ahw / (n1 + 1.0), l0 = 0.5 * lw - ahw, lx = roadLat;
+  if (roadKind == 0 && vColor.z > 0.5) {
+    float code = floor(vColor.z - 0.5);
+    n1 = mod(code, 8.0); code = floor(code / 8.0);
+    lw = 2.0 + 0.1 * mod(code, 64.0); l0 = 0.1 * floor(code / 64.0) - 12.8; lx = vRoadInfo.w;
+  }
   if (ahw > 0.5) {
     // wheel tracks: two per lane, ~0.85 m either side of the lane centre — polished, a bit lighter
-    float width = 2.0 * ahw, nl = max(1.0, floor(width / 3.0 + 0.5)), lw = width / nl, x = roadLat + ahw;
-    float lc = (floor(x / lw) + 0.5) * lw;
-    float track = (1.0 - smoothstep(0.15, 0.45, abs(abs(x - lc) - 0.85))) * (0.55 + 0.45 * roadM3);
+    float lc = l0 + clamp(floor((lx - l0) / lw + 0.5), 0.0, n1) * lw;
+    float track = (1.0 - smoothstep(0.15, 0.45, abs(abs(lx - lc) - 0.85))) * (0.55 + 0.45 * roadM3);
     roadAlb *= 1.0 + 0.12 * track;
     roadRough -= 0.12 * track;
     // dirt toward the edges
     roadAlb *= 1.0 - 0.18 * smoothstep(ahw - 1.0, ahw - 0.1, abs(roadLat)) * roadM3;
     // gutter: two rows of setts where a curb runs alongside
-    if (roadHw > 0.0) {
+    if ((roadGut & (roadLat > 0.0 ? 1 : 2)) != 0) {
       float g = smoothstep(ahw - 0.36, ahw - 0.33, abs(roadLat));
       if (g > 0.0) {
         vec4 sA = vec4(uRoadTarget[3] * 0.8, 0.85), sM = vec4(0.5, 0.5, 1.0, 1.0);
@@ -226,12 +236,10 @@ if (roadKind == 0 || roadKind == 7) {
   float cwPx = 0.012 / roadPx;                                          // crack width in pixels
   // lane-joint cracks only on two-lane streets, in short pieces (a continuous one read as a black seam
   // down the middle of the old-town streets: QA w9 oldtown-31)
-  if (ahw > 3.0 && cwPx > 0.08) {
-    float width = 2.0 * ahw, nl = max(1.0, floor(width / 3.0 + 0.5)), lw = width / nl;
-    float x = roadLat + ahw + 0.12 * (rdN(vRoadW.xz * 0.7 + 9.0) - 0.5);
-    float dj = abs(x - floor(x / lw + 0.5) * lw);                       // to the nearest lane joint (m)
-    float inside = step(0.4, x) * step(x, width - 0.4);
-    crack = inside * clamp((max(0.006, 0.5 * roadPx) - dj) / roadPx + 0.5, 0.0, 1.0) * min(1.0, cwPx)
+  if (ahw > 3.0 && n1 > 0.5 && cwPx > 0.08) {
+    float x = lx - l0 + 0.12 * (rdN(vRoadW.xz * 0.7 + 9.0) - 0.5);
+    float dj = abs(x - (clamp(floor(x / lw), 0.0, n1 - 1.0) + 0.5) * lw);   // to the nearest lane joint (m)
+    crack = clamp((max(0.006, 0.5 * roadPx) - dj) / roadPx + 0.5, 0.0, 1.0) * min(1.0, cwPx)
           * smoothstep(0.62, 0.7, rdN(vRoadW.xz * 0.05 + 21.0)) * smoothstep(0.45, 0.55, rdN(vRoadW.xz * 0.6 + 2.0));
   }
   if (cwPx > 0.08) {
@@ -346,7 +354,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
   };
-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v6-iron' : 'roads-pbr-v6');
+  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v7-iron' : 'roads-pbr-v7');
   return mat;
 }
 
@@ -466,7 +474,7 @@ async function mergeTiles(THREE, geos, yieldFn, order = GROUND_ORDER, single = f
       ni += q.counts[tile] * 3;
     }
     if (!ni) { out.push(null); continue; }
-    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), info = new Float32Array(nv * 3);
+    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), info = new Float32Array(nv * 4);
     const lvl = new Float32Array(nv), rmat = new Float32Array(nv), col = new Float32Array(nv * 3);
     const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     let k = 0, baseCount = 0;
@@ -477,10 +485,12 @@ async function mergeTiles(THREE, geos, yieldFn, order = GROUND_ORDER, single = f
         const r = rm[v];
         if (r < 0) continue;
         for (let c = 0; c < 3; c++) {
-          pos[3 * r + c] = a.position[3 * v + c]; nrm[3 * r + c] = a.normal[3 * v + c]; info[3 * r + c] = a.info[3 * v + c];
-          col[3 * r + c] = a.color ? a.color[3 * v + c] : c < 2 && kind === KIND.asphalt ? a.uv[2 * v + c] : 1;   // asphalt: metres along the way, metres left
+          pos[3 * r + c] = a.position[3 * v + c]; nrm[3 * r + c] = a.normal[3 * v + c];
+          // asphalt: metres along the way, metres left, laneCode
+          col[3 * r + c] = a.color ? a.color[3 * v + c] : kind !== KIND.asphalt ? 1 : c < 2 ? a.uv[2 * v + c] : Math.floor(a.tags[v] / 4);
         }
-        lvl[r] = a.lvl[v]; rmat[r] = kind;
+        for (let c = 0; c < 4; c++) info[4 * r + c] = a.info[4 * v + c];
+        lvl[r] = a.lvl[v]; rmat[r] = kind + (kind === KIND.asphalt ? 16 * (a.tags[v] % 4) : 0);
       }
       for (let t = 0; t < q.tiles.length; t++) if (q.tiles[t] === tile) {
         index[k++] = rm[a.index[3 * t]]; index[k++] = rm[a.index[3 * t + 1]]; index[k++] = rm[a.index[3 * t + 2]];
@@ -622,14 +632,13 @@ export default {
     root.name = 'layer:roads';
     scene.add(root);
 
-    const [roads, render, bridges, areaBuf, heroes, busStops, markings, roofways] = await Promise.all([
+    const [roads, render, bridges, areaBuf, heroes, markings, roofways] = await Promise.all([
       assets.loadJSON('roads/roads.json'),
       assets.loadJSON('roads/render.json').catch(() => null),
       assets.loadJSON('roads/bridges.json').catch(() => null),
       loadMaybeGzip(assets, 'roads/areas.bin.gz').catch((e) => { console.warn('[roads] areas', e); return null; }),
       // the heroes layer models the covered Escaliers du Marché; skip our own steps there (same deduped fetch)
       assets.loadJSON('heroes/heroes.json').catch(() => null),
-      assets.loadJSON('roads/busstops.json').catch(() => null), // yellow zigzags (pipeline/roads/busstops.py)
       // Swiss markings laid out by pipeline/roads/markings.py
       loadMaybeGzip(assets, 'roads/markings.json.gz').then((b) => JSON.parse(new TextDecoder().decode(b)))
         .catch((e) => { console.warn('[roads] markings', e); return null; }),
@@ -642,7 +651,7 @@ export default {
     const yieldFn = () => new Promise((r) => setTimeout(r, 0));
     const { geos, stats, curbs, decals } = await buildRoads({
       roads, render, bridges, areaData: areaBuf ? decodeAreas(areaBuf) : null, hf, yieldFn, budgetMs: 14,
-      skipSteps: new Set(heroes?.escaliers?.roadWays ?? []), busStops, markings, roofways,
+      skipSteps: new Set(heroes?.escaliers?.roadWays ?? []), markings, roofways,
     });
     roads.curbs = curbs; // kerb lines (road side) for the traffic layer: { way, side, pts: [x, z, ...] }
     ctx.progress?.('layer:roads', 0.8, 'Bridges');
@@ -673,7 +682,7 @@ export default {
       const geom = new THREE.BufferGeometry();
       geom.setAttribute('position', new THREE.BufferAttribute(a.position, 3));
       geom.setAttribute('normal', new THREE.BufferAttribute(a.normal, 3));
-      geom.setAttribute('info', new THREE.BufferAttribute(a.info, 3));
+      geom.setAttribute('info', new THREE.BufferAttribute(a.info, 4));
       geom.setAttribute('lvl', new THREE.BufferAttribute(a.lvl, 1));
       geom.setAttribute('rmat', new THREE.BufferAttribute(a.rmat, 1));
       geom.setAttribute('color', new THREE.BufferAttribute(a.color, 3));
@@ -695,7 +704,7 @@ export default {
       const [a] = await mergeTiles(THREE, geos, yieldFn, STRUCT, true);
       if (a) {
         const geom = new THREE.BufferGeometry();
-        for (const [k, n] of [['position', 3], ['normal', 3], ['info', 3], ['lvl', 1], ['rmat', 1], ['color', 3]]) geom.setAttribute(k, new THREE.BufferAttribute(a[k], n));
+        for (const [k, n] of [['position', 3], ['normal', 3], ['info', 4], ['lvl', 1], ['rmat', 1], ['color', 3]]) geom.setAttribute(k, new THREE.BufferAttribute(a[k], n));
         geom.setIndex(new THREE.BufferAttribute(a.index, 1));
         geom.computeBoundingSphere();
         const m = new THREE.Mesh(geom, structMaterial);
@@ -715,7 +724,7 @@ export default {
         const nv = a.position.length / 3;
         geom.setAttribute('position', new THREE.BufferAttribute(a.position.slice(), 3));
         geom.setAttribute('normal', new THREE.BufferAttribute(a.normal.slice(), 3));
-        geom.setAttribute('info', new THREE.BufferAttribute(a.info.slice(), 3));
+        geom.setAttribute('info', new THREE.BufferAttribute(a.info.slice(), 4));
         geom.setAttribute('lvl', new THREE.BufferAttribute(new Float32Array(nv), 1));
         geom.setAttribute('rmat', new THREE.BufferAttribute(new Float32Array(nv).fill(KIND.iron), 1));
         geom.setAttribute('color', new THREE.BufferAttribute(a.color.slice(), 3));

@@ -15,7 +15,7 @@ step is idempotent; after re-baking the heightfield delete height.orig.bin first
 
   .venv/bin/python pipeline/terrain/condition_corridors.py      (CC_DEBUG=1: dump /tmp/cc_debug.pkl)
 """
-import gzip, json, os, shutil, struct, sys, time
+import gzip, json, math, os, shutil, struct, sys, time
 import numpy as np
 from scipy import ndimage
 import shapely
@@ -29,6 +29,8 @@ from surface import around, bare, surface  # noqa: E402
 from fixed_walls import FixedWalls  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'roads'))
+import street as sections  # noqa: E402  (kerbs and pavements as surveyed)
 OUT = os.path.join(ROOT, 'public', 'data', 'terrain')
 RAW = os.path.join(ROOT, 'data-raw', 'terrain')
 REPORT = os.path.join(ROOT, 'reports', 'terrain-fix')
@@ -52,6 +54,8 @@ CROSS_MAX = 0.06
 MAX_DEV = 2.0       # profile never further than this from the robust DTM profile
 VALID_DEV = 2.5     # blend zone: a way's target further than this from the ground there is ignored
 CORE_DEV = 4.0      # flat core: same, beyond this (another level: cliff, way over/under)…
+LEAD_TOL = 0.15     # m: w18, a vertex on a surveyed street that lies this close to the street's level belongs to it (lipschitz2d lead)
+BAND_DEV = 2.5      # w18, a surveyed street: the corners of the cells under its carriageway and pavements, up to this far off
 MUST_DEV = 12.0     # …except the corners of the cells under the riding surface: always follow the way
 UNDER_DECK = 2.0    # a deck this far above the ground is a bridge over something (ground may be shaped)
 G_AREA = 0.15
@@ -83,6 +87,7 @@ LINE_PULL = 1.0     # m: so much nearer a path counts at the corners of the tria
 # stairs beside it took them, and the path had a step in it)
 AREA_RES = 0.35     # pedestrian areas: smoothed residual from the fitted surface bounded to this
 AREA_DEV = 3.0      # …and cells further than this from it are another level, left alone
+STEP_WITHIN, STEP_ALL = 1.4, 2.0   # m: least rise of a wall in the bare-earth survey, within a metre and in all (step_edges)
 SMOOTH_ITERS = 12   # free cells between corridors / footprints: neighbour-average iterations
 SMOOTH_REACH = 4    # cells: smoothing domain = touched cells dilated by this
 SMOOTH_BRK = 4.0    # neighbours further apart than this are another level (not averaged)
@@ -270,54 +275,98 @@ def lipschitz_raise(p, g, ds):
     return L
 
 
-def lipschitz2d(T, M, G, res, max_change, iters=40, brk=EDGE_BREAK, own=None, brk_other=None, walls=None):
+def shifted(A, dj, di, fill):
+    """The grid A moved so that each vertex holds the value of its neighbour (dj, di)."""
+    out = np.full_like(A, fill)
+    out[max(-dj, 0):A.shape[0] + min(-dj, 0), max(-di, 0):A.shape[1] + min(-di, 0)] = \
+        A[max(dj, 0):A.shape[0] + min(dj, 0), max(di, 0):A.shape[1] + min(di, 0)]
+    return out
+
+
+def lipschitz2d(T, M, G, res, max_change, iters=40, brk=EDGE_BREAK, own=None, brk_other=None, walls=None, lead=None, pairs=None):
     """(U + L) / 2 of the g-Lipschitz envelopes of T over the 8-connected vertex graph of mask M.
     Graph edges whose ends differ by more than brk (a real wall between two levels) are cut; where the ends belong to
     different ways (own: the way each vertex follows), the lower brk_other of the two vertices counts. walls: edges (j, i,
-    dj, di) that cross a wall known from a map, always cut."""
-    U = np.where(M, T, np.inf); L = np.where(M, T, -np.inf)
-    shifts = [(-1, 0, 1), (1, 0, 1), (0, -1, 1), (0, 1, 1), (-1, -1, 2 ** .5), (-1, 1, 2 ** .5), (1, -1, 2 ** .5), (1, 1, 2 ** .5)]
-
-    def sh(A, dj, di, fill):
-        out = np.full_like(A, fill)
-        rs = slice(max(dj, 0), A.shape[0] + min(dj, 0)); rd = slice(max(-dj, 0), A.shape[0] + min(-dj, 0))
-        cs = slice(max(di, 0), A.shape[1] + min(di, 0)); cd = slice(max(-di, 0), A.shape[1] + min(-di, 0))
-        out[rd, cd] = A[rs, cs]
-        return out
+    dj, di) that cross a wall known from a map, always cut. lead: vertices on measured streets; they agree among themselves only (w18:
+    every path up a terrace took the edge of the street along), and a path that runs onto one comes to its level, not half-way: along
+    its own line (`pairs`, see ridden()), since a path beside a street, up or down a bank, has nothing to do with it."""
+    sh = shifted
     Tm = np.where(M, T, np.nan)
-    pre = []
-    for dj, di, f in shifts:
+    edges, follow = [], []
+    for dj, di, f in ((-1, 0, 1), (1, 0, 1), (0, -1, 1), (0, 1, 1), (-1, -1, 2 ** .5), (-1, 1, 2 ** .5), (1, -1, 2 ** .5), (1, 1, 2 ** .5)):
         Gn = np.maximum(G, sh(G, dj, di, 0.0)) * res * f
         with np.errstate(invalid='ignore'):
-            lim = brk if own is None else np.where(sh(own, dj, di, -1) == own, brk, np.minimum(brk_other, sh(brk_other, dj, di, brk)))
-            cut = ~(np.abs(sh(Tm, dj, di, np.nan) - Tm) <= lim * f)
+            diff = np.abs(sh(Tm, dj, di, np.nan) - Tm)
+            other = np.zeros(T.shape, bool) if own is None else sh(own, dj, di, -1) != own
+            cut = ~(diff <= np.where(other, np.minimum(brk_other, sh(brk_other, dj, di, brk)), brk) * f) if own is not None else ~(diff <= brk * f)
         if walls is not None:
             q = walls[(walls[:, 2] == dj) & (walls[:, 3] == di)]
             cut[q[:, 0], q[:, 1]] = True
-        pre.append((dj, di, np.where(cut, np.inf, Gn)))
-    for _ in range(iters):
-        U0, L0 = U.copy(), L.copy()
-        for dj, di, Gn in pre:
-            U = np.minimum(U, sh(U, dj, di, np.inf) + Gn)
-            L = np.maximum(L, sh(L, dj, di, -np.inf) - Gn)
-        U = np.where(M, U, np.inf); L = np.where(M, L, -np.inf)
-        if np.array_equal(U, U0) and np.array_equal(L, L0):
-            break
-    out = T.copy()
-    dl = np.where(M, np.clip(np.where(M, 0.5 * (U + L), 0) - np.where(M, T, 0), -max_change, max_change), 0.0)
-    # full at the cells of a step, fading out over LIP_REACH cells of the corridor
-    step = np.zeros(T.shape, bool)
-    for dj, di, Gn in pre:
+        Gn = np.where(cut, np.inf, Gn)
+        edges.append((dj, di, Gn))
+        if lead is not None:
+            on = np.zeros(T.size, bool)
+            on[np.concatenate([a[b - a == dj * T.shape[1] + di] for a, b in (pairs[:2], pairs[1::-1])])] = True
+            follow.append((dj, di, np.where(~on.reshape(T.shape) | (other | (own < 0)) & (diff > WAY_BREAK * f), np.inf, Gn)))
+
+    def spread(U, L, edges, free):
+        """U and L carried over the edges, onto the vertices `free`, until nothing moves"""
+        for _ in range(iters):
+            U0, L0 = U.copy(), L.copy()
+            for dj, di, Gn in edges:
+                with np.errstate(invalid='ignore'):
+                    U = np.where(free, np.fmin(U, sh(U, dj, di, np.inf) + Gn), U)
+                    L = np.where(free, np.fmax(L, sh(L, dj, di, -np.inf) - Gn), L)
+            if np.array_equal(U, U0) and np.array_equal(L, L0):
+                break
+        return U, L
+
+    def limited(M, edges):
+        U, L = spread(np.where(M, T, np.inf), np.where(M, T, -np.inf), edges, M)
+        dl = np.where(M, np.clip(np.where(M, 0.5 * (U + L), 0) - np.where(M, T, 0), -max_change, max_change), 0.0)
+        # full at the cells of a step, fading out over LIP_REACH cells of the corridor
+        step = np.zeros(T.shape, bool)
+        for dj, di, Gn in edges:
+            with np.errstate(invalid='ignore'):
+                step |= M & np.isfinite(Gn) & (np.abs(sh(Tm, dj, di, np.nan) - Tm) > Gn + 0.05)
+        near = np.where(step, 1.0, 0.0)
+        for _ in range(LIP_REACH):
+            grow = near
+            for dj, di, Gn in edges:
+                grow = np.maximum(grow, np.where(np.isfinite(Gn), sh(near, dj, di, 0.0) - 1.0 / LIP_REACH, 0.0))
+            near = np.where(M, grow, 0.0)
+        return np.where(M, T + dl * near, T)
+
+    out = limited(M, edges)
+    if lead is not None:
+        led = limited(M & lead, [(dj, di, np.where(sh(lead, dj, di, False) & lead, Gn, np.inf)) for dj, di, Gn in edges])
+        out = np.where(M & lead, led, out)
+        U, L = spread(np.where(M & lead, led, np.inf), np.where(M & lead, led, -np.inf), follow, M & ~lead)
         with np.errstate(invalid='ignore'):
-            step |= np.isfinite(Gn) & (np.abs(sh(Tm, dj, di, np.nan) - Tm) > Gn + 0.05)
-    near = np.where(step, 1.0, 0.0)
-    for _ in range(LIP_REACH):
-        grow = near
-        for dj, di, Gn in pre:
-            grow = np.maximum(grow, np.where(np.isfinite(Gn), sh(near, dj, di, 0.0) - 1.0 / LIP_REACH, 0.0))
-        near = np.where(M, grow, 0.0)
-    out[M] = (T + dl * near)[M]
+            to = np.where(L > U, (L + U) / 2, np.clip(out, L, U))   # (between two streets on different levels: half-way)
+        out = np.where(M & ~lead, np.clip(to, T - max_change * 2 ** .5, T + max_change * 2 ** .5), out)
     return out
+
+
+def step_edges(grid, H):
+    """[(vertex j, i, dj, di)]: the grid's edges (8 neighbours, both ways round) with a wall of the bare-earth survey between their ends: the
+    ground rises STEP_WITHIN or more within a metre and STEP_ALL or more in all. What limits slopes or smooths may not work across them
+    (w18: streets were drawn up towards walls beside them, and terraces beside streets came down as slopes, so no wall was found there)."""
+    out = []
+    for dj, di in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        a = H[:H.shape[0] - dj, max(0, -di):H.shape[1] - max(0, di)]
+        b = H[dj:, max(0, di):H.shape[1] - max(0, -di)]
+        j, i = np.nonzero(np.abs(a - b) > 0.5 * STEP_ALL)
+        i = i + max(0, -di)
+        L = grid.res * math.hypot(dj, di)
+        t = np.arange(-1.0, L + 1.01, 0.25) / L
+        g = bare(grid.x0 + grid.res * (i[:, None] + di * t), grid.z0 + grid.res * (j[:, None] + dj * t))
+        rise = np.abs(g[:, 4:] - g[:, :-4])
+        with np.errstate(invalid='ignore'):
+            ok = (rise[:, 2:-2].max(1) >= STEP_WITHIN) & (np.ptp(g, axis=1) >= STEP_ALL)
+        j, i = j[ok], i[ok]
+        out += [np.column_stack([j, i, np.full(len(j), dj), np.full(len(j), di)]), np.column_stack([j + dj, i + di, np.full(len(j), -dj), np.full(len(j), -di)])]
+    return np.concatenate(out)
 
 
 def ridden(grid, ways, cols):
@@ -329,8 +378,9 @@ def ridden(grid, ways, cols):
         tx, tz = np.gradient(x), np.gradient(z)
         tl = np.hypot(tx, tz) + 1e-9
         for o in ((-0.6, 0.0, 0.6) if W['kind'] in STREET_KINDS else (0.0,)):
-            i = np.floor((x - tz / tl * o * W['hw'] - grid.x0) / grid.res).astype(int)
-            j = np.floor((z + tx / tl * o * W['hw'] - grid.z0) / grid.res).astype(int)
+            t = o * W['hw'] if W['band'] is None or not o else np.interp(ss, W['ss'], W['mid'] + o * W['half'])
+            i = np.floor((x - tz / tl * t - grid.x0) / grid.res).astype(int)
+            j = np.floor((z + tx / tl * t - grid.z0) / grid.res).astype(int)
             ok = (i >= 0) & (j >= 0) & (i < cols - 1) & (j < grid.rows - 1)
             k = np.unique(j[ok] * cols + i[ok])
             for a, b, f in ((0, 1, 1), (0, cols, 1), (1, cols + 1, 1), (cols, cols + 1, 1), (0, cols + 1, 2 ** .5), (1, cols, 2 ** .5)):
@@ -341,15 +391,18 @@ def ridden(grid, ways, cols):
     return e[:, 0], e[:, 1], np.array(list(out.values()))
 
 
-def to_survey(T, M, H0, raisable, grid, pairs):
+def to_survey(T, M, H0, raisable, grid, pairs, inside, ring):
     """What the grade and step limits moved off the 2025 surface survey comes back to it (w15: a 0.5 m hump in Place de la
     Riponne along the terrace wall; 40 m of Rue Pierre-Viret 0.5 m too high, then 0.6 m too low). Only where the bare-earth
     survey H0 agrees with the surface (no tree, roof, wall or car there); the vertices between follow, fading out. Along a way
-    (`pairs`) no step gets higher than it was, or than the way's grade allows."""
+    (`pairs`) no step gets higher than it was, or than the way's grade allows. Corrections spread outwards only (w18): from the vertices
+    `inside` the ways to the `ring` that carries a street's edge, and on to those behind it. What the survey knows there is a garden or a
+    bank, and pulled up to that they had taken 1 km of kerbs along, past the survey's own level."""
+    rank = np.where(inside, 0, np.where(ring, 1, 2))
     X, Z = np.meshgrid(grid.x0 + grid.res * np.arange(T.shape[1]), grid.z0 + grid.res * np.arange(T.shape[0]))
     lo, hi = around(X, Z)
     with np.errstate(invalid='ignore'):
-        sure_lo, sure_hi = M & (H0 > lo - SURVEY_KNOWN), M & (H0 < hi + SURVEY_KNOWN)
+        sure_lo, sure_hi = M & (rank != 1) & (H0 > lo - SURVEY_KNOWN), M & (rank != 1) & (H0 < hi + SURVEY_KNOWN)
     sure = sure_lo | sure_hi   # (these go towards H0, never past it)
     lo, hi = np.where(sure_lo, lo - SURVEY_TOL, -np.inf), np.where(sure_hi, hi + SURVEY_TOL, np.inf)
     a, b, grade = pairs
@@ -362,7 +415,8 @@ def to_survey(T, M, H0, raisable, grid, pairs):
         for _ in range(12):
             g = d
             for dj, di, f in ((-1, 0, 1), (1, 0, 1), (0, -1, 1), (0, 1, 1), (-1, -1, 2 ** .5), (-1, 1, 2 ** .5), (1, -1, 2 ** .5), (1, 1, 2 ** .5)):
-                g = np.maximum(g, np.where(np.abs(np.roll(out, (dj, di), (0, 1)) - out) <= SURVEY_SAME * f, np.roll(d, (dj, di), (0, 1)) - SURVEY_EASE * grid.res * f, 0))
+                near = (np.abs(np.roll(out, (dj, di), (0, 1)) - out) <= SURVEY_SAME * f) & (np.roll(rank, (dj, di), (0, 1)) <= rank)
+                g = np.maximum(g, np.where(near, np.roll(d, (dj, di), (0, 1)) - SURVEY_EASE * grid.res * f, 0))
             g = np.where(M, np.minimum(g, room), 0)
             if np.array_equal(g, d):
                 break
@@ -485,6 +539,46 @@ def local_corrections(cs, cv, g):
     return np.array(s_ + [cs[-1] + r[-1]]), np.array(v_ + [0.0])
 
 
+FOLLOW, FOLLOW_MOST = 0.4, 2.0   # m: how far beside a measured street a path still lies on it, and the most its level is off there
+
+
+def follow_streets(ways):
+    """A sidewalk or a crossing whose line lies on a measured street (up to the back of its pavement) has that street's level there,
+    whatever its own cross-section read (w18: mapped on the foot of a wall it read half the wall's height, and the pavement of Rue
+    Pré-du-Marché rose 1.4 m towards it). The rest of its line fades back to its own profile."""
+    S = [W for W in ways if W['band'] is not None]
+    tree = shapely.STRtree([LineString(W['pts']) for W in S])
+    n = 0
+    for W in ways:
+        if W['kind'] not in SIDE_KINDS or W['steps']:
+            continue
+        best, y, c = np.full(len(W['x']), FOLLOW), np.full(len(W['x']), np.nan), W['c'].copy()
+        for k, i in zip(*tree.query(shapely.points(W['x'], W['z']), predicate='dwithin', distance=20.0)):
+            V = S[i]
+            s, t = V['sec'].locate(W['x'][k], W['z'][k])
+            at = lambda q: float(np.interp(s, V['ss'], q))
+            out = max(at(V['band'][0]) - t, t - at(V['band'][1]))
+            if out >= best[k] or not 0 < s < V['sec'].L:
+                continue
+            v = at(V['p']) + at(V['c']) * t
+            if abs(v - W['p'][k]) > (FOLLOW_MOST if out > -0.5 and not W['side'] else JUNC_TOL):
+                continue                                                    # over or under it, or on top of the wall behind it
+            best[k], y[k] = out, v
+            j = min(int(s / DS), len(V['nx']) - 1)
+            slope = float(np.interp(s, V['ss'], np.gradient(V['p'], V['ss']))) if len(V['p']) > 1 else 0.0
+            # its cross-fall is the street's slope in that direction: partly across the street, partly along it
+            c[k] = at(V['c']) * (W['nx'][k] * V['nx'][j] + W['nz'][k] * V['nz'][j]) + slope * (W['nx'][k] * V['nz'][j] - W['nz'][k] * V['nx'][j])
+        hit = W['on'] = np.isfinite(y)
+        if not hit.any():
+            continue
+        q = np.interp(W['ss'], *local_corrections(W['ss'][hit], (y - W['p'])[hit], W['g']))
+        W['p'], W['dref'] = W['p'] + q, np.where(hit, y, W['dref'] + q)
+        W['need'] = np.where(hit, -np.inf, W['need'])
+        W['c'] = np.clip(c, -CROSS_MAX, CROSS_MAX)
+        n += int(hit.sum())
+    return n
+
+
 def end_cliff(ss, sn, d, D, y, moved, reach=PIN_DECK_REACH, tol=0.35, back=1.0):
     """Profile d and cross-sections D of a street at a deck end (arc length sn, deck height y): on each side of the end,
     samples more than tol off the deck, up to the first one within `back` of it (at most `reach` away), are replaced
@@ -517,6 +611,19 @@ def cell_corners(grid, W, cols):
     gi = np.clip(np.floor((X - grid.x0) / grid.res).astype(int), 0, grid.cols - 2)
     gj = np.clip(np.floor((Z - grid.z0) / grid.res).astype(int), 0, grid.rows - 2)
     k = gj * cols + gi
+    return np.unique(np.concatenate([k, k + 1, k + cols, k + cols + 1]))
+
+
+def band_corners(grid, W, cols):
+    """...of all cells under a surveyed street from the back of one pavement to the back of the other."""
+    ss, x, z, _ = densify(W['pts'], 0.5)
+    tx, tz = np.gradient(x), np.gradient(z)
+    tl = np.hypot(tx, tz) + 1e-9
+    lo, hi = (np.interp(ss, W['ss'], v)[:, None] for v in W['band'])
+    t = lo + (hi - lo) * np.linspace(0, 1, int(np.ceil((hi - lo).max() / 0.5)) + 1)
+    i = np.clip(np.floor((x[:, None] - tz[:, None] / tl[:, None] * t - grid.x0) / grid.res).astype(int), 0, grid.cols - 2)
+    j = np.clip(np.floor((z[:, None] + tx[:, None] / tl[:, None] * t - grid.z0) / grid.res).astype(int), 0, grid.rows - 2)
+    k = np.unique(j * cols + i)
     return np.unique(np.concatenate([k, k + 1, k + cols, k + cols + 1]))
 
 
@@ -898,9 +1005,17 @@ def main():
         tx /= tl; tz /= tl
         nx, nz = -tz, tx
         nu = max(3, int(np.ceil(2 * hw / 1.0)) + 1)
-        u = np.linspace(-hw, hw, nu)
-        X = x[:, None] + u[None, :] * nx[:, None]
-        Z = z[:, None] + u[None, :] * nz[:, None]
+        # w18: a surveyed street from kerb to kerb (its line is the painted one, often metres off the middle), and `band`
+        # from the back of one pavement to the back of the other
+        sec, band, mid, half = None, None, np.zeros(len(x)), np.full(len(x), hw)
+        if w.get('e') and w['kind'] in STREET_KINDS:
+            sec = sections.of(w)
+            left, right = sec.kerb(ss, -1), sec.kerb(ss, 1)
+            mid, half = (right - left) / 2, np.maximum((left + right) / 2, 0.75)
+            band = (-left - sec.pavement(ss, -1), right + sec.pavement(ss, 1))
+        u = mid[:, None] + half[:, None] * np.linspace(-1, 1, nu)
+        X = x[:, None] + u * nx[:, None]
+        Z = z[:, None] + u * nz[:, None]
         Xr, Zr, beside = known.own_side(pts, x, z, X, Z)   # beside a known wall: that side's level
         D = gb.height(Xr, Zr)
         jx, ix = grid.nearest(Xr, Zr)
@@ -931,9 +1046,10 @@ def main():
                 # south: 4.5 m deep, 3 m wide; its correction humped 60 m of street by up to 1.8 m)
                 end_cliff(ss, sn, d, D, bridge_node_y[nid], moved)
         # cross-fall: least-squares slope across the corridor, clamped
-        uc = u - u.mean()
-        c = ((D - D.mean(axis=1, keepdims=True)) * uc).sum(axis=1) / max((uc * uc).sum(), 1e-9)
+        uc = u - mid[:, None]
+        c = ((D - D.mean(axis=1, keepdims=True)) * uc).sum(axis=1) / np.maximum((uc * uc).sum(axis=1), 1e-9)
         c = np.clip(ndimage.gaussian_filter1d(c, 3, mode='nearest'), -CROSS_MAX, CROSS_MAX)
+        d = d - c * mid   # (the median is the level in the middle of the carriageway)
         if len(d) >= 5:
             p = ndimage.median_filter(d, size=5, mode='nearest')
         else:
@@ -953,7 +1069,7 @@ def main():
         p = lipschitz_mid(p, g, DS)
         # next to building walls: never lower the street > WALL_LOWER -> raise the profile
         nw = outside_wall[jx, ix]
-        need = np.where(nw, low_ok[jx, ix] - c[:, None] * u[None, :], -np.inf).max(axis=1)
+        need = np.where(nw, low_ok[jx, ix] - c[:, None] * u, -np.inf).max(axis=1)
         need = np.where(need > dref + NEED_MAX, -np.inf, need)   # a wall top, not a street level
         if np.any(need > p):
             p = lipschitz_raise(np.maximum(p, need), g, DS)
@@ -963,8 +1079,11 @@ def main():
         fr = (resting | (bld_m & ~bld_edge))[jj, ii]
         ways.append(dict(id=w['id'], kind=w['kind'], steps=steps, hw=hw, pts=pts, nodes=nodes, snode=snode,
                          ss=ss, x=x, z=z, p=p, c=c, g=g, frozen=fr, d0=np.where(moved, d, grid.height(x, z)),
-                         wk=1.0 + float(w.get('width') or 2.0), need=need, dref=dref))
+                         wk=1.0 + float(w.get('width') or 2.0), need=need, dref=dref, band=band, mid=mid, half=half, sec=sec, nx=nx, nz=nz,
+                         side=w.get('footway') in ('sidewalk', 'crossing'), on=np.full(len(x), band is not None)))
     print(f'profiles: {len(ways)} ways, skipped {skipped}, {streets.n * DS:.0f} m of sidewalks on wall edges set to their street\'s level, {on_wall * DS:.0f} m on a wall\'s face to the side they lie on ({time.time() - t0:.1f}s)')
+
+    print(f'on a street: {follow_streets(ways) * DS:.0f} m of sidewalks and crossings take its level')
 
     # --- 3. junction consistency + anchors
     for W in ways:
@@ -974,10 +1093,14 @@ def main():
         for wi, W in enumerate(ways):
             for nid, sn in zip(W['nodes'], W['snode']):
                 v = float(np.interp(sn, W['ss'], W['p']))
-                a = node_acc.setdefault(nid, [0.0, 0.0, 0])
+                a = node_acc.setdefault(nid, [0.0, 0.0, 0, 0.0, 0.0])
                 a[0] += W['wk'] * v; a[1] += W['wk']; a[2] += 1
+                if W['on'][int(np.argmin(np.abs(W['ss'] - sn)))]:
+                    a[3] += W['wk'] * v; a[4] += W['wk']
         # (deck-end nodes are not merged: each way meeting a deck either rides onto it or passes below)
-        node_h = {n: a[0] / a[1] for n, a in node_acc.items() if a[2] >= 2 and n not in bridge_node_y}
+        # (w18: a measured street gives the height, and with it the sidewalks that lie on it; other paths that meet them follow. One that ends
+        # at a wall read half its height and took the end of Passage des Saugettes 2.3 m up)
+        node_h = {n: a[3] / a[4] if a[4] else a[0] / a[1] for n, a in node_acc.items() if a[2] >= 2 and n not in bridge_node_y}
         for W in ways:
             cs, cv = [], []
             for nid, sn in zip(W['nodes'], W['snode']):
@@ -1027,11 +1150,13 @@ def main():
     release = np.zeros(rows * cols, bool)
     riding = np.zeros(rows * cols, bool)
     claim = np.zeros(rows * cols, bool)
+    ring, inside = np.zeros(rows * cols, bool), np.zeros(rows * cols, bool)   # corners of a street's cells; vertices on a way itself
+    ringT, ringE = np.zeros(rows * cols), np.full(rows * cols, np.inf)        # ...that street's level there (of the nearest one)
     best = np.full(rows * cols, -np.inf); bestT = np.zeros(rows * cols); bestG = np.zeros(rows * cols)
     bestW = np.full(rows * cols, -1, np.int64)
     for wi, W in enumerate(ways):
-        core = max(W['hw'] + CORE_PAD, CORE_MIN)
-        R = core + BLEND
+        band = W['band']
+        R = max(W['hw'] if band is None else max(-band[0].min(), band[1].max()), CORE_MIN - CORE_PAD) + CORE_PAD + BLEND
         x, z = W['x'], W['z']
         j0, j1, i0, i1 = grid.window(x.min() - R, z.min() - R, x.max() + R, z.max() + R)
         if j1 < j0 or i1 < i0:
@@ -1061,9 +1186,12 @@ def main():
             dist[sl] = np.where(better, dd, dist[sl])
             sv[sl] = np.where(better, sn[k] + t, sv[sl])
             uv[sl] = np.where(better, side, uv[sl])
-        m = dist <= R
+        reach = np.full(shp, W['hw']) if band is None else np.where(uv < 0, -np.interp(sv, W['ss'], band[0]), np.interp(sv, W['ss'], band[1]))
+        core = np.maximum(reach + CORE_PAD, CORE_MIN)
+        m = dist <= core + BLEND
         if not m.any():
             continue
+        reach, core = reach[m], core[m]
         r = (dist[m] - core) / BLEND
         wgt = np.clip(1 - r, 0, 1)
         wgt = wgt * wgt * (3 - 2 * wgt)
@@ -1078,6 +1206,12 @@ def main():
         # the bike: they always follow the way (flat weight, any level difference up to MUST_DEV)
         must = np.isin(flat, cell_corners(grid, W, cols))
         wgt = np.where(must, 1.0, wgt)
+        if band is not None:   # flat up to the back of the pavements, also where a bank or a house begins right behind them
+            on = np.isin(flat, band_corners(grid, W, cols)) & (dev <= BAND_DEV)
+            wgt = np.where(on, 1.0, wgt)
+            riding[flat[on]] = ring[flat[on]] = True
+            near = on & (dist[m] - reach < ringE[flat])
+            ringE[flat[near]], ringT[flat[near]] = (dist[m] - reach)[near], tgt[near]
         # a way passing well below a deck may reshape the ground under it (its own riding cells)
         on_d = must & deck_m.ravel()[flat]
         under = on_d & (tgt < deck_y.ravel()[flat] - UNDER_DECK)
@@ -1096,7 +1230,8 @@ def main():
         flat, wgt, tgt, dev = flat[okv], wgt[okv], tgt[okv], dev[okv]
         # dominant way: the one whose edge (centreline distance - half-width) is nearest; a
         # sidewalk below a street wall keeps its own level on its side of the wall
-        edge = dist[m][okv] - W['hw']
+        edge = dist[m][okv] - reach[okv]
+        inside[flat[edge <= 0]] = True
         dom = 100.0 - edge + 1e-3 * W['wk']
         if W['kind'] not in STREET_KINDS:
             dom += LINE_PULL * np.isin(flat, line_corners(grid, W, cols))
@@ -1131,11 +1266,19 @@ def main():
     G = np.where(M, np.where(bg > 0, bg, G_AREA), 0.0)
     own = bestW.reshape(rows, cols)
     street = np.array([W['kind'] in STREET_KINDS for W in ways] + [False])[own]
+    # (a path right behind the pavement has corners in common with it: where it has set one to a level of its own, that one leads nobody)
+    lead = (ring & (np.abs(T.ravel() - ringT) < LEAD_TOL)).reshape(rows, cols)
     if SNAP_DIR: np.save(os.path.join(SNAP_DIR, 'T0.npy'), T); np.save(os.path.join(SNAP_DIR, 'own.npy'), np.array([W['id'] for W in ways] + [0])[own])
-    wall_edges = known.edges(grid)
-    T = lipschitz2d(T, M, G, grid.res, LIP_MAX, own=own, brk_other=np.where(street, WAY_BREAK, EDGE_BREAK), walls=wall_edges)
+    wall_edges, steps_ = known.edges(grid), step_edges(grid, H0)
+    pairs = ridden(grid, ways, cols)
+    # (a way may climb one: not between two vertices of one way, nor where a rider goes from one way onto the next, a path onto its stair)
+    a, b = steps_[:, 0] * cols + steps_[:, 1], (steps_[:, 0] + steps_[:, 2]) * cols + steps_[:, 1] + steps_[:, 3]
+    rides = np.isin(np.minimum(a, b) * rows * cols + np.maximum(a, b), np.minimum(*pairs[:2]) * rows * cols + np.maximum(*pairs[:2]))
+    between = steps_[(own.ravel()[a] != own.ravel()[b]) & ~rides]
+    T = lipschitz2d(T, M, G, grid.res, LIP_MAX, own=own, brk_other=np.where(street, WAY_BREAK, EDGE_BREAK), walls=np.concatenate([wall_edges, between]),
+                    lead=lead, pairs=pairs)
     T2 = to_survey(T, Wmax > 1e-3, gb_street.height(*np.meshgrid(grid.x0 + grid.res * np.arange(cols), grid.z0 + grid.res * np.arange(rows))),
-                   own >= 0, grid, ridden(grid, ways, cols))
+                   own >= 0, grid, pairs, inside.reshape(rows, cols), ring.reshape(rows, cols))
     print(f'to the survey: {int((T - T2 > 0.05).sum())} vertices lowered, {int((T2 - T > 0.05).sum())} raised, most {np.abs(T2 - T).max():.2f} m')
     if SNAP_DIR: np.save(os.path.join(SNAP_DIR, 'T.npy'), T); np.save(os.path.join(SNAP_DIR, 'T2.npy'), T2); np.save(os.path.join(SNAP_DIR, 'Wmax.npy'), Wmax)
     T = T2
@@ -1241,7 +1384,7 @@ def main():
     dom = reach & ~frozen & ~lake_m & ~core & ~shoulder & ~anchors & (~bld_m | (bld_edge & ~riding2))
     dom |= ramp_band & ~anchors & ~frozen & ~bld_m
     src = ~(bld_m & ~bld_edge)
-    Hs = polish.smooth_free(Hn, dom, iters=SMOOTH_ITERS, brk=SMOOTH_BRK, src=src, walls=wall_edges)
+    Hs = polish.smooth_free(Hn, dom, iters=SMOOTH_ITERS, brk=SMOOTH_BRK, src=src, walls=np.concatenate([wall_edges, steps_]))
     Hs = np.clip(Hs, Hn - SMOOTH_MAX, Hn + SMOOTH_MAX)
     print(f'smooth: {int(dom.sum())} free cells, mean |change| {float(np.abs(Hs - Hn)[dom].mean()):.2f} m')
     Hn = Hs
@@ -2146,6 +2289,18 @@ def main():
     import joints
     joints.settle(Hn, H0, meta, bld_s | lake_m | (pin_field(pins) > 0.5))
     snap('21-joints', Hn)
+    # --- 22. the last small steps on the ways (w18): see ease.py
+    import ease
+    lm_pts = [(l['x'], l['z']) for l in landmarks]
+    Hn = ease.ease(Hn, meta, bld_s | ndimage.binary_dilation(lake_m | deck_m, np.ones((3, 3)), iterations=2) | (pin_field(pins + lm_pts) > 0.01))
+    # --- 23. in front of an open tunnel the street lies on the ramp it is drawn on (roads/build.js mouthField), also beside its middle (w18)
+    gx_, gz_ = np.meshgrid(grid.x0 + grid.res * np.arange(cols), grid.z0 + grid.res * np.arange(rows))
+    for mx, mz, ux_, uz_, half_, y0_, _ in mouths_:
+        out_, lat_ = (gx_ - mx) * ux_ + (gz_ - mz) * uz_, np.abs((gx_ - mx) * uz_ - (gz_ - mz) * ux_)
+        ramp = y0_ + (float(Grid(meta, Hn).height(mx + 6 * ux_, mz + 6 * uz_)) - y0_) * np.clip(out_ / 6, 0, 1)
+        on_ = (out_ > 0) & (out_ < 6) & (lat_ < half_ + 0.7) & (np.abs(Hn - ramp) < 0.6)
+        Hn = np.where(on_, np.clip(Hn, ramp - 0.1, ramp + 0.1), Hn)
+    snap('22-eased', Hn)
     if DRY:
         print(f'dry run: nothing written ({time.time() - t0:.1f}s)')
         return 0

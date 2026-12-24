@@ -24,4 +24,5 @@ their corners to `no_wall.json`; `build.py` then takes the next corner. Repeat u
 
 Also reads roads/busstops.json, traffic/trolleybus_routes.json, traffic/wires.json (poles: run after build_wires.py) and
 the last build of grass/hedges.bin.gz: no post stands in a hedge. A bus stop's totem stands level with its street (0.6 m),
-and moves up to 25 m along it where the ground beside the stop is a bridge, a bank or a terrace.
+and moves up to 25 m along it where the ground beside the stop is a bridge, a bank or a terrace. No wall of walls/walls.json.gz runs
+between it and its street (`walled_off`), and nothing stands in one (`in_wall`; mapped lamps keep their place).

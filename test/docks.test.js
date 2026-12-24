@@ -12,6 +12,7 @@ import { registerColliders as buildingColliders } from '../src/world/buildings/c
 import { registerColliders as roadColliders } from '../src/world/roads/colliders.js';
 import { registerColliders as dockColliders } from '../src/world/docks/colliders.js';
 import { dockLayout, emptySlots, RANGE } from '../src/world/docks/layout.js';
+import { pieces, edgeGap } from './spans.js';
 
 const data = await assets.loadJSON('docks/docks.json');
 const hf = await Heightfield.load();
@@ -159,17 +160,12 @@ test('docks: rows stay off every rideable way corridor (footways included)', asy
   for (const w of roads.ways) {
     if (w.tunnel || w.indoor || w.area || w.bridge) continue;
     if (['elevator', 'corridor', 'platform'].includes(w.kind)) continue;
-    for (let i = 0; i + 3 < w.pts.length; i += 2) segs.push([w.pts[i], w.pts[i + 1], w.pts[i + 2], w.pts[i + 3], (w.width || 3) / 2, w.id]);
+    for (const p of pieces(w)) segs.push({ ...p, id: w.id });
   }
   for (const d of data.docks) {
-    const near = segs.filter((s) => Math.hypot(s[0] - d.x, s[1] - d.z) < 200 || Math.hypot(s[2] - d.x, s[3] - d.z) < 200);
+    const near = segs.filter((s) => Math.hypot(s.x0 - d.x, s.z0 - d.z) < 200 || Math.hypot(s.x1 - d.x, s.z1 - d.z) < 200);
     for (const [x, z] of dockLayout(d).footprint(0, 0.5)) {
-      for (const [x0, z0, x1, z1, half, id] of near) {
-        const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
-        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2));
-        const dist = Math.hypot(x - x0 - dx * t, z - z0 - dz * t);
-        assert.ok(dist >= half, `${d.id} row on way ${id} (${dist.toFixed(2)} < ${half})`);
-      }
+      for (const p of near) assert.ok(edgeGap(p, x, z) >= 0, `${d.id} row on way ${p.id} (${edgeGap(p, x, z).toFixed(2)} m)`);
     }
   }
 });

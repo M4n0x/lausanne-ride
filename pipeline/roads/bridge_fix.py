@@ -335,6 +335,72 @@ def postprocess(structures, ways, hf, report):
     return rep
 
 
+def end_lips(recs, decks, hf, motor, report, steep=0.06, longest=8.0):
+    """Where a carriageway leaves a bridge the two surfaces are up to 0.3 m apart: a surveyed deck is level across and ends where it ends, and the
+    terrain grid (2 m cells) falls off into the valley under its last metre. A lip ran across the street there, and cut through crossings painted on it (Pont
+    Chauderon). The street beyond the deck rises to it instead, over as many metres as keep it under `steep`:
+    [x, z, ux, uz, m to the left, m to the right, height of the deck, run] for the roads and the traffic (build.js mouthField), and a collision
+    deck of the same shape. recs: the ways as they go into roads.json."""
+    at = {}
+    for w in recs:
+        if w['kind'] in motor and not w['tunnel']:
+            for k in (0, -1):
+                at.setdefault(w['nodes'][k], []).append((w, k))
+    out, report['deckLipsOpen'] = [], []
+    for w in recs:
+        if w['kind'] not in motor or not w['bridge'] or w['tunnel'] or not w.get('ys'):
+            continue
+        P = np.array(w['pts'], float).reshape(-1, 2)
+        for k in (0, -1):
+            beyond = [q for q in at[w['nodes'][k]] if q[0] is not w]
+            if not beyond or any(q[0]['bridge'] for q in beyond):
+                continue
+            (x, z), y = P[k], float(w['ys'][k])
+            if not (hf.x0 < x < hf.x0 + (hf.cols - 1) * hf.res and hf.z0 < z < hf.z0 + (hf.rows - 1) * hf.res):
+                continue
+            ux, uz = P[k] - P[1 if k == 0 else -2]
+            n = math.hypot(ux, uz)
+            if n < 0.1:
+                continue
+            ux, uz = ux / n, uz / n
+            left, right = [w['width'] / 2], [w['width'] / 2]
+            for q, j in [(w, k)] + beyond:      # the widest of the ways that meet here, with its pavements
+                if not q.get('e'):
+                    continue
+                _, l, r, pl, pr = q['e'][:5] if j == 0 else q['e'][-5:]
+                l, r = (l + max(pl, 0)) / 100, (r + max(pr, 0)) / 100
+                if (j == 0) == (q is w):        # it runs against the way out
+                    l, r = r, l
+                left.append(l), right.append(r)
+            # (measured on the carriageway of the deck: beside it the ground may fall into the valley)
+            e = w.get('e')
+            across = [w['width'] / 2] * 2 if not e else [e[2] / 100, e[1] / 100] if k == 0 else [e[-4] / 100, e[-3] / 100]
+            left, right = max(left) + 0.3, max(right) + 0.3
+            across = np.linspace(-across[0], across[1], 9)
+
+            def fall(t):
+                return y - hf.h(x + ux * t - uz * across, z + uz * t + ux * across)
+
+            def steepest(t):        # as steep as the street itself runs on there, and a little more
+                return max(steep, abs(float(hf.h(x + ux * (t + 6), z + uz * (t + 6)) - hf.h(x + ux * t, z + uz * t))) / 6 + 0.05)
+            if float(np.max([fall(0.0), fall(0.5), fall(1.0)])) < 0.03:
+                continue
+            run = next((t for t in np.arange(1.5, longest + 0.1, 0.5) if float(np.max(np.abs(fall(t)))) <= steepest(t) * t
+                        and float(np.max(np.abs(fall(t + 0.5) - fall(t)))) < 0.15), None)
+            if run is None:
+                report['deckLipsOpen'].append([w['id'], 'start' if k == 0 else 'end'])
+                continue
+            out.append([round(float(x), 1), round(float(z), 1), round(float(ux), 4), round(float(uz), 4), round(left, 2), round(right, 2), round(y, 2),
+                        float(run)])
+            m = (right - left) / 2
+            ex, ez = x - uz * m, z + ux * m
+            fx, fz = ex + ux * run, ez + uz * run
+            decks.append({'id': f"approach/lip/{w['id']}/{'start' if k == 0 else 'end'}", 'name': None, 'railings': False, 'width': round(left + right, 2),
+                          'pts': [[round(float(ex), 2), round(float(ez), 2), round(y, 2)],
+                                  [round(float(fx), 2), round(float(fz), 2), round(float(hf.h(fx, fz)), 2)]], 'approach': True})
+    return out
+
+
 def end_seams(ways, hf, report, approaches=()):
     """Deck height vs the surface it meets at each bridge way end (terrain unless another bridge)."""
     bridge_nodes = {}

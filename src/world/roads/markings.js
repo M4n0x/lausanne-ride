@@ -1,12 +1,13 @@
 // Swiss road markings (SSV ch. 6) laid out by pipeline/roads/markings.py (markings.json.gz), draped here
 // into the shared `markings` geometry group (vertex colour = paint; the road shader wears it).
 //   lines   [colour, width, dash, gap, wayId, x0, z0, ...]    glyphs [type, x, z, dx, dz, length, width, colour, wayId]
+//   strips  [wayId, colour, x, z of the left edge, x, z of the right edge, ...]
 // Glyphs are drawn in their own frame: u across (−0.5..0.5 of the width, + = right of the reading
 // direction), v along (0 = the end nearest the driver .. 1 of the length). Lettering is elongated the way
 // road text is, so strokes are defined in glyph units and stretched with it.
 import { OFF, LV, PAINT_UP, COLORS, waySeed } from './build.js';
 
-// paint colours: white, yellow, blue (zone bleue); filled on first use (build.js imports this module
+// paint colours: white, yellow, blue (zone bleue), red (cycle lanes across junctions), beige (strips in the middle of a street); filled on first use (build.js imports this module
 // before its own COLORS exist)
 const PAINT = [];
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -22,6 +23,12 @@ const FONT = {
   O: [R([[0.16, 0], [0.84, 0], [1, 0.16], [1, 0.84], [0.84, 1], [0.16, 1], [0, 0.84], [0, 0.16], [0.16, 0]])],
   N: [R([[0, 0], [0, 1], [1, 0], [1, 1]])],
   E: [R([[1, 1], [0, 1], [0, 0], [1, 0]]), R([[0, 0.52], [0.78, 0.52]])],
+  T: [R([[0, 1], [1, 1]]), R([[0.5, 1], [0.5, 0]])],
+  A: [R([[0, 0], [0.42, 1], [0.58, 1], [1, 0]]), R([[0.16, 0.34], [0.84, 0.34]])],
+  X: [R([[0, 0], [1, 1]]), R([[0, 1], [1, 0]])],
+  I: [R([[0.5, 0], [0.5, 1]])],
+  P: [R([[0, 0], [0, 1], [0.8, 1], [1, 0.86], [1, 0.62], [0.8, 0.48], [0, 0.48]])],
+  2: [R([[0, 0.84], [0.16, 1], [0.84, 1], [1, 0.84], [1, 0.62], [0, 0], [1, 0]])],
   3: [R([[0, 0.84], [0.16, 1], [0.84, 1], [1, 0.84], [1, 0.64], [0.84, 0.53], [0.36, 0.53]]), R([[0.84, 0.53], [1, 0.42], [1, 0.16], [0.84, 0], [0.16, 0], [0, 0.16]])],
   0: [R([[0.18, 0], [0.82, 0], [1, 0.16], [1, 0.84], [0.82, 1], [0.18, 1], [0, 0.84], [0, 0.16], [0.18, 0]])],
 };
@@ -37,49 +44,53 @@ function textStrokes(s) {
   return { strokes: out, th: [0.17 * cw, 0.1] };   // stroke thickness (u, v units)
 }
 
-// bicycle (side view lying along the road), metres in a 1.0 × 1.7 box, u from −0.5
-const circle = (cu, cv, ru, rv, n = 9) => Array.from({ length: n + 1 }, (_, k) => [cu + ru * Math.cos((k / n) * 2 * Math.PI), cv + rv * Math.sin((k / n) * 2 * Math.PI)]);
+// bicycle, 1.05 m wide and 1 m long: upright for the rider, wheels side by side at the near end, facing right (SWISSIMAGE 10 cm)
+const circle = (cu, cv, r, n = 10) => Array.from({ length: n + 1 }, (_, k) => [cu + r * Math.cos((k / n) * 2 * Math.PI), cv + r * Math.sin((k / n) * 2 * Math.PI)]);
 const BIKE = (() => {
-  const s = (pts) => pts.map(([u, v]) => [u / 1.0 - 0.5, v / 1.7]);
-  const r = 0.31;
+  const s = (pts) => pts.map(([u, v]) => [u / 1.05 - 0.5, v]);
   return {
     strokes: [
-      s(circle(0.3, 0.36, r, r)), s(circle(0.3, 1.34, r, r)),
-      s([[0.3, 0.36], [0.3, 0.8], [0.8, 0.66], [0.3, 0.36]]),          // chain stay, seat tube, seat stay
-      s([[0.3, 0.8], [0.78, 1.18], [0.8, 0.66]]),                       // down tube, top tube
-      s([[0.3, 1.34], [0.86, 1.2], [0.98, 1.14]]),                      // fork, stem
-      s([[0.86, 0.56], [0.86, 0.78]]),                                  // saddle
-      s([[0.98, 1.02], [0.98, 1.24]]),                                  // handlebar
+      s(circle(0.25, 0.26, 0.2)), s(circle(0.8, 0.26, 0.2)),
+      s([[0.25, 0.26], [0.5, 0.27], [0.4, 0.66], [0.25, 0.26]]),        // chain stay, seat tube, seat stay
+      s([[0.5, 0.27], [0.72, 0.66], [0.4, 0.66]]),                       // down tube, top tube
+      s([[0.8, 0.26], [0.68, 0.84], [0.84, 0.9]]),                       // fork, handlebar
+      s([[0.4, 0.66], [0.375, 0.8]]), s([[0.27, 0.81], [0.48, 0.81]]),   // seat post, saddle
     ],
-    th: [0.1, 0.1 / 1.7],
+    th: [0.085 / 1.05, 0.085],
   };
 })();
 
-// lane arrows (6.06), metres in a box 5 m long, u in m (scaled by width / 1.0)
+// lane arrows (6.06) as painted in Lausanne: 6.4 m long, a thin shaft and a long open head, 2.1 m and 0.84 m wide; u in m from the lane's
+// centre, v in m along. A turn leans out of the lane by 0.6 m; beside a straight one it is a small arrow low on the shaft
+const ARROW_L = 6.4;
 function arrowShapes(code) {
-  const polys = [];   // filled polygons (convex pieces), [u, v] in metres, u = 0 the lane centre
-  const shaft = (u0, v0, u1, v1, w = 0.075) => {
+  const polys = [];   // filled polygons (convex pieces)
+  const shaft = (u0, v0, u1, v1, w = 0.085) => {
     const dx = u1 - u0, dv = v1 - v0, l = Math.hypot(dx, dv), nu = -dv / l * w, nv = dx / l * w;
     polys.push([[u0 + nu, v0 + nv], [u1 + nu, v1 + nv], [u1 - nu, v1 - nv], [u0 - nu, v0 - nv]]);
   };
-  const head = (u, v, du, dv, L = 1.3, hw = 0.34) => {
-    // tip at (u, v), pointing (du, dv): two barbs and a notch
+  const head = (u, v, du, dv, L = 2.1, hw = 0.42) => {
+    // tip at (u, v), pointing (du, dv): two barbs and a deep notch
     const bu = u - du * L, bv = v - dv * L, nu = -dv, nv = du;
-    const nU = u - du * L * 0.8, nV = v - dv * L * 0.8;
+    const nU = u - du * L * 0.62, nV = v - dv * L * 0.62;
     polys.push([[u, v], [bu + nu * hw, bv + nv * hw], [nU, nV]]);
     polys.push([[u, v], [nU, nV], [bu - nu * hw, bv - nv * hw]]);
   };
-  const S = code.includes('S');
-  if (S) { shaft(0, 0, 0, 3.8); head(0, 5, 0, 1); }
+  const S = code.includes('S'), main = code[0];
+  if (S) { shaft(0, 0, 0, 5.2); head(0, ARROW_L, 0, 1); }
   for (const [ch, sg] of [['L', -1], ['R', 1]]) {
     if (!code.includes(ch)) continue;
-    const v0 = S ? 1.5 : 2.5;                                  // where the branch leaves the shaft
-    if (!S) shaft(0, 0, 0, v0 + 0.05);
-    const bl = Math.hypot(0.55, 0.95), bu = (sg * 0.55) / bl, bv = 0.95 / bl;
-    shaft(0, v0, sg * 0.55, v0 + 0.95);
-    head(sg * 0.55 + bu * 1.15, v0 + 0.95 + bv * 1.15, bu, bv, 1.15, 0.3);
+    if (ch !== main) {
+      const l = Math.hypot(0.4, 1.2);
+      shaft(0, 0.4, sg * 0.5, 1.95);
+      head(sg * 0.82, 2.9, (sg * 0.4) / l, 1.2 / l, 1.35, 0.34);
+    } else {
+      const l = Math.hypot(0.35, 1);
+      shaft(0, 0, 0, 4.5); shaft(0, 4.45, sg * 0.28, 5.3);
+      head(sg * 0.6, 6.3, (sg * 0.35) / l, 1 / l, 1.95);
+    }
   }
-  return polys.map((p) => p.map(([u, v]) => [u, v / 5]));
+  return polys.map((p) => p.map(([u, v]) => [u, v / ARROW_L]));
 }
 const ARROWS = {};
 
@@ -128,13 +139,10 @@ function barColumns(hf, rows, u0, u1) {
   return U.filter((_, i) => keep[i]);
 }
 
-/** Is this markings.json line a pedestrian crossing (yellow bars, at least 1.5 m long)? */
-export const isZebra = (l) => l[0] === 1 && l[1] >= 1.5 && l[2] > 0 && l[2] <= 1;
-
 /** Painted line along a polyline: continuous (dash 0) or dashed, centred pattern, follows the bends. */
 /**
  * Where no other paint goes (QA w12 stfrancois-13, slopes-11, slopes-18, gare-17, flon-16): the zebra
- * crossings (markings.py lines and crossing ways), and the stencils (ZONE 30, BUS, bike, arrows).
+ * crossings, and the stencils (ZONE 30, BUS, bike, arrows).
  * Oriented boxes on a 16 m grid; lane / bus / cycle lines and the bus-stop zigzags break where they enter
  * one, glyphs that overlap a zebra are dropped.
  */
@@ -247,7 +255,7 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
     });
     for (const [u0, u1] of parts) {
       let us = null;
-      if (clip && dash && dash <= 1) us = barColumns(hf, rowsP, u0, u1);
+      if (clip) us = barColumns(hf, rowsP, u0, u1);
       else { us = []; for (let c = 0; c <= across; c++) us.push(u0 + ((u1 - u0) * c) / across); }
       let prev = null;
       for (const [px, pz, tx, tz] of rowsP) {
@@ -259,6 +267,16 @@ export function paintLine(geo, hf, pts, width, dash, gap, color, level = 6, clip
     }
   }
   return quads;
+}
+
+/** An area between two edges: [x, z of the left edge, x, z of the right edge, ...]: the coated strip in the middle of a street, a bar of a hatched triangle. */
+function paintStrip(geo, hf, p, color) {
+  let prev = null;
+  for (let i = 0; i < p.length; i += 4) {
+    const row = [0, 1 / 3, 2 / 3, 1].map((f) => put(geo, hf, p[i] + (p[i + 2] - p[i]) * f, p[i + 1] + (p[i + 3] - p[i + 1]) * f, 5.5, color));
+    if (prev) for (let c = 0; c < 3; c++) { geo.up(prev[c], row[c], prev[c + 1]); geo.up(prev[c + 1], row[c], row[c + 1]); }
+    prev = row;
+  }
 }
 
 /** One glyph: unit-frame strokes / polygons -> draped triangles. */
@@ -297,7 +315,8 @@ function drawGlyph(geo, hf, type, x, z, dx, dz, len, wid, color, level = 6) {
       }
     }
   };
-  if (type === 'BUS' || type === 'ZONE' || type === '30') strokes(textStrokes(type));
+  if (type === 'barrow') polys([[[-0.13, 0], [0.13, 0], [0.13, 0.62], [-0.13, 0.62]], [[-0.5, 0.56], [0.5, 0.56], [0, 1]]]);
+  else if (/^[A-Z0-9]+$/.test(type)) strokes(textStrokes(type));       // BUS, TAXI, ZONE, 30, STOP
   else if (type === 'bike') strokes(BIKE);
   else if (type.startsWith('arrow')) {
     const code = type.slice(5);
@@ -326,17 +345,38 @@ export function maskGlyphs(mask, data) {
       for (const [u, v] of [[0, 0], [-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
         if (mask.hit(cx + dx * v * len - dz * u * wid, cz + dz * v * len + dx * u * wid, 0.2, true)) { good = false; break; }
       }
-      if (good) mask.add(cx, cz, dx, dz, len / 2 + 0.1, wid / 2 + 0.1, 0);
+      if (good) mask.add(cx, cz, dx, dz, len / 2 + 0.1, Math.max(0.05, wid / 2 - 0.25), 0);     // a line beside it goes on
     }
     ok.push(good);
   }
   return ok;
 }
 
-export async function buildMarkings(geo, hf, data, inside, tick = null, mask = null, glyphOk = null) {
-  const stats = { lines: 0, glyphs: 0, masked: glyphOk ? glyphOk.filter((v) => !v).length : 0 };
+/** on(wayId): the surface that way's paint lies on (a bridge deck, else the ground). */
+/**
+ * A pedestrian crossing [ax, az, bx, bz, width, slant, way, bars]: yellow bars 0.5 m wide, `width` long across; the traffic they lie along
+ * may cross at an angle, then each bar leans `slant` m along the crossing per m across it. bars: cm from a to the middle of each, as
+ * surveyed; without them about one a metre from a to b. clip: surface.js `bar`.
+ */
+export function paintZebra(geo, hf, [ax, az, bx, bz, width, slant, , bars], color, clip = null) {
+  const L = Math.hypot(bx - ax, bz - az);
+  if (L < 0.5) return 0;
+  const ex = (bx - ax) / L, ez = (bz - az) / L, l = Math.hypot(1, slant);
+  const nx = (ex + ez * slant) / l, nz = (ez - ex * slant) / l;             // across a bar
+  const step = 1.04 * l, count = bars ? bars.length : Math.max(1, Math.round(L / step - 0.2)), first = (L - (count - 1) * step) / 2;
+  let quads = 0;
+  for (let k = 0; k < count; k++) {
+    const s = bars ? bars[k] / 100 : first + k * step;
+    const x = ax + ex * s, z = az + ez * s, h = 0.25 / l;
+    quads += paintLine(geo, hf, [x - nx * h, z - nz * h, x + nx * h, z + nz * h], width * l, 0, 0, color, 6, clip);
+  }
+  return quads;
+}
+
+export async function buildMarkings(geo, hf, data, inside, tick = null, mask = null, glyphOk = null, on = () => hf) {
+  const stats = { lines: 0, strips: 0, zebras: 0, glyphs: 0, masked: glyphOk ? glyphOk.filter((v) => !v).length : 0 };
   if (!data) return stats;
-  if (!PAINT.length) PAINT.push(COLORS.white, COLORS.yellow, [0x1e, 0x5a, 0xc8].map((v) => lin(v / 255)));
+  if (!PAINT.length) PAINT.push(COLORS.white, COLORS.yellow, [0x1e, 0x5a, 0xc8].map((v) => lin(v / 255)), [0x96, 0x40, 0x38].map((v) => lin(v / 255)), [0xc4, 0xb9, 0xab].map((v) => lin(v / 255)));
   for (const l of data.lines) {
     const [col, width, dash, gap, wid] = l;
     const pts = l.slice(5);
@@ -344,19 +384,33 @@ export async function buildMarkings(geo, hf, data, inside, tick = null, mask = n
     for (let i = 0; i < pts.length; i += 2) if (inside(pts[i], pts[i + 1])) { ok = true; break; }
     if (!ok) continue;
     geo.seed = waySeed(wid + Math.round(pts[0] * 7));
-    // crossings stop at the kerbs; way id 0: a walkway through a car park, whose ground is not a drawn street
-    const zebra = isZebra(l);
     // parking outlines and stop lines stay whole; longitudinal lines break at zebras and stencils
-    const cuttable = !zebra && width < 0.4 && wid !== 0;
-    paintLine(geo, hf, pts, width, dash, gap, PAINT[col], 6, zebra && hf.bar ? (wid ? hf.bar : hf.lotBar) : null, cuttable ? mask : null);
+    const cuttable = width < 0.4 && wid !== 0;
+    // (red: the coloured surface of a cycle lane, under the other paint)
+    paintLine(geo, on(wid), pts, width, dash, gap, PAINT[col], col === 3 ? 5.5 : 6, null, cuttable ? mask : null);
     stats.lines++;
     if (tick && (stats.lines & 63) === 0) await tick();
+  }
+  for (const [wid, col, ...p] of data.strips || []) {
+    if (!inside(p[0], p[1]) && !inside(p[p.length - 2], p[p.length - 1])) continue;
+    geo.seed = waySeed(wid + Math.round(p[0] * 7));
+    paintStrip(geo, on(wid), p, PAINT[col]);
+    stats.strips++;
+  }
+  for (const c of data.zebras || []) {
+    if (!inside(c[0], c[1]) && !inside(c[2], c[3])) continue;
+    geo.seed = waySeed(c[6] + Math.round(c[0] * 7));
+    const field = on(c[6]);
+    // on the carriageway only; way 0: a walkway through a car park, whose ground is not a drawn street; a bridge deck is all street
+    paintZebra(geo, field, c, PAINT[1], field !== hf ? null : c[6] ? hf.bar : hf.lotBar);
+    stats.zebras++;
+    if (tick && (stats.zebras & 31) === 0) await tick();
   }
   for (let gi = 0; gi < data.glyphs.length; gi++) {
     const [type, x, z, dx, dz, len, wid, col, way] = data.glyphs[gi];
     if ((glyphOk && !glyphOk[gi]) || !inside(x, z)) continue;
     geo.seed = waySeed(way + Math.round(x * 13 + z * 7));
-    drawGlyph(geo, hf, type, x, z, dx, dz, len, wid, PAINT[col]);
+    drawGlyph(geo, on(way), type, x, z, dx, dz, len, wid, PAINT[col]);
     stats.glyphs++;
     if (tick && (stats.glyphs & 63) === 0) await tick();
   }

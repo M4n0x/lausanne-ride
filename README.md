@@ -47,10 +47,11 @@ comes from open data or is drawn by us.
   the Flon warehouses, Tour Bel-Air, the Interface Flon, the Château d'Ouchy, the Beau-Rivage Palace,
   the Hôtel d'Angleterre and Place du Port, the Musée Olympique, Tour Haldimand, the Église
   Anglaise and the mudac / Photo Elysée cube at Plateforme 10.
-- **Streets:** roads, squares and stairs from OpenStreetMap, with kerbs, drains and markings, at
-  the height the laser survey gives them. 91 bridges and footbridges, among them the Grand-Pont's stone arches,
+- **Streets:** roads, squares and stairs from OpenStreetMap, at the height the laser survey gives them.
+  The kerbs and pavements of all 80 km of streets are measured in the laser points of 2025, the paint on them (bus and
+  cycle lanes, crossings, arrows, stop lines) in those and on the aerial photo, mark by mark. 91 bridges and footbridges, among them the Grand-Pont's stone arches,
   the Pont Chauderon and the Pont Bessières.
-  Almost 1,500 retaining walls and tunnel portals hold the banks along the steep streets, most of them
+  More than 2,100 retaining walls and tunnel portals hold the banks along the steep streets, most of them
   found in the terrain survey because no map has them. Eight tunnels are open to ride through, among them the
   passage that takes the Escaliers du Marché under the Rue Pierre-Viret, some 55 passages lead through the
   houses, and sports grounds have their real surfaces and lines.
@@ -113,7 +114,7 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/  (?skipIntro, ?robot=1, ?spawn=dock:gare, ?debug)
-npm test             # node:test, about 450 tests
+npm test             # node:test, about 480 tests
 npm run build        # static site in dist/ (deployed to GitHub Pages by .github/workflows/pages.yml)
 ```
 

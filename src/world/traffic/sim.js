@@ -142,10 +142,12 @@ export function buildLanes(net) {
       const from = dir > 0 ? l.a : l.b, to = dir > 0 ? l.b : l.a;
       const t0 = degree(from) >= 3 ? Math.min(0.35 * len, halfW(from, li) + 1.2) : 0;
       const t1 = degree(to) >= 3 ? Math.min(0.35 * len, halfW(to, li) + 1.2) : 0;
+      const busLane = nl > 1 && !!(l.flags & (dir > 0 ? LINK_FLAGS.busLane : LINK_FLAGS.busLaneBack));
       for (let k = 0; k < nl; k++) {
         // k = 0: rightmost lane
         let off;
-        if (l.lb === 0 || l.lf === 0) off = (nl * lw) / 2 - (k + 0.5) * lw + (dir > 0 ? c0 : -c0);
+        if (l.at?.[dir > 0 ? 0 : 1]?.length === nl) off = l.at[dir > 0 ? 0 : 1][k];      // where they are painted (pipeline/traffic/lanes.py)
+        else if (l.lb === 0 || l.lf === 0) off = (nl * lw) / 2 - (k + 0.5) * lw + (dir > 0 ? c0 : -c0);
         // two-way: the divider sits where the lane counts put it (1 + 3 lanes on 13 m: 3.25 m right of the
         // centreline), so the outer lanes of the wider side stay on the carriageway
         else off = ((dir > 0 ? l.lb : l.lf) - nl) * lw / 2 + Math.max(0.95, (nl - k - 0.5) * lw) + (dir > 0 ? c0 : -c0);
@@ -154,7 +156,8 @@ export function buildLanes(net) {
         const el = makeEl(xs, zs, yy, {
           type: 'lane', id: lanes.length, link: li, dir, k, nl, from, to, kind: l.kind, rank: RANK[l.kind] ?? 1,
           speed: l.speed, bus: !!(l.flags & LINK_FLAGS.bus), t0,
-          busOnly: !!(l.flags & LINK_FLAGS.busOnly) || (dir < 0 && !!(l.flags & LINK_FLAGS.contraBus)),
+          busOnly: !!(l.flags & LINK_FLAGS.busOnly) || (dir < 0 && !!(l.flags & LINK_FLAGS.contraBus)) || (k === 0 && busLane),
+          first: busLane ? 1 : 0,       // the rightmost lane cars may use
           dest: !!(l.flags & LINK_FLAGS.destination), conns: new Map(),
           // how far left a car may swing out to pass the bike: into the opposite / next lane, else only within
           // its own lane (parked cars keep placement.js laneClearance from every lane centreline)
@@ -359,9 +362,10 @@ export function createTraffic(net, opts = {}) {
       const cross = hx * tmp2.dz - hz * tmp2.dx; // > 0 right
       // lane discipline: right turns from/to the rightmost lane, left turns to the leftmost
       const turnRight = cross > 0.35, turnLeft = cross < -0.35;
-      if (turnRight && o.k !== 0) continue;
+      const first = car.bus ? 0 : o.first;
+      if (turnRight && o.k !== first) continue;
       if (turnLeft && o.k !== o.nl - 1) continue;
-      if (!turnRight && !turnLeft && o.k !== Math.min(el.k, o.nl - 1)) continue;
+      if (!turnRight && !turnLeft && o.k !== Math.min(Math.max(el.k - (car.bus ? 0 : el.first), 0) + first, o.nl - 1)) continue;
       let wt = (dot > 0.8 ? 3 : 1) * (0.5 + (RANK[o.kind] ?? 1)) * (o.dest ? 0.15 : 1);
       if (car.bus) wt *= o.bus ? 20 : 0.02;
       opts2.push(o); w.push(wt);
@@ -864,7 +868,9 @@ export function createTraffic(net, opts = {}) {
           const vp = Math.max(0, (player.speed || 0) * Math.cos((player.heading ?? 0) - car.heading));
           // room to pass on the left: car centre at most 1.6 m left of its lane, 1.5 m from the bike
           const need = lat - hw - 1.5;
-          const canPass = !car.bus && el.type === 'lane' && need > -el.passRoom && !oncoming(car, el);
+          // (once beside the bike it finishes passing, whatever comes the other way: it never swings back onto the rider)
+          const beside = car.lat < -0.3 && fwd < car.front + 0.5;
+          const canPass = !car.bus && el.type === 'lane' && need > -el.passRoom && (beside || !oncoming(car, el));
           if (canPass && fwd < 30) {
             latTarget = Math.min(0, need);
             if (Math.abs(lat) < hw + 1.5 && fwd > 0) acc = Math.min(acc, idm(v, Math.min(v0, vp + 5), fwd + 6, vp + 5, 1));

@@ -4,7 +4,8 @@
 // Every 0.5 m along every wall (tunnel portals, barrels and stairwell guards aside), the ground is sampled
 // 0.2 … 2 m in front of the face, on the low side. A sample is a tooth when it stands more than TOL above the
 // wall's foot. Not counted: samples behind another wall or inside a building, and roads that really climb
-// along the wall: the sample is on a way's surface and level with that way's own centre line. Nor walls that are
+// along the wall: the sample is on a way's surface (w18: or on its pavement; the walls stand right behind those)
+// and level with that way's own centre line. Nor walls that are
 // wholly under the ground on both sides (roof parks), terraces (ground held up by a lower wall in front) and
 // samples inside another wall's body.
 import path from 'node:path';
@@ -14,6 +15,7 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { loadBinary, loadJSON } from '../src/core/assets.js';
 import { parseWalls, WALLS_FILE } from '../src/world/walls/format.js';
 import { parseFootprints, FOOTPRINTS_FILE } from '../src/world/buildings/colliders.js';
+import { sectionOf } from '../src/world/roads/edges.js';
 
 export const TOL = 0.4, STEP = 0.5, OFFSETS = [0.2, 0.4, 0.7, 1.0, 1.3, 1.6, 2.0];
 const BURIED = 0.4; // the data's base is this far under the ground at the foot (pipeline/walls/build.py)
@@ -53,8 +55,12 @@ export function measureTeeth(hf, { walls, ways, footprints }) {
   });
   for (const w of ways) {
     if (w.bridge || w.tunnel || w.ys) continue;
-    const hw = Math.max(w.width || 2, 1.2) / 2;
-    for (let k = 0; k + 3 < w.pts.length; k += 2) R.add(w.pts[k], w.pts[k + 1], w.pts[k + 2], w.pts[k + 3], hw, [w.pts[k], w.pts[k + 1], w.pts[k + 2], w.pts[k + 3], hw]);
+    const c = sectionOf(w), most = Math.max(c.widest + Math.max(0, ...c.pl, ...c.pr), 0.6);
+    for (let k = 0, s = 0; k + 3 < w.pts.length; k += 2) {
+      const g = w.pts.slice(k, k + 4);
+      R.add(...g, most, [...g, s, c]);
+      s += Math.hypot(g[2] - g[0], g[3] - g[1]);
+    }
   }
   for (const f of footprints) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -67,9 +73,10 @@ export function measureTeeth(hf, { walls, ways, footprints }) {
       if ((r[i + 1] > z) !== (r[j + 1] > z) && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
     return c;
   });
-  const onRoad = (x, z, y) => R.at(x, z).some(([ax, az, bx, bz, hw]) => {
+  const onRoad = (x, z, y) => R.at(x, z).some(([ax, az, bx, bz, s, c]) => {
     const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-    const px = ax + dx * t, pz = az + dz * t;
+    const px = ax + dx * t, pz = az + dz * t, at = s + t * Math.hypot(dx, dz), side = (z - az) * dx - (x - ax) * dz > 0 ? 1 : -1;
+    const hw = Math.max(c.kerb(at, side) + c.pavement(at, side), 0.6);
     return Math.hypot(x - px, z - pz) <= hw && Math.abs(hf.getHeight(px, pz) - y) <= TOL;
   });
   /** Is (x, z) in another wall's body, or on the ground another wall holds up (within 4.5 m behind it)? */

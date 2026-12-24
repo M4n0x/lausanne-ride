@@ -24,6 +24,7 @@
 // 'low' quality drops the near-field detail and bump.
 
 import { uploadLayers, uploadTexture, turn, bytesOf } from '../../core/upload.js';
+import { pieces } from '../roads/edges.js';
 export const GROUND_DEFAULTS = {
   nearStart: 70, nearEnd: 120, // m — near-field fade (detail, lift, bump)
   lift: 0.8,                   // shadow-lift strength
@@ -892,10 +893,9 @@ export async function loadGroundClasses(ctx, uniforms) {
       if (w.bridge || w.tunnel || w.indoor || !w.pts || w.pts.length < 4) continue;
       const pts = w.pts, n = pts.length / 2;
       if (w.area && n >= 3) { fill(pts); continue; }
-      const hw = Math.max(w.width || 2, 1.2) / 2;
-      for (let k = 0; k + 1 < n; k++) {
-        const ax = pts[2 * k], az = pts[2 * k + 1], bx = pts[2 * k + 2], bz = pts[2 * k + 3];
-        const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+      for (const { x0: ax, z0: az, x1: bx, z1: bz, half, q } of pieces(w)) {
+        if (q) { fill(q); continue; }                       // from kerb to kerb
+        const hw = Math.max(half, 0.6), dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
         const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - hw - x0) / res)), i1 = Math.min(cols - 1, Math.ceil((Math.max(ax, bx) + hw - x0) / res));
         const j0 = Math.max(0, Math.floor((Math.min(az, bz) - hw - z0) / res)), j1 = Math.min(rows - 1, Math.ceil((Math.max(az, bz) + hw - z0) / res));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {

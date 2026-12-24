@@ -35,10 +35,11 @@ function makeCtx(spawn) {
   return ctx;
 }
 
-// spawn cases: the Ouchy quay start (and a variant), the old cathedral dock, the fallback (Riponne),
-// and an odd one (far north-east corner) for the generic far-spawn logic
+// spawn cases: the game's own start (the start dock on the Ouchy quay), two variants of it, the old cathedral dock, the
+// fallback (Riponne), and an odd one (far north-east corner) for the generic far-spawn logic
+const docks = await assets.loadJSON('docks/docks.json');
 const SPAWNS = {
-  quaiBelgique: { x: -402.9, z: 808, heading: (248 * Math.PI) / 180 }, // the game's start (Wave 6)
+  start: docks.docks.find((d) => d.id === docks.spawnId).spawn,
   ouchyQuay: { x: -400, z: 815, heading: 2.705 },
   ouchyQuay2: { x: -352, z: 795, heading: 2.95 },
   cathedral: { x: 112.1, z: -890, heading: 2.606 },

@@ -8,6 +8,7 @@ import { registerColliders as buildings } from '../src/world/buildings/colliders
 import { registerColliders } from '../src/world/trees/colliders.js';
 import { loadExclusions } from '../pipeline/trees/exclusions.mjs';
 import { parseTrees, TREES_FILE } from '../src/world/trees/format.js';
+import { pieces, edgeGap } from './spans.js';
 
 const trees = parseTrees(await assets.loadBinary(TREES_FILE));
 const hf = await Heightfield.load();
@@ -34,15 +35,9 @@ test('no tree on a primary/secondary/tertiary road', async () => {
   const bad = [];
   for (const w of roads.ways) {
     if (!/^(primary|secondary|tertiary)/.test(w.kind) || w.tunnel || w.area) continue;
-    const p = w.pts, half = w.width / 2;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const [x0, z0, x1, z1] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
-      const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
-      for (const t of trees) {
-        if (Math.abs(t.x - x0) > Math.abs(dx) + half || Math.abs(t.z - z0) > Math.abs(dz) + half) continue;
-        const u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / l2));
-        if (Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < half) bad.push([t.x, t.z, w.name]);
-      }
+    for (const p of pieces(w)) for (const t of trees) {
+      if (Math.abs(t.x - p.x0) > Math.abs(p.x1 - p.x0) + p.half || Math.abs(t.z - p.z0) > Math.abs(p.z1 - p.z0) + p.half) continue;
+      if (edgeGap(p, t.x, t.z) < 0) bad.push([t.x, t.z, w.name]);
     }
   }
   assert.equal(bad.length, 0, JSON.stringify(bad.slice(0, 3)));
@@ -55,15 +50,12 @@ test('trunks stay out of every way corridor', async () => {
   const bad = [];
   for (const w of roads.ways) {
     if (w.tunnel || w.indoor) continue;
-    const p = w.pts;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const [x0, z0, x1, z1] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
-      const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1, r = w.width / 2 + 0.75;
-      for (const t of trees) {
-        if (Math.abs(t.x - x0) > Math.abs(dx) + r || Math.abs(t.z - z0) > Math.abs(dz) + r) continue;
-        const u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / l2));
-        if (Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < r) bad.push([t.x, t.z, w.kind]);
-      }
+    // street trees stand at the kerb: 0.65 m behind it, 0.75 m beside the line people walk on
+    const walk = !w.e && w.footway === 'sidewalk', room = w.e ? 0.55 : walk ? 0.65 : 0.75;
+    for (const p of pieces(w)) for (const t of trees) {
+      const r = p.half + room;
+      if (Math.abs(t.x - p.x0) > Math.abs(p.x1 - p.x0) + r || Math.abs(t.z - p.z0) > Math.abs(p.z1 - p.z0) + r) continue;
+      if (edgeGap(p, t.x, t.z) + (walk ? p.half : 0) < room) bad.push([t.x, t.z, w.kind]);
     }
   }
   assert.equal(bad.length, 0, `${bad.length} ${JSON.stringify(bad.slice(0, 3))}`);

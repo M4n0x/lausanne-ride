@@ -11,6 +11,7 @@
 //     no collider, not on a carriageway or steps, modest height range;
 //   - row parallel to the nearest street;
 //   - spawn pose 3.4 m beside the row, facing along it, ≥ 12 m of clear, rideable ground ahead.
+import { pieces, edgeGap } from '../../src/world/roads/edges.js';
 import { writeFileSync, readFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -176,10 +177,8 @@ for (const w of roads.ways) {
   if (w.tunnel || w.indoor || w.kind === 'elevator' || w.kind === 'corridor' || w.kind === 'platform') continue;
   const car = CAR.has(w.kind), steps = w.steps || w.kind === 'steps';
   if (!car && !steps && !ALIGN.has(w.kind)) continue;
-  const half = (w.width || 3) / 2;
-  for (let i = 0; i + 3 < w.pts.length; i += 2) {
-    const s = { x0: w.pts[i], z0: w.pts[i + 1], x1: w.pts[i + 2], z1: w.pts[i + 3], half, car, steps,
-      kind: w.kind, name: w.name, bridge: w.bridge, area: !!w.area };
+  for (const p of pieces(w)) {                       // from kerb to kerb
+    const { half } = p, s = { ...p, car, steps, kind: w.kind, name: w.name, bridge: w.bridge, area: !!w.area };
     segs.push(s);
     const r = half + 2;
     for (let a = Math.floor((Math.min(s.x0, s.x1) - r) / G); a <= Math.floor((Math.max(s.x0, s.x1) + r) / G); a++)
@@ -188,19 +187,13 @@ for (const w of roads.ways) {
       }
   }
 }
-function segDist(s, x, z) {
-  const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz;
-  let t = l2 > 0 ? ((x - s.x0) * dx + (z - s.z0) * dz) / l2 : 0;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(x - s.x0 - dx * t, z - s.z0 - dz * t);
-}
 /** Clearance (m) from (x,z) to the edge of the nearest carriageway / flight of steps (negative = on it). */
 function clearance(x, z) {
   let car = 99, steps = 99, way = 99;
   const segsHere = grid.get(gk(Math.floor(x / G), Math.floor(z / G))) || [];
   for (const s of segsHere) {
     if (s.area) continue;
-    const d = segDist(s, x, z) - s.half;
+    const d = edgeGap(s, x, z);
     if (s.car && d < car) car = d;
     if (s.steps && d < steps) steps = d;
     if (!s.steps && d < way) way = d; // any rideable way corridor (footways, paths, linear pedestrian ways…)
@@ -216,7 +209,7 @@ function streetHeading(x, z, range = 30) {
     for (const s of grid.get(gk(a, b)) || []) {
       if (s.steps || s.area) continue;
       // prefer real streets: footpaths count 6 m "further"
-      const d = segDist(s, x, z) - s.half + (s.car ? 0 : 6);
+      const d = edgeGap(s, x, z) + (s.car ? 0 : 6);
       if (d < bd) { bd = d; best = s; }
     }
   }

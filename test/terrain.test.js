@@ -9,9 +9,11 @@ import {
 } from '../src/world/terrain/geometry.js';
 import { loadBinary, loadJSON } from '../src/core/assets.js';
 import { loadWaterMask } from '../src/world/water/mask.js';
+import { WALLS_FILE, parseWalls } from '../src/world/walls/format.js';
 
 const hf = await Heightfield.load();
 const mask = await loadWaterMask({ loadBinary, loadJSON });
+const walls = parseWalls(await loadJSON(WALLS_FILE));
 const lakeFlags = lakeFlagsFromMask(hf, mask);
 
 // Deterministic PRNG so failures are reproducible.
@@ -113,6 +115,13 @@ test('terrain: cells cut by a retaining wall: mesh = getHeight on both sides, no
 // low side a white line of sky stood in the paving (1.8 m of it below the Palais de Rumine)
 test('terrain: no slit between the pieces of the ground beside the walls (old town)', () => {
   let slits = 0, seen = 0;
+  /** Does a wall stand in it, from under the ground to over it? Then there is nothing to see. */
+  const walled = (x, y, z) => walls.some((w) => w.pts.some((a, k) => {
+    const b = w.pts[k + 1];
+    if (!b || Math.min(a.x, b.x) > x + 0.1 || Math.max(a.x, b.x) < x - 0.1 || Math.min(a.z, b.z) > z + 0.1 || Math.max(a.z, b.z) < z - 0.1) return false;
+    const dx = b.x - a.x, dz = b.z - a.z, u = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
+    return Math.hypot(a.x + dx * u - x, a.z + dz * u - z) < 0.08 && a.yb + (b.yb - a.yb) * u < y - 0.05 && a.yt + (b.yt - a.yt) * u > y + 0.02;
+  }));
   for (let cz = 1; cz <= 4; cz++) for (let cx = 3; cx <= 6; cx++) {
     const { positions: P, indices: I } = buildChunkArrays(hf, cx, cz, 1, { skirts: false, lake: new Uint8Array(hf.cols * hf.rows) }), open = new Map(), near = new Map();
     const key = (v) => [0, 1, 2].map((k) => Math.round(P[v * 3 + k] * 2000)).join();
@@ -138,12 +147,12 @@ test('terrain: no slit between the pieces of the ground beside the walls (old to
           if (u >= 0 && u <= 1 && Math.hypot(q[0] + qx * u - x, q[2] + qz * u - z) < 0.002) gap = Math.min(gap, Math.abs(q[1] + (q[4] - q[1]) * u - y));
         }
         seen++;
-        if (gap > 0.0015 && gap < 0.02) slits++;
+        if (gap > 0.0015 && gap < 0.02 && !walled(x, y, z)) slits++;
       }
     }
   }
   assert.ok(seen > 40_000, `${seen} places`);
-  assert.ok(slits < 60, `${slits} slits in ${seen} places`);
+  assert.ok(slits < 6, `${slits} slits in ${seen} places`);
 });
 
 test('terrain: triangles face up, lake depressed, no NaN in any chunk at any LOD', () => {

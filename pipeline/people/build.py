@@ -13,7 +13,7 @@ Inputs (all already in the repo / shared cache):
 Network:
   * walk lines: footway / pedestrian / steps / path / living_street / platform-free, not indoor / tunnel,
     densified to <= 10 m; OSM node ids shared -> junctions.
-  * implicit pavements: carriageways (residential .. primary) get offset lines (width/2 + 1 m) on the sides
+  * implicit pavements: carriageways (residential .. primary) get offset lines (the middle of the surveyed pavement; else width/2 + 1.1 m) on the sides
     OSM says (sidewalk=both/left/right; untagged -> both) unless a mapped sidewalk runs there already;
     pieces inside buildings or on the lake are cut.
   * free-walk grids (5 m) over open paved ground in busy places (Ouchy quays, Navigation, Flon, Riponne...).
@@ -45,6 +45,8 @@ from shapely.ops import unary_union
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'pipeline/metro'))
 from wells import UNDERPASSES, footprint  # noqa: E402
+sys.path.insert(0, str(ROOT / 'pipeline/roads'))
+import street as cross  # noqa: E402  (the real kerbs and pavements)
 OUT = ROOT / 'public/data/people'
 REPORT = ROOT / 'reports/people'
 META = json.loads((ROOT / 'public/data/terrain/meta.json').read_text())
@@ -223,12 +225,16 @@ def in_grass(x, z):
 MOTOR = {'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'primary_link', 'secondary_link', 'tertiary_link', 'busway', 'service'}
 WALK = {'footway', 'pedestrian', 'steps', 'path', 'living_street', 'track', 'bridleway'}
 carriage = []  # (LineString, halfwidth)
+surface = []   # the asphalt between the kerbs
 for w in roads['ways']:
     if w['kind'] in MOTOR and not w.get('tunnel') and w['kind'] != 'service':
-        pts = list(zip(w['pts'][::2], w['pts'][1::2]))
-        if len(pts) >= 2:
-            carriage.append((LineString(pts), w['width'] / 2))
+        pts, half = cross.middle(w)
+        for i in range(len(pts) - 1):
+            if math.dist(pts[i], pts[i + 1]) > 0.01:
+                carriage.append((LineString(pts[i:i + 2]), float(max(half[i], half[i + 1]))))
+        surface.append(cross.outline(w) if w.get('e') else LineString(pts).buffer(w['width'] / 2))
 ctree = STRtree([c[0] for c in carriage])
+stree = STRtree(surface)
 
 
 def crosses_carriage(a, b):
@@ -240,12 +246,9 @@ def crosses_carriage(a, b):
 
 
 def near_carriage(x, z, extra):
-    p = Point(x, z)
-    for i in ctree.query(p.buffer(extra + 8)):
-        ls, hw = carriage[i]
-        if ls.distance(p) < hw + extra:
-            return True
-    return False
+    if extra >= 0:
+        return len(stree.query(Point(x, z), 'dwithin', extra)) > 0
+    return any(surface[i].exterior.distance(Point(x, z)) > -extra for i in stree.query(Point(x, z), 'within') if surface[i].geom_type == 'Polygon')
 
 
 # ------------------------------------------------------------------ graph
@@ -344,58 +347,45 @@ for w in roads['ways']:
     k = w['kind']
     if k not in MOTOR or k in ('service', 'busway') or w.get('tunnel'):
         continue
-    t = osm_tags.get(w['id'], {})
-    sw = t.get('sidewalk', t.get('sidewalk:both', ''))
-    left = t.get('sidewalk:left', '')
-    right = t.get('sidewalk:right', '')
-    sides = set()
-    if sw in ('both', 'yes'):
+    sec = cross.of(w)
+    if sec.measured:                      # the survey knows where a pavement is
         sides = {-1, 1}
-    elif sw == 'left':
-        sides = {-1}
-    elif sw == 'right':
-        sides = {1}
-    elif sw in ('separate', 'no', 'none'):
-        sides = set()
     else:
-        sides = {-1, 1}
-    if left in ('yes', 'both'):
-        sides.add(-1)
-    if right in ('yes', 'both'):
-        sides.add(1)
-    if left in ('separate', 'no'):
-        sides.discard(-1)
-    if right in ('separate', 'no'):
-        sides.discard(1)
+        t = osm_tags.get(w['id'], {})
+        sw = t.get('sidewalk', t.get('sidewalk:both', ''))
+        left = t.get('sidewalk:left', '')
+        right = t.get('sidewalk:right', '')
+        sides = set()
+        if sw in ('both', 'yes'):
+            sides = {-1, 1}
+        elif sw == 'left':
+            sides = {-1}
+        elif sw == 'right':
+            sides = {1}
+        elif sw in ('separate', 'no', 'none'):
+            sides = set()
+        else:
+            sides = {-1, 1}
+        if left in ('yes', 'both'):
+            sides.add(-1)
+        if right in ('yes', 'both'):
+            sides.add(1)
+        if left in ('separate', 'no'):
+            sides.discard(-1)
+        if right in ('separate', 'no'):
+            sides.discard(1)
     if not sides:
         continue
-    pts = list(zip(w['pts'][::2], w['pts'][1::2]))
-    ys = w.get('ys') or [0.0] * len(pts)
-    off = w['width'] / 2 + 1.1
+    ys = w.get('ys')
+    at = np.unique(np.r_[sec.cum, np.arange(0, sec.L, 8.)])
     for side in sides:
-        # offset polyline (miter-free: average normals at vertices)
-        out = []
-        for i in range(len(pts)):
-            ax, az = pts[max(0, i - 1)]
-            bx, bz = pts[min(len(pts) - 1, i + 1)]
-            dx, dz = bx - ax, bz - az
-            L = math.hypot(dx, dz) or 1
-            nx, nz = -dz / L, dx / L  # right-hand normal (x east, z south); side -1 = OSM left
-            out.append((pts[i][0] + side * nx * off, pts[i][1] + side * nz * off))
-        # densify and cut where invalid
-        run_pts, run_ys = [], []
-        dens = []
-        for i in range(len(out) - 1):
-            (x0, z0), (x1, z1) = out[i], out[i + 1]
-            n = max(1, math.ceil(math.hypot(x1 - x0, z1 - z0) / 8))
-            for k2 in range(n):
-                tt = k2 / n
-                y = ys[i] + (ys[i + 1] - ys[i]) * tt if (ys[i] and ys[i + 1]) else 0.0
-                dens.append((x0 + (x1 - x0) * tt, z0 + (z1 - z0) * tt, y))
-        dens.append((out[-1][0], out[-1][1], ys[-1]))
+        wide = sec.pavement(at, side) if sec.measured else np.full(len(at), 2.2)
+        xs, zs = sec.point(at, side * (sec.kerb(at, side) + wide / 2))
+        lvl = np.interp(at, sec.cum, ys) if ys and all(ys) else np.zeros(len(at))
+        dens = [(float(x), float(z), float(y), float(v)) for x, z, y, v in zip(xs, zs, lvl, wide)]
 
-        def valid(x, z, y):
-            if not inside_core(x, z):
+        def valid(x, z, y, wide):
+            if wide < 0.8 or not inside_core(x, z):
                 return False
             if y == 0 and on_lake(x, z):
                 return False
@@ -403,7 +393,7 @@ for w in roads['ways']:
                 return False
             if near_mapped_sidewalk(x, z, 4.5):
                 return False
-            if near_carriage(x, z, 0.4):  # another carriageway's surface
+            if near_carriage(x, z, min(0.4, wide / 2 - 0.15)):  # another carriageway's surface
                 return False
             return True
 
@@ -416,7 +406,10 @@ for w in roads['ways']:
             if len(seg) >= 2:
                 L = sum(math.hypot(seg[i + 1][0] - seg[i][0], seg[i + 1][1] - seg[i][1]) for i in range(len(seg) - 1))
                 if L > 6:
-                    add_polyline([(p[0], p[1]) for p in seg], [p[2] for p in seg], [None] * len(seg), 6, 0.5, w.get('name'))
+                    first = dens.index(seg[0])
+                    for q, (a, b) in enumerate(zip(seg, seg[1:]), first):       # (people spread over the width there is)
+                        add_polyline([a[:2], b[:2]], [a[2], b[2]], [('pavement', w['id'], side, q), ('pavement', w['id'], side, q + 1)], 6,
+                                     max(0.25, min(1.2, min(a[3], b[3]) / 2 - 0.35)), w.get('name'))
                     counts['implicit'] += 1
             seg = []
 print(f'lines {counts["lines"]}, implicit pavements {counts["implicit"]}, nodes {len(nodes)}  ({time.time() - t0:.1f}s)')

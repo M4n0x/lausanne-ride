@@ -4,10 +4,13 @@ import gzip, json, math, pathlib, subprocess, sys
 import numpy as np
 from pyproj import Transformer
 from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import nearest_points
 from shapely.strtree import STRtree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'metro'))
 from wells import UNDERPASSES, in_underpass  # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'roads'))
+import street as cross  # noqa: E402  (the real kerbs)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OSM = json.load(open(ROOT / 'data-raw/osm/osm.json'))['elements']
@@ -78,21 +81,49 @@ TABLE_RELIEF = 0.45    # m over a terrace table and its chairs (old-town terrace
 FACADE_GAP = 0.6       # m between a signal / sign pole and any facade (the heads overhang the pole)
 
 
-# ---- ways (tunnels are not rideable at ground level)
+# ---- ways (tunnels are not rideable at ground level); a surveyed street is the line midway between its kerbs, with its half width along it
+def street_line(w):
+    pts, halfs = cross.middle(w)
+    cum = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+    return dict(line=LineString(pts), half=float(np.max(halfs)), halfs=halfs, cum=cum, street=cross.outline(w) if w.get('e') else None)
+
+
+def reverse(w):
+    return dict(w, line=LineString(list(w['line'].coords)[::-1]), halfs=w['halfs'][::-1], cum=w['cum'][-1] - w['cum'][::-1])
+
+
+def half_at(w, s):
+    return float(np.interp(s, w['cum'], w['halfs']))
+
+
 ways = []
 for w in ROADS:
     if w['tunnel'] or len(w['pts']) < 4:
         continue
-    pts = list(zip(w['pts'][::2], w['pts'][1::2]))
-    ways.append(dict(line=LineString(pts), half=w['width'] / 2, kind=w['kind'], bridge=w['bridge'],
-                     indoor=w.get('indoor', False), name=w.get('name')))
+    ways.append(dict(street_line(w), kind=w['kind'], bridge=w['bridge'], indoor=w.get('indoor', False), name=w.get('name'),
+                     pavement=w.get('footway') == 'sidewalk'))
 way_tree = STRtree([w['line'] for w in ways])
 MAXHALF = max(w['half'] for w in ways)
 
 
 def near_ways(g, extra):
+    """(way, distance from its line to g); way['half'] is the half width right there"""
     for i in way_tree.query(g.buffer(MAXHALF + extra)):
-        yield ways[i], ways[i]['line'].distance(g)
+        w = ways[i]
+        if w['street'] is None:
+            yield w, w['line'].distance(g)
+            continue
+        half, d = half_at(w, w['line'].project(nearest_points(w['line'], g)[0])), w['street'].distance(g)      # (m to its kerb, not to the round end of a wide mouth)
+        yield dict(w, half=half), half + d if d > 0 else min(w['line'].distance(g), half)
+
+
+STREETS = [cross.outline(w) for w in ROADS if w.get('e') and not w['tunnel'] and not w['bridge']]
+street_tree = STRtree(STREETS)
+
+
+def on_street(x, z, r=0.0):
+    """within r m of a surveyed carriageway, or on it"""
+    return len(street_tree.query(Point(x, z), 'dwithin', r)) > 0
 
 
 DOCKS = []
@@ -134,8 +165,9 @@ def in_corridor(g, margin, vehicles_only=False, minimum=0.0):
     return False
 
 
-def centre_dist(x, z):
-    return min((d for _, d in near_ways(Point(x, z), 12)), default=99.0)
+def centre_dist(x, z, at_kerb=False):
+    """at_kerb: a slim pole at the edge of a pavement: 0.45 m beside the line people walk on is enough there"""
+    return min((d + 0.6 if at_kerb and w['pavement'] else d for w, d in near_ways(Point(x, z), 12)), default=99.0)
 
 
 def nearest_way(x, z, vehicles_only=False, reach=25):
@@ -202,7 +234,7 @@ lamps = []  # (x, z, heading)
 
 
 def lamp_ok(x, z):
-    return inside(x, z) and centre_dist(x, z) > POST_CLEAR and not near_dock(Point(x, z), 0.2) and not in_corridor(Point(x, z), 0.2, vehicles_only=True) and not in_building(x, z)
+    return inside(x, z) and not on_street(x, z, 0.2) and centre_dist(x, z, True) > POST_CLEAR and not near_dock(Point(x, z), 0.2) and not in_corridor(Point(x, z), 0.2, vehicles_only=True) and not in_building(x, z)
 
 
 for e in tagged:
@@ -236,7 +268,7 @@ for w in ways:
         L = math.hypot(b.x - a.x, b.y - a.y) or 1
         nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
         for sd, off in ((side, 0.45), (-side, 0.45), (side, 2.6)):
-            x, z = c.x + nx * sd * (w['half'] + off), c.y + nz * sd * (w['half'] + off)
+            x, z = c.x + nx * sd * (half_at(w, s) + off), c.y + nz * sd * (half_at(w, s) + off)
             if lamp_ok(x, z) and not crowded(x, z, 19):
                 lamps.append((x, z, heading_to(x, z, c.x, c.y)))
                 put(x, z)
@@ -608,10 +640,20 @@ def in_hedge(x, z, r):
     return any(HEDGE_LINES[i].distance(p) < HEDGES['w'][i] * 0.005 + r for i in HEDGE_TREE.query(p.buffer(2.5 + r)))
 
 
-def clear(x, z, r):
+def in_wall(x, z, r):
+    """(w18) a thing of radius r would stand in a wall the walls layer draws"""
+    return bool(len(FACE_TREE.query(Point(x, z), 'dwithin', r + 0.1)))
+
+
+def walled_off(a, b):
+    """(w18) a drawn wall runs between the two points: what stands at b is not on the pavement of the street at a"""
+    return bool(len(FACE_TREE.query(LineString([a, b]), 'intersects')))
+
+
+def clear(x, z, r, at_kerb=False):
     """A solid thing of radius r may stand here: matches the runtime guard (centreline >= r + 1.0)."""
-    return (inside(x, z) and centre_dist(x, z) >= r + 1.05 and not in_corridor(Point(x, z), r, vehicles_only=True)
-            and not near_dock(Point(x, z), r) and not in_building(x, z) and not in_fp(x, z) and not in_hedge(x, z, r) and free(x, z, r)
+    return (inside(x, z) and not on_street(x, z, r) and centre_dist(x, z, at_kerb) >= r + 1.05 and not in_corridor(Point(x, z), r, vehicles_only=True)
+            and not near_dock(Point(x, z), r) and not in_building(x, z) and not in_fp(x, z) and not in_hedge(x, z, r) and not in_wall(x, z, r) and free(x, z, r)
             and height(x, z) > META['lakeLevel'] + 0.1)
 
 
@@ -701,9 +743,9 @@ def roadside(x, z, way, direction, off=0.55):
     tx, tz = (b.x - a.x) / L * direction, (b.y - a.y) / L * direction
     c = line.interpolate(s)
     for extra_off in (off, off + 0.8, off + 1.8, off + 3.0):
-        px, pz = c.x - tz * (way['half'] + extra_off), c.y + tx * (way['half'] + extra_off)
+        px, pz = c.x - tz * (half_at(way, s) + extra_off), c.y + tx * (half_at(way, s) + extra_off)
         # never between two lanes, and the head (0.4 m wide, overhanging) never in a facade
-        if clear(px, pz, 0.15) and not in_corridor(Point(px, pz), 0.9, vehicles_only=True) and fp_gap(px, pz) >= FACADE_GAP:
+        if clear(px, pz, 0.15, True) and not in_corridor(Point(px, pz), off - 0.1, vehicles_only=True) and fp_gap(px, pz) >= FACADE_GAP:
             return px, pz, heading_to(0, 0, -tx, -tz)
 
 
@@ -744,11 +786,10 @@ for nid, lst in node_ways.items():
     for w, k in lst:
         if len(w['pts']) < 4 or len(w['pts']) // 2 != len(w['nodes']) or k not in (0, len(w['nodes']) - 1):
             continue
-        pts = list(zip(w['pts'][::2], w['pts'][1::2]))
-        line = LineString(pts if k == 0 else pts[::-1])
+        way = street_line(w) if k == 0 else reverse(street_line(w))
+        line = way['line']
         if line.length < 9:
             continue
-        way = dict(line=line, half=w['width'] / 2)
 
 for w in ways:
     if w['kind'] != 'pedestrian' or w['bridge'] or w['half'] < 1.5 or w['line'].length < 8 or len(extra['bollards']) > 250:
@@ -916,7 +957,7 @@ def totem_spot(way, qx, qz, tx, tz, side):
             continue
         for off in (1.4, 2.0, 2.8, 3.8, 0.9):
             px, pz = cx - tz * side * (w['half'] + off), cz + tx * side * (w['half'] + off)
-            if clear(px, pz, 0.12) and not len(RAILS.query(Point(cx, cz), 'dwithin', 8)) and abs(height_at(px, pz) - height_at(cx, cz)) < TOTEM_STEP:
+            if clear(px, pz, 0.12, True) and not walled_off((cx, cz), (px, pz)) and not len(RAILS.query(Point(cx, cz), 'dwithin', 8)) and abs(height_at(px, pz) - height_at(cx, cz)) < TOTEM_STEP:
                 if along:
                     stats['stopsMoved'] = stats.get('stopsMoved', 0) + 1
                 return px, pz, cx, cz
@@ -1009,9 +1050,10 @@ for e in tagged:
     a, b = w['line'].interpolate(max(s_ - 1, 0)), w['line'].interpolate(s_ + 1)
     L = math.dist((a.x, a.y), (b.x, b.y)) or 1
     nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
+    q, half = w['line'].interpolate(s_), half_at(w, s_)
     for side in (-1, 1):
-        px, pz = x + nx * side * (w['half'] + 0.65) + 1.6 * nz, z + nz * side * (w['half'] + 0.65) - 1.6 * nx
-        if clear(px, pz, 0.1) and fp_gap(px, pz) >= FACADE_GAP:
+        px, pz = q.x + nx * side * (half + 0.65) + 1.6 * nz, q.y + nz * side * (half + 0.65) - 1.6 * nx
+        if clear(px, pz, 0.1, True) and fp_gap(px, pz) >= FACADE_GAP:
             extra['peds'].append((px, pz, heading_to(0, 0, -nx * side, -nz * side)))
             occupy(px, pz, 0.2)
 
@@ -1032,12 +1074,11 @@ def sign(kind, x, z, h, gap=20):
 
 def end_sign(kind, w, at_start, facing_in, gap=25, dist=6.0):
     """Sign beside the end of a way, facing whoever comes from the junction (facing_in) or leaves it."""
-    pts = list(zip(w['pts'][::2], w['pts'][1::2]))
-    line = LineString(pts if at_start else pts[::-1])
-    if line.length < dist + 4:
+    way = street_line(w) if at_start else reverse(street_line(w))
+    if way['line'].length < dist + 4:
         return
-    c = line.interpolate(dist)
-    r = roadside(c.x, c.y, dict(line=line, half=w['width'] / 2), 1 if facing_in else -1)
+    c = way['line'].interpolate(dist)
+    r = roadside(c.x, c.y, way, 1 if facing_in else -1)
     if r:
         sign(kind, *r, gap)
 
@@ -1180,7 +1221,7 @@ def bench_ok(x, z, h):
     of it (feet) may only fall BENCH_RELIEF (the legs reach 0.35 m below the seat frame, src/world/props/geometry.js)."""
     ux, uz = math.cos(math.radians(h)) * 0.85, math.sin(math.radians(h)) * 0.85
     a, b = (x - ux, z - uz), (x + ux, z + uz)
-    return not hits_trunk(LineString([a, b]), 0.6) and rect_relief(x, z, h, -1.0, 1.0, -0.9, 0.45) <= BENCH_RELIEF
+    return not on_street(x, z, 0.35) and not hits_trunk(LineString([a, b]), 0.6) and rect_relief(x, z, h, -1.0, 1.0, -0.9, 0.45) <= BENCH_RELIEF
 
 
 def path_side(x, z, h):
@@ -1291,7 +1332,7 @@ def unposted(x, z, h):
     c, s = math.cos(math.radians(h)), math.sin(math.radians(h))
     for k in (0, 1, -1, 2, -2, 3, -3):
         px, pz = x + c * k, z + s * k
-        if not under_roof(px, pz, h) and (k == 0 or clear_of_ways(px, pz)) and shelter_level(px, pz, h):
+        if not under_roof(px, pz, h) and not on_street(px, pz, 0.3) and (k == 0 or clear_of_ways(px, pz)) and shelter_level(px, pz, h):
             return px, pz, h
     stats['sheltersSteep'] = stats.get('sheltersSteep', 0) + (not any(shelter_level(x + c * k, z + s * k, h) for k in (0, 1, -1, 2, -2, 3, -3)))
 

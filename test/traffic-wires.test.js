@@ -7,6 +7,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { parseWires, buildWireRibbons, buildPoleGeometry, addPoleColliders, R_CONTACT } from '../src/world/traffic/wires.js';
 import { CollisionWorld } from '../src/physics/collision.js';
+import { pieces, edgeGap } from './spans.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -19,13 +20,13 @@ const segDist = (px, pz, ax, az, bx, bz) => {
   const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
   return Math.hypot(ax + dx * t - px, az + dz * t - pz);
 };
-const nearestRoad = (x, z, kinds) => {
+/** the nearest way of these kinds: m to its kerb, for footways to the line people walk on */
+const nearestRoad = (x, z, kinds, foot = false) => {
   let best = { d: Infinity, w: null };
   for (const w of roads.ways) {
     if (w.tunnel || !kinds.has(w.kind)) continue;
-    const p = w.pts;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const d = segDist(x, z, p[i], p[i + 1], p[i + 2], p[i + 3]);
+    for (const p of pieces(w)) {
+      const d = foot ? segDist(x, z, p.x0, p.z0, p.x1, p.z1) : edgeGap(p, x, z);
       if (d < best.d) best = { d, w };
     }
   }
@@ -61,8 +62,8 @@ test('wires: poles stand off the carriageways and footway centre lines', () => {
   let onRoad = 0, onFoot = 0;
   for (const p of W.poles) {
     const r = nearestRoad(p.x, p.z, CAR);
-    if (r.w && r.d < r.w.width / 2 + 0.2) onRoad++;
-    const f = nearestRoad(p.x, p.z, FOOT);
+    if (r.w && r.d < 0.2) onRoad++;
+    const f = nearestRoad(p.x, p.z, FOOT, true);
     if (f.d < 0.8) onFoot++;
   }
   assert.ok(onRoad <= W.poles.length * 0.01, `${onRoad} poles on a carriageway`);

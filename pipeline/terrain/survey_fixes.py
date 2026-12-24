@@ -16,7 +16,7 @@ import shapely
 from shapely.geometry import LineString, Polygon
 
 import joints
-from surface import surface
+from surface import REBUILT, surface
 
 EVEN = 0.35   # m: over 2 m the surface survey varies less than this on open ground
 
@@ -127,6 +127,8 @@ FIXES = [
     dict(name='escalier-344982519', lo=417, hi=422, poly=[(-199.7, 431.8), (-206.9, 457.3), (-211.5, 456.0), (-204.3, 430.5)],
          ramp=[dict(half=2.5, pts=[(-202, 431.2, 421.5), (-203.1, 435.1, 419.6), (-204.3, 439.4, 418.45), (-204.7, 440.8, 417.8), (-205.9, 445.2, 417.7),
                                    (-208, 452.4, 417.6), (-209.2, 456.7, 417.55)])]),
+    # w18: rebuilt since the survey was flown (surface.py)
+    *(dict(name=r['name'], lo=0, hi=9999, poly=r['poly'], ramp=[dict(half=20, pts=r['line'])]) for r in REBUILT),
 ]
 
 

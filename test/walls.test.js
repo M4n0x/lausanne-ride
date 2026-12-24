@@ -9,6 +9,7 @@ import { buildWallArrays } from '../src/world/walls/index.js';
 import { registerColliders } from '../src/world/walls/colliders.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { measureTeeth, loadScene, places } from '../tools/wall-teeth.mjs';
+import { pieces, edgeGap } from './spans.js';
 
 const data = (rel) => fileURLToPath(new URL(`../public/data/${rel}`, import.meta.url));
 const json = JSON.parse(zlib.gunzipSync(fs.readFileSync(data('walls/walls.json.gz'))));
@@ -36,7 +37,7 @@ test('walls: no wall point on a rideable way surface', () => {
   const ways = JSON.parse(fs.readFileSync(data('roads/roads.json'))).ways
     .filter((w) => !w.bridge && !w.tunnel && !w.ys && !w.area && !['elevator', 'platform', 'corridor', 'bus_stop'].includes(w.kind));
   const segs = [];
-  for (const r of ways) for (let k = 0; k + 3 < r.pts.length; k += 2) segs.push([...r.pts.slice(k, k + 4), Math.max(r.width || 2, 1.2) / 2 - 0.1, r.id]);
+  for (const r of ways) for (const p of pieces(r)) segs.push({ ...p, id: r.id });
   const decks = JSON.parse(fs.readFileSync(data('roads/bridges.json'))).decks.flatMap((d) => d.pts.slice(1).map((q, k) => [d.pts[k], q]));
   const dist = (x, z, ax, az, bx, bz) => {
     const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9)));
@@ -50,9 +51,9 @@ test('walls: no wall point on a rideable way surface', () => {
     // a wall on a step of the ground, squeezed between two ways, may take up to 0.5 m of each (build.py CLIFF_PINCH)
     const less = w.id === 'cliff' ? 0.5 : 0;
     for (const p of w.pts) {
-      for (const [ax, az, bx, bz, hw, id] of segs) {
-        if (Math.abs(p.x - ax) + Math.abs(p.z - az) > Math.abs(bx - ax) + Math.abs(bz - az) + 12) continue;
-        if (dist(p.x, p.z, ax, az, bx, bz)[0] < hw - less && !underDeck(p, w.flush)) { bad.push(`${id} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`); break; }
+      for (const s of segs) {
+        if (Math.abs(p.x - s.x0) + Math.abs(p.z - s.z0) > Math.abs(s.x1 - s.x0) + Math.abs(s.z1 - s.z0) + 2 * s.half + 2) continue;
+        if (edgeGap(s, p.x, p.z) < -0.1 - less && !underDeck(p, w.flush)) { bad.push(`${s.id} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`); break; }
       }
     }
   });
@@ -266,4 +267,41 @@ test('walls: the terrace of the Place de la Riponne stands 3-4 m over the square
     }
   }
   assert.ok(low.length < 8, `${low.length} of about 100 m: ${low.slice(0, 12).join('; ')}`);
+});
+
+test('walls that got lost once are there: tall rock, the cycle path by the railway, behind the end of a lane (w18)', async () => {
+  const lost = [[56, -793, 'rock above the Rue Centrale'], [95, -789, 'the same, further east'], [475, -1425, 'above the Place du Vallon'], [206, -1064, 'between the Avenue Menthon and the Rue Saint-Martin'],
+    [-1029, -536, 'concrete wall along the cycle path by the railway'], [-956, -513, 'the same, further east'], [-773, 102, 'behind the end of a car park lane'],
+    [134, -237, 'behind the end of a yard, Avenue de Rosemont'], [-842, -1132, 'on the edge of a measured street'],
+    [-500, -747, 'Avenue Jean-Jacques-Mercier'], [-1215, -651, 'where a footbridge lands on it']];
+  for (const [x, z, name] of lost) {
+    let best = Infinity;
+    for (const w of walls) for (let k = 1; k < w.pts.length; k++) {
+      const a = w.pts[k - 1], b = w.pts[k], dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      best = Math.min(best, Math.hypot(x - a.x - t * dx, z - a.z - t * dz));
+    }
+    assert.ok(best < 2.5, `${name} (${x}, ${z}): the nearest wall is ${best.toFixed(1)} m away`);
+  }
+  const hf = await Heightfield.load();
+  // the terrace over the Place de l'Europe is as high as in the survey (a path on it once took its edge down by 5 to 9 m)
+  for (const [x, z] of [[-326, -849], [-316, -851], [-322, -845]]) assert.ok(Math.abs(hf.getHeight(x, z) - 492.4) < 1, `terrace at (${x}, ${z}): ${hf.getHeight(x, z).toFixed(1)} m`);
+});
+
+test('walls: none runs into an open stair or ramp of the m2, which has walls of its own (w18)', () => {
+  const wells = JSON.parse(fs.readFileSync(data('metro/metro.json'))).stairwells, hits = [];
+  assert.ok(wells.length > 10, `${wells.length} stairs and ramps`);
+  for (const w of walls) {
+    if (w.kind === 'barrel' || w.kind === 'portal') continue;
+    for (const s of wells) {
+      const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), tx = (s.b[0] - s.a[0]) / L, tz = (s.b[1] - s.a[1]) / L;
+      for (let i = 0; i + 1 < w.pts.length; i++) {
+        const p = w.pts[i], q = w.pts[i + 1], n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.25) || 1;
+        for (let k = 0; k <= n; k++) {
+          const x = p.x + ((q.x - p.x) * k) / n - s.a[0], z = p.z + ((q.z - p.z) * k) / n - s.a[1], u = x * tx + z * tz;
+          if (u > 0 && u < L && Math.abs(x * tz - z * tx) < s.w / 2 - 0.1) hits.push(`${s.name} (${(x + s.a[0]).toFixed(1)}, ${(z + s.a[1]).toFixed(1)}) ${w.id}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual([...new Set(hits.map((h) => h.split(' (')[0]))], [], hits.slice(0, 3).join(', '));
 });

@@ -254,9 +254,11 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
 
 - Retaining walls (Wave 9, layer `walls`): `pipeline/walls/` builds `walls/walls.json.gz` from OSM
   barrier=retaining_wall ways, the steps in the ground themselves (w15, `cliffs.py`: most walls are in no map),
-  banks beside streets, drops beside streets (with a parapet) and road tunnel portals; terrain stage 12
+  banks and drops beside ways (with a parapet; along measured streets the step the 0.5 m survey shows behind the pavement,
+  w18) and road tunnel portals; terrain stage 12
   (`pipeline/terrain/condition_corridors.py`) steps the ground under each wall, and `cut.js` cuts the height grid
-  along its face, for `getHeight()` and the mesh alike. Weather, joints and ivy: `src/world/walls/material.js`.
+  along its face, for `getHeight()` and the mesh alike; near a wall's end it leaves ground alone that runs on past it (`runsOn`, w18).
+  Weather, joints and ivy: `src/world/walls/material.js`.
   A wall is drawn from its outside only; its back and ends reach down to the ground they stand on (`backFoot`, w17).
   Order and rules: `pipeline/walls/README.md`. Walls never stand on a way: a way crossing a wall line gets a
   gap. Colliders: `src/world/walls/colliders.js` (drop walls block both ways; bank walls let a rider on
@@ -297,7 +299,15 @@ Ignore key events when an `<input>`/`<select>` has focus or when `ctx.state` is 
 `kind` = OSM highway value. `nodes` lets consumers build a routing graph (shared node ids = junctions).
 Extra optional fields (see pipeline/roads/README.md): `area` (pedestrian squares as polygons), `indoor`,
 `footway` (`sidewalk`/`crossing`/`traffic_island`), `marked`, `lanes`, `stepCount`, `laneMarkings`.
+Measured streets (nearly all; pipeline/roads/SURVEY.md) also have `e`: `[s dm, left cm, right cm, left pavement cm, right pavement cm, …]`, from the
+line to the kerbs (0 no pavement, -1 a kerb without one); `width` is then only their median. `lc`: `[[lanes against the way], [lanes along it]]`,
+cm right of the line, and `bus`: `[1, 0]` where the outermost of them is a bus lane. Read them through `sectionOf(way)` in
+src/world/roads/edges.js (kerb and pavement at any metre), never `width / 2`: a street is seldom symmetrical.
 Also `public/data/roads/bridges.json` (deck geometry). The roads layer sets `ctx.roads` to the parsed roads.json.
+
+`public/data/roads/render.json`: hints for drawing. `corners` (rounded kerbs), `islands` (refuges), `mouths` (tunnels) and `lips` (where a street leaves
+a bridge the ground rises to the deck). Whoever stands something on the road takes its height from `mouthField(heightfield, mouths, lips)` in
+src/world/roads/build.js, as the roads and the traffic do.
 
 ### `public/data/docks/docks.json` (docks agent)
 ```json

@@ -6,6 +6,7 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { parseProps, PROPS_FILE } from '../src/world/props/format.js';
 import { registerColliders } from '../src/world/props/colliders.js';
 import { parseHedges } from '../src/world/grass/format.js';
+import { pieces, edgeGap } from './spans.js';
 
 const data = parseProps(await assets.loadJSON(PROPS_FILE));
 const roads = await assets.loadJSON('roads/roads.json');
@@ -35,10 +36,10 @@ test('no wall or fence piece enters a road or footway corridor', () => {
   const CELL = 20, grid = new Map();
   for (const w of roads.ways) {
     if (w.tunnel) continue;
-    for (let i = 0; i + 3 < w.pts.length; i += 2) {
-      const s = [w.pts[i], w.pts[i + 1], w.pts[i + 2], w.pts[i + 3], w.width / 2, w.id];
-      for (let x = Math.floor((Math.min(s[0], s[2]) - s[4]) / CELL); x <= Math.floor((Math.max(s[0], s[2]) + s[4]) / CELL); x++)
-        for (let z = Math.floor((Math.min(s[1], s[3]) - s[4]) / CELL); z <= Math.floor((Math.max(s[1], s[3]) + s[4]) / CELL); z++) {
+    for (const p of pieces(w)) {
+      const s = { ...p, id: w.id };
+      for (let x = Math.floor((Math.min(p.x0, p.x1) - p.half) / CELL); x <= Math.floor((Math.max(p.x0, p.x1) + p.half) / CELL); x++)
+        for (let z = Math.floor((Math.min(p.z0, p.z1) - p.half) / CELL); z <= Math.floor((Math.max(p.z0, p.z1) + p.half) / CELL); z++) {
           const k = `${x},${z}`;
           if (!grid.has(k)) grid.set(k, []);
           grid.get(k).push(s);
@@ -53,11 +54,11 @@ test('no wall or fence piece enters a road or footway corridor', () => {
       for (let x = Math.floor(Math.min(ax, bx) / CELL); x <= Math.floor(Math.max(ax, bx) / CELL); x++)
         for (let z = Math.floor(Math.min(az, bz) / CELL); z <= Math.floor(Math.max(az, bz) / CELL); z++)
           for (const s of grid.get(`${x},${z}`) || []) near.add(s);
-      for (const [cx, cz, dx, dz, half, id] of near) {
-        const d = crosses(ax, az, bx, bz, cx, cz, dx, dz) ? 0 : Math.min(
-          segDist(ax, az, cx, cz, dx, dz), segDist(bx, bz, cx, cz, dx, dz),
-          segDist(cx, cz, ax, az, bx, bz), segDist(dx, dz, ax, az, bx, bz));
-        if (d < half) bad.push({ ax, az, id, d, half });
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2));
+      for (const p of near) {
+        let d = Infinity;
+        for (let k = 0; k <= n; k++) d = Math.min(d, edgeGap(p, ax + (bx - ax) * k / n, az + (bz - az) * k / n));
+        if (d < 0) bad.push({ ax, az, id: p.id, d: +d.toFixed(2) });
       }
     }
   }
@@ -150,9 +151,9 @@ test('benches and drinking fountains stand beside a path, not on it', () => {
     const hits = [];
     for (const w of roads.ways) {
       if (w.tunnel || w.bridge || w.area) continue;
-      for (let i = 0; i + 3 < w.pts.length; i += 2) {
-        const d = segDist(x, z, w.pts[i], w.pts[i + 1], w.pts[i + 2], w.pts[i + 3]);
-        if (d < reach) hits.push([d, w.width / 2]);
+      for (const p of pieces(w)) {
+        const d = edgeGap(p, x, z) + p.half;
+        if (d < Math.max(reach, p.half + 0.4)) hits.push([d, p.half]);
       }
     }
     return hits;
@@ -167,11 +168,12 @@ test('benches and drinking fountains stand beside a path, not on it', () => {
 test('bus stop totems stand level with their street, posts clear of the hedges (w17)', async () => {
   const hf = await Heightfield.load();
   const ways = roads.ways.filter((w) => !w.tunnel && !['footway', 'path', 'pedestrian', 'steps', 'platform', 'corridor', 'elevator', 'cycleway'].includes(w.kind));
+  const streets = ways.flatMap(pieces);
   for (const s of data.stops) {
     let dh = Infinity;       // the best level street within reach of the totem
-    for (const w of ways) for (let i = 0; i + 3 < w.pts.length; i += 2) {
-      const [ax, az, bx, bz] = w.pts.slice(i, i + 4);
-      if (segDist(s.x, s.z, ax, az, bx, bz) > w.width / 2 + 4.5) continue;
+    for (const p of streets) {
+      const { x0: ax, z0: az, x1: bx, z1: bz } = p;
+      if (edgeGap(p, s.x, s.z) > 4.5) continue;
       const l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1, t = Math.max(0, Math.min(1, ((s.x - ax) * (bx - ax) + (s.z - az) * (bz - az)) / l2));
       dh = Math.min(dh, Math.abs(hf.getHeight(ax + (bx - ax) * t, az + (bz - az) * t) - hf.getHeight(s.x, s.z)));
     }

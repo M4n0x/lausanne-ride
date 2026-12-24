@@ -8,6 +8,8 @@ import { makeCeiling } from '../src/world/hero-flon/index.js';
 import { inside } from '../src/world/hero-flon/kit.js';
 import { MATS } from '../src/world/hero-flon/layout.js';
 import { Heightfield } from '../src/core/heightfield.js';
+import { pieces, edgeGap } from './spans.js';
+import { lod2ById } from '../pipeline/hero-flon/lod2.mjs';
 
 const data = JSON.parse(fs.readFileSync(new URL('../public/data/hero-flon/flon.json', import.meta.url)));
 const G = 479.4;
@@ -113,11 +115,11 @@ test('colliders: dock and MAD stair outside the footprints, clear of the passage
   for (const id of [550836255, 144156980]) { // service ways in the MAD/Jumeaux and Pathé/MAD passages
     const w = roads.ways.find((q) => q.id === id);
     if (!w) continue;
-    for (const s of shapes) for (let i = 0; i + 1 < w.pts.length / 2; i++) {
-      for (let t = 0; t <= 1; t += 0.1) {
-        const x = w.pts[2 * i] + t * (w.pts[2 * i + 2] - w.pts[2 * i]), z = w.pts[2 * i + 1] + t * (w.pts[2 * i + 3] - w.pts[2 * i + 1]);
-        const d = inside(s.ring, x, z) ? 0 : distToRing(s.ring, x, z);
-        assert.ok(d >= w.width / 2 + 0.5, `${s.id} too close to way ${id}: ${d.toFixed(2)} m`);
+    for (const s of shapes) for (const p of pieces(w)) {
+      const ring = s.ring.flat();
+      for (let k = 0, j = ring.length - 2; k < ring.length; j = k, k += 2) for (let t = 0; t < 1; t += 0.1) {
+        const d = edgeGap(p, ring[j] + (ring[k] - ring[j]) * t, ring[j + 1] + (ring[k + 1] - ring[j + 1]) * t);
+        assert.ok(d >= (w.e ? 0 : 0.5), `${s.id} too close to way ${id}: ${d.toFixed(2)} m`);
       }
     }
   }
@@ -178,7 +180,7 @@ test('camera ceilings: under the MAD canopy and the twins glass roof, null in th
 
 test('Tour Bel-Air: partial hiding of block 742, footprint fidelity, height, build steps < 50 ms', async () => {
   const d = data.belair;
-  assert.equal(built.parts.length, 2); // + the shell of 800 over the terrace (its own test)
+  assert.equal(built.parts.length, data.terrace.shell ? 2 : 1); // (+ what of 800 rises over the terrace: its own test)
   built.parts.sort((a, b) => (a.id === 742 ? -1 : b.id === 742 ? 1 : 0));
   assert.equal(built.parts[0].id, 742);
   assert.ok(built.parts[0].ring.length >= 8 && built.parts[0].ring.length % 2 === 0);
@@ -256,14 +258,17 @@ test('Pont Chauderon: lattice lifts within footprints 784/786, four end pylons o
   for (const s of shapes) assert.ok(s.yMax - s.yMin > 8);
 });
 
-test('Terrasse Jean-Monnet: nothing of 800 rises through the paving; the shell is hidden and rebuilt below the deck', () => {
+test('Terrasse Jean-Monnet: nothing of 800 rises through the paving', async () => {
   const sh = data.terrace.shell, deck = Math.max(...data.terrace.tris.flatMap((t) => [t[1], t[4], t[7]])) + 0.1;
-  assert.ok(sh && sh.ring.length >= 4 && sh.top > deck, JSON.stringify(sh));
   assert.ok(Math.abs(deck - 493.53) < 0.3, `deck ${deck}`);
+  // (the ceiling over the covered ramp did, while the ground below was too high: then `shell` hides it)
+  const over = (await lod2ById([800])).get(800).filter((t) => Math.max(...t.v.map((p) => p[1])) > deck + 0.2)
+    .filter((t) => !sh || !inside(sh.ring, (t.v[0][0] + t.v[1][0] + t.v[2][0]) / 3, (t.v[0][2] + t.v[1][2] + t.v[2][2]) / 3));
+  assert.equal(over.length, 0, `${over.length} triangles over the paving, first at ${over[0]?.v[0]}`);
   const part = built.parts.find((p) => p.id === 800);
-  assert.ok(part && part.ring.length === sh.ring.length * 2);
+  assert.equal(part?.ring.length ?? 0, sh ? sh.ring.length * 2 : 0);
   // the rebuilt wall stays under the paving
-  for (const p of Object.values(built.near.parts)) for (let i = 0; i < p.pos.length; i += 3) {
+  if (sh) for (const p of Object.values(built.near.parts)) for (let i = 0; i < p.pos.length; i += 3) {
     const x = p.pos[i], y = p.pos[i + 1], z = p.pos[i + 2];
     if (inside(sh.ring, x, z) || distToRing(sh.ring, x, z) < 0.05) assert.ok(y < deck + 1.3, `shell vertex ${x}, ${y}, ${z}`);
   }

@@ -9,6 +9,7 @@ import { CollisionWorld, pointInRing } from '../../src/physics/collision.js';
 import { decodeAreas } from '../../src/world/roads/build.js';
 import { colliderShapes } from '../../src/world/hero-lakeside/models.js';
 import { buildRoads } from '../../src/world/roads/build.js';
+import { pieces, edgeGap } from '../../src/world/roads/edges.js';
 import { registerColliders as buildings } from '../../src/world/buildings/colliders.js';
 import { dockLayout } from '../../src/world/docks/layout.js';
 import { loadExclusions } from './exclusions.mjs';
@@ -46,8 +47,8 @@ const inBox = (w, x, z, m) => {
 // ---------------------------------------------------------------- road / rail clearance
 const CELL = 24, segs = new Map();
 const CLEAR = 0.85; // trunk centre to way edge: every way is rideable
-function addSeg(x0, z0, x1, z1, half) {
-  const seg = { x0, z0, x1, z1, half }, m = half + 3;
+function addSeg(x0, z0, x1, z1, half, q = null, less = 0) {   // q: between the kerbs; less: m the trunks may come closer
+  const seg = { x0, z0, x1, z1, half, q, less }, m = half + 3;
   for (let i = Math.floor((Math.min(x0, x1) - m) / CELL); i <= Math.floor((Math.max(x0, x1) + m) / CELL); i++)
     for (let j = Math.floor((Math.min(z0, z1) - m) / CELL); j <= Math.floor((Math.max(z0, z1) + m) / CELL); j++) {
       const k = `${i},${j}`; if (!segs.has(k)) segs.set(k, []); segs.get(k).push(seg);
@@ -55,8 +56,8 @@ function addSeg(x0, z0, x1, z1, half) {
 }
 for (const w of roads.ways) {
   if (w.tunnel || w.indoor) continue;
-  const p = w.pts;
-    for (let i = 0; i + 3 < p.length; i += 2) addSeg(p[i], p[i + 1], p[i + 2], p[i + 3], w.width / 2);
+  // the real kerbs; street trees stand on the pavement between the kerb and the line people walk on
+  for (const p of pieces(w)) addSeg(p.x0, p.z0, p.x1, p.z1, !w.e && w.footway === 'sidewalk' ? 0 : p.half, p.q, w.e ? 0.2 : w.footway === 'sidewalk' ? -0.1 : 0);
 }
 for (const r of input.rails) for (let i = 0; i + 1 < r.length; i++) addSeg(...r[i], ...r[i + 1], 2.5);
 
@@ -64,14 +65,12 @@ for (const r of input.rails) for (let i = 0; i + 1 < r.length; i++) addSeg(...r[
 function roadHit(x, z, margin) {
   let best = null, depth = 0;
   for (const g of segs.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []) {
-    const dx = g.x1 - g.x0, dz = g.z1 - g.z0, l2 = dx * dx + dz * dz;
-    const t = l2 ? Math.max(0, Math.min(1, ((x - g.x0) * dx + (z - g.z0) * dz) / l2)) : 0;
-    const ex = x - g.x0 - dx * t, ez = z - g.z0 - dz * t, d = Math.hypot(ex, ez);
-    const need = g.half + margin;
-    if (need - d > depth) {
-      depth = need - d;
-      const l = Math.sqrt(l2) || 1;
-      best = d > 0.01 ? [ex / d * depth, ez / d * depth] : [-dz / l * depth, dx / l * depth];
+    const need = margin - g.less - edgeGap(g, x, z);
+    if (need > depth) {
+      depth = need;
+      const ex = edgeGap(g, x + 0.05, z) - edgeGap(g, x - 0.05, z), ez = edgeGap(g, x, z + 0.05) - edgeGap(g, x, z - 0.05), e = Math.hypot(ex, ez);
+      const dx = g.x1 - g.x0, dz = g.z1 - g.z0, l = Math.hypot(dx, dz) || 1;
+      best = e > 0.02 ? [ex / e * depth, ez / e * depth] : [-dz / l * depth, dx / l * depth];
     }
   }
   return best;
@@ -241,24 +240,20 @@ const squaresOf = (mats) => {
 };
 const inAsphalt = squaresOf(['asphalt']);
 
-// Carriageway: trunks keep 1.4 m from every drivable lane edge and out of asphalt areas; move away or drop.
+// Carriageway: trunks keep 0.65 m from a surveyed kerb, 1.4 m from the edge of any other drivable way, and out of asphalt areas; move away or drop.
 const DRIVABLE = /^(primary|secondary|tertiary|residential|unclassified|living_street|service|busway|bus_guideway)(_link)?$/;
 const lanes = new Map();
-const addLane = (p, half) => {
-  for (let i = 0; i + 3 < p.length; i += 2) {
-    const g = [p[i], p[i + 1], p[i + 2], p[i + 3], half];
-    for (let a = Math.floor((Math.min(g[0], g[2]) - 16) / CELL); a <= Math.floor((Math.max(g[0], g[2]) + 16) / CELL); a++)
-      for (let b = Math.floor((Math.min(g[1], g[3]) - 16) / CELL); b <= Math.floor((Math.max(g[1], g[3]) + 16) / CELL); b++) {
+for (const w of roads.ways) {
+  if (w.tunnel || w.indoor || !DRIVABLE.test(w.kind)) continue;
+  for (const p of pieces(w)) {
+    const g = { ...p, room: w.e ? 0.65 : 1.4 };
+    for (let a = Math.floor((Math.min(p.x0, p.x1) - 16) / CELL); a <= Math.floor((Math.max(p.x0, p.x1) + 16) / CELL); a++)
+      for (let b = Math.floor((Math.min(p.z0, p.z1) - 16) / CELL); b <= Math.floor((Math.max(p.z0, p.z1) + 16) / CELL); b++) {
         const k = `${a},${b}`; if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(g);
       }
   }
-};
-for (const w of roads.ways) if (!w.tunnel && !w.indoor && DRIVABLE.test(w.kind)) addLane(w.pts, w.width / 2);
-for (const l of JSON.parse(fs.readFileSync(new URL('public/data/traffic/network.json', root))).links) addLane(l[8], l[3] / 2);
-const onRoad = (x, z) => inAsphalt(x, z) || (lanes.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []).some(([x0, z0, x1, z1, half]) => {
-  const dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(x - x0 - dx * u, z - z0 - dz * u) < half + 1.4;
-});
+}
+const onRoad = (x, z) => inAsphalt(x, z) || (lanes.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []).some((g) => edgeGap(g, x, z) < g.room);
 const free = (x, z) => !onRoad(x, z) && slope(x, z) < STEEP && !roadHit(x, z, CLEAR) && !inBuilding(x, z) && !hf.isLake(x, z) && !nearDock(x, z) && !occupied(x, z) && inCore(x, z);
 const road = { moved: 0, dropped: 0 };
 for (let i = trees.length - 1; i >= 0; i--) {
@@ -275,17 +270,22 @@ for (let i = trees.length - 1; i >= 0; i--) {
 }
 // A bare strip squeezed between two roads reads as tarmac: no tree there unless it is lawn.
 const carriageways = roads.ways.filter((w) => !w.tunnel && !w.indoor && DRIVABLE.test(w.kind));
+const box = new Map(carriageways.map((w) => {
+  const list = pieces(w);
+  return [w, { list, x0: Math.min(...list.map((g) => Math.min(g.x0, g.x1) - g.half)), x1: Math.max(...list.map((g) => Math.max(g.x0, g.x1) + g.half)),
+    z0: Math.min(...list.map((g) => Math.min(g.z0, g.z1) - g.half)), z1: Math.max(...list.map((g) => Math.max(g.z0, g.z1) + g.half)) }];
+}));
+/** within `extra` m of the kerbs of street w (or on it) */
+const beside = (w, x, z, extra) => {
+  const { list, x0, x1, z0, z1 } = box.get(w);
+  return x > x0 - extra && x < x1 + extra && z > z0 - extra && z < z1 + extra && list.some((g) => edgeGap(g, x, z) < extra);
+};
 for (let i = trees.length - 1; i >= 0; i--) {
   const t = trees[i];
   if (lawn(t.x, t.z)) continue;
   const names = new Set();
   for (const w of carriageways) {
-    if (!inBox(w, t.x, t.z, w.width / 2 + 2.5)) continue;
-    for (let k = 0; k + 3 < w.pts.length; k += 2) {
-      const [x0, z0, x1, z1] = w.pts.slice(k, k + 4), dx = x1 - x0, dz = z1 - z0;
-      const u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz || 1)));
-      if (Math.hypot(t.x - x0 - dx * u, t.z - z0 - dz * u) < w.width / 2 + 2.5) { names.add(w.name || w.kind); break; }
-    }
+    if (beside(w, t.x, t.z, 2.5)) names.add(w.name || w.kind);
   }
   if (names.size > 1) { trees.splice(i, 1); road.dropped++; }
 }
@@ -418,17 +418,16 @@ console.log({ thinned: before - trees.length });
 
 // Headroom: nothing hangs below 4.6 m over drivable lanes (buses) or 3.4 m over paths (rider and camera).
 const over = new Map();
-const addOver = (p, half, head) => {
-  for (let i = 0; i + 3 < p.length; i += 2) {
-    const g = [p[i], p[i + 1], p[i + 2], p[i + 3], half, head];
-    for (let a = Math.floor((Math.min(g[0], g[2]) - 18) / CELL); a <= Math.floor((Math.max(g[0], g[2]) + 18) / CELL); a++)
-      for (let b = Math.floor((Math.min(g[1], g[3]) - 18) / CELL); b <= Math.floor((Math.max(g[1], g[3]) + 18) / CELL); b++) {
-        const k = `${a},${b}`; if (!over.has(k)) over.set(k, []); over.get(k).push(g);
+for (const w of roads.ways) {
+  if (w.tunnel || w.indoor) continue;
+  const head = DRIVABLE.test(w.kind) ? 4.6 : 3.4;
+  for (const p of pieces(w)) {
+    for (let a = Math.floor((Math.min(p.x0, p.x1) - 18) / CELL); a <= Math.floor((Math.max(p.x0, p.x1) + 18) / CELL); a++)
+      for (let b = Math.floor((Math.min(p.z0, p.z1) - 18) / CELL); b <= Math.floor((Math.max(p.z0, p.z1) + 18) / CELL); b++) {
+        const k = `${a},${b}`; if (!over.has(k)) over.set(k, []); over.get(k).push([p, head]);
       }
   }
-};
-for (const w of roads.ways) if (!w.tunnel && !w.indoor) addOver(w.pts, w.width / 2, DRIVABLE.test(w.kind) ? 4.6 : 3.4);
-for (const l of JSON.parse(fs.readFileSync(new URL('public/data/traffic/network.json', root))).links) addOver(l[8], l[3] / 2, 4.6);
+}
 const models = [createModels(0), createModels(1)];
 const lowest = Array.from({ length: SPECIES_COUNT }, (_, type) =>
   Math.min(...models.flatMap((m) => Array.from({ length: VARIANTS }, (_, v) => leafBottom(m[type * VARIANTS + v])))));
@@ -437,9 +436,9 @@ for (let i = trees.length - 1; i >= 0; i--) {
   const t = trees[i];
   // highest road surface under this crown, and the distance to the nearest lane edge
   let gap = Infinity, floor = -Infinity; // lowest height the foliage may reach
-  for (const [x0, z0, x1, z1, half, head] of over.get(`${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`) || []) {
-    const dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz || 1)));
-    const px = x0 + dx * u, pz = z0 + dz * u, d = Math.hypot(t.x - px, t.z - pz) - half;
+  for (const [p, head] of over.get(`${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`) || []) {
+    const { x0, z0, x1, z1 } = p, dx = x1 - x0, dz = z1 - z0, u = Math.max(0, Math.min(1, ((t.x - x0) * dx + (t.z - z0) * dz) / (dx * dx + dz * dz || 1)));
+    const px = x0 + dx * u, pz = z0 + dz * u, d = edgeGap(p, t.x, t.z);
     gap = Math.min(gap, d);
     if (d < t.radius * 1.35) floor = Math.max(floor, hf.getHeight(px, pz) + head);
   }
@@ -493,7 +492,7 @@ for (const t of trees) {
   t.paved = t.pit = false;
   if (kind === 'lawn (grass mask)' || kind === 'green terrain' || kind === 'bank') continue;
   // Shaded park turf fails the photo's green test, so bare terrain only counts as pavement beside a carriageway.
-  if (kind === 'paved terrain' && !carriageways.some((w) => inBox(w, t.x, t.z, w.width / 2 + 4) && nearLine(w.pts, t.x, t.z, w.width / 2 + 4))) continue;
+  if (kind === 'paved terrain' && !carriageways.some((w) => beside(w, t.x, t.z, 4))) continue;
   // a grate is flat iron: gravel paths and steep or cramped spots get a gravel pit
   if (kind === 'gravel' || slope(t.x, t.z) > 0.15 || ring.some(([dx, dz]) => inBuilding(t.x + dx, t.z + dz))) t.pit = true;
   else t.paved = true;

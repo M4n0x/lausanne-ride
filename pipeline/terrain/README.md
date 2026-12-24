@@ -11,7 +11,7 @@ x0 −1249, z0 −1499.
 .venv/bin/python pipeline/terrain/fetch_swissalti3d.py --res 0.5     # once: the same survey at 0.5 m (street levels, tunnel mouths, walls)
 .venv/bin/python pipeline/terrain/bake_heightfield.py      # mosaic -> public/data/terrain/height.bin + meta.json
 rm -f data-raw/terrain/height.orig.bin                     # only after a re-bake (see below)
-.venv/bin/python pipeline/terrain/condition_corridors.py   # ~5 s: rideable corridors, writes height.bin again
+.venv/bin/python pipeline/terrain/condition_corridors.py   # rideable corridors, writes height.bin again
 node --test test/terrain-corridor.test.js test/terrain.test.js test/water.test.js
 ```
 
@@ -50,6 +50,20 @@ exist (the robot cyclist found ~410 such spots, `reports/robot/`).
    levels: cliffs, stairs passing under) are ignored there. Then a 2-D slope limit (same envelope
    idea on the 8-connected corridor vertices, edges > 2.5 m cut as real walls, change ≤ 1 m) removes
    the leftover seams between neighbouring ways.
+   **Streets with measured kerbs (w18)** are level from the outer edge of one pavement to that of the other, each side with its own
+   width (`band_corners`), and the profile is read between the kerbs instead of round the line: with the old half-widths, 14 % of the
+   wider pavements bent down a bank or up a slope. The pass that pulls the ground towards the survey spreads its corrections only
+   outwards, from the street to what lies beside it, never from a bank back onto the pavement.
+   Measured streets lead, everything else follows them (w18): a sidewalk or crossing whose line lies on one takes its level
+   (`follow_streets`), the height of a shared node is the street's, and in the slope limit a path beside a street comes to its level
+   instead of both meeting half-way (`lead`). Before, paths up a terrace took the edge of the street along, by up to a metre.
+   A path comes to a street's level only along its own line (`pairs`, see `ridden`), not where it runs beside or above it, and no vertex moves
+   further than the limit above.
+   A wall in the half-metre survey (`step_edges`: 1.4 m or more within a metre, 2 m in all) is a wall for the slope limit and for
+   the smoothing too, whether or not one is drawn there yet, except where a rider goes over it (a path onto its stair). Smoothed away, a
+   terrace edge was never found by the wall search again.
+   **Last of all (`ease.py`, w18)** the vertices under the small steps that are left (0.3 to 0.65 m within a metre) move by the least that
+   evens them out, at most 0.2 m, never at a wall, a deck, a dock or the shore, and never so that a step next to it grows.
 6. **Never touched**:
    - cells at or below lake level + 0.5 m (the water mask was baked from the heightfield); no other
      cell is lowered to that level, so the shoreline does not move;

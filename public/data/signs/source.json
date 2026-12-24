@@ -117,12 +117,12 @@
     6,
     0
    ],
-   "paillasse": [
+   "la-poste": [
     6,
     0
    ],
-   "la-poste": [
-    5,
+   "paillasse": [
+    6,
     0
    ],
    "mcdonalds": [
@@ -132,10 +132,6 @@
    "sun-store": [
     5,
     0
-   ],
-   "ateapic": [
-    0,
-    4
    ],
    "bcv": [
     4,
@@ -160,6 +156,10 @@
    "k-kiosk": [
     4,
     0
+   ],
+   "ateapic": [
+    0,
+    3
    ],
    "christ": [
     3,
@@ -196,6 +196,10 @@
    "update fitness": [
     0,
     3
+   ],
+   "aldi": [
+    2,
+    0
    ],
    "amplifon": [
     2,
@@ -270,10 +274,6 @@
     0
    ],
    "afflelou": [
-    1,
-    0
-   ],
-   "aldi": [
     1,
     0
    ],
@@ -746,8 +746,8 @@
   "k kiosk": 5,
   "la-poste": 4,
   "caritas": 4,
-  "ateapic": 4,
   "benu": 4,
+  "ateapic": 4,
   "bcv": 3,
   "interdiscount": 3,
   "sunrise": 3,

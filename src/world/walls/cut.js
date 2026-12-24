@@ -22,6 +22,8 @@ const PARAPET = 1.0;       // m: a drop wall's top is this far over the ground b
 const REACH = 3.3;         // m: vertices this close to a face may be moved to their side's level
 const REACH_BACK = 4.5;   // m: ... up to here between two walls (a terrace takes the lower wall's top level)
 const PAST_END = 1.0;      // m: ... also this far past a wall's end
+const END = 2.9;           // m from a wall's end: a cell's diagonal. So far a cell that no wall crosses may share a corner with it
+const EASY = 0.2;          // m over a cell: a step riders don't feel
 const TRACK = 3.2;         // m: ground this close to a metro track is never filled above its rails
 const TOOTH = 0.25;        // m: smaller differences are the ground's own
 const CLIFF = 4.0;         // m: ground this far over a tunnel's headwall is the hill behind it and keeps its height
@@ -55,6 +57,8 @@ function indexWalls(walls) {
   const put = (m, key, id) => { const l = m.get(key); if (l) l.push(id); else m.set(key, [id]); };
   walls.forEach((w, n) => {
     if (!holdsGround(w)) return;
+    const along = [0];                                   // m from the wall's start, per point
+    for (let k = 1; k < w.pts.length; k++) along.push(along[k - 1] + Math.hypot(w.pts[k].x - w.pts[k - 1].x, w.pts[k].z - w.pts[k - 1].z));
     const P = w.pts, lift = w.kind === 'drop' || w.railed ? PARAPET : w.flush ? -FLUSH : COPING + 0.03, mouth = w.kind === 'portal';
     for (let k = 0; k + 1 < P.length; k++) {
       const a = P[k], b = P[k + 1];
@@ -63,7 +67,7 @@ function indexWalls(walls) {
       if (L < 1e-3) continue;
       const s = {
         w: n, ax, az, dx, dz, L, mx: ax + dx / 2, mz: az + dz / 2, nx: (-dz / L) * w.side, nz: (dx / L) * w.side, a, b,
-        first: k === 0, last: k + 2 === P.length,
+        first: k === 0, last: k + 2 === P.length, e0: along[k], e1: along[P.length - 1] - along[k + 1],
         f0: mouth ? w.y0 ?? a.yb + 0.6 : a.yb + BURIED, f1: mouth ? w.y0 ?? b.yb + 0.6 : b.yb + BURIED, t0: a.yt - lift, t1: b.yt - lift,
         back: mouth ? REACH : Math.min(a.back, b.back), drop: w.kind === 'drop', mouth, low: !!w.flush && a.yt - a.yb < LOW_ABUTMENT + BURIED,
         over: mouth && w.open && w.y0 != null ? Math.min(w.y0 + w.open[1] + 0.1, a.yt - lift) : -Infinity,
@@ -238,6 +242,25 @@ export function buildWallCuts(hf, prepared) {
     const i = Math.min(cols - 1, Math.max(0, Math.round((x - x0) / res))), j = Math.min(rows - 1, Math.max(0, Math.round((z - z0) / res)));
     return raw[j * cols + i];
   };
+  /** Near an end of wall `g`, does vertex (i, j) belong to a cell that no wall crosses and that lies on one level in the bake, the
+   *  foot's (low) or the top's? Then a pavement or a yard runs on there past the wall's end, and pulling this corner to the other
+   *  level would put a bump or a pit of the wall's height into it (w18: walls stand right behind the pavements now). → the lowest of
+   *  that cell's other corners, or -Infinity. */
+  const runsOn = (i, j, low, foot, top, g, u) => {
+    let y = -Infinity;
+    if (Math.min(g.e0 + u * g.L, g.e1 + (1 - u) * g.L) > END) return y;
+    for (let b = Math.max(0, j - 1); b <= Math.min(rows - 2, j); b++) for (let a = Math.max(0, i - 1); a <= Math.min(cols - 2, i); a++) {
+      const k = b * cols + a;
+      if (lines.has(k)) continue;
+      let least = Infinity, one = true;
+      for (const v of [k, k + 1, k + cols, k + cols + 1]) {
+        one &&= trough(raw[v], foot, top) === low;
+        if (v !== j * cols + i) least = Math.min(least, raw[v]);
+      }
+      if (one) y = Math.max(y, least);
+    }
+    return y;
+  };
   const N = {}, seenV = new Uint8Array(cols * rows);
   const sideOf = new Int16Array(cols * rows); // ± (wall + 1): nearest wall of a vertex, + on its low side
   let changed = 0;
@@ -272,6 +295,8 @@ export function buildWallCuts(hf, prepared) {
             }
           }
           if (h <= foot + TOOTH) continue;
+          const down = trough(h, foot, top), on = top > foot ? runsOn(i, j, down, foot, top, g, N.u) : -Infinity;
+          if (on > -Infinity && !down && g.drop) continue;
           // the ground further out: where it is higher too, the ground really rises there (a climbing road, a bank)
           let out = Infinity;
           for (const o of [2, 4]) {
@@ -279,12 +304,14 @@ export function buildWallCuts(hf, prepared) {
             if (between(x, z, px, pz)) break;
             out = Math.min(out, rawAt(px, pz));
           }
-          const y = Math.max(foot, out === Infinity ? foot : out, floor);
+          // (a pavement that runs on past the wall's end goes down to its foot only as far as one can ride)
+          const y = Math.max(foot, out === Infinity ? foot : out, floor, down ? on - EASY : -Infinity);
           if (y < h - 0.05) { data[k] = y; changed++; }
         } else {
           if (h >= top - TOOTH || top <= foot) continue;
           // the bake's trough (or a dip beside a way) fills up to the ground behind it, at most to the wall's top
           if (N.dist > g.back ? !g.drop : !dips(h, g, foot, top)) continue;
+          if (trough(h, foot, top) && runsOn(i, j, true, foot, top, g, N.u) > -Infinity) continue;
           let y = N.dist > g.back ? h : top;
           for (const o of [2, 3, 4, 5]) {
             const px = x - g.nx * o, pz = z - g.nz * o;

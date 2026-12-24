@@ -106,7 +106,8 @@ out.belair = BEL;
     const [a, b, c] = t.v, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     // (the shell over the covered ramp, up to 495.7 m, is not paving: see `shell`)
-    return Math.abs(n[1]) / Math.hypot(...n) > 0.9 && Math.max(a[1], b[1], c[1]) > 488 && Math.max(a[1], b[1], c[1]) < 494;
+    // (nor are the ceilings of the passages below, kind 2)
+    return t.kind !== 2 && Math.abs(n[1]) / Math.hypot(...n) > 0.9 && Math.max(a[1], b[1], c[1]) > 488 && Math.max(a[1], b[1], c[1]) < 494;
   });
   const osmT = [[-374, -842.62], [-368.98, -867.54], [-356.99, -863.4], [-350.07, -861.02], [-347.73, -864.22], [-346.31, -866.17], [-342.62, -863.01], [-332.76, -854.07], [-326.76, -848.62], [-316.71, -839.65], [-308.92, -831.26], [-306.56, -828.36], [-302.35, -822.75], [-295.69, -813.87], [-286.27, -800.08], [-290.89, -795.71], [-299.35, -802.76], [-307.26, -809.41], [-315.24, -814.9], [-317.05, -816.05], [-324.68, -820.91], [-328.94, -823.48], [-337.56, -828.05], [-347.63, -832.78], [-355.81, -835.83], [-357.55, -836.48]];
   const heads = [];
@@ -135,10 +136,11 @@ out.belair = BEL;
       return out;
     })(),
     heads, // stair heads on the outline (stairs from below; the railing closes them, the roads stairs end at the street)
-    // LOD2 block 800 rises above the paving at its SE side (the curved shell over the covered ramp, up to 495.7 m):
-    // hidden as a part of 800 (centroids in this ring) and rebuilt as a wall from the ramp up to the deck
+    // where the ceiling over the covered ramp at the SE side rises above the paving (it follows the ground below, up to w17
+    // 3.5 m too high): hidden as a part of 800 (centroids in this ring) and rebuilt as a wall from the ramp up to the deck
     shell: (() => {
       const hi = lodT.filter((t) => Math.max(...t.v.map((p) => p[1])) > 493.7);
+      if (!hi.length) return null;
       const pts = hi.flatMap((t) => t.v.map((p) => [p[0], p[2]])).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
       const lo = [], hu = [];
@@ -237,13 +239,14 @@ out.belair = BEL;
   const br = JSON.parse(fs.readFileSync(new URL('roads/bridges.json', root)));
   const S = (br.structures || br).find((s) => s.name === 'Pont Chauderon');
   const st = S.stations, n = st.length / 5, pylons = [];
-  // on the parapet line over the abutments (SWISSIMAGE, 2025 surface survey): m along the deck
+  // m along the deck and out from its edge, read from the shafts and capitals in the 2025 laser survey: they stand
+  // just outside the parapet line, so the pavement passes them at its full width
   const S0 = [0]; for (let i = 1; i < n; i++) S0.push(S0[i - 1] + Math.hypot(st[5 * i] - st[5 * i - 5], st[5 * i + 1] - st[5 * i - 4]));
-  for (const [s, dir] of [[7.2, 1], [204.6, -1]]) {
+  for (const [s, dir] of [[5.9, 1], [204.8, -1]]) {
     const i = Math.max(1, S0.findIndex((v) => v >= s)), f = (s - S0[i - 1]) / (S0[i] - S0[i - 1]), at = (k) => st[5 * i - 5 + k] + (st[5 * i + k] - st[5 * i - 5 + k]) * f;
     const l = S0[i] - S0[i - 1], tx = (dir * (st[5 * i] - st[5 * i - 5])) / l, tz = (dir * (st[5 * i + 1] - st[5 * i - 4])) / l; // into the bridge
     const nx = -tz * dir, nz = tx * dir;
-    for (const u of [at(3) + 0.35, at(4) - 0.35]) {
+    for (const u of [at(3) - 0.3, at(4) + 0.3]) {
       const px = at(0) + nx * u, pz = at(1) + nz * u;
       pylons.push({ x: +px.toFixed(2), z: +pz.toFixed(2), tx: +tx.toFixed(4), tz: +tz.toFixed(4), y: +at(2).toFixed(2) });
     }

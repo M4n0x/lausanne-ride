@@ -21,8 +21,8 @@ a metre, a bank is a slope, also under trees. Way-edge walls and wing walls stan
 **Cliffs (w15, `cliffs.py`).** Most walls are in no map, but the survey shows them as a step between two vertices of
 the 2 m grid. `trace()` finds the line of steepest descent of each step between the grid's vertices, takes the grid's
 staircase out of it and straightens it into wall pieces with corners; checked against the aerial photo it lies within
-a few decimetres of the real wall. `cliff_walls()` keeps the pieces that are steps (> 2 m, most of the rise within
-1.3 m of the line) and stand in no way or building, joins loose ends, and gives them the parapet of the
+a few decimetres of the real wall. `cliff_walls()` keeps the pieces that are steps (> 2 m, most of the rise
+within 1.3 m of the line, or `CLIFF_FACE` m of it where the half-metre survey shows a sheer face) and stand in no way or building, joins loose ends, and gives them the parapet of the
 way-edge drop they replace. Way-edge banks and drops within 4.5 m of a cliff wall go: they stood at a fixed distance
 from the way, up to 3 m off. Before this, those steps were drawn as rows of ground pyramids.
 - `g: 1`: a building's façade stands on the step (a building without a footprint, such as the Montbenon car park): the
@@ -35,6 +35,26 @@ from the way, up to 3 m off. Before this, those steps were drawn as rows of grou
 - **In a square** only a step of `CLIFF_SQUARE` or more gets a wall (the plaza over the shops at Place de l'Europe).
 - `MAX_H` is 14 m (was 6): the top is read close behind the face, so only a real step gets a tall wall.
 - `NOT_WALLS`: slopes that look like a wall in the survey but have none (Escaliers du Marché).
+
+**Beside measured streets (`street_walls()`, w18).** Way-edge walls stood at a fixed distance from the line of the way: half of them
+0.9 m or more off the step they stand for. Along a street with measured kerbs (`e` in roads.json) the step is read from the 0.5 m
+surveys, from `STREET_CLEAR` outside the kerb or the pavement to `STREET_REACH` m further; `along_step()` finds the line that follows it
+with the fewest bends. Ids `street-<way>l` / `r`; `drop` where the street is above, `osm` where the ground beyond is. A mapped wall within
+2.2 m of one gives way to it; one on the street's edge or up to `EDGE_IN` inside it moves just outside (`beside_street`: maps are a metre off,
+the kerb is measured). A sidewalk drawn as a way of its own on such a pavement (`own_line`) gets no wall of its own.
+These walls and the sidewalks do not wait for each other: `fit_sidewalks()` in `pipeline/roads/street.py` ignores `street-...` walls, which stand
+behind the pavement anyway. (While both gave way to the other, a wall came and went with every rebuild.) Beside a path at least 3.2 m wide a mapped
+wall may stand `MAPPED_CLEAR` m from its edge: the concrete wall along the cycle path by the railway.
+- No point of a street's wall stands on the surface of a way: it moves out by up to `OFF_MOST` (`off_edges`), else it goes. No wall beside
+  a pit that is filled today (`laid_anew`). A mapped wall may run along a house at `MAPPED_FP`, a street's at `STREET_FP`.
+- **Holes (`joined()`).** Two pieces of a wall up to `HOLE_SPAN` apart become one, unless a way leads through (`passable`): a house's corner or the
+  edge of a path had cost them a point or two. 194 holes; each was a place where the ground stepped down inside a pavement.
+- **The foot.** The game takes base + 0.4 m for the ground in front of a wall and lowers what stands over it there. The base used to come from
+  the lowest ground nearby, so a pavement that climbs along its wall was pulled down by up to a metre. Now it is the ground at that very point;
+  the base only goes deeper where the ground beside it is lower still.
+- **What has walls of its own keeps them alone:** no street wall in front of a tunnel's opening (`before_mouth`), no wall read from the survey
+  along the edge of an open stair or ramp to the m2 (`off_metro_wells`; the pits are metro.json `stairwells`, so a new layout of the
+  entrances needs `rebuild.sh ground` after `city`). The ramp at Jordils had a wall of 44 m in it, which stopped the bicycle.
 
 **Placed by hand (`SPOT_DROPS`, `SPOTS`).** Walls the survey shows but `cliffs.py` cannot place: the trenches of the ramps and
 the slip road into the Tunnel de Chauderon, the railway's wall along the Chemin du Treyblanc, the garage ramp at Montbenon, the curved wall beside the Tunnel de la Barre, the
