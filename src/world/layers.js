@@ -38,6 +38,7 @@ export const LAYERS = [
 export const COLLIDERS = [
   { name: 'buildings', load: () => import('./buildings/colliders.js') },
   { name: 'roads', load: () => import('./roads/colliders.js') },
+  { name: 'water', load: () => import('./water/colliders.js') },
   { name: 'trees', load: () => import('./trees/colliders.js') },
   { name: 'docks', load: () => import('./docks/colliders.js') },
   { name: 'props', load: () => import('./props/colliders.js') },

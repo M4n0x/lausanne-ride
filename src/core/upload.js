@@ -12,7 +12,13 @@ let left = FRAME_BYTES, ticking = false;
 const waiting = [[], []];
 const nextFrame = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 0));
 
+let driverBusy = () => false, waited = 0;
+/** main.js: while the driver makes a shader (core/warm.js) an upload would only stand in its queue, and the page with it. */
+export function waitForDriver(fn) { driverBusy = fn; }
+
 function tick() {
+  if (driverBusy() && ++waited < 10) { nextFrame(tick); return; }
+  waited = 0;
   left = FRAME_BYTES;
   for (const list of waiting) {
     while (list.length && (left === FRAME_BYTES || list[0].bytes <= left)) { const w = list.shift(); left -= w.bytes; w.go(); }

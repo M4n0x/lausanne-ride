@@ -137,12 +137,18 @@ def ramp_profile(ss, raw, sigma=2.5, ds=1.0, fix=None):
 
 
 # ----------------------------------------------------------------------------- smoothing
-def smooth_free(H, domain, iters=12, brk=6.0, src=None):
+def smooth_free(H, domain, iters=12, brk=6.0, src=None, walls=None):
     """Neighbour-average the cells of `domain` (others fixed). Neighbours differing by more than
     brk are another level (cliff, deck) and ignored; so are cells outside `src` (building interiors:
-    the ground outside a wall never follows the DTM hidden under the building)."""
+    the ground outside a wall never follows the DTM hidden under the building), and those across a known wall
+    (walls: its edges, FixedWalls.edges)."""
     H = H.copy()
     srcs = [None] * len(N8) if src is None else [shift(src, dj, di, False) for dj, di, _ in N8]
+    if walls is not None and len(walls):
+        srcs = [np.ones(H.shape, bool) if s is None else s for s in srcs]
+        for s, (dj, di, _) in zip(srcs, N8):
+            e = walls[(walls[:, 2] == dj) & (walls[:, 3] == di)]
+            s[e[:, 0], e[:, 1]] = False
     for _ in range(iters):
         num = np.zeros_like(H); den = np.zeros_like(H)
         for (dj, di, w), so in zip(N8, srcs):

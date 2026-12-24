@@ -93,7 +93,7 @@ async function createCathedral(ctx, mats, root, stats) {
     m.name = `heroes:cathedral:${name}`;
     m.matrixAutoUpdate = false; m.updateMatrix();
     m.receiveShadow = true;
-    m.userData.shadow = name === 'stone' || name === 'tiles' || name === 'far';
+    m.userData.shadow = name === 'stone' || name === 'tiles' || name === 'glass' || name === 'far';   // glass: or the sun crosses the nave
     root.add(m); meshes.push(m);
     return m;
   };

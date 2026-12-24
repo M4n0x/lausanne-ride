@@ -9,12 +9,12 @@
  "format": "u8 density 0..3 (x/3), cols x rows at 1 m; then u8 length 0..7 (x lengthMax/7 m), cols/2 x rows/2 at 2 m",
  "lengthMax": 0.6,
  "hedges": "hedges.bin.gz",
- "hedgeCount": 5515,
+ "hedgeCount": 5494,
  "hedgeFormat": "10 B: i16 x0,z0,x1,z1 (dm); u8 height (x0.02 m), width (x0.01 m)",
  "bytes": {
-  "mask": 386910,
-  "hedges": 47702
+  "mask": 386379,
+  "hedges": 47522
  },
- "grassAreaM2": 780129,
+ "grassAreaM2": 777929,
  "source": "SWISSIMAGE, swissSURFACE3D, swissALTI3D (c) swisstopo; OpenStreetMap contributors (ODbL)"
 }

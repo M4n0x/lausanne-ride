@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Rebuilds the baked data in public/data, in the order the layers need each other (pipeline/README.md says why).
+#   pipeline/rebuild.sh ground   walls, ground, water, bridges (twice), then streets, squares and markings; about 4 min
+#   pipeline/rebuild.sh city     everything that stands on the ground, from the buildings to the people; about 5 min
+#   pipeline/rebuild.sh signs    the signs once more, on the walls players see; needs the game running at $GAME_URL
+# A change to the ground needs all three. Nothing may load the game during the first two. Logs: $LOG.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+LOG=${LOG:-${TMPDIR:-/tmp}/ca-monte-rebuild}; mkdir -p "$LOG"; rm -f "$LOG/failed"
+PY=.venv/bin/python; T0=$SECONDS
+say() { echo "=== $1 ($((SECONDS - T0)) s)"; }
+run() { # run <name> <command…>: quiet, unless it fails
+  local n=$1; shift
+  "$@" > "$LOG/$n.log" 2>&1 || { echo "FAILED $n"; tail -8 "$LOG/$n.log"; echo "$n" >> "$LOG/failed"; return 1; }
+}
+
+ground() {
+  run roads0 $PY pipeline/roads/build_roads.py
+  for n in 1 2; do            # walls read the ground of the last bake and the ground reads the walls: twice
+    say "ground $n"
+    run walls$n $PY pipeline/walls/build.py
+    run bake$n $PY pipeline/terrain/condition_corridors.py
+    run mask$n $PY pipeline/water/build_mask.py
+    run quays$n $PY pipeline/water/build_quays.py & run landmarks$n $PY pipeline/landmarks/build.py & wait
+    run fetch$n $PY -I pipeline/water/build_fetch.py
+    run bridges$n $PY pipeline/roads/build_roads.py --bridges-only
+  done
+  say "streets, squares, markings"
+  run roads $PY pipeline/roads/build_roads.py && run markings $PY pipeline/roads/markings.py
+}
+
+shells() { # houses with doors at street level, roofs, colliders
+  run buildings env BLD_JOBS="${BLD_JOBS:-12}" $PY -I pipeline/buildings/build.py
+  run roofs $PY -I pipeline/buildings/roofs.py &
+  { run encode node pipeline/buildings/encode.mjs && run colliders $PY -I pipeline/buildings/collider_patch.py &&
+    run deckcuts node pipeline/buildings/deck_cuts.mjs && run shopfronts node pipeline/buildings/shopfronts.mjs; } &
+  wait
+}
+
+city() {
+  for n in 1 2; do            # shopfronts follow the signs, signs hang on the houses: twice
+    say "buildings $n"; shells; run signs$n $PY -I pipeline/signs/build.py
+  done
+  run shopfronts node pipeline/buildings/shopfronts.mjs
+  say "metro, squares, rail"
+  run metro $PY pipeline/metro/build.py &
+  for h in hero-flon hero-gare hero-palud hero-stfrancois hero-lakeside boats; do run $h node pipeline/$h/build.mjs & done
+  { run rail $PY pipeline/rail/build.py && run deckcheck $PY pipeline/rail/deck_check.py; } &
+  wait
+  run wellposts node pipeline/buildings/well_posts.mjs
+  say "traffic, props, trees"
+  run traffic $PY -I pipeline/traffic/build_traffic.py && run wires $PY -I pipeline/traffic/build_wires.py && run props $PY pipeline/props/build.py
+  run green $PY pipeline/trees/green.py && run trees node pipeline/trees/build.mjs
+  run grass $PY -I pipeline/grass/build_mask.py
+  run validate node pipeline/traffic/validate.mjs & run docks node pipeline/docks/build.mjs --spawns-only & wait
+  say "people"
+  node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json 2> "$LOG/obstacles.log" || { echo "FAILED obstacles"; echo obstacles >> "$LOG/failed"; }
+  run people $PY pipeline/people/build.py
+  run ghosts node tools/ghost-walls.mjs; head -1 "$LOG/ghosts.log"
+}
+
+signs() {
+  say "signs on the walls players see"
+  run raycast env GAME_URL="${GAME_URL:-http://127.0.0.1:5173}" node pipeline/signs/raycast.mjs --probe --all &&
+    run signs $PY -I pipeline/signs/build.py && run shopfronts node pipeline/buildings/shopfronts.mjs
+}
+
+case ${1:-} in
+  ground | city | signs) "$1" ;;
+  *) sed -n '2,6p' "$0"; exit 2 ;;
+esac
+say "done"
+[ ! -f "$LOG/failed" ]

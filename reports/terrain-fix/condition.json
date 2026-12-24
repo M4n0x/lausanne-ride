@@ -1,347 +1,361 @@
 {
- "ways": 6163,
+ "ways": 6145,
  "skipped": {
-  "bridge": 79,
+  "bridge": 86,
   "area": 114,
   "tunnel": 113,
   "kind": 42,
   "indoor": 5
  },
- "cellsChanged": 854087,
- "maxRaise": 15.430000000000064,
- "maxLower": 21.350000000000023,
- "lakeChanged": 2850,
- "frozenChanged": 14627,
- "releasedUnderDeck": 762,
+ "cellsChanged": 841697,
+ "maxRaise": 15.420000000000073,
+ "maxLower": 24.049999999999955,
+ "lakeChanged": 2829,
+ "frozenChanged": 14502,
+ "releasedUnderDeck": 943,
  "underDecks": {
-  "cellsLowered": 245,
-  "meanDrop": 6.47,
+  "cellsLowered": 260,
+  "meanDrop": 6.65,
   "structures": [
-   {
-    "id": "outline/934480363",
-    "name": "Grand-Pont",
-    "cells": 114,
-    "meanDrop": 8.96,
-    "maxDrop": 11.34
-   },
    {
     "id": "outline/934480362",
     "name": "Pont Chauderon",
-    "cells": 32,
-    "meanDrop": 5.91,
-    "maxDrop": 6.96
+    "cells": 57,
+    "meanDrop": 6.88,
+    "maxDrop": 13.13
    },
    {
-    "id": "outline/934480365",
-    "name": null,
-    "cells": 24,
-    "meanDrop": 9.15,
-    "maxDrop": 11.4
+    "id": "outline/934480363",
+    "name": "Grand-Pont",
+    "cells": 56,
+    "meanDrop": 8.37,
+    "maxDrop": 10.01
    },
    {
     "id": "chain/248108291",
     "name": "Chemin de la Vuach\u00e8re",
-    "cells": 24,
-    "meanDrop": 2.58,
-    "maxDrop": 4.03
+    "cells": 26,
+    "meanDrop": 2.57,
+    "maxDrop": 4.06
+   },
+   {
+    "id": "chain/126788604",
+    "name": null,
+    "cells": 8,
+    "meanDrop": 2.34,
+    "maxDrop": 4.44
    },
    {
     "id": "chain/25748535",
     "name": "Avenue Juste-Olivier",
-    "cells": 9,
-    "meanDrop": 3.74,
-    "maxDrop": 5.82
-   },
-   {
-    "id": "chain/44613019",
-    "name": "Passerelle du Grand-Pont",
-    "cells": 7,
-    "meanDrop": 3.99,
-    "maxDrop": 6.01
+    "cells": 6,
+    "meanDrop": 2.62,
+    "maxDrop": 3.06
    },
    {
     "id": "chain/281308703",
     "name": "Chemin du Trabandan",
     "cells": 5,
-    "meanDrop": 2.87,
+    "meanDrop": 2.9,
     "maxDrop": 5.14
    },
    {
     "id": "chain/1164427999",
     "name": null,
     "cells": 5,
-    "meanDrop": 2.05,
+    "meanDrop": 2.08,
     "maxDrop": 2.46
    },
    {
-    "id": "chain/24811789",
-    "name": "Chemin du Ch\u00e2teau-Sec",
+    "id": "chain/44613019",
+    "name": "Passerelle du Grand-Pont",
+    "cells": 5,
+    "meanDrop": 2.04,
+    "maxDrop": 5.1
+   },
+   {
+    "id": "chain/23406978",
+    "name": "Passerelle du Grand-Pont",
     "cells": 3,
-    "meanDrop": 0.89,
-    "maxDrop": 1.28
+    "meanDrop": 10.54,
+    "maxDrop": 13.13
    },
    {
     "id": "chain/1356397820",
     "name": null,
     "cells": 3,
-    "meanDrop": 1.65,
-    "maxDrop": 2.27
+    "meanDrop": 1.43,
+    "maxDrop": 2.05
+   },
+   {
+    "id": "chain/24811789",
+    "name": "Chemin du Ch\u00e2teau-Sec",
+    "cells": 2,
+    "meanDrop": 3.04,
+    "maxDrop": 5.0
+   },
+   {
+    "id": "chain/44647283",
+    "name": "Passerelle Lucy-Dutoit",
+    "cells": 1,
+    "meanDrop": 2.01,
+    "maxDrop": 2.01
    }
   ]
  },
- "buildingInteriorChanged": 143166,
+ "buildingInteriorChanged": 143819,
  "waysWithStepOver0.3": {
-  "before": 1048,
-  "after": 214
+  "before": 1012,
+  "after": 272
  },
  "centrelineSteps": {
-  "samples": 313498,
-  "samples>0.3 before": 6120,
-  "samples>0.3 after": 891,
-  "samples>0.6 before": 1793,
-  "samples>0.6 after": 283
+  "samples": 313395,
+  "samples>0.3 before": 5687,
+  "samples>0.3 after": 948,
+  "samples>0.6 before": 1522,
+  "samples>0.6 after": 294
  },
  "worstAfter": [
   {
-   "step": 8.147,
-   "before": 6.291,
-   "id": 1394931027,
-   "kind": "footway"
+   "step": 7.696,
+   "before": 7.609,
+   "id": 23407480,
+   "kind": "service"
   },
   {
-   "step": 6.483,
-   "before": 8.349,
-   "id": 919950621,
-   "kind": "footway"
-  },
-  {
-   "step": 5.768,
-   "before": 9.143,
-   "id": 45779956,
-   "kind": "footway"
-  },
-  {
-   "step": 4.211,
-   "before": 6.722,
-   "id": 1219341746,
-   "kind": "footway"
-  },
-  {
-   "step": 4.155,
-   "before": 1.229,
-   "id": 360123305,
-   "kind": "footway"
-  },
-  {
-   "step": 4.016,
+   "step": 4.548,
    "before": 5.32,
    "id": 128555678,
    "kind": "footway"
   },
   {
-   "step": 3.6,
+   "step": 4.527,
+   "before": 1.229,
+   "id": 360123305,
+   "kind": "footway"
+  },
+  {
+   "step": 3.435,
    "before": 2.864,
    "id": 650010741,
    "kind": "footway"
   },
   {
-   "step": 3.03,
-   "before": 2.012,
-   "id": 1358629991,
-   "kind": "footway"
+   "step": 3.188,
+   "before": 7.022,
+   "id": 1077688688,
+   "kind": "pedestrian"
   },
   {
-   "step": 2.954,
+   "step": 2.994,
    "before": 0.526,
    "id": 304691295,
    "kind": "footway"
   },
   {
-   "step": 2.898,
+   "step": 2.882,
    "before": 2.844,
    "id": 988892691,
    "kind": "service"
   },
   {
-   "step": 2.53,
+   "step": 2.805,
+   "before": 3.387,
+   "id": 340412366,
+   "kind": "steps"
+  },
+  {
+   "step": 2.788,
    "before": 2.774,
    "id": 544983837,
    "kind": "secondary"
   },
   {
-   "step": 2.408,
-   "before": 2.155,
-   "id": 1330250780,
+   "step": 2.575,
+   "before": 2.617,
+   "id": 916821925,
    "kind": "footway"
   },
   {
-   "step": 2.315,
-   "before": 2.383,
+   "step": 2.381,
+   "before": 2.177,
+   "id": 1338000727,
+   "kind": "footway"
+  },
+  {
+   "step": 2.31,
+   "before": 2.334,
    "id": 1068999150,
    "kind": "footway"
   },
   {
-   "step": 2.207,
-   "before": 2.895,
-   "id": 1086374544,
-   "kind": "footway"
-  },
-  {
-   "step": 1.842,
+   "step": 2.003,
    "before": 0.937,
    "id": 921511856,
    "kind": "footway"
   },
   {
-   "step": 1.492,
-   "before": 1.084,
-   "id": 46771100,
-   "kind": "service"
+   "step": 1.996,
+   "before": 1.99,
+   "id": 128555670,
+   "kind": "footway"
   },
   {
-   "step": 1.382,
+   "step": 1.896,
+   "before": 2.012,
+   "id": 1358629991,
+   "kind": "footway"
+  },
+  {
+   "step": 1.739,
+   "before": 1.227,
+   "id": 1494277833,
+   "kind": "footway"
+  },
+  {
+   "step": 1.623,
    "before": 1.241,
    "id": 864114852,
    "kind": "footway"
   },
   {
-   "step": 1.286,
-   "before": 3.113,
-   "id": 338130539,
-   "kind": "footway"
+   "step": 1.608,
+   "before": 0.275,
+   "id": 48396728,
+   "kind": "service"
   },
   {
-   "step": 1.284,
+   "step": 1.37,
+   "before": 0.274,
+   "id": 24585577,
+   "kind": "primary"
+  },
+  {
+   "step": 1.342,
+   "before": 2.636,
+   "id": 1077688689,
+   "kind": "steps"
+  },
+  {
+   "step": 1.306,
    "before": 1.625,
    "id": 1087530968,
    "kind": "footway"
   },
   {
-   "step": 1.25,
+   "step": 1.303,
    "before": 1.039,
    "id": 86033697,
    "kind": "steps"
   },
   {
-   "step": 1.244,
-   "before": 1.463,
-   "id": 1148049227,
-   "kind": "footway"
-  },
-  {
-   "step": 1.238,
+   "step": 1.213,
    "before": 0.94,
    "id": 126785736,
    "kind": "steps"
   },
   {
-   "step": 1.188,
-   "before": 6.35,
-   "id": 1060440268,
-   "kind": "pedestrian"
-  },
-  {
-   "step": 1.161,
-   "before": 0.244,
-   "id": 1307019515,
+   "step": 1.212,
+   "before": 1.209,
+   "id": 1086374544,
    "kind": "footway"
   },
   {
-   "step": 1.125,
+   "step": 1.202,
+   "before": 2.199,
+   "id": 706343959,
+   "kind": "footway"
+  },
+  {
+   "step": 1.146,
+   "before": 0.022,
+   "id": 23407006,
+   "kind": "service"
+  },
+  {
+   "step": 1.127,
+   "before": 0.6,
+   "id": 1361644919,
+   "kind": "service"
+  },
+  {
+   "step": 1.057,
+   "before": 1.067,
+   "id": 1083132614,
+   "kind": "steps"
+  },
+  {
+   "step": 1.014,
+   "before": 0.454,
+   "id": 1223205820,
+   "kind": "steps"
+  },
+  {
+   "step": 1.002,
    "before": 0.705,
    "id": 1164427998,
    "kind": "footway"
   },
   {
-   "step": 1.084,
-   "before": 1.692,
-   "id": 1358627124,
-   "kind": "footway"
-  },
-  {
-   "step": 1.036,
-   "before": 1.018,
-   "id": 1085770827,
-   "kind": "steps"
-  },
-  {
-   "step": 1.034,
-   "before": 4.266,
-   "id": 342145012,
-   "kind": "footway"
-  },
-  {
-   "step": 1.025,
-   "before": 2.581,
-   "id": 916821925,
-   "kind": "footway"
-  },
-  {
-   "step": 1.013,
+   "step": 0.99,
    "before": 1.961,
    "id": 516294245,
    "kind": "footway"
   },
   {
-   "step": 0.917,
-   "before": 1.187,
-   "id": 298634583,
+   "step": 0.963,
+   "before": 0.857,
+   "id": 61178430,
    "kind": "footway"
   },
   {
-   "step": 0.894,
-   "before": 2.362,
-   "id": 1077688688,
-   "kind": "pedestrian"
+   "step": 0.963,
+   "before": 0.53,
+   "id": 53646385,
+   "kind": "service"
   },
   {
-   "step": 0.888,
-   "before": 2.506,
-   "id": 46532122,
-   "kind": "path"
-  },
-  {
-   "step": 0.877,
+   "step": 0.954,
    "before": 0.399,
    "id": 45193536,
    "kind": "footway"
   },
   {
-   "step": 0.838,
-   "before": 0.215,
-   "id": 988892771,
+   "step": 0.951,
+   "before": 1.018,
+   "id": 1085770827,
+   "kind": "steps"
+  },
+  {
+   "step": 0.951,
+   "before": 2.046,
+   "id": 1016917368,
    "kind": "footway"
   },
   {
-   "step": 0.826,
-   "before": 1.003,
-   "id": 1358629994,
+   "step": 0.931,
+   "before": 0.265,
+   "id": 1493604426,
    "kind": "footway"
   },
   {
-   "step": 0.782,
-   "before": 1.897,
-   "id": 86089980,
+   "step": 0.907,
+   "before": 0.87,
+   "id": 1148049227,
    "kind": "footway"
   },
   {
-   "step": 0.77,
-   "before": 0.493,
-   "id": 706343957,
+   "step": 0.902,
+   "before": 0.273,
+   "id": 1358629993,
    "kind": "footway"
   },
   {
-   "step": 0.72,
-   "before": 0.889,
-   "id": 921511883,
-   "kind": "footway"
-  },
-  {
-   "step": 0.7,
-   "before": 2.199,
-   "id": 706343959,
+   "step": 0.885,
+   "before": 1.338,
+   "id": 1358627124,
    "kind": "footway"
   }
  ],
- "seconds": 31.1
+ "seconds": 44.8
 }

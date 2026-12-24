@@ -8,6 +8,7 @@ x0 −1249, z0 −1499.
 
 ```sh
 .venv/bin/python pipeline/terrain/fetch_swissalti3d.py     # once: swissALTI3D 2 m tiles -> data-raw/swissalti3d/
+.venv/bin/python pipeline/terrain/fetch_swissalti3d.py --res 0.5     # once: the same survey at 0.5 m (street levels, tunnel mouths, walls)
 .venv/bin/python pipeline/terrain/bake_heightfield.py      # mosaic -> public/data/terrain/height.bin + meta.json
 rm -f data-raw/terrain/height.orig.bin                     # only after a re-bake (see below)
 .venv/bin/python pipeline/terrain/condition_corridors.py   # ~5 s: rideable corridors, writes height.bin again
@@ -69,20 +70,21 @@ See `reports/terrain-fix/condition.json` and `reports/terrain-fix/robot-{before,
 Centreline samples (1 m; 0.5 m on steps) with a step > 0.3 m: 5999 → ~660; > 0.6 m: 1762 → ~210.
 Ways whose max step ≤ 0.3 m: 82 % → 96 %.
 
-Known leftovers: ways where the DTM has a real cliff or a structure under the way (e.g. footways
-45779956 / 1394931027 near Chauderon, deck ends of Pont Charles-Bessières), ways tagged on top of
+Known leftovers: ways where the DTM has a real cliff or a structure under the way (e.g. footway
+1394931027 near Chauderon), ways tagged on top of
 other levels without `bridge`, and ~40 ways (0.7 %) where two levels meet inside one 2 m cell and the
 step moved rather than vanished.
 
 ## Round 2 notes
 
 - The live `meta.json` is merged, not overwritten: any extra field (such as `encoded`) is kept, and `encode_height.mjs` runs after the write if it exists.
+- **Open stairs (w15)**: `level_wells.py` (called at the end of `condition_corridors.py`, or alone on the shipped grid;
+  `--dry`, `--cells`) fills the hollow the 2 m survey makes of an underpass stair to the level around it: the metro
+  layer cuts the real pit. Only cells within `level` m of a cut (`pipeline/metro/wells.py`), only upwards, idempotent.
 - `repair()` (a guarded per-vertex fix for leftover steps) exists but is off (`REPAIR_PASSES = 0`). On the same data snapshot it gave 61 robot terrain spots against 59 without it.
 - Spots that aren't the terrain's fault:
-  - Path 46532122: the next way, 46532123, is a 2.3 m "bridge" that drops 7 m. That's a bridges data problem.
   - Footway 363725083: it's on layer 1, on the Terrasse Jean-Monnet slab.
   - Footway 1068999148: it's a bridge sidewalk.
-- Pont Bessières, west end: the street (way 5119054) and the roads pipeline's own approach deck (`approach/8542795582`, 514.2–514.8 m) both sit at the Cité level, 514–515 m. Only the bridge ways 1576963663 and 919950620 end at 508.7 m. Lowering the pavement by 6 m would cut the street below its approach deck, so the deck end should be ramped up on the bridges side.
 
 ## Wave 4c: surface polish (`surface_polish.py`, called from `condition_corridors.py`)
 
@@ -172,6 +174,10 @@ Guard ground is dropped where at least 70% of a gap or deck-end probe lies on an
 the Grand-Pont and footbridge 934480365, needs no landing. Result now: 319 cells across 12 structures; Grand-Pont: 114
 cells, mean drop 9.4 m.
 
+Surveyed decks (`exact` in `bridges.json`, Wave 16): the guard at their ends is 2 m, closed ends have none, and where the
+survey has the roof of a building beside such a deck (Parking Saint-François) it is taken out of the ground; stage 9 does not
+raise it again.
+
 ### Building feet (Wave 9, stage 9)
 
 Inside a footprint, the DTM can rise out of the triangles that cross a wall: mounds against façades, pyramids in
@@ -245,3 +251,73 @@ Re-run `pipeline/walls/build.py --heights`, quays and landmarks afterwards.
   Not on ways, in buildings, in the lake or on its shoreline (the tip of a jetty is no spike), under decks or within
   3 m of a wall.
 - Steps in the ground are walls now, not ground: see `pipeline/walls/README.md`, "Cliffs".
+
+### Streets beside walls, tunnel mouths (w15, second part)
+
+Everything here serves one rule: a street keeps the level the survey gives it, and a wall keeps its step.
+
+- **Known walls (`fixed_walls.py`).** Walls whose line does not depend on this ground (OSM retaining walls, `SPOTS` and
+  `SPOT_DROPS` in `pipeline/walls/build.py`). A way reads, writes and is smoothed on its own side of them only: its
+  cross-section points closer than `CLEAR` (2.9 m) to a face move off it, the slope limit has no edge across it. Without
+  this the terrace of the Place de la Riponne was a bank 15 m wide. Detected walls ("cliffs") are left out on purpose: they
+  follow this ground, and the two would chase each other from bake to bake.
+- **Read at half a metre (`Fine`, `mouths.py`).** The levels of the ways and of the tunnel mouths come from the 0.5 m
+  survey, wherever the 2 m field still is what the survey says (`survey_fixes`, the roof parks and the ground under bridges
+  change it on purpose). On the 2 m grid a wall is smeared over 2-3 m, into the street that runs along it.
+- **Between two walls (`own_side`).** Points that come to lie behind the wall on the way's other side read the way's own line:
+  the 2 m wide path between the edge of the Riponne terrace and the stair through it had sunk 1.2 m towards the stair's floor.
+- **Which side (`surface.py`, `wall_side`).** For a path mapped right on a wall, the 0.5 m surface survey says on which side
+  it runs. Trees and roofs are in that survey too, so a value counts only if it fits one of the two levels.
+- **Tunnel mouths (`mouths.py`).** The survey climbs the headwall over the last 3 m. The street's level there is a straight line
+  through the survey 3.5 to 9 m out; the portal in `pipeline/walls/build.py` uses the same line. Behind the headwall the
+  street sets the first cells, except where a way runs more than `OVER_MOUTH` (3 m) above it: that way is on top of the mouth.
+  Nothing is dug behind a mouth any more: the ground keeps its level over a tunnel, and the shader leaves it out inside. Where
+  the road out climbs steeply (`RAMPS`: the slip road at Chauderon) the line keeps its slope.
+- **Back to the survey (`to_survey`).** The slope limit works in two dimensions, so it also shares the difference between a
+  street and the paths beside it: the street in front of the Place de la Riponne stood 0.7 m too high. Where the bare-earth
+  and the surface survey agree (nothing stands there, so the level is sure), the ways go back to within `SURVEY_TOL` (8 cm)
+  of them; the cells beside them ease out (`SURVEY_EASE`). Two limits: along the line a rider takes (`ridden`) no step gets
+  higher than it was, or than the way's grade allows; and what is off by more than `SURVEY_MOST` (1.5 m) stays, it lies
+  across a wall from the way that rides over it. `CC_SNAP=<dir>` writes the grid after every stage, to see which one moved a
+  place. Streets more than 25 cm off the survey: 0.39 km of 142 km (3.1 km before), paths: 1.4 km of 161 km (3.2 km before).
+- **Slope limit.** Neighbouring vertices more than `EDGE_BREAK` (2.5 m) apart are a wall and are not smoothed. Between a street
+  and another way the limit is `WAY_BREAK` (1.0 m): at 2.5 m a street beside a ramp or a terrace was pulled up to 1 m off its
+  own level and carried that along. Two paths still share the difference, the 2 m grid cannot hold both.
+- **Paths beside stairs.** `LINE_PULL` (1.0 m): a path counts as that much nearer at the corners of the triangles its centre
+  line runs over. The stairs beside it took them before, and the path had a step in it.
+- **Judging a change.** One pass proves little: walls read the ground of the previous bake. Build ground and walls twice, then
+  measure (`test/terrain-corridor.test.js`, `test/ground.test.js`, `test/walls.test.js`) with the walls of the same build.
+
+## Wave 17: the ends of the bridges, levels no old survey has
+
+- **More kinds of fixes (`survey_fixes.py`).** `survey25`: the vertices inside the polygon take the 2025 surface survey where it
+  shows open ground (even over 2 m), the membrane fills in the rest (trees, cars, the line of a wall). `ramp`: a strip along a
+  line with a height at each of its points (a stair no survey saw). `water`: a channel open to the lake; `build_mask.py` counts
+  the polygon as water (`channels` in `water/meta.json`), `build_quays.py` draws no quay there, its walls are in
+  `pipeline/walls` (`vuachere`).
+- **The street before a bridge (`joints.py`).** The bare-earth survey has the bridges taken out, and with them the first metres
+  of the street: at 48 of 100 ends the road dipped 0.2-5 m right before the deck. The 2025 surface survey runs on from the
+  street over the deck. `lay()` (last step of `survey_fixes.apply`) takes the ground 2.5-30 m before each end from it, as far
+  as the two surveys disagree. `settle()` (stage 21, the last one) does the same once more over the last 6 m, because the steps
+  in between read a street's profile across the end of the deck, from the ground under it. Where the survey has no street
+  there it only fills hollows, and it moves nothing beyond a wall. Under each end stands an abutment (`abutments()` in
+  `pipeline/walls/build.py`), and the ground is cut along it.
+- **Under surveyed decks (stage 7b).** What pokes through the slab is taken away between the deck's ends only. The strip reached
+  past them, and dug a trench into the pavement of the Grand-Pont where the Passerelle Lucy-Dutoit starts.
+- **Headwalls** break the slope limit like walls do, and across one a way writes only downwards: the street over a tunnel's
+  mouth does not lift the one inside, nor the other way round.
+- **Walls an abutment stands for (`u`)** are left out where a way looks for its own side (`fixed_walls.py`): the street runs on
+  over them. `AGAINST` (1.0 m): how close to a face a point may still read the survey before it counts as climbing the wall.
+- **A ground change at the shore** needs the water mask, the quays and the wind fetch rebuilt (`pipeline/water/build_mask.py`,
+  `build_quays.py`, `build_fetch.py`).
+
+- **Ramps stop at walls (stage 7).** The flat cross-section laid under the Escaliers du Marché (`RAMPS`, 5.5 m to each side) does not
+  reach across a known wall any more: the garden terrace beside the covered stairs sank 2 m towards them.
+- **Levels under a roof (`RAMPS`, 4th entry).** Under the covered stairs the bare-earth survey only joins what lies on their two sides:
+  the lower flight of the Escaliers du Marché lay 2.8 m too low, the landing at the passage 1.5 m too high. The raw laser points of
+  2025 (swissSURFACE3D, `copc.laz`) reach in under the edges of the roofs. The levels read off them are in the table.
+- **Paving wins over the ground (`src/world/terrain/ground-shader.js`, `BACK`).** The paving may lie up to 3 cm under the ground
+  between two of its points; close to the camera that showed as dark or green triangles in the paths. The ground now lies 7 cm further
+  away in the depth buffer only: nothing moves, but the paving is drawn over it.
+
+How a joint is judged: ride the 3 m before every end of every deck and compare with the 2025 survey.

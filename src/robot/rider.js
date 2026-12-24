@@ -30,6 +30,7 @@ export const DETECT = {
   maxSkips: 8,
   watchdog: 25,      // s without 3 m of route progress → stuck (circling / wedged)
   lostDist: 18,      // m off the route → put back on it
+  offLevel: 2.5,     // m above or below a way with its own level (bridge, tunnel) → put back on it
 };
 
 export function createRider({ world, heightfield, graph, host, onProblem, run = 'ride', maxRouteTime = null, maxSkips = DETECT.maxSkips }) {
@@ -45,7 +46,7 @@ export function createRider({ world, heightfield, graph, host, onProblem, run = 
   let stalls = [], skips = 0, routeT = 0, progS = 0, progT = 0, lastCovered = -1, teleported = false;
   let hist = [], histT = 0, air = null, lastFall = null, splashAt = null, lastTeleportT = -1e9;
   // ground speed from actual displacement (a bike wedged in a corner can report speed > 0 while not moving)
-  const trail = []; let trailT = 0, moveSpeed = 0;
+  const trail = []; let trailT = 0, moveSpeed = 0, offT = 0;
 
   function start(r, meta = {}) {
     route = r;
@@ -56,7 +57,7 @@ export function createRider({ world, heightfield, graph, host, onProblem, run = 
     rider.status = r.length >= 2 ? 'riding' : 'done';
     rider.stats.routes++;
     slowT = 0; mode = 'ride'; modeT = 0; stalls = []; skips = 0; routeT = 0; progS = 0; progT = 0; lastCovered = 0;
-    hist = []; histT = 0; air = null; splashAt = null; trail.length = 0; trailT = 0; moveSpeed = 0;
+    hist = []; histT = 0; air = null; splashAt = null; trail.length = 0; trailT = 0; moveSpeed = 0; offT = 0;
     teleported = true; // the caller usually just placed the bike
   }
 
@@ -346,6 +347,16 @@ export function createRider({ world, heightfield, graph, host, onProblem, run = 
     if (f.lateral > DETECT.lostDist) {
       rider.stats.lost++;
       if (!skipAhead(state, f.s - DETECT.skipMin)) fail('lost');
+      return (rider.lastInput = idle);
+    }
+
+    // on the wrong level: it missed the end of the bridge and rides on beside or under it. What stands in its way there
+    // is not on the route, so back onto the deck.
+    const level = pointAt(f.s).yHint;
+    offT = state.grounded && Math.abs(state.y - level) > DETECT.offLevel ? offT + dt : 0;
+    if (offT > 0.4) {
+      rider.stats.lost++; offT = 0;
+      if (skips >= maxSkips || !skipAhead(state, f.s - DETECT.skipMin)) fail('lost');
       return (rider.lastInput = idle);
     }
 

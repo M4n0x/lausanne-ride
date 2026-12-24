@@ -216,6 +216,20 @@ test('simulation: 150 cars, safe gaps, give way to the bike, < 1 ms per step', (
   }
 });
 
+test('simulation: cars and buses lean with a cross slope, both wheels on the road (w17)', () => {
+  const slope = (x) => 0.08 * x;         // the ground climbs 8 % to the east
+  const sim = createTraffic(NET, { seed: 5, maxCars: 60, heightAt: slope });
+  for (let i = 0; i < 120; i++) sim.step(1 / 60, { x: -150, z: -250 });
+  let n = 0;
+  for (const c of sim.cars) {
+    if (c.lat || c.els.some((e) => e.ys)) continue;        // decks and tunnels carry their own height
+    const east = Math.cos(c.heading);                       // how far the car's right side points uphill
+    assert.ok(Math.abs(Math.tan(c.roll) - 0.08 * east) < 0.005, `roll ${c.roll} heading ${c.heading}`);
+    n++;
+  }
+  assert.ok(n > 20, `cars on the ground: ${n}`);
+});
+
 test('simulation: spawns follow the camera and avoid the player', () => {
   const sim = createTraffic(NET, { seed: 9, maxCars: 80, heightAt: () => 0 });
   const player = { x: -372, z: 300, heading: 0, speed: 0 };

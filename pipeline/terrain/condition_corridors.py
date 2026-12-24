@@ -24,6 +24,9 @@ from shapely.geometry import LineString, Point, Polygon
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import surface_polish as polish  # noqa: E402
 import survey_fixes  # noqa: E402
+from mouths import CLIMB, mouth_line, tunnel_mouths  # noqa: E402
+from surface import around, bare, surface  # noqa: E402
+from fixed_walls import FixedWalls  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public', 'data', 'terrain')
@@ -60,12 +63,24 @@ CARVE_CLEAR = 2.5   # Wave 8: ground within this of the deck above it is DTM fil
 CARVE_SLOPE = 3.0   # retaining slope (m/m) down from abutments and ground meeting the deck
 CARVE_SLOPE_WAY = 1.0   # ...within two cells of a way's riding surface
 CARVE_GUARD = 4.0   # ground kept within this of deck ends and railing gaps (riders leave the deck there)
+EXACT_GUARD = 2.0   # ...of a surveyed deck: its railings run up to the street
 CARVE_DRIFT = 2     # cells kept around the riding cells of ground ways at deck level
 PIN_R0, PIN_R1 = 3.0, 7.0  # baked points (docks, spawns, landmarks): original ground within R0, blend to R1
 LIP_MAX = 1.0       # max change of the 2-D slope-limit pass
 LIP_REACH = 5       # cells: ...and only this close to a step between two ways (w14: with no limit the lower street under a
 # retaining wall pulled the upper one 1 m down for up to 36 m around, 11 000 street cells; Rue du Grand-Pont)
 EDGE_BREAK = 2.5    # 2-D pass: neighbours (2 m apart) differing by more than this are a wall, not smoothed
+# ...and much less between a street and another way: at 2.5 m, a street beside a way 1-2.5 m lower (a ramp, a terrace)
+# was pulled up to 1 m off its own level, and carried that along (w15: 3.1 km of street > 0.5 m off the survey, 1.4 km
+# now). Two paths still share the difference: they lie too close for the 2 m grid, one of them would step.
+WAY_BREAK = 1.0
+SURVEY_TOL = 0.08    # m: the ways' ground lies at most this far over the highest / under the lowest surface around it (to_survey)
+SURVEY_KNOWN = 0.25  # m: ...where the bare-earth survey agrees with that surface within this
+SURVEY_EASE = 0.06   # m/m: the correction fades out like this
+SURVEY_MOST = 1.5    # m: what is further off lies across a wall from the way that rides over it
+SURVEY_SAME = 0.6    # m: ...over neighbours (2 m apart) that differ by no more than this
+LINE_PULL = 1.0     # m: so much nearer a path counts at the corners of the triangles its centre line runs over (the
+# stairs beside it took them, and the path had a step in it)
 AREA_RES = 0.35     # pedestrian areas: smoothed residual from the fitted surface bounded to this
 AREA_DEV = 3.0      # …and cells further than this from it are another level, left alone
 SMOOTH_ITERS = 12   # free cells between corridors / footprints: neighbour-average iterations
@@ -78,12 +93,21 @@ RAMP_CORE = 2.5     # ramps (stairs): flat cross-section this far from the chain
 RAMP_BLEND = 3.0    # …blended to the surroundings over this
 RAMP_SIGMA = 2.5    # longitudinal smoothing of the monotone profile (m)
 TERRACE_REACH = 10.0  # terrace platform: cells within this of the retaining wall line
-# Escaliers du Marché: the stair chain from Rue Pépinet / la Palud up to Place de la Cathédrale, and
-# the covered wooden flight joining it from the terrace above the market
+# Escaliers du Marché: the stairs from the Palud up to the passage under Rue Pierre-Viret, from there up to the cathedral, and the
+# covered flight beside that street. (name, ways, landmark on it, levels). Levels (w17): (x, z, y) along the line, where the bare-earth
+# survey knows nothing: under the stairs' roofs it only joins what lies beside them (the lower flight sank 2.8 m, the landing at the
+# passage rose 1.5 m and the street over it sank to that). Read off the laser points of 2025, which reach in under the roofs' edges
 RAMPS = [
-    ('escaliers-du-marche', [23395578, 1494277832, 1494277834, 1494277833, 5119059, 302056840, 5119057,
-                             302056842, 302056843, 23395583, 1493604434, 1493604429], 'escaliers-du-marche'),
-    ('escaliers-du-marche-covered', [302056845], None),
+    ('escaliers-du-marche', [23395578, 1494277832, 1494277834, 1494277833], 'escaliers-du-marche',
+     [(-8.4, -876.1, 496.3), (-8.2, -878.1, 497.5), (-8.0, -880.1, 498.5), (-7.7, -882.3, 499.2), (-6.6, -884.0, 499.8), (-6.0, -885.0, 500.2),
+      (-4.7, -886.5, 501.1), (-3.4, -888.0, 502.05), (-2.7, -888.8, 502.8), (-1.9, -889.7, 502.84), (0.3, -892.0, 503.04), (1.8, -893.4, 503.65),
+      (2.5, -894.1, 504.0), (4.7, -896.1, 504.8), (6.8, -898.2, 505.65), (9.3, -900.5, 506.72), (10.9, -901.6, 507.24), (13.0, -903.1, 508.0),
+      (14.4, -903.6, 508.45), (16.9, -904.6, 508.87), (18.3, -905.2, 508.9)]),
+    ('escaliers-du-marche-haut', [302056840, 5119057, 302056842, 302056843, 23395583, 1493604434, 1493604429], None,
+     [(26.1, -915.4, 509.7), (27.1, -917.1, 511.2), (29.3, -920.8, 513.62), (31.1, -920.6, 513.78), (32.3, -921.9, 513.95), (34.6, -924.3, 516.45), (35.4, -925.1, 516.55),
+      (34.6, -928.5, 516.66), (36.3, -929.6, 517.8), (38.3, -930.8, 519.15), (41.7, -932.7, 521.0), (44.7, -933.9, 522.4), (52.7, -936.3, 525.56),
+      (58.2, -936.7, 525.66)]),
+    ('escaliers-du-marche-covered', [302056845], None, [(20.4, -893.4, 512.85), (16.9, -904.6, 508.9)]),
 ]
 # Terrasse de la Cathédrale: OSM retaining wall 1493604424 (west and south edge), closed round the
 # east side of the esplanade
@@ -98,9 +122,12 @@ TERRACES = [
 # nodes 35295146 / 35295147): the street there always meets the deck (the DTM dips 8 m at the west abutment)
 PINNED_DECK_ENDS = {35295146, 35295147}
 PIN_DECK_REACH = 14.0
-NO_CARVE = {'46829069'}   # decks resting on a bump of the DTM
+NO_CARVE = {'46829069',    # decks resting on a bump of the DTM
+            '1425301684'}  # (w16) starts on the station terrace: the ground there stays whole
+DECK_SIDE = 4.0      # m beside a surveyed deck in which a roof in the DTM must not stand over it
 PIN_DECK_FLAT = 10.0   # street flush with the deck this far from a pinned end (the outline deck reaches 8 m past it)
 MIX_TOL = 0.6       # overlapping ways: only targets within this of the dominant one are averaged
+OVER_MOUTH = 3.0    # m: a way this much above the street at a tunnel's mouth runs over it
 
 
 # ----------------------------------------------------------------------------- grid helpers
@@ -137,6 +164,25 @@ class Grid:
         return j0, j1, i0, i1
 
 
+class Fine(Grid):
+    """A field on the 2 m grid, read from the half-metre survey (surface.py) wherever it still is what the survey says (`raw`).
+    w15: a wall is half a metre wide there, the grid smears it over 2-3 m, into the street that runs along it."""
+
+    def __init__(self, meta, H, raw):
+        super().__init__(meta, H)
+        same = np.abs(H - raw) < 0.02
+        self.same = same[:-1, :-1] & same[:-1, 1:] & same[1:, :-1] & same[1:, 1:]
+
+    def height(self, x, z, H=None):
+        h = super().height(x, z, H)
+        if H is not None:
+            return h
+        i = np.clip(np.floor((np.asarray(x, float) - self.x0) / self.res).astype(int), 0, self.cols - 2)
+        j = np.clip(np.floor((np.asarray(z, float) - self.z0) / self.res).astype(int), 0, self.rows - 2)
+        b = bare(x, z)
+        return np.where(self.same[j, i] & np.isfinite(b), b, h)
+
+
 def load_height():
     with open(os.path.join(OUT, 'meta.json')) as f:
         meta = json.load(f)
@@ -146,7 +192,7 @@ def load_height():
         print('saved original bake ->', os.path.relpath(ORIG, ROOT))
     u = np.fromfile(ORIG, dtype='<u2').reshape(meta['rows'], meta['cols'])
     H = meta['offset'] + u.astype(np.float64) * meta['scale']
-    return meta, survey_fixes.apply(H, meta)
+    return meta, survey_fixes.apply(H.copy(), meta), H
 
 
 def rasterize_window(grid, g):
@@ -224,9 +270,11 @@ def lipschitz_raise(p, g, ds):
     return L
 
 
-def lipschitz2d(T, M, G, res, max_change, iters=40, brk=EDGE_BREAK):
+def lipschitz2d(T, M, G, res, max_change, iters=40, brk=EDGE_BREAK, own=None, brk_other=None, walls=None):
     """(U + L) / 2 of the g-Lipschitz envelopes of T over the 8-connected vertex graph of mask M.
-    Graph edges whose ends differ by more than brk (a real wall between two levels) are cut."""
+    Graph edges whose ends differ by more than brk (a real wall between two levels) are cut; where the ends belong to
+    different ways (own: the way each vertex follows), the lower brk_other of the two vertices counts. walls: edges (j, i,
+    dj, di) that cross a wall known from a map, always cut."""
     U = np.where(M, T, np.inf); L = np.where(M, T, -np.inf)
     shifts = [(-1, 0, 1), (1, 0, 1), (0, -1, 1), (0, 1, 1), (-1, -1, 2 ** .5), (-1, 1, 2 ** .5), (1, -1, 2 ** .5), (1, 1, 2 ** .5)]
 
@@ -241,7 +289,11 @@ def lipschitz2d(T, M, G, res, max_change, iters=40, brk=EDGE_BREAK):
     for dj, di, f in shifts:
         Gn = np.maximum(G, sh(G, dj, di, 0.0)) * res * f
         with np.errstate(invalid='ignore'):
-            cut = ~(np.abs(sh(Tm, dj, di, np.nan) - Tm) <= brk * f)
+            lim = brk if own is None else np.where(sh(own, dj, di, -1) == own, brk, np.minimum(brk_other, sh(brk_other, dj, di, brk)))
+            cut = ~(np.abs(sh(Tm, dj, di, np.nan) - Tm) <= lim * f)
+        if walls is not None:
+            q = walls[(walls[:, 2] == dj) & (walls[:, 3] == di)]
+            cut[q[:, 0], q[:, 1]] = True
         pre.append((dj, di, np.where(cut, np.inf, Gn)))
     for _ in range(iters):
         U0, L0 = U.copy(), L.copy()
@@ -265,6 +317,66 @@ def lipschitz2d(T, M, G, res, max_change, iters=40, brk=EDGE_BREAK):
             grow = np.maximum(grow, np.where(np.isfinite(Gn), sh(near, dj, di, 0.0) - 1.0 / LIP_REACH, 0.0))
         near = np.where(M, grow, 0.0)
     out[M] = (T + dl * near)[M]
+    return out
+
+
+def ridden(grid, ways, cols):
+    """The pairs of neighbouring vertices a rider feels the difference of: corners of the cells that a way's centre line (and, on
+    a street, its lanes) runs over. (flat index, flat index, difference the way's grade allows)."""
+    out = {}
+    for W in ways:
+        ss, x, z, _ = densify(W['pts'], 0.5)
+        tx, tz = np.gradient(x), np.gradient(z)
+        tl = np.hypot(tx, tz) + 1e-9
+        for o in ((-0.6, 0.0, 0.6) if W['kind'] in STREET_KINDS else (0.0,)):
+            i = np.floor((x - tz / tl * o * W['hw'] - grid.x0) / grid.res).astype(int)
+            j = np.floor((z + tx / tl * o * W['hw'] - grid.z0) / grid.res).astype(int)
+            ok = (i >= 0) & (j >= 0) & (i < cols - 1) & (j < grid.rows - 1)
+            k = np.unique(j[ok] * cols + i[ok])
+            for a, b, f in ((0, 1, 1), (0, cols, 1), (1, cols + 1, 1), (cols, cols + 1, 1), (0, cols + 1, 2 ** .5), (1, cols, 2 ** .5)):
+                for q in k:
+                    e = (int(q + a), int(q + b))
+                    out[e] = max(out.get(e, 0.0), W['g'] * grid.res * f)
+    e = np.array(list(out), int).reshape(-1, 2)
+    return e[:, 0], e[:, 1], np.array(list(out.values()))
+
+
+def to_survey(T, M, H0, raisable, grid, pairs):
+    """What the grade and step limits moved off the 2025 surface survey comes back to it (w15: a 0.5 m hump in Place de la
+    Riponne along the terrace wall; 40 m of Rue Pierre-Viret 0.5 m too high, then 0.6 m too low). Only where the bare-earth
+    survey H0 agrees with the surface (no tree, roof, wall or car there); the vertices between follow, fading out. Along a way
+    (`pairs`) no step gets higher than it was, or than the way's grade allows."""
+    X, Z = np.meshgrid(grid.x0 + grid.res * np.arange(T.shape[1]), grid.z0 + grid.res * np.arange(T.shape[0]))
+    lo, hi = around(X, Z)
+    with np.errstate(invalid='ignore'):
+        sure_lo, sure_hi = M & (H0 > lo - SURVEY_KNOWN), M & (H0 < hi + SURVEY_KNOWN)
+    sure = sure_lo | sure_hi   # (these go towards H0, never past it)
+    lo, hi = np.where(sure_lo, lo - SURVEY_TOL, -np.inf), np.where(sure_hi, hi + SURVEY_TOL, np.inf)
+    a, b, grade = pairs
+    out = T.copy()
+    for sign in (-1, 1):
+        need = np.maximum(out - hi, 0) if sign < 0 else np.where(raisable, np.maximum(lo - out, 0), 0)
+        need[need > SURVEY_MOST] = 0
+        room = np.where(sure, np.maximum(sign * (H0 - out), need), np.inf)
+        d = need
+        for _ in range(12):
+            g = d
+            for dj, di, f in ((-1, 0, 1), (1, 0, 1), (0, -1, 1), (0, 1, 1), (-1, -1, 2 ** .5), (-1, 1, 2 ** .5), (1, -1, 2 ** .5), (1, 1, 2 ** .5)):
+                g = np.maximum(g, np.where(np.abs(np.roll(out, (dj, di), (0, 1)) - out) <= SURVEY_SAME * f, np.roll(d, (dj, di), (0, 1)) - SURVEY_EASE * grid.res * f, 0))
+            g = np.where(M, np.minimum(g, room), 0)
+            if np.array_equal(g, d):
+                break
+            d = g
+        # the largest correction within `d` that leaves every pair at most as steep as before, or as the grade allows
+        d, t = d.ravel().copy(), sign * out.ravel()
+        most = np.maximum(np.abs(t[a] - t[b]), grade)
+        for _ in range(400):
+            d0 = d.copy()
+            np.minimum.at(d, a, d0[b] + most - (t[a] - t[b]))
+            np.minimum.at(d, b, d0[a] + most - (t[b] - t[a]))
+            if np.abs(d - d0).max() < 1e-4:
+                break
+        out += sign * np.maximum(d, 0).reshape(T.shape)
     return out
 
 
@@ -292,7 +404,7 @@ class Streets:
         u = np.array([0.8, 1.2, 1.6, 2.0, 2.4])
         r = np.median(gb.height(x[:, None] + u * nx[:, None], z[:, None] + u * nz[:, None]), axis=1)
         l = np.median(gb.height(x[:, None] - u * nx[:, None], z[:, None] - u * nz[:, None]), axis=1)
-        for i in np.nonzero(np.abs(r - l) > cliff)[0]:
+        for i in np.nonzero((np.abs(r - l) > cliff) & ~moved)[0]:   # (moved: a known wall has settled it)
             q = Point(x[i], z[i]); best = None
             for k in self.tree.query(q.buffer(edge + 8.0)):
                 gap = self.lines[k].distance(q) - self.hw[k]
@@ -306,6 +418,49 @@ class Streets:
             if best is not None:
                 self.n += abs(best[1] - d[i]) > 0.15
                 d[i] = best[1]; D[i, :] = best[1]; moved[i] = True
+
+
+def wall_side(gb, x, z, nx, nz, d, D, moved, cliff=1.5, run=3, gap=3, fit=0.5):
+    """A path mapped right on the face of a wall (w15): the survey reads the middle of the face there, the path ran half
+    way up it, and the 2-D pass joined the two levels over it into one 10 m slope. Runs of such samples take the level of
+    the side the path lies on: the one the surface survey shows on its line, or else the one its ends come from.
+    Returns how many samples were set."""
+    out = np.array([2.5, 3.0, 3.5, 4.0])
+    at = lambda o: gb.height(x + nx * o, z + nz * o)
+    a = np.median(gb.height(x[:, None] - out * nx[:, None], z[:, None] - out * nz[:, None]), axis=1)
+    b = np.median(gb.height(x[:, None] + out * nx[:, None], z[:, None] + out * nz[:, None]), axis=1)
+    on = (np.abs(a - b) > cliff) & (np.abs(at(-1.3) - at(1.3)) > 0.7 * np.abs(at(-2.6) - at(2.6))) & ~moved
+    if on.sum() < run:
+        return 0
+    n, k = 0, 0
+    top = surface(x[:, None] + np.array([-0.5, 0.0, 0.5]) * nx[:, None], z[:, None] + np.array([-0.5, 0.0, 0.5]) * nz[:, None])
+    while k < len(x):
+        if not on[k]:
+            k += 1
+            continue
+        e = k                                       # the run k..e, over gaps of up to `gap` samples
+        for j in range(k + 1, len(x)):
+            if on[j] and np.sign(a[j] - b[j]) == np.sign(a[k] - b[k]):
+                e = j
+            elif j - e > gap:
+                break
+        r = np.arange(k, e + 1)
+        if on[r].sum() >= run:
+            va, vb = (np.abs(top[r] - a[r, None]) < fit).sum(), (np.abs(top[r] - b[r, None]) < fit).sum()
+            side = None
+            if va + vb >= 1.2 * len(r) and max(va, vb) >= 0.65 * (va + vb):
+                side = a if va > vb else b
+            else:                                   # roofs or trees over it
+                ends = [(d[q], i) for q, i in ((k - 3, k), (e + 3, e)) if 0 <= q < len(x)]
+                ca, cb = (sum(abs(v - s_[i]) for v, i in ends) for s_ in (a, b))
+                if ends and abs(ca - cb) > 1.0:
+                    side = a if ca < cb else b
+            if side is not None:
+                v = ndimage.median_filter(side[r], size=5, mode='nearest')
+                d[r] = v; D[r] = v[:, None]; moved[r] = True
+                n += len(r)
+        k = e + 1
+    return n
 
 
 def dense_deck(a, step=1.0):
@@ -365,11 +520,21 @@ def cell_corners(grid, W, cols):
     return np.unique(np.concatenate([k, k + 1, k + cols, k + cols + 1]))
 
 
-def repair(grid, Hn, base, ways, fixable, low_ok, passes=2, lim=0.3, reach=2.5):
+def line_corners(grid, W, cols):
+    """Flat indices of the corners of the triangles the way's centre line runs over."""
+    ss, x, z, _ = densify(W['pts'], 0.25)
+    fx, fz = (x - grid.x0) / grid.res, (z - grid.z0) / grid.res
+    i = np.clip(np.floor(fx).astype(int), 0, grid.cols - 2); j = np.clip(np.floor(fz).astype(int), 0, grid.rows - 2)
+    k = j * cols + i
+    return np.unique(np.concatenate([k + 1, k + cols, np.where(fx - i + fz - j <= 1, k, k + cols + 1)]))
+
+
+def repair(grid, Hn, base, ways, fixable, low_ok, passes=2, lim=0.3, reach=2.5, known=None, own=None):
     cols = grid.cols
     Hf, B, F, LO = Hn.ravel(), base.ravel(), fixable.ravel(), low_ok.ravel()
     n = 0
     order = sorted(ways, key=lambda W: W['wk'])
+    num = {id(W): k for k, W in enumerate(ways)}
     for _ in range(passes):
         for W in order:
             ds = 0.5 if W['steps'] else 1.0
@@ -402,6 +567,9 @@ def repair(grid, Hn, base, ways, fixable, low_ok, passes=2, lim=0.3, reach=2.5):
             Ss, Us = Ss[first], Us[first]
             tgt = np.interp(Ss, W['ss'], W['p']) + np.interp(Ss, W['ss'], W['c']) * Us
             ok = F[ks] & (np.abs(tgt - B[ks]) <= MUST_DEV) & (np.abs(tgt - Hf[ks]) <= REPAIR_MAX)
+            if known is not None:
+                seg = (grid.x0 + (ks % cols) * grid.res, grid.z0 + (ks // cols) * grid.res, np.interp(Ss, ss, x), np.interp(Ss, ss, z))
+                ok &= ~known.across(*seg) & ~(known.across(*seg, mouths=True) & (own[ks] != num[id(W)]) & (own[ks] >= 0))
             ks, tgt = ks[ok], np.maximum(tgt[ok], LO[ks[ok]])
             if not len(ks):
                 continue
@@ -559,7 +727,7 @@ def snap(name, H):
 # ----------------------------------------------------------------------------- main
 def main():
     t0 = time.time()
-    meta, H0 = load_height()
+    meta, H0, raw = load_height()
     grid = Grid(meta, H0)
     lake = meta['lakeLevel']
     rows, cols = H0.shape
@@ -665,7 +833,20 @@ def main():
     print(f'areas: {len(area_geoms)} polygons, {A_M.sum()} cells fitted, '
           f'{sum(1 for a in a_stats if a[2] == 2)} quadratic, '
           f'{sum(a[4] for a in a_stats)} off-level cells ({time.time() - t0:.1f}s)')
-    gb = Grid(meta, base)
+    # (w15) the survey climbs the headwall in the last metres before a tunnel mouth: the streets read the line in
+    # front of it there instead (mouths.py), or they come up to the mouth in a hump
+    street_src = base.copy()
+    mouths_ = tunnel_mouths()
+    for mx, mz, ux_, uz_, half_, y0_, k_ in mouths_:
+        j0, j1, i0, i1 = grid.window(mx - half_ - 5, mz - half_ - 5, mx + half_ + 5, mz + half_ + 5)
+        jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
+        cx, cz = grid.x0 + ii * grid.res - mx, grid.z0 + jj * grid.res - mz
+        out_, lat_ = cx * ux_ + cz * uz_, np.abs(cx * uz_ - cz * ux_)
+        near_ = (out_ > -3.0) & (out_ < CLIMB) & (lat_ <= half_ + 1.5)
+        sl = (slice(j0, j1 + 1), slice(i0, i1 + 1))
+        street_src[sl] = np.where(near_, np.minimum(street_src[sl], y0_ + k_ * out_), street_src[sl])
+    print(f'tunnel mouths: {len(mouths_)}, {int((street_src < base - 0.05).sum())} cells of the headwalls not read by the streets')
+    gb_street, gb_over = Fine(meta, street_src, raw), Fine(meta, base, raw)
 
     # --- 2. per-way profiles
     bridge_node_y = {}
@@ -676,6 +857,8 @@ def main():
     ways = []
     skipped = {}
     streets = Streets(roads['ways'])
+    known = FixedWalls()
+    on_wall = 0
     for w in roads['ways']:
         why = None
         if w.get('bridge'): why = 'bridge'
@@ -696,6 +879,12 @@ def main():
         ss, x, z, snode = densify(pts, DS)
         if ss[-1] < 0.5:
             continue
+        # a path over a mouth (it crosses the ground behind the headwall) reads that ground
+        gb = gb_street
+        for mx, mz, ux_, uz_, half_, _, _ in mouths_:
+            out_, lat_ = (x - mx) * ux_ + (z - mz) * uz_, np.abs((x - mx) * uz_ - (z - mz) * ux_)
+            if ((out_ < -0.8) & (out_ > -12.0) & (lat_ <= half_ + 1.5)).any():
+                gb = gb_over
         jj, ii = grid.nearest(x, z)
         on_deck = (deck_m & (H0 >= deck_y - UNDER_DECK))[jj, ii]
         if w.get('layer', 0) > 0 and on_deck.mean() > 0.3:
@@ -712,17 +901,24 @@ def main():
         u = np.linspace(-hw, hw, nu)
         X = x[:, None] + u[None, :] * nx[:, None]
         Z = z[:, None] + u[None, :] * nz[:, None]
-        D = gb.height(X, Z)
-        jx, ix = grid.nearest(X, Z)
+        Xr, Zr, beside = known.own_side(pts, x, z, X, Z)   # beside a known wall: that side's level
+        D = gb.height(Xr, Zr)
+        jx, ix = grid.nearest(Xr, Zr)
         # lake / harbour cells beside a quay are not part of the walking surface
         Dm = np.where(lake_m[jx, ix], np.nan, D)
         allw = np.all(np.isnan(Dm), axis=1)
         Dm[allw] = D[allw]
         d = np.nanmedian(Dm, axis=1)
         D = np.where(np.isnan(Dm), d[:, None], Dm)
-        moved = np.zeros(len(d), bool)   # samples not read from the ground on the centre line
+        if beside.any():   # a strip narrower than CLEAR read the next terrace: the ground is never above the surface survey
+            top = ndimage.median_filter(surface(x, z), size=7, mode='nearest')   # (single samples: half of the face)
+            low = beside & (top < d - 0.1) & (top > d - 1.6)
+            D[low] += (top - d)[low, None]; d[low] = top[low]
+        moved = beside.copy()   # samples not read from the ground on the centre line
         if w['kind'] in SIDE_KINDS and not w.get('steps'):
             streets.side_level(gb, x, z, nx, nz, d, D, moved)
+        if hw <= 2.0 and not steps:
+            on_wall += wall_side(gb, x, z, nx, nz, d, D, moved)
         # (w13) at a pinned deck end the abutment's DTM cliff is not the street: its last PIN_DECK_REACH m
         # read the deck height (else the grade envelope drags the street 1.5-2 m down 30 m back)
         for nid, sn in zip(nodes, snode):
@@ -768,7 +964,7 @@ def main():
         ways.append(dict(id=w['id'], kind=w['kind'], steps=steps, hw=hw, pts=pts, nodes=nodes, snode=snode,
                          ss=ss, x=x, z=z, p=p, c=c, g=g, frozen=fr, d0=np.where(moved, d, grid.height(x, z)),
                          wk=1.0 + float(w.get('width') or 2.0), need=need, dref=dref))
-    print(f'profiles: {len(ways)} ways, skipped {skipped}, {streets.n * DS:.0f} m of sidewalks on wall edges set to their street\'s level ({time.time() - t0:.1f}s)')
+    print(f'profiles: {len(ways)} ways, skipped {skipped}, {streets.n * DS:.0f} m of sidewalks on wall edges set to their street\'s level, {on_wall * DS:.0f} m on a wall\'s face to the side they lie on ({time.time() - t0:.1f}s)')
 
     # --- 3. junction consistency + anchors
     for W in ways:
@@ -826,12 +1022,14 @@ def main():
     # Pass 2: per vertex, the dominant way (max weight × width) sets the level; ways whose target
     # differs by more than MIX_TOL (crossing at another level, e.g. stairs passing under) are ignored,
     # the rest are width-weighted averaged.
-    splats = []
+    splats, doms = [], []
+    behind = np.zeros(rows * cols, bool)
     release = np.zeros(rows * cols, bool)
     riding = np.zeros(rows * cols, bool)
     claim = np.zeros(rows * cols, bool)
     best = np.full(rows * cols, -np.inf); bestT = np.zeros(rows * cols); bestG = np.zeros(rows * cols)
-    for W in ways:
+    bestW = np.full(rows * cols, -1, np.int64)
+    for wi, W in enumerate(ways):
         core = max(W['hw'] + CORE_PAD, CORE_MIN)
         R = core + BLEND
         x, z = W['x'], W['z']
@@ -887,14 +1085,30 @@ def main():
         claim[flat[on_d & (np.abs(tgt - deck_y.ravel()[flat]) < 1.5)]] = True   # a way meets the deck here
         riding[flat[must]] = True
         okv = (dev <= VALID_DEV) | ((wgt >= 0.999) & (dev <= CORE_DEV)) | (must & (dev <= MUST_DEV))
+        # nor does it write across a wall that is known to stand there
+        seg = (grid.x0 + (ii + i0) * grid.res, grid.z0 + (jj + j0) * grid.res, np.interp(sv[m], sn, pts[:, 0]), np.interp(sv[m], sn, pts[:, 1]))
+        okv &= ~known.across(*seg)
+        gate = known.across(*seg, mouths=True)
+        behind[flat[gate]] = True
+        # across a headwall only downwards: the street writes the first cells behind it, a path above the mouth none in
+        # front of it (Riponne: the terrace's sidewalk stood as a ridge in the car park's entry)
+        okv &= ~(gate & (tgt > base.ravel()[flat] + OVER_MOUTH))
         flat, wgt, tgt, dev = flat[okv], wgt[okv], tgt[okv], dev[okv]
         # dominant way: the one whose edge (centreline distance - half-width) is nearest; a
         # sidewalk below a street wall keeps its own level on its side of the wall
         edge = dist[m][okv] - W['hw']
         dom = 100.0 - edge + 1e-3 * W['wk']
+        if W['kind'] not in STREET_KINDS:
+            dom += LINE_PULL * np.isin(flat, line_corners(grid, W, cols))
         upd = dom > best[flat]
-        best[flat[upd]] = dom[upd]; bestT[flat[upd]] = tgt[upd]; bestG[flat[upd]] = W['g']
-        splats.append((flat, wgt, tgt, W['wk']))
+        best[flat[upd]] = dom[upd]; bestT[flat[upd]] = tgt[upd]; bestG[flat[upd]] = W['g']; bestW[flat[upd]] = wi
+        splats.append((flat, wgt, tgt, W['wk'])); doms.append((wi, dom))
+    # the first cells behind a tunnel's headwall follow the street in front, but not where a path runs above the mouth
+    # (Montbenon: 19 m above it, with a pit in it)
+    over = np.full(rows * cols, -np.inf); T0 = bestT.copy()
+    for (wi, dom), (flat, wgt, tgt, _) in zip(doms, splats):
+        k = behind[flat] & (wgt >= 0.999) & (tgt > T0[flat] + OVER_MOUTH) & (dom > over[flat])
+        over[flat[k]] = dom[k]; bestT[flat[k]] = tgt[k]; bestG[flat[k]] = ways[wi]['g']; bestW[flat[k]] = wi
     Wsum = np.zeros(rows * cols); Tsum = np.zeros(rows * cols); Wmax = np.zeros(rows * cols)
     for flat, wgt, tgt, wk in splats:
         ok = np.abs(tgt - bestT[flat]) <= MIX_TOL
@@ -915,7 +1129,16 @@ def main():
     M = (Wmax >= 0.999) & ~frozen
     bg = bestG.reshape(rows, cols)
     G = np.where(M, np.where(bg > 0, bg, G_AREA), 0.0)
-    T = lipschitz2d(T, M, G, grid.res, LIP_MAX)
+    own = bestW.reshape(rows, cols)
+    street = np.array([W['kind'] in STREET_KINDS for W in ways] + [False])[own]
+    if SNAP_DIR: np.save(os.path.join(SNAP_DIR, 'T0.npy'), T); np.save(os.path.join(SNAP_DIR, 'own.npy'), np.array([W['id'] for W in ways] + [0])[own])
+    wall_edges = known.edges(grid)
+    T = lipschitz2d(T, M, G, grid.res, LIP_MAX, own=own, brk_other=np.where(street, WAY_BREAK, EDGE_BREAK), walls=wall_edges)
+    T2 = to_survey(T, Wmax > 1e-3, gb_street.height(*np.meshgrid(grid.x0 + grid.res * np.arange(cols), grid.z0 + grid.res * np.arange(rows))),
+                   own >= 0, grid, ridden(grid, ways, cols))
+    print(f'to the survey: {int((T - T2 > 0.05).sum())} vertices lowered, {int((T2 - T > 0.05).sum())} raised, most {np.abs(T2 - T).max():.2f} m')
+    if SNAP_DIR: np.save(os.path.join(SNAP_DIR, 'T.npy'), T); np.save(os.path.join(SNAP_DIR, 'T2.npy'), T2); np.save(os.path.join(SNAP_DIR, 'Wmax.npy'), Wmax)
+    T = T2
     Hn = base + Wmax * (T - base)
     print(f'splat ({time.time() - t0:.1f}s)')
 
@@ -933,7 +1156,7 @@ def main():
     # 2 m cell, a neighbour's blend), set the corners of its riding cells there to its own profile.
     # Narrow / minor ways first, so wider streets win where they share cells.
     fixable = ~(frozen | lake_m)
-    nrep = repair(grid, Hn, base, ways, fixable, low_ok, passes=REPAIR_PASSES)
+    nrep = repair(grid, Hn, base, ways, fixable, low_ok, passes=REPAIR_PASSES, known=known, own=bestW)
     print(f'repair: {nrep} vertex updates ({time.time() - t0:.1f}s)')
 
     # --- 7. surface polish (Wave 4c): ramps, terrace, smoothing of the free cells, despike
@@ -944,7 +1167,8 @@ def main():
     anchors = np.zeros((rows, cols), bool)
     ramp_band = np.zeros((rows, cols), bool)
     ramp_lm = set()
-    for name, chain, lm_id in RAMPS:
+    ramp_dist = np.full((rows, cols), np.inf)   # where two ramps meet, the nearer one
+    for name, chain, lm_id, levels in RAMPS:
         pts = polish.chain_ways(roads['ways'], chain)
         if len(pts) < 2:
             continue
@@ -968,10 +1192,20 @@ def main():
             if d[k] <= RAMP_CORE:
                 fix = (ss[k], lm['y']); ramp_lm.add(lm_id)
         P = polish.ramp_profile(ss, raw, sigma=RAMP_SIGMA, fix=fix)
+        if levels:
+            at = [ss[int(np.argmin(np.hypot(x - q[0], z - q[1])))] for q in levels]
+            P = np.interp(ss, at, [q[2] for q in levels])
         tgt = np.interp(S, ss, P)
         w = np.clip(1 - (dist - RAMP_CORE) / RAMP_BLEND, 0, 1)
         w = w * w * (3 - 2 * w)
         ok = ~frozen[sl] & ~lake_m[sl]
+        # not beyond a wall beside the stairs (w17: the garden terrace above the covered Escaliers du Marché sank 2 m towards them)
+        X, Z = np.meshgrid(grid.x0 + np.arange(cols)[sl[1]] * grid.res, grid.z0 + np.arange(rows)[sl[0]] * grid.res)
+        band = w > 0
+        line = np.interp(S[band], ss, x), np.interp(S[band], ss, z)
+        band[band] = ~(known.across(X[band], Z[band], *line) | known.across(X[band], Z[band], *line, mouths=True))
+        ok &= band & (dist < ramp_dist[sl])
+        ramp_dist[sl] = np.where(ok, dist, ramp_dist[sl])
         w = np.where(ok, w, 0.0)
         Hn[sl] = Hn[sl] + w * (tgt - Hn[sl])
         anchors[sl] |= ok & (dist <= RAMP_CORE)
@@ -1007,7 +1241,7 @@ def main():
     dom = reach & ~frozen & ~lake_m & ~core & ~shoulder & ~anchors & (~bld_m | (bld_edge & ~riding2))
     dom |= ramp_band & ~anchors & ~frozen & ~bld_m
     src = ~(bld_m & ~bld_edge)
-    Hs = polish.smooth_free(Hn, dom, iters=SMOOTH_ITERS, brk=SMOOTH_BRK, src=src)
+    Hs = polish.smooth_free(Hn, dom, iters=SMOOTH_ITERS, brk=SMOOTH_BRK, src=src, walls=wall_edges)
     Hs = np.clip(Hs, Hn - SMOOTH_MAX, Hn + SMOOTH_MAX)
     print(f'smooth: {int(dom.sum())} free cells, mean |change| {float(np.abs(Hs - Hn)[dom].mean()):.2f} m')
     Hn = Hs
@@ -1038,9 +1272,18 @@ def main():
         dk_ids.append(d['id']); dk_geo.append(LineString(a[:, :2]).buffer(w / 2, cap_style='flat'))
     dk_tree = shapely.STRtree(dk_geo)
 
+    exact_ids = {s_['id'] for s_ in bridges['structures'] if s_.get('exact')} | {d['id'] for d in bridges['decks'] if d.get('exact')}
+
+    def other(k, own):
+        # (w16) the slab, the way and the approach of a surveyed deck are no other decks: its street sank 2 m at its end
+        if own not in exact_ids:
+            return dk_ids[k] != own
+        a, b = (str(i).split('/')[-1].split('-')[0] for i in (dk_ids[k], own))
+        return a != b and not str(dk_ids[k]).startswith('approach/')
+
     def on_other_deck(xs, zs, own):
         pts = [Point(x, z) for x, z in zip(xs, zs)]
-        on = [any(dk_ids[k] != own for k in dk_tree.query(p_.buffer(0.5), predicate='intersects')) for p_ in pts]
+        on = [any(other(k, own) for k in dk_tree.query(p_.buffer(0.5), predicate='intersects')) for p_ in pts]
         return np.mean(on) >= 0.7   # (the decks overlap along most of the gap: riders cross deck to deck)
     # ...outside the deck colliders (deck_core: > one cell inside a deck's edge, riders are carried there)
     deck_core = np.zeros((rows, cols), bool)
@@ -1070,17 +1313,20 @@ def main():
             gz = np.interp(ss_, sa, a[:, 1]) + np.interp(ss_, sa, nz) * u
             if on_other_deck(gx, gz, st_['id']):
                 continue
-            r_ = rasterize_window(grid, LineString(np.c_[gx, gz]).buffer(CARVE_GUARD))
+            r_ = rasterize_window(grid, LineString(np.c_[gx, gz]).buffer(EXACT_GUARD if st_.get('exact') else CARVE_GUARD))
             if r_ is not None:
                 guard[r_[0]] |= r_[1]
+    # (w16) a deck that ends at a house door or a gate: nobody comes off it there
+    shut = [np.asarray(st_['stations'], float).reshape(-1, 5)[k, :2] for st_ in bridges['structures'] for k in (0, -1)
+            if (st_.get('ends') or ('', ''))[k]]
     for d in bridges['decks']:
         a = np.asarray(d['pts'], float)
         if len(a) < 2:
             continue
         for e in (a[0], a[-1]):
-            if on_other_deck([e[0]], [e[1]], d['id']):
+            if any(np.hypot(*(e[:2] - p_)) < 1.0 for p_ in shut) or on_other_deck([e[0]], [e[1]], d['id']):
                 continue
-            r_ = rasterize_window(grid, Point(e[0], e[1]).buffer(CARVE_GUARD))
+            r_ = rasterize_window(grid, Point(e[0], e[1]).buffer(EXACT_GUARD if d['id'] in exact_ids else CARVE_GUARD))
             if r_ is not None:
                 guard[r_[0]] |= r_[1]
     # ...and next to the riding surface of ground ways at deck level (approaches, ways along the deck):
@@ -1132,6 +1378,38 @@ def main():
           f'max {float((Hn - Hc)[carved].max()) if carved.any() else 0:.2f} m, {len(carve_stats)} structures')
     for c_ in sorted(carve_stats, key=lambda c: -c['cells']):
         print(f"  {c_['id']:24} {str(c_['name'])[:24]:24} {c_['cells']:5d} cells, mean {c_['meanDrop']:.1f} m, max {c_['maxDrop']:.1f} m")
+    # (w16) a surveyed deck that runs along a wall, inside the footprint of the building: the DTM has its roof there, 4 m over
+    # the deck (Passerelle du Grand-Pont beside the Parking Saint-François)
+    side, by_deck = np.zeros((rows, cols), bool), np.zeros((rows, cols), bool)
+    for st_ in bridges['structures']:
+        a = np.asarray(st_['stations'], float).reshape(-1, 5)
+        if not st_.get('exact') or len(a) < 2:
+            continue
+        for k in range(len(a) - 1):
+            seg = LineString(a[k:k + 2, :2])
+            r_ = rasterize_window(grid, seg.buffer((a[k, 4] - a[k, 3]) / 2 + DECK_SIDE)) if seg.length > 1e-6 else None
+            if r_ is None:
+                continue
+            sl, inn = r_
+            up = inn & (bld_m & ~riding2)[sl] & (Hc[sl] > min(a[k, 2], a[k + 1, 2]) - 1.0)
+            side[sl] |= up
+            by_deck[sl] |= inn
+            # and nothing pokes through the slab, away from the ends where riders come off it
+            on = rasterize_window(grid, seg.buffer((a[k, 4] - a[k, 3]) / 2 + 0.5 * grid.res))
+            if on is not None and str(st_['id']).split('/')[-1] not in NO_CARVE:
+                # (w17: nor behind them: the buffers' round ends took the Grand-Pont's pavement away before the Passerelle Lucy-Dutoit)
+                jj, ii = np.mgrid[on[0]]
+                X_, Z_ = grid.x0 + ii * grid.res, grid.z0 + jj * grid.res
+                onto = on[1].copy()
+                for p, q in ((a[0], a[1]), (a[-1], a[-2])):
+                    off = (X_ - p[0]) * (q[0] - p[0]) + (Z_ - p[1]) * (q[1] - p[1]) <= 0
+                    onto &= ~(off & (np.hypot(X_ - p[0], Z_ - p[1]) < (p[4] - p[3]) / 2 + grid.res))
+                side[on[0]] |= onto & ~guard[on[0]] & (Hc[on[0]] > min(a[k, 2], a[k + 1, 2]) - 0.3)
+    if side.any():
+        low = ndimage.minimum_filter(np.where(lake_m, np.inf, Hc), size=2 * int(round(12.0 / grid.res)) + 1)
+        print(f'beside surveyed decks: {int(side.sum())} cells of building roofs taken out of the ground')
+        Hc = np.where(side, np.minimum(Hc, np.maximum(low, np.where(np.isfinite(wall_floor), wall_floor, -np.inf))), Hc)
+        carved |= side
     Hc_drop = Hn - Hc
     Hn = Hc
     carved_near = ndimage.binary_dilation(carved, iterations=2)
@@ -1182,7 +1460,7 @@ def main():
     # wall (+ WALL_RISE per cell inwards): lower on the downhill side, raised (hidden) on the uphill side;
     # never below the buried wall foot. Passages (a way's riding cells) keep their level.
     din, (wj, wi) = ndimage.distance_transform_edt(bld_m, return_indices=True)
-    ring_in = bld_m & (din <= WALL_RING) & ~riding2 & ~lake_m
+    ring_in = bld_m & (din <= WALL_RING) & ~riding2 & ~lake_m & ~by_deck
     # parked cars were validated on the ground beside them (public/data/traffic/parked.json)
     pf = os.path.join(ROOT, 'public', 'data', 'traffic', 'parked.json')
     if os.path.exists(pf):
@@ -1335,7 +1613,7 @@ def main():
         print('pre-walls heightfield not written:', e)
     if os.path.exists(wf_):
         import gzip as gzip_
-        RW_REACH, RW_OFF, RW_COPING, RW_PARAPET = 3.0, 0.6, 0.15, 1.0
+        RW_REACH, RW_OFF, RW_COPING, RW_PARAPET, RW_FLUSH = 3.0, 0.6, 0.15, 1.0, 0.12
         RW_RIDE_OK = [(-318.0, -858.0, -262.0, -785.0)]
         walls_ = json.loads(gzip_.decompress(open(wf_, 'rb').read()))['walls']
         H_rw = Hn.copy(); rw_n = 0
@@ -1357,26 +1635,27 @@ def main():
         del _st, _rsrc
         for w in walls_:
             if w['k'] == 'portal':
-                # gare-w10-02: dig the recessed tunnel box (src/world/walls/index.js) out of the ground, the
-                # headwall's width + 0.5 m each side, 0.3 m behind its face to the box's back; a lid covers it
-                if w.get('d', 0) > 2 and w.get('open'):
-                    (ax, az, _, _), (bx, bz, _, _) = np.asarray(w['p'], float).reshape(-1, 4)[[0, -1]]
-                    L = np.hypot(bx - ax, bz - az); ux, uz = (bx - ax) / L, (bz - az) / L
-                    nx, nz = -uz, ux  # s = +1: towards the open road
-                    mx, mz = (ax + bx) / 2, (az + bz) / 2
-                    R_ = L / 2 + w['d'] + 5
+                # in front of a tunnel's headwall, its width + 0.5 m each side. (The tunnel behind it is not dug: the ground
+                # shader leaves the ground out of it, src/world/terrain/ground-shader.js loadGroundHoles.)
+                (ax, az, _, _), (bx, bz, _, _) = np.asarray(w['p'], float).reshape(-1, 4)[[0, -1]]
+                L = np.hypot(bx - ax, bz - az); ux, uz = (bx - ax) / L, (bz - az) / L
+                nx, nz = -uz, ux  # s = +1: towards the open road
+                mx, mz = (ax + bx) / 2, (az + bz) / 2
+                line_ = mouth_line(mx, mz, nx, nz) if isinstance(w.get('id'), int) else None
+                if line_:
+                    R_ = L / 2 + 5
                     j0, j1, i0, i1 = grid.window(mx - R_, mz - R_, mx + R_, mz + R_)
                     sl = (slice(j0, j1 + 1), slice(i0, i1 + 1))
                     jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
                     cx, cz = grid.x0 + ii * grid.res - mx, grid.z0 + jj * grid.res - mz
                     lat, dep = cx * ux + cz * uz, -(cx * nx + cz * nz)
-                    box = (np.abs(lat) <= L / 2 + 0.5) & (dep >= 0.3) & (dep <= w['d'] + 2.9) & ~lake_m[sl]
-                    box &= Hn[sl] > lake + LAKE_PAD  # shoreline guard
-                    blk = Hn[sl]; new = np.where(box, np.maximum(np.minimum(blk, w['y0'] - 0.4), lake + LAKE_PAD + 0.03), blk)
+                    blk = Hn[sl]
                     # oldtown-w11-01: the vertex row just outside the face kept the hill's height (a 4 m ridge
                     # across the mouth, Tunnel de la Barre): the apron in front of the mouth is road level
-                    apr = (np.abs(lat) <= L / 2 + 0.5) & (dep > -2.9) & (dep < 0.3) & ~lake_m[sl] & (new > w['y0'] + 0.3)
-                    new = np.where(apr, np.maximum(w['y0'], lake + LAKE_PAD + 0.03), new)
+                    # (w15: at every mouth, on the street's own slope)
+                    lvl_ = w['y0'] + line_[1] * np.maximum(-dep, 0.0)
+                    apr = (np.abs(lat) <= L / 2 + 0.5) & (dep > -2.9) & (dep < 0.3) & ~lake_m[sl] & (blk > lvl_ + 0.15)
+                    new = np.where(apr, np.maximum(lvl_, lake + LAKE_PAD + 0.03), blk)
                     rw_n += int((np.abs(new - blk) > 0.05).sum()); Hn[sl] = new
                 continue
             if w.get('nt'):  # guard parapets (stairwells): the ground there is the terrain agent's
@@ -1406,7 +1685,7 @@ def main():
                     continue
                 tc = np.clip(t, 0, 1)
                 yt = ayt + tc * (byt - ayt); yb = ayb + tc * (byb - ayb)
-                yhi = yt - (RW_PARAPET if w['k'] == 'drop' else RW_COPING)
+                yhi = yt - (RW_PARAPET if w['k'] == 'drop' else -RW_FLUSH if w.get('u') else RW_COPING)
                 ylo = np.maximum(yb + 0.4, lake + LAKE_PAD + 0.03)  # never moves the shoreline
                 if ride_ok.any():  # the upper way's own level, not its dips
                     hs = H_rw[sl][(sd < -RW_OFF) & (sd > -RW_REACH - 1) & (t >= -0.5) & (t <= 1.5)]
@@ -1415,6 +1694,8 @@ def main():
                 blk = Hn[sl]
                 tin = (t >= 0.0) & (t <= 1.0)
                 hi = inb & (sd < -RW_OFF)
+                if w.get('u'):    # an abutment: the street behind it may go down from the bridge; only a hollow is filled
+                    hi &= Hn[sl] < yhi - 0.6
                 # the low side never digs a riding cell (in RW_RIDE_OK boxes only the upper way is lifted);
                 # within one grid diagonal in front of the face the ground always drops to the foot, further
                 # out only where it is already below the top (terrace corners stay)
@@ -1822,10 +2103,56 @@ def main():
         print('WARNING: landmark heights off by more than 0.6 m:', bad)
 
     snap('19-pins', Hn)
+    # --- 20. last look (w15): single points that no other step may keep. (a) A vertex hidden in a building shares its
+    # triangles with the ground outside. Where it stands more than SP_IN above all its outside neighbours it belongs to
+    # the street on the other side of the building, and its triangles come out through the facade as spikes (up to 14 m
+    # beside the metro entrance in the Flon: stage 15 keeps the corners of a footway along the wall). It takes their
+    # level, and is raised to it where it lies as far below. (b) A vertex more than SP_LONE above (below) all eight
+    # neighbours is no ground anywhere, also beside a wall: a terrace has at least two. (c) Within SP_WALL cells of a
+    # building a vertex more than SP_SIDE above the third-highest of its neighbours outside, with at most one of them at
+    # its own level, is the building's bump in the survey, also where a way or a wall kept it (Rue Centrale 1): it
+    # takes the level of that neighbour.
+    SP_IN, SP_LONE, SP_WALL, SP_SIDE = 0.8, 1.5, 1.5, 1.2
+    k4 = np.array([[1, 2, 1], [2, 0, 2], [1, 2, 1]], float)
+    ring8 = np.ones((3, 3), bool); ring8[1, 1] = False
+    sp_free = ~ndimage.binary_dilation(lake_m, np.ones((3, 3)))
+    sp_n = np.zeros(5, int)
+    sp_side = sp_free & ~bld_s & (ndimage.distance_transform_edt(~bld_s) <= SP_WALL)
+    for _pass in range(3):
+        nb = np.stack([np.roll(np.roll(np.where(bld_s, -np.inf, Hn), dj, 0), di, 1) for dj in (-1, 0, 1) for di in (-1, 0, 1) if dj or di])
+        same = (np.abs(nb - Hn) < 1.0).sum(0)
+        few = np.isfinite(nb).sum(0) >= 4
+        third = np.sort(nb, 0)[-3]
+        side = sp_side & few & (same <= 1) & (Hn > np.where(few, third, np.inf) + SP_SIDE)
+        side[[0, -1], :] = False; side[:, [0, -1]] = False
+        Hn = np.where(side, third, Hn)
+        out_ = (~bld_s).astype(float)
+        hi = ndimage.maximum_filter(np.where(bld_s, -np.inf, Hn), size=3, mode='nearest')
+        lo = ndimage.minimum_filter(np.where(bld_s, np.inf, Hn), size=3, mode='nearest')
+        w_ = ndimage.correlate(out_, k4, mode='nearest')
+        lv = np.where(w_ > 0, ndimage.correlate(np.where(bld_s, 0.0, Hn), k4, mode='nearest') / np.maximum(w_, 1e-6), Hn)
+        lv = np.maximum(lv, np.where(np.isfinite(wall_floor), wall_floor, -np.inf))
+        up = bld_s & sp_free & (w_ > 0) & (Hn > hi + SP_IN) & (lv < Hn)
+        dn = bld_s & sp_free & (w_ > 0) & (Hn < lo - SP_IN)
+        Hn = np.where(up | dn, lv, Hn)
+        M8 = ndimage.maximum_filter(Hn, footprint=ring8, mode='nearest')
+        m8 = ndimage.minimum_filter(Hn, footprint=ring8, mode='nearest')
+        top, pit = sp_free & (Hn > M8 + SP_LONE), sp_free & (Hn < m8 - SP_LONE)
+        Hn = np.where(top, M8, np.where(pit, m8, Hn))
+        sp_n += [int(up.sum()), int(dn.sum()), int(top.sum()), int(pit.sum()), int(side.sum())]
+    print(f'last look: in buildings {sp_n[0]} lowered, {sp_n[1]} raised; lone points {sp_n[2]} lowered, {sp_n[3]} raised; beside buildings {sp_n[4]} lowered')
+    snap('20-last', Hn)
+    # --- 21. the last metres before each bridge (w17): the profiles above read them off the ground under the deck too
+    import joints
+    joints.settle(Hn, H0, meta, bld_s | lake_m | (pin_field(pins) > 0.5))
+    snap('21-joints', Hn)
     if DRY:
         print(f'dry run: nothing written ({time.time() - t0:.1f}s)')
         return 0
     # --- write
+    # --- last: level ground round the underpass stairs (w15; also runs on its own)
+    from level_wells import level_wells
+    Hn, _ = level_wells(Hn, meta)
     q = np.clip(np.round((Hn - meta['offset']) / meta['scale']), 0, 65535).astype('<u2')
     q.tofile(os.path.join(OUT, 'height.bin'))
     Hq = meta['offset'] + q.astype(np.float64) * meta['scale']

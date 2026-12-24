@@ -18,6 +18,8 @@ from shapely.geometry import LineString, Point, Polygon
 
 GAP_DY = 1.2        # a way crossing a railing within this height of the deck is "on" the deck
 OVERLAP_DY = 1.5    # railing on another deck within this height → inside a walkable surface
+EXACT_LIFT = 0.2    # a surveyed deck is lifted over the ground by no more than this
+FLUSH_DY, FLUSH_REACH = 0.4, 12.0    # ground this close to a surveyed deck's edge near an open end: no railing there
 PIER_CLEAR = 1.8    # a way at least this far below the deck passes under it (cuts piers)
 
 
@@ -97,7 +99,19 @@ def postprocess(structures, ways, hf, report):
     rep = {'gaps': 0, 'gapLength': 0.0, 'piersCut': 0, 'piersRemoved': 0, 'byStructure': {}}
 
     nodes_of = {w['osm']['id']: set(w['nodes']) for w in ways}
+    # stairs nobody rides (`closed`): the decks beside them keep their railings
+    closed = {i for i, s in enumerate(S) if s.d.get('closed')}
+    closed_ways = {wid for i in closed for wid in S[i].d['ways']}
+    # the straight legs of one surveyed deck: a railing opens only well inside the next leg, so that they meet at the corners
+    def base(s):
+        return s.d['id'].rsplit('-', 1)[0] if s.d.get('exact') else s.d['id']
+    legs = {}
+    for i, s in enumerate(S):
+        if s.d.get('exact'):
+            legs.setdefault(base(s), []).append(i)
     for si, st in enumerate(S):
+        own = legs.get(base(st), []) if st.d.get('exact') else []
+        own_ways = {wid for i in own for wid in S[i].d['ways']} if len(own) > 1 else set()
         gaps = {-1: [], 1: []}
         mnodes = set()
         for wid in st.d.get('ways', []):
@@ -108,6 +122,12 @@ def postprocess(structures, ways, hf, report):
             # 1) ways crossing (or ending on) the edge at deck height
             for wi in wtree.query(edge.buffer(3.0)):
                 wh = W[wi]
+                if (wh.id in closed_ways and si not in closed) or wh.id in own_ways:
+                    continue
+                # a footbridge's own path runs along it (w17: where it bends near the end, that end counted as a crossing, and the
+                # railing was missing for up to 6 m)
+                if not st.d.get('outline') and wh.id in st.d['ways']:
+                    continue
                 cand = []
                 inter = wh.line.intersection(edge)
                 for g in getattr(inter, 'geoms', [inter]):
@@ -167,10 +187,10 @@ def postprocess(structures, ways, hf, report):
                     why.append(('self', 'bend'))
                     continue
                 for oi in stree.query(p.buffer(0.4)):
-                    if oi == si:
+                    if oi == si or (oi in closed) != (si in closed):
                         continue
                     o = S[oi]
-                    if o.poly.distance(p) > 0.15:
+                    if o.poly.distance(p) > 0.15 or (oi in own and not o.poly.buffer(-0.2).contains(p)):
                         continue
                     so = o.s_of(px, pz)
                     if abs(o.y_at(so) - st.y_at(s)) < OVERLAP_DY:
@@ -179,6 +199,30 @@ def postprocess(structures, ways, hf, report):
                         gaps[side].append((s - 0.15, s + 0.15))
                         why.append(('deck', o.d['id']))
                         break
+        # 2b) surveyed decks: no railing at an open end where the street is level beside it (it stood across the pavement)
+        if st.d.get('exact') and si not in closed:
+            shut = st.d.get('ends') or ['', '']
+            for side in (-1, 1):
+                for k in (0, 1):
+                    if shut[k]:
+                        continue
+                    run = 0.0
+                    while run < min(FLUSH_REACH, st.L * 0.8):
+                        s = run if k == 0 else st.L - run
+                        x0, z0 = st.edge_pt(side, s)
+                        i = int(np.clip(np.searchsorted(st.s, s), 0, len(st.s) - 1))
+                        if any(abs(float(hf.h(x0 + st.nx[i] * side * o, z0 + st.nz[i] * side * o)) - st.y_at(s)) > dy
+                               for o, dy in ((0.4, FLUSH_DY), (1.2, 2 * FLUSH_DY))):
+                            break
+                        run += 0.25
+                    if run > 0:
+                        gaps[side].append((-0.1, run) if k == 0 else (st.L - run, st.L + 0.1))
+        if st.d.get('notch'):                   # the stair starts there
+            side, a, _, _ = st.d['notch']
+            gaps[side].append((a - 0.12, a + 0.14))
+        for a, b in st.d.pop('open', []):       # the deck lies on solid ground there
+            for side in (-1, 1):
+                gaps[side].append((a, b))
         out = []
         for side in (-1, 1):
             for a, b in _merge(gaps[side], st.L):
@@ -356,7 +400,7 @@ def crossing_pins(P, s, y, ground, tree, lines, hf, max_clear=4.0):
     return out
 
 
-def fix_ends(ways, approaches, hf, report, max_d=20.0):
+def fix_ends(ways, approaches, hf, report, max_d=26.0):
     """Deck ends must meet the street within 0.3 m. Where a bridge way's end node (not shared with another
     bridge) sits higher/lower than the street it joins (DTM cliffs at abutments, ways snapped onto a
     structure deck), extend the deck along that street as a ramped approach deck (≤ ~10 % plus 0.3 m)
@@ -382,7 +426,8 @@ def fix_ends(ways, approaches, hf, report, max_d=20.0):
     for w in ways:
         if not w['bridge'] or w['tunnel'] or not w.get('ys'):
             continue
-        for k in (0, len(w['nodes']) - 1):
+        # (a surveyed deck also where a path joins it halfway)
+        for k in (range(len(w['nodes'])) if w.get('survey') else (0, len(w['nodes']) - 1)):
             n = w['nodes'][k]
             if on_bridge.get(n, 0) > 1 or n not in street_at:
                 continue
@@ -394,30 +439,33 @@ def fix_ends(ways, approaches, hf, report, max_d=20.0):
                 out.pop(n, None)  # meets the ground at the node: a stale chain-stage approach is not needed
                 continue
             best = None
-            for sw, sk in street_at[n]:
-                for step in (-1, 1):
-                    path = [(x, z)]
-                    j = sk + step
-                    while 0 <= j < len(sw['nodes']):
-                        path.append((float(sw['x'][j]), float(sw['z'][j])))
-                        j += step
-                    if len(path) < 2:
-                        continue
-                    line = LineString(path)
-                    prev = float(hf.h(x, z)) - ye
-                    for d in np.arange(0.25, min(max_d, line.length) + 1e-6, 0.25):
-                        p = line.interpolate(d)
-                        h = float(hf.h(p.x, p.y))
-                        q = line.interpolate(min(line.length, d + 0.75))
-                        smooth = abs(float(hf.h(q.x, q.y)) - h) < 0.45  # not ending on a cliff face
-                        if abs(h - ye) <= 0.3 + 0.10 * d or (h - ye) * prev < 0:
-                            pri = (0 if smooth else 1,) + (0 if (sw['kind'] in ('footway', 'path', 'steps', 'cycleway', 'pedestrian'))
-                                   == (w['kind'] in ('footway', 'path', 'steps', 'cycleway', 'pedestrian')) else 1, d)
-                            if best is None or pri < best[0]:
-                                best = (pri, line, d, h, sw)
-                            if smooth:
-                                break
-                        prev = h - ye
+            for grade in (0.10, 0.35):      # (the steep one only where the path is too short for the other)
+                if best is not None:
+                    break
+                for sw, sk in street_at[n]:
+                    for step in (-1, 1):
+                        path = [(x, z)]
+                        j = sk + step
+                        while 0 <= j < len(sw['nodes']):
+                            path.append((float(sw['x'][j]), float(sw['z'][j])))
+                            j += step
+                        if len(path) < 2:
+                            continue
+                        line = LineString(path)
+                        prev = float(hf.h(x, z)) - ye
+                        for d in np.arange(0.25, min(max_d, line.length) + 1e-6, 0.25):
+                            p = line.interpolate(d)
+                            h = float(hf.h(p.x, p.y))
+                            q = line.interpolate(min(line.length, d + 0.75))
+                            smooth = abs(float(hf.h(q.x, q.y)) - h) < 0.45  # not ending on a cliff face
+                            if abs(h - ye) <= 0.3 + grade * d or (h - ye) * prev < 0:
+                                pri = (0 if smooth else 1,) + (0 if (sw['kind'] in ('footway', 'path', 'steps', 'cycleway', 'pedestrian'))
+                                       == (w['kind'] in ('footway', 'path', 'steps', 'cycleway', 'pedestrian')) else 1, d)
+                                if best is None or pri < best[0]:
+                                    best = (pri, line, d, h, sw)
+                                if smooth:
+                                    break
+                            prev = h - ye
             if best is None:
                 unresolved.append({'way': w['osm']['id'], 'node': n, 'x': round(x, 1), 'z': round(z, 1),
                                    'deck': round(ye, 2), 'ground': round(float(hf.h(x, z)), 2)})
@@ -441,11 +489,15 @@ def clamp_decks(structures, decks, hf, report, step=1.0, lift=0.05, max_below=1.
     ledge): structure stations and collision decks are densified (≤ step) and raised to terrain + lift
     wherever the terrain is up to max_below above them. Renderer and colliders both use these."""
     n_st = n_dk = 0
+    # (a surveyed deck stays on its line: condition_corridors.py takes the ground down there; only the last centimetres
+    # where it runs out onto the street are lifted)
+    exact = {s['id'] for s in structures if s.get('exact')} | {d['id'] for d in decks if d.get('exact')}
     for s in structures:
+        max_b = EXACT_LIFT if s['id'] in exact else max_below
         st = s['stations']
         for i in range(0, len(st), 5):
             g = float(hf.h(st[i], st[i + 1]))
-            if st[i + 2] < g + lift and g - st[i + 2] < max_below:
+            if st[i + 2] < g + lift and g - st[i + 2] < max_b:
                 st[i + 2] = round(g + lift, 2)
                 n_st += 1
     for d in decks:
@@ -463,7 +515,7 @@ def clamp_decks(structures, decks, hf, report, step=1.0, lift=0.05, max_below=1.
         changed = False
         for p in out:
             g = float(hf.h(p[0], p[1]))
-            if p[2] < g + lift and g - p[2] < max_below:
+            if p[2] < g + lift and g - p[2] < (EXACT_LIFT if d['id'] in exact else max_below):
                 p[2] = g + lift
                 changed = True
         if changed:
@@ -482,7 +534,7 @@ def join_hanging(structures, decks, report, grade=0.12):
     by_way = {d['id']: d for d in decks}
     done = []
     for st in S:
-        if not st.d['id'].startswith('chain/'):
+        if not st.d['id'].startswith('chain/') or st.d.get('exact'):
             continue
         for o in S:
             if o is st or not o.poly.intersects(st.axis):
@@ -541,6 +593,25 @@ def join_hanging(structures, decks, report, grade=0.12):
 
 
 
+def split_notched(structures, decks):
+    """The collision deck of a structure with an opening in it (`notch`): one piece before it, beside it and after it, so that nothing
+    lies over the stair that comes up there. Its ways' own decks go: they are as wide as the whole deck."""
+    for st in structures:
+        if not st.get('notch'):
+            continue
+        _, a, b, _ = st['notch']
+        q = np.array(st['stations'], dtype=float).reshape(-1, 5)
+        s = _cum(q[:, 0], q[:, 1])
+        d = next(d for d in decks if d['id'] == st['id'])
+        i, j = int(np.searchsorted(s, a + 0.01)), int(np.searchsorted(s, b - 0.01))   # first station beside the opening, first after it
+        pts = d['pts']
+        d['pts'] = pts[:i]
+        k = decks.index(d) + 1
+        decks[k:k] = [{**d, 'id': f"{d['id']}/{n}", 'railings': False, 'pts': P} for n, P in ((2, pts[i:j]), (3, pts[j:]))]
+        own = {f'way/{w}' for w in st['ways']}
+        decks[:] = [e for e in decks if e['id'] not in own]
+
+
 def flare_joints(structures, decks, report, dy_max=0.6, max_ext=5.0, max_fill=4.5):
     """Footbridges leaving another deck sideways at an angle (outline/934480365 off the Grand-Pont): the
     two slabs only touch along part of the joint and leave holes — a triangle on the acute side between
@@ -561,6 +632,12 @@ def flare_joints(structures, decks, report, dy_max=0.6, max_ext=5.0, max_fill=4.
                     continue
                 so = o.s_of(pe.x, pe.y)
                 if abs(o.y_at(so) - st.y[end]) > dy_max or so < 1.0 or so > o.L - 1.0:
+                    continue
+                # it starts well inside a third deck that is no leg of its own: that is where it joins, not here (w17: the stair on the
+                # Passerelle Lucy-Dutoit was stretched over to the Grand-Pont beside it, and both railings opened for 6 m)
+                if not o.poly.contains(pe) and any(
+                        q is not st and q is not o and not (set(q.d['ways']) & set(st.d['ways'])) and q.poly.buffer(-0.5).contains(pe)
+                        and abs(q.y_at(q.s_of(pe.x, pe.y)) - st.y[end]) < 0.3 for q in S):
                     continue
                 inner = o.poly.buffer(-0.2)
                 corners = [Point(*st.edge_pt(side, 0.0 if end == 0 else st.L)) for side in (-1, 1)]

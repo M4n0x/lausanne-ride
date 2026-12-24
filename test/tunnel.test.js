@@ -9,7 +9,10 @@ import { CollisionWorld, TUNNEL_REACH } from '../src/physics/collision.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
 import { parseWalls } from '../src/world/walls/format.js';
 import { registerColliders, tunnelAxis, TUN_EXT } from '../src/world/walls/colliders.js';
+import { neighbours, inside } from '../src/world/walls/junction.js';
 import { buildGraph } from '../src/robot/graph.js';
+import { mouthField } from '../src/world/roads/build.js';
+import { Heightfield } from '../src/core/heightfield.js';
 
 // a 10 m hill between x = −20 and 20 (steep 2 m flanks), flat ground at 500 elsewhere; a tunnel through it at
 // ground level, 7 m wide, 4.5 m high, its floor reaching 3 m out of each face (like walls/colliders.js)
@@ -42,6 +45,24 @@ test('tunnel floor: the ground near the floor, the hill above it; ceiling and fl
   assert.equal(w.ceilingAt(0, 0, NaN), Infinity);
 });
 
+test('tunnel and deck with a bend: closed on the outer side, open on the inner one', () => {
+  const w = new CollisionWorld({ getHeight: () => 520, lakeLevel: 372.13 });
+  const P = [{ x: 0, z: 0, y: 500, top: 505 }, { x: 40, z: 0, y: 500, top: 505 }, { x: 70, z: 22, y: 500, top: 505 }]; // 36°
+  w.addTunnel(P, 6, { id: 't' });
+  w.addDeck(P.map((p) => ({ ...p, y: 540 })), 6, { id: 'd' });
+  for (let f = -30; f <= 60; f += 5) { // round the corner, 2.6 m out on both sides
+    const a = (f * Math.PI) / 180;
+    for (const r of [0.5, 1.5, 2.6]) {
+      const x = 40 + Math.sin(a) * r, z = -Math.cos(a) * r;
+      assert.equal(w.groundAt(x, z, 500).y, 500, `floor at ${f}°, ${r} m`);
+      assert.equal(w.groundAt(x, z, 540).y, 540, `deck at ${f}°, ${r} m`);
+    }
+  }
+  const c = Math.tan(Math.atan2(22, 30) / 2) * 3; // where the two outer sides meet, `c` past the joint
+  assert.ok(w.collide(40 + c, -3, 0.3, 500).hit, 'the outer walls meet in a corner');
+  assert.ok(!w.collide(40, 2.5, 0.3, 500).hit, 'the inner walls stop at theirs');
+});
+
 test('tunnel: a bike rides through in both directions, the walls keep it in, the hill top stays rideable', () => {
   const w = hillWorld();
   for (const dir of [1, -1]) {
@@ -63,18 +84,18 @@ test('tunnel: a bike rides through in both directions, the walls keep it in, the
   assert.ok(top.z > 15 && Math.abs(top.y - 510) < 0.01, `rode over the top (z ${top.z.toFixed(1)}, y ${top.y.toFixed(2)})`);
 });
 
-// ---- the real data: three through-barrels (Barre, Fraisse, Ouchy)
+// ---- the real data: the through-barrels (Barre, Fraisse, Ouchy, Chauderon with its slip road, Montbenon)
 const json = JSON.parse(zlib.gunzipSync(fs.readFileSync(fileURLToPath(new URL('../public/data/walls/walls.json.gz', import.meta.url)))));
 const walls = parseWalls(json);
 
 test('walls data: every barrel becomes a tunnel floor; its portals are open over the road', async () => {
   const barrels = walls.filter((w) => w.kind === 'barrel');
-  assert.ok(barrels.length >= 3, `${barrels.length} barrels`);
+  assert.ok(barrels.length >= 6, `${barrels.length} barrels`);
   for (const b of barrels) {
     const ax = tunnelAxis(b.pts);
     assert.equal(ax.length, b.pts.length + 2);
     assert.ok(Math.abs(Math.hypot(ax[0].x - b.pts[0].x, ax[0].z - b.pts[0].z) - TUN_EXT) < 1e-6);
-    assert.ok(ax.every((p) => p.top - p.y > 3.5), 'headroom');
+    assert.ok(ax.every((p) => p.top - p.y > (b.open[0] > 3 ? 3.5 : 2.3)), 'headroom'); // (the narrow one is for pedestrians, w16: Fraisse)
   }
   const segs = [], tunnels = [];
   const world = { addWall: (...a) => segs.push(a), addTunnel: (...a) => tunnels.push(a) };
@@ -88,7 +109,72 @@ test('walls data: every barrel becomes a tunnel floor; its portals are open over
       const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz || 1;
       const t = Math.min(1, Math.max(0, ((cx - x0) * dx + (cz - z0) * dz) / l2));
       const d = Math.hypot(cx - x0 - dx * t, cz - z0 - dz * t);
-      if (d < 2.5) assert.ok(o.yMin > p.y0 + 1.95 || o.yMax < p.y0 + 0.15, `portal ${p.y0}: blocked by a wall ${o.yMin}–${o.yMax}`);
+      if (d < p.open[0] / 2 - 0.1) assert.ok(o.yMin > p.y0 + 1.95 || o.yMax < p.y0 + 0.15, `portal ${p.y0}: blocked by a wall ${o.yMin}–${o.yMax}`);
+    }
+  }
+});
+
+// The grid's step up to the hill stood in front of the headwalls as spikes, in closed mouths right across the opening (w15).
+test('tunnel mouths: no ground stands in front of the opening', async () => {
+  const hf = await Heightfield.load();
+  const mouths = walls.filter((w) => w.kind === 'portal' && w.open && w.y0 != null);
+  assert.ok(mouths.length > 12);
+  for (const w of mouths) {
+    const a = w.pts[0], b = w.pts[w.pts.length - 1], L = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+    const at = (l, o) => [(a.x + b.x) / 2 + ux * l + a.nx * o, (a.z + b.z) / 2 + uz * l + a.nz * o];
+    const street = hf.getHeight(...at(0, 5));
+    for (let l = -w.open[0] / 2 + 0.3; l < w.open[0] / 2; l += 0.5) for (const o of [0.1, 0.6, 1.2, 2, 2.8]) {
+      const [x, z] = at(l, o), up = hf.getHeight(x, z) - Math.max(w.y0, w.y0 + (street - w.y0) * (o / 5));
+      assert.ok(up < 0.5, `mouth ${w.id}: ground ${up.toFixed(2)} m over the street at (${x.toFixed(1)}, ${z.toFixed(1)}), ${o} m before it`);
+    }
+  }
+});
+
+test('open tunnels: floor from wall to wall, nothing in the way, walls all along (also where a slip road joins)', async () => {
+  const world = new CollisionWorld(await Heightfield.load());
+  await registerColliders(world, { assets: { loadJSON: async () => json } });
+  const barrels = walls.filter((w) => w.kind === 'barrel');
+  assert.ok(barrels.some((w) => w.into), 'Tunnel de Chauderon: its slip road');
+  for (const w of barrels) {
+    const h = w.open[0] / 2, room = neighbours(w, walls);
+    for (let k = 0; k + 1 < w.pts.length; k++) {
+      const a = w.pts[k], b = w.pts[k + 1], L = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+      for (let s = 0; s < L; s += 0.5) {
+        const y = a.yb + ((b.yb - a.yb) * s) / L, at = (l) => [a.x + ux * s - uz * l, a.z + uz * s + ux * l];
+        for (const l of [-h + 0.6, -h / 2, 0, h / 2, h - 0.6]) {
+          const [x, z] = at(l), g = world.groundAt(x, z, y), here = `${w.id} at (${x.toFixed(1)}, ${z.toFixed(1)})`;
+          assert.ok(Math.abs(g.y - y) < 0.12, `${here}: floor ${(g.y - y).toFixed(2)} m off`);
+          assert.ok(!world.collide(x, z, 0.35, y).hit, `${here}: something in the way`);
+        }
+        if (k === 0 && s < 0.5) continue;
+        for (const l of [-h - 0.02, h + 0.02]) {
+          const [x, z] = at(l);
+          if (!inside(x, z, room)) assert.ok(world.collide(x, z, 0.35, y).hit, `${w.id}: no wall at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+        }
+      }
+    }
+  }
+});
+
+// In front of a mouth the street is drawn on an eased grade, the bike rides the tunnel's floor and then the ground: at the
+// Tunnel de la Barre it sank into the road up to the saddle (w15).
+test('tunnel mouths: the bike rides where the road is drawn', async () => {
+  const hf = await Heightfield.load();
+  const { mouths } = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../public/data/roads/render.json', import.meta.url))));
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets: { loadJSON: async () => json } });
+  const road = mouthField(hf, mouths);
+  assert.ok(mouths.length >= 6);
+  for (const [x, z, ux, uz, half, , y0] of mouths) for (const l of [-1, 0, 1].map((k) => k * Math.min(1.5, half - 0.6))) {
+    // riding in, from 12 m or from the wall that stands across the way in (w16: the passage beside Avenue William-Fraisse comes
+    // out at the foot of the wall along the street)
+    const wall = world.raycast(x + ux * 0.3 - uz * l, z + uz * 0.3 + ux * l, ux, uz, 12, y0);
+    let y = Infinity;
+    for (let s = wall ? wall.dist - 0.4 : 12; s >= 0; s -= 0.25) {
+      const px = x + ux * s - uz * l, pz = z + uz * s + ux * l;
+      y = world.groundAt(px, pz, y).y;
+      const off = y - road.getHeight(px, pz);
+      assert.ok(Math.abs(off) < 0.2, `mouth ${x}, ${z}: ${off.toFixed(2)} m off the road ${s} m before it, ${l} m beside its middle`);
     }
   }
 });

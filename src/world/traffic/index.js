@@ -329,14 +329,14 @@ export default {
           S.state = st;
         }
         if (lod === 3) continue;
-        e.set(car.pitch, -car.heading, 0, 'YXZ');
+        e.set(car.pitch, -car.heading, car.roll, 'YXZ');
         q.setFromEuler(e);
         m4.compose(vp.set(car.x, car.y, car.z), q, vs.set(1, 1, 1));
         movingMesh.setMatrixAt(S.body, m4);
         if (car.bus) {
           car.secs.forEach((o, k) => {
             if (k > 1) return;
-            e.set(o.p, -o.h, 0, 'YXZ');
+            e.set(o.p, -o.h, o.r || 0, 'YXZ');
             q.setFromEuler(e);
             m4b.compose(vp.set(o.x, o.y, o.z), q, vs.set(1, 1, 1));
             movingMesh.setMatrixAt(S.extra[k], m4b);

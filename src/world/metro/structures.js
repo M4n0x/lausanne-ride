@@ -167,6 +167,7 @@ export function planStructures(data, hf) {
   // footbridges over the open track (data.gaps): no fence collider under them (their deck is at the
   // level of the cutting's rim; the fence would stop riders on the bridge)
   const gaps = data.gaps || [];
+  plan.crossings = gaps.filter((g) => g[3]);
   if (gaps.length) {
     plan.walls = plan.walls.filter((w) => {
       if (w.kind === 'railing') return true;
@@ -355,7 +356,7 @@ export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells 
   for (const r of plan.runs) {
     const P = r.P;
     if (r.kind === 'trench' || r.kind === 'bridge') m2Track(B, r, H);
-    else if (r.kind === 'ballast' || r.kind === 'viaduct') m1Track(B, r);
+    else if (r.kind === 'ballast' || r.kind === 'viaduct') m1Track(B, r, H, plan.crossings);
     else if (r.kind === 'street') tramTrack(B, r, H);
     void P;
   }
@@ -452,7 +453,7 @@ function m2Track(B, r, H) {
   if (r.side === 0 && r.kind !== 'bridge') return;
 }
 
-function m1Track(B, r) {
+function m1Track(B, r, H, crossings = []) {
   const P = r.P;
   if (r.k === 1 && r.single) return; // single track: drawn once
   const g = 0.7175;
@@ -468,9 +469,39 @@ function m1Track(B, r) {
     B.sweep(P, [[-w, 0.0], [w, 0.0]].reverse(), C.concreteDark, RM.concrete);
     railing(B, P.map((p) => [p.x + p.rx * (w + 0.12), p.y + 1.0, p.z + p.rz * (w + 0.12)]), 0.4, 1);
     railing(B, P.map((p) => [p.x - p.rx * (w + 0.12), p.y + 1.0, p.z - p.rz * (w + 0.12)]), 0.4, 1);
+    m1Rails(B, P, g);
+    return;
   }
+  // level crossings: road slabs flush with the ground, the fence stays open; ballasted track between them
+  const at = (p) => crossings.some(([x, z, rr]) => Math.hypot(p.x - x, p.z - z) < rr);
+  for (let i = 0, j; i < P.length - 1; i = j) {
+    const cross = at(P[i]);
+    for (j = i + 1; j < P.length - 1 && at(P[j]) === cross;) j++;
+    const Q = P.slice(i, j + 1);
+    if (cross) {
+      const yFn = (p) => (H(p.x, p.z) ?? p.y) + 0.03;
+      B.sweep(Q, [[-2.4, 0], [2.4, 0]].reverse(), C.tramSlab, RM.concrete, { yFn });
+      for (const s of [-g, g]) {
+        B.sweep(Q, [[s - 0.1, 0.012], [s + 0.1, 0.012]].reverse(), C.groove, RM.dark, { yFn });
+        B.sweep(Q, [[s - 0.035, 0.02], [s + 0.035, 0.02]].reverse(), C.railHead, RM.railHead, { yFn });
+      }
+      continue;
+    }
+    // shelf under the track, held by a wall where the ground falls away (the ground covers it on the uphill side)
+    const o = M1.fence + 0.2;
+    const foot = Q.map((p) => [-1, 1].map((sd) => Math.min(p.y - 0.42, (H(p.x + p.rx * sd * (o + 0.6), p.z + p.rz * sd * (o + 0.6)) ?? p.y) - 0.4)));
+    // (sections run right to left, so the normals point outward: shadows need that)
+    B.sweep(Q, [[-o, -0.42], [-o, (p, k) => foot[k][0]]], C.concrete, RM.concrete);
+    B.sweep(Q, [[o, (p, k) => foot[k][1]], [o, -0.42]], C.concrete, RM.concrete);
+    B.sweep(Q, [[o, -0.42], [-o, -0.42]], C.ballast, RM.ballast);
+    m1Rails(B, Q, g);
+    for (const s of [-1, 1]) railing(B, Q.map((p) => [p.x + p.rx * s * M1.fence, p.y - 0.42, p.z + p.rz * s * M1.fence]), 1.8, 5, C.fence);
+  }
+}
+
+function m1Rails(B, P, g) {
   // ballast shoulder
-  B.sweep(P, [[-2.1, -0.4], [-1.55, 0.02], [1.55, 0.02], [2.1, -0.4]], C.ballast, RM.ballast);
+  B.sweep(P, [[2.1, -0.42], [1.55, 0.02], [-1.55, 0.02], [-2.1, -0.42]], C.ballast, RM.ballast);
   for (let i = 0; i + 1 < P.length; i++) {
     const a = P[i], b = P[i + 1];
     const L = Math.hypot(b.x - a.x, b.z - a.z);
@@ -481,14 +512,8 @@ function m1Track(B, r) {
   }
   for (const s of [-1, 1]) {
     const o = s * g;
-    B.sweep(P, [[o - 0.07, 0.14], [o - 0.035, 0.3], [o + 0.035, 0.3], [o + 0.07, 0.14]], C.rail, RM.rail);
-    B.sweep(P, [[o - 0.035, 0.305], [o + 0.035, 0.305]], C.railHead, RM.railHead);
-  }
-  if (r.kind === 'ballast') {
-    for (const s of [-1, 1]) {
-      const pts = P.map((p) => [p.x + p.rx * s * M1.fence, p.y - 0.4, p.z + p.rz * s * M1.fence]);
-      railing(B, pts, 1.8, 5, C.fence);
-    }
+    B.sweep(P, [[o + 0.07, 0.14], [o + 0.035, 0.3], [o - 0.035, 0.3], [o - 0.07, 0.14]], C.rail, RM.rail);
+    B.sweep(P, [[o + 0.035, 0.305], [o - 0.035, 0.305]], C.railHead, RM.railHead);
   }
 }
 
@@ -515,6 +540,8 @@ function tramTrack(B, r, H) {
 
 /** Depth (m) of the cap behind a headwall whose ground is cut away; the cut (metro.json `holes`) ends under it. */
 export const PORTAL_CAP = 3.0;
+/** The same under a station (Grancy): how far (m) the floor over the tunnel's ceiling reaches behind the headwall. */
+export const STATION_FLOOR = 4.6;
 const MOUTH = (p) => (p.double ? 3.9 : 2.0), MOUTH_H = 4.4; // half width, height (m)
 
 /** How far (m, up to 9) the dark recess can go in before the ground over it dips below its ceiling: past that its
@@ -550,6 +577,11 @@ function portal(B, p) {
   if (p.out && !p.glass) {
     const yc = p.y + mh + 0.05;
     B.box(p.x + fx * (PORTAL_CAP / 2 + 0.05), yc, p.z + fz * (PORTAL_CAP / 2 + 0.05), h, hw * 2, PORTAL_CAP - 0.1, Math.min(y1, p.slab + 0.2) - yc, C.concrete, RM.concrete);
+  }
+  // under a station (Grancy) the ground's first cell behind the headwall climbs from the track: a floor over the ceiling
+  if (p.glass) {
+    const d = STATION_FLOOR / 2 + 0.1;
+    B.box(p.x + fx * d, p.y + mh + 0.01, p.z + fz * d, h, mouth * 2 + 1.4, STATION_FLOOR - 0.2, 0.16, C.concrete, RM.concrete);
   }
   // recess: dark walls + ceiling going up to 9 m in
   const D = p.depth ?? 9;

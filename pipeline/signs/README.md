@@ -22,7 +22,8 @@ node pipeline/buildings/shopfronts.mjs            # glass shopfronts under the s
 ```
 
 Check views (dev server on :5283): `views.py` writes `tools/shot.mjs` views (street cameras or "look at sign X"),
-`shoot.sh` takes them with the other city-life layers isolated and makes a contact sheet; `raycast.mjs` hits the
+`shoot.sh` takes them with the other city-life layers isolated and makes a contact sheet; `raycast.mjs` (with `?keep`, else the
+game frees the geometry it measures, `src/core/release.js`) hits the
 rendered buildings (used to anchor hotel names on walls the footprint file lacks).
 
 ## Steps
@@ -41,6 +42,8 @@ rendered buildings (used to anchor hotel names on walls the footprint file lacks
    (`details.bin.gz`), signs go at least 0.28 m above the awning top so the canvas doesn't hide them; without room for
    that under the first-floor sills the name goes on the awning (chains: their fascia on the canopy front). One awning
    belongs to one shop.
+   Where the street lies one or more storeys under the facade's ground floor, the sign goes in the storey on the street.
+   Shortened names never end in "and", "de", "des"... Dark or brass letters on the shader's dark fascia get a light board.
 5. **Styles**: `logo_styles.py` first (real logos), then the text table of `styles.py` for chains whose logo is missing,
    and neutral styles for the rest, hashed from the name: boards in 14 colour pairs, individual
    letters (painted or brushed metal, with a darker return for thickness), serif / sans / condensed / script, capitals

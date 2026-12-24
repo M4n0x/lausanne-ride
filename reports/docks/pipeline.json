@@ -9,6 +9,7 @@
  "colliders": [
   "buildings",
   "roads",
+  "water",
   "trees",
   "props",
   "walls",
@@ -39,8 +40,8 @@
    "id": "nord",
    "name": "Place du Nord",
    "source": "square:Place du Nord",
-   "moved": 3.6,
-   "heightRange": 1.29,
+   "moved": 4.5,
+   "heightRange": 1.06,
    "clearAhead": 40,
    "street": "Place du Nord"
   },
@@ -67,7 +68,7 @@
    "name": "Riponne",
    "source": "osm-history:node/11688746195",
    "moved": 6,
-   "heightRange": 0.66,
+   "heightRange": 0.43,
    "clearAhead": 40,
    "street": "Place de la Riponne"
   },
@@ -75,7 +76,7 @@
    "id": "chauderon",
    "name": "Chauderon",
    "source": "osm-history:node/6640225939",
-   "moved": 3,
+   "moved": 2.8,
    "heightRange": 0.61,
    "clearAhead": 40,
    "street": "Place Chauderon"
@@ -103,7 +104,7 @@
    "name": "Palud",
    "source": "square:Place de la Palud",
    "moved": 9.4,
-   "heightRange": 0.89,
+   "heightRange": 0.88,
    "clearAhead": 40,
    "street": "Place de la Palud"
   },
@@ -121,7 +122,7 @@
    "name": "Ours",
    "source": "osm-history:node/11359754345",
    "moved": 0.1,
-   "heightRange": 1.17,
+   "heightRange": 1.16,
    "clearAhead": 40,
    "street": "Passage Vincent-Perdonnet"
   },
@@ -148,7 +149,7 @@
    "name": "Mon-Repos",
    "source": "park:Parc de Mon-Repos",
    "moved": 0,
-   "heightRange": 1.18,
+   "heightRange": 1.19,
    "clearAhead": 40,
    "street": "footway"
   },
@@ -166,7 +167,7 @@
    "name": "Georgette",
    "source": "square:Promenade Lucienne-Schnegg",
    "moved": 0,
-   "heightRange": 0.81,
+   "heightRange": 0.43,
    "clearAhead": 40,
    "street": "footway"
   },
@@ -175,7 +176,7 @@
    "name": "Gare",
    "source": "osm-history:node/11359754346",
    "moved": 14.2,
-   "heightRange": 0.24,
+   "heightRange": 0.23,
    "clearAhead": 40,
    "street": "Place de la Gare"
   },
@@ -184,7 +185,7 @@
    "name": "Mirabeau",
    "source": "osm-history:way/1275177849",
    "moved": 1.4,
-   "heightRange": 0.77,
+   "heightRange": 0.75,
    "clearAhead": 40,
    "street": "Avenue de la Gare"
   },

@@ -8,10 +8,13 @@
 // Data: public/data/hero-stfrancois/stfrancois.json (pipeline/hero-stfrancois/build.mjs). Geometry is generated
 // here (build.js, Node-safe) in two LODs: 'near' (within NEAR_DIST of the square) and 'far'. One mesh per material
 // and LOD → ≤ 6 draw calls on screen. CPU per frame: one distance test.
+// Shadows (ARCHITECTURE §5.3): the near model casts into the near cascades only; the far cascade gets one merged proxy
+// of the far model, whose walls have no window holes.
 import { buildStFrancois } from './build.js';
 import { buildChapel } from './chapel.js';
 import { DATA_FILE, HIDDEN_IDS } from './colliders.js';
 import { pbrMaps } from '../../core/pbr.js';
+import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 
 export const CENTER = { x: -40, z: -575 };
 export const NEAR_DIST = 290; // camera within this distance of the square centre → near LOD (hysteresis ±20 m)
@@ -76,10 +79,29 @@ function toMeshes(THREE, builders, mats, tag) {
     m.name = `hero-stfrancois:${tag}:${name}`;
     m.matrixAutoUpdate = false;
     m.updateMatrix();
-    m.userData.shadow = name !== 'glass';
+    // the near walls have real window holes: without the panes the sun shone through the whole building. The far walls
+    // are closed behind their panes
+    m.userData.shadow = name !== 'glass' || tag === 'near';
     out.push(m);
   }
   return out;
+}
+
+/** One position-only mesh of the given meshes, seen by the far sun cascade alone. */
+function shadowProxy(THREE, meshes) {
+  const arrs = meshes.map((m) => m.geometry.attributes.position.array);
+  const pos = new Float32Array(arrs.reduce((n, a) => n + a.length, 0));
+  let o = 0;
+  for (const a of arrs) { pos.set(a, o); o += a.length; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  m.name = 'hero-stfrancois:shadow-proxy';
+  m.layers.set(SHADOW_PROXY_LAYER);
+  m.userData.shadow = true;
+  m.matrixAutoUpdate = false;
+  return m;
 }
 
 const frame = () => new Promise((r) => setTimeout(r, 0));
@@ -127,6 +149,7 @@ export default {
       for (const m of meshes) {
         m.castShadow = m.userData.shadow && !!ctx.quality?.shadows;
         m.receiveShadow = true;
+        if (lod === 'near') m.layers.set(SHADOW_NEAR_LAYER);
         stats[lod].triangles += m.geometry.attributes.position.count / 3;
         stats[lod].drawCalls++;
         grp.add(m);
@@ -136,10 +159,14 @@ export default {
     }
     stats.buildMs = Math.round(stats.buildMs);
     lods.near.visible = false;
+    const proxy = shadowProxy(THREE, lods.far.children.filter((m) => m.userData.shadow));
+    proxy.castShadow = !!ctx.quality?.shadows;
+    proxy.visible = false;
+    root.add(proxy);
     scene.add(root);
     ctx.heroStFrancois = stats;
 
-    const all = [...lods.near.children, ...lods.far.children];
+    const all = [...lods.near.children, ...lods.far.children, proxy];
     const offQuality = ctx.events?.on?.('quality', (q) => { for (const m of all) m.castShadow = m.userData.shadow && !!q.shadows; });
     const cam = new THREE.Vector3();
     let near = false;
@@ -147,7 +174,7 @@ export default {
       ctx.camera.getWorldPosition(cam);
       const d = Math.hypot(cam.x - CENTER.x, cam.z - CENTER.z, Math.max(0, cam.y - 560) * 0.8);
       const want = near ? d < NEAR_DIST + 20 : d < NEAR_DIST - 20;
-      if (want !== near) { near = want; lods.near.visible = near; lods.far.visible = !near; }
+      if (want !== near) { near = want; lods.near.visible = proxy.visible = near; lods.far.visible = !near; }
     };
     update();
     return {
@@ -157,6 +184,7 @@ export default {
         if (typeof offQuality === 'function') offQuality();
         scene.remove(root);
         for (const m of all) m.geometry.dispose();
+        proxy.material.dispose();
         for (const m of Object.values(mats)) { m.userData.disposed = true; m.dispose(); }
         for (const id of ids) hidden.delete(id);
         ctx.events?.emit?.('buildings:hidden', { ids: [] });

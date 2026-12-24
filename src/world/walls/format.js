@@ -1,20 +1,33 @@
 // Retaining walls data (pipeline/walls/build.py → public/data/walls/walls.json.gz). Node-safe. Owner: walls.
 //   { walls: [{ k: 'osm'|'bank'|'drop'|'portal', s: ±1 (low side right of the point order = +1),
 //               p: [x, z, yBottom, yTop, ...], m: 0 stone ashlar | 1 concrete, open?: [width, height] (portals),
-//               b?: [backfill depth per point (m)], d?: tunnel box depth, y0?: road level at the mouth,
+//               b?: [backfill depth per point (m)], d?: how far one looks into a closed tunnel mouth (m), y0?: road level there,
+//               par?: 1 (w17: portal under a street: the street's parapet, 1 m, goes on over it),
 //               thru?: 1 (portal of a through-barrel), nt?: 1 (guard round an open stairwell),
-//               g?: 1 (w15: the ground's step behind a building's façade: cuts the ground, blocks, is not drawn) }] }
-//   k: 'barrel' (w12): a short tunnel drawn mouth to mouth; p = [x, z, floor, ceiling, ...], open = [width, height].
-//   Render-only: no collider, no terrain dig (the ground shader discards terrain inside it).
+//               g?: 1 (w15: the ground's step right behind a building's façade: plain concrete, seen where that façade
+//               ends below the ground or has a gap),
+//               u?: 1 (w17: the abutment under a bridge's end: the street behind it lies FLUSH m over its top) }] }
+//   k: 'barrel' (w12): a tunnel drawn mouth to mouth; p = [x, z, floor, ceiling, ...], open = [width, height],
+//   dig = [the pieces (point numbers) the ground reaches into: the ground shader discards it there], into = the barrel it
+//   joins at its last point (a slip road: junction.js).
 
 export const WALLS_FILE = 'walls/walls.json.gz';
 /** Wall body thickness (m) and coping height (m). */
 export const THICK = 0.5, COPING = 0.12;
+/** How far the street runs over the top of an abutment (m; pipeline/walls/build.py). */
+export const FLUSH = 0.12;
 
 /** → [{ kind, side, pts: [{x, z, yb, yt, nx, nz}], open }] — n = unit normal towards the low side. */
 export function parseWalls(json) {
-  const out = [];
+  const out = [], gone = json?.gone ?? [];
+  // no: the number that picks a wall's stone, stains and ivy: its place among the walls drawn with its material. `gone` =
+  // [place in the list, material] of walls taken out after the build (build.py --wells): they keep their number, or
+  // every later wall in the city would change its look.
+  const no = [0, 0];
+  let raw = -1;
   for (const w of json?.walls ?? []) {
+    raw++;
+    for (let g; (g = gone.find((q) => q[0] === raw)); raw++) no[g[1] === 1 ? 1 : 0]++;
     const p = w.p, n = p.length / 4;
     const pts = [];
     for (let k = 0; k < n; k++) {
@@ -29,7 +42,8 @@ export function parseWalls(json) {
       const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
       pts[k].nx = (-dz / L) * w.s; pts[k].nz = (dx / L) * w.s; // right of the direction × side
     }
-    out.push({ id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat: w.m ?? (w.k === 'portal' ? 1 : 0), depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, guard: !!w.nt, hidden: !!w.g });
+    const mat = w.g ? 1 : w.m ?? (w.k === 'portal' ? 1 : 0);
+    out.push({ no: w.g ? -1 : no[mat === 1 ? 1 : 0]++, id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat, depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, railed: !!w.par, into: w.into ?? null, guard: !!w.nt, hidden: !!w.g, flush: !!w.u });
   }
   return out;
 }

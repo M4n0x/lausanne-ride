@@ -38,7 +38,7 @@ comes from open data or is drawn by us.
   materials at street level. A physical sky with haze and with clouds from a real sky photo, sun
   shadows in three cascades, sky light that knows how much sky each street sees, ambient occlusion,
   bloom and filmic tone mapping.
-- **City:** about 2,900 buildings from swissBUILDINGS3D, with roofs taken from the aerial photos.
+- **City:** about 2,800 buildings from swissBUILDINGS3D, with roof colours from the aerial photos and chimneys and dormers from the laser survey.
   Façades follow each building's construction period from the federal building register: old-town
   houses with shutters, Belle Époque stone, interwar render, post-war concrete, modern glass, with
   shopfronts and interiors behind the glass. Hand-built models of the landmarks: the cathedral with
@@ -47,11 +47,13 @@ comes from open data or is drawn by us.
   the Flon warehouses, Tour Bel-Air, the Interface Flon, the Château d'Ouchy, the Beau-Rivage Palace,
   the Hôtel d'Angleterre and Place du Port, the Musée Olympique, Tour Haldimand, the Église
   Anglaise and the mudac / Photo Elysée cube at Plateforme 10.
-- **Streets:** roads, squares and stairs from OpenStreetMap, with kerbs, drains and markings. 54
-  bridges, among them the Grand-Pont's stone arches, the Pont Chauderon and the Pont Bessières.
-  About 1,850 retaining walls and tunnel portals hold the banks along the steep streets, most of them
-  found in the terrain survey because no map has them, and sports grounds have their real surfaces
-  and lines.
+- **Streets:** roads, squares and stairs from OpenStreetMap, with kerbs, drains and markings, at
+  the height the laser survey gives them. 91 bridges and footbridges, among them the Grand-Pont's stone arches,
+  the Pont Chauderon and the Pont Bessières.
+  Almost 1,500 retaining walls and tunnel portals hold the banks along the steep streets, most of them
+  found in the terrain survey because no map has them. Eight tunnels are open to ride through, among them the
+  passage that takes the Escaliers du Marché under the Rue Pierre-Viret, some 55 passages lead through the
+  houses, and sports grounds have their real surfaces and lines.
   Street furniture: tl stops and shelters, traffic lights that cycle, blue street-name plates, road
   signs, post boxes, hydrants and more.
 - **Transport:** tl buses and trolleybuses on their real lines with real destinations ("2 Désert"),
@@ -79,11 +81,14 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 - **World:** the terrain, the buildings, the façades, the roads, the trees, the docks, the sky, the
   lake, the buses, the metro, the trains, the shop signs, the people, the flyover, the HUD, and so on.
 - **Testing:** a robot cyclist rides every street and path looking for places where a rider gets
-  stuck, then fixer agents repair those spots. It rides 853 km and covers 100 % of the 6,000 ways
-  in about 15 s (`node tools/robot.mjs`). A dock tester checks every bike dock in a real browser
+  stuck, then fixer agents repair those spots. It rides 850 km and covers 100 % of the 6,000 ways
+  in about 20 s (`node tools/robot.mjs`). A dock tester checks every bike dock in a real browser
   (`node tools/dock-tester.mjs`).
 - **Speed:** a small perf team keeps loading fast, measured with a throttled benchmark
-  (`node tools/bench-load.mjs`): the first frame of the flyover shows in about 3.6 s at 25 Mbit/s.
+  (`node tools/bench-load.mjs`): the first frame of the flyover shows after 4.9 s at 25 Mbit/s and 8.9 s at
+  10 Mbit/s. The very first visit takes about 4 s longer, because every shader is made behind the loading screen
+  instead of freezing the picture later. A frame then takes 11 to 14 ms (Apple M5 Pro, 1728 × 1117 window at
+  pixel ratio 2).
 - **Reality check:** 31 photos of the same viewpoints, laid side by side with game frames
   (`tools/ref-pairs.py`).
 - **Visual QA on the road:** a swarm of Gemini inspectors rides every street of six districts,
@@ -93,6 +98,11 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
   were applied.
 - **Clean console:** `node tools/console-check.mjs <url> --visit start,gare,europe,cathedral` loads
   the game, teleports through the city and lists any failed request or console error.
+- **No holes:** `node tools/hole-scan.mjs --url <url> --out <dir>` paints the sky magenta and looks along every
+  street and path from a rider's head, 50,000 pictures; a magenta pixel below the horizon is a hole in the city.
+  With `--inside` it finds openings in walls, through which one sees out behind a building;
+  `tools/see-through.mjs` does the same for the cathedral's model without a browser.
+  `tools/wall-mounts.mjs` checks that every street-name plate and lantern hangs on a wall.
 
 `ARCHITECTURE.md` is the contract the agents worked from. `reports/` holds their reports.
 
@@ -101,7 +111,7 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 ```sh
 npm install
 npm run dev          # http://127.0.0.1:5173/  (?skipIntro, ?robot=1, ?spawn=dock:gare, ?debug)
-npm test             # node:test, about 400 tests
+npm test             # node:test, about 450 tests
 npm run build        # static site in dist/ (deployed to GitHub Pages by .github/workflows/pages.yml)
 ```
 

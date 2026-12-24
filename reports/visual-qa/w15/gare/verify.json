@@ -1,0 +1,98 @@
+[
+  {
+    "id": "gare-w13-01",
+    "status": "fixed",
+    "note": "Curved white canopy at east Place de la Gare now rests on sturdy grounded support columns along its full length.",
+    "image": "verify/v-gare-w13-01.png"
+  },
+  {
+    "id": "gare-w13-02",
+    "status": "improved",
+    "note": "Diagonal black V-bars, brick terrain pyramids, and orphan slabs on Chemin de Mornex are gone, but the large paper-thin white slatted canopy still floats unsupported in mid-air with a pale birch trunk piercing through it.",
+    "image": "verify/v-gare-w13-02.png"
+  },
+  {
+    "id": "gare-w13-03",
+    "status": "improved",
+    "note": "The large triangular sky hole and vertical side slits in the Rue de la Grotte stone archway are closed and the passage opens cleanly, leaving only a hairline blue-sky slit along the top front lintel seam and thin protruding side-wall fins.",
+    "image": "verify/v-gare-w13-03.png"
+  },
+  {
+    "id": "gare-w13-04",
+    "status": "fixed",
+    "note": "The freestanding pillar blocking Passage Belle-Rose and the side-jamb sky slits are completely removed; the lit passage opens cleanly through the building.",
+    "image": "verify/v-gare-w13-04.png"
+  },
+  {
+    "id": "gare-w13-05",
+    "status": "improved",
+    "note": "Terrain wedges at the old Avenue de la Gare and Chemin de Mornex spots are gone, but large jagged terrain wedges still erupt onto Rue du Simplon (p049), Avenue Georgette (p036), and both flanks of the Fraisse south tunnel portal.",
+    "image": "verify/v-gare-w13-05.png"
+  },
+  {
+    "id": "gare-w13-06",
+    "status": "improved",
+    "note": "No pedestrians enter or clip through the M2 Lausanne-Gare stairwell pit or glass balustrade, though a pedestrian still clips directly into the cyclist's arm/bicycle nearby on Place de la Gare (p047).",
+    "image": "verify/v-gare-w13-06.png"
+  },
+  {
+    "id": "gare-w13-07",
+    "status": "not_fixed",
+    "note": "Freestanding low mottled-stone wall blocks still cut across the flat Place de la Gare plaza directly in front of the Interdiscount and Salt storefronts.",
+    "image": "verify/v-gare-w13-07.png"
+  },
+  {
+    "id": "gare-w13-08",
+    "status": "improved",
+    "note": "Ground-floor doors on Chemin des Magnolias now sit cleanly clear of windows, though a reddish-brown residential door is still stamped straight over a storefront window on Rue du Petit-Chêne (p007).",
+    "image": "verify/v-gare-w13-08.png"
+  },
+  {
+    "id": "gare-w13-09",
+    "status": "fixed",
+    "note": "On Rue du Midi, 'Roberto Pesi' now sits cleanly above the red awning without slicing, and adjacent fascia signs clear their awnings.",
+    "image": "verify/v-gare-w13-09.png"
+  },
+  {
+    "id": "gare-w13-10",
+    "status": "fixed",
+    "note": "The footway north of the SBB tracks at (-774, -466.8) is now a wide open paved plaza clear of any pillar trap or warped terrain trench.",
+    "image": "verify/v-gare-w13-10.png"
+  },
+  {
+    "id": "gare-w13-11",
+    "status": "improved",
+    "note": "The Fraisse north mouth asphalt hump slicing cars and the south lintel daylight gap are fixed, but a bright white floor-seam void strip runs along the interior dividing wall (cu-fraisse-ped-passage), jagged ivy terrain pyramids still flank the south mouth with a hairline sky slit atop the portal, and cars cut sideways across the south mouth.",
+    "image": "verify/v-gare-w13-11-north.png"
+  },
+  {
+    "id": "gare-w13-12",
+    "status": "fixed",
+    "note": "The Rue du Simplon facade is now strictly vertical with clean glazed storefronts and no leaning wall slicing neighbouring windows.",
+    "image": "verify/v-gare-w13-12.png"
+  },
+  {
+    "id": "gare-w13-13",
+    "status": "improved",
+    "note": "The Avenue de la Gare skybridge now has recessed dark windows along its span, though a trolleybus guy-wire still terminates in mid-air beneath it and unsupported floating roof/awning slabs remain elsewhere (v-gare-w13-02, p063-right).",
+    "image": "verify/v-gare-w13-13.png"
+  },
+  {
+    "id": "gare-w13-14",
+    "status": "fixed",
+    "note": "The mature tree trunk that previously grew straight through the blue 'Le Sémaphore' awning on Avenue d'Ouchy is gone.",
+    "image": "verify/v-gare-w13-14.png"
+  },
+  {
+    "id": "gare-w13-15",
+    "status": "fixed",
+    "note": "Promenade Derrière-Bourg ramp is clear of terrain piercing the railing, and the adjacent overlook terrace now has continuous masonry parapets on both sides.",
+    "image": "verify/v-gare-w13-15.png"
+  },
+  {
+    "id": "gare-w13-16",
+    "status": "fixed",
+    "note": "Rue du Simplon at (-199.1, -158.2) is clean with no sedan sunk into the sidewalk, though one parked station wagon sinks halfway into the kerb on Avenue d'Ouchy (cu-ouchy-tunnel-south).",
+    "image": "verify/v-gare-w13-16.png"
+  }
+]

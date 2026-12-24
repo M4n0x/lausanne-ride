@@ -91,7 +91,7 @@ if (want('explore')) {
 let dockResults = null;
 if (want('docks') && docks?.docks?.length > 1) {
   const planner = createDocksPlanner(graph, docks.docks, { world, heightfield, nearest: QUICK ? 1 : 3 });
-  const r = runMission({ world, heightfield, graph, planner, run: 'docks', onProblem, start: spawn, wallBudgetMs: 60000, maxHops: MAX_HOPS, routeBudget: TARGET_BUDGET });
+  const r = runMission({ world, heightfield, graph, planner, run: 'docks', onProblem, start: spawn, wallBudgetMs: 60000, maxHops: MAX_HOPS, routeBudget: 360 });
   dockResults = [...planner.results, ...r.perRoute.map((p) => ({ from: p.meta.from, to: p.meta.to, status: p.status === 'done' ? 'arrived' : `failed:${p.reason}`, time: p.time, dist: p.dist, length: Math.round(p.meta.length) }))];
   const ok = dockResults.filter((d) => d.status === 'arrived').length;
   runs.docks = summarizeRun(r, { pairs: planner.pairs.length, arrived: ok });

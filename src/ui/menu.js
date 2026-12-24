@@ -2,7 +2,7 @@
 // Owner: hud agent.
 import { h, key } from './dom.js';
 import { ATTRIBUTION, collectSources } from './credits.js';
-import { compassFromHeading, formatDistance } from './format.js';
+import { compassFromHeading, formatDistance, progressLabel } from './format.js';
 
 export const CONTROLS = [
   ['Riding', [
@@ -113,10 +113,15 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
   }
   function qualityPanel() {
     const { renderer, quality } = ctx;
+    const warming = h('p.q-note', { role: 'status' });
     return [
       h('h3.pm-ptitle', 'Quality'),
       seg('Shadows', 'Sun shadows from buildings, trees and you', [[true, 'On'], [false, 'Off']],
-        () => !!quality.shadows, (v) => setShadows(ctx, v)),
+        () => !!quality.shadows, (v) => { // every material gets another shader: the picture stands still for a moment
+          if (v === !!quality.shadows) return;
+          warming.textContent = progressLabel('warmup');
+          Promise.resolve(setShadows(ctx, v)).then(() => { warming.textContent = ''; });
+        }),
       seg('Resolution', 'Lower is smoother on laptops', [['full', 'Sharp'], ['fast', 'Fast']],
         () => (quality.pixelRatio >= Math.min(2, window.devicePixelRatio || 1) && quality.preset !== 'low' && !quality.fastRes ? 'full' : 'fast'),
         (v) => {
@@ -127,6 +132,7 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
           renderer.setSize(window.innerWidth, window.innerHeight);
           ctx.events.emit('quality', { ...quality });
         }),
+      warming,
       h('p.q-note', `Preset: ${quality.preset === 'low' ? 'low' : 'high'}. Start with `, h('code', '?q=low'), ' for the lightest version.'),
     ];
   }
@@ -194,9 +200,7 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
       el.hidden = !v;
       if (v) {
         const s = stats();
-        foot.replaceChildren(
-          s ? h('div.pm-stats', s) : null,
-          h('div.pm-keys', key('Esc'), ' Resume'));
+        foot.replaceChildren(...(s ? [h('div.pm-stats', s)] : []), h('div.pm-keys', key('Esc'), ' Resume')); // a null would be written out
         buttons.get('teleport').hidden = !getDocks().length;
         if (current) select(current); // always reopen on the main list (select() toggles the panel off)
         requestAnimationFrame(() => buttons.get('resume').focus());
@@ -207,7 +211,7 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
   };
 }
 
-/** Live shadow toggle: renderer + every material (shader variants change). */
+/** Live shadow toggle: renderer + every material (shader variants change). → resolves when they are linked */
 export function setShadows(ctx, on) {
   const { renderer, scene, quality } = ctx;
   quality.shadows = !!on;
@@ -220,4 +224,5 @@ export function setShadows(ctx, on) {
     else m.needsUpdate = true;
   });
   ctx.events.emit('quality', { ...quality });
+  return ctx.relink?.();
 }

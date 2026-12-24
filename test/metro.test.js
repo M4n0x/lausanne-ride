@@ -6,12 +6,14 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { Track, F_OPEN, F_CORE, F_BRIDGE } from '../src/world/metro/track.js';
 import { profileRun, buildSchedule, unitState, unitVisible, ACCEL } from '../src/world/metro/sim.js';
 import { buildCar, unitLength, TYPES, carLayout } from '../src/world/metro/vehicles.js';
-import { planStructures, buildStatic, PORTAL_CAP } from '../src/world/metro/structures.js';
+import { planStructures, buildStatic, PORTAL_CAP, STATION_FLOOR } from '../src/world/metro/structures.js';
 import { placeCars } from '../src/world/metro/trains.js';
 import { addMetroColliders } from '../src/world/metro/colliders.js';
 import { frameOf, wellFrame, wellLanding } from '../src/world/metro/entrances.js';
 import { signKeys, signSlots } from '../src/world/metro/signs.js';
-import { loadGroundHoles } from '../src/world/terrain/ground-shader.js';
+import { loadGroundHoles, holesIn, splitAtHoles, HOLE_SLOTS } from '../src/world/terrain/ground-shader.js';
+import { buildChunkArrays, chunkCounts, chunkExtents, LOD_STEPS } from '../src/world/terrain/geometry.js';
+import { decodeAreas, HERO_SURFACES } from '../src/world/roads/build.js';
 import assets from '../src/core/assets.js';
 import { loadWorld } from '../src/robot/load-world.js';
 import { buildGraph, dijkstra, routeFromEdges, densify, offroad, joinRoutes } from '../src/robot/graph.js';
@@ -182,8 +184,13 @@ function goals() {
     out.push({ id: `${e.name} ${e.kind} #${i}`, x, z, y: e.kind === 'totem' ? NaN : e.y, r: 1.0 });
   });
   data.stairwells.forEach((w, i) => {
-    const F = wellFrame(w), [x, z] = F.at(-1.6, 0), l = wellLanding(w);
-    out.push({ id: `${w.name} stairs #${i}`, x, z, y: hf.getHeight(x, z), r: 0.9, via: F.at(0.5, 0), landing: l });
+    if (w.part) return; // ridden with the first cut of its group
+    const F = wellFrame(w), lane = w.lane ?? 0, [x, z] = F.at(-1.6, lane);
+    const path = [F.at(0.5, lane)], cuts = w.group ? data.stairwells.filter((q) => q.group === w.group) : [w];
+    // from one cut into the next: the middle of the gap where they meet
+    for (const c of cuts) if (cuts.length > 1) { const C = wellFrame(c), g = c.gaps?.[0]; path.push(g ? C.at((g[1] + g[2]) / 2, 0) : C.at(C.L / 2, 0)); }
+    const l = wellLanding(cuts[cuts.length - 1]);
+    out.push({ id: `${w.name} stairs #${i}`, x, z, y: hf.getHeight(x, z), r: 0.9, via: path, landing: l });
   });
   return out;
 }
@@ -216,7 +223,7 @@ test('robot: from ~30 m away on the street network a rider reaches every m2 entr
       const back = dijkstra(g, far.target, (i) => i === q.i, 400);
       if (!back) continue;
       const pts = joinRoutes(routeFromEdges(g, far.target, back.edges), offroad(n, T, T.y));
-      const inner = T.landing ? [[T.x, T.z, T.y], [...T.via, T.y], [T.landing.x, T.landing.z, T.landing.y]] : null;
+      const inner = T.landing ? [[T.x, T.z, T.y], ...T.via.map((p) => [...p, T.y]), [T.landing.x, T.landing.z, T.landing.y]] : null;
       const res = ride(world, heightfield, densify(pts, 1), T.landing ? { ...T, r: 1.3 } : T);
       if (!res.ok) { why = `stopped at ${res.at} (${res.hit})`; continue; }
       if (inner) {
@@ -250,16 +257,151 @@ function ride(world, heightfield, route, goal, st = null) {
 }
 
 test('ground cut-outs: every stair and track mouth has a slot, and none opens a hole behind a headwall (w14)', async () => {
-  const slots = () => Array.from({ length: 20 }, () => { const v = []; v.set = (...a) => { v.splice(0, 4, ...a); }; return v; });
+  const slots = () => Array.from({ length: HOLE_SLOTS }, () => { const v = []; v.set = (...a) => { v.splice(0, 4, ...a); }; return v; });
   const u = { uHoleA: { value: slots() }, uHoleB: { value: slots() }, uHoleC: { value: slots() }, uHoleN: { value: 0 } };
   const n = await loadGroundHoles(assets, u);
-  assert.ok(n >= data.stairwells.length + data.holes.length + 1 && n <= 20, `${n} slots used`);
+  assert.ok(n >= data.stairwells.length + data.holes.length + 1 && n <= HOLE_SLOTS, `${n} slots used`);
+  // each ground material gets only its own holes, and no 250 m square needs more than its 20 slots
+  u.uHoleN.value = n;
+  for (const k of ['uHoleA', 'uHoleB', 'uHoleC']) u[k].value = u[k].value.map(([x = 0, y = 0, z = 0, w = 0]) => ({ x, y, z, w }));
+  let most = 0, none = 0;
+  for (let x0 = -1250; x0 < 1250; x0 += 125) for (let z0 = -1500; z0 < 1500; z0 += 125) {
+    const own = holesIn(u, [{ x0, x1: x0 + 250, z0, z1: z0 + 250 }]);
+    if (own) { most = Math.max(most, own.uHoleN.value); assert.equal(own.uHoleA.value.length, 20); } else none++;
+  }
+  assert.ok(most >= 4 && most <= 16, `${most} holes in one square`);
+  assert.ok(none > 200, `${none} squares without a hole`);
   for (const h of data.holes) {
-    if (h.glass) continue; // a station stands on it
     const L = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]), tx = (h.b[0] - h.a[0]) / L, tz = (h.b[1] - h.a[1]) / L;
     let low = Infinity;
-    // past the cap behind the headwall the ground must lie over the cut
-    for (let d = PORTAL_CAP; d <= L; d += 0.25) for (let a = -h.w / 2; a <= h.w / 2; a += 0.25) low = Math.min(low, hf.getHeight(h.a[0] + tx * d - tz * a, h.a[1] + tz * d + tx * a));
-    assert.ok(low > h.top + 0.05, `${h.name}: ground at ${low.toFixed(2)} m, cut up to ${h.top} m`);
+    // past the cap behind the headwall (a station's floor) the ground must lie over the cut
+    const cut = h.back ?? h.top + 0.05;
+    for (let d = h.glass ? STATION_FLOOR : PORTAL_CAP; d <= L; d += 0.25) for (let a = -h.w / 2; a <= h.w / 2; a += 0.25) low = Math.min(low, hf.getHeight(h.a[0] + tx * d - tz * a, h.a[1] + tz * d + tx * a));
+    assert.ok(low > cut, `${h.name}: ground at ${low.toFixed(2)} m, cut up to ${cut} m`);
   }
+});
+
+test('ground cut-outs: only the triangles at an opening use the material that discards (w17)', async () => {
+  const slots = () => Array.from({ length: HOLE_SLOTS }, () => ({ x: 0, y: 0, z: 0, w: 0, set(x, y, z, w) { Object.assign(this, { x, y, z, w }); } }));
+  const u = { uHoleA: { value: slots() }, uHoleB: { value: slots() }, uHoleC: { value: slots() }, uHoleN: { value: 0 } };
+  await loadGroundHoles(assets, u);
+  // the shader's test, without its exceptions in front of a mouth
+  const cutAt = (h, x, y, z) => { for (let k = 0; k < h.uHoleN.value; k++) {
+    const a = h.uHoleA.value[k], b = h.uHoleB.value[k], c = h.uHoleC.value[k], L = Math.max(Math.hypot(a.z - a.x, a.w - a.y), 1e-3), dx = (a.z - a.x) / L, dz = (a.w - a.y) / L;
+    const t = (x - a.x) * dx + (z - a.y) * dz, s = (z - a.y) * dx - (x - a.x) * dz;
+    if (t >= -c.x && t <= L + c.y && Math.abs(s) < b.x && y < b.y + (b.z - b.y) * Math.min(Math.max(t / L, 0), 1)) return true;
+  } return false; };
+  const { cols, rows } = chunkCounts(hf);
+  let all = 0, slow = 0, squares = 0;
+  for (let cz = 0; cz < rows; cz++) for (let cx = 0; cx < cols; cx++) {
+    const holes = holesIn(u, [chunkExtents(hf, cx, cz)]);
+    if (!holes) continue;
+    squares++;
+    for (const lod of [0, 2, 4]) {
+      const { positions: P, indices } = buildChunkArrays(hf, cx, cz, LOD_STEPS[lod]), parts = splitAtHoles(P, indices, holes) ?? [indices, []];
+      assert.equal(parts[0].length + parts[1].length, indices.length, `${cx}_${cz}: triangles lost`);
+      if (lod === 0) { all += indices.length; slow += parts[1].length; }
+      const [I] = parts;
+      for (let q = 0; q < I.length; q += 3) for (const [a, b, c] of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]]) {
+        const [x, y, z] = [0, 1, 2].map((k) => a * P[I[q] * 3 + k] + b * P[I[q + 1] * 3 + k] + c * P[I[q + 2] * 3 + k]);
+        if (cutAt(holes, x, y, z)) assert.fail(`${cx}_${cz} lod ${lod}: ground at ${x.toFixed(1)}, ${z.toFixed(1)} is not cut`);
+      }
+    }
+  }
+  assert.ok(squares >= 20 && slow > 100 && slow < all * 0.06, `${((100 * slow) / all).toFixed(1)} % of the ground in ${squares} squares discards`);
+});
+
+// ---- w15: the stairs down to the pedestrian underpasses are open cuts, not slabs on the pavement
+const UNDER = data.stairwells.filter((w) => w.underpass);
+/** [u, v] in the open part of a cut, `m` metres clear of its walls */
+function* openPart(w, m, step = 0.4) {
+  const F = wellFrame(w), end = Math.min(F.cover, F.L);
+  for (let u = m; u <= end - m; u += step) for (let v = -F.inner + m; v <= F.inner - m; v += step) yield [u, v, F];
+}
+
+test('underpass stairs: thirteen cuts at six places, no metro sign, the ground level round them', () => {
+  assert.equal(UNDER.length, 13);
+  for (const n of ['Saint-François ouest', 'Saint-François est', 'Chauderon', 'Jumelles', 'Riponne nord', 'Vigie', 'Bellerive']) assert.ok(UNDER.some((w) => w.name.startsWith(n)), n);
+  assert.ok(!signKeys(data).some((k) => UNDER.some((w) => JSON.stringify(k).includes(w.name))), 'no sign for an underpass');
+  for (const w of UNDER) {
+    assert.ok(w.lines.length === 0 && !w.totem && !w.canopy, `${w.name}: metro furniture`);
+    const F = wellFrame(w), end = Math.min(F.cover, F.L);
+    // the 2 m survey must not dip beside the parapet (it used to show the pit as a hollow)
+    if (w.part || w.name === 'Saint-François ouest, Petit-Chêne') continue;
+    for (const sd of [-1, 1]) for (let u = 0; u <= end; u += 0.5) {
+      const [x, z] = F.at(u, sd * (F.hw + 0.5)), d = hf.getHeight(x, z) - F.rim(u, sd);
+      assert.ok(Math.abs(d) < 0.6, `${w.name}: ground ${d.toFixed(2)} m off the rim at ${u} m, side ${sd}`);
+    }
+  }
+});
+
+test('underpass stairs: no paving, street or path drawn over an opening, and the ground is cut there', async () => {
+  const [ab, roads] = await Promise.all([assets.loadBinary('roads/areas.bin.gz'), assets.loadJSON('roads/roads.json')]);
+  const areas = decodeAreas(ab), bad = [];
+  const pts = UNDER.flatMap((w) => [...openPart(w, 0.25)].map(([u, v, F]) => ({ w, u, v, p: F.at(u, v) })));
+  assert.ok(pts.length > 600);
+  let tris = 0;
+  for (const g of Object.values(areas)) for (let t = 0; t < g.idx.length; t += 3) {
+    const q = [0, 1, 2].map((k) => [g.xz[2 * g.idx[t + k]] / 20, g.xz[2 * g.idx[t + k] + 1] / 20]);
+    tris++;
+    for (const { w, u, v, p } of pts) {
+      if (p[0] < Math.min(q[0][0], q[1][0], q[2][0]) || p[0] > Math.max(q[0][0], q[1][0], q[2][0]) || p[1] < Math.min(q[0][1], q[1][1], q[2][1]) || p[1] > Math.max(q[0][1], q[1][1], q[2][1])) continue;
+      const e = (a, b) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), s = [e(q[0], q[1]), e(q[1], q[2]), e(q[2], q[0])];
+      if (s.every((x) => x > 1e-6) || s.every((x) => x < -1e-6)) bad.push(`${w.name}: a square covers ${u.toFixed(1)}, ${v.toFixed(1)}`);
+    }
+  }
+  assert.ok(tris > 1000, `${tris} triangles read`);
+  assert.deepEqual(bad.slice(0, 5), []);
+  // streets and paths: only the stairs they replace run into a cut, and those are not drawn
+  const own = new Set(UNDER.flatMap((w) => w.ways ?? []));
+  for (const id of own) assert.ok(HERO_SURFACES.has(id), `way ${id} is drawn by the streets`);
+  for (const way of roads.ways) {
+    if (own.has(way.id) || way.tunnel || HERO_SURFACES.has(way.id)) continue;
+    for (let i = 0; i + 3 < way.pts.length; i += 2) {
+      const [x0, z0, x1, z1] = way.pts.slice(i, i + 4), n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3);
+      for (const w of UNDER) {
+        if (Math.min(x0, x1) > w.a[0] + 25 || Math.max(x0, x1) < w.a[0] - 25 || Math.min(z0, z1) > w.a[1] + 25 || Math.max(z0, z1) < w.a[1] - 25) continue;
+        const F = wellFrame(w);
+        for (let k = 0; k <= n; k++) {
+          const x = x0 + ((x1 - x0) * k) / n - w.a[0], z = z0 + ((z1 - z0) * k) / n - w.a[1], u = x * F.tx + z * F.tz, v = x * F.rx + z * F.rz;
+          if (u > 0.9 && u < Math.min(F.cover, F.L) - 0.6 && Math.abs(v) < F.hw - 0.1) bad.push(`${w.name}: way ${way.id} (${way.hw ?? way.kind ?? ''}) crosses at ${u.toFixed(1)}, ${v.toFixed(1)}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual([...new Set(bad)].slice(0, 8), []);
+});
+
+test('underpass stairs: ridden at from every side, a rider stays out of the cut and gets away again', async () => {
+  const { world, heightfield } = await loadWorld();
+  const H = (x, z) => heightfield.getHeight(x, z), bad = [];
+  let runs = 0;
+  for (const w of UNDER) {
+    const F = wellFrame(w), end = Math.min(F.cover, F.L);
+    const mouth = (e) => e === 'open' || e === 'join';
+    const starts = [];
+    for (const sd of [-1, 1]) for (const f of [0.2, 0.5, 0.8]) starts.push([end * f, sd * (F.hw + 4), 0, -sd]);
+    for (const f of [-0.6, 0, 0.6]) { if (!mouth(w.ends[0])) starts.push([-4, f * F.inner, 1, 0]); if (!mouth(w.ends[1])) starts.push([end + 4, f * F.inner, -1, 0]); }
+    for (const [u, v, du, dv] of starts) {
+      const [x, z] = F.at(u, v), hx = F.tx * du + F.rx * dv, hz = F.tz * du + F.rz * dv, h = Math.atan2(hx, -hz);
+      const y = H(x, z);
+      if (world.collide(x, z, 0.5, y, {}).hit) continue; // a house, another cut or a wall stands there
+      if (UNDER.some((q) => { const Q = wellFrame(q), dx = x - q.a[0], dz = z - q.a[1], a = dx * Q.tx + dz * Q.tz, b = dx * Q.rx + dz * Q.rz; return a > -0.5 && a < Q.L + 0.5 && Math.abs(b) < Q.hw + 0.5; })) continue;
+      const st = createBikeState({ x, z, heading: h }, world);
+      placeOn(st, world, heightfield, x, z, h, y);
+      runs++;
+      const inside = () => UNDER.some((q) => { const Q = wellFrame(q), dx = st.x - q.a[0], dz = st.z - q.a[1], a = dx * Q.tx + dz * Q.tz, b = dx * Q.rx + dz * Q.rz; return a > 0.3 && a < Math.min(Q.cover, Q.L) - 0.3 && Math.abs(b) < Q.inner && st.y > Q.floor(a) + 0.6; });
+      const at = `${w.name} from ${u.toFixed(1)}, ${v.toFixed(1)}`;
+      let hung = false;
+      for (let t = 0; t < 4; t += STEP) { stepBike(st, { throttle: 1, steer: 0 }, STEP, world); hung ||= inside(); }
+      if (hung) { bad.push(`${at}: over the opening`); continue; }
+      // then backwards and away
+      const x1 = st.x, z1 = st.z;
+      let far = 0;
+      for (let t = 0; t < 9 && far < 2; t += STEP) { stepBike(st, t < 3 ? { throttle: -1, steer: 0.5 } : { throttle: 1, steer: 1 }, STEP, world); far = Math.max(far, Math.hypot(st.x - x1, st.z - z1)); }
+      if (far < 2) bad.push(`${at}: stuck at ${x1.toFixed(1)}, ${z1.toFixed(1)} (${st.lastHit?.id})`);
+    }
+  }
+  assert.ok(runs > 50, `${runs} rides`);
+  assert.deepEqual(bad, []);
 });

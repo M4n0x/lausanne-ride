@@ -103,3 +103,24 @@ test('corridors: no wall crosses a way that runs through the station', () => {
   }
   assert.equal(hits, 0);
 });
+
+test('indoor passages: doors at both ends, nothing in the vestibules of the hall (w17)', () => {
+  const { walls, ceil, doors } = D.interior, H = D.station.hall;
+  assert.ok(doors.length >= 6);
+  const vest = (u, v) => u > H.u0 && u < H.u1 && (v < H.vN + 5 || v > H.vS - 5);
+  for (const [ua, va, ub, vb] of [...walls, ...ceil]) assert.ok(!vest((ua + ub) / 2, (va + vb) / 2), `${ua}, ${va} stands in a vestibule`);
+  // every edge of the ceiling's outline is a wall or a door: no way to look out into the hollow building
+  const cells = new Set(), G = 0.5, key = (i, j) => `${i},${j}`;
+  for (const [ua, va, ub] of ceil) for (let i = Math.round(ua / G); i < Math.round(ub / G); i++) cells.add(key(i, Math.round(va / G)));
+  const edges = new Set();
+  for (const [ua, va, ub, vb] of [...walls, ...doors]) {
+    const flat = va === vb, a = Math.round((flat ? ua : va) / G), b = Math.round((flat ? ub : vb) / G), c = Math.round((flat ? va : ua) / G);
+    for (let i = a; i < b; i++) edges.add(`${flat ? 'h' : 'v'}${flat ? key(i, c) : key(c, i)}`);
+  }
+  for (const k of cells) {
+    const [i, j] = k.split(',').map(Number);
+    for (const [n, e] of [[key(i, j - 1), `h${key(i, j)}`], [key(i, j + 1), `h${key(i, j + 1)}`], [key(i - 1, j), `v${key(i, j)}`], [key(i + 1, j), `v${key(i + 1, j)}`]]) {
+      assert.ok(cells.has(n) || edges.has(e), `open edge at ${i * G}, ${j * G}`);
+    }
+  }
+});

@@ -27,7 +27,7 @@ const MATS = {
   stone: { set: 'facade-molasse', size: 2.4, mean: [0.5313, 0.5255, 0.4823], roughness: 0.92, shadow: true },
   roof: { set: 'roof-tiles', size: 2.0, mean: [0.2815, 0.1051, 0.0541], roughness: 0.85, shadow: true },
   paint: { roughness: 0.62, metalness: 0.15, shadow: true },
-  glass: { roughness: 0.07, metalness: 0.0, envMapIntensity: 1.4, shadow: false },
+  glass: { roughness: 0.07, metalness: 0.0, envMapIntensity: 1.4, shadow: true },
 };
 
 // Masonry joints and per-block tone, read from the vertex attribute `pat` (geom.js) and the metre UVs.
@@ -107,6 +107,10 @@ function createMaterials(ctx) {
     if (d.envMapIntensity) m.envMapIntensity = d.envMapIntensity;
     m.name = `hero-palud:${name}`;
     if (name === 'stone') stoneShader(m);
+    if (name === 'roof') { // the ambient light of the generic roofs (buildings/facade.js FRAG_AO)
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 2.3;'); };
+      m.customProgramCacheKey = () => 'hero-palud-roof-v1';
+    }
     mats[name] = m;
     if (d.set) {
       pbrMaps(ctx, m, d.set, {

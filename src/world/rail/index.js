@@ -102,6 +102,7 @@ async function build(ctx, root, data, timings) {
       const m = new THREE.Mesh(g, mesh.material);
       m.name = mesh.name; m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder;
       m.layers.mask = mesh.layers.mask; m.matrixAutoUpdate = false;
+      m.userData.soon = true; // ballast and rails: 150 ms each for the driver on a first visit (core/warm.js)
       disposables.push(g);
       group.add(m);
     }

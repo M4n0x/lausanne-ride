@@ -1,0 +1,187 @@
+[
+  {
+    "name": "v-w13-01-cobble-cliff-chase",
+    "teleport": [4.8, -888.8, 2.12],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-01-cobble-cliff-cam",
+    "cam": [0, 507, -882, 8, 504, -894],
+    "wait": 1500
+  },
+  {
+    "name": "v-w13-01-hillside-p036",
+    "teleport": [378.8, -1107.8, -0.621],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-02-deux-marches",
+    "teleport": [-11.3, -1140.1, 0.448],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-02-footbridge",
+    "teleport": [352.0, -1109.9, 1.233],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-03-barre-west-chase",
+    "teleport": [100.7, -1265.7, 1.571],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-03-barre-west-cam",
+    "cam": [108, 521, -1266, 130, 519, -1266],
+    "wait": 1500
+  },
+  {
+    "name": "v-w13-03-barre-inside",
+    "teleport": [148.0, -1263.0, 1.57],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-03-barre-east-chase",
+    "teleport": [199.0, -1259.9, -1.439],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-04-universite-stairs",
+    "teleport": [127.1, -1211.8, 0.939],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-04-riponne-crosswalk",
+    "teleport": [-99.3, -1051.2, -2.706],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-05-esplanade-parapet",
+    "teleport": [106.9, -1172.7, -2.822],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-06-tour-setup",
+    "teleport": [-322.0, -1031.9, -1.116],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-06-tour-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-07-stlaurent-setup",
+    "teleport": [-318.5, -988.8, 2.273],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-07-stlaurent-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-08-pierreviret-setup",
+    "teleport": [51.3, -849.7, 2.229],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-08-pierreviret-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-09-bugnon-setup",
+    "teleport": [532.3, -851.6, 0.121],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-09-bugnon-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-10-eveche-setup",
+    "teleport": [132.9, -832.1, -2.203],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-10-eveche-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-10-riponne-west",
+    "cam": [-78, 505, -1065, -110, 506, -1050],
+    "wait": 1500
+  },
+  {
+    "name": "v-w13-11-bessieres-north",
+    "teleport": [155.0, -817.0, 2.35],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-12-cathedrale-setup",
+    "teleport": [57.7, -926.4, -3.123],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-12-cathedrale-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-13-curtat-ped",
+    "teleport": [231.4, -965.7, 0.2],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-14-bugnon-wall-setup",
+    "teleport": [546.0, -1234.5, 0.254],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-14-bugnon-wall-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "cu-cathedrale-west",
+    "cam": [25, 534, -905, 60, 542, -912],
+    "wait": 1500
+  },
+  {
+    "name": "cu-rumine-wide",
+    "cam": [-68, 510, -1070, -12, 516, -1048],
+    "wait": 1500
+  },
+  {
+    "name": "cu-passage-hdv",
+    "teleport": [-81.1, -845.3, 0.983],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "cu-riponne-underpass",
+    "cam": [-95, 505, -1005, -75, 500, -1025],
+    "wait": 1500
+  }
+]

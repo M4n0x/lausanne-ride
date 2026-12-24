@@ -1,0 +1,80 @@
+[
+  {
+    "id": "flon-w13-01",
+    "status": "fixed",
+    "note": "Both the ~0.7 m north Grand-Pont deck step and south vertical drop notch are completely gone; articulated trolleybuses ride smoothly on a continuous deck with an extended left parapet railing.",
+    "image": "verify/v-flon-w13-01-north.png"
+  },
+  {
+    "id": "flon-w13-02",
+    "status": "improved",
+    "note": "The giant five-peak zigzag retaining wall above Place de l'Europe is completely fixed, though jagged rocky/mossy terrain blocks still burst past retaining walls on Montbenon (p045) and Passerelle du Grand-Pont (cu-passerelle-grand-pont).",
+    "image": "verify/v-flon-w13-02.png"
+  },
+  {
+    "id": "flon-w13-03",
+    "status": "fixed",
+    "note": "The deep unguarded rocky pit beside the Interface Flon red lift tower and the torn tram-track paving polygons are completely gone, replaced by a clean flat terrace and trees.",
+    "image": "verify/v-flon-w13-03.png"
+  },
+  {
+    "id": "flon-w13-04",
+    "status": "improved",
+    "note": "Portes Saint-François and Place de l'Europe sidewalks are now flat and clean, though smaller triangular sidewalk terrain mounds still erupt on Rue des Côtes-de-Montbenon (p036) and Avenue Louis-Ruchonnet (p051-left).",
+    "image": "verify/v-flon-w13-04.png"
+  },
+  {
+    "id": "flon-w13-05",
+    "status": "improved",
+    "note": "The detached hollow turret and curved roof sliver above Rue du Grand-Pont south are gone and a right column was added, but ~5 m of the flat white roof slab still cantilevers unsupported into mid-air, and the wide Chemin de Mornex slatted canopy still floats unsupported pierced by a tree.",
+    "image": "verify/v-flon-w13-05.png"
+  },
+  {
+    "id": "flon-w13-06",
+    "status": "fixed",
+    "note": "The diagonal ~30 cm asphalt step on Rue du Petit-Chêne and warped ridge on Chemin des Charmettes are gone, replaced by a smooth paved grade and continuous concrete parapet.",
+    "image": "verify/v-flon-w13-06.png"
+  },
+  {
+    "id": "flon-w13-07",
+    "status": "not_fixed",
+    "note": "Montbenon footways still perch the rider directly atop a narrow concrete parapet wall overlooking a sheer drop (v-flon-w13-07) and trap the rider inside a 0.8 m-wide sheer vertical canyon forcing the camera straight down (p055).",
+    "image": "verify/v-flon-w13-07.png"
+  },
+  {
+    "id": "flon-w13-08",
+    "status": "fixed",
+    "note": "The dark-grey rocky terrain cliff engulfing Ruelle du Grand-Pont beside the Grand-Pont stone arches is completely cleared, leaving a clean open plaza and glazed storefronts.",
+    "image": "verify/v-flon-w13-08.png"
+  },
+  {
+    "id": "flon-w13-09",
+    "status": "not_fixed",
+    "note": "Allée Ernest-Ansermet at (-669.6, -704.8) still routes the bicycle nose-first into a dead-end building alcove against a ground-floor window wall.",
+    "image": "verify/v-flon-w13-09.png"
+  },
+  {
+    "id": "flon-w13-10",
+    "status": "fixed",
+    "note": "On Esplanade de Montbenon, the stone drinking fountain has been moved off the cobblestone path onto the grass verge and no tree trunks grow through the circular reflecting pool rim or water basin.",
+    "image": "verify/v-flon-w13-10.png"
+  },
+  {
+    "id": "flon-w13-11",
+    "status": "fixed",
+    "note": "The two tall freestanding blank concrete monolith slabs blocking the doors on Chemin de Mornex are completely removed.",
+    "image": "verify/v-flon-w13-11.png"
+  },
+  {
+    "id": "flon-w13-12",
+    "status": "fixed",
+    "note": "On Rue du Grand-Pont, '7 KINGS CURRY', 'Dubai Fast Food', and 'SIAM THAÏ FOOD LAUSANNE' now sit cleanly on separate orange awning bays with no overlapping text, and the diagonal stucco wedge is gone.",
+    "image": "verify/v-flon-w13-12.png"
+  },
+  {
+    "id": "flon-w13-13",
+    "status": "fixed",
+    "note": "The protruding blank grey box blocking the ground-floor arched arcade along Rue de Genève is completely removed, revealing clean tall glazed arched windows.",
+    "image": "verify/v-flon-w13-13.png"
+  }
+]

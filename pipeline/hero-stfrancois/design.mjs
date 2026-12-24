@@ -133,8 +133,15 @@ const bcv = {
   // - an LOD2 partition 0.6 m inside the west mouth (x ≈ 11.6–12.2, up to 490.19) leaves only a 1.7 m door
   //   across the carriageway, with sky slits beside it → dropped (trimWall);
   // - the passage ceiling is a downward face, which the pipeline drops with the roof undersides → a stone
-  //   soffit from the west head (490.18) to the east head (491.46) (extras).
+  //   soffit from the west head (490.2) to the east head (491.44) (extras), its edges a few cm above the heads and
+  //   behind the facades: 2 cm below, it left a slit of sky over the lintel (visual QA gare-w15-17);
+  // - the east face lacks the triangle between its passage head (491.44) and the 501.91 eave → added back.
   fixFacet(f) {
+    if (is(f, { hd: 94, at: [28.7, -523.2], r: 1.5 })) {
+      const [nx, nz] = f.n;
+      for (const [x, y, z] of [[28.26, 501.91, -516.95], [28.62, 491.44, -521.6], [29.21, 501.91, -529.44]]) f.tris.push(Math.round((x * nz - z * nx) * 100), Math.round(y * 100));
+      return;
+    }
     if (!is(f, { hd: 274, at: [11.2, -524.6], r: 1.5 })) return;
     const [nx, nz] = f.n;
     const S = ([x, z]) => Math.round((x * nz - z * nx) * 100);
@@ -144,10 +151,11 @@ const bcv = {
   extras() {
     return [
       { kind: 'dome', x: 25.6, z: -542.6, y0: 524.6, r: 3.2, h: 2.1 },
-      { kind: 'soffit', pts: [[11.3, 490.18, -526.7], [10.8, 490.18, -519.6], [28.4, 491.46, -518.6], [28.9, 491.46, -525.7]] },
-      // jamb reveals: the west-mouth jambs and the passage side walls don't quite meet (sky slits beside the mouth)
-      { kind: 'soffit', pts: [[10.9, 484.5, -526.68], [12.4, 484.5, -526.58], [12.4, 490.3, -526.58], [10.9, 490.3, -526.68]] },
-      { kind: 'soffit', pts: [[10.4, 484.5, -519.6], [11.9, 484.5, -519.68], [11.9, 490.3, -519.68], [10.4, 490.3, -519.6]] },
+      { kind: 'soffit', pts: [[11.38, 490.24, -526.7], [10.84, 490.24, -519.6], [28.36, 491.48, -518.6], [28.86, 491.48, -525.7]] },
+      // jamb reveals: the west-mouth jambs and the passage side walls don't quite meet (sky slits beside the mouth);
+      // they begin behind the facade, further out they stood in front of it as two fins
+      { kind: 'soffit', pts: [[11.36, 484.5, -526.66], [12.4, 484.5, -526.58], [12.4, 490.3, -526.58], [11.36, 490.3, -526.66]] },
+      { kind: 'soffit', pts: [[10.83, 484.5, -519.62], [11.9, 484.5, -519.68], [11.9, 490.3, -519.68], [10.83, 490.3, -519.62]] },
     ];
   },
 };

@@ -5,6 +5,7 @@
 //   so no normals are stored and back faces (roof overhangs seen from below) still light correctly.
 // Per-vertex info byte = kind << 6 | seed:  kind 0 roof, 1 wall with windows, 2 plain wall, 3 sandstone
 // (cathedral, Château Saint-Maire, other historic stone — no modern windows, masonry courses instead).
+// Roof colours, chimneys and dormers: roofs.js, applied to every chunk right after decoding.
 // The facade shader (windows snapped per wall, ground floor / shopfronts, shed roofs) lives in facade.js.
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadMaybeGz } from './load.js';
@@ -14,6 +15,7 @@ import { createDetails } from './details.js';
 import { createShopfronts } from './shopfronts.js';
 import { inRing, partsById } from './hide.js';
 import { loadPbrImages } from '../../core/pbr.js';
+import { ROOF_FILE, parseRoofs, dressRoofs, createRoofEdges } from './roofs.js';
 
 const FILE = 'buildings/buildings.bin.gz';
 
@@ -36,7 +38,7 @@ function parseHeader(buf) {
 //           big aerial one (half-size > PROXY_MIN_HALF, texel ≥ 0.7 m). Proxies live on SHADOW_PROXY_LAYER (the sky's far
 //           cascade draws only those) and, while aerial, also on SHADOW_LAYER (near cascades); the main camera never draws them.
 // Building replacement (ARCHITECTURE §5.6): header chunk.bld = [[footprint id, triStart, triCount], ...] (one run per
-// building); the triangles of ctx.hiddenBuildings are dropped from all four index buffers (and the details), at build
+// building, and a second one for the parts roofs.js adds to its roof); the triangles of ctx.hiddenBuildings are dropped from all four index buffers (and the details), at build
 // time and again on the 'buildings:hidden' event. Colliders are a separate file and never change.
 const GROUP = 2;
 const FAR_DIST = 900;
@@ -115,7 +117,9 @@ export default {
     const { THREE, assets, scene } = ctx;
     const t0 = performance.now();
     ctx.progress('layer:buildings', 0.05, 'Bâtiments');
-    const [buf] = await Promise.all([loadMaybeGz(assets, FILE), MeshoptDecoder.ready]);
+    const [buf, roofs] = await Promise.all([loadMaybeGz(assets, FILE),
+      loadMaybeGz(assets, ROOF_FILE).then(parseRoofs).catch((e) => { console.warn('[buildings] roofs unavailable', e?.message || e); return null; }),
+      MeshoptDecoder.ready]);
     const tLoad = performance.now();
     const { header, blobOffset } = parseHeader(buf);
     const bytes = new Uint8Array(buf);
@@ -157,8 +161,9 @@ export default {
       MeshoptDecoder.decodeIndexBuffer(new Uint8Array(idx.buffer), c.tris * 3, c.indexSize, src(c.idx));
       const key = `${Math.floor(c.cx / GROUP)},${Math.floor(c.cz / GROUP)}`;
       if (!buckets.has(key)) buckets.set(key, []);
-      buckets.get(key).push({ c, pos, col, ext, idx });
-      tris += c.tris;
+      const part = roofs ? dressRoofs({ c, pos, col, ext, idx }, roofs.looks) : { c, pos, col, ext, idx };
+      buckets.get(key).push(part);
+      tris += part.c.tris;
       await yieldMaybe(0.1 + 0.4 * (i / header.chunks.length));
     }
 
@@ -188,6 +193,7 @@ export default {
       const bldRuns = [];
       for (let k = 0; k < parts.length; k++) for (const [id, s0, n] of parts[k].c.bld || []) bldRuns.push(id, m.ranges[k][0] / 3 + s0, n);
       const areas = triAreas(m.pos, m.idx, scale);
+      parts.forEach((p, k) => { if (p.sizes) areas.set(p.sizes[1], m.ranges[k][0] / 3 + p.sizes[0]); });   // a roof part goes as a whole
       const ib = new THREE.InterleavedBuffer(m.pos, 4);
       const pAttr = new THREE.InterleavedBufferAttribute(ib, 3, 0, false);
       const uAttr = new THREE.InterleavedBufferAttribute(ib, 1, 3, false);
@@ -347,6 +353,7 @@ export default {
       }
       hiddenStats.buildings = nb; hiddenStats.triangles = nt; hiddenStats.partTriangles = np;
       details?.invalidate?.();
+      roofEdges?.invalidate?.();
       shopfronts?.invalidate?.();
       // part-hiding is live: tell the hero layers (hero-palud waits for this or for layer.hiddenParts)
       if (partIds.size) ctx.events?.emit?.('buildings:parts-applied', { ids: [...partIds], triangles: np });
@@ -376,12 +383,15 @@ export default {
       }
     }
     // ---- after `ready`: PBR detail sets + balconies / awnings
-    let lateStarted = false, details = null, pbr = null, shopfronts = null;
+    let lateStarted = false, details = null, pbr = null, shopfronts = null, roofEdges = null;
     function startLate(c) {
       lateStarted = true;
       setTimeout(() => {
         loadFacadePbr(c, shared, loadPbrImages).then((r) => { pbr = r; }).catch((e) => console.warn('[buildings] facade PBR unavailable', e));
-        createDetails(c, (rel) => loadMaybeGz(assets, rel), shadows).then((d) => { details = d; }).catch((e) => console.warn('[buildings] details', e));
+        createDetails(c, (rel) => loadMaybeGz(assets, rel), shadows).then((d) => {
+          details = d;
+          if (d && roofs) roofEdges = createRoofEdges(c, groups, roofs.looks, d.balconies.material);
+        }).catch((e) => console.warn('[buildings] details', e));
         createShopfronts(c, (rel) => loadMaybeGz(assets, rel), shadows).then((s) => { shopfronts = s; }).catch((e) => console.warn('[buildings] shopfronts', e));
       }, 1000);
     }
@@ -393,6 +403,7 @@ export default {
       refreshImagery(c);
       if (!lateStarted && c.state && c.state !== 'loading') startLate(c);
       details?.update(dt, c);
+      roofEdges?.update(c);
       shopfronts?.update(dt, c);
       const cp = c.camera.getWorldPosition(camPos);
       pv.multiplyMatrices(c.camera.projectionMatrix, c.camera.matrixWorldInverse);
@@ -436,6 +447,7 @@ export default {
       stats,
       groups,
       get details() { return details; },
+      get roofEdges() { return roofEdges; },
       get shopfronts() { return shopfronts; },
       get pbr() { return pbr; },
       /** §5.6 partial hiding (ctx.hiddenBuildingParts) is supported; 'buildings:parts-applied' follows each apply. */
@@ -448,6 +460,7 @@ export default {
         offHidden?.();
         for (const g of groups) { g.full.dispose(); g.far.dispose(); g.shadow.dispose(); g.shadowFar.dispose(); for (const cm of g.casters) cm.geometry.dispose(); }
         for (const m of materials) m.dispose();
+        roofEdges?.dispose();
         details?.dispose();
         shopfronts?.dispose();
       },

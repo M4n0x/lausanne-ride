@@ -92,7 +92,8 @@ test('facade: shader hooks all apply to MeshStandardMaterial (one material, one 
   for (const s of ['float bFacade', 'diffuseColor.rgb *= bAlbedo', 'roughnessFactor = bRough', 'reflectedLight.indirectDiffuse *= bAO', 'normal = normalize((viewMatrix']) {
     assert.ok(shader.fragmentShader.includes(s), s);
   }
-  assert.ok(mat.side === THREE.DoubleSide && mat.shadowSide === THREE.BackSide);
+  assert.equal(mat.side, THREE.DoubleSide);
+  assert.equal(mat.shadowSide, null, 'core/warm.js sets which sides cast, for all architecture (w16)');
   assert.ok(mat.customProgramCacheKey().startsWith('buildings-facade'));
 });
 

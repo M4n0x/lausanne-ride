@@ -5,6 +5,7 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { parseProps, PROPS_FILE } from '../src/world/props/format.js';
 import { registerColliders } from '../src/world/props/colliders.js';
+import { parseHedges } from '../src/world/grass/format.js';
 
 const data = parseProps(await assets.loadJSON(PROPS_FILE));
 const roads = await assets.loadJSON('roads/roads.json');
@@ -161,4 +162,24 @@ test('benches and drinking fountains stand beside a path, not on it', () => {
   assert.ok(onPath.length <= 3, `${onPath.length} benches on a path, e.g. ${JSON.stringify(onPath.slice(0, 3))}`);
   const blocked = data.fountains.filter((f) => f.r < 1 && near(f.x, f.z, 2).some(([d]) => d < f.r + 0.4));
   assert.ok(blocked.length <= 3, `${blocked.length} drinking fountains across a path, e.g. ${JSON.stringify(blocked.slice(0, 3))}`);
+});
+
+test('bus stop totems stand level with their street, posts clear of the hedges (w17)', async () => {
+  const hf = await Heightfield.load();
+  const ways = roads.ways.filter((w) => !w.tunnel && !['footway', 'path', 'pedestrian', 'steps', 'platform', 'corridor', 'elevator', 'cycleway'].includes(w.kind));
+  for (const s of data.stops) {
+    let dh = Infinity;       // the best level street within reach of the totem
+    for (const w of ways) for (let i = 0; i + 3 < w.pts.length; i += 2) {
+      const [ax, az, bx, bz] = w.pts.slice(i, i + 4);
+      if (segDist(s.x, s.z, ax, az, bx, bz) > w.width / 2 + 4.5) continue;
+      const l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1, t = Math.max(0, Math.min(1, ((s.x - ax) * (bx - ax) + (s.z - az) * (bz - az)) / l2));
+      dh = Math.min(dh, Math.abs(hf.getHeight(ax + (bx - ax) * t, az + (bz - az) * t) - hf.getHeight(s.x, s.z)));
+    }
+    assert.ok(dh < 0.9, `totem at (${s.x}, ${s.z}) is ${dh.toFixed(1)} m off its street's height`);
+  }
+  const hedges = parseHedges(await assets.loadBinary('grass/hedges.bin.gz'));
+  for (const k of ['stops', 'signals', 'roadsigns', 'bins']) for (const p of data[k]) {
+    const h = hedges.find((g) => segDist(p.x, p.z, g.x0, g.z0, g.x1, g.z1) < g.width / 2);
+    assert.ok(!h, `${k} at (${p.x}, ${p.z}) stands in a hedge`);
+  }
 });

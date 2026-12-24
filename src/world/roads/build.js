@@ -27,7 +27,7 @@ const MOTOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 
   'living_street', 'service', 'busway', 'primary_link', 'secondary_link', 'tertiary_link', 'road', 'track',
   'construction', 'trunk_link', 'motorway_link']);
 import { buildNamedBridge, bridgeLayout } from './bridges.js';
-import { buildMarkings, paintLine, maskGlyphs, PaintMask } from './markings.js';
+import { buildMarkings, paintLine, maskGlyphs, PaintMask, isZebra } from './markings.js';
 import { SurfaceGrid, paintField } from './surface.js';
 import { Patch, streetGround } from './drape.js';
 import { pieceOf } from '../walls/cut.js';
@@ -53,7 +53,7 @@ const hex = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255].map((v) => lin(v /
 export const COLORS = {
   white: hex(0xf0f0ea), yellow: hex(0xf2c12e),
   stone: hex(0xb8aa8c), stoneDark: hex(0x9a8d72), concrete: hex(0xb3afa7),
-  concreteDark: hex(0x8f8b84), metal: hex(0x3a3d41), deck: hex(0x8f8b85),
+  concreteDark: hex(0x8f8b84), door: hex(0x4b4038), metal: hex(0x3a3d41), deck: hex(0x8f8b85),
   // Wave 6 bridges: tints over the PBR stone / concrete (1 = as calibrated) and paint colours
   // (ashlar is pale dressed stone since QA w11 flon-14: its tints sit close to 1)
   tint: [1, 1, 1], impost: [1.14, 1.13, 1.1], coping: [1.1, 1.09, 1.07], fascia: [1.75, 1.75, 1.72],
@@ -166,6 +166,24 @@ export function trimPolyline(pts, a, b) {
   const out = [...at(s0)];
   for (let i = 1; i < n - 1; i++) if (cum[i] > s0 + 0.05 && cum[i] < s1 - 0.05) out.push(pts[2 * i], pts[2 * i + 1]);
   out.push(...at(s1));
+  return out;
+}
+
+/** A way on a deck that a stair comes up through (bridges.json `notch`: [side, from, to, edge]) → its paving before the
+ *  opening, beside it and after it: [{ pts, ys, width }]. */
+export function roundNotch(pts, ys, width, [side, from, to, edge]) {
+  const pl = polyline(pts, ys), hw = width / 2;
+  const beside = side > 0 ? [-hw, edge - 0.05] : [edge + 0.05, hw];
+  return [deckPiece(pl, 0, from, -hw, hw), deckPiece(pl, from, to, ...beside), deckPiece(pl, to, pl.L, -hw, hw)];
+}
+
+/** The paving of a deck from `a` to `b` m along it, between `u0` and `u1` across: { pts, ys, width }. */
+function deckPiece(pl, a, b, u0, u1) {
+  const out = { pts: [], ys: [], width: u1 - u0 }, u = (u0 + u1) / 2, q = {};
+  const put = (t) => { pl.at(t, q); out.pts.push(q.x - q.tz * u, q.z + q.tx * u); out.ys.push(q.y); };
+  put(a);
+  for (let i = 1; i < pl.n - 1; i++) if (pl.s[i] > a + 0.05 && pl.s[i] < b - 0.05) put(pl.s[i]);
+  put(b);
   return out;
 }
 
@@ -519,7 +537,9 @@ export function stairs(geo, hf, pts, ys, width, stepCount) {
     // QA w11 slopes-09 "floating flights with no stringers"; w14: also where a level tread hangs clear
     // along its whole side on a cross slope, a slab in the air at CHUV's metro doors)
     for (const [ax, az, bx, bz, y, sgn] of [[a.xl, a.zl, b.xl, b.zl, yl, 1], [a.xr, a.zr, b.xr, b.zr, yr, -1]]) {
-      const ga = hf.getHeight(ax, az), gb = hf.getHeight(bx, bz);
+      // (a flight on a bridge is as thick as its treads: its slab carries it, nothing goes down to the ground)
+      const lo = ys ? Math.min(a.hl, b.hl) - 0.1 : -Infinity;
+      const ga = Math.max(lo, hf.getHeight(ax, az)), gb = Math.max(lo, hf.getHeight(bx, bz));
       if (y - Math.max(ga, gb) < SOLID_FROM && y - Math.min(ga, gb) < 0.4) continue;
       const nx = -a.tz * sgn, nz = a.tx * sgn;
       const j0 = geo.v(ax, y, az, nx, 0, nz, 0, 0.98, lv), j1 = geo.v(bx, y, bz, nx, 0, nz, 1, 0.98, lv);
@@ -527,7 +547,7 @@ export function stairs(geo, hf, pts, ys, width, stepCount) {
       const wx = (bz - az), wz = -(bx - ax);   // (b - a) × down, horizontal: the face normal of (j0, j1, j2)
       if (wx * nx + wz * nz >= 0) { geo.t(j0, j1, j2); geo.t(j1, j3, j2); } else { geo.t(j0, j2, j1); geo.t(j1, j2, j3); }
     }
-    const foot = (c, y) => Math.min(y, hf.getHeight(c.xl, c.zl), hf.getHeight(c.xr, c.zr), hf.getHeight(c.x, c.z)) - 0.05;
+    const foot = (c, y) => ys && y - hf.getHeight(c.x, c.z) > 1 ? y - 0.3 : Math.min(y, hf.getHeight(c.xl, c.zl), hf.getHeight(c.xr, c.zr), hf.getHeight(c.x, c.z)) - 0.05;
     if (k === 0) { const f = foot(a, Math.min(a.hl, b.hl) + o); riser(a, f, f, yl, yr); }
     if (k === n - 1) { const f = foot(b, Math.min(a.hl, b.hl) + o); riser(b, yl, yr, f, f); }
   }
@@ -556,6 +576,16 @@ export function decodeAreas(buf) {
   }
   return out;
 }
+
+// Steeper than this (56 degrees) the ground is a bank or the end of a wall, not a square: no paving on it, the ground itself
+// shows there as rock, grass or concrete (w16: slabs climbed the bank beside the Fraisse tunnel like a skate ramp)
+const PAVED = 0.56; // least y of the triangle's normal
+const paved = (geo, a, b, c) => {
+  const p = geo.pos, X = 3 * a, ux = p[3 * b] - p[X], uy = p[3 * b + 1] - p[X + 1], uz = p[3 * b + 2] - p[X + 2];
+  const vx = p[3 * c] - p[X], vy = p[3 * c + 1] - p[X + 1], vz = p[3 * c + 2] - p[X + 2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  return Math.abs(ny) >= PAVED * Math.hypot(nx, ny, nz);
+};
 
 export function areas(geo, hf, a, level) {
   const base = geo.n;
@@ -588,12 +618,12 @@ export function areas(geo, hf, a, level) {
             const y = hf.getHeight(x + (mx - p[0]) * res * q, z + (mz - p[1]) * res * q);
             return geo.v(x, y + off, z, nrm.x, nrm.y, nrm.z, 0, 0, level);
           });
-          for (let k = 1; k + 1 < ids.length; k++) geo.up(ids[0], ids[k], ids[k + 1]);
+          for (let k = 1; k + 1 < ids.length; k++) if (paved(geo, ids[0], ids[k], ids[k + 1])) geo.up(ids[0], ids[k], ids[k + 1]);
         }
         continue;
       }
     }
-    geo.t(base + V[0], base + V[1], base + V[2]);
+    if (paved(geo, base + V[0], base + V[1], base + V[2])) geo.t(base + V[0], base + V[1], base + V[2]);
   }
   geo.seed = 0;
 }
@@ -711,6 +741,74 @@ function ledgeShift(hf, X, Z, hw) {
   return true;
 }
 
+/** → (x, z, r) => the nearest carriageway segment on the ground (`decks`: on a bridge, with its level y0…y1) within its half width + r, or null. */
+function carriageways(roads, hints, decks = false) {
+  const car = new Grid(8);
+  for (const w of roads.ways) {
+    if (!MOTOR.has(w.kind) || !!w.bridge !== decks || w.tunnel || (decks && !w.ys)) continue;
+    const st = wayStyle(w, hints);
+    if (!st || st.type !== 'ribbon') continue;
+    const hw = w.width / 2;
+    for (let i = 0; i < w.pts.length / 2 - 1; i++) {
+      const x0 = w.pts[2 * i], z0 = w.pts[2 * i + 1], x1 = w.pts[2 * i + 2], z1 = w.pts[2 * i + 3];
+      const l = Math.hypot(x1 - x0, z1 - z0);
+      if (l < 1e-3) continue;
+      car.add(x0, z0, x1, z1, hw + 4, { id: w.id, x0, z0, x1, z1, hw, tx: (x1 - x0) / l, tz: (z1 - z0) / l, y0: w.ys?.[i], y1: w.ys?.[i + 1] });
+    }
+  }
+  return (x, z, r) => {
+    let best = null, bd = Infinity;
+    for (const sg of car.at(x, z) || []) {
+      const d = segDist(x, z, sg) - sg.hw;
+      if (d < r && d < bd) { bd = d; best = sg; }
+    }
+    return best;
+  };
+}
+
+/**
+ * Footbridges start where their way does, often on the middle of a street: slab and paving lay on the asphalt as a pale wedge (w17,
+ * Passerelle du Grand-Pont). They are drawn from the street's edge on.
+ * → { decks: Map(structure → the shorter one), ways: Map(way id → [m off its start, m off its end]) }
+ */
+export function offStreets(roads, hints, structures, hf) {
+  const onCar = carriageways(roads, hints), onDeck = carriageways(roads, hints, true), decks = new Map(), ways = new Map(), MOST = 8;
+  const byId = new Map(roads.ways.map((w) => [w.id, w]));
+  for (const st of structures) {
+    const foot = (st.ways || []).map((id) => byId.get(id)).filter((w) => w && w.ys);
+    if (st.outline || !foot.length || foot.some((w) => MOTOR.has(w.kind))) continue;
+    const chain = stationChain(st.stations), cut = [0, 0];
+    for (const end of [0, 1]) {
+      const on = (s) => {
+        const p = chain.at(end ? chain.L - s : s), level = Math.abs(hf.getHeight(p.x, p.z) - p.y) < 0.4;
+        return [p.uL, 0, p.uR].some((u) => {
+          const x = p.x + p.nx * u, z = p.z + p.nz * u, d = onDeck(x, z, -0.05);
+          return (level && onCar(x, z, -0.05)) || (d && Math.abs(d.y0 + (d.y1 - d.y0) * ((x - d.x0) * d.tx + (z - d.z0) * d.tz) / Math.hypot(d.x1 - d.x0, d.z1 - d.z0) - p.y) < 0.4);
+        });
+      };
+      let s = 0;
+      while (s < MOST && on(s)) s += 0.25;
+      if (s < MOST) cut[end] = s;
+    }
+    const [a, b] = cut;
+    if (!(a || b) || chain.L - a - b < 1) continue;
+    const S = [chain.at(a), ...chain.S.filter((q) => q.s > a + 0.05 && q.s < chain.L - b - 0.05), chain.at(chain.L - b)];
+    decks.set(st, {
+      ...st, stations: S.flatMap((q) => [q.x, q.z, q.y, q.uL, q.uR]), gaps: (st.gaps || []).map(([side, s0, s1]) => [side, s0 - a, s1 - a]),
+      ...(st.notch ? { notch: [st.notch[0], st.notch[1] - a, st.notch[2] - a, st.notch[3]] } : {}),
+    });
+    for (const w of foot) {
+      const off = [0, 0], n = w.pts.length;
+      for (const [q, x, z] of [[0, w.pts[0], w.pts[1]], [1, w.pts[n - 2], w.pts[n - 1]]]) {
+        if (a && Math.hypot(x - chain.S[0].x, z - chain.S[0].z) < 0.3) off[q] = a;
+        else if (b && Math.hypot(x - chain.S.at(-1).x, z - chain.S.at(-1).z) < 0.3) off[q] = b;
+      }
+      if (off[0] || off[1]) ways.set(w.id, off);
+    }
+  }
+  return { decks, ways };
+}
+
 /**
  * Foot ways drawn over a carriageway (QA w12 slopes-14 'sharp sidewalk wedges jut into the asphalt',
  * flon-25, gare-16): OSM sidewalks are often mapped 2–3 m from the road's centre line, inside our ribbon,
@@ -725,32 +823,12 @@ function ledgeShift(hf, X, Z, hw) {
  */
 const FOOT_FIT = new Set(['footway', 'path', 'cycleway', 'bridleway']);
 export function fitFootways(roads, hints, ground = null) {
-  const car = new Grid(8);
-  for (const w of roads.ways) {
-    if (!MOTOR.has(w.kind) || w.bridge || w.tunnel) continue;
-    const st = wayStyle(w, hints);
-    if (!st || st.type !== 'ribbon') continue;
-    const hw = w.width / 2;
-    for (let i = 0; i < w.pts.length / 2 - 1; i++) {
-      const x0 = w.pts[2 * i], z0 = w.pts[2 * i + 1], x1 = w.pts[2 * i + 2], z1 = w.pts[2 * i + 3];
-      const l = Math.hypot(x1 - x0, z1 - z0);
-      if (l < 1e-3) continue;
-      car.add(x0, z0, x1, z1, hw + 4, { id: w.id, x0, z0, x1, z1, hw, tx: (x1 - x0) / l, tz: (z1 - z0) / l });
-    }
-  }
-  // nearest carriageway segment within its half width + r (null if none)
-  const onCar = (x, z, r) => {
-    let best = null, bd = Infinity;
-    for (const sg of car.at(x, z) || []) {
-      const d = segDist(x, z, sg) - sg.hw;
-      if (d < r && d < bd) { bd = d; best = sg; }
-    }
-    return best;
-  };
-  // foot ways meeting at a node on the road continue across it (a crossing, QA w12 flon-16): ends kept
+  const onCar = carriageways(roads, hints);
+  // foot ways meeting at a node on the road continue across it (a crossing, QA w12 flon-16): ends kept.
+  // Footbridges start at the street's edge (offStreets): nothing crosses to them
   const footAt = new Map();
   for (const w of roads.ways) {
-    if (!(FOOT_FIT.has(w.kind) || w.kind === 'steps' || w.kind === 'pedestrian')) continue;
+    if (!(FOOT_FIT.has(w.kind) || w.kind === 'steps' || w.kind === 'pedestrian') || w.bridge) continue;
     for (const n of [w.nodes[0], w.nodes[w.nodes.length - 1]]) footAt.set(n, (footAt.get(n) || 0) + 1);
   }
   // paths at each node: [half width, unit direction, does it go on there?]
@@ -823,9 +901,11 @@ export function fitFootways(roads, hints, ground = null) {
         nx /= d; nz /= d;
         let need = sg.hw + hf + 0.15;
         if (need - d > 3) break;
-        if (ground) {                                         // not into a wall beside it: a narrow pavement
-          const wall = ledgeAt(ground, px, pz, nx, nz, d + hf - 0.25, need + hf);
-          if (wall) need = wall.a - LEDGE_ROOM - hf;
+        if (ground) {          // not into a wall beside it, nor round the corner of one just before or after (w17): a narrow pavement
+          for (const s of [0, -0.7, 0.7]) {
+            const wall = ledgeAt(ground, px + tx * s, pz + tz * s, nx, nz, d + hf - 0.25, need + hf);
+            if (wall) need = Math.min(need, wall.a - LEDGE_ROOM - hf);
+          }
           if (need <= d) break;
         }
         const x = px + nx * need, z = pz + nz * need;
@@ -1071,7 +1151,8 @@ export function abutmentRanges(struct, chain, hf) {
     return out;
   }
   const thick = struct.thick;
-  const lim = struct.style === 'arch' ? Infinity : 3.0;
+  // (under a surveyed footbridge it is open as soon as somebody fits through)
+  const lim = struct.style === 'arch' ? Infinity : struct.exact ? 1.6 : 3.0;
   const archRanges = struct.arches || [];
   const firstArch = archRanges.length ? archRanges[0][0] : Infinity;
   const lastArch = archRanges.length ? archRanges[archRanges.length - 1][1] : -Infinity;
@@ -1110,6 +1191,12 @@ export function railPoints(chain, run) {
   const pts = [chain.at(run[0])];
   for (const st of chain.S) if (st.s > run[0] + 1e-6 && st.s < run[1] - 1e-6) pts.push(st);
   pts.push(chain.at(run[1]));
+  // a straight, even stretch is one piece: leave out the stations within 1 cm of the line between their neighbours
+  const off = (p, a, b, k) => Math.abs(p[k] - a[k] - ((b[k] - a[k]) * (p.s - a.s)) / (b.s - a.s)) > 0.01;
+  for (let i = 1; i + 1 < pts.length;) {
+    const [a, p, b] = [pts[i - 1], pts[i], pts[i + 1]];
+    if (b.s - a.s > 0 && b.s - a.s < 24 && !['x', 'z', 'y', 'uL', 'uR', 'nx', 'nz'].some((k) => off(p, a, b, k))) pts.splice(i, 1); else i++;
+  }
   return pts;
 }
 
@@ -1117,6 +1204,42 @@ export function railPoints(chain, run) {
 export function inGap(struct, side, s0, s1) {
   for (const q of struct.gaps || []) if (q[0] === side && q[1] < s1 && q[2] > s0) return true;
   return false;
+}
+
+/** Closed ends of a deck (struct.ends): { st, out, kind } per end that has one, `out` = +-1 along the tangent, away from
+ *  the deck. 'door': the house it leads to; 'gate': a railing across (stairs or a roof nobody rides on from here).
+ *  struct.back: m the closing stands before the end, where that lies on the pavement it leads to. */
+export function closedEnds(struct, chain) {
+  const out = [], back = struct.back ?? 0;
+  if (struct.ends?.[0]) out.push({ st: back ? chain.at(back) : chain.S[0], out: -1, kind: struct.ends[0] });
+  if (struct.ends?.[1]) out.push({ st: back ? chain.at(chain.L - back) : chain.S[chain.S.length - 1], out: 1, kind: struct.ends[1] });
+  return out;
+}
+
+const DOOR_W = 1.1, DOOR_H = 2.15;
+function drawEnd(geo, struct, e) {
+  const { st, kind } = e, y = st.y;
+  const p = { x: st.x, z: st.z, tx: st.tx, tz: st.tz };
+  if (kind === 'gate') {
+    if (struct.parapet === 'stone') { pierBox(geo, p, st.uL, st.uR, 0.25, y - 0.05, y + 1.0, COLORS.concrete); return; }
+    for (const [y0, y1] of [[0.98, 1.06], [0.48, 0.53]]) pierBox(geo, p, st.uL, st.uR, 0.06, y + y0, y + y1, COLORS.metal);
+    const n = Math.max(1, Math.round((st.uR - st.uL) / 0.14));
+    for (let i = 0; i <= n; i++) {
+      const u = st.uL + 0.03 + ((st.uR - st.uL - 0.06) * i) / n;
+      pierBox(geo, p, u - 0.012, u + 0.012, 0.024, y, y + 1.0, COLORS.metal);
+    }
+    return;
+  }
+  // door: a frame with a dark leaf, standing on the deck against the facade; a railing closes what is left beside it
+  const c = (st.uL + st.uR) / 2, h = DOOR_W / 2;
+  pierBox(geo, p, c - h - 0.1, c - h, 0.16, y - 0.05, y + DOOR_H + 0.1, COLORS.concrete);
+  pierBox(geo, p, c + h, c + h + 0.1, 0.16, y - 0.05, y + DOOR_H + 0.1, COLORS.concrete);
+  pierBox(geo, p, c - h, c + h, 0.16, y + DOOR_H, y + DOOR_H + 0.1, COLORS.concrete);
+  pierBox(geo, p, c - h, c + h, 0.08, y - 0.05, y + DOOR_H, COLORS.door);
+  for (const [u0, u1] of [[st.uL, c - h - 0.1], [c + h + 0.1, st.uR]]) {
+    if (u1 - u0 < 0.15) continue;
+    for (const [y0, y1] of [[0.98, 1.06], [0.48, 0.53]]) pierBox(geo, p, u0, u1, 0.06, y + y0, y + y1, COLORS.metal);
+  }
 }
 
 /** Deck slab, parapets/railings, piers, arches, abutments for one bridge structure. */
@@ -1171,14 +1294,17 @@ export function bridgeStructure(geo, hf, struct) {
       }
       // railing posts
       if (struct.parapet !== 'stone') {
-        for (let t = run[0] + 0.3; t < run[1]; t += 1.6) {
-          const st = chain.at(t);
+        // one at each end of the run (w17: the rails stuck out up to 1.6 m past the last one)
+        const L = run[1] - run[0], bays = Math.max(1, Math.round((L - 0.1) / 1.6));
+        for (let i = 0; i <= bays; i++) {
+          const st = chain.at(run[0] + 0.05 + ((L - 0.1) * i) / bays);
           const u = (side < 0 ? st.uL + 0.03 : st.uR - 0.03);
           pierBox(geo, { x: st.x + st.nx * u, z: st.z + st.nz * u, tx: st.tx, tz: st.tz }, -0.03, 0.03, 0.06, st.y - 0.05, st.y + 1.0, COLORS.metal);
         }
       }
     }
   }
+  for (const e of closedEnds(struct, chain)) drawEnd(geo, struct, e);
   // piers
   for (const p of struct.piers || []) {
     if (struct.steel) {   // two slim steel columns instead of a concrete wall pier
@@ -1278,6 +1404,10 @@ export function snapBusStops(roads, busStops, hints) {
   return out;
 }
 
+// lateral reach of the zigzag, from the carriageway edge: its outer corners stay on the asphalt, clear of the sett
+// gutter (0.36 m, drawn by the shader), as the real ones do
+const ZIGZAG = [0.6, 1.5];
+
 /** Swiss bus-stop marking: a yellow zigzag line along the kerb, ~1 m deep, 2 m period, 22 m long. */
 export function busStopZigzag(geo, hf, pts, hw, { t, side }, mask = null) {
   const pl = polyline(pts);
@@ -1290,7 +1420,7 @@ export function busStopZigzag(geo, hf, pts, hw, { t, side }, mask = null) {
   if (mask) {
     const blocked = (s) => {
       pl.at(s, p);
-      for (const d of [0.4, 0.85, 1.3]) { const l = side * (hw - d); if (mask.hit(p.x - p.tz * l, p.z + p.tx * l, 0.4)) return true; }
+      for (const d of [ZIGZAG[0], 1.05, ZIGZAG[1]]) { const l = side * (hw - d); if (mask.hit(p.x - p.tz * l, p.z + p.tx * l, 0.4)) return true; }
       return false;
     };
     const free = [];
@@ -1323,7 +1453,7 @@ export function busStopZigzag(geo, hf, pts, hw, { t, side }, mask = null) {
   let prev = null;
   for (let k = 0; k <= n; k++) {
     pl.at(a + (len * k) / n, p);
-    const lat = side * (hw - (k % 2 ? 1.3 : 0.4));
+    const lat = side * (hw - ZIGZAG[k % 2]);
     const cur = [p.x - p.tz * lat, p.z + p.tx * lat];
     if (prev) {
       const L = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
@@ -1334,15 +1464,22 @@ export function busStopZigzag(geo, hf, pts, hw, { t, side }, mask = null) {
   // 6.21: the zigzag is closed by a bar across at each end
   for (const s of [a, a + len]) {
     pl.at(s, p);
-    const l0 = side * (hw - 0.3), l1 = side * (hw - 1.3);
-    dashes(geo, hf, [p.x - p.tz * l0, p.z + p.tx * l0, p.x - p.tz * l1, p.z + p.tx * l1], null, { dash: 0.999, gap: 0, width: 0.15, level: 6, color: COLORS.yellow });
+    const l0 = side * (hw - ZIGZAG[0]), l1 = side * (hw - ZIGZAG[1]);
+    dashes(geo, hf, [p.x - p.tz * l0, p.z + p.tx * l0, p.x - p.tz * l1, p.z + p.tx * l1], null, { dash: 0.899, gap: 0, width: 0.15, level: 6, color: COLORS.yellow });
+  }
+  // the lane lines painted next break at the stop: a cycle lane's dashes never run through the zigzag
+  if (mask) for (let s = a; s < a + len; s += 2) {
+    const l = Math.min(2, a + len - s), lat = side * (hw - (ZIGZAG[0] + ZIGZAG[1]) / 2);
+    pl.at(s + l / 2, p);
+    mask.add(p.x - p.tz * lat, p.z + p.tx * lat, p.tx, p.tz, l / 2, (ZIGZAG[1] - ZIGZAG[0]) / 2);
   }
 }
 
 // ways whose surface a hero layer models (treads, plaza): never drawn by roads. 342267473 steps and
 // 1587109082 footway up the middle of the Palais de Rumine perron (src/world/heroes); 130073008 the open stair
-// down to the metro Riponne (src/world/metro).
-export const HERO_SURFACES = new Set([342267473, 1587109082, 130073008]);
+// down to the metro Riponne, and the stairs down to the underpasses (pipeline/metro/wells.py `ways`; src/world/metro).
+export const HERO_SURFACES = new Set([342267473, 1587109082, 130073008,
+  8020205, 5118828, 24607569, 44176030, 338140490, 338140489, 25507656, 23413104, 61456949, 1088119043, 1119973983, 956063203, 956063201]);
 
 /**
  * Heightfield seen by the roads layer: the ground, except in front of through-tunnel mouths (render.json
@@ -1383,7 +1520,20 @@ export function mouthField(hf, mouths) {
     }
     return base(x, z);
   };
-  f.getNormal = (x, z, out) => (f.nearMouth(x, z) ? hf.constructor.prototype.getNormal.call(f, x, z, out) : hf.getNormal(x, z, out));
+  f.getNormal = (x, z, out) => {
+    if (!f.nearMouth(x, z)) return hf.getNormal(x, z, out);
+    // w15: on the approach the slope is that of the drawn road. Measured across the mouth it took in the hill behind the
+    // headwall: a normal lying on its side, and the asphalt smeared over the first 3 m
+    for (const m of Z) {
+      const dx = x - m.x, dz = z - m.z, a = dx * m.ux + dz * m.uz, l = Math.abs(dx * m.uz - dz * m.ux);
+      if (a < -1 || a > m.run || l > m.hw) continue;
+      const k = (m.yR - m.y0) / m.run, n = Math.hypot(k, 1);
+      out = out ?? { x: 0, y: 1, z: 0 };
+      out.x = -k * m.ux / n; out.y = 1 / n; out.z = -k * m.uz / n;
+      return out;
+    }
+    return hf.constructor.prototype.getNormal.call(f, x, z, out);
+  };
   /** The plain ground if no mouth is near the box, else this one. */
   f.around = (x0, z0, x1, z1) => {
     for (let x = x0; ; x = Math.min(x1, x + M)) {
@@ -1446,7 +1596,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   // no other paint on a zebra or a stencil (QA w12 stfrancois-13 lane line + zigzag through a zebra)
   const mask = new PaintMask();
   for (const l of markings?.lines || []) {
-    if (l[0] === 1 && l[1] >= 2.5 && l[2] > 0 && l[2] <= 1 && l.length >= 9) {
+    if (isZebra(l) && l.length >= 9) {
       mkZebra.push(l[5], l[6], l[l.length - 2], l[l.length - 1]);
       mask.addZebra(l.slice(5), l[1]);
     }
@@ -1459,6 +1609,8 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     }
     return false;
   };
+  const kerbs = offStreets(roads, hints, bridges?.structures || [], hf);
+  const notches = new Map((bridges?.structures || []).filter((s) => s.notch).flatMap((s) => s.ways.map((id) => [id, s.notch])));
   for (const w of roads.ways) {
     const st = wayStyle(w, hints);
     if (!st) continue;
@@ -1481,6 +1633,12 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     const clipped = clipToBounds(pts, ys, bounds);
     if (!clipped) continue;
     if (clipped !== true) { pts = clipped.pts; ys = clipped.ys; }
+    const off = ys && kerbs.ways.get(w.id);
+    if (off) {
+      const pl = polyline(pts, ys);
+      if (pl.L - off[0] - off[1] < 0.3) continue;
+      ({ pts, ys } = deckPiece(pl, off[0], pl.L - off[1], 0, 0));
+    }
     if (st.type === 'zebra') {
       const zp = pts, zy = ys;
       // one zebra per crossing
@@ -1501,7 +1659,9 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       const plan = curbPlan.get(w.id);
       const g = geos[st.mat];
       g.hw = plan ? w.width / 2 : -w.width / 2; // > 0: draw a gutter along the edges
-      ribbon(g, hf, pts, w.width, st.level, ys, { tunnel: w.tunnel, plain: w.name === 'Rue de Genève' });   // (tram rails in it: no trenches)
+      const plain = w.name === 'Rue de Genève';   // (tram rails in it: no trenches)
+      const notch = ys && notches.get(w.id);
+      for (const p of notch ? roundNotch(pts, ys, w.width, notch) : [{ pts, ys, width: w.width }]) ribbon(g, hf, p.pts, p.width, st.level, p.ys, { tunnel: w.tunnel, plain });
       g.hw = 0;
       stats.ribbons++;
       if (plan) {
@@ -1570,6 +1730,9 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   const ribTop = (px, pz, h) => ribGrid.top(px, pz, rq, h + 0.5).y;
   for (const e of nodeInfo.values()) {
     if (!(e.count >= 3 || (e.end && e.count >= 2))) continue;
+    // a street that ends at the headwall of a closed tunnel: its disc lies level in the mouth too (w15, Riponne car park)
+    const mouth = e.grade ? null : (render?.mouths || []).find((q) => Math.hypot(q[0] - e.x, q[1] - e.z) < 1);
+    if (mouth) { e.grade = true; e.y = mouth[6]; }
     // one disc, of the widest way's surface (a carriageway of asphalt wins): a paved side street's or footpath's
     // disc on top showed as a patch in the lanes (QA w10 oldtown-04, stfrancois-05; w13 slopes-24, stfrancois-24).
     // Only where ways of that surface really branch or turn: elsewhere it cut wheel tracks and gutter for nothing
@@ -1617,8 +1780,8 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   // gangways: dark painted steel slab and posts, not a pale concrete deck
   const metalWays = new Set();
   for (const w of roads.ways) if (w.surface === 'metal') metalWays.add(w.id);
-  for (const s of bridges?.structures || []) {
-    const runs = railRuns(s, stationChain(s.stations).L);
+  for (const whole of bridges?.structures || []) {
+    const s = kerbs.decks.get(whole) || whole, runs = railRuns(s, stationChain(s.stations).L);
     if (!buildNamedBridge(geos, hf, s, runs)) {
       const steel = s.style === 'foot' && s.ways?.length && s.ways.every((id) => metalWays.has(id));
       bridgeStructure(geos.structure, hf, steel ? { ...s, steel: true, thick: Math.min(s.thick, 0.3) } : s);

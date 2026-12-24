@@ -8,6 +8,7 @@ Patches (pipeline/buildings/collider_patches.json, applied in order):
   {"op": "cut", "building": id, "way": osm way id, "at": [x, z], "radius": m, "half": m, "why": "..."}
       cut a corridor (way centreline +- half, flat caps) out of that building's rings, only within
       `radius` of `at`; pieces < 0.3 m2 are dropped, holes are split into simple rings.
+      Optional "under": y keeps the building solid below that height (a deck over a lower part of it).
   {"op": "drop", "building": id, "at": [x, z], "maxArea": m2, "why": "..."}
       drop that building's ring containing / nearest to `at` (within 2 m) if it is smaller than maxArea.
   {"op": "add", "building": id, "ring": [[x, z], ...], "why": "..."}
@@ -98,17 +99,20 @@ def main():
                     continue
                 poly = Polygon(r['xy']).buffer(0)
                 inter = poly.intersection(corr).area
-                if inter < 0.01:
+                if inter < 0.01 or r['y1'] <= P.get('under', -1e9) + 0.01:
                     out.append(r)
                     continue
                 cut += inter
-                for q in polys(poly.difference(corr)):
-                    for s in split_holes(q):
-                        if s.area < 0.3:
+                rest = [(poly.difference(corr), r['y1'])]
+                if 'under' in P:
+                    rest.append((poly.intersection(corr), P['under']))
+                for g, y1 in rest:
+                    for s in (s for q in polys(g) for s in split_holes(q)):
+                        if s.area < (0.6 if 'under' in P else 0.3):   # (test: no ring under 0.5 m2)
                             continue
                         s = shapely.set_precision(s, 0.001)
                         xy = np.asarray(s.exterior.coords)[:-1]
-                        out.append({'id': r['id'], 'y0': r['y0'], 'y1': r['y1'], 'xy': xy, 'raw': None})
+                        out.append({'id': r['id'], 'y0': r['y0'], 'y1': y1, 'xy': xy, 'raw': None})
             rings = out
             log.append(f"cut {bid} along way {P['way']}: {cut:.2f} m2")
         elif P['op'] == 'drop':

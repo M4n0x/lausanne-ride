@@ -20,6 +20,9 @@ import json, math, os, sys
 import numpy as np
 from pyproj import Transformer
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from wells import STAIRWELLS  # noqa: E402
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 RAW = os.path.join(ROOT, 'data-raw/metro/overpass.json')
 OUT = os.path.join(ROOT, 'public/data/metro')
@@ -188,6 +191,27 @@ def build_track(rel, ways, line):
             h = terrain(x, z)
             if h is not None:
                 y[i] = h
+    # m1: on its bench along the slope the 2 m ground cells mix the bed with the bank below it (3 m steps from one
+    # point to the next, rails under the asphalt). The bed is as high as the ground on its uphill side, and the
+    # line climbs at most 6.5 %; structures.js puts a wall under the low side.
+    if line['kind'] == 'm1':
+        free = [bool(flags[k] & 1 and not flags[k] & 2 and not np.isnan(y[k])) for k in range(n)]
+        up = y.copy()
+        for k in range(n):
+            if free[k]:
+                a, b = P[max(k - 1, 0)], P[min(k + 1, n - 1)]
+                L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+                nx, nz = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
+                up[k] = max([y[k]] + [h for h in (terrain(P[k][0] + nx * o, P[k][1] + nz * o) for o in (-1.6, -.8, 0, .8, 1.6)) if h is not None])
+        for k in range(n):
+            if free[k]:
+                near = [up[j] for j in range(max(k - 2, 0), min(k + 3, n)) if free[j]]
+                y[k] = np.median(near)
+        for rng in (range(1, n), range(n - 2, -1, -1)):
+            for k in rng:
+                j = k - 1 if rng.step == 1 else k + 1
+                if free[k] and free[j]:
+                    y[k] = max(y[k], y[j] - 0.065 * abs(s[k] - s[j]))
     # bridges: ends from neighbours (or the fixed Bessières deck)
     i = 0
     while i < n:
@@ -398,26 +422,7 @@ ENTRANCES = [
     dict(name='Vigie', kind='totem', lines=['m1'], x=-743.94, z=-818.74, n=(-.43, .903), osm=[380845836]),
     dict(name='Vigie', kind='totem', lines=['m1'], x=-804.16, z=-846.58, n=(-.441, .897), osm=[973818111]),
 ]
-# Open stairs and ramps cut into the ground, straight from a to b, w = between the outer faces of the parapets.
-#   prof   floor as [m along, metres under the ground at a]
-#   cover  m along from which it goes on under the ground / a ceiling
-#   ends   [at a, at b]: open | door | wall;  side doors: [m along, side (+1 right of a->b), width]
-#   canopy portico over it (Riponne): [from, to] m along, width, height
-STAIRWELLS = [
-    dict(name='Lausanne-Gare', a=[-351.25, -368.65], b=[-340.3, -366.31], w=4.0, prof=[[.3, 0], [10, 4.2]], cover=7.67,
-         ends=['open', 'door'], totem=[-0.6, 2.8], osm=[862089270, 315754583, 3218862496]),
-    dict(name='Riponne - Maurice Béjart', a=[-100.36, -980.64], b=[-105.14, -971.29], w=4.6, prof=[[.3, 0], [9.4, 4.1]], cover=8.6,
-         ends=['open', 'door'], canopy=[[-0.8, 9.5], 5.1, 3.1], hide=[688], open=[688], totem=[-2.5, 3.6], osm=[165268177, 126797959, 1768232157]),
-    dict(name='Riponne - Maurice Béjart', a=[-75.3, -960.45], b=[-82.1, -962.05], w=4.0, prof=[[.3, 0], [5.9, 2.8]], cover=5.4,
-         ends=['open', 'door'], osm=[343286177, 130073014, 1433736856]),
-    dict(name='Jordils', a=[-532.0, 512.9], b=[-517.6, 447.2], w=3.0, prof=[[0, 0], [38, 1.6], [56.6, 1.6], [66.9, 'b']],
-         ends=['open', 'open'], doors=[[44.7, 1, 1.8], [52.9, 1, 1.8]], totem=[67.6, -1.9],
-         osm=[1376875715, 1376875720, 1337996406, 1086371197, 12748863731, 12748863732]),
-    dict(name='Jordils', a=[-512.9, 499.0], b=[-509.5, 481.7], w=2.6, prof=[[.3, 0], [8.2, 2.8]], ends=['open', 'wall'],
-         doors=[[16.2, 1, 1.8]], totem=[-0.8, 1.8], osm=[940419723, 1337996407, 3218893378]),
-    dict(name='Jordils', a=[-504.1, 450.7], b=[-506.3, 461.7], w=2.6, prof=[[.3, 0], [9.0, 4.9]], ends=['open', 'wall'],
-         doors=[[10.2, 1, 1.6]], totem=[-0.8, -1.8], osm=[1376875719, 1337996410, 12376293247]),
-]
+# Open stairs and ramps cut into the ground (metro and underpasses): wells.py
 
 
 def entrances():
@@ -438,24 +443,27 @@ def entrances():
 
 
 def stairwells():
-    out = []
+    out, base = [], {}
     for w in STAIRWELLS:
         (ax, az), (bx, bz) = w['a'], w['b']
         L = math.hypot(bx - ax, bz - az)
         tx, tz = (bx - ax) / L, (bz - az) / L
         ya, yb = terrain(ax - tx * .3, az - tz * .3), terrain(bx + tx * .3, bz + tz * .3)
+        ya = base.setdefault(w.get('group', id(w)), ya)  # cuts that join share the level of the first one's top
         prof = [[u, round(yb if q == 'b' else ya - q, 2)] for u, q in w['prof']]
         # ground beside the cut (guards, wall tops, hole ceiling), every ~2 m on both sides
         n = max(2, math.ceil(L / 2))
         rim = [[round(L * k / n, 2)] + [round(terrain(ax + tx * L * k / n - tz * sd * (w['w'] / 2 + .5), az + tz * L * k / n + tx * sd * (w['w'] / 2 + .5)), 2)
                 for sd in (-1, 1)] for k in range(n + 1)]
-        d = dict(name=w['name'], lines=M2, a=w['a'], b=w['b'], w=w['w'], y=round(ya, 2), drop=round(ya - min(p[1] for p in prof), 2), prof=prof, rim=rim)
-        for k in ('cover', 'ends', 'guard', 'doors', 'canopy', 'totem', 'hide', 'open', 'osm'):
+        d = dict(name=w['name'], lines=[] if w.get('underpass') else M2, a=w['a'], b=w['b'], w=w['w'], y=round(ya, 2),
+                 drop=round(ya - min(p[1] for p in prof), 2), prof=prof, rim=rim)
+        for k in ('underpass', 'group', 'part', 'steps', 'cover', 'head', 'ends', 'guard', 'gh', 'gaps', 'doors', 'pass', 'rails', 'esc', 'lane', 'canopy',
+                  'roof', 'skylight', 'totem', 'hide', 'open', 'ways', 'osm'):
             if w.get(k) is not None:
                 d[k] = w[k]
         # the ground dips below the ceiling inside the covered end (Riponne: the DTM has the old ramp): cut it too
         if d.get('cover', L) < L and any(
-                terrain(ax + tx * u - tz * v, az + tz * u + tx * v) < prof[-1][1] + 2.7
+                terrain(ax + tx * u - tz * v, az + tz * u + tx * v) < prof[-1][1] + w.get('head', 2.7)
                 for u in np.linspace(d['cover'], L, 4) for v in np.linspace(-w['w'] / 2 + .2, w['w'] / 2 - .2, 4)):
             d['under'] = True
         out.append(d)
@@ -465,13 +473,15 @@ def stairwells():
 # Track mouths whose terrain cell climbs inside or right before the opening (Grancy: a spike on the east track;
 # glass = the station's glass wall starts there, over the trains): Délices, where the slab edge rises 4.5 m within one
 # grid cell. a -> b into the tunnel, w clear width, top / h ceiling and height of the opening (top below the
-# ground behind the headwall, or the cut opens a hole in it), out = m before a.
+# ground behind the headwall, or the cut opens a hole in it; back = ceiling behind the headwall, where the ground
+# there is lower than top), out = m before a.
 HOLES = [dict(name='Délices', a=[-452.6, 186.3], b=[-453.2, 189.2], w=7.8, top=412.6, h=4.1, out=1.2),
-         dict(name='Grancy', a=[-398.65, -65.34], b=[-397.0, -74.2], w=7.8, top=425.3, h=4.4, out=3.6, glass=426.5)]
+         dict(name='Grancy', a=[-398.65, -65.34], b=[-397.0, -74.2], w=7.8, top=425.3, back=424.15, h=4.4, out=3.6, glass=426.2)]
 
 
 def wall_gaps(lines, roads):
-    """Where a road/footbridge crosses an open at-grade metro corridor: [x, z, r] (fences are cut there)."""
+    """Where a road/footbridge crosses an open at-grade metro corridor: [x, z, r] (fences are cut there), and
+    level crossings of the m1: [x, z, r, 1] (fence open, rails flush with the road)."""
     segs = []
     for L in lines:
         for tr in L['tracks']:
@@ -489,6 +499,23 @@ def wall_gaps(lines, roads):
                 hit = seg_x(a, (q[i], q[i + 1], q[i + 2], q[i + 3]))
                 if hit and not any(math.hypot(g[0] - hit[0], g[1] - hit[1]) < 2 for g in gaps):
                     gaps.append([round(hit[0], 2), round(hit[1], 2), round((w.get('width') or 2) / 2 + 1.2, 2)])
+    # level crossings of the m1: a way on the ground that meets the open track at its own height
+    for L in lines:
+        if L['id'] != 'm1':
+            continue
+        p, f = L['tracks'][0]['pts'], L['tracks'][0]['flags']
+        for w in roads['ways']:
+            if w.get('bridge') or w.get('tunnel') or w.get('steps'):
+                continue
+            q = w['pts']
+            for i in range(0, len(q) - 2, 2):
+                for k in range(len(f) - 1):
+                    if not (f[k] & 1 and f[k] & 8) or f[k] & 2:
+                        continue
+                    hit = seg_x((p[3 * k], p[3 * k + 1], p[3 * k + 3], p[3 * k + 4]), (q[i], q[i + 1], q[i + 2], q[i + 3]))
+                    g = hit and terrain(*hit)
+                    if hit and g is not None and abs(g - p[3 * k + 2]) < 1.2:
+                        gaps.append([round(hit[0], 2), round(hit[1], 2), round((w.get('width') or 2) / 2 + 0.6, 2), 1])
     return gaps
 
 

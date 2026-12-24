@@ -28,7 +28,8 @@ const localRing = (id) => osmById.get(id).geometry.map((g) => { const p = wgs84T
 // ------------------------------------------------------------------ Escaliers du Marché
 // Pieces = continuous stair runs (a deck each). Each part: OSM way (or explicit points), 'S' steps / 'F' flat
 // landing, roof true where the real timber roof is (OSM building=roof ways 44389807, 44389808, 342140385,
-// 44176015). The crossing under Rue Pierre-Viret (way 5119059, tunnel) is left to the ground.
+// 44176015). Between the lower and the upper flights lies the passage under Rue Pierre-Viret (way 5119059, a tunnel of
+// pipeline/walls/build.py).
 function wayPts(id, { from = 0, to = Infinity } = {}) {
   const w = wayById.get(id);
   if (!w) throw new Error(`roads.json: way ${id} missing`);
@@ -36,6 +37,12 @@ function wayPts(id, { from = 0, to = Infinity } = {}) {
   for (let i = 0; i < w.pts.length; i += 2) { const k = i / 2; if (k >= from && k <= to) out.push([w.pts[i], w.pts[i + 1]]); }
   return out;
 }
+/** A line without its last d metres. */
+function short(pts, d) {
+  const [a, b] = pts.slice(-2), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return [...pts.slice(0, -1), [b[0] + ((a[0] - b[0]) * d) / L, b[1] + ((a[1] - b[1]) * d) / L]];
+}
+const WIDTH = 2.4;
 const PIECES = [
   { id: 'lower', name: 'Escaliers du Marché (lower flights)', parts: [
     { pts: wayPts(23395578), type: 'S', roof: true },
@@ -52,7 +59,7 @@ const PIECES = [
     { pts: wayPts(1493604434), type: 'S', roof: true },
   ] },
   { id: 'viret', name: 'Escaliers du Marché (Rue Viret branch)', parts: [
-    { pts: wayPts(302056845), type: 'S', roof: true },
+    { pts: short(wayPts(302056845), WIDTH / 2 - 0.05), type: 'S', roof: true },   // (up to the edge of the landing, whose middle OSM joins)
   ] },
 ];
 
@@ -82,7 +89,7 @@ const pieces = PIECES.map((p) => {
     }
     L += len;
   }
-  return { id: p.id, name: p.name, width: 2.4, pts: pts.flat().map(r2), seg, canopy };
+  return { id: p.id, name: p.name, width: WIDTH, pts: pts.flat().map(r2), seg, canopy };
 });
 
 // Ways that join the stairs from the side (footways, the crossing of Rue Viret, the terrace): roof posts keep

@@ -50,7 +50,15 @@ export class Builder {
     // single vertices (reveals, the wall under a cornice)
     const sh = ny < -0.6 ? 0.5 : ny < -0.25 ? 0.75 : 1;
     for (const p of [a, b, c]) { const k = this.vm ? sh * this.vm(p) : sh; P.col.push3(r * k, g * k, bl * k); }
-    if (this.uvp) for (const p of [a, b, c]) { const q = this.uvp(p); P.uv.push2(q[0], q[1]); }
+    let q = this.uvp && [this.uvp(a), this.uvp(b), this.uvp(c)];
+    // faces across the mapped wall (window reveals, sills) would smear its texture: they are mapped in their own plane,
+    // carrying on from the wall at the edge they share with it
+    if (q && Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])) < 0.35 * l) {
+      const h = Math.hypot(nx, nz);
+      const tx = h > 0.3 ? -nz / h : 1, tz = h > 0.3 ? nx / h : 0, s0 = q[0][0] - (a[0] * tx + a[2] * tz);
+      q = h > 0.3 ? [a, b, c].map((p, i) => [p[0] * tx + p[2] * tz + s0, q[i][1]]) : [a, b, c].map((p) => [p[0], p[2]]);
+    }
+    if (q) for (const v of q) P.uv.push2(v[0], v[1]);
     else {
       const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
       for (const p of [a, b, c]) {

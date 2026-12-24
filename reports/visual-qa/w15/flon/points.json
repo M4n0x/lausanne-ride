@@ -1,0 +1,592 @@
+[
+ {
+  "name": "p000-unnamed",
+  "x": -883.1,
+  "z": -888.3,
+  "heading": -3.048,
+  "street": null,
+  "way": 44465287,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p001-avenue-de-tivoli",
+  "x": -852.3,
+  "z": -785.1,
+  "heading": -1.559,
+  "street": "Avenue de Tivoli",
+  "way": 8019904,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p002-pont-chauderon",
+  "x": -808.3,
+  "z": -823.7,
+  "heading": -2.676,
+  "street": "Pont Chauderon",
+  "way": 23407531,
+  "kind": "secondary",
+  "bridge": true
+ },
+ {
+  "name": "p003-pont-chauderon",
+  "x": -785.1,
+  "z": -870.2,
+  "heading": 0.46,
+  "street": "Pont Chauderon",
+  "way": 23407531,
+  "kind": "secondary",
+  "bridge": true
+ },
+ {
+  "name": "p004-avenue-jules-gonin",
+  "x": -748.4,
+  "z": -789.2,
+  "heading": 1.55,
+  "street": "Avenue Jules-Gonin",
+  "way": 8019909,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p005-avenue-de-savoie",
+  "x": -724.8,
+  "z": -764.4,
+  "heading": 0.312,
+  "street": "Avenue de Savoie",
+  "way": 465136146,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p006-rue-des-cotes-de-montbenon",
+  "x": -701,
+  "z": -829.8,
+  "heading": -1.221,
+  "street": "Rue des Côtes-de-Montbenon",
+  "way": 553692487,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p007-unnamed",
+  "x": -686.4,
+  "z": -752.9,
+  "heading": 1.896,
+  "street": null,
+  "way": 333455570,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p008-rue-des-cotes-de-montbenon",
+  "x": -652.2,
+  "z": -811.9,
+  "heading": 1.923,
+  "street": "Rue des Côtes-de-Montbenon",
+  "way": 553692487,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p009-voie-du-chariot",
+  "x": -644.7,
+  "z": -848.3,
+  "heading": 1.92,
+  "street": "Voie du Chariot",
+  "way": 44295997,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p010-rue-du-port-franc",
+  "x": -606.7,
+  "z": -889.4,
+  "heading": 1.919,
+  "street": "Rue du Port-Franc",
+  "way": 44176033,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p011-voie-du-chariot",
+  "x": -575.6,
+  "z": -823.2,
+  "heading": -1.226,
+  "street": "Voie du Chariot",
+  "way": 25507948,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p012-unnamed",
+  "x": -552.4,
+  "z": -894.1,
+  "heading": -1.213,
+  "street": null,
+  "way": 1307019557,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p013-voie-du-chariot",
+  "x": -526.6,
+  "z": -805.8,
+  "heading": 1.905,
+  "street": "Voie du Chariot",
+  "way": 25507948,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p014-rue-de-geneve",
+  "x": -492,
+  "z": -879.8,
+  "heading": -1.21,
+  "street": "Rue de Genève",
+  "way": 352056668,
+  "kind": "unclassified",
+  "bridge": false
+ },
+ {
+  "name": "p015-voie-du-chariot",
+  "x": -477.4,
+  "z": -789.1,
+  "heading": -1.424,
+  "street": "Voie du Chariot",
+  "way": 25507948,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p016-rue-de-geneve",
+  "x": -443,
+  "z": -862.3,
+  "heading": 1.893,
+  "street": "Rue de Genève",
+  "way": 352056668,
+  "kind": "unclassified",
+  "bridge": false
+ },
+ {
+  "name": "p017-unnamed",
+  "x": -406.5,
+  "z": -843.3,
+  "heading": 1.939,
+  "street": null,
+  "way": 1307019557,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p018-voie-du-chariot",
+  "x": -378.4,
+  "z": -757.6,
+  "heading": -1.277,
+  "street": "Voie du Chariot",
+  "way": 25507948,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p019-place-bel-air",
+  "x": -357.2,
+  "z": -895.9,
+  "heading": -0.971,
+  "street": "Place Bel-Air",
+  "way": 163258307,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p020-rue-du-port-franc",
+  "x": -327.8,
+  "z": -784.7,
+  "heading": -2.874,
+  "street": "Rue du Port-Franc",
+  "way": 25507663,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p021-terrasse-jean-monnet",
+  "x": -317.8,
+  "z": -816.5,
+  "heading": -1.007,
+  "street": "Terrasse Jean-Monnet",
+  "way": 363725084,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p022-place-de-l-europe",
+  "x": -298.2,
+  "z": -756.5,
+  "heading": 0.277,
+  "street": "Place de l'Europe",
+  "way": 109811848,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p023-rue-adrien-pichard",
+  "x": -256.1,
+  "z": -886.3,
+  "heading": -0.214,
+  "street": "Rue Adrien-Pichard",
+  "way": 130522931,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p024-rue-adrien-pichard",
+  "x": -233.8,
+  "z": -800.3,
+  "heading": 3.099,
+  "street": "Rue Adrien-Pichard",
+  "way": 338959526,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p025-rue-grand-saint-jean",
+  "x": -202.2,
+  "z": -813,
+  "heading": 2.182,
+  "street": "Rue Grand-Saint-Jean",
+  "way": 23406875,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p026-place-grand-saint-jean",
+  "x": -197.7,
+  "z": -860.4,
+  "heading": 2.226,
+  "street": "Place Grand-Saint-Jean",
+  "way": 53004739,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p027-place-des-pionnieres",
+  "x": -161,
+  "z": -745.3,
+  "heading": -0.932,
+  "street": "Place des Pionnières",
+  "way": 1240091226,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p028-rue-du-grand-chene",
+  "x": -167.5,
+  "z": -607.6,
+  "heading": -1.436,
+  "street": "Rue du Grand-Chêne",
+  "way": 5118830,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p029-escaliers-du-grand-pont",
+  "x": -211.6,
+  "z": -649.6,
+  "heading": 1.733,
+  "street": "Escaliers du Grand-Pont",
+  "way": 24795983,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p030-place-de-l-europe",
+  "x": -266.1,
+  "z": -694.4,
+  "heading": -1.37,
+  "street": "Place de l'Europe",
+  "way": 26281970,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p031-rue-du-grand-chene",
+  "x": -273.4,
+  "z": -622.3,
+  "heading": 1.773,
+  "street": "Rue du Grand-Chêne",
+  "way": 47370214,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p032-place-de-l-europe",
+  "x": -308.8,
+  "z": -706.7,
+  "heading": 2.61,
+  "street": "Place de l'Europe",
+  "way": 109811848,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p033-voie-du-chariot",
+  "x": -328.7,
+  "z": -742.4,
+  "heading": 1.87,
+  "street": "Voie du Chariot",
+  "way": 25507948,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p034-avenue-jules-gonin",
+  "x": -364.1,
+  "z": -659.7,
+  "heading": 2.027,
+  "street": "Avenue Jules-Gonin",
+  "way": 266513075,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p035-avenue-de-montbenon",
+  "x": -387.5,
+  "z": -625.4,
+  "heading": -1.428,
+  "street": "Avenue de Montbenon",
+  "way": 45779812,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p036-rue-des-cotes-de-montbenon",
+  "x": -414.4,
+  "z": -728.3,
+  "heading": -1.236,
+  "street": "Rue des Côtes-de-Montbenon",
+  "way": 25507947,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p037-avenue-jules-gonin",
+  "x": -458.3,
+  "z": -703.7,
+  "heading": 1.945,
+  "street": "Avenue Jules-Gonin",
+  "way": 266513075,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p038-chemin-de-preville",
+  "x": -493.3,
+  "z": -616.3,
+  "heading": -2.831,
+  "street": "Chemin de Préville",
+  "way": 417098244,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p039-allee-ernest-ansermet",
+  "x": -518.9,
+  "z": -664.9,
+  "heading": -1.253,
+  "street": "Allée Ernest-Ansermet",
+  "way": 333444139,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p040-avenue-jules-gonin",
+  "x": -556.8,
+  "z": -737.1,
+  "heading": 1.883,
+  "street": "Avenue Jules-Gonin",
+  "way": 266513075,
+  "kind": "primary",
+  "bridge": false
+ },
+ {
+  "name": "p041-unnamed",
+  "x": -578.4,
+  "z": -612,
+  "heading": -1.245,
+  "street": null,
+  "way": 333458761,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p042-unnamed",
+  "x": -623.4,
+  "z": -613.4,
+  "heading": 1.879,
+  "street": null,
+  "way": 45780037,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p043-unnamed",
+  "x": -648.9,
+  "z": -730.6,
+  "heading": -1.245,
+  "street": null,
+  "way": 333455570,
+  "kind": "pedestrian",
+  "bridge": false
+ },
+ {
+  "name": "p044-unnamed",
+  "x": -668.9,
+  "z": -601.4,
+  "heading": 0.315,
+  "street": null,
+  "way": 45779955,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p045-unnamed",
+  "x": -727.3,
+  "z": -629.9,
+  "heading": -0.675,
+  "street": null,
+  "way": 46532093,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p046-avenue-de-savoie",
+  "x": -745.2,
+  "z": -662.1,
+  "heading": -2.951,
+  "street": "Avenue de Savoie",
+  "way": 25422178,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p047-avenue-louis-ruchonnet",
+  "x": -768.9,
+  "z": -589.2,
+  "heading": -1.006,
+  "street": "Avenue Louis-Ruchonnet",
+  "way": 416524285,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p048-avenue-louis-ruchonnet",
+  "x": -801.1,
+  "z": -610,
+  "heading": 2.13,
+  "street": "Avenue Louis-Ruchonnet",
+  "way": 1356106870,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p049-avenue-andre-schnetzler",
+  "x": -806.7,
+  "z": -680.7,
+  "heading": 1.685,
+  "street": "Avenue André-Schnetzler",
+  "way": 550669830,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p050-avenue-louis-ruchonnet",
+  "x": -847.4,
+  "z": -741.4,
+  "heading": -2.678,
+  "street": "Avenue Louis-Ruchonnet",
+  "way": 550608960,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p051-avenue-louis-ruchonnet",
+  "x": -875.2,
+  "z": -667.6,
+  "heading": -0.036,
+  "street": "Avenue Louis-Ruchonnet",
+  "way": 24779260,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p052-chemin-de-villard",
+  "x": -850.1,
+  "z": -574.1,
+  "heading": -2.074,
+  "street": "Chemin de Villard",
+  "way": 23395715,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p053-avenue-louis-ruchonnet",
+  "x": -738.8,
+  "z": -570.6,
+  "heading": -1.02,
+  "street": "Avenue Louis-Ruchonnet",
+  "way": 1544717652,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p054-chemin-de-mornex",
+  "x": -647.3,
+  "z": -550.3,
+  "heading": -1.3,
+  "street": "Chemin de Mornex",
+  "way": 486131398,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p055-unnamed",
+  "x": -584.1,
+  "z": -562.7,
+  "heading": -1.258,
+  "street": null,
+  "way": 45779956,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p056-chemin-de-preville",
+  "x": -503.7,
+  "z": -584.6,
+  "heading": 0.323,
+  "street": "Chemin de Préville",
+  "way": 417098234,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p057-chemin-des-charmettes",
+  "x": -400.8,
+  "z": -581.9,
+  "heading": -1.407,
+  "street": "Chemin des Charmettes",
+  "way": 550669833,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p058-rue-du-petit-chene",
+  "x": -236.7,
+  "z": -550.6,
+  "heading": 1.592,
+  "street": "Rue du Petit-Chêne",
+  "way": 25422183,
+  "kind": "pedestrian",
+  "bridge": false
+ }
+]

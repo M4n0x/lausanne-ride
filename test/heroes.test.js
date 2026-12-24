@@ -9,6 +9,7 @@ import { stairStations, stairTreads, RISE } from '../src/world/heroes/profile.js
 import { buildEscaliers, buildParapets, buildFountain } from '../src/world/heroes/builders.js';
 import { buildCathedral, cathedralSolids, PORTAL } from '../src/world/heroes/cathedral.js';
 import { toWorld } from '../src/world/heroes/cath-kit.js';
+import { seeThrough } from '../tools/see-through.mjs';
 
 const hf = await Heightfield.load();
 const data = await assets.loadJSON(HEROES_FILE);
@@ -91,6 +92,14 @@ test('cathedral: triangle budgets, finite geometry, survey silhouette in both de
     assert.ok(Math.abs(spire - 604.4) < 0.5, `spire with its vane ${spire} (79.6 m over the floor)`);
     assert.ok(Math.abs(bell - 594) < 1, `belfry ${bell}`);
     assert.ok(x0 > 60 && x1 < 164 && z0 > -965 && z1 < -904, `extent ${x0} ${x1} ${z0} ${z1}`);
+  }
+});
+
+// (w17) one saw through the church beside its west doors and beside the north transept: walls that ended short of each other
+test('cathedral: no line of sight from outside gets between two walls', () => {
+  for (const near of [true, false]) {
+    const slits = seeThrough(buildCathedral({ near }).parts, { width: near ? 0.015 : 0.15 }); // the far model is seen from 100 m and more
+    assert.equal(slits.length, 0, `${near ? 'near' : 'far'}: ${slits.slice(0, 5).map((s) => `${(s.width * 100).toFixed(0)} cm at u ${s.u}, v ${s.v}, ${s.y} m`).join('; ')}`);
   }
 });
 

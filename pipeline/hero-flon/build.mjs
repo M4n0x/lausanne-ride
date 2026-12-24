@@ -237,14 +237,15 @@ out.belair = BEL;
   const br = JSON.parse(fs.readFileSync(new URL('roads/bridges.json', root)));
   const S = (br.structures || br).find((s) => s.name === 'Pont Chauderon');
   const st = S.stations, n = st.length / 5, pylons = [];
-  // inset along the deck from the end station: the west end is crossed by the footway 1097110778 (crossing at z ≈ −800)
-  for (const [i, j, inset] of [[0, 1, 1.2], [n - 1, n - 2, 5.5]]) {
-    const x = st[5 * i], z = st[5 * i + 1], y = st[5 * i + 2];
-    let tx = st[5 * j] - x, tz = st[5 * j + 1] - z; const l = Math.hypot(tx, tz); tx /= l; tz /= l; // into the bridge
-    const nx = -tz, nz = tx;
-    for (const u of [st[5 * i + 3] - 0.45, st[5 * i + 4] + 0.45]) {
-      const px = x + tx * inset + nx * u, pz = z + tz * inset + nz * u;
-      pylons.push({ x: +px.toFixed(2), z: +pz.toFixed(2), tx: +tx.toFixed(4), tz: +tz.toFixed(4), y: +y.toFixed(2) });
+  // on the parapet line over the abutments (SWISSIMAGE, 2025 surface survey): m along the deck
+  const S0 = [0]; for (let i = 1; i < n; i++) S0.push(S0[i - 1] + Math.hypot(st[5 * i] - st[5 * i - 5], st[5 * i + 1] - st[5 * i - 4]));
+  for (const [s, dir] of [[7.2, 1], [204.6, -1]]) {
+    const i = Math.max(1, S0.findIndex((v) => v >= s)), f = (s - S0[i - 1]) / (S0[i] - S0[i - 1]), at = (k) => st[5 * i - 5 + k] + (st[5 * i + k] - st[5 * i - 5 + k]) * f;
+    const l = S0[i] - S0[i - 1], tx = (dir * (st[5 * i] - st[5 * i - 5])) / l, tz = (dir * (st[5 * i + 1] - st[5 * i - 4])) / l; // into the bridge
+    const nx = -tz * dir, nz = tx * dir;
+    for (const u of [at(3) + 0.35, at(4) - 0.35]) {
+      const px = at(0) + nx * u, pz = at(1) + nz * u;
+      pylons.push({ x: +px.toFixed(2), z: +pz.toFixed(2), tx: +tx.toFixed(4), tz: +tz.toFixed(4), y: +at(2).toFixed(2) });
     }
   }
   out.chauderon = { lifts, pylons };

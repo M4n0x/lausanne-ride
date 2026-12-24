@@ -54,6 +54,18 @@ clearances, approach decks).
 4. Piers: evenly spaced (arch 11.5 m, beam 24 m, footbridge 16 m), spacing/phase searched to keep
    them off the streets and railway tracks underneath. Grand-Pont gets stone arches between piers.
 
+### Surveyed decks (Wave 16)
+
+`deck_survey.json` holds the deck line of 46 bridges, read from the classified laser points of swissSURFACE3D 2025. For
+these the solver above does not run: `surveyed.py` sets plan and heights, `build_roads.py` builds one structure per straight
+piece (`exact`: the riding deck is as wide as the slab), and a node shared with a street more than 1 m above or below gets
+split, so no route climbs from one to the other. An end can be a `door` or a `gate`: a wall, drawn and solid. `solids` in
+`bridges.json` are lift towers beside a deck. 26 more bridges were measured and left as they are (`confirmed`).
+
+To add or correct one, look at its points from the side, enter the line in `DECKS` of `deck_survey.py`, run that and rebuild
+the ground and the streets. `test/bridges.test.js` fails when a deck leaves its line by more than 0.25 m. Decks that ran
+through a drawn building need `pipeline/buildings/deck_cuts.mjs` and an entry in `collider_patches.json`.
+
 ## Wave 5: photoreal surfaces
 
 ```sh
@@ -121,9 +133,32 @@ The markings follow SSV chapter 6 (diagrams and photos in reports/roads/ref/, so
 - 6.10 stop lines at signals.
 - 6.13 shark teeth and 6.14 triangle where a minor road meets a main road.
 - 6.06 arrows from turn:lanes.
-- "ZONE 30" gateways.
+- "ZONE 30" gateways, in the middle of the kerbside lane as painted (an untagged one-way street has two lanes only from
+  6.5 m), never across a lane line.
+- A marked crossing way that runs inside one car park (> 12 m): a walkway of 1.8 m bars over the whole lot, way id 0.
 
 Glyphs keep clear of crossings, stop lines and each other. Everything goes into the existing `markings` group, so there are no new draw calls, and it wears through the road shader. The renderer is src/world/roads/markings.js, which uses a stroke font and polygon arrows draped on the heightfield.
+
+### Edges, ends and openings of decks (Wave 17)
+
+Tables in `build_roads.py`, read off the 2025 surface survey and the aerial pictures:
+- `DECK_EDGES`: left and right edge along the axis of the Grand-Pont, the Pont Chauderon and the Pont Bessières. Their mapped
+  outlines are turned by a degree and end askew: the decks were up to 3 m too narrow.
+- `OPEN_EDGES`: stretches without a railing, where the ground beside the deck is level with it.
+- `DECK_ENDS`, `DECK_END_Y`: ends with a fixed height. `DECK_PART`: ways mapped as a bridge past the end of its deck; the rest lies
+  on the ground. `ON_GROUND`: mapped as a bridge, but on solid ground.
+- `DECK_NOTCH`: a stair that comes up through a deck (Passerelle Lucy-Dutoit). `bridge_fix.split_notched` makes three collision
+  decks of it, the railing goes round the opening and is open where the stair starts, and `roundNotch` in
+  `src/world/roads/build.js` leaves the paving out.
+- `WIDTHS`: ways whose width the survey or the picture shows. `LEFT_OUT`: mapped ways that lead into a wall.
+
+A footbridge that bends does not cross itself: its own path opens no gap in its railings.
+
+Railings have a post at each end of every run, and even bays of about 1.6 m between them.
+
+A footbridge often starts at the node in the middle of a street. `offStreets` in `src/world/roads/build.js` draws its slab and
+paving from the edge of the street on, and `fitFootways` ends the path on the other side at its kerb: both lay on the asphalt as
+pale wedges.
 
 ### Side joints between decks (terrain follow-up)
 
@@ -163,3 +198,12 @@ its bends (`easeShift`), and a path mapped along a wall or a drop lies wholly on
 over roofs (`buildings/roofways.json`, colliders of the buildings layer) are drawn as pavement decks. Then
 `src/world/roads/drape.js` fits every ribbon and disc to the ground. `test/roads.test.js` keeps the road
 area under the ground below 300 m2 (4 cm) and 50 m2 (8 cm).
+
+`RESHAPE` in `build_roads.py` (w15): mapped centre lines moved where they ran through an open underpass stair (Rue du
+Petit-Chêne, Placette Nora-Gross), a wall, or beside the middle of a narrow trench (slip road at Chauderon, garage ramp at
+Montbenon). The stairs themselves (`ways` in `pipeline/metro/wells.py`) are drawn by the metro layer.
+
+**Tunnels one can ride through** (`tunnel_grades`): a tunnel way that runs along a `barrel` of the walls layer
+(`pipeline/walls/README.md`) lies on its floor and is drawn like a deck. In a wide one (Fraisse) the pavement beside the road does too. Every mouth, open or closed, is listed in
+`render.json` `mouths`: there the asphalt eases from the mouth's level to the ground over 6 m, and a junction right at the
+mouth is a level disc. So run `build_roads.py` after `pipeline/walls/build.py`.

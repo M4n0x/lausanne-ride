@@ -112,12 +112,11 @@ def helmet(b, G, H):
     ax = np.array([.115, .143, .152])
     vents = ((0.0, .062, ((-.70, -.20), (-.06, .34), (.48, .80))), (.27, .058, ((-.66, -.26), (-.10, .32), (.44, .74))), (.52, .05, ((-.50, -.12), (.02, .46))))
     # rows run from the front rim to the back rim, close together where a vent has its walls
-    f = [.03, .16, .31 - .04, .39, .43, .52, .62, .67, .72, .77, .82, .865, .905, .935, .955]
+    f = [.27, .395, .52, .62, .70, .78, .845, .90, .945]
     for c, w, _ in vents:
-        f += [c + k * w for k in (-1.08, -1.0, -.87, .87, 1.0, 1.08) if c + k * w > .01]
+        f += [c + k * w for k in (-1.08, -1.0, -.93, -.85, -.68, -.36, .36, .68, .85, .93, 1.0, 1.08) if c + k * w > .01]
     f = np.array(sorted(set(np.round(f, 4))))
     f = np.concatenate([-f[::-1], [0], f])
-    C1 = 60
 
     def shell(across, th):
         """across: -1 left … 1 right, th: angle from straight up, + = back."""
@@ -142,8 +141,43 @@ def helmet(b, G, H):
             lo, hi = np.where(up, m, lo), np.where(up, hi, m)
         return lo
     t0, t1 = end(-1), end(1)
+    # columns follow the round ends of the vents, about 2 mm apart where an end has its wall; between two lines of vents
+    # they change over from one layout to the other
+    LIP = np.array([1.24, 1.10, .97, .85, .72])
+
+    def columns(band, x, a, z):
+        c, w, spans = vents[band]
+        spans = (*spans, (.60, .84))[:3]
+        x = min(abs(x), .78) ** 2.4
+        knots = [a]
+        for lo, hi in spans:
+            r = (hi - lo) / 2 * (LIP - x) ** (1 / 3.2)
+            knots += [*((lo + hi) / 2 - r), *((lo + hi) / 2 + r[::-1])]
+        knots = np.array([*knots, z])
+        out = []
+        for i in range(len(knots) - 1):
+            n = 1 if i % 5 and i < 30 else (3, 3, 2, 3, 2, 3, 4)[i // 5]
+            out.append(knots[i] + (knots[i + 1] - knots[i]) * np.arange(n) / n)
+        return np.append(np.concatenate(out), z)
+    C1 = len(columns(0, 0, -1.3, 1.6))
     k = np.linspace(0, 1, C1)
-    th = t0[:, None] * (1 - k) + t1[:, None] * k
+    th = np.empty((len(f), C1))
+    for i, v in enumerate(np.abs(f)):
+        a, z = t0[i] / (np.pi / 2), t1[i] / (np.pi / 2)
+        e = [(v - c) / w for c, w, _ in vents]
+        j = int(np.argmin(np.abs(e)))
+        row = columns(j, e[j], a, z)
+        n = j + (1 if e[j] > 0 else -1)
+        if abs(e[j]) > 1 and 0 <= n < 3:                                          # between two lines
+            u = (abs(e[j]) - 1) / (abs(e[j]) + abs(e[n]) - 2) if abs(e[n]) > 1 else 1
+            row = row * (1 - u) + columns(n, e[n], a, z) * u
+        elif abs(e[j]) > 1:                                                       # down to the ear
+            u = sm(.57, .90, v)
+            row = row * (1 - u) + (a + (z - a) * k) * u
+        row = np.clip(row, a, z)
+        th[i] = np.maximum.accumulate(row + 1e-4 * np.arange(C1)) * np.pi / 2
+        th[i] = np.minimum(th[i], t1[i] - 1e-4 * np.arange(C1)[::-1])
+        th[i, 0], th[i, -1] = t0[i], t1[i]
     # the first columns make the dark band along the rim
     arc = .014 / (.14 * np.maximum(np.cos(f * np.pi / 2), .12))
     th[:, 1], th[:, -2] = np.minimum(t0 + arc, th[:, 2]), np.maximum(t1 - arc, th[:, -3])
@@ -170,8 +204,9 @@ def helmet(b, G, H):
     ridge = .0022 * np.cos(across * np.pi * 7.6) * sm(.02, .06, above) * (1 - vent)
     P = P - N * (.0115 * vent)[..., None] + N * ridge[..., None]
     trim = np.zeros(vent.shape, bool); trim[:, [0, -1]] = True; trim[[0, -1]] = True
-    col = np.where((vent > .42)[..., None], DARK, np.where(trim[..., None], DARK, SHELL))
-    rough = np.where(vent > .42, 2.6, np.where(trim, 1.7, .9))
+    foam = sm(.45, .85, vent)                                                     # the shell's colour goes over the lip into the wall
+    col = np.where(trim[..., None], DARK, SHELL * (1 - foam[..., None]) + DARK * foam[..., None])
+    rough = np.where(trim, 1.7, .9 + 1.7 * foam)
     uv = np.stack([across * 3, along * 4], -1).reshape(-1, 2)
     H.grid(P, uv, col.reshape(-1, 3), rough.reshape(-1, 1), W)
     loop = np.concatenate([P[:, 0], P[-1, 1:-1], P[::-1, -1], P[0, -2:0:-1]])    # all round: front, right ear, back, left ear
@@ -204,7 +239,7 @@ def helmet(b, G, H):
             ribbon(G, c, nn, half, .0016, np.repeat(W[None], n, 0), WEB, 1.0)
             return c
         k = lambda deg: np.argmin(np.abs((np.degrees(u) * 1 - (deg if s > 0 else 360 - deg) + 180) % 360 - 180))
-        a, bk = lip[4][k(56)], lip[4][k(122)]
+        a, bk = lip[4][k(66)], lip[4][k(122)]
         yoke = S.near(np.array([[s * .085, 1.655, -.006]]))[0][0] + [s * .003, 0, 0]
         chin = S.near(np.array([[0, 1.615, -.082]]))[0][0] + [0, -.003, 0]
         strap([a, (a + yoke) / 2 + [s * .002, 0, -.012], yoke], 14)

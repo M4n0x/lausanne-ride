@@ -4,12 +4,21 @@ swissALTI3D is bare earth, but in a few places what it calls ground is not: the 
 for years, a shaft under what is a playground today, or a footbridge and a house taken for a hill. Every step built on the raw grid (corridors, banks, walls) then
 makes cliffs and trenches of it. Inside `poly` the ground is laid anew as a smooth membrane from the good ground around
 it: cells just outside the polygon whose height is within [lo, hi]; other cells outside do not pull.
+
+With `ramp` a strip along a line takes the heights given at the line's points (a stair the survey never saw: half = m to either
+side). With `survey25` the vertices inside first take the surface survey of 2025 (surface.py) where it shows open ground: even over
+2 m, within [lo, hi]. The membrane fills what is left (trees, cars, the line of a wall).
 """
 import numpy as np
 from scipy import ndimage, sparse
 from scipy.sparse.linalg import spsolve
 import shapely
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon
+
+import joints
+from surface import surface
+
+EVEN = 0.35   # m: over 2 m the surface survey varies less than this on open ground
 
 FIXES = [
     # Plateforme 10: the survey was flown while mudac / Photo Elysée was a 12 m deep pit. Since 2022 an asphalt forecourt
@@ -37,6 +46,19 @@ FIXES = [
          poly=[(-728, -496), (-724, -500.2), (-715.9, -500.2), (-714, -498.1), (-712, -496.1), (-709.9, -494.1), (-706, -492.1),
                (-704, -490.1), (-700, -490.1), (-700, -484), (-704, -484), (-704, -482.2), (-712, -482.2), (-714, -484.2),
                (-716, -486.2), (-718, -487.8), (-720.2, -489.8), (-723, -492.2), (-724.2, -494.2), (-728, -494.5)]),
+    # Rue Pierre-Viret: the café's terrace below the street's wall is level up to the house (the survey climbs under it to the
+    # street, and the way to the café's door carried that out), and so is the pavement above, up to the same house's other side
+    dict(name='pierre-viret-cafe', lo=509.3, hi=509.7,
+         poly=[(12.2, -907.5), (18.2, -907.5), (18.2, -909), (17.7, -912), (17.3, -914.0), (12.2, -914.0), (11.2, -911), (11.2, -908)],
+         flat=[dict(y=509.47, poly=[(12.2, -907.5), (18.2, -907.5), (18.2, -909), (17.7, -912), (17.3, -914.0), (12.2, -914.0), (11.2, -911), (11.2, -908)])]),
+    dict(name='pierre-viret-pavement', lo=513.0, hi=513.6, poly=[(12.2, -918), (14, -918), (16, -915.6), (16, -914.3), (14.2, -914.3), (12.2, -916.2)],
+         flat=[dict(y=513.35, poly=[(12.2, -918), (14, -918), (16, -915.6), (16, -914.3), (14.2, -914.3), (12.2, -916.2)])]),
+    # ... the landing where the Escaliers du Marché turn above the street (the survey: the bank 2.6 m over it), the flight up to it,
+    # and the house's terrace beside them
+    dict(name='marche-virage', lo=515.9, hi=516.7, poly=[(34, -926), (36, -926), (36, -922), (34, -922)],
+         flat=[dict(y=516.6, poly=[(34, -926), (36, -926), (36, -924), (34, -924)]), dict(y=516.0, poly=[(34, -924), (36, -924), (36, -922), (34, -922)])]),
+    dict(name='viret-terrasse', lo=515.6, hi=515.75, poly=[(30.2, -918), (34, -918), (34, -914), (30.2, -914)],
+         flat=[dict(y=515.67, poly=[(30.2, -918), (34, -918), (34, -914), (30.2, -914)])]),
     # Three cellar pits that reach out from under a building into the pavement or lawn beside it
     dict(name='cellar-259--263', lo=472.3, hi=474.6,
          poly=[(250, -264), (252, -266), (254, -270), (256, -274), (258, -274), (264, -272), (266, -270), (266, -254), (260, -254),
@@ -47,7 +69,89 @@ FIXES = [
     dict(name='mon-repos-pool', lo=511.9, hi=514.0,
          poly=[(526, -628), (532, -628), (534, -620), (534, -614), (536, -612), (538, -607), (538, -602), (532, -602), (532, -608),
                (530, -610), (530, -614), (528, -616), (528, -624), (526, -624)]),
+    # Foot of Rue du Petit-Chêne at the station: the ground under the corner building bulges 1.4 m into the paved corner
+    dict(name='petit-chene-foot', lo=450.8, hi=453.95,
+         poly=[(-355, -401.2), (-348.4, -401.2), (-348.4, -386.8), (-353.2, -386.8), (-355, -391)]),
+    # Footbridge to a house door below Avenue d'Ouchy (way 46785016): its deck stands in the survey as a ridge across the lane under it
+    dict(name='footbridge-46785016', lo=445.9, hi=446.7,
+         poly=[(-13.9, -189.9), (-13.9, -193.9), (-12, -196), (-10, -196), (-10, -192), (-12, -189.9)]),
+    # Pont Bessières, both ends (w17): behind its abutments the street stands on vaults and fill between retaining walls
+    # (pipeline/walls 'bessieres-*'). Bare earth goes on up the valley's side under it, and the street began with a pit
+    dict(name='pont-bessieres-nord', survey25=True, lo=514.0, hi=516.3,
+         poly=[(165.13, -795.08), (142.73, -819.38), (144, -822), (158, -820), (172, -816), (178.2, -815.7), (177.4, -814.4),
+               (175.9, -812.9), (177.4, -811.1), (176.5, -810.2), (175.34, -808.51), (177.34, -806.34)]),
+    dict(name='pont-bessieres-sud', survey25=True, lo=514.0, hi=516.3,
+         poly=[(221.68, -733.89), (223.68, -731.72), (224.6, -730.9), (225.5, -729), (231, -731), (240, -739), (239.5, -743.4),
+               (236.9, -742.5), (235.87, -742.90), (233.88, -745.08)]),
+    # Plateforme 10 (w17): the street and its parking above the forecourt, up to the wall between them...
+    dict(name='plateforme-10-rue', survey25=True, lo=453.5, hi=455.0,
+         poly=[(-760.5, -523.9), (-757, -522.5), (-754.7, -520), (-752.5, -518), (-749, -516), (-746.7, -514), (-744.8, -512),
+               (-740.9, -509.6), (-737, -505.9), (-733.3, -502.5), (-729.5, -499.4), (-726.1, -495.9), (-721.8, -493), (-718.3, -489.7),
+               (-714.4, -486.5), (-710.3, -483.6), (-705.6, -481.8), (-700.9, -480.1), (-696.3, -478.3), (-694, -481), (-698, -492),
+               (-706, -498), (-714, -502), (-722, -507), (-728, -511.5), (-735, -515), (-745, -519), (-750, -522), (-754, -525.5),
+               (-758, -528.5), (-760.5, -528.5)]),
+    # ... the garden north of the museum and of the podium's lawn, and the stair up to it from the west...
+    dict(name='plateforme-10-nord', survey25=True, lo=453.2, hi=458.5,
+         poly=[(-842, -530), (-842, -541), (-822, -542.5), (-812, -545), (-798, -545), (-795, -542.5), (-788, -540.5), (-778, -536.5),
+               (-770, -534), (-766, -530.5), (-758.5, -527.9), (-759.5, -523.6), (-762.5, -518.05), (-763.5, -510.2), (-804.6, -523.7),
+               (-809, -530.6), (-823, -529.9), (-835, -528.5), (-836.2, -508.5), (-840.4, -508.5), (-840.4, -530)],
+         ramp=[dict(half=2.0, pts=[(-838.3, -509, 447.15), (-838.3, -512, 448.1), (-838.3, -516, 449.5), (-838.3, -520, 451.0),
+                                   (-838.3, -524, 452.3), (-838.3, -528, 453.8), (-838.3, -531.5, 455.2)])]),
+    # ... the neighbour's garden above that stair, blurred into it at the edge...
+    dict(name='plateforme-10-voisin', survey25=True, lo=452.8, hi=455.6,
+         poly=[(-850, -509), (-850, -502.8), (-846.5, -502.8), (-845.2, -503.8), (-842.9, -505.5), (-841.5, -509.7), (-840.8, -510.8), (-840.4, -512),
+               (-840.4, -530), (-842, -530), (-842, -512), (-843.5, -509)]),
+    dict(name='plateforme-10-pied', lo=446.4, hi=447.5,
+         poly=[(-846, -502.6), (-845, -503.5), (-842.8, -505.3), (-841.4, -509.3), (-840.7, -510.4), (-840.2, -510), (-840.2, -500.5), (-846, -500.5)]),
+    # ... and the stair along the museum, from the forecourt
+    dict(name='plateforme-10-escalier', lo=447.0, hi=455.5,
+         poly=[(-743.6, -510.8), (-744.8, -511.9), (-746.7, -513.9), (-749, -515.9), (-752.5, -518.1), (-754.7, -520.1), (-757, -522.4), (-760.2, -523.8),
+               (-763.3, -523.8), (-763.3, -517.6), (-745.9, -508.7)],
+         ramp=[dict(half=4.5, pts=[(-744.5, -511, 447.15), (-762, -520.3, 455.0)])]),
+    # w17: Pont Marc-Dufour and Pont Chauderon, the streets behind their abutments (walls 'dufour-*', 'chauderon-*'). The bare
+    # earth has the bridges taken out and slopes from the street down to what lies under them, up to 7 m too low
+    dict(name='pont-marc-dufour-ouest', survey25=True, lo=452.9, hi=454.2,
+         poly=[(-1212.8, -558.5), (-1201.9, -563.1), (-1195.9, -548.9), (-1194.1, -548.9), (-1194.6, -547.4), (-1194.1, -545.8), (-1193.4, -543.5), (-1206, -541)]),
+    dict(name='pont-marc-dufour-est', survey25=True, lo=456.2, hi=457.8,
+         poly=[(-1162.2, -580.1), (-1151.1, -584.8), (-1145.1, -570.6), (-1156.2, -565.9)]),
+    dict(name='pont-chauderon-nord', survey25=True, lo=490.6, hi=492.6,
+         poly=[(-730.6, -1004.6), (-731.4, -1002.9), (-732.1, -1001.6), (-732.6, -1000.7), (-733.4, -999.6), (-734.2, -998.3), (-733.1, -996.4),
+               (-716.1, -988.0), (-714.2, -988.5), (-712.3, -990.4), (-709.5, -990.3), (-709.5, -997), (-708, -1008), (-722, -1010), (-729.2, -1008)],
+         flat=[dict(y=490.85, poly=[(-713.06, -994.3), (-716.16, -988.0), (-732.9, -996.3), (-729.8, -1002.6)])]),     # inside the deck's slab
+    # w17: the Vuachère, open from the Quai d'Ouchy to the lake (wall 'vuachere'). The lake reaches up to its culvert
+    dict(name='vuachere', water=True, lo=371.0, hi=371.9, flat=[dict(y=371.85, poly=[(598.8, 988.3), (602.6, 988.3), (602.4, 1003), (602.1, 1015), (602.0, 1021.5),
+                                                                          (602.0, 1036), (591.9, 1036), (595.9, 1027.6), (597.5, 1021.8), (598.3, 1012.9)])],
+         poly=[(598.8, 988.3), (602.6, 988.3), (602.4, 1003), (602.1, 1015), (602.0, 1021.5), (602.0, 1036), (591.9, 1036), (595.9, 1027.6),
+               (597.5, 1021.8), (598.3, 1012.9)]),
+    # w17: garden stairs, and the covered passage they go into (building 2325)
+    dict(name='escalier-344982519', lo=417, hi=422, poly=[(-199.7, 431.8), (-206.9, 457.3), (-211.5, 456.0), (-204.3, 430.5)],
+         ramp=[dict(half=2.5, pts=[(-202, 431.2, 421.5), (-203.1, 435.1, 419.6), (-204.3, 439.4, 418.45), (-204.7, 440.8, 417.8), (-205.9, 445.2, 417.7),
+                                   (-208, 452.4, 417.6), (-209.2, 456.7, 417.55)])]),
 ]
+
+
+def membrane(val, fixed, free, rim):
+    """`val` with a smooth membrane over the cells `free`, held by the cells `fixed` and `rim`."""
+    idx = -np.ones(val.shape, int)
+    idx[free] = np.arange(free.sum())
+    r, c, v, b, d = [], [], [], np.zeros(free.sum()), np.zeros(free.sum())
+    known = fixed | rim
+    J, I = np.nonzero(free)
+    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        Jn, In = J + dj, I + di
+        k = idx[J, I]
+        kn = known[Jn, In]
+        b[k[kn]] += val[Jn[kn], In[kn]]; d[k[kn]] += 1
+        fr = free[Jn, In]
+        r += k[fr].tolist(); c += idx[Jn[fr], In[fr]].tolist(); v += [-1.0] * int(fr.sum()); d[k[fr]] += 1
+    new = val.copy()
+    if len(d):
+        # (a cell with nothing around it that holds it keeps its height)
+        alone = d == 0
+        d[alone], b[alone] = 1, val[J[alone], I[alone]]
+        A = sparse.csr_matrix((v + d.tolist(), (r + list(range(len(d))), c + list(range(len(d))))), shape=(len(d), len(d)))
+        new[free] = spsolve(A, b)
+    return new
 
 
 def apply(H, meta, log=print):
@@ -69,25 +173,22 @@ def apply(H, meta, log=print):
         for q in f.get('flat', []):
             m = shapely.contains_xy(Polygon(q['poly']), X, Z) & inn
             val[m], fixed[m] = q['y'], True
+        for q in f.get('ramp', []):
+            line = LineString([a[:2] for a in q['pts']])
+            P, at = shapely.points(X, Z), [line.project(shapely.Point(a[:2])) for a in q['pts']]
+            m = inn & ~fixed & (shapely.distance(line, P) <= q['half'])
+            val[m], fixed[m] = np.interp(shapely.line_locate_point(line, P[m]), at, [a[2] for a in q['pts']]), True
+        if f.get('survey25'):
+            J, I = np.nonzero(inn & ~fixed)
+            o = np.arange(-1.0, 1.01, 0.5)
+            v = surface((X[J, I][:, None] + np.tile(o, 5)), (Z[J, I][:, None] + np.repeat(o, 5)))
+            mid = np.median(v, axis=1)
+            ok = (np.ptp(v, axis=1) < EVEN) & (mid >= f['lo']) & (mid <= f['hi'])   # (NaN, no tile: not open)
+            val[J[ok], I[ok]], fixed[J[ok], I[ok]] = mid[ok], True
         rim = ndimage.binary_dilation(inn, structure=np.ones((3, 3), bool)) & ~inn & (sub >= f['lo']) & (sub <= f['hi'])
-        free = inn & ~fixed
-        idx = -np.ones(sub.shape, int)
-        idx[free] = np.arange(free.sum())
-        r, c, v, b, d = [], [], [], np.zeros(free.sum()), np.zeros(free.sum())
-        known = fixed | rim
-        for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            J, I = np.nonzero(free)
-            Jn, In = J + dj, I + di
-            k = idx[J, I]
-            kn = known[Jn, In]
-            b[k[kn]] += val[Jn[kn], In[kn]]; d[k[kn]] += 1
-            fr = free[Jn, In]
-            r += k[fr].tolist(); c += idx[Jn[fr], In[fr]].tolist(); v += [-1.0] * int(fr.sum()); d[k[fr]] += 1
-        A = sparse.csr_matrix((v + d.tolist(), (r + list(range(len(d))), c + list(range(len(d))))), shape=(len(d), len(d)))
-        new = sub.copy()
-        new[fixed] = val[fixed]
-        new[free] = spsolve(A, b)
+        new = membrane(val, fixed, inn & ~fixed, rim)
         log(f"survey fix {f['name']}: {int(inn.sum())} vertices, change {float((new - sub)[inn].min()):+.1f} to "
             f"{float((new - sub)[inn].max()):+.1f} m, now {float(new[inn].min()):.1f}-{float(new[inn].max()):.1f} m")
         H[j0:j1 + 1, i0:i1 + 1] = new
+    joints.lay(H, meta, log)      # and the streets in front of the bridges
     return H

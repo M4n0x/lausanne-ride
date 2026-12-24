@@ -1174,8 +1174,8 @@ function buildInterface(near, far, d, groundAt, info) {
       k.atlas = null;
     }
   }
-  // lift tower up to the passerelle: steel frame, clear and red glass panels (Passerelle Lucy-Dutoit-09). No collider:
-  // the lift is ridden as the ramp way 44385864 / landing 864114865 (roads), as with the generic model.
+  // lift tower up to the passerelle: steel frame, clear and red glass panels (Passerelle Lucy-Dutoit-09). Its collider
+  // comes with the landing 44385864 at the top, which ends at its closed doors (pipeline/roads/deck_survey.py `tower`).
   {
     const ring = d.tower.ring, top = d.tower.top, y0 = base(ring) - 0.6, H = top - y0;
     shopOn([near, far], SHOP.shaft, y0); // see-through: the lift shaft, landings and the cabin behind the glass (flon-w12-04)

@@ -90,7 +90,7 @@ function nearDock(x, z) {
   });
 }
 // places where the robot rider, a little wide of a footway, ran into a trunk (reports/robot/w11-final)
-const KEEP_CLEAR = [[-407.3, -162.2], [788.5, -464.2], [1229.2, -121.6]];
+const KEEP_CLEAR = [[-407.3, -162.2], [788.5, -464.2], [1229.2, -121.6], [-857.1, 51], [-653.9, -597.1], [130.4, -1474], [688.6, -669.8], [1199.9, -163.1]];
 const inBuilding = (x, z) => world.insideSolid(x, z) !== null;
 const inCore = (x, z) => x >= -1245 && x <= 1245 && z >= -1495 && z <= 1495;
 

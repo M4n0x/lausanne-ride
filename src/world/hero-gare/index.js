@@ -14,10 +14,10 @@ import { createMaterials } from './materials.js';
 import { run } from '../../core/slice.js';
 import { SIGN_REGIONS } from './textures.js';
 import { GARE_FILE, NEAR_DIST, HYST, makeFrame, platformAt, hallRoofY, hallChordY, canopyColumns, secAt } from './layout.js';
-import { faceNorth, polyDir } from './facade.js';
+import { faceNorth, faceSouth, faceWest, faceEast, polyDir, rect, paneUV } from './facade.js';
 
 const MATS = ['stone', 'roof', 'metal', 'glass', 'glazing', 'dark', 'sign'];
-const NO_SHADOW = new Set(['glazing', 'glass', 'sign']);
+const NO_SHADOW = new Set(['glazing', 'sign']);   // 'glass' = opaque panes in real holes: without them the sun crosses the building
 
 function toMeshes(THREE, B, mats, group) {
   const out = [];
@@ -80,13 +80,35 @@ function buildInterior(B, D) {
     B.poly(n[0] * want[0] + n[1] * want[1] + n[2] * want[2] >= 0 ? pts : pts.slice().reverse(), col);
   };
   B.use('stone');
-  for (const [ua, va, ub, vb, g, side] of I.walls) {
+  for (const [u0, v0, u1, v1, g, side] of I.walls) {
     const want = side === 1 ? [0, 0, -1] : side === -1 ? [0, 0, 1] : side === 2 ? [-1, 0, 0] : [1, 0, 0];
     const o = 0.02; // a hair into the passage
     const du = want[0] * o, dv = want[2] * o;
+    // ... and as much longer at both ends, or a black line stays open at every corner
+    const e = 2 * o, [ua, va, ub, vb] = Math.abs(side) === 1 ? [u0 - e, v0, u1 + e, v1] : [u0, v0 - e, u1, v1 + e];
     face([[ua + du, g - 0.4, va + dv], [ub + du, g - 0.4, vb + dv], [ub + du, g + H, vb + dv], [ua + du, g + H, va + dv]], want, wallCol);
     face([[ua + 2 * du, g - 0.4, va + 2 * dv], [ub + 2 * du, g - 0.4, vb + 2 * dv], [ub + 2 * du, g + 0.25, vb + 2 * dv], [ua + 2 * du, g + 0.25, va + 2 * dv]], want, base); // skirting
   }
+  // the mouths, from the inside: glazed doors under a plaster head (from the street the facade's own doors and
+  // shopfronts stand there). Without them both ends showed the raw back of the facade, with slits of sky beside it
+  // (visual QA gare-w15-02). They stand inside the reveals of the facade's openings (0.35–0.6 m deep).
+  for (const [ua, va, ub, vb, g, side] of I.doors ?? []) {
+    const F = side === 1 ? faceNorth(va) : side === -1 ? faceSouth(va) : side === 2 ? faceWest(ua) : faceEast(ua);
+    const [a, b] = Math.abs(side) === 1 ? [ua, ub] : [va, vb];
+    const d = 0.7, top = g + 3.2, w = b - a;
+    if (w < 1.2) { B.use('stone'); rect(B, F, a, b, g - 0.4, g + H, d, wallCol); continue; } // a step of the raster
+    B.use('stone');
+    rect(B, F, a, b, top, g + H, d, wallCol);
+    B.use('glass');
+    const n = Math.max(1, Math.round(w / 3));
+    for (let k = 0; k < n; k++) {
+      const s0 = a + (w * k) / n, s1 = a + (w * (k + 1)) / n;
+      B.uvFn = paneUV(F, s0, s1, g, top, 'door');
+      rect(B, F, s0, s1, g - 0.1, top, d, [1, 1, 1]);
+    }
+    B.uvFn = null;
+  }
+  B.use('stone');
   for (const [ua, va, ub, vb, g] of I.ceil) face([[ua, g + H, va], [ub, g + H, va], [ub, g + H, vb], [ua, g + H, vb]], [0, -1, 0], ceilCol);
 }
 

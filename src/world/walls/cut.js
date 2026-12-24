@@ -14,7 +14,7 @@
 //            cell(q): built when first asked for, buf: the same cells packed for getHeight (see pack()), changed }
 //   cell = { k: grid cell, n: number of lines, L: [a, b, c]*n (a·fx + b·fz + c > 0 = bit set), H: per bit mask, the
 //            offset of the piece's corner heights in `h` (−1: no such piece), h: [A, B, C, D]* }
-import { COPING } from './format.js';
+import { COPING, FLUSH } from './format.js';
 
 const INSET = 0.03;        // m: the cut runs this far behind the face, so the ground meets the wall itself
 const BURIED = 0.4;        // m: the data's base is this far under the ground at the foot (pipeline/walls/build.py)
@@ -24,13 +24,19 @@ const REACH_BACK = 4.5;   // m: ... up to here between two walls (a terrace take
 const PAST_END = 1.0;      // m: ... also this far past a wall's end
 const TRACK = 3.2;         // m: ground this close to a metro track is never filled above its rails
 const TOOTH = 0.25;        // m: smaller differences are the ground's own
+const CLIFF = 4.0;         // m: ground this far over a tunnel's headwall is the hill behind it and keeps its height
+const OTHER = 1.5;         // m: from this height on the two sides of a wall are told apart by their level as well
 const MIN_INSIDE = 0.1;    // m of wall inside the cell it ends in, for that cell to be cut
 const MAX_LINES = 5;       // cut lines per cell
+const LOW_ABUTMENT = 4;    // m: a small bridge's; the bank beside it keeps its slope (see build()), nothing moves past its ends
 const HCELL = 4;           // m, hash cell
 const SLOT = 16;           // floats per cell in `buf` (one cache line)
 
 /** Is height h at the foot of a wall rather than on the ground it holds up? */
 const trough = (h, foot, top) => h < foot + 0.4 * (top - foot);
+/** The same behind wall `g`. What lies behind a tunnel's headwall lies on the tunnel: above its ceiling (paving hung down into the
+ *  mouth of the subway at Place Chauderon). */
+const dips = (h, g, foot, top) => g.over > -Infinity ? h < g.over : trough(h, foot, top);
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Offsets (di, dj) of the 24 vertices round a vertex, nearest first. */
@@ -39,8 +45,9 @@ for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if (di || dj) 
 RING.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2);
 RING.splice(0, RING.length, ...RING.flat());
 
-/** Walls that hold ground back: not tunnel mouths, barrels or guards round a stairwell. */
-export const holdsGround = (w) => w.kind !== 'portal' && w.kind !== 'barrel' && !w.guard;
+/** Walls that hold ground back: also the headwall of a tunnel mouth (w15: the grid's step up to the hill stood in front of
+ *  the opening as spikes of ivy), not barrels or guards round a stairwell. */
+export const holdsGround = (w) => w.kind !== 'barrel' && !w.guard;
 
 /** Segments of all walls with a hash for "nearest wall" and "is a wall between" queries. */
 function indexWalls(walls) {
@@ -48,7 +55,7 @@ function indexWalls(walls) {
   const put = (m, key, id) => { const l = m.get(key); if (l) l.push(id); else m.set(key, [id]); };
   walls.forEach((w, n) => {
     if (!holdsGround(w)) return;
-    const P = w.pts, lift = w.kind === 'drop' ? PARAPET : COPING + 0.03;
+    const P = w.pts, lift = w.kind === 'drop' || w.railed ? PARAPET : w.flush ? -FLUSH : COPING + 0.03, mouth = w.kind === 'portal';
     for (let k = 0; k + 1 < P.length; k++) {
       const a = P[k], b = P[k + 1];
       const ax = a.x - a.nx * INSET, az = a.z - a.nz * INSET, bx = b.x - b.nx * INSET, bz = b.z - b.nz * INSET;
@@ -57,7 +64,9 @@ function indexWalls(walls) {
       const s = {
         w: n, ax, az, dx, dz, L, mx: ax + dx / 2, mz: az + dz / 2, nx: (-dz / L) * w.side, nz: (dx / L) * w.side, a, b,
         first: k === 0, last: k + 2 === P.length,
-        f0: a.yb + BURIED, f1: b.yb + BURIED, t0: a.yt - lift, t1: b.yt - lift, back: Math.min(a.back, b.back), drop: w.kind === 'drop',
+        f0: mouth ? w.y0 ?? a.yb + 0.6 : a.yb + BURIED, f1: mouth ? w.y0 ?? b.yb + 0.6 : b.yb + BURIED, t0: a.yt - lift, t1: b.yt - lift,
+        back: mouth ? REACH : Math.min(a.back, b.back), drop: w.kind === 'drop', mouth, low: !!w.flush && a.yt - a.yb < LOW_ABUTMENT + BURIED,
+        over: mouth && w.open && w.y0 != null ? Math.min(w.y0 + w.open[1] + 0.1, a.yt - lift) : -Infinity,
       };
       const id = segs.push(s) - 1;
       const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
@@ -87,19 +96,14 @@ function toSeg(s, x, z, out) {
   return out;
 }
 
-/** → (x, z) => is it in the ground dug for a tunnel mouth (its box, its apron) or over a through-tunnel? */
+/** → (x, z) => is it over a through-tunnel (past the ground its headwalls hold back)? */
 function tunnelZones(walls) {
   const zones = []; // [x, z, ux, uz, half width, from, to] with u along the tunnel
   for (const w of walls) {
-    const a = w.pts[0], b = w.pts[w.pts.length - 1];
-    if (w.kind === 'portal') {
-      const L = Math.hypot(b.x - a.x, b.z - a.z);
-      zones.push([(a.x + b.x) / 2, (a.z + b.z) / 2, a.nx, a.nz, L / 2 + 0.5, w.depth > 2 ? -w.depth - 2.9 : -2.9, 2.9]);
-    } else if (w.kind === 'barrel') {
-      for (let k = 0; k + 1 < w.pts.length; k++) {
-        const p = w.pts[k], r = w.pts[k + 1], L = Math.hypot(r.x - p.x, r.z - p.z);
-        zones.push([p.x, p.z, (r.x - p.x) / L, (r.z - p.z) / L, (w.open?.[0] ?? 7) / 2 + 1, 0, L]);
-      }
+    if (w.kind !== 'barrel') continue;
+    for (let k = 0, n = w.pts.length - 1; k < n; k++) {
+      const p = w.pts[k], r = w.pts[k + 1], L = Math.hypot(r.x - p.x, r.z - p.z);
+      zones.push([p.x, p.z, (r.x - p.x) / L, (r.z - p.z) / L, (w.open?.[0] ?? 7) / 2 + 1, k === 0 ? REACH : 0, k === n - 1 ? L - REACH : L]);
     }
   }
   return (x, z) => {
@@ -249,11 +253,11 @@ export function buildWallCuts(hf, prepared) {
         nearest(x, z, N);
         const g = N.seg;
         if (!g || N.dist > REACH) continue;
-        if (inTunnel(x, z)) continue; // dug for a tunnel mouth: not this wall's ground
+        if (inTunnel(x, z)) continue;
         sideOf[k] = N.side >= 0 ? g.w + 1 : -g.w - 1;
         if (h < floor) continue;
         const past = Math.max(-N.t, N.t - 1, 0) * g.L;
-        if (past > PAST_END && ((N.t < 0 && g.first) || (N.t > 1 && g.last))) continue;
+        if (past > (g.low ? 0 : PAST_END) && ((N.t < 0 && g.first) || (N.t > 1 && g.last))) continue;
         const top = lerp(g.t0, g.t1, N.u);
         let foot = lerp(g.f0, g.f1, N.u);
         if (N.side >= 0) {
@@ -280,13 +284,13 @@ export function buildWallCuts(hf, prepared) {
         } else {
           if (h >= top - TOOTH || top <= foot) continue;
           // the bake's trough (or a dip beside a way) fills up to the ground behind it, at most to the wall's top
-          if (N.dist > g.back ? !g.drop : !trough(h, foot, top)) continue;
+          if (N.dist > g.back ? !g.drop : !dips(h, g, foot, top)) continue;
           let y = N.dist > g.back ? h : top;
           for (const o of [2, 3, 4, 5]) {
             const px = x - g.nx * o, pz = z - g.nz * o;
             if (between(x, z, px, pz)) break;
             const v = rawAt(px, pz);
-            if (!trough(v, foot, top)) { y = Math.min(top, v); break; }
+            if (!dips(v, g, foot, top)) { y = Math.min(top, v); break; }
           }
           y = Math.min(y, railAt(x, z, h) - 0.15);
           if (y > h + 0.05) { data[k] = y; changed++; }
@@ -299,7 +303,9 @@ export function buildWallCuts(hf, prepared) {
   const index = new Uint16Array(cols * rows), cells = [], far = new Map();
   let more = 0; // floats for the cells with several lines
   const M = {};
-  /** Level of one side of wall `s` carried on to vertex (i, j) on its other side. */
+  /** Level of one side of wall `s` carried on to vertex (i, j) on its other side: [from the vertices of that side that stand on
+   *  its level, from all of them]. Where two walls meet, the point beside this one can lie just behind the other, and what it
+   *  sees there is the other level (w15: a 4.8 m high spike before a tunnel's mouth, dents in the Montbenon terrace's edge). */
   const carried = (s, low, i, j) => {
     const key = ((j * cols + i) * 2 + (low ? 1 : 0)) * 8192 + s.w;
     let y = far.get(key);
@@ -311,7 +317,7 @@ export function buildWallCuts(hf, prepared) {
     const cx = g.ax + g.dx * u, cz = g.az + g.dz * u; // the wall beside the vertex
     // the first few vertices on that side, going outwards
     const e = low ? 0.05 : -0.05;
-    let sum = 0, sw = 0, got = 0;
+    let sum = 0, sw = 0, got = 0, sumOn = 0, swOn = 0;
     for (let q = 0; q < RING.length; q += 2) {
       const a = i + RING[q], b = j + RING[q + 1];
       if (a < 0 || b < 0 || a >= cols || b >= rows) continue;
@@ -323,16 +329,27 @@ export function buildWallCuts(hf, prepared) {
         if (!M.seg || (M.side >= 0) !== low) continue;
       }
       if (between(cx + g.nx * e, cz + g.nz * e, vx, vz)) continue;
-      const w = 1 / (0.1 + d2 * d2);
-      sum += data[b * cols + a] * w; sw += w;
+      const w = 1 / (0.1 + d2 * d2), h = data[b * cols + a];
+      sum += h * w; sw += w;
+      if (top - foot < OTHER || (low ? h < lerp(foot, top, 0.35) : h > lerp(foot, top, 0.65))) { sumOn += h * w; swOn += w; }
       if (++got === 4) break;
     }
-    y = sw > 0 ? sum / sw : low ? foot : top;
-    y = low ? y : Math.max(Math.min(y, top), foot); // the ground behind never stands over the coping
+    // (the ground behind never stands over the coping, but over a tunnel's headwall it may be the top of a cliff)
+    y = [[sumOn, swOn], [sum, sw]].map(([v, w]) => { const h = w > 0 ? v / w : low ? foot : top; return low ? h : Math.max(g.mouth && h > top + CLIFF ? h : Math.min(h, top), foot); });
     far.set(key, y);
     return y;
   };
   const DI = [0, 1, 0, 1], DJ = [0, 0, 1, 1];
+  /** The corners carried over a wall (pairs) → one level each. The first only where the usual one would be a spike or a dent in
+   *  this piece: neighbouring cells should choose alike, or the ground gets a crack between them. */
+  const settle = (h, from, mine) => {
+    let sum = 0, n = 0;
+    for (let c = 0; c < 4; c++) if (mine[c]) { sum += h[from + c]; n++; }
+    for (let c = 0; c < 4; c++) {
+      const v = h[from + c];
+      if (Array.isArray(v)) h[from + c] = n && Math.abs(v[1] - sum / n) > OTHER && Math.abs(v[0] - sum / n) < Math.abs(v[1] - sum / n) - 1 ? v[0] : v[1];
+    }
+  };
   for (const [k, all] of lines) {
     const ls = all.length === 1 ? all : all.sort((p, r) => r.len - p.len).slice(0, MAX_LINES);
     if (!ls.some((l) => l.thru)) continue;
@@ -346,6 +363,16 @@ export function buildWallCuts(hf, prepared) {
   cells.forEach((c, q) => { buf[q * SLOT + 12] = data[c.k + 1]; });
   for (const { k } of cells) for (const d of [-cols - 1, -cols, -cols + 1, -1, 1, cols - 1, cols, cols + 1]) if (index[k + d] === 0) index[k + d] = 1;
 
+  /** Does the wall on this line (of a cell with no other) end inside the cell? */
+  const endsHere = (l) => {
+    const u = [];
+    for (const [p, q, a] of [[l.a, l.b, 0], [l.a, l.b, 1]]) { // where the line leaves the unit square
+      if (Math.abs(q) > 1e-9) { const fz = -(p * a + l.c) / q; if (fz >= 0 && fz <= 1) u.push(p * fz - q * a); }
+      if (Math.abs(p) > 1e-9) { const fx = -(q * a + l.c) / p; if (fx >= 0 && fx <= 1) u.push(p * a - q * fx); }
+    }
+    return Math.min(...l.cover.map((c) => c[0])) > Math.min(...u) + 0.02 || Math.max(...l.cover.map((c) => c[3])) < Math.max(...u) - 0.02;
+  };
+
   /** Cut cell number num: { k, n, L, H, h, R }. */
   const build = (num) => {
     const made = cells[num];
@@ -356,13 +383,18 @@ export function buildWallCuts(hf, prepared) {
     for (let mask = 0; mask < 1 << n; mask++) {
       if (n === 1) { // one wall: the corners across it take this side's level
         const low = mask === 1, on = ls[0];
-        cell.H[mask] = cell.h.length;
+        // (w17) where a small bridge's abutment ends, the bank beside the bridge keeps its slope and the street's side stands over it:
+        // with the low side carried on up to the line, dark holes gaped in the lawn on both sides of the bridge
+        const bank = low && on.s.low && endsHere(on);
+        const from = (cell.H[mask] = cell.h.length), own = [];
         for (let c = 0; c < 4; c++) {
           const vi = i + DI[c], vj = j + DJ[c], v = on.a * DI[c] + on.b * DJ[c] + on.c;
           let mine = v > 0 === low;
           if (v < 0.01 && v > -0.01) { nearest(x0 + vi * res, z0 + vj * res, N, on.s.w); mine = N.side >= 0 === low; }
-          cell.h.push(mine ? data[vj * cols + vi] : carried(on.s, low, vi, vj));
+          own.push(mine);
+          cell.h.push(mine || bank ? data[vj * cols + vi] : carried(on.s, low, vi, vj));
         }
+        settle(cell.h, from, own);
         continue;
       }
       const poly = pieceOf(L, n, mask);
@@ -372,11 +404,12 @@ export function buildWallCuts(hf, prepared) {
       mx = x0 + (i + mx / poly.length) * res; mz = z0 + (j + mz / poly.length) * res;
       const C = {}, V = {};
       nearest(mx, mz, C);
-      cell.H[mask] = cell.h.length;
+      const from = (cell.H[mask] = cell.h.length), mine = [];
       for (let c = 0; c < 4; c++) {
         const vi = i + DI[c], vj = j + DJ[c], own = data[vj * cols + vi];
         const onLine = ls.some((l) => Math.abs(l.a * DI[c] + l.b * DJ[c] + l.c) < 0.01); // its side is the wall's word
-        if ((maskOf(L, n, DI[c], DJ[c]) === mask && !onLine) || !C.seg) { cell.h.push(own); continue; }
+        mine.push(maskOf(L, n, DI[c], DJ[c]) === mask && !onLine);
+        if (mine[c] || !C.seg) { cell.h.push(own); continue; }
         const vx = x0 + vi * res, vz = z0 + vj * res;
         const w = onLine ? null : between(mx, mz, vx, vz);
         if (w) { cell.h.push(carried(w, toSeg(w, mx, mz, q).side >= 0, vi, vj)); continue; }
@@ -384,6 +417,7 @@ export function buildWallCuts(hf, prepared) {
         if (V.seg && (V.side >= 0) !== (C.side >= 0)) cell.h.push(carried(C.seg, C.side >= 0, vi, vj));
         else cell.h.push(own);
       }
+      settle(cell.h, from, mine);
     }
     // a point on a sliver too thin to be a piece takes a neighbouring piece's height
     const some = Array.from(cell.H, (o, m) => { for (let l = 0; o < 0 && l < n; l++) o = cell.H[m ^ (1 << l)]; return Math.max(o, 0); });
@@ -426,11 +460,18 @@ export function risers(cell) {
         const p = at(u0), r = at(u1), e = 1e-9;
         const a0 = planeHeight(cell.h, o0, p[0], p[1] - e), a1 = planeHeight(cell.h, o0, r[0], r[1] - e);
         const b0 = planeHeight(cell.h, o1, p[0], p[1] - e), b1 = planeHeight(cell.h, o1, r[0], r[1] - e);
-        const s = a0 + a1 < b0 + b1 ? -1 : 1; // (a, b) points to the piece with the bit set
         if (Math.max(Math.abs(a0 - b0), Math.abs(a1 - b1)) < 0.02) continue;
         // hidden: a wall stands here from below the low ground to above the high ground
         if (l.cover.some((c) => hides(c, um, a0, b0, a1, b1))) continue;
-        out.push(p[0], p[1], Math.min(a0, b0), Math.max(a0, b0), r[0], r[1], Math.min(a1, b1), Math.max(a1, b1), l.a * s, l.b * s);
+        const face = (p, a0, b0, r, a1, b1) => {
+          const s = a0 + a1 < b0 + b1 ? -1 : 1; // (a, b) points to the piece with the bit set
+          out.push(p[0], p[1], Math.min(a0, b0), Math.max(a0, b0), r[0], r[1], Math.min(a1, b1), Math.max(a1, b1), l.a * s, l.b * s);
+        };
+        const f = (a0 - b0) / (a0 - b0 - a1 + b1); // where the two profiles cross: each part is seen from its own low side
+        if (f > 0.01 && f < 0.99) {
+          const m = [lerp(p[0], r[0], f), lerp(p[1], r[1], f)], y = lerp(a0, a1, f);
+          face(p, a0, b0, m, y, y); face(m, y, y, r, a1, b1);
+        } else face(p, a0, b0, r, a1, b1);
       }
     }
   });

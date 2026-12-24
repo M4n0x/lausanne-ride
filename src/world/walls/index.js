@@ -6,18 +6,26 @@
 // caps behind the walls hid the trough the bake digs there).
 // Two merged meshes = 2 draw calls: stone ashlar (old town, OSM walls, paths, stairs; tinted molasse or
 // limestone per wall) and grey concrete (road walls, portals). World-space UVs, vertex colours for the
-// per-wall tone, a damp darker foot and the dark portal openings.
+// per-wall tone, a damp darker foot and the light falling off in the tunnels.
+import { CONFIG } from '../../core/config.js';
 import { parseWalls, WALLS_FILE, THICK, COPING } from './format.js';
 import { pbrMaps } from '../../core/pbr.js';
 import { weather } from './material.js';
+import { neighbours, outside, inside } from './junction.js';
 
 const TILE_STONE = 1.6, TILE_CONC = 2.6; // m per texture repeat (concrete: two shutter boards, see material.js)
 const BURIED = 0.4; // m of the face under the ground at the foot (pipeline/walls/build.py)
+const BEHIND = 0.3; // m: a wall right behind a building's façade (`g`); its coping closes the gap between them
+// (w16) A second sheet inside each wall and around each tunnel, for the shadow map only. A thin shell shades what touches it no
+// closer than the map's bias: a line of sunlight ran along the foot of every wall in its own shade and along the tunnels' edges.
+const CORE = 0.3, SKIN = 0.6; // m behind the face
+const BED = 2.6; // m under the lake's surface: its bed is drawn that deep (terrain/geometry.js LAKE_DROP), a wall in the water goes down to it
 
 function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 
-/** Build {position, normal, uv, color, wall, index} arrays for a list of walls (wall: see material.js). */
-export function buildWallArrays(walls) {
+/** Build {position, normal, uv, color, wall, index} arrays for a list of walls (wall: see material.js).
+ *  `ground` (x, z) => y: closes the step where the street lies higher than the floor of an open tunnel. */
+export function buildWallArrays(walls, ground = null) {
   const o = { P: [], N: [], U: [], C: [], W: [], I: [], v: 0 };
   let tint = [1, 1, 1], seed = 0;
   const NONE = [0, -1], DRY = [NONE, NONE, NONE, NONE]; // no weather: copings, caps, tunnels
@@ -42,31 +50,54 @@ export function buildWallArrays(walls) {
   // w12: through-barrel of a short tunnel, headwall to headwall: floor, walls and ceiling in ~3 m slices,
   // daylight near both mouths falling to the lit-tunnel level inside, a light strip every ~6 m
   const BEND_OV = 0.6; // m
+  const LAP = 0.06; // m: walls and ceiling reach into the headwall (a slit of sky stood between them)
+  const OUT = 0.05; // m: ...and stand this far behind the edge of its opening (the data is rounded: they showed inside it as a white line)
   const barrel = (w, tone) => {
-    const [ow] = w.open || [7, 4.5], h = ow / 2;
-    const pts = w.pts;
+    const [ow] = w.open || [7, 4.5], h = ow / 2 + OUT;
+    const pts = w.pts, room = neighbours(w, walls); // (w15) one room with these: no wall between them, one floor and ceiling
     let tot = 0; for (let k = 0; k + 1 < pts.length; k++) tot += Math.hypot(pts[k + 1].x - pts[k].x, pts[k + 1].z - pts[k].z);
-    const lum = (s) => { const e = Math.min(s, tot - s); return tone * (0.12 + 0.55 * Math.exp(-e / 4)); };
+    const lum = (s) => { const e = w.into ? s : Math.min(s, tot - s); return tone * (0.12 + 0.55 * Math.exp(-e / 4)); };
     let s0 = 0, nextLight = 3;
     for (let k = 0; k + 1 < pts.length; k++) {
       const a = pts[k], b = pts[k + 1], len = Math.hypot(b.x - a.x, b.z - a.z);
       if (len < 1e-3) continue;
+      {
+        const H = h + SKIN, e0 = k === 0 ? CORE / len : 0, e1 = k + 2 < pts.length ? 1 : 1 - CORE / len, ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
+        const Q = (t, l, dy) => [a.x + (b.x - a.x) * t - uz * l, (dy > 0 ? a.yt + (b.yt - a.yt) * t : a.yb + (b.yb - a.yb) * t) + dy, a.z + (b.z - a.z) * t + ux * l];
+        quadN(Q(e0, -H, SKIN), Q(e1, -H, SKIN), Q(e1, H, SKIN), Q(e0, H, SKIN), [0, -1, 0], 0, TILE_CONC);
+        for (const l of [-H, H]) {
+          const p = Q(e0, l, 1), q = Q(e1, l, 1), sg = l < 0 ? 1 : -1;
+          for (const [f, g] of outside(p[0], p[2], q[0], q[2], room)) {
+            const v0 = e0 + (e1 - e0) * f, v1 = e0 + (e1 - e0) * g;
+            quadN(Q(v0, l, -SKIN), Q(v1, l, -SKIN), Q(v1, l, SKIN), Q(v0, l, SKIN), [-uz * sg, 0, ux * sg], 0, TILE_CONC);
+          }
+        }
+      }
       const nx = -(b.z - a.z) / len, nz = (b.x - a.x) / len; // right of the direction
       const S = Math.max(1, Math.ceil(len / 3));
       for (let j = 0; j < S; j++) {
         const t0 = j / S, t1 = (j + 1) / S, sa = s0 + len * t0, sb = s0 + len * t1;
         const P = (t, o, top) => {
-          const y = top ? a.yt + (b.yt - a.yt) * t : a.yb + (b.yb - a.yb) * t;
+          const y = top ? a.yt + (b.yt - a.yt) * t + OUT : a.yb + (b.yb - a.yb) * t;
           return [a.x + (b.x - a.x) * t + nx * o, y, a.z + (b.z - a.z) * t + nz * o];
         };
-        const ca = lum(sa), cb = lum(sb);
+        const ca = lum(sa), cb = lum(sb), [fa, fb] = [ca, cb].map((c) => Math.max(c * 0.55, tone * 0.26)); // floor: as light as the road on it (w16)
         // w13: floor, walls and ceiling run BEND_OV past each inner joint, so the outer side of a bend has no slit
-        const u0 = j === 0 && k > 0 ? -BEND_OV / len : t0, u1 = j === S - 1 && k + 2 < pts.length ? t1 + BEND_OV / len : t1;
-        quadN(P(u0, -h, false), P(u1, -h, false), P(u1, h, false), P(u0, h, false), [0, 1, 0], [ca * 0.55, cb * 0.55, cb * 0.55, ca * 0.55], TILE_CONC);
-        quadN(P(u0, -h, true), P(u1, -h, true), P(u1, h, true), P(u0, h, true), [0, -1, 0], [ca * 0.7, cb * 0.7, cb * 0.7, ca * 0.7], TILE_CONC);
-        quadN(P(u0, -h, false), P(u1, -h, false), P(u1, -h, true), P(u0, -h, true), [nx, 0, nz], [ca, cb, cb, ca], TILE_CONC);
-        quadN(P(u0, h, false), P(u1, h, false), P(u1, h, true), P(u0, h, true), [-nx, 0, -nz], [ca, cb, cb, ca], TILE_CONC);
+        const u0 = j === 0 ? -(k > 0 ? BEND_OV : LAP) / len : t0, u1 = j === S - 1 ? t1 + (k + 2 < pts.length ? BEND_OV : LAP) / len : t1;
+        const own = !w.into || [[u0, -h], [u0, h], [u1, -h], [u1, h]].some(([t, o]) => { const p = P(t, o, false); return !inside(p[0], p[2], room); });
+        if (own) {
+          quadN(P(u0, -h, false), P(u1, -h, false), P(u1, h, false), P(u0, h, false), [0, 1, 0], [fa, fb, fb, fa], TILE_CONC);
+          quadN(P(u0, -h, true), P(u1, -h, true), P(u1, h, true), P(u0, h, true), [0, -1, 0], [ca * 0.7, cb * 0.7, cb * 0.7, ca * 0.7], TILE_CONC);
+        }
+        for (const o of [-h, h]) {
+          const p = P(u0, o, false), q = P(u1, o, false), sg = o < 0 ? 1 : -1;
+          for (const [f, g] of outside(p[0], p[2], q[0], q[2], room)) {
+            const v0 = u0 + (u1 - u0) * f, v1 = u0 + (u1 - u0) * g;
+            quadN(P(v0, o, false), P(v1, o, false), P(v1, o, true), P(v0, o, true), [nx * sg, 0, nz * sg], [ca, cb, cb, ca], TILE_CONC);
+          }
+        }
         while (nextLight >= sa && nextLight < sb && nextLight < tot - 2) { // ceiling light strip
+          if (!own) { nextLight += 6; continue; }
           const tm = (nextLight - s0) / len, dt = 0.4 / len, yl = (q) => P(q, 0, true)[1] - 0.02;
           const L0 = P(tm - dt, -0.5, true), L1 = P(tm + dt, -0.5, true), L2 = P(tm + dt, 0.5, true), L3 = P(tm - dt, 0.5, true);
           L0[1] = yl(tm - dt); L1[1] = yl(tm + dt); L2[1] = yl(tm + dt); L3[1] = yl(tm - dt);
@@ -77,14 +108,33 @@ export function buildWallArrays(walls) {
       s0 += len;
     }
   };
-  walls.forEach((w, wi) => {
+  // w15: a street tunnel that stays closed says so: a red and white arm on two posts, 0.4 m inside the mouth
+  const barrier = (Pt, h, y0, n, U) => {
+    const own = tint, m = n.map((v) => -v), Um = U.map((v) => -v), box = (l0, l1, o0, o1, ya, yb) => {
+      quadN(Pt(l0, o1, ya), Pt(l1, o1, ya), Pt(l1, o1, yb), Pt(l0, o1, yb), n, 1, TILE_CONC);
+      quadN(Pt(l0, o0, ya), Pt(l1, o0, ya), Pt(l1, o0, yb), Pt(l0, o0, yb), m, 1, TILE_CONC);
+      quadN(Pt(l0, o0, yb), Pt(l1, o0, yb), Pt(l1, o1, yb), Pt(l0, o1, yb), [0, 1, 0], 1, TILE_CONC);
+      quadN(Pt(l0, o0, ya), Pt(l0, o1, ya), Pt(l0, o1, yb), Pt(l0, o0, yb), Um, 1, TILE_CONC);
+      quadN(Pt(l1, o0, ya), Pt(l1, o1, ya), Pt(l1, o1, yb), Pt(l1, o0, yb), U, 1, TILE_CONC);
+    };
+    tint = [0.16, 0.17, 0.18];
+    for (const l of [-h + 0.12, h - 0.24]) box(l, l + 0.12, -0.5, -0.38, y0, y0 + 1.12);
+    const N = Math.round((2 * h - 0.5) / 0.5), step = (2 * h - 0.5) / N;
+    for (let k = 0; k < N; k++) {
+      tint = k % 2 ? [1.5, 1.5, 1.45] : [0.9, 0.05, 0.04];
+      box(-h + 0.25 + k * step, -h + 0.25 + (k + 1) * step, -0.48, -0.4, y0 + 0.92, y0 + 1.06);
+    }
+    tint = own;
+  };
+  walls.forEach((w, k) => {
+    const wi = w.no ?? k;
     // stone: between grey-green molasse and grey-beige limestone, darker than the raw scan; concrete: grey
     const h = hash(wi + w.pts[0].x * 0.13), h2 = hash(wi * 3.1 + w.pts[0].z * 0.07);
     const tone = w.mat === 1 ? 0.5 + 0.12 * h : 0.44 + 0.14 * h;
     tint = w.mat === 1 ? [1, 1, 0.98] : (h2 < 0.55 ? [0.92, 0.97, 0.9] : [1.04, 1.0, 0.9]);
     const tile = w.mat === 1 ? TILE_CONC : TILE_STONE;
-    const T = w.kind === 'portal' ? 0.8 : THICK;
-    const tunnel = w.kind === 'portal' && w.open && (w.depth > 2 || w.thru) && w.y0 != null;
+    const T = w.kind === 'portal' && !w.railed ? 0.8 : THICK;
+    const tunnel = w.kind === 'portal' && w.open && w.y0 != null;
     seed = Math.round(hash(wi * 1.7 + w.pts[0].x) * 90);
     if (w.kind === 'barrel') { barrel(w, tone); return; }
     let s0 = 0;
@@ -107,8 +157,13 @@ export function buildWallArrays(walls) {
         [[up, p.yb / tile], [uq, q.yb / tile], [uq, q.yt / tile], [up, p.yt / tile]],
         [foot(p.yb, p.yb), foot(q.yb, q.yb), foot(q.yb, q.yt), foot(p.yb, p.yt)],
         w.kind === 'portal' ? DRY : [[-BURIED, p.yt - p.yb], [-BURIED, q.yt - q.yb], [q.yt - q.yb - BURIED, 0], [p.yt - p.yb - BURIED, 0]]);
+      if (!tunnel && Math.max(p.yb, q.yb) < CONFIG.lakeLevel) {
+        const y = CONFIG.lakeLevel - BED, c = foot(0, 0) * 0.8;
+        quad(at(p, 0, y), at(q, 0, y), at(q, 0, q.yb), at(p, 0, p.yb), n, [[up, y / tile], [uq, y / tile], [uq, q.yb / tile], [up, p.yb / tile]], [c, c, c, c]);
+      }
+      if (!tunnel && !w.hidden) quad(at(p, -CORE, p.yb), at(q, -CORE, q.yb), at(q, -CORE, cq), at(p, -CORE, cp), n, [NONE, NONE, NONE, NONE], [0, 0, 0, 0]);
       // coping lip (front), top, back lip
-      const o1 = 0.06, o2 = -(T + 0.06);
+      const o1 = w.hidden ? BEHIND : 0.06, o2 = -(T + 0.06);
       const ct = tone * 1.06;
       quad(at(p, o1, cp), at(q, o1, cq), at(q, o1, q.yt), at(p, o1, p.yt), n,
         [[up, cp / tile], [uq, cq / tile], [uq, q.yt / tile], [up, p.yt / tile]], [ct, ct, ct, ct]);
@@ -117,10 +172,10 @@ export function buildWallArrays(walls) {
       const m = [-n[0], 0, -n[2]];
       quad(at(q, o2, cq), at(p, o2, cp), at(p, o2, p.yt), at(q, o2, q.yt), m,
         [[uq, cq / tile], [up, cp / tile], [up, p.yt / tile], [uq, q.yt / tile]], [ct, ct, ct, ct]);
-      // back face, buried ~1 m into the high ground (or down to the way behind a parapet)
+      // back face, buried ~1 m into the high ground (or down to the way behind a parapet); up behind its lip to the top as well (w17)
       const bp = cp - 1.3, bq = cq - 1.3;
-      if (!tunnel) quad(at(q, -T, bq), at(p, -T, bp), at(p, -T, cp), at(q, -T, cq), m,
-        [[uq, bq / tile], [up, bp / tile], [up, cp / tile], [uq, cq / tile]], [tone, tone, tone, tone]);
+      if (!tunnel || w.railed) quad(at(q, -T, bq), at(p, -T, bp), at(p, -T, p.yt), at(q, -T, q.yt), m,
+        [[uq, bq / tile], [up, bp / tile], [up, p.yt / tile], [uq, q.yt / tile]], [tone, tone, tone, tone]);
       s0 = s1;
     }
     // end caps
@@ -138,28 +193,38 @@ export function buildWallArrays(walls) {
       quad([l[0], yb, l[1]], [r[0], yb, r[1]], [r[0], yt, r[1]], [l[0], yt, l[1]], d,
         [[0, yb / tile], [(T + 0.12) / tile, yb / tile], [(T + 0.12) / tile, yt / tile], [0, yt / tile]], [c0, c0, c0, c0]);
     }
-    // recessed tunnel (gare-w10-02): the headwall face around the opening, a box D m deep (floor, walls,
-    // ceiling with lights) fading to dark, and a concrete lid with skirts over it (terrain stage 12 digs
-    // the ground out of the box)
+    // tunnel mouth (gare-w10-02): the headwall face around the opening; one that stays closed shows a box D m deep
+    // (floor, walls, ceiling with lights) fading to dark. The ground shader leaves the ground out of it.
     if (tunnel) {
       const [ow, oh] = w.open, a = w.pts[0], b = w.pts[w.pts.length - 1];
       const ux0 = b.x - a.x, uz0 = b.z - a.z, ul = Math.hypot(ux0, uz0) || 1, ux = ux0 / ul, uz = uz0 / ul;
-      const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, nx = a.nx, nz = a.nz, D = w.depth;
+      const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, nx = a.nx, nz = a.nz, D = w.depth || 3;
       const Pt = (l, o, y) => [cx + ux * l + nx * o, y, cz + uz * l + nz * o];
       const n = [nx, 0, nz], m = [-nx, 0, -nz], U = [ux, 0, uz], Um = [-ux, 0, -uz];
       const Lh = ul / 2, h = ow / 2, y0 = w.y0, yb = a.yb, cp = a.yt - COPING, yo = y0 + oh;
       const tf = tone, tl = tile;
-      // headwall face: left, right, above and below the opening
-      quadN(Pt(-Lh, 0, yb), Pt(-h, 0, yb), Pt(-h, 0, cp), Pt(-Lh, 0, cp), n, tf, tl);
-      quadN(Pt(h, 0, yb), Pt(Lh, 0, yb), Pt(Lh, 0, cp), Pt(h, 0, cp), n, tf, tl);
-      if (cp > yo) quadN(Pt(-h, 0, yo), Pt(h, 0, yo), Pt(h, 0, cp), Pt(-h, 0, cp), n, tf, tl);
-      quadN(Pt(-h, 0, yb), Pt(h, 0, yb), Pt(h, 0, y0), Pt(-h, 0, y0), n, tf * 0.8, tl);
-      if (w.thru) return; // the barrel (its own entry) runs from here to the far mouth
+      // headwall face: left, right, above (behind the coping's lip to the top) and below the opening
+      quadN(Pt(-Lh, 0, yb), Pt(-h, 0, yb), Pt(-h, 0, a.yt), Pt(-Lh, 0, a.yt), n, tf, tl);
+      quadN(Pt(h, 0, yb), Pt(Lh, 0, yb), Pt(Lh, 0, a.yt), Pt(h, 0, a.yt), n, tf, tl);
+      if (a.yt > yo) quadN(Pt(-h, 0, yo), Pt(h, 0, yo), Pt(h, 0, a.yt), Pt(-h, 0, a.yt), n, tf, tl);
+      quadN(Pt(-Lh, -CORE, yb), Pt(-h - 0.1, -CORE, yb), Pt(-h - 0.1, -CORE, cp), Pt(-Lh, -CORE, cp), n, 0, tl);
+      quadN(Pt(h + 0.1, -CORE, yb), Pt(Lh, -CORE, yb), Pt(Lh, -CORE, cp), Pt(h + 0.1, -CORE, cp), n, 0, tl);
+      if (cp > yo + 0.1) quadN(Pt(-h - 0.1, -CORE, yo + 0.1), Pt(h + 0.1, -CORE, yo + 0.1), Pt(h + 0.1, -CORE, cp), Pt(-h - 0.1, -CORE, cp), n, 0, tl);
+      const yf = w.thru ? y0 : y0 + 0.03; // its threshold: up to the floor inside (there was a slit under that floor's edge)
+      quadN(Pt(-h, 0, yb), Pt(h, 0, yb), Pt(h, 0, yf), Pt(-h, 0, yf), n, tf * 0.8, tl);
+      if (w.thru) { // the barrel (its own entry) runs from here to the far mouth
+        const K = Math.ceil(ow / 0.5), up = (l) => Math.max(y0, ground(cx + ux * l + nx * 0.1, cz + uz * l + nz * 0.1) + 0.015);
+        if (ground) for (let k = 0; k < K; k++) { // seen from inside: sky stood in the step up to the pavement
+          const l0 = -h + (ow * k) / K, l1 = l0 + ow / K, g0 = up(l0), g1 = up(l1);
+          if (Math.max(g0, g1) > y0 + 0.02) quadN(Pt(l0, 0.04, y0 - 0.1), Pt(l1, 0.04, y0 - 0.1), Pt(l1, 0.04, g1), Pt(l0, 0.04, g0), m, tf * 0.35, tl);
+        }
+        return;
+      }
       // interior, in depth slices: the light falls off into the hill
       const S = 8, lum = (o) => Math.max(0.015, 0.32 * Math.pow(1 - o / D, 1.6));
       for (let k = 0; k < S; k++) {
         const o0 = -(D * k) / S, o1 = -(D * (k + 1)) / S, c0 = lum(-o0), c1 = lum(-o1);
-        quadN(Pt(-h, o0, y0 + 0.03), Pt(h, o0, y0 + 0.03), Pt(h, o1, y0 + 0.03), Pt(-h, o1, y0 + 0.03), [0, 1, 0], [c0 * 0.7, c0 * 0.7, c1 * 0.7, c1 * 0.7], tl);
+        quadN(Pt(-h, o0, yf), Pt(h, o0, yf), Pt(h, o1, yf), Pt(-h, o1, yf), [0, 1, 0], [c0 * 0.7, c0 * 0.7, c1 * 0.7, c1 * 0.7], tl);
         quadN(Pt(-h, o0, yo), Pt(h, o0, yo), Pt(h, o1, yo), Pt(-h, o1, yo), [0, -1, 0], [c0 * 0.8, c0 * 0.8, c1 * 0.8, c1 * 0.8], tl);
         quadN(Pt(-h, o0, y0), Pt(-h, o1, y0), Pt(-h, o1, yo), Pt(-h, o0, yo), U, [c0, c1, c1, c0], tl);
         quadN(Pt(h, o0, y0), Pt(h, o1, y0), Pt(h, o1, yo), Pt(h, o0, yo), Um, [c0, c1, c1, c0], tl);
@@ -168,33 +233,7 @@ export function buildWallArrays(walls) {
         quadN(Pt(-0.5, om - 0.4, yo - 0.02), Pt(0.5, om - 0.4, yo - 0.02), Pt(0.5, om + 0.4, yo - 0.02), Pt(-0.5, om + 0.4, yo - 0.02), [0, -1, 0], L, tl);
       }
       quadN(Pt(-h, -D, y0), Pt(h, -D, y0), Pt(h, -D, yo), Pt(-h, -D, yo), n, 0.01, tl);
-      // lid over the dug-out ground (stage 12: |l| <= Lh + 0.5, depth 0.3..D), one grid cell beyond it
-      const LW = Lh + 0.5 + 3.0, L0 = -T, L1 = -(D + 3.0), ly = a.yt - COPING + 0.05, ld = Math.min(yb, y0 - 0.6);
-      const lc = tone * 0.85;
-      quadN(Pt(-LW, L0, ly), Pt(LW, L0, ly), Pt(LW, L1, ly), Pt(-LW, L1, ly), [0, 1, 0], lc, TILE_CONC);
-      quadN(Pt(-LW, L0, ld), Pt(-LW, L1, ld), Pt(-LW, L1, ly), Pt(-LW, L0, ly), Um, lc * 0.9, TILE_CONC);
-      quadN(Pt(LW, L0, ld), Pt(LW, L1, ld), Pt(LW, L1, ly), Pt(LW, L0, ly), U, lc * 0.9, TILE_CONC);
-      quadN(Pt(-LW, L1, ld), Pt(LW, L1, ld), Pt(LW, L1, ly), Pt(-LW, L1, ly), m, lc * 0.9, TILE_CONC);
-      for (const s of [-1, 1]) // wing faces beside the headwall
-        quadN(Pt(s * Lh, L0, ld), Pt(s * LW, L0, ld), Pt(s * LW, L0, ly), Pt(s * Lh, L0, ly), n, lc * 0.9, TILE_CONC);
-    }
-    // portal opening (no interior data): a dark arch-topped panel 3 cm proud of the face
-    if (w.kind === 'portal' && w.open && !tunnel) {
-      const [ow, oh] = w.open, a = w.pts[0], b = w.pts[w.pts.length - 1];
-      const cx = (a.x + b.x) / 2 + a.nx * 0.03, cz = (a.z + b.z) / 2 + a.nz * 0.03, y0 = a.yb + 0.6;
-      const tx = (b.x - a.x), tz = (b.z - a.z), tl = Math.hypot(tx, tz) || 1;
-      const ux = tx / tl, uz = tz / tl, h = ow / 2;
-      const n = [a.nx, 0, a.nz];
-      const seg = 8, dark = 0.035;
-      for (let k = 0; k < seg; k++) { // vertical strips, top follows a flat arch
-        const t0 = -1 + (2 * k) / seg, t1 = -1 + (2 * (k + 1)) / seg;
-        const top = (t) => y0 + oh - 0.6 * oh * 0.25 * t * t;
-        const p0 = [cx + ux * h * t0, cz + uz * h * t0], p1 = [cx + ux * h * t1, cz + uz * h * t1];
-        const [L, R] = w.side > 0 ? [p0, p1] : [p1, p0];
-        const [tL, tR] = w.side > 0 ? [t0, t1] : [t1, t0];
-        quad([L[0], y0, L[1]], [R[0], y0, R[1]], [R[0], top(tR), R[1]], [L[0], top(tL), L[1]], n,
-          [[0, 0], [0, 0], [0, 0], [0, 0]], [dark, dark, dark, dark]);
-      }
+      if (ow > 3) barrier(Pt, h, y0, n, U);
     }
   });
   return { position: new Float32Array(o.P), normal: new Float32Array(o.N), uv: new Float32Array(o.U), color: new Float32Array(o.C), wall: new Float32Array(o.W),
@@ -218,7 +257,7 @@ export default {
     const meshes = [];
     const make = (list, color, rough, setName, wear, tint = [1, 1, 1]) => {
       if (!list.length) return null;
-      const a = buildWallArrays(list);
+      const a = buildWallArrays(list, ctx.heightfield ? (x, z) => ctx.heightfield.getHeight(x, z) : null);
       if (!a.index.length) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(a.position, 3));
@@ -244,7 +283,6 @@ export default {
       if (typeof window !== 'undefined') setTimeout(load, 3000);
       return mesh;
     };
-    walls = walls.filter((w) => !w.hidden); // a façade stands there
     make(walls.filter((w) => w.mat !== 1), 0x7f7c70, 0.92, 'hero-stfrancois-ashlar', { tile: TILE_STONE });
     make(walls.filter((w) => w.mat === 1), 0x8a8984, 0.9, 'road-concrete', { tile: TILE_CONC, concrete: true }, [1.48, 1.6, 2.1]);
     const tris = meshes.reduce((s, m) => s + m.geometry.index.count / 3, 0);

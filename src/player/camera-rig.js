@@ -348,7 +348,10 @@ export function createCameraRig(ctx) {
     // pushing (walking left of the bike): look down and a little right so the hand on the bar stays in view
     fp.push = clamp(fp.push + (state.pushing ? 1 : -1) * (snap ? 1 : dt / 0.4), 0, 1);
     const pu = fp.push * fp.push * (3 - 2 * fp.push);
-    if (model?.getEye) { model.getEye(tmp); tmp.x += Math.sin(h) * 0.03; tmp.z -= Math.cos(h) * 0.03; } // eye just over the bar: both hands at the lower edge
+    if (model?.getEye) { // the avatar's own eyes; the stand-in's are moved up to the bar: both hands at the lower edge
+      model.getEye(tmp);
+      if (!model.rider?.on) { tmp.x += Math.sin(h) * 0.03; tmp.z -= Math.cos(h) * 0.03; }
+    }
     else tmp.set(state.x - Math.sin(h) * 0.08, fin(state.y) + 1.62, state.z + Math.cos(h) * 0.08);
     if (!Number.isFinite(tmp.x + tmp.y + tmp.z)) tmp.set(state.x, fin(state.y) + 1.6, state.z);
     // Horizontally only the eye's offset from the bike is damped (25/s), never the bike's own travel: no
@@ -361,7 +364,7 @@ export function createCameraRig(ctx) {
     FP.pos.set(bx + fp.ox, fp.height, bz + fp.oz);
     const rollT = -fin(state.lean) * 0.55;
     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
-    eul.set(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - 0.64 - 0.2 * pu, -h - clamp(fin(state.steer), -1, 1) * 0.12 - 0.3 * pu, fp.roll, 'YXZ');
+    eul.set(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - (model?.rider?.on ? 0.68 : 0.64) - 0.2 * pu, -h - clamp(fin(state.steer), -1, 1) * 0.12 - 0.3 * pu, fp.roll, 'YXZ');
     FP.quat.setFromEuler(eul);
     FP.fov = baseFov + 30; // wide enough to see the bar, hands and the front wheel below it
     return FP;
@@ -423,14 +426,17 @@ export function createCameraRig(ctx) {
     camera.updateMatrixWorld();
   }
 
-  function setFirst(on) { ctx.player?.model?.setFirstPerson?.(on); }
+  let own = false, leaving = false; // the head is out of the way; on the way out of first person
+  function setFirst(on) { own = on; ctx.player?.model?.setFirstPerson?.(on); }
+  // on the way in and out the head goes when the camera is about to enter it, not earlier
+  const inHead = () => !ctx.player?.model?.getEye || out.pos.distanceTo(ctx.player.model.getEye(tmp)) < 0.55;
 
   function setMode(m) {
     if (!MODES.includes(m) || m === mode) return;
     from.pos.copy(out.pos); from.quat.copy(out.quat); from.fov = out.fov;
+    leaving = mode === 'first';
     mode = m;
     blend = initialized ? 0 : 1;
-    if (mode !== 'first') setFirst(false);
     // re-seed the new mode's smoothing (it starts from its own target; the blend hides the jump)
     chase.ok = mode === 'chase' ? false : chase.ok;
     cin.ok = mode === 'cinematic' ? false : cin.ok;
@@ -468,7 +474,7 @@ export function createCameraRig(ctx) {
     } else {
       out.pos.copy(p.pos); out.quat.copy(p.quat); out.fov = p.fov;
     }
-    setFirst(mode === 'first' && blend > 0.6);
+    setFirst(blend < 1 ? (mode === 'first' || leaving) && inHead() : mode === 'first');
     apply(out);
   }
 
@@ -488,6 +494,8 @@ export function createCameraRig(ctx) {
 
   const rig = {
     get mode() { return mode; },
+    /** The camera is in the rider's head (which is hidden). */
+    get inHead() { return own; },
     update,
     snap,
     setMode,

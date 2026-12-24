@@ -67,6 +67,18 @@ export function buildGraph(roads, opts = {}) {
     for (let i = 0; i < w.pts.length / 2; i++) if (!world.tunnelAt(w.pts[2 * i], w.pts[2 * i + 1], w.ys[i] + 0.1, TU)) return false;
     return true;
   };
+  // w17: a walkway over a roof (Mon-Repos) has no level of its own in roads.json: its floor's, where it lies on one
+  const roofYs = (w) => {
+    if (w.ys || w.bridge || !(w.layer > 0) || !world?.groundAt) return null;
+    let on = false;
+    const ys = Array.from({ length: w.pts.length / 2 }, (_, i) => {
+      const x = w.pts[2 * i], z = w.pts[2 * i + 1], h = H(x, z), f = world.groundAt(x, z, h + 30, {});
+      if (f.id !== `roofway:${w.id}`) return h;
+      on = true;
+      return f.y;
+    });
+    return on ? ys : null;
+  };
   const areaWays = [];
   for (const w of roads.ways || []) {
     if (exclude && exclude.has(Number(w.id))) { skipped.excluded++; excludedIds.push(w.id); continue; }
@@ -91,11 +103,11 @@ export function buildGraph(roads, opts = {}) {
     const idx = ways.length;
     const m = idxs.length;
     const pts = new Float64Array(2 * m), nIdx = new Int32Array(m), segLen = new Float32Array(m - 1);
-    const ys = w.ys ? new Float32Array(m) : null;
+    const level = w.ys ?? roofYs(w), ys = level ? new Float32Array(m) : null;
     for (let k = 0; k < m; k++) {
       const i = idxs[k];
       pts[2 * k] = w.pts[2 * i]; pts[2 * k + 1] = w.pts[2 * i + 1];
-      if (ys) ys[k] = w.ys[i];
+      if (ys) ys[k] = level[i];
       const key = w.nodes?.[i] ?? `${w.id}:${i}`;
       nIdx[k] = getNode(key, pts[2 * k], pts[2 * k + 1], ys ? ys[k] : NaN);
     }

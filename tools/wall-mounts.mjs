@@ -12,9 +12,8 @@ const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i < 0 ? d : Num
 const LIST = opt('list', 40), GAP = opt('gap', 0.35);
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 640, height: 360 } });
-// keep the vertex data in memory: core/release.js frees it after the upload
-await p.route('**/core/release.js*', async (r) => { const q = await r.fetch(); await r.fulfill({ response: q, body: (await q.text()).replace('let left = budget, waiting = 0;', 'return 0;') }); });
-await p.goto(url); await p.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 }); await p.waitForTimeout(4000);
+const u = new URL(url); u.searchParams.set('keep', ''); // the game frees the vertex data after the upload otherwise (core/release.js)
+await p.goto(u.href); await p.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 }); await p.waitForTimeout(4000);
 const rows = await p.evaluate(async () => {
   const g = window.__game, { ctx } = g, hf = ctx.heightfield, sc = ctx.scene;
   const { parseProps } = await import('/src/world/props/format.js').then((m) => ({ parseProps: m.parseProps ?? m.default ?? Object.values(m).find((f) => typeof f === 'function' && /plates/.test(f.toString())) }));

@@ -1,7 +1,7 @@
 #!/bin/zsh
 # ride.sh <views.json> <outdir>: shoots the views in groups of 24, one browser at a time, and waits between groups
 # while somebody measures performance (/tmp/gpu-bench.lock). Safe to run again: finished pictures are skipped.
-V=$1 O=$2 U=${3:-http://127.0.0.1:4301/}; mkdir -p $O; T=$(mktemp -d)
+V=$1 O=$2 U=${3:-http://127.0.0.1:4302/}; mkdir -p $O; T=$(mktemp -d)
 python3 - $V $O $T <<'PY'
 import json, os, sys
 v = json.load(open(sys.argv[1])); out = sys.argv[2]

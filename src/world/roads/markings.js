@@ -128,6 +128,9 @@ function barColumns(hf, rows, u0, u1) {
   return U.filter((_, i) => keep[i]);
 }
 
+/** Is this markings.json line a pedestrian crossing (yellow bars, at least 1.5 m long)? */
+export const isZebra = (l) => l[0] === 1 && l[1] >= 1.5 && l[2] > 0 && l[2] <= 1;
+
 /** Painted line along a polyline: continuous (dash 0) or dashed, centred pattern, follows the bends. */
 /**
  * Where no other paint goes (QA w12 stfrancois-13, slopes-11, slopes-18, gare-17, flon-16): the zebra
@@ -341,11 +344,11 @@ export async function buildMarkings(geo, hf, data, inside, tick = null, mask = n
     for (let i = 0; i < pts.length; i += 2) if (inside(pts[i], pts[i + 1])) { ok = true; break; }
     if (!ok) continue;
     geo.seed = waySeed(wid + Math.round(pts[0] * 7));
-    // crossings (yellow 0.5 / 0.5 bars, ≥ 3 m long) stop at the kerbs
-    const zebra = col === 1 && width >= 2.5 && dash > 0 && dash <= 1;
+    // crossings stop at the kerbs; way id 0: a walkway through a car park, whose ground is not a drawn street
+    const zebra = isZebra(l);
     // parking outlines and stop lines stay whole; longitudinal lines break at zebras and stencils
     const cuttable = !zebra && width < 0.4 && wid !== 0;
-    paintLine(geo, hf, pts, width, dash, gap, PAINT[col], 6, zebra && hf.bar ? hf.bar : null, cuttable ? mask : null);
+    paintLine(geo, hf, pts, width, dash, gap, PAINT[col], 6, zebra && hf.bar ? (wid ? hf.bar : hf.lotBar) : null, cuttable ? mask : null);
     stats.lines++;
     if (tick && (stats.lines & 63) === 0) await tick();
   }

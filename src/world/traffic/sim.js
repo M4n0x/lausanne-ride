@@ -14,6 +14,8 @@
 // holds cars at the stop line on red, red+amber and on amber when they can still stop comfortably.
 import { TYPES, BUS, LINK_FLAGS, TYPE_WEIGHTS, COLOUR_WEIGHTS, BUS_SECTIONS, BELLOWS, isBus } from './format.js';
 
+const ROLL_HALF = 0.77; // m from the centre line to a wheel
+
 const RANK = { primary: 5, primary_link: 4, secondary: 4, secondary_link: 3, tertiary: 3, tertiary_link: 2, residential: 1, unclassified: 1, busway: 3 };
 const SPAWN_W = { primary: 5, primary_link: 2, secondary: 4, secondary_link: 2, tertiary: 2.2, tertiary_link: 1.5, residential: 0.35, unclassified: 0.3, busway: 0 };
 const A_MAX = 1.4, B_COMF = 2.2, S0 = 2.2, T_GAP = 1.25, B_MAX = 7.5, A_LAT = 1.9;
@@ -485,8 +487,14 @@ export function createTraffic(net, opts = {}) {
       const k = d - e;
       out.x += out.dx * k; out.z += out.dz * k;
     } else elPoint(el, d, out);
-    if (!Number.isFinite(out.y)) out.y = heightAt(out.x, out.z);
+    out.ground = !Number.isFinite(out.y);     // else on a deck or in a tunnel, whose lanes carry their own height
+    if (out.ground) out.y = heightAt(out.x, out.z);
     return out;
+  }
+  /** Sideways lean on a cross slope, so the uphill wheels don't sink into the road (right side up > 0). */
+  function rollAt(x, z, h) {
+    const rx = Math.cos(h) * ROLL_HALF, rz = Math.sin(h) * ROLL_HALF;
+    return Math.max(-0.2, Math.min(0.2, Math.atan2(heightAt(x + rx, z + rz) - heightAt(x - rx, z - rz), 2 * ROLL_HALF)));
   }
 
   const pF = {}, pR = {}, pJ = {}, pB = {};
@@ -503,6 +511,7 @@ export function createTraffic(net, opts = {}) {
       const cr = (dx / l) * steerDz - (dz / l) * steerDx;
       car.steer = Math.max(-0.6, Math.min(0.6, Math.asin(Math.max(-1, Math.min(1, cr)))));
       if (car.lat) { car.x += Math.cos(car.heading) * car.lat; car.z += Math.sin(car.heading) * car.lat; car.heading -= car.lat * 0.0; }
+      car.roll = pF.ground && pR.ground ? rollAt(car.x, car.z, car.heading) : 0;
       return;
     }
     // bus: front section on its two axles; each trailing section hangs from the hinge behind the one before
@@ -514,6 +523,7 @@ export function createTraffic(net, opts = {}) {
     car.x = (pF.x + pR.x) / 2; car.z = (pF.z + pR.z) / 2; car.y = (pF.y + pR.y) / 2;
     car.heading = Math.atan2(dx, -dz);
     car.pitch = Math.atan2(pF.y - pR.y, l);
+    car.roll = pF.ground && pR.ground ? rollAt(car.x, car.z, car.heading) : 0;
     let ux = dx / l, uz = dz / l;
     let ax = pR.x, az = pR.z, ay = pR.y;                       // last axle of the previous section
     let back = secs[0].L - secs[0].axles[secs[0].axles.length - 1] + BELLOWS / 2; // axle → hinge
@@ -530,6 +540,7 @@ export function createTraffic(net, opts = {}) {
       o.y = Number.isFinite(pB.y) ? pB.y : heightAt(o.x, o.z);
       o.h = Math.atan2(dx, -dz);
       o.p = Math.atan2(ay - o.y, back + toAxle);
+      o.r = pB.ground ? rollAt(o.x, o.z, o.h) : 0;
       ax = o.x; az = o.z; ay = o.y;
       back = sec.L - sec.axles[0] + BELLOWS / 2;
     }

@@ -81,7 +81,7 @@ export default {
       batched(models[0], NEAR_CAP, leafMaterial, 'trees:near', shadows),
       batched(models[1], MID_CAP, leafMaterial, 'trees:mid', shadows),
     ];
-    for (const l of lods) { l.mesh.visible = false; root.add(l.mesh); }
+    for (const l of lods) { l.mesh.visible = false; l.mesh.userData.soon = true; root.add(l.mesh); } // soon: see core/warm.js
 
     const quad = new THREE.PlaneGeometry(1, 1);
     const aTree = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 4), 4);
@@ -92,6 +92,7 @@ export default {
     far.name = 'trees:far';
     far.frustumCulled = false;
     far.visible = false; // until the impostors are baked
+    far.userData.soon = true;
     far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     far.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 3), 3);
     far.instanceColor.setUsage(THREE.DynamicDrawUsage);

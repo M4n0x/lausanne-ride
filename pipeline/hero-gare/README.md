@@ -20,6 +20,8 @@ All inputs are existing repo data; nothing is downloaded.
 4. Build the colliders: a 0.5 m raster of the ground footprint (rectangles, round bays, annex hull) minus corridors.
    - Ways that cross the footprint get a corridor with half-width ≥ 1.5 m.
    - Ways within 0.6 m of a wall face get a 1.0 m corridor.
+   - `interior`: walls, ceiling and doors at both ends, only for ways with building 1.6 m all round them (not for those that
+     brush the facade) and not in the hall's two vestibules, which the model draws itself.
    - The raster boundary is then merged into wall runs.
 5. Shift columns: any canopy column on a ground-level way is moved 1.5–3 m along the platform or split into a
    pair flanking the opening.

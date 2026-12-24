@@ -22,6 +22,35 @@ const CELL_BITS = 13;
 const CELL_OFF = 4096;
 const key = (ix, iz) => ((ix + CELL_OFF) << CELL_BITS) | (iz + CELL_OFF);
 
+/** Per point of a strip's axis: the corner on its right-hand side, `half` m out; how far (m) a straight piece must run on past
+ *  the point to fill the outer side of the bend there (0 at both ends); the directions u, v of the pieces before and after it. */
+function mitre(points, half) {
+  const dir = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / l, (b.z - a.z) / l]; };
+  if (points.length < 2) return [];
+  return points.map((p, k) => {
+    const u = k > 0 ? dir(points[k - 1], p) : dir(p, points[1]), v = k < points.length - 1 ? dir(p, points[k + 1]) : u;
+    const turn = Math.min(Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])), 2);
+    const nx = -(u[1] + v[1]), nz = u[0] + v[0], l = Math.hypot(nx, nz) || 1, r = half / Math.cos(turn / 2);
+    return { x: (nx / l) * r, z: (nz / l) * r, over: half * Math.tan(turn / 2), u, v };
+  });
+}
+
+/** The ends of the i-th piece of a strip (points `at` of mitre(), l m long). p0, p1: how far (share of l) it goes on past each end,
+ *  so that joints and deck ends are seamless: 2 %, between two pieces 0.1 m at most (2 % of a 170 m slope is a step). e0, e1:
+ *  the same on the outer side of the bend there; u0 / v1: direction of the piece before / after it. */
+function joints(at, i, l) {
+  const a = at[i], b = at[i + 1], inner = Math.min(0.02, 0.1 / l);
+  return { p0: i > 0 ? inner : 0.02, p1: i + 2 < at.length ? inner : 0.02, e0: a.over / l, e1: b.over / l, u0x: a.u[0], u0z: a.u[1], v1x: b.v[0], v1z: b.v[1] };
+}
+
+/** Is (x, z), at t (0..1) along strip piece d, over it lengthwise? On the outer side of a bend as far as where the next piece
+ *  begins, never over that piece (on stairs it lies lower or higher). */
+function overPiece(d, t, x, z) {
+  if (t >= -d.p0 && t <= 1 + d.p1) return true;
+  if (t < 0) return t >= -d.e0 && (x - d.x0) * d.u0x + (z - d.z0) * d.u0z >= 0;
+  return t <= 1 + d.e1 && (x - d.x1) * d.v1x + (z - d.z1) * d.v1z <= 0;
+}
+
 export class CollisionWorld {
   /** @param {import('../core/heightfield.js').Heightfield} heightfield */
   constructor(heightfield, { cellSize = 16 } = {}) {
@@ -122,10 +151,10 @@ export class CollisionWorld {
     const half = width / 2;
     const kind = opts.kind ?? 'deck';
     const id = opts.id ?? null;
-    const first = this.decks.length;
+    const first = this.decks.length, at = mitre(points, half);
     for (let i = 0; i < points.length - 1; i++) {
-      const a = points[i], b = points[i + 1];
-      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind, id, _q: 0, tun: false, top0: 0, top1: 0 };
+      const a = points[i], b = points[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind, id, _q: 0, tun: false, top0: 0, top1: 0, ...joints(at, i, l) };
       const idx = this.decks.push(d) - 1;
       this._cellsFor(Math.min(a.x, b.x) - half, Math.min(a.z, b.z) - half, Math.max(a.x, b.x) + half, Math.max(a.z, b.z) + half,
         (k) => this._bucket(k).decks.push(idx));
@@ -153,14 +182,15 @@ export class CollisionWorld {
    * Floor of a road tunnel under the terrain (w13): points [{x, z, y: floor, top: ceiling}, ...] along the
    * axis, width = wall to wall. A rider near the floor rides it (groundAt ignores the hill above); one on
    * the hill rides the hill. Side walls from below the floor to the ceiling keep riders and cameras in.
-   * opts: { id, walls = true, wallCut = 0 } (wallCut: m the side walls stop short of each end of `points`).
+   * opts: { id, walls = true, wallCut = 0, parts } (wallCut: m the side walls stop short of each end of `points`; parts(ax, az,
+   * bx, bz) → [[from, to], …]: what stands of a side wall, where another tunnel branches off).
    */
   addTunnel(points, width, opts = {}) {
     const half = width / 2, id = opts.id ?? null;
-    const first = this.decks.length;
+    const first = this.decks.length, at = mitre(points, half);
     for (let i = 0; i < points.length - 1; i++) {
-      const a = points[i], b = points[i + 1];
-      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind: 'tunnel', id, _q: 0, tun: true, top0: a.top, top1: b.top };
+      const a = points[i], b = points[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind: 'tunnel', id, _q: 0, tun: true, top0: a.top, top1: b.top, ...joints(at, i, l) };
       const idx = this.decks.push(d) - 1;
       this._cellsFor(Math.min(a.x, b.x) - half, Math.min(a.z, b.z) - half, Math.max(a.x, b.x) + half, Math.max(a.z, b.z) + half,
         (k) => this._bucket(k).decks.push(idx));
@@ -175,12 +205,13 @@ export class CollisionWorld {
         const ta = Math.max(0, (cut - s0) / (len || 1)), tb = Math.min(1, (total - cut - s0) / (len || 1));
         s0 += len;
         if (len < 1e-6 || tb <= ta) continue;
-        const nx = -(b.z - a.z) / len, nz = (b.x - a.x) / len;
-        const P = (t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
-        const A = P(ta), B = P(tb);
-        for (const s of [1, -1]) {
-          this.addWall(A.x + nx * half * s, A.z + nz * half * s, B.x + nx * half * s, B.z + nz * half * s,
-            { yMin: Math.min(a.y, b.y) - 0.5, yMax: Math.max(a.top, b.top), kind: 'wall', id: id ?? 'tunnel' });
+        for (const s of [1, -1]) { // from corner to corner: closed on the outer side of a bend, no fin on the inner one
+          const ax = a.x + at[i].x * s, az = a.z + at[i].z * s, ex = b.x + at[i + 1].x * s - ax, ez = b.z + at[i + 1].z * s - az;
+          const wx = ax + ex * ta, wz = az + ez * ta, dx = ex * (tb - ta), dz = ez * (tb - ta);
+          for (const [p, q] of opts.parts?.(wx, wz, wx + dx, wz + dz) ?? [[0, 1]]) {
+            this.addWall(wx + dx * p, wz + dz * p, wx + dx * q, wz + dz * q,
+              { yMin: Math.min(a.y, b.y) - 0.5, yMax: Math.max(a.top, b.top), kind: 'wall', id: id ?? 'tunnel' });
+          }
         }
       }
     }
@@ -219,8 +250,7 @@ export class CollisionWorld {
         const l2 = dx * dx + dz * dz;
         let t = l2 > 0 ? ((x - d.x0) * dx + (z - d.z0) * dz) / l2 : 0;
         if (t < 0 || t > 1) {
-          // allow a little overhang at deck ends so joints between segments are seamless
-          if (t < -0.02 || t > 1.02) continue;
+          if (!overPiece(d, t, x, z)) continue;
           t = Math.min(1, Math.max(0, t));
         }
         const px = d.x0 + dx * t, pz = d.z0 + dz * t;
@@ -260,7 +290,7 @@ export class CollisionWorld {
       if (!d.tun) continue;
       const dx = d.x1 - d.x0, dz = d.z1 - d.z0, l2 = dx * dx + dz * dz;
       let t = l2 > 0 ? ((x - d.x0) * dx + (z - d.z0) * dz) / l2 : 0;
-      if (t < -0.02 || t > 1.02) continue;
+      if (!overPiece(d, t, x, z)) continue;
       t = t < 0 ? 0 : t > 1 ? 1 : t;
       const px = d.x0 + dx * t, pz = d.z0 + dz * t;
       if ((x - px) ** 2 + (z - pz) ** 2 > d.half * d.half) continue;

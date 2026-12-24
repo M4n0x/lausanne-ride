@@ -61,11 +61,11 @@ export function createEngine(graph) {
       const at = riding && s ? s : (ctx.focus ?? cam ?? { x: 0, y: 500, z: 0 });
       const paused = ctx.state === 'paused';
 
-      set(buses.master.gain, paused || ctx.state === 'loading' ? 0 : MASTER_GAIN, paused ? 0.03 : 0.3);
+      set(buses.master.gain, paused || ctx.state === 'loading' || ctx.state === 'warmup' ? 0 : MASTER_GAIN, paused ? 0.03 : 0.3);
       set(buses.ride.gain, riding ? 1 : 0);
       set(buses.fx.gain, riding ? 1 : 0);
       set(buses.ambient.gain, 1);
-      if (paused || ctx.state === 'loading') return;
+      if (paused || ctx.state === 'loading' || ctx.state === 'warmup') return;
 
       // Camera speed drives the wind while flying.
       if (cam && dt > 0) {

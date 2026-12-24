@@ -9,6 +9,7 @@ import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld, pointInRing } from '../src/physics/collision.js';
 import { registerColliders, parseFootprints, FOOTPRINTS_FILE } from '../src/world/buildings/colliders.js';
+import { parseDetails } from '../src/world/buildings/details.js';
 
 const DATA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'data', 'buildings');
 const meta = JSON.parse(fs.readFileSync(path.join(DATA, 'meta.json'), 'utf8'));
@@ -150,6 +151,16 @@ test('buildings: split seams get no walls, roof walkways become decks', async ()
   }
 });
 
+test('buildings: a terrace less than 2 m up that ends at a house is ridden on, not dug under (w17, Avenue de Grancy)', async () => {
+  // way 1317376414 runs over the terrace of building 1665 (433.6 m) and ends there; it was a corridor cut through below it
+  const rw = JSON.parse(fs.readFileSync(path.join(DATA, 'roofways.json'), 'utf8'));
+  const d = rw.decks.find((q) => q.way === 1317376414);
+  assert.ok(d && d.pts.every((p) => p[1] > 433.3 && p[1] < 434), 'the way lies on the terrace');
+  const op = JSON.parse(fs.readFileSync(path.join(DATA, 'openings.json'), 'utf8'));
+  const over = new Set(rw.decks.map((q) => q.way));
+  for (const o of Array.isArray(op) ? op : Object.values(op).find(Array.isArray)) assert.ok(!over.has(o.way), `way ${o.way} runs over the roof and has an opening below`);
+});
+
 test('buildings: known passages are open (robot spots), canopies and covered bridges have no ground collider', async () => {
   const hf = await Heightfield.load();
   const world = new CollisionWorld(hf);
@@ -175,7 +186,8 @@ test('buildings: collider patches are applied (ways clear of their building ring
   for (const p of patches.filter((q) => q.op === 'cut')) {
     const w = byId.get(p.way);
     if (!w) continue;   // the way left roads.json: nothing to keep open
-    const mine = rings.filter((r) => r.id === p.building);
+    // (`under`: a deck over a lower part of the building, which stays solid below it)
+    const mine = rings.filter((r) => r.id === p.building && r.yMax > (p.under ?? -Infinity) + 0.05);
     let bad = 0;
     for (let i = 0; i + 3 < w.pts.length; i += 2) {
       for (let t = 0; t <= 1; t += 0.05) {
@@ -186,4 +198,21 @@ test('buildings: collider patches are applied (ways clear of their building ring
     }
     assert.equal(bad, 0, `building ${p.building} still covers way ${p.way} near ${p.at}`);
   }
+});
+
+// w15: the ground moved after the buildings were built; doors hung 5 m up on the car park's front below the Montbenon terrace
+test('buildings: street doors stand on the ground in front of them', async () => {
+  const hf = await Heightfield.load(), d = parseDetails(await assets.loadBinary('buildings/details.bin.gz'));
+  const off = [];
+  let n = 0;
+  for (let i = 0; i < d.n; i++) {
+    if (d.kind[i] !== 3) continue;
+    n++;
+    // the highest ground under the sill, half a metre out
+    const sx = Math.sin(d.h[i]), sz = -Math.cos(d.h[i]);
+    const y = Math.max(...[-0.5, 0, 0.5].map((u) => hf.getHeight(d.x[i] + sx * 0.5 - sz * u, d.z[i] + sz * 0.5 + sx * u)));
+    if (d.y[i] - y > 0.5) off.push(`${(d.y[i] - y).toFixed(1)} m at (${d.x[i].toFixed(0)}, ${d.z[i].toFixed(0)})`);
+  }
+  assert.ok(n > 10_000, `${n} doors`);
+  assert.ok(off.length <= 3, `${off.length} doors hang in the air: ${off.slice(0, 8).join(', ')}`);
 });

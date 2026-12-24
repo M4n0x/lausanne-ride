@@ -8,8 +8,9 @@ Sources (local frame, metres):
   drop   way edges where it falls > DROP_MIN within BANK_RUN (the way is on top: wall face down to the
          low ground, plus a parapet above the way).
   cliff  (w15) the ground's own steps anywhere else (cliffs.py traces them): drawn like an osm wall. With g = 1 a
-         building's façade stands there: the ground steps behind it, nothing is drawn.
+         building's façade stands there: the ground steps behind it, and plain concrete closes what the façade leaves open.
   portal headwalls where a road tunnel (roads.json `tunnel`) leaves an embankment.
+With u = 1 an osm wall is a bridge's abutment (w17, abutments()): the street runs on over its top, FLUSH m higher.
 Each wall: {k: kind, s: side (+1 = low side on the right of the point order), p: [x, z, yBottom, yTop, ...]}
 (yTop = top of the masonry, coping and parapet included). Pieces inside another way's riding surface,
 building footprints, bridge decks or the lake are dropped, so a wall never blocks a street.
@@ -22,11 +23,17 @@ Order with the terrain pipeline (the step under the walls is terrain stage 12):
 import gzip, json, math, pathlib, struct, sys
 import numpy as np
 from pyproj import Transformer
+from scipy import ndimage
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring
 from shapely.strtree import STRtree
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'pipeline/metro'))
+from wells import in_underpass  # noqa: E402
+sys.path.insert(0, str(ROOT / 'pipeline/terrain'))
+from mouths import mouth_line, survey  # noqa: E402
+from surface import bare, surface  # noqa: E402
 OUT = ROOT / 'public/data/walls/walls.json.gz'
 META = json.load(open(ROOT / 'public/data/terrain/meta.json'))
 # detection reads the ground before stage 12 (data-raw/terrain/height.pre-walls.bin, written by
@@ -46,10 +53,16 @@ MAX_H = 14.0        # wall height cap (m); higher banks keep their slope above t
                     # most 4.5 m behind the face, so a taller wall only stands where the ground is steeper than ~55 degrees;
                     # the rest of such a step stood above the wall as a row of ground pyramids, and a drop wall higher than
                     # 6 m ended below the way it guards)
+MAX_H_LEVEL = 26.0  # ...and where the survey shows level ground behind the face, all of the step is wall (w15: the car park's front
+LEVEL = 0.5         # under the Montbenon terrace is 19 m high; capped at 14, the lawn dipped 5 m at its edge): rise from 2.9 to 4.5 m
 MIN_RUN = 5.0       # shortest wall kept (m)
+STEP_MIN, STEP_PART, STEP_SURE = 1.0, 0.45, 1.75  # a wall is where the half-metre survey rises this much within a metre, and that is
+                    # this part of the whole rise around it; or this much (real_step)
+STEP_OTHER = 1.5    # m: where the ground we build on differs this much from that survey, the survey is out of date
 PARAPET = 1.0       # parapet above the way on drop walls (m)
 COPING = 0.15       # coping above the high ground on bank / osm walls (m)
 GAP = 0.6           # (legacy) minimum wall offset beyond the riding surface edge (m)
+FLUSH = 0.12        # an abutment's top lies this far under the street behind it: that one runs on over it, onto the deck (m)
 
 
 def clear_r(hw):
@@ -72,7 +85,7 @@ _HO = None
 
 
 def hgt_orig(x, z):
-    """Bilinear height on the unconditioned DTM (portals: stage 12 digs the tunnel box out of the ground)."""
+    """Bilinear height on the unconditioned DTM."""
     global _HO
     if _HO is None:
         _HO = np.fromfile(ROOT / 'data-raw/terrain/height.orig.bin', '<u2').astype(np.float32).reshape(H.shape) * META['scale'] + META['offset']
@@ -84,6 +97,20 @@ def hgt_orig(x, z):
     i, j = np.floor(fx).astype(int), np.floor(fz).astype(int)
     u, v = fx - i, fz - j
     return (_HO[j, i] * (1 - u) * (1 - v) + _HO[j, i + 1] * u * (1 - v) + _HO[j + 1, i] * (1 - u) * v + _HO[j + 1, i + 1] * u * v)
+
+
+def real_step(pts, N, up=0, reach=3.0):
+    """w15: at which points of a line does the ground step in the half-metre bare-earth survey, within `reach` m of it? (N: normals;
+    up: 1 / -1 where the high side is known to lie along N / against it.) A wall is a step there, a bank is a slope, and most of
+    the generated walls beside paths (8 of 24 km) held up a mere slope."""
+    P, off = np.asarray(pts, float), np.arange(-reach, reach + 0.01, 0.5) * (up or 1)
+    X, Z = P[:, :1] + N[:, :1] * off, P[:, 1:] + N[:, 1:] * off
+    g = bare(X, Z)
+    rise = g[:, 2:] - g[:, :-2]
+    rise = (np.abs(rise) if up == 0 else rise).max(1)
+    with np.errstate(invalid='ignore'):
+        other = np.abs(g[:, [0, -1]] - hgt_orig(X[:, [0, -1]], Z[:, [0, -1]])).max(1) > STEP_OTHER   # rebuilt since (survey_fixes)
+        return ~np.isfinite(rise) | other | (rise >= STEP_SURE) | ((rise >= STEP_MIN) & (rise >= STEP_PART * np.ptp(g, axis=1)))
 
 
 def densify(pts, ds):
@@ -194,22 +221,6 @@ decks += keep
 # parked cars (traffic/parked.json, x/z in dm): a wall never cuts through one
 _pc = json.load(open(ROOT / 'public/data/traffic/parked.json'))['cars']
 _parked = [Point(_pc[k] / 10, _pc[k + 1] / 10).buffer(2.8) for k in range(0, len(_pc), 4)]
-_parked_tree = STRtree(_parked)
-# rail tracks on the ground (gare-w11-04): their ballast drapes on the heightfield, so a portal box dug
-# under them pulls the sleepers down through its ceiling
-def _rail_tracks():
-    f = ROOT / 'public/data/rail/rail.json.gz'
-    if not f.exists():
-        return []
-    out = []
-    for t in json.loads(gzip.decompress(f.read_bytes()))['tracks']:
-        if t.get('b'):
-            continue
-        q = np.cumsum(np.asarray(t['p'], float).reshape(-1, 3), 0) / 100.0
-        if len(q) > 1:
-            out.append(LineString(q[:, :2]).buffer(2.5))
-    return out
-_rails = _rail_tracks()
 # building façades from the render mesh (tools/building-facades.mjs): open structures such as the Montbenon
 # car park (1038) have no footprint ring, but their walls are in the mesh (gare-w11-05)
 def _facades():
@@ -241,7 +252,6 @@ def near_facade(x, z, r=FACADE_CLEAR, lvl=None):
     p = Point(x, z)
     return any(_fac[i].distance(p) < r and (lvl is None or lvl - 2.5 <= _fac_top[i] <= lvl + 1.0)
                for i in _fac_tree.query(p.buffer(r)))
-_rail_tree = STRtree(_rails) if _rails else None
 
 # metro tracks (w14, Grancy): the edge wall of the footpath above the M2 cutting fell between the two tracks,
 # and trains drove through eight more on the M1. No generated wall stands within TRAIN_HALF of a centreline
@@ -302,6 +312,16 @@ _keeps = keep + _parked
 _keep_tree = STRtree(_keeps) if _keeps else None
 
 
+_quays = np.frombuffer(gzip.open(ROOT / 'public/data/water/quays.bin.gz').read(), '<i2').reshape(-1, 5)[:, :4] * 0.05
+_quay_tree = STRtree([LineString(q.reshape(2, 2)) for q in _quays if tuple(q[:2]) != tuple(q[2:])])
+
+
+def at_quay(x, z):
+    """Right at the shore, where the water layer draws the quay's wall."""
+    return bool(min(float(hgt(x + a, z + b)) for a, b in ((-2.5, 0), (2.5, 0), (0, -2.5), (0, 2.5))) <= LAKE + 0.5
+                and _quay_tree.query_nearest(Point(x, z), return_distance=True)[1][0] < 5.0)
+
+
 def blocked(x, z, own=None, tx=None, tz=None):
     """A wall may not stand here: in or next to another way (its gap), in a building or along a façade
     closer than FP_CLEAR (a wall running into a building, at > 60° to its edge, may end against it), on a
@@ -341,7 +361,7 @@ def blocked(x, z, own=None, tx=None, tz=None):
                 return True
     if deck_tree is not None and any(decks[i].contains(p) for i in deck_tree.query(p)):
         return True
-    return float(hgt(x, z)) <= LAKE + 0.3 or on_metro(x, z) is not None
+    return float(hgt(x, z)) <= LAKE + 0.3 or at_quay(x, z) or on_metro(x, z) is not None
 
 
 # ------------------------------------------------------------------ lines
@@ -433,6 +453,9 @@ def way_walls():
                 # bank: the low side is the way, i.e. opposite to `side`; drop: the low side is `side`.
                 # s is relative to the point order of the wall line (= the way's direction)
                 s = side if kind == 'drop' else -side
+                if any(ok):
+                    real = close_gaps(real_step(np.stack([wx, wz], 1), N, side if kind == 'bank' else -side))
+                    ok = [a and bool(b) for a, b in zip(ok, real)]
                 walls += runs_from(zip(wx, wz, ok), kind, s, w=w['kind'])
     return walls
 
@@ -490,7 +513,7 @@ def edge_walls(w, P, N, y0, side, e, test, ok):
                any(fps[i].contains(p) for i in fp_tree.query(p)) or
                (deck_tree is not None and any(decks[i].contains(p) for i in deck_tree.query(p))) or
                any(x0 <= wx <= x1 and z0 <= wz <= z1 for x0, z0, x1, z1 in EDGE_SKIP) or
-               on_metro(wx, wz) is not None or any(g.distance(p) < 1.2 for g in _spot_drop_lines))
+               on_metro(wx, wz) is not None or any(g.distance(p) < r for g, r in _spot_drop_lines))
         samples.append((wx, wz, not bad))
     return runs_from(samples, 'drop', side, w=w['kind'], e=1)
 
@@ -503,37 +526,258 @@ SPOTS = [
     # Beau-Rivage Palace, Ouchy: west drive 3 m below the garden; east wing's sunken lawn 4.5 m below the terrace
     ('beau-rivage-west', [(-391, 683), (-391, 694), (-387, 696.5), (-387, 711)]),
     ('beau-rivage-east', [(-275, 739.5), (-263, 739.5), (-263, 731), (-243, 728), (-222, 724), (-218, 718), (-216, 713)]),
+    # w15: Place du Tunnel, the curved wall under the house beside the Tunnel de la Barre, from the stairs to its headwall
+    ('barre-ouest', [(110.8, -1281.6), (113.5, -1280.6), (118.2, -1279.6), (120.3, -1278.5), (121.6, -1276.9),
+                     (122.3, -1275.2), (122.7, -1272.5), (124.0, -1269.6)]),
+    # w15: Chemin du Treyblanc, the railway's retaining wall, 6 m high at the end of the street
+    ('treyblanc', [(-53.6, -134.75), (-45.0, -126.8), (-30.0, -114.5), (-17.0, -104.6)]),
+    # w15: below the Pont Bessières, the wall the Escaliers des Grandes-Roches go down along, up to 7 m high
+    ('chauderon-place-m', [(-696.95, -1005.6), (-696.3, -1008.66)]),   # (the piece of that west wall under the stair)
+    ('grandes-roches', [(149.0, -795.4), (153.0, -796.15), (156.4, -796.85), (160.2, -797.6), (161.0, -798.4), (163.5, -797.0), (165.0, -795.5)]),
+    # w17: the wall between the covered Escaliers du Marché and the garden terrace beside them, 3 m high at the terrace's corner. The
+    # terrace fell away to the stairs, and the end of its south wall stood in them as a block of ivy
+    ('marche-escaliers', [(13.5, -901.85), (12.0, -900.75), (10.05, -899.35), (7.87, -897.09), (5.69, -895.03), (3.51, -892.97), (2.1, -891.7)]),
+    # ... on the other side of the way into that garden, under the covered flight up to the Rue Pierre-Viret; and the café's terrace
+    # over the lane beside the stairs
+    ('marche-bras', [(15.87, -902.85), (16.45, -901.0), (17.08, -899.0), (17.7, -897.0), (18.3, -894.9), (18.45, -893.5)]),
+    ('marche-cafe', [(10.1, -910.2), (10.6, -909.0), (11.0, -907.9), (11.3, -907.0), (12.5, -906.9), (13.8, -907.0), (14.9, -907.1)]),
+    # ... the house's terrace over the pavement on the other side of the street, which ends inside the house (its floor is higher too)
+    ('viret-terrasse', [(32.8, -919.15), (31.7, -919.35), (31.3, -918.75), (31.05, -918.25), (30.75, -917.65), (30.5, -917.2), (30.15, -916.75),
+                        (29.9, -916.2), (30.0, -915.4), (29.65, -914.6), (28.85, -912.7), (28.45, -912.2), (27.6, -910.6)]),
+    # w16: Tunnel de la Fraisse, the walls beside its upper mouth (surface survey and aerial picture): the short curved one next
+    # to the pavement, and the one the street bends round, mapped (744464511) 2 m off its place
+    ('fraisse-e', [(-536.1, -346.7), (-535.2, -348.5), (-533.8, -350.0), (-532.2, -351.0)]),
+    ('fraisse-o', [(-549.8, -355.5), (-548.6, -357.0), (-547.3, -358.4), (-546.0, -359.8), (-544.3, -361.5), (-543.2, -362.6)]),
+    # w17: Pont Bessières, its abutments across the street (they stand inside the drawn piers)
+    ('bessieres-culee-n', [(165.13, -795.08), (177.34, -806.34)]),
+    ('chauderon-culee', [(-733.0, -996.4), (-724.6, -992.3), (-716.1, -988.1)]),     # w17: the abutment under the Pont Chauderon's north end
+    # w17: the channel of the Vuachère, down its west bank from the lake, across the culvert's mouth and back down the east bank
+    ('vuachere', [(592.9, 1033.2), (594.7, 1030.4), (595.9, 1027.6), (596.9, 1024.8), (597.5, 1021.8), (598.1, 1018.9), (598.3, 1013.0), (598.95, 1009.5),
+                  (598.95, 1003.0), (599.0, 998.0), (598.9, 988.3), (602.5, 988.3), (602.4, 998.0), (602.0, 1003.5), (602.0, 1015.5), (601.9, 1021.5),
+                  (601.6, 1027.0), (601.4, 1032.6)]),
+    ('bessieres-culee-s', [(233.88, -745.08), (221.68, -733.89)]),
+    # w17: Avenue des Alpes, 4 m under the gardens all along. The rules found four pieces of it, up to 2 m back, with banks between
+    ('alpes', [(431.4, 10.2), (431.6, 14.9), (436.1, 15.6), (441.0, 16.6), (446.1, 17.2), (450.9, 18.0), (455.9, 18.8),
+               (460.8, 19.9), (465.7, 20.8), (470.6, 21.8), (475.6, 22.4), (480.5, 23.1), (485.5, 23.9), (490.3, 24.9), (495.3, 25.7),
+               (500.3, 26.4), (505.1, 27.3), (510.1, 27.9), (515.1, 28.4), (520.1, 28.6), (525.2, 28.9), (528.0, 28.4), (529.1, 27.2),
+               (529.3, 20.5)]),
+    # w17: Rue du Simplon, the station's wall: found in three pieces up to 3 m off each other
+    ('simplon-gare', [(-549.1, -277.2), (-540.9, -273.3), (-526.8, -268.7), (-512.9, -264.4)]),
+    # w17: Rue du Rôtillon over the Ruelle du Flon, the piece under the footbridge that starts there
+    ('rotillon-m', [(79.3, -704.6), (75.9, -706.2)]),
+    # w17: the wall under the Grand-Pont's west side over the Route Hélène-Monastier. The rules left 5 m out where the Passerelle
+    # Lucy-Dutoit starts, and the street had a bump there
+    ('dutoit', [(-262.6, -784.2), (-256.5, -775.1), (-253.3, -770.0), (-250.2, -766.0), (-244.1, -761.4), (-232.0, -742.3), (-229.7, -745.9), (-229.7, -755.9)]),
+    # w17: the hospital's delivery yard, 3 to 4 m under the street on its east and the gardens on its south
+    ('chuv-cour', [(811.5, -1400.6), (811.6, -1398.3), (815.3, -1398.2), (815.3, -1395.5), (815.1, -1392.5), (814.8, -1389.5), (814.4, -1387.0),
+                   (814.1, -1385.5), (812.2, -1385.3), (810.2, -1385.6), (806.2, -1386.1), (802.1, -1386.8), (800.1, -1387.2), (796.2, -1387.7),
+                   (792.2, -1388.8), (788.2, -1389.4), (784.2, -1389.9), (780.2, -1390.5), (776.2, -1390.9), (773.5, -1390.95)]),
+    # w17: zigzag stair up from the Avenue du Léman: between its flights, over the upper one, under the lower one
+    ('leman-escalier-m', [(1029.9, -189.35), (1031.5, -189.25), (1033.1, -189.1), (1034.6, -188.95)]),
+    ('leman-escalier-n', [(1031.4, -191.5), (1032.8, -191.4), (1034.3, -191.3), (1035.8, -191.0), (1037.0, -190.8)]),
+    ('leman-escalier-s', [(1031.2, -186.5), (1032.0, -186.5), (1033.0, -186.5), (1034.0, -186.45), (1035.0, -186.4), (1036.0, -186.35), (1037.3, -186.3)]),
+    # w17: the stair beside the garage entrance at the Avenue Georgette; the entrance dipped towards it
+    ('georgette-escalier', [(362.9, -287.3), (364.0, -286.8), (365.35, -286.15), (366.65, -285.35), (367.95, -284.65), (369.2, -283.8), (370.6, -283.2), (371.7, -282.25)]),
 ]
+MOVED = {744464511}   # mapped walls that a hand-placed one replaces
 
 SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)]),
               # Place de la Louve, south corner: 6 m over the yard behind the lane 345026557
-              ('place-de-la-louve', [(-108.2, -815.4), (-96.2, -819.4)])]
+              ('place-de-la-louve', [(-108.2, -815.4), (-96.2, -819.4)]),
+              # w15: the ramp into the Tunnel de Chauderon, an 8.4 m wide cutting between Avenue de Morges' two upper
+              # lanes: both faces as the surface survey shows them, 5 m high at the mouth, 0.7 m at the far end
+              ('chauderon-ramp-s', [(-896.5, -1077.5), (-903.2, -1079.7), (-909.2, -1082.0), (-924.3, -1088.1), (-939.1, -1094.3), (-941.5, -1095.2)]),
+              ('chauderon-ramp-n', [(-894.0, -1085.5), (-900.4, -1087.6), (-906.1, -1089.8), (-921.2, -1095.8), (-936.0, -1102.0), (-938.4, -1102.9)]),
+              # w15: the slip road from the Avenue d'Echallens into the same tunnel, a 5.1 m wide cutting (faces read off the
+              # surface survey: 5 m high at the mouth, 0.4 m after 57 m)
+              ('chauderon-bretelle-s', [(-840.16, -1094.52), (-846.16, -1098.82), (-855.66, -1106.22), (-871.56, -1118.52), (-884.86, -1129.02)]),
+              ('chauderon-bretelle-n', [(-837.12, -1098.52), (-843.04, -1103.18), (-852.54, -1110.48), (-868.24, -1122.58), (-881.64, -1133.08)]),
+              # w15: the ramp at the tunnel's east end, 5.7 m deep at the mouth; one could fall through between two pieces of it
+              ('chauderon-est-n', [(-665.0, -1047.6), (-658.4, -1045.3), (-651.6, -1043.6), (-638.0, -1039.9), (-624.5, -1035.6), (-611.0, -1031.2), (-604.5, -1028.6)]),
+              ('chauderon-est-s', [(-667.0, -1038.8), (-653.8, -1035.35), (-640.5, -1031.4), (-625.7, -1026.2), (-612.7, -1021.7)]),
+              # w15: Place de la Riponne, the terrace above the ramp and the square (1 m high in the south, 4 m from the
+              # car park's mouth on). Its ways run a metre from the face on both sides, so no rule could place it; the
+              # surface survey shows one straight line with a corner
+              ('riponne-terrasse-s', [(-121.1, -1020.4), (-114.5, -1033.9), (-110.4, -1041.9), (-107.6, -1048.3)]),
+              ('riponne-terrasse-n', [(-103.9, -1056.3), (-101.9, -1061.2), (-98.1, -1062.6), (-69.1, -1121.9), (-62.9, -1135.1), (-59.1, -1143.35), (-47.2, -1137.5)]),
+              ('riponne-terrasse-e', [(-43.3, -1135.5), (-30.3, -1129.2)]),   # (between them a stair comes up)
+              # w15: the sidewalk of the Grand-Pont above Place de l'Europe, 6 m over it in the south, 2 m in the north
+              ('europe-haut', [(-268.05, -792.4), (-273.1, -799.95), (-280.7, -810.4), (-292.5, -825.0), (-300.2, -835.0), (-305.2, -841.0)]),
+              # w15: a garage ramp under Montbenon, 4.7 m wide and 3 m deep at its door: two cells of the ground's grid
+              ('montbenon-rampe', [(-586.5, -547.1), (-601.3, -552.1), (-602.9, -547.65), (-583.0, -541.3)]),
+              # w15: the terrace over the Montbenon car park, 19 m high, 0.35 m behind the building's façade on both sides of
+              # the tunnel mouth in it. Found by rules it had gaps, and the hill stood out of the façade there as spikes
+              ('montbenon-parking-o', [(-675.4, -597.0), (-676.7, -593.2), (-676.4, -592.5), (-646.2, -582.75), (-620.2, -574.3), (-618.6, -576.3)]),
+              ('montbenon-parking-e', [(-611.5, -572.5), (-612.0, -571.6), (-584.2, -562.55), (-552.9, -552.35), (-551.5, -548.5), (-551.3, -547.05),
+                                       (-525.9, -538.8), (-524.9, -541.5), (-524.2, -544.3)]),
+              # w15: the open stair through the Riponne terrace, 3 m deep at its door
+              ('riponne-escalier', [(-70.0, -1127.1), (-73.3, -1119.2), (-77.5, -1121.2), (-74.0, -1129.0)]),
+              # w15: Place Chauderon, the way down to the subway, 3.3 m under the square (a stair goes over its west wall)
+              ('chauderon-place-o', [(-703.9, -992.9), (-702.0, -996.0), (-700.1, -1000.0), (-698.4, -1003.0), (-696.95, -1005.6)]),
+              # w15: the stair below the Avenue Benjamin-Constant, up to 9 m over the square with the trees: its outer wall and
+              # the one between it and the avenue. Without them the square's paving climbed up to the stair
+              ('benjamin-constant-escalier', [(224.5, -517.5), (224.5, -523.3), (229.5, -524.2), (231.0, -523.0), (232.0, -522.3), (233.0, -521.6),
+                                              (237.4, -521.6), (238.3, -522.4), (247.1, -522.4), (248.2, -523.4), (249.4, -524.8), (250.3, -526.0),
+                                              (252.5, -526.5), (255.5, -527.05), (257.5, -527.5), (259.5, -527.9), (262.0, -528.25), (264.0, -528.75),
+                                              (267.0, -529.2), (269.0, -529.75), (270.5, -530.45), (272.0, -531.7)]),
+              # w16: the two garage ramps in that avenue's sidewalk, 3 m deep at their doors. Without walls the sidewalk beside
+              # them sank 1.5 m, and beside the bus stop there was a pit full of ivy
+              ('benjamin-constant-rampe-o', [(214.5, -531.2), (220.0, -531.3), (224.0, -531.05), (228.3, -531.05), (228.3, -528.25), (224.0, -528.25),
+                                             (220.0, -528.4), (214.5, -528.45)]),
+              ('benjamin-constant-rampe-e', [(264.5, -531.7), (261.0, -531.25), (258.0, -530.8), (256.0, -530.55), (254.0, -530.3), (252.5, -529.85),
+                                             (248.9, -529.65), (248.85, -532.65), (252.0, -532.75), (254.0, -532.95), (256.0, -533.35), (258.5, -533.8),
+                                             (262.0, -534.25), (264.5, -534.75)]),
+              ('benjamin-constant-avenue', [(209.5, -526.5), (213.0, -526.4), (214.2, -525.7), (216.0, -525.55), (233.4, -525.6), (233.7, -524.7), (243.9, -524.7)]),
+              # w17: Pont Bessières, the walls that hold the street and its pavements at both ends
+              ('bessieres-no', [(142.73, -819.38), (165.13, -795.08)]),
+              ('bessieres-ne', [(177.34, -806.34), (175.34, -808.51), (176.6, -810.3)]),
+              ('bessieres-so', [(221.68, -733.89), (223.68, -731.72), (224.55, -730.85)]),
+              ('bessieres-se', [(236.9, -742.5), (235.87, -742.9), (233.88, -745.08)]),
+              # w17: Plateforme 10: the street over the forecourt, the stairs west and east of the museum, the neighbour's garden
+              ('p10-rue', [(-744.8, -512.0), (-740.9, -509.5), (-737.0, -505.9), (-733.3, -502.5), (-729.5, -499.4), (-726.1, -495.9), (-721.8, -493.0),
+                           (-718.3, -489.6), (-714.4, -486.5), (-710.3, -483.6), (-705.6, -481.8), (-700.9, -480.3), (-696.3, -478.5), (-691.5, -476.6)]),
+              ('p10-escalier-n', [(-760.2, -523.9), (-757.0, -522.5), (-754.7, -520.2), (-752.5, -518.2), (-749.0, -516.0), (-746.7, -514.0), (-744.8, -512.0)]),
+              ('p10-escalier-s', [(-763.4, -511.5), (-763.4, -517.6), (-745.9, -508.7)]),
+              ('p10-voisin', [(-846.5, -502.1), (-845.0, -503.6), (-842.7, -505.3), (-841.2, -509.6), (-840.7, -511.5), (-840.4, -516.0),
+                              (-840.3, -520.0), (-840.2, -524.0), (-840.2, -528.0), (-840.2, -530.5)]),
+              # w17: Avenue d'Echallens, 7 to 2 m over the Chemin de Boston. Its pavement ran into the wall found by rules
+              ('echallens', [(-940.0, -1080.8), (-935.4, -1078.8), (-930.8, -1076.8), (-926.1, -1075.0), (-921.4, -1073.4), (-916.5, -1072.1), (-911.6, -1071.0),
+                             (-906.7, -1070.0), (-901.8, -1069.0), (-897.0, -1068.0), (-892.0, -1067.1), (-887.1, -1066.4), (-882.1, -1065.8), (-877.1, -1065.5),
+                             (-872.2, -1065.5), (-862.2, -1065.2), (-852.2, -1064.4), (-847.2, -1064.0), (-839.3, -1063.1), (-831.3, -1062.2), (-823.4, -1061.1),
+                             (-815.4, -1060.0), (-808.1, -1058.9)]),
+              # w17: the terrace of the church at Rue du Valentin, 6 m over the pavement
+              ('valentin-terrasse', [(-187.0, -1061.0), (-187.0, -1057.4), (-182.6, -1056.9), (-182.0, -1055.0), (-184.0, -1052.5), (-187.1, -1047.6), (-190.2, -1042.6),
+                                     (-193.4, -1037.4), (-196.9, -1032.2), (-199.5, -1030.6), (-201.3, -1032.0), (-203.3, -1034.1), (-204.9, -1035.7),
+                                     (-206.4, -1037.1), (-207.9, -1038.5)]),
+              ('rotillon-o', [(49.0, -712.9), (52.0, -712.9), (57.0, -712.5), (62.0, -711.8), (64.9, -710.8), (67.4, -709.4), (70.3, -708.3), (72.9, -707.1), (75.9, -706.2)]),
+              ('rotillon-e', [(79.3, -704.6), (81.2, -703.6), (84.0, -702.2), (86.6, -700.9), (88.2, -700.4)]),
+              # w17: the garden terrace over the lower end of the Escaliers du Marché, 4 m, and the cathedral's terrace over that
+              ('marche-terrasse', [(2.1, -891.7), (3.0, -890.3), (3.9, -888.4), (5.2, -887.1), (6.9, -886.0), (8.6, -884.9), (10.4, -883.9), (12.1, -882.9),
+                                   (14.2, -882.0), (16.0, -881.1), (17.5, -880.3), (18.8, -879.6), (19.7, -878.9)]),
+              ('cathedrale-ouest', [(18.4, -893.5), (18.6, -889.0), (19.3, -886.5), (19.5, -880.0), (19.7, -878.9)]),
+              # w15: Place de la Riponne, the wall behind the terrace's north arm, 3.2 m high; a footway and the passage of the Rue
+              # des Deux-Marches go through it (w17: with its parapet, 1.1 m in the 2025 survey)
+              ('riponne-haut-o', [(-63.9, -1139.4), (-59.3, -1148.75), (-43.4, -1141.0)]),
+              ('riponne-haut-m', [(-39.6, -1139.15), (-19.9, -1129.65)]),
+              ('riponne-haut-e', [(-13.6, -1126.2), (-4.1, -1121.9)]),
+              # w17: Pont Marc-Dufour: the pavements behind its skew abutments, and the corner of the junction
+              ('dufour-no', [(-1201.9, -562.85), (-1205.0, -561.6), (-1208.0, -560.3), (-1210.9, -559.1)]),
+              ('dufour-so', [(-1192.4, -544.7), (-1194.1, -546.0), (-1194.6, -547.5), (-1194.1, -548.9), (-1192.6, -550.3), (-1191.5, -551.0)]),
+              ('dufour-se', [(-1155.96, -565.97), (-1151.0, -568.1), (-1146.0, -570.2)]),
+              # w17: Pont Chauderon, north end: the pavement over the Escaliers de Bel-Air, the terrace east of the pylon
+              ('chauderon-no', [(-730.6, -1004.6), (-731.4, -1002.9), (-732.1, -1001.6), (-732.6, -1000.7), (-733.4, -999.6), (-734.2, -998.3), (-733.0, -996.4)]),
+              ('chauderon-ne', [(-716.1, -988.1), (-714.2, -988.6), (-712.2, -990.5)]),
+              ('chauderon-place-n', [(-693.6, -1012.86), (-692.6, -1011.3), (-690.9, -1010.5), (-689.0, -1010.2), (-687.0, -1009.1),
+                                     (-684.0, -1007.9), (-681.0, -1006.6), (-680.2, -1006.2)]),
+              # w17: the lane to the garage at the Grand-Chêne, 3 m over the foot of the Escaliers du Grand-Pont
+              # w17: Escaliers du Marché: the lower flight and its landing over the yard beside them (one fell down there), the Rue
+              # Pierre-Viret over the café and the covered flight, the open stair on the other side of the passage under it
+              ('marche-bas', [(-6.75, -878.4), (-6.4, -881.9), (-4.9, -884.2), (-3.2, -886.15), (-1.9, -887.6), (-1.2, -888.45), (-0.5, -888.2), (0.5, -887.2),
+                              (1.3, -886.2), (1.7, -885.0)]),
+              # (from inside the house at its corner: the pavement along its front and the café's yard under it are two levels)
+              ('viret-n', [(12.46, -918.45), (16.1, -913.95), (17.35, -914.1), (17.75, -911.0), (18.25, -908.5), (18.55, -906.55)]),
+              ('viret-s', [(18.94, -904.0), (19.05, -903.0), (19.5, -901.0), (20.1, -899.0), (20.75, -897.0), (21.3, -895.0), (21.6, -893.9)]),
+              ('viret-escalier-o', [(24.98, -915.97), (26.04, -917.76), (27.06, -919.48), (27.88, -920.86)]),
+              ('viret-escalier-e', [(29.72, -919.06), (29.21, -918.2), (28.19, -916.48), (27.13, -914.69)]),
+              ('grand-chene-rampe', [(-258.6, -633.5), (-258.6, -640.0), (-258.3, -644.0), (-257.9, -648.0), (-257.7, -652.0), (-257.7, -655.0)])]
+# lines placed exactly on the ground's step (cliffs.py; w15: the spots read off the surface survey)
+EXACT = {'cliff', 'chauderon-ramp-s', 'chauderon-ramp-n', 'chauderon-bretelle-s', 'chauderon-bretelle-n',
+         'riponne-terrasse-s', 'riponne-terrasse-n', 'riponne-terrasse-e', 'riponne-haut-o', 'riponne-haut-m', 'riponne-haut-e',
+         'barre-ouest', 'montbenon-rampe', 'europe-haut', 'grandes-roches', 'chauderon-est-n', 'chauderon-est-s', 'treyblanc',
+         'montbenon-parking-o', 'montbenon-parking-e', 'riponne-escalier', 'chauderon-place-o', 'chauderon-place-m', 'chauderon-place-n',
+         'benjamin-constant-escalier', 'benjamin-constant-avenue', 'benjamin-constant-rampe-o', 'benjamin-constant-rampe-e', 'fraisse-e', 'fraisse-o',
+         'bessieres-culee-n', 'bessieres-culee-s', 'bessieres-no', 'bessieres-ne', 'bessieres-so', 'bessieres-se', 'alpes', 'simplon-gare',
+         'rotillon-o', 'rotillon-m', 'rotillon-e', 'p10-rue', 'p10-escalier-n', 'p10-escalier-s', 'p10-voisin', 'echallens', 'valentin-terrasse',
+         'marche-terrasse', 'marche-escaliers', 'cathedrale-ouest', 'dufour-no', 'dufour-so', 'dufour-se', 'chauderon-no', 'chauderon-ne', 'chauderon-culee', 'vuachere',
+         'marche-bras', 'marche-cafe', 'marche-bas', 'viret-n', 'viret-s', 'viret-escalier-o', 'viret-escalier-e', 'viret-terrasse',
+         'dutoit', 'chuv-cour', 'leman-escalier-m', 'leman-escalier-n', 'leman-escalier-s', 'georgette-escalier', 'grand-chene-rampe'}
 # Slopes that look like a bank wall in the DTM but have none: (name, line, reach). Detected walls stop there.
-NOT_WALLS = [('escaliers-du-marche', [(-11.0, -882.5), (-8.0, -888.0)], 3.0)]   # the paved slope beside the covered stairs
-_spot_drop_lines = [LineString(g) for _, g in SPOT_DROPS]  # an edge wall beside one of these would double it
+NOT_WALLS = [('escaliers-du-marche', [(-11.0, -882.5), (-8.0, -888.0)], 3.0),   # the paved slope beside the covered stairs
+             ('chemin-de-villard', [(-800.6, -595.0), (-802.7, -591.8)], 2.5)]   # the last flight of its stairs: the wall's end pulled it down
+# ...and their levels with them. In the 2 m ground the two sides of a narrow lane run into each other: the wall along the lane
+# round the terrace's corner (Riponne) got a foot 0.8 m too low, and the path beside it a hollow
+FINE = EXACT - {'cliff'}
+# The top, where the survey cannot say: it slopes up to the terrace behind that façade; the stair lies on that wall
+SPOT_TOP = {'montbenon-parking-o': 484.75, 'montbenon-parking-e': 484.75, 'chauderon-place-m': 491.8}
+SPOT_BACK = {'benjamin-constant-escalier': (0.5, 0.9)}   # m behind the face where the top is read: 1.5 m is up on the avenue already
+SPOT_FOOT = {'montbenon-parking-o': 464.8}   # ...and the lowest foot (a light well beside its west corner is not in the ground)
+# Subways that get a headwall and a recess, as the roads do: (way, end) -> level of the way there. Only where the survey shows an
+# open way down
+FOOT_MOUTHS = {(44860515, 0): 488.68,   # Place Chauderon
+               (688002505, 0): 393.0,   # the station Jordils
+               (5119059, 0): 509.2, (5119059, -1): 510.4,   # w17: the Escaliers du Marché under the Rue Pierre-Viret
+               (1034154437, 0): 441.0, (1034154437, -1): 436.36}   # w16: beside the Tunnel de la Fraisse, open at both ends
+# ... with the street over the mouth: its parapet goes on above the headwall
+RAILED = {5119059}
+# Walls whose levels no survey shows (built since, a street on a vault, a stair in a cutting): the ground at the foot and at the
+# top, m; one number, or one per point of the line above. None: read there. These lines have their low side on the right
+LEVELS = {
+    'bessieres-culee-n': (505.6, 515.70), 'bessieres-culee-s': (505.6, 515.60),
+    'bessieres-no': (None, (514.55, 515.75)), 'bessieres-ne': (None, 515.7), 'bessieres-so': (None, 515.6), 'bessieres-se': (None, 515.5),
+    'dufour-no': (None, (453.75, 453.3)), 'dufour-so': (None, (453.35, 453.9)), 'dufour-se': (None, (456.65, 457.35)),
+    'chauderon-no': (486.2, 491.3), 'chauderon-ne': (478.3, 491.4), 'chauderon-culee': (None, 491.36),
+    'vuachere': (371.8, None),
+    'marche-escaliers': ((508.2, 507.5, 506.75, 505.7, 504.8, 504.0, 503.5), (508.7, 508.6, 508.5, 508.25, 508.05, 507.85, 507.7)),
+    'marche-bras': ((508.9, 508.85, 508.78, 508.76, 508.72, 508.68), (509.45, 510.1, 510.8, 511.45, 512.2, 512.66)),
+    'marche-cafe': ((508.0, 507.9, 507.75, 507.85, 508.15, 508.45, 508.8), (509.5, 509.45, 509.4, 509.4, 509.4, 509.4, 509.4)),
+    'marche-bas': (496.35, (497.65, 499.1, 500.05, 501.0, 502.05, 502.8, 502.95, 503.15, 503.25, 503.25)),
+    'viret-n': ((509.5, 509.5, 509.5, 509.5, 509.4, 509.1), (513.35, 513.3, 513.2, 513.15, 513.1, 513.05)),
+    'viret-s': ((509.05, 509.45, 510.27, 510.95, 511.6, 512.3, 512.67), (513.05, 513.0, 512.95, 512.92, 512.9, 512.85, 512.85)),
+    'viret-terrasse': ((513.6, 513.55, 513.5, 513.45, 513.4, 513.35, 513.3, 513.2, 513.15, 513.15, 513.15, 513.12, 513.1), 515.67),
+    'viret-escalier-o': ((509.95, 511.35, 512.45, 513.3), (513.2, 513.32, 513.42, 513.5)),
+    'viret-escalier-e': ((512.95, 512.45, 511.35, 509.95), (513.48, 513.4, 513.22, 513.15)),
+    'simplon-gare': (None, 447.2),     # (a ledge half way up behind it, where one cannot see it)
+    'rotillon-m': (None, 490.85),      # up to the underside of the deck
+    'dutoit': ((485.5, 484.6, 484.4, 484.1, 483.6, 482.1, 482.1, 483.1), 491.75),   # (under two decks)
+    'chuv-cour': ((584.1,) * 15 + (584.2, 584.45, 585.0, 585.8, 586.5),
+                  (587.0, 587.0, 586.95, 587.2, 587.5, 587.9, 588.2, 588.4, 588.4, 588.2, 588.1, 588.0, 587.9, 587.8, 587.6, 587.6, 587.5, 587.5, 587.6, 587.6)),
+    'leman-escalier-m': ((488.25, 488.5, 489.3, 489.9), (492.3, 492.0, 491.2, 490.6)),
+    'leman-escalier-n': ((492.2, 491.8, 491.1, 490.5, 490.4), (493.0, 493.3, 493.6, 493.3, 493.2)),
+    'leman-escalier-s': ((488.0, 487.95, 487.9, 487.9, 487.9, 487.9, 487.9), (488.4, 488.7, 489.2, 489.7, 490.0, 490.2, 489.9)),
+    'georgette-escalier': ((478.6, 478.6, 478.7, 478.8, 479.5, 480.6, 481.0, 481.75), (482.7, 482.7, 482.7, 482.6, 482.5, 482.4, 482.3, 482.2)),
+    'grand-chene-rampe': ((495.6, 493.1, 492.9, 492.6, 492.4, 491.0), (496.9, 496.5, 496.0, 495.4, 494.8, 494.4)),
+    'p10-rue': ((447.1,) * 11 + (448.7, 450.6, 452.9), (454.4,) * 11 + (454.5, 454.55, 454.6)),
+    'p10-escalier-n': ((455.0, 453.7, 452.4, 451.3, 449.7, 448.5, 447.4), (455.0, 454.75, 454.8, 454.7, 454.6, 454.5, 454.4)),
+    'p10-escalier-s': ((447.6, 447.5, 447.1), (455.2, 455.0, 447.6)),
+    'p10-voisin': ((447.0, 447.0, 446.9, 447.1, 447.9, 449.4, 450.9, 452.3, 453.8, 454.8), (453.1, 453.2, 453.3, 453.6, 453.7, 454.1, 454.4, 454.7, 455.1, 455.3)),
+}
+ABUTMENT = 0.3      # m: least drop under a deck's end that gets one
+UNDER = {'bessieres-culee-n', 'bessieres-culee-s', 'chauderon-culee'}   # abutments placed by hand; the others join them:
+
+
+def abutments():
+    """w17: the wall under each end of a bridge, across its width and right up to the deck. The ground is cut along it, so the street
+    is level up to the joint (it ran down to the valley over the last two metres, one saw a ditch or a hole before the deck)."""
+    from joints import at, ends
+    made = []
+    for e in ends():
+        U = np.arange(e['l'], e['r'] + 0.01, max(0.5, (e['r'] - e['l']) / 8))
+        if any(LineString(g).distance(Point(e['x'], e['z'])) < 1.0 for n, g in SPOTS if n in UNDER):
+            continue
+        out = np.array([[float(hgt_orig(*at(e, d, u))) for u in U] for d in (1.0, 1.8, 2.6)]) - e['y']
+        if np.median(np.abs(out)) > 0.7:             # nobody gets on here: it ends at a house, over a slope
+            continue
+        reach = [d for d in (0.7, 1.5, 2.5) if d < e['span'] / 2] or [e['span'] / 2]
+        foot = np.array([[float(hgt_orig(*at(e, -d, u))) for u in U] for d in reach]).min(0)
+        far = [d for d in (3.5, 4.5) if d < e['span'] / 2]
+        if far:                                      # (a street under the bridge that is lower than that survey has it)
+            foot = np.minimum(foot, np.array([[float(hgt(*at(e, -d, u))) for u in U] for d in far]).min(0))
+        if e['y'] - foot.min() < ABUTMENT or foot.min() < LAKE + 0.3:
+            continue
+        name = f"culee-{e['id'].split('/')[1]}{'a' if e['end'] == 0 else 'z'}"
+        # from the left edge to the right one, seen from the deck: its low side (on the right) is under the deck
+        made.append((name, [at(e, -0.08, u) for u in U], tuple(np.minimum(foot, e['y'] - ABUTMENT).tolist()), e['y'] - 0.04))
+    return made
+
+
+for _n, _g, _foot, _top in abutments():
+    SPOTS.append((_n, _g)); EXACT.add(_n); FINE.add(_n); UNDER.add(_n)
+    LEVELS[_n] = (_foot, _top)
+_spot_drop_lines = [(LineString(g), 4.5 if n in EXACT else 1.2) for n, g in SPOT_DROPS + SPOTS]  # an edge wall this close would double it
 # w11 (flon-w11-03): guard parapets round open stairwells (centre, radius just outside the shaft's rim).
 # 'nt': terrain stage 12 leaves them alone (the shaft is the terrain agent's), no backfill cap; the
 # stair's own ways cut the entrance gap
-SPOT_RINGS = [('chariot-stairwell', (-389.0, -771.0), 7.0),
-              # w12 (ouchy-w11-02): the Bellerive stair down to the underpass under Avenue de Rhodanie
-              ('bellerive-stair', (-812.6, 668.2), 3.2)]
-# w12: underpass mouths at the foot of a stair with no tunnel way in the data: (name, a, b, y0, top). The
-# opening faces the a->b normal (s = 1); depth 0 (a dark opening, no box, no dig: the ground is below
-# lake + 0.5 m here, which stage 12 never moves)
-# Road level at the mouths of the rideable through-tunnels: way id -> (first node, last node). Frozen: the
-# terrain bake, the roads tunnel grade and this y0 feed each other, and the height drifted 0.02 m per bake.
-THRU_ROAD_Y = {23405137: (516.93, 516.97), 24976122: (436.20, 442.49), 274137051: (442.73, 441.17)}
-
-
-def thru_road_y(way_id, end, y):
-    want = THRU_ROAD_Y.get(way_id)
-    if want is None:
-        return y
-    v = want[0 if end == 0 else 1]
-    return v if abs(v - y) < 1.0 else y  # the ground really moved: keep the measured level and let the test say so
-
-
-SPOT_PORTALS = [('bellerive-underpass', (-809.5, 668.0), (-811.1, 670.8), 371.2, 375.2)]
+SPOT_RINGS = [('chariot-stairwell', (-389.0, -771.0), 7.0)]
 
 
 def spot_walls():
@@ -541,11 +785,12 @@ def spot_walls():
     for name, g in SPOTS:
         pts = densify(g, DS)
         P, N = np.asarray(pts), normals(pts)
-        r = hgt(P[:, 0] + N[:, 0] * 2.5, P[:, 1] + N[:, 1] * 2.5)
-        l = hgt(P[:, 0] - N[:, 0] * 2.5, P[:, 1] - N[:, 1] * 2.5)
-        s = 1 if np.median(l - r) >= 0 else -1
-        ok = [not blocked(x, z, None, n[1], -n[0]) for (x, z), n in zip(pts, N)]
-        for wall in runs_from(zip(P[:, 0], P[:, 1], ok), 'osm', s):
+        at, o = (survey, 1.5) if name in FINE else (hgt, 2.5)
+        r = at(P[:, 0] + N[:, 0] * o, P[:, 1] + N[:, 1] * o)
+        l = at(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o)
+        s = 1 if name in LEVELS or np.median(l - r) >= 0 else -1
+        ok = [name in EXACT or not blocked(x, z, None, n[1], -n[0]) for (x, z), n in zip(pts, N)]
+        for wall in runs_from(zip(P[:, 0], P[:, 1], ok), 'osm', s, **({'min_run': 1.0, 'u': 1} if name in UNDER else {})):
             wall['id'] = name
             walls.append(wall)
     # slopes-w10-04: the open M2 cutting north of Chemin des Delices, footway 84237728 / 1210773781 up to
@@ -554,9 +799,10 @@ def spot_walls():
     for name, g in SPOT_DROPS:
         pts = densify(g, DS)
         P, N = np.asarray(pts), normals(pts)
-        r = hgt(P[:, 0] + N[:, 0] * 2.5, P[:, 1] + N[:, 1] * 2.5)
-        l = hgt(P[:, 0] - N[:, 0] * 2.5, P[:, 1] - N[:, 1] * 2.5)
-        s = 1 if np.median(l - r) >= 0 else -1
+        at, o = (survey, 1.5) if name in FINE else (hgt, 2.5)
+        r = at(P[:, 0] + N[:, 0] * o, P[:, 1] + N[:, 1] * o)
+        l = at(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o)
+        s = 1 if name in LEVELS or np.median(l - r) >= 0 else -1
         for wall in runs_from(zip(P[:, 0], P[:, 1], [True] * len(pts)), 'drop', s):
             wall['id'] = name
             walls.append(wall)
@@ -577,20 +823,14 @@ def spot_walls():
                 and any(math.dist(q, (cx, cz)) < r - 0.5 for q in densify(w['pts'], 0.5))]
         hwd = [w['hw'] for w in ways if len(w['pts']) > 1 and LineString(w['pts']).intersects(ring)
                and any(math.dist(q, (cx, cz)) < r - 0.5 for q in densify(w['pts'], 0.5))]
-        mouths = [LineString([a, b]) for _, a, b, _, _ in SPOT_PORTALS]
         near_ways = [w for w in ways if len(w['pts']) > 1 and LineString(w['pts']).distance(Point(cx, cz)) < r + 3]
         ok = [not any(L.distance(Point(x, z)) < h + 0.8 for L, h in zip(down, hwd)) and
               not any(fps[i].contains(Point(x, z)) for i in fp_tree.query(Point(x, z))) and
-              not any(m.distance(Point(x, z)) < 1.0 for m in mouths) and
               not any(LineString(w['pts']).distance(Point(x, z)) < w['hw'] + 0.3 for w in near_ways)
               for x, z in pts]
         for wall in runs_from(zip(P[:, 0], P[:, 1], ok), 'drop', s, min_run=2.5, nt=1):
             wall['id'] = name
             walls.append(wall)
-    for name, a, b, y0, top in SPOT_PORTALS:
-        L = math.dist(a, b)
-        walls.append(dict(k='portal', s=1, pts=[a, b], open=[round(L - 1.0, 2), round(min(top - y0 - 0.8, 5.0), 2)],
-                          top=top, y0=y0, id=name, d=0.0))
     return walls
 
 
@@ -598,7 +838,7 @@ def osm_walls():
     walls = []
     for e in json.load(open(ROOT / 'data-raw/osm/osm.json'))['elements']:
         t = e.get('tags', {})
-        if e['type'] != 'way' or not (t.get('barrier') == 'retaining_wall' or t.get('wall') == 'retaining_wall'):
+        if e['type'] != 'way' or not (t.get('barrier') == 'retaining_wall' or t.get('wall') == 'retaining_wall') or e['id'] in MOVED:
             continue
         g = []
         for p in e.get('geometry', []):
@@ -632,6 +872,8 @@ DECK_THICK = 0.55    # m: a wall under a bridge's end stops this far below its d
 CLIFF_FP = 1.2       # m: room to a building it runs along
 CLIFF_JOIN = 3.6     # m: a mapped wall this close is the same wall; loose ends this close are joined
 CLIFF_TAKES = 4.5    # m: way-edge walls this close to a cliff wall go
+CORNER, CORNER_TOUCH = 8.5, 0.7  # m: a headwall's corner is joined to a wall end this close; a wall this close touches it
+WING_ALONG = 4.0     # m: ...and a tunnel's wing wall where one runs beside it for more than this
 _path_ways = [w for w in ways if w['ground'] and not w['w'].get('area')]  # an area's outline is no path
 _all_lines = [LineString(w['pts']) for w in _path_ways]
 _all_hw = [w['hw'] for w in _path_ways]
@@ -712,7 +954,7 @@ def cliff_blocked(x, z, tx, tz, room=CLIFF_WAY, rise=0.0):
     hi, lo = float(hgt(x - nx * 2.6, z - nz * 2.6)), float(hgt(x + nx * 2.6, z + nz * 2.6))
     if any(lo + 0.5 < y < hi - 0.3 for y in decks_at(x, z)) and any(lo + 0.5 < y < hi - 0.3 for y in decks_at(x - nx * 1.8, z - nz * 1.8)):
         return True
-    return float(hgt(x, z)) <= LAKE + 0.3 or on_metro(x, z) is not None
+    return float(hgt(x, z)) <= LAKE + 0.3 or at_quay(x, z) or on_metro(x, z) is not None
 
 
 def behind_facade(line, N):
@@ -771,6 +1013,22 @@ def clear_runs(pts):
         ok.append(all(on_metro(x, z, float(hgt(x + n[0] * o, z + n[1] * o))) is None for o in (-2.6, 0.0, 2.6)) and
                   not any(d < _all_hw[i] - 0.55 and not over_bridge(x, z, _all_lines[i].interpolate(_all_lines[i].project(p))) for i, d in near))
     return [r['pts'] for r in runs_from([(x, z, o) for (x, z), o in zip(pts, ok)], 'osm', 1, 3.0)]
+
+
+def surveyed_parapet(pts, N):
+    """Per point of a wall: does the 2025 surface survey show a parapet on it, a crest 0.5-1.7 m over the level ground behind, above a
+    drop of 2.5 m and beside a way? (A hedge there reads the same: also something that keeps one from riding over the edge.)"""
+    P = np.asarray(pts, float)
+    at = lambda f, o: f(P[:, 0][:, None] + N[:, 0][:, None] * np.asarray(o), P[:, 1][:, None] + N[:, 1][:, None] * np.asarray(o))  # + = low side
+    behind = at(surface, [-1.5, -2.0, -2.5, -3.0])
+    back = np.median(behind, 1)
+    h = at(surface, np.arange(-0.9, 0.91, 0.3)).max(1) - back
+    ok = (h > 0.5) & (h < 1.7) & (np.ptp(behind, 1) < 0.4) & (back - at(hgt, [2.6])[:, 0] > 2.5)
+    out = []
+    for (x, z), n, o in zip(P, N, ok):
+        q = Point(x - n[0] * 2, z - n[1] * 2)
+        out.append(bool(o) and any(_all_lines[i].distance(q) < _all_hw[i] + 2.0 for i in _all_tree.query(q.buffer(8.0))))
+    return out
 
 
 def cliff_walls(others, drops):
@@ -838,9 +1096,9 @@ def cliff_walls(others, drops):
     for w in out:
         N = normals(w['pts'])
         par = []
-        for (x, z), n in zip(w['pts'], N):
+        for (x, z), n, seen in zip(w['pts'], N, surveyed_parapet(w['pts'], N)):
             q = Point(x - n[0] * 1.2, z - n[1] * 1.2)
-            par.append(len(drops) > 0 and guard.query_nearest(q, return_distance=True)[1][0] < CLIFF_TAKES - 1.2)
+            par.append(seen or (len(drops) > 0 and guard.query_nearest(q, return_distance=True)[1][0] < CLIFF_TAKES - 1.2))
         par = close_gaps(par, 5)
         par = [not v for v in close_gaps([not v for v in par], 5)]  # no parapet stumps
         for e in (1, -1):
@@ -872,10 +1130,10 @@ def low_kind(pts):
 def dedupe(osm, found):
     """One wall per level change: detected points near an OSM wall go; a bank wall (lower way) next to a
     drop wall (upper way, it carries the parapet) goes."""
-    def cut(walls, others, r):
+    def cut(walls, others, r, **cap):
         if not others:
             return walls
-        geoms = [LineString(o['pts']).buffer(r) for o in others if len(o['pts']) > 1]
+        geoms = [LineString(o['pts']).buffer(r, **cap) for o in others if len(o['pts']) > 1]
         tree = STRtree(geoms)
         out = []
         for w in walls:
@@ -884,6 +1142,7 @@ def dedupe(osm, found):
             out += runs_from(zip([q[0] for q in w['pts']], [q[1] for q in w['pts']], ok), w['k'], w['s'], **extra)
         return out
     found = cut(found, osm, 2.5)
+    found = cut(found, [w for w in osm if w.get('id') in EXACT], CLIFF_TAKES)  # placed by hand: nothing beside it
     drops = [w for w in found if w['k'] == 'drop']
     edges, drops = [w for w in drops if w.get('e')], [w for w in drops if not w.get('e')]
     por = portals()
@@ -892,8 +1151,49 @@ def dedupe(osm, found):
         cliff, drops, found = (cut(l, [{'pts': line}], reach) for l in (cliff, drops, found))
     drops = edges + cut(drops, cliff, CLIFF_TAKES)
     banks = cut([w for w in found if w['k'] == 'bank'], drops, 3.5)
-    wings = [p for p in por if p['k'] == 'bank']
-    return osm + cliff + drops + cut(banks, cliff, CLIFF_TAKES) + cut(wings, cliff, 2.5) + [p for p in por if p['k'] != 'bank']
+    # a wing goes where a cliff wall runs beside it. One that only starts at the same corner of the headwall leaves it whole
+    # (w15, Tunnel de la Barre: 3 m of it were missing, with a hole in the ground there)
+    wings = [w for p in por if p['k'] == 'bank' for w in
+             cut([p], [c for c in cliff + [w for w in osm if w.get('id') in FINE] if LineString(p['pts']).intersection(LineString(c['pts']).buffer(2.5)).length > min(WING_ALONG, 0.9 * LineString(p['pts']).length)], 2.5)]
+    banks = cut(banks, wings, 2.0, cap_style='flat')
+    walls = osm + cliff + drops + cut(banks, cliff, CLIFF_TAKES) + wings
+    return walls + corners(por, walls) + [p for p in por if p['k'] != 'bank']
+
+
+def corners(por, walls):
+    """w15: the pieces between a headwall and the next wall. The hill came down there in a fin of ivy, with a hole at its foot
+    (Tunnel de Chauderon, Fraisse, Avenue d'Ouchy). From each corner that no wall touches to the nearest wall end within
+    CORNER m beside or in front of it, where the bare-earth survey shows a step along most of that line."""
+    out = []
+    lines = [LineString(w['pts']) for w in walls if len(w['pts']) > 1]
+    heads = [LineString(p['pts']) for p in por if p['k'] == 'portal']
+    for n_, p in enumerate(p for p in por if p['k'] == 'portal'):
+        a, b = p['pts'][0], p['pts'][-1]
+        L = math.dist(a, b)
+        tx, tz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        fx, fz = -tz * p['s'], tx * p['s']                    # out of the hill
+        for c, sd in ((a, -1), (b, 1)):
+            if min((l.distance(Point(c)) for l in lines + heads[:n_] + heads[n_ + 1:]), default=9.0) < CORNER_TOUCH:
+                continue
+            best = None
+            for l in lines:
+                for e in (l.coords[0], l.coords[-1]):
+                    d, side = math.dist(c, e), sd * ((e[0] - c[0]) * tx + (e[1] - c[1]) * tz)
+                    if d <= CORNER and side > -1.2 and (best is None or d < best[0]):
+                        best = (d, e, side)
+            if best is None:
+                continue
+            d, e, side = best
+            pts = densify([c, e], DS)
+            # low side: the street in front, or, for a piece that runs along the street, the street beside it
+            to = (fx, fz) if side > 0.35 * abs((e[0] - c[0]) * fx + (e[1] - c[1]) * fz) else (-sd * tx, -sd * tz)
+            P, N = np.asarray(pts), normals(pts)
+            s = 1 if float(np.mean(N @ np.asarray(to))) >= 0 else -1
+            up = hgt_orig(P[:, 0] - N[:, 0] * s * 2.5, P[:, 1] - N[:, 1] * s * 2.5) - hgt_orig(P[:, 0] + N[:, 0] * s * 2.5, P[:, 1] + N[:, 1] * s * 2.5)
+            if np.mean(up >= 1.8) < 0.6 or any(_way_edge[i].intersects(LineString(pts)) for i in _way_tree.query(LineString(pts))):
+                continue
+            out.append(dict(k='osm', s=s, pts=pts, id=f"corner-{p['id']}"))
+    return out
 
 
 def portals():
@@ -903,9 +1203,12 @@ def portals():
         for n in (w['w']['nodes'][0], w['w']['nodes'][-1]):
             by_node.setdefault(n, []).append(w)
     for w in ways:
-        if not w['tunnel'] or w['kind'] in ('footway', 'steps', 'path', 'cycleway'):
+        if not w['tunnel']:
             continue
         for end in (0, -1):
+            foot = w['kind'] in ('footway', 'steps', 'path', 'cycleway')
+            if foot and (w['id'], end) not in FOOT_MOUTHS:
+                continue
             node = w['w']['nodes'][end]
             if not any(o['ground'] for o in by_node.get(node, []) if o is not w):
                 continue
@@ -913,40 +1216,37 @@ def portals():
             (ax, az), (bx, bz) = pts[0], pts[1]
             L = math.hypot(bx - ax, bz - az) or 1
             dx, dz = (bx - ax) / L, (bz - az) / L          # into the tunnel
-            y = float(hgt(ax - dx * 2.5, az - dz * 2.5))  # the road before the mouth (stage 12 digs behind it)
-            y = thru_road_y(w['id'], end, y)
+            rx, rz = -dz, dx
+            wide, off, inset, side = WIDE.get(w['id'], (w['hw'] * 2 + 1.0, 0.0, (MOUTH_IN, MOUTH_IN), (1.0, 1.0)))
+            off, inset = off if end == 0 else -off, inset[end]
+            ax, az = ax + rx * off, az + rz * off          # the middle of the opening
+            # the road level: from the survey, not from the baked ground (that one follows this level in turn)
+            line = mouth_line(ax + dx * (inset - MOUTH_IN), az + dz * (inset - MOUTH_IN), -dx, -dz)
+            y = FOOT_MOUTHS[w['id'], end] if foot else line[0] if line else float(hgt(ax - dx * 2.5, az - dz * 2.5))
             top = float(max(hgt_orig(ax + dx * k, az + dz * k) for k in (3, 5, 8)))
             top = min(top, y + 10.0)  # a headwall, not a cliff (the ground above stands behind the lid)
-            if top - y < 2.5 or top - y - 0.8 < 2.5 or y < LAKE + 2.0:  # no ~2 m garage mouths, none at the shore
+            if not foot and (top - y < 2.5 or top - y - 0.8 < 2.5 or y < LAKE + 2.0):  # no ~2 m garage mouths, none at the shore
                 continue
-            hw = w['hw'] + 1.5
+            hw = wide / 2 + side[end]
             # the headwall: across the mouth, 0.3 m inside it; face towards the open road
-            cx, cz = ax + dx * 0.3, az + dz * 0.3
-            rx, rz = -dz, dx
+            cx, cz = ax + dx * inset, az + dz * inset
             p = [(cx - rx * hw, cz - rz * hw), (cx + rx * hw, cz + rz * hw)]
             # low side = the open road = -d; right of the headwall direction (+r) is (-rz, rx) = -d -> s = +1
-            # recessed interior (src/world/walls/index.js): d m deep, at most half the tunnel
-            tl = sum(math.dist(a_, b_) for a_, b_ in zip(w['pts'], w['pts'][1:]))
-            # the dug box (and its lid) stops 3.5 m short of anything on the ground above it: a way or a
-            # parked car would sit on the pit (physics and placement use the heightfield, not the lid)
-            dmax = min(20.0, tl / 2 - 0.5)
-            mouth = Point(ax, az)
-            own_ = {i for i in _way_tree.query(mouth.buffer(3.0)) if _way_surf[i].distance(mouth) < 1.5}  # the road out
-            for k in np.arange(2.0, dmax + 3.6, 0.5):
-                hit = False
-                for l in np.arange(-(hw - 0.5), hw - 0.49, 0.75):  # ~ the dug width (hw here = way hw + 1.5)
-                    pt = Point(cx + dx * k + rx * l, cz + dz * k + rz * l)
-                    if any(_way_surf[i].contains(pt) for i in _way_tree.query(pt) if i not in own_) or \
-                       any(_parked[i].contains(pt) for i in _parked_tree.query(pt)) or \
-                       (_rail_tree is not None and any(_rails[i].contains(pt) for i in _rail_tree.query(pt))):
-                        hit = True
-                        break
-                if hit:
-                    dmax = min(dmax, k - 3.5)
+            # a mouth that stays closed shows the first d m of its tunnel (src/world/walls/index.js; the ground shader leaves the
+            # ground out of it, nothing is dug): as deep as the hill covers its ceiling. (The survey climbs over the first 3 m.)
+            oh, d = min(top - y - (0.35 if w['id'] in RAILED else 0.5), 2.5) if foot else min(top - y - 0.8, 5.0), 3.0
+            for k in np.arange(3.5, RECESS + 0.01, 0.5):
+                if min(float(hgt_orig(cx + dx * k + rx * l, cz + dz * k + rz * l)) for l in np.linspace(-hw + 1, hw - 1, 5)) < y + oh + 0.3:
                     break
-            out.append(dict(k='portal', s=1, pts=p, open=[round(w['hw'] * 2 + 1.0, 2), round(min(top - y - 0.8, 5.0), 2)],
-                            top=round(top + 0.2, 2), y0=round(y, 2), id=w['id'], d=round(max(0.0, dmax), 1),
-                            _node=node, _way=w, _end=end))
+                d = float(k)
+            # ...and no higher than what lies on top: a pavement right over the mouth of the Riponne car park hung in its opening
+            lid = min(float(hgt_orig(cx + dx * k + rx * l, cz + dz * k + rz * l)) for k in (3.0, 4.0) for l in np.linspace(-hw + 1, hw - 1, 5))
+            out.append(dict(k='portal', s=1, pts=p, open=[round(wide, 2), round(oh, 2)],
+                            top=round(top + (PARAPET if w['id'] in RAILED else 0.2), 2), y0=round(y, 2), id=w['id'], d=d,
+                            **({'par': 1} if w['id'] in RAILED else {}),
+                            _node=node, _way=w, _end=end, _off=off, _in=inset, _shut=round(max(min(oh, lid - y - 0.3), 2.0), 2)))
+            if w['id'] in RAILED:   # (the walls beside its mouths are in the table)
+                continue
             # w12 (slopes-w11-03, oldtown-w11-01): wing walls from the headwall's ends out along the road. The
             # way walls stop short of the mouth (junction gaps), and the hill came down to the road there in fins.
             # Only on no way's surface or footprint; heights() sizes them, the 0.8 m step test drops flat ones
@@ -955,6 +1255,9 @@ def portals():
                 okw = [not any(_way_surf[i].contains(Point(x_, z_)) for i in _way_tree.query(Point(x_, z_))) and
                        not any(fps[i].contains(Point(x_, z_)) for i in fp_tree.query(Point(x_, z_)))
                        for x_, z_ in wp]
+                # (w15) ...and where the survey shows a wall. (Its first 2 m are the headwall's own.) Barre, east mouth: both wings
+                # held up earth that is not there
+                okw = [o_ and (bool(w_) or k_ < 2) for k_, (o_, w_) in enumerate(zip(okw, real_step(wp, normals(wp), 0, WING_REACH)))]
                 okw = okw[:okw.index(False)] if False in okw else okw  # only the run touching the headwall
                 if len(okw) * DS < 3.0:
                     continue
@@ -963,19 +1266,79 @@ def portals():
                 r_ = hgt(Pw[:, 0] + Nw[:, 0] * 2.5, Pw[:, 1] + Nw[:, 1] * 2.5)
                 l_ = hgt(Pw[:, 0] - Nw[:, 0] * 2.5, Pw[:, 1] - Nw[:, 1] * 2.5)
                 out.append(dict(k='bank', s=(1 if np.median(l_ - r_) >= 0 else -1), pts=wp, w=w['kind'], id=f"wing-{w['id']}"))
-    return barrels(out)
+    return barrels(flush(out))
 
 
+def flush(por):
+    """w16: two mouths side by side stand in one wall: the smaller headwall goes onto the line of the larger one and starts
+    where that ends. (With a few cm between them the ground came up there, a strip of ivy from top to bottom: Fraisse.)
+    Its middle stays, the opening is there."""
+    heads = sorted((p for p in por if p['k'] == 'portal'), key=lambda p: -math.dist(*p['pts']))
+    for i, big in enumerate(heads):
+        (ax, az), b = big['pts']
+        L = math.dist((ax, az), b)
+        ux, uz = (b[0] - ax) / L, (b[1] - az) / L
+        for p in heads[i + 1:]:
+            t0, t1 = ((x - ax) * ux + (z - az) * uz for x, z in p['pts'])
+            if t1 - t0 < 0.99 * math.dist(*p['pts']) or max(abs((x - ax) * uz - (z - az) * ux) for x, z in p['pts']) > FLUSH:
+                continue
+            mid = (t0 + t1) / 2
+            half = min((abs(mid - e) for e, t in ((0.0, t1), (L, t0)) if abs(t - e) < 2 * FLUSH), default=None)
+            if half:
+                p['pts'] = [(ax + ux * (mid + k * half), az + uz * (mid + k * half)) for k in (-1, 1)]
+    return por
+
+
+FLUSH = 0.25        # m: headwalls less than this out of line are one wall
+MOUTH_IN = 0.3      # m: a headwall stands this far inside its mouth
+# (w16) Tunnels wider than their road: opening, its middle to the right of the way's line, how far inside each end the headwall
+# stands and how far it reaches beyond the opening. Avenue William-Fraisse has a pavement in it, 11.4 m from wall to wall, and a
+# passage for pedestrians beside it (surface survey, aerial picture)
+WIDE = {24976122: (11.4, 1.2, (1.4, 0.0), (1.0, 1.0)), 1034154437: (2.2, 0.2, (0.23, 2.04), (0.3, 1.1)),
+        5119059: (2.2, 0.0, (0.45, 0.1), (0.15, 0.15))}   # w17: as wide as the open stair at its upper end
 WING_LEN = 10.0
-BARREL_MAX = 75.0  # m: tunnels up to this long (mouth to mouth) get a through-barrel
+WING_REACH = 1.5    # m: ...with the step this close to it
+RECESS = 8.0        # m: how far one looks into a mouth that stays closed, at most
+BARREL_MAX = 250.0  # m: tunnels up to this long (mouth to mouth) are open (w15; before 75: Chauderon and Montbenon were shut)
 BARREL_COVER, BARREL_MIN_CLEAR, BARREL_END_KEEP = 1.0, 3.6, 3.0  # m: ceiling under thin cover (w13)
+BRANCH = 20.0       # degrees: at a branch underground the tunnel goes on along the way that turns less than this
+BEND, BEND_R = 8.0, 10.0  # degrees, m: a corner sharper than this becomes an arc of this radius, in steps of this angle
+
+
+def turned(a, b, c):
+    """Angle (radians, signed) by which the line a b c turns at b."""
+    t = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
+    return (t + math.pi) % (2 * math.pi) - math.pi
+
+
+def rounded(line):
+    """A line with its sharp corners as arcs: no fin on the inner side of a bend, no gap on the outer one."""
+    out = [line[0]]
+    for a, b, c in zip(line, line[1:], line[2:]):
+        t = turned(a, b, c)
+        if abs(t) < math.radians(BEND):
+            out.append(b)
+            continue
+        la, lc, h = math.dist(a, b), math.dist(b, c), math.tan(abs(t) / 2)
+        q = min(BEND_R * h, 0.45 * la, 0.45 * lc)   # from the corner to where the arc starts
+        r, sg = q / h, math.copysign(1, t)
+        ux, uz = (b[0] - a[0]) / la, (b[1] - a[1]) / la
+        x, z = b[0] - ux * q, b[1] - uz * q          # start of the arc; its centre lies r to the inner side
+        ox, oz = x - uz * r * sg, z + ux * r * sg
+        n = math.ceil(abs(t) / math.radians(BEND))
+        for k in range(n + 1):
+            f = t * k / n
+            out.append((ox + (x - ox) * math.cos(f) - (z - oz) * math.sin(f), oz + (x - ox) * math.sin(f) + (z - oz) * math.cos(f)))
+    return out + [line[-1]]
 
 
 def barrels(out):
-    """w12 (slopes-w12-01, gare-w12-06, oldtown-w12-01): a short tunnel with a portal at both ends is drawn
-    as one barrel from headwall to headwall, both ends open, so the far mouth's daylight shows. No dig: both
-    portals get d = 0 (the embankment and anything draped on it stay); the ground shader discards terrain
-    inside the barrel volume instead (src/world/terrain/ground-shader.js, loadGroundClasses)."""
+    """w12 (slopes-w12-01, gare-w12-06, oldtown-w12-01): a tunnel with a portal at both ends is drawn
+    as one barrel from headwall to headwall, both ends open, so the far mouth's daylight shows. No dig: the
+    embankment and anything draped on it stay; the ground shader discards terrain inside the barrel volume
+    instead (src/world/terrain/ground-shader.js, loadGroundHoles).
+    w15: a slip road that joins such a tunnel underground is a barrel from its mouth to the junction (`into` = the
+    tunnel's id): level with the tunnel as long as the two are one room, then even to its mouth."""
     tun_by_node = {}
     for w in ways:
         if w['tunnel']:
@@ -983,43 +1346,111 @@ def barrels(out):
                 tun_by_node.setdefault(n, []).append(w)
     ground_nodes = {n for w in ways if w['ground'] for n in w['w']['nodes']}
     by_mouth = {p['_node']: p for p in out if p['k'] == 'portal' and '_node' in p}
-    done, extra = set(), []
+    from_node = lambda w, node: list(w['pts'] if w['w']['nodes'][0] == node else w['pts'][::-1])
+
+    def ahead(w, node):
+        """The way a tunnel goes on along at one of its ends, or None: the straightest one."""
+        a, b = from_node(w, node)[1::-1]
+        o = min((o for o in tun_by_node.get(node, []) if o is not w), key=lambda o: abs(turned(a, b, from_node(o, node)[1])), default=None)
+        n = len(tun_by_node.get(node, []))
+        return o if o and (n == 2 or abs(turned(a, b, from_node(o, node)[1])) < math.radians(BRANCH)) else None
+
+    def follow(p):
+        """From a mouth through the hill: (line, node it ends at, does it join another tunnel there)."""
+        w, node, line, seen = p['_way'], p['_node'], [], set()
+        while w and w['id'] not in seen:
+            seen.add(w['id'])
+            line += from_node(w, node)[1 if line else 0:]
+            node = w['w']['nodes'][-1 if w['w']['nodes'][0] == node else 0]
+            if node in by_mouth or node in ground_nodes:
+                return line, node, False
+            o = ahead(w, node)
+            if o and ahead(o, node) is not w:
+                return line, node, True
+            w = o
+        return line, None, False
+
+    def barrel(p, line, y, oh, ow, **more):
+        """The barrel along `line` from the headwall of p; y(arc length) = floor."""
+        s_ = np.concatenate([[0.0], np.cumsum([math.dist(a, b) for a, b in zip(line, line[1:])])])
+        fl = np.array([y(v) for v in s_])
+        extra.append(dict(k='barrel', s=1, pts=[(float(x), float(z)) for x, z in line], open=[ow, oh],
+                          _yb=fl, _yt=fl + oh, id=f"barrel-{p['id']}", **more))
+        return extra[-1]
+
+    done, extra, slips = set(), [], []
     for pa in list(by_mouth.values()):
         if pa['_node'] in done:
             continue
-        w, end = pa['_way'], pa['_end']
-        line = list(w['pts'] if end == 0 else w['pts'][::-1])
-        node = w['w']['nodes'][-1 if end == 0 else 0]
-        seen = {w['id']}
-        while node not in by_mouth and node not in ground_nodes:
-            nxt = [o for o in tun_by_node.get(node, []) if o['id'] not in seen]
-            if len(nxt) != 1:
-                break
-            o = nxt[0]; seen.add(o['id'])
-            fwd = o['w']['nodes'][0] == node
-            line += list((o['pts'] if fwd else o['pts'][::-1]))[1:]
-            node = o['w']['nodes'][-1] if fwd else o['w']['nodes'][0]
+        line, node, joins = follow(pa)
+        if joins:
+            slips.append((pa, line))
         pb = by_mouth.get(node)
         if pb is None or pb is pa:
             continue
+        line = rounded(line)
         L = sum(math.dist(a, b) for a, b in zip(line, line[1:]))
         if L > BARREL_MAX or L < 4.0:
             continue
-        ls = LineString(line)
-        ls = substring(ls, 0.3, L - 0.3)  # headwall to headwall (each 0.3 m inside its mouth)
-        q = list(ls.coords)
-        s_ = np.concatenate([[0.0], np.cumsum([math.dist(a, b) for a, b in zip(q, q[1:])])])
-        fl = pa['y0'] + (pb['y0'] - pa['y0']) * s_ / max(s_[-1], 1e-6)
-        ow = min(pa['open'][0], pb['open'][0]); oh = min(pa['open'][1], pb['open'][1])
-        extra.append(dict(k='barrel', s=1, pts=[(float(x), float(z)) for x, z in q], open=[ow, oh],
-                          _yb=fl, _yt=fl + oh, id=f"barrel-{pa['id']}"))
+        q = substring(LineString(line), pa['_in'], L - pb['_in'])   # headwall to headwall
+        q = list((q.offset_curve(pa['_off']) if pa['_off'] else q).coords)   # (shapely's left is our right: z points south)
+        barrel(pa, q, lambda v, a=pa['y0'], b=pb['y0'], n=L - pa['_in'] - pb['_in']: a + (b - a) * v / n,
+               min(pa['open'][1], pb['open'][1]), min(pa['open'][0], pb['open'][0]))
         for p_ in (pa, pb):
             p_['d'] = 0.0; p_['thru'] = 1
+            if p_['id'] in RAILED:   # (one low passage: its mouths are as high as it is)
+                p_['open'][1] = extra[-1]['open'][1]
         done |= {pa['_node'], pb['_node']}
+    mains = list(extra)
+    for pa, line in slips:
+        m = min(mains, key=lambda e: LineString(e['pts']).distance(Point(line[-1])), default=None)
+        if m is None or LineString(m['pts']).distance(Point(line[-1])) > 1.0:
+            continue  # the tunnel it joins stays shut
+        axis, ls = LineString(m['pts']), LineString(rounded(line))
+        cum = np.concatenate([[0.0], np.cumsum([math.dist(a, b) for a, b in zip(m['pts'], m['pts'][1:])])])
+        L, room = ls.length - 0.3, (m['open'][0] + pa['open'][0]) / 2
+        S = np.append(np.arange(0.0, L - 0.5, 2.0), L)          # from the mouth
+        q = [ls.interpolate(0.3 + v) for v in S]
+        apart = max((v for v, p in zip(S, q) if axis.distance(p) > room), default=0.0)   # from here on they are one room
+        level = lambda p: float(np.interp(axis.project(p), cum, m['_yb'])) - 0.01        # (its road lies under the tunnel's)
+        yj = level(ls.interpolate(0.3 + apart))
+        oh = min(m['open'][1], pa['open'][1])
+        barrel(pa, [(p.x, p.y) for p in q], lambda v: level(ls.interpolate(0.3 + v)) if v >= apart else pa['y0'] + (yj - pa['y0']) * v / max(apart, 1.0),
+               oh, pa['open'][0], into=m['id'])
+        pa['d'] = 0.0; pa['thru'] = 1
     for p_ in out:
-        for k in ('_node', '_way', '_end'):
+        if p_['k'] == 'portal' and not p_.get('thru'):
+            p_['open'][1] = p_['_shut']
+        for k in ('_node', '_way', '_end', '_shut', '_off', '_in'):
             p_.pop(k, None)
     return out + extra
+
+
+def dig(P, yt, half, both):
+    """The pieces of a barrel (point numbers) that the ground reaches into, and those at its mouths (`both` ends or only
+    the first): the ground shader has to clear them."""
+    out = []
+    for k, (a, b) in enumerate(zip(P, P[1:])):
+        L = math.dist(a, b)
+        ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        s, l = np.meshgrid(np.arange(0, L + 1.0, 1.0).clip(0, L), np.linspace(-half - 1.5, half + 1.5, 7))
+        top = yt[k] + (yt[k + 1] - yt[k]) * s / L
+        if k == 0 or (k == len(P) - 2 and both) or (hgt(a[0] + ux * s - uz * l, a[1] + uz * s + ux * l) < top + 0.3).any():
+            out.append(k)
+    return out
+
+
+HEADS = []   # the headwalls' lines
+
+
+def levels_along(wall, at):
+    """One level per point of a hand-placed wall: `at` is one number, one at each end, or one per point of its line in the table."""
+    line = next(g for n, g in SPOTS + SPOT_DROPS if n == wall['id'])
+    if np.ndim(at) == 0:
+        return np.full(len(wall['pts']), float(at))
+    L = LineString(line)
+    s = [L.project(Point(q)) for q in (line if len(at) == len(line) else (line[0], line[-1]))]
+    return np.interp([L.project(Point(q)) for q in wall['pts']], s, at)
 
 
 def heights(wall):
@@ -1047,21 +1478,38 @@ def heights(wall):
         yt = np.full(len(P), wall['top'])
         return yb, yt
     lo = np.min(np.stack([hgt(P[:, 0] + N[:, 0] * o, P[:, 1] + N[:, 1] * o) for o in (0.6, 1.5, 2.5)], 1), 1)
-    back = (0.6, 1.5, 2.2, 2.9) if wall.get('id') == 'cliff' else (0.6, 1.5, 2.5, 3.5, 4.5)  # a cliff's line is exact
+    back = (0.6, 1.5, 2.2, 2.9) if wall.get('id') in EXACT else (0.6, 1.5, 2.5, 3.5, 4.5)
     hi = np.max(np.stack([hgt(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) for o in back], 1), 1)
+    if wall.get('id') in FINE:
+        lo = np.min(np.stack([survey(P[:, 0] + N[:, 0] * o, P[:, 1] + N[:, 1] * o) for o in (0.6, 1.0, 1.5)], 1), 1)
+        hi = np.max(np.stack([survey(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) for o in SPOT_BACK.get(wall['id'], (0.6, 1.0, 1.5))], 1), 1)
+        if len(P) > 4:  # beside a headwall the survey climbs the hill already
+            lo[:2], lo[-2:] = np.minimum(lo[:2], lo[2]), np.minimum(lo[-2:], lo[-3])
+    if wall.get('id') in LEVELS:
+        lo, hi = (v if at is None else levels_along(wall, at) for v, at in zip((lo, hi), LEVELS[wall['id']]))
+    if wall.get('id') == 'cliff':  # an end at a headwall: the hill comes down there, the wall's foot does not climb it (w16)
+        for end in (slice(0, 3), slice(-3, None)):
+            k = 0 if end.start == 0 else -1
+            if any(h.distance(Point(P[k])) < CORNER_TOUCH for h in HEADS):
+                lo[k] = lo[end].min()
+    if str(wall.get('id')).startswith('corner-'):  # it starts at a headwall: the same there (w16: one saw the sky under it)
+        lo[:] = lo.min()
     if wall['k'] == 'drop':
         # the way is on the high side: parapet above its level
         # (beyond the backfill trough stage 12 digs behind the face)
         bk = max(0.6, (max(wall['b']) if isinstance(wall.get('b'), list) else wall.get('b', 0)) + 0.3)
         top = np.maximum(hgt(P[:, 0] - N[:, 0] * 0.6, P[:, 1] - N[:, 1] * 0.6),
                          hgt(P[:, 0] - N[:, 0] * bk, P[:, 1] - N[:, 1] * bk)) + PARAPET
-        if wall.get('id') == 'cliff':
+        if wall.get('id') in EXACT:
             top = hi + PARAPET
         if wall.get('e'):  # edge walls stand on the slope itself: the parapet is over the upper way's level
             top = np.max(np.stack([top] + [hgt(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) + PARAPET
                                            for o in (1.0, 1.5, 2.0, 2.5, 3.0)], 1), 1)
     else:
-        top = hi + COPING
+        top = hi + (-FLUSH if wall.get('id') in UNDER else COPING)
+    lo = np.maximum(lo, SPOT_FOOT.get(wall.get('id'), -np.inf))
+    if wall.get('id') in SPOT_TOP:
+        top = np.full(len(P), SPOT_TOP[wall['id']])
     # smooth along the wall (3-sample running max for the top, min for the foot) and cap the height
     def run(a, f):
         b = a.copy()
@@ -1069,10 +1517,15 @@ def heights(wall):
         return b
     top, lo = run(top, np.max), run(lo, np.min)
     if wall.get('id') == 'cliff':  # the end of a bridge: up to its underside
-        dk = [deck_level(x, z, h - 0.3) for (x, z), h in zip(P, hi)]
+        dk = [deck_level(x, z, h - 1.2) for (x, z), h in zip(P, hi)]  # (w16: 0.3 left the wall standing across a footbridge)
         top = np.minimum(top, [math.inf if y is None else y - DECK_THICK for y in dk])
     yb = lo - 0.4
-    yt = np.minimum(np.maximum(top, yb + 0.9), yb + MAX_H)
+    if wall.get('id') in UNDER:      # (the street lies on it: where it is low, its foot goes down)
+        yb = np.minimum(yb, top - 0.9)
+    back_ = [hgt_orig(P[:, 0] - N[:, 0] * o, P[:, 1] - N[:, 1] * o) for o in (2.9, 4.5)]
+    # (w16: along 5 m at least. The last point of a wall beside a light shaft stood 6 m over the rest)
+    level = ndimage.binary_opening(np.abs(back_[1] - back_[0]) < LEVEL, np.ones(5))
+    yt = np.minimum(np.maximum(top, yb + 0.9), yb + np.where(level, MAX_H_LEVEL, MAX_H))
     return yb, yt
 
 
@@ -1112,7 +1565,8 @@ def simplify(Q, exz=0.08, ey=0.25):
 # backfill behind the face (terrain stage 12 drops the ground there to the foot so no grid triangle
 # crosses the face; the wall mesh covers it with a slab). Stops short of ways and buildings behind.
 BACK_MAX = 5.7  # two grid-cell diagonals: every triangle sloping down to the trough stage 12 digs
-_way_surf = [LineString(w['pts']).buffer(w['hw'] + 0.4) for w in ways if w['ground']]  # portals: ways above
+_ground_ways = [w for w in ways if w['ground']]
+_way_surf = [LineString(w['pts']).buffer(w['hw'] + 0.4) for w in _ground_ways]  # portals: ways above
 _way_tree = STRtree(_way_surf)
 _way_edge = [LineString(w['pts']).buffer(w['hw']) for w in ways if w['ground']]       # caps: to the road edge
 _edge_tree = STRtree(_way_edge)
@@ -1140,7 +1594,25 @@ def backfill(w):
     return out
 
 
+def outside_wells(walls, pts):
+    """(w15) no generated wall round the hollow the survey makes of an underpass stair: the metro layer builds the pit
+    with its own walls, the ground beside it is level (pipeline/terrain/level_wells.py)."""
+    return [w for w in walls if not ((w.get('id') == 'cliff' or w['k'] in ('drop', 'bank')) and not w.get('nt')
+                                     and np.mean([in_underpass(x, z) for x, z in pts(w)]) >= 0.5)]
+
+
 def main():
+    if '--wells' in sys.argv:  # only that rule, on the file as it is (a full build moves other walls a little too)
+        d = json.loads(gzip.decompress(OUT.read_bytes()))
+        kept = outside_wells(d['walls'], lambda w: [(w['p'][k], w['p'][k + 1]) for k in range(0, len(w['p']), 4)])
+        print(f"{len(d['walls']) - len(kept)} walls round underpass stairs dropped")
+        if len(kept) < len(d['walls']):
+            # `gone`: [place in the list, material]; the look of a wall hangs on its number (src/world/walls/format.js)
+            at, stay = d.get('gone', []), {id(w) for w in kept}
+            nums = [i for i in range(len(d['walls']) + len(at)) if i not in [g[0] for g in at]]
+            gone = sorted(at + [[i, w['m']] for i, w in zip(nums, d['walls']) if id(w) not in stay and not w.get('g')])
+            OUT.write_bytes(gzip.compress(json.dumps({**d, 'gone': gone, 'walls': kept}, separators=(',', ':')).encode(), 9, mtime=0))
+        return
     heights_only = '--heights' in sys.argv
     if heights_only and OUT.exists():
         walls = []
@@ -1149,26 +1621,31 @@ def main():
             w['pts'] = [(p[k], p[k + 1]) for k in range(0, len(p), 4)]
             walls.append(w)
     else:
-        walls = dedupe(osm_walls() + spot_walls(), way_walls())
+        walls = outside_wells(dedupe(osm_walls() + spot_walls(), way_walls()), lambda w: w['pts'])
+    HEADS[:] = [LineString(w['pts']) for w in walls if w['k'] == 'portal']
     out, total = [], 0.0
     for w in walls:
         yb, yt = heights(w)
         P = w['pts']
-        if w['k'] not in ('portal', 'barrel'):  # w10 QA (gare-w10-03): no wall where the ground barely steps
+        # w10 QA (gare-w10-03): no wall where the ground barely steps (one placed by hand stays: this ground steps because of it)
+        if w['k'] not in ('portal', 'barrel') and (w.get('id') == 'cliff' or w.get('id') not in EXACT):
             step = (yt - (PARAPET if w['k'] == 'drop' else COPING)) - (yb + 0.4)
             if float(np.median(step)) < 0.8:
                 continue
-        keep = simplify(np.column_stack([np.asarray(P, float), yb, yt]))
+        keep = range(len(P)) if w['k'] == 'barrel' else simplify(np.column_stack([np.asarray(P, float), yb, yt]))
         flat = []
         for k in keep:
             (x, z), a, b = P[k], yb[k], yt[k]
-            flat += [round(x, 1), round(z, 1), round(float(a), 1), round(float(b), 1)]
+            n = 2 if w['k'] in ('barrel', 'portal') else 1  # (a road lies on it; two headwalls in one line)
+            flat += [round(x, n), round(z, n), round(float(a), n), round(float(b), n)]
         rec = {k: v for k, v in w.items() if k not in ('pts', 'p', 'm') and not k.startswith('_')}
         rec['m'] = material(w, P)
         rec['p'] = flat
+        if w['k'] == 'barrel':
+            rec['dig'] = dig(P, yt, w['open'][0] / 2, 'into' not in w)
         if w['k'] not in ('portal', 'barrel'):
             reuse = heights_only and isinstance(w.get('b'), list) and len(w['b']) == len(P)
-            bk = np.asarray(w['b'], float) if reuse else backfill(w)
+            bk = np.asarray(w['b'], float) if reuse else np.zeros(len(P)) if w.get('u') else backfill(w)
             rec['b'] = [round(float(bk[k]), 1) for k in keep]
         out.append(rec)
         total += sum(math.dist(a, b) for a, b in zip(P, P[1:]))

@@ -20,15 +20,32 @@ in the browser, by the colliders; the robot loads it at boot).
      Commons photos listed in `reports/metro/README.md` and `reports/fix-w14/metro/README.md`). `kind`: door,
      edicule, lift, station (Grancy), shelter (Ours), totem; `heading` = outward; `hide` = generic building ids
      the metro layer replaces; `totem` = [right, out] of the white sign column.
-   - `stairwells[]`: open cuts `STAIRWELLS`: axis a -> b, width w, `prof` [[m, floor y]], `rim` [[m, ground left,
+   - `stairwells[]`: open cuts `STAIRWELLS` (`wells.py`, all fields explained there): axis a -> b, width w, `prof` [[m, floor y]], `rim` [[m, ground left,
      ground right]], `cover` (from here on under a roof), `under` (ground dips below that roof: cut there too),
      `ends`, `doors`, `canopy`. Drawn by `src/world/metro/entrances.js`, cut out of the ground in
-     `src/world/terrain/ground-shader.js` (20 hole slots; 8 road tunnels, 6 stairs + 1 `under`, 2 `holes`).
+     `src/world/terrain/ground-shader.js` (64 holes on the map, 20 per ground material; only the triangles beside a hole are drawn with the material that cuts).
+   - Underpass stairs (w15), `UNDERPASSES` in `wells.py`: the same cuts without metro sign, lit band or doors; a dark
+     passage at the foot. Everything that must keep off them reads `wells.py`: roads (squares cut, `ways` not drawn,
+     `RESHAPE` for two mapped centre lines that ran through a pit), props, trees, grass, people, walls (`--wells`),
+     canopy posts (`pipeline/buildings/well_posts.mjs`) and the ground round them (`pipeline/terrain/level_wells.py`).
+     Where the floor starts at an open end, a riser closes the few centimetres to the ground beside it (`meshWell`): one saw
+     the sky there.
+     After a change in `wells.py`: level_wells, walls `--wells`, roads, metro, well_posts, props, trees, grass, people.
+     Position, width and slope: SWISSIMAGE 10 cm (2023), swissALTI3D 0.5 m (2021); steps and handrails: OSM.
+     Bellerive (under Avenue de Rhodanie) is 2 m deep here instead of 4.4 m: its floor lies below the lake, and the game's
+     water runs on under all land at lake level.
+     Guesses: Vigie ouest (no survey shows its pit: depth 3.6 m, opening 4.6 m), the dark passages behind every foot
+     (not built), heights of the solid parapets (0.8-1 m), the skylight's glass, Kiosque: which side the passage leaves.
    - `holes[]`: track mouths whose terrain cell climbs inside the opening (Délices, Grancy). `top` stays below the
-     ground behind the headwall, or the cut opens a hole in it (tested). `loadGroundHoles` sets all cuts at boot.
+     ground behind the headwall, or the cut opens a hole in it (tested); where the ground there is lower (Grancy, under
+     the station) `back` is the ceiling behind the headwall. `loadGroundHoles` sets all cuts at boot.
    - Délices: track heights there come from the untouched DTM (data-raw/terrain/height.orig.bin), not from the
      conditioned terrain: the two stages used to feed each other and dug a pit through the station slab.
-   - `gaps[]`: where a bridge (roads.json) crosses open track: the fence colliders are cut there.
+   - `gaps[]`: where a bridge (roads.json) crosses open track: the fence colliders are cut there. With a fourth value 1:
+     a level crossing of the m1 (fence open, road slabs with flush rails, `m1Track`).
+   - m1 heights: the bed takes the ground on its uphill side (±1.6 m), median of five points, at most 6.5 % steep. The
+     DTM cells mix it with the bank below, which gave 3 m steps and rails under the asphalt. `m1Track` holds the low side
+     with a wall down to the ground.
 3. Checks: `pipeline/metro/ortho.py x z size out.png` (SWISSIMAGE crop + centrelines),
    `node pipeline/metro/bench.mjs [port]` (calls / triangles / update ms in the game),
    `pipeline/metro/pairs.py` (photo | game pairs), `pipeline/metro/sheet.py` (contact sheets).

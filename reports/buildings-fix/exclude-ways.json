@@ -53,26 +53,6 @@
    "why": "covered escalator (conveying=yes, covered=yes) into building"
   },
   {
-   "id": 1492555155,
-   "building": 679,
-   "why": "steps down into the underground passage 1492555156"
-  },
-  {
-   "id": 1492555156,
-   "building": 679,
-   "why": "underground footway (layer=-1)"
-  },
-  {
-   "id": 1492555159,
-   "building": 679,
-   "why": "landing of the covered escalator 1492555153, inside the building"
-  },
-  {
-   "id": 332563640,
-   "building": 1286,
-   "why": "underground service road (layer=-1), garage"
-  },
-  {
    "id": 46785034,
    "building": 1421,
    "why": "underground driveway (layer=-1), garage ramp"
@@ -238,16 +218,6 @@
    "why": "parking aisle ends 2 m inside the building (garage door); no passage in OSM [w12 robot]"
   },
   {
-   "id": 23406978,
-   "building": 973,
-   "why": "Passerelle du Grand-Pont end that runs 17 m over/into building 973 (OSM note: 'attenant à une maison à 20 m du sol') [w12 robot]"
-  },
-  {
-   "id": 44613019,
-   "building": 973,
-   "why": "Passerelle du Grand-Pont bridge piece, 22 m inside building 973's collider; no passage in OSM [w12 robot]"
-  },
-  {
    "id": 375289926,
    "building": 893,
    "why": "footway stub to a door, wholly inside the footprint, under the overhang [w12 robot]"
@@ -263,11 +233,6 @@
    "why": "footway stub wholly inside building 1361 (robot spawns inside-solid); no passage in OSM [w12 robot]"
   },
   {
-   "id": 1266416183,
-   "building": 1634,
-   "why": "layer=1 path 4 m into building 1634; no passage in OSM [w12 robot]"
-  },
-  {
    "id": 1330192747,
    "building": 1124,
    "why": "bridge=yes footway that docks into building 1124 at an upper floor [w12 robot]"
@@ -276,11 +241,6 @@
    "id": 414813179,
    "building": 1124,
    "why": "bridge=yes access=no footway that docks into building 1124 [w12 robot]"
-  },
-  {
-   "id": 988892691,
-   "building": 666,
-   "why": "service way onto building 666's low roof plaza / into its tall block; no passage in OSM [w12 robot]"
   },
   {
    "id": 1060258414,
@@ -296,16 +256,6 @@
    "id": 1388024388,
    "building": 2753,
    "why": "footway 25 m through building 2753 (no ground opening in LOD2, no passage in OSM) [w12 robot]"
-  },
-  {
-   "id": 1267082122,
-   "building": 490,
-   "why": "sidewalk 9 m through building 490's corner (OSM sidewalk drawn across the building) [w12 robot]"
-  },
-  {
-   "id": 1281924459,
-   "building": 490,
-   "why": "sidewalk 6 m through building 490's collider (same corner) [w12 robot]"
   },
   {
    "id": 375442722,
@@ -346,6 +296,106 @@
    "id": 1394931032,
    "building": null,
    "why": "footway into the metro station Lausanne-Flon (north side): its end lies behind the closed station doors [w14 robot]"
+  },
+  {
+   "id": 5118828,
+   "building": null,
+   "why": "ramp to the underpass Saint-François ouest, Petit-Chêne: its lower end lies in the closed passage under the ground; ridden down and back up by test/metro.test.js [w15]"
+  },
+  {
+   "id": 25507656,
+   "building": null,
+   "why": "stairs to the underpass Chauderon: its lower end lies in the closed passage under the ground; ridden down and back up by test/metro.test.js [w15]"
+  },
+  {
+   "id": 61456949,
+   "building": null,
+   "why": "stairs to the underpass Riponne nord: its lower end lies in the closed passage under the ground; ridden down and back up by test/metro.test.js [w15]"
+  },
+  {
+   "id": 1088119043,
+   "building": null,
+   "why": "stairs to the underpass Vigie ouest: its lower end lies in the closed passage under the ground; ridden down and back up by test/metro.test.js [w15]"
+  },
+  {
+   "id": 33819042,
+   "building": 736,
+   "why": "stairs round the lift tower at the Flon end of the footbridge 33819043: 1.3 m wide, five flights, closed at head and foot [w16 bridges]"
+  },
+  {
+   "id": 375289903,
+   "building": 893,
+   "why": "upper walkway of the Rotillon between two houses, 5 m over the ground: both ends closed [w16 bridges]"
+  },
+  {
+   "id": 375289912,
+   "building": 893,
+   "why": "upper walkway of the Rotillon between two houses, 4 m over the ground: both ends closed [w16 bridges]"
+  },
+  {
+   "id": 110450763,
+   "building": null,
+   "why": "gangway over the lane behind the Palais de Rumine: 1.4 m wide, ends at a closed back door [w16 bridges]"
+  },
+  {
+   "id": 988892691,
+   "building": 666,
+   "why": "service way over the flat car park of building 666: the wall is gone, but the ground still dips up to 3 m along it (survey 462.2 m level) [w15 passages]"
+  },
+  {
+   "id": 919950568,
+   "building": 776,
+   "why": "lane drawn inside the west wall of the Pyxis; the real one runs 1.5 m further west: ends at the wall [w15 passages]"
+  },
+  {
+   "id": 375289925,
+   "building": 893,
+   "why": "gallery on the first floor of the Rotillon, not drawn: the wall on the ground is solid [w15 passages]"
+  },
+  {
+   "id": 375289919,
+   "building": 893,
+   "why": "steps to a door of the Rotillon: end at the door [w15 passages]"
+  },
+  {
+   "id": 302056850,
+   "building": 706,
+   "why": "covered steps into the small house: end at its door [w15 passages]"
+  },
+  {
+   "id": 1361644921,
+   "building": 1190,
+   "why": "driveway ends at a garage door [w15 passages]"
+  },
+  {
+   "id": 46787245,
+   "building": 1479,
+   "why": "driveway ends at a garage door [w15 passages]"
+  },
+  {
+   "id": 46784988,
+   "building": 1441,
+   "why": "drive onto the roof deck: the ground in front of it is up to 2 m too low, the wall stays shut [w15 passages]"
+  },
+  {
+   "id": 1178132385,
+   "building": 2758,
+   "why": "escalators inside the building (10 m up): its mouths are dark recesses [w15 passages]"
+  },
+  {
+   "id": 46824090,
+   "building": 534,
+   "why": "corridor inside the wing that the lane passes under [w15 passages]"
+  },
+  {
+   "id": 375442725,
+   "building": 569,
+   "why": "path over the terraces of the block, which the survey has as roofs [w15 passages]"
+  },
+  {
+   "id": 375289927,
+   "building": 893,
+   "why": "gallery on the first floor of the Rotillon, not drawn: the wall on the ground is solid [w15 passages]"
   }
  ]
 }

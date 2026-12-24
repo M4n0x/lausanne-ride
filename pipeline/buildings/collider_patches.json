@@ -75,17 +75,6 @@
   },
   {
    "op": "add",
-   "building": 303,
-   "ring": [
-    [-674.38, -1266.05],
-    [-674.47, -1265.92],
-    [-669.51, -1262.05],
-    [-669.36, -1262.24]
-   ],
-   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  },
-  {
-   "op": "add",
    "building": 390,
    "ring": [
     [-469.3, -1270.77],
@@ -229,17 +218,6 @@
   },
   {
    "op": "add",
-   "building": 687,
-   "ring": [
-    [-300.86, -1004.06],
-    [-300.98, -1004.02],
-    [-299.99, -1001.8],
-    [-299.4, -1002.29]
-   ],
-   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  },
-  {
-   "op": "add",
    "building": 744,
    "ring": [
     [38.07, -925.28],
@@ -325,41 +303,6 @@
     [-75.31, -953.32],
     [-73.31, -953.81],
     [-73.35, -954.03]
-   ],
-   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  },
-  {
-   "op": "add",
-   "building": 716,
-   "ring": [
-    [-106.72, -951.39],
-    [-107.65, -951.88],
-    [-108.44, -950.37],
-    [-107.96, -950.12],
-    [-107.22, -951.53],
-    [-106.77, -951.29]
-   ],
-   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  },
-  {
-   "op": "add",
-   "building": 843,
-   "ring": [
-    [44.47, -816.85],
-    [43.93, -816.99],
-    [43.77, -814.28],
-    [44.15, -814.21]
-   ],
-   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  },
-  {
-   "op": "add",
-   "building": 843,
-   "ring": [
-    [40.72, -814.96],
-    [43.56, -814.43],
-    [43.55, -814.56],
-    [40.79, -815.53]
    ],
    "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
   },
@@ -591,17 +534,6 @@
   },
   {
    "op": "add",
-   "building": 1539,
-   "ring": [
-    [-389.42, -213.13],
-    [-389.5, -212.8],
-    [-386.37, -211.79],
-    [-386.27, -212.11]
-   ],
-   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  },
-  {
-   "op": "add",
    "building": 1623,
    "ring": [
     [1148.49, -143.34],
@@ -623,17 +555,6 @@
     [429.03, 21.03],
     [429.35, 20.67],
     [427.96, 20.28]
-   ],
-   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  },
-  {
-   "op": "add",
-   "building": 1779,
-   "ring": [
-    [-454.9, 2.49],
-    [-454.84, 2.34],
-    [-457.87, 1.06],
-    [-457.97, 1.27]
    ],
    "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
   },
@@ -740,6 +661,11 @@
     [554.98, -1435.77]
    ],
    "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  }
+  },
+  {"op": "cut", "building": 973, "way": 44613019, "at": [-265.0, -681.0], "radius": 26, "half": 2.15, "under": 492.3, "why": "(w16) the Passerelle du Grand-Pont runs level at 492.9 m beside the car park roof (497.4 m), inside the shipped ring"},
+  {"op": "cut", "building": 973, "way": 23406978, "at": [-284.0, -675.0], "radius": 14, "half": 1.45, "under": 492.3, "why": "(w16) its ramp up to Montbenon starts at 492.9 m, inside the same ring"},
+  {"op": "cut", "building": 973, "way": 44647283, "at": [-279.2, -687.0], "radius": 6, "half": 2.9, "under": 492.3, "why": "(w16) end of the Passerelle Lucy-Dutoit, 5 m wide"},
+  {"op": "cut", "building": 515, "way": 241870268, "at": [358.6, -1113.3], "radius": 10.5, "half": 1.15, "under": 529.8, "why": "(w16) footbridge at 540 m over the garage beside the house (roof 529.5 m), which the ring closes up to the ridge"},
+  {"op": "add", "building": 2758, "ring": [[560.9, -1475.9], [562.55, -1476.25], [562.34, -1477.36], [562.13, -1478.47], [561.92, -1479.58], [561.71, -1480.7], [561.4, -1481.1], [560.9, -1479.1]], "why": "(w16) side wall of the passage of way 1178132386: a corridor inside the house (way 1178132385) meets it, and the shipped ring stood 1.2 m behind the drawn wall"}
  ]
 }

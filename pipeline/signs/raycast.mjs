@@ -34,7 +34,7 @@ const open = async () => {
   const p = await b.newPage({ viewport: { width: 640, height: 360 } });
   // other agents edit files while this runs: keep Vite's HMR socket mocked so the page never reloads under us
   await p.routeWebSocket(/.*/, () => {});
-  await p.goto(`${process.env.GAME_URL || 'http://127.0.0.1:5283'}/?skipIntro&nohud&layers=${LAYERS}`);
+  await p.goto(`${process.env.GAME_URL || 'http://127.0.0.1:5283'}/?skipIntro&nohud&keep&layers=${LAYERS}`); // keep: the geometry stays in memory
   await p.waitForFunction(() => window.__game?.ready && typeof window.__game.setCamera === "function", null, { timeout: 180000 });
   await p.evaluate(() => window.__game.setCamera(-350, 420, 600, -300, 390, 690));
   // wait until the building + hero meshes stop arriving
@@ -77,6 +77,8 @@ const work = async () => { const p = await open(); for (let idx = queue.shift();
       if (g.name === 'layer:buildings') g.traverse((o) => { if (o.isMesh && /^buildings:/.test(o.name) && !o.isInstancedMesh && o.geometry?.index && shown(o)) meshes.push(o); });
       else if (/^layer:hero/.test(g.name)) g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !/shadow|proxy|caster/.test(o.name) && shown(o)) meshes.push(o); });
     }
+    const gone = meshes.find((m) => !m.geometry.attributes.position.array.length);
+    if (gone) throw new Error(`${gone.name}: its geometry was freed, no ray can hit it (core/release.js, ?keep)`);
     // bounds can be stale when a layer fills its geometry after creating the mesh: recompute once per geometry
     const fresh = (window.__signsFresh ??= new WeakSet());
     for (const m of meshes) if (!fresh.has(m.geometry)) { m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); fresh.add(m.geometry); }
@@ -108,6 +110,9 @@ if (probe) {
     if (h && Math.abs(h.normal[1]) < 0.3) { res[keys[i]] = +(4 - h.dist).toFixed(3); hits++; }
     else res[keys[i]] = null;                    // probed, nothing there: build.py drops what would float
   });
+  // (w16) most signs hang on a wall: a run without hits measured something else, and build.py would drop the signs
+  const found = Object.values(res).filter(Number.isFinite).length / Object.keys(res).length;
+  if (!(found > 0.6)) throw new Error(`probe: a wall behind only ${(100 * found).toFixed(0)} % of the points, nothing written`);
   fs.writeFileSync(RES, JSON.stringify(res));
   console.log(`probe: ${hits} / ${rays.length} hits -> ${RES}`);
 } else console.log(JSON.stringify(out));

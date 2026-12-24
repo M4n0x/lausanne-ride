@@ -377,6 +377,40 @@ def parse_awnings():
     return out
 
 
+def _openings():
+    """Paths through the buildings (pipeline/buildings/passages.py): no sign, awning or shop window hangs in one."""
+    p = os.path.join(ROOT, 'public/data/buildings/openings.json')
+    if not os.path.exists(p):
+        return None
+    return shapely.union_all([Polygon(np.reshape(o['p'], (-1, 2))).buffer(0.1) for o in json.load(open(p))['openings']])
+
+
+OPENINGS = _openings()
+
+
+def beside_openings(f, lo, hi, s):
+    """The part of the slot [lo, hi] (m along facade f) without an opening that is nearest to s, or None."""
+    if OPENINGS is None:
+        return lo, hi
+    strip = LineString([f.a + f.t * lo, f.a + f.t * hi]).buffer(1.0, cap_style='flat')
+    cut = OPENINGS.intersection(strip)
+    if cut.is_empty:
+        return lo, hi
+    blocked = []
+    for q in getattr(cut, 'geoms', [cut]):
+        if q.geom_type == 'Polygon':
+            k = (np.asarray(q.exterior.coords) - f.a) @ f.t
+            blocked.append((float(k.min()), float(k.max())))
+    free, at = [], lo
+    for a, b in sorted(blocked):
+        if a - 0.2 - at >= 1.2:
+            free.append((at, a - 0.2))
+        at = max(at, b + 0.2)
+    if hi - at >= 1.2:
+        free.append((at, hi))
+    return min(free, key=lambda q: max(q[0] - s, s - q[1], 0.0), default=None)
+
+
 class Facade:
     __slots__ = ('bid', 'a', 'b', 'L', 't', 'n', 'h', 'ring_i', 'street', 'road', 'ymax', 'ymin', 'awn', 'line', 'hero')
 
@@ -663,21 +697,33 @@ def clean_text(s, upper=False, font=None):
     return s
 
 
+# words a shortened name cannot end in ("Feminity Nails and", QA w15 stfrancois-22)
+DANGLING = {'and', 'et', 'und', 'e', 'de', 'des', 'du', 'd', 'di', 'da', 'la', 'le', 'les', 'l', 'the', 'of', 'by', 'à', 'a', 'au', 'aux', 'en',
+            'chez', 'pour', 'sur', 'by', 'for', 'your', '&', '+', '-', '–', '/', '|'}
+
+
 def short_names(name):
     """Candidate texts, longest first."""
     n = re.sub(r'\s*\((.*?)\)', '', name)
     n = re.sub(r',.*$', '', n)
     n = re.sub(r'\b(S\.?A\.?|Sàrl|SARL|AG|GmbH|Sagl|SNC)\b\.?', '', n).strip(' -–·|')
     out = [n]
+
+    def whole(words):
+        while len(words) > 1 and words[-1].lower().strip("'’.,") in DANGLING:
+            words = words[:-1]
+        return ' '.join(words)
+
     for pat in (r'\s*[-–|·:]\s*.*$', r'\s+(Lausanne|Gare|Flon|Centre)$'):
-        m = re.sub(pat, '', n).strip()
-        if m and m not in out:
+        m = whole(re.sub(pat, '', n).split())
+        if m and m not in out and m.lower() not in DANGLING:
             out.append(m)
     words = n.split()
     while len(words) > 2:
         words = words[:-1]
-        w = ' '.join(words)
-        if w not in out:
+        w = whole(words)
+        words = w.split()
+        if w not in out and w.lower() not in DANGLING:
             out.append(w)
     return out
 
@@ -1332,6 +1378,47 @@ def wall_band(fl, floor, H, gmax, kmax=2):
     return None
 
 
+def off_street(shopfronts, roads, terr):
+    """Same street rule as pipeline/buildings/shopfronts.mjs (offStreet): no way within 9 m and a bank in front, the nearest way
+    1.2 m lower or higher, or none within 20 m -> no shop window."""
+    lines = [LineString(list(zip(w['pts'][::2], w['pts'][1::2]))) for w in roads if not w.get('tunnel') and len(w['pts']) >= 4]
+    tree = STRtree(lines)
+    out = []
+    for e in shopfronts:
+        x0, z0, x1, z1 = e['_seg']
+        L, m = math.hypot(x1 - x0, z1 - z0), Point((x0 + x1) / 2, (z0 + z1) / 2)
+        if min(lines[tree.nearest(q)].distance(q) for q in (Point(x0, z0), m, Point(x1, z1))) > 9:
+            nx, nz = (z1 - z0) / L, -(x1 - x0) / L
+            g = [float(terr.height(m.x + nx * d, m.y + nz * d)) for d in (1, 3, 5, 7)]
+            near = lines[tree.nearest(m)]
+            p = near.interpolate(near.project(m))
+            if max(g[1:]) - g[0] > 0.8 or near.distance(m) > 20 or abs(float(terr.height(p.x, p.y)) - g[0]) > 1.2:
+                continue
+        out.append(e)
+    return out
+
+
+def on_dark_fascia(signs):
+    """The signs that stand on the fascia band the facade shader draws over its own shop windows (floorlines at the sign)."""
+    req = []
+    for i, sg in enumerate(signs):
+        dx, dz = math.cos(sg.h) * sg.span / 2, math.sin(sg.h) * sg.span / 2
+        req.append([str(i), int(sg.bid), *(round(v, 2) for v in (sg.x - dx, sg.z - dz, sg.x + dx, sg.z + dz))])
+    rq, rs = FLOOR_REQ.replace('.json', '-fa.json'), FLOOR_RES.replace('.json', '-fa.json')
+    json.dump(req, open(rq, 'w'))
+    subprocess.run(['node', os.path.join(ROOT, 'pipeline/signs/floorlines.mjs'), rq, rs], check=True)
+    res = json.load(open(rs))
+    out = []
+    for i, sg in enumerate(signs):
+        fl = res.get(str(i))
+        if fl and fl['shop']:
+            v0, v1 = sign_vext(sg)
+            c = fl['base'] + fl['plinth'] - 0.5          # facade.js `fascia`: 0.24 m either side
+            if sg.y + v1 > c - 0.24 and sg.y + v0 < c + 0.24:
+                out.append(sg)
+    return out
+
+
 def wall_backed(shopfronts, skipped):
     """Same wall-coverage rule as pipeline/buildings/shopfronts.mjs (floorlines `cov`): a shopfront whose rendered
     wall backs less than 1.9 m of it gets no panel there, so it is not handed over (QA w12 flon-27 / gare-11)."""
@@ -1382,7 +1469,7 @@ def glazing_fits(e, ground):
         if not caps:
             return False
         ytop = min(ytop, caps[0])
-    return ytop - ground >= 1.9
+    return min(ytop, e.get('_top', ytop)) - ground >= 1.9
 
 
 def pier_at(fl, f, s):
@@ -1477,7 +1564,7 @@ def main():
         s = float(np.clip(np.dot(np.array([p['x'], p['z']]) - f.a, f.t), 0, f.L))
         by_f[best[1]].append((s, p))
 
-    signs, shopfronts = [], []
+    signs, shopfronts, bare = [], [], []     # bare: letters fixed straight on a shop facade
     stats = Counter()
     brands_found = Counter()
     # ---- named hotels: their name on the facade where the photos show it (styles.HOTELS)
@@ -1632,6 +1719,12 @@ def main():
                     lo, hi = max(lo, c0 + 0.1), min(hi, c1 - 0.1)
             if TRACE and TRACE in p['name'].lower():
                 print('TRACE slot', p['name'], round(lo, 1), round(hi, 1), 'of', round(f.L, 1), [q['name'] for _, q in kept])
+            beside = beside_openings(f, lo, hi, s)
+            if beside is None:
+                skipped['opening'] += 1
+                continue
+            stats['slots beside an opening'] += beside != (lo, hi)
+            lo, hi = beside
             if hi - lo < 1.2:
                 skipped['narrow'] += 1
                 continue
@@ -1669,6 +1762,13 @@ def main():
                 tt = rl.project(Point(*f.at(sc, 1.6)), normalized=True)
                 ys = road['ys']
                 gmin = gmax = float(np.interp(tt, np.linspace(0, 1, len(ys)), ys))
+            if fl_ and fl_['pitch'] and (n_s := math.floor((fl_['base'] - gmax + 0.7) / fl_['pitch'])) >= 1:
+                # the street lies n_s storeys under the facade's ground floor (facade.js nS): the shop is in that storey, and
+                # the sills over it are the next row's, not the first floor's (w15 stfrancois-14)
+                top_ = fl_['base'] - (n_s - 1) * fl_['pitch']
+                fl_ = dict(fl_, sill=top_ + (1.25 if n_s == 1 else 0.93), street_top=top_ - 0.12)
+                stats['slots in a storey below the ground floor'] += 1
+            letters = None
             awn_in = [(s_, a) for (s_, a) in f.awn if s_ + a['w'] / 2 > lo + 0.05 and s_ - a['w'] / 2 < hi - 0.05]   # over this slot
             awn_own = [a for (o_, _, a) in awn_owner if o_ == k]
             awn_f = [a for (_, a) in f.awn]
@@ -1793,6 +1893,9 @@ def main():
                 if ok and sg is not None:
                     sg.room = max((slot_w - getattr(sg, 'span', slot_w)) / 2, 0.0)   # free wall on each side
                     signs.append(sg)
+                    if st.get('form') == 'letters' and not lkey:
+                        letters = sg
+                        bare.append(sg)
                     if sg.y - yc < 1.5:          # not the high panels (Globus 4th floor, Pathé)
                         ybot = min(ybot, sg.y + sign_vext(sg)[0])
                     stats_kind = st.get('form', 'board')
@@ -1848,11 +1951,15 @@ def main():
                 if fl_:
                     # the rendered facade (floorlines.mjs): first-floor sill, floor pitch, wall offset along the normal
                     e.update(sill=fl_['sill'], pitch=fl_['pitch'], off=fl_['off'])
+                    if 'street_top' in fl_:
+                        e['_top'] = fl_['street_top']
                 if not glazing_fits(e, float(max(terr.height(*a), terr.height(*b)))):
                     skipped['shopfront: no room for the glazing'] += 1
                     continue
                 flip_ = float(np.dot(np.array([f.t[1], -f.t[0]]), f.n)) < 0   # outward normal on the left of a->b
                 e['_seg'] = [float(v) for v in ((*b, *a) if flip_ else (*a, *b))]
+                e.pop('_top', None)
+                e['_sg'] = letters
                 shopfronts.append(e)
                 stats['shops'] += 1
                 if st.get('vinyl') and lkey and hi - lo > 2.5:
@@ -1908,7 +2015,19 @@ def main():
             sg.flags |= 2
     snap_to_rendered_walls(signs, stats)
     settle(signs, shopfronts, stats)
+    n0 = len(shopfronts)
+    shopfronts[:] = off_street(shopfronts, roads, terr)
+    skipped['shopfront: off the street'] = n0 - len(shopfronts)
     shopfronts[:] = wall_backed(shopfronts, skipped)
+    # dark letters where no shopfront panel replaces the facade shader's dark fascia (w15 oldtown-22): a light board behind them
+    fronted = {id(e.pop('_sg')) for e in shopfronts}
+    for sg in on_dark_fascia([sg for sg in bare if id(sg) not in fronted]):
+        cols = {tuple(PAL.list[e[1]][:3]) for e in sg.el if 4 <= e[0] < 8}
+        metal = any(PAL.list[e[1]][3] > 0.5 for e in sg.el)       # brass: as dark as the board in the shade
+        if metal or all(0.2126 * r + 0.7152 * g_ + 0.0722 * b < 90 for r, g_, b in cols):
+            v0, v1 = sign_vext(sg)
+            sg.box(-sg.span / 2 - 0.18, sg.span / 2 + 0.18, v0 - 0.08, v1 + 0.08, 0.004, 0.024, PAL('#e7dfcc', 0.0, 0.5))
+            stats['dark letters: board behind'] += 1
     print('logos on signs', sum(hasattr(sg, 'logo') for sg in signs), 'tiles', len(ART.tiles))
     print('signs', len(signs), dict(stats), 'skipped', dict(skipped))
     print('brands', brands_found.most_common())

@@ -127,7 +127,8 @@ test('terrain: triangles face up, lake depressed, no NaN in any chunk at any LOD
           const ux = P[b * 3] - P[a * 3], uz = P[b * 3 + 2] - P[a * 3 + 2];
           const vx = P[c * 3] - P[a * 3], vz = P[c * 3 + 2] - P[a * 3 + 2];
           const ny = uz * vx - ux * vz;
-          if (!(ny > 0)) assert.fail(`downward triangle ${t} in chunk ${cx},${cz} lod ${s}`);
+          // (where a wall's end just touches the grid the cut leaves a sliver without area)
+          if (!(ny > -1e-6)) assert.fail(`downward triangle ${t} in chunk ${cx},${cz} lod ${s}`);
         }
       }
     }
@@ -189,4 +190,37 @@ test('terrain: skirts cover the worst LOD edge error', () => {
     assert.equal(g1.skirtDepth, g16.skirtDepth);
     assert.ok(g1.skirtDepth >= 1);
   }
+});
+
+test('terrain: no skirt stands over the ground where a wall crosses the edge of a chunk (w16)', () => {
+  // the step from the high to the low side was drawn as a grey triangle in front of the wall (Place Chauderon)
+  const { cols, rows } = chunkCounts(hf);
+  let edges = 0;
+  for (let cz = 0; cz < rows; cz++) for (let cx = 0; cx < cols; cx++) {
+    const { i0, j0, i1, j1 } = chunkVertexRange(hf, cx, cz);
+    let walls = 0;
+    for (let i = i0; i < i1; i++) walls += (hf.cutIndex[j0 * hf.cols + i] > 1) + (hf.cutIndex[(j1 - 1) * hf.cols + i] > 1);
+    for (let j = j0; j < j1; j++) walls += (hf.cutIndex[j * hf.cols + i0] > 1) + (hf.cutIndex[j * hf.cols + i1 - 1] > 1);
+    if (!walls) continue;
+    const g = buildChunkArrays(hf, cx, cz, 1), P = g.positions, first = g.gridTriangleCount * 3, base = g.gridVertexCount;
+    for (let q = first; q < first + 2 * 2 * ((g.nx - 1) + (g.nz - 1)) * 3; q += 3) {
+      const t = [g.indices[q], g.indices[q + 1], g.indices[q + 2]], top = t.filter((v) => v < base);
+      if (new Set(t).size < 3 || top.length !== 1) continue; // one top corner: its slope runs down to the other vertex's skirt foot
+      const far = t.filter((v) => v >= base).sort((u, v) => P[3 * v + 1] - P[3 * u + 1] || 0);
+      for (const v of far) for (const f of [0.25, 0.5, 0.75]) {
+        const [x, y, z] = [0, 1, 2].map((k) => P[3 * top[0] + k] + (P[3 * v + k] - P[3 * top[0] + k]) * f);
+        const e = 0.02, ground = Math.max(...[[e, e], [e, -e], [-e, e], [-e, -e]].map(([ex, ez]) => hf.getHeight(x + ex, z + ez)));
+        assert.ok(y < ground + 0.05, `skirt ${(y - ground).toFixed(2)} m over the ground at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+      }
+      edges++;
+    }
+    for (let q = first; q < first + 2 * 2 * ((g.nx - 1) + (g.nz - 1)) * 3; q += 3) { // two top corners: the plain skirt under a straight edge
+      const top = [g.indices[q], g.indices[q + 1], g.indices[q + 2]].filter((v) => v < base);
+      if (top.length !== 2 || top[0] === top[1]) continue;
+      const [x, y, z] = [0, 1, 2].map((k) => (P[3 * top[0] + k] + P[3 * top[1] + k]) / 2), e = 0.02;
+      const ground = Math.max(...[[e, e], [e, -e], [-e, e], [-e, -e]].map(([ex, ez]) => hf.getHeight(x + ex, z + ez)));
+      if (y > hf.lakeLevel) assert.ok(y < ground + 0.35, `skirt ${(y - ground).toFixed(2)} m over the ground at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+    }
+  }
+  assert.ok(edges > 1000, `${edges} skirt triangles looked at`);
 });

@@ -23,9 +23,15 @@ function makeCtx(hidden) {
 }
 
 const tris = (L, key) => L.groups.reduce((s, g) => s + g[key].index.count / 3, 0);
+/** Triangles of a building in a group: its mesh run and the run of its roof parts (roofs.js). */
+const trisOf = (g, id) => {
+  const out = [];
+  for (let r = 0; r < g.bld.length; r += 3) if (g.bld[r] === id) for (let t = g.bld[r + 1]; t < g.bld[r + 1] + g.bld[r + 2]; t++) out.push(t);
+  return out;
+};
 const groupOf = (L, id) => L.groups.find((g) => g.ids.has(id));
 
-test('buildings: every footprint id with a mesh is one contiguous triangle run per chunk', async () => {
+test('buildings: every footprint id with a mesh is one contiguous triangle run per chunk, plus one of roof parts', async () => {
   const L = await buildingsLayer.load(makeCtx());
   const fpIds = new Set(parseFootprints(await assets.loadBinary(FOOTPRINTS_FILE)).map((r) => r.id));
   let withMesh = 0;
@@ -43,7 +49,7 @@ test('buildings: hiddenBuildings at build time and on the buildings:hidden event
   const base = await buildingsLayer.load(makeCtx());
   // two big buildings from different groups
   const runs = [];
-  for (const g of base.groups) for (let r = 0; r < g.bld.length; r += 3) runs.push({ g, id: g.bld[r], n: g.bld[r + 2] });
+  for (const g of base.groups) for (const id of g.ids) runs.push({ g, id, n: trisOf(g, id).length });
   runs.sort((a, b) => b.n - a.n);
   const a = runs[0], b = runs.find((r) => r.g !== a.g);
   const fullBase = tris(base, 'full');
@@ -56,10 +62,9 @@ test('buildings: hiddenBuildings at build time and on the buildings:hidden event
   assert.deepEqual(L1.stats.hidden, { buildings: 1, triangles: a.n, partTriangles: 0 });
   // the hidden building's triangles are really gone (no index of the new buffer points only at its vertices)
   const g1 = groupOf(L1, a.id);
-  const r0 = Array.from({ length: g1.bld.length / 3 }, (_, k) => k * 3).find((k) => g1.bld[k] === a.id);
-  const t0 = g1.bld[r0 + 1], src = g1.src.idx;
+  const src = g1.src.idx;
   const removed = new Set();
-  for (let t = t0; t < t0 + a.n; t++) removed.add(`${src[3 * t]},${src[3 * t + 1]},${src[3 * t + 2]}`);
+  for (const t of trisOf(g1, a.id)) removed.add(`${src[3 * t]},${src[3 * t + 1]},${src[3 * t + 2]}`);
   const ix = g1.full.index.array;
   for (let k = 0; k < ix.length; k += 3) assert.ok(!removed.has(`${ix[k]},${ix[k + 1]},${ix[k + 2]}`), 'hidden triangle still drawn');
   // per-chunk shadow casters follow the new index, ranges add up
@@ -121,12 +126,11 @@ test('buildings: hiddenBuildingParts drop only the triangles of that building in
   assert.equal(base.hiddenParts, true);
   const g0 = groupOf(base, 814);
   assert.ok(g0, 'block 814 (Palud, Hôtel de Ville) has a mesh');
-  const r0 = Array.from({ length: g0.bld.length / 3 }, (_, k) => k * 3).find((k) => g0.bld[k] === 814);
-  const [t0, n] = [g0.bld[r0 + 1], g0.bld[r0 + 2]];
+  const own = trisOf(g0, 814), n = own.length;
   // world centroids of block 814's triangles; ring = the west half of its bounding box
   const P = g0.full.attributes.position, sc = g0.mesh.scale.x, o = g0.mesh.position, ix = g0.src.idx;
   const cen = [];
-  for (let t = t0; t < t0 + n; t++) {
+  for (const t of own) {
     let x = 0, z = 0;
     for (let k = 0; k < 3; k++) { x += P.getX(ix[3 * t + k]); z += P.getZ(ix[3 * t + k]); }
     cen.push([o.x + (x / 3) * sc, o.z + (z / 3) * sc]);

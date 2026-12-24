@@ -43,6 +43,8 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'pipeline/metro'))
+from wells import UNDERPASSES, footprint  # noqa: E402
 OUT = ROOT / 'public/data/people'
 REPORT = ROOT / 'reports/people'
 META = json.loads((ROOT / 'public/data/terrain/meta.json').read_text())
@@ -262,7 +264,15 @@ def node(key, x, z, y=0.0):
     return i
 
 
+# (w15) nobody walks across the open stairs of an underpass: the ground is cut away there
+WELLS = [Polygon(footprint(w, 0.3, covered=False)) for w in UNDERPASSES]
+WELL_WAYS = {i for w in UNDERPASSES for i in w.get('ways', [])}
+
+
 def edge(a, b, kind, hw, busy):
+    seg = LineString([nodes[a][:2], nodes[b][:2]])
+    if any(p.intersects(seg) for p in WELLS):
+        return
     if a == b:
         return
     k = (min(a, b), max(a, b))
@@ -305,7 +315,7 @@ for w in roads['ways']:
     k = w['kind']
     if w.get('tunnel') or w.get('indoor') or w.get('area'):
         continue
-    if k not in WALK:
+    if k not in WALK or w['id'] in WELL_WAYS:
         continue
     pts = list(zip(w['pts'][::2], w['pts'][1::2]))
     ys = w.get('ys') or [0.0] * len(pts)

@@ -37,6 +37,19 @@ test('pbrMaps: every slot is filled at once and the material keeps its version',
   assert.ok(only.normalMap);
 });
 
+test('shadow casters: architecture casts with both sides, the lit ones pushed back (w16)', () => {
+  const g = new THREE.BoxGeometry(), layer = new THREE.Group(), std = (o) => new THREE.MeshStandardMaterial(o);
+  layer.name = 'layer:buildings';
+  const wall = new THREE.Mesh(g, std({ side: THREE.DoubleSide })), fence = new THREE.Mesh(g, std({ map: new THREE.Texture(), alphaTest: 0.5 }));
+  layer.add(new THREE.Group().add(wall, fence));
+  const d = depthFor(wall);
+  assert.equal(d.side, THREE.DoubleSide);
+  assert.equal(wall.material.shadowSide, THREE.DoubleSide); // three.js sets the side from here at every draw
+  assert.ok(d.polygonOffset && d.polygonOffsetFactor > 0 && d.polygonOffsetUnits > 0);
+  assert.equal(depthFor(fence).polygonOffset, false);
+  assert.equal(depthFor(new THREE.Mesh(g, std({ side: THREE.DoubleSide }))).polygonOffset, false); // a person, a car
+});
+
 test('shadow casters: one depth material per kind, with the settings three.js would use', () => {
   const g = new THREE.BoxGeometry(), std = (o) => new THREE.MeshStandardMaterial(o);
   const a = depthFor(new THREE.Mesh(g, std({}))), b = depthFor(new THREE.Mesh(g, std({ color: 1 })));

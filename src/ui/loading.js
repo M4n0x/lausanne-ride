@@ -36,6 +36,9 @@ const TIPS = [
   [['H'], 'All controls'],
 ];
 
+const LIFT_DELAY = 350; // ms, the delay of ld-lift in loading.css
+const reduced = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 export function createLoadingScreen(ctx) {
   const title = ctx?.config?.title || 'Ça monte';
   const subtitle = ctx?.config?.subtitle || 'Lausanne à vélo';
@@ -139,8 +142,9 @@ export function createLoadingScreen(ctx) {
       kick();
     },
     setStatus(text) { if (text) label.textContent = text; },
+    /** → ms until the paper starts to lift (ld-lift in loading.css) */
     hide() {
-      if (done) return;
+      if (done) return 0;
       done = true;
       target = 1; shown = 1; render();
       label.textContent = 'Ready';
@@ -149,6 +153,7 @@ export function createLoadingScreen(ctx) {
       const remove = () => el.remove();
       el.addEventListener('animationend', (e) => { if (e.animationName === 'ld-lift') remove(); });
       setTimeout(remove, 2600); // safety net (background tab: no animation events)
+      return reduced() ? 0 : LIFT_DELAY;
     },
   };
 }

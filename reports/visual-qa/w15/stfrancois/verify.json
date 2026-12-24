@@ -1,0 +1,104 @@
+[
+  {
+    "id": "stfrancois-w13-01",
+    "status": "fixed",
+    "note": "The ~1.5 m road elevation step and trench burying cars at Rue Caroline x Pont Charles-Bessieres are gone; the junction deck and crosswalk are flat and continuous.",
+    "image": "verify/v-w13-01-caroline-chase.png"
+  },
+  {
+    "id": "stfrancois-w13-02",
+    "status": "improved",
+    "note": "The detached 2-story glass shopfront box and sky-floating ALEXANDER SACHS sign in front of Galbe are gone, but a diagonal black-and-white phantom window strip and floating tan band remain behind the Galbe corner.",
+    "image": "verify/v-w13-02-liondor-cam.png"
+  },
+  {
+    "id": "stfrancois-w13-03",
+    "status": "improved",
+    "note": "The four floating oval stone discs and thin stone fin above the UBS roof are gone, but the Hôtel des Postes terrace footway at (-89.5, -578.0) still spawns the rider and bicycle hovering half off the raised stone ledge.",
+    "image": "verify/v-w13-03-terrace-chase.png"
+  },
+  {
+    "id": "stfrancois-w13-04",
+    "status": "improved",
+    "note": "The floating glass shelter, floating totem, blocking stone cliffs, and detached Escaliers des Grandes-Roches stair gap are fixed with a proper M2 Bessieres entrance, though awkward concrete stair wedges beside the M2 entrance still clip pedestrians and slam into the stone bridge abutment.",
+    "image": "verify/v-w13-04-bessieres-cliff.png"
+  },
+  {
+    "id": "stfrancois-w13-05",
+    "status": "fixed",
+    "note": "The massive green sawtooth terrain pyramids bursting through the east Parc de Mon-Repos concrete retaining walls are gone, replaced by clean ivy-covered walls and grass slopes.",
+    "image": "verify/v-w13-05-monrepos-east.png"
+  },
+  {
+    "id": "stfrancois-w13-06",
+    "status": "not_fixed",
+    "note": "Two parallel dark grey concrete ridge strips still slash straight across the Mon-Repos / Tribunal-Federal roof-park lawn and paved footpath, with wavy ground creases burying adjacent ground-floor windows.",
+    "image": "verify/v-w13-06-monrepos-waves.png"
+  },
+  {
+    "id": "stfrancois-w13-07",
+    "status": "not_fixed",
+    "note": "The tall blank grey rectangular shaft still stands directly across the paved Mon-Repos roof-park footpath, flanked by exposed buried wall lips along the lawn.",
+    "image": "verify/v-w13-07-monrepos-box-cam.png"
+  },
+  {
+    "id": "stfrancois-w13-08",
+    "status": "not_fixed",
+    "note": "Footway teleports still balance the rider on the razor-edge sheer ~10 m unrailed dropoff at (554.8, -693.7) and wedge the rider inside the narrow grassy trench behind Hotel des Postes at (-2.1, -550.9).",
+    "image": "verify/v-w13-08-dropoff-chase.png"
+  },
+  {
+    "id": "stfrancois-w13-09",
+    "status": "fixed",
+    "note": "The giant bright-white diagonal triangular corrupted facade polygon on the Rue Saint-Martin corner building is gone.",
+    "image": "verify/v-w13-09-stmartin-wedge.png"
+  },
+  {
+    "id": "stfrancois-w13-10",
+    "status": "fixed",
+    "note": "The coplanar olive-and-yellow double facade and doorway-burying concrete mound on Rue Caroline at (356.3, -778.5) are gone, replaced by a clean rusticated stone facade.",
+    "image": "verify/v-w13-10-caroline-right.png"
+  },
+  {
+    "id": "stfrancois-w13-11",
+    "status": "fixed",
+    "note": "The thick grey concrete slab and sawtooth z-fighting cutting across Rue Sophie-Mercier are gone; the asphalt carriageway is clean with steps tucked off to the right.",
+    "image": "verify/v-w13-11-sophie-mercier.png"
+  },
+  {
+    "id": "stfrancois-w13-12",
+    "status": "not_fixed",
+    "note": "The enormous flat tan ceiling slab still hovers completely unsupported across the open Rue de Bourg interior courtyard at (221.3, -605.8), accompanied by bright light-leak strips at the shaded wall feet.",
+    "image": "verify/v-w13-12-courtyard-left.png"
+  },
+  {
+    "id": "stfrancois-w13-13",
+    "status": "fixed",
+    "note": "The curved/pinched metallic facade ribbon and floating white cap on Rue Charles-Augustin-Sainte-Beuve are gone, replaced by a clean building corner and lit passage opening.",
+    "image": "verify/v-w13-13-saintebeuve-right.png"
+  },
+  {
+    "id": "stfrancois-w13-14",
+    "status": "fixed",
+    "note": "The Avenue de Bethusy sports pitch turf mesh now conforms cleanly to the hillside with the dark lower-right void closed.",
+    "image": "verify/v-w13-14-bethusy-pitch.png"
+  },
+  {
+    "id": "stfrancois-w13-15",
+    "status": "fixed",
+    "note": "The white left-turn arrow inside the yellow zebra crosswalk and overlapping bus-bay zig-zag on Avenue Benjamin-Constant are cleanly separated.",
+    "image": "verify/v-w13-15-benjamin-arrows.png"
+  },
+  {
+    "id": "stfrancois-w13-16",
+    "status": "improved",
+    "note": "Green grass bleed is gone from the Rue Mathurin-Cordier asphalt travel lane, though green lawn tint still bleeds lightly onto paved sidewalks along Avenue du Tribunal-Federal (p034).",
+    "image": "verify/v-w13-16-mathurin-grass.png"
+  },
+  {
+    "id": "stfrancois-w13-17",
+    "status": "improved",
+    "note": "The blank dark wall and cobblestone mound at Place de la Louve are replaced by a clean retaining wall and windowed facade, but the thin horizontal cream bar still floats across the upper-right windows.",
+    "image": "verify/v-w13-17-place-louve.png"
+  }
+]

@@ -5,6 +5,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { createBikeModel } from '../src/player/bike-model.js';
+import { createCameraRig } from '../src/player/camera-rig.js';
 import { parseRider } from '../src/player/rider/data.js';
 
 const FILE = new URL('../public/data/rider/rider.bin.gz', import.meta.url);
@@ -40,18 +41,44 @@ function skinned(S, bones, min = 0.5) {
   }
   return out;
 }
+/** Signed distance of points to a bike mesh on one bone (dense samples with their triangle's normal; good near the surface). */
+function solid(m, mesh, bone, keep = () => true, step = 0.0012) {
+  const o = m.object3D.getObjectByName(mesh), g = o.geometry, ix = g.index.array, S = [], b = m.object3D.getObjectByName(bone), n = new THREE.Vector3();
+  b.updateMatrix();
+  const M = b.matrix.clone().multiply(o.skeleton.boneInverses[o.skeleton.bones.indexOf(b)]);
+  for (let i = 0; i < ix.length; i += 3) {
+    if (o.skeleton.bones[g.attributes.skinIndex.getX(ix[i])] !== b) continue;
+    const t = new THREE.Triangle(...[0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(g.attributes.position, ix[i + j]).applyMatrix4(M)));
+    if (!keep(t.a) || !(t.getArea() > 1e-9)) continue;
+    t.getNormal(n);
+    const k = Math.min(40, Math.ceil(Math.max(t.a.distanceTo(t.b), t.b.distanceTo(t.c), t.c.distanceTo(t.a)) / step));
+    for (let u = 0; u <= k; u++) for (let v = 0; v <= k - u; v++) {
+      const a = u / k, c = v / k, e = 1 - a - c;
+      S.push(t.a.x * a + t.b.x * c + t.c.x * e, t.a.y * a + t.b.y * c + t.c.y * e, t.a.z * a + t.b.z * c + t.c.z * e, n.x, n.y, n.z);
+    }
+  }
+  return (P) => P.reduce((low, q) => {
+    let d = 9, s = 1;
+    for (let i = 0; i < S.length; i += 6) {
+      const x = q.x - S[i], y = q.y - S[i + 1], z = q.z - S[i + 2], e = x * x + y * y + z * z;
+      if (e < d) { d = e; s = x * S[i + 3] + y * S[i + 4] + z * S[i + 5] < 0 ? -1 : 1; }
+    }
+    return Math.min(low, Math.sqrt(d) * (d > 4e-4 ? 1 : s)); // farther than 2 cm the nearest triangle's side says nothing
+  }, 9);
+}
+const bend = (o, a, b, c, d) => o.S.p[I[b]].clone().sub(o.S.p[I[a]]).angleTo(o.S.p[I[d]].clone().sub(o.S.p[I[c]])) * 180 / Math.PI;
 const finger = (s, f) => [`${s} Finger${f}`, `${s} Finger${f}1`, `${s} Finger${f}2`];
 
 test('rider file: within 1.5 MB, complete, finite, with the library\'s licence', () => {
   assert.ok(statSync(FILE).size < 1.5e6);
   assert.match(readFileSync(new URL('../public/data/rider/LICENSE-rocketbox.txt', import.meta.url), 'utf8'), /MIT License/);
-  assert.equal(B.length, 56); assert.equal(R.bind.length, 56);
+  assert.equal(B.length, 58); assert.equal(R.bind.length, 58); // 56 of the skeleton, two eyelids
   for (const k of ['body', 'pack', 'helmet']) {
     const { attributes: A, index } = R[k], n = A.position[0].length / 3;
     assert.ok(index.every((i) => i < n), k);
     assert.ok(A.position[0].every(Number.isFinite));
     for (let i = 0; i < n; i++) assert.equal(A.skinWeight[0][i * 4] + A.skinWeight[0][i * 4 + 1] + A.skinWeight[0][i * 4 + 2] + A.skinWeight[0][i * 4 + 3], 255);
-    assert.ok(A.skinIndex[0].every((b) => b < 56));
+    assert.ok(A.skinIndex[0].every((b) => b < 58));
   }
   for (const k of ['color', 'normal']) assert.equal(String.fromCharCode(...R.images[k].subarray(8, 12)), 'WEBP');
 });
@@ -84,6 +111,85 @@ test('rider: braking stretches index and middle finger to the right lever, the i
   const a = at(); o.run({ ...RIDE, braking: true }); const b = at();
   const moved = a.map((h, k) => h.map((v, f) => v.distanceTo(b[k][f]) > 0.008));
   assert.deepEqual(moved, [[true, false, false, false], [true, true, false, false]]);
+  o.m.dispose();
+});
+
+test('rider: the fingers go over the brake lever without touching it and stay on the blade while it moves', () => {
+  for (const [s, f] of [['L', 1], ['R', 1], ['R', 2]]) {
+    const o = rider(RIDE);
+    let reach = 9, off = 0, deep = 0;
+    for (let i = 0; i < 40; i++) {
+      o.run({ ...RIDE, braking: true }, 1, 1 / 90);
+      const d = solid(o.m, 'bike-metal', `lever${s}`)(skinned(o.S, finger(s, f)));
+      if (o.T.pull < 0.36) reach = Math.min(reach, d); else deep = Math.min(deep, d);
+      if (o.T.pull > 0.42) off = Math.max(off, d);
+    }
+    assert.ok(o.T.pull > 0.9);
+    assert.ok(reach > 0.0015, `${s}${f}: ${(reach * 1000).toFixed(1)} mm from the lever on the way`);
+    assert.ok(deep > -0.0013 && off < 0.0013, `${s}${f}: pad ${(deep * 1000).toFixed(1)} … ${(off * 1000).toFixed(1)} mm from the blade`);
+    o.m.dispose();
+  }
+});
+
+test('rider: pushing up and down stairs the wrists stay under 50° and the elbow never flips', () => {
+  const o = rider({ speed: 1.3, pushing: true, pitch: -0.5 }), last = new THREE.Vector3().copy(o.S.p[I['L Forearm']]);
+  for (let pitch = -0.5; pitch <= 0.6; pitch += 0.02) {
+    o.run({ speed: 1.3, pushing: true, pitch }, 3);
+    for (const s of ['L', 'R']) { const a = bend(o, `${s} Forearm`, `${s} Hand`, `${s} Hand`, `${s} Finger2`); assert.ok(a < 50, `${s} wrist ${a.toFixed(0)}° at pitch ${pitch.toFixed(2)}`); }
+    const e = o.S.p[I['L Forearm']], d = e.distanceTo(last); last.copy(e);
+    assert.ok(d < 0.09, `elbow moves ${(d * 1000).toFixed(0)} mm at pitch ${pitch.toFixed(2)}`);
+  }
+  // the right hand lies on the saddle
+  o.run({ speed: 1.3, pushing: true }, 60);
+  const saddle = solid(o.m, 'bike-rubber', 'frame', (v) => v.y > 0.86 && v.y < 0.99 && v.z > 0.15 && v.z < 0.5, 0.003);
+  for (let f = 0; f < 5; f++) { const d = saddle(skinned(o.S, finger('R', f))); assert.ok(Math.abs(d) < 0.003, `finger ${f} ${(d * 1000).toFixed(1)} mm from the saddle`); }
+  o.m.dispose();
+});
+
+test('rider: over the frame and down on the foot: shin clear of the seat tube, no locked knee, sole on the ground, slow lift', () => {
+  for (const pedalPhase of [Math.PI / 2, 0]) for (const off of [true, false]) {
+    const o = rider({ speed: 1, pedalPhase, pushing: !off });
+    const tubes = solid(o.m, 'bike-paint', 'frame', (v) => Math.abs(v.x) < 0.035 && v.z > -0.42 && v.z < 0.3 && v.y > 0.3, 0.008);
+    for (let i = 0; i < 36; i++) {
+      o.run({ speed: 1, pedalPhase, pushing: off }, 1);
+      const knee = bend(o, 'L Thigh', 'L Calf', 'L Calf', 'L Foot');
+      assert.ok(knee > 11, `left knee ${knee.toFixed(0)}° from straight`);
+      if (i % 3 === 0) { const d = tubes(skinned(o.S, ['R Foot', 'R Toe0', 'R Calf']).filter((_, j) => j % 4 === 0)); assert.ok(d > 0.004, `right leg ${(d * 1000).toFixed(1)} mm from the frame`); }
+    }
+    o.m.dispose();
+  }
+  const o = rider({ speed: 0, stopTimer: 5 }), sole = () => {
+    o.m.object3D.updateMatrixWorld(true); // the bike leans on that leg
+    return Math.min(...skinned(o.S, ['L Foot', 'L Toe0']).map((v) => v.applyMatrix4(o.m.object3D.getObjectByName('rider-body').parent.matrixWorld).y));
+  };
+  let y = sole();
+  assert.ok(Math.abs(y) < 0.005, `sole ${(y * 1000).toFixed(1)} mm above the ground`);
+  for (let i = 0; i < 20; i++) { o.run({ speed: 1, pedalPhase: 1 }, 1); const n = sole(); assert.ok(n - y < 0.02, `foot lifts ${((n - y) * 1000).toFixed(0)} mm in frame ${i}`); y = n; }
+  o.m.dispose();
+});
+
+test('rider: first person looks out of the person\'s own eyes', () => {
+  const o = rider(RIDE), e = o.m.getEye(new THREE.Vector3()), c = new THREE.Vector3();
+  for (const s of ['L', 'R']) c.addScaledVector(o.S.p[I[`${s} Lid`]], 0.5);
+  o.m.object3D.updateMatrixWorld(true);
+  assert.ok(e.distanceTo(c) < 0.03, `${(e.distanceTo(c) * 1000).toFixed(0)} mm from the eyes`);
+  const was = e.clone(); o.m.setFirstPerson(true); o.run(RIDE, 1);
+  assert.ok(o.m.getEye(e).distanceTo(was) < 0.002);
+  // changing from the chase camera and back: the head goes just before the camera enters it and is back once it is out
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.5, 1e4), st = { ...RIDE, x: 0, y: 0, z: 0, heading: 0, pitch: 0, lean: 0, steer: 0 };
+  const rig = createCameraRig({ THREE, camera, scene: new THREE.Scene(), player: { model: o.m }, heightfield: { getHeight: () => 0 }, events: { emit() {}, on() {} }, state: 'ride' });
+  const helmet = o.m.object3D.getObjectByName('rider-helmet');
+  for (let i = 0; i < 60; i++) rig.update(1 / 60, st);
+  assert.ok(helmet.visible && !rig.inHead);
+  for (const to of ['first', 'chase']) {
+    rig.setMode(to);
+    for (let i = 0; i < 70; i++) {
+      rig.update(1 / 60, st);
+      const d = camera.position.distanceTo(o.m.getEye(e));
+      assert.equal(helmet.visible, d >= 0.55, `${to}, frame ${i}: camera ${d.toFixed(2)} m from the eye`);
+    }
+    if (to === 'first') assert.ok(camera.position.distanceTo(o.m.getEye(e)) < 0.003);
+  }
   o.m.dispose();
 });
 

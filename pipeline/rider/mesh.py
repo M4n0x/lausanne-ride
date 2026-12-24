@@ -20,7 +20,9 @@ SRC, WORK = sys.argv[1:3]
 NAME, SCALE, ATLAS, PAD = 'Male_Adult_10', 1.02, 2048, 4
 FINGERS = [f'{s} Finger{f}{j}' for s in 'LR' for f in range(5) for j in ('', '1', '2')]
 TWIST = [f'{s} {b}Twist' for s in 'LR' for b in ('Upper', 'Fore')]
-BONES = BODY + FINGERS + TWIST
+LIDS = ['L Lid', 'R Lid']  # upper eyelids, turning about the middle of the eyes
+BONES = BODY + FINGERS + TWIST + LIDS
+CUFF = 0.45
 SPARE = 320  # px, square in the last corner: free for later use
 
 
@@ -51,6 +53,7 @@ def main():
     w = np.zeros((len(pos), len(BONES)))
     src = a['weight'] / np.maximum(a['weight'].sum(1, keepdims=True), 1e-6)
     for i, n in enumerate(names):
+        n = {'LEyeBlinkTop': 'L Lid', 'REyeBlinkTop': 'R Lid'}.get(n, n)
         while n not in BONES:
             n = par[n]
         w[:, BONES.index(n)] += src[:, i]
@@ -61,6 +64,15 @@ def main():
             k = smooth((t - lo) / (hi - lo))
             i, j = BONES.index(f'{s} {bone}'), BONES.index(f'{s} {tw}Twist')
             w[:, j] = w[:, i] * k
+            w[:, i] *= 1 - k
+        # the cuff goes half way with the hand, so that it stays round the wrist when that bends
+        p, q = joint[f'{s} Forearm'], joint[f'{s} Hand']
+        t = (pos - p) @ (q - p) / ((q - p) @ (q - p))
+        arm = [BONES.index(f'{s} {b}') for b in ('ForeTwist', 'Forearm')]
+        h = BONES.index(f'{s} Hand')
+        k = CUFF * smooth((t - 0.8) / 0.2) * (t < 1.25)
+        for i in arm:
+            w[:, h] += w[:, i] * k
             w[:, i] *= 1 - k
 
     # atlas: islands keep their orientation (the normal map stays valid), each at its own density
@@ -134,9 +146,11 @@ def main():
     at3 = np.stack([hand, foot, leg], 1)[tri]
     G = raster(new_uv * ATLAS, np.concatenate([at3, np.broadcast_to(head[:, None, None], (len(tri), 3, 1)), P3], -1).astype(np.float32), ATLAS)
     np.savez(f'{WORK}/rider.where.npz', G=G)
+    joint['L Lid'], joint['R Lid'] = joint['LEye'], joint['REye']
     joints = np.stack([joint[n] if n in joint else joint[n.replace('UpperTwist', 'UpperArm').replace('ForeTwist', 'Forearm')] for n in BONES])
     np.savez(f'{WORK}/rider.mesh.npz', pos=pos, weight=w, tri=tri, uv=new_uv, nor=nor, head=head, bones=BONES, joints=joints, spare=spare)
-    json.dump(dict(bones=BONES, joints=np.round(joints, 5).tolist(), spare=spare), open(f'{WORK}/rider.rest.json', 'w'))
+    eye = (joint['LEye'] + joint['REye']) / 2 - joint['Head']
+    json.dump(dict(bones=BONES, eye=np.round(eye, 5).tolist(), joints=np.round(joints, 5).tolist(), spare=spare), open(f'{WORK}/rider.rest.json', 'w'))
     print(f'{len(tri)} triangles, {len(BONES)} bones, atlas scale {g:.2f}, eyes {joint["LEye"].round(3)}, top {pos[:, 1].max():.3f}')
 
 

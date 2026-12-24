@@ -1,0 +1,19 @@
+# copy (relative to the project root), built on the Wave 15 commit
+public/data/buildings/buildings.bin.gz
+public/data/buildings/meta.json
+public/data/grass/hedges.bin.gz
+public/data/grass/meta.json
+public/data/metro/metro.json
+public/data/people/people.bin.gz
+public/data/props/props.json
+public/data/roads/areas.bin.gz
+public/data/roads/render.json
+public/data/roads/roads.json
+public/data/terrain/height.4d912cd2.gz
+public/data/terrain/height.bin
+public/data/terrain/meta.json
+public/data/trees/trees.bin.gz
+public/data/walls/walls.json.gz
+
+# delete
+public/data/terrain/height.4aacb8f3.gz

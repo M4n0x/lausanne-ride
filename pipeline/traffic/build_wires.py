@@ -48,6 +48,7 @@ DEV_MAX = 0.25       # max deviation of the straight wire from the lane centre l
 TRIM = 8.0           # pairs stop this far before a junction node; crossovers bridge the gap
 WALL_RANGE = 20.0    # a facade this close (from the centre line) takes the span wire
 POLE_REUSE = 4.5     # an existing pole this close is reused
+WALK_CLEAR = 0.9     # a pole on a pavement stands this far beside its walking line, if there is room
 CAR_KINDS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service',
              'primary_link', 'secondary_link', 'tertiary_link', 'busway', 'trunk', 'trunk_link'}
 FOOT = {'footway', 'path', 'cycleway', 'steps', 'pedestrian', 'bridleway', 'track'}
@@ -57,6 +58,64 @@ NO_ANCHOR = {'garage', 'garages', 'shed', 'kiosk', 'roof', 'carport', 'hut', 'se
 def unit(dx, dz):
     n = math.hypot(dx, dz) or 1.0
     return dx / n, dz / n
+
+
+def node_key(x, z):
+    return round(x * 100), round(z * 100)
+
+
+def relax(pairs, spans, held, report):
+    """Ease the corners of the wire: a tight one is pulled into a curve in reality, never bent 40-80 degrees at one
+    hanger. A corner sharper than KINK slides towards the chord of its neighbours: a hung one along its span wire
+    (the span's point goes with it), one between two junction ends up to 2.5 m. The pairs share their end nodes."""
+    KINK, FREE = math.radians(12), 2.5
+    home, tips, corners = {}, defaultdict(list), []
+    for run in pairs:
+        ks = [node_key(p[0], p[1]) for p in run]
+        for k, p in zip(ks, run):
+            home[k] = (p[0], p[1])
+        corners += [(ks[i - 1], ks[i], ks[i + 1]) for i in range(1, len(ks) - 1)]
+        if len(ks) > 1:
+            tips[ks[0]].append(ks[1])
+            tips[ks[-1]].append(ks[-2])
+
+    def turn(a, b, c, at):
+        u, v = (at[b][0] - at[a][0], at[b][1] - at[a][1]), (at[c][0] - at[b][0], at[c][1] - at[b][1])
+        return abs(math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]))
+    for k, near in tips.items():
+        corners += [(a, k, c) for i, a in enumerate(near) for c in near[:i] if turn(a, k, c, home) < math.radians(100)]
+    fixed = {k for k, near in tips.items() if len(near) == 1}     # the ends of the line
+    at = dict(home)
+    report['corners_over_25_before'] = sum(turn(*c, home) > math.radians(25) for c in corners)
+    for _ in range(80):
+        pull = defaultdict(list)
+        for a, b, c in corners:
+            if turn(a, b, c, at) < KINK:
+                continue
+            (ax, az), (bx, bz), (cx, cz) = at[a], at[b], at[c]
+            la, lc = math.hypot(bx - ax, bz - az) or 1, math.hypot(cx - bx, cz - bz) or 1
+            f = la / (la + lc)
+            mx, mz = ax + (cx - ax) * f - bx, az + (cz - az) * f - bz
+            pull[b].append((mx, mz))
+            pull[a].append((-mx / 2, -mz / 2))      # and its neighbours the other way, so a corner is not just passed on
+            pull[c].append((-mx / 2, -mz / 2))
+        for b, moves in pull.items():
+            if b in fixed:
+                continue
+            x = at[b][0] + 0.3 * sum(m[0] for m in moves) / len(moves) - home[b][0]
+            z = at[b][1] + 0.3 * sum(m[1] for m in moves) / len(moves) - home[b][1]
+            if b in held:
+                nx, nz, reach = held[b]
+                d = max(-reach, min(reach, x * nx + z * nz))
+                x, z = nx * d, nz * d
+            else:
+                d = math.hypot(x, z)
+                if d > FREE:
+                    x, z = x * FREE / d, z * FREE / d
+            at[b] = (home[b][0] + x, home[b][1] + z)
+    report['corners_over_25_after'] = sum(turn(*c, at) > math.radians(25) for c in corners)
+    move = lambda p: (*at.get(node_key(p[0], p[1]), p[:2]), *p[2:])
+    return [[move(p) for p in run] for run in pairs], [[move(p) for p in sp] for sp in spans]
 
 
 def main():
@@ -277,7 +336,6 @@ def main():
     # the facades actually drawn (buildings layer, swissBUILDINGS3D): a wall takes a span wire only where the drawn
     # building is there and stands higher than the anchor (QA slopes-w12-25: a span tied to the air above a
     # one-storey building that OSM does not tag as low)
-    tops = [None] * len(bpolys)
     fp_path = os.path.join(ROOT, 'public', 'data', 'buildings', 'footprints.bin.gz')
     if os.path.exists(fp_path):
         import gzip, struct
@@ -295,14 +353,10 @@ def main():
                 rings_r.append(Polygon(list(zip(xy[0::2], xy[1::2]))).buffer(0))
                 ymax_r.append(y1)
         rtree = STRtree(rings_r)
-        for k, (poly, _low) in enumerate(bpolys):
-            best = None
-            for j in rtree.query(poly):
-                if rings_r[j].intersects(poly) and rings_r[j].intersection(poly).area > 0.2 * min(poly.area, rings_r[j].area):
-                    best = ymax_r[j] if best is None else max(best, ymax_r[j])
-            tops[k] = best if best is not None else -1e9
-        report['walls_from_rendered'] = sum(1 for t in tops if t is not None and t > -1e8)
-    car_lines, foot_lines = [], []
+        report['walls_drawn'] = len(rings_r)
+    else:
+        rings_r, ymax_r, rtree = [], [], STRtree([])
+    car_lines, foot_lines, walk_lines = [], [], []
     for w in roads['ways']:
         if w.get('tunnel') or w.get('indoor') or w.get('area'):
             continue
@@ -317,6 +371,7 @@ def main():
             # kerb edge as in the street, so only the walking line is kept clear
             r = 1.0 if w.get('footway') == 'sidewalk' else max(1.4 if w['kind'] == 'steps' else 1.0, w.get('width', 2) / 2 + 0.6)
             foot_lines.append(line.buffer(r))
+            walk_lines.append(line)
     keepout = car_lines + foot_lines
     for d in docks:
         keepout.append(Point(d['x'], d['z']).buffer(4))
@@ -328,6 +383,12 @@ def main():
     ktree = STRtree(keepout)
     keep_car = [g for g in keepout if not any(g is f for f in foot_lines)]
     ktree_car = STRtree(keep_car)
+    walks = STRtree(walk_lines)
+
+    def off_walk(x, z):
+        """Distance to the nearest walking line (m, up to WALK_CLEAR)."""
+        pt = Point(x, z)
+        return min([walk_lines[i].distance(pt) for i in walks.query(pt.buffer(WALK_CLEAR))], default=WALK_CLEAR)
 
     poles = []   # [x, z, yb, top]
     rosettes = []  # wall anchors: [x, z, y, nx, nz] (outward normal)
@@ -342,6 +403,8 @@ def main():
             return None
         if any(bpolys[i][0].intersects(pt.buffer(0.3)) for i in btree.query(pt.buffer(0.3))):
             return None
+        if any(rings_r[i].intersects(pt.buffer(0.3)) for i in rtree.query(pt.buffer(0.3))):
+            return None
         g = float(hf.h(x, z))
         if g < hf.lake + 0.3 or abs(g - road_y) > 1.6:
             return None
@@ -353,24 +416,32 @@ def main():
         # facade: first building edge the ray hits
         ray = LineString([(px + dx * (width / 2 + 0.4), pz + dz * (width / 2 + 0.4)), (px + dx * WALL_RANGE, pz + dz * WALL_RANGE)])
         best = None
-        for i in btree.query(ray):
-            poly, low = bpolys[i]
-            hit = ray.intersection(poly.exterior)
+        # the wall as drawn, not the OSM outline: those differ by up to a few metres, which left the wire's end hanging
+        # in the air in front of the facade or inside the house (QA w17 gare-16)
+        drawn = bool(rings_r)
+        for i in (rtree if drawn else btree).query(ray):
+            poly, low = (rings_r[i], ymax_r[i] < ry + ANCHOR_H + 0.4) if drawn else bpolys[i]
+            hit = ray.intersection(poly.boundary)
             if hit.is_empty:
                 continue
             pts = [hit] if hit.geom_type == 'Point' else [g for g in getattr(hit, 'geoms', []) if g.geom_type == 'Point']
             for h in pts:
                 d = math.hypot(h.x - px, h.y - pz)
                 if best is None or d < best[0]:
-                    best = (d, h.x, h.y, low or (tops[i] is not None and tops[i] < ry + ANCHOR_H + 0.4))
-        if best and best[3] and tops[0] is not None:
+                    best = (d, h.x, h.y, low)
+        if best and best[3]:
             report['wall_too_low'] += 1
         if best and not best[3]:
             report['anchor_wall'] += 1
             return ('wall', best[1] - dx * 0.05, best[2] - dz * 0.05, ry + ANCHOR_H, -dx, -dz)
         # pole at the kerb (behind the parking lane if there is one)
         base = width / 2 + (2.5 if parking else 0.5)
-        for extra in ((0.0, 0.8, 1.6, 2.4, 3.2, 4.0, 5.0) if relaxed else (0.0, 0.8, 1.6)):
+        steps = (0.0, 0.8, 1.6, 2.4, 3.2, 4.0, 5.0) if relaxed else (0.0, 0.8, 1.6)
+        if relaxed == 2:  # on a pavement: the first place beside its walking line, else the one furthest from it (w17: poles stood
+            # right on the line, in front of the crossings at the Grand-Pont)
+            fine = [0.25 * k for k in range(21)]
+            steps = sorted(fine, key=lambda e: (-round(min(WALK_CLEAR, off_walk(px + dx * (base + e), pz + dz * (base + e))), 1), e))
+        for extra in steps:
             x, z = px + dx * (base + extra), pz + dz * (base + extra)
             for q in pole_pts:
                 if (q[0] - x) ** 2 + (q[1] - z) ** 2 < POLE_REUSE ** 2 and (q[0] - px) * dx + (q[1] - pz) * dz > 0:
@@ -390,6 +461,7 @@ def main():
     pairs = []
     spans = []
     arms = []
+    held = {}   # wire node (cm) -> (span direction, how far it may slide along it): see relax()
     def trim_run(run, sup, n, open_start, open_end):
         """drop unsupported stations at the open ends of a run (k = station index; chain ends at a junction
         continue into the crossover and stay)"""
@@ -495,6 +567,7 @@ def main():
                 off_t = max(0.0, widths[i] / 2 - LANE_HALF)
                 for c in sorted({(sgn * off_t) for sgn in on}):
                     arms.append([(x + nx * c, z + nz * c, ry + hc + 0.4), (x + nx * c, z + nz * c, ry + hc + 0.05)])
+                    held[node_key(x + nx * c, z + nz * c)] = (nx, nz, 0.0)
                 sup[k] = True
                 report['tunnel_hung'] += 1
                 continue
@@ -518,6 +591,8 @@ def main():
                     report['anchor_relaxed'] += 1
             over = [(x + nx * c, z + nz * c, ry + CONTACT_H + 0.32) for c in cross]
             sup[k] = bool(A or B)
+            for c in cross:
+                held[node_key(x + nx * c, z + nz * c)] = (nx, nz, 1.2 if A and B else 0.4)   # a bracket arm is short
             def rosette(E):
                 if E[0] == 'wall':
                     rosettes.append((E[1] + E[4] * 0.03, E[2] + E[5] * 0.03, E[3], E[4], E[5]))
@@ -618,6 +693,7 @@ def main():
         pairs.append(pts)
         nconn += 1
     report['crossovers'] = nconn
+    pairs, spans = relax(pairs, spans, held, report)
 
     out = {
         'version': 1, 'h': CONTACT_H,

@@ -23,6 +23,7 @@ What is painted (each checked against reference photos, reports/roads/ref/):
   6.10  stop lines (white, 0.5 m) at traffic signals with traffic_signals:direction
   6.13/6.14 give way: shark teeth + the long outlined triangle where a minor road meets a main road
   6.06  lane arrows from turn:lanes on approaches with 2+ lanes
+  a crossing way that runs along inside a car park: a walkway of short bars over the whole lot
   zone 30 gateways: "30" + "ZONE" where a 30 km/h way starts from a 50 km/h one
 
     .venv/bin/python pipeline/roads/markings.py
@@ -35,6 +36,7 @@ import os
 import sys
 
 import numpy as np
+from shapely.geometry import LineString, Polygon
 
 sys.path.insert(0, os.path.dirname(__file__))
 from common import OUT, RAW_OSM, r2  # noqa: E402
@@ -104,7 +106,7 @@ def load():
     els = d['elements'] if isinstance(d, dict) else d
     wtags = {e['id']: e.get('tags', {}) for e in els if e['type'] == 'way'}
     ntags = {e['id']: e['tags'] for e in els if e['type'] == 'node' and e.get('tags')}
-    spaces = []
+    spaces, lots = [], []
     from common import to_local
     for e in els:
         t = e.get('tags') or {}
@@ -112,7 +114,12 @@ def load():
             g = e['geometry']
             x, z = to_local([p['lon'] for p in g], [p['lat'] for p in g])
             spaces.append((t, list(zip(x, z))))
-    return roads, wtags, ntags, spaces
+        elif e['type'] == 'way' and t.get('amenity') == 'parking' and len(e.get('geometry') or []) >= 4 \
+                and t.get('parking', 'surface') == 'surface' and not t.get('layer', '0').startswith('-'):
+            g = e['geometry']
+            x, z = to_local([p['lon'] for p in g], [p['lat'] for p in g])
+            lots.append(Polygon(list(zip(x, z))).buffer(0))
+    return roads, wtags, ntags, spaces, lots
 
 
 def lanes_of(w, t):
@@ -124,8 +131,8 @@ def lanes_of(w, t):
             return None
     n = num('lanes')
     f, b = num('lanes:forward'), num('lanes:backward')
-    if w['oneway']:
-        return (n or f or max(1, round(w['width'] / 3.25))), 0
+    if w['oneway']:     # untagged: two lanes only where two fit (a 5.5 m one-way street is one lane and its parking)
+        return (n or f or max(1, int(w['width'] / 3.25 + 1e-6))), 0
     if f is None and b is None:
         n = n or max(2, round(w['width'] / 3.25))
         return max(1, n - n // 2), n // 2
@@ -188,7 +195,7 @@ def speed(t):
 
 # ------------------------------------------------------------------------------------------ build
 def main():
-    roads, wtags, ntags, spaces = load()
+    roads, wtags, ntags, spaces, lots = load()
     lines, glyphs, centre = [], [], []
     st = collections.Counter()
 
@@ -249,6 +256,18 @@ def main():
         glyphs.append([typ, r2(p[0]), r2(p[1]), round(float(t[0]), 4), round(float(t[1]), 4), r2(length), r2(width), col, wid])
         return True
 
+    # a crossing mapped along inside a car park is a painted walkway from its stairs to the door: bars 1.8 m long over
+    # the whole lot (Chemin de Roseneck, SWISSIMAGE), not a street's 4 m zebra cut down to the two aisles it meets.
+    # way id 0: the renderer does not clip these to the drawn streets (the lot is bare ground)
+    for w in roads:
+        if w.get('footway') == 'crossing' and w.get('marked'):
+            pts = list(zip(w['pts'][::2], w['pts'][1::2]))
+            way = LineString(pts)
+            if way.length > 12 and any(lot.intersection(way).length > 0.9 * way.length for lot in lots):
+                line(YELLOW, 1.8, 0.5, 0.5, 0, pts)
+                st['lotWalkways'] += 1
+
+    lanes = {}          # way id -> (left edge, lane width, forward lanes, backward lanes) as painted
     cw = []
     for w in roads:
         if w['kind'] not in CARRIAGEWAY or w['tunnel'] or w.get('indoor') or w.get('area') or w['bridge']:
@@ -341,6 +360,7 @@ def main():
         lw = (hi - lo) / nl
         # lanes left -> right: bwd lanes (travel against the way), then fwd lanes
         bounds = [lo + lw * i for i in range(nl + 1)]
+        lanes[wid] = (lo, lw, fwd, bwd)
         painted_centre = False
         motor_main = w['kind'] in MAJOR and MAJOR[w['kind']] >= 3
         multi = fwd >= 2 or bwd >= 2
@@ -562,7 +582,10 @@ def main():
             start = k == 0
             if w['oneway'] and not start:
                 continue          # one-way: traffic only enters at its start (QA w9 gare-12: text read backwards)
-            wdt = min(2.4, (w['width'] if w['oneway'] else hw) - 0.8)   # clear of the gutters (QA w9 ouchy-18)
+            # in the middle of the kerbside lane that enters the zone, never across a lane line
+            lo, lw, fwd, bwd = lanes.get(w['id'], (-hw, w['width'], 1, 0) if w['oneway'] else (-hw, hw, 1, 1))
+            mid = lo + lw * (fwd + bwd - 0.5) if start else -(lo + lw * 0.5)     # to the right of the driver
+            wdt = min(2.4, lw - 0.7, 2 * (hw - abs(mid)) - 0.8)   # clear of the gutters (QA w9 ouchy-18)
             if wdt < 1.2:
                 continue
             for back in (9.0, 15.0, 21.0):
@@ -572,13 +595,12 @@ def main():
                 p, tt = ln.at(s)
                 d = tt if start else -tt                   # entering the zone
                 nx, nz = -d[1], d[0]
-                lc = 0.0 if w['oneway'] else hw / 2         # in the incoming lane
-                q = (p[0] + nx * lc, p[1] + nz * lc)
+                q = (p[0] + nx * mid, p[1] + nz * mid)
                 if not clear(q, d, 5.4, wdt):
                     continue
                 # nothing painted under it (QA w11 ouchy-09: over the cycle-lane bike symbol)
                 tn = math.hypot(d[0], d[1]) or 1
-                if not free((q[0] + d[0] * 2.3, q[1] + d[1] * 2.3, d[0] / tn, d[1] / tn, 2.3 + 0.3, wdt / 2 + 0.3)):
+                if not free((q[0] + d[0] * 2.3, q[1] + d[1] * 2.3, d[0] / tn, d[1] / tn, 2.3 + 0.3, wdt / 2 + 0.1)):
                     continue
                 # the driver reads "ZONE" over "30" (QA w10 stfrancois-09: near-to-far read as "30 ZONE")
                 # (sized as painted: '30' about 2.4 m long and under 2 m across, QA w12 ouchy-15 'oversized')

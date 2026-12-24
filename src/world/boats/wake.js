@@ -46,6 +46,7 @@ float wN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   mat.customProgramCacheKey = () => 'boat-wake-v1';
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'boats-wakes';
+  mesh.userData.soon = true; // 200 ms for the driver on a first visit (core/warm.js)
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   const pose = {};

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { parseSigns, buildArrays, hiddenSigns, KIND_NAMES } from '../src/world/signs/format.js';
 import { isHiddenAt } from '../src/world/buildings/hide.js';
-import { parseFootprints } from '../src/world/buildings/colliders.js';
+import { drawnWalls, wallNear, REPLACED } from '../tools/ghost-walls.mjs';
 
 const DIR = new URL('../public/data/signs/', import.meta.url);
 const read = (f) => fs.readFileSync(new URL(f, DIR));
@@ -44,49 +44,21 @@ test('signs: geometry arrays are finite and fully written', () => {
   assert.ok((a.main.index.length + a.lit.index.length) / 3 < 400000);
 });
 
-test('signs: wall signs sit on a building wall, at fascia height or above, never in the way of the rider', () => {
-  const rings = parseFootprints(new Uint8Array(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/buildings/footprints.bin.gz', import.meta.url)))).buffer);
-  // index wall segments on a 10 m grid
-  const grid = new Map();
-  const key = (x, z) => `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
-  for (const r of rings) {
-    const n = r.ring.length / 2;
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      const seg = [r.ring[2 * i], r.ring[2 * i + 1], r.ring[2 * j], r.ring[2 * j + 1]];
-      const x0 = Math.min(seg[0], seg[2]), x1 = Math.max(seg[0], seg[2]), z0 = Math.min(seg[1], seg[3]), z1 = Math.max(seg[1], seg[3]);
-      for (let gx = Math.floor(x0 / 10); gx <= Math.floor(x1 / 10); gx++) {
-        for (let gz = Math.floor(z0 / 10); gz <= Math.floor(z1 / 10); gz++) {
-          const k = `${gx},${gz}`;
-          if (!grid.has(k)) grid.set(k, []);
-          grid.get(k).push(seg);
-        }
-      }
-    }
-  }
-  const segDist = (x, z, [ax, az, bx, bz]) => {
-    const dx = bx - ax, dz = bz - az;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-    return Math.hypot(x - ax - t * dx, z - az - t * dz);
-  };
-  // signs sit on the footprint wall, or (pipeline raycast) on the rendered wall up to 3 m in front of / behind it
-  let bad = 0, far = 0, n = 0;
+test('signs: wall signs sit on a wall one sees, at fascia height or above, never in the way of the rider', async () => {
+  // the walls of the shipped building mesh at the sign's own height (w15). The footprints this used to compare with are outlines
+  // at ground level: a sign on an upper floor over an arcade, or beside a passage cut through the house, stands off them
+  const grid = await drawnWalls();
+  const loose = [];
+  let n = 0;
   for (let i = 0; i < data.n; i++) {
-    const kind = KIND_NAMES[data.kind[i]];
-    if (!['board', 'letters'].includes(kind)) continue;   // hotels: hand-anchored on rendered walls
+    if (!['board', 'letters'].includes(KIND_NAMES[data.kind[i]])) continue;   // hotels: hand-anchored on rendered walls
+    if (data.flags[i] & 2 || REPLACED.has(data.building[i])) continue;        // on a model of its own (Flon, stations): raycast there
     n++;
-    let best = Infinity;
-    for (const dx of [-10, 0, 10]) {
-      for (const dz of [-10, 0, 10]) {
-        for (const seg of grid.get(key(data.x[i] + dx, data.z[i] + dz)) ?? []) best = Math.min(best, segDist(data.x[i], data.z[i], seg));
-      }
-    }
-    if (best > 0.2) bad++;
-    if (best > 3.05) far++;
+    const d = wallNear(grid, data.x[i], data.y[i], data.z[i]);
+    if (!(d < 0.35)) loose.push(`${i} at (${data.x[i].toFixed(1)}, ${data.y[i].toFixed(1)}, ${data.z[i].toFixed(1)})`);
   }
   assert.ok(n > 300);
-  assert.equal(far, 0, `${far} wall signs more than 3 m from any wall`);
-  assert.ok(bad / n < 0.05, `${bad} of ${n} wall signs moved off the footprint`);
+  assert.ok(loose.length / n < 0.01, `${loose.length} of ${n} wall signs with no wall behind them: ${loose.slice(0, 12).join('; ')}`);
 });
 
 test('signs: lowest element of every sign is above head height (2.2 m) of the street, no colliders needed', () => {

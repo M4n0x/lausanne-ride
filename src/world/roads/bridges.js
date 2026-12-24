@@ -53,7 +53,8 @@ const CH = { pier: 3.0, span: 28.75, inset: 0.3, slab: 1.0, overCrown: 0.3, clea
 // 4 m, five plate-girder ribs 3 m apart under a 15 m deck, 4 m abutment piers, a 15 m masonry vault each side.
 // m2Rail: the Pont Saint-Martin track level at the east / west pier (pipeline/metro/build.py BRIDGE_Y).
 const BS = { span: 81.2, hinge: 0.6, pier: 4.0, vault: 15.0, endWall: 3.0, panel: 4.0, ribs: 5, ribGap: 3.0, ribD: 1.3,
-  ribW: 0.5, deckD: 0.45, m2Rail: [500.6, 500.2], portalH: 4.6, portalU: [-5.0, 4.5], screenH: 1.5 };
+  ribW: 0.5, deckD: 0.45, m2Rail: [500.6, 500.2], portalH: 4.6, portalU: [-5.0, 4.5], screenH: 1.5,
+  out: 0.75 };   // out: pier and vault faces beyond the deck's edge (they hide the walls 'bessieres-*' behind the abutments)
 
 /** Ground under station s at lateral offset u (heightfield). */
 function groundAt(hf, chain, s, u) {
@@ -202,7 +203,7 @@ export function bridgeLayout(struct, chain, hf) {
       if (c > CH.clear) { if (sA === null) sA = s; sB = s; }
     }
     if (sA === null || sB - sA < CH.span) return null;
-    let n = Math.max(1, Math.round((sB - sA - CH.pier) / CH.span));
+    let n = Math.max(1, Math.round((sB - sA - CH.pier) / (CH.span + CH.pier)));
     const pitch = (sB - sA - CH.pier) / n;
     const cs = [];
     for (let k = 0; k <= n; k++) cs.push(sA + CH.pier / 2 + k * pitch);
@@ -239,7 +240,7 @@ export function bridgeLayout(struct, chain, hf) {
     const c = (s0 + s1) / 2, st = X.at(c);
     let g = Infinity;
     for (const t of [s0, c, s1]) for (const u of [st.uL, (st.uL + st.uR) / 2, st.uR]) g = Math.min(g, groundAt(hf, X, t, u));
-    piers.push({ ...pierRecord(X, c, BS.pier, st.uL - 0.4, st.uR + 0.4, g - 0.5, X.at(c).y - BS.deckD), m2: BS.m2Rail[k] });
+    piers.push({ ...pierRecord(X, c, BS.pier, st.uL - BS.out, st.uR + BS.out, g - 0.5, X.at(c).y - BS.deckD), m2: BS.m2Rail[k] });
   }
   spans.push({ a0: fE + BS.hinge, a1: fW - BS.hinge, crown, spring, round: false });
   // vaults beyond the piers (opening 15 m, then a 3 m end wall): faces on both sides, from the ground to the road
@@ -251,14 +252,14 @@ export function bridgeLayout(struct, chain, hf) {
   }
   for (const s of [fE - BS.pier / 2, fW + BS.pier / 2]) {
     const st = X.at(s);
-    for (const u of [st.uL + 0.75, st.uR - 0.75]) posts.push({ x: st.x + st.nx * u, z: st.z + st.nz * u, tx: st.tx, tz: st.tz, r: 0.8, y0: st.y - 0.1, y1: st.y + 11 });
+    for (const u of [st.uL + 0.1, st.uR - 0.1]) posts.push({ x: st.x + st.nx * u, z: st.z + st.nz * u, tx: st.tx, tz: st.tz, r: 0.8, y0: st.y - 0.1, y1: st.y + 11 });
   }
   // side-vault faces as collider segments (riders below them, on the Escaliers des Grandes-Roches side, hit the
   // masonry they see; riders on the road above pass over: yMax = road level)
   const walls = [];
   for (const sd of sides) {
     for (const key of ['uL', 'uR']) {
-      const o = key === 'uL' ? -0.4 : 0.4;
+      const o = key === 'uL' ? -BS.out : BS.out;
       for (let t = sd.w0; t < sd.w1 - 1e-6; t += 3) {
         const t1 = Math.min(sd.w1, t + 3), A = X.at(t), B = X.at(t1);
         const gA = groundAt(hf, X, t, A[key] + o), gB = groundAt(hf, X, t1, B[key] + o);
@@ -621,7 +622,7 @@ export function buildNamedBridge(g, hf, struct, runs) {
     const vm = (sd.v0 + sd.v1) / 2, half = (sd.v1 - sd.v0) / 2, rise = 4.5;
     const R = (half * half + rise * rise) / (2 * rise), cy = sd.crown - R;
     const intr = (t) => (t > sd.v0 && t < sd.v1 ? cy + Math.sqrt(Math.max(0, R * R - (t - vm) * (t - vm))) : -Infinity);
-    for (const [key, o] of [['uL', -0.4], ['uR', 0.4]]) {
+    for (const [key, o] of [['uL', -BS.out], ['uR', BS.out]]) {
       const u = (st) => st[key] + o;
       const tsv = sampleTs(sd.w0, sd.w1, 1.5);
       for (let i = 0; i < tsv.length - 1; i++) {

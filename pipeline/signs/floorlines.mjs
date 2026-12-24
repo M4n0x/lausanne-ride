@@ -34,7 +34,7 @@ const SILL = { 1: 0.85, 2: 0.75, 4: 0.95, 5: 0.35 };
 const F_SHOP = 1024, F_FACADE = 4096, F_TALL = 8192;
 
 let cache = null;
-async function loadBuildings() {
+export async function loadBuildings() {
   if (cache) return cache;
   await MeshoptDecoder.ready;
   const buf = zlib.gunzipSync(fs.readFileSync(FILE));

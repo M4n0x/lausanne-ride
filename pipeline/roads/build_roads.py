@@ -27,7 +27,10 @@ from shapely.ops import unary_union, linemerge  # noqa: E402
 
 from common import (BOUNDS, OUT, RAW_OSM, RAW_OVT, REPORT, Heightfield, r1, r2, to_local,  # noqa: E402
                     write_json)
-import bridge_fix  # noqa: E402
+import bridge_fix
+import surveyed  # noqa: E402
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'metro'))
+import wells as open_wells  # noqa: E402
 
 MARGIN = 10.0  # keep way parts up to this far outside the core area (continuity at the edges)
 
@@ -70,6 +73,21 @@ def parse_levels(v):
 # else (QA w9 stfrancois-14: Rue de l'Ancienne-Douane at 1.8 m drew a kerbed mini-road down the street)
 MIN_WIDTH = {'primary': 6.0, 'secondary': 6.0, 'tertiary': 5.0, 'unclassified': 4.0, 'residential': 4.0,
              'living_street': 3.0, 'service': 2.5}
+
+
+# measured on the aerial photo, where one lane is squeezed between a wall and a sidewalk
+WIDTHS = {45838374: 4.2,
+          1360832603: 3.0,   # the yellow lane on the ramp at Place de la Riponne
+          44986022: 3.8,     # garage ramp below the Montbenon terrace, between its walls
+          329763646: 1.1,    # stair below the Avenue Benjamin-Constant, between its walls
+          338130936: 2.6, 338130937: 2.4,   # the garage ramps in that avenue's sidewalk
+          45780262: 3.8,     # Rue du Rôtillon, 2 to 5 m between the houses and the wall over the Ruelle du Flon
+          1077688688: 2.6,   # Plateforme 10, the way along the museum to the foot of the stair
+          24597148: 4.2,     # Chemin de Boston, between the wall of the Avenue d'Echallens and the houses
+          1223205820: 1.8,   # zigzag stair at the Avenue du Léman, with a wall between its flights
+          1493604426: 1.0, 1493604421: 0.9,   # the paths past the open stair at the Rue Pierre-Viret
+          # Avenue d'Echallens beside the cutting of the slip road into the Tunnel de Chauderon: one lane up, two lanes down
+          24585577: 4.0, 86093403: 6.8, 1364194928: 6.8, 1364194986: 6.8, 33590711: 6.8}
 
 
 def way_width(kind, t, ovt_width=None):
@@ -146,6 +164,114 @@ def load_overture():
     return info, len(fs)
 
 
+# Mapped centre lines that run through an open underpass stair or along the face of a wall: (after which node, x, z) puts a point in, (node, None,
+# x, z) moves that node (nodes of this way only). Position of stair and street: swissALTI3D 0.5 m, SWISSIMAGE (w15).
+RESHAPE = {
+    # Rue du Petit-Chene: drawn 3 m off its east facade, inside the ramp of the Tunnel Ouest (4.4 m wide); the street
+    # is the 4.7 m between the ramp and the west facade
+    86932058: [(590382337, -144.1, -590.3), (5318609767, None, -147.6, -582.0)],
+    # Placette Nora-Gross: cut the corner of the stair of the Passage des Jumelles; it goes round, along the house
+    86046746: [(998516700, -480.6, -981.0)],
+    # Esplanade de Montbenon: both mapped on the façade of the car park, so their level was read half way up it (470 m,
+    # and the ground stood out in front). One is the terrace's edge, behind its parapet (484 m), the other the
+    # sidewalk at the foot (465 m)
+    45779956: [(582972925, None, -643.5, -586.0), (5811579248, None, -614.2, -577.0), (582972928, None, -570.0, -562.2)],
+    1394931027: [(12912266261, None, -669.9, -588.8), (582972925, None, -645.2, -580.8)],
+    # ... and the parking lane in front of it, mapped on the façade too: 3 m out
+    44985204: [(10946044123, None, -637.0, -576.3), (564116162, -621.0, -571.2)],
+    # Slip road from the Avenue d'Echallens into the Tunnel de Chauderon: mapped 0.4-0.8 m beside the middle of its cutting
+    86093511: [(583408353, None, -838.9, -1096.8), (583408353, -847.6, -1103.6), (14019413676, None, -862.8, -1114.9), (14019413676, -885.5, -1133.0)],
+    23412989: [(583408353, None, -838.9, -1096.8)],
+    # its mouth stands in that façade; the tunnel is mapped leaving it at 38 degrees, so the headwall cut into the terrace
+    23407008: [(5754388621, -613.7, -576.9)],
+    # Avenue de Morges, the lane beside the ramp into the Tunnel de Chauderon: 1.4 m from the ramp's wall at the mouth
+    45838374: [(5268403489, None, -888.9, -1085.8), (14053060319, None, -898.3, -1089.8), (14019377960, None, -908.2, -1093.1)],
+    # Place de la Riponne: yellow lane and sidewalk at the foot of the terrace's wall, mapped on the wall's own line
+    1360832603: [(566375446, None, -103.5, -1052.0), (566375448, None, -106.7, -1044.4), (14434541370, None, -97.4, -1060.0)],
+    1587109090: [(14434541370, None, -97.4, -1060.0), (14434541374, None, -91.9, -1070.3), (14434541371, None, -89.6, -1075.2)],
+    1587109093: [(14434541371, None, -89.6, -1075.2)],
+    # ... and the path on the terrace, 0.8 m from its edge round the north corner: it runs in the middle of the 3 m lane there
+    61178430: [(765037248, None, -66.2, -1131.4), (765037248, -60.6, -1143.5), (765037248, -62.1, -1140.2), (765037248, -63.6, -1136.5),
+               (765037245, -71.3, -1120.0)],   # (beside the stair that comes up through the terrace)
+    61178428: [(765037248, None, -66.2, -1131.4)],
+    # ... and that stair: mapped up to its door, in the wall
+    61189065: [(765072629, None, -75.1, -1120.75)], 61189066: [(765072629, None, -75.1, -1120.75)],
+    # Chemin du Treyblanc: mapped on the face of the railway's retaining wall, 2 m beside the middle of the street
+    275267810: [(10943775351, None, -43.9, -129.6), (10943775352, None, -30.6, -119.0)],
+    1178052308: [(10943775351, None, -43.9, -129.6)],
+    # stair below the Avenue Benjamin-Constant: mapped 0.5 m off its middle, the path at its foot on the wall that carries it, and
+    # the avenue's sidewalk above on the wall that carries that
+    329763646: [(3451982200, 224.4, -525.0), (3451982202, None, 232.2, -525.0), (3451982197, None, 232.9, -523.1), (3451982198, None, 239.9, -523.6),
+                (3451982199, None, 242.7, -523.6), (3451982205, None, 247.3, -524.5)],
+    338130539: [(3451982193, None, 232.6, -520.1), (3451982195, None, 243.9, -520.9), (3451982201, None, 250.6, -523.6), (3451982195, 247.4, -521.1)],
+    1148049227: [(10681707981, None, 207.2, -528.9), (10681707984, None, 211.5, -527.6), (10681707985, None, 213.5, -527.4),
+                 (10681707986, None, 227.2, -526.9), (10681707987, None, 230.9, -526.9)],
+    # garage ramps in that avenue's sidewalk, mapped half under it
+    338130936: [(3451995594, None, 250.0, -531.1), (3451995596, None, 266.1, -533.4), (3451995594, 258.0, -532.25)],
+    338130937: [(3451994492, None, 227.6, -529.7), (12307871726, None, 222.2, -529.75), (3451995593, None, 212.0, -530.0)],
+    # Avenue William-Fraisse, the covered sidewalk beside the tunnel: mapped 1 m off its lower mouth
+    1034154437: [(9527103203, None, -578.5, -308.7)], 1034154438: [(9527103203, None, -578.5, -308.7)],
+    # a yard lane mapped on into the wall at its end
+    46771100: [(597699576, None, -776.0, 103.8)],
+    # garage ramp below the Montbenon terrace: mapped 1 m off its middle (pipeline/walls 'montbenon-rampe')
+    44986022: [(595258418, None, -599.6, -549.1), (595258448, None, -579.8, -542.8)],
+    # Pont Bessières, its sidewalks: mapped 0.5 m from the edge, on the obelisks (w17)
+    1086374543: [(9954226020, None, 166.3, -796.2), (9954226021, None, 180.3, -781.1), (9954226022, None, 222.8, -734.8)],
+    916821925: [(9954226020, None, 166.3, -796.2)], 1086374544: [(9954226022, None, 222.8, -734.8)],
+    919950549: [(8542795315, None, 174.8, -804.0)], 919950620: [(8542795315, None, 174.8, -804.0)],
+    # terrace of the church at Rue du Valentin: the path round it was mapped on the face of its wall
+    # (and it crossed that wall's end beside the top of the stairs, 1.8 m over them)
+    # (and through the corners of three houses in the north)
+    375442722: [(3788078157, None, -185.7, -1053.8), (598564419, None, -198.4, -1033.5), (598564419, -209.8, -1039.3), (598564419, -207.2, -1040.2),
+                (3788064156, None, -207.6, -1050.4), (3788078158, None, -208.4, -1053.4), (598564416, None, -198.3, -1046.0), (598564417, None, -194.2, -1048.2),
+                (598564418, None, -192.6, -1048.0), (598564462, None, -188.2, -1051.6), (3788079564, None, -186.9, -1053.0)],
+    # Ruelle du Flon: on the face of the wall under the Rue du Rôtillon; and that street, 1 m over its edge
+    298634583: [(3025304791, None, 84.4, -704.5), (3025304792, None, 65.2, -712.7)],
+    45780262: [(582976121, 84.6, -699.4)],
+    1077688688: [(11752486469, None, -742.4, -507.2)],
+    44384495: [(567148190, None, -735.3, -1001.4)], 824827080: [(567148190, None, -735.3, -1001.4)],    # Escaliers de Bel-Air: along the wall of the street above
+    995955407: [(9196523494, None, -707.3, -478.3)],                    # Avenue William-Fraisse: its start 1.4 m from the wall
+    1083132614: [(9196523494, None, -705.2, -479.6), (9926430779, None, -687.7, -473.9)],   # its stairs, mapped 1 m too far north
+    293267941: [(2968464036, None, 47.4, -714.0), (2968464036, 58.5, -714.1)],   # stairs below the wall of Rue du Rôtillon
+    # Chemin de Boston, below the wall of the Avenue d'Echallens: mapped 1.8 m from it, in the parked cars
+    24597148: [(9140146466, None, -894.7, -1064.3), (563021264, None, -910.6, -1067.9)],
+    1077688689: [(9880995983, None, -743.4, -510.0)],                   # Plateforme 10: the stairs start in the middle of their opening
+    # the robot's last spots (w17). Avenue d'Echallens: the pavement beside the raised walkway, mapped under it
+    1358627124: [(12574048203, None, -1075.9, -1273.0), (12574048205, None, -1068.4, -1265.9), (12574048206, None, -1061.8, -1259.6)],
+    1574019245: [(12574048206, None, -1061.8, -1259.6)],
+    # ... two paths mapped through the corner of a house: round it
+    1264600386: [(288883227, -518.7, -245.0), (288883227, -518.1, -247.1), (288883227, -516.7, -249.3), (288883227, -513.4, -253.1)],
+    44787271: [(1769002726, -57.0, 722.0), (1769002726, -55.6, 717.3)],
+    # ... Avenue du Léman, a zigzag stair: the upper flight, mapped on the wall between the two
+    1223205820: [(11346351476, None, 1035.9, -189.95), (11346351477, None, 1030.1, -190.5)],
+    # ... Rue Pierre-Viret: the passage of the Escaliers du Marché, square through the street's wall; the pavement on that wall, and
+    # the two paths past the open stair on the other side
+    5119059: [(35296885, 20.2, -905.48)],
+    916821925: [(11668672108, None, 18.2, -914.7)],
+    1493604426: [(13686384537, 26.9, -912.6), (13686384537, 28.3, -915.1)],
+    1493604421: [(8515352668, None, 24.1, -916.3), (8515352668, 24.6, -913.3), (8515352668, 24.2, -914.9)],
+}
+# Mapped as bridges, but on solid ground behind the abutment (w17): the sidewalk at the north end of the Pont Bessières
+ON_GROUND = {919950620}
+# Mapped ways left out: from the loop at the foot of that wall to the delivery door in it (w15); on the roof of the hospital's
+# lower building, 5-10 m over the ground (w17: 592 m in the 2025 survey); inside its connecting wing over the yard; the lift in
+# the station Jordils; a covered corner in the pier under the Pont Chauderon; from a garage ramp down a 3 m wall to the Escaliers
+# du Grand-Pont; the lift in the stair tower at the Flon
+LEFT_OUT = {1587109091, 1580299421, 1178132385, 241359146, 1337996413, 700077600, 1272706947, 706343957, 1063203017}
+
+
+def reshape(ways):
+    for w in ways:
+        for k, r in enumerate(RESHAPE.get(w['osm']['id'], [])):
+            i = w['nodes'].index(r[0])
+            if r[1] is None:
+                w['x'][i], w['z'][i] = r[2:]
+            else:
+                w['nodes'] = w['nodes'][:i + 1] + [9_200_000_000_000 + w['osm']['id'] * 10 + k] + w['nodes'][i + 1:]
+                w['x'], w['z'] = np.insert(w['x'], i + 1, r[1]), np.insert(w['z'], i + 1, r[2])
+    return ways
+
+
 # ----------------------------------------------------------------------------------------------
 def select_ways(elements):
     """Highway ways touching the core area, trimmed to a contiguous node range near it."""
@@ -156,7 +282,7 @@ def select_ways(elements):
         if e['type'] != 'way':
             continue
         t = e.get('tags') or {}
-        if 'highway' not in t or t['highway'] in ('proposed', 'abandoned', 'razed'):
+        if 'highway' not in t or t['highway'] in ('proposed', 'abandoned', 'razed') or e['id'] in LEFT_OUT:
             continue
         g = e.get('geometry') or []
         if len(g) < 2:
@@ -173,28 +299,12 @@ def select_ways(elements):
             closed = False
         ways.append({'osm': e, 'tags': t, 'nodes': e['nodes'][a:b + 1], 'x': x[a:b + 1], 'z': z[a:b + 1],
                      'closed': closed, 'trimmed': a > 0 or b < len(g) - 1})
-    return ways
+    return surveyed.geometry(reshape(ways))
 
 
 # elevated walkways mapped without bridge=* (layer 1 over ground that falls away under them): built as decks
 # id: (deck height at the first node, at the last node, why) — fixed heights: the DTM under them is carved
-# deck profiles along a bridge way, (arc length m, height) pairs, applied after the chain solve; extra
-# vertices are inserted so the ribbon follows. Passerelle du Grand-Pont west part: OSM runs it onto the roof
-# of the Parking Saint-François (building 973, roof ~497 m, level with the ground at the north end); the
-# straight 496 m deck left a rider spawning there waist-deep in the roof slab (QA w12 flon-01).
-PROFILE = {
-    23406978: [(0.0, 495.96), (4.0, 496.1), (10.0, 496.85), (12.0, 497.0), (37.5, 497.0), (42.0, 496.7),
-               (48.0, 496.3), (99.0, 496.18)],
-}
-
 ELEVATED = {
-    23406978: (495.96, 496.01, 'Passerelle du Grand-Pont, west part (layer 1, 496 m end to end; the DTM dips to '
-                               '490 under it: QA w11 flon-01)'),
-    # Avenue Juste-Olivier over the SBB cutting: the DTM puts the cutting rim at the south end node (451.1;
-    # the street is at 453-455 m 6-24 m back), so a straight deck sagged to 3.5-5 m over the rails. The real
-    # deck clears the contact wire, >= 6 m under the slab (QA w11 slopes-01); fix_ends ramps the approaches.
-    25748535: (455.0, 450.0, 'Avenue Juste-Olivier bridge over the SBB tracks (>= 6 m clearance)'),
-    1356399201: (450.2, 454.6, 'footbridge beside the Juste-Olivier bridge (same clearance)'),
     # walkway round the building beside the Grand-Pont, level with the bridge's sidewalk; the survey had it as a hill (w15)
     934480369: (492.4, 492.4, 'upper walkway over the Ruelle du Grand-Pont'),
     1017422766: (492.4, 492.4, 'link from it to the footbridge 934480371'),
@@ -205,13 +315,13 @@ ELEVATED = {
 # node (None = its end); what is left on either side stays, pieces under 2 m go too. Found with the colliders (w15);
 # door stubs that end at a façade are fine and stay.
 CUTS = {
-    68906789: (0.0, 55.5, 'harbour: mapped on a mole the terrain does not have, it ran 55 m over open water'),
     956063203: (3.8, None, 'steps on into the lake'),
     1395511242: (80.4, 90.0, 'through building 2019'),
     375442884: (0.0, None, 'steps inside building 569'),
     1265089662: (0.0, 5.5, 'corner of building 1099'),
     988892771: (0.0, None, 'inside building 666'),
     128555670: (0.0, 3.9, 'inside the Parking Saint-François (building 973)'),
+    1554168053: (0.0, None, 'through the restaurant Le Lacustre'),
     360123306: (22.0, None, 'over the unfenced roof of building 1012'),
     # stubs of a few metres that only lead to a closed door
     1380320997: (0.0, None, 'door stub'), 1492555163: (0.0, None, 'door stub'),
@@ -257,10 +367,43 @@ def cut_ways(ways, report):
     return out
 
 
+def deck_parts(ways):
+    """DECK_PART: the ends of a bridge way past its deck become ways of their own, on the ground."""
+    out, k = [], 0
+    for w in ways:
+        part = DECK_PART.get(w['osm']['id'])
+        if not part:
+            out.append(w)
+            continue
+        xs, zs = np.asarray(w['x'], float), np.asarray(w['z'], float)
+        cum = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xs), np.diff(zs)))])
+        cuts = [0.0, float(part[0]), float(cum[-1] if part[1] is None else part[1]), float(cum[-1])]
+        names = {}
+        for n, (a, b) in enumerate(zip(cuts, cuts[1:])):
+            if b - a < 0.5:
+                continue
+            i = [j for j in range(len(cum)) if a + 0.05 < cum[j] < b - 0.05]
+            ends = []
+            for c in (a, b):
+                j = int(np.argmin(np.abs(cum - c)))
+                if abs(cum[j] - c) > 0.05 and c not in names:
+                    k += 1
+                    names[c] = 9_200_000_000_000 + k
+                ends.append((c, w['nodes'][j] if abs(cum[j] - c) <= 0.05 else names[c]))
+            sx = [ends[0][0], *(float(cum[j]) for j in i), ends[1][0]]
+            q = dict(w, x=np.round(np.interp(sx, cum, xs), 1), z=np.round(np.interp(sx, cum, zs), 1), closed=False,
+                     nodes=[ends[0][1], *(w['nodes'][j] for j in i), ends[1][1]])
+            if n != 1:
+                q['tags'] = {t: v for t, v in w['tags'].items() if t not in ('bridge', 'layer', 'bridge:structure')}
+                q['osm'] = {**w['osm'], 'id': CUT_ID + 100_000 + len(out), 'tags': q['tags']}
+            out.append(q)
+    return out
+
+
 def classify(w):
     t = w['tags']
     kind = t['highway']
-    bridge = t.get('bridge') not in (None, 'no') or w['osm']['id'] in ELEVATED
+    bridge = (t.get('bridge') not in (None, 'no') and w['osm']['id'] not in ON_GROUND) or w['osm']['id'] in ELEVATED or bool(w.get('survey'))
     tunnel = t.get('tunnel') not in (None, 'no', 'building_passage')
     levels = parse_levels(t.get('level'))
     try:
@@ -279,20 +422,35 @@ def classify(w):
 # ----------------------------------------------------------------------------------------------
 # Bridge ends pinned to the real street level: way id -> (height at the first node, at the last node).
 # See bridge_heights() for the Pont Bessieres sources. bridge_structures() doesn't extend the deck past them.
-DECK_ENDS = {5119055: (515.3, None), 1576963663: (None, 514.8),
+DECK_ENDS = {5119055: (515.64, None), 1576963663: (None, 515.74),   # (w16) surveyed, see deck_survey.py
+
              # Pont Marc-Dufour (w14): the avenue climbs at an even 6.6 % from 453.4 m (raw swissALTI3D, 6 m before the
              # south end) to 457.4 m (10 m behind the north end); the end nodes lie on the DTM's abutment cliffs, the
              # deck was 1.1-1.3 m under that line
-             10111876: (453.8, 456.8)}
+             # (w17: the 2025 surface survey gives the same line 0.1-0.2 m lower)
+             10111876: (453.72, 456.62)}
+# Deck edges (w17) read off the 2025 surface survey: outline id -> (m along the axis, left edge, right edge). The mapped
+# outlines of these bridges are turned by about a degree and end askew: the Grand-Pont was 3 m too narrow at its north end, the
+# Pont Chauderon 2.6 m, and at the ends the decks shrank to the carriageway with the pavements hanging in the air beside them
+DECK_EDGES = {
+    934480363: [(0, -5.5, 7.1), (60, -7.1, 7.1), (70, -8.3, 7.1), (144, -8.4, 7.1)],
+    # from the pylons on, 205 m, the bridge's street lies on solid ground (OPEN_EDGES)
+    934480362: [(0, -9.5, 9.0), (45, -9.3, 9.2), (90, -8.9, 9.6), (170, -8.7, 10.1), (206, -8.5, 10.1), (208, -4.88, 4.88)],
+    1265082473: [(0, -7.1, 8.1), (45, -7.1, 8.1)],
+}
+OPEN_EDGES = {934480362: [(-1, 5.8), (205.5, 230)]}     # m along the axis: no railing, the ground beside the deck is level with it
+# A stair that comes up through a deck (w17, aerial picture): way id -> (side: 1 right, -1 left; from, to: m along the way; the deck's
+# edge beside the opening, m from its axis). The railing goes round it, and is open where the stair starts
+DECK_NOTCH = {44647283: (1, 6.75, 14.0, 0.75)}     # Passerelle Lucy-Dutoit, the stair down to the Flon at its north end
+# Mapped as a bridge past the deck's skew end: way id -> the part on the deck, m along the way. The rest lies on the ground
+DECK_PART = {1266301414: (0, 42.3), 1528719447: (0, 42.9), 1087530964: (6.3, None)}
 # ends with a fixed height whose axis may still grow to the bridge outline (w14)
 DECK_END_Y = {**DECK_ENDS,
               # Pont Chauderon, north end: Place Chauderon is at 491.6-491.8 m 6-14 m behind it, the deck was 489.8
               552145167: (491.4, None), 1358631296: (491.4, 487.5),
               # sidewalks and cycleway of the Pont Marc-Dufour, on the same slope
-              1266301414: (454.0, 457.3), 1528719447: (453.9, 457.2), 1087530964: (453.4, 456.5),
-              # small decks that took their end from the baked ground: 5-20 cm more or less at each bake was enough to
-              # flip the carving of the valley under the Grand-Pont by 2 m. Fixed at the level they had.
-              909930463: (490.42, 485.4), 375289921: (491.5, 485.51), 241870268: (544.8, 525.53),
+              1266301414: (453.87, 456.62), 1528719447: (453.83, 456.62), 1087530964: (453.72, 456.35),
+              # took its end from the baked ground, a little more or less at each bake
               46532123: (467.2, 461.9)}
 
 
@@ -311,6 +469,11 @@ def bridge_heights(ways, hf, report):
     def cls(w):
         return 'foot' if w['kind'] in FOOT else 'road'
 
+    def make(w):
+        """Surveyed decks only chain up with each other, and with decks of the same build."""
+        d = surveyed.DECKS.get(w['osm']['id'])
+        return d and (d.get('width'), d.get('parapet'), bool(d.get('solid')))
+
     parent = {id(w): id(w) for w in bw}
 
     def find(a):
@@ -323,7 +486,7 @@ def bridge_heights(ways, hf, report):
         ends = [w for w in ws if n in (w['nodes'][0], w['nodes'][-1])]
         if len(ws) == 2 and len(ends) == 2:
             a, b = ends
-            if (a['tags'].get('name') or '') == (b['tags'].get('name') or '') and cls(a) == cls(b):
+            if (a['tags'].get('name') or '') == (b['tags'].get('name') or '') and cls(a) == cls(b) and make(a) == make(b):
                 parent[find(id(a))] = find(id(b))
     chains = collections.defaultdict(list)
     for w in bw:
@@ -421,6 +584,9 @@ def bridge_heights(ways, hf, report):
             for k, v in ((0, fx[0]), (-1, fx[1])):
                 if v is not None:
                     solved[w['nodes'][k]] = v
+    for w in ways:
+        if w.get('survey'):
+            solved.update(zip(w['nodes'], w['survey']))
     comps, groups = [], {}
     for ci, (rank, negL, members, nodes, P) in enumerate(clist):
         seg = np.hypot(*np.diff(P, axis=0).T) if len(P) > 1 else np.zeros(0)
@@ -436,24 +602,28 @@ def bridge_heights(ways, hf, report):
         ground = hf.h(P[:, 0], P[:, 1])
         # low decks: a street/path crossing (or joining) the deck at grade pins the deck to its height
         # (no railing/slab hanging 0.3-2.5 m over a way that cannot pass under it)
-        pins = bridge_fix.crossing_pins(P, s, y, ground, street_tree, street_lines, hf)
+        fixed = bool(members[0].get('survey'))
+        if fixed:       # the line is measured: nothing pins, clamps or lifts it
+            y = np.array([solved[n] for n in nodes])
+        pins = [] if fixed else bridge_fix.crossing_pins(P, s, y, ground, street_tree, street_lines, hf)
         if pins:
             y = np.interp(s, [0.0] + [q[0] for q in pins] + [float(s[-1])],
                           [float(y[0])] + [q[1] for q in pins] + [float(y[-1])])
             pinned.append({'ways': [w['osm']['id'] for w in members], 'pins': [[r1(a), r2(b)] for a, b in pins]})
         clamped = int((y < ground - 0.3).sum())
-        y = np.maximum(y, ground + 0.05 * (np.arange(len(y)) > 0) * (np.arange(len(y)) < len(y) - 1))
+        if not fixed:
+            y = np.maximum(y, ground + 0.05 * (np.arange(len(y)) > 0) * (np.arange(len(y)) < len(y) - 1))
         ys = {}
         for n, v in zip(nodes, y):
             ys.setdefault(n, float(v))
         for n, v in ys.items():
             solved.setdefault(n, v)
         for w in members:
-            w['ys'] = [ys.get(n, solved.get(n)) for n in w['nodes']]
+            w['ys'] = list(w['survey']) if fixed else [ys.get(n, solved.get(n)) for n in w['nodes']]
             w['group'] = ci
             w['chain'] = (nodes, s)
         groups[ci] = members
-        lift = s[-1] < 15 and abs(y[-1] - y[0]) / max(s[-1], 0.1) > 0.35
+        lift = not fixed and s[-1] < 15 and abs(y[-1] - y[0]) / max(s[-1], 0.1) > 0.35
         for w in members:
             w['lift'] = lift
         ss = np.linspace(0, s[-1], max(2, int(s[-1]) + 1))
@@ -474,8 +644,9 @@ def bridge_heights(ways, hf, report):
 
 
 # ----------------------------------------------------------------------------------------------
-def resample(line_xyz, step):
-    """Resample a 3D polyline [(x,z,y)] at ~step spacing; returns arrays s,x,z,y and unit tangents."""
+def resample(line_xyz, step, keep_all=False):
+    """Resample a 3D polyline [(x,z,y)] at ~step spacing; returns arrays s,x,z,y and unit tangents.
+    keep_all: every vertex stays a station (surveyed decks: the breaks of their profile)."""
     P = np.array(line_xyz, dtype=float)
     seg = np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1]))
     keep = np.concatenate([[True], seg > 1e-3])
@@ -485,6 +656,8 @@ def resample(line_xyz, step):
     L = s[-1]
     n = max(2, int(math.ceil(L / step)) + 1)
     ss = np.linspace(0, L, n)
+    if keep_all:
+        ss = np.concatenate([np.linspace(a, b, max(2, int(math.ceil((b - a) / step)) + 1))[:-1] for a, b in zip(s[:-1], s[1:])] + [[L]])
     x = np.interp(ss, s, P[:, 0])
     z = np.interp(ss, s, P[:, 1])
     y = np.interp(ss, s, P[:, 2])
@@ -565,13 +738,14 @@ def bridge_structures(ways, groups, elements, hf, report):
             for w in members:
                 w['outline'] = best['id']
 
-    structures, decks = [], []
+    structures, decks, solids = [], [], []
 
     def foot_like(members):
         return all(w['kind'] in FOOT for w in members)
 
-    def build(sid, name, axis_xyz, poly, width, style, members, outline_id):
-        s, x, z, y, tx, tz = resample(axis_xyz, 2.5)
+    def build(sid, name, axis_xyz, poly, width, style, members, outline_id, ends=None):
+        deck = surveyed.DECKS.get(members[0]['osm']['id']) if poly is None else None
+        s, x, z, y, tx, tz = resample(axis_xyz, 2.5, keep_all=bool(deck))
         nx, nz = -tz, tx  # left normal (x,z): rotate tangent +90deg
         uL, uR = np.full(len(s), -width / 2), np.full(len(s), width / 2)
         if poly is not None:
@@ -582,6 +756,19 @@ def bridge_structures(ways, groups, elements, hf, report):
             # smooth widths a bit (outline vertices are sparse)
             uL = np.convolve(np.pad(uL, 2, mode='edge'), np.ones(5) / 5, mode='valid')
             uR = np.convolve(np.pad(uR, 2, mode='edge'), np.ones(5) / 5, mode='valid')
+            if outline_id in DECK_EDGES:
+                at, l, r = zip(*DECK_EDGES[outline_id])
+                uL, uR = np.interp(s, at, l), np.interp(s, at, r)
+        notch = next((DECK_NOTCH[w['osm']['id']] for w in members if w['osm']['id'] in DECK_NOTCH), None)
+        if notch:
+            side, na, nb_, nu = notch
+            s0 = s
+            s = np.unique(np.r_[s0, na, na + 0.02, nb_ - 0.02, nb_])
+            x, z, y, tx, tz, uL, uR = (np.interp(s, s0, v) for v in (x, z, y, tx, tz, uL, uR))
+            tl = np.hypot(tx, tz)
+            tx, tz = tx / tl, tz / tl
+            nx, nz = -tz, tx
+            (uR if side > 0 else uL)[(s > na + 0.01) & (s < nb_ - 0.01)] = nu
         ground = hf.h(x, z)
         clear = y - ground
         maxc = float(clear.max())
@@ -589,6 +776,8 @@ def bridge_structures(ways, groups, elements, hf, report):
             style = 'low'
         thick = {'arch': 1.0, 'beam': 1.3, 'foot': 0.55, 'low': 0.45}[style]
         parapet = 'stone' if style in ('arch', 'beam') else 'rail'
+        if deck and deck.get('parapet'):
+            parapet = deck['parapet']
         L = float(s[-1])
         # ---- piers
         piers, arches = [], []
@@ -620,6 +809,8 @@ def bridge_structures(ways, groups, elements, hf, report):
                     cost = sum(pier_cost(p) for p in pos) + 0.05 * abs(spacing - nominal)
                     if best is None or cost < best[0] - 1e-9:
                         best = (cost, list(pos), spacing)
+            if deck and deck.get('piers'):
+                best = (0.0, deck['piers'])
             if best:
                 for p in best[1]:
                     k = int(np.clip(np.searchsorted(s, p), 0, len(s) - 1))
@@ -654,6 +845,18 @@ def bridge_structures(ways, groups, elements, hf, report):
         structures.append({'id': sid, 'name': name, 'style': style, 'parapet': parapet, 'thick': thick,
                            'outline': outline_id, 'ways': [w['osm']['id'] for w in members],
                            'stations': st, 'piers': piers, 'arches': arches})
+        if outline_id in OPEN_EDGES:
+            structures[-1]['open'] = OPEN_EDGES[outline_id]
+        if notch:
+            structures[-1]['notch'] = list(notch)
+        if deck:
+            structures[-1]['exact'] = True          # surveyed: later passes leave its line alone
+            if deck.get('solid'):
+                structures[-1]['closed'] = True     # nobody rides here: no railing opens onto it
+            if ends and any(ends):
+                structures[-1]['ends'] = ends       # what closes it: 'door' of a house, 'gate' (railing across), ''
+                if deck.get('back'):
+                    structures[-1]['back'] = deck['back']
         report['bridges'].append({'id': sid, 'name': name, 'style': style, 'length': round(L, 1),
                                   'maxClearance': round(maxc, 1), 'piers': len(piers), 'arches': len(arches),
                                   'ways': [w['osm']['id'] for w in members]})
@@ -664,6 +867,59 @@ def bridge_structures(ways, groups, elements, hf, report):
             dpts.append([r2(x[k] + nx[k] * c), r2(z[k] + nz[k] * c), r2(y[k] - 0.02), r2(uR[k] - uL[k])])
         decks.append({'id': sid, 'name': name, 'railings': True, 'pts': dpts})
 
+    def surveyed_structures(members, merged):
+        """One structure per straight leg: a stair that turns on its landings (or winds round a tower) would cross itself.
+        A leg reaches half a width past the corner, so the landing is whole and its railings meet; bridge_fix opens the railings between legs."""
+        ways_ = {w['osm']['id']: w for w in members}
+        dk = [surveyed.DECKS[i] for i in ways_]
+        close = {}
+        for w, d in zip(members, dk):
+            for k in (0, -1):
+                if d['ends'][k]:
+                    close[r2(w['x'][k]), r2(w['z'][k])] = d['ends'][k]
+        stone = dk[0].get('parapet') == 'stone'
+        clear = max(w['width'] for w in members)
+        width = clear + (0.8 if stone else 0.6)
+        n = 0
+        for ln in getattr(merged, 'geoms', [merged]):
+            C = np.array(ln.coords)
+            d = np.diff(C[:, :2], axis=0)
+            d = d / np.hypot(*d.T)[:, None]
+            cut = [0] + [i for i in range(1, len(C) - 1) if float(d[i - 1] @ d[i]) < 0.75] + [len(C) - 1]
+            # (the first leg of a stair round a tower lies on the end of the deck it leaves)
+            for a, b in list(zip(cut[:-1], cut[1:]))[1 if dk[0].get('solid') else 0:]:
+                P = C[a:b + 1].copy()
+                if a > 0:
+                    P[0, :2] -= d[a] * width / 2
+                if b < len(C) - 1:
+                    P[-1, :2] += d[b - 1] * width / 2
+                leg = LineString(P[:, :2])
+                ms = [w for w in members if LineString(list(zip(w['x'], w['z']))).intersection(leg.buffer(0.1)).length > 0.4] or members
+                nm = next((w['tags'].get('name') for w in ms if w['tags'].get('name')), None)
+                ends = [close.get((r2(C[k][0]), r2(C[k][1])), '') if k in (0, len(C) - 1) else '' for k in (a, b)]
+                build(f"chain/{members[0]['osm']['id']}" + (f'-{n}' if n else ''), nm, [tuple(q) for q in P], None, width,
+                      'foot' if foot_like(ms) else 'beam', ms, None, ends)
+                n += 1
+
+    def follow_arch(w, st):
+        """A sidewalk mapped with a node at each end only would cut straight through an arched deck: give it vertices."""
+        x, z = np.asarray(w['x'], float), np.asarray(w['z'], float)
+        nx_, nz_, nn = [x[0]], [z[0]], [w['nodes'][0]]
+        yst = lambda px, pz: float(st[int(np.argmin((st[:, 0] - px) ** 2 + (st[:, 1] - pz) ** 2)), 2])
+        for i in range(1, len(x)):
+            L = math.hypot(x[i] - x[i - 1], z[i] - z[i - 1])
+            m = int(L // 6)
+            f = np.arange(1, m + 1) / (m + 1)
+            px, pz = x[i - 1] + (x[i] - x[i - 1]) * f, z[i - 1] + (z[i] - z[i - 1]) * f
+            ya, yb = yst(x[i - 1], z[i - 1]), yst(x[i], z[i])
+            if m and max(abs(yst(a, b) - (ya + (yb - ya) * q)) for a, b, q in zip(px, pz, f)) > 0.1:
+                nx_ += list(px); nz_ += list(pz)
+                nn += [surveyed.NODE + w['osm']['id'] * 100 + 50 + len(nn) + k for k in range(m)]
+            nx_.append(x[i]); nz_.append(z[i]); nn.append(w['nodes'][i])
+        if len(nn) > len(x):
+            w['ys'] = [float(v) for v in np.interp(np.arange(len(nn)), [nn.index(n) for n in w['nodes']], w['ys'])]
+            w['x'], w['z'], w['nodes'] = np.array(nx_), np.array(nz_), nn
+
     report['bridges'] = []
     used = set()
     # Chains hanging off an already built structure deck: when an end node was snapped to that deck,
@@ -673,6 +929,8 @@ def bridge_structures(ways, groups, elements, hf, report):
 
     def reattach(gi):
         members, lines = group_lines[gi]
+        if members[0].get('survey'):
+            return
         nodes, s_ = members[0]['chain']
         yn = {}
         for w in members:
@@ -755,8 +1013,9 @@ def bridge_structures(ways, groups, elements, hf, report):
         inner = o['poly'].buffer(0.5)
         moved = 0
         for w in allm:
-            if w['osm']['id'] in axis_ids(axis, members):
+            if w['osm']['id'] in axis_ids(axis, members) or w.get('survey'):
                 continue
+            follow_arch(w, st)
             for k in range(len(w['nodes'])):
                 # nodes on the structure, and the end nodes just past it (OSM bridge ways often stop a few
                 # metres short of / beyond the outline, where the 2 m DTM has the valley cliff): the deck
@@ -779,6 +1038,9 @@ def bridge_structures(ways, groups, elements, hf, report):
         if any(w.get('lift') for w in members):
             continue
         merged = linemerge(lines) if len(lines) > 1 else lines[0]
+        if members[0].get('survey'):
+            surveyed_structures(members, merged)
+            continue
         for ci, ln in enumerate(getattr(merged, 'geoms', [merged])):
             if ln.length < 1.0:
                 continue
@@ -789,6 +1051,13 @@ def bridge_structures(ways, groups, elements, hf, report):
             style = 'foot' if foot_like(ms) else 'beam'
             build(f"chain/{ms[0]['osm']['id']}" + (f"-{ci}" if ci else ''), name, list(ln.coords), None, width, style, ms, None)
 
+    # lift and stair towers beside a deck are solid
+    for w in ways:
+        d = surveyed.DECKS[w['osm']['id']] if w.get('survey') else {}
+        ring = d.get('solid') or d.get('tower')
+        if ring:
+            solids.append({'id': f"way/{w['osm']['id']}", 'ring': ring[0], 'y0': ring[1], 'y1': ring[2]})
+
     # 3) per-way decks (the actual riding surfaces); railings only where no outer structure deck covers them
     for w in ways:
         if not w['bridge'] or w['tunnel']:
@@ -796,7 +1065,10 @@ def bridge_structures(ways, groups, elements, hf, report):
         pts = [[r2(w['x'][k]), r2(w['z'][k]), r2(w['ys'][k])] for k in range(len(w['nodes']))]
         decks.append({'id': f"way/{w['osm']['id']}", 'name': w['tags'].get('name'), 'railings': False,
                       'width': r2(w['width']), 'pts': pts})
-    return structures, decks
+        if w.get('survey') and w['kind'] in FOOT:   # as wide as its slab, not the 3.5 m the colliders give a bare footbridge
+            decks[-1]['exact'] = True
+            decks[-1]['width'] = r2(w['width'] + 0.6)
+    return structures, decks, solids
 
 
 # ----------------------------------------------------------------------------------------------
@@ -1055,6 +1327,7 @@ def build_areas(ways, elements, hf, report):
     taken = None
     Us = {}
     inside_all = set()
+    well_ways = {i for w in open_wells.UNDERPASSES for i in w.get('ways', [])}
     solid_u = unary_union(solid).buffer(0) if solid else None
     for mat in AREA_MATS:                      # setts > slabs > gravel > asphalt where they overlap
         ps = polys[mat]
@@ -1084,6 +1357,8 @@ def build_areas(ways, elements, hf, report):
         cut, inside_ids = [], []
         for i in rtree.query(U):
             w, ln = ribbons[i]
+            if w['osm']['id'] in well_ways:
+                continue                                    # drawn by the metro layer, with its own cut below
             # (steps are always drawn, as treads: the square is cut around them, or its triangles z-fight
             # through the treads: QA w12 oldtown-07, Place Marc-Louis-Arlaud)
             if w['osm']['id'] in inside_all and w['kind'] != 'steps':
@@ -1096,6 +1371,9 @@ def build_areas(ways, elements, hf, report):
             U = U.difference(unary_union(cut)).buffer(0)
         if junctions is not None and mat != 'asphalt':
             U = U.difference(junctions).buffer(0)
+        # (w15) no paving over the open stairs of the underpasses; over their covered end it goes on. The skylight
+        # of the Passage des Jumelles stands on its own plinth.
+        U = U.difference(unary_union([Polygon(open_wells.footprint(w, covered=False)) for w in open_wells.UNDERPASSES])).buffer(0)
         # not through ground-standing buildings (QA w11 ouchy-03, flon-11: a pedestrian-area outline ran 8-12 m
         # into a school / the Ansermet block, the paint and the rider went through the wall)
         if solid_u is not None:
@@ -1226,45 +1504,68 @@ MOUTH_RUN = 6.0   # m outside a tunnel mouth over which the draped road eases fr
 
 
 def tunnel_grades(ways, hf, report):
-    """Through-tunnels (QA w12 oldtown-01: Barre, Fraisse, Avenue d'Ouchy): a tunnel way with a walls
-    portal (public/data/walls, `k: portal`, `thru`) at both ends runs on the straight grade between the two
-    mouths' road levels (`y0`), not over the hill above it: it gets `ys` (linear in arc length) and is drawn
-    like a deck. Each mouth also gets a zone (render.json `mouths`) where the draped surfaces outside it
-    ease from y0 to the ground over MOUTH_RUN m instead of climbing the headwall's heightfield cell."""
+    """Open tunnels (QA w12 oldtown-01: Barre, Fraisse, Avenue d'Ouchy; w15: Chauderon, Montbenon): a tunnel way that runs
+    along a walls barrel (public/data/walls, `k: barrel`, behind `thru` portals) lies on its floor (straight between the two
+    mouths' road levels, `y0`; a tunnel may be several ways), not over the hill above it: it gets `ys` and is drawn like a
+    deck. Each mouth, open or closed, also gets a zone (render.json `mouths`)
+    where the draped surfaces outside it ease from y0 to the ground over MOUTH_RUN m instead of climbing the
+    headwall's heightfield cell."""
     path = os.path.join(OUT, '..', 'walls', 'walls.json.gz')
     try:
         walls = json.loads(gzip.open(path).read())['walls']
     except (OSError, KeyError, ValueError):
         return []
-    portals = collections.defaultdict(list)
+    portals = [((p[0] + p[4]) / 2, (p[1] + p[5]) / 2, float(e['y0']), math.hypot(p[4] - p[0], p[5] - p[1]) / 2)
+               for e in walls if e.get('k') == 'portal' and e.get('thru') for p in [e['p']]]
+    near = lambda x, z: min(((math.hypot(q[0] - x, q[1] - z), q) for q in portals), default=(math.inf, None))
+    tunnels = []
     for e in walls:
-        if e.get('k') == 'portal' and e.get('thru') and isinstance(e.get('id'), int):
-            p = e['p']
-            portals[e['id']].append(((p[0] + p[4]) / 2, (p[1] + p[5]) / 2, float(e['y0']),
-                                     math.hypot(p[4] - p[0], p[5] - p[1]) / 2))
+        if e.get('k') == 'barrel':
+            P = np.array(e['p'], float).reshape(-1, 4)
+            # how far beside its axis a way may run: in a wide one a pavement does (w16, Fraisse)
+            reach = 2.2 if e['open'][0] < 10 else e['open'][0] / 2 - 1.0
+            tunnels.append((LineString(P[:, :2]), np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]), P[:, 2], reach))
     mouths, done = [], []
+    stairs = [w for w in ways if w['kind'] == 'steps' and len(w['x']) > 1]
     for w in ways:
-        ps = portals.get(w['osm']['id'])
-        if not w['tunnel'] or not ps or len(ps) < 2 or len(w['x']) < 2:
-            continue
-        ends = []
-        for k in (0, len(w['x']) - 1):
-            d, best = min((math.hypot(q[0] - w['x'][k], q[1] - w['z'][k]), q) for q in ps)
-            ends.append(best if d < 4.0 else None)
-        if None in ends or ends[0] is ends[1]:
+        if not w['tunnel'] or len(w['x']) < 2:
             continue
         x, z = np.array(w['x'], float), np.array(w['z'], float)
-        cum = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(z)))])
-        ya, yb = ends[0][2], ends[1][2]
-        w['ys'] = [float(v) for v in ya + (yb - ya) * cum / max(cum[-1], 1e-6)]
+        # (the way has sharp corners, the barrel round ones)
+        t = next((t for t in tunnels if all(t[0].distance(Point(px, pz)) < t[3] for px, pz in zip(x, z))), None)
+        if t is None:
+            continue
+        w['ys'] = [float(np.interp(t[0].project(Point(px, pz)), t[1], t[2])) for px, pz in zip(x, z)]
         w['grade'] = True
-        for (mx, mz, y0, half), (k, k2) in zip(ends, ((0, 1), (len(x) - 1, len(x) - 2))):
+        w['indoor'] = False   # (a covered sidewalk one can ride through: Fraisse)
+        for k, k2 in ((0, 1), (len(x) - 1, len(x) - 2)):
+            d, end = near(x[k], z[k])
+            if d >= 4.0:
+                continue  # it goes on underground
+            if any(math.hypot(x[k] - q['x'][e], z[k] - q['z'][e]) < 0.5 for q in stairs for e in (0, -1)):
+                continue  # a flight of steps begins there (w17, Escaliers du Marche): it has its own shape, no street eases down to it
+            mx, mz, y0, half = end
             ux, uz = x[k] - x[k2], z[k] - z[k2]
             ul = math.hypot(ux, uz) or 1.0
             ux, uz = ux / ul, uz / ul
             yB = float(hf.h(mx + ux * MOUTH_RUN, mz + uz * MOUTH_RUN))
             mouths.append([r2(mx), r2(mz), round(ux, 4), round(uz, 4), r2(half), r2(MOUTH_RUN), r2(y0), r2(yB)])
-        done.append({'id': w['osm']['id'], 'name': w['name'], 'y0': [r2(ya), r2(yb)], 'length': r1(cum[-1])})
+        done.append({'id': w['osm']['id'], 'name': w['name'], 'y0': [r2(w['ys'][0]), r2(w['ys'][-1])], 'length': r1(np.hypot(np.diff(x), np.diff(z)).sum())})
+    # a mouth that stays closed (w15): the street in front of it ends at its headwall just the same (Riponne car park: the
+    # asphalt at the end of the entrance climbed the hill behind it and stood in the opening)
+    for e in walls:
+        if e.get('k') == 'portal' and not e.get('thru') and e['open'][0] > 3:
+            ax, az, bx, bz = e['p'][0], e['p'][1], e['p'][4], e['p'][5]
+            L = math.hypot(bx - ax, bz - az) * e['s']
+            mx, mz, ux, uz = (ax + bx) / 2, (az + bz) / 2, -(bz - az) / L, (bx - ax) / L   # towards the low side: out of the hill
+            yB = float(hf.h(mx + ux * MOUTH_RUN, mz + uz * MOUTH_RUN))
+            mouths.append([r2(mx), r2(mz), round(ux, 4), round(uz, 4), r2(abs(L) / 2), r2(MOUTH_RUN), r2(e['y0']), r2(yB)])
+    # A passage beside a road tunnel comes out at the foot of the wall that holds the hill, and what lies straight before it is
+    # that hill: the street in front rises like the one next to it (w16, Fraisse: its pavement climbed 3 m in front of the mouth)
+    for m in mouths:
+        big = [o for o in mouths if o[4] > 2 * m[4] and math.dist(o[:2], m[:2]) < o[4] + m[4] + 2 and o[2] * m[2] + o[3] * m[3] > 0.98]
+        if big:
+            m[7] = r2(m[6] + big[0][7] - big[0][6])
     report['tunnelGrades'] = done
     print('tunnel grades:', done)
     return mouths
@@ -1277,31 +1578,18 @@ def main():
     hf = Heightfield()
     elements = load_osm()
     ovt, n_ovt = load_overture()
-    ways = select_ways(elements)
+    ways = deck_parts(select_ways(elements))
     for w in ways:
         classify(w)
-        prof = PROFILE.get(w['osm']['id'])
-        if prof:
-            # vertices at every profile break (unique pseudo node ids: 9e12 + way id * 100 + k)
-            xs, zs = np.asarray(w['x'], float), np.asarray(w['z'], float)
-            cum = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xs), np.diff(zs)))])
-            nx_, nz_, nn = [xs[0]], [zs[0]], [w['nodes'][0]]
-            for i in range(1, len(xs)):
-                for k, (sb, _) in enumerate(prof):
-                    if cum[i - 1] + 0.5 < sb < cum[i] - 0.5:
-                        f = (sb - cum[i - 1]) / (cum[i] - cum[i - 1])
-                        nx_.append(xs[i - 1] + (xs[i] - xs[i - 1]) * f); nz_.append(zs[i - 1] + (zs[i] - zs[i - 1]) * f)
-                        nn.append(int(9e12) + w['osm']['id'] * 100 + k)
-                nx_.append(xs[i]); nz_.append(zs[i]); nn.append(w['nodes'][i])
-            w['x'], w['z'], w['nodes'] = np.array(nx_), np.array(nz_), nn
     # Overture enrichment / cross-check
     oc = collections.Counter()
     for w in ways:
         t = w['tags']
+        fixed = (WIDTHS[w['osm']['id']], 'photo') if w['osm']['id'] in WIDTHS else None
         o = ovt.get(w['osm']['id'])
         if not o:
             oc['osm ways without an Overture segment'] += 1
-            w['width'], w['wsrc'] = way_width(w['kind'], t)
+            w['width'], w['wsrc'] = fixed or way_width(w['kind'], t)
             w['name'], w['surface'] = t.get('name'), t.get('surface')
             continue
         oc['osm ways matched to Overture'] += 1
@@ -1313,7 +1601,7 @@ def main():
         if not w['surface'] and o['surface'] and o['surface'] != 'unknown':
             w['surface'] = o['surface']
             oc['surfaces filled from Overture'] += 1
-        w['width'], w['wsrc'] = way_width(w['kind'], t, o['width'])
+        w['width'], w['wsrc'] = fixed or way_width(w['kind'], t, o['width'])
         if w['wsrc'] == 'overture:width':
             oc['widths filled from Overture'] += 1
         if ('is_bridge' in o['flags']) != w['bridge']:
@@ -1322,20 +1610,18 @@ def main():
             oc['tunnel flag disagreements'] += 1
         if o['class'] and o['class'] != w['kind'] and not (o['class'] == 'unknown'):
             oc['class differs (osm vs overture)'] += 1
+    for w in ways:
+        if w.get('survey') and surveyed.DECKS[w['osm']['id']].get('width'):
+            w['width'], w['wsrc'] = float(surveyed.DECKS[w['osm']['id']]['width']), 'survey'
     wids = {w['osm']['id'] for w in ways}
     oc['overture road segments (whole extract)'] = n_ovt
     oc['overture-referenced OSM ways absent from our OSM core set'] = 0
     report['overture'] = dict(oc)
     report['widthSources'] = dict(collections.Counter(w['wsrc'] for w in ways))
 
+    surveyed.separate(ways, hf, report)
     groups, approaches = bridge_heights(ways, hf, report)
-    for w in ways:
-        prof = PROFILE.get(w['osm']['id'])
-        if prof and w.get('ys') is not None:
-            xs, zs = np.asarray(w['x'], float), np.asarray(w['z'], float)
-            cum = np.concatenate([[0], np.cumsum(np.hypot(np.diff(xs), np.diff(zs)))])
-            w['ys'] = [float(v) for v in np.interp(cum, [a for a, _ in prof], [b for _, b in prof])]
-    structures, decks = bridge_structures(ways, groups, elements, hf, report)
+    structures, decks, solids = bridge_structures(ways, groups, elements, hf, report)
     approaches = bridge_fix.fix_ends(ways, approaches, hf, report)
     # an approach must start at its deck's end height: where the deck was levelled elsewhere (Bessières
     # north sidewalk 919950620 at 509.4, its street 5 m up at 514.7: QA w10 oldtown-11, the terrain
@@ -1360,6 +1646,7 @@ def main():
     bridge_fix.clamp_decks(structures, decks, hf, report)
     bridge_fix.flare_joints(structures, decks, report)
     bridge_fix.postprocess(structures, ways, hf, report)
+    bridge_fix.split_notched(structures, decks)
     bridge_fix.end_seams(ways, hf, report, approaches)
     # outline bridges (OSM man_made=bridge area) whose deck ends above / below the street beyond it: the DTM
     # has the abutment cliff right at the end (Grand-Pont west end: deck 492.4, Rue du Grand-Pont 491.3:
@@ -1472,7 +1759,7 @@ def main():
         'bounds': BOUNDS, 'ways': out_ways})
     report['indoorDropped'] = dropped_indoor
     sizes['bridges.json'] = write_json(os.path.join(OUT, 'bridges.json'), {
-        'version': 1, 'structures': structures, 'decks': decks})
+        'version': 1, 'structures': structures, 'decks': decks, 'solids': solids})
     if '--bridges-only' in sys.argv:  # bridges.json + roads.json (ys) only; keep areas/render as they are
         report['sizes'] = sizes
         with open(os.path.join(REPORT, 'pipeline.json'), 'w') as f:

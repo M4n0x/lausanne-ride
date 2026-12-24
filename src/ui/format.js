@@ -57,6 +57,7 @@ const LABELS = {
   buildings: 'Buildings', roads: 'Streets and bridges', trees: 'Trees', water: 'The lake',
   docks: 'Bike docks', sky: 'Sky and light', horizon: 'The Alps', props: 'Street furniture',
   landmarks: 'Landmarks', audio: 'Sound', flyover: 'Flight path',
+  warmup: 'Warming up the graphics',
 };
 export function progressLabel(raw) {
   if (!raw) return '';

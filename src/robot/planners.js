@@ -18,13 +18,13 @@ export function clearNearestNode(graph, world, x, z, y, maxDist = 60) {
     if (d <= maxDist) cands.push([d, j]);
   });
   cands.sort((a, b) => a[0] - b[0]);
-  for (const [d, j] of cands.slice(0, 12)) {
+  // a node on the bridge above (or in the street below) is not a start: the bike cannot get there from here
+  const level = cands.filter(([d, j]) => Math.abs(graph.nodeY(j) - y) <= 0.6 * d + 1);
+  for (const [d, j] of level.slice(0, 12)) {
     const n = graph.nodes[j];
-    if (d < 1) return j;
-    if (Math.abs(graph.nodeY(j) - y) > 0.6 * d + 1) continue;
-    if (!world || !world.raycast(x, z, n.x - x, n.z - z, d, y + 0.1)) return j;
+    if (d < 1 || !world || !world.raycast(x, z, n.x - x, n.z - z, d, y + 0.1)) return j;
   }
-  return cands.length ? cands[0][1] : graph.nearestNode(x, z);
+  return level.length ? level[0][1] : cands.length ? cands[0][1] : graph.nearestNode(x, z);
 }
 
 /** Lead-in from the bike to a node (off-road) if it is more than 2 m away. */

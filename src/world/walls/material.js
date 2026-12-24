@@ -3,7 +3,7 @@
 // materials; the geometry only adds aWall (buildWallArrays). Owner: walls.
 //
 // aWall = (m above the ground at the foot, m below the top, the wall's seed); y < 0: a coping, a cap or a tunnel.
-export const WALL_KEY = 'walls-weather-3';
+export const WALL_KEY = 'walls-weather-4';
 
 const COMMON = /* glsl */ `
 varying vec3 vWall;
@@ -28,6 +28,13 @@ vec2 wLeaf(vec2 p, float pw) {
     if (e < 0.5 && z > o.y) o = vec2((0.62 + 0.62 * r2) * (0.92 + q.x * 0.7) * (1.0 - 0.35 * smoothstep(0.34, 0.5, e)), z);
   }
   return mix(vec2(0.8, 0.5), o, a);
+}
+// clumps of leaves: three layers turned against each other, the finer ones pushed about by the coarser. (w17: one straight layer
+// showed its cells across a street, squares of 70 cm)
+float wTuft(vec2 p, float pw) {
+  float a = wN(mat2(0.8, 0.6, -0.6, 0.8) * p * 1.3 + 20.0), b = wN(mat2(0.36, 0.93, -0.93, 0.36) * p * 3.1 + a * 1.6);
+  float c = mix(0.5, wN(mat2(0.6, -0.8, 0.8, 0.6) * p * 7.7 + b * 1.3), 1.0 - smoothstep(0.05, 0.16, pw));
+  return smoothstep(0.14, 0.86, a * 0.40 + b * 0.34 + c * 0.26);
 }
 float gWallIvy = 0.0, gWallBump = 0.0, gWallDamp = 0.0;
 `;
@@ -67,8 +74,8 @@ if (vWall.y > -0.5) {
   if (ivy > 0.0 || cover > -0.12) {
     c *= 1.0 - 0.45 * smoothstep(-0.12, 0.0, cover);            // the wall in the shade beside the leaves
     vec2 leaf = wLeaf(wp, pw);
-    float tuft = wN(wp * 1.4 + 20.0);
-    vec3 lc = mix(vec3(0.026, 0.066, 0.015), vec3(0.082, 0.140, 0.030), smoothstep(0.05, 0.95, tuft * 0.45 + n1 * 0.55)) * leaf.x * (0.76 + 0.48 * tuft);
+    float tuft = wTuft(wp, pw);
+    vec3 lc = mix(vec3(0.024, 0.056, 0.014), vec3(0.070, 0.116, 0.027), smoothstep(0.05, 0.95, tuft * 0.45 + n1 * 0.55)) * leaf.x * (0.66 + 0.60 * tuft);
     c = mix(c, lc, ivy);
     gWallBump = ivy * (0.05 + tuft * 0.16 + leaf.y * min(0.012, pw * 0.5)); // (a slope of 0.5 at most between two leaves)
   }

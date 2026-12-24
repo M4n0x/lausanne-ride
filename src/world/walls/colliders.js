@@ -3,6 +3,7 @@
 // tunnel floor and side walls (CollisionWorld.addTunnel). Bank / OSM walls stop just under their coping, so a rider on the high
 // ground rolls over the edge (and drops); drop walls carry a parapet and block from both sides.
 import { parseWalls, WALLS_FILE } from './format.js';
+import { neighbours, outside } from './junction.js';
 
 export async function registerColliders(world, { assets }) {
   let walls;
@@ -14,7 +15,11 @@ export async function registerColliders(world, { assets }) {
   let n = 0, tunnels = 0;
   for (const w of walls) {
     if (w.kind === 'barrel') { // w13: a rideable floor under the hill, solid side walls (physics/collision.js addTunnel)
-      if (world.addTunnel) { world.addTunnel(tunnelAxis(w.pts), w.open?.[0] ?? 7, { id: 'walls:tunnel', wallCut: TUN_EXT }); tunnels++; }
+      const room = neighbours(w, walls);
+      if (world.addTunnel) {
+        world.addTunnel(tunnelAxis(w.pts, world.hf), w.open?.[0] ?? 7, { id: 'walls:tunnel', wallCut: TUN_EXT, parts: room.length ? (...s) => outside(...s, room) : null });
+        tunnels++;
+      }
       continue;
     }
     const lip = w.kind === 'drop' || w.kind === 'portal' ? 0 : 0.25;
@@ -34,12 +39,14 @@ export async function registerColliders(world, { assets }) {
 // far as the ground shader cuts the terrain ramp out of the mouth (ground-shader.js uHoleC: 2.9 m).
 export const TUN_EXT = 2.9;
 
-/** Barrel points → tunnel axis [{x, z, y: floor, top: ceiling}], each end extended TUN_EXT along its slope. */
-export function tunnelAxis(pts) {
+/** Barrel points → tunnel axis [{x, z, y: floor, top: ceiling}], each end extended TUN_EXT outwards, there down (or up) to
+ *  the street (`ground`), as the drawn road runs (roads/build.js mouthField); along its own slope without ground. */
+export function tunnelAxis(pts, ground = null) {
   const P = pts.map((p) => ({ x: p.x, z: p.z, y: p.yb, top: p.yt }));
   const ext = (a, b) => { // a: end point, b: its neighbour
     const L = Math.hypot(a.x - b.x, a.z - b.z) || 1, f = TUN_EXT / L;
-    return { x: a.x + (a.x - b.x) * f, z: a.z + (a.z - b.z) * f, y: a.y + (a.y - b.y) * f, top: a.top + (a.top - b.top) * f };
+    const x = a.x + (a.x - b.x) * f, z = a.z + (a.z - b.z) * f, y = a.y + (a.y - b.y) * f, g = ground?.getHeight(x, z);
+    return { x, z, y: Math.abs(g - y) < 0.6 ? g : y, top: a.top + (a.top - b.top) * f };
   };
   const n = P.length;
   return [ext(P[0], P[1]), ...P, ext(P[n - 1], P[n - 2])];

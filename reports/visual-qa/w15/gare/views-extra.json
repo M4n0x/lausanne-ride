@@ -1,0 +1,37 @@
+[
+  {
+    "name": "ex-ouchy-north-mouth",
+    "teleport": [-64.0, -175.0, -2.915],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "ex-ouchy-inside",
+    "teleport": [-71.0, -148.0, -2.915],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2000
+  },
+  {
+    "name": "ex-ouchy-south-mouth",
+    "teleport": [-79.0, -112.0, 0.22],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2000
+  },
+  {
+    "name": "ex-fraisse-ped-south",
+    "cam": [-576, 440.5, -298, -564, 441.5, -338],
+    "wait": 1500
+  },
+  {
+    "name": "ex-rider-front",
+    "teleport": [-365.0, -344.0, -1.355],
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h); __game.setCamera(s.x + fx*2.3 + rx*0.9, s.y + 1.05, s.z + fz*2.3 + rz*0.9, s.x, s.y + 0.75, s.z); })()",
+    "wait": 1500
+  },
+  {
+    "name": "ex-p046-reverse",
+    "teleport": [-399.2, -315.0, -1.35],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1500
+  }
+]

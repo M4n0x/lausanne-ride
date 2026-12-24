@@ -75,6 +75,33 @@ test('Hôtel de Ville part-hide (§5.6): ring, shell, deep build', () => {
   assert.ok(deep.near.triangles <= 250_000 && deep.far.triangles <= 40_000);
 });
 
+test('Passage de l\'Hôtel de Ville: open through the first bay of the arcade gallery, no wall across the exit (w17)', () => {
+  const { frame, passages } = data.hdv;
+  assert.equal(passages.length, 1);
+  const F = makeFrame(frame.o, frame.t, frame.n), B = buildAll(data, hf, { deep: true }).hdv.near;
+  // walls crossed on the way from the passage (c −4) out to the square (c +1), 1.2 m over the ground, at u
+  const crossed = (u) => {
+    const a = F(u, 492.2, -4), b = F(u, 492.2, 1), d = b.map((v, k) => v - a[k]);
+    let n = 0;
+    for (const P of Object.values(B.parts)) {
+      const pos = P.pos.array ?? P.pos, idx = P.idx?.array ?? P.idx;
+      const count = P.idx ? P.idx.length ?? P.ni : pos.length / 3;
+      for (let i = 0; i + 2 < count; i += 3) {
+        const v = [0, 1, 2].map((k) => { const j = 3 * (idx ? idx[i + k] : i + k); return [pos[j], pos[j + 1], pos[j + 2]]; });
+        const e1 = v[1].map((q, k) => q - v[0][k]), e2 = v[2].map((q, k) => q - v[0][k]), s = a.map((q, k) => q - v[0][k]);
+        const x = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+        const h = x(d, e2), det = dot(e1, h);
+        if (Math.abs(det) < 1e-9) continue;
+        const w1 = dot(s, h) / det, q = x(s, e1), w2 = dot(d, q) / det, t = dot(e2, q) / det;
+        if (w1 >= 0 && w2 >= 0 && w1 + w2 <= 1 && t > 0 && t < 1) n++;
+      }
+    }
+    return n;
+  };
+  assert.equal(crossed(1.76), 0, 'through the first arch');
+  assert.ok(crossed(1.76 + frame.len / 7) > 0, 'the next bay keeps its back wall');
+});
+
 test('portico ceiling and perron', () => {
   const F = makeFrame(data.rumine.frame.o, data.rumine.frame.t, data.rumine.frame.n);
   const ceil = porticoCeiling(F, data.rumine);

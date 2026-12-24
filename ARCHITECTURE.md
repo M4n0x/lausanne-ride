@@ -100,7 +100,8 @@ so at full resolution the physics ground equals the rendered ground.
 ### 5.1 Boot sequence (main.js)
 loading screen → heightfield → `CollisionWorld` (+ map-edge walls) → **all layers' `load()` and all
 `registerColliders()` in parallel** → fallbacks (debug terrain / default lights if those layers
-are stubs) → spawn → player → HUD → flyover → `__game.ready = true` → state `flyover` → `ride`.
+are stubs) → spawn → player → HUD → flyover → first frames behind the loading screen until the driver has caught up
+(core/first-frames.js, at most 4 s) → `__game.ready = true` → state `flyover` → `ride`.
 
 Wave-4 boot (perf): `index.html` starts `terrain/meta.json` → height file before any module runs
 (`window.__caPreload`); `src/core/preload.js` prefetches every layer's data into the `assets` request
@@ -132,7 +133,8 @@ heightfield, collision                    // Heightfield, CollisionWorld
 params                                    // parsed URL params (layers, cam, spawn, robot, quality, debug)
 quality { shadows, pixelRatio, preset }   // 'high' | 'low'
 focus: THREE.Vector3                      // point of interest for LOD/streaming/shadows (player or flyover target)
-time, state                               // 'loading'|'flyover'|'ride'|'paused'|'debug'
+time, state                               // 'loading'|'warmup'|'flyover'|'ride'|'paused'|'debug' (warmup: first visit only, late layers
+                                          //   load while the driver makes its shaders behind the loading screen; nothing moves)
 layers { name -> instance }
 spawn {x,z,heading,label} | null          // set by docks layer during load (start dock: Ouchy, by the lake)
 docks [] , roads (parsed roads.json) | null, sun (DirectionalLight) | null
@@ -177,6 +179,10 @@ export default {
 - Depth: the renderer uses `reversedDepthBuffer: true` (float depth where available), near plane
   0.25–40 m (adaptive), far 60 km. Don't write gl_FragDepth / set gl_Position.z by hand; no
   logarithmic depth. Coplanar decals: use polygonOffset or a small lift, not a depth hack.
+- What hides behind houses must not be shaded (w17). A material with `discard` or alpha test shades everything it covers, seen or
+  not: keep it on the few triangles that need it (the ground splits off the triangles beside tunnel mouths and metro stairs:
+  `splitAtHoles` in `src/world/terrain/ground-shader.js`). And don't leave the order to three.js, which sorts opaque objects by
+  the order in which their materials were made: the ground is drawn last of all opaque things (`renderOrder` 1.5, streets 1).
 
 ### 5.4 Collider contract (`src/world/<name>/colliders.js`)
 ```js

@@ -9,11 +9,11 @@ export const NAVY = '#1d2f7e';
 
 export function signKey(name, lines) { return `${name}|${lines.join(',')}`; }
 /** key of the band over an entrance (its `sign` = a special one: 'metro', 'ouchy'), null where there is none */
-export function bandKey(e) { return e.kind === 'totem' || e.kind === 'station' ? null : `${e.sign ?? signKey(e.name, e.lines)}|wide`; }
+export function bandKey(e) { return e.underpass || e.kind === 'totem' || e.kind === 'station' ? null : `${e.sign ?? signKey(e.name, e.lines)}|wide`; }
 /** every tile the data needs, in atlas order */
 export function signKeys(data) {
   const S = new Set();
-  for (const e of [...(data.entrances || []), ...(data.stairwells || [])]) { S.add(signKey(e.name, e.lines)); const b = bandKey(e); if (b) S.add(b); if (e.canopy?.length) S.add('metro|wide'); }
+  for (const e of [...(data.entrances || []), ...(data.stairwells || [])]) { if (e.underpass) continue; S.add(signKey(e.name, e.lines)); const b = bandKey(e); if (b) S.add(b); if (e.canopy?.length) S.add('metro|wide'); }
   return [...S];
 }
 const isBand = (key) => key.endsWith('|wide');

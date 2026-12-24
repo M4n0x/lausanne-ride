@@ -550,6 +550,18 @@ export function createCrowd(ctx, buf, { cap = 600, clips, stride = () => 1.4, ma
           tx = -fz * push; tz = fx * push;
           if (along < 5 && c.mode[i] === M.WALK) stop = true;
         }
+      } else if (d2 < 25 && c.mode[i] === M.WALK && !(Math.abs(P.y - c.y[i]) > 2)) {
+        // a standing rider is an obstacle: walk round them, on the side the path already passes. Measured from the
+        // path itself (without the step aside), so the way round holds until the bike is behind
+        const fx = Math.sin(hT[i]), fz = -Math.cos(hT[i]);
+        const px = dodX[i] - rx, pz = dodZ[i] - rz;
+        const ahead = px * fx + pz * fz, right = pz * fx - px * fz; // the rider from the walker's path
+        const across = Math.abs(Math.sin(P.heading - hT[i]));       // 1: the bike stands across the way
+        const room = 0.75 + 0.6 * across - Math.abs(right);
+        if (ahead > -1.2 && ahead < 4 && room > 0) {
+          const push = right > 0 ? -room : room;
+          tx = -fz * push; tz = fx * push;
+        }
       }
     }
     // step aside while threatened (~1.3 m/s sideways at most), drift back to the path when clear

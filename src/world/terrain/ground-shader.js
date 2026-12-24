@@ -45,8 +45,8 @@ float terrNoise(vec2 p) {
 }
 // w12: through-barrels of short road tunnels (walls layer): terrain inside them is discarded, so the barrel
 // and the far mouth show. Per segment: (ax, az, bx, bz), (half width, ceiling at a, ceiling at b, height),
-// (reach past a, reach past b (m), -, -): at the barrel's ends the hole reaches one grid diagonal out of the
-// mouth, there only above the road (the grid triangle from the road to the hilltop rose in front of it)
+// (reach past a, reach past b (m), 1 = there only what is steep, -): at a mouth the hole reaches one grid diagonal out,
+// there only above the road (from far the coarse grid's step up to the hill rises in front of it)
 #define HOLE_MAX 20
 uniform vec4 uHoleA[HOLE_MAX], uHoleB[HOLE_MAX], uHoleC[HOLE_MAX];
 uniform int uHoleN;
@@ -263,9 +263,14 @@ vec4 gPitch(float k, vec2 p, float pw) {
 `;
 
 // Fragment body inserted after <map_fragment>. Declares gBumpH (used after normal_fragment_maps).
-const HOLE_SLOTS = 20; // = HOLE_MAX
+const HOLE_MAX = 20;            // slots of one ground material (#define HOLE_MAX above): only the holes it can show
+export const HOLE_SLOTS = 64;   // holes on the whole map
 const MAP = /* glsl */ `
 #ifdef TERR_HOLES
+vec3 hFace = cross(dFdx(vTerrWorld), dFdy(vTerrWorld));
+// the coarse grid's step up the hill in front of a mouth; near the camera the ground is cut at the headwall (walls/cut.js)
+// and what is steep there closes a gap beside it. Right at the headwall it is the cut itself (the data is rounded: w16, Fraisse)
+bool hTilt = abs(hFace.y) < 0.6 * length(hFace), hFar = distance(vTerrWorld, cameraPosition) > 120.0;
 for (int k = 0; k < HOLE_MAX; k++) {
   if (k >= uHoleN) break;
   vec2 ha = uHoleA[k].xy, hd = uHoleA[k].zw - ha;
@@ -275,7 +280,10 @@ for (int k = 0; k < HOLE_MAX; k++) {
   float hc = mix(uHoleB[k].y, uHoleB[k].z, clamp(ht, 0.0, 1.0));
   bool hin = ht >= 0.0 && ht <= 1.0;
   bool hout = (ht < 0.0 && -ht * hl < uHoleC[k].x) || (ht > 1.0 && (ht - 1.0) * hl < uHoleC[k].y);
-  if ((hin || (hout && vTerrWorld.y > hc - uHoleB[k].w + 0.15)) && dot(hq, hq) < uHoleB[k].x * uHoleB[k].x && vTerrWorld.y < hc) discard;
+  // in front of a road tunnel only that step goes (uHoleC.z): the street there climbs or falls, and where it was cut the sky showed
+  if (hout) hout = (hTilt && (hFar || max(-ht, ht - 1.0) * hl < 0.15)) || (uHoleC[k].z < 0.5 && vTerrWorld.y > hc - uHoleB[k].w + 0.15);
+  if (hout) hout = vTerrWorld.y > hc - uHoleB[k].w;
+  if ((hin || hout) && dot(hq, hq) < uHoleB[k].x * uHoleB[k].x && vTerrWorld.y < hc) discard;
 }
 #endif
 float gBumpH = 0.0;
@@ -630,6 +638,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
 
 const NORMAL = /* glsl */ `
 #ifdef TERR_NEAR
+vec3 gFace = normal; // the ground's own direction, before scans and relief
 if (gNk > 0.0) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * gNW) * faceDirection, gNk));
 {
   vec2 dH = vec2(dFdx(gBumpH), dFdy(gBumpH));
@@ -641,7 +650,19 @@ if (gNk > 0.0) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * gNW) 
     normal = gPerturb(-vViewPosition, normal, dH, faceDirection);
   }
 }
+#if NUM_DIR_LIGHTS > 0
+{ // relief never catches the sun on ground that is turned away from it (the edges of the ivy glowed white in the shade)
+  vec3 sunV = directionalLights[0].direction;
+  float own = dot(gFace, sunV), lift = dot(normal, sunV) - max(own, 0.0);
+  if (lift > 0.0 && own < 0.25) normal = normalize(normal - sunV * lift * (1.0 - smoothstep(0.0, 0.25, own)));
+}
+#endif
 #endif`;
+
+// (w17) The ground may stand up to 3 cm over the paving laid on it (roads/drape.js). Further off the paving's own depth bias
+// hides that, in the 5 m before the camera dark or green triangles showed in paths. So the ground lies 7 cm further from the
+// eye than it is: in the depth buffer only, nothing moves on the screen. (Clip space z = A·z + B, w = −z; B = [3][2].)
+const BACK = 'gl_Position.z -= projectionMatrix[3][2] * 0.07 / (max(gl_Position.w, 0.5) + 0.07);';
 
 /**
  * Patch a MeshStandardMaterial for terrain. `uniforms` = shared uniform objects (grading + ground);
@@ -650,28 +671,70 @@ if (gNk > 0.0) normal = normalize(mix(normal, normalize(mat3(viewMatrix) * gNW) 
 export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    if (material.userData?.holes) Object.assign(shader.uniforms, material.userData.holes);
     if (material.userData?.holes) shader.defines = { ...(shader.defines || {}), TERR_HOLES: '' };
     if (near) shader.defines = { ...(shader.defines || {}), TERR_NEAR: '' };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWorld;\nvarying vec3 vTerrN;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvTerrWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTerrN = normalize(mat3(modelMatrix) * objectNormal);');
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvTerrWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTerrN = normalize(mat3(modelMatrix) * objectNormal);\n' + BACK);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${MAP}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v21-near' : 'terrain-ground-v21-far') + (material.userData?.holes ? '-holes' : '');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v25-near' : 'terrain-ground-v25-far') + (material.userData?.holes ? '-holes' : '');
   return material;
 }
 
-/** Does any terrain hole (tunnel, metro stairs) touch this rectangle? Only those chunks run the hole loop and its discard. */
-export function hasHole(uniforms, e, margin = 8) {
+/**
+ * The terrain holes (tunnels, open stairs) that touch any of these rectangles, as the uniforms of one ground
+ * material, or null. Only those materials run the hole loop and its discard, each over its own few holes (w15), so a
+ * new well costs nothing anywhere else.
+ */
+export function holesIn(uniforms, rects, margin = 8) {
+  const own = [];
   for (let k = 0; k < uniforms.uHoleN.value; k++) {
     const a = uniforms.uHoleA.value[k], m = margin + uniforms.uHoleB.value[k].x;
-    if (Math.max(a.x, a.z) + m > e.x0 && Math.min(a.x, a.z) - m < e.x1 && Math.max(a.y, a.w) + m > e.z0 && Math.min(a.y, a.w) - m < e.z1) return true;
+    if (rects.some((e) => Math.max(a.x, a.z) + m > e.x0 && Math.min(a.x, a.z) - m < e.x1 && Math.max(a.y, a.w) + m > e.z0 && Math.min(a.y, a.w) - m < e.z1)) own.push(k);
   }
-  return false;
+  if (!own.length) return null;
+  if (own.length > HOLE_MAX) console.warn(`[ground] ${own.length} terrain holes in one chunk, ${HOLE_MAX} slots`);
+  const pick = (u) => ({ value: Array.from({ length: HOLE_MAX }, (_, i) => u.value[own[i] ?? own[0]]) });
+  return { uHoleA: pick(uniforms.uHoleA), uHoleB: pick(uniforms.uHoleB), uHoleC: pick(uniforms.uHoleC), uHoleN: { value: Math.min(own.length, HOLE_MAX) } };
+}
+
+/**
+ * Split the triangles of a ground mesh: [those no hole of `holes` (holesIn) can touch, the others], or null when none is near one.
+ * Only the others need the material that discards. The graphics card cannot know what a discarding surface hides before it has
+ * shaded it, so with whole 250 m squares in that material it shaded all the ground behind the houses too (w17: 25 squares, 4 ms at the Flon).
+ */
+export function splitAtHoles(positions, indices, holes, eps = 0.05) {
+  const H = [];
+  for (let k = 0; k < holes.uHoleN.value; k++) {
+    const a = holes.uHoleA.value[k], b = holes.uHoleB.value[k], c = holes.uHoleC.value[k];
+    const L = Math.max(Math.hypot(a.z - a.x, a.w - a.y), 1e-3), dx = (a.z - a.x) / L, dz = (a.w - a.y) / L;
+    H.push({ x: a.x, z: a.y, dx, dz, t0: -c.x - eps, t1: L + c.y + eps, w: b.x + eps, top: Math.max(b.y, b.z) + eps });
+  }
+  const n = indices.length / 3, near = new Uint8Array(n), P = positions;
+  let count = 0;
+  for (let q = 0; q < n; q++) {
+    const i = indices[q * 3] * 3, j = indices[q * 3 + 1] * 3, k = indices[q * 3 + 2] * 3;
+    const low = Math.min(P[i + 1], P[j + 1], P[k + 1]);
+    for (const h of H) {
+      if (low > h.top) continue;
+      const ti = (P[i] - h.x) * h.dx + (P[i + 2] - h.z) * h.dz, tj = (P[j] - h.x) * h.dx + (P[j + 2] - h.z) * h.dz, tk = (P[k] - h.x) * h.dx + (P[k + 2] - h.z) * h.dz;
+      if (Math.max(ti, tj, tk) < h.t0 || Math.min(ti, tj, tk) > h.t1) continue;
+      const si = (P[i + 2] - h.z) * h.dx - (P[i] - h.x) * h.dz, sj = (P[j + 2] - h.z) * h.dx - (P[j] - h.x) * h.dz, sk = (P[k + 2] - h.z) * h.dx - (P[k] - h.x) * h.dz;
+      if (Math.max(si, sj, sk) < -h.w || Math.min(si, sj, sk) > h.w) continue;
+      near[q] = 1; count++;
+      break;
+    }
+  }
+  if (!count) return null;
+  const rest = new indices.constructor((n - count) * 3), cut = new indices.constructor(count * 3);
+  for (let q = 0, r = 0, c = 0; q < n; q++) for (let v = 0; v < 3; v++) { if (near[q]) cut[c++] = indices[q * 3 + v]; else rest[r++] = indices[q * 3 + v]; }
+  return [rest, cut];
 }
 
 /** Uniform objects for patchGroundMaterial (share one set across all chunks). */
@@ -716,11 +779,22 @@ export async function loadGroundHoles(assets, uniforms) {
     for (const w of wj?.walls ?? []) {
       if (w.k !== 'barrel') continue;
       const p = w.p, hw = (w.open?.[0] ?? 7) / 2 + 0.05;
-      for (let k = 0; k + 7 < p.length && n < HOLE_SLOTS; k += 4, n++) {
+      for (let k = 0; k + 7 < p.length; k += 4) {
+        if (w.dig && !w.dig.includes(k / 4)) continue; // deep under the hill
+        if (n >= HOLE_SLOTS) { console.warn('[ground] out of terrain hole slots'); break; }
         uniforms.uHoleA.value[n].set(p[k], p[k + 1], p[k + 4], p[k + 5]);
         uniforms.uHoleB.value[n].set(hw, p[k + 3] + 0.05, p[k + 7] + 0.05, (w.open?.[1] ?? 4.5) + 0.05);
-        uniforms.uHoleC.value[n].set(k === 0 ? 2.9 : 0, k + 8 >= p.length ? 2.9 : 0, 0, 0);
+        uniforms.uHoleC.value[n++].set(k === 0 ? 2.9 : 0, k + 8 >= p.length ? 2.9 : 0, 1, 0);
       }
+    }
+    // w15: a mouth that stays closed shows the first d m of its tunnel
+    for (const w of wj?.walls ?? []) {
+      if (w.k !== 'portal' || w.thru || !w.open || w.y0 == null || n >= HOLE_SLOTS) continue;
+      const p = w.p, e = p.length - 4, L = Math.hypot(p[e] - p[0], p[e + 1] - p[1]), x = (p[0] + p[e]) / 2, z = (p[1] + p[e + 1]) / 2;
+      const D = (w.d || 3) * w.s, ix = ((p[e + 1] - p[1]) / L) * D, iz = (-(p[e] - p[0]) / L) * D, top = w.y0 + w.open[1] + 0.05; // into the hill
+      uniforms.uHoleA.value[n].set(x, z, x + ix, z + iz);
+      uniforms.uHoleB.value[n].set(w.open[0] / 2 + 0.05, top, top, w.open[1] + 0.05);
+      uniforms.uHoleC.value[n++].set(2.9, 0, 1, 0);
     }
     uniforms.uHoleN.value = n;
   } catch (err) { console.warn('[ground] no tunnel holes', err); }
@@ -742,19 +816,25 @@ export async function loadGroundHoles(assets, uniforms) {
       uniforms.uHoleC.value[n].set(0, 0, 0, 0);
       n++;
       if (!s.under || n >= HOLE_SLOTS) continue;
-      // the ground also dips into the covered end: cut it there up to the ceiling (2.7 m over the last floor)
-      const f = s.prof[s.prof.length - 1][1] + 2.7;
+      // the ground also dips into the covered end: cut it there up to the ceiling (headroom over the last floor)
+      const f = s.prof[s.prof.length - 1][1] + (s.head ?? 2.7);
       uniforms.uHoleA.value[n].set(s.a[0] + tx * u1, s.a[1] + tz * u1, s.b[0], s.b[1]);
       uniforms.uHoleB.value[n].set(s.w / 2 - 0.18, f, f, 6);
       uniforms.uHoleC.value[n].set(0, 0, 0, 0);
       n++;
     }
     for (const h of mj?.holes ?? []) {   // track mouths whose grid cell climbs inside the opening
-      if (n >= HOLE_SLOTS) { console.warn('[ground] out of terrain hole slots'); break; }
-      uniforms.uHoleA.value[n].set(h.a[0], h.a[1], h.b[0], h.b[1]);
+      // w17, Grancy: the ground over the tunnel is lower than the top of the opening in front: cut only below `back` there
+      const L = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]), t = h.back ? 0.3 / L : 1; // 0.3 m in: under the headwall
+      const x = h.a[0] + (h.b[0] - h.a[0]) * t, z = h.a[1] + (h.b[1] - h.a[1]) * t;
+      if (n + (h.back ? 2 : 1) > HOLE_SLOTS) { console.warn('[ground] out of terrain hole slots'); break; }
+      uniforms.uHoleA.value[n].set(h.a[0], h.a[1], x, z);
       uniforms.uHoleB.value[n].set(h.w / 2, h.top, h.top, h.h);
-      uniforms.uHoleC.value[n].set(h.out, 0, 0, 0);
-      n++;
+      uniforms.uHoleC.value[n++].set(h.out, 0, 0, 0);
+      if (!h.back) continue;
+      uniforms.uHoleA.value[n].set(x, z, h.b[0], h.b[1]);
+      uniforms.uHoleB.value[n].set(h.w / 2, h.back, h.back, h.h);
+      uniforms.uHoleC.value[n++].set(0, 0, 0, 0);
     }
     uniforms.uHoleN.value = n;
   } catch (err) { console.warn('[ground] no stairwell holes', err); }
@@ -782,26 +862,30 @@ export async function loadGroundClasses(ctx, uniforms) {
     const rj = await assets.loadJSON('roads/roads.json');
     const ways = Array.isArray(rj) ? rj : rj.ways;
     const cell = (x, z) => [(x - x0) / res - 0.5, (z - z0) / res - 0.5];
+    const fill = (pts) => { // even-odd fill over the bbox
+      const n = pts.length / 2;
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (let k = 0; k < n; k++) { const [ci, cj] = cell(pts[2 * k], pts[2 * k + 1]); a0 = Math.min(a0, ci); a1 = Math.max(a1, ci); b0 = Math.min(b0, cj); b1 = Math.max(b1, cj); }
+      for (let j = Math.max(0, Math.ceil(b0)); j <= Math.min(rows - 1, Math.floor(b1)); j++) {
+        const zc = z0 + (j + 0.5) * res;
+        for (let i = Math.max(0, Math.ceil(a0)); i <= Math.min(cols - 1, Math.floor(a1)); i++) {
+          const xc = x0 + (i + 0.5) * res;
+          let inside = false;
+          for (let k = 0, l = n - 1; k < n; l = k++) {
+            const xk = pts[2 * k], zk = pts[2 * k + 1], xl = pts[2 * l], zl = pts[2 * l + 1];
+            if ((zk > zc) !== (zl > zc) && xc < ((xl - xk) * (zc - zk)) / (zl - zk) + xk) inside = !inside;
+          }
+          if (inside) data[(j * cols + i) * 4 + 3] = 255;
+        }
+      }
+    };
+    // painted parking bays: the closed outlines without a way (id 0) in the road paint
+    const paint = await assets.loadJSON('roads/markings.json.gz').catch(() => null);
+    for (const l of paint?.lines ?? []) if (l[4] === 0 && l[1] < 0.4 && l.length >= 13 && l[5] === l[l.length - 2] && l[6] === l[l.length - 1]) fill(l.slice(5, -2));
     for (const w of ways) {
       if (w.bridge || w.tunnel || w.indoor || !w.pts || w.pts.length < 4) continue;
       const pts = w.pts, n = pts.length / 2;
-      if (w.area && n >= 3) { // even-odd fill over the bbox
-        let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
-        for (let k = 0; k < n; k++) { const [ci, cj] = cell(pts[2 * k], pts[2 * k + 1]); a0 = Math.min(a0, ci); a1 = Math.max(a1, ci); b0 = Math.min(b0, cj); b1 = Math.max(b1, cj); }
-        for (let j = Math.max(0, Math.ceil(b0)); j <= Math.min(rows - 1, Math.floor(b1)); j++) {
-          const zc = z0 + (j + 0.5) * res;
-          for (let i = Math.max(0, Math.ceil(a0)); i <= Math.min(cols - 1, Math.floor(a1)); i++) {
-            const xc = x0 + (i + 0.5) * res;
-            let inside = false;
-            for (let k = 0, l = n - 1; k < n; l = k++) {
-              const xk = pts[2 * k], zk = pts[2 * k + 1], xl = pts[2 * l], zl = pts[2 * l + 1];
-              if ((zk > zc) !== (zl > zc) && xc < ((xl - xk) * (zc - zk)) / (zl - zk) + xk) inside = !inside;
-            }
-            if (inside) data[(j * cols + i) * 4 + 3] = 255;
-          }
-        }
-        continue;
-      }
+      if (w.area && n >= 3) { fill(pts); continue; }
       const hw = Math.max(w.width || 2, 1.2) / 2;
       for (let k = 0; k + 1 < n; k++) {
         const ax = pts[2 * k], az = pts[2 * k + 1], bx = pts[2 * k + 2], bz = pts[2 * k + 3];

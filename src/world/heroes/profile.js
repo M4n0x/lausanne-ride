@@ -9,6 +9,7 @@
 // the climbing direction and smoothed, then never below the terrain again. The walking surface (deck) is
 // RISE above it: every tread nosing touches the deck line and every tread top is at or above the ground, so
 // the terrain never pokes through the steps (whatever shape the terrain fixer gives the ground).
+// The smoothing shrinks towards both ends: a flight starts at the level of the street, landing or passage it comes from.
 
 export const RISE = 0.17;     // nominal riser (m)
 export const DS = 0.25;       // station spacing (m)
@@ -70,10 +71,11 @@ export function stairStations(piece, hf) {
   let m = -Infinity;
   for (const i of order) { m = Math.max(m, prof[i]); prof[i] = m; }
   // smooth, then never below the envelope, then monotone again
-  const half = Math.round(SMOOTH / DS);
+  const full = Math.round(SMOOTH / DS);
   for (let pass = 0; pass < 2; pass++) {
     const src = Float64Array.from(prof);
     for (let i = 0; i < n; i++) {
+      const half = Math.min(full, i, n - 1 - i);
       let s = 0, c = 0;
       for (let k = Math.max(0, i - half); k <= Math.min(n - 1, i + half); k++) { s += src[k]; c++; }
       prof[i] = Math.max(s / c, ground[i]);

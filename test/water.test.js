@@ -5,6 +5,10 @@ import { loadBinary, loadJSON } from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { loadWaterMask } from '../src/world/water/mask.js';
 import { CONFIG } from '../src/core/config.js';
+import { CollisionWorld } from '../src/physics/collision.js';
+import { registerColliders as registerQuays } from '../src/world/water/colliders.js';
+import { registerColliders as registerRoads } from '../src/world/roads/colliders.js';
+import { LIP, quayShape } from '../src/world/water/quay-shape.js';
 
 const assets = { loadBinary, loadJSON };
 const mask = await loadWaterMask(assets);
@@ -183,4 +187,39 @@ test('mirror image: landmarks of Ouchy have no block in the stand-in and are dra
   let walls = 0;
   for (let i = 0; i < p.length; i += 3) if (n[i + 1] === 0 && Math.hypot(p[i] + 515.6, p[i + 2] - 824.6) < 10) walls++;
   assert.equal(walls, 0, 'no wall inside the château');
+});
+
+test('quays: the bike rides on the drawn coping, not in it (w17, 9,900 m² were 5–100 cm under it)', async () => {
+  const world = new CollisionWorld(hf);
+  const { decks } = await registerQuays(world, { assets, heightfield: hf });
+  assert.ok(decks > 1000);
+  const { rec, n, topAt, inlandAt } = quayShape(await loadBinary(`water/${mask.meta.quays.file}`), { lake: hf.lakeLevel, heightfield: hf });
+  let sunk = 0, tried = 0;
+  for (let k = 0; k < n; k++) for (const inland of [0.3, 1.0, 1.6]) {   // m from the face, over the slab's 1.7
+    const o = k * 5, a = [rec[o], rec[o + 1]], b = [rec[o + 2], rec[o + 3]], ia = inlandAt(...a), ib = inlandAt(...b);
+    const x = (a[0] + b[0]) * 0.025 + ((ia[0] + ib[0]) / 2) * inland, z = (a[1] + b[1]) * 0.025 + ((ia[1] + ib[1]) / 2) * inland;
+    if (Math.abs(topAt(...a) - topAt(...b)) > 0.3) continue;   // a coping that climbs a bank: its slab is twisted, up to 0.1 m
+    const top = hf.lakeLevel + (topAt(...a) + topAt(...b)) / 2 + LIP;
+    tried++;
+    if (world.groundAt(x, z, top + 0.3).y < top - 0.05) sunk++;
+  }
+  assert.equal(sunk, 0);
+  assert.ok(tried > 8000, `${tried} places`);
+});
+
+test('landing stage 2 of Ouchy: a level deck over the lake along the whole footway 68906789 (w17)', async () => {
+  const world = new CollisionWorld(hf);
+  await registerRoads(world, { assets, heightfield: hf });
+  const way = (await loadJSON('roads/roads.json')).ways.find((w) => w.id === 68906789);
+  assert.ok(way, 'the footway is in the data');
+  let over = 0;
+  for (let i = 0; i + 3 < way.pts.length; i += 2) {
+    const [ax, az, bx, bz] = way.pts.slice(i, i + 4), m = Math.ceil(Math.hypot(bx - ax, bz - az));
+    for (let k = 0; k <= m; k++) {
+      const x = ax + ((bx - ax) * k) / m, z = az + ((bz - az) * k) / m, y = world.groundAt(x, z, 374).y;
+      assert.ok(Math.abs(y - 373.6) < 0.25, `${x.toFixed(1)}, ${z.toFixed(1)}: ${y.toFixed(2)}`);
+      if (hf.getHeight(x, z) < hf.lakeLevel + 0.05) over++;
+    }
+  }
+  assert.ok(over > 30, 'most of it stands in the lake');
 });

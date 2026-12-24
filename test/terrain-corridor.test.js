@@ -70,16 +70,25 @@ function deepInBuilding(x, z) {
   return near.some((r) => x >= r.bb[0] && x <= r.bb[2] && z >= r.bb[1] && z <= r.bb[3] && inPoly(r.ring, x, z)
     && [[2.9, 0], [-2.9, 0], [0, 2.9], [0, -2.9]].every(([dx, dz]) => inPoly(r.ring, x + dx, z + dz)));
 }
-// Deck footprints (terrain under bridges is left alone)
-const deckSegs = [];
+// Deck footprints (terrain under bridges is left alone), in the same grid
+const deckSegs = new Map();
 for (const d of bridges.decks) {
-  for (let k = 0; k + 1 < d.pts.length; k++) deckSegs.push([...d.pts[k], ...d.pts[k + 1]]);
+  for (let k = 0; k + 1 < d.pts.length; k++) {
+    const [ax, az, , aw] = d.pts[k], [bx, bz, , bw] = d.pts[k + 1], reach = Math.max(aw, bw) / 2 + 3;
+    for (let cx = Math.floor((Math.min(ax, bx) - reach) / CELL); cx <= Math.floor((Math.max(ax, bx) + reach) / CELL); cx++) {
+      for (let cz = Math.floor((Math.min(az, bz) - reach) / CELL); cz <= Math.floor((Math.max(az, bz) + reach) / CELL); cz++) {
+        const c = `${cx},${cz}`;
+        if (!deckSegs.has(c)) deckSegs.set(c, []);
+        deckSegs.get(c).push([ax, az, bx, bz, reach]);
+      }
+    }
+  }
 }
 function nearDeck(x, z) {
-  for (const [ax, az, , aw, bx, bz, , bw] of deckSegs) {
+  for (const [ax, az, bx, bz, reach] of deckSegs.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || []) {
     const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
-    if (Math.hypot(x - ax - t * dx, z - az - t * dz) < Math.max(aw, bw) / 2 + 3) return true;
+    if (Math.hypot(x - ax - t * dx, z - az - t * dz) < reach) return true;
   }
   return false;
 }
@@ -135,9 +144,9 @@ test('corridor: named streets have no step > 0.3 m along the centreline', () => 
   assert.ok(n >= 40, `only ${n} named way pieces checked`);
 });
 
-test('corridor: sampled ways — steps ≤ 0.3 m on ≥ 96 %, ≤ 0.6 m (STEP_UP) on ≥ 98.5 %', () => {
-  const ways = roads.ways.filter(rideable);
-  const sample = ways.filter((_, i) => i % 7 === 0);
+test('corridor: all ways — steps ≤ 0.3 m on ≥ 96 %, ≤ 0.6 m (STEP_UP) on ≥ 98.5 %', () => {
+  // every way, not a sample of them: with one in seven the share moves by 2 % when a single way comes or goes
+  const sample = roads.ways.filter(rideable);
   let ok3 = 0, ok6 = 0;
   const bad = [];
   for (const w of sample) {
@@ -147,7 +156,7 @@ test('corridor: sampled ways — steps ≤ 0.3 m on ≥ 96 %, ≤ 0.6 m (STEP_UP
     else bad.push(`${w.id} ${w.kind} ${worst.toFixed(2)} m @ ${at.map((v) => v.toFixed(0))}`);
   }
   const f3 = ok3 / sample.length, f6 = ok6 / sample.length;
-  assert.ok(sample.length > 700, `sample ${sample.length}`);
+  assert.ok(sample.length > 5000, `only ${sample.length} ways`);
   assert.ok(f3 >= 0.96, `only ${(f3 * 100).toFixed(1)} % of ${sample.length} ways ≤ 0.3 m`);
   assert.ok(f6 >= 0.985, `only ${(f6 * 100).toFixed(1)} % ≤ 0.6 m: ${bad.slice(0, 10).join('; ')}`);
 });
@@ -180,18 +189,41 @@ test('corridor: lake and shoreline cells are untouched', () => {
       if (i >= 0 && j >= 0 && i < meta.cols && j < meta.rows) nearQuay[j * meta.cols + i] = 1;
     }
   }
-  let changed = 0, sunk = 0, quay = 0;
+  // ...and the survey reads the bottom of the underpass stair at Bellerive, on the shore: the ground round the stair is
+  // filled again (level_wells.py), the pit is cut out when it is drawn
+  const pits = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../public/data/metro/metro.json', import.meta.url)))).stairwells.filter((w) => w.under);
+  const atPit = (k) => {
+    const x = meta.x0 + (k % meta.cols) * meta.res, z = meta.z0 + Math.floor(k / meta.cols) * meta.res;
+    return pits.some(({ a, b, w }) => {
+      const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < w / 2 + 2.5;
+    });
+  };
+  // ...and a channel between two walls that the lake reaches up (w17, the Vuachère): it was filled in the 2 m survey
+  const inChannel = (k) => {
+    const x = meta.x0 + (k % meta.cols) * meta.res, z = meta.z0 + Math.floor(k / meta.cols) * meta.res;
+    return (wm.channels ?? []).some((q) => {
+      let inside = false;
+      for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) {
+        if ((q[i + 1] > z) !== (q[j + 1] > z) && x < ((q[j] - q[i]) * (z - q[i + 1])) / (q[j + 1] - q[i + 1]) + q[i]) inside = !inside;
+      }
+      return inside;
+    });
+  };
+  let changed = 0, sunk = 0, quay = 0, channel = 0;
   for (let k = 0; k < o.length; k++) {
+    if (c[k] <= lim && c[k] !== o[k] && inChannel(k)) { channel++; continue; }
     if (o[k] <= lim) {
       if (o[k] === c[k]) continue;
       const land = (sdRaw[k] - wm.encoding.offset) / wm.encoding.scale <= 0.5;
-      if (nearQuay[k] && (land ? c[k] > o[k] : c[k] < o[k])) quay++; else changed++;
+      if (nearQuay[k] && (land ? c[k] > o[k] : c[k] < o[k])) quay++; else if (!(atPit(k) && c[k] > o[k])) changed++;
     } else if (c[k] <= lim) sunk++;
   }
   let lakeCells = 0;
   for (let k = 0; k < hf.data.length; k++) if (Math.abs(hf.data[k] - hf.lakeLevel) < 0.015) lakeCells++;
   assert.ok(Math.abs(lakeCells - meta.lakeCells) <= meta.lakeCells * 1e-3 + quay, `lake cells ${lakeCells} vs bake ${meta.lakeCells}`);
   assert.ok(quay < 4000, `${quay} quay shore cells raised`);
+  assert.ok(channel < 60, `${channel} cells of a channel lowered`);
   assert.equal(changed, 0, `${changed} cells at/below lake + ${LAKE_PAD} m changed`);
   assert.equal(sunk, 0, `${sunk} cells lowered to lake + ${LAKE_PAD} m (shoreline moved)`);
 });

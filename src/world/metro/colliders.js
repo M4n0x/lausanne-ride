@@ -6,7 +6,7 @@
 // Browser: metro.json is not part of the boot download — the colliders are added once `__game.ready`
 // (the rider starts at Ouchy, far from any open track). Node (robot): awaited.
 import { planStructures } from './structures.js';
-import { frameOf, totemOf, wellFrame, wellStations, wellPosts, shelterLifts, shelterPosts, GUARD } from './entrances.js';
+import { frameOf, totemOf, wellFrame, wellStations, wellPosts, wellRails, inGap, shelterLifts, shelterPosts, GUARD } from './entrances.js';
 
 const IS_NODE = typeof window === 'undefined';
 
@@ -62,24 +62,31 @@ export function addMetroColliders(world, data, heightfield) {
   for (const sw of data.stairwells || []) {
     const F = wellFrame(sw), S = wellStations(sw, F, 4), [endA, endB] = sw.ends ?? ['open', 'door'];
     const over = 0.6; // the floor starts a little outside an open mouth, so the terrain edge never lips up
-    const pt = (u, uf) => { const [x, z] = F.at(u, 0), y = F.floor(uf); return { x, z, y, top: uf > F.cover + 0.01 ? y + 2.65 : y + 9 }; };
+    const pt = (u, uf) => { const [x, z] = F.at(u, 0), y = F.floor(uf); return { x, z, y, top: uf > F.cover + 0.01 ? y + F.head - 0.05 : y + 9 }; };
     const pts = S.map((u) => pt(u, u));
-    if (endA === 'open') pts.unshift(pt(-over, 0));
-    if (endB === 'open') pts.push(pt(F.L + over, F.L));
+    const mouth = (e) => e === 'open' || e === 'join';
+    if (mouth(endA)) pts.unshift(pt(-over, 0));
+    if (mouth(endB)) pts.push(pt(F.L + over, F.L));
     world.addTunnel(pts, 2 * F.inner, { id: 'metro:stair', walls: false });
     const wall = (p, q, y0, y1) => world.addWall(p[0], p[1], q[0], q[1], { yMin: y0, yMax: y1, kind: 'wall', id: 'metro:stairwell' });
     for (const sd of [-1, 1]) for (let i = 0; i + 1 < S.length; i++) {
       const u0 = S[i], u1 = S[i + 1], cov = u0 >= F.cover - 1e-6;
+      if (inGap(sw, sd, u0, u1)) continue;
       const lo = Math.min(F.floor(u0), F.floor(u1)) - 0.5;
-      const hi = cov ? Math.max(F.floor(u0), F.floor(u1)) + 2.65 : Math.max(F.rim(u0, sd), F.rim(u1, sd), F.floor(u0), F.floor(u1)) + GUARD;
+      const hi = cov ? Math.max(F.floor(u0), F.floor(u1)) + F.head - 0.05 : Math.max(F.rim(u0, sd), F.rim(u1, sd), F.floor(u0), F.floor(u1)) + GUARD;
       wall(F.at(u0, sd * F.inner), F.at(u1, sd * F.inner), lo, hi);
       if (!cov) wall(F.at(u0, sd * F.hw), F.at(u1, sd * F.hw), Math.max(lo, Math.min(F.rim(u0, sd), F.rim(u1, sd)) - 0.6), hi);
     }
     const across = (u, y0, y1) => wall(F.at(u, -F.hw), F.at(u, F.hw), y0, y1);
     if (F.cover < F.L - 0.05) across(F.cover + 0.1, F.floor(F.cover) + 2.5, Math.max(F.rim(F.cover, -1), F.rim(F.cover, 1)) + GUARD);
     for (const [end, u] of [[endA, 0], [endB, F.L]]) {
-      if (end === 'open') continue;
-      across(u, F.floor(u) - 0.5, u > F.cover ? F.floor(u) + 2.65 : Math.max(F.rim(u, -1), F.rim(u, 1)) + GUARD);
+      if (mouth(end)) continue;
+      across(u, F.floor(u) - 0.5, u > F.cover ? F.floor(u) + F.head - 0.05 : Math.max(F.rim(u, -1), F.rim(u, 1)) + GUARD);
+    }
+    for (const r of wellRails(sw)) for (const v of sw.rails) for (let i = 0; i + 1 < r.length; i++) wall(F.at(r[i], v), F.at(r[i + 1], v), Math.min(F.floor(r[i]), F.floor(r[i + 1])) - 0.5, Math.max(F.floor(r[i]), F.floor(r[i + 1])) + 0.95);
+    if (sw.skylight) {
+      const [x, z, w, d] = sw.skylight, y = H(x, z);
+      box({ x, z, heading: F.heading }, -w / 2, w / 2, -d / 2, d / 2, y - 1, y + 1.6, 'metro:skylight');
     }
     for (const [u, v] of wellPosts(sw)) { const [x, z] = F.at(u, v); world.addCircle(x, z, 0.16, { yMin: sw.y - 3, yMax: sw.y + 3, kind: 'prop', id: 'metro:post' }); }
     if (sw.totem) { const [x, z] = F.at(sw.totem[0], sw.totem[1]); totem({ x, z, heading: F.heading }); }

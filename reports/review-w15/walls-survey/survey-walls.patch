@@ -1,0 +1,211 @@
+diff --git a/pipeline/terrain/condition_corridors.py b/pipeline/terrain/condition_corridors.py
+index 7ec0c53..be393b8 100644
+--- a/pipeline/terrain/condition_corridors.py
++++ b/pipeline/terrain/condition_corridors.py
+@@ -720,6 +720,8 @@ def main():
+     t0 = time.time()
+     meta, H0, raw = load_height()
+     grid = Grid(meta, H0)
++    known = FixedWalls()
++    print(f'{len(known.lines)} known walls, {known.levels(grid, H0, raw)} vertices beside them at their own side\'s level')
+     lake = meta['lakeLevel']
+     rows, cols = H0.shape
+     with open(os.path.join(ROOT, 'public', 'data', 'roads', 'roads.json')) as f:
+@@ -848,7 +850,6 @@ def main():
+     ways = []
+     skipped = {}
+     streets = Streets(roads['ways'])
+-    known = FixedWalls()
+     on_wall = 0
+     for w in roads['ways']:
+         why = None
+diff --git a/pipeline/terrain/fixed_walls.py b/pipeline/terrain/fixed_walls.py
+index 3bdbfb4..ef02458 100644
+--- a/pipeline/terrain/fixed_walls.py
++++ b/pipeline/terrain/fixed_walls.py
+@@ -1,12 +1,14 @@
+ """The walls whose line is known without this ground (w15): OSM retaining walls, the ones build.py places by hand (SPOTS,
+-SPOT_DROPS) and, apart, the headwalls of the tunnel mouths. Used by condition_corridors.py. Owner: terrain.
++SPOT_DROPS), those it traces in the half-metre survey ('cliff') and, apart, the headwalls of the tunnel mouths. Used by
++condition_corridors.py. Owner: terrain.
+ 
+ A path a metre off a wall's face shares its 2 m cell with the ground on the other side. Read from the grid it runs half
+ way up the face, and the 2-D slope limit then joins the two levels into one bank (Place de la Riponne: the edge of the
+ 4 m terrace was a slope 15 m wide). With the wall's line given, a way reads, writes and is smoothed on its own side only.
+ Behind a tunnel's headwall the street in front still sets the first cells (its ground would climb to the hill at the
+ mouth), but not those of a path that runs above the mouth.
+-Detected walls are not used: they follow this ground, so the two would chase each other from bake to bake.
++The walls along a way's edge ('drop', 'bank' without an id) are not used: they follow this ground, so the two would chase each
++other from bake to bake.
+ """
+ import gzip
+ import json
+@@ -16,8 +18,10 @@ import numpy as np
+ import shapely
+ from shapely.geometry import LineString
+ 
++from surface import bare
++
+ ROOT = pathlib.Path(__file__).resolve().parents[2]
+-CLEAR = 2.9        # m from the face where the 2 m grid shows that side's own level (one cell diagonal + 0.07)
++CLEAR = 1.25       # m from the face where the half-metre survey shows that side's own level
+ CROSSING = 6.0     # m: a way that goes through the wall (a stair, a gate) reads its own line this close to it
+ 
+ 
+@@ -25,11 +29,36 @@ class FixedWalls:
+     def __init__(self, path=ROOT / 'public/data/walls/walls.json.gz'):
+         walls = json.loads(gzip.decompress(path.read_bytes()))['walls'] if path.exists() else []
+         line = lambda w: LineString([(w['p'][k], w['p'][k + 1]) for k in range(0, len(w['p']), 4)])
+-        self.lines = [line(w) for w in walls if w['k'] in ('osm', 'drop') and w.get('id') not in (None, 'cliff') and not w.get('nt')
++        self.lines = [line(w) for w in walls if w['k'] in ('osm', 'drop') and w.get('id') is not None and not w.get('nt')
+                       and len(w['p']) >= 8]
+         self.tree = shapely.STRtree(self.lines)
+         self.mouths = shapely.STRtree([line(w) for w in walls if w['k'] == 'portal'])
+ 
++    def levels(self, grid, H, raw, reach=2.9):
++        """The 2 m survey smears a wall over the vertices beside it: they take the half-metre survey's level on their own side of
++        it, where H still is what the 2 m survey (raw) says. Returns their number."""
++        n = 0
++        for line in self.lines:
++            x0, z0, x1, z1 = line.bounds
++            i0, i1 = (int(np.clip((v - grid.x0) // grid.res, 0, grid.cols - 1)) for v in (x0 - reach, x1 + reach + grid.res))
++            j0, j1 = (int(np.clip((v - grid.z0) // grid.res, 0, grid.rows - 1)) for v in (z0 - reach, z1 + reach + grid.res))
++            jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
++            jj, ii = jj.ravel(), ii.ravel()
++            x, z = grid.x0 + ii * grid.res, grid.z0 + jj * grid.res
++            P = shapely.points(x, z)
++            s, d = shapely.line_locate_point(line, P), shapely.distance(line, P)
++            k = (d < reach) & (s > 0.05) & (s < line.length - 0.05) & (np.abs(H[jj, ii] - raw[jj, ii]) < 0.02)
++            if not k.any():
++                continue
++            q = shapely.line_interpolate_point(line, s[k])
++            dx, dz = x[k] - shapely.get_x(q), z[k] - shapely.get_y(q)
++            L = np.maximum(d[k], 1e-6)
++            f = np.maximum(d[k], CLEAR) / L
++            b = bare(shapely.get_x(q) + dx * f, shapely.get_y(q) + dz * f)
++            ok = np.isfinite(b) & (d[k] > 0.02)
++            H[jj[k][ok], ii[k][ok]] = b[ok]; raw[jj[k][ok], ii[k][ok]] = b[ok]; n += int(ok.sum())
++        return n
++
+     def across(self, x, z, cx, cz, mouths=False):
+         """Which of the segments (x, z) - (cx, cz) cross a wall (mouths: a tunnel's headwall instead)."""
+         tree = self.mouths if mouths else self.tree
+diff --git a/pipeline/walls/build.py b/pipeline/walls/build.py
+index 9b8ae86..693f9c6 100644
+--- a/pipeline/walls/build.py
++++ b/pipeline/walls/build.py
+@@ -640,6 +640,9 @@ def osm_walls():
+ # banks and drops beside them, which stand at a fixed distance from the way, up to 3 m off the real wall.
+ CLIFF_MIN = 2.0      # m: least step
+ CLIFF_SHARP = 0.7    # least share of the rise within 2.6 m either side that lies within 1.3 m (a slope: 0.5, a wall: 0.8-1)
++CLIFF_LEAST = ((8.0, 1.3), (25.0, 2.0), (45.0, 3.0))  # m: ...in the half-metre survey: (up to this far from a way, least step)
++CLIFF_FACE = 0.6     # ...with this share of it within one metre (a bank of 45 degrees, 3 m high: 0.33)
++CLIFF_KEPT = 1.5     # m: where the ground lies further off that survey it was rebuilt (a building site, a roof park)
+ CLIFF_NEAR = 45.0    # m: at most this far from a way (further back nobody comes near it)
+ CLIFF_WAY = 0.5      # m: room to a way's edge (the ground steps there anyway: no robot band)
+ CLIFF_MOVE = 2.2     # m: at most this far a wall moves off its step to leave the ways above and below their width
+@@ -792,22 +795,60 @@ def clear_runs(pts):
+     return [r['pts'] for r in runs_from([(x, z, o) for (x, z), o in zip(pts, ok)], 'osm', 1, 3.0)]
+ 
+ 
++def fine(x, z):
++    """The half-metre bare-earth survey, or the 2 m one where it has no tile."""
++    b = bare(x, z)
++    return np.where(np.isfinite(b), b, hgt_orig(x, z))
++
++
++def survey_lines():
++    """The ground's steps in the half-metre survey (w15). Traced on the 2 m ground of the last pass they stood up to a metre
++    off, moved with every bake, and the ground could not keep to them."""
++    import cliffs
++    k = int(META['res'] / 0.5)
++    X, Z = np.meshgrid(META['x0'] + 0.5 * np.arange((META['cols'] - 1) * k + 1), META['z0'] + 0.5 * np.arange((META['rows'] - 1) * k + 1))
++    B = bare(X, Z)
++    return cliffs.trace(np.where(np.isfinite(B), B, LAKE), META['x0'], META['z0'], 0.5, sigma=1.2, slope_min=0.75, min_len=3.0, line=0.8)
++
++
+ def cliff_walls(others, drops):
+     """others: walls that stay as they are; drops: way-edge drops (a cliff wall that replaces one gets its parapet)."""
+     import cliffs
+     near = STRtree([LineString(o['pts']) for o in others if len(o['pts']) > 1])
+     guard = STRtree([LineString(o['pts']) for o in drops if len(o['pts']) > 1])
+     out, ground = [], []
+-    for line in cliffs.trace(np.asarray(H, float), META['x0'], META['z0'], META['res']):
++    # the steps of the survey; then those of our own ground where that was rebuilt since (a building site, a roof park)
++    todo = [(l, True) for l in survey_lines()] + [(l, False) for l in cliffs.trace(np.asarray(H, float), META['x0'], META['z0'], META['res'])]
++    done = None
++    for line, survey in todo:
+         N = normals(line)  # towards the low side
+-        at = lambda o: hgt(line[:, 0] + N[:, 0] * o, line[:, 1] + N[:, 1] * o)
+-        rise = at(-2.6) - at(2.6)
+-        step = (rise > CLIFF_MIN) & ((at(-1.3) - at(1.3)) > CLIFF_SHARP * rise)
++        at = lambda o, f=hgt: f(line[:, 0] + N[:, 0] * o, line[:, 1] + N[:, 1] * o)
++        if survey:
++            g = np.stack([at(o, fine) for o in np.arange(-1.5, 1.6, 0.5)], 1)
++            hi, lo = g[:, 0], g[:, -1]
++            rise = hi - lo
++            # our ground steps there too, if not as sharply (the survey fills some bridges: no wall round what we dug away)
++            have = np.max([at(-o) for o in (1.5, 3.0, 4.5)], 0) - np.min([at(o) for o in (1.5, 3.0, 4.5)], 0)
++            step = (rise > CLIFF_LEAST[0][1]) & ((g[:, :-2] - g[:, 2:]).max(1) > CLIFF_FACE * rise) & (have > 0.6 * rise)
++            for k in np.nonzero(step)[0]:
++                far = _all_tree.query_nearest(Point(line[k]), return_distance=True)[1][0]
++                step[k] = rise[k] > next((v for r, v in CLIFF_LEAST if far <= r), math.inf)
++            on = have > 0.6 * rise
++        else:
++            if done is None:
++                done = STRtree([LineString(w['pts']) for w in out if len(w['pts']) > 1])
++            hi, lo = at(-2.6), at(2.6)
++            rise = hi - lo
++            on = np.maximum(np.abs(hi - at(-2.6, fine)), np.abs(lo - at(2.6, fine))) > CLIFF_KEPT
++            step = (rise > CLIFF_MIN) & ((at(-1.3) - at(1.3)) > CLIFF_SHARP * rise) & on
++            if step.any():
++                step &= np.array([done.query_nearest(Point(x, z), return_distance=True)[1][0] > CLIFF_TAKES for x, z in line])
+         if not step.any():
+             continue
+         # a wall goes on where only its profile is unclear for a few metres (a bush, a second step behind it)
+         sure = close_gaps(step.tolist(), 12)
+-        want = [a or (b and r > CLIFF_MIN) for a, b, r in zip(close_gaps(step.tolist(), 2), sure, rise)]
++        least = CLIFF_LEAST[0][1] if survey else CLIFF_MIN
++        want = [a or (b and r > least and k) for a, b, r, k in zip(close_gaps(step.tolist(), 2), sure, rise, on)]
+         # right behind a façade
+         fac = behind_facade(line, N)
+         hid = close_gaps([s and f is not None for s, f in zip(want, fac)], 3)
+@@ -815,7 +856,6 @@ def cliff_walls(others, drops):
+             q = [fac[k] for k, _ in r['pts'] if fac[k] is not None]
+             ground.append(dict(r, pts=q, id='cliff', g=1))
+         # moved clear of the ways that run along it (the same way for a few metres, so it stays a straight line)
+-        hi, lo = at(-2.6), at(2.6)
+         room = [beside_ways(x, z, n, h, l) if s and not c else None for (x, z), n, h, l, s, c in zip(line, N, hi, lo, want, hid)]
+         move = np.array([0.0 if m is None else m for m in room])
+         if move.any():
+@@ -836,7 +876,7 @@ def cliff_walls(others, drops):
+             if j is not None and all(sure[k:j]) and not any(cliff_blocked(path[m][0], path[m][1], N[m][1], -N[m][0], 0.0) for m in range(k, j)):
+                 ok[k:j] = [True] * (j - k)
+         for r in runs_from(zip(path[:, 0], path[:, 1], ok), 'osm', 1, id='cliff'):
+-            q = cliffs.straighten(r['pts'])
++            q = cliffs.straighten(r['pts'], tol=0.3, reach=1.6, short=3.0) if survey else cliffs.straighten(r['pts'])
+             r['pts'] = off_ways(densify([(float(x), float(z)) for x, z in q], DS), r['pts'])
+             out.append(r)
+     # loose ends beside another wall (or its other half across a corner) are joined to it
+diff --git a/pipeline/walls/cliffs.py b/pipeline/walls/cliffs.py
+index ede26e9..a2cfd8d 100644
+--- a/pipeline/walls/cliffs.py
++++ b/pipeline/walls/cliffs.py
+@@ -107,7 +107,7 @@ def smooth(P, sigma=LINE_SIGMA / DS, closed=False):
+     return np.column_stack([np.convolve(E[:, c], k, 'valid') for c in (0, 1)])
+ 
+ 
+-def trace(H, x0, z0, res, sigma=SIGMA, slope_min=SLOPE_MIN, min_len=4.0):
++def trace(H, x0, z0, res, sigma=SIGMA, slope_min=SLOPE_MIN, min_len=4.0, line=LINE_SIGMA):
+     """-> [N x 2 arrays of points in metres, about DS apart], the high side on a fixed side of the direction."""
+     S = ndimage.gaussian_filter(H, sigma)
+     gz, gx = np.gradient(S, res)
+@@ -125,7 +125,7 @@ def trace(H, x0, z0, res, sigma=SIGMA, slope_min=SLOPE_MIN, min_len=4.0):
+         P = resample(P)
+         if (len(P) - 1) * DS < min_len:
+             continue
+-        P = smooth(P, closed=closed)
++        P = smooth(P, line / DS, closed=closed)
+         # direction: the high ground on the left (right-hand normal = down)
+         k = len(P) // 2
+         i, j = (P[k] - (x0, z0)) / res

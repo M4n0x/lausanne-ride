@@ -24,7 +24,7 @@ const C = {
   reveal: rgb('#837d70'), interior: rgb('#1d1b19'), interiorWarm: rgb('#2b2622'), door: rgb('#3c2a1d'),
   white: rgb('#e4e1d8'), frame: rgb('#d9d6cc'), glass: rgb('#101418'), glassCurtain: rgb('#3a3430'),
   soffit: rgb('#4d3f33'), soffitPaint: rgb('#403329'), gutter: rgb('#3e4344'), frieze: rgb('#a0988a'), friezePaint: rgb('#8f8576'),
-  tileMain: rgb('#5c493d'), tileTower: rgb('#7c4737'), copper: rgb('#8bb5a4'), copperDark: rgb('#4c5f57'),
+  tileMain: rgb('#94705c'), tileTower: rgb('#8f5442'), copper: rgb('#8bb5a4'), copperDark: rgb('#4c5f57'),
   shingle: rgb('#3e3732'), shingleDark: rgb('#2c2724'), gold: rgb('#c9a24a'), iron: rgb('#2f3a36'),
   dragon: rgb('#8fb9ae'), red: rgb('#b0282c'), plaster: rgb('#b7aea0'), fresco: rgb('#a59d95'), dial: rgb('#e8e2d2'),
   dialRing: rgb('#22201e'), chimney: rgb('#a39c90'), chimneyCap: rgb('#5b5650'),
@@ -102,7 +102,8 @@ export function buildHdv(B, F, data, { lod = 'near', deep = false } = {}) {
     } else {
       // dark arcade interior: back wall with a glazed shop door, darker towards the vault
       if (!deep) planeFan(B, F, out, cb + 0.004, C.interior);
-      if (near) {
+      const street = deep && (data.passages ?? []).some(([p, q]) => a.uc > p && a.uc < q); // no door: a street comes out here
+      if (near && !street) {
         box(B, F, a.uc - 0.7, a.uc + 0.7, gmin + 0.2, 493.6, cb + 0.004, cb + 0.03, C.interiorWarm, 'f');
         box(B, F, a.uc - 0.62, a.uc + 0.62, 491.2, 493.5, cb + 0.03, cb + 0.045, mix(C.glass, C.interiorWarm, 0.3), 'f');
       }
@@ -340,6 +341,11 @@ function gallery(B, F, data, { near, u0, u1, cw, cb, bays, bay, gmin }) {
   const ell = (x, m, h) => rise * Math.sqrt(Math.max(0, 1 - ((x - m) / h) ** 2));
   const nu = near ? 10 : 4, nc = near ? 8 : 3;
   B.use('stone'); B.pat = 0;
+  // the part of ua..ub where a street comes out through the gallery (data.passages), or null
+  const through = (ua, ub) => {
+    const p = (data.passages ?? []).find(([a, b]) => Math.min(b, ub) - Math.max(a, ua) > 1);
+    return p ? [Math.max(p[0], ua), Math.min(p[1], ub)] : null;
+  };
   const edges = [u0, ...bays.slice(1).map((uc) => uc - bay / 2), u1];
   for (let k = 0; k < edges.length - 1; k++) {
     const ua = edges[k], ub = edges[k + 1], um = (ua + ub) / 2, hw = (ub - ua) / 2;
@@ -351,10 +357,12 @@ function gallery(B, F, data, { near, u0, u1, cw, cb, bays, bay, gmin }) {
       const P = (u, c) => F(u, Y(u, c), c);
       B.oquad(P(ua0, c0), P(ua1, c0), P(ua1, c1), P(ua0, c1), shade((c0 + c1) / 2), F.dir(0, -1, 0));
     }
-    // back wall with its lunette, facing the street
-    const pts = [[ua, gmin], [ub, gmin]];
+    // back wall with its lunette, facing the street; a street coming through leaves only the lunette over it
+    const gap = through(ua, ub);
+    const pts = gap ? [] : [[ua, gmin], [ub, gmin]];
     for (let i = nu; i >= 0; i--) { const u = ua + ((ub - ua) * i) / nu; pts.push([u, Y(u, cb)]); }
     planeFan(B, F, pts, cb, back);
+    if (gap) for (const [a, b] of [[ua, gap[0]], [gap[1], ub]]) if (b - a > 0.05) planeFan(B, F, [[a, gmin], [b, gmin], [b, ys], [a, ys]], cb, back);
     // transverse rib over the pier (dressed stone, slightly proud of the vault)
     if (near && k > 0) {
       for (let j = 0; j < nc; j++) {
@@ -365,8 +373,9 @@ function gallery(B, F, data, { near, u0, u1, cw, cb, bays, bay, gmin }) {
     }
   }
   // end walls (local frames: u' along the gallery depth)
-  for (const [Fe, len] of [[subFrame(F, u0, cw, 0, -1), cw - cb], [subFrame(F, u1, cb, 0, 1), cw - cb]]) {
-    const pts = [[0, gmin], [len, gmin]];
+  for (const [Fe, len, ue] of [[subFrame(F, u0, cw, 0, -1), cw - cb, u0], [subFrame(F, u1, cb, 0, 1), cw - cb, u1]]) {
+    // (an end wall inside the street's width: its lower part would stand in the middle of it)
+    const pts = (data.passages ?? []).some(([a, b]) => ue > a + 0.3 && ue < b - 0.3) ? [] : [[0, gmin], [len, gmin]];
     for (let j = nc; j >= 0; j--) { const t = (len * j) / nc; pts.push([t, ys + ell(t, len / 2, len / 2)]); }
     planeFan(B, Fe, pts, 0, mix(front, back, 0.5));
   }

@@ -138,7 +138,8 @@ function bench(k) {
   }
 }
 function bin(k) {
-  k.cyl('post', 0.03, 0.03, 0.25, 0, 0.12, 0, 8);
+  // a broad foot: on a thin stem the drum looked as if it hovered over the pavement
+  k.cyl('post', 0.15, 0.17, 0.26, 0, 0.1, 0, 12);
   k.cyl('steel', 0.215, 0.19, 0.66, 0, 0.55, 0, 24, true);
   k.lathe('galv', [[0.215, 0.875], [0.235, 0.89], [0.23, 0.92], [0.2, 0.93]], 24);
   k.disc('black', 0.2, 0.86);

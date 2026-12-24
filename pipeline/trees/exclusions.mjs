@@ -8,7 +8,7 @@ import { parseProps } from '../../src/world/props/format.js';
 
 const CELL = 16;
 
-/** → (x, z) => 'metro' | 'tram' | 'rail' | 'platform' | 'shelter' | 'stop' | 'signal' | 'deck' | 'hero' | null */
+/** → (x, z) => 'metro' | 'stairwell' | 'tram' | 'rail' | 'platform' | 'shelter' | 'stop' | 'signal' | 'deck' | 'hero' | null */
 export async function loadExclusions() {
   const grid = new Map(), rings = [];
   const add = (kind, x0, z0, x1, z1, r) => {
@@ -29,6 +29,8 @@ export async function loadExclusions() {
       }
     }
   }
+  // open stairs down to the metro and the underpasses (w15): no trunk in the cut or against its parapet
+  for (const s of (await assets.loadJSON('metro/metro.json')).stairwells) if (s.underpass) add('stairwell', s.a[0], s.a[1], s.b[0], s.b[1], s.w / 2 + 0.5);
   // rail: the fenced bed is 3.3 m either side of every axis, plus the platforms
   const rail = await assets.loadJSON('rail/rail.json.gz');
   for (const t of rail.tracks) {

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Street furniture: OSM + roads.json -> public/data/props/props.json (local frame, decimetres)."""
-import gzip, json, math, pathlib
+import gzip, json, math, pathlib, subprocess, sys
 import numpy as np
 from pyproj import Transformer
 from shapely.geometry import LineString, Point, Polygon
 from shapely.strtree import STRtree
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'metro'))
+from wells import UNDERPASSES, in_underpass  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OSM = json.load(open(ROOT / 'data-raw/osm/osm.json'))['elements']
@@ -82,7 +85,7 @@ for w in ROADS:
         continue
     pts = list(zip(w['pts'][::2], w['pts'][1::2]))
     ways.append(dict(line=LineString(pts), half=w['width'] / 2, kind=w['kind'], bridge=w['bridge'],
-                     indoor=w.get('indoor', False)))
+                     indoor=w.get('indoor', False), name=w.get('name')))
 way_tree = STRtree([w['line'] for w in ways])
 MAXHALF = max(w['half'] for w in ways)
 
@@ -160,7 +163,7 @@ b_tree = STRtree(buildings)
 
 def in_building(x, z):
     p = Point(x, z)
-    return any(buildings[i].contains(p) for i in b_tree.query(p))
+    return in_underpass(x, z, 0.3) or any(buildings[i].contains(p) for i in b_tree.query(p))  # (w15) nor in an open stairwell
 
 
 def nudge_off_road(x, z, clear):
@@ -285,6 +288,16 @@ for kind, r in (('fountain', 1.15), ('drinking_water', 0.65)):
     for e in tagged:
         if e['type'] == 'node' and e['tags'].get('amenity') == kind and not underground(e['tags']):
             add_fountain(*beside_path(*pos(e), max(r, 0.9)), r)
+# (w15) a basin mapped on the parapet of an underpass stair (the Kiosque at Saint-François) stands beside it, not in it
+for i, (x, z, r, s) in enumerate(fountains):
+    for w in UNDERPASSES:
+        (ax, az), (bx, bz) = w['a'], w['b']
+        L = math.hypot(bx - ax, bz - az)
+        tx, tz = (bx - ax) / L, (bz - az) / L
+        u, v = (x - ax) * tx + (z - az) * tz, (z - az) * tx - (x - ax) * tz
+        out = w['w'] / 2 + r + 0.05 - abs(v)
+        if -r < u < L + r and out > 0:
+            fountains[i] = (x - tz * math.copysign(out, v), z + tx * math.copysign(out, v), r, s)
 points['fountain'] = fountains
 
 # ---- benches
@@ -429,6 +442,39 @@ def seat_walls():
     return seat
 
 
+def retaining():
+    """The faces drawn by the walls layer, each straight piece with a parapet of its own (`drop`) or not."""
+    lines_, own = [], []
+    for w in json.loads(gzip.decompress((ROOT / 'public/data/walls/walls.json.gz').read_bytes()))['walls']:
+        if w['k'] in ('osm', 'bank', 'drop', 'portal'):
+            P = [(w['p'][k], w['p'][k + 1]) for k in range(0, len(w['p']), 4)]
+            for a, b in zip(P, P[1:]):
+                if a != b:
+                    lines_.append(LineString([a, b][::w['s']])); own.append(w['k'] == 'drop')   # low side on the right
+    return lines_, own, STRtree(lines_)
+
+
+FACES, PARAPET, FACE_TREE = retaining()
+SAME_WALL = 1.6        # m: a mapped wall this close to a retaining wall, along it, is that wall
+
+
+def is_retaining(p0, p1):
+    """w15: does the piece p0-p1 of a mapped wall or fence run at the foot of a retaining wall, or behind one that has its
+    own parapet? It is the same wall, mapped a metre off, and stood in front of the face (417 m) or doubled the parapet."""
+    n = 0
+    for t in (0.1, 0.5, 0.9):
+        x, z = p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t
+        i = FACE_TREE.query_nearest(Point(x, z), max_distance=SAME_WALL)
+        if not len(i):
+            continue
+        (ax, az), (bx, bz) = FACES[i[0]].coords
+        L, l = math.dist((ax, az), (bx, bz)), math.dist(p0, p1)
+        along = abs((bx - ax) * (p1[0] - p0[0]) + (bz - az) * (p1[1] - p0[1])) / (L * l)
+        low = (bx - ax) * (z - az) - (bz - az) * (x - ax) > 0
+        n += along > 0.9 and (low or PARAPET[i[0]])
+    return n >= 2
+
+
 SEAT_WALLS = seat_walls()
 stats['ways_seat_walls'] = len(SEAT_WALLS)
 for e in OSM:
@@ -470,6 +516,9 @@ for e in OSM:
             if p0 == p1:
                 continue
             if not (inside(*p0) and inside(*p1)):
+                flush()
+            elif is_retaining(p0, p1):
+                stats['pieces_skipped_retaining'] = stats.get('pieces_skipped_retaining', 0) + 1
                 flush()
             elif near_dock(LineString([p0, p1])):
                 stats['pieces_skipped_dock_or_spot'] = stats.get('pieces_skipped_dock_or_spot', 0) + 1
@@ -547,10 +596,22 @@ def free(x, z, r):
     return not any(math.hypot(x - a, z - b) < r + c for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b, c in occupied.get((ix + i, iz + j), []))
 
 
+# hedges as drawn (the grass layer's last build): nothing stands inside one
+HEDGES = np.frombuffer(gzip.decompress((ROOT / 'public/data/grass/hedges.bin.gz').read_bytes()),
+                       np.dtype([('p', '<i2', 4), ('h', 'u1'), ('w', 'u1')]))
+HEDGE_LINES = [LineString([(a / 10, b / 10), (c / 10, d / 10)]) for a, b, c, d in HEDGES['p'].tolist()]
+HEDGE_TREE = STRtree(HEDGE_LINES)
+
+
+def in_hedge(x, z, r):
+    p = Point(x, z)
+    return any(HEDGE_LINES[i].distance(p) < HEDGES['w'][i] * 0.005 + r for i in HEDGE_TREE.query(p.buffer(2.5 + r)))
+
+
 def clear(x, z, r):
     """A solid thing of radius r may stand here: matches the runtime guard (centreline >= r + 1.0)."""
     return (inside(x, z) and centre_dist(x, z) >= r + 1.05 and not in_corridor(Point(x, z), r, vehicles_only=True)
-            and not near_dock(Point(x, z), r) and not in_building(x, z) and not in_fp(x, z) and free(x, z, r)
+            and not near_dock(Point(x, z), r) and not in_building(x, z) and not in_fp(x, z) and not in_hedge(x, z, r) and free(x, z, r)
             and height(x, z) > META['lakeLevel'] + 0.1)
 
 
@@ -818,6 +879,51 @@ for e in route:
 named = [(cpos(e), e['tags']) for e in CITY if e.get('tags', {}).get('name') and
          (e['tags'].get('highway') in ('bus_stop', 'platform') or e['tags'].get('public_transport') in ('platform', 'stop_position'))
          and e['tags'].get('subway') != 'yes' and e['tags'].get('train') != 'yes' and e['tags'].get('ferry') != 'yes']
+STOP_SHIFTS = [0] + [s * k for k in (3, 6, 10, 15, 20, 25) for s in (1, -1)]    # m along the street
+TOTEM_STEP = 0.6    # m: a totem stands on the pavement of its street, level with it
+
+
+RAILS = STRtree([LineString(geom(e)) for e in OSM if e['type'] == 'way' and e.get('tags', {}).get('railway') == 'rail'
+                 and not underground(e['tags']) and len(geom(e)) > 1])
+
+
+def stop_street(x, z):
+    """nearest_way for a bus stop: the nearest street level with the stop, not a car park ramp below its platform."""
+    p, found = Point(x, z), []
+    for w, d in near_ways(p, 15):
+        if w['kind'] in FOOT:
+            continue
+        q = w['line'].interpolate(w['line'].project(p))
+        found.append((abs(height_at(x, z) - height_at(q.x, q.y)) >= 1.0, d, q.x, q.y, w))
+    if not found:
+        return None
+    _, d, qx, qz, w = min(found, key=lambda f: f[:4])
+    return w, d, qx, qz
+
+
+def totem_spot(way, qx, qz, tx, tz, side):
+    """(x, z, kerb x, kerb z) beside the street at its stop. Where the ground there is not the street's (a bridge deck,
+    the bank of an underpass, a terrace, the railway over the street) the totem moves along the street, up to 25 m; None when nowhere fits."""
+    for along in STOP_SHIFTS:
+        if along:
+            n = nearest_way(qx + tx * along, qz + tz * along, vehicles_only=True, reach=4)
+            if not n or n[0]['name'] != way['name']:
+                continue
+            w, _, cx, cz = n
+        else:
+            w, cx, cz = way, qx, qz
+        if w['bridge']:
+            continue
+        for off in (1.4, 2.0, 2.8, 3.8, 0.9):
+            px, pz = cx - tz * side * (w['half'] + off), cz + tx * side * (w['half'] + off)
+            if clear(px, pz, 0.12) and not len(RAILS.query(Point(cx, cz), 'dwithin', 8)) and abs(height_at(px, pz) - height_at(cx, cz)) < TOTEM_STEP:
+                if along:
+                    stats['stopsMoved'] = stats.get('stopsMoved', 0) + 1
+                return px, pz, cx, cz
+    stats['stopsNoSpot'] = stats.get('stopsNoSpot', 0) + 1
+    return None
+
+
 for x, z in json.load(open(ROOT / 'public/data/roads/busstops.json'))['stops']:
     if not inside(x, z):
         continue
@@ -827,7 +933,7 @@ for x, z in json.load(open(ROOT / 'public/data/roads/busstops.json'))['stops']:
     name = min(close, key=lambda c: c[0])[1]['name'].replace('Lausanne, ', '')
     covered = any(t.get('shelter') == 'yes' for d, t in close if d < 15)
     refs = sorted({r for q, r in line_at if math.dist((x, z), q) < 25}, key=lambda r: (len(r), r))[:5]
-    n = nearest_way(x, z, vehicles_only=True, reach=15)
+    n = stop_street(x, z)
     if not n:
         continue
     w, d, qx, qz = n
@@ -836,12 +942,9 @@ for x, z in json.load(open(ROOT / 'public/data/roads/busstops.json'))['stops']:
     L = math.dist((a.x, a.y), (b.x, b.y)) or 1
     nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
     side = 1 if d < 0.6 or (x - qx) * nx + (z - qz) * nz > 0 else -1
-    spot = None
-    for off in (1.4, 2.0, 2.8, 3.8, 0.9):
-        px, pz = qx + nx * side * (w['half'] + off), qz + nz * side * (w['half'] + off)
-        if clear(px, pz, 0.12):
-            spot = (px, pz)
-            break
+    spot = totem_spot(w, qx, qz, (b.x - a.x) / L, (b.y - a.y) / L, side)
+    if spot:
+        qx, qz, spot = spot[2], spot[3], spot[:2]
     # one totem per stop and direction: a second pole of the same name within 15 m is a mapping duplicate
     if not spot or any(math.dist(spot, (s[0], s[1])) < 8 or (names[s[3]] == name and math.dist(spot, (s[0], s[1])) < 15)
                        for s in extra['stops']):
@@ -1014,7 +1117,7 @@ def corners(j, reach=16):
                 nx, nz = -uz, ux
                 if fp[i].contains(Point(x + nx * 0.2, z + nz * 0.2)):
                     nx, nz = -nx, -nz
-                if any(math.dist((x, z), q) < 0.3 for q in NO_WALL):
+                if any(math.dist((x, z), q[:2]) < (q[2] if len(q) > 2 else 0.3) for q in NO_WALL):
                     continue
                 if in_fp(x + nx * 0.6, z + nz * 0.6) or (j[0] - x) * nx + (j[1] - z) * nz <= 0.5 or centre_dist(x + nx * 0.2, z + nz * 0.2) < 1.2:
                     continue
@@ -1022,6 +1125,19 @@ def corners(j, reach=16):
     return sorted(out)
 
 
+def walled(spots):
+    """The spots with a drawn wall behind the plate (plate_walls.mjs), as a set of (x, z)."""
+    out = subprocess.run(['node', str(ROOT / 'pipeline/props/plate_walls.mjs')], input=json.dumps(spots), capture_output=True, text=True, check=True)
+    return {tuple(q[:2]) for q, ok in zip(spots, json.loads(out.stdout)) if ok}
+
+
+def junction_xz(w, nid):
+    k = w['nodes'].index(nid)
+    return (w['pts'][2 * k], w['pts'][2 * k + 1]) if 2 * k + 1 < len(w['pts']) else None
+
+
+at = {j for nid, lst in ends.items() for w in lst if w['name'] and (j := junction_xz(w, nid)) and inside(*j)}
+WALLED = walled(sorted({q[1:] for j in at for q in corners(j)}))
 done = []
 for nid, lst in ends.items():
     if len({w['name'] for w in lst if w['name']}) < 2:
@@ -1029,12 +1145,11 @@ for nid, lst in ends.items():
     for w in lst:
         if not w['name'] or w['kind'] == 'platform':
             continue
-        k = w['nodes'].index(nid)
-        j = (w['pts'][2 * k], w['pts'][2 * k + 1]) if 2 * k + 1 < len(w['pts']) else None
+        j = junction_xz(w, nid)
         if not j or not inside(*j) or any(n == w['name'] and math.dist(j, q) < 55 for n, q in done):
             continue
         for _, x, z, nx, nz in corners(j):
-            if not any(math.dist((x, z), (a, b)) < 1.3 for a, b, *_ in extra['plates']):
+            if (x, z) in WALLED and not any(math.dist((x, z), (a, b)) < 1.3 for a, b, *_ in extra['plates']):
                 extra['plates'].append((x, z, heading_to(x, z, x + nx, z + nz), name_id(w['name'])))
                 done.append((w['name'], j))
                 break

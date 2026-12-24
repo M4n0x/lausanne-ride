@@ -3,6 +3,8 @@
 Flood-fills the open lake on the terrain heightfield (cells <= lakeLevel + 0.05 that are
 4-connected to the southern grid edge, i.e. the open lake), so harbour basins connected to the
 lake are water and inland hollows at/below lake level (e.g. the one by Ouchy chateau) are not.
+A channel between two walls that the lake reaches up (the Vuachère; `water` in pipeline/terrain/survey_fixes.py) counts as
+water whatever the grid says there, and gets no quay (`channels` in meta.json): its walls are its banks.
 Then stores a signed distance to the shoreline (metres, + in water, - on land) on a coarser grid.
 
 Output public/data/water/:
@@ -18,8 +20,9 @@ Output public/data/water/:
 
 Usage: .venv/bin/python pipeline/water/build_mask.py [--res 2]
 """
-import argparse, gzip, json, os
+import argparse, gzip, json, os, sys
 import numpy as np
+import shapely
 from scipy import ndimage
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -33,6 +36,12 @@ def encode_sd(water, res):
     d_out = ndimage.distance_transform_edt(~water, sampling=res)
     sd = np.where(water, d_in - res / 2, -(d_out - res / 2))
     return np.clip(np.round(sd * SCALE + OFFSET), 0, 255).astype(np.uint8)
+
+
+def channels():
+    sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'terrain'))
+    from survey_fixes import FIXES
+    return [f['poly'] for f in FIXES if f.get('water')]
 
 
 def build_ring(out_dir):
@@ -69,6 +78,10 @@ def main():
     lake = m['lakeLevel']
 
     low = h <= lake + EPS
+    X, Z = np.meshgrid(m['x0'] + res * np.arange(cols), m['z0'] + res * np.arange(rows))
+    lines = channels()
+    for q in lines:
+        low |= shapely.contains_xy(shapely.Polygon(q), X, Z)
     lab, n = ndimage.label(low)  # 4-connectivity
     seeds = np.unique(lab[-1][lab[-1] > 0])  # open lake touches the south edge
     water = np.isin(lab, seeds)
@@ -101,6 +114,7 @@ def main():
         'encoding': {'scale': SCALE, 'offset': OFFSET, 'note': 'signedDistanceMetres = (v - offset) / scale; + water, - land'},
         'outside': 'clamp to edge (south edge = open lake)',
         'waterCells2m': int(water.sum()), 'hollows': hollow_list,
+        'channels': [[c for p in q for c in p] for q in lines],
         'ring': build_ring(out_dir),
         'source': 'flood fill of swissALTI3D heightfield (public/data/terrain) from the open lake',
     }

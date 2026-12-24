@@ -65,7 +65,8 @@ test('ground: every shader variant declares the names it uses', () => {
       if (m[1] === 'ifdef') on.push(m[2] in defines);
       else if (m[1] === 'ifndef') on.push(!(m[2] in defines));
       else if (m[1] === 'if') {
-        const e = (m[2] + m[3]).replace(/defined\s*\(?\s*(\w+)\s*\)?/g, (_, n) => String(n in defines));
+        const e = (m[2] + m[3]).replace(/defined\s*\(?\s*(\w+)\s*\)?/g, (_, n) => String(n in defines))
+          .replace(/\bNUM_DIR_LIGHTS\s*>\s*0\b/g, 'true'); // three.js puts the number in; the game always has its sun
         assert.match(e, /^[\s()!&|a-z]+$/, `a condition this test cannot read: ${line}`);
         on.push(e.split('||').some((o) => o.split('&&').every((x) => (x.includes('!') ? !x.includes('true') : x.includes('true')))));
       }

@@ -1,0 +1,167 @@
+// Roofs (src/world/buildings/roofs.js, pipeline/buildings/roofs.py): one look per building, chimneys, dormers, edges.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import assets from '../src/core/assets.js';
+import { Events } from '../src/core/events.js';
+import { CONFIG } from '../src/core/config.js';
+import buildingsLayer from '../src/world/buildings/index.js';
+import { parseFootprints, FOOTPRINTS_FILE } from '../src/world/buildings/colliders.js';
+import { parseRoofs, dressRoofs, roofEdges, ROOF, PART, ROOF_FILE } from '../src/world/buildings/roofs.js';
+
+const file = new URL(`../public/data/${ROOF_FILE}`, import.meta.url);
+const load = async () => parseRoofs(await assets.loadBinary(ROOF_FILE));
+
+test('roofs: every building has a material and a plausible colour, parts have plausible sizes', async () => {
+  assert.ok(fs.statSync(file).size < 350e3, 'download budget');
+  const { looks, count } = await load();
+  assert.ok(looks.size > 2500 && count > 10000 && count < 25000, `${looks.size} buildings, ${count} parts`);
+  let tiled = 0;
+  const kinds = [0, 0, 0, 0];
+  for (const l of looks.values()) {
+    for (const [code, ...rgb] of [l.pitched, l.flat]) {
+      assert.ok(code >= ROOF.TILE && code <= ROOF.GREEN);
+      const m = Math.max(...rgb);
+      assert.ok(m > 30 && m < 245, `building ${l.id}: ${rgb}`);
+    }
+    if (l.pitched[0] === ROOF.TILE) { tiled++; assert.ok(l.pitched[1] > l.pitched[3] * 1.2, `tile is red-brown: ${l.id} ${l.pitched}`); }
+    for (const p of l.parts) {
+      kinds[p.kind]++;
+      if (p.kind === PART.CHIMNEY) assert.ok(p.w >= 0.5 && p.w <= 3.5 && p.d <= 3.5 && Math.min(p.w, p.d) <= 1.7 && p.h > 0.8 && p.h < 3.5);
+      if (p.kind === PART.DORMER) assert.ok(p.w >= 0.8 && p.w <= 9.1 && p.slope > 0.28 && p.h < 2.4);
+    }
+  }
+  assert.ok(tiled / looks.size > 0.8, 'Lausanne is a town of tiled roofs');
+  assert.ok(kinds.every((n) => n > 100), `${kinds}`);
+});
+
+test('roofs: dressRoofs colours slopes and flat parts apart and appends closed runs of parts', () => {
+  // one building: a slope (0,1,2) and a flat part (1,3,2) sharing an edge
+  const c = { cx: 0, cz: 0, origin: [0, 400, 0], scale: 0.01, verts: 4, tris: 2, bld: [[7, 0, 2]] };
+  const pos = Uint16Array.from([0, 0, 0, 0, 1000, 500, 0, 0, 1000, 500, 1000, 0, 2000, 500, 0, 0]);
+  const col = new Uint8Array(16).fill(9);
+  for (let v = 0; v < 4; v++) col[4 * v + 3] = 5;
+  const ext = new Uint16Array(16);
+  const look = { id: 7, pitched: [ROOF.TILE, 150, 90, 70], flat: [ROOF.GRAVEL, 120, 120, 120], parts: [
+    { kind: PART.CHIMNEY, x: 5, y: 402.5, z: 4, heading: 0, w: 1, d: 0.6, h: 1.5, slope: 0.5 },
+    { kind: PART.DORMER, x: 4, y: 402, z: 3, heading: -Math.PI / 2, w: 1.6, d: 2, h: 1.4, slope: 0.5 }] };
+  const out = dressRoofs({ c, pos, col, ext, idx: Uint16Array.from([0, 1, 2, 1, 3, 2]) }, new Map([[7, look]]));
+  const codeAt = (t, k) => out.ext[4 * out.idx[3 * t + k] + 2];
+  for (let k = 0; k < 3; k++) { assert.equal(codeAt(0, k), ROOF.TILE); assert.equal(codeAt(1, k), ROOF.GRAVEL); }
+  assert.deepEqual(out.c.bld[0], [7, 0, 2]);
+  assert.deepEqual(out.c.bld[1], [7, 2, out.c.tris - 2]);
+  assert.equal(out.idx.length, out.c.tris * 3);
+  assert.equal(out.sizes[1].length, out.c.tris - 2);
+  assert.ok(Math.max(...out.idx) < out.c.verts);
+  // a building without a look stays as it is
+  const p = { c, pos, col, ext, idx: Uint16Array.from([0, 1, 2]) };
+  assert.equal(dressRoofs(p, new Map()), p);
+});
+
+test('roofs: eaves and ridges of a gable roof', () => {
+  // ridge along x at y 5 (z 0), eaves at y 2 (z = -4 and 4), length 10
+  const A = [0, 2, -4], B = [10, 2, -4], C = [10, 5, 0], D = [0, 5, 0], E = [10, 2, 4], F = [0, 2, 4];
+  const e = roofEdges([...A, ...D, ...C, ...A, ...C, ...B, ...D, ...F, ...E, ...D, ...E, ...C]);
+  assert.equal(e.filter((q) => q[0] === 0).length, 2, 'two eaves, no gutter on the gables or the diagonals');
+  assert.equal(e.filter((q) => q[0] === 1).length, 1, 'one ridge');
+});
+
+test('roofs: the city layer stays within its triangle budget and every roof has a code', async () => {
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 20000);
+  camera.position.set(0, 600, 0);
+  camera.updateMatrixWorld(true);
+  const ctx = { THREE, assets, scene: new THREE.Scene(), camera, config: CONFIG, quality: { shadows: true }, events: new Events(), state: 'loading', progress() {} };
+  const L = await buildingsLayer.load(ctx);
+  let bare = 0, roofs = 0;
+  for (const g of L.groups) {
+    const C = g.full.attributes.aCol.array, X = g.full.attributes.aExt.array;
+    for (let v = 0; v < C.length; v += 4) {
+      if (C[v + 3] >> 6 !== 0 || X[v + 1] & 2048) continue;
+      roofs++;
+      if (X[v + 2] === 0) bare++;
+    }
+  }
+  assert.ok(bare / roofs < 0.01, `${bare} of ${roofs} roof vertices without a material`);
+  assert.ok(L.stats.triangles < 580417 + 220000, `${L.stats.triangles}`);
+  L.dispose();
+});
+
+// ---- roofs and walls that LOD2 leaves out (pipeline/buildings/build.py, wave 17)
+/** Per building id: its drawn triangles as [ax, ay, az, bx, by, bz, cx, cy, cz, class] (class 0 = roof), without the roof parts. */
+async function drawn() {
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 20000);
+  const ctx = { THREE, assets, scene: new THREE.Scene(), camera, config: CONFIG, quality: { shadows: true }, events: new Events(), state: 'loading', progress() {} };
+  const L = await buildingsLayer.load(ctx), out = new Map();
+  for (const g of L.groups) {
+    const { position: P, aCol } = g.full.attributes, I = g.src.idx, m = g.mesh?.matrixWorld ?? new THREE.Matrix4(), v = new THREE.Vector3();
+    for (let r = 0; r < g.bld.length; r += 3) {
+      const id = g.bld[r], n = g.bld[r + 2];
+      if (!out.has(id)) out.set(id, []);
+      for (let t = g.bld[r + 1]; t < g.bld[r + 1] + n; t++) {
+        const T = [];
+        for (let k = 0; k < 3; k++) { v.fromBufferAttribute(P, I[3 * t + k]).applyMatrix4(m); T.push(v.x, v.y, v.z); }
+        T.push(aCol.array[4 * I[3 * t] + 3] >> 6);
+        out.get(id).push(T);
+      }
+    }
+  }
+  L.dispose();
+  return out;
+}
+const planArea = (T) => ((T[3] - T[0]) * (T[8] - T[2]) - (T[6] - T[0]) * (T[5] - T[2])) / 2;
+const wallArea = (T) => Math.hypot((T[4] - T[1]) * (T[8] - T[2]) - (T[5] - T[2]) * (T[7] - T[1]), (T[3] - T[0]) * (T[7] - T[1]) - (T[4] - T[1]) * (T[6] - T[0])) / 2;
+/** Calls f(cell x, cell z) for the cells (S m) whose centre lies in the triangle or ring P = [[x, z], ...]. */
+function cells(P, S, f) {
+  const zs = P.map((p) => p[1] / S);
+  for (let r = Math.ceil(Math.min(...zs) - 0.5); r + 0.5 <= Math.max(...zs); r++) {
+    const X = [];
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      if ((zs[i] > r + 0.5) !== (zs[j] > r + 0.5)) X.push(P[i][0] / S + (r + 0.5 - zs[i]) / (zs[j] - zs[i]) * (P[j][0] - P[i][0]) / S);
+    }
+    X.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < X.length; k += 2) for (let c = Math.ceil(X[k] - 0.5); c + 0.5 <= X[k + 1]; c++) f(c, r);
+  }
+}
+
+test('roofs: no building stands open to the sky (LOD2 left 183 roofs out)', async () => {
+  const rings = parseFootprints(await assets.loadBinary(FOOTPRINTS_FILE)), T = await drawn(), S = 1, N = 4096, H = N / 2;
+  const covered = new Uint8Array(N * N), base = new Map();
+  for (const L of T.values()) for (const t of L) if (t[9] === 0) cells([[t[0], t[2]], [t[3], t[5]], [t[6], t[8]]], S, (c, r) => { covered[(r + H) * N + c + H] = 1; });
+  for (const { id, ring } of rings) {
+    const b = base.get(id) || base.set(id, { n: 0, open: 0, length: 0 }).get(id), P = Array.from({ length: ring.length / 2 }, (_, i) => [ring[2 * i], ring[2 * i + 1]]);
+    cells(P, S, (c, r) => { b.n++; if (!covered[(r + H) * N + c + H]) b.open++; });
+    P.forEach((p, i) => { const q = P[(i + 1) % P.length]; b.length += Math.hypot(p[0] - q[0], p[1] - q[1]); });
+  }
+  const open = [];
+  for (const [id, b] of base) {
+    // (car parks under a square have no walls to look over: their roof is the ground, which is not drawn)
+    const wall = (T.get(id) || []).reduce((s, t) => s + (t[9] ? wallArea(t) : 0), 0);
+    if (b.open > 20 && b.open > 0.3 * b.n && wall > 3 * b.length) open.push(`${id}: ${b.open} of ${b.n} m2`);
+  }
+  // (left in w17: 711 at Chauderon and the car parks 909 and 973, where the ground lies over the slab, and a corner of 1179)
+  assert.ok(open.length <= 5, `${open.length} buildings without a roof: ${open.slice(0, 10).join(', ')}`);
+});
+
+test('roofs: dormers end in the roof behind them, not past its ridge', async () => {
+  const { looks } = await load(), T = await drawn();
+  const bad = [];
+  let n = 0;
+  for (const l of looks.values()) {
+    const R = (T.get(l.id) || []).filter((t) => t[9] === 0);
+    for (const p of l.parts) {
+      if (p.kind !== PART.DORMER) continue;
+      n++;
+      const back = p.h / (p.slope - Math.min(0.3 * p.slope, 0.35)), x = p.x - Math.sin(p.heading) * back, z = p.z + Math.cos(p.heading) * back;
+      let y = -Infinity;
+      for (const t of R) {
+        const A = planArea(t);
+        if (Math.abs(A) < 1e-4) continue;
+        const u = ((t[3] - x) * (t[8] - z) - (t[6] - x) * (t[5] - z)) / 2 / A, w = ((t[6] - x) * (t[2] - z) - (t[0] - x) * (t[8] - z)) / 2 / A;
+        if (u >= -0.02 && w >= -0.02 && u + w <= 1.02) y = Math.max(y, u * t[1] + w * t[4] + (1 - u - w) * t[7]);
+      }
+      if (y < p.y + p.h - 0.9) bad.push(`${l.id} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+    }
+  }
+  assert.ok(bad.length < 0.02 * n, `${bad.length} of ${n}: ${bad.slice(0, 10).join(' ')}`);
+});

@@ -1,0 +1,371 @@
+# height cells raised around the stairs (2 m grid): stair, x, z, before, after (m a.s.l.)
+Saint-François ouest	-97	-629	493.36	493.39
+Saint-François ouest	-95	-629	493.44	493.47
+Saint-François ouest	-99	-627	493.11	493.30
+Saint-François ouest	-97	-627	493.06	493.39
+Saint-François ouest	-95	-627	493.16	493.48
+Saint-François ouest	-93	-627	493.36	493.57
+Saint-François ouest	-91	-627	493.61	493.66
+Saint-François ouest	-89	-627	493.71	493.74
+Saint-François ouest	-101	-625	492.97	493.21
+Saint-François ouest	-99	-625	492.84	493.29
+Saint-François ouest	-97	-625	492.70	493.39
+Saint-François ouest	-95	-625	492.94	493.49
+Saint-François ouest	-93	-625	493.14	493.59
+Saint-François ouest	-91	-625	493.50	493.67
+Saint-François ouest	-89	-625	493.64	493.73
+Saint-François ouest	-87	-625	493.71	493.74
+Saint-François ouest	-103	-623	492.89	493.08
+Saint-François ouest	-101	-623	492.77	493.17
+Saint-François ouest	-99	-623	492.56	493.28
+Saint-François ouest	-97	-623	491.60	493.39
+Saint-François ouest	-95	-623	491.90	493.51
+Saint-François ouest	-93	-623	492.47	493.62
+Saint-François ouest	-91	-623	493.39	493.71
+Saint-François ouest	-89	-623	493.58	493.78
+Saint-François ouest	-87	-623	493.63	493.81
+Saint-François ouest	-85	-623	493.77	493.82
+Saint-François ouest	-103	-621	492.78	493.01
+Saint-François ouest	-101	-621	492.54	493.13
+Saint-François ouest	-99	-621	491.46	493.25
+Saint-François ouest	-97	-621	491.24	493.38
+Saint-François ouest	-95	-621	491.39	493.52
+Saint-François ouest	-93	-621	492.10	493.66
+Saint-François ouest	-91	-621	492.89	493.77
+Saint-François ouest	-89	-621	493.50	493.88
+Saint-François ouest	-87	-621	493.66	493.89
+Saint-François ouest	-103	-619	492.80	492.97
+Saint-François ouest	-101	-619	492.76	493.08
+Saint-François ouest	-99	-619	492.56	493.22
+Saint-François ouest	-97	-619	491.47	493.37
+Saint-François ouest	-95	-619	491.59	493.54
+Saint-François ouest	-93	-619	491.73	493.74
+Saint-François ouest	-91	-619	493.23	493.84
+Saint-François ouest	-89	-619	493.40	494.09
+Saint-François ouest	-87	-619	493.62	494.12
+Saint-François ouest	-101	-617	492.80	493.02
+Saint-François ouest	-99	-617	492.76	493.17
+Saint-François ouest	-97	-617	492.57	493.32
+Saint-François ouest	-95	-617	492.69	493.54
+Saint-François ouest	-93	-617	492.75	493.91
+Saint-François ouest	-91	-617	493.13	493.75
+Saint-François ouest	-101	-615	492.87	492.90
+Saint-François ouest	-99	-615	492.86	493.10
+Saint-François ouest	-97	-615	492.86	493.23
+Saint-François ouest	-95	-615	493.01	493.37
+Saint-François ouest, Petit-Chêne	-143	-595	491.66	491.88
+Saint-François ouest, Petit-Chêne	-141	-595	491.77	492.02
+Saint-François ouest, Petit-Chêne	-139	-595	492.12	492.19
+Saint-François ouest, Petit-Chêne	-137	-595	492.27	492.40
+Saint-François ouest, Petit-Chêne	-143	-593	491.23	491.61
+Saint-François ouest, Petit-Chêne	-141	-593	491.49	491.81
+Saint-François ouest, Petit-Chêne	-139	-593	491.70	492.05
+Saint-François ouest, Petit-Chêne	-137	-593	492.02	492.37
+Saint-François ouest, Petit-Chêne	-143	-591	490.88	491.34
+Saint-François ouest, Petit-Chêne	-141	-591	491.07	491.55
+Saint-François ouest, Petit-Chêne	-139	-591	491.40	491.84
+Saint-François ouest, Petit-Chêne	-137	-591	491.41	492.30
+Saint-François ouest, Petit-Chêne	-145	-589	490.38	490.87
+Saint-François ouest, Petit-Chêne	-143	-589	490.49	491.01
+Saint-François ouest, Petit-Chêne	-141	-589	490.79	491.20
+Saint-François ouest, Petit-Chêne	-139	-589	491.09	491.46
+Saint-François ouest, Petit-Chêne	-137	-589	491.09	491.90
+Saint-François ouest, Petit-Chêne	-145	-587	489.92	490.52
+Saint-François ouest, Petit-Chêne	-143	-587	490.15	490.65
+Saint-François ouest, Petit-Chêne	-141	-587	490.48	490.78
+Saint-François ouest, Petit-Chêne	-139	-587	490.35	490.91
+Saint-François ouest, Petit-Chêne	-147	-585	489.47	490.08
+Saint-François ouest, Petit-Chêne	-145	-585	489.56	490.18
+Saint-François ouest, Petit-Chêne	-143	-585	489.82	490.27
+Saint-François ouest, Petit-Chêne	-141	-585	489.97	490.35
+Saint-François ouest, Petit-Chêne	-139	-585	490.23	490.35
+Saint-François ouest, Petit-Chêne	-147	-583	489.22	489.74
+Saint-François ouest, Petit-Chêne	-145	-583	489.31	489.84
+Saint-François ouest, Petit-Chêne	-143	-583	489.38	489.92
+Saint-François ouest, Petit-Chêne	-141	-583	489.57	490.00
+Saint-François ouest, Petit-Chêne	-139	-583	489.78	490.09
+Saint-François ouest, Petit-Chêne	-147	-581	488.98	489.41
+Saint-François ouest, Petit-Chêne	-145	-581	489.02	489.51
+Saint-François ouest, Petit-Chêne	-143	-581	489.12	489.59
+Saint-François ouest, Petit-Chêne	-141	-581	489.22	489.65
+Saint-François ouest, Petit-Chêne	-145	-579	488.87	489.19
+Saint-François ouest, Petit-Chêne	-143	-579	488.85	489.26
+Saint-François ouest, Petit-Chêne	-141	-579	488.98	489.24
+Saint-François est, nord	-15	-563	494.28	494.32
+Saint-François est, nord	-13	-563	494.18	494.29
+Saint-François est, nord	-11	-563	494.14	494.27
+Saint-François est, nord	-9	-563	494.15	494.25
+Saint-François est, nord	-15	-561	494.04	494.34
+Saint-François est, nord	-13	-561	494.03	494.31
+Saint-François est, nord	-11	-561	494.06	494.29
+Saint-François est, nord	-9	-561	494.10	494.28
+Saint-François est, nord	-7	-561	494.17	494.28
+Saint-François est, nord	-15	-559	494.01	494.36
+Saint-François est, nord	-13	-559	494.01	494.32
+Saint-François est, nord	-11	-559	494.03	494.30
+Saint-François est, nord	-9	-559	494.08	494.29
+Saint-François est, nord	-7	-559	494.13	494.30
+Saint-François est, nord	-15	-557	494.04	494.35
+Saint-François est, nord	-13	-557	494.05	494.31
+Saint-François est, nord	-11	-557	494.07	494.29
+Saint-François est, nord	-9	-557	494.10	494.29
+Saint-François est, nord	-7	-557	494.14	494.30
+Saint-François est, nord	-15	-555	494.10	494.33
+Saint-François est, nord	-13	-555	494.11	494.30
+Saint-François est, nord	-11	-555	494.11	494.27
+Saint-François est, nord	-9	-555	494.11	494.26
+Saint-François est, nord	-7	-555	494.15	494.27
+Saint-François est, nord	-15	-553	494.13	494.32
+Saint-François est, nord	-13	-553	494.13	494.26
+Saint-François est, nord	-11	-553	494.13	494.23
+Saint-François est, nord	-9	-553	494.13	494.21
+Saint-François est, nord	-7	-553	494.16	494.22
+Saint-François est, nord	-15	-551	494.16	494.31
+Saint-François est, nord	-13	-551	494.16	494.22
+Saint-François est, sud	-17	-601	494.55	494.59
+Saint-François est, sud	-17	-599	494.50	494.56
+Saint-François est, sud	-17	-597	494.38	494.54
+Saint-François est, sud	-15	-597	494.43	494.54
+Saint-François est, sud	-13	-597	494.50	494.56
+Saint-François est, sud	-11	-597	494.55	494.59
+Saint-François est, sud	-17	-595	494.27	494.50
+Saint-François est, sud	-15	-595	493.91	494.52
+Saint-François est, sud	-13	-595	494.29	494.53
+Saint-François est, sud	-11	-595	494.40	494.56
+Saint-François est, sud	-17	-593	494.26	494.48
+Saint-François est, sud	-15	-593	493.95	494.49
+Saint-François est, sud	-13	-593	494.01	494.50
+Saint-François est, sud	-11	-593	494.29	494.54
+Saint-François est, sud	-17	-591	494.36	494.43
+Saint-François est, sud	-15	-591	494.35	494.44
+Saint-François est, sud	-13	-591	494.38	494.46
+Saint-François est, sud	-11	-591	494.41	494.50
+Saint-François est, sud	-15	-589	494.35	494.38
+Saint-François est, sud	-13	-589	494.37	494.40
+Saint-François est, sud	-11	-589	494.40	494.43
+Saint-François est, kiosque	-5	-603	493.80	494.50
+Saint-François est, kiosque	-3	-603	493.81	494.47
+Saint-François est, kiosque	-1	-603	493.78	494.49
+Saint-François est, kiosque	-5	-601	493.51	494.50
+Saint-François est, kiosque	-3	-601	493.57	494.45
+Saint-François est, kiosque	-1	-601	493.11	494.45
+Saint-François est, kiosque	1	-601	493.72	494.47
+Saint-François est, kiosque	-7	-599	494.58	494.69
+Saint-François est, kiosque	-5	-599	493.48	494.47
+Saint-François est, kiosque	-3	-599	493.06	494.38
+Saint-François est, kiosque	-1	-599	492.79	494.38
+Saint-François est, kiosque	1	-599	492.47	494.42
+Saint-François est, kiosque	3	-599	493.77	494.46
+Saint-François est, kiosque	-7	-597	494.41	495.00
+Saint-François est, kiosque	-5	-597	493.31	494.30
+Saint-François est, kiosque	-3	-597	492.65	494.22
+Saint-François est, kiosque	-1	-597	492.31	494.27
+Saint-François est, kiosque	1	-597	493.06	494.36
+Saint-François est, kiosque	3	-597	493.34	494.42
+Saint-François est, kiosque	5	-597	493.89	494.46
+Saint-François est, kiosque	7	-597	494.32	494.46
+Saint-François est, kiosque	-3	-595	492.65	493.91
+Saint-François est, kiosque	-1	-595	492.89	494.15
+Saint-François est, kiosque	1	-595	493.10	494.32
+Saint-François est, kiosque	3	-595	493.71	494.41
+Saint-François est, kiosque	5	-595	494.30	494.44
+Saint-François est, kiosque	-1	-593	492.93	494.09
+Saint-François est, kiosque	1	-593	493.45	494.37
+Saint-François est, kiosque	3	-593	494.06	494.44
+Saint-François est, kiosque	5	-593	494.36	494.46
+Saint-François est, kiosque	1	-591	493.90	494.62
+Saint-François est, kiosque	3	-591	494.20	494.53
+Saint-François est, kiosque	5	-591	494.27	494.51
+Saint-François est, kiosque	7	-591	494.39	494.48
+Saint-François est, kiosque	3	-589	494.50	494.55
+Chauderon	-621	-1055	493.22	493.25
+Chauderon	-619	-1055	493.20	493.28
+Chauderon	-617	-1055	493.22	493.29
+Chauderon	-615	-1055	493.26	493.30
+Chauderon	-613	-1055	493.22	493.31
+Chauderon	-621	-1053	493.14	493.24
+Chauderon	-619	-1053	493.08	493.25
+Chauderon	-617	-1053	492.40	493.26
+Chauderon	-615	-1053	493.10	493.27
+Chauderon	-613	-1053	492.96	493.28
+Chauderon	-611	-1053	492.88	493.30
+Chauderon	-609	-1053	493.11	493.32
+Chauderon	-607	-1053	493.24	493.31
+Chauderon	-623	-1051	493.15	493.24
+Chauderon	-621	-1051	493.10	493.23
+Chauderon	-619	-1051	492.96	493.22
+Chauderon	-617	-1051	492.32	493.23
+Chauderon	-615	-1051	492.00	493.24
+Chauderon	-613	-1051	491.86	493.25
+Chauderon	-611	-1051	491.78	493.27
+Chauderon	-609	-1051	492.88	493.29
+Chauderon	-607	-1051	493.15	493.31
+Chauderon	-623	-1049	493.14	493.22
+Chauderon	-621	-1049	493.07	493.19
+Chauderon	-619	-1049	492.90	493.18
+Chauderon	-617	-1049	492.27	493.19
+Chauderon	-615	-1049	491.88	493.20
+Chauderon	-613	-1049	491.56	493.22
+Chauderon	-611	-1049	491.58	493.24
+Chauderon	-609	-1049	492.00	493.27
+Chauderon	-607	-1049	492.54	493.29
+Chauderon	-621	-1047	493.07	493.15
+Chauderon	-619	-1047	493.06	493.12
+Chauderon	-617	-1047	492.16	493.15
+Chauderon	-615	-1047	491.85	493.16
+Chauderon	-613	-1047	491.55	493.18
+Chauderon	-611	-1047	491.46	493.21
+Chauderon	-609	-1047	491.94	493.24
+Chauderon	-607	-1047	492.57	493.27
+Chauderon	-605	-1047	492.61	493.32
+Chauderon	-603	-1047	493.08	493.38
+Chauderon	-617	-1045	493.07	493.14
+Chauderon	-611	-1045	491.75	493.18
+Chauderon	-609	-1045	492.11	493.20
+Chauderon	-607	-1045	492.45	493.24
+Chauderon	-605	-1045	493.10	493.31
+Chauderon	-603	-1045	492.99	493.41
+Chauderon	-611	-1043	492.85	493.18
+Chauderon	-609	-1043	493.08	493.14
+Chauderon	-607	-1043	493.12	493.19
+Chauderon	-605	-1043	492.94	493.27
+Chauderon	-607	-1041	493.05	493.09
+jumelles	-481	-983	493.14	493.76
+jumelles	-479	-983	493.32	493.68
+jumelles	-477	-983	493.26	493.55
+jumelles	-475	-983	493.35	493.53
+jumelles	-473	-983	493.44	493.52
+jumelles	-483	-981	492.93	493.64
+jumelles	-481	-981	493.11	493.66
+jumelles	-479	-981	493.00	493.63
+jumelles	-477	-981	492.80	493.59
+jumelles	-475	-981	492.97	493.60
+jumelles	-473	-981	493.06	493.62
+jumelles	-471	-981	492.99	493.69
+jumelles	-483	-979	492.93	493.61
+jumelles	-481	-979	492.93	493.60
+jumelles	-479	-979	492.64	493.59
+jumelles	-477	-979	491.70	493.60
+jumelles	-475	-979	491.50	493.63
+jumelles	-473	-979	491.44	493.69
+jumelles	-471	-979	492.92	493.78
+jumelles	-469	-979	493.54	493.88
+jumelles	-483	-977	493.29	493.52
+jumelles	-481	-977	493.03	493.53
+jumelles	-479	-977	491.96	493.55
+jumelles	-477	-977	491.15	493.58
+jumelles	-475	-977	490.82	493.64
+jumelles	-473	-977	491.36	493.73
+jumelles	-471	-977	490.77	493.87
+jumelles	-469	-977	493.60	494.07
+jumelles	-483	-975	493.30	493.38
+jumelles	-481	-975	493.17	493.44
+jumelles	-479	-975	492.43	493.49
+jumelles	-477	-975	491.58	493.55
+jumelles	-475	-975	490.67	493.62
+jumelles	-473	-975	490.61	493.73
+jumelles	-471	-975	491.38	493.88
+jumelles	-469	-975	493.39	494.13
+jumelles	-481	-973	493.33	493.36
+jumelles	-479	-973	492.94	493.42
+jumelles	-477	-973	492.23	493.49
+jumelles	-475	-973	490.03	493.57
+jumelles	-473	-973	490.14	493.67
+jumelles	-471	-973	490.49	493.80
+jumelles	-469	-973	492.94	493.95
+jumelles	-479	-971	493.14	493.34
+jumelles	-477	-971	488.91	493.42
+jumelles	-475	-971	489.21	493.50
+jumelles	-473	-971	489.41	493.60
+jumelles	-471	-971	493.24	493.70
+jumelles	-469	-971	493.25	493.82
+jumelles	-479	-969	493.20	493.29
+jumelles	-477	-969	488.81	493.35
+jumelles	-475	-969	488.92	493.42
+jumelles	-473	-969	489.04	493.50
+jumelles	-471	-969	493.39	493.59
+jumelles	-479	-967	493.19	493.22
+jumelles	-477	-967	493.19	493.28
+jumelles	-475	-967	488.81	493.34
+jumelles	-473	-967	493.37	493.40
+jumelles	-471	-967	493.44	493.47
+jumelles	-477	-965	493.17	493.20
+jumelles	-475	-965	493.19	493.24
+jumelles	-473	-965	493.23	493.30
+jumelles	-471	-965	493.32	493.35
+Riponne nord	-47	-1029	500.58	501.19
+Riponne nord	-45	-1029	500.90	501.35
+Riponne nord	-43	-1029	500.90	501.50
+Riponne nord	-49	-1027	500.52	501.07
+Riponne nord	-47	-1027	499.49	501.20
+Riponne nord	-45	-1027	499.59	501.33
+Riponne nord	-43	-1027	500.40	501.47
+Riponne nord	-49	-1025	499.74	501.06
+Riponne nord	-47	-1025	499.61	501.19
+Riponne nord	-45	-1025	499.65	501.32
+Riponne nord	-43	-1025	500.37	501.43
+Riponne nord	-51	-1023	500.62	500.93
+Riponne nord	-49	-1023	500.27	501.06
+Riponne nord	-47	-1023	500.12	501.19
+Riponne nord	-45	-1023	499.98	501.32
+Riponne nord	-51	-1021	500.62	500.92
+Riponne nord	-49	-1021	500.64	501.05
+Riponne nord	-47	-1021	500.66	501.20
+Riponne nord	-45	-1021	500.53	501.34
+Riponne nord	-49	-1019	500.70	501.02
+Riponne nord	-47	-1019	500.80	501.21
+Vigie est	-729	-829	479.29	479.31
+Vigie est	-727	-829	479.31	479.33
+Vigie est	-731	-827	479.31	479.34
+Vigie est	-729	-827	479.32	479.41
+Vigie est	-727	-827	479.34	479.39
+Vigie est	-735	-825	479.36	479.43
+Vigie est	-733	-825	479.39	479.43
+Vigie est	-731	-825	479.33	479.44
+Vigie est	-729	-825	479.34	479.46
+Vigie est	-727	-825	479.33	479.45
+Vigie est	-725	-825	479.37	479.43
+Vigie est	-737	-823	479.17	479.48
+Vigie est	-735	-823	479.19	479.53
+Vigie est	-733	-823	478.38	479.54
+Vigie est	-731	-823	479.01	479.54
+Vigie est	-729	-823	479.27	479.53
+Vigie est	-727	-823	479.31	479.51
+Vigie est	-741	-821	479.44	479.54
+Vigie est	-739	-821	479.20	479.53
+Vigie est	-737	-821	478.10	479.62
+Vigie est	-735	-821	478.09	479.66
+Vigie est	-733	-821	478.02	479.67
+Vigie est	-731	-821	478.43	479.65
+Vigie est	-729	-821	479.44	479.62
+Vigie est	-743	-819	479.59	479.62
+Vigie est	-741	-819	479.50	479.83
+Vigie est	-739	-819	478.40	479.79
+Vigie est	-737	-819	477.92	479.81
+Vigie est	-735	-819	477.67	479.82
+Vigie est	-733	-819	477.74	479.81
+Vigie est	-731	-819	478.44	479.78
+Vigie est	-729	-819	479.54	479.74
+Vigie est	-745	-817	479.67	479.91
+Vigie est	-743	-817	479.75	479.90
+Vigie est	-741	-817	479.46	479.95
+Vigie est	-739	-817	478.54	479.99
+Vigie est	-737	-817	478.18	480.01
+Vigie est	-735	-817	477.75	480.01
+Vigie est	-733	-817	477.58	479.98
+Vigie est	-731	-817	477.58	479.93
+Vigie est	-743	-815	479.85	480.12
+Vigie est	-741	-815	479.84	480.09
+Vigie est	-739	-815	478.46	480.20
+Vigie est	-737	-815	478.37	480.24
+Vigie est	-735	-815	478.08	480.23
+Vigie est	-733	-815	478.15	480.15
+Vigie est	-731	-815	478.15	480.11
+Vigie est	-741	-813	480.08	480.46
+Vigie est	-739	-813	479.93	480.46
+Vigie est	-737	-813	479.79	480.54
+Vigie est	-735	-813	479.64	480.50
+Vigie est	-733	-813	479.96	480.46
+Vigie est	-739	-811	480.96	481.00
+Vigie est	-737	-811	480.84	480.95
+Vigie est	-735	-811	480.91	480.99

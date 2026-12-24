@@ -248,22 +248,28 @@ const solidAt = (u, v) => rects.some(([a, b, c, d]) => u > a && u < b && v > c &
 // corridors: ground-level ways with points over the footprint (no tunnels, layer ≥ 0)
 const corridors = [];
 const GRAZE = 0.6;
+const INDOORS = 1.6; // m from the facade
 for (const w of roads.ways) {
   if (w.tunnel || (w.layer ?? 0) < 0) continue;
   const P = [];
   for (let i = 0; i < w.pts.length; i += 2) P.push(toLocal(w.pts[i], w.pts[i + 1]));
-  let hit = false, graze = false;
+  let hit = false, graze = false, deep = false;
   for (let i = 0; i + 1 < P.length && !hit; i++) for (let t = 0; t <= 1; t += 0.05) {
     const u = P[i][0] + t * (P[i + 1][0] - P[i][0]), v = P[i][1] + t * (P[i + 1][1] - P[i][1]);
     if (solidAt(u, v)) { hit = true; break; }
     // ways that run along a wall face (OSM sidewalks drawn on the facade line): a narrow corridor so the bike clears it
     if (!graze) for (let a = 0; a < 8; a++) if (solidAt(u + GRAZE * Math.cos(a * Math.PI / 4), v + GRAZE * Math.sin(a * Math.PI / 4))) { graze = true; break; }
   }
-  if (hit) corridors.push({ id: w.id, kind: w.kind, half: Math.max(1.5, (w.width || 2) / 2 + 0.5), P });
+  // a point of the way with building all round it: the way goes indoors, it does not just nibble the facade
+  if (hit) for (let i = 0; i + 1 < P.length && !deep; i++) for (let t = 0; t <= 1 && !deep; t += 0.05) {
+    const u = P[i][0] + t * (P[i + 1][0] - P[i][0]), v = P[i][1] + t * (P[i + 1][1] - P[i][1]);
+    deep = [0, 1, 2, 3, 4, 5, 6, 7].every((a) => solidAt(u + INDOORS * Math.cos(a * Math.PI / 4), v + INDOORS * Math.sin(a * Math.PI / 4)));
+  }
+  if (hit) corridors.push({ id: w.id, kind: w.kind, half: Math.max(1.5, (w.width || 2) / 2 + 0.5), P, hall: deep });
   else if (graze) corridors.push({ id: w.id, kind: w.kind, half: GRAZE + 0.4, P });
 }
 const segDist2 = (u, v, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1]; const L = dx * dx + dz * dz || 1e-9; const t = Math.max(0, Math.min(1, ((u - a[0]) * dx + (v - a[1]) * dz) / L)); return (u - a[0] - t * dx) ** 2 + (v - a[1] - t * dz) ** 2; };
-const inCorridor = (u, v) => corridors.some((c) => { for (let i = 0; i + 1 < c.P.length; i++) if (segDist2(u, v, c.P[i], c.P[i + 1]) < c.half * c.half) return true; return false; });
+const inCorridor = (u, v, list = corridors) => list.some((c) => { for (let i = 0; i + 1 < c.P.length; i++) if (segDist2(u, v, c.P[i], c.P[i + 1]) < c.half * c.half) return true; return false; });
 // raster (0.5 m) → boundary edges → merged runs → world walls
 const G = 0.5, gu0 = -70, gu1 = 220, gv0 = -12, gv1 = 30;
 const NU = Math.round((gu1 - gu0) / G), NV = Math.round((gv1 - gv0) / G);
@@ -299,15 +305,20 @@ for (let i = 0; i <= NU; i++) {
 
 // ---- interior passages (visual QA gare-w11-02): the corridors cut through the solid ground floor are closed
 // halls in game — walls along the corridor edges inside the building and a ceiling (local frame u, v; the
-// floor is the ground/roads layer). Cells: inside the building footprint and in a corridor.
+// floor is the ground/roads layer). Cells: inside the building footprint and in the corridor of a way that really
+// goes indoors. Not the ways that only brush the facade (their "tunnel walls" stood in the shopfronts), nor the
+// vestibules behind the hall's three arches (street and platform side), which the model draws itself (visual QA gare-w15-02).
+const halls = corridors.filter((c) => c.hall);
+const inVestibule = (u, v) => u > st.hall.u0 && u < st.hall.u1 && (v < st.hall.vN + VESTIBULE || v > st.hall.vS - VESTIBULE);
+const VESTIBULE = 5.5; // depth, m (station.js vestibule: 5.2)
 const inside = new Uint8Array(NU * NV);
 for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
   const u = gu0 + (i + 0.5) * G, v = gv0 + (j + 0.5) * G;
-  inside[j * NU + i] = solidAt(u, v) && inCorridor(u, v) ? 1 : 0;
+  inside[j * NU + i] = solidAt(u, v) && !inVestibule(u, v) && inCorridor(u, v, halls) ? 1 : 0;
 }
 const I_ = (i, j) => (i >= 0 && j >= 0 && i < NU && j < NV ? inside[j * NU + i] : 0);
 const CEIL = 4.6; // ceiling above the passage floor (the station doors are ~4 m)
-const interior = { walls: [], ceil: [] };
+const interior = { walls: [], ceil: [], doors: [] };
 const gLoc = (u, v) => r2(groundAt(u, v));
 for (let j = 0; j <= NV; j++) { // edges of constant v between an inside cell and a solid cell
   let run = -1, side = 0;
@@ -323,6 +334,25 @@ for (let i = 0; i <= NU; i++) { // edges of constant u
     const a = I_(i - 1, j) && S_(i, j) ? 2 : I_(i, j) && S_(i - 1, j) ? -2 : 0;
     if (a && run < 0) { run = j; side = a; }
     if ((!a || a !== side) && run >= 0) { const va = gv0 + run * G, vb = gv0 + j * G, u = gu0 + i * G; interior.walls.push([r2(u), r2(va), r2(u), r2(vb), gLoc(u, (va + vb) / 2), side]); run = a ? j : -1; side = a; }
+  }
+}
+// the mouths: edges between an inside cell and one that is neither inside nor solid → doors, seen from the passage
+// (side: where the passage is, as for the walls)
+const out_ = (i, j) => !I_(i, j) && !S_(i, j);
+for (let j = 0; j <= NV; j++) {
+  let run = -1, side = 0;
+  for (let i = 0; i <= NU; i++) {
+    const a = I_(i, j - 1) && out_(i, j) ? 1 : I_(i, j) && out_(i, j - 1) ? -1 : 0;
+    if (run >= 0 && a !== side) { interior.doors.push([r2(gu0 + run * G), r2(gv0 + j * G), r2(gu0 + i * G), r2(gv0 + j * G), gLoc(gu0 + ((run + i) / 2) * G, gv0 + j * G), side]); run = -1; }
+    if (a && run < 0) { run = i; side = a; }
+  }
+}
+for (let i = 0; i <= NU; i++) {
+  let run = -1, side = 0;
+  for (let j = 0; j <= NV; j++) {
+    const a = I_(i - 1, j) && out_(i, j) ? 2 : I_(i, j) && out_(i - 1, j) ? -2 : 0;
+    if (run >= 0 && a !== side) { interior.doors.push([r2(gu0 + i * G), r2(gv0 + run * G), r2(gu0 + i * G), r2(gv0 + j * G), gLoc(gu0 + i * G, gv0 + ((run + j) / 2) * G), side]); run = -1; }
+    if (a && run < 0) { run = j; side = a; }
   }
 }
 for (let j = 0; j < NV; j++) { // ceiling: row runs of inside cells
@@ -386,6 +416,6 @@ fs.mkdirSync(new URL('public/data/hero-gare/', ROOT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(data));
 console.log(JSON.stringify({ theta: (TH * 180 / Math.PI).toFixed(3), frame: data.frame, station, hallRoof }, null, 0));
 console.log('annex walls', annex.walls.length, 'roof tris', annex.roof.length, '| canopies', canopies.map((c) => `${c.name}:${c.secs.length}`).join(' '),
-  '| platforms', platforms.map((p) => `${p.name}:${p.pts.length}`).join(' '), '| corridors', corridors.map((c) => c.id).join(','), '| walls', walls.length,
+  '| platforms', platforms.map((p) => `${p.name}:${p.pts.length}`).join(' '), '| corridors', corridors.map((c) => c.id).join(','), '| walls', walls.length, '| doors', JSON.stringify(interior.doors),
   '| bytes', fs.statSync(OUT).size);
 void platAt;

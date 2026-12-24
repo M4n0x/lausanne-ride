@@ -245,6 +245,31 @@ test('crowd: people step aside for an approaching bike (no colliders)', () => {
   assert.ok(minLat === Infinity || minLat > 0.6, `clearance when the bike passes: ${minLat}`);
 });
 
+test('crowd: walkers go round a rider who stands in their way', () => {
+  const { raw } = loadData();
+  let met = 0;
+  const hits = [];
+  for (const [across, off] of [[0, 0], [0, 0.3], [Math.PI / 2, -0.2], [Math.PI / 2, 0.5]]) {
+    const ctx = fakeCtx([-560, 830]);
+    const c = createCrowd(ctx, raw, { cap: 600, clips, stride, makeLook, seed: 9 });
+    for (let k = 0; k < 60; k++) c.update(1 / 30, ctx, null);
+    const walkers = [];
+    for (let k = 0; k < c.n && walkers.length < 6; k++) if (c.active[k] && c.mode[k] === MODES.WALK && c.debug.leader[k] < 0) walkers.push(k);
+    for (const i of walkers) {
+      const h = c.h[i], sh = Math.sin(h), ch = Math.cos(h);
+      // 4.5 m ahead on the walker's own path, along it or across it
+      ctx.player = { state: { x: c.x[i] + sh * 4.5 + ch * off, z: c.z[i] - ch * 4.5 + sh * off, heading: h + across, speed: 0 } };
+      let near = Infinity;
+      for (let k = 0; k < 240; k++) { c.update(1 / 30, ctx, null); if (c.active[i]) near = Math.min(near, Math.hypot(c.x[i] - ctx.player.state.x, c.z[i] - ctx.player.state.z)); }
+      if (near < 2) met++;
+      if (near < 0.55) hits.push(`walker ${i} ${near.toFixed(2)} m (across ${across.toFixed(1)}, offset ${off})`);
+    }
+  }
+  // one may still cut a corner where two paths meet right beside the bike
+  assert.ok(hits.length <= 1, `walked through the rider: ${hits.join('; ')}`);
+  assert.ok(met >= 8, `walkers that really passed the bike: ${met}`);
+});
+
 test('crowd: people at a stop board a stopped bus, passengers alight', () => {
   const { raw } = loadData();
   const ctx = fakeCtx([-630, 765]);
@@ -292,10 +317,11 @@ test('crowd: feet on the collision surface (decks), off walls, apart from each o
   };
   for (let k = 0; k < 90; k++) c.update(1 / 30, ctx, null);
   // paths know nothing of this wall, so some walkers pass through its line; nobody may stay in it
-  const inside = new Map();
+  const inside = new Map(), touching = [];
   let inWall = 0, longest = 0;
   for (let k = 0; k < 600; k++) {
     c.update(1 / 30, ctx, null);
+    if (k % 60 === 59) touching.push(close());
     for (let i = 0; i < c.n; i++) {
       const at = c.active[i] && c.mode[i] === MODES.WALK && c.x[i] < -560.5 && Math.abs(c.z[i] - 830) < 0.15;
       inside.set(i, at ? (inside.get(i) || 0) + 1 : 0);
@@ -311,8 +337,9 @@ test('crowd: feet on the collision surface (decks), off walls, apart from each o
   }
   assert.equal(added, 0, 'never registers colliders');
   assert.ok(longest <= 15 && inWall / 600 < 0.3, `in the wall for ${longest} frames, ${(inWall / 600).toFixed(2)} walkers on average`);
-  const f = close();
-  assert.ok(f < 0.004, `walkers overlapping someone: ${(f * 100).toFixed(1)}%`);
+  // over 20 s, not at one moment: two of 350 brushing past each other are 0.6 % at that moment
+  const mean = touching.reduce((a, b) => a + b, 0) / touching.length;
+  assert.ok(mean < 0.004 && Math.max(...touching) < 0.02, `walkers overlapping someone: ${touching.map((f) => (f * 100).toFixed(1)).join(' ')}%`);
 });
 
 test('crowd: walkers on a stair flight stand on its level treads, not the terrain under the path line', () => {

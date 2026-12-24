@@ -1,0 +1,178 @@
+[
+  {
+    "name": "v-w13-01-caroline-chase",
+    "teleport": [256.7, -730.3, -2.453],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-01-caroline-cam",
+    "cam": [262, 516.5, -722, 245, 513.5, -738],
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-02-liondor-chase",
+    "teleport": [130.8, -591.6, -2.89],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-02-liondor-cam",
+    "cam": [132, 504.5, -582, 120, 503.0, -604],
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-03-ubs-discs",
+    "cam": [-98, 502.0, -584, -108, 509.0, -552],
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-03-terrace-chase",
+    "teleport": [-89.5, -578.0, -1.32],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-04-bessieres-cliff",
+    "teleport": [224.0, -725.4, 0.735],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-04-grandes-roches",
+    "cam": [168, 496.0, -782, 165, 496.0, -796],
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-05-monrepos-east",
+    "teleport": [690.0, -559.5, 1.878],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-05-monrepos-cam",
+    "cam": [672, 516.0, -578, 695, 513.0, -558],
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-06-monrepos-waves",
+    "cam": [468, 522.0, -628, 444, 512.0, -628],
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-07-monrepos-box-cam",
+    "cam": [521, 513.6, -565, 533, 512.6, -582],
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-07-monrepos-box-chase",
+    "teleport": [529.3, -577.0, 0.464],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-08-dropoff-chase",
+    "teleport": [554.8, -693.7, -1.367],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-08-postes-trench",
+    "teleport": [-2.1, -550.9, -2.985],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-09-stmartin-wedge",
+    "teleport": [174.2, -744.5, 2.096],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-10-caroline-setup",
+    "teleport": [356.3, -778.5, -1.92],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-10-caroline-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-11-sophie-mercier",
+    "teleport": [108.7, -715.9, 1.592],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-12-courtyard-setup",
+    "teleport": [221.3, -605.8, -0.633],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-12-courtyard-left",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + -1 * rx * 1.4, ez = s.z + -1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + -1 * rx * 14, s.y + 4, ez + -1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-12-mercerie-setup",
+    "teleport": [65.3, -817.4, -1.373],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-12-mercerie-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-13-saintebeuve-setup",
+    "teleport": [418.2, -714.2, 2.153],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-13-saintebeuve-right",
+    "eval": "(() => { const s = __game.ctx.player.renderState, h = s.heading; const rx = Math.cos(h), rz = Math.sin(h); const ex = s.x + 1 * rx * 1.4, ez = s.z + 1 * rz * 1.4; __game.setCamera(ex, s.y + 1.65, ez, ex + 1 * rx * 14, s.y + 4, ez + 1 * rz * 14); })()",
+    "wait": 1200
+  },
+  {
+    "name": "v-w13-14-bethusy-pitch",
+    "cam": [678, 543.8, -756, 675, 542.3, -735],
+    "wait": 1800
+  },
+  {
+    "name": "v-w13-15-benjamin-arrows",
+    "teleport": [258.4, -553.6, 0.519],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-16-mathurin-grass",
+    "teleport": [609.2, -817.7, -2.997],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2500
+  },
+  {
+    "name": "v-w13-17-place-louve",
+    "cam": [-104, 491, -812, -96, 488, -821],
+    "wait": 2000
+  },
+  {
+    "name": "cu-stfrancois-underpass-1",
+    "cam": [-48, 498.5, -594, -30, 494.5, -604],
+    "wait": 1800
+  },
+  {
+    "name": "cu-stfrancois-underpass-2",
+    "cam": [-22, 498.5, -600, -45, 495.0, -594],
+    "wait": 1800
+  },
+  {
+    "name": "cu-rotillon-bridge-hump",
+    "cam": [66, 504.5, -700, 82, 501.0, -707],
+    "wait": 1800
+  }
+]

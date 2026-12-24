@@ -21,6 +21,7 @@ import { Heightfield } from '../../src/core/heightfield.js';
 import { parseFootprints, FOOTPRINTS_FILE } from '../../src/world/buildings/colliders.js';
 import { pointInRing } from '../../src/physics/collision.js';
 import { floorLines } from '../signs/floorlines.mjs';
+import { wallProbe, onWall } from './wall_probe.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'public', 'data', 'buildings', 'shopfronts.bin.gz');
@@ -53,17 +54,38 @@ for (const w of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/roads/ro
       }
   }
 }
-const wayDist = (x, z) => {
-  let best = Infinity;
+/** -> [distance, x, z] of the nearest point of a way (22 m reach). */
+const nearWay = (x, z) => {
+  let best = [Infinity, 0, 0];
   for (const [ax, az, bx, bz] of wayGrid.get(`${Math.floor(x / WAY_CELL)},${Math.floor(z / WAY_CELL)}`) || []) {
     const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1e-9)));
-    best = Math.min(best, Math.hypot(ax + ex * t - x, az + ez * t - z));
+    const d = Math.hypot(ax + ex * t - x, az + ez * t - z);
+    if (d < best[0]) best = [d, ax + ex * t, az + ez * t];
   }
   return best;
 };
+const wayDist = (x, z) => nearWay(x, z)[0];
+
+// paths through the buildings (build.py, passages.py): no glass across an opening
+const openings = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/buildings/openings.json'), 'utf8')).openings.map((o) => o.p);
+/** The longest part [from, to] (m) of a segment on a wall that has no opening behind it. */
+function clearOf(x0, z0, x1, z1) {
+  const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L;
+  const list = openings.filter((p) => { for (let i = 0; i < p.length; i += 2) if (Math.hypot(p[i] - (x0 + x1) / 2, p[i + 1] - (z0 + z1) / 2) < L / 2 + 40) return true; return false; });
+  if (!list.length) return [0, L];
+  let best = [0, 0], from = null;
+  for (let s = 0; s <= L + 0.1; s += 0.1) {
+    const q = Math.min(s, L);
+    const cut = s > L || list.some((ring) => [-0.6, 0, 0.6].some((d) => pointInRing(x0 + tx * q - tz * d, z0 + tz * q + tx * d, ring)));
+    if (!cut && from === null) from = q;
+    if (cut && from !== null) { if (q - from > best[1] - best[0]) best = [from, q]; from = null; }
+  }
+  return best;
+}
 
 const recs = [];
-const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0, underSill: 0, upFloor: 0, onWall: 0, trimmed: 0, uncovered: 0, offStreet: 0 };
+const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0, underSill: 0, upFloor: 0, onWall: 0, trimmed: 0, uncovered: 0, offStreet: 0, opening: 0, beside: 0,
+  noWall: 0, moved: 0, underFloor: 0, streetStorey: 0 };
 // distance from a point to the nearest footprint edge of a building
 const wallDist = (rs, x, z) => {
   let best = Infinity;
@@ -94,16 +116,26 @@ for (const f of src) {
   const inside = rs.some((r) => pointInRing(mx + nx * 0.6, mz + nz * 0.6, r.ring));
   if (inside) { [x0, z0, x1, z1] = [x1, z1, x0, z0]; stats.flipped++; }
   // off the street: farther than 9 m from any way (squares and wide pavements are), and the ground in front climbs
-  // more than 0.8 m over the sill, or there is no way within 20 m at all
+  // more than 0.8 m over the sill, the nearest way lies more than 1.2 m lower or higher (a bank in between: w15 ouchy-07;
+  // = build.py faces_way), or there is no way within 20 m at all
   if (Math.min(wayDist(x0, z0), wayDist(mx, mz), wayDist(x1, z1)) > 9) {
     const s = inside ? -1 : 1, g0 = hf.getHeight(mx + nx * s, mz + nz * s);
     const bank = Math.max(...[3, 5, 7].map((d) => hf.getHeight(mx + nx * s * d, mz + nz * s * d))) - g0;
-    if (bank > 0.8 || Math.min(wayDist(x0, z0), wayDist(mx, mz), wayDist(x1, z1)) > 20) { stats.offStreet++; console.log('off street', f.building, f.name, bank.toFixed(1)); continue; }
+    const [, wx, wz] = nearWay(mx, mz), step = Math.abs(hf.getHeight(wx, wz) - g0);
+    if (bank > 0.8 || step > 1.2 || Math.min(wayDist(x0, z0), wayDist(mx, mz), wayDist(x1, z1)) > 20) { stats.offStreet++; console.log('off street', f.building, f.name, bank.toFixed(1)); continue; }
   }
-  cand.push({ f, x0, z0, x1, z1, mx, mz });
+  const [a, b] = clearOf(x0, z0, x1, z1);
+  if (b - a < 1.9) { stats.opening++; continue; }
+  if (b - a < L - 0.15) {
+    const tx = (x1 - x0) / L, tz = (z1 - z0) / L;
+    [x0, z0, x1, z1] = [x0 + tx * a, z0 + tz * a, x0 + tx * b, z0 + tz * b];
+    stats.beside++;
+  }
+  cand.push({ f, x0, z0, x1, z1, mx: (x0 + x1) / 2, mz: (z0 + z1) / 2 });
 }
 // pass 2: only along the part of the segment the rendered wall really backs (floorlines cov): no glass past a wall
 // corner or over a gap of the LOD2 facade (QA w12 flon-27: a panel standing out at right angles onto the street)
+const front = await wallProbe();
 const FLR = await floorLines(cand.map((c, i) => [String(i), c.f.building, c.x0, c.z0, c.x1, c.z1]));
 for (let ci = 0; ci < cand.length; ci++) {
   let { f, x0, z0, x1, z1, mx, mz } = cand[ci];
@@ -127,6 +159,11 @@ for (let ci = 0; ci < cand.length; ci++) {
     x0 += ox * off; z0 += oz * off; x1 += ox * off; z1 += oz * off;
     stats.onWall++;
   }
+  // ... and that wall must stand behind the glass itself: floorlines takes the frontmost plane, often an upper floor over a
+  // set-back ground floor, and the panel stood free across the pavement (w15 stfrancois-07, oldtown-13)
+  const w = onWall(front, [x0, z0, x1, z1], Math.max(hf.getHeight(x0, z0), hf.getHeight(x1, z1)));
+  if (!w) { stats.noWall++; continue; }
+  if (w.moved) { [x0, z0, x1, z1] = w.seg; mx = (x0 + x1) / 2; mz = (z0 + z1) / 2; stats.moved++; }
   const yb0 = hf.getHeight(x0, z0), yb1 = hf.getHeight(x1, z1);
   const ground = Math.max(yb0, yb1);
   // glazing top: just under the sign fascia (sign centre f.y), at least 2.3 m above the higher street end
@@ -144,10 +181,18 @@ for (let ci = 0; ci < cand.length; ci++) {
     if (cap === null) { stats.short++; continue; }
     if (cap < ytop) { ytop = cap; if (cap > f.sill) stats.upFloor++; else stats.underSill++; }
   }
+  // under the floor that stands out over it, and inside the storey on the street (facade.js nS): where the street lies
+  // storeys below the facade's ground floor the glass ran up over the next row of windows (w15 stfrancois-14)
+  if (w.ceil - 0.05 < ytop) { ytop = w.ceil - 0.05; stats.underFloor++; }
+  if (fr && fr.pitch) {
+    const nS = Math.floor((fr.base - ground + 0.7) / fr.pitch), top = fr.base - (nS - 1) * fr.pitch - 0.12;
+    if (nS >= 1 && top < ytop) { ytop = top; stats.streetStorey++; }
+  }
   if (ytop - ground < 1.9) { stats.short++; continue; }
   const [era, gklas, ashlar] = eras[String(f.building)] || [0, 0, 0];
   const h = hash(`${f.building}:${f.name}:${Math.round(mx)},${Math.round(mz)}`);
-  const arched = (era === ERA_BELLE || (era === ERA_OLD && ashlar)) && ytop - ground > 3.0 && (h & 7) < 6;
+  const arched = (era === ERA_BELLE || (era === ERA_OLD && ashlar)) && ytop - ground > 3.0 && (h & 7) < 6
+    && !(fr && fr.top - ytop < 0.7);                          // not filling a one-storey annex to its roof (w15 gare-15)
   if (arched) stats.arched++;
   const frame = (h >> 4) & 7;
   const style = (arched ? 1 : 0) | (frame << 1) | (((h >> 8) & 15) << 4);
@@ -163,4 +208,50 @@ recs.forEach((r, i) => {
 });
 fs.writeFileSync(OUT, zlib.gzipSync(buf, { level: 9 }));
 stats.out = recs.length;
+fitDetails();
 console.log(JSON.stringify({ ...stats, bytes: fs.statSync(OUT).size }));
+
+/** details.bin.gz: no street door behind a shop window (w15 gare-04), and doors and awnings on the wall the street sees: another
+ * plane a hand's breadth in front left a door frame around bare plaster (w15 oldtown-23). Idempotent; runs after every build.py. */
+function fitDetails() {
+  const file = path.join(ROOT, 'public', 'data', 'buildings', 'details.bin.gz');
+  const src = zlib.gunzipSync(fs.readFileSync(file)), n = src.readUInt32LE(4), keep = [src.subarray(0, 8)];
+  const cells = new Map(), key = (x, z) => `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
+  for (const r of recs) {
+    for (let s = 0; s <= 1.001; s += 0.25) {
+      const k = key(r[0] + (r[2] - r[0]) * s, r[1] + (r[3] - r[1]) * s);
+      if (!cells.has(k)) cells.set(k, new Set());
+      cells.get(k).add(r);
+    }
+  }
+  const s = { doorsOnGlass: 0, doorsMoved: 0, doorsBuried: 0, awningsBuried: 0 };
+  for (let i = 0; i < n; i++) {
+    const o = 8 + 24 * i, rec = Buffer.from(src.subarray(o, o + 24)), type = rec.readUInt8(20);
+    if (type === 1 || type === 3) {
+      const x = rec.readFloatLE(0), y = rec.readFloatLE(4), z = rec.readFloatLE(8), a = rec.readFloatLE(12), w = rec.readFloatLE(16);
+      const nx = Math.sin(a), nz = -Math.cos(a), tx = -nz, tz = nx;
+      if (type === 3) {
+        const near = new Set([-6, 0, 6].flatMap((dx) => [-6, 0, 6].flatMap((dz) => [...(cells.get(key(x + dx, z + dz)) ?? [])])));
+        const glass = [...near].some((r) => {
+          const L = Math.hypot(r[2] - r[0], r[3] - r[1]), ux = (r[2] - r[0]) / L, uz = (r[3] - r[1]) / L;
+          const u = (x - r[0]) * ux + (z - r[1]) * uz, d = (x - r[0]) * uz - (z - r[1]) * ux;
+          return u > -0.65 && u < L + 0.65 && Math.abs(d) < 0.5 && uz * nx - ux * nz > 0.9 && y < r[6];
+        });
+        if (glass) { s.doorsOnGlass++; continue; }
+      }
+      const at = [-0.4, 0, 0.4].flatMap((u) => (type === 3 ? [0.4, 1.9] : [0]).map((h) => front(x + tx * u * w, y + h, z + tz * u * w, nx, nz)));
+      const d = at.map((v) => (v === null || v < 0.03 || v > 0.6 ? 0 : v));      // farther out: a neighbour, a porch
+      if (Math.max(...d) > 0.03) {
+        if (Math.max(...d) - Math.min(...d) > 0.05) { s[type === 3 ? 'doorsBuried' : 'awningsBuried']++; continue; }
+        rec.writeFloatLE(x + nx * (d[0] + 0.01), 0);
+        rec.writeFloatLE(z + nz * (d[0] + 0.01), 8);
+        s.doorsMoved++;
+      }
+    }
+    keep.push(rec);
+  }
+  const out = Buffer.concat(keep);
+  out.writeUInt32LE(keep.length - 1, 4);
+  fs.writeFileSync(file, zlib.gzipSync(out, { level: 9 }));
+  console.log(JSON.stringify({ details: n, kept: keep.length - 1, ...s }));
+}

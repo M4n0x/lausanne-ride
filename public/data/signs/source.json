@@ -106,7 +106,7 @@
   "note": "Logos are trademarks of their owners, shown only to depict the real shops. Source and licence of each file: pipeline/signs/logos/SOURCES.md",
   "shops": {
    "migros": [
-    9,
+    10,
     0
    ],
    "amavita": [
@@ -117,12 +117,12 @@
     6,
     0
    ],
-   "la-poste": [
+   "paillasse": [
     6,
     0
    ],
-   "paillasse": [
-    6,
+   "la-poste": [
+    5,
     0
    ],
    "mcdonalds": [
@@ -131,6 +131,14 @@
    ],
    "sun-store": [
     5,
+    0
+   ],
+   "ateapic": [
+    0,
+    4
+   ],
+   "bcv": [
+    4,
     0
    ],
    "benu": [
@@ -151,14 +159,6 @@
    ],
    "k-kiosk": [
     4,
-    0
-   ],
-   "ateapic": [
-    0,
-    3
-   ],
-   "bcv": [
-    3,
     0
    ],
    "christ": [
@@ -253,6 +253,10 @@
     2,
     0
    ],
+   "ubs": [
+    2,
+    0
+   ],
    "zadig-voltaire": [
     2,
     0
@@ -281,6 +285,10 @@
     1,
     0
    ],
+   "avec": [
+    0,
+    1
+   ],
    "avis": [
     1,
     0
@@ -300,10 +308,6 @@
    "bang-olufsen": [
     1,
     0
-   ],
-   "basta": [
-    0,
-    1
    ],
    "bata": [
     1,
@@ -545,10 +549,6 @@
     1,
     0
    ],
-   "marionnaud": [
-    1,
-    0
-   ],
    "migros-bank": [
     1,
     0
@@ -673,6 +673,10 @@
     1,
     0
    ],
+   "søstrene grene": [
+    0,
+    1
+   ],
    "tally-weijl": [
     1,
     0
@@ -694,10 +698,6 @@
     0
    ],
    "tui": [
-    1,
-    0
-   ],
-   "ubs": [
     1,
     0
    ],
@@ -746,8 +746,8 @@
   "k kiosk": 5,
   "la-poste": 4,
   "caritas": 4,
-  "benu": 4,
   "ateapic": 4,
+  "benu": 4,
   "bcv": 3,
   "interdiscount": 3,
   "sunrise": 3,
@@ -787,12 +787,12 @@
   "holy cow!": 2,
   "wir": 1,
   "migros bank": 1,
-  "brezelkönig": 1,
   "subway": 1,
   "avis": 1,
   "le pain quotidien": 1,
   "transa": 1,
   "pathé": 1,
+  "brezelkönig": 1,
   "marionnaud": 1,
   "let's go fitness": 1,
   "crédit agricole": 1,
@@ -886,6 +886,7 @@
   "ibis": 1,
   "kiehls": 1,
   "five-guys": 1,
+  "fnac": 1,
   "pimkie": 1,
   "hunkemoller": 1,
   "jld": 1,

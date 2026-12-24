@@ -10,7 +10,7 @@
 import {
   buildChunkArrays, chunkCounts, chunkExtents, chunkEdgeError, chunkVertexRange, rewriteUVs, lakeFlagsFromMask, LOD_STEPS,
 } from './geometry.js';
-import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses, loadGroundHoles, hasHole } from './ground-shader.js';
+import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses, loadGroundHoles, holesIn, splitAtHoles } from './ground-shader.js';
 import { loadPbrImages } from '../../core/pbr.js';
 import { uploadTexture } from '../../core/upload.js';
 import { loadWaterMask } from '../water/mask.js';
@@ -33,6 +33,9 @@ const GROUP_X = 2, GROUP_Z = 3;
 const GROUP_MIN_LOD = 1;
 const GROUP_MAX_LOD = 3; // coarsest group geometry (16 m grid)
 const IMAGERY_MANIFEST = 'imagery/manifest.json';
+// Drawn after everything that stands or lies on it (streets: 1), so that what those hide is never shaded. Without it three.js
+// goes by the order in which the materials were made: which layer happened to load first (w17: up to 2 ms).
+const LAST = 1.5;
 
 export default {
   name: 'terrain',
@@ -68,6 +71,49 @@ export default {
       return patchGroundMaterial(m, ground, { near: nearDetail });
     }
 
+    function makeMesh(name, material) {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      mesh.name = name;
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      mesh.matrixAutoUpdate = false;
+      mesh.renderOrder = LAST;
+      return mesh;
+    }
+
+    // Openings (tunnels, metro stairs): the few triangles they may cut are a mesh of their own, `cut`, under the chunk's
+    // (group's) mesh. Only its material discards.
+    function openHoles(q, exts, tex) {
+      const holes = holesIn(ground, exts);
+      if (!holes) return;
+      q.holes = holes;
+      q.cut = makeMesh(`${q.mesh.name}:cut`, makeMaterial(tex));
+      q.cut.material.userData.holes = holes;
+      q.cut.visible = false;
+      q.mesh.add(q.cut);
+    }
+    function split(q, g) {
+      if (!q.holes || !g || g.userData.cut !== undefined) return;
+      const P = g.getAttribute('position'), parts = splitAtHoles(P.array, g.getIndex().array, q.holes);
+      g.userData.cut = null;
+      if (!parts) return;
+      const c = g.userData.cut = new THREE.BufferGeometry();
+      for (const n of ['position', 'normal', 'uv']) c.setAttribute(n, g.getAttribute(n));
+      g.setIndex(new THREE.BufferAttribute(parts[0], 1));
+      c.setIndex(new THREE.BufferAttribute(parts[1], 1));
+      c.boundingBox = new THREE.Box3();
+      for (const i of parts[1]) c.boundingBox.expandByPoint(tmp.fromBufferAttribute(P, i));
+      c.boundingSphere = c.boundingBox.getBoundingSphere(new THREE.Sphere());
+    }
+    function wear(q, g) {
+      q.mesh.geometry = g;
+      if (!q.cut) return;
+      split(q, g);
+      q.cut.visible = !!g.userData.cut;
+      if (g.userData.cut) q.cut.geometry = g.userData.cut;
+    }
+    const drop = (g) => { g?.userData.cut?.dispose(); g?.dispose(); };
+
     // Water agent's lake mask: only real lake vertices are drawn as lake bed (inland hollows stay).
     let lakeFlags = null;
     try {
@@ -86,11 +132,7 @@ export default {
       const tex = imagery ? imagery.getChunkTexture(ic.cx, ic.cz) : null;
       const rect = imagery ? { ...imagery.getChunkRect(ic.cx, ic.cz) } : null;
       const ext = chunkExtents(hf, cx, cz, lakeFlags);
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), makeMaterial(tex));
-      mesh.name = `terrain:${cx}_${cz}`;
-      mesh.receiveShadow = true;
-      mesh.castShadow = false;
-      mesh.matrixAutoUpdate = false;
+      const mesh = makeMesh(`terrain:${cx}_${cz}`, makeMaterial(tex));
       mesh.visible = false;
       root.add(mesh);
       chunks.push({
@@ -106,11 +148,7 @@ export default {
       const key = `${Math.floor(ch.icx / GROUP_X)},${Math.floor(ch.icz / GROUP_Z)}`;
       let g = groupMap.get(key);
       if (!g) {
-        const mesh = new THREE.Mesh(new THREE.BufferGeometry(), null);
-        mesh.name = `terrain-group:${key}`;
-        mesh.receiveShadow = true;
-        mesh.castShadow = false;
-        mesh.matrixAutoUpdate = false;
+        const mesh = makeMesh(`terrain-group:${key}`, null);
         mesh.visible = false;
         groupMap.set(key, (g = { key, members: [], mesh, geoms: {}, active: false, sheet: -1 }));
       }
@@ -147,7 +185,7 @@ export default {
         if (!sh || g.members.some((ch) => Math.floor(ch.icz / atlas.per) !== k || ch.icx >= sh.cols)) continue;
         g.sheet = k;
         g.mesh.material = makeMaterial(sh.tex);
-        g.mesh.material.userData.holes = g.members.some((ch) => ch.mesh.material.userData.holes);
+        openHoles(g, g.members.map((ch) => ch.ext), sh.tex);
         root.add(g.mesh);
       }
     }
@@ -208,7 +246,7 @@ export default {
             if (built) want = false;
             else { g.geoms[lod] = buildGroupGeometry(g, lod); built = true; }
           }
-          if (want && g.mesh.geometry !== g.geoms[lod]) g.mesh.geometry = g.geoms[lod];
+          if (want && g.mesh.geometry !== g.geoms[lod]) wear(g, g.geoms[lod]);
         }
         g.active = want;
         g.mesh.visible = want;
@@ -257,13 +295,13 @@ export default {
 
     function applyLod(ch, lod) {
       if (!ch.geoms[lod]) ch.geoms[lod] = buildGeometry(ch, lod);
-      ch.mesh.geometry = ch.geoms[lod];
+      wear(ch, ch.geoms[lod]);
       ch.mesh.visible = true;
       const prev = ch.lod;
       ch.lod = lod;
       // keep the cheap coarse LODs cached; free the heavy fine ones once we leave them
       if (prev >= 0 && prev !== lod && prev <= 1 && ch.geoms[prev]) {
-        ch.geoms[prev].dispose();
+        drop(ch.geoms[prev]);
         ch.geoms[prev] = null;
       }
     }
@@ -310,9 +348,7 @@ export default {
         const tex = imagery.getChunkTexture(ch.icx, ch.icz);
         if (tex && tex !== ch.tex) {
           ch.tex = tex;
-          ch.mesh.material.map = tex;
-          ch.mesh.material.color.set(0xffffff);
-          ch.mesh.material.needsUpdate = true;
+          for (const m of [ch.mesh.material, ch.cut?.material]) if (m) { m.map = tex; m.color.set(0xffffff); m.needsUpdate = true; }
         }
         const r = imagery.getChunkRect(ch.icx, ch.icz);
         if (r && (r.x0 !== ch.rect.x0 || r.z0 !== ch.rect.z0 || r.x1 !== ch.rect.x1 || r.z1 !== ch.rect.z1)) {
@@ -329,7 +365,7 @@ export default {
 
     const loadMs = performance.now() - t0;
     await holesReady;
-    for (const ch of chunks) if (hasHole(ground, ch.ext)) { ch.mesh.material.userData.holes = true; ch.mesh.material.needsUpdate = true; }
+    for (const ch of chunks) { openHoles(ch, [ch.ext], ch.tex); if (ch.cut) wear(ch, ch.mesh.geometry); }
     const instance = {
       root,
       chunks,
@@ -366,18 +402,18 @@ export default {
         for (const ch of chunks) {
           if (ch.lod < 0) continue;
           s.lods[ch.lod]++;
-          if (ch.mesh.visible) { s.triangles += ch.mesh.geometry.userData.triangles || 0; s.drawCalls++; }
+          if (ch.mesh.visible) { s.triangles += ch.mesh.geometry.userData.triangles || 0; s.drawCalls += ch.cut?.visible ? 2 : 1; }
         }
-        for (const g of groups) if (g.active) { s.activeGroups++; s.drawCalls++; s.triangles += g.mesh.geometry.userData.triangles || 0; }
+        for (const g of groups) if (g.active) { s.activeGroups++; s.drawCalls += g.cut?.visible ? 2 : 1; s.triangles += g.mesh.geometry.userData.triangles || 0; }
         return s;
       },
       dispose() {
         scene.remove(root);
         for (const ch of chunks) {
-          for (const g of ch.geoms) g?.dispose();
-          ch.mesh.material.dispose();
+          for (const g of ch.geoms) drop(g);
+          ch.mesh.material.dispose(); ch.cut?.material.dispose();
         }
-        for (const g of groups) { for (const gg of Object.values(g.geoms)) gg.dispose(); g.mesh.material?.dispose(); }
+        for (const g of groups) { for (const gg of Object.values(g.geoms)) drop(gg); g.mesh.material?.dispose(); g.cut?.material.dispose(); }
         for (const sh of atlas?.sheets ?? []) { sh.tex.image?.close?.(); sh.tex.dispose(); }
         for (const t of instance.groundPbr?.textures ?? []) t.dispose();
         for (const t of instance.groundClasses?.textures ?? []) t.dispose();

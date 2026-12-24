@@ -9,14 +9,22 @@
 // While loading nothing is hidden; settle() waits for everything before `ready`. After that new objects are held back
 // (layers.mask = 0, so `visible` stays the layer's own switch) and shown one after another, which also spreads their uploads.
 //
+// Linked is not finished: the driver makes the final shader (for the vertex layout and the target it is drawn to) at the
+// first draw, 10-100 ms each on a first visit. So every new kind of object is drawn once unseen, three triangles' worth
+// into a tiny target of the right kind: behind the loading screen in pieces (rehearsals(), core/first-frames.js), after
+// `ready` one at a time while the object is still held back.
+//
 // What this cannot help: a material that is already on screen and changes its defines (a map appears, `needsUpdate`).
 // That still links while drawing. Give such materials neutral maps from the start: pbrMaps() in core/pbr.js.
 // Every program that was linked while drawing after `ready` is listed in stats.unplanned (tools/console-check.mjs).
 import * as THREE from 'three';
 import { uploadTexture, isUploaded } from './upload.js';
+import { fence, createPacer } from './first-frames.js';
 
 const COMPILE_MS = 5;       // per frame, after `ready`
 const UPLOAD_BYTES = 6e6;   // per frame, geometry of the objects being shown
+const IN_FLIGHT = 2;        // frames the driver may be behind; more: it is making shaders, give it nothing new
+const PATIENCE = 1500;      // ms
 const HOLD_MAX = 4000;      // ms: show an object after this even if its programs are not ready
 
 /** What makes three.js pick another program for the same material (instancing, skinning, vertex attributes, …). */
@@ -34,16 +42,39 @@ export function variantOf(o) {
 const versionOf = (m) => (m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass ? 'x' : m.version);
 const materialsOf = (o) => (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []);
 const isDrawable = (o) => (o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material;
+/** Its layer fills it later: nothing to draw, and a program for its missing attributes would be of no use. */
+const isEmpty = (o) => { for (const k in o.geometry?.attributes) return false; return !o.isSprite; };
+
+/** The vertex layout is part of the driver's final shader too. */
+const layouts = new WeakMap();
+export function layoutOf(g) {
+  if (!g?.attributes) return '';
+  let s = layouts.get(g);
+  if (s === undefined) {
+    s = Object.entries(g.attributes).map(([k, a]) => `${k}${a.itemSize}${(a.array ?? a.data?.array)?.constructor.name[0] ?? ''}${(a.array ?? a.data?.array)?.BYTES_PER_ELEMENT ?? ''}${a.normalized ? 'n' : ''}${a.data ? `/${a.data.stride}+${a.offset}` : ''}`).sort().join();
+    layouts.set(g, s);
+  }
+  return s;
+}
 
 // ------------------------------------------------------------------ shadow casters
 // three.js draws all casters with one shared depth material and links a new variant whenever the kind of object changes.
 // An own depth material per kind keeps its program for good, so it can be compiled ahead. Same settings, same shadows.
 const depthMaterials = new Map();
+// Architecture casts with its sunlit sides too (w16). Back faces alone shade nothing nearer to them than the map's bias: a strip of
+// sunlight ran along the foot of every shaded façade, 3 cm wide close by, 30 cm from 28 m on (the coarser map). The slope offset
+// keeps the lit sides from shading themselves.
+// (w17: so do the bridges and the metro's structures. Drawn two-sided, their decks shaded themselves in dark stripes wherever no way lay on
+// them; a level deck under a slanting sun needs twice the offset.)
+const BUILT = /^layer:(buildings|heroes|hero-|landmarks|metro)/, PUSH = 2, PUSH_DECK = 4;
+const isBuilt = (o) => { let q = o; while (q && !/^layer:/.test(q.name)) q = q.parent; return !!q && BUILT.test(q.name); };
 export function depthFor(o) {
   const m = o.material;
   if (!m || Array.isArray(m) || m.displacementMap) return null;
   const cut = m.alphaTest > 0 || m.alphaToCoverage; // reads the material's own map
-  const key = `${variantOf(o)}|${m.shadowSide ?? 's' + m.side}|${m.map ? 'm' + m.map.channel : ''}|${cut ? m.uuid : ''}`;
+  const deck = o.name === 'roads:structures', built = !cut && (deck || isBuilt(o));
+  if (built) m.shadowSide = THREE.DoubleSide;
+  const key = `${built ? (deck ? 'd' : 'b') : ''}${variantOf(o)}|${m.shadowSide ?? 's' + m.side}|${m.map ? 'm' + m.map.channel : ''}|${cut ? m.uuid : ''}`;
   let d = depthMaterials.get(key);
   if (!d) {
     d = new THREE.MeshDepthMaterial();
@@ -52,6 +83,7 @@ export function depthFor(o) {
     d.side = m.shadowSide ?? { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide }[m.side];
     d.map = m.map;
     if (cut) { d.alphaMap = m.alphaMap; d.alphaTest = m.alphaToCoverage ? 0.5 : m.alphaTest; }
+    if (built) { d.polygonOffset = true; d.polygonOffsetFactor = d.polygonOffsetUnits = deck ? PUSH_DECK : PUSH; }
     d.userData.warm = true;
     depthMaterials.set(key, d);
   }
@@ -70,8 +102,9 @@ function setDepth(o) {
  * @param {{ renderer, scene, camera, compile: function, compileCanvas: function, mirrored?: (o) => boolean, clip?: () => object[] }} env
  *   compile: renderer.compile() for the current target, by default the scene target;  compileCanvas: for the canvas
  *   mirrored: is this object drawn by the lake mirror;  clip: its clipping planes
+ *   thumbnail: a tiny target of the scene target's kind (render/post.js)
  */
-export function createWarmUp({ renderer, scene, camera, compile: compileScene, compileCanvas, mirrored = () => false, clip = () => null }) {
+export function createWarmUp({ renderer, scene, camera, compile: compileScene, compileCanvas, mirrored = () => false, clip = () => null, thumbnail = () => null }) {
   const gl = renderer.getContext();
   const seen = new WeakMap();      // object → key of the last look
   const compiled = new WeakMap();  // material → Map of its variants → { waits: programs to wait for, null: not compiled yet }
@@ -81,7 +114,7 @@ export function createWarmUp({ renderer, scene, camera, compile: compileScene, c
   const plain = new Set();         // instanced and batched meshes without colours: the first setColorAt() changes their program
   const held = [];                 // { o, mask, t, kinds: entries of `compiled` }
   const queue = [];                // objects to compile
-  const stats = { planned: 0, unplanned: [], failed: [], held: 0 };
+  const stats = { planned: 0, unplanned: [], failed: [], held: 0, rehearsed: 0, retried: 0 };
   const bare = new THREE.Scene();  // the shadow pass has no fog and no environment
   let dirty = true, sinceScan = 0;
 
@@ -97,13 +130,30 @@ export function createWarmUp({ renderer, scene, camera, compile: compileScene, c
   }
   const nameOf = (p) => /#define SHADER_NAME (.*)/.exec(gl.getShaderSource(p.fragmentShader) || '')?.[1] || '';
 
-  /** Report a program that did not link (renderer.debug.checkShaderErrors is off: it makes every first use wait). */
+  /**
+   * Did it link (renderer.debug.checkShaderErrors is off: it makes every first use wait)? A driver under load fails
+   * now and then: try once more, then report it. → false: linking again
+   */
+  const retried = new WeakSet();
   function check(p) {
-    if (gl.getProgramParameter(p.program, gl.LINK_STATUS) || gl.isContextLost()) return;
+    if (gl.getProgramParameter(p.program, gl.LINK_STATUS) || gl.isContextLost()) return true;
+    let why = '';
+    if (!retried.has(p)) {
+      retried.add(p);
+      const shaders = [p.vertexShader, p.fragmentShader];
+      if (shaders.every((s) => gl.isShader(s))) {
+        for (const s of shaders) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) gl.compileShader(s);
+        gl.linkProgram(p.program);
+        stats.retried++;
+        return false;
+      }
+      why = ' (not tried again: its shaders are deleted)'; // three.js does that at the first use
+    }
     const logs = [p.vertexShader, p.fragmentShader].map((s) => gl.getShaderInfoLog(s)?.trim()).filter(Boolean);
-    const text = `shader "${nameOf(p) || p.type}" does not link: ${gl.getProgramInfoLog(p.program)?.trim()} ${logs.join(' | ')}`;
+    const text = `shader "${nameOf(p) || p.type}" does not link${why}: ${gl.getProgramInfoLog(p.program)?.trim()} ${logs.join(' | ')}`;
     stats.failed.push(text);
     console.error(`[warm] ${text}`);
+    return true;
   }
 
   const list = { traverse: null, traverseVisible() {} };
@@ -158,21 +208,29 @@ export function createWarmUp({ renderer, scene, camera, compile: compileScene, c
   function scan(hide) {
     scene.traverse((o) => {
       if (!isDrawable(o)) return;
+      const empty = isEmpty(o);
+      if (empty && !hide) return;
       const key = keyOf(o), last = seen.get(o);
       if (last === key) return;
       seen.set(o, key);
-      const kinds = kindsOf(o, key), first = last === undefined || plain.has(o);
+      const kinds = empty ? [] : kindsOf(o, key), first = last === undefined || plain.has(o);
       if ((o.isInstancedMesh && !o.instanceColor) || (o.isBatchedMesh && !o._colorsTexture)) plain.add(o); else plain.delete(o);
-      if (first && hide && o.layers.mask !== 0) { held.push({ o, mask: o.layers.mask, t: performance.now(), kinds }); o.layers.mask = 0; }
-      if (kinds.news) queue.push(o);
+      const put = o.userData.soon ? 'unshift' : 'push'; // soon: the most expensive ones, better behind the loading screen
+      if (first && hide && o.layers.mask !== 0) { held[put]({ o, mask: o.layers.mask, t: performance.now(), kinds }); o.layers.mask = 0; }
+      if (kinds.news) queue[put](o);
       else if (o.castShadow) setDepth(o);
     });
+  }
+
+  /** A layer may set the layers of its object after it was held back: remember them, keep it back. */
+  function keepHeld() {
+    for (const h of held) if (h.o.layers.mask !== 0) { h.mask = h.o.layers.mask; h.o.layers.mask = 0; }
   }
 
   function compileQueue(budget) {
     const t = performance.now();
     while (queue.length) {
-      const batch = queue.splice(0, budget === Infinity ? queue.length : 3);
+      const batch = queue.splice(0, budget === Infinity ? queue.length : 1);
       compileAll(batch);
       const made = fresh();
       stats.planned += made.length;
@@ -185,12 +243,13 @@ export function createWarmUp({ renderer, scene, camera, compile: compileScene, c
 
   /** First use of linked programs (uniform and attribute lookups), at most n of them. */
   function finish(n) {
+    if (gl.isContextLost()) { linking.length = 0; return; }
     for (let i = 0; i < linking.length && n > 0;) {
       const p = linking[i];
       if (!p.usedTimes || !p.program) { linking.splice(i, 1); continue; } // released meanwhile
       if (!p.isReady()) { i++; continue; }
+      if (!check(p)) { i++; continue; }
       linking.splice(i, 1);
-      check(p);
       p.getUniforms(); p.getAttributes();
       n--;
     }
@@ -213,11 +272,110 @@ export function createWarmUp({ renderer, scene, camera, compile: compileScene, c
     return [...Object.values(g.attributes), g.index].reduce((n, a) => n + (a?.array?.byteLength || 0), 0);
   }
 
+  // -------------------------------------------------------------- first draws
+  const drawn = new WeakMap();     // material → Set of 'pass|version|variant|layout' that were drawn once
+  const flight = [];               // fences behind the last frames
+  const pipelines = new Set();     // the same per program: what the driver really had to make
+  const unseen = 1 << 31;          // a layer for objects that only the shadow pass shall draw
+  let mirrorRT = null;
+  const drawnBy = (m) => { let s = drawn.get(m); if (!s) drawn.set(m, (s = new Set())); return s; };
+
+  /** First draws an object still needs: [{ o, pass, mats }] */
+  function draftsOf(o, out = []) {
+    const kind = `${variantOf(o)}|${layoutOf(o.geometry)}`;
+    const need = (pass, mats) => {
+      const key = (m) => `${pass}|${versionOf(m)}|${kind}`;
+      if (mats.some((m) => !drawnBy(m).has(key(m)))) { out.push({ o, pass, mats }); for (const m of mats) drawnBy(m).add(key(m)); }
+    };
+    need('scene', materialsOf(o));
+    if (o.castShadow && renderer.shadowMap.enabled && o.customDepthMaterial) need('shadow', [o.customDepthMaterial]);
+    if (mirrored(o) && clip()) need('mirror', materialsOf(o));
+    return out;
+  }
+
+  // The first draws of what is there while loading, as soon as their programs are linked: what the first picture shows
+  // goes first and must be done before `ready`; the rest (other distances, first person, …) may go on after it.
+  const drafts = [], later = [], pacer = createPacer();
+  let ahead = false, making = null, madeAt = 0, linkedAt = 0; // making: a fence behind the last first draws
+  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  const linked = ({ mats }) => !mats.some((m) => { for (const p of renderer.properties.get(m).programs?.values() ?? []) if (linking.includes(p)) return true; return false; });
+  function collect() {
+    const list = drafts.splice(0).concat(later.splice(0));
+    scene.traverse((o) => { if (isDrawable(o) && !isEmpty(o) && !held.some((h) => h.o === o)) draftsOf(o, list); });
+    for (const d of list) (shown(d.o) || d.o.userData.soon ? drafts : later).push(d); // soon: its layer shows it seconds after `ready`
+  }
+  /** Up to n first draws from a list; `one`: stop after the first one that is new to the driver. */
+  function drawFrom(list, n, { mask, one = false } = {}) {
+    const before = pipelines.size, had = list.length;
+    for (let i = 0; i < list.length && n > 0 && !(one && pipelines.size > before);) {
+      if (!linked(list[i])) { i++; continue; }
+      rehearse(list.splice(i, 1)[0], mask);
+      n--;
+    }
+    if (list.length < had) { making = fence(gl); madeAt = performance.now(); }
+    return pipelines.size > before;
+  }
+  const pieces = { get left() { return drafts.length; }, draw(n) { finish(Infinity); drawFrom(drafts, n); } };
+  /** The driver works while the rest is still downloading: one piece at a time, the next when it is through. */
+  function runAhead() {
+    if (!ahead) return;
+    if (!making || making.passed()) {
+      if (making) { pacer.took(performance.now() - madeAt); making = null; }
+      finish(4);
+      drawFrom(drafts.length ? drafts : later, Math.min(32, pacer.n));
+    }
+    setTimeout(runAhead, 4);
+  }
+
+  /** Draw one object unseen, with everything a real frame would use: same scene, lights, fog and kind of target. */
+  function rehearse({ o, pass, mats }, mask = o.layers.mask) {
+    if (!o.parent || gl.isContextLost()) return; // removed meanwhile
+    const lights = [];
+    scene.traverseVisible((l) => { if (l.isLight) lights.push(l); });
+    const g = o.geometry, range = g?.drawRange, short = range && !Array.isArray(o.material) && !o.isBatchedMesh;
+    const was = {
+      children: scene.children, auto: scene.matrixWorldAutoUpdate, visible: o.visible, culled: o.frustumCulled, own: o.children, mask: o.layers.mask,
+      target: renderer.getRenderTarget(), planes: renderer.clippingPlanes, count: range?.count, reset: renderer.info.autoReset, camera: camera.matrixWorldAutoUpdate,
+    };
+    const update = lights.map((l) => l.shadow?.needsUpdate), sun = lights.find((l) => l.castShadow), eye = sun?.shadow.camera.layers.mask;
+    if (pass === 'mirror') mirrorRT ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true });
+    try {
+      scene.children = [...lights, o];
+      scene.matrixWorldAutoUpdate = camera.matrixWorldAutoUpdate = false;
+      renderer.info.autoReset = false;
+      o.visible = true; o.frustumCulled = false; o.children = [];
+      if (short) range.count = Math.min(range.count, 3);
+      for (const l of lights) if (l.shadow) l.shadow.needsUpdate = false;
+      if (pass === 'shadow' && sun) {
+        sun.shadow.needsUpdate = true;
+        sun.shadow.camera.layers.mask |= unseen;
+        o.layers.mask = unseen;
+      } else o.layers.mask = mask;
+      if (pass === 'mirror') renderer.clippingPlanes = clip();
+      renderer.setRenderTarget(pass === 'mirror' ? mirrorRT : thumbnail());
+      renderer.render(scene, camera);
+    } finally {
+      scene.children = was.children;
+      scene.matrixWorldAutoUpdate = was.auto; camera.matrixWorldAutoUpdate = was.camera;
+      renderer.info.autoReset = was.reset;
+      o.visible = was.visible; o.frustumCulled = was.culled; o.children = was.own; o.layers.mask = was.mask;
+      if (short) range.count = was.count;
+      lights.forEach((l, i) => { if (l.shadow) l.shadow.needsUpdate = update[i]; });
+      if (sun) { sun.shadow.camera.layers.mask = eye; if (pass === 'shadow') sun.shadow.needsUpdate = true; }
+      renderer.clippingPlanes = was.planes;
+      renderer.setRenderTarget(was.target);
+    }
+    const kind = `${pass}|${layoutOf(g)}`;
+    for (const m of mats) pipelines.add(`${renderer.properties.get(m).currentProgram?.id}|${m.blending}|${m.alphaToCoverage}|${m.colorWrite}|${kind}`);
+    stats.rehearsed++;
+  }
+
   function show() {
     const now = performance.now();
     let left = UPLOAD_BYTES;
     for (let i = 0; i < held.length && left > 0;) {
       const h = held[i];
+      if (isEmpty(h.o)) { h.t = now; i++; continue; }
       const ready = h.kinds.every((k) => k.waits && k.waits.every((p) => !linking.includes(p)));
       if (!ready && now - h.t < HOLD_MAX) { i++; continue; }
       const key = keyOf(h.o);
@@ -233,18 +391,33 @@ export function createWarmUp({ renderer, scene, camera, compile: compileScene, c
         for (const t of list) uploadTexture(renderer, t).catch(() => {}).then(() => { h.maps.left--; });
       }
       if (h.maps.left > 0 && now - h.t < HOLD_MAX) { i++; continue; }
+      h.drafts ??= draftsOf(h.o);
+      if (h.drafts.length) { // its first draws, one new shader per frame
+        if (drawFrom(h.drafts, Infinity, { mask: h.mask, one: true })) return; // shown in the next turn
+        if (h.drafts.length && now - h.t < HOLD_MAX) { i++; continue; }
+      }
       left -= geometryBytes(h.o.geometry);
       if (h.o.layers.mask === 0) h.o.layers.mask = h.mask;
       held.splice(i, 1);
     }
   }
 
+  const waiting = () => held.reduce((n, h) => n + !isEmpty(h.o), 0);
+
+  function unplanned() {
+    for (const p of fresh()) { stats.unplanned.push({ id: p.id, type: p.type, name: nameOf(p) }); linking.push(p); }
+  }
+
   return {
     stats,
+    patient: false, // a first visit: the driver has nothing cached
+    rest: false, // true: start nothing new, the loading screen is about to open
+    /** Behind the loading screen, after settle(): the first draws that are left (core/first-frames.js). */
+    rehearsals() { ahead = false; collect(); return pieces; },
     /** The layers of an object, also while it is held back (its mask is 0 then). */
     maskOf(o) { return o.layers.mask || (held.find((h) => h.o === o)?.mask ?? 0); },
     /** While loading: compile what is there so far. */
-    look() { dirty = false; scan(false); compileQueue(Infinity); },
+    look() { dirty = false; scan(false); compileQueue(Infinity); collect(); if (!ahead) { ahead = true; runAhead(); } },
     /** Before `ready`: everything compiled, linked and used once. */
     async settle(limit = 8000) {
       const t = performance.now();
@@ -285,21 +458,34 @@ export function createWarmUp({ renderer, scene, camera, compile: compileScene, c
     /** Programs other code made ahead of their use (renderer.compile() in a layer, the frame behind the loading screen). */
     adopt() { const made = fresh(); stats.planned += made.length; linking.push(...made); },
     /** After `ready`, before the layers' updates (the lake mirror draws during them): hold back what is new. */
-    hold() { if (dirty) { dirty = false; scan(true); } },
+    hold() { keepHeld(); if (dirty) { dirty = false; scan(true); } },
     /** After `ready`, before each frame is drawn. */
     frame() {
-      this.after(); // linked by the mirror
+      unplanned(); // linked by the mirror
+      keepHeld();
       for (const o of plain) if (o.instanceColor || o._colorsTexture) { dirty = true; break; }
       if (dirty || ++sinceScan > 30) { dirty = false; sinceScan = 0; scan(true); }
-      if (queue.length) compileQueue(COMPILE_MS);
-      finish(1);
-      if (held.length) show();
-      stats.held = held.length;
+      while (flight.length && flight[0].passed()) flight.shift();
+      if (making?.passed()) making = null;
+      if (!this.rest && !making && flight.length <= IN_FLIGHT) { // the driver is free
+        if (queue.length) { compileQueue(COMPILE_MS); making = fence(gl); }
+        finish(1);
+        // On a first visit a first draw would stand behind the programs in the compiler's queue: after them, then.
+        const now = performance.now();
+        if (!linking.length) linkedAt = now;
+        const quiet = !this.patient || now - linkedAt > PATIENCE || !linking.length;
+        if (held.length && !making && quiet) show();
+        if (later.length && !making && quiet) drawFrom(later, 16, { one: true });
+      }
+      stats.held = waiting();
     },
     /** After each frame: programs three.js had to link while drawing. */
     after() {
-      for (const p of fresh()) { stats.unplanned.push({ id: p.id, type: p.type, name: nameOf(p) }); linking.push(p); }
+      unplanned();
+      if (this.busy) flight.push(fence(gl)); else flight.length = 0;
     },
-    get busy() { return linking.length + queue.length + held.length; },
+    /** The driver is making a shader: whoever can wait with an upload should. */
+    get making() { return !!making && !making.passed(); },
+    get busy() { return linking.length + queue.length + waiting() + later.length; },
   };
 }

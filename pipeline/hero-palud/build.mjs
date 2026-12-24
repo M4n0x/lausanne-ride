@@ -141,8 +141,22 @@ async function hdv() {
     }
     for (let i = 1; i < out.length - 1; i++) shell.push(...out[0], ...out[i], ...out[i + 1]);
   }
+  // streets that come out through the gallery (Passage de l'Hôtel de Ville): where they cross its back wall the
+  // model leaves the wall open, [u0, u1]; a dark wall stood across the exit (visual QA oldtown-w15-14)
+  const passages = [], CBACK = -2.9;
+  const roads = JSON.parse(fs.readFileSync(new URL('public/data/roads/roads.json', root), 'utf8'));
+  for (const w of roads.ways) {
+    if (w.tunnel || w.indoor || w.area) continue;
+    for (let i = 0; i + 3 < w.pts.length; i += 2) {
+      const a = toFrame(F, [w.pts[i], 0, w.pts[i + 1]]), b = toFrame(F, [w.pts[i + 2], 0, w.pts[i + 3]]);
+      if ((a[2] - CBACK) * (b[2] - CBACK) > 0 || a[2] === b[2]) continue;
+      const u = a[0] + ((b[0] - a[0]) * (CBACK - a[2])) / (b[2] - a[2]), h = w.width / 2;
+      if (u + h > 0 && u - h < F.len) passages.push([r2(u - h), r2(u + h)]);
+    }
+  }
+  console.log('passages through the gallery:', JSON.stringify(passages));
   return {
-    frame: F, eave: r2(fac.y1), ridge: r2(ridge), tower, ground, roof, shell,
+    frame: F, eave: r2(fac.y1), ridge: r2(ridge), tower, ground, roof, shell, passages,
     part: { id: 814, ring: PART.flat() },
     extraParts: extra.map((ring) => ({ id: 814, ring: ring.flat() })),
     // swissBUILDINGS3D merges the Palud row into one block: the Hôtel de Ville is not a footprint id of its own

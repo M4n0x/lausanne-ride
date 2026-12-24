@@ -1,0 +1,1 @@
+public/data/rider/rider.bin.gz

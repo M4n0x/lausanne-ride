@@ -13,11 +13,14 @@ Worked at 0.5 m, written at 1 m (2500 x 3000, row 0 = north, x0 = -1250, z0 = -1
 Hedges: low (0.6-2.6 m), green, narrow canopy from the nDSM, vectorised to short segments
 -> public/data/grass/hedges.bin.gz (see meta.json hedgeFormat).
 """
-import gzip, json, math, pathlib, struct
+import gzip, json, math, pathlib, struct, sys
 import numpy as np, tifffile
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from pyproj import Transformer
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'metro'))
+from wells import UNDERPASSES, footprint  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/data/grass'
@@ -224,6 +227,10 @@ def main():
             r_ = wd / 2 / RES
             for u, v in pts:                                  # round caps / joints
                 ed.ellipse([u - r_, v - r_, u + r_, v + r_], fill=1)
+    for o in json.loads((ROOT / 'public/data/buildings/openings.json').read_text())['openings']:     # (w15) passages through a house
+        ed.polygon([px(*q) for q in zip(o['p'][::2], o['p'][1::2])], fill=1)
+    for w in UNDERPASSES:  # (w15) no blades in or against an open stairwell
+        ed.polygon([px(x, z) for x, z in footprint(w, 0.3)], fill=1)
     pa_img, pd = canvas()
     paved_areas(pd)
     # lawns the roads layer cut out of its squares (pipeline/roads/lawns.py): they must get grass
@@ -380,6 +387,13 @@ def main():
         hedges = keep
     hedges = drop_crown_edges(hedges, chm)
     hedges = drop_on_ways(hedges, built)
+    for w in UNDERPASSES:  # (w15) the planted strip on the slab over a stairwell's mouth, across its whole width
+        if not w.get('hedge'):
+            continue
+        (ax, az), (bx, bz) = w['a'], w['b']
+        L_ = math.hypot(bx - ax, bz - az); tx, tz = (bx - ax) / L_, (bz - az) / L_
+        q = [(ax + tx * (w['cover'] + 0.3 + w['hedge'] / 2) - tz * v, az + tz * (w['cover'] + 0.3 + w['hedge'] / 2) + tx * v) for v in (-w['w'] / 2, 0, w['w'] / 2)]
+        hedges += [[*q[k], *q[k + 1], 1.0, w['hedge']] for k in (0, 1)]
 
     # ---- 1 m output
     d1 = dens.reshape(3000, 2, 2500, 2).mean(axis=(1, 3))

@@ -246,7 +246,7 @@ export function createCity(graph, { random = Math.random } = {}) {
 
   return {
     update(dt, ctx) {
-      if (ctx.state === 'paused' || ctx.state === 'loading') return;
+      if (ctx.state === 'paused' || ctx.state === 'loading' || ctx.state === 'warmup') return;
       dt = clamp(fin(dt), 0, 0.1);
       t += dt;
       riding = ctx.state === 'ride';

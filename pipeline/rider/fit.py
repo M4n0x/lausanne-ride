@@ -14,12 +14,17 @@ import sys
 import numpy as np
 from PIL import Image
 from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter
+from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gear import build_gear  # noqa: E402
+import reach  # noqa: E402
 
 WORK, OUT = sys.argv[1:3]
 R_BAR = 0.0165
+REAR = 0.018  # m
+EYEBALL = 0.0155  # m
+smoothstep = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - 0.055)
@@ -111,6 +116,64 @@ def subdivide(pos, nor_c, tri, uv, w, want):
     return pos2, np.array(N), np.array(T), np.array(U), w2
 
 
+def seat(pos, nr, tri, W, bones, saddle):
+    """Trousers on the saddle: a little fuller behind (the crouch had flattened them), pressed to 3 mm of the leather."""
+    own = W[:, [i for i, b in enumerate(bones) if b == 'Pelvis' or 'Thigh' in b]].sum(1)
+    n0 = smooth_normals(pos, tri)
+    x, y, z = pos.T
+    bell = lambda v, m, s: np.exp(-((v - m) / s) ** 2)
+    full = REAR * bell(y, .985, .085) * smoothstep(.30, .40, z) * bell(np.abs(x), .075, .09) * np.clip(own * 1.6 - .5, 0, 1) * np.clip(n0[:, 2] * 1.5 + .4, 0, 1)
+    out = n0 * [.6, .35, 1.0]
+    new = pos + out * full[:, None]
+    S, solid = Smoother(tri, len(pos)), reach.Solid(saddle, .0015)
+    m = own > .5
+    before = solid(new[m]).min()
+    for k in range(5):
+        d, i = solid.tree.query(new)
+        d *= np.where(((new - solid.p[i]) * solid.n[i]).sum(1) < 0, -1, 1)
+        deep = m & (d < -.003)
+        push = np.zeros_like(pos)
+        push[deep] = solid.p[i[deep]] - .003 * solid.n[i[deep]] - new[deep]
+        if k < 4:  # the cloth round the dent follows it
+            soft = S(push, 6)
+            push = np.where(deep[:, None], push, soft * m[:, None])
+        new = new + push
+    print('saddle: trousers were %.1f mm inside, now %.1f mm; reach back to z = %.3f (saddle %.3f)' % (-1000 * before, -1000 * solid(new[m]).min(), new[m & (new[:, 1] < 1.06), 2].max(), solid.p[:, 2].max()))
+    n1 = smooth_normals(new, tri)
+    return new, unit(nr + (n1 - n0)[tri])
+
+
+HEM = .010                                     # m from the jacket to the trousers under it
+
+
+def tuck(pos, nr, tri, uv):
+    """Trousers stay under the jacket's hem: whatever of them lies outside it goes behind the cloth."""
+    c = np.asarray(Image.open(f'{WORK}/rider.color0.png').convert('RGB'), np.float32) / 255
+    N, mid = c.shape[0], uv.mean(1)
+    c = c[np.clip((mid[:, 1] * N).astype(int), 0, N - 1), np.clip((mid[:, 0] * N).astype(int), 0, N - 1)]
+    q, n0 = pos[tri].mean(1), smooth_normals(pos, tri)
+    waist = (q[:, 1] > .96) & (q[:, 1] < 1.2) & (np.abs(q[:, 0]) < .21) & (q[:, 2] > -.05)
+    red = (c[:, 0] > .25) & (c[:, 0] > 2 * c[:, 1])
+    axis = np.array([0, 0, q[waist & red, 2].mean()])
+    out = ((unit(np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]]))) * unit((q - axis) * [1, 0, 1])).sum(1) > .3
+    cloth = reach.Solid(pos[tri[waist & red & out]], .003)
+    legs = np.zeros(len(pos), bool)
+    legs[tri[waist & ~red & (c.max(1) < .45)]] = True    # (not the light zips); the last ring under the hem goes in with them
+    S, new, first = Smoother(tri, len(pos)), pos.copy(), None
+    for k in range(4):
+        d, i = cloth.tree.query(new)
+        side = ((new - cloth.p[i]) * cloth.n[i]).sum(1)
+        off = np.linalg.norm(new - cloth.p[i] - side[:, None] * cloth.n[i], axis=1)
+        bad = legs & (side > -HEM) & (side < .02) & (off < .006)
+        first = first or (int(bad.sum()), 1000 * side[bad].max(initial=0))
+        push = -cloth.n[i] * ((side + HEM) * bad)[:, None]
+        if k < 3:
+            push = np.where(bad[:, None], push, S(push, 5) * legs[:, None])
+        new = new + push
+    print('trousers under the hem: %d vertices were outside, up to %.1f mm' % first)
+    return new, unit(nr + (smooth_normals(new, tri) - n0)[tri])
+
+
 def body():
     z = np.load(f'{WORK}/rider.mesh.npz')
     B = json.load(open(f'{WORK}/rider.bind.json'))
@@ -164,25 +227,44 @@ def body():
         print('pushed out of the grip:', int(s.sum()), 'vertices, deepest %.1f mm' % (1000 * (R_BAR - r[s].min()) if s.any() else 0))
         q[s, 1:] *= ((R_BAR + 0.0004) / np.maximum(r[s], 1e-4))[:, None]
         pos[s] = q[s] @ m[:3, :3].T + m[:3, 3]
-    return dict(pos=pos, nor=nr, tri=tri, uv=uv, W=W, bones=bones, rest=B['rest'], bind=B['bind'], R=R, T=T, J=J, M=M, bar=B['bar'])
+    pos, nr = seat(pos, nr, tri, W, bones, B['saddle'])
+    pos, nr = tuck(pos, nr, tri, uv)
+    return dict(pos=pos, nor=nr, tri=tri, uv=uv, W=W, bones=bones, rest=B['rest'], bind=B['bind'], R=R, T=T, J=J, M=M, bar=B['bar'], blade=B['blade'], saddle=B['saddle'], onSaddle=B['onSaddle'])
 
 
-def mend_stripe(color, G, b, s='L'):
-    """The left sleeve's stripe turns sideways above the cuff in the source (hidden there by the hanging arm): it ends before."""
+def mend_stripe(color, G, b, off):
+    """The left sleeve's stripe turns sideways above the cuff in the source: from there on it carries on straight, woven from
+    its own last centimetres."""
     J = dict(zip(b['bones'], b['J']))
-    p, q = J[f'{s} Forearm'], J[f'{s} Hand']
+    p, q = J['L Forearm'], J['L Hand']
     L = np.linalg.norm(q - p); d = (q - p) / L
+    e = unit(np.cross(d, [0, 0, 1])); f = np.cross(d, e)
     P = G[..., 4:7] - p
-    t = P @ d / L
-    on = (G[..., 4] < -.2) & (G[..., 1] < .2) & (G[..., 0] < .5) & (G[..., 3] < .5) & (t > .3) & (t < .9)
-    grey = on & (color.max(-1) - color.min(-1) < .35 * color.max(-1)) & (color.max(-1) > .03)
-    zone = on & (t > .575)
-    wipe = binary_dilation(grey, iterations=5) & zone
-    keep = on & ~binary_dilation(grey, iterations=5) & (t < .8)
+    t, turn = P @ d / L, np.arctan2(P @ f, P @ e)
+    on = (G[..., 4] < -.2) & (G[..., 1] < .2) & (G[..., 0] < .5) & (G[..., 3] < .5) & (t > .2) & (t < .95)
+    c = srgb(color)
+    grey = on & (np.ptp(c, -1) < .12) & (c.max(-1) > .25)
+    CUT, FROM, END, BEHIND = .55, .33, .83, np.radians(-30)                      # along the forearm: last straight part, start of the sample, cuff
+    k = grey & ~off & (t > FROM) & (t < CUT)
+    line = np.polyfit(t[k], turn[k], 1)
+    # the fold above the cuff hides the sleeve's turn with the hand: the stripe turns back by as much under it
+    mid = np.where(t < CUT, np.polyval(line, t), np.polyval(line, CUT) + BEHIND * smoothstep(.57, .68, t))
+    aside = np.angle(np.exp(1j * (turn - mid))) * .05    # m round the sleeve
+    near = binary_dilation(grey | on & (np.ptp(color, -1) < .35 * color.max(-1)), iterations=5)
+    zone = on & (t > CUT)
+    keep = on & ~off & ~near & (t < .8)
     i = distance_transform_edt(~keep, return_distances=False, return_indices=True)
-    red = np.stack([gaussian_filter(color[i[0], i[1]][..., k], 5) for k in range(3)], -1)
-    out = np.where(wipe[..., None], red, color)
-    print('left stripe ended above its kink:', int(wipe.sum()), 'texels')
+    red = np.stack([gaussian_filter(color[i[0], i[1]][..., c], 5) for c in range(3)], -1)
+    out = np.where((near & zone)[..., None], red, color)
+    src = on & ~off & (t > FROM) & (t < CUT) & (np.abs(aside) < .034)
+    dst = zone & (t < END) & (np.abs(aside) < .034)
+    back = np.abs((t[dst] - CUT) % (2 * (CUT - FROM)) - (CUT - FROM)) + FROM     # there and back again over the sample
+    w, j = cKDTree(np.c_[t[src] * L, aside[src]]).query(np.c_[back * L, aside[dst]], k=4, workers=-1)
+    w = 1 / (w + 2e-4) ** 2
+    new = (color[src][j] * w[..., None]).sum(1) / w.sum(1)[:, None]
+    on_it = smoothstep(.034, .028, np.abs(aside[dst])) * smoothstep(END, END - .01, t[dst])
+    out[dst] = out[dst] * (1 - on_it[:, None]) + new * on_it[:, None]
+    print('left stripe carried on to the cuff:', int(dst.sum()), 'texels, middle at', np.degrees(np.polyval(line, CUT)).round(0), 'deg')
     return out
 
 
@@ -193,7 +275,7 @@ def textures(b):
     if off.any():  # margins of the islands: as the nearest covered texel
         i = distance_transform_edt(off, return_distances=False, return_indices=True)
         G = G[i[0], i[1]]
-    color = mend_stripe(color, G, b)
+    color = mend_stripe(color, G, b, off)
     hand, leg, head = G[..., 0], G[..., 2], G[..., 3]
     r = color / np.maximum(color[..., :1], 1e-4)
     s = np.asarray(Image.fromarray((srgb(color) * 255).astype(np.uint8)), np.float32) / 255
@@ -221,6 +303,7 @@ def quant(v, unit_):
 
 def main():
     b = body()
+    reach.solve(b, f'{WORK}/rider.reach.json')
     color, skin = textures(b)
     N = color.shape[0]
     tri, W = b['tri'], b['W']
@@ -240,6 +323,9 @@ def main():
     wq[:, 0] += 255 - wq.sum(1)
     top[wq == 0] = 0
     v = key[:, 0]
+    middle = b['M'][b['bones'].index('L Lid')][:3, 3], b['M'][b['bones'].index('R Lid')][:3, 3]
+    eye = np.min([np.linalg.norm(b['pos'] - m, axis=1) for m in middle], 0) < EYEBALL
+    print('vertices of the eyes:', int(eye.sum()))
     px = np.clip((key[:, 1:3] / 65535 * N).astype(int), 0, N - 1)
     c, sk = srgb(color[px[:, 1], px[:, 0]]), skin[px[:, 1], px[:, 0]]
     bn = b['bones']
@@ -252,11 +338,13 @@ def main():
     rough[shoe] = 0.55
     hd = dom == 'Head'
     rough[hd] = 0.62
-    eyes = b.get('eyes')
-    rough = np.where(sk > .5, 2.56, rough)
+    rough = np.where(sk > .5, np.where(hd, 2.64, 2.56), rough)
+    rough[eye[v]] = 0.3
     # triangle order: arms first (all that first person shows), then head and trunk
     grp = np.array([1 if n in ('Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'L Clavicle', 'R Clavicle') else 0 for n in bn])
     tg = (W[:, grp == 1].sum(1)[tri].mean(1) > 0.5).astype(int)
+    # … with the shoulders: pushing the bike, the eye looks down past the left one
+    tg[(W[:, [i for i, n in enumerate(bn) if 'Clavicle' in n or 'UpperArm' in n or 'UpperTwist' in n]].sum(1)[tri].mean(1) > .3) & (np.abs(b['pos'][tri].mean(1)[:, 0]) > .1)] = 0
     order = np.lexsort((np.arange(len(tri)), tg))
     inv = inv[order]
     arms = int((tg == 0).sum() * 3)

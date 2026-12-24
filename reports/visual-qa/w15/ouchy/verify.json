@@ -1,0 +1,98 @@
+[
+  {
+    "id": "ouchy-w13-01",
+    "status": "not_fixed",
+    "note": "Quai de la Nautique coping slabs now have grey stone joints instead of glaring cream, and the Beau-Rivage quay tip is mostly level, but the raised coping still swallows the cyclist up to the knees/chainring beside the jagged central breakwater gully (v01) and sinks a walking pedestrian thigh-deep (p050).",
+    "image": "verify/v01-ouchy-w13-01-nautique-sunk.png"
+  },
+  {
+    "id": "ouchy-w13-02",
+    "status": "not_fixed",
+    "note": "OSM harbor pier footway 68906789 still has no pier deck rendered beneath it, dropping the cyclist into open Lake Geneva water inside bright white concentric ripple rings.",
+    "image": "verify/v02-ouchy-w13-02-lake-footway.png"
+  },
+  {
+    "id": "ouchy-w13-03",
+    "status": "fixed",
+    "note": "The detached grey triangular roof shard hovering in mid-air above the white green-shuttered apartment block near Avenue des Jordils is completely gone.",
+    "image": "verify/v03-ouchy-w13-03-sky-shard.png"
+  },
+  {
+    "id": "ouchy-w13-04",
+    "status": "not_fixed",
+    "note": "The massive L-shaped roof wing still cantilevers across mid-air out of the white villa on Chemin Edouard-Sandoz and slices diagonally across its upper shuttered window.",
+    "image": "verify/v04-ouchy-w13-04-floating-wing.png"
+  },
+  {
+    "id": "ouchy-w13-05",
+    "status": "fixed",
+    "note": "The stone-and-turf terrain pyramids that burst through the retaining walls along Avenue de l'Élysée (v05) and Château de Denantou (v05b) are gone; both walls now meet the sidewalk and lawn cleanly.",
+    "image": "verify/v05-ouchy-w13-05-elysee-chase.png"
+  },
+  {
+    "id": "ouchy-w13-06",
+    "status": "not_fixed",
+    "note": "The deep jagged V-shaped terrain crater directly beside Chemin de la Métairie remains unchanged, with stretched green-grey cliff sides and a tree growing out of the pit.",
+    "image": "verify/v06-ouchy-w13-06-metairie-trench.png"
+  },
+  {
+    "id": "ouchy-w13-07",
+    "status": "fixed",
+    "note": "The jagged Bellerive underpass crater and broken stairs beside Avenue de Rhodanie are replaced by a clean concrete pedestrian underpass stairwell and flat paved plaza.",
+    "image": "verify/v07-ouchy-w13-07-bellerive-pit.png"
+  },
+  {
+    "id": "ouchy-w13-08",
+    "status": "fixed",
+    "note": "The stepped diagonal split and floating underside wedge along the Chemin de la Vuachère footpath are gone; the path is now a continuous smooth gravel strip.",
+    "image": "verify/v08-ouchy-w13-08-vuachere-step.png"
+  },
+  {
+    "id": "ouchy-w13-09",
+    "status": "improved",
+    "note": "The oversized brown fascia box is gone and replaced with cleaner red Veneta awnings, but the ground-floor commercial shopfronts and awnings remain half-buried in the grassy hillside embankment with no walkway.",
+    "image": "verify/v09-ouchy-w13-09-buried-shopfront.png"
+  },
+  {
+    "id": "ouchy-w13-10",
+    "status": "not_fixed",
+    "note": "Mapped footpaths still run straight into the closed wooden door at Débarcadère d'Ouchy (v10) and solid building corners north of Beau-Rivage (v10b, v10c).",
+    "image": "verify/v10-ouchy-w13-10-debarcadere-wall.png"
+  },
+  {
+    "id": "ouchy-w13-11",
+    "status": "fixed",
+    "note": "The two colossal windowless concrete blocks on Chemin de la Métairie now have plastered facades, full window grids, dormers, and a clean entrance canopy.",
+    "image": "verify/v11-ouchy-w13-11-concrete-block.png"
+  },
+  {
+    "id": "ouchy-w13-12",
+    "status": "not_fixed",
+    "note": "Cars still drive directly across the pale concrete pedestrian Espace Jacques-Rogge plaza behind the PubliBike station with no distinct asphalt carriageway or curbs.",
+    "image": "verify/v12-ouchy-w13-12-jacques-rogge.png"
+  },
+  {
+    "id": "ouchy-w13-13",
+    "status": "fixed",
+    "note": "The wooden park bench on Quai de Belgique now sits cleanly on the left grass verge, clear of the paved promenade path.",
+    "image": "verify/v13-ouchy-w13-13-belgique-bench.png"
+  },
+  {
+    "id": "ouchy-w13-14",
+    "status": "not_fixed",
+    "note": "Oversized white 'ZONE 30' and '30' road stencils still render upside-down on Rue du Liseron (v14) and Chemin de la Métairie (v14b).",
+    "image": "verify/v14-ouchy-w13-14-liseron-zone30.png"
+  },
+  {
+    "id": "ouchy-w13-15",
+    "status": "improved",
+    "note": "The overlapping corner cars and sidewalk car on Chemin des Mouettes are gone (v15, v15b), but parked cars still clip bumper-to-fender and side-by-side in the Chemin de Roseneck parking lot (p009-chemin-de-roseneck-left.png).",
+    "image": "verify/v15b-ouchy-w13-15-mouettes-cars.png"
+  },
+  {
+    "id": "ouchy-w13-16",
+    "status": "not_fixed",
+    "note": "A tall pale tree trunk still pierces straight through the wooden shed roof eaves on Chemin de Roseneck (v16), and a trunk still stands directly in the gravel park path (v16b).",
+    "image": "verify/v16-ouchy-w13-16-roseneck-shed.png"
+  }
+]

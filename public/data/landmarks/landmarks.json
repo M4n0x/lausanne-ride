@@ -36,14 +36,14 @@
   {
    "id": "escaliers-du-marche",
    "name": "Escaliers du Marché",
-   "x": -5.1,
-   "z": -882.9,
-   "y": 496.95,
+   "x": -6.8,
+   "z": -883.6,
+   "y": 499.74,
    "radius": 35,
    "anchor": [
-    -5.1,
-    508.9,
-    -882.9
+    -6.8,
+    511.7,
+    -883.6
    ],
    "clear": 15,
    "blurb": "A much-loved old stairway, partly roofed in wood, climbing from the market towards the cathedral.",
@@ -73,11 +73,11 @@
    "y": 510.7,
    "radius": 60,
    "anchor": [
-    -4.2,
+    -23.9,
     545.0,
-    -1041.1
+    -1012.0
    ],
-   "clear": 76,
+   "clear": 58,
    "blurb": "A grand Italian Renaissance-style palace on Place de la Riponne, home to museums and a library.",
    "source": "osm:way/53013854"
   },
@@ -137,11 +137,11 @@
    "y": 489.02,
    "radius": 50,
    "anchor": [
-    -382.6,
-    564.0,
-    -873.5
+    -357.3,
+    498.9,
+    -863.7
    ],
-   "clear": 25,
+   "clear": 7,
    "blurb": "One of Switzerland's early high-rises, built around the start of the 1930s.",
    "source": "osm:way/86061098"
   },

@@ -13,6 +13,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9c8e8; fon
 /* UI styles live in src/ui/*.css (hud agent). Paper background until the loading screen mounts. */
 html, body { background: #f6f3ee; }
 
-#nogl { position: fixed; inset: 0; display: grid; place-content: center; gap: 8px; padding: 32px; background: var(--paper); text-align: center; }
+#nogl { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; gap: 8px; padding: 32px; background: var(--paper); text-align: center; }
 #nogl h1 { font-size: 56px; margin: 0 0 8px; letter-spacing: -0.03em; }
 #nogl p { max-width: 520px; margin: 0 auto; font-size: 18px; line-height: 1.4; }

@@ -75,7 +75,7 @@ export default {
 
     return {
       update(dt) {
-        if (!ac || !enabled || ctx.state === 'loading') return;
+        if (!ac || !enabled || ctx.state === 'loading' || ctx.state === 'warmup') return;
         build();
         if (ctx.state === 'paused') {
           pausedFor += dt;

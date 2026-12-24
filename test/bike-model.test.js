@@ -84,8 +84,8 @@ test('bike model: push pose and explicit braking flag', () => {
   // garbage while pushing
   m.update({ speed: NaN, pushing: true, pitch: Infinity, steer: NaN }, 1e6);
   assert.ok(finiteTree(m.object3D));
-  // blend out in ≈0.3 s → back on the bike
-  for (let i = 0; i < 20; i++) m.update({ speed: 3, pushing: false, pedalling: true, pedalPhase: i * 0.1 }, 1 / 60);
+  // blend out in ≈0.55 s → back on the bike
+  for (let i = 0; i < 34; i++) m.update({ speed: 3, pushing: false, pedalling: true, pedalPhase: i * 0.1 }, 1 / 60);
   assert.ok(Math.abs(eye().x) < 0.1, `back on the saddle (eye x ${eye().x})`);
   assert.equal(m.stats.triangles, tris);
   // explicit braking flag wins over inference: steady speed + braking:true → lean back

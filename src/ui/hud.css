@@ -248,4 +248,4 @@
 /* ?nohud: nothing but help / pause menu. Free debug camera: no ride HUD, cards or messages. */
 .hud.is-nohud .hud-ride, .hud.is-nohud .hud-intro, .hud.is-nohud .hud-toasts, .hud.is-nohud .hud-card, .hud.is-nohud .hud-splash,
 .hud[data-state="debug"] .hud-ride, .hud[data-state="debug"] .hud-toasts, .hud[data-state="debug"] .hud-card, .hud[data-state="debug"] .hud-splash,
-.hud[data-state="loading"] .hud-card, .hud[data-state="flyover"] .hud-card { display: none; }
+.hud[data-state="loading"] .hud-card, .hud[data-state="warmup"] .hud-card, .hud[data-state="flyover"] .hud-card { display: none; }

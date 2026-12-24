@@ -19,7 +19,8 @@
 // the wall has its own heights, so no triangle crosses the wall's face. The coarser LODs ignore the cuts.
 //
 // Skirts: every chunk gets a vertical skirt hanging below its 4 edges (depth = worst edge
-// error of any LOD of this chunk + margin) so LOD neighbours never show cracks.
+// error of any LOD of this chunk + margin) so LOD neighbours never show cracks. Where a wall crosses the edge the skirt
+// hangs from the lower side only: straight from the high ground to the low one it stood in front of the wall (w16).
 
 import { WATER_EDGE } from '../water/mask.js';
 import { eachFace, edgeCuts, maskOf, planeHeight, risers } from '../walls/cut.js';
@@ -352,8 +353,13 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
     let v = gridV;
     // edge: list of top vertex indices in increasing x / z; outwardFlip picks winding so the
     // skirt faces away from the chunk (north/east: as-is, south/west: flipped).
-    const addSkirt = (tops, flip) => {
+    // stepped(k): a wall crosses the edge between tops k and k + 1
+    const addSkirt = (tops, flip, i, j, di, dj) => {
       const base = v;
+      const stepped = (k) => {
+        const q = (j + k * dj) * cols + i + k * di, side = di ? (j ? hf.cutIndex[q - cols] : 0) : (i ? hf.cutIndex[q - 1] : 0);
+        return (hf.cutIndex[q] > 1 || side > 1) && Math.abs(d[q] - d[q + (di ? 1 : cols)]) > 0.3;
+      };
       for (const t of tops) {
         positions[v * 3] = positions[t * 3];
         positions[v * 3 + 1] = positions[t * 3 + 1] - depth;
@@ -364,7 +370,12 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
       }
       for (let k = 0; k < tops.length - 1; k++) {
         const t0 = tops[k], t1 = tops[k + 1], b0 = base + k, b1 = base + k + 1;
-        if (!flip) {
+        if (cut && stepped(k)) {
+          const [low, far] = positions[t0 * 3 + 1] < positions[t1 * 3 + 1] ? [t0, b1] : [t1, b0], Y = positions[low * 3 + 1];
+          const fits = positions[far * 3 + 1] <= Y; // (else nothing: six indices of no area)
+          indices[p++] = low; indices[p++] = fits ? (flip ? b0 : b1) : low; indices[p++] = fits ? (flip ? b1 : b0) : low;
+          indices[p++] = low; indices[p++] = low; indices[p++] = low;
+        } else if (!flip) {
           indices[p++] = t0; indices[p++] = t1; indices[p++] = b0;
           indices[p++] = t1; indices[p++] = b1; indices[p++] = b0;
         } else {
@@ -376,16 +387,21 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
     const north = [], south = [], west = [], east = [];
     for (let c = 0; c < nx; c++) { north.push(c); south.push((nz - 1) * nx + c); }
     for (let r = 0; r < nz; r++) { west.push(r * nx); east.push(r * nx + nx - 1); }
-    addSkirt(north, false); // faces -z
-    addSkirt(south, true); // faces +z
-    addSkirt(west, true); // faces -x
-    addSkirt(east, false); // faces +x
+    addSkirt(north, false, i0, j0, 1, 0); // faces -z
+    addSkirt(south, true, i0, j1, 1, 0); // faces +z
+    addSkirt(west, true, i0, j0, 0, 1); // faces -x
+    addSkirt(east, false, i1, j0, 0, 1); // faces +x
   }
 
   if (cut) {
     const V = cut.V, xa = hf.x0 + i0 * res, za = hf.z0 + j0 * res;
     for (let q = 0, v = cutBase; q < V.length; q += 6, v++) {
       const x = xa + V[q] * res, z = za + V[q + 2] * res;
+      // (w17) at the foot of a wall that stands in the lake: as deep as the bed beside it
+      if (V[q + 1] <= lake + LAKE_EPS) {
+        const a = Math.floor(V[q] + 1e-6), b = Math.ceil(V[q] - 1e-6), c = Math.floor(V[q + 2] + 1e-6), d = Math.ceil(V[q + 2] - 1e-6);
+        if ([[a, c], [b, c], [a, d], [b, d]].some(([i, j]) => isLakeVertex(hf, i0 + i, j0 + j, lakeFlags))) V[q + 1] = lake - LAKE_DROP;
+      }
       positions[v * 3] = x; positions[v * 3 + 1] = V[q + 1]; positions[v * 3 + 2] = z;
       normals[v * 3] = V[q + 3]; normals[v * 3 + 1] = V[q + 4]; normals[v * 3 + 2] = V[q + 5];
       uvs[v * 2] = (x - rect.x0) / rw; uvs[v * 2 + 1] = 1 - (z - rect.z0) / rh;

@@ -1,4 +1,4 @@
-"""Step 2: how the right hand holds the handlebar: joint angles solved against the bar and the brake lever (README.md).
+"""Step 2: how the right hand holds the handlebar: joint angles solved against the bar (README.md).
 
   .venv/bin/python pipeline/rider/grip.py <work dir>
 
@@ -182,56 +182,7 @@ for i, b in enumerate(HAND):
         print(f'  {b:12s} nearest to the leather {bar(X[owner == i]).min() * 1000:6.1f} mm')
 print('thumb tip', tip[0].round(4), 'index tip', tip[1].round(4))
 
-# ---- brake: finger pads on the blade (its line in the grip frame, pulled), palm and the other fingers stay
-PULLED = {'R': np.array([[-0.0811, -0.0241, -0.0077], [-0.064, -0.0368, -0.0118], [-0.0518, -0.0412, -0.0132], [-0.0345, -0.0411, -0.0132], [-0.0175, -0.0374, -0.012], [-0.0018, -0.0305, -0.0098]]),
-          'L': np.array([[-0.0811, -0.0241, -0.0077], [-0.0685, -0.0344, -0.011], [-0.0596, -0.0387, -0.0124], [-0.0468, -0.0418, -0.0134], [-0.0337, -0.0403, -0.0129], [-0.021, -0.0365, -0.0117]])}
-
-
-def reach(f, x):
-    ax = flex_axis(f)
-    side = unit(np.cross(ax, unit(tips[f] - H[F[f][0]])))
-    return {F[f][0]: Rot.from_rotvec(side * x[3]) * Rot.from_rotvec(ax * x[0]), F[f][1]: Rot.from_rotvec(ax * x[1]), F[f][2]: Rot.from_rotvec(ax * x[2])}
-
-
-def brake_cost(x, f, line, base):
-    X, p, R, tip = pose({**base, **reach(f, x)}, PLACE)
-    last, mid, root = (owner == HAND.index(F[f][k]) for k in (2, 1, 0))
-    d = seg(X[last], line) - 0.0032
-    # the blade lies in the crook of the last joint: pad in front of it, finger above it
-    mid2 = (p[F[f][2]] + tip[f]) / 2
-    q = line[np.abs(line[:, 0] - mid2[0]).argmin()]
-    e = [abs(d.min()) * 200, max(0, mid2[1] - (q[1] - 0.006)) * 120, max(0, 0.002 - (seg(X[mid], line) - 0.0032).min()) * 300,
-         max(0, 0.001 - bar(X[root]).min()) * 200, max(0, 0.001 - bar(X[mid]).min()) * 200, (mid2[2] - (q[2] + 0.002)) * 40,
-         (x[1] - 0.75) * 0.12, (x[2] - 0.4) * 0.12, x[3] * 0.5, max(0, -x[0]) * 0.5, max(0, -x[1]) * 3, max(0, -x[2]) * 3, max(0, x[2] - 1.2) * 3]
-    return np.array(e, float)
-
-
-def brake_pose(side, fingers):
-    out = dict(grip)
-    for f in fingers:
-        b = None
-        for seed in ([0.2, 0.7, 0.4, 0], [0.5, 0.5, 0.3, 0], [0, 1, 0.5, 0], [-0.2, 0.9, 0.8, 0]):
-            r = least_squares(brake_cost, seed, args=(f, PULLED[side], out), diff_step=1e-3, max_nfev=80)
-            if b is None or r.cost < b.cost:
-                b = r
-        out.update(reach(f, b.x))
-        X = pose(out, PLACE)[0]
-        m = np.isin(owner, [HAND.index(q) for q in F[f]])
-        print(f'brake {side} finger {f}', np.degrees(b.x).round(0), 'cost', round(b.cost, 4), 'to blade mm', round((seg(X[m], PULLED[side]) - 0.0032).min() * 1000, 1))
-    return out
-
-
-brakeR, brakeL = brake_pose('R', (1, 2)), brake_pose('L', (1,))
-
-
-def over(fingers):  # on the way: stretched above the blade
-    out = dict(grip)
-    for f in fingers:
-        out.update(reach(f, [0.0, 0.25, 0.1, 0]))
-    return out
-
-
-# ---- open hand on the saddle (pushing the bike): fingers slightly bent, thumb beside them
+# ---- open hand for the saddle (pushing the bike), a start for reach.py: fingers slightly bent, thumb beside them
 open_ = {}
 for f in range(1, 5):
     ax = flex_axis(f)
@@ -248,5 +199,5 @@ def local(p):  # rotations relative to the parent, expressed in A-pose axes
 
 place = PLACE[0] * Rot.from_matrix(AXES)
 json.dump(dict(fingers=[b[2:] for f in F for b in f], wrist=PLACE[1].round(5).tolist(), hand=place.as_quat().round(5).tolist(),
-               poses=dict(grip=local(grip), overR=local(over((1, 2))), overL=local(over((1,))), brakeR=local(brakeR), brakeL=local(brakeL), open=local(open_))),
+               poses=dict(grip=local(grip), open=local(open_))),
           open(f'{WORK}/rider.grip.json', 'w'))

@@ -6,7 +6,9 @@
 const WHITE = [0.8, 0.8, 0.78], DARK = [0.05, 0.055, 0.06], CONC = [0.47, 0.46, 0.43], STEP = [0.36, 0.35, 0.33], STEEL = [0.5, 0.51, 0.52];
 const GLASS = [0.55, 0.72, 0.7], TEAL = [0.02, 0.035, 0.035], LIT = [0.62, 0.6, 0.53];
 const PAINT = [0.45, 0, 0.1, 0], STEELM = [0.45, 0.7, 0.15, 0], CONCM = [0.9, 0, 0.5, 0], METAL = [0.35, 0.9, 0.1, 0], GL = [0.05, 0, 0, 0];
-export const DOOR_H = 2.5, GUARD = 1.1, PARAPET = 0.2;
+const ESC = [0.16, 0.165, 0.17], NOSE = [0.55, 0.54, 0.5], COPE = [0.58, 0.565, 0.53], NIGHT = [0.012, 0.012, 0.014], RUST = [0.2, 0.09, 0.07];
+const RAIL_W = 0.16; // escalator balustrade
+export const DOOR_H = 2.5, GUARD = 1.1, PARAPET = 0.2, HEADROOM = 2.7;
 
 /** door frame: at(a, d) = a metres to the right seen along `heading`, d metres out of the door */
 export function frameOf(e) {
@@ -32,7 +34,7 @@ export function wellFrame(sw) {
     return T[T.length - 1][k];
   };
   const rim = sw.rim ?? [[0, sw.y, sw.y], [L, sw.y, sw.y]];
-  return { L, tx, tz, rx, rz, hw: sw.w / 2, inner: sw.w / 2 - PARAPET, cover: sw.cover ?? L, heading: Math.atan2(tx, -tz),
+  return { L, tx, tz, rx, rz, hw: sw.w / 2, inner: sw.w / 2 - PARAPET, cover: sw.cover ?? L, head: sw.head ?? HEADROOM, heading: Math.atan2(tx, -tz),
     at: (u, v) => [ax + tx * u + rx * v, az + tz * u + rz * v],
     floor: (u) => lerp(sw.prof, u, 1), rim: (u, side) => lerp(rim, u, side < 0 ? 1 : 2) };
 }
@@ -42,16 +44,28 @@ export function wellStations(sw, F, step = 2) {
   const S = new Set([0, F.L]);
   for (const p of sw.prof) if (p[0] > 0 && p[0] < F.L) S.add(p[0]);
   if (sw.cover != null && sw.cover < F.L) S.add(sw.cover);
+  for (const g of sw.gaps ?? []) { S.add(g[1]); S.add(g[2]); }
+  if (sw.underpass && sw.cover < F.L) for (let k = 1; k < 4; k++) S.add(sw.cover + ((F.L - sw.cover) * k) / 4); // the passage darkens in steps
   const b = [...S].sort((p, q) => p - q), out = [0];
   for (let i = 1; i < b.length; i++) { const n = Math.max(1, Math.ceil((b[i] - b[i - 1]) / step)); for (let k = 1; k <= n; k++) out.push(b[i - 1] + ((b[i] - b[i - 1]) * k) / n); }
   return out;
 }
 
+/** no wall on side sd between u0 and u1: another cut joins there */
+export const inGap = (sw, sd, u0, u1) => !!sw.gaps?.some((g) => g[0] === sd && u0 >= g[1] - 1e-6 && u1 <= g[2] + 1e-6);
+
+/** runs [u, u, ...] of the escalator balustrades: from a metre before each flight to just past its foot */
+export function wellRails(sw) {
+  if (!sw.rails) return [];
+  const p = sw.prof, q = p[p.length - 1], F = wellFrame(sw);
+  return [[p[p.length - 2][0] - 0.8, p[p.length - 2][0], q[0], Math.min(q[0] + 0.5, F.L)]];
+}
+
 /** the landing the rider can reach: the lowest point of the cut, by its doors */
 export function wellLanding(sw) {
   const F = wellFrame(sw);
-  const u = sw.doors?.length ? sw.doors[0][0] : F.L - 0.9;
-  const [x, z] = F.at(u, 0);
+  const u = (sw.doors ?? sw.pass)?.[0]?.[0] ?? (sw.ends?.[1] === 'join' ? F.L : F.L - 0.9);
+  const [x, z] = F.at(u, sw.lane ?? 0);
   return { x, z, y: F.floor(u), u };
 }
 
@@ -265,58 +279,116 @@ export function meshWell(B, G, sw, H, tile) {
   const F = wellFrame(sw), { L, hw, inner } = F, cover = Math.min(F.cover, L);
   const P = (u, v, yy) => { const [x, z] = F.at(u, v); return [x, yy, z]; };
   const [endA, endB] = sw.ends ?? ['open', 'door'];
-  // floor
+  // underpasses: little daylight reaches the foot, and the passage goes dark within a few metres (vertex colours)
+  const up = !!sw.underpass, y00 = F.rim(0, 1);
+  const shade = (u) => (!up ? 1 : (1 - 0.1 * Math.min(4, Math.max(0, y00 - F.floor(u)))) * (u <= cover ? 1 : Math.max(0.06, 0.6 - 0.62 * (u - cover) / (L - cover))));
+  const dim = (c, u) => { const k = shade(u); return [c[0] * k, c[1] * k, c[2] * k]; };
+  // floor: strips across the stair, escalator lanes in metal
+  const strips = [];
+  { let v = -inner; for (const [a, b] of sw.esc ?? []) { if (a > v + 0.05) strips.push([v, a, false]); strips.push([a, b, true]); v = b; } if (inner > v + 0.05) strips.push([v, inner, false]); }
+  const tread = (u0, u1, y0, y1, c = STEP, rm = CONCM) => B.quad(P(u0, -inner, y0), P(u0, inner, y0), P(u1, inner, y1), P(u1, -inner, y1), dim(c, (u0 + u1) / 2), rm);
+  let flight = 0;
   for (let i = 0; i + 1 < sw.prof.length || i === 0; i++) {
     const p = sw.prof[i], q = sw.prof[i + 1] ?? [L, p[1]];
     if (i === 0 && p[0] > 0) B.quad(P(-0.15, -inner, Math.min(p[1], F.rim(0, -1)) + 0.01), P(-0.15, inner, Math.min(p[1], F.rim(0, 1)) + 0.01), P(p[0], inner, p[1] + 0.01), P(p[0], -inner, p[1] + 0.01), STEP, CONCM);
     const run = q[0] - p[0], rise = q[1] - p[1];
-    if (Math.abs(rise) / run < 0.2) { B.quad(P(p[0], -inner, p[1]), P(p[0], inner, p[1]), P(q[0], inner, q[1]), P(q[0], -inner, q[1]), STEP, CONCM); continue; }
-    const n = Math.max(2, Math.round(Math.abs(rise) / 0.165));
+    if (Math.abs(rise) / run < 0.2) { tread(p[0], q[0], p[1], q[1]); continue; }
+    const n = sw.steps?.[flight++] ?? Math.max(2, Math.round(Math.abs(rise) / 0.165));
     for (let k = 0; k < n; k++) {
       const u0 = p[0] + (run * k) / n, u1 = p[0] + (run * (k + 1)) / n, y0 = p[1] + (rise * k) / n, y1 = p[1] + (rise * (k + 1)) / n;
-      const yt = Math.min(y0, y1), ur = rise < 0 ? u0 : u1; // riser at the high end of the tread
-      B.quad(P(u0, -inner, yt), P(u0, inner, yt), P(u1, inner, yt), P(u1, -inner, yt), STEP, CONCM);
-      B.quad(P(ur, -inner, yt), P(ur, inner, yt), P(ur, inner, Math.max(y0, y1)), P(ur, -inner, Math.max(y0, y1)), [0.24, 0.24, 0.23], CONCM);
+      const yt = Math.min(y0, y1), ur = rise < 0 ? u0 : u1, yh = Math.max(y0, y1); // riser at the high end of the tread
+      for (const [v0, v1, esc] of strips) {
+        B.quad(P(u0, v0, yt), P(u0, v1, yt), P(u1, v1, yt), P(u1, v0, yt), dim(esc ? ESC : STEP, u0), esc ? STEELM : CONCM);
+        B.quad(P(ur, v0, yt), P(ur, v1, yt), P(ur, v1, yh), P(ur, v0, yh), dim(esc ? DARK : [0.24, 0.24, 0.23], u0), CONCM);
+        if (!up || esc) continue; // light nosing: the steps read from above, as on the aerial photo
+        const un = rise < 0 ? u1 - 0.05 : u0 + 0.05;
+        B.quad(P(un - 0.03, v0, yt + 0.006), P(un - 0.03, v1, yt + 0.006), P(un + 0.03, v1, yt + 0.006), P(un + 0.03, v0, yt + 0.006), dim(NOSE, u0), CONCM);
+      }
     }
   }
   const last = sw.prof[sw.prof.length - 1];
-  if (last[0] < L && sw.prof.length > 1) B.quad(P(last[0], -inner, last[1]), P(last[0], inner, last[1]), P(L, inner, last[1]), P(L, -inner, last[1]), STEP, CONCM);
+  if (last[0] < L && sw.prof.length > 1) {
+    const n = up ? 4 : 1;
+    for (let k = 0; k < n; k++) tread(last[0] + ((L - last[0]) * k) / n, last[0] + ((L - last[0]) * (k + 1)) / n, last[1], last[1]);
+  }
+  // where the ground stops at an open end (`prof` starts there) it is a few cm off the floor on one side or the other, and the
+  // sky showed between the two (w15): a riser from below the lower one up to the higher one
+  for (const [end, u] of [[endA, sw.prof[0][0]], [endB, L]]) {
+    if (end !== 'open' || u > cover) continue;
+    const y = F.floor(u), [gl, gr] = [-1, 1].map((s) => F.rim(u, s));
+    B.quad(P(u, -inner, Math.min(y, gl) - 0.3), P(u, inner, Math.min(y, gr) - 0.3), P(u, inner, Math.max(y, gr + 0.01)), P(u, -inner, Math.max(y, gl + 0.01)), STEP, CONCM);
+  }
   // skirt under an open end that stands clear of the ground (the terrain is cut away under the floor)
   if (endA === 'open' && sw.guard === false) B.quad(P(0, -hw, F.floor(0) - 2), P(0, hw, F.floor(0) - 2), P(0, hw, F.floor(0)), P(0, -hw, F.floor(0)), CONC, CONCM);
   // side walls, parapet and guard
   const S = wellStations(sw, F), lining = sw.canopy ? WHITE : CONC, lrm = sw.canopy ? PAINT : CONCM;
-  const top = (u, sd) => Math.max(F.rim(u, sd), F.floor(u)) + 0.3;
+  const kerb = sw.guard === 'wall' ? sw.gh ?? 1 : sw.guard === 'rail' ? 0.12 : 0.3;
+  const top = (u, sd) => Math.max(F.rim(u, sd), F.floor(u)) + kerb;
+  /** what stands on the wall top from a to b: glass and a steel rail, a white steel railing, or nothing (solid parapet) */
+  const guard = (a, b) => {
+    const at = (p, h) => [p[0], p[1] + h, p[2]];
+    if (sw.guard === false || sw.guard === 'wall') return;
+    if (sw.guard === 'rail') {
+      for (const h of [0.32, 0.6, 0.94]) B.bar(at(a, h), at(b, h), h > 0.9 ? 0.03 : 0.016, WHITE, PAINT);
+      for (const p of [a, b]) B.bar(p, at(p, 0.94), 0.025, WHITE, PAINT);
+      return;
+    }
+    G.quad(at(a, 0.02), at(b, 0.02), at(b, 0.76), at(a, 0.76), GLASS, GL);
+    B.bar(at(a, 0.8), at(b, 0.8), 0.025, STEEL, METAL);
+    B.bar(a, at(a, 0.8), 0.02, STEEL, METAL);
+  };
   for (const sd of [-1, 1]) {
     for (let i = 0; i + 1 < S.length; i++) {
       const u0 = S[i], u1 = S[i + 1], cov = u0 >= cover - 1e-6;
+      if (inGap(sw, sd, u0, u1)) continue;
       const f0 = F.floor(u0) - 0.2, f1 = F.floor(u1) - 0.2;
-      const t0 = cov ? F.floor(u0) + 2.7 : top(u0, sd), t1 = cov ? F.floor(u1) + 2.7 : top(u1, sd);
-      B.quad(P(u0, sd * inner, f0), P(u1, sd * inner, f1), P(u1, sd * inner, t1), P(u0, sd * inner, t0), lining, lrm);
+      const t0 = cov ? F.floor(u0) + F.head : top(u0, sd), t1 = cov ? F.floor(u1) + F.head : top(u1, sd);
+      B.quad(P(u0, sd * inner, f0), P(u1, sd * inner, f1), P(u1, sd * inner, t1), P(u0, sd * inner, t0), dim(lining, (u0 + u1) / 2), lrm);
       if (cov) continue;
-      B.quad(P(u0, sd * inner, t0), P(u1, sd * inner, t1), P(u1, sd * hw, t1), P(u0, sd * hw, t0), CONC, CONCM);
+      const cap = sw.guard === 'wall' ? COPE : CONC;
+      B.quad(P(u0, sd * inner, t0), P(u1, sd * inner, t1), P(u1, sd * hw, t1), P(u0, sd * hw, t0), cap, CONCM);
       B.quad(P(u0, sd * hw, Math.min(t0 - 0.6, F.rim(u0, sd) - 1.2)), P(u1, sd * hw, Math.min(t1 - 0.6, F.rim(u1, sd) - 1.2)), P(u1, sd * hw, t1), P(u0, sd * hw, t0), CONC, CONCM);
-      if (sw.guard === false) continue;
       const m = sd * (hw - PARAPET / 2);
-      G.quad(P(u0, m, t0 + 0.02), P(u1, m, t1 + 0.02), P(u1, m, t1 + 0.76), P(u0, m, t0 + 0.76), GLASS, GL);
-      B.bar(P(u0, m, t0 + 0.8), P(u1, m, t1 + 0.8), 0.025, STEEL, METAL);
-      B.bar(P(u0, m, t0), P(u0, m, t0 + 0.8), 0.02, STEEL, METAL);
+      guard(P(u0, m, t0), P(u1, m, t1));
     }
+    // the parapet's end face at an open mouth
+    for (const [end, u] of [[endA, 0], [endB, L]]) if (up && end === 'open') B.quad(P(u, sd * inner, F.floor(u) - 0.3), P(u, sd * hw, F.floor(u) - 0.3), P(u, sd * hw, top(u, sd)), P(u, sd * inner, top(u, sd)), CONC, CONCM);
     // handrail down the stair
-    for (let i = 0; i + 1 < S.length; i++) if (Math.abs(F.floor(S[i + 1]) - F.floor(S[i])) > 0.05) B.bar(P(S[i], sd * (inner - 0.07), F.floor(S[i]) + 0.95), P(S[i + 1], sd * (inner - 0.07), F.floor(S[i + 1]) + 0.95), 0.022, STEEL, METAL);
+    if (sw.rails?.some((v) => Math.abs(v - sd * inner) < 0.4)) continue;
+    for (let i = 0; i + 1 < S.length; i++) if (Math.abs(F.floor(S[i + 1]) - F.floor(S[i])) > 0.05 && !inGap(sw, sd, S[i], S[i + 1])) B.bar(P(S[i], sd * (inner - 0.07), F.floor(S[i]) + 0.95), P(S[i + 1], sd * (inner - 0.07), F.floor(S[i + 1]) + 0.95), 0.022, STEEL, METAL);
+  }
+  // escalator balustrades: steel skirts with a black handrail
+  for (const r of wellRails(sw)) for (const v of sw.rails) for (let i = 0; i + 1 < r.length; i++) {
+    const [a, b] = [r[i], r[i + 1]], fa = F.floor(a), fb = F.floor(b), c = dim(STEEL, (a + b) / 2), e = RAIL_W / 2;
+    for (const o of [-e, e]) B.quad(P(a, v + o, fa - 0.2), P(b, v + o, fb - 0.2), P(b, v + o, fb + 0.9), P(a, v + o, fa + 0.9), c, METAL);
+    B.quad(P(a, v - e, fa + 0.9), P(a, v + e, fa + 0.9), P(b, v + e, fb + 0.9), P(b, v - e, fb + 0.9), c, METAL);
+    B.bar(P(a, v, fa + 0.94), P(b, v, fb + 0.94), 0.045, DARK, PAINT);
+    if (i === 0) B.quad(P(a, v - e, fa), P(a, v + e, fa), P(a, v + e, fa + 0.9), P(a, v - e, fa + 0.9), c, METAL);
   }
   // the covered part: ceiling with a light strip, and the head wall over its mouth
   if (cover < L - 0.05) {
-    const y0 = F.floor(cover) + 2.7, y1 = F.floor(L) + 2.7;
-    B.quad(P(cover, -inner, y0), P(cover, inner, y0), P(L, inner, y1), P(L, -inner, y1), WHITE, PAINT);
-    B.quad(P(cover + 0.1, -0.25, y0 - 0.02), P(cover + 0.1, 0.25, y0 - 0.02), P(L, 0.25, y1 - 0.02), P(L, -0.25, y1 - 0.02), [1, 0.97, 0.9], [0.3, 0, 0, 1.6]);
-    // roof slab where the ground beside the cut is lower than the ceiling (the terrain is cut away there too)
-    if (sw.under) B.box(...((q) => [q[0], y0 + 0.02, q[1]])(F.at((cover + L) / 2 + 0.12, 0)), F.heading, sw.w, L - cover, 0.2, CONC, CONCM);
+    const y0 = F.floor(cover) + F.head, y1 = F.floor(L) + F.head;
+    const yc = (u) => F.floor(u) + F.head, C = S.filter((u) => u >= cover - 1e-6); // like the walls, which bend with the floor
+    for (let k = 0; k + 1 < C.length; k++) { const a = C[k], b = C[k + 1]; B.quad(P(a, -inner, yc(a)), P(a, inner, yc(a)), P(b, inner, yc(b)), P(b, -inner, yc(b)), up ? dim(CONC, (a + b) / 2) : WHITE, up ? CONCM : PAINT); }
+    if (up) {
+      B.quad(P(cover + 0.5, -0.06, yc(cover + 0.5) - 0.02), P(cover + 0.5, 0.06, yc(cover + 0.5) - 0.02), P(cover + 1.6, 0.06, yc(cover + 1.6) - 0.02), P(cover + 1.6, -0.06, yc(cover + 1.6) - 0.02), LIT, [0.3, 0, 0, 0.8]);
+    } else for (let k = 0; k + 1 < C.length; k++) { // the light strip along it
+      const a = k ? C[k] : cover + 0.1, b = C[k + 1];
+      B.quad(P(a, -0.25, yc(a) - 0.02), P(a, 0.25, yc(a) - 0.02), P(b, 0.25, yc(b) - 0.02), P(b, -0.25, yc(b) - 0.02), [1, 0.97, 0.9], [0.3, 0, 0, 1.6]);
+    }
+    // roof slab where the ground beside the cut is lower than the ceiling (the terrain is cut away there too), on walls of its own:
+    // the ground falls off beside and behind it (w15, Bellerive: one looked in under the slab)
+    if (sw.under) {
+      B.box(...((q) => [q[0], y0 + 0.02, q[1]])(F.at((cover + L) / 2 + 0.12, 0)), F.heading, sw.w, L - cover, 0.2, CONC, CONCM);
+      const w = (u0, v0, s0, u1, v1, s1) => B.quad(P(u0, v0, F.rim(u0, s0) - 0.4), P(u1, v1, F.rim(u1, s1) - 0.4), P(u1, v1, y0 + 0.05), P(u0, v0, y0 + 0.05), CONC, CONCM);
+      for (const s of [-1, 1]) w(cover, s * hw, s, L + 0.1, s * hw, s);
+      w(L + 0.1, -hw, -1, L + 0.1, hw, 1);
+    }
     const yt = Math.max(top(cover, -1), top(cover, 1));
     if (yt > y0) {
-      B.quad(P(cover, -inner, y0), P(cover, inner, y0), P(cover, inner, yt), P(cover, -inner, yt), lining, lrm);
-      B.box(...((q) => [q[0], yt - 0.6, q[1]])(F.at(cover + 0.1, 0)), F.heading, sw.w, 0.2, 0.6, CONC, CONCM);
-      G.quad(P(cover + 0.1, -hw, yt + 0.02), P(cover + 0.1, hw, yt + 0.02), P(cover + 0.1, hw, yt + 0.76), P(cover + 0.1, -hw, yt + 0.76), GLASS, GL);
-      B.bar(P(cover + 0.1, -hw, yt + 0.8), P(cover + 0.1, hw, yt + 0.8), 0.025, STEEL, METAL);
+      B.quad(P(cover, -inner, y0), P(cover, inner, y0), P(cover, inner, yt), P(cover, -inner, yt), dim(lining, cover), lrm);
+      B.box(...((q) => [q[0], yt - 0.6 - (kerb - 0.3), q[1]])(F.at(cover + 0.1, 0)), F.heading, sw.w, 0.2, 0.6 + kerb - 0.3, sw.guard === 'wall' ? COPE : CONC, CONCM);
+      guard(P(cover + 0.1, -hw, yt), P(cover + 0.1, hw, yt));
       const w = Math.min(2 * inner - 0.3, 3.2), y = y0 + 0.08;
       if (tile?.wide && sw.band && yt - y > w / 8) B.quad(P(cover - 0.02, -w / 2, y), P(cover - 0.02, w / 2, y), P(cover - 0.02, w / 2, y + w / 8), P(cover - 0.02, -w / 2, y + w / 8), [1, 1, 1], [0.35, 0, 0, 0.8], tile.wide(sw.band));
     }
@@ -324,20 +396,47 @@ export function meshWell(B, G, sw, H, tile) {
   // ends and side doors
   const door = (x, z, heading, W, y) => { const E = frameOf({ x, z, heading }); doors(B, (a, d, yy) => { const q = E.at(a, d); return [q[0], yy, q[1]]; }, W, 0.02, y, 2.4); };
   for (const [end, u, h, dir] of [[endA, 0, F.heading, 1], [endB, L, F.heading + Math.PI, -1]]) {
-    const y = F.floor(u), covd = u >= cover - 1e-6, yt = covd ? y + 2.7 : Math.max(top(u, -1), top(u, 1));
-    if (end === 'open') continue;
-    B.quad(P(u, -inner, y - 0.2), P(u, inner, y - 0.2), P(u, inner, yt), P(u, -inner, yt), CONC, CONCM);
+    const y = F.floor(u), covd = u >= cover - 1e-6, yt = covd ? y + F.head : Math.max(top(u, -1), top(u, 1));
+    if (end === 'open' || end === 'join') continue;
+    B.quad(P(u, -inner, y - 0.2), P(u, inner, y - 0.2), P(u, inner, yt), P(u, -inner, yt), end === 'passage' ? NIGHT : dim(CONC, u), CONCM);
     if (end === 'door') { const [x, z] = F.at(u + dir * 0.02, 0); door(x, z, h, 2 * inner - 0.1, y); }
     if (!covd) {
       B.box(...((q) => [q[0], yt - 0.6, q[1]])(F.at(u, 0)), F.heading, sw.w, 0.2, 0.6, CONC, CONCM);
-      G.quad(P(u, -hw, yt + 0.02), P(u, hw, yt + 0.02), P(u, hw, yt + 0.76), P(u, -hw, yt + 0.76), GLASS, GL);
-      B.bar(P(u, -hw, yt + 0.8), P(u, hw, yt + 0.8), 0.025, STEEL, METAL);
+      guard(P(u, -hw, yt), P(u, hw, yt));
     }
   }
   for (const [u, sd, W] of sw.doors ?? []) {
     const [x, z] = F.at(u, sd * (inner - 0.02)), h = F.heading - (sd * Math.PI) / 2, E = frameOf({ x, z, heading: h }), y = F.floor(u);
     door(x, z, h, W, y);
     band(B, (a, d, yy) => { const q = E.at(a, d); return [q[0], yy, q[1]]; }, tile, sw.band, 0, 0.04, y + 2.5, Math.max(W, 2.2), Math.max(W, 2.2) / 8);
+  }
+  for (const [u, sd, W] of sw.pass ?? []) { // the passage leaves sideways: a dark opening in a concrete frame
+    const v = sd * (inner - 0.02), y = F.floor(u), q = (a, b, y0, y1, vv, c) => B.quad(P(a, vv, y0), P(b, vv, y0), P(b, vv, y1), P(a, vv, y1), c, CONCM);
+    q(u - W / 2, u + W / 2, y, y + 2.3, v, NIGHT);
+    for (const s of [-1, 1]) q(u + s * (W / 2 + 0.08) - 0.08, u + s * (W / 2 + 0.08) + 0.08, y, y + 2.45, v - sd * 0.015, COPE);
+    q(u - W / 2, u + W / 2, y + 2.3, y + 2.45, v - sd * 0.015, COPE);
+  }
+  if (sw.roof) { // light ribbed vault on slim posts (Vigie)
+    const [[u0, u1], h] = sw.roof, y = sw.y, W = hw + 0.15, n = 8, C = [];
+    for (let k = 0; k <= n; k++) { const a = -1 + (2 * k) / n; C.push([a * W, y + h - 0.45 * a * a]); }
+    for (let k = 0; k < n; k++) for (const [d, c] of [[0, [0.62, 0.62, 0.6]], [-0.06, [0.3, 0.3, 0.3]]]) B.quad(P(u0, C[k][0], C[k][1] + d), P(u0, C[k + 1][0], C[k + 1][1] + d), P(u1, C[k + 1][0], C[k + 1][1] + d), P(u1, C[k][0], C[k][1] + d), c, STEELM);
+    const m = Math.round((u1 - u0) / 1.9);
+    for (let i = 0; i <= m; i++) {
+      const u = u0 + ((u1 - u0) * i) / m;
+      for (let k = 0; k < n; k++) B.bar(P(u, C[k][0], C[k][1] + 0.01), P(u, C[k + 1][0], C[k + 1][1] + 0.01), 0.03, STEEL, METAL);
+      for (const sd of [-1, 1]) if (u >= 0.1) B.bar(P(u, sd * (hw - PARAPET / 2), F.rim(u, sd)), P(u, sd * (hw - PARAPET / 2), C[0][1]), 0.045, STEEL, METAL);
+    }
+    for (const c of [C[0], C[n]]) B.bar(P(u0, c[0], c[1]), P(u1, c[0], c[1]), 0.05, STEEL, METAL);
+  }
+  if (sw.skylight) { // glass pyramid on a plinth, over the hall below
+    const [x, z, w, d, h] = sw.skylight, E = frameOf({ x, z, heading: F.heading }), y = Math.max(...[-1, 1].flatMap((a) => [-1, 1].map((b) => { const q = E.at((a * w) / 2, (b * d) / 2); return H(q[0], q[1]) ?? sw.y; })));
+    B.box(x, y - 0.6, z, F.heading, w, d, 1.05, CONC, CONCM);
+    const K = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const q = E.at(a * (w / 2 - 0.1), b * (d / 2 - 0.1)); return [q[0], y + 0.46, q[1]]; }), T = [x, y + 0.45 + h, z];
+    for (let k = 0; k < 4; k++) {
+      const a = K[k], b = K[(k + 1) % 4], m = [(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2];
+      G.quad(a, m, T, T, GLASS, GL); G.quad(m, b, T, T, GLASS, GL);
+      B.bar(a, b, 0.04, RUST, STEELM); B.bar(a, T, 0.04, RUST, STEELM);
+    }
   }
   if (sw.canopy) { // Riponne portico (photo Lausanne-Riponne-métro-a): white box edge, lit ceiling, four dark posts
     const [[u0, u1], W, h] = sw.canopy, y = sw.y, hd = F.heading, um = (u0 + u1) / 2, lu = u1 - u0;

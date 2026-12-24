@@ -110,20 +110,26 @@ test('Rue de la Grotte passage under the BCV annex: no partition across the stre
     const across = pts.some(([x, y, z]) => x > 11.5 && x < 28 && z > -526 && z < -520 && y < 489);
     assert.ok(!across, `facet hd ${f.hd} at ${f.mid} crosses the passage`);
   }
-  // the west facade covers the point above the mouth (11.1, 495, −524.6): the former sky triangle
+  // both facades cover the points above the mouth: the former sky triangles
+  const covers = (f, x, y, z) => {
+    const s = x * f.n[1] - z * f.n[0], t = f.tris.map((v) => v / 100);
+    for (let i = 0; i < t.length; i += 6) {
+      const [ax, ay, bx, by, cx, cy] = t.slice(i, i + 6), d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+      const l1 = ((s - ax) * (cy - ay) - (cx - ax) * (y - ay)) / d, l2 = ((bx - ax) * (y - ay) - (s - ax) * (by - ay)) / d;
+      if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) return true;
+    }
+    return false;
+  };
   const west = bcv.facets.find((f) => Math.abs(f.hd - 274) < 9 && Math.hypot(f.mid[0] - 11.2, f.mid[1] + 524.6) < 1.5);
-  assert.ok(west, 'west mouth facet');
-  const [nx, nz] = west.n, s = 11.1 * nz - -524.6 * nx;
-  const t = west.tris.map((v) => v / 100);
-  let inside = false;
-  for (let i = 0; i < t.length; i += 6) {
-    const [ax, ay, bx, by, cx, cy] = t.slice(i, i + 6), d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-    const l1 = ((s - ax) * (cy - ay) - (cx - ax) * (495 - ay)) / d, l2 = ((bx - ax) * (495 - ay) - (s - ax) * (by - ay)) / d;
-    if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) inside = true;
-  }
-  assert.ok(inside, 'facade above the passage mouth is closed');
+  const east = bcv.facets.find((f) => Math.abs(f.hd - 94) < 9 && Math.hypot(f.mid[0] - 28.7, f.mid[1] + 523.2) < 1.5);
+  assert.ok(west && east, 'mouth facets');
+  assert.ok(covers(west, 11.1, 495, -524.6), 'facade above the west mouth is closed');
+  for (const y of [492, 497, 501]) assert.ok(covers(east, 28.7, y, -522.5), `facade above the east mouth is closed at ${y}`);
   const soffit = bcv.extras.find((e) => e.kind === 'soffit' && e.pts.every(([, y]) => y > 489.5 && y < 492));
   assert.ok(soffit, 'passage ceiling');
+  // its edge lies over the lintel (490.2), not under it, and nothing stands out in front of the west facade (x·n = d)
+  assert.ok(Math.min(...soffit.pts.map(([, y]) => y)) > 490.2, 'no slit of sky over the lintel');
+  for (const e of bcv.extras.filter((q) => q.kind === 'soffit')) for (const [x, , z] of e.pts) assert.ok(x * west.n[0] + z * west.n[1] < west.d + 0.02, `${x}, ${z} stands in front of the facade`);
 });
 
 test('roof skirts: the floating top slab of the mansard block 992 above Grand-Pont is closed down to its roof', () => {

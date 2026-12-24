@@ -190,7 +190,7 @@ const EAVE_A = 535.25, TOP_A = 538.55, EAVE_N = 545.65, RIDGE = 553.35;
 
 function nave(K) {
   for (const d of ['S', 'N']) {
-    const S = d === 'S', G = S ? GS : GN, vA = S ? AISLE.S : -AISLE.N, vN = S ? NAVE.S : -NAVE.N, east = S ? -5.7 : -6.8;
+    const S = d === 'S', G = S ? GS : GN, vA = S ? AISLE.S : -AISLE.N, vN = S ? NAVE.S : -NAVE.N, east = S ? -5.7 : -6.7; // into the transepts' walls
     const ed = [east, ...AXES, -38.9];
     // aisle wall: one window per bay
     on(K, d, vA);
@@ -256,7 +256,7 @@ function nave(K) {
     for (let i = 0; i + 1 < ce.length; i++) if (i !== 5) cl.push({ a: A(d, (ce[i] + ce[i + 1]) / 2), b: 540.0, w: 0.82, hs: 542.45, k: 0.62, seg: SEG(K) });
     cl.push({ a: A(d, -37.6), b: 540.0, w: 0.82, hs: 542.45, k: 0.62, seg: SEG(K) });
     cl.sort((p, q) => p.a - q.a);
-    const [n0, n1] = span(d, -52.4, -5.6);
+    const [n0, n1] = span(d, S ? -53.1 : -52.4, -5.6); // the belfry's wall is at −53.05
     K.color(C.stone, 1.02); K.wall(n0, n1, 536.5, EAVE_N, cl.map((h) => hole(h, sc)));
     for (const h of cl) recess(K, h, sc, { depth: 0.7 });
     if (K.near) {
@@ -279,7 +279,7 @@ function nave(K) {
     if (K.near) { K.color(C.cap); K.mould(g0, g1, 527.2, STRING, false); K.mould(g0, g1, G + 0.5, PLINTH, false); }
     K.color(C.string); K.mould(g0, g1, 535.1, CORNICE, false);
   }
-  gableRoof(K, -52.4, -5.8, -NAVE.N - 0.42, NAVE.S + 0.42, EAVE_N, -0.05, RIDGE, C.tileNave);
+  gableRoof(K, -53.1, -5.8, -NAVE.N - 0.42, NAVE.S + 0.42, EAVE_N, -0.05, RIDGE, C.tileNave);
   if (K.near) { // roof vents: three staggered rows of small hoods
     K.use('tiles');
     for (const s of [1, -1]) for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) {
@@ -375,6 +375,8 @@ function westFront(K, yC) {
   tracery(K, up, -0.8, 2);
   K.color(C.string); K.mould(-7.4, 7.0, yC - 0.1, CORNICE);
   K.color(C.stone); K.box(-7.4, -H - PORTAL.pier + v0, B0, 541.2, -0.5, 0, 'f'); K.box(H + PORTAL.pier + v0, 7.0, B0, 541.2, -0.5, 0, 'f');
+  // the step back to the north-west tower's wall, 1.35 m behind: open, it showed the square on the far side of the church
+  K.box(-7.4, -7.0, B0, 544.05, -1.45, 0, 'lt');
   // the two buttresses
   const D = F - PU;
   for (const s of [-1, 1]) {
@@ -417,11 +419,11 @@ function westFront(K, yC) {
   K.shift(0, -dp);
   const y0 = GW + 0.25, win = { a: v0, b: 531.0, w: 4.6, hs: 533.6, k: 0.86, seg: arch.seg };
   K.use('glass'); K.color(C.glassB); K.pane(win, -0.25, 0); K.use('stone');
-  K.color(C.carved); if (K.near) K.archMould(win, -0.14, 0, -0.25, 0.02, { jamb: true });
+  K.color(C.carved); K.reveal(win, -0.25, 0, { sill: false }); if (K.near) K.archMould(win, -0.14, 0, -0.25, 0.02, { jamb: true });
   tracery(K, win, -0.2, 4);
-  K.color(C.carved); K.box(v0 - 2.3, v0 + 2.3, 530.35, 531.0, -0.3, 0.12); // transom gallery
+  K.color(C.carved); K.box(v0 - 2.3, v0 + 2.3, 530.35, 531.0, -0.3, 0.12, 'frltb'); // transom gallery
   if (K.near) for (let i = 0; i < 12; i++) { K.color(C.carvedD); K.box(v0 - 2.2 + i * 0.4, v0 - 2.02 + i * 0.4, 530.45, 530.88, 0.12, 0.18, 'frlt'); }
-  K.color(C.carvedD); K.quad(v0 - 2.3, B0, -0.1, v0 + 2.3, B0, -0.1, v0 + 2.3, 530.4, -0.1, v0 - 2.3, 530.4, -0.1);
+  K.color(C.carvedD); K.quad(v0 - 2.7, B0, -0.1, v0 + 2.7, B0, -0.1, v0 + 2.7, 530.4, -0.1, v0 - 2.7, 530.4, -0.1);
   if (K.near) for (const s of [-1, 1]) { // twin oak doors under low arches, trumeau with the Virgin
     const h = { a: v0 + s * 1.08, b: y0, w: 1.6, hs: 529.2, k: 0.62, seg: 4 };
     K.use('paint'); K.color(C.door); K.pane(h, -0.06, 0); K.color(C.dark); for (let i = 1; i < 5; i++) K.box(h.a - 0.8 + i * 0.32 - 0.012, h.a - 0.8 + i * 0.32 + 0.012, y0, 529.3, -0.06, -0.04, 'f'); K.use('stone');
@@ -661,7 +663,7 @@ function transeptSouth(K) {
   const vF = 17.2, uW = -5.72, uE = 4.88, um = (uW + uE) / 2;
   // west wall above the aisle roof and beside it
   on(K, 'W', uW); const w1 = { a: 14.6, b: 539.6, w: 1.1, hs: 542.6, k: 0.6, seg: SEG(K) }, s1 = [[0.55, 0], [0.28, 0.25], [0, 0.5]], w0 = { ...w1, b: 529.2, hs: 532.4 };
-  K.color(C.stone); K.wall(11.9, vF, B0, 535.4, [hole(w0, s1)]); K.wall(6.6, vF, 535.4, 546.4, [hole(w1, s1)]);
+  K.color(C.stone); K.wall(11.8, vF, B0, 535.4, [hole(w0, s1)]); K.wall(6.6, vF, 535.4, 546.4, [hole(w1, s1)]);
   for (const h of [w0, w1]) recess(K, h, s1, { depth: 0.8 });
   if (K.near) { K.color(C.string); K.mould(11.9, vF, 535.4, STRING, false); }
   K.color(C.string); K.mould(6.6, vF, 546.2, CORNICE);
@@ -795,6 +797,7 @@ function angleTower(K, s) {
     const e = 2.1; K.color(col); K.wall(a0, m - e, 543.4, top); K.wall(m + e, a1, 543.4, top); K.wall(m - e, m + e, 543.4, 544.3);
     arcade(K, m - e, m + e, 3, 544.3, 546.5, top, { k: 0.52, c0: -0.7, r: 0.13, base: 0.2, wcol: 0.34, col, ends: true, back: false });
     K.color(C.dark, 1.5); K.quad(m - e, 544.3, -0.7, m + e, 544.3, -0.7, m + e, 548.2, -0.7, m - e, 548.2, -0.7);
+    K.quad(m - e, 544.3, 0, m - e, 544.3, -0.7, m - e, 548.2, -0.7, m - e, 548.2, 0); K.quad(m + e, 544.3, -0.7, m + e, 544.3, 0, m + e, 548.2, 0, m + e, 548.2, -0.7);
     K.color(C.cap); K.quad(m - e, 544.3, 0, m + e, 544.3, 0, m + e, 544.3, -0.7, m - e, 544.3, -0.7);
     if (K.near) { K.color(C.string); K.mould(a0, a1, 536.4, STRING); K.mould(a0, a1, 543.4, STRING); K.color(C.old); K.mould(a0, a1, G + 0.7, PLINTH, false); }
     // corner buttresses
@@ -840,7 +843,7 @@ function choir(K) {
     K.color(C.stone, 1.02); K.wall(-L / 2, L / 2, 537.5, 544.7, [hole(h, s2)]); recess(K, h, s2, { depth: 0.9 });
     K.color(C.string); if (K.near) K.mould(-L / 2, L / 2, 539.3, STRING, false); corbels(K, -L / 2 + 0.3, L / 2 - 0.3, 543.95, 0, 0.45); K.color(C.string); K.mould(-L / 2, L / 2, 544.6, CORNICE, false);
   }
-  for (const s of [1, -1]) { on(K, s > 0 ? 'S' : 'N', s > 0 ? 6.6 : -6.85); const [a0, a1] = span(s > 0 ? 'S' : 'N', 6.3, 11.9); const h = { a: (a0 + a1) / 2, b: 539.6, w: 1.0, hs: 542.2, k: 0.7, seg: SEG(K) }; K.color(C.stone); K.wall(a0, a1, 535, 544.7, [hole(h, s2)]); recess(K, h, s2, { depth: 0.9 }); K.color(C.string); K.mould(a0, a1, 544.6, CORNICE, false); }
+  for (const s of [1, -1]) { const d = s > 0 ? 'S' : 'N'; on(K, d, s > 0 ? 6.6 : -6.85); const [a0, a1] = span(d, 4.7, 11.9); const h = { a: A(d, 9.1), b: 539.6, w: 1.0, hs: 542.2, k: 0.7, seg: SEG(K) }; K.color(C.stone); K.wall(a0, a1, 535, 544.7, [hole(h, s2)]); recess(K, h, s2, { depth: 0.9 }); K.color(C.string); K.mould(a0, a1, 544.6, CORNICE, false); }
   // buttresses at the corners of the ambulatory, one flying arch each to the high wall
   const link = [[2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]];
   for (const [ia, ih] of link) {
@@ -877,7 +880,7 @@ function porch(K) {
     recess(K, h, st, { depth: 0.7, open: true, colour: C.repair, bars: false, hood: 0.16 });
     K.color(C.carvedD); K.wall(g0 + 0.6, g1 - 0.6, f, [[g0 + 0.6, eave], [a, ap - 0.5], [g1 - 0.6, eave]], [{ ...h, g: 0 }], -0.7, true);
     // glazing set back in the arch, with its bolted joints
-    K.use('porch'); K.color('#2a3136'); K.pane(h, -0.62, 0); K.use('stone');
+    K.use('porch'); K.color('#2a3136'); K.pane(h, -0.62, K.near ? 0 : st[0][0]); K.use('stone'); // (far: no stepped jambs, the glass fills the arch)
     if (K.near) {
       K.color(C.lead); for (let i = 1; i < 6; i++) { const y = h.b + ((h.hs + 1.6 - h.b) * i) / 6; if (y < h.hs + 0.5) K.quad(a - h.w / 2, y - 0.012, -0.6, a + h.w / 2, y - 0.012, -0.6, a + h.w / 2, y + 0.012, -0.6, a - h.w / 2, y + 0.012, -0.6); }
       for (const x of side ? [-0.62, 0.62] : [-0.6, 0.6]) K.quad(a + x - 0.02, h.b, -0.6, a + x + 0.02, h.b, -0.6, a + x + 0.02, h.hs + 1.4, -0.6, a + x - 0.02, h.hs + 1.4, -0.6);

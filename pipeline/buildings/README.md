@@ -8,9 +8,15 @@ swissBUILDINGS3D 3.0 (LOD2, 2020 sheets) → per-chunk compressed meshes + colli
 .venv/bin/python -I pipeline/buildings/fetch.py    # raw downloads → data-raw/buildings/ (cached, ~110 MB)
 .venv/bin/python -I pipeline/buildings/build.py    # ~20 s → data-raw/buildings/build/ + public/data/buildings/footprints.bin.gz
 node pipeline/buildings/encode.mjs                 # <1 s  → public/data/buildings/buildings.bin.gz + meta.json
+.venv/bin/python -I pipeline/buildings/roofs.py    # ~25 s → public/data/buildings/roofs.bin.gz (after build.py; meshes and colliders untouched)
+.venv/bin/python -I pipeline/buildings/collider_patch.py   # <1 s, after encode.mjs
+node pipeline/buildings/deck_cuts.mjs              # <1 s, after collider_patch.py
 node pipeline/buildings/shopfronts.mjs             # <1 s  → public/data/buildings/shopfronts.bin.gz (after the signs layer)
-node --test test/buildings.test.js
+node --test test/buildings.test.js test/passages.test.js
 ```
+
+`build.py` also writes `openings.json`; the signs layer and the grass mask read it, so run `pipeline/signs/build.py`,
+`shopfronts.mjs` and `pipeline/grass/build_mask.py` after it.
 
 Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipatch),
 `data-raw/buildings/swissimage/*_2_2056.tif` (SWISSIMAGE 2 m, 2020), `public/data/terrain/{height.bin,meta.json}`,
@@ -92,13 +98,16 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
      (0 balcony, 1 awning, 2 wrought-iron balcony), u8 variant, u16 pad). Rendered as three InstancedMeshes within
      260 m of the camera on the near-only shadow layer (`src/world/buildings/details.js`).
    - PBR sets (`materials.py`, ambientCG CC0, 1K webp): `public/data/materials/facade-plaster`, `facade-molasse`,
-     `roof-tiles`, loaded after `ready`. Roofs take the SWISSIMAGE orthophoto from the terrain's imagery service.
+     loaded after `ready` (`roof-tiles` is for other layers). Roofs: see "Roofs" below.
 
    Render-only rebuild while keeping the collider files byte-identical (e.g. the terrain moved meanwhile):
    back up `public/data/buildings/`, run build.py + encode.mjs, then
    `node reports/facades/keep-colliders.mjs <backup dir>` (restores footprints, roofways, collider parts of meta).
    Then `.venv/bin/python -I pipeline/buildings/collider_patch.py`: spot cuts of the shipped rings listed in
    `collider_patches.json` (robot wall-on-way fixes; idempotent; `test/buildings.test.js` checks they are applied).
+   `under` in a `cut` keeps the building solid below that height (a deck over its lower part).
+   Last `node pipeline/buildings/deck_cuts.mjs`: takes the riders' space of the two Grand-Pont footbridges out of the drawn
+   buildings they run through or beside (idempotent, updates `meta.json`).
 9. Winding normalised (CCW = outside) so the renderer can use `shadowSide = BackSide`.
 10. Merged per 250 m chunk (by footprint centroid), welded; footprints: holes split into simple rings.
 
@@ -119,7 +128,9 @@ reality stay rideable while buildings stay solid:
 - **Tagged passages** (`tunnel=building_passage`, `covered=yes|arcade|colonnade`), see step 5.
 - **Small structures** (< 20 m²) on a through-way, low canopies (≤ 6 m clearance) and covered bridges
   get no collider. Roof walkways (layer ≥ 1 footways on roofs ≤ 10 m above DTM whose ends meet the
-  ground) become decks in `roofways.json`.
+  ground) become decks in `roofways.json`. So do terraces less than 2 m up and ways that end on a roof, where the 2025
+  surface survey lies on the roof and no drawn wall stands across the way (w17, Avenue de Grancy: it was a corridor cut
+  through under the terrace). A decision by hand in `passages.json` goes first.
 - Roof-only structures, and lifted structures whose rendered geometry sits wholly above the ground, get
   render-only posts (0.3 m, about 8 m grid) down to the current heightfield.
 - Holes are split into simple rings; the runtime (`src/world/buildings/colliders.js`) skips walls on
@@ -157,14 +168,87 @@ defect in the raw mesh (~11 s). Run it on the mesh before and after any change h
 - **`ROOF_STRIPS`**: walkways on a roof that `roof_walkways()` cannot find by itself (the paved edge along the front of the
   Mon-Repos car park: its west end meets no ground). They go into `roofways.json` with the others and are decks like those.
 
+## Wave 17 rules (churches, shopfronts on their own wall)
+
+- **Churches** (`churches.py`): `LOOKS` gives each OSM way its window kind (pointed, round, slot), stone or plaster and a colour,
+  from its date and architect, not from photos. Windows are drawn by `facade.js` ("church windows"): no extra geometry. A
+  chapel merged into a block is found through the OSM way inside the footprint.
+- **Dug-in structures** (`dug_in`): a flat top level with the ground on a fifth of the rim, no housing, office or shop: plain wall.
+- **Shop facades** need a way within reach that lies within 1.2 m of the wall's foot. Awnings hang in the storey on the street,
+  at most 5 m over it. A low annex in line with a taller wall has its own top (`shop_annex_tops`).
+- **`wall_probe.mjs`** (used by `shopfronts.mjs`): rays against the drawn walls. A panel moves onto the wall behind the glass, ends
+  where that wall steps, and stays under an overhang and under the storey's ceiling. `shopfronts.mjs` also rewrites
+  `details.bin.gz`: no street door behind a panel, no door or awning sunk behind another plane. It must run after every
+  `encode.mjs` / `build.py`, and can run twice.
+
+## Paths through drawn walls (`passages.py`, wave 15)
+
+After the tagged passages, `passages.py` walks every rideable way 1.2 m above its surface. Where it meets a drawn wall the place
+becomes `open` (opening with side walls and ceiling), `notch` (cut free up to the sky), `door` (the wall stays and is solid),
+`recess` (niche with a dark back wall), `clear` (no wall in reality) or `skip`. The rules are in `decide()`; `passages.json`
+overrides them per way and building, with the reason. A tunnel mouth of the walls layer behind a facade (`portal`) is opened too; while
+the ground climbs in front of its headwall the view ends at a dark back wall, without the climb it is open to the headwall.
+The drawn hole and the hole in the collider are the same polygon. Where two openings overlap, the first one keeps the ceiling and
+the side wall; a strip closes the step between ceilings of different height. A slab less than 1.2 m over a way (less than head
+height where the survey shows open ground) has no wall at eye height, so it is looked for separately (`under_slabs()`) and cut free.
+
+`node tools/ghost-walls.mjs [--all] [--json file]` (< 1 s) lists what is left in the shipped data: `ghost` = drawn wall the bike
+rides through, `invisible` = collider without a drawn wall, `shut` = drawn and solid. `test/passages.test.js` fails on a new one.
+Then open the wall or close the path in `passages.json`.
+
+## Roofs and walls that LOD2 leaves out (wave 17)
+
+`prepare()` completes the source before anything is drawn; the log line `roofs {...}` counts each rule.
+
+- **`join_orphan_roofs`**: a roof with a UUID of its own over a building with walls and no roof goes to that building.
+- **`solid_roofs`**: where no `Roof` covers a footprint, the upper faces of `Building_solid` do (194 buildings).
+- **`close_outline`**, **`site_walls`**: outline runs without any wall get one from the roof down (Rue du Lion-d'Or); buildings
+  recorded under construction (`Im Bau`) also under open roof edges.
+- **`roof_wings`**: roofs far past their walls. A building in OSM or a large high roof the survey confirms becomes a walled
+  building of its own; over open ground without one the roof goes; the rest are canopies on posts. New buildings are appended
+  to `all_b`: ids are list positions, and heroes, patches and `HOUSE_LOOKS` refer to them.
+- **`hanging_decks`**: a low roof over an opened passage goes, with the passage's ceiling (Rue du Petit-Chêne).
+
+`b['roofs']` are the source roofs, `b['shown']` roofs that are only drawn, `b['source']` the roofs before a wing was cut off, and
+`b['wing']` the building a wing comes from. Colliders are judged by the source roofs, so that a better drawing does not open or
+close a path; use `drawn_roofs(b)` for what is visible.
+
+A new wing can reach a bike dock or a tree: run `pipeline/trees` and `pipeline/docks/build.mjs --spawns-only` afterwards.
+
+## Roofs (`roofs.py`, wave 15)
+
+`roofs.bin.gz` holds one look per building and the parts that stand on its roof; `src/world/buildings/roofs.js` applies
+both while the chunks are decoded, so the parts use the buildings' draw calls, shader, shadows and hiding. In a group
+`bld` a building then has a second run of triangles: its roof parts.
+
+- **Planes**: coplanar roof triangles of a building. Pitched means steeper than 14 degrees; flat parts get their own look.
+- **Material and colour** come from the planes that face the photo's sun, from the brighter half of their pixels (cast shadows
+  and moss are the dark tail). Warmth `(R - B) / luminance` separates grey roofs (< 0.08 to 0.12: slate, fibre cement, zinc)
+  from tile, and ranks tile from brown to orange. The key colours in `pitched_look()` were set against ground photos.
+- **Parts**: swissSURFACE3D raster 2025 minus the LOD2 roof, minus the plane's median (survey offset). Not used: planes off by
+  1.5 m or more (rebuilt), cells within 1 m of a higher roof, green or over 6 m high groups (trees), low or long groups at
+  the rim (parapets, gutters). Groups on a slope that are highest at their downhill end are dormers; small, narrow ones
+  chimneys; large ones on flat roofs lift houses and plant ("boxes"). LOD2's own dormers are planes and leave nothing over.
+  A dormer is lowered until its roof ends in the slope behind it, and dropped below 0.9 m: else its box stood out past the ridge.
+  A wide "chimney" on a slope, lower than the ridge, is a dormer too.
+- **Skylights**: 0.4 to 3 m² without the tile's warmth in the photo of a tiled slope. Only clear rectangles: many are missed.
+- `ROOFS_DEBUG=<file.npz>` stores the rasters and parts for an overlay on the photo.
+
+In the shader the orthophoto no longer gives the roofs' colour, only their pattern (pixel over the mean of 5 m around it).
+Near the camera `createRoofEdges()` adds gutters with a fascia, ridge tiles, chimney caps and pots. Further
+away a chimney's cap is a painted band. Parts have a `size` that decides how far they are drawn; it stays under `SHADOW_AREA`,
+so chimneys and dormers cast shadows while riding but not in the coarse aerial shadow map.
+
 ## Files
 
 | file | content |
 |---|---|
 | `public/data/buildings/buildings.bin.gz` | `CMB1` + JSON header (chunks: origin, scale, counts, offsets) + meshopt streams |
+| `public/data/buildings/roofs.bin.gz` | `CMR1`, u32 buildings, u32 parts, then columns: roof material and colours per building; position, size, heading, slope per part (`write()` in `roofs.py`) |
 | `public/data/buildings/footprints.bin.gz` | `CMF1`, u32 count, per ring: u32 id, f32 yMin, f32 yMax, u32 n, n × (f32 x, f32 z) |
 | `public/data/buildings/meta.json` | counts, sizes, landmarks / notable buildings (OSM name, local x/z, building ids, top y), passages, `colliders` stats, `solidProbes` (500 interior test points) |
 | `public/data/buildings/shopfronts.bin.gz` | `CMS1`, u32 n, n × (f32 x0, z0, x1, z1, yb0, yb1, ytop, u8 interior kind, u8 style, u16 building + 1): shopfront panels from `public/data/signs/shopfronts.json` (render only, `src/world/buildings/shopfronts.js`) |
+| `public/data/buildings/openings.json` | `{version, openings:[{b, way, do, y:[floor, ceiling], p:[x,z,…]}]}` outlines of the openings of `passages.py`; for the pipeline and the tests, not loaded by the game |
 | `public/data/buildings/roofways.json` | `{version, decks:[{building, way, width, pts:[[x,y,z]…]}]}` walkways over walkable roofs (added as `kind:'roof'` decks) |
 
 Note: the Vite dev server serves `*.gz` with `Content-Encoding: gzip`; `src/world/buildings/load.js`
@@ -181,3 +265,6 @@ Parts of a merged block: `ctx.hiddenBuildingParts = [{ id, ring }]` drops that b
 lies in the ring (and details / shopfronts whose anchor, 0.5 m inside the wall, does); the layer exposes
 `hiddenParts: true` and emits `buildings:parts-applied` `{ ids, triangles }` after each apply with parts
 (`src/world/buildings/hide.js`).
+
+`node pipeline/buildings/well_posts.mjs` (w15): moves canopy posts that stand in an open underpass stair to beside its
+parapet, in the shipped `buildings.bin.gz` (run after `pipeline/metro/build.py`; idempotent). `build.py` has the same rule.

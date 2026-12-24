@@ -1,0 +1,14 @@
+diff --git a/src/player/rider/index.js b/src/player/rider/index.js
+index 0a9fdee..b051d3f 100644
+--- a/src/player/rider/index.js
++++ b/src/player/rider/index.js
+@@ -85,7 +85,8 @@ export function createRider(THREE, { parent, cloth, paint, setRider, swap }) {
+   async function start(assets) {
+     if (disposed) return;
+     self.stats.state = 'loading';
+-    const buf = await assets.loadBinary(RIDER_FILE, { priority: 'low' });
++    // on the bike the rider is in every picture: before the textures of the houses; during the opening flight there is time
++    const buf = await assets.loadBinary(RIDER_FILE, { priority: window.__game?.state === 'ride' ? 'high' : 'low' });
+     if (disposed) return;
+     while (!renderer) { await new Promise((r) => setTimeout(r, 200)); if (disposed) return; }
+     const ext = renderer.extensions, compress = ext.has('WEBGL_compressed_texture_s3tc') && ext.has('WEBGL_compressed_texture_s3tc_srgb');

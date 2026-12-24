@@ -62,7 +62,7 @@ export function createPost(renderer, opts = {}) {
     profile: !!opts.profile,
     debug: null, // 'ao' | 'bloom': show that buffer instead of the frame
     sun: opts.sun || (() => null),
-    render, setPreset, withSceneTarget, warm, dispose,
+    render, setPreset, withSceneTarget, thumbnail, warm, dispose,
   };
   post.settings = settingsFor(post.preset, renderer.getPixelRatio());
   let dense = renderer.getPixelRatio() >= DENSE_RATIO;
@@ -75,18 +75,22 @@ export function createPost(renderer, opts = {}) {
     minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false,
   });
 
-  function buildSceneTarget() {
-    sceneRT?.dispose();
-    sceneRT?.depthTexture?.dispose();
-    const depth = new DepthTexture(W, H, FloatType); // DEPTH_COMPONENT32F: the precision reversed-Z wants
+  function sceneTarget(w, h) {
+    const depth = new DepthTexture(w, h, FloatType); // DEPTH_COMPONENT32F: the precision reversed-Z wants
     depth.minFilter = depth.magFilter = NearestFilter;
-    sceneRT = new WebGLRenderTarget(W, H, {
+    return new WebGLRenderTarget(w, h, {
       type: HalfFloatType, format: RGBAFormat, samples: Math.min(post.settings.samples, renderer.capabilities.maxSamples || 4),
       depthBuffer: true, stencilBuffer: false, depthTexture: depth,
       minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false,
     });
+  }
+
+  function buildSceneTarget() {
+    sceneRT?.dispose();
+    sceneRT?.depthTexture?.dispose();
+    sceneRT = sceneTarget(W, H);
     sceneRT.texture.name = 'post:scene';
-    post.depthTexture = depth;
+    post.depthTexture = sceneRT.depthTexture;
     post.colorTexture = sceneRT.texture;
   }
 
@@ -246,6 +250,17 @@ export function createPost(renderer, opts = {}) {
     try { return fn(); } finally { renderer.setRenderTarget(prev); }
   }
 
+  /** A tiny target of the scene target's kind, for draws nobody sees (core/warm.js). null: the canvas itself. */
+  let thumb = null;
+  function thumbnail() {
+    if (!post.enabled) return null;
+    if (thumb?.samples !== Math.min(post.settings.samples, renderer.capabilities.maxSamples || 4)) {
+      thumb?.depthTexture.dispose(); thumb?.dispose();
+      thumb = sceneTarget(4, 4);
+    }
+    return thumb;
+  }
+
   function render(scene, camera) {
     if (!post.enabled) {
       if (timer) pollTimers();
@@ -358,7 +373,7 @@ export function createPost(renderer, opts = {}) {
   }
 
   function dispose() {
-    sceneRT?.depthTexture?.dispose();
+    sceneRT?.depthTexture?.dispose(); thumb?.depthTexture.dispose(); thumb?.dispose();
     sceneRT?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose(); meterRT.dispose();
     for (const rt of bloomRTs) rt.dispose();
     for (const m of [...materials, ...spare]) m.dispose();

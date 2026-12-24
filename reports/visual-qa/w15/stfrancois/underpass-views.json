@@ -1,0 +1,18 @@
+[
+  {
+    "name": "cu-stfrancois-stairs-1",
+    "teleport": [-22, -596, -2.5],
+    "eval": "__game.ctx.player.cameraRig?.setMode?.('chase')",
+    "wait": 2000
+  },
+  {
+    "name": "cu-stfrancois-stairs-2",
+    "cam": [-15, 496.5, -595, -35, 492.5, -578],
+    "wait": 1500
+  },
+  {
+    "name": "cu-stfrancois-stairs-3",
+    "cam": [-46, 496.5, -586, -26, 493.0, -598],
+    "wait": 1500
+  }
+]

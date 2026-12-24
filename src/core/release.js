@@ -4,6 +4,7 @@
 // What was uploaded before it was tagged is uploaded once more, a few MB per call. Safe because these layers never
 // touch their attributes after building them (moving things use Instanced / Batched meshes or DynamicDrawUsage, both
 // skipped here). A restored WebGL context needs the arrays, so main.js reloads the page in that case.
+// A ray cast against such a mesh hits nothing sensible (NaN): tools that measure the drawn walls open the game with ?keep.
 export const RELEASE_LAYERS = [
   'layer:rail', 'layer:metro', 'layer:roads', 'layer:signs', 'layer:horizon', 'layer:walls', 'layer:heroes', 'layer:landmarks',
   'layer:hero-ouchy', 'layer:hero-gare', 'layer:hero-stfrancois', 'layer:hero-palud', 'layer:hero-flon', 'layer:hero-lakeside',

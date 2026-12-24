@@ -130,6 +130,11 @@ def main():
             el = osm[src[1]]
             pts = [local(p['lon'], p['lat']) for p in el.get('geometry') or [el]]
             x, z = ((min(v) + max(v)) / 2 for v in zip(*pts))
+            if len(pts) > 1 and math.dist(pts[0], pts[-1]) > 1:   # a line (stairs): half way along it, not in the yard beside the bend
+                leg = [math.dist(a, b) for a, b in zip(pts, pts[1:])]; half = sum(leg) / 2; k = 0
+                while half > leg[k]:
+                    half -= leg[k]; k += 1
+                x, z = (a + (b - a) * half / leg[k] for a, b in zip(pts[k], pts[k + 1]))
             source = f"osm:{el['type']}/{el['id']}"
         else:
             f = max((f for f in places if (f['properties'].get('names') or {}).get('primary') == src[1]),

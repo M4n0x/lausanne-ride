@@ -8,7 +8,7 @@
 // grips), torso effort lean, brake pose (state.braking when present, else inferred from deceleration
 // beyond the natural slope/drag one), the left foot down when stopped, and a push pose (state.pushing:
 // rider walks on the left, left hand on the bar, right hand on the saddle, distance-driven step cycle,
-// bike upright; 0.3 s blend).
+// bike upright; 0.55 s blend).
 //
 // Rendering: ONE 22-bone skeleton drives 6 SkinnedMeshes (one per material → 6 draw calls):
 //   paint  (MeshPhysical, clearcoat: frame, fork, fenders, helmet, lamp bodies)
@@ -74,6 +74,10 @@ export function createBikeModel(THREE) {
   const SADDLE = V(0, 0.958 + SD, 0.33);
   const SADDLE_HAND = V(0, 0.977 + SD, 0.251);
   const SADDLE_AX = V(0, 0, 1);
+  // the open palm, index and little finger on the flare of the saddle (hand frame while pushing)
+  const PALM_POS = V(0.0031, 0.9670 + SD, 0.251);
+  const PALM_X = V(0.4611, 0.1046, 0.8812).normalize();
+  const PALM_Y = V(-0.8668, 0.2657, 0.422).normalize();
   const HIP = V(0, 1.03, 0.31);
   const L1 = 0.44, L2 = 0.445;               // thigh, shin (knee → ankle)
   const UA = 0.285, FA_LEN = 0.255;          // upper arm, forearm (elbow → wrist)
@@ -87,6 +91,7 @@ export function createBikeModel(THREE) {
     const lp = GRIP[i].clone().addScaledVector(e, -0.085);
     return { e, f, lp, piv: lp.clone().addScaledVector(f, 0.026), n: V().crossVectors(e, f).normalize() };
   });
+  const GET_OFF = 0.55, FOOT_DOWN = 0.55, FOOT_UP = 0.36; // s
   const LEVER_PULL = 0.17;                    // rad at full brake (blade end ≈ 13 mm toward the grip)
   const ANKLE_OFF = V(0, 0.085, 0.07);       // pedal spindle → ankle (foot frame)
 
@@ -126,7 +131,7 @@ export function createBikeModel(THREE) {
   const ARM = [B.upperL, B.foreL, B.handL, B.upperR, B.foreR, B.handR];
   const armQ = { ok: false, lag: false, q: ARM.map(() => new THREE.Quaternion()) };
   const FP_HIDE = [B.head, B.torso]; // keep elbow blends at full scale
-  const anim = { effort: 0, brake: 0, foot: 0, push: 0, walk: 0, walkAmp: 0, prevSpeed: null, look: 0, fp: false, t: 0 };
+  const anim = { effort: 0, brake: 0, pull: 0, foot: 0, footT: 0, push: 0, walk: 0, walkAmp: 0, prevSpeed: null, look: 0, fp: false, t: 0 };
   const hipJ = [V(), V()], ankle = [V(), V()], knee = V(), pedal = V(), sho = V(), elbow = V(), wrist = V(), gnd = V();
   const hip = V(), pushHip = V(), walkAnk = V(), gC = V(), gA = V();
   const kneeHint = [V(-0.12, 0.25, -1), V(0.12, 0.25, -1)];
@@ -232,7 +237,7 @@ export function createBikeModel(THREE) {
     const pushing = state.pushing === true;
     const k = (rate) => 1 - Math.exp(-rate * dt);
 
-    anim.push = clamp(anim.push + (pushing ? 1 : -1) * dt / 0.36, 0, 1);
+    anim.push = clamp(anim.push + (pushing ? 1 : -1) * dt / GET_OFF, 0, 1);
     const PU = smooth(anim.push);
     let braking = 0;
     if (typeof state.braking === 'boolean') braking = state.braking && Math.abs(speed) > 0.3 ? 1 : 0;
@@ -247,7 +252,10 @@ export function createBikeModel(THREE) {
     const effortT = state.pedalling && !pushing ? clamp(0.35 + slope * 4 + (state.boosting ? 0.35 : 0), 0, 1) : 0;
     anim.effort += (effortT - anim.effort) * k(3);
     anim.brake += (braking - anim.brake) * k(braking ? 10 : 3);
-    anim.foot += ((stopped ? 1 : 0) - anim.foot) * k(stopped ? 4 : 9);
+    anim.footT = clamp(anim.footT + (stopped ? dt / FOOT_DOWN : -dt / FOOT_UP), 0, 1);
+    anim.foot = smooth(anim.footT);
+    // the fingers and the lever, a moment after the body braces: 0.15 s to the blade
+    anim.pull += clamp((anim.brake - anim.pull) * k(16), -2.7 * dt, 2.7 * dt);
     anim.look += (steer * 0.35 - anim.look) * k(4);
     anim.walk = (anim.walk + Math.min(Math.abs(speed), 3) * dt * (2 * Math.PI / WALK_STEP)) % (2 * Math.PI * 1000);
     anim.walkAmp += (clamp(Math.abs(speed) / 0.8, 0, 1) - anim.walkAmp) * k(6);
@@ -287,7 +295,8 @@ export function createBikeModel(THREE) {
     hip.set(0, HIP.y + (rider.on ? 0 : SD * (1 - F)) - 0.045 * F + bob, HIP.z + 0.012 * BR + 0.028 * brk - 0.1 * F);
     // Settle closer to the saddle after the feet change sides.
     const settle = 0.04 * sstep(0.6, 1, PU);
-    pushHip.set(-0.42 + settle, 0.93 + 0.018 * WA * Math.abs(Math.cos(W)), 0.13 + settle);
+    // uphill the walker stays upright and the bike tips back: as far behind the bar as on the flat
+    pushHip.set(-0.42 + settle, 0.93 + 0.018 * WA * Math.abs(Math.cos(W)), 0.13 + settle + (pitch > 0 ? 0.8 : 0.3) * Math.sin(pitch));
     hip.lerp(pushHip, PU);
     hip.y += 0.1 * Math.sin(Math.PI * PU);
     const upright = -pitch * PU;
@@ -340,9 +349,9 @@ export function createBikeModel(THREE) {
       gC.copy(GRIP[i]).applyMatrix4(steerM);
       gA.copy(GRIP_AX[i]).applyMatrix3(rotOnly);
       if (i === 1) {
-        gC.lerp(SADDLE_HAND, PU);
+        gC.lerp(riderPose ? PALM_POS : SADDLE_HAND, PU);
         gC.y += 0.105 * Math.sin(Math.PI * PU);
-        gA.lerp(SADDLE_AX, PU).normalize();
+        gA.lerp(riderPose ? PALM_X : SADDLE_AX, PU).normalize();
       }
       vT.copy(elbowHint[i]).lerp(pushElbowHint[i], PU);
       if (i === 1) vT.z += 0.6 * Math.sin(Math.PI * PU);
@@ -351,7 +360,7 @@ export function createBikeModel(THREE) {
       hX.copy(gA); if (i === 0) hX.negate();
       barY.copy(LEVER[i].f).negate().applyMatrix3(rotOnly)
         .applyAxisAngle(vX.copy(GRIP_AX[i]).applyMatrix3(rotOnly), -0.31 * s);
-      if (i === 1) barY.lerp(vX.set(-0.26, 0.08, 0).normalize().applyAxisAngle(SADDLE_AX, -0.18), PU);
+      if (i === 1) barY.lerp(riderPose ? PALM_Y : vX.set(-0.26, 0.08, 0).normalize().applyAxisAngle(SADDLE_AX, -0.18), PU);
       hY.copy(barY).addScaledVector(hX, -barY.dot(hX)).normalize();
       hZ.crossVectors(hX, hY);
       handMs[i].makeBasis(hX, hY, hZ).setPosition(gC);
@@ -412,7 +421,7 @@ export function createBikeModel(THREE) {
     }
     armQ.ok = dt > 0 || armQ.ok;
     // Left index and right index / middle cover the levers and follow the pull.
-    const pull = BR * RI;
+    const pull = anim.pull * RI;
     for (let i = 0; i < 2; i++) {
       const L = LEVER[i];
       m4.copy(steerM).multiply(mA.makeTranslation(L.piv.x, L.piv.y, L.piv.z))
@@ -422,8 +431,8 @@ export function createBikeModel(THREE) {
     }
     rider.step(); // the rider's textures and meshes go up one per frame
     if (riderPose) {
-      const lean = (32 + 2 * deepTurn + 13 * E - BR - 4 * brk - 20 * F) * Math.PI / 180;
-      Object.assign(RT, { RI, PU, E, F, lean, chestYaw, look: anim.look, nod: 0.04 * BR, upright, bob, back: 0.012 * BR + 0.028 * brk, pull, ph, W, WA, t: anim.t, pitch, dt });
+      const lean = (34.5 + 2 * deepTurn + 10.5 * E - BR - 4 * brk - 20 * F) * Math.PI / 180;
+      Object.assign(RT, { RI, PU, push: anim.push, E, F, lean, chestYaw, look: anim.look, nod: 0.04 * BR, upright, bob, back: 0.012 * BR + 0.028 * brk, pull, ph, W, WA, t: anim.t, pitch, dt });
       gnd.set(-0.32, 0, 0.06).applyAxisAngle(Z_AXIS, -leanG.rotation.z);
       riderPose.update(RT);
       rider.frame(dt);
@@ -1727,6 +1736,7 @@ export function createBikeModel(THREE) {
       // head bone rotation + translation only: the first-person scale (1e-3) on the head must never move the eye
       const head = bones[B.head];
       leanG.updateWorldMatrix(true, false);
+      if (rider.on) return leanG.localToWorld(riderPose.eye(out)); // the person's own eyes
       return leanG.localToWorld(out.set(0, 0.15, -0.01).applyQuaternion(head.quaternion).add(head.position));
     },
     setFirstPerson(v) { rider.setFirstPerson(!!v); anim.fp = !!v; for (const b of FP_HIDE) bones[b].scale.setScalar(anim.fp ? 1e-3 : 1); },

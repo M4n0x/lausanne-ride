@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { parseWires, buildWireRibbons, buildPoleGeometry, addPoleColliders, R_CONTACT } from '../src/world/traffic/wires.js';
 import { CollisionWorld } from '../src/physics/collision.js';
@@ -119,4 +120,33 @@ test('wires: every trolleybus lane has a pair within pole reach (4.5 m), in eith
     }
   }
   assert.ok(n > 1000 && far / n < 0.01, `${far}/${n} trolley lane samples out of pole reach`);
+});
+
+test('wires: wall rosettes sit on a drawn facade; few sharp corners in the contact wires (w17)', () => {
+  const b = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'public/data/buildings/footprints.bin.gz')));
+  const cells = new Map();
+  for (let k = 0, o = 8; k < b.readUInt32LE(4); k++) {
+    const n = b.readUInt32LE(o + 12), at = (i) => [b.readFloatLE(o + 16 + 8 * (i % n)), b.readFloatLE(o + 20 + 8 * (i % n))];
+    for (let i = 0; i < n; i++) {
+      const s = [...at(i), ...at(i + 1)];
+      for (let x = Math.floor(Math.min(s[0], s[2]) / 20); x <= Math.floor(Math.max(s[0], s[2]) / 20); x++)
+        for (let z = Math.floor(Math.min(s[1], s[3]) / 20); z <= Math.floor(Math.max(s[1], s[3]) / 20); z++) {
+          const c = `${x},${z}`; if (!cells.has(c)) cells.set(c, []); cells.get(c).push(s);
+        }
+    }
+    o += 16 + 8 * n;
+  }
+  const r = RAW.rosettes;
+  assert.ok(r.length / 5 > 500);
+  for (let i = 0; i < r.length; i += 5) {
+    let d = Infinity;
+    for (const a of [-1, 0, 1]) for (const c of [-1, 0, 1]) for (const s of cells.get(`${Math.floor(r[i] / 20) + a},${Math.floor(r[i + 1] / 20) + c}`) || []) d = Math.min(d, segDist(r[i], r[i + 1], ...s));
+    assert.ok(d < 0.25, `rosette (${r[i]}, ${r[i + 1]}) hangs ${d.toFixed(2)} m off the wall`);
+  }
+  let sharp = 0;
+  for (const c of W.pairs) for (let i = 1; i + 1 < c.length; i++) {
+    const [ux, uz, vx, vz] = [c[i][0] - c[i - 1][0], c[i][2] - c[i - 1][2], c[i + 1][0] - c[i][0], c[i + 1][2] - c[i][2]];
+    if (Math.abs(Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz)) > 0.7) sharp++;
+  }
+  assert.ok(sharp <= 8, `corners over 40 degrees: ${sharp}`);      // tight turning loops
 });

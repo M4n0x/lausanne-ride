@@ -116,6 +116,17 @@ export function paintField(hf, grid, paintOff, curbs = []) {
   };
   const q = { y: -Infinity, group: null };
   const drop = paintOff - 0.006;
+  const parts = (x, z, tx, tz, hw, ground) => {
+    const free = (u) => { const px = x - tz * u, pz = z + tx * u; grid.top(px, pz, q, hf.getHeight(px, pz) + 0.5); return ground.includes(q.group) && !onCurb(px, pz); };
+    const n = Math.max(2, Math.round(hw / 0.25)), out = [];
+    let from = null;
+    for (let k = 0; k <= n; k++) {
+      const u = -hw + (2 * hw * k) / n, ok = free(u);
+      if (ok && from === null) from = k ? u - hw / n : u;
+      if (from !== null && (!ok || k === n)) { const to = ok ? u : u - hw / n; if (to - from > 0.6) out.push([from, to]); from = null; }
+    }
+    return out;
+  };
   return {
     getHeight(x, z) {
       const h = hf.getHeight(x, z);
@@ -123,16 +134,8 @@ export function paintField(hf, grid, paintOff, curbs = []) {
       return q.y - drop > h ? q.y - drop : h;
     },
     getNormal(x, z, out) { return hf.getNormal(x, z, out); },
-    bar(x, z, tx, tz, hw) {
-      const free = (u) => { const px = x - tz * u, pz = z + tx * u; grid.top(px, pz, q, hf.getHeight(px, pz) + 0.5); return q.group === 'asphalt' && !onCurb(px, pz); };
-      const n = Math.max(2, Math.round(hw / 0.25)), out = [];
-      let from = null;
-      for (let k = 0; k <= n; k++) {
-        const u = -hw + (2 * hw * k) / n, ok = free(u);
-        if (ok && from === null) from = k ? u - hw / n : u;
-        if (from !== null && (!ok || k === n)) { const to = ok ? u : u - hw / n; if (to - from > 0.6) out.push([from, to]); from = null; }
-      }
-      return out;
-    },
+    bar: (x, z, tx, tz, hw) => parts(x, z, tx, tz, hw, ['asphalt']),
+    /** The same in a car park, which is bare ground between its aisles. */
+    lotBar: (x, z, tx, tz, hw) => parts(x, z, tx, tz, hw, ['asphalt', null]),
   };
 }

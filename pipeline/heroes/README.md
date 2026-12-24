@@ -13,6 +13,7 @@ node --test test/heroes.test.js
   OSM ways in `roads.json`, segment codes `S`/`F` (+`R` under the real timber roof, OSM `building=roof` ways
   44389807, 44389808, 342140385, 44176015). `clear`: side ways joining the stairs (roof posts keep clear).
   Heights are NOT baked: `src/world/heroes/profile.js` builds the walking profile from the runtime heightfield.
+  Between the lower and the upper flights lies the passage under Rue Pierre-Viret, a tunnel of `pipeline/walls` (w17).
 - **Cathédrale**: only its footprint id. The church itself is modelled in code, see Wave 15.
 - **Fontaine de la Justice**: centre/radius of OSM way 140773248.
 

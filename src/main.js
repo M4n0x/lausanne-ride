@@ -22,6 +22,9 @@ import { LAYERS, COLLIDERS } from './world/layers.js';
 import { startBootPreload } from './core/preload.js';
 import { startPbrLoads } from './core/pbr.js';
 import { createWarmUp } from './core/warm.js';
+import { firstFrames, fence } from './core/first-frames.js';
+import { waitForDriver } from './core/upload.js';
+import { watchContext } from './core/context-loss.js';
 import { pace } from './core/slice.js';
 import { createPost } from './render/post.js';
 import { presetFor } from './render/settings.js';
@@ -62,6 +65,13 @@ const quality = {
   minScale: 0.5,
   tier: 0, // 0 = the preset as is, 1 = lighter post, 2 = lightest (set by the dynamic resolution when pixels alone don't do it)
 };
+function showProblem(...lines) {
+  document.getElementById('nogl')?.remove();
+  const box = document.createElement('div');
+  box.id = 'nogl';
+  box.innerHTML = `<h1>Ça monte</h1>${lines.map((l) => `<p>${l}</p>`).join('')}`;
+  document.body.appendChild(box);
+}
 let renderer;
 try {
   if (params.has('nogl')) throw new Error('WebGL disabled by ?nogl');
@@ -72,14 +82,17 @@ try {
   renderer = new THREE.WebGLRenderer({ antialias: params.has('nopost'), powerPreference: 'high-performance', reversedDepthBuffer: !params.has('noreverse') });
 } catch (err) {
   game.errors.push(`webgl: ${err.message}`);
-  const box = document.createElement('div');
-  box.id = 'nogl';
-  box.innerHTML = '<h1>Ça monte</h1><p>This game needs WebGL 2, which isn’t available in this browser or was blocked.</p>'
-    + '<p>Try a recent Chrome, Edge, Firefox or Safari on a desktop computer, with hardware acceleration turned on.</p>';
-  document.body.appendChild(box);
+  showProblem('This game needs WebGL 2, which isn’t available in this browser or was blocked.',
+    'Try a recent Chrome, Edge, Firefox or Safari on a desktop computer, with hardware acceleration turned on.');
   game.state = 'nogl';
   throw err;
 }
+let sessionStore = null;
+try { sessionStore = window.sessionStorage; } catch { /* blocked: no automatic reload */ }
+const context = watchContext(renderer.domElement, {
+  storage: sessionStore,
+  stopped() { game.errors.push('webgl: context lost'); showProblem('The graphics driver stopped. Reload the page or restart the browser.'); },
+});
 renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 // Post-processing (HDR + MSAA → GTAO → bloom → tone mapping → grade). Created before the layers load so they
@@ -97,7 +110,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 // Every material is drawn into the HDR target (or the mirror and cloud targets: same settings), never straight to the
 // canvas, so compile() must build that variant whoever calls it (unless the caller set a target of its own).
 const compileCanvas = renderer.compile.bind(renderer);
-const compile = (...a) => (renderer.getRenderTarget() ? compileCanvas(...a) : post.withSceneTarget(() => compileCanvas(...a)));
+const compile = (...a) => (context.lost ? undefined : renderer.getRenderTarget() ? compileCanvas(...a) : post.withSceneTarget(() => compileCanvas(...a)));
 let warm = null;
 renderer.compile = (...a) => { const r = compile(...a); warm?.adopt(); return r; };
 renderer.debug.checkShaderErrors = false; // waits for the driver at every first use; core/warm.js reports broken shaders
@@ -175,11 +188,13 @@ async function optionalImport(path, loader) {
 const loadingMod = await optionalImport('ui/loading.js', () => loadingImport);
 const loading = loadingMod?.createLoadingScreen?.(ctx) ?? { setProgress() {}, hide() {}, setStatus() {} };
 const progressMap = new Map();
+const WARMUP_SHARE = 0.25; // of the bar: the first frames behind the loading screen
 ctx.progress = (name, fraction, label) => {
   progressMap.set(name, Math.max(0, Math.min(1, fraction)));
   let sum = 0;
-  for (const v of progressMap.values()) sum += v;
-  loading.setProgress(sum / Math.max(1, progressMap.size), label || name);
+  for (const [k, v] of progressMap) if (k !== 'warmup') sum += v;
+  const n = progressMap.size - progressMap.has('warmup');
+  loading.setProgress((sum / Math.max(1, n)) * (1 - WARMUP_SHARE) + (progressMap.get('warmup') ?? 0) * WARMUP_SHARE, label || name);
 };
 
 // ------------------------------------------------------------------ GPU warm-up (perf)
@@ -205,9 +220,11 @@ warm = createWarmUp({
   renderer, scene, camera, compile, compileCanvas,
   mirrored: (o) => { for (let p = o; p; p = p.parent) if (mirrorNames.includes(p.name)) return true; return false; },
   clip: () => [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)],
+  thumbnail: () => post.thumbnail(),
 });
 ctx.warm = warm;
 game.warm = warm.stats;
+waitForDriver(() => warm.making);
 function warmUp() {
   if (!ctx.layers.sky && wanted('sky')) return;
   uploadTextures();
@@ -355,7 +372,9 @@ function adaptNearPlane() {
   // Near plane grows with altitude above ground: crisp depth when flying high, no clipping on the bike.
   const gy = ctx.heightfield.getHeight(camera.position.x, camera.position.z);
   const agl = Math.max(0, camera.position.y - gy);
-  const near = Math.min(40, Math.max(0.25, agl * 0.02));
+  // In first person the rider's own sleeve is closer than 0.25 m (reversed depth loses no precision to a nearer plane).
+  const own = renderer.capabilities.reversedDepthBuffer && ctx.state === 'ride' && ctx.player?.cameraRig?.inHead && ctx.player.model.rider?.on ? 0.06 : 0.25;
+  const near = Math.min(40, own < 0.25 ? own : Math.max(0.25, agl * 0.02));
   if (Math.abs(near - lastNear) / lastNear > 0.15) {
     camera.near = near; lastNear = near; camera.updateProjectionMatrix();
   }
@@ -363,17 +382,25 @@ function adaptNearPlane() {
 
 function frame(timestamp) {
   timer.update(timestamp);
+  if (context.lost || relinking) return; // the last picture stays; no time passes
   const dt = Math.min(timer.getDelta(), 0.1);
   ctx.time += dt;
+  const go = timestamp >= liftAt ? dt : 0; // flight and ride start when the loading screen opens, not behind it
   if (ctx.state === 'flyover' && flyover) {
-    if (flyover.update(dt)) startRide();
+    if (flyover.update(go)) startRide();
   } else if (ctx.state === 'ride' && ctx.player) {
-    autopilot?.update?.(dt);
-    ctx.player.update(dt);
+    if (go > 0) autopilot?.update?.(go);
+    ctx.player.update(go);
   }
   if (ctx.state === 'ride' && ctx.player?.position) ctx.focus.copy(ctx.player.position);
   else if (flyover?.focus) ctx.focus.copy(flyover.focus);
   orbitControls?.update();
+  step(dt);
+  game.frames = (game.frames || 0) + 1;
+}
+
+/** Update the layers and draw. */
+function step(dt) {
   warm.hold(); // what the layers added since the last frame: the lake mirror draws during the updates
   for (const name of LAYER_NAMES) ctx.layers[name]?.update?.(dt, ctx);
   for (const fn of ctx._updates) fn(dt, ctx);
@@ -382,8 +409,26 @@ function frame(timestamp) {
   warm.frame();
   dynres.render(scene, camera, dt);
   warm.after();
-  game.frames = (game.frames || 0) + 1;
 }
+
+/**
+ * After a setting that changes the program of every material (shadows on or off, in the paused game): link them all in
+ * parallel and draw them once unseen before the picture goes on. → resolves when it does
+ */
+let relinking = null;
+ctx.relink = () => {
+  const run = async () => {
+    const { unplanned } = warm.stats, n = unplanned.length;
+    await warm.settle();
+    if (!context.lost) await drawAhead();
+    warm.rest = false;
+    unplanned.length = n; // nobody waited for those
+  };
+  const mine = (relinking ?? Promise.resolve()).then(run).catch((err) => console.error('[main] relink', err))
+    .finally(() => { if (relinking === mine) { relinking = null; timer.reset?.(); } });
+  relinking = mine;
+  return mine;
+};
 
 events.on?.('quality', () => { // the HUD menu sets quality.pixelRatio (and the renderer's) directly
   dynres.apply();
@@ -405,6 +450,12 @@ window.addEventListener('keydown', (e) => {
 // Last warm-up with the first flyover pose (or the ride/debug camera) in place.
 {
   const tW = performance.now();
+  if (flyover) ctx.focus.copy(flyover.focus);
+  else if (ctx.player && !staticCam) {
+    ctx.player.cameraRig?.snap?.(ctx.player.renderState);
+    ctx.focus.copy(ctx.player.position);
+    camera.updateMatrixWorld();
+  }
   ctx.layers.sky?.prepare?.();
   for (const name of LAYER_NAMES) ctx.layers[name]?.update?.(0, ctx); // the first update still swaps some materials
   uploadTextures();
@@ -412,16 +463,37 @@ window.addEventListener('keydown', (e) => {
   await warm.settle();
   warm.stats.unplanned.length = 0;
   warm.background();
-  post.render(scene, camera); // the background, the mirror and the first uploads, still behind the loading screen
-  warm.adopt();
+  game.timings.loaded = Math.round(performance.now() - T0);
+  pace(); // from here on, late layers build in small pieces
+  game.firstFrames = await drawAhead((f) => ctx.progress('warmup', f));
+  warm.rest = false;
+  warm.stats.unplanned.length = 0; // counts from `ready`
   game.timings.warmup = Math.round(performance.now() - tW);
 }
 
-loading.hide();
+/** The first draws of everything, then real frames until they are quick, while something covers the canvas. */
+function drawAhead(progress = () => {}) {
+  return firstFrames({
+    pieces: warm.rehearsals(),
+    frame(calm) { warm.rest = calm; step(0); }, // no time passes
+    busy: () => warm.busy > 0,
+    firstVisit() { // the driver needs seconds: use them, let the late layers come (they wait for the end of 'loading')
+      if (ctx.state !== 'loading') return;
+      startPbrLoads({ streetFirst: !flyover, renderer });
+      ctx.setState('warmup');
+      warm.patient = true;
+    },
+    done: (limit) => fence(renderer.getContext()).done(limit),
+    progress,
+  });
+}
+
+if (context.lost) await new Promise(() => {}); // the page reloads or says what happened: never `ready` without a picture
+
+const liftAt = performance.now() + (loading.hide() ?? 0); // the paper starts to lift
 game.timings.ready = Math.round(performance.now() - T0);
 game.loadStats = loadStats;
 performance.mark('ca:ready');
-pace(); // from here on, late layers build in small pieces
 game.ready = true;
 startPbrLoads({ streetFirst: !flyover, renderer });
 
@@ -433,13 +505,14 @@ if (flyover) {
 } else {
   ctx.setState('debug');
 }
+timer.reset?.(); // the first step is one frame long, not all of loading
 renderer.setAnimationLoop(frame);
 // Free the JS copies of static geometry once uploaded (core/release.js); late layers are picked up as they arrive.
-{
+// ?keep leaves them: tools that cast rays against the drawn walls need them (pipeline/signs/raycast.mjs).
+if (!params.has('keep')) {
   const seen = new WeakSet();
   const again = setInterval(() => sweep(scene, seen), 500);
   setTimeout(() => clearInterval(again), 60000); // every layer is there by then
-  renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 }
 // The request cache dedupes boot loads (layer + colliders, prefetches); free the bytes now.
 assets.clearCache?.();

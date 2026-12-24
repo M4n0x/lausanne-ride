@@ -4,7 +4,7 @@ Marching squares on the 2 m water signed-distance grid (public/data/water/mask.b
 midpoint between the last land and first lake vertex). A shoreline segment becomes a wall when
   - the land just inland is at most 6 m above the lake (beaches are excluded by tag), and
   - it's urban: within 25 m of an OSM highway / building / pier, or inside a marina, and
-  - it's not a beach, breakwater (riprap) or slipway.
+  - it's not a beach, breakwater (riprap) or slipway, nor the bank of a channel (build_mask.py): walls stand there.
 Run after build_mask.py:  .venv/bin/python -I pipeline/water/build_quays.py
 
 Output public/data/water/quays.bin.gz: int16 LE records [x0, z0, x1, z1, top] per segment;
@@ -119,9 +119,12 @@ def main():
 
     urban, exclude, marinas = osm_features()
     tu, te, tmn = STRtree(urban), STRtree(exclude), STRtree(marinas)
+    banks = [Polygon(list(zip(q[::2], q[1::2]))).buffer(1.6) for q in meta.get('channels', [])]
     keep = np.zeros(len(segs), bool)
     for k in range(len(segs)):
         if not (MIN_STEP <= step[k] <= MAX_STEP):
+            continue
+        if any(b.contains(Point(mx[k], mz[k])) for b in banks):
             continue
         p = Point(mx[k] + inx[k] * 3, mz[k] + inz[k] * 3)
         if te.query(p, predicate='dwithin', distance=EXCLUDE_DIST).size:

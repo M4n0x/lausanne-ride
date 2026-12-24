@@ -1,0 +1,54 @@
+--- a/src/player/bike-model.js
++++ b/src/player/bike-model.js
+@@ -74,6 +74,10 @@
+   const SADDLE = V(0, 0.958 + SD, 0.33);
+   const SADDLE_HAND = V(0, 0.977 + SD, 0.251);
+   const SADDLE_AX = V(0, 0, 1);
++  // Fit the open Rocketbox palm, index and little finger to the flare of the saddle.
++  const PALM_POS = V(0.0031, 0.9702 + SD, 0.251);
++  const PALM_X = V(0.4611, 0.1046, 0.8812).normalize();
++  const PALM_Y = V(-0.8668, 0.2657, 0.422).normalize();
+   const HIP = V(0, 1.03, 0.31);
+   const L1 = 0.44, L2 = 0.445;               // thigh, shin (knee → ankle)
+   const UA = 0.285, FA_LEN = 0.255;          // upper arm, forearm (elbow → wrist)
+@@ -340,9 +344,9 @@
+       gC.copy(GRIP[i]).applyMatrix4(steerM);
+       gA.copy(GRIP_AX[i]).applyMatrix3(rotOnly);
+       if (i === 1) {
+-        gC.lerp(SADDLE_HAND, PU);
++        gC.lerp(rider.on ? PALM_POS : SADDLE_HAND, PU);
+         gC.y += 0.105 * Math.sin(Math.PI * PU);
+-        gA.lerp(SADDLE_AX, PU).normalize();
++        gA.lerp(rider.on ? PALM_X : SADDLE_AX, PU).normalize();
+       }
+       vT.copy(elbowHint[i]).lerp(pushElbowHint[i], PU);
+       if (i === 1) vT.z += 0.6 * Math.sin(Math.PI * PU);
+@@ -351,7 +355,7 @@
+       hX.copy(gA); if (i === 0) hX.negate();
+       barY.copy(LEVER[i].f).negate().applyMatrix3(rotOnly)
+         .applyAxisAngle(vX.copy(GRIP_AX[i]).applyMatrix3(rotOnly), -0.31 * s);
+-      if (i === 1) barY.lerp(vX.set(-0.26, 0.08, 0).normalize().applyAxisAngle(SADDLE_AX, -0.18), PU);
++      if (i === 1) barY.lerp(rider.on ? PALM_Y : vX.set(-0.26, 0.08, 0).normalize().applyAxisAngle(SADDLE_AX, -0.18), PU);
+       hY.copy(barY).addScaledVector(hX, -barY.dot(hX)).normalize();
+       hZ.crossVectors(hX, hY);
+       handMs[i].makeBasis(hX, hY, hZ).setPosition(gC);
+--- a/src/player/rider/pose.js
++++ b/src/player/rider/pose.js
+@@ -50,7 +50,7 @@
+       uDir: u.clone().normalize(), fDir: f.clone().normalize(),
+       wrist: V(w[0] * sg, w[1], w[2]), palm: quat(rest.grip.hand),
+       fingers, poses: { grip: P.grip.map(quat), over: P[`over${s}`].map(quat), brake: P[`brake${s}`].map(quat), open: P.open.map(quat) },
+-      elbowHint: V(0.42 * sg, -0.5, 0.62), pushHint: k ? V(0.5, -0.5, 0.45) : V(-0.35, -0.6, 0.6), kneeHint: V(0.1 * sg, 0.25, -1),
++      elbowHint: V(0.42 * sg, -0.5, 0.62), pushHint: k ? V(0.1, -0.5, 0.9) : V(-0.35, -0.6, 0.6), kneeHint: V(0.1 * sg, 0.25, -1),
+       sho: V(), elbow: V(), wr: V(), ankle: V(), knee: V(), fp: 0, last: [Q(), Q(), Q(), Q(), Q()], arm: [],
+     };
+   });
+@@ -157,7 +157,7 @@
+       let turnOut = 0.12 * sg; // the A-pose has the toes 14° out; about half of that on the pedals
+       if (!k && F > 0.001) { // foot down: ball of the foot on the ground, heel a little up
+         const fg = -0.12;
+-        ank.copy(T.ground); ank.y += 0.104 * Math.cos(fg) - 0.13 * Math.sin(fg);
++        ank.copy(T.ground); ank.y += 0.121 * Math.cos(fg) - 0.13 * Math.sin(fg);
+         S.ankle.lerp(ank, F); S.ankle.y += 0.12 * Math.sin(Math.PI * F);
+         fp = lerp(fp, fg, F); turnOut *= 1 - F;
+       }

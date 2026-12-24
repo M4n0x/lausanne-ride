@@ -1,0 +1,672 @@
+[
+ {
+  "name": "p000-unnamed",
+  "x": -889.4,
+  "z": -29,
+  "heading": -2.328,
+  "street": null,
+  "way": 45193537,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p001-unnamed",
+  "x": -836.2,
+  "z": -39.4,
+  "heading": 1.13,
+  "street": null,
+  "way": 25748135,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p002-unnamed",
+  "x": -766.6,
+  "z": -113.8,
+  "heading": -2.049,
+  "street": null,
+  "way": 25748135,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p003-unnamed",
+  "x": -711.3,
+  "z": -72.2,
+  "heading": -0.054,
+  "street": null,
+  "way": 25748135,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p004-avenue-frederic-cesar-de-la-",
+  "x": -654.7,
+  "z": -31.9,
+  "heading": -0.067,
+  "street": "Avenue Frédéric-César-de-La-Harpe",
+  "way": 50201807,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p005-rue-jean-louis-de-bons",
+  "x": -578.9,
+  "z": -41.3,
+  "heading": 0.257,
+  "street": "Rue Jean-Louis-de-Bons",
+  "way": 24814451,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p006-avenue-edouard-dapples",
+  "x": -489.5,
+  "z": -38.6,
+  "heading": -1.166,
+  "street": "Avenue Edouard-Dapples",
+  "way": 24814160,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p007-unnamed",
+  "x": -439.1,
+  "z": -135.2,
+  "heading": 1.667,
+  "street": null,
+  "way": 1264600410,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p008-unnamed",
+  "x": -353.9,
+  "z": -100.4,
+  "heading": 0.242,
+  "street": null,
+  "way": 1317376414,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p009-rue-de-l-eglise-anglaise",
+  "x": -245.8,
+  "z": -63.9,
+  "heading": 1.777,
+  "street": "Rue de l'Eglise Anglaise",
+  "way": 25857001,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p010-boulevard-de-grancy",
+  "x": -157.4,
+  "z": -92,
+  "heading": 1.77,
+  "street": "Boulevard de Grancy",
+  "way": 1331531438,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p011-avenue-de-montchoisi",
+  "x": -72,
+  "z": -62.1,
+  "heading": -0.195,
+  "street": "Avenue de Montchoisi",
+  "way": 1300254594,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p012-chemin-du-treyblanc",
+  "x": 20.8,
+  "z": -86.1,
+  "heading": 2.13,
+  "street": "Chemin du Treyblanc",
+  "way": 275267810,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p013-avenue-samuel-auguste-andre-",
+  "x": 137.4,
+  "z": -121.3,
+  "heading": -1.052,
+  "street": "Avenue Samuel-Auguste-André-David-Tissot",
+  "way": 29992435,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p014-avenue-juste-olivier",
+  "x": 221.7,
+  "z": -125,
+  "heading": 0.385,
+  "street": "Avenue Juste-Olivier",
+  "way": 541377028,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p015-unnamed",
+  "x": 297.9,
+  "z": -49.4,
+  "heading": 1.994,
+  "street": null,
+  "way": 1181993579,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p016-avenue-de-florimont",
+  "x": 389.8,
+  "z": -113.1,
+  "heading": -0.723,
+  "street": "Avenue de Florimont",
+  "way": 29992436,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p017-avenue-eglantine",
+  "x": 485.5,
+  "z": -132.5,
+  "heading": 0.614,
+  "street": "Avenue Eglantine",
+  "way": 30578120,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p018-avenue-de-florimont",
+  "x": 564.4,
+  "z": -6.5,
+  "heading": -1.29,
+  "street": "Avenue de Florimont",
+  "way": 29992436,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p019-avenue-des-alpes",
+  "x": 680,
+  "z": -17.8,
+  "heading": 1.557,
+  "street": "Avenue des Alpes",
+  "way": 32270957,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p020-avenue-des-alpes",
+  "x": 452.6,
+  "z": 21.4,
+  "heading": 1.742,
+  "street": "Avenue des Alpes",
+  "way": 32387372,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p021-chemin-de-meillerie",
+  "x": 369.3,
+  "z": 75.7,
+  "heading": -2.899,
+  "street": "Chemin de Meillerie",
+  "way": 30578109,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p022-avenue-de-jurigoz",
+  "x": 154,
+  "z": 132.1,
+  "heading": 2.296,
+  "street": "Avenue de Jurigoz",
+  "way": 24583049,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p023-quai-jurigoz",
+  "x": -7.8,
+  "z": 16.9,
+  "heading": 2.401,
+  "street": "Quai Jurigoz",
+  "way": 25748532,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p024-unnamed",
+  "x": -72.3,
+  "z": 80.4,
+  "heading": 0.718,
+  "street": null,
+  "way": 1356393714,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p025-unnamed",
+  "x": -134.6,
+  "z": 6.7,
+  "heading": -2.544,
+  "street": null,
+  "way": 293241200,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p026-avenue-d-ouchy",
+  "x": -215,
+  "z": 19.2,
+  "heading": 0.6,
+  "street": "Avenue d'Ouchy",
+  "way": 553754331,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p027-avenue-d-ouchy",
+  "x": -301,
+  "z": 149.4,
+  "heading": -2.551,
+  "street": "Avenue d'Ouchy",
+  "way": 553754331,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p028-chemin-de-la-joliette",
+  "x": -380.9,
+  "z": 139.9,
+  "heading": 0.433,
+  "street": "Chemin de la Joliette",
+  "way": 24814165,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p029-rue-voltaire",
+  "x": -473.8,
+  "z": 116.9,
+  "heading": -1.342,
+  "street": "Rue Voltaire",
+  "way": 490118915,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p030-rue-jean-jacques-cart",
+  "x": -556.4,
+  "z": 21.7,
+  "heading": -1.311,
+  "street": "Rue Jean-Jacques-Cart",
+  "way": 172330218,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p031-avenue-frederic-cesar-de-la-",
+  "x": -649.4,
+  "z": 37.5,
+  "heading": -0.083,
+  "street": "Avenue Frédéric-César-de-La-Harpe",
+  "way": 1356306589,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p032-avenue-beauregard",
+  "x": -745,
+  "z": 149,
+  "heading": -2.261,
+  "street": "Avenue Beauregard",
+  "way": 24544886,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p033-unnamed",
+  "x": -829.5,
+  "z": 32.8,
+  "heading": -0.949,
+  "street": null,
+  "way": 25748135,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p034-chemin-de-bellerive",
+  "x": -878.7,
+  "z": 273.6,
+  "heading": -2.138,
+  "street": "Chemin de Bellerive",
+  "way": 1577638529,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p035-avenue-de-cour",
+  "x": -754.7,
+  "z": 188.6,
+  "heading": 1.776,
+  "street": "Avenue de Cour",
+  "way": 1565582429,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p036-avenue-frederic-cesar-de-la-",
+  "x": -632.2,
+  "z": 240.4,
+  "heading": 3.08,
+  "street": "Avenue Frédéric-César-de-La-Harpe",
+  "way": 541679345,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p037-avenue-floreal",
+  "x": -553.9,
+  "z": 302,
+  "heading": 1.893,
+  "street": "Avenue Floréal",
+  "way": 25748144,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p038-avenue-de-cour",
+  "x": -488.8,
+  "z": 245.6,
+  "heading": -1.354,
+  "street": "Avenue de Cour",
+  "way": 24696227,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p039-avenue-de-cour",
+  "x": -399.2,
+  "z": 271,
+  "heading": -1.229,
+  "street": "Avenue de Cour",
+  "way": 541679343,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p040-avenue-d-ouchy",
+  "x": -325.3,
+  "z": 195.2,
+  "heading": 0.401,
+  "street": "Avenue d'Ouchy",
+  "way": 553754331,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p041-avenue-antoine-michel-servan",
+  "x": -187.8,
+  "z": 198.3,
+  "heading": 2.159,
+  "street": "Avenue Antoine-Michel-Servan",
+  "way": 24811422,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p042-chemin-eugene-grasset",
+  "x": -111.1,
+  "z": 213.8,
+  "heading": -2.923,
+  "street": "Chemin Eugène-Grasset",
+  "way": 44407468,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p043-avenue-de-mon-loisir",
+  "x": -25.6,
+  "z": 177.4,
+  "heading": -0.041,
+  "street": "Avenue de Mon-Loisir",
+  "way": 24811425,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p044-chemin-de-passerose",
+  "x": 61.7,
+  "z": 299.3,
+  "heading": -0.881,
+  "street": "Chemin de Passerose",
+  "way": 24811784,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p045-avenue-de-jurigoz",
+  "x": 157.1,
+  "z": 181.4,
+  "heading": -1.229,
+  "street": "Avenue de Jurigoz",
+  "way": 338764411,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p046-chemin-antoine-de-chandieu",
+  "x": 265.7,
+  "z": 169.4,
+  "heading": 1.796,
+  "street": "Chemin Antoine-de-Chandieu",
+  "way": 25748537,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p047-chemin-des-paleyres",
+  "x": 399.3,
+  "z": 282,
+  "heading": 1.47,
+  "street": "Chemin des Paleyres",
+  "way": 32342227,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p048-chemin-antoine-de-chandieu",
+  "x": 491.5,
+  "z": 220.2,
+  "heading": -1.437,
+  "street": "Chemin Antoine-de-Chandieu",
+  "way": 25748543,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p049-chemin-antoine-de-chandieu",
+  "x": 634.3,
+  "z": 224.9,
+  "heading": -1.571,
+  "street": "Chemin Antoine-de-Chandieu",
+  "way": 32342228,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p050-campagne-de-pierraz-portay",
+  "x": 547.2,
+  "z": 402.9,
+  "heading": 1.179,
+  "street": "Campagne de Pierraz-Portay",
+  "way": 25856401,
+  "kind": "service",
+  "bridge": false
+ },
+ {
+  "name": "p051-avenue-charles-ferdinand-ram",
+  "x": 420.4,
+  "z": 431.8,
+  "heading": -1.182,
+  "street": "Avenue Charles Ferdinand Ramuz",
+  "way": 24497365,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p052-avenue-de-montchoisi",
+  "x": 308.8,
+  "z": 387.6,
+  "heading": 1.947,
+  "street": "Avenue de Montchoisi",
+  "way": 1353592145,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p053-avenue-fantaisie",
+  "x": 200.8,
+  "z": 357.7,
+  "heading": -1.792,
+  "street": "Avenue Fantaisie",
+  "way": 541572138,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p054-avenue-fantaisie",
+  "x": 111.7,
+  "z": 416.3,
+  "heading": -2.536,
+  "street": "Avenue Fantaisie",
+  "way": 24497358,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p055-avenue-antoine-michel-servan",
+  "x": 6.2,
+  "z": 336.5,
+  "heading": 2.465,
+  "street": "Avenue Antoine-Michel-Servan",
+  "way": 47988706,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p056-avenue-de-l-elysee",
+  "x": -169.9,
+  "z": 357.1,
+  "heading": -1.215,
+  "street": "Avenue de l'Élysée",
+  "way": 541578326,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p057-unnamed",
+  "x": -227.5,
+  "z": 448.1,
+  "heading": -1.297,
+  "street": null,
+  "way": 344981566,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p058-unnamed",
+  "x": -323,
+  "z": 422.9,
+  "heading": 0.866,
+  "street": null,
+  "way": 688001346,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p059-avenue-d-ouchy",
+  "x": -433.6,
+  "z": 434,
+  "heading": -2.698,
+  "street": "Avenue d'Ouchy",
+  "way": 461919241,
+  "kind": "secondary",
+  "bridge": false
+ },
+ {
+  "name": "p060-avenue-du-grammont",
+  "x": -535.9,
+  "z": 368.1,
+  "heading": -2.923,
+  "street": "Avenue du Grammont",
+  "way": 24814167,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p061-avenue-frederic-cesar-de-la-",
+  "x": -626.2,
+  "z": 327,
+  "heading": -0.051,
+  "street": "Avenue Frédéric-César-de-La-Harpe",
+  "way": 541670753,
+  "kind": "tertiary",
+  "bridge": false
+ },
+ {
+  "name": "p062-avenue-henri-warnery",
+  "x": -742,
+  "z": 470.6,
+  "heading": 2.309,
+  "street": "Avenue Henri-Warnery",
+  "way": 24845827,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p063-avenue-henri-warnery",
+  "x": -828.3,
+  "z": 391.7,
+  "heading": 2.322,
+  "street": "Avenue Henri-Warnery",
+  "way": 688367380,
+  "kind": "living_street",
+  "bridge": false
+ },
+ {
+  "name": "p064-passage-francois-louis-bocio",
+  "x": -558.9,
+  "z": 479.2,
+  "heading": 1.502,
+  "street": "Passage François-Louis-Bocion",
+  "way": 25119021,
+  "kind": "residential",
+  "bridge": false
+ },
+ {
+  "name": "p065-unnamed",
+  "x": -151,
+  "z": 492.4,
+  "heading": 0.26,
+  "street": null,
+  "way": 344988736,
+  "kind": "footway",
+  "bridge": false
+ },
+ {
+  "name": "p066-avenue-charles-ferdinand-ram",
+  "x": 545.9,
+  "z": 481.5,
+  "heading": -1.184,
+  "street": "Avenue Charles Ferdinand Ramuz",
+  "way": 32342225,
+  "kind": "tertiary",
+  "bridge": false
+ }
+]
