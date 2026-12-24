@@ -20,21 +20,28 @@ The patches some reports mention are all applied and not kept here, except `wall
 | Streets more than 25 cm off the survey | 3.1 of 142 km | 0.39 km |
 | Paths more than 25 cm off the survey | 3.2 of 161 km | 1.4 km |
 | Bridge ends: points more than 15 cm off the deck | 34 % | 10 % |
-| Views in which one sees through the city, of 50,000 | 37 (wave 15) | 9: slits of 3 to 7 pixels, and two cameras inside a wall |
+| Views in which one sees through the city, of 50,728 (`tools/hole-scan.mjs`) | 37 (wave 15) | 1: a corner of 2 × 5 pixels in deep shade |
 | Front doors that float more than 30 cm over the street | 42 | 3 |
 | Blank façade panels | 147,000 m² | 59,000 m² |
 | Plates and lanterns without a wall behind them | not measured | 0 of 789 |
 | Walls whose back ended over the ground behind them | 4.1 of 23.3 km (found at the end of wave 17) | 0 |
-| Tests | 397 | 456 |
+| Walls whose front ended over the ground before them | 0.56 of 22.5 km, 63 gaps in plain view | 0, or a metro line, a path or another wall is below |
+| Views in which a surface glitters, of 4,160 (`tools/speckle-scan.mjs`, value over 30) | 605 (at the end of wave 17) | 105: passing trains and cars with their shadows, railings, hedges, rough plaster seen from 2 m |
+| Walls that lay over another wall of the same building | 16,800 m² | 2,900 m², nearly all of it alike |
+| Tests | 397 | 461 |
 
-The bridge numbers include two footbridges that end on roof terraces, where nobody rides off (4 % of the points).
+The complete scan for holes found ten views on the build before the last; those ten were looked at again on the last one, whose only
+change is more faces: feet of walls, and steps of 1 to 20 mm between pieces of the ground beside them. One is left, and one was a
+reflection in the lake. The bridge numbers include two footbridges that end on roof terraces, where nobody rides off (4 % of the points).
 
 ## What changed
 
 - **Light:** sun, sky, clouds and shadows set against photos; roofs and walls as bright and as warm as in the aerial picture.
 - **Buildings:** façades by period, chimneys, dormers and the 194 flat roofs that were missing; churches with their windows;
-  houses that were open at the back are closed; no roof hangs over nothing any more. Roof tiles are clean rows: they were measured
-  from the middle of the map, and the further out a house stood, the more its roof turned into black and white grain.
+  houses that were open at the back are closed; no roof hangs over nothing any more.
+- **No glitter:** tiles, grass blades and ivy leaves were laid along an imprecise direction and measured from the middle of the
+  map, so out there every pixel landed on a different one: roofs, lawns and banks were grain that changed with every metre. Now roofs
+  have clean rows, lawns have tufts, ivy has leaves. The rooms behind the Flon's shop windows are sharp for a similar reason.
 - **Ground:** streets and paths read the half-metre survey (`pipeline/terrain/surface.py`). Real slopes instead of 14 km of
   concrete walls that do not exist, and real walls where the survey shows them.
 - **Bridges:** 49 bridges and stairs on their surveyed line and at their measured width, with abutments and pavements that meet
@@ -68,4 +75,5 @@ the triangles beside an opening do (`splitAtHoles`), and the ground is drawn las
 - On ordinary screens (pixel ratio 1), paving seen almost edge-on behind a parapet can show through it as a hairline: streets win 4
   pixels against the ground (`GROUND_OFFSET`). Measured in 360 views: with less, the ground shows through the streets.
 - The rider's wrist bends too far at full left lock on stairs; in first person the sleeve hides most of the left hand there.
+- One window at street level flickers (building 459): its sill and the street agree to a millimetre.
 - Measured on one Mac with Chrome only. No other browser and no weaker graphics card was at hand.

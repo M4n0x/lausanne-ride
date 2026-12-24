@@ -69,6 +69,25 @@ test('geometry: finite, unit normals, consistent attributes, atlas uvs in [0, 1]
   }
 });
 
+// (w17) The glass brings the room behind it packed into uv.y: −2000 − 100 · kind − metres above the shop floor (kit.js). With −1e5 per
+// kind a height was good to 1-3 cm only, in the picture 3-10 cm: lamps, shelves and pictures were torn to streaks.
+test('shop windows: kind and height above the floor survive single precision to a millimetre', () => {
+  const p = built.near.parts.glass, kinds = new Set();
+  let shops = 0, worst = 0;
+  for (let i = 0; i < p.uv.length; i += 2) {
+    const v = p.uv[i + 1];
+    if (v > -1999) { assert.ok(v > -1500, `plain glass at ${v} is taken for a shop window`); continue; }
+    shops++;
+    const code = -v - 2000, kind = Math.floor(code / 100), y = p.pos[(i / 2) * 3 + 1];
+    kinds.add(kind);
+    assert.ok(kind >= 0 && kind <= 4 && code - 100 * kind < 60, `kind ${kind}, ${code - 100 * kind} m above the floor`);
+    assert.ok(code - 100 * kind < 0.001 || y - (code - 100 * kind) > G - 6, `floor at ${y - (code - 100 * kind)}`);
+    worst = Math.max(worst, Math.abs(Math.fround(v) - v), 2 ** (Math.floor(Math.log2(-v)) - 23));
+  }
+  assert.ok(shops > 200 && kinds.size >= 3, `${shops} vertices of kinds ${[...kinds]}`);
+  assert.ok(worst < 0.001, `${worst} m`);
+});
+
 test('fidelity: walls stay within 0.35 m of the swissBUILDINGS3D footprints (6–10 m above the street)', () => {
   // (Tour Bel-Air: its own test below)
   const rings = data.buildings.flatMap((b) => b.rings);

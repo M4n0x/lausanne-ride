@@ -371,6 +371,11 @@ Judge every change against real photos of the same spot, not against the previou
   header there). The orthophoto is the truth from above, for the ground and the roofs. Break tiling with
   macro variation, hashed offsets and blending. Record every downloaded asset's source and licence in
   the set's `source.json`. Use CC0 only, or our own work.
+- **Patterns stay near their origin** (w17). A direction taken from screen derivatives is good to 3 parts in 10,000. Tiles, blades
+  or joints laid along it and measured from the middle of the map jump by up to 40 cm from one pixel to the next: grain that glitters
+  while one rides. Measure from a corner near by (`ORIGIN` in `buildings/roofs.js`, the clump in `gGrass`), take the step to the next
+  pixel from `vViewPosition`, never pack a length into a large number (`hero-flon/kit.js`), and give a relief no jumps.
+  `tools/speckle-scan.mjs` finds what glitters.
 - **Colour:** natural and slightly desaturated. Lausanne's molasse is grey-green sandstone; plaster is
   off-white, cream or ochre; roofs are terracotta, brown tile or dark slate; summer greens are olive,
   not neon.

@@ -730,8 +730,10 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   bAlbedo *= mix(1.0, bStone(bUm, bP.y), bIsWall) * mix(vec3(1.0), bPDet, 0.9);
   if (vBM > 0.5 && bFacade < 0.5) {
     // copper-clad spire faces (steep roof faces come through as walls): green patina, darker run-off
-    float pn = bNoise(vec2(dot(bP.xz, vec2(-bN.z, bN.x)) * 2.0, bP.y * 0.4));
-    float st = bNoise(vec2(dot(bP.xz, vec2(-bN.z, bN.x)) * 6.0, bP.y * 0.05));
+    // (these faces have no metres along the wall; measured near by, not from the middle of the map: see the roofs)
+    float ua = dot(mod(bP.xz, 64.0), vec2(-bN.z, bN.x));
+    float pn = bNoise(vec2(ua * 2.0, bP.y * 0.4));
+    float st = bNoise(vec2(ua * 6.0, bP.y * 0.05));
     bAlbedo = mix(bLin(vec3(0.44, 0.64, 0.56)), bLin(vec3(0.30, 0.46, 0.41)), pn) * (1.0 - 0.25 * smoothstep(0.5, 0.9, st));
   } else if (bFacade > 0.5) {
     // weathered molasse: dark rain streaks from the ledges and eaves, green-grey lichen (north faces, low
@@ -783,7 +785,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     } else {
       float h = bP.y - bStreet(bP.xz);
       float w = fwidth(h);
-      float along = dot(bP.xz, bTw.xz);
+      float along = dot(mod(bP.xz, 16.0), bTw.xz);   // no metres along the wall here: measured near by (see the roofs)
       float dado = bBelow(h, 1.25, w);
       float jt = max(bLines(h / 0.3125, 0.035, w / 0.3125), bLines(along / 0.625, 0.018, fwidth(along) / 0.625));
       bAlbedo = mix(bAlbedo, bAlbedo * 0.62 * (1.0 - 0.3 * jt * bNear), dado);

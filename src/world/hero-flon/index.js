@@ -27,9 +27,9 @@ const DEF = {
 
 const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
 
-// Ground-floor shop windows (flon-w11-10): glass whose uv.y < −5e4 (kit.shop) shows an interior-mapped room behind
+// Ground-floor shop windows (flon-w11-10): glass whose uv.y < −1999 (kit.shop) shows an interior-mapped room behind
 // it: bays of 3 m with partitions, ceiling lamps, a lit back wall with shelves / bar counter / cinema posters, and a
-// row of furniture 2 m behind the glass (racks, café tables, ticket desk). kind = −uv.y / 1e5 − 1 (layout.js SHOP),
+// row of furniture 2 m behind the glass (racks, café tables, ticket desk). kind = (−uv.y − 2000) / 100 (layout.js SHOP),
 // height above the shop floor = the rest; uv.x = metres along the wall. Emitted, so it reads by day and at dusk;
 // the glass keeps its reflections on top. No textures, no per-frame work.
 const SHOP_VERT_HEAD = /* glsl */`
@@ -128,10 +128,10 @@ vec3 shopRoom(vec3 p, vec3 d, float kind) {
 }
 `;
 const SHOP_FRAG = /* glsl */`
-if (vShopUv.y < -5.0e4) {
-  float code = -vShopUv.y;
-  float kind = floor(code / 1.0e5) - 1.0;
-  float hy = code - 1.0e5 * (kind + 1.0);
+if (vShopUv.y < -1999.0) {
+  float code = max(-vShopUv.y - 2000.0, 0.0);
+  float kind = floor(code / 100.0);
+  float hy = code - 100.0 * kind;
   vec3 N = normalize(vShopN);
   vec3 T = normalize(vec3(-N.z, 0.0, N.x));
   vec3 V = normalize(cameraPosition - vShopW);
@@ -160,7 +160,7 @@ export function shopInterior(mat) {
       .replace('#include <common>', `#include <common>\n${SHOP_FRAG_HEAD}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${SHOP_FRAG}`);
   };
-  mat.customProgramCacheKey = () => 'hero-flon-shop-v2';
+  mat.customProgramCacheKey = () => 'hero-flon-shop-v3';
 }
 
 function createMaterials(ctx, atlasCanvas, laceCanvas, ashlarCanvas) {

@@ -20,6 +20,7 @@ const BEHIND = 0.3; // m: a wall right behind a building's façade (`g`); its co
 // closer than the map's bias: a line of sunlight ran along the foot of every wall in its own shade and along the tunnels' edges.
 const CORE = 0.3, SKIN = 0.6; // m behind the face
 const BACK = 1.3, UNDER = 0.2; // m: a wall's back goes this far down below its coping, or this far into the ground behind where that is lower (w17)
+const SPAN = 2; // m: see skirts
 const BED = 2.6; // m under the lake's surface: its bed is drawn that deep (terrain/geometry.js LAKE_DROP), a wall in the water goes down to it
 
 function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -35,6 +36,23 @@ export function backFoot(ground, p, q, T) {
   let over = 0;
   for (let j = 1; j < S; j++) over = Math.max(over, a + ((b - a) * j) / S - Y[j]);
   return [a - over - UNDER, b - over - UNDER];
+}
+
+/** What the front of a wall lacks between its foot and the ground before it (w17), metre by metre: [[from, to (shares of p–q), y at
+ *  from, y at to]]. Where it ends SPAN or more over the ground it stays: the m2 passes under the abutments of the Pont Bessières. */
+export function skirts(ground, p, q) {
+  const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z))), out = [];
+  const foot = (t) => p.yb + (q.yb - p.yb) * t, low = (t) => {
+    const x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, nx = p.nx + (q.nx - p.nx) * t, nz = p.nz + (q.nz - p.nz) * t;
+    return Math.min(ground(x + nx * 0.05, z + nz * 0.05), ground(x + nx * 0.12, z + nz * 0.12)) - 0.1;
+  };
+  for (let k = 0; k < n; k++) {
+    const T = [0, 1, 2, 3, 4].map((j) => (k + j / 4) / n), Y = T.map(low), hang = Math.max(...T.map((t, j) => foot(t) - Y[j]));
+    if (hang <= 0 || hang >= SPAN) continue;
+    const a = Math.min(foot(T[0]), Y[0]), b = Math.min(foot(T[4]), Y[4]), over = Math.max(0, ...Y.map((y, j) => a + ((b - a) * j) / 4 - y));
+    out.push([T[0], T[4], a - over, b - over]);
+  }
+  return out;
 }
 
 /** Build {position, normal, uv, color, wall, index} arrays for a list of walls (wall: see material.js).
@@ -175,6 +193,13 @@ export function buildWallArrays(walls, ground = null) {
       if (!tunnel && Math.max(p.yb, q.yb) < CONFIG.lakeLevel) {
         const y = CONFIG.lakeLevel - BED, c = foot(0, 0) * 0.8;
         quad(at(p, 0, y), at(q, 0, y), at(q, 0, q.yb), at(p, 0, p.yb), n, [[up, y / tile], [uq, y / tile], [uq, q.yb / tile], [up, p.yb / tile]], [c, c, c, c]);
+      }
+      if (ground && !tunnel) for (const [t0, t1, y0, y1] of skirts(ground, p, q)) {
+        const mix = (t) => ({ x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, nx: p.nx + (q.nx - p.nx) * t, nz: p.nz + (q.nz - p.nz) * t, yb: p.yb + (q.yb - p.yb) * t, H: p.yt - p.yb + (q.yt - q.yb - p.yt + p.yb) * t });
+        const c = mix(t0), d = mix(t1), uc = up + (uq - up) * t0, ud = up + (uq - up) * t1, f = foot(0, 0);
+        quad(at(c, 0, y0), at(d, 0, y1), at(d, 0, d.yb), at(c, 0, c.yb), n, [[uc, y0 / tile], [ud, y1 / tile], [ud, d.yb / tile], [uc, c.yb / tile]], [f, f, f, f],
+          w.kind === 'portal' ? DRY : [[y0 - c.yb - BURIED, c.H + c.yb - y0], [y1 - d.yb - BURIED, d.H + d.yb - y1], [-BURIED, d.H], [-BURIED, c.H]]);
+        if (!w.hidden) quad(at(c, -CORE, y0), at(d, -CORE, y1), at(d, -CORE, d.yb), at(c, -CORE, c.yb), n, [NONE, NONE, NONE, NONE], [0, 0, 0, 0]);
       }
       if (!tunnel && !w.hidden) quad(at(p, -CORE, p.yb), at(q, -CORE, q.yb), at(q, -CORE, cq), at(p, -CORE, cp), n, [NONE, NONE, NONE, NONE], [0, 0, 0, 0]);
       // coping lip (front), top, back lip

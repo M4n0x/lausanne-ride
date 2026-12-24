@@ -138,6 +138,44 @@ test('walls: the back and the ends of every wall reach the ground they stand on'
   assert.equal(open.length, 0, `${open.length} open: ${open.slice(0, 8).join('; ')}`);
 });
 
+// (w17) 0.56 of 22.5 km of fronts ended over the ground before them: hand-sized gaps with the sky in them, 63 of them in plain view
+test('walls: the front of every wall reaches the ground before it, or spans an opening', async () => {
+  const hf = await Heightfield.load(), ground = (x, z) => hf.getHeight(x, z), open = [];
+  let checked = 0, spans = 0;
+  for (const w of walls) {
+    if (w.kind === 'barrel' || (w.kind === 'portal' && w.open && w.y0 != null)) continue;
+    const a = buildWallArrays([w], ground), faces = [];
+    for (let i = 0; i < a.index.length; i += 6) { // quads; the core of a wall (black) is for shadows only
+      const V = [0, 1, 2, 5].map((k) => a.index[i + k]);
+      if (V.every((v) => a.color[v * 3] > 0)) faces.push(V.map((v) => [a.position[v * 3], a.position[v * 3 + 1], a.position[v * 3 + 2]]));
+    }
+    for (let k = 0; k + 1 < w.pts.length; k++) {
+      const p = w.pts[k], q = w.pts[k + 1], dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz), n = Math.ceil(L);
+      const mine = faces.map((f) => f.map(([x, y, z]) => [((x - p.x) * dx + (z - p.z) * dz) / (L * L), y, Math.abs((x - p.x) * dz - (z - p.z) * dx) / L]))
+        .filter((f) => f.every(([t, , off]) => off < 0.01 && t > -1e-3 && t < 1.001));
+      const hang = [];
+      for (let j = 0; j <= 2 * n; j++) {
+        const t = j / (2 * n), x = p.x + dx * t, z = p.z + dz * t, nx = p.nx + (q.nx - p.nx) * t, nz = p.nz + (q.nz - p.nz) * t;
+        let low = Infinity;
+        for (const f of mine) { // the lower edge of each: from its lowest corner at either end
+          const T = f.map((v) => v[0]), t0 = Math.min(...T), t1 = Math.max(...T), end = (u) => Math.min(...f.filter((v) => Math.abs(v[0] - u) < 1e-4).map((v) => v[1]));
+          if (t > t0 - 1e-4 && t < t1 + 1e-4) low = Math.min(low, end(t0) + ((end(t1) - end(t0)) * (t - t0)) / (t1 - t0));
+        }
+        const h = low - Math.min(ground(x + nx * 0.05, z + nz * 0.05), ground(x + nx * 0.12, z + nz * 0.12));
+        hang.push(p.yt + (q.yt - p.yt) * t - low > 0.2 ? h : 0);
+        checked++;
+      }
+      // from 2 m on it stays, in pieces of a metre: a train or a path passes below, or another wall stands there
+      const far = hang.map((_, j) => Math.max(...hang.slice(Math.max(0, j - 2), j + 3)) > 1.8), bad = hang.findIndex((h, j) => h > 0.02 && !far[j]);
+      spans += (far.filter(Boolean).length * L) / hang.length;
+      if (bad >= 0) open.push(`${w.kind} ${w.id ?? ''} at (${(p.x + (dx * bad) / (2 * n)).toFixed(1)}, ${(p.z + (dz * bad) / (2 * n)).toFixed(1)}): ${hang[bad].toFixed(2)} m`);
+    }
+  }
+  assert.ok(checked > 20_000, `${checked} places`);
+  assert.ok(spans < 250, `${spans.toFixed(0)} m of wall end 2 m or more over the ground`);
+  assert.equal(open.length, 0, `${open.length} open: ${open.slice(0, 8).join('; ')}`);
+});
+
 test('no wall stands where a metro train passes in the open (w14, Grancy and the m1)', () => {
   const metro = JSON.parse(fs.readFileSync(data('metro/metro.json'), 'utf8'));
   const segs = [];

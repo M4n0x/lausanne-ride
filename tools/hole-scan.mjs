@@ -106,7 +106,7 @@ await page.evaluate((inside) => {
     }
     await renderer.readRenderTargetPixelsAsync(inside ? out : rt, 0, 0, W, H, px);
     renderer.setRenderTarget(was);
-    const marks = inside && document.querySelector('#marks')?.getContext('2d'); // over the pictures
+    const marks = inside ? document.querySelector('#marks')?.getContext('2d') : null; // over the pictures
     marks?.clearRect(0, 0, W, H);
     let n = 0, si = 0, sj = 0;
     for (let j = 0; j < H; j++) {

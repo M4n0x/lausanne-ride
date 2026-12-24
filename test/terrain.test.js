@@ -109,6 +109,43 @@ test('terrain: cells cut by a retaining wall: mesh = getHeight on both sides, no
   assert.ok(checked > 10000, `${checked} points`);
 });
 
+// (w17) neighbouring cells beside a wall carry the ground on at slightly different heights; steps under 2 cm got no face, and from the
+// low side a white line of sky stood in the paving (1.8 m of it below the Palais de Rumine)
+test('terrain: no slit between the pieces of the ground beside the walls (old town)', () => {
+  let slits = 0, seen = 0;
+  for (let cz = 1; cz <= 4; cz++) for (let cx = 3; cx <= 6; cx++) {
+    const { positions: P, indices: I } = buildChunkArrays(hf, cx, cz, 1, { skirts: false, lake: new Uint8Array(hf.cols * hf.rows) }), open = new Map(), near = new Map();
+    const key = (v) => [0, 1, 2].map((k) => Math.round(P[v * 3 + k] * 2000)).join();
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { // edges that no other triangle shares
+      const a = I[t + e], b = I[t + ((e + 1) % 3)], ka = key(a), kb = key(b);
+      if (ka !== kb && !open.delete(`${kb}|${ka}`)) open.set(`${ka}|${kb}`, [...P.slice(a * 3, a * 3 + 3), ...P.slice(b * 3, b * 3 + 3)]);
+    }
+    for (const s of open.values()) {
+      for (let x = Math.floor(Math.min(s[0], s[3])); x <= Math.max(s[0], s[3]); x++) for (let z = Math.floor(Math.min(s[2], s[5])); z <= Math.max(s[2], s[5]); z++) {
+        const k = `${x},${z}`; if (!near.has(k)) near.set(k, []); near.get(k).push(s);
+      }
+    }
+    for (const s of open.values()) {
+      const dx = s[3] - s[0], dz = s[5] - s[2], L = Math.hypot(dx, dz);
+      if (L < 0.02) continue;
+      for (const t of [0.1, 0.5, 0.9]) {
+        const x = s[0] + dx * t, z = s[2] + dz * t, y = s[1] + (s[4] - s[1]) * t;
+        let gap = Infinity;
+        for (const q of near.get(`${Math.floor(x)},${Math.floor(z)}`) ?? []) {
+          const qx = q[3] - q[0], qz = q[5] - q[2], l = Math.hypot(qx, qz);
+          if (q === s || l < 1e-3 || Math.abs(dx * qz - dz * qx) > 0.02 * L * l) continue;
+          const u = ((x - q[0]) * qx + (z - q[2]) * qz) / (l * l);
+          if (u >= 0 && u <= 1 && Math.hypot(q[0] + qx * u - x, q[2] + qz * u - z) < 0.002) gap = Math.min(gap, Math.abs(q[1] + (q[4] - q[1]) * u - y));
+        }
+        seen++;
+        if (gap > 0.0015 && gap < 0.02) slits++;
+      }
+    }
+  }
+  assert.ok(seen > 40_000, `${seen} places`);
+  assert.ok(slits < 60, `${slits} slits in ${seen} places`);
+});
+
 test('terrain: triangles face up, lake depressed, no NaN in any chunk at any LOD', () => {
   const { cols, rows } = chunkCounts(hf);
   for (let cz = 0; cz < rows; cz++) for (let cx = 0; cx < cols; cx++) {

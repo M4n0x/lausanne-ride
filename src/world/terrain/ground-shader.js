@@ -79,16 +79,18 @@ vec3 gBlocks(vec2 p, float rh, float w0, float w1, float jw, float pw, float bev
 // --- class patterns: return colour multiplier, out height (m) ---
 vec3 gGrass(vec2 p, float pw, out float h) {
   float n1 = gN(p * 0.9), n2 = gN(p * 4.3 + 11.0), n3 = gN(p * 17.0 + 5.0);
-  // blades: crisp hashed cells, stretched along a direction that turns slowly per clump
-  float ang = n2 * 6.2832;
+  // blades: crisp hashed cells, stretched along a direction of their own per clump (30 cm, ragged) and measured from its middle
+  // (w17: they were turned about the middle of the map, by an angle that changed from pixel to pixel: every lawn was grain)
+  vec2 cl = floor(p * 3.3 + vec2(n2, n3) * 0.9), id = cl * vec2(41.0, 23.0);
+  float ang = gH(cl) * 6.2832;
   mat2 R = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
-  vec2 bp = R * p;
-  float b1 = gH(vec2(bp.x * 38.0, bp.y * 11.0)), b2 = gH(vec2(bp.x * 19.0 + 3.0, bp.y * 6.0));
+  vec2 bp = R * (p - (cl + 0.5) / 3.3);
+  float b1 = gH(vec2(bp.x * 38.0, bp.y * 11.0) + id), b2 = gH(vec2(bp.x * 19.0 + 3.0, bp.y * 6.0) + id);
   float a3 = gAA(17.0, pw), ab1 = gAA(38.0, pw), ab2 = gAA(19.0, pw);
   vec3 tint = mix(vec3(1.10, 1.02, 0.70), vec3(0.86, 1.04, 0.98), smoothstep(0.25, 0.75, n1));
   float v = 0.82 + 0.30 * n2 + (n3 - 0.5) * 0.35 * a3 + (b1 - 0.5) * 0.30 * ab1 + (b2 - 0.5) * 0.30 * ab2;
   tint = mix(tint, vec3(1.12, 1.08, 0.75), step(0.82, b2) * ab2 * 0.6); // dry tips
-  h = (n3 * a3 * 0.4 + b1 * ab1 * 0.4 + b2 * ab2 * 0.3) * 0.02 + n2 * 0.03;
+  h = n3 * a3 * 0.008 + n2 * 0.03;   // no steps in the relief: a step falls on single pixels and turns them to the sun or into the shade
   return tint * v;
 }
 vec3 gAsphalt(vec2 p, float pw, out float h) {
@@ -295,7 +297,9 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
 #if defined(TERR_NEAR) && defined(USE_MAP)
   vec3 N = normalize(vTerrN);
   vec3 P = vTerrWorld;
-  vec3 dpx = dFdx(P), dpy = dFdy(P);
+  // (w17) from the position seen from the camera, not from the map's: out there a coordinate is good to 0.1 mm, a step to the next pixel is
+  // a few mm, and the facet's direction came out 1-2 degrees wrong, different for every pixel: ivy leaves jumped from plane to plane
+  vec3 dpx = -(vec4(dFdx(vViewPosition), 0.0) * viewMatrix).xyz, dpy = -(vec4(dFdy(vViewPosition), 0.0) * viewMatrix).xyz;
   vec2 duvx = dFdx(vMapUv), duvy = dFdy(vMapUv);
   vec3 Nf = normalize(cross(dpx, dpy)); if (Nf.y < 0.0) Nf = -Nf; // facet normal sharpens walls
   // slope bands use the smooth vertex normal (lumpy flat cells must stay ground); walls also look
@@ -344,7 +348,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
     // Wave 9: lawn mask (grass layer, ouchy-29) — the ground agrees with the grass blades; the sample point
     // is warped by noise so lawn edges are not ruler-straight, and a narrow worn band (flon-31) rings
     // the lawn. Sports pitches (slopes-25): nearest-texel pitch ids, painted below.
-    float worn = 0.0; vec2 pid = vec2(0.0); float pvK = 1.0, pvM = 0.0, clsK = 0.0;
+    float worn = 0.0; vec2 pid = vec2(0.0); float pvK = 1.0, pvM = 0.0, clsK = 0.0, vegS = veg;
     if (uClsOn > 0.5 && near > 0.0) {
       vec2 jit = (vec2(gN(P.xz * 0.37), gN(P.xz * 0.37 + 17.0)) - 0.5) * 2.4;
       float lr = texture(uCls, (P.xz + jit - uClsRect.xy) / uClsRect.zw).r + (gN(P.xz * 2.1 + 5.0) - 0.5) * 0.18;
@@ -379,6 +383,7 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       veg += pm * 0.6; earth += pm * 0.4;
       // a lawn ends within a hand's width: the photo's 1-2 m green blur is cut by a ragged threshold (tufts), not blended
       float tuft = (gN(P.xz * 0.9 + 3.0) - 0.5) * 0.35 + (gN(P.xz * 6.0) - 0.5) * 0.30 + (gN(P.xz * 23.0) - 0.5) * 0.18;
+      vegS = veg;
       veg = mix(veg, smoothstep(0.50, 0.60, veg + tuft), near * lawnOn);
       earth = min(earth, 1.0 - veg);
       pave = max(1.0 - veg - earth, 0.0);
@@ -483,7 +488,8 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
         vec3 lawn = mix(vec3(0.064, 0.171, 0.026), vec3(0.114, 0.275, 0.042), gN(p * 0.35));
         float Lv = gLum(c);
         c = mix(c, lawn * (clamp(Lv, 0.07, 0.2) / gLum(lawn)), veg * near * 0.55);
-        mul += veg * gGrass(p, pw, hk); h += veg * hk;
+        mul += veg * gGrass(p, pw, hk);
+        h += min(veg, smoothstep(0.85, 1.0, vegS)) * hk;   // (w17) level at its ragged edge: the step drew a line of white dots around every lawn
       }
       if (earth > 0.01 && !pbrOn) { mul += earth * gEarth(p, pw, hk); h += earth * hk; }
       if (pave > 0.01 && (!pbrOn || settsBox)) {

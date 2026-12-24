@@ -4049,16 +4049,16 @@
  ],
  "mesh": {
   "file": "buildings/buildings.bin.gz",
-  "bytes": 4663492,
-  "rawBytes": 5624712,
+  "bytes": 4648852,
+  "rawBytes": 5613036,
   "chunks": 100,
-  "triangles": 599192,
-  "vertices": 726053
+  "triangles": 599014,
+  "vertices": 726423
  },
  "footprints": {
   "file": "buildings/footprints.bin.gz",
   "bytes": 392292
  },
- "totalBytes": 5055784,
+ "totalBytes": 5041144,
  "colliderPatches": 61
 }

@@ -23,6 +23,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { MeshoptEncoder } from 'meshoptimizer';
+import { undouble } from './undouble.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RAW = path.join(ROOT, 'data-raw', 'buildings', 'build');
@@ -37,11 +38,18 @@ const parts = [];
 let blobLen = 0;
 const chunks = [];
 let totalTris = 0, totalVerts = 0;
+const doubled = {};
 for (const c of index.chunks) {
-  const pos = view(c.pos[0], c.pos[1], Float32Array);
-  const col = view(c.col[0], c.col[1], Uint8Array);
-  const idx = view(c.idx[0], c.idx[1], Uint32Array);
-  const ext = c.ext ? view(c.ext[0], c.ext[1], Uint16Array) : new Uint16Array(c.verts * 4);
+  let pos = view(c.pos[0], c.pos[1], Float32Array);
+  let col = view(c.col[0], c.col[1], Uint8Array);
+  let idx = view(c.idx[0], c.idx[1], Uint32Array);
+  let ext = c.ext ? view(c.ext[0], c.ext[1], Uint16Array) : new Uint16Array(c.verts * 4);
+  if (c.bld) {
+    if (c.bld.reduce((a, r) => a + r[2], 0) !== idx.length / 3) throw new Error(`encode: triangles without a building in chunk ${c.cx},${c.cz}`);
+    const u = undouble({ pos, col, ext, idx, bld: c.bld });
+    ({ pos, col, ext, idx } = u); c.bld = u.bld; c.verts = u.verts;
+    for (const k of Object.keys(u.stats)) doubled[k] = (doubled[k] || 0) + u.stats[k];
+  }
   const n = c.verts;
   // building (footprint id) per triangle, from build.py's contiguous runs [id, triStart, triCount]
   const nT = idx.length / 3;
@@ -139,4 +147,5 @@ meta.mesh = {
 meta.footprints = { file: 'buildings/footprints.bin.gz', bytes: fpBytes };
 meta.totalBytes = gz.length + fpBytes;
 fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify(meta, null, 1));
+console.log("doubled walls:", JSON.stringify(doubled));
 console.log(JSON.stringify({ chunks: chunks.length, tris: totalTris, verts: totalVerts, meshopt: file.length, gz: gz.length, footprints: fpBytes }));

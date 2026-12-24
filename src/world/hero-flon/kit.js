@@ -66,9 +66,10 @@ export class Kit {
       const w = up ? [p[0], p[2]] : [p[0] * tx + p[2] * tz, p[1]];
       P.uv1.push(w[0], w[1]);
       if (mat === 'paint') { const t = this.atlas ? this.atlas(p) : WHITE_UV; P.uv.push(t[0], t[1]); }
-      // shop glazing: uv = (metres along the wall, −1e5·(kind + 1) − metres above the shop floor) for the
-      // interior mapping of the glass material (index.js); other glass keeps the world-metre uv (|v| < 5e4)
-      else if (mat === 'glass' && this.shop && !up) P.uv.push(w[0], -1e5 * (this.shop.kind + 1) - Math.max(0, p[1] - this.shop.floor));
+      // shop glazing: uv = (metres along the wall, −2000 − 100·kind − metres above the shop floor) for the interior mapping
+      // of the glass material (index.js); other glass keeps the world-metre uv (v > −1500). (w17: it was −1e5·(kind + 1),
+      // which leaves a height only 1-3 cm of precision: lamps, shelves and pictures behind the glass were torn to streaks)
+      else if (mat === 'glass' && this.shop && !up) P.uv.push(w[0], -2000 - 100 * this.shop.kind - Math.max(0, p[1] - this.shop.floor));
       else P.uv.push(w[0], w[1]);
     }
   }

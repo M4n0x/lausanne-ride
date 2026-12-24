@@ -460,7 +460,7 @@ export function risers(cell) {
         const p = at(u0), r = at(u1), e = 1e-9;
         const a0 = planeHeight(cell.h, o0, p[0], p[1] - e), a1 = planeHeight(cell.h, o0, r[0], r[1] - e);
         const b0 = planeHeight(cell.h, o1, p[0], p[1] - e), b1 = planeHeight(cell.h, o1, r[0], r[1] - e);
-        if (Math.max(Math.abs(a0 - b0), Math.abs(a1 - b1)) < 0.02) continue;
+        if (Math.max(Math.abs(a0 - b0), Math.abs(a1 - b1)) < 0.001) continue; // (w17; it was 2 cm)
         // hidden: a wall stands here from below the low ground to above the high ground
         if (l.cover.some((c) => hides(c, um, a0, b0, a1, b1))) continue;
         const face = (p, a0, b0, r, a1, b1) => {

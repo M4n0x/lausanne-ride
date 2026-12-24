@@ -138,7 +138,9 @@ reality stay rideable while buildings stay solid:
 
 `npm test` (test/buildings.test.js) checks the 500 solid probes, seams, decks and known passages.
 
-encode.mjs quantizes positions to u16 (1 cm, chunk origin), packs u into the 4th component, adds the `ext` stream,
+encode.mjs first removes walls that lie in the same place (`undouble.mjs`: swissBUILDINGS3D builds blocks from parts, and two parts on
+one line each bring their wall; 15,000 m² were there twice and flickered where one had windows and the other had none). Then it
+quantizes positions to u16 (1 cm, chunk origin), packs u into the 4th component, adds the `ext` stream,
 `reorderMesh` + meshopt vertex/index codecs, gzip. Runtime decodes with
 `three/addons/libs/meshopt_decoder.module.js` (one mesh + one shared material per chunk).
 

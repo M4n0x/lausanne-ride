@@ -8,6 +8,7 @@ import { Events } from '../src/core/events.js';
 import { CONFIG } from '../src/core/config.js';
 import buildingsLayer from '../src/world/buildings/index.js';
 import { parseFootprints, FOOTPRINTS_FILE } from '../src/world/buildings/colliders.js';
+import { undouble } from '../pipeline/buildings/undouble.mjs';
 import { parseRoofs, dressRoofs, roofEdges, ROOF, PART, ROOF_FILE, ORIGIN } from '../src/world/buildings/roofs.js';
 
 const file = new URL(`../public/data/${ROOF_FILE}`, import.meta.url);
@@ -98,7 +99,7 @@ test('roofs: tiles are measured from a corner of the same roof', async () => {
     const { position: P, aCol: C, aExt: X, aU: U } = g.full.attributes, I = g.full.index.array, m = g.mesh?.matrixWorld ?? new THREE.Matrix4();
     for (let t = 0; t < I.length; t += 3) {
       const v = [I[t], I[t + 1], I[t + 2]];
-      if (C.getW(v[0]) >> 6 !== 0 || X.getY(v[0]) & 2048 || !(X.getZ(v[0]) >= 1) || X.getX(v[0]) >= 5000) continue;   // a wall, a shed, no material, own coordinates
+      if (C.array[4 * v[0] + 3] >> 6 !== 0 || X.getY(v[0]) & 2048 || !(X.getZ(v[0]) >= 1) || X.getX(v[0]) >= 5000) continue;   // a wall, a shed, no material, own coordinates
       v.forEach((i, k) => p[k].fromBufferAttribute(P, i).applyMatrix4(m));
       n.crossVectors(e.subVectors(p[1], p[0]), new THREE.Vector3().subVectors(p[2], p[0]));
       if (n.length() < 0.02 || Math.abs(n.y) > 0.9976 * n.length()) continue;   // flat: always laid the same way
@@ -192,4 +193,50 @@ test('roofs: dormers end in the roof behind them, not past its ridge', async () 
     }
   }
   assert.ok(bad.length < 0.02 * n, `${bad.length} of ${n}: ${bad.slice(0, 10).join(' ')}`);
+});
+
+// ---- walls that lie in the same place (pipeline/buildings/undouble.mjs, wave 17)
+test('undouble: the wall with windows stays, the plain one behind it is cut off along its edge', () => {
+  // seen from the south (+z): a windowed wall 10 m wide, a plain one 14 m wide in the same place, a third one 10 cm further back
+  const wall = (x0, x1, z, info, flags) => ({ pos: [x0, 0, z, 0, x1, 0, z, x1 - x0, x1, 8, z, x1 - x0, x0, 8, z, 0], col: [0, 1, 2, 3].flatMap(() => [200, 200, 200, info]), ext: [0, 0, 800, 800].flatMap((v) => [10000 + v, flags, 160, 0]) });
+  const W = [wall(0, 14, 0, 2 << 6, 0), wall(2, 12, 0, 1 << 6, 4096 | 300), wall(0, 14, -0.1, 2 << 6, 0)];
+  const c = { pos: Float32Array.from(W.flatMap((w) => w.pos)), col: Uint8Array.from(W.flatMap((w) => w.col)), ext: Uint16Array.from(W.flatMap((w) => w.ext)), idx: Uint32Array.from([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11]), bld: [[5, 0, 6]] };
+  const out = undouble(c), m2 = [0, 0, 0];
+  for (let t = 0; t < out.idx.length; t += 3) {
+    const v = [0, 1, 2].map((k) => 4 * out.idx[t + k]), [ax, ay] = [out.pos[v[1]] - out.pos[v[0]], out.pos[v[1] + 1] - out.pos[v[0] + 1]], [bx, by] = [out.pos[v[2]] - out.pos[v[0]], out.pos[v[2] + 1] - out.pos[v[0] + 1]];
+    assert.ok(ax * by - ay * bx > 0, 'still faces south');
+    m2[out.pos[v[0] + 2] < -0.05 ? 2 : out.col[v[0] + 3] >> 6 === 1 ? 1 : 0] += (ax * by - ay * bx) / 2;
+    for (const o of v) { assert.ok(Math.abs(out.pos[o + 3] - (out.pos[o] - (out.col[o + 3] >> 6 === 1 ? 2 : 0))) < 1e-4, 'metres along the wall'); assert.ok(Math.abs(out.ext[o] - 10000 - out.pos[o + 1] * 100) <= 1, 'metres above the street'); }
+  }
+  assert.ok(Math.abs(m2[1] - 80) < 1e-3 && Math.abs(m2[2] - 112) < 1e-3, `${m2}`);
+  assert.ok(m2[0] > 32 && m2[0] < 32.5, `plain wall ${m2[0]} m² beside the windows`);
+  assert.deepEqual(out.bld, [[5, 0, out.idx.length / 3]]);
+  // the same wall twice: one of them
+  const twice = undouble({ ...c, idx: Uint32Array.from([0, 1, 2, 0, 2, 3, 1, 2, 3, 1, 3, 0]), bld: [[5, 0, 4]] });
+  assert.equal(twice.idx.length, 6);
+});
+
+test('walls: no wall lies over another one of the same building', async () => {
+  const S = 1.5, TOL = 0.02, seen = new Map();
+  let all = 0, twice = 0;
+  for (const [id, tris] of await drawn()) {
+    seen.clear();
+    tris.forEach((T, t) => {
+      if (T[9] === 0) return;
+      const ux = T[3] - T[0], uy = T[4] - T[1], uz = T[5] - T[2], vx = T[6] - T[0], vy = T[7] - T[1], vz = T[8] - T[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz);
+      if (l < 0.004 || Math.abs(ny) > 0.05 * l) return;
+      const ax = Math.abs(nx) > Math.abs(nz), A = ax ? 2 : 0, C = ax ? 0 : 2, side = (ax ? 2 : 0) + ((ax ? nx : nz) > 0 ? 1 : 0);
+      cells([[T[A], T[1]], [T[3 + A], T[4]], [T[6 + A], T[7]]], S, (i, j) => {
+        const a = (i + 0.5) * S - T[A], y = (j + 0.5) * S - T[1], ua = T[3 + A] - T[A], va = T[6 + A] - T[A], det = ua * vy - va * uy;
+        if (Math.abs(det) < 1e-6) return;
+        const u = (a * vy - va * y) / det, w = (ua * y - a * uy) / det, c = T[C] + u * (T[3 + C] - T[C]) + w * (T[6 + C] - T[C]), k = ((i + 5000) * 4000 + j) * 4 + side, L = seen.get(k);
+        all++;
+        if (!L) seen.set(k, [c]); else { if (L.some((o) => Math.abs(o - c) < TOL)) twice++; L.push(c); }
+      });
+    });
+  }
+  assert.ok(all * S * S > 3e6, `${all * S * S} m² of walls`);
+  // was 0.39 %; what is left stands 1 to 2 cm apart at a slight angle and looks alike
+  assert.ok(twice / all < 0.0015, `${(twice * S * S).toFixed(0)} of ${(all * S * S).toFixed(0)} m² of walls lie over another one`);
 });

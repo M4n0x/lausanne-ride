@@ -134,6 +134,7 @@ export function chunkEdgeError(hf, cx, cz, steps = LOD_STEPS, lake = null) {
 }
 
 const STEEP = 0.75; // normal y under which a triangle beside a wall is a face of its own
+const SLIT = 1e-3; // m: a step from here on gets a face (w17; it was 2 cm, and lines of sky stood in the paving)
 const CORNERS = [[0, 0], [1, 0], [0, 1], [1, 1]]; // A, B, C, D (fx, fz)
 // grid edges of a cell: corner, corner, neighbour cell (di, dj)
 const EDGES = [[0, 1, 0, -1], [0, 2, -1, 0], [2, 3, 0, 1], [1, 3, 1, 0]];
@@ -152,10 +153,12 @@ function cutPieces(hf, i0, j0, i1, j1) {
   /** Vertical face between (x0, z0) and (x1, z1), from the low to the high profile, seen from (nx, nz). */
   const wall = (x0, z0, l0, h0, x1, z1, l1, h1, nx, nz) => {
     if ((x1 - x0) * nz - (z1 - z0) * nx < 0) { [x0, z0, l0, h0, x1, z1, l1, h1] = [x1, z1, l1, h1, x0, z0, l0, h0]; }
-    const a = vertex(x0, l0, z0, nx, 0, nz), b = vertex(x1, l1, z1, nx, 0, nz);
-    const c = vertex(x1, h1, z1, nx, 0, nz), d = vertex(x0, h0, z0, nx, 0, nz);
-    if (h1 - l1 > 1e-3) fill.push(a, b, c);
-    if (h0 - l0 > 1e-3) fill.push(a, c, d);
+    const ny = Math.max(h0 - l0, h1 - l1) < 0.05 ? 1 : 0; // a low step looks like the ground it is in, not like a bank
+    if (ny) nx = nz = 0;
+    const a = vertex(x0, l0, z0, nx, ny, nz), b = vertex(x1, l1, z1, nx, ny, nz);
+    const c = vertex(x1, h1, z1, nx, ny, nz), d = vertex(x0, h0, z0, nx, ny, nz);
+    if (h1 - l1 > SLIT) fill.push(a, b, c);
+    if (h0 - l0 > SLIT) fill.push(a, c, d);
   };
   /** Height of cell k's surface on the edge p–r at t, on the piece the edge has at tm. */
   const onEdge = (cell, k, p, r, t, tm) => {
@@ -212,7 +215,7 @@ function cutPieces(hf, i0, j0, i1, j1) {
         const a0 = onEdge(cell, k, p, r, t0, tm), a1 = onEdge(cell, k, p, r, t1, tm);
         const b0 = onEdge(other, nk, q0, q1, t0, tm), b1 = onEdge(other, nk, q0, q1, t1, tm);
         const d0 = a0 - b0, d1 = a1 - b1;
-        if (Math.max(Math.abs(d0), Math.abs(d1)) < 0.02) continue;
+        if (Math.max(Math.abs(d0), Math.abs(d1)) < SLIT) continue;
         const X = (t) => ci + p[0] + (r[0] - p[0]) * t, Z = (t) => cj + p[1] + (r[1] - p[1]) * t;
         const part = (ta, ya, za, tb, yb, zb) => { // this cell's profile y, the neighbour's z
           const s = ya + yb > za + zb ? 1 : -1; // seen from the lower cell
