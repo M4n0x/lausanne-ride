@@ -103,6 +103,8 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
   With `--inside` it finds openings in walls, through which one sees out behind a building;
   `tools/see-through.mjs` does the same for the cathedral's model without a browser.
   `tools/wall-mounts.mjs` checks that every street-name plate and lantern hangs on a wall.
+- **No flicker:** `node tools/speckle-scan.mjs --url <url> --out <dir>` draws every view twice, 3 mm apart. A real detail
+  hardly changes; a pattern finer than the screen, or two surfaces in the same place, changes completely.
 
 `ARCHITECTURE.md` is the contract the agents worked from. `reports/` holds their reports.
 

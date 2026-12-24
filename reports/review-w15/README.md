@@ -25,7 +25,7 @@ The patches some reports mention are all applied and not kept here, except `wall
 | Blank façade panels | 147,000 m² | 59,000 m² |
 | Plates and lanterns without a wall behind them | not measured | 0 of 789 |
 | Walls whose back ended over the ground behind them | 4.1 of 23.3 km (found at the end of wave 17) | 0 |
-| Tests | 397 | 455 |
+| Tests | 397 | 456 |
 
 The bridge numbers include two footbridges that end on roof terraces, where nobody rides off (4 % of the points).
 
@@ -33,7 +33,8 @@ The bridge numbers include two footbridges that end on roof terraces, where nobo
 
 - **Light:** sun, sky, clouds and shadows set against photos; roofs and walls as bright and as warm as in the aerial picture.
 - **Buildings:** façades by period, chimneys, dormers and the 194 flat roofs that were missing; churches with their windows;
-  houses that were open at the back are closed; no roof hangs over nothing any more.
+  houses that were open at the back are closed; no roof hangs over nothing any more. Roof tiles are clean rows: they were measured
+  from the middle of the map, and the further out a house stood, the more its roof turned into black and white grain.
 - **Ground:** streets and paths read the half-metre survey (`pipeline/terrain/surface.py`). Real slopes instead of 14 km of
   concrete walls that do not exist, and real walls where the survey shows them.
 - **Bridges:** 49 bridges and stairs on their surveyed line and at their measured width, with abutments and pavements that meet

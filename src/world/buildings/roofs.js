@@ -41,16 +41,22 @@ const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
 const RENDER_TONES = [[196, 188, 174], [176, 168, 155], [206, 200, 190], [160, 153, 143], [188, 172, 152]];
 const WOOD = [[122, 116, 106], [150, 140, 126], [96, 84, 74], [168, 160, 148]];
 
+// (w17) The shader lays tiles, seams and streaks along the slope of a roof, which it only knows to 3 parts in 10,000. Measured from
+// the middle of the map that is up to 40 cm: neighbouring pixels fell on different tiles, and every roof out at Ouchy was grain. So
+// each roof vertex carries a corner of its own building as origin, whole metres + ORIGIN, in two values a roof has no use for. The
+// blocks of the old town are one building of up to 300 m: from LONG metres on every slope brings a corner of its own.
+export const ORIGIN = 2000, LONG = 40;
+
 /** Triangle buffer that quads and triangles are pushed into: world positions, one look per face. */
 class Soup {
-  constructor() { this.pos = []; this.col = []; this.ext = []; this.idx = []; this.size = []; }
+  constructor() { this.pos = []; this.col = []; this.ext = []; this.idx = []; this.size = []; this.at = [0, 0]; }
   /** P: corners counter-clockwise from outside; look [code, r, g, b]; uv per corner (m); W, H of a window face. */
   face(P, look, size, uv = null, W = 0, H = 0) {
     const v0 = this.pos.length / 4;
     P.forEach((p, i) => {
-      this.pos.push(p[0], p[1], p[2], uv ? uv[i][0] : 0);
+      this.pos.push(p[0], p[1], p[2], uv ? uv[i][0] : this.at[0] / 100);
       this.col.push(look[1], look[2], look[3], this.seed);
-      this.ext.push(uv ? Math.round((uv[i][1] + 100) * 100) : 0, Math.min(1023, Math.round(W * 100)), look[0], Math.round(H * 100));
+      this.ext.push(uv ? Math.round((uv[i][1] + 100) * 100) : this.at[1], Math.min(1023, Math.round(W * 100)), look[0], Math.round(H * 100));
     });
     for (let i = 2; i < P.length; i++) { this.idx.push(v0, v0 + i - 1, v0 + i); this.size.push(size); }
   }
@@ -64,6 +70,7 @@ function buildParts(S, look, era) {
   for (const [i, p] of look.parts.entries()) {
     const o = [Math.sin(p.heading), -Math.cos(p.heading)], t = [-o[1], o[0]];   // outward (downslope), along
     const at = (a, out, y) => [p.x + t[0] * a + o[0] * out, y, p.z + t[1] * a + o[1] * out];
+    S.at = [Math.round(p.x) + ORIGIN, Math.round(p.z) + ORIGIN];
     const box = (w, d, y0, y1, side, top, size, uv = null) => {
       const a = w / 2, b = d / 2;
       for (const [q, r] of [[[-a, b], [a, b]], [[a, b], [a, -b]], [[a, -b], [-a, -b]], [[-a, -b], [-a, b]]]) {
@@ -119,13 +126,23 @@ function buildParts(S, look, era) {
 export function dressRoofs(part, looks) {
   const { c } = part, { pos, col, ext, idx } = part;
   const scale = c.scale, org = c.origin;
-  const owner = new Int32Array(c.verts).fill(-1);       // look index (building << 1 | flat) of a roof vertex
+  const owner = new Int32Array(c.verts).fill(-1);       // look of a roof vertex: a number per building, slope or flat, and origin
   const dup = [], outIdx = idx.slice(), again = new Map();
   const S = new Soup(), runs = [];
+  const corner = (v) => [0, 2].map((a) => Math.round(org[a] + pos[4 * v + a] * scale) + ORIGIN);
+  let keys = 0;
   for (const [id, t0, n] of c.bld || []) {
     const look = looks.get(id);
     if (!look) continue;
     let era = 0;
+    const at0 = corner(idx[t0 * 3]), key0 = keys, slopes = [];
+    keys += 2;
+    let x0 = 65535, x1 = 0, z0 = 65535, z1 = 0;
+    for (let k = t0 * 3; k < (t0 + n) * 3; k++) {
+      const x = pos[4 * idx[k]], z = pos[4 * idx[k] + 2];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    const long = Math.max(x1 - x0, z1 - z0) * scale > LONG;
     for (let k = t0 * 3; k < (t0 + n) * 3; k += 3) {
       const a = idx[k], b = idx[k + 1], d = idx[k + 2];
       if (col[4 * a + 3] >> 6 !== 0 || ext[4 * a + 1] & F_SHED) continue;
@@ -133,14 +150,22 @@ export function dressRoofs(part, looks) {
       const ux = pos[4 * b] - pos[4 * a], uy = pos[4 * b + 1] - pos[4 * a + 1], uz = pos[4 * b + 2] - pos[4 * a + 2];
       const vx = pos[4 * d] - pos[4 * a], vy = pos[4 * d + 1] - pos[4 * a + 1], vz = pos[4 * d + 2] - pos[4 * a + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const flat = Math.abs(ny) > FLAT_NY * Math.hypot(nx, ny, nz) ? 1 : 0, key = (id << 1) | flat;
+      const len = Math.hypot(nx, ny, nz), flat = Math.abs(ny) > FLAT_NY * len ? 1 : 0;
+      let key = key0 | flat, at = at0;
+      if (long && len > 0 && Math.abs(ny) <= 0.9976 * len) {      // facade.js: a slope. The one it belongs to: same direction, same plane, near
+        const X = pos[4 * a] * scale, Y = pos[4 * a + 1] * scale, Z = pos[4 * a + 2] * scale, x = nx / len, y = ny / len, z = nz / len;
+        let q = slopes.findLast((s) => s.flat === flat && x * s.x + y * s.y + z * s.z > 0.9998 && Math.hypot(X - s.X, Z - s.Z) < LONG
+          && Math.abs((X - s.X) * s.x + (Y - s.Y) * s.y + (Z - s.Z) * s.z) < 0.06);
+        if (!q) slopes.push(q = { flat, X, Y, Z, x, y, z, at: corner(a), key: keys++ });
+        ({ at, key } = q);
+      }
       const l = flat ? look.flat : look.pitched;
       for (let e = k; e < k + 3; e++) {
         let v = idx[e];
-        if (owner[v] >= 0 && owner[v] !== key) {        // shared by a slope and a flat part: its own vertex for each
-          const dk = v * 16384 + key;
+        if (owner[v] >= 0 && owner[v] !== key) {        // shared by a slope and a flat part, or by two slopes: its own vertex for each
+          const dk = v * 65536 + key;
           let w = again.get(dk);
-          if (w === undefined) { w = c.verts + dup.length; dup.push([v, l]); again.set(dk, w); }
+          if (w === undefined) { w = c.verts + dup.length; dup.push([v, l, at]); again.set(dk, w); }
           outIdx[e] = w;
           continue;
         }
@@ -148,6 +173,7 @@ export function dressRoofs(part, looks) {
         owner[v] = key;
         v *= 4;
         col[v] = l[1]; col[v + 1] = l[2]; col[v + 2] = l[3]; ext[v + 2] = l[0];
+        pos[v + 3] = at[0]; ext[v] = at[1];
       }
     }
     if (look.parts.length) {
@@ -161,10 +187,11 @@ export function dressRoofs(part, looks) {
   if (!nD && !nS) return part;
   const P = new Uint16Array(V * 4), C = new Uint8Array(V * 4), E = new Uint16Array(V * 4);
   P.set(pos); C.set(col); E.set(ext);
-  dup.forEach(([v, l], i) => {
+  dup.forEach(([v, l, at], i) => {
     const w = (c.verts + i) * 4;
     for (let k = 0; k < 4; k++) { P[w + k] = pos[4 * v + k]; C[w + k] = col[4 * v + k]; E[w + k] = ext[4 * v + k]; }
     C[w] = l[1]; C[w + 1] = l[2]; C[w + 2] = l[3]; E[w + 2] = l[0];
+    P[w + 3] = at[0]; E[w] = at[1];
   });
   const s0 = (c.verts + nD) * 4;
   for (let i = 0; i < nS * 4; i++) {

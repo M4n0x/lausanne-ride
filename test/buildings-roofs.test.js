@@ -8,7 +8,7 @@ import { Events } from '../src/core/events.js';
 import { CONFIG } from '../src/core/config.js';
 import buildingsLayer from '../src/world/buildings/index.js';
 import { parseFootprints, FOOTPRINTS_FILE } from '../src/world/buildings/colliders.js';
-import { parseRoofs, dressRoofs, roofEdges, ROOF, PART, ROOF_FILE } from '../src/world/buildings/roofs.js';
+import { parseRoofs, dressRoofs, roofEdges, ROOF, PART, ROOF_FILE, ORIGIN } from '../src/world/buildings/roofs.js';
 
 const file = new URL(`../public/data/${ROOF_FILE}`, import.meta.url);
 const load = async () => parseRoofs(await assets.loadBinary(ROOF_FILE));
@@ -84,6 +84,34 @@ test('roofs: the city layer stays within its triangle budget and every roof has 
   }
   assert.ok(bare / roofs < 0.01, `${bare} of ${roofs} roof vertices without a material`);
   assert.ok(L.stats.triangles < 580417 + 220000, `${L.stats.triangles}`);
+  L.dispose();
+});
+
+// (w17) The shader knows the direction of a slope to 3 parts in 10,000. With the middle of the map as origin, neighbouring pixels of a
+// roof out at Ouchy fell on tiles 40 cm apart: grain. So a roof brings a corner of its own as origin, the same for a whole triangle.
+test('roofs: tiles are measured from a corner of the same roof', async () => {
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 20000);
+  const ctx = { THREE, assets, scene: new THREE.Scene(), camera, config: CONFIG, quality: { shadows: true }, events: new Events(), state: 'loading', progress() {} };
+  const L = await buildingsLayer.load(ctx), p = [0, 1, 2].map(() => new THREE.Vector3()), n = new THREE.Vector3(), e = new THREE.Vector3();
+  let slopes = 0, split = 0, far = 0, worst = 0;
+  for (const g of L.groups) {
+    const { position: P, aCol: C, aExt: X, aU: U } = g.full.attributes, I = g.full.index.array, m = g.mesh?.matrixWorld ?? new THREE.Matrix4();
+    for (let t = 0; t < I.length; t += 3) {
+      const v = [I[t], I[t + 1], I[t + 2]];
+      if (C.getW(v[0]) >> 6 !== 0 || X.getY(v[0]) & 2048 || !(X.getZ(v[0]) >= 1) || X.getX(v[0]) >= 5000) continue;   // a wall, a shed, no material, own coordinates
+      v.forEach((i, k) => p[k].fromBufferAttribute(P, i).applyMatrix4(m));
+      n.crossVectors(e.subVectors(p[1], p[0]), new THREE.Vector3().subVectors(p[2], p[0]));
+      if (n.length() < 0.02 || Math.abs(n.y) > 0.9976 * n.length()) continue;   // flat: always laid the same way
+      slopes++;
+      if (v.some((i) => U.getX(i) !== U.getX(v[0]) || X.getX(i) !== X.getX(v[0]))) split++;
+      const d = Math.max(...p.map((q) => Math.hypot(U.getX(v[0]) - ORIGIN - q.x, X.getX(v[0]) - ORIGIN - q.z)));
+      if (d > 60) far++;
+      worst = Math.max(worst, d);
+    }
+  }
+  assert.ok(slopes > 100_000, `${slopes}`);
+  assert.equal(split, 0, `${split} of ${slopes} roof triangles with two origins`);
+  assert.ok(worst < 150 && far / slopes < 0.01, `${far} of ${slopes} roof triangles more than 60 m from their origin, the worst ${worst.toFixed(0)} m`);
   L.dispose();
 });
 

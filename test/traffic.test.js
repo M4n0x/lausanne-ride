@@ -9,6 +9,7 @@ import { vehicleMesh, busMesh, wheelMesh } from '../src/world/traffic/models.js'
 import { createTraffic, buildLanes, elPoint } from '../src/world/traffic/sim.js';
 import { addParkedColliders } from '../src/world/traffic/colliders.js';
 import { CollisionWorld } from '../src/physics/collision.js';
+import { slowness } from './yardstick.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -181,6 +182,7 @@ test('simulation: 150 cars, safe gaps, give way to the bike, < 1 ms per step', (
   assert.ok(sim.cars.length >= 140, `${sim.cars.length} cars spawned`);
   assert.ok(sim.cars.some((c) => c.bus), 'a bus on a trolleybus line');
   let total = 0, n = 0, minGap = Infinity;
+  const s0 = slowness();
   for (let i = 0; i < 60 * 60; i++) {
     const t0 = performance.now();
     sim.step(1 / 60, view);
@@ -192,7 +194,8 @@ test('simulation: 150 cars, safe gaps, give way to the bike, < 1 ms per step', (
       }
     }
   }
-  assert.ok(total / n < 1, `avg step ${(total / n).toFixed(3)} ms`);
+  const slow = (s0 + slowness()) / 2;
+  assert.ok(total / n / slow < 1, `avg step ${(total / n).toFixed(3)} ms on a machine ${slow.toFixed(1)} times slower`);
   assert.ok(minGap > -0.5, `cars overlap in a lane (min gap ${minGap.toFixed(2)} m)`);
   const moving = sim.cars.filter((c) => c.v > 1).length;
   assert.ok(moving > sim.cars.length * 0.4, `${moving}/${sim.cars.length} moving`);

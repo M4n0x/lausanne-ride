@@ -5,7 +5,7 @@
 // Per-vertex inputs (pipeline/buildings, see README "Facades"):
 //   aCol  u8 sRGB rgb + info (kind << 6 | seed6): kind 0 roof, 1 wall with windows, 2 plain wall, 3 stone
 //   aU    u16 (×0.01): windowed walls: bay units (integer bays per facade); other walls: metres along the
-//         facade; shed roofs: metres along the shed's long axis
+//         facade; shed roofs: metres along the shed's long axis; other roofs: see roofs.js ORIGIN (with aExt.x)
 //   aExt  u16 × 4: x = (v + 100) × 100, v = metres above the facade's street level (walls) / across the shed;
 //         y = flags: bay width cm (bits 0-9) | 1024 shopfront | 2048 shed roof | 4096 facade | 8192 tall
 //         (neo-Gothic) | 16384 balconies | 32768 stone/molasse material;
@@ -29,7 +29,7 @@
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
 import { uploadLayers } from '../../core/release.js';
-export const FACADE_CACHE_KEY = 'buildings-facade-v21';
+export const FACADE_CACHE_KEY = 'buildings-facade-v22';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse'];
 
 const VERT_HEAD = /* glsl */`
@@ -241,6 +241,7 @@ float bLamp = 0.0;         // passage ceiling lamps (emitted light)
 float bRough = -1.0;
 float bAO = 1.0;
 float bHgt = 0.0;          // relief (m) for the derivative bump
+vec2 bTilt = vec2(0.0);    // the same as a step to the next pixel right and up, for relief without jumps (roof tiles)
 vec3 bTanN = vec3(0.0, 0.0, 1.0);   // PBR normal-map sample (tangent space)
 float bUseN = 0.0;
 // ---- wall frame + coordinates (derivatives up front, outside branches)
@@ -814,8 +815,12 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   // ================================================================ roofs: material + the photo's pattern, tiles
   // metres along the eaves and down the slope. All of this stays inside the branch, walls don't pay for it; a triangle
   // is all roof or all wall, so the derivatives are sound here
-  vec2 bSl = normalize(bN.xz + 1e-4);
-  vec2 bUvR = vec2(dot(bP.xz, vec2(-bSl.y, bSl.x)), dot(bP.xz, bSl) / max(abs(bN.y), 0.3));
+  // measured from the building's own corner (roofs.js ORIGIN): bSl is only good to 3e-4, times 1000 m that is two rows of tiles.
+  // A flat roof has no direction to speak of: always the same one
+  vec2 bSl = abs(bN.y) > 0.9976 ? vec2(0.0, 1.0) : normalize(bN.xz + 1e-6);
+  vec2 bO = vBU > 1.0 && vBV < -50.0 ? floor(vec2(vBU, vBV + 100.0) * 100.0 + 0.5) - 2000.0 : vec2(0.0);
+  vec2 bUvR = vec2(dot(bP.xz - bO, vec2(-bSl.y, bSl.x)), dot(bP.xz - bO, bSl) / max(abs(bN.y), 0.3));
+  if (vBV > -50.0) bUvR.x = vBU;   // chimneys and dormers bring their own
   vec2 bFwR = fwidth(bUvR);
   // ---- orthophoto (roofs): the pixel over the mean of its surroundings
   vec2 bPr = bP.xz + uBLean * vBR;
@@ -838,7 +843,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   }
   if (vBM > 0.5) {
     // copper spire: green patina, darker run-off streaks
-    float ua = dot(bP.xz, vec2(-bSl.y, bSl.x));
+    float ua = bUvR.x;
     float pn = bNoise(vec2(ua * 2.0, bP.y * 0.4));
     float st = bNoise(vec2(ua * 6.0, bP.y * 0.05));
     bAlbedo = mix(bLin(vec3(0.44, 0.64, 0.56)), bLin(vec3(0.30, 0.46, 0.41)), pn) * (1.0 - 0.25 * smoothstep(0.5, 0.9, st));
@@ -895,7 +900,10 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       float gap = bLines(qx, 0.07, fq.x);
       // the lower edge of a row stands 12 mm proud and shades the next one
       bAlbedo *= (1.0 - 0.42 * bLines(q.y, 0.13, fq.y) * (1.0 - smoothstep(0.6, 1.4, fq.y))) * (1.0 - 0.22 * gap * fade);
-      bHgt = (fract(q.y) * 0.012 + (h - 0.5) * 0.005) * fade * step(abs(bN.y), 0.995);
+      // every tile lies a little askew: up to 2 degrees each way, all of it as one. (w17: it used to be a height with a 12 mm jump at
+      // each row; the jump fell on single pixels and turned them to the sun or into the shade: grain on every roof against the light)
+      vec2 skew = vec2(fract(h * 17.3) - 0.5, h - 0.5) * 0.014 * (1.0 - smoothstep(0.2, 0.5, max(fq.x, fq.y))) * step(abs(bN.y), 0.995);
+      bTilt = vec2(dot(dFdx(bUvR), skew), dot(dFdy(bUvR), skew)) / 0.19;
       }
     } else if (bRoof > 2.5 && bRoof < 3.5 || (bRoof > 4.5 && abs(bN.y) < 0.97)) {
       bAlbedo *= 1.0 - 0.3 * bLines(bUvR.x / 0.6, 0.06, bFwR.x / 0.6) * (1.0 - smoothstep(0.3, 1.0, bFwR.x / 0.6));   // standing seams
@@ -967,10 +975,10 @@ const FRAG_NORMAL = /* glsl */`
     vec3 tn = bTanN; tn.xy *= 0.8;
     nW = normalize(T * tn.x + B * tn.y + nW * tn.z);
   }
-  if (bKind > 0.5 || bHgt > 0.0) {
+  if (bKind > 0.5 || bHgt > 0.0 || bTilt != vec2(0.0)) {
     // limit the relief slope to ~0.5 per pixel: a 1-px step otherwise tilts the normal by up to 70 degrees
     // and the 2x2-quad derivatives turn thin features into bright dotted lines
-    vec2 dH = vec2(dFdx(bHgt), dFdy(bHgt));
+    vec2 dH = vec2(dFdx(bHgt), dFdy(bHgt)) + bTilt;
     float bPx = max(length(bDx), length(bDy));
     // and a step much smaller than a pixel lands in one half of a quad only: zigzag lines along cornices and string
     // courses from about 30 m on, so the relief fades out as the pixels grow

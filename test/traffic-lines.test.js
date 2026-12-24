@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { TYPES, BUS, BUS_DBL, BUS_SOLO, BUS_SECTIONS, BELLOWS, isBus, parseNetwork, parseLines } from '../src/world/traffic/format.js';
 import { busMesh, poleMesh } from '../src/world/traffic/models.js';
 import { createTraffic, busDoors } from '../src/world/traffic/sim.js';
+import { slowness } from './yardstick.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJSON = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -38,6 +39,7 @@ test('lines: timetable buses follow their route, stop, open doors, dwell 15–30
   const view = { x: -60, z: -590 }; // St-François
   const dwell = new Map(), doorsSeen = new Set(), offRoute = [];
   let maxBuses = 0, minGap = Infinity, total = 0, n = 0;
+  const s0 = slowness();
   for (let i = 0; i < 60 * 240; i++) {
     const t0 = performance.now();
     sim.step(1 / 60, view);
@@ -62,7 +64,8 @@ test('lines: timetable buses follow their route, stop, open doors, dwell 15–30
   assert.ok(doorsSeen.size >= 4, `${doorsSeen.size} buses opened their doors`);
   assert.deepEqual(offRoute, [], 'buses stay on their line');
   assert.ok(minGap > -0.05, `no overlap (min gap ${minGap.toFixed(2)})`);
-  assert.ok(total / n < 1, `${(total / n).toFixed(3)} ms per step`);
+  const slow = (s0 + slowness()) / 2;
+  assert.ok(total / n / slow < 1, `${(total / n).toFixed(3)} ms per step on a machine ${slow.toFixed(1)} times slower`);
 });
 
 test('busDoors: kerb-side door centres along every section', () => {
