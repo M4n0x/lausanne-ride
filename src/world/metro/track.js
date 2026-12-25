@@ -20,6 +20,7 @@ export class Track {
     }
     this.length = this.s[n - 1];
     this.stops = (t.stops || []).map((q) => ({ name: q.name, s: Math.min(Math.max(q.s, 0), this.length) }));
+    this.masts = t.masts ?? null;   // tram: [[s, m to the right of the track], ...]
     this._hint = 0;
   }
 

@@ -3,7 +3,7 @@
   {
    "name": "OpenStreetMap (Overpass, shop/amenity/tourism/office/craft/healthcare/leisure POIs)",
    "licence": "ODbL 1.0, © OpenStreetMap contributors",
-   "count": 1461
+   "count": 1462
   },
   {
    "name": "Overture Maps places 2026-12-16 (gap filling)",
@@ -106,7 +106,7 @@
   "note": "Logos are trademarks of their owners, shown only to depict the real shops. Source and licence of each file: pipeline/signs/logos/SOURCES.md",
   "shops": {
    "migros": [
-    10,
+    8,
     0
    ],
    "amavita": [
@@ -114,6 +114,10 @@
     0
    ],
    "coop": [
+    6,
+    0
+   ],
+   "k-kiosk": [
     6,
     0
    ],
@@ -133,9 +137,9 @@
     5,
     0
    ],
-   "bcv": [
-    4,
-    0
+   "ateapic": [
+    0,
+    4
    ],
    "benu": [
     4,
@@ -149,19 +153,19 @@
     4,
     0
    ],
-   "holy-cow": [
+   "swisscom": [
     4,
     0
    ],
-   "k-kiosk": [
-    4,
+   "bcv": [
+    3,
     0
-   ],
-   "ateapic": [
-    0,
-    3
    ],
    "christ": [
+    3,
+    0
+   ],
+   "holy-cow": [
     3,
     0
    ],
@@ -189,27 +193,15 @@
     3,
     0
    ],
-   "swisscom": [
-    3,
-    0
-   ],
    "update fitness": [
     0,
     3
-   ],
-   "aldi": [
-    2,
-    0
    ],
    "amplifon": [
     2,
     0
    ],
    "baechli": [
-    2,
-    0
-   ],
-   "bongenie": [
     2,
     0
    ],
@@ -245,6 +237,10 @@
     2,
     0
    ],
+   "hm": [
+    2,
+    0
+   ],
    "lidl": [
     2,
     0
@@ -252,6 +248,10 @@
    "longchamp": [
     2,
     0
+   ],
+   "pharmacie populaire": [
+    0,
+    2
    ],
    "salt": [
     2,
@@ -274,6 +274,10 @@
     0
    ],
    "afflelou": [
+    1,
+    0
+   ],
+   "aldi": [
     1,
     0
    ],
@@ -313,6 +317,10 @@
     1,
     0
    ],
+   "beldona": [
+    1,
+    0
+   ],
    "benetton": [
     1,
     0
@@ -320,6 +328,10 @@
    "bershka": [
     1,
     0
+   ],
+   "best western": [
+    0,
+    1
    ],
    "blue-tomato": [
     1,
@@ -330,6 +342,10 @@
     0
    ],
    "bompard": [
+    1,
+    0
+   ],
+   "bongenie": [
     1,
     0
    ],
@@ -445,10 +461,6 @@
     1,
     0
    ],
-   "hm": [
-    1,
-    0
-   ],
    "hunkemoller": [
     1,
     0
@@ -505,6 +517,10 @@
     1,
     0
    ],
+   "le cercle du thé": [
+    0,
+    1
+   ],
    "lebara": [
     1,
     0
@@ -549,7 +565,7 @@
     1,
     0
    ],
-   "migros-bank": [
+   "marionnaud": [
     1,
     0
    ],
@@ -585,6 +601,10 @@
     1,
     0
    ],
+   "ouranos": [
+    0,
+    1
+   ],
    "pain-quotidien": [
     1,
     0
@@ -593,13 +613,13 @@
     1,
     0
    ],
+   "payot": [
+    0,
+    1
+   ],
    "petit-bateau": [
     1,
     0
-   ],
-   "pharmacie populaire": [
-    0,
-    1
    ],
    "pharmacieplus": [
     1,
@@ -645,10 +665,6 @@
     1,
     0
    ],
-   "sandro": [
-    1,
-    0
-   ],
    "snipes": [
     1,
     0
@@ -660,10 +676,6 @@
    "subway": [
     1,
     0
-   ],
-   "sushi shop": [
-    0,
-    1
    ],
    "swarovski": [
     1,
@@ -737,23 +749,23 @@
  },
  "atlas": "SDF glyph atlas baked from the fonts above (pipeline/signs/build.py)",
  "brands": {
-  "migros": 10,
+  "migros": 9,
   "amavita": 6,
   "coop": 6,
+  "k kiosk": 6,
   "paillasse": 6,
   "mcdonald's": 5,
-  "denner": 5,
-  "k kiosk": 5,
+  "denner": 4,
   "la-poste": 4,
+  "swisscom": 4,
   "caritas": 4,
-  "benu": 4,
   "ateapic": 4,
+  "benu": 4,
   "bcv": 3,
+  "mccafé": 3,
   "interdiscount": 3,
   "sunrise": 3,
-  "mccafé": 3,
   "starbucks": 3,
-  "swisscom": 3,
   "update fitness": 3,
   "sun store": 3,
   "christ": 3,
@@ -768,31 +780,29 @@
   "pharmacie populaire": 2,
   "bucherer": 2,
   "holy-cow": 2,
-  "longchamp": 2,
   "baechli": 2,
+  "longchamp": 2,
   "zadig-voltaire": 2,
-  "bongenie": 2,
-  "jack-jones": 2,
   "boss": 2,
   "banque cantonale vaudoise": 2,
-  "sun-store": 2,
+  "h&m": 2,
   "claire's": 2,
+  "sun-store": 2,
   "fooby": 2,
   "amplifon": 2,
   "dosenbach": 2,
   "fust": 2,
-  "pkz": 2,
-  "aldi": 2,
   "lidl": 2,
   "holy cow!": 2,
   "wir": 1,
   "migros bank": 1,
   "subway": 1,
   "avis": 1,
+  "ochsner sport": 1,
   "le pain quotidien": 1,
   "transa": 1,
+  "five-guys": 1,
   "pathé": 1,
-  "brezelkönig": 1,
   "marionnaud": 1,
   "let's go fitness": 1,
   "crédit agricole": 1,
@@ -811,17 +821,20 @@
   "douglas": 1,
   "falconeri": 1,
   "petit-bateau": 1,
+  "bongenie": 1,
   "victorinox": 1,
   "promod": 1,
   "swatch": 1,
   "esprit": 1,
   "swarovski": 1,
   "tissot": 1,
+  "jack-jones": 1,
   "moxy": 1,
   "activ fitness": 1,
   "baloise": 1,
   "kfc": 1,
   "flying-tiger": 1,
+  "payot": 1,
   "we": 1,
   "snipes": 1,
   "manor": 1,
@@ -841,10 +854,10 @@
   "blue-tomato": 1,
   "läderach": 1,
   "tally weijl": 1,
+  "kuoni": 1,
   "vero-moda": 1,
   "mobilezone": 1,
   "foot-locker": 1,
-  "kuoni": 1,
   "levis": 1,
   "depot": 1,
   "mango": 1,
@@ -857,7 +870,6 @@
   "bang-olufsen": 1,
   "raiffeisen": 1,
   "calida": 1,
-  "rituals": 1,
   "chicoree": 1,
   "armani": 1,
   "otto's": 1,
@@ -869,11 +881,13 @@
   "polestar": 1,
   "dior": 1,
   "kookai": 1,
-  "h&m": 1,
+  "pkz": 1,
   "fielmann": 1,
   "zara": 1,
+  "rituals": 1,
   "c&a": 1,
   "visilab": 1,
+  "aldi": 1,
   "optic 2000": 1,
   "hertz": 1,
   "nature-decouvertes": 1,
@@ -885,8 +899,7 @@
   "afflelou": 1,
   "ibis": 1,
   "kiehls": 1,
-  "five-guys": 1,
-  "fnac": 1,
+  "ouranos": 1,
   "pimkie": 1,
   "hunkemoller": 1,
   "jld": 1,
@@ -894,5 +907,5 @@
   "sandro": 1,
   "maje": 1
  },
- "pois": 2351
+ "pois": 2350
 }

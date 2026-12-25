@@ -1,13 +1,14 @@
 // Swiss road markings (SSV ch. 6) laid out by pipeline/roads/markings.py (markings.json.gz), draped here
 // into the shared `markings` geometry group (vertex colour = paint; the road shader wears it).
 //   lines   [colour, width, dash, gap, wayId, x0, z0, ...]    glyphs [type, x, z, dx, dz, length, width, colour, wayId]
+//   type: bike, barrow, arrow…, tooth, tri, a word in capitals or digits, cheq<columns>a|b (the edge of a raised crossing)
 //   strips  [wayId, colour, x, z of the left edge, x, z of the right edge, ...]
 // Glyphs are drawn in their own frame: u across (−0.5..0.5 of the width, + = right of the reading
 // direction), v along (0 = the end nearest the driver .. 1 of the length). Lettering is elongated the way
 // road text is, so strokes are defined in glyph units and stretched with it.
 import { OFF, LV, PAINT_UP, COLORS, waySeed } from './build.js';
 
-// paint colours: white, yellow, blue (zone bleue), red (cycle lanes across junctions), beige (strips in the middle of a street); filled on first use (build.js imports this module
+// paint colours: white, yellow, blue (zone bleue), red (cycle lanes across junctions), beige (strips in the middle of a street), concrete (slabs at bus stops); filled on first use (build.js imports this module
 // before its own COLORS exist)
 const PAINT = [];
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -28,10 +29,21 @@ const FONT = {
   X: [R([[0, 0], [1, 1]]), R([[0, 1], [1, 0]])],
   I: [R([[0.5, 0], [0.5, 1]])],
   P: [R([[0, 0], [0, 1], [0.8, 1], [1, 0.86], [1, 0.62], [0.8, 0.48], [0, 0.48]])],
+  C: [R([[1, 0.84], [0.84, 1], [0.16, 1], [0, 0.84], [0, 0.16], [0.16, 0], [0.84, 0], [1, 0.16]])],
+  G: [R([[1, 0.84], [0.84, 1], [0.16, 1], [0, 0.84], [0, 0.16], [0.16, 0], [0.84, 0], [1, 0.16], [1, 0.45], [0.55, 0.45]])],
+  L: [R([[0, 1], [0, 0], [1, 0]])],
+  V: [R([[0, 1], [0.5, 0], [1, 1]])],
+  K: [R([[0, 0], [0, 1]]), R([[1, 1], [0, 0.42]]), R([[0.3, 0.6], [1, 0]])],
+  H: [R([[0, 0], [0, 1]]), R([[1, 0], [1, 1]]), R([[0, 0.52], [1, 0.52]])],
+  R: [R([[0, 0], [0, 1], [0.8, 1], [1, 0.86], [1, 0.62], [0.8, 0.48], [0, 0.48]]), R([[0.5, 0.48], [1, 0]])],
+  Y: [R([[0, 1], [0.5, 0.45], [1, 1]]), R([[0.5, 0.45], [0.5, 0]])],
   2: [R([[0, 0.84], [0.16, 1], [0.84, 1], [1, 0.84], [1, 0.62], [0, 0], [1, 0]])],
   3: [R([[0, 0.84], [0.16, 1], [0.84, 1], [1, 0.84], [1, 0.64], [0.84, 0.53], [0.36, 0.53]]), R([[0.84, 0.53], [1, 0.42], [1, 0.16], [0.84, 0], [0.16, 0], [0, 0.16]])],
   0: [R([[0.18, 0], [0.82, 0], [1, 0.16], [1, 0.84], [0.82, 1], [0.18, 1], [0, 0.84], [0, 0.16], [0.18, 0]])],
 };
+
+/** Is there a shape for every letter of a painted word? */
+export const canPaint = (word) => [...word].every((c) => FONT[c]);
 
 /** Text -> strokes in the glyph's unit frame (u −0.5..0.5, v 0..1). */
 function textStrokes(s) {
@@ -93,6 +105,17 @@ function arrowShapes(code) {
   return polys.map((p) => p.map(([u, v]) => [u, v / ARROW_L]));
 }
 const ARROWS = {};
+
+/** 6.31, the edge of a raised crossing: `n` columns in two rows of squares, every other one white; the far row starts with one if `first` is 0. */
+export function chequers(n, first) {
+  const out = [];
+  for (let k = 0; k < n; k++) for (const row of [0, 1]) {
+    if ((k + row + first) % 2) continue;
+    const u0 = k / n - 0.5, u1 = (k + 1) / n - 0.5, v0 = row ? 0 : 0.5;
+    out.push([[u0, v0], [u1, v0], [u1, v0 + 0.5], [u0, v0 + 0.5]]);
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------------------- draping
 const nrm = { x: 0, y: 1, z: 0 };
@@ -323,7 +346,8 @@ function drawGlyph(geo, hf, type, x, z, dx, dz, len, wid, color, level = 6) {
     const shapes = ARROWS[code] || (ARROWS[code] = arrowShapes(code));
     // arrow u is in metres: scale by 1/width so W() maps it back
     polys(shapes.map((p) => p.map(([u, v]) => [u / wid * Math.min(1, wid / 0.9), v])));
-  } else if (type === 'tooth') polys([[[-0.5, 0], [0.5, 0], [0, 1]]]);
+  } else if (type.startsWith('cheq')) polys(chequers(parseInt(type.slice(4), 10), type.endsWith('b') ? 1 : 0));
+  else if (type === 'tooth') polys([[[-0.5, 0], [0.5, 0], [0, 1]]]);
   else if (type === 'tri') {
     const t = 0.22;
     // the base reads at a glance from the driver's seat: thicker along the road
@@ -340,7 +364,7 @@ export function maskGlyphs(mask, data) {
   for (const g of data?.glyphs || []) {
     const [type, x, z, dx, dz, len, wid] = g;
     let good = true;
-    if (type !== 'tooth') {
+    if (type !== 'tooth' && !type.startsWith('cheq')) {      // (these lie beside a crossing)
       const cx = x + dx * len / 2, cz = z + dz * len / 2;
       for (const [u, v] of [[0, 0], [-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
         if (mask.hit(cx + dx * v * len - dz * u * wid, cz + dz * v * len + dx * u * wid, 0.2, true)) { good = false; break; }
@@ -376,7 +400,7 @@ export function paintZebra(geo, hf, [ax, az, bx, bz, width, slant, , bars], colo
 export async function buildMarkings(geo, hf, data, inside, tick = null, mask = null, glyphOk = null, on = () => hf) {
   const stats = { lines: 0, strips: 0, zebras: 0, glyphs: 0, masked: glyphOk ? glyphOk.filter((v) => !v).length : 0 };
   if (!data) return stats;
-  if (!PAINT.length) PAINT.push(COLORS.white, COLORS.yellow, [0x1e, 0x5a, 0xc8].map((v) => lin(v / 255)), [0x96, 0x40, 0x38].map((v) => lin(v / 255)), [0xc4, 0xb9, 0xab].map((v) => lin(v / 255)));
+  if (!PAINT.length) PAINT.push(COLORS.white, COLORS.yellow, [0x1e, 0x5a, 0xc8].map((v) => lin(v / 255)), [0x96, 0x40, 0x38].map((v) => lin(v / 255)), [0xc4, 0xb9, 0xab].map((v) => lin(v / 255)), [0x9c, 0x99, 0x91].map((v) => lin(v / 255)));
   for (const l of data.lines) {
     const [col, width, dash, gap, wid] = l;
     const pts = l.slice(5);

@@ -121,7 +121,7 @@ test('buildings: shopfront panels match the signs layer (one per shopfront, outw
 });
 
 test('buildings: hiddenBuildingParts drop only the triangles of that building inside the ring (§5.6, block 814)', async () => {
-  const { inRing, isHiddenAt, partsById } = await import('../src/world/buildings/hide.js');
+  const { inRing, isHiddenAt, partsById, triangleInRings } = await import('../src/world/buildings/hide.js');
   const base = await buildingsLayer.load(makeCtx());
   assert.equal(base.hiddenParts, true);
   const g0 = groupOf(base, 814);
@@ -138,7 +138,10 @@ test('buildings: hiddenBuildingParts drop only the triangles of that building in
   const xs = cen.map((c) => c[0]), zs = cen.map((c) => c[1]);
   const xm = (Math.min(...xs) + Math.max(...xs)) / 2;
   const ring = [Math.min(...xs) - 1, Math.min(...zs) - 1, xm, Math.min(...zs) - 1, xm, Math.max(...zs) + 1, Math.min(...xs) - 1, Math.max(...zs) + 1];
-  const inside = cen.filter(([x, z]) => inRing(x, z, ring)).length;
+  // a wall right on the ring goes with the house behind it (its centre may lie a few centimetres outside)
+  const corner = (t) => [0, 1, 2].flatMap((k) => { const v = ix[3 * t + k]; return [o.x + P.getX(v) * sc, o.y + P.getY(v) * sc, o.z + P.getZ(v) * sc]; });
+  const inside = own.filter((t) => triangleInRings(...corner(t), [ring])).length, centres = cen.filter(([x, z]) => inRing(x, z, ring)).length;
+  assert.ok(inside >= centres && inside - centres < 0.02 * n, `${centres} centres in the ring, ${inside} triangles go`);
   assert.ok(inside > 0 && inside < n, `part ${inside}/${n}`);
 
   const ctx = makeCtx();
@@ -148,7 +151,7 @@ test('buildings: hiddenBuildingParts drop only the triangles of that building in
   ctx.events.on('buildings:parts-applied', (e) => { applied = e; });
   (ctx.hiddenBuildingParts ??= []).push({ id: 814, ring });
   ctx.events.emit('buildings:hidden', { ids: [] });
-  assert.equal(tris(L, 'full'), fullBase - inside, 'only the part inside the ring goes');
+  assert.equal(tris(L, 'full'), fullBase - inside, 'only the part inside the ring goes, and the walls on its edge');
   assert.ok(tris(L, 'shadow') < tris(base, 'shadow'));
   assert.deepEqual(applied, { ids: [814], triangles: inside });
   assert.equal(L.stats.hidden.partTriangles, inside);

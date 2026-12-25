@@ -4,7 +4,8 @@ Marching squares on the 2 m water signed-distance grid (public/data/water/mask.b
 midpoint between the last land and first lake vertex). A shoreline segment becomes a wall when
   - the land just inland is at most 6 m above the lake (beaches are excluded by tag), and
   - it's urban: within 25 m of an OSM highway / building / pier, or inside a marina, and
-  - it's not a beach, breakwater (riprap) or slipway, nor the bank of a channel (build_mask.py): walls stand there.
+  - the survey shows no even bank there (banks(), w19), and
+  - it's not a beach, breakwater (riprap) or slipway, nor stones, gravel or a ramp in pipeline/shore/traced.json (w19), nor the bank of a channel (build_mask.py): walls stand there.
 Run after build_mask.py:  .venv/bin/python -I pipeline/water/build_quays.py
 
 Output public/data/water/quays.bin.gz: int16 LE records [x0, z0, x1, z1, top] per segment;
@@ -13,7 +14,7 @@ the land is on the right: inland normal = normalize(-(z1 - z0), x1 - x0)... see 
 Also public/data/water/urban.bin.gz: u8 grid (8 m) 0..255 = "near a quay wall" for the water shader
 (opaque water at walls; beaches keep the see-through shallows).
 """
-import gzip, json, os
+import gzip, json, os, sys
 import numpy as np
 from pyproj import Transformer
 from scipy import ndimage
@@ -22,12 +23,16 @@ from shapely.strtree import STRtree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public/data/water')
+sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'shore'))
+from shore import no_quay  # noqa: E402
 OE, ON = 2538250, 1151750
 TO = Transformer.from_crs(4326, 2056, always_xy=True)
 URBAN_DIST = 25.0
 EXCLUDE_DIST = 6.0
 MIN_STEP, MAX_STEP = -1.0, 6.0  # urban shores get a wall even where the DTM ramps into the lake
 URBAN_RES = 8
+BANK_LOW, BANK_RISE, BANK_ROUND = 1.2, 1.0, 5.0      # m: see banks()
+STUMP = 14.0       # m: a shorter bank is none, and a shorter piece of quay left over beside one goes too: it is not drawn (src/world/water)
 
 
 def local(geom):
@@ -86,6 +91,42 @@ def marching_squares(sd, x0, z0, res):
     return np.array(segs, np.float64)
 
 
+def banks(mx, mz, inx, inz, ln, lake, level=None):
+    """Shoreline segments where the half-metre survey has a slope and no quay (w19): 1 to 2.5 m inland the ground lies under lake + BANK_LOW, 6 to 12 m
+    inland more than BANK_RISE higher. Behind a real quay it is level right up to the wall. Such a bank got a wall wherever a path ran within
+    URBAN_DIST, and the ground pass then raised it to the level of the path: a ridge up to 3 m high between the path and the water.
+    Most of the shore within BANK_ROUND of a segment decides, so a real quay has no holes and a bank no stumps."""
+    if level is None:
+        sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'terrain'))
+        from surface import bare as level
+    at = lambda ds: np.nanmedian([np.asarray(level(mx + inx * d, mz + inz * d), float) for d in ds], 0)
+    near, far = at((1.0, 1.5, 2.0, 2.5)), at((6.0, 8.0, 10.0, 12.0))
+    slope = (near < lake + BANK_LOW) & (far - near > BANK_RISE)
+    out = np.zeros(len(mx), bool)
+    for k in range(len(mx)):
+        r = np.hypot(mx - mx[k], mz - mz[k]) < BANK_ROUND
+        out[k] = ln[r & slope].sum() > 0.5 * ln[r].sum()
+    for k in np.nonzero(out)[0]:        # (a corner of a real quay looks like a slope over a few metres: Quai of the gravel works, x -998)
+        slope[k] = ln[out & (np.hypot(mx - mx[k], mz - mz[k]) < STUMP)].sum() > STUMP
+    return out & slope
+
+
+def stumps(segs, ln, keep, slope):
+    """The kept segments that belong to a chain shorter than STUMP which ends at a bank."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    k = np.nonzero(keep)[0]
+    q = np.round(np.concatenate([segs[k, :2], segs[k, 2:]]), 3)
+    _, node = np.unique(q, axis=0, return_inverse=True)
+    a, b, n = node.ravel()[:len(k)], node.ravel()[len(k):], node.max() + 1
+    c = connected_components(coo_matrix((np.ones(len(k)), (a, b)), shape=(n, n)), directed=False)[1][a]
+    out = np.zeros(len(segs), bool)
+    ends = {tuple(p) for p in np.round(np.concatenate([segs[slope, :2], segs[slope, 2:]]), 3)}
+    at = np.array([tuple(p) in ends or tuple(r) in ends for p, r in zip(q[:len(k)], q[len(k):])])
+    out[k] = (np.bincount(c, ln[k])[c] < STUMP) & (np.bincount(c, at)[c] > 0)
+    return out
+
+
 def main():
     meta = json.load(open(os.path.join(OUT, 'meta.json')))
     raw = np.frombuffer(gzip.decompress(open(os.path.join(OUT, meta['file']), 'rb').read()), np.uint8)
@@ -119,18 +160,24 @@ def main():
 
     urban, exclude, marinas = osm_features()
     tu, te, tmn = STRtree(urban), STRtree(exclude), STRtree(marinas)
-    banks = [Polygon(list(zip(q[::2], q[1::2]))).buffer(1.6) for q in meta.get('channels', [])]
+    channels = [Polygon(list(zip(q[::2], q[1::2]))).buffer(1.6) for q in meta.get('channels', [])]
     keep = np.zeros(len(segs), bool)
+    slope = banks(mx, mz, inx, inz, ln, lake)
     for k in range(len(segs)):
-        if not (MIN_STEP <= step[k] <= MAX_STEP):
+        if slope[k] or not (MIN_STEP <= step[k] <= MAX_STEP):
             continue
-        if any(b.contains(Point(mx[k], mz[k])) for b in banks):
+        if any(b.contains(Point(mx[k], mz[k])) for b in channels):
+            continue
+        if no_quay(Point(mx[k], mz[k])):
             continue
         p = Point(mx[k] + inx[k] * 3, mz[k] + inz[k] * 3)
         if te.query(p, predicate='dwithin', distance=EXCLUDE_DIST).size:
             continue
         if tu.query(p, predicate='dwithin', distance=URBAN_DIST).size or tmn.query(p, predicate='intersects').size:
             keep[k] = True
+    gone = stumps(segs, ln, keep, slope)
+    print(f'{ln[slope].sum():.0f} m of shore are a bank, {ln[gone].sum():.0f} m in pieces under {STUMP:.0f} m left out')
+    keep &= ~gone
     w = segs[keep]; wt = top[keep].copy()
     # smooth the wall top along the shoreline chains (no stair steps), never far below the ground
     ends = {}

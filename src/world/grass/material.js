@@ -16,10 +16,12 @@ const f = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 const COMMON = /* glsl */ `
 uniform sampler2D uHeight;   // R32F heightfield (cols x rows, row 0 = north)
 uniform vec3 uHf;            // x0, z0, res
-uniform sampler2D uDens;     // R8 density (1 m), linear
-uniform sampler2D uLen;      // R8 length (2 m), linear
+uniform sampler2D uDens;     // R8 density (4 m), nearest
+uniform sampler2D uLen;      // R8 length (8 m), linear
 uniform vec4 uMask;          // x0, z0, width m, height m
 uniform float uLenMax;
+uniform sampler2D uCovCol;   // terrain/cover.js: the ground's own colour, alpha = a lawn is here and no street over it
+uniform vec4 uCovWin;        // x0, z0, 1 / width, on
 uniform sampler2D uOrtho0, uOrtho1, uOrtho2, uOrtho3;
 uniform vec4 uRect0, uRect1, uRect2, uRect3;   // x0, z0, x1, z1 of each chunk texture
 uniform vec2 uSplit;
@@ -81,12 +83,11 @@ vec3 grassN;
   // cheap early-out first (tile ground height, mask, rank): most blades of a ring end here
   float keep = grassKeep(distance(vec3(wp.x, aTile.w, wp.y), cameraPosition));
   vec2 muv = (wp - uMask.xy) / uMask.zw;
-  // lawn edges are never ruled lines: the edge wanders ±0.5 m (0.8 m noise), and the outer ~0.6 m is a worn
-  // strip of short, yellowed grass (visual QA flon-31). Thin mask levels (lone shade cells) grow nothing: a
-  // sprinkle of stiff tufts on bare ground reads wrong (visual QA ouchy-29)
-  float rawD = texture(uDens, muv).r + (gN2(wp * 1.25 + 3.0) - 0.5) * 0.36;
-  float dens = smoothstep(0.5, 0.62, rawD);                     // narrow: the edge is a line of short worn grass, not loose tufts
-  float worn = 1.0 - smoothstep(0.62, 0.95, rawD);
+  // where: the lawn's outline (a hand's width inside it, blades lean out); the mask only says how dense (thin in the shade)
+  float rawD = texture(uDens, muv).r, thin = texture(uDens, muv + (vec2(gN2(wp * 0.6), gN2(wp * 0.6 + 31.0)) - 0.5) * 5.0 / uMask.zw).r;
+  if (thin > 0.1) rawD = thin;                                 // no square of thin grass: its border wanders
+  vec4 cov = uCovWin.w > 0.5 ? textureLod(uCovCol, (wp - uCovWin.xy) * uCovWin.z, 0.0) : vec4(0.0);
+  float dens = smoothstep(0.3, 0.62, rawD) * smoothstep(0.80, 0.98, cov.a);
   if (uDebug > 0.5 && uDebug < 1.5) dens = 1.0;
   // thin lawns (shade, worn ground) grow in clumps with bare gaps, not as an even sprinkle
   float h1 = mix(gH2(wp * 97.0), gN2(wp * 1.7 + 19.0), smoothstep(0.95, 0.5, dens) * 0.75);
@@ -106,11 +107,9 @@ vec3 grassN;
   // density thinning by an independent random, distance thinning by rank (prefix = even spread)
   float g1 = clamp((keep - aBlade.z) * 10.0, 0.0, 1.0);
   // steep banks (> ~28°): the terrain draws earth / rock there, so the blades fade out with it
-  // only where the photo is green: the terrain picks its ground from the same photo, so blades never stand
-  // on ground it draws as earth, gravel or paving (visual QA ouchy-29)
   vec3 ortho = uHasOrtho > 0.5 ? grassOrtho(wp) : vec3(0.09, 0.16, 0.04);
-  float greenR = ortho.g / max(ortho.r + ortho.g + ortho.b, 1e-4);
-  float g2 = clamp((dens * smoothstep(0.855, 0.875, ny) * smoothstep(0.338, 0.365, greenR) * 1.15 - h1) * 5.0, 0.0, 1.0);
+  ortho = mix(ortho, pow(cov.rgb, vec3(2.2)), 0.82);        // as the ground shader: the lawn's own colour, no shadows of the photo
+  float g2 = clamp((dens * smoothstep(0.855, 0.875, ny) * 1.15 - h1) * 5.0, 0.0, 1.0);
   float grow = g1 * g2;
   // large-scale patches: dry (straw), lush, clover
   float pDry = gN2(wp * 0.07 + 13.0) * 0.65 + gN2(wp * 0.31) * 0.35;
@@ -123,7 +122,7 @@ vec3 grassN;
   float flowerP = mix(0.012, 0.06, tall) * smoothstep(0.35, 0.8, fl) + clover * 0.05;
   float isFlower = step(gH2(wp * 29.0 + 11.0), flowerP);
   float L = lenM * (0.55 + 0.9 * h3 * h3) * mix(1.0, 1.25, isFlower) * (1.0 - 0.35 * clover);
-  L *= sqrt(grow) * mix(1.0, 0.45, worn) * mix(0.5, 1.0, smoothstep(0.86, 0.93, ny));
+  L *= sqrt(grow) * mix(0.5, 1.0, smoothstep(0.86, 0.93, ny));
   // blade frame: random facing, leaning out of its plane
   float phi = h4 * 6.2832;
   vec2 rightD = vec2(cos(phi), sin(phi));
@@ -178,7 +177,7 @@ vec3 grassN;
   c *= 1.0 + (h3 - 0.5) * mix(0.36, 0.16, smoothstep(6.0, 30.0, dist));   // per-blade value
   c = mix(c, c * vec3(1.06, 1.0, 0.8), h1 * 0.5);              // per-blade hue
   vec3 straw = vec3(0.30, 0.25, 0.11) * (gLum2(c) / 0.25) * 1.25;
-  c = mix(c, straw, max(dry, worn * 0.7) * (0.35 + 0.5 * h2));
+  c = mix(c, straw, dry * (0.35 + 0.5 * h2));
   c = mix(c, c * vec3(0.85, 1.08, 0.8), pLush * 0.5 * (1.0 - dry));
   c = mix(c, vec3(0.045, 0.12, 0.05), clover * 0.6);
   // roots in the shade of the sward, tips catch light and dry out
@@ -234,7 +233,7 @@ ${COMMON}`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifndef FLAT_SHADED\nnormal = normalize(vNormal);\n#endif')
       .replace('#include <lights_fragment_end>', TRANSMISSION);
   };
-  mat.customProgramCacheKey = () => 'ca-monte-grass-v1';
+  mat.customProgramCacheKey = () => 'ca-monte-grass-v2';
   return mat;
 }
 

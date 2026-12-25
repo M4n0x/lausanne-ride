@@ -180,8 +180,9 @@ export const BEAURIVAGE = {
 /** Hôtel d'Angleterre (Place du Port 9; 18th-century house where Byron wrote The Prisoner of Chillon in 1816):
  * part of the merged block 2667. White plaster, grey stone quoins and surrounds, grey-green louvred shutters,
  * a three-bay centre rising into an attic, red-tiled hipped roof with scrolled dormers, an iron balcony. */
-const ANG_RING = [-464.9, 775.2, -464.42, 774.55, -464.54, 774.19, -458.94, 773.73, -458.81, 774.2, -432.13, 767.1, -437.02, 748.72,
-  -463.71, 755.81, -463.43, 756.86, -464.9, 757.0];
+// its party wall to the Crêperie, north to south (the row at the Place du Port, port.js, stands against it)
+const ANG_WEST = [-463.43, 756.86, -461.3, 764.8, -460.6, 767.4, -458.88, 773.74];
+const ANG_RING = [...ANG_WEST, -458.81, 774.2, -432.13, 767.1, -437.02, 748.72, -463.71, 755.81];
 export const ANGLETERRE = {
   key: 'angleterre',
   name: "Hôtel d'Angleterre",
@@ -236,68 +237,26 @@ export const PANCHAUD = {
   pavilions: [],
 };
 
-/** Place du Port, west of the Angleterre (merged block 2667 west ring, the strip of its east ring west of the
- * Angleterre, and the corner house 2670): 19th-century town houses with shops and restaurant terraces on the
- * ground floor. From the photos (an-5): the narrow white house with blue-grey shutters next to the Angleterre,
- * the yellow house with teal shutters and gabled dormers, the white corner house with red shutters. */
-const PORT_SHOP = { sill: 375.0, head: 377.9, w: 2.1, type: 'arch' };
-const PORT_ROWS = [PORT_SHOP,
-  { sill: 378.6, head: 380.5, w: 1.05, type: 'plain', louvres: true },
-  { sill: 381.1, head: 382.7, w: 1.0, type: 'plain', louvres: true },
-  { sill: 383.3, head: 384.9, w: 0.95, type: 'plain', louvres: true },
-];
-const STRIP_RING = [-473.2, 777.48, -464.9, 775.2, -464.9, 757.0, -469.61, 757.37, -470.02, 756.15, -473.2, 757.2, -473.2, 763.59,
-  -468.8, 762.13, -467.6, 765.7, -469.32, 765.85, -469.18, 767.57, -473.2, 768.91];
-const PORTW_RING = [-507.6, 746.64, -507.38, 746.6, -506.75, 750.07, -507.04, 750.12, -505.87, 755.15, -496.42, 752.95, -497.08, 750.12,
-  -493.44, 749.51, -492.94, 752.72, -490.96, 752.11, -490.25, 755.04, -489.95, 754.94, -488.62, 760.12, -486.95, 759.62, -484.66, 768.18,
-  -484.94, 768.27, -481.61, 779.28, -474.63, 777.17, -474.41, 777.89, -473.2, 777.48, -473.2, 768.91, -477.24, 770.26, -478.54, 765.38,
-  -473.2, 763.59, -473.2, 757.2, -480.18, 759.53, -480.54, 758.19, -480.88, 758.26, -480.77, 752.94, -481.01, 752.97, -481.12, 748.07,
-  -483.22, 748.39, -483.73, 743.47, -489.51, 744.37, -489.66, 743.41, -492.48, 743.85, -493.43, 738.26, -508.66, 740.78, -508.44, 740.75,
-  -507.66, 745.05, -507.95, 745.11];
-/** Clip a flat [x,z,...] ring to z >= zc (Sutherland–Hodgman, one half-plane). */
-function clipZ(r, zc) {
-  const out = [], n = r.length / 2;
-  for (let i = 0; i < n; i++) {
-    const ax = r[2 * i], az = r[2 * i + 1], bx = r[(2 * i + 2) % r.length], bz = r[(2 * i + 3) % r.length];
-    const ain = az >= zc, bin = bz >= zc;
-    if (ain) out.push(ax, az);
-    if (ain !== bin) { const t = (zc - az) / (bz - az); out.push(Math.round((ax + (bx - ax) * t) * 100) / 100, zc); }
-  }
-  return out;
-}
-// only the quay house: the flat-roofed back block of 2667 west (z < 757) stays generic
-const PORTS_RING = clipZ(PORTW_RING, 757.0);
-const PORT_BASE = {
-  axis: 0.2618, wall: 'plaster', bay: 2.4, plinth: 0.4, quoins: 0.45,
-  frieze: { min: 381.5, h: 0.45, type: 'cornice' },
-  dormer: { w: 1.1, win: 0.75, h: 1.6, gap: 2.4, minSlope: 30, style: 'mansard' },
-  roofPattern: 'plain', regions: [], turrets: [], pavilions: [], nearDist: 110,
-};
-export const CREPERIE = {
-  ...PORT_BASE, key: 'creperie', name: 'Place du Port, white house (2667 east, west strip)',
-  ids: [], parts: [{ id: 2667, ring: STRIP_RING }], rings: [STRIP_RING],
-  rows: PORT_ROWS, courses: [378.2],
-  chimneys: [{ x: -469.5, z: 772.5, w: 0.7, d: 0.5, top: 388.6 }],
-};
-export const PORTW = {
-  ...PORT_BASE, key: 'portw', name: 'Place du Port, yellow house (2667 west)',
-  ids: [], parts: [{ id: 2667, ring: PORTS_RING }], rings: [PORTS_RING],
-  rows: PORT_ROWS.slice(0, 3), courses: [378.2],
-  chimneys: [{ x: -478.5, z: 773.5, w: 0.7, d: 0.5, top: 393.0 }],
-};
-export const CORNER = {
-  ...PORT_BASE, key: 'corner', name: 'Place du Port, corner house (2670)',
-  ids: [2670], rows: PORT_ROWS.slice(0, 3), courses: [378.2],
-  chimneys: [{ x: -494.0, z: 767.0, w: 0.7, d: 0.5, top: 390.5 }],
+/** Place du Port, west of the Angleterre: the houses are drawn one by one in src/world/hero-ouchy/port.js. Here only what they
+ * replace: the corner block (found by a point in it) and the parts of the hotel's block up to the party walls. The rings go
+ * well past the free walls, and 0.15 m past the party wall in the north, so nothing of the survey stays on the line. */
+export const PORT = {
+  key: 'port', name: 'Place du Port, the row west of the Angleterre', model: 'port', nearDist: 120,
+  at: [[-494, 768]],
+  parts: [
+    { at: [-479, 772], ring: [-487.5, 759.75, -487.42, 759.27, -480.35, 757.7, -473.2, 755.2, -473.2, 780.6, -483, 781.6, -486.6, 768.2] },
+    { at: [-468, 773], ring: [-481.2, 758.2, -470.0, 754.9, -463.45, 755.9, ...ANG_WEST, -458.6, 777, -475, 781, -475, 765] },
+  ],
+  center: [-481.8, 767.8], radius: 27,
 };
 /** Annex east of the Angleterre (2659): two storeys of pale yellow plaster, grey surrounds, red-tiled hipped roof. */
 export const ANNEX = {
-  ...PORT_BASE, key: 'annex', name: "Hôtel d'Angleterre annex (2659)",
-  ids: [2659], axis: 0.2618, quoins: 0.4, nearDist: 100,
+  key: 'annex', name: "Hôtel d'Angleterre annex (2659)", ids: [2659],
+  axis: 0.2618, wall: 'plaster', bay: 2.4, plinth: 0.4, quoins: 0.4, nearDist: 100, roofPattern: 'plain', regions: [], turrets: [], pavilions: [],
   rows: [{ sill: 375.3, head: 377.9, w: 1.2, type: 'plain' }, { sill: 378.9, head: 381.2, w: 1.1, type: 'plain' }],
   courses: [378.4], frieze: { min: 381.0, h: 0.45, type: 'cornice' },
   dormer: { w: 1.0, win: 0.7, h: 1.4, gap: 3.0, minSlope: 30, style: 'mansard' },
   chimneys: [{ x: -428.0, z: 754.0, w: 0.7, d: 0.5, top: 386.0 }],
 };
 
-export const BUILDINGS = [CHATEAU, NAVIGATION, BEAURIVAGE, ANGLETERRE, PANCHAUD, CREPERIE, PORTW, CORNER, ANNEX];
+export const BUILDINGS = [CHATEAU, NAVIGATION, BEAURIVAGE, ANGLETERRE, PANCHAUD, PORT, ANNEX];

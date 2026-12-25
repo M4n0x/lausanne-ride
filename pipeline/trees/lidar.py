@@ -40,7 +40,7 @@ def ortho():
     return np.asarray(big.transform((W, H), Image.AFFINE, (RES / m['res'], 0, left, 0, RES / m['res'], top),
                                     Image.BILINEAR))
 
-def mask_polys():
+def mask_polys(grow=2):
     img = Image.new('1', (W, H), 0)
     d = ImageDraw.Draw(img)
     px = lambda x, z: ((x + 1250) / RES, (z + 1500) / RES)
@@ -75,7 +75,7 @@ def mask_polys():
             for i, r in enumerate(pts):
                 sd.polygon([(a - x0, b - y0) for a, b in r], fill=0 if i else 1)
             img.paste(1, (x0, y0), sm)
-    return ndi.binary_dilation(np.asarray(img, bool), iterations=2)   # 1 m: eaves, gutters
+    return ndi.binary_dilation(np.asarray(img, bool), iterations=grow)   # 1 m: eaves, gutters
 
 def split_stands(seg, n, chm):
     """Clipped plane alleys and closed stands show few tops in the LiDAR: cut large flat segments

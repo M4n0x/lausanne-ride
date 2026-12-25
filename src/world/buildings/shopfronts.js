@@ -3,7 +3,8 @@
 // stone, and an interior-mapped shop behind the glass by kind (supermarket shelves, café / restaurant tables,
 // bakery counter, pharmacy, bank, fashion racks, kiosk, hotel lobby, fitness, cinema).
 // Data: public/data/buildings/shopfronts.bin.gz (pipeline/buildings/shopfronts.mjs):
-//   'CMS1', u32 n, n × (f32 x0, z0, x1, z1, yb0, yb1, ytop, u8 kind, u8 style, u16 building + 1)
+//   'CMS1', u32 n, n × (f32 x0, z0, x1, z1, yb0, yb1, ytop, u8 kind, u8 style, u16 building + 1), then the mouths of the passages
+//   in the same form (their windows are masked out like those behind a panel; portals.js draws their frames), then the gates of garages
 // One instanced panel per shopfront, 4 cm proud of the wall, ONE draw call; the shading is all procedural in
 // the fragment shader (no textures). Loaded after `ready`. Panels of ctx.hiddenBuildings are dropped (§5.6).
 // Receives shadows; casts none (it lies on the wall).
@@ -12,6 +13,7 @@
 
 import { isHiddenAt, partsById, hideStamp } from './hide.js';
 import { setStreetData, setPanelMask, STREET_U } from './facade.js';
+import { createPortals } from './portals.js';
 
 const FILE = 'buildings/shopfronts.bin.gz';
 const PROUD = 0.04;
@@ -28,7 +30,17 @@ export function parseShopfronts(buf) {
     for (let k = 0; k < 7; k++) f[7 * i + k] = dv.getFloat32(o + 4 * k, true);
     kind[i] = dv.getUint8(o + 28); style[i] = dv.getUint8(o + 29); building[i] = dv.getUint16(o + 30, true) - 1;
   }
-  return { n, f, kind, style, building };
+  const mouths = [], at = 8 + 32 * n, m = buf.byteLength >= at + 4 ? dv.getUint32(at, true) : 0;
+  for (let i = 0, o = at + 4; i < m; i++, o += 32) {
+    const [x0, z0, x1, z1, y0, y1, top] = Array.from({ length: 7 }, (_, k) => dv.getFloat32(o + 4 * k, true));
+    mouths.push({ x0, z0, x1, z1, y0, y1, top, half: dv.getUint8(o + 28) / 100, look: dv.getUint8(o + 29), building: dv.getUint16(o + 30, true) - 1 });
+  }
+  const gates = [], ga = at + 4 + 32 * m, g = buf.byteLength >= ga + 4 ? dv.getUint32(ga, true) : 0;
+  for (let i = 0, o = ga + 4; i < g; i++, o += 32) {
+    const [x0, z0, x1, z1, y0, y1, top] = Array.from({ length: 7 }, (_, k) => dv.getFloat32(o + 4 * k, true));
+    gates.push({ x0, z0, x1, z1, y0, y1, top, look: dv.getUint8(o + 29) });
+  }
+  return { n, f, kind, style, building, mouths, gates };
 }
 
 const VERT_HEAD = /* glsl */`
@@ -371,9 +383,10 @@ export async function createShopfronts(ctx, assetsLoad, shadows) {
   geom.boundingBox = new THREE.Box3(new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, maxY, maxZ));
   geom.boundingSphere = geom.boundingBox.getBoundingSphere(new THREE.Sphere());
 
+  const open = data.mouths.filter((m) => !ctx.hiddenBuildings?.has(m.building));
   let stamp = '';
   function fill(hidden, c = ctx) {
-    const parts = partsById(c.hiddenBuildingParts);
+    const parts = partsById(c.hiddenBuildingParts, true);
     let k = 0;
     for (let i = 0; i < data.n; i++) {
       const f = data.f;
@@ -390,7 +403,11 @@ export async function createShopfronts(ctx, assetsLoad, shadows) {
       k++;
     }
     geom.instanceCount = k;
-    setPanelMask(mask, seg, k);
+    // (a mouth reaches 1 m further on both sides, which the mask takes off again)
+    const m = [...open, ...data.gates].flatMap(({ x0, z0, x1, z1 }) => { const L = Math.hypot(x1 - x0, z1 - z0), a = (x1 - x0) / L, b = (z1 - z0) / L; return [x0 - a, z0 - b, x1 + a, z1 + b]; });
+    const all = new Float32Array(4 * k + m.length);
+    all.set(seg.subarray(0, 4 * k)); all.set(m, 4 * k);
+    setPanelMask(mask, all, all.length / 4);
     aSeg.needsUpdate = aY.needsUpdate = aSt.needsUpdate = true;
     stamp = hideStamp(c);
     return k;
@@ -419,11 +436,13 @@ export async function createShopfronts(ctx, assetsLoad, shadows) {
   // drawn over the wall it is 4 cm in front of: pull it a little toward the camera in depth too
   mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -2;
   ctx.scene.add(mesh);
+  const portals = createPortals(THREE, open, shadows, data.gates);
+  if (portals) ctx.scene.add(portals);
   return {
     mesh, count: data.n, data,
     update(dt, c) { if (hideStamp(c) !== stamp) fill(c.hiddenBuildings, c); },
     invalidate() { fill(ctx.hiddenBuildings); },
     stats() { return { total: data.n, drawn: geom.instanceCount }; },
-    dispose() { ctx.scene.remove(mesh); geom.dispose(); base.dispose(); mat.dispose(); },
+    dispose() { if (portals) { ctx.scene.remove(portals); portals.geometry.dispose(); portals.material.dispose(); } ctx.scene.remove(mesh); geom.dispose(); base.dispose(); mat.dispose(); },
   };
 }

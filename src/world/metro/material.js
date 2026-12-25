@@ -218,14 +218,20 @@ export function createVehicleMaterial(THREE, type, { interior }) {
   return mat;
 }
 
+/** What the roads layer gives its uppermost marks (level 7: BIAS, BIAS_PER_LEVEL and GROUND_OFFSET in roads/index.js; test/metro.test.js compares). */
+export const ROAD_PULL = 0.0011 * (1 + 0.6 * 7), ROAD_OFFSET = -5;
+
 /**
  * Static structures: one opaque PBR material. Per vertex: `color` (albedo), `aRM` = (roughness, metalness,
  * grime, emissive). Concrete gets world-space stains and rain streaks so walls are never perfectly clean.
  * Sign faces sample the sign atlas (uv ≥ 0), everything else has uv = (−1, −1).
+ * onRoad: for rails in a street. The street is pulled toward the camera so that the ground never shows through it (roads/index.js): what lies on it
+ * is pulled as far as its uppermost marks, or it vanishes under the asphalt from some 15 m on.
  */
-export function createStaticMaterial(THREE, atlas) {
+export function createStaticMaterial(THREE, atlas, onRoad = false) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, metalness: 0 });
-  mat.name = 'metro:static';
+  mat.name = onRoad ? 'metro:track' : 'metro:static';
+  if (onRoad) Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: ROAD_OFFSET, polygonOffsetUnits: ROAD_OFFSET });
   const uAtlas = { value: atlas };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uAtlas = uAtlas;
@@ -236,6 +242,8 @@ export function createStaticMaterial(THREE, atlas) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vRM = aRM; vSUv = aUv;
         vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    if (onRoad) shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        mvPosition.xyz *= 1.0 - ${ROAD_PULL.toFixed(5)}; gl_Position = projectionMatrix * mvPosition;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D uAtlas;
@@ -262,7 +270,7 @@ export function createStaticMaterial(THREE, atlas) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += signEmit + (vSUv.x < 0.0 ? diffuseColor.rgb * vRM.w : vec3(0.0));');
   };
-  mat.customProgramCacheKey = () => 'metro-static-v1';
+  mat.customProgramCacheKey = () => (onRoad ? 'metro-track-v1' : 'metro-static-v1');
   return mat;
 }
 

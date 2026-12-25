@@ -17,7 +17,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 NEAR, FAR = 3.5, 9.0   # m in front of the mouth: the stretch the line goes through
 CLIMB = 3.4            # m in front of the mouth where the survey may already climb the headwall
 STEEP, ROUGH = 0.12, 0.25  # rise per m, m: steeper or bumpier is a ramp or a bank, not a street
-RAMPS, RAMP = [(-838.9, -1096.8)], 0.2  # mouths at the foot of a ramp, and its rise per m (Tunnel de Chauderon, the slip road)
+# mouths on a ramp, and its rise per m: Tunnel de Chauderon, the slip road; the four of the Chemin de Montolivet; Parking Riponne (13 %, 501.05 m at its mouth in 2025)
+RAMPS, RAMP = [(-838.9, -1096.8), (-125.3, -1066.1), (413.1, 103.8), (412.2, 113.2), (411.3, 122.5), (407.9, 159.6)], 0.22
 _grid = None
 
 
@@ -50,9 +51,8 @@ def mouth_line(x, z, ux, uz):
     return float(y0), float(k)
 
 
-def tunnel_mouths():
-    """The mouths in public/data/walls (portals of mapped tunnels) in front of which the survey shows a street:
-    [(x, z, ux, uz, half width of the headwall, level at the mouth, rise per metre outwards), ...]."""
+def portals():
+    """The headwalls of the mapped tunnels in public/data/walls: [(x, z, ux, uz: towards the open road, half its width), ...]"""
     import gzip
     path = os.path.join(ROOT, 'public', 'data', 'walls', 'walls.json.gz')
     if not os.path.exists(path):
@@ -65,8 +65,12 @@ def tunnel_mouths():
             continue
         ax, az, bx, bz = w['p'][0], w['p'][1], w['p'][-4], w['p'][-3]
         L = float(np.hypot(bx - ax, bz - az)) or 1.0
-        x, z, ux, uz = (ax + bx) / 2, (az + bz) / 2, -(bz - az) / L, (bx - ax) / L  # s = 1: towards the open road
-        line = mouth_line(x, z, ux, uz)
-        if line:
-            out.append((x, z, ux, uz, L / 2, *line))
+        out.append(((ax + bx) / 2, (az + bz) / 2, -(bz - az) / L, (bx - ax) / L, L / 2))  # s = 1: towards the open road
     return out
+
+
+def tunnel_mouths():
+    """The mouths (portals) in front of which the survey shows a street:
+    [(x, z, ux, uz, half width of the headwall, level at the mouth, rise per metre outwards), ...]."""
+    lines = [(m, mouth_line(*m[:4])) for m in portals()]
+    return [(*m, *line) for m, line in lines if line]

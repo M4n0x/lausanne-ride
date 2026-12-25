@@ -8,10 +8,11 @@ import { Builder, rgb, hash } from './geom.js';
 import { buildFacetWall, buildOpening, makeCoverage } from './wall.js';
 import { STYLES, facetKit } from './styles.js';
 import { EXTRAS } from './extras.js';
+import { buildChurch } from './church.js';
 
 /** Real albedo (sRGB) per building. */
 export const PALETTE = {
-  church: { wall: '#797265', reveal: '#716b5f', roof: '#6d483d', frame: '#3d3a35', glass: '#45504c', door: '#4a2e22' },
+  church: { wall: '#7f7b6e', reveal: '#747063', roof: '#87583f', roof2: '#694a3b', roofN: '#6a4a3a', frame: '#3d3a35', glass: '#4a5350', door: '#3b2b21' },
   poste: { wall: '#aca496', reveal: '#9b917e', roof: '#46484a', frame: '#dcd8cf', glass: '#2a3337', door: '#3a2b22' },
   bcv: { wall: '#ada493', reveal: '#9d9079', roof: '#4c4e50', frame: '#e2ded5', glass: '#283135', door: '#2d2a26' },
   ubs: { wall: '#aea594', reveal: '#a09887', roof: '#65463a', frame: '#e6e2da', glass: '#273034', door: '#2b2420' },
@@ -35,6 +36,7 @@ export function buildStFrancois(data, { lod = 'near', only = null } = {}) {
       return [base[0] * m, base[1] * m, base[2] * m * (0.97 + 0.03 * k)];
     };
     const env = { bd, pal, lod, wallMat, wallCol, rgb, hash, data };
+    if (bd.key === 'church') buildChurch(B, env);   // built on its measured plan; the data holds no walls of it
     for (const f of bd.facets) {
       const [nx, nz] = f.n, d = f.d;
       const W = (s, y, c) => [nx * (d + c) + nz * s, y, nz * (d + c) - nx * s];

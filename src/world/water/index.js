@@ -82,6 +82,7 @@ export default {
     rippleTex.generateMipmaps = true;
     rippleTex.anisotropy = Math.min(ctx.quality?.preset === 'low' ? 4 : 16, ctx.renderer.capabilities.getMaxAnisotropy());
     rippleTex.needsUpdate = true;
+    ctx.rippleTexture = rippleTex; // basins and fountains use the same ripples (pool.js)
     // ------------------------------------------------------------------ material
     const uniforms = {
       uTime: { value: 0 },

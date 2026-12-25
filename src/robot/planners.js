@@ -8,8 +8,21 @@ import { dijkstra, routeFromEdges, wayRoute, joinRoutes, densify, offroad, point
 const headingTo = (dx, dz) => Math.atan2(dx, -dz);
 const G = {};
 
-/** Nearest node with a clear straight line from (x, z) (no wall in between at riding height). */
-export function clearNearestNode(graph, world, x, z, y, maxDist = 60) {
+/** Does the straight line go over a ledge a bike can't climb? (The way back up it is the same line: a dock on a terrace was
+ *  reached from the street at the foot of its wall, w19.) */
+function overLedge(world, x, z, y, x1, z1, d) {
+  if (!world.groundAt) return false;
+  const n = Math.ceil(d / 0.4);
+  for (let k = 0, was = y; k <= n; k++) {
+    const g = world.groundAt(x + ((x1 - x) * k) / n, z + ((z1 - z) * k) / n, was, G).y;
+    if (Math.abs(g - was) > 0.6) return true;
+    was = g;
+  }
+  return false;
+}
+
+/** Nearest node with a clear straight line from (x, z) (no wall in between at riding height, no ledge); strict: -1 if there is none. */
+export function clearNearestNode(graph, world, x, z, y, maxDist = 60, strict = false) {
   const cands = [];
   graph.forNodesNear(x, z, maxDist, (j) => {
     const n = graph.nodes[j];
@@ -20,11 +33,39 @@ export function clearNearestNode(graph, world, x, z, y, maxDist = 60) {
   cands.sort((a, b) => a[0] - b[0]);
   // a node on the bridge above (or in the street below) is not a start: the bike cannot get there from here
   const level = cands.filter(([d, j]) => Math.abs(graph.nodeY(j) - y) <= 0.6 * d + 1);
-  for (const [d, j] of level.slice(0, 12)) {
+  for (const [d, j] of level.slice(0, 40)) {
     const n = graph.nodes[j];
-    if (d < 1 || !world || !world.raycast(x, z, n.x - x, n.z - z, d, y + 0.1)) return j;
+    if (d < 1 || !world || (!world.raycast(x, z, n.x - x, n.z - z, d, y + 0.1) && !overLedge(world, x, z, y, n.x, n.z, d))) return j;
   }
+  if (strict && level.length) return -1;
   return level.length ? level[0][1] : cands.length ? cands[0][1] : graph.nearestNode(x, z);
+}
+
+/** Out of a yard no straight line leads out of (dock Mirabeau, w19: the line went through the house): the first node a rider reaches going
+ *  round what stands there, in steps of 0.5 m, and the points on the way. null: shut in. */
+export function wayOut(graph, world, x0, z0, y0, reach = 90, room = 1) {
+  const S = 0.5, key = (i, j) => i * 1e5 + j, from = new Map([[key(0, 0), null]]), queue = [[0, 0, y0]];
+  for (const [i, j, y] of queue) {
+    const x = x0 + i * S, z = z0 + j * S; let node = -1;
+    graph.forNodesNear(x, z, 1.2, (n) => { if (node < 0 && graph.nodes[n].adj.length && Math.hypot(graph.nodes[n].x - x, graph.nodes[n].z - z) < 1.2 && Math.abs(graph.nodeY(n) - y) < 1) node = n; });
+    if (node >= 0) {
+      const pts = [];
+      for (let c = [i, j, y]; c; c = from.get(key(c[0], c[1]))) pts.unshift({ x: x0 + c[0] * S, z: z0 + c[1] * S, y: c[2] });
+      // of the grid's corners only those a free line needs
+      const free = (a, b) => { const d = Math.hypot(b.x - a.x, b.z - a.z); for (let s = 0; s <= d; s += 0.4) { const X = a.x + ((b.x - a.x) * s) / (d || 1), Z = a.z + ((b.z - a.z) * s) / (d || 1); if (world.collide(X, Z, room, world.groundAt(X, Z, a.y + ((b.y - a.y) * s) / (d || 1) + 0.3, {}).y, {}).hit) return false; } return true; };
+      const out = [pts[0]];
+      for (let a = 0; a < pts.length - 1;) { let b = Math.min(pts.length - 1, a + 60); while (b > a + 1 && !free(pts[a], pts[b])) b--; out.push(pts[b]); a = b; }
+      return { node, pts: out };
+    }
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const I = i + a, J = j + b, X = x0 + I * S, Z = z0 + J * S;
+      if (from.has(key(I, J)) || Math.hypot(I, J) * S > reach) continue;
+      const g = world.groundAt(X, Z, y + 0.3, {}).y;
+      if (Math.abs(g - y) > 0.4 || world.collide(X, Z, room, g, {}).hit) continue;
+      from.set(key(I, J), [i, j, y]); queue.push([I, J, g]);
+    }
+  }
+  return room > 0.5 ? wayOut(graph, world, x0, z0, y0, reach, room - 0.27) : null;   // (first with a metre to spare)
 }
 
 /** Lead-in from the bike to a node (off-road) if it is more than 2 m away. */
@@ -122,7 +163,7 @@ export function createCoveragePlanner(graph, { world, bothDirs = true, filter = 
           return { route: r, id: `roads-${routeNo++}`, task: best, teleport: { x: a.x, z: a.z, heading: headingTo(b.x - a.x, b.z - a.z), y: a.y }, meta: { way: w.id, name: w.name, kind: w.kind, dir: (best & 1) ? -1 : 1, escape: true } };
         }
         const y = state.y;
-        const cur = clearNearestNode(graph, world, state.x, state.z, y, 40);
+        const cur = clearNearestNode(graph, world, state.x, state.z, y, 40, true);
         let res = cur >= 0 ? dijkstra(graph, cur, (u) => (byNode.get(u) || []).some(live), teleportCost) : null;
         let route, teleport = null, t;
         if (res) {
@@ -272,6 +313,7 @@ export function createExplorerPlanner(graph, { world, heightfield, rng, rides = 
 }
 
 // ------------------------------------------------------------------ docks
+const line = (P) => joinRoutes(...P.slice(1).map((b, k) => offroad(P[k], b)));
 export function createDocksPlanner(graph, docks, { world, heightfield, nearest = 3 }) {
   const pairs = [];
   for (const d of docks) {
@@ -287,12 +329,16 @@ export function createDocksPlanner(graph, docks, { world, heightfield, nearest =
         const [a, b] = pairs[k++];
         const A = sp(a), B = sp(b);
         const ya = heightfield.getHeight(A.x, A.z), yb = heightfield.getHeight(B.x, B.z);
-        const s = clearNearestNode(graph, world, A.x, A.z, ya, 80);
-        const t = clearNearestNode(graph, world, B.x, B.z, yb, 80);
+        const near = (D, y) => { // straight to the street; round the houses of a yard where that line leads through one
+          const n = clearNearestNode(graph, world, D.x, D.z, y, 80), q = graph.nodes[n]; if (n < 0) return [n, null];
+          const d = Math.hypot(q.x - D.x, q.z - D.z), way = d > 1 && world.raycast(D.x, D.z, q.x - D.x, q.z - D.z, d, y + 0.1)?.kind === 'building' ? wayOut(graph, world, D.x, D.z, y) : null;
+          return way ? [way.node, way.pts.map(({ x, z }) => ({ x, z }))] : [n, null];
+        };
+        const [s, out] = near(A, ya), [t, back] = near(B, yb);
         if (s < 0 || t < 0) { planner.results.push({ from: a.id, to: b.id, status: 'no-route' }); continue; }
         const res = dijkstra(graph, s, (u) => u === t, 50000);
         if (!res) { planner.results.push({ from: a.id, to: b.id, status: 'no-route' }); continue; }
-        const route = joinRoutes(offroad(A, graph.nodes[s], graph.nodes[s].y), routeFromEdges(graph, s, res.edges), offroad(graph.nodes[t], B));
+        const route = joinRoutes(out ? line([...out, graph.nodes[s]]) : offroad(A, graph.nodes[s], graph.nodes[s].y), routeFromEdges(graph, s, res.edges), back ? line([graph.nodes[t], ...back.reverse()]) : offroad(graph.nodes[t], B));
         const d = densify(route, 2);
         return { route: d, id: `dock-${a.id}->${b.id}`, teleport: { x: A.x, z: A.z, heading: A.heading, y: NaN }, meta: { from: a.id, to: b.id, length: d[d.length - 1].s } };
       }

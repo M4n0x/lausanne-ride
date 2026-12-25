@@ -5,6 +5,7 @@
 #   pipeline/rebuild.sh signs    the signs once more, on the walls players see; needs the game running at $GAME_URL
 # A change to the ground needs all three. Nothing may load the game during the first two. Logs: $LOG.
 set -u
+export PYTHONHASHSEED=0     # sets of names in the same order in every run
 cd "$(dirname "$0")/.." || exit 1
 LOG=${LOG:-${TMPDIR:-/tmp}/ca-monte-rebuild}; mkdir -p "$LOG"; rm -f "$LOG/failed"
 PY=.venv/bin/python; T0=$SECONDS
@@ -15,10 +16,13 @@ run() { # run <name> <command…>: quiet, unless it fails
 }
 
 ground() {
+  run start $PY -W ignore pipeline/terrain/start.py   # always from the survey and the houses of terrain/start/, whatever the last run left
+  run mask0 $PY pipeline/water/build_mask.py && run quays0 $PY pipeline/water/build_quays.py
   run roads0 $PY pipeline/roads/build_roads.py
+  run stairs $PY -W ignore pipeline/stairs/build.py   # open flights: ground, walls and paving are cut along them
   for n in 1 2; do            # walls read the ground of the last bake and the ground reads the walls: twice
     say "ground $n"
-    run walls$n $PY pipeline/walls/build.py
+    run walls$n $PY pipeline/walls/build.py; run heroes$n node pipeline/heroes/build.mjs   # (its parapets give way to the walls)
     run bake$n $PY pipeline/terrain/condition_corridors.py
     run mask$n $PY pipeline/water/build_mask.py
     run quays$n $PY pipeline/water/build_quays.py & run landmarks$n $PY pipeline/landmarks/build.py & wait
@@ -44,16 +48,22 @@ city() {
   run shopfronts node pipeline/buildings/shopfronts.mjs
   say "metro, squares, rail"
   run metro $PY pipeline/metro/build.py &
-  for h in hero-flon hero-gare hero-palud hero-stfrancois hero-lakeside boats; do run $h node pipeline/$h/build.mjs & done
+  run shore $PY -I pipeline/shore/build.py &   # piers, stones, coping, basins, measured by hand (before boats and props)
+  for h in hero-flon hero-gare hero-ouchy hero-palud hero-stfrancois hero-lakeside boats; do run $h node pipeline/$h/build.mjs & done
   { run rail $PY pipeline/rail/build.py && run deckcheck $PY pipeline/rail/deck_check.py; } &
   wait
+  run subways $PY -W ignore pipeline/subways/build.py   # their ends: stairs, walls, cuts of the metro (before the props and the people)
   run wellposts node pipeline/buildings/well_posts.mjs
   say "traffic, props, trees"
   run traffic $PY -I pipeline/traffic/build_traffic.py && run wires $PY -I pipeline/traffic/build_wires.py
   run docks0 node pipeline/docks/build.mjs --spawns-only   # (props keep clear of the bikes, and the bikes of the props)
+  run venues node pipeline/signs/venues.mjs                # terraces of the known cafés: props and guests follow them
+  run cover node pipeline/cover/install.mjs   # the measured outlines of lawns, beds, gravel ...
+  run paved0 node pipeline/grass/paved.mjs && run grass0 $PY pipeline/grass/build_mask.py   # props keep clear of the hedges, and the hedges of the fences (below)
   run props $PY pipeline/props/build.py
   run green $PY pipeline/trees/green.py && run trees node pipeline/trees/build.mjs
   run paved node pipeline/grass/paved.mjs && run grass $PY pipeline/grass/build_mask.py   # no blade of grass on a street
+  run bushes node pipeline/trees/bushes.mjs    # after trees and hedges: they keep clear of both
   run validate node pipeline/traffic/validate.mjs & run docks node pipeline/docks/build.mjs --spawns-only & wait
   say "people"
   node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json 2> "$LOG/obstacles.log" || { echo "FAILED obstacles"; echo obstacles >> "$LOG/failed"; }
@@ -63,6 +73,7 @@ city() {
 
 signs() {
   say "signs on the walls players see"
+  run signs0 $PY -I pipeline/signs/build.py    # with the models as they are now: which walls they replace, where to measure on them
   run raycast env GAME_URL="${GAME_URL:-http://127.0.0.1:5173}" node pipeline/signs/raycast.mjs --probe --all &&
     run signs $PY -I pipeline/signs/build.py && run shopfronts node pipeline/buildings/shopfronts.mjs
 }

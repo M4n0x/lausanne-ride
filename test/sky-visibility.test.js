@@ -42,3 +42,14 @@ test('sky visibility: a failing GPU pass leaves the open sky and stops trying', 
   } finally { console.warn = warn; }
   assert.equal(skyVisTexture.image.width, 1);
 });
+
+test('sky visibility: when drawing the town from above fails, the shadow maps go on (w19: one mesh gone meanwhile, and there were no shadows any more)', async () => {
+  const THREE = await import('three'), { createSkyVisibility } = await import('../src/world/sky/visibility.js');
+  const scene = new THREE.Scene(), layer = new THREE.Group(); layer.name = 'layer:terrain'; layer.add(new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial())); scene.add(layer);
+  let drawn = 0;
+  const renderer = { autoClear: true, shadowMap: { autoUpdate: true, needsUpdate: false }, getRenderTarget: () => null, setRenderTarget() {}, getContext: () => ({ clearBufferfv() {} }), render() { drawn++; throw new Error('gone'); } };
+  const warn = console.warn; let said = 0; console.warn = () => { said++; };
+  try { const next = createSkyVisibility({ renderer, scene, layers: {} }); for (let k = 0; k < 40 && !next(); k++); } finally { console.warn = warn; }
+  assert.ok(drawn > 0 && said === 1);
+  assert.deepEqual([renderer.autoClear, renderer.shadowMap.autoUpdate], [true, true]);
+});

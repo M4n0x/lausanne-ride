@@ -11,6 +11,7 @@ import { buildWires } from '../src/world/rail/wires.js';
 import { buildCar, TYPES, TYPE_KEYS, CW_HEIGHT } from '../src/world/rail/cars.js';
 import { TYPE_DECALS } from '../src/world/rail/livery.js';
 import { registerColliders, COLLIDERS_FILE } from '../src/world/rail/colliders.js';
+import { streets } from '../pipeline/trees/streets.mjs';
 
 const RAIL = decodeRail(JSON.parse(zlib.gunzipSync(fs.readFileSync('public/data/rail/rail.json.gz'))));
 const finite = (a) => { for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) return false; return true; };
@@ -23,6 +24,13 @@ test('decodePoly / makePath: delta-cm polyline, arc length, extrapolation', () =
   assert.ok(Math.abs(p.length - 20) < 1e-4);
   p.at(15, o); assert.ok(Math.abs(o.x - 11) < 1e-4 && Math.abs(o.z - 5) < 1e-4 && Math.abs(o.y - 450.5) < 1e-4);
   p.at(25, o); assert.ok(Math.abs(o.z - 15) < 1e-4); // straight beyond the end
+});
+
+test('no mast and no leg of a portal stands in a street, a service way or a path (w19)', () => {
+  const street = streets(JSON.parse(fs.readFileSync('public/data/roads/roads.json')).ways.filter((w) => !w.bridge));
+  const feet = [...RAIL.masts.map((m) => [m[0], m[1]]), ...RAIL.portals.flatMap((p) => [[p[0], p[1]], [p[3], p[4]]])];
+  assert.ok(feet.length > 180, `${feet.length} masts and legs`);
+  assert.deepEqual(feet.filter(([x, z]) => street(x, z, 0.15) === 'way').map((p) => p.map(Math.round)), []);
 });
 
 test('rail.json decodes into the core area with sane content', () => {
@@ -88,6 +96,15 @@ test('track builders: finite arrays, valid indices; draping lifts ballast over t
   assert.ok(s.count > 1000 && s.cells.size > 0);
   const g = sleeperGeometry();
   assert.ok(indexOk(g.index, g.position.length / 3));
+});
+
+test('on a bridge the ballast stays between the parapets', () => {
+  const on = RAIL.tracks.filter((t) => t.bridge), b = buildBallast(on);
+  assert.ok(on.length > 5);
+  let far = 0;
+  for (let i = 1; i < b.track.length; i += 3) far = Math.max(far, Math.abs(b.track[i]));
+  assert.ok(far < 3.25 && far > 3, `${far}`);
+  assert.ok(Math.max(...buildBallast(RAIL.tracks.filter((t) => !t.bridge)).track.filter((_, i) => i % 3 === 1).slice(0, 5000)) > 4);
 });
 
 test('structures and wires build from the real data', () => {

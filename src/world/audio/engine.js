@@ -84,7 +84,7 @@ export function createEngine(graph) {
       if (slowTimer <= 0) {
         slowTimer = 0.2;
         if (ctx.roads && ctx.roads !== probeRoads) { probeRoads = ctx.roads; probe = createSurfaceProbe(ctx.roads); }
-        rough = riding && probe ? probe(at.x, at.z) : 0;
+        rough = riding && probe && !s?.groundId?.startsWith?.('subway:') ? probe(at.x, at.z) : 0;   // (w19: not the street over a subway)
         shore = shoreDistance(ctx.heightfield, at.x, at.z);
       }
 

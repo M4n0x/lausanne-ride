@@ -7,16 +7,18 @@
 //   kind 0 balcony, 1 awning, 2 wrought-iron balcony, 3 street door (sill on the local street level)
 // heading = outward normal of the facade (dir = (sin h, 0, −cos h)), y = balcony slab top / awning top.
 // Three InstancedMeshes (3 draw calls + their casts into the near cascades: SHADOW_NEAR_LAYER); only instances within RADIUS of the camera are
-// uploaded (re-picked when the camera moved), scaled down to nothing at the edge so they don't pop.
+// uploaded (re-picked when the camera moved, put in order when it turns), scaled down to nothing at the edge so they don't pop.
 // Loaded after `ready`.
 
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
+import { castFirst, nearSunLine } from '../sky/casters.js';
 import { isHiddenAt, partsById, hideStamp } from './hide.js';
 
 const FILE = 'buildings/details.bin.gz';
 const RADIUS = 260;
 const FADE = 40;
 const MAX_VISIBLE = 6000;
+const MOVE = 4, TURN = 6 * Math.PI / 180;   // m, rad: from here on they are put in order again (arrange)
 
 export function parseDetails(buf) {
   const dv = new DataView(buf);
@@ -181,6 +183,9 @@ export async function createDetails(ctx, assetsLoad, shadows) {
     // near-only caster layer (sky/math.js): drawn by the main camera, casts into the finest cascades only
     m.layers.set(SHADOW_NEAR_LAYER);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.setColorAt(0, new THREE.Color(1, 1, 1)); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    m.userData.first = m.userData.all = 0;
+    castFirst(ctx, m);
     root.add(m);
     return m;
   };
@@ -206,16 +211,11 @@ export async function createDetails(ctx, assetsLoad, shadows) {
     cells.get(k).push(i);
   }
   let stamp = '';
-  function refresh(c) {
-    c.camera.getWorldPosition(cam);
-    const hidden = c.hiddenBuildings;
-    const st = hideStamp(c);
-    if (cam.distanceToSquared(last) < 15 * 15 && st === stamp) return;
-    stamp = st;
-    const parts = partsById(c.hiddenBuildingParts);
-    const hs = (hidden && hidden.size) || parts;
-    last.copy(cam);
-    let nb = 0, na = 0, ni = 0, nd = 0;
+  // what stands within RADIUS, as picked (15 m of way ago at most), and the order it is drawn in (arrange)
+  const picks = [balc, awn, iron, doorL].map((m) => ({ mesh: m, n: 0, m: new Float32Array(MAX_VISIBLE * 16), c: new Float32Array(MAX_VISIBLE * 3), order: new Int32Array(MAX_VISIBLE) }));
+  function pick(c) {
+    const hidden = c.hiddenBuildings, parts = partsById(c.hiddenBuildingParts, false, true), hs = (hidden && hidden.size) || parts;
+    for (const k of picks) k.n = 0;
     const r = Math.ceil(RADIUS / CELL);
     const ci = Math.floor(cam.x / CELL), cj = Math.floor(cam.z / CELL);
     for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
@@ -227,53 +227,59 @@ export async function createDetails(ctx, assetsLoad, shadows) {
         const dx = data.x[i] - cam.x, dy = data.y[i] - cam.y, dz = data.z[i] - cam.z;
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d > RADIUS) continue;
-        const f = Math.min(1, (RADIUS - d) / FADE);
-        p.set(data.x[i], data.y[i], data.z[i]);
+        const kind = data.kind[i], k = picks[kind], f = kind === 3 ? 1 : Math.min(1, (RADIUS - d) / FADE);
+        if (!k || k.n >= MAX_VISIBLE) continue;
+        const T = kind === 1 ? AWN : kind === 3 ? DOOR_TINT : BALC_TINT, t = T[data.variant[i] % T.length];
         q.setFromAxisAngle(yAxis, -data.h[i]);
-        s.set(data.w[i], f, f);
-        m4.compose(p, q, s);
-        if (data.kind[i] === 0 && nb < MAX_VISIBLE) {
-          balc.setMatrixAt(nb, m4);
-          const t = BALC_TINT[data.variant[i] % BALC_TINT.length];
-          balc.setColorAt(nb, colr.setRGB(t[0], t[1], t[2]));
-          nb++;
-        } else if (data.kind[i] === 2 && ni < MAX_VISIBLE) {
-          iron.setMatrixAt(ni, m4);
-          const t = BALC_TINT[data.variant[i] % BALC_TINT.length];
-          iron.setColorAt(ni, colr.setRGB(t[0], t[1], t[2]));
-          ni++;
-        } else if (data.kind[i] === 3 && nd < MAX_VISIBLE) {
-          s.set(data.w[i], 1, 1);
-          m4.compose(p, q, s);
-          doorF.setMatrixAt(nd, m4);
-          doorL.setMatrixAt(nd, m4);
-          doorF.setColorAt(nd, colr.setRGB(1, 1, 1));
-          const t = DOOR_TINT[data.variant[i] % DOOR_TINT.length];
-          doorL.setColorAt(nd, colr.setRGB(t[0], t[1], t[2]));
-          nd++;
-        } else if (data.kind[i] === 1 && na < MAX_VISIBLE) {
-          awn.setMatrixAt(na, m4);
-          const t = AWN[data.variant[i] % AWN.length];
-          awn.setColorAt(na, colr.setRGB(t[0], t[1], t[2]));
-          na++;
-        }
+        m4.compose(p.set(data.x[i], data.y[i], data.z[i]), q, s.set(data.w[i], f, f)).toArray(k.m, k.n * 16);
+        k.c.set(colr.setRGB(t[0], t[1], t[2]).toArray(), k.n * 3);
+        k.n++;
       }
     }
-    balc.count = nb; awn.count = na; iron.count = ni; doorF.count = nd; doorL.count = nd;
-    balc.instanceMatrix.needsUpdate = true; awn.instanceMatrix.needsUpdate = true; iron.instanceMatrix.needsUpdate = true;
-    if (iron.instanceColor) iron.instanceColor.needsUpdate = true;
-    if (balc.instanceColor) balc.instanceColor.needsUpdate = true;
-    if (awn.instanceColor) awn.instanceColor.needsUpdate = true;
-    doorF.instanceMatrix.needsUpdate = true; doorL.instanceMatrix.needsUpdate = true;
-    if (doorF.instanceColor) doorF.instanceColor.needsUpdate = true;
-    if (doorL.instanceColor) doorL.instanceColor.needsUpdate = true;
+  }
+  /**
+   * (w19) In this order: what may throw a shadow into the finest map (sky/casters.js), in sight or not, then the rest in sight, then what only the
+   * middle map needs. The first group goes into map 0, the first two into the picture, all into map 1.
+   */
+  const dir = new THREE.Vector3(), lastDir = new THREE.Vector3(), lastAt = new THREE.Vector3(1e9, 0, 0);
+  let lastFov = 0, lastAspect = 0;
+  function arrange(c) {
+    const sun = c.layers?.sky?.sunDir, near = sun ? nearSunLine(sun, cam, MOVE + 1, 6) : () => true;
+    const h = Math.tan((c.camera.fov ?? 60) * Math.PI / 360), half = Math.atan(h * Math.hypot(1, c.camera.aspect ?? 1.8)) + TURN + 0.05;   // to the corner of the picture
+    for (const k of picks) {
+      const M = k.m, all = k.mesh === doorL ? [doorL, doorF] : [k.mesh], O = k.order;
+      let a = 0, b = 0, e = k.n;
+      const seen = (x, y, z) => { const u = x - cam.x, v = y - cam.y, w = z - cam.z, d = Math.hypot(u, v, w); return d < 25 || Math.acos(Math.max(-1, Math.min(1, (u * dir.x + v * dir.y + w * dir.z) / d))) < half + Math.asin((MOVE + 6) / d); };
+      for (let i = 0; i < k.n; i++) if (near(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])) O[a++] = i;
+      b = a;
+      for (let i = 0, j = 0; i < k.n; i++) { if (j < a && O[j] === i) { j++; continue; } if (seen(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])) O[b++] = i; else O[--e] = i; }
+      for (const m of all) {
+        const A = m.instanceMatrix.array, C = m.instanceColor.array, white = m === doorF;
+        for (let i = 0; i < k.n; i++) {
+          const o = O[i];
+          for (let q = 0; q < 16; q++) A[i * 16 + q] = M[o * 16 + q];
+          for (let q = 0; q < 3; q++) C[i * 3 + q] = white ? 1 : k.c[o * 3 + q];
+        }
+        m.userData.first = a; m.userData.all = k.n; m.count = b;
+        for (const [at, w] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { at.clearUpdateRanges(); at.addUpdateRange(0, k.n * w); at.needsUpdate = true; }
+      }
+    }
+  }
+  function refresh(c) {
+    c.camera.getWorldPosition(cam);
+    c.camera.getWorldDirection(dir);
+    const st = hideStamp(c), again = cam.distanceToSquared(last) >= 15 * 15 || st !== stamp;
+    if (again) { stamp = st; last.copy(cam); pick(c); }
+    if (!again && cam.distanceToSquared(lastAt) < MOVE * MOVE && dir.dot(lastDir) > Math.cos(TURN) && Math.abs(c.camera.fov - lastFov) < 2 && c.camera.aspect === lastAspect) return;
+    lastAt.copy(cam); lastDir.copy(dir); lastFov = c.camera.fov; lastAspect = c.camera.aspect;
+    arrange(c);
   }
   return {
     root, count: data.n, balconies: balc, awnings: awn, ironBalconies: iron,
     update(dt, c) { refresh(c); },
     /** re-pick now (after ctx.hiddenBuildings changed) */
     invalidate() { last.set(1e9, 0, 0); },
-    stats() { return { total: data.n, balconies: balc.count, awnings: awn.count, iron: iron.count, doors: doorL.count }; },
+    stats() { return { total: data.n, balconies: balc.userData.all, awnings: awn.userData.all, iron: iron.userData.all, doors: doorL.userData.all }; },
     dispose() { ctx.scene.remove(root); balc.dispose(); awn.dispose(); iron.dispose(); balcMat.dispose(); awnMat.dispose(); ironMat.dispose(); },
   };
 }

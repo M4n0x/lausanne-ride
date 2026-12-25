@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-/** All triangles whose centroid is inside [x0,x1]×[z0,z1]: [{v:[[x,y,z]×3], kind, rgb}] */
+/** All triangles whose centroid is inside [x0,x1]×[z0,z1]: [{v:[[x,y,z]×3], kind, rgb, id: footprint id of their building}] */
 export async function lod2Triangles(x0, z0, x1, z1) {
   let buf = fs.readFileSync(new URL('../../public/data/buildings/buildings.bin.gz', import.meta.url));
   if (buf[0] === 0x1f && buf[1] === 0x8b) buf = zlib.gunzipSync(buf);
@@ -22,12 +22,14 @@ export async function lod2Triangles(x0, z0, x1, z1) {
     const idx = c.indexSize === 2 ? new Uint16Array(c.tris * 3) : new Uint32Array(c.tris * 3);
     MeshoptDecoder.decodeIndexBuffer(new Uint8Array(idx.buffer), c.tris * 3, c.indexSize, src(c.idx));
     const P = (i) => [c.origin[0] + pos[4 * i] * c.scale, c.origin[1] + pos[4 * i + 1] * c.scale, c.origin[2] + pos[4 * i + 2] * c.scale];
+    const own = new Int32Array(c.tris).fill(-1);
+    for (const [id, a, n] of c.bld ?? []) own.fill(id, a, a + n);
     for (let t = 0; t < c.tris; t++) {
       const v = [P(idx[3 * t]), P(idx[3 * t + 1]), P(idx[3 * t + 2])];
       const cx = (v[0][0] + v[1][0] + v[2][0]) / 3, cz = (v[0][2] + v[1][2] + v[2][2]) / 3;
       if (cx < x0 || cx > x1 || cz < z0 || cz > z1) continue;
       const a = idx[3 * t];
-      out.push({ v, kind: col[4 * a + 3] >> 6, rgb: [col[4 * a], col[4 * a + 1], col[4 * a + 2]] });
+      out.push({ v, kind: col[4 * a + 3] >> 6, rgb: [col[4 * a], col[4 * a + 1], col[4 * a + 2]], id: own[t] });
     }
   }
   return out;

@@ -11,6 +11,8 @@ import os
 
 import numpy as np
 
+import deck_west
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DECKS = {int(k): v for k, v in json.load(open(os.path.join(HERE, 'deck_survey.json')))['decks'].items()}
 NODE = 9_300_000_000_000        # + way id * 100 + k: vertices of a surveyed line that are not OSM nodes
@@ -18,8 +20,27 @@ GROUND_NODE = 9_000_000_000_000  # + node id: the ground under a deck's node (as
 UPPER_NODE = 9_400_000_000_000   # + node id: a second deck over the first one's node
 REST_ID = 2_100_000_000          # + k: the part of a split way that lies on the ground
 # mapped as a bridge, inside a building: the hall of the lift at the end of the Passerelle Lucy-Dutoit
-DROP = {864114865}
+DROP = {864114865} | deck_west.DROP
+DECKS.update(deck_west.DECKS)       # (placed by hand)
 LEVEL_DY, LEVEL_REACH = 2.5, 12.0  # a ground way that stays this far off the deck's level for so many metres is another level
+
+
+def ashore(e, start, end):
+    """A deck's record e without the metres at its start and end where the mapped bridge lies on the ground already, past the wall it starts
+    from (w19). `land`: the mapped ends (x, z, node), up to which the way goes on along the ground."""
+    P, land = [list(p) for p in e['pts']], [None, None]
+    for side, cut in enumerate((start, end)):
+        if not cut:
+            continue
+        Q = P[::-1] if side else P
+        land[side] = [Q[0][0], Q[0][1], Q[0][3]]
+        while cut >= (L := math.dist(Q[0][:2], Q[1][:2])) - 0.3:
+            cut -= L
+            Q = Q[1:]
+        cut = max(cut, 0)
+        Q = [[round(a + (b - a) * cut / L, k) for a, b, k in zip(Q[0][:3], Q[1][:3], (1, 1, 2))] + [0]] + Q[1:] if cut else [Q[0][:3] + [0]] + Q[1:]
+        P = Q[::-1] if side else Q
+    return {**e, 'pts': P, 'land': land}
 
 
 def geometry(ways):
@@ -44,7 +65,14 @@ def geometry(ways):
         w['nodes'] = [p[3] or NODE + wid * 100 + j for j, p in enumerate(P)]
         w['survey'] = [float(p[2]) for p in P]
         w['closed'] = False
-        for p in P:
+        for side, q in enumerate(d.get('land', ())):       # ... or before its first one
+            if q:
+                n, (a, b) = w['nodes'][-side], P[-side][:2]
+                tags = {t: v for t, v in w['tags'].items() if t not in ('bridge', 'layer', 'bridge:structure')}
+                rest = {**w, 'osm': {**w['osm'], 'id': REST_ID + k, 'tags': tags}, 'tags': tags, 'nodes': [n, q[2]], 'x': np.array([a, q[0]]), 'z': np.array([b, q[1]]), 'closed': False}
+                out.append({t: v for t, v in rest.items() if t != 'survey'})
+                k += 1
+        for p in (*P, *((q[0], q[1], 0, q[2]) for q in d.get('land', ()) if q)):
             if p[3]:
                 moved[p[3]] = (p[0], p[1])
     for w in out:

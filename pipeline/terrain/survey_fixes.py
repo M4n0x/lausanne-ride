@@ -16,7 +16,20 @@ import shapely
 from shapely.geometry import LineString, Polygon
 
 import joints
+import ground25
+import laser25
+import shafts
+import tops
 from surface import REBUILT, surface
+
+
+
+def strip(name, half, pts):
+    """The ground along a path [(x, z, y) ...], half m to either side, at the heights of its line: a stair or a lane so narrow, between
+    walls, that the 2 m survey took the ground beside it. Heights: laser points of 2025 on the line (surface.py)."""
+    return dict(name=name, lo=0, hi=9999, poly=list(LineString([q[:2] for q in pts]).buffer(half + 0.1, cap_style='flat').exterior.coords)[:-1],
+                ramp=[dict(half=half + 0.2, pts=pts)])
+
 
 EVEN = 0.35   # m: over 2 m the surface survey varies less than this on open ground
 
@@ -34,6 +47,13 @@ FIXES = [
     dict(name='ruelle-du-grand-pont', lo=478.0, hi=487.6,
          poly=[(-212.2, -776.5), (-197.8, -776.5), (-199.8, -765), (-203.6, -757.5), (-206.2, -749), (-209.8, -741),
                (-213.5, -734), (-219, -727.5), (-231, -727.5), (-231, -757), (-222, -764), (-212.2, -764.2)]),
+    # Avenue William-Fraisse beside the railway: a house in steps up the bank (1429), its terraces 437.7, 443.4 and 446.5 m, stands in the survey as
+    # the bank itself and came through its own roofs in spikes. Below it the ground of the street; the bed between it and the railway (laser 2025)
+    dict(name='fraisse-terrasses', lo=0, hi=0,
+         poly=[(-568.5, -297.7), (-573.1, -283.7), (-564.6, -280.9), (-561.0, -289.0), (-560.3, -296.8), (-558.8, -301.9), (-561.2, -303.6), (-562.9, -301.2), (-564.7, -300.2)],
+         flat=[dict(y=435.6, poly=[(-568.5, -297.7), (-571.0, -290.0), (-561.0, -290.0), (-560.3, -296.8), (-563.0, -297.5)]),
+               dict(y=434.4, poly=[(-571.0, -290.0), (-573.1, -283.7), (-564.6, -280.9), (-561.0, -290.0)]),
+               dict(y=442.2, poly=[(-560.3, -296.8), (-558.8, -301.9), (-561.2, -303.6), (-562.9, -301.2), (-564.0, -298.6), (-563.0, -297.5)])]),
     # Place de la Louve: the south corner of the square is 1.5-2.5 m too low (survey filled in under the big tree)
     dict(name='place-de-la-louve', lo=485.6, hi=489.0,
          poly=[(-111.5, -826.5), (-96, -826.5), (-94.8, -818.6), (-107.6, -813.6), (-111.5, -817)]),
@@ -127,8 +147,33 @@ FIXES = [
     dict(name='escalier-344982519', lo=417, hi=422, poly=[(-199.7, 431.8), (-206.9, 457.3), (-211.5, 456.0), (-204.3, 430.5)],
          ramp=[dict(half=2.5, pts=[(-202, 431.2, 421.5), (-203.1, 435.1, 419.6), (-204.3, 439.4, 418.45), (-204.7, 440.8, 417.8), (-205.9, 445.2, 417.7),
                                    (-208, 452.4, 417.6), (-209.2, 456.7, 417.55)])]),
+    # w19: stairs between walls, up to 5 m too low or too high: riders met a ledge at their foot or their top
+    # (the Rue du Tunnel's yard has the stair up its north side 10 m over its floor, three metres beside it: both flights and the yard)
+    strip('escalier-1529754399', 1.5, [(-1233.1, -385.4, 427.9), (-1232.7, -387.4, 428.9), (-1232.3, -389.3, 430.1), (-1231.9, -391.3, 431.0),
+                                       (-1231.5, -393.2, 431.8), (-1231.0, -395.4, 433.0), (-1229.0, -395.1, 433.2), (-1227.3, -394.8, 433.3)]),
+    strip('escalier-126785736', 1.6, [(187.6, -1241.9, 520.7), (188.2, -1241.3, 520.9), (188.4, -1240.5, 520.9), (188.0, -1239.8, 520.9), (187.3, -1239.5, 520.9),
+                                      (186.5, -1239.6, 521.2), (184.7, -1240.4, 522.3), (182.1, -1242.2, 523.9), (180.0, -1245.2, 524.8), (178.3, -1247.9, 526.5),
+                                      (177.2, -1249.6, 526.8), (175.6, -1252.2, 529.0), (173.5, -1252.5, 529.5)]),
+    strip('escalier-1085770827', 1.4, [(187.0, -1242.2, 520.4), (186.2, -1242.7, 519.9), (185.2, -1243.3, 519.1), (183.7, -1245.7, 517.6), (182.7, -1247.4, 516.4),
+                                       (182.4, -1249.4, 516.2), (182.2, -1251.4, 516.1)]),
+    strip('cour-650010741', 1.6, [(182.2, -1251.0, 516.1), (190.2, -1251.2, 516.2), (195.9, -1249.6, 516.4), (208.3, -1245.5, 516.5)]),
+    strip('escalier-338117867', 1.5, [(19.9, -412.8, 475.0), (17.1, -410.2, 475.0), (16.2, -410.4, 474.6), (13.2, -411.3, 473.0), (11.3, -411.8, 472.1), (9.4, -412.4, 471.0),
+                                      (8.4, -412.7, 470.5)]),
+    strip('escalier-1266301424', 1.5, [(-1116.8, -600.5, 459.8), (-1118.0, -603.5, 459.8), (-1116.7, -604.2, 459.9), (-1113.0, -605.8, 462.0), (-1109.3, -607.3, 463.7),
+                                       (-1107.5, -608.1, 464.2), (-1103.8, -609.7, 466.3), (-1102.2, -610.4, 466.4)]),
+    strip('escalier-329763644', 1.4, [(164.6, -535.4, 496.5), (162.6, -535.8, 497.0), (158.7, -536.7, 498.2), (157.7, -536.9, 498.4), (154.3, -537.6, 499.7)]),
+    strip('escalier-1223205794', 1.3, [(1064.2, -184.3, 486.6), (1066.2, -184.0, 487.4), (1068.2, -183.8, 488.5), (1070.2, -183.5, 489.0), (1072.1, -183.3, 490.1),
+                                       (1074.1, -183.0, 491.0), (1074.6, -184.6, 491.2), (1074.7, -186.6, 492.4), (1074.7, -187.5, 492.8)]),
+    # paths between walls, up to 1 m too high or too low where a wall stands beside them
+    strip('sentier-921511858', 1.4, [(-1206.7, -650.4, 468.3), (-1203.2, -647.6, 468.2), (-1200.1, -645.0, 468.2), (-1195.5, -641.2, 468.3), (-1191.8, -638.2, 468.3)]),
+    strip('escalier-560084448', 1.3, [(-491.1, -728.5, 488.5), (-488.7, -727.6, 488.5), (-486.8, -726.3, 488.7), (-486.7, -725.0, 489.1)]),
+    strip('passerelle-46829069', 2.5, [(659.3, -911.0, 548.0), (660.5, -921.3, 548.2), (651.6, -922.2, 549.0)]),     # the survey took the footbridge for a bank
+    # the passage under the station's tracks is level; its stairs up to the platform are short: they start in its last metres
+    strip('escalier-637107274', 2.0, [(-311.2, -221.6, 439.4), (-309.4, -226.4, 442.6), (-308.0, -232.2, 447.0)]),
     # w18: rebuilt since the survey was flown (surface.py)
     *(dict(name=r['name'], lo=0, hi=9999, poly=r['poly'], ramp=[dict(half=20, pts=r['line'])]) for r in REBUILT),
+    # Chauderon, the bus platform under the long roof: a cut in the survey down to the subway, level today (surface.py REBUILT has the same)
+    dict(name='chauderon-bus', lo=493.0, hi=493.95, poly=[(-581, -1028.5), (-553, -1028.5), (-553, -1039.5), (-581, -1039.5)]),
 ]
 
 
@@ -158,7 +203,7 @@ def membrane(val, fixed, free, rim):
 
 def apply(H, meta, log=print):
     """Return a corrected copy of the raw heights H (m, [rows, cols])."""
-    H = H.copy()
+    H = shafts.lay(laser25.lay(ground25.lay(H, meta), meta), meta)      # (what the laser of 2025 shows; the fixes below come on top)
     x0, z0, res = meta['x0'], meta['z0'], meta['res']
     rows, cols = H.shape
     for f in FIXES:
@@ -192,5 +237,6 @@ def apply(H, meta, log=print):
         log(f"survey fix {f['name']}: {int(inn.sum())} vertices, change {float((new - sub)[inn].min()):+.1f} to "
             f"{float((new - sub)[inn].max()):+.1f} m, now {float(new[inn].min()):.1f}-{float(new[inn].max()):.1f} m")
         H[j0:j1 + 1, i0:i1 + 1] = new
+    H[:] = laser25.lay(H, meta, tops.FILE)      # (gardens on garages, and the courts below a square, were looked at one by one: they come on top)
     joints.lay(H, meta, log)      # and the streets in front of the bridges
     return H

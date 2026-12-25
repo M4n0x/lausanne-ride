@@ -23,8 +23,12 @@
 // Cost: zero extra draw calls; 3 extra map taps + noise, ≤ ~14 array taps near the camera only.
 // 'low' quality drops the near-field detail and bump.
 
-import { uploadLayers, uploadTexture, turn, bytesOf } from '../../core/upload.js';
+import { PAINT_GLSL } from './cover.js';
+import { at as archAt, HOLES as ARCH_HOLES } from '../underpass/plan.js';
+import { HOLES as PARKING_HOLES } from '../riponne/parking.js';
+import { uploadLayers, uploadTexture } from '../../core/upload.js';
 import { pieces } from '../roads/edges.js';
+import { slice } from '../../core/slice.js';
 export const GROUND_DEFAULTS = {
   nearStart: 70, nearEnd: 120, // m — near-field fade (detail, lift, bump)
   lift: 0.8,                   // shadow-lift strength
@@ -48,7 +52,7 @@ float terrNoise(vec2 p) {
 // and the far mouth show. Per segment: (ax, az, bx, bz), (half width, ceiling at a, ceiling at b, height),
 // (reach past a, reach past b (m), 1 = there only what is steep, -): at a mouth the hole reaches one grid diagonal out,
 // there only above the road (from far the coarse grid's step up to the hill rises in front of it)
-#define HOLE_MAX 20
+#define HOLE_MAX 24
 uniform vec4 uHoleA[HOLE_MAX], uHoleB[HOLE_MAX], uHoleC[HOLE_MAX];
 uniform int uHoleN;
 #ifdef TERR_NEAR
@@ -195,10 +199,15 @@ vec3 gPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
   return normalize(abs(det) * surfNorm - grad);
 }
 
-// ---- Wave 9: ground classes (lawn mask + sports pitches), loaded after ready (uClsOn = 0 until then)
-uniform sampler2D uCls;          // 2 m texels: R lawn weight (grass layer's mask), G pitch index + 1 (/255), B pitch under it
+// ---- w19: what covers the ground, painted from outlines round the camera (cover.js)
+uniform sampler2D uCov;          // grass, gravel, earth, hard (asphalt 1, paving 0.4)
+uniform sampler2D uCovCol;       // the piece's own colour in the photo (sRGB); alpha: blades of grass here
+uniform vec4 uCovWin;            // x0, z0, 1 / width, on${PAINT_GLSL}
+// ---- Wave 9: paved mask + sports pitches, loaded after ready (uClsOn = 0 until then)
+uniform sampler2D uCls;          // 2 m texels: G pitch index + 1 (/255), B pitch under it, A paved
 uniform vec4 uClsRect;           // x0, z0, width, height (m)
 uniform float uClsOn;
+#define RING_HALF 12.0
 uniform highp sampler2D uPitch;  // 2 texels per pitch: (cx, cz, cos a, sin a), (half length, half width, type, marks)
 // anti-aliased line of width w (m) at signed distance d, coverage-preserving when w < pixel footprint
 float gLn(float d, float w, float pw) {
@@ -213,7 +222,8 @@ vec4 gPitch(float k, vec2 p, float pw) {
   float u = dot(d, f0.zw), v = dot(d, vec2(-f0.w, f0.z));
   float hl = f1.x, hw = f1.y, au = abs(u), av = abs(v);
   int typ = int(f1.z + 0.5), mk = int(f1.w + 0.5);
-  float edge = mk == 4 ? hw - (au <= hl - hw ? av : length(vec2(au - (hl - hw), v)))
+  bool ring = mk == 4 && hw >= RING_HALF;    // (narrower: a straight for sprints, all of it lanes)
+  float edge = ring ? hw - (au <= hl - hw ? av : length(vec2(au - (hl - hw), v)))
                        : min(hl - au, hw - av);
   float cov = smoothstep(-pw, pw, edge);
   if (cov <= 0.0) return vec4(0.0);
@@ -228,7 +238,10 @@ vec4 gPitch(float k, vec2 p, float pw) {
   else if (typ == 6) col = vec3(0.480, 0.400, 0.280) * (0.90 + 0.20 * n);
   else col = vec3(0.300, 0.260, 0.200) * (0.85 + 0.30 * n);
   float ln = 0.0, w = 0.08;
-  if (mk == 4) {
+  if (mk == 4 && !ring) {
+    float lanes = max(1.0, floor(2.0 * hw / 1.22 + 0.2)), lw = 2.0 * hw / lanes;
+    ln = gLn((fract((v + hw) / lw + 0.5) - 0.5) * lw, 0.05, pw);
+  } else if (mk == 4) {
     // running track: tartan ring (8 lanes of 1.22 m), natural-grass infield
     float r = hw - edge, tw = min(9.76, hw * 0.45);
     if (edge > tw) col = vec3(0.060, 0.150, 0.030) * (0.95 + 0.1 * n);
@@ -266,8 +279,8 @@ vec4 gPitch(float k, vec2 p, float pw) {
 `;
 
 // Fragment body inserted after <map_fragment>. Declares gBumpH (used after normal_fragment_maps).
-const HOLE_MAX = 20;            // slots of one ground material (#define HOLE_MAX above): only the holes it can show
-export const HOLE_SLOTS = 64;   // holes on the whole map
+const HOLE_MAX = 24;            // slots of one ground material (#define HOLE_MAX above): only the holes it can show (w19: 22 between Vigie and the Tunnel in the far view)
+export const HOLE_SLOTS = 128;  // holes on the whole map
 const MAP = /* glsl */ `
 #ifdef TERR_HOLES
 vec3 hFace = cross(dFdx(vTerrWorld), dFdy(vTerrWorld));
@@ -346,17 +359,11 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
     // slope context from the 24 m blur (used by the PBR layer choice on banks and by the slope palette)
     vec3 qb = sqrt(max(cb2, 0.0));
     float vegB = smoothstep(0.0, 0.07, 2.0 * qb.g - qb.r - qb.b);
-    // Wave 9: lawn mask (grass layer, ouchy-29) — the ground agrees with the grass blades; the sample point
-    // is warped by noise so lawn edges are not ruler-straight, and a narrow worn band (flon-31) rings
-    // the lawn. Sports pitches (slopes-25): nearest-texel pitch ids, painted below.
-    float worn = 0.0; vec2 pid = vec2(0.0); float pvK = 1.0, pvM = 0.0, clsK = 0.0, vegS = veg;
+    // Away from the outlines (far off, or not loaded yet) the photo's class stays; ways, squares and areas are never lawn.
+    // Sports pitches (slopes-25): nearest-texel pitch ids, painted below.
+    vec2 pid = vec2(0.0); float pvK = 1.0, pvM = 0.0, pvB = 0.0, clsK = 0.0, vegS = veg;
+    float covPaint = 0.0; float covK = 0.0, covAsph = 0.0, covGrav = 0.0; vec3 covC = vec3(0.0);
     if (uClsOn > 0.5 && near > 0.0) {
-      vec2 jit = (vec2(gN(P.xz * 0.37), gN(P.xz * 0.37 + 17.0)) - 0.5) * 2.4;
-      float lr = texture(uCls, (P.xz + jit - uClsRect.xy) / uClsRect.zw).r + (gN(P.xz * 2.1 + 5.0) - 0.5) * 0.18;
-      float lawnOn = step(0.9, uClsOn); // the lawn mask is in (0.75: paved mask only)
-      float lawn = smoothstep(0.42, 0.62, lr) * near * lawnOn;
-      worn = smoothstep(0.14, 0.34, lr) * (1.0 - smoothstep(0.42, 0.62, lr)) * (0.55 + 0.45 * gN(P.xz * 1.3)) * near * lawnOn;
-      veg = max(veg, lawn); earth *= 1.0 - lawn;
       // round 3 (gare-w10-15, stfrancois-w10-10): ways, squares and areas (A) are never lawn or earth, even
       // where the photo has tree canopy over the street and the terrain shows through
       float pv = texture(uCls, (P.xz - uClsRect.xy) / uClsRect.zw).a;
@@ -365,31 +372,43 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       // past the drawn road (Quai Jurigoz), the bank is no pavement
       // (stfrancois-w12-14: only embankment slopes, > ~20°; steep streets such as Rue Mathurin-Cordier keep it)
       pv *= 1.0 - smoothstep(0.94, 0.90, N.y);
-      veg *= 1.0 - pv; earth *= 1.0 - pv; worn *= 1.0 - pv;
-      pvK = pv; pvM = pv; clsK = 1.0;
-      // w12 (stfrancois-w12-14, gare-w11-18): flat ground beside paving (a way or area within 6 m) that the
-      // grass layer's lawn mask leaves bare is paving under tree canopy (Place de la Gare, Mathurin-Cordier):
-      // the photo's green is the crowns, not lawn
-      vec2 cuv = (P.xz - uClsRect.xy) / uClsRect.zw, cst = vec2(6.0) / uClsRect.zw;
-      float pvN = max(max(texture(uCls, cuv + vec2(cst.x, 0.0)).a, texture(uCls, cuv - vec2(cst.x, 0.0)).a),
-                      max(texture(uCls, cuv + vec2(0.0, cst.y)).a, texture(uCls, cuv - vec2(0.0, cst.y)).a));
-      float cnp = smoothstep(0.3, 0.7, pvN) * (1.0 - smoothstep(0.14, 0.3, lr)) * smoothstep(0.95, 0.98, N.y) * (1.0 - pv)
-                * (1.0 - smoothstep(0.25, 0.55, vegB)) * lawnOn; // a square with a few crowns, not a park (unmasked lawns stay)
-      veg *= 1.0 - cnp; earth *= 1.0 - cnp; worn *= 1.0 - cnp;
-      pvM = max(pvM, cnp);
+      veg *= 1.0 - pv; earth *= 1.0 - pv;
+      pvK = pv; pvM = pv; pvB = pv; clsK = 1.0;
       // w11 (slopes-w11-13): an embankment (> ~10°) that is no way or area is not pavement, whatever
       // the photo's grey says (rail yards, Quai Jurigoz): grass and earth
       float bankF = smoothstep(0.94, 0.90, N.y) * (1.0 - pv); // w12: > ~20° (streets up to 15 % are not banks)
       float pm = max(1.0 - veg - earth, 0.0) * bankF;
       veg += pm * 0.6; earth += pm * 0.4;
-      // a lawn ends within a hand's width: the photo's 1-2 m green blur is cut by a ragged threshold (tufts), not blended
-      float tuft = (gN(P.xz * 0.9 + 3.0) - 0.5) * 0.35 + (gN(P.xz * 6.0) - 0.5) * 0.30 + (gN(P.xz * 23.0) - 0.5) * 0.18;
       vegS = veg;
-      veg = mix(veg, smoothstep(0.50, 0.60, veg + tuft), near * lawnOn);
       earth = min(earth, 1.0 - veg);
       pave = max(1.0 - veg - earth, 0.0);
       ivec2 ci = ivec2(floor((P.xz - uClsRect.xy) / uClsRect.zw * vec2(textureSize(uCls, 0))));
       pid = floor(texelFetch(uCls, ci, 0).gb * 255.0 + 0.5);
+    }
+    if (uCovWin.w > 0.5 && near > 0.0) {
+      vec2 cq = (P.xz - uCovWin.xy) * uCovWin.z;
+      if (cq.x > 0.0 && cq.y > 0.0 && cq.x < 1.0 && cq.y < 1.0) {
+        vec4 cv = texture(uCov, cq);
+        float all4 = cv.r + cv.g + cv.b + min(cv.a * 2.5, 1.0);
+        covK = smoothstep(0.25, 0.75, all4) * near;
+        // a clean cut close by (the picture has 16 cm texels), its own soft edge further off; a lawn's edge is cut by a spade, not by a ruler
+        float e = mix(0.16, 0.5, smoothstep(0.03, 0.2, pw)), nib = (gN(P.xz * 9.0) - 0.5) * 0.10 * gAA(9.0, pw);
+        vec3 k = smoothstep(vec3(0.5 - e), vec3(0.5 + e), cv.rgb + nib);
+        float nat = min(k.r + k.g + k.b, 1.0);
+        k /= max(k.r + k.g + k.b, 1.0);
+        covAsph = smoothstep(0.5, 0.8, cv.a / max(1.0 - cv.r - cv.g - cv.b, 0.05));
+        covGrav = k.g / max(k.g + k.b, 1e-3);
+        veg = mix(veg, k.r, covK); earth = mix(earth, k.g + k.b, covK); pave = mix(pave, 1.0 - nat, covK);
+        vegS = mix(vegS, k.r, covK); pvM = mix(pvM, 1.0 - nat, covK);
+        // its own colour, lit; what the photo shows of light and dark patches in it stays, its crowns, cars and shadows do not
+        vec3 cs = texture(uCovCol, cq).rgb;
+        // (w19) ground painted by hand (Place de la Riponne) keeps its colour below
+        vec4 paint = coverPaint(cs, pw);
+        covPaint = covK * (1.0 - nat) * paint.a;
+        covC = pow(mix(cs, paint.rgb, step(0.5, paint.a)), vec3(2.2));
+        float patchy = clamp(gLum(cb1) / max(gLum(cb2), 1e-3), 0.82, 1.18) * clamp(gLum(c) / max(gLum(cb1), 1e-3), 0.88, 1.12);
+        c = mix(c, covC * mix(patchy, 1.0, covPaint), mix(0.82, 1.0, covPaint) * covK);
+      }
     }
     // orthophoto artefacts on paved ground (parked cars, people, smears): pixels that stand out from
     // the local paved colour — dark or saturated blobs — are flattened towards it near the camera
@@ -397,13 +416,13 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       vec3 ref = mix(cb1, cRef, 0.5);
       float dev = length(sqrt(max(c, 0.0)) - sqrt(max(ref, 0.0)));
       float blob = smoothstep(0.06, 0.18, dev) * pave * near;
-      c = mix(c, ref * clamp(gLum(c) / max(gLum(ref), 1e-3), 0.85, 1.1), blob * 0.75);
+      c = mix(c, ref * clamp(gLum(c) / max(gLum(ref), 1e-3), 0.85, 1.1), blob * 0.75 * (1.0 - covPaint));
       // w12 (gare-w11-18): on ways, squares and areas the photo's tree canopy and lawn tints are not the
       // paving's colour: desaturate there
-      c = mix(c, vec3(gLum(c)) * vec3(1.02, 1.0, 0.96), 0.85 * pvM * near); // (stfrancois-w12-14: 0.6 -> 0.85)
+      c = mix(c, vec3(gLum(c)) * vec3(1.02, 1.0, 0.96), 0.85 * pvM * near * (1.0 - covPaint)); // (stfrancois-w12-14: 0.6 -> 0.85)
       // w12 (slopes-w11-13, oldtown-w11-21): bright unpaved ground off the ways (rail verges, campus banks)
       // read as pale sand: pull it down to a grey-brown earth tone
-      float pale = smoothstep(0.42, 0.58, lq) * (1.0 - pvM) * clsK * near * (1.0 - veg);
+      float pale = smoothstep(0.42, 0.58, lq) * (1.0 - pvM) * clsK * near * (1.0 - veg) * (1.0 - covK);
       c *= mix(vec3(1.0), vec3(0.70, 0.68, 0.64), pale);
     }
     vec3 mul = vec3(0.0); float h = 0.0, hk;
@@ -415,17 +434,19 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       float asphW = 1.0 - smoothstep(0.36, 0.44, lq);
       float forestF = smoothstep(0.30, 0.22, sqrt(gLum(cb1))) * smoothstep(0.2, 0.6, veg);
       float gravF = smoothstep(0.46, 0.56, lq);
+      asphW = mix(asphW, covAsph, covK); gravF = mix(gravF, covGrav, covK); forestF *= 1.0 - covK;
+      float litter = covK * smoothstep(0.35, 0.6, gN(P.xz * 0.45 + 9.0));   // earth off the streets lies under trees and shrubs: leaves on it
       float w[7];
-      w[0] = veg * (1.0 - forestF); w[3] = veg * forestF;
-      w[1] = earth * (1.0 - gravF); w[2] = earth * gravF;
+      w[0] = veg * (1.0 - forestF); w[3] = veg * forestF + earth * (1.0 - gravF) * litter;
+      w[1] = earth * (1.0 - gravF) * (1.0 - litter); w[2] = earth * gravF;
       w[5] = settsBox ? 0.0 : pave * (1.0 - asphW); w[6] = pave * asphW; w[4] = 0.0;
       if (steep > 0.0) { // banks: grass where the neighbourhood is green, else gravel / ballast (not the stretched photo class)
         for (int k = 0; k < 7; k++) w[k] *= 1.0 - steep;
         // (slopes-w11-13) bare banks read as grass and soil, as on the real railway banks, not pale gravel
         // (stfrancois-w12-14) inside the paved mask a steep cell is a road edge on a bank: concrete, not grass
-        float bG = steep * (1.0 - pvM);
+        float bG = steep * (1.0 - pvB);
         w[0] += bG * (vegB + (1.0 - vegB) * 0.55); w[1] += bG * (1.0 - vegB) * 0.3; w[2] += bG * (1.0 - vegB) * 0.15;
-        w[5] += steep * pvM;
+        w[5] += steep * pvB;
       }
       // the two strongest layers
       int i0 = 0, i1 = 1;
@@ -457,8 +478,9 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
           vec3 ratio = clamp(alb / max(mean, vec3(1e-3)), 0.2, 3.5);
           // natural layers also pull luminance halfway to the material's real albedo (the photo of a
           // lawn under/near trees is often canopy or shade, far darker than grass albedo 0.12–0.2)
-          float Lb = mix(gLum(base), gLum(mean), 0.6 * uPbrHue[L]);
-          vec3 lc = mix(base * ratio * (Lb / max(gLum(base), 1e-3)), alb * (Lb / max(gLum(mean), 1e-3)), uPbrHue[L]);
+          float hue = L == 3 ? mix(uPbrHue[3], 0.22, covK) : uPbrHue[L];     // litter: the measured colour of the place counts
+          float Lb = mix(gLum(base), gLum(mean), 0.6 * hue);
+          vec3 lc = mix(base * ratio * (Lb / max(gLum(base), 1e-3)), alb * (Lb / max(gLum(mean), 1e-3)), hue);
           nt.xy *= L == 0 ? 0.55 : 1.0;          // lawn: soften (no glitter at grazing angles)
           orm.g = max(orm.g, L == 6 ? 0.55 : 0.7); // natural ground is never glossy
           acc += wj * lc; nacc += wj * nt; oacc += wj * orm;
@@ -493,8 +515,8 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
         h += min(veg, smoothstep(0.85, 1.0, vegS)) * hk;   // (w17) level at its ragged edge: the step drew a line of white dots around every lawn
       }
       if (earth > 0.01 && !pbrOn) { mul += earth * gEarth(p, pw, hk); h += earth * hk; }
+      float asph = mix(1.0 - smoothstep(0.36, 0.44, lq), covAsph, covK);
       if (pave > 0.01 && (!pbrOn || settsBox)) {
-        float asph = 1.0 - smoothstep(0.36, 0.44, lq);
         // old town (Cité, Palud, Riponne): granite setts; elsewhere flagstones
         bool setts = P.x > -200.0 && P.x < 250.0 && P.z > -1150.0 && P.z < -780.0;
         vec3 pm = vec3(0.0);
@@ -507,17 +529,12 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       float procK = 1.0;
       if (pbrOn) {
         // only grass blades (half) and old-town setts remain; fill the skipped classes with 1.0
-        float used = veg + (settsBox ? pave * smoothstep(0.36, 0.44, lq) : 0.0); // light setts only
+        float used = veg + (settsBox ? pave * (1.0 - asph) : 0.0);   // (w19: by the cover, as above: bright asphalt in the old town had no share at all and was black)
         mul += vec3(max(1.0 - used, 0.0));
         procK = 0.5 + 0.5 * (settsBox ? pave : 0.0);
       }
       c *= mix(vec3(1.0), mul, near * procK);
       h *= procK;
-      // worn lawn edge: trodden soil, patchy
-      if (worn > 0.01) {
-        vec3 soil = vec3(0.16, 0.12, 0.08) * (0.8 + 0.4 * gN(p * 3.1));
-        c = mix(c, soil * clamp(gLum(c) / 0.1, 0.7, 1.3), worn * 0.55);
-      }
       if (pid.x > 0.5) {
         vec4 pa = gPitch(pid.x, p, pw);
         if (pa.a < 0.999 && pid.y > 0.5) { vec4 pb = gPitch(pid.y, p, pw); pa = vec4(mix(pb.rgb, pa.rgb, pa.a), max(pa.a, pb.a)); }
@@ -690,7 +707,7 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v25-near' : 'terrain-ground-v25-far') + (material.userData?.holes ? '-holes' : '');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v26-near' : 'terrain-ground-v26-far') + (material.userData?.holes ? '-holes' : '');
   return material;
 }
 
@@ -762,6 +779,9 @@ export function groundUniforms(THREE, opts = {}) {
     uPbrMean: { value: GROUND_LAYERS.map(() => new THREE.Vector3(0.2, 0.2, 0.2)) },
     uPbrScale: { value: GROUND_LAYERS.map((l) => 1 / l.sizeM) },
     uPbrHue: { value: GROUND_LAYERS.map((l) => l.hue) },
+    uCov: { value: null },
+    uCovCol: { value: null },
+    uCovWin: { value: new THREE.Vector4(0, 0, 1, 0) },
     uCls: { value: null },
     uHoleA: { value: Array.from({ length: HOLE_SLOTS }, () => new THREE.Vector4()) },
     uHoleB: { value: Array.from({ length: HOLE_SLOTS }, () => new THREE.Vector4()) },
@@ -805,6 +825,37 @@ export async function loadGroundHoles(assets, uniforms) {
     }
     uniforms.uHoleN.value = n;
   } catch (err) { console.warn('[ground] no tunnel holes', err); }
+  // w19: mouths of the subways for people on foot (subways/subways.json `holes`: x, z of the mouth, x, z in the hill, half width, top, height,
+  // m cut in front of it, only the step up to the hill there, top at the inner end where it is another)
+  try {
+    const sj = await assets.loadJSON('subways/subways.json');
+    let n = uniforms.uHoleN.value;
+    for (const [x0, z0, x1, z1, hw, top, h, out, step, top1 = top] of (sj?.subways ?? []).flatMap((s) => s.holes ?? [])) {
+      if (n >= HOLE_SLOTS) { console.warn('[ground] out of terrain hole slots'); break; }
+      uniforms.uHoleA.value[n].set(x0, z0, x1, z1);
+      uniforms.uHoleB.value[n].set(hw, top, top1, h);
+      uniforms.uHoleC.value[n++].set(out, 0, step, 0);
+    }
+    uniforms.uHoleN.value = n;
+  } catch (err) { console.warn('[ground] no subway holes', err); }
+  // w19: under the deck of the arch of the Avenue d'Ouchy
+  for (const [a0, i0, a1, i1, hw, top, out = 0, low = top - 9, past = 0] of ARCH_HOLES) {
+    const n = uniforms.uHoleN.value;
+    if (n >= HOLE_SLOTS) break;
+    uniforms.uHoleA.value[n].set(...archAt(a0, i0), ...archAt(a1, i1));
+    uniforms.uHoleB.value[n].set(hw, top, top, top - low);
+    uniforms.uHoleC.value[n].set(out, past, 0, 0);
+    uniforms.uHoleN.value = n + 1;
+  }
+  // w19: the open bays of the Parking Riponne and the ground under its ledge
+  for (const [x0, z0, x1, z1, hw, top, low] of PARKING_HOLES) {
+    const n = uniforms.uHoleN.value;
+    if (n >= HOLE_SLOTS) break;
+    uniforms.uHoleA.value[n].set(x0, z0, x1, z1);
+    uniforms.uHoleB.value[n].set(hw, top, top, top - low);
+    uniforms.uHoleC.value[n].set(0, 0, 0, 0);
+    uniforms.uHoleN.value = n + 1;
+  }
   // w12, w14: open stairs and ramps down to the metro (metro/metro.json `stairwells`, drawn by the metro layer):
   // the terrain inside the pit walls is discarded so the flight shows. Same hole slots as the barrels. Past
   // `cover` the stair is under the ground anyway.
@@ -817,7 +868,7 @@ export async function loadGroundHoles(assets, uniforms) {
       const u0 = s.prof[0][0], u1 = Math.min(s.cover ?? L, L);
       let c = -Infinity;
       for (const r of s.rim) c = Math.max(c, r[1], r[2]);
-      c += 0.6;   // ceiling: over the ground beside the cut
+      c = s.cut ?? c + 0.6;   // ceiling: over the ground beside the cut (`cut`: in a house, where the ground map lies higher)
       uniforms.uHoleA.value[n].set(s.a[0] + tx * u0, s.a[1] + tz * u0, s.a[0] + tx * u1, s.a[1] + tz * u1);
       uniforms.uHoleB.value[n].set(s.w / 2 - 0.18, c, c, s.drop + 1);
       uniforms.uHoleC.value[n].set(0, 0, 0, 0);
@@ -848,22 +899,22 @@ export async function loadGroundHoles(assets, uniforms) {
   return uniforms.uHoleN.value;
 }
 
+async function loadCover(ctx, uniforms) {
+  const [{ parseCover, GroundCover }, { default: earcut }, buf] = await Promise.all([import('./cover.js'), import('earcut'), ctx.assets.loadBinary('terrain/cover.bin.gz', { priority: 'low' })]);
+  return new GroundCover(ctx, uniforms, parseCover(buf), earcut);
+}
+
 /**
- * Wave 9 ground classes, after `ready`: the grass layer's lawn mask (grass/mask.bin.gz, same request as the
- * grass layer: assets dedupe by path) averaged to 2 m, and the OSM pitches (terrain/pitches.json, ~5 KB)
- * rasterised as nearest ids. One RGBA8 texture 1250 × 1500 (R lawn, G pitch id + 1, B the pitch under it)
- * plus a float texture of pitch frames. Resolves to a summary, or null when the data is missing.
+ * After `ready`: the outlines of what covers the ground (terrain/cover.bin.gz, cover.js) and, as one RGBA8 texture 1250 x 1500, the
+ * paved mask (A) and the OSM pitches (terrain/pitches.json, ~5 KB; G pitch id + 1, B the pitch under it) with a float texture of
+ * pitch frames. Resolves to a summary, or null when the data is missing.
  */
 export async function loadGroundClasses(ctx, uniforms) {
   const { THREE, assets } = ctx;
-  const [{ parseMask }, meta, pj] = await Promise.all([
-    import('../grass/format.js'),
-    assets.loadJSON('grass/meta.json').catch(() => null),
-    assets.loadJSON('terrain/pitches.json').catch(() => null),
-  ]);
+  const pj = await assets.loadJSON('terrain/pitches.json').catch(() => null);
+  const cover = await loadCover(ctx, uniforms).catch((err) => { console.warn('[ground] no ground cover', err); return null; });
   const cols = 1250, rows = 1500, res = 2, x0 = -1250, z0 = -1500;
   const data = new Uint8Array(cols * rows * 4);
-  let lawnCells = 0;
   // A: paved (ground ways at their width, squares and areas), rasterised at the cell centres
   try {
     const rj = await assets.loadJSON('roads/roads.json');
@@ -886,10 +937,15 @@ export async function loadGroundClasses(ctx, uniforms) {
         }
       }
     };
+    // in slices (w19): the edges of all streets in one go stopped the game for 50 ms
+    let since = performance.now();
+    const rest = async () => { if (performance.now() - since > 5) { await slice(); since = performance.now(); } };
     // painted parking bays: the closed outlines without a way (id 0) in the road paint
     const paint = await assets.loadJSON('roads/markings.json.gz').catch(() => null);
+    await slice(); since = performance.now();
     for (const l of paint?.lines ?? []) if (l[4] === 0 && l[1] < 0.4 && l.length >= 13 && l[5] === l[l.length - 2] && l[6] === l[l.length - 1]) fill(l.slice(5, -2));
     for (const w of ways) {
+      await rest();
       if (w.bridge || w.tunnel || w.indoor || !w.pts || w.pts.length < 4) continue;
       const pts = w.pts, n = pts.length / 2;
       if (w.area && n >= 3) { fill(pts); continue; }
@@ -935,31 +991,8 @@ export async function loadGroundClasses(ctx, uniforms) {
   uniforms.uCls.value = tex;
   uniforms.uPitch.value = ptex;
   uniforms.uClsRect.value.set(x0, z0, cols * res, rows * res);
-  // w12 (stfrancois-w12-14): paving first. The lawn pass below takes seconds (1500 rows, yielding); until
-  // the paved mask is up the shader read tree crowns over streets as grass. 0.75 = paved only (the rules
-  // that need the lawn mask wait for 1)
-  uniforms.uClsOn.value = 0.75;
-  if (meta?.mask) {
-    const mask = parseMask(new Uint8Array(await assets.loadBinary(`grass/${meta.mask}`, { priority: 'low' })), meta);
-    const f = res / mask.res, oi = Math.round((x0 - mask.x0) / mask.res), oj = Math.round((z0 - mask.z0) / mask.res);
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < cols; i++) {
-        let s = 0;
-        for (let b = 0; b < f; b++) for (let a = 0; a < f; a++) {
-          const mi = oi + i * f + a, mj = oj + j * f + b;
-          if (mi >= 0 && mj >= 0 && mi < mask.cols && mj < mask.rows) s += mask.density[mj * mask.cols + mi];
-        }
-        const v = Math.round((s / (3 * f * f)) * 255);
-        data[(j * cols + i) * 4] = v;
-        if (v > 127) lawnCells++;
-      }
-      if ((j & 127) === 127) await new Promise((r) => setTimeout(r, 0));
-    }
-  }
-  if (ctx.renderer) await turn(bytesOf(tex));
-  tex.needsUpdate = true;
   uniforms.uClsOn.value = 1;
-  return { pitches: pitches.length, lawnCells, textures: [tex, ptex] };
+  return { pitches: pitches.length, cover, textures: [tex, ptex] };
 }
 
 /**

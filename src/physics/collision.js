@@ -51,6 +51,26 @@ function overPiece(d, t, x, z) {
   return t <= 1 + d.e1 && (x - d.x1) * d.v1x + (z - d.z1) * d.v1z <= 0;
 }
 
+/** A tunnel's side wall from a to b in pieces [from, to (0..1), top]: where the hill over it is lower than its top (a street right over
+ *  the crown), it ends 0.2 m under the ground, or riders up there run into it (w19). Lower than HEADROOM over the floor the ground is
+ *  the road's own cutting at the mouth: the wall keeps its height. */
+const HEADROOM = 2.2;
+function buried(hf, ax, az, bx, bz, floor, top) {
+  if (!hf?.getHeight) return [[0, 1, top]];
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2)), out = [];
+  for (let k = 0; k < n; k++) {
+    let y = top;
+    for (const t of [k / n, (k + 0.5) / n, (k + 1) / n]) {
+      const g = hf.getHeight(ax + (bx - ax) * t, az + (bz - az) * t);
+      if (g > floor(t) + HEADROOM) y = Math.min(y, g - 0.2);
+    }
+    const last = out[out.length - 1];
+    if (last && last[2] === y) last[1] = (k + 1) / n;
+    else out.push([k / n, (k + 1) / n, y]);
+  }
+  return out;
+}
+
 export class CollisionWorld {
   /** @param {import('../core/heightfield.js').Heightfield} heightfield */
   constructor(heightfield, { cellSize = 16 } = {}) {
@@ -63,6 +83,7 @@ export class CollisionWorld {
     this.decks = [];
     this.polys = [];
     this.tunnels = [];
+    this.subways = false;   // are there tunnels in which only their own walls count (`own`, w19)?
     this._gone = new Set(); // ids taken out by removeById
     this._gc = {};
     this._q = 0;
@@ -96,7 +117,7 @@ export class CollisionWorld {
 
   /** Vertical wall segment. opts: { yMin=-Inf, yMax=+Inf, kind='wall', id } */
   addWall(x0, z0, x1, z1, opts = {}) {
-    const w = { x0, z0, x1, z1, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'wall', id: opts.id ?? null, _q: 0 };
+    const w = { x0, z0, x1, z1, yMin: opts.yMin ?? -Infinity, yMax: opts.yMax ?? Infinity, kind: opts.kind ?? 'wall', id: opts.id ?? null, own: !!opts.own, _q: 0 };
     const idx = this.walls.push(w) - 1;
     if (w.id !== null && this._gone.has(w.id)) return idx;
     this._cellsFor(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), (k) => this._bucket(k).walls.push(idx));
@@ -184,13 +205,15 @@ export class CollisionWorld {
    * the hill rides the hill. Side walls from below the floor to the ceiling keep riders and cameras in.
    * opts: { id, walls = true, wallCut = 0, parts } (wallCut: m the side walls stop short of each end of `points`; parts(ax, az,
    * bx, bz) → [[from, to], …]: what stands of a side wall, where another tunnel branches off).
+   * own (w19): inside it only walls added with `own` stand in the way, not the houses over it, whose walls reach down through it.
+   * reach: feet up to this far over the floor stand on it (default TUNNEL_REACH; a low one under a street: its clear height).
    */
   addTunnel(points, width, opts = {}) {
     const half = width / 2, id = opts.id ?? null;
     const first = this.decks.length, at = mitre(points, half);
     for (let i = 0; i < points.length - 1; i++) {
       const a = points[i], b = points[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind: 'tunnel', id, _q: 0, tun: true, top0: a.top, top1: b.top, ...joints(at, i, l) };
+      const d = { x0: a.x, z0: a.z, y0: a.y, x1: b.x, z1: b.z, y1: b.y, half, kind: 'tunnel', id, _q: 0, tun: true, own: !!opts.own, reach: Math.min(TUNNEL_REACH, opts.reach ?? TUNNEL_REACH), top0: a.top, top1: b.top, ...joints(at, i, l) };
       const idx = this.decks.push(d) - 1;
       this._cellsFor(Math.min(a.x, b.x) - half, Math.min(a.z, b.z) - half, Math.max(a.x, b.x) + half, Math.max(a.z, b.z) + half,
         (k) => this._bucket(k).decks.push(idx));
@@ -209,13 +232,17 @@ export class CollisionWorld {
           const ax = a.x + at[i].x * s, az = a.z + at[i].z * s, ex = b.x + at[i + 1].x * s - ax, ez = b.z + at[i + 1].z * s - az;
           const wx = ax + ex * ta, wz = az + ez * ta, dx = ex * (tb - ta), dz = ez * (tb - ta);
           for (const [p, q] of opts.parts?.(wx, wz, wx + dx, wz + dz) ?? [[0, 1]]) {
-            this.addWall(wx + dx * p, wz + dz * p, wx + dx * q, wz + dz * q,
-              { yMin: Math.min(a.y, b.y) - 0.5, yMax: Math.max(a.top, b.top), kind: 'wall', id: id ?? 'tunnel' });
+            const yMin = Math.min(a.y, b.y) - 0.5, top = Math.max(a.top, b.top), floor = (t) => a.y + (b.y - a.y) * (ta + (tb - ta) * (p + (q - p) * t));
+            for (const [f, g, yMax] of buried(this.hf, wx + dx * p, wz + dz * p, wx + dx * q, wz + dz * q, floor, top)) {
+              this.addWall(wx + dx * (p + (q - p) * f), wz + dz * (p + (q - p) * f), wx + dx * (p + (q - p) * g), wz + dz * (p + (q - p) * g),
+                { yMin, yMax, kind: 'wall', id: id ?? 'tunnel' });
+            }
           }
         }
       }
     }
     this.tunnels.push({ id, half, points });
+    if (opts.own) this.subways = true;
     return { first, count: this.decks.length - first };
   }
 
@@ -257,7 +284,7 @@ export class CollisionWorld {
         if ((x - px) ** 2 + (z - pz) ** 2 > d.half * d.half) continue;
         const y = d.y0 + (d.y1 - d.y0) * t;
         if (d.tun) {
-          if (y <= limit && yRef < y + TUNNEL_REACH && y > tunY) { tunY = y; tunTop = d.top0 + (d.top1 - d.top0) * t; tunId = d.id; }
+          if (y <= limit && yRef < y + d.reach && y > tunY) { tunY = y; tunTop = d.top0 + (d.top1 - d.top0) * t; tunId = d.id; }
         } else if (y <= limit && y > bestY) { bestY = y; bestKind = d.kind; bestId = d.id; }
       }
     }
@@ -278,7 +305,7 @@ export class CollisionWorld {
 
   /**
    * Is (x, y, z) inside a tunnel (in its floor's footprint, between 1 m under the floor and the ceiling)?
-   * Fills out { floor, ceil }. For cameras: there they stay under the ceiling and ignore the hill above.
+   * Fills out { floor, ceil, id }. For cameras: there they stay under the ceiling and ignore the hill above.
    */
   tunnelAt(x, z, y, out) {
     if (!this.tunnels.length) return false;
@@ -296,7 +323,7 @@ export class CollisionWorld {
       if ((x - px) ** 2 + (z - pz) ** 2 > d.half * d.half) continue;
       const f = d.y0 + (d.y1 - d.y0) * t, c = d.top0 + (d.top1 - d.top0) * t;
       if (!(y >= f - 1 && y <= c)) continue; // (NaN: outside)
-      if (!found || f > out.floor) { out.floor = f; out.ceil = c; }
+      if (!found || f > out.floor) { out.floor = f; out.ceil = c; out.id = d.id; }
       found = true;
     }
     return found;
@@ -313,6 +340,37 @@ export class CollisionWorld {
     return this.hf ? this.hf.getHeight(x, z) : 0;
   }
 
+  /** The nearest point of a subway's floor (`own` tunnels), `inside` m within its walls, at most `reach` m away: { x, z, y } or null (robot/graph.js) */
+  subwayNear(x, z, reach, inside = 1.1) {
+    let best = null, bd = reach;
+    if (this.subways) for (const d of this.decks) {
+      if (!d.own) continue;
+      const dx = d.x1 - d.x0, dz = d.z1 - d.z0, l = Math.hypot(dx, dz) || 1, t = Math.min(1, Math.max(0, ((x - d.x0) * dx + (z - d.z0) * dz) / (l * l)));
+      const cx = d.x0 + dx * t, cz = d.z0 + dz * t, m = Math.max(0.1, d.half - inside), v = Math.max(-m, Math.min(m, ((z - cz) * dx - (x - cx) * dz) / l)), px = cx - (dz / l) * v, pz = cz + (dx / l) * v, q = Math.hypot(px - x, pz - z);
+      if (q < bd - 1e-9 || !best && q <= bd) { bd = q; best = { x: px, z: pz, y: d.y0 + (d.y1 - d.y0) * t }; }
+    }
+    return best;
+  }
+
+  /** Is (x, z) with the feet at yFeet in a tunnel of the kind `own`? */
+  inOwn(x, z, yFeet) {
+    if (!this.subways || !(yFeet > -Infinity)) return false;
+    const b = this.grid.get(key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
+    if (!b) return false;
+    for (const idx of b.decks) {
+      const d = this.decks[idx];
+      if (!d.own) continue;
+      const dx = d.x1 - d.x0, dz = d.z1 - d.z0, l2 = dx * dx + dz * dz;
+      let t = l2 > 0 ? ((x - d.x0) * dx + (z - d.z0) * dz) / l2 : 0;
+      if (!overPiece(d, t, x, z)) continue;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      if ((x - d.x0 - dx * t) ** 2 + (z - d.z0 - dz * t) ** 2 > d.half * d.half) continue;
+      const f = d.y0 + (d.y1 - d.y0) * t;
+      if (yFeet > f - 1 && yFeet < f + d.reach) return true;
+    }
+    return false;
+  }
+
   _verticalHit(o, yFeet) {
     return o.yMax > yFeet + BODY_CLEARANCE && o.yMin < yFeet + BODY_HEIGHT;
   }
@@ -324,6 +382,7 @@ export class CollisionWorld {
    */
   collide(x, z, radius, yFeet, out = {}) {
     let cx = x, cz = z;
+    const own = this.inOwn(x, z, yFeet);
     let hit = false, bestDepth = 0, nX = 0, nZ = 0, kind = null, id = null;
     for (let iter = 0; iter < 3; iter++) {
       const q = ++this._q;
@@ -337,7 +396,7 @@ export class CollisionWorld {
         for (const idx of b.walls) {
           const w = this.walls[idx];
           if (w._q === q) continue; w._q = q;
-          if (!this._verticalHit(w, yFeet)) continue;
+          if ((own && !w.own) || !this._verticalHit(w, yFeet)) continue;
           const dx = w.x1 - w.x0, dz = w.z1 - w.z0;
           const l2 = dx * dx + dz * dz;
           let t = l2 > 0 ? ((cx - w.x0) * dx + (cz - w.z0) * dz) / l2 : 0;
@@ -357,7 +416,7 @@ export class CollisionWorld {
         for (const idx of b.circles) {
           const o = this.circles[idx];
           if (o._q === q) continue; o._q = q;
-          if (!this._verticalHit(o, yFeet)) continue;
+          if (own || !this._verticalHit(o, yFeet)) continue;
           let ex = cx - o.x, ez = cz - o.z;
           const rr = radius + o.r;
           const d2 = ex * ex + ez * ez;
@@ -379,7 +438,7 @@ export class CollisionWorld {
   /** The polygon obstacle containing (x, z) at feet height yFeet, or null. */
   insideSolid(x, z, yFeet = -Infinity) {
     const b = this.grid.get(key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
-    if (!b) return null;
+    if (!b || this.inOwn(x, z, yFeet)) return null;
     for (const idx of b.polys) {
       const p = this.polys[idx];
       if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
@@ -398,6 +457,7 @@ export class CollisionWorld {
     const ux = dirX / len, uz = dirZ / len;
     const q = ++this._q;
     let best = null;
+    const own = this.inOwn(x, z, yFeet);
     const step = this.cell * 0.5;
     const visited = new Set();
     for (let s = 0; s <= maxDist + step; s += step) {
@@ -410,7 +470,7 @@ export class CollisionWorld {
         for (const idx of b.walls) {
           const w = this.walls[idx];
           if (w._q === q) continue; w._q = q;
-          if (yFeet !== -Infinity && !this._verticalHit(w, yFeet)) continue;
+          if ((own && !w.own) || (yFeet !== -Infinity && !this._verticalHit(w, yFeet))) continue;
           const t = raySeg(x, z, ux, uz, w.x0, w.z0, w.x1, w.z1);
           if (t !== null && t <= maxDist && (!best || t < best.dist)) {
             const sx = w.x1 - w.x0, sz = w.z1 - w.z0; const sl = Math.hypot(sx, sz) || 1;
@@ -421,7 +481,7 @@ export class CollisionWorld {
         for (const idx of b.circles) {
           const o = this.circles[idx];
           if (o._q === q) continue; o._q = q;
-          if (yFeet !== -Infinity && !this._verticalHit(o, yFeet)) continue;
+          if (own || (yFeet !== -Infinity && !this._verticalHit(o, yFeet))) continue;
           const t = rayCircle(x, z, ux, uz, o.x, o.z, o.r);
           if (t !== null && t <= maxDist && (!best || t < best.dist)) {
             const hx = x + ux * t - o.x, hz = z + uz * t - o.z; const hl = Math.hypot(hx, hz) || 1;

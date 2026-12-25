@@ -122,7 +122,7 @@ function corbels(K, a0, a1, b, c, step = 0.6) {
   for (let i = 0; i <= n; i++) { const x = a0 + ((a1 - a0) * i) / n; K.quad(x - 0.11, b, c, x + 0.11, b, c, x + 0.11, b + 0.3, c + 0.26, x - 0.11, b + 0.3, c + 0.26); K.tri(x + 0.11, b, c, x + 0.11, b + 0.3, c, x + 0.11, b + 0.3, c + 0.26); K.tri(x - 0.11, b, c, x - 0.11, b + 0.3, c + 0.26, x - 0.11, b + 0.3, c); }
 }
 /** Stepped buttress on the current face: steps = [[top, projection], …] from the ground up; sloped weatherings. */
-function buttress(K, a0, a1, steps, { col = C.stone, gable = 0, plinth = GS + 0.6, c0 = 0 } = {}) {
+function buttress(K, a0, a1, steps, { col = C.stone, gable = 0, plinth = GS + 0.6, c0 = 0, end = 0 } = {}) { // end: rise of the last slope, where a turret stands behind it
   let y = B0;
   if (K.near && plinth) { K.color(C.plinth, 0.94 + 0.1 * hash(a0)); K.box(a0 - 0.12, a1 + 0.12, B0, plinth, c0, steps[0][1] + 0.12); }
   steps.forEach(([top, d], i) => {
@@ -130,7 +130,7 @@ function buttress(K, a0, a1, steps, { col = C.stone, gable = 0, plinth = GS + 0.
     K.color(col, 0.97 + 0.07 * hash(i * 7 + a0));
     K.box(a0, a1, y, top, c0, d, 'frl');
     K.color(i % 2 ? C.cap : C.capD);
-    if (gable && i === steps.length - 1) { K.color(col); K.gablet(a0, a1, top, gable, c0, d); } else K.weather(a0, a1, top, Math.max(0.25, (d - next) * 0.85), next, d);
+    if (gable && i === steps.length - 1) { K.color(col); K.gablet(a0, a1, top, gable, c0, d); } else K.weather(a0, a1, top, end && i === steps.length - 1 ? end : Math.max(0.25, (d - next) * 0.85), next, d);
     y = top;
   });
 }
@@ -485,16 +485,14 @@ function belfry(K) {
       K.use('glass'); K.color(C.dark); K.pane(h, 0.03, 0); K.use('stone'); K.color(C.string); K.archMould(h, 0, 0.18, 0, 0.12, { jamb: true });
     }
   }
-  // buttresses of the south-west and south-east corners, four weathered steps
+  // corner buttresses: [top, projection] of every step as in the laser scan; they carry the piers up to the gallery floor at 556 m
   on(K, 'S', v1);
-  buttress(K, A('S', -65.5), A('S', -62.9), [[531.0, 5.0], [540.2, 3.1], [548.0, 2.7], [553.6, 2.0]], { plinth: GW + 0.8 });
-  K.color(C.stone); K.shift(0, 0); // the gabled spur at the foot of the south buttress
-  K.gablet(A('S', -65.5), A('S', -62.9), 531.0, 3.4, 2.6, 5.0, 0.14);
-  buttress(K, A('S', -55.0), A('S', -52.5), [[535.5, 2.2], [545.2, 1.7], [552.5, 1.2]], { plinth: GS + 1.0 });
+  buttress(K, A('S', -65.5), A('S', -62.9), [[530.6, 5.0], [548.4, 4.7], [554.8, 4.2], [556.2, 2.8]], { plinth: GW + 0.8, end: 0.3 });
+  buttress(K, A('S', -55.0), A('S', -52.5), [[555.3, 2.8], [556.2, 2.0]], { plinth: GS + 1.0, end: 0.3 });
   on(K, 'W', u0);
-  buttress(K, A('W', 14.1), A('W', 16.75), [[531.6, 5.3], [539.6, 4.6], [547.4, 3.7], [553.6, 2.4]], { plinth: GW + 0.8 });
-  buttress(K, A('W', 4.4), A('W', 6.75), [[548.6, 2.0], [553.8, 1.3]], { plinth: 0 });
-  on(K, 'E', u1); buttress(K, A('E', 16.4), A('E', 14.0), [[535.5, 2.0], [545.2, 1.5], [552.5, 1.0]], { plinth: GS + 1.0 });
+  buttress(K, A('W', 14.1), A('W', 16.75), [[530.6, 5.6], [548.3, 5.2], [554.8, 4.7], [556.2, 3.0]], { plinth: GW + 0.8, end: 0.3 });
+  buttress(K, A('W', 4.4), A('W', 6.75), [[550.8, 4.9], [557.0, 4.1], [558.4, 2.6]], { plinth: 0, end: 0.3 }); // behind the pier of the west portal
+  on(K, 'E', u1); buttress(K, A('E', 16.4), A('E', 14.0), [[555.5, 2.9], [556.2, 2.4]], { plinth: GS + 1.0, end: 0.3 });
   // floors of the two galleries and the octagonal bell chamber, pierced on all sides so the sky shows through
   const Y = [[556.2, 560.85, 564.15], [564.3, 568.3, 571.05]], R = 4.75, ap = R / Math.cos(Math.PI / 8);
   const oct = (r) => Array.from({ length: 8 }, (_, i) => { const t = ((i + 0.5) / 8) * 2 * Math.PI; return [um + r * Math.cos(t), vm + r * Math.sin(t)]; });
@@ -829,6 +827,8 @@ function choir(K) {
   const top = [mid(hi, 0), hi[1], hi[2], hi[3], hi[4], hi[5], hi[6], hi[7], hi[8]];
   const out = AM.map(([u, v]) => { const l = Math.hypot(u - 13, v) || 1; return [u + ((u - 13) / l) * 0.4, v + (v / l) * 0.4]; });
   for (let i = 0; i + 1 < AM.length; i++) K.roof([out[i][0], yA + 0.1, out[i][1]], [out[i + 1][0], yA + 0.1, out[i + 1][1]], [top[i + 1][0], yT, top[i + 1][1]], [top[i][0], yT, top[i][1]]);
+  // … and over the bay beside the high wall, between the ambulatory, the transept and the angle tower (laser 2025: 537 m)
+  K.roof([4.7, 537.0, 10.6], [13.0, 537.0, 10.6], [12.4, yT, 6.55], [4.7, yT, 6.55]); K.roof([13.0, 537.0, -10.9], [4.7, 537.0, -10.9], [4.7, yT, -6.8], [12.4, yT, -6.8]);
   K.use('stone');
   // axial apsidiole
   K.face(24.4, -0.65, 1, 0); K.color(C.stone); K.lathe(0, 0, [[2.15, B0], [2.15, 533.6]], K.near ? 14 : 8, { from: 0, to: 0.5 }); K.color(C.string); K.lathe(0, 0, [[2.15, 533.3], [2.45, 533.55], [2.5, 533.75]], K.near ? 14 : 8, { from: 0, to: 0.5 });
@@ -963,8 +963,8 @@ export function cathedralSolids() {
     for (const s of [-1, 1]) out.push({ ring: [[f, PORTAL.v + s * 3.92], [f + 3.0, PORTAL.v + s * 2.3], [f + 3.0, PORTAL.v + s * PORTAL.half], [f, PORTAL.v + s * PORTAL.half]], top: 541 });
     box(f + 3.0, PORTAL.face + 0.3, PORTAL.v - PORTAL.half, PORTAL.v + PORTAL.half, 541);
   }
-  box(-65.62, -62.78, BF.v1 - 0.3, BF.v1 + 5.12, 553); box(-55.12, -52.38, BF.v1 - 0.3, BF.v1 + 2.32, 552); // belfry
-  box(BF.u0 + 0.3, BF.u0 - 5.42, 13.98, 16.87, 553); box(BF.u1 - 0.3, BF.u1 + 2.12, 13.88, 16.52, 552);
+  box(-65.62, -62.78, BF.v1 - 0.3, BF.v1 + 5.12, 556); box(-55.12, -52.38, BF.v1 - 0.3, BF.v1 + 2.92, 556); // belfry
+  box(BF.u0 + 0.3, BF.u0 - 5.72, 13.98, 16.87, 556); box(BF.u1 - 0.3, BF.u1 + 3.02, 13.88, 16.52, 556);
   box(-6.2, -4.6, 17, 19.42, 548); box(-5.5, -7.84, 15.73, 17.42, 548); // south transept corner
   box(-6.97, -5.33, -17.7, -19.97, 544); box(-6.5, -8.57, -16.53, -18.17, 544); // north transept corner
   for (const u of [4.84, 11.37]) { box(u - 0.12, u + 1.57, 18.0, 21.02, 547); box(u - 0.12, u + 1.57, -18.4, -20.8, 547); }

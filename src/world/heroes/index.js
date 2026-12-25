@@ -1,23 +1,26 @@
 // Heroes layer — hand-built hero models for Lausanne's star landmarks, placed on top of the generic layers.
 // Owner: heroes agent. Data: public/data/heroes/heroes.json (pipeline/heroes/build.mjs).
-//   - Escaliers du Marché: stone treads on the runtime ground profile (profile.js), timber roof of dark old
-//     tiles in straight stepped sections (roof.js), hanging lanterns
+//   - Escaliers du Marché (escaliers.js, w19): wooden steps, walls, posts and roofs as measured, in an opening of the ground
 //   - Cathédrale: the whole church (cathedral.js) in place of swissBUILDINGS3D building 722 (ARCHITECTURE §5.6), in two
 //     details: near (within CATH_NEAR of the camera) and far (one mesh, also the near model's far-cascade shadow)
 //   - Terrace parapets around the cathedral and on the Esplanade du Château
 //   - Place de la Palud: Fontaine de la Justice
+//   - Sentier des Colombes (colombes.js, w19): covered stairs, platform and fountain in place of building 706
 // Photoreal (ARCHITECTURE §9): MeshStandardMaterials with CC0 PBR sets (swapped in when loaded, never blocking
 // `ready`); vertex colours are real albedo, divided by each set's mean albedo once its texture is on. Only the
 // lanterns emit. One mesh per material per group: "near" (escaliers + fountain, drawn within CULL_DIST), "parapets"
 // (always), cathedral near (5) or far (1).
-import { buildEscaliers, buildParapets, buildFountain } from './builders.js';
+import { buildParapets, buildFountain } from './builders.js';
+import { buildEscaliers, escaliersCeiling } from './escaliers.js';
+import { buildColombes, colombesCeiling, COLOMBES } from './colombes.js';
 import { buildCathedral, CATHEDRAL_ID } from './cathedral.js';
 import { toWorld } from './cath-kit.js';
 import { createCathedralStone, createCathedralTiles, kitGeometry } from './cath-material.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 import { HEROES_FILE } from './colliders.js';
-import { CULL_DIST } from './layout.js';
 import { pbrMaps } from '../../core/pbr.js';
+
+const CULL_DIST = 600;   // m: escaliers and fountain are drawn within this distance of the camera
 
 /** Material parts used by the builders. set: CC0 PBR set, size: metres per texture tile, mean: linear albedo. */
 const MATS = {
@@ -53,6 +56,7 @@ function createMaterials(ctx) {
   const { THREE } = ctx;
   const mats = {};
   for (const [name, d] of Object.entries(MATS)) {
+    if (name === 'tiles') { mats.tiles = createCathedralTiles(ctx, d); continue; }     // flat tiles on every old roof here
     const m = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: d.roughness, metalness: d.metalness ?? 0, side: THREE.DoubleSide,
       transparent: !!d.transparent, opacity: d.opacity ?? 1, depthWrite: !d.transparent,
@@ -85,8 +89,8 @@ async function createCathedral(ctx, mats, root, stats) {
   await new Promise((r) => setTimeout(r, 0));
   const t1 = performance.now();
   const kit = buildCathedral({ near: true });
-  const own = [createCathedralStone(ctx), createCathedralStone(ctx, { textured: false }), createCathedralStone(ctx, { set: 'heroes-carved', size: 1 }), createCathedralTiles(ctx, MATS.tiles)];
-  const mat = { stone: own[0], carved: own[2], tiles: own[3] };
+  const own = [createCathedralStone(ctx), createCathedralStone(ctx, { textured: false }), createCathedralStone(ctx, { set: 'heroes-carved', size: 1 })];
+  const mat = { stone: own[0], carved: own[2] };
   const meshes = [];
   const add = (name, parts, mat) => {
     const m = new THREE.Mesh(kitGeometry(THREE, parts), mat);
@@ -149,37 +153,6 @@ function toMeshes(THREE, builders, mats, group) {
   return out;
 }
 
-/**
- * (x, z) → roof underside (m) or null. Samples [x, z, y] every 0.25 m along the covered stair lines; a point is
- * under the roof within `half` m of a sample (the nearest sample wins: on steep flights the lowest one would be a
- * stretch further down). Bbox reject, then a 2 m hash: a handful of checks.
- */
-export function makeCeiling(samples, half) {
-  const CELL = 2, grid = new Map();
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (const s of samples) {
-    x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[0]); z0 = Math.min(z0, s[1]); z1 = Math.max(z1, s[1]);
-    const k = `${Math.floor(s[0] / CELL)},${Math.floor(s[1] / CELL)}`;
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push(s);
-  }
-  x0 -= half; z0 -= half; x1 += half; z1 += half;
-  const h2 = half * half;
-  return (x, z) => {
-    if (x < x0 || x > x1 || z < z0 || z > z1) return null;
-    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
-    let y = null, best = h2;
-    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) {
-      const list = grid.get(`${i},${j}`);
-      if (list) for (const s of list) {
-        const d = (s[0] - x) ** 2 + (s[1] - z) ** 2;
-        if (d <= best) { best = d; y = s[2]; }
-      }
-    }
-    return y;
-  };
-}
-
 export default {
   name: 'heroes',
   async load(ctx) {
@@ -190,8 +163,8 @@ export default {
     const mats = createMaterials(ctx);
     const stats = { triangles: 0, drawCalls: 0 };
 
-    const esc = buildEscaliers(data.escaliers.pieces, hf, data.escaliers.clear);
-    stats.escaliers = { triangles: esc.builder.triangles, pieces: esc.info };
+    const esc = buildEscaliers(data.escaliers, hf);
+    stats.escaliers = { triangles: esc.builder.triangles + esc.masonry.triangles, ...esc.info };
     const fountains = data.fountains.map((f) => {
       const fo = buildFountain(f, hf);
       stats[`fountain-${f.id}`] = { triangles: fo.builder.triangles };
@@ -201,13 +174,19 @@ export default {
     stats.parapets = { triangles: parapets.builder.triangles, count: parapets.count };
     const cath = await createCathedral(ctx, mats, root, stats);
 
+    const colombes = buildColombes((x, z) => hf.getHeight(x, z));
+    stats.colombes = { triangles: colombes.triangles };
+    (ctx.hiddenBuildings ??= new Set()).add(COLOMBES.building);
+    ctx.events?.emit?.('buildings:hidden', { ids: [COLOMBES.building] });
     const near = toMeshes(THREE, [esc.builder, ...fountains], mats, 'near');
     for (const m of near) m.userData.cull = CULL_DIST;
-    const meshes = [...near, ...toMeshes(THREE, [parapets.builder], mats, 'parapets')];
+    const meshes = [...near, ...toMeshes(THREE, [parapets.builder, esc.masonry], mats, 'parapets'), ...toMeshes(THREE, [colombes], mats, 'colombes')];
+    // its small parts (water, panes, fittings: 0.3k triangles, a draw call each in every pass) are under a pixel from there
+    for (const m of meshes) if (/:colombes:(plain|glass|water)$/.test(m.name)) m.userData.cull = CULL_DIST;
 
-    // camera ceiling (ARCHITECTURE §5.6): underside of the Escaliers roof (eave beams, the lowest timber)
-    const ceiling = makeCeiling(esc.ceiling, esc.ceilingHalf);
-    (ctx.cameraCeilings ??= []).push(ceiling);
+    // camera ceiling (ARCHITECTURE §5.6): underside of the beams under the roofs of the Escaliers
+    const ceiling = escaliersCeiling(data.escaliers);
+    (ctx.cameraCeilings ??= []).push(ceiling, colombesCeiling);
 
     const shadows = () => !!ctx.quality?.shadows;
     for (const m of meshes) {
@@ -243,8 +222,8 @@ export default {
         }
       },
       dispose() {
-        const k = ctx.cameraCeilings?.indexOf(ceiling) ?? -1;
-        if (k >= 0) ctx.cameraCeilings.splice(k, 1);
+        for (const f of [ceiling, colombesCeiling]) { const k = ctx.cameraCeilings?.indexOf(f) ?? -1; if (k >= 0) ctx.cameraCeilings.splice(k, 1); }
+        ctx.hiddenBuildings?.delete(COLOMBES.building);
         if (typeof offQuality === 'function') offQuality();
         scene.remove(root);
         cath.dispose();

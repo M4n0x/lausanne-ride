@@ -16,14 +16,14 @@ ROOT = Path(__file__).resolve().parents[2]
 TO_LV95 = Transformer.from_crs(4326, 2056, always_xy=True)
 
 # (id, name, source, radius, tag height for open places, blurb)
-# source: ('osm', way/node id) | ('overture', primary name)
+# source: ('osm', way/node id) | ('overture', primary name) | ('at', (x, z))
 # Tags of BUILDINGS sit on the tallest swissBUILDINGS3D footprint of the landmark, BRIDGES on the deck.
 L = [
     ('cathedrale', 'Cathédrale de Lausanne', ('overture', 'Cathédrale de Lausanne'), 80, 80,
      'The Gothic cathedral, consecrated in 1275, still has a night watch calling the hours from its tower.'),
     ('chateau-saint-maire', 'Château Saint-Maire', ('osm', 53158012), 60, 45,
      "Once the bishops' castle, this square stronghold is now the seat of the cantonal government."),
-    ('escaliers-du-marche', 'Escaliers du Marché', ('osm', 23395578), 35, 28,
+    ('escaliers-du-marche', 'Escaliers du Marché', ('at', (-6.0, -874.0)), 35, 28,
      'A much-loved old stairway, partly roofed in wood, climbing from the market towards the cathedral.'),
     ('palud', 'Place de la Palud', ('osm', 140773248), 40, 35,
      'The old market square, with the Town Hall and the colourful Fountain of Justice.'),
@@ -45,6 +45,10 @@ L = [
      'A garden terrace beside the old court house, with wide views over the lake to the Alps.'),
     ('mon-repos', 'Parc de Mon-Repos', ('osm', 330269687), 80, 30,
      'A leafy park with an elegant old mansion, a short ride east of the old town.'),
+    ('tribunal-federal', 'Tribunal fédéral', ('osm', 46787956), 80, 45,
+     "Switzerland's supreme court, seated behind a tall portico above the park of Mon-Repos since 1927."),
+    ('piscine-mon-repos', 'Piscine de Mon-Repos', ('osm', 44423526), 60, 30,
+     'The indoor swimming pool of the city, opened in 1972: a glass hall beside the park.'),
     ('plateforme-10', 'Plateforme 10', ('osm', 13196229614), 70, 38,
      "An arts district beside the station, gathering the canton's fine arts, design and photography museums."),
     ('musee-olympique', 'Musée Olympique', ('osm', 44784574), 70, 30,
@@ -59,7 +63,7 @@ L = [
 
 
 BUILDINGS = {'cathedrale', 'chateau-saint-maire', 'rumine', 'saint-francois', 'tour-bel-air',
-             'musee-olympique', 'chateau-ouchy'}
+             'musee-olympique', 'chateau-ouchy', 'tribunal-federal', 'piscine-mon-repos'}
 BRIDGES = {'grand-pont': 'Grand-Pont', 'pont-chauderon': 'Chauderon'}
 
 
@@ -126,7 +130,10 @@ def main():
     ways = json.loads((ROOT / 'public/data/roads/roads.json').read_text())['ways']
     out = []
     for id_, name, src, radius, label, blurb in L:
-        if src[0] == 'osm':
+        if src[0] == 'at':            # the street at its foot: half way up the ground is cut open for the flights (w19)
+            x, z = src[1]
+            source = 'by hand'
+        elif src[0] == 'osm':
             el = osm[src[1]]
             pts = [local(p['lon'], p['lat']) for p in el.get('geometry') or [el]]
             x, z = ((min(v) + max(v)) / 2 for v in zip(*pts))

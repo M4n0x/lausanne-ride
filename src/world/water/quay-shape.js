@@ -12,11 +12,13 @@ const PROM_MAX = 0.3;    // …and never more than this above the promenade behi
                          // levels the shore vertices under the slab, pipeline/terrain/surface_polish.py quay_shore)
 const PROM_AT = 2.6;     // promenade sample: this far inland of the quay line
 export const LIP = 0.04; // coping above the sampled ground
+const NARROW = 8;        // m between the water on both sides of a mole: the 2 m ground can't carry a walk that narrow (its
+                         // next vertex lies in the lake: a row of notches beside the path), so the two slabs meet in the middle
 
 const done = new WeakMap();   // the layer and the colliders ask for the same buffer
 
-/** { rec, n, topAt(a, b), inlandAt(a, b), faceAt(a, b) }: the segments, and per end point (as recorded) the coping's height
- *  over the lake, the unit normal inland and how far the face stands out. */
+/** { rec, n, topAt(a, b), inlandAt(a, b), faceAt(a, b), reachAt(a, b) }: the segments, and per end point (as recorded) the
+ *  coping's height over the lake, the unit normal inland, how far the face stands out and how far the slab goes inland. */
 export function quayShape(buffer, { lake, heightfield = null }) {
   let s = done.get(buffer);
   if (!s) done.set(buffer, s = shape(buffer, lake, heightfield));
@@ -46,6 +48,9 @@ function shape(buffer, lake, heightfield) {
     }
   }
   const inlandAt = (a, b) => { const e = nrm.get(key(a, b)); const l = Math.hypot(e[0], e[1]) || 1; return [e[0] / l, e[1] / l]; };
+
+  const reach = across(rec, n, inlandAt);
+  const reachAt = (a, b) => reach.get(key(a, b)) ?? CAP_IN;
 
   // tops from the live terrain: mean ground across the slab, then 3 passes of neighbour smoothing along
   // the wall (endpoints shared by segments)
@@ -107,6 +112,9 @@ function shape(buffer, lake, heightfield) {
       let g = 0;
       for (const d of [0.5, 1.0, 1.6]) g += heightfield.getHeight(x + ix * d, z + iz * d);
       g = g / 3 - lake;
+      const r = reach.get(kk);
+      if (r) for (let d = 0.6 * r; d <= 1.4 * r; d += 0.2) g = Math.max(g, heightfield.getHeight(x + ix * d, z + iz * d) - lake);   // the walk along the middle
+      if (r) g += 0.05;                                                 // (a path laid on the ground there stays under it)
       top.set(kk, Number.isFinite(g) ? Math.min(6, Math.max(0.3, g)) : topAt(a, b));
     }
     for (let it = 0; it < 3; it++) {
@@ -149,7 +157,7 @@ function shape(buffer, lake, heightfield) {
       const [a, b] = kk.split(',').map(Number);
       const [ix, iz] = inlandAt(a, b);
       const g = heightfield.getHeight(a * 0.05 + ix * PROM_AT, b * 0.05 + iz * PROM_AT) - lake;
-      cap.set(kk, Math.max(top.get(kk), Number.isFinite(g) ? g + PROM_MAX : Infinity));
+      cap.set(kk, Math.max(top.get(kk), Number.isFinite(g) && !reach.has(kk) ? g + PROM_MAX : Infinity));
     }
     let need = new Map();
     for (const [kk, t] of top) {
@@ -178,7 +186,33 @@ function shape(buffer, lake, heightfield) {
     }
     for (const [kk, v] of need) acc.set(kk, { s: Math.min(6, Math.max(0.3, v)), c: 1 });
   }
-  return { rec, n, topAt, inlandAt, faceAt };
+  return { rec, n, topAt, inlandAt, faceAt, reachAt };
+}
+
+/** Moles with a wall on both sides, less than NARROW apart: end point -> half the way over to the other wall */
+function across(rec, n, inlandAt) {
+  const cell = (v) => Math.floor(v / NARROW), grid = new Map(), half = new Map();
+  const seg = Array.from({ length: n }, (_, k) => Array.from(rec.subarray(k * 5, k * 5 + 4), (v) => v * 0.05));
+  seg.forEach(([x0, z0, x1, z1], k) => {
+    const c = `${cell((x0 + x1) / 2)},${cell((z0 + z1) / 2)}`;
+    if (!grid.has(c)) grid.set(c, []);
+    grid.get(c).push(k);
+  });
+  for (let k = 0; k < 2 * n; k++) {
+    const o = (k >> 1) * 5 + (k & 1) * 2, a = rec[o], b = rec[o + 1], kk = `${a},${b}`;
+    if (half.has(kk)) continue;
+    const x = a * 0.05, z = b * 0.05, [ix, iz] = inlandAt(a, b);
+    let d = NARROW;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const m of grid.get(`${cell(x) + i},${cell(z) + j}`) ?? []) {
+      const [x0, z0, x1, z1] = seg[m], ex = x1 - x0, ez = z1 - z0, det = ix * ez - iz * ex;
+      if (det < 0.7 * Math.hypot(ex, ez)) continue;                    // (only a wall that faces the other way)
+      const t = ((x0 - x) * ez - (z0 - z) * ex) / det, u = ((x0 - x) * iz - (z0 - z) * ix) / det;
+      if (t > 1 && t < d && u > -0.05 && u < 1.05) d = t;
+    }
+    half.set(kk, d < NARROW ? Math.max(CAP_IN, d / 2 + 0.05) : null);
+  }
+  for (const [kk, d] of half) if (!d) half.delete(kk);
+  return half;
 }
 
 // Drop isolated quay fragments: chains (segments joined at shared endpoints) shorter than MIN_CHAIN metres are

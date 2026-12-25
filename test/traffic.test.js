@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TYPES, COLOURS, BUS_SECTIONS, parseNetwork, parseParked, segRectDistance, footprintRing, dockKeepOut, carInKeepOut } from '../src/world/traffic/format.js';
+import { TYPES, CARS, COLOURS, BUS_SECTIONS, parseNetwork, parseParked, segRectDistance, footprintRing, dockKeepOut, carInKeepOut } from '../src/world/traffic/format.js';
 import { vehicleMesh, busMesh, wheelMesh } from '../src/world/traffic/models.js';
 import { createTraffic, buildLanes, elPoint } from '../src/world/traffic/sim.js';
 import { addParkedColliders } from '../src/world/traffic/colliders.js';
@@ -47,21 +47,50 @@ test('network: car carriageways only, right-hand lanes offset from the centrelin
   const street = readJSON('public/data/roads/roads.json').ways.filter((w) => !w.tunnel && !w.area && kinds.has(w.kind)).flatMap(pieces);
   const onStreet = (x, z) => street.some((p) => edgeGap(p, x, z) < -0.7);
   // a two-way lane sits right of its link's direction divider (x east, z south: right of (dx, dz) is (−dz, dx))
-  let right = 0, checked = 0, outside = 0;
+  let right = 0, tight = 0, checked = 0, outside = 0;
   for (const el of lanes) {
     const l = NET.links[el.link];
     if (!l.lf || !l.lb || el.len < 20) continue;
     checked++;
-    // its middle and the middle of the nearest lane the other way: at least two metres apart, on the right side of each other
-    const nearest = (list) => Math.min(...list);
-    // (in a street less than four metres wide, as far apart as it allows: a car stays about a metre off either kerb)
-    if (l.at && nearest(l.at[0]) + nearest(l.at[1]) > Math.min(1.9, l.width - 2.1) - 0.05) right++;
+    // its middle and the middle of the nearest lane the other way: two cars get past each other, on the right side of each other; where the
+    // street or the cars parked along it leave less, they drive in one direction at a time (el.against, see the test of the narrow streets)
+    const nearest = (list) => Math.min(...list), apart = l.at ? nearest(l.at[0]) + nearest(l.at[1]) : 0;
+    if (apart > (el.against ? 0.65 : 1.8)) right++;
+    if (el.against) tight++;
     const p = {};
     elPoint(el, el.len / 2, p);
     if (!onStreet(p.x, p.z)) outside++;
   }
-  assert.ok(checked > 200 && right / checked > 0.97, `right-hand lanes ${right}/${checked}`);
+  assert.ok(checked > 200 && right === checked, `right-hand lanes ${right}/${checked}`);
+  assert.ok(tight / checked < 0.05, `lanes in streets where only one car fits: ${tight}/${checked}`);
   assert.ok(outside / checked < 0.01, `lanes off the carriageway ${outside}/${checked}`);
+});
+
+// (w19) cars parked along a street, or a lane of three metres: two cars that met there stood nose to nose until one of them left the ring
+test('simulation: where only one car fits, cars drive in one direction at a time and nobody waits for ever', () => {
+  const length = (l) => { let s = 0; for (let i = 2; i < l.pts.length; i += 2) s += Math.hypot(l.pts[i] - l.pts[i - 2], l.pts[i + 1] - l.pts[i - 1]); return s; };
+  const narrow = [...new Set(buildLanes(NET).lanes.filter((el) => el.against).map((el) => el.link))].map((i) => NET.links[i]).sort((a, b) => length(b) - length(a));
+  assert.ok(narrow.length > 10, `${narrow.length} such streets`);
+  let passed = 0, met = 0, longest = 0, moving = 0, samples = 0;
+  for (const l of narrow.slice(0, 4)) {
+    const k = l.pts.length >> 2 << 1, view = { x: l.pts[k], z: l.pts[k + 1] };
+    const sim = createTraffic(NET, { seed: 5, maxCars: 150, heightAt: () => 0 }), seen = new Set(), still = new Map();
+    for (let i = 0; i < 30 * 60; i++) {
+      sim.step(1 / 30, view);
+      for (const c of sim.cars) {
+        const el = c.els[c.ci];
+        if (el.against) { seen.add(c.id); if (el.against.some((o) => o.cars.length)) met++; }
+        still.set(c, c.v < 0.2 ? (still.get(c) || 0) + 1 / 30 : 0);
+        if (el.against) longest = Math.max(longest, still.get(c));
+        samples++; if (c.v > 1) moving++;
+      }
+    }
+    passed += seen.size;
+  }
+  assert.equal(met, 0, `${met} times two directions in such a street at once`);
+  assert.ok(passed > 40, `${passed} cars drove through`);
+  assert.ok(longest < 30, `one stood ${longest.toFixed(0)} s in such a street`);
+  assert.ok(moving > samples * 0.7, `traffic flows: ${(moving / samples * 100).toFixed(0)} % moving`);
 });
 
 test('parked cars: sensible count, off the carriageways, footways and dock spawns', () => {
@@ -151,7 +180,7 @@ test('vehicle meshes: LOD budgets, finite data, outward normals', () => {
     }
     return pos / (pos + neg);
   };
-  for (let t = 0; t < 5; t++) {
+  for (const t of CARS) {
     const tris = [0, 1, 2].map((l) => vehicleMesh(t, l, { wheels: true }).build().index.length / 3);
     assert.ok(tris[0] < 9000 && tris[1] < 3200 && tris[2] < 700, `${TYPES[t].name} tris ${tris}`);
     assert.ok(tris[0] > tris[1] && tris[1] > tris[2]);
@@ -215,6 +244,27 @@ test('simulation: 150 cars, safe gaps, give way to the bike, < 1 ms per step', (
     assert.ok(dMin > car.front + 0.8, `stopped ${dMin.toFixed(1)} m from the bike`);
     assert.ok(car.v < 0.5, `car speed ${car.v}`);
   }
+});
+
+test('simulation: all four wheels stay on the road where its cross slope changes (w19)', () => {
+  // the road tips to the left and to the right every ten metres, 6 % at most, as where a side street joins or a bank ends
+  const ground = (x, z) => 0.5 * Math.sin(x / 3) * Math.sin(z / 3);
+  const sim = createTraffic(NET, { seed: 5, maxCars: 150, heightAt: ground });
+  let n = 0, off = 0;
+  for (let i = 0; i < 240; i++) {
+    sim.step(1 / 60, { x: -150, z: -250 });
+    if (i % 20) continue;
+    for (const c of sim.cars) {
+      if (c.bus || c.lat || c.els.some((e) => e.ys)) continue;
+      const s = Math.sin(c.heading), k = Math.cos(c.heading), H = [];
+      for (const a of [-1, 1]) for (const b of [-1, 1]) {
+        const x = c.x + s * a * c.T.WB / 2 + k * b * 0.77, z = c.z - k * a * c.T.WB / 2 + s * b * 0.77;
+        H.push(c.y + Math.tan(c.pitch) * a * c.T.WB / 2 + Math.tan(c.roll) * b * 0.77 - ground(x, z));
+      }
+      n++; off += Math.max(...H.map(Math.abs));
+    }
+  }
+  assert.ok(n > 300 && off / n < 0.022, `${n} cars, on average ${(100 * off / n).toFixed(1)} cm off the road`);
 });
 
 test('simulation: cars and buses lean with a cross slope, both wheels on the road (w17)', () => {

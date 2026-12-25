@@ -3,13 +3,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { parseSigns, buildArrays, hiddenSigns, KIND_NAMES } from '../src/world/signs/format.js';
-import { isHiddenAt } from '../src/world/buildings/hide.js';
+import { isHiddenAt, partsById } from '../src/world/buildings/hide.js';
+import { heroes } from '../tools/leftovers.mjs';
+import { waySurfaces } from '../pipeline/buildings/headroom.mjs';
+import { Heightfield } from '../src/core/heightfield.js';
 import { drawnWalls, wallNear, REPLACED } from '../tools/ghost-walls.mjs';
 
 const DIR = new URL('../public/data/signs/', import.meta.url);
 const read = (f) => fs.readFileSync(new URL(f, DIR));
 const meta = JSON.parse(read('signs.json'));
 const data = parseSigns(new Uint8Array(zlib.gunzipSync(read('signs.bin.gz'))));
+/** What the game takes away for the models (every layer visited), and the signs it leaves out with it (src/world/signs/index.js). */
+const models = heroes(await Heightfield.load());
+const leftOut = models.then((H) => hiddenSigns(data, H.hidden, partsById(H.parts, true), isHiddenAt));
 
 test('signs data: sizes within budget', () => {
   const bytes = ['signs.bin.gz', 'signs.json'].reduce((a, f) => a + fs.statSync(new URL(f, DIR)).size, 0);
@@ -47,18 +53,30 @@ test('signs: geometry arrays are finite and fully written', () => {
 test('signs: wall signs sit on a wall one sees, at fascia height or above, never in the way of the rider', async () => {
   // the walls of the shipped building mesh at the sign's own height (w15). The footprints this used to compare with are outlines
   // at ground level: a sign on an upper floor over an arcade, or beside a passage cut through the house, stands off them
-  const grid = await drawnWalls();
+  const grid = await drawnWalls(), drop = await leftOut;
   const loose = [];
   let n = 0;
   for (let i = 0; i < data.n; i++) {
     if (!['board', 'letters'].includes(KIND_NAMES[data.kind[i]])) continue;   // hotels: hand-anchored on rendered walls
     if (data.flags[i] & 2 || REPLACED.has(data.building[i])) continue;        // on a model of its own (Flon, stations): raycast there
+    if (drop[i]) continue;                                                    // the game does not draw it
     n++;
     const d = wallNear(grid, data.x[i], data.y[i], data.z[i]);
     if (!(d < 0.35)) loose.push(`${i} at (${data.x[i].toFixed(1)}, ${data.y[i].toFixed(1)}, ${data.z[i].toFixed(1)})`);
   }
   assert.ok(n > 300);
   assert.ok(loose.length / n < 0.01, `${loose.length} of ${n} wall signs with no wall behind them: ${loose.slice(0, 12).join('; ')}`);
+});
+
+test('signs: no name goes with the wall that a model replaces (w19: the Hôtel de la Paix, the Opéra and ten others had none)', async () => {
+  const drop = await leftOut, H = await models, lost = [];
+  for (let i = 0; i < data.n; i++) if (drop[i]) lost.push(`${i} on house ${data.building[i]} at (${data.x[i].toFixed(1)}, ${data.y[i].toFixed(1)}, ${data.z[i].toFixed(1)})`);
+  assert.equal(lost.length, 0, `${lost.length} signs are left out by the game, pipeline/signs/hidden.mjs should put them on the model: ${lost.slice(0, 8).join('; ')}`);
+  // signs do hang on the replaced parts of merged blocks, and models that write names themselves say which
+  const parts = new Set(H.parts.filter((p) => !p.keepShops && !H.hidden.has(p.id)).map((p) => p.id)), on = new Set();
+  for (let i = 0; i < data.n; i++) if (data.flags[i] & 2 && parts.has(data.building[i])) on.add(data.building[i]);
+  assert.ok(on.size >= 5, `signs on the new fronts of ${on.size} blocks only`);
+  for (const p of H.parts) if (p.ownSigns) assert.ok(Array.isArray(p.ownSigns) && p.ownSigns.length && p.ownSigns.every((n) => typeof n === 'string' && n.length > 3));
 });
 
 test('signs: lowest element of every sign is above head height (2.2 m) of the street, no colliders needed', () => {
@@ -148,4 +166,50 @@ test('signs: one name per awning valance, no two wall signs across each other (Q
     at.set(k, i);
   }
   assert.ok(at.size > 300);
+});
+
+/** Texts and logos wider than the board they are on: [[metres over, sign index], …]. `grow` scales the letters (to prove the check). */
+function overruns(grow = 1) {
+  const out = [];
+  for (let i = 0; i < data.n; i++) {
+    const kind = KIND_NAMES[data.kind[i]], end = data.first[i] + data.count[i];
+    if (!['board', 'blade', 'totem', 'banner', 'canopy'].includes(kind) || data.flags[i] & 1) continue; // 1: text running upwards
+    let board = null;
+    for (let e = data.first[i]; e < end; e++) {
+      const g = data.geo.subarray(6 * e, 6 * e + 6);
+      if ((data.type[e] === 0 || data.type[e] === 3) && !(board?.area >= g[3] * g[4])) board = { l: g[0] - g[3] / 2, r: g[0] + g[3] / 2, area: g[3] * g[4] };
+    }
+    for (let e = data.first[i]; board && e < end; e++) {
+      const t = data.type[e], [u, , , a, track] = data.geo.subarray(6 * e, 6 * e + 6);
+      if (t < 4) continue;
+      const ids = data.glyphs.subarray(data.gstart[e], data.gstart[e] + data.num[e]);
+      const w = grow * (t >= 8 ? a : a * (Array.from(ids).reduce((s, q) => s + meta.glyphs[q][0], 0) + track * Math.max(ids.length - 1, 0)));
+      const over = Math.max(board.l - (u - w / 2), u + w / 2 - board.r);
+      if (over > 0.005) out.push([over, i]);
+    }
+  }
+  return out;
+}
+
+test('no name or logo is wider than its board', () => {
+  assert.deepEqual(overruns().map(([m, i]) => `sign ${i} at ${data.x[i].toFixed(1)}, ${data.z[i].toFixed(1)}: ${m.toFixed(2)} m`), []);
+  assert.ok(overruns(1.5).length > 100, 'the check does not see letters half as wide again');
+});
+
+test('shops: a passage that runs along behind a front takes no shop window from it (w19, Vasano, Rue du Petit-Chene)', () => {
+  const { shopfronts } = JSON.parse(fs.readFileSync(new URL('../public/data/signs/shopfronts.json', import.meta.url), 'utf8'));
+  const f = shopfronts.find((q) => q.name === 'Vasano');
+  assert.ok(f && f.building === 1261 && Math.hypot(f.x1 - f.x0, f.z1 - f.z0) > 3, JSON.stringify(f));
+});
+
+test('signs: a name on the front of an awning leaves 2.4 m of room over a stair or a way (w19, find 122)', async () => {
+  const hf = await Heightfield.load(), json = (f) => JSON.parse(fs.readFileSync(new URL(`../public/data/${f}`, import.meta.url), 'utf8')), low = [];
+  const at = waySurfaces(json('roads/roads.json').ways, json('stairs/stairs.json').flights, (x, y, z) => hf.getHeight(x, z));
+  for (let i = 0; i < data.n; i++) {
+    if (KIND_NAMES[data.kind[i]] !== 'canopy') continue;
+    let v = Infinity;
+    for (let e = data.first[i]; e < data.first[i] + data.count[i]; e++) if ([0, 3].includes(data.type[e])) v = Math.min(v, data.geo[6 * e + 1] - data.geo[6 * e + 4] / 2);
+    for (const h of at(data.x[i], data.y[i], data.z[i])) if (data.y[i] + v - h < 2.38) low.push(`${(data.y[i] + v - h).toFixed(2)} m at (${data.x[i].toFixed(1)}, ${data.z[i].toFixed(1)})`);
+  }
+  assert.deepEqual(low, []);
 });

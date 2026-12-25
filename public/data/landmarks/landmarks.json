@@ -6,7 +6,7 @@
    "name": "Cathédrale de Lausanne",
    "x": 61.0,
    "z": -911.2,
-   "y": 525.47,
+   "y": 525.45,
    "radius": 80,
    "anchor": [
     74.8,
@@ -25,29 +25,29 @@
    "y": 536.24,
    "radius": 60,
    "anchor": [
-    142.2,
+    144.1,
     572.0,
-    -1173.4
+    -1173.0
    ],
-   "clear": 27,
+   "clear": 29,
    "blurb": "Once the bishops' castle, this square stronghold is now the seat of the cantonal government.",
    "source": "osm:way/53158012"
   },
   {
    "id": "escaliers-du-marche",
    "name": "Escaliers du Marché",
-   "x": -6.8,
-   "z": -883.6,
-   "y": 499.74,
+   "x": -6.0,
+   "z": -874.0,
+   "y": 496.34,
    "radius": 35,
    "anchor": [
-    -6.8,
-    511.7,
-    -883.6
+    -6.0,
+    508.3,
+    -874.0
    ],
    "clear": 15,
    "blurb": "A much-loved old stairway, partly roofed in wood, climbing from the market towards the cathedral.",
-   "source": "osm:way/23395578"
+   "source": "by hand"
   },
   {
    "id": "palud",
@@ -73,11 +73,11 @@
    "y": 510.7,
    "radius": 60,
    "anchor": [
-    -23.9,
+    -23.0,
     545.0,
-    -1012.0
+    -1018.1
    ],
-   "clear": 58,
+   "clear": 52,
    "blurb": "A grand Italian Renaissance-style palace on Place de la Riponne, home to museums and a library.",
    "source": "osm:way/53013854"
   },
@@ -137,11 +137,11 @@
    "y": 489.02,
    "radius": 50,
    "anchor": [
-    -357.3,
-    498.9,
-    -863.7
+    -382.6,
+    564.0,
+    -873.5
    ],
-   "clear": 7,
+   "clear": 25,
    "blurb": "One of Switzerland's early high-rises, built around the start of the 1930s.",
    "source": "osm:way/86061098"
   },
@@ -198,7 +198,7 @@
    "name": "Parc de Mon-Repos",
    "x": 699.7,
    "z": -542.5,
-   "y": 513.29,
+   "y": 513.31,
    "radius": 80,
    "anchor": [
     699.7,
@@ -210,11 +210,43 @@
    "source": "osm:way/330269687"
   },
   {
+   "id": "tribunal-federal",
+   "name": "Tribunal fédéral",
+   "x": 797.1,
+   "z": -608.4,
+   "y": 530.97,
+   "radius": 80,
+   "anchor": [
+    800.5,
+    558.1,
+    -606.9
+   ],
+   "clear": 69,
+   "blurb": "Switzerland's supreme court, seated behind a tall portico above the park of Mon-Repos since 1927.",
+   "source": "osm:way/46787956"
+  },
+  {
+   "id": "piscine-mon-repos",
+   "name": "Piscine de Mon-Repos",
+   "x": 510.2,
+   "z": -617.7,
+   "y": 511.6,
+   "radius": 60,
+   "anchor": [
+    521.2,
+    527.5,
+    -589.1
+   ],
+   "clear": 61,
+   "blurb": "The indoor swimming pool of the city, opened in 1972: a glass hall beside the park.",
+   "source": "osm:way/44423526"
+  },
+  {
    "id": "plateforme-10",
    "name": "Plateforme 10",
    "x": -730.7,
    "z": -474.7,
-   "y": 447.43,
+   "y": 447.45,
    "radius": 70,
    "anchor": [
     -730.7,
@@ -233,11 +265,11 @@
    "y": 402.32,
    "radius": 70,
    "anchor": [
-    -5.7,
+    -7.5,
     411.2,
-    620.3
+    622.8
    ],
-   "clear": 55,
+   "clear": 57,
    "blurb": "The museum of the Olympic Games, set in a sculpture park that slopes down to the lake.",
    "source": "osm:way/44784574"
   },
@@ -262,7 +294,7 @@
    "name": "Port d'Ouchy",
    "x": -705.6,
    "z": 778.4,
-   "y": 373.94,
+   "y": 373.95,
    "radius": 80,
    "anchor": [
     -705.6,

@@ -15,8 +15,10 @@ node pipeline/boats/measure.mjs --url "http://127.0.0.1:5259/?skipIntro&nohud" -
 - Bow direction: the orthophoto cue (narrow end) is ambiguous at 0.25 m, so row boats moor **bow to the
   pontoon**; swinging moorings keep the detected heading and get a buoy.
 - **Port de Vidy** lies outside the orthophoto: rows along OSM pontoons A–F, both sides, 3.4 m pitch, 88 % full.
-- **Steamer**: measured on the orthophoto (bow −541.9/996.3, stern −558.1/1056.9) at landing stage 3.
-- **Pontoons**: OSM pier lines (non-area) that lie on the water mask.
+- **Steamer**: measured on the orthophoto (bow −541.9/996.3, stern −558.1/1056.9) at landing stage 3. Width over the paddle boxes 13.8 m,
+  and the places of wheelhouse, funnel, sun roof and open decks from the same photo; heights, vents, masts and the paddle side from photos of 2015-2024 (`steamer.js`).
+- **Pontoons**: OSM pier lines (non-area) that lie on the water mask, except the piers of `pipeline/shore/traced.json` (drawn by `src/world/shore`).
+- **Vieux-Port**: the 15 boats there were measured one by one (`boats` / `boxes` in the same file) and replace the detector's.
 - **Variety / spacing** (`build.mjs`): hull palette (whites, navy, varnished wood, greys…), rig height
   (`mast`), teak decks / wood planking (`finish`), freeboard jitter at runtime; bows kept ≥ 0.55 m off a
   pontoon edge and ≥ 1 m off a quay face; oriented-rectangle overlap pass (narrow beam, shorten, else drop)

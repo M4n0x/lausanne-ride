@@ -154,13 +154,14 @@ export function planStructures(data, hf) {
       const sp = r.line === 'm1' ? 40 : 32;
       const sd = r.line === 'm1' ? 1 : (r.side === 0 ? 1 : -r.side);
       const o = r.line === 'm1' ? (r.kind === 'viaduct' ? 2.45 : 2.75) : 3.3;
-      const tr = plan.tracks[r.line][r.k];
-      for (let s = Math.ceil(r.s0 / sp) * sp; s < r.s1; s += sp) {
+      const tr = plan.tracks[r.line][r.k], at = tr.masts?.filter(([s]) => s >= r.s0 && s < r.s1) ?? [];   // the tram's: clear of the lanes (pipeline/metro/build.py)
+      if (!tr.masts) for (let s = Math.ceil(r.s0 / sp) * sp; s < r.s1; s += sp) at.push([s, sd * o]);
+      for (const [s, across] of at) {
         const P0 = samplePath(tr, s, s + 1, 1)[0];
-        const [x, z] = off(P0, sd * o);
+        const [x, z] = off(P0, across);
         const g = r.kind === 'viaduct' ? P0.y : (H(x, z) ?? P0.y);
         plan.poles.push({ line: r.line, x, z, y: g, h: P0.y + (r.line === 'm1' ? 7.4 : 6.9) - g,
-          ax: P0.x, az: P0.z, ay: P0.y, wireY: P0.y + (r.line === 'm1' ? 5.5 : 5.8), sd });
+          ax: P0.x, az: P0.z, ay: P0.y, wireY: P0.y + (r.line === 'm1' ? 5.5 : 5.8), sd: Math.sign(across) });
       }
     }
   }
@@ -346,18 +347,19 @@ function slatScreen(B, pts, h) {
 
 /**
  * Mesh the plan. hf: {getHeight}. signs: {tile(name) → [u0, v0, u1, v1]} for entrance totems (optional).
- * Returns { opaque: arrays(), glass: arrays(), wires: {position, aWire, index} }.
+ * Returns { opaque: arrays(), track: arrays(), glass: arrays(), wires: {position, aWire, index} }.
  */
 export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells = [] } = {}) {
   const B = new MeshBuilder();
   const G = new MeshBuilder(); // glass
+  const T = new MeshBuilder(); // the tram's rails: drawn like a mark of the street (material.js, `onRoad`)
   const W = new WireBuilder();
   const H = (x, z) => { const h = hf.getHeight(x, z); return Number.isFinite(h) ? h : null; };
   for (const r of plan.runs) {
     const P = r.P;
     if (r.kind === 'trench' || r.kind === 'bridge') m2Track(B, r, H);
     else if (r.kind === 'ballast' || r.kind === 'viaduct') m1Track(B, r, H, plan.crossings);
-    else if (r.kind === 'street') tramTrack(B, r, H);
+    else if (r.kind === 'street') tramTrack(T, r, H);
     void P;
   }
   for (const p of plan.piers) {
@@ -379,7 +381,7 @@ export function buildStatic(plan, hf, { entrances = [], tile = null, stairwells 
   catenary(B, W, plan);
   for (const e of entrances) meshEntrance(B, G, e, H, tile, plan.holes);
   for (const sw of stairwells) meshWell(B, G, sw, H, tile);
-  return { opaque: B.arrays(), glass: G.arrays(), wires: W.arrays() };
+  return { opaque: B.arrays(), track: T.arrays(), glass: G.arrays(), wires: W.arrays() };
 }
 
 function m2Track(B, r, H) {
@@ -520,21 +522,29 @@ function m1Rails(B, P, g) {
 // tram 5 in the carriageway of the Rue de Genève (x from … to, both tracks): the rails lie in the asphalt there, no slab
 const TRAM_IN_STREET = [[-594, -282], [-684, -636], [-880, -742], [-1200, -1098]];
 
-function tramTrack(B, r, H) {
-  const P = r.P, inStreet = (p) => TRAM_IN_STREET.some(([a, b]) => p.x > a && p.x < b);
-  // the asphalt is drawn 2-6 cm over the ground (and pulled toward the camera): the rails go on top of it there
-  const yFn = (p) => (inStreet(p) ? Math.max(p.y, (H(p.x, p.z) ?? p.y) + 0.02) + 0.05 : p.y);
+const RAIL_UP = 0.07;
+/** The path with a point every half metre: the ground has an edge every metre or two, and a rail between two far points cut through it. */
+const dense = (P, step = 0.5) => P.flatMap((a, i) => {
+  const b = P[i + 1], n = b ? Math.max(1, Math.round((b.s - a.s) / step)) : 1;
+  return Array.from({ length: n }, (_, k) => (k ? Object.fromEntries(Object.keys(a).map((q) => [q, a[q] + (b[q] - a[q]) * k / n])) : a));
+});
+
+export function tramTrack(B, r, H) {
+  const P = dense(r.P), inStreet = (p) => TRAM_IN_STREET.some(([a, b]) => p.x > a && p.x < b);
+  // Every rail lies on the ground under itself, not on that under the middle of the track (w19: 85 % of them ran under the asphalt or the grass, others
+  // up to 0.35 m over it). The asphalt is drawn 2-6 cm over the ground (and pulled toward the camera): the rails go on top of it.
+  const on = (o, up) => [o, (p) => (H(p.x + p.rx * o, p.z + p.rz * o) ?? p.y) + up];
   let slab = [];
   for (const p of [...P, null]) {
     if (p && !inStreet(p)) { slab.push(p); continue; }
-    if (slab.length > 1) B.sweep(slab, [[-1.45, 0.012], [1.45, 0.012]].reverse(), C.tramSlab, RM.concrete, { yFn });
+    if (slab.length > 1) B.sweep(slab, [on(1.45, 0.05), on(0.7175, 0.05), on(0, 0.05), on(-0.7175, 0.05), on(-1.45, 0.05)], C.tramSlab, RM.concrete);
     slab = [];
   }
   for (const s of [-1, 1]) {
     const o = s * 0.7175;
-    B.sweep(P, [[o - 0.06, 0.02], [o - 0.02, 0.02]].reverse(), C.railHead, RM.railHead, { yFn });
-    B.sweep(P, [[o - 0.02, 0.02], [o + 0.02, 0.02]].reverse(), C.groove, RM.dark, { yFn });
-    B.sweep(P, [[o + 0.02, 0.02], [o + 0.05, 0.02]].reverse(), C.railHead, RM.railHead, { yFn });
+    B.sweep(P, [on(o - 0.02, RAIL_UP), on(o - 0.06, RAIL_UP)], C.railHead, RM.railHead);
+    B.sweep(P, [on(o + 0.02, RAIL_UP), on(o - 0.02, RAIL_UP)], C.groove, RM.dark);
+    B.sweep(P, [on(o + 0.05, RAIL_UP), on(o + 0.02, RAIL_UP)], C.railHead, RM.railHead);
   }
 }
 

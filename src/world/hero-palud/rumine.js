@@ -1,36 +1,31 @@
 // Palais de Rumine, Place de la Riponne (Gaspard André, 1898–1906, neo-Florentine Renaissance). Built in the LOD2
 // frame from palud.json: u along the Riponne front of the wings (0 = north end, right = south when facing it), y
-// absolute, c outward towards the square (c = 0: the wing front). The plan (u, c) comes from the LOD2 walls
+// absolute, c outward towards the square (c = 0: the wing front). (w19) The LOD2 walls of the pavilion are the edge of its roof: the laser
+// has the ground up to u 40.4 / 67.2 and c 13.25, under eaves of 2.2 m. The plan (u, c) comes from the LOD2 walls
 // (pipeline/hero-palud/analyze.mjs); proportions and details from Commons photos (reports/hero-palud/README.md).
 // The generic building (footprint 621) is hidden; its colliders stay (the model keeps to the LOD2 walls).
-import { box, archOutline, rectOutline, wallWithHoles, moulding, bandAlong, revolve, frustum, planeFan, subFrame, inscription, rgb, mix, scale, hash } from './geom.js';
+import { buildPerron, COLONNADE, colonnadeFrame, columnsOf } from './perron.js';
+import { pavilionFront, pavilionSide, columns, courses, SPHINX_U, SPHINX_C } from './rumine-front.js';
+import { box, archOutline, rectOutline, wallWithHoles, moulding, bandAlong, revolve, frustum, planeFan, subFrame, rgb, mix, scale, hash } from './geom.js';
 
+export { SPHINX_U, SPHINX_C };
 // plan (frame metres): wings, central pavilion, towers, end blocks, courts (LOD2)
 export const PLAN = {
   wingN: [0, 34.6], wingS: [73.0, 107.2], wingDepth: 10.5, rear: -36.6,
-  pav: { u0: 39.0, u1: 68.5, c0: 2.1, c1: 15.0 }, towerZone: { c0: -5.4, c1: 2.1 },
+  pav: { u0: 40.4, u1: 67.2, c0: 2.1, c1: 13.25 }, towerZone: { c0: -5.4, c1: 2.1 },
   towers: [[34.6, 42.3], [65.3, 73.0]],
   endN: { u0: -12.8, u1: 0, c0: -37.6, c1: 2.2 }, endS: { u0: 107.2, u1: 120.4, c0: -37.6, c1: 2.2 },
   centre: { u0: 40.7, u1: 66.9, c0: -23.8, c1: -5.4 }, rearWingFront: -23.9,
-  portico: { c1: 6.0, col: 5.55 }, parapetC: 7.3,
-  // portico and parapet runs (frame u): kept clear of the OSM footways at u ≈ 33.1 and u ≈ 73.8 (robot routes)
-  porticoN: [0.5, 32.2], porticoS: [75.0, 106.7], parapetN: [-0.5, 32.4], parapetS: [74.8, 107.7],
-  steps: [42.0, 69.5],
 };
-/** Portico column positions (frame u) of one run. */
-export function porticoColumns([u0, u1]) {
-  const n = Math.round((u1 - u0) / 1.95), step = (u1 - u0) / n;
-  return Array.from({ length: n + 1 }, (_, i) => u0 + i * step);
-}
 // heights (absolute) from LOD2
 const TOP = { wing: 525.4, wingBack: 526.2, end: 529.5, pav: 531.9, tower: 541.4, centre: 528.7, rear: 529.5 };
 
 const C = {
-  stone: rgb('#aca089'), stoneLight: rgb('#b4a992'), rustic: rgb('#8f897c'), rusticDark: rgb('#7c776c'), dressed: rgb('#b1a692'),
-  reveal: rgb('#8f836c'), interior: rgb('#1c1a18'), door: rgb('#3a2c20'), glass: rgb('#141a1e'), frame: rgb('#6a4a38'),
+  stone: rgb('#c2b395'), stoneLight: rgb('#cbbfa4'), rustic: rgb('#b0a795'), rusticDark: rgb('#8d8677'), dressed: rgb('#bcae92'),
+  reveal: rgb('#a89a7c'), interior: rgb('#1c1a18'), door: rgb('#3a2c20'), glass: rgb('#1f282d'), frame: rgb('#6a4a38'),
   white: rgb('#d8d2c4'), bronze: rgb('#5d8c7c'), bronzeDark: rgb('#3f6457'), tile: rgb('#6f4437'), tileDark: rgb('#603a2f'),
   skylight: rgb('#7f8b90'), skyFrame: rgb('#5e6567'), letters: rgb('#4a4030'), marble: rgb('#a8786a'), red: rgb('#8e2a26'),
-  lead: rgb('#6d6f6c'), column: rgb('#9c978b'),
+  lead: rgb('#6d6f6c'), wall: rgb('#87806f'),
 };
 
 export function buildRumine(B, F, data, { lod = 'near', hf = null } = {}) {
@@ -49,22 +44,13 @@ export function buildRumine(B, F, data, { lod = 'near', hf = null } = {}) {
     const g0 = minGround(Fs, len) - 1.5;
     B.F = Fs;
     const bays = Array.from({ length: nb }, (_, i) => (i + 0.5) * bay);
-    zone(ctx, Fs, 0, len, g0, T + 5.6, 2, C.rustic, bays.map((uc) => ({ uc, w: 2.3, y0: T - 0.6, ys: T + 3.5, arch: true, depth: 0.6, back: 'dark' })));
-    zone(ctx, Fs, 0, len, T + 5.6, T + 10.4, 2, C.rustic, bays.map((uc) => ({ uc, w: 1.25, y0: T + 7.0, ys: T + 8.6, arch: true, depth: 0.35, back: 'window', frame: true })));
-    band(ctx, Fs, 0, len, T + 10.4, 0.55, 0.14);
-    zone(ctx, Fs, 0, len, T + 10.95, T + 17.1, 3, C.stone, bays.map((uc) => ({ uc, w: 2.05, y0: T + 11.9, ys: T + 15.0, arch: true, depth: 0.35, back: 'window', frame: true, mullion: true, keystone: true, sill: true })));
-    if (near) for (let i = 0; i <= nb; i++) box(B, Fs, i * bay - 0.3, i * bay + 0.3, T + 10.95, T + 17.1, 0, 0.07, C.dressed, 'flr');
+    zone(ctx, Fs, 0, len, g0, T + 9.4, 2, C.rustic, bays.map((uc) => ({ uc, w: 2.1, y0: T + 2.4, ys: T + 7.2, arch: true, depth: 0.5, back: 'window', frame: true, mullion: true, keystone: true, sill: true })));
+    band(ctx, Fs, 0, len, T + 9.4, 0.65, 0.3);
+    zone(ctx, Fs, 0, len, T + 10.05, T + 17.1, 1, C.stone, bays.map((uc) => ({ uc, w: 2.5, y0: T + 11.3, ys: T + 14.45, arch: true, depth: 0.45, back: 'window', frame: true, mullion: true, keystone: true, sill: true })));
+    if (near) for (let i = 0; i <= nb; i++) { box(B, Fs, i * bay - 0.45, i * bay + 0.45, T + 10.05, T + 14.1, 0, 0.12, C.dressed, 'flr'); box(B, Fs, i * bay - 0.55, i * bay + 0.55, T + 14.1, T + 14.45, 0, 0.24, C.stoneLight, 'flrtd'); }
+    if (near) for (const uc of bays) bandAlong(B, Fs, Array.from({ length: 9 }, (_, k) => { const t = Math.PI - (Math.PI * k) / 8; return [uc + 1.42 * Math.cos(t), T + 14.45 + 1.42 * Math.sin(t)]; }), 0.24, 0.16, C.stoneLight);
     zone(ctx, Fs, 0, len, T + 17.1, TOP.wing, 0, C.stoneLight, []);
     cornice(ctx, Fs, -0.2, len + 0.2, TOP.wing, 1.25, true);
-    // portico (colonnade) on the terrace, in front of the ground floor
-    const pr = ua === 0 ? P.porticoN : P.porticoS, pp = ua === 0 ? P.parapetN : P.parapetS;
-    portico(ctx, Fs, pr[0] - ua, pr[1] - ua, T);
-    // parapet at the terrace edge with the retaining wall below
-    B.use('stone'); B.pat = 2;
-    const pc = P.parapetC;
-    box(B, Fs, pp[0] - ua, pp[1] - ua, minGround(Fs, len, pc + 1.5) - 1.0, T + 0.55, pc - 0.45, pc, C.rusticDark, 'fblrt', C.dressed);
-    B.pat = 0;
-    if (near) moulding(B, Fs, pp[0] - ua - 0.05, pp[1] - ua + 0.05, [[0.05, T + 0.55], [0.05, T + 0.72], [0, T + 0.75]], C.dressed, { c: pc });
     // the wing's court-side wall (c = −wingDepth), simple
     const Fb = subFrame(F, ub, -P.wingDepth, -1, 0);
     B.F = Fb;
@@ -95,8 +81,10 @@ export function buildRumine(B, F, data, { lod = 'near', hf = null } = {}) {
     for (const [Fs, side] of [[subFrame(F, u1, c1, 0, -1), 1], [subFrame(F, u0, c0, 0, 1), -1]]) pavilionSide(ctx, Fs, c1 - c0, side);
     // cornice returns around the pavilion
     B.F = Ff;
-    steps(ctx, F, P.steps[0], P.steps[1], c1, ground);
-    sphinxColumns(ctx, F);
+    buildPerron(B, F, ctx);
+    for (const run of COLONNADE.runs) colonnade(ctx, F, run);
+    for (const p of COLONNADE.piers) endPier(ctx, F, p);
+    columns(ctx, F);
   }
 
   // ---------------------------------------------------------------- end blocks
@@ -216,46 +204,52 @@ function cornice({ B, near }, Fs, u0, u1, top, proj, brackets) {
   B.use('stone');
 }
 
-/** Colonnade in front of the wing ground floor: columns on bay halves, entablature, flat roof, coffered ceiling. */
-function portico({ B, near }, Fs, u0, u1, T) {
-  const c1 = PLAN.portico.c1, H = 4.75;
-  const cols = porticoColumns([u0, u1]);
-  const n = cols.length - 1, step = (u1 - u0) / n;
-  B.use('stone'); B.pat = 0;
-  for (const u of cols) {
-    const p = Fs(u, 0, PLAN.portico.col);
-    box(B, Fs, u - 0.38, u + 0.38, T - 0.4, T + 0.35, c1 - 0.83, c1 - 0.07, C.dressed, 'fblrt');
-    if (near) {
-      revolve(B, p[0], p[2], [[0.32, T + 0.35], [0.3, T + 0.5], [0.27, T + 0.6], [0.26, T + H - 0.55], [0.23, T + H - 0.45], [0.3, T + H - 0.3], [0.36, T + H - 0.1]], 12, C.stoneLight, { cap: false });
-      box(B, Fs, u - 0.4, u + 0.4, T + H - 0.12, T + H, c1 - 0.85, c1 - 0.05, C.dressed, 'fblrd');
-    } else box(B, Fs, u - 0.26, u + 0.26, T + 0.35, T + H, c1 - 0.71, c1 - 0.19, C.stoneLight, 'fblr');
-  }
-  // entablature (architrave + frieze + cornice) along the front, flat roof slab back to the wall
-  B.pat = 3;
-  box(B, Fs, u0 - 0.45, u1 + 0.45, T + H, T + H + 0.95, c1 - 0.85, c1, C.stone, 'fblrd');
+/** The colonnade along the edge of a wing's terrace: a row of columns under a flat beam, on the wall down to the garden. */
+function colonnade({ B, near, T, gAt }, F, run) {
+  const { F: Fs, L } = colonnadeFrame(F, run), { half: w, height: H, sill } = COLONNADE;
+  let g = Infinity; for (let u = 0; u <= L; u += 2) g = Math.min(g, gAt(Fs(u, 0, w + 1.5)));
+  B.F = Fs; B.use('stone'); B.pat = 0;   // plain rough wall under it, no blocks
+  box(B, Fs, 0, L, Math.min(g, T - 1) - 0.8, T + sill - 0.14, -w, w - 0.05, C.wall, 'fblr');
   B.pat = 0;
-  if (near) moulding(B, Fs, u0 - 0.5, u1 + 0.5, [[0, T + H + 0.95], [0.2, T + H + 1.05], [0.2, T + H + 1.2]], C.dressed, { c: c1 });
-  box(B, Fs, u0 - 0.45, u1 + 0.45, T + H + 0.95, T + H + 1.2, 0, c1, C.dressed, 'tlr', rgb('#8f8676'));
-  // ceiling (soffit) and the end walls
-  box(B, Fs, u0 - 0.45, u1 + 0.45, T + H + 0.4, T + H + 0.45, 0, c1 - 0.85, mix(C.stone, C.interior, 0.15), 'd');
-  if (near) for (let i = 0; i < n; i++) { const u = u0 + (i + 0.5) * step; box(B, Fs, u - 0.06, u + 0.06, T + H + 0.25, T + H + 0.45, 0, c1 - 0.85, C.stone, 'dlr'); }
+  box(B, Fs, -0.05, L + 0.05, T + sill - 0.14, T + sill, -w - 0.05, w, C.dressed, 'fblrt');
+  for (const u of columnsOf(L)) {
+    const p = Fs(u, 0, 0), y = T + sill;
+    if (near) {
+      box(B, Fs, u - 0.36, u + 0.36, y, y + 0.2, -0.42, 0.42, C.dressed, 'fblrt');
+      const q = [[-0.31, 0.38], [0.31, 0.38], [0.31, -0.38], [-0.31, -0.38]], at = ([a, c], k, h) => Fs(u + a * k, h, c * k);          // square pillars, a little narrower at the top (photos of 2006 and 2026)
+      for (let k = 0; k < 4; k++) B.quad(at(q[k], 1, y + 0.2), at(q[(k + 1) % 4], 1, y + 0.2), at(q[(k + 1) % 4], 0.87, T + H - 0.4), at(q[k], 0.87, T + H - 0.4), C.stoneLight);
+      box(B, Fs, u - 0.3, u + 0.3, T + H - 0.4, T + H - 0.32, -0.37, 0.37, C.dressed, 'fblrd'); box(B, Fs, u - 0.36, u + 0.36, T + H - 0.32, T + H - 0.18, -0.42, 0.42, C.stoneLight, 'fblrd');
+      box(B, Fs, u - 0.42, u + 0.42, T + H - 0.18, T + H, -0.46, 0.46, C.dressed, 'fblrd');
+    } else box(B, Fs, u - 0.25, u + 0.25, y, T + H, -0.25, 0.25, C.stoneLight, 'fblr');
+  }
+  box(B, Fs, -0.45, L + 0.45, T + H, T + H + 0.6, -w + 0.1, w - 0.1, C.stone, 'fblrd');
+  if (near) for (const [f, c] of [[Fs, w - 0.1], [subFrame(Fs, L, 0, -1, 0), w - 0.1]]) moulding(B, f, -0.5, L + 0.5, [[0, T + H + 0.6], [0.16, T + H + 0.7], [0.16, T + H + 0.85]], C.dressed, { c });
+  box(B, Fs, -0.5, L + 0.5, T + H + 0.6, T + H + 0.85, -w, w, C.dressed, 'tlr', rgb('#8f8676'));
 }
 
-/** Underside of the portico ceilings (camera ceiling, §5.6): (x, z) → y | null. */
+/** The square pier with a wide flat bowl at the outer end of a colonnade (photos of 2006). */
+function endPier({ B, near, T, gAt }, F, [u, c]) {
+  const p = F(u, 0, c), R = COLONNADE.pier, g = Math.min(gAt(F(u, 0, c + 3)), T - 1) - 0.8, r = 0.9;
+  B.F = F; B.use('stone'); B.pat = 2;
+  box(B, F, u - R, u + R, g, T + 0.35, c - R, c + R, C.rusticDark, 'fblrt', C.dressed); B.pat = 1;
+  for (let k = 0; k < 4; k++) {
+    const q = [[-1, 1], [1, 1], [1, -1], [-1, -1]], a = q[k], b = q[(k + 1) % 4], at = ([x, z], w, y) => F(u + x * w, y, c + z * w);
+    B.quad(at(a, r + 0.06, T + 0.35), at(b, r + 0.06, T + 0.35), at(b, r - 0.06, T + 5.1), at(a, r - 0.06, T + 5.1), C.stoneLight);
+  }
+  B.pat = 0;
+  box(B, F, u - r - 0.05, u + r + 0.05, T + 5.1, T + 5.7, c - r - 0.05, c + r + 0.05, C.dressed, 'fblr'); box(B, F, u - r - 0.25, u + r + 0.25, T + 5.7, T + 5.95, c - r - 0.25, c + r + 0.25, C.stoneLight, 'fblrtd');
+  revolve(B, p[0], p[2], [[0.6, T + 5.95], [0.42, T + 6.15], [0.55, T + 6.3], [1.2, T + 6.5], [1.6, T + 6.8], [1.68, T + 6.95], [1.5, T + 6.95], [0.2, T + 6.75]], near ? 22 : 8, C.dressed, { cap: true });
+}
+
+/** Underside of the colonnades' beams (camera ceiling, §5.6): (x, z) → y | null. */
 export function porticoCeiling(F, data) {
-  const T = data.terrace, y = T + 4.7;
-  const c1 = PLAN.portico.c1;
-  return (x, z) => {
-    const p = F.inv([x, 0, z]);
-    if (p[2] < 0 || p[2] > c1) return null;
-    const u = p[0];
-    if ((u > PLAN.porticoN[0] - 0.5 && u < PLAN.porticoN[1] + 0.5) || (u > PLAN.porticoS[0] - 0.5 && u < PLAN.porticoS[1] + 0.5)) return y;
-    return null;
-  };
+  const y = data.terrace + COLONNADE.height - 0.05, runs = COLONNADE.runs.map((r) => colonnadeFrame(F, r));
+  return (x, z) => runs.some(({ F: f, L }) => { const q = f.inv([x, 0, z]); return Math.abs(q[2]) < COLONNADE.half && q[0] > -0.5 && q[0] < L + 0.5; }) ? y : null;
 }
 
 /** Court-facing wall: ashlar with rows of rectangular windows (cheap). */
-function plainWall({ B, near }, Fs, u0, u1, y0, y1, nb, T) {
+function plainWall({ B, near, gAt }, Fs, u0, u1, y0, y1, nb, T) {
+  for (let u = u0; ; u = Math.min(u + 2, u1)) { y0 = Math.min(y0, gAt(Fs(u, 0, 0.5)) - 0.5); if (u >= u1) break; } // down to the ground (the wing's side wall hung 0.8 m over the slope)
   const bay = (u1 - u0) / Math.max(1, nb);
   const rows = [];
   for (let y = T + 1.2; y + 2.2 < y1 - 1.0; y += 4.2) rows.push(y);
@@ -279,6 +273,14 @@ function tower({ B, near }, Fs, len, T, k, proud) {
   const shaftBottom = k === 0 ? T - 1 : TOP.wing - 1.0;
   B.use('stone'); B.pat = 3;
   box(B, Fs, 0, len, shaftBottom, yL0 - 1.1, -0.02, 0, C.stone, 'f');
+  if (k === 0 && near) {
+    courses(B, Fs, T + 10.1, yL0 - 1.2, 0.08, C.stone, () => [[0, 1.4], [len - 1.4, len]], { tone: 0.06 });
+    for (const [y, w, h] of [[517.6, 1.3, 2.4], [521.0, 1.2, 1.5], [525.1, 1.3, 1.9], [528.7, 1.0, 0.8]]) {
+      const uw = len / 2 - 0.4; B.use('glass'); box(B, Fs, uw - w / 2, uw + w / 2, y, y + h, 0, 0.01, C.glass, 'f'); B.use('stone');
+      bandAlong(B, Fs, [[uw - w / 2, y], [uw - w / 2, y + h], [uw + w / 2, y + h], [uw + w / 2, y]], 0.2, 0.12, C.dressed, { closed: true });
+      box(B, Fs, uw - w / 2 - 0.3, uw + w / 2 + 0.3, y + h + 0.2, y + h + 0.38, 0, 0.3, C.stoneLight, 'flrtd');
+    }
+  }
   if (proud) { B.pat = 2; box(B, Fs, proud[0], proud[1], T - 1, TOP.wing - 1.0, -0.02, 0, C.rustic, 'f'); }
   B.pat = 0;
   // relief band (garlands / lion heads) under the loggia
@@ -346,145 +348,6 @@ function towerRoof({ B, near }, F, u0, u1, c0, c1) {
   revolve(B, p[0], p[2], [[0.18, y + 2.7], [0.18, y + 3.0], [0.12, y + 3.15], [0.13, y + 3.3], [0.0, y + 3.5]], near ? 8 : 4, C.lead, { cap: false });
 }
 
-function pavilionFront(ctx, Fs, len) {
-  const { B, near, T } = ctx;
-  B.F = Fs;
-  const mid = len / 2;
-  let gmin = Infinity;
-  for (let u = 0; u <= len; u += 2) gmin = Math.min(gmin, ctx.gAt(Fs(u, 0, 0.5)));
-  // rusticated base with the portal
-  const portal = { uc: mid, w: 2.9, y0: gmin - 0.5, ys: T + 3.2, arch: true, depth: 0.9, back: 'door' };
-  B.use('stone'); B.pat = 4;
-  const hp = archOutline(portal.uc - portal.w / 2, portal.uc + portal.w / 2, portal.y0, portal.ys, near ? 12 : 6);
-  if (near) wallWithHoles(B, Fs, 0, len, gmin - 1.5, T + 10.9, 0, [hp], C.rustic, { depth: 0 });
-  else box(B, Fs, 0, len, gmin - 1.5, T + 10.9, -0.01, 0, C.rustic, 'f');
-  B.pat = 0;
-  if (near) reveal(B, Fs, hp, 0, portal.depth, C.reveal, true);
-  B.use('paint');
-  planeFan(B, Fs, hp, near ? -portal.depth : 0.03, near ? C.glass : C.door);
-  if (near) portalDoor(B, Fs, mid, gmin, T + 3.2, -portal.depth);
-  B.use('stone');
-  // aedicule: columns on pedestals, entablature, segmental pediment
-  for (const s of [-1, 1]) {
-    const cu = mid + s * 2.15;
-    box(B, Fs, cu - 0.42, cu + 0.42, gmin - 0.5, T + 1.4, 0, 0.75, C.dressed, 'fblrt');
-    const p = Fs(cu, 0, 0.38);
-    if (near) revolve(B, p[0], p[2], [[0.3, T + 1.4], [0.28, T + 1.6], [0.26, T + 5.0], [0.36, T + 5.3], [0.4, T + 5.5]], 14, C.stoneLight, { cap: true });
-    else box(B, Fs, cu - 0.28, cu + 0.28, T + 1.4, T + 5.5, 0.1, 0.66, C.stoneLight, 'flr');
-  }
-  box(B, Fs, mid - 2.75, mid + 2.75, T + 5.5, T + 6.3, 0, 0.82, C.dressed, 'fblrtd');
-  {
-    const seg = near ? 10 : 4, pr = 2.95, rise = 1.0, ped = [];
-    for (let k = 0; k <= seg; k++) { const t = -1 + (2 * k) / seg; ped.push([mid + t * pr, T + 6.3 + rise * Math.cos((t * Math.PI) / 2)]); }
-    bandAlong(B, Fs, ped, 0.25, 0.85, C.dressed);
-    planeFan(B, Fs, [[mid - pr, T + 6.3], ...ped.slice(1, -1), [mid + pr, T + 6.3]], 0.3, C.stoneLight);
-  }
-  // cartouches with coats of arms (relief) and the plaques
-  for (const s of [-1, 1]) {
-    const cu = mid + s * 8.2;
-    box(B, Fs, cu - 1.0, cu + 1.0, T + 5.8, T + 8.6, 0, 0.22, C.dressed, 'fblrtd');
-    box(B, Fs, cu - 0.62, cu + 0.62, T + 6.2, T + 8.0, 0.22, 0.32, mix(C.dressed, C.rusticDark, 0.5), 'fblrtd');
-    if (near) vaudArms(B, Fs, cu, T + 6.3, 0.32);
-    box(B, Fs, cu - 1.4, cu + 1.4, T + 2.0, T + 3.4, 0, 0.12, mix(C.dressed, C.rusticDark, 0.25), 'fblrt');
-  }
-  band(ctx, Fs, -0.3, len + 0.3, T + 10.9, 0.7, 0.25);
-  // piano nobile: three tall arched windows between paired columns
-  const pitch = 6.1; // photo rum-5: the three windows form one arcade in the middle of the front
-  const wins = [-1, 0, 1].map((k) => ({ uc: mid + k * pitch, w: 3.4, y0: T + 12.4, ys: T + 18.1, arch: true, depth: 0.55, back: 'window', frame: true, keystone: true, sill: true, mullion: true }));
-  zone(ctx, Fs, 0, len, T + 11.6, T + 20.6, 3, C.stone, wins);
-  if (near) {
-    const ySpr = T + 18.1, R0 = 1.95;
-    for (const k of [-1.5, -0.5, 0.5, 1.5]) {
-      const cb = mid + k * pitch, out = Math.abs(k) > 1;
-      // pedestal, paired columns (one at the ends) and the impost block the arches spring from
-      const a = out && k < 0 ? cb + 0.1 : cb - 0.95, b = out && k > 0 ? cb - 0.1 : cb + 0.95;
-      box(B, Fs, a, b, T + 11.6, T + 12.75, 0, 0.78, C.dressed, 'flrt');
-      box(B, Fs, a, b, ySpr - 0.55, ySpr, 0, 0.7, C.dressed, 'flrtd');
-      for (const s of [-1, 1]) {
-        if (out && s * k > 0) continue;
-        const p = Fs(cb + s * 0.52, 0, 0.4);
-        revolve(B, p[0], p[2], [[0.34, T + 12.75], [0.3, T + 12.95], [0.27, T + 13.05], [0.24, ySpr - 1.15], [0.27, ySpr - 1.05], [0.38, ySpr - 0.55]], 12, C.stoneLight, { cap: false });
-      }
-      // carved spandrel ornament
-      const pts = []; for (let i = 0; i < 12; i++) { const t = (2 * Math.PI * i) / 12; pts.push([cb + 0.5 * Math.cos(t), T + 19.75 + 0.55 * Math.sin(t)]); }
-      planeFan(B, Fs, pts, 0.16, C.rustic);
-      bandAlong(B, Fs, [...pts, pts[0]], 0.12, 0.24, C.dressed);
-    }
-    for (const w of wins) {
-      for (const [rr, wd, d] of [[R0, 0.3, 0.3], [R0 + 0.3, 0.22, 0.42]]) {
-        const arc = []; for (let i = 0; i <= 14; i++) { const t = Math.PI - (Math.PI * i) / 14; arc.push([w.uc + rr * Math.cos(t), ySpr + rr * Math.sin(t)]); }
-        bandAlong(B, Fs, arc, wd, d, wd > 0.25 ? C.stoneLight : C.dressed);
-      }
-    }
-    // corner pilasters and the carved trophies beside the arcade
-    for (const s of [-1, 1]) {
-      const e = mid + s * (len / 2 - 0.75);
-      box(B, Fs, e - 0.6, e + 0.6, T + 11.6, T + 20.6, 0, 0.14, C.dressed, 'flr');
-      const cu = mid + s * 12.0;
-      box(B, Fs, cu - 0.75, cu + 0.75, T + 14.4, T + 18.6, 0, 0.1, C.stoneLight, 'flrtd');
-      for (let i = 0; i < 9; i++) { const a = cu - 0.5 + hash(i, 31) * 0.6, y = T + 14.7 + i * 0.41; box(B, Fs, a, a + 0.35, y, y + 0.36, 0.1, 0.18 + 0.12 * hash(i, 37), mix(C.stoneLight, C.rustic, hash(i, 41)), 'flrtd'); }
-    }
-  }
-  // frieze with the inscription, cornice (deep, bracketed)
-  zone(ctx, Fs, 0, len, T + 20.6, TOP.pav, 0, C.stoneLight, []);
-  band(ctx, Fs, -0.2, len + 0.2, T + 20.6, 0.3, 0.16);
-  if (near) { B.use('paint'); inscription(B, Fs, 'UNIVERSITE · MUSEES · BIBLIOTHEQUE', mid, T + 21.2, 0.62, 0.02, C.letters); B.use('stone'); }
-  band(ctx, Fs, -0.2, len + 0.2, T + 22.1, 0.3, 0.2);
-  cornice(ctx, Fs, -1.4, len + 1.4, TOP.pav, 1.8, true);
-}
-
-function pavilionSide(ctx, Fs, len, side) {
-  const { B, T } = ctx;
-  B.F = Fs;
-  const uc = len / 2 + 1.0;
-  zone(ctx, Fs, 0, len, T - 3, T + 10.9, 4, C.rustic, [{ uc, w: 1.6, y0: T + 4.0, ys: T + 7.2, arch: true, depth: 0.4, back: 'window', frame: true }]);
-  band(ctx, Fs, -0.3, len + 0.3, T + 10.9, 0.7, 0.25);
-  zone(ctx, Fs, 0, len, T + 11.6, T + 20.6, 3, C.stone, [{ uc, w: 3.0, y0: T + 12.4, ys: T + 18.1, arch: true, depth: 0.5, back: 'window', frame: true, keystone: true, sill: true }]);
-  zone(ctx, Fs, 0, len, T + 20.6, TOP.pav, 0, C.stoneLight, []);
-  band(ctx, Fs, -0.2, len + 0.2, T + 20.6, 0.3, 0.16);
-  band(ctx, Fs, -0.2, len + 0.2, T + 22.1, 0.3, 0.2);
-  if (side > 0) cornice(ctx, Fs, -1.4, len + 0.2, TOP.pav, 1.8, true);
-  else cornice(ctx, Fs, -0.2, len + 1.4, TOP.pav, 1.8, true);
-}
-
-/** Front steps of the pavilion, treads at the terrain heights (the bike rides the terrain). */
-export const STAIR = { rise: 0.16, run: 0.38 };
-
-/**
- * The perron in front of the pavilion: fixed 0.16 m risers on 0.38 m treads from the terrace (T) down to where the
- * stair line meets the square. ground(u, c) = terrain height. Returns [[c, y], ...] (tread fronts; last = foot).
- * Shared by the model and the colliders (a deck along the flight).
- */
-export function stairLine(T, ground, u0 = PLAN.steps[0], u1 = PLAN.steps[1], c0 = PLAN.pav.c1) {
-  const g = (c) => { let s = 0, n = 0; for (let u = u0 + 1; u <= u1 - 1; u += 1.5) { s += ground(u, c); n++; } return s / n; };
-  const line = [];
-  let c = c0, y = T;
-  while (y > g(c) - 0.02 && c < c0 + 16) { line.push([c, y]); c += STAIR.run; y -= STAIR.rise; }
-  line.push([c, y + STAIR.rise]);
-  return line;
-}
-
-function steps({ B, near, T }, F, u0, u1, c0, ground) {
-  // the DTM models the flight as a smooth bank; the treads sit on top of it
-  B.F = F;
-  B.use('stone'); B.pat = 0;
-  const gmin = (c) => { let m = Infinity; for (let u = u0; u <= u1; u += 1.5) m = Math.min(m, ground(u, c)); return m; };
-  const riser = mix(C.rusticDark, C.stone, 0.35), tread = C.dressed;
-  const line = stairLine(T, ground, u0, u1, c0);
-  for (let i = 0; i < line.length - 1; i++) {
-    const [c, y] = line[i], run = STAIR.run;
-    box(B, F, u0, u1, gmin(c + run) - 0.4, y, c, c + run + 0.02, riser, 'ft', tread);
-    if (near) box(B, F, u0, u1, y - 0.03, y + 0.015, c + run - 0.04, c + run + 0.05, tread, 'ft'); // nosing
-  }
-  // cheek walls with a coping that follows the flight
-  for (const [a, b] of [[u0 - 0.7, u0], [u1, u1 + 0.7]]) {
-    for (let i = 0; i < line.length - 1; i++) {
-      const [ca, ya] = line[i], [cb] = line[i + 1];
-      box(B, F, a, b, gmin(cb) - 0.4, ya + 0.75, ca, cb, C.rustic, 'flrt', C.dressed);
-    }
-  }
-}
-
 /** Panelled double door (oak, raised fielded panels, rails, bronze ring pulls) under a glazed fanlight with a
  *  radiating iron grille; c = the door plane (inside the reveal). */
 export function portalDoor(B, Fs, mid, y0, ys, c, half = 1.25) {
@@ -511,72 +374,6 @@ export function portalDoor(B, Fs, mid, y0, ys, c, half = 1.25) {
   B.use('stone');
 }
 
-/** Vaud arms carved in relief and painted: per fess argent (with "LIBERTE ET PATRIE") and vert, on a slightly
- *  convex shield (the centre stands proud, so the faces catch the light differently), with a moulded border. */
-function vaudArms(B, Fs, uc, y0, c) {
-  const W = 0.47, H = 1.5, yd = y0 + 0.55;      // half width, height, fess line
-  const ring = [];
-  ring.push([uc - W, y0 + H], [uc + W, y0 + H]);
-  for (let k = 0; k <= 10; k++) { const t = k / 10; ring.push([uc + W * Math.cos(t * Math.PI / 2), y0 + 0.5 - 0.5 * Math.sin(t * Math.PI / 2)]); }
-  for (let k = 9; k >= 0; k--) { const t = k / 10; ring.push([uc - W * Math.cos(t * Math.PI / 2), y0 + 0.5 - 0.5 * Math.sin(t * Math.PI / 2)]); }
-  const bulge = (u) => c + 0.06 + 0.03 * (1 - Math.abs(u - uc) / W);
-  const P = (u, y) => Fs(u, y, bulge(u));
-  // stone body (sides) so it reads as a carved relief
-  B.use('stone'); B.pat = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i], b = ring[(i + 1) % ring.length];
-    B.oquad(Fs(a[0], a[1], c), Fs(b[0], b[1], c), P(b[0], b[1]), P(a[0], a[1]), C.dressed, Fs.dir((a[1] + b[1]) / 2 > y0 + 0.75 ? 0 : (a[0] + b[0]) / 2 - uc, (a[1] + b[1]) / 2 > y0 + 0.75 ? 1 : -0.6, 0.2));
-  }
-  B.use('paint');
-  // faces: fan from points on the centre line, split at the fess line (argent above, vert below)
-  const argent = rgb('#e3ddcf'), vert = rgb('#2e7a3f');
-  const clipY = (pts, lo, hi) => pts.map(([u, y]) => [u, Math.min(hi, Math.max(lo, y))]);
-  for (const [lo, hi, col] of [[yd, y0 + H, argent], [y0 - 0.01, yd, vert]]) {
-    const pts = clipY(ring, lo, hi), cx = uc, cy = (lo + hi) / 2;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-4) continue;
-      B.otri(P(cx, cy), P(a[0], a[1]), P(b[0], b[1]), scale(col, 0.92 + 0.08 * (1 - Math.abs((a[0] + b[0]) / 2 - uc) / W)), Fs.dir(0, 0, 1));
-    }
-  }
-  // moulded border and the motto
-  B.use('stone');
-  const border = ring.map(([u, y]) => [u, y]);
-  bandAlong(B, Fs, border, 0.05, 0.03, mix(C.dressed, C.stoneLight, 0.5), { closed: true, c: c + 0.06 });
-  B.use('paint');
-  inscription(B, Fs, 'LIBERTE', uc, y0 + 1.18, 0.11, bulge(uc) + 0.004, rgb('#3d3a33'));
-  inscription(B, Fs, 'ET PATRIE', uc, y0 + 0.92, 0.11, bulge(uc) + 0.004, rgb('#3d3a33'));
-  B.use('stone');
-}
-
-function sphinxColumns({ B, near, T }, F) {
-  B.F = F;
-  for (const u of SPHINX_U) {
-    const c = SPHINX_C;
-    const p = F(u, 0, c);
-    B.use('stone'); B.pat = 0;
-    box(B, F, u - 0.95, u + 0.95, T - 0.6, T + 2.2, c - 0.95, c + 0.95, C.dressed, 'fblrt');
-    if (near) moulding(B, F, u - 1.0, u + 1.0, [[0, T + 2.2], [0.1, T + 2.3], [0.1, T + 2.45]], C.dressed, { c: c + 0.95 });
-    revolve(B, p[0], p[2], [[0.75, T + 2.2], [0.72, T + 2.45], [0.6, T + 2.6], [0.56, T + 2.8], [0.5, T + 16.4], [0.58, T + 16.6], [0.72, T + 17.3], [0.85, T + 17.8]], near ? 18 : 8, C.column, { cap: false, colFn: (i) => (i >= 4 || i < 3 ? C.dressed : C.column) });
-    box(B, F, u - 0.95, u + 0.95, T + 17.8, T + 18.25, c - 0.95, c + 0.95, C.dressed, 'fblrtd');
-    // bronze winged sphinx (stylised: body, head, raised wings)
-    B.use('paint');
-    const y = T + 18.25;
-    box(B, F, u - 0.35, u + 0.35, y, y + 0.9, c - 0.85, c + 0.6, C.bronze, 'fblrt');
-    box(B, F, u - 0.25, u + 0.25, y + 0.6, y + 1.7, c + 0.35, c + 0.85, C.bronze, 'fblrt');
-    box(B, F, u - 0.2, u + 0.2, y + 1.6, y + 2.05, c + 0.45, c + 0.9, C.bronzeDark, 'fblrt');
-    for (const s of [-1, 1]) {
-      const a = F(u + s * 0.3, y + 0.9, c - 0.4), b = F(u + s * 0.3, y + 1.0, c + 0.3), d = F(u + s * 0.9, y + 2.4, c - 0.2), e = F(u + s * 0.75, y + 2.0, c - 1.0);
-      B.oquad(a, b, d, e, C.bronze, F.dir(s, 0.3, 0));
-      B.oquad(a, e, d, b, C.bronzeDark, F.dir(-s, -0.3, 0));
-    }
-  }
-}
-// beside the pavilion at the front of the terrace (photos: ~4.5 m out from its sides); the south one sits 1.4 m
-// further out so the footway from the south portico to the perron (u ≈ 73.8) stays free
-export const SPHINX_U = [33.6, 75.3];
-export const SPHINX_C = 8.6;
-
 function endBlock(ctx, F, e, side) {
   const { B } = ctx;
   const T = ctx.T;
@@ -585,9 +382,17 @@ function endBlock(ctx, F, e, side) {
   const w = e.u1 - e.u0, d = e.c1 - e.c0;
   B.F = front;
   const mid = w / 2;
-  zone(ctx, front, 0, w, T - 3, T + 10.4, 2, C.rustic, [{ uc: mid, w: 2.2, y0: T - 0.2, ys: T + 3.2, arch: true, depth: 0.6, back: 'window', frame: true }, ...[-1, 1].map((s) => ({ uc: mid + s * 4.0, w: 1.3, y0: T + 6.4, ys: T + 8.3, arch: true, depth: 0.35, back: 'window' }))]);
-  band(ctx, front, -0.1, w + 0.1, T + 10.4, 0.55, 0.14);
-  zone(ctx, front, 0, w, T + 10.95, T + 18.2, 3, C.stone, [{ uc: mid, w: 3.0, y0: T + 11.9, ys: T + 15.6, arch: true, depth: 0.45, back: 'window', frame: true, keystone: true, sill: true, mullion: true }]);
+  const three = [-1, 0, 1].map((k) => mid + k * 2.75);
+  zone(ctx, front, 0, w, T - 3, T + 2.9, 2, C.rusticDark, three.map((uc) => ({ uc, w: 1.6, y0: T + 1.0, ys: T + 2.2, depth: 0.45, back: 'window' })));
+  band(ctx, front, -0.1, w + 0.1, T + 2.9, 0.45, 0.2);
+  zone(ctx, front, 0, w, T + 3.35, T + 9.4, 2, C.rustic, three.map((uc) => ({ uc, w: 1.6, y0: T + 4.4, ys: T + 7.3, arch: true, depth: 0.45, back: 'window', frame: true, mullion: true, keystone: true, sill: true })));
+  band(ctx, front, -0.1, w + 0.1, T + 9.4, 0.65, 0.3);
+  zone(ctx, front, 0, w, T + 10.05, T + 18.2, 1, C.stone, [{ uc: mid, w: 3.1, y0: T + 11.3, ys: T + 14.5, arch: true, depth: 0.45, back: 'window', frame: true, keystone: true, sill: true, mullion: true }]);
+  if (ctx.near) {
+    courses(B, front, T + 10.05, T + 18.2, 0.08, C.stone, () => [[0, 2.9], [w - 2.9, w]], { tone: 0.06 });
+    for (const s of [-1, 1]) box(B, front, mid + s * 2.45 - 0.3, mid + s * 2.45 + 0.3, T + 10.05, T + 16.6, 0, 0.16, C.dressed, 'flr');
+    box(B, front, mid - 3.0, mid + 3.0, T + 16.6, T + 17.1, 0, 0.3, C.stoneLight, 'flrtd'); box(B, front, mid - 3.2, mid + 3.2, T + 17.1, T + 17.3, 0, 0.5, C.dressed, 'flrtd');
+  }
   // attic loggia: five small arches
   zone(ctx, front, 0, w, T + 18.2, TOP.end - 1.3, 3, C.stoneLight, [-2, -1, 0, 1, 2].map((k) => ({ uc: mid + k * 1.75, w: 1.0, y0: T + 18.9, ys: T + 20.2, arch: true, depth: 0.5, back: 'dark' })));
   cornice(ctx, front, -0.2, w + 0.2, TOP.end, 1.25, true);
@@ -607,7 +412,9 @@ function endBlock(ctx, F, e, side) {
   const rear = subFrame(F, e.u1, e.c0, -1, 0);
   B.F = rear;
   B.use('stone'); B.pat = 3;
-  box(B, rear, 0, w, T + 4, TOP.end, -0.02, 0, C.stone, 'f');
+  let gr = T + 4; // the south block's back wall hung 0.8 m over the slope
+  for (let u = 0; u <= w; u += 2) gr = Math.min(gr, hfY(ctx, rear(u, 0, 0.5)) - 0.5);
+  box(B, rear, 0, w, gr, TOP.end, -0.02, 0, C.stone, 'f');
   cornice(ctx, rear, -0.2, w + 0.2, TOP.end, 1.0, false);
   const inner = side < 0 ? subFrame(F, e.u1, e.c1, 0, -1) : subFrame(F, e.u0, e.c0, 0, 1);
   B.F = inner;

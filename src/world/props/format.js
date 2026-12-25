@@ -1,4 +1,5 @@
 // Decoder for public/data/props/props.json (pipeline/props/build.py). Node-safe.
+import { parseParks } from './parks.js';
 export const PROPS_FILE = 'props/props.json';
 const D2R = Math.PI / 180;
 
@@ -39,6 +40,7 @@ export function parseProps(data) {
     tables: rows(data.tables, 4, (a, i) => ({ ...oriented(a, i), umbrella: a[i + 3] })),
     walls: data.walls.map(strip),
     fences: data.fences.map(strip),
+    park: parseParks(data),
     stats: data.stats,
   };
 }

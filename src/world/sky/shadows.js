@@ -12,7 +12,9 @@ import { lightBasis, snapToTexels, cascadeHalves, SHADOW_LAYER, SHADOW_PROXY_LAY
 import { SKY_CASCADES } from './chunks.js';
 
 const REFRESH = [1, 8, 16]; // max frames between re-renders per cascade
-const AERIAL_MIN = [1, 2, 3]; // min frames between re-renders while flying (big boxes move every frame)
+// (w19) The wide map holds nothing that moves (cars, trams and people cast into the two finer ones), and its box is snapped to its texels: drawn
+// anew it looks the same, only its edges, 700 m away, move on. So it waits, unless its middle has moved by a twentieth of its half.
+const RIDE_MIN = [1, 1, 8], AERIAL_MIN = [1, 2, 8], LAG = 0.05;
 const qp = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 /** Shadow bias in shadow-map texels (URL ?nbias= ?dbias= for tuning). */
 export const BIAS = { normal: Number(qp.get('nbias')) || 1.5, depth: Number(qp.get('dbias')) || 1.2 };
@@ -27,6 +29,7 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
     l.name = k === 0 ? 'sky:sun' : `sky:sun-c${k}`;
     l.shadow.mapSize.set(mapSize, mapSize);
     l.shadow.autoUpdate = false;
+    l.shadow.camera.userData.map = k; // casters.js
     l.shadow.camera.layers.enable(0);
     l.shadow.camera.layers.enable(SHADOW_LAYER);
     if (k < NEAR_CASCADES) l.shadow.camera.layers.enable(SHADOW_NEAR_LAYER); // near-only detail casters
@@ -119,8 +122,10 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
       let go;
       if (k === 0) go = true;
       else if (s.half < 0) go = true;
-      else if (riding) go = (frame % 2 === k % 2) && (moved || s.since >= REFRESH[k]);
-      else go = (moved && s.since >= AERIAL_MIN[k]) || s.since >= REFRESH[k] * 2;
+      else {
+        const due = s.since >= (riding ? RIDE_MIN : AERIAL_MIN)[k] || half !== s.half || Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) > LAG * half;
+        go = riding ? (frame % 2 === k % 2) && ((moved && due) || s.since >= REFRESH[k]) : (moved && due) || s.since >= REFRESH[k] * 2;
+      }
       if (!go) continue;
       s.x = p.x; s.y = p.y; s.z = p.z; s.half = half; s.since = 0;
       place(k, p, half);

@@ -91,6 +91,19 @@ for (const b of det) {
   moored.push(boat);
 }
 
+// ------------------------------------------------------------------ the two boat hires at the Vieux-Port (w19)
+// measured on the 10 cm photo (pipeline/shore/traced.json): small open motorboats at buoys and jetties. They replace what the
+// detection made of them and of the pedal boats on the beach. Their jetties belong to the shore layer.
+const shore = JSON.parse(readFileSync(`${ROOT}pipeline/shore/traced.json`));
+const SHORE_PIERS = new Set([...shore.decks.map((d) => d.osm).filter(Boolean), 338813504]); // 338813504: a concrete ramp, no pier
+for (let i = moored.length - 1; i >= 0; i--) if (shore.boxes.some(([x0, z0, x1, z1]) => moored[i].x > x0 && moored[i].x < x1 && moored[i].z > z0 && moored[i].z < z1)) moored.splice(i, 1);
+for (const [x, z, h, l] of shore.boats) {
+  const len = Math.max(5, l);       // the shortest hull of the kit (eight of them are 4.6 m)
+  const b = makeBoat({ x, z, heading: (h * Math.PI) / 180, len, beam: len * 0.36, motor: true, blueCover: false, area: z > 893 ? 'row' : 'buoy' });
+  b.gap = 0;
+  moored.push(b);
+}
+
 // ------------------------------------------------------------------ Port de Vidy (OSM pontoons A–F)
 const VIDY = ['A', 'B', 'C', 'D', 'E', 'F'];
 let vidy = 0;
@@ -144,7 +157,7 @@ export const sdAt = (x, z) => {
 };
 const pontoons = [];
 for (const p of osm.piers) {
-  if (p.area || p.pts.length < 2) continue;
+  if (p.area || p.pts.length < 2 || SHORE_PIERS.has(p.id)) continue;
   const n = p.pts.length;
   let water = 0, tot = 0;
   for (let i = 0; i + 1 < n; i++) for (let k = 1; k < 8; k += 2) {
@@ -224,7 +237,7 @@ const steamer = {
   name: 'Savoie',
   x: +((bow[0] + stern[0]) / 2).toFixed(2), z: +((bow[1] + stern[1]) / 2).toFixed(2),
   heading: +Math.atan2(bow[0] - stern[0], -(bow[1] - stern[1])).toFixed(4),
-  length: 64, beam: 8.2, paddleBeam: 15.2,
+  length: 64, beam: 8.2, paddleBeam: 13.8,
 };
 
 // ------------------------------------------------------------------ lake (slow loops offshore)

@@ -14,7 +14,7 @@ import { pbrMaps } from '../../core/pbr.js';
 
 /** Material settings. set: CC0 PBR set; size: metres per tile; mean: the set's mean linear albedo. */
 const DEF = {
-  paint: { roughness: 0.92, detail: { set: 'facade-plaster', size: 2.5 } },
+  paint: { roughness: 0.92, alphaTest: 0.3, detail: { set: 'facade-plaster', size: 2.5 } },
   stone: { roughness: 0.85, set: 'props-limestone', size: 2.0, mean: [0.396, 0.371, 0.311] },
   roof: { roughness: 0.8, set: 'roof-tiles', size: 2.0, mean: [0.2815, 0.1051, 0.0541] },
   gravel: { roughness: 0.95, set: 'ground-gravel', size: 2.0, mean: [0.4673, 0.3769, 0.2665] },

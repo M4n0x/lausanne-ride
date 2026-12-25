@@ -14,6 +14,7 @@ import { loadFootprints, massing, pointInRing, distToRing } from './massing.mjs'
 import { topAt } from '../heroes/lod2.mjs';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { BUILDINGS, CHAPEL, SKIRTS } from './design.mjs';
+import { solids, toWorld } from '../../src/world/hero-stfrancois/church-plan.js';
 
 const OUT = new URL('../../public/data/hero-stfrancois/stfrancois.json', import.meta.url);
 const hf = await Heightfield.load();
@@ -32,8 +33,22 @@ const out = { version: 1, source: 'swisstopo swissBUILDINGS3D 3.0 (LOD2 walls/ro
 let total = { facets: 0, wallTris: 0, roofTris: 0 };
 
 for (const bd of BUILDINGS) {
+  if (bd.model) { // drawn from its own plan: only the solids outside the generic outline are needed here
+    const rings = fps.filter((f) => bd.ids.includes(f.id)).map((f) => f.ring);
+    const n = (out.colliders ??= []).length;
+    for (const [id, plan, top] of solids()) {
+      const ring = plan.map(([u, v]) => toWorld(u, v).map((q) => +q.toFixed(2)));
+      const pts = ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length]; return [0, 0.25, 0.5, 0.75].map((t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); });
+      if (pts.every(([x, z]) => rings.some((r) => pointInRing(x, z, r) || distToRing(x, z, r) < 0.1))) continue;
+      const low = Math.min(...ring.map(([x, z]) => hf.getHeight(x, z)));
+      out.colliders.push({ kind: 'poly', ring, yMin: +(low - 2).toFixed(2), yMax: +top.toFixed(2), id: `stfrancois-church:${id}` });
+    }
+    out.buildings.push({ key: bd.key, name: bd.name, ids: bd.ids, osm: bd.osm, ground: bd.ground, facets: [], roofs: { tris: [], kind: '' }, extras: bd.extras() });
+    console.log(`${bd.key}: own model, ${out.colliders.length - n} solids outside its outline`);
+    continue;
+  }
   // tol 2.6 m: the Poste north-west corner has a 32 m wall sliver 2.02 m from the footprint (visual QA stfrancois-w10-01)
-  const m = await massing(bd.ids, fps, { clip: bd.clip, tol: 2.6 });
+  const m = await massing(bd.ids, fps, { clip: bd.clip, tol: 2.6, own: bd.own });
   const rings = m.rings;
   const inFoot = (x, z) => rings.some((r) => pointInRing(x, z, r.ring));
   const roofTop = (x, z) => topAt(m.roofs, x, z);

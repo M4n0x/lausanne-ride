@@ -1,0 +1,7 @@
+{"what": "Asphalt under crowns that the classes took for lawn (cover/README.md): the street goes on there, level, even and as dim in the laser of 2025 as before it. Drawn over the measured outlines by install.mjs; grass/build_mask.py leaves out hedges on it.",
+ "pieces": [
+  {"k": "asphalt", "n": "Chemin de la Source, on past the end of the mapped way to the yard (8 m of lawn and a hedge lay across it)", "rgb": [127, 124, 121],
+   "p": [[1016.0, 421.2], [1024.0, 420.9], [1034.0, 420.7], [1034.0, 427.3], [1024.0, 427.3], [1016.0, 427.3]]},
+  {"k": "asphalt", "n": "hairpin of the drive below the Avenue Charles-Ferdinand-Ramuz, up to the wall", "rgb": [127, 130, 133],
+   "p": [[473.7, 536.5], [472.0, 543.1], [475.6, 547.9], [477.5, 550.5], [483.0, 548.5], [481.0, 540.0], [477.0, 536.0]]}
+ ]}

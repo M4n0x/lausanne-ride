@@ -8,6 +8,7 @@ import { Events } from '../src/core/events.js';
 import { CONFIG } from '../src/core/config.js';
 import buildingsLayer from '../src/world/buildings/index.js';
 import { parseFootprints, FOOTPRINTS_FILE } from '../src/world/buildings/colliders.js';
+import { Heightfield } from '../src/core/heightfield.js';
 import { undouble } from '../pipeline/buildings/undouble.mjs';
 import { parseRoofs, dressRoofs, roofEdges, ROOF, PART, ROOF_FILE, ORIGIN } from '../src/world/buildings/roofs.js';
 
@@ -168,8 +169,10 @@ test('roofs: no building stands open to the sky (LOD2 left 183 roofs out)', asyn
     const wall = (T.get(id) || []).reduce((s, t) => s + (t[9] ? wallArea(t) : 0), 0);
     if (b.open > 20 && b.open > 0.3 * b.n && wall > 3 * b.length) open.push(`${id}: ${b.open} of ${b.n} m2`);
   }
-  // (left in w17: 711 at Chauderon and the car parks 909 and 973, where the ground lies over the slab, and a corner of 1179)
-  assert.ok(open.length <= 5, `${open.length} buildings without a roof: ${open.slice(0, 10).join(', ')}`);
+  // (left since w19: the car park 973, the corner 1096 and, before the terrain of 2025, the low part of 2949; of the garage 2601 the half that runs
+  // out on the lawn is drawn as a paved slope. The ground there lies as high as the roof or higher and
+  // covers it. Gardens and yards on garages are no houses any more: test/tops.test.js)
+  assert.ok(open.length <= 3, `${open.length} buildings without a roof: ${open.slice(0, 10).join(', ')}`);
 });
 
 test('roofs: dormers end in the roof behind them, not past its ridge', async () => {
@@ -239,4 +242,81 @@ test('walls: no wall lies over another one of the same building', async () => {
   assert.ok(all * S * S > 3e6, `${all * S * S} m² of walls`);
   // was 0.39 %; what is left stands 1 to 2 cm apart at a slight angle and looks alike
   assert.ok(twice / all < 0.0015, `${(twice * S * S).toFixed(0)} of ${(all * S * S).toFixed(0)} m² of walls lie over another one`);
+});
+
+// ---- odd parts of houses (w19, pipeline/buildings/build.py: steep_slopes, solid_roofs, slits.wedges)
+const unit = (T) => { const u = [T[3] - T[0], T[4] - T[1], T[5] - T[2]], v = [T[6] - T[0], T[7] - T[1], T[8] - T[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); return { n: n.map((q) => q / (l || 1)), m2: l / 2 }; };
+const high = (T) => Math.max(T[1], T[4], T[7]) - Math.min(T[1], T[4], T[7]);
+
+test('roofs: the steep lower slope of a mansard roof is a roof, no white apron over the top floor', async () => {
+  let roof = 0, wall = 0;
+  const worst = [];
+  for (const [id, L] of await drawn()) {
+    let w = 0;
+    for (const T of L) {
+      const { n, m2 } = unit(T), ny = Math.abs(n[1]);
+      if (ny < 0.06 || ny > 0.2 || high(T) < 1.5) continue;
+      if (T[9] === 0) roof += m2; else if (T[9] !== 3) { wall += m2; w += m2; }
+    }
+    if (w > 100) worst.push(`${id}: ${w.toFixed(0)} m2`);
+  }
+  assert.ok(roof > 10000, `${roof.toFixed(0)} m2 of steep slopes with a roof's material`);
+  assert.ok(wall < 0.2 * roof, `${wall.toFixed(0)} m2 of leaning faces look like walls: ${worst.join(', ')}`);
+});
+
+test('walls: no plank across the front in the Avenue de Bethusy, no strip missing at (-936, 470)', async () => {
+  const all = await drawn();
+  // rays through the two fronts from the cameras of finds 29 and 79: the first thing they meet is the wall, with nothing standing out from it
+  const ray = (L, o, d) => {
+    let best = null;
+    for (const T of L) {
+      const e1 = [T[3] - T[0], T[4] - T[1], T[5] - T[2]], e2 = [T[6] - T[0], T[7] - T[1], T[8] - T[2]];
+      const h = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]], a = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
+      if (Math.abs(a) < 1e-9) continue;
+      const s = [o[0] - T[0], o[1] - T[1], o[2] - T[2]], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / a;
+      const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]], v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / a;
+      const t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / a;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6 && t > 0.1 && (!best || t < best.t)) best = { t, T };
+    }
+    return best;
+  };
+  for (const [id, a, b, y0, y1, out] of [[885, [795.6, -744.5], [811.4, -747.0], 551, 564, [-0.158, -0.987]], [2302, [-921.9, 467.7], [-919.8, 463.9], 379.5, 386.3, [-0.88, -0.47]]]) {
+    let holes = 0, planks = 0, bare = 0, n = 0;
+    for (let i = 0; i <= 40; i++) for (let y = y0; y <= y1; y += 0.5) {
+      const x = a[0] + (b[0] - a[0]) * i / 40, z = a[1] + (b[1] - a[1]) * i / 40, hit = ray(all.get(id), [x + out[0] * 4, y, z + out[1] * 4], [-out[0], 0, -out[1]]);
+      n++;
+      if (!hit || hit.t > 5) holes++; else if (hit.T[9] === 0 || hit.t < 3) planks++; else if (hit.T[9] !== 1) bare++;
+    }
+    assert.ok(holes === 0 && planks === 0, `${id}: ${holes} of ${n} rays go into the house, ${planks} meet something before the wall`);
+    if (id === 2302) assert.equal(bare, 0, `${id}: ${bare} of ${n} rays meet a bare sheet between the windows`);
+  }
+});
+
+test('roofs: the slope of a terrace that ends on the ground is concrete, no tin (w19)', async () => {
+  // (find 65 at (-1008, 128), house 1932, was the first of 20: its terrace is ground now, terrain/tops.json)
+  const hf = await Heightfield.load(), all = await drawn();
+  // (up to 3 m over the ground, 2.6 until w19: under the slope of 1302 it lies a few centimetres lower since the laser of 2025. More faces are checked, none less)
+  for (const id of [567, 876, 1302]) {
+    let tin = 0, paved = 0;
+    for (const T of all.get(id)) {
+      const { n, m2 } = unit(T), ny = Math.abs(n[1]), over = [0, 3, 6].map((i) => T[i + 1] - hf.getHeight(T[i], T[i + 2]));
+      if (ny < 0.3 || ny > 0.97 || m2 < 0.5 || Math.min(...over) > 0.6 || Math.min(...over) < -1 || Math.max(...over) > 3 || Math.max(...over) < 0.5) continue;
+      if (T[9] === 0) tin += m2; else paved += m2;
+    }
+    assert.ok(paved > 20 && tin < 0.1 * paved, `${id}: ${paved.toFixed(0)} m2 paved, ${tin.toFixed(0)} m2 drawn as a roof`);
+  }
+});
+
+test('roofs: a roof kept under the lawn does not come through it (w19)', async () => {
+  // (laid under the ground at its corners only, the sheet stood up to 7 m in the air where the ground dips between them: 1,450 m2 on 124 houses)
+  const hf = await Heightfield.load(), all = await drawn(), out = [];
+  for (const [id, x, z] of [[868, -465, -736], [686, -683, -977], [1261, -275, -385], [653, -920, -1038], [1188, -483, -447], [1075, -100, -535], [2302, -947, 407], [534, 404, -1115], [666, -1101, -991], [347, -117, -1165]]) {
+    const g = hf.getHeight(x, z);
+    for (const [a, b, c, d, e, f, h, i, k, kind] of all.get(id) ?? []) {
+      const D = (d - a) * (k - c) - (h - a) * (f - c), u = ((x - a) * (k - c) - (h - a) * (z - c)) / D, v = ((d - a) * (z - c) - (x - a) * (f - c)) / D;
+      const y = b + u * (e - b) + v * (i - b);
+      if (kind === 0 && u >= 0 && v >= 0 && u + v <= 1 && y > g + 0.1 && y < g + 8) out.push(`${id}: ${(y - g).toFixed(1)} m over the ground at (${x}, ${z})`);
+    }
+  }
+  assert.deepEqual(out, []);
 });

@@ -35,6 +35,15 @@ export function createPacer(n = 8) {
 }
 
 /**
+ * How many frames is the graphics chip always behind on this computer? Two on one, five on another: that is no sign of
+ * work. Feed it the number of frames on their way each time one is through. → the fewest of the last second
+ */
+export function createLag(size = 60) {
+  const last = [];
+  return (n) => { last.push(n); if (last.length > size) last.shift(); return Math.min(...last); };
+}
+
+/**
  * @param {{ pieces?: { left: number, draw: (n: number) => void }, frame: (calm: boolean) => void, firstVisit?: () => void, busy?: () => boolean, done: (limit: number) => Promise<unknown>,
  *   progress?: (f: number) => void, limit?: number, now?: () => number }} env
  *   pieces: first draws, `draw(n)` submits the next n of them;  frame: draws a real frame,

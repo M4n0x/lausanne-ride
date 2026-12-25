@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { pbrMaps, PBR_SLOTS } from '../src/core/pbr.js';
-import { depthFor, variantOf } from '../src/core/warm.js';
+import { depthFor, onePass, variantOf } from '../src/core/warm.js';
 import { shareImage, turn } from '../src/core/upload.js';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
@@ -71,6 +71,16 @@ test('variantOf: what changes the program', () => {
   im.setColorAt(0, new THREE.Color());
   assert.notEqual(variantOf(im), before);
   assert.notEqual(before, variantOf(new THREE.Mesh(g, m)));
+});
+
+test('one shader per material: two-sided glass in one pass, no clipping planes (w19)', () => {
+  const m = (o) => { const x = new THREE.MeshStandardMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, ...o }); onePass(x); return x.forceSinglePass; };
+  assert.equal(m({}), true);
+  assert.equal(m({ depthWrite: true }), false); // there one side would hide the other
+  assert.equal(m({ side: THREE.FrontSide }), false);
+  assert.equal(m({ userData: { twoPasses: true } }), false);
+  // a renderer or a material with clipping planes gets a second program for everything it draws
+  assert.deepEqual(files.filter((f) => /clippingPlanes\s*[=:]/.test(fs.readFileSync(SRC + f, 'utf8'))), []);
 });
 
 test('shareImage: a clone does not ask for a second upload', () => {

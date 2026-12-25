@@ -87,3 +87,14 @@ Before/after: `belair-before/*.png` vs `belair-after/*.png` (views `views-belair
 | Agence TL Flon.jpg | Lppa | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Agence_TL_Flon.jpg |
 | Place de l'Europe Lausanne 2020.jpg | Christophe95 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Place_de_l%27Europe_Lausanne_2020.jpg |
 | Passerelle du Grand Pont-02.jpg | MHM55 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Passerelle_du_Grand_Pont-02.jpg |
+
+## Fnac, Rue de Genève 6 (w19, report 62)
+
+House 800 under the Terrasse Jean-Monnet, drawn whole (`src/world/hero-flon/fnac.js`, measures in `pipeline/hero-flon/fnac.json`).
+
+- Letters: outlines of [Fnac_Logo.svg](https://commons.wikimedia.org/wiki/File:Fnac_Logo.svg) on Wikimedia Commons (public domain there; trademark of its owner, shown
+  only where the shop shows it), taken out of the square by `pipeline/hero-flon/fnac_letters.py`.
+- Looked at, not kept (Wikimedia Commons): Tour de Bel-Air.jpg (front to the Rue de Genève), Tour Bel-Air Lausanne 2020.jpg (corner in the east), Tour Bel-Air et place
+  Bel-Air.jpg (the column), Terrasse Jean-Monnet Lausanne.jpg.
+- Laser points of 2025: place, sides and height of the column (three sides of 1.7 m, top 499.0 m), roof over the doors of the court (492.25 m).
+- Not seen on any picture: the west side (behind the wall of the stairs), what hangs in the windows of the court.

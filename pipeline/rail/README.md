@@ -33,9 +33,11 @@ Owner: rail agent. Runtime: `src/world/rail/` (layer `rail`, colliders `rail`).
    axes, top = rail + 0.55 m (P55); the canopy is the union of the OSM `building=roof` parts (drawn by the
    buildings layer, used here to keep masts out).
 5. Catenary: supports every ~54 m along electrified tracks, grouped across parallel tracks → portals (≥ 3
-   tracks) or single masts with cantilevers; wires per track with stagger, messenger, droppers.
+   tracks) or single masts with cantilevers, none of them in a street, service way or path (`in_way`); wires per track with stagger, messenger, droppers.
 6. Train routes: edge graph split at junctions, Dijkstra without reversals from the west edge to the Bern and
    Simplon lines through each platform track; stop = platform centre. Stabled sets on long east sidings.
+   (w19) Along the terrace beside the arch of the Avenue d'Ouchy the mapped siding runs on the very edge, 8 m over the yard: there the ground is
+   taken at the foot of its wall (`TERRACE` in `build.py`). The line itself is about 2 m too near to the wall.
 7. Fences: outline of (track beds ± 3.3 m ∪ platforms), 12 m wall segments with the vertical extent
    [bed − 1, bed + 2.6] so road bridges above and underpasses below stay open; open over rail bridges and
    where a street/path meets the outline. Visual fences (chain-link) only away from platforms.

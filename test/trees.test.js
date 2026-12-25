@@ -1,17 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders as buildings } from '../src/world/buildings/colliders.js';
 import { registerColliders } from '../src/world/trees/colliders.js';
 import { loadExclusions } from '../pipeline/trees/exclusions.mjs';
-import { parseTrees, TREES_FILE } from '../src/world/trees/format.js';
+import { parseTrees, SPECIES_COUNT, TREES_FILE } from '../src/world/trees/format.js';
+import { inside } from '../src/world/hero-flon/kit.js';
 import { pieces, edgeGap } from './spans.js';
+import { parapets, atParapet } from '../src/world/shore/layout.js';
 
 const trees = parseTrees(await assets.loadBinary(TREES_FILE));
+// (w19) trees on a roof (`sunk` < 0: that much over the ground), each judged at the height of its own foot; allowed on the Terrasse Jean-Monnet only
+const terrace = (await assets.loadJSON('hero-flon/flon.json')).terrace, raised = (t) => t.sunk < 0, foot = (t) => hf.getHeight(t.x, t.z) - Math.min(0, t.sunk);
+
 const hf = await Heightfield.load();
+
+test('trees over the ground: only in the beds of the Terrasse Jean-Monnet, their foot in the soil', () => {
+  const up = trees.filter(raised);
+  assert.equal(up.length, terrace.trees.length);
+  for (const t of up) assert.ok(terrace.beds.some((b) => inside(b.ring, t.x, t.z)) && foot(t) > terrace.y && foot(t) < terrace.bedY, `${t.x}, ${t.z}: foot at ${foot(t).toFixed(2)}`);
+});
 
 test('data: enough trees, compact, on the ground, out of the lake', () => {
   assert.ok(trees.length >= 5000, `${trees.length}`);
@@ -19,14 +31,14 @@ test('data: enough trees, compact, on the ground, out of the lake', () => {
   for (const t of trees) {
     assert.ok(Math.abs(t.x) <= 1250 && Math.abs(t.z) <= 1500);
     assert.ok(!hf.isLake(t.x, t.z), `in lake ${t.x},${t.z}`);
-    assert.ok(t.type >= 0 && t.type <= 9 && t.height >= 2);
+    assert.ok(t.type >= 0 && t.type < SPECIES_COUNT && t.height >= 2);
   }
 });
 
 test('no tree inside a building footprint', async () => {
   const world = new CollisionWorld(hf);
   await buildings(world, { assets, heightfield: hf });
-  const bad = trees.filter((t) => world.insideSolid(t.x, t.z));
+  const bad = trees.filter((t) => world.insideSolid(t.x, t.z, raised(t) ? foot(t) : undefined));
   assert.equal(bad.length, 0, JSON.stringify(bad.slice(0, 3)));
 });
 
@@ -47,18 +59,76 @@ test('trunks stay out of every way corridor', async () => {
   const roads = await assets.loadJSON('roads/roads.json');
   const world = new CollisionWorld(hf);
   await registerColliders(world, { assets, heightfield: hf });
-  const bad = [];
+  const bad = [], quay = parapets(await assets.loadJSON('shore/shore.json'));
+  // the row along the parapet of the Quai de Belgique fills the strip between the wall and the path: beside its edge, not in it (w19, report 67)
+  const atQuay = (t) => { const q = atParapet(quay, t.x, t.z); return q && !q.past && q.v < 0 && q.v > -(q.run.w + 0.7); };
   for (const w of roads.ways) {
-    if (w.tunnel || w.indoor) continue;
+    if (w.tunnel || w.indoor || w.area) continue;   // (the outline of a square is no path)
     // street trees stand at the kerb: 0.65 m behind it, 0.75 m beside the line people walk on
     const walk = !w.e && w.footway === 'sidewalk', room = w.e ? 0.55 : walk ? 0.65 : 0.75;
     for (const p of pieces(w)) for (const t of trees) {
       const r = p.half + room;
       if (Math.abs(t.x - p.x0) > Math.abs(p.x1 - p.x0) + r || Math.abs(t.z - p.z0) > Math.abs(p.z1 - p.z0) + r) continue;
-      if (edgeGap(p, t.x, t.z) + (walk ? p.half : 0) < room) bad.push([t.x, t.z, w.kind]);
+      const gap = edgeGap(p, t.x, t.z) + (walk ? p.half : 0);
+      if (gap < room && !(gap > 0 && atQuay(t))) bad.push([t.x, t.z, w.kind]);
     }
   }
   assert.equal(bad.length, 0, `${bad.length} ${JSON.stringify(bad.slice(0, 3))}`);
+});
+
+test('big trees measured at the edge of a square stand there: its outline is no path (w19)', async () => {
+  // the outlines of 113 squares counted as paths 2 to 5 m wide: 45 of 175 such trees were gone, two of 12 and 16 m on the terrace of the Rue Pierre-Viret
+  const ways = (await assets.loadJSON('roads/roads.json')).ways.filter((w) => !w.tunnel && !w.indoor), at = (list, x, z) => list.some((p) => edgeGap(p, x, z) < 0.85);
+  const rings = ways.filter((w) => w.area).flatMap((w) => pieces(w)), paths = ways.filter((w) => !w.area).flatMap((w) => pieces(w));
+  const measured = JSON.parse(gunzipSync(fs.readFileSync(new URL('../pipeline/trees/measured.json.gz', import.meta.url)))), lost = [];
+  let n = 0;
+  for (const [x, z, h, r] of measured) {
+    if (h < 8 || r < 2.5 || !at(rings, x, z) || at(paths, x, z)) continue;
+    n++; if (!trees.some((t) => Math.hypot(t.x - x, t.z - z) < Math.max(2, r * 0.6))) lost.push(`(${x}, ${z}) ${h} m`);
+  }
+  assert.ok(n > 100, `${n} trees`);
+  assert.ok(lost.length < 0.1 * n, `${lost.length} of ${n} are missing: ${lost.slice(0, 8).join('; ')}`);
+});
+
+test('tall trees measured on steep banks stand there, and no roots hang in the air (w19)', () => {
+  // the ravine of the Vuachère, the woods of Sauvabelin: 225 of 745 were gone, some of them over 30 m tall
+  const high = (x, z) => hf.getHeight(x, z), slope = (x, z) => Math.hypot(high(x + 1, z) - high(x - 1, z), high(x, z + 1) - high(x, z - 1)) / 2;
+  const measured = JSON.parse(gunzipSync(fs.readFileSync(new URL('../pipeline/trees/measured.json.gz', import.meta.url)))), lost = [];
+  let n = 0;
+  for (const [x, z, h, r] of measured) {
+    if (h < 15 || r < 3 || Math.abs(x) > 1240 || Math.abs(z) > 1490 || slope(x, z) < 0.7) continue;
+    n++; if (!trees.some((t) => Math.hypot(t.x - x, t.z - z) < Math.max(2.5, r * 0.6))) lost.push(`(${x}, ${z}) ${h} m`);
+  }
+  assert.ok(n > 300, `${n} trees`);
+  assert.ok(lost.length < 0.1 * n, `${lost.length} of ${n} are missing: ${lost.slice(0, 8).join('; ')}`);
+  for (const [x, z, h] of [[531.1, 380.7, 33], [562.9, 364.5, 28], [643.2, 314.7, 34], [584.1, 337.5, 33], [405.4, -1055, 29]])
+    assert.ok(trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.5 && t.height >= h - 1), `the beech of ${h} m at (${x}, ${z}) is missing`);
+  // a model reaches 3 % of its height + 0.2 m into the ground, its widest roots about 5 % of it outwards
+  const hang = (t, sunk) => high(t.x, t.z) - sunk - 0.2 - 0.03 * t.height - Math.min(...Array.from({ length: 12 }, (_, a) =>
+    high(t.x + Math.cos(a * Math.PI / 6) * 0.05 * t.height, t.z + Math.sin(a * Math.PI / 6) * 0.05 * t.height)));
+  const count = (sunk) => trees.filter((t) => hang(t, sunk(t)) > 0.1).length;
+  assert.ok(count((t) => t.sunk) < 0.3 * count(() => 0), `${count((t) => t.sunk)} of ${count(() => 0)} trees on slopes still hang`);
+});
+
+test('big trees measured beside a wall or a house stand near it (w19)', () => {
+  // each is looked for under its own crown: 160 were gone, because the search ended 3 m from the measured place and always asked for 1.5 m of room
+  const measured = JSON.parse(gunzipSync(fs.readFileSync(new URL('../pipeline/trees/measured.json.gz', import.meta.url)))), lost = [];
+  const big = measured.filter(([x, z, h, r]) => h >= 12 && r >= 4 && Math.abs(x) < 1235 && Math.abs(z) < 1485);
+  const grid = new Map(); for (const t of trees) { const k = `${Math.floor(t.x / 8)},${Math.floor(t.z / 8)}`; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(t); }
+  for (const [x, z, h, r] of big) {
+    let near = false;
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) near ||= (grid.get(`${Math.floor(x / 8) + a},${Math.floor(z / 8) + b}`) || []).some((t) => Math.hypot(t.x - x, t.z - z) < Math.max(4, r));
+    if (!near) lost.push(`(${x}, ${z}) ${h} m`);
+  }
+  assert.ok(big.length > 2000, `${big.length} trees`);
+  assert.ok(lost.length < 100, `${lost.length} of ${big.length} have no tree within their crown: ${lost.slice(0, 8).join('; ')}`);
+});
+
+test('a shrub on a terrace stands on the terrace, not at the foot of its wall (report 28, w19)', () => {
+  // the drive before the garages under the garden at (-600, -946): a conifer of nine metres stood in it
+  const drive = trees.filter((t) => t.x > -597.6 && t.x < -591 && t.z > -948.5 && t.z < -943 && hf.getHeight(t.x, t.z) < 481);
+  assert.deepEqual(drive.map((t) => [t.x, t.z, t.height]), []);
+  assert.ok(trees.some((t) => Math.hypot(t.x + 599.5, t.z + 947.5) < 3 && t.height < 6 && hf.getHeight(t.x, t.z) > 483), 'the shrub on the garden');
 });
 
 test('trunk colliders register', async () => {
@@ -74,15 +144,15 @@ test('trunk colliders register', async () => {
 test('tree colliders expose crown sizes for the camera', async () => {
   const world = new CollisionWorld(hf);
   await registerColliders(world, { assets, heightfield: hf });
-  for (const c of world.circles) {
+  world.circles.forEach((c, i) => {
     assert.ok(c.crownR >= 1 && c.crownBase < c.top, c.id);
-    assert.ok(Math.abs(c.yMin + 0.5 - hf.getHeight(c.x, c.z)) < 1e-6, 'base on the current terrain');
-  }
+    assert.ok(Math.abs(c.yMin + 0.5 - foot(trees[i])) < 1e-6, 'base on the current terrain');
+  });
 });
 
 test('no trunk on open metro/tram track, railway, platforms, shelters, stop poles, traffic lights or hero decks', async () => {
   const occupied = await loadExclusions();
-  const bad = trees.map((t) => [occupied(t.x, t.z), t.x, t.z]).filter((b) => b[0]);
+  const bad = trees.map((t) => [occupied(t.x, t.z), t.x, t.z, raised(t)]).filter((b) => b[0] && !(b[3] && b[0] === 'hero'));   // (raised: the deck is theirs)
   assert.equal(bad.length, 0, `${bad.length} ${JSON.stringify(bad.slice(0, 4))}`);
 });
 
@@ -94,7 +164,7 @@ test('trunks keep clear of roof edges, street lamps and fountain basins', async 
   const { lamps, fountains } = parseProps(await assets.loadJSON('props/props.json'));
   const bad = [];
   for (const t of trees) {
-    const y = hf.getHeight(t.x, t.z);
+    const y = foot(t);
     if (lamps.some((l) => Math.hypot(l.x - t.x, l.z - t.z) < 0.9)) bad.push(['lamp', t.x, t.z]);
     if (fountains.some((f) => Math.hypot(f.x - t.x, f.z - t.z) < f.r + 0.8)) bad.push(['basin', t.x, t.z]);
     for (const [dx, dz] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) {
@@ -123,4 +193,25 @@ test('models: flared foot, bark coordinates on wood, triangle budget', async () 
     }
     assert.ok(girth.foot > girth.chest * 1.3, `foot ${girth.foot} chest ${girth.chest}`);
   }
+});
+
+test('viewOrders: every order holds the same triangles, whole leaf cards, those on the camera\'s side first', async () => {
+  const { createModels, viewOrders, sideOf, SIDES } = await import('../src/world/trees/geometry.js');
+  const models = createModels(0);
+  for (const g of [models[2], models[13]]) {
+    const I = g.index.array, P = g.attributes.position.array, L = g.attributes.leaf.array, o = viewOrders(g), n = I.length, key = (a, k) => `${a[k]},${a[k + 1]},${a[k + 2]}`;
+    const want = Array.from({ length: n / 3 }, (_, t) => key(I, t * 3)).sort().join(' ');
+    for (let s = 0; s < SIDES; s++) {
+      const a = s / SIDES * 2 * Math.PI, part = o.subarray(s * n, s * n + n);
+      assert.equal(sideOf(Math.cos(a), Math.sin(a)), s);
+      assert.equal(Array.from({ length: n / 3 }, (_, t) => key(part, t * 3)).sort().join(' '), want);
+      // of the leaves, the first third is nearer to that side than the last: by nearly as much as any order could make it (slim crowns too)
+      const d = [];
+      for (let t = 0; t < n; t += 3) if (L[part[t]] > 0.5) { let v = 0; for (let e = 0; e < 6; e++) v += (P[part[t + e] * 3] * Math.cos(a) + P[part[t + e] * 3 + 2] * Math.sin(a)) / 6; d.push(v); t += 3; }   // middle of a leaf card: two triangles
+      const mean = (q) => q.reduce((x, y) => x + y, 0) / q.length, k = Math.floor(d.length / 3), gain = (q) => mean(q.slice(0, k)) - mean(q.slice(-k));
+      const got = gain(d), best = gain([...d].sort((x, y) => y - x));
+      assert.ok(best > 0.2 && got > 0.85 * best, `side ${s}: ${got.toFixed(2)} of ${best.toFixed(2)}`);
+    }
+  }
+  assert.equal(sideOf(1, -1e-9), 0);
 });

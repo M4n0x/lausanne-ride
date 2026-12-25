@@ -78,7 +78,7 @@ export function createGrates(heightfield, capacity, shadows, pit = false) {
       const h = (dx, dz) => heightfield.getHeight(t.x + dx, t.z + dz);
       normal.set(h(-0.8, 0) - h(0.8, 0), 1.6, h(0, -0.8) - h(0, 0.8)).normalize();
       const d = pit ? 1.3 : Math.min(2.4, Math.max(1.5, 1.3 + t.radius * 0.14));
-      mesh.setMatrixAt(mesh.count++, m.compose(p.set(t.x, t.y + UP, t.z), q.setFromUnitVectors(up, normal), s.set(d, 1, d)));
+      mesh.setMatrixAt(mesh.count++, m.compose(p.set(t.x, t.y + t.sunk + UP, t.z), q.setFromUnitVectors(up, normal), s.set(d, 1, d)));
     },
     end() { mesh.instanceMatrix.needsUpdate = true; },
     dispose() { geometry.dispose(); material.map.dispose(); material.dispose(); mesh.dispose(); },

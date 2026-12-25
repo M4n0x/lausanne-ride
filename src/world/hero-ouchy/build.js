@@ -5,6 +5,7 @@
 // simple dormers, turrets and chimneys.
 import { Builder, rgb, mix3, scale3, hash, facetFrame, frame, subtractRects } from './geom.js';
 import { avenue, dressAvenue, REGIONS } from './avenue.js';
+import { port } from './port.js';
 
 // shader codes (materials.js)
 export const STONE = { ashlar: 0, rubble: 1, plaster: 2, retaining: 3, trim: 4, rustic: 5, ivy: 6 };
@@ -36,9 +37,6 @@ const STYLES = {
     awning: C.brAwning, verFrame: C.brFrame, regionWall: { east: C.brEast, centre: C.brEast } },
   angleterre: { wall: C.angWall, trim: C.angTrim, frame: C.frameWhite, depth: 0.2, surround: 0.15, frieze: 'cornice', shutter: C.angShutter },
   panchaud: { wall: C.angWall, trim: C.angTrim, frame: C.frameWhite, depth: 0.2, surround: 0.13, frieze: 'cornice', shutter: C.panShutter },
-  creperie: { wall: C.portWhite, trim: C.portTrim, frame: C.frameWhite, depth: 0.18, surround: 0.12, frieze: 'cornice', shutter: C.portBlue },
-  portw: { wall: C.portYellow, trim: C.portTrim, frame: C.frameWhite, depth: 0.18, surround: 0.12, frieze: 'cornice', shutter: C.portTeal },
-  corner: { wall: C.cornerWall, trim: C.portTrim, frame: C.frameWhite, depth: 0.18, surround: 0.12, frieze: 'cornice', shutter: C.cornerRed },
   annex: { wall: C.annexWall, trim: C.angTrim, frame: C.frameWhite, depth: 0.18, surround: 0.12, frieze: 'cornice' },
 };
 
@@ -999,6 +997,7 @@ function* spire(B, b, X, near) {
 /** Generator: fills B (Builder) with the building at the given LOD, yielding between pieces. */
 export function* buildSteps(B, b, lod = 'near') {
   const near = lod === 'near';
+  if (b.model === 'port') { yield* port(B, b, near, { STONE, ROOF, PAT, windows }); return; }
   const X = context(b);
   yield* shell(B, b, X, near);
   yield* glazing(B, b, X, near);

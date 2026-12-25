@@ -55,6 +55,8 @@ function ringSign(r) {
   return a >= 0 ? 1 : -1;
 }
 
+/** Rings of one building share a wall only when they start at the same level: under a house on columns (its upper ring starts at the first floor) the wall behind stays. */
+const own = (r) => `${r.id}:${Math.round(r.yMin)}`;
 /** Seams: edges two rings of the same building share with opposite orientation (adjacent pieces; a
  *  duplicated ring runs the same way and keeps its walls) → Set of undirected keys. */
 export function sharedEdges(rings) {
@@ -67,8 +69,8 @@ export function sharedEdges(rings) {
       const j = (i + 1) % n;
       let x0 = r.ring[2 * i], z0 = r.ring[2 * i + 1], x1 = r.ring[2 * j], z1 = r.ring[2 * j + 1];
       if (sg < 0) [x0, z0, x1, z1] = [x1, z1, x0, z0];   // as if every ring ran the same way round
-      if (seen.has(dirKey(r.id, x1, z1, x0, z0))) shared.add(edgeKey(r.id, x0, z0, x1, z1));
-      seen.add(dirKey(r.id, x0, z0, x1, z1));
+      if (seen.has(dirKey(own(r), x1, z1, x0, z0))) shared.add(edgeKey(own(r), x0, z0, x1, z1));
+      seen.add(dirKey(own(r), x0, z0, x1, z1));
     }
   }
   return shared;
@@ -100,7 +102,7 @@ export async function registerColliders(world, { assets }) {
     for (let i = 0; i < m; i++) {
       const j = (i + 1) % m;
       const x0 = r.ring[2 * i], z0 = r.ring[2 * i + 1], x1 = r.ring[2 * j], z1 = r.ring[2 * j + 1];
-      if (shared.has(edgeKey(r.id, x0, z0, x1, z1))) continue;
+      if (shared.has(edgeKey(own(r), x0, z0, x1, z1))) continue;
       world.addWall(x0, z0, x1, z1, opts);
       walls++;
     }

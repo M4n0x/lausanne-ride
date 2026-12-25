@@ -8,7 +8,7 @@
 //     listed in render.json 'steep' and low patches (at most LOW m from top to bottom: a ramp beside steps, w15
 //     Place Saint-Francois);
 //  2. removes every vertex the surface can do without: it stays within TOL of the ground, the outline within EDGE.
-//     Cells beside a wall keep their triangles (build.js areas() cuts them there).
+//     Cells beside a wall or a stair keep their triangles (build.js areas() cuts them there).
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -58,16 +58,18 @@ const climbs = (x, z) => (render.steep || []).some((p) => {
 });
 
 const { cols, res, x0, z0, cutIndex } = hf;
-const cellOf = (x, z) => cutIndex[Math.floor((z - z0) / res) * cols + Math.floor((x - x0) / res)];
+// cells with a step in them: at a wall, and round a stair's opening, where every side has its own level (src/world/stairs/pits.js)
+const parted = (k) => cutIndex[k] || hf.pits?.cells.has(k);
+const cellOf = (x, z) => parted(Math.floor((z - z0) / res) * cols + Math.floor((x - x0) / res));
 
-function fit({ xz, idx, angle }) {
+function fit({ xz, idx, angle, tone }) {
   const n = xz.length / 2, X = new Float64Array(n), Z = new Float64Array(n), Y = new Float64Array(n);
   for (let i = 0; i < n; i++) { X[i] = xz[2 * i] / 20; Z[i] = xz[2 * i + 1] / 20; Y[i] = hf.getHeight(X[i], Z[i]); }
   const T = [], of = Array.from({ length: n }, () => new Set()), locked = new Uint8Array(n);
   const nrm = { x: 0, y: 1, z: 0 };
   let steep = 0;
   const area = (a, b, c) => ((Z[b] - Z[a]) * (X[c] - X[a]) - (X[b] - X[a]) * (Z[c] - Z[a])) / 2;
-  const take = (t, k) => { const id = T.push(t) - 1; for (const v of t) { of[v].add(id); if (cutIndex[k]) locked[v] = 1; } };
+  const take = (t, k) => { const id = T.push(t) - 1; for (const v of t) { of[v].add(id); if (parted(k)) locked[v] = 1; } };
   const bank = [], link = new Int32Array(n).map((_, i) => i), root = (v) => { while (link[v] !== v) v = link[v] = link[link[v]]; return v; };
   for (let i = 0; i < idx.length; i += 3) {
     const t = [idx[i], idx[i + 1], idx[i + 2]], mx = (X[t[0]] + X[t[1]] + X[t[2]]) / 3, mz = (Z[t[0]] + Z[t[1]] + Z[t[2]]) / 3;
@@ -108,7 +110,7 @@ function fit({ xz, idx, angle }) {
         const x = x0 + i * res, z = z0 + j * res;
         const w1 = ((z - Z[a]) * (X[c] - X[a]) - (x - X[a]) * (Z[c] - Z[a])) / D, w2 = ((Z[b] - Z[a]) * (x - X[a]) - (X[b] - X[a]) * (z - Z[a])) / D;
         if (w1 < -1e-9 || w2 < -1e-9 || w1 + w2 > 1 + 1e-9) continue;
-        if (cutIndex[j * cols + i]) return Infinity;
+        if (parted(j * cols + i)) return Infinity;
         e = Math.max(e, Math.abs(hf.data[j * cols + i] - Y[a] * (1 - w1 - w2) - Y[b] * w1 - Y[c] * w2));
         if (e > max) return e;
       }
@@ -156,12 +158,12 @@ function fit({ xz, idx, angle }) {
     for (const t of ring) if (!best.made.some((e) => e[0] === t)) T[t] = null;
     removed++;
   }
-  const at = new Int32Array(n).fill(-1), v2 = [], i2 = [], a2 = [];
+  const at = new Int32Array(n).fill(-1), v2 = [], i2 = [], a2 = [], c2 = [];
   for (const t of T) if (t) for (const v of t) {
-    if (at[v] < 0) { at[v] = v2.length / 2; v2.push(xz[2 * v], xz[2 * v + 1]); if (angle) a2.push(angle[v]); }
+    if (at[v] < 0) { at[v] = v2.length / 2; v2.push(xz[2 * v], xz[2 * v + 1]); if (angle) a2.push(angle[v]); if (tone) c2.push(...tone.subarray(3 * v, 3 * v + 3)); }
     i2.push(at[v]);
   }
-  return { xz: v2, idx: i2, angle: angle ? a2 : null, steep, low, before: [n, idx.length / 3], removed };
+  return { xz: v2, idx: i2, angle: angle ? a2 : null, tone: c2, steep, low, before: [n, idx.length / 3], removed };
 }
 
 const head = [ORDER.length], body = [];
@@ -173,6 +175,7 @@ for (const [k, mat] of ORDER.entries()) {
   console.log(`${mat}: ${r.before.join(' vertices, ')} -> ${r.xz.length / 2} vertices, ${r.idx.length / 3} triangles; ${r.steep.toFixed(0)} m2 of steep bank dropped, ${r.low.toFixed(0)} m2 of low ramps kept`);
 }
 const ang = data.slabs.out.angle.map((a) => Math.round(Math.min(65535, (a / Math.PI) * 65535)));
-const buf = Buffer.concat([Buffer.from(Int32Array.from(head).buffer), ...body, Buffer.from('ANG1'), Buffer.from(Uint16Array.from(ang).buffer)]);
+const buf = Buffer.concat([Buffer.from(Int32Array.from(head).buffer), ...body, Buffer.from('ANG1'), Buffer.from(Uint16Array.from(ang).buffer),
+  ...(data.slabs.tone ? [Buffer.from('TON1'), Buffer.from(data.slabs.out.tone)] : [])]);      // the stones' colour (square_tones.py)
 fs.writeFileSync(file, zlib.gzipSync(buf, { level: 9 }));
 console.log(`areas.bin.gz: ${fs.statSync(file).size} bytes`);

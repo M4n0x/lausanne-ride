@@ -6,6 +6,7 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { buildChapel } from '../src/world/hero-stfrancois/chapel.js';
 import { registerColliders, DATA_FILE, HIDDEN_IDS } from '../src/world/hero-stfrancois/colliders.js';
+import { registerColliders as registerHouses } from '../src/world/buildings/colliders.js';
 import { buildStFrancois, wallGaps } from '../src/world/hero-stfrancois/build.js';
 import { cutWall } from '../src/world/hero-stfrancois/wall.js';
 
@@ -16,6 +17,7 @@ test('stfrancois.json: four buildings, the ids to hide, facets and roofs near th
   assert.deepEqual(Object.keys(byKey).sort(), ['bcv', 'church', 'poste', 'ubs']);
   assert.deepEqual([...data.buildings.flatMap((b) => b.ids), ...data.chapel.ids].sort(), [...HIDDEN_IDS].sort());
   for (const b of data.buildings) {
+    if (b.key === 'church') { assert.equal(b.facets.length + b.roofs.tris.length, 0, 'the church is drawn from its own plan: nothing of the surveyed blocks'); continue; }
     assert.ok(b.facets.length > 20, `${b.key} facets`);
     assert.ok(b.facets.filter((f) => f.style).length > 5, `${b.key} styled facets`);
     assert.equal(b.roofs.tris.length / 9, b.roofs.kind.length);
@@ -25,10 +27,9 @@ test('stfrancois.json: four buildings, the ids to hide, facets and roofs near th
       assert.ok(Math.hypot(f.mid[0] + 40, f.mid[1] + 575) < 180, `${b.key} facet position`);
     }
   }
-  // the church tower carries the copper spire (apex ~546.6 m) and four corner turrets
+  // the church tower carries the copper spire; its corner turrets belong to the model (test/church-stfrancois.test.js)
   const ex = byKey.church.extras;
   assert.equal(ex.filter((e) => e.kind === 'spire').length, 1);
-  assert.equal(ex.filter((e) => e.kind === 'turret').length, 4);
 });
 
 test('geometry: near ≤ 250k and far ≤ 40k triangles in total, ≤ 6 materials (draw calls), finite buffers', () => {
@@ -71,8 +72,10 @@ test('colliders: UBS portico columns and the BCV avant-corps are solid, the pave
   const r = await registerColliders(world, { assets, heightfield: hf });
   assert.equal(r.circles, 7);
   assert.ok(r.polys >= 5, 'facade-gap strips');
-  // the BCV avant-corps stands ~1.5 m proud of the cadastral footprint: the strip in front of it is solid
-  assert.ok(world.insideSolid(25.5, -552.9, 495.5), 'BCV avant-corps strip solid');
+  // the BCV avant-corps stands ~1.5 m proud of the cadastral line: solid through a strip or (w19) the house's outline as measured
+  const houses = new CollisionWorld();
+  await registerHouses(houses, { assets });
+  assert.ok(world.insideSolid(25.5, -552.9, 495.5) || houses.insideSolid(25.5, -552.9, 495.5), 'BCV avant-corps solid');
   const c = data.colliders.filter((q) => q.kind === 'circle')[3], y = hf.getHeight(c.x, c.z);
   // riding south at the middle column hits it; riding along the pavement 2 m in front of the portico is free
   const hit = world.raycast(c.x, c.z - 3, 0, 1, 4, y);
@@ -132,13 +135,14 @@ test('Rue de la Grotte passage under the BCV annex: no partition across the stre
   for (const e of bcv.extras.filter((q) => q.kind === 'soffit')) for (const [x, , z] of e.pts) assert.ok(x * west.n[0] + z * west.n[1] < west.d + 0.02, `${x}, ${z} stands in front of the facade`);
 });
 
-test('roof skirts: the floating top slab of the mansard block 992 above Grand-Pont is closed down to its roof', () => {
+test('roof skirts: the roof of the mansard block 992 above Grand-Pont is as low as measured, and every step in it is closed', () => {
   const sk = data.skirts.find((s) => s.id === 992);
   assert.ok(sk && sk.quads.length >= 4 && sk.quads.length < 40, `quads ${sk?.quads.length}`);
-  // the four sides of the 524.3 m slab (x −226.4…−215.8, z −638.3…−632.6) reach down at least 1.5 m
-  const slab = sk.quads.filter((q) => q[0][1] > 524 && q[1][1] > 524);
-  assert.equal(slab.length, 4);
-  for (const q of slab) assert.ok(q[0][1] - q[3][1] > 1.5, `skirt depth ${q[0][1] - q[3][1]}`);
+  // laser 2025: 522.0 m at the edges to 523.7 m in the middle; the slab at 524.3 m that floated over it (a surface of the older survey) is gone
+  for (const q of sk.quads) {
+    assert.ok(Math.max(q[0][1], q[1][1]) < 523.9, `a skirt at ${Math.max(q[0][1], q[1][1])} m`);
+    assert.ok(q[0][1] - q[3][1] > 0.25, `skirt depth ${q[0][1] - q[3][1]}`);
+  }
   const { builder: B, stats } = buildStFrancois(data, { lod: 'far', only: ['skirts'] });
   assert.equal(stats.skirt992, sk.quads.length * 4);
   for (const p of Object.values(B.parts)) for (const v of p.pos.array) assert.ok(Number.isFinite(v));
@@ -146,8 +150,9 @@ test('roof skirts: the floating top slab of the mansard block 992 above Grand-Po
 });
 
 test('no slit between walls: every gap up to 60 cm is closed over the height both walls share', () => {
-  const gaps = wallGaps(byKey.church.facets);
-  assert.ok(gaps.length > 40 && gaps.length < 600, `church gaps ${gaps.length}`);
+  // (the church, where they showed first, has walls of its own by now: test/church-stfrancois.test.js)
+  const gaps = wallGaps(byKey.poste.facets);
+  assert.ok(gaps.length > 5 && gaps.length < 600, `Poste gaps ${gaps.length}`);
   for (const { a, b, y0, y1 } of gaps) assert.ok(y1 - y0 > 1 && Math.hypot(a[0] - b[0], a[1] - b[1]) <= 0.6);
   // two walls meeting at a corner 10 cm apart, one of them lower
   const f = (n, d, s, y) => ({ n, d, s, y, tris: [s[0], y[0], s[1], y[0], s[1], y[1], s[0], y[0], s[1], y[1], s[0], y[1]].map((v) => v * 100) });
@@ -156,4 +161,24 @@ test('no slit between walls: every gap up to 60 cm is closed over the height bot
   // a wall that ends 15 cm in front of another wall's face
   const h = wallGaps([f([0, 1], 0, [0, 9], [0, 10]), f([1, 0], 5, [-4, -0.15], [0, 8])]);
   assert.ok(h.some((q) => q.y1 === 8 && Math.abs(Math.hypot(q.a[0] - q.b[0], q.a[1] - q.b[1]) - 0.15) < 1e-6), JSON.stringify(h));
+});
+
+// (w19, find 36) The wall over the arch of the Rue de la Grotte: a triangle set by hand no longer met the one beside it, and the sky showed
+// through a slit across the front.
+test('BCV: no slit in the walls over the two mouths of the Rue de la Grotte', () => {
+  const holds = (f, s, y) => {
+    for (let i = 0; i < f.tris.length; i += 6) {
+      const [a, b, c, d, e, g] = f.tris.slice(i, i + 6).map((v) => v / 100), D = (c - a) * (g - b) - (e - a) * (d - b);
+      const u = ((s - a) * (g - b) - (e - a) * (y - b)) / D, v = ((c - a) * (y - b) - (s - a) * (d - b)) / D;
+      if (u > -1e-3 && v > -1e-3 && u + v < 1.001) return true;
+    }
+    return false;
+  };
+  for (const [x, z, name] of [[11.2, -524.6, 'west'], [28.7, -523.2, 'east']]) {
+    const f = byKey.bcv.facets.find((q) => Math.hypot(q.mid[0] - x, q.mid[1] - z) < 1.5 && Math.abs(q.n[0]) > 0.9 && q.y[1] > 501);
+    assert.ok(f, name);
+    const open = [];
+    for (let s = f.s[0] + 0.1; s < f.s[1] - 0.1; s += 0.1) for (let y = 491.7; y < f.y[1] - 0.1; y += 0.1) if (!holds(f, s, y)) open.push([s, y]);
+    assert.equal(open.length, 0, `${name}: ${(open.length / 100).toFixed(2)} m² open, first at s, y ${open[0]?.map((v) => v.toFixed(1))}`);
+  }
 });

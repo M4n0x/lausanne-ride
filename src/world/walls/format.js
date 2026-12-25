@@ -6,7 +6,12 @@
 //               thru?: 1 (portal of a through-barrel), nt?: 1 (guard round an open stairwell),
 //               g?: 1 (w15: the ground's step right behind a building's façade: plain concrete, seen where that façade
 //               ends below the ground or has a gap),
-//               u?: 1 (w17: the abutment under a bridge's end: the street behind it lies FLUSH m over its top) }] }
+//               r?: 1 (w19: a railing stands on its coping, drawn with the fences by the props layer; another number: its height
+//               over the ground, m: it stands on a parapet and reaches over that; [[from, to], ...]: only there, m along the line),
+//               h?: 1 (w19: drawn by a hero model, with its colliders: here only for the cut in the ground),
+//               u?: 1 (w17: the abutment under a bridge's end: the street behind it lies FLUSH m over its top),
+//               o?: 1 (w19: something passes below its foot: it ends in the air there; every other wall reaches down to the ground),
+//               x?: [m, m] (w19: this much of the wall's start and end is not cut into the ground: a way leads past there) }] }
 //   k: 'barrel' (w12): a tunnel drawn mouth to mouth; p = [x, z, floor, ceiling, ...], open = [width, height],
 //   dig = [the pieces (point numbers) the ground reaches into: the ground shader discards it there], into = the barrel it
 //   joins at its last point (a slip road: junction.js).
@@ -16,6 +21,20 @@ export const WALLS_FILE = 'walls/walls.json.gz';
 export const THICK = 0.5, COPING = 0.12;
 /** How far the street runs over the top of an abutment (m; pipeline/walls/build.py). */
 export const FLUSH = 0.12;
+
+/** Where a railing stands on a wall of parseWalls(): straight pieces [x0, z0, x1, z1]. */
+export function railPieces(w) {
+  const runs = Array.isArray(w.rail) ? w.rail : w.rail ? [[0, Infinity]] : [], out = [];
+  for (let k = 0, s = 0; k + 1 < w.pts.length; k++) {
+    const a = w.pts[k], b = w.pts[k + 1], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
+    for (const [from, to] of runs) {
+      const u = Math.max(0, (from - s) / L), v = Math.min(1, (to - s) / L);
+      if (v > u) out.push([a.x + dx * u, a.z + dz * u, a.x + dx * v, a.z + dz * v]);
+    }
+    s += L;
+  }
+  return out;
+}
 
 /** → [{ kind, side, pts: [{x, z, yb, yt, nx, nz}], open }] — n = unit normal towards the low side. */
 export function parseWalls(json) {
@@ -43,7 +62,7 @@ export function parseWalls(json) {
       pts[k].nx = (-dz / L) * w.s; pts[k].nz = (dx / L) * w.s; // right of the direction × side
     }
     const mat = w.g ? 1 : w.m ?? (w.k === 'portal' ? 1 : 0);
-    out.push({ no: w.g ? -1 : no[mat === 1 ? 1 : 0]++, id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat, depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, railed: !!w.par, into: w.into ?? null, guard: !!w.nt, hidden: !!w.g, flush: !!w.u });
+    out.push({ no: w.g ? -1 : no[mat === 1 ? 1 : 0]++, id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat, depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, hero: !!w.h, railed: !!w.par, rail: w.r ?? 0, into: w.into ?? null, guard: !!w.nt, hidden: !!w.g, flush: !!w.u, spans: !!w.o, ease: w.x ?? null });
   }
   return out;
 }

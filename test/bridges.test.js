@@ -112,6 +112,16 @@ test('surveyed bridges: closed ends and lift towers are solid', () => {
   }
 });
 
+test('footbridges over the long basin of the Place de la Navigation: all arched, three narrow ones of galvanised steel, a wide one between pale walls (w19)', () => {
+  for (const [id, wide, rise, finish] of [[24717830, 7.2, 0.2, 'pale'], [24717832, 2.2, 0.3, 'galv'], [24717834, 2.8, 0.3, 'galv'], [24717836, 2.2, 0.4, 'galv']]) {
+    const s = structuresOf(id)[0], S = stations(s), [a, z] = [S[0], S.at(-1)], L = Math.hypot(z[0] - a[0], z[1] - a[1]);
+    assert.equal(s.finish, finish, `${id}: ${s.finish}`);
+    assert.ok(Math.abs(S[1][4] - S[1][3] - wide) < 0.7, `${id}: ${(S[1][4] - S[1][3]).toFixed(1)} m wide`);
+    const over = Math.max(...S.map((p) => p[2] - (a[2] + (z[2] - a[2]) * Math.hypot(p[0] - a[0], p[1] - a[1]) / L)));
+    assert.ok(over > rise, `${id}: ${over.toFixed(2)} m over the straight line between its ends`);
+  }
+});
+
 function segmentsCross([ax, az], [bx, bz], [cx, cz], [dx, dz]) {
   const o = (px, pz, qx, qz, rx, rz) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
   return o(ax, az, bx, bz, cx, cz) !== o(ax, az, bx, bz, dx, dz) && o(cx, cz, dx, dz, ax, az) !== o(cx, cz, dx, dz, bx, bz);

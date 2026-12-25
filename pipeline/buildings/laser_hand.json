@@ -1,0 +1,24 @@
+{
+ "about": "Decisions by hand about buildings, read by laser.py before its rules. decide: do = keep, gone, or model with a height h (m over the ground). not_new: groups of building points that are no building of the game (x, z, why).",
+ "decide": {
+  "531": {"do": "model", "kind": "osm:garages", "h": 3.05, "why": "garages, their flat roof level with the pavement of the Rue du Maupas (map 704968043); its roof and the box on it are in laser_2025.json by hand"},
+  "2885": {"do": "model", "h": 3.6, "why": "a club under a road bridge: the laser only sees the deck above it"},
+  "2935": {"do": "keep", "why": "the laser finds building points on two thirds of it (505 to 522 m), under a roof shared with 601"}
+ },
+ "not_new": [
+  [619, 753, "the winter dome over a tennis court: open in summer"],
+  [-458, 780, "parasols and awnings of a restaurant terrace"],
+  [-505, -334, "platform roof drawn by the station's own layer"],
+  [-597.8, -893.6, "parasols of a terrace"],
+  [-437.5, 778.3, "parasols of a terrace"],
+  [-605.0, 909.1, "a merry-go-round, no house"],
+  [-503.3, -820.5, "not on the photo: a terrace or stalls on a square"],
+  [-655.4, 852.6, "parasols of a terrace"],
+  [-253.8, -919.8, "awning over a terrace"],
+  [-397.6, 813.9, "something temporary at the quay, not on the photo"],
+  [-578.9, -828.5, "awnings over a terrace"],
+  [132.7, -1264.4, "a terrace with parasols"],
+  [-553.5, -819.5, "awnings over a terrace"],
+  [147.1, -992.2, "a planted courtyard"]
+ ]
+}

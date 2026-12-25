@@ -199,6 +199,12 @@ test('corridor: lake and shoreline cells are untouched', () => {
       return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < w / 2 + 2.5;
     });
   };
+  // ...and the stones beside the steps of the Quai de Belgique (w19, report 67): the 2 m grid would stand up through the treads
+  const steps = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../pipeline/shore/traced.json', import.meta.url)))).quaysteps;
+  const atSteps = (k) => {
+    const x = meta.x0 + (k % meta.cols) * meta.res, z = meta.z0 + Math.floor(k / meta.cols) * meta.res;
+    return steps.at.some(([sx, sz, dx, dz, , n]) => { const u = (x - sx) * dx + (z - sz) * dz, v = Math.abs((z - sz) * dx - (x - sx) * dz); return u > -1.5 && u < n * steps.tread + 2.5 && v < steps.w / 2 + 2.1; });
+  };
   // ...and a channel between two walls that the lake reaches up (w17, the Vuachère): it was filled in the 2 m survey
   const inChannel = (k) => {
     const x = meta.x0 + (k % meta.cols) * meta.res, z = meta.z0 + Math.floor(k / meta.cols) * meta.res;
@@ -210,9 +216,10 @@ test('corridor: lake and shoreline cells are untouched', () => {
       return inside;
     });
   };
-  let changed = 0, sunk = 0, quay = 0, channel = 0;
+  let changed = 0, sunk = 0, quay = 0, channel = 0, step = 0;
   for (let k = 0; k < o.length; k++) {
     if (c[k] <= lim && c[k] !== o[k] && inChannel(k)) { channel++; continue; }
+    if (Math.min(c[k], o[k]) <= lim && c[k] !== o[k] && atSteps(k)) { step++; continue; }
     if (o[k] <= lim) {
       if (o[k] === c[k]) continue;
       const land = (sdRaw[k] - wm.encoding.offset) / wm.encoding.scale <= 0.5;
@@ -224,6 +231,7 @@ test('corridor: lake and shoreline cells are untouched', () => {
   assert.ok(Math.abs(lakeCells - meta.lakeCells) <= meta.lakeCells * 1e-3 + quay, `lake cells ${lakeCells} vs bake ${meta.lakeCells}`);
   assert.ok(quay < 4000, `${quay} quay shore cells raised`);
   assert.ok(channel < 60, `${channel} cells of a channel lowered`);
+  assert.ok(step < 40, `${step} cells under and beside the steps of the quay moved`);
   assert.equal(changed, 0, `${changed} cells at/below lake + ${LAKE_PAD} m changed`);
   assert.equal(sunk, 0, `${sunk} cells lowered to lake + ${LAKE_PAD} m (shoreline moved)`);
 });

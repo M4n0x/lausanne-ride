@@ -12,7 +12,7 @@ import math
 import os
 
 import numpy as np
-from shapely import STRtree
+from shapely import STRtree, union_all
 from shapely.geometry import LineString, Point, Polygon
 
 SURVEY = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'street_survey.json')
@@ -66,7 +66,11 @@ class Section:
         s = self.stations(step)
         a, b = np.c_[self.point(s, u0(s))], np.c_[self.point(s, u1(s))]
         q = Polygon(np.r_[a, b[::-1]])
-        return q if q.is_valid else q.buffer(0)
+        if q.is_valid:
+            return q
+        # (a sharp bend crosses its own inner edge: piece by piece. Cleaned as a whole ring, 22 streets lost a corner of up to 20 m2, and a railing stood there)
+        q = [Polygon([a[i], a[i + 1], b[i + 1], b[i]]) for i in range(len(a) - 1)]
+        return union_all([p if p.is_valid else p.convex_hull for p in q if p.area > 1e-6])
 
     def carriageway(self, grow=0.):
         if not self.measured:
@@ -135,6 +139,9 @@ def pavements(rec):
 
 # ------------------------------------------------------------------ the driving lanes
 LANE, STRIP, WIDE = 2.55, 1.9, 4.4      # m: what a second lane needs; less than a strip is no lane; in a wider one cars keep to the middle of the street
+BESIDE = 1.45                             # m from the middle of a lane to the line of the bays beside it (traffic/placement.js: laneClearance)
+CLOSE = 12                                # lines of bays that weigh as much as two directions one metre nearer to each other
+OFF = .8                                  # and at least, where a street is too narrow for that
 NO_LANES = {'service', 'pedestrian', 'footway', 'path', 'cycleway', 'steps', 'track'}
 
 
@@ -167,18 +174,53 @@ class Lanes:
         self.arrows = [q for q in sv['arrows'] if q[0] != 'bus']
         self.lt, self.at = STRtree(self.paint), STRtree([Point(q[1], q[2]) for q in self.arrows])
         self.fixed = sv.get('lanes', {})
-        self.bays = collections.defaultdict(list)
+        self.bays, self.near = collections.defaultdict(list), {}
         for wid, _, _, *xz in sv.get('bays', []):
             self.bays[wid].append(np.reshape(xz, (-1, 2)))
 
     def parked(self, rec, c):
         """m from the way's line to the bays where cars stand on its left and on its right (inf: none there)"""
-        near = {-1: [], 1: []}
+        near, ends = {-1: [], 1: []}, []
         for q in self.bays.get(rec['id'], []):
             t = [c.locate(x, z)[1] for x, z in q]
             side = 1 if max(t, key=abs) > 0 else -1
             near[side].append(min(v * side for v in t))
+            ends += t
+        self.near[rec['id']] = ends
         return [float(np.percentile(near[k], 10)) if len(near[k]) > 3 else np.inf for k in (-1, 1)]
+
+    @staticmethod
+    def beside(lanes, bays, edge, lines):
+        """moves the lane of each direction so that one gets past the cars in the bays; two directions stay 1.9 m apart. Where that is too
+        narrow the lanes lie where they cover the fewest lines of the bays (lines: their ends, m right of the way); beside a long row they may come closer
+        together, there one car waits for the other. Cars are not placed where a lane is too near (traffic/placement.js)."""
+        has, two = [bays[k] < edge[k] + .3 for k in (0, 1)], bool(lanes[0] and lanes[1])
+        less = sum(v < 0 for v in lines) >= sum(v > 0 for v in lines)
+        for more, few in ((BESIDE, BESIDE), (BESIDE, OFF), (OFF, OFF)):
+            keep = (more, few) if less else (few, more)
+            lo, hi = (min(bays[k] - keep[k], edge[k] - .95) if has[k] else edge[k] - .95 for k in (0, 1))
+            if lo + hi >= 1.9 * two:
+                if two:
+                    t = min(max(lanes[1][0], 1.9 - lo), hi)
+                    lanes[1][0], lanes[0][0] = t, max(min(lanes[0][0], t - 1.9), -lo)
+                else:
+                    q = lanes[0] or lanes[1]
+                    q[0] = min(max(q[0], -lo), hi)
+                return
+        spots, best = np.arange(.95 - edge[0], edge[1] - .94, .05), None
+        cover = [sum(abs(t - v) < .72 for v in lines) for t in spots]
+        for i, t in enumerate(spots):
+            for j in range(i, len(spots)) if two else (i,):
+                gap = spots[j] - t
+                if two and gap < (.8 if len(lines) > 25 else 1.9):
+                    continue
+                cost = cover[i] + (cover[j] + (gap < 1.88) * (9 + CLOSE * (1.9 - gap)) if two else 0) + .1 * (abs(t - (lanes[0] or lanes[1])[0]) + two * abs(spots[j] - (lanes[1] or [0])[0]))
+                if best is None or cost < best[0]:
+                    best = cost, t, spots[j]
+        if best and two:
+            lanes[0][0], lanes[1][0] = float(best[1]), float(best[2])
+        elif best:
+            (lanes[0] or lanes[1])[0] = float(best[1])
 
     @staticmethod
     def heading(c, x, z):
@@ -217,7 +259,7 @@ class Lanes:
         s = np.arange(.5, c.L, 1.) if c.L > 2 else np.array([c.L / 2])
         left, right = c.kerb(s, -1), c.kerb(s, 1)
         ok = (left < np.median(left) + 1.5) & (right < np.median(right) + 1.5)      # (not in the mouths of side streets)
-        bays = self.parked(rec, c)
+        bays, kerbs = self.parked(rec, c), (left, right)
         if sum(np.minimum(bays, [np.median(left), np.median(right)])) > 2.6:        # clear of the parked cars, all along the street
             left, right = np.minimum(left, bays[0]), np.minimum(right, bays[1])
         arrows = []
@@ -255,6 +297,8 @@ class Lanes:
                     break
                 fit.append(t)
             lanes[1] = fit[::-1]
+        if np.isfinite(bays).any() and max(len(v) for v in lanes) == 1:
+            self.beside(lanes, bays, [float(np.percentile(v[ok] if ok.any() else v, 20)) for v in kerbs], self.near[rec['id']])
         while lanes[0] and lanes[1] and lanes[1][0] - lanes[0][0] < 1.9 and max(len(v) for v in lanes) > 1:
             lanes[0 if len(lanes[0]) >= len(lanes[1]) else 1].pop(0)                 # no room to pass each other: one lane less
         lanes = [[int(round(100 * t)) for t in v] for v in lanes]
@@ -341,22 +385,34 @@ def of(rec):
     return Section(rec['pts'], rec['width'], rec.get('e'))
 
 
+# w19 (finds 37): Rue de la Grotte, the yard before the arch. The kerb leaves the street in a curve to the house wall, west of the motorbikes; the survey had it
+# straight on for 5 m, across their bays. {way: [(from, to) in dm, stations in place of those]}
+BY_EYE = {5119123: [(815, 870), [815, 240, 206, 220, 192, 830, 430, 202, 170, 208, 844, 600, 200, 110, 214, 848, 680, 200, 40, 214, 870, 640, 200, 60, 226]]}
+
+
 def surveyed(way_id, length):
     """the survey's stations of a way, or None (not surveyed, or its geometry has changed since)"""
     e = survey()['ways'].get(str(way_id))
+    if e and way_id in BY_EYE:
+        (a, b), new = BY_EYE[way_id]
+        k = [i for i in range(0, len(e), 5) if a <= e[i] <= b]
+        e = e[:k[0]] + new + e[k[-1] + 5:]
     return e if e and abs(e[-5] / 10 - length) < .6 else None
 
 
 def widths(ways, report):
     """kerb to kerb: the median of the survey becomes the way's width, its stations go along as w['e']"""
     n = collections.Counter()
-    paths = survey().get('paths', {})
+    paths, shifts = survey().get('paths', {}), {}
     for w in ways:
-        if str(w['osm']['id']) in paths:      # a wide cycle path or walkway: one width, no kerbs of its own
-            w['width'], w['wsrc'] = paths[str(w['osm']['id'])], 'survey'
+        if str(w['osm']['id']) in paths and w['kind'] not in ROADS:      # footpaths, stairs, cycle paths: one width, no kerbs of their own
+            v = paths[str(w['osm']['id'])]
+            w['width'], w['wsrc'] = v[0] if isinstance(v, list) else v, 'survey'
+            shifts[w['osm']['id']] = v[1] / 100 if isinstance(v, list) and not w.get('laser') else 0.   # (laser: a flight on its measured line already)
             n['path'] += 1
             continue
-        L = float(np.hypot(np.diff(w['x']), np.diff(w['z'])).sum()) if len(w['x']) > 1 else 0
+        at = np.array([SURVEYED_AT.get(n, p) for n, p in zip(w['nodes'], zip(w['x'], w['z']))], float)      # (measured along the line as off_walls will move it)
+        L = float(np.hypot(*np.diff(at, axis=0).T).sum()) if len(at) > 1 else 0
         e = surveyed(w['osm']['id'], L) if not w['hidden'] and not w['tunnel'] and not w['area'] else None
         if not e:
             continue
@@ -365,10 +421,100 @@ def widths(ways, report):
         w['e'], w['width'], w['wsrc'] = e, round(float(np.median(np.interp(s, a[:, 0], a[:, 1]) + np.interp(s, a[:, 0], a[:, 2]))) / 100, 1), 'survey'
         n['bridge' if w['bridge'] else 'street'] += 1
     report['streetSurvey'] = dict(n)
+    move_paths(ways, shifts, report)
+
+
+END_NODE, END_AT, MOST = 8_600_000_000_000, 3.5, 1.3     # node ids of the points added here (9.6e12 is off_walls); m from a road's middle where one goes; m a point moves
+
+
+def move_paths(ways, shifts, report):
+    """Footpaths and stairs onto the middle between their measured edges: `shifts` {way: m to the right}. A node that several ways share
+    goes where it suits all of them best; one on a road, a deck, a square or in a tunnel stays, and the path bends towards it over END_AT."""
+    fixed = {n for w in ways if w['kind'] in ROADS or w['bridge'] or w['tunnel'] or w['hidden'] or w['area'] or w.get('survey') for n in w['nodes']}
+    want, made = collections.defaultdict(list), 0
+    for w in ways:
+        d, m = shifts.get(w['osm']['id']), len(w['nodes'])
+        if d is None or m < 2 or w['bridge'] or w['tunnel'] or w['hidden'] or w['area']:
+            continue
+        if d:                                              # a point of its own beside every fixed node, so that the rest can move
+            at, x, z, ids = [], w['x'], w['z'], w['nodes']
+            for k in range(m - 1):
+                at.append((x[k], z[k], ids[k]))
+                l = math.hypot(x[k + 1] - x[k], z[k + 1] - z[k])
+                cuts = [END_AT] * (ids[k] in fixed) + [l - END_AT] * (ids[k + 1] in fixed)
+                for c in cuts if l > (len(cuts) + 1) * END_AT else []:
+                    made += 1
+                    at.append((x[k] + (x[k + 1] - x[k]) * c / l, z[k] + (z[k + 1] - z[k]) * c / l, END_NODE + made))
+            at.append((x[-1], z[-1], ids[-1]))
+            w['x'], w['z'], w['nodes'] = [q[0] for q in at], [q[1] for q in at], [q[2] for q in at]
+        x, z = np.asarray(w['x'], float), np.asarray(w['z'], float)
+        for k, node in enumerate(w['nodes']):
+            for a, b in ((k - 1, k), (k, k + 1)):
+                if a >= 0 and b < len(x) and (l := math.hypot(x[b] - x[a], z[b] - z[a])) > 1e-6:
+                    want[node].append((-(z[b] - z[a]) / l, (x[b] - x[a]) / l, d))
+    moved = {}
+    for node, q in want.items():
+        if node in fixed or not any(d for *_, d in q):
+            continue
+        A = np.array(q)
+        v = np.linalg.solve(A[:, :2].T @ A[:, :2] + .05 * np.eye(2), A[:, :2].T @ A[:, 2])
+        moved[node] = v * min(1., MOST / (math.hypot(*v) or 1.))
+    for w in ways:
+        if any(n in moved for n in w['nodes']):
+            w['x'] = [x + float(moved[n][0]) if n in moved else x for n, x in zip(w['nodes'], w['x'])]
+            w['z'] = [z + float(moved[n][1]) if n in moved else z for n, z in zip(w['nodes'], w['z'])]
+    report['pathsMoved'] = {'nodes': len(moved), 'pointsAdded': made}
+
+
+BEYOND, LEFT, ALONG = .08, .35, .7      # m a pavement reaches past a wall's face; m that are left of it, else none; cosine between wall and street at least
+
+
+def at_walls(ways, report, walls=()):
+    """(w19, finds 54, 58) A surveyed pavement ends at the face of a wall drawn along it: up to 0.6 m of it reached in under the wall and climbed on to the ground
+    behind, grey wedges before the face. (`street-...`: found behind the pavement, it is their measure.)"""
+    A, B = [], []
+    for e in walls:
+        if e.get('k') in ('portal', 'barrel') or e.get('nt') or e.get('g') or e.get('u') or str(e.get('id')).startswith('street-'):
+            continue
+        q = np.reshape(e['p'], (-1, 4))[:, :2]
+        A.extend(q[:-1]); B.extend(q[1:])
+    if not A:
+        return
+    A, B = np.array(A), np.array(B)
+    tree, m = STRtree([LineString([a, b]) for a, b in zip(A, B)]), 0.
+    for w in ways:
+        e = w.get('e')
+        if not e or w['bridge'] or w['tunnel'] or not any(v > 0 for k in (3, 4) for v in e[k::5]):
+            continue
+        c, a = Section(list(zip(w['x'], w['z'])), w['width'], e), np.asarray(e, float).reshape(-1, 5)
+        rows = np.array([np.interp(q * 10, a[:, 0], a[:, k]) for q in c.stations(1.) for k in range(5)]).reshape(-1, 5)
+        cut = np.zeros(len(rows), bool)
+        for k, sd in ((3, -1), (4, 1)):
+            for i, r in enumerate(rows):
+                if r[k] <= 30:
+                    continue
+                kerb = r[1 if sd < 0 else 2] / 100
+                P, Q = (np.array([float(v) for v in c.point(r[0] / 10, sd * t)]) for t in (kerb, kerb + r[k] / 100))
+                d, room = (Q - P) / (r[k] / 100), None
+                for n in tree.query(LineString([P, Q]), predicate='intersects'):
+                    f = B[n] - A[n]
+                    L, x = float(np.hypot(*f)), float(d[0] * f[1] - d[1] * f[0])
+                    if L > .05 and abs(x) > ALONG * L:
+                        t = float((A[n] - P)[0] * f[1] - (A[n] - P)[1] * f[0]) / x
+                        room = t if room is None else min(room, t)
+                if room is not None and r[k] / 100 - room > BEYOND:
+                    r[k], cut[i], m = 100 * room if room > LEFT else 0, True, m + 1
+        if cut.any():
+            near = cut | np.r_[cut[1:], False] | np.r_[False, cut[:-1]]
+            at = np.round(a[:, 0], 1)
+            keep = [i for i in range(len(rows)) if near[i] or i in (0, len(rows) - 1) or np.abs(at - rows[i, 0]).min() < .06]
+            w['e'] = [int(round(float(v))) for r in rows[keep] for v in r]
+    report['pavementsEndedAtWalls'] = m
 
 
 # sidewalks that stay where they are mapped: beside a stair opening of the metro (Vigie) and under houses, where a wall or a passage leaves no other place
-STAY = {1330192753, 45779956, 1394931027, 1358521172, 1364601681, 916821910, 1358627124, 1358627125}
+STAY = {1368677924, 1394931032, 1394931033,   # (round a metro door and its totem, w19)
+        1330192753, 45779956, 1394931027, 1358521172, 1364601681, 916821910, 1358627124, 1358627125}
 
 
 def fit_sidewalks(ways, report, walls=(), houses=()):
@@ -532,6 +678,279 @@ def fit_sidewalks(ways, report, walls=(), houses=()):
     report['sidewalkFit'] = {'nodesMoved': len(moved), 'pointsAdded': made, 'keptOffWalls': len(stuck), 'halfMetres': {str(k): v for k, v in sorted(far.items())}}
 
 
+PATHS = {'footway', 'path', 'cycleway'}
+ASIDE = 1.0      # m: at most this far a path moves off a wall
+
+
+# Nodes mapped beside their place: the stair from Place de l'Europe up through the retaining wall lies 1.5 m west in the survey (w19)
+SURVEYED_AT = {3461418965: (-265.42, -765.72), 1420431819: (-267.62, -777.62)}
+
+
+LANES = ('pedestrian', 'service')        # streets for people on foot and driveways
+HOUSE_CLEAR, HOUSE_IN = .65, .6      # m: a path's line keeps this far from a house; a way that leads deeper into one goes through it
+HOUSE_CUT = 1.0      # m: unless it only cuts a corner, no deeper than this, and both its ends lie outside
+
+
+def passage(w):
+    """Does a way lead through or under a house on the map?"""
+    t = w['osm'].get('tags') or {}
+    return t.get('tunnel') == 'building_passage' or t.get('covered') not in (None, 'no')
+
+
+def off_walls(ways, report, walls=(), houses=()):
+    """(w19) A path that runs along a wall and was drawn a little too close to it, or partly under it, moves aside: the wall stands on its
+    step as surveyed, the path keeps to its own side. Points between its nodes are added where it needs them (ids 9.6e12 + n); nodes it
+    shares with a street, a stair, a bridge or a square stay, and so do its ends where it meets others.
+    The same beside a house: maps are up to half a metre off, the houses are measured, and a path that ran along a front or through a corner
+    of it stopped whoever kept to its line. A way that leads further than HOUSE_IN into a house is a passage and stays, but for one that cuts a corner (HOUSE_CUT)."""
+    lines = [LineString(np.reshape(e['p'], (-1, 4))[:, :2]) for e in walls if e.get('k') not in ('portal', 'barrel') and len(e['p']) > 7 and not e.get('nt')]
+    if not lines:
+        return
+    houses = [g for h in houses for g in getattr(h, 'geoms', [h]) if g.area > 1]
+    tree, house_tree = STRtree(lines), STRtree(houses)
+    plain = lambda w: (w['kind'] in PATHS or w['kind'] in LANES and not w.get('survey')) and not (w['tunnel'] or w['bridge'] or w['area'] or w['hidden'] or w.get('laser'))   # (laser: a flight on its measured line)
+    used = collections.Counter(n for w in ways for n in set(w['nodes']))
+    fixed = {n for w in ways if not plain(w) for n in w['nodes']} | {n for w in ways for n in (w['nodes'][0], w['nodes'][-1]) if used[n] > 1}
+    fixed |= {n for w in ways for n in w['nodes'] if 9_200_000_000_000 <= n < 9_300_000_000_000}      # (placed by hand: build_roads.RESHAPE)
+    moved, made, most = dict(SURVEYED_AT), 0, 0.0
+    for w in filter(plain, ways):
+        P = np.stack([w['x'], w['z']], 1).astype(float)
+        cum = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        room, clear = w['width'] / 2 + .1, min(w['width'] / 2 + .1, HOUSE_CLEAR)
+        way = LineString(P)
+        into = lambda i: HOUSE_CUT if not any(houses[i].dwithin(Point(P[k]), .1) for k in (0, -1)) else HOUSE_IN
+        near = [] if passage(w) else [i for i in house_tree.query(way, predicate='dwithin', distance=clear) if way.distance(houses[i].buffer(-into(i))) > .01]
+        aside = max([ASIDE] + [HOUSE_CUT + clear for i in near if way.distance(houses[i].buffer(-HOUSE_IN)) <= .01])
+        lane = w['kind'] in LANES                               # (only clear of the houses)
+        if cum[-1] < 3 or not near and (lane or not len(tree.query(way, predicate='dwithin', distance=room))):
+            continue
+        S = np.unique(np.r_[cum, np.arange(0, cum[-1], 1.)])
+        Q = np.stack([np.interp(S, cum, P[:, 0]), np.interp(S, cum, P[:, 1])], 1)
+        T = np.gradient(Q, S, axis=0)
+        T /= np.hypot(*T.T)[:, None] + 1e-9
+        N = np.stack([-T[:, 1], T[:, 0]], 1)
+        lo, hi = np.full(len(S), -aside), np.full(len(S), aside)   # how far each point may move along N; push: how far it has to
+        push = np.zeros(len(S))
+        for k, q in enumerate(Q):
+            for i in tree.query(Point(q), predicate='dwithin', distance=room + aside):
+                L = lines[i]
+                m = L.project(Point(q))
+                a, c, b = (np.array(L.interpolate(v).coords[0]) for v in (max(m - .5, 0), m, min(m + .5, L.length)))
+                d = float(np.hypot(*(q - c)))
+                if d < .05 or abs((b - a) @ N[k]) > .5 * np.hypot(*(b - a)):
+                    continue                                    # (it crosses the path: a stair through a wall)
+                sd = 1. if (q - c) @ N[k] > 0 else -1.
+                if sd > 0:
+                    lo[k] = max(lo[k], min(room - d, 0.) if lane else room - d)     # (a lane does not move for a wall, but no closer to it either)
+                else:
+                    hi[k] = min(hi[k], max(d - room, 0.) if lane else d - room)
+            for i in near:
+                p = Point(q)
+                d = houses[i].exterior.distance(p)
+                if d > clear + aside:
+                    continue
+                c = np.array(houses[i].exterior.interpolate(houses[i].exterior.project(p)).coords[0])
+                away = c - q if houses[i].contains(p) else q - c
+                if d < .02 or abs(away @ N[k]) < .7 * d:
+                    continue                                    # (its corner lies ahead: the points beside it move)
+                need = (d + clear if houses[i].contains(p) else clear - d) * (1. if away @ N[k] > 0 else -1.)
+                if away @ N[k] > 0:
+                    lo[k] = max(lo[k], need)
+                else:
+                    hi[k] = min(hi[k], need)
+        tight = lo > hi
+        lo[tight] = hi[tight] = np.clip((lo + hi)[tight] / 2, -aside, aside)   # between two that leave less room: midway
+        push = np.where(lo > 0, lo, np.where(hi < 0, hi, 0.))
+        if not np.abs(push).max() > .03:
+            continue
+        # the same way for a few metres, and eased in
+        wide = np.array([(v := push[(S > s - 2) & (S < s + 2)])[np.abs(v).argmax()] for s in S])
+        ease = np.array([wide[(S > s - 1.6) & (S < s + 1.6)].mean() for s in S])
+        push = np.where(np.abs(ease) > np.abs(push), ease, push)
+        push = np.clip(push, lo, hi)
+        ids = [w['nodes'][int(np.abs(cum - s).argmin())] if np.abs(cum - s).min() < 1e-6 else None for s in S]
+        for k, n in enumerate(ids):
+            if n is not None and (n in fixed or n in moved):
+                push[k] = 0.
+                Q[k] = moved.get(n, tuple(Q[k]))
+        R = Q + N * push[:, None]
+        for k in np.flatnonzero(np.abs(push) > .03):
+            if len(house_tree.query(Point(R[k]), predicate='dwithin', distance=.6)) and not len(house_tree.query(Point(Q[k]), predicate='dwithin', distance=.6)):
+                R[k] = Q[k]
+        keep = [k for k, n in enumerate(ids) if n is not None]
+        stack = list(zip(keep[:-1], keep[1:]))
+        while stack:                                            # of the new points only those the line needs (5 cm)
+            a, b = stack.pop()
+            if b - a < 2:
+                continue
+            u = R[b] - R[a]
+            d = np.abs((R[a + 1:b, 0] - R[a, 0]) * u[1] - (R[a + 1:b, 1] - R[a, 1]) * u[0]) / (np.hypot(*u) + 1e-9)
+            if d.max() > .05:
+                k = a + 1 + int(d.argmax())
+                keep.append(k)
+                stack += [(a, k), (k, b)]
+        xs, zs, nodes = [], [], []
+        for k in sorted(keep):
+            n = ids[k]
+            if n is None:
+                made += 1
+                n = 9_600_000_000_000 + made
+            elif abs(push[k]) > 1e-6:
+                moved[n] = (float(R[k, 0]), float(R[k, 1]))
+            xs.append(float(R[k, 0])), zs.append(float(R[k, 1])), nodes.append(n)
+        w['x'], w['z'], w['nodes'] = xs, zs, nodes
+        most = max(most, float(np.abs(push).max()))
+    for w in ways:
+        if any(n in moved for n in w['nodes']):
+            w['x'] = [moved[n][0] if n in moved else x for n, x in zip(w['nodes'], w['x'])]
+            w['z'] = [moved[n][1] if n in moved else z for n, z in zip(w['nodes'], w['z'])]
+    report['offWalls'] = {'nodesMoved': len(moved), 'pointsAdded': made, 'most': round(most, 2)}
+
+
+def landings(ways, report, walls=()):
+    """(w19) A landing between two flights, a few metres long, keeps its place (its ends are the flights'): where a wall stands on its edge it is as wide as there
+    is room, for the wall stands where the laser has it."""
+    lines = [LineString(np.reshape(e['p'], (-1, 4))[:, :2]) for e in walls if e.get('k') not in ('portal', 'barrel') and len(e['p']) > 7 and not e.get('nt')]
+    if not lines:
+        return
+    tree, n = STRtree(lines), 0
+    for w in ways:
+        line = LineString(list(zip(w['x'], w['z'])))
+        if w['kind'] not in PATHS or w['steps'] or w['tunnel'] or w['bridge'] or w['area'] or line.length > 5 or w.get('wsrc') == 'survey':
+            continue
+        near = [d for i in tree.query(line, predicate='dwithin', distance=w['width'] / 2) if (d := lines[i].distance(line)) > .3]
+        if near and 2 * min(near) < w['width'] - .1:
+            w['width'], n = round(max(.8, 2 * min(near)), 1), n + 1
+    report['landingsNarrowed'] = n
+
+
+def jogs(P):
+    """The zigzags of a line, points (i, j): two turns of more than 40 degrees the other way round, one or two pieces and less than 3 m apart."""
+    d = np.diff(P, axis=0)
+    a = np.arctan2(d[:, 1], d[:, 0])
+    t = np.r_[0, (np.diff(a) + math.pi) % (2 * math.pi) - math.pi, 0]
+    L = np.r_[0, np.cumsum(np.hypot(*d.T))]
+    t[np.r_[False, np.hypot(*d.T) < .02] | np.r_[np.hypot(*d.T) < .02, False]] = 0        # (two points in one place have no direction)
+    return [(i, j) for i in range(1, len(P) - 2) for j in range(i + 1, min(i + 3, len(P) - 1))
+            if t[i] * t[j] < 0 and min(abs(t[i]), abs(t[j])) > math.radians(40) and L[j] - L[i] < 3]
+
+
+def stop_at_walls(ways, report, walls=()):
+    """(w19) A pavement ends at the foot of the wall that stands up from it. The width as measured went on a little past the face here and there (the wall was
+    placed later, or stands on the kerb of a side street), and the pavement was draped up the wall on to the ground above: a row of spikes (Avenue de Cour at the
+    Vallée de la Jeunesse, 60 places). A pavement on top of a wall keeps its outer edge: there it stands out over the street below."""
+    walls = [e for e in walls if e.get('k') not in ('portal', 'barrel') and len(e['p']) > 7 and not e.get('nt')]
+    if not walls:
+        return
+    lines = [LineString(np.reshape(e['p'], (-1, 4))[:, :2]) for e in walls]
+    tree, cut = STRtree(lines), 0
+    for w in ways:
+        if not w.get('e') or w.get('bridge') or w.get('tunnel'):
+            continue
+        c = Section(list(zip(w['x'], w['z'])), w['width'], w['e'])
+        q = np.arange(0, int(c.L * 10) + 1, 5)
+        less = {}
+        for side in (-1, 1):
+            pave, kerb = c.pavement(q / 10, side), c.kerb(q / 10, side)
+            for k in np.nonzero(pave > .3)[0]:
+                a, b = (np.array(c.point(q[k] / 10, side * t), float) for t in (kerb[k] + .05, kerb[k] + pave[k]))
+                span = LineString([a, b])
+                for i in tree.query(span, predicate='intersects'):
+                    x = span.intersection(lines[i]).representative_point()
+                    p, m = np.reshape(walls[i]['p'], (-1, 4)), lines[i].project(x)
+                    u, v = (np.array(lines[i].interpolate(t).coords[0]) for t in (max(m - .2, 0), min(m + .2, lines[i].length)))
+                    low = ((a - u)[1] * (v - u)[0] - (a - u)[0] * (v - u)[1]) * walls[i]['s'] > 0
+                    d = float(np.hypot(*(np.array(x.coords[0]) - a)))                 # (5 cm before the face: a point on it may get the height above)
+                    if low and pave[k] - d > .15:
+                        less[side, k] = min(less.get((side, k), 99.), d)
+        if not less:
+            continue
+        rows = {int(w['e'][j]): list(w['e'][j:j + 5]) for j in range(0, len(w['e']), 5)}
+        near = {k + j for _side, k in less for j in (-1, 0, 1) if 0 <= k + j < len(q)}
+        have = np.array(sorted(rows))
+        for k in near:
+            s = int(q[k])
+            if s in rows or not have[0] < s < have[-1]:
+                continue
+            lo, hi = rows[int(have[have < s].max())], rows[int(have[have > s].min())]
+            f = (s - lo[0]) / (hi[0] - lo[0])
+            rows[s] = [s] + [round(x + (y - x) * f) if min(x, y) >= 0 else x for x, y in zip(lo[1:], hi[1:])]
+        for (side, k), d in less.items():
+            for s in rows:
+                if abs(s - q[k]) <= 2 and rows[s][4 if side > 0 else 3] > d * 100:
+                    rows[s][4 if side > 0 else 3] = round(d * 100)
+        cut += len(less) / 2
+        w['e'] = [v for s in sorted(rows) for v in rows[s]]
+    report['pavementStoppedAtWalls'] = round(cut)
+    print(f'{cut:.0f} m of pavement end at the foot of a wall that stands on them')
+
+
+def unjog(ways, report, walls=(), houses=()):
+    """(w19) The steps above move the points of a path one at a time: on to its pavement, off a house, off a wall. Where one point moved and
+    the next did not, the path made a zigzag. The points of such a place go, or slide on to the line between their neighbours, as long as
+    the path stays within 0.7 m of where it was and comes no nearer to a wall or a house. Zigzags the map has (w['mapped']) stay."""
+    lines = [LineString(np.reshape(e['p'], (-1, 4))[:, :2]) for e in walls if e.get('k') not in ('portal', 'barrel') and len(e['p']) > 7 and not e.get('nt')]
+    houses = list(houses)
+    wall_tree, house_tree = STRtree(lines), STRtree(houses)
+    plain = lambda w: w['kind'] in PATHS | {'pedestrian'} and not (w['tunnel'] or w['bridge'] or w['area'] or w['hidden'] or w.get('laser'))
+    # (a point is its number and its place: RESHAPE moves some for one of their ways only)
+    at, of_node, points = {}, collections.defaultdict(list), {}
+    for k, w in enumerate(ways):
+        points[k] = N = [(n, round(float(x), 2), round(float(z), 2)) for n, x, z in zip(w['nodes'], w['x'], w['z'])]
+        at.update({n: (float(x), float(z)) for n, x, z in zip(N, w['x'], w['z'])})
+        for n in set(N):
+            of_node[n].append(k)
+    fixed = {n for k, w in enumerate(ways) if not plain(w) for n in points[k]}
+    line = lambda nodes, pos: np.array([pos.get(n) or at[n] for n in nodes])
+    before = after = 0
+    for me, w in enumerate(ways):
+        if not plain(w) or len(points[me]) < 4:
+            continue
+        real = LineString(np.stack(w['mapped'], 1)) if w.get('mapped') is not None and len(w['mapped'][0]) > 1 else None
+        added = lambda P: [q for q in jogs(P) if real is None or max(real.distance(Point(P[k])) for k in range(q[0] - 1, q[1] + 2)) > .06]
+        todo = added(line(points[me], {}))
+        before += len(todo)
+        stuck = set()
+        for _ in range(60):
+            N, best = points[me], None
+            P = line(N, {})
+            todo = [q for q in added(P) if (N[q[0]], N[q[1]]) not in stuck]
+            if not todo:
+                break
+            i, j = todo[0]
+            for change in ([i], [j], list(range(i, j + 1)), list(range(i, j)), list(range(i + 1, j + 1))):
+                if any(N[k] in fixed or N.count(N[k]) > 1 for k in change):
+                    continue
+                a, b = P[change[0] - 1], P[change[-1] + 1]
+                u = b - a
+                f = [min(max(float((P[k] - a) @ u / (u @ u + 1e-9)), .02), .98) for k in change]
+                pos = {N[k]: tuple(map(float, a + u * v)) for k, v in zip(change, f)}
+                most = max(math.dist(pos[N[k]], P[k]) for k in change)
+                if most > .7:
+                    continue
+                old, new = LineString(P[change[0] - 1:change[-1] + 2]), LineString([a, b])
+                room = w['width'] / 2 + .1
+                near = lambda tree, shapes, r: any(new.distance(shapes[k]) < min(old.distance(shapes[k]), r) - .03 or new.intersects(shapes[k]) and not old.intersects(shapes[k])
+                                                   for k in tree.query(new, predicate='dwithin', distance=r))
+                if near(wall_tree, lines, room) or near(house_tree, houses, .6):
+                    continue
+                touched = {v for n in pos for v in of_node[n]}
+                left = sum(len(jogs(line(points[v], pos))) for v in touched)
+                if left < sum(len(jogs(line(points[v], {}))) for v in touched) and (best is None or (left, most) < best[0]):
+                    best = ((left, most), pos)
+            if best is None:
+                stuck.add((N[i], N[j]))
+                continue
+            at.update(best[1])
+            gone = {n for n in best[1] if len(of_node[n]) == 1 and n not in (N[0], N[-1])}       # (on the line between their neighbours: needless)
+            points[me] = [n for n in N if n not in gone]
+        after += len(added(line(points[me], {})))
+    for k, w in enumerate(ways):
+        if plain(w):
+            w['nodes'], w['x'], w['z'] = [n[0] for n in points[k]], [at[n][0] for n in points[k]], [at[n][1] for n in points[k]]
+    report['jogs'] = {'made': before, 'left': after}
+
+
 def corners(recs):
     """The rounded corners of the survey, [node, Qx, Qz, ux, uz, vx, vz, R], with the pavement behind the kerb where the arc begins and
     ends: + [pu, pv] in m (0: none; -1: open asphalt, no kerb there either). recs: ways of roads.json."""
@@ -565,6 +984,37 @@ def corners(recs):
             continue
         out.append([node, qx, qz, ux, uz, vx, vz, R] + [round(q, 1) if q > .3 else 0 for q in p])
     return out
+
+
+def fillets():
+    """The asphalt between two kerb lines and the arc that rounds their corner (w19): [(polygon, centre x, z, R)], as `Corner` in src/world/roads/edges.js"""
+    out = []
+    for _, qx, qz, ux, uz, vx, vz, R in survey()['corners']:
+        half = math.acos(max(-1., min(1., ux * vx + uz * vz))) / 2
+        if not .17 < half < 1.5 or R / math.tan(half) >= 30:
+            continue
+        T, l = R / math.tan(half), math.hypot(ux + vx, uz + vz)
+        cx, cz = qx + (ux + vx) / l * R / math.sin(half), qz + (uz + vz) / l * R / math.sin(half)
+        a, b = (math.atan2(qz + dz * T - cz, qx + dx * T - cx) for dx, dz in ((ux, uz), (vx, vz)))
+        turn = (b - a + math.pi) % (2 * math.pi) - math.pi
+        out.append((Polygon([(qx, qz)] + [(cx + R * math.cos(a + turn * k / 12), cz + R * math.sin(a + turn * k / 12)) for k in range(13)]).buffer(0), cx, cz, R))
+    return out
+
+
+def off_corner(x, z, room):
+    """(x, z), or if a post there stood on such a corner or less than `room` m from its kerb, the place `room` m behind the kerb"""
+    if not FILLETS:
+        FILLETS.extend((fillets(), None))
+        FILLETS[1] = STRtree([f[0] for f in FILLETS[0]])
+    for i in FILLETS[1].query(Point(x, z), predicate='dwithin', distance=room):
+        _, cx, cz, R = FILLETS[0][i]
+        d = math.hypot(x - cx, z - cz)
+        if R > room and d > R - room:
+            x, z = cx + (x - cx) / d * (R - room), cz + (z - cz) / d * (R - room)
+    return x, z
+
+
+FILLETS = []
 
 
 ROADS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'busway', 'primary_link', 'secondary_link', 'tertiary_link', 'road', 'track', 'construction'}

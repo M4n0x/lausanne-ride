@@ -84,13 +84,8 @@ Curbs: `planCurbs` / `curbRun` in build.js (granite, 0.13 m, where sidewalks or 
 
 ## Wave 6: named bridges and lawns
 
-```sh
-.venv/bin/python pipeline/roads/lawns.py                     # orthophoto lawns inside paved areas -> data-raw/roads-real/lawns.json
-.venv/bin/python pipeline/roads/build_roads.py                # re-cut the squares
-```
-
-`lawns.py` uses the grass pipeline's greenness test (ExG, saturation, low canopy height) restricted to the paved
-mask, and it is idempotent. `build_areas` subtracts the lawns (25 lawns, 1573 m²). After a re-cut, rerun the grass mask, which reads areas.bin.gz.
+`build_areas` cuts the lawns and beds out of the squares: `pipeline/cover/lawns.json`, measured (pipeline/cover/README.md). After a re-cut, rerun the grass
+mask, which reads areas.bin.gz.
 
 Named bridges (`src/world/roads/bridges.js`; `bridgeLayout` is shared by the renderer and the colliders):
 - Grand-Pont: 19 round arches with 7.2 m openings, dark ashlar, impost and coping bands, a 2022 concrete deck
@@ -115,6 +110,10 @@ Area material now follows the OSM `surface` tag:
 - `asphalt` gives asphalt.
 
 Before this change, every pedestrian area was drawn as setts.
+
+Cobbled streets are paved from house to house. A mapped house that is drawn ends where the drawn one does (w19): the map has many of them up to 3 m further out in the street.
+
+A surveyed pavement ends at the face of a wall drawn along it (`street.at_walls`, w19): 397 m of it reached in under a wall and climbed on to the ground behind.
 
 Where areas overlap, setts win over slabs, slabs over gravel, and gravel over asphalt.
 
@@ -176,6 +175,8 @@ to the part next to the way or another deck. Railings therefore open only where 
 - Ground surfaces lie on the heightfield (`build.js` OFF = 0, LV = 1.5 mm per level); the road tiles win
   against the terrain by `polygonOffset` (index.js GROUND_OFFSET = -4), not by a lift: tyres, feet and
   wheels stand on the drawn asphalt.
+- Squares missing in OSM: `CURATED_SQUARES`; on top of a building also in `ON_ROOFS`. Direction of the courses as measured: `LAID`. The Place de la
+  Riponne is laid in light pavers between bands (`GRID_PAVING` in `src/world/roads/build.js`, w19).
 - One surface per spot: `build_areas` cuts carriageways, stairs and skirting paths out of the squares and
   lists paths mostly inside a square in `render.json inArea` (not drawn). Area=yes highways with
   layer > 0 (roof terraces) are skipped. Motor-road widths have a floor (`MIN_WIDTH`).
@@ -210,3 +211,25 @@ Montbenon). The stairs themselves (`ways` in `pipeline/metro/wells.py`) are draw
 (`pipeline/walls/README.md`) lies on its floor and is drawn like a deck. In a wide one (Fraisse) the pavement beside the road does too. Every mouth, open or closed, is listed in
 `render.json` `mouths`: there the asphalt eases from the mouth's level to the ground over 6 m, and a junction right at the
 mouth is a level disc. So run `build_roads.py` after `pipeline/walls/build.py`.
+
+## Wave 19: lines that ran inside a house
+
+`fronts.py` (last step of `select_ways`) moves the ways listed beside a closed front in `pipeline/buildings/overhangs.json` to 0.75 m off the
+wall (the bike needs 0.45 m), or to the middle where a neighbour stands closer, and takes them round corners. Measured streets
+(`street_survey.json`) and surveyed decks stay. `--as-mapped` leaves it out (for `overhangs.py`).
+
+## Decks placed by hand (w19)
+
+`deck_west.py` holds the ramp, the gallery and the escalators of the hall at the Place Chauderon in the form of `deck_survey.json` (`surveyed.py` joins the two); the laser's ground points leave the ramp
+out, its heights come from the unclassified points. `deck_west.DROP`: a way that would climb through the upper floor. What stands around them (canopy, tables) is the layer
+`src/world/chauderon`.
+
+## Paths clear of walls and houses (`off_walls` in `street.py`, w19)
+
+A path whose line runs closer to a retaining wall than half its width, or through the corner of a house, moves aside for those metres, at most `ASIDE`. Between two walls or
+houses that leave less room than that it takes the middle. A pedestrian street or a driveway only moves clear of houses. A path that cuts the corner of a house by up to `HOUSE_CUT` goes round it; one that leads deeper into it is a passage and stays. Points placed by hand (`RESHAPE`) stay. Nodes shared with a street stay where they are.
+Nodes the map puts beside the thing they stand for (a bridge's pavement 2 m short of the abutment) are in `SURVEYED_AT` or `RESHAPE` too; a surveyed deck has its own points in `deck_survey.json`.
+
+- Gaps between carriageways that meet (`wedges.py`, w19): holes of less than 9 m² between streets, with and without the junction discs and pavements, become asphalt
+  in `areas.bin.gz`; before, bare ground showed there as a rough triangle in the junction. Larger ones may be lawns and stay.
+- Asphalt areas are cut out under the pavements of the streets beside them, as they were under their lanes (w19): 4000 m² lay twice and came through in dark shards.

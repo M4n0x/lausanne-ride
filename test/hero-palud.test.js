@@ -6,9 +6,11 @@ import { assets } from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders, PALUD_FILE } from '../src/world/hero-palud/colliders.js';
-import { buildAll } from '../src/world/hero-palud/index.js';
+import * as THREE from 'three';
+import { buildAll, farPool } from '../src/world/hero-palud/index.js';
 import { makeFrame } from '../src/world/hero-palud/geom.js';
-import { PLAN, porticoCeiling, stairLine, STAIR } from '../src/world/hero-palud/rumine.js';
+import { PLAN, porticoCeiling } from '../src/world/hero-palud/rumine.js';
+import { COLONNADE } from '../src/world/hero-palud/perron.js';
 
 const hf = await Heightfield.load();
 const data = await assets.loadJSON(PALUD_FILE);
@@ -27,6 +29,10 @@ test('palud.json: size, frames, hidden ids', () => {
   assert.deepEqual(data.rumine.hide, [621]);
   assert.deepEqual(data.stmaire.hide, [472]); // Château Saint-Maire (keep + west wing), QA oldtown-09
   assert.deepEqual(data.stlaurent.hide, [750]); // Église Saint-Laurent, QA oldtown-10
+  assert.deepEqual(data.synagogue.hide, [1495]); // report 53
+  assert.deepEqual(data.justice.hide, [918]); // Palais de justice de Montbenon, report 57
+  assert.deepEqual(data.tribunal.hide, [989, 1018, 1029]); // Tribunal fédéral, report 50
+  assert.deepEqual(data.piscine, { hide: [977], block: 1012 }); // Piscine de Mon-Repos, report 49
   assert.deepEqual(data.hdv.hide, []); // overlay on swissBUILDINGS3D block 814 (shared with the whole Palud block)
   assert.ok(data.hdv.ridge > data.hdv.eave && data.hdv.tower.top > data.hdv.eave);
 });
@@ -35,7 +41,7 @@ test('models: triangle budgets, all materials, finite geometry', () => {
   const t0 = performance.now();
   const r = buildAll(data, hf);
   assert.ok(performance.now() - t0 < 2000);
-  for (const k of ['hdv', 'rumine', 'stmaire', 'stlaurent']) {
+  for (const k of ['hdv', 'rumine', 'stmaire', 'stlaurent', 'notredame', 'synagogue', 'justice', 'tribunal', 'piscine']) {
     assert.ok(Object.keys(r[k].far.parts).length <= 2, `${k} far: stone + roof only`);
     const near = r[k].near.triangles, far = r[k].far.triangles;
     assert.ok(near > 3000 && near <= 250_000, `${k} near ${near}`);
@@ -102,64 +108,61 @@ test('Passage de l\'Hôtel de Ville: open through the first bay of the arcade ga
   assert.ok(crossed(1.76 + frame.len / 7) > 0, 'the next bay keeps its back wall');
 });
 
-test('portico ceiling and perron', () => {
+test('ceiling under the colonnades', () => {
   const F = makeFrame(data.rumine.frame.o, data.rumine.frame.t, data.rumine.frame.n);
   const ceil = porticoCeiling(F, data.rumine);
-  const T = data.rumine.terrace;
-  const inside = F((PLAN.porticoN[0] + PLAN.porticoN[1]) / 2, 0, 3);
-  assert.ok(Math.abs(ceil(inside[0], inside[2]) - (T + 4.7)) < 0.01);
+  for (const [a, b] of COLONNADE.runs) {
+    const p = F((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2);
+    assert.ok(Math.abs(ceil(p[0], p[2]) - (data.rumine.terrace + 4.7)) < 0.01);
+  }
   const out = F(50, 0, 30);
   assert.equal(ceil(out[0], out[2]), null);
-  const ground = (u, c) => { const p = F(u, 0, c); return hf.getHeight(p[0], p[2]); };
-  const line = stairLine(T, ground);
-  assert.ok(line.length >= 10 && line.length <= 40, `${line.length} treads`);
-  const [cf, yf] = line[line.length - 1];
-  assert.ok(Math.abs(yf - ground((PLAN.steps[0] + PLAN.steps[1]) / 2, cf)) < 0.6, 'flight lands on the square');
-  assert.equal(STAIR.rise, 0.16);
 });
 
-test('colliders: columns, parapets, perron; footways stay open', async () => {
+test('colliders: columns, parapets; terraces of the wings stay open', async () => {
   const world = new CollisionWorld(hf);
   const c = await registerColliders(world, { assets });
-  assert.ok(c.columns >= 25 && c.sphinx === 2 && c.parapets === 2 && c.stairs >= 10, JSON.stringify(c));
+  assert.ok(c.columns >= 25 && c.sphinx === 2 && c.parapets >= 2 && c.stairs >= 10, JSON.stringify(c));
   const F = makeFrame(data.rumine.frame.o, data.rumine.frame.t, data.rumine.frame.n);
   const T = data.rumine.terrace;
-  // the portico walkway (c 0.5..5) and the terrace between the portico and the parapet are free
-  for (const run of [PLAN.porticoN, PLAN.porticoS]) {
-    for (let u = run[0] + 1; u < run[1] - 1; u += 1.3) {
-      for (const cc of [2.5, 6.4]) {
+  // between the wings and the colonnades (12 degrees askew, from c 6.3 to 13.1) the terraces are free
+  for (const [a, b] of [PLAN.wingN, PLAN.wingS]) {
+    for (let u = a + 1.5; u < b - 1.5; u += 1.3) {
+      for (const cc of [1.5, 3.5]) {
         const p = F(u, 0, cc);
         assert.equal(world.collide(p[0], p[2], 0.3, T).hit, false, `blocked at u ${u.toFixed(1)} c ${cc}`);
       }
     }
   }
-  // riding up the perron: the deck carries the bike from the square to the terrace
-  const um = (PLAN.steps[0] + PLAN.steps[1]) / 2;
-  const top = F(um, 0, PLAN.pav.c1 + 0.5);
-  const g = world.groundAt(top[0], top[2], T);
-  assert.ok(g.onDeck && Math.abs(g.y - T) < 0.3, JSON.stringify(g));
-  assert.equal(world.collide(top[0], top[2], 0.3, g.y).hit, false);
-  // someone standing on the DTM bank under the flight (it stands up to 1.9 m above it) reaches the treads in a few
-  // step-ups (walkers query with feet + 0.3), instead of staying inside the stair
-  const line = stairLine(T, (u, c) => { const p = F(u, 0, c); return hf.getHeight(p[0], p[2]); });
-  for (let u = PLAN.steps[0]; u <= PLAN.steps[1]; u += 2.7) {
-    for (let i = 0; i < line.length - 1; i += 2) {
-      const p = F(u, 0, line[i][0] + 0.19);
-      let y = hf.getHeight(p[0], p[2]);
-      for (let f = 0; f < 6; f++) y = world.groundAt(p[0], p[2], y + 0.3).y;
-      assert.ok(line[i][1] - y < 0.2, `perron u ${u.toFixed(1)} tread ${i}: ${y.toFixed(2)} vs ${line[i][1].toFixed(2)}`);
-    }
-  }
   // Église Saint-Laurent: the stair across the west front is a ramp deck
-  const S = data.stlaurent, G = makeFrame(S.frame.o, S.frame.t, S.frame.n), q = G(S.frame.len / 2, 0, 1.5);
-  const gs = world.groundAt(q[0], q[2], S.steps[0] + 0.5);
-  assert.ok(gs.onDeck && gs.y > S.steps[1], JSON.stringify(gs));
+  const S = data.stlaurent, G = makeFrame(S.frame.o, S.frame.t, S.frame.n), q = G(S.frame.len / 2, 0, 3.0);
+  const gs = world.groundAt(q[0], q[2], S.steps[1] + 0.2);
+  assert.ok(gs.onDeck && Math.abs(gs.y - 500.1) < 0.05, JSON.stringify(gs));
 });
 
-test('stroke font: every letter of the carved inscriptions has strokes (the Vaud shields read "LIBERTE ET PATRIE")', async () => {
+test('stroke font: every letter of the carved inscriptions has strokes (the palace reads "VNIVERSITE · MVSEES · BIBLIOTHEQVE")', async () => {
   const { GLYPHS } = await import('../src/world/hero-palud/geom.js');
-  const src = ['rumine.js', 'hdv.js', 'landmarks.js'].map((f) => fs.readFileSync(new URL(`../src/world/hero-palud/${f}`, import.meta.url), 'utf8')).join('\n');
+  const src = ['rumine.js', 'rumine-front.js', 'hdv.js', 'landmarks.js', 'notredame.js', 'synagogue.js', 'justice.js', 'tribunal.js', 'piscine.js', 'parlement.js'].map((f) => fs.readFileSync(new URL(`../src/world/hero-palud/${f}`, import.meta.url), 'utf8')).join('\n');
   const texts = [...src.matchAll(/inscription\([^,]+,[^,]+,\s*'([^']+)'/g)].map((m) => m[1]);
-  assert.ok(texts.includes('ET PATRIE'), 'shield motto');
+  assert.ok(texts.includes('· VNIVERSITE · MVSEES · BIBLIOTHEQVE ·') && texts.includes('PALAIS DE RUMINE'), 'frieze and banner of the palace');
   for (const t of texts) for (const ch of t) assert.ok(ch === ' ' || GLYPHS[ch]?.length > 0, `glyph ${ch} in "${t}"`);
+});
+
+test('far models: two draw calls for all buildings, and only the far ones are listed (w19: 30 calls in every pass)', () => {
+  const geo = (n, at) => { const g = new THREE.BufferGeometry(), a = (s, v) => new THREE.BufferAttribute(new Float32Array(n * s).fill(v), s); for (const [k, s] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]]) g.setAttribute(k, a(s, at)); g.setAttribute('uv1', g.attributes.uv); return g; };
+  const part = (key, at, ns) => { const far = new THREE.Group(); for (const [name, n] of Object.entries(ns)) { const m = new THREE.Mesh(geo(n, at)); m.name = `hero-palud:${key}:far:${name}`; far.add(m); } return { key, far }; };
+  const { meshes, show } = farPool(THREE, [part('a', 1, { stone: 6, roof: 3 }), part('b', 2, { stone: 9 }), part('c', 3, { stone: 3, roof: 6 })], {});
+  assert.equal(meshes.length, 2);
+  // what a camera draws of a mesh: x of the building → vertices
+  const seen = (m, cam) => {
+    const out = {}; m.onBeforeRender({}, {}, cam, m.geometry, m.material);
+    for (let i = 0; i < m._multiDrawCount; i++) for (let v = 0; v < m._multiDrawCounts[i]; v++) { const x = m.geometry.attributes.position.getX(m._multiDrawStarts[i] + v); out[x] = (out[x] ?? 0) + 1; }
+    return out;
+  };
+  const box = (l, r) => { const c = new THREE.OrthographicCamera(l, r, 50, -50, -50, 50); c.updateMatrixWorld(); return c; }, all = box(-50, 50);
+  show(() => true); assert.deepEqual(meshes.map((m) => seen(m, all)), [{ 1: 6, 2: 9, 3: 3 }, { 1: 3, 3: 6 }]);
+  show((k) => k === 'b'); assert.deepEqual(seen(meshes[0], all), { 2: 9 }); assert.equal(meshes[1].visible, false);
+  show((k) => k !== 'a'); assert.deepEqual(meshes.map((m) => seen(m, all)), [{ 2: 9, 3: 3 }, { 3: 6 }]); assert.equal(meshes[1].visible, true);
+  // each camera, and each shadow map, gets only the buildings it sees
+  show(() => true); assert.deepEqual(meshes.map((m) => seen(m, box(1.5, 2.5))), [{ 2: 9 }, {}]);
 });

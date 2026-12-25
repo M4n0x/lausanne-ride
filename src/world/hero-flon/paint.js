@@ -222,12 +222,45 @@ function cushion(g) {
 }
 
 /** → HTMLCanvasElement 2048² */
+/** Terrasse Jean-Monnet, cut out: tufts of grass, a tuft with white and yellow flowers, tall dry stems with umbels; the bars of the railing. */
+function terrace(g) {
+  REGION.plants.forEach(([x0, y0, x1, y1], tile) => {
+    const W = x1 - x0, H = y1 - y0, rand = prng(41 + tile);
+    g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip(); g.clearRect(x0, y0, W, H); g.lineCap = 'round';
+    const GREEN = tile === 2 ? ['#6d7a3c', '#8a8a4c', '#5a6b34', '#a39a62'] : ['#4d6a2c', '#5f7e35', '#3d5824', '#75893f', '#86994e'], tips = [];
+    for (let i = 0; i < (tile === 2 ? 150 : 210); i++) {
+      const x = x0 + W * (0.06 + 0.88 * rand()), mid = 1 - Math.abs((x - x0) / W - 0.5) * 1.3, h = H * Math.min(0.95, (0.28 + 0.62 * rand()) * (0.55 + 0.6 * mid)), bend = (rand() - 0.5) * W * 0.22;
+      g.strokeStyle = GREEN[Math.floor(rand() * GREEN.length)]; g.lineWidth = 1.6 + rand() * 2.4;
+      g.beginPath(); g.moveTo(x, y1 + 2); g.quadraticCurveTo(x + bend * 0.2, y1 - h * 0.6, x + bend, y1 - h); g.stroke();
+      if (h > H * 0.4) tips.push([x + bend, y1 - h]);
+    }
+    for (let i = 0; i < 90; i++) { // leaves of the herbs between the grass
+      const x = x0 + W * (0.08 + 0.84 * rand()), y = y1 - H * 0.5 * rand(); g.fillStyle = GREEN[Math.floor(rand() * GREEN.length)];
+      g.beginPath(); g.ellipse(x, y, 3 + rand() * 5, 1.5 + rand() * 2.5, rand() * 3, 0, 7); g.fill();
+    }
+    const HEADS = [['#8f9a55', '#a5a566'], ['#f4f2e6', '#f4f2e6', '#e8c840', '#f0d24a', '#b98ac0'], ['#c9b98c', '#b59b6c', '#e6dcc0', '#d9762e']][tile];
+    tips.sort(() => rand() - 0.5);
+    for (const [x, y] of tips.slice(0, [14, 34, 24][tile])) {
+      const c = HEADS[Math.floor(rand() * HEADS.length)], r = tile === 0 ? 1.8 : 3 + rand() * 2.2; g.fillStyle = c;
+      g.beginPath(); g.ellipse(x, Math.max(y0 + 5, y), r * (tile === 2 ? 1.7 : 1), tile === 0 ? r * 3 : r * 0.75, 0, 0, 7); g.fill();
+      if (c === '#f4f2e6') { g.fillStyle = '#d9b23a'; g.beginPath(); g.ellipse(x, Math.max(y0 + 5, y), r * 0.35, r * 0.3, 0, 0, 7); g.fill(); }
+    }
+    g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(86,108,52,0.14)'; g.fillRect(x0, y0, W, H);   // (the smaller mip levels keep the colour at the edges)
+    g.restore();
+  });
+  const [x0, y0, x1, y1] = REGION.bars, W = x1 - x0, H = y1 - y0;
+  g.save(); g.clearRect(x0, y0, W, H); g.fillStyle = '#4a4d50';
+  for (let i = 0; i < 16; i++) g.fillRect(x0 + (i + 0.5) * (W / 16) - 2, y0, 4, H);
+  g.fillRect(x0, y0 + H - 12, W, 5); g.fillRect(x0, y0 + 8, W, 5);
+  g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(74,77,80,0.12)'; g.fillRect(x0, y0, W, H); g.restore();
+}
+
 export function paintAtlas() {
   const c = document.createElement('canvas');
   c.width = c.height = ATLAS;
   const g = c.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, ATLAS, ATLAS);
-  madSouth(g); madEast(g); madWest(g); madNorth(g); strips(g); cushion(g);
+  madSouth(g); madEast(g); madWest(g); madNorth(g); strips(g); cushion(g); terrace(g);
   g.fillStyle = '#ffffff'; g.fillRect(1536, 1536, 512, 512); // white block (kit.js WHITE_UV)
   const r = REGION.roofs; g.fillStyle = '#8f8b7c'; g.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); // until roofs.webp is in
   return c;

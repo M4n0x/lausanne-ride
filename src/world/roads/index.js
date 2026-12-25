@@ -26,8 +26,15 @@
 // (distance-proportional depth bias, per-vertex level) so roads never z-fight with the terrain LODs
 // or with each other. Shadows: receive only.
 import { turn } from '../../core/upload.js';
-import { buildRoads, decodeAreas } from './build.js';
+import { GRID_PAVING } from './build.js';
+import { coverPicture, PAINT_GLSL } from '../terrain/cover.js';
+import { streetMeshes, streetFiles, KIND } from './street-mesh.js';
+import { dataUrl } from '../../core/assets.js';
 import { loadPbrImages } from '../../core/pbr.js';
+import { cutArrays } from '../subways/cut.js';
+import { loadRooms } from '../subways/openings.js';
+import { COLOMBES } from '../heroes/colombes.js';
+import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 
 const BIAS = 0.0011;          // view-space pull at level 0 (fraction of distance)
 // The ground tiles lie on the heightfield (build.js OFF = 0: tyres, feet and wheels stand on it). They win
@@ -36,18 +43,6 @@ const BIAS = 0.0011;          // view-space pull at level 0 (fraction of distanc
 const GROUND_OFFSET = -4;
 const BIAS_PER_LEVEL = 0.6;   // extra pull per level, relative to BIAS (0.32 lost to a few cm of draping mismatch between overlapping ways: QA w11 stfrancois-08, slopes-12)
 
-// rmat = kind: 0 asphalt, 1 sidewalk (concrete pavers), 2 gravel, 3 setts, 4 granite steps, 5 wood,
-// 6 granite curb, 7 markings (paint over asphalt), 8 bridge structure (vertex colour + stone detail, no bias)
-// 9 ashlar (bridge stone), 10 concrete (bridge), 11 painted steel, 12 cast-iron balustrade (own mesh: discard),
-// 13 stone slabs (squares: procedural courses, granite grain; info.x = course direction)
-const KIND = { asphalt: 0, sidewalk: 1, gravel: 2, pavers: 3, steps: 4, wood: 5, curb: 6, markings: 7, structure: 8,
-  ashlar: 9, concrete: 10, steel: 11, iron: 12, slabs: 13 };
-const ORDER = ['structure', 'ashlar', 'concrete', 'steel', 'asphalt', 'sidewalk', 'gravel', 'pavers', 'slabs', 'wood', 'steps', 'curb', 'markings'];
-const DETAIL = new Set(['steps', 'curb', 'markings']);
-// bridge bodies are one mesh of their own that casts shadows (QA w9 stfrancois-15: car shadows fell through
-// the Bessières deck onto the arch); the ground tiles only receive
-const STRUCT = ['structure', 'ashlar', 'concrete', 'steel'];
-const GROUND_ORDER = ORDER.filter((g) => !STRUCT.includes(g));
 // texture layers (sets) and their calibration
 const SETS = ['road-asphalt', 'road-pavers', 'road-gravel', 'road-setts', 'road-granite', 'road-wood', 'road-dressed', 'road-concrete'];
 const TILE_M = [2.08, 1.8, 2.25, 1.4, 4.6, 2.0, 3.0, 2.71];          // metres per texture repeat (setts ~10–12 cm as at Palud; granite ~0.9 m blocks)
@@ -58,8 +53,8 @@ const TARGET = [[0.20, 0.20, 0.20], [0.28, 0.27, 0.253], [0.27, 0.235, 0.19], [0
 const ROUGH_DEF = [0.9, 0.85, 0.95, 0.8, 0.75, 0.8, 0.85, 0.8];
 const N_STR = [1.0, 0.8, 1.0, 1.0, 0.7, 0.9, 0.9, 0.7];             // normal-map strength
 const ALB_SIZE = 1024, NRM_SIZE = 512;
-const TILES_X = 3, TILES_Z = 4, X0 = -1250, Z0 = -1500, TW = 2500 / TILES_X, TH = 3000 / TILES_Z;
 const DETAIL_DIST = 350;      // m from the camera to a tile's box beyond which steps, curbs and markings are skipped
+const RAIL_DIST = 300;        // m from the camera to a tile's box beyond which its railings are skipped (a handrail is a third of a pixel wide there)
 const DECAL_DIST = 260;       // m: drains / manholes collapse beyond this
 
 const NOISE = /* glsl */ `
@@ -104,6 +99,7 @@ vRoadN = normalize(mat3(modelMatrix) * normal);`)
 #define NSETS ${SETS.length}
 uniform highp sampler2DArray uRoadAlb, uRoadNrm;
 uniform float uRoadPbr;
+uniform sampler2D uCovCol; uniform vec4 uCovWin;${PAINT_GLSL}
 uniform vec3 uRoadGain[NSETS], uRoadTarget[NSETS];
 uniform float uRoadTile[NSETS], uRoadRoughDef[NSETS], uRoadNStr[NSETS];
 varying float vRoadMat;
@@ -128,7 +124,8 @@ void rdTex(vec2 uv, float layer, bool stoch, vec2 dx, vec2 dy, out vec4 A, out v
       .replace('#include <color_fragment>', `#include <color_fragment>
 int roadKind = int(vRoadMat + 0.5), roadGut = roadKind >> 4;
 roadKind &= 15;
-int roadLayer = roadKind == 6 || roadKind == 8 || roadKind == 13 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? 6 : roadKind >= 10 ? 7 : roadKind;
+if (roadKind == 13 && vRoadInfo.x > 5.0) roadKind = 14;   // slabs' square laid in pavers between bands (build.js GRID_PAVING)
+int roadLayer = roadKind == 14 ? 1 : roadKind == 6 || roadKind == 8 || roadKind == 13 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? 6 : roadKind >= 10 ? 7 : roadKind;
 float roadL = float(roadLayer);
 vec3 roadNg = normalize(vRoadN) * (gl_FrontFacing ? 1.0 : -1.0);
 // projection: planar from above, dominant axis on walls / risers / curb faces
@@ -139,7 +136,14 @@ else if (roadAn.x > roadAn.z) { float s = sign(roadNg.x); roadP = vec2(vRoadW.z 
 else { float s = sign(roadNg.z); roadP = vec2(-vRoadW.x * s, vRoadW.y); roadT = vec3(-s, 0.0, 0.0); roadB = vec3(0.0, 1.0, 0.0); }
 roadT = normalize(roadT - roadNg * dot(roadNg, roadT));
 roadB = normalize(roadB - roadNg * dot(roadNg, roadB) - roadT * dot(roadT, roadB));
+if (roadKind == 14) {
+  float ca = cos(vRoadInfo.x - 10.0), sa = sin(vRoadInfo.x - 10.0);
+  vec2 q = vRoadW.xz - vec2(${GRID_PAVING.at.map((v) => v.toFixed(2)).join(', ')});
+  roadP = vec2(ca * q.x + sa * q.y, -sa * q.x + ca * q.y);
+}
 float roadTile = uRoadTile[roadLayer];
+// boards lie across a deck: info.x = its direction
+if (roadKind == 5) { float ca = cos(vRoadInfo.x), sa = sin(vRoadInfo.x); roadP = vec2(ca * vRoadW.x + sa * vRoadW.z, ca * vRoadW.z - sa * vRoadW.x); roadT = vec3(ca, 0.0, sa); roadB = vec3(-sa, 0.0, ca); }
 vec2 roadUv = roadP / roadTile;
 vec2 roadDx = dFdx(roadUv), roadDy = dFdy(roadUv);
 // slabs: courses 0.6 m deep along info.x, slabs 1.2 m (some 0.9 m), random bond; each slab shows the inside
@@ -288,11 +292,20 @@ if (roadKind == 7) {
     roadRough = mix(roadRough, 0.92, lime);
   } else {
     roadNt *= 0.8;
+    if (vRoadInfo.y > 0.5) {   // a wall beside stairs (src/world/stairs/mesh.js): lat = 1 + m under its top, hw = m over the ground at its foot
+      float dn = vRoadInfo.y - 1.0, up = vRoadInfo.z;
+      float blot = rdN(roadP * vec2(0.9, 0.7) + 19.0) * 0.65 + rdN(roadP * 3.7 + 31.0) * 0.35;
+      float run = smoothstep(0.42, 0.8, rdN(vec2(roadP.x * 3.3, roadP.y * 0.22) + 5.0)) * exp(-dn * 0.7) * vert;
+      float foot = (1.0 - smoothstep(0.0, 0.45 + 0.9 * blot, up)) * vert;
+      roadAlb *= mix(0.50, 0.74, blot) * vec3(1.0, 0.965, 0.90) * (1.0 - 0.42 * run) * (1.0 - 0.38 * foot);
+      roadAlb *= mix(vec3(1.0), vec3(0.93, 1.0, 0.86), 0.7 * foot);                       // moss in the damp
+    }
   }
 } else if (roadKind == 13) {
-  // slabs: warm grey granite, tone per slab, dark joints with grime, some stained / cracked slabs
+  // slabs: the square's own stone (measured on the aerial photo) or warm grey granite, tone per slab, dark joints with grime, some stained / cracked slabs
   float h1 = rdH(slabId + 11.0), h2 = rdH(slabId + 23.0), h3 = rdH(slabId + 37.0);
-  roadAlb = roadAlb / max(uRoadTarget[4], vec3(0.01)) * vec3(0.25, 0.228, 0.205);
+  vec3 grain = roadAlb / max(uRoadTarget[4], vec3(0.01));
+  roadAlb = vColor.r > 0.004 ? mix(vec3(dot(grain, vec3(0.333))), vec3(1.0), 0.45) * vColor.rgb : grain * vec3(0.25, 0.228, 0.205);
   roadAlb *= mix(0.84, 1.12, h1) * vec3(1.0 + 0.04 * (h2 - 0.5), 1.0, 1.0 - 0.04 * (h2 - 0.5));
   // grime: dark smudges across slabs (chewing gum, tyres, rain), brighter worn walking lines
   float sm = smoothstep(0.55, 0.85, rdN(vRoadW.xz * 0.35 + 5.0)) * (0.6 + 0.4 * roadM3);
@@ -307,7 +320,7 @@ if (roadKind == 7) {
   roadAlb = mix(roadAlb, vec3(0.045, 0.043, 0.04), joint * 0.85);
   roadRough = mix(clamp(roadRough * 0.9 + 0.06 * (h3 - 0.5), 0.72, 0.92), 0.95, joint);
   // a few cracked slabs: one iso-line inside the slab
-  if (h3 > 0.93 && roadPx < 0.02) {
+  if (h3 > 0.93 && roadPx < 0.02 && vColor.r < 0.004) {
     float c0 = rdN(slabF * 2.5 + slabId * 7.0) - 0.5;
     vec2 cg = vec2(dFdx(c0), dFdy(c0));
     float dc = abs(c0) / max(length(cg), 1e-4);                         // pixels to the crack
@@ -316,6 +329,23 @@ if (roadKind == 7) {
   // slabs never lie perfectly flat: a small tilt each (sheen differs slab to slab against the light)
   roadNt = roadNt * 0.6 + (vec2(h2, h3) - 0.5) * 0.05;
   float ca = cos(vRoadInfo.x), sa = sin(vRoadInfo.x);
+  roadNt = vec2(ca * roadNt.x - sa * roadNt.y, sa * roadNt.x + ca * roadNt.y);
+} else if (roadKind == 14) {
+  // light concrete pavers; bands of darker ones, their edges filtered to the pixel
+  vec3 stone = roadAlb / max(uRoadTarget[1], vec3(0.01));
+  roadAlb = stone * (vColor.r > 0.004 ? vColor.rgb : vec3(0.27, 0.265, 0.255));
+  vec2 gs = vec2(${GRID_PAVING.step.map((v) => v.toFixed(2)).join(', ')}), g = abs(mod(roadP - vec2(${GRID_PAVING.first.map((v) => v.toFixed(2)).join(', ')}) + 0.5 * gs, gs) - 0.5 * gs);
+  float gw = max(roadPx, 0.02);
+  vec2 gb = clamp((${GRID_PAVING.half.toFixed(2)} - g) / gw + 0.5, 0.0, 1.0) * smoothstep(3.0, 1.0, roadPx);
+  roadAlb *= 1.0 - 0.24 * max(gb.x, gb.y);
+  roadAlb *= 1.0 - 0.12 * smoothstep(0.55, 0.85, rdN(vRoadW.xz * 0.35 + 5.0));
+  // (w19) the painting of 2025 lies on the stones: their grain and joints show through (pipeline/cover/riponne.json)
+  vec2 cq = (vRoadW.xz - uCovWin.xy) * uCovWin.z;
+  if (uCovWin.w > 0.5 && min(cq.x, cq.y) > 0.0 && max(cq.x, cq.y) < 1.0) {
+    vec4 paint = coverPaint(textureLod(uCovCol, cq, max(log2(roadPx / 0.16), 0.0)).rgb, roadPx);
+    roadAlb = mix(roadAlb, pow(paint.rgb, vec3(2.2)) * mix(vec3(1.0), stone, 0.7), 0.94 * paint.a);
+  }
+  float ca = cos(vRoadInfo.x - 10.0), sa = sin(vRoadInfo.x - 10.0);
   roadNt = vec2(ca * roadNt.x - sa * roadNt.y, sa * roadNt.x + ca * roadNt.y);
 } else if (roadKind >= 11) {
   // painted steel / cast iron: paint colour, slight chalking and rust-brown run-off
@@ -354,7 +384,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
   };
-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v7-iron' : 'roads-pbr-v7');
+  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v8-iron' : 'roads-pbr-v8');
   return mat;
 }
 
@@ -373,6 +403,25 @@ function packInWorker(sets) {
       copies.flatMap((c) => [c.albedo, c.normal, c.orm].filter(Boolean))));
   });
 }
+
+/** Starts street-worker.js, two of them where the machine has the cores; → Promise of what they made, or null (no worker here, or it failed: then the main thread builds). */
+function startStreets() {
+  if (typeof Worker === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const start = () => new Worker(new URL('./street-worker.js', import.meta.url), { type: 'module' });
+    const job = { root: new URL(dataUrl(''), location.href).href, ways: COLOMBES.ways };
+    let w, help = null;
+    try { w = start(); } catch { resolve(null); return; }
+    const end = (out, why) => { w.terminate(); help?.terminate(); if (why) console.warn('[roads] street worker', why); resolve(out); };
+    w.onmessage = ({ data }) => end(data.error ? null : data, data.error);
+    w.onerror = (e) => end(null, e.message);
+    if (!(navigator.hardwareConcurrency >= 6)) { w.postMessage(job); return; }
+    const { port1, port2 } = new MessageChannel();
+    try { help = start(); help.onerror = (e) => end(null, e.message); help.postMessage({ ...job, port: port2, helper: true }, [port2]); } catch { w.postMessage(job); return; }
+    w.postMessage({ ...job, port: port1 }, [port1]);
+  });
+}
+let early = startStreets(); // with the module, while the main thread still starts the game: it has the longest way to go
 
 async function packOnMain(sets, yieldFn) {
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -440,66 +489,6 @@ async function loadArrays(THREE, ctx, yieldFn, marks = []) {
     alb.image.data = null; nrm.image.data = null; // on the GPU now (32 MB)
   }
   return { alb, nrm, gains, sources: sets.map((s) => s.source) };
-}
-
-/** All groups -> TILES_X × TILES_Z tiles, each one vertex set, index = base groups then detail groups. */
-async function mergeTiles(THREE, geos, yieldFn, order = GROUND_ORDER, single = false) {
-  const nTiles = single ? 1 : TILES_X * TILES_Z;
-  const tileOf = single ? () => 0 : (x, z) => {
-    const ix = Math.max(0, Math.min(TILES_X - 1, Math.floor((x - X0) / TW)));
-    const iz = Math.max(0, Math.min(TILES_Z - 1, Math.floor((z - Z0) / TH)));
-    return iz * TILES_X + ix;
-  };
-  const per = order.map((g) => {
-    const a = geos[g].arrays();
-    const nt = a.index.length / 3, p = a.position, tiles = new Int32Array(nt), counts = new Int32Array(nTiles);
-    for (let t = 0; t < nt; t++) {
-      const i0 = a.index[3 * t], i1 = a.index[3 * t + 1], i2 = a.index[3 * t + 2];
-      const k = tileOf((p[3 * i0] + p[3 * i1] + p[3 * i2]) / 3, (p[3 * i0 + 2] + p[3 * i1 + 2] + p[3 * i2 + 2]) / 3);
-      tiles[t] = k; counts[k]++;
-    }
-    return { g, a, tiles, counts, remap: new Int32Array(a.position.length / 3) };
-  });
-  const out = [];
-  for (let tile = 0; tile < nTiles; tile++) {
-    await yieldFn(); // ≈ 10 ms per tile: keep the main thread responsive
-    let nv = 0, ni = 0;
-    for (const q of per) {
-      if (!q.counts[tile]) continue;
-      q.remap.fill(-1);
-      for (let t = 0; t < q.tiles.length; t++) if (q.tiles[t] === tile) {
-        for (let c = 0; c < 3; c++) { const v = q.a.index[3 * t + c]; if (q.remap[v] < 0) q.remap[v] = nv++; }
-      }
-      q.tileRemap = q.remap.slice();
-      ni += q.counts[tile] * 3;
-    }
-    if (!ni) { out.push(null); continue; }
-    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), info = new Float32Array(nv * 4);
-    const lvl = new Float32Array(nv), rmat = new Float32Array(nv), col = new Float32Array(nv * 3);
-    const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-    let k = 0, baseCount = 0;
-    for (const q of per) {
-      if (!q.counts[tile]) continue;
-      const a = q.a, rm = q.tileRemap, kind = KIND[q.g];
-      for (let v = 0; v < rm.length; v++) {
-        const r = rm[v];
-        if (r < 0) continue;
-        for (let c = 0; c < 3; c++) {
-          pos[3 * r + c] = a.position[3 * v + c]; nrm[3 * r + c] = a.normal[3 * v + c];
-          // asphalt: metres along the way, metres left, laneCode
-          col[3 * r + c] = a.color ? a.color[3 * v + c] : kind !== KIND.asphalt ? 1 : c < 2 ? a.uv[2 * v + c] : Math.floor(a.tags[v] / 4);
-        }
-        for (let c = 0; c < 4; c++) info[4 * r + c] = a.info[4 * v + c];
-        lvl[r] = a.lvl[v]; rmat[r] = kind + (kind === KIND.asphalt ? 16 * (a.tags[v] % 4) : 0);
-      }
-      for (let t = 0; t < q.tiles.length; t++) if (q.tiles[t] === tile) {
-        index[k++] = rm[a.index[3 * t]]; index[k++] = rm[a.index[3 * t + 1]]; index[k++] = rm[a.index[3 * t + 2]];
-      }
-      if (!DETAIL.has(q.g)) baseCount = k;
-    }
-    out.push({ position: pos, normal: nrm, info, lvl, rmat, color: col, index, baseCount });
-  }
-  return out;
 }
 
 // ------------------------------------------------------------------ drains + manholes (our own textures)
@@ -609,20 +598,6 @@ function decalMeshes(THREE, ctx, decals, shadows) {
   return meshes;
 }
 
-// Vite's dev server sends *.gz with `Content-Encoding: gzip`, so the browser has already inflated it
-// and assets.loadBinary's own gunzip fails; static hosts (GitHub Pages) send raw gzip bytes. Fetch it
-// ourselves and gunzip only if the gzip magic is still there.
-async function loadMaybeGzip(assets, rel) {
-  const res = await fetch(assets.dataUrl(rel));
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${rel}`);
-  const buf = await res.arrayBuffer();
-  assets.stats?.log?.push({ rel, bytes: buf.byteLength });
-  const u8 = new Uint8Array(buf, 0, 2);
-  if (u8[0] !== 0x1f || u8[1] !== 0x8b) return buf;
-  const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).arrayBuffer();
-}
-
 export default {
   name: 'roads',
   async load(ctx) {
@@ -632,27 +607,15 @@ export default {
     root.name = 'layer:roads';
     scene.add(root);
 
-    const [roads, render, bridges, areaBuf, heroes, markings, roofways] = await Promise.all([
-      assets.loadJSON('roads/roads.json'),
-      assets.loadJSON('roads/render.json').catch(() => null),
-      assets.loadJSON('roads/bridges.json').catch(() => null),
-      loadMaybeGzip(assets, 'roads/areas.bin.gz').catch((e) => { console.warn('[roads] areas', e); return null; }),
-      // the heroes layer models the covered Escaliers du Marché; skip our own steps there (same deduped fetch)
-      assets.loadJSON('heroes/heroes.json').catch(() => null),
-      // Swiss markings laid out by pipeline/roads/markings.py
-      loadMaybeGzip(assets, 'roads/markings.json.gz').then((b) => JSON.parse(new TextDecoder().decode(b)))
-        .catch((e) => { console.warn('[roads] markings', e); return null; }),
-      assets.loadJSON('buildings/roofways.json').catch(() => null),
-    ]);
+    const roads = await assets.loadJSON('roads/roads.json');
     ctx.roads = roads;
     ctx.progress?.('layer:roads', 0.3, 'Streets');
     const tFetch = performance.now();
 
     const yieldFn = () => new Promise((r) => setTimeout(r, 0));
-    const { geos, stats, curbs, decals } = await buildRoads({
-      roads, render, bridges, areaData: areaBuf ? decodeAreas(areaBuf) : null, hf, yieldFn, budgetMs: 14,
-      skipSteps: new Set(heroes?.escaliers?.roadWays ?? []), markings, roofways,
-    });
+    const made = early ?? startStreets(); early = null;
+    const { ground, body, rails: railTiles, iron: ironArrays, stats, curbs, decals } = await made
+      ?? await streetMeshes(await streetFiles(assets), hf, { ways: COLOMBES.ways, yieldFn });
     roads.curbs = curbs; // kerb lines (road side) for the traffic layer: { way, side, pts: [x, z, ...] }
     ctx.progress?.('layer:roads', 0.8, 'Bridges');
     const tBuild = performance.now();
@@ -667,15 +630,18 @@ export default {
       uRoadTile: { value: TILE_M },
       uRoadRoughDef: { value: ROUGH_DEF },
       uRoadNStr: { value: N_STR },
+      ...coverPicture(ctx),
     };
     const material = makeMaterial(THREE, uniforms);
     material.polygonOffset = true; material.polygonOffsetFactor = GROUND_OFFSET; material.polygonOffsetUnits = GROUND_OFFSET;
+    // only from above: seen from below at a flat angle, that offset pulled the underside through the edge of a deck before it (w19, behind report 21)
+    material.side = THREE.FrontSide; material.shadowSide = THREE.DoubleSide;
     const structMaterial = makeMaterial(THREE, uniforms);   // bridge bodies: real geometry, no offset
     const shadows = !!ctx.quality?.shadows;
 
     let tris = 0, meshes = 0;
     const tiles = [];
-    const merged = await mergeTiles(THREE, geos, yieldFn);
+    const merged = ground;
     for (let t = 0; t < merged.length; t++) {
       const a = merged[t];
       if (!a) continue;
@@ -700,25 +666,26 @@ export default {
       tris += a.index.length / 3;
       meshes++;
     }
-    {
-      const [a] = await mergeTiles(THREE, geos, yieldFn, STRUCT, true);
-      if (a) {
-        const geom = new THREE.BufferGeometry();
-        for (const [k, n] of [['position', 3], ['normal', 3], ['info', 4], ['lvl', 1], ['rmat', 1], ['color', 3]]) geom.setAttribute(k, new THREE.BufferAttribute(a[k], n));
-        geom.setIndex(new THREE.BufferAttribute(a.index, 1));
-        geom.computeBoundingSphere();
-        const m = new THREE.Mesh(geom, structMaterial);
-        m.name = 'roads:structures';
-        m.receiveShadow = shadows; m.castShadow = shadows; m.matrixAutoUpdate = false;
-        root.add(m); meshes++; tris += a.index.length / 3;
-      }
+    const rails = [], sizes = { position: 3, normal: 3, info: 4, lvl: 1, rmat: 1, color: 3 }, rooms = await loadRooms(assets);
+    for (const kind of ['structures', 'rails']) for (const tile of kind === 'rails' ? railTiles : body) {
+      if (!tile) continue;
+      const a = cutArrays(tile, sizes, rooms); // (an abutment of the Pont Chauderon stood in the subway behind it)
+      const geom = new THREE.BufferGeometry();
+      for (const [k, n] of Object.entries(sizes)) geom.setAttribute(k, new THREE.BufferAttribute(a[k], n));
+      geom.setIndex(new THREE.BufferAttribute(a.index, 1));
+      geom.computeBoundingSphere();
+      const m = new THREE.Mesh(geom, structMaterial);
+      m.name = `roads:${kind}`;
+      m.receiveShadow = shadows; m.castShadow = shadows; m.matrixAutoUpdate = false;
+      if (kind === 'rails') { m.layers.set(SHADOW_NEAR_LAYER); geom.computeBoundingBox(); rails.push({ mesh: m, box: geom.boundingBox }); }
+      root.add(m); meshes++; tris += a.index.length / 3;
     }
     const decalMs = decalMeshes(THREE, ctx, decals, shadows);
     for (const d of decalMs) { root.add(d); meshes++; tris += d.count * 2; }
     // cast-iron balustrades of the big bridges: one small mesh with the discard variant of the material
     const ironMat = makeMaterial(THREE, uniforms, true);
     {
-      const a = geos.iron.arrays();
+      const a = ironArrays;
       if (a.index.length) {
         const geom = new THREE.BufferGeometry();
         const nv = a.position.length / 3;
@@ -765,6 +732,7 @@ export default {
     function update(dt, c = ctx) {
       if (!pbrStarted && c.state !== 'loading' && !noPbr) { pbrStarted = true; setTimeout(startPbr, 400); } // after the boot burst
       c.camera.getWorldPosition(camPos);
+      for (const r of rails) r.mesh.visible = r.box.distanceToPoint(camPos) < RAIL_DIST * (r.mesh.visible ? 1.05 : 1);
       for (const tl of tiles) {
         const d = tl.box.distanceToPoint(camPos);
         const near = d < DETAIL_DIST * (tl.near ? 1.1 : 1);

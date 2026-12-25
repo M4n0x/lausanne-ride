@@ -12,7 +12,9 @@ const BUILDINGS = [
   { id: 780, style: 'mad', name: 'MAD (Rue de Genève 23), former Entrepôt' },
   { id: 792, style: 'entrepot', name: 'Les Jumeaux west (Rue de Genève 21), Port-Franc warehouse' },
   { id: 797, style: 'entrepot', name: 'Les Jumeaux east (Rue de Genève 19)' },
-  { id: 770, style: 'pathe', name: 'Pathé Flon (Rue du Port-Franc 16)' },
+  // 770: its four corners (2 m of its north-east corner are cut out of the footprint where the ground of the lane runs in); foot: as surveyed,
+  // the walls have been let down to the lane at the back since (472.16), which is no part of the front's height
+  { id: 770, style: 'pathe', name: 'Pathé Flon (Rue du Port-Franc 16)', ring: [[-584.22, -861.42], [-537.49, -844.2], [-523.97, -880.92], [-570.99, -897.33]], foot: 476.04 },
   { id: 834, style: 'lace', name: 'Flon Pépinières (lace screen), east block' },
   // 824: the footprint ring has a stair-stepped east edge with a spike and a 31 m² sliver; use its 4 real corners
   { id: 824, style: 'lace', name: 'Flon Pépinières (lace screen), west block', ring: [[-575.82, -791.43], [-571.9, -817.48], [-613.21, -832.56], [-622.05, -808.77]] },
@@ -54,7 +56,7 @@ const out = { version: 1, generated: 'pipeline/hero-flon/build.mjs', buildings: 
 for (const b of BUILDINGS) {
   const tris = lod.get(b.id) || [];
   const ys = tris.flatMap((t) => t.v.map((p) => p[1]));
-  const height = ys.length ? Math.max(...ys) - Math.min(...ys) : null;
+  const height = ys.length ? Math.max(...ys) - (b.foot ?? Math.min(...ys)) : null;
   const parts = b.ring ? [b.ring] : rings.filter((r) => r.id === b.id).map((r) => {
     const pts = [];
     for (let i = 0; i < r.ring.length; i += 2) pts.push([r.ring[i], r.ring[i + 1]]);
@@ -78,7 +80,8 @@ const BEL = {
   frame: { o: [-383.8, -852], e: [0.94284, 0.33318] },
   // render triangles of 742 with the centroid in this (s, t) ring are dropped (the "8" block west of the
   // courtyard and everything west of s = −81.6 stay generic)
-  hide: [[2.6, -2.6], [2.6, 40.5], [-81.6, 52.4], [-81.6, 32.65], [-69.6, 32.65], [-69.6, 12.9], [-81.6, 12.9], [-81.6, -2.6]],
+  hide: [[2.6, -2.6], [2.6, 40.5], [-81.6, 52.4], [-81.6, 32.65], [-69.6, 32.65], [-69.6, 12.9], [-81.6, 12.9], [-81.6, -0.15],
+    [-81.2, -0.15], [-81.2, -2.6]],   // (in front of the front: past the return wall of the house beside it, which stands 1 m further out)
   floors: { l0: 494.5, fh: 3.2 }, // Place Bel-Air floor line; floor k at l0 + k·fh
   prisms: [
     { k: 'south', st: [[-81.4, 0], [0, 0], [0, 12.85], [-81.4, 12.85]], top: 513.7, cornice: 1, rail: 1, blindWest: 518.6 },
@@ -96,74 +99,22 @@ const BEL = {
 };
 out.belair = BEL;
 
-// ---------------------------------------------------------------- Terrasse Jean-Monnet (roof of building 800, "la Banane")
-// Visual only (visual QA flon-03): the LOD2 roof triangles of 800 (no footprint, no collider) re-laid as stone paving
-// 0.1 m above the generic roof, parapets on the open edges, planters and benches along the deck's centre line
-// (from the OSM area way 363725084: the south edge is its first 15 points, the north edge the rest).
+// ---------------------------------------------------------------- Terrasse Jean-Monnet (the square on the roof of house 800, "la Banane")
+// Everything on it as measured in the laser points of 2025: jean_monnet.py → jean_monnet.json. The paving lies 0.12 m over the roof of the LOD2 model.
+out.terrace = { id: 800, name: 'Terrasse Jean-Monnet (roof of Rue de Genève 2–6, "la Banane")', ...JSON.parse(fs.readFileSync(new URL('jean_monnet.json', import.meta.url))) };
+
+// The Fnac, that house itself (fnac.json, fnac_letters.json). rest: what its fronts leave of the outline, left to right as seen from outside.
 {
-  const lodT = (await lod2ById([800])).get(800);
-  const up = lodT.filter((t) => {
-    const [a, b, c] = t.v, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    // (the shell over the covered ramp, up to 495.7 m, is not paving: see `shell`)
-    // (nor are the ceilings of the passages below, kind 2)
-    return t.kind !== 2 && Math.abs(n[1]) / Math.hypot(...n) > 0.9 && Math.max(a[1], b[1], c[1]) > 488 && Math.max(a[1], b[1], c[1]) < 494;
-  });
-  const osmT = [[-374, -842.62], [-368.98, -867.54], [-356.99, -863.4], [-350.07, -861.02], [-347.73, -864.22], [-346.31, -866.17], [-342.62, -863.01], [-332.76, -854.07], [-326.76, -848.62], [-316.71, -839.65], [-308.92, -831.26], [-306.56, -828.36], [-302.35, -822.75], [-295.69, -813.87], [-286.27, -800.08], [-290.89, -795.71], [-299.35, -802.76], [-307.26, -809.41], [-315.24, -814.9], [-317.05, -816.05], [-324.68, -820.91], [-328.94, -823.48], [-337.56, -828.05], [-347.63, -832.78], [-355.81, -835.83], [-357.55, -836.48]];
-  const heads = [];
-  out.terrace = {
-    id: 800, name: 'Terrasse Jean-Monnet (roof of Rue de Genève 2–6, "la Banane")',
-    tris: up.map((t) => t.v.flat().map((v) => +v.toFixed(2))),
-    south: osmT.slice(1, 15), north: [osmT[0], ...osmT.slice(15).reverse()],
-    // where other ways join the terrace outline at deck level: gaps in the railing. A join counts only when the
-    // joining way's next node is within 1.5 m of the paving (heightfield): the OSM joins of the Banane all come
-    // from 4.5–13 m below (stairs and the covered ramp under the deck), so the railing stays closed (QA flon-w12-03)
-    joins: await (async () => {
-      const { Heightfield } = await import('../../src/core/heightfield.js');
-      const hf = await Heightfield.load();
-      const deckY = Math.max(...up.flatMap((t) => t.v.map((p) => p[1])));
-      const roads = JSON.parse(fs.readFileSync(new URL('roads/roads.json', root)));
-      const T = roads.ways.find((w) => w.id === 363725084);
-      const nodes = new Map(T.nodes.map((n, i) => [n, [T.pts[2 * i], T.pts[2 * i + 1]]]));
-      const out = [];
-      for (const w of roads.ways) if (w.id !== T.id) w.nodes.forEach((n, i) => {
-        if (!nodes.has(n) || out.some((p) => p === nodes.get(n))) return;
-        const k = i > 0 ? i - 1 : i + 1;
-        if (k >= w.nodes.length) return;
-        if (Math.abs(hf.getHeight(w.pts[2 * k], w.pts[2 * k + 1]) - deckY) < 1.5) out.push(nodes.get(n));
-        else if (w.steps || w.kind === 'steps') heads.push(nodes.get(n));
-      });
-      return out;
-    })(),
-    heads, // stair heads on the outline (stairs from below; the railing closes them, the roads stairs end at the street)
-    // where the ceiling over the covered ramp at the SE side rises above the paving (it follows the ground below, up to w17
-    // 3.5 m too high): hidden as a part of 800 (centroids in this ring) and rebuilt as a wall from the ramp up to the deck
-    shell: (() => {
-      const hi = lodT.filter((t) => Math.max(...t.v.map((p) => p[1])) > 493.7);
-      if (!hi.length) return null;
-      const pts = hi.flatMap((t) => t.v.map((p) => [p[0], p[2]])).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-      const lo = [], hu = [];
-      for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-      for (const p of pts.slice().reverse()) { while (hu.length >= 2 && cr(hu[hu.length - 2], hu[hu.length - 1], p) <= 0) hu.pop(); hu.push(p); }
-      const hull = simplify([...lo.slice(0, -1), ...hu.slice(0, -1)], 0.1);
-      // buffered 0.4 m along the edge normals (convex, counter-clockwise from the monotone chain) so every triangle
-      // centroid of the shell falls inside
-      const B = 0.4, n = hull.length, en = hull.map((p, i) => { const q = hull[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l]; });
-      const sgn = cr(hull[0], hull[1], hull[2]) > 0 ? 1 : -1; // outward = right of travel for a ccw ring
-      const ring = hull.map((p, i) => {
-        const a = en[(i + n - 1) % n], b = en[i], m = [a[0] + b[0], a[1] + b[1]], ml = Math.hypot(...m) || 1, k = B / Math.max(0.3, (m[0] * b[0] + m[1] * b[1]) / ml);
-        return [+(p[0] + (sgn * m[0] / ml) * k).toFixed(2), +(p[1] + (sgn * m[1] / ml) * k).toFixed(2)];
-      });
-      return { ring, y0: +Math.min(...hi.flatMap((t) => t.v.map((p) => p[1]))).toFixed(2), top: +Math.max(...hi.flatMap((t) => t.v.map((p) => p[1]))).toFixed(2) };
-    })(),
-    // ways that run through the Banane under the deck (the covered ramp 363725083 from Rue de Genève up to the
-    // Escalier de Bel-Air): the building collider under the deck leaves them open
-    passages: (() => {
-      const roads = JSON.parse(fs.readFileSync(new URL('roads/roads.json', root)));
-      return roads.ways.filter((w) => [363725083, 992455337].includes(w.id)).map((w) => w.pts.map((v) => +v.toFixed(2)));
-    })(),
-  };
+  const f = JSON.parse(fs.readFileSync(new URL('fnac.json', import.meta.url))), l = JSON.parse(fs.readFileSync(new URL('fnac_letters.json', import.meta.url)));
+  const lines = [f.street, f.tip, f.slope, f.court, f.west].flatMap(({ p }) => p.slice(1).map((b, i) => [p[i], b]));
+  const off = (p, [a, b]) => { const u = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]) / (u[0] ** 2 + u[1] ** 2))); return Math.hypot(a[0] + u[0] * t - p[0], a[1] + u[1] * t - p[1]); };
+  f.rest = [];
+  for (const r of rings.filter((q) => q.id === 800)) {
+    const p = []; for (let i = 0; i < r.ring.length; i += 2) p.push([r.ring[i], r.ring[i + 1]]);
+    const s = p.reduce((q, a, i) => { const c = p[(i + 1) % p.length]; return q + a[0] * c[1] - c[0] * a[1]; }, 0) > 0;
+    p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.05 && ![0.05, 0.35, 0.65, 0.95].every((t) => lines.some((q) => off([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], q) < 0.35))) f.rest.push((s ? [b, a] : [a, b]).map((q) => q.map((v) => +v.toFixed(2)))); });
+  }
+  delete f.about; out.fnac = { id: 800, name: 'Fnac (Rue de Genève 6)', ...f, letters: { width: l.width, letters: l.letters } };
 }
 
 // ---------------------------------------------------------------- Interface Flon (Bernard Tschumi, 2001), building 901
@@ -191,31 +142,10 @@ out.belair = BEL;
     blocks: parts901.map((p) => ({ ring: p.ring, top: lowTop })),
     tower: { ring: hull, top: Math.max(...hi.map((p) => p[1])) },
   };
-  // the TL agency pavilion (footprint 919): glazed hall under a planted roof in green/white strips (Commons
-  // Agence_TL_Flon.jpg); generic box with a blurry orthophoto roof before (QA flon-w12-04)
-  {
-    const r = rings.filter((q) => q.id === 919).sort((a, b) => b.ring.length - a.ring.length)[0];
-    let pts = [];
-    if (r) for (let i = 0; i < r.ring.length; i += 2) pts.push([r.ring[i], r.ring[i + 1]]);
-    const t9 = (await lod2ById([919])).get(919);
-    if (!r) {
-      const v = t9.flatMap((t) => t.v).map((p) => [p[0], p[2]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-      const lo = [], up2 = [];
-      for (const p of v) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-      for (const p of v.slice().reverse()) { while (up2.length >= 2 && cr(up2[up2.length - 2], up2[up2.length - 1], p) <= 0) up2.pop(); up2.push(p); }
-      pts = [...lo.slice(0, -1), ...up2.slice(0, -1)];
-    }
-    { // convex hull (the footprint has a sliver notch; no way runs inside)
-      const v = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-      const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-      const lo = [], up2 = [];
-      for (const p of v) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-      for (const p of v.slice().reverse()) { while (up2.length >= 2 && cr(up2[up2.length - 2], up2[up2.length - 1], p) <= 0) up2.pop(); up2.push(p); }
-      pts = [...lo.slice(0, -1), ...up2.slice(0, -1)];
-    }
-    out.interface.pavilion = { id: 919, ring: simplify(pts, 0.4).map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]), top: +Math.max(...t9.flatMap((t) => t.v.map((p) => p[1]))).toFixed(2) };
-  }
+  // the TL agency pavilion (footprint 919): glazed hall under a planted roof (Commons Agence_TL_Flon.jpg). Outline of the
+  // roof as measured in SWISSIMAGE 2023 (the LOD2 body ends up to 4 m short of its west side), height of its west and east
+  // edge in the laser points of 2025
+  out.interface.pavilion = { id: 919, ring: [[-269.2, -705.3], [-265.0, -721.2], [-240.8, -714.9], [-243.8, -701.7]], top: 488, roof: [486.2, 488.0] };
 }
 
 // ---------------------------------------------------------------- Pont Chauderon: lifts + end pylons

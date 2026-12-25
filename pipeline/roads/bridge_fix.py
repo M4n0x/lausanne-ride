@@ -200,7 +200,8 @@ def postprocess(structures, ways, hf, report):
                         why.append(('deck', o.d['id']))
                         break
         # 2b) surveyed decks: no railing at an open end where the street is level beside it (it stood across the pavement)
-        if st.d.get('exact') and si not in closed:
+        # (where the photos show how the bridge is made, its railing runs from end to end)
+        if st.d.get('exact') and not st.d.get('finish') and si not in closed:
             shut = st.d.get('ends') or ['', '']
             for side in (-1, 1):
                 for k in (0, 1):

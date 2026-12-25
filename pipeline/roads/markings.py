@@ -42,8 +42,10 @@ import street  # noqa: E402
 import street_paint  # noqa: E402
 from common import OUT, RAW_OSM, r2  # noqa: E402
 from polyline import Line, flat  # noqa: E402
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'walls'))
+import ouchy  # noqa: E402
 
-WHITE, YELLOW, BLUE = 0, 1, 2
+WHITE, YELLOW, BLUE, CONCRETE = 0, 1, 2, 5
 CARRIAGEWAY = {'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service',
                'busway', 'primary_link', 'secondary_link', 'tertiary_link', 'trunk', 'trunk_link', 'road'}
 MAJOR = {'primary': 5, 'secondary': 4, 'tertiary': 3, 'primary_link': 4, 'secondary_link': 3, 'tertiary_link': 3,
@@ -472,9 +474,10 @@ def main():
     st['guessesDropped'] = len(gone)
     glyphs = [g for g in glyphs if id(g) not in gone]
 
+    lines = [l for l in lines if l[4] not in ouchy.WAYS]     # under the arch: src/world/underpass
     st['zebras'] = len(crossings)
-    out = {'version': 1, 'colours': ['white', 'yellow', 'blue', 'red', 'beige'], 'lines': lines, 'glyphs': glyphs, 'zebras': crossings,
-           'strips': street.survey()['strips'], 'centre': sorted(set(centre)), 'stats': dict(st)}
+    out = {'version': 1, 'colours': ['white', 'yellow', 'blue', 'red', 'beige', 'concrete'], 'lines': lines, 'glyphs': glyphs, 'zebras': crossings,
+           'strips': street.survey()['strips'] + [[wid, CONCRETE, *p] for wid, *p in street.survey()['slabs']], 'centre': sorted(set(centre)), 'stats': dict(st)}
     path = os.path.join(OUT, 'markings.json.gz')
     with open(path, 'wb') as f:
         f.write(gzip.compress(json.dumps(out, separators=(',', ':')).encode(), 9, mtime=0))

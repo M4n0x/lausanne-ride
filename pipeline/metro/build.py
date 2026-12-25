@@ -16,7 +16,7 @@ Output (all local metres, §3):
 
 Usage: .venv/bin/python pipeline/metro/build.py
 """
-import json, math, os, sys
+import json, math, os, subprocess, sys
 import numpy as np
 from pyproj import Transformer
 
@@ -59,7 +59,7 @@ _orig = np.fromfile(_ORIG, '<u2').reshape(1500, 1250) * 0.01 + 300 if os.path.ex
 
 
 def terrain_m2(x, z):
-    if _orig is None or not (110 < z < 240 and -475 < x < -425):
+    if _orig is None or not (4 < z < 240 and -475 < x < -405):   # up to the bridge over the Avenue Edouard-Dapples (w19): it had sunk 2 m there
         return terrain(x, z)
     u, v = (x + 1249) / 2, (z + 1499) / 2
     i, j = int(u), int(v)
@@ -377,9 +377,12 @@ def node_name(nid):
 #   x, z = middle of the door on the ground, n = (nx, nz) outward, W = opening. Kinds:
 #   door     glazed doors in a building front or a retaining wall (plate = [width, height] of cladding round them)
 #   edicule  the same in a free-standing concrete frame, depth = its length behind the doors
-#   lift     lift kiosk (style glass: Bessières; white: Riponne, Jordils), size = [across, deep]
-#   station  a whole glazed station building (ring); its doors are separate `door` entries
-#   shelter  open hall over two lifts (ring, lifts)
+#   lift     lift kiosk (style glass: Bessières; white: Riponne), size = [across, deep], roof = height of its top (m, laser), low = lower
+#            canopy round it [across from, to, out from, to, height]
+#   station  a whole building of its own (ring; side = glass | white, deck = sedum | white | dark, thick = roof edge, over = eaves,
+#            solid = 1: has a collider of its own); its doors are separate `door` entries
+#   shelter  open roof over lifts (ring: 1-2 and 0-3 are the long sides; lifts [x, z, turn from n]; posts per side), awning = lower glass canopy beside it [four corners, height]
+# roof of station and shelter = its top as measured: [height at (x, z) of the entry, rise per metre east, per metre south]
 #   totem    only the sign column
 # totem = [across, out] in the door's frame, or None. hide / open: footprint ids whose generic model / collider goes.
 V = lambda dx, dz: (dx / math.hypot(dx, dz), dz / math.hypot(dx, dz))
@@ -387,37 +390,44 @@ M2 = ['m2']
 ENTRANCES = [
     dict(name='Ouchy-Olympique', kind='door', x=-589.3, z=784.4, n=V(-.23, .97), W=3.2, sign='ouchy', totem=None, osm=[3218892759, 796231203]),
     dict(name='Ouchy-Olympique', kind='door', x=-581.9, z=744.6, n=V(-.977, -.212), W=2.6, totem=[-2.6, 1.0], osm=[3218893366, 796231201]),
-    dict(name='Jordils', kind='lift', style='white', x=-514.1, z=488.0, n=V(-.18, .98), size=[3.0, 2.2], totem=[-3.2, 1.6], osm=[12376293248, 44781669]),
-    dict(name='Délices', kind='edicule', x=-462.3, z=206.8, n=V(-.977, -.212), W=2.2, depth=2.4, totem=[2.2, -0.6], osm=[3218883261, 1086372822]),
-    dict(name='Délices', kind='edicule', x=-450.6, z=208.2, n=V(.977, .212), W=2.2, depth=2.4, totem=[-2.2, -0.6], osm=[3218868160, 1086906102]),
-    dict(name='Grancy', kind='station', x=-394.4, z=-88.5, n=V(-.977, -.212), top=3.3, hide=[1670], osm=[303529830], totem=None,
-         ring=[[-402.3, -66.1], [-395, -64.5], [-393.5, -71.2], [-391.1, -70.6], [-384.4, -100.4], [-387.2, -101], [-384.8, -112],
-               [-392.1, -113.4], [-395.2, -99.2], [-397.9, -99.8], [-404.2, -70.4], [-401.6, -69.4]]),
+    # the lift's house: white, flat roof rising to the north, closed but for the doors in its west wall (laser 2025: roof 400.4-400.9 m)
+    dict(name='Jordils', kind='station', x=-514.7, z=492.0, n=V(-.98, -.198), osm=[44781669], totem=None, solid=1, side='white', deck='white', thick=.3, over=.27,
+         roof=[400.63, .0158, -.0344], ring=[[-517.82, 497.94], [-513.85, 498.74], [-511.52, 487.22], [-515.49, 486.42]]),
+    dict(name='Jordils', kind='door', x=-516.34, z=490.6, n=V(-.98, -.198), W=2.2, totem=[4.2, 1.4], osm=[12376293248]),
+    dict(name='Grancy', kind='station', x=-394.4, z=-88.5, n=V(-.977, -.212), roof=[430.76, .0108, -.0443], hide_at=[[-394.4, -88.5]], osm=[303529830], totem=None,
+         ring=[[-402.3, -66.1], [-395, -64.5], [-393.5, -71.2], [-391.1, -70.6], [-384.4, -100.4], [-387.2, -101], [-384.34, -114.15],
+               [-391.64, -115.55], [-395.2, -99.2], [-397.9, -99.8], [-404.2, -70.4], [-401.6, -69.4]]),
     dict(name='Grancy', kind='door', x=-401.08, z=-85.2, n=V(-.977, -.212), W=2.4, totem=None, osm=[673613202, 957931313]),
     dict(name='Grancy', kind='door', x=-387.72, z=-85.5, n=V(.977, .212), W=2.4, totem=None, osm=[673613132, 957931312]),
     dict(name='Lausanne-Gare', kind='door', x=-347.3, z=-374.99, n=V(-.213, .977), W=3.4, canopy=1.6, totem=None, osm=[8498045911, 883870853]),
     dict(name='Lausanne-Gare', kind='door', x=-338.0, z=-372.97, n=V(-.213, .977), W=2.4, canopy=1.6, totem=None, osm=[3218862499, 1225364496]),
     dict(name='Lausanne-Gare', kind='door', x=-325.6, z=-370.27, n=V(-.213, .977), W=3.4, canopy=1.6, totem=[-3.0, 2.2], osm=[8220208766, 883870846]),
-    dict(name='Lausanne-Flon', kind='door', x=-266.9, z=-685.7, n=V(.218, -.976), W=4.6, sign='metro', totem=[4.0, 1.4], osm=[1420431313, 128555670]),
+    dict(name='Lausanne-Flon', kind='door', x=-265.8, z=-685.5, n=V(.218, -.976), W=4.6, sign='metro', totem=[4.0, 1.4], osm=[1420431313, 128555670]),
     dict(name='Lausanne-Flon', kind='door', x=-242.6, z=-708.1, n=V(.978, .21), W=3.2, plate=[13.3, 3.3], totem=[-3.4, 2.0], osm=[1420431456, 918230619]),
-    dict(name='Lausanne-Flon', kind='door', x=-262.72, z=-715.2, n=V(-.977, -.214), W=2.6, totem=[-3.0, 1.0], osm=[3368237799, 864196552]),
+    dict(name='Lausanne-Flon', kind='door', x=-266.45, z=-716.2, n=V(-.967, -.255), W=2.6, totem=[-3.0, 1.0], osm=[3368237799, 864196552]),
     dict(name='Lausanne-Flon', kind='edicule', x=-283.6, z=-786.7, n=V(-.71, .70), W=2.2, depth=1.8, totem=[2.4, 0.5], osm=[3224975670, 938961587]),
-    dict(name='Riponne - Maurice Béjart', kind='lift', style='white', x=-79.2, z=-955.95, n=V(.974, .228), size=[2.8, 4.8], totem=None, osm=[431520555, 342270997]),
-    dict(name='Riponne - Maurice Béjart', kind='lift', style='white', x=-76.6, z=-967.2, n=V(.974, .228), size=[3.0, 4.6], totem=None, osm=[431520556, 342270998]),
-    dict(name='Riponne - Maurice Béjart', kind='door', x=-113.3, z=-950.6, n=V(-.4, .917), W=2.8, plate=[8.6, 7.6], totem=None,
+    dict(name='Riponne - Maurice Béjart', kind='lift', style='white', x=-80.23, z=-956.01, n=V(.974, .228), size=[2.8, 4.2], roof=503.35, totem=None, osm=[431520555, 342270997]),
+    dict(name='Riponne - Maurice Béjart', kind='lift', style='white', x=-77.38, z=-967.36, n=V(.974, .228), size=[2.8, 4.1], roof=503.35, totem=None, osm=[431520556, 342270998]),
+    dict(name='Riponne - Maurice Béjart', kind='door', x=-113.1, z=-951.06, n=V(-.4, .917), W=2.8, totem=None,
          osm=[3491832610, 126797959, 53013896]),
     # platform-level door at the top of the steps 340412366, under the south end of the bridge
     dict(name='Bessières', kind='door', x=221.81, z=-731.16, n=V(-.674, .738), W=2.0, plate=[2.9, 4.2], totem=None, osm=[2377810782, 340412366]),
-    dict(name='Bessières', kind='lift', style='glass', x=228.75, z=-725.4, n=V(.735, -.678), size=[4.4, 2.4], totem=None, osm=[366998091, 1086374546]),
-    dict(name='Bessières', kind='lift', style='glass', x=242.0, z=-737.1, n=V(-.735, .678), size=[4.4, 2.4], totem=None, osm=[366998096, 1086374541]),
-    dict(name='Ours', kind='shelter', x=517.2, z=-776.3, n=V(.32, -.947), top=3.4, hide=[856], open=[856], totem=[-13.2, 2.0],
-         ring=[[506.6, -776.9], [508.3, -781.9], [528.7, -775.2], [527.1, -770.2]], lifts=[[524.1, -774.0], [512.0, -778.0]],
+    dict(name='Bessières', kind='lift', style='glass', x=227.81, z=-724.87, n=V(.735, -.678), size=[6.0, 3.0], roof=519.7, low=[-3.2, 4.2, -1.8, 1.75, 518.17], totem=None, osm=[366998091, 1086374546]),
+    dict(name='Bessières', kind='lift', style='glass', x=241.86, z=-737.1, n=V(-.735, .678), size=[6.0, 3.0], roof=519.7, low=[-4.2, 3.2, -1.8, 1.75, 518.17], totem=None, osm=[366998096, 1086374541]),
+    dict(name='Ours', kind='shelter', x=517.2, z=-776.3, n=V(.32, -.947), roof=[538.92, 0, 0], hide_at=[[517, -776]], open=True, totem=[-15.0, 2.0],
+         awning=[[508.31, -781.82], [531.35, -774.42], [532.02, -776.52], [508.98, -783.92], 537.25],
+         ring=[[506.75, -776.65], [508.45, -782.0], [529.2, -775.35], [527.5, -770.0]], lifts=[[524.1, -774.0], [512.0, -778.0]],
          osm=[239714490, 9954230621, 9954230617, 2474920350, 3476351510]),
-    # the hospital entrance (bicycle=yes) leads through the west wing to the two lifts inside: one door on the Rue du Bugnon
-    dict(name='CHUV', kind='door', x=575.24, z=-1328.3, n=V(-.99, -.141), W=4.6, sign='metro', totem=[-3.6, 1.6],
+    # the hospital entrance (bicycle=yes) leads through the west wing to the two lifts inside: one door on the Rue du Bugnon, where the path
+    # from the street goes in under the tower, south of the wall of the terrace (laser, photo, OSM 914189478)
+    dict(name='CHUV', kind='door', x=574.15, z=-1320.6, n=V(-.99, -.141), W=4.2, sign='metro', totem=[-3.6, 1.6],
          osm=[14184660814, 2490059822, 2498456320, 2498456323]),
-    dict(name='CHUV', kind='door', x=589.1, z=-1377.45, n=V(.12, -.99), W=2.2, totem=None, osm=[14184618331, 1559271783]),
-    dict(name='CHUV', kind='door', x=601.1, z=-1375.75, n=V(.08, -.996), W=2.6, totem=[-2.2, 2.0], osm=[14184618334, 1559273834]),
+    # (the house there was what the laser sees of the hall; since the terrace on it is ground (terrain/tops_places.json h198) there is none)
+    # the hall over the tracks on the north side: glass front to the sunken forecourt, flat dark roof with a white edge at 583.1 m
+    dict(name='CHUV', kind='station', x=596.5, z=-1378.0, n=V(.0506, -.9987), solid=1, deck='dark', thick=.45, over=.12, roof=[583.16, 0, 0],
+         totem=None, osm=[315778170, 315778171], ring=[[588.08, -1381.45], [606.23, -1380.03], [605.43, -1372.39], [587.72, -1374.25]]),
+    dict(name='CHUV', kind='door', x=590.27, z=-1381.28, n=V(.078, -.997), W=2.6, totem=None, osm=[14184618331, 1559271783]),
+    dict(name='CHUV', kind='door', x=601.44, z=-1380.41, n=V(.078, -.997), W=2.6, totem=[-3.4, 0.45], osm=[14184618334, 1559273834]),
     # m1 only (sign columns, positions of the w7 build)
     dict(name='Vigie', kind='totem', lines=['m1'], x=-743.94, z=-818.74, n=(-.43, .903), osm=[380845836]),
     dict(name='Vigie', kind='totem', lines=['m1'], x=-804.16, z=-846.58, n=(-.441, .897), osm=[973818111]),
@@ -425,19 +435,77 @@ ENTRANCES = [
 # Open stairs and ramps cut into the ground (metro and underpasses): wells.py
 
 
+def read_footprints(b, struct):
+    """[(id, ring)] of footprints.bin (format: src/world/buildings/colliders.js)"""
+    assert b[:4] == b'CMF1'
+    out, o = [], 8
+    for _ in range(struct.unpack_from('<I', b, 4)[0]):
+        i, _lo, _hi, n = struct.unpack_from('<IffI', b, o)
+        q = struct.unpack_from(f'<{2 * n}f', b, o + 16)
+        out.append((i, list(zip(q[::2], q[1::2]))))
+        o += 16 + 8 * n
+    return out
+
+
+def house_at(x, z, _f={}):
+    """footprint id of the generic house over (x, z): the numbers move with every build of the houses"""
+    if not _f:
+        import gzip
+        import struct
+        b = gzip.open(os.path.join(ROOT, 'public/data/buildings/footprints.bin.gz')).read()
+        _f['rings'] = read_footprints(b, struct)
+    for i, ring in _f['rings']:
+        c = False
+        for (ax, az), (bx, bz) in zip(ring, ring[1:] + ring[:1]):
+            if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
+                c = not c
+        if c:
+            return i
+    return None
+
+
+def houses(e, d):
+    """hide_at (places) -> hide (numbers), open=True -> the same without collider"""
+    ids = [i for i in (house_at(*q) for q in e.get('hide_at', [])) if i is not None]
+    if len(ids) < len(e.get('hide_at', [])):   # an outline changed: name a place well inside the house (test/metro.test.js looks for it)
+        print(f"  {e['name']}: no house at {e['hide_at']}", file=sys.stderr)
+    if ids:
+        d['hide'] = ids
+        if e.get('open'):
+            d['open'] = ids
+
+
+def game_ground(points):
+    """Ground heights as the game has them: cut along the walls, unlike the bare grid of `terrain` (a door beside a wall stood 3 m up)"""
+    r = subprocess.run(['node', os.path.join(ROOT, 'pipeline/metro/ground.mjs')], input=json.dumps(points), capture_output=True, text=True, cwd=ROOT, check=True)
+    return json.loads(r.stdout)
+
+
+SILL_AT = (0, 1.0, 1.5, 2.0)
+
+
+def sill(y):
+    """Height of a threshold from the ground SILL_AT m further out than the pavement in front of the door. Where a wall's grid cell still leaks
+    through there (more than 1.5 m over the ground 2 to 3 m out: report 20, a door 3 m up in the front) the ground further out counts."""
+    far = sorted(y[1:])[1]
+    return far if y[0] > far + 1.5 else y[0]
+
+
 def entrances():
     out = []
-    for e in ENTRANCES:
+    far_out = lambda e: {'lift': e.get('size', [0, 0])[1] / 2 + 1.0, 'door': 1.0, 'edicule': 1.0}.get(e['kind'], 0)
+    ground = game_ground([[e['x'] + e['n'][0] * d, e['z'] + e['n'][1] * d] for e in ENTRANCES for d in ([far_out(e) + q for q in SILL_AT] if far_out(e) else [0] * 4)])
+    for k, e in enumerate(ENTRANCES):
         nx, nz = e['n']
         x, z = e['x'], e['z']
         d = dict(name=e['name'], lines=e.get('lines') or (['m1', 'm2'] if e['name'] == 'Lausanne-Flon' else M2), kind=e['kind'],
                  x=x, z=z, heading=round(math.atan2(nx, -nz), 3))
-        out_d = {'lift': e.get('size', [0, 0])[1] / 2 + 0.8, 'door': 1.0, 'edicule': 0.8}.get(e['kind'], 0)
-        ys = [terrain(x + nx * out_d - nz * a, z + nz * out_d + nx * a) for a in ((-0.8, 0, 0.8) if out_d else (0,))]
-        d['y'] = round(max(ys) if out_d else ys[0], 2)
-        for k in ('W', 'size', 'depth', 'style', 'plate', 'canopy', 'sign', 'totem', 'ring', 'lifts', 'top', 'hide', 'open', 'osm'):
+        d['y'] = round(sill(ground[4 * k:4 * k + 4]), 2)
+        for k in ('W', 'size', 'depth', 'style', 'plate', 'canopy', 'sign', 'totem', 'ring', 'lifts', 'posts', 'roof', 'low', 'awning', 'side', 'deck',
+                  'thick', 'over', 'solid', 'osm'):
             if e.get(k) is not None:
                 d[k] = e[k]
+        houses(e, d)
         out.append(d)
     return out
 
@@ -449,18 +517,20 @@ def stairwells():
         L = math.hypot(bx - ax, bz - az)
         tx, tz = (bx - ax) / L, (bz - az) / L
         ya, yb = terrain(ax - tx * .3, az - tz * .3), terrain(bx + tx * .3, bz + tz * .3)
+        ya = w.get('y', ya)
         ya = base.setdefault(w.get('group', id(w)), ya)  # cuts that join share the level of the first one's top
         prof = [[u, round(yb if q == 'b' else ya - q, 2)] for u, q in w['prof']]
         # ground beside the cut (guards, wall tops, hole ceiling), every ~2 m on both sides
         n = max(2, math.ceil(L / 2))
-        rim = [[round(L * k / n, 2)] + [round(terrain(ax + tx * L * k / n - tz * sd * (w['w'] / 2 + .5), az + tz * L * k / n + tx * sd * (w['w'] / 2 + .5)), 2)
+        rim = [[0, ya, ya], [round(L, 2), ya, ya]] if 'y' in w else [[round(L * k / n, 2)] + [round(terrain(ax + tx * L * k / n - tz * sd * (w['w'] / 2 + .5), az + tz * L * k / n + tx * sd * (w['w'] / 2 + .5)), 2)
                 for sd in (-1, 1)] for k in range(n + 1)]
-        d = dict(name=w['name'], lines=[] if w.get('underpass') else M2, a=w['a'], b=w['b'], w=w['w'], y=round(ya, 2),
+        d = dict(name=w['name'], lines=[] if w.get('underpass') else w.get('lines') or M2, a=w['a'], b=w['b'], w=w['w'], y=round(ya, 2),
                  drop=round(ya - min(p[1] for p in prof), 2), prof=prof, rim=rim)
-        for k in ('underpass', 'group', 'part', 'steps', 'cover', 'head', 'ends', 'guard', 'gh', 'gaps', 'doors', 'pass', 'rails', 'esc', 'lane', 'canopy',
-                  'roof', 'skylight', 'totem', 'hide', 'open', 'ways', 'osm'):
+        for k in ('underpass', 'group', 'part', 'steps', 'cover', 'head', 'ends', 'guard', 'gh', 'gaps', 'doors', 'pass', 'rails', 'esc', 'lane', 'enter', 'cut', 'canopy',
+                  'roof', 'skylight', 'totem', 'glaze', 'ways', 'osm'):
             if w.get(k) is not None:
                 d[k] = w[k]
+        houses(w, d)
         # the ground dips below the ceiling inside the covered end (Riponne: the DTM has the old ramp): cut it too
         if d.get('cover', L) < L and any(
                 terrain(ax + tx * u - tz * v, az + tz * u + tx * v) < prof[-1][1] + w.get('head', 2.7)
@@ -519,6 +589,53 @@ def wall_gaps(lines, roads):
     return gaps
 
 
+MAST_EVERY, MAST_NEAR, MAST_FAR, MAST_KERB = 32, 2.1, 12.5, .35    # m: along the track; from its middle (a tram is 1.33 m wide on each side); behind a kerb
+
+
+def tram_masts(lines, roads):
+    """track['masts'] = [[s, m to the right], ...]: on the outer side of its track, at the first place clear of every carriageway and house, up to 12 m
+    along the track from where it is due. At a fixed 3.3 m from the track 53 of 57 stood in a lane (w19)."""
+    sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'roads'))
+    import street
+    from shapely import STRtree
+    from shapely.geometry import Point, Polygon
+    NO = ('footway', 'path', 'steps', 'pedestrian', 'platform', 'elevator', 'cycleway')
+    solid = [street.outline(w) for w in roads['ways'] if w['kind'] not in NO and not w.get('area') and not w.get('tunnel') and not w.get('bridge')]
+    for el in json.load(open(os.path.join(ROOT, 'data-raw/osm/osm.json')))['elements']:
+        if el['type'] == 'way' and 'building' in el.get('tags', {}) and len(el.get('geometry', [])) > 3:
+            solid.append(Polygon([to_local(p['lat'], p['lon']) for p in el['geometry']]).buffer(0))
+    tree = STRtree(solid)
+    free = lambda x, z: not len(tree.query(Point(x, z), predicate='dwithin', distance=MAST_KERB))
+    for L in lines:
+        if L['kind'] != 'tram':
+            continue
+        P = [np.array(t['pts']).reshape(-1, 3) for t in L['tracks']]
+        for k, t in enumerate(L['tracks']):
+            p, o = P[k], P[1 - k]
+            s = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))]
+            seen = np.array(t['flags']) & 9 == 9
+            t['masts'], left = [], 0
+            for due in np.arange(math.ceil(s[seen][0] / MAST_EVERY) * MAST_EVERY, s[seen][-1], MAST_EVERY):
+                best = None
+                for d in (0, 4, -4, 8, -8, 12, -12):
+                    if not s[seen][0] <= due + d < s[seen][-1] - 1:
+                        continue
+                    (x, z), (u, v) = [[np.interp(due + d + e, s, p[:, c]) for c in (0, 1)] for e in (0, 1)]
+                    rx, rz = z - v, u - x
+                    rx, rz = rx / math.hypot(rx, rz), rz / math.hypot(rx, rz)
+                    q = o[np.argmin(np.hypot(o[:, 0] - x, o[:, 1] - z))]
+                    side = -1 if (q[0] - x) * rx + (q[1] - z) * rz > 0 else 1
+                    for a in np.arange(MAST_NEAR, MAST_FAR if best is None else best[0] - abs(d) / 4, .1):
+                        if free(x + rx * side * a, z + rz * side * a):
+                            best = (a + abs(d) / 4, float(due + d), round(float(side * a), 2))
+                            break
+                if best:
+                    t['masts'].append([best[1], best[2]])
+                else:
+                    left += 1
+            print(L['id'], k, 'masts', len(t['masts']), 'no place for', left, 'across', [m[1] for m in t['masts']])
+
+
 def seg_x(a, b):
     x1, z1, x2, z2 = a; x3, z3, x4, z4 = b
     d = (x1 - x2) * (z3 - z4) - (z1 - z2) * (x3 - x4)
@@ -547,6 +664,7 @@ def main():
         for k, tr in enumerate(tracks):
             print(L['id'], k, 'len %.0f m' % tr['s'], 'pts', len(tr['flags']), 'stops', [q['name'] for q in tr['stops']][:4], '…')
     roads = json.load(open(os.path.join(ROOT, 'public/data/roads/roads.json')))
+    tram_masts(out_lines, roads)
     ent = entrances()
     gaps = wall_gaps(out_lines, roads)
     print('wall gaps (bridges over open track):', gaps)

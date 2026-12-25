@@ -59,10 +59,18 @@ test('polish: the Escaliers du Marché go under Rue Pierre-Viret, which stays le
   const near = (y, want, what) => assert.ok(Math.abs(y - want) < 0.25, `${what} at ${y.toFixed(2)} m, not ${want}`);
   near(h(17.5, -904.9), 509.03, 'landing');
   near(h(26.4, -915.9), 510.6, 'foot of the open stair');
-  for (const [x, z] of [[21.5, -912], [22.5, -908], [23.3, -905.6], [24.5, -901]]) near(h(x, z), 512.95, `street (${x}, ${z})`);
+  for (const [x, z] of [[21.5, -912], [22.5, -908], [23.3, -905.6], [24.5, -901], [24, -912], [25.5, -911.5], [23, -914]]) near(h(x, z), 512.95, `street (${x}, ${z})`);
   const { parseWalls, WALLS_FILE } = await import('../src/world/walls/format.js');
   const tun = parseWalls(await loadJSON(WALLS_FILE)).find((w) => w.id === 'barrel-5119059');
   assert.ok(tun, 'the passage is an open tunnel');
   near(tun.pts[0].yb, 509.15, 'its floor, west'); near(tun.pts.at(-1).yb, 510.4, 'its floor, east');
   assert.ok(tun.open[1] >= 2.1, `headroom ${tun.open[1]} m`);
+});
+
+test('polish: the ground on top of a wall stays up, the street at its foot does not pull it down (w19)', () => {
+  // x, z, laser points of 2025; paths and squares along the top of a wall lay 1.5 to 6.6 m too low, on the level of the street below
+  const P = [[111, -1487, 571.6], [873, -1259, 585.9], [867, -1213, 584.7], [339, -1073, 523.6], [901, -775, 562.0], [-909, -659, 480.0], [-873, -567, 465.1], [965, -451, 542.7], [31, -371, 469.3], [129, -249, 465.9],
+    [-213, -199, 447.0], [-167, -177, 447.0], [127, -139, 462.5], [-169, -53, 434.8], [189, 49, 456.2], [157, 383, 422.8], [113, 523, 420.6], [587, 595, 414.4]];
+  const low = P.filter(([x, z, y]) => Math.abs(h(x, z) - y) > 0.5).map(([x, z, y]) => `(${x}, ${z}) at ${h(x, z).toFixed(1)}, surveyed ${y}`);
+  assert.deepEqual(low, []);
 });

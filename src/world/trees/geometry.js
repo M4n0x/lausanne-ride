@@ -22,6 +22,8 @@ const SPECIES = [
   { bark: 'cedar', trunk: 0.034, limbs: 12, cards: 340, card: 0.13, wide: 0.6, radius: (t) => (1 - t) ** 0.5 * (0.75 + 0.25 * Math.sin(t * 19)), tiers: 7 },
   // recently planted: thin stem, small airy crown with sky through it
   { bark: 'flaky', leaf: 3, trunk: 0.02, limbs: 5, clumps: 17, cards: 190, card: 0.055, wide: 0.45, radius: (t) => bell(t, 0.42, 1.65) },
+  // cypress, columnar yew, thuja: a dense dark column down to the ground (w19)
+  { bark: 'furrow', leaf: 6, trunk: 0.02, limbs: 4, clumps: 44, cards: 420, card: 0.062, wide: 0.3, radius: (t) => bell(t, 0.34, 1.46) },
 ].map((s, i) => ({ ...s, base: CROWN_BASE[i], leaf: s.leaf ?? i }));
 export const VARIANTS = 2;
 
@@ -257,3 +259,29 @@ export const createModels = (lod) =>
     const g = model(Math.floor(i / VARIANTS), lod, i % VARIANTS);
     return base ? raise(g, base) : g;
   }));
+
+/** Directions a crown is seen from (viewOrders). */
+export const SIDES = 6;
+/** Which of them the camera at local (x, z) from the stem is nearest to. */
+export const sideOf = (x, z) => (Math.round(Math.atan2(z, x) / (2 * Math.PI) * SIDES) + SIDES) % SIDES;
+
+/**
+ * The triangles of a model in SIDES orders, one after the other (w19): leaves on the camera's side first, seen from a little below. Behind them
+ * the graphics card finds the place taken and does not shade it. The nearest leaf wins either way: same picture.
+ */
+export function viewOrders(g) {
+  const I = g.index.array, P = g.attributes.position.array, leaf = g.attributes.leaf.array, parts = [];
+  for (let t = 0; t < I.length;) {
+    const n = leaf[I[t]] > 0.5 ? 6 : 3, c = [0, 0, 0];             // a leaf card is two triangles
+    for (let k = 0; k < n; k++) for (let e = 0; e < 3; e++) c[e] += P[I[t + k] * 3 + e] / n;
+    parts.push({ t, n, c }); t += n;
+  }
+  const out = new Uint32Array(I.length * SIDES);
+  for (let s = 0, o = 0; s < SIDES; s++) {
+    const a = s / SIDES * 2 * Math.PI, x = Math.cos(a), z = Math.sin(a);
+    for (const p of parts) p.key = p.c[0] * x + p.c[2] * z - 0.15 * p.c[1];
+    parts.sort((p, q) => q.key - p.key);
+    for (const p of parts) for (let k = 0; k < p.n; k++) out[o++] = I[p.t + k];
+  }
+  return out;
+}

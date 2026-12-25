@@ -80,11 +80,25 @@
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
  },
+ "barbare": {
+  "source": "https://www.lebarbare.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
  "bata": {
   "source": "https://commons.wikimedia.org/wiki/File:Bata.svg",
   "kind": "Wikimedia Commons",
   "licence": "Public domain (Commons tag); trademark of the owner",
   "retrieved": "2026-12-23"
+ },
+ "bavaria": {
+  "source": "https://labavaria.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
  },
  "bcv": {
   "source": "https://commons.wikimedia.org/wiki/File:Banque_Cantonale_Vaudoise_logo.svg",
@@ -116,11 +130,25 @@
   "licence": "Public domain (Commons tag); trademark of the owner",
   "retrieved": "2026-12-23"
  },
+ "bleu-lezard": {
+  "source": "https://bleu-lezard.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
  "blue-tomato": {
   "source": "https://www.blue-tomato.com/fr-CH/ (inline SVG of the page header)",
   "kind": "official site",
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
+ },
+ "bo7": {
+  "source": "http://labossette.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
  },
  "bolia": {
   "source": "https://www.bolia.com/layout/svg/icon-bolia-logo-simple-white.svg",
@@ -147,6 +175,12 @@
   "retrieved": "2026-12-23",
   "changes": "\"BOSS\" only, as on the stores"
  },
+ "brasseurs": {
+  "source": "https://www.les-brasseurs.ch/site/fr/lausanne/accueil/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24"
+ },
  "bucherer": {
   "source": "https://www.bucherer.com/static/img/svg/bucherer_logo.svg",
   "kind": "official site",
@@ -164,6 +198,12 @@
   "kind": "Wikimedia Commons",
   "licence": "Public domain (Commons tag); trademark of the owner",
   "retrieved": "2026-12-23"
+ },
+ "cafe-romand": {
+  "source": "https://www.cafe-romand.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24"
  },
  "calida": {
   "source": "https://www.calida.com (inline SVG of the page header)",
@@ -183,6 +223,19 @@
   "licence": "Public domain (Commons tag); trademark of the owner",
   "retrieved": "2026-12-23",
   "changes": "wordmark only, without the four small language lines"
+ },
+ "chandeleur": {
+  "source": "https://www.lachandeleur.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24"
+ },
+ "chez-mario": {
+  "source": "https://www.chezmario.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
  },
  "chicoree": {
   "source": "https://chicoree.ch/static/img/logo-chicoree-green.svg",
@@ -220,6 +273,13 @@
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
  },
+ "couronne-dor": {
+  "source": "https://www.couronnedor.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
  "credit-agricole": {
   "source": "https://commons.wikimedia.org/wiki/File:Cr%C3%A9dit_Agricole_2020_logo.svg",
   "kind": "Wikimedia Commons",
@@ -237,6 +297,12 @@
   "kind": "official site",
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
+ },
+ "d-club": {
+  "source": "https://dclub.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24"
  },
  "denner": {
   "source": "https://commons.wikimedia.org/wiki/File:Denner_Logo_2014.svg",
@@ -345,6 +411,20 @@
   "licence": "Public domain (Commons tag); trademark of the owner",
   "retrieved": "2026-12-23"
  },
+ "grandes-roches": {
+  "source": "https://lesgrandesroches.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
+ "great-escape": {
+  "source": "https://www.the-great.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
  "hermes": {
   "source": "https://commons.wikimedia.org/wiki/File:Hermes_wordmark.svg",
   "kind": "Wikimedia Commons",
@@ -406,6 +486,13 @@
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
  },
+ "java": {
+  "source": "https://www.lejava.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
  "jld": {
   "source": "https://www.jeanlouisdavid.com/_next/static/media/JLD-logo-negative-v2.a22b884c.svg",
   "kind": "official site",
@@ -436,6 +523,12 @@
   "kind": "official site",
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
+ },
+ "king-size": {
+  "source": "own drawing after the sign of the King Size Pub",
+  "kind": "own drawing",
+  "licence": "CC0 (the drawing); trademark of the owner",
+  "retrieved": "2026-12-24"
  },
  "kookai": {
   "source": "https://www.kookai.com (inline SVG of the page header)",
@@ -468,11 +561,24 @@
   "licence": "Public domain (Commons tag); trademark of the owner",
   "retrieved": "2026-12-23"
  },
+ "lacustre": {
+  "source": "https://www.thelacustre.com",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
  "laderach": {
   "source": "https://laderach.com/static/version1793779748/frontend/Laederach/Hyva/en_US/images/logo.svg",
   "kind": "official site",
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
+ },
+ "lapin-vert": {
+  "source": "https://www.lapinvert.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24"
  },
  "lebara": {
   "source": "https://www.lebara.ch/resources/brand/logo.svg",
@@ -676,6 +782,13 @@
   "licence": "Public domain (Commons tag); trademark of the owner",
   "retrieved": "2026-12-23"
  },
+ "pointu": {
+  "source": "https://www.le-pointu.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
  "polestar": {
   "source": "https://commons.wikimedia.org/wiki/File:Polestar_logo_2020.svg",
   "kind": "Wikimedia Commons",
@@ -712,6 +825,12 @@
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
  },
+ "riviera": {
+  "source": "https://www.brasserieriviera.com",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24"
+ },
  "salt": {
   "source": "https://www.salt.ch/sites/default/files/svg/2022-08/Salt_Logo_Black.svg",
   "kind": "official site",
@@ -723,6 +842,12 @@
   "kind": "official site",
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
+ },
+ "simplon": {
+  "source": "own drawing after the four arches of the Café du Simplon",
+  "kind": "own drawing",
+  "licence": "CC0 (the drawing); trademark of the owner",
+  "retrieved": "2026-12-24"
  },
  "snipes": {
   "source": "https://commons.wikimedia.org/wiki/File:Snipes_logo.svg",
@@ -785,6 +910,13 @@
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
  },
+ "terrasse-ouchy": {
+  "source": "https://www.terrasse-ouchy.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
  "tesla": {
   "source": "https://commons.wikimedia.org/wiki/File:Tesla,_Inc._-_Logo_(black_script_version).svg",
   "kind": "Wikimedia Commons",
@@ -797,6 +929,13 @@
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23",
   "changes": "traced from the bitmap (potrace)"
+ },
+ "tibits": {
+  "source": "https://www.tibits.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
  },
  "tissot": {
   "source": "https://www.tissotwatches.com (inline SVG of the page header)",
@@ -834,6 +973,19 @@
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
  },
+ "vieil-ouchy": {
+  "source": "https://www.vieilouchy.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24"
+ },
+ "vieux-lausanne": {
+  "source": "https://www.vieux-lausanne.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
+ },
  "visilab": {
   "source": "https://www.visilab.ch/assets/VISILAB_Logo.svg",
   "kind": "official site",
@@ -845,6 +997,13 @@
   "kind": "official site",
   "licence": "no open licence; trademark (and possibly copyright) of the owner",
   "retrieved": "2026-12-23"
+ },
+ "white-horse": {
+  "source": "https://whitehorse.ch/",
+  "kind": "official site",
+  "licence": "no open licence; trademark (and possibly copyright) of the owner",
+  "retrieved": "2026-12-24",
+  "changes": "traced from the bitmap (pipeline/signs/trace_logo.py)"
  },
  "wir": {
   "source": "https://commons.wikimedia.org/wiki/File:Wirbank_logo.svg",

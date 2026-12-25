@@ -7,7 +7,9 @@ import zlib from 'node:zlib';
 import { buildLakeside, colliderShapes } from '../src/world/hero-lakeside/models.js';
 import { registerColliders } from '../src/world/hero-lakeside/colliders.js';
 import { MATS, PBR, DATA_FILE } from '../src/world/hero-lakeside/layout.js';
-import { inside } from '../src/world/hero-lakeside/kit.js';
+import { inside, localFrame } from '../src/world/hero-lakeside/kit.js';
+import { TH, thaiColumns } from '../src/world/hero-lakeside/thai.js';
+import { HOUSES } from '../src/ui/report/places.js';
 import { parseFootprints } from '../src/world/buildings/colliders.js';
 
 const pub = (p) => new URL(`../public/data/${p}`, import.meta.url);
@@ -28,10 +30,10 @@ function distToRing(ring, x, z) {
 }
 const byKey = Object.fromEntries(built.sites.map((s) => [s.site.key, s]));
 
-test('data: five sites, small file, hidden ids exist in the footprints', () => {
-  assert.deepEqual(data.sites.map((s) => s.key).sort(), ['anglaise', 'haldimand', 'mcba', 'mudac', 'museum']);
+test('data: six sites, small file, hidden ids exist in the footprints', () => {
+  assert.deepEqual(data.sites.map((s) => s.key).sort(), ['anglaise', 'haldimand', 'mcba', 'mudac', 'museum', 'thai']);
   assert.ok(fs.statSync(pub(DATA_FILE)).size < 100_000);
-  assert.deepEqual(built.ids.sort((a, b) => a - b), [1216, 1760, 2540, 2752, 2778]);
+  assert.deepEqual(built.ids.sort((a, b) => a - b), [1216, 1760, 2540, 2723, 2752, 2778]);
   for (const id of built.ids) assert.ok(footprints.some((f) => f.id === id), `footprint ${id} missing`);
   for (const s of data.sites) assert.ok(Number.isFinite(s.center[0]) && s.radius > 0 && s.nearDist > 50, s.key);
 });
@@ -96,7 +98,7 @@ test('PBR sets exist with source.json and CC0 / own-work licence', () => {
 
 test('colliders: columns, cauldron, stele, church plan and buttresses; registered through the world API', async () => {
   const shapes = colliderShapes(data, ground);
-  assert.equal(shapes.filter((s) => s.circle).length, 9); // 8 columns + the cauldron
+  assert.equal(shapes.filter((s) => s.circle).length, 10); // 8 columns + the cauldron, the plate at the Thai pavilion
   assert.ok(shapes.some((s) => s.id.endsWith(':stele')));
   assert.ok(shapes.some((s) => s.id.endsWith(':plan')));
   for (const s of shapes) {
@@ -132,3 +134,24 @@ test('MCBA: brick fins in relief on the plaza side, blind trackside wall, collid
   assert.ok(shapes.some((q) => q.id.endsWith(':body')) && shapes.filter((q) => q.id.includes(':entrance')).length === 3);
 });
 
+
+test('Pavillon thaïlandais: open hall on twelve columns under two crossing roofs of orange tiles and a gold spire, after laser and photos (report 85)', () => {
+  const site = data.sites.find((s) => s.key === 'thai'), LF = localFrame(site.frame.ox, site.frame.oz, site.frame.deg), { near, far } = byKey.thai;
+  const pts = Object.entries(near.parts).flatMap(([m, p]) => { const o = []; for (let i = 0; i < p.pos.length; i += 9) o.push({ m, c: p.col.slice(i, i + 3), v: [0, 3, 6].map((j) => { const [a, b] = LF.L(p.pos[i + j], p.pos[i + j + 2]); return [a, p.pos[i + j + 1] - site.g, b]; }) }); return o; });
+  // laser 2025: lower eave 4.0 m over the court and 3.75 m from the centre, ridges at 7.1 (3.3 m out) and 8.0 m; the spire goes on above its last point at 12.3 m
+  const top = (a, b, r = 0.2) => Math.max(...pts.flatMap((t) => t.v.filter((p) => Math.hypot(p[0] - a, p[2] - b) < r).map((p) => p[1])));
+  for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { assert.ok(Math.abs(top(a * 2.3, b * 2.3) - 7.1) < 0.2, `outer ridge ${top(a * 2.3, b * 2.3)}`); assert.ok(Math.abs(top(a * 1.4, b * 1.4) - 8.05) < 0.25, `inner ridge ${top(a * 1.4, b * 1.4)}`); }
+  const tiles = pts.filter((t) => t.m === 'marble' && t.c[0] > 3 * t.c[2] && t.c[1] > 0.1 && t.c[0] > 0.25), low = tiles.flatMap((t) => t.v).filter((p) => p[1] < 5.1);
+  assert.ok(tiles.length > 5000, `${tiles.length} triangles of tiles`); assert.ok(Math.abs(Math.min(...low.map((p) => p[1])) - 4.05) < 0.1); assert.ok(Math.max(...low.map((p) => Math.abs(p[0]))) < 3.85);
+  assert.ok(top(0, 0) > 15 && top(0, 0) < 15.6);
+  // the hall is open: between the columns nothing stands over the railings and their posts and under the arches
+  const inHall = pts.filter((t) => t.v.every((p) => p[1] > 2.07 && p[1] < 2.6) && t.v.every((p) => thaiColumns().every(([a, b]) => Math.hypot(p[0] - a, p[2] - b) > 0.25)));
+  assert.equal(inHall.length, 0); assert.equal(thaiColumns().length, 12);
+  assert.ok(near.triangles < 27_000 && far.triangles < 2_600, `${near.triangles} / ${far.triangles}`);
+  // one cannot ride through base, columns and steps; the court in front of the steps is free, and "Go to" leads there
+  const solid = colliderShapes(data, ground).filter((s) => s.id.startsWith('hero-lakeside:thai:')), hit = (a, b) => { const [x, z] = LF.W(a, b); return solid.some((s) => (s.ring ? inside(Array.from({ length: s.ring.length / 2 }, (_, i) => [s.ring[2 * i], s.ring[2 * i + 1]]), x, z) : Math.hypot(x - s.circle[0], z - s.circle[1]) < s.circle[2])); };
+  for (const [a, b] of [...thaiColumns(), [0, 3.1], [0, 4.2], [4.3, 0], [-4.3, 0]]) assert.ok(hit(a, b), `${a}, ${b}`);
+  for (const b of [5, 6, 7, 8]) assert.ok(!hit(0, b));
+  const place = HOUSES.find((h) => h[0] === 'Pavillon thaïlandais'), [a, b] = LF.L(place[2], place[3]); assert.ok(Math.abs(a) < 2 && b > 5 && b < 8.5);
+  assert.ok(TH.floor > 0.5);
+});

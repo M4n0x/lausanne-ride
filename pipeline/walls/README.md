@@ -32,6 +32,8 @@ from the way, up to 3 m off. Before this, those steps were drawn as rows of grou
   its high side and those below on its low side. Two ways that leave no room between them lose at most half of
   `CLIFF_PINCH` each. Where a way crosses the step there is no wall, except under a bridge.
 - **Under the end of a bridge** the step is the abutment: the wall stops `DECK_THICK` below the deck (`deck_level`).
+- **On a bridge** no wall (`under_decks`, w19): traced round the abutment, it ends where the ground comes up to the deck. Before, one stood across
+  the street on Pont Chauderon.
 - **In a square** only a step of `CLIFF_SQUARE` or more gets a wall (the plaza over the shops at Place de l'Europe).
 - `MAX_H` is 14 m (was 6): the top is read close behind the face, so only a real step gets a tall wall.
 - `NOT_WALLS`: slopes that look like a wall in the survey but have none (Escaliers du Marché).
@@ -56,6 +58,9 @@ wall may stand `MAPPED_CLEAR` m from its edge: the concrete wall along the cycle
   along the edge of an open stair or ramp to the m2 (`off_metro_wells`; the pits are metro.json `stairwells`, so a new layout of the
   entrances needs `rebuild.sh ground` after `city`). The ramp at Jordils had a wall of 44 m in it, which stopped the bicycle.
 
+**Chemin de Montolivet (`montolivet.py`, w19).** The path passes under the railway in two short tunnels. Their mouths, wing walls and the banks beside
+them are placed by hand from the laser; the ground in them comes from `pipeline/terrain/laser25.json`. `test/through.test.js` rides through both ways.
+
 **Placed by hand (`SPOT_DROPS`, `SPOTS`).** Walls the survey shows but `cliffs.py` cannot place: the trenches of the ramps and
 the slip road into the Tunnel de Chauderon, the railway's wall along the Chemin du Treyblanc, the garage ramp at Montbenon, the curved wall beside the Tunnel de la Barre, the
 terrace of the Place de la Riponne with the walls round its north arm, whose edges run closer to the paths than the rule above
@@ -77,6 +82,14 @@ deck, right up to its underside, and the ground is cut along it: the street is l
 `u: 1` and no coping; the street runs on over their top (`FLUSH`, 12 cm). Those in `UNDER` are placed by hand. An end over a drop
 of less than `ABUTMENT` (0.3 m), or one nobody gets on at (at a house, over a slope), has none. Beside a small one (`LOW_ABUTMENT`
 in `src/world/walls/cut.js`, 4 m) the bank keeps its slope: a vertical cut past the end of the wall was a dark notch.
+
+**Past a wall's end (`ease_ends`, w19).** The ground is cut cell by cell, so past the end of a wall the step ran on to the edge
+of its last 2 m cell. Where a way leads past there (a stair along the wall, a path round its end), riders met a ledge up to 2 m high
+across it. Such a wall gets `x: [m, m]`: that much of its start and end is not cut, 3.5 m at most; the ground there keeps the slope
+the way was given. The wall itself stands as before. A wall right across a way is left as it is.
+
+**Two bridges side by side (`ABUTMENT_GAP`, w19).** Where the abutments of a street and of its pavement end less than 1.6 m apart, the
+first runs on to the second: the ground fell away in the gap before the deck.
 
 **Parapets the survey shows (`surveyed_parapet`, w17).** A crest 0.5-1.7 m over the level ground behind a drop of 2.5 m or more,
 beside a way, makes a found wall a `drop`: it gets its parapet even where no way-edge rule asks for one.
@@ -137,3 +150,136 @@ Low walls and fences that OSM maps along a retaining wall are the same wall: `pi
 
 To look for holes at the mouths, and anywhere else: `node tools/hole-scan.mjs --url <server> --out <dir>` rides every way
 with the sky painted magenta.
+
+## Wave 19: one wall per step, as long as the step
+
+- **Lines** that turned back on themselves are straightened (`untangled`, `straight`); of two walls on one step the one that says less goes
+  (`one_per_step`); tops run evenly (`smooth_top`). Feet and tops are read from the ground as it is drawn in the end (`ground_as_drawn`).
+- **`grown`**: from each end the survey's step is followed (`GROW_STEP` 1.2 m high) to the next wall, a house, a way across or a deck.
+- **`yields`**: a path mapped up to `YIELD` too close gives way: the wall stays on its step, `pipeline/roads/street.py off_walls` moves the path.
+- **`stepping`**: lines mapped as a plain `barrier=wall` hold up the ground too, where the survey steps along them.
+- **`guarded`**: a wall that drops more than 1 m beside a way or a square gets a railing on its coping (`r: 1`, drawn with the fences by
+  `pipeline/props/build.py`), round the old town's terraces a stone parapet (`drop`). The landmarks layer draws its
+  parapets only where there is no wall (`pipeline/heroes/build.mjs`, run after this build by `pipeline/rebuild.sh ground`).
+
+- **`railings.py`** (w19, report 70): railings on all other walls, measured. The laser of 2025 holds a railing as "not classified" points 0.6 to 1.3 m over the ground on
+  top, in one line; mapped fences the game had dropped count too. `railings.json` keeps the lines, `mark` notes them on the finished walls (`r`: 1,
+  or `[[from, to], ...]` in metres along the wall: it is never cut there, or the ground beside it would move) whose upper side people can reach (`walk_on_top`): a way or square within 4 m, or level open ground with a way on its level within 40 m. To measure again (after walls moved): `railings.py --laz <tiles>`, needs laspy. Then `rebuild.sh ground`, `city`.
+
+## Walls placed by hand in the west (w19)
+
+`west.py` holds lines measured on the classified laser points of 2025: the face of the wall, the ground at its foot and on top, low side on the right. `join()` adds them to the lists of
+`build.py`; `RAIL` names those with a railing, `MOVED` the mapped ways they replace (the props layer leaves those out too). After a change: `rebuild.sh ground`, then `props`.
+
+### Straight lines, and the walls along the Avenue du Théâtre
+
+- `even.py`: the half-metre survey shows a straight wall as a staircase, so found walls jumped up to 0.4 m back and forth. Where a line bends left and
+  right by more than 12 degrees within 4 m, `laid_even` lays the fewest straight pieces that stay close to the step (median 0.18 m, as before), off
+  every way and house. Real corners and ends at other walls stay. Whole map: 2,280 m of zigzag of 43.5 km before, 365 m of 46.1 km after.
+- `theatre.py`: walls placed by hand on the laser points along the Avenue du Théâtre, the Chemin des Magnolias, under the Avenue
+  Benjamin-Constant and on the Promenade Jean Villard-Gilles, each with foot and top. They replace the mapped wall 329763596.
+
+## Walls placed by hand in the north (w19)
+
+`north.py` is the same for the ground north of the Place de la Riponne. Rue des Deux-Marchés (report 43) has its own frame there: u along the street, v across.
+- `THROUGH`: tagged passages (`tunnel=building_passage`) whose street runs on level under higher ground. They become tunnels open from end to end, with the opening and levels given
+  there. `pipeline/roads/build_roads.py` reads them as tunnels, `pipeline/buildings/build.py` opens the house over them (`corridor()`, `Floor`), and `off_passages()` leaves out walls read from
+  the survey inside them.
+- `FREE`: walls that carry a roof and hold up no ground (`nt`). `GALLERIES`: roofs on such walls that no source of the buildings has.
+- `north_faces.json`: faces of walls as (x, z, foot, top). The traced lines (`cliff`, `street-…`) follow the 2 m grid and keep clear of the ways, so they stood 1 to 3.5 m off. Measured every
+  2 m along the old line: the cut across it with the largest step between the laser's ground points of the 1.2 m on both sides, kept where at least 4 stations in a row agree to 0.5 m (`davel-terrasse` and `tunnel-*`: read off by hand).
+
+After a change: `rebuild.sh ground`, then `city` (the gallery and the passages are in the houses).
+
+## The stone arch of the Avenue d'Ouchy (w19)
+
+Under the railway beside the station the street has no tunnel box: `src/world/underpass/` draws the arch whole, from its own measured table
+(`plan.js`: walls, vault, floor, kerbs, paint) and has its colliders. `ouchy.py` tells the steps here about it: the ways in it, their heights
+and lanes, the outline no other wall may stand in, and the two walls beside its south front. The outline stands in both files;
+`test/underpass.test.js` compares them.
+
+## Walls measured and placed in the south-east (w19)
+
+`southeast.py` has the walls placed by hand there (terrace over the Avenue d'Ouchy and the tracks, Avenue des Alpes) and `southeast_faces.json` over 300 walls the rules had found up to 2 m off their step, or not at all: a line read from the 2 m grid
+leaves a cone of ground before the wall and a pit behind it. Each was measured every metre on the ground points of 2025: the cut across the old
+line with the largest step, the same from metre to metre; the edge of the terrace where it reaches out over its wall. Three rules came with them:
+
+- Found walls give way to a measured one only where they are drawn within `FACE_TAKES` (2.2 m) of it, not 4.5 m: the walls on the next step stay.
+- `once`: of two walls on one line with the same low side the shorter one goes.
+- `stretches` (in `on_a_step`): of a wall found by rule or mapped, the stretch where the survey has the ground on one level goes; one along a way's edge that stands on an
+  even bank goes whole. Not for walls placed or measured by hand.
+- `east_hand.json`: four walls read off the laser points by hand, what no trace could follow (steep rock, a raised bed). The traced lines of `east_faces.json` and
+  `southeast_faces.json` run through `even.straight`, as those of the north-west: the raster of the points is no bend.
+- `pipeline/stairs/clear.py` also takes out the walls the rules set on the cheek of a flight built by hand.
+- `on_a_step`: a `cliff` whose half-metre survey is an even bank goes, and so does a wall at a front (`g`) with another wall on the same step
+  up to 4.5 m in front of it (the floor of a light shaft was filled up to the street between the two).
+- A street's kerb that ran past the step beside it kept the wall off its place: `roads/street_survey.json` ends 84 of them at the wall.
+
+## Rue du Maupas, Place Chauderon, Mon-Repos, and mapped walls that were missing (w19)
+
+- `corners.py`: walls placed by hand on the laser points of 2025: the wall with its railing between the Rue du Maupas and the yard of the garages, the low wall round the lawn
+  at the Place Chauderon, and one wall round the south of the Parc de Mon-Repos, from the main gate to the Avenue des Mousquines. `MOVED`: the mapped line they replace.
+- `mapped_faces.json` (`mapped.py`): mapped retaining walls that the grid had not shown (line up to 1.5 m off, or another level in the same 2 m cell), measured on the laser points
+  and only where no wall stood: 24 runs, 171 m. Taken off the list by hand: runs under 2.5 m, and four with no room between two ways or on a narrow path (OSM 1333223173, 1164427995, two of 588639400: 74 m), and two in the ramp of the m2 at Jordils, which has walls of its own. Unlike the walls placed by hand they still go to the edge of a way they would stand on (`off_the_ways`).
+
+## The feet of walls, and walls by hand at the Rue Pierre-Viret and the Flon (w19)
+
+- **Foot.** A wall found by rule stands on the ground within 2.5 m of its face, but at most `HANG` (1.5 m; `HANGS` for a single one) over the lowest of it: with the lowest
+  alone the ground stood over 3.7 % of the feet, with the median alone 700 m of wall ended in the air.
+- **`viret.py`** (reports 8 and 9): the wall under the terrace is one line on the laser points of 2025, with the levels on both sides; the two mapped
+  pieces with a gap between them are left out.
+- **`flon-metro-*`** in `build.py` (report 19): the hill's edge behind the metro entrance, between the two houses and behind the shop;
+  `flon-metro-coin` closes the gap up to the terrace. `flon-metro-haut` stands inside a house: only the ground is cut there (`BEHIND_FRONT`).
+- **Ends made by a stair's opening** (`stairs/clear.py`) are eased once more, off the line of the way itself (`EASE_LEAST`).
+
+## Walls placed by hand in the north-west (w19)
+
+- `northwest.py` + `northwest_faces.json`: some 50 walls between Vigie, Beaulieu, Montétan and Vinet, traced on the laser points of 2025. A rough line (`SEEDS`) is enough: `northwest.py <folder of the
+  laser tiles> [name …]` finds the face across it every metre, follows it past both ends until the step ends or a house stands in the way, and writes line, foot and top. `HAND`: read off by
+  hand, where a wall turns every few metres. Names must be new (`join()` stops at one that is taken: the levels of the other wall would be laid on this one).
+- **Tops given by hand are not capped.** `heights()` limits walls it found itself to `MAX_H`; the cap also cut walls with a top from the survey, point by point: battlements of 6 m on the front of
+  the car park at Montbenon and behind the metro at the Flon, and cones in the ground behind them.
+- **Bridges end at the wall they start from.** Mapped bridges reach 1 to 5 m past it; no ground was filled in under that end, so it fell away behind the wall.
+  `land` in `pipeline/roads/deck_survey.py` gives the metres on the ground, and `beside_ends()` leaves the wall open where the bridge's own abutment stands in its line.
+
+After a change: `rebuild.sh ground`, then `city` (railings, mapped walls left out).
+
+## Walls placed by hand in the south-west (w19)
+
+- `southwest.json` (`southwest.py`): faces as (x, z, foot, top), low side on the right, followed on the laser's ground points half a metre at a time. They stand where a found wall stopped
+  short of a corner, a stair or a house (the ground ran down past its end as a cone or a pit), or had the levels of another terrace. `PARAPET`: a street above. The found and mapped
+  walls beside them give way as for all walls placed by hand.
+- `l` in a record: foot and top are both given; `pipeline/terrain/terraces.py` lays the ground beside the wall on them.
+
+## Old town and north-east: traced on the laser (w19)
+
+`trace.py` follows the face of a wall from a seed, both ways, on the classified ground points of 2025: metre by metre the cut with the largest step, a real one (most of it within
+0.4 m; a bank is not). `east_seeds.json` holds the seeds (measured faults of `ground_check.py`, `check.py` and `steps.py`), `lines` drawn by eye on a picture of the laser ground where the
+face breaks off at a hedge or a corner (they are set on the face within 1.2 m), and `drop`: traced lines that made the ground beside them worse (a bank, the top of a hedge). Only stretches
+where the game's ground was more than 0.4 m off beside the face become a line in `east_faces.json` (foot and top per point, low side on the right); `east.py` joins them. They stand as
+placed by hand: rules keep clear of them, a path mapped along one moves aside, one that leads through leaves a gap, `guarded()` gives them their railings.
+
+    .venv/bin/python -W ignore pipeline/walls/trace.py <folder with pts.npy, cls.npy, off.npy> pipeline/walls/east_seeds.json pipeline/walls/east_faces.json
+
+It reads the ground and the ways as they are now and keeps the lines that are in the file already. Run `rebuild.sh ground` after it, then compare the faults round every line before and
+after: of the first 305 lines 110 did harm; those that did not help either are not in the file (132 are left).
+That count alone took too much away: 56 stretches (540 m) of the lines it had dropped are a sheer step in the laser of 2025 and had no other wall within 1.2 m, so that
+the ground lay there in 2 m teeth. They are back; before dropping a line look at a picture, and check that another wall stands there (`test/corners.test.js`).
+
+South-east (x > -260, z > -520): the same with `south_seeds.json` and `south_faces.json`; `hand` in the seeds are lines set by eye on the laser picture where the tracer finds none (a raised
+bed, an areaway). 717 lines were traced and built once: they took the faults near ways from 61,137 to 43,556 half-metre cells. 274 are kept (cut free of the ways, straightened within 0.45 m),
+those that mend most per point and those at reported places. The others (about 4,300 m of them with no other wall within 1.2 m) are real steps mostly, left out because all walls
+together have to stay under 170,000 triangles and 200 kB (`test/walls.test.js`); `trace.py` finds them again from the seeds.
+
+### The west (w19)
+
+`west_seeds.json` -> `west_faces.json`, the same way. 753 seeds are places within 7 m of a public way, x < -250, where the game's ground was more than 0.5 m off all the laser shows
+within 0.75 m along a step of a metre or more; 7 are places somebody saw in the game. Of 590 lines traced 149 are in the file: 355 were
+built and measured, and the budget of triangles (a test) has room for the 142 that helped most and the 7. `drop` has those that did harm, stood on a way or beside the rails.
+
+A finished wall whose two points lie beside a way, but which crosses it between them, is parted there (`crossing` in `off_the_ways`, w19): the point test alone left a mapped wall across a footpath (OSM 1266301412). Walls drawn by hand keep their line, but a point of theirs that stands on a way moves out to its edge if that is at most 0.75 m away (`off_a_way`; a surveyed street ends at its kerb there).
+
+### Terraces and yards behind a pavement (w19)
+
+`yards.json` (read by `yards.py`): 15 walls read off the laser points of 2025 by hand, at places somebody saw in the game. No map had them and no rule found them, and the 2 m grid drew their step as spikes and
+mounds before the houses. Each has the ground at its foot and on top; `test/yards.test.js` holds the ground beside them to both.

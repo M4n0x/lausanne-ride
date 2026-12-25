@@ -39,3 +39,6 @@ reports/realism/ref/
 # raw data behind the wave 15 review (the README files hold the results)
 reports/review-w15/**/teeth-*.json
 reports/review-w15/triage/*.json
+
+# what is reported in the game (npm run explore) stays on this computer
+reports/notes/

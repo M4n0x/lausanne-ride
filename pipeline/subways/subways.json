@@ -1,0 +1,39 @@
+{
+ "about": "Subways for people on foot, one can go through them (README.md). lines: p = [x, z, floor] along the middle, w = width between the walls, steps = {piece: number}, a / b = the two ends: flight (id: foot of a flight in stairs.json), well (name, n: foot of a cut in metro.json), portal (id: a headwall of pipeline/walls), wall (an opening in a wall that stands there, else in the bank: apron = m of floor in front of it, wide = m it is drawn wider on its left and right, seen from inside, at = 1: right there, in the front of a house, into = m the ground is cut away behind it, own = nothing else stands in the way on it), side (an opening in the side of a pit, top = level over it), join (runs into another line). h = clear height.",
+ "subways": [
+  {"id": "chauderon-place", "name": "Place Chauderon", "ways": [44860515], "h": 2.4, "look": "tiles", "from": "laser 2025: 488.7 at both eastern mouths, 486.3 on the terrace in the west; width as its opening",
+   "lines": [
+    {"w": 3.0, "p": [[-694.95, -1010.76, 488.68], [-717.6, -1025.4, 488.75], [-719.4, -1022.3, 488.7], [-728.4, -1004.6, 486.6], [-731.6, -1002.4, 486.35]], "a": {"k": "portal", "id": 44860515}, "b": {"k": "wall", "apron": 3.4, "own": 1}},
+    {"w": 2.3, "p": [[-717.65, -1027.4, 488.75], [-717.75, -1025.3, 488.75]], "a": {"k": "flight", "id": 435635576}, "b": {"k": "join"}}]},
+  {"id": "saint-francois-ouest", "name": "Tunnel Ouest Saint-François", "ways": [5118829], "h": 2.3, "look": "tiles", "from": "the feet of its two stairs (pipeline/metro/wells.py)",
+   "lines": [{"w": 4.0, "p": [[-99.29, -620.4, 490.51], [-101.0, -619.6, 490.5], [-138.6, -595.2, 488.95], [-139.11, -593.73, 488.94]], "a": {"k": "well", "name": "Saint-François ouest"}, "b": {"k": "well", "name": "Saint-François ouest, Petit-Chêne"}}]},
+  {"id": "saint-francois-est", "name": "Tunnel Est Saint-François", "ways": [173079354, 46259353, 338140491, 338140492], "h": 2.4, "look": "tiles", "from": "the feet of its stairs (pipeline/metro/wells.py)",
+   "lines": [
+    {"w": 3.39, "p": [[-11.27, -562.2, 490.21], [-11.27, -564.0, 490.21], [-13.67, -585.5, 490.31], [-13.67, -589.3, 490.31]], "a": {"k": "well", "name": "Saint-François est, nord"}, "b": {"k": "well", "name": "Saint-François est, sud"}},
+    {"w": 2.0, "p": [[-0.69, -596.0, 491.76], [-1.8, -594.9, 491.76], [-12.0, -586.5, 490.31], [-13.5, -585.3, 490.31]], "a": {"k": "side", "well": "Saint-François est, kiosque", "top": 494.35}, "b": {"k": "join"}}]},
+  {"id": "chauderon-gare", "name": "Chauderon", "ways": [1020321628, 26486458, 1492555151], "h": 2.4, "look": "tiles", "from": "foot of the stair at the square's north side (wells.py), ramp to the south-east and arcade in the yard: laser 2025",
+   "lines": [
+    {"w": 4.0, "p": [[-605.56, -1046.51, 488.28], [-604.2, -1046.0, 488.28], [-606.6, -1041.0, 488.3], [-611.2, -1034.0, 488.32], [-614.7, -1026.0, 488.36], [-617.4, -1012.6, 488.4]], "a": {"k": "well", "name": "Chauderon"}, "b": {"k": "join"}},
+    {"w": 3.0, "p": [[-638.0, -1008.4, 488.65], [-636.5, -1010.7, 488.6], [-633.4, -1011.6, 488.55], [-618.4, -1012.6, 488.4], [-614.0, -1011.9, 488.4], [-595.8, -1002.9, 489.85], [-593.3, -1002.15, 490.05]], "a": {"k": "wall", "apron": 2.5, "own": 1}, "b": {"k": "wall", "apron": 1.5}}]},
+  {"id": "jumelles", "name": "Passage des Jumelles", "ways": [25459887, 86046815], "h": 2.4, "look": "tiles", "from": "foot of the stair in the north (wells.py); the stair in the court: laser 2025, 27 steps in OSM, 17 of them in the open",
+   "lines": [
+    {"w": 2.5, "p": [[-475.01, -966.06, 488.88], [-475.35, -964.1, 488.88], [-486.6, -931.2, 488.88], [-486.2, -929.4, 488.88], [-484.05, -929.35, 488.88]], "a": {"k": "well", "name": "Jumelles", "n": 2}, "b": {"k": "join"}},
+    {"w": 2.4, "p": [[-482.55, -934.6, 490.5], [-482.82, -933.8, 490.5], [-483.85, -930.77, 488.88], [-484.5, -928.85, 488.88]], "steps": {"1": 10}, "a": {"k": "flight", "id": 86046823}, "b": {"k": "join"}}]},
+  {"id": "vigie", "name": "Vigie", "ways": [1088119041, 1088119040], "h": 2.4, "look": "concrete", "from": "the feet of its two stairs (wells.py); the platforms of the m1 beside it are not built",
+   "lines": [{"w": 2.04, "p": [[-760.84, -813.15, 475.94], [-758.9, -813.54, 475.94], [-750.0, -815.0, 475.6], [-742.0, -814.6, 475.19], [-739.3, -814.47, 475.19], [-737.99, -815.83, 475.19]], "a": {"k": "well", "name": "Vigie ouest"}, "b": {"k": "well", "name": "Vigie est"}}]},
+  {"id": "tunnel-riponne", "name": "Place du Tunnel", "ways": [126785734], "h": 2.5, "look": "concrete", "from": "laser 2025: 514.9 in the west, 516.15 in the east; asphalt, lit (OSM)",
+   "lines": [{"w": 3.0, "p": [[122.4, -1254.7, 514.93], [179.3, -1251.25, 516.15]], "a": {"k": "portal", "id": 126785734}, "b": {"k": "wall", "apron": 2.5, "wide": [1.3, 0.3]}}]},
+  {"id": "gare-ouest", "name": "Gare, passage ouest", "ways": [44180386, 44660100], "h": 2.4, "look": "tiles", "from": "laser 2025: 446.0 at the foot of stair and ramp in the north, 437.4 on the street in the south; even between the two (nothing shows it)",
+   "lines": [
+    {"w": 3.2, "p": [[-414.5, -383.2, 445.95], [-408.3, -382.0, 446.0]], "a": {"k": "flight", "id": 44180384}, "b": {"k": "flight", "id": 344135870}},
+    {"w": 4.0, "p": [[-411.4, -382.7, 445.95], [-412.0, -380.0, 445.95], [-421.0, -338.8, 443.3], [-425.6, -315.5, 441.85], [-433.0, -279.4, 439.55], [-436.0, -265.4, 438.65], [-442.3, -246.4, 437.45], [-443.75, -241.95, 437.4]], "a": {"k": "join"}, "b": {"k": "wall", "at": 1}}]},
+  {"id": "gare", "name": "Gare, passage central", "ways": [26367627, 1561897395, 315754585, 862069077, 862069082, 862069081, 637107274], "h": 2.4, "look": "tiles", "from": "stair in the square: 19 steps in the open, 9 under the cover; 26 steps down to the street in the south (OSM); laser 2025: 445.75 and 439.35. The stairs up to the platforms are not built",
+   "lines": [{"w": 3.7, "p": [[-273.93, -356.71, 445.75], [-274.13, -356.05, 445.75], [-274.95, -353.35, 444.28], [-275.6, -351.2, 444.28], [-281.2, -345.5, 444.2], [-283.3, -335.5, 444.1], [-290.2, -304.9, 443.95], [-299.0, -267.0, 443.75], [-303.1, -247.1, 443.65], [-305.2, -236.6, 443.6], [-306.75, -229.3, 439.35], [-307.35, -226.2, 439.35]], "steps": {"1": 9, "9": 26}, "a": {"k": "flight", "id": 31867584}, "b": {"k": "wall", "apron": 3.5}}]},
+  {"id": "riponne-cour", "name": "Riponne", "ways": [61189066], "h": 2.4, "look": "concrete", "from": "laser 2025: 501.4 at the foot of the stair, 501.0 in the garden court",
+   "lines": [{"w": 1.8, "p": [[-73.38, -1119.92, 501.41], [-70.75, -1118.35, 501.0]], "a": {"k": "side", "flight": 61189065, "top": 504.78}, "b": {"k": "wall", "apron": 2.0}}]},
+  {"id": "jordils", "name": "Jordils", "ways": [688002505], "h": 2.4, "look": "concrete", "from": "laser 2025: 393.0 at the station, 395.05 on the avenue's pavement, where it comes out in the front of a house; a ramp (OSM), even between the two",
+   "lines": [{"w": 2.6, "p": [[-500.94, 492.55, 393.0], [-493.7, 504.4, 393.75], [-489.6, 507.35, 394.05], [-476.3, 510.8, 395.06]], "a": {"k": "portal", "id": 688002505}, "b": {"k": "wall", "at": 1, "into": 13}}]},
+  {"id": "vennes", "name": "", "ways": [1223205797], "h": 2.3, "look": "concrete", "from": "laser 2025: 488.05 at the foot of the stair, 485.15 on the street: 17 steps between them",
+   "lines": [{"w": 1.7, "p": [[1097.25, -186.6, 488.05], [1097.35, -185.9, 488.05], [1097.75, -181.5, 485.15], [1097.87, -180.9, 485.15]], "steps": {"1": 17}, "a": {"k": "flight", "id": 1223205798}, "b": {"k": "portal", "id": 1223205797}}]}
+ ]
+}

@@ -35,7 +35,10 @@ const tangentFrame = (x, z, r, a) => makeFrame([x + r * Math.cos(a), z + r * Mat
 const cylUv = (x, z, r, back) => (p) => { let a = Math.atan2(p[2] - z, p[0] - x) - back; a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI; if (a < 0) a += 2 * Math.PI; return [a * r, p[1]]; };
 
 // ------------------------------------------------------------------------------------------- Château Saint-Maire
-export const SM_PLAN = { yM: 556.3, co: 0.35, eave: 562.0, turretR: 2.1, turretOff: 0.75 };
+// (w19, report 54) Heights and turrets from the laser: the roof planes meet the walls at 556.7 m and climb 1.17 to the ridge at 570.0; the four
+// cones have their eaves at 561.4, apex 566.0, spike to 567.9, and their middles lie 1.55-2.1 m INSIDE both faces of the keep. The brick
+// storey between them starts at 551.4 (photos). turrets: [u from the corner inwards, c from the corner inwards], corners as in `keep`
+export const SM_PLAN = { yM: 551.4, co: 0.35, eave: 555.6, turretR: 2.15, turretTop: 561.4, turretApex: 566.0, turretSpike: 567.9, turrets: [[1.83, 1.72], [1.7, 1.65], [1.55, 2.1], [1.94, 2.1]] };
 
 export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
   const near = lod === 'near';
@@ -43,7 +46,7 @@ export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
   const L = d.frame.len, D = d.D;
   const { yM, co, eave, turretR: R } = SM_PLAN;
   const g = (Fs, u, c = 0.6) => (hf ? hf.getHeight(...xz(Fs, u, c)) : d.ground[0]);
-  const base = d.ground[0] - 1.2;
+  const base = d.ground[0] - 1.2, tin = 2.0;          // tin: the walls between the turrets start this far from the corners
   const seg = near ? 20 : 8;
 
   // keep walls: molasse body with irregular windows, corbel table, projecting brick storey
@@ -55,20 +58,23 @@ export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
     cols.forEach((t, k) => {
       const uc = t * len, h = hash(side * 7 + k, 31);
       const gu = g(Fs, uc);
-      if (side === 0 && k === 1) return; // portal bay
-      if (h < 0.75) ops.push({ uc, w: 1.0, y0: 544.3, ys: 546.0, depth: 0.45, back: 'window', sill: true });
-      if (h > 0.3) ops.push({ uc: uc + (h - 0.5) * 0.8, w: 1.05, y0: 547.6, ys: 549.2, arch: h > 0.6, depth: 0.45, back: 'window' });
-      if (h > 0.2 && k % 2 === side % 2) ops.push({ uc: uc + 0.9, w: 0.62, y0: 551.9, ys: 553.0, depth: 0.45, back: 'window', sill: true }); // small lights under the corbels
+      if (side === 0 && k === 1) { ops.push({ uc: t * len + 1.4, w: 1.05, y0: 547.7, ys: 549.5, depth: 0.45, back: 'window' }); return; } // over the monument
+      if (h < 0.75) ops.push({ uc, w: 1.0, y0: 543.4, ys: 544.7, arch: true, depth: 0.45, back: 'window', sill: true });
+      if (h > 0.3) ops.push({ uc: uc + (h - 0.5) * 0.8, w: 1.05, y0: 547.7, ys: 549.5, depth: 0.45, back: 'window' });
+      if (h > 0.2 && k % 2 === side % 2) ops.push({ uc: uc + 0.9, w: 0.62, y0: 541.0, ys: 542.0, depth: 0.45, back: 'window', sill: true }); // small lights low in the wall
       if (gu < 540.5 && h > 0.45) ops.push({ uc, w: 0.55, y0: Math.max(gu + 2.6, 538.6), ys: Math.max(gu + 3.6, 539.6), depth: 0.5, back: 'dark' });
     });
     if (side === 0) {
-      // the arched entrance on Place du Château
-      const uc = 0.36 * len, gy = g(Fs, uc, 0.8) - 0.05;
-      ops.push({ uc, w: 2.4, y0: gy, ys: gy + 2.7, arch: true, depth: 0.9, back: 'dark' });
+      // the monument to Major Davel: a pale niche in the wall, the bronze figure on its plinth in front of it
+      const uc = 0.36 * len, gy = g(Fs, uc, 1.0) - 0.05;
       zone(ctx, Fs, 0, len, base, yM - 1.2, 1, SM.molasse, ops);
+      B.use('stone'); B.pat = 0;
+      planeFan(B, Fs, archOutline(uc - 1.35, uc + 1.35, gy + 0.6, gy + 3.7, near ? 12 : 6), 0.05, SM.lime);
+      box(B, Fs, uc - 1.7, uc + 1.7, gy - 0.5, gy + 0.55, 0, 1.5, SM.lime, 'fblrt'); box(B, Fs, uc - 0.6, uc + 0.6, gy + 0.55, gy + 1.6, 0.35, 1.35, SM.lime, 'flrt');
       if (near) {
-        portalDoor(B, Fs, uc, gy, gy + 2.7, -0.85, 1.12);
-        bandAlong(B, Fs, archOutline(uc - 1.32, uc + 1.32, gy, gy + 2.7, 12).slice(1).concat([[uc - 1.32, gy]]).reverse(), 0.28, 0.1, SM.molasseDark);
+        bandAlong(B, Fs, archOutline(uc - 1.42, uc + 1.42, gy + 0.6, gy + 3.7, 12).slice(1).concat([[uc - 1.42, gy + 0.6]]).reverse(), 0.2, 0.12, SM.lime);
+        const [sx, sz] = xz(Fs, uc, 0.85); B.use('paint');
+        revolve(B, sx, sz, [[0.3, gy + 1.6], [0.24, gy + 2.3], [0.34, gy + 2.75], [0.3, gy + 3.05], [0.1, gy + 3.15], [0.15, gy + 3.3], [0.12, gy + 3.48], [0.02, gy + 3.55]], 10, SM.copper, { cap: false });
       }
     } else zone(ctx, Fs, 0, len, base, yM - 1.2, 1, SM.molasse, ops);
     // corbel table (machicolation): stepped corbels, soffit; the brick storey sits co further out
@@ -77,27 +83,31 @@ export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
     B.pat = 0;
     if (near) {
       // long stepped corbels, close together, the wall between them in deep shade
-      box(B, Fs, 0.9, len - 0.9, yM - 1.1, yM - 0.3, 0, 0.012, SM.shade, 'f');
-      const nk = Math.round((len - 2.4) / 0.78);
+      box(B, Fs, 0.4, len - 0.4, yM - 1.1, yM - 0.3, 0, 0.012, SM.shade, 'f');
+      const nk = Math.round((len - 2 * (tin + 1.9)) / 0.78);
       for (let k = 0; k <= nk; k++) {
-        const u = 1.2 + (k * (len - 2.4)) / nk;
+        const u = tin + 1.9 + (k * (len - 2 * (tin + 1.9))) / nk;
         [[1.95, 1.45, 0.1], [1.45, 0.95, 0.19], [0.95, 0.5, 0.28], [0.5, 0.0, co]].forEach(([a, b, out], i) => box(B, Fs, u - 0.17, u + 0.17, yM - a, yM - b, 0, out, i % 2 ? SM.molasse : SM.molasseDark, 'flrd'));
       }
-      box(B, Fs, -co, len + co, yM - 0.3, yM, 0, co, SM.molasse, 'f');
+      // under the turrets the corbels reach further down
+      for (const u of [0.32, 1.2, 2.1, 3.0]) for (const e of [u, len - u]) {
+        [[3.2, 2.5, 0.1], [2.5, 1.8, 0.2], [1.8, 1.0, 0.3], [1.0, 0.0, 0.4]].forEach(([a, b, out], i) => box(B, Fs, e - 0.2, e + 0.2, yM - a, yM - b, 0, out, i % 2 ? SM.molasse : SM.molasseDark, 'flrd'));
+      }
+      box(B, Fs, -co, len + co, yM - 0.3, yM, 0, co, SM.molasse, 'ft');
       box(B, Fs, -co, len + co, yM - 0.3, yM, 0, co, SM.shade, 'd');
     } else box(B, Fs, -co, len + co, yM - 0.6, yM, 0, co, SM.molasseDark, 'fd');
     const Fb = subFrame(Fs, -co, co, 1, 0);
     B.F = Fb;
     const bops = [];
     // the watch gallery: small round-headed windows high up under the eaves
-    const n = Math.round((len - 5.4) / 2.0), yw = eave - 2.35;
-    for (let k = 0; k <= n; k++) bops.push({ uc: co + 2.7 + (k * (len - 5.4)) / n, w: 0.72, y0: yw, ys: yw + 1.05, arch: true, depth: 0.34, back: 'window' });
-    zone(ctx, Fb, 0, len + 2 * co, yM, eave + 0.4, 5, SM.brick, bops); // up under the roof plane at the wall
+    const n = Math.round((len - 8.6) / 2.2), yw = eave - 2.15;
+    for (let k = 0; k <= n; k++) bops.push({ uc: co + 4.3 + (k * (len - 8.6)) / n, w: 0.72, y0: yw, ys: yw + 1.05, arch: true, depth: 0.34, back: 'window' });
+    zone(ctx, Fb, tin, len + 2 * co - tin, yM, eave + 0.7, 5, SM.brick, bops); // up under the roof plane at the wall
     if (near) {
       B.use('stone'); B.pat = 0;
-      moulding(B, Fb, -0.3, len + 2 * co + 0.3, [[0, eave + 0.08], [0.12, eave + 0.2], [0.12, eave + 0.28], [0.3, eave + 0.4]], SM.molasseDark);
-      moulding(B, Fb, 0, len + 2 * co, [[0, yw - 0.42], [0.09, yw - 0.36], [0.09, yw - 0.2]], SM.molasse);
-      moulding(B, Fb, 0, len + 2 * co, [[0, yM + 0.02], [0.05, yM + 0.06], [0.05, yM + 0.24]], SM.molasse);
+      moulding(B, Fb, tin, len + 2 * co - tin, [[0, eave + 0.08], [0.12, eave + 0.2], [0.12, eave + 0.28], [0.3, eave + 0.4]], SM.molasseDark);
+      moulding(B, Fb, tin, len + 2 * co - tin, [[0, yw - 0.42], [0.09, yw - 0.36], [0.09, yw - 0.2]], SM.molasse);
+      moulding(B, Fb, tin, len + 2 * co - tin, [[0, yM + 0.02], [0.05, yM + 0.06], [0.05, yM + 0.24]], SM.molasse);
       // lime-washed heads and jambs around the gallery windows
       for (const o of bops) bandAlong(B, Fb, archOutline(o.uc - 0.42, o.uc + 0.42, o.y0, o.ys, 8).slice(1).concat([[o.uc - 0.42, o.y0]]).reverse(), 0.2, 0.05, SM.lime);
     }
@@ -105,43 +115,56 @@ export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
 
   // corner turrets: stone corbel cone, brick drum, tile cone, finial
   const corners = [[0, 0, -1, 1], [L, 0, 1, 1], [L, -D, 1, -1], [0, -D, -1, -1]];
-  for (const [u, c, su, sc] of corners) {
-    const off = SM_PLAN.turretOff;
-    const [x, z] = xz(F, u + su * off, c + sc * off);
+  corners.forEach(([u, c, su, sc], i) => {
+    const [du, dc] = SM_PLAN.turrets[i], [x, z] = xz(F, u - su * du, c - sc * dc);
     const [cx, cz] = xz(F, L / 2, -D / 2);
     const back = Math.atan2(cz - z, cx - x);
-    const top = eave + 2.6;
+    const { turretTop: top, turretApex: tip, turretSpike: spike } = SM_PLAN;
     B.use('stone');
     B.uvp = cylUv(x, z, R, back);
-    B.pat = 1; revolve(B, x, z, [[0.25, yM - 3.4], [0.62, yM - 2.95], [0.72, yM - 2.6], [1.12, yM - 2.15], [1.22, yM - 1.75], [1.6, yM - 1.3], [1.7, yM - 0.9], [R - 0.05, yM - 0.42], [R + 0.05, yM]], seg, SM.molasseDark, { cap: false });
+    B.pat = 1; revolve(B, x, z, [[1.5, yM - 2.9], [1.72, yM - 2.2], [1.8, yM - 1.6], [1.95, yM - 0.9], [R - 0.05, yM - 0.42], [R + 0.05, yM]], seg, SM.molasseDark, { cap: false });
     B.pat = 5; revolve(B, x, z, [[R, yM], [R, top]], seg, SM.brick, { cap: false });
-    B.pat = 0; revolve(B, x, z, [[R, top - 0.5], [R + 0.06, top - 0.45], [R + 0.06, top - 0.1], [R + 0.16, top + 0.02], [R + 0.16, top + 0.3]], seg, SM.lime, { cap: true });
-    if (near) for (const yy of [yM + 0.05, eave - 0.55]) revolve(B, x, z, [[R, yy], [R + 0.07, yy + 0.05], [R + 0.07, yy + 0.2], [R, yy + 0.24]], seg, SM.molasse, { cap: false });
+    B.pat = 0; revolve(B, x, z, [[R, top - 0.25], [R + 0.06, top - 0.2], [R + 0.06, top - 0.06], [R + 0.14, top], [R + 0.14, top + 0.12]], seg, SM.molasse, { cap: true });
+    if (near) for (const yy of [yM + 0.05, top - 1.95]) revolve(B, x, z, [[R, yy], [R + 0.07, yy + 0.05], [R + 0.07, yy + 0.2], [R, yy + 0.24]], seg, SM.molasse, { cap: false });
     B.uvp = null;
     B.use('roof');
-    revolve(B, x, z, [[R + 0.42, top + 0.22], [R + 0.05, top + 0.75], [0.03, 570.9]], seg, SM.tile, { cap: false });
+    revolve(B, x, z, [[R + 0.3, top - 0.02], [R - 0.1, top + 0.62], [0.04, tip]], seg, SM.tile, { cap: false });
     B.use('paint');
-    revolve(B, x, z, [[0.1, 570.7], [0.1, 571.0], [0.16, 571.15], [0.05, 571.35], [0.025, 572.1]], near ? 8 : 4, SM.copper, { cap: false });
+    revolve(B, x, z, [[0.26, tip - 0.5], [0.1, tip + 0.1], [0.05, tip + 0.8], [0.13, tip + 0.95], [0.04, tip + 1.1], [0.02, spike]], near ? 8 : 4, SM.copper, { cap: false });
     if (near) {
       B.use('glass');
-      for (const da of [-0.9, 0, 0.9]) {
+      for (let q = 0; q < 8; q++) {
+        const da = (q - 3.5) * (Math.PI / 4);
         const Ft = tangentFrame(x, z, R, back + Math.PI + da);
         // two tiers of lights: a barred window, and a round-headed one with a pale head right under the cone
-        planeFan(B, Ft, rectOutline(-0.27, 0.27, yM + 1.9, yM + 2.8), 0.05, SM.interior);
-        planeFan(B, Ft, archOutline(-0.25, 0.25, eave + 0.75, eave + 1.55, 6), 0.05, SM.interior);
+        const low = q === 3 || q === 4;
+        if (low) planeFan(B, Ft, rectOutline(-0.27, 0.27, yM + 1.9, yM + 2.8), 0.05, SM.interior);
+        planeFan(B, Ft, archOutline(-0.25, 0.25, top - 1.4, top - 0.6, 6), 0.05, SM.interior);
         B.use('stone'); B.pat = 0;
-        bandAlong(B, Ft, archOutline(-0.27, 0.27, eave + 0.75, eave + 1.55, 6).slice(1).concat([[-0.27, eave + 0.75]]).reverse(), 0.17, 0.07, SM.lime);
-        for (const [a, b, y0, y1] of [[-0.42, 0.42, yM + 1.75, yM + 1.9], [-0.42, 0.42, yM + 2.8, yM + 2.95], [-0.42, -0.27, yM + 1.9, yM + 2.8], [0.27, 0.42, yM + 1.9, yM + 2.8]]) box(B, Ft, a, b, y0, y1, -0.05, 0.08, SM.molasse, 'flrtd');
+        bandAlong(B, Ft, archOutline(-0.27, 0.27, top - 1.4, top - 0.6, 6).slice(1).concat([[-0.27, top - 1.4]]).reverse(), 0.14, 0.07, SM.molasse);
+        if (low) for (const [a, b, y0, y1] of [[-0.42, 0.42, yM + 1.75, yM + 1.9], [-0.42, 0.42, yM + 2.8, yM + 2.95], [-0.42, -0.27, yM + 1.9, yM + 2.8], [0.27, 0.42, yM + 1.9, yM + 2.8]]) box(B, Ft, a, b, y0, y1, -0.05, 0.08, SM.molasse, 'flrtd');
         B.use('glass');
       }
     }
-  }
+  });
 
   // hipped roof over the brick storey, dormers, chimneys
   B.use('roof');
   const ov = co + 0.6, W = L + 2 * ov, Dd = D + 2 * ov;
   const apex = d.apex + 0.4;
-  frustum(B, F, -ov, L + ov, -D - ov, ov, eave, apex, W / 2 - 0.1, SM.tile, { insetC: Dd / 2 - 2.1 });
+  // four planes; the corners of the eaves end at the turrets, the hips run on inside them
+  {
+    const ku = (apex - eave) / (W / 2 - 0.1), kc = (apex - eave) / (Dd / 2 - 1), u2 = [L / 2 - 0.1, L / 2 + 0.1], c2 = [-D / 2 - 1, -D / 2 + 1], m = tin + 0.3 + ov, t = m / (W / 2 - 0.1);
+    const U = (v) => v - ov, V = (v) => ov - v, hu = m, hc = t * (Dd / 2 - 1), y = eave + t * (apex - eave), uv = (o) => { B.uvp = (p) => { const q = F.inv(p); return o === 'u' ? [q[0], q[2] * Math.hypot(1, kc)] : [q[2], q[0] * Math.hypot(1, ku)]; }; };
+    const plane = (pts, n) => { for (let i = 1; i + 1 < pts.length; i++) B.otri(F(...pts[0]), F(...pts[i]), F(...pts[i + 1]), SM.tile, F.dir(...n)); };
+    for (const s of [0, 1]) {
+      const c = (v) => (s ? -D - ov + v : V(v)), w = (v) => (s ? U(v) : L + ov - v), x = (v) => (s ? L + ov - v : U(v));
+      uv('u'); plane([[x(m), eave, c(0)], [w(m), eave, c(0)], [w(hu), y, c(hc)], [s ? u2[0] : u2[1], apex, s ? c2[0] : c2[1]], [s ? u2[1] : u2[0], apex, s ? c2[0] : c2[1]], [x(hu), y, c(hc)]], [0, 1, s ? -1 : 1]);
+      const e = (v) => (s ? U(v) : L + ov - v);
+      uv('c'); plane([[e(0), eave, V(m)], [e(0), eave, -D - ov + m], [e(hu), y, -D - ov + hc], [s ? u2[0] : u2[1], apex, c2[0]], [s ? u2[0] : u2[1], apex, c2[1]], [e(hu), y, V(hc)]], [s ? -1 : 1, 1, 0]);
+    }
+    B.uvp = null;
+  }
   if (near) {
     const k = (apex - eave) / (W / 2 - 0.1);
     edges(F, keep).forEach(({ Fs, len }) => {
@@ -183,61 +206,68 @@ export function buildStMaire(B, F, d, { lod = 'near', hf = null } = {}) {
 // -------------------------------------------------------------------------------------- Église Saint-Laurent
 export const SL_PLAN = {
   poly: [[0, 0], [13.52, 0], [13.44, -19.9], [9.82, -23.6], [4.01, -23.6], [-0.07, -19.7]],
-  stepRun: 0.36, landing: 2.8, atticBack: -3.1,
+  atticBack: -3.1, fc: 2.4, top: 519.3, eave: 511.0,              // (w19: all heights and the front's plan from the 2019 laser scan)
+  screen: { u0: -0.5, u1: 14.0, c: 1.7, back: -0.6 },             // the front stands before the nave like a screen, wider than it
+  // top edge of its wings, from the corner to the centre
+  wing: [[-0.5, 512.9], [0.3, 513.25], [1.5, 513.6], [2.1, 513.95], [2.7, 514.45], [3.3, 515.0], [3.9, 515.4]],
+  hood: { half: 3.55, y0: 511.0, y1: 512.5, c: 3.8 }, clockArch: { half: 2.95, y1: 520.7, c: 2.85 },   // arched cornices over the door bay and over the clock
+  dome: [[2.75, 519.3], [2.62, 519.6], [2.48, 520.2], [2.22, 520.7], [2.03, 521.05], [1.68, 521.65], [1.1, 522.2], [0.8, 522.6]],
+  hat: [[1.35, 524.95], [0.95, 525.25], [0.88, 525.55], [1.0, 525.65], [0.8, 525.9], [0.35, 526.2], [0.08, 526.6]], ball: 527.6, vane: 530.2,
+  steps: { u0: 1.1, u1: 12.4, c0: 3.5, c1: 6.45, T: 500.1, foot: 498.5, n: 10 },
 };
-/** Top of the stair landing and the foot of the flight (frame c, y), from the heightfield samples. */
-export function stLaurentSteps(d) {
-  const T = Math.max(d.steps[0], d.steps[1]) + 0.2;
-  const n = Math.max(2, Math.round((T - d.steps[0]) / 0.15));
-  const rise = (T - d.steps[0]) / n;
-  return { T, n, rise, c0: SL_PLAN.landing, c1: SL_PLAN.landing + n * SL_PLAN.stepRun };
+/** The flight before the front: landing at T, n steps down to the square. */
+export function stLaurentSteps() {
+  const S = SL_PLAN.steps;
+  return { ...S, rise: (S.T - S.foot) / S.n, run: (S.c1 - S.c0) / S.n };
 }
 
 export function buildStLaurent(B, F, d, { lod = 'near', hf = null } = {}) {
   const near = lod === 'near';
   const ctx = { B, near };
   const L = d.frame.len;
-  const [f0, f1, fc] = d.front;
-  const { T, n, rise, c0 } = stLaurentSteps(d);
-  const base = d.ground[0] - 0.8, eave = d.eave, cor0 = eave - 2.0, top = d.attic;
+  const [f0, f1] = d.front, SP = SL_PLAN, fc = SP.fc, W0 = SP.screen;
+  const { T, n, rise, run, c0, u0: su0, u1: su1 } = stLaurentSteps();
+  const base = d.ground[0] - 0.8, eave = d.eave, ef = SP.eave, cor0 = ef - 2.0, top = SP.top;
   const g = (Fs, u, c = 0.6) => (hf ? hf.getHeight(...xz(Fs, u, c)) : d.ground[0]);
   const seg = near ? 18 : 8;
-  const ent = [[0, cor0], [0.12, cor0 + 0.1], [0.12, cor0 + 1.25], [0.3, cor0 + 1.45], [0.32, cor0 + 1.7], [0.5, eave]];
+  const ent = [[0, cor0], [0.12, cor0 + 0.1], [0.12, cor0 + 1.25], [0.4, cor0 + 1.45], [0.45, cor0 + 1.7], [1.1, ef]];
 
   // nave walls
+  // the front: two wings of one storey more than the nave, the centre before them (below)
+  {
+    const { u0, u1, c, back } = W0, Fs = F.o && makeFrame([F(u0, 0, c)[0], F(u0, 0, c)[2]], F.t, F.n), len = u1 - u0, o = -u0, ops = [];
+    B.F = Fs;
+    for (const uc of [1.95 + o, L - 1.95 + o]) {
+      ops.push({ uc, w: 1.5, y0: T, ys: T + 2.6, arch: true, depth: 0.5, back: 'dark' });
+      ops.push({ uc, w: 1.3, y0: T + 4.4, ys: T + 6.8, arch: true, depth: 0.35, back: 'window', frame: true, keystone: true, sill: true });
+    }
+    zone(ctx, Fs, 0, len, base, cor0, 1, SL.stone, ops);
+    if (near) {
+      for (const uc of [1.95 + o, L - 1.95 + o]) portalDoor(B, Fs, uc, T, T + 2.6, -0.48, 0.72);
+      B.use('stone'); B.pat = 0;
+      for (const [a, b] of [[0, 0.6], [f0 + o - 0.6, f0 + o], [f1 + o, f1 + o + 0.6], [len - 0.6, len]]) pilaster(B, Fs, a, b, T, cor0, 0.18);
+    }
+    B.use('stone'); B.pat = 0;
+    moulding(B, Fs, 0, f0 + o, ent, SL.stoneLight); moulding(B, Fs, f1 + o, len, ent, SL.stoneLight);
+    // curved wings, rising to the centre: front, back and the edge between them
+    const cu = L / 2, depth = c - back;
+    for (const s of [1, -1]) {
+      const curve = SP.wing.filter((_, i) => near || i % 2 === 0).map(([u, y]) => [(s > 0 ? u : 2 * cu - u) + o, y]), e = curve.at(-1)[0], a = curve[0][0];
+      const outline = [[a, ef], [e, ef], ...curve.slice().reverse()], ccw = s > 0 ? outline : outline.slice().reverse();
+      B.pat = 1; wallWithHoles(B, Fs, 0, 0, 0, 0, 0, [], SL.stone, { depth: 0, outline: ccw });
+      const Fb = makeFrame([Fs(0, 0, -depth)[0], Fs(0, 0, -depth)[2]], F.t.map((v) => -v), F.n.map((v) => -v));
+      wallWithHoles(B, Fb, 0, 0, 0, 0, 0, [], SL.stone, { depth: 0, outline: outline.map(([u, y]) => [-u, y]) });
+      for (let i = 1; i < curve.length; i++) { const [p, q] = [curve[i - 1], curve[i]]; B.oquad(Fs(p[0], p[1], -depth), Fs(p[0], p[1], 0), Fs(q[0], q[1], 0), Fs(q[0], q[1], -depth), SL.stoneLight, [0, 1, 0]); }
+      box(B, Fs, Math.min(a, a + s * 0.01), Math.max(a, a + s * 0.01), base, curve[0][1], -depth, 0, SL.stone, s > 0 ? 'l' : 'r');
+      B.pat = 0; bandAlong(B, Fs, s > 0 ? curve : curve.slice().reverse(), 0.28, 0.32, SL.stoneLight);
+    }
+    B.F = F; B.pat = 1; box(B, F, u0, 0, base, ef, back, back + 0.02, SL.stone, 'b'); box(B, F, L, u1, base, ef, back, back + 0.02, SL.stone, 'b'); B.pat = 0;
+  }
   edges(F, SL_PLAN.poly).forEach(({ Fs, len }, side) => {
+    if (side === 0) return;
     B.F = Fs;
     const ops = [];
-    if (side === 0) {
-      for (const uc of [1.95, L - 1.95]) {
-        ops.push({ uc, w: 1.5, y0: T, ys: T + 2.6, arch: true, depth: 0.5, back: 'dark' });
-        ops.push({ uc, w: 1.3, y0: T + 4.4, ys: T + 6.8, arch: true, depth: 0.35, back: 'window', frame: true, keystone: true, sill: true });
-      }
-      zone(ctx, Fs, 0, len, base, cor0, 1, SL.stone, ops);
-      if (near) {
-        for (const uc of [1.95, L - 1.95]) portalDoor(B, Fs, uc, T, T + 2.6, -0.48, 0.72);
-        B.use('stone'); B.pat = 0;
-        for (const [a, b] of [[0, 0.6], [f0 - 0.6, f0], [f1, f1 + 0.6], [L - 0.6, L]]) pilaster(B, Fs, a, b, T, cor0, 0.18);
-      }
-      B.use('stone'); B.pat = 0;
-      moulding(B, Fs, 0, f0, ent, SL.stoneLight);
-      moulding(B, Fs, f1, len, ent, SL.stoneLight);
-      // curved gables over the wings, rising to the centre
-      for (const [a, b] of [[0, f0], [len, f1]]) {
-        const curve = [];
-        const m = near ? 12 : 5;
-        for (let k = 0; k <= m; k++) { const t = k / m; curve.push([a + (b - a) * t, eave + 0.3 + (d.gable - eave - 0.3) * (0.5 - 0.5 * Math.cos(Math.PI * t))]); }
-        const outline = [[a, eave], [b, eave], ...curve.slice().reverse()];
-        B.pat = 1;
-        wallWithHoles(B, Fs, 0, 0, 0, 0, 0, [], SL.stone, { depth: 0, outline: a < b ? outline : outline.slice().reverse() });
-        B.pat = 0;
-        bandAlong(B, Fs, a < b ? curve : curve.slice().reverse(), 0.28, 0.32, SL.stoneLight);
-        if (near) { // volute at the foot of the gable
-          const ua = b > a ? a : a - 0.6;
-          box(B, Fs, ua, ua + 0.6, eave, eave + 0.62, 0, 0.36, SL.stoneLight, 'flrt');
-        }
-      }
-    } else {
+    {
       // long sides: tall arched windows, small windows below where the ground allows; east end: arched windows
       const bays = len > 15 ? [0.16, 0.39, 0.61, 0.84].map((t) => t * len) : [len / 2];
       for (const uc of bays) {
@@ -263,12 +293,12 @@ export function buildStLaurent(B, F, d, { lod = 'near', hf = null } = {}) {
         { uc, w: 1.5, y0: T + 4.4, ys: T + 7.0, arch: true, depth: 0.35, back: 'window', frame: true, keystone: true, sill: true },
       ];
       zone(ctx, Fs, 0, len, base, cor0, 1, SL.stone, ops);
-      zone(ctx, Fs, 0, len, eave, top - 0.6, 1, SL.stone, []);
+      zone(ctx, Fs, 0, len, ef, top - 0.6, 1, SL.stone, []);
       B.use('stone'); B.pat = 0;
       if (near) {
         portalDoor(B, Fs, uc, T, T + 2.9, -0.58, 0.95);
         for (const [a, b] of [[0, 0.5], [0.62, 1.12], [W - 1.12, W - 0.62], [W - 0.5, W]]) pilaster(B, Fs, a, b, T, cor0, 0.22);
-        for (const [a, b] of [[0.15, 0.6], [W - 0.6, W - 0.15]]) pilaster(B, Fs, a, b, eave, top - 0.6, 0.15);
+        for (const [a, b] of [[0.15, 0.6], [W - 0.6, W - 0.15]]) pilaster(B, Fs, a, b, ef, top - 0.6, 0.15);
         box(B, Fs, uc - 1.1, uc + 1.1, T + 4.15, T + 4.3, 0, 0.45, SL.stoneLight, 'fblrtd'); // balcony slab
         clock(B, Fs, uc, 515.5, 0.17);
       }
@@ -282,37 +312,45 @@ export function buildStLaurent(B, F, d, { lod = 'near', hf = null } = {}) {
   });
   B.F = F;
   box(B, F, f0, f1, top - 0.05, top, SL_PLAN.atticBack, fc, SL.stoneDark, 't');
-  const [dx, dz] = xz(F, f0 + uc, (fc + SL_PLAN.atticBack) / 2);
-  B.use('paint');
-  revolve(B, dx, dz, [[2.45, top], [2.4, top + 0.45], [2.05, top + 1.15], [1.45, top + 1.65], [0.82, top + 1.95]], seg, SL.lead, { cap: false });
-  B.use('stone');
-  const nA = Math.atan2(F.n[1], F.n[0]);
-  revolve(B, dx, dz, [[0.82, top + 1.95], [0.82, top + 4.1]], 8, SL.stoneLight, { cap: false, rot: nA + Math.PI / 8 });
-  revolve(B, dx, dz, [[0.82, top + 4.1], [0.97, top + 4.22], [0.97, top + 4.4]], 8, SL.stoneLight, { rot: nA + Math.PI / 8 });
-  if (near) {
-    B.use('glass');
-    for (let k = 0; k < 4; k++) planeFan(B, tangentFrame(dx, dz, 0.82 * Math.cos(Math.PI / 8), nA + (k * Math.PI) / 2), archOutline(-0.24, 0.24, top + 2.3, top + 3.5, 6), 0.02, SL.interior);
+  // the arched cornices, over the bay of the door and over the clock: a segment of wall under a slab
+  for (const [A, wall, y0] of [[SP.hood, fc, SP.hood.y0], [SP.clockArch, fc, top - 0.05]]) {
+    const m = near ? 10 : 4, um = f0 + uc, arc = Array.from({ length: m + 1 }, (_, k) => { const t = -1 + (2 * k) / m; return [um + A.half * t, y0 + (A.y1 - y0) * (1 - t * t)]; });
+    B.pat = 0; planeFan(B, F, [[um - A.half, y0 - 0.02], [um + A.half, y0 - 0.02], ...arc.slice(1, -1).reverse()], wall + 0.03, SL.stone);
+    for (let k = 1; k <= m; k++) {
+      const [p, q] = [arc[k - 1], arc[k]], up = F.dir(p[1] - q[1], q[0] - p[0], 0);
+      B.oquad(F(p[0], p[1], wall - 0.6), F(p[0], p[1], A.c), F(q[0], q[1], A.c), F(q[0], q[1], wall - 0.6), SL.lead, up);
+      B.oquad(F(p[0], p[1] - 0.3, wall), F(p[0], p[1] - 0.3, A.c), F(q[0], q[1] - 0.3, A.c), F(q[0], q[1] - 0.3, wall), SL.stoneLight, up.map((v) => -v));
+      B.oquad(F(p[0], p[1] - 0.3, A.c), F(q[0], q[1] - 0.3, A.c), F(q[0], q[1], A.c), F(p[0], p[1], A.c), SL.stoneLight, F.dir(0, 0, 1));
+    }
   }
-  B.use('paint');
-  revolve(B, dx, dz, [[0.97, top + 4.4], [0.7, top + 4.9], [0.15, top + 5.45]], seg, SL.lead, { cap: false });
-  revolve(B, dx, dz, [[0.06, top + 5.4], [0.06, top + 6.0], [0.13, top + 6.12], [0.03, top + 6.3], [0.02, d.lantern + 0.6]], near ? 8 : 4, SL.gold, { cap: false });
-  if (near) box(B, makeFrame([dx, dz], F.t, F.n), -0.25, 0.3, d.lantern + 0.1, d.lantern + 0.45, -0.02, 0.02, SL.gold, 'fb');
+  // dome in the shape of a bell, open lantern on eight posts, hat, ball and vane
+  const [dx, dz] = xz(F, 6.77, -0.4), nA = Math.atan2(F.n[1], F.n[0]), y0 = SP.dome.at(-1)[1], y1 = SP.hat[0][1];
+  B.use('paint'); revolve(B, dx, dz, SP.dome, seg, SL.lead, { cap: false });
+  B.use('stone'); revolve(B, dx, dz, [[0.95, y0 - 0.1], [0.95, y0 + 0.25]], 8, SL.stoneLight, { rot: nA + Math.PI / 8 });
+  if (near) {
+    for (let k = 0; k < 8; k++) { const S = tangentFrame(dx, dz, 0.86, nA + Math.PI / 8 + (k * Math.PI) / 4); box(B, S, -0.1, 0.1, y0 + 0.25, y1 - 0.25, -0.12, 0.08, SL.stoneLight, 'fblr'); }
+    B.use('paint'); revolve(B, dx, dz, [[0.42, y0 + 0.9], [0.4, y0 + 1.1], [0.26, y0 + 1.5], [0.1, y0 + 1.7]], 10, SL.gold, { cap: true }); B.use('stone');      // the bell
+  } else revolve(B, dx, dz, [[0.85, y0 + 0.2], [0.85, y1 - 0.2]], 8, SL.stoneLight, { cap: false });
+  revolve(B, dx, dz, [[0.8, y1 - 0.25], [1.0, y1 - 0.25], [1.35, y1]], 8, SL.stoneLight, { cap: false, rot: nA + Math.PI / 8 });
+  B.use('paint'); revolve(B, dx, dz, SP.hat, seg, SL.lead, { cap: false });
+  revolve(B, dx, dz, [[0.05, SP.hat.at(-1)[1] - 0.1], [0.05, SP.ball - 0.3], [0.22, SP.ball - 0.18], [0.3, SP.ball], [0.22, SP.ball + 0.18], [0.04, SP.ball + 0.3], [0.03, SP.vane]], near ? 8 : 4, SL.gold, { cap: false });
+  if (near) box(B, makeFrame([dx, dz], F.t, F.n), -0.35, 0.4, SP.vane - 0.45, SP.vane - 0.1, -0.02, 0.02, SL.gold, 'fb');
 
   // hipped roof: ridge on the axis from the gable back to the hip over the polygonal east end
   B.use('roof');
-  const P = [[-0.4, 0], [-0.4, -19.8], [3.9, -24.0], [9.9, -24.0], [13.9, -19.9], [13.9, 0]].map(([u, c]) => F(u, eave, c));
-  const R0 = F(L / 2, d.ridge, 0), R1 = F(L / 2, d.ridge, -17.6), up = [0, 1, 0];
+  const P = [[-1.15, -0.6], [-1.15, -20.1], [3.6, -24.7], [10.1, -24.7], [14.65, -20.2], [14.65, -0.6]].map(([u, c]) => F(u, ef + 0.25, c));
+  const R0 = F(L / 2, d.ridge, -0.6), R1 = F(L / 2, d.ridge, -17.6), up = [0, 1, 0];
   B.oquad(P[0], P[1], R1, R0, SL.tile, up);
   B.oquad(P[4], P[5], R0, R1, SL.tile, up);
   for (let k = 1; k < 4; k++) B.otri(P[k], P[k + 1], R1, SL.tile, up);
   B.use('stone'); B.pat = 1;
-  B.otri(F(-0.4, eave, -0.05), F(13.9, eave, -0.05), F(L / 2, d.ridge, -0.05), SL.stone, F.dir(0, 0, 1));
+  B.otri(F(-0.8, ef + 0.25, -0.62), F(14.3, ef + 0.25, -0.62), F(L / 2, d.ridge - 0.05, -0.62), SL.stone, F.dir(0, 0, 1));
 
   // the stair across the front (landing at T, n steps down to the square)
   B.pat = 0; B.F = F;
-  const lo = Math.min(base, d.steps[0] - 0.6);
-  box(B, F, -0.6, L + 0.6, lo, T, 0, c0, SL.step, 'ftlr');
-  for (let k = 0; k < n; k++) box(B, F, -0.6 - 0.1 * (k + 1), L + 0.6 + 0.1 * (k + 1), lo, T - rise * (k + 1), c0 + SL_PLAN.stepRun * k, c0 + SL_PLAN.stepRun * (k + 1), SL.step, 'ftlr');
+  const lo = d.ground[0] - 0.6;
+  box(B, F, su0, su1, lo, T, W0.c - 0.1, c0, SL.step, 'ftlr');
+  for (let k = 0; k < n; k++) box(B, F, su0, su1, lo, T - rise * (k + 1), c0 + run * k, c0 + run * (k + 1), SL.step, 'ftlr');
   B.F = null;
 }
 

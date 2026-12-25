@@ -182,28 +182,31 @@ function renderTops({ renderer, scene, layers, warm }) {
     if (linked.some((l) => l && !l.ready)) return null;
     const { autoClear } = renderer, sm = renderer.shadowMap, shadow = [sm.autoUpdate, sm.needsUpdate];
     sm.autoUpdate = sm.needsUpdate = false;
-    renderer.autoClear = false;
-    renderer.setRenderTarget(rt);
-    if (step === 0) { const gl = renderer.getContext(); gl.clearBufferfv(gl.COLOR, 0, [NONE, NONE, NONE, NONE]); } // (setClearColor would multiply by alpha)
-    const batch = batches[step++];
-    if (batch) {
-      const masks = batch.meshes.map((o) => o.layers.mask), geometries = batch.meshes.map((o) => o.geometry), ranges = batch.geometries.map((g) => ({ ...g.drawRange }));
-      batch.meshes.forEach((o, i) => { o.layers.set(ONLY); o.geometry = batch.geometries[i]; Object.assign(o.geometry.drawRange, batch.ranges[i]); }); // terrain and roads change their detail meanwhile
-      own.children = batch.meshes; // not add(): they stay where they are
-      mat.uniforms.uMask.value.fromArray(batch.mask);
-      mat.uniformsNeedUpdate = true;
-      try { renderer.render(own, cam); } finally {
-        batch.meshes.forEach((o, i) => { o.layers.mask = masks[i]; Object.assign(o.geometry.drawRange, ranges[i]); o.geometry = geometries[i]; });
-        own.children = [];
+    try {
+      renderer.autoClear = false;
+      renderer.setRenderTarget(rt);
+      if (step === 0) { const gl = renderer.getContext(); gl.clearBufferfv(gl.COLOR, 0, [NONE, NONE, NONE, NONE]); } // (setClearColor would multiply by alpha)
+      const batch = batches[step++];
+      if (batch) {
+        const masks = batch.meshes.map((o) => o.layers.mask), geometries = batch.meshes.map((o) => o.geometry), ranges = batch.geometries.map((g) => ({ ...g.drawRange })), shown = batch.meshes.map((o) => o.visible);
+        batch.meshes.forEach((o, i) => { o.visible = true; o.layers.set(ONLY); o.geometry = batch.geometries[i]; Object.assign(o.geometry.drawRange, batch.ranges[i]); }); // terrain and roads change their detail meanwhile
+        own.children = batch.meshes; // not add(): they stay where they are
+        mat.uniforms.uMask.value.fromArray(batch.mask);
+        mat.uniformsNeedUpdate = true;
+        try { renderer.render(own, cam); } finally {
+          batch.meshes.forEach((o, i) => { o.layers.mask = masks[i]; Object.assign(o.geometry.drawRange, ranges[i]); o.geometry = geometries[i]; o.visible = shown[i]; });
+          own.children = [];
+        }
+      } else if (crowns) {
+        const one = new THREE.Scene();
+        one.add(crowns);
+        cam.layers.set(0);
+        renderer.render(one, cam);
       }
-    } else if (crowns) {
-      const one = new THREE.Scene();
-      one.add(crowns);
-      cam.layers.set(0);
-      renderer.render(one, cam);
+    } finally { // whatever happens in there: without this the town had no shadows from then on
+      renderer.autoClear = autoClear;
+      [sm.autoUpdate, sm.needsUpdate] = shadow;
     }
-    renderer.autoClear = autoClear;
-    [sm.autoUpdate, sm.needsUpdate] = shadow;
     if (step <= batches.length) return null;
     mat.dispose(); crowns?.geometry.dispose(); crowns?.material.dispose();
     return rt;

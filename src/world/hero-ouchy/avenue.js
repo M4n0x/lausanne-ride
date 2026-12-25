@@ -9,7 +9,28 @@
 // The walls themselves stay where the survey has them (colliders, signs). Node-safe. Owner: hero-ouchy.
 import { rgb, scale3 } from './geom.js';
 
-const REGION = { whitehorse: [5, 10, 11, 16], aulac: [0, 18], corner: [29], dulac: [7, 20, 25, 28, 56] };
+/** The walls drawn here, by the plane they stand in: normal (x, z), its distance d, from and to along it, foot. Their numbers in the data move
+ *  whenever the houses are built anew: picked by number, the Aulac's cornice hung in the air over the pub beside it (w19, report 74). */
+const WALLS = {
+  front: [1, -0.037, -551.4, 703.9, 752.8, 372], north: [0.027, -1, -737.8, -521.9, -505.2, 372], shop: [1, -0.032, -549.8, 694.1, 706.3, 372],
+  horse: [0.998, 0.06, -483.1, 718.6, 744.8, 372], horseN: [0.06, -0.998, -718.4, -496.4, -483.4, 372], horseW: [-0.998, -0.064, 493.8, -756, -720.3, 380.9], horseS: [-0.06, 0.998, 738.7, 483.2, 496.3, 380.9],
+  lac1: [-0.461, 0.887, 946.7, 186.9, 215.3, 372], lac2: [-0.887, -0.461, 215.3, -946.7, -934.9, 372], lac3: [0.461, -0.888, -934.7, -215.8, -200.7, 372], lac4: [-0.461, 0.888, 934.8, 187.1, 215.3, 378.4], lac5: [-0.887, -0.461, 186.9, -946.7, -934.8, 379.9],
+};
+const REGION = { whitehorse: ['horse', 'horseN', 'horseW', 'horseS'], aulac: ['front', 'north'], corner: ['shop'], dulac: ['lac1', 'lac2', 'lac3', 'lac4', 'lac5'] };
+/** → { name: number of that wall in b.facets }, and how far the worst of them is off. */
+export function wallsOf(b) {
+  const at = {};
+  let off = 0;
+  for (const [name, [nx, nz, d, u0, u1, y0]] of Object.entries(WALLS)) {
+    let best = Infinity;
+    b.facets.forEach((f, i) => {
+      const e = 20 * Math.hypot(f.n[0] - nx, f.n[1] - nz) + Math.abs(f.d - d) + Math.abs(f.u[0] - u0) + Math.abs(f.u[1] - u1) + Math.abs(f.y[0] - y0);
+      if (e < best) { best = e; at[name] = i; }
+    });
+    off = Math.max(off, best);
+  }
+  return { at, off };
+}
 /** Styles per region, over the building's own (see STYLES in build.js). */
 export const REGIONS = {
   whitehorse: { wall: rgb('#c6bfa8'), trim: rgb('#c6c5c1'), frame: rgb('#d9d7d0'), shutter: rgb('#8e949c'), depth: 0.2, surround: 0.15 },
@@ -31,42 +52,43 @@ const WH = { us: [720.5, 723.75, 726.95, 730.15, 733.35, 736.8], shopTop: 383.1,
 export function dressAvenue(b) {
   if (b.key !== 'navigation' || b.avenue) return;
   b.avenue = true;
-  for (const [r, list] of Object.entries(REGION)) for (const i of list) b.facets[i].r = r;
+  const at = (b.at = wallsOf(b).at);
+  for (const [r, list] of Object.entries(REGION)) for (const name of list) b.facets[at[name]].r = r;
   // the survey's wall triangle that never made it into the data: 122 m² of the avenue front stood open
   const o = b.origin, add = [[-524.24, 383.32, 748.16], [-524.85, 380.11, 731.59], [-525.14, 394.6, 723.76]];
   const pos = new Int16Array(b.pos.length + 9);
   pos.set(b.pos);
   add.forEach((p, i) => p.forEach((v, j) => { pos[b.pos.length + 3 * i + j] = Math.round((v - o[j]) * 100); }));
   b.pos = pos;
-  b.tri = [...b.tri, 2, 0, 0];
+  b.tri = [...b.tri, 2, at.front, 0];
 
-  const mine = new Set([0, 18, 29, 5, 10, 11, 16, ...REGION.dulac]);
-  const W = b.windows.filter((w) => !mine.has(w[0])), D = b.dormers.filter((d) => d[0] !== 0);
-  const dormer = b.dormers.find((d) => d[0] === 0);
+  const mine = new Set(Object.values(at));
+  const W = b.windows.filter((w) => !mine.has(w[0])), D = b.dormers.filter((d) => d[0] !== at.front);
+  const dormer = b.dormers.find((d) => d[0] === at.front);
   for (let k = 0; k < A0.n; k++) {
     const u = aU(k), bal = A0.balcony(k);
-    W.push([0, u, 375.75, 2.2, 2.5, 'plain', 0]);
+    W.push([at.front, u, 375.75, 2.2, 2.5, 'plain', 0]);
     A0.sills.forEach((s, i) => {
       const top = i === A0.sills.length - 1, door = bal && i > 0;
-      W.push([0, u, door ? s - 0.35 : s, door ? 1.35 : 1.1, (door ? 2.55 : 2.1) + (top ? 0.25 : 0), top ? 'arch' : 'plain', door ? 0 : 2]);
+      W.push([at.front, u, door ? s - 0.35 : s, door ? 1.35 : 1.1, (door ? 2.55 : 2.1) + (top ? 0.25 : 0), top ? 'arch' : 'plain', door ? 0 : 2]);
     });
-    if (dormer) D.push([0, u, ...dormer.slice(2)]);
+    if (dormer) D.push([at.front, u, ...dormer.slice(2)]);
   }
   // north side above the corner shop: one axis of windows in an otherwise plain wall
-  A0.sills.slice(1).forEach((s, i) => W.push([18, -516.3, s, 1.1, i === 2 ? 2.35 : 2.1, i === 2 ? 'arch' : 'plain', 2]));
-  for (let k = 0; k < 4; k++) W.push([29, 696.4 + k * 2.75, 381.9, 1.25, 1.7, 'plain', k === 1 || k === 2 ? 2 : 0]);
+  A0.sills.slice(1).forEach((s, i) => W.push([at.north, -516.3, s, 1.1, i === 2 ? 2.35 : 2.1, i === 2 ? 'arch' : 'plain', 2]));
+  for (let k = 0; k < 4; k++) W.push([at.shop, 696.4 + k * 2.75, 381.9, 1.25, 1.7, 'plain', k === 1 || k === 2 ? 2 : 0]);
   WH.us.forEach((u, k) => WH.sills.forEach((s, i) => {
     const door = (k === 0 || k === 5) && (i === 1 || i === 2);
-    W.push([5, u, door ? s - 0.3 : s, 1.1, (i === 0 ? 1.8 : i === 3 ? 1.75 : 2.05) + (door ? 0.3 : 0), 'plain', 32]);
+    W.push([at.horse, u, door ? s - 0.3 : s, 1.1, (i === 0 ? 1.8 : i === 3 ? 1.75 : 2.05) + (door ? 0.3 : 0), 'plain', 32]);
   }));
-  for (const [f, us, y0] of [[10, [-494.6, -491.4, -488.2, -485.1], 380], [16, [485.1, 488.2, 491.4, 494.6], 384], [11, [-738.2, -734.9, -731.6, -728.3, -725, -721.9], 386]])
+  for (const [f, us, y0] of [[at.horseN, [-494.6, -491.4, -488.2, -485.1], 380], [at.horseS, [485.1, 488.2, 491.4, 494.6], 384], [at.horseW, [-738.2, -734.9, -731.6, -728.3, -725, -721.9], 386]])
     for (const u of us) for (const [i, s] of WH.sills.entries()) if (s > y0) W.push([f, u, s, 1.1, i === 0 ? 1.8 : i === 3 ? 1.75 : 2.05, 'plain', 32]);
-  for (const f of REGION.dulac) {
+  for (const f of REGION.dulac.map((name) => at[name])) {
     const [ua, ub] = b.facets[f].u, n = Math.floor((ub - ua - 1) / 3.1);
     for (let k = 0; k < n; k++) for (const s of [376.7, 379.7, 382.6]) if (s > b.facets[f].y[0] + 0.3) W.push([f, ua + ((k + 0.5) * (ub - ua)) / n, s, 1.05, 1.7, 'plain', 32]);
   }
   b.windows = W; b.dormers = D;
-  b.courses = b.courses.filter((c) => c[0] !== 0 && c[0] !== 18);
+  b.courses = b.courses.filter((c) => c[0] !== at.front && c[0] !== at.north);
   // roofs: only the steep skirt of the Aulac has the zigzag tiles, its upper roof is pale zinc; the others clay tiles
   for (const t of roofTris(b)) {
     const P = b.planes[t.ref];
@@ -122,11 +144,12 @@ export function* avenue(B, b, X, near, K) {
     else { paint(C.iron); slab(F.P, u - hw, u + hw, y + 0.85, y + 1, out - 0.05, out, []); }
   };
 
-  // ---------------------------------------------------------------- the Aulac's avenue front (0) and north side (18)
-  for (const fi of [0, 18]) {
+  // ---------------------------------------------------------------- the Aulac's avenue front and north side
+  const side = b.at;
+  for (const fi of [side.front, side.north]) {
     const F = X.frames[fi], P = F.P, [ua, ub] = b.facets[fi].u;
-    const L = fi === 0 ? ua - A0.out : ua, Rr = fi === 0 ? ub : ub + A0.out; // the shared corner is a mitre
-    const at = (u, c) => (fi === 0 ? Math.max(u, ua - c) : Math.min(u, ub + c));
+    const L = fi === side.front ? ua - A0.out : ua, Rr = fi === side.front ? ub : ub + A0.out; // the shared corner is a mitre
+    const at = (u, c) => (fi === side.front ? Math.max(u, ua - c) : Math.min(u, ub + c));
     // cove: a quarter ellipse from the wall out to the eave, brown fascia board, zinc edge
     const seg = near ? 6 : 2, pr = [];
     for (let i = 0; i <= seg; i++) { const t = (i / seg) * (Math.PI / 2); pr.push([A0.cove + (A0.eave - A0.cove) * Math.sin(t), A0.out * (1 - Math.cos(t))]); }
@@ -141,9 +164,9 @@ export function* avenue(B, b, X, near, K) {
     B.quad(P(L, A0.eave + 0.28, A0.out), P(Rr, A0.eave + 0.28, A0.out), P(at(Rr, -0.3), A0.eave + 0.6, -0.3), P(at(L, -0.3), A0.eave + 0.6, -0.3), [0, 1, 0]);
     // pilaster strips with capitals; string course over the shops
     const strips = [];
-    if (fi === 0) { strips.push(ua + 0.3); for (let k = 0; k < A0.n - 1; k++) if (k % 3 !== 0) strips.push(aU(k) + A0.step / 2); strips.push(ub - 0.3); }
+    if (fi === side.front) { strips.push(ua + 0.3); for (let k = 0; k < A0.n - 1; k++) if (k % 3 !== 0) strips.push(aU(k) + A0.step / 2); strips.push(ub - 0.3); }
     else strips.push(ua + 0.3, -517.9, -514.7, -509.9, ub - 0.3);
-    const foot = fi === 0 ? A0.shopTop : 380.2;
+    const foot = fi === side.front ? A0.shopTop : 380.2;
     for (const u of strips) {
       stone(R0.wall, STONE.plaster);
       slab(P, u - 0.26, u + 0.26, foot, A0.cove + 0.1, 0, 0.13);
@@ -165,7 +188,7 @@ export function* avenue(B, b, X, near, K) {
     yield;
   }
   {
-    const F = X.frames[0], P = F.P, [ua, ub] = b.facets[0].u;
+    const F = X.frames[side.front], P = F.P, [ua, ub] = b.facets[side.front].u;
     stone(R0.trim);
     slab(P, ua, ub, A0.shopTop - 0.3, A0.shopTop, 0, 0.22);
     slab(P, ua, ub, A0.shopTop - 0.75, A0.shopTop - 0.3, 0, 0.08);
@@ -189,7 +212,7 @@ export function* avenue(B, b, X, near, K) {
 
   // ---------------------------------------------------------------- the low corner shop (29)
   {
-    const F = X.frames[29], P = F.P, [ua, ub] = b.facets[29].u, off = Math.max(0, X.wallOff(29, 700, 380));
+    const F = X.frames[side.shop], P = F.P, [ua, ub] = b.facets[side.shop].u, off = Math.max(0, X.wallOff(side.shop, 700, 380));
     const Q = (u, y, c) => P(u, y, c + off);
     paint(C.dark);
     slab(Q, ua, ub, 380.15, 381.3, 0, 0.14);
@@ -202,13 +225,13 @@ export function* avenue(B, b, X, near, K) {
     yield;
   }
 
-  // ---------------------------------------------------------------- the White Horse (5, 10)
-  for (const fi of [5, 10]) {
+  // ---------------------------------------------------------------- the White Horse
+  for (const fi of [side.horse, side.horseN]) {
     const F = X.frames[fi], P = F.P;
-    const us = fi === 5 ? WH.us : [-494.6, -491.4, -488.2, -485.1], [ua, ub] = fi === 5 ? [718.56, 738.81] : b.facets[10].u;
+    const us = fi === side.horse ? WH.us : [-494.6, -491.4, -488.2, -485.1], [ua, ub] = fi === side.horse ? [718.56, 738.81] : b.facets[side.horseN].u;
     // rusticated white piers at the ends and between the outer and the inner bays; white ground and first floor
     const wide = 1.25, piers = [[ua, us[0] - wide], [us[us.length - 1] + wide, ub]].filter(([a, c]) => c > a + 0.1);
-    if (fi === 5) piers.push([us[0] + wide, us[1] - wide], [us[4] + wide, us[5] - wide]);
+    if (fi === side.horse) piers.push([us[0] + wide, us[1] - wide], [us[4] + wide, us[5] - wide]);
     for (const [a, c] of piers) for (let y = WH.shopTop + 0.6; y < 396.2; y += near ? 0.46 : 12.5) {
       stone(R5.trim);
       slab(P, a, c, y, Math.min(396.3, y + (near ? 0.42 : 12.5)), 0, 0.07);
@@ -219,7 +242,7 @@ export function* avenue(B, b, X, near, K) {
     slab(P, ua, ub, 386.55, 386.8, 0, 0.12);
     if (near) slab(P, ua, ub, 393.2, 393.36, 0, 0.09);
     for (let k = 0; k < us.length; k++) {
-      const u = us[k], outer = fi === 5 && (k === 0 || k === us.length - 1);
+      const u = us[k], outer = fi === side.horse && (k === 0 || k === us.length - 1);
       if (outer) { for (const i of [1, 2]) balcony(F, u, 1.3, WH.sills[i] - 0.32, 1.05, R5.trim, true); continue; }
       if (!near) continue;
       // pediment on brackets over the first-floor window
@@ -238,7 +261,7 @@ export function* avenue(B, b, X, near, K) {
       slab(P, u - 0.95, u + 0.95, w, w + 0.13, 0, 0.22);
     }
     // ground floor: white rusticated piers, red shop fronts, dark awnings
-    for (let k = 0; k < us.length - 1 + (fi === 5 ? 0 : 0); k++) {
+    for (let k = 0; k < us.length - 1 + (fi === side.horse ? 0 : 0); k++) {
       const a = us[k] + 0.35, c = us[k + 1] - 0.35, g = b.facets[fi].g - 0.6, y1 = WH.shopTop - 0.25;
       paint(C.red);
       slab(P, a, c, g, y1, 0, 0.05);
@@ -252,7 +275,7 @@ export function* avenue(B, b, X, near, K) {
     }
     stone(R5.trim);
     for (const u of us) for (let y = b.facets[fi].g - 0.6; y < WH.shopTop - 0.05; y += near ? 0.46 : 6) slab(P, u - 0.4, u + 0.4, y, Math.min(WH.shopTop, y + (near ? 0.42 : 6)), 0, 0.1);
-    if (fi === 5) for (const k of [0, 2, 4]) awning(F, us[k] - 0.2, us[k + 1] + 0.2, WH.shopTop - 0.95, 1.5, 0.6, C.stripe, C.navy); // the sign hangs above
+    if (fi === side.horse) for (const k of [0, 2, 4]) awning(F, us[k] - 0.2, us[k + 1] + 0.2, WH.shopTop - 0.95, 1.5, 0.6, C.stripe, C.navy); // the sign hangs above
     yield;
   }
 }

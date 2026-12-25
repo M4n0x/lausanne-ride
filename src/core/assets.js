@@ -3,7 +3,7 @@
 // (public/data/ on disk, <BASE_URL>data/ in the browser), e.g. loadJSON('terrain/meta.json').
 // A path ending in `.gz` is transparently gunzipped (DecompressionStream / zlib).
 
-const IS_NODE = typeof window === 'undefined';
+const IS_NODE = typeof window === 'undefined' && typeof WorkerGlobalScope === 'undefined'; // (a browser's worker has no window either)
 
 let dataRoot = null;
 export const loadStats = { requests: 0, bytes: 0, failed: 0, log: [] };

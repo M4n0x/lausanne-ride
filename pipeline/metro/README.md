@@ -11,18 +11,29 @@ in the browser, by the colliders; the robot loads it at boot).
      track = `{pts: [x, z, y, ...], flags: [...], s, stops: [{name, s}]}`, resampled every 4 m where
      visible (25 m in tunnels). Flags: 1 open air, 2 bridge, 4 covered, 8 inside the core.
      The tram 5 relations carry no ways yet: one way per direction (1265864958 / 1265864957) + the
-     `tram_stop` nodes on it.
+     `tram_stop` nodes on it. `masts` = [m along the track, m to the right of it]: the nearest place clear of every carriageway.
    - Heights: open ground = DTM (min over ±1.2 m, median-filtered); bridges = linear between their ends,
      except the Bessières deck (500.2–500.6 m, under the road deck at 509.5) and the deck over the Avenue
      Edouard-Dapples (422.3 → 421.2 m, from the parallel footbridge's deck); approaches ramp up at ≤ 10 %.
      Tunnels: linear between anchors, kept up to 7 m under the surface (hidden anyway).
    - `entrances[]`: hand-checked list `ENTRANCES` in build.py (OSM `subway_entrance` / lift / building ids in `osm`,
      Commons photos listed in `reports/metro/README.md` and `reports/fix-w14/metro/README.md`). `kind`: door,
-     edicule, lift, station (Grancy), shelter (Ours), totem; `heading` = outward; `hide` = generic building ids
-     the metro layer replaces; `totem` = [right, out] of the white sign column.
+     edicule, lift, station (houses of their own: Grancy, Jordils, the hall of CHUV), shelter (Ours), totem; `heading` = outward; `hide` = generic building ids
+     the metro layer replaces (`hide_at` in build.py finds them by a point inside the house); `totem` = [right, out] of the white sign column. The sill (`y`) is the pavement 1 m in front
+     of the middle of the door (w19); where a wall's grid cell still leaks through there, the ground 2 to 3 m out. A test
+     holds every door within 0.15 m of it. Sign bands on glass are drawn once more for the side one sees through the glass.
+     `roof` = height of the roof's top (a lift) or [height at x, z, rise per metre east, per metre south]; `low` = Bessières' lower canopy,
+     `awning` = the glass canopy of Ours; for a station `side`, `deck`, `thick`, `over` (eaves) and `solid` (a rider cannot enter).
+   - Entrances against the survey (w19): outlines and heights are read off the laser points of 2025, `test/metro-entrances.test.js` holds
+     the measured rings, roofs and floors. Délices has no kiosk: two open cuts, 52 m long, stairs from the north and a ramp from the south, the
+     door to the platform between them, a glass roof (`glaze`) over the middle. Jordils: a white house over the lift, a ramp of 65 m west of it,
+     a stair along its east side and one at the north-east. The hall of CHUV lies under the street above it, only its glass front shows. The yard before it
+     (579.05 m) is held by walls of `pipeline/walls/corners.py` (`chuv-…`), the broad steps are in `pipeline/stairs/by_hand.json`.
+     Not in the survey, so from photos only: the northern lift house of Bessières, the lower door of Bessières.
    - `stairwells[]`: open cuts `STAIRWELLS` (`wells.py`, all fields explained there): axis a -> b, width w, `prof` [[m, floor y]], `rim` [[m, ground left,
      ground right]], `cover` (from here on under a roof), `under` (ground dips below that roof: cut there too),
-     `ends`, `doors`, `canopy`. Drawn by `src/world/metro/entrances.js`, cut out of the ground in
+     `ends`, `doors`, `canopy`. In a house (Place de l'Europe, w19) the level `y` and the height `cut` up to which the ground goes are given,
+     the house is opened by `WALLS_BY_HAND` in `pipeline/buildings/build.py`, `enter` is where one comes in from the side. Drawn by `src/world/metro/entrances.js`, cut out of the ground in
      `src/world/terrain/ground-shader.js` (64 holes on the map, 20 per ground material; only the triangles beside a hole are drawn with the material that cuts).
    - Underpass stairs (w15), `UNDERPASSES` in `wells.py`: the same cuts without metro sign, lit band or doors; a dark
      passage at the foot. Everything that must keep off them reads `wells.py`: roads (squares cut, `ways` not drawn,
@@ -34,12 +45,13 @@ in the browser, by the colliders; the robot loads it at boot).
      Position, width and slope: SWISSIMAGE 10 cm (2023), swissALTI3D 0.5 m (2021); steps and handrails: OSM.
      Bellerive (under Avenue de Rhodanie) is 2 m deep here instead of 4.4 m: its floor lies below the lake, and the game's
      water runs on under all land at lake level.
+     Vigie est: axis, length and vault from the laser of 2025 (w19).
      Guesses: Vigie ouest (no survey shows its pit: depth 3.6 m, opening 4.6 m), the dark passages behind every foot
      (not built), heights of the solid parapets (0.8-1 m), the skylight's glass, Kiosque: which side the passage leaves.
    - `holes[]`: track mouths whose terrain cell climbs inside the opening (Délices, Grancy). `top` stays below the
      ground behind the headwall, or the cut opens a hole in it (tested); where the ground there is lower (Grancy, under
      the station) `back` is the ceiling behind the headwall. `loadGroundHoles` sets all cuts at boot.
-   - Délices: track heights there come from the untouched DTM (data-raw/terrain/height.orig.bin), not from the
+   - Délices, up to the bridge over the Avenue Edouard-Dapples: track heights there come from the untouched DTM (data-raw/terrain/height.orig.bin), not from the
      conditioned terrain: the two stages used to feed each other and dug a pit through the station slab.
    - `gaps[]`: where a bridge (roads.json) crosses open track: the fence colliders are cut there. With a fourth value 1:
      a level crossing of the m1 (fence open, road slabs with flush rails, `m1Track`).

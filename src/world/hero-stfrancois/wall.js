@@ -131,6 +131,7 @@ export function buildOpening(B, W, o, { lod = 'near', revealMat, revealCol, fram
   const seg = o.seg ?? 10;
   const out = openingOutline(o.s, o.w, o.y0, o.y1, o.shape, { seg });
   if (lod !== 'near') {
+    if (o.glazing === 'none') return;
     B.use('glass');
     const shrink = openingOutline(o.s, o.w - 0.06, o.y0 + 0.03, o.y1 - 0.03, o.shape, { seg: Math.min(seg, 6) });
     fan(B, W, shrink, 0.03, o.glazing === 'door' ? doorCol : o.glazing === 'void' || o.glazing === 'louvre' || o.glazing?.startsWith('recess') ? darkCol : glassCol);
@@ -144,6 +145,7 @@ export function buildOpening(B, W, o, { lod = 'near', revealMat, revealCol, fram
     band(B, W, out, -D, 0, revealCol, { outward: false });
     B.vm = null;
   }
+  if (o.glazing === 'none') return;           // open: what stands behind it is drawn by its builder
   const back = -D + 0.04;
   if (o.glazing === 'void') { B.use('glass'); fan(B, W, out, -D, darkCol); return; }
   if (o.glazing === 'louvre') {

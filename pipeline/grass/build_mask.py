@@ -6,7 +6,8 @@ Inputs (all already cached, nothing is downloaded):
   swissALTI3D 2 m DTM (data-raw/swissalti3d), OSM landuse/leisure (data-raw/osm/osm.json),
   roads.json (ways + pedestrian areas), building footprints, the water mask, docks.json.
 
-Worked at 0.5 m, written at 1 m (2500 x 3000, row 0 = north, x0 = -1250, z0 = -1500), then the length grid:
+tiles.bin.gz is what the game loads (4 m cells: which tiles have grass, how dense, how long; the lawns' outlines cut the blades, terrain/cover.js).
+mask.bin.gz (1 m) is for the other build steps and the tests. Worked at 0.5 m, written at 1 m (2500 x 3000, row 0 = north, x0 = -1250, z0 = -1500), then the length grid:
   density 0..3 (1 m)     where 3D grass grows (photo greenness x low canopy height x land use, minus every
                       paved / built / wet surface; under tree crowns in parks a thinner shade lawn)
   length 0..7 (2 m grid) blade length, 0..0.6 m (mown lawns 4-7 cm, parks ~9 cm, banks/meadows 25-45 cm)
@@ -20,7 +21,7 @@ from scipy import ndimage as ndi
 from pyproj import Transformer
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'metro'))
-from wells import UNDERPASSES, footprint  # noqa: E402
+from wells import STAIRWELLS, UNDERPASSES, footprint  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/data/grass'
@@ -212,6 +213,8 @@ def main():
     # ---- exclusions: buildings, roads, squares, water, docks
     print('exclusions...')
     ex_img, ed = canvas()
+    kerb_img, kd = canvas()      # their outlines: a kerb stays bare
+    sq_img, sd = canvas()        # squares by their mapped outline: lawns lie in them (areas.bin.gz has those cut out)
     footprints(ed)
     roads = json.loads((ROOT / 'public/data/roads/roads.json').read_text())['ways']
     for w in roads:
@@ -220,7 +223,7 @@ def main():
         if w.get('tunnel') or w.get('indoor'):
             continue
         if w.get('area') and len(pts) >= 3:
-            ed.polygon(pts, fill=1)
+            sd.polygon(pts, fill=1); kd.line(pts + pts[:1], fill=1, width=2)
         elif not (w.get('e') and not w.get('bridge')):       # (a surveyed street is in paved.bin, with its pavements and corners)
             wd = max(1.0, w.get('width', 2)) + 0.4          # + kerb / trodden edge
             ed.line(pts, fill=1, width=max(1, int(round(wd / RES))), joint='curve')
@@ -230,37 +233,19 @@ def main():
     ex_img.paste(1, (0, 0), Image.frombytes('L', (W, H), (ROOT / 'data-raw/grass/paved.bin').read_bytes()).point(lambda v: v * 255))
     for o in json.loads((ROOT / 'public/data/buildings/openings.json').read_text())['openings']:     # (w15) passages through a house
         ed.polygon([px(*q) for q in zip(o['p'][::2], o['p'][1::2])], fill=1)
-    for w in UNDERPASSES:  # (w15) no blades in or against an open stairwell
+    for w in STAIRWELLS:  # (w15, w19: those of the metro too) no blades in or against an open stairwell
         ed.polygon([px(x, z) for x, z in footprint(w, 0.3)], fill=1)
     pa_img, pd = canvas()
     paved_areas(pd)
-    # lawns the roads layer cut out of its squares (pipeline/roads/lawns.py): they must get grass
-    # ... but only those that are green in the photo: a traced 'lawn' over a yellow zebra crossing (Grand-Pont
-    # east end, visual QA stfrancois-05) must not force grass onto the carriageway
-    lawn_img, ld = canvas()
-    lp = ROOT / 'data-raw/roads-real/lawns.json'
-    exg0 = (2 * g - r - b) / (r + g + b + 1)
-    rejected = []
-    if lp.exists():
-        for ring in json.loads(lp.read_text())['lawns']:
-            one, od = canvas()
-            pts = [px(ring[i], ring[i + 1]) for i in range(0, len(ring), 2)]
-            od.polygon(pts, fill=1)
-            m = np.asarray(one, bool)
-            # a zebra crossing: not green (g ≈ r) and striped (bright paint on dark asphalt); dry lawns are even
-            lum_m = 0.3 * r[m] + 0.6 * g[m] + 0.1 * b[m]
-            zebra = np.median(g[m]) < np.median(r[m]) * 1.04 and np.percentile(lum_m, 90) - np.percentile(lum_m, 10) > 30
-            if m.sum() and not zebra:
-                ld.polygon(pts, fill=1)
-            else:
-                rejected.append([round(ring[0], 1), round(ring[1], 1)])
-    print('road-cut "lawns" that are zebra crossings in the photo, ignored:', rejected)
-    cut_lawn = ndi.binary_erosion(np.asarray(lawn_img, bool), iterations=1)   # 0.5 m inset: kerbs stay bare
-    print('road-cut lawns m2', cut_lawn.sum() * RES * RES)
+    shore = json.loads((ROOT / 'public/data/shore/shore.json').read_text())   # (w19) no blade in a basin or on its steps
+    c = shore['basin']['curve']
+    wet = [[(c[i] + c[i + 2] * 3.4, c[i + 1] + c[i + 3] * 3.4) for i in range(0, len(c), 5)] + [*zip(shore['basin']['edge'][2:-2:2], shore['basin']['edge'][3:-2:2])]]
+    for ring in wet + [[*zip(f['ring'][::2], f['ring'][1::2])] for f in shore['fountains']]:
+        ed.polygon([px(x, z) for x, z in ring], fill=1)
     for d in json.loads((ROOT / 'public/data/docks/docks.json').read_text())['docks']:
         u, v = px(d['x'], d['z']); r_ = 7 / RES
         ed.ellipse([u - r_, v - r_, u + r_, v + r_], fill=1)
-    built = np.asarray(ex_img, bool) | np.asarray(pa_img, bool)      # ways (+ 0.4 m), footprints, docks, squares
+    built = np.asarray(ex_img, bool) | np.asarray(pa_img, bool) | np.asarray(sq_img, bool)      # ways (+ 0.4 m), footprints, docks, squares
     # drivable lanes get a wider berth (+ 1 m each side, + 2 m around every node: junction fillets, driveways)
     drive_img, dd = canvas()
     for w in roads:
@@ -302,52 +287,20 @@ def main():
             if len(run) > 1:
                 dd.line(run, fill=1, width=int(round(5.0 / RES)), joint='curve')
     built = built | np.asarray(drive_img, bool)
-    excl_hard = np.asarray(ex_img, bool) | np.asarray(bad_img, bool) | water_land_mask()
-    excl_hard = ndi.binary_dilation(excl_hard, iterations=1)  # 0.5 m margin: kerbs, wall feet
-    excl = (excl_hard | ndi.binary_dilation(np.asarray(pa_img, bool), iterations=1)) & ~cut_lawn
+    excl_hard = np.asarray(ex_img, bool) | np.asarray(sq_img, bool) | np.asarray(bad_img, bool) | water_land_mask()
+    excl = ndi.binary_dilation(excl_hard | np.asarray(pa_img, bool), iterations=1)  # 0.5 m margin: kerbs, wall feet
 
-    # ---- vegetation from the photo
+    # ---- where: the lawns of the ground cover (pipeline/cover, clean outlines). The runtime cuts the blades at the outline itself; this
+    # grid only says which tiles have grass and how dense it stands: thin where crowns keep the light away
     print('classify...')
+    cover = np.frombuffer((ROOT / 'data-raw/grass/cover.bin').read_bytes(), np.uint8).reshape(H, W)
     s = r + g + b + 1
     exg = (2 * g - r - b) / s
     exg_s = ndi.uniform_filter(exg, 3)
-    lum = (0.3 * r + 0.6 * g + 0.1 * b)
-    landuse_green = (cls > 0) & (cls != WILD)
-    # dry lawns read yellow-olive: allow a lower greenness inside mapped green areas
-    thr_lo = np.where(landuse_green, -0.005, 0.02)
-    thr_hi = np.where(landuse_green, 0.04, 0.07)
-    veg = np.clip((exg_s - thr_lo) / (thr_hi - thr_lo), 0, 1)
-    # bright, grey, unsaturated -> paving/gravel even if mapped as park
-    mx = np.maximum(np.maximum(r, g), b); mn = np.minimum(np.minimum(r, g), b)
-    sat = (mx - mn) / np.maximum(mx, 1)
-    veg *= np.clip((sat - 0.06) / 0.08, 0, 1)
-    veg *= np.clip((235 - lum) / 40, 0, 1)
-
-    # object height two ways: over the DTM, and over a 12 m grey opening of the DSM itself (lawns on
-    # esplanades / garage roofs sit above the bare-earth DTM but are flat in the DSM); tree crowns are rough
-    dsm_f = np.nan_to_num(dsm, nan=372.13)
-    chm_open = dsm_f - ndi.grey_opening(dsm_f, footprint=disk(12))
-    rough = np.sqrt(np.maximum(ndi.uniform_filter(dsm_f ** 2, 5) - ndi.uniform_filter(dsm_f, 5) ** 2, 0))
-    low = np.clip((0.9 - chm) / 0.5, 0, 1)                    # grass is (almost) ground level
-    low = np.maximum(low, np.clip((0.7 - chm_open) / 0.4, 0, 1) * np.clip((0.22 - rough) / 0.1, 0, 1))
-    canopy = (chm > 2.2)
-    canopy_s = ndi.uniform_filter(canopy.astype(np.float32), 5)
-    # under tree crowns: photo shows leaves; parks and lawns keep a thinner shade lawn
-    # ... but only where the open ground around the crowns (12 m) is lawn too (gravel under plane trees isn't)
-    open_ = veg * low * (1 - canopy_s)
-    around = ndi.uniform_filter(open_, 25) / np.maximum(ndi.uniform_filter(1 - canopy_s, 25), 0.05)
-    shade = np.where(np.isin(cls, (LAWN, PARK, PITCH)), 0.6, np.where(cls == ROUGH, 0.45, 0.2)) * canopy_s
-    floor = np.where(np.isin(cls, (LAWN, PARK)), 0.55, 0.0)      # mapped parks: lawn under the trees anyway
-    dens = np.maximum(veg * low, shade * np.maximum(np.clip(around * 1.6 - 0.2, 0, 1), floor))
-    dens[cls == WILD] *= 0.5
-    dens[excl] = 0
-    # shrubs / hedges (0.9-2.2 m, green): no grass under them
-    shrub = (chm > 0.9) & (chm < 2.2) & (exg_s > 0.02)
-    dens[shrub] *= 0.2
-    # road-cut lawns: full lawn (their shape already comes from the photo), clear of ways and buildings
-    dens = np.where(cut_lawn & ~excl_hard, np.maximum(dens, 0.8), dens)
-    dens = ndi.median_filter(dens, 5)
-    dens[cut_lawn & ~excl_hard] = np.maximum(dens[cut_lawn & ~excl_hard], 0.8)   # small beds survive the filter
+    canopy_s = ndi.uniform_filter((chm > 2.2).astype(np.float32), 9)
+    dens = np.where(cover == 1, np.where(canopy_s > .6, .67, 1.), 0).astype(np.float32)
+    # the outlines run on under the drawn ways (no gap at the kerb): nothing grows there. (What the map calls paved is weighed in pipeline/cover.)
+    dens[ndi.binary_dilation(np.asarray(ex_img, bool), iterations=1) | np.asarray(kerb_img, bool) | np.asarray(pa_img, bool) | water_land_mask()] = 0
 
     # ---- blade length
     L = np.full(dens.shape, 0.11, np.float32)                 # private gardens, verges
@@ -370,10 +323,10 @@ def main():
     hmask = ndi.binary_opening(hmask, iterations=1)
     hedges = vectorise_hedges(hmask, chm)
     # the low skirts of tree crowns read as 'hedges' too: drop segments under a LiDAR crown
-    lid = ROOT / 'data-raw/trees/lidar.json'
+    lid = ROOT / 'pipeline/trees/measured.json.gz'
     if lid.exists():
         from scipy.spatial import cKDTree
-        t = np.array(json.loads(lid.read_text()), np.float64)
+        t = np.array(json.loads(gzip.decompress(lid.read_bytes())), np.float64)
         kd = cKDTree(t[:, :2])
         keep = []
         for sgm in hedges:
@@ -387,7 +340,14 @@ def main():
         print('hedge segments under crowns dropped', len(hedges) - len(keep))
         hedges = keep
     hedges = drop_crown_edges(hedges, chm)
-    hedges = drop_on_ways(hedges, built)
+    ground = np.where(np.asarray(ex_img, bool) | np.asarray(pa_img, bool), 0, cover)           # as one sees it: the outlines run on under ways and houses
+    hedges = off_fences(on_beds(drop_on_ways(hedges, built), ground), ground)
+    from shapely import LineString, Point, Polygon, union_all
+    by_hand = union_all([Polygon(g['area']).buffer(1) for g in json.loads((ROOT / 'pipeline/cover/gardens.json').read_text())['gardens']])
+    hedges = [h for h in hedges if not by_hand.contains(Point((h[0] + h[2]) / 2, (h[1] + h[3]) / 2))]      # their hedges are measured (garden.py)
+    drives = union_all([Polygon(q['p']).buffer(-.6) for q in json.loads((ROOT / 'pipeline/cover/drives.json').read_text())['pieces']])
+    hedges = [h for h in hedges if LineString([h[:2], h[2:4]]).intersection(drives).length < .3 * math.hypot(h[2] - h[0], h[3] - h[1])]      # crowns over a street that goes on (one on its edge: on_beds)
+    n = len(hedges); hedges = [h for h in hedges if bare_share(h) <= .75]; print('hedge segments on bare ground dropped', n - len(hedges))
     for w in UNDERPASSES:  # (w15) the planted strip on the slab over a stairwell's mouth, across its whole width
         if not w.get('hedge'):
             continue
@@ -397,13 +357,11 @@ def main():
         hedges += [[*q[k], *q[k + 1], 1.0, w['hedge']] for k in (0, 1)]
 
     # ---- 1 m output
-    d1 = dens.reshape(3000, 2, 2500, 2).mean(axis=(1, 3))
+    q4 = dens.reshape(3000, 2, 2500, 2)
+    d1 = np.where((q4 > 0).sum(axis=(1, 3)) >= 2, q4.max(axis=(1, 3)), 0)   # half the square metre is lawn: the outline cuts the blades
     l1 = L.reshape(3000, 2, 2500, 2).mean(axis=(1, 3))
     # density: 4 levels at 1 m (bilinear at runtime smooths the steps); length: 8 levels at 2 m
     dq = np.round(np.clip(d1, 0, 1) * 3).astype(np.uint8)
-    lab, n = ndi.label(dq > 0)                                   # drop specks (< 6 m2): photo noise
-    sizes = ndi.sum_labels(np.ones_like(dq), lab, np.arange(1, n + 1))
-    dq[np.isin(lab, np.nonzero(sizes < 6)[0] + 1)] = 0
     lq = np.round(np.clip(l1.reshape(1500, 2, 1250, 2).mean(axis=(1, 3)) / LEN_MAX, 0, 1) * 7).astype(np.uint8)
     lq[dq.reshape(1500, 2, 1250, 2).max(axis=(1, 3)) == 0] = 0
     d1, l1 = dq * 85.0, np.repeat(np.repeat(lq, 2, 0), 2, 1) * (255 / 7)   # debug overlays
@@ -413,7 +371,19 @@ def main():
     hb = np.concatenate([hq.view(np.uint8).reshape(-1, 8),
                          np.array([[round(s[4] * 50), round(s[5] * 100)] for s in hedges], np.uint8)], 1).tobytes()
     (OUT / 'hedges.bin.gz').write_bytes(gzip.compress(hb, 9, mtime=0))
+    # what the game loads: 4 m cells (one column more, so that both grids halve), the densest and longest grass in each
+    d4 = np.pad(dq, ((0, 0), (0, 4))).reshape(750, 4, 626, 4).max(axis=(1, 3))
+    lp = np.pad(lq, ((0, 0), (0, 2))).astype(np.float32).reshape(375, 4, 313, 4)
+    l8 = np.round(lp.sum(axis=(1, 3)) / np.maximum((lp > 0).sum(axis=(1, 3)), 1)).astype(np.uint8)
+    tz = gzip.compress(d4.tobytes() + l8.tobytes(), 9, mtime=0)
+    (OUT / 'tiles.bin.gz').write_bytes(tz)
+    sys.path.insert(0, str(ROOT / 'pipeline/cover'))
+    from garden import plants
+    gb = b''.join(struct.pack('<4h3B', *(round(v * 10) for v in p[:4]), round(p[4] * 50), round(p[5] * 100), p[6] + 1) for p in plants())
+    (OUT / 'gardens.bin.gz').write_bytes(gzip.compress(gb, 9, mtime=0))
     meta = {
+        'gardens': 'gardens.bin.gz', 'gardenPlants': len(gb) // 11, 'gardenFormat': '11 B: a hedge record, then u8 kind (1 box, 2 rose)',
+        'tiles': {'mask': 'tiles.bin.gz', 'cols': 626, 'rows': 750, 'res': 4.0, 'x0': -1250, 'z0': -1500, 'lengthMax': LEN_MAX, 'bytes': len(tz)},      # loaded by the game
         'version': 1, 'mask': 'mask.bin.gz', 'cols': 2500, 'rows': 3000, 'res': 1.0, 'x0': -1250, 'z0': -1500,
         'format': 'u8 density 0..3 (x/3), cols x rows at 1 m; then u8 length 0..7 (x lengthMax/7 m), cols/2 x rows/2 at 2 m',
         'lengthMax': LEN_MAX,
@@ -427,7 +397,7 @@ def main():
     debug(rgb, d1, l1, hedges)
 
 # trees layer (public/data/trees/trees.bin.gz): crown bottom / height per species (src/world/trees/format.js CROWN_BASE)
-CROWN_BASE = [0.4, 0.2, 0.22, 0.24, 0.3, 0.08, 0.1, 0.52, 0.18, 0.36]
+CROWN_BASE = [0.4, 0.2, 0.22, 0.24, 0.3, 0.08, 0.1, 0.52, 0.18, 0.36, 0.04]
 
 def load_trees():
     b = gzip.decompress((ROOT / 'public/data/trees/trees.bin.gz').read_bytes())
@@ -437,7 +407,7 @@ def load_trees():
     xz = a[:, :4].copy().view('<i2').astype(np.float64) / 10
     h = a[:, 4] / 4.0
     sp, lift = a[:, 6] & 15, (a[:, 6] >> 4) & 3                      # species byte: + 16 × lift, + 128 on paving
-    cb = np.maximum(np.array(CROWN_BASE)[np.minimum(sp, 9)], np.array([0, 0.3, 0.48, 0.68])[lift])
+    cb = np.maximum(np.array(CROWN_BASE)[np.minimum(sp, 10)], np.array([0, 0.3, 0.48, 0.68])[lift])
     return xz, h, a[:, 5] / 10.0 * 1.1, h * cb   # xz, top, crownR, crownBase (lifted crowns clear the street)
 
 def seg_dist(px, pz, s):
@@ -509,6 +479,103 @@ def drop_on_ways(hedges, built):
             n_trim += 1; sgm = sgm[:5] + [w]
         keep.append(sgm)
     print('hedges on ways: dropped', n_drop, 'narrowed', n_trim)
+    return keep
+
+def fence_lines():
+    """[(ax, az, bx, bz)] of the walls and fences of the props layer and of the retaining walls."""
+    out = []
+    props = json.loads((ROOT / 'public/data/props/props.json').read_text())
+    for row in props['walls'] + props['fences']:
+        p = np.array(row[1:len(row) // 2 * 2 + 1], float).reshape(-1, 2) / 10
+        out += [(*a, *b) for a, b in zip(p[:-1], p[1:])]
+    for w in json.loads(gzip.decompress((ROOT / 'public/data/walls/walls.json.gz').read_bytes()))['walls']:
+        if w['k'] == 'osm':
+            p = np.array(w['p'], float).reshape(-1, 4)[:, :2]      # x, z, foot, top (`b` is one number where a stair cut the wall)
+            out += [(*a, *b) for a, b in zip(p[:-1], p[1:])]
+    return np.array(out)
+
+def fence_gap(s, F):
+    """Least distance between hedge axis s and the fence lines near it, and the push (x, z) that leads away from the nearest one."""
+    t = np.linspace(0, 1, 7)
+    x, z = s[0] + (s[2] - s[0]) * t, s[1] + (s[3] - s[1]) * t
+    d = F[:, 2:] - F[:, :2]
+    u = np.clip(((x[:, None] - F[:, 0]) * d[:, 0] + (z[:, None] - F[:, 1]) * d[:, 1]) / np.maximum((d ** 2).sum(1), 1e-6), 0, 1)
+    ex, ez = x[:, None] - F[:, 0] - u * d[:, 0], z[:, None] - F[:, 1] - u * d[:, 1]
+    D = np.hypot(ex, ez); i, k = np.unravel_index(D.argmin(), D.shape)
+    return D[i, k], d[k] / max(np.hypot(*d[k]), 1e-6), (ex.mean(0)[k], ez.mean(0)[k])
+
+def on_way(s, cover):
+    """The share of a hedge's footprint over ground that is not seen (cover 0): a drawn way, a house, water."""
+    t, L = np.linspace(0, 1, 9), math.hypot(s[2] - s[0], s[3] - s[1]) or 1.
+    o = np.array([-.5, -.25, 0, .25, .5])[:, None] * s[5]
+    x, z = s[0] + (s[2] - s[0]) * t - (s[3] - s[1]) / L * o, s[1] + (s[3] - s[1]) * t + (s[2] - s[0]) / L * o
+    return (cover[np.clip(((z + 1500) / RES).astype(int), 0, H - 1), np.clip(((x + 1250) / RES).astype(int), 0, W - 1)] == 0).mean()
+
+_bare = []
+
+
+def bare_share(h):
+    """(w19) How much of the ground under a hedge the laser of 2025 saw bare (pipeline/trees/bare.py, as bare.mjs reads it)."""
+    if not _bare:
+        _bare.append(np.unpackbits(np.frombuffer(gzip.decompress((ROOT / 'pipeline/trees/bare.bin.gz').read_bytes()), np.uint8)).reshape(6000, 5000))
+    l = math.hypot(h[2] - h[0], h[3] - h[1]) or .01; ux, uz = (h[2] - h[0]) / l, (h[3] - h[1]) / l
+    u, v = np.meshgrid(np.linspace(0, l, max(3, math.ceil(l / .25) + 1)), np.linspace(-h[5] / 2, h[5] / 2, max(3, math.ceil(h[5] / .25) + 1)))
+    i = np.floor((h[0] + ux * u - uz * v + 1250) * 2).astype(int); j = np.floor((h[1] + uz * u + ux * v + 1500) * 2).astype(int)
+    return float(np.where((i >= 0) & (j >= 0) & (i < 5000) & (j < 6000), _bare[0][np.clip(j, 0, 5999), np.clip(i, 0, 4999)], 0).mean())
+
+
+def on_beds(hedges, cover):
+    """(w19) A hedge that stands for the most part on paving, asphalt or gravel moves sideways onto the bed or lawn beside it, up to 1.5 m.
+    Without one it stays: the laser saw it there (tubs, slits in a yard)."""
+    t, keep, n = np.linspace(.05, .95, 7), [], dict(hard=0, moved=0)
+    def soft(s, m):
+        L = math.hypot(s[2] - s[0], s[3] - s[1]) or 1.; nx, nz = -(s[3] - s[1]) / L, (s[2] - s[0]) / L
+        o = m + np.array([-.4, 0, .4])[:, None] * s[5]
+        x, z = s[0] + (s[2] - s[0]) * t + nx * o, s[1] + (s[3] - s[1]) * t + nz * o
+        c = cover[np.clip(((z + 1500) / RES).astype(int), 0, H - 1), np.clip(((x + 1250) / RES).astype(int), 0, W - 1)]
+        return np.isin(c, (1, 2, 4)).mean(), (nx * m, nz * m)
+    for s in hedges:
+        if soft(s, 0)[0] < .5:
+            n['hard'] += 1
+            for m in sorted(np.arange(-1.5, 1.51, .25), key=abs):
+                share, (dx, dz) = soft(s, m)
+                q = [s[0] + dx, s[1] + dz, s[2] + dx, s[3] + dz, *s[4:]]
+                if share > .8 and on_way(q, cover) < .05:
+                    s = q; n['moved'] += 1; break
+        keep.append(s)
+    print('hedges on hard ground', n)
+    return keep
+
+def off_fences(hedges, cover):
+    """(w19) A hedge stands beside a fence, a railing or a wall, never in it: the map draws both on the edge of the bed. It moves to the
+    side its bed is on (ground cover: planted, lawn or earth), or gets narrower; where neither helps it goes."""
+    F, keep, n = fence_lines(), [], dict(moved=0, narrower=0, dropped=0)
+    soft = lambda x, z: cover[min(max(int((z + 1500) / RES), 0), H - 1), min(max(int((x + 1250) / RES), 0), W - 1)] in (1, 2, 4)
+    mid = np.c_[(F[:, 0] + F[:, 2]) / 2, (F[:, 1] + F[:, 3]) / 2]; half = np.hypot(F[:, 2] - F[:, 0], F[:, 3] - F[:, 1]) / 2
+    for s in hedges:
+        near = np.hypot(mid[:, 0] - (s[0] + s[2]) / 2, mid[:, 1] - (s[1] + s[3]) / 2) < half + 5
+        need = lambda w: w / 2 + .3                            # leaves hang out by a hand
+        if not near.any() or fence_gap(s, F[near])[0] >= need(s[5]):
+            keep.append(s); continue
+        ok = None
+        for w in (s[5], max(.6, s[5] * .75), .6):
+            gap, along, away = fence_gap(s, F[near])
+            nx, nz = -along[1], along[0]
+            mx, mz = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2
+            bed = [sum(soft(mx + e * nx * m, mz + e * nz * m) for m in (.5, .9, 1.3, 1.7)) for e in (1, -1)]
+            order = (1, -1) if (bed[0], away[0] * nx + away[1] * nz) >= (bed[1], 0) else (-1, 1)
+            for e in order:
+                for m in np.arange(0, 2.01, .25):
+                    q = [s[0] + e * nx * m, s[1] + e * nz * m, s[2] + e * nx * m, s[3] + e * nz * m, s[4], w]
+                    if fence_gap(q, F[near])[0] >= need(w) and soft((q[0] + q[2]) / 2, (q[1] + q[3]) / 2) and on_way(q, cover) <= max(.05, on_way(s, cover)):
+                        ok = q; break
+                if ok: break
+            if ok: break
+        if ok:
+            keep.append(ok); n['moved'] += 1; n['narrower'] += ok[5] < s[5]
+        else:
+            n['dropped'] += 1
+    print('hedges on fences and walls', n)
     return keep
 
 def vectorise_hedges(hmask, chm):

@@ -7,11 +7,15 @@
 // Two merged meshes = 2 draw calls: stone ashlar (old town, OSM walls, paths, stairs; tinted molasse or
 // limestone per wall) and grey concrete (road walls, portals). World-space UVs, vertex colours for the
 // per-wall tone, a damp darker foot and the light falling off in the tunnels.
+import { run } from '../../core/slice.js';
+import { pieces, runSteps } from '../../core/tiles.js';
 import { CONFIG } from '../../core/config.js';
 import { parseWalls, WALLS_FILE, THICK, COPING } from './format.js';
 import { pbrMaps } from '../../core/pbr.js';
 import { weather } from './material.js';
 import { neighbours, outside, inside } from './junction.js';
+import { loadRooms, withOpenings } from '../subways/openings.js';
+import { withFront, drawFront } from '../riponne/parking.js';
 
 const TILE_STONE = 1.6, TILE_CONC = 2.6; // m per texture repeat (concrete: two shutter boards, see material.js)
 const BURIED = 0.4; // m of the face under the ground at the foot (pipeline/walls/build.py)
@@ -20,7 +24,7 @@ const BEHIND = 0.3; // m: a wall right behind a building's façade (`g`); its co
 // closer than the map's bias: a line of sunlight ran along the foot of every wall in its own shade and along the tunnels' edges.
 const CORE = 0.3, SKIN = 0.6; // m behind the face
 const BACK = 1.3, UNDER = 0.2; // m: a wall's back goes this far down below its coping, or this far into the ground behind where that is lower (w17)
-const SPAN = 2; // m: see skirts
+const SPAN = 2; // m: see skirts (walls that span an opening only)
 const BED = 2.6; // m under the lake's surface: its bed is drawn that deep (terrain/geometry.js LAKE_DROP), a wall in the water goes down to it
 
 function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -39,8 +43,9 @@ export function backFoot(ground, p, q, T) {
 }
 
 /** What the front of a wall lacks between its foot and the ground before it (w17), metre by metre: [[from, to (shares of p–q), y at
- *  from, y at to]]. Where it ends SPAN or more over the ground it stays: the m2 passes under the abutments of the Pont Bessières. */
-export function skirts(ground, p, q) {
+ *  from, y at to]]. Only a wall that `spans` an opening stays where it ends SPAN or more over the ground: the m2 passes under the abutments
+ *  of the Pont Bessières. (w19: any wall did, and 340 m of garden and street walls hung over a dip before them.) */
+export function skirts(ground, p, q, spans = false) {
   const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z))), out = [];
   const foot = (t) => p.yb + (q.yb - p.yb) * t, low = (t) => {
     const x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, nx = p.nx + (q.nx - p.nx) * t, nz = p.nz + (q.nz - p.nz) * t;
@@ -48,11 +53,34 @@ export function skirts(ground, p, q) {
   };
   for (let k = 0; k < n; k++) {
     const T = [0, 1, 2, 3, 4].map((j) => (k + j / 4) / n), Y = T.map(low), hang = Math.max(...T.map((t, j) => foot(t) - Y[j]));
-    if (hang <= 0 || hang >= SPAN) continue;
+    if (hang <= 0 || (spans && hang >= SPAN)) continue;
     const a = Math.min(foot(T[0]), Y[0]), b = Math.min(foot(T[4]), Y[4]), over = Math.max(0, ...Y.map((y, j) => a + ((b - a) * j) / 4 - y));
     out.push([T[0], T[4], a - over, b - over]);
   }
   return out;
+}
+
+const JUMP = 1.0, STEEP = 1.2;   // m, m per m
+/** A wall whose top climbs over JUMP at STEEP or more (from one wall to the higher one behind it, w19) in pieces that end upright: drawn in one its
+ *  coping was a strip twisted up the face (70 places; Escaliers de l'Europe). The higher piece begins where the climb began. */
+export function stepped(w) {
+  if (w.kind === 'portal' || w.kind === 'barrel' || w.pts.length < 2) return [w];
+  const out = [];
+  let run = [w.pts[0]];
+  for (let k = 1; k < w.pts.length; k++) {
+    const a = run[run.length - 1], b = w.pts[k], up = b.yt - a.yt;
+    if (Math.abs(up) <= JUMP || Math.abs(up) <= STEEP * Math.hypot(b.x - a.x, b.z - a.z)) { run.push(b); continue; }
+    if (up > 0) {                             // the climb belongs to what comes after it …
+      if (run.length > 1) out.push(run);
+      run = [{ ...a, yt: b.yt }, b];
+    } else {                                  // … or to what came before
+      run.push({ ...b, yt: a.yt });
+      out.push(run);
+      run = [b];
+    }
+  }
+  if (run.length > 1) out.push(run);
+  return out.map((pts) => ({ ...w, pts }));
 }
 
 /** Build {position, normal, uv, color, wall, index} arrays for a list of walls (wall: see material.js).
@@ -97,12 +125,18 @@ export function buildWallArrays(walls, ground = null) {
       {
         const H = h + SKIN, e0 = k === 0 ? CORE / len : 0, e1 = k + 2 < pts.length ? 1 : 1 - CORE / len, ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
         const Q = (t, l, dy) => [a.x + (b.x - a.x) * t - uz * l, (dy > 0 ? a.yt + (b.yt - a.yt) * t : a.yb + (b.yb - a.yb) * t) + dy, a.z + (b.z - a.z) * t + ux * l];
-        quadN(Q(e0, -H, SKIN), Q(e1, -H, SKIN), Q(e1, H, SKIN), Q(e0, H, SKIN), [0, -1, 0], 0, TILE_CONC);
+        // (w19) under a street it stays below the street: 0.6 m over the ceiling it lay on the road at the mouth of the Tunnel de Chauderon and shaded it (report 35)
+        let up = SKIN;
+        for (let i = 0, n = ground ? Math.max(1, Math.ceil((len * (e1 - e0)) / 2)) : -1; i <= n; i++) for (const l of [-H, -H / 2, 0, H / 2, H]) {
+          const t = e0 + ((e1 - e0) * i) / n, [x, y, z] = Q(t, l, 1e-6), g = ground(x, z) - y;
+          if (g > 0) up = Math.min(up, Math.max(0.02, g - 0.12));
+        }
+        quadN(Q(e0, -H, up), Q(e1, -H, up), Q(e1, H, up), Q(e0, H, up), [0, -1, 0], 0, TILE_CONC);
         for (const l of [-H, H]) {
           const p = Q(e0, l, 1), q = Q(e1, l, 1), sg = l < 0 ? 1 : -1;
           for (const [f, g] of outside(p[0], p[2], q[0], q[2], room)) {
             const v0 = e0 + (e1 - e0) * f, v1 = e0 + (e1 - e0) * g;
-            quadN(Q(v0, l, -SKIN), Q(v1, l, -SKIN), Q(v1, l, SKIN), Q(v0, l, SKIN), [-uz * sg, 0, ux * sg], 0, TILE_CONC);
+            quadN(Q(v0, l, -SKIN), Q(v1, l, -SKIN), Q(v1, l, up), Q(v0, l, up), [-uz * sg, 0, ux * sg], 0, TILE_CONC);
           }
         }
       }
@@ -159,8 +193,11 @@ export function buildWallArrays(walls, ground = null) {
     }
     tint = own;
   };
-  walls.forEach((w, k) => {
-    const wi = w.no ?? k;
+  const soil = ground;
+  walls.flatMap((w, k) => stepped(w).map((q) => [q, w.no ?? k])).forEach(([w, wi]) => {
+    if (w.hero) return;
+    if (w.kind === 'front') { drawFront(quadN, (c) => { tint = c; }, soil ?? (() => 500.7)); return; }   // (w19, report 72: the car park of the Riponne)
+    const ground = w.over ? null : soil;        // (w19: what is left over an opening does not reach down to the ground)
     // stone: between grey-green molasse and grey-beige limestone, darker than the raw scan; concrete: grey
     const h = hash(wi + w.pts[0].x * 0.13), h2 = hash(wi * 3.1 + w.pts[0].z * 0.07);
     const tone = w.mat === 1 ? 0.5 + 0.12 * h : 0.44 + 0.14 * h;
@@ -194,7 +231,7 @@ export function buildWallArrays(walls, ground = null) {
         const y = CONFIG.lakeLevel - BED, c = foot(0, 0) * 0.8;
         quad(at(p, 0, y), at(q, 0, y), at(q, 0, q.yb), at(p, 0, p.yb), n, [[up, y / tile], [uq, y / tile], [uq, q.yb / tile], [up, p.yb / tile]], [c, c, c, c]);
       }
-      if (ground && !tunnel) for (const [t0, t1, y0, y1] of skirts(ground, p, q)) {
+      if (ground && !tunnel) for (const [t0, t1, y0, y1] of skirts(ground, p, q, w.spans)) {
         const mix = (t) => ({ x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, nx: p.nx + (q.nx - p.nx) * t, nz: p.nz + (q.nz - p.nz) * t, yb: p.yb + (q.yb - p.yb) * t, H: p.yt - p.yb + (q.yt - q.yb - p.yt + p.yb) * t });
         const c = mix(t0), d = mix(t1), uc = up + (uq - up) * t0, ud = up + (uq - up) * t1, f = foot(0, 0);
         quad(at(c, 0, y0), at(d, 0, y1), at(d, 0, d.yb), at(c, 0, c.yb), n, [[uc, y0 / tile], [ud, y1 / tile], [ud, d.yb / tile], [uc, c.yb / tile]], [f, f, f, f],
@@ -218,6 +255,10 @@ export function buildWallArrays(walls, ground = null) {
       if (!tunnel || w.railed) quad(at(q, -T, bq), at(p, -T, bp), at(p, -T, p.yt), at(q, -T, q.yt), m,
         [[uq, bq / tile], [up, bp / tile], [up, p.yt / tile], [uq, q.yt / tile]], [tone, tone, tone, tone]);
       s0 = s1;
+    }
+    if (w.over) for (let k = 0; k + 1 < w.pts.length; k++) {   // ...and is seen from below
+      const a = w.pts[k], b = w.pts[k + 1], q = (p, o) => [p.x - p.nx * o, p.yb, p.z - p.nz * o];
+      quadN(q(a, 0), q(b, 0), q(b, T), q(a, T), [0, -1, 0], tone * 0.6, tile);
     }
     // end caps
     const ends = [[w.pts[0], w.pts[1]], [w.pts[w.pts.length - 1], w.pts[w.pts.length - 2]]];
@@ -291,6 +332,8 @@ export function buildWallArrays(walls, ground = null) {
     index: o.v > 65535 ? new Uint32Array(o.I) : new Uint16Array(o.I) };
 }
 
+const WALL_TILE = 800;        // m
+
 export default {
   name: 'walls',
   async load(ctx) {
@@ -304,9 +347,10 @@ export default {
     } catch (err) {
       console.warn('[walls] no data', err);
     }
+    walls = withFront(withOpenings(walls, await loadRooms(ctx.assets)));
     const shadows = ctx.quality?.shadows !== false;
     const meshes = [];
-    const make = (list, color, rough, setName, wear, tint = [1, 1, 1]) => {
+    const make = async (list, color, rough, setName, wear, tint = [1, 1, 1]) => {
       if (!list.length) return null;
       const a = buildWallArrays(list, ctx.heightfield ? (x, z) => ctx.heightfield.getHeight(x, z) : null);
       if (!a.index.length) return null;
@@ -317,14 +361,14 @@ export default {
       g.setAttribute('color', new THREE.BufferAttribute(a.color, 3));
       g.setAttribute('aWall', new THREE.BufferAttribute(a.wall, 3));
       g.setIndex(new THREE.BufferAttribute(a.index, 1));
-      g.computeBoundingSphere(); g.computeBoundingBox();
       const m = weather(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, vertexColors: true }), wear);
       const mesh = new THREE.Mesh(g, m);
       mesh.name = `walls:${setName}`;
       mesh.castShadow = shadows; mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
-      root.add(mesh);
-      meshes.push(mesh);
+      const tiles = pieces(THREE, mesh, await run(runSteps(THREE, g, WALL_TILE)));   // (w19: the walls of the whole town went into every picture and shadow map)
+      root.add(tiles);
+      meshes.push(...tiles.children);
       // CC0 maps after `ready`; plain 1 px ones until then: the shader program is the same before and after
       const load = pbrMaps(ctx, m, setName, {
         slots: ['map', 'normalMap', 'roughnessMap'], // no uv1 for AO; metalness stays 0
@@ -332,11 +376,11 @@ export default {
         apply: () => { m.color.setRGB(...tint); m.roughness = 1.25; }, // (a factor on the map: weathered, no shine)
       });
       if (typeof window !== 'undefined') setTimeout(load, 3000);
-      return mesh;
+      return tiles;
     };
-    make(walls.filter((w) => w.mat !== 1), 0x7f7c70, 0.92, 'hero-stfrancois-ashlar', { tile: TILE_STONE });
-    make(walls.filter((w) => w.mat === 1), 0x8a8984, 0.9, 'road-concrete', { tile: TILE_CONC, concrete: true }, [1.48, 1.6, 2.1]);
-    const tris = meshes.reduce((s, m) => s + m.geometry.index.count / 3, 0);
+    await make(walls.filter((w) => w.mat !== 1), 0x7f7c70, 0.92, 'hero-stfrancois-ashlar', { tile: TILE_STONE });
+    await make(walls.filter((w) => w.mat === 1), 0x8a8984, 0.9, 'road-concrete', { tile: TILE_CONC, concrete: true }, [1.48, 1.6, 2.1]);
+    const tris = root.children.reduce((s, g) => s + (g.children[0]?.geometry.index.count ?? 0) / 3, 0);
     return {
       root, count: walls.length, triangles: tris,
       update() {},

@@ -7,6 +7,22 @@ import zlib from 'node:zlib';
 import { lod2Triangles } from '../heroes/lod2.mjs';
 import { wallFacets, triNormal } from '../heroes/facets.mjs';
 import { Heightfield } from '../../src/core/heightfield.js';
+import { syFrame } from '../../src/world/hero-palud/synagogue.js';
+import { pjFrame } from '../../src/world/hero-palud/justice.js';
+import { tfFrame } from '../../src/world/hero-palud/tribunal.js';
+import { pmFrame } from '../../src/world/hero-palud/piscine.js';
+import { cmFrame } from '../../src/world/hero-palud/casino.js';
+import { cpFrame } from '../../src/world/hero-palud/capitole.js';
+import { PH } from '../../src/world/hero-palud/paix.js';
+import { evFrame } from '../../src/world/hero-palud/eveche.js';
+import { pvFrame } from '../../src/world/hero-palud/parlement.js';
+import { TA } from '../../src/world/hero-palud/ale.js';
+import { INST } from '../../src/world/hero-palud/instituts.js';
+import { KNOWN } from '../../src/world/hero-palud/known.js';
+import { SL_PLAN } from '../../src/world/hero-palud/landmarks.js';
+import { CH } from '../../src/world/hero-palud/churches.js';
+import { lod2ById } from '../hero-flon/lod2.mjs';
+import { inRing } from '../../src/world/buildings/hide.js';
 import { parseFootprints } from '../../src/world/buildings/colliders.js';
 
 const root = new URL('../../', import.meta.url);
@@ -34,18 +50,20 @@ const toFrame = (F, p) => {
 };
 const fromFrame = (F, u, c) => [F.o[0] + u * F.t[0] + c * F.n[0], F.o[1] + u * F.t[1] + c * F.n[1]];
 
-/** Footprint ids (footprints.bin.gz) whose rings lie (mostly) inside a polygon, and the ids touching it. */
+/** Footprint ids (footprints.bin.gz) that lie in a polygon, with the share of their AREA inside it (0.8 m of play). By area and not by the
+ *  corners of the ring: the Château lost its place on the list, and stood twice, when its outline was drawn with fewer corners (w19). */
 function footprintIds(P) {
   let fb = fs.readFileSync(new URL('public/data/buildings/footprints.bin.gz', root));
   if (fb[0] === 0x1f) fb = zlib.gunzipSync(fb);
   const rings = parseFootprints(fb.buffer.slice(fb.byteOffset, fb.byteOffset + fb.byteLength));
+  const px = P.map((p) => p[0]), pz = P.map((p) => p[1]), box = [Math.min(...px) - 1, Math.min(...pz) - 1, Math.max(...px) + 1, Math.max(...pz) + 1];
   const inside = new Map();
   for (const f of rings) {
-    const n = f.ring.length / 2;
-    let k = 0;
-    for (let i = 0; i < n; i++) if (nearPoly(f.ring[2 * i], f.ring[2 * i + 1], P, 0.8)) k++;
-    const e = inside.get(f.id) ?? { in: 0, all: 0 };
-    e.in += k; e.all += n;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < f.ring.length; i += 2) { x0 = Math.min(x0, f.ring[i]); x1 = Math.max(x1, f.ring[i]); z0 = Math.min(z0, f.ring[i + 1]); z1 = Math.max(z1, f.ring[i + 1]); }
+    if (x1 < box[0] || x0 > box[2] || z1 < box[1] || z0 > box[3]) continue;
+    const d = Math.max(0.25, Math.min(1, Math.sqrt(((x1 - x0) * (z1 - z0)) / 4000))), e = inside.get(f.id) ?? { in: 0, all: 0 };
+    for (let x = x0 + d / 2; x < x1; x += d) for (let z = z0 + d / 2; z < z1; z += d) if (inRing(x, z, f.ring)) { e.all++; if (nearPoly(x, z, P, 0.8)) e.in++; }
     inside.set(f.id, e);
   }
   const ids = [];
@@ -211,21 +229,78 @@ function stMaire() {
 function stLaurent() {
   // west façade on Rue Saint-Laurent, from the NW corner (−243.5, −906.7) to the SW corner (−244.3, −893.2)
   const F = cornerFrame([-243.5, -906.7], [-244.3, -893.2]);
-  return { frame: F, D: 19.8, apse: 3.6, eave: 511.7, ridge: 517.4, gable: 515.1, front: [3.9, 9.4, 2.2], attic: 519.0, dome: 520.5, lantern: 526.1,
-    ground: groundRange(F, 0, F.len, -23.4, 0), steps: [r2(hf.getHeight(...fromFrame(F, 6.7, 6))), r2(hf.getHeight(...fromFrame(F, 6.7, 2.6)))],
+  return { frame: F, D: 19.8, apse: 3.6, eave: 511.7, ridge: 517.4, gable: 515.1, front: [3.9, 9.4, 2.2], attic: SL_PLAN.top, dome: SL_PLAN.dome.at(-1)[1], lantern: SL_PLAN.vane,
+    ground: groundRange(F, 0, F.len, -23.4, 0), steps: [SL_PLAN.steps.foot, SL_PLAN.steps.T],
     footprints: footprintIds([[-244.9, -908], [-223.6, -907.1], [-219.2, -901.9], [-219.5, -896.6], [-224.5, -892.2], [-245.6, -893.2], [-246.6, -897], [-246.6, -903]]) };
 }
 
 const data = { version: 1, hdv: await hdv(), rumine: await rumine(), stmaire: stMaire(), stlaurent: stLaurent() };
+// Notre-Dame du Valentin (w19) is measured by hand (src/world/hero-palud/notredame.js); from here only the merged block it stands in
+data.notredame = { block: footprintIds([[-224, -1044], [-219, -1038], [-224, -1034], [-229, -1038]]).sort((a, b) => b.share - a.share)[0]?.id ?? null };
+// the Synagogue and the Palais de justice de Montbenon too: the footprints that lie inside the walls of the model
+const inside = (F, u0, u1, c0, c1) => footprintIds([[u0, c0], [u1, c0], [u1, c1], [u0, c1]].map(([u, c]) => { const p = F(u, 0, c); return [p[0], p[2]]; })).filter((f) => f.share > 0.8).map((f) => f.id);
+data.synagogue = { hide: inside(syFrame(), -9.8, 9.8, -30, 8.5) };
+data.justice = { hide: inside(pjFrame(), -30, 30, -27.5, 6) };
+data.tribunal = { hide: inside(tfFrame(), -58, 58, -55, 9) };      // report 50: the old building and the two wings of its extension
+data.casino = { hide: inside(cmFrame(), -48, 25, -20, 23) };      // public buildings of the centre (w19)
+// Towers and fronts of the other churches (w19, src/world/hero-palud/churches.js): the building each belongs to, and for a bell storey the outline of
+// its walls just under the eaves, read from the surveyed volume (y: the eaves, wall: its colour in pipeline/buildings/churches.py)
+const BELL = { saintpaul: { at: [-1122.8, -1462.7], y: 533.0, r: 5, wall: '#bfb9a9' }, terreaux: { at: [-458.9, -967.0], y: 516.2, r: 3.5, wall: '#bdb8a8' }, chamblandes: { at: [1010.8, 550.6], y: 427.35, r: 2.6, wall: '#dedacf', plaster: true } };
+const block = ([x, z]) => {
+  const b = fs.readFileSync(new URL('public/data/buildings/footprints.bin.gz', root)), u = b[0] === 0x1f ? zlib.gunzipSync(b) : b;
+  return parseFootprints(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength)).find((f) => inRing(x, z, f.ring))?.id ?? null;
+};
+// the Piscine de Mon-Repos (report 49): its tower, and the block it forms in the survey with the car park beside it
+{ const F = pmFrame(), p = F(10, 0, 10); data.piscine = { hide: inside(F, -24, -16.5, -25, -15.8), block: block([p[0], p[2]]) }; }
+data.ale = { hide: [block(TA.o)].filter((i) => i != null) };
+{ const p = cpFrame()(12, 0, -8); data.capitole = { block: block([p[0], p[2]]) }; }      // (the Capitole, the bank and the end of Coop City are one block with the rest of the department store)
+{ const p = PH.A.F(17, 0, -8); data.paix = { block: block([p[0], p[2]]) }; }      // (the Hôtel de la Paix is one block with its neighbours)
+{ const p = evFrame()(4, 0, -4); data.eveche = { block: block([p[0], p[2]]) }; }      // (the tower and the wing: a part of the merged block of the museum)
+{ const F = pvFrame(), at = (u, c) => { const p = F(u, 0, c); return block([p[0], p[2]]); }; data.parlement = { block: at(3, -5), gate: at(-22, -25) }; }      // (the old house on the esplanade; the glazed entrance in the Rue Cité-Devant)
+/** Convex hull of [x, z] points, without corners closer than 0.35 m to the last one or on a straight side. */
+function hull(p) {
+  p = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (q) => { const h = []; for (const c of q) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (c[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (c[0] - h.at(-2)[0]) <= 1e-9) h.pop(); h.push(c); } return h.slice(0, -1); };
+  return [...half(p), ...half(p.reverse())].filter((c, i, h) => { const q = h[(i + h.length - 1) % h.length]; return Math.hypot(c[0] - q[0], c[1] - q[1]) > 0.35; })
+    .filter((c, i, h) => { const a = h.at(i - 1), b = h[(i + 1) % h.length]; return Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.2; });
+}
+for (const key of Object.keys(CH)) {
+  const b = BELL[key], id = CH[key].o ? null : b ? block(b.at) : null;
+  data[key] = key === 'croixouchy' ? { block: block(CH[key].o) } : {};
+  if (!b) continue;
+  const q = ((await lod2ById([id])).get(id) ?? []).filter((t) => t.kind !== 0).flatMap((t) => t.v).filter((v) => Math.abs(v[1] - b.y) < 0.12 && Math.hypot(v[0] - b.at[0], v[2] - b.at[1]) < b.r);
+  if (q.length < 6) { console.warn(key, 'no bell storey in the survey'); continue; }
+  data[key] = { ring: hull(q.map((v) => [+v[0].toFixed(2), +v[2].toFixed(2)])), y1: b.y, wall: b.wall, plaster: b.plaster };
+}
+console.log('churches', JSON.stringify(Object.fromEntries(Object.keys(CH).map((k) => [k, data[k]]))));
 data.stmaire.hide = data.stmaire.footprints.filter((f) => f.share > 0.8).map((f) => f.id);
 data.stlaurent.hide = data.stlaurent.footprints.filter((f) => f.share > 0.9).map((f) => f.id);
 // ids hidden by the layer (ARCHITECTURE §5.6): Rumine's own footprint; the Hôtel de Ville block stays (overlay)
 data.rumine.hide = data.rumine.footprints.filter((f) => f.share > 0.95).map((f) => f.id);
 data.hdv.hide = data.hdv.footprints.filter((f) => f.share > 0.95).map((f) => f.id);
+/** Blocks without a footprint (roofs on posts), under `size` m: [id, x0, x1, z0, z1]. */
+async function looseRoofs(size = 25) {
+  const raw = zlib.gunzipSync(fs.readFileSync(new URL('public/data/buildings/buildings.bin.gz', root))), head = JSON.parse(raw.subarray(8, 8 + raw.readUInt32LE(4)).toString());
+  const known = new Set(parseFootprints(((b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))(zlib.gunzipSync(fs.readFileSync(new URL('public/data/buildings/footprints.bin.gz', root))))).map((f) => f.id));
+  const ids = [...new Set(head.chunks.flatMap((c) => (c.bld ?? []).map((b) => b[0])))].filter((id) => !known.has(id));
+  return [...await lod2ById(ids)].map(([id, T]) => { const X = T.flatMap((t) => t.v.map((v) => v[0])), Z = T.flatMap((t) => t.v.map((v) => v[2])); return [id, Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]; }).filter(([, a, b, c, d]) => b - a < size && d - c < size);
+}
+const LOOSE = await looseRoofs();
+// the university hospital: slab, wings and the building on the Rue du Bugnon are one block of the survey; the barrel roofs of the entrance stand on posts
+// (the low house at (704, -1317) stands inside the new wing of the children's hospital, its roof came through the new one; the pathology has a second shell without a footprint)
+// (over the north end of the children's hospital the survey still has a roof on tall posts from the building site)
+{ const id = block([720, -1190]), LARGE = await looseRoofs(35), loose = (x, z) => LARGE.filter(([, a, b, c, d]) => x > a && x < b && z > c && z < d).map((l) => l[0]), over = loose(671, -1250); data.chuv = { hide: [id, ...over] }; data.bugnon44 = { hide: [block([545, -1150])] }; data.maternite = { block: block([700, -1340]) }; const HALLS = await looseRoofs(100); data.instituts = Object.fromEntries(Object.entries(INST).map(([k, h]) => [k, block(h.at)])); data.shells = { pathologie: HALLS.filter(([, a, b, c, d]) => INST.pathologie.at[0] > a && INST.pathologie.at[0] < b && INST.pathologie.at[1] > c && INST.pathologie.at[1] < d).map((l) => l[0]) }; data.nestle = { block: block([760, -1418]) }; data.enfants = { hide: [...new Set([block([594, -1325]), block([704, -1317]), ...loose(592, -1360)])] }; console.log('chuv', data.chuv, data.bugnon44, data.enfants, data.maternite, data.nestle, data.instituts); }
+for (const [k, h] of Object.entries(KNOWN)) { // new fronts on the surveyed volume (w19); the roofs on posts that the survey has where the house gets its real porch go whole
+  // (`buried`: a house under a park, without an outline: the largest one round the point)
+  data[k] = { blocks: [...new Set(h.at().map(h.buried ? (await looseRoofs(250)).sort((a, b) => (b[2] - b[1]) * (b[4] - b[3]) - (a[2] - a[1]) * (a[4] - a[3])).reduce((f, [id, a, b, c, d]) => (p) => f(p) ?? (p[0] > a && p[0] < b && p[1] > c && p[1] < d ? id : null), () => null) : block))] }; if (data[k].blocks.includes(null)) console.warn(k, 'stands on no surveyed house');
+  const over = (h.porches?.() ?? []).map(([x, z]) => LOOSE.find(([, a, b, c, d]) => x > a && x < b && z > c && z < d)?.[0]).filter((id) => id != null); if (over.length) data[k].hide = over;
+}
 fs.mkdirSync(new URL('.', OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(data));
+console.log('synagogue', data.synagogue, 'justice', data.justice, 'tribunal', data.tribunal, 'piscine', data.piscine, 'casino', data.casino, 'capitole', data.capitole, 'paix', data.paix, 'ale', data.ale, 'eveche', data.eveche, 'parlement', data.parlement);
 console.log('hdv frame', data.hdv.frame, 'eave', data.hdv.eave, 'ridge', data.hdv.ridge, 'tower', data.hdv.tower, 'roof tris', data.hdv.roof.length / 9, 'fp', JSON.stringify(data.hdv.footprints), 'hide', data.hdv.hide);
 console.log('rumine frame', data.rumine.frame, 'terrace', data.rumine.terrace, 'roof tris', data.rumine.roof.length / 9, 'fp', JSON.stringify(data.rumine.footprints), 'hide', data.rumine.hide);
 console.log('stmaire', JSON.stringify(data.stmaire));
 console.log('stlaurent', JSON.stringify(data.stlaurent));
+console.log('new fronts', JSON.stringify(Object.fromEntries(Object.keys(KNOWN).map((k) => [k, [...data[k].blocks, ...(data[k].hide ?? []).map((i) => `roof ${i}`)]]))));
 console.log('bytes', fs.statSync(OUT).size);

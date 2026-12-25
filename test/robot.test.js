@@ -5,7 +5,7 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
 import { buildGraph, dijkstra, routeFromEdges, densify, wayRoute } from '../src/robot/graph.js';
 import { createFollower } from '../src/robot/controller.js';
-import { createCoveragePlanner } from '../src/robot/planners.js';
+import { createCoveragePlanner, clearNearestNode } from '../src/robot/planners.js';
 import { runMission } from '../src/robot/mission.js';
 import { clusterProblems, ownerFor } from '../src/robot/problems.js';
 import { createRng } from '../src/robot/rng.js';
@@ -172,4 +172,57 @@ test('coverage planner: a failing target is retried once, then given up; the nex
   assert.equal(planner.gaveUp.length, 1, 'then given up');
   assert.equal(planned.size, planner.total, 'every target planned');
   assert.ok([...planned].every(([t, n]) => t === bad || n === 1));
+});
+
+test('controller: where the route turns back it turns the bike on the spot, and stays on a narrow path', () => {
+  const { world } = flatWorld();
+  const pt = (z, way = 0) => ({ x: 0, z, y: 400, way, seg: 0, dir: 1, area: -1 });
+  // 40 m up a path, then straight back; and the same as two routes, the second not known while riding the first
+  const there = densify([pt(0), pt(-40)], 2), back = densify([pt(-40), pt(0)], 2);
+  const both = densify([pt(0), pt(-40), pt(0)], 2);
+  for (const legs of [[both], [there, back]]) {
+    const s = createBikeState({ x: 0, z: 0, heading: 0 }, world);
+    let off = 0, past = 0, t = 0;
+    for (const leg of legs) {
+      const f = createFollower(leg);
+      while (!f.done && t < 60) {
+        stepBike(s, f.update(s, STEP), STEP, world); t += STEP;
+        off = Math.max(off, Math.abs(s.x)); past = Math.max(past, -40 - s.z);
+      }
+    }
+    assert.ok(t < 60, `${legs.length} legs: arrives`);
+    assert.ok(off < 1, `${legs.length} legs: ${off.toFixed(2)} m to the side`);
+    assert.ok(past < 1.5, `${legs.length} legs: ${past.toFixed(2)} m past the end`);
+  }
+});
+
+test('graph: a stair into a station starts on its floor, not on the street over it (w19)', () => {
+  const { hf, world } = flatWorld();
+  world.addTunnel([{ x: 0, z: 0.6, y: 400, top: 409 }, { x: 0, z: -8, y: 395, top: 404 }], 3, { id: 'metro:stair', walls: false });
+  world.addTunnel([{ x: 30, z: 5, y: 395, top: 399 }, { x: 30, z: -15, y: 395, top: 399 }], 7, { id: 'walls:tunnel', walls: false });
+  const steps = { kind: 'steps', steps: true, width: 2 };
+  const g = buildGraph({ version: 1, ways: [way(40, [1, 2], [0, 2, 0, -8.8], steps), way(41, [3, 4], [30, 0, 30, -10], steps)] }, { heightfield: hf, world, bounds: BOUNDS });
+  const y = (w, k) => g.nodeY(g.ways[w].nodes[k]);
+  assert.equal(y(0, 0), 400);
+  assert.ok(Math.abs(y(0, 1) - 395) < 0.3, `the lower end: ${y(0, 1)}`);
+  assert.equal(y(1, 1), 400, 'a stair over a road tunnel stays on the ground');
+});
+
+test('graph: no way across a square so close to a corner that a bike does not fit (w19)', () => {
+  const { hf, world } = flatWorld();
+  world.addPolygon([[20, 0.3], [30, 0.3], [30, 12], [20, 12]], { yMin: 399, yMax: 410, kind: 'building', id: 'house' });
+  const square = way(50, [1, 2, 3, 4, 1], [0, 0, 50, 0, 50, -40, 0, -40, 0, 0], { kind: 'pedestrian', area: true });
+  const ways = [square, way(51, [1, 11], [0, 0, -20, 0]), way(52, [2, 12], [50, 0, 70, 0]), way(53, [3, 13], [50, -40, 70, -40]), way(54, [4, 14], [0, -40, -20, -40])];
+  const g = buildGraph({ version: 1, ways }, { heightfield: hf, world, bounds: BOUNDS });
+  const n = (w) => g.ways[w].nodes[0], across = (a, b) => g.nodes[a].adj.some((e) => e.to === b);
+  assert.ok(!across(n(0), n(1)), 'along the house');
+  assert.ok(across(n(0), n(2)) && across(n(2), n(3)), 'the others stay');
+});
+
+test('planners: a street at the foot of a terrace wall is no start for a bike on the terrace (w19)', () => {
+  const hf = hfOf((x) => (x < -4 ? 403.5 : 400)), world = new CollisionWorld(hf);
+  world.addWall(-4, -200, -4, 50, { yMin: 399.6, yMax: 403.3, kind: 'wall', id: 'walls:osm' });
+  const g = buildGraph({ version: 1, ways: [way(60, [1, 2], [0, 0, 0, -120]), way(61, [3, 4], [-30, 0, -30, -120])] }, { heightfield: hf, world, bounds: BOUNDS });
+  assert.equal(g.nodes[clearNearestNode(g, world, -12, 0, 403.5)].x, -30);
+  assert.equal(g.nodes[clearNearestNode(g, world, -2, 0, 400)].x, 0);
 });

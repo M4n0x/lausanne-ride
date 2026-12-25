@@ -4,8 +4,10 @@
 //   far            impostors     InstancedMesh, baked from the models once the textures are in
 import * as THREE from 'three';
 import { loadPbrSet } from '../../core/pbr.js';
+import { slice } from '../../core/slice.js';
 import { parseTrees, SPECIES_COUNT, TREES_FILE } from './format.js';
-import { createModels, leafBottom, VARIANTS } from './geometry.js';
+import { createModels, leafBottom, sideOf, viewOrders, SIDES, VARIANTS } from './geometry.js';
+import { castUpTo } from '../sky/casters.js';
 import { createGrates, GRATE_DIST } from './grates.js';
 import { loadBark } from './bark.js';
 import { bakeImpostors, makeImpostorMaterial, makeLeafMaterial } from './materials.js';
@@ -31,7 +33,9 @@ function prepare(trees) {
     m.toArray(matrix, i * 16);
     // tint toward the colour this crown has in the photo, so the city matches from above
     const jitter = 0.95 + ((t.seed * 73) % 97) / 97 * 0.3;
-    for (let k = 0; k < 3; k++) color[i * 3 + k] = jitter * Math.min(1.45, Math.max(0.65, 1 + (t.rgb[k] / MEAN_RGB[k] - 1) * 0.6));
+    // (w19) copper beeches and purple plums are red in the photo: they take its colour in full
+    const red = t.rgb[0] > t.rgb[1], full = red ? 1.1 : 0.6;
+    for (let k = 0; k < 3; k++) color[i * 3 + k] = jitter * Math.min(1.45, Math.max(red ? 0.35 : 0.65, 1 + (t.rgb[k] / MEAN_RGB[k] - 1) * full));
     data.set([w, t.height, t.type + 16 * t.lift, t.seed & 1], i * 4);
     const key = `${Math.floor(t.x / CHUNK)},${Math.floor(t.z / CHUNK)}`;
     let ch = chunks.get(key);
@@ -42,12 +46,12 @@ function prepare(trees) {
   return { matrix, color, data, chunks: [...chunks.values()] };
 }
 
-function batched(models, cap, material, name, shadows) {
+function batched(models, cap, material, name, shadows, orders = 1) {
   const verts = models.reduce((n, g) => n + g.attributes.position.count, 0);
   const indices = models.reduce((n, g) => n + g.index.count, 0);
-  const mesh = new THREE.BatchedMesh(cap, verts, indices, material);
+  const mesh = new THREE.BatchedMesh(cap, verts, indices * orders, material);
   mesh.name = name;
-  const geometryIds = models.map((g) => mesh.addGeometry(g));
+  const geometryIds = models.map((g) => mesh.addGeometry(g, -1, g.index.count * orders));
   const white = new THREE.Color(1, 1, 1), identity = new THREE.Matrix4();
   for (let i = 0; i < cap; i++) {
     const id = mesh.addInstance(geometryIds[0]);
@@ -61,12 +65,43 @@ function batched(models, cap, material, name, shadows) {
   return { mesh, geometryIds, cap, used: 0, shown: 0 };
 }
 
+/**
+ * Every tree is drawn from the camera's side backwards (geometry.js viewOrders): the leaves hidden behind others are not shaded. The orders are
+ * put in after `ready`, a model at a time; until then a tree is drawn in the order it was built.
+ */
+async function nearSideFirst(l, models, gone) {
+  const { mesh, geometryIds } = l, index = mesh.geometry.index, own = SPECIES_COUNT * VARIANTS, sorted = new Uint8Array(geometryIds.length ? Math.max(...geometryIds) + 1 : 0);
+  const m = new THREE.Matrix4(), byDepth = (a, b) => a.z - b.z, infos = new Map(geometryIds.map((id) => [mesh.getGeometryRangeAt(id).start, id]));
+  mesh.customSort = function (list, camera) {
+    list.sort(byDepth);
+    if (camera.isOrthographicCamera) return;       // a shadow map: no shading to save
+    const c = camera.matrixWorld.elements;
+    for (const item of list) {
+      if (!sorted[infos.get(item.start)]) continue;
+      const e = this.getMatrixAt(item.index, m).elements, x = c[12] - e[12], z = c[14] - e[14];
+      item.start += item.count * sideOf((x * e[0] + z * e[2]) / Math.hypot(e[0], e[2]), (x * e[8] + z * e[10]) / Math.hypot(e[8], e[10]));
+    }
+  };
+  for (let i = 0; i < own; i++) {
+    await slice();
+    if (gone()) return;
+    const order = viewOrders(models[i]);
+    for (let k = i; k < geometryIds.length; k += own) {   // the lifted ones (LIFT) have the same triangles
+      const { start, vertexStart } = mesh.getGeometryRangeAt(geometryIds[k]);
+      for (let q = 0; q < order.length; q++) index.array[start + q] = order[q] + vertexStart;
+      index.addUpdateRange(start, order.length);
+      sorted[geometryIds[k]] = 1;
+    }
+    index.needsUpdate = true;
+  }
+}
+
 export default {
   name: 'trees',
   async load(ctx) {
     const trees = parseTrees(await ctx.assets.loadBinary(TREES_FILE));
     ctx.progress?.('layer:trees', 0.5, 'Trees');
-    for (const t of trees) t.y = ctx.heightfield.getHeight(t.x, t.z);
+    for (const t of trees) t.y = ctx.heightfield.getHeight(t.x, t.z) - t.sunk;
     const { matrix, color, data, chunks } = prepare(trees);
 
     const uniforms = { uTime: { value: 0 }, uAlbedo: { value: null }, uNormals: { value: null }, uBaked: { value: 0 } };
@@ -78,10 +113,13 @@ export default {
     // where the crown starts on the baked pictures (poplar boughs reach the ground: keep some trunk, as raise() does)
     uniforms.uLowest = { value: Array.from({ length: SPECIES_COUNT }, (_, k) => Math.max(0.08, leafBottom(models[0][k * VARIANTS]))) };
     const lods = [
-      batched(models[0], NEAR_CAP, leafMaterial, 'trees:near', shadows),
+      batched(models[0], NEAR_CAP, leafMaterial, 'trees:near', shadows, SIDES),
       batched(models[1], MID_CAP, leafMaterial, 'trees:mid', shadows),
     ];
     for (const l of lods) { l.mesh.visible = false; l.mesh.userData.soon = true; root.add(l.mesh); } // soon: see core/warm.js
+
+    // (w19) within 60 m of the rider the middle shadow map is used, the wide one never
+    castUpTo(ctx, lods[0].mesh, 1);
 
     const quad = new THREE.PlaneGeometry(1, 1);
     const aTree = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 4), 4);
@@ -178,6 +216,7 @@ export default {
         uniforms.uTime.value = c.time;
         if (!requested) { // textures only after `ready`
           requested = true;
+          nearSideFirst(lods[0], models[0], () => disposed);
           loadPbrSet(c, 'trees-foliage').then((set) => { pending = set; });
           loadBark(c.renderer).then((bark) => {
             if (!bark || disposed) { bark?.dispose(); return; }

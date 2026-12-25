@@ -4,7 +4,6 @@
 // right when facing the wall. Measured on the reference photos (reports/hero-stfrancois/README.md).
 import { moulding, fbox, lathe, cyl, openingOutline, flatRing, band, rgb, hash } from './geom.js';
 import { makeCoverage } from './wall.js';
-import { churchStyles } from './church.js';
 
 // ------------------------------------------------------------------ profiles: [[c (out), dy (up)], …]
 export const PROF = {
@@ -685,5 +684,5 @@ function plain(kit, p) {
 /** Bare attic wall behind a cornice: the pavilion dormer stands in front of it. */
 function attic(kit) { kit.mould(kit.top - 0.55, PROF.corniceS.map(([c, y]) => [c * 0.6, y * 0.8]), { far: true }); }
 
-export const STYLES = { attic, bcv, bcvApse, poste, ubs, plain, ...churchStyles };
+export const STYLES = { attic, bcv, bcvApse, poste, ubs, plain };
 export { dormer, urn, modillions, split };

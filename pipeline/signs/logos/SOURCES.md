@@ -20,32 +20,42 @@ their source to rebuild the sign atlas. Generated from `sources.json`.
 | bally | https://www.bally.com/cdn/shop/files/Bally_Logo_Dark.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | baloise | https://commons.wikimedia.org/wiki/File:Logo_Baloise.png | Public domain (Commons tag); trademark of the owner | traced from the bitmap (potrace) |
 | bang-olufsen | https://images.ctfassets.net/8cd2csgvqd3m/5KPtvnQ0EniDy6b2JYJqFm/aa487bb292309085837312372d4939e2/primary-logo-black.svg | no open licence; trademark (and possibly copyright) of the owner |  |
+| barbare | https://www.lebarbare.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | bata | https://commons.wikimedia.org/wiki/File:Bata.svg | Public domain (Commons tag); trademark of the owner |  |
+| bavaria | https://labavaria.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | bcv | https://commons.wikimedia.org/wiki/File:Banque_Cantonale_Vaudoise_logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | beldona | https://www.beldona.com/on/demandware.static/Sites-BD-Site/-/default/dw61312ad7/images/logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | benetton | https://it.benetton.com/cdn/shop/files/benetton_logo_primary.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | benu | https://commons.wikimedia.org/wiki/File:BENU_Logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | bershka | https://commons.wikimedia.org/wiki/File:Bershka_logo.svg | Public domain (Commons tag); trademark of the owner |  |
+| bleu-lezard | https://bleu-lezard.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | blue-tomato | https://www.blue-tomato.com/fr-CH/ (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
+| bo7 | http://labossette.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | bolia | https://www.bolia.com/layout/svg/icon-bolia-logo-simple-white.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | bompard | https://www.eric-bompard.com (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | bongenie | https://www.bongenie-grieder.ch (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | boss | https://commons.wikimedia.org/wiki/File:Hugo_Boss_logo_2021.svg | Public domain (Commons tag); trademark of the owner | "BOSS" only, as on the stores |
+| brasseurs | https://www.les-brasseurs.ch/site/fr/lausanne/accueil/ | no open licence; trademark (and possibly copyright) of the owner |  |
 | bucherer | https://www.bucherer.com/static/img/svg/bucherer_logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | burger-king | https://commons.wikimedia.org/wiki/File:Burger_King_2020.svg | Public domain (Commons tag); trademark of the owner |  |
 | ca | https://commons.wikimedia.org/wiki/File:C%26A_logo.svg | Public domain (Commons tag); trademark of the owner |  |
+| cafe-romand | https://www.cafe-romand.ch/ | no open licence; trademark (and possibly copyright) of the owner |  |
 | calida | https://www.calida.com (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | calzedonia | https://www.calzedonia.com/on/demandware.static/-/Library-Sites-CalzedoniaContentLibrary/de_CH/Calzedonia_logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | caritas | https://commons.wikimedia.org/wiki/File:Caritas_Switzerland-logo2.svg | Public domain (Commons tag); trademark of the owner | wordmark only, without the four small language lines |
+| chandeleur | https://www.lachandeleur.ch/ | no open licence; trademark (and possibly copyright) of the owner |  |
+| chez-mario | https://www.chezmario.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | chicoree | https://chicoree.ch/static/img/logo-chicoree-green.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | christ | https://commons.wikimedia.org/wiki/File:Christ-Logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | claires | https://www.claires.com/cdn/shop/t/29/assets/claires-logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | cler | https://www.cler.ch/-/media/static-media/bc/logo/logo-bank-cler.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | coop | https://commons.wikimedia.org/wiki/File:Coop.svg | Public domain (Commons tag); trademark of the owner |  |
 | coop-pronto | https://www.coop-pronto.ch/assets/images/logo-coop-pronto.svg | no open licence; trademark (and possibly copyright) of the owner |  |
+| couronne-dor | https://www.couronnedor.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | credit-agricole | https://commons.wikimedia.org/wiki/File:Cr%C3%A9dit_Agricole_2020_logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | credit-suisse | https://commons.wikimedia.org/wiki/File:Credit_Suisse_Logo_2022.svg | Public domain (Commons tag); trademark of the owner |  |
 | css | https://www.css.ch/fr (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
+| d-club | https://dclub.ch/ | no open licence; trademark (and possibly copyright) of the owner |  |
 | denner | https://commons.wikimedia.org/wiki/File:Denner_Logo_2014.svg | Public domain (Commons tag); trademark of the owner |  |
 | depot | https://www.depot-online.com/assets/images/logo.60bf9ca37641dfa52185.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | dior | https://commons.wikimedia.org/wiki/File:Dior_Logo_2022.svg | Public domain (Commons tag); trademark of the owner |  |
@@ -53,7 +63,7 @@ their source to rebuild the sign atlas. Generated from `sources.json`.
 | dpam | https://www.dpam.com/cdn/shop/files/DPAM_LogoLong_2026_Rouge.png | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (potrace) |
 | esprit | https://commons.wikimedia.org/wiki/File:Esprit_Logo_neu.svg | Public domain (Commons tag); trademark of the owner |  |
 | falconeri | https://www.falconeri.com (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
-| fielmann | https://commons.wikimedia.org/wiki/File:Fielmann_logo,_2016.svg | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0), by Fielmann AG; trademark of the owner |  |
+| fielmann | https://commons.wikimedia.org/wiki/File:Fielmann_logo,_2016.svg | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0, Commons tag); trademark of the owner |  |
 | five-guys | https://www.fiveguys.ch/wp-content/themes/five-guys/assets/svg/static/branding/logo-five-guys.svg | no open licence; trademark (and possibly copyright) of the owner | red margin cropped |
 | flying-tiger | https://flyingtiger.com/cdn/shop/files/logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | fooby | https://fooby.ch/etc/designs/fooby/frontend/default/assets/images/logo-header-desktop.svg | no open licence; trademark (and possibly copyright) of the owner |  |
@@ -63,6 +73,8 @@ their source to rebuild the sign atlas. Generated from `sources.json`.
 | gidor | https://www.gidor.ch/wp-content/themes/gidor/dist/images/gidor-logo-2025_a43327aa.jpg | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (potrace) |
 | gifi | https://www.gifi.fr (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | globus | https://commons.wikimedia.org/wiki/File:Logo_Globus.svg | Public domain (Commons tag); trademark of the owner |  |
+| grandes-roches | https://lesgrandesroches.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
+| great-escape | https://www.the-great.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | hermes | https://commons.wikimedia.org/wiki/File:Hermes_wordmark.svg | Public domain (Commons tag); trademark of the owner |  |
 | hertz | https://commons.wikimedia.org/wiki/File:Hertz_Car_Rental_logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | hm | https://commons.wikimedia.org/wiki/File:H%26M-Logo.svg | Public domain (Commons tag); trademark of the owner |  |
@@ -73,17 +85,21 @@ their source to rebuild the sign atlas. Generated from `sources.json`.
 | interdiscount | https://commons.wikimedia.org/wiki/File:Logo_Interdiscount.svg | Public domain (Commons tag); trademark of the owner |  |
 | intimissimi | https://www.intimissimi.com/on/demandware.static/-/Library-Sites-IntimissimiContentLibrary/default/dw69511bf1/images/hp/splash/intimissimi-logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | jack-jones | https://www.jackjones.com (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
+| java | https://www.lejava.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | jld | https://www.jeanlouisdavid.com/_next/static/media/JLD-logo-negative-v2.a22b884c.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | k-kiosk | https://www.kkiosk.ch/fr (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner | "kiosk" in white, as on the blue shop signs (photo reports/signs/ref/kkiosk-1.jpg) |
 | kfc | https://www.kfc-suisse.ch/_assets/fa8034ecf72d82701a1cfbae71dd8768/Frontend/Images/logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | kiehls | https://commons.wikimedia.org/wiki/File:Kiehl%27s_SVG_logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | kiko | https://www.kikocosmetics.com (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
+| king-size | own drawing after the sign of the King Size Pub | CC0 (the drawing); trademark of the owner |  |
 | kookai | https://www.kookai.com (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
-| krispy-kreme | https://commons.wikimedia.org/wiki/File:Logo.KrispyKreme.svg | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0), by Krispy Kreme (uploaded by Ferzanflores01); trademark of the owner |  |
+| krispy-kreme | https://commons.wikimedia.org/wiki/File:Logo.KrispyKreme.svg | CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0, Commons tag); trademark of the owner |  |
 | kuoni | https://commons.wikimedia.org/wiki/File:Logo_Kuoni_(2009).svg | Public domain (Commons tag); trademark of the owner |  |
 | la-poste | https://commons.wikimedia.org/wiki/File:Swiss_Post_logo_2023.svg | Public domain (Commons tag); trademark of the owner |  |
 | lacoste | https://commons.wikimedia.org/wiki/File:Lacoste_wordmark_2011.svg | Public domain (Commons tag); trademark of the owner |  |
+| lacustre | https://www.thelacustre.com | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | laderach | https://laderach.com/static/version1793779748/frontend/Laederach/Hyva/en_US/images/logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
+| lapin-vert | https://www.lapinvert.ch/ | no open licence; trademark (and possibly copyright) of the owner |  |
 | lebara | https://www.lebara.ch/resources/brand/logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | lets-go-fitness | https://www.letsgofitness.ch/static/816b5ef761854ef85b46b087a6fc616f/82014/logo_c70662499f.webp | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (potrace) |
 | levis | https://commons.wikimedia.org/wiki/File:Levi%27s_logo.svg | Public domain (Commons tag); trademark of the owner |  |
@@ -117,14 +133,17 @@ their source to rebuild the sign atlas. Generated from `sources.json`.
 | pharmacieplus | https://www.pharmacieplus.ch (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | pimkie | https://commons.wikimedia.org/wiki/File:Pimkie_Logo_03.2022.svg | Public domain (Commons tag); trademark of the owner |  |
 | pkz | https://commons.wikimedia.org/wiki/File:PkZ_Logo.svg | Public domain (Commons tag); trademark of the owner |  |
+| pointu | https://www.le-pointu.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | polestar | https://commons.wikimedia.org/wiki/File:Polestar_logo_2020.svg | Public domain (Commons tag); trademark of the owner |  |
 | postfinance | https://commons.wikimedia.org/wiki/File:PostFinance_Logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | promod | https://www.promod.ch (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | pull-bear | https://commons.wikimedia.org/wiki/File:Pull%26Bear_logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | raiffeisen | https://commons.wikimedia.org/wiki/File:Raiffeisen_Schweiz_Logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | rituals | https://www.rituals.com/fr-ch/home (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
+| riviera | https://www.brasserieriviera.com | no open licence; trademark (and possibly copyright) of the owner |  |
 | salt | https://www.salt.ch/sites/default/files/svg/2022-08/Salt_Logo_Black.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | sandro | https://ch.sandro-paris.com/on/demandware.static/Sites-Sandro-CH-Site/-/default/dw74581e64/images/brand-logo/logo-sandro-black.svg | no open licence; trademark (and possibly copyright) of the owner |  |
+| simplon | own drawing after the four arches of the Café du Simplon | CC0 (the drawing); trademark of the owner |  |
 | snipes | https://commons.wikimedia.org/wiki/File:Snipes_logo.svg | Public domain (Commons tag); trademark of the owner | lettering in white, as on the black fascias |
 | starbucks | https://www.starbucks.ch/fr (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | stradivarius | https://commons.wikimedia.org/wiki/File:Stradivarius_logo.svg | Public domain (Commons tag); trademark of the owner |  |
@@ -135,16 +154,21 @@ their source to rebuild the sign atlas. Generated from `sources.json`.
 | swatch | https://www.swatch.com (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | swisscom | https://commons.wikimedia.org/wiki/File:Swisscom_Logo.svg | Public domain (Commons tag); trademark of the owner |  |
 | tally-weijl | https://www.tally-weijl.com/tw-assets/main_assets__tw-icons/svg/logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
+| terrasse-ouchy | https://www.terrasse-ouchy.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | tesla | https://commons.wikimedia.org/wiki/File:Tesla,_Inc._-_Logo_(black_script_version).svg | Public domain (Commons tag); trademark of the owner |  |
 | tezenis | https://www.tezenis.com/on/demandware.static/-/Library-Sites-TezenisContentLibrary/default/dw112fcaa7/logo-default.png | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (potrace) |
+| tibits | https://www.tibits.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | tissot | https://www.tissotwatches.com (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | transa | https://www.transa.ch (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | tui | https://images.ctfassets.net/wft38qt3w1fi/72f00dNYyK0zKUSUusLIFf/6b3a4bf18257fee65e3f77e3e1711348/TUI_normal_tuilogo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | ubs | https://www.ubs.com/etc.clientlibs/ubs/fit/design/resources/img/logo/UBS_Logo_Semibold.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | vero-moda | https://www.veromoda.com (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
 | victorinox | https://assets.victorinox.com/_ui/static/media/victorinox-logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
+| vieil-ouchy | https://www.vieilouchy.ch/ | no open licence; trademark (and possibly copyright) of the owner |  |
+| vieux-lausanne | https://www.vieux-lausanne.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | visilab | https://www.visilab.ch/assets/VISILAB_Logo.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | we | https://www.wefashion.ch (inline SVG of the page header) | no open licence; trademark (and possibly copyright) of the owner |  |
+| white-horse | https://whitehorse.ch/ | no open licence; trademark (and possibly copyright) of the owner | traced from the bitmap (pipeline/signs/trace_logo.py) |
 | wir | https://commons.wikimedia.org/wiki/File:Wirbank_logo.svg | Copyrighted free use (Commons tag); trademark of the owner |  |
 | zadig-voltaire | https://zadig-et-voltaire.com/_nuxt/zv-logo.9HykS0Q0.svg | no open licence; trademark (and possibly copyright) of the owner |  |
 | zara | https://commons.wikimedia.org/wiki/File:Zara_Logo.svg | Public domain (Commons tag); trademark of the owner |  |

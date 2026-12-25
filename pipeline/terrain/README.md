@@ -95,10 +95,19 @@ step moved rather than vanished.
 - **Open stairs (w15)**: `level_wells.py` (called at the end of `condition_corridors.py`, or alone on the shipped grid;
   `--dry`, `--cells`) fills the hollow the 2 m survey makes of an underpass stair to the level around it: the metro
   layer cuts the real pit. Only cells within `level` m of a cut (`pipeline/metro/wells.py`), only upwards, idempotent.
+- **Forecourts (w19)**: `forecourts.py` (last step of `condition_corridors.py`, or alone on the shipped grid): the grid under the flight, landings and
+  terrace of the Palais de Rumine, which the model draws and carries (`src/world/hero-palud/perron.js`, same numbers). `CAPS`: planes the grid
+  stays under, for the terraces and stairs of the Synagogue and the Palais de justice de Montbenon. `test/forecourts.test.js`.
 - `repair()` (a guarded per-vertex fix for leftover steps) exists but is off (`REPAIR_PASSES = 0`). On the same data snapshot it gave 61 robot terrain spots against 59 without it.
 - Spots that aren't the terrain's fault:
   - Footway 363725083: it's on layer 1, on the Terrasse Jean-Monnet slab.
   - Footway 1068999148: it's a bridge sidewalk.
+
+- **Shafts (w19)**: `shafts.py` finds light wells and stairs the game does not build in the half-metre survey (up to 50 m², level paving all round) and closes them:
+  the 2 m grid made a funnel of each (Place de la Riponne, 2 m deep). `shafts.json` has the 73 of them; run it again when stairs, metro or houses change.
+- **Squares on two levels (w19)**: `fit_areas` lays one smooth surface through a paved area. Where three cells or more of the survey lie over half a metre off it, the
+  square is not one surface, and those cells keep the survey (a yard on two levels had a 2 m heap between them).
+  Steps that the survey of the stairs has on level ground from end to end are mapped a metre beside their place and move no ground (`level_steps`): they made that heap.
 
 ## Wave 4c: surface polish (`surface_polish.py`, called from `condition_corridors.py`)
 
@@ -304,6 +313,8 @@ Everything here serves one rule: a street keeps the level the survey gives it, a
 
 ## Wave 17: the ends of the bridges, levels no old survey has
 
+- **Stairs between walls (`strip()` in `survey_fixes.py`, w19).** A stair 2 m wide beside a wall took the height of the ground next to
+  it, up to 5 m off. `strip(name, half, points)` gives the ground along its line the heights of the 2025 laser points.
 - **More kinds of fixes (`survey_fixes.py`).** `survey25`: the vertices inside the polygon take the 2025 surface survey where it
   shows open ground (even over 2 m), the membrane fills in the rest (trees, cars, the line of a wall). `ramp`: a strip along a
   line with a height at each of its points (a stair no survey saw). `water`: a channel open to the lake; `build_mask.py` counts
@@ -335,3 +346,113 @@ Everything here serves one rule: a street keeps the level the survey gives it, a
   away in the depth buffer only: nothing moves, but the paving is drawn over it.
 
 How a joint is judged: ride the 3 m before every end of every deck and compare with the 2025 survey.
+
+## Wave 19: the free ground on the half-metre survey
+
+- **What the smoothing took (stage 7).** It averaged the ground itself: every bank, terrace edge and street side within 8 m of a way was
+  0.33 m off on average, with kinks where it stopped. Smoothed is now what the stages before changed (`CHANGE_ITERS`, `CHANGE_BRK`). Ground
+  that both surveys show at the same level (`OPEN_TOL`) is not despiked, lowered as an apron or sealed.
+- **Fit to the survey (stage 20b, `refit.py`).** Each free vertex gets the height with which the drawn triangles fit the 0.5 m survey best
+  (16 points per cell; no cell a wall runs through). Where a way lies over or under the survey, the difference fades out beside it. A
+  corner of a way's cell that hardly carries the way may leave its level (`rests()`, `TILT`). What earlier stages set on purpose stays
+  (`Made`: arches, quays, metro, terraces, pits, pins).
+- **Fronts.** In a cell a house front runs through only the points before it count, and the vertices inside follow. The 2021 survey joined the
+  levels on both sides of a house, or ran up to its roof terrace; where the 2025 one does not confirm it, the nearest ground it does see counts.
+- **Last steps (stage 22, `ease.py`)** looks at the ground as the game cuts it along the walls, so also beside those.
+- **Measures:** `ground_check.py` (streets off the survey, bends, slopes and kinks seen from streets), `house_check.py` (ground over or under
+  the street's level at house fronts), `../walls/check.py` (walls that turn back or stand twice, peaks, spikes), `../walls/steps.py` (steps
+  beside streets without a wall). All take `--grid` / `--walls` to compare two states.
+
+## Places where the ground of 2021 is out of date or missing (w19)
+
+`laser25.json` holds small areas of ground from the laser survey of 2025 (half-metre cells, 3 cm steps), made by `laser25.py <ground points.npy> <areas.json>`. `surface.bare()`, `survey_fixes.apply()`
+and the raw grid of `condition_corridors.py` take them over the survey of 2021, so walls, streets and the baked grid all read the same ground. The laser calls canopies, flat roofs and decks
+"ground" too: leave them out with `not`, or give the floor below them a height of its own with `level`. In the north (w19): `deux-marches-*` round the Rue des Deux-Marchés, `nord-*` for eight gardens and
+yards the survey of 2021 has 0.6 to 4.5 m off (building pits, terraces laid out since) and one yard whose lane climbed into the house at its end.
+
+"ground" too: leave them out with `not`, or give the floor below them a height of its own with `level`.
+`viret-pied` is the path under the wall of the Rue Pierre-Viret, `flon-metro` the yard behind the metro entrance at the Flon.
+Under the houses (`under_roofs.py`, last but the stairs) the ground stays below the roof the laser found: it came out through low wings as spikes.
+Look at the photo of an area first: where a street was dug up on the day of the flight (Rue de Genève, Avenue d'Echallens, the pit beside the station) the survey of 2021 stays.
+
+## Paths on the level of the laser (`path_levels.py`, w19)
+
+Beside walls and stairs a corner of the 2 m grid could stand on the wrong level (the bank above, the yard below), and the path beside it got a ledge of up to 4 m.
+`path_levels.json` holds these corners with the height the laser of 2025 has there; `condition_corridors.py` lays them just before the forecourts (which come last: the laser sees a model's steps, not the ground they hide). To measure again, on finished ground:
+`path_levels.py <folder with pts.npy, cls.npy, off.npy>` (about a minute). Without `--add` it starts from nothing, so the ground must then have been built with an empty list. A corner stays only if every way,
+ridden with the game's own height function (`tools/way-audit.mjs`), is at least as even as before. `test/through.test.js` checks the result.
+About 250 of the `hand` entries hold corners that flipped between two levels from one rebuild to the next (any small change to a wall was enough), although the laser is clear about them: at least three ground points within 0.5 m, all on one level.
+The corners beside the parapet of the Quai de Belgique are laid with them, but are not in the file: `pipeline/shore/shore.py` `quay_ground()` works them out.
+
+## Gardens, yards and pitches on garages (w19, `tops.py`)
+
+The survey of 2021 has the street's level under a garage, and the house model has its lid as a roof: a lawn with trees was a block with a flat roof. Where the laser of 2025 calls
+the top "ground" (no roof), it is ground here too. One list for all layers, `tops_places.json`: a place by a point in the house (`whole`: all of it; else the part that is ground), by
+an outline (`poly`) or by a point between houses (`free`), with the reason. `tops.py` measures it into `tops.json`: level by level the outline, the heights (like `laser25.json`) and
+the walls round it (line on the step the laser shows, foot and top per point; `drop` = parapet, `r` = railing seen). By hand: `add` (a wall; with `free` it stands on the ground and holds up none, like the panel over a gate: without it the ground behind rose to its top), `foot` (wall, point, height).
+
+    LASER=<folder of pts.npy cls.npy off.npy> PREPARED=<pickle of the houses as filed> .venv/bin/python pipeline/terrain/tops.py [name ...]      # 16 s for all
+
+- `ground()` / `open_ground()`: the outlines are no house for the ground, the walls and the streets. `clear()` in `buildings/build.py`: a house that is all garden goes, its number
+  stays empty; from the others outline, roof and walls of that part go. It runs after
+  `closed_shells()`, which needs the whole outline (three houses had lost theirs), and the numbers in `laser_2025.json` go by the houses as filed. `keep`: pavilions that stand on a top. `join()` in `walls/build.py`: the walls; older ones placed by hand stay
+  before them (`one_per_step`), `replaces` names those that go.
+- `survey_fixes.apply()` lays the tops last: the sunken garden beside the museum of Plateforme 10 was filled in by an older fix.
+- Gates (`buildings/gates.json`) stand in these walls (`shopfronts.mjs`); the wall's foot goes down to their drive.
+- What lies on them: `pipeline/cover/tops.py` (lawn, paving, beds), `pipeline/trees/tops.py` (trees the measuring took for things on a roof), bays in `roads/street_survey.json`.
+- Left as houses on purpose: roof gardens nobody gets up to that stand under a mapped roof (627, 877 m2), the hospital's, closed inner courts, building pits of 2025.
+- Test: `test/tops.test.js`.
+
+## The ground points of 2025 (w19, `ground25.py`)
+
+The bare-earth survey of 2021 smears the ground at walls and house fronts over 2 to 3 m and misses what was built since: beside houses 13 % of the grid was more than 1 m
+off. `ground25.bin.gz` holds the ground points of the 2025 laser as half-metre cells, wherever they differ by 0.25 m or more from the survey of 2021 and join ground on which both
+agree without a step. `surface.bare()`, `survey_fixes.apply()`, the raw grid of `condition_corridors.py` and `walls/build.py` lay them over the survey first; hand-made areas
+(`REBUILT`, `laser25.json`) come on top. A second mask holds the cells the laser saw under eaves and trees (`seen()`): `refit.py` trusts the ground there.
+
+- Along a street the smoother of the two surveys wins: building sites (Rue de Genève, Rue des Fontenailles, Chemin de Montmeillan) were open pits or heaps on the day of the flight.
+- `TAKE` and `LEAVE` name the few places decided by eye on the aerial photo.
+- `SITES` are outlines of the building sites of 2025 off the streets (the pit at the station; a car park north of the Avenue du Léman, dug up): nothing is taken there, or the tunnel under the tracks ends in the pit. `surface()` answers with the ground of 2021 there where it is lower than that, so no other step sees the pit either (house fronts did).
+- `HANGING`: pavements on brackets. The laser saw the ground under them (Avenue Benjamin-Constant, 7 m lower), so its cells there are passed over on reading and the survey of 2021 holds.
+- Made with `ground25.py <points.npy> <classes.npy>` (a minute; needs `data-raw/` and the current streets and footprints). `test/ground25.test.js` holds the game's ground to it.
+- `refit.py` never takes ground from beyond a wall, and a vertex beyond a wall is not held at a way's level (Rue Pierre-Viret: the path at its foot had been lifted by 7 m).
+
+## Level ground up to the face of a wall (w19)
+
+`terraces.py` runs at the end of `condition_corridors.py`, after the last fit to the half-metre survey: that survey is rounded at an edge, and a grid
+vertex right behind a wall took a height between both levels. Where the ground beyond the vertex is level and on the wall's own level, the vertex gets it.
+
+`given()` before that takes the walls whose foot and top were set by hand from the laser (`LEVELS`, record `l`): the vertices nearest to the face (2.3 m) get the top behind it
+and the foot before it, where the survey of 2021 had both levels smeared into one another. Only the drawn walls with levels do this, and only against the wrong side: ground that
+climbs on behind a wall stays. Behind `ouest777`, beside the rails, it lay 2 m deep. A vertex of a way moves only if it is off by more than half the wall (and 1.5 m): it lies on the wrong side's level then.
+
+## Trails as steep as the ground (w19)
+
+A way's profile is held to the slope it has over 20 m, 28 % at most. Footpaths, paths and tracks down a slope are steeper than that over a few metres: held to 28 % the bends in the Vallée de la
+Jeunesse lay 1 m in the hill above and lifted the level path they meet below by 1.6 m. `trail_grade()` gives them the slope the survey has over 8 m, 50 % at most, but not where that is a step.
+Between two vertices of trails the 2-D limit lets the ground fall as it does in the survey (`bank` in `lipschitz2d()`), and past its ends a trail goes on as steep as it came when it is smoothed.
+Pavements, crossings and streets keep their limits.
+
+**A street does not reach through a wall (`terraces.py`, `across`, w19).** The band of a street is up to 5 m wide on either side and took no notice of a wall in it: behind the wall lay a pit at every
+other vertex. Beside a wall with given levels (`l`), a vertex the survey has on its side's level goes back to the survey if the bake moved it by more than a metre.
+
+## The ground in front of houses (`fronts.py`, w19)
+
+A cell of the 2 m grid that a house front runs through has corners before the front and corners inside the house. Where the two lie on different levels the
+ground crossed the front as a slope: a tooth of ground over a door, or a trench at the foot of the wall, at thousands of places. One rule for every front, the last
+step but one of `condition_corridors.py` (only the paths beside open stairs come after it):
+
+- **`corners()`**: a free corner of the grid before a house takes the surveyed ground, where it is more than `OFF` away from it. What both half-metre surveys see
+  comes first, then the level before the nearest front (under the eaves the older survey makes up its ground), then the older survey where it is level. A corner on a way
+  (that carries at least half of a way), one another stage laid on purpose, one within `SMEAR` of a wall, and anything that would stand more than `KERB` over a way beside it stay.
+- **`cells()`**: a corner hidden inside a house takes the level of the ground before the fronts round it. Where it stands between two levels, or on a way that ends at
+  the wall, one height cannot serve both sides. The cells on the other side get heights of their own for it, in `public/data/walls/fronts.json.gz`
+  (`src/world/walls/fronts.js`; `cut.js` puts them into the same list as the cells along walls, so the wheels and the picture have the same ground). The step between
+  two such cells lies inside the house. A cell that a thin house parts gets one line inside the house and heights for each side.
+- **Low roofs** (`under_roof()`): where the ground outside is higher than the roof (garages built into a slope), a hidden corner stays `UNDER` m below that roof (the roof of the game may lie lower than the real one; not where a cell beside it has to do without heights of its own) and the
+  ground before the front ends on a line `BEHIND` m inside it. Without this the garden came out through the tiles.
+- **Exceptions by hand:** `KEPT` (the edge of the cathedral's terrace) and `SEEN_INTO` (the pool hall of Mon-Repos: the ground inside must stay under its floor).
+- No own heights where a wall runs through the cell (`cut.js` has it), at decks, passages and open stairs (`closed_to()`).
+
+`house_check.py` measures it (`--fronts none` leaves the cells out). What stays is mostly a front at a way whose measured level differs from the ground at the wall, a wall in the same cell, and ground
+that falls by a metre or two within a metre of the front. Test: `test/fronts.test.js`.

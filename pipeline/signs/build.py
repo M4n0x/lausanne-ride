@@ -64,6 +64,7 @@ FASCIA_C = 3.15          # fascia centre above the street (facade shader: base +
 DEBUG = '--debug' in sys.argv
 WEBP_METHOD = 1 if '--fast' in sys.argv else 6     # --fast: bigger atlas files, for iterating
 TRACE = os.environ.get('TRACE', '').lower()
+TRACES = [t for t in TRACE.split('|') if t]
 
 
 def h32(s):
@@ -263,6 +264,10 @@ BAD_NAME = re.compile(r'(^lausanne\b)|(\b(rue|avenue|av\.|chemin|place|route|bou
                       re.I)
 
 
+# the best-known bars, cafés and restaurants, looked up one by one (venues.json; README.md, "Venues"): {osm id: record}
+VENUES = {v['osm']: v for v in json.load(open(os.path.join(ROOT, 'pipeline/signs/venues.json')))['venues']}
+
+
 def load_pois():
     out = []
     els = json.load(open(os.path.join(ROOT, 'data-raw/signs/pois.json')))['elements']
@@ -284,10 +289,15 @@ def load_pois():
         if abs(x) > XMAX or abs(z) > ZMAX:
             continue
         lv = level_of(t)
-        if (lv >= 1 or lv < 0) and cat != 'hotel':
+        ven = VENUES.get(f"{e['type'][0]}{e['id']}")
+        if (lv >= 1 or lv < 0) and cat != 'hotel' and not (ven and (ven.get('sign') or ven.get('signs'))):
             continue
         out.append(dict(src=f"osm:{e['type']}/{e['id']}", name=name.strip(), brand=t.get('brand', ''),
                         cat=cat, x=x, z=z, osm_type=e['type'], tags=t, ext='osm'))
+        if ven:
+            out[-1].update(name=ven['name'], venue=ven)
+            if ven.get('door'):
+                out[-1].update(x=ven['door'][0], z=ven['door'][1])
     n_osm = len(out)
     # Overture gap filling: storefront categories with an address and a decent confidence
     js = json.load(open(os.path.join(ROOT, 'data-raw/overture/place.geojson')))
@@ -346,7 +356,14 @@ def dedupe(osm, ovt):
                    (b[1] and len(b[1]) >= 4 and a[0].startswith(b[1]))
             if same:
                 keep[j] = False
+    # one shop, two addresses: OpenStreetMap has it at the one, Overture at the other
+    for i, p in enumerate(allp):
+        if p['ext'] != 'osm' and keys[i][0] in ONE_PLACE and any(q['ext'] == 'osm' and keys[j][0] == keys[i][0] for j, q in enumerate(allp)):
+            keep[i] = False
     return [p for p, k in zip(allp, keep) if k]
+
+
+ONE_PLACE = ('liliflo',)         # (Rue des Côtes-de-Montbenon, not at Saint-François; most other names twice on the map are shops with branches)
 
 
 # ------------------------------------------------------------------ walls
@@ -382,25 +399,41 @@ def _openings():
     p = os.path.join(ROOT, 'public/data/buildings/openings.json')
     if not os.path.exists(p):
         return None
-    return shapely.union_all([Polygon(np.reshape(o['p'], (-1, 2))).buffer(0.1) for o in json.load(open(p))['openings']])
+    return [Polygon(np.reshape(o['p'], (-1, 2))).buffer(0) for o in json.load(open(p))['openings']]
 
 
 OPENINGS = _openings()
+ALONG = 3.5      # m
+
+
+def in_passage(f):
+    """Does the wall of facade f look into a passage over more than half its length? No shop has its front there (w19, Vasano)."""
+    if f.L < 0.5:
+        return False
+    side = Polygon([f.a + f.n * 0.15, f.b + f.n * 0.15, f.b + f.n * 1.0, f.a + f.n * 1.0])
+    return sum(o.intersection(side).area for o in OPENINGS or () if o.distance(side) == 0) > 0.5 * side.area
 
 
 def beside_openings(f, lo, hi, s):
     """The part of the slot [lo, hi] (m along facade f) without an opening that is nearest to s, or None."""
     if OPENINGS is None:
         return lo, hi
-    strip = LineString([f.a + f.t * lo, f.a + f.t * hi]).buffer(1.0, cap_style='flat')
-    cut = OPENINGS.intersection(strip)
-    if cut.is_empty:
+    front = LineString([f.a + f.t * lo, f.a + f.t * hi])
+    strip, blocked = front.buffer(1.0, cap_style='flat'), []
+    for o in OPENINGS:
+        if o.is_empty or o.distance(front) >= 1.0:
+            continue
+        cut = o.buffer(0.1).intersection(strip)
+        for q in getattr(cut, 'geoms', [cut]):
+            if q.geom_type == 'Polygon' and not q.is_empty:
+                k = (np.asarray(q.exterior.coords) - f.a) @ f.t
+                # (a passage that runs along behind the front, and never comes through it, leaves the wall standing: w19, Vasano,
+                # Rue du Petit-Chêne)
+                if k.max() - k.min() > ALONG and o.distance(front) > 0.12:
+                    continue
+                blocked.append((float(k.min()), float(k.max())))
+    if not blocked:
         return lo, hi
-    blocked = []
-    for q in getattr(cut, 'geoms', [cut]):
-        if q.geom_type == 'Polygon':
-            k = (np.asarray(q.exterior.coords) - f.a) @ f.t
-            blocked.append((float(k.min()), float(k.max())))
     free, at = [], lo
     for a, b in sorted(blocked):
         if a - 0.2 - at >= 1.2:
@@ -490,6 +523,7 @@ def build_facades(rings, roads):
             cur = [e]
         if cur:
             runs.append(cur)
+        turn = 1.0 if np.dot(r[:, 0], np.roll(r[:, 1], -1)) > np.dot(r[:, 1], np.roll(r[:, 0], -1)) else -1.0
         # join the last run with the first when the ring starts mid-facade
         for run in runs:
             a, b = run[0][0], run[-1][1]
@@ -498,10 +532,9 @@ def build_facades(rings, roads):
             f = Facade(bid, a.copy(), b.copy(), ri, y0, y1)
             if len(run) > 1:
                 f.line = LineString([run[0][0]] + [e[1] for e in run])
-            nrm = np.array([f.t[1], -f.t[0]])
-            mid = (a + b) / 2
-            if polys[ri].contains(Point(*(mid + nrm * 0.3))):
-                nrm = -nrm
+            # out of the house by the way the ring runs (a point 0.3 m inside, asked for before, lies past a strip of house as thin as a
+            # passage leaves it: the front of Vasano looked backwards, w19)
+            nrm = np.array([f.t[1], -f.t[0]]) * turn
             f.n = nrm
             f.h = math.atan2(nrm[0], -nrm[1])
             facades.append(f)
@@ -870,6 +903,51 @@ def trade_font(p, hsh):
     return None
 
 
+def venue_style(q):
+    """(logo key or None, style) of a sign described in venues.json; the plain lettering of `fallback` while its logo
+    file (no open licence, not in the repository) is missing."""
+    st = dict(form='board', fit=0.6, upper=False, font='grotesk', fg='#1a1a1a')
+    st.update({k: v for k, v in q.items() if k not in ('logo', 'fallback', 'at', 'w', 'wall', 'posts')})
+    lid = q.get('logo')
+    if lid and ART.has(lid):
+        return lid, dict(st, art=lid)
+    st.update(q.get('fallback') or {})
+    if st.get('blade') == 'logo':
+        st['blade'] = 'text'
+    return None, st
+
+
+def venue_signs(terr):
+    """The signs of venues.json with a place of their own (`signs`: under a bridge, on the station), not found by the
+    wall search. `wall`: on a hero wall (probed like the others), `exact`: on the drawn wall measured at `at`, else
+    free-standing or hanging."""
+    out = []
+    for v in VENUES.values():
+        for q in v.get('signs', []):
+            x, z, hd, up = q['at']
+            Sign.current, Sign.current_bid = v['name'], -1
+            sg = Sign(x, float(terr.height(x, z)) + up, z, math.radians(hd),
+                      'totem' if q.get('posts') else q.get('form', 'board'))
+            lkey, st = venue_style(q)
+            hsh = h32(v['name'])
+            if not (compose_letters if st['form'] == 'letters' else compose_board)(sg, v['name'], st, q['w'], hsh):
+                continue
+            v0, v1 = sign_vext(sg)
+            half, dark = sg.span / 2, PAL('#2b2d30', 0.5, 0.5)
+            if q.get('posts'):
+                for u in (-half + 0.1, half - 0.1):
+                    sg.box(u - 0.04, u + 0.04, -up - 0.4, v1, -0.06, 0.02, dark)
+            elif not q.get('wall') and not q.get('exact'):       # letters on a rail
+                sg.box(-half - 0.1, half + 0.1, v0 - 0.08, v0 - 0.03, -0.03, 0.02, dark)
+            if q.get('wall'):
+                sg.flags |= 2
+                sg.room = 1.5
+            else:
+                sg.fixed = True
+            out.append(sg)
+    return out
+
+
 def generic_style(p, hsh, ped=False):
     cat = p['cat']
     r = (hsh >> 4) % 100
@@ -993,12 +1071,12 @@ def compose_logo_board(sg, st, slot_w, Hb):
 
 def compose_canopy(st, awn, signs):
     """A chain under awnings: its fascia hangs on the front of the canopy (box over the valance, 1.42 m out; not probed), where
-    the street sees it. A wall sign right above the canvas is hidden behind it from below (QA w13 gare-09)."""
+    the street sees it, and ends with it (2.4 m of room, buildings/headroom.mjs). A wall sign right above the canvas is hidden behind it from below (QA w13 gare-09)."""
     d = np.array([math.sin(awn['h']), -math.cos(awn['h'])])
     c = np.array([awn['x'], awn['z']]) + d * 1.4
     asp = ART.aspect(st['art'])
     H_, W_ = 0.62 if asp < 1.7 else 0.46, awn['w'] + 0.04
-    sg = Sign(c[0], awn['y'] - 0.87 + H_ / 2, c[1], awn['h'], 'canopy')
+    sg = Sign(c[0], awn['y'] - 0.8 + H_ / 2, c[1], awn['h'], 'canopy')
     h = min(H_ * 0.84 if asp < 3 else H_ * 0.66, (W_ - 0.2) / asp)
     board_box(sg, W_, H_, st['bg'], 0.0, 0.045)
     put_art(sg, st, 0.0, 0.0, h, 0.0485)
@@ -1267,25 +1345,54 @@ def _hero_ids_from_data():
     for i in (d or {}).get('ids', []):
         out[int(i)] = 'hero-gare'
     d = j('hero-palud/palud.json') or {}
-    for k in ('rumine', 'hdv', 'stmaire', 'stlaurent'):
-        for i in (d.get(k) or {}).get('hide') or []:
+    for k in d:           # (every model of the layer: Rumine, the Château, the synagogue, the two courts, the pool …)
+        for i in (d[k].get('hide') or [] if isinstance(d[k], dict) else []):
             out[int(i)] = 'hero-palud'
     d = j('hero-flon/flon.json') or {}
     for b in d.get('buildings', []):
         if b.get('id') is not None:
             out[int(b['id'])] = 'hero-flon'
-    for k in ('interface', 'belair'):
+    for k in ('interface', 'belair', 'fnac'):
         if (d.get(k) or {}).get('id') is not None:
             out[int(d[k]['id'])] = 'hero-flon'
     return out
 
 
 HERO_IDS.update(_hero_ids_from_data())
+PARTS = defaultdict(list)       # house id: [(outline a model replaces, the names that model writes itself)]
+
+
+def read_hidden():
+    """What the game takes away for the models, asked from the models (hidden.mjs): whole houses, and parts of merged blocks (the Opéra, the
+    Hôtel de la Paix, Notre-Dame ...). The game leaves out every sign on a wall that is gone: signs of these places hang on the model."""
+    r = subprocess.run(['node', os.path.join(ROOT, 'pipeline/signs/hidden.mjs')], capture_output=True, text=True, cwd=ROOT)
+    if r.returncode or not r.stdout.startswith('{'):
+        raise SystemExit('hidden.mjs: ' + r.stderr[-600:])
+    d = json.loads(r.stdout)
+    for i in d['ids']:
+        HERO_IDS.setdefault(i, 'model')
+    for q in d['parts']:
+        P = Polygon(np.array(q['ring']).reshape(-1, 2))
+        PARTS[q['id']].append((P if P.is_valid else P.buffer(0), [norm(o) for o in q['own']]))
+
+
+def on_part(bid, x, z):
+    """Is the wall point (x, z), inside the house, replaced by a model? None, or the names that model writes itself (often none: [])."""
+    hit = [own for P, own in PARTS.get(int(bid), ()) if P.contains(Point(x, z))]
+    return [o for own in hit for o in own] if hit else None
+
+
+def on_replaced_wall(sg):
+    """As hiddenSigns() in src/world/signs/format.js: the wall behind the sign belongs to a part a model replaces."""
+    nx, nz = wall_normal(sg)
+    back = 1.0 if sg.kind in ('blade', 'cross') else 0.5
+    return on_part(sg.bid, sg.x - nx * back, sg.z - nz * back)
 # walls that never carry shop signs: the Église Saint-François (hero-stfrancois; QA w9 "Paillasse" on the church),
 # Saint-Laurent church (750) and the Château Saint-Maire (472, cantonal government) of hero-palud
 NO_SIGN_IDS = {1011, 750, 472}
-# lettering the heroes draw themselves (hero-flon paint.js, hero-gare textures.js, hero-palud Rumine inscription)
-HERO_TEXT = re.compile(r'^(mad|port franc|quartier du flon|entrep[oô]t|stop sida|sbb|cff|gare de lausanne|'
+# lettering the heroes draw themselves (hero-flon paint.js and fnac.js, hero-gare textures.js, hero-palud Rumine inscription);
+# Devialet is a counter inside the Fnac (Overture has it as a shop of its own: it took the front under the Terrasse Jean-Monnet)
+HERO_TEXT = re.compile(r'^(fnac|devialet|mad|port franc|quartier du flon|entrep[oô]t|stop sida|sbb|cff|gare de lausanne|'
                        r'palais de rumine|rumine)\b', re.I)
 
 
@@ -1316,6 +1423,11 @@ AWN_CLEAR = 0.28   # sign bottom over an awning's top: nearer, the canvas hides 
 SILL_GAP = 0.22    # sign top under the sill line (the sill stone and window surround reach ~0.17 m below it)
 FLOOR_REQ = os.path.join(ROOT, 'data-raw/signs/floor-req.json')
 FLOOR_RES = os.path.join(ROOT, 'data-raw/signs/floor-res.json')
+
+
+def seen_wall(fl):
+    """Has the drawn house a wall along this edge of its outline (floor line of floor_lines)?"""
+    return bool(fl) and (not fl.get('cov') or fl['cov'][1] - fl['cov'][0] > 0.5)
 
 
 def floor_lines(facades):
@@ -1508,6 +1620,7 @@ def main():
     rings = parse_footprints()
     roads = json.load(open(os.path.join(ROOT, 'public/data/roads/roads.json')))['ways']
     facades, polys, ptree, all_facades = build_facades(rings, roads)
+    read_hidden()
     for f in all_facades:
         f.hero = f.bid in HERO_IDS
     NO_SIGN_IDS.update(landmark_ids(rings))
@@ -1523,7 +1636,7 @@ def main():
             f = facades[int(j)]
             if fl[int(j)].distance(pt) < 1.0 and abs(math.atan2(math.sin(f.h - a['h']), math.cos(f.h - a['h']))) < 0.35:
                 s = float(np.dot(np.array([a['x'], a['z']]) - f.a, f.t))
-                if not f.hero:           # the hero models have no generic awnings
+                if not f.hero and on_part(f.bid, *f.at(s, -0.5)) is None:           # the models have no generic awnings
                     f.awn.append((s, a))
                 break
 
@@ -1532,7 +1645,11 @@ def main():
             'bar': 6, 'bakery': 5, 'kiosk': 6, 'shop': 7, 'fitness': 7}
     by_f = defaultdict(list)
     skipped = Counter()
+    inner = {j for j, f in enumerate(facades) if in_passage(f)}
+    print('walls inside a passage', len(inner))
     for p in pois:
+        if p.get('venue') and not p['venue'].get('sign') and (p['venue'].get('signs') or p['venue'].get('nosign')):
+            continue             # placed by hand below, or no sign known
         pt = Point(p['x'], p['z'])
         best = None
         chain = p['ext'] == 'osm' and logo_of(p['brand'], p['name'])[0]
@@ -1541,7 +1658,7 @@ def main():
         for j in ftree.query(pt.buffer(maxd)):
             j = int(j)
             d = fl[j].distance(pt)
-            if d > maxd:
+            if d > maxd or j in inner:
                 continue
             f = facades[j]
             sc = d + (3.0 if (f.road['kind'] in ('service', 'footway', 'path', 'steps') and not f.road.get('name')) else 0.0)
@@ -1549,11 +1666,13 @@ def main():
             side = float(np.dot(np.array([p['x'], p['z']]) - f.a, f.n))
             if side < -0.5 and not any(polys[int(k)].contains(pt) for k in ptree.query(pt)):
                 sc += 6.0
+            if not f.hero and not seen_wall(FL.get(j)):       # an edge of the outline without a wall in the drawn house (w19: names in the air
+                sc += 6.0                                     # or inside the house): the next wall that one sees
             if chain and f.L < 2.4:       # no room for a fascia on a wall stub: the wall next to it
                 sc += 8.0
             if best is None or sc < best[0]:
                 best = (sc, j)
-        if TRACE and TRACE in p['name'].lower():
+        if any(t in p['name'].lower() for t in TRACES):
             print('TRACE', p['name'], p['cat'], round(p['x']), round(p['z']), 'best', best and (round(best[0], 1), facades[best[1]].road.get('name'), facades[best[1]].road['kind']))
         if best is None:
             skipped['no wall'] += 1
@@ -1563,6 +1682,14 @@ def main():
         f = facades[best[1]]
         s = float(np.clip(np.dot(np.array([p['x'], p['z']]) - f.a, f.t), 0, f.L))
         by_f[best[1]].append((s, p))
+    # one shop, one house: Overture often has a shop of OpenStreetMap a second time on another side of its house ("Mobygo" for Moby Go)
+    known = {(facades[j].bid, norm(p['name'])) for j, l in by_f.items() for _, p in l if p['ext'] == 'osm'}
+    for j, l in by_f.items():
+        twice = [q for q in l if q[1]['ext'] != 'osm' and (facades[j].bid, norm(q[1]['name'])) in known]
+        for q in twice:
+            print('twice on house', facades[j].bid, q[1]['name'])
+            skipped['twice on its house'] += 1
+        l[:] = [q for q in l if not any(q is t for t in twice)]
 
     signs, shopfronts, bare = [], [], []     # bare: letters fixed straight on a shop facade
     stats = Counter()
@@ -1661,7 +1788,7 @@ def main():
         kept = []
         for s, p in lst:
             if kept and s - kept[-1][0] < 2.0:
-                if PRIO[p['cat']] < PRIO[kept[-1][1]['cat']]:
+                if (not p.get('venue'), PRIO[p['cat']]) < (not kept[-1][1].get('venue'), PRIO[kept[-1][1]['cat']]):
                     kept[-1] = (s, p)
                 skipped['crowded'] += 1
                 continue
@@ -1682,9 +1809,14 @@ def main():
             if f.bid in NO_SIGN_IDS or LANDMARK_NAME.match(p['name'].strip()):
                 skipped['church / monument wall'] += 1
                 continue
-            fl_ = None if f.hero else FL.get(fi)
+            part = on_part(f.bid, *f.at(min(max(s, 0.3), f.L - 0.3), -0.5))
+            if part and any(o in norm(p['name']) or norm(p['name']) in o for o in part if norm(p['name'])):
+                skipped['hero lettering'] += 1
+                continue
+            hero = f.hero or part is not None
+            fl_ = None if hero else FL.get(fi)
             band_k, sign_top = 0, None
-            if f.hero and HERO_TEXT.match(p['name'].strip()):
+            if hero and HERO_TEXT.match(p['name'].strip()):
                 skipped['hero lettering'] += 1
                 continue
             bkey, st = brand_of(p)
@@ -1701,6 +1833,9 @@ def main():
                     st['banner_bg'] = '#2a2230'
             else:
                 lkey = None
+            vsign = p.get('venue', {}).get('sign')
+            if vsign:
+                bkey, (lkey, st) = None, venue_style(vsign)
             if bkey:
                 brands_found[bkey] += 1
             if (bkey or (p['brand'] and p['ext'] == 'osm')) and 'concert hall' not in p['name'].lower():       # Overture's brand guesses are unreliable
@@ -1717,7 +1852,7 @@ def main():
                     if lo < c0 - 0.05 or hi > c1 + 0.05:
                         stats['slots clamped to the rendered wall'] += 1
                     lo, hi = max(lo, c0 + 0.1), min(hi, c1 - 0.1)
-            if TRACE and TRACE in p['name'].lower():
+            if any(t in p['name'].lower() for t in TRACES):
                 print('TRACE slot', p['name'], round(lo, 1), round(hi, 1), 'of', round(f.L, 1), [q['name'] for _, q in kept])
             beside = beside_openings(f, lo, hi, s)
             if beside is None:
@@ -1746,7 +1881,7 @@ def main():
                 if p['cat'] in ('bank', 'post'):
                     st = dict(st, form='board')
             st = dict(st)
-            if lkey and st.get('blade') is not False and (st.get('blade') or ped or (hsh >> 9) % 5 < 2):
+            if lkey and not vsign and st.get('blade') is not False and (st.get('blade') or ped or (hsh >> 9) % 5 < 2):
                 st['blade'] = 'logo'
             if bkey and not lkey and ped and st.get('form') == 'board' and not st.get('blade') and not st.get('big') and (hsh >> 9) % 5 < 2:
                 st['blade'] = 'text'     # chains hang a blade in their colours too (C&A, Ochsner, Vögele...)
@@ -1796,7 +1931,7 @@ def main():
                 if slot_w - 1.3 >= 2.0:
                     lo2, hi2 = (lo + 1.3, hi) if at_lo else (lo, hi - 1.3)
                     sc, slot_w = (lo2 + hi2) / 2, hi2 - lo2
-            if p['cat'] in ('cafe', 'restaurant', 'bar', 'bakery') and awn_own and not lkey:
+            if p['cat'] in ('cafe', 'restaurant', 'bar', 'bakery') and awn_own and not lkey and not vsign:
                 for a in awn_own[:4]:
                     if compose_valance(p, st, a, f, hsh, signs):
                         used_valance = True
@@ -1941,7 +2076,7 @@ def main():
                             q.fl_off = fl_['off']
             # the shop window stays where no sign fits (w15), if the wall is as tall as the window; hero buildings: the
             # generic shopfront is hidden
-            if not f.hero and (stats_kind or st.get('blade') or (p['cat'] != 'hotel' and fl_ and (fl_.get('top') or 0) > yc - 0.1)):
+            if not hero and (stats_kind or st.get('blade') or (p['cat'] != 'hotel' and fl_ and (fl_.get('top') or 0) > yc - 0.1)):
                 a, b = f.at(lo), f.at(hi)
                 e = dict(building=int(f.bid), x0=round(float(a[0]), 1), z0=round(float(a[1]), 1),
                          x1=round(float(b[0]), 1), z1=round(float(b[1]), 1), y=round(float(yc), 2),
@@ -2011,9 +2146,13 @@ def main():
     signs[:] = [sg for sg in signs if sg.bid in HERO_IDS or not any(z.contains(Point(sg.x, sg.z)) for z in zones)]
     stats['in hero zones (dropped)'] = n0 - len(signs)
     for sg in signs:
-        if sg.bid in HERO_IDS:
+        if sg.bid in HERO_IDS or on_replaced_wall(sg) is not None:
             sg.flags |= 2
+    signs += venue_signs(terr)
     snap_to_rendered_walls(signs, stats)
+    for sg in signs:         # moved onto the drawn wall, and that one is a model's
+        if not sg.flags & 2 and sg.kind not in ('valance', 'canopy') and on_replaced_wall(sg) is not None:
+            sg.flags |= 2
     settle(signs, shopfronts, stats)
     n0 = len(shopfronts)
     shopfronts[:] = off_street(shopfronts, roads, terr)
@@ -2138,7 +2277,13 @@ def snap_to_rendered_walls(signs, stats):
                 continue
             grid = [[res.get(f'{key}@{i},{j}') for j in range(len(cols))] for i in range(len(rows))]
             sg.room = min(getattr(sg, 'room', 0.0), 2.5)
-            later.append((sg, hero_fits(sg, grid, rows, cols), rx, rz, nx, nz))
+            fits = hero_fits(sg, grid, rows, cols)
+            for _ in range(2):
+                if fits:
+                    break
+                scale_sign(sg, 0.75)          # no flat spot between the windows of the model: a smaller sign (w19)
+                fits = hero_fits(sg, grid, rows, cols)
+            later.append((sg, fits, rx, rz, nx, nz))
             continue
         req.append([key, round(wx, 2), round(sg.y, 2), round(wz, 2), round(nx, 4), round(nz, 4)])
         off = res.get(key)
@@ -2231,7 +2376,7 @@ def settle(signs, shopfronts, stats):
         if sg.kind not in WALL_KINDS + ('hotel',):
             continue
         bx = sign_box(sg)
-        nm = norm(sg.name)
+        nm = norm(sg.name) if not getattr(sg, 'fixed', False) else ''      # placed by hand: may be the second one
         for bq, nq in placed:
             if boxes_clash(bx, bq) or (nm and nm == nq and math.hypot(bx[0] - bq[0], bx[1] - bq[1]) < 9.0):
                 drop.add(i)

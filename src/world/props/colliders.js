@@ -1,17 +1,18 @@
 // Street furniture colliders — lamp posts, fountains, shelter end posts, walls and fences. Owner: props agent.
 // Node-safe: no three.js, no DOM. Walls/fences are already filtered against road corridors by the pipeline.
 import { parseProps, PROPS_FILE, SHELTER, groundStrip } from './format.js';
+import { parkSolids } from './parks.js';
 
 export async function registerColliders(world, { assets, heightfield }) {
   let data, roads = null;
   try {
     data = parseProps(await assets.loadJSON(PROPS_FILE));
   } catch {
-    return { posts: 0, fountains: 0, walls: 0 };
+    return { posts: 0, fountains: 0, walls: 0, park: 0, parkRound: 0, parkBlocks: 0 };
   }
   try { roads = await assets.loadJSON('roads/roads.json'); } catch { /* keep full radii */ }
   const clearance = centrelines(roads);
-  const counts = { posts: 0, fountains: 0, walls: 0 };
+  const counts = { posts: 0, fountains: 0, walls: 0, park: 0, parkRound: 0, parkBlocks: 0 };
   const ground = (x, z) => heightfield.getHeight(x, z);
 
   const post = (x, z, r, h) => {
@@ -50,6 +51,14 @@ export async function registerColliders(world, { assets, heightfield }) {
     world.addCircle(f.x, f.z, r, { yMin: y - 1, yMax: y + 1, kind: 'prop', id: 'fountain' });
     counts.fountains++;
   }
+  for (const it of data.park) { // (the pipeline keeps them off paths and streets)
+    const y = ground(it.x, it.z);
+    for (const { circle, ring, h } of parkSolids(it)) {
+      const o = { yMin: y - 1, yMax: y + h, kind: 'prop', id: 'park' };
+      if (circle) { world.addCircle(...circle, o); counts.parkRound++; } else { world.addPolygon(ring, o); counts.parkBlocks++; }
+      counts.park++;
+    }
+  }
   for (const [list, id] of [[data.walls, 'wall'], [data.fences, 'fence']]) {
     for (const s of list) {
       for (const { ax, az, ya, bx, bz, yb } of groundStrip(s.pts, ground).segments) {
@@ -62,7 +71,7 @@ export async function registerColliders(world, { assets, heightfield }) {
 }
 
 /** distance from (x, z) to the nearest way centreline (ignores tunnels and square outlines), capped at 12 m. */
-function centrelines(roads) {
+export function centrelines(roads) {
   const CELL = 16, grid = new Map();
   for (const w of roads?.ways || []) {
     if (w.tunnel || w.area) continue;

@@ -3,12 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { parseAvatars, buildGeometry, clipLayout, bakeSkeleton, poseOf, SKELETONS, WALKS } from '../src/world/people/avatars.js';
 import { things } from '../src/world/people/accessories.js';
 import { mipChain } from '../src/world/people/bc.js';
 import { crowdClips, strideOf } from '../src/world/people/render.js';
 import { makeLook, PEOPLE, AVATAR_HEIGHT, BIT } from '../src/world/people/looks.js';
 import { createCrowd, parsePeople, seatOnBenches, MODES } from '../src/world/people/crowd.js';
+import { parseProps } from '../src/world/props/format.js';
+import { parkSolids } from '../src/world/props/parks.js';
 
 const DATA = new URL('../public/data/people/people.bin.gz', import.meta.url);
 
@@ -385,4 +389,42 @@ test('crowd: bench sitters follow the benches when the street furniture moved', 
   }
   assert.equal(seatOnBenches(net, [], () => 372).moved, 0);
   assert.ok(seats.every((a) => A.occ[a] < 0), 'nobody sits on a bench that is gone');
+});
+
+test('crowd: nobody walks through a sculpture, a climbing frame or a long bench (w19: 140 pieces of path did)', async () => {
+  const net = parsePeople(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/people/people.bin.gz', import.meta.url)))), { x: X, z: Z } = net.nodes, { a: A, b: B, n } = net.edges;
+  const park = parseProps(JSON.parse(fs.readFileSync(new URL('../public/data/props/props.json', import.meta.url)))).park, bad = [], cells = new Map(), key = (x, z) => Math.floor(x / 20) * 4096 + Math.floor(z / 20);
+  for (let e = 0; e < n; e++) for (let k = 0, m = Math.max(1, Math.ceil(Math.hypot(X[B[e]] - X[A[e]], Z[B[e]] - Z[A[e]]) / 0.2)); k <= m; k++) {
+    const x = X[A[e]] + ((X[B[e]] - X[A[e]]) * k) / m, z = Z[A[e]] + ((Z[B[e]] - Z[A[e]]) * k) / m, c = key(x, z);
+    if (!cells.has(c)) cells.set(c, []); cells.get(c).push(x, z);
+  }
+  const inside = (R, x, z) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const p = R[i], q = R[j]; if ((p[1] > z) !== (q[1] > z) && x < ((q[0] - p[0]) * (z - p[1])) / (q[1] - p[1]) + p[0]) c = !c; } return c; };
+  for (const it of park) for (const s of parkSolids(it)) {
+    const P = s.ring ?? [[s.circle[0] - s.circle[2], s.circle[1] - s.circle[2]], [s.circle[0] + s.circle[2], s.circle[1] + s.circle[2]]], seen = new Set(P.map((p) => key(...p)));
+    for (const c of seen) { const L = cells.get(c) ?? []; for (let i = 0; i < L.length; i += 2) if (s.circle ? Math.hypot(L[i] - s.circle[0], L[i + 1] - s.circle[1]) < s.circle[2] : inside(s.ring, L[i], L[i + 1])) { bad.push(`${it.kind} (${it.x}, ${it.z})`); break; } }
+  }
+  assert.ok(new Set(bad).size <= 4, `${new Set(bad).size}: ${[...new Set(bad)].slice(0, 8).join(', ')}`);
+});
+
+test('nobody waits inside a retaining wall (w19: 44 spots, the stop Boston over the Chemin de Boston)', () => {
+  const N = parsePeople(zlib.gunzipSync(fs.readFileSync(DATA))), A = N.anchors, S = [];
+  const walls = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../public/data/walls/walls.json.gz', import.meta.url)))).walls;
+  for (const w of walls) if (['drop', 'bank', 'osm'].includes(w.k)) for (let i = 0; i + 7 < w.p.length; i += 4) S.push([w.p[i], w.p[i + 1], w.p[i + 4], w.p[i + 5]]);
+  const bad = [];
+  for (let k = 0; k < A.n; k++) {
+    if (A.type[k] !== 2 && A.type[k] !== 3) continue;
+    const x = A.x[k], z = A.z[k];
+    for (const [a, b, c, d] of S) {
+      if (Math.min(a, c) > x + 1 || Math.max(a, c) < x - 1 || Math.min(b, d) > z + 1 || Math.max(b, d) < z - 1) continue;
+      const u = Math.max(0, Math.min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1)));
+      if (Math.hypot(x - a - u * (c - a), z - b - u * (d - b)) < 0.6) { bad.push(`${x.toFixed(1)}, ${z.toFixed(1)}`); break; }
+    }
+  }
+  assert.equal(bad.length, 0, `${bad.length}: ${bad.slice(0, 5)}`);
+});
+
+test('obstacles.mjs --solids: all of the list arrives through a pipe (w19: cut off after 64 kB, the walkers of the rebuild failed)', () => {
+  const out = execFileSync(process.execPath, ['pipeline/people/obstacles.mjs', '--solids'], { cwd: fileURLToPath(new URL('../', import.meta.url)), maxBuffer: 1 << 26 });
+  assert.ok(out.length > 1 << 16, `only ${out.length} bytes: no longer more than a pipe holds`);
+  assert.ok(JSON.parse(out).every((r) => r.length > 2), 'an outline without corners');
 });

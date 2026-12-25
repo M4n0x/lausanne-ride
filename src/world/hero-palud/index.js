@@ -8,18 +8,42 @@
 //   paint (metal, wood, painted details), glass). Vertex colours are real linear albedo; textured materials divide by
 //   the set's mean albedo when the maps arrive (never blocking `ready`).
 // - Château Saint-Maire (footprint 472) and Église Saint-Laurent (750) are hidden and rebuilt too (landmarks.js).
-// - LOD per building: "near" (< NEAR_DIST m from the camera, full detail, 4 draw calls) or "far" (stone + roof, 2
-//   draw calls: paint and glass are merged into the stone part), never both. The four sit ≥ 200 m apart, so at most
-//   one is near: ≤ 4 + 3 × 2 = 10 calls before frustum culling, typically 4–6. CPU per frame: four distance checks.
+// - LOD per building: "near" (< NEAR_DIST m from the camera, full detail, 4 draw calls) or "far" (stone + roof:
+//   paint and glass are merged into the stone part; the far models of all buildings are one mesh each, farPool), never both. CPU per frame: one distance check each.
+// - Wave 19: Notre-Dame du Valentin (notredame.js), the Synagogue (synagogue.js), the Palais de justice de Montbenon
+//   (justice.js), the forecourt of the Palais de Rumine (perron.js), the Tribunal fédéral (tribunal.js), the Piscine de Mon-Repos (piscine.js),
+//   the Capitole cinema (capitole.js), the terrace of the Hôtel de la Paix (paix.js), the Casino de Montbenon (casino.js), the Tour de l'Ale (ale.js), the Ancien évêché (eveche.js), the Parlement (parlement.js); kit.js: walls with windows, tiled roofs, railings.
+// - The university hospital (CHUV): chuv.js, bugnon44.js, enfants.js (children's hospital), maternite.js (parts of its block), nestle.js and instituts.js (fronts only); bands, panels and rows of windows as single quads (facade.js, facade-shader.js).
+// - known.js: houses that keep their surveyed roof and collider and get their real fronts (fronts.js): Académie, Royal Savoy, Lausanne Palace …
 // - Shadows (ARCHITECTURE §5.3): near meshes cast on SHADOW_NEAR_LAYER (near cascades); while a building is near, a
 //   position-only proxy of its far model casts into the far cascade (SHADOW_PROXY_LAYER).
 import { Builder, makeFrame } from './geom.js';
 import { buildHdv } from './hdv.js';
 import { buildRumine, porticoCeiling } from './rumine.js';
 import { buildStMaire, buildStLaurent } from './landmarks.js';
+import { ND, ndFrame, buildNotreDame } from './notredame.js';
+import { buildSynagogue } from './synagogue.js';
+import { buildChurch, towerRing, CH } from './churches.js';
+import { buildJustice } from './justice.js';
+import { buildTribunal } from './tribunal.js';
+import { buildPiscine, pmHide } from './piscine.js';
+import { buildCasino } from './casino.js';
+import { buildAle } from './ale.js';
+import { buildEveche, evHide } from './eveche.js';
+import { buildParlement, pvHide, pvHideGate } from './parlement.js';
+import { buildChuv } from './chuv.js';
+import { buildBugnon44 } from './bugnon44.js';
+import { buildEnfants } from './enfants.js';
+import { buildMaternite, mtHide } from './maternite.js';
+import { buildNestle, nsHide, nsDetails } from './nestle.js';
+import { buildInstituts, instHide, instDetails } from './instituts.js';
+import { buildCapitole, cpHide, cpCeiling } from './capitole.js';
+import { buildPaix, phHide, phCeiling } from './paix.js';
+import { KNOWN, knownParts } from './known.js';
 import { PALUD_FILE } from './colliders.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 import { pbrMaps } from '../../core/pbr.js';
+import { FACADE_PARS } from './facade-shader.js';
 
 export const NEAR_DIST = 160; // m (hysteresis ±15 m)
 
@@ -28,6 +52,8 @@ const MATS = {
   roof: { set: 'roof-tiles', size: 2.0, mean: [0.2815, 0.1051, 0.0541], roughness: 0.85, shadow: true },
   paint: { roughness: 0.62, metalness: 0.15, shadow: true },
   glass: { roughness: 0.07, metalness: 0.0, envMapIntensity: 1.4, shadow: true },
+  pane: { roughness: 0.05, metalness: 0.0, envMapIntensity: 1.4, shadow: false, opacity: 0.4 }, // glass to look through (the hall of the Piscine de Mon-Repos, the canopies of the Capitole)
+  neon: { roughness: 0.6, metalness: 0, shadow: false, glow: 3 }, // tubes, lit signs and screens (Capitole): as bright as their colour says, lights nothing
 };
 
 // Masonry joints and per-block tone, read from the vertex attribute `pat` (geom.js) and the metre UVs.
@@ -79,7 +105,7 @@ function stoneShader(m) {
       .replace('#include <common>', '#include <common>\nattribute float pat;\nvarying float vPat;\nvarying vec2 vSUv;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvPat = pat;\nvSUv = uv;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${STONE_PARS}`)
+      .replace('#include <common>', `#include <common>\n${STONE_PARS}\n${FACADE_PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec4 hpM = hpMasonry(vSUv, vPat);
         float hpTone = vPat > 4.5 ? 0.74 + 0.48 * hpM.y : (vPat > 1.5 && vPat < 2.5 || vPat > 3.5 ? 0.84 + 0.3 * hpM.y : 0.92 + 0.16 * hpM.y);
@@ -88,13 +114,18 @@ function stoneShader(m) {
         else diffuseColor.rgb *= mix(vPat > 1.5 && vPat < 2.5 ? 0.42 : (vPat > 3.5 ? 0.5 : 0.74), 1.0, hpM.x) * (vPat > 0.5 ? hpTone : 1.0);
         // weathering: soot streaks running down (stretched noise), broad patches
         float hpS = hpNoise(vec2(vSUv.x * 1.3, vSUv.y * 0.09)) * 0.6 + hpNoise(vec2(vSUv.x * 0.21, vSUv.y * 0.21)) * 0.4;
-        diffuseColor.rgb *= mix(1.05, 0.74, smoothstep(0.35, 0.95, hpS));`)
+        // -1: smooth white or cream render (Notre-Dame du Valentin): no stone grain, faint streaks
+        if (vPat < -0.5) diffuseColor.rgb = vColor.rgb * mix(1.0, 0.9, smoothstep(0.35, 0.95, hpS));
+        else if (vPat < 5.5) diffuseColor.rgb *= mix(1.05, 0.74, smoothstep(0.35, 0.95, hpS));
+        else diffuseColor.rgb = hpFacade(vSUv, vPat, vColor.rgb); // panels and rows of windows (facade-shader.js)`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vPat > 5.5) roughnessFactor = mix(0.9, 0.08, hpGlass);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float hpB = vPat > 1.5 && vPat < 2.5 ? 0.05 : (vPat > 4.5 ? 0.012 : (vPat > 3.5 ? 0.035 : 0.012));
         vec2 hpD = vec2(dFdx(hpM.z), dFdy(hpM.z)) * hpB * hpM.w;
-        if (vPat > 0.5 && hpM.w > 0.0) normal = hpPerturb(-vViewPosition, normal, hpD, faceDirection);`);
+        if (vPat > 5.5) normal = nonPerturbedNormal;
+        else if (vPat > 0.5 && hpM.w > 0.0) normal = hpPerturb(-vViewPosition, normal, hpD, faceDirection);`);
   };
-  m.customProgramCacheKey = () => 'hero-palud-stone-v6';
+  m.customProgramCacheKey = () => 'hero-palud-stone-v9';
 }
 
 function createMaterials(ctx) {
@@ -105,7 +136,12 @@ function createMaterials(ctx) {
     // double-sided everywhere: the Rumine courts and its through-passages (open ground floors of the generic
     // collider) let riders see walls from behind; a culled back leaves window planes floating (visual QA oldtown-01)
     if (d.envMapIntensity) m.envMapIntensity = d.envMapIntensity;
+    if (d.opacity) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false; }
     m.name = `hero-palud:${name}`;
+    if (d.glow) { // (as the neon texts of src/world/signs)
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance = vColor.rgb * ${d.glow.toFixed(1)};`); };
+      m.customProgramCacheKey = () => 'hero-palud-glow-v1';
+    }
     if (name === 'stone') stoneShader(m);
     if (name === 'roof') { // the ambient light of the generic roofs (buildings/facade.js FRAG_AO)
       m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= 2.3;'); };
@@ -151,6 +187,34 @@ function toMeshes(THREE, B, mats, name) {
   return out;
 }
 
+/**
+ * All far models in one mesh per material (w19: 17 buildings × stone + roof were 30 draw calls in every pass). They stand all over the town, so
+ * each is a part of its own in a BatchedMesh: every camera and shadow map leaves out those it does not see.
+ * parts: [{ key, far: Group }] → { meshes, show(isFar: key → bool) }
+ */
+export function farPool(THREE, parts, mats) {
+  const meshes = [], pools = [];
+  for (const name of ['stone', 'roof']) {
+    const own = parts.map((b) => ({ key: b.key, g: b.far.children.find((m) => m.name.endsWith(`:${name}`))?.geometry })).filter((o) => o.g);
+    if (!own.length) continue;
+    const m = new THREE.BatchedMesh(own.length, own.reduce((n, o) => n + o.g.attributes.position.count, 0), 0, mats[name]);
+    const ids = own.map((o) => ({ key: o.key, id: m.addInstance(m.addGeometry(o.g)) }));
+    m.sortObjects = false;
+    m.computeBoundingSphere();
+    m.name = `hero-palud:far:${name}`; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.shadow = MATS[name].shadow;
+    meshes.push(m); pools.push({ m, ids });
+  }
+  return {
+    meshes,
+    show(isFar) {
+      for (const { m, ids } of pools) {
+        m.visible = false;
+        for (const { key, id } of ids) { const on = isFar(key); m.setVisibleAt(id, on); m.visible ||= on; }
+      }
+    },
+  };
+}
+
 const frameOf = (d) => makeFrame(d.frame.o, d.frame.t, d.frame.n);
 const nextFrame = () => new Promise((r) => setTimeout(r, 0)); // yield (not rAF: a hidden tab must not stall load)
 
@@ -173,6 +237,25 @@ const MODELS = {
   rumine: (B, data, lod, o) => buildRumine(B, frameOf(data.rumine), data.rumine, { lod, hf: o.hf }),
   stmaire: (B, data, lod, o) => buildStMaire(B, frameOf(data.stmaire), data.stmaire, { lod, hf: o.hf }),
   stlaurent: (B, data, lod, o) => buildStLaurent(B, frameOf(data.stlaurent), data.stlaurent, { lod, hf: o.hf }),
+  notredame: (B, data, lod) => buildNotreDame(B, { lod }),
+  synagogue: (B, data, lod) => buildSynagogue(B, { lod }),
+  justice: (B, data, lod) => buildJustice(B, { lod }),
+  tribunal: (B, data, lod) => buildTribunal(B, { lod }),
+  piscine: (B, data, lod) => buildPiscine(B, { lod }),
+  casino: (B, data, lod) => buildCasino(B, { lod }),
+  capitole: (B, data, lod) => buildCapitole(B, { lod }),
+  paix: (B, data, lod) => buildPaix(B, { lod }),
+  ale: (B, data, lod) => buildAle(B, { lod }),
+  eveche: (B, data, lod) => buildEveche(B, { lod }),
+  parlement: (B, data, lod) => buildParlement(B, { lod }),
+  chuv: (B, data, lod) => buildChuv(B, { lod }),
+  bugnon44: (B, data, lod) => buildBugnon44(B, { lod }),
+  enfants: (B, data, lod) => buildEnfants(B, { lod }),
+  maternite: (B, data, lod) => buildMaternite(B, { lod }),
+  nestle: (B, data, lod) => buildNestle(B, { lod }),
+  instituts: (B, data, lod) => buildInstituts(B, { lod }),
+  ...Object.fromEntries(Object.entries(KNOWN).map(([k, h]) => [k, (B, data, lod) => h.build(B, { lod })])),
+  ...Object.fromEntries(Object.keys(CH).map((k) => [k, (B, data, lod) => buildChurch(B, k, data[k], { lod })])),
 };
 const buildOne = (key, data, lod, o) => { const B = new Builder(); MODELS[key](B, data, lod, o); B.F = null; return lod === 'far' ? flattenFar(B) : B; };
 
@@ -186,6 +269,29 @@ export function buildAll(data, hf, { deep = data.hdv.hide.length > 0 } = {}) {
   return out;
 }
 
+/** The parts of merged blocks that the models replace (§5.6 hiddenBuildingParts): → [{ id, ring }]. `ownSigns`: the names the model writes there itself;
+ * the real signs of all others are hung on its walls by pipeline/signs (hidden.mjs). */
+export function hiddenParts(data) {
+  // the Hôtel de Ville is part of block 814: ask for a part-hide (its OSM outline). Until the buildings layer
+  // shows it handles parts (layer.hiddenParts, or the 'buildings:parts-applied' event) the model stays an overlay
+  // on the generic block; then it switches to the deep version (3.2 m arcades + the LOD2 shell it replaces).
+  const part = data.hdv.part ? { id: data.hdv.part.id, ring: data.hdv.part.ring } : null;
+  // + tiny rings around generic triangles that reach into the gallery (a ground-floor passage's ceiling slab)
+  const myParts = part ? [part, ...(data.hdv.extraParts ?? []).map((p) => ({ id: p.id, ring: p.ring }))] : [];
+  if (data.notredame?.block != null) { const F = ndFrame(); myParts.push({ id: data.notredame.block, ring: ND.hide.flatMap(([u, c]) => { const p = F(u, 0, c); return [p[0], p[2]]; }) }); }
+  if (data.croixouchy?.block != null) myParts.push({ id: data.croixouchy.block, ring: towerRing() });
+  if (data.piscine?.block != null) myParts.push({ id: data.piscine.block, ring: pmHide(), ownSigns: ['Piscine de Mon-Repos'] });
+  if (data.capitole?.block != null) myParts.push(...cpHide().map((ring) => ({ id: data.capitole.block, ring, ownSigns: ['Capitole'] })));
+  if (data.paix?.block != null) myParts.push(...phHide().map((ring) => ({ id: data.paix.block, ring })));
+  if (data.eveche?.block != null) myParts.push({ id: data.eveche.block, ring: evHide() });
+  if (data.parlement?.block != null) myParts.push({ id: data.parlement.block, ring: pvHide() }, { id: data.parlement.gate, ring: pvHideGate() });
+  for (const [d, rings] of [[data.maternite, mtHide], [data.nestle, nsHide]]) if (d?.block != null) myParts.push(...rings().map((ring) => ({ id: d.block, ring })));
+  for (const [k, one] of Object.entries(data.instituts ?? {})) for (const id of [one, ...(data.shells?.[k] ?? [])]) if (id != null) myParts.push(...instHide(k).map((ring) => ({ id, ring })), ...instDetails(k).map((ring) => ({ id, ring, details: true })));
+  if (data.nestle?.block != null) myParts.push(...nsDetails().map((ring) => ({ id: data.nestle.block, ring, details: true })));
+  for (const k of Object.keys(KNOWN)) if (data[k]) myParts.push(...knownParts(k, data[k].blocks));
+  return myParts;
+}
+
 export default {
   name: 'hero-palud',
   async load(ctx) {
@@ -194,19 +300,14 @@ export default {
     const t0 = performance.now();
 
     // building replacement (§5.6): hide the generic Rumine (and the Hôtel de Ville once it has its own id)
-    const ids = [...data.rumine.hide, ...data.hdv.hide, ...(data.stmaire?.hide ?? []), ...(data.stlaurent?.hide ?? [])];
-    // the Hôtel de Ville is part of block 814: ask for a part-hide (its OSM outline). Until the buildings layer
-    // shows it handles parts (layer.hiddenParts, or the 'buildings:parts-applied' event) the model stays an overlay
-    // on the generic block; then it switches to the deep version (3.2 m arcades + the LOD2 shell it replaces).
-    const part = data.hdv.part ? { id: data.hdv.part.id, ring: data.hdv.part.ring } : null;
-    // + tiny rings around generic triangles that reach into the gallery (a ground-floor passage's ceiling slab)
-    const myParts = part ? [part, ...(data.hdv.extraParts ?? []).map((p) => ({ id: p.id, ring: p.ring }))] : [];
+    const ids = Object.values(data).flatMap((d) => d?.hide ?? []);
+    const myParts = hiddenParts(data), part = data.hdv.part ?? null;
     if (myParts.length) (ctx.hiddenBuildingParts ??= []).push(...myParts);
     if (ids.length) {
       const set = (ctx.hiddenBuildings ??= new Set());
       for (const id of ids) set.add(id);
     }
-    if (ids.length || part) ctx.events?.emit?.('buildings:hidden', { ids });
+    if (ids.length || myParts.length) ctx.events?.emit?.('buildings:hidden', { ids });
     const partsSupported = () => !!ctx.layers?.buildings?.hiddenParts;
     let hdvDeep = data.hdv.hide.length > 0 || (!!part && partsSupported());
 
@@ -226,8 +327,22 @@ export default {
         g.add(m);
       }
       stats.triangles[name] = B.triangles;
-      root.add(g);
+      if (!name.endsWith(':far')) root.add(g); // the far ones are drawn by the pool
       return g;
+    };
+    let pool = null, farKeys = '';
+    const oldPools = [];
+    const makePool = () => {
+      // not m.dispose(): the sky layer draws the meshes it found at the start over several frames (visibility.js), and a disposed BatchedMesh throws there
+      for (const m of pool?.meshes ?? []) { root.remove(m); m.geometry.dispose(); oldPools.push(m); }
+      pool = farPool(THREE, buildings, mats); farKeys = '';
+      for (const m of pool.meshes) { m.castShadow = m.userData.shadow && shadows(); m.receiveShadow = true; root.add(m); }
+      showFar();
+    };
+    const showFar = () => {
+      const far = buildings.filter((b) => !b.isNear).map((b) => b.key), k = far.join();
+      if (k === farKeys) return;
+      farKeys = k; pool.show((key) => far.includes(key));
     };
     const buildings = Object.keys(MODELS).filter((k) => data[k]).map((key) => ({
       key, build: (lod) => buildOne(key, data, lod, { deep: hdvDeep, hf }),
@@ -262,6 +377,7 @@ export default {
       b.center = s.center; b.radius = s.radius;
       await nextFrame();
     }
+    makePool();
     scene.add(root);
     let disposed = false;
     (async () => {
@@ -285,9 +401,8 @@ export default {
       stats.hdvMode = 'deep';
       const b = buildings[0];
       const far = addGroup('hdv:far', b.build('far'));
-      far.visible = b.far.visible;
       dropGroup(b.far); b.far = far;
-      makeProxy(b);
+      makeProxy(b); makePool();
       await nextFrame();
       if (disposed) return;
       const nearG = addGroup('hdv:near', b.build('near'));
@@ -302,7 +417,9 @@ export default {
 
     // camera ceiling (§5.6): the Rumine portico
     const ceiling = porticoCeiling(frameOf(data.rumine), data.rumine);
-    (ctx.cameraCeilings ??= []).push(ceiling);
+    const capitole = data.capitole ? cpCeiling() : () => null; // and the canopies of the Capitole
+    const paix = data.paix ? phCeiling() : () => null; // and the terrace of the Hôtel de la Paix
+    (ctx.cameraCeilings ??= []).push(ceiling, capitole, paix);
 
     const offQuality = ctx.events?.on?.('quality', (q) => root.traverse((o) => { if (o.isMesh) o.castShadow = o.userData.shadow && !!q.shadows; }));
     stats.loadMs = Math.round(performance.now() - t0);
@@ -319,16 +436,16 @@ export default {
           const wantNear = !!b.near && (b.isNear ? d < NEAR_DIST + 15 : d < NEAR_DIST - 15);
           b.isNear = wantNear;
           if (b.near) b.near.visible = wantNear;
-          b.far.visible = !wantNear;
           if (b.proxy) b.proxy.visible = wantNear;
-          calls += (wantNear ? b.near : b.far).children.length;
+          if (wantNear) calls += b.near.children.length;
         }
+        showFar();
+        for (const m of pool.meshes) if (m.visible) calls++;
         stats.drawCalls = calls;
       },
       dispose() {
         disposed = true;
-        const k = ctx.cameraCeilings?.indexOf(ceiling) ?? -1;
-        if (k >= 0) ctx.cameraCeilings.splice(k, 1);
+        for (const f of [ceiling, capitole, paix]) { const k = ctx.cameraCeilings?.indexOf(f) ?? -1; if (k >= 0) ctx.cameraCeilings.splice(k, 1); }
         if (typeof offQuality === 'function') offQuality();
         if (typeof offParts === 'function') offParts();
         if (myParts.length && ctx.hiddenBuildingParts) {
@@ -336,7 +453,8 @@ export default {
           ctx.events?.emit?.('buildings:hidden', { ids: [] });
         }
         scene.remove(root);
-        root.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+        root.traverse((o) => { if (o.isBatchedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); });
+        for (const m of oldPools) m.dispose();
         for (const m of Object.values(mats)) { m.userData.disposed = true; m.dispose(); }
         proxyMat.dispose();
       },

@@ -15,6 +15,9 @@ that belongs to them. Used by markings.py. Shapes and patterns as measured in SW
                     0.77 m along the main road, a line of 0.5 m and 0.5 m gap where the side street is entered, 5 m of solid line
                     between the two; a few STOP lines
   ZONE 30, 20       only where they are seen, and so the lane arrows: 6.4 m long, up to three in a row 30 m apart before a junction
+  raised crossing   two rows of white squares, 0.4 to 0.5 m, along its edge; three or four white triangles 1 to 1.4 m long up the ramp
+  30                by itself 1.05 m high; the zone's word small beside it, or the large ZONE 30 at the entrance
+  cycle tracks      on pavements: 3 m and 3 m gap, stroke by stroke as measured, and so the 1 m dashes that lead through junctions
   red surface       of cycle lanes in junctions: yellow 1 m and 1 m gap beside the traffic, towards the side street teeth where it
                     gives way and a white line of 0.5 m and 0.5 m gap where it is entered
 """
@@ -39,6 +42,7 @@ BIKE, SMALL_ARROW, TAXI, BUS, ARROW, STOP = ('bike', 1., 1.05), ('barrow', 1., .
 EDGE = {'y1': (YELLOW, .15, 1., 1., .1), 'y3': (YELLOW, .15, 3., 3., .1), 'y': (YELLOW, .15, 0, 0, .1), 'w': (WHITE, .15, 0, 0, .1), 'w2': (WHITE, .15, 2., 4., .1),
         'wd': (WHITE, .12, .5, .5, .1), 'w1': (WHITE, .15, 1., 1., .8), 'ws': (WHITE, .5, 0, 0, .3)}
 TOOTH, PITCH = (.55, .5), .77                                                  # give-way teeth: length, width, one every ... m
+SMALL_30 = (1.05, .75)                                                         # m, high and wide
 SMALL_TOOTH, SMALL_PITCH = (.32, .26), .33                                     # those for cycles
 
 
@@ -566,24 +570,51 @@ class Paint:
         for wid, ax, az, bx, bz in self.sv.get('yteeth', []):           # a bus lane gives way: the same row in yellow
             ln = Line(np.array([[ax, az], [bx, bz]]))
             self.teeth(ln, 0, ln.L, 0., -1, wid, YELLOW)
-        for wid, ax, az, bx, bz in self.sv['stops']:
+        for wid, ax, az, bx, bz, *word in self.sv['stops']:
             a, b = np.array([ax, az]), np.array([bx, bz])
             u = unit(b - a)
             d = np.array([u[1], -u[0]])
             self.emit(WHITE, .5, 0, 0, wid, [a, b])
             L = math.hypot(*(b - a))
-            self.mark(STOP, (a + b) / 2 - d * 1.9, d, wid, True, WHITE)
+            if word:                                                    # x, z, dx, dz, m high, m wide of the word
+                self.mark(('STOP', *word[4:]), word[:2], word[2:4], wid, True, WHITE)
+            else:
+                self.mark(STOP, (a + b) / 2 - d * 1.9, d, wid, True, WHITE)
             self.st['stopSigns'] += 1
 
     def zones(self):
         """ZONE 30, ZONE 20, 30: 4.1 m in all, the number first for the driver"""
-        for what, x, z, dx, dz, wid in self.sv['zones']:
+        for what, x, z, dx, dz, wid, *small in self.sv['zones']:
             c, d = np.array([x, z]), np.array([dx, dz])
             n = what[-2:]
-            self.mark((n, 2., 1.35), c - d * 1.05 if what[0] == 'Z' else c, d, wid, True, WHITE)
+            self.mark((n, *(SMALL_30 if small else (2., 1.35))), c - d * (.85 if small else 1.05) if what[0] == 'Z' else c, d, wid, True, WHITE)
             if what[0] == 'Z':
-                self.mark(('ZONE', 1.4, 1.5), c + d * 1.0, d, wid, True, WHITE)
+                self.mark(('ZONE', *((1.05, 1.3) if small else (1.4, 1.5))), c + d * (.85 if small else 1.), d, wid, True, WHITE)
             self.st['zones'] += 1
+
+    def words(self):
+        """30 by itself, names of places over the lanes, URGENCES: as high and wide as they are there"""
+        for text, x, z, dx, dz, high, wide, colour, wid in self.sv.get('words', []):
+            self.mark((text, high, wide), (x, z), (dx, dz), wid, True, colour)
+            self.st['words'] += 1
+
+    def raised(self):
+        """raised crossings: two rows of white squares along the edge, white triangles up the ramp; rows of give-way teeth seen by themselves"""
+        for wid, x, z, ux, uz, n, a, first in self.sv.get('chequers', []):
+            self.mark((f"cheq{n}{'b' if first else 'a'}", 2 * a, n * a), (x, z), (uz, -ux), wid, True, WHITE)
+            self.st['chequers'] += 1
+        for wid, L, W, *p in self.sv.get('triangles', []):
+            for x, z, dx, dz in np.array(p).reshape(-1, 4):
+                self.mark(('tooth', L, W), (x, z), (dx, dz), wid, True, WHITE)
+            self.st['triangleRows'] += 1
+
+    def dashes(self):
+        """broken lines measured stroke by stroke: through junctions, and cycle tracks on pavements"""
+        for key in ('guides', 'tracks'):
+            for wid, colour, width, *p in self.sv.get(key, []):
+                for a, b, c, d in np.array(p).reshape(-1, 4):
+                    self.emit(colour, width, 0, 0, wid, [(a, b), (c, d)])
+                self.st[key] += 1
 
     def zigzags(self):
         for wid, *q in self.sv['zigzags']:
@@ -663,4 +694,7 @@ class Paint:
         self.red()
         self.ways_in()
         self.zones()
+        self.words()
+        self.raised()
+        self.dashes()
         self.longitudinal()

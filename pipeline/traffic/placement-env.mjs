@@ -86,7 +86,7 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
   const land = fs.existsSync(lcPath) ? polyIndex(JSON.parse(fs.readFileSync(lcPath, 'utf8'))) : null;
   const check = createChecker(rules, obstacles, heightAt, (c) => {
     if (c.x < b.xMin + 10 || c.x > b.xMax - 10 || c.z < b.zMin + 10 || c.z > b.zMax - 10) return 'bounds';
-    const inPark = land ? land.inParking(c.x, c.z) : false;
+    const inPark = c.bay || (land ? land.inParking(c.x, c.z) : false);          // (bay: a painted one of the street survey)
     // never across a kerb; wholly behind one only in an OSM parking area (the layer draws its bay: needsBay)
     const k = kerbHit(c, kerb);
     if (k === 'straddle' || (k === 'behind' && !inPark)) return 'kerb';
@@ -95,7 +95,7 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
     return surfaceCheck(c, heightAt, mask, lake, lim);
   });
   /** a parked car off the drawn asphalt (in an OSM parking area): the traffic layer paves a bay under it */
-  const needsBay = (c) => offAsphalt(c, onRoad, pavedLot) > 0.05;
+  const needsBay = (c) => !c.bay && offAsphalt(c, onRoad, pavedLot) > 0.05;
   return { net, roads, docks, poles, props, heightfield, rules, obstacles, check, layers, needsBay };
 }
 

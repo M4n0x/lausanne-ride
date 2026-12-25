@@ -6,7 +6,7 @@
 // Browser: metro.json is not part of the boot download — the colliders are added once `__game.ready`
 // (the rider starts at Ouchy, far from any open track). Node (robot): awaited.
 import { planStructures } from './structures.js';
-import { frameOf, totemOf, wellFrame, wellStations, wellPosts, wellRails, inGap, shelterLifts, shelterPosts, GUARD } from './entrances.js';
+import { frameOf, totemOf, wellFrame, wellStations, wellPosts, wellRails, inGap, shelterLifts, shelterPosts, awningPosts, roofTop, GUARD } from './entrances.js';
 
 const IS_NODE = typeof window === 'undefined';
 
@@ -51,9 +51,10 @@ export function addMetroColliders(world, data, heightfield) {
       world.addWall(p[0], p[1], q[0], q[1], { yMin: y - 1.5, yMax: y + Math.max(3.2, e.plate?.[1] ?? 0), kind: 'building', id: 'metro:door' });
     } else if (e.kind === 'edicule') box(e, -e.W / 2 - 0.28, e.W / 2 + 0.28, -e.depth - 0.1, 0.12, y - 2, y + 3.2, 'metro:door');
     else if (e.kind === 'lift') box(e, -e.size[0] / 2, e.size[0] / 2, -e.size[1] / 2, e.size[1] / 2, y - 7, y + 4.4, 'metro:lift');
+    else if (e.solid) world.addPolygon(e.ring, { yMin: Math.min(...e.ring.map((p) => H(p[0], p[1]))) - 1, yMax: roofTop(e, e.x, e.z), kind: 'building', id: 'metro:station' });
     else if (e.kind === 'shelter') {
       for (const l of shelterLifts(e)) box(l, -l.size[0] / 2, l.size[0] / 2, -l.size[1] / 2, l.size[1] / 2, y - 1, y + 3.4, 'metro:lift');
-      for (const [x, z] of shelterPosts(e)) world.addCircle(x, z, 0.08, { yMin: y - 1, yMax: y + 3.4, kind: 'prop', id: 'metro:post' });
+      for (const [x, z] of [...shelterPosts(e), ...awningPosts(e)]) world.addCircle(x, z, 0.08, { yMin: y - 1, yMax: y + 3.4, kind: 'prop', id: 'metro:post' });
     }
     out.entrances++;
   }
@@ -64,7 +65,7 @@ export function addMetroColliders(world, data, heightfield) {
     const over = 0.6; // the floor starts a little outside an open mouth, so the terrain edge never lips up
     const pt = (u, uf) => { const [x, z] = F.at(u, 0), y = F.floor(uf); return { x, z, y, top: uf > F.cover + 0.01 ? y + F.head - 0.05 : y + 9 }; };
     const pts = S.map((u) => pt(u, u));
-    const mouth = (e) => e === 'open' || e === 'join';
+    const mouth = (e) => e === 'open' || e === 'join' || e === 'tube';
     if (mouth(endA)) pts.unshift(pt(-over, 0));
     if (mouth(endB)) pts.push(pt(F.L + over, F.L));
     world.addTunnel(pts, 2 * F.inner, { id: 'metro:stair', walls: false });

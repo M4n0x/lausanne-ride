@@ -32,21 +32,25 @@ import gzip
 import json
 import math
 import struct
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 import numpy as np
+import shapely
 from pyproj import Transformer
 from shapely import STRtree
-from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'pipeline/metro'))
-from wells import UNDERPASSES, footprint  # noqa: E402
+from wells import STAIRWELLS, UNDERPASSES, footprint  # noqa: E402
 sys.path.insert(0, str(ROOT / 'pipeline/roads'))
 import street as cross  # noqa: E402  (the real kerbs and pavements)
+sys.path.insert(0, str(ROOT / 'pipeline/shore'))
+from basins import basins  # noqa: E402
 OUT = ROOT / 'public/data/people'
 REPORT = ROOT / 'reports/people'
 META = json.loads((ROOT / 'public/data/terrain/meta.json').read_text())
@@ -80,8 +84,23 @@ def slope(x, z):
     return max(abs(height(x + d, z) - height(x - d, z)), abs(height(x, z + d) - height(x, z - d))) / (2 * d)
 
 
+def pools():
+    """Water nobody wades through: the long basin with its steps, fountains with an outline (shore.json), round ones and troughs (props.json)."""
+    P = json.loads((ROOT / 'public/data/props/props.json').read_text())
+    F = np.array(P['fountains'], float).reshape(-1, 4) * P['unit']          # x, z, r, style (src/world/props/format.js)
+    return [p.buffer(0.3) for p in basins(0)] + [Point(x, z).buffer(max(r, 0.4) + 0.3) for x, z, r, _ in F]
+
+
+POOLS = pools()
+pooltree, deeptree = STRtree(POOLS), STRtree([p.buffer(-0.6) for p in POOLS])       # (a way may end on the brim)
+
+
 def on_lake(x, z):
-    return height(x, z) < LAKE + 0.25
+    return height(x, z) < LAKE + 0.25 or len(pooltree.query(Point(x, z), 'intersects')) > 0
+
+
+def crosses_pool(a, b):
+    return len(deeptree.query(LineString([a, b]), 'intersects')) > 0
 
 
 # ------------------------------------------------------------------ busyness
@@ -268,8 +287,31 @@ def node(key, x, z, y=0.0):
 
 
 # (w15) nobody walks across the open stairs of an underpass: the ground is cut away there
-WELLS = [Polygon(footprint(w, 0.3, covered=False)) for w in UNDERPASSES]
+WELLS = [Polygon(footprint(w, 0.3, covered=False)) for w in STAIRWELLS]
 WELL_WAYS = {i for w in UNDERPASSES for i in w.get('ways', [])}
+
+
+# (w19) nobody walks through a sculpture, a climbing frame or a long bench either: across a square they take another way, a path goes round it
+SOLIDS = [MultiPoint(r).convex_hull for r in json.loads(subprocess.run(['node', str(ROOT / 'pipeline/people/obstacles.mjs'), '--solids'], check=True, capture_output=True, text=True).stdout)]
+SOLIDTREE = STRtree(SOLIDS)
+rounds = {'round': 0, 'no way round': 0}
+
+
+def way_round(p, q, solid):
+    """The points between p and q on the shorter free way round a solid piece, 0.6 m off it; None: there is none."""
+    ring = solid.buffer(0.6, join_style='mitre', mitre_limit=1.5)
+    if ring.contains(Point(p)) or ring.contains(Point(q)):
+        return None
+    hull = list(MultiPoint([p, q, *ring.exterior.coords]).convex_hull.exterior.coords)[:-1]
+    if tuple(p) not in hull or tuple(q) not in hull:
+        return None
+    i = hull.index(tuple(p)); hull = hull[i:] + hull[:i]
+    k = hull.index(tuple(q))
+    for way in sorted((hull[1:k], hull[:k:-1]), key=lambda w: LineString([p, *w, q]).length):
+        line = LineString([p, *way, q])
+        if not any(in_building(x, z, 0.3) or on_lake(x, z) for x, z in way) and not any(line.crosses(s) for s in WELLS) and not any(SOLIDS[j].intersects(line) for j in SOLIDTREE.query(line)):
+            return way
+    return None
 
 
 def edge(a, b, kind, hw, busy):
@@ -277,6 +319,17 @@ def edge(a, b, kind, hw, busy):
     if any(p.intersects(seg) for p in WELLS):
         return
     if a == b:
+        return
+    hit = [j for j in SOLIDTREE.query(seg) if SOLIDS[j].intersects(seg)]
+    if hit:
+        way = None if kind == 3 or nodes[a][2] or nodes[b][2] else way_round(tuple(nodes[a][:2]), tuple(nodes[b][:2]), shapely.union_all([SOLIDS[j] for j in hit]).convex_hull)
+        rounds['round' if way else 'no way round'] += 1
+        for q in way or ():
+            n = node(None, *q)
+            edge(a, n, kind, 0.25, busy)
+            a = n
+        if way:
+            edge(a, b, kind, 0.25, busy)
         return
     k = (min(a, b), max(a, b))
     if k not in edges or edges[k][2] < busy:
@@ -499,10 +552,11 @@ for (gi, gj), (a, b) in grid_nodes.items():
         ax, az = nodes[a][0], nodes[a][1]
         bx, bz = nodes[o[0]][0], nodes[o[0]][1]
         mx, mz = (ax + bx) / 2, (az + bz) / 2
-        if in_building(mx, mz, 0.5) or crosses_carriage((ax, az), (bx, bz)):
+        if in_building(mx, mz, 0.5) or crosses_carriage((ax, az), (bx, bz)) or crosses_pool((ax, az), (bx, bz)):
             continue
         edge(a, o[0], 3, 1.2, (b + o[1]) / 2)
 counts['grid'] = len(grid_nodes)
+print('solid furniture in the way:', rounds)
 print(f'grid nodes {len(grid_nodes)}  ({time.time() - t0:.1f}s)')
 
 # links: grid nodes and dead ends -> nearest other node within reach
@@ -528,7 +582,7 @@ def link(i, r):
             continue
         d = math.hypot(nodes[j][0] - x, nodes[j][1] - z)
         if best is None or d < best[0]:
-            if crosses_carriage((x, z), (nodes[j][0], nodes[j][1])):
+            if crosses_carriage((x, z), (nodes[j][0], nodes[j][1])) or crosses_pool((x, z), (nodes[j][0], nodes[j][1])):
                 continue
             best = (d, j)
     if best:
@@ -591,13 +645,12 @@ anchors = []  # x, z, y, heading, type, occ, busy
 
 
 # street furniture + dock footprints (from the props / docks parsers): standing spots keep 0.6 m clear of them
-import subprocess
 OBST = json.loads(subprocess.run(['node', str(ROOT / 'pipeline/people/obstacles.mjs')], check=True, capture_output=True, text=True).stdout)
 (ROOT / 'data-raw/people').mkdir(parents=True, exist_ok=True)
 (ROOT / 'data-raw/people/obstacles.json').write_text(json.dumps(OBST))
 otree = STRtree([Point(o[0], o[1]) for o in OBST])
 CLEAR = 0.6
-spot_fix = {'moved': 0, 'dropped': 0}
+spot_fix = {'moved': 0, 'dropped': 0, 'off_wall': 0, 'wall': 0}
 
 
 def clear_of_props(x, z):
@@ -619,11 +672,48 @@ def clear_of_props(x, z):
     return None
 
 
+# retaining walls: a line along the face, the body half a metre deep behind it. Nobody waits in one, and no lane runs through one (w19)
+WALL_CLEAR = 0.85
+WALLS = [LineString([(p[i], p[i + 1]) for i in range(0, len(p), 4)]) for w in json.load(gzip.open(ROOT / 'public/data/walls/walls.json.gz'))['walls']
+         if w['k'] in ('drop', 'bank', 'osm') and len(p := w['p']) >= 8]
+from shore import PARAPET  # noqa: E402
+WALLS += PARAPET                                             # the quay's (w19): its lake face, half a metre before the inner one
+wtree = STRtree(WALLS)
+
+
+def off_wall(x, z, h):
+    """(x, z) moved WALL_CLEAR off the nearest wall, to the side somebody there looks at (h); None: no room there."""
+    k = wtree.query_nearest(Point(x, z))[0]
+    ln, p = WALLS[k], Point(x, z)
+    d = ln.distance(p)
+    if d >= WALL_CLEAR:
+        return x, z
+    s = ln.project(p)
+    a, b, q = ln.interpolate(max(0, s - .3)), ln.interpolate(min(ln.length, s + .3)), ln.interpolate(s)
+    l = math.hypot(b.x - a.x, b.y - a.y) or 1
+    nx, nz = -(b.y - a.y) / l, (b.x - a.x) / l
+    if nx * math.sin(h) - nz * math.cos(h) < 0:
+        nx, nz = -nx, -nz
+    x, z = q.x + nx * WALL_CLEAR, q.y + nz * WALL_CLEAR
+    if wtree.query(Point(x, z), predicate='dwithin', distance=WALL_CLEAR - .1).size or any(l.distance(Point(x, z)) < hw for l, hw in (carriage[i] for i in ctree.query(Point(x, z).buffer(12)))):
+        return None
+    return x, z
+
+
 def add_anchor(x, z, h, typ, occ, y=0.0):
     if not inside_core(x, z):
         return
-    if typ in (2, 3):  # standing (bus stop, group): never inside a rack, bin, shelter, dock...
+    if typ in (2, 3):  # standing (bus stop, group): never inside a wall, rack, bin, shelter, dock...
+        q = off_wall(x, z, h)
+        if q is None:
+            spot_fix['wall'] += 1
+            return
+        if q != (x, z):
+            spot_fix['off_wall'] += 1
+            x, z = q
         q = clear_of_props(x, z)
+        if q is not None and off_wall(*q, h) != q:
+            q = None
         if q is None or (q != (x, z) and (in_building(q[0], q[1], 0.3) or on_lake(q[0], q[1]))):
             spot_fix['dropped'] += 1
             return
@@ -652,6 +742,19 @@ for i in range(0, len(T), 4):
         ddx = dx * math.cos(h) - dz * math.sin(h)
         ddz = dx * math.sin(h) + dz * math.cos(h)
         add_anchor(wx, wz, math.atan2(ddx, -ddz), 1 if k < 2 else 4, 0.3 + 0.45 * b)
+# guests on the terraces of the best-known places (pipeline/signs/venues.mjs; chairs as in src/world/venues/format.js)
+VENUES = ROOT / 'public/data/venues/venues.json'
+CHAIRS = {0: [(0.62, 0), (-0.62, 0), (0, 0.62), (0, -0.62)], 1: [(0.35, 0.62), (-0.35, 0.62), (0.35, -0.62), (-0.35, -0.62)]}
+if VENUES.exists():
+    for sx, sz, hd, kind, _, _, *up in json.load(open(VENUES))['seats']:
+        h, b = math.radians(hd), busy_at(sx, sz)
+        for k, (a, f) in enumerate(CHAIRS[0 if kind in (0, 2) else 1]):
+            if kind == 3:
+                a *= 0.55 / 0.35
+            wx, wz = sx + a * math.cos(h) + f * math.sin(h), sz + a * math.sin(h) - f * math.cos(h)
+            la, lf = (0, -f) if kind in (1, 3) else (-a, -f)       # looking at the table
+            dx, dz = la * math.cos(h) + lf * math.sin(h), la * math.sin(h) - lf * math.cos(h)
+            add_anchor(wx, wz, math.atan2(dx, -dz), 1 if k < 2 else 4, 0.35 + 0.45 * b, y=up[0] if up else 0.0)
 # OSM platform ways mark the kerb where people actually wait (and where tl buses halt); the stop node itself sits on
 # the carriageway centre line, so its side is ambiguous
 platforms = [LineString([(w['pts'][k], w['pts'][k + 1]) for k in range(0, len(w['pts']), 2)])
@@ -717,7 +820,7 @@ for (gi, gj), (a, b) in grid_nodes.items():
         hh = h + k * math.pi
         add_anchor(x + math.sin(hh) * 0.45, z - math.cos(hh) * 0.45, hh + math.pi, 3, 0.28 * b)
         ng += 1
-print(f"platform-sided stops {nplat}; standing spots clear of props: moved {spot_fix['moved']}, dropped {spot_fix['dropped']}"); print(f'anchors {len(anchors)} (bus stops {nstop}, group slots {ng})  ({time.time() - t0:.1f}s)')
+print(f"platform-sided stops {nplat}; standing spots clear of props: moved {spot_fix['moved']}, dropped {spot_fix['dropped']}; off walls {spot_fix['off_wall']}, no room beside one {spot_fix['wall']}"); print(f'anchors {len(anchors)} (bus stops {nstop}, group slots {ng})  ({time.time() - t0:.1f}s)')
 
 # ------------------------------------------------------------------ clearances
 _grid = {}
@@ -729,12 +832,30 @@ def near_pts(x, z):
         for j in (-1, 0, 1):
             yield from _grid.get((gx + i, gz + j), ())
 # lanes: centre line +- halfWidth must stay 0.35 m off façades (walkers spread across the width)
+# a line that runs along a wall, nearer than a body is wide, moves off it (its nodes on the ground; not those of stairs and gates that cross it)
+nwall = 0
+through = {n for a, b, *_ in edge_list for n in (a, b) if wtree.query(LineString([nodes2[a][:2], nodes2[b][:2]]), predicate='intersects').size}
+for n, (x, z, y) in enumerate(nodes2):
+    if y or n in through:
+        continue
+    j = wtree.query_nearest(Point(x, z))[0]
+    q = WALLS[j].interpolate(WALLS[j].project(Point(x, z)))
+    d = math.hypot(x - q.x, z - q.y)
+    if 1e-3 < d < WALL_CLEAR:
+        u, v = q.x + (x - q.x) * WALL_CLEAR / d, q.y + (z - q.y) * WALL_CLEAR / d
+        if not in_building(u, v, 0.3) and not wtree.query(Point(u, v), predicate='dwithin', distance=d).size:
+            nodes2[n] = (u, v, y)
+            nwall += 1
+print(f'nodes moved off walls {nwall}')
 nclamp = 0
 for k, (a, b, p, kd, hw) in enumerate(edge_list):
     if hw <= 0:
         continue
     seg = LineString([(nodes2[a][0], nodes2[a][1]), (nodes2[b][0], nodes2[b][1])])
     d = min((buildings[i].distance(seg) for i in btree.query(seg.buffer(hw + 0.4))), default=99)
+    ws = [WALLS[i] for i in wtree.query(seg, predicate='dwithin', distance=hw + 0.9)]
+    if ws and not any(w.intersects(seg) for w in ws) and not (nodes2[a][2] and nodes2[b][2]):
+        d = min(d, min(w.distance(seg) for w in ws) - 0.5)
     # street furniture too (benches as their 1.8 x 0.5 m footprint, racks, bins, shelters, docks...): 0.4 m clear
     for i in otree.query(seg.buffer(hw + 1.4)):
         ox, oz, r = OBST[i]

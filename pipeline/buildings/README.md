@@ -77,6 +77,9 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
      DTM × 2 (orthophoto lean correction) + roof material << 12 (1 = copper spire, `COPPER_SPIRES`);
      balcony facades = code (bits 0–1 pattern+1, bit 2 parity, bits 3–10 bay count, 11–14 top floor, bit 15:
      first and top balcony floor only).
+   - **Public fronts** (w19, `civic.py`): the register's class of use decides over the dress of flats: schools, hotels, hospitals, museums
+     (≥ 300 m²) and offices, shops (≥ 450 m²) of before 1946 have pale stone or plaster without shutters and balconies; offices, shops and
+     schools of after 1946 have no balconies. Per house or, in a merged block, per facade (nearest entry). Test: `test/buildings-public.test.js`.
    - **Construction era** (Wave 6): federal building register (GWR / RegBL, BFS open-data extract
      `https://public.madd.bfs.admin.ch/vd.zip` → `data-raw/gwr/gebaeude_batiment_edificio.csv`, existing
      buildings only, GBAUJ or the GBAUP period), joined by point-in-footprint. swissBUILDINGS3D merges row
@@ -104,7 +107,8 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
    back up `public/data/buildings/`, run build.py + encode.mjs, then
    `node reports/facades/keep-colliders.mjs <backup dir>` (restores footprints, roofways, collider parts of meta).
    Then `.venv/bin/python -I pipeline/buildings/collider_patch.py`: spot cuts of the shipped rings listed in
-   `collider_patches.json` (robot wall-on-way fixes; idempotent; `test/buildings.test.js` checks they are applied).
+   `collider_patches.json` (robot wall-on-way fixes; idempotent; `test/buildings.test.js` checks they are applied). A `cut` with a `ring` takes
+   that area out of the footprint instead of a strip along a way (w19: terrace and shop of Notre-Dame, forecourt of the Palais de Rumine).
    `under` in a `cut` keeps the building solid below that height (a deck over its lower part).
    Last `node pipeline/buildings/deck_cuts.mjs`: takes the riders' space of the two Grand-Pont footbridges out of the drawn
    buildings they run through or beside (idempotent, updates `meta.json`).
@@ -170,6 +174,43 @@ defect in the raw mesh (~11 s). Run it on the mesh before and after any change h
 - **`ROOF_STRIPS`**: walkways on a roof that `roof_walkways()` cannot find by itself (the paved edge along the front of the
   Mon-Repos car park: its west end meets no ground). They go into `roofways.json` with the others and are decks like those.
 
+## Fronts beside a way (wave 19, `overhangs.py`)
+
+A way inside swisstopo's outline used to open the ground floor (`osm_gap_cuts`), whatever it was: a pavement mapped on the front, the
+outline of a square, a bridge along the house. 236 houses stood 1 to 4 m back under their upper floors for it (454 strips, 11,692 m2).
+Now a way opens a house without a tag (`tunnel=building_passage`, `covered`) only if it goes through it, or if the 2025 laser saw open
+ground under the edge there (`overhangs.json`, `open`: 19 strips at 18 houses). Bridges never do. The lines beside the `closed` fronts
+are moved off the wall (`pipeline/roads/fronts.py`), so nothing has to be cut for the bike.
+
+```sh
+.venv/bin/python pipeline/roads/build_roads.py --as-mapped        # the lines where OSM has them (roads.json is rewritten: build it again after)
+BLD_OVERHANGS=1 BLD_JOBS=1 .venv/bin/python pipeline/buildings/build.py > log      # lists the strips, writes nothing
+.venv/bin/python pipeline/buildings/overhangs.py log <folder with pts.npy, cls.npy, off.npy> --list
+```
+
+`WALLS_BY_HAND` in `build.py` holds the two houses that no rule gets right: 974 under the Passerelle du Grand-Pont (its front stands back as
+the laser has it) and 973, where the stair to the metro starts in the low wing (`pipeline/metro/wells.py`, `y` and `cut`).
+`closed_shells`: swisstopo files some 30 blocks of flats, offices and schools as "Offenes Gebaeude"; drawn whole, they did not
+hold the bike. What is storeys high and a building in OSM is a house. `HOUSE_LOOKS`: fronts with the look of a photo, and no awnings.
+
+## Ground floors as they are (wave 19, `ground_floors.py`)
+
+Three measured files, used by `build.py` (walls) and `shopfronts.mjs` (gates, doors):
+
+- **Shop windows only at a shop.** `Shops`: the bays behind a panel of the signs layer, or within 3.6 m of a shop of the map without a panel.
+  A merged block used to get them from corner to corner. Count: `node tools/ground-fronts.mjs > f.json; .venv/bin/python pipeline/buildings/fronts_audit.py f.json`.
+- **`garden_fronts.json`** (`garden_fronts.py`): walls with a garden, a square or a deck level with their top (laser): garages and cellars. Plain
+  concrete, masonry in the old town: no windows, doors, shutters or awnings. Not where people work, or live behind more than one storey, unless the map
+  has a car park there; not with a shop.
+- **`gates.json`** (`gates.py`): `gate` = a drive of the map, an entrance of a car park, or a drive between walls that the laser sees, ends at the front;
+  `open` = the laser sees ground more than 1.5 m behind the front under the house, between closed walls: `build.py` opens the ground floor there
+  (`gap`), the gate stands at the back. `shopfronts.mjs` puts the gates on the drawn wall (a shop's window goes first), after the mouths
+  in `shopfronts.bin.gz`; `src/world/buildings/portals.js` draws them.
+- **`ground_hand.json`**: fronts with a plain ground floor, doors, and shops without a shop window, by hand, each with its reason.
+
+Both measuring scripts need the classified laser points (`LASER=<folder>`, as `overhangs.py`) and run only when the houses change; about 30 s each.
+Tests: `test/ground-floors.test.js`, `test/gates.test.js`.
+
 ## Wave 17 rules (churches, shopfronts on their own wall)
 
 - **Churches** (`churches.py`): `LOOKS` gives each OSM way its window kind (pointed, round, slot), stone or plaster and a colour,
@@ -198,6 +239,19 @@ height where the survey shows open ground) has no wall at eye height, so it is l
 rides through, `invisible` = collider without a drawn wall, `shut` = drawn and solid. `test/passages.test.js` fails on a new one.
 Then open the wall or close the path in `passages.json`.
 
+**Openings (wave 19).** An opening is as wide as its way: stairs +0.1 m, foot and cycle ways +0.4 m, driveways +0.6 m, arcades
++1.0 m (`passage_corridor()`), 2.9 m high for foot ways, 3.4 m for others. `openings.json` lists them all, with the mouths in the
+facades (`m`: x0, z0, x1, z1, top) and `a`, the half width of a round arch. Every later step reads it: shop fronts, signs, lanterns
+and street plates keep off the mouths, `shopfronts.bin.gz` carries them to the game, which draws no window behind one and a frame
+round it (`src/world/buildings/portals.js`). In `passages.json`, `pts`, `w`, `h`, `arch` and `solid` (rings that stay house, such
+as a corner pier) describe an opening by hand; with `pts` it replaces the mapped one.
+
+**An arcade with a layer of its own (wave 19).** `top` gives the ceiling of an opening along `pts` as heights, `light` = `{ring, to}` a court
+under glass in it: no ceiling there, and roofs lower than `to` are cut open. The Galerie Saint-François (`src/world/galerie`) uses both.
+
+**Roofs on posts.** `open_roofs()`: where OSM has `building=roof` and no house, a building it fills loses its walls and stands on
+posts; under a roof that is a part of a house the house is open up to that roof. Stations are drawn by the metro layer.
+
 ## Roofs and walls that LOD2 leaves out (wave 17)
 
 `prepare()` completes the source before anything is drawn; the log line `roofs {...}` counts each rule.
@@ -216,6 +270,46 @@ Then open the wall or close the path in `passages.json`.
 close a path; use `drawn_roofs(b)` for what is visible.
 
 A new wing can reach a bike dock or a tree: run `pipeline/trees` and `pipeline/docks/build.mjs --spawns-only` afterwards.
+
+## Houses as the laser of 2025 finds them (`laser.py`, wave 19)
+
+LOD2 is from 2020, the laser survey from spring 2025. `laser.py` compares every building with the points and writes
+`laser_2025.json`; `build.py` applies it at the end of `prepare()` (`apply_laser`). Hero buildings are left alone.
+
+- `buildings[].do`: `gone` (the survey finds the ground; footprint, walls and roofs are emptied), `lift` (same shape, moved by `dy`),
+  `model` (new outline from the map or the points, and roof planes), `keep` (on the map since after the flight), `look` (no
+  clear shape: unchanged). Each has a reason (`why`).
+- `new[]`: building points of at least 25 m2 outside every footprint and canopy, or outlines of the map with building points.
+  Not taken: points level with the ground, scaffolds, eaves and canopies along the front of a house, roofs a way runs through.
+- `laser_hand.json` holds the few decisions made by hand, with their reason.
+- **No number moves.** A gone building keeps its slot; the wings keep the order of `wings.json`, whatever the ground makes of them (a missing one leaves its slot empty, a new one goes behind `new[]`); new ones are appended after the wings, in the order of `new[]`.
+  `build.py` stops if a listed building is no longer at its place. When `laser.py` is run again, the entries of
+  `collider_patches.json` with an id from the first new building on must be checked.
+
+Run it again only when the buildings before it change (`LASER` = folder with `pts.npy`, `cls.npy`, `off.npy`; `META` = the
+Overpass answer with the edit dates of the map's buildings):
+`LASER=... META=... .venv/bin/python pipeline/buildings/laser.py` (~40 s), then `pipeline/rebuild.sh city`.
+
+Other rules of the wave: garages, sheds and kiosks (`building_era`: small and low over the ground at their rim) have no
+house doors, shutters or balconies; awnings and balconies need a drawn wall behind their whole width (`shopfronts.mjs`);
+walls given to a canopy follow its roof (`roof_walls`); `slits.py` finds holes in the outline that show the hollow
+inside and `slit_walls` closes them, except where a way goes through; `inner_strips` cuts eaves that run across a taller wall.
+
+## Odd parts of LOD2 houses (wave 19)
+
+- **Mansard slopes** (`steep_slopes`): a leaning roof plane at least 1.2 m high is a roof however steep it is; it was painted as a wall
+  or taken for a coping (15,500 m2 on 204 houses stood as white aprons over the top floor).
+- **Leaning walls** (`solid_roofs`): a face of a solid that starts at its foot is a wall, not a roof (white plank in the Avenue de Béthusy).
+- **Missing triangles** (`slits.wedges`, called by `close_slits`): two leaning open edges that meet in one point have a triangle of wall
+  between them, which LOD2 leaves out on 9 houses. It is put in unless a way crosses it; `join_wedges` makes it part of the wall beside it.
+- **Slopes down to the ground** (`ground_slopes`): below one storey they are the edge of a terrace and get concrete, no tin or tiles (20 houses).
+- **Roofs level with the lawn** are kept 0.3 m under it (`sink`: in pieces, below the lowest ground around each; a piece at a step is left out), not dropped, so that no hall under a garden stands open to the sky; they are
+  dropped where a stair or a tunnel goes down through them.
+- **Room under awnings**: the top is `AWNING_TOP` = 3.2 m over the pavement; `headroom.mjs` measures the edge over every flight of
+  `stairs.json` and every way, and `shopfronts.mjs` drops an awning with less than 2.4 m.
+- **Passages behind a front**: one that never comes through the front (`beside_openings` in `signs/build.py`, `clearOf` in
+  `shopfronts.mjs`) takes no shop window or name from it. A wall that looks into a passage is no shop front (`in_passage`), and the
+  outside of a front follows from the way its ring runs, also where a passage leaves a strip of house thinner than 0.3 m.
 
 ## Roofs (`roofs.py`, wave 15)
 

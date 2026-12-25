@@ -11,6 +11,9 @@
 //   interior kind: 0 supermarket, 1 café, 2 restaurant / bar, 3 bakery, 4 pharmacy, 5 bank / post, 6 fashion / shop,
 //                  7 kiosk, 8 hotel lobby, 9 fitness, 10 cinema, 11 salon, 12 jeweller / optician, 13 books, 14 florist,
 //                  15 tech, 16 office / funeral / agency (blinds) — from the signs layer's finer `type`
+//   then u32 m, m × the same record: the mouths of the passages (openings.json `m`), no window behind them and a frame round them
+//   then u32 g, g × the same record: gates of garages (gates.json), style = colour of the leaf
+//   (src/world/buildings/portals.js): ytop = crown of the opening, kind = half its width in cm, style = 0 stone, 1 plain, 2 round arch
 //   style: bit 0 arched bays (Belle Époque / old town stone), bits 1-3 frame colour, bits 4-7 seed
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,8 +23,10 @@ import assets from '../../src/core/assets.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { parseFootprints, FOOTPRINTS_FILE } from '../../src/world/buildings/colliders.js';
 import { pointInRing } from '../../src/physics/collision.js';
+import { ownFronts, overOwn } from '../../src/world/venues/format.js';
 import { floorLines } from '../signs/floorlines.mjs';
 import { wallProbe, onWall } from './wall_probe.mjs';
+import { HEADROOM, waySurfaces, awningRoom } from './headroom.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'public', 'data', 'buildings', 'shopfronts.bin.gz');
@@ -67,11 +72,14 @@ const nearWay = (x, z) => {
 const wayDist = (x, z) => nearWay(x, z)[0];
 
 // paths through the buildings (build.py, passages.py): no glass across an opening
-const openings = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/buildings/openings.json'), 'utf8')).openings.map((o) => o.p);
+const OPEN = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/buildings/openings.json'), 'utf8')).openings, openings = OPEN.map((o) => o.p);
 /** The longest part [from, to] (m) of a segment on a wall that has no opening behind it. */
 function clearOf(x0, z0, x1, z1) {
   const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L;
   const list = openings.filter((p) => { for (let i = 0; i < p.length; i += 2) if (Math.hypot(p[i] - (x0 + x1) / 2, p[i + 1] - (z0 + z1) / 2) < L / 2 + 40) return true; return false; });
+  // (a passage that runs along behind the wall and never comes through it takes nothing away: = signs/build.py beside_openings)
+  const hits = (ring, ds) => { let n = 0; for (let q = 0; q <= L; q += 0.1) if (ds.some((d) => pointInRing(x0 + tx * q - tz * d, z0 + tz * q + tx * d, ring))) n++; return n / 10; };
+  for (let i = list.length - 1; i >= 0; i--) if (hits(list[i], [-0.6, 0.6]) > 3.5 && !hits(list[i], [-0.12, 0, 0.12])) list.splice(i, 1);
   if (!list.length) return [0, L];
   let best = [0, 0], from = null;
   for (let s = 0; s <= L + 0.1; s += 0.1) {
@@ -84,6 +92,7 @@ function clearOf(x0, z0, x1, z1) {
 }
 
 const recs = [];
+const HAND = JSON.parse(fs.readFileSync(path.join(ROOT, 'pipeline', 'buildings', 'ground_hand.json'), 'utf8'));
 const stats = { in: src.length, out: 0, flipped: 0, arched: 0, short: 0, noRing: 0, offWall: 0, underSill: 0, upFloor: 0, onWall: 0, trimmed: 0, uncovered: 0, offStreet: 0, opening: 0, beside: 0,
   noWall: 0, moved: 0, underFloor: 0, streetStorey: 0 };
 // distance from a point to the nearest footprint edge of a building
@@ -105,6 +114,7 @@ const cand = [];
 for (const f of src) {
   let { x0, z0, x1, z1 } = f;
   const L = Math.hypot(x1 - x0, z1 - z0);
+  if (HAND.no_window.some((h) => (f.name || '').includes(h.name) && Math.hypot(x0 - h.at[0], z0 - h.at[1]) < 15)) { stats.byHand = (stats.byHand || 0) + 1; continue; }
   if (L < 1.2) { stats.short++; continue; }
   // outward = (dz, -dx)/L (left of the direction in x/z with z south); flip the segment if that points inside
   const nx = (z1 - z0) / L, nz = -(x1 - x0) / L;
@@ -198,11 +208,66 @@ for (let ci = 0; ci < cand.length; ci++) {
   const style = (arched ? 1 : 0) | (frame << 1) | (((h >> 8) & 15) << 4);
   recs.push([x0, z0, x1, z1, yb0, yb1, ytop, TYPE[f.type] ?? KIND[f.type] ?? KIND[f.kind] ?? 6, style, Math.min(65535, f.building + 1)]);
 }
-const buf = Buffer.alloc(8 + recs.length * 32);
+const mouths = OPEN.slice().sort((a, b) => (a.do === 'open') - (b.do === 'open')).flatMap((o) => (o.m || []).map(([x0, z0, x1, z1, top]) => {
+  const [era] = eras[String(o.b)] || [0];
+  return [x0, z0, x1, z1, hf.getHeight(x0, z0), hf.getHeight(x1, z1), top, o.a ? Math.round(o.a * 100) : 0, o.a ? 2 : era >= 3 && era !== 6 ? 1 : 0, Math.min(65535, o.b + 1)];
+})).filter((m, i, all) => !all.slice(0, i).some((q) => {        // (two ways that go in side by side: one frame)
+  const u = [m[2] - m[0], m[3] - m[1]], v = [q[2] - q[0], q[3] - q[1]], l = Math.hypot(...u) * Math.hypot(...v);
+  return Math.abs(u[0] * v[0] + u[1] * v[1]) > 0.9 * l && Math.hypot(m[0] + m[2] - q[0] - q[2], m[1] + m[3] - q[1] - q[3]) / 2 < 1.5;
+}));
+stats.mouths = mouths.length;
+// gates (gates.json, w19): on the drawn wall where a drive ends, or at the back of an open gateway; a shop's window goes first
+const gates = [];
+stats.gatesOff = 0;
+// a garage with a garden on it is no house (terrain/tops.json): its gate stands in the wall below the garden
+const topWalls = JSON.parse(fs.readFileSync(path.join(ROOT, 'pipeline', 'terrain', 'tops.json'), 'utf8')).areas.flatMap((a) => a.walls)
+  .flatMap((w) => w.p.slice(1).map((b, i) => [...w.p[i], ...b]));
+const gateFront = (x, y, z, nx, nz) => {
+  let best = front(x, y, z, nx, nz);
+  for (const [ax, az, al, ah, bx, bz, bl, bh] of topWalls) {
+    const ux = bx - ax, uz = bz - az, det = nx * uz - nz * ux;
+    if (Math.abs(det) < 0.5 * Math.hypot(ux, uz)) continue;
+    const d = ((ax - x) * uz - (az - z) * ux) / det, u = ((ax - x) * nz - (az - z) * nx) / det;
+    if (Math.abs(d) <= 3.2 && u >= 0 && u <= 1 && y > al + (bl - al) * u - 0.5 && y < ah + (bh - ah) * u && (best === null || d > best)) best = d;
+  }
+  return best;
+};
+for (const g of JSON.parse(fs.readFileSync(path.join(ROOT, 'pipeline', 'buildings', 'gates.json'), 'utf8')).gates) {
+  let [x0, z0, x1, z1] = g.l;
+  const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L;
+  if (g.do === 'open') {
+    const e = Math.max(0.35, (L - 5) / 2), d = g.d;
+    if (L - 2 * e < 2) continue;
+    [x0, z0, x1, z1] = [x0 + tx * e - tz * d, z0 + tz * e + tx * d, x1 - tx * e - tz * d, z1 - tz * e + tx * d];
+  }
+  // the drive's own ground (laser), as the drawn ground 1.2 m in front has it: at the wall itself it climbs the bank beside the drive
+  const at = (x, z) => Math.min(g.y + 0.3, Math.max(g.y - 0.3, hf.getHeight(x + tz * 1.2, z - tx * 1.2)));
+  const y = Math.max(at(x0, z0), at(x1, z1)), w = onWall(gateFront, [x0, z0, x1, z1], y, 2);
+  const m = w && [(w.seg[0] + w.seg[2]) / 2, (w.seg[1] + w.seg[3]) / 2];
+  if (!w || w.ceil < y + 2 || [...recs, ...mouths, ...gates].some((q) => {
+    const l = Math.hypot(q[2] - q[0], q[3] - q[1]), u = (q[2] - q[0]) / l, v = (q[3] - q[1]) / l, a = (m[0] - q[0]) * u + (m[1] - q[1]) * v;
+    return Math.abs((m[0] - q[0]) * v - (m[1] - q[1]) * u) < 0.8 && a > -L / 2 && a < l + L / 2;
+  })) { stats.gatesOff++; continue; }
+  let wall = 2;                                                 // how high the wall goes at both ends
+  while (wall < 3 && [0.05, 0.95].every((k) => gateFront(w.seg[0] + (w.seg[2] - w.seg[0]) * k, y + wall + 0.1, w.seg[1] + (w.seg[3] - w.seg[1]) * k, tz, -tx) !== null)) wall += 0.1;
+  const top = Math.min(y + (L > 3 ? 2.6 : 2.3), w.ceil - 0.1, y + wall - 0.2);
+  if (top < y + 1.9) { stats.gatesOff++; continue; }
+  gates.push([...w.seg, at(w.seg[0], w.seg[1]), at(w.seg[2], w.seg[3]), top, 0, hash(`${Math.round(g.l[0])},${Math.round(g.l[1])}`) % 4, 0]);
+}
+stats.gates = gates.length;
+for (const g of HAND.doors) {                                    // doors by hand: nothing else there
+  const w = onWall(front, g.l, g.y ?? Math.max(hf.getHeight(g.l[0], g.l[1]), hf.getHeight(g.l[2], g.l[3])), 0.7);
+  if (!w) { console.log('no wall for the door', g.why); continue; }
+  const [a, b, c, d] = w.seg, y0 = g.y ?? hf.getHeight(a, b), y1 = g.y ?? hf.getHeight(c, d);
+  gates.push([a, b, c, d, y0, y1, Math.max(y0, y1) + g.h, 0, g.look, 0]);
+}
+const buf = Buffer.alloc(16 + (recs.length + mouths.length + gates.length) * 32);
 buf.write('CMS1', 0, 'ascii');
 buf.writeUInt32LE(recs.length, 4);
-recs.forEach((r, i) => {
-  const o = 8 + i * 32;
+buf.writeUInt32LE(mouths.length, 8 + recs.length * 32);
+buf.writeUInt32LE(gates.length, 12 + (recs.length + mouths.length) * 32);
+[...recs, ...mouths, ...gates].forEach((r, i) => {
+  const o = 8 + i * 32 + (i < recs.length ? 0 : i < recs.length + mouths.length ? 4 : 8);
   for (let k = 0; k < 7; k++) buf.writeFloatLE(r[k], o + 4 * k);
   buf.writeUInt8(r[7], o + 28); buf.writeUInt8(r[8], o + 29); buf.writeUInt16LE(r[9], o + 30);
 });
@@ -214,22 +279,56 @@ console.log(JSON.stringify({ ...stats, bytes: fs.statSync(OUT).size }));
 /** details.bin.gz: no street door behind a shop window (w15 gare-04), and doors and awnings on the wall the street sees: another
  * plane a hand's breadth in front left a door frame around bare plaster (w15 oldtown-23). Idempotent; runs after every build.py. */
 function fitDetails() {
+  // streets on bridges: a shop at their level has its awning over the deck, not over the ground below
+  const decks = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'data', 'roads', 'bridges.json'))).decks
+    .flatMap((d) => (d.pts ?? []).slice(1).map((q, k) => [d.pts[k], q]));
+  const street = (x, y, z) => {
+    let top = hf.getHeight(x, z);
+    for (const [a, b] of decks) {
+      const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      const h = a[2] + (b[2] - a[2]) * t;
+      if (h < y && h > top && Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < Math.max(a[3], b[3]) / 2 + 1) top = h;
+    }
+    return top;
+  };
+  const paths = waySurfaces(JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'data', 'roads', 'roads.json'))).ways,
+    JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'data', 'stairs', 'stairs.json'))).flights, street);
+  const underAwning = (x, y, z, a, w) => awningRoom(paths, x, y, z, a, w);
   const file = path.join(ROOT, 'public', 'data', 'buildings', 'details.bin.gz');
   const src = zlib.gunzipSync(fs.readFileSync(file)), n = src.readUInt32LE(4), keep = [src.subarray(0, 8)];
   const cells = new Map(), key = (x, z) => `${Math.floor(x / 10)},${Math.floor(z / 10)}`;
-  for (const r of recs) {
+  for (const r of [...recs, ...gates]) {
     for (let s = 0; s <= 1.001; s += 0.25) {
       const k = key(r[0] + (r[2] - r[0]) * s, r[1] + (r[3] - r[1]) * s);
       if (!cells.has(k)) cells.set(k, new Set());
       cells.get(k).add(r);
     }
   }
-  const s = { doorsOnGlass: 0, doorsMoved: 0, doorsBuried: 0, awningsBuried: 0 };
+  // the best-known cafés have fronts and awnings of their own (pipeline/signs/venues.mjs, its last run): no general one over them (w19)
+  const venues = path.join(ROOT, 'public', 'data', 'venues', 'venues.json'), own = fs.existsSync(venues) ? ownFronts(JSON.parse(fs.readFileSync(venues))) : [];
+  const s = { doorsOnGlass: 0, doorsMoved: 0, doorsBuried: 0, doorsInAir: 0, doorsLowered: 0, awningsBuried: 0, awningsLoose: 0, awningsHigh: 0, awningsLow: 0, awningsDouble: 0, balconiesLoose: 0 };
   for (let i = 0; i < n; i++) {
     const o = 8 + 24 * i, rec = Buffer.from(src.subarray(o, o + 24)), type = rec.readUInt8(20);
-    if (type === 1 || type === 3) {
+    if (type !== 3) {                                          // awnings and balconies: a wall right behind them over their whole width (w19)
       const x = rec.readFloatLE(0), y = rec.readFloatLE(4), z = rec.readFloatLE(8), a = rec.readFloatLE(12), w = rec.readFloatLE(16);
+      const nx = Math.sin(a), nz = -Math.cos(a);
+      const d = [-0.46, -0.23, 0, 0.23, 0.46].map((u) => front(x - nz * u * w, y + (type === 1 ? -0.1 : 1.2), z + nx * u * w, nx, nz));
+      const bare = d.filter((v) => v === null || v < -0.3).length;
+      if (bare > (type === 1 ? 0 : 1)) { s[type === 1 ? 'awningsLoose' : 'balconiesLoose']++; continue; }
+      // an awning hangs over the pavement one walks on, 1.4 m before the wall: build.py read the ground at the wall too, which rises under a
+      // house on a slope, and hung some on the second floor (w19, report 20)
+      if (type === 1) {
+        if (own.some((o) => overOwn(o, x, z, a, w))) { s.awningsDouble++; continue; }
+        const h = y - Math.max(...[-0.45, 0, 0.45].map((u) => street(x - nz * u * w + nx * 1.4, y, z + nx * u * w + nz * 1.4)));
+        if (h > 5.2 || h < 2.2) { s.awningsHigh++; continue; }
+        // nothing hangs lower than 2.4 m over a stair or a way (w19, find 122: an awning at head height across the stairs to the Rue de la Grotte)
+        if (underAwning(x, y, z, a, w) < HEADROOM) { s.awningsLow++; continue; }
+      }
+    }
+    if (type === 1 || type === 3) {
+      const x = rec.readFloatLE(0), z = rec.readFloatLE(8), a = rec.readFloatLE(12), w = rec.readFloatLE(16);
       const nx = Math.sin(a), nz = -Math.cos(a), tx = -nz, tz = nx;
+      let y = rec.readFloatLE(4);
       if (type === 3) {
         const near = new Set([-6, 0, 6].flatMap((dx) => [-6, 0, 6].flatMap((dz) => [...(cells.get(key(x + dx, z + dz)) ?? [])])));
         const glass = [...near].some((r) => {
@@ -237,7 +336,21 @@ function fitDetails() {
           const u = (x - r[0]) * ux + (z - r[1]) * uz, d = (x - r[0]) * uz - (z - r[1]) * ux;
           return u > -0.65 && u < L + 0.65 && Math.abs(d) < 0.5 && uz * nx - ux * nz > 0.9 && y < r[6];
         });
-        if (glass) { s.doorsOnGlass++; continue; }
+        const bare = HAND.plain.some(({ l: [x0, z0, x1, z1] }) => {
+          const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, u = (x - x0) * ux + (z - z0) * uz;
+          return u > 0 && u < L && Math.abs((x - x0) * uz - (z - z0) * ux) < 0.6;
+        });
+        if (glass || bare) { s.doorsOnGlass++; continue; }
+        // the walls step cuts light wells and sunken yards into the ground the house was built on: up to 1 m the door goes down
+        // with it, above a deeper one there is none, nor where the ground came up to its middle (w19)
+        const g = Math.max(...[-0.5, 0, 0.5].map((u) => hf.getHeight(x + nx * 0.5 + tx * u, z + nz * 0.5 + tz * u)));
+        if (g - y > 0.8) { s.doorsBuried++; continue; }
+        if (y - g > 0.3) {
+          if (y - g > 1 || [-0.4, 0, 0.4].some((u) => front(x + tx * u * w, g + 0.4, z + tz * u * w, nx, nz) === null)) { s.doorsInAir++; continue; }
+          y = g - 0.04;
+          rec.writeFloatLE(y, 4);
+          s.doorsLowered++;
+        }
       }
       const at = [-0.4, 0, 0.4].flatMap((u) => (type === 3 ? [0.4, 1.9] : [0]).map((h) => front(x + tx * u * w, y + h, z + tz * u * w, nx, nz)));
       const d = at.map((v) => (v === null || v < 0.03 || v > 0.6 ? 0 : v));      // farther out: a neighbour, a porch

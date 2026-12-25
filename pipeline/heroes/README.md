@@ -9,22 +9,21 @@ node pipeline/heroes/build.mjs --parapets   # also re-reads the terrace edges (a
 node --test test/heroes.test.js
 ```
 
-- **Escaliers du Marché**: three stair pieces (lower flights, upper flights, Rue Viret branch) chained from the
-  OSM ways in `roads.json`, segment codes `S`/`F` (+`R` under the real timber roof, OSM `building=roof` ways
-  44389807, 44389808, 342140385, 44176015). `clear`: side ways joining the stairs (roof posts keep clear).
-  Heights are NOT baked: `src/world/heroes/profile.js` builds the walking profile from the runtime heightfield.
-  Between the lower and the upper flights lies the passage under Rue Pierre-Viret, a tunnel of `pipeline/walls` (w17).
+- **Escaliers du Marché** (w19): `escaliers.json`, by hand from swissSURFACE3D 2025 (its `about` explains the format): four
+  covered flights with their treads, walls and handrails, six roofs as rows across the stairs, and the walls that stand by
+  themselves (`retaining`). `pipeline/stairs/build.py` opens the ground along the flights, `pipeline/walls/build.py` cuts it
+  along the walls, `pipeline/roads/build_roads.py` (`on_flights`) moves the mapped ways onto the treads,
+  `src/world/heroes/escaliers.js` draws everything. `clear`: side ways joining the stairs (nothing stands in them).
+  Between the lower and the middle flight lies the passage under Rue Pierre-Viret, a tunnel of `pipeline/walls` (w17).
 - **Cathédrale**: only its footprint id. The church itself is modelled in code, see Wave 15.
-- **Fontaine de la Justice**: centre/radius of OSM way 140773248.
+- **Fontaine de la Justice**: centre/radius of OSM way 140773248. Column and figure: `src/world/heroes/justice.js` (sizes and colours from photos, w19).
 
 Dev helpers: `dump-buildings.mjs` (LOD2 triangles in a bbox), `hf.mjs` (terrain heights).
 
 ## Wave 6 (photoreal)
 
-- Escaliers roof: `src/world/heroes/roof.js` splits each covered run into straight sections (Douglas–Peucker on the
-  stair line, plan ±0.22 m and deck profile ±0.4 m; short pieces merged), each with a straight eave ≥ deck + 2.45 m
-  and a ≥ 0.25 m step at joints. Dark old tiles (roof-tiles), dark timber (road-wood), trusses, rafters, handrails,
-  one lantern per long section (the only emissive surface). Collider posts sit on the section beam lines.
+- Escaliers roofs (w19): flat across the stairs and rising with them, as the laser has them; only the porch at the Rue
+  Pierre-Viret has a ridge. Flat brown tiles, dark timber, battens under the tiles, lanterns (the only emissive surface).
 - Materials: one mesh per material per group (near: escaliers + fountain; cathedral) → 11 draw calls. Vertex
   colours are real albedo; textured materials divide by the set's mean albedo when the maps arrive.
 
@@ -32,6 +31,7 @@ Dev helpers: `dump-buildings.mjs` (LOD2 triangles in a bbox), `hf.mjs` (terrain 
 - **oldtown-14, parapets:** `parapets.mjs` finds terrace edges in two ways: OSM barrier=wall lines with a ≥ 0.8 m drop, and heightfield brinks in two zones (cathedral terrace, Esplanade du Château).
   - Each wall is ashlar, 0.44 m thick, its top 0.95 m above the plateau, with a molasse coping. Each segment gets a collider wall (`heroes:parapet`). The shared helper is `src/world/heroes/parapets.js`.
   - Terrain stage 11 (condition_corridors.py) reads these lines and sharpens the bank. Re-run this build with `--parapets` after a terrain change.
+  - (w19) Where the walls layer draws a wall within 2.5 m, that one has the parapet and this one is left out.
 - **oldtown-24, fountain:** the round 3-step platform is now an octagonal plinth 0.3 m wider than the basin, plus one octagonal step only where the paving falls more than 0.25 m. Parabolic `water` jets with scrolling streaks.
 
 ## Wave 15 (Notre-Dame modelled whole)

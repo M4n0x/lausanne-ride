@@ -12,12 +12,13 @@ export function inRing(x, z, ring) {
   return inside;
 }
 
-/** Map footprint id -> [ring, ...] of ctx.hiddenBuildingParts (null when there are none). */
-export function partsById(parts) {
+/** Map footprint id -> [ring, ...] of ctx.hiddenBuildingParts (null when there are none). `shops`: without the parts that keep their real shops and signs (keepShops).
+ * Parts marked `details` take only balconies, awnings and doors, no wall and no roof: they count when `details` is asked for. */
+export function partsById(parts, shops = false, details = false) {
   if (!parts || !parts.length) return null;
   const m = new Map();
   for (const p of parts) {
-    if (!p || !p.ring || p.ring.length < 6) continue;
+    if (!p || !p.ring || p.ring.length < 6 || (shops && p.keepShops) || (p.details && !details)) continue;
     const id = Number(p.id);
     if (!m.has(id)) m.set(id, []);
     m.get(id).push(p.ring);
@@ -30,6 +31,22 @@ export function isHiddenAt(id, x, z, hidden, parts) {
   if (hidden && hidden.size && hidden.has(id)) return true;
   const rs = parts && parts.get(id);
   if (rs) for (const r of rs) if (inRing(x, z, r)) return true;
+  return false;
+}
+
+const BEHIND = 0.2; // m
+/**
+ * Does the triangle a, b, c (x, y, z each, outward winding) belong to one of the rings? Its centre lies in one, or it is a wall and the
+ * house behind it does: a ring drawn along the walls of a house leaves the centre of half of them a few centimetres outside, and these
+ * stood through the new front (606 m2 at the Hôtel d'Angleterre). A wall of the neighbour that looks into the ring stays.
+ */
+export function triangleInRings(ax, ay, az, bx, by, bz, cx, cy, cz, rings) {
+  const x = (ax + bx + cx) / 3, z = (az + bz + cz) / 3;
+  for (const r of rings) if (inRing(x, z, r)) return true;
+  const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, h = Math.hypot(nx, nz);
+  if (h < 1e-9 || Math.abs(ny) > 0.3 * h) return false;
+  for (const r of rings) if (inRing(x - (nx / h) * BEHIND, z - (nz / h) * BEHIND, r)) return true;
   return false;
 }
 

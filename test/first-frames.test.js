@@ -110,6 +110,70 @@ test('a program that does not link is tried once more, then reported', async () 
   assert.match(gone.stats.failed[0], /not tried again/);
 });
 
+// ------------------------------------------------------------------ a graphics chip that is always behind
+/** A driver whose fences are through `lag(frame)` frames after they were made; every picture is 1/60 s. */
+function lateDriver(lag) {
+  let frame = 0, clock = 0;
+  const gl = {
+    SYNC_STATUS: 1, SIGNALED: 2, LINK_STATUS: 3,
+    isContextLost: () => false, isShader: () => true, getShaderSource: () => '', getProgramParameter: () => true, flush() {}, deleteSync() {},
+    fenceSync: () => ({ at: frame, lag: lag(frame) }), getSyncParameter: (s) => (frame - s.at >= s.lag ? 2 : 0),
+  };
+  const made = new Map(); // material → its program
+  const renderer = {
+    getContext: () => gl, info: { programs: [], autoReset: true }, shadowMap: { enabled: false }, getRenderTarget: () => null, setRenderTarget() {}, render() {},
+    properties: { get: (m) => { const p = made.get(m); return { programs: new Map(p ? [[0, p]] : []), currentProgram: p }; } },
+  };
+  const compile = (list) => list.traverse((o) => {
+    if (made.has(o.material)) return;
+    const p = { id: made.size, program: {}, usedTimes: 1, isReady: () => true, getUniforms() {}, getAttributes() {} };
+    made.set(o.material, p); renderer.info.programs = [...renderer.info.programs, p];
+  });
+  const scene = new THREE.Scene(), warm = createWarmUp({ renderer, scene, camera: new THREE.PerspectiveCamera(), compile, compileCanvas() {} });
+  const add = (n) => Array.from({ length: n }, () => { const o = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()); scene.add(o); return o; });
+  /** Draw until all are shown. → s, Infinity: not within `limit` s */
+  function shown(objects, limit = 30, each = () => {}) {
+    const real = performance.now, t0 = clock;
+    performance.now = () => clock;
+    try {
+      while (clock - t0 < limit * 1000) {
+        warm.hold(); warm.frame(); warm.after(); each(frame);
+        if (objects.every((o) => o.layers.mask !== 0)) return (clock - t0) / 1000;
+        frame++; clock += 1000 / 60;
+      }
+      return Infinity;
+    } finally { performance.now = real; }
+  }
+  return { warm, scene, add, shown, get frame() { return frame; } };
+}
+
+test('new objects appear although the graphics chip is always some frames behind (w19)', () => {
+  for (const lag of [0, 1, 3, 5, 9]) {
+    const d = lateDriver(() => lag);
+    d.warm.hold(); d.warm.frame(); d.warm.after(); // the empty scene
+    const s = d.shown(d.add(12));
+    assert.ok(s < 5, `${lag} frames behind: ${s} s`); // the arcade of Saint-François never came (report 64)
+  }
+});
+
+test('new objects appear even if no fence is ever through (w19)', () => {
+  const d = lateDriver(() => Infinity), s = d.shown(d.add(12));
+  assert.ok(s < 7, `${s} s`);
+});
+
+test('nothing new for a driver that has just fallen behind: it is making a shader', () => {
+  let stuck = Infinity; // frame of the hold-up
+  const d = lateDriver((f) => (f < stuck ? 3 : Math.max(3, stuck + 45 - f)));
+  d.shown(d.add(4)); // it is three frames behind all the time
+  d.shown([new THREE.Mesh()].map((o) => { o.layers.mask = 0; return o; }), 1); // a second of pictures
+  const drawn = d.warm.stats.rehearsed;
+  stuck = d.frame;
+  const late = d.add(6), at = [];
+  const s = d.shown(late, 30, () => { if (d.warm.stats.rehearsed > drawn) at.push(d.frame - stuck); });
+  assert.ok(at[0] >= 40, `a first draw ${at[0]} frames into the hold-up`);
+  assert.ok(s < 4, `${s} s`);
+});
+
 // ------------------------------------------------------------------ lost context
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 

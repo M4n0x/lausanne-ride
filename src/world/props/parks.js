@@ -1,0 +1,118 @@
+// What stands in parks and squares: chess boards, play equipment, table-tennis tables, sculptures (pipeline/props/parks.py). Node-safe.
+// PARK[kind] = { s: [width x, height, depth z] of the model at scale 1, far: m, big: casts into every shadow cascade,
+//   flat: lies on the slope of the ground, c: colliders in model metres: [x, z, r, h] a round thing, [x0, z0, x1, z1, h] a block }
+const box = (w, d, h) => [-w / 2, -d / 2, w / 2, d / 2, h];
+export const PARK = {
+  chessBoard: { s: [3.15, 0.02, 3.15], far: 160, flat: true, c: [] },
+  chessSet: { s: [3.15, 0.7, 3.15], far: 130, c: [box(3, 3, 0.5)] },
+  pingPong: { s: [2.74, 0.9, 1.53], far: 220, c: [box(2.74, 1.53, 0.9)] },
+  picnicTable: { s: [1.9, 0.76, 1.6], far: 160, c: [box(1.9, 1.5, 0.76)] },
+  boulesFrame: { s: [10.3, 0.12, 3.45], far: 160, flat: true, c: [] },
+  seatWall: { s: [2.4, 0.46, 0.6], far: 240, c: [box(2.4, 0.6, 0.46)] },
+  roundSeat: { s: [1.5, 0.58, 1.5], far: 260, c: [[0, 0, 0.75, 0.58]] },
+  corolla: { s: [5.24, 3.2, 5.24], far: 420, big: true, c: [[0, 0, 0.9, 1.6]] },
+  swing: { s: [3.6, 2.4, 1.6], far: 220, c: [[-1.75, 0, 0.3, 2.4], [1.75, 0, 0.3, 2.4]] },
+  nestSwing: { s: [3.2, 2.5, 1.8], far: 220, c: [[-1.55, 0, 0.3, 2.4], [1.55, 0, 0.3, 2.4]] },
+  playTower: { s: [5, 3.4, 2.2], far: 320, c: [[-2.3, -0.95, -0.2, 0.95, 3.2], [-0.2, -0.35, 2.5, 0.35, 0.9]] },
+  climbNet: { s: [5, 4, 5], far: 320, c: [[0, 0, 1.3, 3]] },
+  slide: { s: [3.8, 2.6, 0.9], far: 220, c: [box(3.8, 0.8, 1.6)] },
+  springRider: { s: [0.9, 0.9, 0.4], far: 120, c: [[0, 0, 0.3, 0.8]] },
+  seesaw: { s: [3, 0.9, 0.45], far: 140, c: [box(2.8, 0.3, 0.7)] },
+  roundabout: { s: [1.8, 0.85, 1.8], far: 150, c: [[0, 0, 0.9, 0.8]] },
+  playHouse: { s: [2, 2.2, 1.6], far: 200, c: [box(1.9, 1.5, 2)] },
+  beams: { s: [8, 0.9, 3.6], far: 180, c: [[-2.6, 0, 1, 0.8], [0, 0, 1, 0.8], [2.6, 0, 1, 0.8]] },
+  sandpit: { s: [2.6, 0.3, 2.6], far: 160, c: [box(2.6, 2.6, 0.3)] },
+  hillSlide: { s: [4.6, 1.8, 0.7], far: 260, c: [box(4.4, 0.6, 1)] },
+  maypole: { s: [2.6, 4, 2.6], far: 260, c: [[0, 0, 0.25, 3]] },
+  parallelBars: { s: [2.2, 1.35, 0.65], far: 160, c: [box(2.2, 0.65, 1.3)] },
+  highBar: { s: [2.4, 2.3, 0.1], far: 180, c: [[-1.15, 0, 0.1, 2.3], [0, 0, 0.1, 2.3], [1.15, 0, 0.1, 2.3]] },
+  wallBars: { s: [1.2, 2.4, 0.3], far: 180, c: [box(1.2, 0.2, 2.4)] },
+  infoBoard: { s: [1.3, 2.2, 0.16], far: 200, c: [box(1.3, 0.16, 2.2)] },
+  binoculars: { s: [0.4, 1.55, 0.5], far: 120, c: [[0, 0, 0.2, 1.5]] },
+  bookBooth: { s: [0.95, 2.35, 0.95], far: 220, c: [box(0.95, 0.95, 2.3)] },
+  flowerClock: { s: [4.4, 0.35, 4.4], far: 260, flat: true, c: [] },
+  // ---- sculptures: one of a kind, except the plain ones at the end
+  generalOnHorse: { s: [3.6, 4.35, 1.4], far: 500, big: true, c: [box(3.7, 1.5, 4)] },
+  archerAndSon: { s: [2.7, 6, 2.2], far: 600, big: true, c: [box(2.8, 2.4, 5)] },
+  seatedScholar: { s: [2.4, 4.35, 2.2], far: 450, big: true, c: [box(2.6, 2.4, 4)] },
+  standingStatesman: { s: [2, 4.85, 1.7], far: 450, big: true, c: [box(2.1, 1.9, 4)] },
+  majorMonument: { s: [4.6, 6, 1.7], far: 450, big: true, c: [box(4.6, 1.7, 3)] },
+  gratefulWoman: { s: [0.9, 2.55, 0.9], far: 320, c: [box(0.9, 0.9, 2.4)] },
+  ladyOnDrum: { s: [2.5, 3.4, 2.5], far: 380, big: true, c: [[0, 0, 1.25, 3]] },
+  lionOnBlock: { s: [1.5, 3.2, 4.6], far: 400, big: true, c: [box(1.5, 4.6, 3)] },
+  kneelingBather: { s: [0.8, 2, 0.9], far: 260, c: [box(0.8, 0.9, 1.9)] },
+  recliningWoman: { s: [2, 1.5, 1], far: 260, c: [box(2, 1, 1.4)] },
+  voluptuousWoman: { s: [2.3, 1.7, 1.2], far: 260, c: [box(2.2, 1.2, 1.5)] },
+  cyclists: { s: [1, 2, 2.4], far: 260, c: [box(0.9, 2.2, 1.8)] },
+  runner: { s: [0.8, 2.3, 1.1], far: 260, c: [box(0.7, 0.9, 2.1)] },
+  athlete: { s: [0.8, 2.3, 0.8], far: 260, c: [box(0.7, 0.7, 2.1)] },
+  standingGentleman: { s: [0.9, 2.1, 0.9], far: 260, c: [box(0.8, 0.8, 2)] },
+  gymnast: { s: [2.1, 1.2, 0.5], far: 220, c: [box(1.9, 0.5, 1.1)] },
+  jumpingHorse: { s: [0.6, 2.1, 2.6], far: 300, c: [box(0.6, 2.2, 2)] },
+  totemPole: { s: [2.1, 5.8, 0.9], far: 450, big: true, c: [[0, 0, 0.45, 5]] },
+  heavyTorso: { s: [4.2, 4.2, 2.9], far: 450, big: true, c: [box(4, 2.7, 4)] },
+  footballers: { s: [4, 2.2, 1.4], far: 320, c: [box(3.6, 1, 2)] },
+  tallPlayers: { s: [2.6, 3.3, 1], far: 380, c: [box(2.5, 0.8, 3)] },
+  mosaicSnake: { s: [4.4, 2.4, 2.9], far: 380, big: true, c: [[-1.75, 0, 0.6, 2.2], [0.1, -0.95, 0.45, 0.8], [0.1, 0.95, 0.45, 0.8], [1.45, 0, 0.5, 0.8]] },
+  greenEngine: { s: [13.9, 3.4, 2.5], far: 700, big: true, c: [box(13.8, 2.5, 3.4)] },
+  wireRock: { s: [12, 9.9, 12], far: 900, big: true, c: [[-1.6, -1.2, 0.3, 5], [1.6, -1.2, 0.3, 5], [0, 1.8, 0.3, 5]] },
+  steelStar: { s: [5, 5.2, 5], far: 900, big: true, c: [[0, 0, 2.3, 3]] },
+  windArc: { s: [16, 17, 2.4], far: 1500, big: true, c: [[0, 0, 0.6, 10]] },
+  countdownClock: { s: [4.9, 3.94, 3.9], far: 380, c: [box(4.9, 3.9, 0.44), box(3.2, 0.7, 3.9)] },
+  discMast: { s: [0.9, 5, 0.9], far: 300, c: [[0, 0, 0.12, 4]] },
+  bronzeWing: { s: [2.4, 4.05, 1.4], far: 350, c: [box(1.4, 0.7, 3)] },
+  bronzeColumn: { s: [1.4, 3, 0.9], far: 350, c: [box(1.4, 0.9, 2.8)] },
+  frog: { s: [1, 1, 1.1], far: 160, c: [[0, 0, 0.5, 0.9]] },
+  flameBowl: { s: [5.4, 1.15, 5.4], far: 300, c: [[0, 0, 2.6, 1]] },
+  flagMast: { s: [1.7, 8.5, 0.2], far: 500, c: [[0, 0, 0.1, 8]] },
+  stele: { s: [0.9, 1.7, 0.3], far: 200, c: [box(0.9, 0.3, 1.6)] },
+  stoneBall: { s: [0.85, 0.82, 0.85], far: 150, c: [[0, 0, 0.4, 0.8]] },
+  // ---- the harbour front of Ouchy (quay-models.js, places: pipeline/props/quay.json)
+  portalBollard: { s: [0.42, 0.72, 0.36], far: 160, c: [[0, 0, 0.24, 0.72]] },
+  steelBin: { s: [0.47, 1.3, 0.47], far: 160, c: [[0, 0, 0.25, 1.2]] },
+  wingLamp: { s: [1.35, 5.2, 1.25], far: 380, c: [[0, 0, 0.1, 5]] },
+  bannerRed: { s: [0.98, 9.2, 0.26], far: 600, c: [[0, 0, 0.1, 9]] },
+  bannerBlue: { s: [0.98, 9.2, 0.26], far: 600, c: [[0, 0, 0.1, 9]] },
+  monolith: { s: [1.2, 2.75, 0.88], far: 400, c: [box(1.2, 0.88, 2.7)] },
+  tubeLamp: { s: [0.25, 4.1, 0.25], far: 380, c: [[0, 0, 0.13, 4]] },
+  quayMast: { s: [0.14, 7.6, 0.13], far: 420, c: [[0, 0, 0.08, 7]] },
+  flagCube: { s: [1.43, 7.5, 0.95], far: 420, c: [box(0.95, 0.95, 0.52), [0, 0, 0.08, 7]] },
+  discLamp: { s: [1.1, 4.1, 1.1], far: 340, c: [[0, 0, 0.09, 4]] },
+  zoneSign: { s: [0.72, 3, 0.55], far: 220, c: [box(0.72, 0.55, 2.9)] },
+  posterFrame: { s: [1.3, 2.33, 0.5], far: 240, c: [box(1.3, 0.5, 2.3)] },
+  whiteCabinet: { s: [0.98, 2.2, 0.9], far: 240, c: [box(0.95, 0.88, 2.2)] },
+  arcBench: { s: [5.05, 0.47, 0.85], far: 260, c: [[-2.5, -0.15, -0.9, 0.5, 0.47], [-0.9, -0.3, 0.9, 0.35, 0.47], [0.9, -0.15, 2.5, 0.5, 0.47]] },
+  logBench: { s: [2.8, 0.53, 0.54], far: 220, c: [box(2.8, 0.52, 0.5)] },
+  longBench: { s: [5.4, 1, 0.75], far: 280, c: [[-2.7, -0.35, 2.7, 0.2, 0.48], [-2.7, 0.2, 2.7, 0.4, 1]] },
+  logFrame: { s: [2.64, 0.52, 2.54], far: 240, c: [[-1.3, -1.27, 1.3, -0.77, 0.5], [-1.3, 0.77, 1.3, 1.27, 0.5], [-1.27, -0.77, -0.77, 0.77, 0.5], [0.77, -0.77, 1.27, 0.77, 0.5]] },
+  mastRamp: { s: [17.2, 11.8, 4.2], far: 700, big: true, c: [[-8.5, -1.1, 8.5, 1.1, 1.6]] },
+  avenueLamp: { s: [0.3, 10.1, 3.1], far: 480, c: [[0, 0, 0.15, 6]] },
+  avenueLampP: { s: [0.3, 10.1, 4.2], far: 480, c: [[0, 0, 0.15, 6]] },
+  signTree: { s: [1.65, 3.95, 0.07], far: 220, c: [[0, 0, 0.08, 3.6]] },
+  slipRails: { s: [0.64, 0.03, 9.4], far: 160, flat: true, c: [] },
+  portPavilion: { s: [12.4, 4.76, 9.7], far: 700, big: true, c: [[-4.7, -3.3, -0.7, 3.3, 4.6], [-0.7, -3, 5.2, 3, 1.15], ...[2.3, 5.45].flatMap((x) => [-3.55, 3.55].map((z) => [x, z, 0.08, 3.2]))] },
+};
+
+/** Rows of 7 in props.json `park`: kind, x cm, z cm, heading deg, scale x / y / z in %. */
+export function parseParks(data) {
+  const out = [], a = data.park || [], names = data.parkKinds || [];
+  for (let i = 0; i + 7 <= a.length; i += 7) {
+    out.push({ kind: names[a[i]], x: a[i + 1] / 100, z: a[i + 2] / 100, heading: (a[i + 3] * Math.PI) / 180, sx: a[i + 4] / 100, sy: a[i + 5] / 100, sz: a[i + 6] / 100 });
+  }
+  return out;
+}
+
+/** The model's point (u, v) on the map: u along its right-hand axis, v towards its back. */
+export function parkPoint(it, u, v) {
+  const c = Math.cos(it.heading), s = Math.sin(it.heading);
+  return [it.x + u * it.sx * c - v * it.sz * s, it.z + u * it.sx * s + v * it.sz * c];
+}
+
+/** Colliders of one thing: { circle: [x, z, r], h } or { ring: [x, z, …], h }. */
+export function parkSolids(it) {
+  return PARK[it.kind].c.map((q) => {
+    if (q.length === 4) return { circle: [...parkPoint(it, q[0], q[1]), q[2] * Math.max(it.sx, it.sz)], h: q[3] * it.sy };
+    const [x0, z0, x1, z1, h] = q;
+    return { ring: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([u, v]) => parkPoint(it, u, v)), h: h * it.sy };
+  });
+}

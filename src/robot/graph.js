@@ -9,12 +9,14 @@
 //   wayRoute(g, wayIdx, dir), offroad(a, b), densify(points, step), nearestNode, nearestWay
 //
 // Every way a cyclist could use is in: streets, service roads, footways, paths, cycleways, pedestrian
-// ways, steps, the short through-tunnels (w13). Not ridden: other tunnels / indoor ways, elevators, corridors,
+// ways, steps, the short through-tunnels (w13), the subways that are built (w19). Not ridden: other tunnels / indoor ways, elevators, corridors,
 // railway platforms, bus-stop areas. Squares (area=true) are crossed by straight "area" edges between
 // the ways that touch them; dead ends within LINK_DIST of another way get an off-road "link" edge.
 
 export const SKIP_KINDS = new Set(['elevator', 'corridor', 'bus_stop', 'platform']);
 export const LINK_DIST = 12;
+const BESIDE = 3; // m: a mapped way lies at most this far beside the subway built for it
+const WELL_DEEP = 12, PAST_WELL = 3; // m: a stair's floor is looked for this far under the street, and this far in from the end of its way
 
 const BIG_ROADS = new Set(['primary', 'secondary', 'tertiary', 'primary_link', 'secondary_link', 'tertiary_link',
   'residential', 'unclassified', 'living_street', 'busway']);
@@ -79,8 +81,64 @@ export function buildGraph(roads, opts = {}) {
     });
     return on ? ys : null;
   };
+  const wellFloor = (x, z) => {
+    const h = H(x, z);
+    for (let y = h; y > h - WELL_DEEP; y -= 1) if (world.tunnelAt(x, z, y, TU) && TU.id === 'metro:stair') return TU.floor;
+    return null;
+  };
+  // w19: a subway for people on foot (src/world/subways): its way on the floor that is built, between the walls. The way with its own points and
+  // levels, or null where some of it is not built. (Its ends may lie on a stair down to it.)
+  const inSubway = (w) => {
+    if (w.ys || !world?.subways) return null;
+    const pts = [], ys = [], nodes = [], n = w.pts.length / 2;
+    let built = false;
+    const put = (x, z, key) => {
+      const p = world.subwayNear(x, z, BESIDE), y = p ? p.y : wellFloor(x, z);
+      if (y === null) return false;
+      built ||= !!p; pts.push(p?.x ?? x, p?.z ?? z); ys.push(y); nodes.push(key);
+      return true;
+    };
+    for (let i = 0; i < n; i++) {
+      const x = w.pts[2 * i], z = w.pts[2 * i + 1];
+      if (!put(x, z, w.nodes?.[i] ?? `${w.id}:${i}`)) return null;
+      if (i === n - 1) break;
+      const dx = w.pts[2 * i + 2] - x, dz = w.pts[2 * i + 3] - z, m = Math.ceil(Math.hypot(dx, dz) / 1.5);  // (the mapped line cuts corners)
+      for (let k = 1; k < m; k++) if (!put(x + (dx * k) / m, z + (dz * k) / m, `${w.id}:${i}:${k}`)) return null;
+    }
+    return built ? { ...w, indoor: false, pts, ys, nodes: nodes.map((n, i) => below(n, pts[2 * i], pts[2 * i + 1], ys[i])) } : null;
+  };
+  // w19: a stair into a metro station runs down through the ground: its nodes lie on its floor, not on the street over it (the
+  // robot began at the lower end 3 m too high and fell). A node just past the floor's end takes the level of that end.
+  const wellYs = (w) => {
+    if (w.ys || w.bridge || !world?.tunnels?.length || !(w.steps || w.kind === 'steps')) return null;
+    const floor = wellFloor;
+    const n = w.pts.length / 2, P = (i) => [w.pts[2 * i], w.pts[2 * i + 1]];
+    let on = false;
+    const ys = Array.from({ length: n }, (_, i) => {
+      const [x, z] = P(i);
+      let f = floor(x, z);
+      if (f === null && (i === 0 || i === n - 1) && n > 1) {
+        const [bx, bz] = P(i ? n - 2 : 1), L = Math.hypot(bx - x, bz - z);
+        for (let d = 0.5; f === null && d <= Math.min(PAST_WELL, L); d += 0.5) f = floor(x + ((bx - x) / L) * d, z + ((bz - z) / L) * d);
+      }
+      if (f === null || f > H(x, z) - 0.3) return H(x, z);
+      on = true;
+      return f;
+    });
+    return on ? ys : null;
+  };
+  // A platform or hall on street level that shares a node of the map with the subway 3 m under it: a lift or a stair that is not built joins
+  // them, no way for a bicycle (Gare: the robot went on below, against the subway's wall). A stair's own node and a mouth in the open stay one.
+  const onStreet = new Set(), onStairs = new Set();
+  for (const w of roads.ways || []) if (!w.tunnel && !w.area) for (const n of w.nodes || []) (w.steps || w.kind === 'steps' ? onStairs : onStreet).add(n);
+  const below = (n, x, z, y) => {
+    if (!onStreet.has(n) || onStairs.has(n)) return n;
+    for (let a = 0; a < 8; a++) if (Math.abs(H(x + 1.5 * Math.cos((a * Math.PI) / 4), z + 1.5 * Math.sin((a * Math.PI) / 4)) - y) < 1.2) return n;
+    return `${n}:below`;
+  };
   const areaWays = [];
-  for (const w of roads.ways || []) {
+  for (const way of roads.ways || []) {
+    const w = (way.tunnel && inSubway(way)) || way;
     if (exclude && exclude.has(Number(w.id))) { skipped.excluded++; excludedIds.push(w.id); continue; }
     if (SKIP_KINDS.has(w.kind)) { skipped.kind++; continue; }
     if (w.tunnel && !throughTunnel(w)) { skipped.tunnel++; continue; }
@@ -103,7 +161,7 @@ export function buildGraph(roads, opts = {}) {
     const idx = ways.length;
     const m = idxs.length;
     const pts = new Float64Array(2 * m), nIdx = new Int32Array(m), segLen = new Float32Array(m - 1);
-    const level = w.ys ?? roofYs(w), ys = level ? new Float32Array(m) : null;
+    const level = w.ys ?? roofYs(w) ?? wellYs(w), ys = level ? new Float32Array(m) : null;
     for (let k = 0; k < m; k++) {
       const i = idxs[k];
       pts[2 * k] = w.pts[2 * i]; pts[2 * k + 1] = w.pts[2 * i + 1];
@@ -149,7 +207,7 @@ export function buildGraph(roads, opts = {}) {
       if (len < 2) continue;
       let ok = true;
       for (const t of [0.25, 0.5, 0.75]) if (!pointInRing(A.x + (B.x - A.x) * t, A.z + (B.z - A.z) * t, ring)) { ok = false; break; }
-      if (ok && world && blocked(world, A, B, H)) ok = false;
+      if (ok && world && (blocked(world, A, B, H) || narrow(world, A, B, H))) ok = false;
       if (ok) addEdge(J[a], J[b], len, { way: -1, seg: -1, kind: 'area', area: aIdx });
     }
   }
@@ -168,8 +226,10 @@ export function buildGraph(roads, opts = {}) {
   let links = 0;
   const wayOfNode = new Map();
   for (const w of ways) for (const ni of w.nodes) { if (!wayOfNode.has(ni)) wayOfNode.set(ni, new Set()); wayOfNode.get(ni).add(w.idx); }
+  const under = (i) => !!world?.inOwn?.(nodes[i].x, nodes[i].z, nodeY(i) + 0.05);   // (w19: no short cut through the wall of a subway)
   for (let i = 0; i < nodes.length; i++) {
     const p = nodes[i];
+    if (under(i)) continue;
     const nb = new Set(p.adj.map((e) => e.to));
     if (nb.size > 1) continue;
     const mine = wayOfNode.get(i) || new Set();
@@ -181,6 +241,7 @@ export function buildGraph(roads, opts = {}) {
       if (d >= bd || d < 0.5) return;
       const theirs = wayOfNode.get(j);
       if (theirs) for (const w of theirs) if (mine.has(w)) return;
+      if (under(j)) return;
       if (Math.abs(nodeY(i) - nodeY(j)) > 0.5 * d + 0.6) return; // not across a wall / bridge level
       best = j; bd = d;
     });
@@ -280,6 +341,15 @@ function blocked(world, A, B, H) {
   const y = Math.min(Number.isFinite(A.y) ? A.y : H(A.x, A.z), Number.isFinite(B.y) ? B.y : H(B.x, B.z));
   const hit = world.raycast(A.x, A.z, dx, dz, len, y + 0.2);
   return !!hit;
+}
+
+/** Does a wall stand less than a bike's width beside the straight line A–B, away from its ends? (A square's outline cuts a house's corner.) */
+function narrow(world, A, B, H) {
+  const dx = B.x - A.x, dz = B.z - A.z, len = Math.hypot(dx, dz);
+  if (len < 3) return false;
+  const ux = dx / len, uz = dz / len;
+  const at = (d, s) => { const x = A.x + ux * d - uz * s, z = A.z + uz * d + ux * s; return { x, z, y: H(x, z) }; };
+  return [-0.6, 0.6].some((s) => blocked(world, at(1, s), at(len - 1, s), H));
 }
 
 export function pointInRing(x, z, ring) {

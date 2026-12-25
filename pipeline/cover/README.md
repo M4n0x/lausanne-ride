@@ -1,0 +1,47 @@
+# Ground cover: lawns, beds, gravel, earth, asphalt and paving off the streets
+
+What covers the ground, as clean outlines. `cover.bin.gz` (measured, committed) is the result; the game paints it round the camera
+(`src/world/terrain/cover.js`), the ground shader and the blades of grass read that picture.
+
+```sh
+node pipeline/cover/install.mjs      # every rebuild: cover.bin.gz -> public/data/terrain/, data-raw/grass/cover.bin (before the grass step)
+```
+
+Measuring anew (needs the laser points sorted by cell and the 10 cm photos, about 3 min in all; `COVER_SRC` = their folder, `COVER_WORK` = an empty one):
+
+```sh
+.venv/bin/python pipeline/cover/features.py      # photo and laser on one 0.25 m grid (parts side by side: features.py 0 3, 1 3, 2 3)
+node pipeline/cover/surfaces.mjs $COVER_WORK     # what the roads layer draws
+.venv/bin/python pipeline/cover/known.py         # streets, squares, houses, tracks, water, areas of the map, height over the ground
+.venv/bin/python pipeline/cover/train.py         # only when the inputs change: weights.json
+.venv/bin/python pipeline/cover/label.py         # the class of every cell, then no scraps
+.venv/bin/python pipeline/cover/trace.py         # outlines -> cover.bin.gz, lawns.json (lawns in paved squares: build_roads.py cuts them out)
+```
+
+How a cell gets its class (`label.py`):
+
+- A small model learned from the surfaces the map names: colour and grain of the photo, brightness and roughness of the laser's ground points.
+- Green is alive: neither asphalt nor gravel. In deep shade and under crowns the photo says little. There the laser counts, one-sided: a crown only
+  takes light away, so bright ground is lawn, and rough ground is no asphalt. What is still unsure follows the open ground 4 m round it.
+- The mapped areas (grass, park, playground, parking ...) shift the balance, they decide nothing alone.
+- The green of a crown is no lawn. On a square, and within 8 m of a pedestrian street, its paving runs on under the trees. Elsewhere the ways
+  under the same crowns are the yardstick: ground as dim and as even as they are is paving or gravel, brighter ground is lawn.
+- A crown with lawn round it stands on that lawn; closed crowns have earth and leaves under them. In a park the ground under them is lawn. Knee to chest high green is a planted bed.
+- Strips under 1.25 m between green and asphalt are mixed pixels of the photo and go; so do pieces under a few square metres (`MIN_AREA`).
+- Every class goes on for 1.25 m under streets and houses: no gap when a kerb stands a little further back.
+
+`gardens.json` holds gardens and beds measured by hand (paths, beds in rows, hedges): `garden.py` turns them into beds, low box hedges and roses.
+
+`tops.json` (made by `tops.py`) holds what lies on gardens and car parks over garages: the measuring took them for houses. `drawn.mjs` puts it on top like the next one.
+
+`drives.json`: asphalt under crowns that the model took for lawn. Of 81 streets and drives that end at green ground with asphalt beyond, the laser has level, even ground as dim
+as the street right across the gap at one only (Chemin de la Source, 8 m; checked on the photo): one of its kind, so drawn by hand and not a rule.
+
+`painted.json`: ground painted in a colour of its own (the terrace with the round seats beside the stairs to the Place de l'Europe).
+
+`riponne.json`: the Place de la Riponne since summer 2025: the painting "Affleurer" (bands and circles), gravel, the garden behind the paling. Traced on street photos of 30 January 2026 laid flat; `guess: 1` marks what no photo shows. The first piece paves over the lawns and hedges of 2023; `pipeline/roads/build_roads.py` lays the slabs there and `src/world/roads/index.js` paints them from the cover picture.
+
+`theatre.json` holds the gardens along the Avenue du Théâtre, drawn by hand on the photo: outlines (`drawn.mjs` cuts them at the 125 m squares and puts
+them on top of the measured ones, the last piece on a spot wins), bushes (x, z, height, width) and clipped hedges (`garden.py`). The heights of the
+bushes on the two banks under the trees are estimated from street photos: no survey sees them. The square they lie on (`GARDENS` in
+`pipeline/roads/parks_theatre.py`) is no longer drawn as slabs.

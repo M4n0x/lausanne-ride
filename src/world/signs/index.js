@@ -18,7 +18,8 @@
 // Hidden buildings (ARCHITECTURE §5.6): signs on a building in ctx.hiddenBuildings / ctx.hiddenBuildingParts are left
 // out (except those placed on the hero's own walls, flag 2); the meshes are rebuilt when the hide state changes
 // (also checked in update(): two counts per frame).
-import { slice } from '../../core/slice.js';
+import { run, slice } from '../../core/slice.js';
+import { pieces, runSteps } from '../../core/tiles.js';
 import { parseSigns, buildArrays, hiddenSigns } from './format.js';
 import { isHiddenAt, partsById } from '../buildings/hide.js';
 
@@ -139,16 +140,15 @@ function build(THREE, ctx, root, meta, data, atlases, stats) {
   const meshes = [];
   const mats = { main: material(THREE, atlases, false), lit: material(THREE, atlases, true) };
   let nHidden = -1, nParts = -1;   // hide state seen by the last build (no per-frame allocation to compare)
+  let turn = 0;
+  const clear = () => { for (const m of meshes) { m.geometry.dispose(); m.parent?.removeFromParent(); } meshes.length = 0; };
   const make = (c) => {
-    for (const m of meshes) { m.geometry.dispose(); root.remove(m); }
-    meshes.length = 0;
-    stats.triangles = 0;
-    const drop = hiddenSigns(data, c.hiddenBuildings, partsById(c.hiddenBuildingParts), isHiddenAt);
+    const drop = hiddenSigns(data, c.hiddenBuildings, partsById(c.hiddenBuildingParts, true), isHiddenAt);
     stats.hidden = drop.reduce((a, b) => a + b, 0);
     nHidden = c.hiddenBuildings?.size ?? 0; nParts = c.hiddenBuildingParts?.length ?? 0;
     addMeshes(buildArrays(meta, data, drop));
   };
-  const addMeshes = (arr) => { for (const [key, lit] of [['main', false], ['lit', true]]) {
+  const addMeshes = async (arr) => { const mine = ++turn, made = []; for (const [key, lit] of [['main', false], ['lit', true]]) {
     const a = arr[key];
     if (!a.index.length) continue;
     const mesh = new THREE.Mesh(geometry(THREE, a), mats[key]);
@@ -157,10 +157,13 @@ function build(THREE, ctx, root, meta, data, atlases, stats) {
     mesh.castShadow = false;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
-    root.add(mesh);
-    meshes.push(mesh);
-    stats.triangles += a.index.length / 3;
-  } };
+    made.push(pieces(THREE, mesh, await run(runSteps(THREE, mesh.geometry, 800))));   // (w19: every sign of the town was in every picture)
+    if (mine !== turn) { for (const t of made) for (const m of t.children) m.geometry.dispose(); return; }
+  }
+    clear();
+    stats.triangles = 0;
+    for (const t of made) { root.add(t); meshes.push(...t.children); stats.triangles += t.children[0].geometry.index.count / 3; }
+  };
   make(ctx);
   stats.signs = data.n;
   stats.elems = data.ne;
@@ -173,7 +176,7 @@ function build(THREE, ctx, root, meta, data, atlases, stats) {
     dispose() {
       if (typeof off === 'function') off();
       if (typeof offHidden === 'function') offHidden();
-      for (const m of meshes) { m.geometry.dispose(); root.remove(m); }
+      turn++; clear();
       mats.main.dispose(); mats.lit.dispose();
       atlases.tex.dispose(); atlases.logos.dispose();
     },

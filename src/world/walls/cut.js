@@ -15,6 +15,7 @@
 //   cell = { k: grid cell, n: number of lines, L: [a, b, c]*n (a·fx + b·fz + c > 0 = bit set), H: per bit mask, the
 //            offset of the piece's corner heights in `h` (−1: no such piece), h: [A, B, C, D]* }
 import { COPING, FLUSH } from './format.js';
+import { frontCell } from './fronts.js';
 
 const INSET = 0.03;        // m: the cut runs this far behind the face, so the ground meets the wall itself
 const BURIED = 0.4;        // m: the data's base is this far under the ground at the foot (pipeline/walls/build.py)
@@ -27,6 +28,7 @@ const EASY = 0.2;          // m over a cell: a step riders don't feel
 const TRACK = 3.2;         // m: ground this close to a metro track is never filled above its rails
 const TOOTH = 0.25;        // m: smaller differences are the ground's own
 const CLIFF = 4.0;         // m: ground this far over a tunnel's headwall is the hill behind it and keeps its height
+const ON_TOP = 0.3;        // m over a tunnel's ceiling: a wall from there up stands on the ground above it and cuts that
 const OTHER = 1.5;         // m: from this height on the two sides of a wall are told apart by their level as well
 const MIN_INSIDE = 0.1;    // m of wall inside the cell it ends in, for that cell to be cut
 const MAX_LINES = 5;       // cut lines per cell
@@ -51,15 +53,32 @@ RING.splice(0, RING.length, ...RING.flat());
  *  the opening as spikes of ivy), not barrels or guards round a stairwell. */
 export const holdsGround = (w) => w.kind !== 'barrel' && !w.guard;
 
+/** The points of a wall as far as the ground is cut along it. A cut runs on to the edge of the cell the wall ends in, up to 2.8 m: where a
+ *  stair or a path leads past that end, the step lay across it. `ease` [m at the first point, m at the last] stops the cut before
+ *  (pipeline/walls/build.py `ease_ends`); the ground there keeps the slope the bake gave the way. */
+function shortened(w) {
+  if (!w.ease) return w.pts;
+  const cut = (pts, d) => {
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = pts[k], b = pts[k + 1], L = Math.hypot(b.x - a.x, b.z - a.z);
+      if (d < L - 0.05) { const t = d / L; return [{ ...a, x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), yb: lerp(a.yb, b.yb, t), yt: lerp(a.yt, b.yt, t) }, ...pts.slice(k + 1)]; }
+      d -= L;
+    }
+    return [];
+  };
+  return cut(cut(w.pts, w.ease[0]).reverse(), w.ease[1]).reverse();
+}
+
 /** Segments of all walls with a hash for "nearest wall" and "is a wall between" queries. */
 function indexWalls(walls) {
   const segs = [], grid = new Map(), cross = new Map();
   const put = (m, key, id) => { const l = m.get(key); if (l) l.push(id); else m.set(key, [id]); };
   walls.forEach((w, n) => {
-    if (!holdsGround(w)) return;
+    const P = holdsGround(w) ? shortened(w) : [];
+    if (P.length < 2) return;
     const along = [0];                                   // m from the wall's start, per point
-    for (let k = 1; k < w.pts.length; k++) along.push(along[k - 1] + Math.hypot(w.pts[k].x - w.pts[k - 1].x, w.pts[k].z - w.pts[k - 1].z));
-    const P = w.pts, lift = w.kind === 'drop' || w.railed ? PARAPET : w.flush ? -FLUSH : COPING + 0.03, mouth = w.kind === 'portal';
+    for (let k = 1; k < P.length; k++) along.push(along[k - 1] + Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z));
+    const lift = w.kind === 'drop' || w.railed ? PARAPET : w.flush ? -FLUSH : COPING + 0.03, mouth = w.kind === 'portal';
     for (let k = 0; k + 1 < P.length; k++) {
       const a = P[k], b = P[k + 1];
       const ax = a.x - a.nx * INSET, az = a.z - a.nz * INSET, bx = b.x - b.nx * INSET, bz = b.z - b.nz * INSET;
@@ -100,18 +119,19 @@ function toSeg(s, x, z, out) {
   return out;
 }
 
-/** → (x, z) => is it over a through-tunnel (past the ground its headwalls hold back)? */
+/** → (x, z, foot) => is it over a through-tunnel (past the ground its headwalls hold back)? Not for a wall whose foot stands on top of it (w19). */
 function tunnelZones(walls) {
-  const zones = []; // [x, z, ux, uz, half width, from, to] with u along the tunnel
+  const zones = []; // [x, z, ux, uz, half width, from, to, ceiling] with u along the tunnel
   for (const w of walls) {
     if (w.kind !== 'barrel') continue;
     for (let k = 0, n = w.pts.length - 1; k < n; k++) {
       const p = w.pts[k], r = w.pts[k + 1], L = Math.hypot(r.x - p.x, r.z - p.z);
-      zones.push([p.x, p.z, (r.x - p.x) / L, (r.z - p.z) / L, (w.open?.[0] ?? 7) / 2 + 1, k === 0 ? REACH : 0, k === n - 1 ? L - REACH : L]);
+      zones.push([p.x, p.z, (r.x - p.x) / L, (r.z - p.z) / L, (w.open?.[0] ?? 7) / 2 + 1, k === 0 ? REACH : 0, k === n - 1 ? L - REACH : L, Math.max(p.yt, r.yt)]);
     }
   }
-  return (x, z) => {
-    for (const [cx, cz, ux, uz, hw, t0, t1] of zones) {
+  return (x, z, foot = -Infinity) => {
+    for (const [cx, cz, ux, uz, hw, t0, t1, ceiling] of zones) {
+      if (foot > ceiling + ON_TOP) continue;
       const dx = x - cx, dz = z - cz, t = dx * ux + dz * uz;
       if (t >= t0 && t <= t1 && Math.abs(dz * ux - dx * uz) <= hw) return true;
     }
@@ -136,7 +156,7 @@ function cellLines({ cols, rows, res, x0, z0 }, segs, inTunnel) {
         t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
       }
       const len = (t1 - t0) * s.L;
-      if (!(len > 1e-4) || inTunnel(x0 + (i + 0.5) * res, z0 + (j + 0.5) * res)) continue;
+      if (!(len > 1e-4) || inTunnel(x0 + (i + 0.5) * res, z0 + (j + 0.5) * res, Math.min(s.a.yb, s.b.yb) + BURIED)) continue;
       const k = j * cols + i, a = s.nx, b = s.nz, c = -(a * (gx - i) + b * (gz - j));
       let l = lines.get(k);
       if (!l) lines.set(k, (l = []));
@@ -181,15 +201,15 @@ function trackLevels(tracks) {
 }
 
 /** The part that needs no heights (done while they download). `grid`: { cols, rows, res, x0, z0 }; `tracks`: the
- *  metro's [{ pts: [x, z, y, …] }], which no filled ground may cover. */
-export function prepareWallCuts(grid, walls, tracks = []) {
+ *  metro's [{ pts: [x, z, y, …] }], which no filled ground may cover; `fronts`: cells before houses, of parseFronts(). */
+export function prepareWallCuts(grid, walls, tracks = [], fronts = []) {
   const ix = indexWalls(walls), inTunnel = tunnelZones(walls);
-  return { ...ix, inTunnel, railAt: trackLevels(tracks), lines: cellLines(grid, ix.segs, inTunnel) };
+  return { ...ix, inTunnel, fronts, railAt: trackLevels(tracks), lines: cellLines(grid, ix.segs, inTunnel) };
 }
 
 export function buildWallCuts(hf, prepared) {
   const { cols, rows, res, x0, z0, data } = hf;
-  const { segs, at, cross, lines, inTunnel, railAt } = prepared;
+  const { segs, at, cross, lines, inTunnel, railAt, fronts = [] } = prepared;
   const q = {}, floor = hf.lakeLevel + 0.3; // never moves the shoreline
   const nearest = (x, z, out, wall = -1) => {
     out.seg = null; out.dist = Infinity;
@@ -386,6 +406,7 @@ export function buildWallCuts(hf, prepared) {
     const n = cells[cells.length - 1].ls.length;
     if (n > 1) more += 3 * n + 5 * (1 << n);
   }
+  for (const f of fronts) if (index[f.k] === 0 && cells.length < 65000) index[f.k] = cells.push({ k: f.k, front: f }) + 1; // (w19: no wall runs through these)
   const base = cells.length * SLOT, buf = new Float32Array(base + more);
   cells.forEach((c, q) => { buf[q * SLOT + 12] = data[c.k + 1]; });
   for (const { k } of cells) for (const d of [-cols - 1, -cols, -cols + 1, -1, 1, cols - 1, cols, cols + 1]) if (index[k + d] === 0) index[k + d] = 1;
@@ -404,6 +425,11 @@ export function buildWallCuts(hf, prepared) {
   const build = (num) => {
     const made = cells[num];
     if (made.n) return made;
+    if (made.front) {
+      const cell = frontCell(made.front, data, cols);
+      pack(buf, num * SLOT, 0, cell, cell.H[0] < 0 ? [0, 0] : cell.H);
+      return (cells[num] = cell);
+    }
     const { k, ls } = made, i = k % cols, j = (k - i) / cols, n = ls.length, L = [];
     for (const l of ls) L.push(l.a, l.b, l.c);
     const cell = { k, n, L, H: new Int8Array(1 << n).fill(-1), h: [], R: null, ls };

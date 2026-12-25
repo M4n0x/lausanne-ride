@@ -1,4 +1,4 @@
-// m2 station entrances (w14): doors in façades, concrete edicules, lift kiosks, the Grancy station building, the Ours
+// m2 station entrances (w14, w19): doors in façades, concrete edicules, lift kiosks, station houses (Grancy, Jordils, CHUV), the Ours
 // hall, and the open stairs / ramps cut into the ground. Data: metro.json `entrances`, `stairwells` (pipeline/metro/
 // build.py, one hand-checked record per entrance). Node-safe: the frames are shared with colliders.js and the tests.
 // Photos: README.md of pipeline/metro. Forward (heading) always points out of the door, towards the rider.
@@ -78,10 +78,12 @@ export function meshTotem(B, T, y, tile, sign) {
 }
 
 /** a sign band on a vertical plane: P(a, d, y) frame, centre a0, front at d */
-function band(B, P, tile, key, a0, d, y, w, h, emit = 0.7) {
+function band(B, P, tile, key, a0, d, y, w, h, emit = 0.7, glass = 0) {
   if (!tile?.wide || !key) return;
   // (seen from the front, +a is on the left)
   B.quad(P(a0 + w / 2, d, y), P(a0 - w / 2, d, y), P(a0 - w / 2, d, y + h), P(a0 + w / 2, d, y + h), [1, 1, 1], [0.35, 0, 0, emit], tile.wide(key));
+  // on glass one sees it from behind too: a second band `glass` m further in that reads the right way round there (QA 12)
+  if (glass) B.quad(P(a0 - w / 2, d - glass, y), P(a0 + w / 2, d - glass, y), P(a0 + w / 2, d - glass, y + h), P(a0 - w / 2, d - glass, y + h), [1, 1, 1], [0.35, 0, 0, emit], tile.wide(key));
 }
 
 /** glazed double doors, W wide, in the plane d: lit hall behind dark mullions */
@@ -147,25 +149,36 @@ function lift(B, G, e, tile, y) {
     for (const sd of [-1, 1]) { const w = (W - 1.7) / 2; if (w > 0.05) box(sd * (0.85 + w / 2), f - 0.08, y, w, 0.16, 2.95, WHITE, PAINT); }
     shaft(0);
     box(0, 0, y + 2.3, W - 0.2, D - 0.2, 0.1, STEEL, METAL);
-    G.box(...((q) => [q[0], y + 2.35, q[1]])(F.at(0, 0)), F.h, W - 0.06, D - 0.06, 0.85, GLASS, GL);
-    for (const a of [-1, 1]) for (const d of [-1, 1]) B.bar(P(a * (W / 2 - 0.1), d * (f - 0.1), y + 2.3), P(a * (W / 2 - 0.1), d * (f - 0.1), y + 3.2), 0.05, DARK, STEELM);
-    box(0, 0.25, y + 3.2, W + 0.6, D + 0.9, 0.7, WHITE, PAINT, { bottom: true });
-    band(B, P, tile, e.band, 0, f + 0.03, y + 2.56, Math.min(W - 0.2, 2.7), 0.34);
+    const yr = (e.roof ?? y + 3.9) - 0.7; // underside of the roof
+    G.box(...((q) => [q[0], y + 2.35, q[1]])(F.at(0, 0)), F.h, W - 0.06, D - 0.06, yr - y - 2.35, GLASS, GL);
+    for (const a of [-1, 1]) for (const d of [-1, 1]) B.bar(P(a * (W / 2 - 0.1), d * (f - 0.1), y + 2.3), P(a * (W / 2 - 0.1), d * (f - 0.1), yr), 0.05, DARK, STEELM);
+    box(0, 0.25, yr, W + 0.6, D + 0.9, 0.7, WHITE, PAINT, { bottom: true });
+    band(B, P, tile, e.band, 0, f + 0.03, y + 2.56, Math.min(W - 0.2, 2.7), 0.34, 0.7, 0.02);
     return;
   }
   // Bessières (photo Lausanne-Bessières-métro-a): a glass box with two steel lift fronts, a map case between them
   // and a thin tilted steel canopy through the glass at door height
-  G.box(...((q) => [q[0], y, q[1]])(F.at(0, 0)), F.h, W, D, 4.5, GLASS, GL);
-  for (const a of two ? [-W / 2, -W / 6, W / 6, W / 2] : [-W / 2, W / 2]) for (const d of [-f, f]) B.bar(P(a, d, y), P(a, d, y + 4.5), 0.045, STEEL, METAL);
-  for (const yy of [2.7, 4.5]) {
+  const top = (e.roof ?? y + 4.5) - y;
+  G.box(...((q) => [q[0], y, q[1]])(F.at(0, 0)), F.h, W, D, top, GLASS, GL);
+  for (const a of two ? [-W / 2, -W / 6, W / 6, W / 2] : [-W / 2, W / 2]) for (const d of [-f, f]) B.bar(P(a, d, y), P(a, d, y + top), 0.045, STEEL, METAL);
+  for (const yy of [2.7, top]) {
     for (const d of [-f, f]) B.bar(P(-W / 2, d, y + yy), P(W / 2, d, y + yy), 0.045, STEEL, METAL);
     for (const a of [-W / 2, W / 2]) B.bar(P(a, -f, y + yy), P(a, f, y + yy), 0.045, STEEL, METAL);
   }
-  for (const a of two ? [-1.3, 1.3] : [0]) { shaft(a); box(a, -0.2, y, 1.6, D - 0.6, 2.4, [0.2, 0.22, 0.22], PAINT); band(B, P, tile, e.band, a, f + 0.05, y + 2.62, 1.75, 0.22); }
+  for (const a of two ? [-1.3, 1.3] : [0]) { shaft(a); box(a, -0.2, y, 1.6, D - 0.6, 2.4, [0.2, 0.22, 0.22], PAINT); band(B, P, tile, e.band, a, f + 0.05, y + 2.62, 1.75, 0.22, 0.7, 0.02); }
   if (two) {
     const Y = y + 0.75;
     box(0, f + 0.05, Y, 0.86, 0.08, 1.3, [0.05, 0.07, 0.35], PAINT, { bottom: true });
     B.quad(P(-0.36, f + 0.095, Y + 0.07), P(0.36, f + 0.095, Y + 0.07), P(0.36, f + 0.095, Y + 1.15), P(-0.36, f + 0.095, Y + 1.15), [0.75, 0.76, 0.74], [0.3, 0, 0, 0.25]);
+  }
+  if (e.low) { // Bessières, laser and photo: glass panes at 3 m round the front, white slats beyond the box at one end and behind
+    const [a0, a1, d0, d1, yl] = e.low, half = W / 2, s = a1 > -a0 ? 1 : -1, end = s > 0 ? a1 : a0;
+    G.quad(P(-half, f, yl), P(half, f, yl), P(half, d1, yl), P(-half, d1, yl), GLASS, GL);
+    for (let k = 0; k <= 4; k++) { const a = -half + (k * W) / 4; B.bar(P(a, f, yl), P(a, d1, yl), 0.03, STEEL, METAL); }
+    B.bar(P(a0, d1, yl), P(a1, d1, yl), 0.05, STEEL, METAL); B.bar(P(end, d0, yl), P(end, d1, yl), 0.05, STEEL, METAL);
+    const n = Math.round((d1 - d0) / 0.42);
+    for (let k = 0; k < n; k++) { const d = d0 + ((k + 0.5) * (d1 - d0)) / n; box((s * half + end) / 2, d, yl - 0.03, Math.abs(end - s * half), 0.24, 0.05, WHITE, PAINT, { bottom: true }); }
+    return;
   }
   const cw = W / 2 + 0.8, c0 = f - 0.3, c1 = f + 1.2, yl = y + 2.92, yr = y + 3.35;
   for (const t of [0, 0.07]) B.quad(P(-cw, c0, yl + t), P(cw, c0, yr + t), P(cw, c1, yr + t), P(-cw, c1, yl + t), STEEL, METAL);
@@ -198,18 +211,27 @@ function ears(R) {
   T.push(I);
   return T;
 }
+/** y0, y1: heights, or (x, z) => height for a roof that slopes */
 function slab(B, R, y0, y1, col, rm, topCol = col, topRm = rm) {
-  for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length]; B.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], col, rm); }
+  const lo = typeof y0 === 'function' ? y0 : () => y0, hi = typeof y1 === 'function' ? y1 : () => y1;
+  const L = R.map((p) => [p[0], lo(p[0], p[1]), p[1]]), U = R.map((p) => [p[0], hi(p[0], p[1]), p[1]]);
+  for (let i = 0; i < R.length; i++) { const k = (i + 1) % R.length; B.quad(L[i], L[k], U[k], U[i], col, rm); }
   for (const [a, b, c] of ears(R)) {
-    B.quad([R[a][0], y1, R[a][1]], [R[b][0], y1, R[b][1]], [R[c][0], y1, R[c][1]], [R[c][0], y1, R[c][1]], topCol, topRm);
-    B.quad([R[a][0], y0, R[a][1]], [R[c][0], y0, R[c][1]], [R[b][0], y0, R[b][1]], [R[b][0], y0, R[b][1]], col, rm);
+    B.quad(U[a], U[b], U[c], U[c], topCol, topRm);
+    B.quad(L[a], L[c], L[b], L[b], col, rm);
   }
 }
 
-/** Grancy (photo Entree-station-metro-m2-grancy): glass walls to the ground under a thick pale roof edge, sedum on top */
+/** top of the roof of a station or shelter at (x, z), as measured: `roof` = [height at the entry's x, z, rise per m east, per m south] */
+export function roofTop(e, x, z) { const [c, gx, gz] = e.roof; return c + gx * (x - e.x) + gz * (z - e.z); }
+
+const DECKS = { sedum: [[0.16, 0.19, 0.07], CONCM], white: [[0.66, 0.65, 0.61], CONCM], dark: [[0.07, 0.085, 0.1], [0.25, 0.1, 0.1, 0]] };
+
+/** A house of its own: Grancy (photo Entree-station-metro-m2-grancy) glass walls to the ground under a thick pale roof edge, a glass strip
+ *  between beds of sedum on top; Jordils white walls; CHUV a glass front under a dark flat roof */
 function station(B, G, e, H, holes) {
-  const R = ccw(e.ring), ys = R.map((p) => H(p[0], p[1]) ?? e.y);
-  const yt = e.y + e.top;
+  const R = ccw(e.ring), ys = R.map((p) => H(p[0], p[1]) ?? e.y), T = e.thick ?? 0.75, over = e.over ?? 0.7;
+  const top = (x, z) => roofTop(e, x, z), under = (x, z) => top(x, z) - T;
   for (let i = 0; i < R.length; i++) {
     const p = R[i], q = R[(i + 1) % R.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(L / 2.4));
     for (let k = 0; k < n; k++) {
@@ -217,18 +239,33 @@ function station(B, G, e, H, holes) {
       let ga = (H(...a) ?? ys[i]) - 0.8, gb = (H(...b) ?? ys[i]) - 0.8;
       // no glass across the track mouth under the building
       for (const h of holes ?? []) if (h.glass && Math.hypot((a[0] + b[0]) / 2 - h.a[0], (a[1] + b[1]) / 2 - h.a[1]) < h.w / 2 + 1) { ga = Math.max(ga, h.glass); gb = Math.max(gb, h.glass); }
-      if (Math.min(ga, gb) > yt) continue;
-      B.quad([a[0], ga, a[1]], [b[0], gb, b[1]], [b[0], yt, b[1]], [a[0], yt, a[1]], [0.018, 0.034, 0.034], [0.06, 0, 0, 0.05]);
+      const ta = under(...a), tb = under(...b);
+      if (Math.min(ga, gb) > Math.min(ta, tb)) continue;
+      if (e.side === 'white') { B.quad([a[0], ga, a[1]], [b[0], gb, b[1]], [b[0], tb, b[1]], [a[0], ta, a[1]], WHITE, PAINT); continue; }
+      B.quad([a[0], ga, a[1]], [b[0], gb, b[1]], [b[0], tb, b[1]], [a[0], ta, a[1]], [0.018, 0.034, 0.034], [0.06, 0, 0, 0.05]);
       B.quad([a[0], ga, a[1]], [b[0], gb, b[1]], [b[0], gb + 0.95, b[1]], [a[0], ga + 0.95, a[1]], CONC, CONCM);
-      B.bar([a[0], ga, a[1]], [a[0], yt, a[1]], 0.05, STEEL, STEELM);
+      B.bar([a[0], ga, a[1]], [a[0], ta, a[1]], 0.05, STEEL, STEELM);
     }
   }
-  slab(B, grow(R, 0.7), yt, yt + 0.75, WHITE, PAINT, [0.16, 0.19, 0.07], CONCM);
+  const [deck, rm] = DECKS[e.deck ?? 'sedum'], edge = grow(R, over);
+  slab(B, edge, under, top, WHITE, PAINT, deck, rm);
+  if (e.deck) { // a raised rim round a flat roof
+    for (let i = 0; i < edge.length; i++) { const p = edge[i], q = edge[(i + 1) % edge.length]; B.bar([p[0], top(...p) - 0.02, p[1]], [q[0], top(...q) - 0.02, q[1]], 0.07, WHITE, PAINT); }
+    return;
+  }
+  // (photo) the middle of the roof is a band of glass, 7 m wide, the beds beside it lie between white beams
+  const F = frameOf(e), at = (a, d, h = 0.03) => { const [x, z] = F.at(a, d); return [x, top(x, z) + h, z]; };
+  const inside = (a, d) => { const [x, z] = F.at(a, d); let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][1] > z) !== (R[j][1] > z) && x < ((R[j][0] - R[i][0]) * (z - R[i][1])) / (R[j][1] - R[i][1]) + R[i][0]) c = !c; return c; };
+  for (let a = -24; a < 24; a += 1.5) if (inside(a + 0.1, 0) && inside(a + 1.4, 0)) {
+    B.quad(at(a, -3.5), at(a + 1.5, -3.5), at(a + 1.5, 3.5), at(a, 3.5), [0.1, 0.12, 0.13], [0.2, 0.2, 0.1, 0]);
+    B.bar(at(a, -3.5), at(a, 3.5), 0.03, STEEL, METAL);
+  }
+  for (let a = -14.4; a < 15; a += 3.6) for (const s of [-1, 1]) if (inside(a, s * 5.2)) B.bar(at(a, s * 3.5), at(a, s * 6.4), 0.12, WHITE, PAINT);
 }
 
-/** Ours: a flat roof over two lifts between the stop and the pavement; one walks (or rides) through */
+/** Ours: a flat roof over two lifts between the stop and the pavement; one walks (or rides) through. Jordils: over one lift */
 export function shelterPosts(e) {
-  const R = e.ring, n = 5, out = [];
+  const R = e.ring, n = e.posts ?? 5, out = [];
   for (const [p, q] of [[R[1], R[2]], [R[0], R[3]]]) for (let k = 0; k <= n; k++) {
     const t = (k + 0.1 * (k === 0 ? 1 : k === n ? -1 : 0)) / n;
     const cx = (R[0][0] + R[2][0]) / 2, cz = (R[0][1] + R[2][1]) / 2, x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t, l = Math.hypot(cx - x, cz - z);
@@ -236,9 +273,11 @@ export function shelterPosts(e) {
   }
   return out;
 }
-export function shelterLifts(e) { return e.lifts.map(([x, z], i) => ({ x, z, heading: (e.heading ?? 0) + (i ? Math.PI / 2 : -Math.PI / 2), size: [2.6, 2.4] })); }
+/** posts of the canopy beside the hall [x, z] */
+export function awningPosts(e) { if (!e.awning) return []; const [, , c, d] = e.awning; return [0, 1, 2, 3].map((k) => [d[0] + ((c[0] - d[0]) * k) / 3, d[1] + ((c[1] - d[1]) * k) / 3]); }
+export function shelterLifts(e) { return e.lifts.map(([x, z, turn], i) => ({ x, z, heading: (e.heading ?? 0) + (turn ?? (i ? Math.PI / 2 : -Math.PI / 2)), size: [2.6, 2.4] })); }
 function shelter(B, G, e, H, tile) {
-  const yt = e.y + e.top, R = ccw(e.ring);
+  const yt = roofTop(e, e.x, e.z) - 0.55, R = ccw(e.ring);
   slab(B, grow(R, 0.3), yt, yt + 0.55, WHITE, PAINT, [0.3, 0.3, 0.29], CONCM);
   slab(B, grow(R, -0.8), yt - 0.03, yt - 0.01, [0.9, 0.88, 0.8], [0.4, 0, 0, 0.35]); // lit ceiling
   for (const [x, z] of shelterPosts(e)) { const g = H(x, z) ?? e.y; B.bar([x, g - 0.3, z], [x, yt, z], 0.07, STEEL, METAL); }
@@ -250,7 +289,17 @@ function shelter(B, G, e, H, tile) {
     G.box(l.x, y, l.z, l.heading, W, D, yt - y, GLASS, GL);
     B.quad(P(-0.85, D / 2 + 0.02, y), P(0.85, D / 2 + 0.02, y), P(0.85, D / 2 + 0.02, y + 2.5), P(-0.85, D / 2 + 0.02, y + 2.5), STEEL, METAL);
     for (const s of [-0.29, 0.29]) B.quad(P(s - 0.27, D / 2 + 0.04, y + 0.05), P(s + 0.27, D / 2 + 0.04, y + 0.05), P(s + 0.27, D / 2 + 0.04, y + 2.12), P(s - 0.27, D / 2 + 0.04, y + 2.12), TEAL, [0.1, 0, 0, 0.12]);
-    band(B, P, tile, e.band, 0, D / 2 + 0.05, y + 2.55, 2.3, 0.29);
+    band(B, P, tile, e.band, 0, D / 2 + 0.05, y + 2.55, 2.3, 0.29, 0.7, 0.02);
+  }
+  if (e.awning) { // the lower glass canopy along the pavement, hung from the hall's edge on one side, on slim posts on the other
+    const [a, b, c, d, y] = e.awning, m = (p, q, t, h = 0) => [p[0] + (q[0] - p[0]) * t, y + h, p[1] + (q[1] - p[1]) * t], n = 9;
+    G.quad(m(a, b, 0), m(a, b, 1), m(d, c, 1), m(d, c, 0), GLASS, GL);
+    for (let k = 0; k <= n; k++) {
+      const p = m(a, b, k / n), q = m(d, c, k / n);
+      B.bar(p, q, 0.04, DARK, STEELM);
+      if (k % 3 === 0) { const [x, , z] = m(d, c, k / n); B.bar([x, (H(x, z) ?? e.y) - 0.2, z], q, 0.05, DARK, STEELM); }
+    }
+    B.bar(m(d, c, 0), m(d, c, 1), 0.05, DARK, STEELM);
   }
   // name on the fascia, both long sides
   for (const s of [0, Math.PI]) {
@@ -281,7 +330,7 @@ export function meshWell(B, G, sw, H, tile) {
   const [endA, endB] = sw.ends ?? ['open', 'door'];
   // underpasses: little daylight reaches the foot, and the passage goes dark within a few metres (vertex colours)
   const up = !!sw.underpass, y00 = F.rim(0, 1);
-  const shade = (u) => (!up ? 1 : (1 - 0.1 * Math.min(4, Math.max(0, y00 - F.floor(u)))) * (u <= cover ? 1 : Math.max(0.06, 0.6 - 0.62 * (u - cover) / (L - cover))));
+  const shade = (u) => (!up ? 1 : (1 - 0.1 * Math.min(4, Math.max(0, y00 - F.floor(u)))) * (u <= cover ? 1 : Math.max(endB === 'tube' ? 0.42 : 0.06, 0.6 - 0.62 * (u - cover) / (L - cover))));
   const dim = (c, u) => { const k = shade(u); return [c[0] * k, c[1] * k, c[2] * k]; };
   // floor: strips across the stair, escalator lanes in metal
   const strips = [];
@@ -393,11 +442,19 @@ export function meshWell(B, G, sw, H, tile) {
       if (tile?.wide && sw.band && yt - y > w / 8) B.quad(P(cover - 0.02, -w / 2, y), P(cover - 0.02, w / 2, y), P(cover - 0.02, w / 2, y + w / 8), P(cover - 0.02, -w / 2, y + w / 8), [1, 1, 1], [0.35, 0, 0, 0.8], tile.wide(sw.band));
     }
   }
+  if (sw.glaze) { // a sheet of glass lies on the parapets
+    const [u0, u1] = sw.glaze, n = Math.round((u1 - u0) / 1.2), y = (u, sd) => top(u, sd) + 0.04;
+    for (let k = 0; k <= n; k++) {
+      const u = u0 + ((u1 - u0) * k) / n, w = u + (u1 - u0) / n;
+      B.bar(P(u, -hw, y(u, -1)), P(u, hw, y(u, 1)), 0.035, STEEL, METAL);
+      if (k < n) G.quad(P(u, -hw, y(u, -1)), P(w, -hw, y(w, -1)), P(w, hw, y(w, 1)), P(u, hw, y(u, 1)), GLASS, GL);
+    }
+  }
   // ends and side doors
   const door = (x, z, heading, W, y) => { const E = frameOf({ x, z, heading }); doors(B, (a, d, yy) => { const q = E.at(a, d); return [q[0], yy, q[1]]; }, W, 0.02, y, 2.4); };
   for (const [end, u, h, dir] of [[endA, 0, F.heading, 1], [endB, L, F.heading + Math.PI, -1]]) {
     const y = F.floor(u), covd = u >= cover - 1e-6, yt = covd ? y + F.head : Math.max(top(u, -1), top(u, 1));
-    if (end === 'open' || end === 'join') continue;
+    if (end === 'open' || end === 'join' || end === 'tube') continue; // (tube: the subway behind it is built, src/world/subways)
     B.quad(P(u, -inner, y - 0.2), P(u, inner, y - 0.2), P(u, inner, yt), P(u, -inner, yt), end === 'passage' ? NIGHT : dim(CONC, u), CONCM);
     if (end === 'door') { const [x, z] = F.at(u + dir * 0.02, 0); door(x, z, h, 2 * inner - 0.1, y); }
     if (!covd) {
@@ -410,7 +467,8 @@ export function meshWell(B, G, sw, H, tile) {
     door(x, z, h, W, y);
     band(B, (a, d, yy) => { const q = E.at(a, d); return [q[0], yy, q[1]]; }, tile, sw.band, 0, 0.04, y + 2.5, Math.max(W, 2.2), Math.max(W, 2.2) / 8);
   }
-  for (const [u, sd, W] of sw.pass ?? []) { // the passage leaves sideways: a dark opening in a concrete frame
+  for (const [u, sd, W, through] of sw.pass ?? []) {
+    if (through) continue; // the passage leaves sideways: a dark opening in a concrete frame
     const v = sd * (inner - 0.02), y = F.floor(u), q = (a, b, y0, y1, vv, c) => B.quad(P(a, vv, y0), P(b, vv, y0), P(b, vv, y1), P(a, vv, y1), c, CONCM);
     q(u - W / 2, u + W / 2, y, y + 2.3, v, NIGHT);
     for (const s of [-1, 1]) q(u + s * (W / 2 + 0.08) - 0.08, u + s * (W / 2 + 0.08) + 0.08, y, y + 2.45, v - sd * 0.015, COPE);

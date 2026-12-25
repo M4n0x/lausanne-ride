@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
-import { buildRoads, decodeAreas, polyline } from '../src/world/roads/build.js';
+import { buildRoads, clearOfKerbs, deckWalkSpan, decodeAreas, planCurbs, polyline } from '../src/world/roads/build.js';
 import { SurfaceGrid } from '../src/world/roads/surface.js';
-import { sectionOf } from '../src/world/roads/edges.js';
+import { Corner, joints, sectionOf } from '../src/world/roads/edges.js';
+import { canPaint, chequers } from '../src/world/roads/markings.js';
+import { TYPES } from '../src/world/traffic/format.js';
 
 const [roads, render, bridges, packed, hf, area] = await Promise.all([
   assets.loadJSON('roads/roads.json'), assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'),
@@ -20,6 +22,7 @@ const q = { y: -Infinity, group: null };
 /** What one stands on at (x, z): the group of the drawn surface, or null. */
 const ground = (x, z) => { q.group = null; grid.top(x, z, q, hf.getHeight(x, z) + 0.5); return q.y > -Infinity ? q.group : null; };
 
+const parked = await assets.loadJSON('traffic/parked.json');
 const byId = new Map(roads.ways.map((w) => [w.id, w]));
 const STREET = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street']);
 /** Every ~6 m of the surveyed streets, away from junctions: { w, s, side, kerb, pavement, at(t) → [x, z] } */
@@ -281,6 +284,65 @@ test('parking bays along the streets are measured ones, clear of the driving lan
   assert.ok(n > 300 && inLane.length <= 0.02 * n, `${inLane.length} of ${n} ends in the wheel tracks: ${inLane.slice(0, 10).join('; ')}`);
 });
 
+/** Do the segments ab and cd cross? */
+const cut = ([ax, az], [bx, bz], [cx, cz], [dx, dz]) => {
+  const o = (px, pz, qx, qz, rx, rz) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
+  return o(ax, az, bx, bz, cx, cz) * o(ax, az, bx, bz, dx, dz) < 0 && o(cx, cz, dx, dz, ax, az) * o(cx, cz, dx, dz, bx, bz) < 0;
+};
+/** Every measured bay: { way, colour, L, W, x, z, ux, uz (along the car) } */
+const stalls = survey.stalls.flatMap(([way, colour, L, W, ...q]) => Array.from({ length: q.length / 3 }, (_, i) => {
+  const h = (q[3 * i + 2] * Math.PI) / 180;
+  return { way, colour, L, W, x: q[3 * i], z: q[3 * i + 1], ux: Math.sin(h), uz: -Math.cos(h) };
+}));
+
+test('parking bays have the size of a car and lie on no crossing, cycle lane, bus lane or lane of another street', () => {
+  assert.ok(stalls.length > 1200, `${stalls.length} bays`);
+  const at = (b) => `${byId.get(b.way)?.name} ${b.x.toFixed(0)}, ${b.z.toFixed(0)}`;
+  for (const b of stalls) {
+    assert.ok(byId.has(b.way) && [WHITE, YELLOW, 2].includes(b.colour), at(b));
+    if (b.W > 2.85 || b.W < 1.6 || b.L < 3.3 || b.L > 7.8) assert.fail(`${at(b)}: ${b.L} x ${b.W} m`);
+  }
+  const near = (b, x, z, r) => Math.abs(b.x - x) < r && Math.abs(b.z - z) < r;
+  // centre and four points well inside the bay
+  const inside = (b) => [[0, 0], [0.4, 0.3], [0.4, -0.3], [-0.4, 0.3], [-0.4, -0.3]].map(([u, v]) => [b.x + b.ux * u * b.L - b.uz * v * b.W, b.z + b.uz * u * b.L + b.ux * v * b.W]);
+  const paint = survey.lines.filter((l) => /cycle|bus/.test(l[0]));
+  const bad = [];
+  for (const b of stalls) {
+    const p = inside(b);
+    for (const q of survey.zebras) if (near(b, (q[2] + q[4]) / 2, (q[3] + q[5]) / 2, 25) && p.some(([x, z]) => inBand(x, z, q.slice(2, 6), q[6]))) bad.push(`crossing: ${at(b)}`);
+    for (const [, , , , , xz] of paint) for (let i = 2; i < xz.length; i += 2) {
+      const c = [xz[i - 2], xz[i - 1]], d = [xz[i], xz[i + 1]];
+      if (Math.min(c[0], d[0]) > b.x + 5 || Math.max(c[0], d[0]) < b.x - 5 || Math.min(c[1], d[1]) > b.z + 5 || Math.max(c[1], d[1]) < b.z - 5) continue;
+      if (cut(p[1], p[4], c, d) || cut(p[2], p[3], c, d)) bad.push(`cycle or bus line: ${at(b)}`);
+    }
+  }
+  assert.deepEqual(bad.slice(0, 8), [], `${bad.length} bays`);
+  // no lane runs through a bay: neither of its own street nor of another one
+  let hit = 0;
+  const where = [];
+  for (const b of stalls) {
+    const q = place(b.x, b.z, (o) => (o.w.lc || [[], []]).flat().some((v) => Math.abs(o.t - v / 100) < 0.9));
+    if (q && q.s > 1 && (q.w.lc || [[], []]).flat().some((v) => Math.abs(q.t - v / 100) < 0.9)) { hit++; where.push(at(b)); }
+  }
+  assert.ok(hit <= 0.01 * stalls.length, `${hit} of ${stalls.length} bays in a lane: ${where.slice(0, 8).join('; ')}`);
+});
+
+test('parked cars stand straight and inside the lines of the measured bays, some bays are empty', () => {
+  const cars = parked.cars.slice(0, 4 * parked.inBays), n = parked.inBays;
+  // (most stay empty: beside narrow lanes, on slopes, at mapped footways and where the kerb line crosses the bay a car breaks another rule)
+  assert.ok(n > 300 && n < 0.9 * stalls.length, `${n} cars in ${stalls.length} bays`);
+  const out = [];
+  for (let i = 0; i < cars.length; i += 4) {
+    const x = cars[i] / 10, z = cars[i + 1] / 10, h = (cars[i + 2] * Math.PI) / 180, T = TYPES[cars[i + 3] >> 4];
+    const ok = stalls.some((b) => {
+      const dx = x - b.x, dz = z - b.z, u = Math.abs(dx * b.ux + dz * b.uz), v = Math.abs(dx * -b.uz + dz * b.ux), turn = Math.abs(Math.sin(h) * b.uz + Math.cos(h) * b.ux);
+      return u < 2 && v < 1 && turn < 0.06 && v + T.W / 2 < b.W / 2 + 0.3 && u + T.L / 2 < b.L / 2 + 0.35;
+    });
+    if (!ok) out.push(`${x}, ${z}`);
+  }
+  assert.ok(out.length <= 0.01 * n, `${out.length} of ${n} outside: ${out.slice(0, 8).join('; ')}`);
+});
+
 test('islands: refuges beside their crossing, others in the road, none under the bars', () => {
   const noses = survey.islands.filter((q) => q.length === 7), free = survey.islands.filter((q) => q.length === 8);
   assert.ok(noses.length > 200 && free.length > 40, `${noses.length} noses, ${free.length} whole islands`);
@@ -310,4 +372,387 @@ test('yellow lines beside the lanes lie on the road, not on kerbs and pavements'
     for (let s = 0.3; s < pl.L; s += 1.5) { const q = pl.at(s, {}), g = ground(q.x, q.z); if (g === null || Math.abs(q.x) > 1200 || Math.abs(q.z) > 1450) continue; n++; if (g === 'asphalt' || g === 'pavers') on++; else if (off.length < 12) off.push(`${q.x.toFixed(0)},${q.z.toFixed(0)} ${g}`); }
   }
   assert.ok(n > 1000 && on / n > 0.93, `${on} of ${n}: ${off.join('; ')}`);
+});
+
+// ---------------------------------------------------------------------------------------------- small streets, paths, mouths (w19)
+test('drives, paths and stairs are as wide as measured', () => {
+  const share = (kinds, ok) => {
+    let all = 0, sum = 0;
+    for (const w of roads.ways) if (kinds.includes(w.kind) && !w.footway && !w.bridge && !w.tunnel && !w.area) { const L = polyline(w.pts).L; all += L; if (ok(w)) sum += L; }
+    return sum / all;
+  };
+  const drives = share(['service'], (w) => !!w.e), paths = share(['footway', 'path', 'steps'], (w) => survey.paths[w.id] !== undefined);
+  assert.ok(drives > 0.85, `${(100 * drives).toFixed(0)} % of the drives measured`);
+  assert.ok(paths > 0.7, `${(100 * paths).toFixed(0)} % of the paths and stairs measured`);
+  for (const [id, v] of Object.entries(survey.paths)) {
+    const w = byId.get(+id), [width, off] = Array.isArray(v) ? v : [v, 0];
+    assert.ok(width >= 0.8 && width <= 9 && Math.abs(off) <= 130, `path ${id}: ${v}`);
+    if (w) assert.ok(Math.abs(w.width - width) < 0.06, `path ${id}: drawn ${w.width} m, measured ${width} m`);
+  }
+});
+
+test('pavements run on across a side street where they do in reality, and the side street climbs over them', async () => {
+  // surfaces that overlap are drawn in the order of their level, not of the millimetres between them: the same grid, with the level as its height
+  const flat = Object.fromEntries(['asphalt', 'sidewalk', 'pavers', 'slabs'].map((g) => {
+    const { ni, idx, pos, lvl } = built.geos[g];
+    return [g, { ni, idx, pos: pos.map((v, i) => (i % 3 === 1 ? lvl[(i - 1) / 3] : v)) }];
+  }));
+  const drawn = new SurfaceGrid(flat, Object.keys(flat));
+  await drawn.build();
+  const seen = (x, z) => drawn.top(x, z, {}).group;
+  assert.ok(survey.carried.length > 140, `${survey.carried.length} stretches`);
+  let n = 0, paved = 0, behind = 0;
+  for (const [id, side, from, to, street] of survey.carried) {
+    const w = byId.get(id);
+    assert.ok(w?.e && byId.has(street), `ways ${id} and ${street}`);
+    const pl = polyline(w.pts), sec = sectionOf(w), p = {};
+    assert.ok(from >= 0 && to <= pl.L * 10 + 1 && to > from, `way ${id}: ${from} to ${to} dm`);
+    if (to - from < 20) continue;   // (the end of a mouth that lies on two ways)
+    for (const f of [0.3, 0.5, 0.7]) {
+      const s = (from + (to - from) * f) / 10, at = (t) => [p.x - p.tz * t * side, p.z + p.tx * t * side];
+      pl.at(s, p);
+      const k = sec.kerb(s, side), wide = sec.pavement(s, side);
+      if (Math.abs(p.x) > 1200 || Math.abs(p.z) > 1450) continue;
+      n++;
+      if (wide > 0.5 && ['sidewalk', 'slabs', 'pavers'].includes(seen(...at(k + wide / 2))) && seen(...at(k - 0.4)) === 'asphalt') paved++;
+      if (['asphalt', 'pavers', 'slabs'].includes(seen(...at(k + wide + 0.5)))) behind++;
+    }
+  }
+  assert.ok(paved > 0.95 * n, `${paved} of ${n} places paved across the mouth`);
+  assert.ok(behind > 0.8 * n, `${behind} of ${n}: the side street goes on behind it`);
+});
+
+test('kerbs are lowered at crossings and where a pavement runs on across a side street', () => {
+  const { position: P } = built.geos.curb.arrays(), cell = new Map();
+  for (let i = 0; i < P.length; i += 3) { const k = `${Math.floor(P[i])},${Math.floor(P[i + 2])}`; if (!cell.has(k)) cell.set(k, []); cell.get(k).push(i); }
+  /** The highest kerb stone within r m, m over the ground; null: none there. */
+  const kerb = (x, z, r) => {
+    let top = null;
+    for (let a = Math.floor(x - r); a <= x + r; a++) for (let b = Math.floor(z - r); b <= z + r; b++) for (const i of cell.get(`${a},${b}`) || []) if (Math.hypot(P[i] - x, P[i + 2] - z) < r) top = Math.max(top ?? -1, P[i + 1] - hf.getHeight(P[i], P[i + 2]));
+    return top;
+  };
+  let n = 0, low = 0, tall = 0, all = 0;
+  for (const [id, side, from, to] of survey.carried) {
+    const w = byId.get(id), pl = polyline(w.pts), sec = sectionOf(w), p = {};
+    for (let s = from / 10; s <= to / 10; s += 0.5) { pl.at(s, p); const k = sec.kerb(s, side) * side, h = kerb(p.x - p.tz * k, p.z + p.tx * k, 0.4); if (h === null) continue; n++; if (h < 0.08) low++; }
+  }
+  assert.ok(n > 300 && low > 0.95 * n, `across side streets ${low} of ${n} low`);
+  n = low = 0;
+  for (const [, , ax, az, bx, bz] of survey.zebras) for (const [x, z] of [[ax, az], [bx, bz]]) { const h = kerb(x, z, 0.8); if (h === null || Math.abs(x) > 1200 || Math.abs(z) > 1450) continue; n++; if (h < 0.08) low++; }
+  assert.ok(n > 150 && low > 0.95 * n, `at crossings ${low} of ${n} low`);
+  for (const c of stations(12)) { if (c.pavement < 0.9) continue; const h = kerb(...c.at(c.kerb), 0.5); if (h === null) continue; all++; if (h > 0.11) tall++; }
+  assert.ok(all > 300 && tall > 0.75 * all, `elsewhere ${tall} of ${all} as high as ever`);
+});
+
+/** Every ~0.25 m of the straight and rounded kerbs drawn on the ground: { x, z, way } */
+function* kerbStones() {
+  for (const { way, island, pts } of built.curbs) {
+    if (island || byId.get(way)?.bridge) continue;
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const dx = pts[i + 2] - pts[i], dz = pts[i + 3] - pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25));
+      for (let k = 0; k < n; k++) yield { x: pts[i] + (dx * (k + 0.5)) / n, z: pts[i + 1] + (dz * (k + 0.5)) / n, way };
+    }
+  }
+}
+
+test('no kerb stands on a crossing or runs over an island (Place du Tunnel, Avenue Louis-Ruchonnet)', () => {
+  const clear = clearOfKerbs(render, markings);
+  let n = 0;
+  const bad = [];
+  for (const { x, z, way } of kerbStones()) { n++; if (!clear(x, z)) bad.push(`${way} (${x.toFixed(1)}, ${z.toFixed(1)})`); }
+  assert.ok(n > 200_000 && bad.length <= 4, `${bad.length} of ${n}: ${bad.slice(0, 5)}`);
+});
+
+test('kerbs meet or end, they do not cross each other', () => {
+  const grid = new Map(), bad = [];
+  let nr = 0;
+  for (const { way, island, pts } of built.curbs) {
+    if (island || byId.get(way)?.bridge) continue;
+    nr++;
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const s = [pts[i], pts[i + 1], pts[i + 2], pts[i + 3], nr, i, byId.get(way)?.layer || 0], cells = new Set([0, 0.25, 0.5, 0.75, 1].map((f) => `${Math.floor((s[0] + (s[2] - s[0]) * f) / 8)},${Math.floor((s[1] + (s[3] - s[1]) * f) / 8)}`));
+      for (const c of cells) {
+        for (const q of grid.get(c) || []) {
+          if (q[6] !== s[6] || (q[4] === nr && Math.abs(q[5] - i) < 4)) continue;
+          const rx = s[2] - s[0], rz = s[3] - s[1], sx = q[2] - q[0], sz = q[3] - q[1], den = rx * sz - rz * sx, f = ((q[0] - s[0]) * sz - (q[1] - s[1]) * sx) / den, g = ((q[0] - s[0]) * rz - (q[1] - s[1]) * rx) / den;
+          if (f > 0.02 && f < 0.98 && g > 0.02 && g < 0.98) bad.push(`(${(s[0] + rx * f).toFixed(0)}, ${(s[1] + rz * f).toFixed(0)})`);
+        }
+        if (!grid.has(c)) grid.set(c, []);
+        grid.get(c).push(s);
+      }
+    }
+  }
+  assert.ok(new Set(bad).size <= 40, `${new Set(bad).size} crossings: ${[...new Set(bad)].slice(0, 6)}`);
+});
+
+test('no loose kerb where none stands in reality (w19: places found on a ride)', () => {
+  const P = [...kerbStones()];
+  for (const [what, x, z, r] of [
+    ['Avenue Louis-Ruchonnet, over the crossing', -872.5, -731, 2], ['Place du Tunnel, over the island', 94, -1281, 2.5], ["Place de l'Ours, beside the island", 484.4, -813.5, 0.6],
+    ['Chemin de Beau-Rivage, in the junction', -396.8, 662.5, 2.5], ['Avenue de Florimont, the spike', 279.6, -259.4, 1.5], ['Place de la Gare, over the forecourt', -382, -348.5, 4],
+  ]) {
+    const near = P.filter((p) => Math.hypot(p.x - x, p.z - z) < r);
+    assert.equal(near.length, 0, `${what}: ${near.length} pieces, way ${near[0]?.way}`);
+  }
+});
+
+test('a path of asphalt is asphalt, and none is a strip of its own across a square', () => {
+  let n = 0, same = 0;
+  for (const w of roads.ways) {
+    if (w.kind !== 'footway' || w.surface !== 'asphalt' || w.footway || w.bridge || w.tunnel || w.area) continue;
+    const pl = polyline(w.pts), p = {};
+    for (let s = 2; s < pl.L - 2; s += 4) { pl.at(s, p); const g = ground(p.x, p.z); if (g === null || Math.abs(p.x) > 1240 || Math.abs(p.z) > 1490) continue; n++; if (g !== 'sidewalk') same++; }
+  }
+  assert.ok(n > 2500 && same > 0.85 * n, `${same} of ${n}`);
+  // the forecourt of the Portes Saint-Francois: one surface, the setts stay above the wall
+  for (const [x, z] of [[-141, -706], [-139.5, -703], [-136, -702], [-146, -700], [-140, -697]]) assert.equal(ground(x, z), 'asphalt', `(${x}, ${z})`);
+});
+
+// ---------------------------------------------------------------------------------------- w19
+const midGlyph = ([type, x, z, dx, dz, len, wid]) => ({ type, x: x + (dx * len) / 2, z: z + (dz * len) / 2, dx, dz, len, wid });
+const glyphMids = markings.glyphs.map(midGlyph);
+const strokesOf = (r) => { const out = []; for (let i = 3; i + 3 < r.length; i += 4) out.push(r.slice(i, i + 4)); return out; };
+
+test('raised crossings: chequered bands and triangles where they are painted', () => {
+  assert.ok(survey.chequers.length > 45 && survey.triangles.length > 45, `${survey.chequers.length} bands, ${survey.triangles.length} rows`);
+  for (const [way, x, z, ux, uz, n, a, first] of survey.chequers) {
+    assert.ok(byId.has(way) && n >= 4 && n <= 30 && a >= 0.3 && a <= 0.6, `band at ${x}, ${z}: ${n} columns of ${a} m`);
+    const g = glyphMids.filter((q) => q.type === `cheq${n}${first ? 'b' : 'a'}` && Math.hypot(q.x - x, q.z - z) < 0.05);
+    assert.equal(g.length, 1, `band at ${x}, ${z}`);
+    assert.ok(Math.abs(g[0].dx * ux + g[0].dz * uz) < 0.01 && Math.abs(g[0].wid - n * a) < 0.02 && Math.abs(g[0].len - 2 * a) < 0.02, 'two rows, along the edge');
+  }
+  const teeth = new Map();
+  for (const q of glyphMids) if (q.type === 'tooth') { const k = `${Math.round(q.x)},${Math.round(q.z)}`; if (!teeth.has(k)) teeth.set(k, []); teeth.get(k).push(q); }
+  for (const [, len, wid, ...p] of survey.triangles) for (let i = 0; i < p.length; i += 4) {
+    const near = [-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => teeth.get(`${Math.round(p[i]) + a},${Math.round(p[i + 1]) + b}`) || []));
+    assert.equal(near.filter((q) => Math.hypot(q.x - p[i], q.z - p[i + 1]) < 0.05 && q.len === len && q.wid === wid && q.dx * p[i + 2] + q.dz * p[i + 3] > 0.99).length, 1, `triangle at ${p[i]}, ${p[i + 1]}`);
+  }
+});
+
+test('a chequered band has every other square white, in both rows', () => {
+  for (const first of [0, 1]) {
+    const at = (u, v) => chequers(6, first).filter((p) => u > p[0][0] && u < p[1][0] && v > p[0][1] && v < p[2][1]).length;
+    for (let k = 0; k < 6; k++) assert.deepEqual([at((k + 0.5) / 6 - 0.5, 0.75), at((k + 0.5) / 6 - 0.5, 0.25)], (k + first) % 2 ? [0, 1] : [1, 0]);
+  }
+});
+
+test('words on the road: 30, OUCHY, GARE and CENTRE as large as they are', () => {
+  assert.ok(survey.words.length > 25);
+  for (const [text, x, z, dx, dz, high, wide, colour] of survey.words) {
+    const g = markings.glyphs.filter((q) => q[0] === text && q[7] === colour).map(midGlyph).filter((q) => Math.hypot(q.x - x, q.z - z) < 0.05);
+    assert.ok(g.length === 1 && g[0].dx * dx + g[0].dz * dz > 0.99 && g[0].len === high && g[0].wid === wide, `${text} at ${x}, ${z}`);
+    assert.ok(place(x, z), `${text} at ${x}, ${z} lies on a street`);
+  }
+  for (const word of ['OUCHY', 'GARE', 'CENTRE', 'PARKING', 'VEVEY']) assert.ok(survey.words.some((q) => q[0] === word), word);
+});
+
+test('cycle tracks on pavements and the dashes through junctions are drawn stroke by stroke', () => {
+  const ends = new Set(markings.lines.filter((l) => !l[2]).map((l) => l.slice(5).map((v) => v.toFixed(2)).join()));
+  let onWalk = 0, tracks = 0, onRoad = 0, guides = 0;
+  for (const key of ['tracks', 'guides']) for (const r of survey[key]) for (const [ax, az, bx, bz] of strokesOf(r)) {
+    assert.ok(ends.has([ax, az, bx, bz].map((v) => v.toFixed(2)).join()), `${key}: stroke at ${ax}, ${az}`);
+    const L = Math.hypot(bx - ax, bz - az), g = ground((ax + bx) / 2, (az + bz) / 2);
+    assert.ok(L > 0.3 && L < 6.6, `${L.toFixed(1)} m at ${ax}, ${az}`);
+    if (key === 'tracks') { tracks++; if (g !== 'asphalt') onWalk++; } else { guides++; if (g === 'asphalt') onRoad++; }
+  }
+  assert.ok(tracks > 140 && onWalk > 0.9 * tracks, `${onWalk} of ${tracks} strokes on pavements`);
+  assert.ok(guides > 250 && onRoad > 0.85 * guides, `${onRoad} of ${guides} strokes on the road`);
+  // Quai de Belgique, the pavement by the lake
+  for (const [x, z] of [[-344, 812], [-424, 803]]) assert.ok(survey.tracks.some((r) => strokesOf(r).some(([ax, az]) => Math.hypot(ax - x, az - z) < 8)), `cycle track at ${x}, ${z}`);
+});
+
+test('no symbol twice, none traced by a line, bicycles upright for who rides there', () => {
+  const arrows = survey.arrows;
+  arrows.forEach((a, i) => arrows.slice(0, i).forEach((b) => assert.ok(Math.hypot(a[1] - b[1], a[2] - b[2]) > 1 || a[3] * b[3] + a[4] * b[4] < 0.5, `arrow twice at ${a[1]}, ${a[2]}`)));
+  // yellow arrows are 2.7 m long: no stroke of a line lies along their shaft
+  for (const g of glyphMids) if (g.type.startsWith('arrow') && g.len === 2.7) for (const [, w, ...p] of survey.yellow) {
+    if (w > 0.3 || p.length !== 4 || Math.hypot((p[0] + p[2]) / 2 - g.x, (p[1] + p[3]) / 2 - g.z) > 0.8) continue;
+    const L = Math.hypot(p[2] - p[0], p[3] - p[1]), side = Math.abs(((p[0] + p[2]) / 2 - g.x) * -g.dz + ((p[1] + p[3]) / 2 - g.z) * g.dx);
+    assert.ok(side > 0.35 || Math.abs((p[2] - p[0]) * g.dx + (p[3] - p[1]) * g.dz) / L < 0.9, `a stroke along the arrow at ${g.x.toFixed(0)}, ${g.z.toFixed(0)}`);
+  }
+  // Chemin des Trois-Rois and Avenue d'Ouchy: up the photo
+  for (const [x, z] of [[384.85, -371.85], [-504.5, 779.15]]) assert.ok(glyphMids.some((g) => g.type === 'bike' && Math.hypot(g.x - x, g.z - z) < 0.3 && g.dz < -0.9), `bicycle at ${x}, ${z}`);
+});
+
+test('a mapped pavement on a bridge reaches to the kerb: cut back from the lane, widened over a strip of bare deck', () => {
+  // a street 8 m wide along x, and a pavement 2 m wide beside it whose middle lies t m from the street's
+  const street = { x0: 0, z0: 0, x1: 40, z1: 0, tx: 1, tz: 0, y0: 10, y1: 10, hw: 4 };
+  const span = (t) => deckWalkSpan({ pts: [0, t, 40, t], ys: [10, 10], width: 2 }, (x, z, r) => (Math.abs(z) - 4 < r ? street : null));
+  for (const t of [4.6, 5.4, 5.8, 6.1, -4.6, -5.8]) {
+    const q = span(t); q.at(20);
+    const edges = [t - q.u0, t + q.u0, t - q.u1, t + q.u1].map(Math.abs);
+    assert.ok(edges.some((e) => Math.abs(e - 4) < 0.01) && q.u0 - q.u1 > 1.5 && q.widest >= q.u0 - q.u1 - 0.01, `${t}: ${q.u0} to ${q.u1}`);
+  }
+  assert.equal(span(5), null);
+  assert.equal(span(6.5), null);      // 1.5 m between them: something else lies there
+});
+
+test('a pavement on a bridge begins at the kerb, not on the cycle lane (Pont Marc-Dufour)', () => {
+  const { position: P, index: I } = built.geos.sidewalk.arrays(), w = byId.get(10111876), pl = polyline(w.pts), sec = sectionOf(w);
+  const covered = (x, z, y) => {
+    for (let i = 0; i < I.length; i += 3) {
+      const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3];
+      if (Math.abs(P[a] - x) > 40 || Math.abs(P[a + 2] - z) > 40 || Math.abs(P[a + 1] - y) > 3) continue;
+      const D = (P[b + 2] - P[c + 2]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 2] - P[c + 2]);
+      const u = ((P[b + 2] - P[c + 2]) * (x - P[c]) + (P[c] - P[b]) * (z - P[c + 2])) / D, v = ((P[c + 2] - P[a + 2]) * (x - P[c]) + (P[a] - P[c]) * (z - P[c + 2])) / D;
+      if (u >= 0 && v >= 0 && u + v <= 1) return true;
+    }
+    return false;
+  };
+  for (let s = 4; s < pl.L - 4; s += 4) {
+    const p = pl.at(s, {}), y = w.ys[0] + ((w.ys.at(-1) - w.ys[0]) * s) / pl.L, at = (t) => [p.x - p.tz * t, p.z + p.tx * t, y];
+    assert.ok(!covered(...at(sec.kerb(s, 1) - 0.25)), `${s} m along: the pavement lies on the lane`);
+    assert.ok(covered(...at(sec.kerb(s, 1) + 0.4)), `${s} m along: no pavement behind the kerb`);
+  }
+});
+
+test('concrete slabs at bus stops lie at the kerb, under the zigzag', () => {
+  assert.ok(survey.slabs.length >= 10);
+  const drawn = markings.strips.filter((q) => q[1] === markings.colours.indexOf('concrete'));
+  assert.equal(drawn.length, survey.slabs.length);
+  for (const [way, ...p] of survey.slabs) {
+    const at = [0, 1].map((k) => (p.reduce((n, v, i) => (i % 2 === k ? n + v : n), 0) / p.length) * 2);
+    assert.ok(survey.zigzags.some((z) => z[0] === way && Math.hypot((z[1] + z.at(-2)) / 2 - at[0], (z[2] + z.at(-1)) / 2 - at[1]) < 14), `no stop at ${at.map(Math.round)}`);
+    for (let i = 0; i < p.length; i += 4) {
+      const wide = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]), g = ground((p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
+      assert.ok(wide > 2 && wide < 3.6 && g === 'asphalt', `${wide.toFixed(1)} m wide on ${g} at ${p[i]}, ${p[i + 1]}`);
+    }
+  }
+});
+
+test('every painted word can be written, the names over the lanes too', () => {
+  for (const [word] of survey.words) assert.ok(canPaint(word), word);
+  for (const word of ['CENTRE', 'PARKING', 'VEVEY', 'GENEVE', 'NEUCHATE', 'VALLORB', 'ECOLE']) assert.ok(markings.glyphs.some((g) => g[0] === word), word);
+});
+
+test('STOP stands where the word is painted, not at a fixed distance from its line', () => {
+  const words = markings.glyphs.filter((g) => g[0] === 'STOP').map(([, x, z, dx, dz, long]) => [x + (dx * long) / 2, z + (dz * long) / 2]);
+  assert.equal(words.length, survey.stops.length);
+  for (const [, , , , , x, z] of survey.stops) assert.ok(words.some((w) => Math.hypot(w[0] - x, w[1] - z) < 0.1), `no STOP at ${x}, ${z}`);
+});
+
+test('bus lanes say BUS and TAXI where both are painted', () => {
+  const at = (kind, x, z) => markings.glyphs.some((g) => g[0] === kind && Math.hypot(g[1] + (g[3] * g[5]) / 2 - x, g[2] + (g[4] * g[5]) / 2 - z) < 0.6);
+  for (const [kind, x, z] of [['TAXI', -672.1, 750.9], ['TAXI', -802, 661.3], ['TAXI', -923.3, -1152.8], ['BUS', 721.6, -756.7], ['BUS', 667.9, -762], ['BUS', 189.2, -478.7], ['BUS', -343.3, -890.4], ['arrowS', 88.6, -567.7]]) assert.ok(at(kind, x, z), `no ${kind} at ${x}, ${z}`);
+});
+
+test('no sign is guessed where laser or street photo show bare asphalt', () => {
+  const measured = survey.signs.map((s) => [s[1], s[2]]);
+  for (const g of markings.glyphs) {
+    if (!['bike', 'BUS', 'TAXI'].includes(g[0])) continue;
+    const x = g[1] + (g[3] * g[5]) / 2, z = g[2] + (g[4] * g[5]) / 2;
+    if (measured.some((m) => Math.hypot(m[0] - x, m[1] - z) < 0.3)) continue;
+    assert.ok(!survey.unsigned.some((u) => Math.hypot(u[0] - x, u[1] - z) < 1.1), `${g[0]} guessed at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+  }
+});
+
+test('crossings and arrows that were ground off after the photo of 2023 are not drawn', () => {
+  const arrows = markings.glyphs.filter((g) => g[0].startsWith('arrow')).map((g) => [g[0], g[1] + (g[3] * g[5]) / 2, g[2] + (g[4] * g[5]) / 2]);
+  for (const [x, z] of [[669.8, -353.1], [1083.8, -724.3], [1122.2, 864], [-309.8, -220.9], [-28.4, 172.5], [-26.1, 184.5], [-241.9, 43], [781.3, -276.2], [740, -743.3], [-720.7, -846.1], [243.2, 332.2], [789.2, -1155.2], [1099, -955]])
+    assert.ok(!markings.zebras.some(([ax, az, bx, bz]) => Math.hypot((ax + bx) / 2 - x, (az + bz) / 2 - z) < 2), `crossing at ${x}, ${z}`);
+  for (const [x, z] of [[550.3, -223.3], [576.5, -246.1], [402, -347.4], [-763.8, -788.9], [-737.8, -789.5], [13.3, -1303.8], [5.9, -1332.9], [1040.1, -878.5], [1038.1, -880.6], [554.6, -236], [556.8, -234.8], [79.6, -1266.6]])
+    assert.ok(!arrows.some((a) => Math.hypot(a[1] - x, a[2] - z) < 1.5), `arrow at ${x}, ${z}`);
+  // URGENCES at the hospital, STOP on Chemin de Tourronde and BUS where motorbikes are parked now
+  for (const [kind, x, z] of [['URGENCES', 622.4, -1094.6], ['STOP', 1121.2, 861.5], ['BUS', 8.2, -1365.4]])
+    assert.ok(!markings.glyphs.some((g) => g[0] === kind && Math.hypot(g[1] + (g[3] * g[5]) / 2 - x, g[2] + (g[4] * g[5]) / 2 - z) < 2), `${kind} at ${x}, ${z}`);
+  for (const [kind, x, z] of [['arrowSR', 22.6, -1277.4], ['arrowSR', 15.8, -1304.8], ['arrowSR', 8.7, -1333], ['arrowSR', 0.9, -1233], ['arrowL', -751.1, -789.5], ['arrowSR', -750.4, -792]])
+    assert.ok(arrows.some((a) => a[0] === kind && Math.hypot(a[1] - x, a[2] - z) < 0.6), `no ${kind} at ${x}, ${z}`);
+});
+
+test('rows of give-way teeth stand where they are painted, one tooth every 0.75 m', () => {
+  const teeth = markings.glyphs.filter((g) => g[0] === 'tooth').map(([, x, z, dx, dz, long]) => [x + (dx * long) / 2, z + (dz * long) / 2, dx, dz]);
+  for (const [x, z, least] of [[634.9, 873.2, 14], [-632.5, -551.4, 14], [487.2, -828, 14], [-1161.6, -297.4, 13], [790.1, -278, 11], [-835.9, -781.9, 8], [-801.2, -1071.4, 7], [18.3, -1313.1, 7]]) {
+    const row = teeth.filter((q) => Math.hypot(q[0] - x, q[1] - z) < 6.5);
+    let next = 0;
+    for (const a of row) if (row.some((b) => a !== b && Math.abs(Math.hypot(a[0] - b[0], a[1] - b[1]) - 0.75) < 0.16 && a[2] * b[2] + a[3] * b[3] > 0.8)) next++;
+    assert.ok(next >= least, `${next} teeth at ${x}, ${z}`);
+  }
+});
+
+test('pavements: no scrap of one lies alone in the asphalt (w19: a metre of slabs in the junction of the Chemin de Beau-Rivage)', async () => {
+  const hints = { trim: render.trim, inSquare: new Set(render.inSquare), inSlabs: new Set(render.inSlabs), inArea: new Set(render.inArea), lift: new Set(render.lift), carried: render.carried };
+  const corners = render.corners.map((c) => new Corner(c)).filter((c) => c.open);
+  const plan = await planCurbs(roads, hints, decodeAreas(area), null, { corners, joins: joints(roads.ways) }), ends = [], short = [];
+  for (const { way: w, strips } of plan.values()) if (strips) {
+    const pl = polyline(w.pts), sec = sectionOf(w), q = {};
+    for (const side of [1, -1]) for (const iv of strips[side]) {
+      const at = iv.map((t) => { pl.at(t, q); const d = sec.kerb(t, side) + sec.pavement(t, side) / 2; return [q.x - q.tz * side * d, q.z + q.tx * side * d]; });
+      ends.push(...at.map((p) => ({ p, iv })));
+      if (iv[1] - iv[0] < 3) short.push({ w, iv, at });
+    }
+  }
+  for (const c of corners) if (!c.bare) for (const k of [0, 1]) ends.push({ p: c.tangent(k), r: 5 });
+  for (const w of roads.ways) if (['footway', 'path', 'cycleway', 'bridleway'].includes(w.kind)) { const pl = polyline(w.pts), q = {}; for (let t = 0; t < pl.L + 0.5; t += 0.5) { pl.at(Math.min(t, pl.L), q); ends.push({ p: [q.x, q.z], r: 2.8 + w.width / 2 }); } }
+  const alone = short.filter(({ iv, at }) => !at.some(([x, z]) => ends.some((e) => e.iv !== iv && Math.hypot(e.p[0] - x, e.p[1] - z) < (e.r ?? 2.5))));
+  assert.ok(ends.length > 3000 && short.length > 50, `${ends.length} ends, ${short.length} short pieces`);
+  assert.equal(alone.length, 0, alone.slice(0, 5).map(({ w, at }) => `${w.name || w.id} at ${at[0].map(Math.round)}`).join('; '));
+});
+
+test('gaps between two carriageways that meet are asphalt, not bare ground (w19, Chemin de Beau-Rivage and 60 more)', () => {
+  const places = [[-397.8, 663.8], [-395.3, 662.6], [-952.6, -1099.8], [864.9, -1132.6], [180, -261.2]];
+  assert.deepEqual(places.filter(([x, z]) => ground(x, z) !== 'asphalt'), []);
+});
+
+test("the corner of the Avenue de la Dent-d'Oche at the roundabout is paved from kerb to hedge (w19, grass grew in it)", () => {
+  for (const [x, z] of [[-1115.2, -277.5], [-1113.6, -276.2]]) assert.equal(ground(x, z), 'sidewalk', `(${x}, ${z})`);
+});
+
+test('a pavement ends at the foot of the wall that stands up from it (w19, Avenue de Cour at the Vallée de la Jeunesse: spikes up the wall)', async () => {
+  const lines = (await assets.loadJSON('walls/walls.json.gz')).walls.filter((w) => w.k !== 'portal' && w.k !== 'barrel' && !w.nt);
+  const cell = new Map(), key = (x, z) => `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
+  for (const w of lines) for (let k = 0; k + 7 < w.p.length; k += 4) {
+    const [ax, az, , , bx, bz] = w.p.slice(k, k + 6), L = Math.hypot(bx - ax, bz - az), on = new Set();
+    for (let s = 0; s <= L; s += 1) for (const i of [-5, 0, 5]) for (const j of [-5, 0, 5]) on.add(key(ax + ((bx - ax) * s) / (L || 1) + i, az + ((bz - az) * s) / (L || 1) + j));
+    for (const c of on) cell.get(c)?.push([ax, az, bx, bz, w.s]) ?? cell.set(c, [[ax, az, bx, bz, w.s]]);
+  }
+  let all = 0;
+  const bad = [];
+  for (const w of roads.ways) {
+    if (!w.e || w.bridge || w.tunnel) continue;
+    const pl = polyline(w.pts), sec = sectionOf(w), p = {};
+    for (let s = 0.5; s < pl.L; s += 1) for (const side of [1, -1]) {
+      const wide = sec.pavement(s, side), kerb = sec.kerb(s, side);
+      if (wide < 0.5) continue;
+      all++;
+      pl.at(s, p);
+      const nx = -p.tz * side, nz = p.tx * side, x = p.x + nx * (kerb + 0.1), z = p.z + nz * (kerb + 0.1);
+      for (const [ax, az, bx, bz, sg] of cell.get(key(x, z)) ?? []) {
+        const ex = bx - ax, ez = bz - az, det = nx * ez - nz * ex;
+        if (Math.abs(det) < 1e-9 || ((z - az) * ex - (x - ax) * ez) * sg <= 0) continue;                  // (on top of the wall: its edge)
+        const t = ((ax - x) * ez - (az - z) * ex) / det, u = ((ax - x) * nz - (az - z) * nx) / det;
+        if (t > 0 && u >= 0 && u <= 1 && wide - 0.1 - t > 0.3) { bad.push(`${w.id} at ${s} m, ${(wide - 0.1 - t).toFixed(1)} m past the wall`); break; }
+      }
+    }
+  }
+  assert.ok(all > 80_000, `${all} m of pavement`);
+  assert.ok(bad.length < 15, `${bad.length} m: ${bad.slice(0, 6).join('; ')}`);      // (159 before)
+});
+
+test('no asphalt area lies under the pavement of a street (w19: dark shards came through it at the Rue des Côtes-de-Montbenon and 150 more places)', async () => {
+  const { asphalt } = decodeAreas(await assets.loadBinary('roads/areas.bin.gz')), cells = new Map(), v = asphalt.xz, { inArea } = await assets.loadJSON('roads/render.json');
+  for (let t = 0; t < asphalt.idx.length; t += 3) {
+    const q = [0, 1, 2].flatMap((k) => { const i = asphalt.idx[t + k]; return [v[2 * i] / 20, v[2 * i + 1] / 20]; });
+    for (let i = Math.floor(Math.min(q[0], q[2], q[4]) / 4); i <= Math.max(q[0], q[2], q[4]) / 4; i++) for (let j = Math.floor(Math.min(q[1], q[3], q[5]) / 4); j <= Math.max(q[1], q[3], q[5]) / 4; j++) {
+      const c = `${i},${j}`;
+      cells.get(c)?.push(q) ?? cells.set(c, [q]);
+    }
+  }
+  const inside = (x, z) => (cells.get(`${Math.floor(x / 4)},${Math.floor(z / 4)}`) ?? []).some(([ax, az, bx, bz, cx, cz]) => {
+    const s = [(bx - ax) * (z - az) - (bz - az) * (x - ax), (cx - bx) * (z - bz) - (cz - bz) * (x - bx), (ax - cx) * (z - cz) - (az - cz) * (x - cx)];
+    return s.every((d) => d > 0) || s.every((d) => d < 0);
+  });
+  let all = 0;
+  const under = [];
+  for (const w of roads.ways) {
+    if (!w.e || w.bridge || w.tunnel || inArea.includes(w.id)) continue;
+    const pl = polyline(w.pts), sec = sectionOf(w), p = {};
+    for (let s = 2; s < pl.L - 2; s += 1) for (const side of [1, -1]) {
+      const wide = sec.pavement(s, side), d = sec.kerb(s, side) + wide / 2;
+      if (wide < 0.6) continue;
+      all++;
+      pl.at(s, p);
+      if (inside(p.x - p.tz * side * d, p.z + p.tx * side * d)) under.push(`${w.name || w.id} at ${s.toFixed()} m`);
+    }
+  }
+  assert.ok(all > 80_000 && under.length < 0.001 * all, `${under.length} of ${all} m: ${under.slice(0, 5).join('; ')}`);
 });

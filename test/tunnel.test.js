@@ -87,6 +87,7 @@ test('tunnel: a bike rides through in both directions, the walls keep it in, the
 // ---- the real data: the through-barrels (Barre, Fraisse, Ouchy, Chauderon with its slip road, Montbenon)
 const json = JSON.parse(zlib.gunzipSync(fs.readFileSync(fileURLToPath(new URL('../public/data/walls/walls.json.gz', import.meta.url)))));
 const walls = parseWalls(json);
+const SIGNED = { 'barrel-45873086': 2.8, 'barrel-1243248404': 2.8 };     // m: the sign at the mouth, where it stands lower than usual (Chemin de Montolivet, w19)
 
 test('walls data: every barrel becomes a tunnel floor; its portals are open over the road', async () => {
   const barrels = walls.filter((w) => w.kind === 'barrel');
@@ -95,7 +96,7 @@ test('walls data: every barrel becomes a tunnel floor; its portals are open over
     const ax = tunnelAxis(b.pts);
     assert.equal(ax.length, b.pts.length + 2);
     assert.ok(Math.abs(Math.hypot(ax[0].x - b.pts[0].x, ax[0].z - b.pts[0].z) - TUN_EXT) < 1e-6);
-    assert.ok(ax.every((p) => p.top - p.y > (b.open[0] > 3 ? 3.5 : 2.3)), 'headroom'); // (the narrow one is for pedestrians, w16: Fraisse)
+    assert.ok(ax.every((p) => p.top - p.y > (SIGNED[b.id] ?? (b.open[0] > 3 ? 3.5 : 2.3))), 'headroom'); // (the narrow one is for pedestrians, w16: Fraisse)
   }
   const segs = [], tunnels = [];
   const world = { addWall: (...a) => segs.push(a), addTunnel: (...a) => tunnels.push(a) };
@@ -169,8 +170,10 @@ test('tunnel mouths: the bike rides where the road is drawn', async () => {
     // riding in, from 12 m or from the wall that stands across the way in (w16: the passage beside Avenue William-Fraisse comes
     // out at the foot of the wall along the street)
     const wall = world.raycast(x + ux * 0.3 - uz * l, z + uz * 0.3 + ux * l, ux, uz, 12, y0);
-    let y = Infinity;
-    for (let s = wall ? wall.dist - 0.4 : 12; s >= 0; s -= 0.25) {
+    // (or from the mouth of the next tunnel: in there its floor is the road, w19, Chemin de Montolivet)
+    const next = mouths.map((m) => ({ d: (m[0] - x) * ux + (m[1] - z) * uz - 0.5, o: Math.abs((m[1] - z) * ux - (m[0] - x) * uz), a: m[2] * ux + m[3] * uz, y: m[6] })).find((m) => m.d > 0.5 && m.d < 12 && m.o < 2 && m.a < -0.8);
+    let y = next ? next.y : Infinity;
+    for (let s = Math.min(wall ? wall.dist - 0.4 : 12, next?.d ?? 12); s >= 0; s -= 0.25) {
       const px = x + ux * s - uz * l, pz = z + uz * s + ux * l;
       y = world.groundAt(px, pz, y).y;
       const off = y - road.getHeight(px, pz);
@@ -193,4 +196,13 @@ test('robot graph: tunnel ways run through the barrels (and only there)', async 
   const g = buildGraph({ ways }, { world: w, bounds: { xMin: -1250, xMax: 1250, zMin: -1500, zMax: 1500 } });
   assert.deepEqual(g.ways.map((x) => x.id).sort(), w.tunnels.map((_, i) => 1000 + i));
   assert.equal(g.skipped.tunnel, w.tunnels.length);
+});
+
+test('tunnel: its side walls end under the ground over it, a street over the crown is free (w19)', () => {
+  // the ground lies 0.2 m lower than the wall's top between x = 0 and 20, falls to the road at the mouth, and is a hill elsewhere
+  const ground = (x) => (x > 45 ? 500 : x >= 0 && x <= 20 ? 504.3 : 508);
+  const w = new CollisionWorld({ getHeight: ground, lakeLevel: 372.13 });
+  w.addTunnel([{ x: -50, z: 0, y: 500, top: 504.5 }, { x: 50, z: 0, y: 500, top: 504.5 }], 7, { id: 't' });
+  assert.ok(!w.collide(10, 3.4, 0.4, 504.3).hit, 'a rider on the street over it');
+  for (const x of [-30, 10, 48]) assert.ok(w.collide(x, 3.4, 0.4, 500).hit, `in the tunnel at ${x} the wall holds`);
 });

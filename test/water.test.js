@@ -9,6 +9,8 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { registerColliders as registerQuays } from '../src/world/water/colliders.js';
 import { registerColliders as registerRoads } from '../src/world/roads/colliders.js';
 import { LIP, quayShape } from '../src/world/water/quay-shape.js';
+import * as THREE from 'three';
+import { nearPlaneAt } from '../src/world/water/reflection.js';
 
 const assets = { loadBinary, loadJSON };
 const mask = await loadWaterMask(assets);
@@ -97,7 +99,7 @@ test('quay walls: urban shore (Ouchy quays) is walled, tops sane', async () => {
     }
     return n;
   };
-  assert.ok(near(-300, 822, 20) > 5, 'Quai d\'Ouchy');
+  assert.ok(near(-700, 830, 20) > 5, 'Quai d\'Ouchy, harbour side');   // (w19: its lake side, once asked for at -300,822, is stones: test/shore.test.js)
   assert.ok(near(-440, 838, 20) > 5, 'Vieux-Port');
   for (let k = 0; k < rec.length; k += 5) {
     const top = rec[k + 4] / 100;
@@ -204,7 +206,7 @@ test('quays: the bike rides on the drawn coping, not in it (w17, 9,900 m² were 
     if (world.groundAt(x, z, top + 0.3).y < top - 0.05) sunk++;
   }
   assert.equal(sunk, 0);
-  assert.ok(tried > 8000, `${tried} places`);
+  assert.ok(tried > n * 2.7 && tried > 4000, `${tried} places`);        // (w19: a third fewer quays, then none in the water before stones: 1,551 pieces; before, 8,000 of 9,000)
 });
 
 test('landing stage 2 of Ouchy: a level deck over the lake along the whole footway 68906789 (w17)', async () => {
@@ -222,4 +224,54 @@ test('landing stage 2 of Ouchy: a level deck over the lake along the whole footw
     }
   }
   assert.ok(over > 30, 'most of it stands in the lake');
+});
+
+test('quays: on a narrow mole the stone reaches from wall to wall, without notches beside the path (w19, Quai de la Nautique)', async () => {
+  const world = new CollisionWorld(hf);
+  await registerQuays(world, { assets, heightfield: hf });
+  const p = (await loadJSON('roads/roads.json')).ways.find((w) => w.id === 32851947).pts;
+  const ys = [];
+  let bare = 0;
+  for (let i = 8; i + 9 < p.length; i += 2) {                          // (its two ends join wider ground)
+    const [ax, az, bx, bz] = p.slice(i, i + 4), L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+    for (let s = 0.5; s < L; s += 1) for (let t = -1.5; t <= 1.5; t += 0.5) {
+      const x = ax + ux * s - uz * t, z = az + uz * s + ux * t, y = world.groundAt(x, z, 374).y;
+      ys.push(y);
+      if (y < hf.getHeight(x, z) + 0.01) bare++;                       // the 2 m ground, not the slab
+    }
+  }
+  const all = ys.length, mid = ys.sort((a, b) => a - b)[all >> 1], off = ys.filter((y) => Math.abs(y - mid) > 0.1).length;
+  assert.ok(Math.abs(mid - 373.3) < 0.2, `at ${mid.toFixed(2)}, the laser has 373.2`);
+  assert.ok(all > 1000 && bare < 0.01 * all && off < 0.01 * all, `${bare} without stone, ${off} off its level, of ${all} places`);
+});
+
+test('mirror: the near plane lies on the water, for both directions of depth (w19: no second set of shaders)', () => {
+  const lake = 372.13, surface = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(lake - 0.15));
+  let seed = 7;
+  const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
+  for (const back of [true, false]) {
+    let above = 0, below = 0;
+    for (let k = 0; k < 40; k++) {
+      const cam = new THREE.PerspectiveCamera(rnd(30, 80), rnd(0.6, 2.4), rnd(0.25, 40), 12000);
+      cam._reversedDepth = back; cam.updateProjectionMatrix();
+      const eye = new THREE.Vector3(rnd(-900, 900), lake - rnd(1, 300), rnd(900, 1400)); // under the water, looking up through it
+      cam.position.copy(eye); cam.lookAt(eye.x + rnd(-1, 1), eye.y + rnd(0.05, 1.2), eye.z - 1); cam.updateMatrixWorld();
+      const plain = cam.projectionMatrix.clone();
+      nearPlaneAt(cam, surface);
+      for (let i = 0; i < 300; i++) {
+        const v = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), 0.5).unproject(Object.assign(cam.clone(), { projectionMatrixInverse: plain.clone().invert() }));
+        const p = v.sub(eye).normalize().multiplyScalar(10 ** rnd(0, 3.9)).add(eye), q = new THREE.Vector4(p.x, p.y, p.z, 1).applyMatrix4(cam.matrixWorldInverse);
+        const a = q.clone().applyMatrix4(plain), b = q.clone().applyMatrix4(cam.projectionMatrix), z = b.z / b.w;
+        if (-q.z < cam.near || -q.z > cam.far) continue;
+        assert.ok(Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) < 1e-6 * (1 + Math.abs(a.w)), 'the picture itself does not move');
+        const near = back ? 1 - z : z + 1, far = back ? z : 1 - z, h = surface.distanceToPoint(p); // both ≥ 0: drawn
+        if (h > 0.01) { above++; assert.ok(near > 0 && far > -1e-5, `${h.toFixed(2)} m above the water is lost`); }
+        if (h < -0.01) { below++; assert.ok(near < 0, `${(-h).toFixed(2)} m under the water is drawn`); }
+        const further = q.clone().multiplyScalar(1.2); further.w = 1; // the same pixel, farther away
+        const c = further.applyMatrix4(cam.projectionMatrix);
+        if (h > 0.01) assert.ok(back ? c.z / c.w < z : c.z / c.w > z, 'farther is deeper');
+      }
+    }
+    assert.ok(above > 2000 && below > 500, `${above} above, ${below} below`);
+  }
 });

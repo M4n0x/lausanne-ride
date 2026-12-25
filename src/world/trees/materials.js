@@ -87,7 +87,7 @@ export function makeLeafMaterial(uniforms) {
 
 const VIEWS = [0, 30, 60, 88]; // baked elevations (degrees)
 const FRAME = 1.45;            // ortho frame side, unit-tree space
-const GRID = 7;                // 7 × 7 tiles for 10 species × 4 views (first variant of each)
+const GRID = 7;                // 7 × 7 tiles for 11 species × 4 views (first variant of each)
 
 /** Far trees: one camera-facing quad per tree, relit from a baked albedo + normal atlas. */
 export function makeImpostorMaterial(uniforms) {

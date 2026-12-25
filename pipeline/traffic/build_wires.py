@@ -32,7 +32,8 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'roads'))
+sys.path[:0] = [os.path.join(HERE, '..', 'roads'), os.path.join(HERE, '..', 'walls')]
+import ouchy  # noqa: E402  (the stone arch under the railway)
 import street as cross  # noqa: E402  (the real cross-sections)
 from common import ROOT, RAW_OSM, Heightfield, r1, r2, to_local, write_json  # noqa: E402
 
@@ -43,11 +44,15 @@ ROUTES = os.path.join(HERE, 'trolleybus_routes.json')
 CONTACT_H = 5.75     # contact wire above the road (m)
 ANCHOR_H = 7.1       # span wire anchor above the road
 POLE_EXTRA = 0.7     # pole top above the anchor
+# places where a house is open at the height of the anchor: [x, z, radius]; the wire goes to a pole there
+OPEN_FRONTS = [(200.4, -550.0, 8.0),   # terrace of the Hotel de la Paix (src/world/hero-palud/paix.js, w19)
+               (250.0, -742.0, 9.0), (268.5, -764.0, 7.0)]   # low canopy at the Place Bessieres (caroline.js): its masts stand on the square (photo 2024)
 LANE_HALF = 1.65     # pair centre = half a bus lane in from the right edge of the carriageway
 SPAN_MAX = 28.0      # max distance between suspension points
 DEV_MAX = 0.25       # max deviation of the straight wire from the lane centre line between two supports
 TRIM = 8.0           # pairs stop this far before a junction node; crossovers bridge the gap
 WALL_RANGE = 20.0    # a facade this close (from the centre line) takes the span wire
+MOUTH_FREE = 5.0     # no pole this close to the headwall of a tunnel: the opening is free
 POLE_REUSE = 4.5     # an existing pole this close is reused
 WALK_CLEAR = 0.9     # a pole on a pavement stands this far beside its walking line, if there is room
 CAR_KINDS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service',
@@ -129,10 +134,13 @@ def main():
     # graded through-tunnels (roads tunnel_grades: Barre, Fraisse, Avenue d'Ouchy) carry their wires through
     ways = {w['id']: w for w in roads['ways'] if not (w.get('tunnel') and not w.get('ys')) and not w.get('indoor') and len(w['pts']) >= 4}
     # contact wire height in a tunnel: under the lower portal opening (walls.json.gz portals `open` [w, h])
-    tun_h = {}
+    tun_h = {274137051: 4.35}      # the stone arch of the Avenue d'Ouchy (pipeline/walls/ouchy.py): 4.4 to 4.9 m over the lanes (w19)
+    mouth = [Polygon([ouchy.at(*q) for q in ouchy.OUTLINE]).buffer(MOUTH_FREE)]    # no pole stands in it, nor in front of a headwall (find 63)
     try:
         import gzip
         for wl in json.load(gzip.open(os.path.join(ROOT, 'public', 'data', 'walls', 'walls.json.gz')))['walls']:
+            if wl.get('k') == 'portal':
+                mouth.append(LineString([wl['p'][:2], wl['p'][-4:-2]]).buffer(MOUTH_FREE))
             if wl.get('k') == 'portal' and wl.get('thru') and wl.get('id') in ways:
                 tun_h[wl['id']] = min(tun_h.get(wl['id'], CONTACT_H), wl['open'][1] - 0.4)
     except (OSError, KeyError, ValueError):
@@ -373,6 +381,7 @@ def main():
             r = 1.0 if w.get('footway') == 'sidewalk' else max(1.4 if w['kind'] == 'steps' else 1.0, w.get('width', 2) / 2 + 0.6)
             foot_lines.append(line.buffer(r))
             walk_lines.append(line)
+    car_lines += [f[0].buffer(.3) for f in cross.fillets()]      # the asphalt at rounded corners (w19: 46 poles stood on it)
     keepout = car_lines + foot_lines
     for d in docks:
         keepout.append(Point(d['x'], d['z']).buffer(4))
@@ -397,6 +406,8 @@ def main():
 
     def pole_ok(x, z, road_y, footway_ok=False):
         pt = Point(x, z).buffer(0.2)
+        if any(m.intersects(pt) for m in mouth):
+            return None
         if footway_ok:  # last resort: at the edge of a pavement, still clear of carriageways and docks
             if any(keep_car[i].intersects(pt) for i in ktree_car.query(pt)):
                 return None
@@ -411,8 +422,9 @@ def main():
             return None
         return g
 
-    def anchor(px, pz, nx, nz, sgn, wid, ry, half, parking, relaxed=False):
-        """span anchor on side sgn (+1 right of the travel direction (nx, nz) = right normal); half: m to the kerb on that side."""
+    def anchor(px, pz, nx, nz, sgn, wid, ry, half, parking, relaxed=False, clear=0.0):
+        """span anchor on side sgn (+1 right of the travel direction (nx, nz) = right normal); half: m to the kerb on that side.
+        clear (relaxed == 2): only a place this far from the walking lines."""
         dx, dz = nx * sgn, nz * sgn
         # facade: first building edge the ray hits
         ray = LineString([(px + dx * (half + 0.4), pz + dz * (half + 0.4)), (px + dx * WALL_RANGE, pz + dz * WALL_RANGE)])
@@ -430,6 +442,8 @@ def main():
                 d = math.hypot(h.x - px, h.y - pz)
                 if best is None or d < best[0]:
                     best = (d, h.x, h.y, low)
+        if best and any(math.hypot(best[1] - x, best[2] - z) < r for x, z, r in OPEN_FRONTS):
+            best = None
         if best and best[3]:
             report['wall_too_low'] += 1
         if best and not best[3]:
@@ -440,10 +454,15 @@ def main():
         steps = (0.0, 0.8, 1.6, 2.4, 3.2, 4.0, 5.0) if relaxed else (0.0, 0.8, 1.6)
         if relaxed == 2:  # on a pavement: the first place beside its walking line, else the one furthest from it (w17: poles stood
             # right on the line, in front of the crossings at the Grand-Pont)
-            fine = [0.25 * k for k in range(21)]
-            steps = sorted(fine, key=lambda e: (-round(min(WALK_CLEAR, off_walk(px + dx * (base + e), pz + dz * (base + e))), 1), e))
-        for extra in steps:
-            x, z = px + dx * (base + extra), pz + dz * (base + extra)
+            # (also along the street: on a narrow pavement every place abreast lies on the line, w19)
+            spots = [(px + dx * (base + 0.25 * k) + nz * a, pz + dz * (base + 0.25 * k) - nx * a, 0.25 * k + abs(a)) for k in range(21)
+                     for a in ((0, .75, -.75, 1.5, -1.5, 2.25, -2.25) + ((3, -3, 3.75, -3.75, 4.5, -4.5) if clear else ()))]
+            if clear:
+                spots = [q for q in spots if off_walk(*q[:2]) >= clear]
+            spots = [q[:2] for q in sorted(spots, key=lambda q: (-round(min(WALK_CLEAR, off_walk(*q[:2])), 1), q[2]))]
+        else:
+            spots = [(px + dx * (base + e), pz + dz * (base + e)) for e in steps]
+        for x, z in spots:
             for q in pole_pts:
                 if (q[0] - x) ** 2 + (q[1] - z) ** 2 < POLE_REUSE ** 2 and (q[0] - px) * dx + (q[1] - pz) * dz > 0:
                     report['pole_reused'] += 1
@@ -612,9 +631,14 @@ def main():
                 # or the wires float: visual QA ouchy-23 / stfrancois-24)
                 A = anchor(x, z, nx, nz, -1, wids[i], ry, wl, True, relaxed=True)
                 B = B or anchor(x, z, nx, nz, 1, wids[i], ry, wr, True, relaxed=True)
-                if not A and not B:
-                    A = anchor(x, z, nx, nz, -1, wids[i], ry, wl, False, relaxed=2)
-                    B = B or anchor(x, z, nx, nz, 1, wids[i], ry, wr, False, relaxed=2)
+                # on a pavement: beside its walking line, on one side of the street if the other has no such place (one pole carries
+                # both pairs); only where neither has, as far from the line as it goes (w19: 9 poles stood on pavements 1 to 2 m wide)
+                for clear in (() if A or B else (WALK_CLEAR, 0.0)):
+                    for side, w_ in ((-1, wl), (1, wr)):
+                        if not A and side < 0 and (clear or not B):
+                            A = anchor(x, z, nx, nz, side, wids[i], ry, w_, False, relaxed=2, clear=clear)
+                        elif not B and side > 0 and (clear or not A):
+                            B = anchor(x, z, nx, nz, side, wids[i], ry, w_, False, relaxed=2, clear=clear)
                 if A or B:
                     report['anchor_relaxed'] += 1
             over = [(x + nx * c, z + nz * c, ry + CONTACT_H + 0.32) for c in pairs_at]

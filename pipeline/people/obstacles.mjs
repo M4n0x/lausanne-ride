@@ -1,13 +1,25 @@
 // Street-furniture + dock footprints for the people pipeline (waiting spots must not land in a bike rack, a bin, a
 // shelter...). Reuses the props / docks parsers so the footprints match what is drawn and collided.
 //   node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json    → [[x, z, r], ...] (m)
+//   node pipeline/people/obstacles.mjs --solids                            → [[[x, z], ...], ...]: sculptures, play equipment, long benches, the veranda and stair at the Place du Port: one walks round them
 import fs from 'node:fs';
 import { parseProps, SHELTER } from '../../src/world/props/format.js';
+import { parkSolids } from '../../src/world/props/parks.js';
 import { frameOf, totemOf } from '../../src/world/metro/entrances.js';
 import { dockCircles } from '../../src/world/docks/layout.js';
+import { portColliders } from '../../src/world/hero-ouchy/port.js';
+import { solids as riponne } from '../../src/world/riponne/plan.js';
 const root = new URL('../../public/data/', import.meta.url);
 const P = parseProps(JSON.parse(fs.readFileSync(new URL('props/props.json', root), 'utf8')));
 const D = JSON.parse(fs.readFileSync(new URL('docks/docks.json', root), 'utf8'));
+if (process.argv.includes('--solids')) {        // (one outline per piece: nobody walks between the legs of a climbing frame)
+  const round = ([x, z, r]) => Array.from({ length: 8 }, (_, k) => [x + (r / Math.cos(Math.PI / 8)) * Math.cos((k + 0.5) * Math.PI / 4), z + (r / Math.cos(Math.PI / 8)) * Math.sin((k + 0.5) * Math.PI / 4)]);
+  const rings = P.park.map((it) => parkSolids(it).flatMap((s) => (s.circle ? round(s.circle) : s.ring))).filter((r) => r.length);
+  for (const { ring } of portColliders()) rings.push(ring.flatMap((v, i) => (i % 2 ? [] : [[v, ring[i + 1]]])));   // the veranda and the outside stair at the Place du Port
+  rings.push(...riponne());   // the wooden deck on the Place de la Riponne
+  await new Promise((done) => process.stdout.write(JSON.stringify(rings.map((r) => r.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]))), done));   // (a pipe takes 64 kB at a time: wait for all of it)
+  process.exit(0);
+}
 const out = [];
 const c = (x, z, r) => out.push([+x.toFixed(2), +z.toFixed(2), r]);
 P.lamps.forEach((l, i) => c(l.x, l.z, P.lampStyle[i] === 3 ? 0.29 : 0.16));
@@ -30,11 +42,15 @@ for (const s of M.stairwells || []) {
     c(s.a[0] + (s.b[0] - s.a[0]) * u / L, s.a[1] + (s.b[1] - s.a[1]) * u / L, r);
   }
 }
-// metro lifts, Délices / Flon edicules and the white totems (metro.json `entrances`)
+// metro lifts, Flon's edicule and the white totems (metro.json `entrances`)
 for (const e of M.entrances) {
   const E = frameOf(e), [w, d] = e.kind === 'lift' ? e.size : e.kind === 'edicule' ? [e.W + 0.6, e.depth] : [0, 0];
   const n = w ? Math.ceil(w / 1.5) : 0, m = d ? Math.ceil(d / 1.5) : 0, back = e.kind === 'edicule' ? -d / 2 : 0;
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const q = E.at(w * ((i + 0.5) / n - 0.5), back + d * ((j + 0.5) / m - 0.5)); c(q[0], q[1], 1.05); }
+  if (e.solid) { // a house of its own (Jordils, CHUV): circles on its floor
+    const [p, q, , o] = e.ring, L = Math.hypot(q[0] - p[0], q[1] - p[1]), K = Math.hypot(o[0] - p[0], o[1] - p[1]), i1 = Math.ceil(L / 1.5), j1 = Math.ceil(K / 1.5);
+    for (let i = 0; i < i1; i++) for (let j = 0; j < j1; j++) { const a = (i + 0.5) / i1, b = (j + 0.5) / j1; c(p[0] + (q[0] - p[0]) * a + (o[0] - p[0]) * b, p[1] + (q[1] - p[1]) * a + (o[1] - p[1]) * b, 1.05); }
+  }
   const t = e.kind === 'totem' ? e : e.totem ? totemOf(e) : null;
   if (t) c(t.x, t.z, 0.6);
 }

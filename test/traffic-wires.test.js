@@ -151,3 +151,12 @@ test('wires: wall rosettes sit on a drawn facade; few sharp corners in the conta
   }
   assert.ok(sharp <= 8, `corners over 40 degrees: ${sharp}`);      // tight turning loops
 });
+
+test('no pole in the mouth of a tunnel or close in front of it (find 63, w19)', () => {
+  const walls = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'public/data/walls/walls.json.gz')))).walls;
+  const heads = walls.filter((w) => w.k === 'portal').map((w) => [...w.p.slice(0, 2), ...w.p.slice(-4, -2)]);
+  assert.ok(heads.length > 20);
+  const bad = [];
+  for (let i = 0; i < RAW.poles.length; i += 4) for (const h of heads) if (segDist(RAW.poles[i], RAW.poles[i + 1], ...h) < 4.8) bad.push(RAW.poles.slice(i, i + 2));
+  assert.deepEqual(bad, []);
+});

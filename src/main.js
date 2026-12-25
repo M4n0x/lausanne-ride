@@ -8,6 +8,7 @@
 //   ?robot=<seed>           autopilot rides the bike (src/robot/autopilot.js)
 //   ?q=low|high             quality preset (shadows etc.)
 //   ?debug                  stats overlay + extra logging
+//   ?report                 explore and report: P report, V fly, G go to, L list (src/ui/report/, tools/explore-server.mjs)
 //   ?nopost                 no post-processing (src/render/post.js): canvas MSAA, tone mapping in the materials
 //   ?post=low|medium|high   post preset (default: from the quality preset);  ?postprof  GPU timing in ctx.post.stats
 import * as THREE from 'three';
@@ -23,6 +24,7 @@ import { startBootPreload } from './core/preload.js';
 import { startPbrLoads } from './core/pbr.js';
 import { createWarmUp } from './core/warm.js';
 import { firstFrames, fence } from './core/first-frames.js';
+import { createFrameRate } from './core/frame-rate.js';
 import { waitForDriver } from './core/upload.js';
 import { watchContext } from './core/context-loss.js';
 import { pace } from './core/slice.js';
@@ -39,8 +41,9 @@ const opts = {
   robot: params.get('robot'),
   quality: params.get('q') || 'high',
   debug: params.has('debug'),
+  report: params.has('report'),
 };
-opts.skipIntro = params.has('skipIntro') || !!opts.cam || opts.orbit || opts.robot !== null;
+opts.skipIntro = params.has('skipIntro') || !!opts.cam || opts.orbit || opts.robot !== null || opts.report;
 
 const game = (window.__game = {
   ready: false, // true once the world is loaded and the intro/ride can start
@@ -219,7 +222,6 @@ if (wanted('water')) early(import('./world/water/reflection.js').then((m) => mir
 warm = createWarmUp({
   renderer, scene, camera, compile, compileCanvas,
   mirrored: (o) => { for (let p = o; p; p = p.parent) if (mirrorNames.includes(p.name)) return true; return false; },
-  clip: () => [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)],
   thumbnail: () => post.thumbnail(),
 });
 ctx.warm = warm;
@@ -368,6 +370,7 @@ const timer = new THREE.Timer();
 timer.connect?.(document); // pauses delta while the tab is hidden
 const LAYER_NAMES = LAYERS.map((l) => l.name);
 let lastNear = camera.near;
+let report = null; // ?report
 function adaptNearPlane() {
   // Near plane grows with altitude above ground: crisp depth when flying high, no clipping on the bike.
   const gy = ctx.heightfield.getHeight(camera.position.x, camera.position.z);
@@ -380,10 +383,17 @@ function adaptNearPlane() {
   }
 }
 
+const frameRate = createFrameRate({ rate: Number(params.get('fps')) || undefined });
+/** Pictures per second that will do: the world stands still behind the menu, and nobody rides while the keyboard is elsewhere. 0: the usual rate */
+const enough = () => (ctx.state === 'paused' ? (warm.busy ? 30 : 8) : ctx.state !== 'flyover' && !document.hasFocus() ? 30 : 0);
+events.on('state', ({ from }) => { if (from === 'paused') timer.reset?.(); }); // ride on where it stopped
+
 function frame(timestamp) {
+  const calm = enough();
+  if (!frameRate.due(timestamp, calm)) return;
   timer.update(timestamp);
-  if (context.lost || relinking) return; // the last picture stays; no time passes
-  const dt = Math.min(timer.getDelta(), 0.1);
+  if (context.lost || relinking || report?.frozen) return; // the last picture stays; no time passes
+  const dt = ctx.state === 'paused' ? 0 : Math.max(0, Math.min(timer.getDelta(), 0.1));
   ctx.time += dt;
   const go = timestamp >= liftAt ? dt : 0; // flight and ride start when the loading screen opens, not behind it
   if (ctx.state === 'flyover' && flyover) {
@@ -395,19 +405,20 @@ function frame(timestamp) {
   if (ctx.state === 'ride' && ctx.player?.position) ctx.focus.copy(ctx.player.position);
   else if (flyover?.focus) ctx.focus.copy(flyover.focus);
   orbitControls?.update();
-  step(dt);
+  report?.update(dt);
+  step(dt, calm ? 0 : dt);
   game.frames = (game.frames || 0) + 1;
 }
 
-/** Update the layers and draw. */
-function step(dt) {
+/** Update the layers and draw. `seen`: the interval that says how heavy the picture is, 0: it says nothing (drawn rarely on purpose) */
+function step(dt, seen = dt) {
   warm.hold(); // what the layers added since the last frame: the lake mirror draws during the updates
   for (const name of LAYER_NAMES) ctx.layers[name]?.update?.(dt, ctx);
   for (const fn of ctx._updates) fn(dt, ctx);
   ctx.hud?.update?.(dt, ctx);
   adaptNearPlane();
   warm.frame();
-  dynres.render(scene, camera, dt);
+  dynres.render(scene, camera, seen);
   warm.after();
 }
 
@@ -508,8 +519,8 @@ if (flyover) {
 timer.reset?.(); // the first step is one frame long, not all of loading
 renderer.setAnimationLoop(frame);
 // Free the JS copies of static geometry once uploaded (core/release.js); late layers are picked up as they arrive.
-// ?keep leaves them: tools that cast rays against the drawn walls need them (pipeline/signs/raycast.mjs).
-if (!params.has('keep')) {
+// ?keep leaves them: tools that cast rays against the drawn walls need them (pipeline/signs/raycast.mjs), ?report as well.
+if (!params.has('keep') && !opts.report) {
   const seen = new WeakSet();
   const again = setInterval(() => sweep(scene, seen), 500);
   setTimeout(() => clearInterval(again), 60000); // every layer is there by then
@@ -530,6 +541,10 @@ Object.assign(game, {
   skipIntro() { if (ctx.state === 'flyover') { flyover?.skip?.(); startRide(); } },
   renderOnce() { post.render(scene, camera); },
 });
+if (opts.report && ctx.player) {
+  const m = await optionalImport('ui/report', () => import('./ui/report/index.js'));
+  report = game.report = (await m?.createReport(ctx, game)) ?? null;
+}
 if (opts.debug) console.info('[main] ready', JSON.stringify(game.timings), ctx.collision.stats());
 
 // ------------------------------------------------------------------ dynamic resolution + quality tiers (perf)

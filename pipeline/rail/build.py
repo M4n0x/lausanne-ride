@@ -15,21 +15,38 @@ rail top + 0.55 m (SBB P55).
 """
 import gzip, json, math, os, sys
 import numpy as np
+import shapely
 from pyproj import Transformer
 from shapely.geometry import LineString, Point, Polygon, MultiPolygon, box
 from shapely.ops import unary_union
+from shapely.strtree import STRtree
 from scipy.ndimage import gaussian_filter1d, grey_closing, grey_opening
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
-from hf import height as dtm  # noqa: E402
+from hf import height as ground_height  # noqa: E402
+sys.path.append(os.path.join(HERE, '..', 'walls'))
+import ouchy  # noqa: E402
+import southeast  # noqa: E402
 
 OUT = os.path.join(ROOT, 'public/data/rail')
 REP = os.path.join(ROOT, 'reports/rail')
 os.makedirs(OUT, exist_ok=True); os.makedirs(REP, exist_ok=True)
 T = Transformer.from_crs(4326, 2056, always_xy=True)
 CLIP = box(-1240, -1490, 1240, 1490)
+# (w19) a terrace 8 m over the yard beside the arch of the Avenue d'Ouchy: the mapped line of the siding along it runs on its very edge, and a bed taken from
+# the ground there climbed up on it. Beside its wall the tracks lie at the foot.
+TERRACE = [([p[:2] for p in southeast.WALLS['ouchy-terrasse'] if p[2] == 446.9], 446.9), ([(-152, -231.5), (-146, -226), (-141, -221), (-133, -213), (-126, -204)], 447.4)]
+TERRACE = [(LineString(line).buffer(4), foot) for line, foot in TERRACE]
+
+
+def dtm(x, z):
+    h = np.asarray(ground_height(x, z), float)
+    for side, foot in TERRACE:
+        h = np.where(shapely.contains_xy(side, x, z), np.minimum(h, foot), h)
+    return h
+
 
 RAIL_TOP = 0.172           # rail top above the bed level (= sleeper top; ballast top is 5 cm lower)
 PLATFORM_H = 0.55          # above rail top
@@ -543,9 +560,25 @@ def add_mast(c, yc, yr, hd):
     return c
 
 
+# (w19) the streets, service ways and paths on the ground: no mast stands in one
+way_lines, way_half = [], []
+for rw in json.load(open(os.path.join(ROOT, 'public/data/roads/roads.json')))['ways']:
+    if not (rw['bridge'] or rw['tunnel'] or rw.get('area') or rw.get('indoor')) and len(rw['pts']) >= 4:
+        way_lines.append(LineString(np.array(rw['pts'], float).reshape(-1, 2)))
+        e = rw.get('e') or []      # surveyed: cm to its two kerbs, every few metres
+        way_half.append(max([rw['width'] / 2, *(v / 100 for k in (1, 2) for v in e[k::5])]))
+way_tree = STRtree(way_lines)
+
+
+def in_way(pt, room=0.35):
+    return any(way_lines[i].distance(pt) < way_half[i] + room for i in way_tree.query(pt.buffer(12)))
+
+
 def clear_spot(p):
     pt = Point(p)
     if all_tracks.distance(pt) < 2.9:
+        return False
+    if in_way(pt):
         return False
     if road_decks and deck_levels(pt):
         yb = bed_at(*p)[0]
@@ -831,6 +864,8 @@ for w in ways:
         a = max(0, a - 2); b = min(len(w['h']) - 1, b + 2)
         if b - a < 3:
             continue
+        if ouchy.OPENING.buffer(4).contains(LineString([w['D'][k] for k in range(a, b + 1)]).centroid):   # w19: the edges of that deck: src/world/underpass
+            continue
         sl = slice(a, b + 1, 2)
         pts = [[round(float(x), 2), round(float(z), 2), round(float(y), 2)] for (x, z), y in zip(w['D'][sl], w['h'][sl])]
         if (b - a) % 2:
@@ -989,7 +1024,6 @@ for rw in road_doc['ways']:
     pts = rw['pts']
     if len(pts) >= 4:
         road_lines.append((LineString(list(zip(pts[0::2], pts[1::2]))), float(rw.get('width') or 3.0)))
-from shapely.strtree import STRtree  # noqa: E402
 road_tree = STRtree([g for g, _ in road_lines])
 bridge_lines = [LineString([(p[0], p[1]) for p in b]) for b in bridges if len(b) >= 2]
 n_gaps = n_bridge_skip = 0

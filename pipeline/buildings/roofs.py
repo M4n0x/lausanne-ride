@@ -17,6 +17,7 @@ import gzip
 import json
 import os
 import struct
+import sys
 import time
 
 import numpy as np
@@ -25,6 +26,8 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append(os.path.join(ROOT, 'pipeline', 'walls'))
+import north  # noqa: E402  (roofs without a house below: w19)
 RAW = os.path.join(ROOT, 'data-raw', 'buildings', 'build')
 DSM = os.path.join(ROOT, 'data-raw', 'trees', 'dsm')
 IMG = os.path.join(ROOT, 'public', 'data', 'imagery')
@@ -34,6 +37,7 @@ X0, Z0, X1, Z1, RES = -1280, -1530, 1280, 1530, 0.5
 W, H = int((X1 - X0) / RES), int((Z1 - Z0) / RES)
 F_SHED = 2048
 SUN = np.array([0.19, 0.82, 0.54])            # the photo's sun (late morning, SSE)
+BARE = {800}      # the Terrasse Jean-Monnet: its lift, trees and tents are not boxes on a roof (src/world/hero-flon/terrace.js)
 TILE, SLATE, METAL, GRAVEL, GREEN = 1, 2, 3, 4, 5   # = src/world/buildings/roofs.js ROOF
 CHIMNEY, DORMER, SKYLIGHT, BOX = 0, 1, 2, 3
 T0 = time.time()
@@ -210,6 +214,10 @@ def tile_tone(c, l):
     return srgb((1 + off) * TILE_LIGHT * float(np.clip(l / L_TILE, 0.55, 1.7)) ** 0.85)
 
 
+# flat roofs a tree covers on the photo, by hand from the part that is seen: a point on it, its look
+SEEN = [((-560.5, -1121.0), (GRAVEL, np.array([82, 79, 76.])))]      # (w19, report 38) the garages under the Rue du Maupas: dark grey, not green
+
+
 def pitched_look(c, n, era):
     """Tile from brown (old) to orange (new), slate, sheet metal or patina. Checked by eye on 150 roofs sorted by warmth
     in the photo: under 0.1 grey (slate, fibre cement, zinc), over 0.2 tile, from 0.5 on the orange of the last decades.
@@ -324,6 +332,8 @@ def find_parts(T, pid, planes, hgt, pl, dsm, photo, looks):
             def add(kind, a, dn, w_, d_, h_):
                 px, pz = a * -out[1] + dn * out[0], a * out[0] + dn * out[1]
                 N, c0 = planes[p, :3], planes[p, 3:6]
+                if north.gallery(px, pz):            # (no fire under a roof on posts)
+                    return
                 y = c0[1] - (N[0] * (px - c0[0]) + N[2] * (pz - c0[2])) / N[1]
                 parts.append((kind, px, y, pz, float(np.arctan2(out[0], -out[1])), w_, d_, h_, slope, bld))
 
@@ -474,8 +484,15 @@ def main():
     log('rasters')
     st, lit = roof_stats(pl, planes, photo)
     looks = materials(planes, st, lit, dict(zip(B.tolist(), ERA.tolist())))
+    for (x, z), look in SEEN:
+        A, C, D = T[:, 0][:, [0, 2]], T[:, 1][:, [0, 2]], T[:, 2][:, [0, 2]]
+        side = lambda p, q: (q[:, 0] - p[:, 0]) * (z - p[:, 1]) - (q[:, 1] - p[:, 1]) * (x - p[:, 0])
+        s = np.stack([side(A, C), side(C, D), side(D, A)])
+        for b in np.unique(B[((s > 0).all(0) | (s < 0).all(0))]).tolist():
+            looks[b][1] = look
     log('materials', {n: sum(v[0][0] == k for v in looks.values()) for n, k in (('tile', TILE), ('slate', SLATE), ('metal', METAL), ('green', GREEN))})
     parts, done, why = find_parts(T, pid, planes, hgt, pl, dsm, photo, looks)
+    parts = [p for p in parts if p[-1] not in BARE]
     log('parts', {n: sum(p[0] == k for p in parts) for n, k in (('chimneys', CHIMNEY), ('dormers', DORMER), ('skylights', SKYLIGHT), ('boxes', BOX))}, 'left out', why)
     write(looks, parts)
     if os.environ.get('ROOFS_DEBUG'):

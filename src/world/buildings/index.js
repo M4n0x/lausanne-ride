@@ -13,8 +13,10 @@ import { SHADOW_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 import { createBuildingMaterial, createSharedUniforms, loadFacadePbr } from './facade.js';
 import { createDetails } from './details.js';
 import { createShopfronts } from './shopfronts.js';
-import { inRing, partsById } from './hide.js';
+import { partsById, triangleInRings } from './hide.js';
 import { loadPbrImages } from '../../core/pbr.js';
+import { cutRooms } from '../subways/cut.js';
+import { loadRooms } from '../subways/openings.js';
 import { ROOF_FILE, parseRoofs, dressRoofs, createRoofEdges } from './roofs.js';
 
 const FILE = 'buildings/buildings.bin.gz';
@@ -141,6 +143,8 @@ export default {
       }
     };
 
+    // w19: the subways for people on foot stay free of the houses' foundations
+    const rooms = await loadRooms(ctx.assets);
     // ---- decode every chunk, bucket into groups
     const buckets = new Map();
     for (let i = 0; i < header.chunks.length; i++) {
@@ -162,8 +166,9 @@ export default {
       const key = `${Math.floor(c.cx / GROUP)},${Math.floor(c.cz / GROUP)}`;
       if (!buckets.has(key)) buckets.set(key, []);
       const part = roofs ? dressRoofs({ c, pos, col, ext, idx }, roofs.looks) : { c, pos, col, ext, idx };
-      buckets.get(key).push(part);
-      tris += part.c.tris;
+      const free = rooms.length ? cutRooms(part, rooms) : part;
+      buckets.get(key).push(free);
+      tris += free.c.tris;
       await yieldMaybe(0.1 + 0.4 * (i / header.chunks.length));
     }
 
@@ -318,10 +323,9 @@ export default {
             const rings = pm.get(g.bld[r]);
             if (!rings) continue;
             for (let t = g.bld[r + 1]; t < g.bld[r + 1] + g.bld[r + 2]; t++) {
-              let cx = 0, cz = 0;
-              for (let k = 0; k < 3; k++) { const v = idx[3 * t + k]; cx += P.getX(v); cz += P.getZ(v); }
-              cx = o.x + (cx / 3) * sc; cz = o.z + (cz / 3) * sc;
-              if (rings.some((ring) => inRing(cx, cz, ring))) { keep[t] = 0; drop++; g.partTris++; }
+              const p = [];
+              for (let k = 0; k < 3; k++) { const v = idx[3 * t + k]; p.push(o.x + P.getX(v) * sc, o.y + P.getY(v) * sc, o.z + P.getZ(v) * sc); }
+              if (triangleInRings(...p, rings)) { keep[t] = 0; drop++; g.partTris++; }
             }
           }
         }

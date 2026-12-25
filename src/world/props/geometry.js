@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SHELTER } from './format.js';
+import { PARK_MODELS, PARK_MATERIALS } from './park-models.js';
 
 export const LAYER = { none: 0, wood: 1, limestone: 2, molasse: 3 };
 export const TILE = [1, 0.9, 1.6, 2.2];
@@ -15,13 +16,14 @@ const M = {
   swissYellow: ['#f7c600', 0.32, 0.1], recGreen: ['#2f5d3a', 0.5, 0.3], recGrey: ['#777d80', 0.45, 0.6], hydrant: ['#b0231c', 0.38, 0.2],
   post: ['#2b2f31', 0.42, 0.75], galv: ['#868c8e', 0.45, 0.85], black: ['#141516', 0.55, 0.4],
   wood: ['#ffffff', 0.62, 0, 1], stone: ['#ffffff', 0.78, 0, 2], stoneD: ['#b9b6ae', 0.85, 0, 2],
-  water: ['#1d3a38', 0.05, 0], foam: ['#cfdde0', 0.3, 0], brass: ['#a8853a', 0.35, 1],
+  floor: ['#7d8068', 0.05, 0], foam: ['#cfdde0', 0.3, 0], brass: ['#a8853a', 0.35, 1],
   lens: ['#fff1cc', 0.3, 0, 0, 0.55], glow: ['#ffd590', 0.4, 0, 0, 0.5], red: ['#a8201a', 0.4, 0.1],
   green: ['#2f4a33', 0.5, 0.2], cream: ['#d8ceb4', 0.85, 0], wine: ['#7c2a26', 0.85, 0], leafU: ['#2e4a36', 0.85, 0],
   white: ['#e4e3df', 0.4, 0], blue: ['#1f5aa6', 0.35, 0], yellow: ['#f2bf14', 0.4, 0], tyre: ['#191919', 0.9, 0],
   
   soil: ['#3b2a1c', 0.95, 0], leaf: ['#4f6b2c', 0.8, 0], leaf2: ['#647d35', 0.8, 0], flower: ['#b8324a', 0.7, 0],
   terra: ['#8d877b', 0.8, 0, 2], alu: ['#b4b7b8', 0.35, 0.9], rattan: ['#8a6a44', 0.7, 0],
+  ...PARK_MATERIALS,
   bikeA: ['#35566e', 0.35, 0.5], bikeB: ['#7a2b22', 0.35, 0.5], bikeC: ['#1d1f21', 0.35, 0.5],
 };
 
@@ -226,7 +228,6 @@ function trough(k) { // Swiss stone trough with a stele at the back (1.5 x 0.8 m
   for (const [w, d, x, z] of [[1.5, 0.13, 0, -0.34], [1.5, 0.13, 0, 0.34], [0.13, 0.56, -0.685, 0], [0.13, 0.56, 0.685, 0]]) k.box('stone', w, 0.4, d, x, 0.55, z, { r: 0.025 });
   k.box('stoneD', 1.38, 0.1, 0.68, 0, 0.4, 0, { r: 0.02 });
   for (const x of [-0.5, 0.5]) k.box('stoneD', 0.24, 0.4, 0.62, x, 0.17, 0, { r: 0.02 });
-  k.box('water', 1.24, 0.01, 0.56, 0, 0.7, 0);
   k.box('stone', 0.34, 1.35, 0.26, 0, 0.62, 0.53, { r: 0.025 });
   k.box('stoneD', 0.42, 0.09, 0.34, 0, 1.33, 0.53, { r: 0.025 });
   k.ball('stone', 0.11, 0, 1.47, 0.53);
@@ -237,8 +238,12 @@ function basin(k, sides) {
   const flat = sides <= 8;
   k.lathe('stoneD', [[1.12, -0.7], [1.12, 0.14], [1.0, 0.16]], sides, flat);
   k.lathe('stone', [[0.99, 0.12], [0.97, 0.2], [0.97, 0.58], [1.02, 0.62], [1.04, 0.68], [1.02, 0.72], [0.9, 0.72], [0.87, 0.68], [0.86, 0.3]], sides, flat);
-  k.disc('water', 0.87, 0.6, sides <= 8 ? 8 : 40);
 }
+/** The water in them, drawn with the shared pool material (water/pool.js); the jets of the big ones: jetOf(). */
+export const POOLS = { trough: ['poolTrough', 0.7], fountain: ['pool8', 0.6], bigBasin: ['pool48', 0.6] };
+const poolTrough = (k) => k.box('floor', 1.24, 0.004, 0.56, 0, 0.7, 0);
+const pool8 = (k) => k.disc('floor', 0.87, 0.6, 8), pool48 = (k) => k.disc('floor', 0.87, 0.6, 40);
+export const jetOf = (x, y, z, r) => ({ x, y: y + 0.88, z, h: Math.min(3, Math.max(0.9, 0.4 * r)), ring: y + 0.605 });
 function fountain(k) {
   basin(k, 8);
   k.lathe('stone', [[0.24, 0.3], [0.24, 0.75], [0.17, 0.85], [0.15, 1.7], [0.23, 1.78], [0.25, 1.9], [0.12, 1.96], [0.16, 2.06], [0.1, 2.2], [0.001, 2.24]], 20);
@@ -247,7 +252,6 @@ function fountain(k) {
 function bigBasin(k) {
   basin(k, 48);
   k.lathe('stone', [[0.1, 0.3], [0.08, 0.8], [0.13, 0.86], [0.02, 0.9]], 20);
-  k.lathe('foam', [[0.035, 0.88], [0.012, 1.7], [0.001, 1.85]], 8);
 }
 // ------------------------------------------------------------------ Swiss street objects (text faces live in text.js)
 function stopPole(k) { // tl totem: tall white panel on a grey plinth; lettering comes from text.js
@@ -375,11 +379,12 @@ function signGiveWay(k) { // inverted triangle, red border
 }
 
 const MODELS = {
-  lampTall, lampStreet, lampHeritage, lanternWall, bench, bin, bollard, planter, trough, fountain, bigBasin,
+  lampTall, lampStreet, lampHeritage, lanternWall, bench, bin, bollard, planter, trough, fountain, bigBasin, poolTrough, pool8, pool48,
   shelter, signal, signCrossing, signGiveWay, stopPole, pedHead, postbox, recycling, ticketMachine, meter, hydrant, mast, signOnly, graniteBlock,
   flagWhite: (k) => flagpole(k, 'white'), flagRed: (k) => flagpole(k, 'wine'),
   table0: (k) => terrace(k, 0), table1: (k) => terrace(k, 1), table2: (k) => terrace(k, 2), table3: (k) => terrace(k, 3),
   rack0: (k) => rack(k, 0), rack1: (k) => rack(k, 1), rack2: (k) => rack(k, 2),
+  ...PARK_MODELS,
 };
 export const MODEL_NAMES = Object.keys(MODELS);
 

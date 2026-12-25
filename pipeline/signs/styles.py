@@ -67,6 +67,7 @@ BRANDS = {
     # photo kkiosk-1 (Flon): sky-blue lightbox, red "k", white rounded "kiosk"
     'k kiosk': dict(font='round', upper=False, form='board', bg='#1ea0dc', parts=[('k', '#e30613'), (' kiosk', WHITE)], text='k kiosk'),
     'avec': dict(font='round', upper=False, form='board', bg='#1b1b1b', fg='#ffd200', text='avec.'),
+    'ouranos': dict(font='roman', upper=True, form='letters', fg='brass', cap=0.26, text='Ouranos'),     # between two piers of the Lausanne Palace: no room for the full name (w19)
     'press & books': dict(font='grotesk', upper=False, form='board', bg='#1d3c78', fg=WHITE),
     # pharmacies (all also get the green cross blade)
     'amavita': dict(font='geo-x', upper=True, form='board', bg='#00898a', fg=WHITE, blade='cross', cross='#14b5b0', text='AMAVITA'),
@@ -182,10 +183,9 @@ HOTELS = {
     # band between the top-floor window heads (384.0) and the eaves (385.5), on the frieze 8 cm proud of the facet
     'angleterre': dict(font='didone', fg='#3a3a3a', place='frieze', cap=0.35, yabs=384.75,
                        text='HOTEL ANGLETERRE ET RÉSIDENCE', track=0.06, at=[-445.457, 770.657, 2.882], w=26.0),
-    # Place du Port 5, between the Café du Vieil Ouchy (3) and the Crêperie (7): the hero's white house (facet 0),
-    # under the eaves (window heads 382.7, eaves 384.4)
-    "hôtel du port": dict(font='didone', fg='#2e2e2e', place='frieze', cap=0.4, yabs=383.55, text='HÔTEL DU PORT',
-                          track=0.06, at=[-469.41, 776.22, 2.818], w=9.0),
+    # Place du Port 5: the hotel's own house (hero-ouchy/port.js), under the sills of the second floor (Commons, 2012 and 2019)
+    "hôtel du port": dict(font='grotesk', fg='#4a4d52', place='frieze', cap=0.38, yabs=381.5, text='HOTEL DU PORT',
+                          track=0.05, at=[-478.13, 778.38, 2.868], w=6.2),
     # royal-savoy-1: framed panel on the central tower, olive-gold "ROYAL" over a smaller "HOTEL"
     'royal savoy': dict(font='deco', fg='#a89a5a', place='panel', cap=0.9, yabs=427.0, text='ROYAL', sub='HOTEL', bg='#2b2a26',
                         at=[-432.0, 327.48, -2.688]),

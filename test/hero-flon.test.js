@@ -53,7 +53,7 @@ test('budgets: ≤ 250k triangles near, ≤ 40k far, ≤ 8 materials (draw calls
   assert.ok(real.far.triangles < real.near.triangles / 5);
   assert.ok(built.near.triangles <= 265_000, `flat-ground near ${built.near.triangles}`);
   assert.ok(Object.keys(built.near.parts).length <= MATS.length && MATS.length <= 8);
-  assert.deepEqual(built.ids.sort((a, b) => a - b), [770, 780, 784, 786, 792, 797, 802, 824, 834, 841, 901, 919]);
+  assert.deepEqual(built.ids.sort((a, b) => a - b), [770, 780, 784, 786, 792, 797, 800, 802, 824, 834, 841, 901, 919]);
 });
 
 test('geometry: finite, unit normals, consistent attributes, atlas uvs in [0, 1]', () => {
@@ -110,7 +110,7 @@ test('fidelity: walls stay within 0.35 m of the swissBUILDINGS3D footprints (6�
 
 test('colliders: dock and MAD stair outside the footprints, clear of the passage service roads', async () => {
   const shapes = colliderShapes(data, ground);
-  assert.equal(shapes.length, 2 + data.belair.portico.n + data.chauderon.pylons.length);
+  assert.equal(shapes.length, 2 + (data.interface.pavilion.roof ? 1 : 0) + data.belair.portico.n + data.chauderon.pylons.length);
   const roads = JSON.parse(fs.readFileSync(new URL('../public/data/roads/roads.json', import.meta.url)));
   for (const id of [550836255, 144156980]) { // service ways in the MAD/Jumeaux and Pathé/MAD passages
     const w = roads.ways.find((q) => q.id === id);
@@ -127,40 +127,17 @@ test('colliders: dock and MAD stair outside the footprints, clear of the passage
   const polys = [];
   const decks = [];
   const walls = [];
-  const world = { addPolygon: (ring, o) => polys.push({ ring, o }), addDeck: (pts, w, o) => decks.push({ pts, w, o }), addWall: (x0, z0, x1, z1, o) => walls.push({ x0, z0, x1, z1, o }) };
+  const world = { addPolygon: (ring, o) => polys.push({ ring, o }), addDeck: (pts, w, o) => decks.push({ pts, w, o }), addWall: (x0, z0, x1, z1, o) => walls.push({ x0, z0, x1, z1, o }), addCircle: () => {} };
   const assets = { loadJSON: async () => data };
   const r = await registerColliders(world, { assets, heightfield: { getHeight: () => G }, config: {} });
-  assert.equal(r.count, shapes.length); assert.equal(polys.length, shapes.length);
-  // Terrasse Jean-Monnet deck: covers the QA points at paving height (+0.1 over the roof), terrace ways on its outline
+  assert.equal(r.count, shapes.length); assert.equal(polys.length, shapes.length + data.terrace.beds.length + 3);   // (+ beds and lift of the terrace, column and corner of the Fnac)
+  // Terrasse Jean-Monnet: its deck carries the whole paving (what stands on it: test/terrasse-jean-monnet.test.js)
   assert.ok(r.decks > 20 && decks.length === r.decks);
-  const onDeck = (x, z) => decks.some(({ pts: [a, b], w }) => {
-    const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2));
-    return Math.hypot(x - a.x - t * dx, z - a.z - t * dz) <= w / 2 ? a.y + t * (b.y - a.y) : false;
-  });
-  for (const [x, z] of [[-303, -824], [-335, -856], [-350, -850], [-341.3, -829.8], [-308.7, -810.3], [-370.3, -861.3], [-345.5, -857.5]]) {
-    const y = decks.map(({ pts: [a, b], w }) => { const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2)); return Math.hypot(x - a.x - t * dx, z - a.z - t * dz) <= w / 2 ? a.y + t * (b.y - a.y) : -1; });
-    assert.ok(Math.max(...y) > 493.3 && Math.max(...y) < 493.7, `deck at (${x}, ${z}): ${Math.max(...y)}`);
+  for (const [x, z] of [[-304.5, -822], [-335, -856], [-350, -850], [-341.3, -832], [-308.7, -813], [-369.5, -861.3], [-345.5, -857.5], [-343, -862.5], [-292, -801]]) {
+    const y = decks.map(({ pts: [a, b], w }) => { const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2)); return Math.hypot(x - a.x - t * dx, z - a.z - t * dz) <= w / 2 ? a.y + t * (b.y - a.y) : -Infinity; });
+    assert.ok(Math.max(...y) > 493.4 && Math.max(...y) < 493.6, `deck at (${x}, ${z}): ${Math.max(...y)}`);
   }
-  const way = JSON.parse(fs.readFileSync(new URL('../public/data/roads/roads.json', import.meta.url))).ways.find((w) => w.id === 363725084);
-  // every terrace-way point is on the deck and at least 0.6 m inside the railing; the railing has gaps at the joins
-  const banane = walls.filter((w) => w.o.id === 'hero-flon:banane');
-  walls.splice(0, walls.length, ...walls.filter((w) => w.o.id !== 'hero-flon:banane'));
-  assert.ok(walls.length > 20 && walls.every((w) => w.o.kind === 'railing' && w.o.yMin > 493 && w.o.yMax < 495));
-  // the Banane under the deck (walls below the paving) stays open where the covered ramp 363725083 runs through it
-  assert.ok(banane.length > 40 && banane.every((w) => w.o.yMax < 493.2));
-  for (const pts of data.terrace.passages) for (let i = 0; i + 3 < pts.length; i += 2) for (let s = 0; s <= 1; s += 0.1) {
-    const x = pts[i] + (pts[i + 2] - pts[i]) * s, z = pts[i + 1] + (pts[i + 3] - pts[i + 1]) * s;
-    assert.ok(Math.min(...banane.map((w) => distToRing([[w.x0, w.z0], [w.x1, w.z1]], x, z))) > 0.8, `ramp ${x.toFixed(1)}, ${z.toFixed(1)} at a Banane wall`);
-  }
-  const wallDist = (x, z) => Math.min(...walls.map((w) => distToRing([[w.x0, w.z0], [w.x1, w.z1]], x, z)));
-  if (way) for (let i = 0; i < way.pts.length; i += 2) {
-    assert.ok(onDeck(way.pts[i], way.pts[i + 1]) !== false, `terrace way point ${way.pts[i]}, ${way.pts[i + 1]} off the deck`);
-    // the outline's tooth to the stair heads (stairs arriving from 5 m below, closed by the railing: QA flon-w12-03)
-    if ((data.terrace.heads || []).some((h) => Math.hypot(h[0] - way.pts[i], h[1] - way.pts[i + 1]) < 3)) continue;
-    assert.ok(wallDist(way.pts[i], way.pts[i + 1]) >= 0.6, `terrace way point ${way.pts[i]}, ${way.pts[i + 1]} at the railing`);
-  }
-  for (const [x, z] of data.terrace.joins) assert.ok(wallDist(x, z) > 0.9, `join ${x}, ${z} blocked by the railing`);
-  for (const p of polys) assert.ok(p.o.yMax > p.o.yMin && p.ring.length === 8);
+  for (const p of polys) assert.ok(p.o.yMax > p.o.yMin && (p.ring.length === 8 || p.o.id?.startsWith('hero-flon:fnac')));
   for (const s of shapes.filter((q) => q.id.startsWith('hero-flon:belair'))) {
     const st = s.ring.map((q) => belairFrame(data.belair).st(q[0], q[1]));
     assert.ok(st.every((q) => q[0] > 0.6 && q[0] < 1.9), 'portico pillars in front of the tower');
@@ -180,8 +157,7 @@ test('camera ceilings: under the MAD canopy and the twins glass roof, null in th
 
 test('Tour Bel-Air: partial hiding of block 742, footprint fidelity, height, build steps < 50 ms', async () => {
   const d = data.belair;
-  assert.equal(built.parts.length, data.terrace.shell ? 2 : 1); // (+ what of 800 rises over the terrace: its own test)
-  built.parts.sort((a, b) => (a.id === 742 ? -1 : b.id === 742 ? 1 : 0));
+  assert.equal(built.parts.length, 1);
   assert.equal(built.parts[0].id, 742);
   assert.ok(built.parts[0].ring.length >= 8 && built.parts[0].ring.length % 2 === 0);
   // geometry from the swissBUILDINGS3D footprint of 742 (public/data/buildings/footprints.bin.gz)
@@ -218,10 +194,7 @@ test('Tour Bel-Air: partial hiding of block 742, footprint fidelity, height, bui
   assert.ok(d.frame && d.prisms.some((p) => p.tower));
 });
 
-test('Terrasse Jean-Monnet (visual only) and Interface Flon (901, within its footprint)', () => {
-  const t = built.info.terrace;
-  assert.ok(t.planters >= 8 && t.parapetM > 150, JSON.stringify(t));
-  assert.ok(data.terrace.tris.length >= 10);
+test('Interface Flon (901, within its footprint)', () => {
   // Interface Flon walls stay within 0.35 m of footprint 901 (both parts) and the TL pavilion (919), 3–15 m up
   const rings = [...data.interface.blocks.map((b) => b.ring), data.interface.tower.ring, data.interface.pavilion.ring];
   let n = 0;
@@ -259,18 +232,8 @@ test('Pont Chauderon: lattice lifts within footprints 784/786, four end pylons o
 });
 
 test('Terrasse Jean-Monnet: nothing of 800 rises through the paving', async () => {
-  const sh = data.terrace.shell, deck = Math.max(...data.terrace.tris.flatMap((t) => [t[1], t[4], t[7]])) + 0.1;
-  assert.ok(Math.abs(deck - 493.53) < 0.3, `deck ${deck}`);
-  // (the ceiling over the covered ramp did, while the ground below was too high: then `shell` hides it)
-  const over = (await lod2ById([800])).get(800).filter((t) => Math.max(...t.v.map((p) => p[1])) > deck + 0.2)
-    .filter((t) => !sh || !inside(sh.ring, (t.v[0][0] + t.v[1][0] + t.v[2][0]) / 3, (t.v[0][2] + t.v[1][2] + t.v[2][2]) / 3));
-  assert.equal(over.length, 0, `${over.length} triangles over the paving, first at ${over[0]?.v[0]}`);
-  const part = built.parts.find((p) => p.id === 800);
-  assert.equal(part?.ring.length ?? 0, sh ? sh.ring.length * 2 : 0);
-  // the rebuilt wall stays under the paving
-  if (sh) for (const p of Object.values(built.near.parts)) for (let i = 0; i < p.pos.length; i += 3) {
-    const x = p.pos[i], y = p.pos[i + 1], z = p.pos[i + 2];
-    if (inside(sh.ring, x, z) || distToRing(sh.ring, x, z) < 0.05) assert.ok(y < deck + 1.3, `shell vertex ${x}, ${y}, ${z}`);
-  }
-  assert.deepEqual(data.terrace.joins, []); // no way reaches the deck level: the railing is closed all round
+  // (its two ways over the square were taken for a covered ramp through the house: a ceiling 4 m over the paving, walls cut open)
+  const top = (await lod2ById([800])).get(800).filter((t) => Math.max(...t.v.map((p) => p[1])) > 493.48);
+  assert.equal(top.length, 0, `${top.length} triangles through the paving, first at ${top[0]?.v[0]}`);
+  assert.ok(Math.min(data.terrace.y, ...data.terrace.edge.map((p) => p[2])) > 493.48);
 });

@@ -34,8 +34,10 @@ export function distToRing(x, z, r) {
   return best;
 }
 
-/** → { rings, walls, roofs, facets, bbox } for the footprint ids (optionally clipped to a bbox). */
-export async function massing(ids, fps, { tol = 2.0, clip = null } = {}) {
+/** → { rings, walls, roofs, facets, bbox } for the footprint ids (optionally clipped to a bbox).
+ *  own: the triangles the mesh gives to these buildings, however far from their footprint. By the nearest ring the wall over a wide
+ *  passage falls out, because the footprint is cut open under it (w19: a slit of sky over the arch of the Rue de la Grotte). */
+export async function massing(ids, fps, { tol = 2.0, clip = null, own = false } = {}) {
   const rings = fps.filter((f) => ids.includes(f.id));
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const f of rings) for (let i = 0; i < f.ring.length; i += 2) {
@@ -50,6 +52,7 @@ export async function massing(ids, fps, { tol = 2.0, clip = null } = {}) {
   const mine = all.filter((t) => {
     const cx = (t.v[0][0] + t.v[1][0] + t.v[2][0]) / 3, cz = (t.v[0][2] + t.v[1][2] + t.v[2][2]) / 3;
     if (clip && (cx < clip[0] || cx > clip[2] || cz < clip[1] || cz > clip[3])) return false;
+    if (own) return ids.includes(t.id);
     let best = Infinity, bestId = -1;
     for (const f of near) {
       const dd = pointInRing(cx, cz, f.ring) ? 0 : distToRing(cx, cz, f.ring);

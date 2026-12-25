@@ -1,0 +1,9 @@
+{"about": "House 800 under the Terrasse Jean-Monnet (Rue de Genève 2-6, Fnac): fronts from left to right as one stands before them, [x, z] on the outline of the house; heights m a.s.l. street: Tour_de_Bel-Air.jpg and Tour_Bel-Air_Lausanne_2020.jpg (Wikimedia Commons, looked at, not kept): bays, arcade in the west, belt, two storeys, black banners. totem, canopy: laser points of 2025 (a column with three sides, top 499.0; a flat roof at 492.25). court, slope: photographs of the square on Commons. west: no photograph found, plain",
+"street": {"p": [[-375.41, -843.53], [-369.86, -841.65], [-357.13, -836.89], [-354.29, -835.83], [-347.94, -833.45], [-339.07, -829.39], [-331.08, -825.13], [-320.53, -818.59], [-313.59, -813.89], [-307.49, -808.86], [-300.4, -803.42], [-291.66, -795.65]],
+ "bays": [[5, 3.84], [1, 3.6], [21, 0]], "arcade": 8, "passage": 5, "entrance": 1, "shop": [8, 12], "doors": [14, 21], "banners": [1, 13], "pipes": [3, 9, 13, 21]},
+"tip": {"p": [[-291.66, -795.65], [-286.11, -801.64]]},
+"slope": {"p": [[-286.11, -801.64], [-301.21, -821.27], [-309.58, -831.87], [-325.81, -847.34]], "openings": [[2.6, 3.4], [8.2, 3.4], [13.8, 3.4], [19.4, 3.4], [26.0, 3.4], [31.6, 3.4]], "deck": {"u": [7.6, 24.0], "w": [0.12, 3.5]}},
+"court": {"p": [[-350.43, -861.35], [-369.31, -868.08]], "panel": [492.32, 493.96], "canopy": [3, 11, 2.0, 492.1, 492.28], "doors": [[6.7, 1.9], [8.8, 1.9]], "logo": 7.75, "corner": [[-353.16, -862.32], [-350.43, -861.35], [-348.75, -864.3], [-347.8, -863.94], [-352.3, -866.9]], "posters": [13.2, 15.4, 17.6]},
+"west": {"p": [[-369.31, -868.08], [-375.41, -843.53]]},
+"totem": {"p": [[-363.6, -874.4], [-361.93, -875.1], [-362.28, -873.33]], "top": 499.0, "face": 495.1, "foot": 488.97},
+"levels": {"lintel": 484.0, "belt": 484.75, "floor": 488.97, "eave": 492.75, "top": 493.6}}

@@ -27,14 +27,22 @@ The canton's official survey (the plan with every kerb) is not used: it can only
 | key | content |
 |---|---|
 | `ways` | way: `[s dm, left cm, right cm, left pavement cm, right pavement cm, …]`, m from the line to the kerb. Pavement 0: none and no kerb; -1: a kerb with grass or a wall behind it |
-| `paths` | way: width of a measured footpath |
+| `paths` | way: width of a measured footpath, stair or cycle path, m; or `[width, cm]`: its middle lies that much to the right of the mapped line (`street.move_paths`) |
+| `carried` | pavements that run on across the mouth of a side street: `[street, side (1 right, -1 left), from, to dm along it, side street]`; the kerb is lowered there and a flush stone lies at the back |
+| `flush` | kerbs without a step in the laser, at junctions: `[street, side, from, to dm]`; the stones lie flush there |
 | `lines` | cycle, bus, centre and lane lines: `[kind, solid, side of its lane, along the way or against, way, xz, [from, to m seen], [from, to, rhythm], …]`; rhythm 0 the usual dashes, 1 solid, 2 dashes of 1 m, 3 nothing painted |
 | `zebras` | crossings: `[crossing way or 0, street way, ax, az, bx, bz, width, slant, [cm from a to the middle of each stripe]]` |
 | `bars`, `teeth`, `yteeth`, `stops` | stop bars (with the yellow box for bicycles in front), rows of give-way triangles, STOP |
-| `arrows`, `signs`, `zones` | lane arrows; bicycle, BUS, TAXI and arrows in yellow; ZONE 30 |
+| `arrows`, `signs`, `zones` | lane arrows; bicycle, BUS, TAXI and arrows in yellow; ZONE 30, with a seventh value 1 the small one (30 is 1.05 m high) |
+| `words` | other painted words, `[text, x, z, dx, dz, m high, m wide, 0 white / 1 yellow, way]`, x, z the middle: 30 by itself, OUCHY, GARE, CENTRE, PARKING, VEVEY, GENEVE … as far as they can be seen |
+| `chequers` | edge of a raised crossing: two rows of squares, `[way, x, z, ux, uz, columns, m a square, first]`, u along the band; on the side of (uz, -ux) the squares k with k + first even are white |
+| `slabs` | pale concrete under the buses at stops, `[way, left x, z, right x, z, …]` |
+| `triangles` | `[way, m long, m wide, x, z, dx, dz, …]`, each by its middle and where it points: white ones up a ramp (0.8 to 1.4 m long), give-way rows not beside a surveyed line (0.55 m) |
+| `guides`, `tracks` | broken lines stroke by stroke, `[way, colour, width, ax, az, bx, bz, …]`: through junctions; cycle tracks and waiting boxes on pavements (the way is a path) |
 | `zigzags`, `starts`, `halts` | bus stops: zigzag, start of a lane, box |
 | `yellow`, `white`, `boxes`, `noparking`, `foot`, `strips` | everything else as single strokes: crossed boxes, no-parking lines with crosses, pedestrian strips, pale bands |
-| `bays` | parking bays along a street, stroke by stroke: `[way, 0 white / 1 yellow / 2 blue, width, xz]` |
+| `bays` | parking bays along a street, stroke by stroke: `[way, 0 white / 1 yellow / 2 blue, width, xz]`; width 0.13 where a bay lies on the pavement |
+| `stalls` | the same bays (cars only, no motorbikes) as places to park, one record per row: `[way, colour, length, width, x, z, heading in degrees, x, z, heading, …]` |
 | `red` | red cycle lanes |
 | `islands` | refuges `[way, x, z, ux, uz, width, length]` from the crossing outwards; with an eighth value an island of its own |
 | `corners`, `bare`, `unsigned`, `bareCorners` | rounded kerbs at street corners; streets without paint; places where nothing is to be guessed |
@@ -52,12 +60,35 @@ shape in `bridges.json` (`bridge_fix.end_lips`).
 2. **Lines.** The photo unrolled along the street (10 cm, 0.1 m steps); bands lighter or yellower than both sides, 0.1 to 0.3 m wide,
    followed from station to station; the rhythm from folding the brightness by period. The same on the laser's intensity.
 3. **Crossings, bars, arrows, signs.** Templates fitted at every candidate, the stripes of a crossing one by one.
-4. **By eye.** Every place the fits were unsure of was looked at, photo beside laser beside game. These decisions are in the file; no
+4. **Parking bays (w19).** Long line and cross strokes searched along both sides of every street, slanted and square rows by a comb of equal
+   pitch, rows along the kerb by the gaps between cross strokes; the laser survey has the cars cut out, so the holes say where they stood.
+   White bays are closed boxes, blue ones have corners at the ends of a row and 2 m dashes between them. Under cars and trees the rhythm
+   carries on between strokes that show: of 17 km of new lines 62 % show on the photo or the laser (a line laid beside them by chance: 19 %);
+   the rest lies under cars, in shade or is worn. Rows with fewer than one stroke piece in five
+   showing on either source were taken out again.
+5. **By eye.** Every place the fits were unsure of was looked at, photo beside laser beside game. These decisions are in the file; no
    script repeats them. **Do not regenerate the file: correct it.**
-5. **Edges hold their paint.** Where paint lay outside the measured edge the edge was moved out to it (96 sides, 1.8 km).
-6. **Edges stop at the paving.** Ground points on grass and planting are 10 to 45 % brighter in the laser than the street beside them. Where
+6. **Edges hold their paint.** Where paint lay outside the measured edge the edge was moved out to it (96 sides, 1.8 km).
+7. **Edges stop at the paving.** Ground points on grass and planting are 10 to 45 % brighter in the laser than the street beside them. Where
    the last metre inside a kerb was as bright as that, or the bare-earth survey had a bank there, the kerb was pulled in (111 places, 1.5 km:
    hedges, gardens, the grass over the old LEB trench on Avenue d'Echallens).
+
+### Drives, paths, stairs and mouths (wave 19)
+
+7. **Widths.** Every metre along a way: ground points within 1.5 m along it, in strips of 10 cm across. A strip belongs to the way as long as it is level
+   with its middle, as smooth and as bright in the laser, not green on the photo (where that sees the ground) and has ground points at all: a wall, a
+   hedge or a house has none. The edges are the lines that fit this best and change slowly. A drive gets both its edges at every metre (`ways`, no kerb); a
+   path or a stair its median width (`paths`). Edges stop at houses, walls and trunks as drawn, unless the way was as wide as that before.
+   A piece of path shorter than one and a half times its width keeps the default: there the ground beside it is the square it leads to.
+   Against 33 places read by eye: median error 0.4 m (default widths 1.4 m), 80 % within 0.7 m.
+8. **Mouths.** Across 896 mouths of side streets: the step of the ground points along the main street's kerb line, and the pale line of the kerb stones on the
+   photo. About 320 of them, the likeliest, were looked at; at 120 the pavement runs on (`carried`), and the rounded corners that stood there are gone.
+9. **Pavements in front of walls.** Where a pavement ended at a drawn wall but level, paved ground goes on in the laser, it was widened to its real end
+   (about 510 m); the walls follow at the next `rebuild.sh ground`.
+
+10. **Kerbs that ran into the road.** Of 60 rounded corners whose arc lay in a street, 16 are gone (nothing there on the photo) and 16 have a smaller radius.
+   At 1288 kerb ends near a junction the step was measured metre by metre: 2.4 km are flush now, 19 loose pieces without any step are out. Beside that
+   build.js `tidyKerbs` cuts what is left over where two kerbs cross, a last piece that turns across the street, and kerbs on a crossing or an island.
 
 ## After a change
 
@@ -91,13 +122,39 @@ The photo tiles are not in the repository (`tools/street-audit.py` says which on
 
 After a new flight of either source: run the audit with the new photo first. What it lists as bare has changed or was wrong.
 
+## Marks found by what is left over (wave 19)
+
+Every light or yellow patch of the photo between the backs of the pavements that no drawn mark covers was listed (about 30 000), joined
+to groups and compared with shapes (bicycle, words, triangles, squares, arrows) by normalised correlation; the laser decided whether the
+paint was still there in 2025 (brighter than the asphalt beside it). Every accepted place was looked at on a sheet, photo beside drawing.
+
+- **Bicycles.** The earlier fit had put them all 0.24 m too far to the right and 0.12 m too far back. 401 are now where the photo has them,
+  the others moved by the same amount. A bicycle looks almost the same turned by a third: its small arrow and the street tell its direction.
+- **Bridges.** The photo shows a deck up to 0.9 m beside its place (it is seen at an angle). Paint there keeps to the deck, not to the photo.
+- **Lines the photo lacks.** 49 lines and 25 crossings lie on asphalt that was bare in 2023. Nearly all are bright in the laser of 2025, so
+  they are newer than the photo. 11 lines (51 m) and one crossing are in neither source and were taken out.
+- **Stop bars** are 1.05 m deep (median of 362 that can be read; 5 to 95 %: 0.4 to 1.15), not the 0.5 m of the standard: drawn 1 m.
+
+- **Signs that were missed.** The mean picture of the measured bicycles, BUS, TAXI and arrows, slid along both sides of every cycle and bus lane,
+  found 36 more. `stops` may carry `x, z, dx, dz, m high, m wide` of the word STOP: it stands 1.4 to 7 m before its line.
+- **Signs nobody saw.** Where trees hide a lane, signs used to be put at a likely distance. The laser is as dark there as bare asphalt (median 1.00
+  of the asphalt beside it; 1.07 on measured signs), and street photos showed two of them to be bare. 38 such places are now in `unsigned`.
+- **Street photos** (Panoramax, KartaView; for comparison only) of 2024 to 2026 cover the north-east and the old town: of 103 drawn signs
+  in view, side, direction and kind agree wherever the sign can be seen. The photo of 2023 is out of date on Avenue Georgette, Avenue du Théâtre and Rue du Tunnel.
+- **Marks that are gone.** Every crossing and every arrow of the photo of 2023 was looked up in the laser of 2025. 14 of 647 crossings are no
+  brighter than the asphalt (usual 1.10 and more) and are left out, with two rows of give-way teeth, one STOP, URGENCES and one BUS; so are 26 of 338 arrows (Place du Tunnel,
+  Avenue Gabriel-de-Rumine, Jules-Gonin, Eglantine, de Béthusy, du Vingt-Quatre-Janvier). Two pairs on Avenue Jules-Gonin are one pair between them now, and four plain
+  arrows on Place and Rue du Tunnel became "straight on or right". On bridges the laser has no points, there the photo counts.
+  Small teeth and thin yellow words are often as dark as the road in the laser though still painted (seen on street photos): they go only where a second sign agrees.
+
 ## Limits
 
-- 45 km of drives, yards and car-park lanes are not measured, nor are tunnels and the bridges of Chemin du Languedoc and Chemin du
-  Trabandan: default widths.
+- Not measured, default widths: 5.8 of 63 km of drives, 9.4 of 45 km of footpaths, 1.5 of 6.5 km of trails, 1.8 of 5.6 km of stairs (roofs and arcades over them, or open paved ground on
+  both sides), tunnels, cycle paths on the carriageway, and the bridge of Chemin du Languedoc (outside the map, no laser points).
 - Rue de Genève and Rue de Sébeillon are being rebuilt for the tram, Place de la Gare too: shown as the map has them.
-- Where a wall or house is drawn a little too far out, the pavement ends at it: about 500 m are 1 to 2 m too narrow, the longest on
-  Avenue d'Ouchy.
-- Painted parking bays are measured on eight streets; on the others only those of car parks are drawn (up to 17 km of bay lines are missing).
-- Not drawn: triangles and chequered bands at raised crossings, the "30" beside ZONE, words such as ECOLE and place names, cycle tracks
-  marked on pavements, pale concrete slabs at bus stops, pavements carried across the mouth of a side street.
+- Where a house is drawn further out than its ground floor stands (arcades, eaves), the pavement still ends at it: about 640 m, 0.5 to 1.3 m too narrow.
+- Parking bays: rows whose paint neither source shows (cars or trees over all of it, about 150 rows) are left out, and so are service ways
+  and car parks. Where the 2025 laser and the 2023 photo differ the laser counts. In some 400 bays the measured kerb line runs through the
+  paint, in others the street is too narrow, too steep or a footway too near: bays there are drawn but stay empty.
+- Not drawn: painted child signs, some hatching in the middle of streets, slabs at the other bus stops, lines of private car parks, the height
+  of raised crossings and "keep right" posts (no source shows them).

@@ -42,6 +42,9 @@ function meshHeight(g, x, z, i0, j0) {
   return NaN;
 }
 
+/** (w19) A stair lies in an opening: its treads are the floor there (test/stairs.test.js), the ground has none. */
+const inOpening = (x, z) => hf.pits !== null && hf.pits.inside(x, z);
+
 test('terrain: chunk grid covers the heightfield and shares edges', () => {
   const { cols, rows } = chunkCounts(hf);
   assert.equal(cols, 10);
@@ -80,6 +83,7 @@ test('terrain: full-res mesh matches heightfield.getHeight on land (>= 500 point
     const { i0, j0 } = chunkVertexRange(hf, cx, cz);
     const ym = meshHeight(g, x, z, i0, j0);
     const yh = hf.getHeight(x, z);
+    if (inOpening(x, z)) { assert.ok(!Number.isFinite(ym), `ground in the opening of a stair at ${x},${z}`); continue; }
     const err = Math.abs(ym - yh);
     assert.ok(Number.isFinite(ym), `no triangle at ${x},${z}`);
     assert.ok(err < 0.02, `mesh ${ym} vs heightfield ${yh} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
@@ -104,6 +108,7 @@ test('terrain: cells cut by a retaining wall: mesh = getHeight on both sides, no
       const x = hf.x0 + (i + fx) * hf.res, z = hf.z0 + (j + fz) * hf.res;
       if (L.some((_, l) => l % 3 === 0 && Math.abs(L[l] * fx + L[l + 1] * fz + L[l + 2]) < 2e-3)) continue; // on the step
       const ym = meshHeight(g, x, z, i0, j0), yh = hf.getHeight(x, z);
+      if (inOpening(x, z)) { assert.ok(!Number.isFinite(ym), `ground in the opening of a stair at (${x.toFixed(2)}, ${z.toFixed(2)})`); continue; }
       assert.ok(Math.abs(ym - yh) < 0.02, `mesh ${ym} vs ground ${yh} at (${x.toFixed(2)}, ${z.toFixed(2)})`);
       checked++;
     }
@@ -134,20 +139,45 @@ test('terrain: no slit between the pieces of the ground beside the walls (old to
         const k = `${x},${z}`; if (!near.has(k)) near.set(k, []); near.get(k).push(s);
       }
     }
+    // (w19: beside a stair a step between two pieces is closed by faces that need not end where the pieces do: upright, they fill it from one to the other)
+    const upright = new Map();
+    for (let t = 0; t < I.length; t += 3) {
+      const T = [0, 1, 2].map((q) => [0, 1, 2].map((k) => P[I[t + q] * 3 + k])), [a, b, c] = T;
+      if (Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) > 1e-6) continue;
+      const X = T.map((v) => v[0]), Z = T.map((v) => v[2]);
+      for (let x = Math.floor(Math.min(...X)); x <= Math.max(...X); x++) for (let z = Math.floor(Math.min(...Z)); z <= Math.max(...Z); z++) { const k = `${x},${z}`; if (!upright.has(k)) upright.set(k, []); upright.get(k).push(T); }
+    }
+    /** The part of the plumb line at (x, z) that upright faces cover: is all from y0 to y1 closed? */
+    const closed = (x, z, y0, y1) => {
+      const parts = [];
+      for (const T of upright.get(`${Math.floor(x)},${Math.floor(z)}`) ?? []) {
+        const at = [];
+        for (let q = 0; q < 3; q++) {
+          const a = T[q], b = T[(q + 1) % 3], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz);
+          if (l < 1e-6) { if (Math.hypot(a[0] - x, a[2] - z) < 0.002) at.push(a[1], b[1]); continue; }
+          const u = ((x - a[0]) * dx + (z - a[2]) * dz) / (l * l);
+          if (u >= 0 && u <= 1 && Math.hypot(a[0] + dx * u - x, a[2] + dz * u - z) < 0.002) at.push(a[1] + (b[1] - a[1]) * u);
+        }
+        if (at.length > 1) parts.push([Math.min(...at), Math.max(...at)]);
+      }
+      let y = y0 + 0.0015;
+      for (const [a, b] of parts.sort((p, q) => p[0] - q[0])) if (a <= y) y = Math.max(y, b + 0.0005);
+      return y >= y1 - 0.0015;
+    };
     for (const s of open.values()) {
       const dx = s[3] - s[0], dz = s[5] - s[2], L = Math.hypot(dx, dz);
       if (L < 0.02) continue;
       for (const t of [0.1, 0.5, 0.9]) {
         const x = s[0] + dx * t, z = s[2] + dz * t, y = s[1] + (s[4] - s[1]) * t;
-        let gap = Infinity;
+        let gap = Infinity, to = 0;
         for (const q of near.get(`${Math.floor(x)},${Math.floor(z)}`) ?? []) {
           const qx = q[3] - q[0], qz = q[5] - q[2], l = Math.hypot(qx, qz);
           if (q === s || l < 1e-3 || Math.abs(dx * qz - dz * qx) > 0.02 * L * l) continue;
           const u = ((x - q[0]) * qx + (z - q[2]) * qz) / (l * l);
-          if (u >= 0 && u <= 1 && Math.hypot(q[0] + qx * u - x, q[2] + qz * u - z) < 0.002) gap = Math.min(gap, Math.abs(q[1] + (q[4] - q[1]) * u - y));
+          if (u >= 0 && u <= 1 && Math.hypot(q[0] + qx * u - x, q[2] + qz * u - z) < 0.002) { const h = q[1] + (q[4] - q[1]) * u; if (Math.abs(h - y) < gap) { gap = Math.abs(h - y); to = h; } }
         }
         seen++;
-        if (gap > 0.0015 && gap < 0.02 && !walled(x, y, z)) slits++;
+        if (gap > 0.0015 && gap < 0.02 && !walled(x, y, z) && !closed(x, z, Math.min(y, to), Math.max(y, to))) slits++;
       }
     }
   }

@@ -8,7 +8,9 @@ Patches (pipeline/buildings/collider_patches.json, applied in order):
   {"op": "cut", "building": id, "way": osm way id, "at": [x, z], "radius": m, "half": m, "why": "..."}
       cut a corridor (way centreline +- half, flat caps) out of that building's rings, only within
       `radius` of `at`; pieces < 0.3 m2 are dropped, holes are split into simple rings.
+      With "ring": [[x, z], ...] instead of way, at, radius and half: everything inside that outline (a forecourt a model builds).
       Optional "under": y keeps the building solid below that height (a deck over a lower part of it).
+      Optional "over": y keeps it solid above that height (open ground under a house on columns).
   {"op": "drop", "building": id, "at": [x, z], "maxArea": m2, "why": "..."}
       drop that building's ring containing / nearest to `at` (within 2 m) if it is smaller than maxArea.
   {"op": "add", "building": id, "ring": [[x, z], ...], "why": "..."}
@@ -29,7 +31,26 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 FP = os.path.join(ROOT, 'public', 'data', 'buildings', 'footprints.bin.gz')
 META = os.path.join(ROOT, 'public', 'data', 'buildings', 'meta.json')
 ROADS = os.path.join(ROOT, 'public', 'data', 'roads', 'roads.json')
+OPENINGS = os.path.join(ROOT, 'public', 'data', 'buildings', 'openings.json')
 PATCHES = os.path.join(os.path.dirname(__file__), 'collider_patches.json')
+
+
+def despike(xy, thin=0.08, least=0.3):
+    """Takes the tips of spikes off a ring: places where the outline runs out and back on itself (cut corridors leave them; they have no
+    area, nothing is drawn there, and the bike hit them: w19, the footbridge through house 741). Returns (ring, how many)."""
+    xy, n = list(map(tuple, xy)), 0
+    i = 0
+    while len(xy) > 4 and i < len(xy):
+        (ax, az), (px, pz), (cx, cz) = xy[i - 1], xy[i], xy[(i + 1) % len(xy)]
+        ux, uz, vx, vz = px - ax, pz - az, cx - px, cz - pz
+        U, V = float(np.hypot(ux, uz)), float(np.hypot(vx, vz))
+        if min(U, V) >= least and ux * vx + uz * vz < -0.99 * U * V and min(U, V) * abs(ux * vz - uz * vx) < thin * U * V:
+            del xy[i]
+            n += 1
+            i = max(0, i - 2)
+        else:
+            i += 1
+    return np.array(xy), n
 
 
 def read_rings(path):
@@ -77,21 +98,38 @@ def polys(g):
     return [q for q in getattr(g, 'geoms', []) if isinstance(q, Polygon)]
 
 
+def number(rings, P, at, log):
+    """The building a patch means. Canopies, filled-in and new houses come after the surveyed ones: one more or fewer moves their numbers, so
+    a patch that is nowhere near its building goes to the one it touches."""
+    bid, g = P['building'], Polygon(P['ring']) if 'ring' in P else at
+    far = [(Polygon(r['xy']).buffer(0).distance(g), r['id']) for r in rings if np.abs(r['xy'] - [at.x, at.y]).max(1).min() < 60]
+    if min((d for d, i in far if i == bid), default=1e9) <= 5 or not far or min(far)[0] > 1:
+        return bid
+    log.append(f'{bid} -> {min(far)[1]}: the building at {at.x:.0f}, {at.y:.0f}')
+    return min(far)[1]
+
+
 def main():
     dry = '--dry' in sys.argv
     patches = json.load(open(PATCHES))['patches']
     rings = read_rings(FP)
     ways = {w['id']: w for w in json.load(open(ROADS))['ways']}
+    # (w19: a wall that was whole when the patch was written may have an opening today, e.g. the covered passage through house 716)
+    opened = [o for o in json.load(open(OPENINGS))['openings'] if o['do'] in ('open', 'passage', 'notch', 'clear')]
     log, added = [], 0
     for P in patches:
-        bid, at = P['building'], Point(P['at'] if 'at' in P else np.mean(P['ring'], axis=0))
+        at = Point(P['at'] if 'at' in P else np.mean(P['ring'], axis=0))
+        bid = number(rings, P, at, log)
         if P['op'] == 'cut':
-            w = ways.get(P['way'])
-            if w is None:
+            w = ways.get(P.get('way'))
+            if 'ring' in P:
+                corr = Polygon(P['ring'])
+            elif w is None:
                 log.append(f"skip {P['building']}/{P['way']}: way not in roads.json")
                 continue
-            ln = LineString(np.asarray(w['pts']).reshape(-1, 2))
-            corr = ln.buffer(P['half'], cap_style='flat').intersection(at.buffer(P['radius']))
+            else:
+                ln = LineString(np.asarray(w['pts']).reshape(-1, 2))
+                corr = ln.buffer(P['half'], cap_style='flat').intersection(at.buffer(P['radius']))
             out, cut = [], 0.0
             for r in rings:
                 if r['id'] != bid:
@@ -99,22 +137,24 @@ def main():
                     continue
                 poly = Polygon(r['xy']).buffer(0)
                 inter = poly.intersection(corr).area
-                if inter < 0.01 or r['y1'] <= P.get('under', -1e9) + 0.01:
+                if inter < 0.01 or r['y1'] <= P.get('under', -1e9) + 0.01 or r['y0'] >= P.get('over', 1e9) - 0.01:
                     out.append(r)
                     continue
                 cut += inter
-                rest = [(poly.difference(corr), r['y1'])]
+                rest = [(poly.difference(corr), r['y0'], r['y1'])]
                 if 'under' in P:
-                    rest.append((poly.intersection(corr), P['under']))
-                for g, y1 in rest:
+                    rest.append((poly.intersection(corr), r['y0'], P['under']))
+                if P.get('over', 1e9) < r['y1']:
+                    rest.append((poly.intersection(corr), P['over'], r['y1']))
+                for g, y0, y1 in rest:
                     for s in (s for q in polys(g) for s in split_holes(q)):
-                        if s.area < (0.6 if 'under' in P else 0.3):   # (test: no ring under 0.5 m2)
+                        if s.area < (0.6 if 'under' in P or 'over' in P else 0.3):   # (test: no ring under 0.5 m2)
                             continue
                         s = shapely.set_precision(s, 0.001)
                         xy = np.asarray(s.exterior.coords)[:-1]
-                        out.append({'id': r['id'], 'y0': r['y0'], 'y1': y1, 'xy': xy, 'raw': None})
+                        out.append({'id': r['id'], 'y0': y0, 'y1': y1, 'xy': xy, 'raw': None})
             rings = out
-            log.append(f"cut {bid} along way {P['way']}: {cut:.2f} m2")
+            log.append(f"cut {bid} along way {P.get('way', 'none: ring')}: {cut:.2f} m2")
         elif P['op'] == 'drop':
             best = None
             for k, r in enumerate(rings):
@@ -135,9 +175,20 @@ def main():
             if not own or any(Polygon(r['xy']).buffer(0.02).contains(ring) for r in own):
                 log.append(f"add {bid} at {at.x:.0f},{at.y:.0f}: nothing (already there?)")
                 continue
+            through = [o['way'] for o in opened if o['b'] == bid and Polygon(np.reshape(o['p'], (-1, 2))).buffer(0).intersection(ring).area > 0.5 * ring.area]
+            if through:
+                log.append(f"add {bid} at {at.x:.0f},{at.y:.0f}: not in the opening of way {through[0]}")
+                continue
             near = min(own, key=lambda r: Polygon(r['xy']).distance(at))
             rings.append({'id': bid, 'y0': near['y0'], 'y1': near['y1'], 'xy': np.asarray(ring.exterior.coords)[:-1], 'raw': None})
             added += 1
+    spikes = 0
+    for r in rings:
+        xy, n = despike(np.asarray(r['xy'], dtype=float))
+        if n:
+            r.update(xy=xy, raw=None)
+            spikes += n
+    log.append(f'{spikes} spikes without area taken off the rings')
     print('\n'.join(log))
     print('rings', len(rings), 'added', added)
     if dry:

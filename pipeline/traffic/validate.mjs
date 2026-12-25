@@ -23,8 +23,11 @@ const res = validateParked(cars, env.check);
 const deg = (h) => ((Math.round((h * 180) / Math.PI) % 360) + 360) % 360;
 parked.cars = res.cars.flatMap((c) => [Math.round(c.x * 10), Math.round(c.z * 10), deg(c.heading), c.type * 16 + c.colour]);
 // rounding to 0.1 m / 1° may nudge a car back over a limit: re-check after quantisation, drop those
+const inBays = (gone = null) => res.cars.filter((c, i) => c.bay && !gone?.has(i)).length;       // (they stay the first ones)
+parked.inBays = inBays();
 const bad = new Set(violations(parseParked(parked), env.check).map((v) => v.i));
 if (bad.size) parked.cars = parked.cars.filter((_, k) => !bad.has(k >> 2));
+parked.inBays = inBays(bad);
 const left = violations(parseParked(parked), env.check);
 if (left.length) { console.error('validator left violations', left.slice(0, 5)); process.exit(1); }
 // cars in OSM parking areas the roads layer does not pave: the traffic layer draws their bays (index list)
@@ -36,7 +39,7 @@ const rep = path.join(ROOT, 'reports/traffic/pipeline.json');
 const j = fs.existsSync(rep) ? JSON.parse(fs.readFileSync(rep, 'utf8')) : {};
 delete j.prune;
 j.validate = {
-  before: cars.length, kept: q.length, bays: parked.bays.length, moved: res.moved, retyped: res.retyped, dropped: res.dropped, quantised: bad.size,
+  before: cars.length, kept: q.length, bays: parked.bays.length, inBays: parked.inBays, moved: res.moved, retyped: res.retyped, dropped: res.dropped, quantised: bad.size,
   rules: env.rules.counts, obstacles: env.obstacles.n, layers: env.layers, ms: Math.round(performance.now() - t0), bytes: fs.statSync(parkedPath).size,
   types: Object.fromEntries(TYPES.slice(0, 5).map((T, t) => [T.name, q.filter((c) => c.type === t).length])),
 };

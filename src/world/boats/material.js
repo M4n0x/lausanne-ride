@@ -240,10 +240,11 @@ if (bPart == ${PART.HULL} && (bFin & 1) != 0) {
   float y = lp.y;
   float along = bAlong();
   bool band1 = y > 2.0 && y < 3.5;
-  bool band2 = y > 5.25 && y < 6.45;
-  float per = band2 ? 0.95 : 1.48;
+  bool band3 = y > 7.75 && y < 8.8; // the wheelhouse
+  bool band2 = band3 || (y > 5.1 && y < 6.3);
+  float per = band3 ? 0.62 : band2 ? 0.95 : 1.48;
   float u = fract(along / per + 0.5) - 0.5;
-  float wHalf = band2 ? 0.4 : 0.38;
+  float wHalf = band3 ? 0.42 : band2 ? 0.33 : 0.38;
   bool win = (band1 || band2) && abs(u) < wHalf;
   if (band1 && win) { // rounded tops
     float yt = 3.5 - 0.18 * (1.0 - sqrt(max(0.0, 1.0 - (u / wHalf) * (u / wHalf))));
@@ -253,7 +254,7 @@ if (bPart == ${PART.HULL} && (bFin & 1) != 0) {
     bCol = mix(vec3(0.012, 0.016, 0.02), vec3(0.05, 0.035, 0.02), bNoise(vec2(along * 0.7, y)) * 0.6);
     bRough = 0.05;
     bGlass = 1.0;
-    bWinY = band2 ? (y - 5.25) / 1.2 : (y - 2.0) / 1.5;
+    bWinY = band3 ? (y - 7.75) / 1.05 : band2 ? (y - 5.1) / 1.2 : (y - 2.0) / 1.5;
     bWinVar = bHash(vec2(floor(along / per + 0.5), band2 ? 3.0 : 1.0));
   } else {
     bH = 0.003 * smoothstep(0.42, 0.46, abs(u)) * (band1 ? 1.0 : 0.0);
@@ -262,12 +263,9 @@ if (bPart == ${PART.HULL} && (bFin & 1) != 0) {
   vec2 q = vec2(lp.z - uPaddle.x, lp.y - uPaddle.y);
   float r = length(q) / uPaddle.z;
   float ang = atan(q.y, q.x);
-  float ray = step(0.5, fract(ang / 6.2831853 * 36.0));
-  float gold = 0.0;
-  if (q.y > -0.15) {
-    gold = r < 0.2 ? 1.0 : (r > 0.3 && r < 0.86 ? ray : 0.0);
-    gold = max(gold, step(0.9, r) * step(r, 0.96));
-  }
+  float slot = q.y > 0.1 && r > 0.36 && r < 0.84 ? step(0.3, abs(fract(ang / 6.2831853 * 26.0) - 0.5)) : 0.0;
+  float gold = max(step(0.93, r), step(r, 0.2));
+  if (slot > 0.5) { bCol = vec3(0.03, 0.03, 0.035); bRough = 0.8; } // open slots of the paddle box, like a fan
   if (gold > 0.5) { bCol = vec3(0.5, 0.36, 0.12); bMet = 1.0; bRough = 0.35; }
   bH = 0.004 * gold;
 } else if (bPart == ${PART.FLAG_CH}) {

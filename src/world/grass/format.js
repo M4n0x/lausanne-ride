@@ -2,6 +2,7 @@
 //
 // public/data/grass/ (pipeline/grass/build_mask.py):
 //   meta.json        { cols, rows, res, x0, z0, lengthMax, mask, hedges, ... }
+//   tiles.bin.gz     what the game loads (meta.tiles): the same as mask.bin.gz in cells of 4 m and 8 m
 //   mask.bin.gz      u8 density 0..3 per 1 m cell (cols × rows, row 0 = north), then
 //                    u8 length 0..7 per 2 m cell ((cols/2) × (rows/2)), length = v / 7 × lengthMax
 //   hedges.bin.gz    10 B per segment: i16 x0, z0, x1, z1 (dm), u8 height (× 0.02 m), u8 width (× 0.01 m)
@@ -49,7 +50,7 @@ export function lengthAt(mask, x, z) {
 
 /**
  * Per-tile summary, computed lazily and cached: max density (0..3) and max length (m) inside the tile
- * (+ 1 m border, the runtime filters bilinearly). → { tileMax(ti, tj) → [dens, len] | null, tx0, tz0, ncx, ncz }
+ * (+ 1 cell border). → { tileMax(ti, tj) → [dens, len] | null, tx0, tz0, ncx, ncz }
  */
 export function createTileIndex(mask, tile = TILE) {
   const ncx = Math.ceil((mask.cols * mask.res) / tile), ncz = Math.ceil((mask.rows * mask.res) / tile);
@@ -156,6 +157,89 @@ export function selectTiles(index, cam, groundY, heightAt, frustum, near, far, m
   return { nNear: nn, nFar: nf };
 }
 
+/** Parse gardens.bin(.gz, inflated): the plants of the gardens measured by hand, 11 B each: a hedge record and its kind (1 box, 2 rose). */
+export function parsePlants(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), n = Math.floor(u8.length / 11), a = new Uint8Array(n * 10), kind = new Uint8Array(n);
+  for (let k = 0; k < n; k++) { a.set(u8.subarray(k * 11, k * 11 + 10), k * 10); kind[k] = u8[k * 11 + 10]; }
+  return parseHedges(a).map((s, k) => ({ ...s, kind: kind[k] }));
+}
+
+/**
+ * Shrubs of the planted beds in one square of the ground cover (terrain/cover.js): one per GAP m, a hand away from the bed's edge and clear
+ * of what `taken(x, z)` says. Same place, same shrub.
+ */
+const SHRUB_GAP = 1.15;
+/** The place of a shrub in the grid of all of them: what bushes.bin.gz lists as bare (parseBare). */
+export const shrubKey = (x, z) => (Math.floor(z / SHRUB_GAP) + 2048) * 4096 + Math.floor(x / SHRUB_GAP) + 2048;
+export function shrubsOf(pieces, inRing, taken = () => false, GAP = SHRUB_GAP) {
+  const out = [];
+  for (const [at, p] of pieces.entries()) {
+    if (p.kind !== 2) continue;
+    const over = pieces.slice(at + 1);                       // an outline drawn by hand on top (pipeline/cover/drawn.mjs): nothing grows through it
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    const r = p.rings[0];
+    for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); }
+    const inside = (x, z) => inRing(r, x, z) && !p.rings.slice(1).some((h) => inRing(h, x, z));
+    for (let j = Math.floor(z0 / GAP); j <= z1 / GAP; j++) for (let i = Math.floor(x0 / GAP); i <= x1 / GAP; i++) {
+      const h = (k) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+      const x = (i + 0.3 + 0.4 * h(1)) * GAP, z = (j + 0.3 + 0.4 * h(2)) * GAP, a = h(3) * Math.PI, R = 0.5;
+      if (![[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]].every(([u, v]) => inside(x + u, z + v)) || taken(x, z) || over.some((q) => inRing(q.rings[0], x, z))) continue;
+      out.push({ x0: x - 0.2 * Math.cos(a), z0: z - 0.2 * Math.sin(a), x1: x + 0.2 * Math.cos(a), z1: z + 0.2 * Math.sin(a), height: 0.5 + 0.5 * h(4), width: 0.75 + 0.2 * h(5), kind: 3 });
+    }
+  }
+  return out;
+}
+
+/**
+ * bushes.bin.gz (pipeline/trees/bushes.mjs; w19): what grows between knee and head height in the whole city, 5 B each. u16 count per square of 64 m (BUSH_GRID,
+ * rows from north), then per field for all of them: x (0.25 m, from the one before in its square), z (0.25 m), angle (pi / 256), length (0.3 m) + 16 x width
+ * (0.6 m + 0.2 m), height (0.1 m) + 128 when clipped. After them the places where no shrub of a bed grows, because a street, a pavement or a square is drawn
+ * over the bed: their shrubKeys, sorted, each as the step from the one before, 7 bits a byte.
+ */
+export const BUSH_GRID = { x0: -1280, z0: -1536, cell: 64, cols: 40, rows: 48 };
+export const BUSHES = 'grass/bushes.bin.gz';
+export function encodeBushes(list, bare = []) {
+  const { x0, z0, cell, cols, rows } = BUSH_GRID, squares = Array.from({ length: cols * rows }, () => []);
+  for (const b of list) {
+    const i = Math.floor((b.x - x0) / cell), j = Math.floor((b.z - z0) / cell);
+    squares[j * cols + i].push([Math.floor((b.x - x0 - i * cell) * 4), Math.floor((b.z - z0 - j * cell) * 4), Math.round(((b.angle % Math.PI) + Math.PI) % Math.PI / Math.PI * 256) & 255,
+      Math.min(15, Math.round(b.length / 0.3)) | (Math.max(0, Math.min(15, Math.round((b.width - 0.6) / 0.2))) << 4), Math.min(127, Math.round(b.height * 10)) | (b.clipped ? 128 : 0)]);
+  }
+  const all = squares.flatMap((q) => { q.sort((a, b) => a[0] - b[0] || a[1] - b[1]); return q.map((r, k) => [k ? r[0] - q[k - 1][0] : r[0], ...r.slice(1)]); });
+  const steps = [], keys = [...new Set(bare)].sort((a, b) => a - b);
+  keys.forEach((k, i) => { let d = k - (i ? keys[i - 1] : 0); while (d > 127) { steps.push(d & 127 | 128); d = Math.floor(d / 128); } steps.push(d); });
+  const out = new Uint8Array(cols * rows * 2 + all.length * 5 + steps.length);
+  out.set(steps, cols * rows * 2 + all.length * 5);
+  squares.forEach((q, k) => { out[2 * k] = q.length & 255; out[2 * k + 1] = q.length >> 8; });
+  all.forEach((r, k) => r.forEach((v, f) => { out[cols * rows * 2 + f * all.length + k] = v; }));
+  return out;
+}
+/** Points on the drawn outline of a bush (hedge.js: a free one is round and reaches 0.3 of its width past its axis, a clipped one a hand). */
+export function bushOutline(b) {
+  const ex = b.x1 - b.x0, ez = b.z1 - b.z0, l = Math.hypot(ex, ez) || 1, ux = ex / l, uz = ez / l, over = b.kind === 1 ? 0.25 : 0.3 * b.width, out = [], n = Math.max(1, Math.ceil(l / 0.45));
+  const at = (u, v) => out.push([b.x0 + ux * u - uz * v, b.z0 + uz * u + ux * v]);
+  for (let i = 0; i <= n; i++) for (const v of [-0.5, -0.25, 0, 0.25, 0.5]) at(l * i / n, v * b.width * (b.kind !== 1 && (i === 0 || i === n) ? 0.9 : 1));
+  for (const u of [-over, l + over]) for (const v of b.kind === 1 ? [-0.4, 0, 0.4] : [-0.15, 0, 0.15]) at(u, v * b.width);
+  return out;
+}
+const bushCount = (u8) => { let n = 0; for (let k = 0; k < BUSH_GRID.cols * BUSH_GRID.rows; k++) n += u8[2 * k] | (u8[2 * k + 1] << 8); return n; };
+export function parseBare(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), bare = new Set();
+  let key = 0, d = 0, unit = 1;
+  for (let at = 2 * BUSH_GRID.cols * BUSH_GRID.rows + 5 * bushCount(u8); at < u8.length; at++) { d += (u8[at] & 127) * unit; if (u8[at] & 128) unit *= 128; else { bare.add(key += d); d = 0; unit = 1; } }
+  return bare;
+}
+export function parseBushes(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), { x0, z0, cell, cols, rows } = BUSH_GRID, head = cols * rows * 2, n = bushCount(u8), out = new Array(n);
+  for (let s = 0, k = 0; s < cols * rows; s++) for (let c = u8[2 * s] | (u8[2 * s + 1] << 8), x = 0; c > 0; c--, k++) {
+    const f = (i) => u8[head + i * n + k]; x += f(0);
+    const mx = x0 + (s % cols) * cell + (x + 0.5) / 4, mz = z0 + Math.floor(s / cols) * cell + (f(1) + 0.5) / 4, a = f(2) * Math.PI / 256, width = 0.6 + 0.2 * (f(3) >> 4);
+    const h = Math.max(0.2, (f(3) & 15) * 0.3 + (f(4) > 127 ? 0 : width * 0.35)) / 2, ex = Math.cos(a) * h, ez = Math.sin(a) * h;   // a free bush is round: its body runs on into the ends
+    out[k] = { x0: mx - ex, z0: mz - ez, x1: mx + ex, z1: mz + ez, height: (f(4) & 127) / 10, width, kind: f(4) > 127 ? 1 : 3 };
+  }
+  return out;
+}
+
 /** Parse hedges.bin(.gz, inflated) → Array<{x0, z0, x1, z1, height, width}>. */
 export function parseHedges(buf) {
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -178,7 +262,7 @@ export function parseHedges(buf) {
  * Cards are spread by surface area (sides, top, 24 % on the end caps), stratified along x so no stretch is
  * bare. → Float32Array(count * 11): x, y, z, nx, ny, nz, size m, roll rad, tilt, push-out m, tile 0..1.
  */
-export function cardLayout(count, prof, pn, seed = 1, size = [0.5, 0.85]) {
+export function cardLayout(count, prof, pn, seed = 1, size = [0.5, 0.85], caps = 0.24) {
   let s = seed >>> 0 || 1;
   const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
   const segs = [];
@@ -191,7 +275,7 @@ export function cardLayout(count, prof, pn, seed = 1, size = [0.5, 0.85]) {
   const out = new Float32Array(count * 11);
   for (let k = 0; k < count; k++) {
     let x, y, z, nx = 0, ny, nz;
-    if (rnd() < 0.24) {
+    if (rnd() < caps) {
       // end cap: a point inside the profile, facing out of the end (and a little sideways)
       x = rnd() < 0.5 ? 0 : 1; nx = x ? 1 : -1;
       y = 0.12 + 0.82 * rnd(); z = (rnd() - 0.5) * 0.95; ny = 0.15; nz = z * 0.8;

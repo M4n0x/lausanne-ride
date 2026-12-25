@@ -12,6 +12,8 @@
 // Traffic lights: opts.signals (vehicle heads with the props layer's junction axis + cycle offset) are matched
 // to the lane ends they face; opts.signalState(t, axis) (props/signals.js vehicleState) at opts.signalTime()
 // holds cars at the stop line on red, red+amber and on amber when they can still stop comfortably.
+// Where the two directions of a street lie nearer together than two cars are wide (cars parked along it, or a lane of three metres), cars
+// drive in one direction at a time: el.against, claim() (w19; before, two of them stood nose to nose until one left the ring).
 import { TYPES, BUS, LINK_FLAGS, TYPE_WEIGHTS, COLOUR_WEIGHTS, BUS_SECTIONS, BELLOWS, isBus } from './format.js';
 
 const ROLL_HALF = 0.77; // m from the centre line to a wheel
@@ -19,6 +21,8 @@ const ROLL_HALF = 0.77; // m from the centre line to a wheel
 const RANK = { primary: 5, primary_link: 4, secondary: 4, secondary_link: 3, tertiary: 3, tertiary_link: 2, residential: 1, unclassified: 1, busway: 3 };
 const SPAWN_W = { primary: 5, primary_link: 2, secondary: 4, secondary_link: 2, tertiary: 2.2, tertiary_link: 1.5, residential: 0.35, unclassified: 0.3, busway: 0 };
 const A_MAX = 1.4, B_COMF = 2.2, S0 = 2.2, T_GAP = 1.25, B_MAX = 7.5, A_LAT = 1.9;
+const PASS = 1.85, PASS_BUS = 2.2;       // m between the middles of two lanes under which two cars (a bus and a car) don't get past each other
+const TURN_AWAY = 25;                    // s a car waits for such a street before it takes another way
 
 function rngOf(seed) {
   let s = seed >>> 0 || 1;
@@ -154,7 +158,7 @@ export function buildLanes(net) {
         const [xs0, zs0] = offsetPolyline(pts, off);
         const [xs, zs, yy] = trimPolyline(xs0, zs0, ys, t0, t1);
         const el = makeEl(xs, zs, yy, {
-          type: 'lane', id: lanes.length, link: li, dir, k, nl, from, to, kind: l.kind, rank: RANK[l.kind] ?? 1,
+          type: 'lane', id: lanes.length, link: li, dir, k, nl, off, from, to, kind: l.kind, rank: RANK[l.kind] ?? 1,
           speed: l.speed, bus: !!(l.flags & LINK_FLAGS.bus), t0,
           busOnly: !!(l.flags & LINK_FLAGS.busOnly) || (dir < 0 && !!(l.flags & LINK_FLAGS.contraBus)) || (k === 0 && busLane),
           first: busLane ? 1 : 0,       // the rightmost lane cars may use
@@ -162,6 +166,7 @@ export function buildLanes(net) {
           // how far left a car may swing out to pass the bike: into the opposite / next lane, else only within
           // its own lane (parked cars keep placement.js laneClearance from every lane centreline)
           passRoom: (l.lf && l.lb) || k < nl - 1 ? 1.6 : 0.3,
+          against: null, claims: null, asked: -Infinity, askedAt: -Infinity,        // (streets where only one car fits, below)
         });
         curveLimits(el, l.speed);
         let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -173,6 +178,14 @@ export function buildLanes(net) {
       }
     }
   });
+  // streets where only one car fits: each lane knows those the other way and who has a claim on it
+  const both = new Map();
+  for (const el of lanes) { if (!both.has(el.link)) both.set(el.link, [[], []]); both.get(el.link)[el.dir > 0 ? 0 : 1].push(el); }
+  for (const [li, [f, b]] of both) {
+    if (!f.length || !b.length || Math.min(...f.map((e) => e.off)) + Math.min(...b.map((e) => e.off)) >= (net.links[li].flags & LINK_FLAGS.bus ? PASS_BUS : PASS)) continue;
+    for (const e of f) { e.against = b; e.claims = new Set(); }
+    for (const e of b) { e.against = f; e.claims = new Set(); }
+  }
   // merges: an out lane fed by several in lanes at a 2-way junction (lanes 2 → 1) needs the junction rule too
   for (const j of J) {
     const outByLink = new Map();
@@ -279,6 +292,7 @@ export function createTraffic(net, opts = {}) {
   const signalLanes = opts.signals && signalState ? attachSignals(lanes, opts.signals) : 0;
   const rand = rngOf(opts.seed ?? 7);
   const heightAt = opts.heightAt ?? (() => 0);
+  const roadAt = opts.roadAt ?? heightAt;       // (x, z, cx, cz): the drawn road at a wheel, seen from the middle of the lane (roads/drape.js streetGround)
   const maxCars = opts.maxCars ?? 150;
   const maxBuses = opts.maxBuses ?? 5;
   const V_SCHED = 4.2; // timetable speed along a line incl. stops (m/s ≈ 15 km/h)
@@ -355,7 +369,7 @@ export function createTraffic(net, opts = {}) {
     for (const oid of j.outLanes) {
       const o = lanes[oid];
       if (o.link === el.link && o.dir !== el.dir) continue; // no U-turn
-      if (o.busOnly && !car.bus) continue;
+      if (o.busOnly && !car.bus || o === car.not) continue;
       elPoint(o, 0, tmp2);
       const dot = hx * tmp2.dx + hz * tmp2.dz;
       if (dot < -0.6) continue; // > ~127°: too sharp
@@ -368,6 +382,7 @@ export function createTraffic(net, opts = {}) {
       if (!turnRight && !turnLeft && o.k !== Math.min(Math.max(el.k - (car.bus ? 0 : el.first), 0) + first, o.nl - 1)) continue;
       let wt = (dot > 0.8 ? 3 : 1) * (0.5 + (RANK[o.kind] ?? 1)) * (o.dest ? 0.15 : 1);
       if (car.bus) wt *= o.bus ? 20 : 0.02;
+      if (o.against && !clear(o, car)) wt *= 0.1;
       opts2.push(o); w.push(wt);
     }
     if (!opts2.length) return null;
@@ -375,16 +390,52 @@ export function createTraffic(net, opts = {}) {
     return [connector(net, el, o), o];
   }
 
+  /** adds the next connector and lane to the car's way; false where it ends */
+  function planOne(car) {
+    const last = car.els[car.els.length - 1];
+    if (last.type !== 'lane' || last === car.deadEnd) return false;
+    const nx = chooseNext(car, last);
+    if (!nx) { car.deadEnd = last; return false; }
+    car.els.push(nx[0], nx[1]);
+    if (car.route) car.elK.push(-1, car.route.planned);
+    return true;
+  }
   function plan(car) {
     // make sure there are at least 2 elements after the current one
-    while (car.els.length - car.ci < 3) {
-      const last = car.els[car.els.length - 1];
-      if (last.type !== 'lane' || last === car.deadEnd) break;
-      const nx = chooseNext(car, last);
-      if (!nx) { car.deadEnd = last; break; }
-      car.els.push(nx[0], nx[1]);
-      if (car.route) car.elK.push(-1, car.route.planned);
+    while (car.els.length - car.ci < 3 && planOne(car)) { /* on */ }
+  }
+
+  // ---- streets where only one car fits (el.against): a car drives in once nobody comes the other way, and has the way through all such
+  // streets in a row on its path from then on, together with those that follow it
+  const clear = (el, car) => el.against.every((o) => o.claims.size === 0 || (o.claims.size === 1 && o.claims.has(car)));
+  /** the car asks for the row of such streets that begins with element i of its way (a lane) */
+  function claim(car, i) {
+    const row = [];
+    for (let k = i; row.length < 12; k += 2) {
+      if (k >= car.els.length && !planOne(car)) break;
+      if (!car.els[k].against) break;
+      row.push(car.els[k]);
     }
+    // someone at the other end has waited for a while, and more of ours are in there already: it is their turn
+    const turn = row.some((e) => e.claims.size > 0 && e.against.some((o) => time - o.askedAt < 1 && o.askedAt - o.asked > 6));
+    if (turn || !row.every((e) => clear(e, car))) {
+      if (!(time - row[0].askedAt < 1)) row[0].asked = time;
+      row[0].askedAt = time;
+      return false;
+    }
+    for (const e of row) e.claims.add(car);
+    row[0].askedAt = -Infinity;
+    (car.claims ||= []).push(...row);
+    return true;
+  }
+  /** it gives back the streets it has left (all: every one of them) */
+  function giveBack(car, all) {
+    car.claims = car.claims.filter((e) => {
+      if (!all && car.els.indexOf(e, Math.max(0, car.ci - 1)) >= 0) return true;     // (until its tail is out of it)
+      e.claims.delete(car);
+      return false;
+    });
+    if (!car.claims.length) car.claims = null;
   }
 
   function insertSorted(el, car) {
@@ -410,6 +461,7 @@ export function createTraffic(net, opts = {}) {
       // bus trailing sections: [{ x, y, z, h, p }], timetable slot, stops
       secs: bus ? (BUS_SECTIONS[type] || []).slice(1).map(() => ({ x: 0, y: 0, z: 0, h: 0, p: 0 })) : null,
       route, elK: null, dwell: 0, dwellT: 0, doors: false, stopIdx: 0,
+      claims: null, shut: 0, not: null,              // the narrow streets it holds, s it has waited for one, the one it turned away from
     };
     if (route) {
       car.elK = [route.k];
@@ -419,6 +471,7 @@ export function createTraffic(net, opts = {}) {
       car.stopIdx = route.run.stops.findIndex((st) => st.at > at + 2);
       if (car.stopIdx < 0) car.stopIdx = route.run.stops.length;
     }
+    if (el.against && !claim(car, 0)) return null;
     insertSorted(el, car);
     plan(car);
     cars.push(car);
@@ -447,6 +500,7 @@ export function createTraffic(net, opts = {}) {
     if (car.route) blockedSlot.set(car.route.key, time + 150);
     for (const el of car.els) removeFrom(el, car);
     if (car.reserved >= 0) release(car);
+    if (car.claims) giveBack(car, true);
     const i = cars.indexOf(car);
     if (i >= 0) cars.splice(i, 1);
     stats.despawned++;
@@ -498,7 +552,18 @@ export function createTraffic(net, opts = {}) {
   /** Sideways lean on a cross slope, so the uphill wheels don't sink into the road (right side up > 0). */
   function rollAt(x, z, h) {
     const rx = Math.cos(h) * ROLL_HALF, rz = Math.sin(h) * ROLL_HALF;
-    return Math.max(-0.2, Math.min(0.2, Math.atan2(heightAt(x + rx, z + rz) - heightAt(x - rx, z - rz), 2 * ROLL_HALF)));
+    return Math.max(-0.2, Math.min(0.2, Math.atan2(roadAt(x + rx, z + rz, x, z) - roadAt(x - rx, z - rz, x, z), 2 * ROLL_HALF)));
+  }
+  /** Lays a car on its four wheels: where the cross slope changes along its length one height per axle and the lean in the middle let a wheel
+   *  sink up to 0.4 m into the road (w19). pF, pR: the middles of its axles, (ux, uz) its direction. */
+  function onWheels(car, ux, uz, base) {
+    const rx = -uz * ROLL_HALF, rz = ux * ROLL_HALF;
+    const ox = -uz * car.lat, oz = ux * car.lat;             // (while it passes a bicycle it drives beside the middle of its lane)
+    const at = (p, k) => roadAt(p.x + ox + k * rx, p.z + oz + k * rz, p.x + ox, p.z + oz);
+    const fl = at(pF, -1), fr = at(pF, 1), rl = at(pR, -1), rr = at(pR, 1);
+    car.y = (fl + fr + rl + rr) / 4;
+    car.pitch = Math.atan2((fl + fr - rl - rr) / 2, base);
+    car.roll = Math.max(-0.2, Math.min(0.2, Math.atan2((fr + rr - fl - rl) / 2, 2 * ROLL_HALF)));
   }
 
   const pF = {}, pR = {}, pJ = {}, pB = {};
@@ -515,7 +580,8 @@ export function createTraffic(net, opts = {}) {
       const cr = (dx / l) * steerDz - (dz / l) * steerDx;
       car.steer = Math.max(-0.6, Math.min(0.6, Math.asin(Math.max(-1, Math.min(1, cr)))));
       if (car.lat) { car.x += Math.cos(car.heading) * car.lat; car.z += Math.sin(car.heading) * car.lat; car.heading -= car.lat * 0.0; }
-      car.roll = pF.ground && pR.ground ? rollAt(car.x, car.z, car.heading) : 0;
+      car.roll = 0;
+      if (pF.ground && pR.ground) onWheels(car, dx / l, dz / l, l);
       return;
     }
     // bus: front section on its two axles; each trailing section hangs from the hinge behind the one before
@@ -526,7 +592,8 @@ export function createTraffic(net, opts = {}) {
     let dx = pF.x - pR.x, dz = pF.z - pR.z, l = Math.hypot(dx, dz) || 1;
     car.x = (pF.x + pR.x) / 2; car.z = (pF.z + pR.z) / 2; car.y = (pF.y + pR.y) / 2;
     car.heading = Math.atan2(dx, -dz);
-    car.pitch = Math.atan2(pF.y - pR.y, l);
+    car.steer = Math.max(-0.7, Math.min(0.7, Math.asin(Math.max(-1, Math.min(1, (dx / l) * pF.dz - (dz / l) * pF.dx)))));
+    car.pitch = Math.asin(Math.max(-0.5, Math.min(0.5, (pF.y - pR.y) / T.WB)));   // (the path between the axles is shorter in a tight bend)
     car.roll = pF.ground && pR.ground ? rollAt(car.x, car.z, car.heading) : 0;
     let ux = dx / l, uz = dz / l;
     let ax = pR.x, az = pR.z, ay = pR.y;                       // last axle of the previous section
@@ -534,7 +601,7 @@ export function createTraffic(net, opts = {}) {
     let sPath = car.s - T.WB / 2;
     for (let k = 1; k < secs.length; k++) {
       const sec = secs[k], o = car.secs[k - 1];
-      const jx = ax - ux * back, jz = az - uz * back;
+      const jx = ax - ux * back, jz = az - uz * back, jy = ay - Math.sin(k > 1 ? car.secs[k - 2].p : car.pitch) * back;
       const toAxle = BELLOWS / 2 + sec.axles[0];
       sPath -= back + toAxle;
       pathPoint(car, sPath, pB);
@@ -543,7 +610,7 @@ export function createTraffic(net, opts = {}) {
       o.x = jx - ux * toAxle; o.z = jz - uz * toAxle;
       o.y = Number.isFinite(pB.y) ? pB.y : heightAt(o.x, o.z);
       o.h = Math.atan2(dx, -dz);
-      o.p = Math.atan2(ay - o.y, back + toAxle);
+      o.p = Math.asin(Math.max(-0.5, Math.min(0.5, (jy - o.y) / toAxle)));   // both sections at one height in the joint (w19)
       o.r = pB.ground ? rollAt(o.x, o.z, o.h) : 0;
       ax = o.x; az = o.z; ay = o.y;
       back = sec.L - sec.axles[0] + BELLOWS / 2;
@@ -827,7 +894,8 @@ export function createTraffic(net, opts = {}) {
       }
     }
     // ---- junction ahead: stop line unless we hold / get the junction
-    const nxt = car.els[car.ci + 1];
+    const nxt = car.els[car.ci + 1], into = nxt?.type === 'conn' ? lanes[nxt.to] : null;
+    const tight = !!into?.against && !into.claims.has(car);      // it leads into a street where only one car fits
     if (el.type === 'lane') {
       const toEnd = el.len - car.s - car.front;
       if (!nxt) {
@@ -838,15 +906,25 @@ export function createTraffic(net, opts = {}) {
         const j = junctions[nxt.junction];
         if (car.reserved >= 0 && toEnd < 30) release(car); // still holding the previous junction: let it go
         if (!held && car.redWait) { stats.redStops++; car.redWait = 0; }
-        if (!held && car.reserved < 0 && (j.deg >= 3 || j.merge || green) && toEnd < Math.max(14, (v * v) / (2 * B_COMF) + 8)) {
+        if (!held && car.reserved < 0 && (j.deg >= 3 || j.merge || green || tight) && toEnd < Math.max(14, (v * v) / (2 * B_COMF) + 8)) {
           const mainComing = !green && el.rank < j.maxRank && j.eta < 3.2;
-          if (!mainComing && canEnter(j, nxt, car)) {
+          const free = !mainComing && canEnter(j, nxt, car), shut = free && tight && !claim(car, car.ci + 2);
+          if (free && !shut) {
             j.active.set(nxt, (j.active.get(nxt) || 0) + 1);
             car.reserved = nxt.junction; car.resConn = nxt; car.wait = 0;
             if (j.prio === nxt) j.prio = null;
           } else {
             acc = Math.min(acc, idm(v, v0, toEnd + 0.5, 0, 0.6));
-            if (v < 0.5) {
+            if (shut) {
+              car.shut += dt;
+              if (car.shut > TURN_AWAY && !car.route) {      // it takes another way, if there is one
+                car.not = into; car.shut = 0;
+                car.els.length = car.ci + 1;
+                plan(car);
+                car.not = null;
+                if (!car.els[car.ci + 1]) { car.deadEnd = null; plan(car); }
+              }
+            } else if (v < 0.5) {
               car.wait += dt;
               if (car.wait > 5 && (!j.prio || time > j.prioUntil)) { j.prio = nxt; j.prioUntil = time + 3; }
             }
@@ -899,7 +977,7 @@ export function createTraffic(net, opts = {}) {
     }
     // stuck for long: let it through (rare gridlock)
     if (car.wait > 14) {
-      if (car.reserved < 0 && nxt?.type === 'conn') { const j = junctions[nxt.junction]; j.active.set(nxt, (j.active.get(nxt) || 0) + 1); car.reserved = nxt.junction; car.resConn = nxt; if (j.prio === nxt) j.prio = null; stats.ghosted++; }
+      if (car.reserved < 0 && nxt?.type === 'conn' && !tight) { const j = junctions[nxt.junction]; j.active.set(nxt, (j.active.get(nxt) || 0) + 1); car.reserved = nxt.junction; car.resConn = nxt; if (j.prio === nxt) j.prio = null; stats.ghosted++; }
       car.wait = 0;
     }
     acc = Math.max(-B_MAX, Math.min(A_MAX, acc));
@@ -945,6 +1023,8 @@ export function createTraffic(net, opts = {}) {
       if (nx.type === 'conn' && car.reserved >= 0 && car.resConn !== nx) release(car); // short lane: free the last junction
       if (nx.type === 'lane' && car.reserved >= 0) car.releaseAt = Math.min(car.rear + 1, nx.len * 0.6);
       while (car.ci > 3) { car.els.shift(); car.elK?.shift(); car.ci--; } // keep 3 behind (bus rear sections)
+      if (car.claims) giveBack(car, false);
+      if (nx.type === 'conn') car.shut = 0;
       plan(car);
     }
     // hard safety: never drive into the car ahead (IDM handles the normal case; this catches merges and spawns)
@@ -1127,6 +1207,17 @@ function polyClose(a, b, d) {
     }
   }
   return false;
+}
+
+/** which way a connector turns: −1 left, 1 right, 0 straight on (less than 30°) */
+const turnOf = (el) => (Math.abs(el.turn || 0) < 0.52 ? 0 : Math.sign(el.turn));
+/** The indicator a driver has on: −1 left, 1 right, 0 none. On before (25 m) and in a turn, passing a bicycle, a bus pulling out of its stop. */
+export function indicator(car) {
+  const el = car.els[car.ci], next = car.els[car.ci + 1];
+  if (car.dwell > 0) return car.dwell < 3 ? -1 : 1;
+  if (el.type === 'conn') return turnOf(el);
+  if (next?.type === 'conn' && el.len - car.s < 25 + car.front) return turnOf(next);
+  return car.lat < -0.4 ? -1 : 0;
 }
 
 /** Kerb-side (right) door centres of a bus in world xz, 0.45 m out from the body (where people board). */

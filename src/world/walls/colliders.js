@@ -4,6 +4,8 @@
 // ground rolls over the edge (and drops); drop walls carry a parapet and block from both sides.
 import { parseWalls, WALLS_FILE } from './format.js';
 import { neighbours, outside } from './junction.js';
+import { loadRooms, withOpenings } from '../subways/openings.js';
+import { withFront, frontColliders } from '../riponne/parking.js';
 
 export async function registerColliders(world, { assets }) {
   let walls;
@@ -13,7 +15,9 @@ export async function registerColliders(world, { assets }) {
     return { walls: 0 };
   }
   let n = 0, tunnels = 0;
-  for (const w of walls) {
+  for (const w of withFront(withOpenings(walls, await loadRooms(assets)))) {
+    if (w.hero) continue;
+    if (w.kind === 'front') { n += frontColliders(world); continue; }
     if (w.kind === 'barrel') { // w13: a rideable floor under the hill, solid side walls (physics/collision.js addTunnel)
       const room = neighbours(w, walls);
       if (world.addTunnel) {
@@ -23,11 +27,13 @@ export async function registerColliders(world, { assets }) {
       continue;
     }
     const lip = w.kind === 'drop' || w.kind === 'portal' ? 0 : 0.25;
+    // it is drawn down to the ground before it (index.js skirts): it holds back there, too
+    const foot = (p) => (w.spans || w.over || !world.hf ? p.yb : Math.min(p.yb, world.hf.getHeight(p.x + p.nx * 0.1, p.z + p.nz * 0.1)));
     if (w.kind === 'portal' && w.thru && w.open && w.y0 != null) { n += portalPieces(world, w); continue; }
     for (let k = 0; k + 1 < w.pts.length; k++) {
       const a = w.pts[k], b = w.pts[k + 1];
       world.addWall(a.x, a.z, b.x, b.z, {
-        yMin: Math.min(a.yb, b.yb), yMax: Math.min(a.yt, b.yt) - lip, kind: 'wall', id: `walls:${w.kind}`,
+        yMin: Math.min(foot(a), foot(b)), yMax: Math.min(a.yt, b.yt) - lip, kind: 'wall', id: `walls:${w.kind}`,
       });
       n++;
     }

@@ -55,6 +55,24 @@ rendered buildings (used to anchor hotel names on walls the footprint file lacks
    `logos.webp` (138 px per metre, 10 px gutter in the fascia colour so mipmaps don't bleed); one-colour logos cut out
    of a wall or a window are glyphs of the SDF atlas (font `@<logo id>`).
 
+**Houses with a model** (`hidden.mjs`). The game leaves out every sign on a wall a model replaces. `build.py` asks the models which houses and which
+parts of merged blocks that are, as the game does, and hangs the real names on the model's wall (flag 2: scanned by the probe, a smaller sign where there is
+no flat spot). A model that writes names itself lists them (`ownSigns` in `hero-palud`): those get no second sign. After a change of a model: `build.py`,
+`raycast.mjs --probe`, `build.py`. An edge of the outline without a drawn wall behind it (`seen_wall`) costs a shop 6 m: it goes to the next wall one sees.
+
+## Venues (`venues.json`, `venues.mjs`)
+
+The 56 best-known bars, cafés and restaurants, looked up one by one: `venues.json` says for each where it is (`osm`, `at`,
+`door` on the right front), what its sign, front, awnings and terrace look like, and in `sources` where each fact comes
+from; `general` lists what no source showed. `VENUES.md` is the same as a table. Photographs were only looked at.
+
+- `build.py` takes `door`, `sign` and `signs` (placed by hand: `at` = [x, z, heading°, metres over the ground]; `wall`: probed
+  like the signs on the landmark houses, `exact`: on the wall measured there). `fallback` is the plain lettering used while a
+  logo without an open licence is missing in `logos/`. `trace_logo.py` turns a bitmap logo into outlines.
+- `node pipeline/signs/venues.mjs` -> `public/data/venues/venues.json` (layer `src/world/venues`): tables, parasols, fronts.
+  A table keeps clear of lanes, crossings, stairs, houses and trees; it moves by at most 2.6 m, else it is left out and
+  printed. `deck`: height of a terrace built on a slab. Run it before props (they keep off) and people (guests sit there).
+
 ## Output (`public/data/signs/`)
 | file | content |
 |---|---|

@@ -14,7 +14,7 @@
   "note": "signedDistanceMetres = (v - offset) / scale; + water, - land"
  },
  "outside": "clamp to edge (south edge = open lake)",
- "waterCells2m": 385689,
+ "waterCells2m": 385702,
  "hollows": [
   {
    "cells": 82,
@@ -44,7 +44,7 @@
    "cells": 1,
    "x": -783.0,
    "z": 721.0,
-   "minH": 371.93
+   "minH": 371.96
   },
   {
    "cells": 1,
@@ -89,7 +89,7 @@
  "source": "flood fill of swissALTI3D heightfield (public/data/terrain) from the open lake",
  "quays": {
   "file": "quays.bin.gz",
-  "count": 3155,
+  "count": 1535,
   "format": "int16 [x0,z0,x1,z1 (0.05 m), top above lake (cm)], land on the right"
  },
  "urban": {

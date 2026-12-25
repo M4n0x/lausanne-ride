@@ -13,12 +13,12 @@ MID_BAY = 32                                   # the shader's middle bay (rose, 
 # OSM way -> look. arch: pointed | round | slot (narrow, square: 1960s and 1970s). stone: ashlar, else plaster in `wall`.
 # Dates and architects: University of Bern, inventory "Transformationen staedtischer Sakraltopographien", Lausanne
 LOOKS = {
-    46881374: dict(arch='pointed', stone=True, wall='#b9b4a4'),    # Methodist chapel, Riponne / Valentin (Hoole, 1867)
+    46881374: dict(arch='pointed', stone=True, wall='#99917f'),    # Methodist chapel, Riponne / Valentin (Hoole, 1867): grey rubble; its front: hero-palud/churches.js
     44645392: dict(arch='pointed', stone=True, wall='#bdb8a8'),    # Terreaux (van Muyden, Verrey, 1890)
-    46823746: dict(arch='pointed', stone=True, wall='#b9b4a4'),    # Catholic Apostolic chapel (1893)
+    46823746: dict(arch='pointed', stone=False, wall='#cbc2ae'),   # Catholic Apostolic chapel (1893): beige plaster
     46538933: dict(arch='pointed', stone=False, wall='#dcd6c8'),   # Villard (1902)
     44650637: dict(arch='round', stone=False, wall='#ddd6c6'),     # Notre-Dame du Valentin (Perregaux, 1835)
-    44787288: dict(arch='round', stone=False, wall='#ddd8cb'),     # Croix-d'Ouchy (Fraisse, 1840; 1903)
+    44787288: dict(arch='round', stone=True, wall='#b3a88f'),      # Croix-d'Ouchy (Fraisse, 1840; 1903): sandstone, like its tower (hero-palud/churches.js)
     44787283: dict(arch='round', stone=False, wall='#d9d3c5'),     # Sacre-Coeur (1879)
     48406898: dict(arch='round', stone=False, wall='#ddd5c3'),     # Saint-Redempteur (Brazzola, 1915)
     44423674: dict(arch='round', stone=True, wall='#c2bcac'),      # Villamont (La Roche, Staehelin, 1906)
@@ -26,7 +26,7 @@ LOOKS = {
     44834428: dict(arch='round', stone=False, wall='#dcd5c6'),     # Montolivet, chapel of the convent (about 1930)
     111752505: dict(arch='round', stone=False, wall='#dad4c6'),    # chapel of the Champittet school
     103187869: dict(arch='round', stone=False, wall='#dedacf'),    # Chamblandes
-    46787958: dict(arch='slot', stone=False, wall='#c9c7c1'),      # Bethusy (Cahen, 1960)
+    46787958: dict(arch='slot', stone=False, wall='#b39e7a'),      # Bethusy (Cahen, 1960): buff brick
     516294247: dict(arch='slot', stone=False, wall='#b4b2ac'),     # Saint-Jacques (Maillard, 1972): exposed concrete
 }
 DEFAULT = dict(arch='round', stone=True, wall='#b5b2a5')

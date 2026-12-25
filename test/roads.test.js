@@ -10,14 +10,14 @@ import { buildRoads, decodeAreas, fitFootways, mouthField, offStreets, GROUPS, C
 import { paintField } from '../src/world/roads/surface.js';
 import { bridgeLayout } from '../src/world/roads/bridges.js';
 import { WALLS_FILE, parseWalls } from '../src/world/walls/format.js';
-import { slowness } from './yardstick.js';
 
 const roads = await assets.loadJSON('roads/roads.json');
 const hf = await Heightfield.load();
 
-test('roads.json: schema', () => {
+test('roads.json: schema', async () => {
   assert.equal(roads.version, 1);
   assert.ok(roads.ways.length > 3000, `ways: ${roads.ways.length}`);
+  const own = new Set(Object.keys(JSON.parse(await readFile(new URL('../pipeline/heroes/colombes.json', import.meta.url))).ways).map(Number));
   const ids = new Set();
   for (const w of roads.ways) {
     assert.ok(Number.isInteger(w.id) && !ids.has(w.id), `id ${w.id}`);
@@ -32,8 +32,8 @@ test('roads.json: schema', () => {
     assert.ok(w.pts.every(Number.isFinite), `finite pts ${w.id}`);
     assert.equal(w.nodes.length, w.pts.length / 2, `nodes ${w.id}`);
     assert.ok(w.nodes.every(Number.isInteger), `node ids ${w.id}`);
-    // (bridge decks, and through-tunnels on the grade between their portals)
-    if (w.bridge || (w.tunnel && w.ys)) {
+    // (bridge decks, through-tunnels on the grade between their portals, and the stairs of the Sentier des Colombes, over a floor of their own)
+    if (w.bridge || (w.tunnel && w.ys) || own.has(w.id)) {
       assert.equal(w.ys.length, w.nodes.length, `ys ${w.id}`);
       assert.ok(w.ys.every(Number.isFinite));
     } else assert.equal(w.ys, undefined);
@@ -46,6 +46,18 @@ test('roads.json: schema', () => {
   const deg = new Map();
   for (const w of roads.ways) for (const n of w.nodes) deg.set(n, (deg.get(n) || 0) + 1);
   assert.ok([...deg.values()].filter((d) => d > 1).length > 3000);
+});
+
+test('a junction is one place: no node id is used at two places (w19: two steps numbered their new points alike)', () => {
+  const at = new Map(), apart = [];
+  for (const w of roads.ways) {
+    w.nodes.forEach((n, i) => {
+      const x = w.pts[2 * i], z = w.pts[2 * i + 1], q = at.get(n);
+      if (!q) at.set(n, [x, z, w.id]);
+      else if (Math.hypot(x - q[0], z - q[1]) > 10) apart.push(`${n}: ways ${q[2]} and ${w.id}`);
+    });
+  }
+  assert.equal(apart.length, 0, apart.slice(0, 5).join('; '));
 });
 
 function chainOf(name) {
@@ -178,19 +190,19 @@ test('Pont Bessières: deck at street level, arch springing over the m2 portals,
   assert.ok(Math.abs(top.y - m.y) < 0.3, `deck collider ${top.y} vs ${m.y}`);
 });
 
-test('render geometry fits the budget', async (t) => {
+test('render geometry fits the budget', async () => {   // (its time: street-worker.test.js)
   const [render, bridges, ab, mb] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadBinary('roads/markings.json.gz')]);
   const markings = JSON.parse(new TextDecoder().decode(mb));
-  const s0 = slowness(), t0 = performance.now();
   const { stats, geos, curbs, decals } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf, markings });
-  const ms = performance.now() - t0, slow = (s0 + slowness()) / 2;
-  t.diagnostic(`street build ${ms.toFixed(0)} ms on a machine ${slow.toFixed(1)} times slower: ${(ms / slow).toFixed(0)} ms`);
   // (w18: 665,000 before the streets had their real width, kerbs on both sides and pavements that vary: 103 km of streets;
   // kerbs, steps and markings, a third of it, are the detail tier: drawn up to 350 m)
   const { curb, steps, markings: paint, total } = stats.triangles;
   assert.ok(total <= 1_100_000 && total - curb - steps - paint <= 680_000, `triangles ${JSON.stringify(stats.triangles)}`);
-  assert.ok(stats.ribbons > 3000 && stats.steps > 100 && stats.structures > 10, JSON.stringify(stats));
-  assert.ok(ms / slow < 1800, `build ${ms.toFixed(0)} ms / ${slow.toFixed(1)}`);   // (w17) 620 ms
+  assert.ok(stats.ribbons > 3000 && stats.structures > 10, JSON.stringify(stats));
+  // (w19) every surveyed flight of stairs.json is drawn, and with the ways that still get plain steps no stairs of the town are lost: 449 + 100
+  const { flights } = await assets.loadJSON('stairs/stairs.json');
+  assert.equal(stats.stairs.flights, flights.length);
+  assert.ok(flights.length >= 440 && flights.length + stats.steps >= 540, `${flights.length} flights, ${stats.steps} ways with steps`);
   // Swiss markings (pipeline/roads/markings.py): every kind is there
   const ms6 = markings.stats;
   for (const k of ['laneRuns', 'centreRuns', 'busRuns', 'busSigns', 'taxiSigns', 'busStarts', 'cycleRuns', 'cycle2Runs', 'bicycles', 'bikeBoxes', 'redLanes', 'zigzags', 'zebras', 'stopLines', 'giveWay', 'arrows', 'zones', 'noStopping', 'noParking', 'parkingBays', 'parkingSpaces']) assert.ok(ms6[k] > 10, `${k} ${ms6[k]}`);
@@ -228,8 +240,8 @@ test('render geometry fits the budget', async (t) => {
 // mouths' road levels, not over the hill; the draped approaches stop climbing the headwall's grid cell
 test('through-tunnels run on the grade between their portals', async () => {
   const render = await assets.loadJSON('roads/render.json');
-  // (w16: Fraisse with its pavement and the passage beside it, its lower headwall 1.1 m further up the street)
-  const want = { 23405137: [514.77, 515.8], 24976122: [436.34, 440.81], 1034154456: [440.79, 436.34], 1034154437: [441.0, 436.36], 274137051: [441.26, 440.25] };
+  // (w16: Fraisse with its pavement and the passage beside it, its lower headwall 1.1 m further up the street; w19: 3.2 m further, on the edge of the deck, laser 436.5 there)
+  const want = { 23405137: [514.77, 515.8], 24976122: [436.58, 440.81], 1034154456: [440.79, 436.58], 1034154437: [441.0, 436.36], 274137051: [441.18, 440.19] };
   for (const [id, [ya, yb]] of Object.entries(want)) {
     const w = roads.ways.find((q) => q.id === +id);
     assert.ok(w && w.tunnel && w.ys, `tunnel ${id} has ys`);
@@ -311,7 +323,19 @@ test('the ground does not show through the roads (w15: pale, green or cobbled pa
   const mouth = mouthField(hf, render.mouths), over = [0, 0, 0], where = new Map();
   // (beside the end of a wall the bank comes down over the edge of the paving, a square decimetre or two)
   const ends = parseWalls(await assets.loadJSON(WALLS_FILE)).filter((w) => w.kind !== 'barrel').flatMap((w) => [w.pts[0], w.pts.at(-1)]);
-  let all = 0;
+  let all = 0, pit = 0; const q = {};
+  // (w19: in the open mouth of a tunnel the game cuts the ground away up to the ceiling, as terrain/ground-shader.js loadGroundHoles does: none of it shows there)
+  const holes = JSON.parse(new TextDecoder().decode(await assets.loadBinary(WALLS_FILE))).walls.filter((w) => w.k === 'barrel').flatMap((w) => {
+    const out = [], p = w.p, half = (w.open?.[0] ?? 7) / 2 + 0.05;
+    for (let k = 0; k + 7 < p.length; k += 4) if (!w.dig || w.dig.includes(k / 4)) out.push({ a: p.slice(k, k + 4), b: p.slice(k + 4, k + 8), half, before: k ? 0 : 2.9, after: k + 8 >= p.length ? 2.9 : 0 });
+    return out;
+  });
+  const cut = (x, z) => holes.some(({ a, b, half, before, after }) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, s = (x - a[0]) * ux + (z - a[1]) * uz;
+    return s > -before && s < L + after && Math.abs((z - a[1]) * ux - (x - a[0]) * uz) < half && hf.getHeight(x, z) < a[3] + ((b[3] - a[3]) * Math.max(0, Math.min(L, s))) / L + 0.05;
+  });
+  // (the floor of a round well, and stairs a model draws with their landings, belong there)
+  const drawn = (x, z) => hf.pits.wells.some((w) => Math.hypot(w.x - x, w.z - z) < w.r) || hf.pits.flights.some((f) => f.own && f.locate(x, z, q).d < f.half + 0.4);
   for (const g of ['asphalt', 'sidewalk', 'pavers', 'slabs']) {
     const { position: P, index: I } = geos[g].arrays();
     for (let t = 0; t < I.length; t += 3) {
@@ -322,7 +346,9 @@ test('the ground does not show through the roads (w15: pale, green or cobbled pa
       for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
         const u = (i + 1 / 3) / n, v = (j + 1 / 3) / n, at = (k) => P[a + k] + u * (P[b + k] - P[a + k]) + v * (P[c + k] - P[a + k]);
         const x = at(0), z = at(2), d = Math.min(hf.getHeight(x, z), mouth.getHeight(x, z)) - at(1);
-        if (d < 0.04 || d > 0.6) continue;      // (more than 0.6 m: a street under a deck or in a tunnel)
+        // (w19: over a stair the ground is cut out, and the streets and paths with it: a strip of them sank along every flight)
+        if (hf.pits.flights.length && hf.pits.inside(x, z)) { if (Math.abs(d) < 0.6 && !drawn(x, z)) pit += part; continue; }
+        if (d < 0.04 || d > 0.6 || cut(x, z)) continue;      // (more than 0.6 m: a street under a deck or in a tunnel)
         over[0] += part;
         if (d > 0.08 && ends.some((e) => Math.hypot(e.x - x, e.z - z) < 2.9)) over[2] += part;
         else if (d > 0.08) { over[1] += part; const k = `${Math.round(x / 10) * 10},${Math.round(z / 10) * 10}`; where.set(k, (where.get(k) || 0) + part); }
@@ -331,9 +357,21 @@ test('the ground does not show through the roads (w15: pale, green or cobbled pa
   }
   const worst = [...where].sort((p, q) => q[1] - p[1]).slice(0, 5).map(([k, v]) => `${k}: ${v.toFixed(1)} m2`).join('; ');
   // (300 and 50 m2 of the 1.26 million before the streets had their real width, w18)
+  assert.ok(pit < 15, `${pit.toFixed(0)} m2 of street or path over the openings of the stairs`);
   assert.ok(over[0] < 238e-6 * all, `${over[0].toFixed(0)} of ${all.toFixed(0)} m2 of road more than 4 cm under the ground`);
   assert.ok(over[1] < 15e-6 * all, `${over[1].toFixed(0)} of ${all.toFixed(0)} m2 of road more than 8 cm under the ground (${worst})`);
   assert.ok(over[2] < 0.02 * ends.length, `${over[2].toFixed(0)} m2 of it at ${ends.length} ends of walls`);
+});
+
+test('squares of slabs have the colour of their stone on the aerial photo (w19)', async () => {
+  const { slabs: A } = decodeAreas(await assets.loadBinary('roads/areas.bin.gz'));
+  assert.equal(A.tone?.length, A.xz.length / 2 * 3, 'one colour per corner');
+  const at = (x, z) => { let k = -1, best = 400; for (let i = 0; i < A.xz.length / 2; i++) { const d = (A.xz[2 * i] / 20 - x) ** 2 + (A.xz[2 * i + 1] / 20 - z) ** 2; if (d < best) { best = d; k = i; } } return k < 0 ? null : [0, 1, 2].map((c) => A.tone[3 * k + c] / 255); };
+  for (const [name, x, z, tone] of [['Navigation', -683.4, 800.7, [0.46, 0.411, 0.371]], ['Riponne', -85.2, -1055, [0.286, 0.282, 0.275]], ['Flon', -522.1, -802.5, [0.375, 0.362, 0.341]]]) {
+    const t = at(x, z); assert.ok(t && t.every((v, c) => Math.abs(v - tone[c]) < 0.02), `${name}: ${t?.map((v) => v.toFixed(2))}`);
+  }
+  let none = 0; for (let i = 0; i < A.tone.length; i += 3) if (!A.tone[i]) none++;
+  assert.ok(none < 0.35 * A.xz.length / 2, `${none} of ${A.xz.length / 2} corners without a measured colour`);
 });
 
 test('no path leads out over the lake (w15: harbour footway 68906789)', () => {
@@ -347,7 +385,7 @@ test('no path leads out over the lake (w15: harbour footway 68906789)', () => {
         if (Math.abs(x) < 1248 && Math.abs(z) < 1498 && hf.isLake(x, z)) wet += 0.5;
       }
     }
-    assert.ok(wet <= 1, `way ${w.id}: ${wet} m over water`);
+    assert.ok(wet <= (w.steps ? 3 : 1), `way ${w.id}: ${wet} m over water`);    // (stairs for bathers end in the lake: Quai d'Ouchy, by the willow)
   }
 });
 
@@ -374,6 +412,39 @@ test('a path along a wall lies wholly on one side of it (w15: west end of the Gr
   const road = { id: 2, kind: 'residential', width: 6, surface: 'asphalt', nodes: [3, 4], pts: [-4, 0, -4, 30] };
   const fit = fitFootways({ ways: [road, { ...path, pts: [-1.6, 0, -1.6, 30] }] }, hints, wall).get(1);
   assert.ok(xs(fit).every((x) => x <= -0.9), JSON.stringify(fit));
+});
+
+test('a path between two walls stays between them (w19: the drive beside a garage ramp was drawn on the lawn over its wall)', () => {
+  const set = () => new Set(), hints = { trim: {}, inSquare: set(), inSlabs: set(), inArea: set(), lift: set() };
+  // on one side a ramp 4 m down that comes up on the way (the bigger step first), on the other a garden 1.9 m up; 3.1 m between them, mapped 3.4 m wide
+  const lane = { getHeight: (x, z) => (x > 1.55 ? 1.9 : x < -1.55 ? Math.min(0, z / 7 - 4.2) : 0) };
+  for (const turn of [1, -1]) {
+    const path = { id: 1, kind: 'footway', width: 3.4, surface: 'paved', nodes: [1, 2], pts: turn > 0 ? [0, 0, 0, 30] : [0, 30, 0, 0] };
+    const fit = fitFootways({ ways: [path] }, hints, lane).get(1) ?? path.pts;
+    assert.ok(fit.every((x, i) => i % 2 || Math.abs(x) < 0.5), JSON.stringify(fit));
+  }
+});
+
+/** Zigzags of a way: two turns of more than 40 degrees the other way round within 3 m (as `jogs` in pipeline/roads/street.py). */
+function jogs({ pts }) {
+  const p = [];
+  for (let i = 0; i < pts.length; i += 2) if (!p.length || Math.hypot(pts[i] - p.at(-1)[0], pts[i + 1] - p.at(-1)[1]) > 0.05) p.push([pts[i], pts[i + 1]]);
+  const dir = p.slice(1).map((q, i) => Math.atan2(q[1] - p[i][1], q[0] - p[i][0])), far = (i, j) => Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]);
+  const turn = p.map((_, i) => (i && i < p.length - 1 ? ((dir[i] - dir[i - 1] + 5 * Math.PI) % (2 * Math.PI)) - Math.PI : 0));
+  let n = 0;
+  for (let i = 1; i < p.length - 2; i++) for (let j = i + 1; j < Math.min(i + 3, p.length - 1); j++)
+    if (turn[i] * turn[j] < 0 && Math.min(Math.abs(turn[i]), Math.abs(turn[j])) > 0.7 && far(i, j) < 3) n++;
+  return n;
+}
+
+test('paths moved off a wall or a house run on without a zigzag (w19: they went left and right by turns)', async () => {
+  const { ways } = await assets.loadJSON('roads/roads.json');
+  const by = new Map(ways.map((w) => [w.id, w]));
+  // behind the low wall at (-1169, 144), ramp at Chauderon, Passerelle du Grand-Pont, Rue du Nord
+  for (const id of [161526551, 269607196, 46895348, 706343959, 916821910])
+    assert.ok(by.get(id) && jogs(by.get(id)) === 0, `${id}: ${by.get(id) ? jogs(by.get(id)) : 'missing'}`);
+  const all = ways.filter((w) => !w.area && !w.indoor).reduce((n, w) => n + jogs(w), 0);
+  assert.ok(all < 200, `${all} zigzags in all (238 before, about 130 of them are mapped so or lead over a kerb)`);
 });
 
 test('a footbridge that starts in the middle of a street is drawn from its edge (w17: Passerelle du Grand-Pont)', () => {
@@ -436,4 +507,32 @@ test('road paint: stencils stay between the lane lines (w17)', async () => {
     assert.ok(count[k] >= least, `${k}: ${count[k]}`);
     assert.ok((crossed[k] || 0) <= 0.02 * count[k], `${k} with a line through it: ${crossed[k]} of ${count[k]}`);
   }
+});
+
+test('streets are drawn from above only: their triangles face up, as their normals do (w19)', async () => {
+  const [render, bridges, ab, mb] = await Promise.all([assets.loadJSON('roads/render.json'), assets.loadJSON('roads/bridges.json'), assets.loadBinary('roads/areas.bin.gz'), assets.loadBinary('roads/markings.json.gz')]);
+  const { geos } = await buildRoads({ roads, render, bridges, areaData: decodeAreas(ab), hf, markings: JSON.parse(new TextDecoder().decode(mb)) });
+  let all = 0, turned = 0;     // m2
+  for (const g of GROUPS) {
+    const { position: P, normal: N, index: I } = geos[g].arrays();
+    for (let t = 0; t < I.length; t += 3) {
+      const [a, b, c] = [3 * I[t], 3 * I[t + 1], 3 * I[t + 2]], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]);
+      const G = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m2 = Math.hypot(...G) / 2;
+      all += m2;
+      if (G[0] * (N[a] + N[b] + N[c]) + G[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + G[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) turned += m2;
+    }
+  }
+  assert.ok(all > 1e6 && turned < 0.0005 * all, `${turned.toFixed(0)} of ${all.toFixed(0)} m2 face down`);
+  // and nothing of them hangs down a wall or a bank (w19: 1,090 m2 of paving stood before walls like torn paper; now four slivers), or has no area
+  const hung = []; let m2 = 0, none = 0;
+  for (const g of ['asphalt', 'sidewalk', 'gravel', 'pavers', 'slabs']) {
+    const { position: P, index: I } = geos[g].arrays();
+    for (let t = 0; t < I.length; t += 3) {
+      const [a, b, c] = [3 * I[t], 3 * I[t + 1], 3 * I[t + 2]], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]);
+      const up = u[2] * v[0] - u[0] * v[2], l = Math.hypot(u[1] * v[2] - u[2] * v[1], up, u[0] * v[1] - u[1] * v[0]), y = [P[a + 1], P[b + 1], P[c + 1]];
+      if (l < 2e-6) none++;
+      else if (Math.abs(up) < 0.55 * l && Math.max(...y) - Math.min(...y) > 0.6) { m2 += l / 2; hung.push(`${g} ${P[a].toFixed(0)},${P[a + 2].toFixed(0)}`); }
+    }
+  }
+  assert.ok(m2 < 2 && none < 50, `${m2.toFixed(1)} m2 hang down a step: ${hung.slice(0, 5).join(' | ')}; ${none} without area`);
 });

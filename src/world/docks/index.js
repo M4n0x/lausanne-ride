@@ -14,6 +14,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { dockLayout, emptySlots, RANGE, BIKE_LENGTH } from './layout.js';
 import { DOCKS_FILE } from './colliders.js';
+import { castFirst, nearSunLine } from '../sky/casters.js';
 
 // Station palette: anthracite powder-coat, deep (not toy) red accents, brushed aluminium.
 const ANTH = 0x33363a, RED = 0x8a1f24, ALU = 0xa9adb1, DARK = 0x1c1e21, TYRE = 0x161617;
@@ -374,6 +375,7 @@ export default {
       im.receiveShadow = false;
       im.frustumCulled = false; // only nearby docks are packed in; bounds change every repack
       im.count = 0;
+      castFirst(ctx, im);
       root.add(im);
       return im;
     };
@@ -477,16 +479,19 @@ export default {
     let repackT = 0;
     const repack = () => {
       let ip = 0, ib = 0, il = 0, it = 0;
-      for (const d of perDock) {
+      const all = [postMesh, bikeMesh, bikeLoMesh, termMesh], first = ctx.sunDir ?? ctx.layers?.sky?.sunDir, near = first ? nearSunLine(first, camPos, 8, 25) : () => true;
+      for (const pass of [0, 1]) { for (const d of perDock) {   // those that may reach the finest shadow map come first (sky/casters.js)
         const dist = Math.hypot(d.dock.x - camPos.x, d.dock.z - camPos.z, d.y - camPos.y);
-        if (dist > DRAW_DIST) continue;
+        if (dist > DRAW_DIST || near(d.dock.x, d.y, d.dock.z) !== (pass === 0)) continue;
         for (const mm of d.posts) postMesh.setMatrixAt(ip++, mm);
         if (dist < BIKE_NEAR) for (const mm of d.bikes) bikeMesh.setMatrixAt(ib++, mm);
         else for (const mm of d.bikes) bikeLoMesh.setMatrixAt(il++, mm);
         termMesh.setMatrixAt(it++, d.terminal);
       }
+      [ip, ib, il, it].forEach((n, k) => { all[k].userData[pass ? 'all' : 'first'] = n; });
+      }
       postMesh.count = ip; bikeMesh.count = ib; bikeLoMesh.count = il; termMesh.count = it;
-      for (const o of [postMesh, bikeMesh, bikeLoMesh, termMesh]) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; }
+      for (const o of all) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; }
       // aerial shadow box (texel ≥ 0.2 m): bikes/posts shadows are sub-texel, skip them in the shadow pass
       const sh = !!ctx.quality?.shadows && (ctx.state === 'ride' || ctx.state === 'paused');
       postMesh.castShadow = bikeMesh.castShadow = bikeLoMesh.castShadow = sh;

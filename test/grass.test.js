@@ -128,10 +128,10 @@ test('paved squares have no grass; the lawns cut out of them do', () => {
     }
   }
   assert.ok(n > 1000 && bad / n < 0.01, `${bad} of ${n} paved triangles have grass`);
-  const lawnsFile = new URL('../data-raw/roads-real/lawns.json', import.meta.url);
-  if (!fs.existsSync(lawnsFile)) return; // raw cache is gitignored
+  const lawnsFile = new URL('../pipeline/cover/lawns.json', import.meta.url);
   let cells = 0, green = 0;
-  for (const r of JSON.parse(fs.readFileSync(lawnsFile, 'utf8')).lawns) {
+  for (const [r, ...holes] of JSON.parse(fs.readFileSync(lawnsFile, 'utf8')).lawns) {
+    if (holes.length) continue;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); }
     for (let z = Math.floor(z0) + 0.5; z < z1; z++) for (let x = Math.floor(x0) + 0.5; x < x1; x++) {
@@ -277,4 +277,24 @@ test('hedges stand clear of rail, metro and tram tracks (visual QA flon-w12-04)'
     if (hit) bad++;
   }
   assert.ok(bad === 0, `${bad} hedges on a track`);
+});
+
+test('hedges, bushes and plants: what casts is there whichever way it lies, what is in the picture is there until the next look, the rest is not drawn', async () => {
+  const THREE = await import('three'), { halfView, pickInView, stale } = await import('../src/world/grass/pick.js');
+  const cam = new THREE.PerspectiveCamera(60, 1.8, 0.1, 9000), F = new THREE.Frustum(), f = new THREE.Vector3(), box = new THREE.Box3();
+  const look = (yaw, pitch, x, z) => { cam.rotation.set(pitch, yaw, 0, 'YXZ'); cam.position.set(x, 402, z); cam.updateMatrixWorld(); cam.getWorldDirection(f); F.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const l = Math.hypot(f.x, f.z); return { x, z, dx: f.x / l, dz: f.z / l, half: halfView(cam.fov, cam.aspect, f.y) }; };
+  const all = []; for (let i = 0; i < 1500; i++) { const a = i * 2.399963, d = 50 * Math.sqrt(i / 1500); all.push({ x: d * Math.cos(a), z: d * Math.sin(a), r: 0.8 + (i % 5) * 0.4 }); }
+  let kept = 0;
+  for (const pitch of [0, -0.25, -0.6, -1.3]) for (let k = 0; k < 9; k++) {
+    const view = look(k * 0.7, pitch, 0, 0), { list, shadow } = pickInView(all.map((s) => ({ ...s, s, d: Math.hypot(s.x, s.z) })), view, { cast: 22, move: 4, most: 9999 }), drawn = new Set(list.map((q) => q.s));
+    if (pitch === 0) kept += list.length / 9;
+    assert.equal(shadow, all.filter((s) => Math.hypot(s.x, s.z) <= 22).length); assert.ok(list.slice(0, shadow).every((q) => q.d <= 22));
+    for (const [turn, go, tilt] of [[0, 0, 0], [0.17, 0, 0], [-0.17, 0, 0], [0.12, 3.9, 0.02], [-0.12, -3.9, -0.02]]) {
+      const now = look(k * 0.7 + turn, pitch + tilt, view.dx * go, view.dz * go);
+      if (stale(view, now.x, now.z, now.dx, now.dz, now.half, 4)) continue;
+      for (const s of all) { box.min.set(s.x - s.r * 0.7, 400, s.z - s.r * 0.7); box.max.set(s.x + s.r * 0.7, 402, s.z + s.r * 0.7); if (F.intersectsBox(box)) assert.ok(drawn.has(s), `pitch ${pitch}, turn ${turn}: ${s.x.toFixed(0)},${s.z.toFixed(0)} is in the picture and not drawn`); }
+    }
+    assert.ok(stale(view, 4.1, 0, view.dx, view.dz, view.half, 4) && stale(view, 0, 0, Math.cos(1), Math.sin(1), view.half, 4));
+  }
+  assert.ok(kept < 0.62 * all.length, `${kept.toFixed(0)} of ${all.length} drawn`);
 });

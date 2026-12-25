@@ -24,6 +24,10 @@ export const FOLLOW = {
   lookBase: 2.2,      // m lookahead at standstill
   lookGain: 0.45,     // s (lookahead grows with speed)
   boostGrade: 0.06,   // e-assist on climbs > 6 %
+  vTurn: 1.2,         // m/s where the route turns back on itself
+  vEnd: 1.5,          // m/s at the end of a route
+  turnOnSpot: 1.6,    // rad off the route from which it turns the bike round standing …
+  turnedTo: 0.5,      // … until it is this close to it again
   window: 24,         // points searched ahead for the projection (2 m spacing → 48 m)
 };
 
@@ -84,14 +88,18 @@ export function createFollower(route, opts = {}) {
   }
 
   // curvature-limited speed, recomputed every ~0.1 s
-  let speedT = 0, vCurve = P.vMax;
+  let speedT = 0, vCurve = P.vMax, turning = false;
   function curveSpeed(v) {
     const horizon = Math.min(60, 8 + (v * v) / (2 * P.brakeAccel) + 6);
     let vmin = P.vMax;
     let prevH = null, prevS = f.s;
     for (let d = 2; d <= horizon; d += 2) {
       const p0 = at(f.s + d - 2), p1 = at(f.s + d);
-      if (Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.5) break;
+      if (Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.5) {
+        // the end of the route, or a point where it turns back on itself (both samples on the same spot)
+        if (f.s + d < total) vmin = Math.min(vmin, Math.sqrt(P.vTurn * P.vTurn + 2 * P.brakeAccel * Math.max(0, d - 2)));
+        break;
+      }
       const h = headingTo(p1.x - p0.x, p1.z - p0.z);
       if (prevH !== null) {
         const k = Math.abs(wrap(h - prevH)) / 2; // rad per metre
@@ -106,7 +114,8 @@ export function createFollower(route, opts = {}) {
       if (capS < vmin) vmin = capS;
     }
     void prevS;
-    // stopping at the end of the route is not needed (routes chain), but slow down for the last bend
+    // routes chain without a stop, but where the next one goes is not known yet: often straight back
+    vmin = Math.min(vmin, Math.sqrt(P.vEnd * P.vEnd + 2 * P.brakeAccel * Math.max(0, total - f.s - 3.5)));
     return Math.max(1.5, vmin);
   }
 
@@ -144,8 +153,12 @@ export function createFollower(route, opts = {}) {
 
     const input = { throttle: 0, steer, brake: false, boost: false };
     if (f.done) { input.brake = v > 0.5; return input; }
+    // turning round: stop and turn the bike on the spot, as a rider on a narrow path does. In an arc it swept 4 m to
+    // the side, off the path and into whatever stands there.
+    turning = ca > (turning ? P.turnedTo : P.turnOnSpot);
+    if (turning) { input.brake = true; return input; }
     if (v < vT - 0.15) input.throttle = clamp((vT - v) * 1.5 + 0.35, 0, 1);
-    else if (v > vT + 0.9) input.brake = true;
+    else if (v > vT + Math.min(0.9, 0.3 * vT)) input.brake = true;
     // e-assist on climbs (bike slope along the heading, or the route grade ahead)
     input.boost = (state.slope ?? 0) > P.boostGrade && input.throttle > 0;
     return input;

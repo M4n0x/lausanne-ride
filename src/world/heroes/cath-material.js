@@ -33,9 +33,11 @@ const TILES = /* glsl */ `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.
 {
   vec2 q = vMapUv * 2.0; // metres on the slope
   float fade = clamp(1.5 - fwidth(q.x + q.y) * 3.0, 0.0, 1.0);
-  vec2 cell = floor(vec2(q.x / 0.18, q.y / 0.16));
+  float row = floor(q.y / 0.16), along = q.x / 0.18 + 0.5 * mod(row, 2.0), side = fract(along);     // half a tile from row to row
+  vec2 cell = vec2(floor(along), row);
   float h = cathH(cell), h2 = cathH(cell + 17.3), big = cathNoise(q * 0.21 + 3.0), mid = cathNoise(q * 0.9);
   diffuseColor.rgb *= 1.0 - 0.45 * fade * (1.0 - smoothstep(0.0, 0.22, fract(q.y / 0.16))); // shadow under each course
+  diffuseColor.rgb *= 1.0 - 0.3 * fade * (1.0 - smoothstep(0.02, 0.08, min(side, 1.0 - side)));
   diffuseColor.rgb *= mix(1.0, 0.72 + 0.5 * h, fade) * (0.84 + 0.22 * big + 0.14 * mid);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.86, 0.95), fade * step(0.72, h2) + 0.35 * smoothstep(0.55, 0.8, mid));
 }`;
@@ -43,7 +45,7 @@ export function createCathedralTiles(ctx, { set, mean, size }) {
   const { THREE } = ctx, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
   m.name = 'heroes:cathedral-tiles';
   m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE.replace(/^varying.*$/m, '')}`).replace('#include <color_fragment>', TILES); };
-  m.customProgramCacheKey = () => 'heroes-cathedral-tiles';
+  m.customProgramCacheKey = () => 'heroes-tiles-2';
   pbrMaps(ctx, m, set, {
     repeat: [1 / size, 1 / size],
     apply: () => { m.roughness = 1; m.normalScale.set(0.4, 0.4); m.color.setRGB(1 / mean[0], 1 / mean[1], 1 / mean[2]); },

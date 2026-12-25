@@ -1,6 +1,6 @@
 // hero-stfrancois layer (Wave 8): faithful models of the landmark buildings around Place Saint-François, replacing
 // the generic swissBUILDINGS3D blocks (ARCHITECTURE §5.6 "Building replacement").
-//   - Église Saint-François: molasse walls with tracery windows and buttresses, red tile roofs, the tower's belfry
+//   - Église Saint-François (church.js, own model on the plan measured from the laser: church-plan.js): walls, buttresses, roofs, the tower's belfry
 //     stage, corner turrets and green copper spire
 //   - Hôtel des Postes (1900), Banque Cantonale Vaudoise (1903) and Place Saint-François 16 (UBS): limestone
 //     palaces with rusticated ground floors, columns, cornices, balustrades, slate mansards and dormers
@@ -14,6 +14,7 @@ import { buildStFrancois } from './build.js';
 import { buildChapel } from './chapel.js';
 import { DATA_FILE, HIDDEN_IDS } from './colliders.js';
 import { pbrMaps } from '../../core/pbr.js';
+import { createCathedralTiles } from '../heroes/cath-material.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 
 export const CENTER = { x: -40, z: -575 };
@@ -33,6 +34,7 @@ function createMaterials(ctx) {
   const { THREE } = ctx;
   const mats = {};
   for (const [name, d] of Object.entries(MATS)) {
+    if (name === 'tiles') { mats.tiles = createCathedralTiles(ctx, d); mats.tiles.name = 'hero-stfrancois:tiles'; continue; }   // flat tiles, calm at a distance
     const m = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: d.roughness, metalness: d.metalness ?? 0,
       side: d.side === 'front' ? THREE.FrontSide : THREE.DoubleSide,

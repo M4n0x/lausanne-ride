@@ -20,12 +20,14 @@
 import { Builder } from './geom.js';
 import { buildSteps, decodeBuilding } from './build.js';
 import { createMaterials } from './materials.js';
+import { run } from '../../core/slice.js';
 import { DATA_FILE } from './colliders.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
 
 export const NEAR_DIST = 150; // m from the building's bounding circle (per building: b.nearDist)
 const HYST = 15;
 const SLICE_MS = 8;
+const PIECE = 30;           // m, near models
 const MATS = ['stone', 'roof', 'glass', 'paint'];
 
 const later = () => new Promise((r) => setTimeout(r, 0));
@@ -43,10 +45,11 @@ async function runSliced(gen, alive) {
   return true;
 }
 
-function toGeometries(THREE, B) {
+/** parts: { stone: { pos, nrm, … }, … } → a geometry for each. */
+function toGeometries(THREE, parts) {
   const out = {};
   for (const m of MATS) {
-    const p = B.parts[m];
+    const p = parts[m];
     if (!p || !p.pos.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
@@ -60,7 +63,29 @@ function toGeometries(THREE, B) {
   return out;
 }
 
-/** One BatchedMesh per material holding one geometry + instance per building; returns { meshes, ids[item][mat] }. */
+/**
+ * Builder parts of a near model cut into pieces of `size` m (w19): the finest shadow map covers 56 m, so it takes a wing instead of the whole hotel.
+ * → [{ stone: { pos, nrm, … }, … }], the triangles of each piece in their old order
+ */
+export function* cutParts(parts, size = PIECE) {
+  const out = [], W = { pos: 9, nrm: 9, col: 9, uv: 6, k: 6 };
+  const at = new Map();
+  for (const m of MATS) {
+    const p = parts[m];
+    if (!p || !p.pos.length) continue;
+    for (let t = 0; t < p.pos.length / 9; t++) {
+      const P = p.pos, o = t * 9, key = `${Math.floor((P[o] + P[o + 3] + P[o + 6]) / 3 / size)},${Math.floor((P[o + 2] + P[o + 5] + P[o + 8]) / 3 / size)}`;
+      let c = at.get(key);
+      if (!c) { at.set(key, (c = {})); out.push(c); }
+      c = c[m] ??= { pos: [], nrm: [], col: [], uv: [], k: [] };
+      for (const a in W) for (let i = t * W[a], e = i + W[a]; i < e; i++) c[a].push(p[a][i]);
+      if (t % 4000 === 0) yield;
+    }
+  }
+  return out;
+}
+
+/** One BatchedMesh per material holding one geometry + instance per building (or piece of one); returns { meshes, ids[item][mat] }. */
 function batch(THREE, mats, geos, name, shadows) {
   const meshes = [];
   const ids = geos.map(() => ({}));
@@ -135,7 +160,7 @@ export default {
       it.farTris = B.triangles;
       stats.buildings[it.b.key] = { far: Math.round(B.triangles), near: 0 };
     }
-    const far = batch(THREE, M.mats, farB.map((B) => toGeometries(THREE, B)), 'far', shadows());
+    const far = batch(THREE, M.mats, farB.map((B) => toGeometries(THREE, B.parts)), 'far', shadows());
     for (const bm of far.meshes) root.add(bm);
     const proxy = proxyMesh(THREE, M.mats.stone, farB);
     proxy.castShadow = shadows();
@@ -143,30 +168,32 @@ export default {
     farB.length = 0;
     scene.add(root);
 
+    const setVisible = (set, i, on) => { for (const j of set.own?.[i] ?? [i]) for (const m of MATS) { const id = set.ids[j][m]; if (id !== undefined) set.byMat[m].setVisibleAt(id, on); } };
     // near set, built after load in slices; swapped in by distance in update()
     let near = null;
     const nearDone = (async () => {
-      const nearB = [];
+      const cut = [], own = [];     // own: building → its pieces
       for (const it of items) {
         await later();
         if (!alive) return;
         const B = new Builder();
         if (!(await runSliced(buildSteps(B, it.b, 'near'), () => alive))) return;
-        nearB.push(B);
+        const made = await run(cutParts(B.parts));
+        if (!alive) return;
+        own.push(made.map((c) => cut.push(toGeometries(THREE, c)) - 1));
         it.nearTris = B.triangles;
         stats.buildings[it.b.key].near = Math.round(B.triangles);
       }
       await later();
       if (!alive) return;
-      near = batch(THREE, M.mats, nearB.map((B) => toGeometries(THREE, B)), 'near', shadows());
-      for (const it of items) for (const m of MATS) { const id = near.ids[items.indexOf(it)][m]; if (id !== undefined) near.byMat[m].setVisibleAt(id, false); }
+      near = { ...batch(THREE, M.mats, cut, 'near', shadows()), own };
+      items.forEach((it, i) => setVisible(near, i, false));
       for (const bm of near.meshes) root.add(bm);
     })();
 
     const offQuality = ctx.events?.on?.('quality', (q) => {
       for (const o of [...far.meshes, ...(near?.meshes ?? []), proxy]) o.castShadow = !!q.shadows;
     });
-    const setVisible = (set, i, on) => { for (const m of MATS) { const id = set.ids[i][m]; if (id !== undefined) set.byMat[m].setVisibleAt(id, on); } };
     const cam = new THREE.Vector3();
     const update = () => {
       ctx.camera.getWorldPosition(cam);

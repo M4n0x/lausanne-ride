@@ -12,6 +12,7 @@ import { Heightfield } from '../../src/core/heightfield.js';
 import { lod2Triangles, topAt } from '../heroes/lod2.mjs';
 import { wallFacets, triNormal } from '../heroes/facets.mjs';
 import { BUILDINGS } from './config.mjs';
+import { portColliders } from '../../src/world/hero-ouchy/port.js';
 
 const OUT = new URL('../../public/data/hero-ouchy/ouchy.json', import.meta.url);
 const hf = await Heightfield.load();
@@ -70,6 +71,29 @@ function buildOne(B) {
   return { own, others, inOwn, inOther, nearOwn, bbox: [x0, z0, x1, z1] };
 }
 
+/** Id of the house that stands at a point: numbers move when the buildings are built anew, places do not. */
+function idAt([x, z]) {
+  const r = RINGS.find((q) => inRing(q.ring, x, z));
+  if (!r) throw new Error(`no house at ${x}, ${z}`);
+  return r.id;
+}
+/** A building drawn by a file of its own (B.model): only what it hides, where it stands and its extra colliders. */
+function modelOnly(B) {
+  return {
+    key: B.key, name: B.name, model: B.model, nearDist: B.nearDist, ids: (B.at ?? []).map(idAt), parts: B.parts.map((p) => ({ id: idAt(p.at), ring: p.ring.map(r2) })),
+    center: B.center, radius: B.radius, origin: [0, 0, 0], pos: '', tri: [], facets: [], planes: [], windows: [], courses: [], dormers: [], colliders: portColliders(),
+    turrets: [], domes: [], balconies: [], chimneys: [], finials: [], ivy: [], spire: null, axis: 0, pavilions: [],
+  };
+}
+
+/** Houses whose surveyed triangles the model takes whole: they are hidden with it (the shelter beside the Beau-Rivage Palace stood there twice). */
+function swallowed(all, mine) {
+  const n = new Map(), m = new Map();
+  for (const t of all) if (t.n) n.set(t.id, (n.get(t.id) ?? 0) + t.area);
+  for (const t of mine) m.set(t.id, (m.get(t.id) ?? 0) + t.area);
+  return [...m].filter(([id, a]) => id >= 0 && a > 0.95 * n.get(id)).map(([id]) => id);
+}
+
 async function processBuilding(B) {
   const F = buildOne(B);
   const [x0, z0, x1, z1] = F.bbox;
@@ -87,6 +111,7 @@ async function processBuilding(B) {
       if (inner || forced || (outer && !F.inOther(cx - 0.3 * nx, cz - 0.3 * nz))) { t.wall = true; mine.push(t); }
     } else if (F.inOwn(cx, cz) || (F.nearOwn(cx, cz, 0.9) && !F.inOther(cx, cz))) { t.wall = false; mine.push(t); }
   }
+  const taken = swallowed(all, mine);
   // open air at (x, y, z): every LOD2 surface above (x, z) is lower than y (outside every building)
   const open = (x, y, z) => { const top = topAt(all, x, z); return top === null || top < y - 0.05; };
   const ground = (x, z) => hf.getHeight(x, z);
@@ -470,7 +495,7 @@ async function processBuilding(B) {
   if (B.clock) extra.clock = B.clock;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   return {
-    key: B.key, name: B.name, ...(B.nearDist ? { nearDist: B.nearDist } : {}), ids: B.ids, parts: (B.parts ?? []).map((p) => ({ id: p.id, ring: p.ring.map(r2) })), center: [r2(cx), r2(cz)], radius: r2(Math.hypot(x1 - x0, z1 - z0) / 2),
+    key: B.key, name: B.name, ...(B.nearDist ? { nearDist: B.nearDist } : {}), ids: [...new Set([...B.ids, ...taken])], parts: (B.parts ?? []).map((p) => ({ id: p.id, ring: p.ring.map(r2) })), center: [r2(cx), r2(cz)], radius: r2(Math.hypot(x1 - x0, z1 - z0) / 2),
     origin: o, pos: encodePos(pos), tri, facets: facetOut, planes: planeOut.map(encodePlane), windows, courses, dormers,
     colliders: B.colliders ?? [], turrets, domes, balconies, chimneys: (B.chimneys ?? []).map((c) => ({ ...c, g: r2(topAt(shell.filter((t) => !t.wall), c.x, c.z) ?? ground(c.x, c.z)) })),
     finials: finials.filter((f) => !(spire && B.spire && inBox(B.spire.box, f[0], f[2]))), ivy, spire, axis: B.axis ?? 0, pavilions: B.pavilions ?? [], ...extra,
@@ -491,7 +516,7 @@ function encodePlane(p) { // [nx, ny, nz, dp, slope, yE, yT, kind, pattern, fall
 
 const out = { version: 2, generated: 'pipeline/hero-ouchy/build.mjs', source: '© swisstopo swissBUILDINGS3D 3.0 (LOD2) + hand-measured details', buildings: [] };
 for (const B of BUILDINGS) {
-  const b = await processBuilding(B);
+  const b = B.model ? modelOnly(B) : await processBuilding(B);
   out.buildings.push(b);
   console.log(B.key, 'tris', b.tri.length / 3, 'facets', b.facets.length, 'planes', b.planes.length, 'windows', b.windows.length,
     'courses', b.courses.length, 'dormers', b.dormers.length, 'finials', b.finials.length);

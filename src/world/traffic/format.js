@@ -22,9 +22,19 @@ export const TYPES = [
   { name: 'bus', L: 18.7, W: 2.55, H: 3.25, WB: 5.9, FO: 2.75, R: 0.5, T: 2.1 },
   { name: 'bus-dbl', L: 24.7, W: 2.55, H: 3.25, WB: 5.9, FO: 2.75, R: 0.5, T: 2.1 },
   { name: 'bus-solo', L: 12.1, W: 2.55, H: 3.1, WB: 5.9, FO: 2.75, R: 0.5, T: 2.1 },
+  // more car bodies (w19): city ≈ Fiat 500, supermini ≈ Renault Clio / VW Polo, suv-small ≈ Renault Captur / Yaris Cross,
+  // suv-large ≈ BMW X5 / Volvo XC90, delivery ≈ Mercedes Sprinter L2H2, ev ≈ Tesla Model 3
+  { name: 'city', L: 3.57, W: 1.63, H: 1.49, WB: 2.30, FO: 0.70, R: 0.295, T: 1.42 },
+  { name: 'supermini', L: 4.05, W: 1.75, H: 1.44, WB: 2.57, FO: 0.82, R: 0.31, T: 1.52 },
+  { name: 'suv-small', L: 4.18, W: 1.77, H: 1.57, WB: 2.59, FO: 0.83, R: 0.335, T: 1.53 },
+  { name: 'suv-large', L: 4.90, W: 1.94, H: 1.76, WB: 2.96, FO: 0.86, R: 0.38, T: 1.66 },
+  { name: 'delivery', L: 5.60, W: 1.98, H: 2.60, WB: 3.45, FO: 1.00, R: 0.345, T: 1.70 },
+  { name: 'ev', L: 4.69, W: 1.83, H: 1.44, WB: 2.87, FO: 0.84, R: 0.335, T: 1.58 },
 ];
+/** type ids that are cars, in the order of their body index (cars.js, the material's panel table) */
+export const CARS = [0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13];
 export const BUS = 5, BUS_DBL = 6, BUS_SOLO = 7;
-export const isBus = (t) => t >= BUS;
+export const isBus = (t) => t >= BUS && t <= BUS_SOLO;
 export const BUS_OF_VEHICLE = { art: BUS, dbl: BUS_DBL, solo: BUS_SOLO };
 export const BELLOWS = 0.9; // articulation: hinge in the middle of the bellows
 /**
@@ -48,18 +58,23 @@ export const BUS_SECTIONS = {
 export const POLE_BASE = { fromFront: 8.0, y: 3.62, x: 0.32, len: 6.1 }; // trolley poles on the front section
 
 /**
- * Bus close-up detail texture (material.js createBusDetailTexture, sampled with pbr.w 5 = window with the
- * interior behind it, 6 = body panel detail). Along the bus: u = distance from the section front / LEN.
- *   body:     v0..v1 ↔ height y0..y1 (panel seams, grime, streaks; multiplies paint and livery)
- *   interior: v0..v1 ↔ window band y0..y1 (seats, stanchions, ceiling lights, far-side windows; emissive)
- *   cab:      u0..u1 × v0..v1 ↔ windscreen x −W..W, y0..y1 (dashboard, driver's seat, the aisle)
+ * Bus close-up texture (bus-texture.js, 1024²; drawn by material.js for the codes 5 window, 6 panel, 8 front / rear face).
+ * Along the bus: u = distance from the section front / LEN. Heights y0..y1 and widths ±hw in metres.
+ *   body:     panel seams, grime, streaks (multiplies paint and livery)
+ *   interior: seats, passengers, stanchions, far-side windows; looked up with parallax, DEPTH m behind the glass
+ *   front:    the bumper below the glass mask as seen from the front (lamps, livery); rear: the same from behind
+ *   cab:      driver, wheel, dashboard and aisle behind the windscreen (u along x), CAB_DEPTH m behind it
+ *   door:     two glazed leaves, lying: u = height, v = along the bus (rear edge of the door first)
  */
 export const BUS_TEX = {
   LEN: 12.4,
-  body: { v0: 0.0, v1: 0.48, y0: 0.3, y1: 3.1 },
-  interior: { v0: 0.5, v1: 0.84, y0: 1.26, y1: 2.64 },
-  cab: { u0: 0.0, u1: 0.5, v0: 0.86, v1: 0.995, y0: 0.95, y1: 2.8 },
-  SEAM: 1.37, // body panel pitch (m)
+  body: { v0: 0.0, v1: 0.2, y0: 0.3, y1: 3.2 },
+  interior: { v0: 0.205, v1: 0.425, y0: 1.3, y1: 2.46 },
+  front: { u0: 0.0, u1: 0.62, v0: 0.43, v1: 0.715, y0: 0.28, y1: 1.44, hw: 1.28 },
+  rear: { u0: 0.63, u1: 1.0, v0: 0.43, v1: 0.715, y0: 0.28, y1: 1.44, hw: 1.28 },
+  cab: { u0: 0.0, u1: 0.5, v0: 0.72, v1: 1.0, y0: 0.95, y1: 2.95, hw: 1.25 },
+  door: { u0: 0.51, u1: 1.0, v0: 0.72, v1: 1.0, y0: 0.37, y1: 2.43 },
+  DEPTH: 0.9, CAB_DEPTH: 1.1, SEAM: 1.37,
 };
 
 /**
@@ -95,14 +110,28 @@ export const COLOURS = [
 // ≈ 30 % greys, 24 % white / pearl, 15 % black, 12 % silver, 9 % blue, 5 % red, 3 % green, 2 % beige
 // (black reads as a car, not a hole, now that the paint reflects the street: material.js streetReflection)
 export const COLOUR_WEIGHTS = [0.19, 0.05, 0.12, 0.17, 0.13, 0.15, 0.09, 0.05, 0.03, 0.02];
-export const TYPE_WEIGHTS = [0.3, 0.18, 0.2, 0.25, 0.07]; // moving traffic (buses are spawned separately)
+// moving traffic, by type id (buses are spawned separately)
+export const TYPE_WEIGHTS = [0.17, 0.07, 0.12, 0.15, 0.06, 0, 0, 0, 0.07, 0.14, 0.11, 0.04, 0.03, 0.04];
+/** bodies that may stand in a parking place measured for a type (none longer or wider), with their weights */
+export const PARKED_BODIES = [[[0, 0.38], [9, 0.32], [8, 0.14], [10, 0.16]], [[1, 0.6], [13, 0.4]], [[2, 0.8], [13, 0.2]], [[3, 0.62], [10, 0.38]], [[4, 1]]];
+/** gives the parked cars their bodies: the same car the same body every time; `slot` keeps the type its place was checked for */
+export function dressParked(cars) {
+  for (const c of cars) {
+    let r = (Math.imul(Math.round(c.x * 10), 73856093) ^ Math.imul(Math.round(c.z * 10), 19349663)) >>> 0;
+    r = (Math.imul(r ^ (r >>> 15), 2246822519) >>> 0) / 4294967296;
+    c.slot = c.type;
+    const B = PARKED_BODIES[c.type] ?? PARKED_BODIES[0];
+    c.type = (B.find(([, w]) => (r -= w) <= 0) ?? B[0])[0];
+  }
+  return cars;
+}
 
 /** parked.json → [{ x, z, heading (rad), type, colour }] */
 export function parseParked(json) {
   const a = json?.cars || [];
   const out = [];
   for (let i = 0; i + 3 < a.length; i += 4) {
-    out.push({ x: a[i] / 10, z: a[i + 1] / 10, heading: (a[i + 2] * Math.PI) / 180, type: a[i + 3] >> 4, colour: a[i + 3] & 15 });
+    out.push({ x: a[i] / 10, z: a[i + 1] / 10, heading: (a[i + 2] * Math.PI) / 180, type: a[i + 3] >> 4, colour: a[i + 3] & 15, bay: i / 4 < (json.inBays || 0) });
   }
   return out;
 }

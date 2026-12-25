@@ -6,20 +6,23 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { Track, F_OPEN, F_CORE, F_BRIDGE } from '../src/world/metro/track.js';
 import { profileRun, buildSchedule, unitState, unitVisible, ACCEL } from '../src/world/metro/sim.js';
 import { buildCar, unitLength, TYPES, carLayout } from '../src/world/metro/vehicles.js';
-import { planStructures, buildStatic, PORTAL_CAP, STATION_FLOOR } from '../src/world/metro/structures.js';
+import { planStructures, buildStatic, MeshBuilder, tramTrack, PORTAL_CAP, STATION_FLOOR } from '../src/world/metro/structures.js';
 import { placeCars } from '../src/world/metro/trains.js';
 import { addMetroColliders } from '../src/world/metro/colliders.js';
 import { frameOf, wellFrame, wellLanding } from '../src/world/metro/entrances.js';
+import { ROAD_PULL, ROAD_OFFSET } from '../src/world/metro/material.js';
 import { signKeys, signSlots } from '../src/world/metro/signs.js';
 import { loadGroundHoles, holesIn, splitAtHoles, HOLE_SLOTS } from '../src/world/terrain/ground-shader.js';
 import { buildChunkArrays, chunkCounts, chunkExtents, LOD_STEPS } from '../src/world/terrain/geometry.js';
 import { decodeAreas, HERO_SURFACES } from '../src/world/roads/build.js';
+import { streets } from '../pipeline/trees/streets.mjs';
 import assets from '../src/core/assets.js';
 import { loadWorld } from '../src/robot/load-world.js';
 import { buildGraph, dijkstra, routeFromEdges, densify, offroad, joinRoutes } from '../src/robot/graph.js';
 import { createFollower } from '../src/robot/controller.js';
 import { placeOn } from '../src/robot/mission.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
+import { EDGE, JOINT } from '../src/world/stairs/pits.js';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const data = JSON.parse(readFileSync(`${ROOT}public/data/metro/metro.json`, 'utf8'));
@@ -55,6 +58,17 @@ test('track: interpolation, runs, open-air pieces where OSM has them', () => {
   const s = tr.project(198, -768).s;
   assert.ok(tr.flagsAt(s) & F_BRIDGE);
   assert.ok(Math.abs(tr.at(s, {}).y - 500.4) < 0.5, 'deck below the Pont Bessières road (≈509.5)');
+});
+
+// The bed of the track is dug into the ground, and the track used to read that ground: with every rebuild it lay deeper, 2 m in the end.
+test('m2: between the Avenue Edouard-Dapples and Délices the rails lie where the laser of 2025 has the bed (w19)', () => {
+  const bed = [[36, 418.8], [51, 417.7], [66, 416.55], [82, 415.5], [97, 414.4], [120, 412.75], [151, 410.5]];
+  for (const { pts } of line('m2').tracks) for (const [z, y] of bed) {
+    let best = null;
+    for (let i = 0; i < pts.length; i += 3) if (pts[i] < -400 && pts[i] > -475 && (!best || Math.abs(pts[i + 1] - z) < Math.abs(best[1] - z))) best = [pts[i], pts[i + 1], pts[i + 2]];
+    const want = y - (best[1] - z) * 0.073;   // the line falls 7.3 % to the south
+    assert.ok(Math.abs(best[2] - want) < 0.6, `rails at ${best.map((v) => v.toFixed(1))}, bed ${want.toFixed(1)}`);
+  }
 });
 
 test('timetable: 1 m/s² trapezoids, headways, ~20 s dwell with doors open', () => {
@@ -185,8 +199,8 @@ function goals() {
   });
   data.stairwells.forEach((w, i) => {
     if (w.part) return; // ridden with the first cut of its group
-    const F = wellFrame(w), lane = w.lane ?? 0, [x, z] = F.at(-1.6, lane);
-    const path = [F.at(0.5, lane)], cuts = w.group ? data.stairwells.filter((q) => q.group === w.group) : [w];
+    const F = wellFrame(w), lane = w.lane ?? 0, [x, z] = w.enter ? F.at(...w.enter) : F.at(-1.6, lane);   // `enter`: from the side
+    const path = [F.at(w.enter ? w.enter[0] : 0.5, lane)], cuts = w.group ? data.stairwells.filter((q) => q.group === w.group) : [w];
     // from one cut into the next: the middle of the gap where they meet
     for (const c of cuts) if (cuts.length > 1) { const C = wellFrame(c), g = c.gaps?.[0]; path.push(g ? C.at((g[1] + g[2]) / 2, 0) : C.at(C.L / 2, 0)); }
     const l = wellLanding(cuts[cuts.length - 1]);
@@ -202,6 +216,41 @@ test('entrances: every station of the area, each with a door, a lift or a stair;
   signSlots(signKeys(data)); // throws when it does not fit
   // the reachable landing is at the foot of the stair, and a rider on the ground beside the cut can't fall in
   for (const w of data.stairwells) assert.ok(Math.abs(wellLanding(w).y - (w.y - w.drop)) < 0.01, `${w.name} landing`);
+});
+
+test('entrances: every door stands on the pavement in front of it, at most 0.15 m off (w19)', () => {
+  const off = [];
+  for (const e of data.entrances) {
+    if (!['door', 'edicule', 'lift'].includes(e.kind)) continue;
+    const [x, z] = frameOf(e).at(0, e.kind === 'lift' ? e.size[1] / 2 + 1 : 1), g = hf.getHeight(x, z);
+    if (Math.abs(e.y - g) > 0.15) off.push(`${e.name} (${e.x}, ${e.z}): sill ${e.y}, ground ${g.toFixed(2)}`);
+  }
+  assert.deepEqual(off, []);
+});
+
+test('Place de l\'Europe: stair and escalators to the m1 and m2 start on the pavement in the car park\'s wing (w19, report 19)', () => {
+  const w = data.stairwells.find((s) => s.name === 'Lausanne-Flon'), F = wellFrame(w);
+  assert.ok(w.drop > 4 && w.esc.length === 2 && w.lines.includes('m1'));
+  const [x, z] = F.at(...w.enter);
+  assert.ok(Math.abs(hf.getHeight(x, z) - w.y) < 0.3, `pavement at ${hf.getHeight(x, z).toFixed(2)}, floor ${w.y}`);
+});
+
+test('halls one can go into are clear of houses: the one that stands there gives way (w19)', async () => {
+  // an outline at the CHUV changed: the lookup by place found no house, and its collider stayed in the open hall
+  const { world } = await loadWorld(), bad = [];
+  const halls = [...data.entrances, ...data.stairwells].filter((e) => e.open !== undefined || /^(CHUV|Ours)$/.test(e.name) && /^(station|shelter)$/.test(e.kind));
+  assert.ok(halls.length >= 3, `${halls.length} halls`);
+  for (const e of halls) {
+    if (e.open !== undefined) assert.ok(Array.isArray(e.open) && e.open.length && e.open.every(Number.isInteger), `${e.name}: ${JSON.stringify(e.open)}`);
+    if (!e.ring) continue;                                 // (the terrace over the CHUV's hall is ground, no house: nothing has to give way)
+    const n = e.ring.length, mx = e.ring.reduce((s, p) => s + p[0], 0) / n, mz = e.ring.reduce((s, p) => s + p[1], 0) / n;
+    for (let f = -0.5; f <= 0.5; f += 0.1) {
+      const x = mx + (e.ring[1][0] - e.ring[0][0] + e.ring[2][0] - e.ring[3][0]) / 2 * f, z = mz + (e.ring[1][1] - e.ring[0][1] + e.ring[2][1] - e.ring[3][1]) / 2 * f;
+      const h = world.collide(x, z, 0.3, e.y, {});
+      if (h.hit && (h.kind === 'building' || Number.isInteger(h.id))) bad.push(`${e.name} at ${x.toFixed(1)}, ${z.toFixed(1)}: ${h.id ?? h.kind}`);
+    }
+  }
+  assert.deepEqual(bad, []);
 });
 
 test('robot: from ~30 m away on the street network a rider reaches every m2 entrance and goes down to its landing', async () => {
@@ -264,16 +313,26 @@ test('ground cut-outs: every stair and track mouth has a slot, and none opens a 
   const u = { uHoleA: { value: slots() }, uHoleB: { value: slots() }, uHoleC: { value: slots() }, uHoleN: { value: 0 } };
   const n = await loadGroundHoles(assets, u);
   assert.ok(n >= data.stairwells.length + data.holes.length + 1 && n <= HOLE_SLOTS, `${n} slots used`);
-  // each ground material gets only its own holes, and no 250 m square needs more than its 20 slots
+  // each ground material gets only its own holes, and no 250 m square needs more than its slots
   u.uHoleN.value = n;
   for (const k of ['uHoleA', 'uHoleB', 'uHoleC']) u[k].value = u[k].value.map(([x = 0, y = 0, z = 0, w = 0]) => ({ x, y, z, w }));
   let most = 0, none = 0;
   for (let x0 = -1250; x0 < 1250; x0 += 125) for (let z0 = -1500; z0 < 1500; z0 += 125) {
     const own = holesIn(u, [{ x0, x1: x0 + 250, z0, z1: z0 + 250 }]);
-    if (own) { most = Math.max(most, own.uHoleN.value); assert.equal(own.uHoleA.value.length, 20); } else none++;
+    if (own) { most = Math.max(most, own.uHoleN.value); assert.equal(own.uHoleA.value.length, 24); } else none++;
   }
   assert.ok(most >= 4 && most <= 16, `${most} holes in one square`);
   assert.ok(none > 200, `${none} squares without a hole`);
+  // the far view draws 2 x 3 squares as one (terrain/index.js): there too every opening needs its slot (w19: 22 between Vigie and the Tunnel, 20 slots)
+  const said = [], warn = console.warn, { cols, rows } = chunkCounts(hf);
+  console.warn = (s) => said.push(s);
+  try {
+    for (let gz = 0; gz < rows; gz += 3) for (let gx = 0; gx < cols; gx += 2) {
+      const of = []; for (let cz = gz; cz < Math.min(gz + 3, rows); cz++) for (let cx = gx; cx < Math.min(gx + 2, cols); cx++) of.push(chunkExtents(hf, cx, cz));
+      holesIn(u, of);
+    }
+  } finally { console.warn = warn; }
+  assert.deepEqual(said, []);
   for (const h of data.holes) {
     const L = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]), tx = (h.b[0] - h.a[0]) / L, tz = (h.b[1] - h.a[1]) / L;
     let low = Infinity;
@@ -316,6 +375,7 @@ test('ground cut-outs: only the triangles at an opening use the material that di
 
 // ---- w15: the stairs down to the pedestrian underpasses are open cuts, not slabs on the pavement
 const UNDER = data.stairwells.filter((w) => w.underpass);
+const CUTS = data.stairwells; // (w19) those of the metro too
 /** [u, v] in the open part of a cut, `m` metres clear of its walls */
 function* openPart(w, m, step = 0.4) {
   const F = wellFrame(w), end = Math.min(F.cover, F.L);
@@ -338,10 +398,10 @@ test('underpass stairs: thirteen cuts at six places, no metro sign, the ground l
   }
 });
 
-test('underpass stairs: no paving, street or path drawn over an opening, and the ground is cut there', async () => {
+test('open stairs: no paving, street or path drawn over an opening, and the ground is cut there', async () => {
   const [ab, roads] = await Promise.all([assets.loadBinary('roads/areas.bin.gz'), assets.loadJSON('roads/roads.json')]);
   const areas = decodeAreas(ab), bad = [];
-  const pts = UNDER.flatMap((w) => [...openPart(w, 0.25)].map(([u, v, F]) => ({ w, u, v, p: F.at(u, v) })));
+  const pts = CUTS.flatMap((w) => [...openPart(w, 0.25)].map(([u, v, F]) => ({ w, u, v, p: F.at(u, v) })));
   assert.ok(pts.length > 600);
   let tris = 0;
   for (const g of Object.values(areas)) for (let t = 0; t < g.idx.length; t += 3) {
@@ -356,13 +416,13 @@ test('underpass stairs: no paving, street or path drawn over an opening, and the
   assert.ok(tris > 1000, `${tris} triangles read`);
   assert.deepEqual(bad.slice(0, 5), []);
   // streets and paths: only the stairs they replace run into a cut, and those are not drawn
-  const own = new Set(UNDER.flatMap((w) => w.ways ?? []));
+  const own = new Set(CUTS.flatMap((w) => w.ways ?? []));
   for (const id of own) assert.ok(HERO_SURFACES.has(id), `way ${id} is drawn by the streets`);
   for (const way of roads.ways) {
     if (own.has(way.id) || way.tunnel || HERO_SURFACES.has(way.id)) continue;
     for (let i = 0; i + 3 < way.pts.length; i += 2) {
       const [x0, z0, x1, z1] = way.pts.slice(i, i + 4), n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3);
-      for (const w of UNDER) {
+      for (const w of CUTS) {
         if (Math.min(x0, x1) > w.a[0] + 25 || Math.max(x0, x1) < w.a[0] - 25 || Math.min(z0, z1) > w.a[1] + 25 || Math.max(z0, z1) < w.a[1] - 25) continue;
         const F = wellFrame(w);
         for (let k = 0; k <= n; k++) {
@@ -388,7 +448,7 @@ test('underpass stairs: ridden at from every side, a rider stays out of the cut 
     for (const [u, v, du, dv] of starts) {
       const [x, z] = F.at(u, v), hx = F.tx * du + F.rx * dv, hz = F.tz * du + F.rz * dv, h = Math.atan2(hx, -hz);
       const y = H(x, z);
-      if (world.collide(x, z, 0.5, y, {}).hit) continue; // a house, another cut or a wall stands there
+      if (world.collide(x, z, 0.5, y, {}).hit || world.insideSolid(x, z, y)) continue; // a house, another cut or a wall stands there (collide() feels a house's walls only: 1.6 m inside house 1070 it found nothing, w19)
       if (UNDER.some((q) => { const Q = wellFrame(q), dx = x - q.a[0], dz = z - q.a[1], a = dx * Q.tx + dz * Q.tz, b = dx * Q.rx + dz * Q.rz; return a > -0.5 && a < Q.L + 0.5 && Math.abs(b) < Q.hw + 0.5; })) continue;
       const st = createBikeState({ x, z, heading: h }, world);
       placeOn(st, world, heightfield, x, z, h, y);
@@ -407,4 +467,102 @@ test('underpass stairs: ridden at from every side, a rider stays out of the cut 
   }
   assert.ok(runs > 50, `${runs} rides`);
   assert.deepEqual(bad, []);
+});
+
+// ---- w19: the yard in front of the north hall of the CHUV: heaps of earth stood in its doors, and two loose slabs lay where the broad steps are
+/** ground of the laser of 2025, m: the level yard, rows of x from to at z; and places on the steps */
+const YARD = [[587, 591, -1385, 579.1], [587, 597, -1384, 579.08], [588, 602, -1383, 579.05], [588, 605, -1382, 579.05], [599, 605, -1381, 579.08]];
+const BROAD = [[588, -1387, 579.7], [592, -1387, 580.0], [596, -1387, 580.4], [600, -1387, 580.7], [604, -1387, 581.0], [596, -1386, 579.9], [600, -1386, 580.2], [604, -1386, 580.6],
+  [600, -1385, 579.8], [604, -1385, 580.1], [604, -1384, 579.6]];
+/** the terrace over the hall, the pavement at both ends of the steps, and the ground along its west side and the house behind (a building pit of 8 m in the survey of 2021) */
+const ROUND = [[591, -1378, 583.05], [597, -1376, 583], [603, -1377, 583.1], [585, -1379, 578.8], [585, -1377, 578.5], [585, -1375, 578.5], [585, -1371, 578.8], [585, -1365, 578.8], [584, -1359, 578.8],
+  [585, -1389, 579.5], [585, -1391, 579.6], [587, -1389, 580], [587, -1391, 580], [589, -1390, 580.2], [605, -1389, 581.4], [606, -1388.4, 581.5]];
+
+test('CHUV: the yard lies level from the steps to the glass front, no ground stands before the doors (w19)', () => {
+  const bad = [], check = (what, x, z, y, tol) => { const h = hf.getHeight(x, z); if (!(Math.abs(h - y) <= tol)) bad.push(`${what} ${x.toFixed(1)}, ${z.toFixed(1)}: ${h.toFixed(2)} for ${y}`); };
+  for (const [a, b, z, y] of YARD) for (let x = a; x <= b; x += 0.5) check('yard', x, z, y, 0.15);
+  const doors = data.entrances.filter((e) => e.name === 'CHUV' && e.kind === 'door' && e.z < -1370);
+  assert.equal(doors.length, 2);
+  for (const e of doors) {
+    const F = frameOf(e);
+    for (let a = -1.8; a <= 1.8; a += 0.3) for (const d of [0.1, 0.4, 0.8, 1.2]) check('before a door', ...F.at(a, d), 579.05, 0.15);
+    assert.ok(Math.abs(e.y - 579.05) < 0.1, `threshold at ${e.y}`);
+  }
+  // 10 cm before the glass, all along it
+  const [p, q] = data.entrances.find((e) => e.name === 'CHUV' && e.kind === 'station').ring, L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  for (let s = 0.3; s < L - 0.3; s += 0.25) check('front', p[0] + ((q[0] - p[0]) * s) / L + ((q[1] - p[1]) / L) * 0.1, p[1] + ((q[1] - p[1]) * s) / L - ((q[0] - p[0]) / L) * 0.1, 579.05, 0.15);
+  for (const [x, z, y] of BROAD) check('steps', x, z, y, 0.15);
+  for (const [x, z, y] of ROUND) check('round the terrace', x, z, y, 0.2);
+  assert.deepEqual(bad, []);
+});
+
+test('CHUV: a rider comes from the pavement down the broad steps to both doors, and up again (w19)', async () => {
+  const { world, heightfield } = await loadWorld(), H = (x, z) => heightfield.getHeight(x, z), bad = [];
+  const way = (...P) => densify(P.map(([x, z]) => ({ x, z, y: H(x, z), way: -1 })), 0.5);
+  for (const e of data.entrances.filter((q) => q.name === 'CHUV' && q.kind === 'door' && q.z < -1370)) {
+    const [x, z] = frameOf(e).at(0, 1.2);
+    for (const from of [[588, -1390], [594, -1390], [600, -1390], [604.5, -1389.8]]) {
+      const down = ride(world, heightfield, way(from, [from[0] - 0.8, -1382.6], [x, z]), { x, z, r: 0.8 });
+      if (!down.ok) { bad.push(`from ${from}: stopped at ${down.at} (${down.hit})`); continue; }
+      const up = ride(world, heightfield, way([x, z], [from[0] - 0.8, -1382.6], from), { x: from[0], z: from[1], r: 1 }, down.state);
+      if (!up.ok) bad.push(`up to ${from}: stopped at ${up.at} (${up.hit})`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('CHUV: the broad steps begin level with the pavement: no ridge along their upper edge, no strip above its neighbour by more than a step (w19)', () => {
+  const Q = {}, bad = [], strips = hf.pits.flights.filter((f) => f.row);
+  assert.ok(strips.length >= 10, `${strips.length} strips`);
+  for (const f of strips) {
+    const at = (s) => { f.at(s, 0, Q); return hf.getHeight(Q.x, Q.z); }, top = at(-0.3);
+    for (let s = -0.25; s < 1; s += 0.05) if (at(s) > top + 0.05) { bad.push(`${f.id} at ${s.toFixed(2)} m: ${at(s).toFixed(2)}, the pavement ${top.toFixed(2)}`); break; }
+    if (Math.abs(at(-0.05) - at(0.05)) > 0.05) bad.push(`${f.id}: edge of ${(at(0.05) - at(-0.05)).toFixed(2)} m at the top`);
+    for (const t of [-0.95, 0, 0.95]) { f.at(f.L + 0.05, t, Q); const d = hf.getHeight(Q.x, Q.z) - 579.05; if (Math.abs(d) > (t ? 0.15 : 0.05)) bad.push(`${f.id}: ${d.toFixed(2)} m off the yard at the foot, ${t} m beside its middle`); }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('CHUV: the broad steps lie close in the ground: no slit round them or between two strips (w19)', () => {
+  // the ground left of every cell, the strips as they are drawn: points all over the flight and 0.3 m round it lie on one of them, and none on a gap
+  const strips = hf.pits.flights.filter((f) => f.row), Q = {}, W = {}, bad = [], half = (f, side) => f.half + (f.row.includes(side) ? 2 * JOINT : EDGE);
+  const pieces = new Map(), inside = (P, x, z) => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], c = (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]); if (Math.abs(c) < 1e-9) continue; if (s && Math.sign(c) !== s) return false; s = Math.sign(c); } return true; };
+  const ground = (x, z) => {
+    const u = (x - hf.x0) / hf.res, v = (z - hf.z0) / hf.res, i = Math.floor(u), j = Math.floor(v), k = j * hf.cols + i;
+    if (!hf.pits.cells.has(k)) return true;
+    if (!pieces.has(k)) { const l = []; hf.pits.faces(k, (p) => l.push(p)); pieces.set(k, l); }
+    return pieces.get(k).some((p) => inside(p, u - i, v - j));
+  };
+  let n = 0;
+  for (const f of strips) for (let s = -0.3; s <= f.L + 0.3; s += s < 0.06 || s > f.L - 0.06 ? 0.004 : 0.05) for (let t = -f.half - 0.3; t <= f.half + 0.3; t += Math.abs(Math.abs(t) - f.half - 0.05) < 0.1 ? 0.004 : 0.05) {
+    f.at(s, t, Q); n++;
+    if (ground(Q.x, Q.z) || strips.some((g) => { g.locate(Q.x, Q.z, W); return W.over < 1e-6 && Math.abs(W.t) <= half(g, Math.sign(W.t) || 1); })) continue;
+    bad.push(`${f.id} at ${s.toFixed(2)}, ${t.toFixed(2)}`);
+  }
+  assert.ok(n > 10000);
+  assert.deepEqual(bad.slice(0, 8), [], `${bad.length} of ${n} points in a gap`);
+});
+
+test('the rails in a street are pulled toward the camera like its uppermost marks (w19)', async () => {
+  const src = readFileSync(new URL('../src/world/roads/index.js', import.meta.url), 'utf8'), num = (k) => Number(src.match(new RegExp(`const ${k} = (-?[\\d.]+)`))[1]);
+  assert.ok(Math.abs(ROAD_PULL - num('BIAS') * (1 + num('BIAS_PER_LEVEL') * 7)) < 1e-9 && ROAD_OFFSET === num('GROUND_OFFSET') - 1);
+  const S = buildStatic(planStructures(data, hf), hf, { entrances: [], tile: null });
+  assert.ok(S.track.triangles > 5000, `${S.track.triangles} triangles of rails in a mesh of their own`);
+});
+
+test('tram: no mast of the wire in a lane, every rail on the ground under it (w19)', async () => {
+  const street = streets((await assets.loadJSON('roads/roads.json')).ways.filter((w) => !['footway', 'path', 'steps', 'pedestrian', 'platform', 'cycleway'].includes(w.kind) && !w.bridge));
+  const plan = planStructures(data, hf), masts = plan.poles.filter((p) => p.line === 't5');
+  assert.ok(masts.length >= 60, `${masts.length} masts`);
+  const bad = masts.filter((p) => ['way', 'corner'].includes(street(p.x, p.z, 0.2)));
+  assert.equal(bad.length, 0, `${bad.length} masts in a lane: ${bad.slice(0, 5).map((p) => `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`)}`);
+  assert.ok(masts.every((p) => Math.hypot(p.x - p.ax, p.z - p.az) >= 2.05), 'clear of the tram');
+  let n = 0, off = 0;
+  for (const r of plan.runs) {
+    if (r.kind !== 'street') continue;
+    const B = new MeshBuilder();
+    tramTrack(B, r, (x, z) => hf.getHeight(x, z));
+    for (let i = 0; i < B.pos.length; i += 3) { const up = B.pos[i + 1] - hf.getHeight(B.pos[i], B.pos[i + 2]); n++; if (up < 0.03 || up > 0.12) off++; }
+  }
+  assert.ok(n > 10000 && off < n * 0.001, `${off} of ${n} points of the rails under the asphalt or in the air`);
 });

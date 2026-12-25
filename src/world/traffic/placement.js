@@ -12,6 +12,8 @@
 //     dock keep-outs, bus-stop zones (11 m around the stop pole), hedges, and every piece of street furniture
 //     in props.json (lamp posts, sign poles, meters, benches, bins, racks, tables, …) with 0.3 m to spare;
 //   - off the painted cycle lanes, bus-stop zigzags and pedestrian strips (`painted`, from the street survey);
+//   A car in a painted bay of the street survey (`bay`: parked.json `inBays`) stands at the angle of its bay, on the pavement where the bay
+//   is painted there, and beside a footway whose line is mapped near by; all other rules hold for it too;
 //   - out of solid obstacles: building footprints and walls, tree trunks, props, hero colliders (validate.mjs
 //     builds them from the collider modules) — only what overlaps the car's height band counts.
 import { TYPES, segRectDistance, dockKeepOut, carInKeepOut, footprintRing } from './format.js';
@@ -24,6 +26,7 @@ export const MOVING_HALF = 0.95;    // widest moving car (van) / 2
 export const BUS_HALF = 1.28;       // tl bus / 2
 export const JUNCTION_MOUTH = 4;    // m beyond the widest arm's half width
 export const CROSSING_CLEAR = 3;
+export const BAY_FOOT = 0.8;        // between a car in a painted bay and the line of a footway beside it
 const FOOT_KINDS = new Set(['footway', 'path', 'cycleway', 'pedestrian', 'track', 'bridleway', 'living_street', 'platform']);
 
 /** clearance a parked car must keep from the centreline of a lane (half the vehicle + mirror + margin) */
@@ -168,7 +171,7 @@ export function buildRules({ net, roads, docks = null, poles = [], graph = null,
         const b = graph.nodes[e.to];
         const w = e.way >= 0 ? graph.ways[e.way] : null;
         // (a surveyed width reaches from kerb to kerb, behind the parked cars: there the driving lanes above say how much stays free)
-        put(n.x, n.z, b.x, b.z, w && CAR.has(w.kind) && !w.surveyed ? Math.max(1.1, w.width / 2 - 0.4) : 1.1, 'robot');
+        put(n.x, n.z, b.x, b.z, w && CAR.has(w.kind) && !w.surveyed ? Math.max(1.1, w.width / 2 - 0.4) : 1.1, w && FOOT_KINDS.has(w.kind) && w.kind !== 'living_street' ? 'robot on foot' : 'robot');
       }
     }
   }
@@ -228,9 +231,10 @@ export function createChecker(rules, obstacles = null, heightAt = null, surface 
     let why = null;
     rules.segs.near(c.x, c.z, R + 12, (s) => {
       const d = segBox(s, b);
+      if (c.bay && (s[5] === 'foot' || s[5] === 'robot on foot') && d > BAY_FOOT) return true;
       if (d < s[4]) { why = s[5]; return false; }
       // next to a lane: the car's axis must follow the kerb (parallel, 45° or perpendicular to the lane)
-      if (s[5] === 'lane' && d < s[4] + 1.6 && (s[6] || s[7])) {
+      if (!c.bay && s[5] === 'lane' && d < s[4] + 1.6 && (s[6] || s[7])) {
         const cos = Math.abs(b.dx * s[6] + b.dz * s[7]);
         const ang = Math.acos(Math.min(1, cos)) * 180 / Math.PI; // 0..90
         if (!(ang < 12 || ang > 78 || Math.abs(ang - 45) < 12)) { why = 'angle'; return false; }
@@ -282,6 +286,8 @@ for (const da of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
   for (const db of [0, 0.2, -0.2, 0.4, -0.4, 0.7, -0.7, 1.0, -1.0, 1.4, -1.4]) MOVES.push([da, db]);
 }
 MOVES.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
+/** ... but not a car in a painted bay (`bay`): it stays between its lines or not at all */
+const BAY_MOVES = [[0, 0]];
 
 /**
  * Validate a list of parked cars: keep every car that passes, try to move each violator (≤ 1.6 m along,
@@ -300,7 +306,7 @@ export function validateParked(cars, check) {
     let ok = null;
     const dx = Math.sin(c0.heading), dz = -Math.cos(c0.heading);
     for (const type of c0.type === 0 ? [0] : [c0.type, 0]) {
-      for (const [da, db] of MOVES) {
+      for (const [da, db] of c0.bay ? BAY_MOVES : MOVES) {
         const c = { ...c0, type, x: c0.x + dx * da - dz * db, z: c0.z + dz * da + dx * db };
         if (!fails(c)) { ok = c; break; }
       }

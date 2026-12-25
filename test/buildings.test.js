@@ -134,6 +134,16 @@ test('buildings: colliders stay solid deep inside ordinary buildings (500 probes
   assert.equal(bad.length, 0, `open probes: ${bad.slice(0, 10).join(' ')}`);
 });
 
+test('buildings: houses the survey files as open buildings, or without a roof, are solid all the same (w19)', async () => {
+  // about a hundred of them had walls and a roof to see and nothing to ride against: a place inside each of these seven
+  const hf = await Heightfield.load();
+  const world = new CollisionWorld(hf);
+  await registerColliders(world, { assets, heightfield: hf, config: CONFIG });
+  const places = [[683, -824], [-433, 317], [-881, -1179], [-1030, -927], [-84, 244], [761, 803], [-413, -1120]];
+  const open = places.filter(([x, z]) => !world.insideSolid(x, z, hf.getHeight(x, z)));
+  assert.deepEqual(open, []);
+});
+
 test('buildings: split seams get no walls, roof walkways become decks', async () => {
   const hf = await Heightfield.load();
   const world = new CollisionWorld(hf);
@@ -146,7 +156,8 @@ test('buildings: split seams get no walls, roof walkways become decks', async ()
   for (const d of rw.decks) {
     const m = d.pts[Math.floor(d.pts.length / 2)];
     const g = world.groundAt(m[0], m[2], m[1]);
-    assert.ok(g.onDeck && Math.abs(g.y - m[1]) < 0.3, `roofway ${d.way} ground ${g.y} vs ${m[1]}`);
+    // (on the roof, or on a bank of the ground that lies a hand's breadth over it)
+    assert.ok((g.onDeck || g.y > m[1]) && Math.abs(g.y - m[1]) < 0.3, `roofway ${d.way} ground ${g.y} vs ${m[1]}`);
     assert.ok(!world.insideSolid(m[0], m[2], m[1]), `roofway ${d.way} inside a building`);
   }
 });
@@ -155,7 +166,10 @@ test('buildings: a terrace less than 2 m up that ends at a house is ridden on, n
   // way 1317376414 runs over the terrace of building 1665 (433.6 m) and ends there; it was a corridor cut through below it
   const rw = JSON.parse(fs.readFileSync(path.join(DATA, 'roofways.json'), 'utf8'));
   const d = rw.decks.find((q) => q.way === 1317376414);
-  assert.ok(d && d.pts.every((p) => p[1] > 433.3 && p[1] < 434), 'the way lies on the terrace');
+  // (since w19 the terrace is ground: no deck over it, the way lies on the ground at the same height, from the street behind to the house)
+  assert.ok(!d, 'no deck: the terrace is ground');
+  const hf = await Heightfield.load();
+  for (const [x, z] of [[-350, -113.4], [-353, -103.9], [-357, -88.1], [-360.5, -73.7]]) { const y = hf.getHeight(x, z); assert.ok(y > 433.2 && y < 434, `terrace at (${x}, ${z}): ${y.toFixed(2)}`); }
   const op = JSON.parse(fs.readFileSync(path.join(DATA, 'openings.json'), 'utf8'));
   const over = new Set(rw.decks.map((q) => q.way));
   for (const o of Array.isArray(op) ? op : Object.values(op).find(Array.isArray)) assert.ok(!over.has(o.way), `way ${o.way} runs over the roof and has an opening below`);

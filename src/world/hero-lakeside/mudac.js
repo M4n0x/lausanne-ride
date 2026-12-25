@@ -12,7 +12,8 @@ const C = {
   letter: hex('#c6c2b8'), letterSide: hex('#85827b'), roof: hex('#b4b2ac'), pv: hex('#1e252e'), slot: hex('#1d1e1f'),
 };
 export const MUDAC = {
-  A: 43, B: 44.1, h: 15.6, foot: 3.5, recess: 1.2, deep: 3.4,
+  A: 43, B: 44.1, h: 15.6, foot: 7.2,   // (foot: down to the sunken garden in the north-east, 6.8 m under the forecourt)
+  recess: 1.2, deep: 3.4,
   // per face, u from its first corner: slit's upper edge, its lower edge (0 = the forecourt), metres above it
   faces: {
     east: { up: [[0, 5.2], [14.5, 2.85], [44.1, 6.1]], low: [[0, 4.0], [13.9, 0.05], [25.0, 0.05], [44.1, 4.8]] },

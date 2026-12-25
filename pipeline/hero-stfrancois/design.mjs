@@ -17,48 +17,13 @@ function range(facets, q) {
 }
 
 // ------------------------------------------------------------------ Église Saint-François (OSM way 44152109)
-const TOWER = { x0: -35.6, x1: -25.9, z0: -626.6, z1: -616.9 };
-const inTower = (x, z) => x > TOWER.x0 && x < TOWER.x1 && z > TOWER.z0 && z < TOWER.z1;
+// Drawn whole by src/world/hero-stfrancois/church.js on the plan measured from the laser scan (church-plan.js): no surveyed walls or
+// roofs are kept, only the spire is a special piece. build.mjs makes solid what stands outside the generic outline.
 const church = {
-  key: 'church', name: 'Église Saint-François', ids: [1011], osm: 'way/44152109', ground: 494.3, roof: 'tiles',
-  style(f, { facets }) {
-    if (is(f, { hd: 273, at: [-71.2, -612.7], min: 12 })) return { kind: 'west' };
-    if (is(f, { hd: 274, at: [-71.4, -605.7], max: 10 })) return { kind: 'gothic', bays: 1, sill: 2.6, w: 1.6, lights: 2, buttress: false };
-    if (is(f, { hd: 185, at: [-53.4, -602.3], min: 25 }) && f.y[0] > 497) return { kind: 'gothic', bays: 6, sill: 6.2, headGap: 1.2, w: 1.9, lights: 2, butH: 17.5, butW: 0.8, butP: 0.5, plinth: false };
-    if (is(f, { hd: 185, at: [-55.3, -600], min: 25 }) && f.y[1] < 500) return { kind: 'gothic', bays: 6, sill: 1.0, headGap: 0.9, w: 1.0, lights: 1, butH: 4.6, butW: 1.0, butP: 1.5, eave: false };
-    if (is(f, { hd: 185, at: [-34.3, -595.4], max: 12 })) return { kind: 'porch' };
-    if (is(f, { hd: 4, at: [-53.5, -619.4], min: 25 }) && f.y[0] > 500) return { kind: 'gothic', bays: 6, sill: 9.0, headGap: 1.2, w: 1.9, lights: 2, buttress: false, plinth: false };
-    if (is(f, { hd: 4, at: [-52.9, -619.4], min: 25 })) return { kind: 'gothic', bays: 6, sill: 3.0, headGap: 1.4, w: 1.9, lights: 2, butH: 17.5, butW: 0.8, butP: 0.6 };
-    if (f.hd < 15 || f.hd > 350) if (f.mid[1] < -622 && f.y[1] < 508 && len(f) > 5) return { kind: 'gothic', bays: Math.max(1, Math.round(len(f) / 5)), sill: 2.2, headGap: 1.0, w: 1.3, lights: 2, buttress: false };
-    // choir: polygon sides east of x = −25
-    if (f.mid[0] > -25.5 && f.y[1] > 512.5 && f.y[1] < 514 && len(f) > 2.2 && len(f) < 6) return { kind: 'choir', oculus: len(f) > 3.5 };
-    // tower faces: belfry stage
-    if (inTower(f.mid[0], f.mid[1]) || is(f, { hd: 93, at: [-26.8, -612.5], r: 1 })) {
-      if (len(f) > 3.5 && f.y[1] > 527) {
-        if (is(f, { hd: 93, at: [-26.8, -612.5], r: 1 })) return { kind: 'belfry', a: 617.2, b: 626.0 };
-        return { kind: 'belfry' };
-      }
-    }
-    void facets;
-    return null;
-  },
-  // tower top: the LOD2 parapet faces are levelled at 530.5; the LOD2 spire, cones and platform are replaced
-  fixFacet(f) {
-    const tower = inTower(f.mid[0], f.mid[1]) || is(f, { hd: 93, at: [-26.8, -612.5], r: 1 });
-    if (!tower || f.y[1] < 527.5 || f.y[0] > 529.5) return;
-    for (let i = 1; i < f.tris.length; i += 2) if (f.tris[i] > 52790 && f.tris[i] < 53100) f.tris[i] = 53050;
-    f.y[1] = Math.max(...f.tris.filter((_, i) => i % 2)) / 100;
-  },
-  // tower walls that start at the belfry top (parapet stubs and a vertical sliver of the LOD2 spire) are
-  // replaced by the platform, turrets and spire
-  trimWall: (f) => inTower(f.mid[0], f.mid[1]) && f.y[0] > 528.3,
-  trimRoof: ([x, y, z]) => inTower(x, z) && y > 529.9,
+  key: 'church', name: 'Église Saint-François', ids: [1011], osm: 'way/44152109', ground: 494.3, roof: 'tiles', model: true,
   extras() {
-    const ex = [];
-    ex.push({ kind: 'platform', poly: [[-35.1, -626.1], [-26.4, -626.1], [-26.4, -617.2], [-35.1, -617.2]], y: 530.5 });
-    for (const [x, z] of [[-27.75, -618.35], [-33.85, -618.65], [-33.55, -624.95], [-27.65, -624.55]]) ex.push({ kind: 'turret', x, z, y0: 530.5, yb: 532.7, y1: 536.2, r: 0.85 });
-    ex.push({ kind: 'spire', x: -30.75, z: -621.55, y0: 530.9, y1: 546.6, r: 2.15, rot: 0.05 });
-    return ex;
+    // (w19: the laser scan: 1.77 m from the axis at 532, 1.0 at 539.5, its point at 548.6; ball 550.2, cock up to 554.6)
+    return [{ kind: 'spire', x: -30.55, z: -621.75, y0: 530.9, y1: 548.6, r: 1.92, rot: 0.05, ball: 550.2, top: 554.6, plain: true }];
   },
 };
 
@@ -128,25 +93,14 @@ const bcv = {
   },
   // Rue de la Grotte building passage (OSM way 550669838, tunnel=building_passage, a two-way street with
   // sidewalks) under the rear annex, x 11.3 → 28.7, z −526.6 → −518.6 (visual QA gare-w11-06 / gare-w12-05):
-  // - the LOD2 west face lacks the triangle between the passage head (490.18) and the 501.89 eave: a sky hole
-  //   right above the street → added back;
+  // - the walls over its two mouths stand more than 2.6 m from the footprint, which is open there → `own`, not the nearest ring (the
+  //   triangle added by hand before left a slit across the front once the mouth had moved, w19);
   // - an LOD2 partition 0.6 m inside the west mouth (x ≈ 11.6–12.2, up to 490.19) leaves only a 1.7 m door
   //   across the carriageway, with sky slits beside it → dropped (trimWall);
   // - the passage ceiling is a downward face, which the pipeline drops with the roof undersides → a stone
   //   soffit from the west head (490.2) to the east head (491.44) (extras), its edges a few cm above the heads and
-  //   behind the facades: 2 cm below, it left a slit of sky over the lintel (visual QA gare-w15-17);
-  // - the east face lacks the triangle between its passage head (491.44) and the 501.91 eave → added back.
-  fixFacet(f) {
-    if (is(f, { hd: 94, at: [28.7, -523.2], r: 1.5 })) {
-      const [nx, nz] = f.n;
-      for (const [x, y, z] of [[28.26, 501.91, -516.95], [28.62, 491.44, -521.6], [29.21, 501.91, -529.44]]) f.tris.push(Math.round((x * nz - z * nx) * 100), Math.round(y * 100));
-      return;
-    }
-    if (!is(f, { hd: 274, at: [11.2, -524.6], r: 1.5 })) return;
-    const [nx, nz] = f.n;
-    const S = ([x, z]) => Math.round((x * nz - z * nx) * 100);
-    for (const [x, y, z] of [[11.66, 501.89, -530.93], [10.71, 501.89, -518.28], [10.81, 490.18, -519.61]]) f.tris.push(S([x, z]), Math.round(y * 100));
-  },
+  //   behind the facades: 2 cm below, it left a slit of sky over the lintel (visual QA gare-w15-17).
+  own: true,
   trimWall: (f) => f.y[1] < 491 && f.y[0] < 480 && f.mid[0] > 10.5 && f.mid[0] < 12.6 && f.mid[1] > -526.2 && f.mid[1] < -519.8 && (angDiff(f.hd, 95) < 12 || angDiff(f.hd, 5) < 12),
   extras() {
     return [

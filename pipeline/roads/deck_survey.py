@@ -18,6 +18,8 @@ import sys
 
 import numpy as np
 
+import surveyed
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import OUT, RAW_OSM, to_local  # noqa: E402
 
@@ -32,8 +34,8 @@ MOTOR = {'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'ser
 
 # way id: seed [(s, y)...] along the OSM line; `off` = deck axis beside the OSM line (+ = right of its direction), `w` = clear
 # width, `par` = stone (solid parapet) / rail, `ends` = what closes a dead end ('door' of a house, 'gate'; `back` m before it), `ext` = metres the
-# deck goes on past the first / last node (- = stops before it), `path` = the real plan where OSM drew another one (first
-# and last point keep their nodes), `guess` = nothing to measure (built after the flight), `piers` = where they stand (m along the way), `skip` = arc length range whose
+# deck goes on past the first / last node (- = stops before it), `land` = metres of the mapped bridge at its start / end that lie on the ground (w19), `path` = the real plan where OSM drew another one (first
+# and last point keep their nodes), `guess` = nothing to measure (built after the flight), `piers` = where they stand (m along the way, [] none: a house carries it), `skip` = arc length range whose
 # points are something else (a lift cabin), `solid` = tower inside the stairs, which nobody rides, `tower` = one beside the deck
 # ([ring, y0, y1]: colliders)
 def flon_stairs():
@@ -66,13 +68,13 @@ DECKS = {
     32270971: dict(seed=[(0, 466.25), (1.3, 466.2), (7.3, 463.05), (13, 463.05), (18.7, 459.95), (20.3, 459.9)], w=2.2,
                    split=3, why='its stairs: two flights, the rest of the way lies on the slope'),
     126788604: dict(seed=[(0, 579.45), (66.9, 579.5)], off=0.6, w=3.2, ends=('', 'door'), why='hospital, Chemin du Calvaire'),
-    375289921: dict(seed=[(0, 491.6), (5, 491.55), (21.5, 491.4)], off=-0.5, w=3.0, ends=('', 'gate'),
+    375289921: dict(seed=[(0, 491.6), (5, 491.55), (21.5, 491.4)], off=-0.5, w=3.0, ends=('', 'gate'), piers=[],
                     why='Rotillon, Rue du Rotillon to the terrace of building 893'),
     375289903: dict(seed=[(0, 491.3), (6.2, 491.3)], off=-0.6, w=1.6, ends=('gate', 'gate'), ext=(0, -1.25), why='Rotillon, upper walkway'),
     375289912: dict(seed=[(0, 491.3), (11.7, 491.3)], off=-0.7, w=1.6, ends=('gate', 'gate'), ext=(0, -1.15), why='Rotillon, upper walkway'),
-    53636731: dict(seed=[(0, 504.95), (1.8, 504.95), (8.8, 505.05)], off=0.2, w=3.2, ends=('', 'door'), ext=(0, -0.95), why='house entrance'),
-    53636725: dict(seed=[(0, 504.95), (1.8, 504.95), (9, 505.05)], off=0.2, w=3.2, ends=('', 'door'), ext=(0, -1.05), why='house entrance'),
-    46893424: dict(seed=[(0, 505.0), (8.6, 504.95)], off=-0.2, w=3.2, ends=('door', ''), ext=(-0.6, 0), why='house entrance'),
+    53636731: dict(seed=[(0, 504.95), (1.8, 504.95), (8.8, 505.05)], off=0.2, w=3.2, ends=('', 'door'), ext=(0, -0.95), land=(2.5, 0), why='house entrance'),
+    53636725: dict(seed=[(0, 504.95), (1.8, 504.95), (9, 505.05)], off=0.2, w=3.2, ends=('', 'door'), ext=(0, -1.05), land=(2.4, 0), why='house entrance'),
+    46893424: dict(seed=[(0, 505.0), (8.6, 504.95)], off=-0.2, w=3.2, ends=('door', ''), ext=(-0.6, 0), land=(0, 2.7), why='house entrance'),
     241870268: dict(seed=[(0, 541.65), (23.9, 539.25)], off=1.05, w=1.6, ends=('', 'door'), piers=[9.0, 21.5],
                     why='path on the slope to the house, 8 m over the roof of the garage'),
     1425301684: dict(seed=[(0, 446.45), (7.3, 446.45)], w=2, guess=True, why='passage under the station to the new stairs'),
@@ -106,7 +108,7 @@ DECKS = {
                     path=[(-252.5, -767.3), (-256.3, -765.0), (-259.9, -754.2), (-258.3, -753.7), (-256.5, -759.6), (-254.9, -768.9)],
                     w=1.6, why='stairs from the Passerelle Lucy-Dutoit: upper flight beside the deck, lower flight under it'),
     700077601: dict(seed=[(0, 480.1), (3.6, 480.1)], w=2, ends=('gate', ''), why='Chauderon lifts, landing at the lift doors'),
-    700077602: dict(seed=[(0, 480.1), (8.5, 480.05), (20.9, 479.9)], w=2, ends=('gate', ''), why='Chauderon lifts, lower walkway'),
+    700077602: dict(seed=[(0, 480.1), (8.5, 480.05), (20.9, 479.9)], w=2, ends=('gate', ''), land=(0, 0.9), why='Chauderon lifts, lower walkway'),
     83629360: dict(seed=[(0, 488.55), (14, 488.55), (14.7, 488.35), (21.1, 488.45)], w=2, ends=('gate', ''), skip=(0, 3.4),
                    why='Chauderon lifts, upper walkway'),
     # --- three flights that make one arched footbridge
@@ -115,7 +117,7 @@ DECKS = {
     315763508: dict(seed=[(0, 415.4), (0.4, 415.5), (4.7, 418.0), (5, 418.0)], w=2.2, why='Rue Voltaire, west stairs'),
     # --- deck height or arch
     44613019: dict(seed=[(0, 492.35), (3.5, 492.35), (5, 492.45), (21, 492.9), (33, 493.0), (45, 492.92), (80, 492.9), (93, 493.0),
-                         (107, 492.93)], off=0.5, w=3.6, why='Passerelle du Grand-Pont'),
+                         (107, 492.93)], off=0.5, w=3.6, piers=[70.7], why='Passerelle du Grand-Pont'),     # (house 974 carries it up to 58 m)
     44647283: dict(seed=[(0, 492.4), (3, 492.5), (45, 492.7), (90.7, 492.95)], off=0.8, w=5.0, why='Passerelle Lucy-Dutoit'),
     23406978: dict(seed=[(0, 492.93), (4, 492.95), (9, 493.1), (21, 494.0), (33, 495.2), (45, 496.4), (47.5, 496.4), (52.6, 496.05)],
                    off=0.55, w=2.2, why='Passerelle du Grand-Pont, ramp up to Montbenon'),
@@ -126,7 +128,13 @@ DECKS = {
     32851945: dict(seed=[(0, 374.25), (10.5, 375.65), (16.8, 375.75)], w=2.8, why='Quai de la Nautique, harbour footbridge'),
     688498040: dict(seed=[(0, 375.75), (7.5, 375.65), (18.9, 374.1), (19.6, 374.0)], w=2.8, why='Quai de la Nautique, its other half'),
     24717834: dict(seed=[(0, 375.6), (3, 375.8), (6.5, 375.95), (10, 375.8), (15, 375.1), (19.5, 374.3)], off=0.5, w=2.2,
-                   why='wooden footbridge at the Place de la Navigation'),
+                   why='footbridge over the basin of the Place de la Navigation'),
+    24717832: dict(seed=[(0, 375.84), (2, 375.8), (3.5, 375.76), (5, 375.66), (6.5, 375.5), (8, 375.33), (9.5, 375.12), (11, 374.85), (12.5, 374.5), (14.2, 374.33)], w=2.2,
+                   why='the first one, by the metro station'),
+    24717836: dict(seed=[(0, 375.41), (2, 375.48), (3.5, 375.53), (5, 375.52), (6.5, 375.45), (8, 375.31), (9.5, 375.15), (11, 374.93), (12.5, 374.6), (14.7, 374.31)], w=2.2,
+                   why='the last one, by the restaurant'),
+    24717830: dict(seed=[(0, 375.82), (2, 375.78), (3.5, 375.71), (5, 375.62), (6.5, 375.51), (8, 375.39), (9.5, 375.27), (11, 375.12), (12.5, 374.95), (14, 374.78), (15.5, 374.6), (17, 374.39), (19, 374.24)], w=6.4, par='stone',
+                   why='the wide one, 7 m between solid parapets'),
     # landing stage 2 of the harbour: level, from its lake end to the quay (the last OSM piece lies on the ground)
     68906789: dict(seed=[(0, 373.55), (59.4, 373.55)], w=5.7, split=2, skip=(2.5, 30), ends=('gate', ''),   # (skip: benches)
                    why='Debarcadere d\'Ouchy, landing stage 2'),
@@ -287,9 +295,9 @@ def main():
         if c.get('solid'):
             e['solid'] = c['solid']
         for k in ('split', 'piers', 'tower'):
-            if c.get(k):
+            if c.get(k) is not None:
                 e[k] = c[k]
-        out[wid] = e
+        out[wid] = surveyed.ashore(e, *c['land']) if c.get('land') else e
         print(f'{wid:>11} {L.s[-1]:7.1f} {100 * share:7.0f} %  {corr:6.2f}   {len(pts)} pts  {pts[0][2]} .. {pts[-1][2]}')
     # the other bridges: their line as built, where the survey confirms it (only for the test)
     check = {}

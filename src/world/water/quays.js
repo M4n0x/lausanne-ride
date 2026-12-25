@@ -10,7 +10,7 @@
 // re-graded; the baked top is the fallback. One merged mesh, one draw call.
 
 import { loadPbrSet } from '../../core/pbr.js';
-import { CAP_IN, LIP, quayShape } from './quay-shape.js';
+import { LIP, quayShape } from './quay-shape.js';
 
 const BED = 3.2;         // face bottom below lake level (lake bed is drawn 2.5 m down)
 const SKIRT = 1.2;       // skirt depth under the coping's inland edge
@@ -75,7 +75,7 @@ const QUAY_NORMAL = /* glsl */`#include <normal_fragment_maps>
   }`;
 
 export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
-  const { rec, n, topAt, inlandAt, faceAt } = quayShape(buffer, { lake, heightfield });
+  const { rec, n, topAt, inlandAt, faceAt, reachAt } = quayShape(buffer, { lake, heightfield });
   const key = (x, z) => `${x},${z}`;
 
   const pos = new Float32Array(n * 16 * 3);  // 12 per segment + 4 per chain-end cap (≤ 2 per segment)
@@ -98,7 +98,7 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
     const ux1 = ux0 + len;
     const t0 = lake + topAt(rec[o], rec[o + 1]) + LIP, t1 = lake + topAt(rec[o + 2], rec[o + 3]) + LIP;
     const [ax, az] = inlandAt(rec[o], rec[o + 1]), [bx, bz] = inlandAt(rec[o + 2], rec[o + 3]);
-    const fa = faceAt(rec[o], rec[o + 1]), fb = faceAt(rec[o + 2], rec[o + 3]);
+    const fa = faceAt(rec[o], rec[o + 1]), fb = faceAt(rec[o + 2], rec[o + 3]), ra = reachAt(rec[o], rec[o + 1]), rb = reachAt(rec[o + 2], rec[o + 3]);
     const fx0 = x0 - ax * fa, fz0 = z0 - az * fa, fx1 = x1 - bx * fb, fz1 = z1 - bz * fb;
     // face (normal towards the water)
     const a = put(fx0, lake - BED, fz0, -ax, 0, -az, ux0, 0);
@@ -109,14 +109,14 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
     // coping slab
     const e = put(fx0, t0, fz0, 0, 1, 0, ux0, 1);
     const f = put(fx1, t1, fz1, 0, 1, 0, ux1, 1);
-    const g = put(x1 + bx * CAP_IN, t1, z1 + bz * CAP_IN, 0, 1, 0, ux1, 1 + fb + CAP_IN);
-    const h = put(x0 + ax * CAP_IN, t0, z0 + az * CAP_IN, 0, 1, 0, ux0, 1 + fa + CAP_IN);
+    const g = put(x1 + bx * rb, t1, z1 + bz * rb, 0, 1, 0, ux1, 1 + fb + rb);
+    const h = put(x0 + ax * ra, t0, z0 + az * ra, 0, 1, 0, ux0, 1 + fa + ra);
     idx[ii++] = e; idx[ii++] = g; idx[ii++] = f; idx[ii++] = e; idx[ii++] = h; idx[ii++] = g; // CCW from above
     // skirt under the inland edge (normal inland), hidden wherever the paving meets the slab
-    const sh = put(x0 + ax * CAP_IN, t0, z0 + az * CAP_IN, ax, 0, az, ux0, 0);
-    const sg = put(x1 + bx * CAP_IN, t1, z1 + bz * CAP_IN, bx, 0, bz, ux1, 0);
-    const shb = put(x0 + ax * CAP_IN, t0 - SKIRT, z0 + az * CAP_IN, ax, 0, az, ux0, 0);
-    const sgb = put(x1 + bx * CAP_IN, t1 - SKIRT, z1 + bz * CAP_IN, bx, 0, bz, ux1, 0);
+    const sh = put(x0 + ax * ra, t0, z0 + az * ra, ax, 0, az, ux0, 0);
+    const sg = put(x1 + bx * rb, t1, z1 + bz * rb, bx, 0, bz, ux1, 0);
+    const shb = put(x0 + ax * ra, t0 - SKIRT, z0 + az * ra, ax, 0, az, ux0, 0);
+    const sgb = put(x1 + bx * rb, t1 - SKIRT, z1 + bz * rb, bx, 0, bz, ux1, 0);
     idx[ii++] = shb; idx[ii++] = sgb; idx[ii++] = sg; idx[ii++] = shb; idx[ii++] = sg; idx[ii++] = sh;
   }
   // chain ends: close the wall's cross-section (face → coping → skirt) so a quay never ends as an open shell
@@ -132,12 +132,12 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
       if (deg.get(key(ea, eb)) !== 1) continue;
       const x = ea * 0.05, z = eb * 0.05, ox = rec[o + f] * 0.05, oz = rec[o + f + 1] * 0.05;
       let tx = x - ox, tz = z - oz; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; // outward, along the wall
-      const [ix, iz] = inlandAt(ea, eb), fo = faceAt(ea, eb), t = lake + topAt(ea, eb) + LIP;
+      const [ix, iz] = inlandAt(ea, eb), fo = faceAt(ea, eb), re = reachAt(ea, eb), t = lake + topAt(ea, eb) + LIP;
       const u = x * tx + z * tz;
       const p0 = put(x - ix * fo, lake - BED, z - iz * fo, tx, 0, tz, u, 0);
       const p1 = put(x - ix * fo, t, z - iz * fo, tx, 0, tz, u, 0);
-      const p2 = put(x + ix * CAP_IN, t, z + iz * CAP_IN, tx, 0, tz, u, 0);
-      const p3 = put(x + ix * CAP_IN, t - SKIRT, z + iz * CAP_IN, tx, 0, tz, u, 0);
+      const p2 = put(x + ix * re, t, z + iz * re, tx, 0, tz, u, 0);
+      const p3 = put(x + ix * re, t - SKIRT, z + iz * re, tx, 0, tz, u, 0);
       // winding: (p1 − p0) × (p2 − p0) ∝ (iz, 0, −ix); CCW seen from outside when that points along +t
       if (iz * tx - ix * tz > 0) { idx[ii++] = p0; idx[ii++] = p1; idx[ii++] = p2; idx[ii++] = p0; idx[ii++] = p2; idx[ii++] = p3; }
       else { idx[ii++] = p0; idx[ii++] = p2; idx[ii++] = p1; idx[ii++] = p0; idx[ii++] = p3; idx[ii++] = p2; }

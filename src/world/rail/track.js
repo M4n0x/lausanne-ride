@@ -48,6 +48,8 @@ export function densify(P, step) {
 // through between tracks. The sleeper zone is never lifted above the sleeper bottoms.
 const LIFT = BALLAST.map(([o]) => (Math.abs(o) <= 0.8 ? 0.02 : Math.abs(o) <= 1.7 ? 0.07 : Math.abs(o) <= 4 ? 0.55 : 0));
 const DRAPE_STEP = 2.5;
+// On a bridge the bed ends at the inner face of the parapet (structures.js: 3.25 m); its shoulders hung out over the street below (w19).
+const BED_ON_BRIDGE = 3.2;
 
 /**
  * Ballast strips for all tracks → { position, normal, track (s, offset, kind), index }.
@@ -66,7 +68,7 @@ export function buildBallast(tracks, heightAt = null) {
     for (let i = 0; i < n; i++) {
       const nx = -t[2 * i + 1], nz = t[2 * i]; // left normal (x,z)
       for (let j = 0; j < BALLAST.length; j++) {
-        const [o, h] = BALLAST[j];
+        const h = BALLAST[j][1], o = tr.bridge ? Math.max(-BED_ON_BRIDGE, Math.min(BED_ON_BRIDGE, BALLAST[j][0])) : BALLAST[j][0];
         const x = P[3 * i] + nx * o, z = P[3 * i + 1] + nz * o;
         let y = P[3 * i + 2] + h;
         if (heightAt && LIFT[j] > 0) {

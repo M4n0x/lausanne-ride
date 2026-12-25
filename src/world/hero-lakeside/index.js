@@ -3,6 +3,7 @@
 //   - Musée Olympique (museum.js): white marble and glass under the grey roof louvres, the rings over the entrance,
 //     the eight columns of the esplanade, the flame cauldron and the stele of the Parc Olympique,
 //   - Tour Haldimand (haldimand.js): the 1825 romantic ruin tower, rubble base, ashlar shaft, broken crown,
+//   - Pavillon thaïlandais (thai.js): open hall on twelve gilded columns, crossing roofs of orange tiles, gold spire,
 //   - Église Anglaise / Christ Church (anglaise.js): Gothic Revival stone church with slate roofs and its flèche,
 //   - MCBA at Plateforme 10 (mcba.js): the long pale-brick volume with its fin façade, entrance box, and the 1911
 //     locomotive-hall gable on the trackside,

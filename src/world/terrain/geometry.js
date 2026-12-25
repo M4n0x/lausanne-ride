@@ -135,6 +135,7 @@ export function chunkEdgeError(hf, cx, cz, steps = LOD_STEPS, lake = null) {
 
 const STEEP = 0.75; // normal y under which a triangle beside a wall is a face of its own
 const SLIT = 1e-3; // m: a step from here on gets a face (w17; it was 2 cm, and lines of sky stood in the paving)
+const SLIVER = 4e-5; // cells²: thinner than 0.1 mm, single precision may turn it over (w19)
 const CORNERS = [[0, 0], [1, 0], [0, 1], [1, 1]]; // A, B, C, D (fx, fz)
 // grid edges of a cell: corner, corner, neighbour cell (di, dj)
 const EDGES = [[0, 1, 0, -1], [0, 2, -1, 0], [2, 3, 0, 1], [1, 3, 1, 0]];
@@ -146,12 +147,30 @@ const EDGES = [[0, 1, 0, -1], [0, 2, -1, 0], [2, 3, 0, 1], [1, 3, 1, 0]];
  * → { V: [x, y, z, nx, ny, nz]*, cells: Map(cell → triangles), tris: [a, b, c]*, fill: [a, b, c]* }
  */
 function cutPieces(hf, i0, j0, i1, j1) {
-  const { cuts, cols, rows, res, data } = hf;
+  const { cols, rows, res, data, pits } = hf, cuts = hf.cuts ?? { index: new Uint8Array(cols * rows) };
   const V = [], cells = new Map(), fill = [], nrm = { x: 0, y: 1, z: 0 };
   let nv = 0;
   const vertex = (x, y, z, nx, ny, nz) => { V.push(x, y, z, nx, ny, nz); return nv++; };
   /** Vertical face between (x0, z0) and (x1, z1), from the low to the high profile, seen from (nx, nz). */
   const wall = (x0, z0, l0, h0, x1, z1, l1, h1, nx, nz) => {
+    // (w19) none stands across the opening of a stair
+    const mark = pits && (x0 !== x1 || z0 !== z1) ? (t) => pits.inside(hf.x0 + (i0 + x0 + (x1 - x0) * t) * res, hf.z0 + (j0 + z0 + (z1 - z0) * t) * res) : null;
+    if (mark) {
+      const N = 16, T = Array.from({ length: N }, (_, k) => !mark((k + 0.5) / N));
+      if (T.includes(false)) {
+        for (let a = 0; a < N; a++) {
+          if (!T[a]) continue;
+          let b = a; while (b + 1 < N && T[b + 1]) b++;
+          const p = a / N, q = (b + 1) / N, m = (u, v, t) => u + (v - u) * t;
+          face(m(x0, x1, p), m(z0, z1, p), m(l0, l1, p), m(h0, h1, p), m(x0, x1, q), m(z0, z1, q), m(l0, l1, q), m(h0, h1, q), nx, nz);
+          a = b;
+        }
+        return;
+      }
+    }
+    face(x0, z0, l0, h0, x1, z1, l1, h1, nx, nz);
+  };
+  const face = (x0, z0, l0, h0, x1, z1, l1, h1, nx, nz) => {
     if ((x1 - x0) * nz - (z1 - z0) * nx < 0) { [x0, z0, l0, h0, x1, z1, l1, h1] = [x1, z1, l1, h1, x0, z0, l0, h0]; }
     const ny = Math.max(h0 - l0, h1 - l1) < 0.05 ? 1 : 0; // a low step looks like the ground it is in, not like a bank
     if (ny) nx = nz = 0;
@@ -160,15 +179,74 @@ function cutPieces(hf, i0, j0, i1, j1) {
     if (h1 - l1 > SLIT) fill.push(a, b, c);
     if (h0 - l0 > SLIT) fill.push(a, c, d);
   };
+  /** One convex piece of a cell, on its half's own plane (the diagonal belongs to both), with its own normal. */
+  const piece = (poly, h, o, half, ci, cj, tris) => {
+    const nx = half ? h[o + 2] - h[o + 3] : h[o] - h[o + 1], nz = half ? h[o + 1] - h[o + 3] : h[o] - h[o + 2], l = Math.hypot(nx, res, nz);
+    const ids = poly.map((p) => {
+      const y = half ? h[o + 3] + (h[o + 2] - h[o + 3]) * (1 - p[0]) + (h[o + 1] - h[o + 3]) * (1 - p[1])
+        : h[o] + (h[o + 1] - h[o]) * p[0] + (h[o + 2] - h[o]) * p[1];
+      return vertex(ci + p[0], y, cj + p[1], nx / l, res / l, nz / l);
+    });
+    for (let q = 1; q + 1 < ids.length; q++) {
+      const [a, b, c] = [poly[0], poly[q], poly[q + 1]], A = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
+      if (A > SLIVER) tris.push(ids[0], ids[q], ids[q + 1]); else if (A < -SLIVER) tris.push(ids[0], ids[q + 1], ids[q]);
+    }
+  };
+  /** What is left of a cell beside a stair: convex pieces, each with the corner heights of its side. */
+  const kept = new Map(), pieces = (k) => {
+    if (!kept.has(k)) { const P = []; pits.faces(k, (poly, h, half) => P.push({ poly, h, half })); kept.set(k, P); }
+    return kept.get(k);
+  };
+  /** The stretches [from t, to t, corner heights] of the edge p–r on which pieces of the cell (di, dj) further lie. */
+  const shared = (p, r, P, di, dj) => {
+    const out = [], x = r[0] - p[0], z = r[1] - p[1], l = Math.hypot(x, z); if (l < 1e-6) return out;
+    for (const { poly, h } of P) for (let q = 0; q < poly.length; q++) {
+      const a = poly[q], b = poly[(q + 1) % poly.length], at = (v) => [((v[0] + di - p[0]) * x + (v[1] + dj - p[1]) * z) / (l * l), ((v[1] + dj - p[1]) * x - (v[0] + di - p[0]) * z) / l];
+      const [s, m] = at(a), [t, n] = at(b); if (Math.abs(m) > 1e-4 || Math.abs(n) > 1e-4 || t > s) continue;   // (runs the other way round)
+      const u = Math.max(0, t), v = Math.min(1, s); if ((v - u) * l > 1e-3) out.push([u, v, h]);
+    }
+    return out;
+  };
   /** Height of cell k's surface on the edge p–r at t, on the piece the edge has at tm. */
   const onEdge = (cell, k, p, r, t, tm) => {
     const fx = p[0] + (r[0] - p[0]) * t, fz = p[1] + (r[1] - p[1]) * t;
+    if (!cell && pits?.cells.has(k)) { // beside a stair: on the level of its side
+      const mx = p[0] + (r[0] - p[0]) * tm, mz = p[1] + (r[1] - p[1]) * tm, i = k % cols, j = (k - i) / cols;
+      return planeHeight(pits.corners(k, pits.cells.get(k), hf.x0 + (i + mx + (0.5 - mx) * 0.02) * res, hf.z0 + (j + mz + (0.5 - mz) * 0.02) * res), 0, fx, fz);
+    }
     if (!cell) return planeHeight([data[k], data[k + 1], data[k + cols], data[k + cols + 1]], 0, fx, fz);
     const o = cell.H[maskOf(cell.L, cell.n, p[0] + (r[0] - p[0]) * tm, p[1] + (r[1] - p[1]) * tm)];
     return planeHeight(cell.h, Math.max(o, 0), fx, fz);
   };
   for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-    const k = j * cols + i;
+    const k = j * cols + i, pit = pits?.cells.get(k);
+    if (pit && cuts.index[k] < 2) { // beside a stair: what is left of the cell, on its own side's level
+      const tris = [], P = pieces(k);
+      for (const { poly, h, half } of P) {
+        piece(poly, h, 0, half, i - i0, j - j0, tris);
+        // a step to the piece of ground on the other side of an edge is closed
+        for (let q = 0; q < poly.length; q++) {
+          const p = poly[q], r = poly[(q + 1) % poly.length], e = p[0] === 0 && r[0] === 0 ? 1 : p[0] === 1 && r[0] === 1 ? 3 : p[1] === 0 && r[1] === 0 ? 0 : p[1] === 1 && r[1] === 1 ? 2 : -1;
+          const di = e < 0 ? 0 : EDGES[e][2], dj = e < 0 ? 0 : EDGES[e][3], nk = k + dj * cols + di;
+          if (i + di < 0 || j + dj < 0 || i + di >= cols - 1 || j + dj >= rows - 1 || cuts.index[nk] > 1) continue;
+          const plain = !pits.cells.has(nk), over = plain ? [[0, 1, [data[nk], data[nk + 1], data[nk + cols], data[nk + cols + 1]]]] : shared(p, r, pieces(nk), di, dj);
+          let nx = di, nz = dj;
+          if (e < 0) { const l = Math.hypot(r[0] - p[0], r[1] - p[1]); if (l < 1e-6) continue; nx = (r[1] - p[1]) / l; nz = -(r[0] - p[0]) / l; if (nx * (poly[0][0] + poly[1][0] + poly[2][0] - 3 * p[0]) + nz * (poly[0][1] + poly[1][1] + poly[2][1] - 3 * p[1]) > 0) { nx = -nx; nz = -nz; } }
+          for (const [t0, t1, g] of over) {
+            const X = (t) => p[0] + (r[0] - p[0]) * t, Z = (t) => p[1] + (r[1] - p[1]) * t, own = (t) => planeHeight(h, 0, X(t), Z(t)), other = (t) => planeHeight(g, 0, X(t) - di, Z(t) - dj);
+            const A = own(t0), B = own(t1), C = other(t0), D = other(t1), d0 = A - C, d1 = B - D;
+            if (Math.max(Math.abs(d0), Math.abs(d1)) < SLIT) continue;
+            const part = (ta, ya, za, tb, yb, zb) => { // this piece's profile y, the other's z; of two beside a stair the higher one draws it
+              const s = ya + yb > za + zb ? 1 : -1;
+              if (s > 0 || plain) wall(i - i0 + X(ta), j - j0 + Z(ta), Math.min(ya, za), Math.max(ya, za), i - i0 + X(tb), j - j0 + Z(tb), Math.min(yb, zb), Math.max(yb, zb), nx * s, nz * s);
+            };
+            if (d0 * d1 < -1e-6) { const f = d0 / (d0 - d1), t = t0 + (t1 - t0) * f, y = A + (B - A) * f; part(t0, A, C, t, y, y); part(t, y, y, t1, B, D); } else part(t0, A, C, t1, B, D);
+          }
+        }
+      }
+      cells.set((j - j0) * (i1 - i0) + i - i0, tris);
+      continue;
+    }
     if (cuts.index[k] === 0) continue;
     if (cuts.index[k] === 1) { // a steep plain cell beside a cut: its own normals, so its neighbours stay flat
       const steep = [0.2, 0.8].map((f) => { hf.faceNormal(i, j, f, f, nrm); return nrm.y < STEEP ? { ...nrm } : null; });
@@ -182,21 +260,11 @@ function cutPieces(hf, i0, j0, i1, j1) {
       continue;
     }
     const cell = cuts.cell(cuts.index[k] - 2), ci = i - i0, cj = j - j0, tris = [];
-    eachFace(cell, (poly, h, o, half) => {
-      let mx = 0, mz = 0;
-      for (const p of poly) { mx += p[0] / poly.length; mz += p[1] / poly.length; }
-      hf.faceNormal(i, j, mx, mz, nrm);
-      const ids = poly.map((p) => {
-        // on the half's own plane (the diagonal belongs to both)
-        const y = half ? h[o + 3] + (h[o + 2] - h[o + 3]) * (1 - p[0]) + (h[o + 1] - h[o + 3]) * (1 - p[1])
-          : h[o] + (h[o + 1] - h[o]) * p[0] + (h[o + 2] - h[o]) * p[1];
-        return vertex(ci + p[0], y, cj + p[1], nrm.x, nrm.y, nrm.z);
-      });
-      for (let q = 1; q + 1 < ids.length; q++) {
-        const [a, b, c] = [poly[0], poly[q], poly[q + 1]];
-        if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 1e-7) tris.push(ids[0], ids[q], ids[q + 1]);
-      }
-    });
+    if (pit) {
+      const own = [];
+      eachFace(cell, (p, h, o, half) => own.push({ p, h: h.slice(o, o + 4), half }));
+      pits.faces(k, (poly, h, half) => piece(poly, h, 0, half, ci, cj, tris), own);
+    } else eachFace(cell, (poly, h, o, half) => piece(poly, h, o, half, ci, cj, tris));
     cells.set(cj * (i1 - i0) + ci, tris);
     const R = risers(cell);
     for (let q = 0; q < R.length; q += 10) wall(ci + R[q], cj + R[q + 1], R[q + 2], R[q + 3], ci + R[q + 4], cj + R[q + 5], R[q + 6], R[q + 7], R[q + 8], R[q + 9]);
@@ -207,13 +275,16 @@ function cutPieces(hf, i0, j0, i1, j1) {
       if (other && e > 1) continue; // that cell closes the shared edge
       const p = CORNERS[c0], r = CORNERS[c1], q0 = [p[0] - di, p[1] - dj], q1 = [r[0] - di, r[1] - dj];
       const ts = edgeCuts(cell, p, r, [0, 1]);
+      const beside = !other && pits?.cells.has(nk) ? [...shared(p, r, pieces(nk), di, dj), ...shared(r, p, pieces(nk), di, dj).map(([u, v, h]) => [1 - v, 1 - u, h])] : [];
       if (other) edgeCuts(other, q0, q1, ts);
+      else for (const [u, v] of beside) ts.push(u, v);
       ts.sort((a, b) => a - b);
       for (let n = 0; n + 1 < ts.length; n++) {
         const t0 = ts[n], t1 = ts[n + 1], tm = (t0 + t1) / 2;
         if (t1 - t0 < 1e-3) continue;
         const a0 = onEdge(cell, k, p, r, t0, tm), a1 = onEdge(cell, k, p, r, t1, tm);
-        const b0 = onEdge(other, nk, q0, q1, t0, tm), b1 = onEdge(other, nk, q0, q1, t1, tm);
+        const g = beside.find(([u, v]) => u <= tm && v >= tm)?.[2];   // (the very piece that lies there beside a stair)
+        const [b0, b1] = [t0, t1].map((t) => (g ? planeHeight(g, 0, q0[0] + (q1[0] - q0[0]) * t, q0[1] + (q1[1] - q0[1]) * t) : onEdge(other, nk, q0, q1, t, tm)));
         const d0 = a0 - b0, d1 = a1 - b1;
         if (Math.max(Math.abs(d0), Math.abs(d1)) < SLIT) continue;
         const X = (t) => ci + p[0] + (r[0] - p[0]) * t, Z = (t) => cj + p[1] + (r[1] - p[1]) * t;
@@ -283,7 +354,7 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
 
   const gridV = nx * nz;
   const skirtV = skirts ? 2 * (nx + nz) : 0;
-  const cut = step === 1 && hf.cuts && opts.cuts !== false ? cutPieces(hf, i0, j0, i1, j1) : null;
+  const cut = step === 1 && (hf.cuts || hf.pits) && opts.cuts !== false ? cutPieces(hf, i0, j0, i1, j1) : null;
   const vCount = gridV + skirtV + (cut ? cut.nv : 0);
   const positions = new Float32Array(vCount * 3);
   const normals = new Float32Array(vCount * 3);
@@ -313,7 +384,7 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
       if (lakeV) {
         normals[k * 3] = 0; normals[k * 3 + 1] = 1; normals[k * 3 + 2] = 0;
       } else {
-        if (cut && (hf.cutIndex[j * cols + i] || (i && hf.cutIndex[j * cols + i - 1]) || (j && hf.cutIndex[(j - 1) * cols + i]))
+        if (cut && hf.cutIndex && (hf.cutIndex[j * cols + i] || (i && hf.cutIndex[j * cols + i - 1]) || (j && hf.cutIndex[(j - 1) * cols + i]))
           && cutVertexNormal(hf, i, j, nrm)) {
           normals[k * 3] = nrm.x; normals[k * 3 + 1] = nrm.y; normals[k * 3 + 2] = nrm.z;
           uvs[k * 2] = (x - rect.x0) / rw;
@@ -344,7 +415,10 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
     for (let c = 0; c < nx - 1; c++) {
       if (cut) {
         const t = cut.cells.get(r * (nx - 1) + c);
-        if (t && t.length >= 6) { for (let q = 0; q < 6; q++) indices[p++] = cutBase + t[q]; continue; }
+        if (t && (t.length >= 6 || hf.pits?.cells.has((j0 + r) * cols + i0 + c))) { // (a stair may leave less than two: triangles of no area)
+          for (let q = 0; q < 6; q++) indices[p++] = q < t.length ? cutBase + t[q] : 0;
+          continue;
+        }
       }
       const A = r * nx + c, B = A + 1, C = A + nx, D = C + 1;
       indices[p++] = A; indices[p++] = C; indices[p++] = B;
@@ -356,12 +430,19 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
     let v = gridV;
     // edge: list of top vertex indices in increasing x / z; outwardFlip picks winding so the
     // skirt faces away from the chunk (north/east: as-is, south/west: flipped).
-    // stepped(k): a wall crosses the edge between tops k and k + 1
+    // stepped(k): a wall or a stair's opening (w19) crosses the edge between tops k and k + 1
     const addSkirt = (tops, flip, i, j, di, dj) => {
       const base = v;
       const stepped = (k) => {
-        const q = (j + k * dj) * cols + i + k * di, side = di ? (j ? hf.cutIndex[q - cols] : 0) : (i ? hf.cutIndex[q - 1] : 0);
-        return (hf.cutIndex[q] > 1 || side > 1) && Math.abs(d[q] - d[q + (di ? 1 : cols)]) > 0.3;
+        if (!hf.cutIndex) return false;
+        const q = (j + k * dj) * cols + i + k * di, o = di ? (j ? q - cols : q) : (i ? q - 1 : q), pits = hf.pits?.cells;
+        if (!(hf.cutIndex[q] > 1 || hf.cutIndex[o] > 1 || pits?.has(q) || pits?.has(o))) return false;
+        const a = d[q], b = d[q + (di ? 1 : cols)];
+        if (Math.abs(a - b) > 0.3) return true;
+        return cut && [0.25, 0.5, 0.75].some((f) => { // (w19) ... or the ground between two corners of one level is a pit
+          const x = hf.x0 + (i + (k + f) * di) * res, z = hf.z0 + (j + (k + f) * dj) * res, y = a + (b - a) * f - 0.1;
+          return hf.getHeight(x - 0.02 * dj, z - 0.02 * di) < y || hf.getHeight(x + 0.02 * dj, z + 0.02 * di) < y;
+        }) && 'pit';
       };
       for (const t of tops) {
         positions[v * 3] = positions[t * 3];
@@ -373,9 +454,10 @@ export function buildChunkArrays(hf, cx, cz, step = 1, opts = {}) {
       }
       for (let k = 0; k < tops.length - 1; k++) {
         const t0 = tops[k], t1 = tops[k + 1], b0 = base + k, b1 = base + k + 1;
-        if (cut && stepped(k)) {
+        const step = cut && stepped(k);
+        if (step) {
           const [low, far] = positions[t0 * 3 + 1] < positions[t1 * 3 + 1] ? [t0, b1] : [t1, b0], Y = positions[low * 3 + 1];
-          const fits = positions[far * 3 + 1] <= Y; // (else nothing: six indices of no area)
+          const fits = step !== 'pit' && positions[far * 3 + 1] <= Y; // (else nothing: six indices of no area)
           indices[p++] = low; indices[p++] = fits ? (flip ? b0 : b1) : low; indices[p++] = fits ? (flip ? b1 : b0) : low;
           indices[p++] = low; indices[p++] = low; indices[p++] = low;
         } else if (!flip) {

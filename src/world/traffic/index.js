@@ -9,24 +9,28 @@
 // real stops with doors open, and (trolleybuses) keep their poles on the overhead wires.
 // Cars and buses obey the props layer's traffic lights (props/signals.js: same heads, junction grouping and
 // cycle on ctx.time). Parked + moving vehicles cast shadows into the near cascades only (SHADOW_NEAR_LAYER).
-// Close-up buses (LOD 0/1) sample a drawn detail texture: panel seams + grime, interior behind the glass.
+// Eleven car bodies (cars.js) and three buses (bus.js). Close-up buses (LOD 0/1) sample a drawn texture (bus-texture.js):
+// seams + grime, bumpers, the interior behind the glass. Per vehicle only its matrix and one colour change: the colour
+// carries the paint, the lamps that are lit (STATE_*) and, for buses, the bend of the bellows, wheel angle and steering.
 // API for other layers: busesNear(x, z, r) -> [{ x, z, heading, line, to, stopped, doorsOpen, doors: [{ x, z }] }].
 // Data (public/data/traffic/, ~400 kB) is fetched after `ready`; models are generated procedurally
 // (models.js) across a few frames. Simulation: sim.js (Node-safe). Colliders for parked cars: colliders.js.
 import { buildBayGeometry, createBayTexture } from './bays.js';
-import { NETWORK_FILE, PARKED_FILE, LINES_FILE, TYPES, BUS, BUS_SOLO, BUS_SECTIONS, POLE_BASE, COLOURS, PLATE_UV, isBus, parseNetwork, parseParked, parseLines } from './format.js';
-import { vehicleMesh, busMesh, poleMesh, wheelMesh, wheelMatrices } from './models.js';
-import { createVehicleMaterial, createPlateTexture, createDisplayTexture, createBusDetailTexture, STATE_PARKED, STATE_DRIVING, STATE_BRAKING } from './material.js';
-import { createTraffic, busDoors } from './sim.js';
+import { NETWORK_FILE, PARKED_FILE, LINES_FILE, TYPES, BUS, BUS_SOLO, BUS_SECTIONS, BELLOWS, POLE_BASE, COLOURS, PLATE_UV, CARS, isBus, parseNetwork, parseParked, dressParked, parseLines } from './format.js';
+import { vehicleMesh, busMesh, poleMesh, wheelMesh, wheelMatrices, wheelKind } from './models.js';
+import { createVehicleMaterial, createPlateTexture, createDisplayTexture, STATE_PARKED, STATE_DRIVING, STATE_BRAKING, STATE_LEFT, STATE_RIGHT, STATE_ROW } from './material.js';
+import { createBusDetailTexture } from './bus-texture.js';
+import { createTraffic, busDoors, indicator } from './sim.js';
 import { vehicleState, junctions as signalJunctions } from '../props/signals.js';
 import { parseProps, PROPS_FILE } from '../props/format.js';
-import { slice } from '../../core/slice.js';
+import { run, slice } from '../../core/slice.js';
+import { pieces, runSteps } from '../../core/tiles.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { WIRES_FILE, parseWires, createWireMeshes } from './wires.js';
 import { mouthField } from '../roads/build.js';
+import { streetGround } from '../roads/drape.js';
 
 const LOD0 = 28, LOD1 = 110, PARKED_FAR = 420, MOVING_FAR = 480;
-const CAR_TYPES = 5;
 
 function toGeometry(THREE, m) {
   const d = m.build();
@@ -64,7 +68,7 @@ export default {
 
     function setShadows(on) {
       for (const m of [parkedMesh, movingMesh]) if (m) { m.castShadow = !!on; m.receiveShadow = !!on; }
-      if (wireSet) { wireSet.poles.castShadow = wireSet.poles.receiveShadow = !!on; wireSet.wires.receiveShadow = !!on; }
+      if (wireSet) { for (const m of wireSet.poles.children) m.castShadow = m.receiveShadow = !!on; for (const m of wireSet.wires.children) m.receiveShadow = !!on; }
     }
     const offQuality = ctx.events?.on?.('quality', (q2) => setShadows(q2?.shadows));
 
@@ -96,8 +100,8 @@ export default {
       state.busTexMs = Math.round(performance.now() - tTex);
       material = createVehicleMaterial(THREE, plate, display, busTex);
       // ---- geometries (a few per frame so no frame blocks for long)
-      geos = { car: [], bus: {}, wheel: null };
-      for (let t = 0; t < CAR_TYPES; t++) {
+      geos = { car: {}, bus: {}, wheel: [] };         // car: by type id
+      for (const t of CARS) {
         geos.car[t] = {};
         geos.car[t].l0 = toGeometry(THREE, vehicleMesh(t, 0, { wheels: true }));
         await slice();
@@ -126,21 +130,21 @@ export default {
         await slice();
       }
       geos.pole = toGeometry(THREE, poleMesh());
-      geos.wheel = toGeometry(THREE, wheelMesh(0));
+      for (const kind of [0, 1, 2, 3]) { geos.wheel[kind] = toGeometry(THREE, wheelMesh(0, { kind })); await slice(); }
       await slice();
       // ---- parked cars
-      parked = parseParked(parkedJson);
+      parked = dressParked(parseParked(parkedJson));
       // the ground the roads layer drapes on: in front of the through-tunnel mouths (Barre, Fraisse, Ouchy) the
       // heightfield cell straddles the headwall (Barre: +5 m in the last 2.5 m); roads caps it at the portal grade
       // (render.json `mouths`), so cars on the approach links stay on the drawn asphalt (QA oldtown-w12-01)
       const hf = mouthField(ctx.heightfield, roadsRender?.mouths, roadsRender?.lips);
-      const all = [...geos.car.flatMap((g) => [g.l0, g.l1, g.l2])];
+      const all = [...Object.values(geos.car).flatMap((g) => [g.l0, g.l1, g.l2])];
       const sizeOf = (list) => list.reduce((a, g) => [a[0] + g.attributes.position.count, a[1] + g.index.count], [0, 0]);
       let [nv, ni] = sizeOf(all);
       parkedMesh = new THREE.BatchedMesh(Math.max(1, parked.length), nv, ni, material);
       parkedMesh.name = 'traffic:parked';
       parkedMesh.sortObjects = false;
-      const pid = geos.car.map((g) => ({ l0: parkedMesh.addGeometry(g.l0), l1: parkedMesh.addGeometry(g.l1), l2: parkedMesh.addGeometry(g.l2) }));
+      const pid = Object.fromEntries(Object.entries(geos.car).map(([t, g]) => [t, { l0: parkedMesh.addGeometry(g.l0), l1: parkedMesh.addGeometry(g.l1), l2: parkedMesh.addGeometry(g.l2) }]));
       parkedLod = new Int8Array(parked.length).fill(-1);
       for (let i = 0; i < parked.length; i++) {
         const c = parked[i], T = TYPES[c.type];
@@ -154,7 +158,7 @@ export default {
         const id = parkedMesh.addInstance(pid[c.type].l2);
         parkedMesh.setMatrixAt(id, m4);
         const C = COLOURS[c.colour] ?? COLOURS[0];
-        parkedMesh.setColorAt(id, col.set(C.rgb[0] + 2 * C.metal, C.rgb[1], C.rgb[2], STATE_PARKED + 2 * (i % PLATE_UV.rows))); // + plate number variant
+        parkedMesh.setColorAt(id, col.set(C.rgb[0] + 2 * C.metal, C.rgb[1], C.rgb[2], STATE_PARKED + STATE_ROW * (i % PLATE_UV.rows))); // + plate number variant
         parkedMesh.setVisibleAt(id, false);
         parkedMats.push(c);
         c.id = id; c.y = y;
@@ -186,13 +190,13 @@ export default {
       const net = parseNetwork(netJson);
       const maxCars = ctx.quality?.preset === 'low' ? 80 : 150;
       sim = createTraffic(net, {
-        seed: 11, maxCars, maxBuses: ctx.quality?.preset === 'low' ? 10 : 22, lines, heightAt: (x, z) => hf.getHeight(x, z),
+        seed: 11, maxCars, maxBuses: ctx.quality?.preset === 'low' ? 10 : 22, lines, heightAt: (x, z) => hf.getHeight(x, z), roadAt: streetGround(hf),
         // the props layer's lamps run on ctx.time: same heads, same junction grouping, same clock
         signals, signalState: vehicleState, signalTime: () => ctx.time ?? 0,
       });
       await slice();
       state.signalLanes = sim.stats.signalLanes;
-      const mvList = [...geos.car.flatMap((g) => [g.l0n, g.l1, g.l2]), ...Object.values(geos.bus), geos.wheel, geos.pole];
+      const mvList = [...Object.values(geos.car).flatMap((g) => [g.l0n, g.l1, g.l2]), ...Object.values(geos.bus), ...geos.wheel, geos.pole];
       [nv, ni] = sizeOf(mvList);
       const nSlots = maxCars + 8;
       movingMesh = new THREE.BatchedMesh(nSlots * 5 + 16, nv, ni, material);
@@ -200,15 +204,15 @@ export default {
       movingMesh.sortObjects = false;
       movingMesh.frustumCulled = false; // instances move every frame: per-instance culling only (no stale whole-mesh sphere)
       const mid = {
-        car: geos.car.map((g) => ({ l0: movingMesh.addGeometry(g.l0n), l1: movingMesh.addGeometry(g.l1), l2: movingMesh.addGeometry(g.l2) })),
+        car: Object.fromEntries(Object.entries(geos.car).map(([t, g]) => [t, { l0: movingMesh.addGeometry(g.l0n), l1: movingMesh.addGeometry(g.l1), l2: movingMesh.addGeometry(g.l2) }])),
         bus: Object.fromEntries(Object.entries(geos.bus).map(([k, g]) => [k, movingMesh.addGeometry(g)])),
-        wheel: movingMesh.addGeometry(geos.wheel),
+        wheel: geos.wheel.map((g) => movingMesh.addGeometry(g)),
         pole: movingMesh.addGeometry(geos.pole),
       };
       movingMesh.userData.ids = mid;
       for (let s = 0; s < nSlots; s++) {
         const body = movingMesh.addInstance(mid.car[0].l2);
-        const extra = [0, 1, 2, 3].map(() => movingMesh.addInstance(mid.wheel));
+        const extra = [0, 1, 2, 3].map(() => movingMesh.addInstance(mid.wheel[0]));
         for (const id of [body, ...extra]) movingMesh.setVisibleAt(id, false);
         slotList.push({ body, extra, car: null, lod: -1, kind: '' });
       }
@@ -223,6 +227,7 @@ export default {
         const tw = performance.now();
         const wd = parseWires(wiresJson);
         wireSet = createWireMeshes(THREE, wd);
+        for (const k of ['wires', 'poles']) wireSet[k] = pieces(THREE, wireSet[k], await run(runSteps(THREE, wireSet[k].geometry, 800)));
         wireGrid = buildWireGrid(wd);
         root.add(wireSet.wires, wireSet.poles);
         state.wires = { tris: wireSet.tris, poleTris: wireSet.poleTris, ms: Math.round(performance.now() - tw) };
@@ -275,7 +280,8 @@ export default {
     }
 
     let rider = null;
-    function updateMoving(cam) {
+    function updateMoving(cam, dt) {
+      const ease = Math.min(1, dt * 7), time = ctx.time ?? 0;
       const ids = movingMesh.userData.ids;
       const live = new Set();
       for (const car of sim.cars) {
@@ -291,13 +297,14 @@ export default {
           S.paint = [C.rgb[0] + 2 * C.metal, C.rgb[1], C.rgb[2]];
           S.row = car.id % PLATE_UV.rows; // cars: plate number variant (buses: display row)
           if (car.bus) { S.paint = [0.8, 0.81, 0.82]; S.row = car.route?.run.line.displayRow ?? 0; S.tips = null; }
-          S.state = -1; S.open = false;
+          S.state = -1; S.open = false; S.dive = S.lean = 0; S.steer = car.steer || 0;
         }
         const S = slotList[si];
         const d = Math.hypot(car.x - cam.x, car.y - cam.y, car.z - cam.z);
         // hidden while it stands between the chase camera and the rider, or the rider is inside it
         const lod = occludesRider(car, cam, rider) ? 3 : d < LOD0 ? 0 : d < LOD1 ? 1 : d < MOVING_FAR ? 2 : 3;
-        const st = car.braking ? STATE_BRAKING : STATE_DRIVING;
+        const side = lod <= 1 && (time * 1.5 + car.id * 0.37) % 1 < 0.5 ? indicator(car) : 0;
+        const st = STATE_DRIVING + (car.braking ? STATE_BRAKING : 0) + (side < 0 ? STATE_LEFT : side > 0 ? STATE_RIGHT : 0);
         const open = !!(car.bus && car.doors && lod <= 1);
         let recolour = st !== S.state;
         if (lod !== S.lod || open !== S.open) {
@@ -318,24 +325,43 @@ export default {
           } else {
             movingMesh.setVisibleAt(S.body, true);
             movingMesh.setGeometryIdAt(S.body, ids.car[car.type][`l${lod}`]);
-            for (const w of S.extra) { movingMesh.setVisibleAt(w, lod === 0); movingMesh.setGeometryIdAt(w, ids.wheel); }
+            for (const w of S.extra) { movingMesh.setVisibleAt(w, lod === 0); movingMesh.setGeometryIdAt(w, ids.wheel[wheelKind(car.type)]); }
           }
           S.lod = lod; S.open = open;
         }
         if (recolour) {
-          col.set(S.paint[0], S.paint[1], S.paint[2], st + 2 * S.row);
+          col.set(S.paint[0], S.paint[1], S.paint[2], st + STATE_ROW * S.row);
           movingMesh.setColorAt(S.body, col);
-          if (car.bus) for (const w of S.extra) movingMesh.setColorAt(w, col);
+          if (car.bus) { for (const w of S.extra) movingMesh.setColorAt(w, col); S.bend = null; }
           S.state = st;
         }
         if (lod === 3) continue;
         e.set(car.pitch, -car.heading, car.roll, 'YXZ');
         q.setFromEuler(e);
         m4.compose(vp.set(car.x, car.y, car.z), q, vs.set(1, 1, 1));
-        movingMesh.setMatrixAt(S.body, m4);
+        if (lod <= 1) S.steer += ((car.steer || 0) - S.steer) * ease;
+        if (lod === 0 && !car.bus) {
+          // the body on its springs: the nose dips when braking, the outer side in a bend; the wheels stay on the road
+          S.dive += (Math.max(-0.028, Math.min(0.016, car.a * 0.007)) - S.dive) * ease;
+          S.lean += (Math.max(-0.03, Math.min(0.03, (car.v * car.v * Math.tan(S.steer) * 0.008) / car.T.WB)) - S.lean) * ease;
+          e.set(car.pitch + S.dive, -car.heading, car.roll + S.lean, 'YXZ');
+          movingMesh.setMatrixAt(S.body, m4b.compose(vp, q.setFromEuler(e), vs));
+        } else movingMesh.setMatrixAt(S.body, m4);
         if (car.bus) {
+          const bend = (S.bend ??= [9, 9, 9, 9]);
+          const roll = lod <= 1 ? 10 + (car.wheelRot % (2 * Math.PI)) : 10;
+          const moved = roll !== S.roll || S.bend[0] === 9;           // near: the wheels turn (material.js code 10)
+          S.roll = roll;
+          if (!car.secs.length) bend[0] = 0;
+          if (moved) movingMesh.setColorAt(S.body, col.set(roll, 10, 10 + (lod <= 1 ? S.steer : 0), st + STATE_ROW * S.row));
           car.secs.forEach((o, k) => {
             if (k > 1) return;
+            // how the section ahead stands to this one: the bellows between them follow it (material.js code 9)
+            const a = k ? car.secs[k - 1] : car, yaw = Math.atan2(Math.sin((a.h ?? a.heading) - o.h), Math.cos((a.h ?? a.heading) - o.h)), pit = (a.p ?? a.pitch) - o.p;
+            if (moved || Math.abs(yaw - bend[2 * k]) > 0.003 || Math.abs(pit - bend[2 * k + 1]) > 0.003) {
+              bend[2 * k] = yaw; bend[2 * k + 1] = pit;
+              movingMesh.setColorAt(S.extra[k], col.set(roll, 10 + pit, 10 + yaw, st + STATE_ROW * S.row));
+            }
             e.set(o.p, -o.h, o.r || 0, 'YXZ');
             q.setFromEuler(e);
             m4b.compose(vp.set(o.x, o.y, o.z), q, vs.set(1, 1, 1));
@@ -350,7 +376,7 @@ export default {
             const L = W[k];
             tmpM.copy(L);
             tmpM.setPosition(0, 0, 0);
-            steerM.makeRotationY(k < 2 ? -car.steer : 0);
+            steerM.makeRotationY(k < 2 ? -S.steer : 0);
             wheelM.copy(steerM).multiply(rotM).multiply(tmpM);
             wheelM.elements[12] = L.elements[12]; wheelM.elements[13] = L.elements[13]; wheelM.elements[14] = L.elements[14];
             movingMesh.setMatrixAt(S.extra[k], tmpM.multiplyMatrices(m4, wheelM));
@@ -474,36 +500,44 @@ export default {
       return out;
     }
 
-    /** debug / QA: a row of every vehicle type (LOD lod) at (x, z), facing heading; returns the camera target */
-    function showroom(x, z, heading = 0, lod = 0, colours = [5, 0, 2, 6, 7, 3]) {
+    /**
+     * debug / QA: vehicles side by side at (x, z), facing heading: list = type ids (default: every car body and one bus),
+     * opts: lod, colours, bend (rad, between the bus sections), state (STATE_* bits), gap. Returns the places [{ x, z, type }].
+     */
+    function showroom(x, z, heading = 0, { list = [...CARS, BUS], lod = 0, colours = [5, 0, 2, 6, 7, 3, 4, 1], bend = 0, state: bits = STATE_DRIVING, gap = 1.6 } = {}) {
       if (!state.ready) return null;
-      const list = [...geos.car.map((g) => g[`l${lod}`]), geos.bus[`${BUS}:0:${lod}`], geos.bus[`${BUS}:1:${lod}`]];
-      const [nv, ni] = list.reduce((a, g) => [a[0] + g.attributes.position.count, a[1] + g.index.count], [0, 0]);
-      const bm = new THREE.BatchedMesh(16, nv, ni, material);
-      bm.name = 'traffic:showroom';
-      const gids = list.map((g) => bm.addGeometry(g));
+      const gs = new Map(), use = (k, g) => { if (!gs.has(k)) gs.set(k, g); return k; }, put = [], places = [];
       const sh = Math.sin(heading), ch = -Math.cos(heading), rx = -ch, rz = sh;
       let off = 0;
-      for (let t = 0; t < 6; t++) {
-        const T = TYPES[t];
-        const lat = off + T.W / 2;
-        off += T.W + 1.6;
-        const px = x + rx * lat, pz = z + rz * lat;
-        e.set(0, -heading, 0, 'YXZ'); q.setFromEuler(e);
-        const ids = t === BUS ? [gids[5], gids[6]] : [gids[t]];
-        ids.forEach((gid, k) => {
-          const id = bm.addInstance(gid);
-          const S0 = BUS_SECTIONS[BUS];
-          const f = k === 0 ? 0 : -((S0[0].axles[1] - S0[0].axles[0]) / 2 + S0[0].L - S0[0].axles[1] + 0.9 + S0[1].axles[0]);
-          m4.compose(vp.set(px + sh * f, ctx.heightfield.getHeight(px, pz), pz + ch * f), q, vs.set(1, 1, 1));
-          bm.setMatrixAt(id, m4);
-          const C = COLOURS[colours[t] ?? 0];
-          bm.setColorAt(id, col.set(t === BUS ? 0.86 : C.rgb[0] + 2 * C.metal, t === BUS ? 0.87 : C.rgb[1], t === BUS ? 0.87 : C.rgb[2], STATE_DRIVING + (t === BUS ? 0 : 2 * t)));
-        });
+      list.forEach((t, n) => {
+        const T = TYPES[t], lat = off + T.W / 2, C = COLOURS[colours[n % colours.length]];
+        off += T.W + gap;
+        let px = x + rx * lat, pz = z + rz * lat, h = heading;
+        const y = ctx.heightfield.getHeight(px, pz);
+        places.push({ x: px, z: pz, type: t });
+        if (!isBus(t)) { put.push([use(`c${t}`, geos.car[t][`l${lod}`]), px, y, pz, h, [C.rgb[0] + 2 * C.metal, C.rgb[1], C.rgb[2], bits + STATE_ROW * (n % PLATE_UV.rows)]]); return; }
+        const secs = BUS_SECTIONS[t];
+        put.push([use(`b${t}:0`, geos.bus[`${t}:0:${lod}`]), px, y, pz, h, [10, 10, 10 - bend, bits + STATE_ROW]]);
+        let back = secs[0].L - (secs[0].axles[0] + secs[0].axles[1]) / 2 + BELLOWS / 2;
+        for (let k = 1; k < secs.length; k++) {
+          px -= Math.sin(h) * back; pz += Math.cos(h) * back; h -= bend;
+          const to = BELLOWS / 2 + secs[k].axles[0];
+          px -= Math.sin(h) * to; pz += Math.cos(h) * to; back = secs[k].L - secs[k].axles[0] + BELLOWS / 2;
+          put.push([use(`b${t}:${k}`, geos.bus[`${t}:${k}:${lod}`]), px, y, pz, h, [10, 10, 10 + bend, bits + STATE_ROW]]);
+        }
+      });
+      const [nv, ni] = [...gs.values()].reduce((a, g) => [a[0] + g.attributes.position.count, a[1] + g.index.count], [0, 0]);
+      const bm = new THREE.BatchedMesh(put.length, nv, ni, material), gid = new Map([...gs].map(([k, g]) => [k, bm.addGeometry(g)]));
+      bm.name = 'traffic:showroom';
+      for (const [k, px, y, pz, h, c4] of put) {
+        const id = bm.addInstance(gid.get(k));
+        e.set(0, -h, 0, 'YXZ'); q.setFromEuler(e);
+        bm.setMatrixAt(id, m4.compose(vp.set(px, y, pz), q, vs.set(1, 1, 1)));
+        bm.setColorAt(id, col.set(...c4));
       }
       bm.castShadow = bm.receiveShadow = true;
       root.add(bm);
-      return { x: x + rx * off / 2, z: z + rz * off / 2 };
+      return places;
     }
 
     /** QA: instances and triangles submitted (before per-instance frustum culling), per mesh and LOD */
@@ -557,7 +591,7 @@ export default {
           const agl = Math.max(0, cam.y - c.heightfield.getHeight(cam.x, cam.z));
           sim.step(dt, { x: cam.x, z: cam.z, r: Math.min(460, 230 + agl * 1.3), cam: agl < 12 ? cam : null }, ps, visible, peopleNear(c, cam));
           rider = ps;
-          updateMoving(cam);
+          updateMoving(cam, dt);
         }
         const ms = performance.now() - t0;
         state.cpuMs = ms;
@@ -568,9 +602,9 @@ export default {
         offQuality?.();
         ctx.scene.remove(root);
         parkedMesh?.dispose(); movingMesh?.dispose();
-        if (geos) { for (const g of geos.car) for (const x of Object.values(g)) x.dispose(); for (const g of Object.values(geos.bus)) g.dispose(); geos.wheel.dispose(); geos.pole?.dispose(); }
+        if (geos) { for (const g of Object.values(geos.car)) for (const x of Object.values(g)) x.dispose(); for (const g of Object.values(geos.bus)) g.dispose(); for (const g of geos.wheel) g.dispose(); geos.pole?.dispose(); }
         material?.dispose(); plate?.dispose(); display?.texture.dispose(); busTex?.dispose();
-        if (wireSet) for (const m of [wireSet.wires, wireSet.poles]) { m.geometry.dispose(); m.material.dispose(); }
+        if (wireSet) for (const m of [...wireSet.wires.children, ...wireSet.poles.children]) { m.geometry.dispose(); m.material.dispose(); }
       },
     };
   },

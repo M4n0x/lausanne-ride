@@ -17,7 +17,7 @@ export default {
     let enabled = read();
     let ac = null, graph = null, engine = null, city = null, failed = false;
     let cpuAvg = 0, cpuMax = 0, frames = 0;
-    let pausedFor = 0, bellAt = -1e9;
+    let pausedAt = 0, bellAt = -1e9;
 
     // Must run inside a gesture handler (Safari); the graph itself waits for the end of loading.
     function unlock() {
@@ -78,14 +78,14 @@ export default {
         if (!ac || !enabled || ctx.state === 'loading' || ctx.state === 'warmup') return;
         build();
         if (ctx.state === 'paused') {
-          pausedFor += dt;
+          pausedAt ||= performance.now(); // no game time passes now
           if (ac.state === 'running') {
             engine.update(dt, ctx); // fade out…
-            if (pausedFor > 0.2) ac.suspend().catch(() => {}); // …then stop the audio thread
+            if (performance.now() - pausedAt > 200) ac.suspend().catch(() => {}); // …then stop the audio thread
           }
           return;
         }
-        pausedFor = 0;
+        pausedAt = 0;
         if (ac.state !== 'running') {
           if (!document.hidden) ac.resume().catch(() => {});
           return; // don't pile up one-shots on a frozen clock

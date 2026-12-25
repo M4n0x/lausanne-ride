@@ -5,6 +5,7 @@ import { buildMuseum, museumColliders } from './museum.js';
 import { buildHaldimand } from './haldimand.js';
 import { buildMcba, mcbaColliders } from './mcba.js';
 import { buildMudac, mudacColliders } from './mudac.js';
+import { buildThai, thaiColliders } from './thai.js';
 import { buildAnglaise, anglaisePlan, anglaiseButtresses, ANG } from './anglaise.js';
 
 /** Geometry of one site at one LOD ('near' | 'far'). ground(x, z) → terrain height. */
@@ -12,6 +13,7 @@ export function buildSite(site, lod, ground) {
   const kit = new Kit(MATS);
   if (site.key === 'museum') buildMuseum(kit, site, lod, ground);
   else if (site.key === 'haldimand') buildHaldimand(kit, site, lod);
+  else if (site.key === 'thai') buildThai(kit, site, lod);
   else if (site.key === 'anglaise') buildAnglaise(kit, site, lod);
   else if (site.key === 'mcba') buildMcba(kit, site, lod, ground);
   else if (site.key === 'mudac') buildMudac(kit, site, lod);
@@ -35,6 +37,7 @@ export function colliderShapes(data, ground) {
     if (site.key === 'museum') for (const c of museumColliders(site, ground)) out.push({ ...c, id: `hero-lakeside:museum:${c.id}` });
     if (site.key === 'mcba') for (const c of mcbaColliders(site, ground)) out.push({ ...c, id: `hero-lakeside:mcba:${c.id}` });
     if (site.key === 'mudac') for (const c of mudacColliders(site)) out.push({ ...c, id: `hero-lakeside:mudac:${c.id}` });
+    if (site.key === 'thai') for (const c of thaiColliders(site)) out.push({ ...c, id: `hero-lakeside:thai:${c.id}` });
     if (site.key === 'anglaise') {
       const LF = localFrame(site.frame.ox, site.frame.oz, site.frame.deg);
       out.push({ id: 'hero-lakeside:anglaise:plan', ring: anglaisePlan().flatMap(([a, b]) => LF.W(a, b)), yMin: ANG.base - 1, yMax: ANG.ridge });

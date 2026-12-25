@@ -1,0 +1,165 @@
+// The shore of the lake as measured (w19): what stands where. Shared by the drawn geometry (geometry.js), the ground the
+// rider stands on (colliders.js) and the tests. Node-safe. Data: public/data/shore/shore.json (pipeline/shore/).
+// Heights in the data are metres over the lake (data.lake).
+export const SHORE_FILE = 'shore/shore.json';
+export const LIP = 0.025;        // m: coping over the paving
+const RISE = 0.4;                // m: ... and at most this much where the 2 m grid is higher than the measured edge
+
+/** Frame of a deck: length L, unit axis t (a → b), n to its right, P(u, v) → [x, z], y(u) absolute. */
+export function deckFrame(d, lake) {
+  const dx = d.b[0] - d.a[0], dz = d.b[1] - d.a[1], L = Math.hypot(dx, dz), t = [dx / L, dz / L], n = [-t[1], t[0]];
+  return {
+    L, t, n, half: d.w / 2,
+    P: (u, v) => [d.a[0] + t[0] * u + n[0] * v, d.a[1] + t[1] * u + n[1] * v],
+    y: (u) => lake + d.ya + (d.yb - d.ya) * (u / L),
+    has: (x, z, m = 0) => { const u = (x - d.a[0]) * t[0] + (z - d.a[1]) * t[1], v = (x - d.a[0]) * n[0] + (z - d.a[1]) * n[1]; return u > -m && u < L + m && Math.abs(v) < d.w / 2 + m; },
+  };
+}
+
+/** Points of a shore's edge line: { x, z, y (absolute), nx, nz } with n towards the lake (right of the walk). */
+export function edgePoints(s, lake) {
+  const q = s.line, n = q.length / 3, out = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    const tx = q[b * 3] - q[a * 3], tz = q[b * 3 + 1] - q[a * 3 + 1], l = Math.hypot(tx, tz) || 1;
+    out.push({ x: q[i * 3], z: q[i * 3 + 1], y: lake + q[i * 3 + 2], nx: -tz / l, nz: tx / l });
+  }
+  return out;
+}
+
+/** The parapet along the quays (w19, report 67), 0.7 to 0.9 m high, as the laser has it: per run { w, high, pts: [{ x, z, top (absolute),
+ *  nx, nz }] } on its lake face. Between the runs: openings, with steps down to the water (layer `stairs`). */
+export const parapets = (data) => data.shores.filter((s) => s.wall).map((s) => ({
+  w: s.wall, high: s.high, pts: edgePoints({ line: s.face }, data.lake).map(({ y, ...p }) => ({ ...p, top: y })),
+}));
+
+/** Where (x, z) lies to the parapet: { d: metres to its lake face, v: metres to the lake's side of it (− = inland), x, z: the nearest point
+ *  of the face, nx, nz: towards the lake, run, past: beyond the run's end } or null when it is further than `reach`. */
+export function atParapet(runs, x, z, reach = 4) {
+  let best = null, d = reach;
+  for (const run of runs) for (let i = 0; i + 1 < run.pts.length; i++) {
+    const a = run.pts[i], b = run.pts[i + 1], ex = b.x - a.x, ez = b.z - a.z, L = Math.hypot(ex, ez), t = ((x - a.x) * ex + (z - a.z) * ez) / (L * L), u = Math.max(0, Math.min(1, t));
+    const qx = a.x + ex * u, qz = a.z + ez * u, e = Math.hypot(x - qx, z - qz);
+    if (e < d) { d = e; best = { d, v: ((x - qx) * -ez + (z - qz) * ex) / L, x: qx, z: qz, nx: -ez / L, nz: ex / L, run, past: (t < 0 && i === 0) || (t > 1 && i + 2 === run.pts.length) }; }
+  }
+  return best;
+}
+
+const BANK = 0.45;               // m: the stones in front of the parapet begin this far under the paving
+/** The parapet and its openings as one line the ground is cut along (src/world/walls/cut.js: a `drop` wall's top is 1 m over the ground
+ *  behind it, its base 0.4 m under the foot): level paving up to the wall, the bank and the steps in front of it. */
+export function quayCuts(data) {
+  const out = [];
+  let run = null;
+  for (const s of data.shores) {
+    if (!s.wall) continue;
+    const P = edgePoints(s, data.lake), l = run?.at(-1);
+    if (!l || Math.hypot(P[0].x - l.x, P[0].z - l.z) > 4) out.push((run = []));
+    for (const p of P) run.push({ x: p.x, z: p.z, y: p.y });
+  }
+  return out.map((R) => ({
+    id: 'shore:parapet', kind: 'drop', side: 1, open: null, pts: R.map(({ x, z, y }, i) => {
+      const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      return { x, z, yb: y - BANK - 0.4, yt: y + 1, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l, back: 3.3 };
+    }),
+  }));
+}
+
+/** The flush coping along the paving's edge: per point the height, over whatever ground lies under the slab. */
+export function copingPoints(s, lake, ground) {
+  if (!(s.cope > 0)) return [];
+  const P = edgePoints(s, lake);
+  const top = P.map((p) => {
+    let g = -Infinity;
+    for (const d of [0, 0.33, 0.67, 1]) g = Math.max(g, ground(p.x - p.nx * s.cope * d, p.z - p.nz * s.cope * d));
+    const back = ground(p.x - p.nx * (s.cope + 0.6), p.z - p.nz * (s.cope + 0.6));   // never a kerb over the paving that is drawn behind it
+    return Math.max(Math.min(p.y, back + 0.12), Math.min(p.y + RISE, g)) + LIP;
+  });
+  return P.map((p, i) => ({ ...p, top: Math.max(top[i], (top[Math.max(0, i - 1)] + 2 * top[i] + top[Math.min(P.length - 1, i + 1)]) / 4) }));
+}
+
+const hash = (a, b, c = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return s - Math.floor(s); };
+
+const WAY_CLEAR = 0.35;          // m from the edge of a walk to the middle of a stone
+
+/** Is (x, z) on one of the walks and steps along the banks (data.ways, w19)? */
+const onWalk = (ways, x, z) => ways.some(([a, b, c, d, half]) => {
+  const ex = c - a, ez = d - b, u = Math.max(0, Math.min(1, ((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez || 1)));
+  return Math.hypot(x - a - u * ex, z - b - u * ez) < half + WAY_CLEAR;
+});
+
+/** Blocks of stone on the banks: [{ x, y, z, r, seed }], y = where the middle of the block lies. */
+export function stones(data, ground) {
+  const out = [], frames = data.decks.map((d) => deckFrame(d, data.lake));
+  data.shores.forEach((s, k) => {
+    if (s.kind !== 'riprap') return;
+    const P = edgePoints(s, data.lake);
+    let along = 0;
+    for (let i = 0; i + 1 < P.length; i++) {
+      const a = P[i], b = P[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z);
+      for (; along < L; along += 0.82) {
+        const t = along / L, x0 = a.x + (b.x - a.x) * t, z0 = a.z + (b.z - a.z) * t, nx = a.nx + (b.nx - a.nx) * t, nz = a.nz + (b.nz - a.nz) * t;
+        const from = s.both ? -s.w / 2 : 0.45, to = s.both ? s.w / 2 : s.w + 0.5;
+        for (let d = from, j = 0; d <= to; d += 0.86, j++) {
+          const e = hash(x0, z0, j + k), f = hash(z0, x0, j + 9), x = x0 + nx * (d + (e - 0.5) * 0.5) - nz * (f - 0.5) * 0.7, z = z0 + nz * (d + (e - 0.5) * 0.5) + nx * (f - 0.5) * 0.7;
+          const g = ground(x, z);
+          if (!(g > data.lake - 0.95) || frames.some((q) => q.has(x, z, 0.3)) || onWalk(data.ways ?? [], x, z)) continue;
+          const r = 0.42 + 0.34 * hash(x, z, 3) * hash(z, x, 5) + (d > to * 0.6 ? 0.12 : 0);
+          // the first row stays under the coping, the others lie on the bank a third deep
+          let y = g + r * 0.22;
+          if (!s.both && d < 0.9) y = Math.min(y, a.y - r * 0.55);
+          if (y > data.lake + 2.6) continue;       // up in a garden, not on the bank
+          out.push({ x, y, z, r, seed: Math.floor(e * 9973) });
+        }
+      }
+      along -= L;
+    }
+  });
+  return out;
+}
+
+/** The steps of the long basin: per station { x, z, nx, nz (away from the water), top (absolute) }. */
+export function basinCurve(basin, lake) {
+  const c = basin.curve, out = [];
+  for (let i = 0; i < c.length; i += 5) out.push({ x: c[i], z: c[i + 1], nx: c[i + 2], nz: c[i + 3], top: lake + Math.max(c[i + 4], basin.water + 0.06) });
+  return out;
+}
+export const basinRing = (basin) => {
+  const ring = [];
+  for (let i = 0; i < basin.curve.length; i += 5) ring.push([basin.curve[i], basin.curve[i + 1]]);
+  for (let i = 2; i + 3 < basin.edge.length; i += 2) ring.push([basin.edge[i], basin.edge[i + 1]]);
+  return ring;
+};
+/** The basin with its steps, and `past` m of what comes behind them. (The steps end square: at both ends the line goes back to the water's edge.) */
+export const basinOutline = (basin, past = 0) => {
+  const ring = basinRing(basin), c = basin.curve, n = c.length / 5, W = basin.tread * basin.treads + past;
+  const back = Array.from({ length: n }, (_, i) => [c[5 * i] + c[5 * i + 2] * W, c[5 * i + 1] + c[5 * i + 3] * W]);
+  return [ring[0], ...back, ring[n - 1], ...ring.slice(n)];
+};
+/** The basin as an opening in the ground (src/world/stairs/pits.js). */
+export const basinPool = ({ basin: B, lake }) => ({ id: 'basin', water: lake + B.water, ring: basinRing(B), steps: basinCurve(B, lake), W: B.tread * B.treads });
+export const pairs = (flat) => { const r = []; for (let i = 0; i < flat.length; i += 2) r.push([flat[i], flat[i + 1]]); return r; };
+
+/** Height of the ground round a fountain's outline (its rim stands on the highest of it). */
+export function rimGround(f, ground) {
+  let g = -Infinity, lo = Infinity;
+  for (const [x, z] of pairs(f.ring)) { const y = ground(x, z); g = Math.max(g, y); lo = Math.min(lo, y); }
+  return { hi: Math.min(g, lo + 0.5), lo };
+}
+/** Steps from the paving down to a deck: [{ a, b, y, t, from, to }]. The bathing deck's are drawn on the photo; a low jetty gets its own, a deck's width, from where the bank ends. */
+export function deckSteps(d, lake, ground) {
+  const F = deckFrame(d, lake);
+  let a, b, g;
+  if (d.steps) {
+    [a, b] = d.steps;
+    g = Math.max(ground(a[0] - F.t[0] * 0.8, a[1] - F.t[1] * 0.8), ground(b[0] - F.t[0] * 0.8, b[1] - F.t[1] * 0.8));
+  } else {
+    const N = Math.floor((F.L * 0.55 + 1) / 0.25), bank = Array.from({ length: N + 1 }, (_, i) => ground(...F.P(i * 0.25 - 1, 0)));
+    g = Math.max(...bank);
+    if (g - F.y(0) < 0.35) return null;
+    const u = bank.findLastIndex((y) => y > g - 0.2) * 0.25 - 1;
+    a = F.P(u, -F.half); b = F.P(u, F.half);
+  }
+  const y0 = F.y(0), rise = Math.max(0, g - y0), n = Math.max(1, Math.round(rise / 0.17) - 1);
+  return Array.from({ length: n }, (_, i) => ({ a, b, t: F.t, y: y0 + (rise * (n - i)) / (n + 1), from: i * 0.32, to: (i + 1) * 0.32 }));
+}

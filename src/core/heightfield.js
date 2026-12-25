@@ -11,10 +11,13 @@
 import { CONFIG } from './config.js';
 import { loadBinary, loadJSON } from './assets.js';
 import { parseWalls, WALLS_FILE } from '../world/walls/format.js';
+import { parseFronts, FRONTS_FILE } from '../world/walls/fronts.js';
+import { Pits, STAIRS_FILE } from '../world/stairs/pits.js';
+import { SHORE_FILE, basinPool, quayCuts } from '../world/shore/layout.js';
 import { buildWallCuts, prepareWallCuts, cornerHeight, cutHeight, maskOf } from '../world/walls/cut.js';
 
 const NAN_BITS = 0x7fc00000; // a quiet NaN; 22 free bits
-const IS_NODE = typeof window === 'undefined';
+const IS_NODE = typeof window === 'undefined' && typeof WorkerGlobalScope === 'undefined'; // (a browser's worker has no window either)
 
 // ---- compact encoding (pipeline/terrain/encode_height.mjs writes it, meta.encoded describes it)
 // Lossless: per vertex the MED (LOCO-I) predictor from the west, north and north-west neighbours,
@@ -127,6 +130,7 @@ export class Heightfield {
     // that corner, so a cut cell always comes out as NaN. The NaN's low bits hold the cut cell's number.
     this.grid = heights;
     this.gridBits = null; // the same memory as Uint32
+    this.pits = null;     // openings of the stairs (src/world/stairs/pits.js) or null
   }
 
   /** Cut the grid along the retaining walls (also sets the vertices beside them to their side's level). */
@@ -140,18 +144,27 @@ export class Heightfield {
     return this;
   }
 
+  /** Open the ground where stairs and basins lie in it (after the wall cuts: a flight's ends take the level of the ground there). */
+  openStairs(json, pools = []) {
+    this.pits = null;
+    this.pits = new Pits(this, { ...json, pools });
+    return this;
+  }
+
   /**
    * Browser: the compact encoding (meta.encoded, ~1.1 MB instead of 3.75 MB) when it is present and
    * matches; otherwise height.bin. Node (tests, robot, pipelines): always height.bin, the source of truth.
    * `cuts: false` leaves the baked grid as it is.
    */
   static async load(path = 'terrain/', { cuts = true } = {}) {
-    const prepared = !cuts ? null : Promise.all([loadJSON(`${path}meta.json`), loadJSON(WALLS_FILE), loadJSON('metro/metro.json').catch(() => null)])
-      .then(([meta, json, metro]) => prepareWallCuts(meta, parseWalls(json), metro?.lines.flatMap((l) => l.tracks)))
+    const stairs = cuts ? loadJSON(STAIRS_FILE).catch(() => null) : null, shore = cuts ? loadJSON(SHORE_FILE).catch(() => null) : null;
+    const prepared = !cuts ? null : Promise.all([loadJSON(`${path}meta.json`), loadJSON(WALLS_FILE), loadJSON('metro/metro.json').catch(() => null), loadJSON(FRONTS_FILE).catch(() => null), shore])
+      .then(([meta, json, metro, fronts, sh]) => prepareWallCuts(meta, [...parseWalls(json), ...(sh ? quayCuts(sh) : [])], metro?.lines.flatMap((l) => l.tracks), parseFronts(fronts)))
       .catch((err) => { console.warn('[heightfield] no wall cuts', err); return null; });
     const hf = await Heightfield.loadGrid(path);
-    const p = await prepared;
-    return p ? hf.cutWalls(null, p) : hf;
+    const p = await prepared, st = await stairs, sh = await shore;
+    if (p) hf.cutWalls(null, p);
+    return st || sh ? hf.openStairs(st, sh ? [basinPool(sh)] : []) : hf;
   }
 
   static async loadGrid(path) {
@@ -203,6 +216,10 @@ export class Heightfield {
     const fx = gx - i;
     const fz = gz - j;
     const c = this.cols;
+    if (this.pits !== null && this.pits.tiles[(j >> 3) * this.pits.tw + (i >> 3)] !== 0) {
+      const y = this.pits.height(x, z, i, j, fx, fz);
+      if (y !== undefined) return y;
+    }
     const d = this.grid;
     const k = j * c + i;
     const hB = d[k + 1];

@@ -1,15 +1,38 @@
 // hero-palud colliders (Node-safe: no three.js, no DOM). Owner: hero-palud agent.
 // The generic footprint colliders of both buildings stay (ARCHITECTURE §5.6). Added where the models differ:
-//   - Palais de Rumine: the portico columns, the two sphinx columns and the terrace parapets in front of the
-//     wings (the portico walkways and the footways to the perron stay open: see PLAN in rumine.js).
-//   - the perron: the modelled flight sits up to 1.5 m above the DTM bank, so it gets a deck (rideable, as a
-//     ramp). The cheek walls get no collider: the OSM steps ways (342267474/5) cross them.
+//   - Palais de Rumine: the columns and the sill of the colonnades along the wings' terraces, the piers at their ends, the two columns
+//     with the beasts; terrace, landings, flight and side stairs of the forecourt as decks, their parapets (perron.js).
 //   - Hôtel de Ville: nothing (an overlay within 0.3 m of the LOD2 façade; the arcades are shallow).
-//   - Château Saint-Maire: nothing (the model stands on its footprint; turrets and eaves are > 10 m up).
+//   - Château Saint-Maire: the monument in front of it (the model stands on its footprint; turrets and eaves are > 10 m up).
+//   - Notre-Dame du Valentin: columns, front wall, shop and railings of its forecourt, the portico's steps as a deck (notredame.js).
+//   - Synagogue: round terrace, strip and stairs before its front as decks, the balustrade (synagogue.js).
+//   - Palais de justice de Montbenon: landing and stairs as decks, lions, column bases, lamps, the statue of Tell (justice.js).
+//   - Tribunal fédéral: stairs and floor of the portico as a deck, its columns, the pedestals beside the stairs (tribunal.js).
+//   - Piscine de Mon-Repos: hall, low wing and porch, the terrace of the restaurant and its steps as decks, railings (piscine.js).
+//   - Casino de Montbenon: terrace and its west flight as decks, rotunda, railings, canopy posts, the portal to the esplanade (casino.js).
+//   - Capitole: pavement under the canopy, entrance hall and recess as decks, two columns (capitole.js).
+//   - Parlement: columns, walls and steps of the front to the Esplanade du Château, which stands behind the surveyed outline (parlement.js).
+//   - CHUV: posts and round door of the main entrance, low glass roof in the yard (chuv.js); Rue du Bugnon 44: steps and columns of its entrance under the hanging storey (bugnon44.js); children's hospital: terrace and porch, the walls behind them, lift towers (enfants.js); piers of the porch of the Hôpital Nestlé (nestle.js).
 //   - Église Saint-Laurent: the stair across the west front (up to 0.9 m above the square) → a deck (ramp).
 import { makeFrame } from './geom.js';
-import { stLaurentSteps } from './landmarks.js';
-import { PLAN, SPHINX_U, SPHINX_C, porticoColumns, stairLine, STAIR } from './rumine.js';
+import { stLaurentSteps, SL_PLAN } from './landmarks.js';
+import { ndColliders } from './notredame.js';
+import { syColliders } from './synagogue.js';
+import { pjColliders } from './justice.js';
+import { tfColliders } from './tribunal.js';
+import { pmColliders } from './piscine.js';
+import { cmColliders } from './casino.js';
+import { cpColliders } from './capitole.js';
+import { evColliders } from './eveche.js';
+import { pvColliders } from './parlement.js';
+import { chuvColliders } from './chuv.js';
+import { buColliders } from './bugnon44.js';
+import { heColliders } from './enfants.js';
+import { nsColliders } from './nestle.js';
+import { chColliders } from './churches.js';
+import { KNOWN } from './known.js';
+import { PLAN, SPHINX_U, SPHINX_C } from './rumine.js';
+import { perronColliders, COLONNADE, colonnadeFrame, columnsOf } from './perron.js';
 
 export const PALUD_FILE = 'hero-palud/palud.json';
 
@@ -20,64 +43,48 @@ export async function registerColliders(world, { assets }) {
   const F = makeFrame(R.frame.o, R.frame.t, R.frame.n);
   const xz = (u, c) => { const p = F(u, 0, c); return [p[0], p[2]]; };
   const counts = { columns: 0, sphinx: 0, parapets: 0, stairs: 0 };
-  for (const run of [PLAN.porticoN, PLAN.porticoS]) {
-    for (const u of porticoColumns(run)) {
-      const [x, z] = xz(u, PLAN.portico.col);
-      world.addCircle(x, z, 0.4, { yMin: T - 0.5, yMax: T + 4.8, kind: 'prop', id: 'rumine:portico' });
-      counts.columns++;
-    }
+  for (const run of COLONNADE.runs) {
+    const { F: f, L } = colonnadeFrame(F, run), q = (u, c) => { const p = f(u, 0, c); return [p[0], p[2]]; }, w = COLONNADE.half;
+    for (const u of columnsOf(L)) { world.addCircle(...q(u, 0), 0.36, { yMin: T - 0.5, yMax: T + 4.8, kind: 'prop', id: 'rumine:colonnade' }); counts.columns++; }
+    world.addPolygon([q(0, -w), q(L, -w), q(L, w), q(0, w)], { yMin: T - 5, yMax: T + COLONNADE.sill, kind: 'wall', id: 'rumine:sill' });
+    counts.parapets++;
   }
+  for (const [u, c] of COLONNADE.piers) world.addCircle(...xz(u, c), COLONNADE.pier + 0.1, { yMin: T - 6, yMax: T + 6.5, kind: 'prop', id: 'rumine:pier' });
   for (const u of SPHINX_U) {
     const [x, z] = xz(u, SPHINX_C);
-    world.addCircle(x, z, 1.0, { yMin: T - 0.6, yMax: T + 18.3, kind: 'prop', id: 'rumine:sphinx' });
+    world.addCircle(x, z, 1.4, { yMin: T - 5.5, yMax: T + 18.3, kind: 'prop', id: 'rumine:sphinx' });
     counts.sphinx++;
   }
   // the central pavilion, the centre block and the rear wing behind it: closed (visual QA oldtown-w11-11). The
   // indoor OSM footways/steps through the hall (744363588 …) led riders through the closed portal into the hollow
   // model over the raw DTM slope (506 → 514 m); the portal at the top of the perron is the end of the ride.
-  world.addPolygon([xz(39.2, -36.0), xz(68.3, -36.0), xz(68.3, PLAN.pav.c1 - 0.3), xz(39.2, PLAN.pav.c1 - 0.3)], { yMin: T - 4, yMax: T + 30, kind: 'building', id: 'rumine:hall' });
+  world.addPolygon([xz(PLAN.pav.u0, -36.0), xz(PLAN.pav.u1, -36.0), xz(PLAN.pav.u1, PLAN.pav.c1), xz(PLAN.pav.u0, PLAN.pav.c1)], { yMin: T - 4, yMax: T + 30, kind: 'building', id: 'rumine:hall' });
   counts.hall = 1;
-  const pc = PLAN.parapetC;
-  for (const [u0, u1] of [PLAN.parapetN, PLAN.parapetS]) {
-    world.addPolygon([xz(u0, pc - 0.45), xz(u1, pc - 0.45), xz(u1, pc), xz(u0, pc)], { yMin: T - 0.3, yMax: T + 0.75, kind: 'wall', id: 'rumine:parapet' });
-    counts.parapets++;
-  }
-  if (world.hf) {
-    const line = stairLine(T, (u, c) => { const [x, z] = xz(u, c); return world.hf.getHeight(x, z); });
-    const [u0, u1] = PLAN.steps, um = (u0 + u1) / 2;
-    const [ca, ya] = line[0], [cb, yb] = line[line.length - 1];
-    const pa = xz(um, ca), pb = xz(um, cb);
-    world.addDeck([{ x: pa[0], z: pa[1], y: ya }, { x: pb[0], z: pb[1], y: yb }], u1 - u0 + 3.4, { kind: 'deck', id: 'rumine:perron' }); // + the cheek walls: the OSM steps ways run along the edges
-    counts.stairs = line.length - 1;
-    // The flight stands up to 1.9 m above the DTM bank, beyond one step-up (groundAt: deck ≤ yRef + 0.6). Anyone
-    // placed on the bank under it (walkers spawned on the steps ways with their baked terrain height) would stay
-    // inside it, so 6 strips across the flight get two intermediate ramps each, at 1/3 and 2/3 of the way from the
-    // bank to the treads: from the bank the surface is reached in ≤ 3 small step-ups.
-    const strips = 6, n = 6, gU = (u, c) => world.hf.getHeight(...xz(u, c));
-    const treadAt = (c) => { const k = Math.max(0, Math.floor((c - ca) / STAIR.run)); return Math.max(yb, ya - k * STAIR.rise); };
-    for (let s = 0; s < strips; s++) {
-      const sa = u0 - 1.7 + ((u1 - u0 + 3.4) * s) / strips, sb = u0 - 1.7 + ((u1 - u0 + 3.4) * (s + 1)) / strips, sm = (sa + sb) / 2;
-      for (const f of [1 / 3, 2 / 3]) {
-        const pts = [];
-        for (let k = 0; k <= n; k++) {
-          const c = ca + ((cb - ca) * k) / n;
-          let ter = Infinity; for (let u = sa; u <= sb + 1e-6; u += (sb - sa) / 4) ter = Math.min(ter, gU(u, c));
-          const yt = treadAt(Math.min(c + STAIR.run / 2, cb));
-          const [x, z] = xz(sm, c);
-          pts.push({ x, z, y: Math.min(yt, ter + f * Math.max(0, yt - ter)) });
-        }
-        world.addDeck(pts, sb - sa, { kind: 'deck', id: 'rumine:perron' });
-        counts.stairs++;
-      }
-    }
+  const { decks, solids } = perronColliders(world.hf ? (u, c) => world.hf.getHeight(...xz(u, c)) : undefined);
+  for (const d of decks) world.addDeck(d.pts.map(([u, c, y]) => { const [x, z] = xz(u, c); return { x, z, y }; }), d.width, { kind: 'deck', id: 'rumine:perron' });
+  for (const [a, b, c, d, y0, y1] of solids) world.addPolygon([xz(a, c), xz(b, c), xz(b, d), xz(a, d)], { yMin: y0, yMax: y1, kind: 'wall', id: 'rumine:parapet' });
+  counts.stairs = decks.length; counts.parapets += solids.length;
+  if (data.stmaire) {      // the monument in front of the castle
+    const M = data.stmaire.frame, p = makeFrame(M.o, M.t, M.n)(0.36 * M.len, 0, 0.75), y = data.stmaire.ground[0];
+    world.addCircle(p[0], p[2], 0.9, { yMin: y - 1, yMax: y + 11, kind: 'prop', id: 'stmaire:monument' });
   }
   const S = data.stlaurent;
   if (S) {
     const G = makeFrame(S.frame.o, S.frame.t, S.frame.n);
-    const st = stLaurentSteps(S), um = S.frame.len / 2;
-    const P = (c, y) => { const p = G(um, 0, c); return { x: p[0], z: p[2], y }; };
-    world.addDeck([P(st.c1, S.steps[0]), P(st.c0, st.T), P(0.2, st.T)], S.frame.len + 1.2, { kind: 'deck', id: 'stlaurent:steps' });
+    const st = stLaurentSteps(), um = (st.u0 + st.u1) / 2, W = SL_PLAN.screen, C = S.front;
+    const P = (c, y) => { const p = G(um, 0, c); return { x: p[0], z: p[2], y }; }, rect = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]].map(([u, v]) => { const p = G(u, 0, v); return [p[0], p[2]]; });
+    world.addDeck([P(st.c1, st.foot), P(st.c0, st.T), P(W.c - 0.1, st.T)], st.u1 - st.u0, { kind: 'deck', id: 'stlaurent:steps' });
+    // the front stands 1.7 m before the footprint, its centre 2.4 m
+    for (const ring of [rect(W.u0, W.u1, W.back, W.c), rect(C[0], C[1], W.back, SL_PLAN.fc)]) world.addPolygon(ring, { yMin: S.ground[0] - 1, yMax: SL_PLAN.eave, kind: 'building', id: 'stlaurent:front' });
     counts.stlaurentSteps = st.n;
+  }
+  for (const [id, C] of [['notredame', data.notredame && ndColliders()], ['synagogue', data.synagogue && syColliders()], ['justice', data.justice && pjColliders()], ['tribunal', data.tribunal && tfColliders()], ['piscine', data.piscine && pmColliders()], ['valentin', data.valentin && chColliders()], ['casino', data.casino && cmColliders()], ['capitole', data.capitole && cpColliders()], ['eveche', data.eveche && evColliders()], ['parlement', data.parlement && pvColliders()], ['chuv', data.chuv && chuvColliders()], ['bugnon44', data.bugnon44 && buColliders()], ['enfants', data.enfants && heColliders()], ['nestle', data.nestle && nsColliders()], ...Object.entries(KNOWN).map(([k, h]) => [k, data[k] && h.colliders?.()])]) {
+    if (!C) continue;
+    for (const d of C.decks) world.addDeck(d.pts, d.width, { kind: 'deck', id: `${id}:deck` });
+    for (const c of C.circles ?? []) world.addCircle(c.p[0], c.p[1], c.r, { yMin: c.y0, yMax: c.y1, kind: 'prop', id });
+    for (const s of C.solids ?? []) world.addPolygon(s.ring, { yMin: s.y0, yMax: s.y1, kind: s.kind ?? 'building', id });
+    for (const r of C.rails ?? []) world.addWall(...r.a, ...r.b, { yMin: r.y0, yMax: r.y1, kind: 'railing', id });
+    counts[id] = C.decks.length + (C.circles?.length ?? 0) + (C.solids?.length ?? 0) + (C.rails?.length ?? 0);
   }
   return counts;
 }

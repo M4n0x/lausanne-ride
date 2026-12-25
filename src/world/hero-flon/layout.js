@@ -19,6 +19,9 @@ export const REGION = {
   cushion: [1536, 512, 2048, 1024], // membrane cushion: soft centre, vertical seams
   belair: [1024, 448, 2048, 512], // "BEL+AIR / LAUSANNE" on the Tour Bel-Air portico lintel
   metro: [1536, 1024, 2048, 1152], // "métro" sign on the Interface Flon station block
+  // cut out (alpha): grasses and flowers of the Terrasse Jean-Monnet, 1.1 m wide; the bars of its railing, 1.9 m
+  plants: [[1536, 1152, 1792, 1344], [1792, 1152, 2048, 1344], [1536, 1344, 1792, 1536]],
+  bars: [1792, 1344, 2048, 1472],
   roofs: [0, 1536, 1536, 2048], // flat-roof orthophoto strip (public/data/hero-flon/roofs.webp, pipeline)
 };
 export const ROOFS_FILE = 'hero-flon/roofs.webp';

@@ -118,10 +118,26 @@ Wave-15 start-up (perf): nothing may freeze the first seconds. New code that run
 - `src/core/warm.js`: every object added to the scene is held back until all shader programs it needs are linked in
   parallel, then shown. Nothing to call, but a material that is already on screen must not change its defines (a map
   that appears, `needsUpdate`): start it with the neutral maps of `pbrMaps()` (`src/core/pbr.js`).
-  `tools/console-check.mjs` lists programs that were linked while drawing.
+  `tools/console-check.mjs` lists programs that were linked while drawing. Nothing waits for ever (w19): an object the graphics chip
+  never reports as ready is prepared after `HOLD_MAX` all the same, and shown after twice that. `test/first-frames.test.js` plays
+  chips that lag 5 or 9 frames behind, or never answer.
+- `src/core/frame-rate.js` (w19): at most 60 pictures a second, also on displays with 120 or 144 Hz (`?fps=120` for more); 30 while another
+  window has the keyboard, 8 in the pause, where the world stands still. Animate by `dt`, never by the picture.
+- Every variant of a shader costs start-up time on the first visit. No clipping planes (the lake's mirror bends its near plane instead,
+  `nearPlaneAt()` in `src/world/water/reflection.js`), and a transparent two-sided material without depth writes is drawn in one pass
+  (`onePass()` in `warm.js`; `material.userData.twoPasses = true` keeps two).
 - `src/core/slice.js`: long building work in pieces, one queue for all layers (`await slice()`, `run(generator)`).
 - `src/core/upload.js`: `await uploadTexture(…)` before a texture is assigned; big images go up in strips.
 - `src/core/tiles.js`: cuts a big static mesh into square tiles, so the camera and the shadow cascades skip most of it.
+  `pieces()` lets a mesh be drawn whole or in tiles out of the same buffers (w19: walls, poles, wires, signs 800 m; the horizon in 8 sectors):
+  `choosePieces()` takes tiles while riding, and the whole from the air, where every tile would be one more draw call.
+- The streets (w19) are built by two workers, `roads/street-worker.js`, that start with the module and load the ground and their data
+  themselves; `roads/street-mesh.js` holds what they, the main thread (no worker) and the tests run alike. `buildRoads` and all it imports
+  must therefore do without `window`, `document`, three.js and `ctx`, and must not change its input. A new data file of the streets goes into
+  `streetFiles()`. The helper lays the second half of the ways, squares, stairs and bridges; the order of the triangles stays the same to the
+  bit (`test/street-worker.test.js`). Bridges and stairs are 3 x 3 tiles, railings (`rails`) a group of their own, drawn within 300 m.
+  What lies on the ground and is steeper than 56° is not drawn: no paving on banks and wall faces, the ground or the wall shows there. (Steps
+  under 0.6 m in a street or path are paved.)
 - `src/core/release.js`: drops the JS copy of static vertex data once the GPU has it. A layer in its list must not read
   or change its attributes after building them.
 
@@ -170,6 +186,10 @@ export default {
   - `SHADOW_LAYER` (5): shadow-only casters, never drawn by the main camera, for every cascade.
   - `SHADOW_PROXY_LAYER` (6): simplified shadow-only proxies. Once any object is on this layer, the far
     cascade renders layer 0 + 6 instead of layer 0 + 5.
+  - Within those layers `src/world/sky/casters.js` (w19) keeps out of a map what cannot reach it while riding: `castUpTo` (a mesh only into the
+    finer maps), `castFirst` (the first instances of an InstancedMesh into c0, more into the others), `orderCells` (many small things: in what order).
+    Buildings that stand far apart belong into one BatchedMesh, a part each: every camera and every map then leaves out those it does not see.
+  - c2 is drawn anew at most every 8th frame, unless its middle has moved by 5 % of its half: nothing that moves by itself may rely on it.
 - Don't create lights (sky layer owns sun/hemisphere/fog/background/environment).
 - Clouds are a layer of a real sky photo (w15, `src/world/clouds/`, `public/data/clouds/`): cover and brightness only,
   colour and haze come from the sky layer. The lake mirrors them.
@@ -247,10 +267,35 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   `hero-palud`, `hero-flon`, `hero-lakeside` (Wave 9: Musée Olympique, Tour Haldimand, Église Anglaise),
   plus the original `heroes`.
   Wave 15: the cathedral (722, layer `heroes`) and the mudac / Photo Elysée cube (2778, `hero-lakeside`) are models too.
+  Wave 19, all in `hero-palud`: Notre-Dame du Valentin, the Synagogue (1495) and the Palais de justice de Montbenon (918), with their
+  terraces and stairs as decks, and `churches.js`: bell towers, bell storeys, the front of the Valentin chapel and crosses set on churches that keep
+  their surveyed volume (only the too wide tower of Croix-d'Ouchy goes, by part ring); the ground under the terraces is kept down by `CAPS` in `pipeline/terrain/forecourts.py`.
+  Also there: the Tribunal fédéral (`tribunal.js`; 989, 1018, 1029; portico cut out of the collider by `collider_patches.json`) and the Piscine de
+  Mon-Repos (`piscine.js`; 977 and a part of 1012). The hall of the pool can be seen through panes (material `pane`; `PM.see`, off: it costs 0.1 to 0.3 ms a frame); its floor lies up to
+  5 m under the street, so `CAPS` keeps the ground down inside its walls, and closed corners hide the banks. Shape test: `test/hero-tribunal-piscine.test.js`.
+  The row at the Place du Port in Ouchy is `hero-ouchy/port.js` (config entry with `model: 'port'`; parts and ids found by a point, `idAt`).
+  `tools/leftovers.mjs` lists what the surveyed houses still draw before, in or over the new fronts, and walls that are missing or end in the
+  air; `test/leftovers.test.js` keeps the numbers. A wall belongs to a part when the house up to 0.2 m behind it does (`triangleInRings`).
   Part of a merged block (swissBUILDINGS3D merges row houses, e.g. the Hôtel de Ville inside block 814):
   `(ctx.hiddenBuildingParts ??= []).push({ id, ring: [x0, z0, x1, z1, ...] })`, then the same event. The
   buildings layer drops that building's render triangles whose centroid falls inside the ring (walls,
   roof, details); the rest of the block stays.
+  Public buildings of the centre (w19), same module, walls, roofs and railings from `kit.js`: Casino de Montbenon (931, `casino.js`: terrace and flights are decks,
+  collider cut), Tour de l'Ale (561, `ale.js`), tower and wing of the Ancien évêché (part of 767, `eveche.js`), the two fronts of the Parlement (parts of 544 and
+  2933, `parlement.js`; the esplanade front stands up to 3 m behind the surveyed outline, collider cut). Measured heights: `test/hero-publics.test.js`.
+  The Capitole cinema with the bank and the end of Coop City (w19, `capitole.js`, writing in `capitole-text.js`): a part of the merged block 1169, everything under that roof goes (`cpHide`), and the
+  front of the part behind it. Pavement under the canopies, entrance hall and recess are decks, cut out of the collider (`cpOpen` = the ring in `collider_patches.json`). Material `neon` glows as its
+  vertex colour says and lights nothing. Test: `test/hero-capitole.test.js`.
+  The Hôtel de la Paix (w19, `paix.js`): only the closed box under its terrace goes (`phHide`), for the open terrace over the restaurant and the ground floor that stands back; walls and roofs above stay
+  surveyed. The pavement under it is cut out of the collider of block 1052 (`phOpen`). `OPEN_FRONTS` in `build_wires.py`: no trolley wire is tied there. Test: `test/hero-paix.test.js`.
+  Well-known houses with new fronts on their surveyed volume (w19, `known.js`, `fronts.js`): Académie, Lausanne Palace, Royal Savoy, Maison Mercier, Opéra, Espace Arlaud, villa Mon-Repos, Rue Etraz 2 and 4 (`etraz.js`; its fronts stand before the surveyed walls, so it has own colliders and draws its shop names itself; `test/etraz.test.js`) …. Thin strips along the walls are hidden as parts of
+  their block (with the shutters, doors, awnings and balconies on them), the new wall stands in the same plane, and the surveyed roof and collider stay. A new house is one entry in
+  `KNOWN`; `pipeline/hero-palud/build.mjs` finds the block numbers. A part with `keepShops` leaves the real shops and their signs. `galerieSud` and `galerieNord`
+  (`galerie-fronts.js`) are the two fronts over the entrances of `src/world/galerie`; the faces they share with its arches are in its `plan.js`. Test for all of them: `test/hero-known.test.js`.
+  University hospital (w19): `chuv.js` (the slab with its balconies, plant floors, wings, main entrance) and `bugnon44.js` (the long building on the Rue du Bugnon with the
+  helicopter decks) stand for one block of the survey, so both name it in `hide`; `maternite.js` replaces parts of its block, `nestle.js` and `instituts.js` only fronts (Hôpital Nestlé; laboratories, pathology, microbiology: one record per front); `enfants.js` is the children's hospital over the metro hall (terrace and porch are decks, collider cut). Large modern fronts are not modelled window by window: `facade.js` draws each band, row of windows or
+  curtain wall as one quad with a `pat` code above 5.5, and `facade-shader.js` (in the stone material) draws joints, frames, blinds and glass from its uv. Tests: `test/hero-chuv.test.js`.
+  "Go to" finds buildings that are no landmark through `HOUSES` in `src/ui/report/places.js`.
 
 - Retaining walls (Wave 9, layer `walls`): `pipeline/walls/` builds `walls/walls.json.gz` from OSM
   barrier=retaining_wall ways, the steps in the ground themselves (w15, `cliffs.py`: most walls are in no map),
@@ -258,14 +303,32 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   w18) and road tunnel portals; terrain stage 12
   (`pipeline/terrain/condition_corridors.py`) steps the ground under each wall, and `cut.js` cuts the height grid
   along its face, for `getHeight()` and the mesh alike; near a wall's end it leaves ground alone that runs on past it (`runsOn`, w18).
+  Cells at house fronts whose hidden corner stands between two levels have corner heights of their own (`walls/fronts.json.gz`, `fronts.js`, made by
+  `pipeline/terrain/fronts.py`, w19): no teeth of ground over doors, no trench at a wall's foot.
   Weather, joints and ivy: `src/world/walls/material.js`.
   A wall is drawn from its outside only; its back and ends reach down to the ground they stand on (`backFoot`, w17).
+  A wall that drops more than 1 m beside a path or a square has a parapet (`drop`) or a railing on its coping (`r`, drawn by the props
+  layer, w19). Beside walls and fronts the ground follows the half-metre survey (`pipeline/terrain/refit.py`, w19).
   Order and rules: `pipeline/walls/README.md`. Walls never stand on a way: a way crossing a wall line gets a
   gap. Colliders: `src/world/walls/colliders.js` (drop walls block both ways; bank walls let a rider on
   the high side roll off).
+- The stone arch of the Avenue d'Ouchy under the railway (w19): `src/world/underpass/`, no data file. `plan.js` is the measured plan (frame along the
+  south front); the roads layer takes the street in it from `ground.js` and its heights from `under(hf)`; `index.js` draws the stone within 420 m
+  (2 draw calls); the ground shader leaves out the hill between its walls (`HOLES`: only what the drawing covers again), and
+  streets that end in or behind its walls take the street's height there (`REACH`, wider than the opening). The railway above stays on the heightfield.
+- Subways for people on foot (w19): `pipeline/subways/` (hand data from the laser points, ends from stairs, walls and metro cuts) → `subways/subways.json`,
+  `src/world/subways/`: `layout.js` (lines, walls, lamps), `mesh.js` (light baked into the colours, 2 draw calls each, only within 90 m, no shadow pass),
+  `cut.js` + `openings.js` (drawn houses and walls are cut open where they stand in one, while they load), `colliders.js`: tunnels with `own` floors, in
+  which only walls with `own` count (`physics/collision.js inOwn`), because houses and walls over them reach down through them.
+- Stairs in the open (w19): `pipeline/stairs/` measures every flight in the laser → `stairs/stairs.json`. Each is an opening in the ground:
+  `Heightfield.pits` (`src/world/stairs/pits.js`) answers `getHeight()` there with the line through the middle of the treads, `terrain/geometry.js` leaves
+  the opening out of the mesh, and paving is parted round it. Treads, sides, walls across the ends and rails (`src/world/stairs/mesh.js`) go
+  into the lists of the roads layer, the treads as a group of their own without its polygon offset. Colliders: layer entry `stairs`. A flight not
+  measured (under a roof, under trees) is still drawn by `roads/build.js` over the ground.
 - Ground surfaces (Wave 9): the ground shader draws steep cells (> ~45°) as ivy and scrub with rock showing through
   (w15; walls are meshes, never a texture on the ground),
-  takes its lawn weight from the grass layer's `grass/mask.bin.gz`, and draws OSM pitches/tracks from
+  takes lawns, beds, gravel, soil, asphalt and paving as measured outlines (`terrain/cover.bin.gz`, w19: `pipeline/cover/README.md`;
+  `src/world/terrain/cover.js` paints them round the camera into two pictures, which the grass blades read too), and draws OSM pitches/tracks from
   `terrain/pitches.json` (clay, tartan, turf, hard court, with line markings).
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
@@ -284,7 +347,19 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
 | N | sound on/off | audio |
 | F | fullscreen | hud |
 | Esc | pause menu | main toggles state 'paused'; hud draws the menu |
+| P, V, G, L | only with `?report`: report, fly / ride, go to, list | report (listens first, so what is typed there never reaches the game) |
 Ignore key events when an `<input>`/`<select>` has focus or when `ctx.state` is `paused` (except Esc).
+
+### 5.8 Explore and report (`?report`, w19)
+`npm run explore` builds when needed and serves the game on http://127.0.0.1:4400/?report with a small API (`tools/explore-server.mjs`).
+What the user marks lands in `reports/notes/<id>/`: `report.json`, `view.jpg`, `drawn.jpg` (gitignored, stays on this computer).
+- Format and status rules: `src/ui/report/format.js`, shared by the game, the server and the tool. `at` = the point, `cam` = the camera (as `?cam=`),
+  `hit` = layer, object, street, `way` with `s` / `t`, `off` (m beyond the kerb), building, wall, prop, shop: numbers are places in the lists of the data files.
+- Agents: `node tools/notes.mjs list --status open [--near x,z,r]`, `show 12`, `set 12 working|check|declined "what was done" --by <name>`,
+  `add --by <name> --cam x,y,z,tx,ty,tz --text "…"`. `check` = fixed in the build that is served; only the user sets `done`.
+- `src/ui/report/` is loaded by main.js only with `?report`. That mode skips the intro and keeps the JS copies of the geometry (as `?keep`): the ray that
+  names what was hit needs them. Frame loop: `report.update(dt)` before the layers; nothing is drawn while `report.frozen`.
+- Where the API is missing (the public site) reports stay in the browser (IndexedDB) and can be downloaded in the same format.
 
 ## 6. Shared data formats (other agents consume these — keep them stable)
 
@@ -305,7 +380,8 @@ cm right of the line, and `bus`: `[1, 0]` where the outermost of them is a bus l
 src/world/roads/edges.js (kerb and pavement at any metre), never `width / 2`: a street is seldom symmetrical.
 Also `public/data/roads/bridges.json` (deck geometry). The roads layer sets `ctx.roads` to the parsed roads.json.
 
-`public/data/roads/render.json`: hints for drawing. `corners` (rounded kerbs), `islands` (refuges), `mouths` (tunnels) and `lips` (where a street leaves
+`public/data/roads/render.json`: hints for drawing. `corners` (rounded kerbs), `carried` (pavements that run on
+across a side street, `[way, side, from, to]` m), `islands` (refuges), `mouths` (tunnels) and `lips` (where a street leaves
 a bridge the ground rises to the deck). Whoever stands something on the road takes its height from `mouthField(heightfield, mouths, lips)` in
 src/world/roads/build.js, as the roads and the traffic do.
 
@@ -331,7 +407,7 @@ src/world/roads/build.js, as the roads and the traffic do.
   re-running the screenshot tool (each run loads a fresh page).
 - URL params: `?layers=terrain,roads` (only these layers; others replaced by fallbacks),
   `?cam=x,y,z,tx,ty,tz` (static camera), `?skipIntro`, `?spawn=x,z,heading` / `?spawn=dock:<id>`,
-  `?robot=<seed>`, `?q=low`, `?debug`, `?orbit`.
+  `?robot=<seed>`, `?q=low`, `?debug`, `?orbit`, `?report` (5.8).
 - Screenshots: `node tools/shot.mjs --url "<url>" --out reports/<you>/x.png` or
   `--views views.json --outdir reports/<you>/` (views: `{name, cam:[...]}` or `{name, teleport:[x,z,h], wait}`).
   Prints JSON with timings, errors, draw calls, triangles. Headless Chromium uses the real GPU

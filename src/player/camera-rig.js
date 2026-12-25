@@ -41,9 +41,43 @@ export function createCameraRig(ctx) {
 
   const TU = {};
   const tunnels = () => !!collision?.tunnels?.length;
+  // w19: a subway for people on foot is so low that a point a little over the camera is over its ceiling already:
+  // it is asked along the floor from the rider to it too, else the ground above would count and lift the camera out
+  const FOOT = { x: 0, y: NaN, z: 0 }; // the rider's feet
+  function inTunnel(x, z, y) {
+    if (!tunnels()) return false;
+    if (collision.tunnelAt(x, z, y, TU)) return true;
+    if (!collision.subways || !Number.isFinite(FOOT.y)) return false;
+    const dx = x - FOOT.x, dz = z - FOOT.z, n = Math.min(24, Math.ceil(Math.hypot(dx, dz) / 0.6));
+    let f = FOOT.y, inside = collision.tunnelAt(FOOT.x, FOOT.z, f + 0.5, TU);
+    for (let i = 1; i <= n; i++) { f = floorOn(FOOT.x + dx * i / n, FOOT.z + dz * i / n, f); inside = TU.in; }
+    return inside;
+  }
+  // the floor at (x, z) for somebody who comes from the height f; TU.in: it is a tunnel's
+  function floorOn(x, z, f) {
+    TU.in = collision.tunnelAt(x, z, f + 0.5, TU);
+    if (TU.in) return TU.floor;
+    const g = collision.groundAt(x, z, f + 0.5, G);
+    return g && Number.isFinite(g.y) ? g.y : f;
+  }
+  // How far from the rider along (bx, bz) the camera may stand without the edge of a subway's ceiling between
+  // them (Infinity: no edge in the way). On stairs to a subway it waits at the mouth until the rider is well in or out.
+  function mouthClear(bx, bz, L, up) {
+    if (!collision?.subways) return Infinity;
+    let f = FOOT.y, was = collision.tunnelAt(FOOT.x, FOOT.z, f + 0.5, TU), ceil = TU.ceil, edge = 0, cut = 0;
+    for (let d = 0.3; d <= L + 0.01; d += 0.3) {
+      f = floorOn(FOOT.x + bx * d, FOOT.z + bz * d, f);
+      if (TU.in) ceil = TU.ceil;
+      if (TU.in !== was) { edge = d; cut = ceil; was = TU.in; }
+      if (!edge) continue;
+      const cy = was ? Math.min(ceil - 0.3, FOOT.y + up) : Math.max(FOOT.y + up, f + 0.8), ey = FOOT.y + 1.25;
+      if (ey + (cy - ey) * edge / d > cut - 0.1) return edge - 0.5;
+    }
+    return Infinity;
+  }
   function groundY(x, z, y) {
     // w13: inside a road tunnel the hill the heightfield still models is overhead; the floor is the ground
-    if (tunnels() && collision.tunnelAt(x, z, y, TU)) return TU.floor;
+    if (inTunnel(x, z, y)) return TU.floor;
     let t = heightfield ? heightfield.getHeight(x, z) : 0;
     if (!Number.isFinite(t)) t = y - 2;
     if (collision) {
@@ -232,6 +266,7 @@ export function createCameraRig(ctx) {
     // don't push the camera into the ground: keep ≥ 0.3 m above it (ceiling wins over the 0.6 m comfort margin)
     const gy = groundY(p.x, p.z, p.y + 0.5) + 0.3;
     if (p.y < gy) p.y = gy;
+    if (inTunnel(p.x, p.z, p.y) && p.y > TU.ceil - 0.3) p.y = Math.max(TU.floor + 0.3, TU.ceil - 0.3); // (a ceiling that falls away behind a rider on steps)
   }
 
   // keep `p` (camera) above ground and terrain line of sight from `head`
@@ -241,7 +276,7 @@ export function createCameraRig(ctx) {
       const t = i / 7;
       const x = head.x + (p.x - head.x) * t, z = head.z + (p.z - head.z) * t;
       const ly = head.y + (p.y - head.y) * t;
-      const gy = tunnels() ? collision.floorAt(x, z, ly) : heightfield ? heightfield.getHeight(x, z) : -Infinity;
+      const gy = inTunnel(x, z, ly) ? TU.floor : heightfield ? heightfield.getHeight(x, z) : -Infinity;
       if (Number.isFinite(gy) && gy + 0.35 > ly) {
         // raise the camera so the segment passes over this sample
         need = Math.max(need, head.y + (gy + 0.35 - head.y) / t);
@@ -286,7 +321,7 @@ export function createCameraRig(ctx) {
     const bx = -Math.sin(a), bz = Math.cos(a);
     const blocked = blockedAt(state.x, state.z, bx, bz, distW + 0.6, yF + 0.6);
     const dMax = Math.max(0.5, Math.min(distW, blocked - 0.45));
-    const dSoft = Math.max(1.4, Math.min(dMax, softFor(a))); // a post never pulls the camera into the rider
+    const dSoft = Math.max(1.4, Math.min(dMax, softFor(a), mouthClear(bx, bz, distW, 1.75))); // a post never pulls the camera into the rider
     // solid obstacles: pull in instantly; posts / trunks: ease in (≈0.25 s) — a brief partial occlusion
     // beats a pop; ease out slowly
     if (snap || dMax < chase.dist) chase.dist = snap ? dSoft : dMax;
@@ -402,7 +437,7 @@ export function createCameraRig(ctx) {
       const ld = clamp(fin(state.speed), 0, 15);
       if (ld > 0.5) soft = Math.min(soft, thinClear(cin.center.x + Math.sin(hh) * ld, sy, cin.center.z - Math.cos(hh) * ld, dx, dz, R, cy));
     }
-    const dSoft = Math.max(1.4, Math.min(dMax, soft));
+    const dSoft = Math.max(1.4, Math.min(dMax, soft, mouthClear(dx, dz, R, hgt)));
     if (snap || !cin.ok) cin.dist = dSoft;
     else if (dMax < cin.dist) cin.dist = dMax;
     else cin.dist += Math.max(-SOFT_V * dt, (dSoft - cin.dist) * (1 - Math.exp(-(dSoft < cin.dist ? 3 : 1.2) * dt)));
@@ -446,6 +481,7 @@ export function createCameraRig(ctx) {
 
   function snap(state) {
     if (!state) return;
+    FOOT.x = state.x; FOOT.y = fin(state.y); FOOT.z = state.z;
     chase.ok = false; fp.ok = false; cin.ok = false;
     const p = STEP[mode](0, state, true);
     out.pos.copy(p.pos); out.quat.copy(p.quat); out.fov = p.fov;
@@ -458,6 +494,7 @@ export function createCameraRig(ctx) {
   function update(dt, state) {
     if (!state) return;
     dt = clamp(fin(dt), 0, 0.1);
+    FOOT.x = state.x; FOOT.y = fin(state.y); FOOT.z = state.z;
     if (!initialized) { snap(state); return; }
     // teleport / respawn without snap(): jump
     if (mode !== 'first' && out.pos.distanceToSquared(tmp.set(state.x, fin(state.y), state.z)) > 70 * 70) { snap(state); return; }

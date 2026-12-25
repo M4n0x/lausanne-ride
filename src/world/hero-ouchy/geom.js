@@ -135,14 +135,17 @@ function splitPoly(poly, a, b, c) {
   for (let i = 0; i < poly.length; i++) {
     const p = poly[i], q = poly[(i + 1) % poly.length];
     const dp = a * p[0] + b * p[1] - c, dq = a * q[0] + b * q[1] - c;
-    if (dp <= 0) inn.push(p); else out.push(p);
-    if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) {
+    const E = 1e-9; // a corner on the line belongs to both sides (left out of one, that side loses a triangle)
+    if (dp <= E) inn.push(p);
+    if (dp >= -E) out.push(p);
+    if ((dp < -E && dq > E) || (dp > E && dq < -E)) {
       const t = dp / (dp - dq), m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
       inn.push(m); out.push(m);
     }
   }
-  return [inn.length >= 3 ? inn : null, out.length >= 3 ? out : null];
+  return [solid(inn) ? inn : null, solid(out) ? out : null];
 }
+const solid = (p) => { let a = 0; for (let i = 1; i + 1 < p.length; i++) a += (p[i][0] - p[0][0]) * (p[i + 1][1] - p[0][1]) - (p[i + 1][0] - p[0][0]) * (p[i][1] - p[0][1]); return Math.abs(a) > 1e-9; };
 
 /** Convex polygon minus axis-aligned rectangles [u0, u1, y0, y1] → convex pieces. */
 export function subtractRects(poly, rects) {

@@ -64,6 +64,12 @@ const out = {
       center: hc.map(r2), r: r2(hr), g: r2(hg), doorAngle: r2(-Math.PI / 2), radius: r1(hr + 1.5), yMax: r1(hal.yMax),
     },
     {
+      // Pavillon thaïlandais (OSM way 56330438): centre from the laser's roof (the map's outline lies 0.9 m further east), axis from the map, ground = the court
+      key: 'thai', name: 'Pavillon thaïlandais', ids: [2723], nearDist: 90,
+      frame: { ox: 520.05, oz: 893.42, deg: 40.2 }, g: r2(hf.getHeight(517.5, 896.5)),
+      center: [520.05, 893.42], radius: 4.7, yMax: 394.6,
+    },
+    {
       key: 'anglaise', name: 'Église Anglaise', ids: [1760], nearDist: 180,
       frame: { ox: -281.9, oz: -28.4, deg: r2(angAxis) },
       ...circle(ang.pts, 4), yMax: r1(ang.yMax),

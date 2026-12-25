@@ -331,7 +331,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     bHouse = hIdx + floor(dot(bVtx, vec3(97.0, 61.0, 31.0)) + 0.37);
     houseEdge = bBox((vBU - hIdx * hb) * bBay, 0.05, bWu * bBay) * step(0.5, hIdx) * bNear;
   }
-  if (bTall > 0.5 || bStoneM > 0.5) wall *= bStone(bUm, bV);  // ashlar courses
+  if (bTall > 0.5 || (bStoneM > 0.5 && eInter < 0.5)) wall *= bStone(bUm, bV);  // ashlar courses (a school of the thirties is plastered)
   // large-scale weathering: patchy tone, rain streaks under the cornice, splash dirt at the foot
   float macro = bNoise(vec2(bUm * 0.15, bP.y * 0.12) + bSeed);
   wall *= 0.92 + 0.12 * macro;

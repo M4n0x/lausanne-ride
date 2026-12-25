@@ -16,7 +16,7 @@ export function buildBayGeometry(cars, idx, lengths, heightAt) {
   let v = 0, t = 0;
   for (const i of idx) {
     const c = cars[i];
-    const L = (lengths[c.type] ?? 4.5) + 2 * BAY_PAD_L;
+    const L = (lengths[c.slot ?? c.type] ?? 4.5) + 2 * BAY_PAD_L;
     const dx = Math.sin(c.heading), dz = -Math.cos(c.heading), rx = -dz, rz = dx;
     const base = v;
     for (let a = 0; a < NU; a++) {

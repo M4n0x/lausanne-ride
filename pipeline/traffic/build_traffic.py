@@ -19,7 +19,7 @@ network.json: { version, kinds: [..], junctions: [x, z, ...],
               flags: 1 bus line (trolley wire / busway), 2 bus only, 4 destination only (low spawn weight),
                      8 cycle lane on the right, 16 cycle lane on the left, 32 roundabout, 64 bus lane against a one-way street,
                      128 (256) the rightmost lane along (against) the drawing order is a bus lane: cars keep out of it.
-parked.json:  { version, cars: [x*10, z*10, headingDeg, type*16 + colour, ...] }
+parked.json:  { version, cars: [x*10, z*10, headingDeg, type*16 + colour, ...], inBays: n }   (the first n stand in measured bays)
 """
 import json
 import math
@@ -89,6 +89,51 @@ def footprint(x, z, h, L, W):
     hl, hw = L / 2, W / 2
     return Polygon([(x + dx * hl + rx * hw, z + dz * hl + rz * hw), (x + dx * hl - rx * hw, z + dz * hl - rz * hw),
                     (x - dx * hl - rx * hw, z - dz * hl - rz * hw), (x - dx * hl + rx * hw, z - dz * hl + rz * hw)])
+
+
+def weave(p, sec, lanes, bays):
+    """A link [x, z, ...] bent so that its lanes ([along], [against], m right of it in the direction of travel) get past the measured
+    bays beside it (polygons): where cars stand now left, now right, one drives in curves between them. sec: the street, for its kerbs."""
+    line = LineString(list(zip(p[::2], p[1::2])))
+    L = line.length
+    if L < 16 or not bays or not (lanes[0] or lanes[1]):
+        return p
+    s = np.arange(0, L + .01, L / max(1, round(L / 1.5)))
+    a, b = (np.array([line.interpolate(float(np.clip(v + o, 0, L))).coords[0] for v in s]) for o in (-1., 1.))
+    t = (b - a) / (np.hypot(*(b - a).T)[:, None] + 1e-9)
+    c = np.array([line.interpolate(float(v)).coords[0] for v in s])
+    n = np.c_[-t[:, 1], t[:, 0]]                               # to the right
+    kerb = np.empty((len(s), 2))
+    for i, (x, z) in enumerate(c):
+        u, off = sec.locate(x, z)
+        q = sec.point(u, 1.)
+        way = 1 if (q[0] - x) * n[i, 0] + (q[1] - z) * n[i, 1] > 0 else -1
+        kerb[i] = [float(sec.kerb(u, -way)) + way * off, float(sec.kerb(u, way)) - way * off]
+    lo, hi = -kerb[:, 0] + .95, kerb[:, 1] - .95
+    for g in bays:
+        q = np.array(g.exterior.coords)[:4]
+        i = [int(np.argmin(((c - k) ** 2).sum(1))) for k in q]
+        v = [float((k - c[j]) @ n[j]) for k, j in zip(q, i)]
+        side = 1 if sum(v) > 0 else -1
+        near, k0, k1 = min(w * side for w in v), max(min(i) - 2, 0), max(i) + 3
+        if side > 0:
+            hi[k0:k1] = np.minimum(hi[k0:k1], near - cross.BESIDE)
+        else:
+            lo[k0:k1] = np.maximum(lo[k0:k1], -near + cross.BESIDE)
+    every = [*lanes[0], *(-v for v in lanes[1])]
+    lo, hi = lo - min(every), hi - max(every)
+    spare = np.clip((hi - lo) / 2, 0, .2)                      # a little more where there is room: cars stand off the kerb
+    lo, hi = lo + spare, hi - spare
+    d = np.where(lo <= hi, np.clip(0., lo, hi), np.nan)
+    if np.isnan(d).all() or np.nanmax(abs(d)) < .1:
+        return p
+    d = np.interp(s, s[~np.isnan(d)], d[~np.isnan(d)])
+    for _ in range(3):                                         # gentle curves
+        e = np.pad(d, 3, 'edge')
+        d = np.convolve(e, np.ones(5) / 5, 'same')[3:-3]
+    d = np.clip(d, -2.2, 2.2) * np.clip(np.minimum(s, L - s) / 7., 0, 1)       # (both ends stay in their junction)
+    q = LineString(c + n * d[:, None]).simplify(.06)
+    return [r1(v) for xz in ([(p[0], p[1])] + list(q.coords)[1:-1] + [(p[-2], p[-1])]) for v in xz]
 
 
 def heading_of(dx, dz):
@@ -236,7 +281,7 @@ def main():
     docks = json.load(open(os.path.join(ROOT, 'public', 'data', 'docks', 'docks.json')))['docks']
     hf = Heightfield()
     tags_of = {e['id']: e.get('tags', {}) for e in osm if e['type'] == 'way'}
-    report = {'network': Counter(), 'parked': Counter(), 'rejected': Counter()}
+    report = {'network': Counter(), 'parked': Counter(), 'rejected': Counter(), 'bays_without': Counter()}
 
     # ------------------------------------------------------------------ pedestrian areas
     ped_polys = []
@@ -399,6 +444,9 @@ def main():
 
     links = []
     link_nodes = {}
+    stalls, driven = defaultdict(list), defaultdict(list)            # measured bays of a way, and the lanes past them
+    for way, _, L, W_, *q in cross.survey().get('stalls', []):
+        stalls[way] += [footprint(x, z, math.radians(deg), L, W_) for x, z, deg in zip(q[::3], q[1::3], q[2::3])]
     for w in car_ways:
         n = len(w['nodes'])
         start = 0
@@ -415,9 +463,17 @@ def main():
                     whole = cross.of(w['rec']).L
                     span = (whole - s0 - L, whole - s0) if w['turned'] else (s0, s0 + L)
                     left, right, f_, b_ = way_lanes.offsets(w['rec'], w['lf'], w['lb'], (w['pk'][1], w['pk'][-1]), *span, turned=w['turned'])
+                    p = [r1(v) for v in p]
+                    if w['id'] in stalls and not ys and not w['flags'] & 1:              # (buses and their wires keep to the measured lane)
+                        q = weave(p, cross.of(w['rec']), (f_, b_), stalls[w['id']])
+                        report['network']['weaving'] += q is not p
+                        p = q
                     links.append([a, b, KINDS.index(w['kind']), round(left + right, 2), w['lf'], w['lb'], w['speed'],
-                                  w['flags'], [r1(v) for v in p], ys, [w['pk'][1], w['pk'][-1]], [f_, b_]])
+                                  w['flags'], p, ys, [w['pk'][1], w['pk'][-1]], [f_, b_]])
                     link_nodes[id(links[-1])] = w['nodes'][start:i + 1]
+                    if w['id'] in stalls:
+                        g = LineString(list(zip(p[::2], p[1::2])))
+                        driven[w['id']] += [q for q in [g.offset_curve(v) for v in f_] + [g.offset_curve(-v) for v in b_] if not q.is_empty]
                 start = i
     # drop small components (cars would only bounce around in them)
     parent = list(range(len(junctions) // 2))
@@ -467,7 +523,9 @@ def main():
         if n < 2:
             continue
         line = LineString([(p[2 * i], p[2 * i + 1]) for i in range(n)])
-        if w.get('e') and w['id'] in per:                       # the kerb lies behind the parked cars: only its lanes stay free
+        if w['id'] in driven:
+            hard += [(g.buffer(LANE_CLEAR, cap_style='flat'), 'carriageway') for g in driven[w['id']]]
+        elif w.get('e') and w['id'] in per:                       # the kerb lies behind the parked cars: only its lanes stay free
             sec = cross.of(w)
             for t in per[w['id']][0] + [-v for v in per[w['id']][1]]:
                 hard.append((sec.band(lambda q: np.full(len(q), t - LANE_CLEAR), lambda q: np.full(len(q), t + LANE_CLEAR)), 'carriageway'))
@@ -507,34 +565,41 @@ def main():
                 continue
             if g.intersects(fp):
                 report['rejected'][why] += 1
+                report['bays_without'][why] += bool(reason_skip)
                 return False
         for q in placed:
             if q.distance(fp) < 0.42:  # footprints are padded 0.05 m: ≥ 0.52 m between bodies (validate.mjs wants 0.5)
                 report['rejected']['overlap'] += 1
+                report['bays_without']['overlap'] += bool(reason_skip)
                 return False
         cs = np.array(fp.exterior.coords)[:4]
         h = hf.h(cs[:, 0], cs[:, 1])
         if h.max() - h.min() > 0.9 or h.min() < hf.lake + 0.15:
             report['rejected']['terrain'] += 1
+            report['bays_without']['terrain'] += bool(reason_skip)
             return False
         return True
 
-    def add(x, z, h, src, weights, occupancy):
+    def add(x, z, h, src, weights, occupancy, widest=9., longest=9.):
         if rng.random() > occupancy:
             report['parked']['empty_slot'] += 1
             return
         t = pick(weights)
+        if WIDTH[t] > widest or LENGTH[t] > longest:
+            t = 0
+        skip = ('foot',) if src == 'bay' else ()
         fp = footprint(x, z, h, LENGTH[t] + 0.1, WIDTH[t] + 0.1)
-        if not ok(fp):
+        if not ok(fp, skip):
             # retry with a smaller type (vans don't fit everywhere)
             t = 0
             fp = footprint(x, z, h, LENGTH[t] + 0.1, WIDTH[t] + 0.1)
-            if not ok(fp):
+            if not ok(fp, skip):
                 return
         placed.append(fp)
         cars.extend([int(round(x * 10)), int(round(z * 10)), int(round(math.degrees(h))) % 360, t * 16 + pick(COLOUR_W)])
         report['parked'][src] += 1
 
+    rec_of = {w['id']: w for w in roads['ways']}
     # nearest car way direction (for parallel parking facing the traffic on that side)
     car_lines = []
     for w in car_ways:
@@ -578,6 +643,41 @@ def main():
         u = (ax[0] / max(L, 1e-6), ax[1] / max(L, 1e-6))
         return cx, cz, u, L, D
 
+    # ------------------------------------------------------------------ measured bays along the streets (w19)
+    # `stalls` of the survey: [way, colour, length, width, x, z, heading, ...]. First of all: a car in its lines, some bays empty
+    taken, rowed = [], defaultdict(set)
+    for way, _, L, W_, *q in sv.get('stalls', []):
+        sec = cross.of(rec_of[way]) if way in rec_of else None
+        for x, z, deg in zip(q[::3], q[1::3], q[2::3]):
+            taken.append(footprint(x, z, math.radians(deg), L, W_))
+            if sec is not None:
+                rowed[way].add(1 if sec.locate(x, z)[1] > 0 else -1)
+            h = math.radians(deg)
+            if W_ < 2.15 and L > 4.6:                            # along the street: facing the way one drives there
+                h = traffic_heading(x, z, h)
+            elif rng.random() < .2:                               # square or slanted: some have backed in
+                h += math.pi
+            slack = max(0., (L - 4.8) / 2)
+            u = rng.uniform(-slack, slack) * .7
+            if sec is not None:                                   # at the kerb: 0.2 m off it where the bay has the room
+                s_, t_ = sec.locate(x, z)
+                q0, q1 = sec.point(max(s_ - .5, 0), 0), sec.point(min(s_ + .5, sec.L), 0)
+                along = abs(math.cos(h - heading_of(q1[0] - q0[0], q1[1] - q0[1])))
+                reach = lambda l, w: l / 2 * math.sqrt(max(0., 1 - along * along)) + w / 2 * along
+                room = float(sec.kerb(s_, 1 if t_ > 0 else -1)) - abs(t_)
+                if abs(room - reach(L, W_)) < .3:
+                    v = min(.17, max(0., .2 + reach(LENGTH[0], WIDTH[0]) - room))
+                    c_ = sec.point(s_, 0)
+                    dx, dz = c_[0] - x, c_[1] - z
+                    if along < .9:                                # square or slanted: along its own axis, so it stays between its lines
+                        k = 1 if dx * math.sin(h) - dz * math.cos(h) > 0 else -1
+                        dx, dz = k * math.sin(h), -k * math.cos(h)
+                    n_ = math.hypot(dx, dz) or 1.
+                    x, z = x + dx / n_ * v, z + dz / n_ * v
+            add(x + math.sin(h) * u, z - math.cos(h) * u, h + (0. if W_ < 2.15 else rng.gauss(0, .012)), 'bay', TYPE_W_STREET, .82, max(WIDTH[0], W_ - .12), max(LENGTH[0], L + .1))
+    in_bays = len(cars) // 4
+    bay_tree = STRtree(taken)
+
     # ------------------------------------------------------------------ parking areas and spaces
     lots, spaces = [], []
     for e in osm:
@@ -599,7 +699,7 @@ def main():
 
     # single spaces first (exact positions)
     for poly, t in spaces:
-        if poly.area < 6 or poly.area > 30:
+        if poly.area < 6 or poly.area > 30 or len(bay_tree.query(poly.buffer(-.3), 'intersects')):
             continue
         cx, cz, u, L, D = obb(poly)
         h = heading_of(*u)
@@ -609,6 +709,9 @@ def main():
 
     for poly, t in lots:
         if poly.area < 8:
+            continue
+        if len(bay_tree.query(poly.buffer(-.3), 'intersects')):     # its bays are measured
+            report['parked']['lot_measured'] += 1
             continue
         if space_tree is not None and any(spaces[i][0].intersects(poly) for i in space_tree.query(poly)):
             report['parked']['lot_has_spaces'] += 1
@@ -675,7 +778,7 @@ def main():
     # parallel rows in the strips reserved above (network links carry them: the lanes keep clear of them)
     for w in car_ways:
         for sgn in (1, -1):
-            if not w['pk'][sgn]:
+            if not w['pk'][sgn] or (-sgn if w['turned'] else sgn) in rowed[w['id']]:       # (its bays are measured)
                 continue
             p = w['pts']
             line = LineString([(p[2 * i], p[2 * i + 1]) for i in range(len(p) // 2)])
@@ -693,7 +796,7 @@ def main():
                 add(x, z, heading_of(dx * sgn, dz * sgn), 'street_lane', TYPE_W_STREET, 0.8)
                 s += 5.8
 
-    size = write_json(os.path.join(OUT, 'parked.json'), {'version': 1, 'types': TYPES, 'cars': cars})
+    size = write_json(os.path.join(OUT, 'parked.json'), {'version': 1, 'types': TYPES, 'inBays': in_bays, 'cars': cars})
     report['parked']['total'] = len(cars) // 4
     report['parked']['bytes'] = size
     os.makedirs(REPORT, exist_ok=True)

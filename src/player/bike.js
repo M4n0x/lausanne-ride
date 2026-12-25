@@ -21,6 +21,7 @@
 //   src/player/camera-rig.js  export function createCameraRig(ctx) -> { update(dt, state), setMode(m), cycle(), snap?(state) }
 //       `state` = renderState (interpolated x, y, z, heading + every physics field).
 //   Until those files exist: placeholder-model.js + chase-camera.js (same interfaces).
+import { castUpTo } from '../world/sky/casters.js';
 import { createBikeState, stepBike, respawnBike, placeBike, STEP } from '../physics/bike-physics.js';
 import { createKeyboard } from './input.js';
 import { createPlaceholderModel } from './placeholder-model.js';
@@ -60,6 +61,7 @@ export async function createPlayer(ctx, spawn) {
   root.name = 'player';
   const model = createModel(THREE);
   root.add(model.object3D);
+  model.object3D.traverse((o) => { if (o.isMesh && o.castShadow) castUpTo(ctx, o, 0); });   // rider and bike stand in the finest shadow map while riding
   scene.add(root);
 
   const cameraRig = createRig(ctx);

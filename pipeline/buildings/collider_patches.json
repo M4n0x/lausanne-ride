@@ -387,18 +387,6 @@
   },
   {
    "op": "add",
-   "building": 1099,
-   "ring": [
-    [-802.35, -537.39],
-    [-801.29, -537.38],
-    [-800.82, -537.63],
-    [-800.5, -537.96],
-    [-801.98, -538.47]
-   ],
-   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  },
-  {
-   "op": "add",
    "building": 1110,
    "ring": [
     [-689.55, -509.8],
@@ -420,18 +408,6 @@
     [187.26, -675.49],
     [187.0, -675.56],
     [185.81, -672.26]
-   ],
-   "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
-  },
-  {
-   "op": "add",
-   "building": 1000,
-   "ring": [
-    [-154.97, -624.32],
-    [-155.24, -623.81],
-    [-153.94, -621.79],
-    [-153.7, -621.31],
-    [-153.57, -622.27]
    ],
    "why": "a way grazes the facade: the wall is drawn whole (deep_cut)"
   },
@@ -666,6 +642,38 @@
   {"op": "cut", "building": 973, "way": 23406978, "at": [-284.0, -675.0], "radius": 14, "half": 1.45, "under": 492.3, "why": "(w16) its ramp up to Montbenon starts at 492.9 m, inside the same ring"},
   {"op": "cut", "building": 973, "way": 44647283, "at": [-279.2, -687.0], "radius": 6, "half": 2.9, "under": 492.3, "why": "(w16) end of the Passerelle Lucy-Dutoit, 5 m wide"},
   {"op": "cut", "building": 515, "way": 241870268, "at": [358.6, -1113.3], "radius": 10.5, "half": 1.15, "under": 529.8, "why": "(w16) footbridge at 540 m over the garage beside the house (roof 529.5 m), which the ring closes up to the ridge"},
-  {"op": "add", "building": 2758, "ring": [[560.9, -1475.9], [562.55, -1476.25], [562.34, -1477.36], [562.13, -1478.47], [561.92, -1479.58], [561.71, -1480.7], [561.4, -1481.1], [560.9, -1479.1]], "why": "(w16) side wall of the passage of way 1178132386: a corridor inside the house (way 1178132385) meets it, and the shipped ring stood 1.2 m behind the drawn wall"}
+  {"op": "add", "building": 2758, "ring": [[560.9, -1475.9], [562.55, -1476.25], [562.34, -1477.36], [562.13, -1478.47], [561.92, -1479.58], [561.71, -1480.7], [561.4, -1481.1], [560.9, -1479.1]], "why": "(w16) side wall of the passage of way 1178132386: a corridor inside the house (way 1178132385) meets it, and the shipped ring stood 1.2 m behind the drawn wall"},
+  {"op": "add", "building": 2970, "ring": [[-519.95, 1029.91], [-519.32, 1030.03], [-519.14, 1029.25], [-518.65, 1029.13], [-518.6, 1028.89], [-519.23, 1028.69], [-519.68, 1028.68]], "why": "a way only grazes the corner of this redrawn house (laser 2025): the wall is whole"},
+  {"op": "add", "building": 3031, "ring": [[410.94, -1216.75], [411.34, -1216.84], [410.59, -1220.17], [410.22, -1220.09]], "why": "a way only grazes the corner of this redrawn house (laser 2025): the wall is whole"},
+  {"op": "add", "building": 3172, "ring": [[-153.88, -1.37], [-153.49, -1.96], [-153.32, -2.41], [-153.29, -2.9], [-153.43, -3.42], [-154.72, -2.28]], "why": "a way only grazes the corner of this redrawn house (laser 2025): the wall is whole"},
+  {"op": "cut", "building": 741, "way": 33819043, "at": [-648, -923.5], "radius": 6, "half": 1.8, "why": "(w19) footbridge at 490.6 m through the block; bridges no longer hollow a house in build.py, the ring closes the drawn gap"},
+  {"op": "cut", "building": 138, "way": 241359148, "at": [842, -1452], "radius": 8, "half": 1.5, "why": "(w19) footbridge at 590 m between two parts of the hospital block, as 741"},
+  {"op": "cut", "building": 974, "way": 44613019, "at": [-186.5, -669.5], "radius": 6, "half": 1.8, "under": 491.0, "why": "(w19) the Passerelle du Grand-Pont over the corner of the house"},
+  {"op": "cut", "building": 569, "ring": [[-220.79, -1036.09], [-202.88, -1020.79], [-196.7, -1028.03], [-196.2, -1031.4], [-208.18, -1043.07], [-204.87, -1046.95], [-208.29, -1049.87], [-212.44, -1045.01], [-212.86, -1045.36]], "why": "(w19, report 40) stairs, terrace and portico of Notre-Dame: src/world/hero-palud/notredame.js brings their walls and columns"},
+  {"op": "cut", "building": 621, "ring": [[-13.33, -1061.07], [-14.12, -1059.34], [-23.54, -1063.62], [-34.63, -1039.22], [-24.56, -1034.65], [-25.31, -1033.01], [-37.42, -1038.51], [-24.8, -1066.28]], "why": "(w19, report 42) the pavilion of the Palais de Rumine: the block's outline is the edge of its roof, the wall stands 1.7 m further in (laser), over the terrace and the landings"},
+  {"op": "cut", "building": 1495, "ring": [[287.38, -237.4], [283.25, -243.3], [267.44, -232.23], [271.57, -226.33]], "why": "(w19, report 53) round terrace before the front of the Synagogue: src/world/hero-palud/synagogue.js carries it"},
+  {"op": "cut", "building": 1018, "ring": [[774.94, -595.63], [790.29, -584.78], [786.57, -579.51], [771.21, -590.36]], "why": "report 50: the portico of the Tribunal federal is open between its columns (hero-palud/tribunal.js)"},
+  {"op": "cut", "building": 1012, "ring": [[465.08, -663.39], [478.7, -655.0], [469.89, -640.69], [456.27, -649.08]], "why": "report 49: terrace of the restaurant beside the Piscine de Mon-Repos, carried by hero-palud/piscine.js; walls and railings are its own"},
+  {"op": "cut", "building": 931, "ring": [[-703.51, -697.66], [-663.39, -685.23], [-669.31, -666.12], [-709.43, -678.56]], "why": "(w19) terrace of the Casino de Montbenon on the lake side: src/world/hero-palud/casino.js carries it, with the rotunda and the glazed room on it"},
+  {"op": "cut", "building": 544, "ring": [[113.5, -1127.05], [93.23, -1134.21], [89.45, -1123.5], [86.15, -1124.67], [91.41, -1139.57], [114.98, -1131.25]], "why": "(w19) the front of the Parlement to the Esplanade du Chateau stands up to 3 m behind the surveyed outline: src/world/hero-palud/parlement.js carries it"},
+  {"op": "cut", "building": 3030, "way": 342353717, "at": [607.3, -1222.6], "radius": 2.5, "half": 0.6, "why": "(w19) the path is mapped 0.2 m inside the corner of a garage whose roof lies 0.8 m over the path"},
+  {"op": "cut", "building": 476, "ring": [[548.5, -1213.84], [524.06, -1118.94], [527.79, -1117.98], [536.89, -1153.33], [540.62, -1152.37], [542.74, -1160.6], [539.01, -1161.56], [552.23, -1212.88]], "why": "report 58: the glass storey of Rue du Bugnon 44 hangs 2.4 m out over the pavement (laser: ground of the street under it); piers, steps and columns: src/world/hero-palud/bugnon44.js"},
+  {"op": "cut", "building": 2902, "ring": [[581.0, -1373.2], [585.2, -1373.2], [580.75, -1348.95], [577.6, -1348.95]], "why": "(w19) children's hospital: the terrace over the hall of the metro is open in front of the west wall; src/world/hero-palud/enfants.js carries it, with the wall behind and the glass railing"},
+  {"op": "cut", "building": 2902, "ring": [[598.0, -1373.2], [616.3, -1371.75], [616.05, -1368.15], [598.0, -1369.55]], "why": "(w19) children's hospital: open porch of the emergency, 3.6 m deep; its back and end walls are in src/world/hero-palud/enfants.js"},
+  {"op": "cut", "building": 1068, "ring": [[320.46, -569.48], [312.16, -571.53], [312.52, -572.99], [320.82, -570.94]], "why": "(w19) the two bays of Rue Etraz 2 hang over the pavement from 512.6 up; the survey draws them as a box down to it: src/world/hero-palud/etraz.js carries them"},
+  {"op": "cut", "building": 1169, "ring": [[172.81, -476.75], [127.66, -503.34], [125.51, -499.68], [128.46, -498.0], [126.79, -495.15], [132.04, -492.06], [133.89, -495.2], [137.69, -492.97], [134.56, -487.67], [142.66, -482.9], [145.79, -488.2], [170.86, -473.43]], "why": "(w19, report 59) pavement under the canopy of the Capitole, its open entrance hall and the recess at Coop City: src/world/hero-palud/capitole.js (cpOpen)"},
+  {"op": "cut", "building": 1052, "ring": [[194.72, -552.01], [209.14, -549.12], [226.36, -547.09], [227.26, -546.99], [226.95, -544.4], [208.48, -546.61], [194.21, -549.46]], "why": "(w19) pavement under the terrace of the Hotel de la Paix, whose ground floor stands back: src/world/hero-palud/paix.js (phOpen)"},
+  {
+   "op": "cut",
+   "building": 845, "over": 521.3,
+   "ring": [[278.28,-767.47],[282.31,-769.44],[286.5,-771.06],[290.77,-772.46],[295.11,-773.47],[299.57,-774.25],[304.04,-775.02],[308.5,-775.79],[312.97,-776.56],[317.44,-777.34],[321.9,-778.11],[321.22,-782.05],[316.75,-781.28],[312.29,-780.5],[307.82,-779.73],[303.36,-778.96],[298.89,-778.19],[294.43,-777.41],[289.65,-776.3],[285.12,-774.82],[280.73,-773.11],[276.43,-771.02]],
+   "why": "the shops of Rue Caroline 11 stand back under the house on columns: src/world/hero-palud/caroline.js crOpen()"
+  },
+  {
+   "op": "cut",
+   "building": 845,
+   "ring": [[247.14,-738.19],[250.13,-741.45],[253.12,-744.7],[256.11,-747.96],[259.1,-751.21],[262.08,-754.46],[265.05,-757.69],[268.39,-760.51],[271.78,-763.34],[278.28,-767.47],[276.43,-771.02],[269.22,-766.41],[265.83,-763.58],[262.27,-760.57],[259.14,-757.17],[256.15,-753.92],[253.16,-750.66],[250.17,-747.41],[247.18,-744.15],[244.2,-740.9]],
+   "why": "open ground under the canopies to the Place Bessi\u00e8res: src/world/hero-palud/caroline.js crOpen()"
+  }
  ]
 }

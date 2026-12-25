@@ -1,4 +1,4 @@
-// Special pieces placed by the pipeline (Node-safe): the church spire and corner turrets, the tower platform,
+// Special pieces placed by the pipeline (Node-safe): the church spire (the rest of the church: church.js),
 // chimneys (Poste stone stacks, UBS brick), copper ridge cresting, the BCV dome.
 import { cyl, lathe, obox, rgb } from './geom.js';
 
@@ -32,71 +32,24 @@ function spire(B, ex, env) {
       const tx = -Math.sin(a) * 0.05, tz = Math.cos(a) * 0.05;
       B.quad([px - tx, y0 + 0.4, pz - tz], [px + tx, y0 + 0.4, pz + tz], [x + tx * 0.2, y1, z + tz * 0.2], [x - tx * 0.2, y1, z - tz * 0.2], cd);
     }
-    // four small lucarnes (gabled copper dormers) a third up on the cardinal faces
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + (ex.rot ?? 0);
-      const t = 0.28, yl = y0 + 0.4 + (y1 - y0) * t, rr = r * (1 - t) * Math.cos(Math.PI / 8);
-      const cx = x + Math.cos(a) * (rr + 0.2), cz = z + Math.sin(a) * (rr + 0.2);
-      obox(B, cx, cz, yl, yl + 0.9, 0.5, 0.35, a, c);
-      const nx = Math.cos(a), nz = Math.sin(a), sx = -nz, sz = nx;
-      const P = (s, y, o) => [cx + sx * s + nx * o, y, cz + sz * s + nz * o];
-      for (const sg of [-1, 1]) B.quad(P(sg * 0.42, yl + 0.9, 0.55), P(0, yl + 1.45, 0.55), P(0, yl + 1.45, -0.7), P(sg * 0.42, yl + 0.9, -0.7), c);
-      B.tri(P(-0.42, yl + 0.9, 0.36), P(0.42, yl + 0.9, 0.36), P(0, yl + 1.42, 0.36), c);
-      B.use('glass');
-      B.quad(P(-0.2, yl + 0.2, 0.37), P(0.2, yl + 0.2, 0.37), P(0.2, yl + 0.8, 0.37), P(-0.2, yl + 0.8, 0.37), rgb('#1a1a1a'));
-      B.use('paint');
+    // the spire of the church is plain; dark hatches between its seams (photos)
+    B.use('glass');
+    for (let i = 0; i < 8; i++) {
+      const t0 = i % 2 ? 0.05 : 0.42, a0 = Math.PI / 8 + (i / 8) * Math.PI * 2, a1 = a0 + Math.PI / 4, P = (a, q, f) => { const k = r * (1 - q) + 0.015, m = [Math.cos(a0) + (Math.cos(a1) - Math.cos(a0)) * f, Math.sin(a0) + (Math.sin(a1) - Math.sin(a0)) * f]; void a; return [x + m[0] * k, y0 + 0.4 + (y1 - y0 - 0.4) * q, z + m[1] * k]; };
+      B.quad(P(0, t0, 0.92), P(0, t0, 0.08), P(0, t0 + 0.035, 0.08), P(0, t0 + 0.035, 0.92), rgb('#1d211f'));
     }
+    B.use('paint');
   }
   // finial: ball, rod, cross-arm and the cockerel (gilded)
-  const gold = rgb('#a8843a');
-  lathe(B, x, z, [[0.12, y1 - 0.3], [0.25, y1 + 0.05], [0.12, y1 + 0.3], [0.05, y1 + 0.35]], 8, gold);
-  cyl(B, x, z, y1 + 0.3, y1 + 2.9, 0.035, 0.03, 6, rgb('#2c2c2a'));
+  const gold = rgb('#a8843a'), yb = ex.ball, yc = ex.top - 0.85;    // (w19: ball and cock as high as the laser has them)
+  cyl(B, x, z, y1 - 0.4, yc, 0.05, 0.03, 6, rgb('#2c2c2a'));
+  lathe(B, x, z, [[0.05, yb - 0.36], [0.24, yb - 0.24], [0.34, yb], [0.24, yb + 0.24], [0.05, yb + 0.36]], 8, gold);
   if (lod !== 'far') {
-    obox(B, x, z, y1 + 2.0, y1 + 2.06, 0.45, 0.025, 0.3, rgb('#2c2c2a'));
+    obox(B, x, z, yc - 0.9, yc - 0.84, 0.45, 0.025, 0.3, rgb('#2c2c2a'));
     // cockerel: body + tail + head as small boxes
-    obox(B, x, z, y1 + 2.9, y1 + 3.3, 0.32, 0.03, 0.3, gold);
-    obox(B, x + 0.22 * Math.cos(0.3), z + 0.22 * Math.sin(0.3), y1 + 3.2, y1 + 3.6, 0.1, 0.03, 0.3, gold);
-    obox(B, x - 0.25 * Math.cos(0.3), z - 0.25 * Math.sin(0.3), y1 + 3.0, y1 + 3.75, 0.13, 0.03, 0.3, gold);
-  }
-}
-
-/** Corner turret: octagonal stone body with slit windows, moulded top, copper cone, small finial. */
-function turret(B, ex, env) {
-  const { x, z, y0, yb, y1, r } = ex;
-  B.use(env.wallMat);
-  const st = rgb(env.pal.wall, 1.02);
-  // corbelled base (inverted cone) + body
-  cyl(B, x, z, y0 - 0.8, y0, r * 0.55, r, 8, st, { cap: false });
-  cyl(B, x, z, y0, yb, r, r, 8, st, { cap: false });
-  cyl(B, x, z, yb, yb + 0.18, r * 1.12, r * 1.12, 8, st);
-  if (env.lod !== 'far') {
-    B.use('glass');
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4 + (ex.rot ?? 0);
-      const rr = r * Math.cos(Math.PI / 8) + 0.01;
-      const cx = x + Math.cos(a) * rr, cz = z + Math.sin(a) * rr, sx = -Math.sin(a) * 0.09, sz = Math.cos(a) * 0.09;
-      const ya = y0 + (yb - y0) * 0.3, yc = y0 + (yb - y0) * 0.8;
-      B.quad([cx - sx, ya, cz - sz], [cx + sx, ya, cz + sz], [cx + sx, yc, cz + sz], [cx - sx, yc, cz - sz], rgb('#141414'));
-    }
-  }
-  B.use('paint');
-  pyramid(B, x, z, yb + 0.18, y1, r * 1.12, 8, rgb(COPPER));
-  lathe(B, x, z, [[0.07, y1 - 0.1], [0.12, y1 + 0.1], [0.03, y1 + 0.3], [0.015, y1 + 0.9]], 6, rgb('#8c7a45'));
-}
-
-/** Flat cap (stone platform / parapet floor) over a polygon at y. */
-function platform(B, ex, env) {
-  B.use(env.wallMat);
-  const p = ex.poly, y = ex.y;
-  const col = rgb(env.pal.wall, 0.9);
-  for (let i = 1; i + 1 < p.length; i++) B.tri([p[0][0], y, p[0][1]], [p[i + 1][0], y, p[i + 1][1]], [p[i][0], y, p[i][1]], col);
-  // parapet wall on the platform edge
-  if (ex.parapet) {
-    for (let i = 0; i < p.length; i++) {
-      const a = p[i], b = p[(i + 1) % p.length];
-      const h = ex.parapet;
-      B.quad([a[0], y, a[1]], [b[0], y, b[1]], [b[0], y + h, b[1]], [a[0], y + h, a[1]], col);
-    }
+    obox(B, x, z, yc, yc + 0.4, 0.32, 0.03, 0.3, gold);
+    obox(B, x + 0.22 * Math.cos(0.3), z + 0.22 * Math.sin(0.3), yc + 0.3, yc + 0.7, 0.1, 0.03, 0.3, gold);
+    obox(B, x - 0.25 * Math.cos(0.3), z - 0.25 * Math.sin(0.3), yc + 0.1, yc + 0.85, 0.13, 0.03, 0.3, gold);
   }
 }
 
@@ -173,4 +126,4 @@ function soffit(B, ex, env) {
   B.quad(a, d, c, b, col);
 }
 
-export const EXTRAS = { spire, turret, platform, chimney, cresting, dome, soffit };
+export const EXTRAS = { spire, chimney, cresting, dome, soffit };

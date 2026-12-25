@@ -34,7 +34,7 @@ pushes the bike up.
 The goal is a city you could mistake for the real one on a clear early-summer afternoon. Everything
 comes from open data or is drawn by us.
 
-- **Terrain and light:** swissALTI3D at 2 m, draped with SWISSIMAGE aerial photos, with CC0 ground
+- **Terrain and light:** swissALTI3D at 2 m, brought up to date with the laser points of 2025, draped with SWISSIMAGE aerial photos, with CC0 ground
   materials at street level. A physical sky with haze and with clouds from a real sky photo, sun
   shadows in three cascades, sky light that knows how much sky each street sees, ambient occlusion,
   bloom and filmic tone mapping.
@@ -44,26 +44,35 @@ comes from open data or is drawn by us.
   shopfronts and interiors behind the glass. Hand-built models of the landmarks: the cathedral with
   its towers, buttresses and the Portail Montfalcon, the covered Escaliers du Marché, the Fontaine de la Justice, the Hôtel de
   Ville, the Palais de Rumine, Château Saint-Maire, Église Saint-Laurent, Saint-François, the Gare,
-  the Flon warehouses, Tour Bel-Air, the Interface Flon, the Château d'Ouchy, the Beau-Rivage Palace,
+  the Flon warehouses with the Fnac, Tour Bel-Air, the Interface Flon, the Château d'Ouchy, the Beau-Rivage Palace,
   the Hôtel d'Angleterre and Place du Port, the Musée Olympique, Tour Haldimand, the Église
-  Anglaise and the mudac / Photo Elysée cube at Plateforme 10.
+  Anglaise and the mudac / Photo Elysée cube at Plateforme 10. Since then about 30 more, measured in the laser points
+  of 2025 and drawn after free photos: the Tribunal fédéral, the Palais de justice, the Parliament, the Académie, the
+  Tour de l'Ale, the Basilique Notre-Dame and other churches, the synagogue, the Opéra, the Capitole with its neon sign,
+  the Casino de Montbenon, the Lausanne Palace, the Savoy, the Hôtel de la Paix, the pool of Mon-Repos, the CHUV with its
+  neighbours, the Pavillon thaïlandais in the Parc du Denantou, and the glass-roofed Galerie Saint-François, which you can ride through.
+- **Places as they are today:** the Place de la Riponne with the wooden stage and the painted ground it has had since 2025, the
+  Olympic countdown clock in Ouchy, which counts for real, the low wall along the Quai de Belgique with its steps down to the lake, the chess
+  boards, the swimming docks and the famous bench with its view.
 - **Streets:** roads, squares and stairs from OpenStreetMap, at the height the laser survey gives them.
   The kerbs and pavements of all 80 km of streets are measured in the laser points of 2025, the paint on them (bus and
   cycle lanes, crossings, arrows, stop lines) in those and on the aerial photo, mark by mark. 91 bridges and footbridges, among them the Grand-Pont's stone arches,
   the Pont Chauderon and the Pont Bessières.
-  More than 2,100 retaining walls and tunnel portals hold the banks along the steep streets, most of them
-  found in the terrain survey because no map has them. Eight tunnels are open to ride through, among them the
+  About 3,600 retaining walls and tunnel portals, 63 km of them, hold the banks along the steep streets, most of them
+  found in the terrain survey because no map has them. 465 flights of stairs and 12 subways for people on foot join the
+  streets above and below. Eight tunnels are open to ride through, among them the
   passage that takes the Escaliers du Marché under the Rue Pierre-Viret, some 55 passages lead through the
   houses, and sports grounds have their real surfaces and lines.
   Street furniture: tl stops and shelters, traffic lights that cycle, blue street-name plates, road
   signs, post boxes, hydrants and more.
 - **Transport:** tl buses and trolleybuses on their real lines with real destinations ("2 Désert"),
   stopping at the real stops under their overhead wires. The M2 and the M1 where they run in the
-  open, tram line 5, and SBB trains at the Gare. Parked and moving cars.
-- **Shops:** about 3,600 signs from OpenStreetMap and Overture places: Migros, Coop, pharmacies,
+  open, tram line 5, and SBB trains at the Gare. Eleven kinds of cars, parked and moving, with drivers, indicators and wheels that steer.
+- **Shops:** about 3,350 signs from OpenStreetMap and Overture places: Migros, Coop, pharmacies,
   banks, cafés, hotels, the Pathé. About 140 well-known brands show their real logo, to help you find
   your way; the logos are trademarks of their owners and only depict the real shops (sources and
-  licences: `pipeline/signs/logos/SOURCES.md`). The other signs are drawn by us.
+  licences: `pipeline/signs/logos/SOURCES.md`). The other signs are drawn by us. About 60 well-known cafés, bars and
+  restaurants have their own colours, terraces and parasols (`pipeline/signs/VENUES.md`).
 - **People:** up to 600 pedestrians around you walk the pavements, sit on benches and terraces, wait at
   stops, and step aside for your bike. They and the rider are avatars from Microsoft's Rocketbox library,
   with photographed faces and clothes and motion-captured walks.
@@ -82,11 +91,11 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 - **World:** the terrain, the buildings, the façades, the roads, the trees, the docks, the sky, the
   lake, the buses, the metro, the trains, the shop signs, the people, the flyover, the HUD, and so on.
 - **Testing:** a robot cyclist rides every street and path looking for places where a rider gets
-  stuck, then fixer agents repair those spots. It rides 850 km and covers 100 % of the 6,000 ways
+  stuck, then fixer agents repair those spots. It rides 800 km and covers 100 % of the 6,000 ways
   in about 20 s (`node tools/robot.mjs`). A dock tester checks every bike dock in a real browser
   (`node tools/dock-tester.mjs`).
 - **Speed:** a small perf team keeps loading fast, measured with a throttled benchmark
-  (`node tools/bench-load.mjs`): the first frame of the flyover shows after 4.9 s at 25 Mbit/s and 8.9 s at
+  (`node tools/bench-load.mjs`): the first frame of the flyover shows after 5.9 s at 25 Mbit/s and 10.5 s at
   10 Mbit/s. The very first visit takes about 4 s longer, because every shader is made behind the loading screen
   instead of freezing the picture later. A frame then takes 11 to 14 ms (Apple M5 Pro, 1728 × 1117 window at
   pixel ratio 2).
@@ -113,14 +122,23 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 
 ```sh
 npm install
-npm run dev          # http://127.0.0.1:5173/  (?skipIntro, ?robot=1, ?spawn=dock:gare, ?debug)
-npm test             # node:test, about 480 tests
+npm run dev          # http://127.0.0.1:5173/  (?skipIntro, ?robot=1, ?spawn=dock:gare, ?fps=120, ?debug)
+npm run explore      # http://127.0.0.1:4400/?report: ride and fly, mark what looks wrong
+npm test             # node:test, about 1,110 tests
 npm run build        # static site in dist/ (deployed to GitHub Pages by .github/workflows/pages.yml)
 ```
 
 The data in `public/data/` is pre-baked. The scripts in `pipeline/` regenerate it from the open
 sources: Python 3 with numpy, scipy, shapely, pyproj, pillow and pyogrio; raw downloads go to the
 git-ignored `data-raw/`. Each pipeline folder has a README.
+
+### Explore and report
+
+`npm run explore` opens the game with a way to say "this is wrong": **P** stops the picture (click the spot, drag to draw, type a
+note, Enter), **V** switches between riding and flying, **G** goes to a street or place, **L** lists what was reported.
+Reports are folders in `reports/notes/` on your computer; `node tools/notes.mjs list` prints them, and marks them as fixed
+so that they come up under "To check" in the game. On the public site `?report` works too: there the reports stay in the browser
+and can be downloaded.
 
 ## Data sources and licences
 
@@ -133,7 +151,8 @@ git-ignored `data-raw/`. Each pipeline folder has a README.
   the ODbL too.
 - **Overture Maps Foundation:** places, buildings and transportation, used for matching and
   filling gaps. CDLA-Permissive-2.0, or ODbL where derived from OpenStreetMap.
-- **swisstopo swissSURFACE3D** (LiDAR) for tree positions and heights, and the grass and hedges.
+- **swisstopo swissSURFACE3D** (LiDAR, 2025) for the ground, the walls and roofs we measured, tree positions and heights, and
+  the grass and hedges.
 - **Federal Statistical Office:** Federal Register of Buildings and Dwellings (GWR/RegBL), for
   construction periods. Open data; source: FSO.
 - **Microsoft Rocketbox Avatar Library:** the rider and the pedestrians. © Microsoft Corporation, MIT

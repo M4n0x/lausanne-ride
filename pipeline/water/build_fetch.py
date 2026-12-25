@@ -80,7 +80,7 @@ def main():
     fetch = np.where(water, num / np.maximum(den, 1e-3), 0)
     q = np.clip(np.rint(fetch / UNIT), 0, 255).astype(np.uint8)
     q[water & (q == 0)] = 1
-    gz = gzip.compress(q.tobytes(), 9)
+    gz = gzip.compress(q.tobytes(), 9, mtime=0)
     open(os.path.join(OUT, 'fetch.bin.gz'), 'wb').write(gz)
     meta['fetch'] = {'file': 'fetch.bin.gz', 'cols': cols, 'rows': rows, 'res': RES, 'x0': x0, 'z0': z0,
                      'unit': UNIT, 'note': 'mean wind fetch over water (m) = v * unit; 0 = land'}

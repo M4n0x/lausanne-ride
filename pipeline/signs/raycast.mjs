@@ -61,13 +61,17 @@ rays.forEach((r, i) => {
   cells.get(k).push(i);
 });
 const out = new Array(rays.length).fill(null);
+let late = 0;         // rays that hit something only in a later round
 const queue = [...cells.values()];
 const work = async () => { const p = await open(); for (let idx = queue.shift(); idx; idx = queue.shift()) {
   const cx = idx.reduce((a, i) => a + rays[i][0], 0) / idx.length, cz = idx.reduce((a, i) => a + rays[i][2], 0) / idx.length;
   const cy = idx.reduce((a, i) => a + rays[i][1], 0) / idx.length;
   await p.evaluate(([x, y, z]) => window.__game.setCamera(x + 8, y + 25, z + 8, x, y, z), [cx, cy, cz]);
-  await new Promise((r) => setTimeout(r, 450));
-  const res = await p.evaluate(({ sub, far }) => {
+  // The layers show and hide their pieces once per frame. On a busy computer no frame was drawn in the 450 ms this used to wait: a cell was then
+  // cast against the last cell's houses, and 220 signs lost their wall (w19). So: four frames, and what hits nothing is cast again later.
+  const frames = (n, ms) => p.evaluate(([k, t]) => new Promise((done) => { const t0 = performance.now(), f = () => (--k > 0 || performance.now() - t0 < t ? requestAnimationFrame(f) : done()); requestAnimationFrame(f); }), [n, ms]);
+  await frames(4, 300);
+  const cast = (some) => p.evaluate(({ sub, far }) => {
     const { THREE, scene } = window.__game.ctx;
     const shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
     const meshes = [];
@@ -97,8 +101,14 @@ const work = async () => { const p = await open(); for (let idx = queue.shift();
       return { hit: h.point.toArray().map((v) => +v.toFixed(2)), normal: n.toArray().map((v) => +v.toFixed(3)),
         heading: +Math.atan2(n.x, -n.z).toFixed(3), dist: +h.distance.toFixed(3), object: h.object.name, layer: lay.name };
     });
-  }, { sub: idx.map((i) => rays[i]), far: probe ? 8 : 200 });
-  idx.forEach((i, k) => { out[i] = res[k]; });
+  }, { sub: some.map((i) => rays[i]), far: probe ? 8 : 200 });
+  let open_ = idx;
+  for (let round = 0; round < 3 && open_.length; round++) {
+    if (round) await frames(8, 600);
+    const res = await cast(open_);
+    open_.forEach((i, k) => { if (res[k]) { out[i] = res[k]; if (round) late++; } });
+    open_ = open_.filter((i) => !out[i]);
+  }
 } };
 await Promise.all(Array.from({ length: Math.min(4, Math.ceil(cells.size / 8)) }, work));
 await b.close();
@@ -113,6 +123,9 @@ if (probe) {
   // (w16) most signs hang on a wall: a run without hits measured something else, and build.py would drop the signs
   const found = Object.values(res).filter(Number.isFinite).length / Object.keys(res).length;
   if (!(found > 0.6)) throw new Error(`probe: a wall behind only ${(100 * found).toFixed(0)} % of the points, nothing written`);
+  // (w19) one ray per sign, at its middle: about 2 of 100 find nothing, signs over a gap between two houses
+  const mid = Object.keys(res).filter((k) => !/[@#]/.test(k)), none = mid.filter((k) => res[k] === null).length / Math.max(mid.length, 1);
+  if (none > 0.05) throw new Error(`probe: no wall behind ${(100 * none).toFixed(1)} % of the signs, nothing written`);
   fs.writeFileSync(RES, JSON.stringify(res));
-  console.log(`probe: ${hits} / ${rays.length} hits -> ${RES}`);
+  console.log(`probe: ${hits} / ${rays.length} hits (${late} of them in a later round), no wall behind ${(100 * none).toFixed(1)} % of the signs -> ${RES}`);
 } else console.log(JSON.stringify(out));

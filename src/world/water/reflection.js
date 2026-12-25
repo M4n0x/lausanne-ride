@@ -6,8 +6,8 @@
 //   - whitelisted layer roots: horizon (Alps, far shores), clouds, boats, trees; our quay walls; near Ouchy its landmarks
 //     (the château's roof and tower are what one recognises in the water)
 //   - a one-mesh stand-in for the city: core terrain + building blocks (pipeline/water/build_reflect.py)
-// Everything else (terrain chunks, buildings, trees, props, water) is hidden for the pass. A global
-// clipping plane drops what lies under the water (the lake bed would otherwise be mirrored above it).
+// Everything else (terrain chunks, buildings, trees, props, water) is hidden for the pass. The
+// near plane lies on the water and drops what is under it (the lake bed would otherwise be mirrored above it).
 // The water shader projects its world position with `matrix` and distorts the lookup by the wave normal.
 //
 // Haze: the mirrored camera sits as far below the lake as the real one is above it, and every aerial-
@@ -139,6 +139,19 @@ export function buildProxyGeometry(THREE, buffer, lake) {
   return g;
 }
 
+/**
+ * Move the near plane of a camera onto `plane` (in the world; the side its normal points to stays): the projection cuts off
+ * what is under the water. A clipping plane does the same, but with it every material in the mirror needs a second shader.
+ * After E. Lengyel, Oblique View Frustum Depth Projection and Clipping; for both directions of depth.
+ */
+export function nearPlaneAt(camera, plane) {
+  const { normal: n, constant: d } = plane.clone().applyMatrix4(camera.matrixWorldInverse), e = camera.projectionMatrix.elements, w = camera.far;
+  const corner = w * (n.x * (Math.sign(n.x) + e[8]) / e[0] + n.y * (Math.sign(n.y) + e[9]) / e[5] - n.z) + d; // the far corner highest above it
+  if (corner <= 0) return; // it looks at the water from below: nothing to see
+  const back = camera.reversedDepth, s = back ? -w / corner : 2 * w / corner; // that corner keeps the depth of the far plane
+  e[2] = s * n.x; e[6] = s * n.y; e[10] = s * n.z + (back ? -1 : 1); e[14] = s * d;
+}
+
 export function createReflection(ctx, { lake, scale = 0.5 }) {
   const { THREE, renderer, scene } = ctx;
   const rt = new THREE.WebGLRenderTarget(2, 2, {
@@ -153,7 +166,7 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
   const bgScene = new THREE.Scene();
   bgScene.matrixWorldAutoUpdate = false;
   const matrix = new THREE.Matrix4();
-  const clip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -(lake - 0.15))];
+  const surface = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(lake - 0.15));
   const size = new THREE.Vector2();
   const camPos = new THREE.Vector3(), lookAt = new THREE.Vector3(), target = new THREE.Vector3(), view = new THREE.Vector3();
   const rot = new THREE.Matrix4();
@@ -240,7 +253,6 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     if (proxy) proxy.visible = true;
 
     const prevTarget = renderer.getRenderTarget();
-    const prevClip = renderer.clippingPlanes;
     const prevShadow = renderer.shadowMap.autoUpdate;
     const prevXr = renderer.xr.enabled;
     const prevAutoReset = renderer.info.autoReset;
@@ -248,7 +260,6 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     const c0 = renderer.info.render.calls, t0 = renderer.info.render.triangles;
     renderer.xr.enabled = false;
     renderer.shadowMap.autoUpdate = false;
-    renderer.clippingPlanes = clip;
     renderer.setRenderTarget(rt);
     renderer.state.buffers.depth.setMask(true);
     let q = null;
@@ -268,6 +279,7 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     // 2. the reduced scene, cameraPosition on the lake surface under the camera (haze from the water)
     renderer.autoClear = false;
     scene.background = null;
+    nearPlaneAt(cam, surface);
     cam.matrixWorld.elements[12] = camPos.x;
     cam.matrixWorld.elements[13] = lake + 0.5;
     cam.matrixWorld.elements[14] = camPos.z;
@@ -279,7 +291,6 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     stats.triangles = renderer.info.render.triangles - t0;
     renderer.info.autoReset = prevAutoReset;
     renderer.setRenderTarget(prevTarget);
-    renderer.clippingPlanes = prevClip;
     renderer.shadowMap.autoUpdate = prevShadow;
     renderer.xr.enabled = prevXr;
 

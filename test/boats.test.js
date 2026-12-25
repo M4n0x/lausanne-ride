@@ -86,6 +86,21 @@ test('steamer: Belle Époque proportions and valid geometry', () => {
   for (const p of [PART.PADDLE, PART.FUNNEL, PART.WINDOWS, PART.FLAG_CH, PART.RAIL]) assert.ok(parts.has(p), `part ${p}`);
 });
 
+test('steamer: as wide as on the photo from above, name on both sides, two masts, funnel behind the wheelhouse', () => {
+  const s = buildSteamer(data.steamer, 0), d = steamerDims(data.steamer), P = (i) => s.position.subarray(i * 3, i * 3 + 3);
+  const at = (test) => Array.from({ length: s.vertexCount }, (_, i) => i).filter((i) => test(P(i), s.part[i]));
+  const w = Math.max(...at(() => true).map((i) => P(i)[0]));
+  assert.ok(w * 2 > 13.3 && w * 2 < 14.3, `${(w * 2).toFixed(1)} m wide (13.5 to 14 m at Ouchy)`);
+  for (const side of [1, -1]) {
+    const name = at((p, k) => k === PART.RED && p[0] * side > d.P2 + 0.01 && p[1] > 1.2 && p[1] < 2.1).map((i) => P(i)[2]);
+    assert.ok(name.length > 60 && Math.max(...name) - Math.min(...name) > 2.5, 'the name under the paddle fan');
+  }
+  const high = at((p) => p[1] > 14).map((i) => d.tOf(P(i)[2]));
+  assert.ok(high.some((t) => t < 0.35) && high.some((t) => t > 0.7), 'a mast fore and one aft');
+  assert.ok(d.tF > d.tW + 0.05);
+  assert.ok(at((p, k) => k === PART.PADDLE).every((i) => Math.abs(d.tOf(P(i)[2]) - d.tP) < 0.04));
+});
+
 test('boats.json: compact, decodes, boats lie on the water, sizes 5–12.5 m', () => {
   const size = statSync(`${ROOT}public/data/boats/boats.json`).size;
   assert.ok(size < 500 * 1024, `${size} bytes`);

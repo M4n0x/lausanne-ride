@@ -10,6 +10,7 @@
 import {
   buildChunkArrays, chunkCounts, chunkExtents, chunkEdgeError, chunkVertexRange, rewriteUVs, lakeFlagsFromMask, LOD_STEPS,
 } from './geometry.js';
+import { coverPicture } from './cover.js';
 import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses, loadGroundHoles, holesIn, splitAtHoles } from './ground-shader.js';
 import { loadPbrImages } from '../../core/pbr.js';
 import { uploadTexture } from '../../core/upload.js';
@@ -56,7 +57,7 @@ export default {
     }
 
     const distScale = ctx.quality?.preset === 'low' ? 0.65 : 1;
-    const ground = groundUniforms(THREE);
+    const ground = Object.assign(groundUniforms(THREE), coverPicture(ctx));
     const holesReady = loadGroundHoles(ctx.assets, ground); // awaited below: no frame without the cuts
     // ?noground = wave-1 look (A/B and perf comparison)
     const nearDetail = ctx.quality?.preset !== 'low' && !(typeof location !== 'undefined' && /[?&]noground\b/.test(location.search));
@@ -387,7 +388,7 @@ export default {
               .then((r) => { instance.groundPbr = r; })
               .catch((err) => console.warn('[terrain] ground PBR unavailable', err)), 700);
           }
-          // lawn mask + sports pitches (Wave 9), after the PBR sets
+          // ground cover + sports pitches, after the PBR sets
           if (nearDetail) {
             setTimeout(() => loadGroundClasses(ctx, ground)
               .then((r) => { instance.groundClasses = r; })
@@ -395,6 +396,7 @@ export default {
           }
         }
         updateGroups();
+        instance.groundClasses?.cover?.update(ctx.camera.getWorldPosition(tmp));
       },
       /** Debug/perf numbers: triangles per LOD for visible chunks. */
       stats() {
@@ -417,6 +419,7 @@ export default {
         for (const sh of atlas?.sheets ?? []) { sh.tex.image?.close?.(); sh.tex.dispose(); }
         for (const t of instance.groundPbr?.textures ?? []) t.dispose();
         for (const t of instance.groundClasses?.textures ?? []) t.dispose();
+        instance.groundClasses?.cover?.dispose();
         imagery?.dispose?.();
       },
     };

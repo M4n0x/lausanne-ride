@@ -26,8 +26,8 @@ const read = (p) => { const b = fs.readFileSync(path.join(DATA, p)); return b[0]
 const json = (p) => JSON.parse(read(p).toString());
 
 /** Buildings that are not drawn by the buildings layer at run time (ctx.hiddenBuildings after a visit to every hero). */
-export const REPLACED = new Set([472, 621, 688, 722, 750, 770, 780, 784, 786, 792, 797, 802, 824, 834, 841, 856, 874, 901, 919, 1011, 1070,
-  1075, 1131, 1216, 1347, 1359, 1670, 1760, 2540, 2610, 2652, 2656, 2659, 2670, 2692, 2752, 2778, 2779, 2796, 2800]);
+export const REPLACED = new Set([472, 621, 688, 722, 750, 770, 780, 784, 786, 792, 797, 802, 824, 834, 841, 856, 874, 901, 918, 919, 1011, 1070,
+  1075, 1131, 1216, 1347, 1359, 1495, 1670, 1760, 2540, 2610, 2652, 2656, 2659, 2670, 2692, 2752, 2778, 2779, 2796, 2800]);
 const SKIP = new Set(['elevator', 'platform', 'corridor', 'bus_stop']);
 
 const cells = (grid, x0, z0, x1, z1, f) => {

@@ -54,6 +54,9 @@ def fit_surface(X, Z, h, order, iters=4):
     return c, ok, float(np.sqrt(np.mean(r[ok] ** 2))) if ok.any() else np.inf
 
 
+OFF_PLANE, PATCH = 0.5, 3      # m; cells
+
+
 def fit_areas(grid, H0, polys, excl, res_max=0.35, dev_max=3.0, sigma=3.0):
     """polys: shapely polygons. excl: cells never fitted (lake, decks, building interiors).
     Returns (target field, mask of fitted cells, per-polygon stats)."""
@@ -93,6 +96,11 @@ def fit_areas(grid, H0, polys, excl, res_max=0.35, dev_max=3.0, sigma=3.0):
         tgt = F + np.clip(Ds, -res_max, res_max)
         # cells far from the fit are another level (terrace wall inside the polygon): left out
         use = inn & (np.abs(h - tgt) <= dev_max)
+        # (w19) and where a patch of the survey lies off the plane, the square is not plane there: a yard on two levels got a hill of 2 m between them
+        patch, m = ndimage.label(use & (np.abs(h - tgt) > OFF_PLANE), np.ones((3, 3)))
+        for k in range(1, m + 1):
+            if (patch == k).sum() >= PATCH:
+                use &= patch != k
         T[sl] = np.where(use, tgt, T[sl])
         M[sl] |= use
         stats.append((float(pg.area), n, order, round(rms, 2), int((inn & ~use).sum())))

@@ -4,6 +4,8 @@
   .venv/bin/python tools/street-audit.py --list 20              the longest stretches of paint on bare asphalt, too
   .venv/bin/python tools/street-audit.py --at 37,-558 out.png   the photo there, and the same with kerbs, pavements and paint drawn over it
                                           (--half 15: half the side of the square, m;  --px 700: its size)
+  .venv/bin/python tools/street-audit.py --strips               pale strips in the middle of a street that are no paler than the asphalt beside
+                                          them (with --fix: cut from pipeline/roads/street_survey.json)
 
 Photo: SWISSIMAGE 10 cm (swisstopo, open data, https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10), the GeoTIFF tiles as they
 come, swissimage-dop10_<year>_<E km>-<N km>_0.1_2056.tif, in data-raw/swissimage10/ (--photo <folder>). Not in the repository.
@@ -160,6 +162,41 @@ def picture(photo, ways, marks, x, z, half, px, out):
     print(out, '| red kerb, blue back of the pavement, magenta yellow paint, green white paint')
 
 
+FLAT = 0.08      # a strip this little lighter or darker than the asphalt on both sides, in the sun, is asphalt
+SUN = 95         # asphalt darker than this lies in the shade: nothing to see there
+
+
+def bare_ends(photo, strips):
+    """Paved strips in the middle of a street [way, colour, x, z left, x, z right, ...]: what lies at their ends (or all along) and does not show on the
+    photo is no strip but asphalt, found where a refuge or a crossing begins (w19: beige patches before the arch of the Avenue d'Ouchy)."""
+    out, cut = [], []
+    for way, colour, *p in strips:
+        q = np.array(p).reshape(-1, 4)
+        flat = []
+        for k in range(len(q)):
+            j = k + 1 if k + 1 < len(q) else k - 1              # the piece that begins (at the end: ends) here
+            f, g = np.meshgrid(np.linspace(0.05, 0.95, 24), np.linspace(0.15, 0.85, 6))
+            l, r = (q[k, None, a:b] + (q[j, None, a:b] - q[k, None, a:b]) * f.ravel()[:, None] for a, b in ((0, 2), (2, 4)))
+            n = (r - l) / np.maximum(np.hypot(*(r - l).T), 1e-6)[:, None]
+            at = lambda w: np.asarray(photo.at(w[:, 0], w[:, 1]), float).mean(-1)
+            inner, beside = at(l + (r - l) * g.ravel()[:, None]), np.concatenate([at(e) for e in (l - n * 0.6, l - n * 1.2, r + n * 0.6, r + n * 1.2)])
+            if np.isnan(inner).all() or np.isnan(beside).all():
+                flat.append(False)
+                continue
+            a, b = np.nanmedian(inner), np.nanmedian(beside)
+            flat.append(colour == 4 and b > SUN and abs(a / b - 1) < FLAT)
+        a, b = 0, len(q)
+        while a < b and flat[a]:
+            a += 1
+        while b > a and flat[b - 1]:
+            b -= 1
+        if (a, b) != (0, len(q)):
+            cut.append((way, len(q), a, len(q) - b, [round(v, 1) for v in q[0, :2]]))
+        if b - a > 1:
+            out.append([way, colour, *p[a * 4:b * 4]] if (a, b) != (0, len(q)) else [way, colour, *p])
+    return out, cut
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('out', nargs='?', default='street.png')
@@ -169,7 +206,20 @@ def main():
     ap.add_argument('--list', type=int, default=0)
     ap.add_argument('--photo', default=os.path.join(ROOT, 'data-raw', 'swissimage10'))
     ap.add_argument('--data', default=os.path.join(ROOT, 'public', 'data', 'roads'), help='roads.json and markings.json.gz of another build')
+    ap.add_argument('--strips', action='store_true')
+    ap.add_argument('--fix', action='store_true')
     o = ap.parse_args()
+    if o.strips:
+        path = os.path.join(ROOT, 'pipeline', 'roads', 'street_survey.json')
+        d = json.load(open(path))
+        kept, cut = bare_ends(Photo(o.photo), d['strips'])
+        for way, n, a, b, at in cut:
+            print(f'way {way} at {at}: {a} + {b} of {n} places are plain asphalt')
+        if o.fix and cut:
+            d['strips'] = kept
+            with open(path, 'w') as f:
+                json.dump(d, f, separators=(',', ':'))
+        return
     ways, marks = load(o.data)
     photo = Photo(o.photo)
     if o.at:

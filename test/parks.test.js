@@ -1,0 +1,136 @@
+// Chess boards, play equipment, table-tennis tables, sculptures: there, in the right size, and in nobody's way.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { gunzipSync } from 'node:zlib';
+import { assets } from '../src/core/assets.js';
+import { Heightfield } from '../src/core/heightfield.js';
+import { CollisionWorld } from '../src/physics/collision.js';
+import { parseProps, PROPS_FILE } from '../src/world/props/format.js';
+import { registerColliders } from '../src/world/props/colliders.js';
+import { PARK, parkSolids, parkPoint } from '../src/world/props/parks.js';
+import { PARK_MODELS } from '../src/world/props/park-models.js';
+import { buildModel } from '../src/world/props/geometry.js';
+import { BLOCKS, CLOCK, GAMES, bars, layout, nextGames, timeLeft } from '../src/world/props/countdown.js';
+
+const data = parseProps(await assets.loadJSON(PROPS_FILE));
+const roads = await assets.loadJSON('roads/roads.json');
+const measured = ['parks', 'theatre', 'quay', 'places'].flatMap((f) => JSON.parse(fs.readFileSync(new URL(`../pipeline/props/${f}.json`, import.meta.url))));
+const outline = (it) => parkSolids(it).map(({ circle, ring }) => circle
+  ? Array.from({ length: 12 }, (_, i) => [circle[0] + Math.cos(i * Math.PI / 6) * circle[2], circle[1] + Math.sin(i * Math.PI / 6) * circle[2]])
+  : ring.flatMap(([x, z], i) => { const [a, b] = ring[(i + 1) % 4], n = Math.ceil(Math.hypot(a - x, b - z) / 0.5); return Array.from({ length: n }, (_, j) => [x + ((a - x) * j) / n, z + ((b - z) * j) / n]); }));
+
+test('the chess boards of the Quai des Savoyards are there, two with a game on them', () => {
+  const near = (k) => data.park.filter((p) => p.kind === k && Math.hypot(p.x + 612, p.z - 857) < 12);
+  assert.equal(near('chessBoard').length, 4);
+  assert.equal(near('chessSet').length, 2);
+  for (const b of near('chessBoard')) assert.ok(Math.abs(b.sx * PARK.chessBoard.s[0] - 3.15) < 0.3, 'a board is about 3.2 m wide');
+  assert.ok(near('seatWall').length > 15, 'the long seats around them');
+});
+
+test('at least nine in ten of the measured things found room', () => {
+  assert.ok(measured.length > 300);
+  assert.ok(data.park.length > measured.length * 0.9, `${data.park.length} of ${measured.length}`);
+  for (const p of data.park) assert.ok(PARK[p.kind], p.kind);
+});
+
+test('nothing stands more than 2 m from where it was measured', () => {
+  for (const p of data.park) {
+    const d = Math.min(...measured.filter((m) => m.k === p.kind).map((m) => Math.hypot(m.x - p.x, m.z - p.z)));
+    assert.ok(d < 2.05, `${p.kind} at ${p.x}, ${p.z}: ${d.toFixed(2)} m off`);
+  }
+});
+
+test('the painted terrace beside the stairs to the Place de l\'Europe: twelve round seats, five tubs with their funnel of plants, no tree of the old map (w19, report 21)', async () => {
+  const hf = await Heightfield.load(), here = data.park.filter((p) => p.x > -292 && p.x < -267 && p.z > -799 && p.z < -770);
+  const seats = here.filter((p) => p.kind === 'roundSeat'), tubs = here.filter((p) => p.kind === 'corolla');
+  assert.equal(seats.length, 12); assert.equal(tubs.length, 5);
+  for (const p of here) { const y = hf.getHeight(p.x, p.z); assert.ok(y > 485 && y < 487.4, `${p.kind} at (${p.x}, ${p.z}) stands at ${y.toFixed(2)}`); }
+  const raw = gunzipSync(fs.readFileSync(new URL('../public/data/trees/trees.bin.gz', import.meta.url)));
+  const trees = Array.from({ length: raw.readUInt32LE(4) }, (_, i) => [raw.readInt16LE(8 + 11 * i) / 10, raw.readInt16LE(10 + 11 * i) / 10]).filter(([x, z]) => here.some((p) => Math.hypot(p.x - x, p.z - z) < 1.5));
+  assert.deepEqual(trees, []);
+});
+
+test('nothing solid within 1 m of the middle of a way, or in a tree trunk', () => {
+  const bad = [], raw = gunzipSync(fs.readFileSync(new URL('../public/data/trees/trees.bin.gz', import.meta.url)));
+  const trunks = Array.from({ length: raw.readUInt32LE(4) }, (_, i) => [raw.readInt16LE(8 + 11 * i) / 10, raw.readInt16LE(10 + 11 * i) / 10]);
+  const segs = roads.ways.filter((w) => !w.tunnel && !w.bridge && !w.area && !w.indoor).flatMap((w) => Array.from({ length: w.pts.length / 2 - 1 }, (_, i) => [...w.pts.slice(2 * i, 2 * i + 4), Math.min(w.width / 2, 1), w.id]));
+  for (const it of data.park.filter((p) => p.kind !== 'longBench')) { // (that one closes the end of a street, before its stairs: laser 2025)
+    const R = 12, ways = segs.filter((s) => Math.min(s[0], s[2]) < it.x + R && Math.max(s[0], s[2]) > it.x - R && Math.min(s[1], s[3]) < it.z + R && Math.max(s[1], s[3]) > it.z - R);
+    const close = trunks.filter((t) => Math.hypot(t[0] - it.x, t[1] - it.z) < R);
+    for (const pts of outline(it)) for (const [x, z] of pts) {
+      for (const [ax, az, bx, bz, half, id] of ways) {
+        const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < half + 0.25) bad.push(`${it.kind} ${it.x},${it.z} on way ${id}`);
+      }
+      if (close.some((t) => Math.hypot(t[0] - x, t[1] - z) < 0.2)) bad.push(`${it.kind} ${it.x},${it.z} in a tree`);
+    }
+  }
+  assert.deepEqual([...new Set(bad)], []);
+});
+
+test('one hits a sculpture and rides over a chess board', async () => {
+  const heightfield = await Heightfield.load(), world = new CollisionWorld(heightfield);
+  const counts = await registerColliders(world, { assets, heightfield });
+  assert.ok(counts.park > 250);
+  const horse = data.park.find((p) => p.kind === 'generalOnHorse'), y = heightfield.getHeight(horse.x, horse.z);
+  assert.ok(world.insideSolid(horse.x, horse.z, y), 'the plinth is solid');
+  const chess = data.park.find((p) => p.kind === 'chessBoard' && Math.hypot(p.x + 610, p.z - 863) < 2);
+  assert.ok(!world.insideSolid(chess.x, chess.z, heightfield.getHeight(chess.x, chess.z)), 'the board is not');
+});
+
+test('models: true size, light enough, no face missing', () => {
+  let near = 0;
+  for (const [name, m] of Object.entries(PARK)) {
+    assert.ok(PARK_MODELS[name], name);
+    const hi = buildModel(name, true), lo = buildModel(name, false);
+    hi.computeBoundingBox();
+    const s = hi.boundingBox.getSize(new THREE.Vector3()), n = hi.attributes.position.count / 3;
+    assert.ok(Math.abs(s.x - m.s[0]) < 0.25 * m.s[0] + 0.35 && Math.abs(hi.boundingBox.max.y - m.s[1]) < 0.2 * m.s[1] + 0.2, `${name} ${s.x.toFixed(2)} x ${hi.boundingBox.max.y.toFixed(2)}`);
+    assert.ok(n < 5500 && lo.attributes.position.count / 3 <= n, `${name}: ${n} triangles`);
+    assert.ok(hi.attributes.position.array.every(Number.isFinite), name);
+    near += n;
+  }
+  assert.ok(near < 75000, `${near} triangles for all models`);
+  // the wind arc was once drawn inside out: its steel must enclose a positive volume
+  const parts = [], k = { hi: true, add: (g) => parts.push(g) };
+  for (const f of ['cyl', 'box', 'ball', 'tube', 'bar', 'lathe', 'disc', 'plate']) k[f] = () => {};
+  for (const name of ['windArc', 'steelStar', 'mosaicSnake']) {
+    parts.length = 0;
+    PARK_MODELS[name](k);
+    let v = 0;
+    const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+    for (const g of parts.filter((q) => q.type === 'BufferGeometry')) for (let i = 0, p = g.attributes.position; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); v += a.dot(b.cross(c)) / 6; }
+    assert.ok(v > 0, `${name} inside out`);
+  }
+});
+
+test('a thing turned by its heading: right hand and back', () => {
+  const [x, z] = parkPoint({ x: 0, z: 0, heading: Math.PI / 2, sx: 1, sz: 1 }, 1, 0); // facing east, the right hand points south
+  assert.ok(Math.abs(x) < 1e-9 && Math.abs(z - 1) < 1e-9);
+});
+
+test('the Olympic countdown clock in Ouchy counts for real (report 65)', () => {
+  const now = Date.UTC(2026, 11, 25, 15, 59, 39), la = nextGames(GAMES.summer, now), alps = nextGames(GAMES.winter, now);
+  assert.deepEqual([la.name.join(''), ...timeLeft(la.at, now)], ['LA28', 567, 8, 0, 21]);
+  assert.deepEqual([alps.name.at(-1), ...timeLeft(alps.at, now)], ['2030', 1134, 3, 0, 21]);
+  assert.equal(nextGames(GAMES.summer, la.at + 1000).name[1], '2032', 'after the ceremony the next Games');
+  assert.deepEqual(timeLeft(la.at, la.at + 5000), [0, 0, 0, 0]);
+  assert.deepEqual(bars(7, 2), [0, 0b0000111], 'no nought in front');
+  assert.deepEqual(bars(12345, 4), bars(9999, 4));
+  // every letter, figure and digit lies on a block, on both sides; the digits on the tall one
+  const cells = Array.from({ length: 7 }, () => [0, 0, 1, 1]), { carved, digits } = layout(cells, [[0, 0, 1, 1], [0, 0, 1, 1]]);
+  assert.deepEqual([carved.length, digits.length], [16, 8]);
+  const inside = ([side, u, y, w, h], [x, foot, tall]) => { const x0 = side > 0 ? u : -u - w; return x0 > x - 1e-6 && x0 + w < x + CLOCK.L + 1e-6 && y > foot - 1e-6 && y + h < foot + tall + 1e-6; };
+  for (const q of carved) assert.ok(BLOCKS.some((b) => inside(q, b)));
+  for (const q of digits) assert.ok(inside(q, BLOCKS[6]) && BLOCKS[6][2] === 2 * CLOCK.ROW);
+});
+
+// [x, z, reach m, ground round it]: the laser takes steps and basins for ground; the asphalt rose to them in a hump of 0.3 to 0.6 m
+const FEET = [[-560.8, 820.1, 2.4, 374.75], [111, -1067.6, 1.5, 532.35], [-49.5, -968.3, 1.4, 508.85], [-555.8, -675, 1.5, 491.13], [-491.2, -807.4, 3, 479.53]];
+test('monuments stand on their square, not on a hump (report 65)', async () => {
+  const hf = await Heightfield.load(), bad = [];
+  for (const [x, z, r, y] of FEET) for (let a = 0; a < 12; a++) { const h = hf.getHeight(x + r * Math.cos(a / 1.9), z + r * Math.sin(a / 1.9)); if (Math.abs(h - y) > 0.25) bad.push(`(${x}, ${z}): ${(h - y).toFixed(2)} m`); }
+  assert.deepEqual(bad, []);
+});

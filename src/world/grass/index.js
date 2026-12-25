@@ -2,12 +2,13 @@
 // Owner: grass agent.
 //
 // Data (pipeline/grass/build_mask.py → public/data/grass/, ≈ 0.48 MB, fetched after `ready`):
-//   mask.bin.gz   where grass grows (1 m) and how long it is (2 m): photo greenness × LiDAR canopy height
-//                 × OSM land use, minus roads, squares, buildings, water, docks, pitches and pools
+//   tiles.bin.gz  which 4 m tiles have grass, how dense and how long (8 m) it is. Where exactly: the outlines of the lawns, painted
+//                 round the camera by the terrain layer (terrain/cover.js), less the streets
 //   hedges.bin.gz low narrow green canopy from the LiDAR (swissSURFACE3D − swissALTI3D), as segments
-// Rendering (3 draw calls, no shadow casting):
+// Rendering (4 draw calls, no shadow casting):
 //   near  every 4 m tile within NEAR_R of the camera that has grass: the full patch (1400 blades)
 //   far   tiles out to FAR_R: the first FAR_FRACTION of the same patch (a Halton prefix, evenly spread)
+//   plants of the beds within PLANT_R: the same with fewer leaves (gardens.bin.gz: measured; elsewhere shrubs, format.js shrubsOf)
 //   hedges segments within HEDGE_R: one instanced unit hedge, lumpy core + alpha-cut leaf cards (hedge.js)
 // Tiles are recycled every frame: instance attributes hold only the tile origins (CPU frustum + mask
 // culling); blades are built in the vertex shader (see material.js). Nothing is drawn when the camera
@@ -15,11 +16,14 @@
 import { assets } from '../../core/assets.js';
 import {
   GRASS_META, TILE, NEAR_R, FAR_R, FAR_FRACTION, MAX_CAM_AGL,
-  parseMask, createTileIndex, selectTiles, bladeLayout, parseHedges,
+  parseMask, createTileIndex, selectTiles, bladeLayout, parseHedges, parsePlants, shrubsOf, shrubKey, parseBushes, parseBare, BUSHES,
 } from './format.js';
 import { makeGrassMaterial } from './material.js';
+import { halfView, pickInView, stale } from './pick.js';
+import { inRing, tileOf } from '../terrain/cover.js';
 import { hedgeGeometry, makeHedgeMaterial, makeHedgeDepthMaterial } from './hedge.js';
-import { SHADOW_NEAR_LAYER } from '../sky/math.js';
+import { RIDE_CASCADES, SHADOW_NEAR_LAYER } from '../sky/math.js';
+import { castUpTo } from '../sky/casters.js';
 import { loadPbrSet } from '../../core/pbr.js';
 
 const BLADES = 1400;          // per 4 m tile (88 / m²) in the near ring
@@ -29,6 +33,12 @@ const HEDGE_R = 160;          // m
 const MAX_HEDGES = 3000;
 const HEDGE_SHADOW_R = 70;    // m: hedges this close cast into the near sun cascades (c0 ±28 m, c1 ±140 m)
 const HEDGE_CELL = 40;        // m, spatial hash for hedge selection
+const PLANT_CARDS = 72;       // leaves of a box hedge, a rose or a shrub of a bed (hedge: 560)
+const PLANT_RINGS = 5;         // of its body: it is a metre or two long
+const PLANT_R = 50, PLANT_SHADOW_R = 22, MAX_PLANTS = 900;
+// (w19) the bushes and banks of the whole city (bushes.bin.gz): leaves near the camera, a light body with a few big leaf cards further off
+const BUSH_R = 42, BUSH_SHADOW_R = 26, MAX_BUSHES = 700, BUSH_CARDS = 150, BUSH_LEAF = [0.46, 0.72];
+const BUSH_FAR_R = 190, MAX_FAR_BUSHES = 4000, FAR_CARDS = 12, FAR_LEAF = [1.5, 2.3];
 const VERTS = 7;              // per blade: 3 pairs + tip
 const BLADE_LEVELS = [0, 0.35, 0.7];
 
@@ -90,6 +100,7 @@ export default {
       uHeight: { value: dummy }, uHf: { value: new THREE.Vector3() },
       uDens: { value: dummy }, uLen: { value: dummy }, uMask: { value: new THREE.Vector4(0, 0, 1, 1) },
       uLenMax: { value: 0.6 },
+      uCovCol: { value: dummy }, uCovWin: { value: new THREE.Vector4(0, 0, 1, 0) },
       uOrtho0: { value: dummy }, uOrtho1: { value: dummy }, uOrtho2: { value: dummy }, uOrtho3: { value: dummy },
       uRect0: { value: new THREE.Vector4(0, 0, 1, 1) }, uRect1: { value: new THREE.Vector4(0, 0, 1, 1) },
       uRect2: { value: new THREE.Vector4(0, 0, 1, 1) }, uRect3: { value: new THREE.Vector4(0, 0, 1, 1) },
@@ -100,7 +111,7 @@ export default {
       uDebug: { value: Number(typeof location !== 'undefined' && new URLSearchParams(location.search).get('grassdebug')) || 0 },
     };
 
-    let mask = null, index = null, near = null, far = null, hedge = null, hedgeData = null, hedgeGrid = null;
+    let mask = null, index = null, near = null, far = null, hedge = null, plants = null, bushes = null, farBushes = null, bare = new Set();
     let started = false, disposed = false;
     const textures = [];
 
@@ -114,15 +125,17 @@ export default {
           if (Array.isArray(m) && m.length === 3) u.uLawnMean.value.fromArray(m);
         }).catch(() => {});
         const meta = await assets.loadJSON(GRASS_META);
-        const [mbuf, hbuf] = await Promise.all([
-          assets.loadBinary(`grass/${meta.mask}`, { priority: 'low' }),
+        const [mbuf, hbuf, gbuf, bbuf] = await Promise.all([
+          assets.loadBinary(`grass/${meta.tiles.mask}`, { priority: 'low' }),
           meta.hedges ? assets.loadBinary(`grass/${meta.hedges}`, { priority: 'low' }).catch(() => null) : null,
+          meta.gardens ? assets.loadBinary(`grass/${meta.gardens}`, { priority: 'low' }).catch(() => null) : null,
+          assets.loadBinary(BUSHES, { priority: 'low' }).catch(() => null),
         ]);
         if (disposed) return;
-        stats.bytes = (meta.bytes?.mask ?? 0) + (meta.bytes?.hedges ?? 0);
-        mask = parseMask(new Uint8Array(mbuf), meta);
+        stats.bytes = (meta.tiles.bytes ?? 0) + (meta.bytes?.hedges ?? 0);
+        mask = parseMask(new Uint8Array(mbuf), meta.tiles);
         index = createTileIndex(mask, TILE);
-        build(meta, hbuf);
+        build(meta, hbuf, gbuf, bbuf);
         stats.state = 'ready';
       } catch (err) {
         stats.state = 'failed';
@@ -143,13 +156,13 @@ export default {
       return t;
     }
 
-    function build(meta, hbuf) {
-      // mask textures (values expanded to full range, filtered bilinearly in the shader)
+    function build(meta, hbuf, gbuf, bbuf) {
+      // mask textures (values expanded to full range)
       const d8 = new Uint8Array(mask.density.length);
       for (let k = 0; k < d8.length; k++) d8[k] = mask.density[k] * 85;
       const l8 = new Uint8Array(mask.length.length);
       for (let k = 0; k < l8.length; k++) l8[k] = mask.length[k] * 36;
-      u.uDens.value = dataTex(d8, mask.cols, mask.rows, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter);
+      u.uDens.value = dataTex(d8, mask.cols, mask.rows, THREE.RedFormat, THREE.UnsignedByteType, THREE.NearestFilter);
       u.uLen.value = dataTex(l8, mask.lcols, mask.lrows, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter);
       u.uMask.value.set(mask.x0, mask.z0, mask.cols * mask.res, mask.rows * mask.res);
       u.uLenMax.value = mask.lengthMax;
@@ -157,6 +170,9 @@ export default {
       u.uHeight.value = dataTex(heightfield.data, heightfield.cols, heightfield.rows, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter);
       u.uHf.value.set(heightfield.x0, heightfield.z0, heightfield.res);
 
+      // the outlines of the lawns, painted round the camera by the terrain layer: the same uniform objects
+      const ground = ctx.layers?.terrain?.ground;
+      if (ground?.uCovWin) { u.uCovCol = ground.uCovCol; u.uCovWin = ground.uCovWin; }
       const material = makeGrassMaterial(THREE, u);
       const shared = patchGeometry(THREE, BLADES);
       const mk = (geo, name, order) => {
@@ -174,41 +190,86 @@ export default {
       near.mesh = mk(near.geo, 'grass:near', 0);
       far.mesh = mk(far.geo, 'grass:far', 0);
 
-      if (hbuf) {
-        hedgeData = parseHedges(new Uint8Array(hbuf));
-        hedgeGrid = new Map();
-        hedgeData.forEach((s, k) => {
-          s.y0 = heightfield.getHeight(s.x0, s.z0);
-          s.y1 = heightfield.getHeight(s.x1, s.z1);
-          const key = `${Math.floor((s.x0 + s.x1) / 2 / HEDGE_CELL)},${Math.floor((s.z0 + s.z1) / 2 / HEDGE_CELL)}`;
-          let list = hedgeGrid.get(key);
-          if (!list) hedgeGrid.set(key, (list = []));
-          list.push(k);
-        });
-        const g = hedgeGeometry(THREE);
-        const seg = new THREE.InstancedBufferAttribute(new Float32Array(MAX_HEDGES * 4), 4);
-        const dim = new THREE.InstancedBufferAttribute(new Float32Array(MAX_HEDGES * 4), 4);
+      const hu = { uTime: u.uTime, uLeaf: { value: dummy }, uHasLeaf: { value: 0 } };
+      const hedgeMat = makeHedgeMaterial(THREE, hu), hedgeDepth = makeHedgeDepthMaterial(THREE, hu);
+      // leaf cards: the trees layer's CC0 leaf atlas (shared texture, already requested by the trees)
+      loadPbrSet(ctx, 'trees-foliage').then((set) => {
+        if (disposed || !set?.maps?.map) return;
+        hu.uLeaf.value = set.maps.map; hu.uHasLeaf.value = 1;
+      }).catch(() => {});
+      // hedges, and the smaller plants of the beds (fewer leaves, seen less far)
+      const kindOf = (name, cards, reach, shadowReach, most, rings, size, caps) => {
+        const g = hedgeGeometry(THREE, cards, rings, size, caps);
+        const seg = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
+        const dim = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
         seg.setUsage(THREE.DynamicDrawUsage); dim.setUsage(THREE.DynamicDrawUsage);
         g.setAttribute('aSeg', seg); g.setAttribute('aDim', dim);
         g.instanceCount = 0;
-        const hu = { uTime: u.uTime, uLeaf: { value: dummy }, uHasLeaf: { value: 0 } };
-        const m = new THREE.Mesh(g, makeHedgeMaterial(THREE, hu));
-        // leaf cards: the trees layer's CC0 leaf atlas (shared texture, already requested by the trees)
-        loadPbrSet(ctx, 'trees-foliage').then((set) => {
-          if (disposed || !set?.maps?.map) return;
-          hu.uLeaf.value = set.maps.map; hu.uHasLeaf.value = 1;
-        }).catch(() => {});
-        m.name = 'grass:hedges';
+        const m = new THREE.Mesh(g, hedgeMat);
+        const set = { geo: g, mesh: m, seg, dim, reach, shadowReach, most, from: 0, data: [], grid: new Map(), last: null, nShadow: 0 };
+        m.name = name;
         m.frustumCulled = false;
         m.receiveShadow = !!ctx.quality?.shadows;
         // shadows: near cascades only (SHADOW_NEAR_LAYER, once the sky enables it on the camera), nearest instances only
-        m.castShadow = !!ctx.quality?.shadows;
-        m.customDepthMaterial = makeHedgeDepthMaterial(THREE, hu);
+        m.castShadow = !!ctx.quality?.shadows && shadowReach > 0;
+        m.customDepthMaterial = hedgeDepth;
         let full = 0;
-        m.onBeforeShadow = (r, o, cam, sc, geo) => { full = geo.instanceCount; geo.instanceCount = Math.min(full, hedge.nShadow); };
+        m.onBeforeShadow = (r, o, cam, sc, geo) => { full = geo.instanceCount; geo.instanceCount = Math.min(full, set.nShadow); };
         m.onAfterShadow = (r, o, cam, sc, geo) => { geo.instanceCount = full; };
+        if (shadowReach < RIDE_CASCADES[0]) castUpTo(ctx, m, 0);       // these stand in the finest map while riding
         root.add(m);
-        hedge = { geo: g, mesh: m, seg, dim, lastX: Infinity, lastZ: Infinity, nShadow: 0, pick: [] };
+        return set;
+      };
+      if (hbuf) add(hedge = kindOf('grass:hedges', undefined, HEDGE_R, HEDGE_SHADOW_R, MAX_HEDGES), parseHedges(new Uint8Array(hbuf)));
+      plants = kindOf('grass:plants', PLANT_CARDS, PLANT_R, PLANT_SHADOW_R, MAX_PLANTS, PLANT_RINGS);
+      if (bbuf) {
+        bushes = kindOf('grass:bushes', BUSH_CARDS, BUSH_R, BUSH_SHADOW_R, MAX_BUSHES, PLANT_RINGS, BUSH_LEAF, 0.04);
+        add(bushes, parseBushes(new Uint8Array(bbuf)));
+        bare = parseBare(new Uint8Array(bbuf));
+        farBushes = kindOf('grass:bushes-far', FAR_CARDS, BUSH_FAR_R, 0, MAX_FAR_BUSHES, 0, FAR_LEAF, 0.04);
+        Object.assign(farBushes, { from: BUSH_R, data: bushes.data, grid: bushes.grid });
+      }
+      if (gbuf) add(plants, parsePlants(new Uint8Array(gbuf)));
+    }
+
+    const cellOf = (s) => `${Math.floor((s.x0 + s.x1) / 2 / HEDGE_CELL)},${Math.floor((s.z0 + s.z1) / 2 / HEDGE_CELL)}`;
+    function add(set, list) {
+      for (const s of list) {
+        s.y0 = heightfield.getHeight(s.x0, s.z0);
+        s.y1 = heightfield.getHeight(s.x1, s.z1);
+        if (set === bushes) {
+          // on a bank it stands on the ground of its lower side, and reaches as high as it was measured (from the ground under its middle)
+          const l = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) || 1, nx = -(s.z1 - s.z0) / l * s.width * 0.42, nz = (s.x1 - s.x0) / l * s.width * 0.42;
+          const low = (x, z) => Math.min(heightfield.getHeight(x + nx, z + nz), heightfield.getHeight(x - nx, z - nz));
+          const a = Math.max(s.y0 - 1.6, Math.min(s.y0, low(s.x0, s.z0))), b = Math.max(s.y1 - 1.6, Math.min(s.y1, low(s.x1, s.z1)));
+          s.height += (s.y0 - a + s.y1 - b) / 2; s.y0 = a; s.y1 = b;
+        }
+        const key = cellOf(s);
+        let cell = set.grid.get(key);
+        if (!cell) set.grid.set(key, (cell = []));
+        cell.push(set.data.push(s) - 1);
+      }
+      set.last = null;
+    }
+
+    // shrubs of the planted beds: per square of the ground cover, one square per frame, when the camera comes near
+    const planted = new Set();
+    function plantBeds(c, cam) {
+      const ground = c.layers?.terrain?.groundClasses?.cover;
+      if (!ground || !plants) return;
+      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const t = tileOf(cam.x + dx * PLANT_R, cam.z + dz * PLANT_R);
+        if (t < 0 || planted.has(t)) continue;
+        planted.add(t);
+        const near = (set, x, z, r) => {
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of set?.grid.get(`${Math.floor(x / HEDGE_CELL) + i},${Math.floor(z / HEDGE_CELL) + j}`) ?? []) {
+            const s = set.data[k], ex = s.x1 - s.x0, ez = s.z1 - s.z0, f = Math.max(0, Math.min(1, ((x - s.x0) * ex + (z - s.z0) * ez) / (ex * ex + ez * ez || 1)));
+            if (Math.hypot(x - s.x0 - f * ex, z - s.z0 - f * ez) < s.width / 2 + r) return true;
+          }
+          return false;
+        };
+        add(plants, shrubsOf(ground.cover.tiles.get(t) ?? [], inRing, (x, z) => bare.has(shrubKey(x, z)) || near(hedge, x, z, 0.35) || near(plants, x, z, 0.8) || near(bushes, x, z, 0.4)));
+        return;
       }
     }
 
@@ -219,7 +280,7 @@ export default {
       box.min.set(x0, y0, z0); box.max.set(x1, y1, z1);
       return frustum.intersectsBox(box);
     };
-    let blockKey = '';
+    let blockKey = '', half = Math.PI;
 
     function updateOrtho(c, cx, cz) {
       const im = c.layers?.terrain?.imagery;
@@ -240,38 +301,32 @@ export default {
       u.uHasOrtho.value = 1;
     }
 
-    function updateHedges(cam) {
-      if (!hedge) return;
-      if (Math.hypot(cam.x - hedge.lastX, cam.z - hedge.lastZ) < 10) return;
-      hedge.lastX = cam.x; hedge.lastZ = cam.z;
-      // nearest first: the shadow pass draws only the first nShadow instances
-      const pick = hedge.pick; pick.length = 0;
-      const r = Math.ceil(HEDGE_R / HEDGE_CELL);
+    const dir = new THREE.Vector3();
+    function updateHedges(cam, set) {
+      if (!set) return;
+      const move = set.reach < 60 ? 4 : 10;
+      if (!stale(set.last, cam.x, cam.z, dir.x, dir.z, half, move)) return;
+      const view = set.last = { x: cam.x, z: cam.z, dx: dir.x, dz: dir.z, half };
+      const r = Math.ceil(set.reach / HEDGE_CELL);
       const ci = Math.floor(cam.x / HEDGE_CELL), cj = Math.floor(cam.z / HEDGE_CELL);
-      const S = hedge.seg.array, D = hedge.dim.array;
-      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
-        const list = hedgeGrid.get(`${i},${j}`);
-        if (!list) continue;
-        for (const k of list) {
-          const s = hedgeData[k];
-          const d = Math.hypot((s.x0 + s.x1) / 2 - cam.x, (s.z0 + s.z1) / 2 - cam.z);
-          if (d <= HEDGE_R) pick.push(d, k);
-        }
+      const S = set.seg.array, D = set.dim.array, near = [];
+      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) for (const k of set.grid.get(`${i},${j}`) ?? []) {
+        const s = set.data[k], x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2, d = Math.hypot(x - cam.x, z - cam.z);
+        if (d <= set.reach && d > set.from) near.push({ d, x, z, r: Math.hypot(s.x1 - s.x0, s.z1 - s.z0) / 2 + s.width, s });
       }
-      const order = Array.from({ length: pick.length / 2 }, (_, q) => q).sort((a, b) => pick[a * 2] - pick[b * 2]);
+      const { list, shadow } = pickInView(near, view, { cast: set.shadowReach, move, most: set.most });
       let n = 0;
-      hedge.nShadow = 0;
-      for (const q of order) {
-        const s = hedgeData[pick[q * 2 + 1]];
+      for (const { s } of list) {
         S.set([s.x0, s.z0, s.x1, s.z1], n * 4);
-        D.set([s.height, s.width, s.y0, s.y1], n * 4);
-        if (pick[q * 2] <= HEDGE_SHADOW_R) hedge.nShadow = n + 1;
-        if (++n >= MAX_HEDGES) break;
+        D.set([s.height, s.kind ? -10 * s.kind - s.width : s.width, s.y0, s.y1], n * 4);
+        n++;
       }
-      hedge.geo.instanceCount = n;
-      hedge.seg.needsUpdate = hedge.dim.needsUpdate = true;
-      hedge.seg.addUpdateRange(0, n * 4); hedge.dim.addUpdateRange(0, n * 4);
-      stats.hedges = n; stats.hedgeShadow = hedge.nShadow;
+      set.nShadow = shadow;
+      set.geo.instanceCount = n;
+      set.seg.clearUpdateRanges(); set.dim.clearUpdateRanges();
+      set.seg.needsUpdate = set.dim.needsUpdate = true;
+      set.seg.addUpdateRange(0, n * 4); set.dim.addUpdateRange(0, n * 4);
+      return n;
     }
 
     const inst = {
@@ -313,8 +368,12 @@ export default {
           const a = ring.geo.attributes.aTile;
           a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true;
         }
-        if (hedge && c.camera.layers.isEnabled(SHADOW_NEAR_LAYER)) hedge.mesh.layers.set(SHADOW_NEAR_LAYER);
-        updateHedges(camXYZ);
+        plantBeds(c, camXYZ);
+        cam.getWorldDirection(dir); half = halfView(cam.fov || 60, cam.aspect || 1.8, dir.y); dir.y = 0; dir.normalize();
+        for (const set of [hedge, plants, bushes, farBushes]) if (set && c.camera.layers.isEnabled(SHADOW_NEAR_LAYER)) set.mesh.layers.set(SHADOW_NEAR_LAYER);
+        stats.hedges = updateHedges(camXYZ, hedge) ?? stats.hedges; stats.plants = updateHedges(camXYZ, plants) ?? stats.plants;
+        stats.bushes = updateHedges(camXYZ, bushes) ?? stats.bushes; stats.farBushes = updateHedges(camXYZ, farBushes) ?? stats.farBushes;
+        stats.hedgeShadow = hedge?.nShadow ?? 0;
         stats.near = res.nNear; stats.far = res.nFar;
         stats.blades = res.nNear * BLADES + res.nFar * Math.round(BLADES * FAR_FRACTION);
         stats.selectMs = Math.round((performance.now() - t0) * 100) / 100;

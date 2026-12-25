@@ -186,11 +186,58 @@ def carve(soup, holes, which):
     return (T, C, U, E), n
 
 
-def record(bi, gates):
-    """The openings of a building for the steps after this one (openings.json): outline, floor and ceiling."""
+def record(bi, gates, fp=None, W=None, paths=None):
+    """The openings of a building for the steps after this one (openings.json): outline, floor and ceiling, m = mouths(), a = half the width of a round arch."""
     ring = lambda q: [round(float(v), 2) for c in list(q.exterior.coords)[:-1] for v in c]
     out = [{'b': bi, 'way': P.way, 'do': P.do, 'y': [round(float(P.y.min()), 1), round(float(P.top.max()), 1)], 'p': ring(q)}
            for P in gates for q in polys(P.poly) if q.area > 0.1]
+    if fp is not None:
+        for P in gates:
+            if P.do != 'open':
+                continue
+            mine = next(o for o in out if o['way'] == P.way and o['do'] == 'open')
+            m = mouths(fp, P.poly, W, paths, lambda c, P=P: P.at(c, P.top))
+            if m:
+                mine['m'] = m
+            if P.arch:
+                mine['a'] = P.half
+    return out
+
+
+def mouths(fp, q, W, paths, ceil):
+    """Where a way goes in or out of a building through the opening q: [[x0, z0, x1, z1, ceiling]] on the drawn wall over it (walls W),
+    (dz, -dx) = out of the house. ceil(points) = height of the ceiling there. The facade keeps its windows, signs and lamps off these
+    and gets a frame round them (shopfronts.mjs)."""
+    out = []
+    on = shapely.union_all([p.boundary for p in polys(fp)]).intersection(q.buffer(0.08, join_style='mitre'))
+    on = shapely.line_merge(on) if on.geom_type == 'MultiLineString' else on
+    for ln in lines(on):
+        c = np.asarray(ln.simplify(0.12).coords)
+        for a, b in zip(c[:-1], c[1:]):
+            L = float(np.hypot(*(b - a)))
+            if L < 0.9:
+                continue
+            t = (b - a) / L
+            seg = LineString([a, b])
+            cross = False
+            for h in paths.tree.query(seg.buffer(0.3), predicate='intersects'):
+                pc = paths.lines[int(h)].intersection(seg.buffer(1.0))
+                for g in lines(pc):
+                    d = np.asarray(g.coords[-1]) - np.asarray(g.coords[0])
+                    cross |= abs(float(d @ np.array([-t[1], t[0]]))) > 0.5 * max(float(np.hypot(*d)), 0.3)
+            if not cross:
+                continue
+            if fp.contains(Point(*((a + b) / 2 + np.array([t[1], -t[0]]) * 0.25))):
+                a, b, t = b, a, -t
+            n = np.array([t[1], -t[0]])
+            top = float(np.max(ceil(np.array([a, (a + b) / 2, b]))))
+            off = []
+            for w in wall_lines(W, top + 0.2):       # (the drawn wall can stand a little in front of the outline)
+                e = np.asarray(w.coords) - a
+                if abs(float((e[1] - e[0]) @ n)) < 0.1 * w.length and max(e @ t) > 0.2 and min(e @ t) < L - 0.2 and abs(float(e[0] @ n)) < 0.7:
+                    off.append(float(e[0] @ n))
+            a, b = a + n * max(off, default=0.0), b + n * max(off, default=0.0)
+            out.append([round(float(v), 2) for v in (*a, *b, top)])
     return out
 
 
@@ -216,6 +263,8 @@ class Passage:
         self.free = None      # its open end inside the building (a tunnel mouth): no wall there
         self.end = None       # (point, direction out) of its closed end: the dark back wall of a recess
         self.way, self.do, self.sky = None, None, False      # sky: cut free upwards
+        self.arch = False     # a round arch: `head` is its crown
+        self.light, self.light_to = None, 0.0      # outline of a court under glass (drawn by another layer), and up to where the roofs over it go
 
     def at_end(self, m):
         return self.end is not None and abs(float((np.asarray(m) - self.end[0]) @ self.end[1])) < 0.08
@@ -223,6 +272,14 @@ class Passage:
     def at(self, xz, what):
         s = shapely.line_locate_point(self.axis, shapely.points(np.atleast_2d(xz)))
         return np.interp(s, self.s, what)
+
+    def ceiling(self, xz):
+        """Height of the ceiling at points: level across the way, or a barrel vault."""
+        top = self.at(xz, self.top)
+        if not self.arch:
+            return top
+        lat = np.minimum(shapely.distance(self.axis, shapely.points(np.atleast_2d(xz))), self.half)
+        return top - self.half + np.sqrt(np.maximum(self.half ** 2 - lat ** 2, 0.0))
 
 
 def wall_holes(P, sky):
@@ -243,8 +300,8 @@ def wall_holes(P, sky):
             return None
         cut = []
         for ln in lines(LineString([a * t + d * n, b * t + d * n]).intersection(box)):
-            c = np.asarray(ln.segmentize(1.0).coords)
-            top = np.full(len(c), 1e4) if sky else P.at(c, P.top)
+            c = np.asarray(ln.segmentize(0.12 if P.arch else 1.0).coords)
+            top = np.full(len(c), 1e4) if sky else P.ceiling(c)
             q = c @ t
             cut.append(Polygon([(q[0], P.low)] + [(q[i], top[i]) for i in range(len(q))] + [(q[-1], P.low)]))
         if not cut:
@@ -286,6 +343,19 @@ def slab_holes(P, sky):
     return f
 
 
+def light_hole(P):
+    """For carve(): the part of a roof lower than `light_to` over a court under glass."""
+    def f(k, tri):
+        if tri[:, 1].max() > P.light_to or tri[:, 1].min() < float(P.y.min()) + 2.0:
+            return None
+        flat = tri[:, [0, 2]]
+        if Polygon(flat).intersection(P.light).area < 1e-4:
+            return None
+        w = np.linalg.solve(np.column_stack([flat, np.ones(3)]), tri[:, 1])
+        return flat, lambda v: np.column_stack([v[:, 0], v @ w[:2] + w[2], v[:, 1]]), P.light
+    return f
+
+
 def quad(a, b, ya, yb, za, zb, inward):
     """Wall quad from a to b (xz), bottoms ya / yb, tops za / zb, facing the point `inward`."""
     q = [[a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], zb, b[1]], [a[0], za, a[1]]]
@@ -295,12 +365,23 @@ def quad(a, b, ya, yb, za, zb, inward):
     return [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
 
 
+def same_floor(P, Q):
+    """Do two openings of a house share a storey where they cross? A gallery over a ramp does not: each has a ceiling and side walls of its own.
+    Taken for one opening with two ceilings, the step between these was closed by a wall across the gallery (w19, Place Chauderon)."""
+    q = P.poly.intersection(Q.poly)
+    if q.is_empty:
+        return True
+    c = shapely.get_coordinates(q.representative_point())
+    return float(min(P.at(c, P.top)[0], Q.at(c, Q.top)[0]) - max(P.at(c, P.y)[0], Q.at(c, Q.y)[0])) > 1.0
+
+
 def lining(P, fp, first, later, done, bottom, terrain, roof=None, floor=False):
     """Side walls, ceiling (none under the open sky: roof(xz) gives the height of the cut edge), floor and closed end of a
     passage. first / later = the building's other passages (first: their ceiling and side walls win where two overlap), done =
     corridors that have a lining already. Returns (triangles, floor triangles, back wall triangles)."""
     import mapbox_earcut as earcut
     tris, ground, dark = [], [], []
+    first, later = [Q for Q in first if same_floor(P, Q)], [Q for Q in later if same_floor(P, Q)]
     area = MultiPolygon(polys(fp))
     if P.do == 'portal':        # (the facade may stand outside the footprint)
         area = MultiPolygon([P.poly])
@@ -324,7 +405,7 @@ def lining(P, fp, first, later, done, bottom, terrain, roof=None, floor=False):
                 far = c[e] + d / max(np.hypot(*d), 1e-9) * 0.17
                 if not ln.is_closed and area.buffer(0.08).contains(Point(*far)):
                     c[e] = far
-            top = P.at(c, P.top) if roof is None else roof(c, P)
+            top = P.ceiling(c) if roof is None else roof(c, P)
             for i in range(len(c) - 1):
                 m, d = (c[i] + c[i + 1]) / 2, c[i + 1] - c[i]
                 nn = np.array([-d[1], d[0]]) / max(np.hypot(*d), 1e-9)
@@ -367,7 +448,13 @@ def lining(P, fp, first, later, done, bottom, terrain, roof=None, floor=False):
                         for k in (1, -1):
                             lo, hi = np.minimum(a, b), np.maximum(a, b)
                             tris += quad(c[i], c[i + 1], lo[i], lo[i + 1], hi[i], hi[i + 1], m + np.array([-d[1], d[0]]) * k)
-        sheet(q1, lambda v: P.at(v, P.top), False, tris, 2.0)
+        if P.arch:      # the vault in ten strips
+            o = P.half * np.cos(np.linspace(math.pi / 2, 0, 6))
+            for a, b in zip(o[:-1], o[1:]):
+                band = P.axis.buffer(b + (0.02 if b == o[-1] else 0), cap_style='flat')
+                sheet(q1.intersection(band.difference(P.axis.buffer(a, cap_style='flat')) if a > 0.01 else band), P.ceiling, False, tris, 2.0)
+        else:
+            sheet(q1 if P.light is None else q1.difference(P.light), P.ceiling, False, tris, 2.0)
     if floor:
         sheet(q1, lambda v: terrain.height(v[:, 0], v[:, 1]) + 0.05, True, ground, 1.0)
     return tuple(np.asarray(t, float).reshape(-1, 3, 3) for t in (tris, ground, dark))
@@ -500,6 +587,13 @@ def plan(bi, fp, W, slabs, terrain, paths, todo, done, roof_at):
         do, why = (hand['do'], hand['why']) if hand else decide(paths, h, s0, s1, fp, y, low)
         if not hand and w.get('tunnel') and w.get('ys'):
             do, why = 'bore', 'a tunnel through the hill under the building'
+        if hand.get('pts'):         # a line of its own, from outside to outside
+            ln = LineString(hand['pts'])
+            s0, s1, xs = 0.0, ln.length, [0.0]
+
+            def y(q, ln=ln):
+                m = shapely.get_coordinates(shapely.line_interpolate_point(ln, np.atleast_1d(q)))
+                return terrain.height(m[:, 0], m[:, 1])
         rec.append({'building': bi, 'way': w['id'], 'do': do, 'x': round(float(c[0]), 1), 'z': round(float(c[1]), 1), 'why': why, 'hand': bool(hand)})
         half = float(hand.get('w', max(float(w.get('width') or 2.0), 1.5) + 2 * SIDE)) / 2
         if do == 'door':
@@ -520,7 +614,7 @@ def plan(bi, fp, W, slabs, terrain, paths, todo, done, roof_at):
             first = x - s0 < s1 - x
             a, b = (s0, min(s1, x + d)) if first else (max(s0, x - d), s1)
         # a little further out at both ends, straight on where the way itself ends
-        ext = 0.6 + half * 0.4
+        ext = 0.0 if hand.get('pts') else 0.6 + half * 0.4
         out = [do != 'recess' or first, do != 'recess' or not first]
         A, B = a - ext if out[0] else a, b + ext if out[1] else b
         axis = substring(ln, max(0.0, A), min(ln.length, B))
@@ -539,8 +633,13 @@ def plan(bi, fp, W, slabs, terrain, paths, todo, done, roof_at):
         elif low is not None and do != 'notch' and not hand.get('h'):
             head = min(head, max(low - 0.15, HEAD_MIN - 0.1))
         P = Passage(axis, half, lambda q, y=y, off=A, L=ln.length: y(np.clip(np.asarray(q) + off, 0, L)), head, fp.buffer(hand.get('always', 0.45), join_style='mitre'))
-        P.way, P.do = w['id'], do
-        for e, on in ((0, A <= 0), (-1, B >= ln.length)):       # a round joint with the way it goes on as inside
+        P.way, P.do, P.arch = w['id'], do, bool(hand.get('arch'))
+        if hand.get('top'):         # its ceiling as given, [m along pts, height], not so much over the ground (an arcade with its own floor: w19)
+            P.top = np.interp(P.s, *np.asarray(hand['top'], float).T)
+        if hand.get('light'):       # a court under glass in the middle of it: no ceiling there and no roof over it up to the height given
+            q = np.asarray(hand['light']['ring'], float)
+            P.light, P.light_to = Polygon(q), float(hand['light']['to'])
+        for e, on in () if hand.get('pts') else ((0, A <= 0), (-1, B >= ln.length)):       # a round joint with the way it goes on as inside
             if on and do != 'recess' and joined(paths, w, e, fp):
                 n = w['nodes'][e]
                 r = min([half] + [max(float(q.get('width') or 2.0), 1.5) / 2 + SIDE for q in paths.at_node(n)])
@@ -580,7 +679,7 @@ def linings(jobs, fp, slabs, done, terrain, bottom, roof_at):
                 y = P.at(c, P.y)
                 return np.where(np.isnan(r) | (r < y), y - 0.5, np.minimum(r, y + 4.0))
         tr, gr, dk = lining(P, fp, first, later, done, min(bottom, float(P.y.min()) - 0.5) if P.low < bottom + 5 else P.low, terrain, roof, floor)
-        out += [(t, what, do) for t, what in ((tr, 'lining'), (gr, 'floor'), (dk, 'back')) if len(t)]
+        out += [(t, what, 'arch' if P.arch else do) for t, what in ((tr, 'lining'), (gr, 'floor'), (dk, 'back')) if len(t)]
     return out
 
 
@@ -611,7 +710,7 @@ def settle(bi, fp, soup, terrain, paths, done, bottom, rgb, info, roof_at, flag,
         add = linings(jobs, fp, slabs, done, terrain, bottom, roof_at)
         # a way that crosses the new side wall of an opening (two passages that meet inside) needs its own
         have = {r[0] for r in todo}
-        new = [t[walls_of(t)] for t, what, do in add if what == 'lining' and do in ('open', 'notch')]
+        new = [t[walls_of(t)] for t, what, do in add if what == 'lining' and do in ('open', 'notch', 'arch')]
         more = [r for r in runs(paths, fp, terrain, np.concatenate(new)) if r[0] not in have and not skip(r)] if new else []
         if not more:
             break
@@ -619,10 +718,12 @@ def settle(bi, fp, soup, terrain, paths, done, bottom, rgb, info, roof_at, flag,
     for P, *_ in jobs:
         soup, _ = carve(soup, wall_holes(P, P.sky), np.where(walls_of(soup[0]))[0])
         soup, _ = carve(soup, slab_holes(P, P.sky), np.where(~walls_of(soup[0]))[0])
-    for t, what, _ in add:
+        if P.light is not None:
+            soup, _ = carve(soup, light_hole(P), np.where(~walls_of(soup[0]))[0])
+    for t, what, do in add:
         c = np.repeat(np.append(rgb * {'lining': 0.62, 'floor': 0.42, 'back': 0.1}[what], info)[None, :], len(t), axis=0)
         e = np.zeros((len(t), 3, 4))
-        if what == 'lining':
+        if what == 'lining' and do != 'arch':       # (no lamps and no tiles in an old stone arch)
             e[:, :, 1] = flag
         soup = tuple(np.concatenate(p) for p in zip(soup, (t, c, np.zeros((len(t), 3)), e)))
     return soup, [P for P, *_ in jobs], shut, rec
