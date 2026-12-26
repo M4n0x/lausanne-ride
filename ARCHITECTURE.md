@@ -331,6 +331,12 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   `src/world/terrain/cover.js` paints them round the camera into two pictures, which the grass blades read too), and draws OSM pitches/tracks from
   `terrain/pitches.json` (clay, tartan, turf, hard court, with line markings).
 
+- Noélie, the guide on the radio (layer `noelie`): `brain.js` decides what she says and when (pure, `test/noelie.test.js`), `voice.js` plays the
+  recordings (plain `<audio>`, one at a time, streamed on demand), `index.js` connects events, key T, subtitles and settings. Data:
+  `public/data/noelie/<lang>.json` (seconds and captions) and `<lang>/<id>.mp3`, made by `export_game.py` of the voice project; a line that is missing is
+  never said. A story's id is the id of its landmark; a landmark without a story stays silent. Off for the robot, `?cam`, `?orbit` and automation
+  (`navigator.webdriver`) unless `?noelie` is given; `?noelie=off|fr|de|en`. Emits `voice {on}`.
+
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
 | key | action | owner |
 |---|---|---|
@@ -347,6 +353,7 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
 | N | sound on/off | audio |
 | F | fullscreen | hud |
 | Esc | pause menu | main toggles state 'paused'; hud draws the menu |
+| T | ask Noélie the way | noelie |
 | P, V, G, L | only with `?report`: report, fly / ride, go to, list | report (listens first, so what is typed there never reaches the game) |
 Ignore key events when an `<input>`/`<select>` has focus or when `ctx.state` is `paused` (except Esc).
 

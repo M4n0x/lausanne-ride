@@ -16,7 +16,8 @@ export const CONTROLS = [
   ]],
   ['Around town', [
     [['E'], 'Check in at a bike dock'],
-    [['B'], 'Ring the bell'],
+    [['B'], 'Ring the bell: Noélie answers'],
+    [['T'], 'Ask Noélie the way'],
     [['C'], 'Camera: chase, first person, cinematic'],
     [['Space'], 'Skip the intro flight'],
   ]],
@@ -61,6 +62,7 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
   const items = [
     { id: 'resume', label: 'Resume' },
     { id: 'controls', label: 'Controls' },
+    { id: 'noelie', label: 'Noélie' },
     { id: 'quality', label: 'Quality' },
     { id: 'teleport', label: 'Ride from a dock' },
     { id: 'credits', label: 'Credits' },
@@ -92,6 +94,7 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
     panel.hidden = !current;
     if (!current) return;
     if (id === 'controls') panel.append(h('h3.pm-ptitle', 'Controls'), controlsGrid());
+    if (id === 'noelie') panel.append(...noeliePanel());
     if (id === 'quality') panel.append(...qualityPanel());
     if (id === 'teleport') panel.append(...teleportPanel());
     if (id === 'credits') panel.append(...creditsPanel());
@@ -134,6 +137,18 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
         }),
       warming,
       h('p.q-note', `Preset: ${quality.preset === 'low' ? 'low' : 'high'}. Start with `, h('code', '?q=low'), ' for the lightest version.'),
+    ];
+  }
+
+  // ---------------------------------------------------------------- the guide on the radio
+  function noeliePanel() {
+    const n = ctx.layers.noelie;
+    return [
+      h('h3.pm-ptitle', 'Noélie'),
+      h('p.pm-lead', 'Your guide, on the radio from the cathedral’s tower. Ring with B and she answers, press T to ask her the way.'),
+      seg('Language', null, [['fr', 'Français'], ['de', 'Deutsch'], ['en', 'English']], () => n.settings.lang, (lang) => n.set({ lang })),
+      seg('Voice', null, [[true, 'On'], [false, 'Off']], () => n.settings.voice, (voice) => n.set({ voice })),
+      seg('Subtitles', null, [[true, 'On'], [false, 'Off']], () => n.settings.subtitles, (subtitles) => n.set({ subtitles })),
     ];
   }
 
@@ -202,6 +217,7 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
         const s = stats();
         foot.replaceChildren(...(s ? [h('div.pm-stats', s)] : []), h('div.pm-keys', key('Esc'), ' Resume')); // a null would be written out
         buttons.get('teleport').hidden = !getDocks().length;
+        buttons.get('noelie').hidden = !ctx.layers.noelie?.settings;
         if (current) select(current); // always reopen on the main list (select() toggles the panel off)
         requestAnimationFrame(() => buttons.get('resume').focus());
       } else {

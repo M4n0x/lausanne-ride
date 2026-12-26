@@ -40,6 +40,7 @@ export const LAYERS = [
   { name: 'galerie', load: () => import('./galerie/index.js') },
   { name: 'riponne', load: () => import('./riponne/index.js') },
   { name: 'audio', load: () => import('./audio/index.js') },
+  { name: 'noelie', load: () => import('./noelie/index.js') },
 ];
 
 export const COLLIDERS = [

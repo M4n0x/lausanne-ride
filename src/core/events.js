@@ -6,6 +6,7 @@
 //   'landmark:near'  { landmark }
 //   'player:splash'  { x, z }                      rode into the lake
 //   'player:respawn' { x, z, reason }
+//   'voice'          { on }                        Noélie starts or stops talking (world/noelie)
 //   'toast'          { text, ms? }                 HUD shows a short message
 export class Events {
   constructor() { this.map = new Map(); }
