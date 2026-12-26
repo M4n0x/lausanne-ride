@@ -48,7 +48,7 @@ export function createEngine(graph, { random = Math.random } = {}) {
       if (type === 'bell') {
         if (t - lastBell > 0.25 || lastBell < 0) { lastBell = t; sounds.bell(); }
       } else if (type === 'player:splash') sounds.splash();
-      else if (type === 'dock:checkin') sounds.checkin();
+      else if (type === 'dock:found') sounds.station();
       else if (type === 'horloge') sounds.horloge(payload?.cue, payload?.gain);
       else if (type === 'landmark:near') {
         if (payload?.landmark?.id === 'cathedrale') toll();

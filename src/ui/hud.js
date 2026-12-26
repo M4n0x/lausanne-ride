@@ -5,7 +5,7 @@
 // landmark counter (top-right), minimap (bottom-right, KeyM), dock prompt, toasts, landmark cards,
 // "Plouf!" splash. Flyover: poster captions + skip hint. Help overlay (KeyH), pause menu
 // (ctx.state === 'paused'), fullscreen (KeyF).
-// Listens: state, caption, toast, dock:enter, dock:leave, dock:checkin, landmark:near, player:splash.
+// Listens: state, caption, toast, dock:found, landmark:near, player:splash.
 // Emits:   quality { shadows, pixelRatio, preset } when changed in the menu.
 // Extras:  hud.toast(text, ms), hud.caption({title, subtitle, ms}), hud.setVisible(bool), hud.stats()
 // URL:     ?nohud hides everything except the pause menu / help (clean screenshots).
@@ -29,7 +29,6 @@ export function createHud(ctx) {
   let hidden = params.has('nohud');
 
   // ---------------------------------------------------------------- data (all optional)
-  const visited = new Set();
   const discovered = new Set();
   let lmTotal = null, lmFound = 0;
   let landmarks = null;
@@ -76,14 +75,13 @@ export function createHud(ctx) {
   const minimap = createMinimap(ctx, {
     getDocks, getLandmarks,
     getGoal: () => ctx.layers?.noelie?.target?.() ?? null,
-    isVisited: (d) => visited.has(idOf(d)) || d.visited === true,
+    isVisited: (d) => d.visited === true,
     isDiscovered: (l) => discovered.has(idOf(l)),
   });
   minimap.el.classList.add('hud-map');
 
   const promptName = h('b', '');
-  const promptAsk = h('span', tr('checkin.ask')), promptAgain = h('span', tr('post.again'));
-  const prompt = h('div.hud-prompt', key('E'), h('span', promptAsk, promptAgain, ' ', promptName));
+  const prompt = h('div.hud-prompt', key('E'), h('span', tr('post.again'), ' ', promptName));
   const keysHint = h('div.hud-keyhint', key('H'), ' ', tr('hud.help'), h('i'), key('M'), ' ', tr('hud.map'), h('i'), key('Esc'), ' ', tr('hud.menu'));
 
   const ride = h('div.hud-ride', street, counters, speed, minimap.el, prompt, keysHint);
@@ -170,14 +168,8 @@ export function createHud(ctx) {
     events.on('toast', (e) => toast(e?.text, e?.ms)),
     events.on('caption', (e) => showCaption(e)),
     events.on('player:splash', () => showSplash()),
-    events.on('dock:enter', (e) => { setText(promptName, e?.dock?.name ?? ''); atDock = dirtyText = true; }),
     events.on('post', (e) => { atPost = !!e?.landmark; if (atPost) setText(promptName, e.landmark.name); dirtyText = true; }),
-    events.on('dock:leave', () => { atDock = false; dirtyText = true; }),
-    events.on('dock:checkin', (e) => {
-      if (e?.dock) visited.add(idOf(e.dock));
-      atDock = false;
-      dirtyText = true;
-    }),
+    events.on('dock:found', () => { mapAcc = 1; }), // its square turns red at once
     events.on('landmark:near', (e) => {
       const lm = e?.landmark;
       if (!lm) return;
@@ -229,7 +221,7 @@ export function createHud(ctx) {
     dirtyText = true; mapAcc = 1;
   }
   let keysHintUntil = Infinity;
-  let atDock = false, atPost = false; // never both: posts keep away from docks
+  let atPost = false;
   let goalShown = false, welcomeAt = Infinity;
   let rects = [], rectsAt = -1e9;
   let textAcc = 1, mapAcc = 1, dirtyText = true;
@@ -277,9 +269,8 @@ export function createHud(ctx) {
     if (ctx.player?.held?.()) { if (welcomeAt < Infinity) welcomeAt = ctx.time + 1.2; keysHintUntil = ctx.time + 12; }
     else if (ctx.time >= welcomeAt) { welcomeAt = Infinity; toast(firstMessage(getLandmarks().length, ctx.layers?.noelie), 6500); }
     const free = !ctx.layers?.noelie?.greeting?.(); // while she asks for the bell, no other key
-    if (atDock !== atPost) { promptAsk.hidden = atPost; promptAgain.hidden = !atPost; }
-    toggle(prompt, 'is-in', (atDock || atPost) && free);
-    toggle(keysHint, 'is-in', ctx.time < keysHintUntil && !atDock && !atPost && free);
+    toggle(prompt, 'is-in', atPost && free);
+    toggle(keysHint, 'is-in', ctx.time < keysHintUntil && !atPost && free);
   }
 
   const hud = {

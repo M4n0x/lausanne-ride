@@ -179,35 +179,24 @@ async function browserChecks(url, docks) {
   const live = await page.evaluate(() => window.__game.ctx.docks.map((d) => ({ id: d.id, x: d.x, z: d.z, y: d.y, heading: d.heading, spawn: d.spawn })));
   await page.evaluate(() => {
     window.__ev = [];
-    for (const n of ['dock:enter', 'dock:leave', 'dock:checkin', 'toast']) {
-      window.__game.ctx.events.on(n, (e) => window.__ev.push({ n, id: e?.dock?.id, visited: e?.visited, total: e?.total, text: e?.text }));
+    for (const n of ['dock:found', 'toast']) {
+      window.__game.ctx.events.on(n, (e) => window.__ev.push({ n, id: e?.dock?.id, text: e?.text }));
     }
   });
   const results = {};
-  let count = 0;
+  const startId = await page.evaluate(() => window.__game.ctx.spawn.dockId);
   for (const d of live) {
     const r = (results[d.id] = {});
-    // leave any current dock first so dock:enter fires again (the boot dock is already "entered")
-    await page.evaluate(() => window.__game.teleport(0, 0, 0));
-    await page.waitForFunction(() => !window.__game.ctx.layers.docks.current, null, { timeout: 5000 }).catch(() => {});
     await page.evaluate((s) => { window.__ev.length = 0; window.__game.teleport(s.x, s.z, s.heading); }, d.spawn);
-    const entered = await page.waitForFunction((id) => window.__ev.some((e) => e.n === 'dock:enter' && e.id === id), d.id, { timeout: 4000 }).then(() => true).catch(() => false);
-    const got = await page.evaluate(() => window.__ev.filter((e) => e.n === 'dock:enter').map((e) => e.id));
-    r.enter = { ok: entered, detail: entered ? 'dock:enter' : `got [${got}]` };
     await page.waitForTimeout(1200);
     await page.screenshot({ path: path.join(OUT, `${d.id}.png`) });
-    await page.keyboard.press('KeyE');
-    await page.waitForTimeout(350);
-    const after = await page.evaluate(() => ({
-      checkin: window.__ev.find((e) => e.n === 'dock:checkin') || null,
-      toasts: [...document.querySelectorAll('.hud-toasts .toast')].map((t) => t.textContent),
-    }));
-    const c = after.checkin;
-    if (c) count++;
-    const name = await page.evaluate((id) => window.__game.ctx.docks.find((k) => k.id === id).name, d.id);
-    const toast = after.toasts.find((t) => t.includes(name));
-    r.checkin = { ok: !!c && c.id === d.id && c.visited === count && c.total === live.length, detail: c ? `${c.id} ${c.visited}/${c.total}` : 'no dock:checkin' };
-    r.toast = { ok: !!toast, detail: toast || `toasts: [${after.toasts}]` };
+    const after = await page.evaluate((id) => ({
+      found: window.__ev.filter((e) => e.n === 'dock:found').map((e) => e.id), known: window.__game.ctx.docks.find((k) => k.id === id).visited,
+      name: window.__game.ctx.docks.find((k) => k.id === id).name, toasts: [...document.querySelectorAll('.hud-toasts .toast')].map((t) => t.textContent),
+    }), d.id);
+    const first = d.id === startId; // known from the beginning: nothing to discover
+    r.found = { ok: after.known && String(after.found) === (first ? '' : d.id), detail: `discovered: [${after.found}]` };
+    r.toast = { ok: first || after.toasts.some((t) => t.includes(after.name)), detail: `toasts: [${after.toasts}]` };
     const pos = await page.evaluate(() => { const s = window.__game.ctx.player.state; return { x: s.x, y: s.y, z: s.z, splashed: s.splashed }; });
     r.pose = { ok: Math.hypot(pos.x - d.spawn.x, pos.z - d.spawn.z) < 2 && !pos.splashed, detail: `moved ${Math.hypot(pos.x - d.spawn.x, pos.z - d.spawn.z).toFixed(2)} m after teleport` };
 
@@ -248,10 +237,10 @@ async function browserChecks(url, docks) {
     await boot(`skipIntro&spawn=dock:${d.id}`);
     const s = await page.evaluate(() => {
       const st = window.__game.ctx.player.state;
-      return { x: st.x, z: st.z, current: window.__game.ctx.layers.docks.current?.id, errors: window.__game.errors };
+      return { x: st.x, z: st.z, errors: window.__game.errors };
     });
     const off = Math.hypot(s.x - d.spawn.x, s.z - d.spawn.z);
-    spawns.push({ id: d.id, ok: off < 2 && s.current === d.id && !s.errors.length, detail: `${off.toFixed(2)} m from spawn pose, current dock ${s.current}${s.errors.length ? `, errors: ${s.errors[0]}` : ''}` });
+    spawns.push({ id: d.id, ok: off < 2 && !s.errors.length, detail: `${off.toFixed(2)} m from spawn pose${s.errors.length ? `, errors: ${s.errors[0]}` : ''}` });
   }
   await browser.close();
   return { results, persist, spawns, errors: [...new Set(errors)].slice(0, 20) };
@@ -280,7 +269,7 @@ async function contactSheets(ids, suffix, file) {
 function writeReport(res) {
   const notesFile = path.join(OUT, 'visual-notes.json');
   const notes = fs.existsSync(notesFile) ? JSON.parse(fs.readFileSync(notesFile, 'utf8')) : {};
-  const cols = [...NODE_CHECKS, 'enter', 'checkin', 'toast', 'pose'];
+  const cols = [...NODE_CHECKS, 'found', 'toast', 'pose'];
   const all = (d) => ({ ...d.node, ...(res.browser.results[d.id] || {}) });
   const cell = (c) => (c ? (c.ok ? 'pass' : '**FAIL**') : '–');
   const fails = res.docks.flatMap((d) => Object.entries(all(d)).filter(([, v]) => !v.ok).map(([k, v]) => `- \`${d.id}\` · ${k}: ${v.detail}`));

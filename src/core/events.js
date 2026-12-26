@@ -2,7 +2,7 @@
 // Known events (payloads are plain objects):
 //   'state'          { from, to }                 game state changed: loading|flyover|landing|ride|paused
 //   'layer:loaded'   { name, ms }                 a world layer finished loading
-//   'dock:enter'     { dock }  / 'dock:leave' { dock }
+//   'dock:found'     { dock }                      rode past a station for the first time
 //   'landmark:near'  { landmark }
 //   'player:splash'  { x, z }                      rode into the lake
 //   'player:respawn' { x, z, reason }

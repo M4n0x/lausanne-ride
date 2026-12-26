@@ -254,12 +254,12 @@ body, backpack and helmet only cast their shadow. Check: `node tools/first-perso
   not under automation unless `?start` is given.
 - HUD `src/ui/hud.js`: `createHud(ctx)` → `{ update(dt, ctx) }`.
 - Autopilot `src/robot/autopilot.js`: `createAutopilot(ctx, player, {seed})` → `{ update(dt) }`.
-- Events (`src/core/events.js`): `state {from,to}`, `layer:loaded`, `dock:enter {dock}`, `dock:leave {dock}`,
-  `dock:checkin {dock, visited, total}`, `landmark:near {landmark, discovered, total}` (a story starts), `post {landmark | null}` (at a post whose story can be heard again), `player:splash {x,z}`,
+- Events (`src/core/events.js`): `state {from,to}`, `layer:loaded`, `dock:found {dock}` (rode past a station for the first time),
+  `landmark:near {landmark, discovered, total}` (a story starts), `post {landmark | null}` (at a post whose story can be heard again), `player:splash {x,z}`,
   `player:respawn {x,z,reason}`, `toast {text, ms}`, `caption {title, subtitle, ms}` (flyover titles), `bell`,
   `quality {shadows, pixelRatio, preset}` (emitted by the HUD menu when settings change).
 - Game theme: land by the lake at Ouchy (372 m), ride anywhere, discover the 19 stories in any order: no goal, no score, no
-  timer, no marked route. The climb to the Cathédrale (528 m) gave the name: "Ça monte". Docks are places to start from and are not counted. UI copy is English; place names stay French.
+  timer, no marked route. The climb to the Cathédrale (528 m) gave the name: "Ça monte". Docks ("stations") are discovered by riding past (25 m, `src/world/docks/logic.js`); the pause menu starts again from the discovered ones only. They are not counted. Check: `node tools/station-check.mjs`. UI copy is English; place names stay French.
 - URL: `?nohud` hides all HUD UI (clean screenshots); `?noreverse` disables the reversed depth buffer.
 - `ctx.flyover` = the running flyover instance (null after landing) — tools may call `seek(t)` if provided.
 - Camera ceilings: `ctx.cameraCeilings` is an array of functions `(x, z) => number | null`, returning
@@ -391,7 +391,7 @@ body, backpack and helmet only cast their shadow. Check: `node tools/first-perso
   "Continue ride" with stories and place below it, the bike stands at `ride.at` if one can still stand there (`stands()`; y = under or on the bridge), else at the start, and she says one
   of `WELCOME` in `brain.js` instead of her greeting. The paper lifts when the street has its pictures, people and trees (`settled()` in `main.js`, at most 4 s after the click).
   `?spawn`, `?cam`, `?orbit`, `?robot` and `?report` neither move the rider there nor write anything. In the real game: `node tools/continue-check.mjs --base <url> --lang fr`.
-- New ride (pause menu): `src/world/forget.js` forgets the place, the stories found and the docks used, then the page reloads; settings stay.
+- New ride (pause menu): `src/world/forget.js` forgets the place, the stories found and the docks discovered, then the page reloads; settings stay.
 - Start screen, mouse, knock, tower, coming back and new ride in the real game: `node tools/welcome-check.mjs --base <url> --lang fr`.
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
@@ -403,8 +403,8 @@ body, backpack and helmet only cast their shadow. Check: `node tools/first-perso
 | Enter | skip intro | flyover |
 | R | respawn at last safe spot | bike |
 | C | cycle camera (chase / first-person / cinematic) | bike-model (camera rig) |
-| E | check in at a dock; at a post whose story was told: hear it again | docks, landmarks (posts stand clear of the docks' range) |
-| B | bell | audio (listens) — docks/hud may also emit `bell` |
+| E | at a post whose story was told: hear it again | landmarks |
+| B | bell | audio (listens) |
 | M | minimap size toggle | hud |
 | H | help overlay | hud |
 | N | sound on/off | audio |

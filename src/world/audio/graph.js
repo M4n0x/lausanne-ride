@@ -144,7 +144,7 @@ export function createGraph(ac) {
       [0.012, 0.05, 0.095, 0.15].forEach((d, i) => burst(t + d, { freq: 1900 + 620 * ((i * 7) % 3), q: 7, peak: (0.2 * k) / (1 + 0.6 * i), decay: 0.05 }));
       if (k > 0.55) { tone(t + 0.02, 2350, 0.05 * k, 0.4, 0.002); tone(t + 0.02, 2350 * 2.76, 0.014 * k, 0.15, 0.002); }
     },
-    checkin() {
+    station() {
       const t = now();
       [659.25, 830.61, 987.77, 1318.5].forEach((f, i) => tone(t + i * 0.11, f, 0.11, 0.7, 0.01));
     },

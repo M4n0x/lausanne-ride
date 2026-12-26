@@ -17,7 +17,7 @@ import { lang, onLang, t as words } from '../../lang/index.js';
 import { createSight, createTower, createWatch } from './tower.js';
 import { PEOPLE } from '../people/looks.js';
 
-const EVENTS = ['bell', 'landmark:near', 'player:splash', 'player:respawn', 'dock:checkin'];
+const EVENTS = ['bell', 'landmark:near', 'player:splash', 'player:respawn', 'dock:found'];
 const svg = (path) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${path}" fill="currentColor"/></svg>`; return t.content.firstChild; };
 const ARROW = 'M20 4 L34 19 H24.5 V36 H15.5 V19 H6 Z',
   BELL = 'M20 4a2.4 2.4 0 0 1 2.4 2.6C27.6 7.8 30.5 12 30.5 17.5V25L35 30.5H5L9.5 25V17.5C9.5 12 12.4 7.8 17.6 6.6A2.4 2.4 0 0 1 20 4Z M15.5 32.5H24.5A4.5 4.5 0 0 1 15.5 32.5Z';

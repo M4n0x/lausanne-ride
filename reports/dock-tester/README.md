@@ -1,6 +1,6 @@
 # Dock tester report
 
-Run 2026-12-23T02:04:09.016Z. 21 docks, spawnId `navigation`. Regenerate: `node tools/dock-tester.mjs` (dev server on 5224).
+Run 2026-12-26T18:08:22.831Z. 21 docks, spawnId `navigation`. Regenerate: `node tools/dock-tester.mjs` (dev server on 5224).
 
 ## Failures
 
@@ -21,62 +21,62 @@ All 42 screenshots reviewed on the contact sheets, suspects at full size. No doc
 
 ## Docks × checks
 
-| dock | solid | water | collide | ahead12 | core | road | spacing | escape | ride | enter | checkin | toast | pose |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| navigation | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| nord | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| tunnel | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| chateau | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| riponne | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| chauderon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| bel-air | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| cathedrale | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| palud | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| esplanade-flon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| ours | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| flon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| montbenon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| mon-repos | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| st-francois | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| schnegg | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| gare | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| mirabeau | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| gare-sud | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| musee-olympique | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
-| ouchy | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| dock | solid | water | collide | ahead12 | core | road | spacing | escape | ride | found | toast | pose |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| navigation | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| nord | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| tunnel | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| chateau | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| riponne | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| chauderon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| bel-air | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| cathedrale | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| palud | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| esplanade-flon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| ours | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| flon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| montbenon | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| st-francois | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| mon-repos | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| schnegg | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| gare | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| mirabeau | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| gare-sud | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| musee-olympique | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
+| ouchy | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass | pass |
 
 ## Detail
 
 | dock | ride-away (8 s) | 12 m ahead | road | spacing |
 |---|---|---|---|---|
-| navigation | 33.6 m, straight | 12 m clear | nearest carriageway edge 2.9 m | nearest ouchy 211 m |
-| nord | 45.4 m, straight | 12 m clear | nearest carriageway edge 39.1 m | nearest chateau 183 m |
-| tunnel | 39.6 m, straight | 12 m clear | nearest carriageway edge 3.5 m | nearest chateau 168 m |
-| chateau | 29.9 m, straight | 12 m clear | nearest carriageway edge 14.1 m | nearest tunnel 168 m |
-| riponne | 46.2 m, straight | 12 m clear | nearest carriageway edge 3.4 m | nearest tunnel 227 m |
-| chauderon | 34.2 m, straight | 12 m clear | nearest carriageway edge 4.7 m | nearest esplanade-flon 255 m |
-| bel-air | 39.2 m, straight | 12 m clear | nearest carriageway edge 6.7 m | nearest esplanade-flon 185 m |
-| cathedrale | 34.8 m, straight | 12 m clear | nearest carriageway edge 68.3 m | nearest palud 191 m |
-| palud | 49.9 m, straight | 12 m clear | nearest carriageway edge 85.6 m | nearest cathedrale 191 m |
-| esplanade-flon | 34.3 m, straight | 12 m clear | nearest carriageway edge 62.4 m | nearest montbenon 177 m |
-| ours | 51.6 m, straight | 12 m clear | nearest carriageway edge 19.1 m | nearest mon-repos 200 m |
-| flon | 33.7 m, straight | 12 m clear | nearest carriageway edge 4.9 m | nearest st-francois 216 m |
-| montbenon | 42.6 m, straight | 12 m clear | nearest carriageway edge 74.5 m | nearest esplanade-flon 177 m |
-| mon-repos | 52.7 m, straight | 12 m clear | nearest carriageway edge 21.6 m | nearest ours 200 m |
-| st-francois | 35.2 m, straight | 12 m clear | nearest carriageway edge 1.3 m | nearest flon 216 m |
-| schnegg | 29.3 m, straight | 12 m clear | nearest carriageway edge 20.2 m | nearest mirabeau 208 m |
-| gare | 33.5 m, straight | 12 m clear | nearest carriageway edge 1.3 m | nearest gare-sud 144 m |
-| mirabeau | 39.9 m, straight | 12 m clear | nearest carriageway edge 4.2 m | nearest schnegg 208 m |
-| gare-sud | 35.5 m, straight | 12 m clear | nearest carriageway edge 5.7 m | nearest gare 144 m |
-| musee-olympique | 25.2 m, steer 0.1 for 8 s (straight: 25.0 m) | 12 m clear | nearest carriageway edge 12.5 m | nearest navigation 368 m |
-| ouchy | 34.4 m, straight | 12 m clear | nearest carriageway edge 6.7 m | nearest navigation 211 m |
+| navigation | 35.2 m, straight | 12 m clear | nearest carriageway edge 1.6 m | nearest ouchy 211 m |
+| nord | 45.5 m, straight | 12 m clear | nearest carriageway edge 36.8 m | nearest tunnel 187 m |
+| tunnel | 39.4 m, straight | 12 m clear | nearest carriageway edge 3.3 m | nearest chateau 166 m |
+| chateau | 34.4 m, straight | 12 m clear | nearest carriageway edge 30.0 m | nearest tunnel 166 m |
+| riponne | 35.5 m, straight | 12 m clear | nearest carriageway edge 10.5 m | nearest tunnel 219 m |
+| chauderon | 30.9 m, straight | 12 m clear | nearest carriageway edge 5.0 m | nearest esplanade-flon 253 m |
+| bel-air | 34.2 m, straight | 12 m clear | nearest carriageway edge 6.4 m | nearest esplanade-flon 185 m |
+| cathedrale | 36.2 m, straight | 12 m clear | nearest carriageway edge 60.0 m | nearest palud 179 m |
+| palud | 45.0 m, straight | 12 m clear | nearest carriageway edge 88.8 m | nearest cathedrale 179 m |
+| esplanade-flon | 34.2 m, straight | 12 m clear | nearest carriageway edge 61.7 m | nearest montbenon 178 m |
+| ours | 44.3 m, straight | 12 m clear | nearest carriageway edge 11.5 m | nearest mon-repos 215 m |
+| flon | 32.5 m, straight | 12 m clear | nearest carriageway edge 4.6 m | nearest st-francois 204 m |
+| montbenon | 41.9 m, straight | 12 m clear | nearest carriageway edge 75.5 m | nearest esplanade-flon 178 m |
+| st-francois | 38.9 m, straight | 12 m clear | nearest carriageway edge 30.3 m | nearest flon 204 m |
+| mon-repos | 48.0 m, straight | 12 m clear | nearest carriageway edge 20.8 m | nearest ours 215 m |
+| schnegg | 36.2 m, straight | 12 m clear | nearest carriageway edge 19.7 m | nearest mirabeau 179 m |
+| gare | 40.7 m, straight | 12 m clear | nearest carriageway edge 2.3 m; note: posts on service (0.3 m inside) | nearest gare-sud 146 m |
+| mirabeau | 29.4 m, straight | 12 m clear | nearest carriageway edge 25.9 m | nearest schnegg 179 m |
+| gare-sud | 35.4 m, straight | 12 m clear | nearest carriageway edge 6.5 m | nearest gare 146 m |
+| musee-olympique | 34.8 m, straight | 12 m clear | nearest carriageway edge 11.5 m | nearest navigation 368 m |
+| ouchy | 32.9 m, straight | 12 m clear | nearest carriageway edge 3.8 m | nearest navigation 211 m |
 
 ## Reload and boot
 
-- Persistence: pass — stored 21 → 21 after reload, 21/21 docks flagged visited, HUD counter “21/21”
-- `?spawn=dock:navigation`: pass — 0.00 m from spawn pose, current dock navigation
-- `?spawn=dock:ours`: pass — 1.17 m from spawn pose, current dock ours
-- `?spawn=dock:ouchy`: pass — 0.00 m from spawn pose, current dock ouchy
+- Persistence: pass — stored 21 → 21 after reload, 21/21 docks flagged visited
+- `?spawn=dock:navigation`: pass — 0.00 m from spawn pose
+- `?spawn=dock:ours`: pass — 0.00 m from spawn pose
+- `?spawn=dock:ouchy`: pass — 0.00 m from spawn pose
 - Browser errors: none
 
 ## Screenshots
@@ -96,8 +96,8 @@ Chase view `<id>.png`, side view `<id>-side.png`.
 - [ours.png](ours.png) · [side](ours-side.png)
 - [flon.png](flon.png) · [side](flon-side.png)
 - [montbenon.png](montbenon.png) · [side](montbenon-side.png)
-- [mon-repos.png](mon-repos.png) · [side](mon-repos-side.png)
 - [st-francois.png](st-francois.png) · [side](st-francois-side.png)
+- [mon-repos.png](mon-repos.png) · [side](mon-repos-side.png)
 - [schnegg.png](schnegg.png) · [side](schnegg-side.png)
 - [gare.png](gare.png) · [side](gare-side.png)
 - [mirabeau.png](mirabeau.png) · [side](mirabeau-side.png)

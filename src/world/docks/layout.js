@@ -8,7 +8,7 @@
 export const POST_SPACING = 0.9;  // m between docking posts
 export const BIKE_LENGTH = 1.75;  // m, parked bike from post to rear wheel
 export const SPAWN_OFFSET = 3.4;  // m from the posts line to the spawn point
-export const RANGE = 6;           // m, proximity for dock:enter / check-in
+export const RANGE = 6;           // m around a dock: its spawn pose is inside, story posts stay outside
 
 export function dockLayout(dock) {
   const h = dock.heading || 0;

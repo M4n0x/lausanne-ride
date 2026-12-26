@@ -93,7 +93,7 @@ test('engine drives the graph through every state and event without NaN', () => 
   for (const [speed, pedalling, boosting, brake] of [[0, false, false, false], [7, true, true, false], [12, false, false, false], [9, false, false, true], [NaN, true, false, false]]) {
     Object.assign(state, { speed, pedalling, boosting }); ctx.player.input.brake = brake; run();
   }
-  for (const type of ['bell', 'player:splash', 'dock:checkin', 'landmark:near']) {
+  for (const type of ['bell', 'player:splash', 'dock:found', 'landmark:near']) {
     const n = graph.stats().oneShots;
     engine.event(type, {}, 'ride');
     assert.ok(graph.stats().oneShots > n, type);

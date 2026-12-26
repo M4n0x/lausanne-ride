@@ -80,7 +80,6 @@ test('the bell: calm answer, ladder, answering machine, forgiven', () => {
   ring(); assert.equal(r.log.at(-1), 'bell-10');
   r.go(T.forgive + 5); ring();
   assert.equal(r.log.at(-1), 'bell-2', 'another calm answer');
-  r.brain.event('bell', { source: 'docks' }); assert.equal(r.log.at(-1), 'bell-2', 'a check-in is no ring');
 });
 
 test('a sight: one story, never twice, not over another one', () => {
@@ -138,7 +137,7 @@ test('what happens to the rider', () => {
   r.brain.event('player:respawn', { reason: 'water' }); r.quiet(); assert.equal(r.log.at(-1), 'splash');
   r.brain.event('player:splash'); r.quiet(); assert.equal(r.log.at(-1), 'splash-again');
   r.brain.event('player:respawn', { reason: 'key' }); r.quiet(); assert.equal(r.log.at(-1), 'respawn');
-  r.brain.event('dock:checkin', {}); r.quiet(); assert.equal(r.log.at(-1), 'dock');
+  r.brain.event('dock:found', {}); r.quiet(); assert.equal(r.log.at(-1), 'dock');
   r.go(2, { speed: 13 }); r.quiet(); assert.equal(r.log.at(-1), 'fast');
   r.go(21, { speed: 0 }); r.quiet(); assert.equal(r.log.at(-1), 'stop');
   r.go(70); assert.equal(r.log.at(-1), 'stop-long');

@@ -29,12 +29,12 @@ let v = await s(); console.log(at(), 'before any key:', v.playing, JSON.stringif
 const look = (p = page) => p.evaluate(() => {
   const q = (c) => document.querySelector(c), on = (c) => { const e = q(c), r = e.getBoundingClientRect(); return !!r.width && getComputedStyle(e).visibility === 'visible'; };
   const r = (c) => q(c).getBoundingClientRect(), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-  return { target: window.__game.ctx.layers.noelie.target()?.id ?? null, way: on('.noelie-way') && q('.noelie-way span').textContent, story: on('.noelie-story'), words: on('.noelie-words'), bell: on('.noelie-bell'), press: on('.noelie-press') && q('.noelie-press').textContent, checkin: q('.hud-prompt').classList.contains('is-in'),
+  return { target: window.__game.ctx.layers.noelie.target()?.id ?? null, way: on('.noelie-way') && q('.noelie-way span').textContent, story: on('.noelie-story'), words: on('.noelie-words'), bell: on('.noelie-bell'), press: on('.noelie-press') && q('.noelie-press').textContent, prompt: q('.hud-prompt').classList.contains('is-in'),
     right: !on('.noelie-words') || ['.noelie-way', '.noelie-story', '.noelie-bell'].every((c) => !on(c) || Math.abs(r(c).left - r('.noelie-words').right) < 1.5),
     name: q('.noelie-name b').textContent, covers: ['.hud-speed', '.hud-map', '.hud-prompt.is-in'].filter((c) => q(c) && hit(r('.noelie'), r(c))) };
 });
 const expect = async (what, want, p = page) => { const v = await look(p); const bad = Object.entries({ covers: [], right: true, bell: false, press: false, ...want }).filter(([k, x]) => (x instanceof RegExp ? !x.test(v[k]) : JSON.stringify(v[k]) !== JSON.stringify(x))); console.log(at(), what, bad.length ? 'WRONG' : 'ok', JSON.stringify(v)); if (bad.length) process.exitCode = 1; };
-const PRESS = { en: 'PressBto ring your bell', fr: 'Appuyez surBpour sonner', de: 'Drücken SieBzum Klingeln' }[lang], ASKS = { bell: true, press: PRESS, words: true, checkin: false, way: false };
+const PRESS = { en: 'PressBto ring your bell', fr: 'Appuyez surBpour sonner', de: 'Drücken SieBzum Klingeln' }[lang], ASKS = { bell: true, press: PRESS, words: true, prompt: false, way: false };
 const asks = (p) => p.waitForFunction(() => document.querySelector('.noelie').matches('.is-in.has-bell'), null, { timeout: 30000, polling: 50 });
 /** A first ride: the bike waits for the bell; the key is shown, and counts, once she asks for it; the red bar jumps when somebody pedals; the bell frees it; then the first story, once the rider rides. */
 async function newcomer() {
@@ -73,15 +73,15 @@ async function newcomer() {
     let t = 0; const box = document.querySelector('.noelie'), look = () => (box.matches('.is-in.has-bell') && performance.now() - t < 2000 ? requestAnimationFrame(look) : done(Math.round(performance.now() - t)));
     window.addEventListener('keydown', () => { t = performance.now(); look(); }, { once: true, capture: true }); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', key: 'b', bubbles: true })), 50);
   })); check('rang: the bar leaves at once', gone < 300, `${gone} ms`);
-  await p.waitForTimeout(1200); const free = await bike(); check('newcomer: the bell frees the bike', free.speed > 1.5, JSON.stringify(free)); await until((x) => x.playing === 'hello-bell' && x.caption, 5000, p); await expect('newcomer: she answers while they ride', { words: true, checkin: false }, p);
+  await p.waitForTimeout(1200); const free = await bike(); check('newcomer: the bell frees the bike', free.speed > 1.5, JSON.stringify(free)); await until((x) => x.playing === 'hello-bell' && x.caption, 5000, p); await expect('newcomer: she answers while they ride', { words: true, prompt: false }, p);
   await p.keyboard.up('KeyW'); await p.waitForTimeout(800); check('newcomer: first message', (await toast(p)).includes(t('first.her', { n: 19 })), await toast(p)); await until((x) => !x.playing, 20000, p);
   await p.keyboard.down('KeyW'); await until((x) => x.playing === 'hint-ahead' && x.caption, 15000, p);
   await expect('newcomer: the first story', { target: 'chateau-ouchy', way: /m$/, words: true, name: '' }, p); await p.keyboard.up('KeyW'); await shot('first', p); await p.close();
 }
 const fresh = newcomer().catch((e) => check('newcomer', false, e.message));
-await page.keyboard.press('KeyC'); await until((x) => /^(hello-back-|bell-10)/.test(x.playing) && x.caption); await expect('a short welcome back', { words: true, checkin: false, story: false, way: false }); await shot('back'); await page.keyboard.press('KeyC'); await page.keyboard.press('KeyC');
-check('been here before: free to go', await page.evaluate(() => !window.__game.ctx.player.held())); await quiet(); await page.waitForTimeout(600); await expect('and nothing more: no bell to ring', { words: false, checkin: true });
-await page.waitForTimeout(500); await page.keyboard.press('KeyB'); await until((x) => /^bell-/.test(x.playing) && x.caption); await expect('not a newcomer: no first story', { target: null, checkin: true }); await quiet();
+await page.keyboard.press('KeyC'); await until((x) => /^(hello-back-|bell-10)/.test(x.playing) && x.caption); await expect('a short welcome back', { words: true, prompt: false, story: false, way: false }); await shot('back'); await page.keyboard.press('KeyC'); await page.keyboard.press('KeyC');
+check('been here before: free to go', await page.evaluate(() => !window.__game.ctx.player.held())); await quiet(); await page.waitForTimeout(600); await expect('and nothing more: no bell to ring', { words: false, prompt: false });
+await page.waitForTimeout(500); await page.keyboard.press('KeyB'); await until((x) => /^bell-/.test(x.playing) && x.caption); await expect('not a newcomer: no first story', { target: null, prompt: false }); await quiet();
 const set = (o) => page.evaluate((c) => window.__game.ctx.layers.noelie.set(c), o);
 await page.keyboard.press('KeyT'); await until((x) => /^hint-/.test(x.playing) && x.caption);
 await expect('T: arrow, distance and name', { target: /./, way: /\d.k?m$/, story: false, words: true, name: /./ }); await shot('ask'); await quiet();

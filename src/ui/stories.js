@@ -1,15 +1,22 @@
-// The stories (one per landmark) as the pause menu lists them, and the words around them. Pure: test/stories.test.js.
+// The stories (one per landmark) and the stations as the pause menu lists them, and the words around them.
+// Pure: test/stories.test.js, test/stations.test.js.
 import { compassFromHeading } from './format.js';
 import { t } from '../lang/index.js';
 import { foot } from '../world/landmarks/spot.js';
 
+const way = (at, me) => { const dx = at.x - me.x, dz = at.z - me.z; return { distance: Math.hypot(dx, dz), direction: compassFromHeading(Math.atan2(dx, -dz)).cardinal }; };
+const near = (a, b) => a.distance - b.distance;
+
+/** → { found, open }: both [{ dock, distance, direction }] nearest first; one starts again from the found ones */
+export function stationList(docks, me) {
+  const all = docks.map((dock) => ({ dock, ...way(dock, me) })).sort(near);
+  return { found: all.filter((o) => o.dock.visited), open: all.filter((o) => !o.dock.visited) };
+}
+
 /** → { found: [landmark] in the order of discovery, open: [{ landmark, distance, direction }] nearest first } */
 export function storyList(landmarks, discovered, me) {
   const byId = new Map(landmarks.map((l) => [l.id, l]));
-  const open = landmarks.filter((l) => !discovered.has(l.id)).map((landmark) => {
-    const at = foot(landmark), dx = at.x - me.x, dz = at.z - me.z;
-    return { landmark, distance: Math.hypot(dx, dz), direction: compassFromHeading(Math.atan2(dx, -dz)).cardinal };
-  }).sort((a, b) => a.distance - b.distance);
+  const open = landmarks.filter((l) => !discovered.has(l.id)).map((landmark) => ({ landmark, ...way(foot(landmark), me) })).sort(near);
   return { found: [...discovered].map((id) => byId.get(id)).filter(Boolean), open };
 }
 

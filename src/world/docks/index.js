@@ -1,9 +1,9 @@
-// Docks layer — generic bike-share stations (no real-world brand), check-ins, spawn. Owner: docks agent.
+// Docks layer — generic bike-share stations (no real-world brand), discovered by riding past (logic.js), spawn. Owner: docks agent.
 //
 // Data: public/data/docks/docks.json (pipeline/docks/build.mjs), ARCHITECTURE §6.
 // Sets ctx.docks (the docks.json entries, plus a live `visited` flag) and ctx.spawn (spawn dock pose).
-// Events: 'dock:enter' / 'dock:leave' {dock}, 'dock:checkin' {dock, visited, total}, 'toast' {text, ms}.
-// Key E (in range, riding) = check in; visited docks persist in localStorage ('camonte:docks:visited').
+// Events: 'dock:found' {dock}, 'toast' {text, ms}. One can start again from a discovered one (pause menu); they persist in
+// localStorage ('camonte:docks:visited').
 //
 // Rendering: ≤ 5 draw calls — instanced docking posts, parked bikes (full near, low-poly far), terminal totems (one shared
 // vertex-coloured material with a small canvas atlas for the totem panel) and billboard markers.
@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { dockLayout, emptySlots, RANGE, BIKE_LENGTH } from './layout.js';
+import { dockLayout, emptySlots, BIKE_LENGTH } from './layout.js';
+import { createStations } from './logic.js';
 import { DOCKS_FILE } from './colliders.js';
 import { castFirst, nearSunLine } from '../sky/casters.js';
 import { t } from '../../lang/index.js';
@@ -304,10 +305,10 @@ function terminalGeometry() {
 
 // ------------------------------------------------------------------ layer
 function loadVisited() {
-  try { return new Set(JSON.parse(localStorage.getItem(STORE_KEY) || '[]')); } catch { return new Set(); }
+  try { const ids = JSON.parse(localStorage.getItem(STORE_KEY)); return Array.isArray(ids) ? ids : []; } catch { return []; }
 }
-function saveVisited(set) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify([...set])); } catch { /* private mode */ }
+function saveVisited(ids) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(ids)); } catch { /* private mode */ }
 }
 
 export default {
@@ -315,10 +316,9 @@ export default {
   async load(ctx) {
     const data = await ctx.assets.loadJSON(DOCKS_FILE);
     const docks = data.docks;
-    const visited = loadVisited();
-    for (const d of docks) d.visited = visited.has(d.id);
     ctx.docks = docks;
     const sd = docks.find((d) => d.id === data.spawnId) || docks[0];
+    const stations = createStations(docks, { startId: sd?.id, known: loadVisited(), save: saveVisited });
     if (sd) ctx.spawn = { x: sd.spawn?.x ?? sd.x, z: sd.spawn?.z ?? sd.z, heading: sd.spawn?.heading ?? sd.heading, label: sd.name, dockId: sd.id };
 
     const hf = ctx.heightfield;
@@ -446,32 +446,13 @@ export default {
     docks.forEach((d, i) => markers.setColorAt(i, d.visited ? cVisited : cNew));
     root.add(markers);
 
-    // --- interaction
-    let current = null;
-    const events = ctx.events;
-    const checkin = (dock) => {
-      if (!dock) return;
-      if (dock.visited) {
-        events.emit('toast', { text: t('checkin.again', { name: dock.name }), ms: 2200 });
-        return;
-      }
-      dock.visited = true;
-      visited.add(dock.id);
-      saveVisited(visited);
+    const { events } = ctx;
+    const discovered = (dock) => {
       markers.setColorAt(docks.indexOf(dock), cVisited);
       markers.instanceColor.needsUpdate = true;
-      events.emit('dock:checkin', { dock, visited: visited.size, total: docks.length });
-      events.emit('toast', { text: t('checkin.done', { name: dock.name }), ms: 3000 });
-      events.emit('bell', { source: 'docks' });
+      events.emit('dock:found', { dock });
+      events.emit('toast', { text: t('docks.found', { name: dock.name }), ms: 3000 });
     };
-    const onKey = (e) => {
-      if (e.code !== 'KeyE' || e.repeat) return;
-      const a = document.activeElement;
-      if (a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA')) return;
-      if (ctx.state !== 'ride' || !current) return;
-      checkin(current);
-    };
-    window.addEventListener('keydown', onKey);
 
     // --- per-frame
     const camPos = new THREE.Vector3();
@@ -529,34 +510,15 @@ export default {
       markers.instanceMatrix.needsUpdate = true;
       fade.needsUpdate = true;
 
-      // proximity
-      const st = c.player?.state;
-      let near = null;
-      if (st && (c.state === 'ride')) {
-        let bd = RANGE;
-        for (const d of perDock) {
-          const dd = d.L.distance(st.x, st.z);
-          if (dd < bd && Math.abs((st.y ?? d.y) - d.y) < 4) { bd = dd; near = d.dock; }
-        }
-      }
-      if (near !== current) {
-        if (current) events.emit('dock:leave', { dock: current });
-        current = near;
-        if (current) {
-          events.emit('dock:enter', { dock: current }); // the HUD shows the "E — check in" prompt
-        }
-      }
+      const now = c.state === 'ride' && stations.pass(c.player?.state);
+      if (now) discovered(now);
     };
 
     return {
       docks,
-      get current() { return current; },
-      checkin: (id) => checkin(docks.find((d) => d.id === id) || current),
-      resetVisited() { visited.clear(); saveVisited(visited); docks.forEach((d, i) => { d.visited = false; markers.setColorAt(i, cNew); }); markers.instanceColor.needsUpdate = true; },
       stats: { docks: docks.length, posts: nPosts, bikes: nBikes },
       update,
       dispose() {
-        window.removeEventListener('keydown', onKey);
         ctx.scene.remove(root);
         for (const o of [postMesh, bikeMesh, bikeLoMesh, termMesh, markers]) { o.geometry.dispose(); o.dispose?.(); }
         mat.dispose(); markerMat.dispose(); atlas.dispose(); markerTex.dispose();

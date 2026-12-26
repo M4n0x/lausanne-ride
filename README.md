@@ -16,7 +16,7 @@ du Marché to the old town and the Cathédrale, 156 m above the lake. *Ça monte
 | A / D, ← / → | steer |
 | Shift | e-assist |
 | Space | brake (during the flyover: skip the intro) |
-| E | check in at a bike-share dock; at a story post, hear its story again |
+| E | at a story post, hear its story again |
 | C | camera: chase / first person / cinematic |
 | Hold the mouse button and drag | look around, also up at the towers |
 | B | bell (your first ride starts with it) |
@@ -25,7 +25,7 @@ du Marché to the old town and the Cathédrale, 156 m above the lake. *Ça monte
 | H | help |
 | N | sound on/off |
 | F | fullscreen |
-| Esc | menu: stories, ride from any dock, new ride, quality, credits |
+| Esc | menu: stories, stations, new ride, quality, credits |
 
 Ground too steep to ride, such as stairs, is no dead end: keep pedalling and the rider gets off and
 pushes the bike up.
@@ -87,7 +87,7 @@ comes from open data or is drawn by us.
 - **Game:** ride anywhere and discover 19 stories in any order, told by Noélie, the guide on the radio. Each has a post with a glowing
   ring and a red diamond: ride in, and she tells you about what you see. Once told, the post goes quiet.
   Look up at the cathedral tower: she stands there and waves.
-  21 generic bike-share docks to start from.
+  Ride past any of the 21 generic bike-share stations and you can start again from there.
 - **Languages:** French, German and English, texts and voice. Switch on the loading screen or in the pause menu.
 
 The bike-share docks are generic. They aren't affiliated with any operator: Lausanne's former

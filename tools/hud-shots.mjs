@@ -113,13 +113,12 @@ if (want('minimap-large')) { await key('KeyM'); await shot('minimap-large', null
 
 await shot('toast-landmark', () => {
   const c = window.__game.ctx;
-  c.events.emit('dock:checkin', { dock: c.docks[0], visited: 3, total: c.docks.length });
+  c.events.emit('dock:found', { dock: c.docks[0] });
   c.events.emit('landmark:near', { landmark: c.landmarks[0], discovered: 2, total: c.landmarks.length });
-  c.events.emit('toast', { text: 'Checked in at Cathédrale — 3 of 8 docks', ms: 4000 });
-  c.events.emit('dock:enter', { dock: c.docks[2] });
+  c.events.emit('toast', { text: 'Station discovered: Cathédrale', ms: 4000 });
 }, 700);
 
-await shot('splash', () => { const c = window.__game.ctx; c.events.emit('dock:leave', {}); c.events.emit('player:splash', { x: 0, z: 0 }); }, 350);
+await shot('splash', () => { const c = window.__game.ctx; c.events.emit('player:splash', { x: 0, z: 0 }); }, 350);
 await page.waitForTimeout(2500);
 
 if (want('help')) { await key('KeyH'); await shot('help', null, 500); await key('KeyH'); }

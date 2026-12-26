@@ -1,7 +1,7 @@
 // What Noélie says and when. Pure JS (no DOM, no audio), so every rule can be tested: test/noelie.test.js.
 //   const brain = createBrain({ voice, landmarks, places, random });
 //   brain.update(dt, me)          every frame of the ride; me = { x, y, z, heading, speed, pitch, hits, lastHit }
-//   brain.event(type, payload)    'bell' | 'ask' | 'landmark:near' | 'player:splash' | 'player:respawn' | 'dock:checkin'
+//   brain.event(type, payload)    'bell' | 'ask' | 'landmark:near' | 'player:splash' | 'player:respawn' | 'dock:found'
 // voice: { has(id), say(id, { delay }), stop(), finish(), busy, id, share, last }  (one line at a time; finish = this sentence, not the rest;
 //   share = how much of it was heard, 0..1; last = she has got to its last sentence)
 // hold: the rider stands at the start. A first ride (nothing found) then begins with the bell: `holding` until it rings. It counts once she
@@ -213,7 +213,7 @@ export function createBrain({ voice, landmarks: all = [], places = {}, discovere
   const react = (id, o) => phase === 'ride' && !inStory() && say(id, { cut: true, ...o });
 
   function event(type, payload) {
-    if (type === 'bell') { if (payload?.source !== 'docks') ring(); }
+    if (type === 'bell') ring();
     else if (type === 'ask') ask();
     else if (type === 'landmark:near') {
       const l = payload?.landmark;
@@ -228,7 +228,7 @@ export function createBrain({ voice, landmarks: all = [], places = {}, discovere
       else react('splash-again', { delay: 1.4, rest: 90 });
     } else if (type === 'player:respawn') {
       if (payload?.reason === 'key') react('respawn', { delay: 0.6, rest: 240 });
-    } else if (type === 'dock:checkin') react('dock', { delay: 1.2, rest: 300 });
+    } else if (type === 'dock:found') react('dock', { delay: 1.2, rest: 300 });
     else if (type === 'tell') { holding = false; if (phase !== 'ride') phase = 'ride'; say(payload.id, { cut: true }); }
   }
 

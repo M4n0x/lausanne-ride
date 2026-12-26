@@ -1,5 +1,5 @@
 {
- "date": "2026-12-23T02:04:09.016Z",
+ "date": "2026-12-26T18:08:22.831Z",
  "spawnId": "navigation",
  "docks": [
   {
@@ -12,7 +12,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 373.5 m"
+     "detail": "terrain at 373.6 m"
     },
     "collide": {
      "ok": true,
@@ -24,11 +24,11 @@
     },
     "core": {
      "ok": true,
-     "detail": "(-392, 808)"
+     "detail": "(-392, 807)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 2.9 m"
+     "detail": "nearest carriageway edge 1.6 m"
     },
     "spacing": {
      "ok": true,
@@ -36,11 +36,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "33.6 m, straight"
+     "detail": "35.2 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "33.6 m, straight"
+     "detail": "35.2 m, straight"
     }
    }
   },
@@ -54,7 +54,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 519.5 m"
+     "detail": "terrain at 519.7 m"
     },
     "collide": {
      "ok": true,
@@ -66,23 +66,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(254, -1294)"
+     "detail": "(252, -1293)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 39.1 m"
+     "detail": "nearest carriageway edge 36.8 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest chateau 183 m"
+     "detail": "nearest tunnel 187 m"
     },
     "ride": {
      "ok": true,
-     "detail": "45.4 m, straight"
+     "detail": "45.5 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "45.4 m, straight"
+     "detail": "45.5 m, straight"
     }
    }
   },
@@ -96,7 +96,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 512.9 m"
+     "detail": "terrain at 512.8 m"
     },
     "collide": {
      "ok": true,
@@ -108,23 +108,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(49, -1270)"
+     "detail": "(70, -1249)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 3.5 m"
+     "detail": "nearest carriageway edge 3.3 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest chateau 168 m"
+     "detail": "nearest chateau 166 m"
     },
     "ride": {
      "ok": true,
-     "detail": "39.6 m, straight"
+     "detail": "39.4 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "39.6 m, straight"
+     "detail": "39.4 m, straight"
     }
    }
   },
@@ -138,7 +138,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 536.8 m"
+     "detail": "terrain at 536.7 m"
     },
     "collide": {
      "ok": true,
@@ -150,23 +150,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(156, -1140)"
+     "detail": "(173, -1119)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 14.1 m"
+     "detail": "nearest carriageway edge 30.0 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest tunnel 168 m"
+     "detail": "nearest tunnel 166 m"
     },
     "ride": {
      "ok": true,
-     "detail": "29.9 m, straight"
+     "detail": "34.4 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "29.9 m, straight"
+     "detail": "34.4 m, straight"
     }
    }
   },
@@ -180,7 +180,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 505.1 m"
+     "detail": "terrain at 505.2 m"
     },
     "collide": {
      "ok": true,
@@ -192,23 +192,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(-93.4, -1093.1)"
+     "detail": "(-82.4, -1092.1)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 3.4 m"
+     "detail": "nearest carriageway edge 10.5 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest tunnel 227 m"
+     "detail": "nearest tunnel 219 m"
     },
     "ride": {
      "ok": true,
-     "detail": "46.2 m, straight"
+     "detail": "35.5 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "46.2 m, straight"
+     "detail": "35.5 m, straight"
     }
    }
   },
@@ -234,23 +234,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(-651, -1018.9)"
+     "detail": "(-649, -1017.9)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 4.7 m"
+     "detail": "nearest carriageway edge 5.0 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest esplanade-flon 255 m"
+     "detail": "nearest esplanade-flon 253 m"
     },
     "ride": {
      "ok": true,
-     "detail": "34.2 m, straight"
+     "detail": "30.9 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "34.2 m, straight"
+     "detail": "30.9 m, straight"
     }
    }
   },
@@ -280,7 +280,7 @@
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 6.7 m"
+     "detail": "nearest carriageway edge 6.4 m"
     },
     "spacing": {
      "ok": true,
@@ -288,11 +288,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "39.2 m, straight"
+     "detail": "34.2 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "39.2 m, straight"
+     "detail": "34.2 m, straight"
     }
    }
   },
@@ -306,7 +306,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 524.2 m"
+     "detail": "terrain at 524.3 m"
     },
     "collide": {
      "ok": true,
@@ -318,23 +318,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(119, -908)"
+     "detail": "(107, -900)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 68.3 m"
+     "detail": "nearest carriageway edge 60.0 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest palud 191 m"
+     "detail": "nearest palud 179 m"
     },
     "ride": {
      "ok": true,
-     "detail": "34.8 m, straight"
+     "detail": "36.2 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "34.8 m, straight"
+     "detail": "36.2 m, straight"
     }
    }
   },
@@ -348,7 +348,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 490.2 m"
+     "detail": "terrain at 490.7 m"
     },
     "collide": {
      "ok": true,
@@ -360,23 +360,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(-58, -837)"
+     "detail": "(-62, -841)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 85.6 m"
+     "detail": "nearest carriageway edge 88.8 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest cathedrale 191 m"
+     "detail": "nearest cathedrale 179 m"
     },
     "ride": {
      "ok": true,
-     "detail": "49.9 m, straight"
+     "detail": "45.0 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "49.9 m, straight"
+     "detail": "45.0 m, straight"
     }
    }
   },
@@ -390,7 +390,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 479.5 m"
+     "detail": "terrain at 479.6 m"
     },
     "collide": {
      "ok": true,
@@ -406,19 +406,19 @@
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 62.4 m"
+     "detail": "nearest carriageway edge 61.7 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest montbenon 177 m"
+     "detail": "nearest montbenon 178 m"
     },
     "ride": {
      "ok": true,
-     "detail": "34.3 m, straight"
+     "detail": "34.2 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "34.3 m, straight"
+     "detail": "34.2 m, straight"
     }
    }
   },
@@ -432,7 +432,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 532.7 m"
+     "detail": "terrain at 533.1 m"
     },
     "collide": {
      "ok": true,
@@ -444,23 +444,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(494.8, -770.5)"
+     "detail": "(485.8, -782.5)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 19.1 m"
+     "detail": "nearest carriageway edge 11.5 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest mon-repos 200 m"
+     "detail": "nearest mon-repos 215 m"
     },
     "ride": {
      "ok": true,
-     "detail": "51.6 m, straight"
+     "detail": "44.3 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "51.6 m, straight"
+     "detail": "44.3 m, straight"
     }
    }
   },
@@ -474,7 +474,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 480.5 m"
+     "detail": "terrain at 480.1 m"
     },
     "collide": {
      "ok": true,
@@ -486,23 +486,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(-237.6, -696.6)"
+     "detail": "(-245.6, -699.6)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 4.9 m"
+     "detail": "nearest carriageway edge 4.6 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest st-francois 216 m"
+     "detail": "nearest st-francois 204 m"
     },
     "ride": {
      "ok": true,
-     "detail": "33.7 m, straight"
+     "detail": "32.5 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "33.7 m, straight"
+     "detail": "32.5 m, straight"
     }
    }
   },
@@ -516,7 +516,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 488.3 m"
+     "detail": "terrain at 488.2 m"
     },
     "collide": {
      "ok": true,
@@ -528,65 +528,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(-614, -669)"
+     "detail": "(-614, -667)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 74.5 m"
+     "detail": "nearest carriageway edge 75.5 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest esplanade-flon 177 m"
+     "detail": "nearest esplanade-flon 178 m"
     },
     "ride": {
      "ok": true,
-     "detail": "42.6 m, straight"
+     "detail": "41.9 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "42.6 m, straight"
-    }
-   }
-  },
-  {
-   "id": "mon-repos",
-   "name": "Mon-Repos",
-   "node": {
-    "solid": {
-     "ok": true,
-     "detail": "clear"
-    },
-    "water": {
-     "ok": true,
-     "detail": "terrain at 515.9 m"
-    },
-    "collide": {
-     "ok": true,
-     "detail": "no hit (r 0.6)"
-    },
-    "ahead12": {
-     "ok": true,
-     "detail": "12 m clear"
-    },
-    "core": {
-     "ok": true,
-     "detail": "(600, -600)"
-    },
-    "road": {
-     "ok": true,
-     "detail": "nearest carriageway edge 21.6 m"
-    },
-    "spacing": {
-     "ok": true,
-     "detail": "nearest ours 200 m"
-    },
-    "ride": {
-     "ok": true,
-     "detail": "52.7 m, straight"
-    },
-    "escape": {
-     "ok": true,
-     "detail": "52.7 m, straight"
+     "detail": "41.9 m, straight"
     }
    }
   },
@@ -600,7 +558,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 494.2 m"
+     "detail": "terrain at 494.6 m"
     },
     "collide": {
      "ok": true,
@@ -612,23 +570,65 @@
     },
     "core": {
      "ok": true,
-     "detail": "(-46, -596)"
+     "detail": "(-55, -628)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 1.3 m"
+     "detail": "nearest carriageway edge 30.3 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest flon 216 m"
+     "detail": "nearest flon 204 m"
     },
     "ride": {
      "ok": true,
-     "detail": "35.2 m, straight"
+     "detail": "38.9 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "35.2 m, straight"
+     "detail": "38.9 m, straight"
+    }
+   }
+  },
+  {
+   "id": "mon-repos",
+   "name": "Mon-Repos",
+   "node": {
+    "solid": {
+     "ok": true,
+     "detail": "clear"
+    },
+    "water": {
+     "ok": true,
+     "detail": "terrain at 515.7 m"
+    },
+    "collide": {
+     "ok": true,
+     "detail": "no hit (r 0.6)"
+    },
+    "ahead12": {
+     "ok": true,
+     "detail": "12 m clear"
+    },
+    "core": {
+     "ok": true,
+     "detail": "(599, -600)"
+    },
+    "road": {
+     "ok": true,
+     "detail": "nearest carriageway edge 20.8 m"
+    },
+    "spacing": {
+     "ok": true,
+     "detail": "nearest ours 215 m"
+    },
+    "ride": {
+     "ok": true,
+     "detail": "48.0 m, straight"
+    },
+    "escape": {
+     "ok": true,
+     "detail": "48.0 m, straight"
     }
    }
   },
@@ -658,19 +658,19 @@
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 20.2 m"
+     "detail": "nearest carriageway edge 19.7 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest mirabeau 208 m"
+     "detail": "nearest mirabeau 179 m"
     },
     "ride": {
      "ok": true,
-     "detail": "29.3 m, straight"
+     "detail": "36.2 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "29.3 m, straight"
+     "detail": "36.2 m, straight"
     }
    }
   },
@@ -684,7 +684,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 448.5 m"
+     "detail": "terrain at 448.6 m"
     },
     "collide": {
      "ok": true,
@@ -696,23 +696,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(-276.9, -341.1)"
+     "detail": "(-276.9, -343.1)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 1.3 m"
+     "detail": "nearest carriageway edge 2.3 m; note: posts on service (0.3 m inside)"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest gare-sud 144 m"
+     "detail": "nearest gare-sud 146 m"
     },
     "ride": {
      "ok": true,
-     "detail": "33.5 m, straight"
+     "detail": "40.7 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "33.5 m, straight"
+     "detail": "40.7 m, straight"
     }
    }
   },
@@ -726,7 +726,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 468.2 m"
+     "detail": "terrain at 474.3 m"
     },
     "collide": {
      "ok": true,
@@ -738,23 +738,23 @@
     },
     "core": {
      "ok": true,
-     "detail": "(184.6, -303.1)"
+     "detail": "(175.6, -334.1)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 4.2 m"
+     "detail": "nearest carriageway edge 25.9 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest schnegg 208 m"
+     "detail": "nearest schnegg 179 m"
     },
     "ride": {
      "ok": true,
-     "detail": "39.9 m, straight"
+     "detail": "29.4 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "39.9 m, straight"
+     "detail": "29.4 m, straight"
     }
    }
   },
@@ -768,7 +768,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 439.9 m"
+     "detail": "terrain at 439.4 m"
     },
     "collide": {
      "ok": true,
@@ -784,19 +784,19 @@
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 5.7 m"
+     "detail": "nearest carriageway edge 6.5 m"
     },
     "spacing": {
      "ok": true,
-     "detail": "nearest gare 144 m"
+     "detail": "nearest gare 146 m"
     },
     "ride": {
      "ok": true,
-     "detail": "35.5 m, straight"
+     "detail": "35.4 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "35.5 m, straight"
+     "detail": "35.4 m, straight"
     }
    }
   },
@@ -810,7 +810,7 @@
     },
     "water": {
      "ok": true,
-     "detail": "terrain at 374.6 m"
+     "detail": "terrain at 374.1 m"
     },
     "collide": {
      "ok": true,
@@ -826,7 +826,7 @@
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 12.5 m"
+     "detail": "nearest carriageway edge 11.5 m"
     },
     "spacing": {
      "ok": true,
@@ -834,11 +834,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "25.2 m, steer 0.1 for 8 s (straight: 25.0 m)"
+     "detail": "34.8 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "25.2 m, steer 0.1 for 8 s (straight: 25.0 m)"
+     "detail": "34.8 m, straight"
     }
    }
   },
@@ -864,11 +864,11 @@
     },
     "core": {
      "ok": true,
-     "detail": "(-603.4, 806.7)"
+     "detail": "(-603.4, 807.7)"
     },
     "road": {
      "ok": true,
-     "detail": "nearest carriageway edge 6.7 m"
+     "detail": "nearest carriageway edge 3.8 m"
     },
     "spacing": {
      "ok": true,
@@ -876,11 +876,11 @@
     },
     "ride": {
      "ok": true,
-     "detail": "34.4 m, straight"
+     "detail": "32.9 m, straight"
     },
     "escape": {
      "ok": true,
-     "detail": "34.4 m, straight"
+     "detail": "32.9 m, straight"
     }
    }
   }
@@ -888,17 +888,13 @@
  "browser": {
   "results": {
    "navigation": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "navigation 1/21"
+     "detail": "discovered: []"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Navigation · 1/21 docks"
+     "detail": "toasts: [Ride anywhere. 19 stories to discover.]"
     },
     "pose": {
      "ok": true,
@@ -906,53 +902,41 @@
     }
    },
    "nord": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "nord 2/21"
+     "detail": "discovered: [nord]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Place du Nord · 2/21 docks"
+     "detail": "toasts: [Ride anywhere. 19 stories to discover.,Station discovered: Place du Nord]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 1.43 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
    "tunnel": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "tunnel 3/21"
+     "detail": "discovered: [tunnel]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Tunnel · 3/21 docks"
+     "detail": "toasts: [Station discovered: Tunnel]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.43 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
    "chateau": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "chateau 4/21"
+     "detail": "discovered: [chateau]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Château · 4/21 docks"
+     "detail": "toasts: [Station discovered: Château]"
     },
     "pose": {
      "ok": true,
@@ -960,35 +944,27 @@
     }
    },
    "riponne": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "riponne 5/21"
+     "detail": "discovered: [riponne]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Riponne · 5/21 docks"
+     "detail": "toasts: [Station discovered: Riponne]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.62 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
    "chauderon": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "chauderon 6/21"
+     "detail": "discovered: [chauderon]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Chauderon · 6/21 docks"
+     "detail": "toasts: [Station discovered: Chauderon]"
     },
     "pose": {
      "ok": true,
@@ -996,17 +972,13 @@
     }
    },
    "bel-air": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "bel-air 7/21"
+     "detail": "discovered: [bel-air]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Bel-Air · 7/21 docks"
+     "detail": "toasts: [Station discovered: Bel-Air]"
     },
     "pose": {
      "ok": true,
@@ -1014,53 +986,41 @@
     }
    },
    "cathedrale": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "cathedrale 8/21"
+     "detail": "discovered: [cathedrale]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Cathédrale · 8/21 docks"
+     "detail": "toasts: [Station discovered: Cathédrale]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.13 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
    "palud": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "palud 9/21"
+     "detail": "discovered: [palud]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Palud · 9/21 docks"
+     "detail": "toasts: [Station discovered: Palud]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 1.11 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
    "esplanade-flon": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "esplanade-flon 10/21"
+     "detail": "discovered: [esplanade-flon]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Les Halles · 10/21 docks"
+     "detail": "toasts: [Station discovered: Les Halles]"
     },
     "pose": {
      "ok": true,
@@ -1068,35 +1028,27 @@
     }
    },
    "ours": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "ours 11/21"
+     "detail": "discovered: [ours]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Ours · 11/21 docks"
+     "detail": "toasts: [Station discovered: Ours]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 1.39 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
    "flon": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "flon 12/21"
+     "detail": "discovered: [flon]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Flon · 12/21 docks"
+     "detail": "toasts: [Station discovered: Flon]"
     },
     "pose": {
      "ok": true,
@@ -1104,71 +1056,55 @@
     }
    },
    "montbenon": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "montbenon 13/21"
+     "detail": "discovered: [montbenon]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Montbenon · 13/21 docks"
+     "detail": "toasts: [Station discovered: Montbenon]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.28 m after teleport"
-    }
-   },
-   "mon-repos": {
-    "enter": {
-     "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "mon-repos 14/21"
-    },
-    "toast": {
-     "ok": true,
-     "detail": "Checked in: Mon-Repos · 14/21 docks"
-    },
-    "pose": {
-     "ok": true,
-     "detail": "moved 0.81 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
    "st-francois": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "st-francois 15/21"
+     "detail": "discovered: [st-francois]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: St-François · 15/21 docks"
+     "detail": "toasts: [Station discovered: St-François]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.05 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
-   "schnegg": {
-    "enter": {
+   "mon-repos": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "schnegg 16/21"
+     "detail": "discovered: [mon-repos]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Georgette · 16/21 docks"
+     "detail": "toasts: [Station discovered: Mon-Repos]"
+    },
+    "pose": {
+     "ok": true,
+     "detail": "moved 0.00 m after teleport"
+    }
+   },
+   "schnegg": {
+    "found": {
+     "ok": true,
+     "detail": "discovered: [schnegg]"
+    },
+    "toast": {
+     "ok": true,
+     "detail": "toasts: [Station discovered: Georgette]"
     },
     "pose": {
      "ok": true,
@@ -1176,53 +1112,41 @@
     }
    },
    "gare": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "gare 17/21"
+     "detail": "discovered: [gare]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Gare · 17/21 docks"
+     "detail": "toasts: [Station discovered: Gare]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.43 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
    "mirabeau": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "mirabeau 18/21"
+     "detail": "discovered: [mirabeau]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Mirabeau · 18/21 docks"
+     "detail": "toasts: [Station discovered: Mirabeau]"
     },
     "pose": {
      "ok": true,
-     "detail": "moved 0.88 m after teleport"
+     "detail": "moved 0.00 m after teleport"
     }
    },
    "gare-sud": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "gare-sud 19/21"
+     "detail": "discovered: [gare-sud]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Gare Sud · 19/21 docks"
+     "detail": "toasts: [Station discovered: Gare Sud]"
     },
     "pose": {
      "ok": true,
@@ -1230,17 +1154,13 @@
     }
    },
    "musee-olympique": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "musee-olympique 20/21"
+     "detail": "discovered: [musee-olympique]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Musée Olympique · 20/21 docks"
+     "detail": "toasts: [Station discovered: Musée Olympique]"
     },
     "pose": {
      "ok": true,
@@ -1248,17 +1168,13 @@
     }
    },
    "ouchy": {
-    "enter": {
+    "found": {
      "ok": true,
-     "detail": "dock:enter"
-    },
-    "checkin": {
-     "ok": true,
-     "detail": "ouchy 21/21"
+     "detail": "discovered: [ouchy]"
     },
     "toast": {
      "ok": true,
-     "detail": "Checked in: Ouchy · 21/21 docks"
+     "detail": "toasts: [Station discovered: Ouchy]"
     },
     "pose": {
      "ok": true,
@@ -1268,24 +1184,23 @@
   },
   "persist": {
    "ok": true,
-   "hudOk": true,
-   "detail": "stored 21 → 21 after reload, 21/21 docks flagged visited, HUD counter “21/21”"
+   "detail": "stored 21 → 21 after reload, 21/21 docks flagged visited"
   },
   "spawns": [
    {
     "id": "navigation",
     "ok": true,
-    "detail": "0.00 m from spawn pose, current dock navigation"
+    "detail": "0.00 m from spawn pose"
    },
    {
     "id": "ours",
     "ok": true,
-    "detail": "1.17 m from spawn pose, current dock ours"
+    "detail": "0.00 m from spawn pose"
    },
    {
     "id": "ouchy",
     "ok": true,
-    "detail": "0.00 m from spawn pose, current dock ouchy"
+    "detail": "0.00 m from spawn pose"
    }
   ],
   "errors": []

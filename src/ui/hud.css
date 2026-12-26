@@ -233,6 +233,8 @@
 .hud .sl-item { justify-content: flex-start; align-items: center; gap: .65em; text-align: left; }
 .sl-item i { flex: none; width: .95em; height: .95em; border-width: .17em; box-sizing: border-box; background: var(--ui-paper); }
 .sl-item i.is-found { background: radial-gradient(circle, var(--ui-paper) 0 22%, var(--ui-ink) 26%); }
+.hud .sl-item i.mm-lg-dock { width: .8em; height: .8em; background: var(--ui-ink); }
+.hud .sl-item i.mm-lg-dock.is-found { background: var(--ui-red); }
 .sl-name { flex: 1; }
 .sl-listen { font-size: .75em; color: var(--ui-red); white-space: nowrap; }
 .sl-listen::before { content: ""; display: inline-block; border-left: .6em solid; border-top: .36em solid transparent; border-bottom: .36em solid transparent; margin-right: .45em; }

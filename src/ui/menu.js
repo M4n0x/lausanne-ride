@@ -4,8 +4,8 @@ import { h, key, keyName, live, tr } from './dom.js';
 import { t, onLang } from '../lang/index.js';
 import { langSwitch } from './lang-switch.js';
 import { ATTRIBUTION, collectSources } from './credits.js';
-import { compassFromHeading, formatDistance, progressLabel } from './format.js';
-import { storyList, listWords, canListen } from './stories.js';
+import { formatDistance, progressLabel } from './format.js';
+import { storyList, stationList, listWords, canListen } from './stories.js';
 
 export const CONTROLS = [
   ['ctl.riding', [
@@ -18,7 +18,7 @@ export const CONTROLS = [
     [['R'], 'ctl.respawn'],
   ]],
   ['ctl.town', [
-    [['E'], 'ctl.checkin'],
+    [['E'], 'ctl.again'],
     [['B'], 'ctl.bell'],
     [['T'], 'ctl.ask'],
     [['C'], 'ctl.camera'],
@@ -112,7 +112,7 @@ export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListe
     if (id === 'stories') panel.append(...storiesPanel());
     if (id === 'noelie') panel.append(...noeliePanel());
     if (id === 'quality') panel.append(...qualityPanel());
-    if (id === 'teleport') panel.append(...teleportPanel());
+    if (id === 'teleport') panel.append(...stationsPanel());
     if (id === 'new') panel.append(...newPanel());
     if (id === 'credits') panel.append(...creditsPanel());
   }
@@ -180,24 +180,17 @@ export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListe
     ];
   }
 
-  // ---------------------------------------------------------------- teleport
-  function teleportPanel() {
-    const docks = getDocks();
-    const p = ctx.player?.state;
-    const list = docks.map((d) => {
-      const dx = d.x - (p?.x ?? 0), dz = d.z - (p?.z ?? 0);
-      const dist = Math.hypot(dx, dz);
-      const dir = compassFromHeading(Math.atan2(dx, -dz)).cardinal;
-      return { d, dist, dir };
-    }).sort((a, b) => a.dist - b.dist);
+  // ---------------------------------------------------------------- the stations: start again from the discovered ones
+  function stationsPanel() {
+    const { found, open } = stationList(getDocks(), ctx.player?.state ?? { x: 0, z: 0 });
+    const name = (d) => h('span.sl-name', d.name || d.id);
     return [
       h('h3.pm-ptitle', t('menu.docks')),
-      h('p.pm-lead', t('docks.lead')),
-      h('ol.tp-list', list.map(({ d, dist, dir }) => h('li', h('button.tp-item', {
-        type: 'button', 'data-dock': d.id,
-        onclick: () => onTeleport(d),
-      }, h('span.tp-name', d.name || d.id), h('span.tp-meta', p ? `${formatDistance(dist)} ${dir}` : ''))))),
-    ];
+      h('p.pm-lead', t(open.length ? 'docks.lead' : 'docks.all')),
+      h('h4.cr-h', t('docks.open')),
+      h('ul.tp-list.sl-found', found.map((o) => h('li', h('button.tp-item.sl-item', { type: 'button', 'data-dock': o.dock.id, onclick: () => onTeleport(o.dock) }, h('i.mm-lg-dock.is-found'), name(o.dock), h('span.sl-listen', t('docks.go')))))),
+      open.length ? [h('h4.cr-h', t('st.open')), h('ul.tp-list.sl-open', open.map((o) => h('li', h('div.tp-item.sl-item', h('i.mm-lg-dock'), name(o.dock), h('span.tp-meta', `${formatDistance(o.distance)} ${o.direction}`)))))] : null,
+    ].flat().filter(Boolean);
   }
 
   // ---------------------------------------------------------------- a new ride

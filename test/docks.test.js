@@ -99,8 +99,8 @@ test('docks: spawn poses are rideable', () => {
       const k = world.groundAt(s.x + dx * t, s.z + dz * t, g.y).kind;
       assert.notEqual(k, 'water', `${d.id} water ${t} m ahead of spawn`);
     }
-    // spawn is next to its dock: within check-in range
-    assert.ok(dockLayout(d).distance(s.x, s.z) < RANGE, `${d.id} spawn out of check-in range`);
+    // spawn is next to its dock
+    assert.ok(dockLayout(d).distance(s.x, s.z) < RANGE, `${d.id} spawn away from it`);
   }
 });
 

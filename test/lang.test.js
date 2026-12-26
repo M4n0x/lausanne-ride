@@ -45,7 +45,7 @@ test('words: nothing left in English, Swiss spelling, no dash as a joint', () =>
 
 test('words: every text the game asks for exists, and none is left over', () => {
   const src = files('src').filter((f) => !f.startsWith('src/lang/')).map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
-  const asked = new Set([...src.matchAll(/\b(?:t|tr)\((?:[^()]*\? )?'([\w.-]+)'|'((?:ctl|menu|tip|st|her|docks|ld|fly|hud|map|checkin|sound|help|problem|first|q)\.[\w.-]{2,})'/g)].map((m) => m[1] ?? m[2]));
+  const asked = new Set([...src.matchAll(/\b(?:t|tr)\((?:[^()]*\? )?'([\w.-]+)'|'((?:ctl|menu|tip|st|her|docks|ld|fly|hud|map|sound|help|problem|first|q)\.[\w.-]{2,})'/g)].map((m) => m[1] ?? m[2]));
   assert.ok(asked.size > 80, `${asked.size}`);
   assert.deepEqual([...asked].filter((k) => !(k in en)), [], 'missing');
   const spare = Object.keys(en).filter((k) => !asked.has(k) && !src.includes(`'${k}'`) && !/^(load|cr)\./.test(k));
@@ -72,7 +72,7 @@ test('credits: every source is explained in every language', () => {
 test('switching: words, compass and numbers follow, listeners hear it once, nonsense is ignored', () => {
   const heard = [], off = onLang((l) => heard.push(l));
   setLang('fr'); setLang('fr'); setLang('xx'); assert.equal(lang(), 'fr');
-  assert.equal(t('checkin.done', { name: 'Ouchy' }), 'Station validée\u00a0: Ouchy');
+  assert.equal(t('docks.found', { name: 'Ouchy' }), 'Station découverte\u00a0: Ouchy');
   assert.equal(compassFromHeading(-Math.PI / 2).cardinal, 'O'); assert.equal(formatDistance(1234), '1,2\u2009km');
   assert.equal(firstMessage(19, undefined), 'Roulez où vous voulez. 19 histoires à découvrir.');
   setLang('de'); assert.equal(compassFromHeading(Math.PI / 2).cardinal, 'O'); assert.equal(formatDistance(1234), '1.2\u2009km');

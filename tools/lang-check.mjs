@@ -50,7 +50,7 @@ release(); await page.waitForFunction(() => window.__game?.state === 'flyover', 
 await page.waitForFunction(() => document.querySelector('.hud-caption.is-in .cap-title')?.textContent === 'Ouchy', null, { timeout: 30000, polling: 100 }); await look('flight', 900);
 await page.keyboard.press('Space'); await page.waitForFunction(() => window.__game.ctx.state === 'ride', null, { timeout: 30000, polling: 100 });
 const land = await look('landing', 2300); check('landing: first message', land.some((s) => s === t('first.alone', { n: 19 })), land.join(' | ')); // no Noélie under automation
-await page.keyboard.press('KeyE'); const dock = await look('checked in', 400); check('checked in', dock.includes(t('checkin.done', { name: 'Navigation' })), dock.join(' | '));
+await page.evaluate(() => { const d = window.__game.ctx.docks.find((k) => k.id === 'musee-olympique'); window.__game.teleport(d.spawn.x, d.spawn.z, d.spawn.heading); }); const dock = await look('station', 900); check('station discovered', dock.includes(t('docks.found', { name: 'Musée Olympique' })), dock.join(' | '));
 await page.keyboard.press('KeyN'); await look('sound', 300); await page.keyboard.press('KeyN');
 await page.evaluate(() => { const l = window.__game.ctx.landmarks.find((k) => k.id === 'palud'); window.__game.teleport(l.post[0] + 1.2, l.post[2] + 1.5, Math.atan2(l.look[0] - l.post[0], -(l.look[2] - l.post[2]))); }); await page.waitForSelector('.hud-card.is-in', { timeout: 15000 }); await look('card', 900);
 await page.keyboard.press('KeyM'); await look('map', 700); await page.keyboard.press('KeyM'); await page.keyboard.press('KeyH'); await look('help'); await page.keyboard.press('KeyH');
