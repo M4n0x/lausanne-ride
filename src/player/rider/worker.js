@@ -20,6 +20,7 @@ self.onmessage = async ({ data: { buf, compress } }) => {
     const model = { rest: R.rest, bind: R.bind, body: R.body, pack: R.pack, helmet: R.helmet };
     const move = [...color, ...normal].map((x) => x.buffer);
     for (const k of ['body', 'pack', 'helmet']) { move.push(R[k].index.buffer); for (const [a] of Object.values(R[k].attributes)) move.push(a.buffer); }
+    move.push(R.body.own.index.buffer, R.body.own.skinIndex.buffer);
     self.postMessage({ model, color, normal }, move);
   } catch (err) { self.postMessage({ error: String(err?.stack || err) }); }
 };

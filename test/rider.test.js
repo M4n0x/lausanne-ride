@@ -185,15 +185,20 @@ test('rider: first person looks out of the person\'s own eyes', () => {
   const rig = createCameraRig({ THREE, camera, scene: new THREE.Scene(), player: { model: o.m }, heightfield: { getHeight: () => 0 }, events: { emit() {}, on() {} }, state: 'ride' });
   const helmet = o.m.object3D.getObjectByName('rider-helmet');
   for (let i = 0; i < 60; i++) rig.update(1 / 60, st);
-  assert.ok(helmet.visible && !rig.inHead);
+  const shown = () => helmet.geometry.drawRange.count > 0;
+  assert.ok(shown() && !rig.inHead);
   for (const to of ['first', 'chase']) {
     rig.setMode(to);
     for (let i = 0; i < 70; i++) {
       rig.update(1 / 60, st);
       const d = camera.position.distanceTo(o.m.getEye(e));
-      assert.equal(helmet.visible, d >= 0.55, `${to}, frame ${i}: camera ${d.toFixed(2)} m from the eye`);
+      assert.equal(shown(), d >= 0.55, `${to}, frame ${i}: camera ${d.toFixed(2)} m from the eye`);
     }
-    if (to === 'first') assert.ok(camera.position.distanceTo(o.m.getEye(e)) < 0.003);
+    if (to === 'first') {
+      const d = () => camera.position.distanceTo(o.m.getEye(e)), go = () => { for (let i = 0; i < 90; i++) rig.update(1 / 60, st); };
+      assert.ok(d() < 0.4, `${d().toFixed(2)} m from the eyes, looking ahead`);
+      for (const [x, y] of [[300, 0], [0, 200], [0, -300]]) { rig.look.hold(); rig.look.drag(x, y); go(); assert.ok(d() < 0.02, `at the eyes with the head turned, ${d().toFixed(3)} m`); rig.look.reset(); go(); }
+    }
   }
   o.m.dispose();
 });
@@ -254,6 +259,34 @@ test('rider: getting off, pushing and getting on again without jumps; walking fe
   o.m.dispose();
 });
 
+test('first person: the eyes are on the town, the hands on the bar at the lower edge, and the sleeves end in an elbow', () => {
+  const G = R.body, own = G.own, [sw] = G.attributes.skinWeight, pos = G.attributes.position[0];
+  assert.ok(own.index.length > 3000 && own.index.length < G.index.length);
+  const key = (v) => `${pos[v * 3].toFixed(4)},${pos[v * 3 + 1].toFixed(4)},${pos[v * 3 + 2].toFixed(4)}`;
+  const rims = (index) => { const n = new Map(); for (let i = 0; i < index.length; i += 3) for (let c = 0; c < 3; c++) { const p = index[i + c], q = index[i + (c + 1) % 3], k = [key(p), key(q)].sort().join('|'); n.set(k, n.has(k) ? null : [p, q]); } return n; };
+  const whole = rims(G.index), sleeve = new Set(['L', 'R'].flatMap((s) => ['Forearm', 'ForeTwist', 'UpperArm', 'UpperTwist'].map((b) => I[`${s} ${b}`]))), si = G.attributes.skinIndex[0];
+  const arm = (v) => [0, 1, 2, 3].some((k) => sw[v * 4 + k] > 60 && sleeve.has(si[v * 4 + k]));
+  const cut = [...rims(own.index)].filter(([k, e]) => e && !whole.get(k) && e.every(arm)).map(([, e]) => e); // edges where the sleeve went on
+  assert.ok(cut.length > 20, `${cut.length} edges round the two ends`);
+  const states = { stand: { speed: 0, stopTimer: 5 }, roll: RIDE, pedal: { ...RIDE, pedalling: true }, brake: STATES.brake, climb: STATES.climb, lean: STATES.lean };
+  for (const [name, s] of Object.entries(states)) {
+    const o = rider(s), camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1e4), st = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, lean: 0, steer: 0, ...s };
+    const rig = createCameraRig({ THREE, camera, scene: new THREE.Scene(), player: { model: o.m }, heightfield: { getHeight: () => 0 }, events: { emit() {}, on() {} }, state: 'ride' });
+    rig.setMode('first'); for (let i = 0; i < 180; i++) { o.run(st, 1); rig.update(1 / 60, st); }
+    o.m.object3D.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+    const mesh = o.m.object3D.getObjectByName('rider-own'), frame = mesh.parent.matrixWorld, at = (v) => v.applyMatrix4(frame).project(camera);
+    const far = new THREE.Vector3(0, camera.position.y, -1e3).project(camera), horizon = (1 - far.y) / 2;
+    assert.ok(horizon > 0.36 && horizon < 0.48, `${name}: the horizon at ${(horizon * 100).toFixed(0)} % from the top`);
+    if (!s.steer) { const h = ['L Hand', 'R Hand'].map((b) => at(o.S.p[I[b]].clone())); assert.ok(h.every((p) => Math.abs(p.x) < 0.9 && p.y < -0.6) && Math.max(...h.map((p) => p.y)) > -0.95, `${name}: hands at ${h.map((p) => p.toArray().slice(0, 2).map((x) => x.toFixed(2)))}`); }
+    const bones = mesh.skeleton.bones.map((b, i) => b.matrixWorld.clone().multiply(mesh.skeleton.boneInverses[i])), a = new THREE.Vector3();
+    const place = (v) => { const out = new THREE.Vector3(); a.fromArray(pos, v * 3); let all = 0; for (let k = 0; k < 4; k++) { const w = sw[v * 4 + k]; if (w) { out.addScaledVector(a.clone().applyMatrix4(bones[own.skinIndex[v * 4 + k]]), w); all += w; } } return out.multiplyScalar(1 / all); };
+    for (const [p, q] of cut) { const d = place(p).distanceTo(place(q)); assert.ok(d < 0.002, `${name}: a sleeve is open, ${(d * 1000).toFixed(0)} mm`); }
+    rig.look.hold(); rig.look.drag(0, 2000); for (let i = 0; i < 90; i++) rig.update(1 / 60, st);
+    camera.updateMatrixWorld(true); if (name === 'roll') { const p = at(o.S.p[I['R Hand']].clone()); assert.ok(p.y > -0.75, `the head goes down to the bar on request, ${p.y.toFixed(2)}`); }
+    rig.dispose(); o.m.dispose();
+  }
+});
+
 test('rider: the stand-in is the picture until the file is there, then gives way in one step; first person shows arms and legs only', () => {
   const m = createBikeModel(THREE), get = (n) => m.object3D.getObjectByName(n);
   assert.equal(m.rider.on, false);
@@ -266,11 +299,14 @@ test('rider: the stand-in is the picture until the file is there, then gives way
   m.rider.show();
   assert.ok(!get('bike-skin').visible && !get('bike-cloth').visible);
   assert.ok(Number.isFinite(get('bike-paint').geometry.drawRange.count), 'old helmet cut out of the paint');
-  assert.ok(!get('rider-helmet').visible && !get('rider-pack').visible);
-  const arms = get('rider-body').geometry.drawRange.count;
-  assert.ok(arms > 3000 && arms < R.body.index.length);
+  const whole = ['rider-body', 'rider-pack', 'rider-helmet'].map(get), drawn = (o) => o.visible && o.geometry.drawRange.count > 0, own = get('rider-own');
+  assert.ok(own.visible && !own.castShadow && !whole.some(drawn));
+  for (const o of whole) { // but the shadow on the road is a whole person's
+    assert.ok(o.visible && o.castShadow); o.onBeforeShadow(null, o, null, { userData: {} }, o.geometry); assert.ok(drawn(o), `${o.name} casts a shadow`); o.onAfterShadow(null, o, null, { userData: {} }, o.geometry); assert.ok(!drawn(o));
+  }
   m.setFirstPerson(false);
-  assert.ok(get('rider-helmet').visible && get('rider-pack').visible);
+  assert.ok(whole.every(drawn) && !own.visible);
+  whole[0].onBeforeShadow(null, whole[0], null, { userData: {} }, whole[0].geometry); whole[0].onAfterShadow(null, whole[0], null, { userData: {} }, whole[0].geometry); assert.ok(drawn(whole[0]));
   let calls = 0, tris = 0;
   m.object3D.traverse((o) => { if (o.isMesh && o.visible) { calls++; tris += Math.min(o.geometry.index.count, o.geometry.drawRange.count) / 3; } });
   console.log(`bike with rider: ${tris} triangles, ${calls} draw calls`);

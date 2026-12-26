@@ -72,8 +72,10 @@ test('camera: looking round never puts the camera into a wall', () => {
 
 test('camera: first person and the slow orbit look around too', () => {
   const { rig, go, view } = rigOn();
-  rig.setMode('first'); go(2); const y = view().y;
-  rig.look.hold(); rig.look.drag(200, -300); go(1); assert.ok(view().y > y + 0.7 && view().x > 0.4, `${view().toArray()}`);
+  rig.setMode('first'); go(2); const y = view().y; assert.ok(y < -0.1 && y > -0.25, `ahead, a little down: ${y}`);
+  rig.look.hold(); rig.look.drag(0, 5000); go(1); assert.ok(view().y < -0.7, 'down to the bar'); rig.look.drag(0, -5000); go(1); assert.ok(view().y > 0.85, 'up a tower');
+  rig.look.drag(0, 60); go(1); assert.ok(view().y < 0.86, 'and down again at once'); rig.look.reset(); go(1);
+  rig.look.hold(); rig.look.drag(200, -220); go(1); assert.ok(view().y > y + 0.7 && view().x > 0.4, `${view().toArray()}`);
   rig.setMode('cinematic'); assert.equal(rig.look.yaw, 0, 'another camera starts straight ahead'); go(2);
   const a = view(); rig.look.hold(); rig.look.drag(350, 0); go(1); assert.ok(a.angleTo(view()) > 0.8);
   rig.dispose();

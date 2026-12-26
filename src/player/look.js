@@ -3,7 +3,7 @@
 const PER_PX = 0.0045;       // rad of view for a pixel of the mouse
 const WAIT = 1.5, BACK = 1.7; // s after the last drag, then 1/s
 const SOFT = 16;             // 1/s: the view follows the hand
-const UP = 1.15, DOWN = -0.5, NECK = 1.9, NECK_UP = 1.8; // first person: the head turns, not the body; it starts looking down at the bar
+const UP = 1.15, DOWN = -0.5, NECK = 1.9, NECK_UP = 1.28, NECK_DOWN = -0.75; // first person: the head turns, not the body; up a tower, down to the bar
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -22,7 +22,7 @@ export function createLook() {
       const turn = Math.round(look.yaw / (2 * Math.PI)) * 2 * Math.PI; // a full turn is no turn
       if (turn) { look.yaw -= turn; toYaw -= turn; }
       if (first) toYaw = clamp(toYaw, -NECK, NECK);
-      toPitch = clamp(toPitch, DOWN, first ? NECK_UP : UP);
+      toPitch = clamp(toPitch, first ? NECK_DOWN : DOWN, first ? NECK_UP : UP);
       if (!look.held && (toYaw || toPitch) && Math.abs(speed) > 1 && (idle += dt) > WAIT) {
         const k = Math.exp(-BACK * dt);
         toYaw = Math.abs(toYaw) < 0.004 ? 0 : toYaw * k; toPitch = Math.abs(toPitch) < 0.004 ? 0 : toPitch * k;

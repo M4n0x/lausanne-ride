@@ -6,7 +6,8 @@
 //   'chase'     smooth follow; distance + FOV widen with speed; looks ahead into turns; pulled in front
 //               of walls/buildings (collision.raycast from the bike toward the camera), kept above the
 //               ground and above terrain between bike and camera. A bus on its way counts as a wall, a car as something low.
-//   'first'     rider's eyes (model.getEye(), head hidden via model.setFirstPerson), bar + hands in view.
+//   'first'     rider's eyes (model.getEye(), head hidden via model.setFirstPerson) on the road and the town; looking ahead, the
+//               camera stands a little behind and below them, which keeps the bar + hands at the lower edge (AHEAD).
 //   'cinematic' slow orbit/drift around the rider with the same collision handling.
 // Holding the mouse button on the picture and dragging looks around in all three (look.js); riding on, the view drifts back.
 // Mode changes blend position/orientation/FOV over ~0.8 s. snap(state) jumps instantly.
@@ -391,15 +392,17 @@ export function createCameraRig(ctx) {
   }
 
   // ------------------------------------------------------------------ first person
-  const fp = { height: 0, ox: 0, oz: 0, ok: false, roll: 0, push: 0 };
+  // Really looking ahead one does not see one's hands: the bar is 70° below the horizon. A step back and down, and it is 45°.
+  const AHEAD = { down: 0.16, back: 0.28, low: 0.22, wide: 20 }; // rad | m, m from the eyes | ° more than the chase camera
+  const fp = { height: 0, ox: 0, oz: 0, ok: false, roll: 0, push: 0, ahead: 0 };
   const FP = pose();
   function firstStep(dt, state, snap) {
     const model = ctx.player?.model;
     const h = fin(state.heading);
-    // pushing (walking left of the bike): look down and a little right so the hand on the bar stays in view
+    // pushing (walking left of the bike): look a little down and right, to the bike
     fp.push = clamp(fp.push + (state.pushing ? 1 : -1) * (snap ? 1 : dt / 0.4), 0, 1);
     const pu = fp.push * fp.push * (3 - 2 * fp.push);
-    if (model?.getEye) { // the avatar's own eyes; the stand-in's are moved up to the bar: both hands at the lower edge
+    if (model?.getEye) { // the avatar's own eyes; the stand-in's are moved up to the bar
       model.getEye(tmp);
       if (!model.rider?.on) { tmp.x += Math.sin(h) * 0.03; tmp.z -= Math.cos(h) * 0.03; }
     }
@@ -412,13 +415,17 @@ export function createCameraRig(ctx) {
     fp.ox += (tmp.x - bx - fp.ox) * k; fp.oz += (tmp.z - bz - fp.oz) * k;
     fp.height += (tmp.y - fp.height) * k;
     fp.ok = true;
-    FP.pos.set(bx + fp.ox, fp.height, bz + fp.oz);
+    // Turning the head brings the camera to the real eyes: beside and below them there is a body it must not be in.
+    const aheadT = model?.rider?.on ? (1 - pu) * (1 - clamp(Math.hypot(look.yaw / 0.9, look.pitch / 0.5), 0, 1)) : 0;
+    fp.ahead += (aheadT - fp.ahead) * (snap ? 1 : 1 - Math.exp(-8 * dt));
+    const back = AHEAD.back * fp.ahead;
+    FP.pos.set(bx + fp.ox - Math.sin(h) * back, fp.height - AHEAD.low * fp.ahead, bz + fp.oz + Math.cos(h) * back);
     const rollT = -fin(state.lean) * 0.55;
     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
-    eul.set(clamp(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - (model?.rider?.on ? 0.68 : 0.64) - 0.2 * pu + look.pitch, -1.3, 1.2),
+    eul.set(clamp(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - AHEAD.down - 0.2 * pu + look.pitch, -1.3, 1.2),
       -h - clamp(fin(state.steer), -1, 1) * 0.12 - 0.3 * pu - look.yaw, fp.roll * Math.cos(look.yaw), 'YXZ');
     FP.quat.setFromEuler(eul);
-    FP.fov = baseFov + 30; // wide enough to see the bar, hands and the front wheel below it
+    FP.fov = baseFov + AHEAD.wide;
     return FP;
   }
 

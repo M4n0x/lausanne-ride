@@ -11,7 +11,24 @@ function planes(u8, at, n, k) {
   return o;
 }
 
-/** → { rest, bind [[16] …], body / pack / helmet: { attributes: { name: [array, size, normalized] }, index }, images: { color, normal } } */
+const TORSO = /Spine|Head|Lid/, UPPER = /Clavicle|UpperArm|UpperTwist/;
+/**
+ * What one sees of oneself: the forearms, hands and legs. The camera looks ahead over the bar from a little behind the eyes, where the
+ * upper arms would fill the picture. Their share of the sleeve hangs on two more bones (left, right; after the others) that
+ * draw it together at the elbow: a closed end. → { index, skinIndex }
+ */
+function ownView(G, count, bones) {
+  const [si] = G.attributes.skinIndex, [sw] = G.attributes.skinWeight, torso = bones.map((b) => TORSO.test(b)), upper = bones.map((b) => UPPER.test(b));
+  const share = (v, set) => { let w = 0, all = 0; for (let k = v * 4; k < v * 4 + 4; k++) { all += sw[k]; if (set[si[k]]) w += sw[k]; } return w / all; };
+  const index = [], gone = (v) => share(v, torso) + share(v, upper) > 0.999;
+  for (let i = 0; i < count; i += 3) {
+    const t = [G.index[i], G.index[i + 1], G.index[i + 2]];
+    if (!t.every(gone) && t.reduce((a, v) => a + share(v, torso), 0) < 1.5) index.push(...t);
+  }
+  return { index: new Uint16Array(index), skinIndex: si.map((b) => (upper[b] ? bones.length + (bones[b].startsWith('R') ? 1 : 0) : b)) };
+}
+
+/** → { rest, bind [[16] …], body / pack / helmet: { attributes: { name: [array, size, normalized] }, index }, body.own, images: { color, normal } } */
 export function parseRider(buf) {
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   if (String.fromCharCode(...u8.subarray(0, 4)) !== 'RID1') throw new Error('rider.bin: bad magic');
@@ -30,7 +47,8 @@ export function parseRider(buf) {
     }
     const d = planes(u8, base + G.index.at, G.index.count / 3, 3), index = new Uint16Array(G.index.count);
     for (let i = 0; i < d.length; i++) index[i] = d[i] & 0xffff;
-    out[key] = { attributes, index, armsOnly: G.armsOnly };
+    out[key] = { attributes, index };
   }
+  out.body.own = ownView(out.body, H.body.armsOnly, H.rest.bones);
   return out;
 }
