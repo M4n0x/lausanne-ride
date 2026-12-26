@@ -16,7 +16,7 @@ du Marché to the old town and the Cathédrale, 156 m above the lake. *Ça monte
 | A / D, ← / → | steer |
 | Shift | e-assist |
 | Space | brake (during the flyover: skip the intro) |
-| E | check in at a bike-share dock |
+| E | check in at a bike-share dock; at a story post, hear its story again |
 | C | camera: chase / first person / cinematic |
 | Hold the mouse button and drag | look around, also up at the towers |
 | B | bell (your first ride starts with it) |
@@ -84,7 +84,8 @@ comes from open data or is drawn by us.
   tyres as cars pass. Wind and freewheeling follow the bike, and a wall answers with a knock. Background
   voices recede when Noélie speaks, and the tyres rumble less on cobbles.
   The game mixes generated audio clips with procedural sounds such as fountains and church bells.
-- **Game:** ride anywhere and discover 19 stories in any order, told by Noélie, the guide on the radio.
+- **Game:** ride anywhere and discover 19 stories in any order, told by Noélie, the guide on the radio. Each has a post with a glowing
+  ring and a red diamond: ride in, and she tells you about what you see. Once told, the post goes quiet.
   Look up at the cathedral tower: she stands there and waves.
   21 generic bike-share docks to start from.
 - **Languages:** French, German and English, texts and voice. Switch on the loading screen or in the pause menu.

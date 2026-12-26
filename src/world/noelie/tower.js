@@ -4,6 +4,7 @@
 // better she walks there along the gallery; when the rider has gone round to another side she comes out from behind its corner.
 import { buildCathedral, GALLERY } from '../heroes/cathedral.js';
 import { toWorld } from '../heroes/cath-kit.js';
+import { createSight as citySight } from '../sight.js';
 
 const SEEN = 420;          // m: further away she is less than three pixels tall
 const WAVES = 200;         // m: nearer, she waves
@@ -30,35 +31,10 @@ export function places(G = GALLERY) {
   return out;
 }
 
-/**
- * see(cam, her): is nothing of the city between the camera and her? Ground, houses and walls, sampled every few metres, and the crowns of
- * the trees. The tower itself doesn't count.
- */
-export function createSight({ heightfield, collision }, [{ x: tx, z: tz }] = places()) {
-  let trees = [], known = -1;
-  const crowns = () => {
-    const all = collision.circles ?? [];
-    if (known !== all.length) { known = all.length; trees = all.filter((c) => c.kind === 'tree' && c.crownR > 0 && Math.hypot(c.x - tx, c.z - tz) < SEEN); }
-    return trees;
-  };
-  return (cam, her) => {
-    const dx = her.x - cam.x, dy = her.y + 1.4 - cam.y, dz = her.z - cam.z, d = Math.hypot(dx, dz), n = Math.ceil(d / 3);
-    if (!(d > 0)) return true;
-    for (let i = 1; i < n; i++) {
-      const k = i / n, x = cam.x + dx * k, z = cam.z + dz * k, y = cam.y + dy * k;
-      if (d * (1 - k) < 9) break;
-      if (heightfield.getHeight(x, z) > y) return false;
-      const hit = collision.insideSolid(x, z, y - 0.5);
-      if (hit && (hit.kind === 'building' || hit.kind === 'wall')) return false;
-    }
-    for (const c of crowns()) { // an egg round the middle of the crown; its rim is thin
-      const r = c.crownR * 0.85, h = Math.max(0.5, (c.top - c.crownBase) / 2), m = (c.top + c.crownBase) / 2;
-      const ax = (c.x - cam.x) / r, ay = (m - cam.y) / h, az = (c.z - cam.z) / r, bx = dx / r, by = dy / h, bz = dz / r;
-      const k = clamp((ax * bx + ay * by + az * bz) / (bx * bx + by * by + bz * bz), 0, 1);
-      if ((ax - bx * k) ** 2 + (ay - by * k) ** 2 + (az - bz * k) ** 2 < 1) return false;
-    }
-    return true;
-  };
+/** see(cam, her): is nothing of the city between the camera and her? The tower itself doesn't count. */
+export function createSight(ctx, [{ x, z }] = places()) {
+  const free = citySight(ctx, { x, z, reach: SEEN, step: 3 }), at = { x: 0, y: 0, z: 0 };
+  return (cam, her) => free(cam, Object.assign(at, { x: her.x, y: her.y + 1.4, z: her.z }), 9);
 }
 
 /** clear(cam, her): does nothing of the church itself (its simple model) stand between the camera and her head? */

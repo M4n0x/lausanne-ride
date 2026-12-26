@@ -15,47 +15,47 @@ from pyproj import Transformer
 ROOT = Path(__file__).resolve().parents[2]
 TO_LV95 = Transformer.from_crs(4326, 2056, always_xy=True)
 
-# (id, name, source, radius, tag height for open places, blurb)
+# (id, name, source, tag height for open places, blurb)
 # source: ('osm', way/node id) | ('overture', primary name) | ('at', (x, z))
 # Tags of BUILDINGS sit on the tallest swissBUILDINGS3D footprint of the landmark, BRIDGES on the deck.
 L = [
-    ('cathedrale', 'Cathédrale de Lausanne', ('overture', 'Cathédrale de Lausanne'), 80, 80,
+    ('cathedrale', 'Cathédrale de Lausanne', ('overture', 'Cathédrale de Lausanne'), 80,
      'The Gothic cathedral, consecrated in 1275, still has a night watch calling the hours from its tower.'),
-    ('chateau-saint-maire', 'Château Saint-Maire', ('osm', 53158012), 60, 45,
+    ('chateau-saint-maire', 'Château Saint-Maire', ('osm', 53158012), 45,
      "Once the bishops' castle, this square stronghold is now the seat of the cantonal government."),
-    ('escaliers-du-marche', 'Escaliers du Marché', ('at', (-6.0, -874.0)), 35, 28,
+    ('escaliers-du-marche', 'Escaliers du Marché', ('at', (-6.0, -874.0)), 28,
      'A much-loved old stairway, partly roofed in wood, climbing from the market towards the cathedral.'),
-    ('palud', 'Place de la Palud', ('osm', 140773248), 40, 35,
+    ('palud', 'Place de la Palud', ('osm', 140773248), 35,
      'The old market square, with the Town Hall and the colourful Fountain of Justice.'),
-    ('rumine', 'Palais de Rumine', ('osm', 53013854), 60, 45,
+    ('rumine', 'Palais de Rumine', ('osm', 53013854), 45,
      'A grand Italian Renaissance-style palace on Place de la Riponne, home to museums and a library.'),
-    ('saint-francois', 'Église Saint-François', ('osm', 44152109), 50, 48,
+    ('saint-francois', 'Église Saint-François', ('osm', 44152109), 48,
      'This church, once part of a Franciscan friary, anchors one of the busiest squares in town.'),
-    ('grand-pont', 'Grand-Pont', ('osm', 934480363), 55, 42,
+    ('grand-pont', 'Grand-Pont', ('osm', 934480363), 42,
      'A 19th-century arched bridge spanning the Flon valley between Saint-François and Bel-Air.'),
-    ('flon', 'Le Flon', ('osm', 352055796), 80, 35,
+    ('flon', 'Le Flon', ('osm', 352055796), 35,
      'A former warehouse district in the valley floor, now full of shops, bars and nightlife.'),
-    ('tour-bel-air', 'Tour Bel-Air', ('osm', 86061098), 50, 75,
+    ('tour-bel-air', 'Tour Bel-Air', ('osm', 86061098), 75,
      "One of Switzerland's early high-rises, built around the start of the 1930s."),
-    ('pont-chauderon', 'Pont Chauderon', ('osm', 934480362), 70, 45,
+    ('pont-chauderon', 'Pont Chauderon', ('osm', 934480362), 45,
      'A long arched bridge carrying traffic high above the Flon valley.'),
-    ('gare', 'Gare de Lausanne', ('osm', 9351245317), 80, 35,
+    ('gare', 'Gare de Lausanne', ('osm', 9351245317), 35,
      "Lausanne's main railway station, halfway up the slope between the lake and the old town."),
-    ('montbenon', 'Esplanade de Montbenon', ('osm', 355149360), 65, 30,
+    ('montbenon', 'Esplanade de Montbenon', ('osm', 355149360), 30,
      'A garden terrace beside the old court house, with wide views over the lake to the Alps.'),
-    ('mon-repos', 'Parc de Mon-Repos', ('osm', 330269687), 80, 30,
+    ('mon-repos', 'Parc de Mon-Repos', ('osm', 330269687), 30,
      'A leafy park with an elegant old mansion, a short ride east of the old town.'),
-    ('tribunal-federal', 'Tribunal fédéral', ('osm', 46787956), 80, 45,
+    ('tribunal-federal', 'Tribunal fédéral', ('osm', 46787956), 45,
      "Switzerland's supreme court, seated behind a tall portico above the park of Mon-Repos since 1927."),
-    ('plateforme-10', 'Plateforme 10', ('osm', 13196229614), 70, 38,
+    ('plateforme-10', 'Plateforme 10', ('osm', 13196229614), 38,
      "An arts district beside the station, gathering the canton's fine arts, design and photography museums."),
-    ('musee-olympique', 'Musée Olympique', ('osm', 44784574), 70, 30,
+    ('musee-olympique', 'Musée Olympique', ('osm', 44784574), 30,
      'The museum of the Olympic Games, set in a sculpture park that slopes down to the lake.'),
-    ('chateau-ouchy', "Château d'Ouchy", ('osm', 44772362), 60, 38,
+    ('chateau-ouchy', "Château d'Ouchy", ('osm', 44772362), 38,
      'A lakeside hotel in castle style, built around an old medieval tower.'),
-    ('port-ouchy', "Port d'Ouchy", ('overture', 'Place de la Navigation'), 80, 24,
+    ('port-ouchy', "Port d'Ouchy", ('overture', 'Place de la Navigation'), 24,
      'The harbour at Ouchy, where lake boats call and Lausanne comes to stroll by the water.'),
-    ('denantou', 'Parc du Denantou', ('osm', 26619551), 80, 24,
+    ('denantou', 'Parc du Denantou', ('osm', 26619551), 24,
      'A lakeside park east of Ouchy, home to an ornate Thai pavilion.'),
 ]
 
@@ -124,10 +124,11 @@ def main():
             return a + (b - a) * fx + (c - a) * fz
         return d + (c - d) * (1 - fx) + (b - d) * (1 - fz)
 
+    posts = json.loads((ROOT / 'pipeline/landmarks/posts.json').read_text())   # by hand: where a story is told and what one sees there
     rings = list(footprints())
     ways = json.loads((ROOT / 'public/data/roads/roads.json').read_text())['ways']
     out = []
-    for id_, name, src, radius, label, blurb in L:
+    for id_, name, src, label, blurb in L:
         if src[0] == 'at':            # the street at its foot: half way up the ground is cut open for the flights (w19)
             x, z = src[1]
             source = 'by hand'
@@ -150,7 +151,7 @@ def main():
         y = round(height(x, z), 2)
         tag, clear = anchor(id_, x, z, y, label, rings, ways)
         out.append({'id': id_, 'name': name, 'x': x, 'z': z, 'y': y,
-                    'radius': radius, 'anchor': tag, 'clear': clear, 'blurb': blurb, 'source': source})
+                    'anchor': tag, 'clear': clear, 'blurb': blurb, 'source': source, **posts[id_]})
 
     dest = ROOT / 'public/data/landmarks/landmarks.json'
     dest.write_text(json.dumps({'version': 1, 'landmarks': out}, ensure_ascii=False, indent=1) + '\n')

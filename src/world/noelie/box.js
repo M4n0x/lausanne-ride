@@ -10,9 +10,10 @@ const WAY = /^(hint|way)-/;
 /** Before and after the key B, in the language she speaks. */
 export const PRESS = { en: ['Press', 'to ring your bell'], fr: ['Appuyez sur', 'pour sonner'], de: ['Drücken Sie', 'zum Klingeln'] };
 
-export function boxState({ line, caption, starting = false, asking = false, question = '', lost = false, target, named, landmarks }) {
+export function boxState({ line, caption, starting = false, asking = false, question = '', lost = false, look = false, target, named, landmarks }) {
   if (asking) return { tile: 'bell', name: '', words: question };
   const words = caption || '';
+  if (look) return { tile: 'way', name: '', words, look: true };
   if (words && STORIES.has(line)) return { tile: 'story', name: landmarks.find((l) => l.id === line)?.name ?? '', words, ...(lost && line === 'cathedrale' ? { up: true } : {}) };
   if (!target || (starting && WAY.test(line))) return { tile: null, name: '', words }; // arrow and words come together
   return { tile: 'way', name: named && words && WAY.test(line) ? target.name : '', words };

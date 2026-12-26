@@ -3,6 +3,7 @@
 // Falls back to a line drawing of ctx.roads if the overview image is missing. Owner: hud agent.
 import { h, tr } from './dom.js';
 import { dataUrl } from '../core/assets.js';
+import { foot } from '../world/landmarks/spot.js';
 
 const INK = '#111111', PAPER = '#f6f3ee', RED = '#e3262f';
 const SMALL_SPAN = 600; // metres across in small mode
@@ -130,7 +131,7 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
     const lms = getLandmarks();
     const labels = [];
     for (const lm of lms) {
-      const x = sx(lm.x), y = sz(lm.z);
+      const at = foot(lm), x = sx(at.x), y = sz(at.z); // where its story is told
       if (!inView(x, y)) continue;
       const done = isDiscovered(lm);
       g.beginPath(); g.arc(x, y, large ? 6 : 5.5, 0, Math.PI * 2);
@@ -142,7 +143,7 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
     // Goal: a thin red target ring around the sight Noélie points to.
     const goal = getGoal();
     if (goal) {
-      const x = sx(goal.x), y = sz(goal.z);
+      const at = foot(goal), x = sx(at.x), y = sz(at.z);
       if (inView(x, y, 16)) {
         g.beginPath(); g.arc(x, y, large ? 11 : 12, 0, Math.PI * 2);
         g.lineWidth = 2.5; g.strokeStyle = RED; g.stroke();

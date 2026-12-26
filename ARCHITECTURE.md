@@ -248,7 +248,7 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
 - HUD `src/ui/hud.js`: `createHud(ctx)` → `{ update(dt, ctx) }`.
 - Autopilot `src/robot/autopilot.js`: `createAutopilot(ctx, player, {seed})` → `{ update(dt) }`.
 - Events (`src/core/events.js`): `state {from,to}`, `layer:loaded`, `dock:enter {dock}`, `dock:leave {dock}`,
-  `dock:checkin {dock, visited, total}`, `landmark:near {landmark, discovered, total}`, `player:splash {x,z}`,
+  `dock:checkin {dock, visited, total}`, `landmark:near {landmark, discovered, total}` (a story starts), `post {landmark | null}` (at a post whose story can be heard again), `player:splash {x,z}`,
   `player:respawn {x,z,reason}`, `toast {text, ms}`, `caption {title, subtitle, ms}` (flyover titles), `bell`,
   `quality {shadows, pixelRatio, preset}` (emitted by the HUD menu when settings change).
 - Game theme: land by the lake at Ouchy (372 m), ride anywhere, discover the 19 stories in any order: no goal, no score, no
@@ -349,11 +349,20 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   missing, unused or still English). Names of places stay French. First choice: `?lang=`, then the last one made (localStorage `ca-monte:lang`), then the browser's.
   FR DE EN on the loading screen and in the pause menu: `src/ui/lang-switch.js`. Every screen in the real game: `node tools/lang-check.mjs --base <url> --lang fr`.
   Only in English: the report tool (`?report`) and what the console says.
+- Story posts (layer `landmarks`): every sight has one post, at the place from which one sees what Noélie talks about. `spot.js` (pure): the ring one sees (`ZONE`
+  3.5 m) is the ring that counts, there is no other circle. `logic.js` (pure, `test/landmarks.test.js`): a story starts by itself when the rider is in the ring, on its
+  level, and `sees` its sight: in the picture (`inPicture`) and not hidden by a house, a wall, the hill or a tree's crown (`src/world/sight.js`, shared with the
+  figure on the tower). In the ring without seeing it for 0.9 s: `blind`, and the dialog shows an arrow with "Look this way". `posts.js` draws them: 3 draw calls for
+  all 19. `lit(l)` = still to be heard: a glowing band, the ring, and a diamond that stays above the rider's head and keeps its size on the screen; it fades once the
+  story is told, and E tells it again. No lights with `?nohud`, in the opening flight and while loading. The posts are solid (`colliders.js`). Positions are set by hand
+  in `pipeline/landmarks/posts.json`; `build.py` puts them into the data. After a change there, or to houses and trees near one, all 19 in the real game:
+  `node tools/story-posts.mjs --base <url> [--part 0/3] [--shots <dir>]` (seen from everywhere in the ring, silent without seeing, ring drawn, starts by itself).
 - Noélie, the guide on the radio (layer `noelie`): `brain.js` decides what she says and when (pure, `test/noelie.test.js`), `voice.js` plays the
   recordings (plain `<audio>`, one at a time, streamed on demand), `index.js` connects events, key T, subtitles and settings. Data:
   `public/data/noelie/<lang>.json` (seconds and captions) and `<lang>/<id>.mp3`, made by `export_game.py` of the voice project; a line that is missing is
   never said. A story's id is the id of its landmark; a landmark without a story stays silent. Off for the robot, `?cam`, `?orbit` and automation
   (`navigator.webdriver`) unless `?noelie` is given; `?noelie=off|fr|de|en`. She speaks the language of the game. Emits `voice {on}`.
+  A story starts at its post (below), at once: small talk makes way, another story does not, then the ring waits (`telling()`). `heard(id)` = told, or it can't be.
   Found = in `ctx.layers.landmarks.discovered` (saved). Now and then she hints at a sight not found yet that the rider is about to pass (`HINT` in
   `brain.js`), and key T points to the nearest one; once all are found, to the cathedral. `brain.pointer` is that sight: `way.js` gives distance and
   angle, `box.js` decides what the dialog shows (a tile on the right: red = arrow and distance, ink with a book = a story, ink with a bell = ring), the mini-map rings the same sight.
@@ -362,7 +371,7 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   (`ctx.player.held()`, asked by `player/bike.js`; `player.wants` = they pedal all the same, then the bar jumps), the bar is there from her first word, and the HUD
   keeps "ride anywhere" back. The bell frees the bike at once, also before she has finished (`voice.finish()`: this sentence, not the rest). Nobody is held who rides
   already, whose voice is off, in `?report` or with `inputOverride`. Then she offers the sight next door, once.
-  Layer API: `target()` → landmark or null, `greeting()` = she is still saying hello, `has(id)` = recorded, `tell(id)` = tell a story again. The list of stories in the pause menu:
+  Layer API: `target()` → landmark or null, `greeting()` = she is still saying hello, `has(id)` = recorded, `tell(id)` = tell a story again, `telling()`, `heard(id)`. The list of stories in the pause menu:
   `src/ui/stories.js` (pure, `test/stories.test.js`). In the real game, with sound: `node tools/noelie-ride.mjs --base <url> --lang fr`.
   She also stands on the cathedral tower (`tower.js`, pure, `test/tower.test.js`): in the opening of the lower gallery (`GALLERY` in `heroes/cathedral.js`)
   that the rider can see best, tested against the simple model of the church; waving now and then, and all the time during her story there. She is drawn as the
@@ -381,7 +390,7 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
 | Enter | skip intro | flyover |
 | R | respawn at last safe spot | bike |
 | C | cycle camera (chase / first-person / cinematic) | bike-model (camera rig) |
-| E | check in at a dock | docks |
+| E | check in at a dock; at a post whose story was told: hear it again | docks, landmarks (posts stand clear of the docks' range) |
 | B | bell | audio (listens) — docks/hud may also emit `bell` |
 | M | minimap size toggle | hud |
 | H | help overlay | hud |
@@ -441,8 +450,10 @@ src/world/roads/build.js, as the roads and the traffic do.
 ### `public/data/landmarks/landmarks.json` (landmarks agent)
 ```json
 { "version": 1, "landmarks": [ { "id": "cathedrale", "name": "Cathédrale de Lausanne",
-  "x": 61, "z": -911, "y": 528, "radius": 60, "blurb": "Gothic cathedral, consecrated 1275." } ] }
+  "x": 61, "z": -911, "y": 528, "blurb": "Gothic cathedral, consecrated 1275.",
+  "post": [100, 524.84, -912], "look": [74.8, 531, -927.3], "open": 16 } ] }
 ```
+`post` = foot of the story post on the ground, `look` = what one looks at from there, `open` = m around `look` that are the thing itself (they do not hide it).
 
 ## 7. Dev workflow
 
@@ -494,7 +505,7 @@ Judge every change against real photos of the same spot, not against the previou
   - plaster 0.45–0.7, molasse sandstone about 0.3, asphalt 0.06–0.12, grass 0.12–0.2
   - water dark, with its look coming from reflection
 
-  Nothing unlit or emissive, except lamps.
+  Nothing unlit or emissive, except lamps, and the story posts while their story is still to be heard (the owner's choice: they must catch the eye).
 - **Lighting:** the sun plus sky image-based lighting (a PMREM of the physical sky) and ambient occlusion
   (post-processing). Shadows are crisp near the camera and soft far away. Exposure and tone mapping
   are owned by the sky and post agents.

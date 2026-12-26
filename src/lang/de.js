@@ -16,14 +16,14 @@ export default {
 
   'hud.altitude': 'Höhe', 'hud.grade': 'Steigung', 'hud.assist': 'Antrieb', 'hud.help': 'Hilfe', 'hud.map': 'Karte', 'hud.menu': 'Menü',
   'hud.nofull': 'Vollbild ist hier nicht möglich', 'map.you': 'Sie', 'map.dock': 'Velostation', 'story': 'Geschichte', 'stories': 'Geschichten', 'near': 'Nahe {name}',
-  'checkin.ask': 'Einchecken bei', 'checkin.done': 'Eingecheckt: {name}', 'checkin.again': '{name}: schon eingecheckt',
+  'checkin.ask': 'Einchecken bei', 'checkin.done': 'Eingecheckt: {name}', 'checkin.again': '{name}: schon eingecheckt', 'post.again': 'Nochmals hören:',
   'sound.on': 'Ton ein', 'sound.off': 'Ton aus',
   'first': 'Fahren Sie, wohin Sie wollen.', 'first.her': 'Fahren Sie, wohin Sie wollen. Noélie hat {n} Geschichten für Sie.', 'first.alone': 'Fahren Sie, wohin Sie wollen. {n} Geschichten warten auf Sie.',
 
   'ctl.title': 'Steuerung', 'ctl.riding': 'Auf dem Velo', 'ctl.town': 'In der Stadt', 'ctl.screen': 'Anzeige',
   'ctl.pedal': 'In die Pedale treten', 'ctl.back': 'Bremsen, dann rückwärts schieben', 'ctl.left': 'Nach links lenken', 'ctl.right': 'Nach rechts lenken',
   'ctl.assist': 'E-Antrieb: gedrückt halten, wenn es bergauf geht', 'ctl.brake': 'Bremsen', 'ctl.respawn': 'Zurück zum letzten sicheren Ort',
-  'ctl.checkin': 'Bei einer Velostation einchecken', 'ctl.bell': 'Klingeln: Noélie antwortet', 'ctl.ask': 'Die nächstgelegene Geschichte zeigen',
+  'ctl.checkin': 'Einchecken, eine Geschichte nochmals hören', 'ctl.bell': 'Klingeln: Noélie antwortet', 'ctl.ask': 'Die nächstgelegene Geschichte zeigen',
   'ctl.camera': 'Kamera: Verfolger, Ich-Sicht, Kino', 'ctl.look': 'Umschauen: Maustaste gedrückt halten und ziehen',
   'cam.chase': 'Kamera: Verfolger', 'cam.first': 'Kamera: Ich-Sicht', 'cam.cinematic': 'Kamera: Kino',
   'ctl.skip': 'Den Einführungsflug überspringen',
@@ -41,7 +41,7 @@ export default {
   'st.lead': '{n} von {total} gefunden. Keine Reihenfolge, keine Eile.', 'st.all': 'Alle {total} gefunden.', 'st.again': 'Sie können sie jederzeit nochmals hören.',
   'st.found': 'Gefunden', 'st.found.listen': 'Gefunden: nochmals hören', 'st.open': 'Noch zu entdecken, die nächstgelegene zuerst', 'st.listen': 'Anhören',
   'her.lead': 'Ihre Stadtführerin, per Funk aus dem Turm der Kathedrale. Klingeln Sie mit B, und sie antwortet. Drücken Sie T, und sie zeigt Ihnen die nächstgelegene Geschichte.',
-  'her.voice': 'Stimme', 'her.subtitles': 'Untertitel', 'her.up': 'Klicken und nach oben ziehen, um hinaufzuschauen', 'docks.lead': 'Wählen Sie eine Station und fahren Sie dort los.',
+  'her.voice': 'Stimme', 'her.subtitles': 'Untertitel', 'her.up': 'Klicken und nach oben ziehen, um hinaufzuschauen', 'her.look': 'Schauen Sie dorthin: klicken und ziehen', 'docks.lead': 'Wählen Sie eine Station und fahren Sie dort los.',
   'new.lead': 'Beginnen Sie noch einmal mit dem Flug am Anfang und allen {n} Geschichten. Was Sie gefunden haben, wird vergessen. Ihre Einstellungen bleiben.', 'new.go': 'Neu beginnen',
 
   'cr.lead': 'Lausanne, nachgebaut aus offenen Daten. Danke an alle, die die Stadt kartieren und vermessen.', 'cr.wait': 'Quellen werden gesammelt…',

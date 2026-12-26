@@ -52,7 +52,7 @@ await page.keyboard.press('Space'); await page.waitForFunction(() => window.__ga
 const land = await look('landing', 2300); check('landing: first message', land.some((s) => s === t('first.alone', { n: 19 })), land.join(' | ')); // no Noélie under automation
 await page.keyboard.press('KeyE'); const dock = await look('checked in', 400); check('checked in', dock.includes(t('checkin.done', { name: 'Navigation' })), dock.join(' | '));
 await page.keyboard.press('KeyN'); await look('sound', 300); await page.keyboard.press('KeyN');
-await page.evaluate(() => window.__game.teleport(-48.8, -815, 0)); await page.waitForSelector('.hud-card.is-in', { timeout: 15000 }); await look('card', 900);
+await page.evaluate(() => { const l = window.__game.ctx.landmarks.find((k) => k.id === 'palud'); window.__game.teleport(l.post[0] + 1.2, l.post[2] + 1.5, Math.atan2(l.look[0] - l.post[0], -(l.look[2] - l.post[2]))); }); await page.waitForSelector('.hud-card.is-in', { timeout: 15000 }); await look('card', 900);
 await page.keyboard.press('KeyM'); await look('map', 700); await page.keyboard.press('KeyM'); await page.keyboard.press('KeyH'); await look('help'); await page.keyboard.press('KeyH');
 await page.keyboard.press('Escape'); await page.waitForSelector('.pm:not([hidden])'); await look('pause');
 for (const id of ['stories', 'controls', 'quality', 'teleport', 'new', 'credits']) { await page.click(`[data-menu=${id}]`); await look(`menu ${id}`, id === 'credits' ? 900 : 300); if (id !== 'credits') await page.click(`[data-menu=${id}]`); }

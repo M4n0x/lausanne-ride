@@ -5,6 +5,7 @@ import { createBrain, HINT, STORIES, T } from '../src/world/noelie/brain.js';
 import { boxState, PRESS } from '../src/world/noelie/box.js';
 import { createVoice } from '../src/world/noelie/voice.js';
 import { readSettings } from '../src/world/noelie/settings.js';
+import { foot } from '../src/world/landmarks/spot.js';
 
 const DATA = new URL('../public/data/', import.meta.url);
 const json = (f) => JSON.parse(fs.readFileSync(new URL(f, DATA)));
@@ -34,7 +35,7 @@ function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, 
   };
   const quiet = () => { for (let i = 0; i < 900 && voice.busy; i++) go(0.1); };
   const met = () => { go(3); quiet(); brain.event('bell'); quiet(); go(0.2); log.length = 0; }; // the greeting is over
-  const near = (id) => { const l = landmarks.find((k) => k.id === id); Object.assign(me, { x: l.x, z: l.z }); discovered.add(id); brain.event('landmark:near', { landmark: l }); };
+  const near = (id) => { const l = foot(landmarks.find((k) => k.id === id)); Object.assign(me, { x: l.x, z: l.z }); discovered.add(id); brain.event('landmark:near', { landmark: landmarks.find((k) => k.id === id) }); };
   const hit = (speed, angle = 1.4) => { me.hits++; me.lastHit = { speed, angle }; go(0.1); };
   return { discovered, log, me, brain, voice, go, quiet, met, near, hit };
 }
@@ -346,6 +347,28 @@ test('dialog: arrow and words come together, but another line does not hide the 
 test('dialog: subtitles off, the arrow stays, a story leaves nothing on the screen', () => {
   assert.deepEqual(box({ line: 'hint-left', target: GARE }), { tile: 'way', name: '', words: '' });
   assert.deepEqual(box({ line: 'gare' }), { tile: null, name: '', words: '' });
+});
+
+test('at a post: her story starts at once, small talk makes way, another story does not', () => {
+  const r = ride(); r.met(); r.brain.event('player:splash'); r.go(2); assert.equal(r.voice.id, 'splash');
+  r.near('gare'); r.go(1); assert.equal(r.voice.id, 'gare', 'small talk makes way'); assert.deepEqual([r.brain.telling, r.brain.heard('gare')], [true, false]);
+  r.near('flon'); r.go(2); assert.equal(r.voice.id, 'gare', 'one story at a time'); r.quiet(); assert.deepEqual([r.brain.telling, r.brain.heard('gare')], [false, true]);
+});
+
+test('at a post: cut off early, the story is still to be heard, and comes on the next visit', () => {
+  const r = ride(); r.met(); r.near('gare'); r.go(3); r.brain.event('ask'); r.quiet(); assert.equal(r.brain.heard('gare'), false);
+  r.near('gare'); r.go(2); assert.equal(r.voice.id, 'gare'); r.quiet(); assert.equal(r.brain.heard('gare'), true);
+});
+
+test('the way leads to the post, not to the middle of the sight', () => {
+  const l = [{ id: 'gare', x: 0, z: 0, post: [100, 400, 0], look: [0, 410, 0], open: 5 }], r = ride({ landmarks: l, at: { x: 100, z: 300 } }); r.met(); r.brain.event('ask');
+  assert.equal(r.log.at(-1), 'hint-ahead'); r.go(1, { x: 96, z: 6 }); assert.ok(r.brain.pointer, 'not there yet'); r.go(0.1, { x: 99, z: 2 }); assert.equal(r.brain.pointer, null);
+});
+
+test('dialog: in the ring without seeing the sight: an arrow and how to look there', () => {
+  assert.deepEqual(box({ look: true }), { tile: 'way', name: '', words: '', look: true });
+  assert.deepEqual(box({ look: true, line: 'bell-1', caption: 'Oui ?', target: GARE }), { tile: 'way', name: '', words: 'Oui ?', look: true }, 'more important than her arrow');
+  assert.equal(box({ look: true, asking: true, question: 'Un coup de sonnette.' }).tile, 'bell', 'the first ride begins with the bell');
 });
 
 test('dialog: she asks for the bell: her question stays, the key too, and nothing else', () => {

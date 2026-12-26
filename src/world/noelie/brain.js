@@ -8,6 +8,7 @@
 // Time is the game's own: nothing moves on while it is paused.
 
 import { wayTo, side } from './way.js';
+import { foot, ZONE } from '../landmarks/spot.js';
 
 export const STORIES = new Set(['port-ouchy', 'chateau-ouchy', 'denantou', 'musee-olympique', 'gare', 'plateforme-10', 'montbenon', 'flon', 'pont-chauderon',
   'grand-pont', 'tour-bel-air', 'saint-francois', 'mon-repos', 'tribunal-federal', 'palud', 'escaliers-du-marche', 'rumine', 'chateau-saint-maire', 'cathedrale']);
@@ -28,7 +29,7 @@ export const T = {
   gapStory: 45,      // …after a story
   gapSilence: 120,   // …after "I'll be quiet for a while"
   heard: 0.6,        // a story cut off after this share counts as told
-  keep: 45,          // m beyond a sight's radius: its story still waits for its turn
+  keep: 45,          // m from its post: a story still waits for its turn
   point: 10,         // s the pointer stays after her words…
   facing: 1,         // …unless the rider has turned to within this of the sight (rad)
   lost: 60,          // m further than the closest so far: rode off
@@ -36,7 +37,8 @@ export const T = {
 /** She only hints at a sight that is about to be missed: near, and no longer ahead. */
 export const HINT = { reach: 150, side: 1.1, late: 40, quiet: 10, rest: 180, same: 2 };
 
-export function createBrain({ voice, landmarks = [], places = {}, discovered = new Set(), hold = false, random = Math.random }) {
+export function createBrain({ voice, landmarks: all = [], places = {}, discovered = new Set(), hold = false, random = Math.random }) {
+  const landmarks = all.map((l) => (l.post ? { ...l, ...foot(l), radius: ZONE } : l)); // she thinks of the posts: there one hears and sees
   const told = new Set(), said = new Set(), last = new Map();
   const waiting = [];                       // sights whose story has not had its turn
   const sights = new Map(landmarks.map((l) => [l.id, l]));
@@ -198,9 +200,10 @@ export function createBrain({ voice, landmarks = [], places = {}, discovered = n
       const l = payload?.landmark;
       if (!l) return;
       if (incomplete && !open().length) finished = true;
-      if (STORIES.has(l.id) && !told.has(l.id) && current !== l.id && !waiting.includes(l.id)) {
-        if (l.id === 'cathedrale') waiting.unshift(l.id); else waiting.push(l.id); // arriving comes first
-      }
+      if (!STORIES.has(l.id) || told.has(l.id) || current === l.id) return;
+      // the rider stands in front of it now: what she is saying makes way, except another story, and her first words
+      if (phase === 'ride' && !(voice.busy && (STORIES.has(current) || current === 'hello-bell'))) { jokeAt = -1; if (begin(l.id)) return; }
+      if (!waiting.includes(l.id)) waiting.push(l.id);
     } else if (type === 'player:splash') {
       if (ago('splash') > 300) react('splash', { delay: 1.4 });
       else react('splash-again', { delay: 1.4, rest: 90 });
@@ -236,13 +239,14 @@ export function createBrain({ voice, landmarks = [], places = {}, discovered = n
   }
 
   // ---------------------------------------------------------------- stories and small talk
+  const begin = (id) => say(id, { cut: true, delay: id === 'cathedrale' ? 2.5 : 0.6 }); // the bells of the cathedral ring first
   /** The story of a sight that is still near. → true when she starts */
   function tellSight() {
     for (let i = 0; i < waiting.length; i++) {
       const id = waiting[i], l = sights.get(id);
-      if (told.has(id) || distance(l) > (l?.radius ?? 0) + (id === 'cathedrale' ? 90 : T.keep)) { waiting.splice(i--, 1); continue; }
+      if (told.has(id) || distance(l) > (l?.radius ?? 0) + T.keep) { waiting.splice(i--, 1); continue; }
       waiting.splice(i, 1);
-      if (say(id, { delay: id === 'cathedrale' ? 2.5 : 1 })) return true; // the bells of the cathedral ring first
+      if (begin(id)) return true;
       i--;
     }
     return false;
@@ -294,6 +298,10 @@ export function createBrain({ voice, landmarks = [], places = {}, discovered = n
     },
     /** Another language: what is being said stops, and may be told again. */
     reset() { if (voice.busy) { const id = current; ended(0); voice.stop(); said.delete(id); last.delete(id); if (id === 'hello') { phase = 'landing'; phaseAt = t; early = false; } } },
+    /** She is in the middle of a sight's story, or of her greeting: the next one waits. */
+    get telling() { return holding || (voice.busy && STORIES.has(current)); },
+    /** Was this story told, or can't it be? */
+    heard: (id) => told.has(id) || !STORIES.has(id) || !voice.has(id),
     /** Where the pointer shows to: { id, named } | null */
     get pointer() { return pointer && { id: pointer.id, named: pointer.named }; },
     /** The first ride has not begun: the bike waits for the bell. */

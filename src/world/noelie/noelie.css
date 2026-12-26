@@ -21,6 +21,9 @@
 .noelie.has-way .noelie-way, .noelie.has-story .noelie-story, .noelie.has-bell:not(.is-solo) .noelie-bell { display: flex; }
 .noelie-press { display: none; grid-column: 1 / -1; align-items: center; justify-content: center; gap: .55em; background: var(--ui-red); color: var(--ui-paper); padding: .5em 1em .6em; font-size: 1.45em; letter-spacing: -.01em; white-space: nowrap; }
 .noelie.has-bell .noelie-press:not(.noelie-up), .noelie.has-up .noelie-up { display: flex; }
+.noelie.has-look .noelie-way span { display: none; }
+.noelie.has-look.is-solo { grid-template-columns: auto auto; }
+.noelie.has-look.is-solo .noelie-press { grid-column: auto; grid-row: 1; }
 .noelie-press b { flex: none; display: grid; place-items: center; width: 1.6em; height: 1.6em; background: var(--ui-paper); color: var(--ui-ink); font-size: 1.1em; line-height: 1; box-shadow: 0 .18em 0 var(--ui-ink); }
 @media (prefers-reduced-motion: no-preference) {
   .noelie.has-bell .noelie-press b { animation: noelie-press 4s ease-in-out .6s infinite; } /* someone presses it */

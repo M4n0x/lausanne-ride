@@ -1,0 +1,22 @@
+{
+ "_": "Story posts, by hand: post = foot of the post [x, y, z]; look = what Noelie talks about there [x, y, z]; open = m around it that are the thing itself. Seen and rung in the real game: tools/story-posts.mjs",
+ "cathedrale": {"post": [100, 524.84, -912], "look": [74.8, 531, -927.3], "open": 16},
+ "chateau-saint-maire": {"post": [122.5, 541.27, -1143.9], "look": [139.5, 549, -1174.9], "open": 17},
+ "escaliers-du-marche": {"post": [-14.2, 495.39, -865.6], "look": [-8, 499, -877.5], "open": 4},
+ "palud": {"post": [-51, 489.27, -829], "look": [-48.8, 496, -843.3], "open": 2},
+ "rumine": {"post": [-59, 500.59, -1062.1], "look": [-23, 511, -1018.1], "open": 40},
+ "saint-francois": {"post": [-30, 494.68, -643], "look": [-49.2, 502, -618], "open": 20},
+ "grand-pont": {"post": [-268, 479.96, -742], "look": [-222, 485.5, -735], "open": 6},
+ "flon": {"post": [-488.6, 479.34, -792.3], "look": [-506, 482, -811], "open": 4},
+ "tour-bel-air": {"post": [-314.6, 494.85, -897.5], "look": [-382.6, 508, -873.5], "open": 18},
+ "pont-chauderon": {"post": [-769.8, 479.3, -840.8], "look": [-786, 484, -868], "open": 8},
+ "gare": {"post": [-398, 448.39, -364], "look": [-376, 456, -328], "open": 5},
+ "montbenon": {"post": [-568, 491.21, -686], "look": [-556, 496.5, -674.7], "open": 2},
+ "mon-repos": {"post": [678.8, 511.55, -496.9], "look": [672.8, 516, -518.9], "open": 5},
+ "tribunal-federal": {"post": [739.8, 523.41, -575.9], "look": [783.8, 535, -591.9], "open": 8},
+ "plateforme-10": {"post": [-716, 447.37, -468], "look": [-786, 455, -497], "open": 20},
+ "musee-olympique": {"post": [-39, 394.27, 644], "look": [2, 400, 628], "open": 20},
+ "chateau-ouchy": {"post": [-446, 373.62, 820], "look": [-512.6, 390, 826.7], "open": 24},
+ "port-ouchy": {"post": [-697.6, 373.43, 812.4], "look": [-730, 377, 800], "open": 3},
+ "denantou": {"post": [508, 379.33, 897.4], "look": [520, 384.5, 893.4], "open": 5}
+}

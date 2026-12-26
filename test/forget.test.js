@@ -7,8 +7,8 @@ import { createTracker } from '../src/world/landmarks/logic.js';
 test('a new ride forgets the stories and the docks, not the settings', () => {
   const kept = new Map([['ca-monte:lang', 'de'], ['ca-monte.sound', 'off'], [DOCKS, '["a"]']]);
   const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
-  const sights = [{ id: 'gare', x: 0, z: 0, radius: 10 }];
-  createTracker(sights, { storage, emit() {} }).update(0, 0, 1);
+  const sights = [{ id: 'gare', post: [0, 0, 0] }];
+  createTracker(sights, { storage }).update(0.1, { x: 0, y: 0, z: 0 });
   assert.equal(createTracker(sights, { storage, emit() {} }).discovered.size, 1);
   forgetRide(storage);
   assert.equal(createTracker(sights, { storage, emit() {} }).discovered.size, 0);

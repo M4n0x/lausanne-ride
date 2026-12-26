@@ -67,7 +67,7 @@ await page.keyboard.press('KeyT'); await until((x) => /^hint-/.test(x.playing) &
 await expect('T: arrow, distance and name', { target: /./, way: /\d.k?m$/, story: false, words: true, name: /./ }); await quiet();
 await page.waitForTimeout(400); await expect('the arrow stays', { target: /./, way: /m$/, words: false, name: '' });
 await page.waitForTimeout(10500); // quiet for a hint, too short for small talk
-await page.evaluate(() => window.__game.teleport(-34.8, -450.3, 1.05)); // Rue du Midi: Saint-François is on the left
+await page.evaluate(() => window.__game.teleport(-30.1, -582.2, 1.75)); // Place Saint-François: the post behind the church is on the left
 await page.keyboard.down('KeyW'); await until((x) => x.playing === 'hint-left' && x.caption); await page.keyboard.up('KeyW');
 await page.waitForTimeout(300); await expect('a hint keeps the name to itself', { target: 'saint-francois', way: /m$/, story: false, words: true, name: '' }); await shot('hint');
 const longest = await page.evaluate(async (l) => Object.values(await (await fetch(`data/noelie/${l}.json`)).json()).flatMap((v) => v.c.map((c) => c[1])).sort((a, b) => b.length - a.length)[0], lang);
@@ -82,7 +82,7 @@ for (const width of [1000, 910]) { // the longest words of this language, in sma
 }
 await shot('hint-small'); await page.setViewportSize({ width: 1280, height: 720 });
 await set({ subtitles: false }); await page.waitForTimeout(400); await expect('without subtitles', { target: 'saint-francois', way: /m$/, words: false }); await set({ subtitles: true });
-await page.evaluate(() => window.__game.teleport(-48.8, -815, 0)); // Place de la Palud
+await page.evaluate(() => { const l = window.__game.ctx.landmarks.find((k) => k.id === 'palud'); window.__game.teleport(l.post[0] + 1.2, l.post[2] + 1.5, Math.atan2(l.look[0] - l.post[0], -(l.look[2] - l.post[2]))); }); // in the ring of Place de la Palud, looking at the fountain
 await until((x) => x.playing === 'palud' && x.caption); await page.waitForTimeout(6000); await expect('a story', { story: true, way: false, words: true, name: /Palud/ }); await shot('palud');
 for (const how of ['window', 'tab']) { // another window in front, then another tab: silent at once, and on with the same line afterwards
   const r = await page.evaluate(async (tab) => {

@@ -52,6 +52,7 @@ export const COLLIDERS = [
   { name: 'shore', load: () => import('./shore/colliders.js') },
   { name: 'trees', load: () => import('./trees/colliders.js') },
   { name: 'docks', load: () => import('./docks/colliders.js') },
+  { name: 'landmarks', load: () => import('./landmarks/colliders.js') },
   { name: 'props', load: () => import('./props/colliders.js') },
   { name: 'walls', load: () => import('./walls/colliders.js') },
   { name: 'stairs', load: () => import('./stairs/colliders.js') },

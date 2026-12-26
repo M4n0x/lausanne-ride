@@ -7,7 +7,6 @@
    "x": 61.0,
    "z": -911.2,
    "y": 525.45,
-   "radius": 80,
    "anchor": [
     74.8,
     592.0,
@@ -15,7 +14,18 @@
    ],
    "clear": 75,
    "blurb": "The Gothic cathedral, consecrated in 1275, still has a night watch calling the hours from its tower.",
-   "source": "overture:ab28b9f2-712a-4f74-9fff-b5c7723a6ba9"
+   "source": "overture:ab28b9f2-712a-4f74-9fff-b5c7723a6ba9",
+   "post": [
+    100,
+    524.84,
+    -912
+   ],
+   "look": [
+    74.8,
+    531,
+    -927.3
+   ],
+   "open": 16
   },
   {
    "id": "chateau-saint-maire",
@@ -23,7 +33,6 @@
    "x": 139.5,
    "z": -1174.9,
    "y": 536.24,
-   "radius": 60,
    "anchor": [
     144.1,
     572.0,
@@ -31,7 +40,18 @@
    ],
    "clear": 29,
    "blurb": "Once the bishops' castle, this square stronghold is now the seat of the cantonal government.",
-   "source": "osm:way/53158012"
+   "source": "osm:way/53158012",
+   "post": [
+    122.5,
+    541.27,
+    -1143.9
+   ],
+   "look": [
+    139.5,
+    549,
+    -1174.9
+   ],
+   "open": 17
   },
   {
    "id": "escaliers-du-marche",
@@ -39,7 +59,6 @@
    "x": -6.0,
    "z": -874.0,
    "y": 496.34,
-   "radius": 35,
    "anchor": [
     -6.0,
     508.3,
@@ -47,7 +66,18 @@
    ],
    "clear": 15,
    "blurb": "A much-loved old stairway, partly roofed in wood, climbing from the market towards the cathedral.",
-   "source": "by hand"
+   "source": "by hand",
+   "post": [
+    -14.2,
+    495.39,
+    -865.6
+   ],
+   "look": [
+    -8,
+    499,
+    -877.5
+   ],
+   "open": 4
   },
   {
    "id": "palud",
@@ -55,7 +85,6 @@
    "x": -48.8,
    "z": -843.4,
    "y": 491.8,
-   "radius": 40,
    "anchor": [
     -48.8,
     503.8,
@@ -63,7 +92,18 @@
    ],
    "clear": 15,
    "blurb": "The old market square, with the Town Hall and the colourful Fountain of Justice.",
-   "source": "osm:way/140773248"
+   "source": "osm:way/140773248",
+   "post": [
+    -51,
+    489.27,
+    -829
+   ],
+   "look": [
+    -48.8,
+    496,
+    -843.3
+   ],
+   "open": 2
   },
   {
    "id": "rumine",
@@ -71,7 +111,6 @@
    "x": -0.8,
    "z": -1038.3,
    "y": 510.7,
-   "radius": 60,
    "anchor": [
     -23.0,
     545.0,
@@ -79,7 +118,18 @@
    ],
    "clear": 52,
    "blurb": "A grand Italian Renaissance-style palace on Place de la Riponne, home to museums and a library.",
-   "source": "osm:way/53013854"
+   "source": "osm:way/53013854",
+   "post": [
+    -59,
+    500.59,
+    -1062.1
+   ],
+   "look": [
+    -23,
+    511,
+    -1018.1
+   ],
+   "open": 40
   },
   {
    "id": "saint-francois",
@@ -87,7 +137,6 @@
    "x": -45.3,
    "z": -608.7,
    "y": 494.66,
-   "radius": 50,
    "anchor": [
     -49.2,
     556.0,
@@ -95,7 +144,18 @@
    ],
    "clear": 31,
    "blurb": "This church, once part of a Franciscan friary, anchors one of the busiest squares in town.",
-   "source": "osm:way/44152109"
+   "source": "osm:way/44152109",
+   "post": [
+    -30,
+    494.68,
+    -643
+   ],
+   "look": [
+    -49.2,
+    502,
+    -618
+   ],
+   "open": 20
   },
   {
    "id": "grand-pont",
@@ -103,7 +163,6 @@
    "x": -219.2,
    "z": -733.5,
    "y": 481.22,
-   "radius": 55,
    "anchor": [
     -219.2,
     499.4,
@@ -111,7 +170,18 @@
    ],
    "clear": 20,
    "blurb": "A 19th-century arched bridge spanning the Flon valley between Saint-François and Bel-Air.",
-   "source": "osm:way/934480363"
+   "source": "osm:way/934480363",
+   "post": [
+    -268,
+    479.96,
+    -742
+   ],
+   "look": [
+    -222,
+    485.5,
+    -735
+   ],
+   "open": 6
   },
   {
    "id": "flon",
@@ -119,7 +189,6 @@
    "x": -504.6,
    "z": -810.3,
    "y": 479.52,
-   "radius": 80,
    "anchor": [
     -504.6,
     491.5,
@@ -127,7 +196,18 @@
    ],
    "clear": 15,
    "blurb": "A former warehouse district in the valley floor, now full of shops, bars and nightlife.",
-   "source": "osm:way/352055796"
+   "source": "osm:way/352055796",
+   "post": [
+    -488.6,
+    479.34,
+    -792.3
+   ],
+   "look": [
+    -506,
+    482,
+    -811
+   ],
+   "open": 4
   },
   {
    "id": "tour-bel-air",
@@ -135,7 +215,6 @@
    "x": -382.6,
    "z": -873.5,
    "y": 489.02,
-   "radius": 50,
    "anchor": [
     -382.6,
     564.0,
@@ -143,7 +222,18 @@
    ],
    "clear": 25,
    "blurb": "One of Switzerland's early high-rises, built around the start of the 1930s.",
-   "source": "osm:way/86061098"
+   "source": "osm:way/86061098",
+   "post": [
+    -314.6,
+    494.85,
+    -897.5
+   ],
+   "look": [
+    -382.6,
+    508,
+    -873.5
+   ],
+   "open": 18
   },
   {
    "id": "pont-chauderon",
@@ -151,7 +241,6 @@
    "x": -767.9,
    "z": -904.6,
    "y": 479.45,
-   "radius": 70,
    "anchor": [
     -767.9,
     495.9,
@@ -159,7 +248,18 @@
    ],
    "clear": 20,
    "blurb": "A long arched bridge carrying traffic high above the Flon valley.",
-   "source": "osm:way/934480362"
+   "source": "osm:way/934480362",
+   "post": [
+    -769.8,
+    479.3,
+    -840.8
+   ],
+   "look": [
+    -786,
+    484,
+    -868
+   ],
+   "open": 8
   },
   {
    "id": "gare",
@@ -167,7 +267,6 @@
    "x": -369.2,
    "z": -313.9,
    "y": 447.52,
-   "radius": 80,
    "anchor": [
     -369.2,
     459.5,
@@ -175,7 +274,18 @@
    ],
    "clear": 15,
    "blurb": "Lausanne's main railway station, halfway up the slope between the lake and the old town.",
-   "source": "osm:node/9351245317"
+   "source": "osm:node/9351245317",
+   "post": [
+    -398,
+    448.39,
+    -364
+   ],
+   "look": [
+    -376,
+    456,
+    -328
+   ],
+   "open": 5
   },
   {
    "id": "montbenon",
@@ -183,7 +293,6 @@
    "x": -551.8,
    "z": -686.4,
    "y": 491.45,
-   "radius": 65,
    "anchor": [
     -551.8,
     503.4,
@@ -191,7 +300,18 @@
    ],
    "clear": 15,
    "blurb": "A garden terrace beside the old court house, with wide views over the lake to the Alps.",
-   "source": "osm:node/355149360"
+   "source": "osm:node/355149360",
+   "post": [
+    -568,
+    491.21,
+    -686
+   ],
+   "look": [
+    -556,
+    496.5,
+    -674.7
+   ],
+   "open": 2
   },
   {
    "id": "mon-repos",
@@ -199,7 +319,6 @@
    "x": 699.7,
    "z": -542.5,
    "y": 513.31,
-   "radius": 80,
    "anchor": [
     699.7,
     525.3,
@@ -207,7 +326,18 @@
    ],
    "clear": 15,
    "blurb": "A leafy park with an elegant old mansion, a short ride east of the old town.",
-   "source": "osm:way/330269687"
+   "source": "osm:way/330269687",
+   "post": [
+    678.8,
+    511.55,
+    -496.9
+   ],
+   "look": [
+    672.8,
+    516,
+    -518.9
+   ],
+   "open": 5
   },
   {
    "id": "tribunal-federal",
@@ -215,7 +345,6 @@
    "x": 797.1,
    "z": -608.4,
    "y": 530.97,
-   "radius": 80,
    "anchor": [
     800.5,
     558.1,
@@ -223,7 +352,18 @@
    ],
    "clear": 69,
    "blurb": "Switzerland's supreme court, seated behind a tall portico above the park of Mon-Repos since 1927.",
-   "source": "osm:way/46787956"
+   "source": "osm:way/46787956",
+   "post": [
+    739.8,
+    523.41,
+    -575.9
+   ],
+   "look": [
+    783.8,
+    535,
+    -591.9
+   ],
+   "open": 8
   },
   {
    "id": "plateforme-10",
@@ -231,7 +371,6 @@
    "x": -730.7,
    "z": -474.7,
    "y": 447.45,
-   "radius": 70,
    "anchor": [
     -730.7,
     459.4,
@@ -239,7 +378,18 @@
    ],
    "clear": 15,
    "blurb": "An arts district beside the station, gathering the canton's fine arts, design and photography museums.",
-   "source": "osm:node/13196229614"
+   "source": "osm:node/13196229614",
+   "post": [
+    -716,
+    447.37,
+    -468
+   ],
+   "look": [
+    -786,
+    455,
+    -497
+   ],
+   "open": 20
   },
   {
    "id": "musee-olympique",
@@ -247,7 +397,6 @@
    "x": 9.0,
    "z": 614.0,
    "y": 402.32,
-   "radius": 70,
    "anchor": [
     -7.5,
     411.2,
@@ -255,7 +404,18 @@
    ],
    "clear": 57,
    "blurb": "The museum of the Olympic Games, set in a sculpture park that slopes down to the lake.",
-   "source": "osm:way/44784574"
+   "source": "osm:way/44784574",
+   "post": [
+    -39,
+    394.27,
+    644
+   ],
+   "look": [
+    2,
+    400,
+    628
+   ],
+   "open": 20
   },
   {
    "id": "chateau-ouchy",
@@ -263,7 +423,6 @@
    "x": -510.2,
    "z": 825.6,
    "y": 369.37,
-   "radius": 60,
    "anchor": [
     -512.6,
     416.6,
@@ -271,7 +430,18 @@
    ],
    "clear": 38,
    "blurb": "A lakeside hotel in castle style, built around an old medieval tower.",
-   "source": "osm:way/44772362"
+   "source": "osm:way/44772362",
+   "post": [
+    -446,
+    373.62,
+    820
+   ],
+   "look": [
+    -512.6,
+    390,
+    826.7
+   ],
+   "open": 24
   },
   {
    "id": "port-ouchy",
@@ -279,7 +449,6 @@
    "x": -705.6,
    "z": 778.4,
    "y": 373.95,
-   "radius": 80,
    "anchor": [
     -705.6,
     385.9,
@@ -287,7 +456,18 @@
    ],
    "clear": 15,
    "blurb": "The harbour at Ouchy, where lake boats call and Lausanne comes to stroll by the water.",
-   "source": "overture:172846bd-63cf-41de-8dcc-34fce62bf847"
+   "source": "overture:172846bd-63cf-41de-8dcc-34fce62bf847",
+   "post": [
+    -697.6,
+    373.43,
+    812.4
+   ],
+   "look": [
+    -730,
+    377,
+    800
+   ],
+   "open": 3
   },
   {
    "id": "denantou",
@@ -295,7 +475,6 @@
    "x": 432.4,
    "z": 876.2,
    "y": 380.26,
-   "radius": 80,
    "anchor": [
     432.4,
     392.3,
@@ -303,7 +482,18 @@
    ],
    "clear": 15,
    "blurb": "A lakeside park east of Ouchy, home to an ornate Thai pavilion.",
-   "source": "osm:way/26619551"
+   "source": "osm:way/26619551",
+   "post": [
+    508,
+    379.33,
+    897.4
+   ],
+   "look": [
+    520,
+    384.5,
+    893.4
+   ],
+   "open": 5
   }
  ]
 }

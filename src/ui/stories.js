@@ -1,12 +1,13 @@
 // The stories (one per landmark) as the pause menu lists them, and the words around them. Pure: test/stories.test.js.
 import { compassFromHeading } from './format.js';
 import { t } from '../lang/index.js';
+import { foot } from '../world/landmarks/spot.js';
 
 /** → { found: [landmark] in the order of discovery, open: [{ landmark, distance, direction }] nearest first } */
 export function storyList(landmarks, discovered, me) {
   const byId = new Map(landmarks.map((l) => [l.id, l]));
   const open = landmarks.filter((l) => !discovered.has(l.id)).map((landmark) => {
-    const dx = landmark.x - me.x, dz = landmark.z - me.z;
+    const at = foot(landmark), dx = at.x - me.x, dz = at.z - me.z;
     return { landmark, distance: Math.hypot(dx, dz), direction: compassFromHeading(Math.atan2(dx, -dz)).cardinal };
   }).sort((a, b) => a.distance - b.distance);
   return { found: [...discovered].map((id) => byId.get(id)).filter(Boolean), open };

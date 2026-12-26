@@ -9,6 +9,7 @@ import { dataUrl } from '../../core/assets.js';
 import { formatDistance } from '../../ui/format.js';
 import { createBrain } from './brain.js';
 import { boxState, PRESS } from './box.js';
+import { BOOK, foot } from '../landmarks/spot.js';
 import { wayTo } from './way.js';
 import { createVoice } from './voice.js';
 import { readSettings, writeSettings } from './settings.js';
@@ -18,7 +19,7 @@ import { PEOPLE } from '../people/looks.js';
 
 const EVENTS = ['bell', 'landmark:near', 'player:splash', 'player:respawn', 'dock:checkin'];
 const svg = (path) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${path}" fill="currentColor"/></svg>`; return t.content.firstChild; };
-const ARROW = 'M20 4 L34 19 H24.5 V36 H15.5 V19 H6 Z', BOOK = 'M18.8 11.5 L4 7.5 V29 L18.8 33 Z M21.2 11.5 L36 7.5 V29 L21.2 33 Z',
+const ARROW = 'M20 4 L34 19 H24.5 V36 H15.5 V19 H6 Z',
   BELL = 'M20 4a2.4 2.4 0 0 1 2.4 2.6C27.6 7.8 30.5 12 30.5 17.5V25L35 30.5H5L9.5 25V17.5C9.5 12 12.4 7.8 17.6 6.6A2.4 2.4 0 0 1 20 4Z M15.5 32.5H24.5A4.5 4.5 0 0 1 15.5 32.5Z';
 // how she looks from below: a red jacket, dark trousers (people/looks.js: avatar, colours, nothing in her hands)
 const LOOK = { s: 1, look0: [PEOPLE.findIndex((p) => p.id === 'Female_Adult_12'), 0xd8232c, 0x26262a, 0x26262a], look1: [2, 0, 0, 0] };
@@ -88,7 +89,8 @@ export default {
       let question = on() && brain?.asking ? voice.lastWords('hello') : '';
       let asking = !!question && (!voice.busy || voice.caption() === question); // her last words, then the silence after them
       if (question && held() && !asking && !(starting && voice.state() === 'running')) { asking = true; question = caption; } // a first ride: the key from her first word
-      const b = boxState({ line: voice.id, caption, starting, asking, question: settings.subtitles ? question : '', lost: ctx.player?.cameraRig?.look?.knows === false, target: goal, named: !!brain?.pointer?.named, landmarks: ctx.landmarks ?? [] });
+      const blind = ctx.layers.landmarks?.blind ?? null;
+      const b = boxState({ line: voice.id, look: !!blind, caption, starting, asking, question: settings.subtitles ? question : '', lost: ctx.player?.cameraRig?.look?.knows === false, target: goal, named: !!brain?.pointer?.named, landmarks: ctx.landmarks ?? [] });
       const show = !!(b.tile || b.words);
       if (show) { // else the last picture fades out as it is
         if (b.words) setText(text, b.words);
@@ -97,12 +99,14 @@ export default {
         toggle(box, 'has-way', b.tile === 'way');
         toggle(box, 'has-story', b.tile === 'story');
         toggle(box, 'has-bell', b.tile === 'bell');
-        toggle(box, 'has-up', !!b.up);
-        if (b.up) setText(up, words('her.up'));
+        toggle(box, 'has-up', !!(b.up || b.look));
+        toggle(box, 'has-look', !!b.look);
+        if (b.up || b.look) setText(up, words(b.look ? 'her.look' : 'her.up'));
         if (b.tile === 'bell') { const [a, z] = PRESS[spoken] ?? PRESS.en; setText(before, a); setText(after, z); }
         if (b.tile === 'way') {
-          const { distance, angle } = wayTo(ctx.player.renderState ?? ctx.player.state, goal);
-          setText(far, formatDistance(distance));
+          // the way to a post, for the bike; the way to look, for the view
+          const e = ctx.camera?.matrixWorld?.elements, { distance, angle } = b.look ? wayTo({ x: ctx.camera.position.x, z: ctx.camera.position.z, heading: Math.atan2(-e[8], e[10]) }, { x: blind.look[0], z: blind.look[2] }) : wayTo(ctx.player.renderState ?? ctx.player.state, foot(goal));
+          setText(far, b.look ? '' : formatDistance(distance));
           arrow.style.transform = `rotate(${angle.toFixed(2)}rad)`;
         }
       }
@@ -164,6 +168,10 @@ export default {
       greeting: () => held() || (on() && !!brain?.greeting && voice.state() !== 'none'),
       /** Is this line recorded in her language? */
       has: (id) => voice.has(id),
+      /** She is in the middle of a story, or waits for the bell: another story waits. */
+      telling: () => on() && !!brain?.telling,
+      /** Was this story told, or can't she tell it? */
+      heard: (id) => !settings.voice || (loaded && !voice.has(id)) || !!brain?.heard(id),
       /** Tell a story again, at once (state 'ride'). */
       tell(id) { if (on() && loaded) (brain ??= start()).event('tell', { id }); },
       say(id) { if (voice.busy) voice.stop(); voice.say(id); }, // for tools

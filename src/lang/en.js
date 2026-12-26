@@ -17,14 +17,14 @@ export default {
 
   'hud.altitude': 'Altitude', 'hud.grade': 'Grade', 'hud.assist': 'Assist', 'hud.help': 'Help', 'hud.map': 'Map', 'hud.menu': 'Menu',
   'hud.nofull': 'Fullscreen not available here', 'map.you': 'You', 'map.dock': 'Bike dock', 'story': 'Story', 'stories': 'Stories', 'near': 'Near {name}',
-  'checkin.ask': 'Check in at', 'checkin.done': 'Checked in: {name}', 'checkin.again': '{name}: already checked in',
+  'checkin.ask': 'Check in at', 'checkin.done': 'Checked in: {name}', 'checkin.again': '{name}: already checked in', 'post.again': 'Listen again:',
   'sound.on': 'Sound on', 'sound.off': 'Sound off',
   'first': 'Ride anywhere.', 'first.her': 'Ride anywhere. Noélie has {n} stories for you.', 'first.alone': 'Ride anywhere. {n} stories to discover.',
 
   'ctl.title': 'Controls', 'ctl.riding': 'Riding', 'ctl.town': 'Around town', 'ctl.screen': 'Interface',
   'ctl.pedal': 'Pedal', 'ctl.back': 'Brake, then walk back', 'ctl.left': 'Steer left', 'ctl.right': 'Steer right',
   'ctl.assist': 'E-assist: hold for a push uphill', 'ctl.brake': 'Brake', 'ctl.respawn': 'Back to the last safe spot',
-  'ctl.checkin': 'Check in at a bike dock', 'ctl.bell': 'Ring the bell: Noélie answers', 'ctl.ask': 'Point to the nearest story',
+  'ctl.checkin': 'Check in at a bike dock, hear a story again', 'ctl.bell': 'Ring the bell: Noélie answers', 'ctl.ask': 'Point to the nearest story',
   'ctl.camera': 'Camera: chase, first person, cinematic', 'ctl.look': 'Look around: hold the mouse button and drag',
   'cam.chase': 'Camera: chase', 'cam.first': 'Camera: first person', 'cam.cinematic': 'Camera: cinematic',
   'ctl.skip': 'Skip the intro flight',
@@ -42,7 +42,7 @@ export default {
   'st.lead': '{n} of {total} found. No order, no hurry.', 'st.all': 'All {total} found.', 'st.again': 'Listen again whenever you like.',
   'st.found': 'Found', 'st.found.listen': 'Found: listen again', 'st.open': 'Still out there, nearest first', 'st.listen': 'Listen',
   'her.lead': 'Your guide, on the radio from the cathedral’s tower. Ring with B and she answers. Press T and she points to the nearest story.',
-  'her.voice': 'Voice', 'her.subtitles': 'Subtitles', 'her.up': 'Click and drag up to look up', 'docks.lead': 'Pick a dock and start riding from there.',
+  'her.voice': 'Voice', 'her.subtitles': 'Subtitles', 'her.up': 'Click and drag up to look up', 'her.look': 'Look this way: click and drag', 'docks.lead': 'Pick a dock and start riding from there.',
   'new.lead': 'Start again with the opening flight and all {n} stories still to discover. What you have found is forgotten. Your settings stay.', 'new.go': 'Start again',
 
   'cr.lead': 'Lausanne rebuilt from open data. Thank you to everyone who maps and measures it.', 'cr.wait': 'Collecting data sources…',

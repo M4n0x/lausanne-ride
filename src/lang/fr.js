@@ -16,14 +16,14 @@ export default {
 
   'hud.altitude': 'Altitude', 'hud.grade': 'Pente', 'hud.assist': 'Assist.', 'hud.help': 'Aide', 'hud.map': 'Carte', 'hud.menu': 'Menu',
   'hud.nofull': 'Plein écran impossible ici', 'map.you': 'Vous', 'map.dock': 'Station de vélos', 'story': 'Histoire', 'stories': 'Histoires', 'near': 'Vers {name}',
-  'checkin.ask': 'Valider la station', 'checkin.done': 'Station validée : {name}', 'checkin.again': '{name} : déjà validée',
+  'checkin.ask': 'Valider la station', 'checkin.done': 'Station validée : {name}', 'checkin.again': '{name} : déjà validée', 'post.again': 'Réécouter :',
   'sound.on': 'Son activé', 'sound.off': 'Son coupé',
   'first': 'Roulez où vous voulez.', 'first.her': 'Roulez où vous voulez. Noélie a {n} histoires pour vous.', 'first.alone': 'Roulez où vous voulez. {n} histoires à découvrir.',
 
   'ctl.title': 'Commandes', 'ctl.riding': 'À vélo', 'ctl.town': 'En ville', 'ctl.screen': 'À l’écran',
   'ctl.pedal': 'Pédaler', 'ctl.back': 'Freiner, puis reculer à pied', 'ctl.left': 'Tourner à gauche', 'ctl.right': 'Tourner à droite',
   'ctl.assist': 'Assistance électrique : à maintenir quand ça monte', 'ctl.brake': 'Freiner', 'ctl.respawn': 'Retour au dernier endroit sûr',
-  'ctl.checkin': 'Valider une station de vélos', 'ctl.bell': 'Sonner : Noélie répond', 'ctl.ask': 'Montrer l’histoire la plus proche',
+  'ctl.checkin': 'Valider une station, réécouter une histoire', 'ctl.bell': 'Sonner : Noélie répond', 'ctl.ask': 'Montrer l’histoire la plus proche',
   'ctl.camera': 'Caméra : suivi, vue du cycliste, cinéma', 'ctl.look': 'Regarder autour : maintenir le bouton de la souris et glisser',
   'cam.chase': 'Caméra : suivi', 'cam.first': 'Caméra : vue du cycliste', 'cam.cinematic': 'Caméra : cinéma',
   'ctl.skip': 'Passer le vol d’introduction',
@@ -41,7 +41,7 @@ export default {
   'st.lead': 'Trouvées : {n} sur {total}. Pas d’ordre, rien ne presse.', 'st.all': 'Les {total} sont trouvées.', 'st.again': 'Réécoutez-les quand vous voulez.',
   'st.found': 'Trouvées', 'st.found.listen': 'Trouvées, à réécouter', 'st.open': 'À découvrir, la plus proche d’abord', 'st.listen': 'Écouter',
   'her.lead': 'Votre guide, à la radio depuis la tour de la cathédrale. Sonnez avec B et elle répond. Appuyez sur T et elle vous montre l’histoire la plus proche.',
-  'her.voice': 'Voix', 'her.subtitles': 'Sous-titres', 'her.up': 'Cliquez et glissez vers le haut pour lever les yeux', 'docks.lead': 'Choisissez une station et partez de là.',
+  'her.voice': 'Voix', 'her.subtitles': 'Sous-titres', 'her.up': 'Cliquez et glissez vers le haut pour lever les yeux', 'her.look': 'Regardez par là : cliquez et glissez', 'docks.lead': 'Choisissez une station et partez de là.',
   'new.lead': 'Recommencez au vol d’ouverture, avec les {n} histoires à découvrir. Ce que vous avez trouvé sera oublié. Vos réglages restent.', 'new.go': 'Recommencer',
 
   'cr.lead': 'Lausanne reconstruite à partir de données ouvertes. Merci à toutes les personnes qui la cartographient et la mesurent.', 'cr.wait': 'Recherche des sources…',
