@@ -111,8 +111,10 @@ test('mapped retaining walls whose step the survey shows are drawn', () => {
 });
 
 test('a mapped wall or fence a little inside a way stands at its edge, not nowhere', () => {
-  for (const [x, z] of [[-508.9, -1359.5], [645.8, -1399.9], [585.7, -1209.2], [-602, -97], [-77.5, -1109.9], [622.1, -730.6]])
-    assert.ok(strip(props.walls, x, z) < 1.3, `wall at ${x}, ${z}: ${strip(props.walls, x, z).toFixed(1)} m off`);
+  for (const [x, z] of [[-508.9, -1359.5], [645.8, -1399.9], [585.7, -1209.2], [-602, -97], [-77.5, -1109.9], [622.1, -730.6]]) {
+    const off = Math.min(strip(props.walls, x, z), face(x, z, 1.3)?.d ?? Infinity);      // (as a garden wall, or as the retaining wall it is where the ground breaks there)
+    assert.ok(off < 1.3, `wall at ${x}, ${z}: ${off.toFixed(1)} m off`);
+  }
   for (const [x, z] of [[-385.8, 316.9], [-522.9, -1236], [991.1, -1104.3], [853.6, -1154.2]])
     assert.ok(strip(props.fences, x, z) < 1.3, `fence at ${x}, ${z}: ${strip(props.fences, x, z).toFixed(1)} m off`);
 });

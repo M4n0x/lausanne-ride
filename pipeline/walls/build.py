@@ -1049,6 +1049,7 @@ ouchy.join(SPOTS, EXACT, FINE, LEVELS)
 import railings  # noqa: E402  (railings on walls, measured on the laser of 2025)
 import yards  # noqa: E402  (terraces, yards and beds behind a pavement that no map had, on the laser of 2025)
 yards.join(SPOTS, EXACT, FINE, LEVELS)
+import gaps  # noqa: E402  (pieces missing between two walls, measured on the laser of 2025)
 import grancy  # noqa: E402  (the m2's embankment, the Terrasse Alfred-Stucky, the shops at the Boulevard de Grancy 4)
 grancy.join(SPOTS, SPOT_DROPS, EXACT, FINE, LEVELS)
 BEHIND_FRONT |= grancy.BEHIND_FRONT
@@ -2932,6 +2933,21 @@ def off_stairs(d):
     return clear(d)
 
 
+def no_wall():
+    """→ (a, b) -> does a wall between the two stand in the opening of a stair, in a house, on a deck or beside the rails? (gaps.py)"""
+    sys.path.insert(0, str(ROOT / 'pipeline' / 'stairs'))
+    from clear import cheeks, openings
+    pits = openings() + cheeks()
+    tree = STRtree(pits)
+
+    def taken(a, b):
+        line = LineString([a, b])
+        return (any(pits[i].intersection(line).length > 0.02 for i in tree.query(line)) or any(fps[i].intersection(line).length > 0.4 for i in fp_tree.query(line))
+                or deck_tree is not None and any(decks[i].intersects(line) for i in deck_tree.query(line)) or any(hole.intersects(line) for _, hole, _ in WELLS)
+                or any(_all_lines[i].intersects(line) for i in _all_tree.query(line)) or any(on_metro(*q) is not None or rail_at(*q) is not None for q in (a, b)))
+    return taken
+
+
 # (w19) beside a drive without a name (yards, garages: 1,800 of them have measured edges now) only a step this high gets a wall; the files stay small
 DRIVE_STEP = 1.6     # m
 DRIVES = {f"street-{w['id']}{s}" for w in ROADS if w['kind'] == 'service' and not w.get('name') for s in 'lr'}
@@ -2943,6 +2959,10 @@ def main():
         return
     if '--eased' in sys.argv:   # only the ends in EASED, on the file as it is
         d = json.loads(gzip.decompress(OUT.read_bytes())); ease_given(d['walls'])
+        wall_pack.write(d, OUT)
+        return
+    if '--gaps' in sys.argv:    # only the pieces of gap_faces.json, on the file as it is
+        d = json.loads(gzip.decompress(OUT.read_bytes())); gaps.close(d['walls'], beside_edges, no_wall())
         wall_pack.write(d, OUT)
         return
     if '--wells' in sys.argv:  # only that rule, on the file as it is (a full build moves other walls a little too)
@@ -3034,6 +3054,7 @@ def main():
     # the ends that rule made, too: off the line of the stair they stop at, no further (its opening needs no slope beside it)
     ease_ends(d['walls'], [LineString(w['pts']) for w in past], [w['kind'] == 'steps' for w in past], ((EASE_LEAST, EASE_LEAST),))
     ease_given(d['walls'])
+    gaps.close(d['walls'], beside_edges, no_wall())         # the pieces missing between two walls, measured (after all that takes walls away)
     railings.mark(d['walls'], walk_on_top)       # what the laser and the map show on the others: last, it must not move a wall
     wall_pack.write(d, OUT)
     print(f'{len(out)} walls {kinds}, {total:.0f} m -> {OUT} ({OUT.stat().st_size} B)')

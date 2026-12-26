@@ -3,8 +3,9 @@
 //   flat: lies on the slope of the ground, c: colliders in model metres: [x, z, r, h] a round thing, [x0, z0, x1, z1, h] a block }
 const box = (w, d, h) => [-w / 2, -d / 2, w / 2, d / 2, h];
 /** Courtyards behind a locked gate (OSM ways): no route and no walk leads in (pipeline/people/build.py, src/robot/graph.js).
- *  342162505: the yard of the Gymnase de la Cité (Mercerie) beside the Escaliers des Grandes-Roches; 342162508: the 3 m of path that lead to its gate only. */
-export const CLOSED_WAYS = new Set([342162505, 342162508]);
+ *  342162505: the yard of the Gymnase de la Cité (Mercerie) beside the Escaliers des Grandes-Roches; 342162508: the 3 m of path that lead to its gate only.
+ *  119191776…: four stubs of path in the park of the Olympic Museum, 6 to 8 m long, that end at a statue, which stands on their end (laser 2025, OSM). */
+export const CLOSED_WAYS = new Set([342162505, 342162508, 1191917768, 1191917769, 1191917770, 1191917771]);
 export const PARK = {
   chessBoard: { s: [3.15, 0.02, 3.15], far: 160, flat: true, c: [] },
   chessSet: { s: [3.15, 0.7, 3.15], far: 130, c: [box(3, 3, 0.5)] },
@@ -40,25 +41,40 @@ export const PARK = {
   // ---- sculptures: one of a kind, except the plain ones at the end
   generalOnHorse: { s: [3.5, 4.53, 1.3], far: 500, big: true, c: [box(3.5, 1.3, 4)] },
   archerAndSon: { s: [3.35, 6.67, 3.35], far: 600, big: true, c: [box(3.35, 3.35, 5)] }, // (Guillaume Tell; he stands alone)
-  seatedScholar: { s: [2.4, 4.35, 2.2], far: 450, big: true, c: [box(2.6, 2.4, 4)] },
-  standingStatesman: { s: [2, 4.85, 1.7], far: 450, big: true, c: [box(2.1, 1.9, 4)] },
-  majorMonument: { s: [4.6, 6, 1.7], far: 450, big: true, c: [box(4.6, 1.7, 3)] },
+  seatedScholar: { s: [2.56, 4.9, 3.1], far: 450, big: true, c: [box(2.56, 3.1, 0.4), box(1.75, 2.25, 4.6)] },             // Alexandre Vinet
+  standingStatesman: { s: [2.34, 5.2, 1.86], far: 450, big: true, c: [box(2.34, 1.86, 5)] },                             // Louis Ruchonnet
+  majorMonument: { s: [5.7, 6.64, 1.9], far: 450, big: true, c: [box(1.6, 1.4, 5), [-2.85, 0.45, 2.85, 1.15, 1.5]] },   // Major Davel: its back is the castle's wall
   gratefulWoman: { s: [0.86, 3.06, 0.86], far: 380, c: [box(0.9, 0.9, 2.9)] },
-  ladyOnDrum: { s: [2.5, 3.4, 2.5], far: 380, big: true, c: [[0, 0, 1.25, 3]] },
-  lionOnBlock: { s: [1.5, 3.2, 4.6], far: 400, big: true, c: [box(1.5, 4.6, 3)] },
-  kneelingBather: { s: [0.8, 2, 0.9], far: 260, c: [box(0.8, 0.9, 1.9)] },
-  recliningWoman: { s: [2, 1.5, 1], far: 260, c: [box(2, 1, 1.4)] },
+  ladyOnDrum: { s: [2.6, 3.1, 2.6], far: 380, big: true, c: [[0, 0, 1.3, 0.44], [0, 0, 0.6, 3]] },                      // La Vierge du Lac
+  lionOnBlock: { s: [1.62, 3.25, 4.65], far: 400, big: true, c: [box(1.62, 4.65, 3)] },                                                  // Montbenon
+  kneelingBather: { s: [1.1, 2.35, 1.05], far: 300, c: [box(1, 1, 2.2)] },
+  recliningWoman: { s: [2.1, 1.65, 1], far: 300, c: [box(1.84, 0.9, 1.4)] },
   voluptuousWoman: { s: [2.3, 1.7, 1.2], far: 260, c: [box(2.2, 1.2, 1.5)] },
-  cyclists: { s: [1, 2, 2.4], far: 260, c: [box(0.9, 2.2, 1.8)] },
-  runner: { s: [0.8, 2.3, 1.1], far: 260, c: [box(0.7, 0.9, 2.1)] },
-  athlete: { s: [0.8, 2.3, 0.8], far: 260, c: [box(0.7, 0.7, 2.1)] },
-  standingGentleman: { s: [0.9, 2.1, 0.9], far: 260, c: [box(0.8, 0.8, 2)] },
-  gymnast: { s: [2.1, 1.2, 0.5], far: 220, c: [box(1.9, 0.5, 1.1)] },
-  jumpingHorse: { s: [0.6, 2.1, 2.6], far: 300, c: [box(0.6, 2.2, 2)] },
+  cyclists: { s: [1.5, 1.6, 2.1], far: 260, c: [box(1.3, 1.9, 1.5)] },
+  runner: { s: [0.8, 1.95, 1.15], far: 260, c: [box(0.6, 0.9, 1.8)] },                                                            // Emil Zatopek
+  athlete: { s: [0.85, 2.1, 0.85], far: 260, c: [box(0.8, 0.8, 2)] },
+  standingGentleman: { s: [0.9, 2.02, 0.9], far: 260, c: [box(0.8, 0.8, 2)] },                                                     // Pierre de Coubertin
+  gymnast: { s: [2.3, 2.5, 0.9], far: 260, c: [box(2.3, 0.3, 1.1), box(0.6, 0.4, 2.3)] },
+  jumpingHorse: { s: [0.62, 2.2, 2.6], far: 300, c: [box(0.6, 2.2, 1.6)] },                                                           // Jappeloup
   totemPole: { s: [2.1, 5.8, 0.9], far: 450, big: true, c: [[0, 0, 0.45, 5]] },
   heavyTorso: { s: [4.2, 4.2, 2.9], far: 450, big: true, c: [box(4, 2.7, 4)] },
-  footballers: { s: [4, 2.2, 1.4], far: 320, c: [box(3.6, 1, 2)] },
-  tallPlayers: { s: [2.6, 3.3, 1], far: 380, c: [box(2.5, 0.8, 3)] },
+  runnerOnBlock: { s: [0.8, 2.6, 2], far: 300, c: [box(0.8, 1.6, 2.4)] },                                                          // Paavo Nurmi
+  diadoumenos: { s: [0.85, 1.85, 0.75], far: 260, c: [box(0.6, 0.6, 1.8)] },
+  roundWoman: { s: [2.4, 1.55, 2.25], far: 300, c: [box(2.25, 2.25, 0.12), box(2.3, 0.9, 1.3)] },                                    // Botero
+  seatedMuse: { s: [3, 4.37, 3.1], far: 380, big: true, c: [[-1.5, -1.45, 1.5, 1.65, 4.1]] },                                                   // corner of Saint-Francois
+  olympicGateway: { s: [1.95, 2.8, 0.8], far: 260, c: [box(1.7, 0.55, 2.6)] },
+  brokenFace: { s: [1.75, 2.3, 1.6], far: 300, c: [box(1.1, 1.05, 2.2)] },                                                            // Mitoraj
+  mottoSlab: { s: [1.9, 2.5, 0.4], far: 260, c: [box(1.8, 0.3, 2.5)] },
+  milestoneStone: { s: [0.4, 1.11, 0.12], y: 0.3, far: 120, c: [] },
+  castIronPlate: { s: [0.9, 2.58, 0.2], y: 2.05, far: 160, c: [] },
+  bonaparteTablet: { s: [0.95, 2, 0.3], far: 120, c: [box(0.95, 0.3, 2)] },
+  byronPlate: { s: [0.62, 1.96, 0.04], y: 1.54, far: 90, c: [] },
+  sunkenPliers: { s: [0.07, 0.02, 0.2], far: 40, flat: true, c: [] },
+  bandAmps: { s: [0.75, 1.27, 0.55], far: 260, c: [box(0.66, 0.45, 1.2)] },                                                           // Unplugged, the fountain of the Flon
+  bandDrum: { s: [1.5, 1.25, 0.9], far: 260, c: [box(1.2, 0.7, 1.1)] },
+  bandMic: { s: [1, 1.36, 0.6], far: 220, c: [box(0.9, 0.5, 1)] },
+  footballers: { s: [4.4, 2.15, 3.3], far: 320, c: [[-2, -0.35, 1.8, 0.35, 1.9]] },
+  tallPlayers: { s: [2.7, 3.26, 1.2], far: 380, big: true, c: [box(2.6, 0.7, 3.2)] },                                                // Drazen Petrovic
   mosaicSnake: { s: [4.4, 2.4, 2.9], far: 380, big: true, c: [[-1.75, 0, 0.6, 2.2], [0.1, -0.95, 0.45, 0.8], [0.1, 0.95, 0.45, 0.8], [1.45, 0, 0.5, 0.8]] },
   greenEngine: { s: [13.9, 3.4, 2.5], far: 700, big: true, c: [box(13.8, 2.5, 3.4)] },
   wireRock: { s: [12, 9.9, 12], far: 900, big: true, c: [[-1.6, -1.2, 0.3, 5], [1.6, -1.2, 0.3, 5], [0, 1.8, 0.3, 5]] },
@@ -68,7 +84,7 @@ export const PARK = {
   discMast: { s: [0.9, 5, 0.9], far: 300, c: [[0, 0, 0.12, 4]] },
   bronzeWing: { s: [2.4, 4.05, 1.4], far: 350, c: [box(1.4, 0.7, 3)] },
   bronzeColumn: { s: [1.4, 3, 0.9], far: 350, c: [box(1.4, 0.9, 2.8)] },
-  frog: { s: [1, 1, 1.1], far: 160, c: [[0, 0, 0.5, 0.9]] },
+  frog: { s: [0.95, 1.02, 1.15], far: 200, c: [[0, 0, 0.45, 0.9]] },                                                                 // Le crapaud de Bourg
   flameBowl: { s: [5.4, 1.15, 5.4], far: 300, c: [[0, 0, 2.6, 1]] },
   flagMast: { s: [1.7, 8.5, 0.2], far: 500, c: [[0, 0, 0.1, 8]] },
   stele: { s: [0.9, 1.7, 0.3], far: 200, c: [box(0.9, 0.3, 1.6)] },
@@ -97,6 +113,28 @@ export const PARK = {
   signTree: { s: [1.65, 3.95, 0.07], far: 220, c: [[0, 0, 0.08, 3.6]] },
   slipRails: { s: [0.64, 0.03, 9.4], far: 160, flat: true, c: [] },
   portPavilion: { s: [12.4, 4.76, 9.7], far: 700, big: true, c: [[-4.7, -3.3, -0.7, 3.3, 4.6], [-0.7, -3, 5.2, 3, 1.15], ...[2.3, 5.45].flatMap((x) => [-3.55, 3.55].map((z) => [x, z, 0.08, 3.2]))] },
+  // ---- the small things of the street (street-models.js, places: pipeline/props/objects.py). y: the lower edge of what hangs on a wall; t: lettering
+  //      [width, height, height of its middle, z, on both sides] (text.js)
+  boomGate: { s: [0.7, 4.2, 0.5], far: 220, c: [box(0.34, 0.3, 1.05)] },
+  gateLeaf: { s: [0.12, 1.5, 1], far: 160, c: [[-0.05, -0.05, 0.05, 1, 1.4]] },
+  cycleFrame: { s: [0.8, 1.02, 0.05], far: 150, c: [box(0.8, 0.06, 1)] },
+  concreteBlock: { s: [1, 0.6, 0.5], far: 160, c: [box(1, 0.5, 0.6)] },
+  carParkSign: { s: [0.9, 2.9, 0.1], far: 260, c: [box(0.66, 0.08, 2.9)], t: [0.86, 1.16, 2.3, -0.073] },
+  taxiSign: { s: [0.7, 2.75, 0.15], far: 200, c: [[0, 0, 0.08, 2.7]], t: [0.68, 0.28, 2.6, -0.044, true] },
+  carShareSign: { s: [0.5, 2.3, 0.08], far: 180, c: [[0, 0, 0.06, 2.3]], t: [0.48, 0.48, 2.05, -0.044, true] },
+  wcSign: { s: [0.4, 2.45, 0.08], far: 160, c: [[0, 0, 0.06, 2.4]], t: [0.38, 0.38, 2.25, -0.044, true] },
+  chargePost: { s: [0.6, 1.6, 0.3], far: 140, c: [box(0.45, 0.3, 1.6)] },
+  repairPost: { s: [0.6, 1.48, 0.3], far: 140, c: [[0.05, 0, 0.18, 1.4]] },
+  airPost: { s: [0.3, 1.15, 0.2], far: 120, c: [[0, 0, 0.12, 1.1]] },
+  cashMachine: { s: [0.8, 1.88, 0.16], y: 0.72, far: 130, c: [[-0.4, -0.16, 0.4, 0, 1.88]] },
+  defibBox: { s: [0.36, 1.95, 0.2], y: 1.18, far: 110, c: [[-0.18, -0.18, 0.18, 0, 1.95]] },
+  parcelLocker: { s: [2.5, 2.16, 0.72], far: 200, c: [box(2.4, 0.62, 2.1)] },
+  newsBox: { s: [0.44, 1.13, 0.42], far: 120, c: [box(0.44, 0.4, 1.1)] },
+  dogBags: { s: [0.32, 1.45, 0.27], far: 120, c: [[0, -0.1, 0.18, 1.4]] },
+  hikePost: { s: [1, 2.6, 0.08], far: 160, c: [[0, 0, 0.06, 2.5]] },
+  hospitalPost: { s: [0.6, 2.2, 0.12], far: 200, c: [box(0.6, 0.12, 2.2)] },
+  speedCamera: { s: [0.38, 2.56, 0.38], far: 220, c: [[0, 0, 0.19, 2.5]] },
+  beachShower: { s: [1.2, 2.3, 1.2], far: 160, c: [[0, 0.1, 0.1, 2.2]] },
 };
 
 /** Rows of 7 in props.json `park`: kind, x cm, z cm, heading deg, scale x / y / z in %. */
@@ -105,6 +143,7 @@ export function parseParks(data) {
   for (let i = 0; i + 7 <= a.length; i += 7) {
     out.push({ kind: names[a[i]], x: a[i + 1] / 100, z: a[i + 2] / 100, heading: (a[i + 3] * Math.PI) / 180, sx: a[i + 4] / 100, sy: a[i + 5] / 100, sz: a[i + 6] / 100 });
   }
+  for (const [i, n] of data.parkText || []) out[i].text = data.names[n];
   return out;
 }
 

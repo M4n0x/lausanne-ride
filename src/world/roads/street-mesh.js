@@ -1,6 +1,7 @@
 // Roads: from the data to merged vertex arrays, without three.js: runs in street-worker.js, on the main thread where there is
 // no worker, and in the tests. Owner: roads agent.
 import { buildRoads, decodeAreas } from './build.js';
+import { paleness, surfaceOf, toneOf } from './pavement.js';
 
 // rmat = kind: 0 asphalt, 1 sidewalk (concrete pavers), 2 gravel, 3 setts, 4 granite steps, 5 wood,
 // 6 granite curb, 7 markings (paint over asphalt), 8 bridge structure (vertex colour + stone detail, no bias)
@@ -8,6 +9,8 @@ import { buildRoads, decodeAreas } from './build.js';
 // 13 stone slabs (squares: procedural courses, granite grain; info.x = course direction; + 10: pavers between bands, Place de la Riponne)
 export const KIND = { asphalt: 0, sidewalk: 1, gravel: 2, pavers: 3, steps: 4, wood: 5, curb: 6, markings: 7, structure: 8,
   ashlar: 9, concrete: 10, steel: 11, iron: 12, slabs: 13, treads: 4, rails: 11 };
+// 15 asphalt of a pavement or path (no wheels on it: finer, with trenches, covers, hairlines). A tag < 0 (pavement.js) says it, whatever the group.
+export const WALK = 15, WALKS = [KIND.sidewalk, WALK, KIND.pavers, KIND.gravel];
 const ORDER = ['structure', 'ashlar', 'concrete', 'steel', 'treads', 'asphalt', 'sidewalk', 'gravel', 'pavers', 'slabs', 'wood', 'steps', 'curb', 'markings'];
 const DETAIL = new Set(['steps', 'curb', 'markings']);
 // bridge bodies are one mesh of their own that casts shadows (QA w9 stfrancois-15: car shadows fell through
@@ -20,7 +23,7 @@ const TILES_X = 3, TILES_Z = 4, X0 = -1250, Z0 = -1500;
 const BODY = [3, 3];           // bridges and stairs: tiles of 830 × 1000 m (w19: one mesh, 260,000 triangles, went through every pass of every frame)
 
 /** All groups -> TILES_X × TILES_Z tiles, each one vertex set, index = base groups then detail groups. */
-async function mergeTiles(geos, yieldFn, order = GROUND_ORDER, [nx, nz] = [TILES_X, TILES_Z]) {
+export async function mergeTiles(geos, yieldFn, order = GROUND_ORDER, [nx, nz] = [TILES_X, TILES_Z]) {
   const nTiles = nx * nz, cell = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v)));
   const tileOf = (x, z) => cell((z - Z0) / 3000 * nz, nz) * nx + cell((x - X0) / 2500 * nx, nx);
   const per = order.map((g) => {
@@ -61,10 +64,12 @@ async function mergeTiles(geos, yieldFn, order = GROUND_ORDER, [nx, nz] = [TILES
           pos[3 * r + c] = a.position[3 * v + c]; nrm[3 * r + c] = a.normal[3 * v + c];
           // asphalt: metres along the way, metres left, laneCode
           // slabs: the stone's albedo, 0 = not measured
-          col[3 * r + c] = a.color ? a.color[3 * v + c] : kind === KIND.slabs ? (c < 2 ? a.uv[2 * v + c] : a.tags[v]) : kind !== KIND.asphalt ? 1 : c < 2 ? a.uv[2 * v + c] : Math.floor(a.tags[v] / 4);
+          // pavements: metres along, metres left, paleness (0 = not measured)
+          if (a.tags?.[v] < 0) { col[3 * r + c] = c < 2 ? a.uv[2 * v + c] : paleness(toneOf(a.tags[v])); continue; }
+          col[3 * r + c] = a.color ? a.color[3 * v + c] : kind === KIND.slabs ? (c < 2 ? a.uv[2 * v + c] : a.tags[v]) : kind !== KIND.asphalt ? (kind < KIND.steps ? 0 : 1) : c < 2 ? a.uv[2 * v + c] : Math.floor(a.tags[v] / 4);
         }
         for (let c = 0; c < 4; c++) info[4 * r + c] = a.info[4 * v + c];
-        lvl[r] = a.lvl[v]; rmat[r] = kind + (kind === KIND.asphalt ? 16 * (a.tags[v] % 4) : 0);
+        lvl[r] = a.lvl[v]; rmat[r] = a.tags?.[v] < 0 ? WALKS[surfaceOf(a.tags[v])] : kind + (kind === KIND.asphalt ? 16 * (a.tags[v] % 4) : 0);
       }
       for (let t = 0; t < q.tiles.length; t++) if (q.tiles[t] === tile) {
         index[k++] = rm[a.index[3 * t]]; index[k++] = rm[a.index[3 * t + 1]]; index[k++] = rm[a.index[3 * t + 2]];

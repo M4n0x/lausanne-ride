@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import assets from '../src/core/assets.js';
 import { Heightfield } from '../src/core/heightfield.js';
-import { buildRoads, clearOfKerbs, deckWalkSpan, decodeAreas, planCurbs, polyline } from '../src/world/roads/build.js';
+import { buildRoads, clearOfKerbs, deckWalkSpan, decodeAreas, planCurbs, polyline, tidyKerbs } from '../src/world/roads/build.js';
 import { SurfaceGrid } from '../src/world/roads/surface.js';
 import { Corner, joints, sectionOf } from '../src/world/roads/edges.js';
 import { canPaint, chequers } from '../src/world/roads/markings.js';
@@ -755,4 +755,11 @@ test('no asphalt area lies under the pavement of a street (w19: dark shards came
     }
   }
   assert.ok(all > 80_000 && under.length < 0.001 * all, `${under.length} of ${all} m: ${under.slice(0, 5).join('; ')}`);
+});
+
+test('no kerb stone lies about alone: a short one has a pavement behind it or another kerb near its ends', () => {   // (w19: 37 pieces of 2.5 to 7 m in yards and on the asphalt)
+  const run = (z, x0, x1, side = 1) => ({ side, samples: Array.from({ length: Math.round(x1 - x0) + 1 }, (_, i) => ({ x: x0 + i, z, tx: 1, tz: 0, ox: 0, oz: side, y: 0, t: x0 + i })) });
+  const plan = new Map([[1, { way: { id: 1, layer: 0 }, runs: [run(5, 0, 6), run(5, 40, 60), run(5, 62, 68), run(-5, 0, 6, -1)], strips: { 1: [], '-1': [[0, 6]] } }]]);
+  tidyKerbs(plan, [], () => true);
+  assert.deepEqual(plan.get(1).runs.map((r) => [r.side, r.samples[0].x]), [[1, 40], [1, 62], [-1, 0]], 'only the lone piece without a pavement goes');
 });

@@ -42,18 +42,21 @@ shells() { # houses with doors at street level, roofs, colliders
   wait
 }
 
+models() { for h in hero-flon hero-gare hero-ouchy hero-palud hero-stfrancois hero-lakeside; do run $h node pipeline/$h/build.mjs & done; wait; }
+
 city() {
   run coverbase node pipeline/cover/install.mjs --base   # what is lawn and what is paved: a house door opens on to paved ground where it can
   for n in 1 2; do            # shopfronts follow the signs, signs hang on the houses: twice
-    say "buildings $n"; shells; run signs$n $PY -I pipeline/signs/build.py
+    say "buildings $n"; shells; models; run signs$n $PY -I pipeline/signs/build.py   # (the signs read what the hand-made models hide)
   done
   run shopfronts node pipeline/buildings/shopfronts.mjs
   say "metro, squares, rail"
   run metro $PY pipeline/metro/build.py &
   run shore $PY -I pipeline/shore/build.py &   # piers, stones, coping, basins, measured by hand (before boats and props)
-  for h in hero-flon hero-gare hero-ouchy hero-palud hero-stfrancois hero-lakeside boats; do run $h node pipeline/$h/build.mjs & done
+  run boats node pipeline/boats/build.mjs &
   { run rail $PY pipeline/rail/build.py && run deckcheck $PY pipeline/rail/deck_check.py; } &
   wait
+  run hero-gare node pipeline/hero-gare/build.mjs       # (on the platforms as they are now)
   run subways $PY -W ignore pipeline/subways/build.py   # their ends: stairs, walls, cuts of the metro (before the props and the people)
   run wellposts node pipeline/buildings/well_posts.mjs
   say "traffic, props, trees"

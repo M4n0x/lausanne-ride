@@ -169,7 +169,7 @@ def busy_at(x, z, name=None):
 
 # ------------------------------------------------------------------ inputs
 roads = json.loads((ROOT / 'public/data/roads/roads.json').read_text())
-CLOSED = {342162505, 342162508}     # courtyards behind a locked gate (src/world/props/parks.js CLOSED_WAYS): nobody walks in there
+CLOSED = {342162505, 342162508, 1191917768, 1191917769, 1191917770, 1191917771}     # courtyards behind a locked gate, stubs that end at a statue (src/world/props/parks.js CLOSED_WAYS): nobody walks in there
 roads['ways'] = [w for w in roads['ways'] if w['id'] not in CLOSED]
 osm = json.loads((ROOT / 'data-raw/osm/osm.json').read_text())['elements']
 props = json.loads((ROOT / 'public/data/props/props.json').read_text())

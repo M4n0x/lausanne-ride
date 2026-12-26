@@ -10,6 +10,7 @@ import assets from '../src/core/assets.js';
 import { createBuildingMaterial, decodeFacadeExtZ, decodeFacadeFlags, facadeDims, ERAS } from '../src/world/buildings/facade.js';
 
 import { parseDetails } from '../src/world/buildings/details.js';
+import { outward } from '../pipeline/buildings/outward.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/buildings/meta.json'), 'utf8'));
 
@@ -193,4 +194,25 @@ test('facade: ashlar without windows is for churches, chapels and towers only (Q
     }
   }
   assert.ok(area > 20000 && area < 60000, `windowless stone ${Math.round(area)} m2 (94,000 before wave 15; the cathedral, churches and towers are 50,000)`);
+});
+
+test('walls face the street: from behind a front is dark and has no windows (w19)', () => {
+  // a house of 10 x 10 m, 9 m high, with a wing of 3 m along its east side, all as one block; every second triangle the wrong way round
+  const pos = [], col = [], idx = [];
+  const face = (kind, ...P) => { const n = pos.length / 4; for (const p of P) { pos.push(...p, 0); col.push(200, 200, 200, kind << 6); } for (const t of [[0, 1, 2], [0, 2, 3]]) idx.push(...(idx.length % 2 ? t : [t[0], t[2], t[1]]).map((k) => n + k)); };
+  const box = (x0, x1, y0, y1) => { const c = [[x0, 0], [x1, 0], [x1, 10], [x0, 10]]; c.forEach(([x, z], i) => { const [u, w] = c[(i + 1) % 4]; face(1, [x, y0, z], [u, y0, w], [u, y1, w], [x, y1, z]); }); face(0, ...c.map(([x, z]) => [x, y1, z])); };
+  box(0, 10, 0, 9); box(10, 16, 0, 3);
+  const house = { pos, col, ext: new Uint16Array(pos.length), idx };
+  assert.ok(outward([house]).turned > 0);
+  let high = 0;
+  for (let o = 0; o < idx.length; o += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => pos.slice(4 * idx[o + k], 4 * idx[o + k] + 3)), u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], m = a.map((v, i) => (v + b[i] + c[i]) / 3);
+    if (Math.abs(n[1]) > 1e-6 || m[0] > 10.01) continue;
+    high++; assert.ok(n[0] * (m[0] - 5) + n[2] * (m[2] - 5) > 0, `the wall at ${m.map((v) => v.toFixed(1))} faces in`);
+  }
+  assert.equal(high, 8 + 2, 'the four walls of the house and what the wing shares with it');
+  // the houses of the city: nothing is left to turn
+  const { m2 } = outward(chunks.map(({ c, pos: q, col: k, ext, idx: i }) => ({ pos: Float32Array.from(q, (v, j) => (j % 4 < 3 ? c.origin[j % 4] + v * c.scale : v)), col: k, ext, idx: i.slice() })));
+  assert.ok(m2 < 20000, `${m2} m2 of walls face in`);
 });

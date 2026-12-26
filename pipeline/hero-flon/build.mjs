@@ -7,19 +7,22 @@ import zlib from 'node:zlib';
 import { lod2ById } from './lod2.mjs';
 import { parseFootprints } from '../../src/world/buildings/colliders.js';
 
-/** footprint id → style (identified from OSM names/addresses and the reference photos) */
+/** footprint id → style (identified from OSM names/addresses and the reference photos).
+ *  top: level of the flat roof in the laser points of 2025 (m; one number for each ring), for the pitched ones eave and rise. The height over the
+ *  foot of the LOD2 body is no measure: that foot lies 2 – 3 m under the street, and all of these stood that much too high until w19. */
 const BUILDINGS = [
-  { id: 780, style: 'mad', name: 'MAD (Rue de Genève 23), former Entrepôt' },
-  { id: 792, style: 'entrepot', name: 'Les Jumeaux west (Rue de Genève 21), Port-Franc warehouse' },
-  { id: 797, style: 'entrepot', name: 'Les Jumeaux east (Rue de Genève 19)' },
+  { id: 780, style: 'mad', name: 'MAD (Rue de Genève 23), former Entrepôt', eave: 492.95, rise: 0.45 },
+  { id: 792, style: 'entrepot', name: 'Les Jumeaux west (Rue de Genève 21), Port-Franc warehouse', eave: 491.2, rise: 0.4 },
+  { id: 797, style: 'entrepot', name: 'Les Jumeaux east (Rue de Genève 19)', eave: 491.2, rise: 0.4 },
   // 770: its four corners (2 m of its north-east corner are cut out of the footprint where the ground of the lane runs in); foot: as surveyed,
   // the walls have been let down to the lane at the back since (472.16), which is no part of the front's height
-  { id: 770, style: 'pathe', name: 'Pathé Flon (Rue du Port-Franc 16)', ring: [[-584.22, -861.42], [-537.49, -844.2], [-523.97, -880.92], [-570.99, -897.33]], foot: 476.04 },
-  { id: 834, style: 'lace', name: 'Flon Pépinières (lace screen), east block' },
-  // 824: the footprint ring has a stair-stepped east edge with a spike and a 31 m² sliver; use its 4 real corners
-  { id: 824, style: 'lace', name: 'Flon Pépinières (lace screen), west block', ring: [[-575.82, -791.43], [-571.9, -817.48], [-613.21, -832.56], [-622.05, -808.77]] },
-  { id: 841, style: 'cushion', name: 'Esplanade east (Rue du Port-Franc 11): membrane cushions on a steel lattice' },
-  { id: 802, style: 'greenglass', name: 'Rue du Port-Franc 17 (pale green enamelled glass, "Quartier du Flon")' },
+  { id: 770, style: 'pathe', name: 'Pathé Flon (Rue du Port-Franc 16)', ring: [[-584.22, -861.42], [-537.49, -844.2], [-523.97, -880.92], [-570.99, -897.33]], foot: 476.04, top: [494.27] },
+  { id: 834, style: 'lace', name: 'Flon Pépinières (lace screen), east block', top: [490.83] },
+  // 824: the footprint ring has a stair-stepped east edge with a spike and a 31 m² sliver; use its 4 real corners,
+  // cut where the roof steps down (30 m from the west end: 489.5 there, 490.75 to the east)
+  { id: 824, style: 'lace', name: 'Flon Pépinières (lace screen), west block', split: [[[-575.82, -791.43], [-571.9, -817.48], [-584.96, -822.25], [-593.96, -798.23]], [[-593.96, -798.23], [-584.96, -822.25], [-613.21, -832.56], [-622.05, -808.77]]], top: [490.75, 489.5] },
+  { id: 841, style: 'cushion', name: 'Esplanade east (Rue du Port-Franc 11): membrane cushions on a steel lattice', top: [494.1] },
+  { id: 802, style: 'greenglass', name: 'Rue du Port-Franc 17 (pale green enamelled glass, "Quartier du Flon")', top: [494.2] },
 ];
 
 const root = new URL('../../public/data/', import.meta.url);
@@ -57,24 +60,26 @@ for (const b of BUILDINGS) {
   const tris = lod.get(b.id) || [];
   const ys = tris.flatMap((t) => t.v.map((p) => p[1]));
   const height = ys.length ? Math.max(...ys) - (b.foot ?? Math.min(...ys)) : null;
-  const parts = b.ring ? [b.ring] : rings.filter((r) => r.id === b.id).map((r) => {
+  const parts = b.split ?? (b.ring ? [b.ring] : rings.filter((r) => r.id === b.id).map((r) => {
     const pts = [];
     for (let i = 0; i < r.ring.length; i += 2) pts.push([r.ring[i], r.ring[i + 1]]);
     return simplify(pts, 0.7).map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]);
-  }).filter((p) => p.length >= 3);
+  }).filter((p) => p.length >= 3));
   // area-largest first
   const area = (p) => Math.abs(p.reduce((s, a, i) => { const c = p[(i + 1) % p.length]; return s + a[0] * c[1] - c[0] * a[1]; }, 0) / 2);
-  parts.sort((p, q) => area(q) - area(p));
-  out.buildings.push({ id: b.id, style: b.style, name: b.name, height: +height.toFixed(2), rings: parts.filter((p) => area(p) > 20) });
+  if (!b.split) parts.sort((p, q) => area(q) - area(p));
+  out.buildings.push({ id: b.id, style: b.style, name: b.name, height: +height.toFixed(2), top: b.top, eave: b.eave, rise: b.rise, rings: parts.filter((p) => area(p) > 20) });
 }
+// the glass roof over the lane between the twins, as the laser has it
+out.twinRoof = { eave: 485.7, ridge: 485.95 };
 // ---------------------------------------------------------------- Tour Bel-Air / Bel-Air Métropole (block 742)
 // Alphonse Laverrière, 1931: the tower (15 storeys above Place Bel-Air, 19 above Rue de Genève), the stepped office
 // wings on Rue de Genève and Rue des Terreaux, the Salle Métropole between them. The east part of the merged
 // swissBUILDINGS3D block 742 (partial hiding, ARCHITECTURE §5.6). Massing in a frame aligned with the block:
 // origin o = the footprint's south-east corner, s along the Rue de Genève façade (east > 0, unit vector e),
-// t towards Rue des Terreaux (north). Values read from the LOD2 roof heights of 742 and the photos
-// (reports/hero-flon/README.md): wings 513.7 with 3.2 m attic floors set back on the street sides (517),
-// tower shaft 545.7 + belvedere + penthouse (551), Métropole hall 499.4 with its fly tower.
+// t towards Rue des Terreaux (north). Levels and edges as in the laser points of 2025: wings 514.5 with attic floors set back on the street
+// sides (517.5), tower 13 × 15.5 m to the terrace at 543.9 (the belvedere is its top storey), penthouse 546.5 and a stair bay on its west side,
+// a shoulder of the wings round its foot (517.85), Métropole hall 498.7 with its fly tower, a canopy over the pavement of Rue de Genève.
 const BEL = {
   id: 742, name: 'Tour Bel-Air / Bel-Air Métropole (Laverrière, 1931)',
   frame: { o: [-383.8, -852], e: [0.94284, 0.33318] },
@@ -84,16 +89,21 @@ const BEL = {
     [-81.2, -0.15], [-81.2, -2.6]],   // (in front of the front: past the return wall of the house beside it, which stands 1 m further out)
   floors: { l0: 494.5, fh: 3.2 }, // Place Bel-Air floor line; floor k at l0 + k·fh
   prisms: [
-    { k: 'south', st: [[-81.4, 0], [0, 0], [0, 12.85], [-81.4, 12.85]], top: 513.7, cornice: 1, rail: 1, blindWest: 518.6 },
-    { k: 'southAttic', st: [[-81.4, 3.5], [0, 3.5], [0, 12.85], [-81.4, 12.85]], base: 513.7, top: 516.9, cornice: 1, rail: 1 },
-    { k: 'north', st: [[0, 32.6], [0, 37.8], [-80.5, 48.98], [-80.5, 32.6]], top: 513.7, cornice: 1, rail: 1 },
-    { k: 'northAttic', st: [[0, 32.6], [0, 34.8], [-80.5, 45.98], [-80.5, 32.6]], base: 513.7, top: 516.9, cornice: 1, rail: 1 },
-    { k: 'link', st: [[-15.2, 26.5], [0, 26.5], [0, 32.6], [-15.2, 32.6]], top: 516.9, cornice: 1, rail: 1 },
-    { k: 'metropole', st: [[-43.1, 12.85], [-15.2, 12.85], [-15.2, 32.6], [-43.1, 32.6]], top: 499.4, cornice: 1, win: 'hall' },
-    { k: 'fly', st: [[-33, 27], [-24, 27], [-24, 32.6], [-33, 32.6]], base: 499.4, top: 519.0, win: 'none' },
-    { k: 'tower', st: [[-15.2, 10.7], [0.85, 10.7], [0.85, 26.5], [-15.2, 26.5]], top: 545.7, tower: 1 },
+    { k: 'south', st: [[-81.4, 0], [0, 0], [0, 12.85], [-81.4, 12.85]], top: 514.5, cornice: 1, rail: 1, blindWest: 518.6 },
+    { k: 'southAttic', st: [[-81.4, 3.5], [0, 3.5], [0, 12.85], [-81.4, 12.85]], base: 514.5, top: 517.5, cornice: 1, rail: 1 },
+    { k: 'north', st: [[0, 32.6], [0, 37.8], [-80.5, 48.98], [-80.5, 32.6]], top: 514.5, cornice: 1, rail: 1 },
+    { k: 'northAttic', st: [[-1.7, 32.6], [-1.7, 35.04], [-80.5, 45.98], [-80.5, 32.6]], base: 514.5, top: 517.5, cornice: 1, rail: 1 },
+    { k: 'link', st: [[-15.2, 25], [0.3, 25], [0.3, 32.6], [-15.2, 32.6]], top: 514.7, cornice: 1, rail: 1 },
+    { k: 'linkAttic', st: [[-15.2, 25], [-1.7, 25], [-1.7, 32.6], [-15.2, 32.6]], base: 514.7, top: 518, cornice: 1, rail: 1 },
+    { k: 'metropole', st: [[-43.1, 12.85], [-15.2, 12.85], [-15.2, 32.6], [-43.1, 32.6]], top: 498.7, cornice: 1, win: 'hall' },
+    { k: 'fly', st: [[-29.5, 28.2], [-15.2, 28.2], [-15.2, 32.6], [-29.5, 32.6]], base: 498.7, top: 517.5, win: 'none' },
+    { k: 'shoulder', st: [[-15.2, 10.7], [-1.5, 10.7], [-1.5, 25], [-15.2, 25]], top: 517.85, cornice: 1 },
+    { k: 'bay', st: [[-17, 15.2], [-14.6, 15.2], [-14.6, 22.8], [-17, 22.8]], base: 498.7, top: 546.3, win: 'none' },
+    { k: 'tower', st: [[-14.6, 12], [0.85, 12], [0.85, 25], [-14.6, 25]], top: 540.2, tower: 1, belvedere: 543.9,
+      pent: { st: [[-14.6, 14.3], [-1.5, 14.3], [-1.5, 23.7], [-14.6, 23.7]], top: 546.5 } },
   ],
-  portico: { t0: 10.7, t1: 26.5, n: 6, lintel: [497.7, 499.5], depth: 0.9 },
+  canopy: { st: [[-82, -4], [-12.5, -4], [-12.5, 0], [-82, 0]], y: [493.5, 493.85] },   // (its underside is a guess, the top is measured)
+  portico: { t0: 12, t1: 26.5, n: 6, lintel: [497.7, 499.5], depth: 0.9 },
   passage: { s0: -63.3, s1: -58.3, south: [-65.8, -60.7], h: 4.6 }, // through the Rue des Terreaux wing into the courtyard
   blank: { sMax: -80 }, // west end walls against the neighbours: no windows
 };

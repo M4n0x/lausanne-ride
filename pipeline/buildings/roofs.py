@@ -43,6 +43,9 @@ CHIMNEY, DORMER, SKYLIGHT, BOX = 0, 1, 2, 3
 T0 = time.time()
 
 
+OPEN, BARE = 5.0, set()   # m2 of upright faces per metre of a side: a house of one storey has 12, a roof on four posts 1 to 2; the buildings below that
+
+
 def log(*a):
     print(f'[{time.time() - T0:5.1f}s]', *a, flush=True)
 
@@ -59,7 +62,12 @@ def read_mesh():
         b = np.zeros(len(i), int)
         for bi, s, n in c['bld']:
             b[s:s + n] = bi
-        keep = (col[i[:, 0], 3] >> 6 == 0) & (ext[i[:, 0], 1] & F_SHED == 0)
+        n = np.cross(p[i[:, 1]] - p[i[:, 0]], p[i[:, 2]] - p[i[:, 0]]) / 2
+        size, is_roof = np.linalg.norm(n, axis=1), col[i[:, 0], 3] >> 6 == 0
+        upright = np.bincount(b, np.where(~is_roof & (np.abs(n[:, 1]) < 0.3 * size), size, 0))
+        ground = np.bincount(b, np.where(is_roof, np.abs(n[:, 1]), 0))
+        BARE.update(np.flatnonzero((ground > 0) & (upright < OPEN * np.sqrt(ground))).tolist())
+        keep = is_roof & (ext[i[:, 0], 1] & F_SHED == 0)
         for o, v in zip(out, (p[i[keep]].astype(float), b[keep], ext[i[keep, 0], 3] >> 13, ext[i[keep, 0], 3] >> 12 & 1)):
             o.append(v)
     return [np.concatenate(o) for o in out]
@@ -332,7 +340,8 @@ def find_parts(T, pid, planes, hgt, pl, dsm, photo, looks):
             def add(kind, a, dn, w_, d_, h_):
                 px, pz = a * -out[1] + dn * out[0], a * out[0] + dn * out[1]
                 N, c0 = planes[p, :3], planes[p, 3:6]
-                if north.gallery(px, pz):            # (no fire under a roof on posts)
+                if bld in BARE or north.gallery(px, pz):            # (no fire, no attic, no light well under a roof on posts)
+                    why['on posts'] = why.get('on posts', 0) + 1
                     return
                 y = c0[1] - (N[0] * (px - c0[0]) + N[2] * (pz - c0[2])) / N[1]
                 parts.append((kind, px, y, pz, float(np.arctan2(out[0], -out[1])), w_, d_, h_, slope, bld))

@@ -311,6 +311,29 @@ house doors, shutters or balconies; awnings and balconies need a drawn wall behi
 walls given to a canopy follow its roof (`roof_walls`); `slits.py` finds holes in the outline that show the hollow
 inside and `slit_walls` closes them, except where a way goes through; `inner_strips` cuts eaves that run across a taller wall.
 
+## Houses of a block, and low buildings (`laser_parts.py`, wave 19)
+
+`laser.py` judges a block as a whole; swissBUILDINGS3D joins a row of houses to one block, so one house of ten that got two storeys more passed as right.
+`tools/drawn-roofs.mjs` writes the roofs as drawn, `tools/roofs-off-laser.py` compares them with the points and lists the places, `laser_parts.py` measures
+them and writes `laser_parts.json`; `build.py` reads that after `laser_2025.json`:
+
+- `parts[]` (`apply_parts`, `redraw_part`): within `ring` the block gets the roof planes `parts`, walls down to the roof beside it or to the ground, and loses
+  what it had there; what no plane covers is open ground and leaves the outline. The number of the block stays.
+- `new[]` (`new_houses`): low buildings and canopies from 12 m2 on, behind all other houses, so that no number moves. `open` = a roof on posts, `hung` = a canopy on
+  the front of a house, without posts.
+- `laser_parts_hand.json`: `yes` and `no` by hand with the reason; `roofs_off_laser.json`: places that another layer draws or that stood for a season, for the tool.
+- **Roofs under a hidden owner** (`roofs_of_their_own`): a block's roof belongs to one house; where a model by hand hides that one, the house beside it gets its share.
+
+```sh
+node tools/drawn-roofs.mjs roofs.f32 && node tools/drawn-ground.mjs ground.f32
+.venv/bin/python -W ignore tools/roofs-off-laser.py $LASER roofs.f32 ground.f32 --all --json places.json
+LASER=... .venv/bin/python -W ignore pipeline/buildings/laser_parts.py places.json      # appends what it finds; PREP=<file> keeps build.py's prepare
+```
+
+`tools/models-off-laser.py` does the same for the models by hand, model by model (roofs at another level, outline too far out or too short); its places are held by
+`test/models-laser.test.js`. A roof of the points that rises in steps of exactly 2.0 m, or floats over a house by 4 to 5 m, is a scaffold (old post office, clock-tower building at Ouchy): look at the photo first.
+
+
 ## Odd parts of LOD2 houses (wave 19)
 
 - **Mansard slopes** (`steep_slopes`): a leaning roof plane at least 1.2 m high is a roof however steep it is; it was painted as a wall

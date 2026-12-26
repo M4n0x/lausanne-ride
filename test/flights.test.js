@@ -1,10 +1,10 @@
-// w19: two flights that OSM has and the ways of the game leave out (level or layer below the ground): built by hand in pipeline/stairs/by_hand.json.
+// w19: flights built by hand in pipeline/stairs/by_hand.json.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadWorld } from '../src/robot/load-world.js';
 
 const W = await loadWorld();
-for (const [id, name, steps, low, high] of [[316390413, 'Flon, beside the street over the passage', 26, 476.25, 479.8], [1338000728, 'Les Jordils, out of the subway', 17, 393.1, 396.05]]) {
+for (const [id, name, steps, low, high] of [[316390413, 'Flon, beside the street over the passage', 26, 476.25, 479.8], [1338000728, 'Les Jordils, out of the subway', 17, 393.1, 396.05], [333344619, 'Bellefontaine, up to the square on the car park', 16, 483.2, 485.71]]) {
   test(`${name}: ${steps} steps, and nothing stands in the way`, () => {
     const f = W.heightfield.pits.flights.find((q) => q.id === id), g = {};
     assert.ok(f, 'the flight is there');
@@ -28,4 +28,9 @@ test('Flon: at the foot of the 26 steps one turns left into the yard', () => {
     assert.ok(Math.abs(n - y) < 0.4 && !W.world.collide(p.x, p.z, 0.3, n, {}).hit, `${t.toFixed(1)} m out: from ${y.toFixed(2)} to ${n.toFixed(2)}`);
     y = n;
   }
+});
+
+test('Bellefontaine: the square is level right up to the last step, from the wall to the railing', () => {   // a cell the wall did not cross let the street's level in: a hole of 3 m
+  const f = W.heightfield.pits.flights.find((q) => q.id === 333344619);
+  for (const d of [0.15, 0.5, 0.9]) for (const t of [-0.6, 0, 0.8]) { const p = f.at(f.L + d, t, {}), y = W.world.groundAt(p.x, p.z, 486.6, {}).y; assert.ok(Math.abs(y - 485.71) < 0.15, `${d} m before it, ${t} m to the side: ${y.toFixed(2)}`); }
 });

@@ -94,11 +94,13 @@ test('fidelity: walls stay within 0.35 m of the swissBUILDINGS3D footprints (6â€
   // (Tour Bel-Air: its own test below)
   const rings = data.buildings.flatMap((b) => b.rings);
   const bel = data.belair.hide.map((q) => belairFrame(data.belair).xz(q[0], q[1]));
+  const w = built.info.twinRoof, lane = [[0, 0], [w.len, 0], [w.len, w.span], [0, w.span]].map(([u, d]) => [w.a[0] + w.t[0] * u + w.n[0] * d, w.a[2] + w.t[1] * u + w.n[1] * d]);
   let n = 0;
   for (const [name, p] of Object.entries(built.far.parts)) {
     for (let i = 0; i < p.pos.length; i += 3) {
       const x = p.pos[i], y = p.pos[i + 1] - G, z = p.pos[i + 2];
       if (y < 6 || y > 10 || inside(bel, x, z) || distToRing(bel, x, z) < 3) continue;
+      if (inside(lane, x, z) || distToRing(lane, x, z) < 0.05) continue; // the glass roof over the lane between the twins (6.4 m up, no wall)
       if (x > -470 || x < -700) continue; // Bel-Air, the Terrasse Jean-Monnet, Interface Flon, Pont Chauderon: own tests
       n++;
       const ok = rings.some((r) => inside(r, x, z) || distToRing(r, x, z) <= 0.35);
@@ -184,7 +186,8 @@ test('Tour Bel-Air: partial hiding of block 742, footprint fidelity, height, bui
     assert.ok(rings.some((r) => inside(r, x, z) || distToRing(r, x, z) <= 0.45), `Bel-Air vertex (${x.toFixed(1)}, ${z.toFixed(1)}) off the footprint`);
   }
   assert.ok(n > 50);
-  assert.ok(Math.abs(top - (f.yMax)) < 1.0, `tower top ${top} vs LOD2 ${f.yMax}`);
+  // (the penthouse in the laser points of 2025; the LOD2 body goes up to 551.1, which nothing there reaches)
+  assert.ok(Math.abs(top - 546.5) < 0.5, `tower top ${top} vs laser 546.5`);
   assert.ok(built.info.belair.counts.windows > 400);
   // every build step runs in < 50 ms (index.js runs one per frame); generous margin for CI noise
   const job = buildFlonSteps(data, ground);

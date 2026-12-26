@@ -567,24 +567,26 @@ def main():
     cars = []
 
     def ok(fp, reason_skip=()):
+        if reason_skip:      # a painted bay: validate.mjs has the exact rules and moves the car within its lines; here only two on one place
+            if any(q.distance(fp) < .1 for q in placed):
+                report['bays_without']['overlap'] += 1
+                return False
+            return True
         for i in hard_tree.query(fp):
             g, why = hard[i]
             if why in reason_skip:
                 continue
             if g.intersects(fp):
                 report['rejected'][why] += 1
-                report['bays_without'][why] += bool(reason_skip)
                 return False
         for q in placed:
             if q.distance(fp) < 0.42:  # footprints are padded 0.05 m: ≥ 0.52 m between bodies (validate.mjs wants 0.5)
                 report['rejected']['overlap'] += 1
-                report['bays_without']['overlap'] += bool(reason_skip)
                 return False
         cs = np.array(fp.exterior.coords)[:4]
         h = hf.h(cs[:, 0], cs[:, 1])
         if h.max() - h.min() > 0.9 or h.min() < hf.lake + 0.15:
             report['rejected']['terrain'] += 1
-            report['bays_without']['terrain'] += bool(reason_skip)
             return False
         return True
 

@@ -49,6 +49,13 @@ for (const bd of BUILDINGS) {
   }
   // tol 2.6 m: the Poste north-west corner has a 32 m wall sliver 2.02 m from the footprint (visual QA stfrancois-w10-01)
   const m = await massing(bd.ids, fps, { clip: bd.clip, tol: 2.6, own: bd.own });
+  // a flat roof of the LOD2 body that is gone or lies at another level today: its corners and those of the walls that met it go to that level
+  if (bd.moved) {
+    const { from, to } = bd.moved, hit = (p) => p[1] > from[0] && p[1] < from[1];
+    const move = (t) => { const k = t.v.map(hit); if (k.some(Boolean)) t.v = t.v.map((p, i) => (k[i] ? [p[0], to, p[2]] : p)); const y = t.v.map((p) => p[1]); return !k.some(Boolean) || Math.max(...y) - Math.min(...y) > 0.9; };   // (what is left of a wall lower than that goes)
+    for (const t of m.roofs) move(t);
+    for (const g of m.facets) g.tris = g.tris.filter(move);
+  }
   const rings = m.rings;
   const inFoot = (x, z) => rings.some((r) => pointInRing(x, z, r.ring));
   const roofTop = (x, z) => topAt(m.roofs, x, z);

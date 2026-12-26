@@ -22,7 +22,9 @@ const C = {
 };
 /** Measured plan (local metres) and heights (m a.s.l.). */
 export const MCBA = {
-  a0: 0.3, a1: 145.9, bN: -20.4, bS: 0.2, top: 469.1, roof: 468.1,
+  a0: 0.3, a1: 145.9, bN: -20.4, bS: 0.2, top: 469.1, roof: 467.5,
+  /** roof terrace sunk into the west end (laser 2025): 19.4 × 17.8 m, floor 2.5 m under the roof */
+  well: { a0: 4.9, a1: 24.3, b0: -19.4, b1: -1.6, y: 464.95 },
   fin: { pitch: 1.5, w: 0.4, d: 1.0, edge: 1.4 },
   entrance: { a0: 63.6, a1: 76.4, out: 4.2, h: 8.6, side: 1.7, hole: 6.9 },
   door: { a0: 141.4, a1: 143.8, h: 7.6, d: 1.4 },
@@ -137,11 +139,14 @@ export function buildMcba(kit, site, lod, ground) {
 
   // ---- flat roof behind the parapet, coping, roof-light strips
   smooth(() => {
-    kit.flat('marble', [[M.a0, M.bN], [M.a1, M.bN], [M.a1, M.bS], [M.a0, M.bS]].map(([a, b]) => LF.W(a, b)), M.roof, C.roof);
+    const w = M.well, flat = (a0, b0, a1, b1, y) => kit.flat('marble', [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([a, b]) => LF.W(a, b)), y, C.roof);
+    flat(M.a0, M.bN, M.a1, w.b0, M.roof); flat(M.a0, w.b1, M.a1, M.bS, M.roof); flat(M.a0, w.b0, w.a0, w.b1, M.roof); flat(w.a1, w.b0, M.a1, w.b1, M.roof);
+    flat(w.a0, w.b0, w.a1, w.b1, w.y);
+    for (const [a0, b0, a1, b1, na, nb] of [[w.a1, w.b0, w.a0, w.b0, 0, 1], [w.a0, w.b1, w.a1, w.b1, 0, -1], [w.a0, w.b0, w.a0, w.b1, 1, 0], [w.a1, w.b1, w.a1, w.b0, -1, 0]]) fac(a0, b0, a1, b1, na, nb).wall('marble', 0, Math.hypot(a1 - a0, b1 - b0), w.y, M.roof, [], C.concrete);
     const cope = [[M.a0, M.bN, M.a1, M.bN], [M.a1, M.bN, M.a1, M.bS], [M.a1, M.bS, M.a0, M.bS], [M.a0, M.bS, M.a0, M.bN]];
     if (near) for (const [a0, b0, a1, b1] of cope) kit.beam('marble', LF.W(a0, b0), LF.W(a1, b1), 0.32, M.top - 0.05, M.top + 0.06, C.concrete, false);
   });
-  if (near) for (const b of [-5.6, -10.2, -14.8]) kit.beam('glass', LF.W(6, b), LF.W(L - 6, b), 1.8, M.roof, M.roof + 0.75, C.skylight, false);
+  if (near) for (const b of [-5.6, -10.2, -14.8]) kit.beam('glass', LF.W(M.well.a1 + 2, b), LF.W(L - 6, b), 1.8, M.roof, M.roof + 0.3, C.skylight, false);
 
   // ---- the 1911 locomotive hall gable on the trackside
   buildHall(kit, M.hall, LF, fac, gAt, base, near);

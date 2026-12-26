@@ -17,7 +17,7 @@ function rowAt(R, p) {
 }
 
 /** Closed skin over a grid of points: at(i, j) for ring i, side j (sides wrap round). Smooth normals; `cap`: the last ring closes to a point. */
-export function skin(k, mat, rings, sides, at, { cap = false } = {}) {
+export function skin(k, mat, rings, sides, at, { cap = false, flat = false } = {}) { // flat: hewn stone, every face with its own normal
   const P = [], I = [], U = [];
   for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) { P.push(...at(i, j)); U.push(j / sides, i / rings); }
   for (let i = 0; i + 1 < rings; i++) for (let j = 0; j < sides; j++) {
@@ -28,32 +28,33 @@ export function skin(k, mat, rings, sides, at, { cap = false } = {}) {
     const r = (rings - 1) * sides, m = [0, 1, 2].map((c) => { let s = 0; for (let j = 0; j < sides; j++) s += P[3 * (r + j) + c]; return s / sides; }), n = P.length / 3;
     P.push(...m); U.push(0.5, 1); for (let j = 0; j < sides; j++) I.push(r + j, n, r + ((j + 1) % sides));
   }
-  const g = new THREE.BufferGeometry();
+  let g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  if (flat) g = g.toNonIndexed();
   g.computeVertexNormals();
   k.add(g, mat);
 }
 
-/** Cloth round an upright axis. rows: [y, half width x, half depth z, shift x, shift z, depth of folds]; folds: how many; sector(t, y) scales the radius. */
-export function robe(k, mat, rows, { folds = 18, sides = 72, rings = 14, phase = 0, sector = null, sharp = 0.6 } = {}) {
-  const n = k.hi ? sides : 10, m = k.hi ? rings : 5, y0 = rows[0][0], y1 = rows[rows.length - 1][0];
+/** Cloth round an upright axis. rows: [y, half width x, half depth z, shift x, shift z, depth of folds]; folds: how many; sector(t, y) scales the radius; lo: [sides, rings] from afar. */
+export function robe(k, mat, rows, { folds = 18, sides = 72, rings = 14, phase = 0, sector = null, sharp = 0.6, lo = [10, 5], cap = false } = {}) {
+  const n = k.hi ? sides : lo[0], m = k.hi ? rings : lo[1], y0 = rows[0][0], y1 = rows[rows.length - 1][0];
   skin(k, mat, m, n, (i, j) => {
     const y = lerp(y0, y1, i / (m - 1)), [, rx, rz, sx, sz, f] = rowAt(rows, y), t = (j / n) * TAU - Math.PI, [dx, dz] = dirOf(t);
     const w = Math.sin(t * folds + phase + 0.5 * Math.sin(t * 3 + y * 2)), pleat = k.hi ? f * (Math.sign(w) * Math.abs(w) ** sharp) : 0, s = (sector ? sector(t, y) : 1) * (1 + pleat);
     return [sx + dx * rx * s, y, sz + dz * rz * s];
-  });
+  }, { cap });
 }
 /** A round limb or roll of cloth through points [x, y, z, radius, flat]; flat: how wide it is sideways for its radius. */
-export function limb(k, mat, pts, { sides = 9, rings = 3 * pts.length, wrinkle = 0, flat = 1 } = {}) {
+export function limb(k, mat, pts, { sides = 9, rings = 3 * pts.length, wrinkle = 0, flat = 1, lo = [4, pts.length] } = {}) {
   const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])), false, 'centripetal');
-  const n = k.hi ? sides : 4, m = k.hi ? rings : pts.length, X = new THREE.Vector3(), Y = new THREE.Vector3(), p = new THREE.Vector3();
+  const n = k.hi ? sides : lo[0], m = k.hi ? rings : lo[1], X = new THREE.Vector3(), Y = new THREE.Vector3(), p = new THREE.Vector3();
   const rad = (t, c = 3, d = 1) => { const q = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(q)); return lerp(pts[i][c] ?? d, pts[i + 1][c] ?? d, q - i); };
   const F = Array.from({ length: m }, (_, i) => { const t = i / (m - 1), T = c.getTangent(t); X.set(0, 1, 0); if (Math.abs(T.y) > 0.9) X.set(0, 0, 1); X.addScaledVector(T, -X.dot(T)).normalize(); Y.crossVectors(T, X); return [c.getPoint(t), X.clone(), Y.clone(), rad(t) * (1 + wrinkle * Math.sin(i * 2.2)), rad(t, 4, flat)]; });
   skin(k, mat, m, n, (i, j) => { const [o, a, b, r, f] = F[i], t = -(j / n) * TAU; p.copy(o).addScaledVector(a, r * Math.cos(t)).addScaledVector(b, r * f * Math.sin(t)); return [p.x, p.y, p.z]; }, { cap: true });
 }
 /** A head with a face: c = its middle, h = height from chin to crown, tilt = forward (rad). */
-export function head(k, mat, c, h, { tilt = 0, beard = 0, sides = 24, rings = 21 } = {}) {
-  const n = k.hi ? sides : 8, m = k.hi ? rings : 6, ct = Math.cos(tilt), st = Math.sin(tilt);
+export function head(k, mat, c, h, { tilt = 0, beard = 0, sides = 24, rings = 21, lo = [8, 6] } = {}) {
+  const n = k.hi ? sides : lo[0], m = k.hi ? rings : lo[1], ct = Math.cos(tilt), st = Math.sin(tilt);
   skin(k, mat, m, n, (i, j) => {
     const v = lerp(-0.5, 0.5, i / (m - 1)), y = Math.sin(v * Math.PI) * 0.5, r = Math.cos(v * Math.PI) ** 0.8, a = (j / n) * TAU - Math.PI, t = a - 0.55 * Math.sin(a), [dx, dz] = dirOf(t), front = Math.max(0, Math.cos(t));
     let rx = 0.335 * r * (y < 0 ? 1 + y * 0.35 : 1), rz = 0.4 * r;

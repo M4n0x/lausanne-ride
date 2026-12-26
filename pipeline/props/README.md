@@ -58,6 +58,26 @@ the pavilions and the avenue lamps (they are the poles of the trolley wires) are
 nothing stands on paint (`MARKS`); made-up street lamps near the real ones go. Tests: `test/quay.test.js`. Not there, because the photos do not say what it is:
 four posts 0.9 m high on a grey panel at (-622, 898).
 
+## Statues and works of art (`statues.json`, w19)
+
+By hand, same fields as `parks.json` plus `id` (OpenStreetMap) and `n` (name, for the reader only); an entry replaces the one of `parks.json` with the same id.
+Models `src/world/props/statues.js`, sizes and colliders `parks.js`, test `test/statues.test.js`. Limits: 2,500 triangles near and 300 far per work,
+45,000 near in all. Shapes follow free photos (Wikimedia Commons, Panoramax), which were for comparison only and are not in the repository; places and
+heights the laser of 2025 where it shows the work (`by`). Plain figures, no portraits.
+
+- Known from the laser or a text only, so the look is guessed: the lions (mane, face), Coubertin (face, pose of the arms), Unplugged (which instrument
+  stands where), Citius (slab without letters), the Byron plate (lettering), the pliers of the Riponne, parts of the Olympic gateway.
+- Direction guessed: Nurmi, Zatopek, Diadumenos, the gateway, Porta Italica, which end of Jappeloup is the head.
+- Four figures without a name on the map share one plain athlete.
+- Moved off the map's point, because the laser has them elsewhere: the woman by Botero (5.7 m), the seated figure of the Avenue du Theatre (2.8 m).
+  The toad of Derriere-Bourg stands 1.1 m off, because the edge of the terrace lies too far back in the ground of the game.
+- Not placed, because no free source shows them: the Chariot transbordeur, the sculptures at (84.8, -1079.3), (182.8, -657.2) and (177.6, -437.1), the
+  painted wall Trompe l'oeil; and six stone balls where the laser shows nothing at the map's points.
+- `CLOSED_WAYS` (parks.js) and `CLOSED` (pipeline/people/build.py) hold four short paths of the museum park that end at a statue: nobody walks on through it.
+- The pool of Unplugged is fountain style 3 (`lowPool`: rim 0.44 m, no column).
+
+After a change: `build.py`, the bushes, `guards.mjs`, then the people, in the order of `rebuild.sh city`.
+
 ## Edges by hand (`edges.json`, w19)
 
 Railings, chain-link fences and hedges along the edge of a pavement or a yard, traced on the laser points (0.5 to 1.3 m over the ground); what each is made of: free street photos.
@@ -73,4 +93,19 @@ end of `rebuild.sh city`, reads the finished world and writes its railings to th
 A height of 200 + h (`HUNG`) is a railing on the outer face of a wall whose top is all path: it stands on the higher ground beside it.
 Checked against the unfiltered laser of 2025: something stands on 60 % of the edges it closes, on 67 % of those that had a guard already, on 26 % of a line 1.5 m further in: about 84 % right.
 Nothing tells a hedge from a railing here: where the laser shows plants (about a fifth of the length) the game has a railing too.
+Before that, a mapped railing whose line runs just outside the wall it crowns goes from the foot of that wall to its top (`crowns`).
+
 `guards.json`: `none` = places where it must not put one, `open` = edges over 3 m it cannot close, with the reason. `test/guards.test.js` allows no others.
+
+## Small things of the street (`objects.py`, w19)
+
+    .venv/bin/python -W ignore pipeline/props/objects.py <answer.json>   # Overpass answer to its QUERY -> objects.json (only when the map is new)
+
+`objects.json`: [kind, x, z, OSM id] of cash machines, taxi ranks, car sharing, charging posts, pumps, repair stands, newspaper and dog bag boxes, signposts, lift gates, gates, cycle barriers,
+blocks, bollards, toilets (a WC sign only), what hangs indoors left out. `build.py` calls `place()`: what hangs on a wall goes to the nearest drawn wall (`wall_spots.mjs`), beside doors and shop
+windows; what stands goes to the nearest free ground, off kerbs, bays, parked cars, garage gates and doors; what would end up in a landmark or behind a drawn wall is dropped (`in_solid.mjs`, reads the finished
+world: on a first build without buildings it lets everything pass). Counts: `stats.objectsNoRoom`, `stats.objectsMoved` (over 2 m from the map).
+Kinds, sizes and lettering (`t`): `src/world/props/parks.js`; models `street-models.js`; the text of a sign is `parkText` in props.json: [row of `park`, name].
+
+By rule, not measured: lift gates are up and gates open, so that a bicycle passes; the frames of cycle barriers stand at the edges of the way; bollards mapped in its middle stand in pairs 1.25 m
+beside it; the pay machine of a car park (OSM `fee=yes`) stands on the edge towards the way in. The signs of the public car parks are a list by hand (`CAR_PARKS`), the largest height from OSM.

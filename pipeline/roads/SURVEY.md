@@ -90,6 +90,16 @@ shape in `bridges.json` (`bridge_fix.end_lips`).
    At 1288 kerb ends near a junction the step was measured metre by metre: 2.4 km are flush now, 19 loose pieces without any step are out. Beside that
    build.js `tidyKerbs` cuts what is left over where two kerbs cross, a last piece that turns across the street, and kerbs on a crossing or an island.
 
+## What the pavements are made of (wave 19, `pavements.json`, `pavements.py`)
+
+Asphalt nearly everywhere: of the pavements the map gives a surface, 99 %. They used to be drawn as pale slabs. `pavements.py` (8 s, needs the photo and `osm.json`) goes along
+both sides of every street: the surface from the map (`footway=sidewalk` beside it, else `sidewalk:<side>:surface`), then from its list `SEEN` (looked up on the photo), else asphalt;
+`paved` and `concrete` count as asphalt, which is what the photo shows of the long ones. The photo cannot tell setts from asphalt by brightness (median 0.263 and 0.251), so
+nothing is made stone because of its tone. The tone (linear brightness in the sun against the median of the carriageways, 0.235) is cut where it changes for good; places in shade
+keep the usual one, 7 % paler than the street. Single footways without a surface in the map (`guess`) are gravel or asphalt by brightness, warmth and the grass beside them:
+of the known ones this gets 89 % of the asphalt and 82 % of the gravel right. `build_roads.py` writes those into `roads.json` (`surface`) and the rest into
+`render.json` (`pavements`), read by `src/world/roads/pavement.js`. After a change of the kerbs or of `roads.json` ids run it again, then `build_roads.py`.
+
 ## After a change
 
 Correct `street_survey.json`. The ground, the walls and everything on a street follow its kerbs, so rebuild all of it (about ten minutes;
@@ -162,5 +172,12 @@ paint was still there in 2025 (brighter than the asphalt beside it). Every accep
 ## Car parks read by hand (`lots.json`, `lots.py`)
 
 The rule that finds bays along streets does not see car parks. `lots.json` has their rows, read off the aerial photo of 2023: `p0`, `p1` the open side, `q0` the back of `p0`, `n` bays, `k` how they are painted
-(`box` three sides, `line` a frame, `dots` a mark at each corner, `ticks`, `none`, `moto`), `share` 0 = no car. `lots.py` lays them into `street_survey.json` (`bays`, `stalls`, `arrows`) in place of what
+(`box` three sides, `line` a frame, `dots` a mark at each corner, `ticks`, `none`, `comb` no line at the open side, `moto`), `q1` the back at `p1` where the row bends, `share` 0 = no car. `lots.py` lays them into `street_survey.json` (`bays`, `stalls`, `arrows`) in place of what
 lay there and may run again at any time; then `markings.py`, `build_traffic.py`, `validate.mjs`. `lots.py --check` lists car parks of 20 places and more without a bay.
+
+Since w19 (task parking) it has nearly every surface car park of the map, about 100 m2 and more by eye, the small ones from their outline. A row read by eye was then snapped to the paint: photo and laser
+brightness, both less their surroundings, summed along its strokes, shifted by up to a metre and with one bay more or less. `bare`: neither source shows a line there, the cars stand in rows without paint. `empty`:
+bays where the rules leave no place for a car. `share`: that part of the bays, rounded up. **Order:** after `lots.py` first `build_roads.py` (the driving lanes keep clear of the bays), then `markings.py`, `build_traffic.py`, `validate.mjs`.
+
+**Kerbs through bays.** The kerb line ran through 1,370 measured bays. In 443 of them (60 rows of three and more) the laser has no step at that line (under 3 cm) but one of 4 cm and more at the back of the bays: `ways` has the kerb
+there now, the pavement behind it as much narrower. Where the step at the back is over 25 cm it is a wall: the kerb stays 0.35 m before the back. Left as they were: rows with a real step at the line (cars half on the pavement), rows covered by cars, one or two bays.

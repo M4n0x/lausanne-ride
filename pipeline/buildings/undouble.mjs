@@ -2,7 +2,7 @@
 // line each brings its own wall: 14,800 m² of walls were there twice, facing the same way. Where the two look different (windows
 // here, a plain wall there) they fought for every pixel. Of two such walls the one with windows stays, else the larger one, and
 // the other is cut off along its edge.
-const TOL = 0.02;      // m: two walls this close are in the same place
+const TOL = 0.05;      // m: two walls this close are in the same place (0.02 left 5,300 m2 more of them: two halves of one wall, a few cm apart at one end, w19)
 const UNDER = 0.01;    // m: the cut wall reaches this far under the other, so no crack opens between them
 
 const area = (P) => { let s = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) s += P[j][0] * P[i][1] - P[i][0] * P[j][1]; return s / 2; };

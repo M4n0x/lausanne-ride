@@ -2,12 +2,14 @@
 // ground, k = kit(hi). Sculptures are free, faceless likenesses of the real shape and size, not copies.
 import * as THREE from 'three';
 import { QUAY_MODELS, QUAY_MATERIALS } from './quay-models.js';
+import { STREET_MODELS, STREET_MATERIALS } from './street-models.js';
 import { BLOCKS, CLOCK } from './countdown.js';
 import { gratefulWoman, guillaumeTell, generalOnHorse as guisan, limb as bend } from './monuments.js';
+import { STATUES, STATUE_MATERIALS } from './statues.js';
 
 /** Materials added to geometry.js M: [hex, roughness, metalness, layer, emissive] */
 export const PARK_MATERIALS = {
-  ...QUAY_MATERIALS,
+  ...QUAY_MATERIALS, ...STREET_MATERIALS, ...STATUE_MATERIALS,
   patina: ['#5f7d70', 0.6, 0.35], bronzeD: ['#3f3a30', 0.42, 0.6], ironD: ['#26282a', 0.5, 0.5], croco: ['#2b5a47', 0.38, 0.1],
   steelB: ['#b9bfc2', 0.28, 0.9], marble: ['#cfc8b8', 0.7, 0, 2], sandstone: ['#a89c84', 0.85, 0, 2], jura: ['#dcc698', 0.82, 0], juraD: ['#d3b480', 0.82, 0], larch: ['#fff0d2', 0.7, 0, 1], paleWood: ['#d6c8b0', 0.78, 0],
   pRed: ['#b5302a', 0.45, 0], pYellow: ['#e3b326', 0.45, 0], pBlue: ['#2f6da8', 0.45, 0], pGreen: ['#4c8a4a', 0.45, 0], pPink: ['#c9698f', 0.45, 0],
@@ -58,23 +60,6 @@ function person(k, mat, { at = [0, 0, 0], size = 1, hip = [0, 0.94, 0], chest = 
   }
   if (robe) limb(k, mat, P([hip[0], hip[1] * (1 - robe) + 0.01, hip[2]]), P([hip[0], hip[1] + 0.12, hip[2]]), R(0.27), R(0.16), 14);
 }
-/** A horse 1.6 m at the withers, 2.4 m long; feet: four points, rear: how far it rises on its hind legs (rad) */
-function horse(k, mat, { at = [0, 0, 0], feet, tilt = 0, size = 1 }) {
-  const c = Math.cos(tilt), s = Math.sin(tilt);
-  const T = ([x, y, z]) => { const yy = y - 1.2, r = [x, 1.2 + yy * c - z * s, yy * s + z * c]; return r.map((v, i) => at[i] + v * size); };
-  const F = (p) => p.map((v, i) => at[i] + v * size);
-  blob(k, mat, T([0, 1.25, 0.05]), [0.29 * size, 0.33 * size, 0.78 * size], { rx: tilt, n: 16 });
-  blob(k, mat, T([0, 1.3, 0.55]), [0.3 * size, 0.33 * size, 0.38 * size], { rx: tilt });
-  limb(k, mat, T([0, 1.38, -0.55]), T([0, 1.98, -1.02]), 0.25 * size, 0.13 * size, 10);
-  limb(k, mat, T([0, 2.05, -0.98]), T([0, 1.78, -1.5]), 0.14 * size, 0.07 * size, 8);
-  for (const x of [-0.06, 0.06]) limb(k, mat, T([x, 2.1, -0.98]), T([x, 2.25, -0.98]), 0.035 * size, 0.008 * size, 5);
-  limb(k, mat, T([0, 1.45, 0.85]), T([0, 1.1, 1.2]), 0.07 * size, 0.09 * size); limb(k, mat, T([0, 1.1, 1.2]), T([0, 0.6, 1.25]), 0.09 * size, 0.02 * size);
-  const top = [[0.15, 1.05, -0.5], [-0.15, 1.05, -0.5], [0.16, 1.1, 0.6], [-0.16, 1.1, 0.6]];
-  feet.forEach((f, i) => {
-    const a = T(top[i]), b = F(f), hind = i > 1, knee = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + (hind ? 0.12 : -0.06) * size];
-    bend(k, mat, [[...a, 0.13 * size], [...knee, 0.06 * size], [...b, 0.045 * size]], { sides: 7, rings: 3 }); limb(k, mat, b, [b[0], b[1] - 0.07 * size, b[2] - 0.02], 0.055 * size, 0.07 * size, 6);
-  });
-}
 const block = (k, mat, w, h, d, y0 = 0, x = 0, z = 0, r = 0.02) => k.box(mat, w, h, d, x, y0 + h / 2, z, { r });
 /** foundation: runs on below the ground, so a plinth on a slope has no gap */
 const foot = (k, mat, w, d, h = 0.1) => k.box(mat, w, h + 0.5, d, 0, (h - 0.5) / 2, 0);
@@ -98,7 +83,7 @@ function chessSet(k) { // a game under way, taken pieces beside the board
     const mat = c === c.toUpperCase() ? 'pieceW' : 'pieceB', t = c.toUpperCase();
     if (!k.hi) { k.cyl(mat, 0.05, 0.12, t === 'P' ? 0.42 : 0.6, x, (t === 'P' ? 0.42 : 0.6) / 2, z, 16); return; }
     const outline = PIECE[t === 'N' ? 'R' : t].map(([r, y]) => [r, t === 'N' ? y * 0.45 : y]);
-    k.add(new THREE.LatheGeometry(outline.map(([r, y]) => new THREE.Vector2(r, y)), t === 'P' ? 8 : 10).translate(x, 0.015, z), mat);
+    k.add(new THREE.LatheGeometry(outline.map(([r, y]) => new THREE.Vector2(r, y)), t === 'P' ? 7 : 8).translate(x, 0.015, z), mat);
     if (t === 'N') { const s = mat === 'pieceW' ? 1 : -1; limb(k, mat, [x, 0.15, z + 0.03 * s], [x, 0.44, z], 0.09, 0.06, 6); limb(k, mat, [x, 0.45, z + 0.03 * s], [x, 0.36, z - 0.15 * s], 0.065, 0.035, 6); }
     if (t === 'K') { k.box(mat, 0.03, 0.12, 0.03, x, 0.74, z); k.box(mat, 0.09, 0.03, 0.03, x, 0.75, z); }
   };
@@ -141,7 +126,7 @@ function corolla(k) {
   const N = k.hi ? 16 : 8, S = k.hi ? 9 : 4;
   for (let i = 0; i < N; i++) for (const s of [-1, 1]) {
     const at = (t) => { const [r, y] = onFunnel(t), a = (i / N) * TAU + s * t * t * 1.18; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
-    if (k.hi) k.tube('petalW', Array.from({ length: S + 1 }, (_, j) => at(j / S)), 0.015, 7, 3); else for (let j = 1; j < S; j++) k.bar('petalW', at(j / S), at((j + 1) / S), 0.03, 4);
+    if (k.hi) k.tube('petalW', Array.from({ length: S + 1 }, (_, j) => at(j / S)), 0.015, 5, 3); else for (let j = 1; j < S; j++) k.bar('petalW', at(j / S), at((j + 1) / S), 0.03, 4);
   }
   // leaves on both faces of it, thick over the tub, thinner towards the rim
   const n = k.hi ? 900 : 300, size = k.hi ? 0.136 : 0.22, pos = [], other = [];
@@ -289,54 +274,11 @@ function turned(k, ry, dx = 0, dy = 0, dz = 0) {
     cyl: (mat, a, b, h, x, y, z, n = 12) => add(new THREE.CylinderGeometry(a, b, h, seg(n)).translate(x, y, z), mat),
     box: (mat, w, h, d, x, y, z, { rx = 0, ry: r = 0, rz = 0 } = {}) => add(new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateY(r).rotateZ(rz).translate(x, y, z), mat) };
 }
-function seatedScholar(k) {
-  foot(k, 'stoneD', 2.5, 2.3, 0.3); block(k, 'sandstone', 2.0, 0.35, 1.85, 0.28); block(k, 'sandstone', 1.5, 1.35, 1.4, 0.6); block(k, 'sandstone', 1.8, 0.2, 1.7, 1.9);
-  block(k, 'marble', 0.85, 0.75, 0.7, 2.1, 0, 0.25); block(k, 'marble', 0.85, 0.85, 0.16, 2.8, 0, 0.55);
-  person(k, 'marble', { at: [0, 2.05, 0.05], size: 1.35, hip: [0, 0.66, 0.05], chest: [0, 1.1, 0.02], fr: [0.14, 0.08, -0.42], fl: [-0.12, 0.08, -0.32], kr: [0.14, 0.62, -0.42], kl: [-0.13, 0.62, -0.38], hr: [0.2, 0.75, -0.35], hl: [-0.12, 1.25, -0.2] });
-}
-function standingStatesman(k) {
-  foot(k, 'stoneD', 2.05, 1.9, 0.2); block(k, 'marble', 1.75, 0.35, 1.6, 0.18); block(k, 'marble', 1.3, 1.35, 1.2, 0.5); block(k, 'marble', 1.55, 0.2, 1.45, 1.82);
-  person(k, 'patina', { at: [-0.1, 2.0, 0], size: 1.58, robe: 0.62, hr: [0.34, 0.95, -0.12], hl: [-0.24, 0.98, -0.2] });
-  block(k, 'patina', 0.4, 1.1, 0.4, 2.0, 0.48, 0.12);
-}
-function majorMonument(k) { // against the castle wall
-  foot(k, 'stoneD', 4.6, 1.7, 0.3); block(k, 'marble', 3.8, 0.4, 1.4, 0.28); block(k, 'marble', 2.6, 5.0, 0.5, 0.6, 0, 0.42); block(k, 'marble', 2.95, 0.3, 0.65, 5.5, 0, 0.4); block(k, 'marble', 1.3, 1.3, 0.9, 0.6, 0, -0.15);
-  person(k, 'marble', { at: [0, 1.9, -0.15], size: 1.55, robe: 0.4, hr: [0.36, 1.15, -0.25], hl: [-0.34, 0.8, 0] }); for (const x of [-1.6, 1.6]) block(k, 'marble', 0.5, 0.9, 0.5, 0.6, x);
-}
-function ladyOnDrum(k) {
-  k.cyl('stoneD', 1.45, 1.5, 0.8, 0, -0.12, 0, 32); k.cyl('stone', 1.12, 1.16, 1.9, 0, 1.2, 0, 32); k.cyl('stone', 1.24, 1.24, 0.14, 0, 2.18, 0, 32);
-  person(k, 'marble', { at: [0, 2.24, 0], size: 0.68, robe: 0.98, hr: [0.12, 1.2, -0.24], hl: [-0.12, 1.2, -0.24] });
-}
-function lionOnBlock(k) { // head towards -z, on the cheek wall of a flight of steps
-  foot(k, 'stoneD', 1.55, 4.65, 0.25); block(k, 'marble', 1.35, 1.5, 4.45, 0.2); block(k, 'marble', 1.5, 0.16, 4.6, 1.68);
-  const m = 'marble', y = 1.84;
-  blob(k, m, [0, y + 0.5, 0.25], [0.36, 0.42, 0.95], { n: 14 }); blob(k, m, [0, y + 0.52, 0.85], [0.42, 0.44, 0.45]); blob(k, m, [0, y + 0.85, -0.7], [0.42, 0.5, 0.4], { n: 14 }); blob(k, m, [0, y + 0.95, -1.05], [0.23, 0.25, 0.26]); blob(k, m, [0, y + 0.86, -1.27], [0.13, 0.12, 0.13]);
-  for (const s of [-1, 1]) { limb(k, m, [s * 0.26, y + 0.3, -0.55], [s * 0.27, y + 0.1, -1.55], 0.14, 0.1); blob(k, m, [s * 0.27, y + 0.09, -1.62], [0.13, 0.09, 0.16]); limb(k, m, [s * 0.42, y + 0.25, 0.95], [s * 0.45, y + 0.1, 0.35], 0.16, 0.1); }
-  k.tube(m, [[0.1, y + 0.3, 1.25], [0.45, y + 0.12, 1.4], [0.6, y + 0.1, 0.9]], 0.05, 10, 6);
-}
-function kneelingBather(k) { foot(k, 'sandstone', 0.85, 0.9, 0.05); block(k, 'sandstone', 0.75, 0.95, 0.8); person(k, 'sandstone', { at: [0, 0.95, 0], hip: [0, 0.34, 0.12], chest: [0.02, 0.72, 0.05], kr: [0.14, 0.42, -0.3], kl: [-0.14, 0.08, -0.32], fr: [0.14, 0.06, -0.18], fl: [-0.12, 0.06, 0.3], hr: [0.1, 1.12, 0.06], hl: [-0.24, 0.3, -0.2], er: [0.36, 0.95, 0.02], size: 0.95 }); }
 /** a woman lying on her side along x, head at -x */
 function lying(k, mat, y, fat, s = 1) {
   person(k, mat, { at: [0, y, 0], size: s, fat, hip: [0.12, 0.17, 0], chest: [-0.38, 0.42, 0], head: [-0.62, 0.72, -0.04], hr: [-0.05, 0.42, -0.2], er: [-0.25, 0.34, -0.28], hl: [-0.72, 0.06, 0.08], el: [-0.75, 0.32, 0.05], kr: [0.5, 0.62, -0.06], kl: [0.52, 0.12, -0.16], fr: [0.78, 0.1, -0.04], fl: [0.95, 0.07, -0.1] });
 }
-function recliningWoman(k) { foot(k, 'sandstone', 2.1, 1.05, 0.08); block(k, 'sandstone', 2, 0.7, 0.95); lying(k, 'sandstone', 0.7, 1.05, 1.02); }
 function voluptuousWoman(k) { foot(k, 'stoneD', 2.3, 1.3, 0.28); lying(k, 'bronzeD', 0.42, 1.75, 1.25); }
-function cyclists(k) { // two riders side by side
-  foot(k, 'stoneD', 1.0, 2.3, 0.1);
-  for (const [x, z] of [[-0.26, 0.22], [0.26, -0.22]]) {
-    for (const w of [-0.52, 0.52]) k.add(new THREE.TorusGeometry(0.4, 0.022, k.hi ? 6 : 3, k.hi ? 28 : 10).rotateY(Math.PI / 2).translate(x, 0.52, z + w), 'bronzeD');
-    for (const [a, b] of [[[0, 0.4, 0.05], [0, 0.95, 0.2]], [[0, 0.95, 0.2], [0, 0.9, -0.35]], [[0, 0.4, 0.05], [0, 0.9, -0.35]], [[0, 0.4, 0.05], [0, 0.52, 0.52]], [[0, 0.95, 0.2], [0, 0.52, 0.52]], [[0, 0.95, -0.36], [0, 0.52, -0.52]]]) k.bar('bronzeD', a.map((v, i) => v + [x, 0, z][i]), b.map((v, i) => v + [x, 0, z][i]), 0.018, 6);
-    person(k, 'bronzeD', { at: [x, 0.1, z], hip: [0, 1.02, 0.22], chest: [0, 1.3, -0.12], head: [0, 1.48, -0.4], hr: [0.16, 0.82, -0.46], hl: [-0.16, 0.82, -0.46], fr: [0.1, 0.18, 0.02], fl: [-0.1, 0.5, 0.05], kr: [0.12, 0.6, -0.12], kl: [-0.12, 0.9, -0.16] });
-  }
-}
-const athletePlinth = (k) => { foot(k, 'stoneD', 0.85, 0.95, 0.06); block(k, 'stone', 0.75, 0.3, 0.85); };
-function runner(k) { athletePlinth(k); person(k, 'bronzeD', { at: [0, 0.3, 0], hip: [0, 0.96, 0], chest: [0, 1.36, -0.08], hr: [0.24, 1.2, -0.38], hl: [-0.28, 1.02, 0.3], er: [0.3, 1.1, -0.05], el: [-0.32, 1.2, 0.28], fr: [0.1, 0.42, 0.62], kr: [0.1, 0.56, 0.1], fl: [-0.1, 0.06, -0.12], kl: [-0.1, 0.56, -0.2] }); }
-function athlete(k) { athletePlinth(k); person(k, 'bronzeD', { at: [0, 0.3, 0], hr: [0.24, 1.55, -0.1], er: [0.42, 1.38, -0.05], hl: [-0.36, 0.86, 0], fr: [0.16, 0.06, -0.12], fl: [-0.1, 0.06, 0.12] }); }
-function standingGentleman(k) { foot(k, 'stoneD', 0.95, 0.95, 0.05); block(k, 'stone', 0.85, 0.25, 0.85); person(k, 'bronzeD', { at: [0, 0.25, 0], robe: 0.5, hr: [0.24, 0.95, -0.2], hl: [-0.2, 0.98, -0.2] }); }
-function gymnast(k) { // a bridge, backwards
-  foot(k, 'stoneD', 2, 0.5, 0.08); person(k, 'steelB', { at: [0, 0.06, 0], hip: [0.1, 0.98, 0], chest: [-0.34, 0.85, 0], head: [-0.62, 0.55, 0], hr: [-0.82, 0.05, 0.12], hl: [-0.82, 0.05, -0.12], er: [-0.72, 0.4, 0.14], el: [-0.72, 0.4, -0.14], fr: [0.78, 0.06, 0.1], fl: [0.78, 0.06, -0.1], kr: [0.62, 0.6, 0.1], kl: [0.62, 0.6, -0.1] });
-}
-function jumpingHorse(k) { foot(k, 'stoneD', 0.6, 2.2, 0.15); horse(k, 'bronzeD', { at: [0, 0.18, 0.1], size: 0.85, tilt: 0.28, feet: [[0.14, 0.95, -1.05], [-0.14, 1.05, -0.95], [0.16, 0.05, 1.0], [-0.16, 0.05, 0.85]] }); }
 function totemPole(k) { // carved cedar with a pair of wings
   k.cyl('larch', 0.36, 0.42, 6.2, 0, 2.7, 0, 18);
   const C = ['ironD', 'pRed', 'patina']; for (let i = 0; i < 5; i++) { const y = 0.5 + i * 1.08; blob(k, C[i % 3], [0, y + 0.55, -0.24], [0.33, 0.3, 0.22]); blob(k, C[(i + 1) % 3], [0, y + 0.15, -0.36], [0.24, 0.09, 0.14]); for (const s of [-1, 1]) { blob(k, 'white', [s * 0.15, y + 0.66, -0.41], [0.07, 0.06, 0.05], { n: 8 }); blob(k, 'ironD', [s * 0.15, y + 0.66, -0.45], [0.035, 0.035, 0.03], { n: 6 }); } }
@@ -347,15 +289,9 @@ function heavyTorso(k) {
   blob(k, m, [-0.85, 1.7, 0], [0.75, 1.25, 0.7], { rz: 0.18, n: 18 }); blob(k, m, [0.85, 1.75, 0.1], [0.78, 1.3, 0.72], { rz: -0.2, n: 18 }); blob(k, m, [0, 2.3, 0], [0.7, 0.8, 0.75]);
   k.box(m, 3.3, 0.55, 1.9, 0, 3.85, 0, { r: 0.18 }); blob(k, m, [-1.1, 3.3, 0], [0.65, 0.6, 0.8]); blob(k, m, [1.1, 3.3, 0], [0.65, 0.6, 0.8]);
 }
-function footballers(k) { // round and painted
-  const F = (x, c1, c2, o) => { const at = [x, 0.05, 0]; person(k, c1, { at, fat: 1.55, size: 1.05, ...o }); k.cyl(c2, 0.31, 0.36, 0.34, x + (o.hip?.[0] ?? 0), 0.95, o.hip?.[2] ?? 0, 16); for (let i = 0; i < 3; i++) k.cyl(['pYellow', 'white', 'pPink'][i], 0.33, 0.33, 0.07, x + (o.chest?.[0] ?? 0) * 0.9, 1.2 + i * 0.12, 0, 16); };
-  F(-1.1, 'ironD', 'pRed', { hr: [0.75, 1.5, 0], hl: [-0.55, 1.5, 0], fr: [0.75, 0.5, 0], fl: [-0.1, 0.06, 0], kr: [0.45, 0.85, 0] }); F(0.75, 'pGreen', 'pBlue', { hr: [0.6, 1.7, 0], hl: [-0.5, 1.1, 0], fr: [0.2, 0.06, 0.1], fl: [-0.6, 0.35, 0], kl: [-0.4, 0.75, 0] });
-  k.ball('white', 0.17, 1.75, 0.28, 0, 14); k.cyl('stoneD', 1.9, 1.9, 0.5, 0, -0.2, 0, 24);
-}
-function tallPlayers(k) { foot(k, 'stoneD', 2.6, 0.95, 0.2); ['pBlue', 'pRed', 'white', 'pBlue', 'pYellow'].forEach((c, i) => person(k, c, { at: [-0.95 + i * 0.48, 0.2, (i % 2) * 0.2 - 0.1], size: 1.35, fat: 0.95, hr: [0.12, 2.05 - (i % 3) * 0.12, -0.06], hl: [-0.12, 1.98 - ((i + 1) % 3) * 0.14, -0.06], er: [0.22, 1.7, 0], el: [-0.22, 1.7, 0] })); k.ball('pRed', 0.16, 0.05, 3.15, -0.05, 14); }
 function mosaicSnake(k) { // a coil on the ground, the body rising to a bow overhead; a mosaic of small bright tiles
   const P = [[1.9, 0.3, 0.55], [1.3, 0.32, 1.1], [0.3, 0.33, 1.1], [-0.55, 0.34, 0.5], [-0.35, 0.35, -0.5], [0.5, 0.35, -1.05], [1.4, 0.35, -0.8], [1.55, 0.36, 0.05], [0.7, 0.42, 0.35], [-0.6, 0.55, 0.1], [-1.55, 1.0, 0], [-1.85, 1.6, -0.05], [-1.35, 2.12, -0.1], [-0.4, 2.2, -0.15], [0.35, 1.95, -0.2]];
-  const curve = new THREE.CatmullRomCurve3(P.map(V)), n = k.hi ? 90 : 26, m = k.hi ? 14 : 6, C = ['pRed', 'pBlue', 'pGreen', 'pYellow', 'pPink', 'white'], at = [];
+  const curve = new THREE.CatmullRomCurve3(P.map(V)), n = k.hi ? 72 : 26, m = k.hi ? 12 : 6, C = ['pRed', 'pBlue', 'pGreen', 'pYellow', 'pPink', 'white'], at = [];
   for (let i = 0; i <= n; i++) { const t = i / n, c = curve.getPoint(t), T = curve.getTangent(t), S = new THREE.Vector3(0, 1, 0).cross(T).normalize(), U = T.clone().cross(S), r = 0.31 * Math.min(1, 0.25 + t * 5) * (t > 0.93 ? 1.15 : 1); at.push(Array.from({ length: m }, (_, j) => { const a = (j / m) * TAU; return c.clone().addScaledVector(S, Math.cos(a) * r).addScaledVector(U, Math.sin(a) * r).toArray(); })); }
   const pos = C.map(() => []); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const j2 = (j + 1) % m, [a, b, c, d] = [at[i][j], at[i][j2], at[i + 1][j], at[i + 1][j2]]; pos[(((i * 7 + j * 13) ^ (i * j)) % 6 + 6) % 6].push(...a, ...b, ...c, ...c, ...b, ...d); }
   pos.forEach((p, i) => { if (!p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); g.computeVertexNormals(); k.add(g, C[i]); });
@@ -371,7 +307,7 @@ function wireRock(k) { // a faceted shell of wire mesh on three legs
   const top = [0, 9.8, -0.4], R1 = [], R2 = []; for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU, w = 1 + 0.12 * Math.sin(i * 2.7); R1.push([Math.cos(a + 0.3) * 3.3 * w, 8.9 - 0.4 * Math.sin(i * 1.9), Math.sin(a + 0.3) * 3.3 * w]); R2.push([Math.cos(a) * 5.7 * w, 6.9 - 0.8 * Math.sin(i * 2.3), Math.sin(a) * 5.7 * w]); }
   const low = [[-1.6, 4.4, -1.2], [1.6, 4.4, -1.2], [0, 4.2, 1.8]], tri = [];
   for (let i = 0; i < 7; i++) { const j = (i + 1) % 7; tri.push([top, R1[i], R1[j]], [R1[i], R2[i], R1[j]], [R1[j], R2[i], R2[j]]); const q = low[Math.floor((i * 3) / 7 + 1) % 3]; tri.push([R2[i], q, R2[j]]); }
-  const n = k.hi ? 7 : 2, L = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const n = k.hi ? 6 : 2, L = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   for (const [a, b, c] of tri) { k.bar('steel', a, b, 0.045, 5); k.bar('steel', b, c, 0.045, 5); for (let i = 1; i < n; i++) { k.bar('galv', L(a, b, i / n), L(a, c, i / n), 0.012, 3); k.bar('galv', L(b, a, i / n), L(b, c, i / n), 0.012, 3); } }
   for (const p of low) limb(k, 'steel', [p[0], -0.4, p[2]], p, 0.13, 0.1, 10);
 }
@@ -403,7 +339,6 @@ function countdownClock(k) { // three steps of concrete, blocks of yellow limest
 function discMast(k) { k.cyl('ironD', 0.04, 0.06, 5.1, 0, 2.35, 0, 10); k.cyl('patina', 0.42, 0.42, 0.06, 0, 4.92, 0, 24); }
 function bronzeWing(k) { foot(k, 'stoneD', 1.6, 0.9, 0.15); limb(k, 'bronzeD', [-0.35, 0.1, 0], [-0.25, 3.5, 0], 0.13, 0.09); limb(k, 'bronzeD', [0.45, 0.1, 0], [0.3, 3.7, 0], 0.13, 0.09); blob(k, 'bronzeD', [0, 3.72, 0], [1.2, 0.17, 0.68], { rz: 0.2, n: 16 }); blob(k, 'bronzeD', [0.05, 2.4, 0], [0.42, 0.55, 0.22]); }
 function bronzeColumn(k) { foot(k, 'stoneD', 1.4, 0.95, 0.12); limb(k, 'bronzeD', [-0.3, 0.1, 0], [0.05, 1.5, 0], 0.32, 0.18, 14); limb(k, 'bronzeD', [0.35, 0.1, 0], [0.05, 1.5, 0], 0.28, 0.18, 14); blob(k, 'bronzeD', [0.05, 2.1, 0], [0.42, 0.85, 0.3], { rz: -0.15, n: 16 }); blob(k, 'bronzeD', [0.28, 2.65, 0], [0.4, 0.2, 0.26], { rz: 0.4 }); }
-function frog(k) { block(k, 'stoneD', 0.95, 0.4, 0.95, -0.25); blob(k, 'patina', [0, 0.42, 0.08], [0.4, 0.33, 0.45], { rx: 0.35, n: 16 }); blob(k, 'patina', [0, 0.65, -0.28], [0.32, 0.18, 0.24]); for (const s of [-1, 1]) { blob(k, 'pGreen', [s * 0.18, 0.84, -0.28], [0.1, 0.1, 0.1]); blob(k, 'patina', [s * 0.42, 0.28, 0.22], [0.15, 0.13, 0.32]); limb(k, 'patina', [s * 0.26, 0.45, -0.25], [s * 0.32, 0.17, -0.42], 0.09, 0.07); } }
 function flameBowl(k) {
   k.lathe('stone', [[2.7, -0.4], [2.7, 0.18], [2.5, 0.2], [0.6, 0.3]], 40); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; k.bar('ironD', [Math.cos(a) * 2.62, 0.1, Math.sin(a) * 2.62], [Math.cos(a) * 2.62, 0.95, Math.sin(a) * 2.62], 0.014, 5); }
   k.add(new THREE.TorusGeometry(2.62, 0.018, k.hi ? 6 : 3, k.hi ? 40 : 14).rotateX(Math.PI / 2).translate(0, 0.95, 0), 'ironD');
@@ -417,7 +352,5 @@ function flagMast(k) {
 function stele(k) { foot(k, 'stoneD', 1.05, 0.5, 0.1); block(k, 'marble', 0.85, 1.55, 0.26, 0.08, 0, 0, 0.04); k.box('bronzeD', 0.5, 0.55, 0.012, 0, 1.0, -0.135); }
 function stoneBall(k) { k.ball('stoneD', 0.425, 0, 0.4, 0, 20); }
 
-export const PARK_MODELS = { ...QUAY_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
-  hillSlide, maypole, parallelBars, highBar, wallBars, infoBoard, binoculars, bookBooth, flowerClock, generalOnHorse, archerAndSon: guillaumeTell, seatedScholar, standingStatesman, majorMonument,
-  gratefulWoman, ladyOnDrum, lionOnBlock, kneelingBather, recliningWoman, voluptuousWoman, cyclists, runner, athlete, standingGentleman, gymnast, jumpingHorse, totemPole, heavyTorso, footballers,
-  tallPlayers, mosaicSnake, greenEngine, wireRock, steelStar, windArc, countdownClock, discMast, bronzeWing, bronzeColumn, frog, flameBowl, flagMast, stele, stoneBall };
+export const PARK_MODELS = { ...STATUES, ...QUAY_MODELS, ...STREET_MODELS, chessBoard, chessSet, pingPong, picnicTable, boulesFrame, seatWall, yardGate, yardWall, roundSeat, corolla, swing, nestSwing, playTower, climbNet, slide, springRider, seesaw, roundabout, playHouse, beams, sandpit,
+  hillSlide, maypole, parallelBars, highBar, wallBars, infoBoard, binoculars, bookBooth, flowerClock, generalOnHorse, archerAndSon: guillaumeTell,   gratefulWoman, voluptuousWoman, totemPole, heavyTorso,   mosaicSnake, greenEngine, wireRock, steelStar, windArc, countdownClock, discMast, bronzeWing, bronzeColumn, flameBowl, flagMast, stele, stoneBall };

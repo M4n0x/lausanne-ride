@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { parseParked, parseLines, TYPES, BUS_SECTIONS, isBus } from '../src/world/traffic/format.js';
 import { createTraffic } from '../src/world/traffic/sim.js';
 import { carBox, boxGap, buildRules, createChecker, validateParked, violations, createCarIndex, GAP_CARS } from '../src/world/traffic/placement.js';
-import { loadPlacementEnv, readJSON } from '../pipeline/traffic/placement-env.mjs';
+import { loadPlacementEnv, readJSON, surfaceCheck, BAY_SURFACE } from '../pipeline/traffic/placement-env.mjs';
 
 const env = await loadPlacementEnv({ slack: true });
 const PARKED = parseParked(readJSON('public/data/traffic/parked.json'));
@@ -46,8 +46,19 @@ test('placement: rules on a synthetic street (lane, kerb alignment, car gaps)', 
   for (const c of res.cars) { assert.ok(idx.gap(c) >= GAP_CARS, 'cars ≥ 0.5 m apart'); idx.add(c); }
 });
 
+test('placement: a car in a painted bay stands as steep as the bay, no wheel in the air', () => {
+  const on = (h, lim) => surfaceCheck({ x: 0, z: 0, heading: 0, type: 0 }, (x, z) => 500 + h(x, z), null, 372, lim);
+  const across = (x) => 0.08 * x, along = (x, z) => 0.15 * z;
+  assert.equal(on(across), 'slope', 'at the kerb: 4 % across at most');
+  assert.equal(on(along), 'slope', 'at the kerb: 12 % along at most');
+  assert.equal(on(across, BAY_SURFACE), null, 'in a bay on 8 % across');
+  assert.equal(on(along, BAY_SURFACE), null, 'in a bay on 15 % along');
+  assert.equal(on((x) => 0.14 * x, BAY_SURFACE), 'slope', 'too steep for a bay as well');
+  assert.equal(on((x, z) => (x > 0 && z > 0 ? -0.24 : 0), BAY_SURFACE), 'slope', 'one wheel over a hole');
+});
+
 test('placement: shipped parked cars pass every rule', () => {
-  assert.ok(PARKED.length > 650, `${PARKED.length} parked cars (in the map bounds; kerb, asphalt and 4 % / 12 % slope rules)`);
+  assert.ok(PARKED.length > 650, `${PARKED.length} parked cars (in the map bounds; kerb, asphalt and slope rules)`);
   assert.ok(env.obstacles.n > 50000, `${env.obstacles.n} obstacles`);
   const v = violations(PARKED, env.check);
   const by = {};

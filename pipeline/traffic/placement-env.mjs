@@ -92,7 +92,7 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
     if (k === 'straddle' || (k === 'behind' && !inPark)) return 'kerb';
     if (!inPark && offAsphalt(c, onRoad, pavedLot) > (slack ? 0.25 : 0.15)) return 'pavement';
     if (land && !inPark && lawnFraction(c, land) > (slack ? 0.3 : 0.2)) return 'lawn';
-    return surfaceCheck(c, heightAt, mask, lake, lim);
+    return surfaceCheck(c, heightAt, mask, lake, c.bay ? { ...lim, ...BAY_SURFACE } : lim);
   });
   /** a parked car off the drawn asphalt (in an OSM parking area): the traffic layer paves a bay under it */
   const needsBay = (c) => !c.bay && offAsphalt(c, onRoad, pavedLot) > 0.05;
@@ -100,13 +100,15 @@ export async function loadPlacementEnv({ obstacles: withObstacles = true, slack 
 }
 
 export const MAX_CROSS_SLOPE = 0.04, MAX_ALONG_SLOPE = 0.12, MAX_GRASS = 0.2, BODY_CLEAR = 0.1;
+/** A car in a painted, measured bay stands as steep as the bay is (many are, in this city); no wheel may hang or sink by more than `warp` m. */
+export const BAY_SURFACE = { cross: 0.1, along: 0.18, warp: 0.05 };
 
 /**
  * Surface under a parked car: paved (≤ 20 % of the footprint on the grass layer's lawn mask), level enough across
  * the car (≤ 4 %) and along it (≤ 12 %; QA oldtown-w11-16), and no ground bump reaching the body between the wheels (the layer seats
  * the car on its four wheel contacts). Returns a reason or null.
  */
-export function surfaceCheck(c, heightAt, mask, lake, { cross = MAX_CROSS_SLOPE, along = MAX_ALONG_SLOPE, clear = BODY_CLEAR, grass: maxGrass = MAX_GRASS } = {}) {
+export function surfaceCheck(c, heightAt, mask, lake, { cross = MAX_CROSS_SLOPE, along = MAX_ALONG_SLOPE, clear = BODY_CLEAR, grass: maxGrass = MAX_GRASS, warp = Infinity } = {}) {
   const T = TYPES[c.type] ?? TYPES[0];
   const dx = Math.sin(c.heading), dz = -Math.cos(c.heading), rx = -dz, rz = dx;
   const at = (f, r) => heightAt(c.x + dx * f + rx * r, c.z + dz * f + rz * r);
@@ -114,6 +116,7 @@ export function surfaceCheck(c, heightAt, mask, lake, { cross = MAX_CROSS_SLOPE,
   if (Math.min(fl, fr, rl, rr) < lake + 0.15) return 'water';
   if (Math.abs((fl + rl) - (fr + rr)) / 2 / T.T > cross) return 'slope';
   if (Math.abs((fl + fr) - (rl + rr)) / 2 / T.WB > along) return 'slope';
+  if (Math.abs((fl + rr) - (fr + rl)) / 4 > warp) return 'slope';
   let grass = 0, n = 0;
   const hl = T.L / 2, hw = T.W / 2;
   for (let i = 0; i <= 6; i++) {

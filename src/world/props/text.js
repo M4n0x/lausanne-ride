@@ -3,12 +3,13 @@
 // Reference: Lausanne plates are blue enamel, white condensed serif capitals, white rim (reports/props/ref).
 import * as THREE from 'three';
 import { SHELTER } from './format.js';
+import { PARK } from './parks.js';
 
 const W = 2048, H = 4096;
 // cell sizes in the atlas; the drawing functions work at DRAW size and are scaled down
-const DRAW = { plate: [192, 88], flag: [96, 512], sign: [256, 256], band: [448, 72], times: [192, 296], banner: [96, 512] };
+const DRAW = { plate: [192, 88], flag: [96, 512], sign: [256, 256], band: [448, 72], times: [192, 296], banner: [96, 512], board: [192, 192], wide: [192, 80], tall: [192, 260] };
 const PLATE = [168, 77], FLAG = [64, 340], SIGN = 200;
-const BAND = [252, 40], TIMES = [80, 124], BANNER = [32, 170];
+const BAND = [252, 40], TIMES = [80, 124], BANNER = [32, 170], BOARD = { board: [96, 96], wide: [96, 40], tall: [128, 172] };
 export const SIGN_KINDS = 9; // one-way, no entry, pedestrian, zone 30, parking, give way, priority, stop, meeting zone
 
 const BLUE = '#1b4fb4', RED = '#c8101a', WHITE = '#f4f4f0';
@@ -99,6 +100,18 @@ function drawBanner(g, spec) { // white lettering for wine cloth, navy for white
   g.restore();
 }
 
+/** Boards of the small things: TAXI, WC, Mobility (plain letters, no logo), P|name of the car park|highest car. */
+const boardCell = (t) => (t === 'TAXI' ? `wide:${t}` : t.startsWith('P|') ? `tall:${t}` : `board:${t}`);
+function drawBoard(g, [w, h], t) {
+  const [head, name, top] = t.split('|');
+  g.fillStyle = { TAXI: '#f3c21a', Mobility: '#c4161c' }[head] ?? BLUE; g.fillRect(0, 0, w, h);
+  if (head !== 'P') { text(g, head, w / 2, h / 2 + 3, { TAXI: 66, WC: 104 }[head] ?? 42, w - 20, head === 'TAXI' ? '#16181d' : WHITE); return; }
+  text(g, 'P', w / 2, 74, 138, w, WHITE); text(g, name, w / 2, 172, 36, w - 14, WHITE);
+  if (!top) return;
+  g.fillStyle = RED; g.beginPath(); g.arc(w / 2, 224, 32, 0, 7); g.fill(); g.fillStyle = WHITE; g.beginPath(); g.arc(w / 2, 224, 25, 0, 7); g.fill();
+  text(g, `${top} m`, w / 2, 225, 17, 46, '#16181d');
+}
+
 /** The stop a shelter belongs to (nearest within 30 m). */
 export function shelterStop(data, shelter) {
   let best = null, d = 30;
@@ -166,6 +179,8 @@ export function layout(data) {
   grid([...new Set(at.map((s) => `band:${s.name}`))], BAND);
   grid([...new Set(at.map((s) => `times:${s.lines}`))], TIMES);
   grid(['banner:LAUSANNE', 'banner:OUCHY', 'banner:OUCHY:dark'], BANNER);
+  const boards = [...new Set((data.park || []).filter((p) => p.text).map((p) => boardCell(p.text)))];
+  for (const k of ['tall', 'board', 'wide']) grid(boards.filter((b) => b.startsWith(`${k}:`)), BOARD[k]);
   grid(plateNames.map((n) => `plate:${n}`), PLATE);
   return { cells, height: y, plateNames, flags };
 }
@@ -186,6 +201,7 @@ export function createText(data, ground) {
     else if (kind === 'band') drawBand(g, rest);
     else if (kind === 'times') drawTimes(g, rest);
     else if (kind === 'banner') drawBanner(g, rest);
+    else if (BOARD[kind]) drawBoard(g, DRAW[kind], rest);
     else { g.fillStyle = '#8a8f91'; g.fillRect(0, 0, c.w, c.h); }
     g.restore();
   }
@@ -217,6 +233,11 @@ export function createText(data, ground) {
     if (!stop) continue;
     quad(s, `band:${stop.name}`, 1.68, 0.27, 0, 2.27, -SHELTER.depth / 2 - 0.13);
     quad(s, `times:${stop.lines}`, 0.56, 0.86, SHELTER.width / 2 - 0.45, 1.35, SHELTER.depth / 2 - 0.083);
+  }
+  for (const p of (data.park || []).filter((q) => q.text)) {
+    const [w, h, y, z, both] = PARK[p.kind].t;
+    quad(p, boardCell(p.text), w, h, 0, y, z);
+    if (both) quad(p, boardCell(p.text), w, h, 0, y, -z, Math.PI);
   }
   data.flags.forEach((f, i) => {
     const key = f.red ? 'banner:OUCHY' : i % 2 ? 'banner:OUCHY:dark' : 'banner:LAUSANNE';

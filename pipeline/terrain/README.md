@@ -385,6 +385,7 @@ Beside walls and stairs a corner of the 2 m grid could stand on the wrong level 
 `path_levels.py <folder with pts.npy, cls.npy, off.npy>` (about a minute). Without `--add` it starts from nothing, so the ground must then have been built with an empty list. A corner stays only if every way,
 ridden with the game's own height function (`tools/way-audit.mjs`), is at least as even as before. `test/through.test.js` checks the result.
 About 250 of the `hand` entries hold corners that flipped between two levels from one rebuild to the next (any small change to a wall was enough), although the laser is clear about them: at least three ground points within 0.5 m, all on one level.
+416 more (w19) are corners beside the ends of walls (`walls/gaps.py`) that lay 0.68 m off the laser on average, on the wrong level of the step; none within 0.8 m of a way, rails, a stair or the lake.
 The corners beside the parapet of the Quai de Belgique are laid with them, but are not in the file: `pipeline/shore/shore.py` `quay_ground()` works them out.
 
 ## Gardens, yards and pitches on garages (w19, `tops.py`)

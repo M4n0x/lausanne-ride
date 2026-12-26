@@ -37,6 +37,7 @@ import { Patch, streetGround } from './drape.js';
 import { pieceOf } from '../walls/cut.js';
 import { without } from '../stairs/pits.js';
 import { sectionOf, joints, Corner } from './edges.js';
+import { ASPHALT, pavements } from './pavement.js';
 import { under, WAYS as ARCH, AVENUE } from '../underpass/plan.js';
 import { archGround } from '../underpass/ground.js';
 
@@ -90,7 +91,7 @@ export class Geo {
     // per-vertex render info: way seed (0..1), m right of the middle between the kerbs, half the width there, m right of
     // the way's own line. Set by the builders through geo.seed / geo.lat / geo.hw / geo.off.
     this.inf = new Float32Array(this.cap * 4);
-    // and of a street: 1, 2: setts along its right / left kerb, + 4 x laneCode
+    // and of a street: 1, 2: setts along its right / left kerb, + 4 x laneCode; of a pavement or path: its surface and tone (< 0: pavement.js)
     this.tags = color ? null : new Float32Array(this.cap);
     this.seed = 0; this.lat = 0; this.hw = 0; this.off = 0; this.tag = 0;
     this.icap = 8192;
@@ -244,7 +245,7 @@ export function wayStyle(w, hints) {
   if (hints.inSquare.has(w.id) || SETT.has(s)) return { type: 'ribbon', mat: 'pavers', level: 2 };
   if (UNPAVED.has(s) || ((k === 'path' || k === 'bridleway') && !s)) return { type: 'ribbon', mat: 'gravel', level: 0 };
   // (its own surface counts: a path of asphalt is no band of paving stones over the asphalt it crosses; pavements keep their look, on bridges too)
-  if (s === 'asphalt' && w.footway !== 'sidewalk' && !w.bridge) return { type: 'ribbon', mat: 'asphalt', level: 1.2, foot: true };
+  if ((s === 'asphalt' || !s) && w.footway !== 'sidewalk' && !w.bridge) return { type: 'ribbon', mat: 'asphalt', level: 1.2, foot: true };
   return { type: 'ribbon', mat: 'sidewalk', level: 1 };
 }
 
@@ -298,10 +299,11 @@ export function carriageSpan(sec, { s0 = 0, runs = [], lanes = 0 } = {}) {
     tag(s) { let t = 4 * lanes; for (const k of K) if (s > k[1] && s < k[2]) t |= k[0]; return t; },
   };
 }
-/** The pavement behind the kerb on one side. */
-export function stripSpan(sec, side, s0 = 0) {
+/** The pavement behind the kerb on one side. made: what of, [[up to m, tag], ...] (pavement.js): another surface begins with a straight joint. */
+export function stripSpan(sec, side, s0 = 0, made = null) {
   return {
-    u0: 0, u1: 0, stops: sec.s.map((v) => v - s0), reach: sec.widest + 6,
+    u0: 0, u1: 0, stops: sec.s.map((v) => v - s0), reach: sec.widest + 6, least: 0.1,
+    ...(made ? { fixed: made.slice(0, -1).map(([to]) => to - s0), tag(s) { return (made.find(([to]) => s + s0 < to) ?? made[made.length - 1])[1]; } } : {}),
     at(s) { const k = sec.kerb(s + s0, side), p = k + sec.pavement(s + s0, side); this.u0 = side > 0 ? p : -k; this.u1 = side > 0 ? k : -p; },
   };
 }
@@ -457,7 +459,7 @@ function emitPatch(geo, hf, m, level, flat = false, span = null) {
     if (at[n] >= 0) return at[n];
     if (!flat) hf.getNormal(m.x[n], m.z[n], nrm);
     geo.lat = geo.off = m.lat[n];
-    if (span) { span.at(m.al[n]); geo.lat -= (span.u0 + span.u1) / 2; geo.hw = Math.max(0.6, (span.u0 - span.u1) / 2); }
+    if (span) { span.at(m.al[n]); geo.lat -= (span.u0 + span.u1) / 2; geo.hw = Math.max(span.least ?? 0.6, (span.u0 - span.u1) / 2); }
     return (at[n] = geo.v(m.x[n], m.y[n], m.z[n], nrm.x, nrm.y, nrm.z, m.len && m.al[n], m.len && m.len - m.al[n], level));
   };
   const use = (t) => { geo.tag = tag = t; at = made.get(t); if (!at) made.set(t, at = []); };
@@ -484,7 +486,7 @@ function emitPatch(geo, hf, m, level, flat = false, span = null) {
         const l = Math.hypot(mx - x, mz - z) || 1, q = Math.min(0.02, l / 2) / l, plane = mix(m.y), h = hf.getHeight(x + (mx - x) * q, z + (mz - z) * q) + off, y = h < plane - 0.6 ? plane : h, al = mix(m.al); // (not down the gap to a wall that stands beside it)
         hf.getNormal(x + (mx - x) * q, z + (mz - z) * q, nrm);
         geo.lat = geo.off = mix(m.lat);
-        if (span) { span.at(al); geo.lat -= (span.u0 + span.u1) / 2; geo.hw = Math.max(0.6, (span.u0 - span.u1) / 2); }
+        if (span) { span.at(al); geo.lat -= (span.u0 + span.u1) / 2; geo.hw = Math.max(span.least ?? 0.6, (span.u0 - span.u1) / 2); }
         return geo.v(x, y, z, nrm.x, nrm.y, nrm.z, m.len && al, m.len && m.len - al, level);
       });
       for (let k = 1; k + 1 < ids.length; k++) up(ids[0], ids[k], ids[k + 1]);
@@ -1367,7 +1369,7 @@ export function clearOfKerbs(hints, markings) {
 /**
  * Kerbs close around their pavement, they do not cross each other or stick out into a lane. Where two of them cross, or one crosses itself at the
  * inside of a sharp bend, what is left over (up to TAIL m) goes; so does a last piece that turns across the street and ends there, and a
- * crumb (under 2.5 m) that touches nothing. `clear(x, z)`: see clearOfKerbs.
+ * crumb (under 2.5 m; under 8 m without a pavement) that touches nothing. `clear(x, z)`: see clearOfKerbs.
  */
 const TAIL = 5;
 export function tidyKerbs(plan, corners, clear) {
@@ -1409,10 +1411,10 @@ export function tidyKerbs(plan, corners, clear) {
     r.samples = back ? rest.reverse() : rest; stats.tails++;
   }
   // open ends: nothing else begins or ends there
-  const ends = new Grid(8), end = (o, s) => ends.add(s.x, s.z, s.x, s.z, 1, { o, x: s.x, z: s.z });
+  const ends = new Grid(8), end = (o, s) => ends.add(s.x, s.z, s.x, s.z, 3, { o, x: s.x, z: s.z });
   for (const { r } of list) { end(r, r.samples[0]); end(r, r.samples[r.samples.length - 1]); }
   for (const c of corners) for (const k of [0, 1]) { const [x, z] = c.tangent(k); end(c, { x, z }); }
-  const open = (r, s) => !(ends.at(s.x, s.z) || []).some((e) => e.o !== r && Math.hypot(e.x - s.x, e.z - s.z) < 0.8);
+  const open = (r, s, by = 0.8) => !(ends.at(s.x, s.z) || []).some((e) => e.o !== r && Math.hypot(e.x - s.x, e.z - s.z) < by);
   for (const { r } of list) for (const last of [false, true]) {
     const S = r.samples;
     while (S.length > 2 && open(r, S[last ? S.length - 1 : 0])) {
@@ -1421,7 +1423,9 @@ export function tidyKerbs(plan, corners, clear) {
       S[last ? 'pop' : 'shift'](); stats.across++;
     }
   }
-  for (const p of plans) p.runs = p.runs.filter((r) => { const S = r.samples, ok = long(S, 0, S.length - 1) > 2.5 || !open(r, S[0]) || !open(r, S[S.length - 1]); if (!ok) stats.crumbs++; return ok; });
+  // (w19: neither does a stone of up to 8 m with no pavement behind it and no other kerb near its ends: such pieces lay about in yards and on the asphalt)
+  const lone = (p, r, l) => { const S = r.samples, a = S[0], b = S[S.length - 1]; return l < 8 && p.strips && !p.strips[r.side].some(([f, t]) => t > a.t && f < b.t) && open(r, a, l < 4 ? 0.8 : 3) && open(r, b, l < 4 ? 0.8 : 3); };
+  for (const p of plans) p.runs = p.runs.filter((r) => { const S = r.samples, l = long(S, 0, S.length - 1), ok = !lone(p, r, l) && (l > 2.5 || !open(r, S[0]) || !open(r, S[S.length - 1])); if (!ok) stats.crumbs++; return ok; });
   return stats;
 }
 
@@ -1585,11 +1589,11 @@ function pavedAlready(roads, plan, corners) {
 }
 
 /** A rounded corner: asphalt between the two kerb lines and the arc, the pavement behind it. → the kerb stones' run */
-export function cornerGround(geos, hf, c, { paved = true } = {}) {
+export function cornerGround(geos, hf, c, { paved = true, made = 0 } = {}) {
   if (hf.around) hf = hf.around(c.x - c.T - 2, c.z - c.T - 2, c.x + c.T + 2, c.z + c.T + 2);
   const arc = c.arc(), n = arc.length, ground = streetGround(hf), l = Math.hypot(c.cx - c.x, c.cz - c.z), ox = (c.cx - c.x) / l, oz = (c.cz - c.z) / l;
   /** rows of points across the arc, [m from the centre, m off the middle of the "street"], inwards or outwards */
-  const lay = (geo, level, rows, tip, hw) => {
+  const lay = (geo, level, rows, tip, hw, tag = hw ? 1 : 0) => {
     const off = OFF + level * LV, hx = c.x - ox * 0.5, hz = c.z - oz * 0.5;
     const vert = (x, z, lat) => PATCH.vert(x, z, ground(x, z, hx, hz) + off, lat, 0, hx, hz);
     PATCH.reset();
@@ -1605,12 +1609,12 @@ export function cornerGround(geos, hf, c, { paved = true } = {}) {
     }
     PATCH.fit(hf, (x, z, cx, cz) => ground(x, z, cx, cz) + off, off);
     PATCH.thin();
-    geo.hw = hw; geo.tag = hw ? 1 : 0;
+    geo.hw = hw; geo.tag = tag;
     emitPatch(geo, hf, PATCH, level);
     geo.hw = 0; geo.tag = 0;
   };
   lay(geos.asphalt, 4.2, [[c.R + 0.5, 2.5], [c.R, 3]], [c.x - ox * 0.5, c.z - oz * 0.5, 0], 3);
-  if (paved && c.p[0] && c.p[1]) lay(geos.sidewalk, 3.4, [[c.R, 0], [(f) => Math.max(0.02, c.R - c.pavement(f)), 0]], null, 0);
+  if (paved && c.p[0] && c.p[1]) lay(geos.sidewalk, 3.4, [[c.R, 0], [(f) => Math.max(0.02, c.R - c.pavement(f)), 0]], null, 0, made);
   let t = 0;
   return { side: 1, samples: arc.map(([x, z, nx, nz], i) => { if (i) t += Math.hypot(x - arc[i - 1][0], z - arc[i - 1][1]); return { x, z, tx: -nz, tz: nx, ox: nx, oz: nz, y: 0, t }; }) };
 }
@@ -1619,7 +1623,7 @@ export function cornerGround(geos, hf, c, { paved = true } = {}) {
  * One end of a refuge island: kerbed, flat towards the crossing at (x, z), round `len` m on along (ux, uz); or, `free`-standing, a whole
  * island with (x, z) in its middle and both ends round. Returns its kerb line.
  */
-export function islandNose(geos, hf, x, z, ux, uz, width, len, free = false) {
+export function islandNose(geos, hf, x, z, ux, uz, width, len, free = false, made = 0) {
   if (hf.around) hf = hf.around(x - len - 2, z - len - 2, x + len + 2, z + len + 2);
   const hw = width / 2, r = Math.min(hw, len - 0.1), N = 10, outline = [], parts = Math.ceil((len - r) / 2.5);
   for (let k = 0; k < parts; k++) outline.push([hw, ((len - r) * k) / parts, 1, 0]);
@@ -1646,11 +1650,13 @@ export function islandNose(geos, hf, x, z, ux, uz, width, len, free = false) {
   const line = curbRun(geos.curb, hf, run(outline), 5, false);
   if (!free) curbRun(geos.curb, hf, run([[-hw, 0, 0, -1], [hw, 0, 0, -1]]), 5, false);
   // filled to just under the top of its kerb
-  const g = geos.pavers, n = {}, inner = 1 - CURB_W / 2 / hw;
-  const v = (a, b) => { const [px, pz] = at(a, b); hf.getNormal(px, pz, n); return g.v(px, hf.getHeight(px, pz) + OFF + 5 * LV + CURB_H - 0.02, pz, n.x, n.y, n.z, px, pz, 5); };
+  const g = geos.pavers, tag = g.tag, n = {}, inner = 1 - CURB_W / 2 / hw;
+  const v = (a, b) => { const [px, pz] = at(a, b); hf.getNormal(px, pz, n); return g.v(px, hf.getHeight(px, pz) + OFF + 5 * LV + CURB_H - 0.02, pz, n.x, n.y, n.z, 0, 0, 5); };
+  g.tag = made;
   const c = free ? 0 : len / 2, mid = v(0, c), ring = outline.map(([a, b]) => v(a * inner, c + (b - c) * inner));
   if (free) ring.pop();
   for (let k = 0; k < ring.length; k++) g.up(mid, ring[k], ring[(k + 1) % ring.length]);
+  g.tag = tag;
   return free ? line : [...line, line[0], line[1]];
 }
 
@@ -2281,7 +2287,9 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
   // junction bookkeeping
   const nodeInfo = new Map(); // node -> {count, end, mats: {mat: {r, level}}, x, z, y}
   // (dx, dz: unit direction in which the way leaves its end node)
-  const touch = (node, x, z, mat, r, level, isEnd, y, dx = 0, dz = 0, joined = false) => {
+  /** what a walk is made of (0: not one, or its material says it all) */
+  const walk = (w, st) => (st.foot || (st.mat === 'sidewalk' && !MOTOR.has(w.kind)) ? made.foot(w) : 0);
+  const touch = (node, x, z, mat, r, level, isEnd, y, dx = 0, dz = 0, joined = false, tag = 0) => {
     let e = nodeInfo.get(node);
     if (!e) { e = { count: 0, end: false, mats: {}, x, z, y: null }; nodeInfo.set(node, e); }
     e.count += isEnd ? 1 : 2;
@@ -2290,17 +2298,19 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
     const m = e.mats[mat] || (e.mats[mat] = { r: 0, level: 0, n: 0, dx: 0, dz: 0, joined: 0 });
     m.n += isEnd ? 1 : 2;
     if (isEnd) { m.dx += dx; m.dz += dz; } else m.dx = 9;
+    if (r > m.r) m.tag = tag;       // (the widest one's surface)
     m.r = Math.max(m.r, r); m.level = Math.max(m.level, level); if (joined) m.joined++;
   };
 
   const bounds = { x0: hf.x0, z0: hf.z0, x1: hf.x0 + (hf.cols - 1) * hf.res, z1: hf.z0 + (hf.rows - 1) * hf.res };
-  const corners = (render?.corners || []).map((c) => new Corner(c)).filter((c) => c.open);
+  const corners = (render?.corners || []).map((c, nth) => Object.assign(new Corner(c), { nth })).filter((c) => c.open);
   const joins = joints(roads.ways.filter((w) => MOTOR.has(w.kind) && wayStyle(w, hints)?.type === 'ribbon'));
   const curbPlan = await planCurbs(roads, hints, areaData, tick, { corners, joins });
   const kerbHere = clearOfKerbs(render, markings);
   stats.kerbs = tidyKerbs(curbPlan, corners, kerbHere);
   const pavedThere = pavedAlready(roads, curbPlan, corners);
   const drops = loweredKerbs(roads, hints, markings, curbPlan.carry);
+  const made = pavements(render?.pavements);
   const onRoad = onStreet(roads, hints, corners), footFit = fitFootways(roads, hints, hf);
   stats.footFit = footFit.size;
   await tick();
@@ -2376,15 +2386,19 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       const notch = ys && notches.get(w.id);
       if (sec.measured && !notch) {
         ribbon(g, hf, pts, w.width, st.level, ys, { plain, ends, span: carriageSpan(sec, { s0, runs: plan?.runs, lanes: laneCode(w) }) });
-        for (const side of [1, -1]) for (const [a, b] of (!ys && plan?.strips?.[side]) || []) {
-          ribbon(geos.sidewalk, hf, pts, 0, 3.4, null, { ends, span: stripSpan(sec, side, s0), from: a - s0, to: b - s0 });
+        // (not under a piece that is carried across the mouth of a side street, below: that one lies on it, as wide)
+        const over = ys ? [] : curbPlan.carry.of(w.id).map((c) => ({ side: c.side, from: c.from - 1, to: c.to + 1 }));
+        const bare = (side, a, b) => over.filter((c) => c.side === side && Math.min(b, c.to) - Math.max(a, c.from) >= 0.8)
+          .reduce((P, c) => P.flatMap(([p, q]) => [[p, Math.min(q, c.from)], [Math.max(p, c.to), q]].filter(([u, v]) => v - u > 0.05)), [[a, b]]);
+        for (const side of [1, -1]) for (const [a, b] of ((!ys && plan?.strips?.[side]) || []).flatMap(([p, q]) => bare(side, p, q))) {
+          ribbon(geos.sidewalk, hf, pts, 0, 3.4, null, { ends, span: stripSpan(sec, side, s0, made.side(w, side)), from: a - s0, to: b - s0 });
           stats.strips = (stats.strips || 0) + 1;
         }
         // across the mouth of a side street: over its asphalt, with a flush stone at the back
         for (const c of ys ? [] : curbPlan.carry.of(w.id)) for (const [a, b] of plan?.strips?.[c.side] || []) {
           const from = Math.max(a, c.from - 1), to = Math.min(b, c.to + 1), edge = edgeOf(polyline(w.pts), ends), samples = [];
           if (to - from < 0.8) continue;
-          ribbon(geos.sidewalk, hf, pts, 0, 4.6, null, { ends, span: stripSpan(sec, c.side, s0), from: from - s0, to: to - s0 });
+          ribbon(geos.sidewalk, hf, pts, 0, 4.6, null, { ends, span: stripSpan(sec, c.side, s0, made.side(w, c.side)), from: from - s0, to: to - s0 });
           for (let k = 0, n = Math.max(1, Math.ceil(c.to - c.from)); k <= n; k++) {
             const t = c.from + ((c.to - c.from) * k) / n, e = edge(t), d = sec.kerb(t, c.side) + sec.pavement(t, c.side), ox = e.mx * c.side, oz = e.mz * c.side;
             samples.push({ x: e.x + ox * d, z: e.z + oz * d, tx: e.tx, tz: e.tz, ox: -ox, oz: -oz, y: 0, t });
@@ -2399,7 +2413,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
         if (parts) stats.footCut = (stats.footCut || 0) + 1;
         const span = ys && !notch && !off && clipped === true && FOOT_FIT.has(w.kind) ? deckWalkSpan(w, onDeck) : null;
         if (span) stats.deckWalks = (stats.deckWalks || 0) + 1;
-        g.hw = st.foot ? 0 : w.width / 2; g.tag = plan ? 3 : 0;      // setts along the kerbs
+        g.hw = w.width / 2; g.tag = walk(w, st) || (plan ? 3 : 0);      // setts along the kerbs
         if (st.mat === 'wood') g.seed = Math.atan2(pts[pts.length - 1] - pts[1], pts[pts.length - 2] - pts[0]);     // boards lie across (index.js)
         for (const p of notch ? roundNotch(pts, ys, w.width, notch) : parts ? parts.map((q) => ({ pts: q, ys, width: w.width })) : [{ pts, ys, width: w.width, ends }]) ribbon(g, hf, p.pts, p.width, st.level, p.ys, { ...(span ? { span } : {}), tunnel: w.tunnel, plain: plain || !MOTOR.has(w.kind), ends: p.ends });   // (a walk has no trenches: report 86)
         g.hw = 0; g.tag = 0;
@@ -2445,7 +2459,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
         if (x < bounds.x0 || x > bounds.x1 || z < bounds.z0 || z > bounds.z1) continue;
         const isEnd = k === 0 || k === nn - 1, k2 = k ? k - 1 : 1;
         const ex = isEnd ? w.pts[2 * k2] - x : 0, ez = isEnd ? w.pts[2 * k2 + 1] - z : 0, el = Math.hypot(ex, ez) || 1;
-        touch(w.nodes[k], x, z, st.mat, sec.measured ? Math.min(sec.kerb(s, 1), sec.kerb(s, -1)) : w.width / 2, st.level, isEnd, ys ? ys[k] : null, ex / el, ez / el, isEnd && sec.measured && !!ends?.[k ? 1 : 0]);
+        touch(w.nodes[k], x, z, st.mat, sec.measured ? Math.min(sec.kerb(s, 1), sec.kerb(s, -1)) : w.width / 2, st.level, isEnd, ys ? ys[k] : null, ex / el, ez / el, isEnd && sec.measured && !!ends?.[k ? 1 : 0], walk(w, st));
       }
       // through-tunnel mouths: the disc lies on the tunnel and approach ribbons, never on the hill above
       if (w.tunnel && ys) for (const k of [0, nn - 1]) { const e = nodeInfo.get(w.nodes[k]); if (e) e.grade = true; }
@@ -2489,6 +2503,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       if (!m || (k === 'asphalt' && q.r >= 2) || (q.r > m.r && !(mat === 'asphalt' && m.r >= 2))) { mat = k; m = q; }
     }
     if (m.r < 0.6 || m.n < 2 || (m.n === 2 && (m.dx === 9 || m.joined === 2 || Math.hypot(m.dx, m.dz) < 0.05))) continue;
+    geos[mat].tag = m.tag || 0;
     const ground = hf.getHeight(e.x, e.z);
     const y = e.y !== null && e.y > ground + 0.3 ? e.y : null;
     // a touch above the ribbons that meet here: the junction shows plain surface (no lane wear / gutter)
@@ -2496,20 +2511,21 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
       const lv = OFF + (m.level + 0.25) * LV - 0.001;
       disc(geos[mat], hf, e.x, e.z, m.r, m.level + 0.25, null, (px, pz) => { const t = ribTop(px, pz, e.y); return t > -Infinity ? t : e.y + lv; }, false);
     } else disc(geos[mat], hf, e.x, e.z, m.r, m.level + 0.25, y, ribTop);
+    geos[mat].tag = 0;
     stats.discs++;
   }
   await tick();
   // street corners rounded as surveyed, and the islands at the crossings
   for (const c of corners) {
     if (!inside(c.x, c.z)) continue;
-    const run = cornerGround(geos, hf, c);
+    const run = cornerGround(geos, hf, c, { made: made.corners[c.nth] ?? ASPHALT });
     if (c.bare) continue;
     for (const r of keepRun(run, kerbHere)) curbs.push({ way: 0, side: 1, pts: curbRun(geos.curb, hf, withDrops(r, drops), 5, false, drops) });
     stats.corners = (stats.corners || 0) + 1;
   }
-  for (const [x, z, ux, uz, width, len, free] of render?.islands || []) {
+  for (const [nth, [x, z, ux, uz, width, len, free]] of (render?.islands || []).entries()) {
     if (!inside(x, z)) continue;
-    curbs.push({ way: 0, side: 1, island: true, pts: islandNose(geos, hf, x, z, ux, uz, width, len, !!free) });
+    curbs.push({ way: 0, side: 1, island: true, pts: islandNose(geos, hf, x, z, ux, uz, width, len, !!free, made.islands[nth] ?? ASPHALT) });
     const mid = free ? 0 : len / 2;
     mask.add(x + ux * mid, z + uz * mid, ux, uz, len / 2 + 0.2, width / 2, 1);
     stats.islands = (stats.islands || 0) + 1;

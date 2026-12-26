@@ -18,8 +18,9 @@ export const ND = {
   aisle: { wall: 10.2, eaveU: 10.95, top: 521.0, high: 523.4, front: -3.7, back: -45.5, hip: 3.2 },
   tower: { u0: -10.4, u1: -4.4, c0: -10.5, c1: -3.8, strings: [536.1, 538.55, 540.8], top: 542.7, cornice: 543.6, cap: 543.95, cross: 547.0 },
   shop: { u: -5.9, back: -5.2, c0: 0.4, c1: 11.2, top: 508.3, canopy: [5.4, 8.7] },
-  // what is hidden of the merged block 569: the church and the terrace in front of it, not the shops along the Rue Pré-du-Marché
-  hide: [[-10.75, -10.9], [-10.75, -3.2], [-7.2, -3.2], [-7.2, 20.5], [2.6, 20.5], [15.2, 14.5], [30, 4.2], [24, -2.8], [11.6, 1.3], [11.6, -47], [6.8, -53.5], [-7, -53.5], [-10.75, -46.5]],
+  // what is hidden of the merged block 569: the church and the terrace in front of it, not the shops along the Rue Pré-du-Marché nor the annex
+  // beside its front (hipped roof at 522), which this model does not draw
+  hide: [[-10.75, -10.9], [-10.75, -3.2], [-7.2, -3.2], [-7.2, 20.5], [2.6, 20.5], [15.2, 14.5], [17.6, 4.9], [11.6, 1.3], [11.6, -47], [6.8, -53.5], [-7, -53.5], [-10.75, -46.5]],
   bookcase: [-10.7, 0.7], parasols: [[-12.4, 0.8], [-14.6, 3.5], [-12.3, 4.7]],
 };
 export const ndFrame = () => makeFrame(ND.frame.o, ND.frame.t, ND.frame.n);

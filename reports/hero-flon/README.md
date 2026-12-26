@@ -6,7 +6,7 @@ Layer `hero-flon` (`src/world/hero-flon/`), data `public/data/hero-flon/` (`pipe
 | footprint id | building (OSM / photos) | model |
 |---|---|---|
 | 780 | MAD club, Rue de Genève 23 (former entrepôt) | pink-white render with our own drawing of the murals (blue shape with white dots, pink dotted circle, purple dots, "STOP SIDA", vertical "POUR LA VIE", red "MAD"), 6-pane white windows, black café front, low hipped roof on 1 m eaves with rafter ends, solar panels (orthophoto), steel fire escape on the west wall, yellow "ENTREPÔT" band + pink tag on the east ground floor |
-| 792, 797 | Les Jumeaux, Rue de Genève 21 / 19 (Port-Franc warehouses) | cream render, rusticated quoins, stone pilasters with consoles, string courses, cornice, stone window surrounds with keystones, pedimented dormers on the short façades, terracotta hipped roof with a skylight; "Port Franc" lettering; MAD steel canopy (wall-to-wall black fascia with MAD scripts at the esplanade, cantilevered canopy on cast-iron consoles along 792), raised loading dock with railing and steps, gabled glass roof between the twins |
+| 792, 797 | Les Jumeaux, Rue de Genève 21 / 19 (Port-Franc warehouses) | cream render, rusticated quoins, stone pilasters with consoles, string courses, cornice, stone window surrounds with keystones, terracotta roof, almost flat, with a skylight (no dormers: laser 2025); "Port Franc" lettering; MAD steel canopy (wall-to-wall black fascia with MAD scripts at the esplanade, cantilevered canopy on cast-iron consoles along 792), raised loading dock with railing and steps, flat glass roof between the twins, 6.4 m over the lane |
 | 770 | Pathé Flon, Rue du Port-Franc 16 | teal channel-glass box (1.25 m panels, 3 transom bands, aluminium mullions) over a 1.8 m recessed glazed ground floor on round columns, green roof (orthophoto) |
 | 834, 824 | Flon Pépinières (the brief's "Les Mercier": the white perforated screen in flon-2 is the Pépinières lace façade; Les Mercier are the glass blocks east of Voie du Chariot) | aluminium lace screen (tileable two-scale Voronoi web, alpha-tested, 4 m tile) with hexagonal windows, over a dark building with ribbon windows and a glazed ground floor |
 | 841 | Rue du Port-Franc 11, east end of the Esplanade | white membrane cushions (bulged, vertical seams) and glass triangles in a black steel X lattice, recessed glazed ground floor |
@@ -41,6 +41,8 @@ lace are our own drawings (canvas, `paint.js`); no photo pixels are used in the 
 
 
 ## Tour Bel-Air / Bel-Air Métropole (visual QA flon-18)
+
+(w19: heights and edges from the laser points of 2025: shaft and belvedere to 543.9, penthouse 546.5, tower 15.5 × 13 m; the flat roofs of the Flon carry their level as `top` in `pipeline/hero-flon/build.mjs`.)
 
 East part of the merged swissBUILDINGS3D block 742, hidden with `ctx.hiddenBuildingParts` (ring in
 `flon.json` → `belair.hide`); the "8" block (Rue des Terreaux 11/13) and everything west of the cut stay generic.

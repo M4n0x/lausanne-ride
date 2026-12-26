@@ -12,7 +12,7 @@
 //     dock keep-outs, bus-stop zones (11 m around the stop pole), hedges, and every piece of street furniture
 //     in props.json (lamp posts, sign poles, meters, benches, bins, racks, tables, …) with 0.3 m to spare;
 //   - off the painted cycle lanes, bus-stop zigzags and pedestrian strips (`painted`, from the street survey);
-//   A car in a painted bay of the street survey (`bay`: parked.json `inBays`) stands at the angle of its bay, on the pavement where the bay
+//   A car in a painted bay of the street survey (`bay`: parked.json `inBays`) may be moved within it (BAY_END, BAY_SIDE), stands at the angle of its bay, on the pavement where the bay
 //   is painted there, and beside a footway whose line is mapped near by; all other rules hold for it too;
 //   - out of solid obstacles: building footprints and walls, tree trunks, props, hero colliders (validate.mjs
 //     builds them from the collider modules) — only what overlaps the car's height band counts.
@@ -288,6 +288,21 @@ for (const da of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
 MOVES.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
 /** ... but not a car in a painted bay (`bay`): it stays between its lines or not at all */
 const BAY_MOVES = [[0, 0]];
+/** How far a car may stick out of its painted bay (`room`: the place of the street survey), m: at the ends (most bays are painted 4.2 to 4.5 m long, up to the kerb), at the sides */
+export const BAY_END = 0.3, BAY_SIDE = 0.2;
+/** [along, across] of a car from the middle of its bay, and how far it may be from there */
+export function inRoom(c, type = c.type) {
+  const T = TYPES[type] ?? TYPES[0], { x, z, L, W } = c.room, dx = Math.sin(c.heading), dz = -Math.cos(c.heading), square = W >= 2.15 || L <= 4.6;
+  return { a: (c.x - x) * dx + (c.z - z) * dz, b: (c.z - z) * dx - (c.x - x) * dz, A: Math.max(0, (L - T.L) / 2 + (square ? BAY_END : BAY_SIDE)), B: Math.max(0, (W - T.W) / 2 + BAY_SIDE) };
+}
+/** outside its painted bay (it is shifted in, or goes) */
+const strays = (c) => { if (!c.room) return false; const { a, b, A, B } = inRoom(c); return Math.abs(a) > A + 0.05 || Math.abs(b) > B + 0.05; };
+/** the moves of a car within its bay, smallest first */
+function roomMoves(c, type) {
+  const { a, b, A, B } = inRoom(c, type), out = [];
+  for (let i = -6; i <= 6; i++) for (let j = -3; j <= 3; j++) out.push([(A * i) / 6 - a, (B * j) / 3 - b]);
+  return [[0, 0], ...out.sort((p, q) => Math.hypot(...p) - Math.hypot(...q))];
+}
 
 /**
  * Validate a list of parked cars: keep every car that passes, try to move each violator (≤ 1.6 m along,
@@ -299,14 +314,14 @@ export function validateParked(cars, check) {
   const out = [];
   const dropped = {};
   let moved = 0, retyped = 0;
-  const fails = (c) => check(c) || (index.gap(c) < GAP_CARS ? 'cars' : null);
+  const fails = (c) => check(c) || (strays(c) ? 'bay' : index.gap(c) < GAP_CARS ? 'cars' : null);
   for (const c0 of cars) {
     const first = fails(c0);
     if (!first) { index.add(c0); out.push(c0); continue; }
     let ok = null;
     const dx = Math.sin(c0.heading), dz = -Math.cos(c0.heading);
     for (const type of c0.type === 0 ? [0] : [c0.type, 0]) {
-      for (const [da, db] of c0.bay ? BAY_MOVES : MOVES) {
+      for (const [da, db] of c0.room ? roomMoves(c0, type) : c0.bay ? BAY_MOVES : MOVES) {
         const c = { ...c0, type, x: c0.x + dx * da - dz * db, z: c0.z + dz * da + dx * db };
         if (!fails(c)) { ok = c; break; }
       }

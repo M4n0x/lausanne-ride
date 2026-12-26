@@ -13,10 +13,10 @@ import { rgb, scale3 } from './geom.js';
  *  whenever the houses are built anew: picked by number, the Aulac's cornice hung in the air over the pub beside it (w19, report 74). */
 const WALLS = {
   front: [1, -0.037, -551.4, 703.9, 752.8, 372], north: [0.027, -1, -737.8, -521.9, -505.2, 372], shop: [1, -0.032, -549.8, 694.1, 706.3, 372],
-  horse: [0.998, 0.06, -483.1, 718.6, 744.8, 372], horseN: [0.06, -0.998, -718.4, -496.4, -483.4, 372], horseW: [-0.998, -0.064, 493.8, -756, -720.3, 380.9], horseS: [-0.06, 0.998, 738.7, 483.2, 496.3, 380.9],
-  lac1: [-0.461, 0.887, 946.7, 186.9, 215.3, 372], lac2: [-0.887, -0.461, 215.3, -946.7, -934.9, 372], lac3: [0.461, -0.888, -934.7, -215.8, -200.7, 372], lac4: [-0.461, 0.888, 934.8, 187.1, 215.3, 378.4], lac5: [-0.887, -0.461, 186.9, -946.7, -934.8, 379.9],
+  horse: [0.998, 0.06, -483.1, 718.6, 744.8, 372], horseN: [0.06, -0.998, -718.4, -496.4, -483.4, 372], horseW: [-0.998, -0.061, 495.9, -739, -718.8, 380.9], horseS: [-0.06, 0.998, 738.7, 483.2, 496.3, 380.9],
+  lac1: [-0.461, 0.887, 946.7, 186.9, 215.3, 372], lac2: [-0.887, -0.461, 215.3, -946.7, -934.9, 372], lac3: [0.461, -0.888, -934.8, -215.7, -187.2, 372], lac4: [0.888, 0.459, -188.7, 934.5, 946.3, 372],
 };
-const REGION = { whitehorse: ['horse', 'horseN', 'horseW', 'horseS'], aulac: ['front', 'north'], corner: ['shop'], dulac: ['lac1', 'lac2', 'lac3', 'lac4', 'lac5'] };
+const REGION = { whitehorse: ['horse', 'horseN', 'horseW', 'horseS'], aulac: ['front', 'north'], corner: ['shop'], dulac: ['lac1', 'lac2', 'lac3', 'lac4'] };
 /** → { name: number of that wall in b.facets }, and how far the worst of them is off. */
 export function wallsOf(b) {
   const at = {};

@@ -27,6 +27,16 @@ def load():
 
 def bays(r):
     """Row -> [(middle, unit vector along the car, length, width, ring)]; length along the car, width square to it"""
+    if 'q1' in r:                                # a fan round a bend: the backs lie on a line of their own
+        a, b, c, d = (np.array(r[k], float) for k in ('p0', 'p1', 'q1', 'q0'))
+        at = lambda e, f, i: e + (f - e) * i / r['n']
+        out = []
+        for i in range(r['n']):
+            ring = [at(a, b, i), at(a, b, i + 1), at(d, c, i + 1), at(d, c, i)]
+            v = (ring[2] + ring[3] - ring[0] - ring[1]) / 2
+            L = math.hypot(*v)
+            out.append((sum(ring) / 4, v / L, L, abs(v[0] * (ring[1] - ring[0])[1] - v[1] * (ring[1] - ring[0])[0]) / L, ring))
+        return out
     p0, p1, q = (np.array(r[k], float) for k in ('p0', 'p1', 'q0'))
     step, back = (p1 - p0) / r['n'], q - p0
     L, P = math.hypot(*back), math.hypot(*step)
@@ -48,7 +58,10 @@ def strokes(r):
     u, b = (p1 - p0) / math.hypot(*(p1 - p0)), back / math.hypot(*back)
     if k == 'none':
         return []
-    if k in ('box', 'moto'):
+    if 'q1' in r:
+        q1 = np.array(r['q1'], float)
+        return [[p0, p1]] + [[a, q + (q1 - q) * i / n] for i, a in enumerate(at)]
+    if k in ('box', 'comb', 'moto'):
         return [[p0, p1]] * (k == 'box') + [[a, a + back] for a in at]
     if k == 'line':
         return [[p0, p1], [p0, p0 + back], [p1, p1 + back], [p0 + back, p1 + back]]
@@ -64,9 +77,9 @@ def places(r, seed):
     """The bays of a row a car may stand in: [(middle, unit vector, length, width)]"""
     if r['k'] == 'moto':
         return []
-    keep = r.get('share', 1)
-    rng = np.random.default_rng(seed)
-    return [b[:4] for b in bays(r) if rng.random() < keep]
+    B, keep = bays(r), r.get('share', 1)
+    some = np.random.default_rng(seed).permutation(len(B))[:math.ceil(len(B) * keep - 1e-9)]
+    return [B[i][:4] for i in sorted(some)]
 
 
 def lay(sv, lots, ways):
@@ -88,11 +101,14 @@ def lay(sv, lots, ways):
             stalls.append([way, c, L, W, *q])
     sv['stalls'] = stalls
     lines = [LineString(np.reshape(w['pts'], (-1, 2))) for w in ways]
-    near = STRtree(lines)
+    near, drawn = STRtree(lines), set()
     for i, ((_, r), h) in enumerate(zip(rows, hulls)):
         way = ways[int(near.nearest(h.centroid))]['id']
         for s in strokes(r):
-            sv['bays'].append([way, r['c'], INK, *(round(float(v), 2) for p in s for v in p)])
+            xz = tuple(round(float(v), 2) for p in s for v in p)
+            if xz not in drawn:                                                      # (two bays of a fan share their line)
+                sv['bays'].append([way, r['c'], INK, *xz])
+            drawn.add(xz)
         P = places(r, i)
         if P:
             sv['stalls'].append([way, r['c'], round(P[0][2], 2), round(min(P[0][3], 2.8), 2),
@@ -106,7 +122,7 @@ def lay(sv, lots, ways):
 
 def drives():
     with open(os.path.join(ROOT, 'public/data/roads/roads.json')) as f:
-        return [w for w in json.load(f)['ways'] if w['kind'] in ('service', 'residential', 'unclassified', 'living_street')]
+        return [w for w in json.load(f)['ways'] if w['kind'] in ('service', 'residential', 'unclassified', 'living_street', 'tertiary', 'secondary', 'primary') and not w.get('tunnel')]
 
 
 def check(lots, sv):

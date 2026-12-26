@@ -30,6 +30,7 @@ from common import (BOUNDS, OUT, RAW_OSM, RAW_OVT, REPORT, Heightfield, r1, r2, 
 import bridge_fix
 import fronts  # noqa: E402
 import parks_theatre  # noqa: E402
+import pavements  # noqa: E402
 import square_tones  # noqa: E402
 import street  # noqa: E402
 import wedges  # noqa: E402
@@ -2207,6 +2208,8 @@ def main():
         keep_ids = set(json.load(open(os.path.join(OUT, '..', 'hero-gare', 'gare.json')))['colliders']['corridors'])
     except (OSError, KeyError, ValueError):
         keep_ids = set()
+    unsaid = pavements.surfaces()        # (w19: read off the photo where the map is silent)
+    seen = {275198128: 'asphalt'}        # (Chemin de Villard: paving stones in the map, asphalt on the photo of 2023)
     for w in ways:
         # indoor corridors (indoor=yes, or a level other than 0 off a bridge) are not streets: not in the data
         # at all, so the crowd / traffic / robot never route through a building (QA w12 oldtown-06, Rumine)
@@ -2219,7 +2222,7 @@ def main():
             continue
         rec = {'id': w['osm']['id'], 'name': w['name'], 'kind': w['kind'], 'width': r2(w['width']),
                'bridge': w['bridge'], 'tunnel': w['tunnel'], 'layer': w['layer'], 'steps': w['steps'],
-               'oneway': w['oneway'], 'surface': w['surface'], 'nodes': w['nodes'],
+               'oneway': w['oneway'], 'surface': seen.get(w['osm']['id']) or w['surface'] or unsaid.get(w['osm']['id']), 'nodes': w['nodes'],
                'pts': [v for k in range(len(w['nodes'])) for v in (r1(w['x'][k]), r1(w['z'][k]))]}
         if (w['bridge'] or w.get('grade')) and 'ys' in w:
             rec['ys'] = [r2(y) for y in w['ys']]
@@ -2280,7 +2283,8 @@ def main():
         'mouths': mouths, 'lips': lips, 'corners': street.corners(out_ways),
         'carried': [[w, side, a / 10, b / 10] for w, side, a, b, _ in street.survey().get('carried', [])],
         'flush': [[w, side, a / 10, b / 10] for w, side, a, b in street.survey().get('flush', [])],
-        'islands': [q[1:] for q in street.survey()['islands'] if q[0] not in {w['osm']['id'] for w in ways if w['bridge']}]})
+        'islands': [q[1:] for q in street.survey()['islands'] if q[0] not in {w['osm']['id'] for w in ways if w['bridge']}],
+        'pavements': pavements.packed(out_ways)})
     # squares off the steep banks, and only the triangles the ground needs
     subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fit_areas.mjs')], check=True)
     sizes['areas.bin.gz'] = os.path.getsize(os.path.join(OUT, 'areas.bin.gz'))

@@ -262,9 +262,9 @@ function basin(k, sides) {
   k.lathe('stone', [[0.99, 0.12], [0.97, 0.2], [0.97, 0.58], [1.02, 0.62], [1.04, 0.68], [1.02, 0.72], [0.9, 0.72], [0.87, 0.68], [0.86, 0.3]], sides, flat);
 }
 /** The water in them, drawn with the shared pool material (water/pool.js); the jets of the big ones: jetOf(). */
-export const POOLS = { trough: ['poolTrough', 0.7], fountain: ['pool8', 0.6], bigBasin: ['pool48', 0.6] };
+export const POOLS = { trough: ['poolTrough', 0.7], fountain: ['pool8', 0.6], bigBasin: ['pool48', 0.6], lowPool: ['poolLow', 0.3] };
 const poolTrough = (k) => k.box('floor', 1.24, 0.004, 0.56, 0, 0.7, 0);
-const pool8 = (k) => k.disc('floor', 0.87, 0.6, 8), pool48 = (k) => k.disc('floor', 0.87, 0.6, 40);
+const pool8 = (k) => k.disc('floor', 0.87, 0.6, 8), pool48 = (k) => k.disc('floor', 0.87, 0.6, 40), poolLow = (k) => k.disc('floor', 0.94, 0.3, 40);
 export const jetOf = (x, y, z, r) => ({ x, y: y + 0.88, z, h: Math.min(3, Math.max(0.9, 0.4 * r)), ring: y + 0.605 });
 function fountain(k) {
   basin(k, 8);
@@ -274,6 +274,10 @@ function fountain(k) {
 function bigBasin(k) {
   basin(k, 48);
   k.lathe('stone', [[0.1, 0.3], [0.08, 0.8], [0.13, 0.86], [0.02, 0.9]], 20);
+}
+/** Low round pool without a column: works of art stand in it (Unplugged; rim 0.44 m, laser 2025). */
+function lowPool(k) {
+  k.lathe('stone', [[1.0, -0.7], [1.0, 0.42], [0.99, 0.44], [0.94, 0.44], [0.93, 0.42], [0.93, 0.1]], 48);
 }
 // ------------------------------------------------------------------ Swiss street objects (text faces live in text.js)
 function stopPole(k) { // tl totem: tall white panel on a grey plinth; lettering comes from text.js
@@ -401,7 +405,7 @@ function signGiveWay(k) { // inverted triangle, red border
 }
 
 const MODELS = {
-  lampTall, lampStreet, lampHeritage, lanternWall, bench, bin, bollard, planter, trough, fountain, bigBasin, poolTrough, pool8, pool48,
+  lampTall, lampStreet, lampHeritage, lanternWall, bench, bin, bollard, planter, trough, fountain, bigBasin, lowPool, poolTrough, pool8, pool48, poolLow,
   shelter, signal, signCrossing, signGiveWay, stopPole, pedHead, postbox, recycling, ticketMachine, meter, hydrant, mast, signOnly, graniteBlock,
   flagWhite: (k) => flagpole(k, 'white'), flagRed: (k) => flagpole(k, 'wine'),
   table0: (k) => terrace(k, 0), table1: (k) => terrace(k, 1), table2: (k) => terrace(k, 2), table3: (k) => terrace(k, 3),

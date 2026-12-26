@@ -195,9 +195,11 @@ async function rumine() {
   const all = await lod2Triangles(-60, -1120, 60, -955);
   const tris = all.filter((t) => nearPoly(...centroid(t), POLY.rumine));
   const F0 = wallFacets(tris.map((t) => ({ v: t.v })));
-  // front of the wings on the Riponne: heading ≈ −66°, the longest such wall
-  const fac = F0.filter((g) => Math.abs(g.heading * 180 / Math.PI + 65.6) < 4).sort((a, b) => (b.u1 - b.u0) - (a.u1 - a.u0))[0];
-  const F = frameOf(fac);
+  // Every number of this model is measured in this frame (u along the front on the Riponne, c out of it), so it stays, whatever pieces the survey's wall comes in:
+  // it used to be the longest wall of the front, and when that one was joined with its neighbour, portal, stairs and columns moved 10 m along (w19).
+  const F = { o: [5.23, -1094.92], t: [-0.41357, 0.91047], n: [-0.91047, -0.41357], len: 107.24 };
+  const aside = (g, u) => Math.abs(toFrame(F, g.point(u, 0))[2]);
+  if (!F0.some((g) => Math.abs(g.heading * 180 / Math.PI + 65.6) < 4 && g.u1 - g.u0 > 90 && aside(g, g.u0) < 0.3 && aside(g, g.u1) < 0.3)) throw new Error('the front of the Palais de Rumine no longer stands in its frame');
   const roof = [];
   for (const t of tris) {
     const tn = triNormal(t.v);
