@@ -39,7 +39,8 @@ precision highp float;
 ${DEPTH_GLSL}
 uniform vec2 uFull;          // full-res size (px)
 uniform vec3 uRadius;        // radius at camera, growth per metre, max (m)
-uniform vec4 uParams;        // max radius px, fade start, fade end, power
+uniform vec3 uParams;        // max radius px, fade start, fade end
+uniform vec3 uUp;            // the world's up in view space
 in vec2 vUv;
 out highp vec4 fragColor;
 #define PI 3.14159265
@@ -58,6 +59,39 @@ float bayer4(ivec2 q) {
 }
 float arc(float h, float n) { return 0.25 * (cos(n) + 2.0 * h * sin(n) - cos(2.0 * h - n)); }
 
+// 1/Z is linear along a flat surface. n: 1/Z of the neighbours -2, -1, 1, 2 pixels away. Where the middle lies behind the line between
+// both sides by more than they differ, it looks through a crack of one or two pixels (between two road tiles, say): back to the surface.
+float crack(float i, vec4 n) {
+  if (2.0 * n.y - n.x > i + abs(n.y - n.z) && 2.0 * n.z - n.w > i + abs(n.y - n.z)) return 0.5 * (n.y + n.z);
+  float s = mix(n.y, n.w, 0.3333), t = mix(n.z, n.x, 0.3333);
+  if (n.z < n.w && min(s, 2.0 * n.y - n.x) > i + abs(n.y - n.w)) return s;
+  if (n.y < n.x && min(t, 2.0 * n.z - n.w) > i + abs(n.z - n.x)) return t;
+  return i;
+}
+// Step from one pixel to the next along the surface of P: the two neighbours on the side whose line leads to P. P's own step to them does
+// not count: the edge of a paving stone, one pixel high, is no wall. On a street the slope across P, where its neighbours lie on one line to
+// a centimetre or two: far ahead a painted line is two pixels thick, and one side alone would turn the ground anywhere.
+// p, size: pixel and size of the picture along this axis; at its edge the clamped neighbours are P itself.
+vec3 along(vec3 P, vec3 a2, vec3 a, vec3 b, vec3 b2, int p, int size, bool street) {
+  float i = 1.0 / P.z, near = 0.012 * abs(i);
+  if (street && abs(1.0 / a2.z - 2.0 * i + 1.0 / b2.z) < near) return 0.25 * (b2 - a2);
+  if (street && abs(1.0 / a.z - 2.0 * i + 1.0 / b.z) < near) return 0.5 * (b - a);
+  bool left = p > 1 && (p > size - 3 || abs(i - 2.0 / a.z + 1.0 / a2.z) < abs(i - 2.0 / b.z + 1.0 / b2.z));
+  return left ? a - a2 : b2 - b;
+}
+// How far a neighbour is from lying at the height of P, beyond a slope of 20 % (m).
+float step20(vec3 D) { return abs(dot(uUp, D)) - 0.2 * length(D); }
+
+// Raises the horizon (cosine) of one side by a sample at uv. It counts as far as it rises above the surface's own plane, so that flat
+// ground is open whatever the rounding to pixels does to a sample close by. paint: what is no step yet (m).
+// Off-screen samples carry no information: no occlusion (avoids dark frame edges).
+void look(vec2 uv, vec3 P, vec3 N, vec3 V, float lo, vec2 fall, float paint, inout float horizon) {
+  vec3 D = posAt(ivec2(uv * uFull)) - P; // the depth belongs to the middle of that very pixel
+  float L = max(length(D), 1e-4), rise = (dot(N, D) - paint) / L;
+  vec2 on = step(abs(uv - 0.5), vec2(0.5));
+  horizon = max(horizon, mix(lo, dot(D, V) / L, clamp(L * fall.x + fall.y, 0.0, 1.0) * smoothstep(0.02, 0.12, rise) * on.x * on.y));
+}
+
 void main() {
   ivec2 hp = ivec2(gl_FragCoord.xy);
   ivec2 fp = min(hp * 2, ivec2(uFull) - 1);
@@ -68,24 +102,34 @@ void main() {
   vec2 uv = (vec2(fp) + 0.5) / uFull;
   vec3 P = viewPos(uv, Z);
 
-  // normal from depth: per axis, the neighbour on the same surface (smaller depth step)
-  vec3 l = posAt(fp - ivec2(1, 0)), r = posAt(fp + ivec2(1, 0));
-  vec3 b = posAt(fp - ivec2(0, 1)), t = posAt(fp + ivec2(0, 1));
-  ivec2 hiP = ivec2(uFull) - 1; // at the screen edge the clamped neighbour is P itself: use the other side
-  bool useL = fp.x > 0 && (fp.x >= hiP.x || abs(P.z - l.z) < abs(r.z - P.z));
-  bool useB = fp.y > 0 && (fp.y >= hiP.y || abs(P.z - b.z) < abs(t.z - P.z));
-  vec3 dx = useL ? P - l : r - P;
-  vec3 dy = useB ? P - b : t - P;
+  vec3 l = posAt(fp - ivec2(1, 0)), l2 = posAt(fp - ivec2(2, 0)), r = posAt(fp + ivec2(1, 0)), r2 = posAt(fp + ivec2(2, 0));
+  vec3 b = posAt(fp - ivec2(0, 1)), b2 = posAt(fp - ivec2(0, 2)), t = posAt(fp + ivec2(0, 1)), t2 = posAt(fp + ivec2(0, 2));
+  float i = crack(crack(1.0 / Z, -1.0 / vec4(b2.z, b.z, t.z, t2.z)), -1.0 / vec4(l2.z, l.z, r.z, r2.z));
+  P *= 1.0 / (i * Z); Z = 1.0 / i;
+
+  // normal from depth
+  vec4 far = vec4(step20(l2 - P), step20(r2 - P), step20(b2 - P), step20(t2 - P)), close = vec4(step20(l - P), step20(r - P), step20(b - P), step20(t - P));
+  float px = Z / (uProj.y * 0.5 * uFull.y); // size of a pixel at P (m)
+  // level but for the paint; and never more than half a step along it: up close everything is level to 2 cm, a wall too
+  bool street = all(lessThan(max(far, close), vec4(min(0.02 + px, 0.125 * length(t2 - b2)))));
+  vec3 dx = along(P, l2, l, r, r2, fp.x, int(uFull.x), street);
+  vec3 dy = along(P, b2, b, t, t2, fp.y, int(uFull.y), street);
   vec3 N = normalize(cross(dx, dy));
+  if (street && dot(N, uUp) < 0.8) { // all of them are about level, so is the street: only the layers of the paint confuse the slope
+    N = normalize(cross(r2 - l2, t2 - b2));
+    if (!(dot(N, uUp) > 0.8)) N = uUp;
+  }
   vec3 V = normalize(-P);
 
   float radius = min(uRadius.z, uRadius.x + Z * uRadius.y);
-  float pxR = radius * uProj.y * 0.5 * uFull.y / Z;
+  float pxR = radius / px;
   if (pxR > uParams.x) { radius *= uParams.x / pxR; pxR = uParams.x; }
   if (pxR < 2.0) { fragColor = vec4(1.0, Z, 0.0, 1.0); return; }
   float falloffRange = 0.615 * radius;
-  float fMul = -1.0 / falloffRange;
-  float fAdd = (radius - falloffRange) / falloffRange + 1.0;
+  vec2 fall = vec2(-1.0 / falloffRange, (radius - falloffRange) / falloffRange + 1.0);
+  // the layers of a street are drawn nearer than they are, so that they win against the ground below (roads/index.js): the paint by a
+  // share of the distance (BIAS, 1.5 cm seen from a bike), all of them by 4 to 5 pixels of their own slope (GROUND_OFFSET)
+  float paint = 0.015 + 4.5 * px * smoothstep(0.8, 0.95, dot(N, uUp));
   float minS = 1.3 / pxR; // first sample at least ~1 px away (no self-occlusion)
 
   ivec2 q = hp & 3;
@@ -110,16 +154,8 @@ void main() {
       float st = (float(j) + stepNoise) / float(AO_STEPS);
       st = st * st + minS;
       vec2 off = omega * st;
-      vec2 uv0 = uv + off, uv1 = uv - off;
-      vec3 S0 = viewPos(uv0, viewZ(textureLod(tDepth, uv0, 0.0).r));
-      vec3 S1 = viewPos(uv1, viewZ(textureLod(tDepth, uv1, 0.0).r));
-      vec3 D0 = S0 - P, D1 = S1 - P;
-      float L0 = length(D0), L1 = length(D1);
-      // off-screen samples carry no information: no occlusion (avoids dark frame edges)
-      float w0 = clamp(L0 * fMul + fAdd, 0.0, 1.0) * float(all(greaterThanEqual(uv0, vec2(0.0))) && all(lessThanEqual(uv0, vec2(1.0))));
-      float w1 = clamp(L1 * fMul + fAdd, 0.0, 1.0) * float(all(greaterThanEqual(uv1, vec2(0.0))) && all(lessThanEqual(uv1, vec2(1.0))));
-      hc0 = max(hc0, mix(lo0, dot(D0, V) / L0, w0));
-      hc1 = max(hc1, mix(lo1, dot(D1, V) / L1, w1));
+      look(uv + off, P, N, V, lo0, fall, paint, hc0);
+      look(uv - off, P, N, V, lo1, fall, paint, hc1);
     }
     float h0 = -acos(clamp(hc1, -1.0, 1.0));
     float h1 = acos(clamp(hc0, -1.0, 1.0));
@@ -127,9 +163,10 @@ void main() {
     h1 = n + clamp(h1 - n, -HALF_PI, HALF_PI);
     vis += projNLen * (arc(h0, n) + arc(h1, n));
   }
-  vis = clamp(vis / float(AO_SLICES), 0.0, 1.0);
-  vis = pow(vis, uParams.w);
-  vis = mix(vis, 1.0, smoothstep(uParams.y, uParams.z, Z));
+  // Two or three slices alone say 0.8 … 1.2 for open ground seen at a flat angle; the blur evens that out, so nothing is clipped here.
+  // Ground far away, half a metre and more from one pixel to the next: too coarse to tell the edge of a slab from a wall
+  float coarse = sqrt(max(dot(dx, dx), dot(dy, dy))) / radius;
+  vis = mix(vis / float(AO_SLICES), 1.0, max(smoothstep(uParams.y, uParams.z, Z), smoothstep(0.08, 0.28, coarse)));
   fragColor = vec4(vis, Z, 0.0, 1.0);
 }`;
 
@@ -137,12 +174,12 @@ void main() {
 export const AO_BLUR_FRAG = /* glsl */`
 precision highp float;
 uniform sampler2D tAO;
-uniform vec2 uSize;
+uniform vec3 uSize; // size (px), contrast of the visibility
 in vec2 vUv;
 out highp vec4 fragColor;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  ivec2 hi = ivec2(uSize) - 1;
+  ivec2 hi = ivec2(uSize.xy) - 1;
   vec2 c = texelFetch(tAO, p, 0).rg;
   float tol = 1.0 / (c.y * 0.04 + 0.05);
   float sum = 0.0, wsum = 0.0;
@@ -151,7 +188,7 @@ void main() {
     float w = max(0.0, 1.0 - abs(s.y - c.y) * tol);
     sum += s.x * w; wsum += w;
   }
-  fragColor = vec4(wsum > 1e-3 ? sum / wsum : c.x, c.y, 0.0, 1.0);
+  fragColor = vec4(pow(clamp(wsum > 1e-3 ? sum / wsum : c.x, 0.0, 1.0), uSize.z), c.y, 0.0, 1.0);
 }`;
 
 // ------------------------------------------------------------------ bloom (dual-filter mip chain)

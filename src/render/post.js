@@ -116,9 +116,9 @@ export function createPost(renderer, opts = {}) {
   // ---------------------------------------------------------------- materials
   const depthUniforms = () => ({ tDepth: { value: null }, uProj: { value: new Vector4() }, uClip: { value: new Vector3() } });
   const aoMat = mat(GTAO_FRAG, {
-    ...depthUniforms(), uFull: { value: new Vector2() }, uRadius: { value: new Vector3() }, uParams: { value: new Vector4() },
+    ...depthUniforms(), uFull: { value: new Vector2() }, uRadius: { value: new Vector3() }, uParams: { value: new Vector3() }, uUp: { value: new Vector3() },
   });
-  const blurMat = mat(AO_BLUR_FRAG, { tAO: { value: null }, uSize: { value: new Vector2() } });
+  const blurMat = mat(AO_BLUR_FRAG, { tAO: { value: null }, uSize: { value: new Vector3() } });
   const preMat = mat(BLOOM_PREFILTER_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uThreshold: { value: new Vector3() } });
   const downMat = mat(BLOOM_DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() } });
   const upMat = mat(BLOOM_UP_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uWeight: { value: 1 } },
@@ -294,10 +294,11 @@ export function createPost(renderer, opts = {}) {
       setDepthUniforms(u, camera);
       u.uFull.value.set(W, H);
       u.uRadius.value.set(L.aoRadius, L.aoRadiusPerMetre, L.aoRadiusMax);
-      u.uParams.value.set(L.aoMaxPixels * (H / 1080), L.aoFadeStart, L.aoFadeEnd, L.aoPower);
+      u.uParams.value.set(L.aoMaxPixels * (H / 1080), L.aoFadeStart, L.aoFadeEnd);
+      u.uUp.value.setFromMatrixColumn(camera.matrixWorldInverse, 1);
       draw(aoMat, aoRT, 'ao');
       blurMat.uniforms.tAO.value = aoRT.texture;
-      blurMat.uniforms.uSize.value.set(aoRT.width, aoRT.height);
+      blurMat.uniforms.uSize.value.set(aoRT.width, aoRT.height, L.aoPower);
       draw(blurMat, aoBlurRT, 'aoBlur');
     }
 

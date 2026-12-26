@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { Matrix4, Vector4, WebGLCoordinateSystem } from 'three';
 import {
   POST_PRESETS, POST_LOOK, presetFor, halfSize, bloomChain, aoRadiusAt, viewDepth, depthOf, integrateArc, gradeLuma, meterGain,
@@ -106,6 +107,20 @@ test('shaders are GLSL 3 and handle reversed depth, sky and NaN', () => {
   assert.match(METER_FRAG, /isnan/, 'one NaN pixel must not stick in the exposure meter');
   // the renderer's tone mapping curve is selected by define, like OutputPass
   for (const d of ['ACES_FILMIC_TONE_MAPPING', 'AGX_TONE_MAPPING', 'NEUTRAL_TONE_MAPPING', 'SRGB_TRANSFER']) assert.match(FINAL_FRAG, new RegExp(d));
+});
+
+test('ambient occlusion leaves open ground alone: samples sit on their own pixel, count as they rise, and nothing is clipped before the blur', () => {
+  assert.doesNotMatch(GTAO_FRAG, /textureLod\(tDepth/); // a depth belongs to the middle of its pixel, not to the point asked for
+  assert.match(GTAO_FRAG, /smoothstep\(0\.02, 0\.12, rise\)/);
+  assert.match(GTAO_FRAG, /coarse/); // far ground, too coarse to tell the edge of a slab from a wall
+  assert.doesNotMatch(GTAO_FRAG, /pow\(vis|clamp\(vis/);
+  assert.match(AO_BLUR_FRAG, /pow\(clamp\(/);
+  assert.match(GTAO_FRAG, /float i = crack\(crack\(/); // a gap of a pixel or two between road tiles is no hole
+  // what counts as flat on a street follows from how far its layers are drawn towards the eye
+  const roads = fs.readFileSync(new URL('../src/world/roads/index.js', import.meta.url), 'utf8');
+  assert.match(roads, /GROUND_OFFSET = -4;/, 'changed: the 4.5 px in GTAO_FRAG belong to it');
+  assert.match(roads, /const BIAS = 0\.0011;/, 'changed: the 1.5 cm in GTAO_FRAG belong to it');
+  assert.match(GTAO_FRAG, /paint = 0\.015 \+ 4\.5 \* px/);
 });
 
 // w15: contrast and toe were fitted to 20 photos of Lausanne (percentiles of the non-sky pixels, display space)
