@@ -134,9 +134,9 @@ export function createMaterials(ctx) {
   return { mats, uniforms, textures, clock, startPbr };
 }
 
-/** The game is set on a late afternoon: the clock runs from 17:05 at load, at real speed. */
+/** The game is set at the golden hour (SKY in sky/index.js): the clock runs from 19:55 at load, at real speed. */
 const T0 = typeof performance !== 'undefined' ? performance.now() : 0;
 function clockTime() {
-  const d = new Date(2026, 5, 20, 17, 5, 0);
+  const d = new Date(2026, 5, 20, 19, 55, 0);
   return new Date(d.getTime() + ((typeof performance !== 'undefined' ? performance.now() : 0) - T0));
 }

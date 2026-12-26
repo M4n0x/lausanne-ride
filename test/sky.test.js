@@ -13,7 +13,7 @@ test('sun direction: azimuth clockwise from north (−z), east = +x', () => {
   assert.ok(near(n.z, -1) && near(n.x, 0));
   assert.ok(near(e.x, 1) && near(e.z, 0));
   assert.ok(near(s.z, 1));
-  const sw = sunDirection(235, 30); // the game's late-afternoon sun
+  const sw = sunDirection(235, 30); // a late-afternoon sun
   assert.ok(sw.x < 0 && sw.z > 0, 'south-west = −x, +z');
   assert.ok(near(sw.y, 0.5));
   assert.ok(near(Math.hypot(sw.x, sw.y, sw.z), 1));

@@ -1,14 +1,11 @@
 // Post-processing chain — owner: post agent.
 //
 //   scene → HDR target (RGBA16F, MSAA, float depth texture: works with reversedDepthBuffer)
-//         → GTAO at half resolution on that depth (normals from depth); the same samples bring the light that bounces
-//           between surfaces (from a quarter-size copy of the scene) → 4×4 depth-aware blur
-//         → sunlit haze at quarter resolution, once the sun is low: through the sun's own shadow maps
+//         → GTAO at half resolution on that depth (normals from depth) → 4×4 depth-aware blur
 //         → bloom: Karis-averaged 13-tap prefilter + soft threshold, dual-filter mip chain
-//         → one full-res pass: AO and bounce (joint-bilateral upsample) · haze · bloom · sun glare → exposure → shade,
-//           sensor curve and colours as in photos of the town (or another renderer.toneMapping: ?tm=) → sRGB → vignette,
-//           grain, dither → canvas. A second variant of it (LENS) is the camera on the helmet: bent lens, colour
-//           fringes, motion blur. The look follows the sun from POST_LOOK to POST_EVENING (settings.js).
+//         → one full-res pass: AO (joint-bilateral upsample) · bloom · sun glare
+//           → renderer.toneMapping / toneMappingExposure (as OutputPass) → sRGB → grade, vignette,
+//             grain, dither → canvas
 //
 // ctx.post (created in main.js before the layers load):
 //   enabled        false with ?nopost (or when float render targets are missing) → plain renderer.render
@@ -17,18 +14,18 @@
 //   depthTexture   the resolved scene depth (FloatType; reversed-Z when renderer reversed depth is on).
 //                  Holds the last rendered frame; null when disabled.
 //   preset         'low' | 'medium' | 'high'; setPreset(name)
-//   look, evening  live-tweakable look parameters (copies of POST_LOOK, POST_EVENING)
+//   look           live-tweakable look parameters (POST_LOOK copy)
 //   stats          { passes, gpu: { scene, post } (ms, with ?postprof) }
 //   render(scene, camera), withSceneTarget(fn) (compile shader variants for the HDR target)
 import {
-  WebGLRenderTarget, DepthTexture, Mesh, PlaneGeometry, FloatType, HalfFloatType, RGBAFormat, LinearFilter, LinearMipmapNearestFilter, NearestFilter,
-  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, Matrix4, RedFormat, AdditiveBlending, NormalBlending, NoBlending, ColorManagement, SRGBTransfer,
+  WebGLRenderTarget, DepthTexture, Mesh, PlaneGeometry, FloatType, HalfFloatType, RGBAFormat, RGFormat, LinearFilter, NearestFilter,
+  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, AdditiveBlending, NormalBlending, NoBlending, ColorManagement, SRGBTransfer,
   LinearToneMapping, ReinhardToneMapping, CineonToneMapping, ACESFilmicToneMapping, AgXToneMapping,
   NeutralToneMapping, CustomToneMapping,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { POST_PRESETS, POST_LOOK, POST_EVENING, POST_HELMET, HELMET_LENS, DENSE_RATIO, settingsFor, halfSize, bloomChain, mixLook, curveOf } from './settings.js';
-import { FS_VERT, DISTANCE_FRAG, SOURCE_FRAG, GTAO_FRAG, AIR_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, METER_FRAG } from './shaders.js';
+import { POST_PRESETS, POST_LOOK, DENSE_RATIO, settingsFor, halfSize, bloomChain } from './settings.js';
+import { FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, METER_FRAG } from './shaders.js';
 
 const TONE_DEFINES = new Map([
   [LinearToneMapping, 'LINEAR_TONE_MAPPING'], [ReinhardToneMapping, 'REINHARD_TONE_MAPPING'],
@@ -46,8 +43,7 @@ function mat(frag, uniforms, extra = {}) {
 
 /**
  * @param {import('three').WebGLRenderer} renderer
- * @param {{ enabled?: boolean, preset?: string, profile?: boolean, sun?: () => import('three').Object3D|null, world?: () => object }} opts
- *   world: what else the picture depends on, looked up each frame: { atmosphere (late, sunDir, sunIlluminance, cascades), player, state }
+ * @param {{ enabled?: boolean, preset?: string, profile?: boolean, sun?: () => import('three').Object3D|null }} opts
  */
 export function createPost(renderer, opts = {}) {
   const gl = renderer.getContext();
@@ -59,12 +55,12 @@ export function createPost(renderer, opts = {}) {
     get hdr() { return post.enabled; },
     preset: POST_PRESETS[opts.preset] ? opts.preset : 'high',
     settings: null,
-    look: { ...POST_LOOK }, evening: { ...POST_EVENING },
+    look: { ...POST_LOOK },
     depthTexture: null,
     colorTexture: null,
     stats: { passes: 0, gpu: { scene: null, post: null }, size: [0, 0] },
     profile: !!opts.profile,
-    debug: null, // 'ao' | 'bounce' | 'bloom' | 'hdr': show that instead of the frame
+    debug: null, // 'ao' | 'bloom': show that buffer instead of the frame
     sun: opts.sun || (() => null),
     render, setPreset, withSceneTarget, thumbnail, warm, dispose,
   };
@@ -73,7 +69,7 @@ export function createPost(renderer, opts = {}) {
   if (!floatOK && opts.enabled !== false) console.warn('[post] no float colour buffers: post-processing off');
 
   // ---------------------------------------------------------------- targets
-  let W = 0, H = 0, sceneRT = null, distRT = null, sourceRT = null, aoRT = null, aoBlurRT = null, airRT = null, airBlurRT = null, bloomRTs = [];
+  let W = 0, H = 0, sceneRT = null, aoRT = null, aoBlurRT = null, bloomRTs = [];
   const halfTarget = (w, h, format) => new WebGLRenderTarget(w, h, {
     type: HalfFloatType, format, depthBuffer: false, stencilBuffer: false,
     minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false,
@@ -107,17 +103,11 @@ export function createPost(renderer, opts = {}) {
     W = w; H = h;
     buildSceneTarget();
     const [hw, hh] = halfSize(w, h);
-    const [qw, qh] = halfSize(hw, hh);
-    for (const rt of [distRT, sourceRT, aoRT, aoBlurRT, airRT, airBlurRT]) rt?.dispose();
-    distRT = halfTarget(hw, hh, RedFormat);
-    distRT.texture.type = gl.getExtension('EXT_color_buffer_float') ? FloatType : HalfFloatType;
-    distRT.texture.minFilter = distRT.texture.magFilter = NearestFilter;
-    sourceRT = halfTarget(qw, qh, RGBAFormat);
-    sourceRT.texture.generateMipmaps = true; sourceRT.texture.minFilter = LinearMipmapNearestFilter;
-    aoRT = halfTarget(hw, hh, RGBAFormat);
-    aoBlurRT = halfTarget(hw, hh, RGBAFormat);
-    airRT = halfTarget(qw, qh, RedFormat);
-    airBlurRT = halfTarget(qw, qh, RedFormat);
+    aoRT?.dispose(); aoBlurRT?.dispose();
+    aoRT = halfTarget(hw, hh, RGFormat);
+    aoBlurRT = halfTarget(hw, hh, RGFormat);
+    aoRT.texture.minFilter = aoRT.texture.magFilter = NearestFilter;
+    aoBlurRT.texture.minFilter = aoBlurRT.texture.magFilter = NearestFilter;
     for (const rt of bloomRTs) rt.dispose();
     bloomRTs = bloomChain(w, h, post.settings.bloomLevels).map(([bw, bh]) => halfTarget(bw, bh, RGBAFormat));
     post.stats.size = [w, h];
@@ -125,16 +115,10 @@ export function createPost(renderer, opts = {}) {
 
   // ---------------------------------------------------------------- materials
   const depthUniforms = () => ({ tDepth: { value: null }, uProj: { value: new Vector4() }, uClip: { value: new Vector3() } });
-  const sourceMat = mat(SOURCE_FRAG, { tColor: { value: null }, uTexel: { value: new Vector2() } });
-  const distMat = mat(DISTANCE_FRAG, { ...depthUniforms(), uFull: { value: new Vector2() } });
   const aoMat = mat(GTAO_FRAG, {
-    ...depthUniforms(), tDist: { value: null }, tSource: { value: null }, uFull: { value: new Vector2() }, uRadius: { value: new Vector3() }, uParams: { value: new Vector3() }, uBounce: { value: new Vector4() },
+    ...depthUniforms(), uFull: { value: new Vector2() }, uRadius: { value: new Vector3() }, uParams: { value: new Vector4() },
   });
-  const blurMat = mat(AO_BLUR_FRAG, { tIn: { value: null }, tDist: { value: null }, uSize: { value: new Vector4() } });
-  const airMat = mat(AIR_FRAG, {
-    ...depthUniforms(), tDist: { value: null }, tShadow0: { value: null }, tShadow1: { value: null }, uShadow0: { value: new Matrix4() }, uShadow1: { value: new Matrix4() },
-    uCamWorld: { value: new Matrix4() }, uFull: { value: new Vector2() }, uAir: { value: new Vector2() },
-  });
+  const blurMat = mat(AO_BLUR_FRAG, { tAO: { value: null }, uSize: { value: new Vector2() } });
   const preMat = mat(BLOOM_PREFILTER_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uThreshold: { value: new Vector3() } });
   const downMat = mat(BLOOM_DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() } });
   const upMat = mat(BLOOM_UP_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uWeight: { value: 1 } },
@@ -144,18 +128,14 @@ export function createPost(renderer, opts = {}) {
   const meterRT = halfTarget(1, 1, RGBAFormat);
   let meterT = 0; // ms, last reading
   const finalMat = mat(FINAL_FRAG, {
-    ...depthUniforms(), tColor: { value: null }, tDist: { value: null }, tLight: { value: null }, tAir: { value: null }, tBloom: { value: null }, tGlare: { value: null },
-    uFull: { value: new Vector2() }, uHalf: { value: new Vector2() }, uQuarter: { value: new Vector2() },
-    uAO: { value: new Vector4() }, uBloom: { value: new Vector3() }, uSun: { value: new Vector4() }, uAirLight: { value: new Vector4() }, uSunView: { value: new Vector3() },
-    tMeter: { value: meterRT.texture }, uMeter: { value: new Vector4() }, uGain: { value: new Vector2() }, uWhite: { value: new Vector3(1, 1, 1) },
-    uShade: { value: new Vector4() }, uCurve: { value: new Vector4() }, uTone: { value: new Vector4() }, uColour: { value: new Vector4() },
-    uCool: { value: new Vector3() }, uWarm: { value: new Vector3() }, uGrain: { value: new Vector2() }, uSharpen: { value: 0 },
-    uDebug: { value: 0 }, toneMappingExposure: { value: 1 },
-    uLens: { value: new Vector3() }, uCamWorld: { value: new Matrix4() }, uPrevVP: { value: new Matrix4() }, uRiderInv: { value: new Matrix4() }, uRiderPrev: { value: new Matrix4() },
+    ...depthUniforms(), tColor: { value: null }, tAO: { value: null }, tBloom: { value: null }, tGlare: { value: null },
+    uFull: { value: new Vector2() }, uHalf: { value: new Vector2() },
+    uAO: { value: new Vector4() }, uBloom: { value: new Vector2() }, uSun: { value: new Vector4() },
+    uGrade: { value: new Vector4() }, uGrain: { value: new Vector2() }, uDebug: { value: 0 }, toneMappingExposure: { value: 1 },
+    tMeter: { value: meterRT.texture }, uMeter: { value: new Vector4() }, uGain: { value: new Vector2() }, uWhite: { value: new Vector3(1, 1, 1) }, uCrisp: { value: new Vector2() },
   });
-  const lensMat = mat(FINAL_FRAG, finalMat.uniforms); // the camera on the helmet
   const quad = new FullScreenQuad(null);
-  const materials = [distMat, sourceMat, aoMat, blurMat, airMat, preMat, downMat, upMat, finalMat, lensMat, meterMat];
+  const materials = [aoMat, blurMat, preMat, downMat, upMat, finalMat, meterMat];
   let toneKey = null;
 
   const aoDefines = (s) => ({ AO_SLICES: s.aoSlices, AO_STEPS: s.aoSteps });
@@ -164,7 +144,7 @@ export function createPost(renderer, opts = {}) {
     aoMat.needsUpdate = true;
   }
   applyAODefines();
-  post._debug = { finalMat, lensMat, aoMat, airMat, get targets() { return { sceneRT, distRT, sourceRT, aoRT, aoBlurRT, airRT, airBlurRT, bloomRTs }; } };
+  post._debug = { finalMat, aoMat, get targets() { return { sceneRT, aoRT, aoBlurRT, bloomRTs }; } };
 
   function setPreset(name) {
     if (!POST_PRESETS[name]) return;
@@ -183,8 +163,7 @@ export function createPost(renderer, opts = {}) {
     if (ColorManagement.getTransfer(renderer.outputColorSpace) === SRGBTransfer) finalMat.defines.SRGB_TRANSFER = '';
     const def = TONE_DEFINES.get(renderer.toneMapping);
     if (def) finalMat.defines[def] = '';
-    lensMat.defines = { ...finalMat.defines, LENS: '' };
-    finalMat.needsUpdate = lensMat.needsUpdate = true;
+    finalMat.needsUpdate = true;
   }
 
   /**
@@ -197,8 +176,8 @@ export function createPost(renderer, opts = {}) {
     const mesh = (m) => new Mesh(new PlaneGeometry(2, 2), m);
     syncTone();
     const chain = { target: meterRT };
-    w.precompile([distMat, sourceMat, aoMat, blurMat, airMat, preMat, downMat, upMat, meterMat].map(mesh), chain);
-    w.precompile([mesh(finalMat), mesh(lensMat)], { target: null, canvas: true });
+    w.precompile([aoMat, blurMat, preMat, downMat, upMat, meterMat].map(mesh), chain);
+    w.precompile([mesh(finalMat)], { target: null, canvas: true });
     const seen = new Set([JSON.stringify(aoMat.defines)]);
     for (const name of Object.keys(POST_PRESETS)) for (const ratio of [1, 2]) {
       const defines = aoDefines(settingsFor(name, ratio)), key = JSON.stringify(defines);
@@ -260,22 +239,6 @@ export function createPost(renderer, opts = {}) {
     u.uClip.value.set(camera.near, camera.far, reversed() ? 1 : 0);
   }
 
-  // ---- the camera on the helmet: how it and the rider have moved since the last frame
-  const looks = {}; // POST_LOOK for now
-  const shutter = { t: 0, vp: new Matrix4(), rider: new Matrix4(), eye: new Vector3() };
-  function followCamera(camera, { player, state }, lens, now) {
-    const u = finalMat.uniforms, rider = player?.object3D, dt = (now - shutter.t) / 1000;
-    const vp = u.uCamWorld.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), eye = tmpV.setFromMatrixPosition(camera.matrixWorld);
-    rider?.updateMatrixWorld();
-    const cut = !shutter.t || dt > 0.25 || eye.distanceTo(shutter.eye) > 6; // the first frame, after a pause, after a jump
-    u.uPrevVP.value.copy(cut ? vp : shutter.vp);
-    if (rider) { u.uRiderInv.value.copy(rider.matrixWorld).invert(); u.uRiderPrev.value.copy(cut ? rider.matrixWorld : shutter.rider); shutter.rider.copy(rider.matrixWorld); }
-    else u.uRiderInv.value.elements.fill(0); // nobody: never inside the rider's box
-    shutter.vp.copy(vp); shutter.eye.copy(eye); shutter.t = now;
-    u.uCamWorld.value.copy(camera.matrixWorld);
-    u.uLens.value.set(HELMET_LENS.bend * lens, HELMET_LENS.fringe * lens, state === 'ride' ? Math.min(1.6, HELMET_LENS.shutter / Math.max(dt, 0.004)) * lens : 0);
-  }
-
   function withSceneTarget(fn) {
     // Shader variants differ between canvas (tone mapped, sRGB) and render-target (linear) output: compile
     // for the target the scene is really drawn into.
@@ -310,9 +273,7 @@ export function createPost(renderer, opts = {}) {
     renderer.getDrawingBufferSize(size);
     if (!sceneRT || size.x !== W || size.y !== H) resize(size.x, size.y);
     if (timer) pollTimers();
-    const s = post.settings, world = opts.world?.() ?? {}, sky = world.atmosphere, lens = world.player?.cameraRig?.lens ?? 0;
-    const L = mixLook(looks, post.look, post.evening, sky?.late ?? 0);
-    if (lens) mixLook(L, L, POST_HELMET, lens);
+    const s = post.settings, L = post.look;
 
     // 1. scene → HDR target
     const q = timeBegin();
@@ -326,51 +287,18 @@ export function createPost(renderer, opts = {}) {
     renderer.autoClear = false;
     post.stats.passes = 0;
 
-    // 2. ambient occlusion and bounce light
-    const aoOn = s.ao && L.aoStrength > 0, bounceOn = aoOn && s.bounce && L.bounce > 0;
-    const blur = (from, to, n, key) => {
-      blurMat.uniforms.tIn.value = from.texture;
-      blurMat.uniforms.tDist.value = distRT.texture;
-      blurMat.uniforms.uSize.value.set(from.width, from.height, n, L.aoPower);
-      draw(blurMat, to, key);
-    };
-    const shadows = s.air && L.air > 0.005 && sky?.cascades?.enabled ? [1, 2].map((i) => sky.cascades.lights[i]?.shadow) : [];
-    const airOn = shadows.length === 2 && shadows.every((x) => x?.map?.depthTexture);
-    if (aoOn || airOn) {
-      setDepthUniforms(distMat.uniforms, camera);
-      distMat.uniforms.uFull.value.set(W, H);
-      draw(distMat, distRT, 'distance');
-    }
-    if (bounceOn) {
-      sourceMat.uniforms.tColor.value = sceneRT.texture;
-      sourceMat.uniforms.uTexel.value.set(1 / W, 1 / H);
-      draw(sourceMat, sourceRT, 'source');
-    }
+    // 2. ambient occlusion
+    const aoOn = s.ao && L.aoStrength > 0;
     if (aoOn) {
       const u = aoMat.uniforms;
       setDepthUniforms(u, camera);
-      u.tDist.value = distRT.texture;
-      u.tSource.value = sourceRT.texture;
       u.uFull.value.set(W, H);
       u.uRadius.value.set(L.aoRadius, L.aoRadiusPerMetre, L.aoRadiusMax);
-      u.uParams.value.set(L.aoMaxPixels * (H / 1080), L.aoFadeStart, L.aoFadeEnd);
-      u.uBounce.value.set(L.bounceRadius, L.bounceRadiusPerMetre, L.bounceMaxPixels * (H / 1080), bounceOn ? L.bounceFadeEnd : 0);
+      u.uParams.value.set(L.aoMaxPixels * (H / 1080), L.aoFadeStart, L.aoFadeEnd, L.aoPower);
       draw(aoMat, aoRT, 'ao');
-      blur(aoRT, aoBlurRT, 1, 'aoBlur');
-    }
-
-    // … and the sunlit haze
-    if (airOn) {
-      const u = airMat.uniforms;
-      setDepthUniforms(u, camera);
-      u.tShadow0.value = shadows[0].map.depthTexture; u.tShadow1.value = shadows[1].map.depthTexture;
-      u.uShadow0.value.copy(shadows[0].matrix); u.uShadow1.value.copy(shadows[1].matrix);
-      u.tDist.value = distRT.texture;
-      u.uCamWorld.value.copy(camera.matrixWorld);
-      u.uFull.value.set(W, H);
-      u.uAir.value.set(L.airDensity, L.airReach);
-      draw(airMat, airRT, 'air');
-      blur(airRT, airBlurRT, 2, 'airBlur');
+      blurMat.uniforms.tAO.value = aoRT.texture;
+      blurMat.uniforms.uSize.value.set(aoRT.width, aoRT.height);
+      draw(blurMat, aoBlurRT, 'aoBlur');
     }
 
     // 3. bloom
@@ -408,30 +336,17 @@ export function createPost(renderer, opts = {}) {
     const u = finalMat.uniforms;
     setDepthUniforms(u, camera);
     u.tColor.value = sceneRT.texture;
-    u.tDist.value = distRT.texture;
-    u.tLight.value = aoBlurRT.texture;
-    u.tAir.value = airBlurRT.texture;
+    u.tAO.value = aoBlurRT.texture;
     u.tBloom.value = bloomRTs[0]?.texture ?? null;
     u.tGlare.value = bloomRTs[bloomRTs.length - 1]?.texture ?? null;
     u.uFull.value.set(W, H);
     u.uHalf.value.set(aoBlurRT.width, aoBlurRT.height);
-    u.uQuarter.value.set(airBlurRT.width, airBlurRT.height);
-    u.uAO.value.set(L.aoStrength, L.aoLitProtect, aoOn ? 1 : 0, bounceOn ? L.bounce : 0);
-    u.uBloom.value.set(L.bloomStrength, bloomOn ? 1 : 0, L.halo);
-    if (airOn) {
-      const c = sky.sunIlluminance, k = L.air / (4 * Math.PI);
-      u.uAirLight.value.set(c.r * k, c.g * k, c.b * k, 1);
-      u.uSunView.value.copy(sky.sunDir).transformDirection(camera.matrixWorldInverse);
-    } else u.uAirLight.value.w = 0;
-    u.uMeter.value.set(L.meterKey, L.meterDark, L.meterBright, L.ev);
+    u.uAO.value.set(L.aoStrength, L.aoLitProtect, aoOn ? 1 : 0, 0);
+    u.uBloom.value.set(L.bloomStrength, bloomOn ? 1 : 0);
+    u.uMeter.value.set(L.meterKey, L.meterDark, L.meterBright, 0);
     u.uGain.value.set(L.meterMin, L.meterMax);
     u.uWhite.value.fromArray(L.white);
-    u.uShade.value.fromArray(L.shade);
-    u.uCurve.value.fromArray(curveOf(L));
-    u.uTone.value.set(L.whiteAt, L.mix, L.hue, L.toe);
-    u.uColour.value.set(L.saturation, L.olive, L.blackLift, L.vignette);
-    u.uCool.value.fromArray(L.cool); u.uWarm.value.fromArray(L.warm);
-    u.uSharpen.value = L.sharpen;
+    u.uCrisp.value.set(L.sharpen, L.toe);
     u.uSun.value.set(0, 0, 0, L.glareStrength);
     const sun = s.glare && bloomOn ? post.sun() : null;
     if (sun) {
@@ -447,11 +362,11 @@ export function createPost(renderer, opts = {}) {
         u.uSun.value.set(sunV.x * 0.5 + 0.5, sunV.y * 0.5 + 0.5, w, L.glareStrength);
       }
     }
-    u.uGrain.value.set(s.grain * L.grain, (u.uGrain.value.y + 1) % 4096);
+    u.uGrade.value.set(L.contrast, L.saturation, L.blackLift, L.vignette);
+    u.uGrain.value.set(s.grain, (u.uGrain.value.y + 1) % 4096);
     u.toneMappingExposure.value = renderer.toneMappingExposure;
-    u.uDebug.value = 1 + ['ao', 'bloom', 'hdr', 'bounce'].indexOf(post.debug);
-    if (lens) followCamera(camera, world, lens, now); else shutter.t = 0;
-    draw(lens ? lensMat : finalMat, null, 'final');
+    u.uDebug.value = post.debug === 'ao' ? 1 : post.debug === 'bloom' ? 2 : post.debug === 'hdr' ? 3 : 0;
+    draw(finalMat, null, 'final');
 
     renderer.autoClear = autoClear;
     Object.assign(info, keep); // renderer.info keeps describing the scene (tools compare draw calls)
@@ -459,7 +374,7 @@ export function createPost(renderer, opts = {}) {
 
   function dispose() {
     sceneRT?.depthTexture?.dispose(); thumb?.depthTexture.dispose(); thumb?.dispose();
-    for (const rt of [sceneRT, distRT, sourceRT, aoRT, aoBlurRT, airRT, airBlurRT, meterRT]) rt?.dispose();
+    sceneRT?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose(); meterRT.dispose();
     for (const rt of bloomRTs) rt.dispose();
     for (const m of [...materials, ...spare]) m.dispose();
     quad.dispose();

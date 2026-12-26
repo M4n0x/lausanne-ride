@@ -70,16 +70,6 @@ test('camera: looking round never puts the camera into a wall', () => {
   rig.dispose();
 });
 
-test('camera: the one on the helmet sees further up the road than the eyes, and its lens comes and goes with it', () => {
-  const { rig, camera, go, view } = rigOn();
-  rig.setMode('first'); go(2); const y = view().y, at = camera.position.clone(); assert.equal(rig.lens, 0);
-  rig.setMode('helmet'); go(0.4); assert.ok(rig.lens > 0.2 && rig.lens < 0.8, `half way ${rig.lens}`);
-  go(2); assert.equal(rig.lens, 1); assert.ok(view().y > y + 0.12, `${y} -> ${view().y}`); assert.ok(camera.position.distanceTo(at) < 0.05, 'on the same head');
-  const a = view(); go(0.5); const shake = a.angleTo(view()); assert.ok(shake > 0 && shake < 0.05, `shake ${shake}`);
-  rig.setMode('cinematic'); go(2); assert.equal(rig.lens, 0);
-  rig.dispose();
-});
-
 test('camera: first person and the slow orbit look around too', () => {
   const { rig, go, view } = rigOn();
   rig.setMode('first'); go(2); const y = view().y;
@@ -92,7 +82,7 @@ test('camera: first person and the slow orbit look around too', () => {
 test('camera: its message speaks the language of the game', () => {
   const { rig, said } = rigOn();
   try { setLang('de'); rig.cycle(); setLang('en'); rig.cycle(); setLang('fr'); rig.cycle(); } finally { setLang('en'); }
-  assert.deepEqual(said.map(([, s]) => s), ['Kamera: Ich-Sicht', 'Camera: helmet cam', 'Caméra\u00a0: cinéma']);
+  assert.deepEqual(said.map(([, s]) => s), ['Kamera: Ich-Sicht', 'Camera: cinematic', 'Caméra\u00a0: suivi']);
   rig.dispose();
 });
 

@@ -1,4 +1,4 @@
-// Looking around: hold the mouse button and drag. How far the view is turned away from the ride, for all cameras. Pure.
+// Looking around: hold the mouse button and drag. How far the view is turned away from the ride, for all three cameras. Pure.
 //   yaw > 0: to the right of the bike's heading, pitch > 0: up (rad). Standing, it stays; riding, it drifts back to the road.
 const PER_PX = 0.0045;       // rad of view for a pixel of the mouse
 const WAIT = 1.5, BACK = 1.7; // s after the last drag, then 1/s

@@ -43,7 +43,7 @@ await page.keyboard.press('KeyB'); await wait(200); check('first ride: the bell 
 await drag(200, 0); await wait(500); v = await see(); check('look: right', v.yaw > 0.8 && v.yaw < 1, `${v.yaw}`);
 await wait(2500); v = await see(); check('look: standing, it stays', v.yaw > 0.8, `${v.yaw}`); await shot('look');
 await page.keyboard.down('KeyW'); const back = await until(() => window.__game.ctx.player.cameraRig.look.yaw === 0, null, 12000); await page.keyboard.up('KeyW'); check('look: riding, it drifts back to the road', back);
-for (const m of ['first', 'helmet', 'cinematic', 'chase']) { await page.keyboard.press('KeyC'); await wait(250); v = await see(); check(`camera message: ${m}`, v.toast.includes(t(`cam.${m}`)), v.toast); }
+for (const m of ['first', 'cinematic', 'chase']) { await page.keyboard.press('KeyC'); await wait(250); v = await see(); check(`camera message: ${m}`, v.toast.includes(t(`cam.${m}`)), v.toast); }
 
 // ---- a hit makes a knock
 await page.evaluate(() => window.__game.teleport(108, -906, 1.6)); await wait(500);

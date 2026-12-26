@@ -9,7 +9,6 @@
 //   ?q=low|high             quality preset (shadows etc.)
 //   ?debug                  stats overlay + extra logging
 //   ?report                 explore and report: P report, V fly, G go to, L list (src/ui/report/, tools/explore-server.mjs)
-//   ?sun=start|golden|0…1    hold the sun there (default: it sinks from the afternoon to the golden hour in 20 minutes of riding)
 //   ?nopost                 no post-processing (src/render/post.js): canvas MSAA, tone mapping in the materials
 //   ?post=low|medium|high   post preset (default: from the quality preset);  ?postprof  GPU timing in ctx.post.stats
 import * as THREE from 'three';
@@ -106,7 +105,6 @@ const post = createPost(renderer, {
   preset: presetFor(quality, params.get('post')),
   profile: params.has('postprof'),
   sun: () => ctx.sun,
-  world: () => ctx,
 });
 game.post = post;
 const dynres = createDynamicResolution(renderer, quality);

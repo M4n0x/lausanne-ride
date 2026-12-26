@@ -17,7 +17,7 @@ du Marché to the old town and the Cathédrale, 156 m above the lake. *Ça monte
 | Shift | e-assist |
 | Space | brake (during the flyover: skip the intro) |
 | E | check in at a bike-share dock; at a story post, hear its story again |
-| C | camera: chase / first person / helmet cam / cinematic |
+| C | camera: chase / first person / cinematic |
 | Hold the mouse button and drag | look around, also up at the towers |
 | B | bell (your first ride starts with it) |
 | R | respawn at the last safe spot |
@@ -32,11 +32,11 @@ pushes the bike up.
 
 ## What's in it
 
-The goal is a city you could mistake for the real one on a clear early-summer afternoon. Everything
+The goal is a city you could mistake for the real one on a clear early-summer evening. Everything
 comes from open data or is drawn by us.
 
 - **Terrain and light:** swissALTI3D at 2 m, brought up to date with the laser points of 2025, draped with SWISSIMAGE aerial photos, with CC0 ground
-  materials at street level. A physical sky with haze and with clouds from a real sky photo, a sun that sinks towards the golden hour while you ride,
+  materials at street level. A physical sky with haze and with clouds from a real sky photo, the low sun of the golden hour with
   shadows in three cascades, sky light that knows how much sky each street sees, ambient occlusion,
   bloom and filmic tone mapping.
 - **City:** about 2,800 buildings from swissBUILDINGS3D, with roof colours from the aerial photos and chimneys and dormers from the laser survey.

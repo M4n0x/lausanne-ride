@@ -32,6 +32,18 @@ test('sky visibility: the light chunk scales sky, bounce and reflections with it
   assert.ok(SKY_VIS_PARS.trim().startsWith('#if defined( STANDARD ) && defined( USE_FOG )'));
 });
 
+test('the golden hour: a low sun in the west, and a weaker, warmer light from the town around', async () => {
+  const plain = THREE.ShaderChunk.lights_fragment_maps; // the sky layer replaces it when it is imported
+  const { SKY } = await import('../src/world/sky/index.js');
+  const { BOUNCE_TINT } = await import('../src/world/sky/chunks.js');
+  assert.ok(SKY.elevation > 8 && SKY.elevation < 18 && SKY.azimuth > 260 && SKY.azimuth < 300);
+  const tint = (chunk) => /skyFloor \) \* vec3\(([^)]*)\)/.exec(chunk)[1].split(',').map(Number), at = { floor: 0.12, wall: 0.95, ground: 0.55 };
+  assert.deepEqual(tint(cityAmbient(plain, at)), BOUNCE_TINT);
+  const [r, , b] = tint(THREE.ShaderChunk.lights_fragment_maps); // as the game installed it
+  assert.ok(r < BOUNCE_TINT[0] * 0.6 && r > BOUNCE_TINT[0] * 0.35, `red ${r}`);
+  assert.ok(r / b > (BOUNCE_TINT[0] / BOUNCE_TINT[2]) * 1.3, `warmer: ${r} / ${b}`);
+});
+
 test('sky visibility: a failing GPU pass leaves the open sky and stops trying', () => {
   const warn = console.warn;
   console.warn = () => {};

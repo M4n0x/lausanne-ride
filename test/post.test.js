@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Vector4, WebGLCoordinateSystem } from 'three';
 import {
-  POST_PRESETS, POST_LOOK, POST_EVENING, POST_HELMET, presetFor, halfSize, bloomChain, aoRadiusAt, viewDepth, depthOf, integrateArc, mixLook, curveOf, develop, meterGain,
+  POST_PRESETS, POST_LOOK, presetFor, halfSize, bloomChain, aoRadiusAt, viewDepth, depthOf, integrateArc, gradeLuma, meterGain,
 } from '../src/render/settings.js';
-import { DISTANCE_FRAG, SOURCE_FRAG, GTAO_FRAG, AO_BLUR_FRAG, AIR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG, FS_VERT, METER_FRAG } from '../src/render/shaders.js';
+import { GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG, FS_VERT, METER_FRAG } from '../src/render/shaders.js';
 
 const near = (a, b, eps) => Math.abs(a - b) <= eps;
 
@@ -17,7 +17,7 @@ test('quality presets map to post presets; ?post= overrides', () => {
   assert.equal(presetFor({ preset: 'low' }, 'high'), 'high');
   assert.equal(presetFor({ preset: 'high' }, 'bogus'), 'high');
   for (const p of Object.values(POST_PRESETS)) {
-    for (const k of ['samples', 'ao', 'aoSlices', 'aoSteps', 'bounce', 'air', 'bloom', 'bloomLevels', 'grain', 'glare']) assert.ok(k in p, k);
+    for (const k of ['samples', 'ao', 'aoSlices', 'aoSteps', 'bloom', 'bloomLevels', 'grain', 'glare']) assert.ok(k in p, k);
   }
   // cheaper going down
   assert.ok(POST_PRESETS.low.samples <= POST_PRESETS.high.samples);
@@ -93,53 +93,29 @@ test('AO radius grows with distance and is capped', () => {
 });
 
 test('shaders are GLSL 3 and handle reversed depth, sky and NaN', () => {
-  for (const src of [FS_VERT, DISTANCE_FRAG, SOURCE_FRAG, GTAO_FRAG, AO_BLUR_FRAG, AIR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG, METER_FRAG]) {
+  for (const src of [FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG, METER_FRAG]) {
     assert.ok(!/texture2D|gl_FragColor|\bvarying\b|\battribute\b/.test(src), 'GLSL 3 only');
   }
-  for (const src of [DISTANCE_FRAG, GTAO_FRAG, FINAL_FRAG, METER_FRAG]) {
+  for (const src of [GTAO_FRAG, FINAL_FRAG, METER_FRAG]) {
     assert.match(src, /uClip\.z > 0\.5 \? d <= 0\.0 : d >= 1\.0/, 'sky test for both depth conventions');
   }
   assert.match(GTAO_FRAG, /AO_SLICES/);
   assert.match(GTAO_FRAG, /AO_STEPS/);
   assert.match(BLOOM_PREFILTER_FRAG, /isnan/, 'Inf/NaN guard before the blur');
   assert.match(FINAL_FRAG, /isnan/);
-  assert.match(SOURCE_FRAG, /isnan/, 'nor go round as bounce light');
   assert.match(METER_FRAG, /isnan/, 'one NaN pixel must not stick in the exposure meter');
   // the renderer's tone mapping curve is selected by define, like OutputPass
   for (const d of ['ACES_FILMIC_TONE_MAPPING', 'AGX_TONE_MAPPING', 'NEUTRAL_TONE_MAPPING', 'SRGB_TRANSFER']) assert.match(FINAL_FRAG, new RegExp(d));
 });
 
-const grey = (v, look) => develop([v, v, v], look)[1];
-const looks = { day: POST_LOOK, evening: mixLook({}, POST_LOOK, POST_EVENING, 1), between: mixLook({}, POST_LOOK, POST_EVENING, 0.5), helmet: mixLook({}, POST_LOOK, POST_HELMET, 1) };
-
-test('sensor curve: a grey card comes out where it should, the brightest light white, and more light is never darker', () => {
-  for (const [name, look] of Object.entries(looks)) {
-    const [a, d, b, c] = curveOf(look), f = (x) => x ** a / (x ** (a * d) * b + c);
-    assert.ok(near(f(0.18), look.mid, 1e-9) && near(f(look.whiteAt), 1, 1e-9), name);
-    let last = -1;
-    for (let e = -10; e <= 4; e += 0.1) { const v = grey(2 ** e, look); assert.ok(v >= last - 1e-9, `${name}: monotone at 2^${e.toFixed(1)}`); last = v; }
-    assert.ok(grey(0.001, look) < 0.03, `${name}: windows and gaps go near black: ${grey(0.001, look)}`);
-    assert.ok(grey(100, look) > 0.97, `${name}: ${grey(100, look)}`);
-  }
-});
-
-test('colours: a blue sky stays blue, a red jacket stays red in the shade, and shade loses some of the blue the sky gives it', () => {
-  const [r, g, b] = develop([0.25, 0.5, 1.1]); assert.ok(b > g && g > r && g / b < 0.88, `sky ${[r, g, b]}`); // cyan would be g near b
-  const red = develop([0.09, 0.006, 0.005]); assert.ok(red[1] / red[0] < 0.3, `jacket ${red}`);
-  const road = [0.021, 0.031, 0.065], out = develop(road), raw = develop(road, { ...POST_LOOK, shade: [1, 0, 0.3, 0.03] });
-  assert.ok(out[2] / out[0] < raw[2] / raw[0] - 0.1 && out[2] > out[0], `road ${out} instead of ${raw}`);
-  assert.ok(out[1] > raw[1], 'and is a little lighter');
-});
-
-test('the look follows the sun: every value it changes exists by day, and half way is half way', () => {
-  for (const [name, o] of [['evening', POST_EVENING], ['helmet', POST_HELMET]]) for (const k in o) {
-    assert.ok(k in POST_LOOK, `${name}: ${k}`); assert.equal(Array.isArray(o[k]), Array.isArray(POST_LOOK[k]), k);
-  }
-  assert.deepEqual(mixLook({}, POST_LOOK, POST_EVENING, 0), POST_LOOK);
-  assert.ok(near(looks.between.contrast, (POST_LOOK.contrast + POST_EVENING.contrast) / 2, 1e-12));
-  assert.ok(near(looks.between.white[2], (POST_LOOK.white[2] + POST_EVENING.white[2]) / 2, 1e-12));
-  assert.ok(POST_LOOK.air < 0 && looks.evening.air > 0.5, 'no haze by day'); // and so no pass for it
-  const same = { ...POST_LOOK }; mixLook(same, same, POST_HELMET, 1); assert.deepEqual(same, looks.helmet, 'also in place');
+// w15: contrast and toe were fitted to 20 photos of Lausanne (percentiles of the non-sky pixels, display space)
+test('grade: monotone, keeps black and white, deep shade goes near black without crushing mid tones', () => {
+  let last = -1;
+  for (let y = 0; y <= 1.0001; y += 0.01) { const v = gradeLuma(Math.min(1, y)); assert.ok(v > last || y === 0, `monotone at ${y}`); last = v; }
+  assert.ok(Math.abs(gradeLuma(0)) < 1e-9 && Math.abs(gradeLuma(1) - 1) < 1e-9);
+  assert.ok(gradeLuma(0.14) < 0.07, `darkest 2 %: ${gradeLuma(0.14)}`); // photos 0.05
+  assert.ok(Math.abs(gradeLuma(0.42) - 0.38) < 0.04, `median: ${gradeLuma(0.42)}`); // photos 0.38
+  assert.ok(gradeLuma(0.77) > 0.8, `brightest 2 %: ${gradeLuma(0.77)}`); // photos 0.86
 });
 
 test('exposure meter: darker streets are lifted more than bright squares are lowered, within limits', () => {
