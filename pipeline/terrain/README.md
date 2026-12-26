@@ -190,6 +190,9 @@ At railing gaps and deck ends, guard ground that is already more than `CARVE_CLE
 cannot catch a rider anyway. The 1:1 embankment next to ways passing below is limited to 1 cell. This opened the
 Grand-Pont arch at about (−223, −736). `CC_NO_CARVE=1` skips the stage for A/B runs.
 
+Ground the laser of 2025 saw under a low deck, from the side, at the level of the survey is no fill (`under_decks.json`, made by `under_decks.py <points.npy> <classes.npy>`, w19): those
+vertices stay, and so does a piece of ground of which they are a quarter. Without it a footbridge along a slope got a trench 3 m deep, in every other rebuild.
+
 Result: 285 cells lowered, by 4.9 m on average, across 12 structures. Grand-Pont: 107 cells, mean drop 8.4 m. The table
 is in `reports/terrain-fix/condition.json` under `underDecks`. Shots are in `reports/terrain-fix/bridges/compare`.
 
@@ -388,7 +391,7 @@ The corners beside the parapet of the Quai de Belgique are laid with them, but a
 
 The survey of 2021 has the street's level under a garage, and the house model has its lid as a roof: a lawn with trees was a block with a flat roof. Where the laser of 2025 calls
 the top "ground" (no roof), it is ground here too. One list for all layers, `tops_places.json`: a place by a point in the house (`whole`: all of it; else the part that is ground), by
-an outline (`poly`) or by a point between houses (`free`), with the reason. `tops.py` measures it into `tops.json`: level by level the outline, the heights (like `laser25.json`) and
+an outline (`poly`; with `deck` the points filed as building count as ground: a car park on a roof, level with the street) or by a point between houses (`free`), with the reason. `tops.py` measures it into `tops.json`: level by level the outline, the heights (like `laser25.json`) and
 the walls round it (line on the step the laser shows, foot and top per point; `drop` = parapet, `r` = railing seen). By hand: `add` (a wall; with `free` it stands on the ground and holds up none, like the panel over a gate: without it the ground behind rose to its top), `foot` (wall, point, height).
 
     LASER=<folder of pts.npy cls.npy off.npy> PREPARED=<pickle of the houses as filed> .venv/bin/python pipeline/terrain/tops.py [name ...]      # 16 s for all

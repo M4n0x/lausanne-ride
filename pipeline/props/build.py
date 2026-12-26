@@ -357,7 +357,7 @@ def add_fountain(x, z, r):
 
 for e in tagged:
     t = e['tags']
-    if e['type'] == 'way' and t.get('amenity') == 'fountain' and not underground(t) and e['id'] not in OUTLINED:
+    if e['type'] == 'way' and t.get('amenity') == 'fountain' and not underground(t) and e['id'] not in OUTLINED and e['id'] != 342163956:   # (the pool of Les Jardins: venues layer)
         g = geom(e)
         if len(g) >= 4:
             x, z = pos(e)
@@ -383,9 +383,10 @@ def beside_path(x, z, r, reach=4.0):
     return x, z
 
 
+# (11878824636: a tap at the rim of the Olympic Museum's fountain, drawn with it: src/world/shore/olympic.js)
 for kind, r in (('fountain', 1.15), ('drinking_water', 0.65)):
     for e in tagged:
-        if e['type'] == 'node' and e['tags'].get('amenity') == kind and not underground(e['tags']) and not any(b.distance(Point(pos(e))) < 1 for b in BASINS):
+        if e['type'] == 'node' and e['id'] != 11878824636 and e['tags'].get('amenity') == kind and not underground(e['tags']) and not any(b.distance(Point(pos(e))) < 1 for b in BASINS):
             add_fountain(*beside_path(*pos(e), max(r, 0.9)), r)
 # (w15) a basin mapped on the parapet of an underpass stair (the Kiosque at Saint-François) stands beside it, not in it
 for i, (x, z, r, s) in enumerate(fountains):
@@ -728,6 +729,10 @@ STAIR_BEDS = [LineString(np.array(f['p']).reshape(-1, 2)).buffer(f['w'] / 2 - 0.
 stair_beds = STRtree(STAIR_BEDS)
 
 
+# parapets of a terrace on a roof, drawn by the house's model: mapped as walls, they stood on the pavement before its windows (w19: Avenue d'Ouchy 3)
+ON_ROOF = {46785040}
+
+
 def across_stair(g):
     """w19: a mapped wall or fence at the rim over a subway's mouth, a metre off, stood across the treads"""
     return any(STAIR_BEDS[i].intersection(g).length > 0.3 for i in stair_beds.query(g))
@@ -743,7 +748,7 @@ for e in OSM:
     if e.get('id') in METRO_OWNED:
         stats['ways_metro_owned'] += 1
         continue
-    if e['id'] in LAID_ANEW:
+    if e['id'] in LAID_ANEW or e['id'] in ON_ROOF:
         continue
     g = geom(e)
     if len(g) < 2 or not any(inside(*p) for p in g):
@@ -1083,7 +1088,7 @@ def focus(x, z):
 # the best-known places have their own terrace (pipeline/signs/venues.mjs): nothing else stands on it, and no generic one
 VEN = ROOT / 'public/data/venues/venues.json'
 VEN = json.load(open(VEN)) if VEN.exists() else dict(seats=[], tents=[], planters=[], palms=[], hedges=[], venues=[])
-KNOWN = {r['osm'] for r in json.load(open(ROOT / 'pipeline/signs/venues.json'))['venues'] if r.get('terrace')}
+KNOWN = {r['osm'] for f in ('venues', 'places') for r in json.load(open(ROOT / f'pipeline/signs/{f}.json'))[f] if r.get('terrace')}
 for s in VEN['seats']:
     occupy(s[0], s[1], 1.15)
 for s in VEN['planters'] + VEN['palms']:
@@ -1093,12 +1098,30 @@ for x, z, h, w, d, *_ in VEN['tents']:
 for x0, z0, x1, z1 in VEN['hedges']:
     for i in range(6):
         occupy(x0 + (x1 - x0) * i / 5, z0 + (z1 - z0) * i / 5, 0.7)
+# the shop front (sign slot) of every place by its name (signs run before the props): a terrace stands before the front of its own house, not at the wall
+# that happens to be nearest to the point on the map (w19, report 104: 37 of 121 tables stood more than 5 m from their front or had none)
+SLOTS = ROOT / 'public/data/signs/shopfronts.json'
+FRONTS = {}
+for s in json.load(open(SLOTS))['shopfronts'] if SLOTS.exists() else []:
+    FRONTS.setdefault(s['name'], []).append(LineString([(s['x0'], s['z0']), (s['x1'], s['z1'])]))
+FRONT_NEAR, SEAT_REACH = 40, 5.0    # m: how far the front may be from the point on the map, a table from the front
+
+
+def own_front(name, x, z):
+    p = Point(x, z)
+    return min((q for q in FRONTS.get(name, []) if q.distance(p) < FRONT_NEAR), key=p.distance, default=None)
+
+
 cafes = [(pos(e), e['tags']) for e in tagged if e['tags'].get('amenity') in ('cafe', 'restaurant', 'bar') and not underground(e['tags'])
          and f"{e['type'][0]}{e['id']}" not in KNOWN]
 for (cx, cz), t in sorted(cafes, key=lambda c: not focus(*c[0])):
     if not (focus(cx, cz) or t.get('outdoor_seating') == 'yes'):
         continue
-    f = facade(cx, cz, 14)
+    slot = own_front(t.get('name'), cx, cz)
+    if slot is None:                                    # no front, no sign: nobody would know whose tables these are
+        continue
+    m = slot.interpolate(0.5, normalized=True)
+    f = facade(m.x, m.y, 4)
     if not f:
         continue
     _, qx, qz, nx, nz = f
@@ -1107,7 +1130,8 @@ for (cx, cz), t in sorted(cafes, key=lambda c: not focus(*c[0])):
         for along in (0, -2.4, 2.4, -4.8, 4.8):
             x, z = qx + nx * out_d - nz * along, qz + nz * out_d + nx * along
             # umbrellas off the riding line; a terrace only on level paving
-            if len(got) < want and clear(x, z, 0.85) and centre_dist(x, z) >= 3.0 and rect_relief(x, z, 0, -1.0, 1.0, -1.0, 1.0) <= TABLE_RELIEF:
+            if len(got) < want and clear(x, z, 0.85) and centre_dist(x, z) >= 3.0 and rect_relief(x, z, 0, -1.0, 1.0, -1.0, 1.0) <= TABLE_RELIEF \
+                    and slot.distance(Point(x, z)) <= SEAT_REACH:
                 got.append((x, z))
                 occupy(x, z, 0.95)
                 extra['tables'].append((x, z, heading_to(0, 0, nx, nz) + rnd.uniform(-25, 25), um if len(got) % 2 and focus(x, z) else 0))
@@ -1499,7 +1523,7 @@ for x, z, h in extra['lanterns']:
             hung.append((cx, cz, heading_to(cx, cz, cx + nx, cz + nz)))
             break
 # raised decks the DTM does not know (lantern would hang at deck/ankle height): Hotel des Postes west terrace
-LANTERN_SKIP = [(-94.7, -577.5, 12.0), (112.0, -1131.0, 6.0)]  # (the second: front of the Parlement, no lantern on any photo)
+LANTERN_SKIP = [(-94.7, -577.5, 12.0), (112.0, -1131.0, 6.0), (-89.8, -836.3, 3.0)]  # (the second: front of the Parlement, no lantern on any photo; the third: the light well beside the Passage de l'Hotel de Ville, w19)
 extra['lanterns'] = [q for q in hung if all(math.dist(q[:2], (a, b)) > r for a, b, r in LANTERN_SKIP)]
 
 # benches and bins: not through a tree trunk; benches only where both ends touch the ground
@@ -1680,6 +1704,25 @@ for h, r in lines['fence']:
 stats['fenceTrunkCuts'] = len(split) - len(lines['fence'])
 lines['fence'] = [(h, r) for h, r in split if len(r) > 1]
 
+# w19: the edges of pavements measured by hand (edges.json; its hedges: grass/build_mask.py). They run on behind a trunk: nothing of theirs ends nowhere
+CHAINLINK = 10.0         # added to the height: a fence of wire mesh between steel posts, not a railing (src/world/props/format.js)
+for e in json.loads((ROOT / 'pipeline/props/edges.json').read_text())['lines']:
+    if e['kind'] == 'hedge':
+        continue
+    line, run = LineString(e['p']), []
+    at = np.unique(np.r_[np.arange(0, line.length, 3.0), [line.project(Point(q)) for q in e['p']], line.length])
+    for q in [tuple(round(v, 1) for v in line.interpolate(s).coords[0]) for s in at]:
+        if run and (q == run[-1] or math.dist(q, run[-1]) < 0.5 and q != tuple(e['p'][-1])):
+            continue
+        if run and on_way(LineString([run[-1], q])):
+            stats['edges_m_on_a_way'] = round(stats.get('edges_m_on_a_way', 0) + math.dist(q, run[-1]), 1)
+            if len(run) > 1:
+                lines['fence'].append((e['h'] + CHAINLINK * (e['kind'] == 'chainlink'), run))
+            run = []
+        run.append(q)
+    if len(run) > 1:
+        lines['fence'].append((e['h'] + CHAINLINK * (e['kind'] == 'chainlink'), run))
+
 # the Gare's iron marquees (station frame, mirrors src/world/hero-gare/station.js): no mast or lamp head in them
 _g = json.load(open(ROOT / 'public/data/hero-gare/gare.json'))
 _f, _st = _g['frame'], _g.get('station', _g)
@@ -1716,6 +1759,7 @@ print('marquee lamps (index, style)', moved)
 PARK = [o for f in ('parks', 'theatre', 'quay', 'places') for o in json.loads((ROOT / f'pipeline/props/{f}.json').read_text())]     # theatre: the round steps of the Promenade Jean Villard-Gilles, by hand
 # quay: the harbour front of Ouchy. Its pavilion stands where it was measured, its avenue lamps on the poles that carry the trolley wires
 STAY = {'portPavilion', 'avenueLamp', 'avenueLampP',
+        'yardGate', 'yardWall',                                        # (the gate stands across the way it closes: report 80)
         'longBench',                                                   # (across the end of a street, over its stairs: laser)
         'roundSeat', 'corolla'}                                        # (measured one by one; the mapped trees in their place are gone: trees/drawn.mjs)
 AT_KERB = {'portalBollard', 'tubeLamp', 'quayMast', 'signTree'}       # (these do stand right behind the kerb)

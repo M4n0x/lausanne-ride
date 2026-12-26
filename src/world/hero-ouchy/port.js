@@ -8,6 +8,7 @@
 // Node-safe. Signs: pipeline/signs (styles.py, venues.json). Plan points are [x, z]; walls run with the house on their left
 // seen from above (south fronts west to east), so u grows to the right for someone who looks at the wall.
 import { rgb, subtractRects } from './geom.js';
+import { strokes, strokeQuad } from '../../core/letters.js';
 
 const K = {
   olive: rgb('#8a8271'), cream: rgb('#c0b99f'), cafe: rgb('#cbc9c2'), hotel: rgb('#c4c2c3'), resto: rgb('#c5bfa4'), crepe: rgb('#b9bec3'),
@@ -28,14 +29,18 @@ export const PLAN = {
   hotel: [[-481.61, 779.28], [-474.55, 777.3]], hotelW: [[-484.8, 768.2], [-481.61, 779.28]], hotelN: [[-487.2, 759.35], [-484.66, 768.18]],
   resto: [[-474.45, 777.87], [-464.45, 774.55]], crepe: [[-464.45, 774.2], [-458.86, 773.73]],
   veranda: [[-474.1, 780.35], [-463.0, 779.95], [-458.3, 778.6]],
-  stair: [[-500.62, 771.9], [-499.22, 778.1]],
 };
+/** The outside stair on the avenue side of the corner house (report 92), metres along that wall: landing u0..u1 before the door, steps down to u2, a stone
+ *  post at the foot. Laser of 2025: the boards' top is level at 378.05, then falls to the post; street photo of 2023 (Panoramax): boards, coping, door. */
+export const STAIR = { u0: 4.0, u1: 5.5, u2: 7.55, u3: 7.8, w: 1.0, land: 377.15, foot: 375.15, rail: 0.9, risers: 11 };
+/** Boards on that wall [u0, u1, y0, y1]: none lies over a window, a shutter or the door (test/hero-ouchy.test.js). */
+export const BOARDS = [[5.02, 6.98, 379.4, 380.2], [7.02, 8.2, 378.95, 381.2]];
 /** Solid outlines outside the footprints: the glass veranda and the outside stair of the corner house. */
 export function portColliders() {
-  const V = PLAN.veranda, [s0, s1] = PLAN.stair, w = wallOf(s0, s1), q = (u, o) => [w.P(u, 0, o)[0], w.P(u, 0, o)[2]];
+  const V = PLAN.veranda, S = STAIR, w = wallOf(...PLAN.corner), q = (u, o) => [w.P(u, 0, o)[0], w.P(u, 0, o)[2]];
   const flat = (r) => r.flat().map((v) => Math.round(v * 100) / 100);
   return [{ ring: flat([PLAN.resto[0], V[0], V[1], V[2], PLAN.crepe[1], PLAN.crepe[0], PLAN.resto[1]]), yMax: 377.8 },
-    { ring: flat([q(0, -0.1), q(w.L, -0.1), q(w.L, 1.05), q(0, 1.05)]), yMax: 379.2 }];
+    { ring: flat([q(S.u0, -0.1), q(S.u3, -0.1), q(S.u3, S.w + 0.1), q(S.u0, S.w + 0.1)]), yMax: 378.05 }];
 }
 
 /** Frame of a wall from a to b: P(u, y, out). */
@@ -230,27 +235,44 @@ export function* port(B, b, near, { STONE, ROOF, PAT, windows }) {
   // ================================================================== the corner house: olive, red mansard, outside stair
   {
     const us = [1.2, 2.95], list = [...row(us, 378.05, 1.2, { w: 0.85, sh: K.green, lw: 0.42 }), ...row(us, 380.5, 1.45, { w: 0.85, sh: K.green, lw: 0.42 }),
-      { u: 5.75, y: 380.5, h: 1.45, w: 0.85, sh: K.green, lw: 0.45 }, { u: 4.75, y: 377.95, h: 1.85, w: 0.9, sh: K.greenDark, shut: true }];
+      { u: 5.75, y: 380.5, h: 1.45, w: 0.85, sh: K.green, lw: 0.45 }, { u: 4.75, y: STAIR.land, h: 1.95, w: 0.9, sh: K.greenDark, shut: true }];
     wall(wK, [[0, 383.05], [wK.L, 383.05]], K.olive, [...list.map(hole), [0.35, 3.85, 375.35, 377.35]]);
     yield* openings(wK, list, { trim: K.trimWarm, wall: K.olive, surround: 0.12 });
     shop(wK, 0.35, 3.85, 375.35, 377.35, { n: 3, door: 2 });
     awning(wK, 0.25, 3.95, 377.6, 1.1, 0.3, K.awnGrey);
     paint(K.awnCream); bar(wK, 0.6, 3.6, 379.72, 380.02, 0, 0.05);                        // the painted band between the floors
-    paint(K.board); bar(wK, 4.55, 6.45, 379.55, 380.3, 0, 0.04); bar(wK, 6.6, 8.05, 379.0, 381.2, 0, 0.04); // the boards of the Commune libre
-    if (near) {                                                                             // two figures in costume on the larger one
-      for (const [u, c, s] of [[6.98, K.greenDark, K.dark], [7.62, K.orange, K.red]]) { paint(s); bar(wK, u - 0.2, u + 0.2, 379.95, 380.4, 0.04, 0.05); paint(c); bar(wK, u - 0.25, u + 0.25, 379.25, 379.95, 0.04, 0.05); paint(K.awnCream); bar(wK, u - 0.09, u + 0.09, 380.42, 380.66, 0.04, 0.05); }
+    // the boards of the Commune libre, beside the door and under the window; crest, two notices, the picture under the landing
+    paint(K.board); for (const [u0, u1, y0, y1] of BOARDS) bar(wK, u0, u1, y0, y1, 0, 0.04);
+    if (near) {
+      const flat = (pts, o) => B.poly(pts.map(([u, y]) => wK.P(u, y, o)), wK.N), write = (t, u, y, h, c) => { paint(c); for (const q of strokes(t, h)) flat(strokeQuad(q, h * 0.17).map(([a, b]) => [u + a, y + b]), 0.045); };
+      write('COMMUNE LIBRE', 6.0, 379.88, 0.165, K.red); write("D'OUCHY", 6.0, 379.5, 0.22, K.red);
+      for (const [u, c, d] of [[7.3, K.greenDark, K.dark], [7.88, K.orange, K.red]]) {      // a man with a hat and a woman in a long skirt
+        const f = (q, o = 0.045) => flat(q.map(([a, b]) => [u + a, 379.15 + b]), o), disc = (x, y, r, o) => f(Array.from({ length: 10 }, (_, k) => [x + r * Math.cos(k * 0.628), y + r * 1.15 * Math.sin(k * 0.628)]), o);
+        paint(c); if (c === K.orange) f([[-0.24, 0], [0.24, 0], [0.09, 0.78], [-0.09, 0.78]]); else { f([[-0.13, 0.05], [-0.02, 0.05], [0.0, 0.75], [-0.13, 0.75]]); f([[0.03, 0.05], [0.15, 0.05], [0.12, 0.75], [0.0, 0.75]]); }
+        paint(d); f([[-0.13, 0.72], [0.13, 0.72], [0.17, 1.24], [-0.17, 1.24]], 0.047); f([[0.12, 1.2], [0.27, 0.82], [0.21, 0.79], [0.08, 1.1]], 0.048); f([[-0.12, 1.2], [-0.27, 0.82], [-0.21, 0.79], [-0.08, 1.1]], 0.048);
+        paint(K.awnCream); disc(0, 1.38, 0.085, 0.047); paint(d); f([[-0.17, 1.44], [0.17, 1.44], [0.09, 1.58], [-0.09, 1.58]], 0.05);
+      }
+      paint(K.awnCream); flat(Array.from({ length: 12 }, (_, k) => [6.0 + 0.2 * Math.cos(k * 0.5236), 378.95 + 0.24 * Math.sin(k * 0.5236)]), 0.03); paint(K.blue); flat([[5.89, 379.05], [5.89, 378.92], [6.0, 378.8], [6.11, 378.92], [6.11, 379.05]], 0.035);
+      paint(K.board); bar(wK, 7.95, 8.25, 378.2, 378.55, 0, 0.03); paint(K.awnCream); bar(wK, 7.95, 8.25, 377.75, 378.1, 0, 0.03);
+      const pic = STAIR.w + 0.03; paint(K.trimWarm); bar(wK, 4.75, 5.4, 375.95, 376.75, STAIR.w, pic); paint(K.blue); bar(wK, 4.81, 5.34, 376.01, 376.69, pic - 0.01, pic + 0.01);
+      paint(K.iron); bar(wK, 4.12, 4.16, 379.62, 379.66, 0, 0.3); bar(wK, 4.04, 4.24, 379.3, 379.62, 0.2, 0.4); B.set('glass', K.glass, 0); bar(wK, 4.03, 4.25, 379.35, 379.56, 0.19, 0.41); // the lantern by the door
     }
-    // stair along the wall up to the door: solid, brown side, falling to the south
-    const st = wallOf(...PLAN.stair), w0 = 1.0, y1 = 377.93, y0 = 375.05, land = 1.35, n = near ? 16 : 6;
-    stone(K.olive, STONE.plaster);
-    B.box(st.P, 0, land, g, y1, 0, w0, ['b0', 'c0']);
-    for (let i = 0; i < n; i++) B.box(st.P, land + ((st.L - land) * i) / n, land + ((st.L - land) * (i + 1)) / n, g, y1 - ((y1 - y0) * (i + 1)) / n, 0, w0, ['b0', 'c0', 'a0']);
-    paint(K.brown);
-    const rail = [[st.L, y0 - 0.12], [st.L, y0 + 0.95], [land, y1 + 0.95], [0, y1 + 0.95], [0, y1 - 0.12], [land, y1 - 0.12]]; // boards along the steps, plaster under them
-    for (const o of [w0, w0 + 0.05]) for (const k of [[0, 1, 2, 5], [5, 2, 3, 4]]) B.poly(k.map((i) => st.P(rail[i][0], rail[i][1], o)), o > w0 ? st.N : st.N.map((v) => -v));
-    B.quad(st.P(0, y1 - 0.12, 0), st.P(0, y1 - 0.12, w0 + 0.05), st.P(0, y1 + 0.95, w0 + 0.05), st.P(0, y1 + 0.95, 0), [-st.tx, 0, -st.tz]);
-    B.quad(st.P(0, y1 + 0.95, w0), st.P(0, y1 + 0.95, w0 + 0.05), st.P(land, y1 + 0.95, w0 + 0.05), st.P(land, y1 + 0.95, w0), [0, 1, 0]);
-    B.quad(st.P(land, y1 + 0.95, w0), st.P(land, y1 + 0.95, w0 + 0.05), st.P(st.L, y0 + 0.95, w0 + 0.05), st.P(st.L, y0 + 0.95, w0), [0, 1, 0]);
+    pipe(wK, 4.07, STAIR.land, 382.8);
+    // the outside stair: landing at the door's sill, steps down to the south, plaster under them, brown boards with a stone coping along the outer side
+    const { u0, u1, u2, u3, w: w0, land, foot, rail, risers } = STAIR, n = near ? risers : 4, h = (land - foot) / n, run = (u2 - u1) / (n - 1), skirt = 0.14;
+    stone(K.slab); B.box(wK.P, u0, u1, g, land, 0, w0 - 0.02, ['b0', 'c0', 'c1']);
+    for (let i = 1; i < n; i++) B.box(wK.P, u1 + run * (i - 1), u1 + run * i, g, land - h * i, 0, w0 - 0.02, ['b0', 'c0', 'c1', 'a0']);
+    const base = [[u0, g], [u2, g], [u2, foot], [u1, land], [u0, land]];
+    stone(K.olive, STONE.plaster); B.uvf = (p) => [p[0] * wK.tx + p[2] * wK.tz, p[1]];
+    B.poly(base.map(([u, y]) => wK.P(u, y, w0)), wK.N); B.poly([[g, 0], [land, 0], [land, w0], [g, w0]].map(([y, o]) => wK.P(u0, y, o)), wK.T.map((v) => -v)); B.uvf = null;
+    const top = [[u0, land + rail], [u1, land + rail], [u2, foot + rail + 0.25]], low = [[u0, land - skirt], [u1, land - skirt], [u2, foot + 0.05]];
+    for (let i = 0; i < 2; i++) for (const [o, N] of [[w0 + 0.05, wK.N], [w0, wK.N.map((v) => -v)]]) { paint(K.brown); B.quad(wK.P(...low[i], o), wK.P(...low[i + 1], o), wK.P(...top[i + 1], o), wK.P(...top[i], o), N); }
+    paint(K.brown); bar(wK, u0 - 0.05, u0, land - skirt, land + rail, 0, w0 + 0.05);                                     // across the end of the landing
+    stone(K.trimWarm);
+    const cope = (a, b, o0, o1) => { const T = 0.07, q = (e, o, d) => wK.P(e[0], e[1] + d, o); B.quad(q(a, o0, T), q(b, o0, T), q(b, o1, T), q(a, o1, T), [0, 1, 0]); B.quad(q(a, o1, 0), q(b, o1, 0), q(b, o1, T), q(a, o1, T), wK.N); B.quad(q(a, o0, 0), q(b, o0, 0), q(b, o0, T), q(a, o0, T), wK.N.map((v) => -v)); };
+    cope(top[0], top[1], w0 - 0.07, w0 + 0.1); cope(top[1], top[2], w0 - 0.07, w0 + 0.1); bar(wK, u0 - 0.1, u0 + 0.05, land + rail, land + rail + 0.07, 0, w0 + 0.1);
+    bar(wK, u2, u3, g, foot + 1.15, w0 - 0.16, w0 + 0.1); bar(wK, u2 - 0.03, u3 + 0.03, foot + 1.15, foot + 1.25, w0 - 0.19, w0 + 0.13); // the post
+    if (near) { paint(K.iron); { const a = u1, b = u2, q = (e, o, d) => wK.P(e[0], e[1] + d, o), A = [a, land + rail - 0.05], C = [b, foot + rail - 0.05]; B.quad(q(A, w0 - 0.09, 0), q(C, w0 - 0.09, 0), q(C, w0 - 0.09, 0.045), q(A, w0 - 0.09, 0.045), wK.N.map((v) => -v)); } }
   }
   // quay side of the corner house
   {

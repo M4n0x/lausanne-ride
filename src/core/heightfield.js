@@ -13,7 +13,8 @@ import { loadBinary, loadJSON } from './assets.js';
 import { parseWalls, WALLS_FILE } from '../world/walls/format.js';
 import { parseFronts, FRONTS_FILE } from '../world/walls/fronts.js';
 import { Pits, STAIRS_FILE } from '../world/stairs/pits.js';
-import { SHORE_FILE, basinPool, quayCuts } from '../world/shore/layout.js';
+import { SHORE_FILE, groundPools, quayCuts } from '../world/shore/layout.js';
+import { olympicCuts } from '../world/shore/olympic-plan.js';
 import { buildWallCuts, prepareWallCuts, cornerHeight, cutHeight, maskOf } from '../world/walls/cut.js';
 
 const NAN_BITS = 0x7fc00000; // a quiet NaN; 22 free bits
@@ -159,12 +160,12 @@ export class Heightfield {
   static async load(path = 'terrain/', { cuts = true } = {}) {
     const stairs = cuts ? loadJSON(STAIRS_FILE).catch(() => null) : null, shore = cuts ? loadJSON(SHORE_FILE).catch(() => null) : null;
     const prepared = !cuts ? null : Promise.all([loadJSON(`${path}meta.json`), loadJSON(WALLS_FILE), loadJSON('metro/metro.json').catch(() => null), loadJSON(FRONTS_FILE).catch(() => null), shore])
-      .then(([meta, json, metro, fronts, sh]) => prepareWallCuts(meta, [...parseWalls(json), ...(sh ? quayCuts(sh) : [])], metro?.lines.flatMap((l) => l.tracks), parseFronts(fronts)))
+      .then(([meta, json, metro, fronts, sh]) => prepareWallCuts(meta, [...parseWalls(json), ...(sh ? [...quayCuts(sh), ...olympicCuts()] : [])], metro?.lines.flatMap((l) => l.tracks), parseFronts(fronts)))
       .catch((err) => { console.warn('[heightfield] no wall cuts', err); return null; });
     const hf = await Heightfield.loadGrid(path);
     const p = await prepared, st = await stairs, sh = await shore;
     if (p) hf.cutWalls(null, p);
-    return st || sh ? hf.openStairs(st, sh ? [basinPool(sh)] : []) : hf;
+    return st || sh ? hf.openStairs(st, sh ? groundPools(sh) : []) : hf;
   }
 
   static async loadGrid(path) {

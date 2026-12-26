@@ -26,6 +26,9 @@ from shapely.ops import unary_union
 
 from condition_corridors import ORIG, OUT, ROOT, load_height
 
+sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'walls'))
+import wall_pack  # noqa: E402
+
 START = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'start')
 DATA = os.path.join(ROOT, 'public', 'data')
 HOUSES, DOCKS, CARS, TREES = 'buildings/footprints.bin.gz', 'docks/docks.json', 'traffic/parked.json', 'trees/trees.bin.gz'
@@ -86,7 +89,11 @@ def take(places):
     near = lambda g: any(g.distance(Point(x, z)) <= r for x, z, r in places)      # noqa: E731
     old, new = rings(held(HOUSES)), rings(os.path.join(DATA, HOUSES))
     go, come = ({i for i, g in shapes(q).items() if near(g)} for q in (old, new))
-    write_rings(held(HOUSES), [r for r in old if r[0] not in go] + [r for r in new if r[0] in come])
+    foot = {}
+    for r in new:
+        foot[r[0]] = min(foot.get(r[0], r[1]), r[1])
+    # (storeys on columns are no house to the ground: built for them, it rose to the first floor inside the house on columns, Rue Caroline 11)
+    write_rings(held(HOUSES), [r for r in old if r[0] not in go] + [r for r in new if r[0] in come and r[1] < foot[r[0]] + 3])
     a, b = json.load(open(held(DOCKS))), json.load(open(os.path.join(DATA, DOCKS)))
     fresh = {d['id']: d for d in b['docks']}
     a['docks'] = [fresh.get(d['id'], d) if near(Point(d['x'], d['z'])) else d for d in a['docks']] + \
@@ -111,8 +118,7 @@ if __name__ == '__main__':
     q = np.clip(np.round((H - meta['offset']) / meta['scale']), 0, 65535).astype('<u2')
     q.tofile(os.path.join(OUT, 'height.bin'))
     q.tofile(os.path.join(ROOT, 'data-raw', 'terrain', 'height.pre-walls.bin'))
-    with open(os.path.join(ROOT, 'public', 'data', 'walls', 'walls.json.gz'), 'wb') as f:
-        f.write(gzip.compress(json.dumps({'version': 1, 'source': '', 'walls': []}).encode(), 9, mtime=0))
+    wall_pack.write({'version': 1, 'source': '', 'walls': []}, os.path.join(ROOT, 'public', 'data', 'walls', 'walls.json.gz'))
     other = unlike(rings(os.path.join(DATA, HOUSES)), rings(held(HOUSES)))
     for f in (HOUSES, DOCKS, CARS, TREES):
         shutil.copyfile(held(f), os.path.join(DATA, f))

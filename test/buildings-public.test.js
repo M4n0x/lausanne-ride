@@ -9,8 +9,8 @@ import { parseDetails } from '../src/world/buildings/details.js';
 import { decodeFacadeExtZ, decodeFacadeFlags, ERAS } from '../src/world/buildings/facade.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const F_STONE = 32768, KIND_WINDOWS = 1;
-const { mesh } = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/buildings/meta.json'), 'utf8'));
+const F_STONE = 32768, F_BALC = 16384, KIND_WINDOWS = 1;
+const { mesh, schools } = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/buildings/meta.json'), 'utf8'));
 const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
 await MeshoptDecoder.ready;
 const buf = await assets.loadBinary(mesh.file);
@@ -29,10 +29,11 @@ for (const c of header.chunks) {
     const [a, b, d] = v.map((i) => [0, 1, 2].map((k) => c.origin[k] + pos[4 * i + k] * c.scale));
     const e = b.map((x, k) => x - a[k]), f = d.map((x, k) => x - a[k]);
     const m2 = Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) / 2;
-    const h = houses.get(id) || houses.set(id, { m2: 0, stone: 0, x: 0, z: 0, old: 0, tall: 0 }).get(id);
+    const h = houses.get(id) || houses.set(id, { m2: 0, stone: 0, x: 0, z: 0, old: 0, tall: 0, school: 0 }).get(id);
     h.m2 += m2; h.x += m2 * (a[0] + b[0] + d[0]) / 3; h.z += m2 * (a[2] + b[2] + d[2]) / 3;
     if (ext[4 * v[0] + 1] & F_STONE) h.stone += m2;
     if (decodeFacadeFlags(ext[4 * v[0] + 1]).tall) h.tall += m2;
+    if (!(ext[4 * v[0] + 1] & F_BALC) && ext[4 * v[0] + 3] & 1) h.school += m2;
     if (['old', 'belle', 'interwar'].includes(ERAS[decodeFacadeExtZ(ext[4 * v[0] + 2]).era] ?? '')) h.old += m2;
   }
 }
@@ -69,4 +70,26 @@ test('public houses: an office tower has no balconies (Tour Edipresse, 1964)', a
   const d = parseDetails(await assets.loadBinary('buildings/details.bin.gz')), near = [];
   for (let i = 0; i < d.n; i++) if (d.kind[i] === 0 && Math.hypot(d.x[i] - 67, d.z[i] + 274) < 18) near.push([d.x[i], d.y[i], d.z[i]].map(Math.round));
   assert.equal(near.length, 0, `${near.length} balconies: ${JSON.stringify(near.slice(0, 3))}`);
+});
+
+// report 102: houses the map calls a school look like one (civic.py): class room windows, no shutters, no balconies, one wide entrance
+test('schools: rows of class room windows, no balconies, one entrance of two leaves', async () => {
+  const look = [...houses.values()].filter((h) => h.school > 0.5 * h.m2);
+  assert.ok(look.length >= 45, `${look.length} houses with the look of a school`);
+  assert.ok(schools.length > 0.8 * look.length, `${schools.length} entrances for ${look.length} schools`);
+  const d = parseDetails(await assets.loadBinary('buildings/details.bin.gz')), bad = [];
+  for (const [id, name, x, z] of schools) {
+    const h = houses.get(id);
+    if (!h || h.school < 0.9 * h.m2) bad.push(`${name ?? id}: ${h ? Math.round(100 * h.school / h.m2) : '?'} % of the front`);
+    let leaves = 0;
+    for (let i = 0; i < d.n; i++) if (d.kind[i] === 3 && Math.hypot(d.x[i] - x, d.z[i] - z) < 1) leaves++;
+    if (leaves !== 2) bad.push(`${name ?? id}: ${leaves} leaves in the entrance at ${x}, ${z}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('schools: the Collège de Villamont opens to the Chemin des Magnolias, with its name over the door', () => {
+  const it = schools.find((s) => /Villamont/.test(s[1] ?? '') && Math.hypot(s[2] - 337, s[3] + 520) < 25);
+  assert.ok(it, 'no entrance');
+  assert.ok(it[3] < -517 && it[2] > 325 && it[2] < 350, `entrance at ${it[2]}, ${it[3]}`);
 });

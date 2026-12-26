@@ -414,7 +414,10 @@ def quay_shore(grid, Hn, quays, sd_water, keep_out, lake, reach=2.9, half=3, pct
     return out, changed
 
 
-def carve_under_decks(Hn, deck_m, deck_y, keep, hard, anchor_m, lake_floor, clear=2.5, slope=1.0, reach=12, tol=0.3, band=3):
+SEEN_SHARE = 0.25     # of a piece of ground close under a deck: seen by the laser that far, all of it is ground (w19)
+
+
+def carve_under_decks(Hn, deck_m, deck_y, keep, hard, anchor_m, lake_floor, clear=2.5, slope=1.0, reach=12, tol=0.3, band=3, seen=None):
     """Wave 8: lower the bare earth swissALTI3D interpolated across bridges (fill stuffed into the arches).
 
     Domain: deck cells (deck_m) outside `keep` (buildings, lake, riding cells of at-grade ways at deck
@@ -428,6 +431,7 @@ def carve_under_decks(Hn, deck_m, deck_y, keep, hard, anchor_m, lake_floor, clea
     but bound the fill from below by an embankment cone (height - slope * distance; slope may be a
     per-cell array), so the ground
     still meets the deck at the abutments. Cells are only ever lowered (by more than `tol`).
+    `seen` cells (a survey saw the ground there, from the side) are no fill, nor is a piece of stuffed ground of which they are a quarter.
     Returns (H, carved mask, target G)."""
     from scipy import sparse
     from scipy.sparse.linalg import spsolve
@@ -436,6 +440,11 @@ def carve_under_decks(Hn, deck_m, deck_y, keep, hard, anchor_m, lake_floor, clea
     # deck height over every cell near a deck (nearest deck cell's), for the ring tests
     idx = ndimage.distance_transform_edt(~deck_m, return_distances=False, return_indices=True)
     dy = deck_y[idx[0], idx[1]]
+    if seen is not None:
+        near = D & (Hn > dy - clear)
+        lab, n = ndimage.label(near, np.ones((3, 3)))
+        share = np.bincount(lab.ravel(), (near & seen).ravel(), n + 1) / np.maximum(np.bincount(lab.ravel(), minlength=n + 1), 1)
+        D = D & ~(near & (seen | (share >= SEEN_SHARE)[lab]))
     S = D & (Hn > dy - clear)
     # the DTM's transition from the fill to the open ground (a slope inside the next arch) goes too
     S = S | (D & ndimage.binary_dilation(S, structure=np.ones((3, 3), bool), iterations=band))

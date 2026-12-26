@@ -14,7 +14,7 @@ const { Heightfield } = await mod('src/core/heightfield.js'), { stairs, Geo } = 
 const { parseWalls } = await mod('src/world/walls/format.js'), { loadJSON } = await mod('src/core/assets.js');
 const survey = JSON.parse(readFileSync(path.join(HERE, 'pipeline/stairs/survey.json')));
 const roads = await loadJSON('roads/roads.json'), hf = await Heightfield.load(), walls = parseWalls(await loadJSON('walls/walls.json.gz'));
-const shape = hf.pits ? await mod('src/world/stairs/mesh.js') : null, pit = new Map((hf.pits?.flights ?? []).map((f) => [f.id, f]));
+const shape = hf.pits ? await mod('src/world/stairs/mesh.js') : null, pit = new Map((hf.pits?.flights ?? []).flatMap((f) => [...(f.with ?? []), f.id].map((id) => [id, f])));
 const segs = walls.filter((w) => w.kind !== 'barrel').flatMap((w) => w.pts.slice(1).map((b, i) => [w.pts[i], b]));
 const wallNear = (x, z) => segs.some(([a, b]) => {
   if (Math.min(a.x, b.x) - 1 > x || Math.max(a.x, b.x) + 1 < x || Math.min(a.z, b.z) - 1 > z || Math.max(a.z, b.z) + 1 < z) return false;

@@ -1,4 +1,5 @@
-// Retaining walls data (pipeline/walls/build.py → public/data/walls/walls.json.gz). Node-safe. Owner: walls.
+// Retaining walls data (pipeline/walls/build.py → public/data/walls/walls.json.gz; the game loads walls.pack.json.gz, the same walls in fewer
+// bytes: pipeline/walls/wall_pack.py, unpackWalls()). Node-safe. Owner: walls.
 //   { walls: [{ k: 'osm'|'bank'|'drop'|'portal', s: ±1 (low side right of the point order = +1),
 //               p: [x, z, yBottom, yTop, ...], m: 0 stone ashlar | 1 concrete, open?: [width, height] (portals),
 //               b?: [backfill depth per point (m)], d?: how far one looks into a closed tunnel mouth (m), y0?: road level there,
@@ -10,13 +11,29 @@
 //               over the ground, m: it stands on a parapet and reaches over that; [[from, to], ...]: only there, m along the line),
 //               h?: 1 (w19: drawn by a hero model, with its colliders: here only for the cut in the ground),
 //               u?: 1 (w17: the abutment under a bridge's end: the street behind it lies FLUSH m over its top),
-//               o?: 1 (w19: something passes below its foot: it ends in the air there; every other wall reaches down to the ground),
+//               o?: 1 (w19: something passes below its foot: it ends in the air there; every other wall reaches down to the ground; 2: a room lies behind, no face of the ground under it),
 //               x?: [m, m] (w19: this much of the wall's start and end is not cut into the ground: a way leads past there) }] }
 //   k: 'barrel' (w12): a tunnel drawn mouth to mouth; p = [x, z, floor, ceiling, ...], open = [width, height],
 //   dig = [the pieces (point numbers) the ground reaches into: the ground shader discards it there], into = the barrel it
 //   joins at its last point (a slip road: junction.js).
 
-export const WALLS_FILE = 'walls/walls.json.gz';
+export const WALLS_FILE = 'walls/walls.pack.json.gz';
+
+const unpacked = new WeakMap();
+/** walls.pack.json.gz as walls.json.gz has it (each wall with its points `p`); any other object as it is. */
+export function unpackWalls(json) {
+  if (!json?.cols) return json;
+  if (unpacked.has(json)) return unpacked.get(json);
+  const { cols: [X, Z, B, T], unit, walls, ...rest } = json;
+  let i = 0, x = 0, z = 0, y = 0;
+  const out = { ...rest, walls: walls.map(({ n, ...w }) => {
+    const p = new Array(4 * n);
+    for (let k = 0; k < n; k++, i++) { x += X[i]; z += Z[i]; y += B[i]; p[4 * k] = x / unit; p[4 * k + 1] = z / unit; p[4 * k + 2] = y / unit; p[4 * k + 3] = (y + T[i]) / unit; }
+    return { ...w, p };
+  }) };
+  unpacked.set(json, out);
+  return out;
+}
 /** Wall body thickness (m) and coping height (m). */
 export const THICK = 0.5, COPING = 0.12;
 /** How far the street runs over the top of an abutment (m; pipeline/walls/build.py). */
@@ -38,6 +55,7 @@ export function railPieces(w) {
 
 /** → [{ kind, side, pts: [{x, z, yb, yt, nx, nz}], open }] — n = unit normal towards the low side. */
 export function parseWalls(json) {
+  json = unpackWalls(json);
   const out = [], gone = json?.gone ?? [];
   // no: the number that picks a wall's stone, stains and ivy: its place among the walls drawn with its material. `gone` =
   // [place in the list, material] of walls taken out after the build (build.py --wells): they keep their number, or
@@ -62,7 +80,7 @@ export function parseWalls(json) {
       pts[k].nx = (-dz / L) * w.s; pts[k].nz = (dx / L) * w.s; // right of the direction × side
     }
     const mat = w.g ? 1 : w.m ?? (w.k === 'portal' ? 1 : 0);
-    out.push({ no: w.g ? -1 : no[mat === 1 ? 1 : 0]++, id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat, depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, hero: !!w.h, railed: !!w.par, rail: w.r ?? 0, into: w.into ?? null, guard: !!w.nt, hidden: !!w.g, flush: !!w.u, spans: !!w.o, ease: w.x ?? null });
+    out.push({ no: w.g ? -1 : no[mat === 1 ? 1 : 0]++, id: w.id ?? null, kind: w.k, side: w.s, pts, open: w.open || null, mat, depth: w.d || 0, y0: w.y0 ?? null, thru: !!w.thru, hero: !!w.h, railed: !!w.par, rail: w.r ?? 0, into: w.into ?? null, guard: !!w.nt, hidden: !!w.g, flush: !!w.u, spans: !!w.o, room: w.o === 2, ease: w.x ?? null });
   }
   return out;
 }

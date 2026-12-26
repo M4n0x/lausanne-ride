@@ -33,7 +33,7 @@ export function portalGeometry(mouths) {
   };
   for (const m of mouths) {
     const L = Math.hypot(m.x1 - m.x0, m.z1 - m.z0), k = LOOK[m.look] || LOOK[0];
-    if (L < 0.5) continue;
+    if (L < 0.5 || m.look === 3) continue;                                  // (3: a model has its own frame there)
     const tx = (m.x1 - m.x0) / L, tz = (m.z1 - m.z0) / L;                   // outwards = (tz, -tx)
     // the reveal of an arch goes in along the passage, i.e. towards its other mouth: square to the wall it left a slit on one side
     const far = m.look === 2 && mouths.find((q) => q !== m && q.look === 2 && q.building === m.building);

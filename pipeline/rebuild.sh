@@ -20,6 +20,7 @@ ground() {
   run mask0 $PY pipeline/water/build_mask.py && run quays0 $PY pipeline/water/build_quays.py
   run roads0 $PY pipeline/roads/build_roads.py
   run stairs $PY -W ignore pipeline/stairs/build.py   # open flights: ground, walls and paving are cut along them
+  run metro0 $PY pipeline/metro/build.py               # the ground follows the m2's bed: measured levels must be in the tracks before it is made
   for n in 1 2; do            # walls read the ground of the last bake and the ground reads the walls: twice
     say "ground $n"
     run walls$n $PY pipeline/walls/build.py; run heroes$n node pipeline/heroes/build.mjs   # (its parapets give way to the walls)

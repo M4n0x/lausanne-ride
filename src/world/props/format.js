@@ -2,6 +2,7 @@
 import { parseParks } from './parks.js';
 export const PROPS_FILE = 'props/props.json';
 const D2R = Math.PI / 180;
+export const CHAINLINK = 100;    // dm, added to the height of a fence: wire mesh between steel posts (pipeline/props/build.py), else a railing
 
 function rows(a, n, fn) {
   const out = [];
@@ -39,7 +40,7 @@ export function parseProps(data) {
     signs: rows(data.signs, 4, (a, i) => ({ ...oriented(a, i), kind: a[i + 3] })),
     tables: rows(data.tables, 4, (a, i) => ({ ...oriented(a, i), umbrella: a[i + 3] })),
     walls: data.walls.map(strip),
-    fences: data.fences.map(strip),
+    fences: data.fences.map((s) => ({ ...strip([s[0] % CHAINLINK, ...s.slice(1)]), chainlink: s[0] >= CHAINLINK })),
     park: parseParks(data),
     stats: data.stats,
   };

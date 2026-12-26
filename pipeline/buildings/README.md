@@ -80,6 +80,10 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
    - **Public fronts** (w19, `civic.py`): the register's class of use decides over the dress of flats: schools, hotels, hospitals, museums
      (≥ 300 m²) and offices, shops (≥ 450 m²) of before 1946 have pale stone or plaster without shutters and balconies; offices, shops and
      schools of after 1946 have no balconies. Per house or, in a merged block, per facade (nearest entry). Test: `test/buildings-public.test.js`.
+   - **Schools** (w19, report 102, `civic.schools()`): every house the map calls a school, kindergarten or college (or that is one by its `amenity`), whatever the register says;
+     not halls, universities or the old houses of the Cité. Storeys of 4.0 m (after 1945: 3.5 m, window bands), windows 1.75 x 2.45 m in threes, no shutters, no balconies, no doors of
+     flats but one entrance of two leaves on the front nearest its street. `ext.w` of a facade without the balcony flag: 0, or 1 | (bay of the entrance + 1) << 1. `meta.json` `schools`:
+     `[house, name or null, x, z, heading, height for the name, width]`; `signs/build.py` puts the name there. Fences of the playground of Villamont: `props/edges.json`.
    - **Construction era** (Wave 6): federal building register (GWR / RegBL, BFS open-data extract
      `https://public.madd.bfs.admin.ch/vd.zip` → `data-raw/gwr/gebaeude_batiment_edificio.csv`, existing
      buildings only, GBAUJ or the GBAUP period), joined by point-in-footprint. swissBUILDINGS3D merges row
@@ -188,6 +192,10 @@ BLD_OVERHANGS=1 BLD_JOBS=1 .venv/bin/python pipeline/buildings/build.py > log   
 .venv/bin/python pipeline/buildings/overhangs.py log <folder with pts.npy, cls.npy, off.npy> --list
 ```
 
+`sky` in `overhangs.json`: the part of such a strip with nothing over it (`overhangs.py --sky <points>` marks it anew). The outline of 2020 is too big there: `under_the_sky()` takes it out
+of the outline, the roof and the walls and gives the house a wall along it. Before, a drive beside a house was a covered passage with loose pieces of wall (Rue du Simplon; nine strips, eight houses).
+`down` in `laser_hand.json` does the same for the end of a long block that was pulled down since 2020 while the rest stands (ring, house, a point in it to check the number).
+
 `WALLS_BY_HAND` in `build.py` holds the two houses that no rule gets right: 974 under the Passerelle du Grand-Pont (its front stands back as
 the laser has it) and 973, where the stair to the metro starts in the low wing (`pipeline/metro/wells.py`, `y` and `cut`).
 `closed_shells`: swisstopo files some 30 blocks of flats, offices and schools as "Offenes Gebaeude"; drawn whole, they did not
@@ -281,7 +289,7 @@ LOD2 is from 2020, the laser survey from spring 2025. `laser.py` compares every 
   clear shape: unchanged). Each has a reason (`why`).
 - `new[]`: building points of at least 25 m2 outside every footprint and canopy, or outlines of the map with building points.
   Not taken: points level with the ground, scaffolds, eaves and canopies along the front of a house, roofs a way runs through.
-- `laser_hand.json` holds the few decisions made by hand, with their reason.
+- `laser_hand.json` holds the few decisions made by hand, with their reason. A record of `new` with `gone` was none (the terrace corner behind the Palais de Rumine, w19): it keeps its number, with nothing behind it.
 - **No number moves.** A gone building keeps its slot; the wings keep the order of `wings.json`, whatever the ground makes of them (a missing one leaves its slot empty, a new one goes behind `new[]`); new ones are appended after the wings, in the order of `new[]`.
   `build.py` stops if a listed building is no longer at its place. When `laser.py` is run again, the entries of
   `collider_patches.json` with an id from the first new building on must be checked.
@@ -305,6 +313,10 @@ inside and `slit_walls` closes them, except where a way goes through; `inner_str
 - **Slopes down to the ground** (`ground_slopes`): below one storey they are the edge of a terrace and get concrete, no tin or tiles (20 houses).
 - **Roofs level with the lawn** are kept 0.3 m under it (`sink`: in pieces, below the lowest ground around each; a piece at a step is left out), not dropped, so that no hall under a garden stands open to the sky; they are
   dropped where a stair or a tunnel goes down through them.
+- **Low roofs the laser saw** (`seen_roofs.py`, `seen_roofs.bin.gz`): the rule above took the shops along the Avenue Jean-Jacques-Mercier for a lawn. Under a house the
+  2 m grid climbs from the lower street to the upper one and passes the roof's height somewhere; that one point decided. Then `open_ground()` cut the outline
+  there, `terrain/under_roofs.py` no longer knew the house, and the ground came up for good. Now a roof stays, and its outline too, where the points of 2025
+  are filed as building and the ground of 2021 does not lie on it over 5 m or more. `node tools/ground-over-roofs.mjs` lists what is still under the ground. Test: `test/roofs-in-sight.test.js`.
 - **Room under awnings**: the top is `AWNING_TOP` = 3.2 m over the pavement; `headroom.mjs` measures the edge over every flight of
   `stairs.json` and every way, and `shopfronts.mjs` drops an awning with less than 2.4 m.
 - **Passages behind a front**: one that never comes through the front (`beside_openings` in `signs/build.py`, `clearOf` in

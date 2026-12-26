@@ -11,7 +11,8 @@
 //         (neo-Gothic) | 16384 balconies | 32768 stone/molasse material;
 //         (kinds 2 / 3 with a bay width: church windows, see the end of FRAG_COLOR)
 //         z = era << 13 | street-door bays << 11 (0 none, 1 every 4th, 2 every 5th, 3 every 7th) | facade height × 20 (walls); w = roof height above the DTM × 2 (roofs) / balcony code (walls:
-//         bits 0-1 pattern + 1, bit 2 parity, bits 3-10 bay count, bits 11-14 top balcony floor)
+//         bits 0-1 pattern + 1, bit 2 parity, bits 3-10 bay count, bits 11-14 top balcony floor); without the balcony flag:
+//         0, or a school: 1 | (bay of its entrance + 1, 0 none) << 1
 //
 // Looks:
 //   walls  CC0 plaster / molasse PBR detail (albedo, normal, roughness, AO; DataArrayTextures, loaded after
@@ -29,7 +30,7 @@
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
 import { uploadLayers } from '../../core/release.js';
-export const FACADE_CACHE_KEY = 'buildings-facade-v22';
+export const FACADE_CACHE_KEY = 'buildings-facade-v23';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse'];
 
 const VERT_HEAD = /* glsl */`
@@ -144,7 +145,8 @@ float bOpening(float x, float y, float hw, float hh, float wx, float wy, float t
   return m * (y < yr ? 1.0 : bBelow(length(vec2(x, y - yr)), hw, max(wx, wy)));
 }
 // floor pitch + ground-floor height by era (= pipeline facade_dims)
-vec2 bDims(float s, float tall, float era) {
+vec2 bDims(float s, float tall, float era, float school) {
+  if (school > 0.5) return era > 3.5 ? vec2(3.5, 3.8) : vec2(4.0, 4.4);   // class rooms are high
   if (tall > 0.5) return vec2(3.8, 4.4);
   float s8 = floor(s / 8.0);
   if (era > 0.5 && era < 1.5) return vec2(2.7 + 0.05 * mod(s, 5.0), 3.0 + 0.1 * mod(s8, 5.0));
@@ -310,7 +312,9 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   bRough = mix(0.85, 0.08, bGlassAmt);
 } else if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5) {
   // ================================================================ facade
-  vec2 bPP = bDims(bSeed, bTall, bEra);
+  // a school (w19): the balcony word of a front without balconies: 1 | (bay of the entrance + 1) << 1
+  float bSch = bKind < 1.5 && bBalc < 0.5 ? floor(vBB + 0.5) : 0.0, bSchool = mod(bSch, 2.0), bEnt = floor(bSch / 2.0) - 1.0;
+  vec2 bPP = bDims(bSeed, bTall, bEra, bSchool);
   float pitch = bPP.x, plinthH = bPP.y;
   float hA = bHash(vec2(bSeed, 3.1));
   float hB = bHash(vec2(bSeed, 7.7));
@@ -416,6 +420,10 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     else if (ePost > 0.5) { ww = hA > 0.55 ? bBay - 0.12 : bBay - 0.5; wh = min(1.35 + 0.1 * hB, pitch - 1.3); sillH = 0.95; }
     else if (eMod > 0.5) { ww = bBay - 0.3; wh = pitch - 0.75; sillH = 0.35; }
     if (bTall > 0.5) { ww = min(1.15, bBay - 0.8); wh = pitch - 1.25; sillH = 0.7; }
+    if (bSchool > 0.5) { // rows of large windows; before the war in threes, one class room each
+      if (bEra > 3.5) { ww = bBay - 0.3; wh = 2.0; sillH = 0.9; }
+      else { ww = min(1.75, bBay - 0.85); wh = 2.45; sillH = 0.95; xm += 0.2 * (mod(bayIdx, 3.0) - 1.0); }
+    }
     float fl = (bV - plinthH) / pitch;
     float flIdx = floor(fl);
     float yFl = fract(fl) * pitch;                  // metres above this floor
@@ -449,7 +457,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     // Belle Époque: pediments (triangular on the first floor, segmental on the second, a cornice above
     // the others) and a keystone
     float ped = 0.0;
-    if (eBelle > 0.5) {
+    if (eBelle > 0.5 && bSchool < 0.5) {
       float py = ym - hh - sW;
       float pw = hw + sW + 0.1;
       float inW = bBox(xm, pw, wx) * step(0.0, py);
@@ -566,6 +574,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
       gWin = (1.0 - pnl) * step(gS + 0.25, 1.25) * step(0.3, gHh) * bBox(xm, gHw, wx) * bBox(gy - gC, gHh, bWv);
     }
     // the bay of a street door (instanced, details.js) has no window beside / behind it (QA w13 gare-08, ouchy-23)
+    if (bSchool > 0.5) gWin *= 1.0 - step(abs(bayIdx - bEnt), 0.1);
     if (vBD > 0.5) {
       float isD = vBD < 1.5 ? step(abs(mod(bayIdx, 4.0) - 1.0), 0.1) : vBD < 2.5 ? step(abs(mod(bayIdx, 5.0) - 2.0), 0.1)
                 : step(abs(mod(bayIdx, 7.0) - 3.0), 0.1);
@@ -1194,7 +1203,8 @@ export function decodeFacadeExtZ(z) {
 }
 
 /** Same per-building dimensions as the shader (bDims) / pipeline facade_dims(), by era index. */
-export function facadeDims(seed6, tall = false, era = 0) {
+export function facadeDims(seed6, tall = false, era = 0, school = false) {
+  if (school) return { ...facadeDims(seed6, tall, era), ...(era > 3 ? { pitch: 3.5, plinth: 3.8 } : { pitch: 4.0, plinth: 4.4 }) };
   if (tall) return { pitch: 3.8, plinth: 4.4, module: 2.9 };
   const s3 = seed6 >> 3, s1 = seed6 >> 1;
   switch (era) {

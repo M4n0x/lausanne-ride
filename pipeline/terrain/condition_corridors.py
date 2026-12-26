@@ -122,8 +122,8 @@ RAMPS = [
 TERRACES = [
     ('terrasse-cathedrale',
      [(54.0, -933.0), (46.0, -930.0), (46.0, -932.0), (43.0, -930.0), (40.0, -928.0), (39.0, -927.0),
-      (39.0, -926.0), (44.0, -902.0), (45.0, -891.0), (46.0, -890.0), (47.0, -890.0), (49.0, -889.0),
-      (50.0, -889.0), (62.0, -891.0)],
+      (39.0, -926.0), (43.9, -902.0), (44.45, -898.8), (45.15, -895.0), (46.0, -892.6), (47.5, -891.15),
+      (49.5, -890.88), (51.9, -891.15), (57.5, -891.75), (60.2, -891.97), (62.0, -892.4)],   # w19: along the measured wall (walls/cathedrale.py)
      [(72.0, -893.0), (72.0, -935.0)]),
 ]
 # deck ends pipeline/roads/build_roads.py pins to the real deck (DECK_ENDS: Pont Bessieres east / west, end
@@ -131,7 +131,7 @@ TERRACES = [
 PINNED_DECK_ENDS = {35295146, 35295147}
 PIN_DECK_REACH = 14.0
 NO_CARVE = {'46829069',    # decks resting on a bump of the DTM
-            '1425301684'}  # (w16) starts on the station terrace: the ground there stays whole
+            '1425301684'}  # (w16) comes out of the wall below the station terrace: the ground up there stays whole
 ON_A_ROOF = {'363725083', '992455337'}  # (w19) paths on the paving of the Terrasse Jean-Monnet: drawn and ridden there (src/world/hero-flon/terrace.js); the ground under it came up to them
 DECK_SIDE = 4.0      # m beside a surveyed deck in which a roof in the DTM must not stand over it
 PIN_DECK_FLAT = 10.0   # street flush with the deck this far from a pinned end (the outline deck reaches 8 m past it)
@@ -1561,8 +1561,14 @@ def main():
         deck_m_c = np.zeros_like(deck_m)
     else:
         deck_m_c = deck_m
+    # (w19) ground the laser saw under the edge of a low deck is no fill: under_decks.py
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'under_decks.json')) as f:
+        seen_ = np.array(json.load(f)['seen'])
+    sj, si = (np.round((seen_[:, k] - o) / grid.res).astype(int) for k, o in ((1, grid.z0), (0, grid.x0)))
+    real = np.zeros((rows, cols), bool)
+    real[sj, si] = np.abs(Hn[sj, si] - seen_[:, 2]) < 0.8
     Hc, carved, _ = polish.carve_under_decks(Hn, deck_m_c, deck_y, keep, hard, release.reshape(rows, cols),
-                                             lake + LAKE_PAD + 0.01, clear=CARVE_CLEAR, slope=slope_m)
+                                             lake + LAKE_PAD + 0.01, clear=CARVE_CLEAR, slope=slope_m, seen=real)
     carve_stats = []
     for st_ in bridges['structures']:
         a = np.asarray(st_['stations'], float).reshape(-1, 5)
@@ -2390,7 +2396,11 @@ def main():
                 Hn[int(round((pz - grid.z0) / grid.res)), int(round((px - grid.x0) / grid.res))] = py
     # --- 26. no ground through the roof of a low wing (w19): see under_roofs.py
     import under_roofs
-    Hn = under_roofs.under_roofs(Hn, meta, fps, bld_m, ndimage.binary_dilation(riding2 | deck_m, np.ones((3, 3))) | park_m | by_deck | (pin_field(pins + lm_pts) > 0.01))
+    # (the vertices round a way keep its level too, but not under a roof the laser saw there: behind the wall of the Avenue Jean-Jacques-Mercier they
+    # came up through the shops, report 77)
+    rim_ = ndimage.binary_dilation(riding2 | deck_m, np.ones((3, 3)))
+    rim_ &= riding2 | deck_m | ~under_roofs.seen(meta, Hn, riding2 | deck_m)
+    Hn = under_roofs.under_roofs(Hn, meta, fps, bld_m, rim_ | park_m | by_deck | (pin_field(pins + lm_pts) > 0.01))
     # --- 27. no trough along the parapet of a terrace, no heap at the foot of a wall (w19): see terraces.py
     import terraces
     snap('26-roofs', Hn)

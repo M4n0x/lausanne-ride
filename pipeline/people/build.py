@@ -169,6 +169,8 @@ def busy_at(x, z, name=None):
 
 # ------------------------------------------------------------------ inputs
 roads = json.loads((ROOT / 'public/data/roads/roads.json').read_text())
+CLOSED = {342162505, 342162508}     # courtyards behind a locked gate (src/world/props/parks.js CLOSED_WAYS): nobody walks in there
+roads['ways'] = [w for w in roads['ways'] if w['id'] not in CLOSED]
 osm = json.loads((ROOT / 'data-raw/osm/osm.json').read_text())['elements']
 props = json.loads((ROOT / 'public/data/props/props.json').read_text())
 stops = json.loads((ROOT / 'public/data/roads/busstops.json').read_text())['stops']
@@ -700,10 +702,10 @@ def off_wall(x, z, h):
     return x, z
 
 
-def add_anchor(x, z, h, typ, occ, y=0.0):
+def add_anchor(x, z, h, typ, occ, y=0.0, sure=False):
     if not inside_core(x, z):
         return
-    if typ in (2, 3):  # standing (bus stop, group): never inside a wall, rack, bin, shelter, dock...
+    if typ in (2, 3) and not sure:  # standing (bus stop, group): never inside a wall, rack, bin, shelter, dock...
         q = off_wall(x, z, h)
         if q is None:
             spot_fix['wall'] += 1
@@ -755,6 +757,12 @@ if VENUES.exists():
             la, lf = (0, -f) if kind in (1, 3) else (-a, -f)       # looking at the table
             dx, dz = la * math.cos(h) + lf * math.sin(h), la * math.sin(h) - lf * math.cos(h)
             add_anchor(wx, wz, math.atan2(dx, -dz), 1 if k < 2 else 4, 0.35 + 0.45 * b, y=up[0] if up else 0.0)
+    # ... and who serves them, behind the counter of a bar (THINGS 4 of format.js; its box is an obstacle to everybody else)
+    for tx, _, tz, hd, kind, _ in json.load(open(VENUES))['things']:
+        if kind == 4:
+            h = math.radians(hd)
+            for a, f in ((-1.35, -0.45), (0.65, -0.5)):
+                add_anchor(tx + a * math.cos(h) + f * math.sin(h), tz + a * math.sin(h) - f * math.cos(h), h, 3, 1.0, sure=True)
 # OSM platform ways mark the kerb where people actually wait (and where tl buses halt); the stop node itself sits on
 # the carriageway centre line, so its side is ambiguous
 platforms = [LineString([(w['pts'][k], w['pts'][k + 1]) for k in range(0, len(w['pts']), 2)])

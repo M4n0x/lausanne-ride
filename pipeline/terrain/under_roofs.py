@@ -40,6 +40,24 @@ def roofs(meta, fps):
     return top
 
 
+def seen(meta, H, way):
+    """The vertices of the grid that would come up through a roof the laser of 2025 saw (pipeline/buildings/seen_roofs.py), with roof on all sides of them.
+    way: vertices that carry one. One over the roof keeps what lies beside it, one on the street above does not (the foot of the street's wall lay
+    level with the roof of the shops there and came through it)."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'buildings'))
+    import seen_roofs
+    from surface import surface
+    x, z = np.meshgrid(meta['x0'] + meta['res'] * np.arange(H.shape[1]), meta['z0'] + meta['res'] * np.arange(H.shape[0]))
+    under = np.all([seen_roofs.seen(x + a, z + b) for a in (-0.6, 0.6) for b in (-0.6, 0.6)], axis=0)
+    top = np.full(H.shape, np.nan); top[under] = surface(x[under], z[under])
+    over = np.zeros(H.shape, bool)
+    for dj in (-1, 0, 1):
+        for di in (-1, 0, 1):
+            over |= np.roll(way, (dj, di), (0, 1)) & (np.abs(np.roll(H, (dj, di), (0, 1)) - top) < 0.5)
+    with np.errstate(invalid='ignore'):
+        return under & (H > top - 0.3) & ~(over & (H < top + 0.2))
+
+
 def under_roofs(H, meta, fps, inside, keep, log=print):
     """inside: vertices in a footprint; keep: those that stay (ways, decks, halls). Returns a copy of H."""
     n = int(meta['res'] / HALF)

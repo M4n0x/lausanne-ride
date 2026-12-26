@@ -9,7 +9,7 @@ import { Heightfield } from '../src/core/heightfield.js';
 import { CollisionWorld } from '../src/physics/collision.js';
 import { parseProps, PROPS_FILE } from '../src/world/props/format.js';
 import { registerColliders } from '../src/world/props/colliders.js';
-import { PARK, parkSolids, parkPoint } from '../src/world/props/parks.js';
+import { PARK, CLOSED_WAYS, parkSolids, parkPoint } from '../src/world/props/parks.js';
 import { PARK_MODELS } from '../src/world/props/park-models.js';
 import { buildModel } from '../src/world/props/geometry.js';
 import { BLOCKS, CLOCK, GAMES, bars, layout, nextGames, timeLeft } from '../src/world/props/countdown.js';
@@ -55,7 +55,8 @@ test('the painted terrace beside the stairs to the Place de l\'Europe: twelve ro
 test('nothing solid within 1 m of the middle of a way, or in a tree trunk', () => {
   const bad = [], raw = gunzipSync(fs.readFileSync(new URL('../public/data/trees/trees.bin.gz', import.meta.url)));
   const trunks = Array.from({ length: raw.readUInt32LE(4) }, (_, i) => [raw.readInt16LE(8 + 11 * i) / 10, raw.readInt16LE(10 + 11 * i) / 10]);
-  const segs = roads.ways.filter((w) => !w.tunnel && !w.bridge && !w.area && !w.indoor).flatMap((w) => Array.from({ length: w.pts.length / 2 - 1 }, (_, i) => [...w.pts.slice(2 * i, 2 * i + 4), Math.min(w.width / 2, 1), w.id]));
+  // (CLOSED_WAYS: a yard behind a shut gate and the two metres of path that end at it; the gate stands on those by its nature: w19, report 80)
+  const segs = roads.ways.filter((w) => !w.tunnel && !w.bridge && !w.area && !w.indoor && !CLOSED_WAYS.has(w.id)).flatMap((w) => Array.from({ length: w.pts.length / 2 - 1 }, (_, i) => [...w.pts.slice(2 * i, 2 * i + 4), Math.min(w.width / 2, 1), w.id]));
   for (const it of data.park.filter((p) => p.kind !== 'longBench')) { // (that one closes the end of a street, before its stairs: laser 2025)
     const R = 12, ways = segs.filter((s) => Math.min(s[0], s[2]) < it.x + R && Math.max(s[0], s[2]) > it.x - R && Math.min(s[1], s[3]) < it.z + R && Math.max(s[1], s[3]) > it.z - R);
     const close = trunks.filter((t) => Math.hypot(t[0] - it.x, t[1] - it.z) < R);

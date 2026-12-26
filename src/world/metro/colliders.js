@@ -7,6 +7,7 @@
 // (the rider starts at Ouchy, far from any open track). Node (robot): awaited.
 import { planStructures } from './structures.js';
 import { frameOf, totemOf, wellFrame, wellStations, wellPosts, wellRails, inGap, shelterLifts, shelterPosts, awningPosts, roofTop, GUARD } from './entrances.js';
+import { collideBelow } from './bessieres.js';
 
 const IS_NODE = typeof window === 'undefined';
 
@@ -50,8 +51,11 @@ export function addMetroColliders(world, data, heightfield) {
       const F = frameOf(e), w = (e.plate?.[0] ?? e.W + 0.4) / 2, p = F.at(-w, 0.2), q = F.at(w, 0.2);
       world.addWall(p[0], p[1], q[0], q[1], { yMin: y - 1.5, yMax: y + Math.max(3.2, e.plate?.[1] ?? 0), kind: 'building', id: 'metro:door' });
     } else if (e.kind === 'edicule') box(e, -e.W / 2 - 0.28, e.W / 2 + 0.28, -e.depth - 0.1, 0.12, y - 2, y + 3.2, 'metro:door');
-    else if (e.kind === 'lift') box(e, -e.size[0] / 2, e.size[0] / 2, -e.size[1] / 2, e.size[1] / 2, y - 7, y + 4.4, 'metro:lift');
-    else if (e.solid) world.addPolygon(e.ring, { yMin: Math.min(...e.ring.map((p) => H(p[0], p[1]))) - 1, yMax: roofTop(e, e.x, e.z), kind: 'building', id: 'metro:station' });
+    else if (e.kind === 'below') collideBelow(world, e);
+    else if (e.kind === 'lift') {
+      box(e, -e.size[0] / 2, e.size[0] / 2, -e.size[1] / 2, e.size[1] / 2, (e.foot ?? y - 5) - 2, y + 4.4, 'metro:lift');
+      if (e.edge) for (const [p, q] of [e.edge.rail, e.edge.glass]) world.addWall(p[0], p[1], q[0], q[1], { yMin: y - 1, yMax: y + 1.2, kind: 'railing', id: 'metro:edge' });
+    } else if (e.solid) world.addPolygon(e.ring, { yMin: Math.min(...e.ring.map((p) => H(p[0], p[1]))) - 1, yMax: roofTop(e, e.x, e.z), kind: 'building', id: 'metro:station' });
     else if (e.kind === 'shelter') {
       for (const l of shelterLifts(e)) box(l, -l.size[0] / 2, l.size[0] / 2, -l.size[1] / 2, l.size[1] / 2, y - 1, y + 3.4, 'metro:lift');
       for (const [x, z] of [...shelterPosts(e), ...awningPosts(e)]) world.addCircle(x, z, 0.08, { yMin: y - 1, yMax: y + 3.4, kind: 'prop', id: 'metro:post' });

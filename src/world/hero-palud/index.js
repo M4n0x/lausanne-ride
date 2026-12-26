@@ -12,13 +12,15 @@
 //   paint and glass are merged into the stone part; the far models of all buildings are one mesh each, farPool), never both. CPU per frame: one distance check each.
 // - Wave 19: Notre-Dame du Valentin (notredame.js), the Synagogue (synagogue.js), the Palais de justice de Montbenon
 //   (justice.js), the forecourt of the Palais de Rumine (perron.js), the Tribunal fédéral (tribunal.js), the Piscine de Mon-Repos (piscine.js),
-//   the Capitole cinema (capitole.js), the terrace of the Hôtel de la Paix (paix.js), the Casino de Montbenon (casino.js), the Tour de l'Ale (ale.js), the Ancien évêché (eveche.js), the Parlement (parlement.js); kit.js: walls with windows, tiled roofs, railings.
+//   the Capitole cinema (capitole.js), the terrace of the Hôtel de la Paix (paix.js), the Casino de Montbenon (casino.js), the Tour de l'Ale (ale.js), the Ancien évêché (eveche.js), the Parlement (parlement.js), the painted stage on the hill of Montriond (montriond.js); kit.js: walls with windows, tiled roofs, railings.
 // - The university hospital (CHUV): chuv.js, bugnon44.js, enfants.js (children's hospital), maternite.js (parts of its block), nestle.js and instituts.js (fronts only); bands, panels and rows of windows as single quads (facade.js, facade-shader.js).
-// - known.js: houses that keep their surveyed roof and collider and get their real fronts (fronts.js): Académie, Royal Savoy, Lausanne Palace …
+// - known.js: houses that keep their surveyed roof and collider and get their real fronts (fronts.js): Académie, Lausanne Palace …; the Royal Savoy brings its own roofs and its gate too (savoy.js, savoy-roof.js: `ownRoof`)
+// - horloge.js, horloge-show.js: the Horloge de la Palud with its show (report 90): front of the house and stage in the model of the Hôtel de Ville, all that moves in one mesh.
 // - Shadows (ARCHITECTURE §5.3): near meshes cast on SHADOW_NEAR_LAYER (near cascades); while a building is near, a
 //   position-only proxy of its far model casts into the far cascade (SHADOW_PROXY_LAYER).
 import { Builder, makeFrame } from './geom.js';
 import { buildHdv } from './hdv.js';
+import { buildVault } from './hdv-passage.js';
 import { buildRumine, porticoCeiling } from './rumine.js';
 import { buildStMaire, buildStLaurent } from './landmarks.js';
 import { ND, ndFrame, buildNotreDame } from './notredame.js';
@@ -35,10 +37,16 @@ import { buildChuv } from './chuv.js';
 import { buildBugnon44 } from './bugnon44.js';
 import { buildEnfants } from './enfants.js';
 import { buildMaternite, mtHide } from './maternite.js';
+import { buildRasude } from './rasude.js';
+import { buildTreyblanc } from './treyblanc.js';
+import { buildMontriond } from './montriond.js';
+import { buildOuchy3, o3Hide, o3Details } from './ouchy3.js';
 import { buildNestle, nsHide, nsDetails } from './nestle.js';
 import { buildInstituts, instHide, instDetails } from './instituts.js';
 import { buildCapitole, cpHide, cpCeiling } from './capitole.js';
 import { buildPaix, phHide, phCeiling } from './paix.js';
+import { buildHorloge, hlHide } from './horloge.js';
+import { createHorloge } from './horloge-show.js';
 import { KNOWN, knownParts } from './known.js';
 import { PALUD_FILE } from './colliders.js';
 import { SHADOW_NEAR_LAYER, SHADOW_PROXY_LAYER } from '../sky/math.js';
@@ -66,9 +74,9 @@ float hpH21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
 vec4 hpMasonry(vec2 uv, float pat) {
   if (pat < 0.5) return vec4(1.0, 0.5, 1.0, 0.0);
   // 5: brick (Château Saint-Maire): 27 × 7.5 cm stretcher courses
-  float ch = pat < 1.5 ? 0.42 : (pat < 2.5 ? 0.56 : (pat < 3.5 ? 0.47 : (pat < 4.5 ? 0.56 : 0.075)));
-  float bl = pat < 1.5 ? 1.05 : (pat < 2.5 ? 1.7 : (pat < 3.5 ? 1.25 : (pat < 4.5 ? 1.1 : 0.27)));
-  float jw = pat < 1.5 ? 0.012 : (pat < 2.5 ? 0.085 : (pat < 3.5 ? 0.012 : (pat < 4.5 ? 0.06 : 0.011)));
+  float ch = pat < 1.5 ? 0.42 : (pat < 2.5 ? 0.56 : (pat < 3.5 ? 0.47 : (pat < 4.1 ? 0.56 : (pat < 4.5 ? 0.31 : 0.075))));
+  float bl = pat < 1.5 ? 1.05 : (pat < 2.5 ? 1.7 : (pat < 3.5 ? 1.25 : (pat < 4.1 ? 1.1 : (pat < 4.5 ? 0.52 : 0.27))));
+  float jw = pat < 1.5 ? 0.012 : (pat < 2.5 ? 0.085 : (pat < 3.5 ? 0.012 : (pat < 4.1 ? 0.06 : (pat < 4.5 ? 0.035 : 0.011))));
   float row = floor(uv.y / ch);
   float u = uv.x + (pat > 4.5 ? mod(row, 2.0) * 0.5 : hpH21(vec2(row, 3.1))) * bl;
   float col = floor(u / bl);
@@ -125,7 +133,7 @@ function stoneShader(m) {
         if (vPat > 5.5) normal = nonPerturbedNormal;
         else if (vPat > 0.5 && hpM.w > 0.0) normal = hpPerturb(-vViewPosition, normal, hpD, faceDirection);`);
   };
-  m.customProgramCacheKey = () => 'hero-palud-stone-v9';
+  m.customProgramCacheKey = () => 'hero-palud-stone-v10';
 }
 
 function createMaterials(ctx) {
@@ -233,7 +241,12 @@ function flattenFar(B) {
 
 /** Model builders by key (data → Builder). */
 const MODELS = {
-  hdv: (B, data, lod, o) => buildHdv(B, frameOf(data.hdv), data.hdv, { lod, deep: o.deep }),
+  hdv: (B, data, lod, o) => { // with the passage under it, and the clock on the house beside it
+    const r = buildHdv(B, frameOf(data.hdv), data.hdv, { lod, deep: o.deep });
+    if (lod === 'near' && data.hdv.vault) buildVault(B, data.hdv.vault, frameOf(data.hdv));
+    if (data.horloge?.block != null) buildHorloge(B, { lod });
+    return r;
+  },
   rumine: (B, data, lod, o) => buildRumine(B, frameOf(data.rumine), data.rumine, { lod, hf: o.hf }),
   stmaire: (B, data, lod, o) => buildStMaire(B, frameOf(data.stmaire), data.stmaire, { lod, hf: o.hf }),
   stlaurent: (B, data, lod, o) => buildStLaurent(B, frameOf(data.stlaurent), data.stlaurent, { lod, hf: o.hf }),
@@ -252,6 +265,10 @@ const MODELS = {
   bugnon44: (B, data, lod) => buildBugnon44(B, { lod }),
   enfants: (B, data, lod) => buildEnfants(B, { lod }),
   maternite: (B, data, lod) => buildMaternite(B, { lod }),
+  treyblanc: (B, data, lod) => buildTreyblanc(B, { lod }),
+  montriond: (B, data, lod) => buildMontriond(B, { lod }),
+  ouchy3: (B, data, lod) => buildOuchy3(B, { lod }),
+  rasude: (B, data, lod) => buildRasude(B, { lod }),
   nestle: (B, data, lod) => buildNestle(B, { lod }),
   instituts: (B, data, lod) => buildInstituts(B, { lod }),
   ...Object.fromEntries(Object.entries(KNOWN).map(([k, h]) => [k, (B, data, lod) => h.build(B, { lod })])),
@@ -283,10 +300,12 @@ export function hiddenParts(data) {
   if (data.piscine?.block != null) myParts.push({ id: data.piscine.block, ring: pmHide(), ownSigns: ['Piscine de Mon-Repos'] });
   if (data.capitole?.block != null) myParts.push(...cpHide().map((ring) => ({ id: data.capitole.block, ring, ownSigns: ['Capitole'] })));
   if (data.paix?.block != null) myParts.push(...phHide().map((ring) => ({ id: data.paix.block, ring })));
+  if (data.horloge?.block != null) myParts.push({ id: data.horloge.block, ...hlHide() });
   if (data.eveche?.block != null) myParts.push({ id: data.eveche.block, ring: evHide() });
   if (data.parlement?.block != null) myParts.push({ id: data.parlement.block, ring: pvHide() }, { id: data.parlement.gate, ring: pvHideGate() });
-  for (const [d, rings] of [[data.maternite, mtHide], [data.nestle, nsHide]]) if (d?.block != null) myParts.push(...rings().map((ring) => ({ id: d.block, ring })));
+  for (const [d, rings] of [[data.maternite, mtHide], [data.nestle, nsHide], [data.ouchy3, o3Hide]]) if (d?.block != null) myParts.push(...rings().map((ring) => ({ id: d.block, ring })));
   for (const [k, one] of Object.entries(data.instituts ?? {})) for (const id of [one, ...(data.shells?.[k] ?? [])]) if (id != null) myParts.push(...instHide(k).map((ring) => ({ id, ring })), ...instDetails(k).map((ring) => ({ id, ring, details: true })));
+  if (data.ouchy3?.block != null) myParts.push(...o3Details().map((ring) => ({ id: data.ouchy3.block, ring, details: true })));
   if (data.nestle?.block != null) myParts.push(...nsDetails().map((ring) => ({ id: data.nestle.block, ring, details: true })));
   for (const k of Object.keys(KNOWN)) if (data[k]) myParts.push(...knownParts(k, data[k].blocks));
   return myParts;
@@ -378,6 +397,8 @@ export default {
       await nextFrame();
     }
     makePool();
+    const horloge = data.horloge?.block != null ? createHorloge(THREE, mats.paint) : null; // hands and figures of the Horloge de la Palud
+    if (horloge) { horloge.mesh.updateMatrixWorld(true); root.add(horloge.mesh); }
     scene.add(root);
     let disposed = false;
     (async () => {
@@ -427,7 +448,9 @@ export default {
     const cam = new THREE.Vector3();
     return {
       stats,
-      update() {
+      horloge,
+      update(dt) {
+        horloge?.update(dt, ctx);
         if (!hdvDeep && part && partsSupported()) switchDeep();
         ctx.camera.getWorldPosition(cam);
         let calls = 0;
@@ -445,6 +468,7 @@ export default {
       },
       dispose() {
         disposed = true;
+        horloge?.dispose();
         for (const f of [ceiling, capitole, paix]) { const k = ctx.cameraCeilings?.indexOf(f) ?? -1; if (k >= 0) ctx.cameraCeilings.splice(k, 1); }
         if (typeof offQuality === 'function') offQuality();
         if (typeof offParts === 'function') offParts();

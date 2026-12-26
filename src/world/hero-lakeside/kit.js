@@ -103,11 +103,11 @@ export class Kit {
       rect(mat, u0, u1, ya, yb, w, col, dir = 1) {
         kit.quad(mat, F.P(u0, ya, w), F.P(u1, ya, w), F.P(u1, yb, w), F.P(u0, yb, w), col, dir > 0 ? N : mN);
       },
-      /** box u0..u1 × ya..yb × w0..w1 (w out of the wall); the back face (w0) only when back */
-      box(mat, u0, u1, ya, yb, w0, w1, col, back = false, bottom = true) {
+      /** box u0..u1 × ya..yb × w0..w1 (w out of the wall); the back face (w0) only when back; top = false where something stands on it */
+      box(mat, u0, u1, ya, yb, w0, w1, col, back = false, bottom = true, top = true) {
         const p = F.P;
         kit.quad(mat, p(u0, ya, w1), p(u1, ya, w1), p(u1, yb, w1), p(u0, yb, w1), col, N);
-        kit.quad(mat, p(u0, yb, w0), p(u1, yb, w0), p(u1, yb, w1), p(u0, yb, w1), col, [0, 1, 0]);
+        if (top) kit.quad(mat, p(u0, yb, w0), p(u1, yb, w0), p(u1, yb, w1), p(u0, yb, w1), col, [0, 1, 0]);
         if (bottom) kit.quad(mat, p(u0, ya, w0), p(u1, ya, w0), p(u1, ya, w1), p(u0, ya, w1), col, [0, -1, 0]);
         kit.quad(mat, p(u0, ya, w0), p(u0, ya, w1), p(u0, yb, w1), p(u0, yb, w0), col, mT);
         kit.quad(mat, p(u1, ya, w0), p(u1, ya, w1), p(u1, yb, w1), p(u1, yb, w0), col, t);

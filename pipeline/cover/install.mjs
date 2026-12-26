@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The measured ground cover (cover.bin.gz, trace.py) into the game, and what other steps need of it:
 //   node pipeline/cover/install.mjs
-//     public/data/terrain/cover.bin.gz     the outlines, with those drawn by hand on top (theatre.json, drives.json, painted.json, riponne.json, drawn.mjs) and those of the gardens on garages (tops.json)
+//     public/data/terrain/cover.bin.gz     the outlines, with those drawn by hand on top (theatre.json, quai.json, drives.json, painted.json, riponne.json, simplon.json, rhodanie.json, drawn.mjs) and those of the gardens on garages (tops.json)
 //     data-raw/grass/cover.bin             the class of every half metre (5000 x 6000 bytes, row 0 = north), for pipeline/grass/build_mask.py
 import fs from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -10,7 +10,7 @@ import { drawOver } from './drawn.mjs';
 
 const root = new URL('../../', import.meta.url), W = 5000, H = 6000;
 const read = (name) => fs.readFileSync(new URL(name, import.meta.url));
-const flat = drawOver(gunzipSync(read('cover.bin.gz')), [...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'drives.json', 'painted.json', 'riponne.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
+const flat = drawOver(gunzipSync(read('cover.bin.gz')), [...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'cite.json', 'quai.json', 'drives.json', 'painted.json', 'riponne.json', 'simplon.json', 'rhodanie.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
 /** Straight running tracks (terrain/pitches.json, narrower than a ring: ground-shader.js RING_HALF): no lawn on them. */
 function tracks() {
   return JSON.parse(fs.readFileSync(new URL('public/data/terrain/pitches.json', root))).pitches.filter((p) => p.m === 4 && p.w < 12).map(({ c, a, l, w }) => {

@@ -17,7 +17,7 @@ const SPECIES = [
   { bark: 'furrow', trunk: 0.023, limbs: 7, clumps: 34, cards: 480, card: 0.078, wide: 0.6, radius: (t) => bell(t, 0.48, 1.8) },
   { bark: 'birch', trunk: 0.019, limbs: 6, clumps: 24, cards: 400, card: 0.07, wide: 0.7, radius: (t) => 0.9 * bell(t, 0.4, 1.6) },
   { bark: 'furrow', trunk: 0.025, limbs: 6, clumps: 34, cards: 640, card: 0.085, wide: 0.6, radius: (t) => bell(t, 0.42, 1.7) },
-  { bark: 'flaky', trunk: 0.026, limbs: 14, cards: 300, card: 0.14, wide: 0.6, radius: (t) => (1 - t) ** 0.85, tiers: 11 },
+  { bark: 'flaky', trunk: 0.026, limbs: 14, cards: 300, card: 0.14, wide: 0.6, radius: (t) => (1 - t) ** 0.65, tiers: 11 },
   { bark: 'pine', trunk: 0.026, limbs: 6, clumps: 20, cards: 400, card: 0.08, wide: 0.6, radius: (t) => bell(t, 0.35, 1.5) },
   { bark: 'cedar', trunk: 0.034, limbs: 12, cards: 340, card: 0.13, wide: 0.6, radius: (t) => (1 - t) ** 0.5 * (0.75 + 0.25 * Math.sin(t * 19)), tiers: 7 },
   // recently planted: thin stem, small airy crown with sky through it
@@ -195,7 +195,7 @@ function model(type, lod, variant) {
       const a = i * 2.39996 + rnd() * 0.8, f = 0.2 + 0.8 * Math.sqrt(rnd());
       const R = 0.5 * s.radius(Math.min(0.99, t)) * (1 + 0.22 * Math.sin(a * 3 + t * 23 + variant));
       const out = V(Math.cos(a), 0, Math.sin(a));
-      const p = out.clone().multiplyScalar(Math.max(0, R * f - size * 0.4)).setY(s.base + crown * t);
+      const p = out.clone().multiplyScalar(Math.max(0, R * f - size * 0.4 * (1 - 0.75 * t))).setY(s.base + crown * t);
       const n = out.clone().multiplyScalar(0.85).setY(0.5).normalize();
       const up = out.clone().setY((type === 6 ? -0.4 : 0.05) + (rnd() - 0.5) * 0.4).normalize();
       const right = V(-out.z, (rnd() - 0.5) * 0.5, out.x).normalize();

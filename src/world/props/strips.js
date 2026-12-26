@@ -99,13 +99,15 @@ export function buildWalls(walls, ground) {
   return b.chunks;
 }
 
-/** Steel railings; every quad is emitted with both windings. */
+const WIRE = 0.09, POST = 2.5;  // m: between the wires of a chain-link fence (coarser than real, or it flickers), between its posts
+
+/** Steel railings and chain-link fences; every quad is emitted with both windings. */
 export function buildFences(fences, ground) {
   const b = builder();
-  const METAL = '#3a3f41';
-  const both = (p, q, r, s, n) => {
-    b.quad(p, q, r, s, n, METAL, STEEL);
-    b.quad(q, p, s, r, [-n[0], n[1], -n[2]], METAL, STEEL);
+  const METAL = '#3a3f41', ZINC = '#8b908e';
+  const both = (p, q, r, s, n, hex = METAL) => {
+    b.quad(p, q, r, s, n, hex, STEEL);
+    b.quad(q, p, s, r, [-n[0], n[1], -n[2]], hex, STEEL);
   };
   for (const f of fences) {
     const { segments } = groundStrip(f.pts, ground);
@@ -114,6 +116,24 @@ export function buildFences(fences, ground) {
       const ux = (bx - ax) / len, uz = (bz - az) / len, n = [-uz, 0.6, ux];
       const h = f.height;
       b.at(ax, az);
+      if (f.chainlink) {
+        const at = (s, v) => [ax + ux * s, ya + (yb - ya) * (s / len) + v, az + uz * s];
+        const lo = 0.04, hi = h - 0.04, r = 0.0035;
+        for (const v of [lo, hi]) both(at(0, v - 0.006), at(len, v - 0.006), at(len, v + 0.006), at(0, v + 0.006), n, ZINC);
+        for (let s = -(hi - lo); s < len; s += WIRE) { // both ways at 45 degrees, cut off at the ends of the piece
+          const s0 = Math.max(0, s), s1 = Math.min(len, s + hi - lo), v0 = lo + s0 - s, v1 = lo + s1 - s;
+          if (s1 - s0 < 0.02) continue;
+          both(at(s0, v0 - r), at(s1, v1 - r), at(s1, v1 + r), at(s0, v0 + r), n, ZINC);
+          both(at(s0, hi + lo - v0 - r), at(s1, hi + lo - v1 - r), at(s1, hi + lo - v1 + r), at(s0, hi + lo - v0 + r), n, ZINC);
+        }
+        const posts = Math.max(1, Math.round(len / POST));
+        for (let p = 0; p <= posts; p++) {
+          if (p === posts && joins(segments[i], segments[i + 1])) break;
+          const s = (p / posts) * len, q = 0.024;
+          both(at(s - q, -0.3), at(s + q, -0.3), at(s + q, h + 0.04), at(s - q, h + 0.04), n, ZINC);
+        }
+        return;
+      }
       for (const [lo, hi] of [[h - 0.08, h], [h * 0.42, h * 0.42 + 0.05]]) {
         both([ax, ya + lo, az], [bx, yb + lo, bz], [bx, yb + hi, bz], [ax, ya + hi, az], n);
       }

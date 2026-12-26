@@ -6,7 +6,7 @@ import { createEngine } from './engine.js';
 import { createCity } from './cityEngine.js';
 
 const STORE = 'ca-monte.sound';
-const EVENTS = ['bell', 'player:splash', 'dock:checkin', 'landmark:near'];
+const EVENTS = ['bell', 'player:splash', 'dock:checkin', 'landmark:near', 'horloge'];
 
 const read = () => { try { return localStorage.getItem(STORE) !== 'off'; } catch { return true; } };
 const write = (on) => { try { localStorage.setItem(STORE, on ? 'on' : 'off'); } catch { /* private mode */ } };

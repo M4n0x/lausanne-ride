@@ -124,7 +124,8 @@ void rdTex(vec2 uv, float layer, bool stoch, vec2 dx, vec2 dy, out vec4 A, out v
       .replace('#include <color_fragment>', `#include <color_fragment>
 int roadKind = int(vRoadMat + 0.5), roadGut = roadKind >> 4;
 roadKind &= 15;
-if (roadKind == 13 && vRoadInfo.x > 5.0) roadKind = 14;   // slabs' square laid in pavers between bands (build.js GRID_PAVING)
+if (roadKind == 13 && vRoadInfo.x > 5.0) roadKind = 14;   // slabs' square laid in pavers between bands (build.js GRID_PAVING), or in plain rows (+ 20: ROW_PAVING)
+float roadLay = vRoadInfo.x > 15.0 ? vRoadInfo.x - 20.0 : vRoadInfo.x - 10.0;
 int roadLayer = roadKind == 14 ? 1 : roadKind == 6 || roadKind == 8 || roadKind == 13 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? 6 : roadKind >= 10 ? 7 : roadKind;
 float roadL = float(roadLayer);
 vec3 roadNg = normalize(vRoadN) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -137,7 +138,7 @@ else { float s = sign(roadNg.z); roadP = vec2(-vRoadW.x * s, vRoadW.y); roadT = 
 roadT = normalize(roadT - roadNg * dot(roadNg, roadT));
 roadB = normalize(roadB - roadNg * dot(roadNg, roadB) - roadT * dot(roadT, roadB));
 if (roadKind == 14) {
-  float ca = cos(vRoadInfo.x - 10.0), sa = sin(vRoadInfo.x - 10.0);
+  float ca = cos(roadLay), sa = sin(roadLay);
   vec2 q = vRoadW.xz - vec2(${GRID_PAVING.at.map((v) => v.toFixed(2)).join(', ')});
   roadP = vec2(ca * q.x + sa * q.y, -sa * q.x + ca * q.y);
 }
@@ -337,7 +338,7 @@ if (roadKind == 7) {
   vec2 gs = vec2(${GRID_PAVING.step.map((v) => v.toFixed(2)).join(', ')}), g = abs(mod(roadP - vec2(${GRID_PAVING.first.map((v) => v.toFixed(2)).join(', ')}) + 0.5 * gs, gs) - 0.5 * gs);
   float gw = max(roadPx, 0.02);
   vec2 gb = clamp((${GRID_PAVING.half.toFixed(2)} - g) / gw + 0.5, 0.0, 1.0) * smoothstep(3.0, 1.0, roadPx);
-  roadAlb *= 1.0 - 0.24 * max(gb.x, gb.y);
+  roadAlb *= 1.0 - 0.24 * max(gb.x, gb.y) * step(vRoadInfo.x, 15.0);
   roadAlb *= 1.0 - 0.12 * smoothstep(0.55, 0.85, rdN(vRoadW.xz * 0.35 + 5.0));
   // (w19) the painting of 2025 lies on the stones: their grain and joints show through (pipeline/cover/riponne.json)
   vec2 cq = (vRoadW.xz - uCovWin.xy) * uCovWin.z;
@@ -345,7 +346,7 @@ if (roadKind == 7) {
     vec4 paint = coverPaint(textureLod(uCovCol, cq, max(log2(roadPx / 0.16), 0.0)).rgb, roadPx);
     roadAlb = mix(roadAlb, pow(paint.rgb, vec3(2.2)) * mix(vec3(1.0), stone, 0.7), 0.94 * paint.a);
   }
-  float ca = cos(vRoadInfo.x - 10.0), sa = sin(vRoadInfo.x - 10.0);
+  float ca = cos(roadLay), sa = sin(roadLay);
   roadNt = vec2(ca * roadNt.x - sa * roadNt.y, sa * roadNt.x + ca * roadNt.y);
 } else if (roadKind >= 11) {
   // painted steel / cast iron: paint colour, slight chalking and rust-brown run-off

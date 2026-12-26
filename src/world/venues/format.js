@@ -9,9 +9,13 @@
 //   fronts    [x, y, z, heading°, width, height, cFrame, cBase, cGlass]   y = lowest ground in front
 //   lamps     [x, y, z, heading°, kind 0 lantern / 1 small lamp]
 //   planters, palms [x, z, heading°]; hedges [x0, z0, x1, z1]; bulbs [x0, y0, z0, x1, y1, z1]; bars [x, z, heading°, width]
+//   things    [x, y, z, heading°, kind, c]                kind: index into THINGS; c: its colour
 //   posts     [x, z]                                       under a free-standing sign board (colliders only)
 //   venues    [{ id, name, address, x, z, sign: [x, z], from: { seats: [first, count], … } }]
 export const VENUES_FILE = 'venues/venues.json';
+export const THINGS = ['counter', 'billiard', 'football', 'cask', 'hut', 'basin'];
+/** Half width and half depth (m) of what one cannot ride through, height */
+export const THING_SIZE = { counter: [1.7, 0.4, 1.12], billiard: [1.25, 0.7, 0.85], football: [0.72, 0.4, 0.95], cask: [0.32, 0.32, 0.95], hut: [2.85, 1.15, 2.25], basin: [1.05, 1.05, 0.45] };
 export const SEATS = ['bistro', 'wood', 'metal', 'long'];
 /** Chair centres round a table (table frame: x along, z across) and the way they face (radians), per kind. */
 export const CHAIRS = {
@@ -36,6 +40,7 @@ export function parseVenues(d) {
     lamps: at('lamps', ([x, y, z, h, kind]) => ({ x, y, z, h: rad(h), kind })),
     planters: at('planters', ([x, z, h]) => ({ x, z, h: rad(h) })),
     palms: at('palms', ([x, z, h]) => ({ x, z, h: rad(h) })),
+    things: at('things', ([x, y, z, h, kind, c]) => ({ x, y, z, h: rad(h), kind: THINGS[kind], c })),
     bars: at('bars', ([x, z, h, w]) => ({ x, z, h: rad(h), w })),
   };
 }

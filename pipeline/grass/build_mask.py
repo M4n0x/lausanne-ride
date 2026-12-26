@@ -348,6 +348,9 @@ def main():
     drives = union_all([Polygon(q['p']).buffer(-.6) for q in json.loads((ROOT / 'pipeline/cover/drives.json').read_text())['pieces']])
     hedges = [h for h in hedges if LineString([h[:2], h[2:4]]).intersection(drives).length < .3 * math.hypot(h[2] - h[0], h[3] - h[1])]      # crowns over a street that goes on (one on its edge: on_beds)
     n = len(hedges); hedges = [h for h in hedges if bare_share(h) <= .75]; print('hedge segments on bare ground dropped', n - len(hedges))
+    for e in json.loads((ROOT / 'pipeline/props/edges.json').read_text())['lines']:      # (w19) clipped hedges measured by hand along a pavement
+        if e['kind'] == 'hedge':
+            hedges = [h for h in hedges if LineString([h[:2], h[2:4]]).distance(LineString(e['p'])) > 1.0] + [[*p, *q, e['h'], e['w']] for p, q in zip(e['p'], e['p'][1:])]
     for w in UNDERPASSES:  # (w15) the planted strip on the slab over a stairwell's mouth, across its whole width
         if not w.get('hedge'):
             continue

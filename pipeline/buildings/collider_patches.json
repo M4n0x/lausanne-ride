@@ -674,6 +674,57 @@
    "building": 845,
    "ring": [[247.14,-738.19],[250.13,-741.45],[253.12,-744.7],[256.11,-747.96],[259.1,-751.21],[262.08,-754.46],[265.05,-757.69],[268.39,-760.51],[271.78,-763.34],[278.28,-767.47],[276.43,-771.02],[269.22,-766.41],[265.83,-763.58],[262.27,-760.57],[259.14,-757.17],[256.15,-753.92],[253.16,-750.66],[250.17,-747.41],[247.18,-744.15],[244.2,-740.9]],
    "why": "open ground under the canopies to the Place Bessi\u00e8res: src/world/hero-palud/caroline.js crOpen()"
+  },
+  {
+   "op": "cut",
+   "building": 635,
+   "way": 45781018,
+   "at": [-383.3, -1035.9],
+   "radius": 2.5,
+   "half": 0.55,
+   "why": "the passage between 635 and 3046 is 1 m wide (map: maxwidth=1; ground points of 2025 all along it), the rings left 0.64 m"
+  },
+  {
+   "op": "cut",
+   "building": 3046,
+   "way": 45781018,
+   "at": [-383.3, -1035.9],
+   "radius": 2.5,
+   "half": 0.55,
+   "why": "the passage between 635 and 3046 is 1 m wide (map: maxwidth=1; ground points of 2025 all along it), the rings left 0.64 m"
+  },
+  {
+   "op": "cut",
+   "building": 928,
+   "way": 375289881,
+   "at": [130.2, -709.4],
+   "radius": 2.5,
+   "half": 0.55,
+   "why": "Ruelle des Tanneurs passes the corner of 928 at 0.1 m (ground points of 2025 all along it)"
+  },
+  {
+   "op": "cut",
+   "building": 1003,
+   "way": 344736240,
+   "at": [-703.6, -617.4],
+   "radius": 3,
+   "half": 0.6,
+   "why": "steps between 1003 and 1028: ground points of 2025 1.2 m wide, the rings left 1.0 m"
+  },
+  {
+   "op": "cut",
+   "building": 1028,
+   "way": 344736240,
+   "at": [-703.6, -617.4],
+   "radius": 3,
+   "half": 0.6,
+   "why": "steps between 1003 and 1028: ground points of 2025 1.2 m wide, the rings left 1.0 m"
+  },
+  {
+   "op": "cut",
+   "building": 1634,
+   "ring": [[-226.58, -112.28], [-158.11, -97.73], [-157.09, -102.52], [-225.56, -117.07]],
+   "why": "Boulevard de Grancy 4 (report 97): the slab over the pavement stood in the way at street level; the fronts are a model (heroes/grancy.js)"
   }
  ]
 }

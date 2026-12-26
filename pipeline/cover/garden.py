@@ -19,15 +19,20 @@ def beds(g):
 
 
 def theatre():
-    """The bushes and hedges along the Avenue du Théâtre (theatre.json), like plants()."""
-    g, out = json.loads((HERE / 'theatre.json').read_text()), []
+    """The bushes and hedges along the Avenue du Théâtre (theatre.json), in the garden below the cathedral (cite.json) and in the beds of the quay (quai.json), and the hedges along the
+    Chemin des Pêcheurs (rhodanie.json), like plants()."""
+    return by_hand('theatre.json') + by_hand('cite.json') + by_hand('quai.json') + by_hand('rhodanie.json')
+
+
+def by_hand(name):
+    g, out = json.loads((HERE / name).read_text()), []
     for h in g['hedges']:
         for (ax, az), (bx, bz) in zip(h['line'][:-1], h['line'][1:]):
             n = max(1, round(np.hypot(bx - ax, bz - az) / 4.5))
             out += [[ax + (bx - ax) * k / n, az + (bz - az) * k / n, ax + (bx - ax) * (k + 1) / n, az + (bz - az) * (k + 1) / n, h['h'], h['w'], 0] for k in range(n)]
-    for i, (x, z, h, w) in enumerate(g['shrubs']):
+    for i, (x, z, h, w, *kind) in enumerate(g['shrubs']):
         a = i * 2.4
-        out.append([x - .2 * np.cos(a), z - .2 * np.sin(a), x + .2 * np.cos(a), z + .2 * np.sin(a), h, w, 2])
+        out.append([x - .2 * np.cos(a), z - .2 * np.sin(a), x + .2 * np.cos(a), z + .2 * np.sin(a), h, w, *(kind or [2])])
     return out
 
 

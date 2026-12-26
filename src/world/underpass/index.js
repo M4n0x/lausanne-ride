@@ -48,11 +48,18 @@ const patched = (mat, clear) => {
   return mat;
 };
 
+/** The two materials (surfaces by kind: mesh.js), for other models of the same make too (src/world/simplon): the same shader programs. */
+export const archMaterials = (THREE) => ({
+  solid: patched(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }), false),
+  clear: patched(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), true),
+});
+
 export default {
   name: 'underpass',
   async load(ctx) {
     const { THREE, scene, camera } = ctx, root = new THREE.Group(), { solid, clear } = buildArch(), [cx, cz] = at(28, 20);
     root.name = 'layer:underpass';
+    const mat = archMaterials(THREE);
     const mesh = (kit, material, name) => {
       const g = new THREE.BufferGeometry();
       for (const [n, a] of [['position', kit.pos], ['normal', kit.nrm], ['color', kit.col], ['aMat', kit.mat]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
@@ -62,8 +69,8 @@ export default {
       root.add(m);
       return m;
     };
-    mesh(solid, patched(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }), false), 'solid').castShadow = true;
-    mesh(clear, patched(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), true), 'clear');
+    mesh(solid, mat.solid, 'solid').castShadow = true;
+    mesh(clear, mat.clear, 'clear');
     scene.add(root);
     return {
       object3D: root,

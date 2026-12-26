@@ -6,6 +6,9 @@ import { createEngine } from '../src/world/audio/engine.js';
 import { createSurfaceProbe } from '../src/world/audio/surface.js';
 import * as C from '../src/world/audio/city.js';
 import { createCity } from '../src/world/audio/cityEngine.js';
+import { BED_SECONDS, createGusts, pinkLoop } from '../src/world/audio/wind.js';
+import { CAR_VOICES, splashLoop } from '../src/world/audio/street.js';
+import { splashes } from '../src/world/shore/layout.js';
 
 // Minimal AudioContext fake: every AudioParam rejects non-finite values, like the real one.
 function fakeContext() {
@@ -18,7 +21,7 @@ function fakeContext() {
     exponentialRampToValueAtTime(v, t) { ok(v, t); assert.ok(v > 0); },
   });
   const node = () => ({
-    gain: param(), frequency: param(), Q: param(), threshold: param(), ratio: param(), attack: param(), release: param(),
+    gain: param(), frequency: param(), Q: param(), threshold: param(), ratio: param(), attack: param(), release: param(), playbackRate: param(),
     connect() {}, disconnect() {}, start(...a) { ok(...a); }, stop(...a) { ok(...a); },
   });
   return {
@@ -148,4 +151,103 @@ test('city: pooled voices, stop sounds, signals, hour bells, no NaN, no node gro
   assert.equal(graph.stats().persistentNodes, base);
   ctx.layers = {}; run(30);
   assert.equal(city.stats().vehicles.length, 0);
+});
+
+test('wind: none when standing or walking, soft in town, and never a hiss', () => {
+  for (const v of [0, 1, -2, 3]) assert.equal(M.wind(v).gain, 0, `wind at ${v} m/s`);
+  assert.ok(M.wind(8.3).gain < 0.4 * M.wind(16).gain, '30 km/h is far below a fast descent');
+  const gusts = createGusts(() => 0.999); // the strongest gust there is
+  let w;
+  for (let i = 0; i < 1500; i++) w = gusts(1 / 50, M.wind(16, -0.2).gain);
+  assert.ok(w.bodyF < 500 && w.airF < 1000, `low-pitched at any speed: ${w.bodyF.toFixed()} and ${w.airF.toFixed()} Hz`);
+  assert.ok(w.air < w.body, 'the rush of air stays below the deep part');
+  const none = gusts(1 / 50, 0);
+  assert.equal(none.body, 0); assert.equal(none.air, 0);
+  for (const bad of [NaN, Infinity, undefined]) Object.values(gusts(1 / 50, bad)).forEach((v) => assert.ok(Number.isFinite(v)));
+});
+
+test('wind: the gusts have no beat', () => {
+  let seed = 3; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gusts = createGusts(random), x = [];
+  for (let i = 0; i < 50 * 180; i++) { const g = gusts(1 / 50, 0.5).body; if (i % 10 === 0) x.push(g); } // 3 minutes, 5 values a second
+  const mean = x.reduce((a, b) => a + b, 0) / x.length, d = x.map((v) => v - mean);
+  const like = (lag) => { let a = 0, b = 0, c = 0; for (let i = 0; i + lag < d.length; i++) { a += d[i] * d[i + lag]; b += d[i] ** 2; c += d[i + lag] ** 2; } return a / Math.sqrt(b * c); };
+  for (let lag = 25; lag <= 200; lag++) assert.ok(like(lag) < 0.5, `comes back after ${lag / 5} s`);
+  assert.ok(Math.max(...x) < 2.2 * Math.min(...x), 'soft swells, no pumping');
+});
+
+test('wind: a long stereo bed of noise without a seam', () => {
+  const made = [], ac = fakeContext();
+  ac.sampleRate = 48000;
+  ac.createBuffer = (c, n, rate) => { const ch = Array.from({ length: c }, () => new Float32Array(n)); made.push({ ch, n, rate }); return { getChannelData: (i) => ch[i] }; };
+  createGraph(ac);
+  assert.ok(made.every((b) => b.n / b.rate >= 6), `no noise comes round in less than 6 s: ${made.map((b) => b.n / b.rate)}`);
+  const bed = made.find((b) => b.ch.length === 2);
+  assert.equal(bed.n / bed.rate, BED_SECONDS);
+  const [l, r] = bed.ch, dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  assert.ok(Math.abs(dot(l, r)) < 0.2 * Math.sqrt(dot(l, l) * dot(r, r)), 'left and right differ');
+  assert.ok(l.every((v) => Math.abs(v) <= 1), 'nothing is cut off');
+  const x = pinkLoop(new Float32Array(60000), 6000, 99);
+  let step = 0; for (let i = 1; i < x.length; i++) step += (x[i] - x[i - 1]) ** 2;
+  assert.ok(Math.abs(x[0] - x[x.length - 1]) < 4 * Math.sqrt(step / x.length), 'the end runs into the beginning');
+});
+
+/** A listener in an empty street; `layers` as the game has them. listen() → what the street voices do after n frames. */
+function streetScene(layers, { y = 452, state = 'ride' } = {}) {
+  const ac = fakeContext(), graph = createGraph(ac);
+  let seed = 5; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const city = createCity(graph, { random });
+  const ctx = { state, time: 0, clock: { hours: 14.5 }, camera: { position: { x: 0, y, z: 0 }, matrixWorld: { elements: [1, 0, 0] } }, heightfield: { getHeight: () => 450 }, config: { places: {} }, layers };
+  const listen = (n, each) => { for (let i = 0; i < n; i++) { ac.currentTime += 1 / 60; ctx.time += 1 / 60; each?.(i); city.update(1 / 60, ctx); } return city.stats().street; };
+  return { graph, ctx, listen };
+}
+const carsLayer = (list) => ({ traffic: { busesNear: () => [], carsNear: () => list } });
+
+test('street: where nothing is, nothing sounds', () => {
+  const { listen, graph } = streetScene({ ...carsLayer([]), shore: { fountains: [] }, props: { data: { fountains: [{ x: 300, z: 0, style: 1 }], tables: [{ x: 60, z: 0 }], signals: [], peds: [] } }, venues: { seats: [] }, trees: { list: [{ x: 200, z: 0, height: 12 }] } });
+  const s = listen(60 * 60);
+  assert.deepEqual([s.cars.length, s.fountains, graph.stats().oneShots], [0, 0, 0]);
+});
+
+test('street: a passing car swells and fades on one voice, a waiting one is silent, four at most, none from the air', () => {
+  const car = { id: 7, x: -46, z: 4, heading: Math.PI / 2, speed: 10, accel: 0 }, wait = { id: 8, x: 3, z: 3, heading: 0, speed: 0, accel: 0 }, gains = [];
+  const a = streetScene(carsLayer([car, wait]));
+  a.listen(60 * 9.2, (i) => { car.x += 10 / 60; if (i % 12 === 11) gains.push(a.listen(0).cars[0] ?? 0); });
+  const top = Math.max(...gains), at = gains.indexOf(top);
+  assert.ok(top > 0.9 && gains[2] < 0.35 * top && gains.at(-1) < 0.35 * top, `${gains[2]} … ${top} … ${gains.at(-1)}`);
+  for (let i = 3; i < gains.length; i++) assert.ok(i <= at ? gains[i] >= gains[i - 1] - 0.02 : gains[i] <= gains[i - 1] + 0.02, 'one swell');
+  const many = Array.from({ length: 12 }, (_, i) => ({ id: i, x: i - 6, z: 5, heading: 0, speed: 9, accel: 1 }));
+  assert.equal(streetScene(carsLayer(many)).listen(60).cars.length, CAR_VOICES);
+  assert.equal(streetScene(carsLayer(many), { y: 700, state: 'flyover' }).listen(60).cars.length, 0);
+  assert.deepEqual([C.carTone(0).road, C.carTone(0, 2).engine], [0, 0]);
+  assert.ok(C.carTone(25, 2, 25).roadF < 1100, 'no hiss');
+  assert.ok(C.carTone(12, 0, 12).engineF > C.carTone(12, 0, -12).engineF, 'higher as it comes, lower as it goes');
+  Object.values(C.carTone(NaN, NaN, NaN)).forEach((v) => assert.ok(Number.isFinite(v)));
+});
+
+test('street: fountains by distance and size, the lake front not twice', () => {
+  const small = { x: 3, z: 0, style: 0 }, scene = (x) => streetScene({ ...carsLayer([]), shore: { fountains: [{ x, z: 0, style: 1 }] }, props: { data: { fountains: [{ ...small, x: x + 1 }], tables: [], signals: [], peds: [] } } }).listen(60).fountains;
+  assert.deepEqual([scene(4), scene(40), scene(80)], [1, 1, 0]);
+  const shore = splashes({ basin: { jets: [[0, 0, 10, 20, 5]], spring: [30, 40, 2] }, fountains: [{ ring: [-1, -1, 1, -1, 1, 1, -1, 1] }, { ring: [-9, -9, 9, -9, 9, 9, -9, 9] }] });
+  assert.deepEqual(shore.map((f) => [f.x, f.z, f.style]), [[5, 10, 1], [30, 40, 1], [0, 0, 0], [0, 0, 1]]);
+  const loop = splashLoop(new Float32Array(48000), 8000);
+  let step = 0; for (let i = 1; i < loop.length; i++) step += (loop[i] - loop[i - 1]) ** 2;
+  assert.ok(Math.abs(loop[0] - loop.at(-1)) < 4 * Math.sqrt(step / loop.length) && loop.every((v) => Math.abs(v) <= 1), 'no seam, nothing cut off');
+});
+
+test('street: birds only by trees and one at a time, cups only by tables', () => {
+  const trees = Array.from({ length: 60 }, (_, i) => ({ x: 12 + (i % 10) * 2, z: Math.floor(i / 10) * 3, height: 12 }));
+  const base = { ...carsLayer([]), shore: { fountains: [] }, venues: { seats: [] } }, furniture = (tables) => ({ props: { data: { fountains: [], tables, signals: [], peds: [] } } });
+  const starts = (layers, state) => {
+    const s = streetScene(layers, { state }), made = [], ac = s.graph.ac, make = ac.createOscillator;
+    ac.createOscillator = () => { made.push(ac.currentTime); return make(); };
+    s.listen(60 * 120);
+    return [...new Set(made)];
+  };
+  const songs = starts({ ...base, ...furniture([]), trees: { list: trees } });
+  assert.ok(songs.length >= 8 && songs.length <= 30, `${songs.length} songs in two minutes`);
+  for (let i = 1; i < songs.length; i++) assert.ok(songs[i] - songs[i - 1] > 3.9, 'one after the other');
+  const cups = starts({ ...base, ...furniture([{ x: 3, z: 1 }]), trees: { list: [] } });
+  assert.ok(cups.length >= 10 && cups.length <= 50, `${cups.length} times in two minutes`);
+  assert.equal(starts({ ...base, ...furniture([{ x: 3, z: 1 }]), trees: { list: trees } }, 'flyover').length, 0, 'none during the opening flight');
 });

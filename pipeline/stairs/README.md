@@ -16,6 +16,9 @@ walls across the ends and rails (`src/world/stairs/`); the bicycle, people and t
 | `ground.py` | the 2 m ground beside a flight on the surveyed level of each side, the ground before both ends on its first and last step; last step of `condition_corridors.py` |
 | `paths.mjs` | called by `ground.py`: paths that pass a flight at its side or its ends get one even slope, measured with the height function of the game itself (it sees the cells cut by an opening). Streets, cells at a wall and the shore stay as they are; where several paths pull at one vertex it takes the mean. A sample that hardly hangs on a free vertex does not move it, and where a stretch comes out less even than it was its vertices go back |
 
+`hall` (with `shut`): the end is open up to the slab of the terrace over it, no wall and no collider there; another layer builds the room behind (flight 114,
+Bessières, w19). The wall over it has `o: 2` (`ROOM_BELOW` in `pipeline/walls/build.py`): it ends in the air and the ground draws no face under it.
+
 `own`: another layer draws the flight, here is only the opening and the level; with `bare` it draws the level pieces between the steps, too
 (Galerie Saint-François, id 345573044: one line from front to front, `src/world/galerie`).
 
@@ -32,6 +35,9 @@ end, no wall across it; `gap` a bridge spans the flight or a path runs on its ve
 
 Streets and paths are cut along the openings when they are drawn (`emitPatch` in `src/world/roads/build.js`); squares keep whole triangles in the cells
 beside one (`fit_areas.mjs`), and the step between two pieces of ground is closed by upright faces (`src/world/terrain/geometry.js`).
+
+Two flights and the landing between them on one line are one flight here (`with`: the other ways; by_hand.json, Escaliers des Grandes-Roches, w19): the survey had read
+the terrace beside the upper one for its treads. Terraces and ledges beside it that the 2 m grid cannot hold are `solids`.
 
 Handrails end 0.4 m past the last step (`stepped` in `src/world/stairs/mesh.js`): a flight's line often runs on level into the street, and the rail ran on with it.
 

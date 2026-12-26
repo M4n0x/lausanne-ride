@@ -106,7 +106,7 @@
   "note": "Logos are trademarks of their owners, shown only to depict the real shops. Source and licence of each file: pipeline/signs/logos/SOURCES.md",
   "shops": {
    "migros": [
-    8,
+    7,
     0
    ],
    "amavita": [
@@ -137,19 +137,7 @@
     5,
     0
    ],
-   "ateapic": [
-    0,
-    4
-   ],
-   "benu": [
-    4,
-    0
-   ],
    "caritas": [
-    4,
-    0
-   ],
-   "denner": [
     4,
     0
    ],
@@ -157,11 +145,19 @@
     4,
     0
    ],
+   "ateapic": [
+    0,
+    3
+   ],
    "bcv": [
     3,
     0
    ],
    "christ": [
+    3,
+    0
+   ],
+   "denner": [
     3,
     0
    ],
@@ -201,7 +197,11 @@
     2,
     0
    ],
-   "baechli": [
+   "avec": [
+    0,
+    2
+   ],
+   "benu": [
     2,
     0
    ],
@@ -249,10 +249,6 @@
     2,
     0
    ],
-   "pharmacie populaire": [
-    0,
-    2
-   ],
    "salt": [
     2,
     0
@@ -289,10 +285,6 @@
     1,
     0
    ],
-   "avec": [
-    0,
-    1
-   ],
    "avis": [
     1,
     0
@@ -312,6 +304,10 @@
    "bang-olufsen": [
     1,
     0
+   ],
+   "basta": [
+    0,
+    1
    ],
    "bata": [
     1,
@@ -348,6 +344,10 @@
    "bongenie": [
     1,
     0
+   ],
+   "brezelkönig": [
+    0,
+    1
    ],
    "burger-king": [
     1,
@@ -621,6 +621,10 @@
     1,
     0
    ],
+   "pharmacie populaire": [
+    0,
+    1
+   ],
    "pharmacieplus": [
     1,
     0
@@ -749,20 +753,19 @@
  },
  "atlas": "SDF glyph atlas baked from the fonts above (pipeline/signs/build.py)",
  "brands": {
-  "migros": 9,
+  "migros": 8,
   "amavita": 6,
   "coop": 6,
   "k kiosk": 6,
   "paillasse": 6,
   "mcdonald's": 5,
-  "denner": 4,
   "la-poste": 4,
   "swisscom": 4,
   "caritas": 4,
   "ateapic": 4,
-  "benu": 4,
   "bcv": 3,
   "mccafé": 3,
+  "denner": 3,
   "interdiscount": 3,
   "sunrise": 3,
   "starbucks": 3,
@@ -777,13 +780,12 @@
   "avec": 2,
   "ubs": 2,
   "salt": 2,
-  "pharmacie populaire": 2,
   "bucherer": 2,
   "holy-cow": 2,
-  "baechli": 2,
   "longchamp": 2,
   "zadig-voltaire": 2,
   "boss": 2,
+  "benu": 2,
   "banque cantonale vaudoise": 2,
   "h&m": 2,
   "claire's": 2,
@@ -804,6 +806,7 @@
   "five-guys": 1,
   "pathé": 1,
   "marionnaud": 1,
+  "brezelkönig": 1,
   "let's go fitness": 1,
   "crédit agricole": 1,
   "intimissimi": 1,
@@ -837,6 +840,7 @@
   "payot": 1,
   "we": 1,
   "snipes": 1,
+  "pharmacie populaire": 1,
   "manor": 1,
   "burger king": 1,
   "zebra": 1,
@@ -907,5 +911,5 @@
   "sandro": 1,
   "maje": 1
  },
- "pois": 2350
+ "pois": 2349
 }

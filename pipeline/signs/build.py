@@ -265,7 +265,8 @@ BAD_NAME = re.compile(r'(^lausanne\b)|(\b(rue|avenue|av\.|chemin|place|route|bou
 
 
 # the best-known bars, cafés and restaurants, looked up one by one (venues.json; README.md, "Venues"): {osm id: record}
-VENUES = {v['osm']: v for v in json.load(open(os.path.join(ROOT, 'pipeline/signs/venues.json')))['venues']}
+# and other shops and offices with signs placed by hand (places.json)
+VENUES = {v['osm']: v for f in ('venues', 'places') for v in json.load(open(os.path.join(ROOT, f'pipeline/signs/{f}.json')))[f]}
 
 
 def load_pois():
@@ -322,6 +323,8 @@ def load_pois():
         brand = ((p.get('brand') or {}).get('names') or {}).get('primary') or ''
         ovt.append(dict(src=f"overture:{f['id']}", name=name.strip(), brand=brand, cat=cat, x=x, z=z, tags={},
                         ext='overture', ovt_type=tax or bc))
+        if ven := VENUES.get(ovt[-1]['src']):      # a shop that only Overture has, its sign placed by hand (places.json)
+            ovt[-1].update(name=ven['name'], venue=ven)
     return out, ovt, n_osm
 
 
@@ -363,7 +366,7 @@ def dedupe(osm, ovt):
     return [p for p, k in zip(allp, keep) if k]
 
 
-ONE_PLACE = ('liliflo',)         # (Rue des Côtes-de-Montbenon, not at Saint-François; most other names twice on the map are shops with branches)
+ONE_PLACE = ('liliflo', 'bachli')         # (Bächli: under the deck of the Avenue d'Ouchy 6, not on the tower) (Rue des Côtes-de-Montbenon, not at Saint-François; most other names twice on the map are shops with branches)
 
 
 # ------------------------------------------------------------------ walls
@@ -907,7 +910,7 @@ def venue_style(q):
     """(logo key or None, style) of a sign described in venues.json; the plain lettering of `fallback` while its logo
     file (no open licence, not in the repository) is missing."""
     st = dict(form='board', fit=0.6, upper=False, font='grotesk', fg='#1a1a1a')
-    st.update({k: v for k, v in q.items() if k not in ('logo', 'fallback', 'at', 'w', 'wall', 'posts')})
+    st.update({k: v for k, v in q.items() if k not in ('logo', 'fallback', 'at', 'abs', 'w', 'wall', 'posts')})
     lid = q.get('logo')
     if lid and ART.has(lid):
         return lid, dict(st, art=lid)
@@ -926,6 +929,7 @@ def venue_signs(terr):
         for q in v.get('signs', []):
             x, z, hd, up = q['at']
             Sign.current, Sign.current_bid = v['name'], -1
+            up = q['abs'] - float(terr.height(x, z)) if 'abs' in q else up      # `abs`: metres above the sea, where the ground steps at the wall
             sg = Sign(x, float(terr.height(x, z)) + up, z, math.radians(hd),
                       'totem' if q.get('posts') else q.get('form', 'board'))
             lkey, st = venue_style(q)
@@ -944,6 +948,15 @@ def venue_signs(terr):
                 sg.room = 1.5
             else:
                 sg.fixed = True
+            out.append(sg)
+    # w19: a school's name over its entrance (pipeline/buildings/civic.py finds the front and the height between two rows of windows)
+    for bid, name, x, z, hd, y, wide in json.load(open(os.path.join(ROOT, 'public/data/buildings/meta.json'))).get('schools', []):
+        if not name:
+            continue
+        Sign.current, Sign.current_bid = name, bid
+        sg = Sign(x, y, z, math.radians(hd), 'letters')
+        if compose_letters(sg, name, dict(font='roman', upper=True, form='letters', fg='#3b3a37', cap=0.4), min(wide, 14.0), h32(name)):
+            sg.fixed = True
             out.append(sg)
     return out
 

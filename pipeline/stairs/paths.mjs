@@ -13,7 +13,7 @@ import { Heightfield } from '../../src/core/heightfield.js';
 import { parseWalls, WALLS_FILE } from '../../src/world/walls/format.js';
 import { prepareWallCuts } from '../../src/world/walls/cut.js';
 import { STAIRS_FILE } from '../../src/world/stairs/pits.js';
-import { basinPool, SHORE_FILE } from '../../src/world/shore/layout.js';
+import { groundPools, SHORE_FILE } from '../../src/world/shore/layout.js';
 
 const PAST = 7, SLOPE = 0.24, MOST = 2, STEP = 0.5, OTHER = 1.6, ROUNDS = 14;     // m from a flight; rise over run; m a corner moves; m between samples; m: another level, no slope
 const HANGS = 0.2, SOFT = 0.3, WORSE = 0.1;      // the least share a sample has in free corners (squares) to move them; damping of a move; m of steps more than before: the stretch stays as it was
@@ -44,7 +44,7 @@ let left = 0, back = 0;
 const stretches = [];              // of paths, along a flight; was: m of steps above SLOPE before anything moved
 for (let round = 0, turn = 0; round <= ROUNDS; round++) {
   const hf = Heightfield.fromU16(meta, moved().buffer); if (cuts) hf.cutWalls(null, cuts);
-  hf.openStairs(stairs, shore ? [basinPool(shore)] : []);
+  hf.openStairs(stairs, shore ? groundPools(shore) : []);
   const { pits } = hf, Q = {}, step = new Map(), worse = new Set(); if (round < ROUNDS) left = 0;
   const near = (x, z) => { const l = pits.lists.get((Math.floor((z - z0) / res) >> 3) * pits.tw + (Math.floor((x - x0) / res) >> 3)); let d = Infinity; for (const f of l?.f ?? []) if (!f.fixed) d = Math.min(d, f.locate(x, z, Q).d - f.half); return d; };
   /** The corners the ground at (x, z) hangs on, with their shares; null: it is held (in an opening, in a cell a wall cuts). */

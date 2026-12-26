@@ -13,3 +13,9 @@ test('rebuild.sh runs every build step of the pipeline', () => {
   assert.ok(steps.length > 15, `${steps.length} steps`);
   assert.deepEqual(steps.filter((s) => !BY_HAND.includes(s) && !new RegExp(`(^|[\\s/])${s}(?=[\\s/;]|$)`, 'm').test(sh)), []);
 });
+
+test('the ground is made with the metro tracks of the same run', () => {
+  const sh = readFileSync(at('pipeline/rebuild.sh'), 'utf8'), ground = sh.slice(sh.indexOf('ground() {'), sh.indexOf('shells() {'));
+  const metro = ground.indexOf('pipeline/metro/build.py'), bake = ground.indexOf('pipeline/terrain/condition_corridors.py');
+  assert.ok(metro > 0 && bake > 0 && metro < bake, 'the ground would follow the tracks of the last run');
+});

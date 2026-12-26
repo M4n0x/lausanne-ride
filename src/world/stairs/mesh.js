@@ -279,6 +279,7 @@ export function across(f, hf) {
   const out = [];
   for (const w of f.wings ?? []) out.push({ s: w.end ? f.L : 0, out: w.end ? 1 : -1, a: w.side * (f.half + EDGE * 0.5), b: w.side * reach(f, w, hf), y0: Math.min(w.g, w.y), y1: Math.max(w.g, w.y), guard: Math.abs(w.g - w.y) > GUARD_FROM });
   for (const end of f.fixed ? [] : [0, 1]) {
+    if (f.hall & (end + 1)) continue;                     // (open up to the slab over it, another layer builds what lies behind: Bessières)
     const s = end ? f.L : 0, o = end ? 1 : -1, y = f.height(s), p = f.at(s + o * 0.35, 0, {}), g = hf.getHeight(p.x, p.z);
     const on = [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9].some((t) => taken(f, s, t * f.half, y, y, hf));   // (the way goes on over another flight)
     if (g - y > 1.2 && !on) out.push({ s, out: o, a: -f.half - EDGE, b: f.half + EDGE, y0: y, y1: g, guard: true, door: Math.min(y + DOOR, g - 0.25), open: f.half });
@@ -414,14 +415,15 @@ function well(geos, w) {
   }
 }
 
-/** A terrace of masonry: its sides, its top, railings on the edges people could fall from. */
-function solid(geos, { p, y: [y0, y1], rail: R, c }) {
+/** A terrace of masonry: its sides, its top, railings on the edges people could fall from; under: open below, so its underside too. */
+function solid(geos, { p, y: [y0, y1], rail: R, c, under }) {
   const n = p.length / 2, C = geos.concrete, [body, coping] = tints({ c }), at = (i, y) => [p[2 * (i % n)], y, p[2 * (i % n) + 1]];
   let turn = 0; for (let i = 0; i < n; i++) { const a = at(i, 0), b = at(i + 1, 0); turn += a[0] * b[2] - b[0] * a[2]; }
   C.lat = 0; C.hw = 0;
   for (let i = 0; i < n; i++) { const a = turn > 0 ? i + 1 : i, b = turn > 0 ? i : i + 1; masonry(C, [at(a, y0), at(b, y0), at(b, y1), at(a, y1)], body, [y1 - y0, y1 - y0, 0, 0], [0, 0, y1 - y0, y1 - y0]); }
   const top = Array.from({ length: n }, (_, i) => C.v(p[2 * i], y1, p[2 * i + 1], 0, 1, 0, 0, 0, 0, coping));
   for (let i = 2; i < n; i++) C.up(top[0], top[i - 1], top[i]);
+  if (under) for (let k = 1; k + 1 < n; k += 2) C.quad(...[0, k, k + 1, Math.min(k + 2, n - 1)].map((i) => at(turn > 0 ? i : n - 1 - i, y0)), body);
   for (const i of R) rail(geos.rails, [at(i, y1), at(i + 1, y1)], GUARD, 4);
 }
 

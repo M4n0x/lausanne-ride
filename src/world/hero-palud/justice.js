@@ -3,7 +3,7 @@
 // Frame: u along the front (right = east when facing it), y up, c outward to the esplanade; u = 0 on the middle axis, c = 0 the wings' wall.
 // - middle part: two storeys of columns, three doors, balcony with three arched windows, inscription, sculptures, slate dome on a square plan
 // - wings with an attic behind dormers, corner pavilions under steep slate roofs, at the back a part with a pediment
-// - in front: landing 493.5 m, stairs over the whole middle part between two lions, Guillaume Tell on his pedestal
+// - in front: landing 493.5 m, stairs over the whole middle part between two lions (Guillaume Tell on his pedestal: props/monuments.js)
 import { box, archOutline, rectOutline, wallWithHoles, moulding, bandAlong, revolve, planeFan, subFrame, makeFrame, inscription, rgb } from './geom.js';
 import { zone, portalDoor } from './rumine.js';
 
@@ -16,7 +16,6 @@ export const PJ = {
   pav: { u0: 21.0, u1: 28.1, c: 0.35, back: -26.0, top: 514.9, ridge: 515.6 },
   chimneys: { u: 7.95, c: -16.5, half: 0.85, top: 520.1 },
   stairs: { half: 5.9, wide: 7.6, c0: 5.9, c1: 10.9, n: 12, cheek: [5.95, 7.5], cheekC: 9.0, cheekY: 493.75 },
-  tell: { u: 0, c: 27, y: 491.2, plinth: 495.0, top: 498.4 },
 };
 export const pjFrame = () => makeFrame(PJ.frame.o, PJ.frame.t, PJ.frame.n);
 
@@ -253,14 +252,7 @@ function forecourt(B, F, near) {
     lion(B, F, um, 7.35, S.cheekY + 0.18, near);
     lamp(B, F, s * 9.3, 9.6, J.ground - 0.05, near);
   }
-  // Guillaume Tell: tall pedestal on two steps, the archer with his hat and crossbow
-  const T = J.tell, w = 1.0;
-  box(B, F, T.u - 1.9, T.u + 1.9, T.y - 0.6, T.y + 0.3, T.c - 1.9, T.c + 1.9, K.step, 'fblrt'); box(B, F, T.u - 1.5, T.u + 1.5, T.y + 0.3, T.y + 0.65, T.c - 1.5, T.c + 1.5, K.marble, 'fblrt');
-  box(B, F, T.u - w, T.u + w, T.y + 0.65, T.plinth - 0.35, T.c - w, T.c + w, K.marble, 'fblr'); box(B, F, T.u - w - 0.2, T.u + w + 0.2, T.plinth - 0.35, T.plinth, T.c - w - 0.2, T.c + w + 0.2, K.marble, 'fblrtd');
-  const [x, , z] = F(T.u, 0, T.c), n = near ? 10 : 5, y = T.plinth, h = T.top - y;
-  for (const s of [-1, 1]) { const p = F(T.u + s * 0.22, 0, T.c + s * 0.12); revolve(B, p[0], p[2], [[0.17, y], [0.13, y + 0.1 * h], [0.17, y + 0.3 * h], [0.24, y + 0.5 * h]], n, K.marble, { cap: false }); }
-  revolve(B, x, z, [[0.5, y + 0.4 * h], [0.36, y + 0.56 * h], [0.46, y + 0.74 * h], [0.4, y + 0.8 * h], [0.13, y + 0.83 * h], [0.2, y + 0.9 * h], [0.18, y + 0.94 * h], [0.32, y + 0.945 * h], [0.17, y + 0.97 * h], [0.05, y + h]], n, K.marble, { cap: false });
-  box(B, F, T.u + 0.4, T.u + 0.62, y + 0.42 * h, y + 0.76 * h, T.c - 0.1, T.c + 0.2, K.marble, 'fblrt'); box(B, F, T.u - 0.75, T.u - 0.38, y + 0.55 * h, y + 0.72 * h, T.c - 0.1, T.c + 0.45, K.marble, 'fblrtd'); box(B, F, T.u - 0.8, T.u - 0.7, y + 0.2 * h, y + 0.95 * h, T.c + 0.3, T.c + 0.42, K.marble, 'fblrt');
+  // (Guillaume Tell before it stands in props/monuments.js)
   B.F = null;
 }
 
@@ -292,10 +284,10 @@ export function buildJustice(B, { lod = 'near' } = {}) {
 /** What carries and stops the bicycle: { decks, circles, solids } in world metres. */
 export function pjColliders() {
   const F = pjFrame(), xz = (u, c) => { const p = F(u, 0, c); return [p[0], p[2]]; }, at = (u, c, y) => { const [x, z] = xz(u, c); return { x, z, y }; };
-  const J = PJ, S = J.stairs, M = J.mid, T = J.tell, rect = (a, b, c, d) => [xz(a, c), xz(b, c), xz(b, d), xz(a, d)];
+  const J = PJ, S = J.stairs, M = J.mid, rect = (a, b, c, d) => [xz(a, c), xz(b, c), xz(b, d), xz(a, d)];
   return {
     decks: [{ pts: [at(0, S.c1, J.ground), at(0, S.c0, J.landing), at(0, M.c, J.landing)], width: 2 * S.half + 0.1 }, { pts: [at(-M.half, 4.3, J.landing), at(M.half, 4.3, J.landing)], width: 3.3 }],
-    circles: [{ p: xz(T.u, T.c), r: 1.9, y0: T.y - 1, y1: T.top }, ...[-1, 1].map((s) => ({ p: xz(s * 9.3, 9.6), r: 0.3, y0: 490, y1: 495 }))],
+    circles: [-1, 1].map((s) => ({ p: xz(s * 9.3, 9.6), r: 0.3, y0: 490, y1: 495 })),
     solids: [
       ...[-1, 1].map((s) => ({ ring: rect(s * S.cheek[0], s * S.cheek[1], S.c0, S.cheekC), y0: J.base, y1: S.cheekY + 1.8 })),
       ...[[-7.7, -5.7], [-2.85, -1.75], [1.75, 2.85], [5.7, 7.7]].map(([a, b]) => ({ ring: rect(a, b, M.c, M.colC + 0.62), y0: J.base, y1: M.low })),

@@ -2,11 +2,13 @@
 import * as M from './mapping.js';
 import { MASTER_GAIN } from './graph.js';
 import { createSurfaceProbe } from './surface.js';
+import { createGusts } from './wind.js';
 
 const TOLL_RADIUS = 90;
 
-export function createEngine(graph) {
+export function createEngine(graph, { random = Math.random } = {}) {
   const { set, sounds, voices: v, buses } = graph;
+  const gusts = createGusts(random);
   let t = 0, tickPhase = 0, pedalPhase = 0, slowTimer = 0;
   let shore = Infinity, rough = 0, probe = null, probeRoads = null;
   let tolled = false, lastCam = null, camSpeed = 0, lastBell = -1;
@@ -46,6 +48,7 @@ export function createEngine(graph) {
         if (t - lastBell > 0.25 || lastBell < 0) { lastBell = t; sounds.bell(); }
       } else if (type === 'player:splash') sounds.splash();
       else if (type === 'dock:checkin') sounds.checkin();
+      else if (type === 'horloge') sounds.horloge(payload?.cue, payload?.gain);
       else if (type === 'landmark:near') {
         if (payload?.landmark?.id === 'cathedrale') toll();
         else sounds.landmark();
@@ -88,11 +91,13 @@ export function createEngine(graph) {
         shore = shoreDistance(ctx.heightfield, at.x, at.z);
       }
 
-      // Flying: wind follows the camera, gently (≈ 60–200 m/s → mid-level wind).
-      const w = riding ? M.wind(speed, s?.pitch) : M.wind(Math.min(11, camSpeed * 0.07), 0);
-      const gust = 1 + 0.12 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
-      set(v.wind.g.gain, w.gain * gust, 0.25);
-      set(v.wind.f.frequency, w.freq * gust, 0.25);
+      // Flying: the wind follows the camera, gently (60–200 m/s → a fast ride's wind at most).
+      const w = gusts(dt, (riding ? M.wind(speed, s?.pitch) : M.wind(Math.min(11, camSpeed * 0.07), 0)).gain);
+      set(v.wind.body.g.gain, w.body, 0.12);
+      set(v.wind.body.f.frequency, w.bodyF, 0.2);
+      set(v.wind.air.g.gain, w.air, 0.12);
+      set(v.wind.air.f.frequency, w.airF, 0.2);
+      set(v.wind.pan.pan, w.pan, 0.3);
 
       const ty = M.tyre(speed, grounded, rough);
       set(v.tyre.g.gain, ty.gain);

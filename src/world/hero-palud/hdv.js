@@ -6,6 +6,7 @@
 // (ARCHITECTURE §5.6 hides whole ids): this model is an overlay. The façade stands FACE m in front of the LOD2 wall,
 // the roof floats ROOF_LIFT m above the LOD2 roof and the tower encloses the LOD2 tower; the arcades are only as deep
 // as FACE allows. With `deep` (the block split, see report) the arcades get their real 3 m depth and vaults.
+import { archedWall, MOUTH } from './hdv-passage.js';
 import { box, archOutline, rectOutline, wallWithHoles, moulding, bandAlong, revolve, frustum, planeFan, subFrame, rgb, mix, scale, hash } from './geom.js';
 
 export const FACE = 0.3; // façade plane in front of the LOD2 wall (m)
@@ -33,7 +34,8 @@ const C = {
 /** Ground height along the façade (data.ground, 1 m steps). */
 const groundAt = (G, u) => { const i = Math.max(0, Math.min(G.length - 2, Math.floor(u))); const t = Math.max(0, Math.min(1, u - i)); return G[i] * (1 - t) + G[i + 1] * t; };
 
-export function buildHdv(B, F, data, { lod = 'near', deep = false } = {}) {
+export function buildHdv(B, F, given, { lod = 'near', deep = false } = {}) {
+  const data = given.vault ? { ...given, passages: [[MOUTH.u - MOUTH.half, MOUTH.u + MOUTH.half]] } : given;      // the passage of the town hall: where its vault really ends (hdv-passage.js)
   const near = lod === 'near';
   const len = data.frame.len, eave = data.eave;
   const bay = len / BAYS;
@@ -125,8 +127,9 @@ export function buildHdv(B, F, data, { lod = 'near', deep = false } = {}) {
     // keystone
     box(B, F, a.uc - 0.2, a.uc + 0.2, a.spring + r - 0.05, a.spring + r + 0.45, cf, cf + 0.09, C.dressed, 'fblrt');
   }
-  // plinth
-  moulding(B, F, -0.3, len + 0.3, [[0.08, gmin], [0.08, L.plinth], [0, L.plinth + 0.08]], C.molasseDark, { c: cf, caps: false });
+  // plinth: under the piers only, the arcade is open to the square down to its floor (it stood before the bays like a low wall, report 99)
+  const feet = [-0.3, ...(deep ? arch.flatMap((q) => [q.uc - q.w / 2, q.uc + q.w / 2]) : []), len + 0.3];
+  for (let i = 0; i < feet.length; i += 2) moulding(B, F, feet[i], feet[i + 1], [[0.08, gmin], [0.08, L.plinth], [0, L.plinth + 0.08]], C.molasseDark, { c: cf, caps: deep });
   // string course above the arcades, sill course, band, cornices
   moulding(B, F, -0.3, len + 0.3, [[0, L.string0], [0.1, L.string0 + 0.06], [0.1, L.string0 + 0.18], [0.18, L.string1 - 0.06], [0.18, L.string1], [0, L.string1 + 0.02]], C.dressed, { c: cf });
   moulding(B, F, -0.3, len + 0.3, [[0, L.band0], [0.07, L.band0 + 0.05], [0.07, L.band1], [0, L.band1 + 0.04]], C.dressed, { c: cf });
@@ -361,6 +364,11 @@ function gallery(B, F, data, { near, u0, u1, cw, cb, bays, bay, gmin }) {
     const gap = through(ua, ub);
     const pts = gap ? [] : [[ua, gmin], [ub, gmin]];
     for (let i = nu; i >= 0; i--) { const u = ua + ((ub - ua) * i) / nu; pts.push([u, Y(u, cb)]); }
+    if (gap && data.vault) {
+      const stone = mix(back, C.reveal, 0.45); archedWall(B, F, ua, ub, gmin, (u) => Y(u, cb), MOUTH, cb, 1, stone, nu + 2);
+      if (near) bandAlong(B, F, Array.from({ length: 13 }, (_, i) => { const w = Math.PI * (1 - i / 12); return [MOUTH.u + MOUTH.half * Math.cos(w), MOUTH.spring + MOUTH.half * Math.sin(w)]; }), 0.22, 0.04, C.reveal, { c: cb });
+      continue;
+    }
     planeFan(B, F, pts, cb, back);
     if (gap) for (const [a, b] of [[ua, gap[0]], [gap[1], ub]]) if (b - a > 0.05) planeFan(B, F, [[a, gmin], [b, gmin], [b, ys], [a, ys]], cb, back);
     // transverse rib over the pier (dressed stone, slightly proud of the vault)

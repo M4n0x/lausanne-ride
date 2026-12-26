@@ -37,8 +37,10 @@ export const LAYERS = [
   { name: 'chauderon', load: () => import('./chauderon/index.js') },
   { name: 'subways', load: () => import('./subways/index.js') },
   { name: 'underpass', load: () => import('./underpass/index.js') },
+  { name: 'simplon', load: () => import('./simplon/index.js') },
   { name: 'galerie', load: () => import('./galerie/index.js') },
   { name: 'riponne', load: () => import('./riponne/index.js') },
+  { name: 'sagrave', load: () => import('./sagrave/index.js') },
   { name: 'audio', load: () => import('./audio/index.js') },
 ];
 
@@ -66,6 +68,8 @@ export const COLLIDERS = [
   { name: 'chauderon', load: () => import('./chauderon/colliders.js') },
   { name: 'subways', load: () => import('./subways/colliders.js') },
   { name: 'underpass', load: () => import('./underpass/colliders.js') },
+  { name: 'simplon', load: () => import('./simplon/colliders.js') },
   { name: 'galerie', load: () => import('./galerie/colliders.js') },
   { name: 'riponne', load: () => import('./riponne/colliders.js') },
+  { name: 'sagrave', load: () => import('./sagrave/colliders.js') },
 ];

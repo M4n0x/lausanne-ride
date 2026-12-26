@@ -73,6 +73,7 @@ export const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/
 /** Houses that are neither in the open data of the game nor on its own list of landmarks (at most 20 there): [name, what, x, z] of a free place before the entrance. */
 export const HOUSES = [['Capitole', 'Cinema, Avenue du Théâtre', 143.7, -494.8], ['CHUV, main entrance', 'Hospital', 661, -1263], ['CHUV, Rue du Bugnon 44', 'Hospital', 527, -1160], ["CHUV, children's hospital", 'Hospital', 594, -1386],
   ['Liip, Rue Etraz 4', 'Agency', 330.4, -569.4], ['Olympic countdown clock', 'Place de la Navigation, Ouchy', -565, 812], ['Riponne, wooden stage', 'Place de la Riponne', -61.5, -998],
+  ['Horloge de la Palud', 'Animated clock, Place de la Palud', -49, -841],
   ['Pavillon thaïlandais', 'Thai pavilion, Parc du Denantou', 515.8, 899.2]];
 
 /** Everything "Go to" knows: [{ name, what, x, z, key }]. A street is found at the middle of its longest way. */

@@ -1,10 +1,11 @@
 // Well-known houses with new fronts on their surveyed volume (w19, fronts.js). One entry per house: frame(), build(B, { lod }), hide() -> rings (world, flat) of the parts taken away
 // from the blocks that stand at the points `at` (looked up by pipeline/hero-palud/build.mjs: block numbers change), colliders() where the house stands out from the survey,
 // porches(): points under a surveyed roof on posts that the model replaces. A ring may be { ring, keepShops }: the real shops and signs of the ground floor stay there.
+// ownRoof: the model brings its own roofs too, so the surveyed ones go with the walls.
 // ownSigns: the names the model writes itself (pipeline/signs hangs all others on its walls).
 import { buildAcademie, acFrame, acHide } from './academie.js';
 import { buildPalace, plFrame, plHide, plColliders } from './palace.js';
-import { buildSavoy, svFrame, svHide } from './savoy.js';
+import { buildSavoy, svFrame, svHide, svColliders } from './savoy.js';
 import { buildMercier, mmFrame, mmHide } from './mercier.js';
 import { buildOpera, opFrame, opHide } from './opera.js';
 import { buildArlaud, arFrame, arHide } from './arlaud.js';
@@ -13,12 +14,13 @@ import { buildEtraz, ezNames, ezFrame, ezHide, ezColliders } from './etraz.js';
 import { buildCaroline, crFrame, crHide, crDetails, crColliders } from './caroline.js';
 import { buildParkingMontbenon, pmonFrame, pmonHide, pmonDetails } from './parking-montbenon.js';
 import { buildGalerieSud, buildGalerieNord, gsFrame, gnFrame, gsHide, gnHide } from './galerie-fronts.js';
+import { buildCloselet, clFrame, clHide, clDetails } from './closelet.js';
 
 const pt = (F, u, c) => { const p = F(u, 0, c); return [p[0], p[2]]; };
 export const KNOWN = {
   academie: { frame: acFrame, build: buildAcademie, hide: acHide, at: () => [pt(acFrame(), 28, -8), pt(acFrame(), 60, 8)] },
   palace: { frame: plFrame, build: buildPalace, hide: plHide, ownSigns: ['Lausanne Palace'], at: () => [pt(plFrame(), 20, -6), pt(plFrame(), 80, -4)], porches: () => [pt(plFrame(), 45, 3)], colliders: plColliders },
-  savoy: { frame: svFrame, build: buildSavoy, hide: svHide, at: () => [pt(svFrame(), 33, -14)] },
+  savoy: { frame: svFrame, build: buildSavoy, hide: svHide, ownRoof: true, ownSigns: ['Hôtel Royal Savoy'], colliders: svColliders, at: () => [pt(svFrame(), 33, -14)] },
   mercier: { frame: mmFrame, build: buildMercier, hide: mmHide, at: () => [pt(mmFrame(), 40, 13)] },
   opera: { frame: opFrame, build: buildOpera, hide: opHide, at: () => [pt(opFrame(), 20, -6), pt(opFrame(), 20, -40)] },
   arlaud: { frame: arFrame, build: buildArlaud, hide: arHide, at: () => [pt(arFrame(), 13, -6)] },
@@ -26,6 +28,7 @@ export const KNOWN = {
   etraz: { frame: ezFrame, build: buildEtraz, hide: ezHide, ownSigns: ezNames(), at: () => [pt(ezFrame(), 12, -6), pt(ezFrame(), 37, -5)], colliders: ezColliders },
   caroline: { frame: crFrame, build: buildCaroline, hide: crHide, details: crDetails, ownSigns: ['Coiffure Athénée'], at: () => [pt(crFrame(), 15, -6)], colliders: crColliders },
   parkingMontbenon: { frame: pmonFrame, build: buildParkingMontbenon, hide: pmonHide, details: pmonDetails, buried: true, at: () => [pt(pmonFrame(), 30, -20)] },
+  closelet: { frame: clFrame, build: buildCloselet, hide: clHide, details: clDetails, at: () => [pt(clFrame(), 6, -4)] },
   galerieSud: { frame: gsFrame, build: buildGalerieSud, hide: gsHide, at: () => [pt(gsFrame(), 4, -4), pt(gsFrame(), 15, -4)] },
   galerieNord: { frame: gnFrame, build: buildGalerieNord, hide: gnHide, at: () => [pt(gnFrame(), 4, -4), pt(gnFrame(), 14, -4)] },
 };

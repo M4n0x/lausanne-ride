@@ -2,6 +2,7 @@
 // Reads swissBUILDINGS3D LOD2 (public/data/buildings/buildings.bin.gz) and the heightfield, writes
 // public/data/hero-palud/palud.json (frames, heights, roof triangles in frame coordinates).
 //   node pipeline/hero-palud/build.mjs
+import { VAULT_S, vaultAt } from '../../src/world/hero-palud/hdv-passage.js';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { lod2Triangles } from '../heroes/lod2.mjs';
@@ -17,7 +18,9 @@ import { PH } from '../../src/world/hero-palud/paix.js';
 import { evFrame } from '../../src/world/hero-palud/eveche.js';
 import { pvFrame } from '../../src/world/hero-palud/parlement.js';
 import { TA } from '../../src/world/hero-palud/ale.js';
+import { DM } from '../../src/world/hero-palud/montriond.js';
 import { INST } from '../../src/world/hero-palud/instituts.js';
+import { hlFrame } from '../../src/world/hero-palud/horloge.js';
 import { KNOWN } from '../../src/world/hero-palud/known.js';
 import { SL_PLAN } from '../../src/world/hero-palud/landmarks.js';
 import { CH } from '../../src/world/hero-palud/churches.js';
@@ -136,6 +139,8 @@ async function hdv() {
   const replaced = new Set([...fac.tris, ...tw.flatMap((g) => g.tris)].map((w) => w.src ?? w));
   const roofSet = new Set(roofSrc);
   const shell = [];
+  // jambs and round of the opening which the block has for the Passage de l'Hôtel de Ville: they stood askew in the gallery beside the arch the model has there (report 99)
+  const oldMouth = (q) => q.every(([u, y, c]) => u > -0.7 && u < 3.6 && y < 495 && c > -5);
   for (const t of tris) {
     if (!inPoly(...centroid(t), PART) || replaced.has(t) || roofSet.has(t)) continue;
     const tn = triNormal(t.v);
@@ -146,11 +151,13 @@ async function hdv() {
     if (Math.abs(tn.n[1]) < 0.25 && Math.abs(cc) < 0.6 && cu > -0.5 && cu < F.len + 0.5) continue; // façade plane
     // LOD2 passage ceilings / floors in the ground floor: the model's vaulted gallery replaces them
     if (Math.abs(tn.n[1]) > 0.7 && Math.max(...q.map((p) => p[1])) < fac.y1 - 3) continue;
+    if (oldMouth(q)) continue;
     shell.push(...q.flat());
   }
   // the intruders behind the gallery's back wall (c < −2.95) come back as shell: Sutherland–Hodgman clip
   const CB = -2.95;
   for (const qs of intruders) {
+    if (oldMouth(qs)) continue;
     const out = [];
     for (let i = 0; i < 3; i++) {
       const a = qs[i], b = qs[(i + 1) % 3], ia = a[2] <= CB, ib = b[2] <= CB;
@@ -174,6 +181,7 @@ async function hdv() {
   }
   console.log('passages through the gallery:', JSON.stringify(passages));
   return {
+    vault: VAULT_S.map((s) => r2(hf.getHeight(...vaultAt(s)))),      // ground in the passage (src/world/hero-palud/hdv-passage.js)
     frame: F, eave: r2(fac.y1), ridge: r2(ridge), tower, ground, roof, shell, passages,
     part: { id: 814, ring: PART.flat() },
     extraParts: extra.map((ring) => ({ id: 814, ring: ring.flat() })),
@@ -255,6 +263,7 @@ const block = ([x, z]) => {
 data.ale = { hide: [block(TA.o)].filter((i) => i != null) };
 { const p = cpFrame()(12, 0, -8); data.capitole = { block: block([p[0], p[2]]) }; }      // (the Capitole, the bank and the end of Coop City are one block with the rest of the department store)
 { const p = PH.A.F(17, 0, -8); data.paix = { block: block([p[0], p[2]]) }; }      // (the Hôtel de la Paix is one block with its neighbours)
+{ const p = hlFrame()(4, 0, -4); data.horloge = { block: block([p[0], p[2]]) }; }      // (Place de la Palud 23, the house with the clock)
 { const p = evFrame()(4, 0, -4); data.eveche = { block: block([p[0], p[2]]) }; }      // (the tower and the wing: a part of the merged block of the museum)
 { const F = pvFrame(), at = (u, c) => { const p = F(u, 0, c); return block([p[0], p[2]]); }; data.parlement = { block: at(3, -5), gate: at(-22, -25) }; }      // (the old house on the esplanade; the glazed entrance in the Rue Cité-Devant)
 /** Convex hull of [x, z] points, without corners closer than 0.35 m to the last one or on a straight side. */
@@ -290,6 +299,7 @@ const LOOSE = await looseRoofs();
 // (the low house at (704, -1317) stands inside the new wing of the children's hospital, its roof came through the new one; the pathology has a second shell without a footprint)
 // (over the north end of the children's hospital the survey still has a roof on tall posts from the building site)
 { const id = block([720, -1190]), LARGE = await looseRoofs(35), loose = (x, z) => LARGE.filter(([, a, b, c, d]) => x > a && x < b && z > c && z < d).map((l) => l[0]), over = loose(671, -1250); data.chuv = { hide: [id, ...over] }; data.bugnon44 = { hide: [block([545, -1150])] }; data.maternite = { block: block([700, -1340]) }; const HALLS = await looseRoofs(100); data.instituts = Object.fromEntries(Object.entries(INST).map(([k, h]) => [k, block(h.at)])); data.shells = { pathologie: HALLS.filter(([, a, b, c, d]) => INST.pathologie.at[0] > a && INST.pathologie.at[0] < b && INST.pathologie.at[1] > c && INST.pathologie.at[1] < d).map((l) => l[0]) }; data.nestle = { block: block([760, -1418]) }; data.enfants = { hide: [...new Set([block([594, -1325]), block([704, -1317]), ...loose(592, -1360)])] }; console.log('chuv', data.chuv, data.bugnon44, data.enfants, data.maternite, data.nestle, data.instituts); }
+data.ouchy3 = { block: block([-37.5, -233]) }; data.rasude = { deck: 1 }; data.treyblanc = { stair: 1 }; { const [x, z] = DM.at; data.montriond = { hide: [block([x - 1, z - 1]) ?? LOOSE.find(([, a, b, c, d]) => x > a && x < b && z > c && z < d)?.[0]].filter((i) => i != null) }; console.log('montriond', data.montriond); } // Avenue d'Ouchy 6: stands under the terrain, takes nothing away
 for (const [k, h] of Object.entries(KNOWN)) { // new fronts on the surveyed volume (w19); the roofs on posts that the survey has where the house gets its real porch go whole
   // (`buried`: a house under a park, without an outline: the largest one round the point)
   data[k] = { blocks: [...new Set(h.at().map(h.buried ? (await looseRoofs(250)).sort((a, b) => (b[2] - b[1]) * (b[4] - b[3]) - (a[2] - a[1]) * (a[4] - a[3])).reduce((f, [id, a, b, c, d]) => (p) => f(p) ?? (p[0] > a && p[0] < b && p[1] > c && p[1] < d ? id : null), () => null) : block))] }; if (data[k].blocks.includes(null)) console.warn(k, 'stands on no surveyed house');

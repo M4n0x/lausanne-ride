@@ -68,6 +68,13 @@ def terrain_m2(x, z):
     return float((q[0, 0] * (1 - a) + q[0, 1] * a) * (1 - b) + (q[1, 0] * (1 - a) + q[1, 1] * a) * b)
 
 
+# The m2 from the station Grancy to south of the bridge over the Avenue Edouard-Dapples: level of the bed (m) by z, both tracks, the median of
+# the laser points of 2025 between the rails (+ 0.08 m, as further south). The track had followed the ground and the ground the track, 4 m
+# down into a pit that is not there (reports 98 and 111).
+BED = [(-66, 424.62), (-57.5, 424.33), (-50, 423.99), (-42.5, 423.66), (-35, 423.32), (-27.3, 422.94), (-19.6, 422.54), (-15.8, 422.39), (4.7, 421.14),
+       (8.6, 420.89), (12.5, 420.63), (16.3, 420.35), (20, 420.10), (24, 419.84), (28, 419.55), (32, 419.22), (36, 418.95), (40, 418.68), (44, 418.4), (48, 418.1)]
+
+
 def in_core(x, z, m=0):
     return CORE[0] - m <= x <= CORE[2] + m and CORE[1] - m <= z <= CORE[3] + m
 
@@ -267,6 +274,9 @@ def build_track(rel, ways, line):
         for k in range(n):
             if flags[k] & 1 and _orig is not None and 180 < P[k][1] < 192 and -475 < P[k][0] < -425:
                 y[k] = min(y[k], 408.5)
+        for k in range(n):
+            if flags[k] & 1 and not flags[k] & 2 and -460 < P[k][0] < -390 and BED[0][0] <= P[k][1] <= BED[-1][0]:
+                y[k] = np.interp(P[k][1], *zip(*BED))
     # tunnels / covered / outside the core: linear between known anchors
     known = ~np.isnan(y)
     if not known.any():
@@ -274,6 +284,8 @@ def build_track(rel, ways, line):
     else:
         y = np.interp(s, s[known], y[known])
     for i in range(n):
+        if line['kind'] == 'm2' and -400 < P[i][0] < -375 and -135 < P[i][1] < BED[0][0]:
+            continue                 # the station Grancy stands in the open, its floor is the ground: nothing lies over the rails but its roof
         if not flags[i] & 1 and not flags[i] & 4:
             h = (terrain_m2 if line['kind'] == 'm2' else terrain)(P[i][0], P[i][1])
             if h is not None:
@@ -379,10 +391,12 @@ def node_name(nid):
 #   edicule  the same in a free-standing concrete frame, depth = its length behind the doors
 #   lift     lift kiosk (style glass: Bessières; white: Riponne), size = [across, deep], roof = height of its top (m, laser), low = lower
 #            canopy round it [across from, to, out from, to, height]
+#            style tower: the public lift at the Pont Bessières, foot = street at its lower door (at its back), edge = {rail, post, glass} beside it
 #   station  a whole building of its own (ring; side = glass | white, deck = sedum | white | dark, thick = roof edge, over = eaves,
 #            solid = 1: has a collider of its own); its doors are separate `door` entries
 #   shelter  open roof over lifts (ring: 1-2 and 0-3 are the long sides; lifts [x, z, turn from n]; posts per side), awning = lower glass canopy beside it [four corners, height]
 # roof of station and shelter = its top as measured: [height at (x, z) of the entry, rise per metre east, per metre south]
+#   below    the hall at the top of the stairs from the Rue Saint-Martin to Bessières (one place, src/world/metro/bessieres.js)
 #   totem    only the sign column
 # totem = [across, out] in the door's frame, or None. hide / open: footprint ids whose generic model / collider goes.
 V = lambda dx, dz: (dx / math.hypot(dx, dz), dz / math.hypot(dx, dz))
@@ -414,6 +428,14 @@ ENTRANCES = [
     dict(name='Bessières', kind='door', x=221.81, z=-731.16, n=V(-.674, .738), W=2.0, plate=[2.9, 4.2], totem=None, osm=[2377810782, 340412366]),
     dict(name='Bessières', kind='lift', style='glass', x=227.81, z=-724.87, n=V(.735, -.678), size=[6.0, 3.0], roof=519.7, low=[-3.2, 4.2, -1.8, 1.75, 518.17], totem=None, osm=[366998091, 1086374546]),
     dict(name='Bessières', kind='lift', style='glass', x=241.86, z=-737.1, n=V(-.735, .678), size=[6.0, 3.0], roof=519.7, low=[-4.2, 3.2, -1.8, 1.75, 518.17], totem=None, osm=[366998096, 1086374541]),
+    # the public lift beside the obelisk, down to the Rue Saint-Martin (photos of the lift house and of the tower from the street; place: its roof in the laser
+    # points of 2025, 519.8 m, 3.0 x 3.4 m, its canopy at 518.1 m on the bridge's side). foot = the street at its lower door, on the other side; edge = what stands round the pit between it and the
+    # bridge: a railing, a stone post, glass on a low wall
+    dict(name='Bessières', kind='lift', style='tower', x=238.1, z=-745.78, n=V(.678, .735), size=[3.0, 3.4], roof=520.0, foot=492.6,
+         edge=dict(rail=[[233.31, -744.49], [235.55, -742.07]], post=[235.75, -741.9], glass=[[235.95, -742.15], [237.58, -744.14]]), totem=None, osm=[]),
+    # the stairs from the Rue Saint-Martin beside it (pipeline/stairs/by_hand.json, 114) end in a hall under the pavement: src/world/metro/bessieres.js. x, z = before their
+    # lowest step, heading out to the street
+    dict(name='Bessières', kind='below', x=230.89, z=-749.26, n=V(-.677, -.735), totem=None, osm=[]),
     dict(name='Ours', kind='shelter', x=517.2, z=-776.3, n=V(.32, -.947), roof=[538.92, 0, 0], hide_at=[[517, -776]], open=True, totem=[-15.0, 2.0],
          awning=[[508.31, -781.82], [531.35, -774.42], [532.02, -776.52], [508.98, -783.92], 537.25],
          ring=[[506.75, -776.65], [508.45, -782.0], [529.2, -775.35], [527.5, -770.0]], lifts=[[524.1, -774.0], [512.0, -778.0]],
@@ -502,7 +524,7 @@ def entrances():
                  x=x, z=z, heading=round(math.atan2(nx, -nz), 3))
         d['y'] = round(sill(ground[4 * k:4 * k + 4]), 2)
         for k in ('W', 'size', 'depth', 'style', 'plate', 'canopy', 'sign', 'totem', 'ring', 'lifts', 'posts', 'roof', 'low', 'awning', 'side', 'deck',
-                  'thick', 'over', 'solid', 'osm'):
+                  'thick', 'over', 'solid', 'osm', 'foot', 'edge'):
             if e.get(k) is not None:
                 d[k] = e[k]
         houses(e, d)
@@ -546,7 +568,7 @@ def stairwells():
 # ground behind the headwall, or the cut opens a hole in it; back = ceiling behind the headwall, where the ground
 # there is lower than top), out = m before a.
 HOLES = [dict(name='Délices', a=[-452.6, 186.3], b=[-453.2, 189.2], w=7.8, top=412.6, h=4.1, out=1.2),
-         dict(name='Grancy', a=[-398.65, -65.34], b=[-397.0, -74.2], w=7.8, top=425.3, back=424.15, h=4.4, out=3.6, glass=426.2)]
+         dict(name='Grancy', a=[-398.65, -65.34], b=[-397.0, -74.2], w=7.8, top=428.9, back=424.1, h=4.4, out=3.6, glass=429.05)]
 
 
 def wall_gaps(lines, roads):

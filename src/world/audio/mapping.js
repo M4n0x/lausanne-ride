@@ -3,11 +3,11 @@ export const fin = (v, d = 0) => (Number.isFinite(v) ? v : d);
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const unit = (v) => clamp(v, 0, 1);
 
-/** Wind noise: rises with speed², extra when going fast downhill. pitch = nose-up radians. */
+/** Wind at the ears: none up to 11 km/h, a breath at 20, 1 at 58 km/h, a little more downhill. pitch = nose-up radians. */
 export function wind(speed, pitch = 0) {
-  const s = unit(Math.abs(fin(speed)) / 16);
+  const s = unit((Math.abs(fin(speed)) - 3) / 13);
   const downhill = unit(-fin(pitch) / 0.12) * unit((s - 0.3) / 0.4);
-  return { gain: 0.012 + 0.34 * s * s * (1 + 0.6 * downhill), freq: 260 + 1300 * s + 400 * downhill };
+  return { gain: s ** 1.25 * (1 + 0.15 * downhill) };
 }
 
 /** Tyre roll noise. rough 0 (asphalt) … 1 (steps); rumble is the bump modulation depth and rate. */

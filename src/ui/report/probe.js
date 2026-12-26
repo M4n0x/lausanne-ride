@@ -1,6 +1,7 @@
 // What is at a point of the picture: a ray against everything drawn, then the names and numbers the data files have for that place.
 import { wayAt } from './places.js';
 import { parseProps } from '../../world/props/format.js';
+import { unpackWalls, WALLS_FILE } from '../../world/walls/format.js';
 import { quarterAt } from '../street-index.js';
 
 const NOT = new Set(['layer:sky', 'layer:clouds', 'layer:landmarks', 'layer:audio', 'layer:grass', 'player']);
@@ -108,8 +109,8 @@ export function createProbe(ctx) {
 // ------------------------------------------------------------------ data files
 async function loadFiles(ctx) {
   const get = (f) => ctx.assets.loadJSON(f).catch(() => null);
-  const [walls, props, metro, shops, rail] = await Promise.all(['walls/walls.json.gz', 'props/props.json', 'metro/metro.json', 'signs/shopfronts.json', 'rail/rail.json.gz'].map(get));
-  return { walls: walls?.walls ?? [], props: props ? parseProps(props) : null, metro: metro?.entrances ?? [], stairs: metro?.stairwells ?? [], shops: shops?.shopfronts ?? [], rail: rail?.tracks ?? [] };
+  const [walls, props, metro, shops, rail] = await Promise.all([WALLS_FILE, 'props/props.json', 'metro/metro.json', 'signs/shopfronts.json', 'rail/rail.json.gz'].map(get));
+  return { walls: unpackWalls(walls)?.walls ?? [], props: props ? parseProps(props) : null, metro: metro?.entrances ?? [], stairs: metro?.stairwells ?? [], shops: shops?.shopfronts ?? [], rail: rail?.tracks ?? [] };
 }
 
 const toSeg = (x, z, ax, az, bx, bz) => {

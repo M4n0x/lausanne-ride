@@ -191,6 +191,9 @@ def load_overture():
 # Mapped centre lines that run through an open underpass stair or along the face of a wall: (after which node, x, z) puts a point in, (node, None,
 # x, z) moves that node (nodes of this way only). Position of stair and street: swissALTI3D 0.5 m, SWISSIMAGE (w15).
 RESHAPE = {
+    # Passage de l'Hôtel de Ville: mapped 1.3 m beside the arch on the Place de la Louve (photos, report 99; src/world/hero-palud/hdv-passage.js)
+    44386781: [(564137040, None, -102.0, -832.8), (671434153, None, -74.25, -851.55)], 337140170: [(564137040, None, -102.0, -832.8)],
+    345026555: [(564137040, None, -102.0, -832.8)], 337139678: [(671434153, None, -74.25, -851.55)],
     # Avenue d'Ouchy under the railway: mapped 1 to 3 m east of its middle (street photos, w19; src/world/underpass)
     274137051: [(14004909566, None, -74.4, -136.5), (311749894, None, -77.0, -130.1), (6799332754, None, -79.5, -124.9)],
     # South end of the Pont Bessières: the path at its foot was mapped into the abutment; the path below the stair at (403, -901) ends at the foot of its
@@ -1398,6 +1401,9 @@ CURATED_SQUARES = {
 }
 CURATED_SQUARES['Promenade de la Solitude, landing'] = ('asphalt', [(379.7, -831.7), (379.4, -828.1), (376.9, -826.6), (374.9, -822.6), (376.4, -817.5), (380.0, -816.0), (379.9, -827.0),
                                                                     (382.0, -830.0), (381.9, -833.6), (377.6, -837.2), (374.6, -835.2)])   # one asphalt surface at the head of the stairs (aerial photo, w19)
+# asphalt all round the lift of the metro, from the pavement to the hotel and the gallery along it (laser 2025, aerial photo; w19, report 116)
+CURATED_SQUARES['Pont Bessières, round the lift'] = ('asphalt', [(225.2, -730.4), (226.1, -729.2), (225.9, -728.42), (222.6, -725.3), (232.6, -714.8), (234.7, -717.4), (235.3, -719.3), (233.4, -724.3),
+                                                                (230.6, -727.3), (230.0, -727.9), (228.8, -730.2), (226.5, -731.5)])
 FILL_STEP = 1.2      # m: see level_with
 # w19 (report 40): the terrace in front of Notre-Dame du Valentin, slabs from the portico to the wall over the Rue du Valentin
 CURATED_SQUARES['Terrasse du Valentin'] = ('slabs', [(-216.6, -1034.0), (-213.6, -1031.6), (-207.2, -1038.8), (-198.3, -1029.6), (-196.2, -1032.6), (-182.4, -1054.6),
@@ -1423,7 +1429,31 @@ CURATED_MAT = {24695210: 'slabs', 1307019522: 'asphalt'}   # Place de la Riponne
 # Place de la Riponne: a point on it and the direction of its paving, fitted to the aerial photo (w19). It is not laid in slabs but in small
 # light pavers, in fields between darker bands: src/world/roads/build.js knows the square by this angle (GRID_PAVING, same numbers)
 LAID = [((-56.0, -1056.83), 2.0215)]
+# (w19, report 88) Pedestrian streets paved as they are, not as the setts of the next street (setts win where the wall-to-wall fills overlap, and those reach 14 m).
+# Map and aerial photo agree on these; the other fills end half way to them.
+OWN_PAVING = {130522931, 83377767,                        # paving stones: Rue Adrien-Pichard, Place Grand-Saint-Jean
+              954326688, 109811846, 83377762, 131422449}  # asphalt: Rue Haldimand in the west, Rue de la Louve, Rue de la Tour
+# the Place du 14-Juin (first number, the map has no paving for it) and the crossing there: large pale granite slabs (photos, aerial photo 2023); the map calls them setts
+AS_SEEN = {52783739: 'slabs', 83377774: 'slabs', 954326687: 'slabs', 83377780: 'slabs', 83377777: 'slabs'}
+# small pale granite pavers in rows across the street, up to 4.5 m from its line; beside them the slabs of the square. src/world/roads/build.js knows
+# them by this direction (ROW_PAVING, same numbers)
+ROWS = {130522931: 2.927}
+ROWS_HALF = 4.5
+# Place Grand-Saint-Jean: the mapped line is the seam (aerial photo): paving stones from there to the houses in the north, setts in the south
+SEAM = {83377767: 7.0}      # m to the left of the line
 LAID_IN = []   # [outline of the whole square, direction]: pieces that the garden cuts off it are laid the same way
+
+
+def nearer(line, others, area):
+    """The part of an area that lies nearer to `line` than to any of the others."""
+    at = lambda l: [l.interpolate(s) for s in np.arange(0.0, l.length + 0.5, 1.0)]    # noqa: E731
+    own = at(line); rest = [p for l in others for p in at(l) if p.distance(line) > 0.4]
+    if not rest or area.is_empty:
+        return area
+    cells = shapely.voronoi_polygons(shapely.MultiPoint(sorted({(round(p.x, 1), round(p.y, 1)) for p in own + rest})), extend_to=area.envelope.buffer(5))
+    tree = shapely.STRtree([shapely.Point(round(p.x, 1), round(p.y, 1)) for p in own])
+    mine = [c for c in cells.geoms if len(tree.query(c, predicate='contains'))]
+    return unary_union([c.buffer(0.01) for c in mine]).simplify(0.3).intersection(area.buffer(0)).buffer(0)
 
 
 def slab_angle(P):
@@ -1446,7 +1476,7 @@ def build_areas(ways, elements, hf, report):
     (wall-to-wall paving of pedestrian streets between buildings). Triangulated on the terrain grid."""
     polys = {m: [] for m in AREA_MATS}
     parking = {m: [] for m in AREA_MATS}   # surface car parks: drawn even where a lawn is mapped over them
-    src = collections.Counter()
+    src, pale = collections.Counter(), []
     for w in ways:
         if w['area'] and not w['hidden'] and not w['bridge'] and len(w['nodes']) >= 4:
             try:
@@ -1486,7 +1516,7 @@ def build_areas(ways, elements, hf, report):
                     P = P.union(RIPONNE_SOUTH).buffer(0)
                     LAID_IN.append((P, LAID[0][1]))
                 if P.area > 10:
-                    m = CURATED_MAT.get(e['id']) or surface_material(t.get('surface'))
+                    m = CURATED_MAT.get(e['id']) or AS_SEEN.get(e['id']) or surface_material(t.get('surface'))
                     if m == '':
                         # untagged square: what the paths across it are made of (by length), else slabs
                         votes = collections.Counter()
@@ -1497,6 +1527,8 @@ def build_areas(ways, elements, hf, report):
                         m = votes.most_common(1)[0][0] if votes else 'slabs'
                     if m:
                         polys[m].append(P)
+                        if e['id'] in AS_SEEN:
+                            pale.append(P)
                         src[('place=square ' if e['id'] not in CURATED else 'curated ') + m] += 1
         elif t.get('amenity') == 'parking' and t.get('parking', 'surface') in ('surface', 'lane', 'street_side') \
                 and t.get('layer', '0') in ('0',) and 'building' not in t:
@@ -1605,7 +1637,7 @@ def build_areas(ways, elements, hf, report):
         gone = unary_union(shapely.box(x[off] - 0.7, z[off] - 0.7, x[off] + 0.7, z[off] + 0.7)).buffer(-0.2).simplify(0.4)
         report['fillsOffLevel'] = report.get('fillsOffLevel', 0) + int(off.sum())
         return free.difference(gone).buffer(-0.3).buffer(0.3)
-    fills = 0
+    fills, filled, own = 0, [], []      # own: (area, direction)
     for w in ways:
         t = w['tags']
         if w['hidden'] or w['bridge'] or w['area']:
@@ -1633,10 +1665,25 @@ def build_areas(ways, elements, hf, report):
             free = free.difference(unary_union(mc)).buffer(0)
         free = level_with(free, line).difference(drawn)      # (a square drawn by hand is what it is)
         keep = [g for g in getattr(free, 'geoms', [free]) if g.distance(line) < 0.5 and g.area > 4]
-        m = paver_material(w)
+        m = AS_SEEN.get(w['osm']['id']) or paver_material(w)
         if keep and m:
-            polys[m].append(unary_union(keep))
+            filled.append([w['osm']['id'], line, m, unary_union(keep)])
             fills += 1
+    for i, line, m, P in filled:
+        others = [q for q in filled if q[2] != m and q[3].intersects(P)] if i in OWN_PAVING or i in AS_SEEN else []
+        if others:
+            mine = nearer(line, [q[1] for q in others], P)
+            for q in others:
+                q[3] = q[3].difference(mine).buffer(-0.05).buffer(0.05)
+        if i in SEAM:
+            strip = line.buffer(SEAM[i], single_sided=True).union(line.buffer(0.3)).intersection(P)
+            polys['pavers'] = [q.difference(strip) for q in polys['pavers']]
+        if i in ROWS:
+            own.append((line.buffer(ROWS_HALF, cap_style='flat').intersection(P), ROWS[i]))
+    # (pieces of their own among the slabs: each has its direction, and a tone of its own in square_tones.json)
+    own.append((unary_union(pale + [P for i, _, m, P in filled if m == 'slabs' and (i in OWN_PAVING or i in AS_SEEN)]), None))
+    for _, _, m, P in filled:
+        polys[m].append(P)
     src['canyon fills (pedestrian streets between buildings)'] = fills
     isles = json.load(open(street.SURVEY))['islands']
     gaps = wedges.wedges(ways, MOTOR, [(r[1], r[2], max(r[5:7])) for r in isles])
@@ -1778,14 +1825,19 @@ def build_areas(ways, elements, hf, report):
         if mat == 'slabs':
             # one triangulation per square, each with its slab direction (per-vertex angle)
             verts, idx, ang = [], [], []
-            for part in getattr(clipped, 'geoms', [clipped]):
+            pieces, rest = [], clipped
+            for P, a in own:
+                part, rest = rest.intersection(P), rest.difference(P)
+                pieces += [(p, a) for p in getattr(part, 'geoms', [part])]
+            pieces += [(p, None) for p in getattr(rest, 'geoms', [rest])]
+            for part, a in pieces:
                 if part.is_empty or part.geom_type != 'Polygon' or part.area < 1:
                     continue
                 v, ix = triangulate_draped(part, hf)
                 base = len(verts) // 2
                 verts += v
                 idx += [i + base for i in ix]
-                ang += [slab_angle(part)] * (len(v) // 2)
+                ang += [slab_angle(part) if a is None else a] * (len(v) // 2)
             out[mat] = (verts, idx, ang)
         else:
             out[mat] = triangulate_draped(clipped, hf)

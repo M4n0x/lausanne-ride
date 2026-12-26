@@ -6,6 +6,7 @@
 //   - Terrace parapets around the cathedral and on the Esplanade du Château
 //   - Place de la Palud: Fontaine de la Justice
 //   - Sentier des Colombes (colombes.js, w19): covered stairs, platform and fountain in place of building 706
+//   - Below the station (grancy.js, w19): the shops at Boulevard de Grancy 4, and on the Terrasse Alfred-Stucky the brick house and the lifts
 // Photoreal (ARCHITECTURE §9): MeshStandardMaterials with CC0 PBR sets (swapped in when loaded, never blocking
 // `ready`); vertex colours are real albedo, divided by each set's mean albedo once its texture is on. Only the
 // lanterns emit. One mesh per material per group: "near" (escaliers + fountain, drawn within CULL_DIST), "parapets"
@@ -13,6 +14,7 @@
 import { buildParapets, buildFountain } from './builders.js';
 import { buildEscaliers, escaliersCeiling } from './escaliers.js';
 import { buildColombes, colombesCeiling, COLOMBES } from './colombes.js';
+import { buildGrancy, HIDDEN as GRANCY_PART, HOUSE as GRANCY_HOUSE } from './grancy.js';
 import { buildCathedral, CATHEDRAL_ID } from './cathedral.js';
 import { toWorld } from './cath-kit.js';
 import { createCathedralStone, createCathedralTiles, kitGeometry } from './cath-material.js';
@@ -176,13 +178,16 @@ export default {
 
     const colombes = buildColombes((x, z) => hf.getHeight(x, z));
     stats.colombes = { triangles: colombes.triangles };
-    (ctx.hiddenBuildings ??= new Set()).add(COLOMBES.building);
-    ctx.events?.emit?.('buildings:hidden', { ids: [COLOMBES.building] });
+    const grancy = buildGrancy();
+    stats.grancy = { triangles: grancy.triangles };
+    for (const id of [COLOMBES.building, GRANCY_HOUSE.building]) (ctx.hiddenBuildings ??= new Set()).add(id);
+    (ctx.hiddenBuildingParts ??= []).push(GRANCY_PART);
+    ctx.events?.emit?.('buildings:hidden', { ids: [COLOMBES.building, GRANCY_HOUSE.building], parts: [GRANCY_PART] });
     const near = toMeshes(THREE, [esc.builder, ...fountains], mats, 'near');
     for (const m of near) m.userData.cull = CULL_DIST;
-    const meshes = [...near, ...toMeshes(THREE, [parapets.builder, esc.masonry], mats, 'parapets'), ...toMeshes(THREE, [colombes], mats, 'colombes')];
+    const meshes = [...near, ...toMeshes(THREE, [parapets.builder, esc.masonry], mats, 'parapets'), ...toMeshes(THREE, [colombes], mats, 'colombes'), ...toMeshes(THREE, [grancy], mats, 'grancy')];
     // its small parts (water, panes, fittings: 0.3k triangles, a draw call each in every pass) are under a pixel from there
-    for (const m of meshes) if (/:colombes:(plain|glass|water)$/.test(m.name)) m.userData.cull = CULL_DIST;
+    for (const m of meshes) if (/:(colombes:(plain|glass|water)|grancy:glass)$/.test(m.name)) m.userData.cull = CULL_DIST;
 
     // camera ceiling (ARCHITECTURE §5.6): underside of the beams under the roofs of the Escaliers
     const ceiling = escaliersCeiling(data.escaliers);
@@ -223,7 +228,8 @@ export default {
       },
       dispose() {
         for (const f of [ceiling, colombesCeiling]) { const k = ctx.cameraCeilings?.indexOf(f) ?? -1; if (k >= 0) ctx.cameraCeilings.splice(k, 1); }
-        ctx.hiddenBuildings?.delete(COLOMBES.building);
+        for (const id of [COLOMBES.building, GRANCY_HOUSE.building]) ctx.hiddenBuildings?.delete(id);
+        if (ctx.hiddenBuildingParts) ctx.hiddenBuildingParts = ctx.hiddenBuildingParts.filter((p) => p !== GRANCY_PART);
         if (typeof offQuality === 'function') offQuality();
         scene.remove(root);
         cath.dispose();

@@ -687,6 +687,11 @@ export function stairs(geo, hf, pts, ys, width, stepCount, ramp = false) {
 // `first`: the first one from `at`, `half`: half their width. Its vertices are drawn with angle + 10 (info.x), the shader's sign for this paving.
 export const GRID_PAVING = { at: [-56, -1056.83], angle: 2.0215, step: [4.54, 4.69], first: [2.15, 3.98], half: 0.21 };
 
+/** Streets laid in rows of small pale pavers across the street, without bands (w19, report 88: Rue Adrien-Pichard; ROWS in build_roads.py). `at`: a point
+ *  of the street, `angle`: direction of the rows. Drawn with angle + 20. */
+export const ROW_PAVING = [{ at: [-258.5, -897], angle: 2.927 }];
+export const rowPaved = (a, i) => ROW_PAVING.some((r) => Math.abs(a.angle[i] - r.angle) < 1e-4 && Math.hypot(a.xz[2 * i] / 20 - r.at[0], a.xz[2 * i + 1] / 20 - r.at[1]) < 40);
+
 export function decodeAreas(buf) {
   const dv = new DataView(buf);
   const groups = dv.getInt32(0, true);
@@ -736,7 +741,7 @@ export function areas(geo, hf, a, level) {
   let u = 0, w = 0;
   // slabs: course direction in info.x, colour of the stone in uv + tag (index.js)
   const stone = (i) => {
-    if (a.angle) geo.seed = a.angle[i] + (gridPaved(a, i) ? 10 : 0);
+    if (a.angle) geo.seed = a.angle[i] + (gridPaved(a, i) ? 10 : rowPaved(a, i) ? 20 : 0);
     if (tone) { u = tone[3 * i] / 255; w = tone[3 * i + 1] / 255; geo.tag = tone[3 * i + 2] / 255; }
   };
   // a corner right on the edge of a basin or a stair's opening lies on the ground beside it, not on the floor: it is read a little way into its triangle
@@ -2396,7 +2401,7 @@ export async function buildRoads({ roads, render, bridges, areaData, hf: ground,
         if (span) stats.deckWalks = (stats.deckWalks || 0) + 1;
         g.hw = st.foot ? 0 : w.width / 2; g.tag = plan ? 3 : 0;      // setts along the kerbs
         if (st.mat === 'wood') g.seed = Math.atan2(pts[pts.length - 1] - pts[1], pts[pts.length - 2] - pts[0]);     // boards lie across (index.js)
-        for (const p of notch ? roundNotch(pts, ys, w.width, notch) : parts ? parts.map((q) => ({ pts: q, ys, width: w.width })) : [{ pts, ys, width: w.width, ends }]) ribbon(g, hf, p.pts, p.width, st.level, p.ys, { ...(span ? { span } : {}), tunnel: w.tunnel, plain, ends: p.ends });
+        for (const p of notch ? roundNotch(pts, ys, w.width, notch) : parts ? parts.map((q) => ({ pts: q, ys, width: w.width })) : [{ pts, ys, width: w.width, ends }]) ribbon(g, hf, p.pts, p.width, st.level, p.ys, { ...(span ? { span } : {}), tunnel: w.tunnel, plain: plain || !MOTOR.has(w.kind), ends: p.ends });   // (a walk has no trenches: report 86)
         g.hw = 0; g.tag = 0;
       }
       stats.ribbons++;

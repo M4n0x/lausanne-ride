@@ -9,7 +9,7 @@ import { registerColliders } from '../src/world/roads/colliders.js';
 import { buildRoads, decodeAreas, fitFootways, mouthField, offStreets, GROUPS, CURB_H, stationChain, stairs } from '../src/world/roads/build.js';
 import { paintField } from '../src/world/roads/surface.js';
 import { bridgeLayout } from '../src/world/roads/bridges.js';
-import { WALLS_FILE, parseWalls } from '../src/world/walls/format.js';
+import { WALLS_FILE, parseWalls, unpackWalls } from '../src/world/walls/format.js';
 
 const roads = await assets.loadJSON('roads/roads.json');
 const hf = await Heightfield.load();
@@ -325,7 +325,7 @@ test('the ground does not show through the roads (w15: pale, green or cobbled pa
   const ends = parseWalls(await assets.loadJSON(WALLS_FILE)).filter((w) => w.kind !== 'barrel').flatMap((w) => [w.pts[0], w.pts.at(-1)]);
   let all = 0, pit = 0; const q = {};
   // (w19: in the open mouth of a tunnel the game cuts the ground away up to the ceiling, as terrain/ground-shader.js loadGroundHoles does: none of it shows there)
-  const holes = JSON.parse(new TextDecoder().decode(await assets.loadBinary(WALLS_FILE))).walls.filter((w) => w.k === 'barrel').flatMap((w) => {
+  const holes = unpackWalls(await assets.loadJSON(WALLS_FILE)).walls.filter((w) => w.k === 'barrel').flatMap((w) => {
     const out = [], p = w.p, half = (w.open?.[0] ?? 7) / 2 + 0.05;
     for (let k = 0; k + 7 < p.length; k += 4) if (!w.dig || w.dig.includes(k / 4)) out.push({ a: p.slice(k, k + 4), b: p.slice(k + 4, k + 8), half, before: k ? 0 : 2.9, after: k + 8 >= p.length ? 2.9 : 0 });
     return out;

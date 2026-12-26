@@ -55,7 +55,7 @@ export function buildMuseum(kit, site, lod, ground) {
       kit.tri('glass', F.P(a, ys[j], -0.15), F.P(b, ys[j], -0.15), F.P(b, ys[j + 1], -0.15), [lo, lo, hi], F.n, vn);
       kit.tri('glass', F.P(a, ys[j], -0.15), F.P(b, ys[j + 1], -0.15), F.P(a, ys[j + 1], -0.15), [lo, hi, hi], F.n, vn);
     }
-    for (let i = 0; i <= n; i++) { const u = u0 + ((u1 - u0) * i) / n; F.box('metal', u - 0.05, u + 0.05, y0, y1, -0.15, 0.02, C.mullion); }
+    for (let i = 0; i <= n; i++) { const u = u0 + ((u1 - u0) * i) / n; F.box('metal', u - 0.05, u + 0.05, y0, y1, -0.15, 0.02, C.mullion, false, false, false); }
     for (const y of [y0, ...ts, y1]) F.box('metal', u0, u1, y - 0.06, y + 0.06, -0.15, 0.02, C.mullion);
   };
 
@@ -238,6 +238,7 @@ function torus(kit, F, u, y, w, R, rt, col, seg = 28, tseg = 6) {
     return [F.t[0] * c[0] + F.n[0] * c[2], c[1], F.t[2] * c[0] + F.n[2] * c[2]];
   };
   for (let i = 0; i < seg; i++) for (let j = 0; j < tseg; j++) {
+    if (j === 4 && tseg === 6) continue; // (flat against the wall)
     const A = P(i, j), B = P(i + 1, j), Cc = P(i + 1, j + 1), D = P(i, j + 1);
     const nA = nrm(A), nB = nrm(B), nC = nrm(Cc), nD = nrm(D);
     const hint = [nA[0] + nC[0], nA[1] + nC[1], nA[2] + nC[2]];

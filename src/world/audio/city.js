@@ -31,6 +31,15 @@ export function vehicleTone(kind, speed) {
   return { a: 'triangle', af: v > 0.3 ? 80 + 14 * v : 100, ag: 0.12, b: 'sine', bf: 620 + 60 * v, bg: v > 0.3 ? 0.012 : 0.004, nf: 350 + 90 * v, ng: 0.02 + 0.06 * Math.min(v, 14) };
 }
 
+/** A car going by: the rush of its tyres, and the engine mostly when it pulls away. closing = m/s towards the listener (Doppler). Standing: nothing. */
+export function carTone(speed, accel = 0, closing = 0) {
+  const v = clamp(Math.abs(fin(speed)), 0, 25), on = clamp((v - 0.4) / 1.5, 0, 1), k = 343 / (343 - clamp(fin(closing), -30, 30));
+  return {
+    road: 0.24 * (v / 14) ** 1.4 * on, roadF: (300 + 26 * v) * k,
+    engine: on * (0.03 + 0.08 * clamp(fin(accel) / 1.5, 0, 1)), engineF: (48 + (v % 5.5) * 7 + 1.5 * v) * k,
+  };
+}
+
 export const RANGE = { diesel: [7, 90], trolley: [6, 70], rubber: [9, 120], steel: [9, 130], sbb: [16, 220] };
 
 /** Strokes the cathedral rings for an hour 0..23. */

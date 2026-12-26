@@ -3,34 +3,34 @@
  "source": "swisstopo swissBUILDINGS3D 3.0 (2020, LOD2) + SWISSIMAGE 2 m roof colours; names (c) OpenStreetMap contributors",
  "buildings": 2754,
  "canopies": 100,
- "colliderRings": 4226,
- "triangles": 662049,
+ "colliderRings": 4254,
+ "triangles": 650304,
  "stats": {
   "soffit_feet_kept": 59,
-  "wall_tris": 321713,
-  "roof_tris": 313832,
-  "flipped_tris": 490225,
+  "wall_tris": 321580,
+  "roof_tris": 302121,
+  "flipped_tris": 484881,
   "buildings_with_collider": 3143,
-  "open_ground_area": 57608.3,
-  "buildings_with_open_ground": 426,
-  "high_foot_vertices": 2331,
-  "passage_wall_tris_changed": 953,
-  "gap_cuts_rendered": 107,
-  "passages_rendered": 212,
-  "gap_cut_area": 2331.1,
-  "buildings_with_gap_cuts": 101,
-  "elevated_floor_area": 4403.1,
-  "buildings_with_elevated_floor": 22,
-  "grounded_buildings": 48,
+  "open_ground_area": 54839.5,
+  "buildings_with_open_ground": 423,
+  "high_foot_vertices": 2280,
+  "passage_wall_tris_changed": 913,
+  "gap_cuts_rendered": 102,
+  "passages_rendered": 204,
+  "gap_cut_area": 2087.6,
+  "buildings_with_gap_cuts": 95,
+  "elevated_floor_area": 4364.3,
+  "buildings_with_elevated_floor": 21,
+  "grounded_buildings": 49,
   "roofway_cut_area": 98.6,
-  "canopy_posts": 755,
+  "canopy_posts": 751,
   "tiny_dropped": 1,
   "lifted_passage_area": 370.3,
   "lifted_passages": 5
  },
  "floating": 0,
  "osmFilled": 112,
- "passagesCut": 82,
+ "passagesCut": 81,
  "roofWalkways": 5,
  "solidProbes": [
   [
@@ -1244,6 +1244,11 @@
    2219
   ],
   [
+   -802.72,
+   -1131.34,
+   530
+  ],
+  [
    1136.25,
    -1010.97,
    655
@@ -2050,7 +2055,7 @@
   ],
   [
    483.06,
-   -1247.86,
+   -1245.76,
    369
   ],
   [
@@ -2527,14 +2532,9 @@
    -1193.71,
    -82.68,
    1686
-  ],
-  [
-   515.35,
-   -3.22,
-   1780
   ]
  ],
- "passagesWith3dOpening": 67,
+ "passagesWith3dOpening": 66,
  "passages": [
   {
    "building": 158,
@@ -2799,15 +2799,6 @@
   },
   {
    "building": 814,
-   "osm": "way/44386781",
-   "kind": "pedestrian",
-   "x": -87.7,
-   "z": -841,
-   "area": 154.6,
-   "opening3d": true
-  },
-  {
-   "building": 814,
    "osm": "way/128551733",
    "kind": "pedestrian",
    "x": -63.4,
@@ -3026,9 +3017,9 @@
    "building": 973,
    "osm": "way/917840857",
    "kind": "service",
-   "x": -285.7,
-   "z": -657.7,
-   "area": 12.4,
+   "x": -287,
+   "z": -656.1,
+   "area": 6,
    "opening3d": false
   },
   {
@@ -3036,35 +3027,35 @@
    "osm": "way/1272706943",
    "kind": "service",
    "x": -260.3,
-   "z": -649.5,
-   "area": 2.1,
+   "z": -647.2,
+   "area": 2.6,
    "opening3d": false
   },
   {
    "building": 973,
    "osm": "way/917840856",
    "kind": "service",
-   "x": -262.7,
-   "z": -633.1,
-   "area": 0.8,
+   "x": -262.9,
+   "z": -634.5,
+   "area": 3.5,
+   "opening3d": false
+  },
+  {
+   "building": 973,
+   "osm": "way/44385865",
+   "kind": "service",
+   "x": -280.6,
+   "z": -634.9,
+   "area": 4.3,
    "opening3d": false
   },
   {
    "building": 973,
    "osm": "way/316390412",
    "kind": "footway",
-   "x": -275.4,
-   "z": -662.8,
-   "area": 5.3,
-   "opening3d": false
-  },
-  {
-   "building": 973,
-   "osm": "way/128920319",
-   "kind": "service",
-   "x": -267.6,
-   "z": -653.8,
-   "area": 2.6,
+   "x": -284.3,
+   "z": -664.5,
+   "area": 4.1,
    "opening3d": false
   },
   {
@@ -3295,6 +3286,404 @@
    ],
    "top": 570
   }
+ ],
+ "schools": [
+  [
+   5,
+   "Collège de Beaulieu",
+   -753.2,
+   -1508.73,
+   119,
+   538.12,
+   21
+  ],
+  [
+   55,
+   "École de soins infirmiers La Source",
+   -412.55,
+   -1507.72,
+   36.6,
+   538.68,
+   57.6
+  ],
+  [
+   93,
+   "Gymnase de Beaulieu",
+   -784.33,
+   -1436.82,
+   119.6,
+   531.59,
+   21.2
+  ],
+  [
+   261,
+   "Collège de la Barre",
+   135.21,
+   -1319.52,
+   126.1,
+   532.78,
+   14.1
+  ],
+  [
+   338,
+   null,
+   -901.52,
+   -1282.95,
+   -143.5,
+   515.05,
+   11.2
+  ],
+  [
+   349,
+   "Garderie Mosaïque",
+   829.09,
+   -1277.84,
+   21.3,
+   590.82,
+   14.7
+  ],
+  [
+   666,
+   "EPSIC",
+   -996.6,
+   -1009.48,
+   6.6,
+   468.38,
+   45.7
+  ],
+  [
+   731,
+   "Collège de Béthusy",
+   768.32,
+   -900.61,
+   -171.9,
+   558.2,
+   22.9
+  ],
+  [
+   732,
+   "Eracom",
+   -892.59,
+   -956.57,
+   6.6,
+   466.17,
+   17.5
+  ],
+  [
+   743,
+   "Gymnase du Bugnon",
+   516.04,
+   -908.29,
+   97.4,
+   541.8,
+   22.2
+  ],
+  [
+   794,
+   null,
+   685.14,
+   -817.42,
+   -171.9,
+   551.82,
+   66.5
+  ],
+  [
+   824,
+   null,
+   -598.95,
+   -800.18,
+   -159.7,
+   483.36,
+   42
+  ],
+  [
+   833,
+   null,
+   631.65,
+   -790.93,
+   -81.8,
+   549.12,
+   31.5
+  ],
+  [
+   834,
+   null,
+   -554.29,
+   -799.02,
+   110.4,
+   483.31,
+   20.4
+  ],
+  [
+   851,
+   null,
+   746.72,
+   -787.8,
+   98.2,
+   551.03,
+   19.2
+  ],
+  [
+   889,
+   "Collège de Mon-Repos",
+   609.43,
+   -734.71,
+   100.1,
+   538.84,
+   19.6
+  ],
+  [
+   900,
+   null,
+   -1192.59,
+   -747.88,
+   69.1,
+   475.7,
+   14.1
+  ],
+  [
+   924,
+   null,
+   -1085.18,
+   -702.49,
+   155.3,
+   477.58,
+   13.3
+  ],
+  [
+   980,
+   "College des Croix-Rouges",
+   -1062.71,
+   -659.07,
+   -108.4,
+   474.45,
+   17.7
+  ],
+  [
+   1010,
+   "Établissement secondaire du Belvédère",
+   -1140.93,
+   -628.04,
+   -23.1,
+   466.47,
+   29.8
+  ],
+  [
+   1054,
+   null,
+   -492.15,
+   -570.89,
+   -72.7,
+   482.45,
+   14.9
+  ],
+  [
+   1083,
+   "École Lémania",
+   -503.6,
+   -539.91,
+   -67.4,
+   475.7,
+   24.1
+  ],
+  [
+   1118,
+   "Collège de Villamont",
+   338.37,
+   -521.57,
+   12.5,
+   500.14,
+   37.2
+  ],
+  [
+   1124,
+   "Haute école de musique de Lausanne et Conservatoire de Lausanne",
+   -16.78,
+   -493.18,
+   103.1,
+   487.24,
+   26.4
+  ],
+  [
+   1179,
+   null,
+   -71.09,
+   -452.49,
+   16.3,
+   481.9,
+   30.6
+  ],
+  [
+   1387,
+   null,
+   301.64,
+   -295.88,
+   -162.9,
+   481.7,
+   10.9
+  ],
+  [
+   1498,
+   "École de Montriond",
+   -815.75,
+   -195.67,
+   -156.3,
+   425.73,
+   21.6
+  ],
+  [
+   1660,
+   null,
+   -540.34,
+   -85.31,
+   -149.6,
+   424.82,
+   17.6
+  ],
+  [
+   1744,
+   null,
+   629.62,
+   -27.87,
+   -104.1,
+   465.96,
+   13.5
+  ],
+  [
+   1750,
+   null,
+   -235.88,
+   -25.06,
+   -78.3,
+   429.32,
+   8.3
+  ],
+  [
+   1934,
+   null,
+   -1232.2,
+   122.28,
+   -62.1,
+   398.22,
+   28.2
+  ],
+  [
+   1980,
+   "Collège de Chandieu",
+   484.83,
+   194.41,
+   96.4,
+   435.76,
+   21.1
+  ],
+  [
+   2064,
+   "École de Montchoisi",
+   156.66,
+   253.15,
+   129.4,
+   430.03,
+   23.2
+  ],
+  [
+   2099,
+   null,
+   -1070.98,
+   274.21,
+   -136.6,
+   390.79,
+   36
+  ],
+  [
+   2118,
+   null,
+   -1118.8,
+   277.9,
+   41.4,
+   388,
+   9.8
+  ],
+  [
+   2144,
+   null,
+   -1101.84,
+   297.78,
+   -47.6,
+   388.26,
+   8.8
+  ],
+  [
+   2197,
+   "Gymnase Auguste Piccard",
+   -1025.41,
+   378.99,
+   133.5,
+   384.07,
+   19.1
+  ],
+  [
+   2243,
+   null,
+   -206.13,
+   365.97,
+   15.6,
+   424.68,
+   28.8
+  ],
+  [
+   2277,
+   null,
+   -131.22,
+   390.89,
+   15.8,
+   425.18,
+   13.1
+  ],
+  [
+   2325,
+   "Collège de l'Élysée",
+   -162.64,
+   418.11,
+   15.8,
+   425.2,
+   34.2
+  ],
+  [
+   2401,
+   null,
+   -227.11,
+   520.43,
+   -164.2,
+   410.34,
+   21.6
+  ],
+  [
+   2494,
+   "Collège de Chamblandes",
+   982,
+   555.24,
+   -5.2,
+   418.93,
+   21.2
+  ],
+  [
+   2567,
+   "Collège Champittet",
+   577.96,
+   630.73,
+   13.1,
+   406.15,
+   40.7
+  ],
+  [
+   2906,
+   null,
+   -26.81,
+   -1517.5,
+   159.2,
+   539.77,
+   25.3
+  ]
  ],
  "notable": [
   {
@@ -3995,16 +4384,16 @@
  ],
  "mesh": {
   "file": "buildings/buildings.bin.gz",
-  "bytes": 5323314,
-  "rawBytes": 6396492,
+  "bytes": 5193835,
+  "rawBytes": 6246044,
   "chunks": 100,
-  "triangles": 661730,
-  "vertices": 861985
+  "triangles": 649973,
+  "vertices": 835109
  },
  "footprints": {
   "file": "buildings/footprints.bin.gz",
-  "bytes": 387552
+  "bytes": 387828
  },
- "totalBytes": 5710866,
- "colliderPatches": 81
+ "totalBytes": 5581663,
+ "colliderPatches": 87
 }

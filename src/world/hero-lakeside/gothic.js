@@ -56,8 +56,8 @@ export function archOpening(kit, F, o, cols, mats = { stone: 'ashlar', glass: 'g
   // dressings: a slightly proud stone surround (jambs + hood) on the wall face
   const fw = o.frame ?? 0.18, pr = 0.05;
   if (near) {
-    F.box(S, o.u0 - fw, o.u0, o.y0 - (o.door ? 0 : 0.12), o.ys, 0, pr, cols.dress);
-    F.box(S, o.u1, o.u1 + fw, o.y0 - (o.door ? 0 : 0.12), o.ys, 0, pr, cols.dress);
+    F.box(S, o.u0 - fw, o.u0, o.y0 - (o.door ? 0 : 0.12), o.ys, 0, pr, cols.dress, false, true, false);
+    F.box(S, o.u1, o.u1 + fw, o.y0 - (o.door ? 0 : 0.12), o.ys, 0, pr, cols.dress, false, true, false);
     const outer = archPts(o.u0 - fw, o.u1 + fw, o.ys, (o.k * (o.u1 - o.u0) + fw) / (o.u1 - o.u0 + 2 * fw), n);
     for (const [arc, arcO] of [[left, outer.left], [right, outer.right]]) {
       for (let i = 0; i + 1 < arc.length; i++) {
@@ -126,9 +126,9 @@ export function buttress(kit, F, mat, u, bw, p, y0, yTop, col, near = true) {
   if (!near) { F.wedge(mat, u0, u1, y0, 0, p, yTop + 0.4, yTop - 0.2, col); return; }
   const h = yTop - y0;
   const y1 = y0 + h * 0.55;
-  F.box(mat, u0, u1, y0, y1, 0, p, col);
+  F.box(mat, u0, u1, y0, y1, 0, p, col, false, true, false);
   F.wedge(mat, u0, u1, y1, 0, p, y1 + 0.35, y1 + 0.05, col);
   const p2 = p * 0.62;
-  F.box(mat, u0 + 0.03, u1 - 0.03, y1 + 0.05, yTop, 0, p2, col);
+  F.box(mat, u0 + 0.03, u1 - 0.03, y1 + 0.05, yTop, 0, p2, col, false, false, false);
   F.wedge(mat, u0 + 0.03, u1 - 0.03, yTop, 0, p2, yTop + 0.55, yTop + 0.02, col);
 }

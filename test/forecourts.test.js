@@ -18,7 +18,7 @@ import { buildSynagogue, syFrame } from '../src/world/hero-palud/synagogue.js';
 import { buildJustice, pjFrame } from '../src/world/hero-palud/justice.js';
 
 const hf = await Heightfield.load(), world = new CollisionWorld(hf);
-for (const m of ['buildings', 'walls', 'stairs', 'hero-palud']) await (await import(`../src/world/${m}/colliders.js`)).registerColliders(world, { assets, heightfield: hf, config: {} });
+for (const m of ['buildings', 'walls', 'stairs', 'hero-palud', 'props']) await (await import(`../src/world/${m}/colliders.js`)).registerColliders(world, { assets, heightfield: hf, config: {} });
 const palud = await assets.loadJSON('hero-palud/palud.json');
 const N = ndFrame(), R = makeFrame(palud.rumine.frame.o, palud.rumine.frame.t, palud.rumine.frame.n);
 const at = (F, [u, c]) => { const p = F(u, 0, c); return [p[0], p[2]]; };
@@ -163,7 +163,7 @@ test('Palais de justice de Montbenon: the wide stairs go up to the landing at 49
     near(y[0], 493.5, 0.1, 'landing');
     for (const c of [6.5, 8, 10]) { const [x, z] = at(F, [u, c]), g = world.groundAt(x, z, 493.8).y; assert.ok(Math.abs(drawn(B, x, z, g + 0.3) - g) < 0.2 && hf.getHeight(x, z) < g, `stairs drawn where they carry at u ${u}, c ${c}`); }
   }
-  for (const [q, what] of [[[6.1, 7.5], 'lion'], [[-6.1, 7.5], 'lion'], [[0, 27], 'Tell'], [[15, -0.1], 'wing'], [[0, 2.5], 'door']]) assert.ok(world.collide(...at(F, q), 0.3, 493.5).hit, what);
+  for (const [q, what] of [[[6.1, 7.5], 'lion'], [[-6.1, 7.5], 'lion'], [[0, 25.4], 'Tell from the front'], [[0, 28.4], 'Tell from behind'], [[15, -0.1], 'wing'], [[0, 2.5], 'door']]) assert.ok(world.collide(...at(F, q), 0.3, 493.5).hit, what);
   // the laser: crest of the dome 522.0, wings 511…512, corner pavilions 515.6, chimneys 520.1
   near(peak(B, F, [3, -4], 1.5), 522.0, 0.3, 'crest of the dome'); near(peak(B, F, [0, -4], 1.5), 527.5, 0.5, 'its flagpole');
   for (const s of [-1, 1]) { near(drawn(B, ...at(F, [s * 15, -11.5]), 999), 512.1, 0.4, 'wing'); near(drawn(B, ...at(F, [s * 24.5, -13]), 999), 515.5, 0.4, 'pavilion'); near(peak(B, F, [s * 7.95, -16.5], 1.3), 520.1, 0.5, 'chimney'); }

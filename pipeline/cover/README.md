@@ -37,6 +37,13 @@ How a cell gets its class (`label.py`):
 `drives.json`: asphalt under crowns that the model took for lawn. Of 81 streets and drives that end at green ground with asphalt beyond, the laser has level, even ground as dim
 as the street right across the gap at one only (Chemin de la Source, 8 m; checked on the photo): one of its kind, so drawn by hand and not a rule.
 
+`quai.json`: the Quai de Belgique round the monument "La Belgique reconnaissante" (report 86): its round lawn on the paving, two flower beds with shrubs; same fields as `cite.json`.
+
+`rhodanie.json`: the two clipped hedges along the Chemin des Pêcheurs, beside the park and ride of Ouchy and the gravel works (report 110); hedges only.
+
+`cite.json`: the garden of the Vieux-Lausanne below the cathedral (bar Les Jardins, report 83): gravel, four beds with box edging, shrubs; same fields as
+`theatre.json` (a fifth value of a shrub: its kind, 1 = in flower). Its pool, hut and tables are in `pipeline/signs/venues.json`.
+
 `painted.json`: ground painted in a colour of its own (the terrace with the round seats beside the stairs to the Place de l'Europe).
 
 `riponne.json`: the Place de la Riponne since summer 2025: the painting "Affleurer" (bands and circles), gravel, the garden behind the paling. Traced on street photos of 30 January 2026 laid flat; `guess: 1` marks what no photo shows. The first piece paves over the lawns and hedges of 2023; `pipeline/roads/build_roads.py` lays the slabs there and `src/world/roads/index.js` paints them from the cover picture.

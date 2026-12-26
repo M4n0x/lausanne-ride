@@ -15,7 +15,8 @@ or a trench at the foot of the wall. One rule for every front puts that right, i
 The outlines of houses that touch are joined first: a party wall is no front. Reference: the ground both half-metre surveys see within 3 m before the
 front (house_check.py measures against the same); where a roof's edge or a tree hides it from the later one, the older one, if it is level there.
 An open corner where the laser of 2025 saw the ground itself keeps that level (`own` in corners()), and a front before which nobody saw the ground
-counts with the ground the game has there (as_drawn()): a hidden corner that knew only the garden behind the house came out before the door as a spike."""
+counts with the ground the game has there (as_drawn()): a hidden corner that knew only the garden behind the house came out before the door as a spike.
+Ground across a wall is not the ground before a front, in the survey and in the game (wall_before())."""
 import gzip
 import json
 import pathlib
@@ -99,11 +100,14 @@ class Fronts:
         orient = shapely.geometry.polygon.orient
         self.f, _ = stations([q for h in self.blocks for p in getattr(h.simplify(0.1), 'geoms', [h.simplify(0.1)]) for q in (orient(p).exterior, *orient(p).interiors)])
 
-    def survey(self):
-        """(level of the ground before each front, sure): sure where both surveys see it on one level"""
+    def survey(self, walls):
+        """(level of the ground before each front, sure): sure where both surveys see it on one level. What lies across a wall is not before the front:
+        the terrace 0.6 m behind a house at its foot came out through the tiles as a green tip (at the bastion of the cathedral)."""
         _, x, z, nx, nz, _, _ = self.f.T
         X, Z = x[:, None] + nx[:, None] * AT, z[:, None] + nz[:, None] * AT
         g, now = both(X, Z)
+        far = wall_before(walls, x, z, nx, nz)[:, None] < AT
+        g = np.where(far, np.nan, g)
         g0 = g
         with np.errstate(all='ignore'):
             g = np.where((np.abs(now - g) < SAME) | (now < g - 0.5), np.minimum(now, g), np.nan)
@@ -143,6 +147,15 @@ def closed_to(F, polys, ways, bridges, stairs):
         for q in getattr(lines[i].intersection(polys[k].boundary), 'geoms', [lines[i].intersection(polys[k].boundary)]):
             no[own.query(q.centroid, predicate='dwithin', distance=wide[i] / 2 + 1.0)] = True
     return no
+
+
+def wall_before(walls, x, z, nx, nz):
+    """How far before each front the first wall stands (m), inf where none does within 3 m"""
+    ahead = shapely.linestrings(np.stack([np.column_stack([x + nx * 0.05, z + nz * 0.05]), np.column_stack([x + nx * 3, z + nz * 3])], 1))
+    a, b = walls.query(ahead, predicate='intersects')
+    d = np.full(len(x), np.inf)
+    np.minimum.at(d, a, shapely.distance(shapely.points(x[a], z[a]), shapely.intersection(ahead[a], walls.geometries[b])))
+    return d
 
 
 def walls_of(meta):
@@ -231,7 +244,7 @@ def corners(H, meta, F, y, no, held, ways, log=print):
     return H
 
 
-def as_drawn(H, meta, F, y, no):
+def as_drawn(H, meta, F, y, no, walls):
     """y, and before a front where nobody saw the ground (an awning, a tree, a car) the level it has in the game now: the nearest free corner before it.
     Without it a hidden corner knows only its other fronts, and a garden behind the house comes out before the door as a spike."""
     res, x0, z0 = meta['res'], meta['x0'], meta['z0']
@@ -247,6 +260,7 @@ def as_drawn(H, meta, F, y, no):
             r = np.hypot(dx, dz)
             free = np.ones(len(k), bool)
             free[tree.query(shapely.points(x + dx, z + dz), predicate='intersects')[0]] = False
+            free[walls.query(shapely.linestrings(np.stack([np.column_stack([x + nx * 0.05, z + nz * 0.05]), np.column_stack([x + dx, z + dz])], 1)), predicate='intersects')[0]] = False
             ok = free & (dx * nx + dz * nz > 0.3 * r) & (r < best) & (r < REACH)
             best[ok], at[ok] = r[ok], H[jj, ii][ok]
     y = y.copy()
@@ -453,7 +467,8 @@ def read(name):
 def lay(H, meta, held, ways, footprints, log=print, out=OUT):
     polys = [g for p in footprints for g in getattr(p[0], 'geoms', [p[0]]) if g.area > SMALL]
     F = Fronts(polys)
-    y, _ = F.survey()
+    walls = walls_of(meta)
+    y, _ = F.survey(walls)
     roads = [w for w in read('roads/roads.json')['ways'] if not w['tunnel'] and not w['bridge']]
     no = closed_to(F, polys, roads, read('roads/bridges.json')['decks'], read('stairs/stairs.json'))
     held = held.copy()
@@ -462,7 +477,7 @@ def lay(H, meta, held, ways, footprints, log=print, out=OUT):
     X, Z = np.meshgrid(meta['x0'] + meta['res'] * np.arange(H.shape[1]), meta['z0'] + meta['res'] * np.arange(H.shape[0]))
     held |= shapely.contains_xy(shapely.union_all(forecourts.rings()), X, Z)
     H = corners(H, meta, F, y, no, held, ways, log)
-    H, found = cells(H, meta, F, as_drawn(H, meta, F, y, no), no, held, ways, log)
+    H, found = cells(H, meta, F, as_drawn(H, meta, F, y, no, walls), no, held, ways, log)
     write(found, out)
     log(f'fronts: {out.name}, {out.stat().st_size} B')
     return H

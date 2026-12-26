@@ -14,6 +14,7 @@
 //                 underside (y1) → riders under the bridge hit them, riders on top don't.
 import { stationChain, abutmentRanges, railRuns, railPoints, inGap, closedEnds } from './build.js';
 import { bridgeLayout } from './bridges.js';
+import { vaultColliders } from './vault.js';
 
 const WAY_DECK_MIN = 3.5;   // m, collider width floor of the railing-less way decks (see registerColliders)
 
@@ -123,6 +124,8 @@ export async function registerColliders(world, { assets, heightfield }) {
       world.addWall(w.a[0], w.a[1], w.b[0], w.b[1], { yMin: w.y0, yMax: w.y1, kind: 'wall', id: `${s.id}/vault` });
       walls++;
     }
+    if (lay?.sides?.some((sd) => sd.open)) vaultColliders(world);
+    for (const f of lay?.feet || []) world.addPolygon(f.ring, { yMin: f.y0, yMax: f.y1, kind: 'wall', id: `${s.id}/foot` });
     for (const o of lay?.posts || []) {
       world.addCircle(o.x, o.z, o.r, { yMin: o.y0, yMax: o.y1, kind: 'wall', id: `${s.id}/obelisk` });
       piers++;
