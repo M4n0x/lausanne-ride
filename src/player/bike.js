@@ -25,6 +25,7 @@
 import { castUpTo } from '../world/sky/casters.js';
 import { createBikeState, stepBike, respawnBike, placeBike, STEP } from '../physics/bike-physics.js';
 import { createKeyboard, stay } from './input.js';
+import { listen } from './secret.js';
 import { createPlaceholderModel } from './placeholder-model.js';
 import { createChaseCamera } from './chase-camera.js';
 
@@ -95,7 +96,7 @@ export async function createPlayer(ctx, spawn) {
   }
 
   const player = {
-    state, position, object3D: root, input, inputOverride: null, held: null, wants: false,
+    state, position, object3D: root, input, inputOverride: null, held: null, wants: false, turbo: false,
     model, cameraRig, renderState, keyboard,
 
     setActive(v) {
@@ -130,6 +131,7 @@ export async function createPlayer(ctx, spawn) {
           this.wants = held && stay(input);
           if (keyboard.consume('KeyR') && !held) this.respawn('key');
         }
+        input.turbo = this.turbo;
         acc += Math.max(0, dt || 0);
         let n = 0;
         while (acc >= STEP && n < MAX_STEPS_PER_FRAME) {
@@ -150,5 +152,6 @@ export async function createPlayer(ctx, spawn) {
 
   syncRender(1);
   model.update(renderState, 0);
+  listen(ctx, player);
   return player;
 }

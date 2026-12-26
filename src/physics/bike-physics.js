@@ -5,7 +5,7 @@
 //   const event = stepBike(state, input, 1 / 120, world);   // -> null | 'splash' | 'respawn'
 //   respawnBike(state, world, 'key');                       // R key / stuck recovery
 //
-// input: { throttle −1..1 (W/S), steer −1..1 (A/D, + = right), brake: bool, boost: bool (e-assist) }
+// input: { throttle −1..1 (W/S), steer −1..1 (A/D, + = right), brake: bool, boost: bool (e-assist), turbo: bool (its second gear) }
 //
 // Conventions (ARCHITECTURE §3): heading = radians clockwise from north, dir = (sin h, 0, −cos h).
 //   state.y        feet / tyre-contact height (m a.s.l.)
@@ -53,6 +53,9 @@ export const PARAMS = {
   boostAccelMax: 2.8,
   boostCadenceMax: 13.3,   // → ≈12.5 m/s (45 km/h) flat
   boostFadeBand: 1.0,
+  turboPower: 78,          // the e-assist's second gear (input.turbo, src/player/secret.js): drag alone takes 40 W/kg at that speed
+  turboAccelMax: 5.5,
+  turboCadenceMax: 22.75,  // → ≈22.2 m/s (80 km/h) flat
   rolling: 0.1,            // m/s² rolling resistance
   drag: 0.0034,            // 1/m  (≈ ½ρ·CdA / m)
   brakeDecel: 7.0,         // m/s² (S/↓ while moving, Space)
@@ -478,7 +481,7 @@ function step1(state, input, dt, world) {
   const throttle = clamp(fin(input.throttle), -1, 1);
   const steerIn = clamp(fin(input.steer), -1, 1);
   const brake = !!input.brake;
-  const boost = !!input.boost;
+  const boost = !!input.boost, turbo = boost && !!input.turbo;
 
   // ---------------------------------------------------------------- steering (ramped)
   {
@@ -517,7 +520,7 @@ function step1(state, input, dt, world) {
 
   // ---------------------------------------------------------------- push mode (too steep to ride)
   if (state.grounded && !brake && throttle > 0 && v > -0.05) {
-    const amax = (boost ? P.boostAccelMax : P.pedalAccelMax) * throttle;
+    const amax = (turbo ? P.turboAccelMax : boost ? P.boostAccelMax : P.pedalAccelMax) * throttle;
     const gr = Math.max(state.slope, gradeAhead(world, state.x, state.z, state.y, hx, hz, P.pushProbe));
     const need = P.g * gr / Math.sqrt(1 + gr * gr) + P.rolling;
     if (!state.pushing) {
@@ -553,9 +556,9 @@ function step1(state, input, dt, world) {
       if (throttle > 0) {
         if (v < -0.05) { aRes += P.brakeDecel * throttle; braking = true; }
         else {
-          const power = boost ? P.boostPower : P.pedalPower;
-          const amax = boost ? P.boostAccelMax : P.pedalAccelMax;
-          const vcap = boost ? P.boostCadenceMax : P.pedalCadenceMax;
+          const power = turbo ? P.turboPower : boost ? P.boostPower : P.pedalPower;
+          const amax = turbo ? P.turboAccelMax : boost ? P.boostAccelMax : P.pedalAccelMax;
+          const vcap = turbo ? P.turboCadenceMax : boost ? P.boostCadenceMax : P.pedalCadenceMax;
           const band = boost ? P.boostFadeBand : P.pedalFadeBand;
           const fade = clamp((vcap - v) / band, 0, 1);
           aProp += throttle * Math.min(amax, power / Math.max(v, 0.5)) * fade;

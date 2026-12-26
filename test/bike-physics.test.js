@@ -52,6 +52,17 @@ test('12 % climb: ≈10–12 km/h unassisted, e-assist much faster; coasting dow
   assert.equal(h.speed, 0);
 });
 
+test('turbo: with the e-assist ≈80 km/h, soon, also up a hill; without it nothing changes', () => {
+  const start = (w) => createBikeState({ x: 0, z: 0, heading: 0 }, w), w = flat(), up = slope(0.1), turbo = { throttle: 1, boost: true, turbo: true };
+  let t70 = null; const a = ride(w, start(w), turbo, 20, (s, t) => { if (t70 === null && kmh(s.speed) >= 70) t70 = t; });
+  assert.ok(kmh(a.speed) > 78 && kmh(a.speed) < 82, `flat ${kmh(a.speed)}`); assert.ok(t70 > 2.5 && t70 < 8, `70 km/h after ${t70} s`);
+  const b = ride(up, start(up), turbo, 20); assert.ok(kmh(b.speed) > 74, `up 10 % ${kmh(b.speed)}`);
+  const c = ride(w, start(w), { throttle: 1, turbo: true }, 20); assert.ok(kmh(c.speed) < 32, `only pedalling ${kmh(c.speed)}`);
+  // head-on into a thin wall at full speed: this side of it, and stopped
+  const v = flat(); v.addWall(-20, -300, 20, -300, { yMin: 990, yMax: 1010, kind: 'wall' }); let most = 0;
+  const d = ride(v, start(v), turbo, 25, (s) => { most = Math.max(most, s.speed); }); assert.ok(kmh(most) > 78 && d.z > -300, `${kmh(most)} km/h, z ${d.z}`); assert.ok(finite(d));
+});
+
 test('brakes are strong; S when stopped walks the bike backwards slowly', () => {
   const w = flat();
   const st = createBikeState({ x: 0, z: 0, heading: 0 }, w);
