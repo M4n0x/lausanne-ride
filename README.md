@@ -79,8 +79,9 @@ comes from open data or is drawn by us.
   with photographed faces and clothes and motion-captured walks.
 - **Nature:** 20,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva
   with waves, reflections and moored boats, under the Chablais Alps and the Dents du Midi.
-- **Sound:** buses with their doors, metro and trains, passing cars, fountains, birds in the trees, cups on café tables,
-  voices, waves and gulls, the wind of the ride and the bells on the hour, all made in code. Only Noélie's voice is recorded.
+- **Sound:** hear waves by the quays, French conversation at café tables, footsteps beside walkers and
+  tyres as cars pass. Wind and freewheeling follow the bike. Background voices recede when Noélie speaks.
+  The game mixes generated audio clips with procedural sounds such as fountains and church bells.
 - **Game:** ride anywhere and discover 19 stories in any order, told by Noélie, the guide on the radio.
   21 generic bike-share docks to start from.
 - **Languages:** French, German and English, texts and voice. Switch on the loading screen or in the pause menu.

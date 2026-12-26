@@ -1,4 +1,4 @@
-// Procedural sound layer (no visuals, no audio files). Owner: audio agent.
+// Spatial Web Audio mix of generated clips and procedural effects.
 // Nothing is created until the first user gesture (autoplay policy). KeyN toggles sound
 // (remembered in localStorage); KeyB rings the bell.
 import { createGraph } from './graph.js';
@@ -15,7 +15,7 @@ const write = (on) => { try { localStorage.setItem(STORE, on ? 'on' : 'off'); } 
 export default {
   name: 'audio',
   async load(ctx) {
-    let enabled = read();
+    let enabled = read(), talking = false;
     let ac = null, graph = null, engine = null, city = null, failed = false;
     let cpuAvg = 0, cpuMax = 0, frames = 0;
     let pausedAt = 0, bellAt = -1e9;
@@ -38,6 +38,7 @@ export default {
       graph = createGraph(ac);
       engine = createEngine(graph);
       city = createCity(graph);
+      graph.samples.load(ctx.assets);
     }
 
     function toggle() {
@@ -74,6 +75,8 @@ export default {
       if (enabled) engine?.event(type, payload, ctx.state);
     }));
 
+    offs.push(ctx.events.on('voice', ({ on }) => { talking = on; }));
+
     return {
       update(dt) {
         if (!ac || !enabled || ctx.state === 'loading' || ctx.state === 'warmup') return;
@@ -93,13 +96,13 @@ export default {
         }
         const t0 = performance.now();
         engine.update(dt, ctx);
-        city.update(dt, ctx);
+        city.update(dt, ctx, talking);
         const ms = performance.now() - t0;
         cpuAvg += (ms - cpuAvg) / Math.min(++frames, 300);
         if (frames > 10) cpuMax = Math.max(cpuMax, ms); // skip the one-off set-up frames
       },
       stats: () => ({ enabled, context: ac?.state ?? 'none', ...(graph?.stats() ?? { persistentNodes: 0, oneShots: 0 }),
-        cpuAvgMs: +cpuAvg.toFixed(4), cpuMaxMs: +cpuMax.toFixed(3), city: city?.stats() ?? null }),
+        cpuAvgMs: +cpuAvg.toFixed(4), cpuMaxMs: +cpuMax.toFixed(3), samples: graph?.samples.ready() ?? [], city: city?.stats() ?? null }),
       dispose() {
         window.removeEventListener('keydown', onKey);
         window.removeEventListener('pointerdown', unlock);

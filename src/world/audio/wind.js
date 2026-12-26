@@ -1,12 +1,11 @@
-// The wind at the rider's ears: no hiss. A deep, soft buffeting that grows with the speed, and in the gusts a little rush of air above it.
-// Both layers read one long stereo bed of pink noise. Left and right differ, so the wind is around the head and not in the middle of it,
-// and the layers read the bed at different speeds, so nothing comes back while one listens.
+// A light rush above the tyre noise. Roll off bass and keep changes slow,
+// especially on a descent where the rider may hear this for minutes.
 import { clamp, fin } from './mapping.js';
 
 export const BED_SECONDS = 9;
 const BED_RATE = 24000;     // nothing above 2 kHz is left of it, so half the usual rate is plenty
 const FADE_SECONDS = 0.5;   // the end of the bed runs into its beginning
-const BODY = 0.8, AIR = 0.32;
+const BODY = 0.145, AIR = 0.07;
 
 /** Pink noise (each octave as strong as the next), written into `out` so that it loops without a seam. */
 export function pinkLoop(out, fade, seed) {
@@ -35,7 +34,7 @@ export function createWindVoice(ac, { count, gain, filter }, to) {
     s.buffer = bed; s.loop = true; s.playbackRate.value = speed; s.connect(into); s.start(0, at);
   };
   const pan = count(ac.createStereoPanner()); pan.connect(to);
-  const bodyG = gain(0, pan), rumble = filter('highpass', 55, 0.5, bodyG), bodyF = filter('lowpass', 200, 0.4, rumble);
+  const bodyG = gain(0, pan), rumble = filter('highpass', 195, 0.5, bodyG), bodyF = filter('lowpass', 200, 0.4, rumble);
   const airG = gain(0, pan), soft = filter('lowpass', 1500, 0.4, airG), airF = filter('bandpass', 500, 0.5, soft);
   read(0.87, 0, bodyF); read(1.09, BED_SECONDS * 0.43, airF);
   return { body: { g: bodyG, f: bodyF }, air: { g: airG, f: airF }, pan };
@@ -51,15 +50,15 @@ function wander(random, lo, hi, tau) {
   };
 }
 
-/** Wind level 0 … 1 (mapping.js) → levels and pitch of the two layers: slow gusts, now more left, now more right, and a small quick flutter at speed. */
+/** Wind level 0 … 1 (mapping.js) → levels and pitch of the two layers: slow gusts, now more left, now more right, with no rapid flutter. */
 export function createGusts(random = Math.random) {
-  const gust = wander(random, 1.6, 5.5, 1.2), flutter = wander(random, 0.1, 0.4, 0.08), side = wander(random, 2, 7, 2);
+  const gust = wander(random, 1.6, 5.5, 1.2), side = wander(random, 2, 7, 2);
   return (dt, level) => {
-    const l = clamp(fin(level), 0, 1.25), g = gust(dt), q = (flutter(dt) - 0.5) * Math.min(1, l), s = side(dt) - 0.5;
+    const l = clamp(fin(level), 0, 1.15) ** 0.76, g = gust(dt), s = side(dt) - 0.5;
     return {
-      body: BODY * l * (0.75 + 0.5 * g) * (1 + 0.4 * q), bodyF: (150 + 200 * l) * (0.88 + 0.24 * g),
-      air: AIR * l * (0.3 + 1.3 * g * g) * (1 + 0.6 * q), airF: (380 + 320 * l) * (0.85 + 0.3 * g),
-      pan: 0.6 * s,
+      body: BODY * l * (0.9 + 0.2 * g), bodyF: (325 + 95 * l) * (0.95 + 0.1 * g),
+      air: AIR * l * (0.78 + 0.34 * g), airF: (380 + 320 * l) * (0.85 + 0.3 * g),
+      pan: 0.18 * s,
     };
   };
 }

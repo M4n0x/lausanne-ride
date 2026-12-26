@@ -219,9 +219,9 @@ test('street: a passing car swells and fades on one voice, a waiting one is sile
   const many = Array.from({ length: 12 }, (_, i) => ({ id: i, x: i - 6, z: 5, heading: 0, speed: 9, accel: 1 }));
   assert.equal(streetScene(carsLayer(many)).listen(60).cars.length, CAR_VOICES);
   assert.equal(streetScene(carsLayer(many), { y: 700, state: 'flyover' }).listen(60).cars.length, 0);
-  assert.deepEqual([C.carTone(0).road, C.carTone(0, 2).engine], [0, 0]);
+  assert.deepEqual([C.carTone(0).road, C.carTone(0, 2).road], [0, 0]);
   assert.ok(C.carTone(25, 2, 25).roadF < 1100, 'no hiss');
-  assert.ok(C.carTone(12, 0, 12).engineF > C.carTone(12, 0, -12).engineF, 'higher as it comes, lower as it goes');
+  assert.ok(C.carTone(12, 0, 12).rate > C.carTone(12, 0, -12).rate, 'higher as it comes, lower as it goes');
   Object.values(C.carTone(NaN, NaN, NaN)).forEach((v) => assert.ok(Number.isFinite(v)));
 });
 
@@ -240,6 +240,10 @@ test('street: birds only by trees and one at a time, cups only by tables', () =>
   const base = { ...carsLayer([]), shore: { fountains: [] }, venues: { seats: [] } }, furniture = (tables) => ({ props: { data: { fountains: [], tables, signals: [], peds: [] } } });
   const starts = (layers, state) => {
     const s = streetScene(layers, { state }), made = [], ac = s.graph.ac, make = ac.createOscillator;
+    const buffer = ac.createBufferSource;
+    s.graph.voices.lake.ready = true;
+    s.graph.voices.lake.src.buffer = { duration: 22.3 };
+    ac.createBufferSource = () => { made.push(ac.currentTime); return buffer(); };
     ac.createOscillator = () => { made.push(ac.currentTime); return make(); };
     s.listen(60 * 120);
     return [...new Set(made)];
@@ -250,4 +254,67 @@ test('street: birds only by trees and one at a time, cups only by tables', () =>
   const cups = starts({ ...base, ...furniture([{ x: 3, z: 1 }]), trees: { list: [] } });
   assert.ok(cups.length >= 10 && cups.length <= 50, `${cups.length} times in two minutes`);
   assert.equal(starts({ ...base, ...furniture([{ x: 3, z: 1 }]), trees: { list: trees } }, 'flyover').length, 0, 'none during the opening flight');
+});
+
+test('ambience follows the lake, coasting, tables and active pedestrians, with room for the guide', async () => {
+  const ac = fakeContext(), graph = createGraph(ac), engine = createEngine(graph), city = createCity(graph, { random: () => 0.5 });
+  const files = [];
+  ac.decodeAudioData = async () => ({ duration: 10 });
+  await graph.samples.load({ loadBinary: async (file) => { files.push(file); return new ArrayBuffer(8); } });
+  assert.equal(files.length, 7);
+  assert.equal(new Set(files).size, 7, 'all cars share one decoded buffer');
+  const crowd = { n: 2, active: [1, 1], x: [1, 2], z: [0, 1], mode: [1, 2] };
+  const state = { x: 0, y: 375, z: 0, speed: 8, grounded: true };
+  const ctx = {
+    state: 'ride', clock: { hours: 10.5 }, player: { state }, camera: { position: state },
+    heightfield: { isLake: (x, z) => z < -5 },
+    layers: { people: { crowd }, venues: { seats: [{ x: 5, z: 0 }] } },
+  };
+  const run = (talking = false) => {
+    for (let i = 0; i < 30; i++) {
+      ac.currentTime += 1 / 60;
+      engine.update(1 / 60, ctx);
+      city.update(1 / 60, ctx, talking);
+    }
+    return city.stats().street;
+  };
+  const near = run();
+  assert.ok(near.terrace && near.conversation && near.footsteps);
+  assert.ok(graph.voices.coast.out.gain.value > 0 && graph.voices.lake.out.gain.value > 0);
+  crowd.active[1] = 0;
+  crowd.mode[0] = 2;
+  state.pedalling = true;
+  const solo = run(true);
+  assert.ok(solo.terrace && !solo.footsteps && !solo.conversation);
+  assert.ok(city.stats().voiceGain < 0.25);
+  assert.equal(graph.voices.coast.out.gain.value, 0);
+  state.z = 220;
+  const far = run();
+  assert.equal(far.terrace + far.conversation + far.footsteps + graph.voices.lake.out.gain.value, 0);
+  assert.equal(city.stats().voiceGain, 1);
+  state.z = 0;
+  ctx.layers.props = { data: { tables: [{ x: 2, z: 0 }] } };
+  ctx.layers.venues.seats = [];
+  assert.ok(run().terrace, 'street furniture and venue terraces both work');
+  ctx.state = 'flyover';
+  assert.equal(run().terrace, 0);
+});
+
+test('conversation has quiet gaps and is muffled behind buildings', () => {
+  const scene = streetScene({ venues: { seats: [{ x: 7, z: 0 }] } });
+  const level = scene.listen(30).terrace;
+  assert.ok(level > 0);
+  scene.ctx.collision = { raycast: () => ({ kind: 'building' }) };
+  assert.ok(scene.listen(30).terrace < level / 4);
+  const levels = Array.from({ length: 24 }, () => scene.listen(60).terrace);
+  assert.ok(levels.includes(0) && levels.slice(levels.indexOf(0)).some((v) => v > 0));
+});
+
+test('fast descents and accelerating cars have bounded levels', () => {
+  const gust = createGusts(() => 1);
+  for (let i = 0; i < 500; i++) {
+    const w = gust(0.1, M.wind(25, -0.2).gain);
+    assert.ok(w.body < 0.18 && w.air < 0.09);
+  }
+  assert.ok(C.carTone(40, 5, 30).road < 0.5);
 });

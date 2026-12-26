@@ -118,14 +118,20 @@ export function createEngine(graph, { random = Math.random } = {}) {
       // Lapping: two slow swells out of step.
       const height = M.fin(at.y, 500) - (ctx.config?.lakeLevel ?? 372.13);
       const swell = Math.max(0, Math.sin(t * 1.9)) ** 3 + 0.7 * Math.max(0, Math.sin(t * 1.27 + 2)) ** 4;
-      set(v.lap.g.gain, M.lapping(Math.min(shore, graph.shore.dist), height) * (0.03 + 0.22 * swell), 0.12);
+      const water = M.lapping(Math.min(shore, graph.shore.dist), height);
+      const lake = v.lake.mix(0.17 * water, 1, 0.6);
+      set(v.lap.g.gain, water * (lake ? 0.012 : 0.03 + 0.16 * swell), 0.18);
       set(v.lap.f.frequency, 350 + 700 * swell, 0.12);
 
       const high = M.clamp(1 - (height - 250) / 600, 0.25, 1); // the city fades with altitude
-      set(v.hum.g.gain, M.cityHum(at.x, at.z) * high * (1 + 0.15 * Math.sin(t * 0.23)), 0.5);
+      const hum = M.cityHum(at.x, at.z) * high;
+      const street = v.street.mix(2.2 * hum + 0.045 * water, 1, 0.7);
+      set(v.hum.g.gain, street ? 0 : hum * (1 + 0.15 * Math.sin(t * 0.23)), 0.5);
 
       pedalPhase = pulse(pedalPhase, M.pedalRate(speed, pedalling), dt, sounds.pedal);
-      tickPhase = pulse(tickPhase, riding ? M.tickRate(speed, pedalling, braking) : 0, dt, sounds.tick);
+      const clicks = riding && grounded ? M.tickRate(speed, pedalling, braking) : 0;
+      const coasting = v.coast.mix(0.075 * Math.min(1, clicks / 32), 0.68 + clicks * 0.009, 0.09);
+      tickPhase = pulse(tickPhase, coasting ? 0 : clicks, dt, sounds.tick);
 
       const c = ctx.config?.places?.cathedral;
       if (riding && s && c && !tolled && Math.hypot(s.x - c.x, s.z - c.z) < TOLL_RADIUS) toll();

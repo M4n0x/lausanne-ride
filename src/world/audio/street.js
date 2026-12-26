@@ -1,6 +1,7 @@
 // Sounds of the street that come from something one sees: passing cars, fountains, birds in the trees, cups on café tables, church bells.
 // Each is louder near by and gone a little further off; where nothing is, nothing sounds. A fixed set of voices, looked over ten times a
 // second; cityEngine.js lends the listener, the positions and the voices for single sounds.
+import { createVoices } from './voices.js';
 import * as C from './city.js';
 import { clamp, fin } from './mapping.js';
 
@@ -30,39 +31,18 @@ export function splashLoop(out, rate, seed = 77, perSecond = 220) {
   return out;
 }
 
-// Songs as notes [start s, from Hz, to Hz, length s, level]
-const SONGS = {
-  sparrow(r) {
-    const out = []; let t = 0;
-    for (let k = 3 + Math.floor(3 * r()); k > 0; k--) { const f = 3200 + 500 * r(); out.push([t, f, f * 1.4, 0.035, 0.8], [t + 0.035, f * 1.4, f * 1.05, 0.045, 0.8]); t += 0.2 + 0.22 * r(); }
-    return out;
-  },
-  tit(r) {
-    const out = [], f = 4700 + 400 * r();
-    for (let k = 0, n = 3 + Math.floor(2 * r()); k < n; k++) out.push([k * 0.36, f, f * 0.98, 0.1, 0.6], [k * 0.36 + 0.16, f * 0.76, f * 0.75, 0.13, 0.75]);
-    return out;
-  },
-  blackbird(r) {
-    const out = [], scale = [1650, 1850, 2080, 2330, 2620]; let t = 0;
-    for (let k = 4 + Math.floor(3 * r()); k > 0; k--) { const f = scale[Math.floor(5 * r())], d = 0.11 + 0.19 * r(); out.push([t, f, f * (0.9 + 0.22 * r()), d, 1]); t += d + 0.03 + 0.07 * r(); }
-    for (let k = 0; k < 4; k++) out.push([t + k * 0.06, 3900 + 900 * r(), 4600, 0.045, 0.22]);
-    return out;
-  },
-  chaffinch(r) {
-    const out = [], f = 4700 + 300 * r(); let t = 0;
-    for (let k = 0; k < 9; k++) { const g = f * (1 - 0.045 * k); out.push([t, g, g * 0.8, 0.06, 0.5 + 0.03 * k]); t += 0.12 - 0.006 * k; }
-    out.push([t, 2700, 4300, 0.07, 0.8], [t + 0.08, 4300, 2500, 0.13, 0.8]);
-    return out;
-  },
-};
-const SINGERS = ['sparrow', 'sparrow', 'tit', 'tit', 'blackbird', 'blackbird', 'chaffinch'];
+// Short calls in the lake recording, in seconds. Leave out the close splashes.
+// The blackbird in the last excerpt is much closer to the microphone.
+const CALLS = [[0.55, 2.65, 0.33], [5.02, 6.55, 0.32], [10.93, 13.48, 0.095]];
 
-export function createStreet({ ac, set, kit, to, panner, where, occluded, shot, L, random = Math.random }) {
-  const cars = Array.from({ length: CAR_VOICES }, () => {
+export function createStreet({ ac, set, kit, samples, lake, voices, to, panner, where, occluded, shot, L, random = Math.random }) {
+  const talk = createVoices({ samples, set, panner, to: voices, where, occluded, L, random });
+  const cars = Array.from({ length: CAR_VOICES }, (_, i) => {
     const pan = panner(to), out = kit.gain(0, pan), muffle = kit.filter('lowpass', 1800, 0.4, out);
-    const roadG = kit.gain(0, muffle), roadF = kit.filter('bandpass', 600, 0.5, roadG), engineG = kit.gain(0, muffle);
+    const roadG = kit.gain(0, muffle), roadF = kit.filter('bandpass', 600, 0.5, roadG);
     kit.noiseSrc.connect(roadF);
-    return { pan, out, muffle, roadG, roadF, engineG, engine: kit.osc('triangle', 60, engineG), id: null, gain: 0 };
+    const tyres = samples.loop('tyres', muffle, i / CAR_VOICES);
+    return { pan, out, muffle, roadG, roadF, tyres, id: null, gain: 0 };
   });
   const rate = Math.min(24000, ac.sampleRate), loop = ac.createBuffer(1, Math.round(rate * LOOP_SECONDS), rate);
   splashLoop(loop.getChannelData(0), rate);
@@ -74,7 +54,7 @@ export function createStreet({ ac, set, kit, to, panner, where, occluded, shot, 
     return { pan, out, tone, of: null };
   });
 
-  let acc = 0, turn = 0, tables = null, trees = null, treeList = null, fountains = null, birdIn = 3, cupIn = 2, green = 0;
+  let acc = 0, turn = 0, tables = [], propsTables, venueTables, trees = null, treeList = null, fountains = null, birdIn = 3, cupIn = 2, green = 0;
 
   function passing(ctx) {
     const list = [];
@@ -83,20 +63,23 @@ export function createStreet({ ac, set, kit, to, panner, where, occluded, shot, 
       const p = where(c.x, c.z, ...CAR_RANGE), k = 1 / Math.max(1, Math.hypot(L.x - c.x, L.z - c.z));
       const closing = c.speed * (Math.sin(fin(c.heading)) * (L.x - c.x) - Math.cos(fin(c.heading)) * (L.z - c.z)) * k;
       const tone = C.carTone(c.speed, c.accel, closing);
-      list.push({ c, p, tone, loud: p.gain * (tone.road + tone.engine) });
+      list.push({ c, p, tone, loud: p.gain * tone.road });
     }
     const top = list.filter((s) => s.loud > 0.01).sort((a, b) => b.loud - a.loud).slice(0, CAR_VOICES), want = new Set(top.map((s) => s.c.id));
     for (const v of cars) if (v.id !== null && !want.has(v.id)) { v.id = null; v.gain = 0; set(v.out.gain, 0, 0.2); }
+    // Keep a busy intersection close to the level of one passing vehicle.
+    const scale = 1 / Math.max(1, Math.sqrt(top.reduce((sum, s) => sum + s.p.gain ** 2, 0)));
     for (const { c, p, tone } of top) {
       let v = cars.find((q) => q.id === c.id);
       const tau = v ? 0.12 : 0.01;
       if (!v) { v = cars.find((q) => q.id === null); if (!v) continue; v.id = c.id; }
       const behind = occluded(ctx, c.x, c.z, p.d);
       v.gain = p.gain * (behind ? 0.3 : 1);
-      set(v.roadF.frequency, tone.roadF, tau); set(v.engine.frequency, tone.engineF, tau);
-      set(v.roadG.gain, tone.road, tau); set(v.engineG.gain, tone.engine, tau);
-      set(v.muffle.frequency, behind ? 400 : 1500 / (1 + p.d / 40), 0.15);
-      set(v.out.gain, v.gain, 0.15); set(v.pan.pan, p.pan, tau);
+      const sampled = v.tyres.mix(tone.road, tone.rate, 0.22);
+      set(v.roadF.frequency, tone.roadF, tau);
+      set(v.roadG.gain, sampled ? 0 : tone.road * 0.29, 0.12);
+      set(v.muffle.frequency, behind ? 400 : 2700 / (1 + p.d / 28), 0.2);
+      set(v.out.gain, v.gain * scale, 0.23); set(v.pan.pan, p.pan * 0.7, 0.18);
     }
   }
 
@@ -133,38 +116,39 @@ export function createStreet({ ac, set, kit, to, panner, where, occluded, shot, 
     }
     return out;
   }
-  function sing(at, song, out) {
-    for (const [t, f0, f1, len, level] of song) {
-      const o = ac.createOscillator(), g = ac.createGain(), a = at + t, soft = Math.min(0.02, len * 0.3);
-      o.type = 'sine';
-      o.frequency.setValueAtTime(f0, a); o.frequency.linearRampToValueAtTime(f1, a + len);
-      g.gain.setValueAtTime(0.0001, a);
-      g.gain.linearRampToValueAtTime(0.12 * level, a + soft);
-      g.gain.linearRampToValueAtTime(0.0001, a + len);
-      o.connect(g); g.connect(out);
-      o.onended = () => { o.disconnect(); g.disconnect(); };
-      o.start(a); o.stop(a + len + 0.02);
-    }
+  function sing(at, out) {
+    const [start, end, level] = CALLS[Math.floor(random() * CALLS.length)];
+    const src = ac.createBufferSource(), high = ac.createBiquadFilter(), env = ac.createGain();
+    const rate = 0.91 + 0.16 * random(), stop = at + (end - start) / rate;
+    src.buffer = lake.src.buffer;
+    src.playbackRate.value = rate;
+    high.type = 'highpass'; high.frequency.value = 1450;
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(level, at + 0.2);
+    env.gain.setValueAtTime(level, stop - 0.3);
+    env.gain.linearRampToValueAtTime(0, stop);
+    src.connect(high); high.connect(env); env.connect(out);
+    src.onended = () => { src.disconnect(); high.disconnect(); env.disconnect(); };
+    src.start(at, start);
+    src.stop(stop);
   }
   /** One bird at a time, from a tree near by: every 4 to 14 s in a park, now and then in a street with a few trees. */
   function birds(ctx, dt) {
     birdIn -= dt;
-    if (birdIn > 0) return;
+    if (birdIn > 0 || !lake.ready) return;
     const near = treesNear(ctx);
     green = near.length;
     birdIn = 4 + 10 * random();
     if (random() > Math.min(1, near.length / 25)) return;
-    const t = near[Math.floor(random() * near.length)], kind = SINGERS[Math.floor(random() * SINGERS.length)];
-    if (t) shot(t.x, t.z, ...BIRD_RANGE, (out, at) => sing(at, SONGS[kind](random), out));
+    const t = near[Math.floor(random() * near.length)];
+    if (t) shot(t.x, t.z, ...BIRD_RANGE, (out, at) => sing(at, out));
   }
   /** A cup on its saucer or a glass, at a table near by. */
   function cups(ctx, dt) {
-    const inStreet = ctx.layers?.props?.data?.tables, own = ctx.layers?.venues?.seats;
-    if (inStreet && own && !tables) tables = [...inStreet, ...own];
     cupIn -= dt;
     if (cupIn > 0) return;
     cupIn = 2.5 + 7 * random();
-    const seats = (tables ?? []).filter((q) => Math.hypot(q.x - L.x, q.z - L.z) < TABLE_RANGE[1]);
+    const seats = tables.filter((q) => Math.hypot(q.x - L.x, q.z - L.z) < TABLE_RANGE[1]);
     if (!seats.length) return;
     const { x, z } = seats[Math.floor(random() * seats.length)], glass = random() < 0.3, f = glass ? 2100 + 500 * random() : 2700 + 1300 * random();
     shot(x, z, ...TABLE_RANGE, (out, at) => {
@@ -182,7 +166,15 @@ export function createStreet({ ac, set, kit, to, panner, where, occluded, shot, 
       acc = 0;
       passing(ctx);
       if (++turn % 2) splashing(ctx);
-      else if (riding) { birds(ctx, 2 * step); cups(ctx, 2 * step); }
+      else {
+        const props = ctx.layers?.props?.data?.tables, seats = ctx.layers?.venues?.seats;
+        if (props !== propsTables || seats !== venueTables) {
+          propsTables = props; venueTables = seats;
+          tables = [...(props ?? []), ...(seats ?? [])];
+        }
+        talk.update(ctx, 2 * step, riding, tables);
+        if (riding) { birds(ctx, 2 * step); cups(ctx, 2 * step); }
+      }
     },
     /** The other churches near by, each a little after the cathedral. */
     hour(h) {
@@ -193,6 +185,6 @@ export function createStreet({ ac, set, kit, to, panner, where, occluded, shot, 
         });
       }
     },
-    stats: () => ({ cars: cars.filter((v) => v.id !== null).map((v) => +v.gain.toFixed(2)), fountains: water.filter((v) => v.of).length, green }),
+    stats: () => ({ ...talk.stats(), cars: cars.filter((v) => v.id !== null).map((v) => +v.gain.toFixed(2)), fountains: water.filter((v) => v.of).length, green }),
   };
 }
