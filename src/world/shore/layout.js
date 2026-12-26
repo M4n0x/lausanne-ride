@@ -12,6 +12,12 @@ export const away = (c, ball, at = null) => (at ? Math.hypot(c.x - at[0], c.z - 
 /** Is a mesh drawn from `d` m away? `reach`: not from farther; `from`: not from nearer (there a finer one stands in its place). */
 export const drawn = (d, { reach, from = 0 }) => d < reach && (!from || d >= from);
 
+/** Outline of a pedal boat [x, z, degrees] as drawn (geometry.js), `grow` m larger all round: 4.07 x 1.72 m, both floats pointed. */
+export function pedaloRing([x, z, deg], grow = 0) {
+  const h = (deg * Math.PI) / 180, f = [Math.sin(h), -Math.cos(h)], g = grow;
+  return [[-2.02 - g, -0.86 - g], [1.55 + g, -0.86 - g], [2.05 + g, -0.64 - g], [2.05 + g, 0.64 + g], [1.55 + g, 0.86 + g], [-2.02 - g, 0.86 + g]].map(([a, b]) => [x + f[0] * a - f[1] * b, z + f[1] * a + f[0] * b]);
+}
+
 /** Frame of a deck: length L, unit axis t (a → b), n to its right, P(u, v) → [x, z], y(u) absolute. */
 export function deckFrame(d, lake) {
   const dx = d.b[0] - d.a[0], dz = d.b[1] - d.a[1], L = Math.hypot(dx, dz), t = [dx / L, dz / L], n = [-t[1], t[0]];

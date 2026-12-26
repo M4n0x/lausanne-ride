@@ -4,6 +4,7 @@ import { STORAGE_KEY as STORIES } from './landmarks/logic.js';
 
 export const RIDE = 'ca-monte:ride';
 const EVERY = 1; // s between two looks at the place…
+const ROOM = 0.45; // m round a bike (bike-physics)
 const FAR = 1;   // …which is written down when it is this far from the last one (m)
 
 const read = (storage, key) => { try { return JSON.parse(storage?.getItem(key) ?? 'null'); } catch { return null; } };
@@ -40,5 +41,7 @@ export function createRide({ storage = null, keep = true } = {}) {
 /** Can one still stand there? The city is built anew now and then. */
 export function stands(collision, { x, y, z }) {
   const g = collision.groundAt(x, z, y + 0.05, {});
-  return g.kind !== 'water' && Math.abs(g.y - y) < 3 && !collision.insideSolid(x, z, g.y + 0.5);
+  if (g.kind === 'water' || Math.abs(g.y - y) >= 3 || collision.insideSolid(x, z, g.y + 0.5)) return false;
+  const c = collision.collide(x, z, ROOM, g.y, {}); // beside a wall one is pushed off it; between two there must be room
+  return !c.hit || (!collision.insideSolid(c.x, c.z, g.y) && !collision.collide(c.x, c.z, ROOM - 0.03, g.y, {}).hit);
 }

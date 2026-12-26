@@ -130,7 +130,7 @@ test('a story cut off early by a question is told on the next visit', () => {
 test('what happens to the rider', () => {
   const r = ride(); r.met();
   r.hit(2); r.hit(9, 0.2); assert.deepEqual(r.log, [], 'a touch or a scrape is no crash');
-  r.hit(8, 1.4, 'car'); r.hit(8, 1.4, 'bus'); r.quiet(); assert.deepEqual(r.log, [], 'a car is no wall: "Is the wall all right?"');
+  r.hit(8, 1.4, 'car'); r.hit(8, 1.4, 'bus'); r.hit(8, 1.4, 'shore:pedalo'); r.quiet(); assert.deepEqual(r.log, [], 'a car is no wall: "Is the wall all right?"');
   r.hit(8); r.quiet(); assert.deepEqual(r.log, ['crash']);
   r.go(5); r.hit(8); r.quiet(); assert.equal(r.log.at(-1), 'crash-again');
   r.go(5); r.hit(8); assert.equal(r.log.length, 2, 'enough of that');

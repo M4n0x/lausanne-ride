@@ -4,7 +4,7 @@
 
     node pipeline/people/obstacles.mjs && .venv/bin/python pipeline/people/build.py
 
-Where people walk, sit, wait and stand; see the head of `build.py`. Re-run after `roads.json` or `props.json` change.
+Where people walk, sit, wait and stand; see the head of `build.py`. Re-run after `roads.json`, `props.json` or the pedal boats in `shore.json` change.
 (Bench seats correct themselves at load time: `seatOnBenches` in `src/world/people/crowd.js`.)
 
 ## Avatars (`avatars.bin.gz`)

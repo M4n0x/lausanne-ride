@@ -1,7 +1,7 @@
 // What the bike stands on along the shore: piers, landing stages, the bathing deck, the flush coping of the promenades and the
-// steps of the long basin (a slope, as on every stair). The quay's parapet, rims of raised fountains and the light masts block. Node-safe.
+// steps of the long basin (a slope, as on every stair). The quay's parapet, rims of raised fountains, the pedal boats and the light masts block. Node-safe.
 import { OF, olympicColliders } from './olympic-plan.js';
-import { SHORE_FILE, deckFrame, copingPoints, parapets, basinCurve, rimGround, pairs, deckSteps } from './layout.js';
+import { SHORE_FILE, deckFrame, copingPoints, parapets, basinCurve, rimGround, pairs, deckSteps, pedaloRing } from './layout.js';
 
 export async function registerColliders(world, { assets, heightfield }) {
   let data;
@@ -44,6 +44,10 @@ export async function registerColliders(world, { assets, heightfield }) {
     if (f.rim < 0.25) continue;
     const g = rimGround(f, ground);
     world.addPolygon(pairs(f.ring).flat(), { yMin: g.lo - 0.5, yMax: g.hi + f.rim, kind: 'prop', id: 'fountain' });
+  }
+  for (const p of data.pedalos) {
+    const ring = pedaloRing(p), y = ring.map(([x, z]) => ground(x, z));
+    world.addPolygon(ring, { yMin: Math.min(...y) - 0.3, yMax: Math.max(...y) + 1, kind: 'prop', id: 'shore:pedalo' });
   }
   for (const [x, z] of data.masts.at) world.addCircle(x, z, 0.5, { yMin: ground(x, z) - 0.5, yMax: ground(x, z) + data.masts.top, kind: 'pole', id: 'shore:mast' });
   return { decks: world.decks.length - first };

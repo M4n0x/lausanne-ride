@@ -823,6 +823,8 @@ for (gi, gj), (a, b) in grid_nodes.items():
     if b < 0.45 or (gi * 31 + gj * 17) % 5:
         continue
     x, z = nodes[a][0], nodes[a][1]
+    if len(SOLIDTREE.query(Point(x, z), predicate='within')):  # in a pedal boat, a climbing frame, ...
+        continue
     h = ((gi * 977 + gj * 131) % 628) / 100
     for k in range(2):
         hh = h + k * math.pi

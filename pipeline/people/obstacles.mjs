@@ -1,7 +1,7 @@
 // Street-furniture + dock footprints for the people pipeline (waiting spots must not land in a bike rack, a bin, a
 // shelter...). Reuses the props / docks parsers so the footprints match what is drawn and collided.
 //   node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json    → [[x, z, r], ...] (m)
-//   node pipeline/people/obstacles.mjs --solids                            → [[[x, z], ...], ...]: sculptures, play equipment, long benches, the veranda and stair at the Place du Port: one walks round them
+//   node pipeline/people/obstacles.mjs --solids                            → [[[x, z], ...], ...]: sculptures, play equipment, long benches, the veranda and stair at the Place du Port, the pedal boats: one walks round them
 import fs from 'node:fs';
 import { parseProps, SHELTER } from '../../src/world/props/format.js';
 import { parkSolids } from '../../src/world/props/parks.js';
@@ -9,14 +9,17 @@ import { frameOf, totemOf } from '../../src/world/metro/entrances.js';
 import { dockCircles } from '../../src/world/docks/layout.js';
 import { portColliders } from '../../src/world/hero-ouchy/port.js';
 import { solids as riponne } from '../../src/world/riponne/plan.js';
+import { SHORE_FILE, pedaloRing } from '../../src/world/shore/layout.js';
 const root = new URL('../../public/data/', import.meta.url);
 const P = parseProps(JSON.parse(fs.readFileSync(new URL('props/props.json', root), 'utf8')));
 const D = JSON.parse(fs.readFileSync(new URL('docks/docks.json', root), 'utf8'));
+const boats = JSON.parse(fs.readFileSync(new URL(SHORE_FILE, root), 'utf8')).pedalos;
 if (process.argv.includes('--solids')) {        // (one outline per piece: nobody walks between the legs of a climbing frame)
   const round = ([x, z, r]) => Array.from({ length: 8 }, (_, k) => [x + (r / Math.cos(Math.PI / 8)) * Math.cos((k + 0.5) * Math.PI / 4), z + (r / Math.cos(Math.PI / 8)) * Math.sin((k + 0.5) * Math.PI / 4)]);
   const rings = P.park.map((it) => parkSolids(it).flatMap((s) => (s.circle ? round(s.circle) : s.ring))).filter((r) => r.length);
   for (const { ring } of portColliders()) rings.push(ring.flatMap((v, i) => (i % 2 ? [] : [[v, ring[i + 1]]])));   // the veranda and the outside stair at the Place du Port
   rings.push(...riponne());   // the wooden deck on the Place de la Riponne
+  rings.push(...boats.map((p) => pedaloRing(p, 0.5)));   // the pedal boats on the beach, with room for a shoulder: nobody squeezes through between two
   await new Promise((done) => process.stdout.write(JSON.stringify(rings.map((r) => r.map(([x, z]) => [+x.toFixed(2), +z.toFixed(2)]))), done));   // (a pipe takes 64 kB at a time: wait for all of it)
   process.exit(0);
 }
@@ -33,6 +36,7 @@ for (const [k, r] of Object.entries(R)) for (const p of P[k] || []) c(p.x, p.z, 
 for (const p of P.tables) c(p.x, p.z, p.umbrella ? 0.8 : 0.75);
 for (const p of P.racks) { const rx = Math.cos(p.heading), rz = Math.sin(p.heading); for (const s of [-0.65, 0.65]) c(p.x + rx * s, p.z + rz * s, 0.6); }
 for (const f of P.fountains) c(f.x, f.z, f.r);
+for (const p of boats) { const [a, b, , , e, f] = pedaloRing(p), m = [(a[0] + f[0]) / 2, (a[1] + f[1]) / 2], n = [(b[0] + e[0]) / 2, (b[1] + e[1]) / 2]; for (const u of [0.2, 0.5, 0.85]) c(m[0] + (n[0] - m[0]) * u, m[1] + (n[1] - m[1]) * u, 0.95); }
 for (const d of D.docks) for (const q of dockCircles(d, d.id === D.spawnId)) c(q.x, q.z, q.r);
 // open metro stairwells (metro.json `stairwells`): circles along the pit, past its balustrade
 const M = JSON.parse(fs.readFileSync(new URL('metro/metro.json', root), 'utf8'));

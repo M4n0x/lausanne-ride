@@ -1584,6 +1584,9 @@ for q in _side:
         points['bench'].append(q)
 points['bench'] = [(*beside_parapet(x, z, 0.45), h) for x, z, h in points['bench']]      # (w19) none in the quay's parapet
 points['bench'] = [p for p in points['bench'] if bench_ok(*p)]
+BOATS = [LineString([(x - math.sin(math.radians(d)) * 1.6, z + math.cos(math.radians(d)) * 1.6), (x + math.sin(math.radians(d)) * 1.6, z - math.cos(math.radians(d)) * 1.6)])
+         for x, z, d, _ in json.load(open(ROOT / 'pipeline/shore/traced.json'))['pedalos']]
+points['bench'] = [p for p in points['bench'] if all(b.distance(Point(p[:2])) > 1.2 for b in BOATS)]      # one was mapped where the pedal boats lie
 for k, d in (('bins', 0.55), ('tables', 1.0), ('planters', 0.6), ('racks', 1.0)):
     extra[k] = [p for p in extra[k] if not hits_trunk(Point(p[:2]), d)]
 

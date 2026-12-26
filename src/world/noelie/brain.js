@@ -18,6 +18,7 @@ export const STORIES = new Set(['port-ouchy', 'chateau-ouchy', 'denantou', 'muse
 const TOWN = new Set(['romans', 'great-fire', 'hammer', 'first-woman', 'women-vote', 'hidden-colours', 'wine']);
 const CALM = ['bell-1', 'bell-2', 'bell-3'];
 const WELCOME = ['hello-back-1', 'hello-back-2', 'bell-10'], WELCOME_ALL = 'hello-back-all'; // …once every story is found
+const NO_WALL = new Set(['car', 'bus', 'shore:pedalo']); // "Is the wall all right?" is not for these
 const LADDER = ['bell-4', 'bell-5', 'bell-6', 'bell-7', 'bell-8', 'bell-9'];
 
 export const T = {
@@ -237,7 +238,7 @@ export function createBrain({ voice, landmarks: all = [], places = {}, discovere
     if (px !== null && Math.hypot(me.x - px, me.z - pz) > 15) { top = me.y; still = climbing = 0; closest.clear(); } // put somewhere else
     px = me.x; pz = me.z;
     const v = Math.abs(me.speed), up = me.pitch > 0.055;
-    if (hits !== null && me.hits > hits && me.lastHit?.speed > 4.5 && me.lastHit.angle > 0.75 && me.lastHit.id !== 'car' && me.lastHit.id !== 'bus') { // (she speaks of a wall)
+    if (hits !== null && me.hits > hits && me.lastHit?.speed > 4.5 && me.lastHit.angle > 0.75 && !NO_WALL.has(me.lastHit.id)) {
       if (ago('crash') > 240) react('crash', { delay: 0.5 });
       else if (ago('crash') > 6) react('crash-again', { delay: 0.5, rest: 120 });
     }

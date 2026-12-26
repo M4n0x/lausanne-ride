@@ -12,7 +12,7 @@ laser survey (swissSURFACE3D), in local metres. Heights are over the lake (372.1
 | `shores` | 42 stretches that are *not* a quay wall: `riprap`, `gravel`, `ramp`. Walk along `pts` with the lake on the right; `w` = width of the strip, `cope` = width of the slabs along the paving's edge, `both` = stones on both sides (a spur). With `wall` (its thickness) a stretch has a parapet instead of slabs, `high` over the paving: `pts` then follow the parapet's face on the lake as `[x, z, top over the lake]` (Quai de Belgique, nine pieces, laser of 2025) | `src/world/shore`; `shore.py` for all others |
 | `quaysteps` | the flights down to the stones in the eight openings of that parapet: `[x, z, direction down x, z, top over the lake, steps, id]` | `shore.py` `quay_flights()`: `pipeline/stairs` builds them |
 | `decks` | piers, landing stages, the bathing deck: axis `a` (land) → `b`, width, height at both ends, material, ladders, rails, fenders | `src/world/shore` |
-| `pedalos`, `swim.buoys` | pedal boats on the beach of the hire, buoys round the bathing zone | `src/world/shore` |
+| `pedalos`, `swim.buoys` | pedal boats on the beach of the hire (solid; people walk round them: re-run `pipeline/people` when they move, no bench stands among them: `pipeline/props`), buoys round the bathing zone | `src/world/shore`; check: `tools/pedalo-check.mjs` |
 | `boats`, `boxes` | boats at the Vieux-Port one by one; inside `boxes` they replace those the detector found | `pipeline/boats/build.mjs` |
 | `basin`, `labyrinth` | Place de la Navigation: water level, steps, jets, footbridges; the pattern in dark red stone | `src/world/shore` |
 | `fountains` | the other fountains that the map gives an outline: height and thickness of the rim | `src/world/shore` |

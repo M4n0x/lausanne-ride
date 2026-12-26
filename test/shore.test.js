@@ -8,9 +8,11 @@ import { loadWaterMask } from '../src/world/water/mask.js';
 import assets from '../src/core/assets.js';
 import { STEP_UP, pointInRing } from '../src/physics/collision.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
-import { deckFrame, deckSteps, copingPoints, stones, basinRing, basinCurve, basinOutline, pairs, parapets, atParapet, away, drawn } from '../src/world/shore/layout.js';
+import { deckFrame, deckSteps, copingPoints, stones, basinRing, basinCurve, basinOutline, pairs, parapets, atParapet, away, drawn, pedaloRing } from '../src/world/shore/layout.js';
 import { parseProps } from '../src/world/props/format.js';
-import { buildAll } from '../src/world/shore/geometry.js';
+import { stands } from '../src/world/ride.js';
+import { buildAll, buildPedalo, newKit } from '../src/world/shore/geometry.js';
+import { parsePeople } from '../src/world/people/crowd.js';
 import { bend, jetArrays, REFRACTION } from '../src/world/water/pool.js';
 import { decodeAreas } from '../src/world/roads/build.js';
 import { parseTrees } from '../src/world/trees/format.js';
@@ -91,7 +93,7 @@ test('the bike rides down to the bathing deck and the jetties and back up, and o
   }
   for (const d of data.decks.filter((o) => /^(hire|vaudaire)-/.test(o.id) && o.w >= 0.8)) { // a jetty 0.8 m wide: push the bike out and back
     const F = deckFrame(d, LAKE);
-    for (const way of [[F.P(-2.5, 0), F.P(F.L * 0.7, 0)], [F.P(F.L * 0.7, 0), F.P(-2.5, 0)]]) {
+    for (const way of [[F.P(-1.5, 0), F.P(F.L * 0.7, 0)], [F.P(F.L * 0.7, 0), F.P(-1.5, 0)]]) { // (pedal boats lie 1.6 m before hire-4)
       const r = ride(way);
       assert.ok(r.reached && !r.event, `${d.id} ${JSON.stringify(r)}`);
     }
@@ -230,6 +232,60 @@ test('shore geometry: finite, within the budget', () => {
 });
 
 const outline = basinOutline(data.basin, 0.3), inBasin = (x, z, ring = outline) => pointInRing(x, z, ring.flat());
+const pedalos = data.pedalos.map((p) => pedaloRing(p)), inPedalo = (x, z) => pedalos.findIndex((r) => pointInRing(x, z, r.flat()));
+test('the pedal boats are solid, as large as they are drawn, and stop the bike from every side', () => {
+  for (const [i, p] of data.pedalos.entries()) {
+    const k = newKit(); buildPedalo(k, p, ground); const v = k.parts.paint.pos, r = pedalos[i], big = pedaloRing(p, 0.02).flat();
+    let far = 0; for (let q = 0; q < v.length; q += 3) { assert.ok(pointInRing(v[q], v[q + 2], big), `boat ${i} is drawn beyond its outline`); far = Math.max(far, Math.hypot(v[q] - p[0], v[q + 2] - p[1])); }
+    assert.ok(Math.abs(far - Math.max(...r.map(([x, z]) => Math.hypot(x - p[0], z - p[1])))) < 0.03, `boat ${i}: outline and picture`);
+    assert.equal(world.insideSolid(p[0], p[1], ground(p[0], p[1]))?.id, 'shore:pedalo', `boat ${i}`);
+  }
+  let met = 0;
+  for (const [x, z] of data.pedalos) for (let k = 0; k < 8; k++) for (const pace of [1.5, 7]) { // from 6 m away towards its middle, at walking pace and fast
+    const a = (k * Math.PI) / 4, sx = x + Math.sin(a) * 6, sz = z - Math.cos(a) * 6, y = world.groundAt(sx, sz, LAKE + 4, {}).y;
+    if (y < LAKE + 0.15 || world.collide(sx, sz, 0.5, y, {}).hit || world.insideSolid(sx, sz, y)) continue;
+    const st = createBikeState({ x: sx, z: sz, heading: Math.atan2(x - sx, -(z - sz)) }, world); st.speed = pace;
+    for (let i = 0; i < 6 / STEP; i++) { stepBike(st, { throttle: st.speed < pace ? 0.6 : 0, brake: 0, steer: 0 }, STEP, world); const j = inPedalo(st.x, st.z); assert.equal(j, -1, `through boat ${j} from ${a.toFixed(1)} at ${pace} m/s`); }
+    met++;
+  }
+  assert.ok(met > 200, `${met} rides`);
+});
+
+test('a ride that was saved in a pedal boat, or squeezed between two, does not go on there', () => { // (one could ride through them before)
+  let tight = 0;
+  for (const [i, [x, z]] of data.pedalos.entries()) for (let dx = -2.4; dx <= 2.4; dx += 0.3) for (let dz = -2.4; dz <= 2.4; dz += 0.3) {
+    const at = { x: x + dx, z: z + dz }, y = world.groundAt(at.x, at.z, LAKE + 4, {}).y, inside = inPedalo(at.x, at.z) >= 0; if (y < LAKE + 0.15) continue;
+    if (!stands(world, { ...at, y })) { if (!inside) tight++; continue; }
+    assert.ok(!inside, `starts in boat ${i}`);
+    const st = createBikeState({ ...at, y, heading: 1 }, world); for (let k = 0; k < 6; k++) stepBike(st, { throttle: 0, brake: 0, steer: 0 }, STEP, world);
+    assert.ok(!world.collide(st.x, st.z, 0.4, st.y, {}).hit, `starts squeezed in beside boat ${i}: ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`);
+  }
+  assert.ok(tight > 20, `${tight} gaps`);
+});
+
+test('the way to the jetties goes round the pedal boats, along the water', () => {
+  const at = (id, u) => { const d = data.decks.find((o) => o.id === id); return deckFrame(d, LAKE).P(u, 0); };
+  for (const [name, way] of Object.entries({
+    'from the start to the jetties in the middle': [[-402, 806], [-438, 814], [-441, 827], [-433.5, 828.7], [-428.5, 826.8], [-423.3, 825.2], at('hire-4', -1.6), at('hire-4', 0.5), at('hire-4', 8)],
+    'behind them all along the water': [[-433.5, 828.7], [-428.5, 826.8], [-423.3, 825.2], [-418.7, 822.4], [-413.5, 821.2], [-410.5, 819.3]],
+    'the harbour in the west': [[-490, 905], [-480, 903.6], [-476, 906.3], at('vaudaire-2', 2.5), at('vaudaire-2', 8)],
+    'along the water there': [[-478, 903.5], [-474.9, 907.6], [-473.8, 911], [-471.8, 915], [-469.3, 920], [-467.3, 926]],
+  })) for (const w of [way, [...way].reverse()]) { const r = ride(w, 90); assert.ok(r.reached && !r.event, `${name}: ${JSON.stringify(r)}`); }
+});
+
+test('nobody walks, waits or sits in a pedal boat', () => {
+  const net = parsePeople(read0('people/people.bin.gz')), around = data.pedalos.map((p) => pedaloRing(p, 0.3)), hit = (x, z) => around.some((r) => pointInRing(x, z, r.flat()));
+  let near = 0;
+  for (let i = 0; i < net.edges.n; i++) {
+    const a = net.edges.a[i], b = net.edges.b[i], p = [net.nodes.x[a], net.nodes.z[a]], q = [net.nodes.x[b], net.nodes.z[b]], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (Math.min(...[[-422, 819], [-476, 919]].map(([x, z]) => Math.hypot(p[0] - x, p[1] - z))) > 40) continue;
+    near++; for (let u = 0; u <= L; u += 0.2) assert.ok(!hit(p[0] + (q[0] - p[0]) * u / L, p[1] + (q[1] - p[1]) * u / L), `a path through a boat near ${p.map((v) => v.toFixed(1))}`);
+  }
+  assert.ok(near > 200, `${near} pieces of path beside them: the promenade is still walked on`);
+  for (const b of props.benches) assert.ok(!hit(b.x, b.z), `a bench in a boat at ${b.x}, ${b.z}`);
+  for (let i = 0; i < net.anchors.n; i++) assert.ok(!hit(net.anchors.x[i], net.anchors.z[i]), `somebody in a boat at ${net.anchors.x[i].toFixed(1)}, ${net.anchors.z[i].toFixed(1)}`);
+});
+
 test('whoever stands in the middle of the harbour sees it: the pedal boats beside the start, the jetties, the coping', () => {
   const START = { x: -402, y: LAKE + 3, z: 806 }, sphere = (pos) => { // the ball round a mesh, as three does it: the middle of its box
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
