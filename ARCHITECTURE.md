@@ -540,6 +540,9 @@ Judge every change against real photos of the same spot, not against the previou
   LODs further away), no outlines, no flat primary colours, nothing perfectly clean or perfectly
   repeated: add wear, dirt, stains and colour variation.
 - **Motion:** wind in trees and grass, waves, drifting clouds, traffic.
+- **Cars and buses on their way are solid** for the bike: `traffic` puts the bodies within 30 m of the rider into `collision.moving` every
+  picture; the bike (`collideMoving`, its middle and both wheels) and its camera (`raycastMoving` for buses and vans, push-out for all) ask
+  for them. Nothing is ever taken out of the picture because it stands in the way. Check: `tools/car-check.mjs`.
 - **Budgets:**
   - 60 fps at 1080p on the dev machine (Apple M5 Pro), with dynamic resolution
   - at most 250 draw calls in the worst view

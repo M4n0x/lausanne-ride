@@ -5,7 +5,7 @@
 // Modes (KeyC cycles; ignored while typing, with modifiers, or unless ctx.state === 'ride'):
 //   'chase'     smooth follow; distance + FOV widen with speed; looks ahead into turns; pulled in front
 //               of walls/buildings (collision.raycast from the bike toward the camera), kept above the
-//               ground and above terrain between bike and camera.
+//               ground and above terrain between bike and camera. A bus on its way counts as a wall, a car as something low.
 //   'first'     rider's eyes (model.getEye(), head hidden via model.setFirstPerson), bar + hands in view.
 //   'cinematic' slow orbit/drift around the rider with the same collision handling.
 // Holding the mouse button on the picture and dragging looks around in all three (look.js); riding on, the view drifts back.
@@ -18,7 +18,7 @@ export const MODES = ['chase', 'first', 'cinematic'];
 const LABEL = { chase: 'cam.chase', first: 'cam.first', cinematic: 'cam.cinematic' };
 // Thin / low occluders: no pull-in along the ray (trunks, lamp posts, benches, 1 m railings). The camera
 // is still pushed out of them if it ends up inside one (pushOut).
-const SOFT_KINDS = new Set(['tree', 'prop', 'railing']);
+const SOFT_KINDS = new Set(['tree', 'prop', 'railing', 'car']);
 const CAM_RADIUS = 0.45; // sphere-cast / push-out radius of the camera
 const LATERAL = [0, -0.35, 0.35];
 
@@ -108,9 +108,9 @@ export function createCameraRig(ctx) {
   function blockedAt(x, z, dx, dz, max, yFeet) {
     if (!collision) return Infinity;
     let best = Infinity;
-    const px = -dz, pz = dx; // lateral
+    const px = -dz, pz = dx, traffic = collision.moving?.length > 0; // lateral
     for (const yf of [yFeet - 0.7, yFeet + 0.9]) {
-      for (const o of LATERAL) best = Math.min(best, rayBlock(x + px * o, z + pz * o, dx, dz, max, yf));
+      for (const o of LATERAL) best = Math.min(best, rayBlock(x + px * o, z + pz * o, dx, dz, max, yf), traffic ? collision.raycastMoving(x + px * o, z + pz * o, dx, dz, max, yf, SOFT_KINDS) : Infinity);
     }
     return best;
   }
@@ -119,7 +119,8 @@ export function createCameraRig(ctx) {
   function pushOut(p, radius = CAM_RADIUS) {
     if (!collision?.collide) return;
     for (let i = 0; i < 3; i++) {
-      const c = collision.collide(p.x, p.z, radius, p.y - 1.0, C0);
+      let c = collision.collide(p.x, p.z, radius, p.y - 1.0, C0);
+      if (!c?.hit && collision.moving?.length) c = collision.collideMoving(p.x, p.z, radius, p.y - 1.0, C0);
       if (!c || !c.hit || !Number.isFinite(c.x + c.z)) return;
       p.x = c.x; p.z = c.z;
     }

@@ -715,20 +715,37 @@ export function createTraffic(net, opts = {}) {
     setBox(gNext, (cx + gNow.x) / 2, (cz + gNow.z) / 2, h, hl + stepD / 2, hw); // swept: stretched back to now
     return guardScan(car, hl + stepD + 3);
   }
+  /** put(x, z, heading, half length, half width, y, nose, tail) for every body of a vehicle: a car's one, the sections of a bus, longer by half the
+   *  bellows at both ends (nose, tail: m of that which are air, at the ends of the bus) */
+  function eachBody(c, put) {
+    const T = c.T, off = c.front - T.L / 2;
+    if (!c.bus) { put(c.x + Math.sin(c.heading) * off, c.z - Math.cos(c.heading) * off, c.heading, T.L / 2, T.W / 2, c.y, 0, 0); return; }
+    const secs = BUS_SECTIONS[c.type], half = BELLOWS / 2, last = secs.length - 1;
+    const a0 = T.WB / 2 + T.FO - secs[0].L / 2;
+    put(c.x + Math.sin(c.heading) * a0, c.z - Math.cos(c.heading) * a0, c.heading, secs[0].L / 2 + half, T.W / 2, c.y, half, last ? 0 : half);
+    secs.slice(1).forEach((sec, k) => {
+      const o = c.secs[k], a = sec.axles[0] - sec.L / 2;
+      put(o.x + Math.sin(o.h) * a, o.z - Math.cos(o.h) * a, o.h, sec.L / 2 + half, T.W / 2, o.y, 0, k + 1 < last ? 0 : half);
+    });
+  }
+  /** The bodies of the vehicles within about r of (x, z) as CollisionWorld.moving wants them: what the bike runs into. A van is high enough to hide the rider. */
+  function bodies(x, z, r) {
+    const out = [];
+    for (const c of cars) {
+      const reach = r + (c.bus ? c.T.L : 0);
+      if (Math.abs(c.x - x) > reach || Math.abs(c.z - z) > reach) continue;
+      const H = c.T.H, kind = c.bus ? 'bus' : H > 2.2 ? 'van' : 'car';
+      eachBody(c, (bx, bz, h, hl, hw, y, nose, tail) => {
+        const dx = Math.sin(h), dz = -Math.cos(h), to = (tail - nose) / 2;
+        out.push({ x: bx + dx * to, z: bz + dz * to, dx, dz, hl: hl - (nose + tail) / 2, hw, yMin: y - 0.5, yMax: y + H, vx: dx * c.v, vz: dz * c.v, kind, id: c.bus ? 'bus' : 'car', car: c.id });
+      });
+    }
+    return out;
+  }
   function buildRadar(player, others, cam) {
     rgrid.clear();
     rboxes = [];
-    for (const c of cars) {
-      const T = c.T, off = c.front - T.L / 2;
-      if (!c.bus) { rboxes.push(box(c.x + Math.sin(c.heading) * off, c.z - Math.cos(c.heading) * off, c.heading, T.L / 2, T.W / 2, c, c.v)); continue; }
-      const secs = BUS_SECTIONS[c.type];
-      const a0 = T.WB / 2 + T.FO - secs[0].L / 2;
-      rboxes.push(box(c.x + Math.sin(c.heading) * a0, c.z - Math.cos(c.heading) * a0, c.heading, secs[0].L / 2 + BELLOWS / 2, T.W / 2, c, c.v));
-      secs.slice(1).forEach((sec, k) => {
-        const o = c.secs[k], a = sec.axles[0] - sec.L / 2;
-        rboxes.push(box(o.x + Math.sin(o.h) * a, o.z - Math.cos(o.h) * a, o.h, sec.L / 2 + BELLOWS / 2, T.W / 2, c, c.v));
-      });
-    }
+    for (const c of cars) eachBody(c, (x, z, h, hl, hw) => rboxes.push(box(x, z, h, hl, hw, c, c.v)));
     if (player && Number.isFinite(player.x)) {
       const ph = player.heading ?? 0;
       rboxes.push(box(player.x, player.z, ph, 1.0, 0.45, 'player', (player.speed || 0)));
@@ -1181,7 +1198,7 @@ export function createTraffic(net, opts = {}) {
   }
 
   return {
-    lanes, junctions, cars, stats, step, pose, spawn, despawn, runs,
+    lanes, junctions, cars, stats, step, pose, spawn, despawn, runs, bodies,
     get time() { return time; },
     /** for tests / tools: remove every car */
     clear() { for (const c of [...cars]) despawn(c); warm = false; },

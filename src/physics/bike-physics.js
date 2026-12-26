@@ -31,7 +31,7 @@
 // Physics is arcade-but-believable: accelerations per unit mass (rider + bike ≈ 95 kg),
 // power-limited pedalling with a cadence fade (≈30 km/h flat, ≈45 km/h with e-assist),
 // gravity along the slope, rolling resistance + quadratic drag (≈57 km/h coasting down 10 %).
-// Ground and obstacles come ONLY from the CollisionWorld (groundAt / collide).
+// Ground and obstacles come ONLY from the CollisionWorld (groundAt / collide; collideMoving: the cars and buses on their way).
 
 import { STEP_UP } from './collision.js';
 
@@ -93,6 +93,7 @@ export const PARAMS = {
   wallAlignRate: 7,        // 1/s: heading turns smoothly toward the wall tangent while scraping
   contactHold: 0.06,       // s: a contact this recent with a similar normal is the same scrape (no new loss)
   terrainHold: 0.5,        // s: same for a terrain wall (the steep test only fires while heading into it)
+  bumpHold: 0.5,           // s: same for a car on its way (its side and our wheels part and meet while we turn)
   scrapeDecel: 0.8,        // m/s² friction while scraping along a wall
 
   // --- push mode (too steep to ride: hop off and push, also up steps) ---
@@ -142,7 +143,8 @@ const wrap2Pi = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 const headingOf = (dx, dz) => Math.atan2(dx, -dz);
 
 // scratch objects (no per-step allocation; module-level is fine: steps are synchronous)
-const G0 = {}, G1 = {}, G2 = {}, C0 = {};
+const G0 = {}, G1 = {}, G2 = {}, C0 = {}, V0 = {}, V1 = {}, V2 = {};
+const BODY = [[0, PARAMS.radius], [PARAMS.wheelbase / 2, PARAMS.wheelRadius], [-PARAMS.wheelbase / 2, PARAMS.wheelRadius]]; // m ahead of the middle, radius
 
 /** New bike state standing on the topmost surface at spawn {x, z, heading}. */
 export function createBikeState(spawn, world) {
@@ -160,6 +162,7 @@ export function createBikeState(spawn, world) {
     pushing: false, braking: false, recovered: 0, yVisOffset: 0,
     pushT: 0, pushExitT: 0, contactT: -1, contactNx: 0, contactNz: 0, contactTerrain: false, lastFree: null,
     contact2T: -1, contact2Nx: 0, contact2Nz: 0,
+    bumpT: -1, bumpNx: 0, bumpNz: 0,
     safe: [], safeTimer: 0,
     spawn: { x, y: low, z, heading },
     respawns: 0, splashes: 0, hits: 0,
@@ -332,6 +335,45 @@ function impact(state, nx, nz, kind, id, dt = STEP) {
     state.speed = sgn * v * cosA * (1 - P.impactLoss * sinA);
   }
   return true;
+}
+
+/** The cars and buses on their way against the bike at (x, z): its middle and both wheels (a bonnet is lower than the bars: the wheel would stand in it). */
+function meet(world, x, z, heading, y, out) {
+  const dx = Math.sin(heading), dz = -Math.cos(heading);
+  let deepest = 0;
+  out.hit = false;
+  for (const [at, r] of BODY) {
+    const m = world.collideMoving(x + dx * at, z + dz * at, r, y, V0);
+    if (!m.hit || m.depth <= deepest) continue;
+    deepest = m.depth;
+    out.hit = true; out.body = m.body; out.nx = m.nx; out.nz = m.nz; out.x = m.x - dx * at; out.z = m.z - dz * at;
+  }
+  out.depth = deepest;
+  return out;
+}
+
+/**
+ * Against a car or a bus on its way (outward normal nx, nz): like a wall, but one that drives off in front of us only takes the speed
+ * we have more than it.
+ */
+function bump(state, body, nx, nz, dt) {
+  const sgn = state.speed >= 0 ? 1 : -1;
+  const into = -(Math.sin(state.heading) * nx - Math.cos(state.heading) * nz) * sgn;  // how squarely we go at it
+  const away = -(body.vx * nx + body.vz * nz);                                        // how fast that side of it gets away from us
+  if (away < 0.3) {
+    // the wheel leaves its side and comes back while the bike turns along it: still the same scrape
+    if (state.time - state.bumpT < PARAMS.bumpHold && state.bumpNx * nx + state.bumpNz * nz > 0.7) { state.contactT = state.time; state.contactNx = nx; state.contactNz = nz; }
+    state.bumpT = state.time; state.bumpNx = nx; state.bumpNz = nz;
+    impact(state, nx, nz, body.kind, body.id, dt);
+    return;
+  }
+  const v = Math.abs(state.speed), closing = v * into - away;
+  if (into <= 0 || closing <= 0) return;
+  if (closing > 1) {
+    state.hits++;
+    state.lastHit = { kind: body.kind, id: body.id, t: state.time, speed: closing, angle: Math.asin(Math.min(1, into)), x: state.x, z: state.z };
+  }
+  state.speed = sgn * (away / into);
 }
 
 /** Wall contact this step or very recently (scraping along it). */
@@ -584,7 +626,7 @@ function step1(state, input, dt, world) {
       // terrain: riding, the slope foot keeps guiding us for the hold time; on foot only a real wall does
       const blocked = state.contactTerrain
         ? !pushing || steepAhead(world, x0, z0, y0, mx / ml, mz / ml, climbMax)
-        : world.collide(x0 + mx, z0 + mz, P.radius, y0, C0).hit;
+        : world.collide(x0 + mx, z0 + mz, P.radius, y0, C0).hit || (world.moving?.length > 0 && meet(world, x0 + mx, z0 + mz, state.heading, y0, V1).hit);
       if (blocked) {
         const sm = slideMove(state, mx, mz, M0); // keep gliding along the wall, not into it
         mx = sm.x; mz = sm.z;
@@ -600,6 +642,14 @@ function step1(state, input, dt, world) {
     const pl = Math.hypot(c.dx, c.dz);
     const cnx = pl > 1e-7 ? c.dx / pl : c.nx, cnz = pl > 1e-7 ? c.dz / pl : c.nz;
     impact(state, cnx, cnz, c.kind, c.id, dt);
+  }
+  if (world.moving?.length) {
+    const h = state.heading, m = meet(world, nx, nz, h, y0, V1);
+    if (m.hit) { // out of its way; between it and a wall we stay where we are, or go where it is wider
+      bump(state, m.body, m.nx, m.nz, dt);
+      if (!world.collide(m.x, m.z, P.radius, y0, C0).hit) { nx = m.x; nz = m.z; }
+      else if (m.depth > meet(world, x0, z0, h, y0, V2).depth) { nx = x0; nz = z0; }
+    }
   }
 
   // ---------------------------------------------------------------- vertical

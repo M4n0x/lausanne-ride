@@ -37,7 +37,7 @@ function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, 
   const quiet = () => { for (let i = 0; i < 900 && voice.busy; i++) go(0.1); };
   const met = () => { go(3); quiet(); if (brain.asking) brain.event('bell'); quiet(); go(0.2); log.length = 0; }; // the greeting is over
   const near = (id) => { const l = foot(landmarks.find((k) => k.id === id)); Object.assign(me, { x: l.x, z: l.z }); discovered.add(id); brain.event('landmark:near', { landmark: landmarks.find((k) => k.id === id) }); };
-  const hit = (speed, angle = 1.4) => { me.hits++; me.lastHit = { speed, angle }; go(0.1); };
+  const hit = (speed, angle = 1.4, id = null) => { me.hits++; me.lastHit = { speed, angle, id }; go(0.1); };
   return { discovered, log, greets, me, brain, voice, go, quiet, met, near, hit };
 }
 
@@ -130,6 +130,7 @@ test('a story cut off early by a question is told on the next visit', () => {
 test('what happens to the rider', () => {
   const r = ride(); r.met();
   r.hit(2); r.hit(9, 0.2); assert.deepEqual(r.log, [], 'a touch or a scrape is no crash');
+  r.hit(8, 1.4, 'car'); r.hit(8, 1.4, 'bus'); r.quiet(); assert.deepEqual(r.log, [], 'a car is no wall: "Is the wall all right?"');
   r.hit(8); r.quiet(); assert.deepEqual(r.log, ['crash']);
   r.go(5); r.hit(8); r.quiet(); assert.equal(r.log.at(-1), 'crash-again');
   r.go(5); r.hit(8); assert.equal(r.log.length, 2, 'enough of that');

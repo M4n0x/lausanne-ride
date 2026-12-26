@@ -5,6 +5,8 @@
 // Obstacles:  vertical walls (segments, e.g. building footprints, railings, retaining walls)
 //             and circles (tree trunks, dock posts, lamp posts), each with a vertical
 //             extent [yMin, yMax] in metres a.s.l. so things under bridges don't block riders on top.
+// Traffic:    `moving`, the bodies of the cars and buses near the rider, renewed every picture (world/traffic). Only who asks for
+//             them meets them (collideMoving, raycastMoving): the bike and its camera.
 // Water:      terrain at or below the lake level is water (unless a deck is above it).
 //
 // Layers register their obstacles in their `colliders.js` (see ARCHITECTURE.md). Keep this API
@@ -83,6 +85,7 @@ export class CollisionWorld {
     this.decks = [];
     this.polys = [];
     this.tunnels = [];
+    this.moving = [];       // { x, z: middle, dx, dz: unit vector along it, hl, hw: half length and width, yMin, yMax, vx, vz: m/s, kind, id }
     this.subways = false;   // are there tunnels in which only their own walls count (`own`, w19)?
     this._gone = new Set(); // ids taken out by removeById
     this._gc = {};
@@ -433,6 +436,45 @@ export class CollisionWorld {
     out.hit = hit; out.x = cx; out.z = cz; out.dx = cx - x; out.dz = cz - z;
     out.nx = nX; out.nz = nZ; out.kind = kind; out.id = id;
     return out;
+  }
+
+  /** Like collide(), against the bodies in `moving`; out.body: the one touched deepest, out.depth: how deep. */
+  collideMoving(x, z, radius, yFeet, out = {}) {
+    let cx = x, cz = z, deepest = 0;
+    out.body = null; out.nx = out.nz = 0;
+    for (const b of this.moving) {
+      if (!this._verticalHit(b, yFeet)) continue;
+      const X = cx - b.x, Z = cz - b.z, u = X * b.dx + Z * b.dz, w = Z * b.dx - X * b.dz; // along it, across it
+      if (Math.abs(u) >= b.hl + radius || Math.abs(w) >= b.hw + radius) continue;
+      let eu = u - Math.max(-b.hl, Math.min(b.hl, u)), ew = w - Math.max(-b.hw, Math.min(b.hw, w)), d = Math.hypot(eu, ew);
+      if (d >= radius) continue;
+      if (d > 1e-6) { eu /= d; ew /= d; } else { // in it: out by the nearest side
+        const su = b.hl - Math.abs(u), sw = b.hw - Math.abs(w);
+        d = -Math.min(su, sw); eu = su < sw ? Math.sign(u) || 1 : 0; ew = su < sw ? 0 : Math.sign(w) || 1;
+      }
+      const nx = eu * b.dx - ew * b.dz, nz = eu * b.dz + ew * b.dx, depth = radius - d;
+      cx += nx * depth; cz += nz * depth;
+      if (depth > deepest) { deepest = depth; out.body = b; out.nx = nx; out.nz = nz; }
+    }
+    out.hit = !!out.body; out.depth = deepest; out.x = cx; out.z = cz;
+    return out;
+  }
+
+  /** How far a horizontal ray (ux, uz: unit vector) gets before one of the bodies in `moving`, Infinity: none in the way. soft: kinds that don't count. */
+  raycastMoving(x, z, ux, uz, maxDist, yFeet, soft = null) {
+    let best = Infinity;
+    for (const b of this.moving) {
+      if (soft?.has(b.kind) || !this._verticalHit(b, yFeet)) continue;
+      const X = x - b.x, Z = z - b.z;
+      let t0 = 0, t1 = maxDist;
+      for (const [p, v, h] of [[X * b.dx + Z * b.dz, ux * b.dx + uz * b.dz, b.hl], [Z * b.dx - X * b.dz, uz * b.dx - ux * b.dz, b.hw]]) {
+        if (Math.abs(v) < 1e-9) { if (Math.abs(p) > h) t1 = -1; continue; }
+        const a = (-h - p) / v, c = (h - p) / v;
+        t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
+      }
+      if (t0 <= t1) best = Math.min(best, t0);
+    }
+    return best;
   }
 
   /** The polygon obstacle containing (x, z) at feet height yFeet, or null. */
