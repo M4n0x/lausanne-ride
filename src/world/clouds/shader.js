@@ -43,7 +43,7 @@ uniform float uTurn, uFade, uHaze;
 uniform vec3 uSunDir, uSunCol, uSkyCol;
 varying vec3 vDir;
 ${CLOUD_SKY_GLSL}
-${atmoGlsl ?? 'void skyAerialParts(vec3 ray, float haze, out vec3 T, out vec3 L) { T = vec3(1.0); L = vec3(0.0); }'}
+${atmoGlsl ? `uniform float uLate;\n#define SKY_LATE uLate\n${atmoGlsl}` : 'void skyAerialParts(vec3 ray, float haze, out vec3 T, out vec3 L) { T = vec3(1.0); L = vec3(0.0); }'}
 void main() {
   vec3 d = normalize(vDir);
   vec2 c = cloudSky(uPicture, d, uTurn);

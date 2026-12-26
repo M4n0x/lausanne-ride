@@ -291,18 +291,22 @@ export function skyViewEl(v) {
 }
 
 // ---------------------------------------------------------------- public API
+const tables = new Map(); // params → { transmittance, multiple scattering }
 /**
  * Build the atmosphere for a sun direction (unit, towards the sun, y up) and a viewer altitude (m a.s.l.).
- * Returns LUTs + helpers. ~60–120 ms of CPU in total; `yieldFn` (async) is awaited between stages so the
- * main thread is never blocked for long.
+ * Returns LUTs + helpers. ~60–120 ms of CPU in total; `yieldFn` (async) is awaited between stages (and every
+ * `rows` rows of the sky table) so the main thread is never blocked for long.
  */
-export async function buildAtmosphere(sunDir, { viewerAltitude = 500, params = ATMO, yieldFn = null } = {}) {
+export async function buildAtmosphere(sunDir, { viewerAltitude = 500, params = ATMO, yieldFn = null, rows = 32 } = {}) {
   const A = params;
   const y = async () => { if (yieldFn) await yieldFn(); };
   const sd = normalize3(sunDir);
-  const tl = buildTransmittance(A);
-  await y();
-  const ms = await buildMultiScattering(A, tl, y);
+  if (!tables.has(A)) tables.set(A, (async () => { // the same for every sun: built once
+    const tl = buildTransmittance(A);
+    await y();
+    return { tl, ms: await buildMultiScattering(A, tl, y) };
+  })());
+  const { tl, ms } = await tables.get(A);
   await y();
   const hKm = viewerAltitude / 1000;
   // sky-view LUT, in a frame where the sun lies at azimuth 0 (x/z plane rotated): dir(az, el)
@@ -317,7 +321,7 @@ export async function buildAtmosphere(sunDir, { viewerAltitude = 500, params = A
       const d = [ce * Math.cos(az), se, ce * Math.sin(az)];
       sky.set(skyRadianceRaw(A, tl, ms, hKm, d, sunLocal), (j * SV_W + i) * 3);
     }
-    if (j % 32 === 31) await y();
+    if (j % rows === rows - 1) await y();
   }
 
   const rView = A.bottom + hKm;
@@ -329,12 +333,7 @@ export async function buildAtmosphere(sunDir, { viewerAltitude = 500, params = A
   const msGround = sampleMultiScattering(A, ms, rLake + 0.08, muSun);
 
   /** Sky radiance (TOA = 1) in world direction dir (unit, y up) from the LUT. */
-  function skyRadiance(dir) {
-    const dn = normalize3(dir);
-    const el = Math.asin(clamp(dn[1], -1, 1));
-    const az = azimuthFromSun(dn, sd);
-    return bilinearCentered(sky, SV_W, SV_H, az / PI, skyViewV(el));
-  }
+  const skyRadiance = skyLookup(sky, sd);
   /** Direct ray-marched radiance (no LUT) — for tests. */
   function skyRadianceExact(dir, altitudeM = viewerAltitude) {
     const dn = normalize3(dir);
@@ -374,6 +373,14 @@ export async function buildAtmosphere(sunDir, { viewerAltitude = 500, params = A
     aerial: (camPos, worldPos) => aerial(A, sd, sunGround, msGround, camPos, worldPos),
   };
   return out;
+}
+
+/** Sky radiance (TOA = 1) in world direction dir (unit, y up) from a sky-view table for the sun direction `sd`. */
+export function skyLookup(sky, sd) {
+  return (dir) => {
+    const dn = normalize3(dir);
+    return bilinearCentered(sky, SV_W, SV_H, azimuthFromSun(dn, sd) / PI, skyViewV(Math.asin(clamp(dn[1], -1, 1))));
+  };
 }
 
 export const SUN_ANGULAR_RADIUS = 0.004675; // rad (0.268°)

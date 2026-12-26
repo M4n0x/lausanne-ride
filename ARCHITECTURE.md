@@ -191,6 +191,12 @@ export default {
     Buildings that stand far apart belong into one BatchedMesh, a part each: every camera and every map then leaves out those it does not see.
   - c2 is drawn anew at most every 8th frame, unless its middle has moved by 5 % of its half: nothing that moves by itself may rely on it.
 - Don't create lights (sky layer owns sun/hemisphere/fog/background/environment).
+- The sun moves (`src/world/sky/day.js`): in 20 minutes of riding it sinks from the late afternoon to the golden hour, and stays there. A new
+  ride starts over. `ctx.atmosphere.late` (0 … 1) says how far it is; `sunDir`, `sunColor` and `sunIlluminance` follow it all the time, the
+  pictures of the sky (background, environment, horizon and zenith colours) every ~14 s: copy those again when `ctx.atmosphere.version` changes.
+  Don't keep a direction or a colour of the sun from the start. In GLSL the haze chunks know it as `SKY_LATE`, which comes with
+  `scene.fog.color`: that is no colour; the horizon's is `ctx.atmosphere.hazeColor`. `?sun=start | golden | 0…1` holds the sun for pictures
+  and tools, `await ctx.atmosphere.setLate(0…1)` puts it somewhere. With `?nopost` it stands still.
 - Clouds are a layer of a real sky photo (w15, `src/world/clouds/`, `public/data/clouds/`): cover and brightness only,
   colour and haze come from the sky layer. The lake mirrors them.
 - Sky light knows what it can see (w15, `src/world/sky/visibility.js`): every standard material multiplies its image-based
@@ -389,7 +395,7 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
 | Space | brake (during the flyover: skip intro) | bike / flyover |
 | Enter | skip intro | flyover |
 | R | respawn at last safe spot | bike |
-| C | cycle camera (chase / first-person / cinematic) | bike-model (camera rig) |
+| C | cycle camera (chase / first-person / helmet cam / cinematic) | bike-model (camera rig) |
 | E | check in at a dock; at a post whose story was told: hear it again | docks, landmarks (posts stand clear of the docks' range) |
 | B | bell | audio (listens) — docks/hud may also emit `bell` |
 | M | minimap size toggle | hud |
@@ -506,9 +512,11 @@ Judge every change against real photos of the same spot, not against the previou
   - water dark, with its look coming from reflection
 
   Nothing unlit or emissive, except lamps, and the story posts while their story is still to be heard (the owner's choice: they must catch the eye).
-- **Lighting:** the sun plus sky image-based lighting (a PMREM of the physical sky) and ambient occlusion
-  (post-processing). Shadows are crisp near the camera and soft far away. Exposure and tone mapping
-  are owned by the sky and post agents.
+- **Lighting:** the sun plus sky image-based lighting (a PMREM of the physical sky), ambient occlusion and the light
+  surfaces throw at each other (post-processing). Shadows are crisp near the camera and soft far away. Exposure, the camera's curve
+  and its colours are owned by the sky and post agents: `POST_LOOK`, `POST_EVENING` and `POST_HELMET` in `src/render/settings.js`,
+  fitted to photos of the town (`develop()` there is the same maths in JS, for tests). One full-screen pass does all of it: put
+  new effects there rather than behind it.
 - **Textures:** CC0 PBR sets in `public/data/materials/<set>/`, loaded with `src/core/pbr.js` (see the
   header there). The orthophoto is the truth from above, for the ground and the roofs. Break tiling with
   macro variation, hashed offsets and blending. Record every downloaded asset's source and licence in

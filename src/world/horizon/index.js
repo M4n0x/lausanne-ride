@@ -369,7 +369,8 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
         if (++updates === 2) kick();
         // follow the sky's fog/background colour
         const f = scene.fog;
-        if (f && f.color) shared.uHazeColor.value.copy(f.color);
+        if (ctx.atmosphere?.hazeColor) shared.uHazeColor.value.copy(ctx.atmosphere.hazeColor);
+        else if (f && f.color) shared.uHazeColor.value.copy(f.color);
         else if (scene.background && scene.background.isColor) shared.uHazeColor.value.copy(scene.background);
         else shared.uHazeColor.value.copy(tmpColor.set(DEFAULT_HAZE));
         const sun = ctx.sun;

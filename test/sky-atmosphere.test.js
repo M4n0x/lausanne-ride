@@ -5,7 +5,7 @@ import {
   ATMO, SUN_SCALE, buildAtmosphere, groundLighting, aerial, layerDepth, skyViewV, skyViewEl, rayleighPhase, miePhase, luminance,
 } from '../src/world/sky/atmosphere.js';
 import { installSkyChunks, aerialGlsl, SKY_CASCADES } from '../src/world/sky/chunks.js';
-import { sunDirection, cascadeHalves, RIDE_CASCADES, agx, neutral, toneMap, cameraCurve, displayColorWith } from '../src/world/sky/math.js';
+import { sunDirection, cascadeHalves, RIDE_CASCADES, agx, neutral, toneMap, cameraCurve } from '../src/world/sky/math.js';
 
 const s = sunDirection(235, 30);
 const SUN = [s.x, s.y, s.z];
@@ -201,7 +201,7 @@ test('sun and shade look like the photos: neutral sunlit road, blue shaded road,
   const { SKY } = await import('../src/world/sky/index.js');
   const { BOUNCE_TINT } = await import('../src/world/sky/chunks.js');
   const { toLight } = await import('../src/world/sky/atmosphere.js');
-  const { POST_LOOK } = await import('../src/render/settings.js');
+  const { develop } = await import('../src/render/settings.js');
   const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   const sky0 = toLight(Array.from((await atmoP).skyIrradiance)), ls = lum(sky0), sun = toLight(g.sunGround);
   const sky = sky0.map((v) => ls + (v - ls) * SKY.envSkySaturation); // the env bake desaturates the sky
@@ -212,7 +212,7 @@ test('sun and shade look like the photos: neutral sunlit road, blue shaded road,
     const walls = SKY.bounceWall * (1 - V) * (0.3 + 0.7 * V), ground = SKY.bounceGround * (0.5 - 0.5 * up) * (0.45 + 0.55 * V);
     return ibl * (SKY.skyFloor + (1 - SKY.skyFloor) * V) + (walls + ground) * lum(sun) * BOUNCE_TINT[i];
   });
-  const show = (E, alb, gain = 1) => displayColorWith('camera', E.map((e, i) => (alb * e * gain * POST_LOOK.white[i]) / Math.PI), SKY.exposure).map((v) => v * 255);
+  const show = (E, alb, gain = 1) => develop(E.map((e) => (alb * e * gain * SKY.exposure) / Math.PI)).map((v) => v * 255);
   const lit = (E, cos) => E.map((e, i) => e + sun[i] * cos);
   const road = show(lit(ambient(0.8, 1), s.y), 0.165), roadShade = show(ambient(0.6, 1), 0.165, 2), wallShade = show(ambient(0.6, 0), 0.45);
   assert.ok(Math.abs(road[2] / road[0] - 1) < 0.08, `sunlit road ${road.map(Math.round)}`);

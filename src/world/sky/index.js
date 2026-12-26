@@ -1,5 +1,7 @@
 // Sky layer — owner: sky agent.
 // Physically based atmosphere for a clear early-summer late afternoon over Lake Geneva (photoreal, ARCHITECTURE §9):
+//   • The sun moves while one rides, from late afternoon to the golden hour (day.js; ?sun=start | golden | 0…1 holds it). Its direction, colour and
+//     shadows follow at once, the sky's pictures in small steps: each is drawn over several frames into a second set of textures, then swapped in.
 //   • Hillaire 2020 scattering (atmosphere.js): transmittance, multiple-scattering and sky-view LUTs built on the
 //     CPU once per sun position → sky dome (deep blue zenith, pale horizon, warm aureole, limb-darkened sun disc)
 //     baked to the background cube and a PMREM environment (the only ambient light: no hemisphere light).
@@ -11,21 +13,20 @@
 //   • Tone mapping + exposure (renderer.toneMapping / toneMappingExposure; the post chain's OutputPass applies them).
 // Publishes ctx.sun (DirectionalLight, cascade 0) and ctx.atmosphere (see the bottom of load()).
 import * as THREE from 'three';
-import { sunDirection, displayColorWith, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER, CAMERA_CURVE } from './math.js';
+import { displayColorWith, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER, CAMERA_CURVE } from './math.js';
 
 export { SHADOW_LAYER, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER, NEAR_CASCADES } from './math.js';
-import { ATMO, SUN_SCALE, toLight, SUN_ANGULAR_RADIUS, groundLighting, buildAtmosphere, aerial as aerialModel, skyViewV, azimuthFromSun } from './atmosphere.js';
+import { ATMO, toLight, SUN_ANGULAR_RADIUS, groundLighting, aerial as aerialModel, skyViewV, azimuthFromSun } from './atmosphere.js';
+import { DAY, SUN_END, SUN_START, sunAt, lateAfter, heldSun, through3, at3, skyKey, skyAt } from './day.js';
 import { installSkyChunks, aerialGlsl } from './chunks.js';
 import { createSkyVisibility } from './visibility.js';
 import { choosePieces } from '../../core/tiles.js';
-import { createCascades } from './shadows.js';
+import { createCascades, BIAS } from './shadows.js';
 
 function urlParams0() { return typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams(); }
 
 // ------------------------------------------------------------------ look (tweak here)
 export const SKY = {
-  azimuth: 235, // ° clockwise from north (SW)
-  elevation: 30, // ° above horizon
   toneMapping: 'camera', // 'camera' (CustomToneMapping, math.js cameraCurve) | 'agx' | 'aces' | 'neutral'  (URL ?tm=)
   exposure: 1.55, // URL ?exposure= overrides (Wave 9: shaded asphalt ~50–60 sRGB and readable, sunlit pale stone ≤ ~240, unclipped)
   disc: 1, // sun disc on/off in the background
@@ -44,6 +45,11 @@ export const SKY = {
   horizonSaturation: Number(urlParams0().get('hzsat')) || 0.55, // background dome saturation at the horizon (whiter)
   bounceAlbedo: 0.4, // façades around the viewer (warm bounce near the environment's horizon)
   shadowMap: 2048, // per cascade
+  // the sun on its way (day.js): 'late' is 0 at the start and 1 at the golden hour
+  turnStep: 0.001, // late between two directions of the sun: 0.05°, a shadow 35 m long moves 3 cm
+  skyStep: 0.012, // late between two pictures of the sky: 0.5°, about every 14 s
+  lateBias: 2.2, // shadow bias at the end, × today's: a low sun grazes the walls
+  lateWalls: 0.6, // share of the façades a street sees that the low sun still reaches, against the start
 };
 
 const urlParams = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
@@ -52,18 +58,23 @@ const toneName = TONE[urlParams.get('tm')] ? urlParams.get('tm') : SKY.toneMappi
 const exposure = Number(urlParams.get('exposure')) || SKY.exposure;
 
 // ------------------------------------------------------------------ install the atmosphere chunks at import time
-const sd0 = sunDirection(SKY.azimuth, SKY.elevation);
-const ground0 = groundLighting([sd0.x, sd0.y, sd0.z]);
+const ground0 = groundLighting(SUN_START), groundM = groundLighting(sunAt(0.5)), ground1 = groundLighting(SUN_END);
+const sunE3 = through3(toLight(ground0.sunGround), toLight(groundM.sunGround), toLight(ground1.sunGround));
+const msE3 = through3(toLight(ground0.msGround), toLight(groundM.msGround), toLight(ground1.msGround));
 const apConsts = {
   A: ATMO,
   sunDir: ground0.sunDir,
   sunE: toLight(ground0.sunGround),
   msE: toLight(ground0.msGround),
+  end: { sunDir: SUN_END, sunE: sunE3, msE: msE3 },
 };
+const held = heldSun(urlParams.get('sun'));
 const curve = { ...CAMERA_CURVE };
 for (const k of ['contrast', 'saturation', 'shoulderStart', 'desaturation', 'shoulderPower']) if (Number(urlParams.get(k))) curve[k] = Number(urlParams.get(k)); // URL ?contrast= ?saturation=
 const sunLum = apConsts.sunE[0] * 0.2126 + apConsts.sunE[1] * 0.7152 + apConsts.sunE[2] * 0.0722;
-const chunkInfo = installSkyChunks(THREE, apConsts, { curve, bounce: { floor: SKY.skyFloor, wall: SKY.bounceWall * sunLum, ground: SKY.bounceGround * sunLum } });
+// what is left of the town's bounce light at the end: weaker, warmer sunlight, on fewer façades and flat along the ground
+const bounceLate = apConsts.sunE.map((e, i) => (at3(sunE3, 1)[i] / e) * (0.6 * SKY.lateWalls + 0.4 * (SUN_END[1] / SUN_START[1])));
+const chunkInfo = installSkyChunks(THREE, apConsts, { curve, bounce: { floor: SKY.skyFloor, wall: SKY.bounceWall * sunLum, ground: SKY.bounceGround * sunLum, late: bounceLate } });
 
 // ------------------------------------------------------------------ sky dome (samples the sky-view LUT)
 const SKY_VERT = /* glsl */`
@@ -128,8 +139,7 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-function toHalfRGBA(THREE_, src, w, h) {
-  const out = new Uint16Array(w * h * 4);
+function toHalfRGBA(THREE_, src, w, h, out = new Uint16Array(w * h * 4)) {
   const toHalf = THREE_.DataUtils.toHalfFloat;
   for (let i = 0; i < w * h; i++) {
     out[i * 4] = toHalf(src[i * 3]);
@@ -158,8 +168,9 @@ export default {
     const sunColor = new THREE.Color();
     const sunIlluminance = new THREE.Color();
     let sunIntensity = 1;
-    let atmo = null;
-    let lutTex = null, bgRT = null, envRT = null;
+    let atmo = null; // the sky in use (day.js mixSkies)
+    let late = 0;
+    let front = null, back = null; // two sets of { lut, bg, env }: one is shown, the other drawn anew
     let version = 0;
     let atmosphere = null;
     let horizonDisplay = [0.75, 0.8, 0.85];
@@ -209,76 +220,104 @@ export default {
     const horizonColor = new THREE.Color();
     const zenithColor = new THREE.Color();
 
-    async function bake(az = SKY.azimuth, el = SKY.elevation) {
-      const d = sunDirection(az, el);
-      sunDir.set(d.x, d.y, d.z);
-      atmo = await buildAtmosphere([d.x, d.y, d.z], { viewerAltitude: 450, yieldFn: nextTask });
-      const g = groundLighting([d.x, d.y, d.z]);
-      // sun light: colour normalised to max 1, intensity = max channel (light units)
-      const E = toLight(g.sunGround);
+    const horizonNow = new THREE.Color();
+    const pmrem = new THREE.PMREMGenerator(renderer); // kept: its shaders stay compiled
+    const envSrc = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: false });
+    const bgCam = new THREE.CubeCamera(0.1, 100, new THREE.WebGLCubeRenderTarget(4)), envCam = new THREE.CubeCamera(0.1, 100, envSrc);
+
+    function newSet() {
+      const { width, height } = atmo.skyView;
+      const lut = new THREE.DataTexture(new Uint16Array(width * height * 4), width, height, THREE.RGBAFormat, THREE.HalfFloatType);
+      lut.magFilter = lut.minFilter = THREE.LinearFilter;
+      lut.wrapS = lut.wrapT = THREE.ClampToEdgeWrapping;
+      lut.generateMipmaps = false;
+      lut.colorSpace = THREE.NoColorSpace;
+      return { lut, bg: new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType, generateMipmaps: false }), env: null };
+    }
+
+    /** Everything the sun itself says: direction, colour, shadows, haze. Cheap. */
+    function turnSun(at, jump = false) {
+      late = at;
+      sunDir.fromArray(sunAt(at));
+      const E = at3(sunE3, at); // colour normalised to max 1, intensity = max channel (light units)
       sunIntensity = Math.max(...E);
       sunColor.setRGB(E[0] / sunIntensity, E[1] / sunIntensity, E[2] / sunIntensity, THREE.LinearSRGBColorSpace);
       sunIlluminance.setRGB(E[0], E[1], E[2], THREE.LinearSRGBColorSpace);
       cascades.setLight(sunColor, sunIntensity);
-      // local ground for the environment's lower hemisphere: albedo × (sun + sky) / π
-      const sky = toLight(atmo.skyIrradiance);
-      const gr = E.map((e, c) => (SKY.groundAlbedo * (e * Math.max(0, d.y) + sky[c])) / Math.PI);
-      skyMat.uniforms.uGround.value.set(gr[0], gr[1], gr[2]);
-      // sunlit town (façades ~45 % lit at ~60° incidence, albedo ~0.4) + its share of sky
-      const bo = E.map((e, c) => (SKY.bounceAlbedo * (e * 0.45 * 0.5 + sky[c] * 0.5)) / Math.PI);
-      skyMat.uniforms.uBounce.value.set(bo[0], bo[1], bo[2]);
-      cascades.setDirection(sunDir.clone());
+      BIAS.late = 1 + (SKY.lateBias - 1) * at;
+      if (jump) cascades.setDirection(sunDir.clone()); else cascades.turn(sunDir.clone());
+      scene.fog.color.setRGB(at, at, at, THREE.LinearSRGBColorSpace); // chunks.js SKY_LATE
+    }
 
-      // sky-view LUT texture
-      const { data, width, height } = atmo.skyView;
-      lutTex?.dispose();
-      lutTex = new THREE.DataTexture(toHalfRGBA(THREE, data, width, height), width, height, THREE.RGBAFormat, THREE.HalfFloatType);
-      lutTex.magFilter = lutTex.minFilter = THREE.LinearFilter;
-      lutTex.wrapS = lutTex.wrapT = THREE.ClampToEdgeWrapping;
-      lutTex.generateMipmaps = false;
-      lutTex.colorSpace = THREE.NoColorSpace;
-      lutTex.needsUpdate = true;
-      skyMat.uniforms.uSkyView.value = lutTex;
-      skyMat.uniforms.uSunDir.value.copy(sunDir);
-      const disc = toLight(atmo.sunDiscRadiance);
-      const k = Math.min(1, SKY.discMax / Math.max(...disc));
-      skyMat.uniforms.uDiscE.value.set(disc[0] * k, disc[1] * k, disc[2] * k);
-
-      const cube = (size, withDisc) => {
-        const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
-        const cam = new THREE.CubeCamera(0.1, 100, rt);
-        skyMat.uniforms.uDisc.value = withDisc ? SKY.disc : 0;
-        skyMat.uniforms.uFlatGround.value = withDisc ? 1 : 0; // background: haze below the horizon; env: lit ground
-        cam.update(renderer, skyScene); // render targets are never tone-mapped → linear HDR
-        return rt;
+    // The pictures of the sky, in steps of at most a few ms each: the table, six sides of the background, the environment, its blurred copies, the swap
+    function* drawSky(sky) {
+      const set = (back ??= newSet()), u = skyMat.uniforms, d = sky.sunDir;
+      const E = toLight(sky.sunGround), up = toLight(sky.skyIrradiance);
+      toHalfRGBA(THREE, sky.skyView.data, sky.skyView.width, sky.skyView.height, set.lut.image.data);
+      set.lut.needsUpdate = true;
+      yield;
+      const side = (rt, cam, i, withDisc) => {
+        u.uSkyView.value = set.lut;
+        u.uSunDir.value.fromArray(d);
+        const disc = toLight(sky.sunDiscRadiance), k = Math.min(1, SKY.discMax / Math.max(...disc));
+        u.uDiscE.value.set(disc[0] * k, disc[1] * k, disc[2] * k);
+        // local ground for the environment's lower hemisphere: albedo × (sun + sky) / π
+        u.uGround.value.fromArray(E.map((e, c) => (SKY.groundAlbedo * (e * Math.max(0, d[1]) + up[c])) / Math.PI));
+        // sunlit town (façades ~45 % lit at ~60° incidence, albedo ~0.4) + its share of sky
+        u.uBounce.value.fromArray(E.map((e, c) => (SKY.bounceAlbedo * (e * 0.45 * 0.5 * (1 + (SKY.lateWalls - 1) * sky.late) + up[c] * 0.5)) / Math.PI));
+        u.uDisc.value = withDisc ? SKY.disc : 0;
+        u.uFlatGround.value = withDisc ? 1 : 0; // background: haze below the horizon; env: lit ground
+        if (cam.coordinateSystem !== renderer.coordinateSystem) { cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); }
+        cam.updateMatrixWorld();
+        const target = renderer.getRenderTarget(), tone = renderer.toneMapping;
+        renderer.toneMapping = THREE.NoToneMapping; // render targets hold linear HDR
+        renderer.setRenderTarget(rt, i);
+        renderer.render(skyScene, cam.children[i]);
+        renderer.setRenderTarget(target); renderer.toneMapping = tone;
       };
-      const newBg = cube(1024, true);
-      const envSrc = cube(256, false);
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const newEnv = pmrem.fromCubemap(envSrc.texture);
-      pmrem.dispose();
-      envSrc.dispose();
-      bgRT?.dispose(); envRT?.dispose();
-      bgRT = newBg; envRT = newEnv;
-      scene.background = bgRT.texture;
+      for (let i = 0; i < 6; i++) { side(set.bg, bgCam, i, true); yield; }
+      for (let i = 0; i < 6; i++) side(envSrc, envCam, i, false);
+      yield;
+      set.env = pmrem.fromCubemap(envSrc.texture, set.env);
+      yield;
+      back = front; front = set; atmo = sky;
+      scene.background = set.bg.texture;
       scene.backgroundIntensity = 1;
-      scene.environment = envRT.texture;
+      scene.environment = set.env.texture;
       scene.environmentIntensity = SKY.envIntensity;
-
       // representative colours (linear, light units)
-      const away = [-d.x, 0.02, -d.z];
-      const h = toLight(atmo.skyRadiance(away));
+      const h = toLight(atmo.skyRadiance([-d[0], 0.02, -d[2]]));
       horizonColor.setRGB(h[0], h[1], h[2], THREE.LinearSRGBColorSpace);
       const zz = toLight(atmo.skyRadiance([0, 1, 0]));
       zenithColor.setRGB(zz[0], zz[1], zz[2], THREE.LinearSRGBColorSpace);
-      // legacy fog colour: the side-on horizon (linear HDR — the frame is scene-referred until the OutputPass)
-      const side = toLight(atmo.skyRadiance([d.z, 0.02, -d.x]));
-      scene.fog.color.setRGB(side[0], side[1], side[2], THREE.LinearSRGBColorSpace);
-      horizonDisplay = displayColorWith(toneName, side, renderer.toneMappingExposure);
+      const beside = toLight(atmo.skyRadiance([d[2], 0.02, -d[0]])); // the horizon side-on to the sun
+      horizonNow.setRGB(beside[0], beside[1], beside[2], THREE.LinearSRGBColorSpace);
+      horizonDisplay = displayColorWith(toneName, beside, renderer.toneMappingExposure);
       version++;
     }
-    await bake();
-    dome.geometry.dispose();
+
+    // ---------------------------------------------------------------- the afternoon goes on
+    const keys = [await skyKey(held ?? 0, { viewerAltitude: 450, yieldFn: nextTask })];
+    atmo = skyAt(keys, held ?? 0);
+    turnSun(held ?? 0, true);
+    for (const _ of drawSky(atmo)); // all at once behind the loading screen
+    let ridden = 0, drawing = null, ahead = null;
+    /** Skies for the rest of the way, computed in pieces of a few ms while one rides. */
+    async function lookAhead() {
+      let t = performance.now();
+      const breathe = async () => { if (performance.now() - t > 3) { await new Promise((r) => setTimeout(r, 12)); t = performance.now(); } };
+      for (let i = 1; i < DAY.keys; i++) keys.push(await skyKey(i / (DAY.keys - 1), { viewerAltitude: 450, yieldFn: breathe, rows: 2 }));
+    }
+    function goOn(dt) {
+      if (held !== null || ctx.state !== 'ride' || !ctx.post?.hdr) return; // without the HDR target the haze shader gets its colour encoded: the sun stays
+      ahead ??= lookAhead().catch((err) => console.error('[sky] ahead', err));
+      const to = lateAfter(ridden + dt);
+      if (keys.at(-1).late < Math.min(1, to + 0.05)) return; // still computing: the sun waits
+      ridden += dt;
+      if (to - late >= SKY.turnStep || (to === 1 && late < 1)) turnSun(to);
+      if (!drawing && (late - atmo.late >= SKY.skyStep || (late === 1 && atmo.late < 1))) drawing = drawSky(skyAt(keys, late));
+      if (drawing?.next().done) drawing = null;
+    }
 
     // ---------------------------------------------------------------- quality presets
     const offQuality = events?.on?.('quality', (q) => {
@@ -318,13 +357,17 @@ export default {
         return target.setRGB(r[0], r[1], r[2], THREE.LinearSRGBColorSpace);
       },
       horizonColor, zenithColor,
+      /** How far the sun is on its way (day.js), 0 … 1. */
+      get late() { return late; },
+      /** Linear HDR colour of the horizon side-on to the sun. */
+      hazeColor: horizonNow,
       /** Display-space (tone-mapped, sRGB) side-on horizon colour, for UI / legacy display-space blending. */
       get horizonDisplay() { return horizonDisplay; },
       /** Aerial perspective between two world points → { T: Color (transmittance), L: Color (in-scatter, light units) }. */
       aerial(camPos, worldPos) {
         camArr[0] = camPos.x; camArr[1] = camPos.y; camArr[2] = camPos.z;
         wArr[0] = worldPos.x; wArr[1] = worldPos.y; wArr[2] = worldPos.z;
-        const r = aerialModel(ATMO, apConsts.sunDir, apConsts.sunE, apConsts.msE, camArr, wArr, fogParams.density);
+        const r = aerialModel(ATMO, sunDir.toArray(), at3(sunE3, late), at3(msE3, late), camArr, wArr, fogParams.density);
         return { T: new THREE.Color().setRGB(...r.T, THREE.LinearSRGBColorSpace), L: new THREE.Color().setRGB(...r.L, THREE.LinearSRGBColorSpace) };
       },
       /** Same model as the fog chunks; `color` (linear) is modified in place. */
@@ -337,17 +380,22 @@ export default {
       glsl: aerialGlsl(apConsts),
       /** GLSL: skyViewRadiance(lut, dir, sunDir, scale) — lut = skyViewTexture, scale = lightScale (vec3). */
       skyViewGlsl: SKY_VIEW_GLSL,
-      get skyViewTexture() { return lutTex; },
+      get skyViewTexture() { return front.lut; },
       /** Model → light units per channel (SUN_SCALE × white balance). */
       lightScale: new THREE.Vector3(...toLight([1, 1, 1])),
-      get envMap() { return envRT?.texture ?? null; },
+      get envMap() { return front.env?.texture ?? null; },
       get exposure() { return renderer.toneMappingExposure; },
       toneMapping: toneName,
       get version() { return version; },
       cascades,
       chunks: chunkInfo,
-      /** Re-bake the sky + environment + sun light for a new sun position (the fog chunk constants stay). */
-      async setSun(azimuthDeg, elevationDeg) { await bake(azimuthDeg, elevationDeg); },
+      /** For tools: go to a time of the afternoon at once (0 … 1), and on from there. */
+      async setLate(to) {
+        await (ahead ??= lookAhead());
+        ridden = 0; while (lateAfter(ridden) < to - 1e-4 && ridden < DAY.minutes * 60) ridden += 0.5;
+        turnSun(to, true); drawing = null;
+        for (const _ of drawSky(skyAt(keys, to)));
+      },
       helpers: { skyViewV, azimuthFromSun },
     };
     ctx.atmosphere = atmosphere;
@@ -356,8 +404,8 @@ export default {
     const frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
     const inst = {
       sun, sunDir, atmosphere, cascades,
-      fogColor: scene.fog.color,
-      update() {
+      update(dt = 0) {
+        goOn(dt);
         const cam = ctx.camera;
         cam.updateMatrixWorld();
         choosePieces(frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), THREE.WebGLCoordinateSystem, renderer.capabilities?.reversedDepthBuffer), ctx.state === 'ride' || ctx.state === 'paused');
@@ -369,9 +417,10 @@ export default {
       dispose() {
         offQuality?.(); offLoaded?.();
         scene.remove(root);
-        if (scene.background === bgRT?.texture) scene.background = null;
-        if (scene.environment === envRT?.texture) scene.environment = null;
-        bgRT?.dispose(); envRT?.dispose(); lutTex?.dispose(); skyMat.dispose();
+        if (scene.background === front?.bg.texture) scene.background = null;
+        if (scene.environment === front?.env.texture) scene.environment = null;
+        for (const x of [front, back]) { x?.bg.dispose(); x?.env?.dispose(); x?.lut.dispose(); }
+        envSrc.dispose(); bgCam.renderTarget.dispose(); pmrem.dispose(); dome.geometry.dispose(); skyMat.dispose();
         cascades.dispose();
         if (ctx.sun === sun) ctx.sun = null;
         if (ctx.atmosphere === atmosphere) ctx.atmosphere = null;

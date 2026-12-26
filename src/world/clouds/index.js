@@ -22,6 +22,7 @@ export default {
       uFade: { value: 0 },
       uHaze: { value: 2.7e-6 },
       uSunDir: { value: new THREE.Vector3(-0.709, 0.5, 0.497) },
+      uLate: { value: 0 },
       uSunCol: { value: new THREE.Vector3(4.6, 3.6, 2.6) },
       uSkyCol: { value: new THREE.Vector3(0.4, 0.5, 0.65) },
     };
@@ -75,9 +76,10 @@ export default {
       }
       if (!atmo) return;
       uniforms.uHaze.value = atmo.fog?.density ?? uniforms.uHaze.value;
+      uniforms.uSunDir.value.copy(atmo.sunDir); // moves on without steps: the picture of the clouds turns with it
+      uniforms.uLate.value = atmo.late ?? 0;
       if (atmo.version === version) return;
       version = atmo.version;
-      uniforms.uSunDir.value.copy(atmo.sunDir);
       const I = atmo.sunIlluminance;
       uniforms.uSunCol.value.set(I.r, I.g, I.b);
       // mean radiance of the sky dome

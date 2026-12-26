@@ -17,7 +17,7 @@ const REFRESH = [1, 8, 16]; // max frames between re-renders per cascade
 const RIDE_MIN = [1, 1, 8], AERIAL_MIN = [1, 2, 8], LAG = 0.05;
 const qp = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 /** Shadow bias in shadow-map texels (URL ?nbias= ?dbias= for tuning). */
-export const BIAS = { normal: Number(qp.get('nbias')) || 1.5, depth: Number(qp.get('dbias')) || 1.2 };
+export const BIAS = { late: 1, normal: Number(qp.get('nbias')) || 1.5, depth: Number(qp.get('dbias')) || 1.2 };
 const RADIUS = [2.0, 1.6, 1.2]; // PCF radius (texels): soft near, the texel size softens the far ones anyway
 
 export function createCascades(ctx, { root, dir, color, intensity, mapSize = 2048 }) {
@@ -88,7 +88,7 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
     }
     const texel = (2 * half) / l.shadow.mapSize.x;
     // normal offset ~1 texel kills acne on sun-grazing walls; depth bias tiny (no peter-panning)
-    l.shadow.normalBias = texel * BIAS.normal;
+    l.shadow.normalBias = texel * BIAS.normal * BIAS.late; // late: index.js, for a low sun
     l.shadow.bias = -(texel * BIAS.depth) / (sc.far - sc.near);
     l.shadow.radius = RADIUS[k] ?? 1;
     l.shadow.needsUpdate = true;
@@ -136,6 +136,12 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
     for (const l of lights) { l.color.copy(col); l.intensity = inten; }
   }
 
+  /** The sun moved a little: every map follows when it is drawn anew anyway (the nearest at once), a few centimetres late at most. */
+  function turn(d) {
+    dir = d;
+    Object.assign(basis, lightBasis(d));
+  }
+
   function setDirection(d) {
     dir = d;
     Object.assign(basis, lightBasis(d));
@@ -158,6 +164,7 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
     },
     setLight,
     setDirection,
+    turn,
     get enabled() { return enabled; },
     get proxyMode() { return proxyMode; },
     stats: () => state.map((s, k) => ({ half: s.half, since: s.since, texel: s.half > 0 ? (2 * s.half) / lights[k].shadow.mapSize.x : null })),

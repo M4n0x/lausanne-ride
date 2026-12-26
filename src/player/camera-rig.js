@@ -7,15 +7,19 @@
 //               of walls/buildings (collision.raycast from the bike toward the camera), kept above the
 //               ground and above terrain between bike and camera.
 //   'first'     rider's eyes (model.getEye(), head hidden via model.setFirstPerson), bar + hands in view.
+//   'helmet'    a camera on the helmet: the same place, turned up to the road, with a little shake. `lens` tells the post
+//               chain how much of its bent lens and its shutter to show (src/render/post.js).
 //   'cinematic' slow orbit/drift around the rider with the same collision handling.
-// Holding the mouse button on the picture and dragging looks around in all three (look.js); riding on, the view drifts back.
+// Holding the mouse button on the picture and dragging looks around in all four (look.js); riding on, the view drifts back.
 // Mode changes blend position/orientation/FOV over ~0.8 s. snap(state) jumps instantly.
 
 import { createLook } from './look.js';
 import { t as words } from '../lang/index.js';
 
-export const MODES = ['chase', 'first', 'cinematic'];
-const LABEL = { chase: 'cam.chase', first: 'cam.first', cinematic: 'cam.cinematic' };
+export const MODES = ['chase', 'first', 'helmet', 'cinematic'];
+const LABEL = { chase: 'cam.chase', first: 'cam.first', helmet: 'cam.helmet', cinematic: 'cam.cinematic' };
+const onHead = (mode) => mode === 'first' || mode === 'helmet';
+const HELMET_UP = 0.2, HELMET_WIDE = 12; // rad, ° against the rider's own eyes: up to the road, the bar still at the lower edge of the bent lens
 // Thin / low occluders: no pull-in along the ray (trunks, lamp posts, benches, 1 m railings). The camera
 // is still pushed out of them if it ends up inside one (pushOut).
 const SOFT_KINDS = new Set(['tree', 'prop', 'railing']);
@@ -41,6 +45,7 @@ export function createCameraRig(ctx) {
   const from = pose();                   // frozen pose at the start of a transition (blended toward the live one)
   let mode = 'chase';
   let blend = 1;                         // 0 → 1 during a transition
+  let lens = 0;                          // 0 → 1: the helmet camera's
   let initialized = false;
   const look = createLook();
 
@@ -414,11 +419,24 @@ export function createCameraRig(ctx) {
     FP.pos.set(bx + fp.ox, fp.height, bz + fp.oz);
     const rollT = -fin(state.lean) * 0.55;
     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
-    eul.set(clamp(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - (model?.rider?.on ? 0.68 : 0.64) - 0.2 * pu + look.pitch, -1.3, 1.2),
+    eul.set(clamp(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - (model?.rider?.on ? 0.68 : 0.64) - 0.2 * pu + (mode === 'helmet' ? HELMET_UP : 0) + look.pitch, -1.3, 1.2),
       -h - clamp(fin(state.steer), -1, 1) * 0.12 - 0.3 * pu - look.yaw, fp.roll * Math.cos(look.yaw), 'YXZ');
     FP.quat.setFromEuler(eul);
-    FP.fov = baseFov + 30; // wide enough to see the bar, hands and the front wheel below it
+    if (mode === 'helmet') shake(FP.quat, dt, state);
+    FP.fov = baseFov + 30 + (mode === 'helmet' ? HELMET_WIDE : 0); // wide enough to see the bar, hands and the front wheel below it
     return FP;
+  }
+
+  // a head is never quite still, and a rough road less so
+  const calm = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const shakeE = new THREE.Euler(), shakeQ = new THREE.Quaternion();
+  let shakeT = 0;
+  function shake(quat, dt, state) {
+    if (calm) return;
+    shakeT += dt;
+    const v = Math.min(1, Math.abs(fin(state.speed)) / 7), n = (f, p) => Math.sin(shakeT * f + p) * 0.6 + Math.sin(shakeT * f * 1.73 + p * 2.1) * 0.4;
+    shakeE.set(n(1.3, 0) * 0.004 + (n(23, 1) * 0.0022 + n(9, 4) * 0.004) * v, n(0.9, 2) * 0.005 + n(5.5, 3) * 0.004 * v, n(1.1, 5) * 0.006 + n(6.1, 6) * 0.007 * v);
+    quat.multiply(shakeQ.setFromEuler(shakeE));
   }
 
   // ------------------------------------------------------------------ cinematic
@@ -470,7 +488,7 @@ export function createCameraRig(ctx) {
     return lookPose(cin.pos, cLook, baseFov - 12, CP);
   }
 
-  const STEP = { chase: chaseStep, first: firstStep, cinematic: cinStep };
+  const STEP = { chase: chaseStep, first: firstStep, helmet: firstStep, cinematic: cinStep };
 
   function apply(p) {
     camera.position.copy(p.pos);
@@ -507,13 +525,13 @@ export function createCameraRig(ctx) {
   function setMode(m) {
     if (!MODES.includes(m) || m === mode) return;
     from.pos.copy(out.pos); from.quat.copy(out.quat); from.fov = out.fov;
-    leaving = mode === 'first';
+    leaving = onHead(mode);
     mode = m;
     blend = initialized ? 0 : 1;
     // re-seed the new mode's smoothing (it starts from its own target; the blend hides the jump)
     chase.ok = mode === 'chase' ? false : chase.ok;
     cin.ok = mode === 'cinematic' ? false : cin.ok;
-    fp.ok = mode === 'first' ? false : fp.ok;
+    fp.ok = onHead(mode) ? false : fp.ok;
     look.reset();
     ctx.events?.emit?.('toast', { text: words(LABEL[mode]), ms: 1200 });
   }
@@ -525,8 +543,8 @@ export function createCameraRig(ctx) {
     look.reset();
     const p = STEP[mode](0, state, true);
     out.pos.copy(p.pos); out.quat.copy(p.quat); out.fov = p.fov;
-    blend = 1;
-    setFirst(mode === 'first');
+    blend = 1; lens = mode === 'helmet' ? 1 : 0;
+    setFirst(onHead(mode));
     initialized = true;
     apply(out);
   }
@@ -537,8 +555,9 @@ export function createCameraRig(ctx) {
     FOOT.x = state.x; FOOT.y = fin(state.y); FOOT.z = state.z;
     if (!initialized) { snap(state); return; }
     // teleport / respawn without snap(): jump
-    if (mode !== 'first' && out.pos.distanceToSquared(tmp.set(state.x, fin(state.y), state.z)) > 70 * 70) { snap(state); return; }
-    look.update(dt, fin(state.speed), { first: mode === 'first' });
+    if (!onHead(mode) && out.pos.distanceToSquared(tmp.set(state.x, fin(state.y), state.z)) > 70 * 70) { snap(state); return; }
+    look.update(dt, fin(state.speed), { first: onHead(mode) });
+    lens = clamp(lens + (mode === 'helmet' ? 1 : -1) * dt / 0.8, 0, 1);
     const p = STEP[mode](dt, state, false);
     if (blend < 1) {
       blend = Math.min(1, blend + dt / 0.8);
@@ -548,12 +567,12 @@ export function createCameraRig(ctx) {
       out.fov = from.fov + (p.fov - from.fov) * e;
       // a straight blend may cut through ground: keep it above
       const gy = groundY(out.pos.x, out.pos.z, out.pos.y + 1) + 0.3;
-      if (mode !== 'first' && out.pos.y < gy) out.pos.y = gy;
+      if (!onHead(mode) && out.pos.y < gy) out.pos.y = gy;
     } else {
       out.pos.copy(p.pos); out.quat.copy(p.quat); out.fov = p.fov;
     }
     settle(dt);
-    setFirst(blend < 1 ? (mode === 'first' || leaving) && inHead() : mode === 'first');
+    setFirst(blend < 1 ? (onHead(mode) || leaving) && inHead() : onHead(mode));
     apply(out);
   }
 
@@ -600,6 +619,8 @@ export function createCameraRig(ctx) {
     look,
     /** The camera is in the rider's head (which is hidden). */
     get inHead() { return own; },
+    /** How much of the helmet camera's lens shows, 0 … 1. */
+    get lens() { return ease(lens); },
     update,
     snap,
     setMode,

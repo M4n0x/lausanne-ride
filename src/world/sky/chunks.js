@@ -10,7 +10,7 @@
 // the material) or into a post-processing target (linear, OutputPass tone maps). Shaders that include
 // fog_fragment without tonemapping_fragment (custom ShaderMaterials) get the haze on their output colour.
 // `scene.fog` must stay a THREE.FogExp2: its `density` is the lake-haze extinction at the water (1/m) and is
-// read at runtime; its colour is the display-space horizon colour (legacy consumers).
+// read at runtime; its colour carries the time of day (sunGlsl).
 //
 // Cascaded sun — the sky layer adds SKY_CASCADES DirectionalLights with identical colour/direction and nested
 // shadow boxes. lights_fragment_begin treats them as ONE sun: per fragment the finest cascade whose box contains
@@ -24,6 +24,25 @@ const f = (x) => {
   return s.includes('.') || s.includes('e') ? s : `${s}.0`;
 };
 const vec3 = (a) => `vec3(${f(a[0])}, ${f(a[1])}, ${f(a[2])})`;
+
+/** GLSL of a value along the sun's way: c0 + late·(c1 + late·c2). */
+const along = (c) => `${vec3(c[0])} + SKY_LATE * ( ${vec3(c[1])} + SKY_LATE * ${vec3(c[2])} )`;
+
+/**
+ * The sun moves (day.js). Where it stands (SKY_LATE, 0 … 1) comes with the fog: `scene.fog.color.r`, the one uniform every material with fog gets anew
+ * each frame. Nothing here used that colour (the haze is computed); who wants the horizon's colour reads ctx.atmosphere.hazeColor.
+ * `c.end` = { sunDir, sunE: [c0, c1, c2], msE: [c0, c1, c2] } (day.js through3); without it the sun stands still.
+ */
+const sunGlsl = (c) => (c.end ? /* glsl */`
+#ifndef SKY_LATE
+#define SKY_LATE 0.0
+#endif
+#define SKY_SUN_DIR normalize( mix( ${vec3(c.sunDir)}, ${vec3(c.end.sunDir)}, SKY_LATE ) )
+#define SKY_SUN_E ( ${along(c.end.sunE)} )
+#define SKY_MS_E ( ${along(c.end.msE)} )` : /* glsl */`
+const vec3 SKY_SUN_DIR = ${vec3(c.sunDir)};
+const vec3 SKY_SUN_E = ${vec3(c.sunE)};
+const vec3 SKY_MS_E = ${vec3(c.msE)};`);
 
 /**
  * GLSL of the aerial-perspective model. `c` = { sunDir, sunE (light units), msE (light units), A (ATMO) }.
@@ -43,9 +62,7 @@ const float SKY_HH = ${f(A.lakeHazeH)};
 const float SKY_H0 = ${f(A.lakeHazeBase)};
 const float SKY_HALB = ${f(A.lakeHazeAlbedo)};
 const float SKY_HAZE_DEFAULT = ${f(A.lakeHaze)};
-const vec3 SKY_SUN_DIR = ${vec3(c.sunDir)};
-const vec3 SKY_SUN_E = ${vec3(c.sunE)};
-const vec3 SKY_MS_E = ${vec3(c.msE)};
+${sunGlsl(c)}
 float skyLayer( float h0, float h1, float d, float H, float base ) {
   float lo = min( h0, h1 ), hi = max( h0, h1 );
   float x = ( hi - lo ) / H;
@@ -96,7 +113,8 @@ const FOG_VERTEX = /* glsl */`
 function fogParsFragment(c) {
   return /* glsl */`
 #ifdef USE_FOG
-	uniform vec3 fogColor;
+	uniform vec3 fogColor; // r: how late it is
+	#define SKY_LATE fogColor.r
 	varying float vFogDepth;
 	varying vec3 vFogRay;
 	#ifdef FOG_EXP2
@@ -224,6 +242,7 @@ let installed = null;
  *   + sunlight bounced off the ground (walls, soffits) and off the façades around (streets): warm-neutral. That is why
  *     a shaded wall stays neutral next to a blue road.
  * `bounce` = { floor, wall, ground }: skylight left where no sky is visible; light of the sunlit town in light units.
+ * `bounce.late`: the share of it left at the end of the afternoon (per channel).
  * Fitted to sun/shade pairs measured in 20 photos of Lausanne (w15). Returns null when three's chunk changed shape.
  */
 export function cityAmbient(original, bounce) {
@@ -233,14 +252,16 @@ export function cityAmbient(original, bounce) {
 			#if defined( STANDARD ) && defined( USE_FOG )
 			vec3 skyN = inverseTransformDirection( geometryNormal, viewMatrix );
 			float skyV = skyVisibility( cameraPosition + vFogRay, skyN );
+			vec3 skyDim = mix( vec3( 1.0 ), ${vec3(bounce.late ?? [1, 1, 1])}, SKY_LATE ); // a low sun lights less of the town, and warmer
 			#else
 			vec3 skyN = vec3( 0.0, 1.0, 0.0 );
 			float skyV = 1.0;
+			vec3 skyDim = vec3( 1.0 );
 			#endif
 			skyOpen = mix( 0.35, 1.0, skyV );
 			float skyWalls = ( 1.0 - skyV ) * mix( 0.3, 1.0, skyV ); // façades around: none on a wide square, unlit in an alley
 			float skyFloor = ( 0.5 - 0.5 * skyN.y ) * mix( 0.45, 1.0, skyV ); // the ground, as walls and soffits see it
-			irradiance += skyIblIrr * mix( ${f(bounce.floor)}, 1.0, skyV ) + ( ${f(bounce.wall)} * skyWalls + ${f(bounce.ground)} * skyFloor ) * vec3( ${BOUNCE_TINT.map(f).join(', ')} );`);
+			irradiance += skyIblIrr * mix( ${f(bounce.floor)}, 1.0, skyV ) + ( ${f(bounce.wall)} * skyWalls + ${f(bounce.ground)} * skyFloor ) * vec3( ${BOUNCE_TINT.map(f).join(', ')} ) * skyDim;`);
 }
 
 /** Colour of the town's bounce light (luminance 1): sunlight off molasse, limestone and cream plaster. */

@@ -265,7 +265,8 @@ void main() {
         uniforms.uSkyScale.value.copy(atmo.lightScale);
         uniforms.uHasSky.value = 1;
       } else uniforms.uHasSky.value = 0;
-      if (scene.fog?.color) uniforms.uSkyHorizon.value.copy(scene.fog.color);
+      if (atmo?.hazeColor) uniforms.uSkyHorizon.value.copy(atmo.hazeColor);
+      else if (scene.fog?.color) uniforms.uSkyHorizon.value.copy(scene.fog.color);
       else if (scene.background?.isColor) uniforms.uSkyHorizon.value.copy(scene.background);
       if (scene.background?.isColor) {
         uniforms.uSkyZenith.value.copy(scene.background).multiplyScalar(0.78);
