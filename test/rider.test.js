@@ -203,6 +203,70 @@ test('rider: first person looks out of the person\'s own eyes', () => {
   o.m.dispose();
 });
 
+/** The camera with a rider on the bike; ride(state, s) goes on for s seconds, at 60 pictures a second */
+function eyes(mode, state = {}) {
+  const o = rider({ ...RIDE, ...state }), camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1e4), toasts = [];
+  const st = { ...RIDE, x: 0, y: 0, z: 0, heading: 0, pitch: 0, lean: 0, steer: 0, ...state };
+  const rig = createCameraRig({ THREE, camera, scene: new THREE.Scene(), view: { mode }, player: { model: o.m }, heightfield: { getHeight: () => 0 }, events: { emit: (n, e) => toasts.push(n, e), on() {} }, state: 'ride' });
+  const place = () => { o.m.object3D.position.set(st.x, st.y, st.z); o.m.object3D.rotation.y = -st.heading; o.m.object3D.updateMatrixWorld(true); };
+  const ride = (seconds, each = () => {}) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) { st.x += Math.sin(st.heading) * st.speed / 60; st.z -= Math.cos(st.heading) * st.speed / 60; o.run(st, 1); place(); rig.update(1 / 60, st); each(i / 60); }
+  };
+  place(); const v = new THREE.Vector3(), deg = 180 / Math.PI;
+  return { o, st, rig, camera, toasts, ride,
+    roll: () => Math.asin(camera.matrixWorld.elements[1]) * deg, up: () => -Math.asin(camera.matrixWorld.elements[9]) * deg,
+    aside: () => { camera.getWorldDirection(v); return Math.atan2(v.x, -v.z) * deg - st.heading * deg; },
+    bar: () => o.m.getBar(new THREE.Vector3()).project(camera), eye: () => camera.position.distanceTo(o.m.getEye(v)), behind: () => (camera.position.z - st.z) };
+}
+
+/** The elbows, where the sleeves of one's own arms end: never up in the picture. */
+function sleeves(e, what) {
+  for (const n of ['L Forearm', 'R Forearm']) {
+    const q = e.o.S.p[I[n]].clone().applyMatrix4(e.o.m.object3D.getObjectByName('rider-body').parent.matrixWorld), front = q.clone().applyMatrix4(e.camera.matrixWorldInverse).z < -0.05;
+    q.project(e.camera); assert.ok(!front || q.y < -0.7 || Math.abs(q.x) > 1, `${what}: ${n} at ${q.x.toFixed(2)}, ${q.y.toFixed(2)}`);
+  }
+}
+
+test('first person: in a turn the horizon stays almost level and the bar stays in the picture', () => {
+  for (const lean of [0.57, -0.57, 0.3]) {
+    const e = eyes('first', { speed: 5, lean, steer: Math.sign(lean) * 0.6 }); e.rig.snap(e.st); e.ride(1.5);
+    assert.ok(Math.abs(e.roll()) < 4.5, `leaning ${lean}: the horizon at ${e.roll().toFixed(1)}°`);
+    const b = e.bar(); assert.ok(Math.abs(b.x) < 0.2 && b.y > -1 && b.y < -0.4, `leaning ${lean}: the bar at ${b.x.toFixed(2)}, ${b.y.toFixed(2)}`);
+    sleeves(e, `leaning ${lean}`);
+    e.o.m.dispose();
+  }
+});
+
+test('first person: walking the bike uphill one looks up the street, not at the ground', () => {
+  const e = eyes('first', { speed: 1.2, pitch: 0.12, pushing: true, pedalling: false }); e.rig.snap(e.st); e.ride(1.5);
+  assert.ok(e.up() > -7 && e.up() < 8, `${e.up().toFixed(1)}° up`); assert.ok(Math.abs(e.aside()) < 9, `${e.aside().toFixed(1)}° off the street`);
+  sleeves(e, 'walking');
+  e.o.m.dispose();
+});
+
+test('the opening flight lands behind the rider, then the view glides into their eyes', () => {
+  const e = eyes('first', { speed: 0, stopTimer: 5 });
+  e.rig.arrive(); e.rig.snap(e.st);
+  assert.ok(e.behind() > 2 && !e.rig.inHead, 'behind the rider'); e.ride(3); assert.ok(e.behind() > 2, 'time to see them');
+  let was = e.camera.position.clone(), most = 0;
+  e.ride(3, () => { most = Math.max(most, e.camera.position.distanceTo(was)); was = e.camera.position.clone(); });
+  assert.ok(e.rig.inHead && e.rig.mode === 'first' && e.eye() < 0.45, `${e.eye().toFixed(2)} m from the eyes`);
+  assert.ok(most < 0.12, `a step of ${most.toFixed(2)} m`); assert.deepEqual(e.toasts, []);
+  e.o.m.dispose();
+});
+
+test('the opening: whoever rides off is in the saddle at once; who rides behind the bike stays there', () => {
+  const e = eyes('first', { speed: 0 }); e.rig.arrive(); e.rig.snap(e.st); e.ride(0.5); e.st.speed = 4; e.ride(2.4);
+  assert.ok(e.rig.inHead, 'in the saddle'); e.o.m.dispose();
+  const c = eyes('chase', { speed: 0 }); c.rig.arrive(); c.rig.snap(c.st); c.ride(7); assert.equal(c.rig.mode, 'chase'); assert.ok(c.behind() > 2); c.o.m.dispose();
+});
+
+test('changing the view while riding, the camera comes along and does not stay behind', () => {
+  const e = eyes('chase', { speed: 8 }); e.rig.snap(e.st); e.ride(2); const far = e.behind(); let most = 0;
+  for (const to of ['first', 'chase']) { e.rig.setMode(to); e.ride(1, () => { most = Math.max(most, e.behind()); }); }
+  assert.ok(most < far + 0.6, `${most.toFixed(1)} m behind instead of ${far.toFixed(1)}`); e.o.m.dispose();
+});
+
 test('rider: feet stay on the pedals all the way round, legs neither overstretched nor locked', () => {
   const o = rider(RIDE), J = I;
   for (let i = 0; i < 24; i++) {

@@ -4,7 +4,7 @@
 //     { update(dt) -> true when finished, skip(), dispose(), focus: THREE.Vector3, seek(t), duration }
 //
 // Lake south of Ouchy → château d'Ouchy & harbour → Avenue d'Ouchy → Gare → Flon / Grand-Pont →
-// orbit of the cathedral spire → swoop down behind the bike onto the chase-camera pose.
+// orbit of the cathedral spire → swoop down behind the bike onto the chase-camera pose (from there the camera rig takes over).
 // The path itself (spline, timing, clearance) lives in ./path.js (pure, unit-tested in Node).
 // Skip: Space / Enter / Escape / click → 1 s ease to the landing pose. Listeners are removed when done.
 import { buildFlyoverPath, crownsFromColliders, crownsFromTrees } from './path.js';
@@ -23,6 +23,7 @@ function rigPose(ctx) {
   const rig = ctx.player?.cameraRig;
   const st = ctx.player?.renderState;
   if (!rig?.snap || !st) return null;
+  rig.arrive?.(); // one sees the rider before one rides
   const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), fov0 = camera.fov;
   try {
     rig.snap(st);

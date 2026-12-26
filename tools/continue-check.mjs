@@ -48,7 +48,7 @@ const CASES = {
     await ride(p); check('in the lake: from the start', near(await at(p), OUCHY, 3), JSON.stringify(await at(p)));
   },
   async silent() {
-    const { p } = await open({ [RIDE]: { x: -51.6, y: 489.27, z: -825, heading: 0.15, greeted: [] }, 'ca-monte:noelie': { voice: false } }); await ride(p); await p.waitForTimeout(3500);
+    const { p } = await open({ [RIDE]: { x: -51.6, y: 489.27, z: -825, heading: 0.15, greeted: [] }, 'ca-monte:noelie': { voice: false } }); await ride(p); await p.waitForTimeout(3500); await until(p, () => !document.querySelector('.toast'), null, 2500); // the name of the station beside it
     const v = await p.evaluate(() => ({ words: document.querySelector('.noelie').matches('.is-in'), toast: document.querySelector('.toast')?.textContent ?? '', held: window.__game.ctx.player.held?.() === true })), a = await at(p);
     check('her voice off: on the bike, in silence', !v.words && !v.toast && !v.held && near(a, [-51.6, -825], 1), JSON.stringify({ ...v, ...a }));
   },

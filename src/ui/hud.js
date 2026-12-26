@@ -271,6 +271,8 @@ export function createHud(ctx) {
     const free = !ctx.layers?.noelie?.greeting?.(); // while she asks for the bell, no other key
     toggle(prompt, 'is-in', atPost && free);
     toggle(keysHint, 'is-in', ctx.time < keysHintUntil && !atPost && free);
+    // that there is another view, once: after the first words and keys, and not in the middle of a story
+    if (ctx.view && !ctx.view.known && ctx.state === 'ride' && ctx.time > keysHintUntil + 1 && free && !atPost && !ctx.layers?.noelie?.telling?.()) { ctx.view.told(); toast(t('cam.other'), 6500); }
   }
 
   const hud = {

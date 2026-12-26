@@ -25,12 +25,19 @@ const view = () => p.evaluate(() => {
 const SPOTS = [['Ouchy', -402, 806, 1.57], ['Saint-François', -30.1, -582.2, 1.75], ['Rue de Bourg, down', 36, -658, -1.52], ['Louis-Agassiz, up', -174, -450, 0.358]];
 for (const [name, x, z, h] of SPOTS) {
   const file = name.replace(/\W+/g, '-'); await p.evaluate(([a, b, c]) => window.__game.teleport(a, b, c), [x, z, h]); await p.waitForTimeout(2500);
-  if (name === 'Saint-François') console.log('chase:', await frames());
-  await p.keyboard.press('KeyC'); await p.waitForTimeout(1300); if (name === 'Saint-François') console.log('first:', await frames());
+  if (name === 'Saint-François') { // C: behind the rider, the cinema, and back
+    console.log('first:', await frames()); await p.keyboard.press('KeyC'); await p.waitForTimeout(1300); console.log('chase:', await frames()); await p.keyboard.press('KeyC'); await p.keyboard.press('KeyC'); await p.waitForTimeout(1300);
+  }
   for (const how of ['standing', 'riding']) {
     if (how === 'riding') { await p.keyboard.down('w'); await p.waitForTimeout(1600); }
-    const v = await view(); check(`${name}, ${how}`, v.horizon > 0.3 && v.horizon < 0.52 && (v.walking || (v.bar > 0.7 && v.bar < 0.97)), JSON.stringify(v)); await shot(`${file}-${how}`);
+    const v = await view(); check(`${name}, ${how}`, v.horizon > 0.3 && v.horizon < (v.walking ? 0.57 : 0.52) && (v.walking || (v.bar > 0.7 && v.bar < 0.97)), JSON.stringify(v)); await shot(`${file}-${how}`);
   }
-  await p.keyboard.up('w'); await p.keyboard.press('KeyC'); await p.keyboard.press('KeyC');
+  await p.keyboard.up('w');
+}
+// a sharp turn: the horizon stays almost level, the bar in the picture
+for (const key of ['a', 'd']) {
+  await p.evaluate(() => window.__game.teleport(-30.1, -582.2, 1.75)); await p.waitForTimeout(700); await p.keyboard.down('w'); await p.waitForTimeout(2600); await p.keyboard.down(key); await p.waitForTimeout(600);
+  const v = await p.evaluate(() => { const { camera, player } = window.__game.ctx, b = player.model.getBar().project(camera); return { lean: Math.round(player.state.lean * 57.3), horizon: +(Math.asin(camera.matrixWorld.elements[1]) * 57.3).toFixed(1), bar: [+b.x.toFixed(2), +b.y.toFixed(2)] }; });
+  check(`turning, ${key}`, Math.abs(v.lean) > 15 && Math.abs(v.horizon) < 4.5 && Math.abs(v.bar[0]) < 0.25 && v.bar[1] > -1 && v.bar[1] < -0.4, JSON.stringify(v)); await shot(`turn-${key}`); await p.keyboard.up(key); await p.keyboard.up('w');
 }
 console.log(bad ? `${bad} wrong` : 'all ok'); await browser.close(); process.exit(bad ? 1 : 0);

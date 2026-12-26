@@ -45,7 +45,7 @@ await page.keyboard.press('KeyB'); await wait(200); check('first ride: the bell 
 await drag(200, 0); await wait(500); v = await see(); check('look: right', v.yaw > 0.8 && v.yaw < 1, `${v.yaw}`);
 await wait(2500); v = await see(); check('look: standing, it stays', v.yaw > 0.8, `${v.yaw}`); await shot('look');
 await page.keyboard.down('KeyW'); const back = await until(() => window.__game.ctx.player.cameraRig.look.yaw === 0, null, 12000); await page.keyboard.up('KeyW'); check('look: riding, it drifts back to the road', back);
-for (const m of ['first', 'cinematic', 'chase']) { await page.keyboard.press('KeyC'); await wait(250); v = await see(); check(`camera message: ${m}`, v.toast.includes(t(`cam.${m}`)), v.toast); }
+for (const m of ['chase', 'cinematic', 'first']) { await page.keyboard.press('KeyC'); await wait(250); v = await see(); check(`camera message: ${m}`, v.toast.includes(t(`cam.${m}`)), v.toast); }
 
 // ---- a hit makes a knock
 await page.evaluate(() => window.__game.teleport(108, -906, 1.6)); await wait(500);
@@ -57,7 +57,7 @@ await page.evaluate(() => window.__game.teleport(108, -906, 1.6)); await wait(50
 await page.evaluate(() => { const { ctx } = window.__game; window.__game.teleport(108, -906, 4.7); ctx.player.cameraRig.look.knows = false; }); await wait(600);
 await page.evaluate(() => window.__game.ctx.layers.noelie.say('cathedrale'));
 check('tower: how to look up', await until((s) => { const e = document.querySelector('.noelie-up'); return e.checkVisibility() && e.textContent === s; }, t('her.up'), 15000), (await see()).up); await wait(500); await shot('up');
-const [dx, dy] = await page.evaluate(() => { const g = window.__game.ctx.layers.people.crowd, s = window.__game.ctx.player.state, a = Math.atan2(g.x[600] - s.x, -(g.z[600] - s.z)) - s.heading; return [Math.atan2(Math.sin(a), Math.cos(a)) / 0.0045, -Math.atan2(g.y[600] - s.y, Math.hypot(g.x[600] - s.x, g.z[600] - s.z) + 5) / 0.0045]; });
+const [dx, dy] = await page.evaluate(() => { const { layers, camera: { position: c, matrixWorld: { elements: e } } } = window.__game.ctx, g = layers.people.crowd, a = Math.atan2(g.x[600] - c.x, -(g.z[600] - c.z)) - Math.atan2(-e[8], e[10]); return [Math.atan2(Math.sin(a), Math.cos(a)) / 0.0045, -(Math.atan2(g.y[600] + 1.35 - c.y, Math.hypot(g.x[600] - c.x, g.z[600] - c.z)) - Math.asin(-e[9])) / 0.0045]; });
 await drag(dx, dy); await wait(3000); v = await see();
 check('tower: the bar goes', !v.up, v.up); check('tower: the view settles on her', v.focus && v.gaze > 0.9 && v.fov < 25, JSON.stringify(v)); check('tower: she waves while she tells', v.wave > 0.9, `${v.wave}`); await shot('tower');
 

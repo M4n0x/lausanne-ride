@@ -131,7 +131,7 @@ export function createBikeModel(THREE) {
   const ARM = [B.upperL, B.foreL, B.handL, B.upperR, B.foreR, B.handR];
   const armQ = { ok: false, lag: false, q: ARM.map(() => new THREE.Quaternion()) };
   const FP_HIDE = [B.head, B.torso]; // keep elbow blends at full scale
-  const anim = { effort: 0, brake: 0, pull: 0, foot: 0, footT: 0, push: 0, walk: 0, walkAmp: 0, prevSpeed: null, look: 0, fp: false, t: 0 };
+  const anim = { effort: 0, brake: 0, pull: 0, foot: 0, footT: 0, push: 0, walk: 0, walkAmp: 0, prevSpeed: null, look: 0, fp: false, own: 0, t: 0 };
   const hipJ = [V(), V()], ankle = [V(), V()], knee = V(), pedal = V(), sho = V(), elbow = V(), wrist = V(), gnd = V();
   const hip = V(), pushHip = V(), walkAnk = V(), gC = V(), gA = V();
   const kneeHint = [V(-0.12, 0.25, -1), V(0.12, 0.25, -1)];
@@ -269,7 +269,10 @@ export function createBikeModel(THREE) {
     RS.p += (RS.dp - RS.p) * kl;
     pitchG.rotation.x = pitch + RS.p - 0.025 * BR;
     pitchG.position.y = RS.lift;
-    leanG.rotation.z = (-clamp(fin(state.lean), -0.7, 0.7) + tilt) * RI;
+    // Through the rider's eyes the horizon stays level (camera-rig.js) and the bike tips over under them: a third of it is plenty, else
+    // the outer arm comes up into the picture.
+    anim.own += ((anim.fp ? 1 : 0) - anim.own) * k(6);
+    leanG.rotation.z = (-clamp(fin(state.lean), -0.7, 0.7) * (1 - 0.68 * anim.own) + tilt) * RI;
 
     setBone(B.frame, m4.identity());
     const delta = steer * 0.6 / (1 + (speed / 6) ** 2);
@@ -1739,6 +1742,8 @@ export function createBikeModel(THREE) {
       if (rider.on) return leanG.localToWorld(riderPose.eye(out)); // the person's own eyes
       return leanG.localToWorld(out.set(0, 0.15, -0.01).applyQuaternion(head.quaternion).add(head.position));
     },
+    /** The middle of the handlebar, where the bike leans to. */
+    getBar(out = new THREE.Vector3()) { leanG.updateWorldMatrix(true, false); return leanG.localToWorld(out.copy(STEM)); },
     setFirstPerson(v) { rider.setFirstPerson(!!v); anim.fp = !!v; for (const b of FP_HIDE) bones[b].scale.setScalar(anim.fp ? 1e-3 : 1); },
     dispose() {
       disposed = true;

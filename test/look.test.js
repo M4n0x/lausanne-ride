@@ -84,7 +84,7 @@ test('camera: first person and the slow orbit look around too', () => {
 test('camera: its message speaks the language of the game', () => {
   const { rig, said } = rigOn();
   try { setLang('de'); rig.cycle(); setLang('en'); rig.cycle(); setLang('fr'); rig.cycle(); } finally { setLang('en'); }
-  assert.deepEqual(said.map(([, s]) => s), ['Kamera: Ich-Sicht', 'Camera: cinematic', 'Caméra\u00a0: suivi']);
+  assert.deepEqual(said.map(([, s]) => s), ['Kamera: Kino', 'Camera: first person', 'Caméra\u00a0: suivi']);
   rig.dispose();
 });
 

@@ -34,6 +34,7 @@ import { pace } from './core/slice.js';
 import { createPost } from './render/post.js';
 import { presetFor } from './render/settings.js';
 import { createRide, stands } from './world/ride.js';
+import { createView } from './player/view.js';
 import { t } from './lang/index.js';
 
 const T0 = performance.now();
@@ -155,6 +156,7 @@ const ctx = {
   layers: {},     // name -> loaded layer instance
   spawn: null,    // docks layer may set { x, z, heading, label }
   ride,           // world/ride.js: { begun, at, greeted, … }, what is remembered of an earlier visit
+  view: createView({ storage }), // player/view.js: { mode, known, … }, how they like to ride
   docks: [],      // docks layer sets the list of docks
   roads: null,    // roads layer sets parsed road data (for HUD / robot)
   sun: null,      // sky layer sets its DirectionalLight

@@ -237,14 +237,17 @@ Pure physics in `src/physics/bike-physics.js`: `createBikeState(spawn, world)`,
 `stepBike(state, input, dt, world)` — fixed 1/120 s steps, deterministic, Node-safe.
 
 Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ object3D, update(state, dt) }`;
-`src/player/camera-rig.js` `createCameraRig(ctx)` → `{ update(dt, state), setMode(m), cycle(), look }`.
+`src/player/camera-rig.js` `createCameraRig(ctx)` → `{ update(dt, state), setMode(m), cycle(), arrive(), look }`.
+One rides through the rider's eyes (`first`) until one presses C; the choice is remembered (`src/player/view.js`, pure, `ctx.view`, key `ca-monte:view`, also for a
+new ride; the cinema is not). The opening flight lands behind the rider all the same and glides into their eyes 3.4 s later. Check: `node tools/view-check.mjs`.
 Looking around (`src/player/look.js`, pure, `test/look.test.js`): hold the mouse button and drag, in all three cameras; standing it stays, riding it
 drifts back. `look.focus = { x, y, z }` is somebody worth a closer look: turned towards them, the view settles on them and comes closer (`look.gaze` 0..1).
 Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `public/data/rider/`, made by
 `pipeline/rider/`). It loads after `ready`; until then, and if it fails, the simple body of `bike-model.js` rides.
-First person looks ahead (9° down, 80°), from 28 cm behind and 22 cm below the eyes so that the bar and hands stay at the lower edge; turning
+First person looks ahead (9° down, 80°; 5° when walking the bike), from 28 cm behind and 22 cm below the eyes so that the bar and hands stay at the lower edge; turning
 the head brings the camera to the real eyes. One then sees the mesh `rider-own` (forearms, hands, legs, sleeves closed at the elbow);
-body, backpack and helmet only cast their shadow. Check: `node tools/first-person-check.mjs`.
+body, backpack and helmet only cast their shadow. In a turn the horizon takes 12 % of the lean and the bike under the rider a third of it:
+a tilting horizon makes people sick, a tilting bar brings the outer sleeve up into the picture. Check: `node tools/first-person-check.mjs`.
 
 ### 5.6 Other systems
 - Flyover `src/intro/flyover.js`: `createFlyover(ctx, {landing})` → `{ update(dt) → true when done,
@@ -402,7 +405,7 @@ body, backpack and helmet only cast their shadow. Check: `node tools/first-perso
 | Space | brake (during the flyover: skip intro) | bike / flyover |
 | Enter | skip intro | flyover |
 | R | respawn at last safe spot | bike |
-| C | cycle camera (chase / first-person / cinematic) | bike-model (camera rig) |
+| C | cycle camera (first-person / chase / cinematic) | bike-model (camera rig) |
 | E | at a post whose story was told: hear it again | landmarks |
 | B | bell | audio (listens) |
 | M | minimap size toggle | hud |

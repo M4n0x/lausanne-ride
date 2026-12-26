@@ -1,27 +1,33 @@
 // Camera rig (wave 2). Owner: bike-model agent.
-//   createCameraRig(ctx) -> { update(dt, state), setMode(m), cycle(), snap(state), mode, dispose() }
+//   createCameraRig(ctx) -> { update(dt, state), setMode(m), cycle(), snap(state), arrive(), mode, dispose() }
 // `state` = player renderState (interpolated x, y, z, heading + physics fields).
 //
 // Modes (KeyC cycles; ignored while typing, with modifiers, or unless ctx.state === 'ride'):
+//   'first'     rider's eyes (model.getEye(), head hidden via model.setFirstPerson) on the road and the town; looking ahead, the
+//               camera stands a little behind and below them, which keeps the bar + hands at the lower edge (AHEAD). The bike
+//               leans under the rider; the horizon stays almost level (LEVEL), and the camera behind the middle of the bar.
 //   'chase'     smooth follow; distance + FOV widen with speed; looks ahead into turns; pulled in front
 //               of walls/buildings (collision.raycast from the bike toward the camera), kept above the
 //               ground and above terrain between bike and camera. A bus on its way counts as a wall, a car as something low.
-//   'first'     rider's eyes (model.getEye(), head hidden via model.setFirstPerson) on the road and the town; looking ahead, the
-//               camera stands a little behind and below them, which keeps the bar + hands at the lower edge (AHEAD).
 //   'cinematic' slow orbit/drift around the rider with the same collision handling.
 // Holding the mouse button on the picture and dragging looks around in all three (look.js); riding on, the view drifts back.
-// Mode changes blend position/orientation/FOV over ~0.8 s. snap(state) jumps instantly.
+// Mode changes blend position/orientation/FOV over ~0.8 s and pass the rider's shoulder. snap(state) jumps instantly.
+// The first mode is ctx.view.mode (view.js), and C tells it. arrive(): the opening flight lands behind the rider all the same; the
+// view goes on into their eyes a moment later (ENTER), or as soon as they ride.
 
 import { createLook } from './look.js';
 import { t as words } from '../lang/index.js';
 
-export const MODES = ['chase', 'first', 'cinematic'];
+export const MODES = ['first', 'chase', 'cinematic'];
 const LABEL = { chase: 'cam.chase', first: 'cam.first', cinematic: 'cam.cinematic' };
 // Thin / low occluders: no pull-in along the ray (trunks, lamp posts, benches, 1 m railings). The camera
 // is still pushed out of them if it ends up inside one (pushOut).
 const SOFT_KINDS = new Set(['tree', 'prop', 'railing', 'car']);
 const CAM_RADIUS = 0.45; // sphere-cast / push-out radius of the camera
 const LATERAL = [0, -0.35, 0.35];
+const CHANGE = 0.8;                    // s from one mode to the next
+const ENTER = { wait: 3.4, time: 2.2 }; // s behind the rider after the flight, s from there into their eyes: "You must be Sam"
+const SHOULDER = { side: 0.95, back: 0.55, up: 0.2 }; // m from the eyes: the way in and out goes round here, not through the backpack
 
 const wrap = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -40,8 +46,9 @@ export function createCameraRig(ctx) {
   const pose = () => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: baseFov });
   const out = pose();                    // what the camera shows
   const from = pose();                   // frozen pose at the start of a transition (blended toward the live one)
-  let mode = 'chase';
-  let blend = 1;                         // 0 → 1 during a transition
+  let mode = ctx.view?.mode ?? 'chase';  // view.js: how they like to ride
+  let blend = 1, takes = CHANGE;         // 0 → 1 during a transition; how long it takes (s)
+  let entering = NaN;                    // s until the view goes from behind the rider into their eyes, NaN: it does not
   let initialized = false;
   const look = createLook();
 
@@ -394,12 +401,15 @@ export function createCameraRig(ctx) {
   // ------------------------------------------------------------------ first person
   // Really looking ahead one does not see one's hands: the bar is 70° below the horizon. A step back and down, and it is 45°.
   const AHEAD = { down: 0.16, back: 0.28, low: 0.22, wide: 20 }; // rad | m, m from the eyes | ° more than the chase camera
+  const LEVEL = 0.12;    // how much of the bike's lean the horizon takes: all of it, or half, makes people sick
+  const BESIDE = { up: 0.07, turn: 0.1 }; // rad: walking beside the bike, less down than riding, a little towards it
   const fp = { height: 0, ox: 0, oz: 0, ok: false, roll: 0, push: 0, ahead: 0 };
+  const barAt = new THREE.Vector3();
   const FP = pose();
   function firstStep(dt, state, snap) {
     const model = ctx.player?.model;
     const h = fin(state.heading);
-    // pushing (walking left of the bike): look a little down and right, to the bike
+    // pushing (walking left of the bike): up the street, a little to the bike
     fp.push = clamp(fp.push + (state.pushing ? 1 : -1) * (snap ? 1 : dt / 0.4), 0, 1);
     const pu = fp.push * fp.push * (3 - 2 * fp.push);
     if (model?.getEye) { // the avatar's own eyes; the stand-in's are moved up to the bar
@@ -419,11 +429,14 @@ export function createCameraRig(ctx) {
     const aheadT = model?.rider?.on ? (1 - pu) * (1 - clamp(Math.hypot(look.yaw / 0.9, look.pitch / 0.5), 0, 1)) : 0;
     fp.ahead += (aheadT - fp.ahead) * (snap ? 1 : 1 - Math.exp(-8 * dt));
     const back = AHEAD.back * fp.ahead;
-    FP.pos.set(bx + fp.ox - Math.sin(h) * back, fp.height - AHEAD.low * fp.ahead, bz + fp.oz + Math.cos(h) * back);
-    const rollT = -fin(state.lean) * 0.55;
+    // Leaning, the head is further out than the bar: with a level horizon the bar would slide out of the picture.
+    let side = 0;
+    if (fp.ahead > 0.001 && model?.getBar) { model.getBar(barAt); side = ((barAt.x - bx - fp.ox) * Math.cos(h) + (barAt.z - bz - fp.oz) * Math.sin(h)) * fp.ahead; }
+    FP.pos.set(bx + fp.ox - Math.sin(h) * back + Math.cos(h) * side, fp.height - AHEAD.low * fp.ahead, bz + fp.oz + Math.cos(h) * back + Math.sin(h) * side);
+    const rollT = -fin(state.lean) * LEVEL;
     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
-    eul.set(clamp(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - AHEAD.down - 0.2 * pu + look.pitch, -1.3, 1.2),
-      -h - clamp(fin(state.steer), -1, 1) * 0.12 - 0.3 * pu - look.yaw, fp.roll * Math.cos(look.yaw), 'YXZ');
+    eul.set(clamp(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 - AHEAD.down + BESIDE.up * pu + look.pitch, -1.3, 1.2),
+      -h - clamp(fin(state.steer), -1, 1) * 0.12 - BESIDE.turn * pu - look.yaw, fp.roll * Math.cos(look.yaw), 'YXZ');
     FP.quat.setFromEuler(eul);
     FP.fov = baseFov + AHEAD.wide;
     return FP;
@@ -514,8 +527,15 @@ export function createCameraRig(ctx) {
 
   function setMode(m) {
     if (!MODES.includes(m) || m === mode) return;
+    change(m, CHANGE);
+    ctx.events?.emit?.('toast', { text: words(LABEL[mode]), ms: 1200 });
+  }
+  const over = new THREE.Vector3(), base = new THREE.Vector3(); // the shoulder; where the bike was in the last picture
+  let round = false;
+  function change(m, seconds) {
     from.pos.copy(out.pos); from.quat.copy(out.quat); from.fov = out.fov;
-    leaving = mode === 'first';
+    leaving = mode === 'first'; entering = NaN; takes = seconds;
+    round = (leaving && m === 'chase') || (mode === 'chase' && m === 'first');
     mode = m;
     blend = initialized ? 0 : 1;
     // re-seed the new mode's smoothing (it starts from its own target; the blend hides the jump)
@@ -523,8 +543,16 @@ export function createCameraRig(ctx) {
     cin.ok = mode === 'cinematic' ? false : cin.ok;
     fp.ok = mode === 'first' ? false : fp.ok;
     look.reset();
-    ctx.events?.emit?.('toast', { text: words(LABEL[mode]), ms: 1200 });
   }
+  /** Between behind the bike and the rider's eyes, k = 0..1 of the way: a curve round the right shoulder. */
+  function pass(a, b, k, state) {
+    if (!round) { out.pos.lerpVectors(a, b, k); return; }
+    const h = fin(state.heading), s = Math.sin(h), c = Math.cos(h), eye = leaving ? a : b, q = 1 - k;
+    over.set(eye.x + c * SHOULDER.side - s * SHOULDER.back, eye.y + SHOULDER.up, eye.z + s * SHOULDER.side + c * SHOULDER.back);
+    out.pos.set(0, 0, 0).addScaledVector(a, q * q).addScaledVector(over, 2 * q * k).addScaledVector(b, k * k);
+  }
+  /** Before the opening flight: it ends behind the rider, whatever they ride in. */
+  function arrive() { if (mode === 'first') { mode = 'chase'; entering = ENTER.wait; } }
 
   function snap(state) {
     if (!state) return;
@@ -536,6 +564,7 @@ export function createCameraRig(ctx) {
     blend = 1;
     setFirst(mode === 'first');
     initialized = true;
+    base.set(state.x, FOOT.y, state.z);
     apply(out);
   }
 
@@ -546,12 +575,14 @@ export function createCameraRig(ctx) {
     if (!initialized) { snap(state); return; }
     // teleport / respawn without snap(): jump
     if (mode !== 'first' && out.pos.distanceToSquared(tmp.set(state.x, fin(state.y), state.z)) > 70 * 70) { snap(state); return; }
+    if (entering > 0 && !look.held && ((entering -= dt) <= 0 || Math.abs(fin(state.speed)) > 1)) change('first', ENTER.time);
     look.update(dt, fin(state.speed), { first: mode === 'first' });
+    from.pos.add(tmp.set(state.x, FOOT.y, state.z).sub(base)); base.set(state.x, FOOT.y, state.z); // where one comes from rides along
     const p = STEP[mode](dt, state, false);
     if (blend < 1) {
-      blend = Math.min(1, blend + dt / 0.8);
+      blend = Math.min(1, blend + dt / takes);
       const e = ease(blend);
-      out.pos.lerpVectors(from.pos, p.pos, e);
+      pass(from.pos, p.pos, e, state);
       out.quat.slerpQuaternions(from.quat, p.quat, e);
       out.fov = from.fov + (p.fov - from.fov) * e;
       // a straight blend may cut through ground: keep it above
@@ -574,7 +605,9 @@ export function createCameraRig(ctx) {
   const onKey = (e) => {
     if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing()) return;
     if (ctx.state !== 'ride') return; // paused / flyover / debug: ignore
+    if (entering > 0) { change('first', CHANGE); return; } // on the way there already
     rig.cycle();
+    ctx.view?.choose(mode);
   };
   const hasWindow = typeof window !== 'undefined' && window.addEventListener;
   if (hasWindow) window.addEventListener('keydown', onKey);
@@ -611,6 +644,7 @@ export function createCameraRig(ctx) {
     update,
     snap,
     setMode,
+    arrive,
     cycle() { setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]); },
     dispose() {
       if (hasWindow) window.removeEventListener('keydown', onKey);
