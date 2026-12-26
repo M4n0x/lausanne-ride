@@ -19,6 +19,7 @@ export function createVoice({ load, volume = 0.9, createContext }) {
     mine.src.onended = () => { mine.gain.disconnect(); if (now === mine) now = null; };
     mine.at = ac.currentTime + 0.02;
     mine.src.start(mine.at);
+    if (mine.end) endAt(mine);
   }
   function decode() {
     const mine = now;
@@ -28,6 +29,13 @@ export function createVoice({ load, volume = 0.9, createContext }) {
       console.warn(`[noelie] ${mine.id} can't be played:`, err?.message ?? err);
       if (now === mine) now = null; // she stays silent
     });
+  }
+  /** The sentence ends, the line with it. */
+  function endAt(mine) {
+    const t = mine.at + mine.end, { gain } = mine.gain;
+    gain.setValueAtTime(volume, Math.max(ac.currentTime, t - FADE / 2));
+    gain.linearRampToValueAtTime(0, t);
+    mine.src.stop(t);
   }
   const heard = () => (now?.src ? Math.max(0, ac.currentTime - now.at) : 0);
 
@@ -52,6 +60,14 @@ export function createVoice({ load, volume = 0.9, createContext }) {
       gain.gain.setValueAtTime(volume, t);
       gain.gain.linearRampToValueAtTime(0, t + FADE);
       src.stop(t + FADE + 0.02);
+    },
+    /** She finishes her sentence and leaves out the rest; the last sentence of a line stops at once. */
+    finish() {
+      if (!now || now.end) return;
+      const t = heard(), next = now.line.c.map(([s]) => s).find((s) => s > t);
+      if (next === undefined) { this.stop(); return; }
+      now.end = next;
+      if (now.src) endAt(now);
     },
     /** Call it from a key or click handler. */
     unlock() {

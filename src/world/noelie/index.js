@@ -33,7 +33,7 @@ export default {
     let storage = null;
     try { storage = window.localStorage; } catch { /* blocked */ }
     const settings = readSettings({ storage });
-    let brain = null, wanted = 0, loaded = false, spoken = lang(), frameAt = 0, talking = false;
+    let brain = null, rode = false, nudged = 0, wanted = 0, loaded = false, spoken = lang(), frameAt = 0, talking = false;
     const AC = window.AudioContext || window.webkitAudioContext;
     const voice = createVoice({
       createContext: () => (AC ? new AC({ latencyHint: 'playback' }) : null),
@@ -68,14 +68,27 @@ export default {
       h('div.noelie-press', before, h('b', 'B'), after), h('div.noelie-press.noelie-up', up));
     if (!params.has('nohud')) document.body.appendChild(box);
 
-    const start = () => createBrain({ voice, landmarks: ctx.landmarks ?? [], places: ctx.config.places, discovered: ctx.layers.landmarks?.discovered });
+    // A first ride begins with the bell. Not for somebody who rides already (her lines came late, her voice was off), not in ?report.
+    const start = () => createBrain({ voice, hold: !rode && !params.has('report'), landmarks: ctx.landmarks ?? [], places: ctx.config.places, discovered: ctx.layers.landmarks?.discovered });
     const on = () => settings.voice && ctx.state === 'ride';
+    const held = () => on() && !!brain?.holding;
+    const bar = box.querySelector('.noelie-press');
+    /** They pedal, but the bike waits for the bell: the bar says it again. */
+    function nudge() {
+      if (frameAt - nudged < 900 || !box.matches('.is-in.has-bell')) return;
+      nudged = frameAt;
+      const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      bar.animate?.(calm ? [{ filter: 'none' }, { filter: 'invert(1)' }, { filter: 'none' }]
+        : [0, -0.55, 0, -0.22, 0].map((y, i) => ({ transform: `translateY(${y}em) scale(${i === 1 ? 1.06 : 1})`, easing: i % 2 ? 'ease-in' : 'ease-out' })), 480);
+    }
     /** The sight the pointer shows, or null. */
     const target = () => (on() && brain?.pointer ? ctx.landmarks.find((l) => l.id === brain.pointer.id) ?? null : null);
     function draw(caption) {
-      const goal = target(), question = on() && brain?.asking ? voice.lastWords('hello') : '';
-      const asking = !!question && (!voice.busy || voice.caption() === question); // her last words, then the silence after them
-      const b = boxState({ line: voice.id, caption, starting: settings.subtitles && voice.busy && !caption, asking, question: settings.subtitles ? question : '', lost: ctx.player?.cameraRig?.look?.knows === false, target: goal, named: !!brain?.pointer?.named, landmarks: ctx.landmarks ?? [] });
+      const goal = target(), starting = settings.subtitles && voice.busy && !caption;
+      let question = on() && brain?.asking ? voice.lastWords('hello') : '';
+      let asking = !!question && (!voice.busy || voice.caption() === question); // her last words, then the silence after them
+      if (question && held() && !asking && !(starting && voice.state() === 'running')) { asking = true; question = caption; } // a first ride: the key from her first word
+      const b = boxState({ line: voice.id, caption, starting, asking, question: settings.subtitles ? question : '', lost: ctx.player?.cameraRig?.look?.knows === false, target: goal, named: !!brain?.pointer?.named, landmarks: ctx.landmarks ?? [] });
       const show = !!(b.tile || b.words);
       if (show) { // else the last picture fades out as it is
         if (b.words) setText(text, b.words);
@@ -118,7 +131,7 @@ export default {
       /** From the pause menu: { voice } | { subtitles } */
       set(change) {
         Object.assign(settings, change);
-        if (!settings.voice) { brain?.reset(); voice.stop(); }
+        if (!settings.voice) { brain?.reset(); brain?.release(); voice.stop(); }
         writeSettings(storage, settings);
       },
       update(dt) {
@@ -127,12 +140,15 @@ export default {
         voice.hold(gone || (!riding && ctx.state !== 'debug')); // flying in ?report: she finishes her sentence
         voice.mute(ctx.layers.audio?.stats?.().enabled === false); // key N: subtitles go on
         if (!gone) voice.update(dt);
+        if (ctx.player) ctx.player.held = held;
+        if (riding && Math.abs(ctx.player?.state?.speed) > 0.5) rode = true;
         if (riding && settings.voice && loaded && dt > 0 && !gone) {
           brain ??= start();
           brain.update(dt, ctx.player?.state);
         }
         const caption = settings.subtitles && (riding || ctx.state === 'debug') ? voice.caption() : '';
         draw(caption);
+        if (held() && ctx.player?.wants) nudge();
         // on the tower, for the rider and for the camera of the opening flight
         const look = ctx.player?.cameraRig?.look, gaze = look?.gaze ?? 0;
         const eye = riding || ctx.state === 'paused' ? ctx.player?.state : ctx.camera?.position, place = eye && ctx.layers.people ? watch.update(dt, eye, { talking: gaze > 0.3 || (/^(cathedrale|way-)/.test(voice.id) && !!voice.caption()), sees: free }) : null;
@@ -145,7 +161,7 @@ export default {
       },
       target,
       /** She is still saying hello: nothing else should ask for a key (before the first key she can't be heard). */
-      greeting: () => on() && !!brain?.greeting && voice.state() !== 'none',
+      greeting: () => held() || (on() && !!brain?.greeting && voice.state() !== 'none'),
       /** Is this line recorded in her language? */
       has: (id) => voice.has(id),
       /** Tell a story again, at once (state 'ride'). */
@@ -155,6 +171,7 @@ export default {
       dispose() {
         clearInterval(frozen);
         if (ctx.layers.people) ctx.layers.people.guest = null;
+        if (ctx.player) ctx.player.held = null;
         document.removeEventListener('visibilitychange', onAway);
         window.removeEventListener('blur', onAway);
         window.removeEventListener('keydown', onKey);

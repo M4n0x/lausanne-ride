@@ -219,17 +219,14 @@ export function createHud(ctx) {
     if (s === 'paused') help.set(false);
     if (s === 'ride') {
       keysHintUntil = ctx.time + 12;
-      if (!goalShown) {
-        goalShown = true;
-        setTimeout(() => toast(firstMessage(getLandmarks().length, ctx.layers?.noelie), 6500), 1200);
-      }
+      if (!goalShown) { goalShown = true; welcomeAt = ctx.time + 1.2; }
     }
     if (s !== 'flyover') caption.classList.remove('is-in');
     dirtyText = true; mapAcc = 1;
   }
   let keysHintUntil = Infinity;
   let atDock = false;
-  let goalShown = false;
+  let goalShown = false, welcomeAt = Infinity;
   let rects = [], rectsAt = -1e9;
   let textAcc = 1, mapAcc = 1, dirtyText = true;
   onState(ctx.state);
@@ -272,6 +269,9 @@ export function createHud(ctx) {
     const lTot = lmTotal ?? (lms.length || null);
     toggle(lmCount, 'is-hidden', !lTot);
     if (lTot) { setText(lmNum, String(lmFound)); setText(lmOf, `/${lTot}`); }
+    // a first ride waits for the bell: "ride anywhere" and the keys come when the bike may move
+    if (ctx.player?.held?.()) { if (welcomeAt < Infinity) welcomeAt = ctx.time + 1.2; keysHintUntil = ctx.time + 12; }
+    else if (ctx.time >= welcomeAt) { welcomeAt = Infinity; toast(firstMessage(getLandmarks().length, ctx.layers?.noelie), 6500); }
     const free = !ctx.layers?.noelie?.greeting?.(); // while she asks for the bell, no other key
     toggle(prompt, 'is-in', atDock && free);
     toggle(keysHint, 'is-in', ctx.time < keysHintUntil && !atDock && free);

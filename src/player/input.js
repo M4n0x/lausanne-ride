@@ -18,6 +18,13 @@ function isTyping() {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
 }
 
+/** The rider is held where they are: no key moves the bike, the brake is on. → true when they want to ride */
+export function stay(input) {
+  const wants = input.throttle !== 0;
+  input.throttle = input.steer = 0; input.boost = false; input.brake = true;
+  return wants;
+}
+
 export function createKeyboard(target = window) {
   const down = new Set();
   const pressed = new Set(); // keydown edges not yet consumed

@@ -3,6 +3,7 @@
 //   createPlayer(ctx, spawn) -> { state, position (THREE.Vector3), object3D, input, inputOverride,
 //                                 update(dt), setActive(bool), teleport(x, z, heading) }
 //   extras: respawn(reason), model, cameraRig, renderState, keyboard
+//   held() → true keeps the rider where they are (noelie: a first ride starts with the bell); wants = they pedal all the same
 //
 // Physics: src/physics/bike-physics.js, fixed 1/120 s steps with an accumulator (max 8 steps per
 // frame, the rest is dropped so a hidden tab can't explode), rendered with interpolation between
@@ -23,7 +24,7 @@
 //   Until those files exist: placeholder-model.js + chase-camera.js (same interfaces).
 import { castUpTo } from '../world/sky/casters.js';
 import { createBikeState, stepBike, respawnBike, placeBike, STEP } from '../physics/bike-physics.js';
-import { createKeyboard } from './input.js';
+import { createKeyboard, stay } from './input.js';
 import { createPlaceholderModel } from './placeholder-model.js';
 import { createChaseCamera } from './chase-camera.js';
 
@@ -94,7 +95,7 @@ export async function createPlayer(ctx, spawn) {
   }
 
   const player = {
-    state, position, object3D: root, input, inputOverride: null,
+    state, position, object3D: root, input, inputOverride: null, held: null, wants: false,
     model, cameraRig, renderState, keyboard,
 
     setActive(v) {
@@ -125,7 +126,9 @@ export async function createPlayer(ctx, spawn) {
           keyboard.consume('KeyR');
         } else {
           keyboard.read(input);
-          if (keyboard.consume('KeyR')) this.respawn('key');
+          const held = !!this.held?.();
+          this.wants = held && stay(input);
+          if (keyboard.consume('KeyR') && !held) this.respawn('key');
         }
         acc += Math.max(0, dt || 0);
         let n = 0;

@@ -31,11 +31,15 @@ await (lang === 'fr' ? page.click('.ld-go') : page.keyboard.press(lang === 'de' 
 check('start: the flight begins', await until(() => window.__game.ctx.state === 'flyover', null, 3000)); await wait(700); v = await see();
 check('start: with sound', v.sound === 'running', v.sound); check('start: the press does not skip the flight', v.state === 'flyover', v.state);
 await page.keyboard.press('Space'); check('ride', await until(() => window.__game.ctx.state === 'ride', null, 30000));
-// (what runs from here on does not wait for Noélie's greeting)
-await wait(2500);
 
 // ---- the mouse
 const drag = async (dx, dy, hold = false) => { await page.mouse.move(640, 320); await page.mouse.down(); for (let i = 1; i <= 8; i++) { await page.mouse.move(640 + (dx * i) / 8, 320 + (dy * i) / 8); await wait(16); } if (!hold) await page.mouse.up(); };
+// a first ride begins with the bell; the rider may look around while they wait
+const place = () => page.evaluate(() => { const { x, z } = window.__game.ctx.player.state; return [x, z]; }), held = () => page.evaluate(() => window.__game.ctx.player.held?.() === true);
+await until(() => document.querySelector('.noelie').matches('.is-in.has-bell'), null, 6000); const from = await place(); await page.keyboard.down('KeyW'); await wait(1300); await page.keyboard.up('KeyW');
+const now0 = await place(); check('first ride: the bike waits for the bell', (await held()) && Math.hypot(now0[0] - from[0], now0[1] - from[1]) < 0.05, `${from} ${now0}`); await shot('held');
+await drag(-150, 0); await wait(400); v = await see(); check('first ride: looking around while waiting', v.yaw < -0.5, `${v.yaw}`); await page.evaluate(() => window.__game.ctx.player.cameraRig.look.reset());
+await page.keyboard.press('KeyB'); await wait(200); check('first ride: the bell frees the bike', !(await held())); await wait(1500);
 await drag(200, 0); await wait(500); v = await see(); check('look: right', v.yaw > 0.8 && v.yaw < 1, `${v.yaw}`);
 await wait(2500); v = await see(); check('look: standing, it stays', v.yaw > 0.8, `${v.yaw}`); await shot('look');
 await page.keyboard.down('KeyW'); const back = await until(() => window.__game.ctx.player.cameraRig.look.yaw === 0, null, 12000); await page.keyboard.up('KeyW'); check('look: riding, it drifts back to the road', back);
@@ -65,5 +69,6 @@ await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), pa
 check('new ride: the start screen again', await until(() => document.querySelector('.ld-go')?.checkVisibility())); check('new ride: in the same language', (await page.textContent('.ld-go')) === t('ld.go'));
 const after = await page.evaluate(() => [localStorage.getItem('ca-monte:landmarks'), localStorage.getItem('camonte:docks:visited'), window.__game.ctx.layers.landmarks.discovered.size]), now = await kept();
 check('new ride: nothing found yet', !after[2] && !JSON.parse(after[0] ?? '[]').length && !JSON.parse(after[1] ?? '[]').length, JSON.stringify(after)); check('new ride: settings stay', JSON.stringify(now) === JSON.stringify(before) && Object.keys(now).length > 0, `${JSON.stringify(before)} ${JSON.stringify(now)}`);
+await page.keyboard.press('Enter'); await until(() => window.__game.ctx.state === 'flyover', null, 5000); await wait(500); await page.keyboard.press('Space'); await until(() => window.__game.ctx.state === 'ride', null, 30000); await wait(800); check('new ride: begins with the bell again', await held());
 check('errors', !errors.length, errors.slice(0, 5).join(' | '));
 console.log(bad ? `${bad} wrong` : 'all ok'); await browser.close(); process.exit(bad ? 1 : 0);

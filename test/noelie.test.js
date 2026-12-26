@@ -14,7 +14,7 @@ const LINES = json('noelie/fr.json'); // complete
 const seconds = (id) => LINES[id]?.d ?? 4; // the rules hold for a line that is not recorded yet, too
 
 /** A ride with a voice that takes as long as the real recordings. */
-function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, found = [] } = {}) {
+function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, found = [], hold = false } = {}) {
   const discovered = new Set(found);
   const log = [];
   let now = null;
@@ -24,9 +24,10 @@ function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, 
     get share() { return now ? Math.max(0, now.t) / now.d : 0; },
     say(id, { delay = 0 } = {}) { assert.equal(now, null, 'never two lines at once'); now = { id, t: -delay, d: seconds(id) }; log.push(id); },
     stop() { now = null; },
+    finish() { if (now) now.d = Math.min(now.d, (LINES[now.id]?.c ?? []).map(([s]) => s).find((s) => s > now.t) ?? now.t); }, // the sentence, not the line
   };
   const me = { x: at.x, y: 400, z: at.z, heading: 0, speed: 5, pitch: 0, hits: 0, lastHit: null };
-  const brain = createBrain({ voice, landmarks, places: { cathedral: { x: 61, z: -911 } }, discovered, random: () => 0 });
+  const brain = createBrain({ voice, landmarks, places: { cathedral: { x: 61, z: -911 } }, discovered, hold, random: () => 0 });
   const go = (s, change) => {
     if (change) Object.assign(me, change);
     for (let i = 0; i < s * 20; i++) { if (now) { now.t += 0.05; if (now.t >= now.d) now = null; } brain.update(0.05, me); }
@@ -45,9 +46,9 @@ test('greeting: with the bell, too early, and without', () => {
   r.quiet(); r.go(3); r.brain.event('bell'); r.go(0.1);
   assert.deepEqual(r.log, ['hello', 'hello-bell']);
 
-  r = ride(); r.go(3); r.brain.event('bell'); r.go(1);
-  assert.deepEqual(r.log, ['hello'], 'she finishes first');
-  r.quiet(); assert.deepEqual(r.log, ['hello', 'hello-bell']);
+  r = ride(); r.go(3); r.brain.event('bell'); r.go(0.2);
+  assert.deepEqual(r.log, ['hello'], 'she finishes her sentence');
+  r.go(1); assert.deepEqual(r.log, ['hello', 'hello-bell'], 'and does not ask for what she has heard');
 
   r = ride({ found: ['gare'] }); r.go(3); r.quiet(); r.go(T.answer + 0.5);
   assert.deepEqual(r.log, ['hello', 'hello-silence']);
@@ -249,6 +250,34 @@ test('the first story: reached before the bell was rung, she stops waiting and t
   r.near('gare'); r.go(2.5); assert.deepEqual(r.log, ['hello', 'gare']); assert.equal(r.brain.asking, false);
 });
 
+test('a first ride starts with the bell: she holds the rider until it rings, however long it takes', () => {
+  const r = ride({ landmarks: CASTLE, at: { x: 0, z: 110 }, hold: true }); r.me.speed = 0;
+  assert.equal(r.brain.holding, true); r.go(1.2); assert.deepEqual(r.log, ['hello'], 'she does not let them wait'); assert.equal(r.brain.asking, true);
+  r.quiet(); r.go(120); assert.deepEqual(r.log, ['hello'], 'no "no bell? fine"'); assert.deepEqual([r.brain.holding, r.brain.asking, r.brain.greeting], [true, true, true]);
+  r.brain.event('ask'); r.go(1); assert.deepEqual([r.log.length, r.brain.holding, r.brain.pointer], [1, true, null], 'T is no bell');
+  r.brain.event('bell'); assert.deepEqual([r.brain.holding, r.brain.asking], [false, false], 'free at once');
+  r.go(1); assert.deepEqual(r.log, ['hello', 'hello-bell']); r.quiet(); r.go(1.5); r.go(1, { speed: 5 }); assert.equal(r.log.at(-1), 'hint-ahead', 'then the first story');
+});
+
+test('a first ride: the bell counts from the first moment', () => {
+  let r = ride({ hold: true }); r.go(0.3); r.brain.event('bell'); assert.equal(r.brain.holding, false, 'before she has said a word');
+  r.go(LINES.hello.c[1][0] + 1.6); assert.deepEqual(r.log, ['hello', 'hello-bell'], 'a short hello, then her answer');
+  r = ride({ hold: true }); r.go(0.8 + LINES.hello.c.at(-1)[0] + 0.5); r.brain.event('bell'); r.go(0.5); assert.deepEqual(r.log, ['hello', 'hello-bell'], 'in the middle of her question: she stops asking');
+});
+
+test('nobody is held who has been here before, or when she can not ask', () => {
+  let r = ride({ hold: true, found: ['gare'] }); assert.equal(r.brain.holding, false); r.go(3); r.quiet(); r.go(T.answer + 0.5); assert.equal(r.log.at(-1), 'hello-silence');
+  r = ride(); assert.equal(r.brain.holding, false);
+  r = ride({ hold: true, missing: ['hello'] }); r.go(2); assert.deepEqual([r.brain.holding, r.brain.greeting], [false, false], 'not recorded');
+  r = ride({ hold: true }); r.go(3); r.brain.reset(); assert.equal(r.brain.holding, true, 'another language: she asks again'); r.go(1.2); assert.deepEqual(r.log, ['hello', 'hello']);
+  r.brain.release(); assert.equal(r.brain.holding, false, 'her voice is switched off');
+});
+
+test('a first ride: a sight reached while she waits has its story after the bell', () => {
+  const r = ride({ landmarks: CASTLE, at: { x: 0, z: 110 }, hold: true }); r.me.speed = 0; r.go(2); r.quiet(); r.near('gare'); r.go(5);
+  assert.deepEqual([r.log, r.brain.holding], [['hello'], true]); r.brain.event('bell'); r.go(1); r.quiet(); r.go(3); assert.deepEqual(r.log, ['hello', 'hello-bell', 'gare']);
+});
+
 test('T: the nearest sight not found yet, with its name, for as long as it takes; all found: the cathedral', () => {
   const two = [...PLAIN, { id: 'flon', x: 0, z: 900, radius: 50 }];
   const r = ride({ landmarks: two, at: { x: -400, z: 300 } }); r.met();
@@ -363,6 +392,9 @@ test('voice: waits for the first key, pauses, one line, never stuck on a broken 
   v.hold(true); assert.equal(ac.state, 'suspended'); v.unlock(); assert.equal(ac.state, 'suspended', 'a key in the menu starts nothing');
   v.hold(false); assert.equal(ac.state, 'running');
   v.stop(); assert.ok(!v.busy && sources[0].stopped > 1.2, 'faded out');
+  v.say('a'); await tick(); ac.currentTime += 0.4; v.finish(); v.finish(); const cut = sources.pop(); assert.ok(v.busy, 'she finishes her sentence');
+  assert.ok(Math.abs(cut.stopped - (cut.started + 1)) < 0.01, `${cut.stopped - cut.started}`); cut.onended(); assert.ok(!v.busy);
+  v.say('a'); await tick(); ac.currentTime += 1.5; v.finish(); assert.ok(!v.busy, 'the last sentence: at once'); sources.pop(); v.finish();
   v.say('a', { delay: 0.5 }); await tick(); v.update(0.3); assert.equal(sources.length, 1); v.update(0.3); assert.equal(sources.length, 2);
   sources[0].onended?.(); assert.ok(v.busy, 'the end of an old line does not end this one');
   sources[1].onended(); assert.ok(!v.busy);

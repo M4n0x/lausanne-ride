@@ -358,7 +358,10 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   `brain.js`), and key T points to the nearest one; once all are found, to the cathedral. `brain.pointer` is that sight: `way.js` gives distance and
   angle, `box.js` decides what the dialog shows (a tile on the right: red = arrow and distance, ink with a book = a story, ink with a bell = ring), the mini-map rings the same sight.
   At the start she asks for the bell: while `brain.asking`, her question stays with a red bar that names the key (`PRESS` in `box.js`, in her language), and
-  the HUD keeps the dock prompt back until `greeting()` is false. On a first ride (nothing found) she waits longer and then offers the sight next door, once.
+  the HUD keeps the dock prompt back until `greeting()` is false. A first ride (nothing found) begins with the bell: while `brain.holding`, the bike stays
+  (`ctx.player.held()`, asked by `player/bike.js`; `player.wants` = they pedal all the same, then the bar jumps), the bar is there from her first word, and the HUD
+  keeps "ride anywhere" back. The bell frees the bike at once, also before she has finished (`voice.finish()`: this sentence, not the rest). Nobody is held who rides
+  already, whose voice is off, in `?report` or with `inputOverride`. Then she offers the sight next door, once.
   Layer API: `target()` → landmark or null, `greeting()` = she is still saying hello, `has(id)` = recorded, `tell(id)` = tell a story again. The list of stories in the pause menu:
   `src/ui/stories.js` (pure, `test/stories.test.js`). In the real game, with sound: `node tools/noelie-ride.mjs --base <url> --lang fr`.
   She also stands on the cathedral tower (`tower.js`, pure, `test/tower.test.js`): in the opening of the lower gallery (`GALLERY` in `heroes/cathedral.js`)
