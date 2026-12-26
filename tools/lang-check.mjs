@@ -45,7 +45,7 @@ check('starts in the language of the browser', (await page.getAttribute('html', 
 await page.click(`.ld [data-lang=${lang}]`); const start = await look('loading'); check('loading: its own words', start.includes(t('tip.steer')) && start.includes(`372 m · ${t('ld.lake')}`), start.join(' | '));
 const from = await page.evaluate(() => window.__labels.length);
 release(); await page.waitForFunction(() => window.__game?.state === 'flyover', null, { timeout: 90000, polling: 100 });
-{ const names = new Set([...Object.entries(own).filter(([k]) => /^(load|ld)\./.test(k)).map(([, s]) => s), 'Ouchy', 'Gare', 'Saint-François', 'Palud', 'Flon', 'Galerie Saint-François', 'Chauderon', 'Riponne', 'Noélie']);
+{ const names = new Set([...Object.entries(own).filter(([k]) => /^(load|ld)\./.test(k)).map(([, s]) => s), 'Ouchy', 'Gare', 'Saint-François', 'Palud', 'Flon', 'Galerie Saint-François', 'Chauderon', 'Riponne', 'Simplon', 'Sagrave', 'Noélie']);
   const labels = [...new Set((await page.evaluate(() => window.__labels)).slice(from))]; check(`loading: names what it loads (${labels.length})`, labels.length > 1 && labels.every((s) => names.has(s)), labels.filter((s) => !names.has(s)).join(' | ')); }
 await page.waitForFunction(() => document.querySelector('.hud-caption.is-in .cap-title')?.textContent === 'Ouchy', null, { timeout: 30000, polling: 100 }); await look('flight', 900);
 await page.keyboard.press('Space'); await page.waitForFunction(() => window.__game.ctx.state === 'ride', null, { timeout: 30000, polling: 100 });
