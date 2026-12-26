@@ -150,8 +150,9 @@ def main():
         x, z = round(x, 1), round(z, 1)
         y = round(height(x, z), 2)
         tag, clear = anchor(id_, x, z, y, label, rings, ways)
+        (px, _, pz), told = posts[id_]['post'], posts[id_]   # its post stands on the ground as it is now
         out.append({'id': id_, 'name': name, 'x': x, 'z': z, 'y': y,
-                    'anchor': tag, 'clear': clear, 'blurb': blurb, 'source': source, **posts[id_]})
+                    'anchor': tag, 'clear': clear, 'blurb': blurb, 'source': source, **told, 'post': [px, round(height(px, pz), 2), pz]})
 
     dest = ROOT / 'public/data/landmarks/landmarks.json'
     dest.write_text(json.dumps({'version': 1, 'landmarks': out}, ensure_ascii=False, indent=1) + '\n')
