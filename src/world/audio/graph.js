@@ -135,6 +135,15 @@ export function createGraph(ac) {
       burst(t, { type: 'lowpass', freq: 3500, to: 250, peak: 0.6, attack: 0.02, decay: 0.9 });
       burst(t + 0.12, { freq: 1500, to: 600, q: 0.8, peak: 0.2, attack: 0.05, decay: 0.6 });
     },
+    /** The bike hits something: a dull knock, the frame rattles, the bell answers a hard one. force 0..1 */
+    crash(force = 1) {
+      const t = now(), k = Math.min(1, Math.max(0, fin(force)));
+      if (!(k > 0)) return;
+      burst(t, { type: 'lowpass', freq: 420, to: 70, q: 0.9, peak: 0.25 + 0.75 * k, attack: 0.002, decay: 0.16 + 0.1 * k });
+      tone(t, 78, 0.12 + 0.34 * k, 0.16, 0.002);
+      [0.012, 0.05, 0.095, 0.15].forEach((d, i) => burst(t + d, { freq: 1900 + 620 * ((i * 7) % 3), q: 7, peak: (0.2 * k) / (1 + 0.6 * i), decay: 0.05 }));
+      if (k > 0.55) { tone(t + 0.02, 2350, 0.05 * k, 0.4, 0.002); tone(t + 0.02, 2350 * 2.76, 0.014 * k, 0.15, 0.002); }
+    },
     checkin() {
       const t = now();
       [659.25, 830.61, 987.77, 1318.5].forEach((f, i) => tone(t + i * 0.11, f, 0.11, 0.7, 0.01));

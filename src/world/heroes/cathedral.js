@@ -470,6 +470,8 @@ function ringBar(K, a, b, r, t, c0, c1, seg, outer = true, from = 0, to = 2 * Ma
 // ------------------------------------------------------------------------------------------------ belfry
 
 const BF = { u0: -65.1, u1: -53.05, v0: 4.25, v1: 16.0 }; // body
+/** The lower gallery behind the open arcades: outer faces (u, v), floor, half the length of an arcade (four openings between its columns). For Noélie's place (world/noelie/tower.js). */
+export const GALLERY = { ...BF, floor: 556.22, half: (side) => (side === 'S' || side === 'N' ? BF.u1 - BF.u0 : BF.v1 - BF.v0) / 2 - 1.35 };
 const TUR = [[-65.1, 5.1, 0], [-53.35, 5.0, 0], [-53.4, 15.4, 1], [-65.15, 15.1, 1]]; // corner turrets, 1 = diagonal pier
 
 function belfry(K) {

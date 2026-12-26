@@ -1,9 +1,9 @@
 // Les textes de l'écran en français. Mêmes clés que en.js. L'espace devant : ; ! ? devient insécable à l'affichage (index.js).
 export default {
-  'lang': 'Langue', 'on': 'Oui', 'off': 'Non', 'compass': 'N NE E SE S SO O NO', 'decimal': ',', 'key.space': 'Espace',
+  'lang': 'Langue', 'on': 'Oui', 'off': 'Non', 'compass': 'N NE E SE S SO O NO', 'decimal': ',', 'key.space': 'Espace', 'key.drag': 'Glisser',
 
-  'ld.loading': 'Chargement de {title}', 'ld.start': 'C’est parti', 'ld.ready': 'Prêt', 'ld.lake': 'le lac',
-  'tip.pedal': 'Pédaler', 'tip.steer': 'Tourner', 'tip.assist': 'Assistance', 'tip.brake': 'Freiner', 'tip.all': 'Commandes',
+  'ld.loading': 'Chargement de {title}', 'ld.start': 'C’est parti', 'ld.ready': 'Prêt', 'ld.go': 'En selle', 'ld.lake': 'le lac',
+  'tip.pedal': 'Pédaler', 'tip.steer': 'Tourner', 'tip.assist': 'Assistance', 'tip.brake': 'Freiner', 'tip.look': 'Regarder autour', 'tip.all': 'Commandes',
   'load.heightfield': 'Le relief', 'load.terrain': 'Le relief et les vues aériennes', 'load.imagery': 'Les vues aériennes', 'load.buildings': 'Les bâtiments',
   'load.roads': 'Les rues et les ponts', 'load.trees': 'Les arbres', 'load.grass': 'L’herbe', 'load.water': 'Le lac', 'load.boats': 'Les bateaux', 'load.shore': 'La rive',
   'load.docks': 'Les stations de vélos', 'load.sky': 'Le ciel et la lumière', 'load.clouds': 'Les nuages', 'load.horizon': 'Les Alpes', 'load.props': 'Le mobilier urbain',
@@ -24,7 +24,9 @@ export default {
   'ctl.pedal': 'Pédaler', 'ctl.back': 'Freiner, puis reculer à pied', 'ctl.left': 'Tourner à gauche', 'ctl.right': 'Tourner à droite',
   'ctl.assist': 'Assistance électrique : à maintenir quand ça monte', 'ctl.brake': 'Freiner', 'ctl.respawn': 'Retour au dernier endroit sûr',
   'ctl.checkin': 'Valider une station de vélos', 'ctl.bell': 'Sonner : Noélie répond', 'ctl.ask': 'Montrer l’histoire la plus proche',
-  'ctl.camera': 'Caméra : suivi, vue du cycliste, cinéma', 'ctl.skip': 'Passer le vol d’introduction',
+  'ctl.camera': 'Caméra : suivi, vue du cycliste, cinéma', 'ctl.look': 'Regarder autour : maintenir le bouton de la souris et glisser',
+  'cam.chase': 'Caméra : suivi', 'cam.first': 'Caméra : vue du cycliste', 'cam.cinematic': 'Caméra : cinéma',
+  'ctl.skip': 'Passer le vol d’introduction',
   'ctl.map': 'Carte : petite / grande', 'ctl.help': 'Cette aide', 'ctl.sound': 'Activer / couper le son', 'ctl.full': 'Plein écran', 'ctl.menu': 'Menu pause',
   'help.or': 'ou', 'help.close': 'pour fermer',
   'help.1': 'Roulez où vous voulez, dans l’ordre que vous voulez, d’Ouchy au bord du lac jusqu’à la cathédrale.',
@@ -32,14 +34,15 @@ export default {
   'help.3': 'Les carrés sont des stations de vélos : le menu pause (Esc) vous laisse partir de n’importe laquelle. Maintenez Shift quand la rue devient raide.',
   'help.credits': 'Crédits complets dans le menu pause (Esc).',
 
-  'menu.paused': 'En pause', 'menu.resume': 'Continuer', 'menu.quality': 'Qualité', 'menu.docks': 'Partir d’une station', 'menu.credits': 'Crédits',
+  'menu.paused': 'En pause', 'menu.resume': 'Continuer', 'menu.quality': 'Qualité', 'menu.docks': 'Partir d’une station', 'menu.new': 'Nouvelle balade', 'menu.credits': 'Crédits',
   'menu.count': 'Histoires {n}/{total}',
   'q.shadows': 'Ombres', 'q.shadows.note': 'Celles des bâtiments, des arbres et la vôtre', 'q.res': 'Résolution', 'q.res.note': 'Plus basse, c’est plus fluide sur un portable',
   'q.sharp': 'Nette', 'q.fast': 'Rapide', 'q.high': 'Réglage : élevé.', 'q.low': 'Réglage : bas.', 'q.lightest': 'Pour la version la plus légère, démarrez avec {code}.',
   'st.lead': 'Trouvées : {n} sur {total}. Pas d’ordre, rien ne presse.', 'st.all': 'Les {total} sont trouvées.', 'st.again': 'Réécoutez-les quand vous voulez.',
   'st.found': 'Trouvées', 'st.found.listen': 'Trouvées, à réécouter', 'st.open': 'À découvrir, la plus proche d’abord', 'st.listen': 'Écouter',
   'her.lead': 'Votre guide, à la radio depuis la tour de la cathédrale. Sonnez avec B et elle répond. Appuyez sur T et elle vous montre l’histoire la plus proche.',
-  'her.voice': 'Voix', 'her.subtitles': 'Sous-titres', 'docks.lead': 'Choisissez une station et partez de là.',
+  'her.voice': 'Voix', 'her.subtitles': 'Sous-titres', 'her.up': 'Cliquez et glissez vers le haut pour lever les yeux', 'docks.lead': 'Choisissez une station et partez de là.',
+  'new.lead': 'Recommencez au vol d’ouverture, avec les {n} histoires à découvrir. Ce que vous avez trouvé sera oublié. Vos réglages restent.', 'new.go': 'Recommencer',
 
   'cr.lead': 'Lausanne reconstruite à partir de données ouvertes. Merci à toutes les personnes qui la cartographient et la mesurent.', 'cr.wait': 'Recherche des sources…',
   'cr.layers': 'Données utilisées, couche par couche',

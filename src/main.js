@@ -385,7 +385,7 @@ function adaptNearPlane() {
 
 const frameRate = createFrameRate({ rate: Number(params.get('fps')) || undefined });
 /** Pictures per second that will do: the world stands still behind the menu, and nobody rides while the keyboard is elsewhere. 0: the usual rate */
-const enough = () => (ctx.state === 'paused' ? (warm.busy ? 30 : 8) : ctx.state !== 'flyover' && !document.hasFocus() ? 30 : 0);
+const enough = () => (ctx.state === 'paused' || !Number.isFinite(liftAt) ? (warm.busy ? 30 : 8) : ctx.state !== 'flyover' && !document.hasFocus() ? 30 : 0);
 events.on('state', ({ from }) => { if (from === 'paused') timer.reset?.(); }); // ride on where it stopped
 
 function frame(timestamp) {
@@ -501,22 +501,31 @@ function drawAhead(progress = () => {}) {
 
 if (context.lost) await new Promise(() => {}); // the page reloads or says what happened: never `ready` without a picture
 
-const liftAt = performance.now() + (loading.hide() ?? 0); // the paper starts to lift
 game.timings.ready = Math.round(performance.now() - T0);
 game.loadStats = loadStats;
 performance.mark('ca:ready');
 game.ready = true;
 startPbrLoads({ streetFirst: !flyover, renderer });
 
-if (flyover) {
-  ctx.setState('flyover');
-} else if (ctx.player && !staticCam) {
-  ctx.player.setActive?.(true);
-  ctx.setState('ride');
-} else {
-  ctx.setState('debug');
+// Browsers keep the sound back until the first click or key, so the opening flight waits for the rider's "Ride".
+// Tools don't press buttons (?start shows it to them), and without the flight there is nothing to miss.
+let liftAt = Infinity; // when the paper starts to lift
+if (flyover && loading.start && (!navigator.webdriver || params.has('start'))) {
+  if (ctx.state === 'loading') ctx.setState('warmup'); // what comes after loading goes on behind the paper
+  loading.start().then(begin);
+} else begin();
+function begin() {
+  liftAt = performance.now() + (loading.hide() ?? 0);
+  if (flyover) {
+    ctx.setState('flyover');
+  } else if (ctx.player && !staticCam) {
+    ctx.player.setActive?.(true);
+    ctx.setState('ride');
+  } else {
+    ctx.setState('debug');
+  }
+  timer.reset?.(); // the first step is one frame long, not all of loading
 }
-timer.reset?.(); // the first step is one frame long, not all of loading
 renderer.setAnimationLoop(frame);
 // Free the JS copies of static geometry once uploaded (core/release.js); late layers are picked up as they arrive.
 // ?keep leaves them: tools that cast rays against the drawn walls need them (pipeline/signs/raycast.mjs), ?report as well.

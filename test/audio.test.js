@@ -318,3 +318,35 @@ test('fast descents and accelerating cars have bounded levels', () => {
   }
   assert.ok(C.carTone(40, 5, 30).road < 0.5);
 });
+
+test('the knock: silent along a wall and at walking pace, louder the harder the hit', () => {
+  const hit = (speed, angle) => M.knock({ speed, angle });
+  assert.equal(hit(8, 0.05), 0); assert.equal(hit(0.8, Math.PI / 2), 0); assert.equal(M.knock(null), 0); assert.equal(hit(NaN, NaN), 0);
+  assert.ok(hit(2, Math.PI / 2) > 0.1 && hit(5, Math.PI / 2) > hit(2, Math.PI / 2) && hit(12, Math.PI / 2) === 1 && hit(6, 0.5) < hit(6, 1.2));
+});
+
+test('the bike hits a wall: one knock for each hit, none for a teleport, none in the flight', () => {
+  const ac = fakeContext(), graph = createGraph(ac), engine = createEngine(graph), force = [];
+  graph.sounds.crash = (k) => force.push(k);
+  const state = { x: 300, y: 500, z: 0, speed: 5, grounded: true, hits: 3, lastHit: { speed: 6, angle: 1.5 } };
+  const ctx = { state: 'ride', player: { state, input: {} }, camera: { position: { x: 0, y: 500, z: 0 } }, focus: { x: 0, y: 500, z: 0 }, config: { places: {} } };
+  const run = (n) => { for (let i = 0; i < n; i++) { ac.currentTime += 1 / 60; engine.update(1 / 60, ctx); } };
+  run(30); assert.deepEqual(force, [], 'hits of before');
+  state.hits = 4; run(30); assert.equal(force.length, 1); assert.ok(force[0] > 0.5);
+  state.hits = 0; run(5); assert.equal(force.length, 1);
+  state.hits = 1; state.lastHit = { speed: 6, angle: 0.05 }; run(30); assert.equal(force.length, 1, 'brushing past');
+  ctx.state = 'flyover'; state.hits = 2; state.lastHit = { speed: 6, angle: 1.5 }; run(5); assert.equal(force.length, 1);
+  const real = createGraph(fakeContext()), n = real.stats().oneShots; real.sounds.crash(1); assert.ok(real.stats().oneShots > n + 4); real.sounds.crash(NaN); real.sounds.crash(0);
+});
+
+test('while Noélie talks the tyres are softer on cobbles; asphalt, wind, lake and streets stay as they are', () => {
+  const ac = fakeContext(), graph = createGraph(ac), engine = createEngine(graph), city = createCity(graph), set = [];
+  const { gain } = graph.voices.tyre.g, real = gain.setTargetAtTime.bind(gain); gain.setTargetAtTime = (v, t, k) => { set.push([v, k]); real(v, t, k); };
+  const way = (surface, z) => ({ kind: 'residential', surface, width: 12, pts: [250, z, 350, z] });
+  const ctx = { state: 'ride', player: { state: { x: 300, y: 500, z: 0, speed: 8, grounded: true }, input: {} }, camera: { position: { x: 0, y: 500, z: 0 } }, focus: { x: 0, y: 500, z: 0 }, config: { places: {} }, roads: { ways: [way('sett', 0), way('asphalt', 200)] } };
+  const run = (talking, n = 60) => { for (let i = 0; i < n; i++) { ac.currentTime += 1 / 60; engine.update(1 / 60, ctx, talking); city.update(1 / 60, ctx, talking); } const b = graph.buses; return { tyre: set.at(-1)[0], time: set.at(-1)[1], rest: [b.ambient.gain.value, b.city.gain.value, b.ride.gain.value] }; };
+  const before = run(false), her = run(true), after = run(false, 5), later = run(false, 180);
+  assert.ok(her.tyre < before.tyre * 0.75 && her.tyre > before.tyre * 0.4, `${before.tyre} → ${her.tyre}`); assert.deepEqual(her.rest, before.rest);
+  assert.ok(Math.abs(after.tyre - before.tyre) < 1e-9 && after.time > 0.3, 'comes back slowly'); assert.equal(later.time, before.time, 'then follows the bike as always'); assert.ok(before.time <= 0.1);
+  ctx.player.state.z = ctx.focus.z = 200; const street = run(false), quiet = run(true); assert.ok(street.tyre > 0); assert.equal(quiet.tyre, street.tyre, 'asphalt');
+});

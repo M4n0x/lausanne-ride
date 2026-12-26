@@ -12,12 +12,16 @@ import { boxState, PRESS } from './box.js';
 import { wayTo } from './way.js';
 import { createVoice } from './voice.js';
 import { readSettings, writeSettings } from './settings.js';
-import { lang, onLang } from '../../lang/index.js';
+import { lang, onLang, t as words } from '../../lang/index.js';
+import { createSight, createTower, createWatch } from './tower.js';
+import { PEOPLE } from '../people/looks.js';
 
 const EVENTS = ['bell', 'landmark:near', 'player:splash', 'player:respawn', 'dock:checkin'];
 const svg = (path) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${path}" fill="currentColor"/></svg>`; return t.content.firstChild; };
 const ARROW = 'M20 4 L34 19 H24.5 V36 H15.5 V19 H6 Z', BOOK = 'M18.8 11.5 L4 7.5 V29 L18.8 33 Z M21.2 11.5 L36 7.5 V29 L21.2 33 Z',
   BELL = 'M20 4a2.4 2.4 0 0 1 2.4 2.6C27.6 7.8 30.5 12 30.5 17.5V25L35 30.5H5L9.5 25V17.5C9.5 12 12.4 7.8 17.6 6.6A2.4 2.4 0 0 1 20 4Z M15.5 32.5H24.5A4.5 4.5 0 0 1 15.5 32.5Z';
+// how she looks from below: a red jacket, dark trousers (people/looks.js: avatar, colours, nothing in her hands)
+const LOOK = { s: 1, look0: [PEOPLE.findIndex((p) => p.id === 'Female_Adult_12'), 0xd8232c, 0x26262a, 0x26262a], look1: [2, 0, 0, 0] };
 const SILENT = 500; // ms without a frame: the picture is frozen (?report), so she waits too
 
 export default {
@@ -56,10 +60,12 @@ export default {
     }
     const ready = setLanguage(lang()); // the game does not wait for it
 
-    const text = h('p', ''), name = h('b', ''), arrow = svg(ARROW), far = h('span', ''), before = h('span', ''), after = h('span', '');
+    const text = h('p', ''), name = h('b', ''), arrow = svg(ARROW), far = h('span', ''), before = h('span', ''), after = h('span', ''), up = h('span', '');
+    const watch = createWatch(), sees = createSight(ctx), clear = createTower(), free = (place) => clear(ctx.camera.position, place), eyes = { x: 0, y: 0, z: 0 };
+    let checkAt = 0, seen = false;
     const box = h('div.ui-root.noelie', { 'aria-live': 'off' }, h('div.noelie-words', h('div.noelie-name', 'Noélie', name), text),
       h('div.noelie-tile.noelie-way', arrow, far), h('div.noelie-tile.noelie-story', svg(BOOK)), h('div.noelie-tile.noelie-bell', svg(BELL)),
-      h('div.noelie-press', before, h('b', 'B'), after));
+      h('div.noelie-press', before, h('b', 'B'), after), h('div.noelie-press.noelie-up', up));
     if (!params.has('nohud')) document.body.appendChild(box);
 
     const start = () => createBrain({ voice, landmarks: ctx.landmarks ?? [], places: ctx.config.places, discovered: ctx.layers.landmarks?.discovered });
@@ -69,7 +75,7 @@ export default {
     function draw(caption) {
       const goal = target(), question = on() && brain?.asking ? voice.lastWords('hello') : '';
       const asking = !!question && (!voice.busy || voice.caption() === question); // her last words, then the silence after them
-      const b = boxState({ line: voice.id, caption, starting: settings.subtitles && voice.busy && !caption, asking, question: settings.subtitles ? question : '', target: goal, named: !!brain?.pointer?.named, landmarks: ctx.landmarks ?? [] });
+      const b = boxState({ line: voice.id, caption, starting: settings.subtitles && voice.busy && !caption, asking, question: settings.subtitles ? question : '', lost: ctx.player?.cameraRig?.look?.knows === false, target: goal, named: !!brain?.pointer?.named, landmarks: ctx.landmarks ?? [] });
       const show = !!(b.tile || b.words);
       if (show) { // else the last picture fades out as it is
         if (b.words) setText(text, b.words);
@@ -78,6 +84,8 @@ export default {
         toggle(box, 'has-way', b.tile === 'way');
         toggle(box, 'has-story', b.tile === 'story');
         toggle(box, 'has-bell', b.tile === 'bell');
+        toggle(box, 'has-up', !!b.up);
+        if (b.up) setText(up, words('her.up'));
         if (b.tile === 'bell') { const [a, z] = PRESS[spoken] ?? PRESS.en; setText(before, a); setText(after, z); }
         if (b.tile === 'way') {
           const { distance, angle } = wayTo(ctx.player.renderState ?? ctx.player.state, goal);
@@ -96,12 +104,13 @@ export default {
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', unlock);
+    window.addEventListener('click', unlock); // Safari counts the click, not the press
     // Another tab, window or program is in front: she stops at once and goes on with the same line when the player is back.
     const away = () => document.hidden || !document.hasFocus();
     const onAway = () => { if (away()) voice.hold(true); }; // update() lets her go on
     document.addEventListener('visibilitychange', onAway);
     window.addEventListener('blur', onAway);
-    const watch = setInterval(() => { if (performance.now() - frameAt > SILENT) voice.hold(true); }, 200);
+    const frozen = setInterval(() => { if (performance.now() - frameAt > SILENT) voice.hold(true); }, 200);
 
     return {
       settings,
@@ -124,6 +133,14 @@ export default {
         }
         const caption = settings.subtitles && (riding || ctx.state === 'debug') ? voice.caption() : '';
         draw(caption);
+        // on the tower, for the rider and for the camera of the opening flight
+        const look = ctx.player?.cameraRig?.look, gaze = look?.gaze ?? 0;
+        const eye = riding || ctx.state === 'paused' ? ctx.player?.state : ctx.camera?.position, place = eye && ctx.layers.people ? watch.update(dt, eye, { talking: gaze > 0.3 || (/^(cathedrale|way-)/.test(voice.id) && !!voice.caption()), sees: free }) : null;
+        if (ctx.layers.people) ctx.layers.people.guest = place && Object.assign(place, LOOK);
+        if (look) { // the view settles on her when the rider looks up there
+          if (frameAt - checkAt > 300) { checkAt = frameAt; seen = !!place?.seen && riding && sees(ctx.camera.position, place); }
+          look.focus = seen && place ? Object.assign(eyes, { x: place.x, y: place.y + 1.35, z: place.z }) : null;
+        }
         if (talking !== voice.busy) { talking = voice.busy; ctx.events.emit('voice', { on: talking }); }
       },
       target,
@@ -136,11 +153,13 @@ export default {
       say(id) { if (voice.busy) voice.stop(); voice.say(id); }, // for tools
       stats: () => ({ lang: spoken, ...settings, ...(brain?.stats() ?? {}), playing: voice.id, sound: voice.state() }),
       dispose() {
-        clearInterval(watch);
+        clearInterval(frozen);
+        if (ctx.layers.people) ctx.layers.people.guest = null;
         document.removeEventListener('visibilitychange', onAway);
         window.removeEventListener('blur', onAway);
         window.removeEventListener('keydown', onKey);
         window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('click', unlock);
         offs.forEach((off) => off());
         voice.dispose();
         box.remove();

@@ -64,6 +64,7 @@ export default {
 
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', unlock);
+    window.addEventListener('click', unlock); // Safari counts the click, not the press
     const onVisibility = () => {
       if (!ac) return;
       if (document.hidden) ac.suspend().catch(() => {}); // the render loop stops: don't drone on
@@ -95,7 +96,7 @@ export default {
           return; // don't pile up one-shots on a frozen clock
         }
         const t0 = performance.now();
-        engine.update(dt, ctx);
+        engine.update(dt, ctx, talking);
         city.update(dt, ctx, talking);
         const ms = performance.now() - t0;
         cpuAvg += (ms - cpuAvg) / Math.min(++frames, 300);
@@ -106,6 +107,7 @@ export default {
       dispose() {
         window.removeEventListener('keydown', onKey);
         window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('click', unlock);
         document.removeEventListener('visibilitychange', onVisibility);
         offs.forEach((off) => off());
         ac?.close().catch(() => {});

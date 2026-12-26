@@ -1,6 +1,6 @@
 /* Noélie's subtitles: bottom centre, between the speed block and the map, above the dock prompt.
    A tile on the right: a red one points the way, an ink one with a book says that this is a story, with a bell that she waits
-   for the rider's; the red bar below then names the key. */
+   for the rider's; the red bar below then names the key, or says how to look up at her tower. */
 .noelie {
   position: fixed; z-index: 19; left: 50%; bottom: calc(clamp(16px, 1.9vw, 36px) + 5.2em); transform: translate(-50%, 8px);
   width: max-content; max-width: min(44em, calc(100vw - 43em)); display: grid; grid-template-columns: 1fr auto;
@@ -20,7 +20,7 @@
 .noelie-story svg, .noelie-bell svg { width: 3.1em; height: 3.1em; }
 .noelie.has-way .noelie-way, .noelie.has-story .noelie-story, .noelie.has-bell:not(.is-solo) .noelie-bell { display: flex; }
 .noelie-press { display: none; grid-column: 1 / -1; align-items: center; justify-content: center; gap: .55em; background: var(--ui-red); color: var(--ui-paper); padding: .5em 1em .6em; font-size: 1.45em; letter-spacing: -.01em; white-space: nowrap; }
-.noelie.has-bell .noelie-press { display: flex; }
+.noelie.has-bell .noelie-press:not(.noelie-up), .noelie.has-up .noelie-up { display: flex; }
 .noelie-press b { flex: none; display: grid; place-items: center; width: 1.6em; height: 1.6em; background: var(--ui-paper); color: var(--ui-ink); font-size: 1.1em; line-height: 1; box-shadow: 0 .18em 0 var(--ui-ink); }
 @media (prefers-reduced-motion: no-preference) {
   .noelie.has-bell .noelie-press b { animation: noelie-press 4s ease-in-out .6s infinite; } /* someone presses it */

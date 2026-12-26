@@ -18,13 +18,14 @@ du Marché to the old town and the Cathédrale, 156 m above the lake. *Ça monte
 | Space | brake (during the flyover: skip the intro) |
 | E | check in at a bike-share dock |
 | C | camera: chase / first person / cinematic |
+| Hold the mouse button and drag | look around, also up at the towers |
 | B | bell |
 | R | respawn at the last safe spot |
 | M | big map |
 | H | help |
 | N | sound on/off |
 | F | fullscreen |
-| Esc | menu: ride from any dock, quality, credits |
+| Esc | menu: stories, ride from any dock, new ride, quality, credits |
 
 Ground too steep to ride, such as stairs, is no dead end: keep pedalling and the rider gets off and
 pushes the bike up.
@@ -80,9 +81,11 @@ comes from open data or is drawn by us.
 - **Nature:** 20,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva
   with waves, reflections and moored boats, under the Chablais Alps and the Dents du Midi.
 - **Sound:** hear waves by the quays, French conversation at café tables, footsteps beside walkers and
-  tyres as cars pass. Wind and freewheeling follow the bike. Background voices recede when Noélie speaks.
+  tyres as cars pass. Wind and freewheeling follow the bike, and a wall answers with a knock. Background
+  voices recede when Noélie speaks, and the tyres rumble less on cobbles.
   The game mixes generated audio clips with procedural sounds such as fountains and church bells.
 - **Game:** ride anywhere and discover 19 stories in any order, told by Noélie, the guide on the radio.
+  Look up at the cathedral tower: she stands there and waves.
   21 generic bike-share docks to start from.
 - **Languages:** French, German and English, texts and voice. Switch on the loading screen or in the pause menu.
 

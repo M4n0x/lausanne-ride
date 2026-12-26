@@ -1,6 +1,6 @@
 // Pause menu (shown while ctx.state === 'paused'; main.js toggles it with Esc) and the help overlay (KeyH).
 // Owner: hud agent.
-import { h, key, live, tr } from './dom.js';
+import { h, key, keyName, live, tr } from './dom.js';
 import { t, onLang } from '../lang/index.js';
 import { langSwitch } from './lang-switch.js';
 import { ATTRIBUTION, collectSources } from './credits.js';
@@ -22,6 +22,7 @@ export const CONTROLS = [
     [['B'], 'ctl.bell'],
     [['T'], 'ctl.ask'],
     [['C'], 'ctl.camera'],
+    [['drag'], 'ctl.look'],
     [['Space'], 'ctl.skip'],
   ]],
   ['ctl.screen', [
@@ -37,7 +38,7 @@ function controlsGrid() {
   return h('div.ctl', CONTROLS.map(([title, rows]) => h('section.ctl-group',
     h('h3.ctl-title', t(title)),
     h('dl.ctl-list', rows.map(([keys, what]) => [
-      h('dt', keys.map((k, i) => [i ? h('span.ctl-or', '/') : null, key(k === 'Space' ? t('key.space') : k)])),
+      h('dt', keys.map((k, i) => [i ? h('span.ctl-or', '/') : null, key(keyName(k))])),
       h('dd', t(what)),
     ])))));
 }
@@ -64,7 +65,7 @@ export function createHelp() {
   };
 }
 
-export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListen, stats }) {
+export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListen, onNew, stats }) {
   const items = [
     { id: 'resume', label: tr('menu.resume') },
     { id: 'stories', label: tr('stories') },
@@ -72,6 +73,7 @@ export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListe
     { id: 'controls', label: tr('ctl.title') },
     { id: 'quality', label: tr('menu.quality') },
     { id: 'teleport', label: tr('menu.docks') },
+    { id: 'new', label: tr('menu.new') },
     { id: 'credits', label: tr('menu.credits') },
   ];
   const nav = h('nav.pm-nav');
@@ -111,6 +113,7 @@ export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListe
     if (id === 'noelie') panel.append(...noeliePanel());
     if (id === 'quality') panel.append(...qualityPanel());
     if (id === 'teleport') panel.append(...teleportPanel());
+    if (id === 'new') panel.append(...newPanel());
     if (id === 'credits') panel.append(...creditsPanel());
   }
 
@@ -200,6 +203,15 @@ export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListe
         type: 'button', 'data-dock': d.id,
         onclick: () => onTeleport(d),
       }, h('span.tp-name', d.name || d.id), h('span.tp-meta', p ? `${formatDistance(dist)} ${dir}` : ''))))),
+    ];
+  }
+
+  // ---------------------------------------------------------------- a new ride
+  function newPanel() {
+    return [
+      h('h3.pm-ptitle', t('menu.new')),
+      h('p.pm-lead', t('new.lead', { n: getStories().landmarks.length })),
+      h('button.pm-go', { type: 'button', onclick: onNew }, t('new.go')),
     ];
   }
 

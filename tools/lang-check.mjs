@@ -55,7 +55,7 @@ await page.keyboard.press('KeyN'); await look('sound', 300); await page.keyboard
 await page.evaluate(() => window.__game.teleport(-48.8, -815, 0)); await page.waitForSelector('.hud-card.is-in', { timeout: 15000 }); await look('card', 900);
 await page.keyboard.press('KeyM'); await look('map', 700); await page.keyboard.press('KeyM'); await page.keyboard.press('KeyH'); await look('help'); await page.keyboard.press('KeyH');
 await page.keyboard.press('Escape'); await page.waitForSelector('.pm:not([hidden])'); await look('pause');
-for (const id of ['stories', 'controls', 'quality', 'teleport', 'credits']) { await page.click(`[data-menu=${id}]`); await look(`menu ${id}`, id === 'credits' ? 900 : 300); if (id !== 'credits') await page.click(`[data-menu=${id}]`); }
+for (const id of ['stories', 'controls', 'quality', 'teleport', 'new', 'credits']) { await page.click(`[data-menu=${id}]`); await look(`menu ${id}`, id === 'credits' ? 900 : 300); if (id !== 'credits') await page.click(`[data-menu=${id}]`); }
 await page.click('[data-menu=credits]'); await page.click('[data-menu=stories]');
 await page.click(`.pm [data-lang=${other}]`); await page.waitForTimeout(200); setLang(other); let now = (await read()).seen;
 check('switched in the pause menu, with a panel open', now.includes(t('menu.resume')) && now.includes(t('st.lead', { n: 1, total: 19 })) && now.includes(t('hud.grade')) && now.includes(t('menu.count', { n: 1, total: 19 })), now.join(' | '));

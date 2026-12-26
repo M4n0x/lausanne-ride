@@ -70,3 +70,11 @@ export function wayRoughness(w) {
   if (!s && w.kind === 'pedestrian') return 0.45;
   return 0;
 }
+
+/** While Noélie talks the tyres rumble less on cobbles, so that she is understood at speed too; asphalt stays as it is. */
+export const behindHer = (rough) => 1 - 0.6 * unit(fin(rough));
+/** How hard a hit sounds, 0..1: the speed into the wall. lastHit = { speed, angle } of bike-physics (angle π/2: head-on). Leaning along a wall is silent. */
+export function knock(hit) {
+  const into = fin(hit?.speed) * Math.sin(clamp(fin(hit?.angle), 0, Math.PI / 2));
+  return into < 1.2 ? 0 : clamp(0.15 + (into - 1.2) / 8, 0, 1);
+}

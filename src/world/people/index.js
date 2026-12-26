@@ -17,13 +17,14 @@ export default {
   name: 'people',
   async load(ctx) {
     const { THREE, scene, events } = ctx;
+    let guest = null;
     const root = new THREE.Group();
     root.name = 'layer:people';
     scene.add(root);
     ctx.camera?.layers.enable(SHADOW_NEAR_LAYER); // our mesh lives there (near-cascade shadows); the sky does the same
-    const renderer = createPeopleRenderer(ctx, root, CAP);
+    const renderer = createPeopleRenderer(ctx, root, CAP + 1);
     let crowd = null, disposed = false, loading = false;
-    let cpuMs = 0;
+    let cpuMs = 0, clips = null;
 
     const sp = new URLSearchParams(globalThis.location?.search || '');
     const test = sp.has('peopleTest');
@@ -32,7 +33,8 @@ export default {
       loading = true;
       try {
         const [net, model] = await Promise.all([test ? null : ctx.assets.loadBinary(DATA_FILE), ctx.assets.loadBinary(AVATAR_FILE, { priority: 'low' }).then((b) => renderer.load(b))]);
-        if (!disposed) crowd = test ? lineup(ctx, model, sp) : createCrowd(ctx, net, { cap: CAP, ...model, makeLook, benches: ctx.layers?.props?.data?.benches });
+        clips = model.clips;
+        if (!disposed) crowd = test ? lineup(ctx, model, sp) : createCrowd(ctx, net, { cap: CAP, guests: 1, ...model, makeLook, benches: ctx.layers?.props?.data?.benches });
       } catch (err) { console.warn('[people]', err); }
     };
     let offState = null;
@@ -43,6 +45,11 @@ export default {
     return {
       object3D: root,
       get crowd() { return crowd; },
+      /**
+       * Somebody who belongs to another layer (Noélie on the tower), or null: { x, y (feet), z, h (heading), s (scale), phase (of standing), step (phase of the
+       * walk, or null: stands), time (s, for waving), wave (0..1), look0, look1 (looks.js) }. Read every frame.
+       */
+      set guest(g) { guest = g; },
       get ready() { return !!crowd && renderer.stats.ready; },
       get stats() { return { ...renderer.stats, live: crowd?.live ?? 0, cpuMs, ...(crowd?.counts || {}) }; },
       update(dt) {
@@ -50,6 +57,7 @@ export default {
         const t0 = performance.now();
         const view = renderer.computeView(ctx.camera);
         crowd.update(Math.min(dt, 0.1), ctx, view);
+        if (!test) placeGuest(crowd, CAP, guest, clips);
         renderer.update(crowd, view);
         cpuMs = cpuMs * 0.95 + (performance.now() - t0) * 0.05;
       },
@@ -64,6 +72,16 @@ export default {
     };
   },
 };
+
+function placeGuest(c, i, g, clips) {
+  c.active[i] = g ? 1 : 0;
+  if (!g) return;
+  c.x[i] = g.x; c.y[i] = g.y; c.z[i] = g.z; c.h[i] = g.h; c.s[i] = g.s;
+  c.look0.set(g.look0, i * 4); c.look1.set(g.look1, i * 4);
+  const a = g.step === null ? clips.idle : clips.walk, w = clips.wave;
+  c.animA.set([a.row, a.frames, g.step ?? g.phase % 1, 0], i * 4);
+  c.animB.set([w.row, w.frames, (g.time / w.seconds) % 1, g.wave], i * 4);
+}
 
 // ?peopleTest[=x,z,heading]: every avatar as photographed (front row) and in three random outfits behind, to judge them
 // up close. &peopleClip=walk|walk2|stroll|idle|phone|chat|sit|sitTable, &peopleFreeze=<phase>, &peopleHeads (0.7 m apart)

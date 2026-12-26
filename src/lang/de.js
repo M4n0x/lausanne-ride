@@ -1,9 +1,9 @@
 // Die Texte der Oberfläche auf Deutsch, in Schweizer Schreibweise. Gleiche Schlüssel wie en.js.
 export default {
-  'lang': 'Sprache', 'on': 'Ein', 'off': 'Aus', 'compass': 'N NO O SO S SW W NW', 'decimal': '.', 'key.space': 'Leertaste',
+  'lang': 'Sprache', 'on': 'Ein', 'off': 'Aus', 'compass': 'N NO O SO S SW W NW', 'decimal': '.', 'key.space': 'Leertaste', 'key.drag': 'Ziehen',
 
-  'ld.loading': '{title} wird geladen', 'ld.start': 'Es geht los', 'ld.ready': 'Bereit', 'ld.lake': 'der See',
-  'tip.pedal': 'Treten', 'tip.steer': 'Lenken', 'tip.assist': 'E-Antrieb', 'tip.brake': 'Bremsen', 'tip.all': 'Steuerung',
+  'ld.loading': '{title} wird geladen', 'ld.start': 'Es geht los', 'ld.ready': 'Bereit', 'ld.go': 'Losfahren', 'ld.lake': 'der See',
+  'tip.pedal': 'Treten', 'tip.steer': 'Lenken', 'tip.assist': 'E-Antrieb', 'tip.brake': 'Bremsen', 'tip.look': 'Umschauen', 'tip.all': 'Steuerung',
   'load.heightfield': 'Gelände', 'load.terrain': 'Gelände und Luftbilder', 'load.imagery': 'Luftbilder', 'load.buildings': 'Häuser',
   'load.roads': 'Strassen und Brücken', 'load.trees': 'Bäume', 'load.grass': 'Gras', 'load.water': 'Der See', 'load.boats': 'Schiffe', 'load.shore': 'Das Ufer',
   'load.docks': 'Velostationen', 'load.sky': 'Himmel und Licht', 'load.clouds': 'Wolken', 'load.horizon': 'Die Alpen', 'load.props': 'Laternen, Bänke, Brunnen',
@@ -24,7 +24,9 @@ export default {
   'ctl.pedal': 'In die Pedale treten', 'ctl.back': 'Bremsen, dann rückwärts schieben', 'ctl.left': 'Nach links lenken', 'ctl.right': 'Nach rechts lenken',
   'ctl.assist': 'E-Antrieb: gedrückt halten, wenn es bergauf geht', 'ctl.brake': 'Bremsen', 'ctl.respawn': 'Zurück zum letzten sicheren Ort',
   'ctl.checkin': 'Bei einer Velostation einchecken', 'ctl.bell': 'Klingeln: Noélie antwortet', 'ctl.ask': 'Die nächstgelegene Geschichte zeigen',
-  'ctl.camera': 'Kamera: Verfolger, Ich-Sicht, Kino', 'ctl.skip': 'Den Einführungsflug überspringen',
+  'ctl.camera': 'Kamera: Verfolger, Ich-Sicht, Kino', 'ctl.look': 'Umschauen: Maustaste gedrückt halten und ziehen',
+  'cam.chase': 'Kamera: Verfolger', 'cam.first': 'Kamera: Ich-Sicht', 'cam.cinematic': 'Kamera: Kino',
+  'ctl.skip': 'Den Einführungsflug überspringen',
   'ctl.map': 'Karte: klein / gross', 'ctl.help': 'Diese Hilfe', 'ctl.sound': 'Ton ein / aus', 'ctl.full': 'Vollbild', 'ctl.menu': 'Pausenmenü',
   'help.or': 'oder', 'help.close': 'zum Schliessen',
   'help.1': 'Fahren Sie, wohin Sie wollen, in jeder Reihenfolge, von Ouchy am See bis hinauf zur Kathedrale.',
@@ -32,14 +34,15 @@ export default {
   'help.3': 'Quadrate sind Velostationen: Im Pausenmenü (Esc) können Sie bei jeder davon starten. Halten Sie Shift gedrückt, wenn die Strasse steil wird.',
   'help.credits': 'Alle Quellen im Pausenmenü (Esc).',
 
-  'menu.paused': 'Pause', 'menu.resume': 'Weiterfahren', 'menu.quality': 'Qualität', 'menu.docks': 'Station wählen', 'menu.credits': 'Quellen',
+  'menu.paused': 'Pause', 'menu.resume': 'Weiterfahren', 'menu.quality': 'Qualität', 'menu.docks': 'Station wählen', 'menu.new': 'Neue Fahrt', 'menu.credits': 'Quellen',
   'menu.count': 'Geschichten {n}/{total}',
   'q.shadows': 'Schatten', 'q.shadows.note': 'Von Häusern, Bäumen und Ihnen', 'q.res': 'Auflösung', 'q.res.note': 'Tiefer läuft auf Laptops flüssiger',
   'q.sharp': 'Scharf', 'q.fast': 'Schnell', 'q.high': 'Stufe: hoch.', 'q.low': 'Stufe: tief.', 'q.lightest': 'Für die leichteste Version starten Sie mit {code}.',
   'st.lead': '{n} von {total} gefunden. Keine Reihenfolge, keine Eile.', 'st.all': 'Alle {total} gefunden.', 'st.again': 'Sie können sie jederzeit nochmals hören.',
   'st.found': 'Gefunden', 'st.found.listen': 'Gefunden: nochmals hören', 'st.open': 'Noch zu entdecken, die nächstgelegene zuerst', 'st.listen': 'Anhören',
   'her.lead': 'Ihre Stadtführerin, per Funk aus dem Turm der Kathedrale. Klingeln Sie mit B, und sie antwortet. Drücken Sie T, und sie zeigt Ihnen die nächstgelegene Geschichte.',
-  'her.voice': 'Stimme', 'her.subtitles': 'Untertitel', 'docks.lead': 'Wählen Sie eine Station und fahren Sie dort los.',
+  'her.voice': 'Stimme', 'her.subtitles': 'Untertitel', 'her.up': 'Klicken und nach oben ziehen, um hinaufzuschauen', 'docks.lead': 'Wählen Sie eine Station und fahren Sie dort los.',
+  'new.lead': 'Beginnen Sie noch einmal mit dem Flug am Anfang und allen {n} Geschichten. Was Sie gefunden haben, wird vergessen. Ihre Einstellungen bleiben.', 'new.go': 'Neu beginnen',
 
   'cr.lead': 'Lausanne, nachgebaut aus offenen Daten. Danke an alle, die die Stadt kartieren und vermessen.', 'cr.wait': 'Quellen werden gesammelt…',
   'cr.layers': 'Verwendete Daten, Ebene für Ebene',

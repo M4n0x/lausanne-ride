@@ -6,7 +6,9 @@
 export const CENTRE = [0, 0.95, 0];
 /** Extra bones at the end of every row: things people carry hang on these (accessories.js). */
 export const SOCKETS = ['phone', 'bag'];
-export const CLIP_NAMES = ['walk', 'walk2', 'stroll', 'idle', 'phone', 'chat', 'listen', 'sit', 'sitTable'];
+export const CLIP_NAMES = ['walk', 'walk2', 'stroll', 'idle', 'phone', 'chat', 'listen', 'sit', 'sitTable', 'wave'];
+/** Clips that are not in the file: one picture of another clip with the right arm raised and swinging. */
+const MADE = { wave: { of: 'idle', frames: 32, seconds: 1.1 } };
 export const WALKS = ['walk', 'walk2', 'stroll'];
 export const SKELETONS = ['f', 'm', 'cf', 'cm'];
 export const KIND = { BODY: 0, HEAD: 1, CARD: 2, THING: 3 };
@@ -100,11 +102,12 @@ const mul = (a, b, o) => { for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c+
 /** Where each clip of each skeleton lies in the table, its loop time and (walks) the distance of one cycle in metres. */
 export function clipLayout(A) {
   const nb = A.bones.length + SOCKETS.length;
-  const perSkeleton = CLIP_NAMES.map((name) => A.clips.find((c) => c.sex === 'f' && c.name === name).frames);
+  const source = (name) => MADE[name] ?? A.clips.find((c) => c.sex === 'f' && c.name === name);
+  const perSkeleton = CLIP_NAMES.map((name) => source(name).frames);
   const rows = perSkeleton.reduce((s, f) => s + f + 1, 0); // + 1: the first frame again, so linear filtering wraps
   const clips = {};
   let row = 0;
-  CLIP_NAMES.forEach((name, i) => { clips[name] = { id: i, row, frames: perSkeleton[i], seconds: A.clips.find((c) => c.sex === 'f' && c.name === name).seconds }; row += perSkeleton[i] + 1; });
+  CLIP_NAMES.forEach((name, i) => { clips[name] = { id: i, row, frames: perSkeleton[i], seconds: source(name).seconds }; row += perSkeleton[i] + 1; });
   const legs = (s) => A.skeletons[s].restp[1]; // hip height
   const travel = {};
   for (const s of SKELETONS) {
@@ -113,6 +116,20 @@ export function clipLayout(A) {
   }
   return { nb, stride: nb * 3, width: nb * 3 * SKELETONS.length, height: rows, clips, travel };
 }
+
+/** Turn the rotation W (row-major) so that its direction d comes to lie along `to`, by the shortest way. */
+function aim(W, d, to) {
+  const n = Math.hypot(...d), m = Math.hypot(...to), a = d.map((v) => v / n), b = to.map((v) => v / m);
+  const v = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = 1 / (1 + Math.max(c, -0.999));
+  W.set(mul([v[0] * v[0] * k + c, v[0] * v[1] * k - v[2], v[0] * v[2] * k + v[1], v[1] * v[0] * k + v[2], v[1] * v[1] * k + c, v[1] * v[2] * k - v[0], v[2] * v[0] * k - v[1], v[2] * v[1] * k + v[0], v[2] * v[2] * k + c], W, new Float64Array(9)));
+}
+/** Where the bones of the waving arm point at the share f of the clip (people face −z, their right is +x). */
+const WAVE = {
+  'R Clavicle': () => [0.9, 0.42, 0],
+  'R UpperArm': (f) => [0.62 + 0.1 * Math.sin(2 * Math.PI * f), 0.78, -0.18],
+  'R Forearm': (f) => [0.08 + 0.62 * Math.sin(2 * Math.PI * f), 0.95, -0.12],
+  'R Hand': (f) => [0.08 + 0.72 * Math.sin(2 * Math.PI * f - 0.5), 0.95, -0.1],
+};
 
 /**
  * Bake one skeleton's clips into `out` (Float32Array width × height × 4): per bone the 3 rows of its skin matrix
@@ -129,10 +146,10 @@ export function bakeSkeleton(A, L, s, out) {
     for (let r = 0; r < 3; r++) { const o = (row * L.width + col0 + b * 3 + r) * 4; out[o] = R[r * 3]; out[o + 1] = R[r * 3 + 1]; out[o + 2] = R[r * 3 + 2]; out[o + 3] = r === 0 ? tx : r === 1 ? ty : tz; }
   };
   for (const name of CLIP_NAMES) {
-    const c = A.clips.find((x) => x.sex === sex && x.name === name), C = L.clips[name];
+    const made = MADE[name], c = A.clips.find((x) => x.sex === sex && x.name === (made?.of ?? name)), C = L.clips[name];
     const q = A.get(c.q, nB * 4), p = A.get(c.p, 3);
     for (let f = 0; f <= C.frames; f++) {
-      const src = f % C.frames, row = C.row + f;
+      const src = made ? 0 : f % C.frames, row = C.row + f;
       for (let b = 0; b < nB; b++) {
         const pa = A.parents[b];
         rotOf(q, (src * nB + b) * 4, loc);
@@ -140,6 +157,8 @@ export function bakeSkeleton(A, L, s, out) {
           mul(W[pa], loc, W[b]);
           for (let k = 0; k < 3; k++) P[b * 3 + k] = P[pa * 3 + k] + W[pa][k * 3] * K.off[b * 3] + W[pa][k * 3 + 1] * K.off[b * 3 + 1] + W[pa][k * 3 + 2] * K.off[b * 3 + 2];
         }
+        const arm = made && WAVE[A.bones[b]];
+        if (arm) { const next = A.parents.indexOf(b), o = next < 0 ? [1, 0, 0] : [0, 1, 2].map((k) => K.off[next * 3 + k]), w = W[b]; aim(w, [0, 1, 2].map((r) => w[r * 3] * o[0] + w[r * 3 + 1] * o[1] + w[r * 3 + 2] * o[2]), arm((f % C.frames) / C.frames)); }
         // S = W · rest⁻¹, translation relative to CENTRE
         const R = restR[b], w = W[b];
         for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) S[r * 3 + k] = w[r * 3] * R[k * 3] + w[r * 3 + 1] * R[k * 3 + 1] + w[r * 3 + 2] * R[k * 3 + 2];

@@ -52,6 +52,8 @@ export function toggle(el, cls, on) {
 }
 
 export const key = (label) => h('span.ui-key', label);
+/** Some keys have a name in every language. */
+export const keyName = (k) => ({ Space: t('key.space'), drag: t('key.drag') })[k] ?? k;
 
 export function isTyping() {
   const el = document.activeElement;

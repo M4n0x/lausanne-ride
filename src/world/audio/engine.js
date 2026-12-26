@@ -11,6 +11,7 @@ export function createEngine(graph, { random = Math.random } = {}) {
   const gusts = createGusts(random);
   let t = 0, tickPhase = 0, pedalPhase = 0, slowTimer = 0;
   let shore = Infinity, rough = 0, probe = null, probeRoads = null;
+  let hits = null, knockAt = -1, talkedAt = -Infinity;
   let tolled = false, lastCam = null, camSpeed = 0, lastBell = -1;
 
   function shoreDistance(hf, x, z) {
@@ -55,7 +56,8 @@ export function createEngine(graph, { random = Math.random } = {}) {
       }
     },
 
-    update(dt, ctx) {
+    /** talking: Noélie is on the radio */
+    update(dt, ctx, talking = false) {
       dt = M.clamp(M.fin(dt), 0, 0.1);
       t += dt;
       const riding = ctx.state === 'ride';
@@ -75,6 +77,12 @@ export function createEngine(graph, { random = Math.random } = {}) {
         const d = lastCam ? Math.hypot(cam.x - lastCam.x, cam.y - lastCam.y, cam.z - lastCam.z) / dt : 0;
         camSpeed += (M.fin(Math.min(d, 400)) - camSpeed) * Math.min(1, dt * 2);
         lastCam = { x: cam.x, y: cam.y, z: cam.z };
+      }
+
+      if (riding && s) {
+        const k = hits !== null && s.hits > hits && t - knockAt > 0.35 ? M.knock(s.lastHit) : 0;
+        if (k) { knockAt = t; sounds.crash(k); }
+        hits = M.fin(s.hits);
       }
 
       const speed = riding ? M.fin(s?.speed) : 0;
@@ -100,7 +108,9 @@ export function createEngine(graph, { random = Math.random } = {}) {
       set(v.wind.pan.pan, w.pan, 0.3);
 
       const ty = M.tyre(speed, grounded, rough);
-      set(v.tyre.g.gain, ty.gain);
+      if (talking) talkedAt = t;
+      const since = t - talkedAt; // the rumble comes back slowly after her line, then follows the bike closely again
+      set(v.tyre.g.gain, ty.gain * (talking ? M.behindHer(rough) : 1), talking ? 0.12 : since < 1.5 ? 0.45 : undefined);
       set(v.tyre.f.frequency, ty.freq);
       set(v.tyre.depth.gain, ty.depth);
       set(v.tyre.lfo.frequency, ty.rate);

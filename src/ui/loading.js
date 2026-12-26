@@ -1,11 +1,12 @@
 // Loading screen — owned by the hud agent.
-// Contract (ARCHITECTURE §5.6): createLoadingScreen(ctx) -> { setProgress(f 0..1, label), setStatus(text), hide() }
+// Contract (ARCHITECTURE §5.6): createLoadingScreen(ctx) -> { setProgress(f 0..1, label), setStatus(text), start(), hide() }
 // The progress bar is an elevation profile: Ouchy (372 m, lake) → Cathédrale (528 m). "Ça monte."
+// start() turns the last line into a button, "Ride": browsers allow sound only after a click or a key. → resolves with it.
 // hide() fades the content, then lifts the paper like a poster revealing the flyover underneath.
 import './base.css';
 import './loading.css';
 import { progressLabel } from './format.js';
-import { h, key, live } from './dom.js';
+import { h, key, keyName, live } from './dom.js';
 import { langSwitch } from './lang-switch.js';
 import { t } from '../lang/index.js';
 
@@ -36,6 +37,7 @@ const TIPS = [
   [['A', 'D'], 'tip.steer'],
   [['Shift'], 'tip.assist'],
   [['Space'], 'tip.brake'],
+  [['drag'], 'tip.look'],
   [['H'], 'tip.all'],
 ];
 
@@ -88,12 +90,13 @@ export function createLoadingScreen(ctx) {
   const bar = q('.ld-profile');
   const languages = langSwitch();
   q('.ld-coords').append(languages.el);
+  languages.el.addEventListener('click', (e) => { if (e.detail) e.target.blur?.(); }); // chosen with the mouse: Enter and Space are for "Ride"
   let status = () => t('ld.start');
   const say = (fn) => { status = fn; label.textContent = fn(); };
   const stop = live(() => {
     bar.setAttribute('aria-label', t('ld.loading', { title }));
     q('.ld-lake').textContent = `372 m · ${t('ld.lake')}`;
-    q('.ld-tips').replaceChildren(...TIPS.map(([keys, what]) => h('li', keys.map((k) => key(k === 'Space' ? t('key.space') : k)), h('span', t(what)))));
+    q('.ld-tips').replaceChildren(...TIPS.map(([keys, what]) => h('li', keys.map((k) => key(keyName(k))), h('span', t(what)))));
     label.textContent = status();
   });
 
@@ -101,6 +104,7 @@ export function createLoadingScreen(ctx) {
   let shown = 0;
   let raf = 0;
   let done = false;
+  let ready = false;
   let phase2 = false;
   let base = 1;
   const HF_SHARE = 0.15;
@@ -134,7 +138,7 @@ export function createLoadingScreen(ctx) {
   return {
     el,
     setProgress(f, text) {
-      if (done) return;
+      if (done || ready) return;
       let v = Math.max(0, Math.min(1, Number(f) || 0));
       // main.js averages all registered tasks, and registers the layers only after the heightfield
       // (whose 1.0 would otherwise read as 100 %). Phase 1 = heightfield (first 15 %); phase 2 starts
@@ -150,6 +154,26 @@ export function createLoadingScreen(ctx) {
       kick();
     },
     setStatus(text) { if (text) say(() => text); },
+    /** Everything is loaded: ask for the click. → resolves when the rider wants to go */
+    start() {
+      ready = true;
+      target = 1; shown = 1; render();
+      cancelAnimationFrame(raf);
+      say(() => t('ld.ready')); // read out, hidden behind the button
+      return new Promise((go) => {
+        const leave = () => { window.removeEventListener('keydown', onKey); unsay(); button.disabled = true; go(); };
+        const button = h('button.ld-go', { type: 'button', onclick: leave });
+        const unsay = live(() => { button.textContent = t('ld.go'); });
+        // Enter and Space work wherever the focus is, except on a button (it answers for itself)
+        const onKey = (e) => {
+          if (e.repeat || !['Enter', 'NumpadEnter', 'Space'].includes(e.code) || e.target?.closest?.('button')) return;
+          e.preventDefault(); leave();
+        };
+        window.addEventListener('keydown', onKey);
+        label.after(button);
+        el.classList.add('is-ready');
+      });
+    },
     /** → ms until the paper starts to lift (ld-lift in loading.css) */
     hide() {
       if (done) return 0;

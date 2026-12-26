@@ -18,6 +18,7 @@ import { buildStreetIndex, createStreetTracker, placeLabel } from './street-inde
 import { createMinimap } from './minimap.js';
 import { createHelp, createPauseMenu } from './menu.js';
 import { tellsItself, firstMessage } from './stories.js';
+import { forgetRide } from '../world/forget.js';
 
 const TEXT_HZ = 10;
 const MAP_HZ = 15;
@@ -99,6 +100,7 @@ export function createHud(ctx) {
     getDocks,
     getStories: () => ({ landmarks: getLandmarks(), discovered: ctx.layers?.landmarks?.discovered ?? discovered }),
     onListen: (l) => { ctx.setState('ride'); ctx.layers.noelie.tell(l.id); }, // she talks while the ride goes on
+    onNew: () => { try { forgetRide(window.localStorage); } catch { /* blocked */ } location.reload(); }, // the opening and everybody's memory start afresh
     stats: () => { const n = lmTotal ?? getLandmarks().length; return n ? t('menu.count', { n: lmFound, total: n }) : ''; },
     onTeleport: (d) => {
       const s = d.spawn || d;

@@ -137,7 +137,7 @@ export async function createFlyover(ctx, { landing } = {}) {
     return el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
   };
   function onKey(e) {
-    if (!SKIP_KEYS.has(e.code) || typing() || ctx.state !== 'flyover') return;
+    if (e.repeat || !SKIP_KEYS.has(e.code) || typing() || ctx.state !== 'flyover') return;
     e.preventDefault();
     e.stopImmediatePropagation();
     api.skip();

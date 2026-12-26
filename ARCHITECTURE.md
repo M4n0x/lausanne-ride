@@ -233,14 +233,18 @@ Pure physics in `src/physics/bike-physics.js`: `createBikeState(spawn, world)`,
 `stepBike(state, input, dt, world)` — fixed 1/120 s steps, deterministic, Node-safe.
 
 Wave-2 additions: `src/player/bike-model.js` `createBikeModel(THREE)` → `{ object3D, update(state, dt) }`;
-`src/player/camera-rig.js` `createCameraRig(ctx)` → `{ update(dt, state), setMode(m), cycle() }`.
+`src/player/camera-rig.js` `createCameraRig(ctx)` → `{ update(dt, state), setMode(m), cycle(), look }`.
+Looking around (`src/player/look.js`, pure, `test/look.test.js`): hold the mouse button and drag, in all three cameras; standing it stays, riding it
+drifts back. `look.focus = { x, y, z }` is somebody worth a closer look: turned towards them, the view settles on them and comes closer (`look.gaze` 0..1).
 Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `public/data/rider/`, made by
 `pipeline/rider/`). It loads after `ready`; until then, and if it fails, the simple body of `bike-model.js` rides.
 
 ### 5.6 Other systems
 - Flyover `src/intro/flyover.js`: `createFlyover(ctx, {landing})` → `{ update(dt) → true when done,
   skip(), dispose(), focus: Vector3 }`. Owns the camera until it returns true.
-- Loading `src/ui/loading.js`: `createLoadingScreen(ctx)` → `{ setProgress(f, label), setStatus(t), hide() }`.
+- Loading `src/ui/loading.js`: `createLoadingScreen(ctx)` → `{ setProgress(f, label), setStatus(t), start(), hide() }`. `start()` shows "Ride" and
+  resolves with the click, Enter or Space: browsers keep the sound back until then. Until then `ctx.state` is `warmup`. Only before the opening flight, and
+  not under automation unless `?start` is given.
 - HUD `src/ui/hud.js`: `createHud(ctx)` → `{ update(dt, ctx) }`.
 - Autopilot `src/robot/autopilot.js`: `createAutopilot(ctx, player, {seed})` → `{ update(dt) }`.
 - Events (`src/core/events.js`): `state {from,to}`, `layer:loaded`, `dock:enter {dock}`, `dock:leave {dock}`,
@@ -357,6 +361,13 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   the HUD keeps the dock prompt back until `greeting()` is false. On a first ride (nothing found) she waits longer and then offers the sight next door, once.
   Layer API: `target()` → landmark or null, `greeting()` = she is still saying hello, `has(id)` = recorded, `tell(id)` = tell a story again. The list of stories in the pause menu:
   `src/ui/stories.js` (pure, `test/stories.test.js`). In the real game, with sound: `node tools/noelie-ride.mjs --base <url> --lang fr`.
+  She also stands on the cathedral tower (`tower.js`, pure, `test/tower.test.js`): in the opening of the lower gallery (`GALLERY` in `heroes/cathedral.js`)
+  that the rider can see best, tested against the simple model of the church; waving now and then, and all the time during her story there. She is drawn as the
+  one guest of the people layer (`ctx.layers.people.guest = { x, y, z, h, wave, step, look0, look1 }`, instance 600, outside the 600 pedestrians).
+- While she talks (`voice {on}`), passers-by are quieter (`cityEngine.js`) and the tyres softer on rough ground (`behindHer` in `audio/mapping.js`); street, hum and
+  wind stay: measured, she is 14 to 27 LU above them. A hit (`state.hits`, `lastHit`) makes a knock (`knock` there, `sounds.crash`).
+- New ride (pause menu): `src/world/forget.js` forgets the stories found and the docks used, then the page reloads; settings stay.
+- Start screen, mouse, knock, tower and new ride in the real game: `node tools/welcome-check.mjs --base <url> --lang fr`.
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
 | key | action | owner |

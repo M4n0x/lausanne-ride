@@ -118,7 +118,7 @@ const hash = (i, s = 0) => {
  * update(dt, ctx, view?) where view = { planes: Float32Array(24) } | null (frustum for out-of-view spawning).
  */
 /** stride(look) = metres of one walk cycle at scale 1. */
-export function createCrowd(ctx, buf, { cap = 600, clips, stride = () => 1.4, makeLook, seed = 1, benches = null } = {}) {
+export function createCrowd(ctx, buf, { cap = 600, guests = 0, clips, stride = () => 1.4, makeLook, seed = 1, benches = null } = {}) {
   const net = parsePeople(buf);
   if (benches) seatOnBenches(net, benches, (x, z) => ctx.heightfield.getHeight(x, z));
   const { nodes: N, edges: E, anchors: A } = net;
@@ -167,12 +167,12 @@ export function createCrowd(ctx, buf, { cap = 600, clips, stride = () => 1.4, ma
     return m + 0.026;
   };
 
-  const n = cap;
+  const n = cap, all = cap + guests; // guests: the last places, filled by index.js, never by the crowd
   const c = {
-    n, live: 0, counts: { walking: 0, standing: 0, sitting: 0, boarding: 0, boarded: 0, alighted: 0, busesSeen: 0 },
-    active: new Uint8Array(n), mode: new Uint8Array(n),
-    x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), h: new Float32Array(n), s: new Float32Array(n),
-    animA: new Float32Array(n * 4), animB: new Float32Array(n * 4), look0: new Float32Array(n * 4), look1: new Float32Array(n * 4),
+    n: all, live: 0, counts: { walking: 0, standing: 0, sitting: 0, boarding: 0, boarded: 0, alighted: 0, busesSeen: 0 },
+    active: new Uint8Array(all), mode: new Uint8Array(all),
+    x: new Float32Array(all), y: new Float32Array(all), z: new Float32Array(all), h: new Float32Array(all), s: new Float32Array(all),
+    animA: new Float32Array(all * 4), animB: new Float32Array(all * 4), look0: new Float32Array(all * 4), look1: new Float32Array(all * 4),
   };
   // per person state
   const edge = new Int32Array(n), dir = new Int8Array(n), dist = new Float32Array(n), lat = new Float32Array(n), latT = new Float32Array(n);

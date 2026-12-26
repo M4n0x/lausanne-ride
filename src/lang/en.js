@@ -1,10 +1,10 @@
 // Every text of the screens, in English. fr.js and de.js have the same keys (test/lang.test.js), plus the cards of the stories
 // (blurb.*; their English is in public/data/landmarks/landmarks.json). {x} = filled in by the game. Names of places stay French.
 export default {
-  'lang': 'Language', 'on': 'On', 'off': 'Off', 'compass': 'N NE E SE S SW W NW', 'decimal': '.', 'key.space': 'Space',
+  'lang': 'Language', 'on': 'On', 'off': 'Off', 'compass': 'N NE E SE S SW W NW', 'decimal': '.', 'key.space': 'Space', 'key.drag': 'Drag',
 
-  'ld.loading': 'Loading {title}', 'ld.start': 'Starting', 'ld.ready': 'Ready', 'ld.lake': 'the lake',
-  'tip.pedal': 'Pedal', 'tip.steer': 'Steer', 'tip.assist': 'E-assist', 'tip.brake': 'Brake', 'tip.all': 'All controls',
+  'ld.loading': 'Loading {title}', 'ld.start': 'Starting', 'ld.ready': 'Ready', 'ld.go': 'Ride', 'ld.lake': 'the lake',
+  'tip.pedal': 'Pedal', 'tip.steer': 'Steer', 'tip.assist': 'E-assist', 'tip.brake': 'Brake', 'tip.look': 'Look around', 'tip.all': 'All controls',
   'load.heightfield': 'Terrain', 'load.terrain': 'Terrain and aerial imagery', 'load.imagery': 'Aerial imagery', 'load.buildings': 'Buildings',
   'load.roads': 'Streets and bridges', 'load.trees': 'Trees', 'load.grass': 'Grass', 'load.water': 'The lake', 'load.boats': 'Boats', 'load.shore': 'The shore',
   'load.docks': 'Bike docks', 'load.sky': 'Sky and light', 'load.clouds': 'Clouds', 'load.horizon': 'The Alps', 'load.props': 'Street furniture',
@@ -25,7 +25,9 @@ export default {
   'ctl.pedal': 'Pedal', 'ctl.back': 'Brake, then walk back', 'ctl.left': 'Steer left', 'ctl.right': 'Steer right',
   'ctl.assist': 'E-assist: hold for a push uphill', 'ctl.brake': 'Brake', 'ctl.respawn': 'Back to the last safe spot',
   'ctl.checkin': 'Check in at a bike dock', 'ctl.bell': 'Ring the bell: Noélie answers', 'ctl.ask': 'Point to the nearest story',
-  'ctl.camera': 'Camera: chase, first person, cinematic', 'ctl.skip': 'Skip the intro flight',
+  'ctl.camera': 'Camera: chase, first person, cinematic', 'ctl.look': 'Look around: hold the mouse button and drag',
+  'cam.chase': 'Camera: chase', 'cam.first': 'Camera: first person', 'cam.cinematic': 'Camera: cinematic',
+  'ctl.skip': 'Skip the intro flight',
   'ctl.map': 'Map: small / large', 'ctl.help': 'This help', 'ctl.sound': 'Sound on / off', 'ctl.full': 'Fullscreen', 'ctl.menu': 'Pause menu',
   'help.or': 'or', 'help.close': 'to close',
   'help.1': 'Ride anywhere, in any order, from Ouchy on the lake up to the cathedral.',
@@ -33,14 +35,15 @@ export default {
   'help.3': 'Squares are bike docks: start from any of them in the pause menu (Esc). Hold Shift when the street gets steep.',
   'help.credits': 'Full credits in the pause menu (Esc).',
 
-  'menu.paused': 'Paused', 'menu.resume': 'Resume', 'menu.quality': 'Quality', 'menu.docks': 'Ride from a dock', 'menu.credits': 'Credits',
+  'menu.paused': 'Paused', 'menu.resume': 'Resume', 'menu.quality': 'Quality', 'menu.docks': 'Ride from a dock', 'menu.new': 'New ride', 'menu.credits': 'Credits',
   'menu.count': 'Stories {n}/{total}',
   'q.shadows': 'Shadows', 'q.shadows.note': 'Sun shadows from buildings, trees and you', 'q.res': 'Resolution', 'q.res.note': 'Lower is smoother on laptops',
   'q.sharp': 'Sharp', 'q.fast': 'Fast', 'q.high': 'Preset: high.', 'q.low': 'Preset: low.', 'q.lightest': 'Start with {code} for the lightest version.',
   'st.lead': '{n} of {total} found. No order, no hurry.', 'st.all': 'All {total} found.', 'st.again': 'Listen again whenever you like.',
   'st.found': 'Found', 'st.found.listen': 'Found: listen again', 'st.open': 'Still out there, nearest first', 'st.listen': 'Listen',
   'her.lead': 'Your guide, on the radio from the cathedral’s tower. Ring with B and she answers. Press T and she points to the nearest story.',
-  'her.voice': 'Voice', 'her.subtitles': 'Subtitles', 'docks.lead': 'Pick a dock and start riding from there.',
+  'her.voice': 'Voice', 'her.subtitles': 'Subtitles', 'her.up': 'Click and drag up to look up', 'docks.lead': 'Pick a dock and start riding from there.',
+  'new.lead': 'Start again with the opening flight and all {n} stories still to discover. What you have found is forgotten. Your settings stay.', 'new.go': 'Start again',
 
   'cr.lead': 'Lausanne rebuilt from open data. Thank you to everyone who maps and measures it.', 'cr.wait': 'Collecting data sources…',
   'cr.layers': 'Data used, layer by layer',

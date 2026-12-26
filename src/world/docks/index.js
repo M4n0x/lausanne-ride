@@ -16,6 +16,7 @@ import { dockLayout, emptySlots, RANGE, BIKE_LENGTH } from './layout.js';
 import { DOCKS_FILE } from './colliders.js';
 import { castFirst, nearSunLine } from '../sky/casters.js';
 import { t } from '../../lang/index.js';
+import { DOCKS as STORE_KEY } from '../forget.js';
 
 // Station palette: anthracite powder-coat, deep (not toy) red accents, brushed aluminium.
 const ANTH = 0x33363a, RED = 0x8a1f24, ALU = 0xa9adb1, DARK = 0x1c1e21, TYRE = 0x161617;
@@ -24,7 +25,6 @@ const FRAME = 0xd6d4cf, LED = 0x5cc79a;
 const RM = { coat: [0.62, 0.25], alu: [0.38, 0.75], rubber: [0.92, 0], plastic: [0.55, 0], screen: [0.18, 0.1], paint: [0.48, 0.15] };
 const DRAW_DIST = 650;
 const BIKE_NEAR = 120; // m: full bikes nearer, low-poly bikes (≈ 1/4 of the triangles) up to DRAW_DIST
-const STORE_KEY = 'camonte:docks:visited';
 const MARKER_FADE = [150, 250]; // m: pins fully visible below, gone beyond
 const LANDING_SHOW = 6;         // s before the flyover ends: pins fade in for the landing
 

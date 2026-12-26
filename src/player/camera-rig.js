@@ -8,10 +8,14 @@
 //               ground and above terrain between bike and camera.
 //   'first'     rider's eyes (model.getEye(), head hidden via model.setFirstPerson), bar + hands in view.
 //   'cinematic' slow orbit/drift around the rider with the same collision handling.
+// Holding the mouse button on the picture and dragging looks around in all three (look.js); riding on, the view drifts back.
 // Mode changes blend position/orientation/FOV over ~0.8 s. snap(state) jumps instantly.
 
+import { createLook } from './look.js';
+import { t as words } from '../lang/index.js';
+
 export const MODES = ['chase', 'first', 'cinematic'];
-const LABEL = { chase: 'Caméra : poursuite', first: 'Caméra : première personne', cinematic: 'Caméra : cinéma' };
+const LABEL = { chase: 'cam.chase', first: 'cam.first', cinematic: 'cam.cinematic' };
 // Thin / low occluders: no pull-in along the ray (trunks, lamp posts, benches, 1 m railings). The camera
 // is still pushed out of them if it ends up inside one (pushOut).
 const SOFT_KINDS = new Set(['tree', 'prop', 'railing']);
@@ -38,6 +42,7 @@ export function createCameraRig(ctx) {
   let mode = 'chase';
   let blend = 1;                         // 0 → 1 during a transition
   let initialized = false;
+  const look = createLook();
 
   const TU = {};
   const tunnels = () => !!collision?.tunnels?.length;
@@ -291,7 +296,7 @@ export function createCameraRig(ctx) {
   const head = new THREE.Vector3();
   function chaseWant(state, outPos, outLook, snap) {
     const v = Math.max(0, fin(state.speed));
-    const yaw = chase.yaw;
+    const yaw = chase.yaw + look.yaw;
     const fx = Math.sin(yaw), fz = -Math.cos(yaw);
     const distW = (4.4 + 0.17 * v) * (1 - 0.3 * chase.roof.cover);
     const yF = fin(state.y);
@@ -328,11 +333,14 @@ export function createCameraRig(ctx) {
     else chase.dist += Math.max(-SOFT_V * chase.dt, (dSoft - chase.dist) * (1 - Math.exp(-(dSoft < chase.dist ? 4 : 1.6) * chase.dt)));
     const d = chase.dist;
     const near = 1 - clamp((d - 1.1) / 3, 0, 1); // close to a wall: go higher, look down more
-    const h = 1.75 + 0.05 * v + 1.2 * near;
-    const slope = clamp(fin(state.pitch), -0.5, 0.5);
+    // looking up, the camera goes down so that the rider stays in the picture; looking down, up
+    const h = 1.75 + 0.05 * v + 1.2 * near - (look.pitch > 0 ? 0.9 : 2.6) * look.pitch;
+    const slope = clamp(fin(state.pitch), -0.5, 0.5) * Math.cos(look.yaw);
     outPos.set(state.x + bx * d, yF + h - Math.tan(slope) * d * 0.55, state.z + bz * d);
     const ahead = (2.2 + 0.25 * v) * (1 - 0.55 * near); // boxed in close: aim nearer so the rider stays in frame
-    outLook.set(state.x + fx * ahead + (-fz) * chase.lat, yF + 1.15 - 0.25 * near, state.z + fz * ahead + fx * chase.lat);
+    const lat = chase.lat * Math.max(0, Math.cos(look.yaw));
+    outLook.set(state.x + fx * ahead + (-fz) * lat, yF + 1.15 - 0.25 * near, state.z + fz * ahead + fx * lat);
+    tilt(outPos, outLook);
     return outPos;
   }
   function chaseStep(dt, state, snap) {
@@ -363,6 +371,13 @@ export function createCameraRig(ctx) {
     const fovT = clamp(baseFov + 0.85 * v, baseFov, baseFov + 18);
     chase.fov = snap ? fovT : chase.fov + (fovT - chase.fov) * (1 - Math.exp(-2 * dt));
     return lookPose(chase.pos, chase.look, chase.fov);
+  }
+
+  /** Raise or lower what the camera looks at by the pitch of looking around. */
+  function tilt(pos, at) {
+    if (!look.pitch) return;
+    const d = Math.max(0.5, Math.hypot(at.x - pos.x, at.z - pos.z));
+    at.y = pos.y + d * Math.tan(clamp(Math.atan2(at.y - pos.y, d) + look.pitch, -1.2, 1.25));
   }
 
   const P = pose();
@@ -399,7 +414,8 @@ export function createCameraRig(ctx) {
     FP.pos.set(bx + fp.ox, fp.height, bz + fp.oz);
     const rollT = -fin(state.lean) * 0.55;
     fp.roll += (rollT - fp.roll) * (snap ? 1 : 1 - Math.exp(-8 * dt));
-    eul.set(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - (model?.rider?.on ? 0.68 : 0.64) - 0.2 * pu, -h - clamp(fin(state.steer), -1, 1) * 0.12 - 0.3 * pu, fp.roll, 'YXZ');
+    eul.set(clamp(clamp(fin(state.pitch), -0.6, 0.6) * 0.7 * (1 - 0.5 * pu) - (model?.rider?.on ? 0.68 : 0.64) - 0.2 * pu + look.pitch, -1.3, 1.2),
+      -h - clamp(fin(state.steer), -1, 1) * 0.12 - 0.3 * pu - look.yaw, fp.roll * Math.cos(look.yaw), 'YXZ');
     FP.quat.setFromEuler(eul);
     FP.fov = baseFov + 30; // wide enough to see the bar, hands and the front wheel below it
     return FP;
@@ -419,7 +435,8 @@ export function createCameraRig(ctx) {
     if (lead > 0.1) lead = Math.max(0, Math.min(lead, blockedAt(state.x, state.z, Math.sin(hh), -Math.cos(hh), lead + 1, fin(state.y) + 0.6) - 1));
     cin.center.lerp(tmp.set(state.x + Math.sin(hh) * lead, fin(state.y), state.z - Math.cos(hh) * lead), snap || !cin.ok ? 1 : 1 - Math.exp(-6 * dt));
     const R = 7.5 + 2.5 * Math.sin(cin.t * 0.11);
-    const dx = Math.sin(cin.a), dz = -Math.cos(cin.a);
+    const ca = cin.a + look.yaw;
+    const dx = Math.sin(ca), dz = -Math.cos(ca);
     const blocked = blockedAt(cin.center.x, cin.center.z, dx, dz, R + 0.6, fin(state.y) + 0.6);
     if (blocked < 2.5) cin.a += dt * 1.2; // wall right there: keep orbiting to an open side
     const dMax = Math.max(0.5, Math.min(R, blocked - 0.45));
@@ -429,7 +446,7 @@ export function createCameraRig(ctx) {
     // hides the rider, orbit faster to get past it
     let soft = Infinity;
     if (thin.near.length) {
-      const sy = cin.center.y + 1.05, cy = cin.center.y + hgt, a2 = cin.a + 0.3;
+      const sy = cin.center.y + 1.05, cy = cin.center.y + hgt, a2 = ca + 0.3;
       soft = thinClear(cin.center.x, sy, cin.center.z, dx, dz, R, cy);
       if (soft < R) cin.a += dt * 0.35;
       soft = Math.min(soft, thinClear(cin.center.x, sy, cin.center.z, Math.sin(a2), -Math.cos(a2), R, cy));
@@ -449,6 +466,7 @@ export function createCameraRig(ctx) {
     keepOffRider(cin.pos, state);
     cin.ok = true;
     cLook.set(cin.center.x, cin.center.y + 1.05, cin.center.z);
+    tilt(cin.pos, cLook);
     return lookPose(cin.pos, cLook, baseFov - 12, CP);
   }
 
@@ -459,6 +477,26 @@ export function createCameraRig(ctx) {
     camera.quaternion.copy(p.quat);
     if (Math.abs(camera.fov - p.fov) > 0.01) { camera.fov = p.fov; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
+  }
+
+  // ------------------------------------------------------------------ a closer look (look.focus)
+  const NEAR = 0.18, FAR = 0.34, TALL = 1.75, SHARE = 0.12, CLOSE = 15; // rad off the middle: settled, let go; their height (m), its share of the picture; ° at most
+  const toward = new THREE.Vector3(), gazeQ = new THREE.Quaternion();
+  function settle(dt) {
+    const f = look.focus;
+    let want = 0;
+    if (f && (look.yaw || look.pitch) && look.pitch > 0.12) {
+      const off = toward.set(f.x, f.y, f.z).sub(out.pos).normalize().angleTo(tmp.set(0, 0, -1).applyQuaternion(out.quat));
+      want = clamp((FAR - off) / (FAR - NEAR), 0, 1);
+    }
+    look.gaze += (want - look.gaze) * (1 - Math.exp(-3.5 * dt));
+    if (look.gaze < 0.002) { look.gaze = 0; return; }
+    if (!f) return; // lets go without turning
+    const k = ease(look.gaze);
+    m4.lookAt(out.pos, tmp.set(f.x, f.y, f.z), UP);
+    out.quat.slerp(gazeQ.setFromRotationMatrix(m4), k);
+    const close = clamp((2 * Math.atan(TALL / (2 * SHARE * out.pos.distanceTo(tmp))) * 180) / Math.PI, CLOSE, out.fov);
+    out.fov += (close - out.fov) * k;
   }
 
   let own = false, leaving = false; // the head is out of the way; on the way out of first person
@@ -476,13 +514,15 @@ export function createCameraRig(ctx) {
     chase.ok = mode === 'chase' ? false : chase.ok;
     cin.ok = mode === 'cinematic' ? false : cin.ok;
     fp.ok = mode === 'first' ? false : fp.ok;
-    ctx.events?.emit?.('toast', { text: LABEL[mode], ms: 1200 });
+    look.reset();
+    ctx.events?.emit?.('toast', { text: words(LABEL[mode]), ms: 1200 });
   }
 
   function snap(state) {
     if (!state) return;
     FOOT.x = state.x; FOOT.y = fin(state.y); FOOT.z = state.z;
     chase.ok = false; fp.ok = false; cin.ok = false;
+    look.reset();
     const p = STEP[mode](0, state, true);
     out.pos.copy(p.pos); out.quat.copy(p.quat); out.fov = p.fov;
     blend = 1;
@@ -498,6 +538,7 @@ export function createCameraRig(ctx) {
     if (!initialized) { snap(state); return; }
     // teleport / respawn without snap(): jump
     if (mode !== 'first' && out.pos.distanceToSquared(tmp.set(state.x, fin(state.y), state.z)) > 70 * 70) { snap(state); return; }
+    look.update(dt, fin(state.speed), { first: mode === 'first' });
     const p = STEP[mode](dt, state, false);
     if (blend < 1) {
       blend = Math.min(1, blend + dt / 0.8);
@@ -511,6 +552,7 @@ export function createCameraRig(ctx) {
     } else {
       out.pos.copy(p.pos); out.quat.copy(p.quat); out.fov = p.fov;
     }
+    settle(dt);
     setFirst(blend < 1 ? (mode === 'first' || leaving) && inHead() : mode === 'first');
     apply(out);
   }
@@ -529,15 +571,44 @@ export function createCameraRig(ctx) {
   const hasWindow = typeof window !== 'undefined' && window.addEventListener;
   if (hasWindow) window.addEventListener('keydown', onKey);
 
+  // ------------------------------------------------------------------ the mouse: hold and drag to look around
+  const canvas = hasWindow ? ctx.renderer?.domElement : null;
+  let finger = null, mx = 0, my = 0;
+  const onDown = (e) => {
+    if (e.button !== 0 || finger !== null || ctx.state !== 'ride') return;
+    finger = e.pointerId; mx = e.clientX; my = e.clientY;
+    try { canvas.setPointerCapture(finger); } catch { /* already gone */ }
+    canvas.style.cursor = 'move';
+    look.hold();
+  };
+  const onMove = (e) => {
+    if (e.pointerId !== finger) return;
+    if (ctx.state !== 'ride') { onUp(e); return; }
+    look.drag(e.clientX - mx, e.clientY - my);
+    mx = e.clientX; my = e.clientY;
+  };
+  const onUp = (e) => {
+    if (e.pointerId !== finger) return;
+    finger = null; canvas.style.cursor = '';
+    look.release();
+  };
+  const MOUSE = [['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onUp], ['lostpointercapture', onUp]];
+  for (const [type, fn] of MOUSE) canvas?.addEventListener(type, fn);
+
   const rig = {
     get mode() { return mode; },
+    look,
     /** The camera is in the rider's head (which is hidden). */
     get inHead() { return own; },
     update,
     snap,
     setMode,
     cycle() { setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]); },
-    dispose() { if (hasWindow) window.removeEventListener('keydown', onKey); setFirst(false); },
+    dispose() {
+      if (hasWindow) window.removeEventListener('keydown', onKey);
+      for (const [type, fn] of MOUSE) canvas?.removeEventListener(type, fn);
+      setFirst(false);
+    },
   };
   return rig;
 }
