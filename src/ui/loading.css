@@ -22,7 +22,7 @@
 
 .ld-title {
   grid-column: 1 / -1; margin: clamp(-24px, -1vw, -8px) 0 0;
-  font-size: clamp(88px, 15.5vw, 300px); font-weight: 700; line-height: .86; letter-spacing: -.055em;
+  font-size: clamp(64px, 14vw, 300px); font-weight: 700; line-height: .86; letter-spacing: -.055em;
   margin-left: -.04em;
 }
 

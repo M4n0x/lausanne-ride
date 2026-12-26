@@ -1,9 +1,9 @@
 {
-  "name": "ca-monte",
+  "name": "lausanne-ride",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Ça monte — ride a bike around Lausanne in your browser",
+  "description": "Lausanne Ride — ride a bike around Lausanne in your browser",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

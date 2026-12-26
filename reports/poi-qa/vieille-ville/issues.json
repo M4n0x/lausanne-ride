@@ -3,7 +3,7 @@
   "id": "OLD-01",
   "severity": "major",
   "owner": "roads",
-  "where": "x=-84, z=-1055, h=4.71 · https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-84,-1055,4.71",
+  "where": "x=-84, z=-1055, h=4.71 · https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-84,-1055,4.71",
   "what": "The road along the west side of Place de la Riponne is broken up: paving humps rise through the asphalt, the street turns into torn brown shards, and zebra crossings lie over mounds (ride west: HUD altitude 500 to 502 m, grade +7 %). Should be a continuous, smooth street.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/riponne-slab-after.png, reports/poi-qa/vieille-ville/shots/riponne-west-beam.png, reports/poi-qa/vieille-ville/shots/riponne-road-top.png",
   "fix": "Condition the terrain under this road corridor (and the parking entrance) so the road ribbon sits above it everywhere."
@@ -12,7 +12,7 @@
   "id": "OLD-02",
   "severity": "major",
   "owner": "buildings",
-  "where": "x=-70, z=-842 (aerial/static) · https://m4n0x.github.io/ca-monte/?cam=-50,493.5,-846,-90,496,-838",
+  "where": "x=-70, z=-842 (aerial/static) · https://m4n0x.github.io/lausanne-ride/?cam=-50,493.5,-846,-90,496,-838",
   "what": "Hôtel de Ville is unrecognisable: a flat façade with the same square windows as its neighbours. No ground-floor arcades, no entrance, no clock. The place card names the Town Hall.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/palud-townhall.png, reports/poi-qa/vieille-ville/shots/palud-townhall-high.png",
   "fix": "Give the Town Hall (OSM way 44386403) a bespoke front: arcade arches on the ground floor, a clock and a distinct colour."
@@ -21,7 +21,7 @@
   "id": "OLD-03",
   "severity": "major",
   "owner": "landmarks",
-  "where": "x=-39, z=-844 (aerial/static) · https://m4n0x.github.io/ca-monte/?cam=-68,493,-843,-38,496,-844",
+  "where": "x=-39, z=-844 (aerial/static) · https://m4n0x.github.io/lausanne-ride/?cam=-68,493,-843,-38,496,-844",
   "what": "The animated clock of la Palud (OSM node \"Horloge de la Palud\", -39,-844) is missing. The wall behind the fountain is bare. It is the thing people stop to watch here.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/palud-clock-side.png",
   "fix": "Add a clock face with a figure niche on that wall, ideally with a short hourly animation."
@@ -30,7 +30,7 @@
   "id": "OLD-04",
   "severity": "major",
   "owner": "landmarks",
-  "where": "x=-15, z=-1045 (aerial/static) · https://m4n0x.github.io/ca-monte/?cam=-85,507,-1035,-20,508,-1040",
+  "where": "x=-15, z=-1045 (aerial/static) · https://m4n0x.github.io/lausanne-ride/?cam=-85,507,-1035,-20,508,-1040",
   "what": "Palais de Rumine front has no monumental staircase, terrace, arches or entrance. The palace rises from lumpy mounds with flat stair-stripe patches painted on them, behind a plain retaining wall. From the Riponne it reads as an office or hospital block.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/rumine-front-facade.png, reports/poi-qa/vieille-ville/shots/rumine-front.png, reports/poi-qa/vieille-ville/shots/rumine-aerial-sw.png",
   "fix": "Model the front stair and terrace with a flat forecourt, and add an arched entrance and loggias to the west façade."
@@ -39,7 +39,7 @@
   "id": "OLD-05",
   "severity": "major",
   "owner": "roads",
-  "where": "x=-20, z=-582 (aerial/static) · https://m4n0x.github.io/ca-monte/?cam=-20,515,-570,-20,494,-582",
+  "where": "x=-20, z=-582 (aerial/static) · https://m4n0x.github.io/lausanne-ride/?cam=-20,515,-570,-20,494,-582",
   "what": "Ragged cobble polygons punch through the asphalt on Place Saint-François (also at Rue Centrale / Rue du Pont around -30,-750). Very visible while riding, in chase and first person.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/stf-road-top.png, reports/poi-qa/vieille-ville/shots/stf-app-e2.png, reports/poi-qa/vieille-ville/shots/pont-n.png",
   "fix": "Clip the paving and terrain under road ribbons, or raise the ribbons / use polygonOffset."
@@ -48,7 +48,7 @@
   "id": "OLD-06",
   "severity": "major",
   "owner": "buildings",
-  "where": "x=-45, z=-640, h=3.14 · https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-45,-640,3.14",
+  "where": "x=-45, z=-640, h=3.14 · https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-45,-640,3.14",
   "what": "Église Saint-François has blank walls on every side: no Gothic windows, rose window, buttresses or door. Riding up to it you face a plain beige slab. (Roof, tower, spire and turrets are good from above.)",
   "screenshot": "reports/poi-qa/vieille-ville/shots/stf-from-n.png, reports/poi-qa/vieille-ville/shots/stf-aerial-ne.png, reports/poi-qa/vieille-ville/shots/dock-stf-aerial.png",
   "fix": "Add pointed-arch window and portal decals or geometry for this church."
@@ -57,7 +57,7 @@
   "id": "OLD-07",
   "severity": "minor",
   "owner": "buildings",
-  "where": "x=-125, z=-1060 (aerial/static) · https://m4n0x.github.io/ca-monte/?cam=-82,504,-1045,-125,503,-1062",
+  "where": "x=-125, z=-1060 (aerial/static) · https://m4n0x.github.io/lausanne-ride/?cam=-82,504,-1045,-125,503,-1062",
   "what": "The buildings facing Rumine across the Riponne (west side) are windowless grey blocks that look unfinished.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/riponne-west-beam.png, reports/poi-qa/vieille-ville/shots/riponne-slab-after.png",
   "fix": "Apply the window shader to these footprints (check which building class is left without windows)."
@@ -66,7 +66,7 @@
   "id": "OLD-08",
   "severity": "minor",
   "owner": "buildings",
-  "where": "x=-45, z=-552 (aerial/static) · https://m4n0x.github.io/ca-monte/?cam=-45,610,-552,-45.1,490,-554",
+  "where": "x=-45, z=-552 (aerial/static) · https://m4n0x.github.io/lausanne-ride/?cam=-45,610,-552,-45.1,490,-554",
   "what": "The big block south of Saint-François (probably the Hôtel des Postes) has no central roof: an outer ring of walls, with an aerial photo of a roof painted on the courtyard floor far below. Visible from the air.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/stf-south-block-top.png, reports/poi-qa/vieille-ville/shots/stf-top.png, reports/poi-qa/vieille-ville/shots/postoffice-inside.png",
   "fix": "Add the missing low central roof for that building."
@@ -75,7 +75,7 @@
   "id": "OLD-09",
   "severity": "minor",
   "owner": "roads",
-  "where": "x=-95, z=-1068 (aerial/static) · https://m4n0x.github.io/ca-monte/?cam=-95,525,-1090,-95,500,-1068",
+  "where": "x=-95, z=-1068 (aerial/static) · https://m4n0x.github.io/lausanne-ride/?cam=-95,525,-1090,-95,500,-1068",
   "what": "A flat, untextured beige strip runs diagonally across the Riponne paving and over the end of a zebra crossing, like a misplaced slab or deck.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/riponne-road-top.png",
   "fix": "Find the way or deck producing this strip (parking ramp area) and drop it or drape it."
@@ -84,7 +84,7 @@
   "id": "OLD-10",
   "severity": "minor",
   "owner": "buildings",
-  "where": "x=-95, z=-835, h=1.57 · https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-95,-835,1.57",
+  "where": "x=-95, z=-835, h=1.57 · https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-95,-835,1.57",
   "what": "Passage de l'Hôtel de Ville is nearly black inside, with untextured walls and ceiling. It is passable but reads as a glitchy void.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/palud-app-w.png, reports/poi-qa/vieille-ville/shots/palud-app-w3.png, reports/poi-qa/vieille-ville/shots/passage-hdv.png",
   "fix": "Add ambient fill or emissive lift and a stone texture to passage walls and soffits."
@@ -93,7 +93,7 @@
   "id": "OLD-11",
   "severity": "minor",
   "owner": "hud",
-  "where": "x=-84, z=-1055, h=4.71 · https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-84,-1055,4.71",
+  "where": "x=-84, z=-1055, h=4.71 · https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-84,-1055,4.71",
   "what": "While riding the surface street across the Riponne the street card reads \"Parking Riponne\" (an underground car park way) instead of \"Place de la Riponne\".",
   "screenshot": "reports/poi-qa/vieille-ville/shots/riponne-slab-after.png",
   "fix": "Exclude service and parking ways from street-name lookup, or prefer named public streets."
@@ -102,7 +102,7 @@
   "id": "OLD-12",
   "severity": "polish",
   "owner": "ground-imagery",
-  "where": "x=-55, z=-1100, h=3.14 · https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-55,-1100,3.14",
+  "where": "x=-55, z=-1100, h=3.14 · https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-55,-1100,3.14",
   "what": "Place de la Riponne is a uniform sandy-beige tile field with a few scattered benches. It looks like a beach or gravel lot more than the big paved market square.",
   "screenshot": "reports/poi-qa/vieille-ville/shots/rumine-front-fp.png, reports/poi-qa/vieille-ville/shots/rumine-aerial-nw.png",
   "fix": "Use a greyer paving for the Riponne and add some market stalls or markings."

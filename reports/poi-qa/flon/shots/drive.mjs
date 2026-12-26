@@ -13,7 +13,7 @@ const page = await browser.newPage({ viewport: { width: w, height: h }, deviceSc
 const msgs = [];
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) msgs.push(`${m.type()}: ${m.text()}`.slice(0, 300)); });
 page.on('pageerror', (e) => msgs.push(`pageerror: ${String(e.stack || e).slice(0, 500)}`));
-const base = 'https://m4n0x.github.io/ca-monte/';
+const base = 'https://m4n0x.github.io/lausanne-ride/';
 const log = (o) => console.log(JSON.stringify(o));
 const info = () => page.evaluate(() => {
   const g = window.__game, s = g.ctx.player?.state, r = g.ctx.renderer.info.render, c = g.ctx.camera.position;

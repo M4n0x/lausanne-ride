@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const BASE = 'https://m4n0x.github.io/ca-monte/';
+const BASE = 'https://m4n0x.github.io/lausanne-ride/';
 const CMD = path.join(DIR, 'cmd.js');
 const OUT = path.join(DIR, 'out.txt');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;

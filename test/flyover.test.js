@@ -129,7 +129,7 @@ test('flyover: captions (ending with Ouchy, English instructions), smooth look d
   assert.ok(maxTurn < 1.2, `max turn rate ${maxTurn.toFixed(2)} rad/s`);
   assert.ok(ahead / n > 0.9, `focus ahead ${ahead}/${n}`);
   assert.ok(fly.duration >= 30 && fly.duration <= 40, `duration ${fly.duration}`);
-  for (const t of ['Ça monte', 'Ouchy', 'Le Flon', 'Cathédrale']) assert.ok(got.includes(t), `caption ${t} (${got})`);
+  for (const t of ['Lausanne Ride', 'Ouchy', 'Le Flon', 'Cathédrale']) assert.ok(got.includes(t), `caption ${t} (${got})`);
   assert.equal(got[got.length - 1], 'Ouchy');
   assert.equal(subs[subs.length - 1], '↑ / W to pedal');
   assert.ok(!subs.some((x) => /pédaler|En selle/.test(x)) && !got.includes('En selle'));

@@ -7,7 +7,7 @@
       "x": -381,
       "z": 791,
       "heading": 2.97,
-      "repro": "https://m4n0x.github.io/ca-monte/?skipIntro"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?skipIntro"
     },
     "wrong": "With no key pressed, the bike rolls from the start dock down into the lake. Measured: z 792 at 0 s, 806 at 10 s, 826 at 20 s (4 m/s); by 35 s it had been respawned facing north. Not tested after the intro flyover. Related to known #1, but needs no input.",
     "should": "A parked rider stays put at the start.",
@@ -25,7 +25,7 @@
       "x": -880,
       "z": 780,
       "heading": 5.2,
-      "repro": "https://m4n0x.github.io/ca-monte/?cam=-905,430,900,-870,372,780"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?cam=-905,430,900,-870,372,780"
     },
     "wrong": "The harbour is empty open water: no boats, masts, pontoons or breakwater walkways in the marina, while the minimap shows dense rows of moored boats.",
     "should": "Ouchy's marina is full of sailing boats on pontoons.",
@@ -44,7 +44,7 @@
       "x": -565,
       "z": 975,
       "heading": 3.37,
-      "repro": "https://m4n0x.github.io/ca-monte/?cam=-560,450,1110,-565,372,985"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?cam=-560,450,1110,-565,372,985"
     },
     "wrong": "The four CGN landing stages (OSM ways 108522506, 963128056, 108522505, 108522477) have no decks or shelters, and there are no steamboats (pier 2 has only the thin plank of LAC-04). The quay wall has a gap with a short ramp that leads into open water.",
     "should": "CGN piers with shelters and at least one white paddle steamer: the signature view of Ouchy.",
@@ -62,7 +62,7 @@
       "x": -567,
       "z": 952,
       "heading": 3.37,
-      "repro": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-564,940,3.37"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-564,940,3.37"
     },
     "wrong": "Footway 68906789 (on the pier 2 walkway) is drawn as a paper-thin plank on the water and has no solid surface: riding onto it gives \"Plouf!\" after about 3 m.",
     "should": "A solid pier you can ride to the end, or no path at all.",
@@ -80,7 +80,7 @@
       "x": -700,
       "z": 800,
       "heading": 3.14,
-      "repro": "https://m4n0x.github.io/ca-monte/?cam=-760,480,880,-706,372,778"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?cam=-760,480,880,-706,372,778"
     },
     "wrong": "Boats and a whole steamer from the aerial photo show through the water as pale ghost shapes on the lake bed, all along the quay and in the CGN basin.",
     "should": "Clean lake water; boats are 3D objects on the surface.",
@@ -99,7 +99,7 @@
       "x": 9,
       "z": 614,
       "heading": 0,
-      "repro": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=9,668,0"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=9,668,0"
     },
     "wrong": "The Musée Olympique is a generic beige office block with a grid of dark squares and a brown flat roof. No rings, flame, columns or sculptures; a local would not recognise it.",
     "should": "A long, low white-marble building with its colonnade, rings and flame on the esplanade above terraced gardens.",
@@ -118,7 +118,7 @@
       "x": 521,
       "z": 893,
       "heading": 1.57,
-      "repro": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=490,893,1.57"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=490,893,1.57"
     },
     "wrong": "The Thai pavilion is a plain beige stone cottage with an olive gable roof, although the place card promises \"an ornate Thai pavilion\".",
     "should": "An open-sided gilded and red sala with tiered pointed roofs.",
@@ -136,7 +136,7 @@
       "x": -670,
       "z": 785,
       "heading": 3.85,
-      "repro": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-652,772,3.85"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-652,772,3.85"
     },
     "wrong": "On Place de la Navigation the railed footbridges span flat dry ground, and one deck with railings runs into the round fountain pool.",
     "should": "Footbridges cross a water feature and the fountain stays clear of them.",
@@ -155,7 +155,7 @@
       "x": -690,
       "z": 765,
       "heading": null,
-      "repro": "https://m4n0x.github.io/ca-monte/?cam=-720,405,812,-682,374,765"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?cam=-720,405,812,-682,374,765"
     },
     "wrong": "Stalls, tables and their shadows from the aerial photo are painted flat on Place de la Navigation, so the square looks stained.",
     "should": "Clean paving with its circular pattern, or real street furniture.",
@@ -173,7 +173,7 @@
       "x": -189,
       "z": 787,
       "heading": 3.14,
-      "repro": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-189,776,3.14"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-189,776,3.14"
     },
     "wrong": "The Quai de Belgique parapet is a chest-high, opaque, flat grey-brown slab with ragged segment ends. It hides the lake from the saddle. (It does stop the bike.)",
     "should": "A low stone quay edge or open railing that keeps the lake view.",
@@ -192,7 +192,7 @@
       "x": 10,
       "z": 640,
       "heading": 0,
-      "repro": "https://m4n0x.github.io/ca-monte/?cam=35,396,668,15,394,635"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?cam=35,396,668,15,394,635"
     },
     "wrong": "Around the museum forecourt the lower walls have zig-zag bottom edges where the ground cuts them, and the small annex looks like a sagging grey box.",
     "should": "Walls meet a level forecourt in a straight line.",
@@ -211,7 +211,7 @@
       "x": -506,
       "z": 745,
       "heading": 0,
-      "repro": "https://m4n0x.github.io/ca-monte/?cam=-509,377.5,752,-505,377,735"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?cam=-509,377.5,752,-505,377,735"
     },
     "wrong": "Lower Avenue d'Ouchy: blank dark slabs stand out from the east façades over the pavement, with gaps behind them, like detached panels.",
     "should": "Flush ground floors, or shopfronts that read as such.",
@@ -229,7 +229,7 @@
       "x": 566,
       "z": 1015,
       "heading": null,
-      "repro": "https://m4n0x.github.io/ca-monte/?cam=566,395,1070,566,378,1015"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?cam=566,395,1070,566,378,1015"
     },
     "wrong": "Tour Haldimand is a smooth cream cylinder with a flat green lid: it reads as a water tank.",
     "should": "A rough stone mock-medieval ruin tower.",
@@ -246,7 +246,7 @@
       "x": 20,
       "z": 640,
       "heading": null,
-      "repro": "https://m4n0x.github.io/ca-monte/?cam=35,396,668,15,394,635"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?cam=35,396,668,15,394,635"
     },
     "wrong": "Park stairs are separate flat slabs with gaps, floating down the slope.",
     "should": "Solid steps with risers.",
@@ -263,7 +263,7 @@
       "x": 521,
       "z": 893,
       "heading": 4.71,
-      "repro": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=545,893,4.71"
+      "repro": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=545,893,4.71"
     },
     "wrong": "Conifers and large trees crowd the Thai pavilion and hide it from the east and from the air.",
     "should": "The pavilion stands in an open lawn, visible from the paths and the quay.",

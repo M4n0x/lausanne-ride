@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const steps = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const url = 'https://m4n0x.github.io/ca-monte/' + (process.argv[3] ?? '?skipIntro');
+const url = 'https://m4n0x.github.io/lausanne-ride/' + (process.argv[3] ?? '?skipIntro');
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist','--enable-gpu','--use-angle=metal','--enable-webgl'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 const msgs = [];

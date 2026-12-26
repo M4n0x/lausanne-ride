@@ -7,7 +7,7 @@
       "x": -384,
       "z": -764,
       "heading": -1.11,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-384,-764,-1.11"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-384,-764,-1.11"
     },
     "what": "A 5 m crater in the middle of Le Flon, beside Voie du Chariot (HUD: Passage de l'Entrepôt-Fédéral). Ground is 474.7-475.7 m around (-394,-770) against 479.4 m around it, and its edge puts a 2 m dip across the Voie du Chariot centreline. Riding in, the bike ends up walking at +68 %, 0 km/h, and cannot get out forwards (reverse and R not tried). The valley floor should be flat.",
     "screenshot": [
@@ -25,7 +25,7 @@
       "x": -274,
       "z": -814,
       "heading": 2.55,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-274,-814,2.55"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-274,-814,2.55"
     },
     "what": "Grand-Pont NW join: a 1.02 m vertical step between terrain (491.3 m) and deck (492.35 m) at (-259.5,-792.5), above the 0.6 m step-up limit. Riding SE the bike is snapped onto the deck by the physics recovery (recovered 0 → 1). Around it: tilted paver slabs over the road and a zebra crossing in pieces. Should be a flush join.",
     "screenshot": [
@@ -43,7 +43,7 @@
       "x": -182,
       "z": -676,
       "heading": 2.51,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-182,-676,2.51"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-182,-676,2.51"
     },
     "what": "Grand-Pont SE end: from the deck (492.36 m) the road dips to 492.0 m at (-175,-667), humps to 493.5 m at (-161,-649) and falls back to 492.4 m at (-140,-621), with ragged paver banks on both sides (on the previous build the peak was 494.1 m, +11 %). Rue du Grand-Pont should run almost level into Saint-François.",
     "screenshot": [
@@ -60,7 +60,7 @@
       "x": -716,
       "z": -1008,
       "heading": -2.72,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-716,-1008,-2.72"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-716,-1008,-2.72"
     },
     "what": "Pont Chauderon north join: a rounded paver mound covers the road at (-718,-1004). The road drops 2.3 m in 17 m (492.1 → 489.8 m), the HUD reads +18 %, and the bike rides over the lumps. Place Chauderon should meet the deck flat.",
     "screenshot": [
@@ -77,7 +77,7 @@
       "x": -299,
       "z": -712,
       "heading": 0.9,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-299,-712,0.9"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-299,-712,0.9"
     },
     "what": "Place de l'Europe: where a square is expected there is a grassy trench with mounds, 477.1 m at (-293,-715) against 479.8 m beside it (+11 % grade). The aerial photo shows some green here, so part may be real planting; the 2.7 m trench does not read as a square.",
     "screenshot": [
@@ -94,7 +94,7 @@
       "x": -768,
       "z": -905,
       "heading": null,
-      "url": "https://m4n0x.github.io/ca-monte/?cam=-870,520,-960,-765,478,-900"
+      "url": "https://m4n0x.github.io/lausanne-ride/?cam=-870,520,-960,-765,478,-900"
     },
     "what": "Pont Chauderon is a flat slab on plain rectangular pillars. The real bridge (1904-05) has 6 arches and 4 obelisks, and the game's own card calls it \"a long arched bridge\". A local would not recognise it.",
     "screenshot": [
@@ -111,7 +111,7 @@
       "x": -215,
       "z": -728,
       "heading": null,
-      "url": "https://m4n0x.github.io/ca-monte/?cam=-168,488,-712,-215,485,-728"
+      "url": "https://m4n0x.github.io/lausanne-ride/?cam=-168,488,-712,-215,485,-728"
     },
     "what": "Grand-Pont side walls have rectangular openings above the piers (sky and buildings show through), jagged slivers along the arch curves, and piers that look like separate lighter boxes. Should be continuous masonry.",
     "screenshot": [
@@ -129,7 +129,7 @@
       "x": -181,
       "z": -671.6,
       "heading": -2,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-181,-671.6,-2"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-181,-671.6,-2"
     },
     "what": "Passerelle du Grand-Pont (footbridge, way 44613019) dead-ends: riding its own centreline from the Grand-Pont end, the bike stops at (-252.4,-677.7) on the deck against a \"building\" collider, 28 m short of the far end. Ride log in shots/p11.json; no dedicated screenshot (gp-06 shows the footbridge and tower).",
     "screenshot": [
@@ -145,7 +145,7 @@
       "x": -552,
       "z": -700,
       "heading": 3.14,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-552,-700,3.14"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-552,-700,3.14"
     },
     "what": "Montbenon, stairs in front of the Palais de Justice: a rumpled paved mound, with step risers floating as a row of black triangles.",
     "screenshot": [
@@ -162,7 +162,7 @@
       "x": -345,
       "z": -873,
       "heading": -2.15,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-345,-873,-2.15"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-345,-873,-2.15"
     },
     "what": "Foot of Tour Bel-Air (Terrasse Jean-Monnet): the ground falls about 4 m in a few metres near (-352,-867) (492.2 → 488.0 m) and the bike rides straight down it. The chase camera then fills with wall (known #12).",
     "screenshot": [
@@ -179,7 +179,7 @@
       "x": -350,
       "z": -848,
       "heading": null,
-      "url": "https://m4n0x.github.io/ca-monte/?cam=-340,500,-830,-356,488,-852"
+      "url": "https://m4n0x.github.io/lausanne-ride/?cam=-340,500,-830,-356,488,-852"
     },
     "what": "A tree canopy pokes through the roof of the low building at (-350,-848). The rider can also go under that roof (no building collider there) and sees a brown slab overhead with a tree inside.",
     "screenshot": [
@@ -196,7 +196,7 @@
       "x": -364,
       "z": -896,
       "heading": -1,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-364,-896,-1"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-364,-896,-1"
     },
     "what": "Torn asphalt: road ribbons and paved areas cut into each other with jagged dark patches, on Rue des Terreaux near (-385,-910) and on Voie du Chariot at (-600,-832).",
     "screenshot": [
@@ -213,7 +213,7 @@
       "x": -819,
       "z": -798,
       "heading": -2.69,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-819,-798,-2.69"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-819,-798,-2.69"
     },
     "what": "South of Pont Chauderon (Avenue Louis-Ruchonnet, about (-828,-780)) the zebra crossing is broken into fragments.",
     "screenshot": [
@@ -229,7 +229,7 @@
       "x": -290,
       "z": -715,
       "heading": null,
-      "url": "https://m4n0x.github.io/ca-monte/?cam=-290,530,-640,-275,480,-715"
+      "url": "https://m4n0x.github.io/lausanne-ride/?cam=-290,530,-640,-275,480,-715"
     },
     "what": "No M2/LEB station at Flon / Place de l'Europe: I saw no entrance, pavilion or sign. It is the main thing a local expects here.",
     "screenshot": [
@@ -246,7 +246,7 @@
       "x": -650,
       "z": -1020,
       "heading": -1.23,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=dock:chauderon"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=dock:chauderon"
     },
     "what": "Chauderon dock stands on grass under a tree row, with canopies filling the top of the chase view. Montbenon dock (-613,-669) also sits on a grass slope under trees.",
     "screenshot": [
@@ -263,7 +263,7 @@
       "x": -222,
       "z": -737,
       "heading": null,
-      "url": "https://m4n0x.github.io/ca-monte/?cam=-222,540,-724,-224,492,-740"
+      "url": "https://m4n0x.github.io/lausanne-ride/?cam=-222,540,-724,-224,492,-740"
     },
     "what": "Grand-Pont deck edge: a small notch in the asphalt mid-span (about (-218,-732)) and ragged paver patches beside it. The previous build had a clear torn seam here; it is mostly fixed.",
     "screenshot": [
@@ -279,7 +279,7 @@
       "x": -190,
       "z": -688,
       "heading": -0.58,
-      "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-190,-688,-0.58"
+      "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-190,-688,-0.58"
     },
     "what": "Grand-Pont has plain solid slab parapets and no lamp posts on the deck. From memory the real bridge has an openwork railing and lamps: check a photo first.",
     "screenshot": [
@@ -295,7 +295,7 @@
       "x": -552,
       "z": -686,
       "heading": null,
-      "url": "https://m4n0x.github.io/ca-monte/?cam=-550,545,-590,-552,488,-690"
+      "url": "https://m4n0x.github.io/lausanne-ride/?cam=-550,545,-590,-552,488,-690"
     },
     "what": "The Palais de Justice reads as a generic window block (no pediment or columns), and I saw no label for the Casino de Montbenon.",
     "screenshot": [

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const DIR = path.dirname(fileURLToPath(import.meta.url));
-export const BASE = 'https://m4n0x.github.io/ca-monte/';
+export const BASE = 'https://m4n0x.github.io/lausanne-ride/';
 
 export async function session(query, fn, { size = [1280, 720], tag = 'run' } = {}) {
   const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=metal', '--enable-webgl'] });

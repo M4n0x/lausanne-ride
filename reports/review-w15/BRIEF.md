@@ -1,7 +1,7 @@
 # Wave 15: full review, then fixes. Shared rules
 
 "Ça monte" is a Three.js browser game: ride a bike around Lausanne in 3D, built from open data. It is public at
-https://m4n0x.github.io/ca-monte/ (commit `951d7f3`). The user wants two things from this wave: **better visuals (as
+https://m4n0x.github.io/lausanne-ride/ (commit `951d7f3`). The user wants two things from this wave: **better visuals (as
 close to reality as possible) and better performance.** `ARCHITECTURE.md` explains the layers; `pipeline/*/README.md`
 the data.
 
