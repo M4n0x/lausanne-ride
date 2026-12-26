@@ -36,7 +36,9 @@ await page.keyboard.press('Space'); check('ride', await until(() => window.__gam
 const drag = async (dx, dy, hold = false) => { await page.mouse.move(640, 320); await page.mouse.down(); for (let i = 1; i <= 8; i++) { await page.mouse.move(640 + (dx * i) / 8, 320 + (dy * i) / 8); await wait(16); } if (!hold) await page.mouse.up(); };
 // a first ride begins with the bell; the rider may look around while they wait
 const place = () => page.evaluate(() => { const { x, z } = window.__game.ctx.player.state; return [x, z]; }), held = () => page.evaluate(() => window.__game.ctx.player.held?.() === true);
-await until(() => document.querySelector('.noelie').matches('.is-in.has-bell'), null, 6000); const from = await place(); await page.keyboard.down('KeyW'); await wait(1300); await page.keyboard.up('KeyW');
+const asked = () => page.evaluate(() => document.querySelector('.noelie').matches('.is-in.has-bell'));
+await until(() => window.__game.ctx.layers.noelie.stats().playing === 'hello' && document.querySelector('.noelie').matches('.is-in'), null, 15000); check('first ride: no key while she says hello', !(await asked())); await page.keyboard.press('KeyB'); await wait(300); check('first ride: a ring before she asks is just a ring', (await held()) && !(await asked()));
+check('first ride: she asks', await until(() => document.querySelector('.noelie').matches('.is-in.has-bell'), null, 15000)); const from = await place(); await page.keyboard.down('KeyW'); await wait(1300); await page.keyboard.up('KeyW');
 const now0 = await place(); check('first ride: the bike waits for the bell', (await held()) && Math.hypot(now0[0] - from[0], now0[1] - from[1]) < 0.05, `${from} ${now0}`); await shot('held');
 await drag(-150, 0); await wait(400); v = await see(); check('first ride: looking around while waiting', v.yaw < -0.5, `${v.yaw}`); await page.evaluate(() => window.__game.ctx.player.cameraRig.look.reset());
 await page.keyboard.press('KeyB'); await wait(200); check('first ride: the bell frees the bike', !(await held())); await wait(1500);

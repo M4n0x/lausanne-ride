@@ -2,6 +2,7 @@
 // later line may play in every browser (a new <audio> element may not, in Safari), and the pause menu just stops its clock.
 // A line said before that first key waits for it.
 const FADE = 0.18; // s, when a line is cut off
+const SOON = 0.05; // s a sentence is written before it is heard
 
 export function createVoice({ load, volume = 0.9, createContext }) {
   let lines = {}, ac = null, out = null, now = null, held = false, muted = false;
@@ -45,6 +46,8 @@ export function createVoice({ load, volume = 0.9, createContext }) {
     has: (id) => !!lines[id],
     get busy() { return !!now; },
     get id() { return now?.id ?? null; },
+    /** She has got to the last sentence of the line. */
+    get last() { return !!now?.src && heard() >= now.line.c.at(-1)[0] - SOON; },
     get share() { return now ? Math.min(1, heard() / now.line.d) : 0; },
     say(id, { delay = 0 } = {}) {
       if (!lines[id]) return;
@@ -103,7 +106,7 @@ export function createVoice({ load, volume = 0.9, createContext }) {
       if (!now?.src) return '';
       const t = heard();
       let text = '';
-      for (const [s, c] of now.line.c) if (t >= s - 0.05) text = c; else break;
+      for (const [s, c] of now.line.c) if (t >= s - SOON) text = c; else break;
       return text;
     },
     /** How a line ends: its last caption, or '' */

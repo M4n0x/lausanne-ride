@@ -15,7 +15,7 @@ const LINES = json('noelie/fr.json'); // complete
 const seconds = (id) => LINES[id]?.d ?? 4; // the rules hold for a line that is not recorded yet, too
 
 /** A ride with a voice that takes as long as the real recordings. */
-function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, found = [], hold = false } = {}) {
+function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, found = [], hold = false, deaf = false } = {}) {
   const discovered = new Set(found);
   const log = [];
   let now = null;
@@ -23,6 +23,7 @@ function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, 
     has: (id) => !missing.includes(id),
     get busy() { return !!now; }, get id() { return now?.id ?? null; },
     get share() { return now ? Math.max(0, now.t) / now.d : 0; },
+    get last() { return !!now && now.t >= (LINES[now.id]?.c.at(-1)[0] ?? 0); },
     say(id, { delay = 0 } = {}) { assert.equal(now, null, 'never two lines at once'); now = { id, t: -delay, d: seconds(id) }; log.push(id); },
     stop() { now = null; },
     finish() { if (now) now.d = Math.min(now.d, (LINES[now.id]?.c ?? []).map(([s]) => s).find((s) => s > now.t) ?? now.t); }, // the sentence, not the line
@@ -31,7 +32,7 @@ function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, 
   const brain = createBrain({ voice, landmarks, places: { cathedral: { x: 61, z: -911 } }, discovered, hold, random: () => 0 });
   const go = (s, change) => {
     if (change) Object.assign(me, change);
-    for (let i = 0; i < s * 20; i++) { if (now) { now.t += 0.05; if (now.t >= now.d) now = null; } brain.update(0.05, me); }
+    for (let i = 0; i < s * 20; i++) { if (now && !deaf) { now.t += 0.05; if (now.t >= now.d) now = null; } brain.update(0.05, me); }
   };
   const quiet = () => { for (let i = 0; i < 900 && voice.busy; i++) go(0.1); };
   const met = () => { go(3); quiet(); brain.event('bell'); quiet(); go(0.2); log.length = 0; }; // the greeting is over
@@ -61,7 +62,8 @@ test('greeting: with the bell, too early, and without', () => {
 test('greeting: she is asking until the bell, T or her patience ends it; the greeting is over after her answer', () => {
   const state = (r) => [r.brain.asking, r.brain.greeting];
   let r = ride(); r.go(1); assert.deepEqual(state(r), [false, true], 'landing');
-  r.go(2); assert.deepEqual(state(r), [true, true]);
+  r.go(2); assert.deepEqual(state(r), [false, true], 'she says hello first');
+  r.go(LINES.hello.c.at(-1)[0] - 0.5); assert.deepEqual(state(r), [true, true], 'her question');
   r.quiet(); r.go(3); assert.deepEqual(state(r), [true, true]);
   r.brain.event('bell'); assert.deepEqual(state(r), [false, true], 'at once');
   r.quiet(); r.go(0.2); assert.deepEqual(state(r), [false, false]);
@@ -253,17 +255,25 @@ test('the first story: reached before the bell was rung, she stops waiting and t
 
 test('a first ride starts with the bell: she holds the rider until it rings, however long it takes', () => {
   const r = ride({ landmarks: CASTLE, at: { x: 0, z: 110 }, hold: true }); r.me.speed = 0;
-  assert.equal(r.brain.holding, true); r.go(1.2); assert.deepEqual(r.log, ['hello'], 'she does not let them wait'); assert.equal(r.brain.asking, true);
+  assert.equal(r.brain.holding, true); r.go(1.2); assert.deepEqual(r.log, ['hello'], 'she does not let them wait'); assert.equal(r.brain.asking, false, 'she says hello first');
   r.quiet(); r.go(120); assert.deepEqual(r.log, ['hello'], 'no "no bell? fine"'); assert.deepEqual([r.brain.holding, r.brain.asking, r.brain.greeting], [true, true, true]);
   r.brain.event('ask'); r.go(1); assert.deepEqual([r.log.length, r.brain.holding, r.brain.pointer], [1, true, null], 'T is no bell');
   r.brain.event('bell'); assert.deepEqual([r.brain.holding, r.brain.asking], [false, false], 'free at once');
   r.go(1); assert.deepEqual(r.log, ['hello', 'hello-bell']); r.quiet(); r.go(1.5); r.go(1, { speed: 5 }); assert.equal(r.log.at(-1), 'hint-ahead', 'then the first story');
 });
 
-test('a first ride: the bell counts from the first moment', () => {
-  let r = ride({ hold: true }); r.go(0.3); r.brain.event('bell'); assert.equal(r.brain.holding, false, 'before she has said a word');
-  r.go(LINES.hello.c[1][0] + 1.6); assert.deepEqual(r.log, ['hello', 'hello-bell'], 'a short hello, then her answer');
-  r = ride({ hold: true }); r.go(0.8 + LINES.hello.c.at(-1)[0] + 0.5); r.brain.event('bell'); r.go(0.5); assert.deepEqual(r.log, ['hello', 'hello-bell'], 'in the middle of her question: she stops asking');
+const ASKS = LINES.hello.c.at(-1)[0]; // s into her greeting: "ring your bell"
+test('a first ride: the bell waits until she asks for it', () => {
+  const r = ride({ hold: true }), state = () => [r.brain.holding, r.brain.asking];
+  r.go(0.3); r.brain.event('bell'); assert.deepEqual(state(), [true, false], 'before she has said a word');
+  r.go(0.6 + ASKS - 0.5); r.brain.event('bell'); assert.deepEqual(state(), [true, false], 'while she says who she is');
+  r.go(0.7); assert.deepEqual(state(), [true, true], 'now she asks'); assert.deepEqual(r.log, ['hello'], 'nothing was cut off');
+  r.brain.event('bell'); assert.deepEqual(state(), [false, false], 'free at once'); r.go(0.5); assert.deepEqual(r.log, ['hello', 'hello-bell'], 'in the middle of her question: she stops asking');
+});
+
+test('a first ride: she can not be heard: the key is there all the same, and rings', () => {
+  const r = ride({ hold: true, deaf: true }); r.go(T.helloHeld + T.unheard - 0.2); assert.equal(r.brain.asking, false);
+  r.go(0.4); assert.equal(r.brain.asking, true); r.brain.event('bell'); assert.equal(r.brain.holding, false);
 });
 
 test('nobody is held who has been here before, or when she can not ask', () => {
@@ -271,7 +281,7 @@ test('nobody is held who has been here before, or when she can not ask', () => {
   r = ride(); assert.equal(r.brain.holding, false);
   r = ride({ hold: true, missing: ['hello'] }); r.go(2); assert.deepEqual([r.brain.holding, r.brain.greeting], [false, false], 'not recorded');
   r = ride({ hold: true }); r.go(3); r.brain.reset(); assert.equal(r.brain.holding, true, 'another language: she asks again'); r.go(1.2); assert.deepEqual(r.log, ['hello', 'hello']);
-  r.brain.release(); assert.equal(r.brain.holding, false, 'her voice is switched off');
+  r.quiet(); assert.equal(r.brain.asking, true); r.brain.release(); assert.equal(r.brain.holding, false, 'her voice is switched off');
 });
 
 test('a first ride: a sight reached while she waits has its story after the bell', () => {
@@ -411,7 +421,7 @@ test('voice: waits for the first key, pauses, one line, never stuck on a broken 
   v.say('a'); await tick(); v.update(0.1);
   assert.ok(v.busy); assert.equal(v.caption(), '', 'not heard, not written');
   v.unlock(); await tick();
-  assert.equal(sources.length, 1); assert.equal(v.caption(), 'One'); ac.currentTime = 1.2; assert.equal(v.caption(), 'Two');
+  assert.equal(sources.length, 1); assert.equal(v.caption(), 'One'); assert.equal(v.last, false); ac.currentTime = 1.2; assert.equal(v.caption(), 'Two'); assert.equal(v.last, true);
   v.hold(true); assert.equal(ac.state, 'suspended'); v.unlock(); assert.equal(ac.state, 'suspended', 'a key in the menu starts nothing');
   v.hold(false); assert.equal(ac.state, 'running');
   v.stop(); assert.ok(!v.busy && sources[0].stopped > 1.2, 'faded out');

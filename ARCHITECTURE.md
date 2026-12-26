@@ -366,10 +366,11 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   Found = in `ctx.layers.landmarks.discovered` (saved). Now and then she hints at a sight not found yet that the rider is about to pass (`HINT` in
   `brain.js`), and key T points to the nearest one; once all are found, to the cathedral. `brain.pointer` is that sight: `way.js` gives distance and
   angle, `box.js` decides what the dialog shows (a tile on the right: red = arrow and distance, ink with a book = a story, ink with a bell = ring), the mini-map rings the same sight.
-  At the start she asks for the bell: while `brain.asking`, her question stays with a red bar that names the key (`PRESS` in `box.js`, in her language), and
+  At the start she asks for the bell: from that sentence on (`brain.asking`) her question stays with a red bar that names the key (`PRESS` in `box.js`, in her language), and
   the HUD keeps the dock prompt back until `greeting()` is false. A first ride (nothing found) begins with the bell: while `brain.holding`, the bike stays
-  (`ctx.player.held()`, asked by `player/bike.js`; `player.wants` = they pedal all the same, then the bar jumps), the bar is there from her first word, and the HUD
-  keeps "ride anywhere" back. The bell frees the bike at once, also before she has finished (`voice.finish()`: this sentence, not the rest). Nobody is held who rides
+  (`ctx.player.held()`, asked by `player/bike.js`; `player.wants` = they pedal all the same, then the bar jumps, or her words before she has asked), and the HUD
+  keeps "ride anywhere" back. The bell frees the bike at once, but only once she has asked for it: a ring before that is just a ring. When she can't be heard
+  (`T.unheard`), the bar comes without her. Nobody is held who rides
   already, whose voice is off, in `?report` or with `inputOverride`. Then she offers the sight next door, once.
   Layer API: `target()` → landmark or null, `greeting()` = she is still saying hello, `has(id)` = recorded, `tell(id)` = tell a story again, `telling()`, `heard(id)`. The list of stories in the pause menu:
   `src/ui/stories.js` (pure, `test/stories.test.js`). In the real game, with sound: `node tools/noelie-ride.mjs --base <url> --lang fr`.

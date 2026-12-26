@@ -73,22 +73,21 @@ export default {
     const start = () => createBrain({ voice, hold: !rode && !params.has('report'), landmarks: ctx.landmarks ?? [], places: ctx.config.places, discovered: ctx.layers.landmarks?.discovered });
     const on = () => settings.voice && ctx.state === 'ride';
     const held = () => on() && !!brain?.holding;
-    const bar = box.querySelector('.noelie-press');
-    /** They pedal, but the bike waits for the bell: the bar says it again. */
+    const bar = box.querySelector('.noelie-press'), says = box.querySelector('.noelie-words');
+    /** They pedal, but the bike waits for the bell: the bar says it again; before she has asked for it, her words do, less often. */
     function nudge() {
-      if (frameAt - nudged < 900 || !box.matches('.is-in.has-bell')) return;
+      const asked = box.matches('.has-bell');
+      if (frameAt - nudged < (asked ? 900 : 3000) || !box.matches('.is-in')) return;
       nudged = frameAt;
       const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      bar.animate?.(calm ? [{ filter: 'none' }, { filter: 'invert(1)' }, { filter: 'none' }]
+      (asked ? bar : says).animate?.(calm ? [{ filter: 'none' }, { filter: 'invert(1)' }, { filter: 'none' }]
         : [0, -0.55, 0, -0.22, 0].map((y, i) => ({ transform: `translateY(${y}em) scale(${i === 1 ? 1.06 : 1})`, easing: i % 2 ? 'ease-in' : 'ease-out' })), 480);
     }
     /** The sight the pointer shows, or null. */
     const target = () => (on() && brain?.pointer ? ctx.landmarks.find((l) => l.id === brain.pointer.id) ?? null : null);
     function draw(caption) {
       const goal = target(), starting = settings.subtitles && voice.busy && !caption;
-      let question = on() && brain?.asking ? voice.lastWords('hello') : '';
-      let asking = !!question && (!voice.busy || voice.caption() === question); // her last words, then the silence after them
-      if (question && held() && !asking && !(starting && voice.state() === 'running')) { asking = true; question = caption; } // a first ride: the key from her first word
+      const asking = on() && !!brain?.asking, question = voice.busy ? caption : voice.lastWords('hello'); // her last words stay in the silence after them
       const blind = ctx.layers.landmarks?.blind ?? null;
       const b = boxState({ line: voice.id, look: !!blind, caption, starting, asking, question: settings.subtitles ? question : '', lost: ctx.player?.cameraRig?.look?.knows === false, target: goal, named: !!brain?.pointer?.named, landmarks: ctx.landmarks ?? [] });
       const show = !!(b.tile || b.words);

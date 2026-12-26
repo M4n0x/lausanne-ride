@@ -49,7 +49,7 @@ async function around() {
   }
 }
 async function ride() {
-  await p.waitForTimeout(1200); await p.keyboard.press('KeyB'); // a first ride begins with the bell
+  await p.waitForFunction(() => document.querySelector('.noelie').matches('.is-in.has-bell'), null, { timeout: 30000, polling: 100 }); await p.keyboard.press('KeyB'); // a first ride begins with the bell; no key yet, so no sound: the bar comes all the same
   await p.waitForFunction(() => { const s = window.__game.ctx.layers.noelie.stats(); return s.phase === 'ride' && !s.playing; }, null, { timeout: 25000, polling: 100 });
   const look = () => p.evaluate(() => { const { ctx } = window.__game, n = ctx.layers.noelie, b = document.querySelector('.noelie'); return { playing: n.stats().playing, here: ctx.layers.landmarks.here?.id ?? null, blind: ctx.layers.landmarks.blind?.id ?? null, arrow: b.matches('.is-in.has-look.has-way') && getComputedStyle(b.querySelector('.noelie-way')).display !== 'none', prompt: document.querySelector('.hud-prompt').classList.contains('is-in') }; });
   for (const id of ids) {

@@ -36,16 +36,37 @@ const look = (p = page) => p.evaluate(() => {
 const expect = async (what, want, p = page) => { const v = await look(p); const bad = Object.entries({ covers: [], right: true, bell: false, press: false, ...want }).filter(([k, x]) => (x instanceof RegExp ? !x.test(v[k]) : JSON.stringify(v[k]) !== JSON.stringify(x))); console.log(at(), what, bad.length ? 'WRONG' : 'ok', JSON.stringify(v)); if (bad.length) process.exitCode = 1; };
 const PRESS = { en: 'PressBto ring your bell', fr: 'Appuyez surBpour sonner', de: 'Drücken SieBzum Klingeln' }[lang], ASKS = { bell: true, press: PRESS, words: true, checkin: false, way: false };
 const asks = (p) => p.waitForFunction(() => document.querySelector('.noelie').matches('.is-in.has-bell'), null, { timeout: 30000, polling: 50 });
-/** A first ride: the bike waits for the bell, the red bar jumps when somebody pedals; the bell frees it; then the first story, once the rider rides. */
+/** A first ride: the bike waits for the bell; the key is shown, and counts, once she asks for it; the red bar jumps when somebody pedals; the bell frees it; then the first story, once the rider rides. */
 async function newcomer() {
   const p = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); p.on('pageerror', (e) => log.push(`newcomer: ${e.message}`));
-  await p.goto(`${base}/?skipIntro&noelie=${lang}`, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__game?.ready, null, { timeout: 120000, polling: 200 });
-  await p.evaluate(() => { const bar = document.querySelector('.noelie-press'), jump = bar.animate; window.__jumps = 0; bar.animate = function (...a) { window.__jumps++; return jump.apply(this, a); }; });
-  const bike = () => p.evaluate(() => { const { x, z, speed } = window.__game.ctx.player.state; return { x, z, speed, jumps: window.__jumps }; });
-  await p.waitForTimeout(1500); await expect('newcomer: the key is there before the first sound', { bell: false, press: PRESS, words: false, checkin: false }, p);
-  const start = await bike(); await p.keyboard.down('KeyW'); await until((x) => x.playing === 'hello' && x.caption, 15000, p); await expect('newcomer: the key from her first word', ASKS, p); await shot('held', p);
+  const lines = JSON.parse(fs.readFileSync(new URL(`../public/data/noelie/${lang}.json`, import.meta.url))).hello.c.map((c) => c[1]), last = lines.at(-1);
+  await p.addInitScript((second) => { // what is on the screen, picture by picture; and a ring in the middle of her greeting
+    const log = window.__log = [], jumps = window.__jumps = { bar: 0, words: 0 }, jump = Element.prototype.animate; let rang = false;
+    Element.prototype.animate = function (...a) { if (this.matches('.noelie-press')) jumps.bar++; else if (this.matches('.noelie-words')) jumps.words++; return jump.apply(this, a); };
+    const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyB', key: 'b', bubbles: true }));
+    const tick = () => {
+      const g = window.__game, b = document.querySelector('.noelie');
+      if (g?.ready && b) {
+        const now = { playing: g.ctx.layers.noelie.stats().playing ?? null, words: b.matches('.is-in:not(.is-solo)') ? b.querySelector('p').textContent : '', key: b.matches('.is-in.has-bell'), held: g.ctx.player.held?.() === true, rang }, was = log.at(-1);
+        if (!was || Object.keys(now).some((k) => now[k] !== was[k])) log.push({ ...now, hops: jumps.words });
+        if (!rang && now.words === second) { rang = true; key('keydown'); key('keyup'); }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, lines[1]);
+  await p.goto(`${base}/?skipIntro&noelie=${lang}`, { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => window.__game?.ctx?.layers?.noelie?.stats, null, { timeout: 120000, polling: 100 }); await p.keyboard.press('KeyQ'); // any key: sound on
+  await p.waitForFunction(() => window.__game?.ready, null, { timeout: 120000, polling: 100 });
+  const bike = () => p.evaluate(() => { const { x, z, speed } = window.__game.ctx.player.state; return { x, z, speed, jumps: window.__jumps }; }), start = await bike(); await p.keyboard.down('KeyW');
+  await until((x) => x.playing === 'hello' && x.caption, 15000, p); await shot('first-words', p); await p.waitForFunction(() => window.__log.some((e) => e.key), null, { timeout: 30000, polling: 50 });
+  const seen = await p.evaluate(() => window.__log), first = seen.findIndex((e) => e.key), before = seen.slice(0, first), told = JSON.stringify(seen.slice(0, first + 1));
+  check('newcomer: no key while she says hello', lines.slice(0, -1).every((c) => before.some((e) => e.words === c)), told);
+  check('newcomer: a ring before she asks is just a ring', before.some((e) => e.rang) && before.every((e) => e.held || !e.rang), told);
+  check('newcomer: the key comes with her question', seen[first].words === last && seen[first].playing === 'hello', seen[first].words); check('newcomer: her words hop when they pedal before that', seen[first].hops >= 1 && seen[first].hops <= 4, seen[first].hops);
+  await expect('newcomer: she asks', ASKS, p); await shot('held', p);
   await until((x) => !x.playing, 15000, p); await p.waitForTimeout(10000); await expect('newcomer: she waits, her question stays', ASKS, p); await shot('bell', p);
-  const still = await bike(); check('newcomer: the bike waits', Math.hypot(still.x - start.x, still.z - start.z) < 0.05, JSON.stringify(still)); check('newcomer: the bar jumps', still.jumps >= 5, still.jumps); check('newcomer: no "ride anywhere" yet', !(await toast(p)), await toast(p));
+  const still = await bike(); check('newcomer: the bike waits', Math.hypot(still.x - start.x, still.z - start.z) < 0.05, JSON.stringify(still)); check('newcomer: the bar jumps', still.jumps.bar >= 5, JSON.stringify(still.jumps)); check('newcomer: no "ride anywhere" yet', !(await toast(p)), await toast(p));
   await p.keyboard.press('KeyB'); await p.waitForTimeout(1200); const free = await bike(); check('newcomer: the bell frees the bike', free.speed > 1.5, JSON.stringify(free)); await until((x) => x.playing === 'hello-bell' && x.caption, 5000, p); await expect('newcomer: she answers while they ride', { words: true, checkin: false }, p);
   await p.keyboard.up('KeyW'); await p.waitForTimeout(800); check('newcomer: first message', (await toast(p)).includes(t('first.her', { n: 19 })), await toast(p)); await until((x) => !x.playing, 20000, p);
   await p.keyboard.down('KeyW'); await until((x) => x.playing === 'hint-ahead' && x.caption, 15000, p); await p.keyboard.up('KeyW'); await p.waitForTimeout(300);
