@@ -126,7 +126,7 @@ int roadKind = int(vRoadMat + 0.5), roadGut = roadKind >> 4;
 roadKind &= 15;
 if (roadKind == 13 && vRoadInfo.x > 5.0) roadKind = 14;   // slabs' square laid in pavers between bands (build.js GRID_PAVING), or in plain rows (+ 20: ROW_PAVING)
 float roadLay = vRoadInfo.x > 15.0 ? vRoadInfo.x - 20.0 : vRoadInfo.x - 10.0;
-int roadLayer = roadKind == 14 ? 1 : roadKind == 6 || roadKind == 8 || roadKind == 13 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? 6 : roadKind >= 10 ? 7 : roadKind;
+int roadLayer = roadKind == 15 ? 0 : roadKind == 14 ? 1 : roadKind == 6 || roadKind == 8 || roadKind == 13 ? 4 : roadKind == 7 ? 0 : roadKind == 9 ? 6 : roadKind >= 10 ? 7 : roadKind;
 float roadL = float(roadLayer);
 vec3 roadNg = normalize(vRoadN) * (gl_FrontFacing ? 1.0 : -1.0);
 // projection: planar from above, dominant axis on walls / risers / curb faces
@@ -142,7 +142,7 @@ if (roadKind == 14) {
   vec2 q = vRoadW.xz - vec2(${GRID_PAVING.at.map((v) => v.toFixed(2)).join(', ')});
   roadP = vec2(ca * q.x + sa * q.y, -sa * q.x + ca * q.y);
 }
-float roadTile = uRoadTile[roadLayer];
+float roadTile = uRoadTile[roadLayer] * (roadKind == 15 ? 0.62 : 1.0);   // (a pavement's asphalt is finer)
 // boards lie across a deck: info.x = its direction
 if (roadKind == 5) { float ca = cos(vRoadInfo.x), sa = sin(vRoadInfo.x); roadP = vec2(ca * vRoadW.x + sa * vRoadW.z, ca * vRoadW.z - sa * vRoadW.x); roadT = vec3(ca, 0.0, sa); roadB = vec3(-sa, 0.0, ca); }
 vec2 roadUv = roadP / roadTile;
@@ -169,7 +169,7 @@ vec4 roadA = vec4(uRoadTarget[roadLayer], uRoadRoughDef[roadLayer]), roadM = vec
 if (uRoadPbr > 0.5) {
   rdTex(roadUv, roadL, roadLayer == 0 || roadLayer == 2, roadDx, roadDy, roadA, roadM);
   roadA.rgb *= uRoadGain[roadLayer];
-  if (roadLayer == 0) roadA.rgb = max(mix(uRoadTarget[0], roadA.rgb, 1.7), 0.02);   // visible aggregate
+  if (roadLayer == 0) roadA.rgb = max(mix(uRoadTarget[0], roadA.rgb, roadKind == 15 ? 1.15 : 1.7), 0.02);   // visible aggregate
 }
 vec3 roadAlb = roadA.rgb;
 float roadRough = roadA.a;
@@ -179,6 +179,8 @@ vec2 roadNt = (roadM.rg * 2.0 - 1.0) * uRoadNStr[roadLayer];
 float roadM1 = rdN(vRoadW.xz * 0.13), roadM2 = rdN(vRoadW.xz * 0.031 + 17.0), roadM3 = rdN(vRoadW.xz * 0.6 + 3.0);
 roadAlb *= mix(0.9, 1.08, roadM1) * mix(0.93, 1.06, roadM2);
 roadRough = clamp(roadRough + (roadM1 - 0.5) * 0.08, 0.05, 1.0);
+// setts, slabs, gravel beside a street: as pale as the aerial photo has them there (vColor.z x the carriageways: pavement.js)
+if (roadKind > 0 && roadKind < 4 && vColor.z > 0.0) roadAlb *= 0.2 * vColor.z / uRoadTarget[roadLayer].g;
 float roadHw = vRoadInfo.z, roadLat = vRoadInfo.y;
 float roadPx = max(length(fwidth(vRoadW.xz)), 1e-4);                 // metres per pixel
 if (roadKind == 0 || roadKind == 7) {
@@ -262,7 +264,56 @@ if (roadKind == 0 || roadKind == 7) {
   roadAlb = mix(roadAlb, roadAlb * 0.55, crack * 0.6);
   roadRough = mix(roadRough, 0.7, crack);
 }
-if (roadKind == 7) {
+if (roadKind == 15) {
+  // asphalt of a pavement: no wheels on it. Its tone is measured from joint to joint; trenches and patches of another age with a bitumen seam,
+  // hairline cracks, dirt along the house and the kerb, covers. All of it filtered to the pixel.
+  roadAlb *= vColor.z > 0.0 ? vColor.z : 1.07;
+  roadNt *= 0.6;
+  float away = vRoadInfo.w < 0.0 ? -roadLat : roadLat;                                  // m from its middle towards the houses
+  float along = vColor.x, id = floor(vRoadInfo.x * 991.0) + (vRoadInfo.w < 0.0 ? 500.0 : 0.0);
+  float blot = rdN(vRoadW.xz * 0.9 + 41.0) * 0.6 + rdN(vRoadW.xz * 3.7 + 7.0) * 0.4;
+  roadAlb *= mix(0.94, 1.05, blot);
+  if (roadHw > 0.3 && min(along, vColor.y) > 0.0) {
+    float seam = 0.0;
+    for (int k = 0; k < 2; k++) {
+      float cell = k == 0 ? 23.0 : 8.7, n = floor(along / cell);
+      vec2 q = vec2(n + float(k) * 1709.0, id);
+      float h = rdH(q), h2 = rdH(q + vec2(71.0, 0.0)), h3 = rdH(q + vec2(137.0, 0.0)), h4 = rdH(q + vec2(211.0, 0.0));
+      vec2 hsz = k == 0 ? vec2(3.0 + 7.5 * h3, 0.2 + 0.25 * h2) : vec2(0.35 + 1.1 * h3 * h3, h2 < 0.4 ? 9.0 : 0.25 + 0.4 * h2);   // half length, half width (9: from kerb to house)
+      vec2 mid = vec2((n + 0.5) * cell + (h2 - 0.5) * (cell - 2.0 * hsz.x), hsz.y > roadHw ? 0.0 : (h4 - 0.5) * 2.0 * (roadHw - hsz.y));
+      vec2 dq = abs(vec2(along, roadLat) - mid) - hsz;
+      float dist = max(dq.x, dq.y), on = step(h, k == 0 ? 0.34 : 0.2) * step(mid.x + hsz.x + 0.5, along + vColor.y);
+      roadAlb *= 1.0 + on * clamp(0.5 - dist / roadPx, 0.0, 1.0) * (h4 < 0.72 ? -0.1 - 0.13 * h3 : 0.09);
+      seam = max(seam, on * clamp((0.011 - abs(dist)) / roadPx + 0.5, 0.0, 1.0) * min(1.0, 0.022 / roadPx));
+    }
+    roadAlb *= 1.0 - 0.5 * seam;
+    // a cover here and there: round caps of valves, square lids of chambers
+    float n = floor(along / 16.3), h = rdH(vec2(n + 37.0, id)), h2 = rdH(vec2(n + 53.0, id)), h3 = rdH(vec2(n + 97.0, id));
+    vec2 cq = vec2(along - (n + 0.12 + 0.76 * h2) * 16.3, roadLat - (h3 - 0.5) * 2.0 * max(0.0, roadHw - 0.42));
+    float r = h < 0.2 ? 0.085 : 0.3, dc = h < 0.2 ? length(cq) - r : max(abs(cq.x), abs(cq.y)) - r;
+    float lid = step(h, 0.32) * clamp(0.5 - dc / roadPx, 0.0, 1.0) * min(1.0, 2.0 * r / roadPx);
+    float rim = clamp((0.012 - abs(dc + 0.012)) / roadPx + 0.5, 0.0, 1.0) * min(1.0, 0.024 / roadPx);
+    roadAlb = mix(roadAlb, vec3(0.105, 0.1, 0.095) * (0.75 + 0.5 * roadA.g / uRoadTarget[0].g) * (1.0 - 0.5 * rim), lid * 0.9);
+  }
+  if (roadHw > 0.3) {
+    // dirt where nobody walks: a broad uneven band along the house or hedge, a narrow one behind the kerb stone
+    float house = smoothstep(roadHw - 0.38 - 0.3 * roadM3, roadHw, away), kerb = smoothstep(roadHw - 0.16, roadHw - 0.02, -away);
+    roadAlb *= mix(vec3(1.0), vec3(0.76, 0.77, 0.73), house * (0.45 + 0.55 * blot)) * (1.0 - 0.2 * kerb);
+  }
+  // stains
+  roadAlb *= 1.0 - 0.13 * smoothstep(0.66, 0.84, rdN(vRoadW.xz * 0.42 + 63.0)) * (0.4 + 0.6 * blot);
+  // hairline cracks, in some stretches only, broken into pieces
+  float fine = 0.005 / roadPx;
+  if (fine > 0.12) {
+    vec2 cp = vRoadW.xz * 1.45 + 11.0;
+    float c0 = rdN(cp) - 0.5;
+    vec2 cg = vec2(rdN(cp + vec2(0.01, 0.0)) - 0.5 - c0, rdN(cp + vec2(0.0, 0.01)) - 0.5 - c0) / (0.01 / 1.45);
+    float dm = abs(c0) / max(length(cg), 1e-3);
+    float net = clamp((max(0.0025, 0.5 * roadPx) - dm) / roadPx + 0.5, 0.0, 1.0) * min(1.0, fine)
+              * smoothstep(0.6, 0.7, rdN(vRoadW.xz * 0.06 + 27.0)) * smoothstep(0.46, 0.56, rdN(vRoadW.xz * 0.8 + 19.0));
+    roadAlb *= 1.0 - 0.5 * net;
+  }
+} else if (roadKind == 7) {
   // worn road paint (vertex colour = paint): the asphalt texture shows through, a few bare spots
   vec3 paint = vColor.rgb * 0.78 * mix(vec3(1.0), roadA.rgb / max(uRoadTarget[0], vec3(0.01)), 0.25);
   float wear = rdN(vRoadW.xz * 3.1 + vRoadInfo.x * 97.0) * 0.65 + rdN(vRoadW.xz * 11.0) * 0.35;
@@ -385,7 +436,7 @@ vec3 roadNW = normalize(roadT * roadNt.x + roadB * roadNt.y + roadNg * sqrt(max(
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(roadNW, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= roadAO; reflectedLight.indirectSpecular *= roadAO;');
   };
-  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v8-iron' : 'roads-pbr-v8');
+  mat.customProgramCacheKey = () => (iron ? 'roads-pbr-v9-iron' : 'roads-pbr-v9');
   return mat;
 }
 

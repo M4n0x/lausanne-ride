@@ -339,7 +339,7 @@ points['lamp'] = lamps
 # (w19: a basin whose outline is no circle is drawn with it by the shore layer, pipeline/shore; its place stays taken)
 sys.path.insert(0, str(ROOT / 'pipeline' / 'shore'))
 from shore import OUTLINED, along_parapet, beside_parapet, open_edge  # noqa: E402
-fountains = []  # (x, z, r, style) style 0 = stone fountain with pillar, 1 = wide basin
+fountains = []  # (x, z, r, style) style 0 = stone fountain with pillar, 1 = wide basin, 3 = low pool
 
 
 def add_fountain(x, z, r):
@@ -398,6 +398,8 @@ for i, (x, z, r, s) in enumerate(fountains):
         out = w['w'] / 2 + r + 0.05 - abs(v)
         if -r < u < L + r and out > 0:
             fountains[i] = (x - tz * math.copysign(out, v), z + tx * math.copysign(out, v), r, s)
+# the pool of Unplugged (statues.json): round, low, no column; the instruments stand in it (laser 2025: rim 0.44 m, radius 3 to 4 m)
+fountains = [(x, z, 3.4, 3) if math.hypot(x + 491.2, z + 807.4) < 2 else (x, z, r, s) for x, z, r, s in fountains]
 points['fountain'] = fountains
 
 # ---- benches
@@ -951,7 +953,8 @@ _b = []
 for p in points['bench']:
     if not_on_pole(*p[:2]) and all(math.dist(p[:2], q[:2]) >= 1.9 for q in _b):
         _b.append(p)
-points['bench'] = _b
+points['bench'] = [p for p in _b if all(math.dist(p[:2], f[:2]) > f[2] for f in fountains)]   # (one was mapped in the middle of a basin)
+print('benches in a basin, left out', len(_b) - len(points['bench']))
 for p in POLES:
     occupy(*p, 0.6)
 
@@ -1603,6 +1606,40 @@ for e in CITY:
                 sign(4, *r, extra['meters'][-1][2], 15)
     elif t.get('emergency') == 'fire_hydrant' and t.get('fire_hydrant:type') not in ('underground', 'wall'):
         put_point('hydrants', e, 0.18)
+# the blue P where one drives in to a public car park (OSM access=yes, 100 m2 and more; the park and rides have boards of their own): on the street before it
+with open(ROOT / 'pipeline/roads/street_survey.json') as f:
+    BAYS = [LineString(np.reshape(b[3:], (-1, 2))) for b in json.load(f)['bays']]
+bay_tree = STRtree(BAYS)
+for e in OSM:
+    t = e.get('tags', {})
+    if e['type'] != 'way' or t.get('amenity') != 'parking' or t.get('access') not in ('yes', 'public') or e['id'] in (24683929, 35827071) or underground(t) \
+            or t.get('parking') in ('underground', 'multi-storey', 'rooftop') or len(e.get('geometry', [])) < 4:
+        continue
+    lot = Polygon(geom(e)).buffer(0)
+    if lot.area < 100 or not inside(lot.centroid.x, lot.centroid.y):
+        continue
+    streets = sorted(((street_line(w)['line'].distance(lot), k) for k, w in enumerate(ROADS) if w['kind'] in CAR[:6] and not w['tunnel'] and not w['bridge']
+                      and math.dist(w['pts'][:2], (lot.centroid.x, lot.centroid.y)) < 600))
+    streets = [q for q in streets if q[0] < 40]
+    done = False
+    for _, k in streets[:3]:
+        way = street_line(ROADS[k])
+        line = way['line']
+        s0 = line.project(lot.centroid)
+        for back in (8, 14, 20, 26, 2, 32, 40):
+            for d in ((1,) if ROADS[k]['oneway'] else (1, -1)):
+                s_ = s0 - d * (back + math.sqrt(lot.area) / 4)
+                if done or not 3 < s_ < line.length - 3:
+                    continue
+                c = line.interpolate(s_)
+                r = roadside(c.x, c.y, way, d)
+                if r and not lot.buffer(.5).contains(Point(r[:2])) and not len(bay_tree.query(Point(r[:2]).buffer(.7), 'intersects')):
+                    n0 = len(extra['roadsigns'])
+                    sign(4, *r, 25)
+                    done = True
+                    stats['parkingSigns'] = stats.get('parkingSigns', 0) + (len(extra['roadsigns']) > n0)
+    if not done:
+        print('no place for the P sign of', e['id'])
 for e in CITY:
     if e.get('tags', {}).get('barrier') == 'bollard' and inside(*cpos(e)):
         x, z = cpos(e)
@@ -1757,16 +1794,23 @@ print('marquee lamps (index, style)', moved)
 
 # ---------------------------------------------------------------- Wave 19: chess boards, play equipment, sculptures (parks.py measured them)
 PARK = [o for f in ('parks', 'theatre', 'quay', 'places') for o in json.loads((ROOT / f'pipeline/props/{f}.json').read_text())]     # theatre: the round steps of the Promenade Jean Villard-Gilles, by hand
+_works = json.loads((ROOT / 'pipeline/props/statues.json').read_text())    # the statues, by hand after photos and laser: they take the place of what parks.py found under the same id
+PARK = [o for o in PARK if not o.get('id') or o['id'] not in {w['id'] for w in _works}] + _works
 # quay: the harbour front of Ouchy. Its pavilion stands where it was measured, its avenue lamps on the poles that carry the trolley wires
 STAY = {'portPavilion', 'avenueLamp', 'avenueLampP',
+        'majorMonument', 'seatedMuse', 'recliningWoman',               # (against the castle's wall; on a terrace of its own; between two paths, 3.3 m apart)
+        'milestoneStone', 'castIronPlate', 'byronPlate', 'bonaparteTablet', 'sunkenPliers',   # (let into a wall or into the paving)
+        'bandAmps', 'bandDrum', 'bandMic',                             # (in the basin of the Esplanade du Flon)
         'yardGate', 'yardWall',                                        # (the gate stands across the way it closes: report 80)
         'longBench',                                                   # (across the end of a street, over its stairs: laser)
         'roundSeat', 'corolla'}                                        # (measured one by one; the mapped trees in their place are gone: trees/drawn.mjs)
 AT_KERB = {'portalBollard', 'tubeLamp', 'quayMast', 'signTree'}       # (these do stand right behind the kerb)
 PARK_MODELS = json.loads(subprocess.run(['node', '--input-type=module', '-e', f"import {{ PARK }} from {json.dumps((ROOT / 'src/world/props/parks.js').as_uri())}; console.log(JSON.stringify(PARK))"],
                                         capture_output=True, text=True, check=True).stdout)
+CLOSED = set(json.loads(subprocess.run(['node', '--input-type=module', '-e', f"import {{ CLOSED_WAYS }} from {json.dumps((ROOT / 'src/world/props/parks.js').as_uri())}; console.log(JSON.stringify([...CLOSED_WAYS]))"],
+                                   capture_output=True, text=True, check=True).stdout))    # ways that lead nowhere: a statue stands on the end of some
 PATHS = [(LineString(np.array(w['pts']).reshape(-1, 2)), min(w['width'] / 2, 1.25) + (0 if w['steps'] else 0.35)) for w in ROADS
-         if not w['tunnel'] and not w['bridge'] and not w.get('area') and not w.get('indoor') and len(w['pts']) >= 4]
+         if w['id'] not in CLOSED and not w['tunnel'] and not w['bridge'] and not w.get('area') and not w.get('indoor') and len(w['pts']) >= 4]
 path_tree = STRtree([l for l, _ in PATHS])
 
 # paint on the ground of the harbour front: lines, stencils and crossings (no post stands on them)
@@ -1833,6 +1877,10 @@ for o in PARK:
     f = [a / b for a, b in zip(o['s'], PARK_MODELS[o['k']]['s'])] if o['s'] else (1, 1, 1)
     park.append((o['k'], *spot, o['h'], *f))
     park_solid += [(g, o['k']) for g in park_solids(o, *spot) if PARK_MODELS[o['k']]['c']]
+import objects  # noqa: E402  the small things of the street (objects.json)
+_rows, _texts, stats['objectsNoRoom'], stats['objectsMoved'] = objects.place(globals())
+park_text = [[len(park) + i, name_id(t)] for i, t in _texts]
+park += _rows
 # what the older rules put in the same place gives way: a measured thing beats a mapped or generated one
 SOLID_TREE = STRtree([g for g, _ in park_solid])
 for lst, r in [(points['bench'], 0.75), (extra['bins'], 0.25), (extra['racks'], 0.9), (extra['tables'], 0.9), (extra['planters'], 0.4), (extra['bollards'], 0.1), (extra['flags'], 0.2)]:
@@ -1859,6 +1907,7 @@ out = dict(version=1, unit=0.1,
            lampStyle=lamp_style,
            **{k: [v for it in extra[k] for v in (dm(it[0]), dm(it[1]), round(it[2]) % 360, *it[3:])] for k in extra},
            names=names, parkKinds=park_kinds,
+           parkText=park_text,
            park=[v for k, x, z, h, *f in park for v in (park_kinds.index(k), round(x * 100), round(z * 100), h, *(round(v * 100) for v in f))],
            stats=stats)
 stats.update({k: len(v) for k, v in extra.items()})

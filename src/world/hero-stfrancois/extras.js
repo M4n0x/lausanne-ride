@@ -126,4 +126,17 @@ function soffit(B, ex, env) {
   B.quad(a, d, c, b, col);
 }
 
-export const EXTRAS = { spire, chimney, cresting, dome, soffit };
+/** Fence of a building site along p [[x, z], …]: posts, two rails and wires; it stands where the outline of the house stops riders. */
+function siteFence(B, ex, env) {
+  if (env.lod === 'far') return;
+  const { p, y, h = 2 } = ex, col = rgb('#8b9093');
+  B.use('paint');
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [a, b] = [p[i], p[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dir = Math.atan2(b[1] - a[1], b[0] - a[0]), n = Math.max(1, Math.round(L / 3.4));
+    for (let k = 0; k <= n; k++) obox(B, a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n, y, y + h, 0.025, 0.025, dir, col);
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    for (const [v, t] of [[0.12, 0.02], [h - 0.04, 0.02], ...[0.45, 0.78, 1.11, 1.44].map((q) => [(q * h) / 2 + 0.05, 0.006])]) obox(B, m[0], m[1], y + v - t, y + v + t, L / 2, t, dir, col);
+  }
+}
+
+export const EXTRAS = { siteFence, spire, chimney, cresting, dome, soffit };

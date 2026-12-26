@@ -64,7 +64,9 @@ function wings(ctx) {
   // podium under the slab, its north-east front with the tall panes of the emergency hall; south part with two storeys above the avenue
   blk([694.9, 745.3, -1257.9, -1187.4], 573, P, base, { ...gravel, y: 581.2 }, { skip: [0], on: { 2: [agg, ['panel', 9]] } });
   { const [, , N] = sides(F, rect([694.9, 745.3, -1257.9, -1187.4])); windows(ctx, N.F, 0.8, 27.2, 576.1, 578.75, 0.03, 13, K.panel, 10); windows(ctx, N.F, 29.2, 36.8, 577, 578.6, 0.03, 6, K.panel); windows(ctx, N.F, 38.2, 48.6, 577, 578.6, 0.03, 8, K.panel); face(ctx, N.F, 27.3, 29.1, 576.05, 578.75, 0.04, K.dark, 0); }
-  blk([697.5, 745.3, -1187.4, -1122.6], 566, P, [agg, win(2.1), agg, win(1.9), panel], gravel, { skip: [2] });
+  // (south of z -1156.4 it reaches no further than the slab: beside it lies the lower terrace)
+  blk([697.5, 745.3, -1187.4, -1156.4], 566, P, [agg, win(2.1), agg, win(1.9), panel], gravel, { skip: [2] });
+  blk([709.3, 741, -1156.4, -1124], 566, P, [agg, win(2.1), agg, win(1.9), panel], gravel, { skip: [2] });
   blk([687.5, 741, -1156.4, -1115.6], 560, 576.35, [agg, win(1.9), agg, win(1.9), panel], bedsZ, { skip: [2] });
   // main block with its two terraces
   blockOf(ctx, F, { plan: [[637.6, -1187.4], [694.9, -1187.4], [694.9, -1240.3], [632.1, -1240.3], [632.1, -1204.4], [637.6, -1204.4]], col, y0: 570, top: P + 0.05, layers: base, roof: grass, skip: [0, 1], on: { 2: [agg, ['panel', 9]] } });

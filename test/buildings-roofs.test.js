@@ -175,6 +175,16 @@ test('roofs: no building stands open to the sky (LOD2 left 183 roofs out)', asyn
   assert.ok(open.length <= 3, `${open.length} buildings without a roof: ${open.slice(0, 10).join(', ')}`);
 });
 
+test('roofs: no chimney stands on a roof on posts (w19: the canopy at 588, -1230 had two)', async () => {
+  const { looks } = await load(), T = await drawn(), bad = [];
+  for (const l of looks.values()) {
+    if (!l.parts.length || !T.has(l.id)) continue;
+    const L = T.get(l.id), upright = L.reduce((s, t) => s + (t[9] && Math.abs(planArea(t)) < 0.3 * wallArea(t) ? wallArea(t) : 0), 0), roof = L.reduce((s, t) => s + (t[9] ? 0 : Math.abs(planArea(t))), 0);
+    if (roof && upright < 4 * Math.sqrt(roof)) bad.push(`${l.id}: ${l.parts.length} at ${l.parts[0].x.toFixed(0)}, ${l.parts[0].z.toFixed(0)}, ${(upright / Math.sqrt(roof)).toFixed(1)}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
 test('roofs: dormers end in the roof behind them, not past its ridge', async () => {
   const { looks } = await load(), T = await drawn();
   const bad = [];

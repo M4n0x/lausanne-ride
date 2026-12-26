@@ -7,7 +7,7 @@ import { world, face, windows, deck, sides, rect, blockOf, SLAB, STRIP, LOUVRE, 
 
 export const HE = {
   // corners south-west, south-east, north-east, north-west of the roofs
-  main: { plan: [[573.3, -1305.9], [611.9, -1302.4], [616.4, -1371.6], [585.9, -1374.0]], top: 598.95, r: 2.6 },
+  main: { plan: [[573.3, -1305.9], [611.9, -1302.4], [616.4, -1371.6], [585.9, -1374.0]], top: 598.95, r: 2.6, patio: { r: [590.1, 597.4, -1341.6, -1332.6], y: 591.2 } },
   wing: { plan: [[612.2, -1302.4], [727.2, -1292.4], [727.4, -1295.6], [744.9, -1296.0], [746.4, -1324.1], [614.4, -1333.9]], top: 587.5 },
   // upper edge of the white bands and their height; windows between them
   bands: [[598.95, 1.9], [595.2, 1.85], [591.4, 1.9], [587.5, 2.0], [583.3, 1.7]], base: 579.4,
@@ -53,9 +53,16 @@ export function buildEnfants(B, { lod = 'near' } = {}) {
     storeys(ctx, s, 0, i === west || (i > north && i < west) ? 578.6 : i >= 2 * n - 1 ? 580 : 572); if (near && s.L > 4) under(s);
   });
   for (const { F: Q, L } of S) box(B, Q, 0, L, M.top - 0.02, M.top + 0.07, -0.3, 0.02, K.dark, near ? 'fbt' : 'ft');
-  deck(ctx, F, P, M.top - 0.03, K.roof);
-  // patio in the roof, plant behind louvres
-  B.use('stone'); B.pat = 0; box(B, F, 589.8, 597.7, M.top - 0.02, M.top + 0.35, -1341.4, -1332.8, K.steel, near ? 'fblrt' : 't'); box(B, F, 590.3, 597.2, M.top, M.top + 0.36, -1340.9, -1333.3, K.dark, 't');
+  // roof round the patio, which is open down to the lowest floor but one: its walls carry the bands of the fronts
+  const pt = M.patio, [px0, px1, pz0, pz1] = pt.r, near0 = P.reduce((b, p, i) => (Math.hypot(p[0] - px0, p[1] - pz1) < Math.hypot(P[b][0] - px0, P[b][1] - pz1) ? i : b), 0), hole = [[px0, pz1], [px1, pz1], [px1, pz0], [px0, pz0], [px0, pz1]];
+  const area = (q) => q.reduce((s, a, i) => { const c = q[(i + 1) % q.length]; return s + a[0] * c[1] - c[0] * a[1]; }, 0), hl = Math.sign(area(P)) === Math.sign(area(hole.slice(0, 4))) ? hole.slice().reverse() : hole;
+  deck(ctx, F, [...P.slice(0, near0 + 1), ...hl, ...P.slice(near0)], M.top - 0.03, K.roof); deck(ctx, F, rect(pt.r), pt.y, K.roof);
+  for (const [ax, az, bx, bz] of [[px1, pz0, px0, pz0], [px0, pz0, px0, pz1], [px0, pz1, px1, pz1], [px1, pz1, px1, pz0]].map(([a, b, c, d]) => [c, d, a, b])) {
+    const l = Math.hypot(bx - ax, bz - az), Q = subFrame(F, ax, az, bx - ax, bz - az);
+    for (const [y, h] of HE.bands.slice(0, 2)) { face(ctx, Q, 0, l, y - h, y, 0, K.white, SLAB, (u, v) => [u * 0.33, v * 0.33]); windows(ctx, Q, 0, l, Math.max(pt.y, y - 3.75), y - h, 0, Math.max(1, Math.round(l / 1.22)), K.panel, STRIP); }
+  }
+  // edge of the patio, plant behind louvres
+  B.use('stone'); B.pat = 0; for (const [a, b, c, d] of [[px0 - 0.3, px1 + 0.3, pz0 - 0.3, pz0], [px0 - 0.3, px1 + 0.3, pz1, pz1 + 0.3], [px0 - 0.3, px0, pz0, pz1], [px1, px1 + 0.3, pz0, pz1]]) box(B, F, a, b, M.top - 0.05, M.top + 0.25, c, d, K.steel, near ? 'fblrt' : 't');
   const pl = HE.plant; for (const { F: Q, L } of sides(F, rect(pl.r))) face(ctx, Q, 0, L, M.top - 0.05, pl.y, 0, K.grey, LOUVRE); deck(ctx, F, rect(pl.r), pl.y, K.grey);
   // porch of the emergency: floor, back, ends, ceiling, white columns, letters
   { const { F: Q, L } = S[north], d = -R.depth; windows(ctx, Q, 0, L, R.floor, R.head, d, Math.round(L / 1.6), K.glass, CURTAIN); B.F = Q; B.use('stone'); B.pat = 0;
@@ -76,7 +83,7 @@ export function buildEnfants(B, { lod = 'near' } = {}) {
   blockOf(ctx, F, { r: [732.5, 744.3, -1296.1, -1290.6], y0: 574, top: 585.6, layers: [['slab', 2], ['plain', 9]], roof: { col: K.roof }, col: K });
   B.F = F; B.use('stone'); B.pat = 0;
   for (const [x, z] of [[623.1, -1317.6], [654.7, -1313.6], [685.9, -1312], [717, -1310.6]]) { box(B, F, x - 2.6, x + 2.6, W.top - 0.05, W.top + 0.3, z - 4.8, z + 4.8, K.steel, near ? 'fblrt' : 't'); box(B, F, x - 2.2, x + 2.2, W.top, W.top + 0.31, z - 4.4, z + 4.4, K.dark, 't'); }
-  for (const [a, b, c, d, y] of [[630, 635.8, -1318.4, -1314.2, 590.4], [691, 695.8, -1314, -1310.2, 590.3], [702.8, 706.6, -1311, -1305.4, 590.4], [731.8, 737.4, -1317, -1298.6, 589.15]]) box(B, F, a, b, W.top - 0.05, y, c, d, K.steel, 'fblrt');
+  for (const [a, b, c, d, y] of [[630, 635.8, -1318.4, -1312.2, 590.4], [640.2, 646.2, -1314, -1308, 590.35], [691, 695.8, -1314, -1310.2, 590.3], [702.8, 706.6, -1311, -1305.4, 590.4], [731.8, 737.4, -1317, -1298.6, 589.15]]) box(B, F, a, b, W.top - 0.05, y, c, d, K.steel, 'fblrt');
   // glass lift towers of the metro
   for (const { r: [a, b, c, d], y0, y1 } of HE.lifts) { for (const { F: Q, L } of sides(F, rect([a, b, c, d]))) { const m = Math.max(1, Math.round((y1 - y0) / 4.2)); for (let k = 0; k < m; k++) windows(ctx, Q, 0, L, y0 + ((y1 - y0) * k) / m, y0 + ((y1 - y0) * (k + 1)) / m, 0, Math.round(L / 1.6), K.glass, CURTAIN); } deck(ctx, F, rect([a, b, c, d]), y1, K.dark); }
   B.F = null; B.pat = 0; return B;

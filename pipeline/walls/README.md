@@ -319,3 +319,20 @@ the ends where the robot cyclist stopped on a path that is even in the laser are
 **Slope between Avenue Jules-Gonin and Avenue Jean-Jacques-Mercier** (report 95): `gonin-bas` holds the bank along the lower pavement (2.7 m high in the west, 1.3 m in the
 east), `gonin-marches` stands behind the eight steps, `gonin-haut` and `gonin-rampe` beside the ramp of the car park. Foot and top per point, swissSURFACE3D 2025. `BANK` is the
 planted bank over it: walls found there are left out (`NOT_WALLS`, 3.4 m to each side). The bank's levels: `terrain/path_levels.json`. Test: `test/gonin.test.js`.
+
+## Gaps between two walls (`gaps.py`, `gap_faces.json`, w19)
+
+At about one of 25 places a rider passes, a wall ended and the next one, or a house, stood a few metres further: between the two the 2 m grid let the ground fall in sharp green triangles. `measure()` follows the step
+the laser of 2025 shows from every end of a wall near a way, cut by cut and round corners; two cuts with too few points are jumped; where that finds nothing, the straight way to the next wall or house counts if the step
+is on 60 % of it. `close()` lengthens the walls by these pieces at the end of `build.py` (`--gaps`: only this, on the file as it is). No piece goes into a stair's opening, a house, a well, onto a deck or rails, or across a way.
+
+Walls have a limit of triangles (`test/walls.test.js`), so `thin()` first leaves out points that lie on a straight line, and of about 3,000 measured pieces the file holds the 805 worth most per triangle and one placed by hand at the stair (223.5, -1104.8). How they were
+chosen: all laid at once; kept if the ground beside the piece came 5 cm or more nearer to the laser (mean, 1.8 m to each side) without new bare steep ground, or if at least three samples of steep ground went; ranked by
+(metres gained x length + 0.12 x samples of steep ground gone) / (points + 0.5), 1.6 times that within 8 m of a way; then as many as fit. `drop`: tried and wrong (a door's path, a surveyed front, a path that became a step).
+
+The count: `node tools/steep-ground.mjs` (bare ground steeper than 50 degrees beside the ways, real banks among it): 3,024 places before, 2,670 after. To mend more, triangles must come from somewhere else.
+
+**Beside the ends of stairs** (`walls` in the same file): the ground right before the first or last step fell into a hole or stood up in a spike where the step beside the stair had no wall, and no wall ended near enough to
+be carried on. The steps were traced on the laser from points round the end and laid where they brought the ground nearer to it; only the part outside the stair's own opening and off the ways is built (12 walls).
+31 corners of the grid round such ends are in `terrain/path_levels.json` (`hand`), each kept because it helped. The count: `node tools/stair-ends.mjs`: 99 ends before, 84 after, 25 of them right as they are
+(`test/stair_ends.test.js` lists them with the reason).

@@ -19,6 +19,12 @@ const env = await loadPlacementEnv();
 const parkedPath = path.join(ROOT, 'public/data/traffic/parked.json');
 const parked = readJSON('public/data/traffic/parked.json');
 const cars = parseParked(parked);
+// the painted place each car of a bay belongs to: it may move there, but not out of it
+const places = readJSON('pipeline/roads/street_survey.json').stalls.flatMap(([, , L, W, ...q]) => Array.from({ length: q.length / 3 }, (_, i) => ({ x: q[3 * i], z: q[3 * i + 1], L, W })));
+for (const c of cars) if (c.bay) {
+  let d = 1.2;
+  for (const p of places) { const e = Math.hypot(p.x - c.x, p.z - c.z); if (e < d) { d = e; c.room = p; } }
+}
 const res = validateParked(cars, env.check);
 const deg = (h) => ((Math.round((h * 180) / Math.PI) % 360) + 360) % 360;
 parked.cars = res.cars.flatMap((c) => [Math.round(c.x * 10), Math.round(c.z * 10), deg(c.heading), c.type * 16 + c.colour]);

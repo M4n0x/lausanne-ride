@@ -27,15 +27,12 @@ const church = {
   },
 };
 
-const POSTE_BOX = [-64, -566, -46, -558];
-const inBox = (x, z, [x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1;
 // ------------------------------------------------------------------ Hôtel des Postes (OSM way 50345435)
 const poste = {
   key: 'poste', name: 'Hôtel des Postes', ids: [1075], osm: 'way/50345435', ground: 493.8,
-  // LOD2 has a 16 × 3.6 m box at 526.8–530.4 m over the main roof (which is at 515–519 m there) with nothing
-  // under it: it floated over the roof in game (visual QA stfrancois-02), so it is dropped
-  trimWall: (f) => f.y[0] > 526 && inBox(f.mid[0], f.mid[1], POSTE_BOX),
-  trimRoof: ([x, y, z]) => y > 526 && inBox(x, z, POSTE_BOX),
+  // the hall in the yard (roof at 499.6 in the LOD2 body and on the photo of 2023) is pulled down: open deck at the level of the square in the
+  // laser points of 2025. The house itself stands in a scaffold there (floors every 2.0 m up to 532.8): its eaves are not to be corrected after them
+  moved: { from: [498.8, 499.65], to: 494.45 },
   noGap: [[-91.5, -576.5, -90, -575], [-103, -536, -98.5, -531]], // footways round the north-west and west-rear corners run on the wall line
   style(f, { facets }) {
     const north = { hd: 13, at: [-52.6, -570.4], r: 2, min: 40 };
@@ -59,7 +56,9 @@ const poste = {
   extras({ facets }) {
     // tall stone chimneys on the north slope (photos: four stacks between the pavilions), two on the west
     const f = facets.find((g) => is(g, { hd: 13, at: [-52.6, -570.4], r: 2, min: 60 }));
-    const ex = [];
+    // the open sides of the yard (a fence is a guess: the laser shows none, the outline of the house stops riders there)
+    const Y = (s, t) => [+(-62 + 0.97451 * s - 0.22435 * t).toFixed(2), +(-548 + 0.22435 * s + 0.97451 * t).toFixed(2)];
+    const ex = [{ kind: 'siteFence', y: 494.45, p: [Y(-31.2, 15.2), Y(-31.2, 23.2), Y(38.8, 23.2), Y(38.8, 15.2)] }];
     if (f) {
       const [nx, nz] = f.n, d = f.d;
       const P = (s, c) => [nx * (d + c) + nz * s, nz * (d + c) - nx * s];

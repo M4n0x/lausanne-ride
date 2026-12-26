@@ -106,7 +106,7 @@
   "note": "Logos are trademarks of their owners, shown only to depict the real shops. Source and licence of each file: pipeline/signs/logos/SOURCES.md",
   "shops": {
    "migros": [
-    7,
+    8,
     0
    ],
    "amavita": [
@@ -121,12 +121,12 @@
     6,
     0
    ],
-   "la-poste": [
+   "paillasse": [
     6,
     0
    ],
-   "paillasse": [
-    6,
+   "la-poste": [
+    5,
     0
    ],
    "mcdonalds": [
@@ -154,10 +154,6 @@
     0
    ],
    "christ": [
-    3,
-    0
-   ],
-   "denner": [
     3,
     0
    ],
@@ -193,6 +189,10 @@
     0,
     3
    ],
+   "zadig-voltaire": [
+    3,
+    0
+   ],
    "amplifon": [
     2,
     0
@@ -218,6 +218,10 @@
     0
    ],
    "coop-pronto": [
+    2,
+    0
+   ],
+   "denner": [
     2,
     0
    ],
@@ -254,10 +258,6 @@
     0
    ],
    "ubs": [
-    2,
-    0
-   ],
-   "zadig-voltaire": [
     2,
     0
    ],
@@ -474,10 +474,6 @@
     1
    ],
    "intimissimi": [
-    1,
-    0
-   ],
-   "jack-jones": [
     1,
     0
    ],
@@ -771,6 +767,7 @@
   "starbucks": 3,
   "update fitness": 3,
   "sun store": 3,
+  "zadig-voltaire": 3,
   "christ": 3,
   "ochsner-shoes": 3,
   "import-parfumerie": 3,
@@ -783,7 +780,6 @@
   "bucherer": 2,
   "holy-cow": 2,
   "longchamp": 2,
-  "zadig-voltaire": 2,
   "boss": 2,
   "benu": 2,
   "banque cantonale vaudoise": 2,
@@ -812,7 +808,6 @@
   "intimissimi": 1,
   "coop city": 1,
   "bally": 1,
-  "lacoste": 1,
   "bompard": 1,
   "louis vuitton": 1,
   "hermès": 1,
@@ -823,6 +818,7 @@
   "sushi shop": 1,
   "douglas": 1,
   "falconeri": 1,
+  "lacoste": 1,
   "petit-bateau": 1,
   "bongenie": 1,
   "victorinox": 1,
@@ -831,7 +827,6 @@
   "esprit": 1,
   "swarovski": 1,
   "tissot": 1,
-  "jack-jones": 1,
   "moxy": 1,
   "activ fitness": 1,
   "baloise": 1,

@@ -22,6 +22,17 @@ test('far more of the edges have a guard than not', () => {
   assert.ok(found.guardedM > 12000 && found.openM < 0.15 * found.guardedM, `${found.openM.toFixed(0)} m open, ${found.guardedM.toFixed(0)} m guarded`);
 });
 
+test('no low railing stands at the foot of the wall it should crown', () => {
+  // (368 of 13,314 m did: their lines on the map run up to 0.4 m outside the wall)
+  const ground = (x, z) => W.heightfield.getHeight(x, z), top = footOf({ hung: true }, ground);
+  let m = 0; const bad = [];
+  for (const f of parseProps(props).fences) if (!f.hung && !f.chainlink && f.height <= 1.2) f.pts.slice(1).forEach(([bx, bz], k) => {
+    const [ax, az] = f.pts[k], l = Math.hypot(bx - ax, bz - az), at = (t) => [ax + (bx - ax) * t, az + (bz - az) * t];
+    if (l >= 0.5 && [0.25, 0.5, 0.75].every((t) => top(...at(t)) - ground(...at(t)) > 1.2)) { m += l; bad.push(at(0.5).map((v) => v.toFixed(1)).join(', ')); }
+  });
+  assert.ok(m < 45, `${m.toFixed(0)} m of railings below their wall: ${bad.slice(0, 8).join(' | ')}`);
+});
+
 test('railings by rule stand on the upper level, and none across the middle of a way', () => {
   assert.ok(props.guards > 500, `${props.guards} railings by rule`);
   const F = parseProps(props).fences.slice(-props.guards), ground = (x, z) => W.heightfield.getHeight(x, z);

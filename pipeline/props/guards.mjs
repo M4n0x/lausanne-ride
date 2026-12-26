@@ -15,12 +15,15 @@ const FILE = fileURLToPath(new URL('../../public/data/props/props.json', import.
 const props = JSON.parse(fs.readFileSync(FILE, 'utf8')), text = JSON.stringify(props);
 if (props.guards) props.fences.splice(-props.guards);
 props.guards = 0;
+const { footOf, HUNG, CHAINLINK } = await import('../../src/world/props/format.js');
+const { Heightfield } = await import('../../src/core/heightfield.js');
+const up = crowns(props.fences, await Heightfield.load());
+props.fences = up.fences;
 fs.writeFileSync(FILE, JSON.stringify(props));                   // (the world is loaded without them)
 
 const { loadWorld } = await import('../../src/robot/load-world.js');
 const { openEdges, wallsNow, wallAt } = await import('../../tools/open-edges.mjs');
 const { pieces, edgeGap } = await import('../../src/world/roads/edges.js');
-const { footOf, HUNG } = await import('../../src/world/props/format.js');
 const NONE = JSON.parse(fs.readFileSync(new URL('./guards.json', import.meta.url))).none;
 const JOIN = 3, REACH_ON = 1.3, HEIGHT = 1.0, SPAN = 1.8, LEAST = 1.5, BACK = [0.25, 0.15, 0.35, 0.5, 0.08], DOCK = 1.7, MIDDLE = 0.62;
 
@@ -200,3 +203,36 @@ props.stats = { ...props.stats, guards: out.length, guards_m: Math.round(m) };
 fs.writeFileSync(FILE, process.argv.includes('--dry') ? text : JSON.stringify(props));
 console.log(`${out.length} railings, ${m.toFixed(0)} m, for ${found.openM.toFixed(0)} m of open edge; ${dropped} too short`);
 if (WHY) fs.writeFileSync(process.env.WHY, JSON.stringify(WHY));
+if (up.raised) console.log(`${up.raised.toFixed(0)} m of mapped railings went from the foot of their wall to its top, ${up.gone.toFixed(0)} m went where the top had one`);
+
+/**
+ * A railing whose line on the map runs just outside the wall it crowns stood at the foot of that wall (368 of 13,314 m, w19): it is fixed to the top.
+ * Where the top has one of its own already, the one below goes.
+ */
+function crowns(fences, ground) {
+  const UP = 1, LOW = 12, at = (x, z) => ground.getHeight(x, z), top = footOf({ hung: true }, at), out = [];
+  const near = (a, b, x, z) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0; return [a[0] + dx * t, a[1] + dz * t]; };
+  const lines = fences.map(([type, ...c]) => ({ type, p: Array.from({ length: c.length / 2 }, (_, i) => [c[2 * i] / 10, c[2 * i + 1] / 10]) }));
+  let raised = 0, gone = 0;
+  const own = (line, x, z, y) => lines.some((o) => o !== line && o.p.some((b, k) => {
+    if (!k) return false;
+    const q = near(o.p[k - 1], b, x, z);
+    return Math.hypot(q[0] - x, q[1] - z) < 0.7 && Math.abs((o.type >= HUNG ? top : at)(...q) - y) < 0.6;
+  }));
+  for (const line of lines) {
+    const { type, p } = line, flat = (r) => r.flat().map((v) => Math.round(v * 10));
+    if (type > LOW) { out.push([type, ...flat(p)]); continue; }      // (a high one or wire mesh may well stand below)
+    const state = p.slice(1).map((b, k) => {
+      const a = p[k], s = [0.1, 0.3, 0.5, 0.7, 0.9].map((t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]), hi = s.map((q) => top(...q)), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (s.filter((q, i) => hi[i] - at(...q) > UP).length < 3 || Math.max(...hi) - Math.min(...hi) > 0.3 + 0.5 * l) return 0;
+      if ([a, s[2], b].every((q) => own(line, ...q, top(...q)))) { gone += l; return 2; }
+      raised += l;
+      return 1;
+    });
+    for (let a = 0, k = 1; k <= state.length; k++) if (k === state.length || state[k] !== state[a]) {
+      if (state[a] < 2) out.push([type + (state[a] ? HUNG : 0), ...flat(p.slice(a, k + 1))]);
+      a = k;
+    }
+  }
+  return { fences: out, raised, gone };
+}

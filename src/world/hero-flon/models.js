@@ -25,6 +25,8 @@ const C = {
 };
 
 // ------------------------------------------------------------------ helpers
+/** Height of the walls over the foot y0 of the model, so that the flat roof (0.05 m over them) lies at the measured level of ring i. */
+const wallsTo = (b, y0, i = 0) => (b.top?.[i] ?? y0 + b.height) - y0 - 0.05;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
 /** Façades of a ring, oriented so that u runs to the right of a viewer facing the wall. */
@@ -169,7 +171,7 @@ export function dockRange(L) { return { depth: 1.8, top: 1.0, u0: L - 29.0, u1: 
 
 function buildMad(near, far, b, y0, info) {
   const ring = b.rings[0];
-  const H = 14.5; // eave above the street (flon-1)
+  const H = b.eave - y0; // eave above the street, as measured
   const fs = facades(ring);
   const kits = [near, far];
   const reg = { S: REGION.madS, N: REGION.madN, E: REGION.madE, W: REGION.madW };
@@ -220,8 +222,8 @@ function buildMad(near, far, b, y0, info) {
     if (s === 'E') info.eastWall = { a: f.a, b: f.b, n: f.n, L };
   }
   // roof: hipped, deep eaves (1.0 m), black gutter, solar panels on the long slopes (orthophoto)
-  const r = hipRoof(near, ring, y0 + H, 1.0, 2.1, 6.2, C.roofDark, 'roof', C.soffit);
-  hipRoof(far, ring, y0 + H, 1.0, 2.1, 6.2, C.roofDark, 'roof', C.soffit);
+  const r = hipRoof(near, ring, y0 + H, 1.0, b.rise, 6.2, C.roofDark, 'roof', C.soffit);
+  hipRoof(far, ring, y0 + H, 1.0, b.rise, 6.2, C.roofDark, 'roof', C.soffit);
   for (const f of facades(r.E)) {
     const F = near.frame(f.a, f.b, f.n, y0 + H);
     F.box('metal', 0, f.len, -0.18, 0.02, 0, 0.16, C.black);
@@ -230,7 +232,7 @@ function buildMad(near, far, b, y0, info) {
   for (const f of fs) {
     const s = side(f);
     if (s !== 'E' && s !== 'W') continue;
-    const slope = 2.1 / 6.2;
+    const slope = b.rise / 6.2;
     for (let row = 0; row < 3; row++) {
       const din = 0.6 + row * 1.75; // metres inwards from the eave line (wall line)
       const y = y0 + H + slope * din + 0.15;
@@ -275,7 +277,7 @@ function buildEntrepot(near, far, b, y0, info, opts) {
   const ring = b.rings[0];
   const fs = facades(ring);
   const kits = [near, far];
-  const GF = 4.6, F1 = 8.7, EAVE = 11.6;
+  const GF = 4.6, F1 = 8.7, EAVE = b.eave - 0.3 - y0;
   const pil = 0.85; // pilaster width
   for (const f of fs) {
     const s = side(f), [Fn, Ff] = frames(near, far, f, y0), L = f.len;
@@ -332,33 +334,13 @@ function buildEntrepot(near, far, b, y0, info, opts) {
     Fn.box('stone', -0.4, L + 0.4, EAVE - 0.1, EAVE + 0.12, 0, 0.45, C.trim);
     Fn.box('stone', -0.48, L + 0.48, EAVE + 0.12, EAVE + 0.3, 0, 0.53, mix(C.trim, C.cream, 0.4));
     Ff.box('stone', -0.4, L + 0.4, EAVE - 0.1, EAVE + 0.3, 0, 0.5, C.trim);
-    // pedimented dormer on the short façades (centre axis)
-    if (short) {
-      const m = L / 2, wd = 2.4, yb = EAVE + 0.3, top = yb + 1.9, apex = top + 1.05;
-      const dw = { u0: m - 0.5, u1: m + 0.5, y0: yb + 0.25, y1: top - 0.25, panes: [2, 3], frame: C.woodFrame, surround: true, sw: 0.16 };
-      for (const [Fx, k] of [[Fn, near], [Ff, far]]) {
-        const isN = k === near;
-        if (isN) punched(near, far, Fn, Ff, m - wd, m + wd, yb, top, [dw], { col: C.cream, depth: 0.25 });
-        // side cheeks back to the roof
-        Fx.box('paint', m - wd, m - wd + 0.25, yb, top, -3.0, 0, C.cream);
-        Fx.box('paint', m + wd - 0.25, m + wd, yb, top, -3.0, 0, C.cream);
-        // pediment
-        Fx.box('stone', m - wd - 0.25, m + wd + 0.25, top, top + 0.22, -3.0, 0.3, C.trim);
-        Fx.tri('stone', [m - wd - 0.3, top + 0.22, 0.3], [m + wd + 0.3, top + 0.22, 0.3], [m, apex, 0.3], C.trim);
-        Fx.tri('stone', [m - wd - 0.3, top + 0.22, -3.0], [m + wd + 0.3, top + 0.22, -3.0], [m, apex, -3.0], C.trim, -1);
-        // pediment roof (zinc)
-        const ra = [m - wd - 0.35, top + 0.2], rb = [m, apex + 0.05], rc = [m + wd + 0.35, top + 0.2];
-        k.quad('metal', Fx.P(ra[0], ra[1], 0.35), Fx.P(rb[0], rb[1], 0.35), Fx.P(rb[0], rb[1], -3.0), Fx.P(ra[0], ra[1], -3.0), C.zinc, [0, 1, 0]);
-        k.quad('metal', Fx.P(rb[0], rb[1], 0.35), Fx.P(rc[0], rc[1], 0.35), Fx.P(rc[0], rc[1], -3.0), Fx.P(rb[0], rb[1], -3.0), C.zinc, [0, 1, 0]);
-      }
-    }
     if (opts.dockSide === s) info.dock = { a: f.a, b: f.b, n: f.n, L, y0, id: b.id };
     if (s === 'E') info.eastWall = { a: f.a, b: f.b, n: f.n, L };
     if (s === 'W') info.westWall = { a: f.a, b: f.b, n: f.n, L };
   }
   // roof: hipped, terracotta (orthophoto), flat top with a skylight strip
   for (const k of kits) {
-    const r = hipRoof(k, ring, y0 + EAVE + 0.3, 0.45, 2.3, 6.0, C.roofTerra, 'roof');
+    const r = hipRoof(k, ring, y0 + EAVE + 0.3, 0.45, b.rise, 6.0, C.roofTerra, 'roof');
     if (k === near) {
       // skylight lantern on the flat top
       const c = r.T.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4], [0, 0]);
@@ -367,9 +349,9 @@ function buildEntrepot(near, far, b, y0, info, opts) {
       const hl = lf.len / 2 - 3, hw = 1.4;
       const pts = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([p, q]) => [c[0] + t[0] * p + n[0] * q, c[1] + t[1] * p + n[1] * q]);
       const y = r.yt;
-      for (const f of facades(pts)) { const F = near.frame(f.a, f.b, f.n, y); F.box('metal', 0, f.len, 0, 0.6, -0.1, 0, C.zinc); }
-      near.quad('glass', [pts[0][0], y + 0.9, pts[0][1]], [pts[1][0], y + 0.9, pts[1][1]], [pts[2][0], y + 0.9, pts[2][1]], [pts[3][0], y + 0.9, pts[3][1]], C.glassDark, [0, 1, 0]);
-      for (const f of facades(pts)) near.quad('glass', [f.a[0], y + 0.6, f.a[1]], [f.b[0], y + 0.6, f.b[1]], [f.b[0], y + 0.9, f.b[1]], [f.a[0], y + 0.9, f.a[1]], C.glassDark, [f.n[0], 0, f.n[1]]);
+      for (const f of facades(pts)) { const F = near.frame(f.a, f.b, f.n, y); F.box('metal', 0, f.len, 0, 0.1, -0.1, 0, C.zinc); }
+      near.quad('glass', [pts[0][0], y + 0.35, pts[0][1]], [pts[1][0], y + 0.35, pts[1][1]], [pts[2][0], y + 0.35, pts[2][1]], [pts[3][0], y + 0.35, pts[3][1]], C.glassDark, [0, 1, 0]);
+      for (const f of facades(pts)) near.quad('glass', [f.a[0], y + 0.1, f.a[1]], [f.b[0], y + 0.1, f.b[1]], [f.b[0], y + 0.35, f.b[1]], [f.a[0], y + 0.35, f.a[1]], C.glassDark, [f.n[0], 0, f.n[1]]);
     }
   }
   info.eave = y0 + EAVE + 0.3;
@@ -443,7 +425,7 @@ function buildCanopyDock(near, far, d, info, madEast = null) {
 }
 
 /** Gabled glass roof on steel trusses over the passage between the twins (dark strip in the orthophoto). */
-function buildTwinRoof(near, far, w792, w797, yEave, info) {
+function buildTwinRoof(near, far, w792, w797, level, info) {
   // w792 = east wall of the west twin, w797 = west wall of the east twin; span between their planes
   const A = w792, B = w797;
   // corners: along A's wall line, then across to B
@@ -454,7 +436,7 @@ function buildTwinRoof(near, far, w792, w797, yEave, info) {
   const u0 = Math.max(0, bu[0]) + 0.3, u1 = Math.min(A.L, bu[1]) - 0.3;
   const span = Math.abs((B.a[0] - A.a[0]) * A.n[0] + (B.a[1] - A.a[1]) * A.n[1]);
   const P = (u, w, y) => [A.a[0] + tA[0] * u + A.n[0] * w, y, A.a[1] + tA[1] * u + A.n[1] * w];
-  const ye = yEave - 0.4, yr = ye + 1.5;
+  const ye = level.eave, yr = level.ridge;
   for (const k of [near, far]) {
     k.quad('glass', P(u0, 0, ye), P(u1, 0, ye), P(u1, span / 2, yr), P(u0, span / 2, yr), C.glassDark, [A.n[0] * -0.3, 1, A.n[1] * -0.3]);
     k.quad('glass', P(u0, span, ye), P(u1, span, ye), P(u1, span / 2, yr), P(u0, span / 2, yr), C.glassDark, [A.n[0] * 0.3, 1, A.n[1] * 0.3]);
@@ -471,7 +453,7 @@ function buildTwinRoof(near, far, w792, w797, yEave, info) {
 // ------------------------------------------------------------------ Pathé Flon
 function buildPathe(near, far, b, y0) {
   const ring = b.rings[0];
-  const H = Math.max(17.5, b.height), GF = 4.6, REC = 1.8;
+  const H = wallsTo(b, y0), GF = 4.6, REC = 1.8;
   const fs = facades(ring);
   for (const f of fs) {
     const [Fn, Ff] = frames(near, far, f, y0), L = f.len;
@@ -524,8 +506,9 @@ function column(kit, c, r, ya, yb, col, seg) {
 
 // ------------------------------------------------------------------ Flon Pépinières (lace screen)
 function buildLace(near, far, b, y0, info) {
-  const H = Math.max(13.8, b.height), GF = 3.9;
-  for (const ring of b.rings) {
+  const GF = 3.9;
+  for (const [ri, ring] of b.rings.entries()) {
+    const H = wallsTo(b, y0, ri), nf = Math.max(1, Math.round((H - GF) / 3.45)), FL = (H - GF) / nf;
     const fs = facades(ring);
     for (const f of fs) {
       const [Fn, Ff] = frames(near, far, f, y0), L = f.len, s = side(f);
@@ -536,7 +519,7 @@ function buildLace(near, far, b, y0, info) {
       shopOff([near, far]);
       for (const [F, k] of [[Fn, near], [Ff, far]]) {
         F.rect('paint', 0, L, GF, H, -0.7, C.laceWall);
-        for (let fl = 0; fl < 3; fl++) { const ya = GF + fl * 3.45; F.rect('glass', 0.3, L - 0.3, ya + 0.9, ya + 2.95, -0.66, C.glassDark); }
+        for (let fl = 0; fl < nf; fl++) { const ya = GF + fl * FL; F.rect('glass', 0.3, L - 0.3, ya + 0.9, ya + FL - 0.5, -0.66, C.glassDark); }
         // slab edges between screen and wall (closing the gap at the top and over the ground floor)
         k.quad('paint', F.P(0, GF, 0), F.P(L, GF, 0), F.P(L, GF, -0.7), F.P(0, GF, -0.7), hex('#5a5a5a'), [0, -1, 0]);
         // the screen: lace (alpha-tested), 3 m tiles in world uv
@@ -548,13 +531,13 @@ function buildLace(near, far, b, y0, info) {
       const nh = Math.floor(L / 7);
       for (let i = 0; i < nh; i++) {
         const u = 3 + (L - 6) * (nh === 1 ? 0.5 : i / (nh - 1)) + (rnd(b.id, f.i, i) - 0.5) * 2;
-        const y = GF + 1.4 + 3.45 * Math.floor(rnd(f.i, i, b.id) * 3);
+        const y = GF + 1.4 + FL * Math.floor(rnd(f.i, i, b.id) * nf);
         hexWindow(near, Fn, u, y + 0.6, 1.6, 0.72);
         hexWindow(far, Ff, u, y + 0.6, 1.6, 0.72, true);
       }
       void s;
     }
-    flatRoof(near, far, ring, y0 + H + 0.05, C.greenRoof, C.alu, 0.4, 0.3, b.roof);
+    flatRoof(near, far, ring, y0 + H, C.greenRoof, C.alu, 0.4, 0.3, b.roof);
   }
   void info;
 }
@@ -575,7 +558,7 @@ function hexWindow(kit, F, u, y, rx, ry, far = false) {
 // ------------------------------------------------------------------ membrane cushions in a steel X lattice
 function buildCushion(near, far, b, y0) {
   const ring = b.rings[0];
-  const H = Math.max(16.5, b.height - 0.3), GF = 4.2;
+  const H = wallsTo(b, y0), GF = 4.2;
   const fs = facades(ring);
   for (const f of fs) {
     const [Fn, Ff] = frames(near, far, f, y0), L = f.len;
@@ -641,7 +624,7 @@ function buildCushion(near, far, b, y0) {
 // ------------------------------------------------------------------ pale green glass office
 function buildGreenGlass(near, far, b, y0) {
   const ring = b.rings[0];
-  const H = Math.max(16.8, b.height - 0.4), GF = 4.4, FL = (H - GF) / 4;
+  const H = wallsTo(b, y0), GF = 4.4, nf = Math.max(1, Math.round((H - GF) / 3.5)), FL = (H - GF) / nf;
   const fs = facades(ring);
   for (const f of fs) {
     const [Fn, Ff] = frames(near, far, f, y0), L = f.len, s = side(f);
@@ -651,7 +634,7 @@ function buildGreenGlass(near, far, b, y0) {
       shopOn([k], SHOP.mixed, F.y0); F.rect('glass', 0, L, -0.3, GF - 0.5, -0.4, C.shopGlass); shopOff([k]);
       F.rect('paint', 0, L, GF - 0.5, GF, 0, hex('#2f3134'));
       k.quad('paint', F.P(0, GF - 0.5, 0), F.P(L, GF - 0.5, 0), F.P(L, GF - 0.5, -0.4), F.P(0, GF - 0.5, -0.4), hex('#2f3134'), [0, -1, 0]);
-      for (let fl = 0; fl < 4; fl++) {
+      for (let fl = 0; fl < nf; fl++) {
         const ya = GF + fl * FL;
         if (k === far) { F.rect('glass', 0, L, ya, ya + FL, 0, C.celadon); continue; }
         for (let i = 0; i < n; i++) {
@@ -663,7 +646,7 @@ function buildGreenGlass(near, far, b, y0) {
       }
     }
     for (let i = 0; i <= n; i++) { const u = (L * i) / n; Fn.box('metal', u - 0.03, u + 0.03, GF, H, 0, 0.08, C.alu); }
-    for (let fl = 0; fl <= 4; fl++) { const y = GF + fl * FL; Fn.box('metal', -0.02, L + 0.02, y - 0.04, y + 0.04, 0, 0.08, C.alu); }
+    for (let fl = 0; fl <= nf; fl++) { const y = GF + fl * FL; Fn.box('metal', -0.02, L + 0.02, y - 0.04, y + 0.04, 0, 0.08, C.alu); }
     for (let u = 1.6; u < L; u += 3.2) Fn.box('metal', u - 0.04, u + 0.04, -0.3, GF - 0.5, -0.4, -0.3, C.black);
     if (L > 6) shopDoors(Fn, 0, L, 0, -0.4, 3.2, 6.4);
     // vertical "QUARTIER DU FLON" lettering near the east end of the esplanade façade (Esplanade du Flon-03)
@@ -749,7 +732,7 @@ function belairRail(F, u0, u1, y, w) {
 function buildBelair(near, far, d, groundAt, info, only = null) {
   const { xz, st } = belairFrame(d);
   const { l0, fh } = d.floors;
-  const prisms = d.prisms.map((p) => ({ ...p, base: p.base ?? null, xz: p.st.map((q) => xz(q[0], q[1])) }));
+  const prisms = d.prisms.map((p) => ({ ...p, base: p.base ?? null, xz: p.st.map((q) => xz(q[0], q[1])), ...(p.pent && { pent: { ...p.pent, xz: p.pent.st.map((q) => xz(q[0], q[1])) } }) }));
   const covered = (s, t, y, self) => prisms.some((p) => p !== self && y < p.top && (p.base === null || y > p.base) && inPoly(p.st, s, t));
   const floorAbove = (y) => l0 + fh * Math.ceil((y - l0) / fh - 1e-6);
   const counts = (info.counts ??= { windows: 0, shops: 0 });
@@ -873,6 +856,15 @@ function buildBelair(near, far, d, groundAt, info, only = null) {
     for (const k of [near, far]) k.flat('gravel', p.xz, p.top + 0.02, roofCol, 1);
     if (p.tower) buildBelairTop(near, far, p);
   }
+  // the canopy over the pavement of Rue de Genève: a slab without posts at the level of Place Bel-Air
+  if (d.canopy && (!only || only.includes('south'))) {
+    const c = d.canopy.st.map((q) => xz(q[0], q[1])), [ya, yb] = d.canopy.y;
+    for (const k of [near, far]) {
+      for (const f of facades(c)) k.frame(f.a, f.b, f.n, ya).rect('ashlar', 0, f.len, 0, yb - ya, 0, BA.band);
+      k.flat('gravel', c, yb, BA.terrace, 1);
+      k.flat('paint', c, ya, BA.blind, -1);
+    }
+  }
 }
 
 /** Tower top: belvedere (five openings per face between stone piers), cornice, set-back penthouse and roof slab. */
@@ -888,8 +880,8 @@ function buildBelairTop(near, far, p) {
       return [q[0] + (ua[0] / la + ub[0] / lb) * dd, q[1] + (ua[1] / la + ub[1] / lb) * dd];
     });
   };
-  const y1 = p.top, y2 = y1 + 3.7, y3 = y2 + 1.5;
-  const belv = inset(p.xz, 0.3), pent = inset(p.xz, 1.3);
+  const y1 = p.top, y2 = p.belvedere, y3 = p.pent.top;
+  const belv = inset(p.xz, 0.3), pent = p.pent.xz;
   for (const f of facades(belv)) {
     const Fn = near.frame(f.a, f.b, f.n, y1), Ff = far.frame(f.a, f.b, f.n, y1), L = f.len;
     const n = 5, pier = 0.55, holes = [];
@@ -908,17 +900,17 @@ function buildBelairTop(near, far, p) {
     }
     Fn.box('ashlar', -0.35, L + 0.35, y2 - y1 - 0.45, y2 - y1, 0, 0.35, BA.band);
     Ff.box('ashlar', 0, L, y2 - y1 - 0.45, y2 - y1, 0, 0.35, BA.band);
+    belairRail(Fn, 0, L, y2 - y1, 0.1);
   }
   for (const k of [near, far]) k.flat('gravel', belv, y2 + 0.02, BA.terrace, 1);
   for (const f of facades(pent)) {
     const Fn = near.frame(f.a, f.b, f.n, y2), Ff = far.frame(f.a, f.b, f.n, y2), L = f.len;
-    const holes = [{ u0: 1.0, u1: L - 1.0, y0: 0.2, y1: 1.1 }];
+    const holes = [{ u0: 1.0, u1: L - 1.0, y0: 0.9, y1: 1.9 }];
     Fn.wall('ashlar', 0, L, 0, y3 - y2, holes, BA.stone);
-    Fn.rect('glass', 1.0, L - 1.0, 0.2, 1.1, -0.15, C.glassDark);
+    Fn.rect('glass', 1.0, L - 1.0, 0.9, 1.9, -0.15, C.glassDark);
     Ff.rect('ashlar', 0, L, 0, y3 - y2, 0, BA.stone);
     Fn.box('ashlar', -0.3, L + 0.3, y3 - y2 - 0.22, y3 - y2, 0, 0.3, BA.band);
     Ff.box('ashlar', 0, L, y3 - y2 - 0.22, y3 - y2, 0, 0.3, BA.band);
-    belairRail(near.frame(f.a, f.b, f.n, y2), -0.6, L + 0.6, 0, 1.1);
   }
   for (const k of [near, far]) k.flat('gravel', pent, y3 + 0.02, BA.roof, 1);
 }
@@ -1201,7 +1193,7 @@ export function buildFlonSteps(data, groundAt) {
   const steps = [() => buildCluster(near, far, data, groundAt, info, ids, ceilings, bbox)];
   if (data.belair) {
     const d = data.belair, bi = (info.belair = { trianglesNear: 0, trianglesFar: 0 });
-    for (const only of [['tower', 'link', 'metropole', 'fly'], ['south', 'southAttic'], ['north', 'northAttic']]) {
+    for (const only of [['tower', 'shoulder', 'bay', 'link', 'linkAttic', 'metropole', 'fly'], ['south', 'southAttic'], ['north', 'northAttic']]) {
       steps.push(() => {
         const tn = near.triangles, tf = far.triangles;
         buildBelair(near, far, d, groundAt, bi, only);
@@ -1276,7 +1268,7 @@ function buildCluster(near, far, data, groundAt, info, ids, ceilings, bbox) {
     if (c2) ceilings.unshift({ poly: [P(c2.uN, 0), P(c2.uS, 0), P(c2.uS, c2.depth), P(c2.uN, c2.depth)], y: c2.yUnder });
   }
   if (w?.eastWall && e?.westWall) {
-    buildTwinRoof(near, far, w.eastWall, e.westWall, Math.min(w.eave, e.eave), info);
+    buildTwinRoof(near, far, w.eastWall, e.westWall, data.twinRoof, info);
     const r = info.twinRoof;
     const P = (u, d) => [r.a[0] + r.t[0] * u + r.n[0] * d, r.a[2] + r.t[1] * u + r.n[1] * d];
     ceilings.push({ poly: [P(0, 0), P(r.len, 0), P(r.len, r.span), P(0, r.span)], y: r.yUnder });

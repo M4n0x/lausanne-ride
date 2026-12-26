@@ -413,6 +413,9 @@ across a side street, `[way, side, from, to]` m), `islands` (refuges), `mouths` 
 a bridge the ground rises to the deck). Whoever stands something on the road takes its height from `mouthField(heightfield, mouths, lips)` in
 src/world/roads/build.js, as the roads and the traffic do.
 
+`render.json` `pavements` (w19): what pavements, corners, islands and paths are made of and how pale, `{ ways: { id: [left, right] }, foot: { id: … }, corners, islands }`; a side is
+`<P slabs, S setts, G gravel, none asphalt><tone a-p><up to m>…`. Read it with `src/world/roads/pavement.js`; in the mesh it is a vertex tag below 0.
+
 ### `public/data/docks/docks.json` (docks agent)
 ```json
 { "version": 1, "spawnId": "cathedrale",

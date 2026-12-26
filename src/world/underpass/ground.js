@@ -4,6 +4,7 @@ import earcut from 'earcut';
 import { OFF, LV, COLORS, curbRun } from '../roads/build.js';
 import { paintLine } from '../roads/markings.js';
 import { at, WEST, EAST, KERB_WEST, KERB_EAST, KERB_LANE, PAINT, PAD, AVENUE } from './plan.js';
+import { ASPHALT as WALK_ASPHALT } from '../roads/pavement.js';
 
 const back = (P) => [...P].reverse();
 export const ASPHALT = [...KERB_WEST, [12.1, 39.5], [20.8, 43.6], ...back(KERB_LANE), [51.4, 43.3], [51.4, 38.7], [48.9, 38.5], [34.5, 31.25], ...back(KERB_EAST), [36.5, 3.6], [24.8, 1.6], [5.5, -1.5]];
@@ -75,7 +76,9 @@ export function archGround(geos, hf, later) {
   const round = (P, K) => { const n = K.length; return [...smooth(K), ...P.slice(n)]; };
   const S = smooth, west = S(KERB_WEST), east = S(KERB_EAST), lane = S(KERB_LANE);
   lay(geos.asphalt, hf, [...west, [12.1, 39.5], [20.8, 43.6], ...back(lane), ...ASPHALT.slice(KERB_WEST.length + 2 + KERB_LANE.length, -3 - KERB_EAST.length), ...back(east), ...ASPHALT.slice(-3)], 4.3);
+  geos.sidewalk.tag = WALK_ASPHALT;
   [KERB_WEST, KERB_EAST, KERB_LANE].forEach((K, k) => lay(geos.sidewalk, hf, round(PAVEMENTS[k], K), 3.4));
+  geos.sidewalk.tag = 0;
   later((field) => {
     lay(geos.markings, field, PAD, 5, [0.33, 0.32, 0.29]);
     for (const [colour, width, dash, gap, ...P] of PAINT) paintLine(geos.markings, field, P.flatMap((p) => at(...p)), width, dash, gap, colour ? COLORS.yellow : COLORS.white);

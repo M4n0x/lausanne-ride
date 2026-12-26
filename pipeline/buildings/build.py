@@ -1526,6 +1526,10 @@ def make_solid_probes(all_b, ids, fp_tree, terrain, ways, openings, n=500, seed=
     opened = defaultdict(list)            # (a tunnel through a house is no way of `ways`: the path under the Riponne, w19)
     for o in openings:
         opened[o['b']].append(shapely.Polygon(np.reshape(o['p'], (-1, 2))))
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'collider_patches.json')) as f:      # (cut out by hand after this step: a
+        for q in json.load(f)['patches']:                                                                   # terrace that a model carries, w19)
+            if q['op'] == 'cut' and q.get('ring'):
+                opened[q['building']].append(shapely.Polygon(q['ring']))
     ids = [i for i in ids if all_b[i]['kind'] in ('Gebaeude Einzelhaus', 'Hochhaus') and all_b[i]['fp'].area >= 80]
     rng.shuffle(ids)
     out = []
@@ -2260,6 +2264,23 @@ def plane_shell(parts, at, terrain):
     return fp, roof, np.asarray(walls, dtype=np.float64).reshape(-1, 3, 3), floor
 
 
+def new_houses(records, terrain, stats):
+    """The houses of `new` in laser_2025.json, laser_hand.json and laser_parts.json."""
+    out = []
+    for r in records:
+        if r.get('gone'):                          # (no house after all: its number stays, with nothing behind it)
+            out.append({'uuid': 'laser:gone', 'kind': 'gone', 'fp': Polygon(), 'walls': None, 'floor': None, 'roofs': [], 'name': None, 'style': 'plain', 'laser': True, 'gone': r['gone']})
+            stats['laser_new_gone'] += 1
+            continue
+        fp, roof, walls, floor = plane_shell(r['parts'], r['at'], terrain)
+        shut = not r.get('open')
+        uid = f"laser:{r.get('osm') or '%.0f,%.0f' % tuple(r['at'])}"
+        out.append({'uuid': uid, 'kind': f"osm:{r['kind']}" if shut else 'Offenes Gebaeude', 'fp': fp, 'walls': walls if shut else None,
+                    'floor': floor if shut else None, 'roofs': [(uid, roof, fp)], 'name': r.get('name'), 'style': 'plain', 'laser': True, 'hung': r.get('hung', False)})
+        stats['laser_new' if shut else 'laser_new_open'] += 1
+    return out
+
+
 def apply_laser(all_b, canopies, terrain, stats):
     """The changes of laser_2025.json: houses pulled down or never built go (their number stays, with nothing behind it), wrong
     heights and shapes are corrected, missing houses are appended. Returns the new ones."""
@@ -2334,20 +2355,197 @@ def apply_laser(all_b, canopies, terrain, stats):
                     stats['laser_roofs_cut'] += 1
             if k in b:
                 b[k] = [q for q in b[k] if len(q[1])]
-    out = []
-    for r in J['new'] + json.load(open(os.path.join(os.path.dirname(LASER_FILE), 'laser_hand.json'))).get('new', []):      # (those by hand last: no number moves)
-        if r.get('gone'):                          # (no house after all: its number stays, with nothing behind it)
-            out.append({'uuid': 'laser:gone', 'kind': 'gone', 'fp': Polygon(), 'walls': None, 'floor': None, 'roofs': [], 'name': None, 'style': 'plain', 'laser': True, 'gone': r['gone']})
-            stats['laser_new_gone'] += 1
-            continue
-        fp, roof, walls, floor = plane_shell(r['parts'], r['at'], terrain)
-        shut = not r.get('open')
-        uid = f"laser:{r.get('osm') or '%.0f,%.0f' % tuple(r['at'])}"
-        out.append({'uuid': uid, 'kind': f"osm:{r['kind']}" if shut else 'Offenes Gebaeude', 'fp': fp, 'walls': walls if shut else None,
-                    'floor': floor if shut else None, 'roofs': [(uid, roof, fp)], 'name': r.get('name'), 'style': 'plain', 'laser': True})
-        stats['laser_new' if shut else 'laser_new_open'] += 1
+    out = new_houses(J['new'] + json.load(open(os.path.join(os.path.dirname(LASER_FILE), 'laser_hand.json'))).get('new', []), terrain, stats)      # (those by hand last: no number moves)
     canopies.extend(b for b in out if b['walls'] is None and not b.get('gone'))
     return out
+
+
+SEEN_SLABS = {2770}      # low roofs on a slope with one post or none that the laser of 2025 has where they are drawn (shed at (787, -520))
+PARTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'laser_parts.json')
+
+
+def roofs_of_their_own(all_b, stats):
+    """A block's roof goes with the house that owns it. Where a model made by hand takes that house's place, the house beside it lost its
+    roof too (the Haute école de musique under the roof of the old post office: 2262 m2 open to the sky, w19): it gets its share."""
+    heroes = hero_ids()
+    tree = shapely.STRtree([b['fp'] for b in all_b])
+    for i in sorted(heroes & set(range(len(all_b)))):
+        for k in ('roofs', 'shown'):
+            for n, (u, T, rp) in enumerate(list(all_b[i].get(k, []))):
+                for h in tree.query(rp, predicate='intersects'):
+                    b = all_b[int(h)]
+                    if int(h) in heroes or b['walls'] is None or b['roofs'] or b.get('shown') or rp.buffer(0).intersection(b['fp']).area < 0.9 * b['fp'].area:
+                        continue
+                    own = clip_tris(T, box(*rp.buffer(5).bounds).difference(b['fp'].buffer(0.4, join_style='mitre')))
+                    rest = clip_tris(all_b[i][k][n][1], b['fp'].buffer(0.4, join_style='mitre'))
+                    all_b[i].setdefault('source', list(all_b[i]['roofs']))      # (what the colliders of the neighbours are judged by)
+                    all_b[i][k][n] = (u, np.concatenate(rest) if rest else np.zeros((0, 3, 3)), rp.buffer(0).difference(b['fp']))
+                    b['roofs'].append((b['uuid'], np.concatenate(own), b['fp']))
+                    stats['roofs_given_back'] += 1
+            if k in all_b[i]:
+                all_b[i][k] = [q for q in all_b[i][k] if len(q[1])]
+
+
+def fewer(T):
+    """The same faces with fewer triangles: cut one by one they fall into slivers, so what lies in one plane is joined and divided anew."""
+    import mapbox_earcut as earcut
+    if len(T) < 3:
+        return T
+    n, area = tri_normals(T)
+    T, n = T[area > 1e-6], n[area > 1e-6]
+    if len(T) < 3:
+        return T
+    # by plane: direction, and place along it seen from the middle of the house. (Not planar_groups: its matrix product before the workers are forked
+    # makes theirs crash on macOS)
+    o = T.reshape(-1, 3).mean(axis=0)
+    key = np.column_stack([np.round(n * 500), np.round(((T[:, 0] - o) * n).sum(axis=1) * 50)]).astype(np.int64)
+    g, out = np.unique(key, axis=0, return_inverse=True)[1].ravel(), []
+    for k in np.unique(g):
+        t, m = T[g == k], n[g == k][0]
+        out.append(t)
+        if len(t) < 3:
+            continue
+        a = int(np.abs(m).argmax())                 # seen along the axis the plane faces most
+        u, v = [c for c in range(3) if c != a]
+        d = float((t[0, 0] * m).sum())
+        if np.abs((t * m).sum(axis=2) - d).max() > 0.01:
+            continue
+        P = shapely.polygons(t[:, :, [u, v]])
+        if not shapely.is_valid(P).all():
+            continue
+        q = shapely.union_all(P)
+        if abs(q.area - shapely.area(P).sum()) > 1e-3 + 1e-4 * q.area:
+            continue
+        new = []
+        for w in polys_of(q):
+            rings = [np.asarray(r.coords)[:-1] for r in (w.exterior, *w.interiors)]
+            v2 = np.vstack(rings)
+            idx = np.asarray(earcut.triangulate_float64(v2, np.cumsum([len(r) for r in rings]).astype(np.uint32)))
+            f = np.zeros((len(v2), 3))
+            f[:, u], f[:, v] = v2[:, 0], v2[:, 1]
+            f[:, a] = (d - f[:, u] * m[u] - f[:, v] * m[v]) / m[a]
+            new.append(f[idx.reshape(-1, 3)])
+        new = np.concatenate(new)
+        turn = np.einsum('ij,j->i', np.cross(new[:, 1] - new[:, 0], new[:, 2] - new[:, 0]), m) < 0
+        new[turn] = new[turn][:, [0, 2, 1]]
+        if len(new) < len(t):
+            out[-1] = new
+    return np.concatenate(out)
+
+
+def fewer_faces(all_b, stats):
+    """swisstopo's faces come in more triangles than they need: 558,000 became 456,000, the surfaces are the same (w19). Not where a model by hand
+    takes a part away: that goes by the middle of each triangle; nor where a missing triangle was put in by name (`wedges`)."""
+    heroes = hero_ids()
+    for i, b in enumerate(all_b):
+        if i in heroes or b.get('wedges') is not None:
+            continue
+        if b['walls'] is not None and len(b['walls']):
+            n = len(b['walls'])
+            b['walls'] = fewer(b['walls'])
+            stats['faces_joined'] += n - len(b['walls'])
+        for k in ('roofs', 'shown'):
+            if k in b:
+                stats['faces_joined'] += sum(len(T) for _, T, _ in b[k])
+                b[k] = [(u, fewer(T), rp) for u, T, rp in b[k]]
+                stats['faces_joined'] -= sum(len(T) for _, T, _ in b[k])
+
+
+def redraw_part(all_b, i, r, terrain, boxes):
+    """One house of a block as the laser of 2025 has it: within `ring` the block gets the roof `parts` (as in plane_shell), with walls down to the
+    roof beside it or to the ground, and loses what it had there. What no part covers is open ground."""
+    b, at = all_b[i], r['at']
+    Z = Polygon(np.array(r['ring']).reshape(-1, 2), [np.array(h).reshape(-1, 2) for h in r.get('holes', [])]).buffer(0).intersection(b['fp'])
+    rest = b['fp'].difference(Z.buffer(0.02, join_style='mitre'))
+    rest = shapely.union_all([q for q in polys_of(rest) if q.buffer(-0.15).area > 0.5] or [Polygon()])
+    x0, z0, x1, z1 = Z.buffer(1).bounds                      # (only the houses whose outline or roof comes near)
+    near = [int(k) for k in np.nonzero((boxes[:, 0] < x1) & (boxes[:, 2] > x0) & (boxes[:, 1] < z1) & (boxes[:, 3] > z0))[0]]
+    others = shapely.union_all([all_b[k]['fp'] for k in near if k != i] or [Polygon()])
+    over = Z.buffer(0.7, join_style='mitre').difference(shapely.union_all([rest, others]))      # (with the old eaves)
+    old = np.concatenate([T for k in near for _, T, rp in drawn_roofs(all_b[k]) if len(T) and rp.intersects(Z.buffer(1))] or [np.zeros((0, 3, 3))])
+
+    def beside(T):                                 # (a block has thousands of triangles, its house a few)
+        lo, hi = T.min(axis=1), T.max(axis=1)
+        return (lo[:, 0] < x1) & (hi[:, 0] > x0) & (lo[:, 2] < z1) & (hi[:, 2] > z0)
+    fp, roof, walls, floor = (Polygon(), None, None, None) if not r['parts'] else plane_shell(r['parts'], at, terrain)
+    edges = []                                     # the seams between it and the rest of the block
+    for q in polys_of(Z):
+        for c in (q.exterior, *q.interiors):
+            e = shapely.line_merge(LineString(c.coords).intersection(rest.buffer(0.06, join_style='mitre')))
+            for g in getattr(e, 'geoms', [e]):
+                if g.geom_type == 'LineString':
+                    v = np.asarray(shapely.segmentize(g.simplify(0.05), 12.0).coords)
+                    edges += [(v[k], v[k + 1]) for k in range(len(v) - 1) if np.hypot(*(v[k + 1] - v[k])) > 0.3]
+    ground = terrain.min_under(Z) - BURY
+    inside = [(Z.buffer(0.12, join_style='mitre').difference(shapely.union_all([LineString(e).buffer(0.2, cap_style='flat') for e in edges] or [Polygon()])), 1e4)]
+    seams, floors, up = [], [], []
+    for a, c in edges:
+        d = (c - a) / np.hypot(*(c - a))
+        o, m = np.array([-d[1], d[0]]), a + (c - a) * np.array([[0.1], [0.5], [0.9]])
+        o = o if not Z.contains(shapely.Point(m[1] + 0.3 * o)) else -o
+        new = roof_at(roof, m - 0.3 * o) if roof is not None else np.full(3, np.nan)
+        new = np.where(np.isnan(new), ground, new)
+        was, by = roof_at(old, m - 0.3 * o), roof_at(old, m + 0.3 * o)
+        strip = LineString([a, c]).buffer(0.2, cap_style='flat')
+        seams.append((strip, float(new.min()) - 0.02))                          # the old wall below the new roof
+        if not np.isnan(by).all():
+            floors.append((strip, float(np.nanmin(by)) - 0.3, 'fixed'))         # the new wall below the roof beside it
+            if np.nanmin(np.where(np.isnan(was), 1e4, was)) > new.min() + 0.3 and np.nanmax(by) > new.min() + 0.3:
+                seams[-1] = (strip, 1e4)                                        # (one wall, not two)
+                up.append(roof_walls(LineString([a + 0.01 * o, c + 0.01 * o]), old, float(new.min()) - 0.1, rest))       # the neighbour's wall above it
+    for b2 in (all_b[k] for k in near):
+        for k in ('roofs', 'shown', 'source'):
+            for n, (u, T, rp) in enumerate(b2.get(k, [])):
+                if len(T) and rp.intersects(Z) and rp.buffer(0).intersection(Z).area > 0.05:
+                    m = beside(T)
+                    T = [T[~m]] + clip_tris(T[m], over)
+                    b2[k][n] = (u, fewer(np.concatenate(T)), rp.buffer(0).difference(over))
+            if k in b2:
+                b2[k] = [q for q in b2[k] if len(q[1])]
+    W = b['walls'] if b['walls'] is not None else np.zeros((0, 3, 3))
+    m = beside(W)
+    W = np.concatenate([W[~m], cut_walls(W[m], inside + seams)[0]])
+    if walls is not None:
+        walls = cut_walls(walls, floors)[0] if floors else walls
+        out = [roof]
+        if r.get('eave'):                          # the roof goes on past the walls, each plane before its own edge
+            free = fp.buffer(r['eave'], join_style='mitre').difference(shapely.union_all([rest, others, fp]).buffer(0.02))
+            for q in r['parts']:
+                g = Polygon(np.array(q['p']).reshape(-1, 2)).buffer(0)
+                g = g.buffer(r['eave'], join_style='mitre').intersection(free).buffer(-0.05, join_style='mitre').buffer(0.05, join_style='mitre')
+                free = free.difference(g)
+                out += [plane_shell([dict(q, p=[v for c in v_.exterior.coords[:-1] for v in c], holes=[[v for c in h.coords[:-1] for v in c] for h in v_.interiors])], at, terrain)[1]
+                        for v_ in polys_of(g) if v_.area > 0.3]
+        roof = np.concatenate(out)
+        b['roofs'].append((b['uuid'], roof, poly2d(roof) or fp))
+        W = np.concatenate([W, walls])
+    b['walls'] = np.concatenate([W] + [q for q in up if len(q)])
+    m = beside(b['walls'])
+    b['walls'] = np.concatenate([b['walls'][~m], fewer(b['walls'][m])])
+    sky = Z.difference(fp.buffer(0.3, join_style='mitre')) if walls is not None else Z
+    if sky.area > 4:
+        b['fp'] = shapely.union_all([q for q in polys_of(b['fp'].difference(sky)) if q.area > 4.0])
+        if b['floor'] is not None and len(b['floor']):
+            F = clip_tris(b['floor'], sky)
+            b['floor'] = np.concatenate(F) if F else np.zeros((0, 3, 3))
+
+
+def apply_parts(all_b, terrain, stats, canopies=()):
+    """laser_parts.json: houses of a block raised, rebuilt or pulled down since 2020 (laser_parts.py)."""
+    heroes = hero_ids()
+    boxes = np.array([shapely.total_bounds([b['fp']] + [rp for k in ('roofs', 'shown', 'source') for _, _, rp in b.get(k) or []]) for b in all_b])
+    for r in json.load(open(PARTS_FILE))['parts']:
+        at = shapely.Point(r['at'])
+        i = r['b'] if r['b'] < len(all_b) and all_b[r['b']]['fp'].distance(at) < 3 else None
+        if i is None or i in heroes:
+            raise SystemExit(f"laser_parts.json: house {r['b']} does not stand at {r['at']} any more: run laser_parts.py again")
+        redraw_part(all_b, i, r, terrain, boxes)
+        if r.get('kind'):                          # (by hand: a house that the survey files as a canopy was drawn as a glass shed)
+            all_b[i]['kind'] = r['kind']
+            if canopies:
+                canopies[:] = [q for q in canopies if q is not all_b[i]]
+        stats['laser_parts'] += 1
+        stats['laser_parts_m2'] += r['area']
 
 
 def closed_shells(all_b, canopies, terrain, skip, stats):
@@ -2443,7 +2641,7 @@ def audit_inputs(terrain):
     return S['all_b'], parts, S['osm_pass'], Ways()
 
 
-def prepare(terrain, laser=True):
+def prepare(terrain, laser=True, parts=True):
     """Read swissBUILDINGS3D, group walls/roofs/floors per building, attach OSM names, OSM fill."""
     sheets = sorted(glob.glob(os.path.join(RAW, 'gdb', '*', '*.gdb')))
     walls, roofs, floors = {}, {}, {}
@@ -2583,12 +2781,21 @@ def prepare(terrain, laser=True):
     if laser:
         under_the_sky(all_b, terrain, roof_stats, down=json.load(open(os.path.join(os.path.dirname(LASER_FILE), 'laser_hand.json')))['down'])
         gardens.clear(all_b, clip_tris, roof_stats)       # (w19: gardens, courts and car parks on garages and halls are ground)
+        roofs_of_their_own(all_b, roof_stats)
+        if parts:
+            apply_parts(all_b, terrain, roof_stats, canopies)
         close_slits(all_b, terrain, roof_stats)
+        if parts:
+            fewer_faces(all_b, roof_stats)
     for u, (ring, _, top) in north.GALLERIES.items():       # (last: laser_2025.json and the lists by hand go by the numbers before)
         T = north.sheet(ring, top)
         canopies.append({'uuid': u, 'kind': 'Offenes Gebaeude', 'fp': Polygon(ring), 'roofs': [(u, T, Polygon(ring))], 'walls': None, 'floor': None,
                          'name': None, 'style': 'plain'})
         all_b.append(canopies[-1])
+    if laser and parts:                                      # (behind everything: no number moves)
+        low = new_houses(json.load(open(PARTS_FILE))['new'], terrain, roof_stats)
+        canopies.extend(b for b in low if b['walls'] is None)
+        all_b.extend(low)
     log('roofs', {k: round(v) for k, v in roof_stats.items()})
     return {'buildings': buildings, 'canopies': canopies, 'notable': notable, 'all_b': all_b,
             'osm_b': osm_b, 'osm_pass': osm_pass, 'filled': filled}
@@ -4652,9 +4859,9 @@ def process(terrain, aerial, buildings, canopies, notable, all_b, osm_b, osm_pas
         # roof-only structures stand on posts down to the current terrain (which later pipeline stages
         # may have flattened under them)
         P_ = None
-        if id(b) in canopy_ids and b['walls'] is None and roofs:
+        if id(b) in canopy_ids and b['walls'] is None and roofs and not b.get('hung'):      # (a canopy on the front of a house needs none)
             P_ = canopy_posts(fp, np.concatenate([rT for (_, rT, _) in roofs]), terrain)
-            if len(P_) // 8 < 2 and fp.area > 25 and bi not in all_heroes:
+            if len(P_) // 8 < 2 and fp.area > 25 and bi not in all_heroes and bi not in SEEN_SLABS:
                 # a sizeable slab that only one post (or none) could carry: unsupported, dropped (QA gare-w11-09)
                 tri_list.clear(); col_list.clear(); u_list.clear(); e_list.clear()
                 stats_fac['dropped_unsupported_canopies'] += 1

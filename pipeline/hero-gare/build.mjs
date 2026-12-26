@@ -28,27 +28,15 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const lod = await lod2ById(-700, -600, 0, 0);
 for (const [k, id] of Object.entries(IDS)) if (!lod.has(id)) throw new Error(`LOD2 building ${k} (${id}) missing`);
 
-// ---- frame: orientation from the long walls of the passenger building -------------------------------------------
-const facW = wallFacets(lod.get(IDS.station), { offTol: 0.3 });
-let sx = 0, sz = 0;
-for (const f of facW.slice(0, 2)) {
-  // fold every wall normal onto the +v direction (−s, c) of the frame
-  let a = Math.atan2(-f.nx, f.nz);
-  while (a > Math.PI / 4) a -= Math.PI / 2;
-  while (a < -Math.PI / 4) a += Math.PI / 2;
-  sx += Math.cos(4 * a) * f.area; sz += Math.sin(4 * a) * f.area;
-}
-const TH = Math.atan2(sz, sx) / 4;
-const C = Math.cos(TH), S = Math.sin(TH);
+// ---- frame: along the long walls of the passenger building, origin at the west end of the wing (u = 0) and on its north face (v = 0). Fixed, for what is
+// measured by hand stands in it; the survey's walls are only asked whether they still stand there (their pieces change with every build of the houses, w19).
+const TH = 0.217784, C = Math.cos(TH), S = Math.sin(TH);
 const rawUV = (x, z) => [x * C + z * S, -x * S + z * C];
-// origin: west end of the wing (u = 0), north wing face (v = 0)
-let o = { u: 0, v: 0 };
+const [ou, ov] = rawUV(-470.4, -349.578), o = { u: ou, v: ov };
 {
-  const T = lod.get(IDS.station).map((t) => ({ ...t, v: t.v.map((p) => { const [u, v] = rawUV(p[0], p[2]); return [u, p[1], v]; }) }));
-  const F = wallFacets(T, { offTol: 0.3 });
-  const north = F.filter((f) => f.nz < -0.9).sort((a, b) => b.area - a.area)[0];
-  const west = F.filter((f) => f.nx < -0.9).sort((a, b) => b.area - a.area)[0];
-  o = { u: -west.d, v: -north.d };
+  const F = wallFacets(lod.get(IDS.station).map((t) => ({ ...t, v: t.v.map((p) => { const [u, v] = rawUV(p[0], p[2]); return [u - ou, p[1], v - ov]; }) })), { offTol: 0.3 });
+  const largest = (test) => F.filter(test).sort((a, b) => b.area - a.area)[0], west = largest((f) => f.nx < -0.9), north = largest((f) => f.nz < -0.9);
+  if (Math.abs(west.d) > 0.3 || Math.abs(north.d) > 0.3 || Math.abs(north.nx) > 0.005) throw new Error(`the station stands ${west.d.toFixed(2)}, ${north.d.toFixed(2)} m off its frame`);
 }
 const toLocal = (x, z) => { const [u, v] = rawUV(x, z); return [u - o.u, v - o.v]; };
 const toWorld = (u, v) => { u += o.u; v += o.v; return [u * C - v * S, u * S + v * C]; };
@@ -59,7 +47,19 @@ const localTris = (id) => lod.get(id).map((t) => ({ ...t, v: t.v.map((p) => { co
 
 // ---- measurements ---------------------------------------------------------------------------------------------------
 const ST = localTris(IDS.station);
-const FS = wallFacets(ST, { offTol: 0.3 });
+// One plane can hold walls far apart (the front of the west pavilion and the lantern over the hall): each stretch of it is a candidate of its own as well (w19).
+const stretches = (f) => {
+  const parts = [];
+  for (const q of f.tris.map((t) => { const u = t.v.map((p) => p[Math.abs(f.nx) > 0.9 ? 2 : 0]); return { t, a: Math.min(...u), b: Math.max(...u) }; }).sort((x, y) => x.a - y.a)) {
+    const last = parts[parts.length - 1];
+    if (last && q.a < last.b + 2) { last.tris.push(q.t); last.b = Math.max(last.b, q.b); } else parts.push({ tris: [q.t], b: q.b });
+  }
+  return parts.length < 2 ? [f] : [f, ...parts.map(({ tris }) => {
+    const P = tris.flatMap((t) => t.v), y = P.map((p) => p[1]);
+    return { ...f, tris, area: tris.reduce((s, t) => s + triNormal(t.v).area, 0), d: P.reduce((s, p) => s + p[0] * f.nx + p[2] * f.nz, 0) / P.length, y0: Math.min(...y), y1: Math.max(...y) };
+  })];
+};
+const FS = wallFacets(ST, { offTol: 0.3 }).flatMap(stretches);
 const span = (f) => { let a = Infinity, b = -Infinity; for (const t of f.tris) for (const p of t.v) { const q = Math.abs(f.nx) > 0.9 ? p[2] : p[0]; a = Math.min(a, q); b = Math.max(b, q); } return [a, b]; };
 const pick = (dir, test) => {
   const c = FS.filter((f) => (dir === '-v' ? f.nz < -0.95 : dir === '+v' ? f.nz > 0.95 : dir === '-u' ? f.nx < -0.95 : f.nx > 0.95))

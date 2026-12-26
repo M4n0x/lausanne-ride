@@ -10,13 +10,20 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { parseProps, PROPS_FILE } from '../src/world/props/format.js';
 import { registerColliders } from '../src/world/props/colliders.js';
 import { PARK, CLOSED_WAYS, parkSolids, parkPoint } from '../src/world/props/parks.js';
+import { STREET_MODELS } from '../src/world/props/street-models.js';
 import { PARK_MODELS } from '../src/world/props/park-models.js';
+import { STATUES } from '../src/world/props/statues.js';
 import { buildModel } from '../src/world/props/geometry.js';
 import { BLOCKS, CLOCK, GAMES, bars, layout, nextGames, timeLeft } from '../src/world/props/countdown.js';
 
 const data = parseProps(await assets.loadJSON(PROPS_FILE));
 const roads = await assets.loadJSON('roads/roads.json');
-const measured = ['parks', 'theatre', 'quay', 'places'].flatMap((f) => JSON.parse(fs.readFileSync(new URL(`../pipeline/props/${f}.json`, import.meta.url))));
+// the small things of the street have a test of their own (street-objects.test.js); the boards and book boxes the map has besides are held to the same 2 m here
+const inParks = data.park.filter((p) => !STREET_MODELS[p.kind]);
+// (statues.json takes the place of what parks.json has under the same id)
+const load = (f) => JSON.parse(fs.readFileSync(new URL(`../pipeline/props/${f}.json`, import.meta.url))), works = load('statues'), ownId = new Set(works.map((w) => w.id).filter(Boolean));
+const measured = ['parks', 'theatre', 'quay', 'places'].flatMap(load).filter((o) => !ownId.has(o.id)).concat(works)
+  .concat(JSON.parse(fs.readFileSync(new URL('../pipeline/props/objects.json', import.meta.url))).filter((q) => ['infoBoard', 'bookBooth'].includes(q[0])).map(([k, x, z]) => ({ k, x, z })));
 const outline = (it) => parkSolids(it).map(({ circle, ring }) => circle
   ? Array.from({ length: 12 }, (_, i) => [circle[0] + Math.cos(i * Math.PI / 6) * circle[2], circle[1] + Math.sin(i * Math.PI / 6) * circle[2]])
   : ring.flatMap(([x, z], i) => { const [a, b] = ring[(i + 1) % 4], n = Math.ceil(Math.hypot(a - x, b - z) / 0.5); return Array.from({ length: n }, (_, j) => [x + ((a - x) * j) / n, z + ((b - z) * j) / n]); }));
@@ -31,12 +38,12 @@ test('the chess boards of the Quai des Savoyards are there, two with a game on t
 
 test('at least nine in ten of the measured things found room', () => {
   assert.ok(measured.length > 300);
-  assert.ok(data.park.length > measured.length * 0.9, `${data.park.length} of ${measured.length}`);
+  assert.ok(inParks.length > measured.length * 0.9, `${inParks.length} of ${measured.length}`);
   for (const p of data.park) assert.ok(PARK[p.kind], p.kind);
 });
 
 test('nothing stands more than 2 m from where it was measured', () => {
-  for (const p of data.park) {
+  for (const p of inParks) {
     const d = Math.min(...measured.filter((m) => m.k === p.kind).map((m) => Math.hypot(m.x - p.x, m.z - p.z)));
     assert.ok(d < 2.05, `${p.kind} at ${p.x}, ${p.z}: ${d.toFixed(2)} m off`);
   }
@@ -82,7 +89,7 @@ test('one hits a sculpture and rides over a chess board', async () => {
 });
 
 test('models: true size, light enough, no face missing', () => {
-  let near = 0;
+  let near = 0, others = 0;
   for (const [name, m] of Object.entries(PARK)) {
     assert.ok(PARK_MODELS[name], name);
     const hi = buildModel(name, true), lo = buildModel(name, false);
@@ -91,9 +98,11 @@ test('models: true size, light enough, no face missing', () => {
     assert.ok(Math.abs(s.x - m.s[0]) < 0.25 * m.s[0] + 0.35 && Math.abs(hi.boundingBox.max.y - m.s[1]) < 0.2 * m.s[1] + 0.2, `${name} ${s.x.toFixed(2)} x ${hi.boundingBox.max.y.toFixed(2)}`);
     assert.ok(n < 5500 && lo.attributes.position.count / 3 <= n, `${name}: ${n} triangles`);
     assert.ok(hi.attributes.position.array.every(Number.isFinite), name);
-    near += n;
+    if (STATUES[name]) near += n; else others += n;
   }
-  assert.ok(near < 75000, `${near} triangles for all models`);
+  // (the works of art have a limit of their own, those of the task: 45,000 near; what is left of the 75,000 all models shared before is 58,500)
+  assert.ok(near < 45000, `${near} triangles for the works of art`);
+  assert.ok(others < 58500, `${others} triangles for all other models`);
   // the wind arc was once drawn inside out: its steel must enclose a positive volume
   const parts = [], k = { hi: true, add: (g) => parts.push(g) };
   for (const f of ['cyl', 'box', 'ball', 'tube', 'bar', 'lathe', 'disc', 'plate']) k[f] = () => {};
