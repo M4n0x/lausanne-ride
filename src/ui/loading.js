@@ -5,6 +5,9 @@
 import './base.css';
 import './loading.css';
 import { progressLabel } from './format.js';
+import { h, key, live } from './dom.js';
+import { langSwitch } from './lang-switch.js';
+import { t } from '../lang/index.js';
 
 // Stylised profile of the climb Ouchy → Gare → Saint-François → Palud → Cathédrale (km, m a.s.l.).
 const PROFILE = [
@@ -29,11 +32,11 @@ const heightAt = (f) => {
 };
 
 const TIPS = [
-  [['W', '↑'], 'Pedal'],
-  [['A', 'D'], 'Steer'],
-  [['Shift'], 'E-assist'],
-  [['Space'], 'Brake'],
-  [['H'], 'All controls'],
+  [['W', '↑'], 'tip.pedal'],
+  [['A', 'D'], 'tip.steer'],
+  [['Shift'], 'tip.assist'],
+  [['Space'], 'tip.brake'],
+  [['H'], 'tip.all'],
 ];
 
 const LIFT_DELAY = 350; // ms, the delay of ld-lift in loading.css
@@ -49,10 +52,6 @@ export function createLoadingScreen(ctx) {
   const el = document.createElement('div');
   el.id = 'loading';
   el.className = 'ui-root ld';
-  el.setAttribute('role', 'progressbar');
-  el.setAttribute('aria-valuemin', '0');
-  el.setAttribute('aria-valuemax', '100');
-  el.setAttribute('aria-label', `Loading ${title}`);
   el.innerHTML = `
     <div class="ld-inner">
       <header class="ld-head">
@@ -61,7 +60,7 @@ export function createLoadingScreen(ctx) {
         <div class="ld-status"><span class="ld-pct">0</span><span class="ld-pct-unit">%</span></div>
       </header>
       <h1 class="ld-title">${title}</h1>
-      <div class="ld-profile">
+      <div class="ld-profile" role="progressbar" aria-valuemin="0" aria-valuemax="100">
         ${grid}
         <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
           <defs><clipPath id="ld-clip"><rect class="ld-clip" x="0" y="0" width="0" height="300"/></clipPath></defs>
@@ -71,13 +70,11 @@ export function createLoadingScreen(ctx) {
           <polyline class="ld-line-on" points="${line}" clip-path="url(#ld-clip)" vector-effect="non-scaling-stroke"/>
         </svg>
         <div class="ld-marker"><i></i><span class="ld-alt">372 m</span></div>
-        <div class="ld-end ld-end-a"><b>Ouchy</b><span>372 m · the lake</span></div>
+        <div class="ld-end ld-end-a"><b>Ouchy</b><span class="ld-lake"></span></div>
         <div class="ld-end ld-end-b"><b>Cathédrale</b><span>528 m</span></div>
       </div>
-      <div class="ld-label" aria-live="polite">Starting</div>
-      <ul class="ld-tips">
-        ${TIPS.map(([keys, what]) => `<li>${keys.map((k) => `<span class="ui-key">${k}</span>`).join('')}<span>${what}</span></li>`).join('')}
-      </ul>
+      <div class="ld-label" aria-live="polite"></div>
+      <ul class="ld-tips"></ul>
       <footer class="ld-attrib">© swisstopo (swissALTI3D, swissBUILDINGS3D, SWISSIMAGE) · © OpenStreetMap contributors (ODbL) · Overture Maps Foundation</footer>
     </div>`;
   document.body.appendChild(el);
@@ -88,6 +85,17 @@ export function createLoadingScreen(ctx) {
   const alt = q('.ld-alt');
   const pct = q('.ld-pct');
   const label = q('.ld-label');
+  const bar = q('.ld-profile');
+  const languages = langSwitch();
+  q('.ld-coords').append(languages.el);
+  let status = () => t('ld.start');
+  const say = (fn) => { status = fn; label.textContent = fn(); };
+  const stop = live(() => {
+    bar.setAttribute('aria-label', t('ld.loading', { title }));
+    q('.ld-lake').textContent = `372 m · ${t('ld.lake')}`;
+    q('.ld-tips').replaceChildren(...TIPS.map(([keys, what]) => h('li', keys.map((k) => key(k === 'Space' ? t('key.space') : k)), h('span', t(what)))));
+    label.textContent = status();
+  });
 
   let target = 0;
   let shown = 0;
@@ -106,7 +114,7 @@ export function createLoadingScreen(ctx) {
     marker.classList.toggle('is-right', shown > 0.88);
     const p = Math.floor(shown * 100);
     pct.textContent = String(p);
-    el.setAttribute('aria-valuenow', String(p));
+    bar.setAttribute('aria-valuenow', String(p));
   }
 
   // Ease the displayed value toward the target; never moves backwards.
@@ -138,19 +146,19 @@ export function createLoadingScreen(ctx) {
         v = HF_SHARE + (1 - HF_SHARE) * (base < 1 ? Math.max(0, (v - base) / (1 - base)) : 1);
       }
       if (v > target) target = v;
-      if (text) label.textContent = progressLabel(text);
+      if (text) say(() => progressLabel(text));
       kick();
     },
-    setStatus(text) { if (text) label.textContent = text; },
+    setStatus(text) { if (text) say(() => text); },
     /** → ms until the paper starts to lift (ld-lift in loading.css) */
     hide() {
       if (done) return 0;
       done = true;
       target = 1; shown = 1; render();
-      label.textContent = 'Ready';
+      say(() => t('ld.ready'));
       cancelAnimationFrame(raf);
       el.classList.add('is-done');
-      const remove = () => el.remove();
+      const remove = () => { stop(); languages.dispose(); el.remove(); };
       el.addEventListener('animationend', (e) => { if (e.animationName === 'ld-lift') remove(); });
       setTimeout(remove, 2600); // safety net (background tab: no animation events)
       return reduced() ? 0 : LIFT_DELAY;

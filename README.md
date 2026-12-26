@@ -78,8 +78,9 @@ comes from open data or is drawn by us.
   with photographed faces and clothes and motion-captured walks.
 - **Nature:** 20,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva
   with waves, reflections and moored boats, under the Chablais Alps and the Dents du Midi.
-- **Game:** 21 generic bike-share docks to check in at, 18 landmarks to discover, and procedural
-  sound with no audio files.
+- **Game:** ride anywhere and discover 19 stories in any order, told by Noélie, the guide on the radio.
+- **Languages:** French, German and English, texts and voice. Switch on the loading screen or in the pause menu.
+  21 generic bike-share docks to start from. Procedural sound; only her voice is recorded.
 
 The bike-share docks are generic. They aren't affiliated with any operator: Lausanne's former
 PubliBike network has gone, and today's shared bikes are dockless. Dock sites come from former

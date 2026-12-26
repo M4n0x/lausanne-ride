@@ -470,13 +470,13 @@ export function buildFlyoverPath({ heightfield, collision, crowns, places = {}, 
   // landing caption: 'Ouchy' by the lake, else the dock / place name
   const nearOuchy = Math.hypot(lx - ouX, lz - ouZ) < 500;
   const landTitle = nearOuchy ? 'Ouchy' : (landing?.label && landing.label !== 'custom' ? landing.label : 'Lausanne');
-  const captions = [
+  const captions = [ // say: a text in lang/*.js; subtitle: the same in every language
     { t: 0.6, title: 'Ça monte', subtitle: 'Lausanne à vélo', ms: 4500 },
-    { t: toReal(tags.ouchy - 1.2), title: 'Ouchy', subtitle: 'Château & harbour', ms: 3200 },
-    { t: toReal(tags.avenue + 0.3), title: "Avenue d'Ouchy", subtitle: '+130 m up to the station', ms: 2800 },
+    { t: toReal(tags.ouchy - 1.2), title: 'Ouchy', say: 'fly.ouchy', ms: 3200 },
+    { t: toReal(tags.avenue + 0.3), title: "Avenue d'Ouchy", say: 'fly.avenue', ms: 2800 },
     { t: toReal(tags.flon - 1.2), title: 'Le Flon', subtitle: 'Grand-Pont', ms: 3000 },
     { t: toReal(tags.orbit + 0.3), title: 'Cathédrale', subtitle: 'Notre-Dame de Lausanne · 1275', ms: 4000 },
-    { t: Math.max(toReal(tDescent), D - 4), title: landTitle, subtitle: '↑ / W to pedal', ms: 4500, final: true },
+    { t: Math.max(toReal(tDescent), D - 4), title: landTitle, say: 'fly.land', ms: 4500, final: true },
   ];
 
   return {

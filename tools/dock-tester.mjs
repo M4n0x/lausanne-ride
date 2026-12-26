@@ -236,12 +236,10 @@ async function browserChecks(url, docks) {
   const after = await page.evaluate(() => ({
     stored: JSON.parse(localStorage.getItem('camonte:docks:visited') || '[]'),
     flagged: window.__game.ctx.docks.filter((d) => d.visited).length,
-    hud: document.querySelector('.ct-docks .ct-val')?.textContent,
   }));
   const persist = {
     ok: before.length === live.length && after.stored.length === live.length && after.flagged === live.length,
-    hudOk: after.hud === `${live.length}/${live.length}`,
-    detail: `stored ${before.length} → ${after.stored.length} after reload, ${after.flagged}/${live.length} docks flagged visited, HUD counter “${after.hud}”`,
+    detail: `stored ${before.length} → ${after.stored.length} after reload, ${after.flagged}/${live.length} docks flagged visited`,
   };
 
   // ?spawn=dock:<id> on 3 samples (first, middle, last)
@@ -288,7 +286,6 @@ function writeReport(res) {
   const fails = res.docks.flatMap((d) => Object.entries(all(d)).filter(([, v]) => !v.ok).map(([k, v]) => `- \`${d.id}\` · ${k}: ${v.detail}`));
   const b = res.browser;
   if (!b.persist.ok) fails.push(`- persistence: ${b.persist.detail}`);
-  if (!b.persist.hudOk) fails.push(`- HUD counter after reload: ${b.persist.detail}`);
   for (const s of b.spawns) if (!s.ok) fails.push(`- ?spawn=dock:${s.id}: ${s.detail}`);
   const lines = [
     '# Dock tester report', '',

@@ -30,6 +30,7 @@ import { watchContext } from './core/context-loss.js';
 import { pace } from './core/slice.js';
 import { createPost } from './render/post.js';
 import { presetFor } from './render/settings.js';
+import { t } from './lang/index.js';
 
 const T0 = performance.now();
 const params = new URLSearchParams(location.search);
@@ -85,8 +86,7 @@ try {
   renderer = new THREE.WebGLRenderer({ antialias: params.has('nopost'), powerPreference: 'high-performance', reversedDepthBuffer: !params.has('noreverse') });
 } catch (err) {
   game.errors.push(`webgl: ${err.message}`);
-  showProblem('This game needs WebGL 2, which isn’t available in this browser or was blocked.',
-    'Try a recent Chrome, Edge, Firefox or Safari on a desktop computer, with hardware acceleration turned on.');
+  showProblem(t('problem.webgl'), t('problem.try'));
   game.state = 'nogl';
   throw err;
 }
@@ -94,7 +94,7 @@ let sessionStore = null;
 try { sessionStore = window.sessionStorage; } catch { /* blocked: no automatic reload */ }
 const context = watchContext(renderer.domElement, {
   storage: sessionStore,
-  stopped() { game.errors.push('webgl: context lost'); showProblem('The graphics driver stopped. Reload the page or restart the browser.'); },
+  stopped() { game.errors.push('webgl: context lost'); showProblem(t('problem.lost')); },
 });
 renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -192,12 +192,12 @@ const loadingMod = await optionalImport('ui/loading.js', () => loadingImport);
 const loading = loadingMod?.createLoadingScreen?.(ctx) ?? { setProgress() {}, hide() {}, setStatus() {} };
 const progressMap = new Map();
 const WARMUP_SHARE = 0.25; // of the bar: the first frames behind the loading screen
-ctx.progress = (name, fraction, label) => {
+ctx.progress = (name, fraction) => { // the loading screen names it in the player's language (load.* in lang/*.js)
   progressMap.set(name, Math.max(0, Math.min(1, fraction)));
   let sum = 0;
   for (const [k, v] of progressMap) if (k !== 'warmup') sum += v;
   const n = progressMap.size - progressMap.has('warmup');
-  loading.setProgress((sum / Math.max(1, n)) * (1 - WARMUP_SHARE) + (progressMap.get('warmup') ?? 0) * WARMUP_SHARE, label || name);
+  loading.setProgress((sum / Math.max(1, n)) * (1 - WARMUP_SHARE) + (progressMap.get('warmup') ?? 0) * WARMUP_SHARE, name);
 };
 
 // ------------------------------------------------------------------ GPU warm-up (perf)

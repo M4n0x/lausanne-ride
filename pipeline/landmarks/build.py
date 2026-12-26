@@ -47,8 +47,6 @@ L = [
      'A leafy park with an elegant old mansion, a short ride east of the old town.'),
     ('tribunal-federal', 'Tribunal fédéral', ('osm', 46787956), 80, 45,
      "Switzerland's supreme court, seated behind a tall portico above the park of Mon-Repos since 1927."),
-    ('piscine-mon-repos', 'Piscine de Mon-Repos', ('osm', 44423526), 60, 30,
-     'The indoor swimming pool of the city, opened in 1972: a glass hall beside the park.'),
     ('plateforme-10', 'Plateforme 10', ('osm', 13196229614), 70, 38,
      "An arts district beside the station, gathering the canton's fine arts, design and photography museums."),
     ('musee-olympique', 'Musée Olympique', ('osm', 44784574), 70, 30,
@@ -63,7 +61,7 @@ L = [
 
 
 BUILDINGS = {'cathedrale', 'chateau-saint-maire', 'rumine', 'saint-francois', 'tour-bel-air',
-             'musee-olympique', 'chateau-ouchy', 'tribunal-federal', 'piscine-mon-repos'}
+             'musee-olympique', 'chateau-ouchy', 'tribunal-federal'}
 BRIDGES = {'grand-pont': 'Grand-Pont', 'pont-chauderon': 'Chauderon'}
 
 

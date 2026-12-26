@@ -5,9 +5,10 @@
 // voice: { has(id), say(id, { delay }), stop(), busy, id, share }  (one line at a time; share = how much of it was heard, 0..1)
 // Time is the game's own: nothing moves on while it is paused.
 
+import { wayTo, side } from './way.js';
+
 export const STORIES = new Set(['port-ouchy', 'chateau-ouchy', 'denantou', 'musee-olympique', 'gare', 'plateforme-10', 'montbenon', 'flon', 'pont-chauderon',
-  'grand-pont', 'tour-bel-air', 'saint-francois', 'mon-repos', 'palud', 'escaliers-du-marche', 'rumine', 'chateau-saint-maire', 'cathedrale']);
-const FINALE = 18; // "All eighteen!" is only true while the game has as many sights
+  'grand-pont', 'tour-bel-air', 'saint-francois', 'mon-repos', 'tribunal-federal', 'palud', 'escaliers-du-marche', 'rumine', 'chateau-saint-maire', 'cathedrale']);
 
 const TOWN = new Set(['romans', 'great-fire', 'hammer', 'first-woman', 'women-vote', 'hidden-colours', 'wine']);
 const CALM = ['bell-1', 'bell-2', 'bell-3'];
@@ -15,7 +16,8 @@ const LADDER = ['bell-4', 'bell-5', 'bell-6', 'bell-7', 'bell-8', 'bell-9'];
 
 export const T = {
   hello: 2,          // s after landing
-  answer: 9,         // s she waits for the first ring
+  answer: 9,         // s she waits for the first ring…
+  answerFirst: 15,   // …and on a first ride, when the key is still to be found
   forgive: 60,       // s without a ring: back to calm answers
   ignore: 60,        // s of silence after the answering machine
   laugh: 5,          // s for the bell after her joke
@@ -24,13 +26,23 @@ export const T = {
   gapSilence: 120,   // …after "I'll be quiet for a while"
   heard: 0.6,        // a story cut off after this share counts as told
   keep: 45,          // m beyond a sight's radius: its story still waits for its turn
+  point: 10,         // s the pointer stays after her words…
+  facing: 1,         // …unless the rider has turned to within this of the sight (rad)
+  lost: 60,          // m further than the closest so far: rode off
 };
+/** She only hints at a sight that is about to be missed: near, and no longer ahead. */
+export const HINT = { reach: 150, side: 1.1, late: 40, quiet: 10, rest: 180, same: 2 };
 
-export function createBrain({ voice, landmarks = [], places = {}, random = Math.random }) {
+export function createBrain({ voice, landmarks = [], places = {}, discovered = new Set(), random = Math.random }) {
   const told = new Set(), said = new Set(), last = new Map();
   const waiting = [];                       // sights whose story has not had its turn
   const sights = new Map(landmarks.map((l) => [l.id, l]));
-  const found = new Set();
+  const open = () => landmarks.filter((l) => !discovered.has(l.id));
+  const incomplete = open().length > 0;     // the last sight is still to be found in this ride
+  const newcomer = discovered.size === 0;   // a first ride
+  let inviting = newcomer;                  // the first story is still to be offered
+  const closest = new Map(), hinted = new Set(), spoken = new Map(); // m beyond each circle | sights | times per line
+  let finished = false, pointer = null, hintAt = -Infinity;
   let t = 0, me = null, phase = 'landing', phaseAt = 0, wasBusy = false, current = null;
   let quiet = 0, gap = T.gapShort, storyNext = true;
   let early = false;                        // rang before she had finished her greeting
@@ -66,6 +78,7 @@ export function createBrain({ voice, landmarks = [], places = {}, random = Math.
       gap = T.gapStory; storyNext = false;
     } else if (id === 'quiet') gap = T.gapSilence;
     else gap = T.gapShort;
+    if (id === 'all-found' && share < T.heard) said.delete(id); // the only ending: it comes again
     if (id === 'hello' && phase === 'hello') {
       phase = early ? 'ride' : 'answer'; phaseAt = t;
       if (early) say('hello-bell', { delay: 0.3 });
@@ -104,20 +117,70 @@ export function createBrain({ voice, landmarks = [], places = {}, random = Math.
   }
 
   // ---------------------------------------------------------------- the way
+  function point(l, named) {
+    pointer = { id: l.id, named, best: Infinity, age: 0, taken: named };
+  }
   function ask() {
-    const c = places.cathedral;
-    if (!me || !c || phase === 'landing') return;
+    if (!me || phase === 'landing') return;
     if (phase !== 'ride') phase = 'ride';
+    inviting = false;
+    const left = open(), recorded = left.filter((l) => voice.has(l.id)); // without a recording there is still its card
+    const [next] = (recorded.length ? recorded : left).sort((a, b) => distance(a) - distance(b));
+    if (next) {
+      const id = `hint-${side(wayTo(me, next).angle)}`;
+      if (!(voice.busy && current === id)) say(id, { delay: 0.3, cut: true });
+      point(next, true);
+      return;
+    }
+    const c = places.cathedral;
+    if (!c) return;
     asks = asks.filter((a) => t - a < 60);
     if (voice.busy && String(current).startsWith('way-')) return;
     asks.push(t);
-    const dx = c.x - me.x, dz = c.z - me.z, far = Math.hypot(dx, dz);
-    let a = Math.atan2(dx, -dz) - me.heading;
-    a = Math.atan2(Math.sin(a), Math.cos(a));
-    const side = Math.abs(a) < 0.8 ? 'way-ahead' : Math.abs(a) > 2.3 ? 'way-behind' : a < 0 ? 'way-left' : 'way-right';
-    const id = far < 85 ? 'way-here' : asks.length >= 3 ? 'way-again' : far < 200 ? 'way-close' : side;
+    const w = wayTo(me, c), way = `way-${side(w.angle)}`;
+    const id = w.distance < 85 ? 'way-here' : asks.length >= 3 ? 'way-again' : w.distance < 200 ? 'way-close' : way;
     if (asks.length >= 3) asks = [];
-    if (!say(id, { delay: 0.3, cut: true })) say(side, { delay: 0.3, cut: true });
+    if (!say(id, { delay: 0.3, cut: true })) say(way, { delay: 0.3, cut: true });
+    if (w.distance >= 85 && sights.has('cathedrale')) point(sights.get('cathedrale'), true);
+  }
+  function follow(dt) {
+    if (!pointer) return;
+    const l = sights.get(pointer.id), { distance: d, angle } = wayTo(me, l);
+    pointer.best = Math.min(pointer.best, d);
+    if (!/^(hint|way)-/.test(current ?? '')) pointer.age += dt;
+    pointer.taken ||= Math.abs(angle) < T.facing;
+    if (d <= l.radius || d > pointer.best + T.lost || (!pointer.taken && pointer.age > T.point)) pointer = null;
+  }
+  /** A sight she could still show: near, not found, and the rider is about to pass it. */
+  function hint() {
+    let best = null;
+    for (const l of landmarks) {
+      const d = distance(l) - l.radius;
+      if (d > HINT.reach) { closest.delete(l.id); continue; }
+      closest.set(l.id, Math.min(closest.get(l.id) ?? Infinity, d));
+      if (discovered.has(l.id) || hinted.has(l.id) || !voice.has(l.id) || d > closest.get(l.id) + HINT.late) continue;
+      const { angle } = wayTo(me, l);
+      if (Math.abs(angle) >= HINT.side && (!best || d < best.d)) best = { l, d, id: `hint-${side(angle)}` };
+    }
+    if (!best || phase !== 'ride' || pointer || voice.busy || quiet < HINT.quiet || t - hintAt < HINT.rest || Math.abs(me.speed) < 1) return false;
+    return show(best.l, best.id);
+  }
+  /** Points to a sight without its name, with her words if they are recorded and not worn out. → true when she speaks */
+  function show(l, id) {
+    hinted.add(l.id); hintAt = t;
+    point(l, false);
+    const n = spoken.get(id) ?? 0;
+    if (n >= HINT.same || !say(id)) return false;
+    spoken.set(id, n + 1);
+    return true;
+  }
+  /** A first ride: after the greeting, once the rider rides, she offers the story next door. Only once. */
+  function invite() {
+    if (!inviting || Math.abs(me.speed) < 1) return false;
+    inviting = false;
+    if (pointer || discovered.size) return false;
+    const [next] = open().filter((l) => voice.has(l.id)).sort((a, b) => distance(a) - distance(b));
+    return !!next && distance(next) - next.radius <= HINT.reach && show(next, `hint-${side(wayTo(me, next).angle)}`);
   }
 
   /** Something just happened: she says so at once, but never in the middle of a story. */
@@ -129,7 +192,7 @@ export function createBrain({ voice, landmarks = [], places = {}, random = Math.
     else if (type === 'landmark:near') {
       const l = payload?.landmark;
       if (!l) return;
-      found.add(l.id);
+      if (incomplete && !open().length) finished = true;
       if (STORIES.has(l.id) && !told.has(l.id) && current !== l.id && !waiting.includes(l.id)) {
         if (l.id === 'cathedrale') waiting.unshift(l.id); else waiting.push(l.id); // arriving comes first
       }
@@ -139,12 +202,13 @@ export function createBrain({ voice, landmarks = [], places = {}, random = Math.
     } else if (type === 'player:respawn') {
       if (payload?.reason === 'key') react('respawn', { delay: 0.6, rest: 240 });
     } else if (type === 'dock:checkin') react('dock', { delay: 1.2, rest: 300 });
+    else if (type === 'tell') { if (phase !== 'ride') phase = 'ride'; say(payload.id, { cut: true }); }
   }
 
   // ---------------------------------------------------------------- what she notices
   let px = null, pz = null;
   function notice(dt) {
-    if (px !== null && Math.hypot(me.x - px, me.z - pz) > 15) { top = me.y; still = climbing = 0; } // put somewhere else
+    if (px !== null && Math.hypot(me.x - px, me.z - pz) > 15) { top = me.y; still = climbing = 0; closest.clear(); } // put somewhere else
     px = me.x; pz = me.z;
     const v = Math.abs(me.speed), up = me.pitch > 0.055;
     if (hits !== null && me.hits > hits && me.lastHit && me.lastHit.speed > 4.5 && me.lastHit.angle > 0.75) {
@@ -205,24 +269,32 @@ export function createBrain({ voice, landmarks = [], places = {}, random = Math.
       quiet = voice.busy ? 0 : quiet + dt;
       if (phase === 'landing') {
         if (t - phaseAt >= T.hello) { phase = say('hello') ? 'hello' : 'ride'; phaseAt = t; }
-      } else if (phase === 'answer' && t - phaseAt > T.answer) {
+      } else if (phase === 'answer' && (waiting.length || t - phaseAt > (newcomer ? T.answerFirst : T.answer))) {
         phase = 'ride';
-        say('hello-silence');
+        if (!waiting.length) say('hello-silence'); // else a sight is reached: its story matters more than the bell
       }
       notice(dt);
-      if (phase !== 'ride' || voice.busy) return;
+      follow(dt);
+      const hinting = hint();
+      if (hinting || phase !== 'ride' || voice.busy) return;
       if (jokeAt >= 0) {
         if (t - jokeAt < T.laugh) return;   // she waits for the bell
         jokeAt = -1;
         if (say('joke-silence')) return;
       }
       if (quiet < 1.2) return;              // a breath between two lines
-      if (tellSight()) return;
-      if (landmarks.length === FINALE && found.size === FINALE && told.has('cathedrale') && !said.has('all-18') && say('all-18')) return;
+      if (tellSight() || invite()) return;
+      if (finished && !said.has('all-found') && say('all-found')) return;
       talk();
     },
     /** Another language: what is being said stops, and may be told again. */
     reset() { if (voice.busy) { const id = current; ended(0); voice.stop(); said.delete(id); last.delete(id); if (id === 'hello') { phase = 'landing'; phaseAt = t; early = false; } } },
+    /** Where the pointer shows to: { id, named } | null */
+    get pointer() { return pointer && { id: pointer.id, named: pointer.named }; },
+    /** She has asked for the bell, or is about to. */
+    get asking() { return phase === 'answer' || (phase === 'hello' && !early); },
+    /** From landing until her answer to the bell, or to no bell, is over. */
+    get greeting() { return phase !== 'ride' || /^hello-/.test(current ?? ''); },
     stats: () => ({ phase, current, told: [...told], said: [...said], waiting: [...waiting], quiet: +quiet.toFixed(1), rings }),
   };
 }

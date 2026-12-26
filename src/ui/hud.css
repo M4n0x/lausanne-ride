@@ -196,6 +196,7 @@
 .pm-num { font-size: .42em; letter-spacing: .06em; color: var(--ui-ink-2); width: 2.2em; transform: translateY(-.9em); }
 .pm-item:hover, .pm-item.is-active { color: var(--ui-red); }
 .pm-item:focus-visible .pm-label { box-shadow: inset 0 -.12em 0 var(--ui-red); }
+.pm-side .lang { align-self: flex-start; margin: 1.4em 0; flex: none; }
 .pm-foot { margin-top: auto; display: flex; flex-direction: column; gap: .7em; color: var(--ui-ink-2); font-size: .9em; }
 .pm-stats { color: var(--ui-ink); }
 .pm-keys { display: flex; align-items: center; gap: .4em; }
@@ -219,13 +220,20 @@
 .hud .q-seg button.is-on { background: var(--ui-ink); color: var(--ui-paper); }
 .hud .q-seg button:focus-visible { box-shadow: inset 0 0 0 3px var(--ui-red); }
 .q-note { margin-top: 1.2em; font-weight: 500; font-size: .9em; color: var(--ui-ink-2); }
-.q-note code { font-family: inherit; color: var(--ui-ink); }
+.q-note code { white-space: nowrap; font-family: inherit; color: var(--ui-ink); }
 
 .tp-list { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 1.8em; }
 .tp-list li { break-inside: avoid; }
 .hud .tp-item { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: .55em 0; border-bottom: 1px solid rgba(17, 17, 17, .18); font-size: 1.15em; outline: none; }
 .tp-meta { font-size: .75em; color: var(--ui-ink-2); white-space: nowrap; }
-.tp-item:hover, .tp-item:focus-visible { color: var(--ui-red); }
+.hud button.tp-item:hover, .hud button.tp-item:focus-visible { color: var(--ui-red); }
+.sl-found { margin-bottom: 1.8em; }
+.hud .sl-item { justify-content: flex-start; align-items: center; gap: .65em; text-align: left; }
+.sl-item i { flex: none; width: .95em; height: .95em; border-width: .17em; box-sizing: border-box; background: var(--ui-paper); }
+.sl-item i.is-found { background: radial-gradient(circle, var(--ui-paper) 0 22%, var(--ui-ink) 26%); }
+.sl-name { flex: 1; }
+.sl-listen { font-size: .75em; color: var(--ui-red); white-space: nowrap; }
+.sl-listen::before { content: ""; display: inline-block; border-left: .6em solid; border-top: .36em solid transparent; border-bottom: .36em solid transparent; margin-right: .45em; }
 
 .cr-attr { list-style: none; margin: 0 0 1.6em; padding: 0; }
 .cr-attr li { display: grid; grid-template-columns: 1fr; gap: .2em; padding: .75em 0; border-top: 1px solid rgba(17, 17, 17, .18); }

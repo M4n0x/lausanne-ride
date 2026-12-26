@@ -1,8 +1,8 @@
 // HUD — owned by the hud agent.
 // Contract (ARCHITECTURE §5.6): createHud(ctx) -> { update(dt, ctx) }   (+ extras below)
 //
-// Ride HUD: speed / altitude / grade / e-assist (bottom-left), street + heading (top-left), dock &
-// landmark counters (top-right), minimap (bottom-right, KeyM), dock prompt, toasts, landmark cards,
+// Ride HUD: speed / altitude / grade / e-assist (bottom-left), street + heading (top-left),
+// landmark counter (top-right), minimap (bottom-right, KeyM), dock prompt, toasts, landmark cards,
 // "Plouf!" splash. Flyover: poster captions + skip hint. Help overlay (KeyH), pause menu
 // (ctx.state === 'paused'), fullscreen (KeyF).
 // Listens: state, caption, toast, dock:enter, dock:leave, dock:checkin, landmark:near, player:splash.
@@ -11,11 +11,13 @@
 // URL:     ?nohud hides everything except the pause menu / help (clean screenshots).
 import './base.css';
 import './hud.css';
-import { h, setText, toggle, isTyping, key } from './dom.js';
+import { h, setText, toggle, isTyping, key, tr } from './dom.js';
+import { t, blurb, onLang } from '../lang/index.js';
 import { speedKmh, gradeFromPitch, formatGrade, formatAltitude, compassFromHeading } from './format.js';
 import { buildStreetIndex, createStreetTracker, placeLabel } from './street-index.js';
 import { createMinimap } from './minimap.js';
 import { createHelp, createPauseMenu } from './menu.js';
+import { tellsItself, firstMessage } from './stories.js';
 
 const TEXT_HZ = 10;
 const MAP_HZ = 15;
@@ -28,7 +30,6 @@ export function createHud(ctx) {
   // ---------------------------------------------------------------- data (all optional)
   const visited = new Set();
   const discovered = new Set();
-  let dockTotal = null, dockVisited = 0;
   let lmTotal = null, lmFound = 0;
   let landmarks = null;
   const getDocks = () => (Array.isArray(ctx.docks) ? ctx.docks.filter((d) => Number.isFinite(d?.x) && Number.isFinite(d?.z)) : []);
@@ -55,34 +56,32 @@ export function createHud(ctx) {
   const speedNum = h('span.sp-num', '0');
   const altVal = h('span.sp-val', '—');
   const gradeVal = h('span.sp-val', '0 %');
-  const gradeCell = h('div.sp-cell.sp-grade', h('span.ui-eyebrow', 'Grade'), gradeVal);
-  const assist = h('div.sp-assist', h('span.sp-assist-mark', 'E+'), h('span.sp-assist-txt', h('span.ui-eyebrow', 'Assist'), h('span.sp-assist-key', 'Shift')));
+  const gradeCell = h('div.sp-cell.sp-grade', h('span.ui-eyebrow', tr('hud.grade')), gradeVal);
+  const assist = h('div.sp-assist', h('span.sp-assist-mark', 'E+'), h('span.sp-assist-txt', h('span.ui-eyebrow', tr('hud.assist')), h('span.sp-assist-key', 'Shift')));
   const speed = h('div.hud-speed.panel',
     h('div.sp-top', speedNum, h('span.sp-unit', 'km/h')),
-    h('div.sp-row', h('div.sp-cell', h('span.ui-eyebrow', 'Altitude'), altVal), gradeCell, assist));
+    h('div.sp-row', h('div.sp-cell', h('span.ui-eyebrow', tr('hud.altitude')), altVal), gradeCell, assist));
 
   const streetName = h('div.st-name', '');
   const heading = h('div.st-heading', '');
   const street = h('div.hud-street.panel', streetName, heading);
 
-  const dockNum = h('span.ct-num', '0');
-  const dockOf = h('span.ct-of', '/0');
-  const dockCount = h('div.ct.ct-docks', h('span.ui-eyebrow', 'Docks'), h('div.ct-val', dockNum, dockOf));
   const lmNum = h('span.ct-num', '0');
   const lmOf = h('span.ct-of', '/0');
-  const lmCount = h('div.ct.ct-lm', h('span.ui-eyebrow', 'Landmarks'), h('div.ct-val', lmNum, lmOf));
-  const counters = h('div.hud-counters', dockCount, lmCount);
+  const lmCount = h('div.ct.ct-lm', h('span.ui-eyebrow', tr('stories')), h('div.ct-val', lmNum, lmOf));
+  const counters = h('div.hud-counters', lmCount);
 
   const minimap = createMinimap(ctx, {
     getDocks, getLandmarks,
+    getGoal: () => ctx.layers?.noelie?.target?.() ?? null,
     isVisited: (d) => visited.has(idOf(d)) || d.visited === true,
     isDiscovered: (l) => discovered.has(idOf(l)),
   });
   minimap.el.classList.add('hud-map');
 
   const promptName = h('b', '');
-  const prompt = h('div.hud-prompt', key('E'), h('span', 'Check in at ', promptName));
-  const keysHint = h('div.hud-keyhint', key('H'), ' Help', h('i'), key('M'), ' Map', h('i'), key('Esc'), ' Menu');
+  const prompt = h('div.hud-prompt', key('E'), h('span', tr('checkin.ask'), ' ', promptName));
+  const keysHint = h('div.hud-keyhint', key('H'), ' ', tr('hud.help'), h('i'), key('M'), ' ', tr('hud.map'), h('i'), key('Esc'), ' ', tr('hud.menu'));
 
   const ride = h('div.hud-ride', street, counters, speed, minimap.el, prompt, keysHint);
 
@@ -92,25 +91,22 @@ export function createHud(ctx) {
   const capTitle = h('div.cap-title', '');
   const capSub = h('div.cap-sub', '');
   const caption = h('div.hud-caption', h('i.cap-bar'), capTitle, capSub);
-  const skip = h('div.hud-skip', key('Space'), h('span', 'Skip intro'));
+  const skip = h('div.hud-skip', key(tr('key.space')), h('span', tr('fly.skip')));
   const intro = h('div.hud-intro', caption, skip);
 
   const help = createHelp();
   const menu = createPauseMenu(ctx, {
     getDocks,
-    stats: () => {
-      const parts = [];
-      if (dockTotal) parts.push(`Docks ${dockVisited}/${dockTotal}`);
-      if (lmTotal) parts.push(`Landmarks ${lmFound}/${lmTotal}`);
-      return parts.join('  ·  ');
-    },
+    getStories: () => ({ landmarks: getLandmarks(), discovered: ctx.layers?.landmarks?.discovered ?? discovered }),
+    onListen: (l) => { ctx.setState('ride'); ctx.layers.noelie.tell(l.id); }, // she talks while the ride goes on
+    stats: () => { const n = lmTotal ?? getLandmarks().length; return n ? t('menu.count', { n: lmFound, total: n }) : ''; },
     onTeleport: (d) => {
       const s = d.spawn || d;
       const g = window.__game;
       if (g?.teleport) g.teleport(s.x, s.z, s.heading ?? d.heading ?? 0);
       else { ctx.player?.teleport?.(s.x, s.z, s.heading ?? 0); ctx.setState('ride'); }
       tracker?.reset?.();
-      toast(`${d.name || 'Dock'}`, 2200);
+      toast(d.name, 2200);
     },
   });
 
@@ -122,11 +118,11 @@ export function createHud(ctx) {
   // ---------------------------------------------------------------- transient messages
   function toast(text, ms = 3000) {
     if (!text) return;
-    const t = h('div.toast', h('i'), h('span', String(text)));
-    toasts.appendChild(t);
+    const el = h('div.toast', h('i'), h('span', String(text)));
+    toasts.appendChild(el);
     while (toasts.children.length > 3) toasts.firstChild.remove();
-    requestAnimationFrame(() => t.classList.add('is-in'));
-    setTimeout(() => { t.classList.remove('is-in'); t.classList.add('is-out'); setTimeout(() => t.remove(), 400); }, Math.max(800, ms));
+    requestAnimationFrame(() => el.classList.add('is-in'));
+    setTimeout(() => { el.classList.remove('is-in'); el.classList.add('is-out'); setTimeout(() => el.remove(), 400); }, Math.max(800, ms));
   }
 
   let capTimer = 0;
@@ -141,12 +137,14 @@ export function createHud(ctx) {
     capTimer = setTimeout(() => caption.classList.remove('is-in'), Math.max(1200, ms));
   }
 
-  let cardTimer = 0;
+  let cardTimer = 0, paintCard = () => {};
   function showLandmark(lm, n, total) {
-    card.replaceChildren(
-      h('div.card-eyebrow', 'Landmark', n && total ? h('span', `${n} / ${total}`) : null),
-      h('div.card-name', lm.name || 'Landmark'),
-      lm.blurb ? h('div.card-blurb', lm.blurb) : null);
+    const silent = !tellsItself(ctx.layers?.noelie, lm.id); // else she tells it herself
+    paintCard = () => card.replaceChildren(
+      h('div.card-eyebrow', t('story'), n && total ? h('span', `${n} / ${total}`) : null),
+      h('div.card-name', lm.name),
+      silent && blurb(lm) ? h('div.card-blurb', blurb(lm)) : '');
+    paintCard();
     card.classList.remove('is-in');
     void card.offsetWidth;
     card.classList.add('is-in');
@@ -168,14 +166,11 @@ export function createHud(ctx) {
     events.on('toast', (e) => toast(e?.text, e?.ms)),
     events.on('caption', (e) => showCaption(e)),
     events.on('player:splash', () => showSplash()),
-    events.on('dock:enter', (e) => { setText(promptName, e?.dock?.name || 'this dock'); prompt.classList.add('is-in'); }),
-    events.on('dock:leave', () => prompt.classList.remove('is-in')),
+    events.on('dock:enter', (e) => { setText(promptName, e?.dock?.name ?? ''); atDock = dirtyText = true; }),
+    events.on('dock:leave', () => { atDock = false; dirtyText = true; }),
     events.on('dock:checkin', (e) => {
       if (e?.dock) visited.add(idOf(e.dock));
-      if (Number.isFinite(e?.visited)) dockVisited = e.visited; else dockVisited = visited.size;
-      if (Number.isFinite(e?.total)) dockTotal = e.total;
-      prompt.classList.remove('is-in');
-      bump(dockCount);
+      atDock = false;
       dirtyText = true;
     }),
     events.on('landmark:near', (e) => {
@@ -190,6 +185,7 @@ export function createHud(ctx) {
       dirtyText = true;
     }),
     events.on('state', (e) => onState(e?.to)),
+    onLang(() => { dirtyText = true; paintCard(); }),
   ];
   function bump(el) { el.classList.remove('is-bump'); void el.offsetWidth; el.classList.add('is-bump'); }
 
@@ -211,7 +207,7 @@ export function createHud(ctx) {
   function toggleFullscreen() {
     const d = document;
     if (d.fullscreenElement) d.exitFullscreen?.().catch(() => {});
-    else d.documentElement.requestFullscreen?.().catch(() => toast('Fullscreen not available here'));
+    else d.documentElement.requestFullscreen?.().catch(() => toast(t('hud.nofull')));
   }
 
   // ---------------------------------------------------------------- state
@@ -223,13 +219,14 @@ export function createHud(ctx) {
       keysHintUntil = ctx.time + 12;
       if (!goalShown) {
         goalShown = true;
-        setTimeout(() => toast('Ride up to the Cathédrale — 156 m above the lake', 6500), 1200);
+        setTimeout(() => toast(firstMessage(getLandmarks().length, ctx.layers?.noelie), 6500), 1200);
       }
     }
     if (s !== 'flyover') caption.classList.remove('is-in');
     dirtyText = true; mapAcc = 1;
   }
   let keysHintUntil = Infinity;
+  let atDock = false;
   let goalShown = false;
   let rects = [], rectsAt = -1e9;
   let textAcc = 1, mapAcc = 1, dirtyText = true;
@@ -262,24 +259,20 @@ export function createHud(ctx) {
     const c = compassFromHeading(st.heading);
     setText(heading, `${c.cardinal}  ${c.deg}°`);
 
-    // counters — seeded from the layers' persisted state (docks: d.visited flags; landmarks:
-    // ctx.layers.landmarks.discovered Set), so a reload shows the stored progress before any event.
-    const docks = getDocks();
-    const persisted = docks.reduce((n, d) => n + (d.visited === true ? 1 : 0), 0);
-    if (persisted > dockVisited) dockVisited = persisted;
+    // counter — seeded from the layer's persisted state (ctx.layers.landmarks.discovered Set), so a
+    // reload shows the stored progress before any event.
     const lmSet = ctx.layers?.landmarks?.discovered;
     if (lmSet && typeof lmSet.forEach === 'function') {
       lmSet.forEach((id) => discovered.add(String(id)));
       if (lmSet.size > lmFound) lmFound = lmSet.size;
     }
-    const dTot = dockTotal ?? (docks.length || null);
-    toggle(dockCount, 'is-hidden', !dTot);
-    if (dTot) { setText(dockNum, String(dockVisited)); setText(dockOf, `/${dTot}`); }
     const lms = getLandmarks();
     const lTot = lmTotal ?? (lms.length || null);
     toggle(lmCount, 'is-hidden', !lTot);
     if (lTot) { setText(lmNum, String(lmFound)); setText(lmOf, `/${lTot}`); }
-    toggle(keysHint, 'is-in', ctx.time < keysHintUntil && !prompt.classList.contains('is-in'));
+    const free = !ctx.layers?.noelie?.greeting?.(); // while she asks for the bell, no other key
+    toggle(prompt, 'is-in', atDock && free);
+    toggle(keysHint, 'is-in', ctx.time < keysHintUntil && !atDock && free);
   }
 
   const hud = {
@@ -308,7 +301,7 @@ export function createHud(ctx) {
       rectsAt = now;
       rects = [];
       if (hidden) return rects;
-      for (const el of [street, dockCount, lmCount, speed, minimap.el, card, toasts, prompt, keysHint, caption, skip]) {
+      for (const el of [street, lmCount, speed, minimap.el, card, toasts, prompt, keysHint, caption, skip]) {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;
         const cs = getComputedStyle(el);
@@ -320,7 +313,7 @@ export function createHud(ctx) {
     },
     setVisible(v) { hidden = !v; applyHidden(); },
     stats() {
-      return { street: lastStreet ?? null, grade: Math.round(grade), docks: [dockVisited, dockTotal ?? getDocks().length],
+      return { street: lastStreet ?? null, grade: Math.round(grade), docks: [getDocks().filter((d) => d.visited === true).length, getDocks().length],
         landmarks: [lmFound, lmTotal ?? getLandmarks().length], mapLarge: minimap.large, streetIndex: streets?.size ?? 0 };
     },
     minimap, help, menu,

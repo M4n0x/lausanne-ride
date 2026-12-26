@@ -6,6 +6,7 @@
 //   idx.candidates(x, z, { radius, y })             // → [{ name, kind, dist }] best per name, nearest first
 //   const tracker = createStreetTracker(idx);       // adds hysteresis so the label doesn't flicker at junctions
 //   tracker.update(x, z, y)                         // → name | null
+import { t } from '../lang/index.js';
 
 const SKIP_KINDS = new Set(['elevator', 'platform', 'corridor', 'bus_stop', 'proposed', 'construction']);
 
@@ -162,7 +163,7 @@ export function placeFallback(x, z, { index, landmarks = [], docks = [], radius 
     for (const p of list || []) {
       if (!p || !p.name || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
       const d = Math.hypot(p.x - x, p.z - z);
-      if (d <= radius && (!best || d < best.dist)) best = { name: p.name, label: `Near ${p.name}`, kind, dist: d };
+      if (d <= radius && (!best || d < best.dist)) best = { name: p.name, label: t('near', { name: p.name }), kind, dist: d };
     }
   }
   return best;

@@ -1,54 +1,60 @@
 // Pause menu (shown while ctx.state === 'paused'; main.js toggles it with Esc) and the help overlay (KeyH).
 // Owner: hud agent.
-import { h, key } from './dom.js';
+import { h, key, live, tr } from './dom.js';
+import { t, onLang } from '../lang/index.js';
+import { langSwitch } from './lang-switch.js';
 import { ATTRIBUTION, collectSources } from './credits.js';
 import { compassFromHeading, formatDistance, progressLabel } from './format.js';
+import { storyList, listWords, canListen } from './stories.js';
 
 export const CONTROLS = [
-  ['Riding', [
-    [['W', '↑'], 'Pedal'],
-    [['S', '↓'], 'Brake, then walk back'],
-    [['A', '←'], 'Steer left'],
-    [['D', '→'], 'Steer right'],
-    [['Shift'], 'E-assist — hold for a push uphill'],
-    [['Space'], 'Brake'],
-    [['R'], 'Back to the last safe spot'],
+  ['ctl.riding', [
+    [['W', '↑'], 'ctl.pedal'],
+    [['S', '↓'], 'ctl.back'],
+    [['A', '←'], 'ctl.left'],
+    [['D', '→'], 'ctl.right'],
+    [['Shift'], 'ctl.assist'],
+    [['Space'], 'ctl.brake'],
+    [['R'], 'ctl.respawn'],
   ]],
-  ['Around town', [
-    [['E'], 'Check in at a bike dock'],
-    [['B'], 'Ring the bell: Noélie answers'],
-    [['T'], 'Ask Noélie the way'],
-    [['C'], 'Camera: chase, first person, cinematic'],
-    [['Space'], 'Skip the intro flight'],
+  ['ctl.town', [
+    [['E'], 'ctl.checkin'],
+    [['B'], 'ctl.bell'],
+    [['T'], 'ctl.ask'],
+    [['C'], 'ctl.camera'],
+    [['Space'], 'ctl.skip'],
   ]],
-  ['Interface', [
-    [['M'], 'Map: small / large'],
-    [['H'], 'This help'],
-    [['N'], 'Sound on / off'],
-    [['F'], 'Fullscreen'],
-    [['Esc'], 'Pause menu'],
+  ['ctl.screen', [
+    [['M'], 'ctl.map'],
+    [['H'], 'ctl.help'],
+    [['N'], 'ctl.sound'],
+    [['F'], 'ctl.full'],
+    [['Esc'], 'ctl.menu'],
   ]],
 ];
 
 function controlsGrid() {
   return h('div.ctl', CONTROLS.map(([title, rows]) => h('section.ctl-group',
-    h('h3.ctl-title', title),
+    h('h3.ctl-title', t(title)),
     h('dl.ctl-list', rows.map(([keys, what]) => [
-      h('dt', keys.map((k, i) => [i ? h('span.ctl-or', '/') : null, key(k)])),
-      h('dd', what),
+      h('dt', keys.map((k, i) => [i ? h('span.ctl-or', '/') : null, key(k === 'Space' ? t('key.space') : k)])),
+      h('dd', t(what)),
     ])))));
 }
 
 export function createHelp() {
-  const el = h('div.help', { role: 'dialog', 'aria-label': 'Controls', hidden: true },
-    h('div.help-inner',
-      h('header.help-head', h('h2.help-title', 'Controls'), h('div.help-close', key('H'), ' or ', key('Esc'), ' to close')),
+  const el = h('div.help', { role: 'dialog', hidden: true });
+  live(() => {
+    el.setAttribute('aria-label', t('ctl.title'));
+    el.replaceChildren(h('div.help-inner',
+      h('header.help-head', h('h2.help-title', t('ctl.title')), h('div.help-close', key('H'), ` ${t('help.or')} `, key('Esc'), ` ${t('help.close')}`)),
       controlsGrid(),
       h('ol.help-how',
-        h('li', h('b', '01'), h('span', 'Land at a bike dock, then ride anywhere — from Ouchy on the lake up to the cathedral.')),
-        h('li', h('b', '02'), h('span', 'Squares on the map are docks. Roll in and press E to check in at each one.')),
-        h('li', h('b', '03'), h('span', 'Circles are landmarks. Ride close to discover them. Hold Shift when the street gets steep.'))),
-      h('footer.help-foot', '© swisstopo · © OpenStreetMap contributors · Overture Maps Foundation — full credits in the pause menu (Esc).')));
+        h('li', h('b', '01'), h('span', t('help.1'))),
+        h('li', h('b', '02'), h('span', t('help.2'))),
+        h('li', h('b', '03'), h('span', t('help.3')))),
+      h('footer.help-foot', `© swisstopo · © OpenStreetMap contributors · Overture Maps Foundation. ${t('help.credits')}`)));
+  });
   let open = false;
   return {
     el,
@@ -58,14 +64,15 @@ export function createHelp() {
   };
 }
 
-export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
+export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListen, stats }) {
   const items = [
-    { id: 'resume', label: 'Resume' },
-    { id: 'controls', label: 'Controls' },
+    { id: 'resume', label: tr('menu.resume') },
+    { id: 'stories', label: tr('stories') },
     { id: 'noelie', label: 'Noélie' },
-    { id: 'quality', label: 'Quality' },
-    { id: 'teleport', label: 'Ride from a dock' },
-    { id: 'credits', label: 'Credits' },
+    { id: 'controls', label: tr('ctl.title') },
+    { id: 'quality', label: tr('menu.quality') },
+    { id: 'teleport', label: tr('menu.docks') },
+    { id: 'credits', label: tr('menu.credits') },
   ];
   const nav = h('nav.pm-nav');
   const buttons = new Map();
@@ -75,14 +82,20 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
     buttons.set(it.id, b);
     nav.appendChild(b);
   });
-  const foot = h('div.pm-foot');
+  const foot = h('div.pm-foot'), languages = langSwitch();
   const side = h('aside.pm-side',
-    h('div.pm-eyebrow', 'Paused'),
+    h('div.pm-eyebrow', tr('menu.paused')),
     h('h2.pm-title', ctx.config?.title || 'Ça monte'),
-    nav, foot);
+    nav, languages.el, foot);
   const panel = h('section.pm-panel', { hidden: true });
-  const el = h('div.pm', { role: 'dialog', 'aria-label': 'Pause menu', hidden: true }, h('div.pm-dim'), side, panel);
+  const el = h('div.pm', { role: 'dialog', hidden: true }, h('div.pm-dim'), side, panel);
+  live(() => el.setAttribute('aria-label', t('ctl.menu')));
   let current = null;
+  function paintFoot() {
+    const s = stats();
+    foot.replaceChildren(...(s ? [h('div.pm-stats', s)] : []), h('div.pm-keys', key('Esc'), ` ${t('menu.resume')}`)); // a null would be written out
+  }
+  onLang(() => { paintFoot(); if (current) { const id = current; current = null; select(id); } });
 
   function resume() { if (ctx.state === 'paused') ctx.setState('ride'); }
 
@@ -93,7 +106,8 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
     panel.replaceChildren();
     panel.hidden = !current;
     if (!current) return;
-    if (id === 'controls') panel.append(h('h3.pm-ptitle', 'Controls'), controlsGrid());
+    if (id === 'controls') panel.append(h('h3.pm-ptitle', t('ctl.title')), controlsGrid());
+    if (id === 'stories') panel.append(...storiesPanel());
     if (id === 'noelie') panel.append(...noeliePanel());
     if (id === 'quality') panel.append(...qualityPanel());
     if (id === 'teleport') panel.append(...teleportPanel());
@@ -116,16 +130,16 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
   }
   function qualityPanel() {
     const { renderer, quality } = ctx;
-    const warming = h('p.q-note', { role: 'status' });
+    const warming = h('p.q-note', { role: 'status' }), [start, end] = t('q.lightest').split('{code}');
     return [
-      h('h3.pm-ptitle', 'Quality'),
-      seg('Shadows', 'Sun shadows from buildings, trees and you', [[true, 'On'], [false, 'Off']],
+      h('h3.pm-ptitle', t('menu.quality')),
+      seg(t('q.shadows'), t('q.shadows.note'), [[true, t('on')], [false, t('off')]],
         () => !!quality.shadows, (v) => { // every material gets another shader: the picture stands still for a moment
           if (v === !!quality.shadows) return;
           warming.textContent = progressLabel('warmup');
           Promise.resolve(setShadows(ctx, v)).then(() => { warming.textContent = ''; });
         }),
-      seg('Resolution', 'Lower is smoother on laptops', [['full', 'Sharp'], ['fast', 'Fast']],
+      seg(t('q.res'), t('q.res.note'), [['full', t('q.sharp')], ['fast', t('q.fast')]],
         () => (quality.pixelRatio >= Math.min(2, window.devicePixelRatio || 1) && quality.preset !== 'low' && !quality.fastRes ? 'full' : 'fast'),
         (v) => {
           quality.fastRes = v === 'fast';
@@ -136,8 +150,26 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
           ctx.events.emit('quality', { ...quality });
         }),
       warming,
-      h('p.q-note', `Preset: ${quality.preset === 'low' ? 'low' : 'high'}. Start with `, h('code', '?q=low'), ' for the lightest version.'),
+      h('p.q-note', `${t(quality.preset === 'low' ? 'q.low' : 'q.high')} ${start}`, h('code', '?q=low'), end),
     ];
+  }
+
+  // ---------------------------------------------------------------- the stories
+  function storiesPanel() {
+    const { landmarks, discovered } = getStories();
+    const { found, open } = storyList(landmarks, discovered, ctx.player?.state ?? { x: 0, z: 0 });
+    const words = listWords({ found, open }, ctx.layers.noelie);
+    const told = found.map((l) => h('li', canListen(ctx.layers.noelie, l.id)
+      ? h('button.tp-item.sl-item', { type: 'button', 'data-story': l.id, onclick: () => onListen(l) }, h('i.mm-lg-lm.is-found'), h('span.sl-name', l.name), h('span.sl-listen', t('st.listen')))
+      : h('div.tp-item.sl-item', h('i.mm-lg-lm.is-found'), h('span.sl-name', l.name))));
+    const rest = open.map(({ landmark: l, distance, direction }) => h('li',
+      h('div.tp-item.sl-item', h('i.mm-lg-lm'), h('span.sl-name', l.name), h('span.tp-meta', `${formatDistance(distance)} ${direction}`))));
+    return [
+      h('h3.pm-ptitle', t('stories')),
+      h('p.pm-lead', words.lead),
+      told.length ? [h('h4.cr-h', words.found), h('ul.tp-list.sl-found', told)] : null,
+      rest.length ? [h('h4.cr-h', t('st.open')), h('ul.tp-list.sl-open', rest)] : null,
+    ].flat().filter(Boolean);
   }
 
   // ---------------------------------------------------------------- the guide on the radio
@@ -145,10 +177,9 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
     const n = ctx.layers.noelie;
     return [
       h('h3.pm-ptitle', 'Noélie'),
-      h('p.pm-lead', 'Your guide, on the radio from the cathedral’s tower. Ring with B and she answers, press T to ask her the way.'),
-      seg('Language', null, [['fr', 'Français'], ['de', 'Deutsch'], ['en', 'English']], () => n.settings.lang, (lang) => n.set({ lang })),
-      seg('Voice', null, [[true, 'On'], [false, 'Off']], () => n.settings.voice, (voice) => n.set({ voice })),
-      seg('Subtitles', null, [[true, 'On'], [false, 'Off']], () => n.settings.subtitles, (subtitles) => n.set({ subtitles })),
+      h('p.pm-lead', t('her.lead')),
+      seg(t('her.voice'), null, [[true, t('on')], [false, t('off')]], () => n.settings.voice, (voice) => n.set({ voice })),
+      seg(t('her.subtitles'), null, [[true, t('on')], [false, t('off')]], () => n.settings.subtitles, (subtitles) => n.set({ subtitles })),
     ];
   }
 
@@ -163,8 +194,8 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
       return { d, dist, dir };
     }).sort((a, b) => a.dist - b.dist);
     return [
-      h('h3.pm-ptitle', 'Ride from a dock'),
-      h('p.pm-lead', 'Pick a dock and start riding from there.'),
+      h('h3.pm-ptitle', t('menu.docks')),
+      h('p.pm-lead', t('docks.lead')),
       h('ol.tp-list', list.map(({ d, dist, dir }) => h('li', h('button.tp-item', {
         type: 'button', 'data-dock': d.id,
         onclick: () => onTeleport(d),
@@ -174,19 +205,19 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
 
   // ---------------------------------------------------------------- credits
   function creditsPanel() {
-    const sources = h('div.cr-sources', h('p.cr-wait', 'Collecting data sources…'));
+    const sources = h('div.cr-sources', h('p.cr-wait', t('cr.wait')));
     collectSources(ctx).then((list) => {
       sources.replaceChildren();
       if (!list.length) return;
-      sources.append(h('h4.cr-h', 'Data used, layer by layer'),
-        h('dl.cr-layers', list.map(({ layer, lines }) => [h('dt', layer), h('dd', lines.map((l) => h('div', l)))])));
+      sources.append(h('h4.cr-h', t('cr.layers')),
+        h('dl.cr-layers', list.map(({ layer, lines }) => [h('dt', progressLabel(layer)), h('dd', lines.map((l) => h('div', l)))])));
     });
     return [
-      h('h3.pm-ptitle', 'Credits'),
-      h('p.pm-lead', 'Lausanne rebuilt from open data. Thank you to everyone who maps and measures it.'),
-      h('ul.cr-attr', ATTRIBUTION.map((a) => h('li', h('b', a.who), h('span', a.what), h('a', { href: a.url, target: '_blank', rel: 'noopener' }, a.url.replace(/^https?:\/\/(www\.)?/, ''))))),
+      h('h3.pm-ptitle', t('menu.credits')),
+      h('p.pm-lead', t('cr.lead')),
+      h('ul.cr-attr', ATTRIBUTION.map((a) => h('li', h('b', a.who ?? t(`cr.${a.id}.who`)), h('span', t(`cr.${a.id}`)), h('a', { href: a.url, target: '_blank', rel: 'noopener' }, a.url.replace(/^https?:\/\/(www\.)?/, ''))))),
       sources,
-      h('p.cr-small', 'Bike docks are generic stations at former bike-share sites and main squares; no operator is represented. Rendered with three.js.'),
+      h('p.cr-small', t('cr.small')),
     ];
   }
 
@@ -214,9 +245,9 @@ export function createPauseMenu(ctx, { getDocks, onTeleport, stats }) {
       shown = v;
       el.hidden = !v;
       if (v) {
-        const s = stats();
-        foot.replaceChildren(...(s ? [h('div.pm-stats', s)] : []), h('div.pm-keys', key('Esc'), ' Resume')); // a null would be written out
+        paintFoot();
         buttons.get('teleport').hidden = !getDocks().length;
+        buttons.get('stories').hidden = !getStories().landmarks.length;
         buttons.get('noelie').hidden = !ctx.layers.noelie?.settings;
         if (current) select(current); // always reopen on the main list (select() toggles the panel off)
         requestAnimationFrame(() => buttons.get('resume').focus());

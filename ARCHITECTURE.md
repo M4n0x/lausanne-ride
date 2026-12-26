@@ -247,8 +247,8 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   `dock:checkin {dock, visited, total}`, `landmark:near {landmark, discovered, total}`, `player:splash {x,z}`,
   `player:respawn {x,z,reason}`, `toast {text, ms}`, `caption {title, subtitle, ms}` (flyover titles), `bell`,
   `quality {shadows, pixelRatio, preset}` (emitted by the HUD menu when settings change).
-- Game theme: land by the lake at Ouchy (372 m), ride anywhere — the natural goal is the climb to the
-  Cathédrale (528 m): "Ça monte". UI copy is English; place names stay French.
+- Game theme: land by the lake at Ouchy (372 m), ride anywhere, discover the 19 stories in any order: no goal, no score, no
+  timer, no marked route. The climb to the Cathédrale (528 m) gave the name: "Ça monte". Docks are places to start from and are not counted. UI copy is English; place names stay French.
 - URL: `?nohud` hides all HUD UI (clean screenshots); `?noreverse` disables the reversed depth buffer.
 - `ctx.flyover` = the running flyover instance (null after landing) — tools may call `seek(t)` if provided.
 - Camera ceilings: `ctx.cameraCeilings` is an array of functions `(x, z) => number | null`, returning
@@ -331,11 +331,23 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   `src/world/terrain/cover.js` paints them round the camera into two pictures, which the grass blades read too), and draws OSM pitches/tracks from
   `terrain/pitches.json` (clay, tartan, turf, hard court, with line markings).
 
+- Language: one for the whole game, `src/lang/index.js`. `t(key)` gives a text at this moment, `tr(key)` (`ui/dom.js`) a text node that follows every switch
+  (only for what is built once), `setLang` / `onLang`. Texts: `src/lang/{en,fr,de}.js`, same keys; a new text goes into all three (`test/lang.test.js` finds what is
+  missing, unused or still English). Names of places stay French. First choice: `?lang=`, then the last one made (localStorage `ca-monte:lang`), then the browser's.
+  FR DE EN on the loading screen and in the pause menu: `src/ui/lang-switch.js`. Every screen in the real game: `node tools/lang-check.mjs --base <url> --lang fr`.
+  Only in English: the report tool (`?report`) and what the console says.
 - Noélie, the guide on the radio (layer `noelie`): `brain.js` decides what she says and when (pure, `test/noelie.test.js`), `voice.js` plays the
   recordings (plain `<audio>`, one at a time, streamed on demand), `index.js` connects events, key T, subtitles and settings. Data:
   `public/data/noelie/<lang>.json` (seconds and captions) and `<lang>/<id>.mp3`, made by `export_game.py` of the voice project; a line that is missing is
   never said. A story's id is the id of its landmark; a landmark without a story stays silent. Off for the robot, `?cam`, `?orbit` and automation
-  (`navigator.webdriver`) unless `?noelie` is given; `?noelie=off|fr|de|en`. Emits `voice {on}`.
+  (`navigator.webdriver`) unless `?noelie` is given; `?noelie=off|fr|de|en`. She speaks the language of the game. Emits `voice {on}`.
+  Found = in `ctx.layers.landmarks.discovered` (saved). Now and then she hints at a sight not found yet that the rider is about to pass (`HINT` in
+  `brain.js`), and key T points to the nearest one; once all are found, to the cathedral. `brain.pointer` is that sight: `way.js` gives distance and
+  angle, `box.js` decides what the dialog shows (a tile on the right: red = arrow and distance, ink with a book = a story, ink with a bell = ring), the mini-map rings the same sight.
+  At the start she asks for the bell: while `brain.asking`, her question stays with a red bar that names the key (`PRESS` in `box.js`, in her language), and
+  the HUD keeps the dock prompt back until `greeting()` is false. On a first ride (nothing found) she waits longer and then offers the sight next door, once.
+  Layer API: `target()` → landmark or null, `greeting()` = she is still saying hello, `has(id)` = recorded, `tell(id)` = tell a story again. The list of stories in the pause menu:
+  `src/ui/stories.js` (pure, `test/stories.test.js`). In the real game, with sound: `node tools/noelie-ride.mjs --base <url> --lang fr`.
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
 | key | action | owner |
@@ -353,7 +365,7 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
 | N | sound on/off | audio |
 | F | fullscreen | hud |
 | Esc | pause menu | main toggles state 'paused'; hud draws the menu |
-| T | ask Noélie the way | noelie |
+| T | point to the nearest story | noelie |
 | P, V, G, L | only with `?report`: report, fly / ride, go to, list | report (listens first, so what is typed there never reaches the game) |
 Ignore key events when an `<input>`/`<select>` has focus or when `ctx.state` is `paused` (except Esc).
 

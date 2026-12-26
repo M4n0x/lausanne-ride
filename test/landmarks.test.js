@@ -64,3 +64,9 @@ test('tracker: once per visit, cooldown, persistence', () => {
   assert.deepEqual(JSON.parse(store.get(STORAGE_KEY)), ['a']);
   assert.equal(createTracker(lm, { storage, emit }).discovered.has('a'), true);
 });
+
+test('19 sights; the pool is none, not even in saved progress', () => {
+  assert.equal(list.length, 19);
+  const storage = { getItem: () => '["piscine-mon-repos","gare"]', setItem() {} };
+  assert.deepEqual([...createTracker(list, { storage, emit() {} }).discovered], ['gare']);
+});

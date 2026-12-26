@@ -4,6 +4,7 @@
 import { createGraph } from './graph.js';
 import { createEngine } from './engine.js';
 import { createCity } from './cityEngine.js';
+import { t } from '../../lang/index.js';
 
 const STORE = 'ca-monte.sound';
 const EVENTS = ['bell', 'player:splash', 'dock:checkin', 'landmark:near'];
@@ -44,7 +45,7 @@ export default {
       write(enabled);
       if (enabled) unlock();
       else ac?.suspend().catch(() => {});
-      ctx.events.emit('toast', { text: enabled ? 'Sound on' : 'Sound off', ms: 1500 });
+      ctx.events.emit('toast', { text: t(enabled ? 'sound.on' : 'sound.off'), ms: 1500 });
     }
 
     function onKey(e) {

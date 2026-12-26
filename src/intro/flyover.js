@@ -9,6 +9,7 @@
 // Skip: Space / Enter / Escape / click → 1 s ease to the landing pose. Listeners are removed when done.
 import { buildFlyoverPath, crownsFromColliders, crownsFromTrees } from './path.js';
 import { parseTrees, TREES_FILE } from '../world/trees/format.js';
+import { t as words } from '../lang/index.js';
 
 const SKIP_TIME = 1.0;
 const FOCUS_LEAD = 3.0; // s: LOD/imagery focus runs ahead of the camera
@@ -104,7 +105,7 @@ export async function createFlyover(ctx, { landing } = {}) {
   function emitCaptions() {
     while (nextCaption < path.captions.length && t >= path.captions[nextCaption].t) {
       const c = path.captions[nextCaption++];
-      events?.emit?.('caption', { title: c.title, subtitle: c.subtitle, ms: c.ms });
+      events?.emit?.('caption', { title: c.title, subtitle: c.say ? words(c.say) : c.subtitle, ms: c.ms });
     }
   }
 
@@ -113,7 +114,7 @@ export async function createFlyover(ctx, { landing } = {}) {
     const i = path.captions.findIndex((c) => c.final);
     if (i >= nextCaption) {
       const c = path.captions[i];
-      events?.emit?.('caption', { title: c.title, subtitle: c.subtitle, ms: c.ms });
+      events?.emit?.('caption', { title: c.title, subtitle: c.say ? words(c.say) : c.subtitle, ms: c.ms });
       nextCaption = path.captions.length;
     }
   }

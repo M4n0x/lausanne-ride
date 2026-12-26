@@ -1,16 +1,23 @@
 // Noélie, the guide on the radio: she sits in the cathedral's tower and talks to the rider ("Sam"), who answers with the bell.
 // What she says and when: brain.js. Recordings and captions: public/data/noelie/ (made by export_game.py of the voice project).
-// Key T asks her the way. The bell comes as an event from the audio layer. Emits 'voice' { on } while she talks (to duck other sounds).
-// URL: ?noelie=off silences her, ?noelie=fr|de|en picks her language. Off by itself for the robot, fixed cameras and automation
+// Key T asks her for the nearest story: a pointer (arrow and distance) then stands on the right of her words, box.js says when. The bell comes as an event from the audio layer. Emits 'voice' { on } while she talks (to duck other sounds).
+// She speaks the language of the game (src/lang/). URL: ?noelie=off silences her, ?noelie=fr|de|en turns her on, with everything in that language. Off by itself for the robot, fixed cameras and automation
 // (navigator.webdriver) unless ?noelie is given.
 import './noelie.css';
 import { h, setText, toggle, isTyping } from '../../ui/dom.js';
 import { dataUrl } from '../../core/assets.js';
+import { formatDistance } from '../../ui/format.js';
 import { createBrain } from './brain.js';
+import { boxState, PRESS } from './box.js';
+import { wayTo } from './way.js';
 import { createVoice } from './voice.js';
 import { readSettings, writeSettings } from './settings.js';
+import { lang, onLang } from '../../lang/index.js';
 
 const EVENTS = ['bell', 'landmark:near', 'player:splash', 'player:respawn', 'dock:checkin'];
+const svg = (path) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${path}" fill="currentColor"/></svg>`; return t.content.firstChild; };
+const ARROW = 'M20 4 L34 19 H24.5 V36 H15.5 V19 H6 Z', BOOK = 'M18.8 11.5 L4 7.5 V29 L18.8 33 Z M21.2 11.5 L36 7.5 V29 L21.2 33 Z',
+  BELL = 'M20 4a2.4 2.4 0 0 1 2.4 2.6C27.6 7.8 30.5 12 30.5 17.5V25L35 30.5H5L9.5 25V17.5C9.5 12 12.4 7.8 17.6 6.6A2.4 2.4 0 0 1 20 4Z M15.5 32.5H24.5A4.5 4.5 0 0 1 15.5 32.5Z';
 const SILENT = 500; // ms without a frame: the picture is frozen (?report), so she waits too
 
 export default {
@@ -21,8 +28,8 @@ export default {
 
     let storage = null;
     try { storage = window.localStorage; } catch { /* blocked */ }
-    const settings = readSettings({ storage, languages: navigator.languages, param });
-    let brain = null, wanted = 0, loaded = false, spoken = settings.lang, frameAt = 0, talking = false;
+    const settings = readSettings({ storage });
+    let brain = null, wanted = 0, loaded = false, spoken = lang(), frameAt = 0, talking = false;
     const AC = window.AudioContext || window.webkitAudioContext;
     const voice = createVoice({
       createContext: () => (AC ? new AC({ latencyHint: 'playback' }) : null),
@@ -33,29 +40,54 @@ export default {
       },
     });
 
-    async function setLanguage(lang) {
+    async function setLanguage(id) {
       const mine = ++wanted;
       let lines = {};
       try {
-        const r = await fetch(dataUrl(`noelie/${lang}.json`));
+        const r = await fetch(dataUrl(`noelie/${id}.json`));
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         lines = await r.json();
       } catch (err) { console.warn('[noelie] no lines:', err.message); }
       if (mine !== wanted) return;
       brain?.reset();
-      spoken = lang;
+      spoken = id;
       voice.setLines(lines);
       loaded = true;
     }
-    const ready = setLanguage(settings.lang); // the game does not wait for it
+    const ready = setLanguage(lang()); // the game does not wait for it
 
-    const text = h('p', '');
-    const box = h('div.ui-root.noelie', { 'aria-live': 'off' }, h('div.noelie-name', 'Noélie'), text);
+    const text = h('p', ''), name = h('b', ''), arrow = svg(ARROW), far = h('span', ''), before = h('span', ''), after = h('span', '');
+    const box = h('div.ui-root.noelie', { 'aria-live': 'off' }, h('div.noelie-words', h('div.noelie-name', 'Noélie', name), text),
+      h('div.noelie-tile.noelie-way', arrow, far), h('div.noelie-tile.noelie-story', svg(BOOK)), h('div.noelie-tile.noelie-bell', svg(BELL)),
+      h('div.noelie-press', before, h('b', 'B'), after));
     if (!params.has('nohud')) document.body.appendChild(box);
 
-    const start = () => createBrain({ voice, landmarks: ctx.landmarks ?? [], places: ctx.config.places });
+    const start = () => createBrain({ voice, landmarks: ctx.landmarks ?? [], places: ctx.config.places, discovered: ctx.layers.landmarks?.discovered });
     const on = () => settings.voice && ctx.state === 'ride';
-    const offs = EVENTS.map((type) => ctx.events.on(type, (p) => { if (on()) brain?.event(type, p); }));
+    /** The sight the pointer shows, or null. */
+    const target = () => (on() && brain?.pointer ? ctx.landmarks.find((l) => l.id === brain.pointer.id) ?? null : null);
+    function draw(caption) {
+      const goal = target(), question = on() && brain?.asking ? voice.lastWords('hello') : '';
+      const asking = !!question && (!voice.busy || voice.caption() === question); // her last words, then the silence after them
+      const b = boxState({ line: voice.id, caption, starting: settings.subtitles && voice.busy && !caption, asking, question: settings.subtitles ? question : '', target: goal, named: !!brain?.pointer?.named, landmarks: ctx.landmarks ?? [] });
+      const show = !!(b.tile || b.words);
+      if (show) { // else the last picture fades out as it is
+        if (b.words) setText(text, b.words);
+        setText(name, b.name);
+        toggle(box, 'is-solo', !b.words);
+        toggle(box, 'has-way', b.tile === 'way');
+        toggle(box, 'has-story', b.tile === 'story');
+        toggle(box, 'has-bell', b.tile === 'bell');
+        if (b.tile === 'bell') { const [a, z] = PRESS[spoken] ?? PRESS.en; setText(before, a); setText(after, z); }
+        if (b.tile === 'way') {
+          const { distance, angle } = wayTo(ctx.player.renderState ?? ctx.player.state, goal);
+          setText(far, formatDistance(distance));
+          arrow.style.transform = `rotate(${angle.toFixed(2)}rad)`;
+        }
+      }
+      toggle(box, 'is-in', show);
+    }
+    const offs = [onLang(setLanguage), ...EVENTS.map((type) => ctx.events.on(type, (p) => { if (on()) brain?.event(type, p); }))];
     const unlock = () => voice.unlock();
     const onKey = (e) => {
       unlock();
@@ -74,12 +106,10 @@ export default {
     return {
       settings,
       ready,
-      /** From the pause menu: { lang } | { voice } | { subtitles } */
+      /** From the pause menu: { voice } | { subtitles } */
       set(change) {
-        const { lang, ...rest } = change;
-        Object.assign(settings, rest);
+        Object.assign(settings, change);
         if (!settings.voice) { brain?.reset(); voice.stop(); }
-        if (lang && lang !== settings.lang) { settings.lang = lang; setLanguage(lang); }
         writeSettings(storage, settings);
       },
       update(dt) {
@@ -93,12 +123,18 @@ export default {
           brain.update(dt, ctx.player?.state);
         }
         const caption = settings.subtitles && (riding || ctx.state === 'debug') ? voice.caption() : '';
-        if (caption) setText(text, caption);
-        toggle(box, 'is-in', !!caption);
+        draw(caption);
         if (talking !== voice.busy) { talking = voice.busy; ctx.events.emit('voice', { on: talking }); }
       },
+      target,
+      /** She is still saying hello: nothing else should ask for a key (before the first key she can't be heard). */
+      greeting: () => on() && !!brain?.greeting && voice.state() !== 'none',
+      /** Is this line recorded in her language? */
+      has: (id) => voice.has(id),
+      /** Tell a story again, at once (state 'ride'). */
+      tell(id) { if (on() && loaded) (brain ??= start()).event('tell', { id }); },
       say(id) { if (voice.busy) voice.stop(); voice.say(id); }, // for tools
-      stats: () => ({ ...settings, ...(brain?.stats() ?? {}), playing: voice.id, sound: voice.state() }),
+      stats: () => ({ lang: spoken, ...settings, ...(brain?.stats() ?? {}), playing: voice.id, sound: voice.state() }),
       dispose() {
         clearInterval(watch);
         document.removeEventListener('visibilitychange', onAway);

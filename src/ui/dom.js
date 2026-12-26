@@ -1,5 +1,7 @@
 // Tiny DOM helpers for the UI (no framework). Owner: hud agent.
 
+import { t, onLang } from '../lang/index.js';
+
 /** h('div.a.b', {attrs}, ...children) — strings become text nodes (never parsed as HTML). */
 export function h(tag, attrs, ...children) {
   const [name, ...classes] = tag.split('.');
@@ -26,6 +28,16 @@ function append(el, children) {
     if (Array.isArray(c)) append(el, c);
     else el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
   }
+}
+
+/** Do it now and again whenever the language is switched. → stop */
+export function live(fn) { fn(); return onLang(fn); }
+
+/** A text that follows the language: only for what is built once and stays (t() for everything else). */
+export function tr(key, values) {
+  const node = document.createTextNode('');
+  live(() => { node.data = t(key, values); });
+  return node;
 }
 
 /** Set textContent only when it changed (avoids layout churn at 10 Hz). */

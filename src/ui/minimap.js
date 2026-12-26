@@ -1,20 +1,20 @@
 // Minimap: north-up aerial overview (imagery service overview.webp) + player arrow, docks, landmarks.
 // Small = 600 m window centred on the player; large (KeyM) = the whole playable area with labels.
 // Falls back to a line drawing of ctx.roads if the overview image is missing. Owner: hud agent.
-import { h } from './dom.js';
+import { h, tr } from './dom.js';
 import { dataUrl } from '../core/assets.js';
 
 const INK = '#111111', PAPER = '#f6f3ee', RED = '#e3262f';
 const SMALL_SPAN = 600; // metres across in small mode
 
-export function createMinimap(ctx, { getDocks, getLandmarks, isVisited, isDiscovered }) {
+export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited, isDiscovered }) {
   const canvas = h('canvas.mm-canvas');
   const scale = h('div.mm-scale', h('i'), h('span', '100 m'));
   const north = h('div.mm-north', 'N');
   const hint = h('div.mm-hint', h('span.ui-key', 'M'));
   const legend = h('div.mm-legend',
-    h('span', h('i.mm-lg-you'), 'You'), h('span', h('i.mm-lg-dock'), 'Bike dock'),
-    h('span', h('i.mm-lg-lm'), 'Landmark'));
+    h('span', h('i.mm-lg-you'), tr('map.you')), h('span', h('i.mm-lg-dock'), tr('map.dock')),
+    h('span', h('i.mm-lg-lm'), tr('story')));
   const el = h('div.mm', canvas, north, scale, hint, legend);
   const g = canvas.getContext('2d');
 
@@ -139,8 +139,8 @@ export function createMinimap(ctx, { getDocks, getLandmarks, isVisited, isDiscov
       if (done) { g.beginPath(); g.arc(x, y, 1.8, 0, Math.PI * 2); g.fillStyle = PAPER; g.fill(); }
       if (large) labels.push({ x, y, text: shortName(lm.name), done });
     }
-    // Goal: the cathedral, a thin red target ring around its landmark symbol.
-    const goal = ctx.config?.places?.cathedral;
+    // Goal: a thin red target ring around the sight Noélie points to.
+    const goal = getGoal();
     if (goal) {
       const x = sx(goal.x), y = sz(goal.z);
       if (inView(x, y, 16)) {

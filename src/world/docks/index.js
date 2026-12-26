@@ -15,6 +15,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { dockLayout, emptySlots, RANGE, BIKE_LENGTH } from './layout.js';
 import { DOCKS_FILE } from './colliders.js';
 import { castFirst, nearSunLine } from '../sky/casters.js';
+import { t } from '../../lang/index.js';
 
 // Station palette: anthracite powder-coat, deep (not toy) red accents, brushed aluminium.
 const ANTH = 0x33363a, RED = 0x8a1f24, ALU = 0xa9adb1, DARK = 0x1c1e21, TYRE = 0x161617;
@@ -450,9 +451,8 @@ export default {
     const events = ctx.events;
     const checkin = (dock) => {
       if (!dock) return;
-      const total = docks.length;
       if (dock.visited) {
-        events.emit('toast', { text: `${dock.name} — already checked in (${visited.size}/${total})`, ms: 2200 });
+        events.emit('toast', { text: t('checkin.again', { name: dock.name }), ms: 2200 });
         return;
       }
       dock.visited = true;
@@ -460,8 +460,8 @@ export default {
       saveVisited(visited);
       markers.setColorAt(docks.indexOf(dock), cVisited);
       markers.instanceColor.needsUpdate = true;
-      events.emit('dock:checkin', { dock, visited: visited.size, total });
-      events.emit('toast', { text: `Checked in: ${dock.name} · ${visited.size}/${total} docks`, ms: 3000 });
+      events.emit('dock:checkin', { dock, visited: visited.size, total: docks.length });
+      events.emit('toast', { text: t('checkin.done', { name: dock.name }), ms: 3000 });
       events.emit('bell', { source: 'docks' });
     };
     const onKey = (e) => {

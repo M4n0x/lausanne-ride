@@ -90,6 +90,8 @@ export function createVoice({ load, volume = 0.9, createContext }) {
       for (const [s, c] of now.line.c) if (t >= s - 0.05) text = c; else break;
       return text;
     },
+    /** How a line ends: its last caption, or '' */
+    lastWords: (id) => lines[id]?.c.at(-1)[1] ?? '',
     state: () => ac?.state ?? 'none',
     dispose() { now = null; ac?.close?.().catch(() => {}); },
   };

@@ -1,5 +1,7 @@
 // Pure formatting helpers for the HUD (Node-safe, no DOM). Owner: hud agent.
 
+import { t, has } from '../lang/index.js';
+
 const MINUS = '\u2212'; // typographic minus
 const THIN = '\u2009';  // thin space before units / percent (Swiss typesetting)
 
@@ -33,36 +35,27 @@ export function formatAltitude(y) {
   return `${Math.round(y)}${THIN}m`;
 }
 
-const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-
-/** Heading (radians clockwise from north) → { deg 0..359, cardinal 'N'|'NE'|… }. */
+/** Heading (radians clockwise from north) → { deg 0..359, cardinal 'N'|'NE'|… in the language of the game }. */
 export function compassFromHeading(h) {
   const v = Number.isFinite(h) ? h : 0;
   let deg = Math.round(((v * 180) / Math.PI) % 360);
   if (deg < 0) deg += 360;
   if (deg === 360) deg = 0;
-  return { deg, cardinal: CARDINALS[Math.round(deg / 45) % 8] };
+  return { deg, cardinal: t('compass').split(' ')[Math.round(deg / 45) % 8] };
 }
 
 /** Distance: '80 m', '1.2 km'. */
 export function formatDistance(m) {
   if (!Number.isFinite(m)) return '';
   if (m < 950) return `${Math.max(10, Math.round(m / 10) * 10)}${THIN}m`;
-  return `${(m / 1000).toFixed(1)}${THIN}km`;
+  return `${(m / 1000).toFixed(1).replace('.', t('decimal'))}${THIN}km`;
 }
 
-/** Nice label for a loading-progress key ('layer:buildings' / 'buildings' / 'Terrain'). */
-const LABELS = {
-  heightfield: 'Terrain', terrain: 'Terrain and aerial imagery', imagery: 'Aerial imagery',
-  buildings: 'Buildings', roads: 'Streets and bridges', trees: 'Trees', water: 'The lake',
-  docks: 'Bike docks', sky: 'Sky and light', horizon: 'The Alps', props: 'Street furniture',
-  landmarks: 'Landmarks', audio: 'Sound', flyover: 'Flight path',
-  warmup: 'Warming up the graphics',
-};
+/** Nice label for a loading-progress key ('layer:buildings' / 'buildings' / 'Terrain'). Quarters keep their names. */
+const PLACES = { 'hero-ouchy': 'Ouchy', 'hero-gare': 'Gare', 'hero-stfrancois': 'Saint-François', 'hero-palud': 'Palud', 'hero-flon': 'Flon', galerie: 'Galerie Saint-François', noelie: 'Noélie' };
 export function progressLabel(raw) {
   if (!raw) return '';
-  const key = String(raw).replace(/^layer:/, '');
-  const lk = key.toLowerCase();
-  if (LABELS[lk]) return LABELS[lk];
-  return key.charAt(0).toUpperCase() + key.slice(1);
+  const key = String(raw).replace(/^layer:/, ''), id = key.toLowerCase();
+  if (has(`load.${id}`)) return t(`load.${id}`);
+  return PLACES[id] ?? key.charAt(0).toUpperCase() + key.slice(1);
 }

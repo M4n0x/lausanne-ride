@@ -226,22 +226,6 @@
    "source": "osm:way/46787956"
   },
   {
-   "id": "piscine-mon-repos",
-   "name": "Piscine de Mon-Repos",
-   "x": 510.2,
-   "z": -617.7,
-   "y": 511.6,
-   "radius": 60,
-   "anchor": [
-    521.2,
-    527.5,
-    -589.1
-   ],
-   "clear": 61,
-   "blurb": "The indoor swimming pool of the city, opened in 1972: a glass hall beside the park.",
-   "source": "osm:way/44423526"
-  },
-  {
    "id": "plateforme-10",
    "name": "Plateforme 10",
    "x": -730.7,
