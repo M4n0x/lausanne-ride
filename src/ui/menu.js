@@ -87,7 +87,7 @@ export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListe
   const foot = h('div.pm-foot'), languages = langSwitch();
   const side = h('aside.pm-side',
     h('div.pm-eyebrow', tr('menu.paused')),
-    h('h2.pm-title', ctx.config?.title || 'Ça monte'),
+    h('h2.pm-title', ctx.config?.title || 'Lausanne Ride'),
     nav, languages.el, foot);
   const panel = h('section.pm-panel', { hidden: true });
   const el = h('div.pm', { role: 'dialog', hidden: true }, h('div.pm-dim'), side, panel);

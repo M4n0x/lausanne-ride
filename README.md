@@ -1,4 +1,4 @@
-# Ça monte — Lausanne à vélo
+# Lausanne Ride — Ça monte
 
 Ride a bike around Lausanne in your browser. The game opens with a flyover from Lake Geneva, up over
 Ouchy, the Gare and the Flon to the cathedral. Then it lands you on a bike by the lake at Ouchy, and

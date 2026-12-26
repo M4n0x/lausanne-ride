@@ -7,8 +7,8 @@
 //   direction = (sin h, 0, -cos h);  a model facing -z gets rotation.y = -h.
 
 export const CONFIG = Object.freeze({
-  title: 'Ça monte',
-  subtitle: 'Lausanne à vélo',
+  title: 'Lausanne Ride',
+  subtitle: 'Ça monte',
 
   // Full-detail playable area in LV95 (EPSG:2056) metres.
   lv95: Object.freeze({ eMin: 2537000, eMax: 2539500, nMin: 1150250, nMax: 1153250 }),

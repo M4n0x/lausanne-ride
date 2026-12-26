@@ -1,4 +1,4 @@
-# Ça monte — architecture & contracts
+# Lausanne Ride — architecture & contracts
 
 Browser game: fly over Lausanne, land on a bike, ride anywhere from Ouchy and the lake up through
 the Flon to the old town and the cathedral. Three.js, static site, desktop + keyboard first.
@@ -256,7 +256,7 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   `player:respawn {x,z,reason}`, `toast {text, ms}`, `caption {title, subtitle, ms}` (flyover titles), `bell`,
   `quality {shadows, pixelRatio, preset}` (emitted by the HUD menu when settings change).
 - Game theme: land by the lake at Ouchy (372 m), ride anywhere, discover the 19 stories in any order: no goal, no score, no
-  timer, no marked route. The climb to the Cathédrale (528 m) gave the name: "Ça monte". Docks are places to start from and are not counted. UI copy is English; place names stay French.
+  timer, no marked route. The climb to the Cathédrale (528 m) gave the tagline: "Ça monte". Docks are places to start from and are not counted. UI copy is English; place names stay French.
 - URL: `?nohud` hides all HUD UI (clean screenshots); `?noreverse` disables the reversed depth buffer.
 - `ctx.flyover` = the running flyover instance (null after landing) — tools may call `seek(t)` if provided.
 - Camera ceilings: `ctx.cameraCeilings` is an array of functions `(x, z) => number | null`, returning

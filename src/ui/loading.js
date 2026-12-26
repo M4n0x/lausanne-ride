@@ -45,8 +45,8 @@ const LIFT_DELAY = 350; // ms, the delay of ld-lift in loading.css
 const reduced = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function createLoadingScreen(ctx) {
-  const title = ctx?.config?.title || 'Ça monte';
-  const subtitle = ctx?.config?.subtitle || 'Lausanne à vélo';
+  const title = ctx?.config?.title || 'Lausanne Ride';
+  const subtitle = ctx?.config?.subtitle || 'Ça monte';
   const line = PROFILE.map(([k, m]) => `${px(k).toFixed(1)},${py(m).toFixed(1)}`).join(' ');
   const area = `0,300 ${line} 1000,300`;
   const grid = [400, 450, 500].map((m) => `<div class="ld-gridline" style="top:${(py(m) / 3).toFixed(2)}%"><span>${m}</span></div>`).join('');

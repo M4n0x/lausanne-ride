@@ -1,4 +1,4 @@
-// Ça monte — bootstrap, game state machine and render loop. Owner: orchestrator.
+// Lausanne Ride — bootstrap, game state machine and render loop. Owner: orchestrator.
 // URL parameters (handy for agents/tools):
 //   ?layers=terrain,roads   load only these world layers (default: all)
 //   ?skipIntro              no flyover, start riding immediately
@@ -75,7 +75,7 @@ function showProblem(...lines) {
   document.getElementById('nogl')?.remove();
   const box = document.createElement('div');
   box.id = 'nogl';
-  box.innerHTML = `<h1>Ça monte</h1>${lines.map((l) => `<p>${l}</p>`).join('')}`;
+  box.innerHTML = `<h1>Lausanne Ride</h1>${lines.map((l) => `<p>${l}</p>`).join('')}`;
   document.body.appendChild(box);
 }
 let renderer;
