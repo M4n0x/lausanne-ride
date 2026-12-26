@@ -1,0 +1,9 @@
+/* ?fly: the keys, while one is in the air */
+.air {
+  position: fixed; z-index: 30; left: 50%; bottom: clamp(16px, 1.9vw, 36px); transform: translateX(-50%);
+  display: none; gap: 1.3em; padding: .5em .8em; white-space: nowrap; pointer-events: none;
+  background: var(--ui-paper); font-size: clamp(12px, 0.5vw + 6.5px, 17px); line-height: 1.25;
+}
+.air.is-in { display: flex; }
+.air-k { display: inline-flex; align-items: center; gap: .3em; }
+.air-k .ui-key:last-of-type { margin-right: .25em; }

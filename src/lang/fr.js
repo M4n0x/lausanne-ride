@@ -13,6 +13,7 @@ export default {
   'load.flyover': 'Le plan de vol', 'load.warmup': 'Préparation de l’image',
 
   'fly.ouchy': 'Le château et le port', 'fly.avenue': '+75 m jusqu’à la gare', 'fly.land': '↑ / W pour pédaler', 'fly.skip': 'Passer l’intro',
+  'air.up': 'V : décoller', 'air.move': 'Voler', 'air.height': 'Monter, descendre', 'air.fast': 'Vite', 'air.land': 'Retour au vélo', 'air.nowhere': 'Pas de rue par ici', // src/ui/fly/index.js
 
   'hud.altitude': 'Altitude', 'hud.grade': 'Pente', 'hud.assist': 'Assist.', 'hud.help': 'Aide', 'hud.map': 'Carte', 'hud.menu': 'Menu',
   'hud.nofull': 'Plein écran impossible ici', 'map.you': 'Vous', 'map.dock': 'Station de vélos', 'story': 'Histoire', 'stories': 'Histoires', 'near': 'Vers {name}',

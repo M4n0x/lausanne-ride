@@ -8,8 +8,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { applyPatch, newReport, parseId } from '../src/ui/report/format.js';
-import { glide } from '../src/ui/report/fly.js';
-import { findPlaces, placeList, rideSpot, wayAt } from '../src/ui/report/places.js';
+import { glide } from '../src/ui/fly/flight.js';
+import { rideSpot, wayAt } from '../src/ui/fly/street.js';
+import { findPlaces, placeList } from '../src/ui/report/places.js';
 import { openStore } from '../tools/notes-store.mjs';
 import { buildOf, startExploreServer } from '../tools/explore-server.mjs';
 

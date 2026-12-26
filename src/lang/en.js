@@ -14,6 +14,7 @@ export default {
   'load.flyover': 'Flight path', 'load.warmup': 'Warming up the graphics',
 
   'fly.ouchy': 'Château & harbour', 'fly.avenue': '+75 m up to the station', 'fly.land': '↑ / W to pedal', 'fly.skip': 'Skip intro',
+  'air.up': 'V: take off', 'air.move': 'Fly', 'air.height': 'Up, down', 'air.fast': 'Fast', 'air.land': 'Back on the bike', 'air.nowhere': 'No street near here', // src/ui/fly/index.js
 
   'hud.altitude': 'Altitude', 'hud.grade': 'Grade', 'hud.assist': 'Assist', 'hud.help': 'Help', 'hud.map': 'Map', 'hud.menu': 'Menu',
   'hud.nofull': 'Fullscreen not available here', 'map.you': 'You', 'map.dock': 'Bike station', 'story': 'Story', 'stories': 'Stories', 'near': 'Near {name}',

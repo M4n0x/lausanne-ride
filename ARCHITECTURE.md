@@ -421,9 +421,10 @@ What the user marks lands in `reports/notes/<id>/`: `report.json`, `view.jpg`, `
   `hit` = layer, object, street, `way` with `s` / `t`, `off` (m beyond the kerb), building, wall, prop, shop: numbers are places in the lists of the data files.
 - Agents: `node tools/notes.mjs list --status open [--near x,z,r]`, `show 12`, `set 12 working|check|declined "what was done" --by <name>`,
   `add --by <name> --cam x,y,z,tx,ty,tz --text "…"`. `check` = fixed in the build that is served; only the user sets `done`.
-- `src/ui/report/` is loaded by main.js only with `?report`. That mode skips the intro and keeps the JS copies of the geometry (as `?keep`): the ray that
+- `src/ui/report/` is loaded by main.js only with `?report`, and only in `npm run dev` and `npm run explore` (`vite build --mode explore`): the public build
+  leaves it out (`test/public-build.test.js`). That mode skips the intro and keeps the JS copies of the geometry (as `?keep`): the ray that
   names what was hit needs them. Frame loop: `report.update(dt)` before the layers; nothing is drawn while `report.frozen`.
-- Where the API is missing (the public site) reports stay in the browser (IndexedDB) and can be downloaded in the same format.
+- Where the API is missing (`npm run dev`) reports stay in the browser (IndexedDB) and can be downloaded in the same format.
 
 ## 6. Shared data formats (other agents consume these — keep them stable)
 

@@ -1,21 +1,21 @@
-// Explore and report (?report): ride or fly, press P where something looks wrong, draw, type, Enter. Loaded by main.js only with ?report.
+// Explore and report (?report): ride or fly, press P where something looks wrong, draw, type, Enter. Loaded by main.js only with ?report,
+// in `npm run dev` and `npm run explore`: the public build leaves this folder out (test/public-build.test.js).
 //   P report   V fly / ride   G go to   L list
 // createReport(ctx, game) → { update(dt), frozen }: main.js calls update() before every frame and draws nothing while `frozen`.
 import '../base.css';
 import './report.css';
-import '../hud.js'; // nothing of it: the helpers both use then stay in the hud's own file, and the game without ?report loads what it did before
 import { h, isTyping, key, setText, toggle } from '../dom.js';
 import { QUARTERS } from '../street-index.js';
 import { MAX } from './format.js';
 import { openReports } from './store.js';
 import { createProbe } from './probe.js';
-import { createFly } from './fly.js';
+import { createAir } from '../fly/index.js';
 import { createCompose } from './compose.js';
 import { createGoto } from './goto.js';
 import { createPins } from './pins.js';
 import { createList } from './list.js';
-import { HOUSES, addressList, beforeDoor, placeList, rideSpot, wayAt } from './places.js';
-
+import { HOUSES, addressList, beforeDoor, placeList } from './places.js';
+import { wayAt } from '../fly/street.js';
 
 const WHERE = 'ca-report-where'; // where one was, for the reload after a new build
 
@@ -49,23 +49,7 @@ export async function createReport(ctx, game) {
   }
 
   // ---------------------------------------------------------------- ride and fly
-  const fly = createFly(ctx, { typing: isTyping });
-  function toFly({ lock = true } = {}) {
-    if (fly.on) return;
-    ctx.player?.setActive?.(false);
-    fly.start();
-    ctx.setState('debug');
-    if (lock) fly.lock();
-    bar();
-  }
-  function toRide(x = camera.position.x, z = camera.position.z, yaw = fly.yaw) {
-    const solid = (px, pz) => !!collision?.insideSolid?.(px, pz, hf.getHeight(px, pz));
-    const s = ctx.roads?.ways && rideSpot(ctx.roads.ways, x, z, yaw, { blocked: solid, bounds });
-    if (!s) { toast('No street near here'); return; }
-    fly.stop();
-    game.teleport(s.x, s.z, s.heading);
-    bar();
-  }
+  const { fly, up: toFly, down: toRide } = createAir(ctx, game, { changed: () => bar(), nowhere: () => toast('No street near here') });
   function goThere(r) {
     toFly({ lock: false });
     const [x, y, z, tx, ty, tz] = r.cam;
@@ -137,7 +121,6 @@ export async function createReport(ctx, game) {
     act();
   }, true);
   window.addEventListener('resize', () => { if (frozen) { game.renderOnce(); compose.redraw(); } });
-  ctx.events.on('state', ({ to }) => { if (to === 'ride' && fly.on) { fly.stop(); bar(); } }); // the menu put the rider somewhere
 
   // ---------------------------------------------------------------- back where one was after a reload
   const params = new URLSearchParams(location.search);

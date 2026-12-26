@@ -11,7 +11,7 @@ const newest = (p) => { const st = fs.statSync(p); return st.isDirectory() ? Mat
 const built = fs.statSync(path.join(dist, 'build.json'), { throwIfNoEntry: false })?.mtimeMs ?? 0;
 if (['src', 'public', 'index.html', 'vite.config.js'].some((p) => newest(path.join(root, p)) > built)) {
   console.log('Building the game…');
-  execFileSync(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
+  execFileSync(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build', '--mode', 'explore', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
   let commit = '';
   try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } catch { /* not a git copy */ }
   fs.writeFileSync(path.join(dist, 'build.json'), JSON.stringify({ commit }) + '\n');

@@ -13,6 +13,7 @@ export default {
   'load.flyover': 'Flugroute', 'load.warmup': 'Die Grafik wird vorbereitet',
 
   'fly.ouchy': 'Schloss und Hafen', 'fly.avenue': '+75 m bis zum Bahnhof', 'fly.land': '↑ / W zum Treten', 'fly.skip': 'Intro überspringen',
+  'air.up': 'V: abheben', 'air.move': 'Fliegen', 'air.height': 'Hoch, runter', 'air.fast': 'Schnell', 'air.land': 'Zurück aufs Velo', 'air.nowhere': 'Keine Strasse in der Nähe', // src/ui/fly/index.js
 
   'hud.altitude': 'Höhe', 'hud.grade': 'Steigung', 'hud.assist': 'Antrieb', 'hud.help': 'Hilfe', 'hud.map': 'Karte', 'hud.menu': 'Menü',
   'hud.nofull': 'Vollbild ist hier nicht möglich', 'map.you': 'Sie', 'map.dock': 'Velostation', 'story': 'Geschichte', 'stories': 'Geschichten', 'near': 'Nahe {name}',

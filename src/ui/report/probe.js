@@ -1,5 +1,5 @@
 // What is at a point of the picture: a ray against everything drawn, then the names and numbers the data files have for that place.
-import { wayAt } from './places.js';
+import { wayAt } from '../fly/street.js';
 import { parseProps } from '../../world/props/format.js';
 import { unpackWalls, WALLS_FILE } from '../../world/walls/format.js';
 import { quarterAt } from '../street-index.js';

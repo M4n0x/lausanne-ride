@@ -17,7 +17,7 @@ export function glide(world, x0, y0, z0, x, y, z) {
   return hill ? y : Math.max(y, g + OVER);
 }
 
-export function createFly(ctx, { typing }) {
+export function createFlight(ctx, { typing }) {
   const { camera, collision, heightfield: hf, renderer } = ctx, canvas = renderer.domElement;
   const down = new Set(), v = { x: 0, y: 0, z: 0 };
   let on = false, speed = 14, yaw = 0, pitch = 0, drag = null;

@@ -4,11 +4,13 @@ import { defineConfig } from 'vite';
 
 // What only the pipeline, the tools and the tests read (public/data): it stays in the project, not in the copy that goes online.
 const NOT_LOADED = ['grass/mask.bin.gz', 'walls/walls.json.gz', 'terrain/doorpaths.json.gz', 'imagery/overview.json', 'roads/busstops.json', 'materials/road-ashlar/orm.webp'];
-let data = '';
+// The report tool (src/ui/report/) and its list of addresses are in `vite build --mode explore` only, never in the public build.
+const REPORT_ONLY = ['buildings/addresses.json.gz'];
+let data = '', out = [];
 const leaveOut = {
   name: 'leave-out', apply: 'build',
-  configResolved(c) { data = path.resolve(c.root, c.build.outDir, 'data'); },
-  closeBundle() { for (const f of NOT_LOADED) fs.rmSync(path.join(data, f), { force: true }); },
+  configResolved(c) { data = path.resolve(c.root, c.build.outDir, 'data'); out = c.mode === 'production' ? [...NOT_LOADED, ...REPORT_ONLY] : NOT_LOADED; },
+  closeBundle() { for (const f of out) fs.rmSync(path.join(data, f), { force: true }); },
 };
 
 // base './' so the build works under any sub-path (GitHub Pages: /<repo>/).

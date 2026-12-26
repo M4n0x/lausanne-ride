@@ -1,4 +1,4 @@
-// Where reports live: on disk through tools/explore-server.mjs (/__reports), or in this browser where that is missing (the public site).
+// Where reports live: on disk through tools/explore-server.mjs (/__reports), or in this browser where that is missing (npm run dev).
 import { IMAGES, applyPatch, folderName, newReport } from './format.js';
 
 const API = '/__reports', POLL = 4000; // ms: a change made on disk shows within five seconds

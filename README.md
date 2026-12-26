@@ -146,8 +146,7 @@ git-ignored `data-raw/`. Each pipeline folder has a README.
 `npm run explore` opens the game with a way to say "this is wrong": **P** stops the picture (click the spot, drag to draw, type a
 note, Enter), **V** switches between riding and flying, **G** goes to a street or place, **L** lists what was reported.
 Reports are folders in `reports/notes/` on your computer; `node tools/notes.mjs list` prints them, and marks them as fixed
-so that they come up under "To check" in the game. On the public site `?report` works too: there the reports stay in the browser
-and can be downloaded.
+so that they come up under "To check" in the game. It is a tool for building the town: the public site does not have it.
 
 ## Data sources and licences
 
