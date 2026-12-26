@@ -61,12 +61,6 @@ export function stationTasks(B, D, env, lod = 'near', out = {}) {
   T.push(() => { out.ceilings = marquee(ctx); out.hallSigns = ctx.hallSigns; });
   return T;
 }
-/** Everything at once → { ceilings, G, hallSigns }. */
-export function buildStation(B, D, env, lod = 'near') {
-  const out = {};
-  for (const t of stationTasks(B, D, env, lod, out)) t();
-  return out;
-}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // wings

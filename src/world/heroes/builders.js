@@ -44,14 +44,6 @@ goldD: '#9c7a32',
 };
 const FOUNTAIN_HEADING = 1.4 + Math.PI; // Justice looks west, to the town hall (w19: see justice.js; she stood the wrong way round)
 
-/** Fountain base height: same rule as the props layer (highest ground under the basin, at most +0.3). */
-export function fountainBase(f, hf) {
-  let y = hf.getHeight(f.x, f.z);
-  const r = f.r;
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) y = Math.max(y, Math.min(y + 0.3, hf.getHeight(f.x + dx * r, f.z + dz * r)));
-  return y;
-}
-
 /** Thin square rod from a to b (half thickness r). */
 function rod(B, a, b, r, col) {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1;

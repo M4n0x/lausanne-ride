@@ -14,10 +14,10 @@ import { structureSteps } from './structures.js';
 import { buildWires } from './wires.js';
 import { trainSteps } from './trains.js';
 import {
-  createRailUniforms, createBallastMaterial, createRailMaterial, createSleeperMaterial, createStructMaterial, createWireMaterial,
+  createRailUniforms, createBallastMaterial, createRailMaterial, createSleeperMaterial, createStructMaterial, createWireMaterial, RAIL_FAR,
 } from './materials.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
-import { tileSteps } from '../../core/tiles.js';
+import { cellSteps } from '../../core/cells.js';
 import { slice, run } from '../../core/slice.js';
 
 export const DATA_FILE = 'rail/rail.json.gz';
@@ -94,19 +94,12 @@ async function build(ctx, root, data, timings) {
     return g;
   };
   let t = performance.now();
-  // the line crosses the whole map: 250 m tiles, or every view and every shadow cascade draws all of it
-  const tiled = async (mesh) => {
-    const group = new THREE.Group();
-    group.name = mesh.name;
-    for (const g of await run(tileSteps(THREE, mesh.geometry))) {
-      const m = new THREE.Mesh(g, mesh.material);
-      m.name = mesh.name; m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder;
-      m.layers.mask = mesh.layers.mask; m.matrixAutoUpdate = false;
-      m.userData.soon = true; // ballast and rails: 150 ms each for the driver on a first visit (core/warm.js)
-      disposables.push(g);
-      group.add(m);
-    }
-    return group;
+  // the line crosses the whole map: only what is in the picture (or a shadow map) is drawn
+  const add = async (mesh) => {
+    mesh.matrixAutoUpdate = false;
+    mesh.userData.soon = true; // ballast and rails: 150 ms each for the driver on a first visit (core/warm.js)
+    await run(cellSteps(mesh));
+    root.add(mesh);
   };
   const lap = (k) => { const n = performance.now(); timings[k] = Math.round(n - t); t = n; };
 
@@ -117,14 +110,15 @@ async function build(ctx, root, data, timings) {
   ballast.name = 'rail:ballast';
   ballast.receiveShadow = true;
   ballast.material.polygonOffset = true; ballast.material.polygonOffsetFactor = -1; ballast.material.polygonOffsetUnits = -2;
-  root.add(await tiled(ballast));
+  await add(ballast);
   await slice();
   const rl = buildRails(tracks);
   const rails = new THREE.Mesh(geo({ position: [rl.position, 3], normal: [rl.normal, 3], aShine: [rl.shine, 1] }, rl.index), createRailMaterial(THREE));
   rails.name = 'rail:rails';
   rails.receiveShadow = true;
+  rails.userData.reach = { at: ctx.camera.position, r: RAIL_FAR + 1 };   // faded out there
   await slice();
-  root.add(await tiled(rails));
+  await add(rails);
   lap('track');
   await slice();
 
@@ -189,7 +183,7 @@ async function build(ctx, root, data, timings) {
   struct.name = 'rail:struct';
   struct.castShadow = shadows; struct.receiveShadow = true;
   struct.layers.set(SHADOW_NEAR_LAYER);
-  root.add(await tiled(struct));
+  await add(struct);
   lap('structures');
   await slice();
 

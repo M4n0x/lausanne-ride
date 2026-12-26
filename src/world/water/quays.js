@@ -183,7 +183,7 @@ export function createQuayWalls(THREE, buffer, { lake, heightfield = null }) {
     count: n,
     /** Swap the stone texture in when it arrives (after `ready`). */
     async loadStone(ctx) {
-      const set = await loadPbrSet(ctx, 'road-dressed');
+      const set = await loadPbrSet(ctx, 'road-dressed', { slots: ['map', 'normalMap'] });
       if (!set?.maps?.map) return;
       uniforms.uStone.value = set.maps.map;
       if (set.maps.normalMap) uniforms.uStoneN.value = set.maps.normalMap;

@@ -50,5 +50,3 @@ export const CONFIG = Object.freeze({
   // Used only if the docks layer has no spawn dock: open square, safe to stand on.
   fallbackSpawn: Object.freeze({ x: -50, z: -1085, heading: Math.PI }),
 });
-
-export const LV95_TO_LOCAL = (e, n) => ({ x: e - CONFIG.origin.e, z: CONFIG.origin.n - n });

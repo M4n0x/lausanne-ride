@@ -56,25 +56,19 @@ async function bitmap(rel, colour) {
   }
 }
 
-function fetchImages(set, open) {
-  let p = imageCache.get(set);
-  if (!p) {
-    const dir = `materials/${set}/`;
-    // source.json first: its "maps" list says which files exist, so optional maps never 404
-    p = open.then(() => loadBinary(`${dir}source.json`)).then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null)
-      .then((source) => {
-        // "maps": ["albedo", "normal"] or { albedo: <source map>, ... }; no list = all three
-        const maps = source?.maps;
-        const has = (m) => (Array.isArray(maps) ? maps.includes(m) : maps && typeof maps === 'object' ? m in maps : true);
-        return Promise.all([
-          bitmap(`${dir}albedo.webp`, true),
-          has('normal') ? bitmap(`${dir}normal.webp`, false) : null,
-          has('orm') ? bitmap(`${dir}orm.webp`, false) : null,
-        ]).then(([albedo, normal, orm]) => (albedo ? { albedo, normal, orm, source } : null));
-      });
-    imageCache.set(set, p);
-  }
-  return p;
+const once = (cache, key, make) => { let p = cache.get(key); if (!p) cache.set(key, p = make()); return p; };
+const FILES = ['albedo', 'normal', 'orm'];
+/** The pictures `files` of a set, each loaded once and only when somebody asks for it. */
+function fetchImages(set, open, files = FILES) {
+  const dir = `materials/${set}/`;
+  // source.json first: its "maps" list says which files exist, so optional maps never 404
+  const source = once(imageCache, set, () => open.then(() => loadBinary(`${dir}source.json`)).then((b) => JSON.parse(new TextDecoder().decode(b))).catch(() => null));
+  const image = (file) => once(imageCache, dir + file, () => source.then((s) => {
+    // "maps": ["albedo", "normal"] or { albedo: <source map>, ... }; no list = all three
+    const maps = s?.maps, has = Array.isArray(maps) ? maps.includes(file) : maps && typeof maps === 'object' ? file in maps : true;
+    return has || file === 'albedo' ? bitmap(`${dir}${file}.webp`, file === 'albedo') : null;
+  }));
+  return Promise.all([source, ...FILES.map((f) => (files.includes(f) ? image(f) : null))]).then(([source, albedo, normal, orm]) => (albedo ? { albedo, normal, orm, source } : null));
 }
 
 /** → Promise<{ albedo, normal, orm, source } | null> (ImageBitmaps flipped for WebGL; missing maps are null). */
@@ -89,38 +83,33 @@ export function loadPbrImages(set) {
 /**
  * → Promise<{ maps: { map, normalMap?, roughnessMap?, metalnessMap?, aoMap? }, source } | null>
  * `maps` can be assigned straight onto a MeshStandardMaterial (aoMap needs a uv1 attribute; drop it otherwise).
+ * `slots`: the maps it is for; the pictures of the others are neither loaded nor sent to the GPU.
  */
-export function loadPbrSet(ctx, set, { repeat = [1, 1], anisotropy } = {}) {
+export function loadPbrSet(ctx, set, { repeat = [1, 1], slots = PBR_SLOTS } = {}) {
   if (IS_NODE) return Promise.resolve(null);
-  let p = textureCache.get(set);
-  if (!p) {
-    p = landmarkGate().then(() => fetchImages(set, gate)).then(async (imgs) => {
-      if (!imgs) return null;
-      const renderer = ctx?.renderer ?? gpu;
-      const aniso = anisotropy ?? Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
-      const tex = (img, srgb) => {
-        if (!img) return null;
-        const t = new THREE.Texture(img);
-        t.flipY = false; // ImageBitmaps are flipped at decode time
-        t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        t.anisotropy = aniso;
-        t.generateMipmaps = true;
-        t.minFilter = THREE.LinearMipmapLinearFilter;
-        t.needsUpdate = true;
-        return t;
-      };
-      const map = tex(imgs.albedo, true);
-      const normalMap = tex(imgs.normal, false);
-      const orm = tex(imgs.orm, false);
-      const maps = { map };
-      if (normalMap) maps.normalMap = normalMap;
-      if (orm) Object.assign(maps, { roughnessMap: orm, metalnessMap: orm, aoMap: orm });
-      for (const t of new Set(Object.values(maps))) if (renderer ?? gpu) await uploadTexture(renderer ?? gpu, t); // before a material shows it
-      return { maps, source: imgs.source };
+  const files = ['albedo'];
+  if (slots.includes('normalMap')) files.push('normal');
+  if (slots.some((s) => s === 'roughnessMap' || s === 'metalnessMap' || s === 'aoMap')) files.push('orm');
+  const p = once(textureCache, `${set}:${files}`, () => landmarkGate().then(() => fetchImages(set, gate, files)).then(async (imgs) => {
+    if (!imgs) return null;
+    const renderer = ctx?.renderer ?? gpu;
+    const texture = (file) => imgs[file] && once(textureCache, `${set}/${file}`, async () => {
+      const t = new THREE.Texture(imgs[file]);
+      t.flipY = false; // ImageBitmaps are flipped at decode time
+      t.colorSpace = file === 'albedo' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+      t.generateMipmaps = true;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.needsUpdate = true;
+      if (renderer) await uploadTexture(renderer, t); // before a material shows it
+      return t;
     });
-    textureCache.set(set, p);
-  }
+    const maps = { map: await texture('albedo') }, normalMap = await texture('normal'), orm = await texture('orm');
+    if (normalMap) maps.normalMap = normalMap;
+    if (orm) Object.assign(maps, { roughnessMap: orm, metalnessMap: orm, aoMap: orm });
+    return { maps, source: imgs.source };
+  }));
   return p.then((r) => {
     if (!r) return null;
     if (repeat[0] === 1 && repeat[1] === 1) return r;
@@ -164,7 +153,7 @@ export const PBR_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'a
  */
 export function pbrMaps(ctx, material, set, { repeat, slots = PBR_SLOTS, channel = {}, start = true, apply } = {}) {
   for (const k of slots) material[k] = neutralMap(k, channel[k] ?? 0);
-  const load = () => loadPbrSet(ctx, set, { repeat }).then((r) => {
+  const load = () => loadPbrSet(ctx, set, { repeat, slots }).then((r) => {
     if (!r || material.userData.disposed) return null;
     const own = new Map();
     for (const k of slots) {

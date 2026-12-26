@@ -1,4 +1,4 @@
-// Which shadow map draws what, and how often (src/world/sky/shadows.js, casters.js), and big meshes in pieces (src/core/tiles.js). Owner: perf (w19).
+// Which shadow map draws what, and how often (src/world/sky/shadows.js, casters.js). Owner: perf (w19).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -7,7 +7,6 @@ import { createCascades } from '../src/world/sky/shadows.js';
 import { RIDE_CASCADES } from '../src/world/sky/math.js';
 import { cutParts } from '../src/world/hero-ouchy/index.js';
 import { drain } from '../src/core/slice.js';
-import { choosePieces, pieces, runSteps, sector } from '../src/core/tiles.js';
 
 const dir = new THREE.Vector3(Math.cos(Math.PI / 6) * 0.5, Math.sin(Math.PI / 6), Math.cos(Math.PI / 6) * Math.sqrt(0.75));
 function world(state = 'ride') {
@@ -66,29 +65,6 @@ test('castFirst and castUpTo: each map gets its share, the picture and flying ar
   ctx.state = 'flyover';
   assert.deepEqual([0, 1, 2].map(drawn), [9, 9, 9]); assert.deepEqual([0, 1, 2].map(range), [12, 12, 12]);
   assert.ok(RIDE_CASCADES[1] * (1 - 0.7) + RIDE_CASCADES[1] > 60 * 2);   // trees near the camera (60 m) lie in the middle map
-});
-
-test('pieces: nothing lost, every piece looks like the whole, sectors cover the circle', () => {
-  const tris = (g, a = 0, n = g.index.count) => { const out = []; for (let i = a; i < a + n; i += 3) out.push(Array.from(g.index.array.subarray(i, i + 3)).join()); return out; };
-  for (const [size, n] of [[500, 4], [sector, 8]]) {
-    const g = new THREE.PlaneGeometry(1000, 1000, 20, 20).rotateX(-Math.PI / 2), mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial()), all = tris(g).sort();
-    mesh.name = 'x'; mesh.renderOrder = 2; mesh.castShadow = true; mesh.layers.set(7); mesh.matrixAutoUpdate = false;
-    const p = pieces(THREE, mesh, drain(runSteps(THREE, g, size))), [whole, ...parts] = p.children;
-    assert.equal(p.name, 'x'); assert.equal(parts.length, n); assert.equal(whole, mesh);
-    assert.deepEqual(tris(g).sort(), all);
-    assert.deepEqual(parts.flatMap((m) => tris(m.geometry, m.geometry.drawRange.start, m.geometry.drawRange.count)).sort(), all);
-    for (const m of parts) {
-      assert.ok(m.renderOrder === 2 && m.castShadow && !m.receiveShadow && m.layers.mask === mesh.layers.mask && !m.matrixAutoUpdate && m.material === mesh.material);
-      assert.ok(m.geometry.attributes.position === g.attributes.position && m.geometry.index === g.index, 'no copies');
-      for (let i = m.geometry.drawRange.start, v = new THREE.Vector3(); i < m.geometry.drawRange.start + m.geometry.drawRange.count; i++) assert.ok(m.geometry.boundingSphere.distanceToPoint(v.fromBufferAttribute(g.attributes.position, g.index.array[i])) < 1e-3);
-    }
-    // seen from high above the whole is drawn, from the ground its pieces: never both, never neither
-    const cam = new THREE.PerspectiveCamera(60, 1.8, 0.1, 9000), look = (x, y, z, tx, ty, tz, riding = false) => { cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); cam.updateMatrixWorld(); choosePieces(new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), riding); return [whole.visible, ...new Set(parts.map((m) => m.visible))]; };
-    assert.deepEqual(look(0, 1500, 10, 0, 0, 0), [true, false]);
-    assert.deepEqual(look(400, 2, 400, 900, 2, 900), [false, true]);
-    assert.deepEqual(look(0, 1500, 10, 0, 0, 0, true), [false, true]);
-    g.dispose(); assert.deepEqual(look(0, 1500, 10, 0, 0, 0), [false, true]);   // thrown away: no longer looked after
-  }
 });
 
 test('orderCells: until it is asked again nothing in the picture is missing, what can cast comes in the right part, the nearest first', () => {

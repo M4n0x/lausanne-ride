@@ -231,17 +231,3 @@ export function moulding(B, F, s0, s1, prof, col, { caps = true, uv = null } = {
   if (cT > 0.005) B.quad(F(s0, yT, cT), F(s1, yT, cT), F(s1, yT, 0), F(s0, yT, 0), col); // top wash
   B.uvp = prevUv;
 }
-
-/** Ear-clipping-free triangulation of a simple polygon by fan (caller guarantees star-shaped) or earcut. */
-export function polyFill(B, F, pts, c, col, earcut) {
-  const flat = [];
-  for (const p of pts) flat.push(p[0], p[1]);
-  const idx = earcut(flat);
-  for (let i = 0; i < idx.length; i += 3) {
-    const a = pts[idx[i]], b = pts[idx[i + 1]], d = pts[idx[i + 2]];
-    // keep CCW (front = +c)
-    const cr = (b[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (b[1] - a[1]);
-    if (cr >= 0) B.tri(F(a[0], a[1], c), F(b[0], b[1], c), F(d[0], d[1], c), col);
-    else B.tri(F(a[0], a[1], c), F(d[0], d[1], c), F(b[0], b[1], c), col);
-  }
-}

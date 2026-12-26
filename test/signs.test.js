@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { parseSigns, buildArrays, hiddenSigns, KIND_NAMES } from '../src/world/signs/format.js';
 import { isHiddenAt, partsById } from '../src/world/buildings/hide.js';
+import * as THREE from 'three';
+import signsLayer from '../src/world/signs/index.js';
 import { heroes } from '../tools/leftovers.mjs';
 import { waySurfaces } from '../pipeline/buildings/headroom.mjs';
 import { Heightfield } from '../src/core/heightfield.js';
@@ -212,4 +214,24 @@ test('signs: a name on the front of an awning leaves 2.4 m of room over a stair 
     for (const h of at(data.x[i], data.y[i], data.z[i])) if (data.y[i] + v - h < 2.38) low.push(`${(data.y[i] + v - h).toFixed(2)} m at (${data.x[i].toFixed(1)}, ${data.z[i].toFixed(1)})`);
   }
   assert.deepEqual(low, []);
+});
+
+test('signs: a building hidden later leaves the signs of the others in the town', async () => {
+  const on = {}, calm = () => new Promise((go) => setTimeout(go, 50)), load = THREE.TextureLoader.prototype.load;
+  THREE.TextureLoader.prototype.load = (_u, done) => done(new THREE.Texture());
+  const ctx = {
+    THREE, scene: new THREE.Scene(), state: 'ride', quality: { shadows: true }, hiddenBuildings: new Set(), renderer: { capabilities: {} },
+    events: { on: (k, f) => { on[k] = f; } }, assets: { loadJSON: async () => meta, loadBinary: async () => zlib.gunzipSync(read('signs.bin.gz')) },
+  };
+  try {
+    const layer = await signsLayer.load(ctx);
+    for (let k = 0; k < 3; k++) {
+      await calm();
+      const root = ctx.scene.getObjectByName('layer:signs');
+      assert.equal(root?.children.length, 2, `after ${k} changes`);
+      assert.equal(root.children.reduce((n, m) => n + m.geometry.index.count / 3, 0), layer.stats.triangles);
+      ctx.hiddenBuildings.add(-1 - k); on['buildings:hidden']();
+    }
+    layer.dispose();
+  } finally { THREE.TextureLoader.prototype.load = load; }
 });

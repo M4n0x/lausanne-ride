@@ -12,7 +12,7 @@
 //      with grass tufts, near-vertical retaining-wall courses (dimmed) — all tinted from the photo's
 //      local average so the aerial read stays continuous. Flat ground keeps the photo.
 // Wave 5 (photoreal): once the CC0 ground sets (public/data/materials/ground-*, loaded after `ready`
-// into three sampler2DArrays: albedo / normal / ORM) arrive, the near field uses real PBR detail:
+// into two sampler2DArrays: albedo + roughness, normal + AO) arrive, the near field uses real PBR detail:
 //   grass, forest floor, soil, gravel, concrete, asphalt on flat ground (chosen from the photo class,
 //   two strongest layers per pixel), triplanar rock on > 35° slopes. Each tap is anti-tiled (noise-
 //   indexed hashed rotation + offset, two taps blended, textureGrad so mips stay smooth). The photo
@@ -26,7 +26,8 @@
 import { PAINT_GLSL } from './cover.js';
 import { at as archAt, HOLES as ARCH_HOLES } from '../underpass/plan.js';
 import { HOLES as PARKING_HOLES } from '../riponne/parking.js';
-import { uploadLayers, uploadTexture } from '../../core/upload.js';
+import { uploadTexture } from '../../core/upload.js';
+import { pbrArrays } from '../../core/pbr-arrays.js';
 import { pieces } from '../roads/edges.js';
 import { unpackWalls, WALLS_FILE } from '../walls/format.js';
 import { slice } from '../../core/slice.js';
@@ -43,7 +44,6 @@ varying vec3 vTerrN;
 uniform float uSat, uContrast, uPivot, uDetail;
 uniform vec4 uGround; // nearStart, nearEnd, lift, soften
 uniform float uBump;
-uniform float uGroundDebug; // 1 = class colours (debug)
 float terrHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float terrNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -60,9 +60,12 @@ uniform int uHoleN;
 // integer hash (pcg) — stable at large world coordinates, no sin()
 uint gPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 float gH(vec2 c) { ivec2 i = ivec2(floor(c)); return float(gPcg(uint(i.x) + gPcg(uint(i.y) ^ 0x9e3779b9u))) * (1.0 / 4294967295.0); }
-float gN(vec2 p) {
-  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(gH(i), gH(i + vec2(1, 0)), u.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), u.x), u.y);
+float gN(vec2 p) {   // gH at the four corners; the two rows are hashed once each
+  vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  ivec2 i = ivec2(floor(p));
+  uint a = gPcg(uint(i.y) ^ 0x9e3779b9u), b = gPcg(uint(i.y + 1) ^ 0x9e3779b9u), x = uint(i.x);
+  vec4 h = vec4(gPcg(x + a), gPcg(x + 1u + a), gPcg(x + b), gPcg(x + 1u + b)) * (1.0 / 4294967295.0);
+  return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
 }
 float gLum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 // anti-alias weight of a pattern of frequency f (cycles/m) for pixel footprint pw (m)
@@ -159,37 +162,38 @@ vec2 gIvy(vec2 p, float pw) {
 }
 
 // ---- PBR ground layers (sampler2DArray; layer order = GROUND_LAYERS in ground-shader.js) ----
-uniform highp sampler2DArray uPbrAlb, uPbrNrm, uPbrOrm;
+uniform highp sampler2DArray uPbrAlb, uPbrNrm;   // albedo + roughness, normal + ambient occlusion (core/pbr-arrays.js)
 uniform float uPbr;            // 0 until the sets are loaded
 uniform vec3 uPbrMean[7];      // mean linear albedo per layer
 uniform float uPbrScale[7];    // tiles per metre
 uniform float uPbrHue[7];      // pull towards the material's own colour (0 = photo hue only)
+uniform vec4 uPbrTurn[63];     // per layer, for the variations 0..8: cos and sin of its rotation, its offset (groundTurns)
 vec2 gH2(vec2 c) { return vec2(gH(c), gH(c + 17.31)); }
 // Anti-tiled tap: a slow noise field picks a variation index; the two neighbouring indices each give a
 // hashed rotation + offset; both taps blend (iq's technique, with rotation). Normal xy are rotated
-// back into the unrotated tangent frame. Returns albedo (linear), tangent normal, ORM.
-void gTap(float L, vec2 t, vec2 tdx, vec2 tdy, out vec3 alb, out vec3 nt, out vec3 orm) {
-  float k = gN(t * 0.31 + L * 7.13) * 7.0;
-  float i = floor(k), f = fract(k);
-  vec2 hA = gH2(vec2(i, L * 3.0)), hB = gH2(vec2(i + 1.0, L * 3.0));
-  float aA = hA.x * 6.2832, aB = hB.x * 6.2832;
-  mat2 RA = mat2(cos(aA), sin(aA), -sin(aA), cos(aA)), RB = mat2(cos(aB), sin(aB), -sin(aB), cos(aB));
-  vec3 tA = vec3(RA * t + hA * 9.0, L), tB = vec3(RB * t + hB.yx * 9.0, L);
+// back into the unrotated tangent frame. Returns albedo (linear) + roughness, tangent normal + AO.
+void gTap(int layer, vec2 t, vec2 tdx, vec2 tdy, out vec4 alb, out vec4 nt) {
+  float L = float(layer), k = gN(t * 0.31 + L * 7.13) * 7.0;
+  int i = int(k);
+  vec4 hA = uPbrTurn[layer * 9 + i], hB = uPbrTurn[layer * 9 + i + 1];
+  mat2 RA = mat2(hA.x, hA.y, -hA.y, hA.x), RB = mat2(hB.x, hB.y, -hB.y, hB.x);
+  vec3 tA = vec3(RA * t + hA.zw, L), tB = vec3(RB * t + hB.wz, L);
   vec2 ax = RA * tdx, ay = RA * tdy, bx = RB * tdx, by = RB * tdy;
-  vec3 cA = textureGrad(uPbrAlb, tA, ax, ay).rgb, cB = textureGrad(uPbrAlb, tB, bx, by).rgb;
-  float b = smoothstep(0.15, 0.85, f - 0.15 * dot(cA - cB, vec3(1.0)));
+  vec4 cA = textureGrad(uPbrAlb, tA, ax, ay), cB = textureGrad(uPbrAlb, tB, bx, by);
+  float b = smoothstep(0.15, 0.85, fract(k) - 0.15 * dot(cA.rgb - cB.rgb, vec3(1.0)));
   alb = mix(cA, cB, b);
-  vec3 nA = textureGrad(uPbrNrm, tA, ax, ay).xyz * 2.0 - 1.0, nB = textureGrad(uPbrNrm, tB, bx, by).xyz * 2.0 - 1.0;
-  nA.xy = transpose(RA) * nA.xy; nB.xy = transpose(RB) * nB.xy;
-  nt = normalize(mix(nA, nB, b));
-  orm = mix(textureGrad(uPbrOrm, tA, ax, ay).rgb, textureGrad(uPbrOrm, tB, bx, by).rgb, b);
+  vec4 nA = textureGrad(uPbrNrm, tA, ax, ay), nB = textureGrad(uPbrNrm, tB, bx, by);
+  nA.xyz = nA.xyz * 2.0 - 1.0; nB.xyz = nB.xyz * 2.0 - 1.0;
+  nA.xy = nA.xy * RA; nB.xy = nB.xy * RB;   // (from the left: the transpose)
+  nt = mix(nA, nB, b);
+  nt.xyz = normalize(nt.xyz);
 }
 // Plain (single) tap, for triplanar planes on slopes.
-void gTap1(float L, vec2 t, vec2 tdx, vec2 tdy, out vec3 alb, out vec3 nt, out vec3 orm) {
+void gTap1(float L, vec2 t, vec2 tdx, vec2 tdy, out vec4 alb, out vec4 nt) {
   vec3 tt = vec3(t + gH2(vec2(L, 5.0)) * 9.0, L);
-  alb = textureGrad(uPbrAlb, tt, tdx, tdy).rgb;
-  nt = textureGrad(uPbrNrm, tt, tdx, tdy).xyz * 2.0 - 1.0;
-  orm = textureGrad(uPbrOrm, tt, tdx, tdy).rgb;
+  alb = textureGrad(uPbrAlb, tt, tdx, tdy);
+  nt = textureGrad(uPbrNrm, tt, tdx, tdy);
+  nt.xyz = nt.xyz * 2.0 - 1.0;
 }
 
 vec3 gPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
@@ -437,24 +441,22 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       float gravF = smoothstep(0.46, 0.56, lq);
       asphW = mix(asphW, covAsph, covK); gravF = mix(gravF, covGrav, covK); forestF *= 1.0 - covK;
       float litter = covK * smoothstep(0.35, 0.6, gN(P.xz * 0.45 + 9.0));   // earth off the streets lies under trees and shrubs: leaves on it
-      float w[7];
-      w[0] = veg * (1.0 - forestF); w[3] = veg * forestF + earth * (1.0 - gravF) * litter;
-      w[1] = earth * (1.0 - gravF) * (1.0 - litter); w[2] = earth * gravF;
-      w[5] = settsBox ? 0.0 : pave * (1.0 - asphW); w[6] = pave * asphW; w[4] = 0.0;
+      vec4 wn = vec4(veg * (1.0 - forestF), earth * (1.0 - gravF) * (1.0 - litter), earth * gravF, veg * forestF + earth * (1.0 - gravF) * litter);   // 0-3
+      vec2 wp = vec2(settsBox ? 0.0 : pave * (1.0 - asphW), pave * asphW);   // 5, 6 (the rock is drawn further down)
       if (steep > 0.0) { // banks: grass where the neighbourhood is green, else gravel / ballast (not the stretched photo class)
-        for (int k = 0; k < 7; k++) w[k] *= 1.0 - steep;
+        wn *= 1.0 - steep; wp *= 1.0 - steep;
         // (slopes-w11-13) bare banks read as grass and soil, as on the real railway banks, not pale gravel
         // (stfrancois-w12-14) inside the paved mask a steep cell is a road edge on a bank: concrete, not grass
         float bG = steep * (1.0 - pvB);
-        w[0] += bG * (vegB + (1.0 - vegB) * 0.55); w[1] += bG * (1.0 - vegB) * 0.3; w[2] += bG * (1.0 - vegB) * 0.15;
-        w[5] += steep * pvB;
+        wn.xyz += bG * vec3(vegB + (1.0 - vegB) * 0.55, (1.0 - vegB) * 0.3, (1.0 - vegB) * 0.15);
+        wp.x += steep * pvB;
       }
-      // the two strongest layers
-      int i0 = 0, i1 = 1;
-      for (int k = 1; k < 7; k++) if (w[k] > w[i0]) i0 = k;
-      i1 = i0 == 0 ? 1 : 0;
-      for (int k = 0; k < 7; k++) if (k != i0 && w[k] > w[i1]) i1 = k;
-      float ws = w[i0] + w[i1];
+      // the two strongest layers (no array with a computed index: those live in memory, not in registers)
+      int i0 = 0, i1 = 1; float w0 = wn.x, w1 = -1.0;
+      #define LAYER(k, w) if (w > w0) { i1 = i0; w1 = w0; i0 = k; w0 = w; } else if (w > w1) { i1 = k; w1 = w; }
+      LAYER(1, wn.y) LAYER(2, wn.z) LAYER(3, wn.w) LAYER(5, wp.x) LAYER(6, wp.y)
+      #undef LAYER
+      float ws = w0 + w1;
       if (ws > 0.02) {
         vec2 tw = vec2(P.x, -P.z), twx = vec2(dpx.x, -dpx.z), twy = vec2(dpy.x, -dpy.z);
         // steeper than ~45°: project on the dominant vertical plane (no smear); the switch line is
@@ -466,15 +468,16 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
           Tv = vec3(0.0, 1.0, 0.0);
           tw = vec2(dot(P, Tu), dot(P, Tv)); twx = vec2(dot(dpx, Tu), dot(dpx, Tv)); twy = vec2(dot(dpy, Tu), dot(dpy, Tv));
         }
-        vec3 acc = vec3(0.0), nacc = vec3(0.0), oacc = vec3(0.0), base = c;
+        vec3 acc = vec3(0.0), base = c; vec4 nacc = vec4(0.0); float racc = 0.0;
         for (int j = 0; j < 2; j++) {
           int L = j == 0 ? i0 : i1;
-          float wj = w[L] / ws;
-          if (j == 1 && wj < 0.15) break;              // weak second layer: not worth 6 taps
-          if (j == 0 && w[i1] / ws < 0.15) wj = 1.0;
+          float wj = (j == 0 ? w0 : w1) / ws;
+          if (j == 1 && wj < 0.15) break;              // weak second layer: not worth 4 taps
+          if (j == 0 && w1 / ws < 0.15) wj = 1.0;
           float sc = uPbrScale[L];
-          vec3 alb, nt, orm;
-          gTap(float(L), tw * sc, twx * sc, twy * sc, alb, nt, orm);
+          vec4 tap, nt;
+          gTap(L, tw * sc, twx * sc, twy * sc, tap, nt);
+          vec3 alb = tap.rgb;
           vec3 mean = uPbrMean[L];
           vec3 ratio = clamp(alb / max(mean, vec3(1e-3)), 0.2, 3.5);
           // natural layers also pull luminance halfway to the material's real albedo (the photo of a
@@ -483,25 +486,20 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
           float Lb = mix(gLum(base), gLum(mean), 0.6 * hue);
           vec3 lc = mix(base * ratio * (Lb / max(gLum(base), 1e-3)), alb * (Lb / max(gLum(mean), 1e-3)), hue);
           nt.xy *= L == 0 ? 0.55 : 1.0;          // lawn: soften (no glitter at grazing angles)
-          orm.g = max(orm.g, L == 6 ? 0.55 : 0.7); // natural ground is never glossy
-          acc += wj * lc; nacc += wj * nt; oacc += wj * orm;
+          acc += wj * lc; nacc += wj * nt;
+          racc += wj * max(tap.a, L == 6 ? 0.55 : 0.7); // natural ground is never glossy
           pbrRatio = j == 0 ? ratio : mix(pbrRatio, ratio, wj);
         }
         // macro variation (breaks any remaining repetition, 8–30 m blotches)
         float macro = 1.0 + (gN(P.xz * 0.035) - 0.5) * 0.14 + (gN(P.xz * 0.21 + 3.0) - 0.5) * 0.08;
         float k = nearP * min(ws * 1.4, 1.0);
         c = mix(c, acc * macro, k);
-        pbrN = normalize(nacc); pbrK = k;
-        gRough = oacc.g; gRoughK = k;
-        c *= mix(1.0, oacc.r, 0.35 * k); // baked AO of the material (cavities)
+        pbrN = normalize(nacc.xyz); pbrK = k;
+        gRough = racc; gRoughK = k;
+        c *= mix(1.0, nacc.w, 0.35 * k); // baked AO of the material (cavities)
         // tangent frame of the projection plane, projected onto the terrain
         vec3 T = normalize(Tu - N * dot(N, Tu)), B = normalize(Tv - N * dot(N, Tv));
         gNW = normalize(T * pbrN.x + B * pbrN.y + N * pbrN.z); gNk = k;
-        if (uGroundDebug > 2.5) {
-          vec3 pal[7] = vec3[7](vec3(0.1, 0.5, 0.05), vec3(0.4, 0.2, 0.05), vec3(0.6, 0.55, 0.4), vec3(0.6, 0.15, 0.6),
-                                vec3(0.5, 0.0, 0.0), vec3(0.6, 0.6, 0.65), vec3(0.03, 0.03, 0.1));
-          c = pal[i0];
-        }
       }
     }
     bool pbrOn = uPbr > 0.5;
@@ -610,25 +608,24 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
           int li = int(ly);
           float sc = uPbrScale[li] * (ivy > 0.5 ? 0.4 : 1.0); // the grass scan enlarged: sprays of leaves
           vec3 sg = sign(N); sg = mix(vec3(1.0), sg, abs(sg)); // no zero signs
-          vec3 aX, nX, oX, aY, nY, oY, aZ, nZ, oZ;
-          aX = aY = aZ = uPbrMean[li]; nX = nY = nZ = vec3(0, 0, 1); oX = oY = oZ = vec3(1.0, 0.9, 0.0);
+          vec4 aX, nX, aY, nY, aZ, nZ;
+          aX = aY = aZ = vec4(uPbrMean[li], 0.9); nX = nY = nZ = vec4(0.0, 0.0, 1.0, 1.0);
           vec2 uX = vec2(P.z * sg.x, P.y), uY = vec2(P.x * sg.y, P.z), uZ = vec2(-P.x * sg.z, P.y);
-          if (w3.x > 0.12) gTap1(ly, uX * sc, vec2(dpx.z * sg.x, dpx.y) * sc, vec2(dpy.z * sg.x, dpy.y) * sc, aX, nX, oX);
-          if (w3.y > 0.12) gTap1(ly, uY * sc, vec2(dpx.x * sg.y, dpx.z) * sc, vec2(dpy.x * sg.y, dpy.z) * sc, aY, nY, oY);
-          if (w3.z > 0.12) gTap1(ly, uZ * sc, vec2(-dpx.x * sg.z, dpx.y) * sc, vec2(-dpy.x * sg.z, dpy.y) * sc, aZ, nZ, oZ);
+          if (w3.x > 0.12) gTap1(ly, uX * sc, vec2(dpx.z * sg.x, dpx.y) * sc, vec2(dpy.z * sg.x, dpy.y) * sc, aX, nX);
+          if (w3.y > 0.12) gTap1(ly, uY * sc, vec2(dpx.x * sg.y, dpx.z) * sc, vec2(dpy.x * sg.y, dpy.z) * sc, aY, nY);
+          if (w3.z > 0.12) gTap1(ly, uZ * sc, vec2(-dpx.x * sg.z, dpx.y) * sc, vec2(-dpy.x * sg.z, dpy.y) * sc, aZ, nZ);
           vec3 w3t = w3 * step(vec3(0.12), w3); w3t /= max(w3t.x + w3t.y + w3t.z, 1e-4);
-          vec3 ra = aX * w3t.x + aY * w3t.y + aZ * w3t.z;
-          vec3 rr = clamp(ra / max(uPbrMean[li], vec3(1e-3)), 0.25, 3.0);
+          vec4 ra = aX * w3t.x + aY * w3t.y + aZ * w3t.z;
+          vec3 rr = clamp(ra.rgb / max(uPbrMean[li], vec3(1e-3)), 0.25, 3.0);
           vec3 det = mix(vec3(gLum(rr)), rr, 0.35);
           rockC = mix(rockC, ivy > 0.5 ? ivyC * det : molasse * (0.92 + (bed - 0.5) * 0.3 - bedLine * 0.2) * (1.0 - 0.3 * wall) * under * det, nearP);
           vec3 tnX = vec3(nX.xy + N.zy, abs(nX.z) * N.x);
           vec3 tnY = vec3(nY.xy + N.xz, abs(nY.z) * N.y);
           vec3 tnZ = vec3(nZ.xy + N.xy, abs(nZ.z) * N.z);
           vec3 rn = normalize(tnX.zyx * w3t.x + tnY.xzy * w3t.y + tnZ.xyz * w3t.z);
-          vec3 ro = oX * w3t.x + oY * w3t.y + oZ * w3t.z;
           float kr = nearP * rockW * steep;
           gNW = normalize(mix(gNW, rn, kr / max(gNk + kr, 1e-3))); gNk = max(gNk, kr);
-          gRough = mix(gRough, ro.g, kr); gRoughK = max(gRoughK, kr);
+          gRough = mix(gRough, ra.a, kr); gRoughK = max(gRoughK, kr);
           rh *= 1.0 - nearP * 0.7 * (1.0 - ivy); // the normal map carries the rock's near detail now
         }
         slopeC = mix(slopeC, rockC, rockW);
@@ -637,14 +634,6 @@ float gRough = 1.0, gRoughK = 0.0;                   // PBR roughness + its weig
       #undef TRI
       c = mix(c, slopeC, steep);
       h = mix(h, sh, steep);
-      if (uGroundDebug > 0.5) c = mix(mix(vec3(0.3, 0.3, 0.0), vec3(0.3, 0.12, 0.0), rockW), vec3(0.5, 0.0, 0.0), wall);
-    }
-    if (uGroundDebug > 2.5) {}
-    else if (uGroundDebug > 1.5) c = vec3(near, 0.0, 1.0 - near);
-    else if (uGroundDebug > 0.5) {
-      vec3 dc = veg * vec3(0.05, 0.35, 0.02) + earth * vec3(0.35, 0.2, 0.06)
-        + pave * mix(vec3(0.02, 0.02, 0.06), vec3(0.3, 0.3, 0.35), smoothstep(0.36, 0.44, lq));
-      c = mix(dc, c, steep);
     }
     gBumpH = h * max(near, steep * (1.0 - smoothstep(uGround.y * 2.0, uGround.y * 4.0, dist))) * uBump;
   }
@@ -708,7 +697,7 @@ export function patchGroundMaterial(material, uniforms, { near = true } = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n#ifdef TERR_NEAR\nroughnessFactor = mix(roughnessFactor, gRough, gRoughK);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  material.customProgramCacheKey = () => (near ? 'terrain-ground-v26-near' : 'terrain-ground-v26-far') + (material.userData?.holes ? '-holes' : '');
+  material.customProgramCacheKey = () => (near ? 'terrain-ground-v27-near' : 'terrain-ground-v27-far') + (material.userData?.holes ? '-holes' : '');
   return material;
 }
 
@@ -772,14 +761,13 @@ export function groundUniforms(THREE, opts = {}) {
     uDetail: { value: 0.16 },
     uGround: { value: new THREE.Vector4(o.nearStart, o.nearEnd, o.lift, o.soften) },
     uBump: { value: o.bump },
-    uGroundDebug: { value: 0 },
     uPbr: { value: 0 },
     uPbrAlb: { value: null },
     uPbrNrm: { value: null },
-    uPbrOrm: { value: null },
     uPbrMean: { value: GROUND_LAYERS.map(() => new THREE.Vector3(0.2, 0.2, 0.2)) },
     uPbrScale: { value: GROUND_LAYERS.map((l) => 1 / l.sizeM) },
     uPbrHue: { value: GROUND_LAYERS.map((l) => l.hue) },
+    uPbrTurn: { value: Float32Array.from(groundTurns(GROUND_LAYERS.length).flat()) },
     uCov: { value: null },
     uCovCol: { value: null },
     uCovWin: { value: new THREE.Vector4(0, 0, 1, 0) },
@@ -1011,55 +999,40 @@ export const GROUND_LAYERS = [
 ];
 
 /**
- * Load the ground sets (after `ready`) into three DataArrayTextures and switch the shader to PBR.
+ * Load the ground sets (after `ready`) into two DataArrayTextures (core/pbr-arrays.js) and switch the shader to PBR.
  * Images are copied to arrays one per frame to keep the main thread smooth. Resolves to a summary,
  * or null when any set is missing (the procedural detail stays).
  */
 export async function loadGroundPbr(ctx, uniforms, loadPbrImages) {
-  const { THREE, renderer } = ctx;
   const imgs = await Promise.all(GROUND_LAYERS.map((l) => loadPbrImages(l.set)));
   if (imgs.some((i) => !i || !i.albedo || !i.normal || !i.orm)) {
     console.warn('[terrain] ground PBR sets incomplete — keeping procedural detail');
     return null;
   }
-  const aniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
-  const frame = () => new Promise((r) => (typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
-  async function toArray(key, srgb) {
-    const w = imgs[0][key].width, h = imgs[0][key].height, n = imgs.length;
-    const data = new Uint8Array(w * h * 4 * n);
-    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const g = cv.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' });
-    for (let k = 0; k < n; k++) {
-      g.clearRect(0, 0, w, h);
-      g.drawImage(imgs[k][key], 0, 0, w, h);
-      // getImageData row 0 = top of the (already flipped) bitmap = texture row v=0, like pbr.js
-      data.set(g.getImageData(0, 0, w, h).data, w * h * 4 * k);
-      await frame();
-    }
-    const t = new THREE.DataArrayTexture(data, w, h, n);
-    t.format = THREE.RGBAFormat;
-    t.type = THREE.UnsignedByteType;
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.magFilter = THREE.LinearFilter;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.generateMipmaps = true;
-    t.anisotropy = aniso;
-    t.needsUpdate = true;
-    return uploadLayers(renderer, t);
-  }
-  const alb = await toArray('albedo', true);
-  const nrm = await toArray('normal', false);
-  const orm = await toArray('orm', false);
+  const { albedo, normal } = await pbrArrays(ctx, imgs);
   imgs.forEach((im, k) => {
     const s = im.source || {};
     const m = s.meanAlbedoLinear;
     if (m) uniforms.uPbrMean.value[k].set(m[0], m[1], m[2]);
     if (s.sizeM) uniforms.uPbrScale.value[k] = 1 / s.sizeM;
   });
-  uniforms.uPbrAlb.value = alb;
-  uniforms.uPbrNrm.value = nrm;
-  uniforms.uPbrOrm.value = orm;
+  uniforms.uPbrAlb.value = albedo;
+  uniforms.uPbrNrm.value = normal;
   uniforms.uPbr.value = 1;
-  return { layers: GROUND_LAYERS.map((l) => l.set), albedo: [alb.image.width, alb.image.depth], normal: [nrm.image.width, nrm.image.depth], textures: [alb, nrm, orm] };
+  return { layers: GROUND_LAYERS.map((l) => l.set), albedo: [albedo.image.width, albedo.image.depth], normal: [normal.image.width, normal.image.depth], textures: [albedo, normal] };
+}
+
+/**
+ * The rotation and offset of each variation of each scan, [cos, sin, x, z] for variation 0..8 of layer 0, then of layer 1 ...: gH2 of the shader,
+ * worked out once here and not eight hashes and four sines for every pixel.
+ */
+export function groundTurns(layers) {
+  const pcg = (v) => { const s = (Math.imul(v, 747796405) + 2891336453) >>> 0, w = Math.imul(((s >>> ((s >>> 28) + 4)) ^ s) >>> 0, 277803737) >>> 0; return ((w >>> 22) ^ w) >>> 0; };
+  const hash = (x, y) => pcg((Math.floor(x) + pcg((Math.floor(y) ^ 0x9e3779b9) >>> 0)) >>> 0) / 4294967295;
+  const out = [];
+  for (let l = 0; l < layers; l++) for (let i = 0; i < 9; i++) {
+    const x = hash(i, l * 3), y = hash(i + 17.31, l * 3 + 17.31);
+    out.push([Math.cos(x * 6.2832), Math.sin(x * 6.2832), x * 9, y * 9]);
+  }
+  return out;
 }

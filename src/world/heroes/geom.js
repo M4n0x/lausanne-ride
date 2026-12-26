@@ -93,13 +93,6 @@ export function archOutline(w, hs, { k = 1, seg = 6, grow = 0, b0 = 0 } = {}) {
   for (let i = seg - 1; i >= 0; i--) { const t = (th * i) / seg; pts.push([-(cx + Rg * Math.cos(t)), hs + Rg * Math.sin(t)]); }
   return pts;
 }
-export const archRise = (w, k = 1, grow = 0) => { const r = w / 2, R = k * w; return Math.sqrt((R + grow) ** 2 - (R - r) ** 2); };
-
-export function circleOutline(r, seg, b = 0) {
-  const pts = [];
-  for (let i = 0; i < seg; i++) { const t = (i / seg) * Math.PI * 2; pts.push([r * Math.cos(t), b + r * Math.sin(t)]); }
-  return pts;
-}
 
 /** Convex polygon (fan from its centroid) at depth c. */
 export function fan(B, F, pts, c, col) {

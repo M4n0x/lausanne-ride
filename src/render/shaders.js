@@ -11,19 +11,15 @@ void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
-// Depth helpers. uProj = (P00, P11, P20, P21); uClip = (near, far, reversed ? 1 : 0).
+// Depth helpers. uProj = (P00, P11, P20, P21); uClip = (near, far, reversed ? 1 : 0); uLin: view depth = x / (y + depth · z) (settings.js depthFactors).
 // reversed-Z (EXT_clip_control zero-to-one): near → 1, far → 0, cleared (sky) = 0.
 const DEPTH_GLSL = /* glsl */`
 uniform highp sampler2D tDepth;
 uniform vec4 uProj;
 uniform vec3 uClip;
+uniform vec3 uLin;
 bool isSky(float d) { return uClip.z > 0.5 ? d <= 0.0 : d >= 1.0; }
-float viewZ(float d) {
-  float n = uClip.x, f = uClip.y;
-  if (uClip.z > 0.5) return n * f / (n + d * (f - n));
-  float ndc = d * 2.0 - 1.0;
-  return 2.0 * n * f / (f + n - ndc * (f - n));
-}
+float viewZ(float d) { return uLin.x / (uLin.y + d * uLin.z); }
 vec3 viewPos(vec2 uv, float Z) {
   vec2 ndc = uv * 2.0 - 1.0;
   return vec3((ndc + uProj.zw) * Z / uProj.xy, -Z);
@@ -34,9 +30,20 @@ vec3 viewPos(vec2 uv, float Z) {
 // Horizon-based ambient occlusion after Jimenez et al. 2016 / XeGTAO, on the main depth buffer with
 // normals reconstructed from depth (so wind-animated trees and displaced meshes stay consistent).
 // Output: R = visibility (1 = open), G = view depth (m) for the bilateral blur / upsample.
+/** The depth of every second pixel of the scene as it is, for the occlusion's many samples. */
+export const HALF_DEPTH_FRAG = /* glsl */`
+precision highp float;
+${DEPTH_GLSL}
+uniform vec2 uFull;
+out highp vec4 fragColor;
+void main() {
+  fragColor = vec4(texelFetch(tDepth, min(ivec2(gl_FragCoord.xy) * 2, ivec2(uFull) - 1), 0).r, 0.0, 0.0, 1.0);
+}`;
+
 export const GTAO_FRAG = /* glsl */`
 precision highp float;
 ${DEPTH_GLSL}
+uniform highp sampler2D tHalf; // depth at half resolution (AO_HALF)
 uniform vec2 uFull;          // full-res size (px)
 uniform vec3 uRadius;        // radius at camera, growth per metre, max (m)
 uniform vec3 uParams;        // max radius px, fade start, fade end
@@ -44,20 +51,30 @@ uniform vec3 uUp;            // the world's up in view space
 in vec2 vUv;
 out highp vec4 fragColor;
 #define PI 3.14159265
-#define HALF_PI 1.57079633
 
 vec3 posAt(ivec2 p) {
   p = clamp(p, ivec2(0), ivec2(uFull) - 1);
   float d = texelFetch(tDepth, p, 0).r;
   return viewPos((vec2(p) + 0.5) / uFull, viewZ(d));
 }
-float bayer4(ivec2 q) {
-  int i = q.x + q.y * 4;
-  // 4×4 Bayer matrix
-  int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-  return float(m[i]);
+/** The scene at a pixel near p, for the samples further off: of each 2 x 2 pixels the first, where it is itself. A quarter of the picture to read from. */
+vec3 nearAt(ivec2 p) {
+#if AO_HALF
+  p = clamp(p, ivec2(0), ivec2(uFull) - 1) >> 1;
+  return viewPos((vec2(min(p * 2, ivec2(uFull) - 1)) + 0.5) / uFull, viewZ(texelFetch(tHalf, p, 0).r));
+#else
+  return posAt(p);
+#endif
 }
-float arc(float h, float n) { return 0.25 * (cos(n) + 2.0 * h * sin(n) - cos(2.0 * h - n)); }
+// 4×4 Bayer matrix: 0 8 2 10 / 12 4 14 6 / 3 11 1 9 / 15 7 13 5
+float bayer4(ivec2 q) {
+  int e = q.x ^ q.y;
+  return float((e & 1) << 3 | (q.y & 1) << 2 | (e & 2) | q.y >> 1);
+}
+vec2 arccos(vec2 x) { // within 7e-5
+  vec2 a = abs(x), r = sqrt(1.0 - a) * (1.5707288 + a * (-0.2121144 + a * (0.0742610 - 0.0187293 * a)));
+  return mix(PI - r, r, step(0.0, x));
+}
 
 // 1/Z is linear along a flat surface. n: 1/Z of the neighbours -2, -1, 1, 2 pixels away. Where the middle lies behind the line between
 // both sides by more than they differ, it looks through a crack of one or two pixels (between two road tiles, say): back to the surface.
@@ -85,8 +102,9 @@ float step20(vec3 D) { return abs(dot(uUp, D)) - 0.2 * length(D); }
 // Raises the horizon (cosine) of one side by a sample at uv. It counts as far as it rises above the surface's own plane, so that flat
 // ground is open whatever the rounding to pixels does to a sample close by. paint: what is no step yet (m).
 // Off-screen samples carry no information: no occlusion (avoids dark frame edges).
-void look(vec2 uv, vec3 P, vec3 N, vec3 V, float lo, vec2 fall, float paint, inout float horizon) {
-  vec3 D = posAt(ivec2(uv * uFull)) - P; // the depth belongs to the middle of that very pixel
+void look(vec2 uv, bool close, vec3 P, vec3 N, vec3 V, float lo, vec2 fall, float paint, inout float horizon) {
+  ivec2 p = ivec2(uv * uFull);
+  vec3 D = (close ? posAt(p) : nearAt(p)) - P; // the depth belongs to the middle of that very pixel
   float L = max(length(D), 1e-4), rise = (dot(N, D) - paint) / L;
   vec2 on = step(abs(uv - 0.5), vec2(0.5));
   horizon = max(horizon, mix(lo, dot(D, V) / L, clamp(L * fall.x + fall.y, 0.0, 1.0) * smoothstep(0.02, 0.12, rise) * on.x * on.y));
@@ -136,32 +154,30 @@ void main() {
   float sliceNoise = (bayer4(q) + 0.5) / 16.0;
   float stepNoise = fract(float(q.y * 4 + q.x) * 0.618034 + 0.31);
 
-  float vis = 0.0;
-  for (int s = 0; s < AO_SLICES; s++) {
-    float phi = (float(s) + sliceNoise) * PI / float(AO_SLICES);
-    vec2 dir = vec2(cos(phi), sin(phi));
+  // Each slice: the arc integral of its two horizons h0 <= 0 <= h1 round the projected normal n, ¼ · Σ (cos n + 2 h sin n - cos(2 h - n)). Written with
+  // the sines and cosines the horizons are found by: no trigonometry but the two arc cosines (test/post.test.js has the plain form)
+  float vis = 0.0, phi = sliceNoise * PI / float(AO_SLICES);
+  vec2 dir = vec2(cos(phi), sin(phi));
+  const float C = cos(PI / float(AO_SLICES)), S = sin(PI / float(AO_SLICES));
+  for (int s = 0; s < AO_SLICES; s++, dir = vec2(dir.x * C - dir.y * S, dir.x * S + dir.y * C)) {
     vec2 omega = dir * pxR / uFull;
     vec3 dirV = vec3(dir, 0.0);
-    vec3 orthoDir = dirV - dot(dirV, V) * V;
-    vec3 axis = normalize(cross(orthoDir, V));
+    vec3 axis = normalize(cross(dirV, V));
     vec3 projN = N - axis * dot(N, axis);
     float projNLen = length(projN);
     float cosN = clamp(dot(projN, V) / max(projNLen, 1e-4), 0.0, 1.0);
-    float n = sign(dot(orthoDir, projN)) * acos(cosN);
-    float lo0 = cos(n + HALF_PI), lo1 = cos(n - HALF_PI);
+    float sinN = sign(dot(dirV - dot(dirV, V) * V, projN)) * sqrt(1.0 - cosN * cosN);
+    float lo0 = -sinN, lo1 = sinN;
     float hc0 = lo0, hc1 = lo1;
     for (int j = 0; j < AO_STEPS; j++) {
       float st = (float(j) + stepNoise) / float(AO_STEPS);
       st = st * st + minS;
       vec2 off = omega * st;
-      look(uv + off, P, N, V, lo0, fall, paint, hc0);
-      look(uv - off, P, N, V, lo1, fall, paint, hc1);
+      look(uv + off, j == 0, P, N, V, lo0, fall, paint, hc0);
+      look(uv - off, j == 0, P, N, V, lo1, fall, paint, hc1);
     }
-    float h0 = -acos(clamp(hc1, -1.0, 1.0));
-    float h1 = acos(clamp(hc0, -1.0, 1.0));
-    h0 = n + clamp(h0 - n, -HALF_PI, HALF_PI);
-    h1 = n + clamp(h1 - n, -HALF_PI, HALF_PI);
-    vis += projNLen * (arc(h0, n) + arc(h1, n));
+    vec2 hc = clamp(vec2(hc0, hc1), -1.0, 1.0), hs = sqrt(1.0 - hc * hc), h = arccos(hc);
+    vis += projNLen * 0.5 * (cosN * (2.0 - dot(hc, hc)) + sinN * (h.x - h.y - hc.x * hs.x + hc.y * hs.y));
   }
   // Two or three slices alone say 0.8 … 1.2 for open ground seen at a flat angle; the blur evens that out, so nothing is clipped here.
   // Ground far away, half a metre and more from one pixel to the next: too coarse to tell the edge of a slab from a wall
@@ -254,7 +270,8 @@ void main() {
   fragColor = vec4(c / 8.0, 1.0);
 }`;
 
-// 3×3 tent upsample, added onto the next larger mip (additive blending).
+// 3×3 tent upsample, added onto the next larger mip (additive blending). Along each axis the tent over the bilinear picture weighs four texels,
+// (1 - f, 2 - f, 1 + f, f) / 4 where f is the place between the middle two: two filtered reads give exactly that, so four do for the square, not nine.
 export const BLOOM_UP_FRAG = /* glsl */`
 precision highp float;
 uniform sampler2D tSrc;
@@ -263,13 +280,10 @@ uniform float uWeight;
 in vec2 vUv;
 out highp vec4 fragColor;
 void main() {
-  vec2 t = uTexel;
-  vec3 c = texture(tSrc, vUv).rgb * 4.0;
-  c += (texture(tSrc, vUv + vec2(-t.x, 0.0)).rgb + texture(tSrc, vUv + vec2(t.x, 0.0)).rgb
-      + texture(tSrc, vUv + vec2(0.0, -t.y)).rgb + texture(tSrc, vUv + vec2(0.0, t.y)).rgb) * 2.0;
-  c += texture(tSrc, vUv + vec2(-t.x, -t.y)).rgb + texture(tSrc, vUv + vec2(t.x, -t.y)).rgb
-     + texture(tSrc, vUv + vec2(-t.x, t.y)).rgb + texture(tSrc, vUv + vec2(t.x, t.y)).rgb;
-  fragColor = vec4(c / 16.0 * uWeight, 1.0);
+  vec2 p = vUv / uTexel - 0.5, f = fract(p), g = 0.75 - 0.5 * f;   // g: weight of the first two
+  vec2 a = (floor(p) - 0.5 + (0.5 - 0.25 * f) / g) * uTexel, b = (floor(p) + 1.5 + 0.25 * f / (1.0 - g)) * uTexel;
+  vec3 c = mix(mix(texture(tSrc, b).rgb, texture(tSrc, vec2(a.x, b.y)).rgb, g.x), mix(texture(tSrc, vec2(b.x, a.y)).rgb, texture(tSrc, a).rgb, g.x), g.y);
+  fragColor = vec4(c * uWeight, 1.0);
 }`;
 
 // ------------------------------------------------------------------ composite → tone map → grade
@@ -283,19 +297,20 @@ uniform sampler2D tAO;
 uniform sampler2D tBloom;
 uniform sampler2D tGlare;
 uniform vec2 uFull, uHalf;
+uniform vec2 uFrame;     // width / height, vignette: 1 / the squared half diagonal
 uniform vec4 uAO;        // strength, lit protect, enabled, -
 uniform vec2 uBloom;     // strength, enabled
 uniform vec4 uSun;       // uv.x, uv.y, on-screen weight, strength
 uniform vec4 uGrade;     // contrast, saturation, black lift, vignette
 uniform vec2 uGrain;     // amplitude, frame
-uniform sampler2D tMeter; // 1×1: adapted log2 luminance
-uniform vec4 uMeter;     // key (log2), pull of darker scenes, pull of brighter scenes, -
+// (the meter and the glare are read here and not once per corner: a vertex stage that waits for them holds up the next frame's)
+uniform sampler2D tMeter, tLast; // 1×1: adapted log2 luminance, the last reading and the one before
+uniform vec4 uMeter;     // key (log2), pull of darker scenes, pull of brighter scenes, way from one reading to the next
 uniform vec2 uGain;      // smallest, largest exposure gain
 uniform vec3 uWhite;     // camera white balance
 uniform vec2 uCrisp;     // sharpening, toe
 uniform float uDebug;    // 1 = AO only, 2 = bloom only
 #include <tonemapping_pars_fragment>
-#include <colorspace_pars_fragment>
 in vec2 vUv;
 out highp vec4 fragColor;
 
@@ -305,20 +320,21 @@ float hash(vec3 p) {
   return fract((p.x + p.y) * p.z);
 }
 
+/** sRGB encoding of 0..1 without pow(), which cost a twentieth of the whole frame: within 0.01 of an 8-bit step of it (test/post.test.js) */
+vec3 toSRGB(vec3 c) {
+  vec3 s = sqrt(c), q = sqrt(s);
+  return mix(-0.0646120701 + s * (1.12267886 - 0.335525314 * q) + 0.196155613 * q + 0.0813372886 * c, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+}
+
 float upsampleAO(ivec2 fp, float Z) {
   vec2 h = (vec2(fp) + 0.5) * 0.5 - 0.5;
   ivec2 b = ivec2(floor(h));
   vec2 f = h - vec2(b);
   ivec2 hi = ivec2(uHalf) - 1;
-  float sum = 0.0, wsum = 0.0;
-  for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
-    vec2 s = texelFetch(tAO, clamp(b + ivec2(x, y), ivec2(0), hi), 0).rg;
-    float wb = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y);
-    float wd = 1.0 / (1e-3 + abs(s.y - Z) / Z);
-    float w = wb * wd + 1e-5;
-    sum += s.x * w; wsum += w;
-  }
-  return sum / wsum;
+  ivec2 p0 = max(b, ivec2(0)), p1 = min(b + 1, hi);
+  vec2 s0 = texelFetch(tAO, p0, 0).rg, s1 = texelFetch(tAO, ivec2(p1.x, p0.y), 0).rg, s2 = texelFetch(tAO, ivec2(p0.x, p1.y), 0).rg, s3 = texelFetch(tAO, p1, 0).rg;
+  vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) / (1e-3 + abs(vec4(s0.y, s1.y, s2.y, s3.y) / Z - 1.0)) + 1e-5;
+  return dot(vec4(s0.x, s1.x, s2.x, s3.x), w) / dot(w, vec4(1.0));
 }
 
 void main() {
@@ -349,13 +365,12 @@ void main() {
   if (uSun.z > 0.0) {
     vec3 g = texture(tGlare, uSun.xy).rgb;  // thresholded energy around the sun (0 when occluded)
     g = any(isnan(g)) ? vec3(0.0) : clamp(g, vec3(0.0), vec3(64.0));
-    vec2 dv = (vUv - uSun.xy) * vec2(uFull.x / uFull.y, 1.0);
-    float r = length(dv);
+    float r = length((vUv - uSun.xy) * vec2(uFrame.x, 1.0));
     col += g * uSun.z * uSun.w * (exp(-r * 6.0) + 0.25 * exp(-r * 1.6)) / max(toneMappingExposure, 1e-3);
   }
 
   if (uDebug == 3.0) { fragColor = vec4(clamp((log2(max(col, vec3(1e-5))) + 10.0) / 16.0, 0.0, 1.0), 1.0); return; } // log2 scene light, for tuning the curve
-  float ev = uMeter.x - texelFetch(tMeter, ivec2(0), 0).r; // eye adaptation
+  float ev = uMeter.x - mix(texelFetch(tLast, ivec2(0), 0).r, texelFetch(tMeter, ivec2(0), 0).r, uMeter.w); // eye adaptation
   col *= clamp(exp2(ev * (ev > 0.0 ? uMeter.y : uMeter.z)), uGain.x, uGain.y) * uWhite; // exposure and white balance
 
   // tone mapping (the curve + exposure set on the renderer)
@@ -378,7 +393,7 @@ void main() {
   #endif
   col = clamp(col, 0.0, 1.0);
   #ifdef SRGB_TRANSFER
-    col = sRGBTransferOETF(vec4(col, 1.0)).rgb;
+    col = toSRGB(col);
   #endif
 
   // grade (display space): gentle S-curve, slight desaturation, lifted blacks, vignette
@@ -388,8 +403,8 @@ void main() {
   col *= yT / max(y, 1e-4); y = yT;
   col = mix(vec3(y), col, uGrade.y);
   col = uGrade.z + col * (1.0 - uGrade.z);
-  vec2 vc = (vUv - 0.5) * vec2(uFull.x / uFull.y, 1.0);
-  float vr = dot(vc, vc) / (0.25 * (uFull.x * uFull.x) / (uFull.y * uFull.y) + 0.25);
+  vec2 vc = (vUv - 0.5) * vec2(uFrame.x, 1.0);
+  float vr = dot(vc, vc) * uFrame.y;
   col *= 1.0 - uGrade.w * vr * vr * (3.0 - 2.0 * vr);
 
   // grain (mid-tone weighted, animated) + triangular dither against banding
@@ -401,12 +416,13 @@ void main() {
   fragColor = vec4(col, 1.0);
 }`;
 
-// Exposure meter (1×1 target, blended over time): mean log2 luminance of 24×14 taps, sky weighted down, the street
+// Exposure meter (1×1 target, mixed with the reading before): mean log2 luminance of 24×14 taps, sky weighted down, the street
 // in front weighted up (a rider looks at the road).
 export const METER_FRAG = /* glsl */`
 precision highp float;
 ${DEPTH_GLSL}
 uniform sampler2D tColor;
+uniform sampler2D tLast;  // the reading before
 uniform float uRate;
 in vec2 vUv;
 out highp vec4 fragColor;
@@ -420,5 +436,5 @@ void main() {
     if (isnan(l) || isinf(l)) continue;
     s += k * log2(clamp(l, 0.004, 8.0)); w += k;
   }
-  fragColor = vec4(s / max(w, 1e-3), 0.0, 0.0, uRate);
+  fragColor = vec4(mix(texelFetch(tLast, ivec2(0), 0).r, s / max(w, 1e-3), uRate), 0.0, 0.0, 1.0);
 }`;

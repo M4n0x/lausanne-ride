@@ -16,7 +16,6 @@
 // colour atlas facing +w / -w (box record: u16 = logo index in signs.json `logos.uv`, sw = 0). Text runs are centred on u with the baseline at v; glyph metrics come
 // from signs.json `glyphs`: [advance, x0, y0, x1, y1, u0, v0, u1, v1] (em; y up from the baseline; atlas UV).
 
-export const SIGN_BYTES = 28;
 export const ELEM_BYTES = 16;
 export const KIND_NAMES = ['board', 'letters', 'blade', 'cross', 'valance', 'hotel', 'totem', 'lightbox', 'banner', 'canopy', 'vinyl'];
 

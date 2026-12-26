@@ -37,11 +37,6 @@ export const wgs84ToLocal = (lat, lon) => {
   return lv95ToLocal(e, n);
 };
 
-export const localToWgs84 = (x, z) => {
-  const { e, n } = localToLv95(x, z);
-  return lv95ToWgs84(e, n);
-};
-
 export function inBounds(x, z, margin = 0) {
   return x >= bounds.xMin + margin && x <= bounds.xMax - margin && z >= bounds.zMin + margin && z <= bounds.zMax - margin;
 }

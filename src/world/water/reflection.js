@@ -196,11 +196,7 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     return proxy;
   }
 
-  // GPU time of the pass (EXT_disjoint_timer_query_webgl2), for the budget report
-  const gl = renderer.getContext();
-  const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-  const queries = [];
-  const stats = { gpuMs: null, calls: 0, triangles: 0, frames: 0 };
+  const stats = { calls: 0, triangles: 0, frames: 0 };
 
   function render(camera) {
     // the camera under the water (splash cam) or looking straight along it: skip
@@ -262,8 +258,6 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(rt);
     renderer.state.buffers.depth.setMask(true);
-    let q = null;
-    if (ext && queries.length < 4) { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); }
     renderer.clear();
     // 1. sky background with the true mirror matrix
     const bg = scene.background;
@@ -273,7 +267,9 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
       bgScene.backgroundIntensity = scene.backgroundIntensity;
       bgScene.backgroundBlurriness = scene.backgroundBlurriness;
       bgScene.backgroundRotation.copy(scene.backgroundRotation);
+      rt.texture.mipmapsAutoUpdate = false; // the mips are made once, of the whole picture (2.)
       renderer.render(bgScene, cam);
+      rt.texture.mipmapsAutoUpdate = true;
       bgScene.background = null;
     }
     // 2. the reduced scene, cameraPosition on the lake surface under the camera (haze from the water)
@@ -286,7 +282,6 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
     renderer.render(scene, cam);
     scene.background = bg;
     renderer.autoClear = prevAutoClear;
-    if (q) { gl.endQuery(ext.TIME_ELAPSED_EXT); queries.push(q); }
     stats.calls = renderer.info.render.calls - c0;
     stats.triangles = renderer.info.render.triangles - t0;
     renderer.info.autoReset = prevAutoReset;
@@ -296,16 +291,6 @@ export function createReflection(ctx, { lake, scale = 0.5 }) {
 
     for (const c of hidden) c.visible = true;
     if (proxy) proxy.visible = false;
-    if (ext) {
-      while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
-        const qq = queries.shift();
-        if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) {
-          const ms = gl.getQueryParameter(qq, gl.QUERY_RESULT) / 1e6;
-          stats.gpuMs = stats.gpuMs === null ? ms : stats.gpuMs * 0.9 + ms * 0.1;
-        }
-        gl.deleteQuery(qq);
-      }
-    }
     stats.frames++;
     return true;
   }

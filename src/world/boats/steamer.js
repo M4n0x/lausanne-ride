@@ -213,9 +213,3 @@ export function buildSteamer(opts = {}, lod = 0) {
   }
   return b.finish();
 }
-
-/** The steamer's footprint (local frame) for placement checks: half length, half paddle beam. */
-export function steamerExtent(opts = {}) {
-  const S = steamerDims(opts);
-  return { halfLength: S.L / 2 + 1.5, halfBeam: S.P2 };
-}

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Matrix4, Vector4, WebGLCoordinateSystem } from 'three';
+import { FloatType, HalfFloatType, Matrix4, PerspectiveCamera, Scene, SRGBColorSpace, Vector4, WebGLCoordinateSystem } from 'three';
 import {
-  POST_PRESETS, POST_LOOK, presetFor, halfSize, bloomChain, aoRadiusAt, viewDepth, depthOf, integrateArc, gradeLuma, meterGain,
+  POST_PRESETS, POST_LOOK, presetFor, halfSize, bloomChain, aoRadiusAt, viewDepth, depthOf, depthFactors, integrateArc, gradeLuma, meterGain,
 } from '../src/render/settings.js';
-import { GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG, FS_VERT, METER_FRAG } from '../src/render/shaders.js';
+import { createPost } from '../src/render/post.js';
+import { GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, FS_VERT, METER_FRAG } from '../src/render/shaders.js';
 
 const near = (a, b, eps) => Math.abs(a - b) <= eps;
 
@@ -36,6 +37,14 @@ test('half-res and bloom chain sizes (dynamic resolution resizes these)', () => 
   assert.deepEqual(c[5], [30, 17]);
   for (let i = 1; i < c.length; i++) assert.ok(c[i][0] <= c[i - 1][0] && c[i][1] <= c[i - 1][1]);
   assert.ok(bloomChain(8, 8, 10).length < 10, 'stops at tiny mips');
+});
+
+test('bloom: two filtered reads per axis weigh the texels like the three of the tent', () => {
+  const px = Array.from({ length: 16 }, (_, i) => Math.sin(i * 7.3) * 5 + i % 3), read = (x) => { const i = Math.floor(x), f = x - i, at = (k) => px[Math.max(0, Math.min(15, k))]; return at(i) * (1 - f) + at(i + 1) * f; };
+  for (let p = -0.4; p < 15.4; p += 0.13) {   // in texels from the middle of the first: BLOOM_UP_FRAG, on one axis
+    const i = Math.floor(p), f = p - i, g = 0.75 - 0.5 * f, a = i - 1 + (0.5 - 0.25 * f) / g, b = i + 1 + 0.25 * f / (1 - g);
+    assert.ok(near(read(a) * g + read(b) * (1 - g), (read(p - 1) + 2 * read(p) + read(p + 1)) / 4, 1e-9), `at ${p}`);
+  }
 });
 
 // Window depth of a view-space point through three's own projection matrix.
@@ -86,6 +95,32 @@ test('GTAO arc integral: open hemisphere = 1, fully occluded = 0', () => {
   assert.ok(near(open, Math.cos(n) + n * Math.sin(n), 1e-12)); // closed form of the unoccluded slice
 });
 
+test('depth factors: the same view depth in one division', () => {
+  for (const reversed of [true, false]) for (const z of [0.3, 2, 40, 900, 30000]) {
+    const d = depthOf(z, 0.25, 60000, reversed), [x, y, k] = depthFactors(0.25, 60000, reversed);
+    assert.ok(near(x / (y + d * k), viewDepth(d, 0.25, 60000, reversed), 1e-6 * z + 1e-9 * z * z), `${z} m`);
+  }
+});
+
+test('GTAO without trigonometry: the slice integral from the cosines of its horizons, arc cosine included', () => {
+  const src = GTAO_FRAG.match(/r = sqrt\(1\.0 - a\) \* \((.+)\);/)[1], poly = new Function('a', `return ${src}`);
+  const arccos = (x) => { const r = Math.sqrt(1 - Math.abs(x)) * poly(Math.abs(x)); return x >= 0 ? r : Math.PI - r; };
+  for (let x = -1; x <= 1; x += 1e-3) assert.ok(near(arccos(x), Math.acos(x), 7e-5));
+  for (let n = -1.5; n <= 1.5; n += 0.125) for (let a = 0; a <= 1; a += 0.125) for (let b = 0; b <= 1; b += 0.125) {
+    const c1 = Math.max(Math.cos(a * Math.PI / 2), -Math.sin(n)), c0 = Math.max(Math.cos(b * Math.PI / 2), Math.sin(n));   // horizons at least as high as the plane of the surface
+    const plain = integrateArc(-Math.acos(c0), n) + integrateArc(Math.acos(c1), n);
+    const fast = 0.5 * (Math.cos(n) * (2 - c1 * c1 - c0 * c0) + Math.sin(n) * (arccos(c1) - arccos(c0) - c1 * Math.sqrt(1 - c1 * c1) + c0 * Math.sqrt(1 - c0 * c0)));
+    assert.ok(near(fast, plain, 1e-4), `n ${n}: ${fast} instead of ${plain}`);
+  }
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const e = x ^ y; assert.equal((e & 1) << 3 | (y & 1) << 2 | (e & 2) | y >> 1, bayer[4 * y + x]); }
+});
+
+test('sRGB encoding without pow: within a hundredth of an 8-bit step', () => {
+  const body = FINAL_FRAG.match(/return mix\((-0\.0646.+?), c \* 12\.92/)[1], fast = new Function('s', 'q', 'c', `return ${body}`);
+  for (let i = 0; i <= 20000; i++) { const c = 0.0031308 + (1 - 0.0031308) * (i / 20000) ** 3, s = Math.sqrt(c); assert.ok(near(fast(s, Math.sqrt(s), c) * 255, (c ** 0.41666 * 1.055 - 0.055) * 255, 0.01), `at ${c}`); }
+});
+
 test('AO radius grows with distance and is capped', () => {
   assert.equal(aoRadiusAt(0), POST_LOOK.aoRadius);
   assert.ok(aoRadiusAt(100) > aoRadiusAt(10));
@@ -94,7 +129,7 @@ test('AO radius grows with distance and is capped', () => {
 });
 
 test('shaders are GLSL 3 and handle reversed depth, sky and NaN', () => {
-  for (const src of [FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, FINAL_FRAG, METER_FRAG]) {
+  for (const src of [FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, METER_FRAG]) {
     assert.ok(!/texture2D|gl_FragColor|\bvarying\b|\battribute\b/.test(src), 'GLSL 3 only');
   }
   for (const src of [GTAO_FRAG, FINAL_FRAG, METER_FRAG]) {
@@ -140,4 +175,37 @@ test('exposure meter: darker streets are lifted more than bright squares are low
   assert.ok(sun > 0.75 && sun < 0.9, `sun ${sun}`);
   assert.equal(meterGain(-20), POST_LOOK.meterMax);
   assert.equal(meterGain(20), POST_LOOK.meterMin);
+});
+
+/** The chain with a renderer that only takes notes: → [{ target, material, u }] of the picture at `ms` */
+function chain(extensions) {
+  let target = null, out = [], ms = 0;
+  const renderer = {
+    getContext: () => ({ getExtension: (n) => (extensions.includes(n) ? {} : null) }), getPixelRatio: () => 1.5, getDrawingBufferSize: (v) => v.set(1281, 721), capabilities: { maxSamples: 4 },
+    outputColorSpace: SRGBColorSpace, toneMapping: 0, toneMappingExposure: 1, autoClear: true, info: { render: {} }, getRenderTarget: () => target, setRenderTarget: (t) => { target = t; },
+    render: (o) => out.push({ target, u: o.material?.uniforms && Object.fromEntries(Object.entries(o.material.uniforms).map(([k, { value: v }]) => [k, v?.clone && !v.isTexture ? v.clone() : v])) }),
+  };
+  const post = createPost(renderer), clock = performance.now;
+  return { post, target: () => target, picture(at) { ms = at; out = []; performance.now = () => ms; try { post.render(new Scene(), new PerspectiveCamera()); } finally { performance.now = clock; } return out; } };
+}
+
+test('post chain: a GPU that draws into half floats only is not asked for more, its occlusion reads the whole depth', () => {
+  for (const [ext, half] of [['EXT_color_buffer_float', 1], ['EXT_color_buffer_half_float', 0]]) {
+    const c = chain([ext]), types = c.picture(1000).map((d) => d.target?.texture.type);
+    assert.equal(types.filter((t) => t === FloatType).length, half, ext); assert.ok(types.filter((t) => t === HalfFloatType).length > 4);
+    assert.equal(c.post._debug.aoMat.defines.AO_HALF, half);
+  }
+});
+
+test('post chain: the exposure starts from its first reading, and every picture leaves the canvas as the target', () => {
+  const c = chain(['EXT_color_buffer_float']), readings = [];
+  for (const at of [1000, 1016, 1033, 1050, 1066, 1083, 1100, 1133, 1150]) {
+    const draws = c.picture(at), final = draws.find((d) => d.u?.tMeter);
+    for (const d of draws) if (d.target?.width === 1 && d.target.height === 1) readings.push(d.target.texture);
+    const before = readings.length - (draws.at(-1).target?.width === 1);   // a reading at the end of a picture is for the next one
+    assert.equal(final.u.tMeter, readings[before - 1], `at ${at}`);
+    assert.equal(final.u.tLast, readings[Math.max(0, before - 2)], `at ${at}: never one that nobody wrote`);
+    assert.equal(c.target(), null, `at ${at}`);
+  }
+  assert.ok(readings.length >= 3 && readings.length <= 4, `${readings.length} readings in 150 ms`);
 });

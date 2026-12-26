@@ -98,18 +98,29 @@ export function shareImage(t) {
 }
 
 /**
- * Upload a DataArrayTexture layer by layer (all layers in one go: a 70-150 ms freeze), then drop its pixels:
- * the GPU has them (~110 MB for the ground, facade and road sets).
+ * Upload a DataArrayTexture layer by layer (all layers in one go: a 70-150 ms freeze), then build its mips, once (three.js would build the whole
+ * chain anew after every layer), and drop its pixels: the GPU has them.
  */
 export async function uploadLayers(renderer, texture) {
   if (!renderer?.initTexture) return texture;
   const { width, height, depth } = texture.image;
+  texture.mipmapsAutoUpdate = false;
   for (let k = 0; k < depth; k++) {
     await turn(width * height * 4, { first: true });
     texture.addLayerUpdate(k);
     texture.needsUpdate = true;
     renderer.initTexture(texture);
   }
+  buildMips(renderer, texture);
   texture.image.data = null;
   return texture;
+}
+
+/** The mip chain of an array whose `mipmapsAutoUpdate` is off, once all its layers are there. */
+export function buildMips(renderer, texture) {
+  const handle = texture.generateMipmaps && renderer.properties.get(texture).__webglTexture;
+  if (!handle) return;
+  const gl = renderer.getContext();
+  renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, handle);
+  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
 }

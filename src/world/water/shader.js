@@ -24,7 +24,7 @@ uniform sampler2D uMask, uRing, uUrban, uFetch, uRefl, uSkyLut, uRippleTex;
 uniform vec4 uMaskXf, uRingXf, uCoreBox, uUrbanXf, uFetchXf;
 uniform vec2 uMaskDec, uWind;
 uniform mat4 uReflMatrix;
-uniform vec3 uDeep, uGreen, uShallow, uFoam, uSkyZenith, uSkyHorizon, uSunDir, uSunColor, uSkyScale;
+uniform vec3 uDeep, uGreen, uShallow, uFoam, uSkyZenith, uSkyHorizon, uSunDir, uSkyScale;
 uniform vec4 uRipples[MAX_RIPPLES];
 
 float wHash(vec2 p) { p = fract(p * vec2(127.31, 311.7)); p += dot(p, p + 34.17); return fract(p.x * p.y); }

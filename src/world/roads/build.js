@@ -834,7 +834,6 @@ function thinArea(geo, hf, idx, base, off) {
   }
 }
 
-
 // ---------------------------------------------------------------------------------------------
 // Curbs, gutters, drains, manholes (Wave 5, render only: colliders are untouched).
 const hash01 = (n) => { let h = (n | 0) ^ 0x9e3779b9; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -2636,54 +2635,4 @@ export function clipToBounds(pts, ys, b) {
     if (t1 < 1) break;
   }
   return outP.length >= 4 ? { pts: outP, ys: ys ? outY : null, s0 } : null;
-}
-
-/** Spatial tiles (2 × 3 over the core) so frustum culling skips far road meshes. */
-export function tileOf(x, z) {
-  const ix = x < 0 ? 0 : 1;
-  const iz = z < -500 ? 0 : z < 500 ? 1 : 2;
-  return iz * 2 + ix;
-}
-export const TILE_COUNT = 6;
-
-/** Split a Geo into per-tile typed arrays (triangles by centroid). */
-export function splitTiles(geo) {
-  const a = geo.arrays();
-  const nt = a.index.length / 3;
-  const tileTris = Array.from({ length: TILE_COUNT }, () => []);
-  const p = a.position;
-  for (let t = 0; t < nt; t++) {
-    const i0 = a.index[3 * t], i1 = a.index[3 * t + 1], i2 = a.index[3 * t + 2];
-    const cx = (p[3 * i0] + p[3 * i1] + p[3 * i2]) / 3, cz = (p[3 * i0 + 2] + p[3 * i1 + 2] + p[3 * i2 + 2]) / 3;
-    tileTris[tileOf(cx, cz)].push(t);
-  }
-  const out = [];
-  const remap = new Int32Array(geo.n);
-  for (let tile = 0; tile < TILE_COUNT; tile++) {
-    const tris = tileTris[tile];
-    if (!tris.length) { out.push(null); continue; }
-    remap.fill(-1);
-    let nv = 0;
-    const index = new Uint32Array(tris.length * 3);
-    for (let k = 0; k < tris.length; k++) {
-      for (let c = 0; c < 3; c++) {
-        const v = a.index[3 * tris[k] + c];
-        if (remap[v] < 0) remap[v] = nv++;
-        index[3 * k + c] = remap[v];
-      }
-    }
-    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), lvl = new Float32Array(nv);
-    const col = a.color ? new Float32Array(nv * 3) : null;
-    for (let v = 0; v < geo.n; v++) {
-      const r = remap[v];
-      if (r < 0) continue;
-      pos[3 * r] = p[3 * v]; pos[3 * r + 1] = p[3 * v + 1]; pos[3 * r + 2] = p[3 * v + 2];
-      nrm[3 * r] = a.normal[3 * v]; nrm[3 * r + 1] = a.normal[3 * v + 1]; nrm[3 * r + 2] = a.normal[3 * v + 2];
-      uv[2 * r] = a.uv[2 * v]; uv[2 * r + 1] = a.uv[2 * v + 1];
-      lvl[r] = a.lvl[v];
-      if (col) { col[3 * r] = a.color[3 * v]; col[3 * r + 1] = a.color[3 * v + 1]; col[3 * r + 2] = a.color[3 * v + 2]; }
-    }
-    out.push({ position: pos, normal: nrm, uv, lvl, color: col, index });
-  }
-  return out;
 }

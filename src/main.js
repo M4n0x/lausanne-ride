@@ -18,6 +18,7 @@ import assets, { loadStats } from './core/assets.js';
 import { Heightfield } from './core/heightfield.js';
 import { events } from './core/events.js';
 import { sweep } from './core/release.js';
+import { installBoxCulling } from './core/cull.js';
 import { CollisionWorld } from './physics/collision.js';
 import { LAYERS, COLLIDERS } from './world/layers.js';
 import { startBootPreload } from './core/preload.js';
@@ -123,6 +124,7 @@ renderer.shadowMap.enabled = quality.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.getElementById('app').appendChild(renderer.domElement);
 
+installBoxCulling(THREE);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 60000);
 camera.position.set(0, 900, 2600);
@@ -531,8 +533,8 @@ renderer.setAnimationLoop(frame);
 // ?keep leaves them: tools that cast rays against the drawn walls need them (pipeline/signs/raycast.mjs), ?report as well.
 if (!params.has('keep') && !opts.report) {
   const seen = new WeakSet();
-  const again = setInterval(() => sweep(scene, seen), 500);
-  setTimeout(() => clearInterval(again), 60000); // every layer is there by then
+  const until = performance.now() + 60000;   // every layer is there by then
+  const again = setInterval(() => { if (!sweep(scene, seen) && performance.now() > until) clearInterval(again); }, 500);
 }
 // The request cache dedupes boot loads (layer + colliders, prefetches); free the bytes now.
 assets.clearCache?.();

@@ -18,7 +18,7 @@ and describe the needed change in your final report.
   `src/world/layers.js`, `index.html`, `src/style.css`, `package.json`, `vite.config.js`,
   `ARCHITECTURE.md`, other agents' folders. Exceptions are stated in your brief.
 - **No `npm install`, no git commits, no `git` state changes.** Dependencies already installed:
-  `three`, `earcut`, `fflate` (runtime); `vite`, `playwright` (+chromium), `@gltf-transform/*`,
+  `three`, `earcut`, `fflate` (runtime); `vite`, `playwright` (+chromium),
   `meshoptimizer`, `sharp` (dev). Python: use `.venv/bin/python` (numpy, scipy, shapely, pyproj,
   pillow, lxml, pyogrio (GDAL inside, reads FileGDB), mapbox-earcut, tifffile, imagecodecs,
   requests, overturemaps). You may `.venv/bin/pip install <pkg>` if truly needed (say so in report).
@@ -128,9 +128,11 @@ Wave-15 start-up (perf): nothing may freeze the first seconds. New code that run
   (`onePass()` in `warm.js`; `material.userData.twoPasses = true` keeps two).
 - `src/core/slice.js`: long building work in pieces, one queue for all layers (`await slice()`, `run(generator)`).
 - `src/core/upload.js`: `await uploadTexture(…)` before a texture is assigned; big images go up in strips.
-- `src/core/tiles.js`: cuts a big static mesh into square tiles, so the camera and the shadow cascades skip most of it.
-  `pieces()` lets a mesh be drawn whole or in tiles out of the same buffers (w19: walls, poles, wires, signs 800 m; the horizon in 8 sectors):
-  `choosePieces()` takes tiles while riding, and the whole from the air, where every tile would be one more draw call.
+- `src/core/cells.js` + `src/core/cull.js`: a big static mesh stays one mesh, but its triangles are put in order by square cells (`orderByCells`, or
+  `cellSteps` in slices), and every camera and shadow map draws only the cells its box or view can meet, in one multi-draw call. `release.js` does this by
+  itself for the layers in its list, in the gaps between frames after `ready`; `cellSteps(mesh, size)` for your own mesh. Merged vertices, two
+  draw ranges (`userData.sections`) and a reach (`userData.reach = { at, r }`) are allowed; an index shared by two meshes is not, and whoever
+  replaces the index loses the cells. `installBoxCulling()` also tests a mesh's box, not only its sphere, and cuts shadow casters by the box of their map.
 - The streets (w19) are built by two workers, `roads/street-worker.js`, that start with the module and load the ground and their data
   themselves; `roads/street-mesh.js` holds what they, the main thread (no worker) and the tests run alike. `buildRoads` and all it imports
   must therefore do without `window`, `document`, three.js and `ctx`, and must not change its input. A new data file of the streets goes into
@@ -138,6 +140,8 @@ Wave-15 start-up (perf): nothing may freeze the first seconds. New code that run
   bit (`test/street-worker.test.js`). Bridges and stairs are 3 x 3 tiles, railings (`rails`) a group of their own, drawn within 300 m.
   What lies on the ground and is steeper than 56° is not drawn: no paving on banks and wall faces, the ground or the wall shows there. (Steps
   under 0.6 m in a street or path are paved.)
+- `src/core/pbr-arrays.js`: PBR sets as two texture arrays (albedo + roughness, normal + AO). `pbrMaps()` / `loadPbrSet()` load only the pictures of the
+  `slots` asked for.
 - `src/core/release.js`: drops the JS copy of static vertex data once the GPU has it. A layer in its list must not read
   or change its attributes after building them.
 
@@ -536,6 +540,13 @@ Judge every change against real photos of the same spot, not against the previou
   - at most 250 draw calls in the worst view
   - first flyover frame within 4 s at 25 Mbit/s (now 2.7 s); everything loaded within 20 s
   - new downloads load after `ready` unless they are needed for the first frame
+- **Power** (what a frame costs on a tile GPU such as Apple's, measured in December 2026): two thirds go into the pixels, one million triangles cost about
+  1 ms, the CPU sleeps three quarters of the time. So, in shaders that fill the picture (ground, streets, façades, `render/shaders.js`):
+  - pack what is always read together into one texture: the ground reads each of its arrays four times a pixel (two layers, two variants)
+  - no array with a computed index in a shader (it lives in memory, not in registers); tables that never change are uniforms
+  - no `discard` in a material that covers much: it switches off the hidden-surface removal
+  - no texture read in the vertex shader of a post pass that needs the picture just drawn: the next frame then waits for this one
+  - compare two builds in two browsers, one after the other, frame by frame in turn; the second page in one browser always looks 10 % faster
 - **UI** stays as it is: Swiss poster typography, black on off-white (#f6f3ee), one red accent (#e3262f).
 
 Original look and name: do not imitate any existing bike game's art or UI.

@@ -163,11 +163,3 @@ export function buildHaldimand(kit, site, lod) {
     for (let k = k0; k < k1; k++) kit.quad('glass', P(k, 0.05, 0.03), P(k + 1, 0.05, 0.03), P(k + 1, 2.2, 0.03), P(k, 2.2, 0.03), VOID, Nout(k));
   }
 }
-
-/** Collider (plan ring [x0, z0, ...]) of the battered base, a little inside the drawn wall. */
-export function haldimandRing(site, n = 16) {
-  const out = [];
-  const r = haldimandRadius(site.r, 0.2) - 0.05;
-  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; out.push(site.center[0] + Math.cos(a) * r, site.center[1] + Math.sin(a) * r); }
-  return out;
-}

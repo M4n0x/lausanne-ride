@@ -8,7 +8,7 @@
 // limestone per wall) and grey concrete (road walls, portals). World-space UVs, vertex colours for the
 // per-wall tone, a damp darker foot and the light falling off in the tunnels.
 import { run } from '../../core/slice.js';
-import { pieces, runSteps } from '../../core/tiles.js';
+import { cellSteps } from '../../core/cells.js';
 import { CONFIG } from '../../core/config.js';
 import { parseWalls, WALLS_FILE, THICK, COPING } from './format.js';
 import { pbrMaps } from '../../core/pbr.js';
@@ -334,7 +334,6 @@ export function buildWallArrays(walls, ground = null) {
     index: o.v > 65535 ? new Uint32Array(o.I) : new Uint16Array(o.I) };
 }
 
-const WALL_TILE = 800;        // m
 
 export default {
   name: 'walls',
@@ -368,9 +367,9 @@ export default {
       mesh.name = `walls:${setName}`;
       mesh.castShadow = shadows; mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
-      const tiles = pieces(THREE, mesh, await run(runSteps(THREE, g, WALL_TILE)));   // (w19: the walls of the whole town went into every picture and shadow map)
-      root.add(tiles);
-      meshes.push(...tiles.children);
+      await run(cellSteps(mesh));   // the walls of the whole town: only those in the picture are drawn
+      root.add(mesh);
+      meshes.push(mesh);
       // CC0 maps after `ready`; plain 1 px ones until then: the shader program is the same before and after
       const load = pbrMaps(ctx, m, setName, {
         slots: ['map', 'normalMap', 'roughnessMap'], // no uv1 for AO; metalness stays 0
@@ -378,11 +377,11 @@ export default {
         apply: () => { m.color.setRGB(...tint); m.roughness = 1.25; }, // (a factor on the map: weathered, no shine)
       });
       if (typeof window !== 'undefined') setTimeout(load, 3000);
-      return tiles;
+      return mesh;
     };
     await make(walls.filter((w) => w.mat !== 1), 0x7f7c70, 0.92, 'hero-stfrancois-ashlar', { tile: TILE_STONE });
     await make(walls.filter((w) => w.mat === 1), 0x8a8984, 0.9, 'road-concrete', { tile: TILE_CONC, concrete: true }, [1.48, 1.6, 2.1]);
-    const tris = root.children.reduce((s, g) => s + (g.children[0]?.geometry.index.count ?? 0) / 3, 0);
+    const tris = meshes.reduce((s, m) => s + m.geometry.index.count / 3, 0);
     return {
       root, count: walls.length, triangles: tris,
       update() {},

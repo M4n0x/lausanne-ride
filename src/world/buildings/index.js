@@ -17,6 +17,7 @@ import { partsById, triangleInRings } from './hide.js';
 import { loadPbrImages } from '../../core/pbr.js';
 import { cutRooms } from '../subways/cut.js';
 import { loadRooms } from '../subways/openings.js';
+import { orderBuildings, cellsWith } from './order.js';
 import { ROOF_FILE, parseRoofs, dressRoofs, createRoofEdges } from './roofs.js';
 
 const FILE = 'buildings/buildings.bin.gz';
@@ -199,6 +200,8 @@ export default {
       for (let k = 0; k < parts.length; k++) for (const [id, s0, n] of parts[k].c.bld || []) bldRuns.push(id, m.ranges[k][0] / 3 + s0, n);
       const areas = triAreas(m.pos, m.idx, scale);
       parts.forEach((p, k) => { if (p.sizes) areas.set(p.sizes[1], m.ranges[k][0] / 3 + p.sizes[0]); });   // a roof part goes as a whole
+      const cells = orderBuildings(m, areas, bldRuns, scale);
+      const cut = (geom, has) => { if (cells) geom.userData.cells = cellsWith(cells, geom.index, has); return geom; };   // drawn: only what is in the picture
       const ib = new THREE.InterleavedBuffer(m.pos, 4);
       const pAttr = new THREE.InterleavedBufferAttribute(ib, 3, 0, false);
       const uAttr = new THREE.InterleavedBufferAttribute(ib, 1, 3, false);
@@ -213,12 +216,13 @@ export default {
         geom.setIndex(index.isBufferAttribute ? index : new THREE.BufferAttribute(index, 1));
         return geom;
       };
-      const full = make(m.idx);
+      const full = cut(make(m.idx));
       full.computeBoundingBox();
       full.computeBoundingSphere();
-      const far = make(subsetIndex(m.idx, areas, FAR_AREA));
-      const shadow = make(subsetIndex(m.idx, areas, SHADOW_AREA));
-      const shadowFar = make(subsetIndex(m.idx, areas, SHADOW_FAR_AREA));
+      const above = (min) => cut(make(subsetIndex(m.idx, areas, min)), (t) => areas[t] >= min);
+      const far = above(FAR_AREA);
+      const shadow = above(SHADOW_AREA);
+      const shadowFar = above(SHADOW_FAR_AREA);
       for (const gg of [far, shadow, shadowFar]) { gg.boundingBox = full.boundingBox; gg.boundingSphere = full.boundingSphere; }
 
       const label = parts.map((p) => `${p.c.cx},${p.c.cz}`).join(' ');
@@ -239,6 +243,7 @@ export default {
         for (let k = 0; k < parts.length; k++) {
           const [start, count] = m.ranges[k];
           const cg = make(full.index);
+          cg.userData.cells = full.userData.cells;
           cg.setDrawRange(start, count);
           const box = new THREE.Box3();
           const v = new THREE.Vector3();
@@ -279,7 +284,7 @@ export default {
       // casters further than ~150 m outside the view can't throw a shadow into it (≤ 60 m tall, sun at 30°)
       const reach = box.clone().expandByScalar(150);
       groups.push({ mesh, mat: gmat, cell, proxy, casters, full, far, shadow, shadowFar, box, reach, isFar: false, isShadowFar: false,
-        src: { idx: m.idx, areas, ranges: m.ranges }, bld: Int32Array.from(bldRuns), ids: new Set(bldRuns.filter((_, i) => i % 3 === 0)), hiddenKey: '' });
+        src: { idx: m.idx, areas, ranges: m.ranges, cells }, bld: Int32Array.from(bldRuns), ids: new Set(bldRuns.filter((_, i) => i % 3 === 0)), hiddenKey: '|' });   // nothing hidden (applyHidden)
       await yieldMaybe(0.5 + 0.45 * (g / sets.length));
     }
     scene.add(root);
@@ -303,7 +308,7 @@ export default {
         for (const [id] of myParts) partIds.add(id);
         if (key === g.hiddenKey) { nt += g.hiddenTris || 0; np += g.partTris || 0; continue; }
         g.hiddenKey = key;
-        const { idx, areas, ranges } = g.src;
+        const { idx, areas, ranges, cells } = g.src;
         const nT = areas.length;
         const keep = new Uint8Array(nT).fill(1);
         let drop = 0;
@@ -341,17 +346,19 @@ export default {
           }
           return new THREE.BufferAttribute(out, 1);
         };
+        const put = (geom, index, minArea) => { geom.setIndex(index); geom.userData.cells = cells && cellsWith(cells, index, (t) => keep[t] && areas[t] >= minArea); };
         const fullIdx = drop ? sub(-1) : new THREE.BufferAttribute(idx, 1);
-        g.full.setIndex(fullIdx);
-        g.far.setIndex(sub(FAR_AREA));
-        g.shadow.setIndex(sub(SHADOW_AREA));
-        g.shadowFar.setIndex(sub(SHADOW_FAR_AREA));
+        put(g.full, fullIdx, -1);
+        put(g.far, sub(FAR_AREA), FAR_AREA);
+        put(g.shadow, sub(SHADOW_AREA), SHADOW_AREA);
+        put(g.shadowFar, sub(SHADOW_FAR_AREA), SHADOW_FAR_AREA);
         // per-chunk casters: draw ranges of the new full index
         for (let k = 0; k < g.casters.length; k++) {
           const t0 = ranges[k][0] / 3, t1 = t0 + ranges[k][1] / 3;
           let before = 0, inside = 0;
           for (let t = 0; t < t1; t++) if (keep[t]) { if (t < t0) before++; else inside++; }
           g.casters[k].geometry.setIndex(fullIdx);
+          g.casters[k].geometry.userData.cells = g.full.userData.cells;
           g.casters[k].geometry.setDrawRange(before * 3, inside * 3);
         }
       }

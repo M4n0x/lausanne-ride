@@ -25,7 +25,7 @@ import { createTraffic, busDoors, indicator } from './sim.js';
 import { vehicleState, junctions as signalJunctions } from '../props/signals.js';
 import { parseProps, PROPS_FILE } from '../props/format.js';
 import { run, slice } from '../../core/slice.js';
-import { pieces, runSteps } from '../../core/tiles.js';
+import { cellSteps } from '../../core/cells.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { WIRES_FILE, parseWires, createWireMeshes } from './wires.js';
 import { mouthField } from '../roads/build.js';
@@ -69,7 +69,7 @@ export default {
 
     function setShadows(on) {
       for (const m of [parkedMesh, movingMesh]) if (m) { m.castShadow = !!on; m.receiveShadow = !!on; }
-      if (wireSet) { for (const m of wireSet.poles.children) m.castShadow = m.receiveShadow = !!on; for (const m of wireSet.wires.children) m.receiveShadow = !!on; }
+      if (wireSet) { wireSet.poles.castShadow = wireSet.poles.receiveShadow = wireSet.wires.receiveShadow = !!on; }
     }
     const offQuality = ctx.events?.on?.('quality', (q2) => setShadows(q2?.shadows));
 
@@ -228,7 +228,7 @@ export default {
         const tw = performance.now();
         const wd = parseWires(wiresJson);
         wireSet = createWireMeshes(THREE, wd);
-        for (const k of ['wires', 'poles']) wireSet[k] = pieces(THREE, wireSet[k], await run(runSteps(THREE, wireSet[k].geometry, 800)));
+        await run(cellSteps(wireSet.wires, 200)); await run(cellSteps(wireSet.poles));
         wireGrid = buildWireGrid(wd);
         root.add(wireSet.wires, wireSet.poles);
         state.wires = { tris: wireSet.tris, poleTris: wireSet.poleTris, ms: Math.round(performance.now() - tw) };
@@ -613,7 +613,7 @@ export default {
         parkedMesh?.dispose(); movingMesh?.dispose();
         if (geos) { for (const g of Object.values(geos.car)) for (const x of Object.values(g)) x.dispose(); for (const g of Object.values(geos.bus)) g.dispose(); for (const g of geos.wheel) g.dispose(); geos.pole?.dispose(); }
         material?.dispose(); plate?.dispose(); display?.texture.dispose(); busTex?.dispose();
-        if (wireSet) for (const m of [...wireSet.wires.children, ...wireSet.poles.children]) { m.geometry.dispose(); m.material.dispose(); }
+        if (wireSet) for (const m of [wireSet.wires, wireSet.poles]) { m.geometry.dispose(); m.material.dispose(); }
       },
     };
   },

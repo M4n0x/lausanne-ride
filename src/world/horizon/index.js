@@ -15,7 +15,7 @@
 // Data: public/data/horizon/ (see pipeline/horizon/README.md). 2 draw calls, no colliders.
 import { uploadTexture } from '../../core/upload.js';
 import { run } from '../../core/slice.js';
-import { pieces, sector, runSteps } from '../../core/tiles.js';
+import { cellSteps, sector } from '../../core/cells.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const EARTH_K = (1 - 0.13) / (2 * 6371000); // curvature + refraction drop = d² · K (baked into far mesh)
@@ -248,16 +248,16 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
     const placeholder = solidTexture(THREE, PLACEHOLDER_LAND);
     const ringMat = new THREE.MeshStandardMaterial({ map: placeholder, roughness: 0.97, metalness: 0 });
     patch(ringMat, 'ring');
-    /** (w19) What lies all round the town is cut in sectors: the camera sees a third of them. */
+    /** What lies all round the town is drawn by sectors: the camera sees a third of them. */
     const around = async (geometry, material, name) => {
       const m = new THREE.Mesh(geometry, material);
       m.name = name; m.matrixAutoUpdate = false;
       // No shadow receiving: the sky's shadow box only covers the ride area, and sampling it out here
       // darkened trench/gorge floors (the "dark band" along the A9 at Vennes).
       m.receiveShadow = false;
-      return pieces(THREE, m, await run(runSteps(THREE, geometry, sector)));
+      await run(cellSteps(m, sector));
+      return m;
     };
-    const free = (group) => { for (const m of group.children) m.geometry.dispose(); };
     const ring = await around(ringGeo, ringMat, 'horizon:ring');
     root.add(ring);
     // The ring samples the far imagery at its outer edge; until it arrives use the ring texture.
@@ -314,7 +314,7 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
         const bMesh = await around(bGeo, bMat, 'horizon:buildings');
         bMesh.updateMatrixWorld(true);
         await warm(ctx, bMesh);
-        if (disposed) { free(bMesh); bMat.dispose(); return; }
+        if (disposed) { bGeo.dispose(); bMat.dispose(); return; }
         blocks = bMesh;
         root.add(blocks);
       }
@@ -336,7 +336,7 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
       const farMesh = await around(farGeo, farMat, 'horizon:far');
       farMesh.updateMatrixWorld(true);
       await warm(ctx, farMesh);
-      if (disposed) { free(farMesh); farTex.dispose(); farMat.dispose(); return; }
+      if (disposed) { farGeo.dispose(); farTex.dispose(); farMat.dispose(); return; }
       far = farMesh;
       shared.uFarMap.value = farTex;
       root.add(far);
@@ -381,15 +381,15 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
         }
       },
       stats() {
-        const tris = (g) => (g ? g.children.reduce((n, m) => n + m.geometry.index.count / 3, 0) : 0);
-        return { drawCalls: [ring, far, blocks].reduce((n, g) => n + (g?.children.length ?? 0), 0), triangles: tris(ring) + tris(far) + tris(blocks) };
+        const tris = (m) => (m ? m.geometry.index.count / 3 : 0);
+        return { drawCalls: [ring, far, blocks].filter(Boolean).length, triangles: tris(ring) + tris(far) + tris(blocks) };
       },
       dispose() {
         disposed = true;
         scene.remove(root);
-        free(ring); ringMat.dispose(); placeholder.dispose(); ringTex?.dispose();
-        if (far) { free(far); const m = far.children[0].material; m.map?.dispose(); m.dispose(); }
-        if (blocks) { free(blocks); blocks.children[0].material.dispose(); }
+        ringGeo.dispose(); ringMat.dispose(); placeholder.dispose(); ringTex?.dispose();
+        if (far) { far.geometry.dispose(); const m = far.material; m.map?.dispose(); m.dispose(); }
+        if (blocks) { blocks.geometry.dispose(); blocks.material.dispose(); }
       },
     };
   },

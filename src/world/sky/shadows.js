@@ -10,6 +10,7 @@
 // used by the main pass always matches its map.
 import { lightBasis, snapToTexels, cascadeHalves, SHADOW_LAYER, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER, NEAR_CASCADES } from './math.js';
 import { SKY_CASCADES } from './chunks.js';
+import { boxFrustum } from '../../core/cull.js';
 
 const REFRESH = [1, 8, 16]; // max frames between re-renders per cascade
 // (w19) The wide map holds nothing that moves (cars, trams and people cast into the two finer ones), and its box is snapped to its texels: drawn
@@ -33,6 +34,7 @@ export function createCascades(ctx, { root, dir, color, intensity, mapSize = 204
     l.shadow.camera.layers.enable(0);
     l.shadow.camera.layers.enable(SHADOW_LAYER);
     if (k < NEAR_CASCADES) l.shadow.camera.layers.enable(SHADOW_NEAR_LAYER); // near-only detail casters
+    boxFrustum(l.shadow);
     root.add(l, l.target);
     lights.push(l);
   }

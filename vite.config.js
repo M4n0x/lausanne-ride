@@ -1,9 +1,21 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig } from 'vite';
+
+// What only the pipeline, the tools and the tests read (public/data): it stays in the project, not in the copy that goes online.
+const NOT_LOADED = ['grass/mask.bin.gz', 'walls/walls.json.gz', 'terrain/doorpaths.json.gz', 'imagery/overview.json', 'roads/busstops.json', 'materials/road-ashlar/orm.webp'];
+let data = '';
+const leaveOut = {
+  name: 'leave-out', apply: 'build',
+  configResolved(c) { data = path.resolve(c.root, c.build.outDir, 'data'); },
+  closeBundle() { for (const f of NOT_LOADED) fs.rmSync(path.join(data, f), { force: true }); },
+};
 
 // base './' so the build works under any sub-path (GitHub Pages: /<repo>/).
 // VITE_CACHE_DIR lets several agents run their own dev servers without racing on the dep cache.
 export default defineConfig({
   base: './',
+  plugins: [leaveOut],
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
   server: {
     host: '127.0.0.1',

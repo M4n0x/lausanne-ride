@@ -11,7 +11,7 @@
 //   Hidden in tunnels; clipped at the portal plane so they slide in and out of the mouths.
 // Draw calls: static structures 1 + tram rails 1 (per 250 m tile in view) + glass 1 + wires 1 + one per vehicle type (3) = 7.
 // API: ctx.layers.metro.trainsNear(x, z, r) → [{x, y, z, heading, speed, line, underground}] (sound hook).
-import { tileSteps } from '../../core/tiles.js';
+import { cellSteps } from '../../core/cells.js';
 import { slice, run } from '../../core/slice.js';
 import { planStructures, buildStatic } from './structures.js';
 import { createTrains } from './trains.js';
@@ -101,24 +101,19 @@ async function build(ctx, root, data, q) {
   };
   const staticMat = createStaticMaterial(THREE, atlas);
   staticMat.side = THREE.DoubleSide;
-  // 250 m tiles: the line crosses the whole map
-  const opaque = (await run(tileSteps(THREE, geo(S.opaque)))).map((g) => {
-    const m = new THREE.Mesh(g, staticMat);
-    m.name = 'metro-structures';
-    m.receiveShadow = true;
+  // the line crosses the whole map: only what is in the picture is drawn
+  const add = async (name, g, material) => {
+    const m = new THREE.Mesh(g, material);
+    m.name = name; m.receiveShadow = true;
+    await run(cellSteps(m));
     root.add(m);
     return m;
-  });
+  };
+  const opaque = await add('metro-structures', geo(S.opaque), staticMat);
   // the tram's rails lie in the street, which is drawn nearer than it is: so are they (w19)
   const trackMat = createStaticMaterial(THREE, atlas, true);
   trackMat.side = THREE.DoubleSide;
-  const track = !S.track.index.length ? [] : (await run(tileSteps(THREE, geo(S.track)))).map((g) => {
-    const m = new THREE.Mesh(g, trackMat);
-    m.name = 'metro-track';
-    m.receiveShadow = true;
-    root.add(m);
-    return m;
-  });
+  const track = S.track.index.length ? await add('metro-track', geo(S.track), trackMat) : null;
   const glass = new THREE.Mesh(geo(S.glass), createGlassMaterial(THREE));
   glass.name = 'metro-glass';
   glass.renderOrder = 2;
@@ -145,7 +140,7 @@ async function build(ctx, root, data, q) {
   function update(dt) {
     const a = performance.now();
     origUpdate(dt);
-    for (const m of opaque) m.castShadow = !!ctx.quality?.shadows;
+    opaque.castShadow = !!ctx.quality?.shadows;
     ctx.renderer.getDrawingBufferSize(dbs);
     wireMat.uniforms.uViewH.value = dbs.y;
     cpu = cpu * 0.95 + (performance.now() - a) * 0.05;
@@ -176,7 +171,7 @@ async function build(ctx, root, data, q) {
       drawCalls: 4 + trains.meshes.filter((m) => m.count > 0).length }),
     dispose() {
       for (const id of hide) hidden.delete(id);
-      for (const m of [...opaque, ...track]) m.geometry.dispose(); staticMat.dispose(); trackMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
+      opaque.geometry.dispose(); track?.geometry.dispose(); staticMat.dispose(); trackMat.dispose(); glass.geometry.dispose(); glass.material.dispose();
       wires.geometry.dispose(); wireMat.dispose(); atlas?.dispose?.(); trains.dispose();
     },
   };

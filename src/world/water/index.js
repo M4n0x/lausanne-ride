@@ -111,7 +111,6 @@ export default {
       uSkyZenith: { value: new THREE.Color(0x6f9fd4) },
       uSkyHorizon: { value: new THREE.Color(0xbcd3e6) },
       uSunDir: { value: new THREE.Vector3(-0.47, 0.5, 0.33).normalize() },
-      uSunColor: { value: new THREE.Color(0xfff1dc).multiplyScalar(2.6) },
       uHasRefl: { value: 0 },
       uRefl: { value: null },
       uReflMatrix: { value: new THREE.Matrix4() },
@@ -277,7 +276,6 @@ void main() {
         if (sun.target) sun.target.getWorldPosition(tmpB); else tmpB.set(0, 0, 0);
         tmpA.sub(tmpB);
         if (tmpA.lengthSq() > 1e-6) uniforms.uSunDir.value.copy(tmpA.normalize());
-        uniforms.uSunColor.value.copy(sun.color).multiplyScalar(sun.intensity);
       }
       if (atmo?.sunDir) uniforms.uSunDir.value.copy(atmo.sunDir);
     }

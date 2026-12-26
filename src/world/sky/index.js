@@ -17,7 +17,6 @@ export { SHADOW_LAYER, SHADOW_PROXY_LAYER, SHADOW_NEAR_LAYER, NEAR_CASCADES } fr
 import { ATMO, SUN_SCALE, toLight, SUN_ANGULAR_RADIUS, groundLighting, buildAtmosphere, aerial as aerialModel, skyViewV, azimuthFromSun } from './atmosphere.js';
 import { installSkyChunks, aerialGlsl } from './chunks.js';
 import { createSkyVisibility } from './visibility.js';
-import { choosePieces } from '../../core/tiles.js';
 import { createCascades } from './shadows.js';
 
 function urlParams0() { return typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams(); }
@@ -358,14 +357,12 @@ export default {
     ctx.atmosphere = atmosphere;
 
     let visibility = urlParams.get('vis') === '0' ? null : createSkyVisibility(ctx);
-    const frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
     const inst = {
       sun, sunDir, atmosphere, cascades,
       fogColor: scene.fog.color,
       update() {
         const cam = ctx.camera;
         cam.updateMatrixWorld();
-        choosePieces(frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), THREE.WebGLCoordinateSystem, renderer.capabilities?.reversedDepthBuffer), ctx.state === 'ride' || ctx.state === 'paused');
         cascades.update();
         if (visibility && ctx.state !== 'loading' && visibility()) visibility = null; // built over the first frames
       },

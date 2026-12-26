@@ -29,8 +29,8 @@
 //          chimneys, dormer windows, skylights.
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
-import { uploadLayers } from '../../core/release.js';
-export const FACADE_CACHE_KEY = 'buildings-facade-v24';
+import { pbrArrays } from '../../core/pbr-arrays.js';
+export const FACADE_CACHE_KEY = 'buildings-facade-v26';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse'];
 
 const VERT_HEAD = /* glsl */`
@@ -46,7 +46,6 @@ flat varying float vBF;
 flat varying float vBH;
 flat varying float vBB;
 flat varying float vBE;
-flat varying float vBRE;
 flat varying float vBM;
 flat varying float vBD;`;
 
@@ -61,7 +60,6 @@ vBE = floor(aExt.z / 8192.0 + 0.01);
 vBB = aExt.w;
 vBR = mod(aExt.w, 4096.0) * 0.5;
 vBM = mod(floor(aExt.w / 4096.0 + 0.01), 2.0);
-vBRE = floor(aExt.w / 8192.0 + 0.01);   // roofs: construction era (facades: balcony code bits, unused)
 vBWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`;
 
 const FRAG_HEAD = /* glsl */`
@@ -74,13 +72,11 @@ flat varying float vBF;
 flat varying float vBH;
 flat varying float vBB;
 flat varying float vBE;
-flat varying float vBRE;
 flat varying float vBM;
 flat varying float vBD;
 uniform float uBPbr;
-uniform sampler2DArray uBAlb;
-uniform sampler2DArray uBNrm;
-uniform sampler2DArray uBOrm;
+uniform sampler2DArray uBAlb;   // albedo + roughness
+uniform sampler2DArray uBNrm;   // normal + ambient occlusion
 uniform vec3 uBMean[3];
 uniform float uBScale[3];
 uniform float uBImgOn;
@@ -111,7 +107,6 @@ float bPanel(vec2 p, vec2 nH) {
   return step(0.5, pv) * step(0.9, dot(nH, n)) * step(abs(dl), 0.3);
 }
 float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float bHash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float bNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
@@ -262,10 +257,17 @@ vec3 bTw = normalize(vec3(-bN.z, 0.0, bN.x) + 1e-5);
 // the rough molasse layer (that read as grey rubble, Wave 8)
 float bLayer = bKind > 2.5 ? 1.0 : 0.0;
 vec2 bUvW = vec2(bUm, bP.y) * uBScale[int(bLayer)];
-vec4 bPA = texture(uBAlb, vec3(bUvW, bLayer));
-vec4 bPN = texture(uBNrm, vec3(bUvW, bLayer));
-vec4 bPO = texture(uBOrm, vec3(bUvW, bLayer));
-vec3 bPDet = uBPbr > 0.5 ? clamp(bPA.rgb / max(uBMean[int(bLayer)], vec3(0.05)), 0.0, 2.0) : vec3(1.0);
+// only what the branches below read: nothing on roofs and sheds, the colour on kiosks and garages. A triangle is of one kind, so the texture
+// derivatives inside these branches are sound
+vec4 bPN = vec4(0.5, 0.5, 1.0, 1.0);   // normal, ambient occlusion
+vec3 bPDet = vec3(1.0);
+float bPRough = 1.0;
+if (uBPbr > 0.5 && bKind > 0.5) {
+  vec4 bPA = texture(uBAlb, vec3(bUvW, bLayer));
+  bPDet = clamp(bPA.rgb / max(uBMean[int(bLayer)], vec3(0.05)), 0.0, 2.0);
+  bPRough = bPA.a;
+  if (!(bKind < 2.5 && bFacade > 0.5 && bEra > 5.5)) bPN = texture(uBNrm, vec3(bUvW, bLayer));
+}
 float bRoof = bKind < 0.5 && bShed < 0.5 ? floor(vBH * 20.0 + 0.5) : 0.0;   // roof material code (roofs.js ROOF)
 if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   // ================================================================ small structures (kiosks, pavilions, sheds,
@@ -403,16 +405,20 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     // over the bay, in facade metres (gS). Openings it would slice are lifted (shop windows) or left out (windows),
     // and the fascia band goes where the ground floor is buried. pnl: a shopfront panel stands here (shopfronts
     // layer): no procedural shop windows, arches or fascia behind it (QA w11 stfrancois-15, oldtown-18, flon-25)
-    float gS = -1000.0, gD = 0.0, pnl = 0.0;
+    // bLow: this pixel can touch the ground floor or what lies under it. The upper storeys need none of that (no opening, frame or fascia of the
+    // ground floor reaches higher than plinthH - 0.26)
+    bool bLow = bV < plinthH + 0.5 * max(bWv, 1e-4) + 0.1;
+    float gS = -1000.0, pnl = 0.0;
+    vec2 bDoorAt = vec2(0.0);                       // a step in front of the bay: the street at a house door
     if (uBStOn > 0.5) {
       vec2 nH = normalize(bN.xz + vec2(1e-5));
       vec2 tH = normalize(bTw.xz + vec2(1e-5));
       vec2 b0 = bP.xz - tH * ((fract(vBU) - 0.5) * bBay), bc = b0 + nH * 1.2;
       float hwb = max(0.5 * bBay - 0.25, 0.2);
       gS = max(bStreet(bc - tH * hwb), bStreet(bc + tH * hwb)) - (bP.y - bV);
-      gD = bStreet(b0 + nH * 0.5) - (bP.y - bV);
+      bDoorAt = b0 + nH * 0.5;
       // per bay (centre and both edges), so no window is cut where a 2 m mask cell ends
-      pnl = max(bPanel(b0, nH), max(bPanel(b0 - tH * hwb, nH), bPanel(b0 + tH * hwb, nH)));
+      if (bLow) pnl = max(bPanel(b0, nH), max(bPanel(b0 - tH * hwb, nH), bPanel(b0 + tH * hwb, nH)));
     }
     // ---- upper floors
     float ww = min(1.1 + 0.25 * hA, bBay - 0.7), wh = min(1.5 + 0.3 * hB, pitch - 1.15), sillH = 0.9;
@@ -507,6 +513,11 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     // ---- ground floor: shop windows under a fascia, or small windows + a door
     float gy = bV;
     float shopWin = 0.0, door = 0.0, gWin = 0.0, fascia = 0.0, shopFrame = 0.0;
+    // the opening this fragment can belong to: centre height, half width, half height (gWin, shopWin and door below)
+    float gC = 0.0, gHw = hw * 0.85, gHh = 0.0;
+    float arcS = 2.0 * eBelle * step(plinthH + 0.8, vBH);     // arched shop windows: not on a one-storey annex
+    vec3 doorCol = bLin(vec3(0.27, 0.19, 0.13)), signCol = wall;
+    if (bLow) {
     float rnd = bHash(vec2(bayIdx, bSeed));
     // shop window: sill 0.35 m over the floor line, or 8 cm over the highest street of the bay; head plinth - 0.8
     // under the fascia, or plinth - 0.35 where the street is too high for one (the window keeps >= 1 m of glass)
@@ -519,10 +530,6 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     float nS = floor((drop + 0.7) / pitch);
     // a panel stands in the storey on the street: the storeys above it keep their windows
     if (bV > (1.0 - nS) * pitch) pnl *= step(nS, 0.5);
-    // the opening this fragment can belong to: centre height, half width, half height (gWin, shopWin and door below)
-    float gC = 0.0, gHw = hw * 0.85, gHh = 0.0;
-    float arcS = 2.0 * eBelle * step(plinthH + 0.8, vBH);     // arched shop windows: not on a one-storey annex
-    vec3 doorCol = bLin(vec3(0.27, 0.19, 0.13));
     if (bV < 0.0) {
       float sN = ceil(-bV / pitch - 1e-4);                 // 1 = the storey right under the ground floor
       float fS = -sN * pitch, hS = pitch;                  // its floor line and height
@@ -579,8 +586,8 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     if (bSchool > 0.5) gWin *= 1.0 - step(abs(bayIdx - bEnt), 0.1);
     float doorBay = max(step(0.5, vBD), (1.0 - bSchool) * max(step(abs(bayIdx - bEnt), 0.1), step(abs(bayIdx - bEnt2), 0.1)));
     if (doorBay > 0.5) {
-      float isD = 1.0;
-      isD *= step(gC - gHh, gD + 2.7) * step(gD - 0.3, gC + gHh);
+      float gD = uBStOn > 0.5 ? bStreet(bDoorAt) - (bP.y - bV) : 0.0;
+      float isD = step(gC - gHh, gD + 2.7) * step(gD - 0.3, gC + gHh);
       gWin *= 1.0 - isD; door *= 1.0 - isD;
     }
     // garage and cellar doors sit in a frame (stone on old houses, a thin dark reveal on new ones)
@@ -598,8 +605,9 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     // fascia: painted timber / metal in the muted tones of Lausanne's shop bands (charcoal, bronze, olive grey,
     // slate, or the wall's own stone) instead of saturated primaries (QA w11 stfrancois-17)
     float rc7 = fract(rnd * 7.0);
-    vec3 signCol = rc7 < 0.3 ? bLin(vec3(0.17, 0.17, 0.17)) : rc7 < 0.5 ? bLin(vec3(0.27, 0.22, 0.16))
+    signCol = rc7 < 0.3 ? bLin(vec3(0.17, 0.17, 0.17)) : rc7 < 0.5 ? bLin(vec3(0.27, 0.22, 0.16))
                  : rc7 < 0.65 ? bLin(vec3(0.24, 0.26, 0.22)) : rc7 < 0.8 ? bLin(vec3(0.22, 0.24, 0.27)) : wall * 0.78;
+    }
     // ---- glass: parallax reveal + interior room (near only)
     float glassA = win + shopWin + gWin;
     vec3 glassCol = vec3(0.03, 0.035, 0.04);
@@ -732,8 +740,8 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   }
   bUseN = uBPbr * bFront * step(bGlassAmt, 0.3);   // glass is flat: the plaster normal map made panes sparkle
   bTanN = bPN.xyz * 2.0 - 1.0;
-  bAO *= mix(1.0, bPO.r, uBPbr);
-  bRough = mix(0.9, mix(0.75, 1.0, bPO.g), uBPbr);
+  bAO *= mix(1.0, bPN.a, uBPbr);
+  bRough = mix(0.9, mix(0.75, 1.0, bPRough), uBPbr);
   bRough = mix(bRough, 0.05, bGlassAmt);
 } else if (bKind > 2.5 || (bKind > 0.5 && bStoneM > 0.5)) {
   // ================================================================ historic stone (cathedral, châteaux, churches)
@@ -838,7 +846,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
   vec2 bPr = bP.xz + uBLean * vBR;
   vec2 bPrDx = dFdx(bPr), bPrDy = dFdy(bPr);
   vec3 bPat = vec3(1.0);
-  if (uBImgOn > 0.5 && bRoof > 0.5 && bRoof < 5.5 && vBR > 0.2) {
+  if (uBImgOn > 0.5 && bRoof > 0.5 && bRoof < 5.5 && vBR > 0.2 && vBM < 0.5 && gl_FrontFacing) {   // (copper and undersides have a colour of their own)
     vec2 cc = floor((bPr - uBGrid.xy) / uBGrid.z) - uBCell;
     int ci = int(clamp(cc.x, 0.0, 1.0) + 2.0 * clamp(cc.y, 0.0, 1.0));
     vec4 r = uBImgRect[ci];
@@ -1028,7 +1036,6 @@ export function createSharedUniforms(THREE, grid) {
     uBPbr: { value: 0 },
     uBAlb: { value: null },
     uBNrm: { value: null },
-    uBOrm: { value: null },
     uBMean: { value: [new THREE.Vector3(0.5, 0.5, 0.5), new THREE.Vector3(0.5, 0.5, 0.5), new THREE.Vector3(0.5, 0.5, 0.5)] },
     uBScale: { value: [0.4, 0.5, 0.5] },
     uBGrid: { value: new THREE.Vector4(grid.xMin, grid.zMin, grid.chunk, 0) },
@@ -1140,51 +1147,22 @@ export function createBuildingMaterial(THREE, shared = createSharedUniforms(THRE
 }
 
 /**
- * Load the facade / roof PBR sets (after `ready`) into three DataArrayTextures (albedo, normal, orm) and
- * switch the shader to PBR detail. One image copy per frame keeps the main thread smooth.
+ * Load the facade / roof PBR sets (after `ready`) into two DataArrayTextures (core/pbr-arrays.js) and
+ * switch the shader to PBR detail.
  */
 export async function loadFacadePbr(ctx, shared, loadPbrImages) {
-  const { THREE, renderer } = ctx;
   const imgs = await Promise.all(PBR_SETS.map((s) => loadPbrImages(s)));
   if (imgs.some((i) => !i || !i.albedo || !i.normal || !i.orm)) return null;
-  const aniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
-  const frame = () => new Promise((r) => (typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
-  async function toArray(key, srgb) {
-    const w = imgs[0][key].width, h = imgs[0][key].height, n = imgs.length;
-    const data = new Uint8Array(w * h * 4 * n);
-    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const g = cv.getContext('2d', { willReadFrequently: true });
-    for (let k = 0; k < n; k++) {
-      g.clearRect(0, 0, w, h);
-      g.drawImage(imgs[k][key], 0, 0, w, h);
-      data.set(g.getImageData(0, 0, w, h).data, w * h * 4 * k);
-      await frame();
-    }
-    const t = new THREE.DataArrayTexture(data, w, h, n);
-    t.format = THREE.RGBAFormat;
-    t.type = THREE.UnsignedByteType;
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.magFilter = THREE.LinearFilter;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.generateMipmaps = true;
-    t.anisotropy = aniso;
-    t.needsUpdate = true;
-    return uploadLayers(renderer, t, frame);
-  }
-  const alb = await toArray('albedo', true);
-  const nrm = await toArray('normal', false);
-  const orm = await toArray('orm', false);
+  const { albedo, normal } = await pbrArrays(ctx, imgs);
   imgs.forEach((im, k) => {
     const s = im.source || {};
     if (s.meanAlbedoLinear) shared.uBMean.value[k].set(...s.meanAlbedoLinear);
     if (s.sizeM) shared.uBScale.value[k] = 1 / s.sizeM;
   });
-  shared.uBAlb.value = alb;
-  shared.uBNrm.value = nrm;
-  shared.uBOrm.value = orm;
+  shared.uBAlb.value = albedo;
+  shared.uBNrm.value = normal;
   shared.uBPbr.value = 1;
-  return { sets: PBR_SETS, bytes: alb.image.width * alb.image.height * alb.image.depth * 4 * 3, textures: [alb, nrm, orm] };
+  return { sets: PBR_SETS, bytes: [albedo, normal].reduce((n, t) => n + t.image.width * t.image.height * t.image.depth * 4, 0), textures: [albedo, normal] };
 }
 
 /** Decode the ext flags word (shared with tests / tools). */

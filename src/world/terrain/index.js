@@ -14,6 +14,8 @@ import { coverPicture } from './cover.js';
 import { groundUniforms, patchGroundMaterial, loadGroundPbr, loadGroundClasses, loadGroundHoles, holesIn, splitAtHoles } from './ground-shader.js';
 import { loadPbrImages } from '../../core/pbr.js';
 import { uploadTexture } from '../../core/upload.js';
+import { cellSteps } from '../../core/cells.js';
+import { drain } from '../../core/slice.js';
 import { loadWaterMask } from '../water/mask.js';
 import { createImagery } from '../imagery/service.js';
 
@@ -24,6 +26,7 @@ const LOD_DIST = [400, 1000, 2200, 4500];
 const AERIAL_LOD_SCALE = 0.5;
 const FOCUS_FULL_RES = 140; // full res for chunks within this 2D distance of ctx.focus (ride)
 const HYSTERESIS = 1.12;
+const CELL = 64;            // m: squares of a chunk that are drawn or not (core/cells.js)
 const FRAME_BUDGET_MS = 8;
 const LOAD_BUDGET_MS = 25;
 // Far groups (perf): GROUP_X × GROUP_Z chunks of one low-res atlas sheet are drawn as ONE mesh textured
@@ -100,7 +103,7 @@ export default {
       if (!parts) return;
       const c = g.userData.cut = new THREE.BufferGeometry();
       for (const n of ['position', 'normal', 'uv']) c.setAttribute(n, g.getAttribute(n));
-      g.setIndex(new THREE.BufferAttribute(parts[0], 1));
+      g.setIndex(new THREE.BufferAttribute(parts[0], 1)); delete g.userData.cells; g.userData.asked = false;   // cells of the old index
       c.setIndex(new THREE.BufferAttribute(parts[1], 1));
       c.boundingBox = new THREE.Box3();
       for (const i of parts[1]) c.boundingBox.expandByPoint(tmp.fromBufferAttribute(P, i));
@@ -108,8 +111,9 @@ export default {
     }
     function wear(q, g) {
       q.mesh.geometry = g;
-      if (!q.cut) return;
       split(q, g);
+      if (g && !g.userData.asked) { g.userData.asked = true; drain(cellSteps(q.mesh, CELL)); }   // 2 ms: only the squares in the picture are drawn
+      if (!q.cut) return;
       q.cut.visible = !!g.userData.cut;
       if (g.userData.cut) q.cut.geometry = g.userData.cut;
     }

@@ -188,13 +188,13 @@ function renderTops({ renderer, scene, layers, warm }) {
       if (step === 0) { const gl = renderer.getContext(); gl.clearBufferfv(gl.COLOR, 0, [NONE, NONE, NONE, NONE]); } // (setClearColor would multiply by alpha)
       const batch = batches[step++];
       if (batch) {
-        const masks = batch.meshes.map((o) => o.layers.mask), geometries = batch.meshes.map((o) => o.geometry), ranges = batch.geometries.map((g) => ({ ...g.drawRange })), shown = batch.meshes.map((o) => o.visible);
-        batch.meshes.forEach((o, i) => { o.visible = true; o.layers.set(ONLY); o.geometry = batch.geometries[i]; Object.assign(o.geometry.drawRange, batch.ranges[i]); }); // terrain and roads change their detail meanwhile
+        const masks = batch.meshes.map((o) => o.layers.mask), geometries = batch.meshes.map((o) => o.geometry), ranges = batch.geometries.map((g) => ({ ...g.drawRange })), shown = batch.meshes.map((o) => o.visible), culled = batch.meshes.map((o) => o.frustumCulled);
+        batch.meshes.forEach((o, i) => { o.visible = true; o.frustumCulled = false; o.layers.set(ONLY); o.geometry = batch.geometries[i]; Object.assign(o.geometry.drawRange, batch.ranges[i]); }); // all of each mesh; terrain and roads change their detail meanwhile
         own.children = batch.meshes; // not add(): they stay where they are
         mat.uniforms.uMask.value.fromArray(batch.mask);
         mat.uniformsNeedUpdate = true;
         try { renderer.render(own, cam); } finally {
-          batch.meshes.forEach((o, i) => { o.layers.mask = masks[i]; Object.assign(o.geometry.drawRange, ranges[i]); o.geometry = geometries[i]; o.visible = shown[i]; });
+          batch.meshes.forEach((o, i) => { o.layers.mask = masks[i]; Object.assign(o.geometry.drawRange, ranges[i]); o.geometry = geometries[i]; o.visible = shown[i]; o.frustumCulled = culled[i]; });
           own.children = [];
         }
       } else if (crowns) {

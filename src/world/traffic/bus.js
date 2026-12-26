@@ -12,8 +12,6 @@ import { MAT, Mesh, gridSurface, wheelMesh, cutArch, archStations } from './mode
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-/** heights (m): skirt, window sill, window top, start of the blue strip on the fairing, roof edge, roof */
-export const BUS_Y = { skirt: 0.3, sill: 1.33, win: 2.44, strip: 2.72, edge: 3.04, roof: 3.2 };
 const FACE = 0.34;                                // the bowed front: this much of the length is drawn as a face
 const LEAN = 0.17, DROP = 0.17;                   // windscreen raked back at the top, roof cap rounded down to it
 

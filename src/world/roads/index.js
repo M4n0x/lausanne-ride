@@ -25,7 +25,7 @@
 // before the detail. Ground-hugging geometry pulls its vertices toward the camera in view space
 // (distance-proportional depth bias, per-vertex level) so roads never z-fight with the terrain LODs
 // or with each other. Shadows: receive only.
-import { turn } from '../../core/upload.js';
+import { buildMips, turn } from '../../core/upload.js';
 import { GRID_PAVING } from './build.js';
 import { coverPicture, PAINT_GLSL } from '../terrain/cover.js';
 import { streetMeshes, streetFiles, KIND } from './street-mesh.js';
@@ -60,9 +60,12 @@ const DECAL_DIST = 260;       // m: drains / manholes collapse beyond this
 const NOISE = /* glsl */ `
 uint rdPcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 float rdH(vec2 c) { ivec2 i = ivec2(floor(c)); return float(rdPcg(uint(i.x) + rdPcg(uint(i.y) ^ 0x9e3779b9u))) * (1.0 / 4294967295.0); }
-float rdN(vec2 p) {
-  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(rdH(i), rdH(i + vec2(1, 0)), u.x), mix(rdH(i + vec2(0, 1)), rdH(i + vec2(1, 1)), u.x), u.y);
+float rdN(vec2 p) {   // rdH at the four corners; the two rows are hashed once each
+  vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  ivec2 i = ivec2(floor(p));
+  uint a = rdPcg(uint(i.y) ^ 0x9e3779b9u), b = rdPcg(uint(i.y + 1) ^ 0x9e3779b9u), x = uint(i.x);
+  vec4 h = vec4(rdPcg(x + a), rdPcg(x + 1u + a), rdPcg(x + b), rdPcg(x + 1u + b)) * (1.0 / 4294967295.0);
+  return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
 }`;
 
 function placeholderArray(THREE, rgba) {
@@ -117,9 +120,10 @@ void rdTex(vec2 uv, float layer, bool stoch, vec2 dx, vec2 dy, out vec4 A, out v
   float ia = floor(l), f = fract(l);
   vec2 oa = sin(vec2(3.0, 7.0) * ia), ob = sin(vec2(3.0, 7.0) * (ia + 1.0));
   vec4 a1 = textureGrad(uRoadAlb, vec3(uv + oa, layer), dx, dy), a2 = textureGrad(uRoadAlb, vec3(uv + ob, layer), dx, dy);
-  vec4 m1 = textureGrad(uRoadNrm, vec3(uv + oa, layer), dx, dy), m2 = textureGrad(uRoadNrm, vec3(uv + ob, layer), dx, dy);
   float w = smoothstep(0.2, 0.8, f - 0.1 * dot(a1.rgb - a2.rgb, vec3(1.0)));
-  A = mix(a1, a2, w); M = mix(m1, m2, w);
+  A = mix(a1, a2, w);
+  M = textureGrad(uRoadNrm, vec3(uv + (w < 1.0 ? oa : ob), layer), dx, dy);
+  if (w > 0.0 && w < 1.0) M = mix(M, textureGrad(uRoadNrm, vec3(uv + ob, layer), dx, dy), w);   // (two copies only where both show)
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 int roadKind = int(vRoadMat + 0.5), roadGut = roadKind >> 4;
@@ -223,7 +227,9 @@ if (roadKind == 0 || roadKind == 7) {
   // the carriageway, off the centre line and the gutters, and ends before the way does. Paint stays on top.
   if (roadKind == 0 && ahw > 1.5 && min(vColor.x, vColor.y) > 0.0) {
     float n = floor(vColor.x / 13.0), id = floor(vRoadInfo.x * 991.0);
-    float h = rdH(vec2(n, id)), h2 = rdH(vec2(n + 71.0, id)), h3 = rdH(vec2(n + 137.0, id));
+    float h = rdH(vec2(n, id));
+    if (h <= 0.42) {                                                                     // there is one in this stretch
+    float h2 = rdH(vec2(n + 71.0, id)), h3 = rdH(vec2(n + 137.0, id));
     float room = 0.5 * (ahw - 0.6);                                                      // half of what one side offers
     vec2 hsz = h2 < 0.45 ? vec2(1.5 + 4.0 * h3, 0.35 + 0.3 * h2) : vec2(0.7 + 1.6 * h3, 0.6 + 1.2 * h2);   // half length, half width
     hsz.y = min(hsz.y, room);
@@ -231,11 +237,12 @@ if (roadKind == 0 || roadKind == 7) {
     if (fract(h * 57.0) < 0.5) c.y = -c.y;
     vec2 dq = abs(vec2(vColor.x, roadLat) - c) - hsz;
     float dist = max(dq.x, dq.y);
-    float on = step(h, 0.42) * step(hsz.x + 1.0, c.x) * step(c.x + hsz.x + 1.0, vColor.x + vColor.y);
+    float on = step(hsz.x + 1.0, c.x) * step(c.x + hsz.x + 1.0, vColor.x + vColor.y);
     float inside = on * clamp(0.5 - dist / roadPx, 0.0, 1.0);
     roadAlb *= 1.0 + inside * (h3 < 0.75 ? -0.26 : 0.14);
     float seam = on * clamp((0.014 - abs(dist)) / roadPx + 0.5, 0.0, 1.0) * min(1.0, 0.028 / roadPx);
     roadAlb *= 1.0 - 0.6 * seam;
+    }
   }
   // sealed cracks (bitumen-filled, ~12 mm wide, a bit glossy): along the lane joints in places, and
   // short irregular networks in rare spots. Coverage-based width, so they fade out instead of aliasing.
@@ -243,21 +250,24 @@ if (roadKind == 0 || roadKind == 7) {
   float cwPx = 0.012 / roadPx;                                          // crack width in pixels
   // lane-joint cracks only on two-lane streets, in short pieces (a continuous one read as a black seam
   // down the middle of the old-town streets: QA w9 oldtown-31)
+  // (first where there are any at all, by the broad noise: most of a street has none)
   if (ahw > 3.0 && n1 > 0.5 && cwPx > 0.08) {
-    float x = lx - l0 + 0.12 * (rdN(vRoadW.xz * 0.7 + 9.0) - 0.5);
-    float dj = abs(x - (clamp(floor(x / lw), 0.0, n1 - 1.0) + 0.5) * lw);   // to the nearest lane joint (m)
-    crack = clamp((max(0.006, 0.5 * roadPx) - dj) / roadPx + 0.5, 0.0, 1.0) * min(1.0, cwPx)
-          * smoothstep(0.62, 0.7, rdN(vRoadW.xz * 0.05 + 21.0)) * smoothstep(0.45, 0.55, rdN(vRoadW.xz * 0.6 + 2.0));
+    float some = smoothstep(0.62, 0.7, rdN(vRoadW.xz * 0.05 + 21.0));
+    if (some > 0.0) {
+      float x = lx - l0 + 0.12 * (rdN(vRoadW.xz * 0.7 + 9.0) - 0.5);
+      float dj = abs(x - (clamp(floor(x / lw), 0.0, n1 - 1.0) + 0.5) * lw);   // to the nearest lane joint (m)
+      crack = clamp((max(0.006, 0.5 * roadPx) - dj) / roadPx + 0.5, 0.0, 1.0) * min(1.0, cwPx) * some * smoothstep(0.45, 0.55, rdN(vRoadW.xz * 0.6 + 2.0));
+    }
   }
-  if (cwPx > 0.08) {
+  float netted = cwPx > 0.08 ? smoothstep(0.84, 0.88, rdN(vRoadW.xz * 0.045 + 3.0)) : 0.0;
+  // rare, and broken into short pieces (a whole iso-line read as pen-drawn closed loops: QA w9 ouchy-16)
+  float pieces = netted > 0.0 ? smoothstep(0.55, 0.62, rdN(vRoadW.xz * 0.9 + 13.0)) : 0.0;
+  if (pieces > 0.0) {
     vec2 cp = vRoadW.xz * 1.1 + 5.0;
     float c0 = rdN(cp) - 0.5;
     vec2 cg = vec2(rdN(cp + vec2(0.01, 0.0)) - 0.5 - c0, rdN(cp + vec2(0.0, 0.01)) - 0.5 - c0) / (0.01 / 1.1);
     float dm = abs(c0) / max(length(cg), 1e-3);                         // metres to the iso-line
-    // rare, and broken into short pieces (a whole iso-line read as pen-drawn closed loops: QA w9 ouchy-16)
-    float pieces = smoothstep(0.55, 0.62, rdN(vRoadW.xz * 0.9 + 13.0));
-    float net = clamp((max(0.006, 0.5 * roadPx) - dm) / roadPx + 0.5, 0.0, 1.0) * min(1.0, cwPx)
-              * smoothstep(0.84, 0.88, rdN(vRoadW.xz * 0.045 + 3.0)) * pieces;
+    float net = clamp((max(0.006, 0.5 * roadPx) - dm) / roadPx + 0.5, 0.0, 1.0) * min(1.0, cwPx) * netted * pieces;
     crack = max(crack, net);
   }
   // sealed cracks read as a slight darkening, not ink (QA w9 stfrancois-27, gare-22, slopes-26)
@@ -304,13 +314,14 @@ if (roadKind == 15) {
   roadAlb *= 1.0 - 0.13 * smoothstep(0.66, 0.84, rdN(vRoadW.xz * 0.42 + 63.0)) * (0.4 + 0.6 * blot);
   // hairline cracks, in some stretches only, broken into pieces
   float fine = 0.005 / roadPx;
-  if (fine > 0.12) {
+  float some = fine > 0.12 ? smoothstep(0.6, 0.7, rdN(vRoadW.xz * 0.06 + 27.0)) : 0.0;
+  float pieces = some > 0.0 ? smoothstep(0.46, 0.56, rdN(vRoadW.xz * 0.8 + 19.0)) : 0.0;
+  if (pieces > 0.0) {
     vec2 cp = vRoadW.xz * 1.45 + 11.0;
     float c0 = rdN(cp) - 0.5;
     vec2 cg = vec2(rdN(cp + vec2(0.01, 0.0)) - 0.5 - c0, rdN(cp + vec2(0.0, 0.01)) - 0.5 - c0) / (0.01 / 1.45);
     float dm = abs(c0) / max(length(cg), 1e-3);
-    float net = clamp((max(0.0025, 0.5 * roadPx) - dm) / roadPx + 0.5, 0.0, 1.0) * min(1.0, fine)
-              * smoothstep(0.6, 0.7, rdN(vRoadW.xz * 0.06 + 27.0)) * smoothstep(0.46, 0.56, rdN(vRoadW.xz * 0.8 + 19.0));
+    float net = clamp((max(0.0025, 0.5 * roadPx) - dm) / roadPx + 0.5, 0.0, 1.0) * min(1.0, fine) * some * pieces;
     roadAlb *= 1.0 - 0.5 * net;
   }
 } else if (roadKind == 7) {
@@ -529,6 +540,7 @@ async function loadArrays(THREE, ctx, yieldFn, marks = []) {
   const alb = arr(packed.alb, ALB_SIZE, true), nrm = arr(packed.nrm, NRM_SIZE, false);
   const frame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 16)));
   if (ctx.renderer?.initTexture) {
+    alb.mipmapsAutoUpdate = nrm.mipmapsAutoUpdate = false;   // once, when all layers are there
     for (const t of [alb, nrm]) for (let k = 0; k < SETS.length; k += t === alb ? 1 : 3) {
       for (let j = k; j < Math.min(SETS.length, k + (t === alb ? 1 : 3)); j++) t.addLayerUpdate(j);
       t.needsUpdate = true;
@@ -537,6 +549,7 @@ async function loadArrays(THREE, ctx, yieldFn, marks = []) {
       ctx.renderer.initTexture(t);
       mark(`up${t === alb ? 'A' : 'N'}${k}:${Math.round(performance.now() - t0)}`);
     }
+    for (const t of [alb, nrm]) buildMips(ctx.renderer, t);
     await frame();
     alb.image.data = null; nrm.image.data = null; // on the GPU now (32 MB)
   }
@@ -707,6 +720,7 @@ export default {
       geom.setIndex(new THREE.BufferAttribute(a.index, 1));
       geom.computeBoundingSphere();
       geom.computeBoundingBox();
+      if (a.baseCount > 0 && a.baseCount < a.index.length) geom.userData.sections = [a.baseCount, a.index.length];   // far away only the first is drawn (update)
       const m = new THREE.Mesh(geom, material);
       m.name = `roads:tile:${t}`;
       m.receiveShadow = shadows;

@@ -19,7 +19,7 @@
 // out (except those placed on the hero's own walls, flag 2); the meshes are rebuilt when the hide state changes
 // (also checked in update(): two counts per frame).
 import { run, slice } from '../../core/slice.js';
-import { pieces, runSteps } from '../../core/tiles.js';
+import { cellSteps } from '../../core/cells.js';
 import { parseSigns, buildArrays, hiddenSigns } from './format.js';
 import { isHiddenAt, partsById } from '../buildings/hide.js';
 
@@ -141,7 +141,7 @@ function build(THREE, ctx, root, meta, data, atlases, stats) {
   const mats = { main: material(THREE, atlases, false), lit: material(THREE, atlases, true) };
   let nHidden = -1, nParts = -1;   // hide state seen by the last build (no per-frame allocation to compare)
   let turn = 0;
-  const clear = () => { for (const m of meshes) { m.geometry.dispose(); m.parent?.removeFromParent(); } meshes.length = 0; };
+  const clear = () => { for (const m of meshes) { m.geometry.dispose(); m.removeFromParent(); } meshes.length = 0; };
   const make = (c) => {
     const drop = hiddenSigns(data, c.hiddenBuildings, partsById(c.hiddenBuildingParts, true), isHiddenAt, partsById(c.hiddenBuildingParts?.filter((p) => p?.noBlades)));
     stats.hidden = drop.reduce((a, b) => a + b, 0);
@@ -157,12 +157,13 @@ function build(THREE, ctx, root, meta, data, atlases, stats) {
     mesh.castShadow = false;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
-    made.push(pieces(THREE, mesh, await run(runSteps(THREE, mesh.geometry, 800))));   // (w19: every sign of the town was in every picture)
-    if (mine !== turn) { for (const t of made) for (const m of t.children) m.geometry.dispose(); return; }
+    await run(cellSteps(mesh));   // every sign of the town: only those in the picture are drawn
+    made.push(mesh);
+    if (mine !== turn) { for (const m of made) m.geometry.dispose(); return; }
   }
     clear();
     stats.triangles = 0;
-    for (const t of made) { root.add(t); meshes.push(...t.children); stats.triangles += t.children[0].geometry.index.count / 3; }
+    for (const m of made) { root.add(m); meshes.push(m); stats.triangles += m.geometry.index.count / 3; }
   };
   make(ctx);
   stats.signs = data.n;

@@ -398,16 +398,16 @@ export function createMaterials(ctx) {
     } catch { return [0.5, 0.5, 0.5]; }
   };
   const ready = Promise.all([
-    loadPbrSet(ctx, 'facade-molasse').then((r) => {
+    loadPbrSet(ctx, 'facade-molasse', { slots: ['map'] }).then((r) => {
       if (!r || disposed) return;
       stoneU.tGrain.value = r.maps.map; stoneU.uGrainMean.value.fromArray(meanOf(r.source, r.maps.map.image));
     }),
-    loadPbrSet(ctx, 'road-ashlar').then((r) => {
+    loadPbrSet(ctx, 'road-ashlar', { slots: ['map', 'normalMap'] }).then((r) => {
       if (!r || disposed) return;
       stoneU.tRubble.value = r.maps.map; stoneU.uRubbleMean.value.fromArray(meanOf(r.source, r.maps.map.image));
       if (r.maps.normalMap) { stoneU.tRubbleN.value = r.maps.normalMap; stoneU.uRubbleN.value = 1; }
     }),
-    loadPbrSet(ctx, 'facade-plaster').then((r) => {
+    loadPbrSet(ctx, 'facade-plaster', { slots: ['map'] }).then((r) => {
       if (!r || disposed) return;
       stoneU.tPlaster.value = r.maps.map; stoneU.uPlasterMean.value.fromArray(meanOf(r.source, r.maps.map.image));
     }),

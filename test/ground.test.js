@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { GROUND_LAYERS, groundUniforms, patchGroundMaterial } from '../src/world/terrain/ground-shader.js';
+import { GROUND_LAYERS, groundTurns, groundUniforms, patchGroundMaterial } from '../src/world/terrain/ground-shader.js';
+import { intoAlpha } from '../src/core/pbr-arrays.js';
 
 const THREE = { Vector3: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } set() { return this; } },
   Vector4: class { constructor(...a) { this.a = a; } } };
@@ -31,7 +32,7 @@ test('ground: every layer set exists, is CC0 and within budget', () => {
 
 test('ground: shader patch is well-formed and keyed per variant', () => {
   const u = groundUniforms(THREE);
-  for (const k of ['uPbr', 'uPbrAlb', 'uPbrNrm', 'uPbrOrm', 'uPbrMean', 'uPbrScale', 'uPbrHue', 'uGround']) assert.ok(k in u, k);
+  for (const k of ['uPbr', 'uPbrAlb', 'uPbrNrm', 'uPbrTurn', 'uPbrMean', 'uPbrScale', 'uPbrHue', 'uGround']) assert.ok(k in u, k);
   assert.equal(u.uPbr.value, 0, 'procedural until the sets load');
   const keys = new Set();
   for (const near of [true, false]) {
@@ -86,4 +87,18 @@ test('ground: every shader variant declares the names it uses', () => {
     const missing = [...Object.keys(sh.uniforms), 'HOLE_MAX'].filter((n) => word(n).test(code) && !word(n).test(declared));
     assert.deepEqual(missing, [], `near=${near} holes=${holes}`);
   }
+});
+
+test('ground: every layer has its nine variations (rotation, offset), none like its neighbour', () => {
+  const t = groundTurns(GROUND_LAYERS.length);
+  assert.equal(t.length, 63);   // uPbrTurn[63] in the shader
+  assert.equal(groundUniforms(THREE).uPbrTurn.value.length, 63 * 4);
+  t.forEach(([c, s, x, z], i) => {
+    assert.ok(Math.abs(c * c + s * s - 1) < 1e-9 && x >= 0 && x <= 9 && z >= 0 && z <= 9, `${i}`);
+    if (i % 9) assert.ok(Math.hypot(x - t[i - 1][2], z - t[i - 1][3]) > 0.05, `${i} like ${i - 1}`);
+  });
+});
+
+test('PBR arrays: a channel of one picture goes into the alpha of another', () => {
+  assert.deepEqual([...intoAlpha(new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]), [10, 20, 30, 255, 40, 50, 60, 255], 1)], [1, 2, 3, 20, 4, 5, 6, 50]);
 });

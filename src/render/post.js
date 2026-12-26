@@ -18,14 +18,16 @@
 //   stats          { passes, gpu: { scene, post } (ms, with ?postprof) }
 //   render(scene, camera), withSceneTarget(fn) (compile shader variants for the HDR target)
 import {
-  WebGLRenderTarget, DepthTexture, Mesh, PlaneGeometry, FloatType, HalfFloatType, RGBAFormat, RGFormat, LinearFilter, NearestFilter,
-  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, AdditiveBlending, NormalBlending, NoBlending, ColorManagement, SRGBTransfer,
+  WebGLRenderTarget, DepthTexture, Mesh, PlaneGeometry, FloatType, HalfFloatType, RGBAFormat, RGFormat, RedFormat, LinearFilter, NearestFilter,
+  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, AdditiveBlending, NoBlending, ColorManagement, SRGBTransfer,
   LinearToneMapping, ReinhardToneMapping, CineonToneMapping, ACESFilmicToneMapping, AgXToneMapping,
   NeutralToneMapping, CustomToneMapping,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { POST_PRESETS, POST_LOOK, DENSE_RATIO, settingsFor, halfSize, bloomChain } from './settings.js';
-import { FS_VERT, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, METER_FRAG } from './shaders.js';
+import { POST_PRESETS, POST_LOOK, DENSE_RATIO, settingsFor, halfSize, bloomChain, depthFactors } from './settings.js';
+import { FS_VERT, HALF_DEPTH_FRAG, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, METER_FRAG } from './shaders.js';
+
+const METER_MS = 66; // between two readings of the exposure meter
 
 const TONE_DEFINES = new Map([
   [LinearToneMapping, 'LINEAR_TONE_MAPPING'], [ReinhardToneMapping, 'REINHARD_TONE_MAPPING'],
@@ -48,6 +50,8 @@ function mat(frag, uniforms, extra = {}) {
 export function createPost(renderer, opts = {}) {
   const gl = renderer.getContext();
   const floatOK = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  // a GPU that draws into half floats only reads the whole depth: rounded to 11 bits, a wall 10 m away is 5 mm off and shades itself
+  const halfDepth = !!gl.getExtension('EXT_color_buffer_float');
   const reversed = () => !!renderer.state?.buffers?.depth?.getReversed?.();
 
   const post = {
@@ -69,9 +73,9 @@ export function createPost(renderer, opts = {}) {
   if (!floatOK && opts.enabled !== false) console.warn('[post] no float colour buffers: post-processing off');
 
   // ---------------------------------------------------------------- targets
-  let W = 0, H = 0, sceneRT = null, aoRT = null, aoBlurRT = null, bloomRTs = [];
-  const halfTarget = (w, h, format) => new WebGLRenderTarget(w, h, {
-    type: HalfFloatType, format, depthBuffer: false, stencilBuffer: false,
+  let W = 0, H = 0, sceneRT = null, halfZ = null, aoRT = null, aoBlurRT = null, bloomRTs = [];
+  const halfTarget = (w, h, format, type = HalfFloatType) => new WebGLRenderTarget(w, h, {
+    type, format, depthBuffer: false, stencilBuffer: false,
     minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false,
   });
 
@@ -103,7 +107,9 @@ export function createPost(renderer, opts = {}) {
     W = w; H = h;
     buildSceneTarget();
     const [hw, hh] = halfSize(w, h);
-    aoRT?.dispose(); aoBlurRT?.dispose();
+    halfZ?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose();
+    halfZ = halfDepth ? halfTarget(hw, hh, RedFormat, FloatType) : null;
+    if (halfZ) halfZ.texture.minFilter = halfZ.texture.magFilter = NearestFilter;
     aoRT = halfTarget(hw, hh, RGFormat);
     aoBlurRT = halfTarget(hw, hh, RGFormat);
     aoRT.texture.minFilter = aoRT.texture.magFilter = NearestFilter;
@@ -114,31 +120,33 @@ export function createPost(renderer, opts = {}) {
   }
 
   // ---------------------------------------------------------------- materials
-  const depthUniforms = () => ({ tDepth: { value: null }, uProj: { value: new Vector4() }, uClip: { value: new Vector3() } });
+  const depthUniforms = () => ({ tDepth: { value: null }, uProj: { value: new Vector4() }, uClip: { value: new Vector3() }, uLin: { value: new Vector3() } });
+  const halfZMat = mat(HALF_DEPTH_FRAG, { ...depthUniforms(), uFull: { value: new Vector2() } });
   const aoMat = mat(GTAO_FRAG, {
-    ...depthUniforms(), uFull: { value: new Vector2() }, uRadius: { value: new Vector3() }, uParams: { value: new Vector3() }, uUp: { value: new Vector3() },
+    ...depthUniforms(), tHalf: { value: null }, uFull: { value: new Vector2() }, uRadius: { value: new Vector3() }, uParams: { value: new Vector3() }, uUp: { value: new Vector3() },
   });
   const blurMat = mat(AO_BLUR_FRAG, { tAO: { value: null }, uSize: { value: new Vector3() } });
   const preMat = mat(BLOOM_PREFILTER_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uThreshold: { value: new Vector3() } });
   const downMat = mat(BLOOM_DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() } });
   const upMat = mat(BLOOM_UP_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uWeight: { value: 1 } },
     { blending: AdditiveBlending, transparent: true });
-  // exposure meter: 1×1, blended over time (alpha = rate), read by the final pass
-  const meterMat = mat(METER_FRAG, { ...depthUniforms(), tColor: { value: null }, uRate: { value: 1 } }, { blending: NormalBlending, transparent: true });
-  const meterRT = halfTarget(1, 1, RGBAFormat);
+  // exposure meter: 1×1, mixed with the reading before, for the final pass. Read every METER_MS; the pictures in between go from one reading to the next
+  const meterMat = mat(METER_FRAG, { ...depthUniforms(), tColor: { value: null }, tLast: { value: null }, uRate: { value: 1 } });
+  let meterRT = halfTarget(1, 1, RGBAFormat), meterLast = halfTarget(1, 1, RGBAFormat);
   let meterT = 0; // ms, last reading
+  let readings = 0;
   const finalMat = mat(FINAL_FRAG, {
     ...depthUniforms(), tColor: { value: null }, tAO: { value: null }, tBloom: { value: null }, tGlare: { value: null },
     uFull: { value: new Vector2() }, uHalf: { value: new Vector2() },
     uAO: { value: new Vector4() }, uBloom: { value: new Vector2() }, uSun: { value: new Vector4() },
     uGrade: { value: new Vector4() }, uGrain: { value: new Vector2() }, uDebug: { value: 0 }, toneMappingExposure: { value: 1 },
-    tMeter: { value: meterRT.texture }, uMeter: { value: new Vector4() }, uGain: { value: new Vector2() }, uWhite: { value: new Vector3(1, 1, 1) }, uCrisp: { value: new Vector2() },
+    tMeter: { value: null }, tLast: { value: null }, uMeter: { value: new Vector4() }, uGain: { value: new Vector2() }, uWhite: { value: new Vector3(1, 1, 1) }, uCrisp: { value: new Vector2() }, uFrame: { value: new Vector2() },
   });
   const quad = new FullScreenQuad(null);
-  const materials = [aoMat, blurMat, preMat, downMat, upMat, finalMat, meterMat];
+  const materials = [halfZMat, aoMat, blurMat, preMat, downMat, upMat, finalMat, meterMat];
   let toneKey = null;
 
-  const aoDefines = (s) => ({ AO_SLICES: s.aoSlices, AO_STEPS: s.aoSteps });
+  const aoDefines = (s) => ({ AO_SLICES: s.aoSlices, AO_STEPS: s.aoSteps, AO_HALF: halfDepth ? 1 : 0 });
   function applyAODefines() {
     aoMat.defines = aoDefines(post.settings);
     aoMat.needsUpdate = true;
@@ -176,7 +184,7 @@ export function createPost(renderer, opts = {}) {
     const mesh = (m) => new Mesh(new PlaneGeometry(2, 2), m);
     syncTone();
     const chain = { target: meterRT };
-    w.precompile([aoMat, blurMat, preMat, downMat, upMat, meterMat].map(mesh), chain);
+    w.precompile([halfZMat, aoMat, blurMat, preMat, downMat, upMat, meterMat].map(mesh), chain);
     w.precompile([mesh(finalMat)], { target: null, canvas: true });
     const seen = new Set([JSON.stringify(aoMat.defines)]);
     for (const name of Object.keys(POST_PRESETS)) for (const ratio of [1, 2]) {
@@ -237,6 +245,18 @@ export function createPost(renderer, opts = {}) {
     u.tDepth.value = sceneRT.depthTexture;
     u.uProj.value.set(e[0], e[5], e[8], e[9]);
     u.uClip.value.set(camera.near, camera.far, reversed() ? 1 : 0);
+    u.uLin.value.fromArray(depthFactors(camera.near, camera.far, reversed()));
+  }
+
+  function readMeter(camera, now) {
+    [meterRT, meterLast] = [meterLast, meterRT];
+    const u = meterMat.uniforms;
+    setDepthUniforms(u, camera);
+    u.tColor.value = sceneRT.texture;
+    u.tLast.value = meterLast.texture;
+    u.uRate.value = meterT ? 1 - Math.exp(-(now - meterT) / 1000 / post.look.meterSeconds) : 1;
+    meterT = now; readings++;
+    draw(meterMat, meterRT, 'meter');
   }
 
   function withSceneTarget(fn) {
@@ -290,8 +310,14 @@ export function createPost(renderer, opts = {}) {
     // 2. ambient occlusion
     const aoOn = s.ao && L.aoStrength > 0;
     if (aoOn) {
+      if (halfZ) {
+        setDepthUniforms(halfZMat.uniforms, camera);
+        halfZMat.uniforms.uFull.value.set(W, H);
+        draw(halfZMat, halfZ, 'halfDepth');
+      }
       const u = aoMat.uniforms;
       setDepthUniforms(u, camera);
+      u.tHalf.value = halfZ?.texture ?? null;
       u.uFull.value.set(W, H);
       u.uRadius.value.set(L.aoRadius, L.aoRadiusPerMetre, L.aoRadiusMax);
       u.uParams.value.set(L.aoMaxPixels * (H / 1080), L.aoFadeStart, L.aoFadeEnd);
@@ -324,15 +350,9 @@ export function createPost(renderer, opts = {}) {
       }
     }
 
-    // 4. exposure meter
-    const now = performance.now();
-    setDepthUniforms(meterMat.uniforms, camera);
-    meterMat.uniforms.tColor.value = sceneRT.texture;
-    meterMat.uniforms.uRate.value = meterT ? 1 - Math.exp(-(now - meterT) / 1000 / L.meterSeconds) : 1;
-    meterT = now;
-    draw(meterMat, meterRT, 'meter');
-
-    // 5. composite + tone mapping + grade → canvas
+    // 4. composite + tone mapping + grade → canvas
+    const now = performance.now(), first = !meterT;
+    if (first) readMeter(camera, now);
     syncTone();
     const u = finalMat.uniforms;
     setDepthUniforms(u, camera);
@@ -341,10 +361,12 @@ export function createPost(renderer, opts = {}) {
     u.tBloom.value = bloomRTs[0]?.texture ?? null;
     u.tGlare.value = bloomRTs[bloomRTs.length - 1]?.texture ?? null;
     u.uFull.value.set(W, H);
+    u.uFrame.value.set(W / H, 1 / (0.25 * (W / H) ** 2 + 0.25));
     u.uHalf.value.set(aoBlurRT.width, aoBlurRT.height);
     u.uAO.value.set(L.aoStrength, L.aoLitProtect, aoOn ? 1 : 0, 0);
     u.uBloom.value.set(L.bloomStrength, bloomOn ? 1 : 0);
-    u.uMeter.value.set(L.meterKey, L.meterDark, L.meterBright, 0);
+    u.tMeter.value = meterRT.texture; u.tLast.value = (readings > 1 ? meterLast : meterRT).texture;   // the first reading has none before it
+    u.uMeter.value.set(L.meterKey, L.meterDark, L.meterBright, first ? 1 : Math.min(1, (now - meterT) / METER_MS));
     u.uGain.value.set(L.meterMin, L.meterMax);
     u.uWhite.value.fromArray(L.white);
     u.uCrisp.value.set(L.sharpen, L.toe);
@@ -369,13 +391,16 @@ export function createPost(renderer, opts = {}) {
     u.uDebug.value = post.debug === 'ao' ? 1 : post.debug === 'bloom' ? 2 : post.debug === 'hdr' ? 3 : 0;
     draw(finalMat, null, 'final');
 
+    // 5. exposure meter, for the next pictures: this one does not wait for it
+    if (now - meterT >= METER_MS - 4) { readMeter(camera, now); renderer.setRenderTarget(null); }
+
     renderer.autoClear = autoClear;
     Object.assign(info, keep); // renderer.info keeps describing the scene (tools compare draw calls)
   }
 
   function dispose() {
     sceneRT?.depthTexture?.dispose(); thumb?.depthTexture.dispose(); thumb?.dispose();
-    sceneRT?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose(); meterRT.dispose();
+    sceneRT?.dispose(); halfZ?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose(); meterRT.dispose(); meterLast.dispose();
     for (const rt of bloomRTs) rt.dispose();
     for (const m of [...materials, ...spare]) m.dispose();
     quad.dispose();

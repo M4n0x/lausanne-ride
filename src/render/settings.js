@@ -120,13 +120,16 @@ export function aoRadiusAt(dist, look = POST_LOOK) {
 /**
  * View-space depth (positive metres) from a depth-buffer value, for a perspective camera.
  * reversed: three's reversed-Z (EXT_clip_control, zero-to-one): near → 1, far → 0.
- * Otherwise the classic [0,1] window depth of a [-1,1] NDC range. Mirrors the shaders' viewPos().
+ * Otherwise the classic [0,1] window depth of a [-1,1] NDC range.
  */
 export function viewDepth(d, near, far, reversed) {
   if (reversed) return (near * far) / (near + d * (far - near));
   const ndc = d * 2 - 1;
   return (2 * near * far) / (far + near - ndc * (far - near));
 }
+
+/** x, y, z so that viewDepth() = x / (y + d · z): the shaders' uLin */
+export const depthFactors = (near, far, reversed) => (reversed ? [near * far, near, far - near] : [near * far, far, near - far]);
 
 /** Window depth for a view distance (inverse of viewDepth); used by tests. */
 export function depthOf(z, near, far, reversed) {
