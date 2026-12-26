@@ -45,7 +45,7 @@ test('12 % climb: ≈10–12 km/h unassisted, e-assist much faster; coasting dow
   const b = ride(up, createBikeState({ x: 0, z: 0, heading: 0 }, up), { throttle: 1, boost: true }, 15);
   assert.ok(b.speed > a.speed * 1.6, `boost ${kmh(b.speed)} vs ${kmh(a.speed)}`);
   const down = slope(-0.10);
-  const c = ride(down, createBikeState({ x: 0, z: 0, heading: 0 }, down), {}, 60);
+  const c = ride(down, ride(down, createBikeState({ x: 0, z: 0, heading: 0 }, down), { throttle: 1 }, 0.5), {}, 60); // (a push: standing, a foot holds the bike)
   assert.ok(kmh(c.speed) > 54 && kmh(c.speed) < 61, `coast ${kmh(c.speed)}`);
   // stopped on the climb with no input: feet down, no rolling backwards
   const h = ride(up, createBikeState({ x: 0, z: 0, heading: 0 }, up), {}, 3);

@@ -248,7 +248,7 @@ export function createBikeModel(THREE) {
     }
     if (pushing) braking = 0;
     anim.prevSpeed = speed;
-    const stopped = !pushing && Math.abs(speed) < 0.25 && fin(state.stopTimer) > 0.35 && !state.pedalling && grounded;
+    const stopped = !pushing && Math.abs(speed) < 0.02 && fin(state.stopTimer) > 0.35 && !state.pedalling && grounded;
     const effortT = state.pedalling && !pushing ? clamp(0.35 + slope * 4 + (state.boosting ? 0.35 : 0), 0, 1) : 0;
     anim.effort += (effortT - anim.effort) * k(3);
     anim.brake += (braking - anim.brake) * k(braking ? 10 : 3);

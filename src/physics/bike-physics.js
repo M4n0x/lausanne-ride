@@ -59,6 +59,8 @@ export const PARAMS = {
   reverseSpeed: 1.4,       // m/s walking the bike backwards (S held when stopped)
   reverseAccel: 1.6,
   reverseDelay: 0.25,      // s stopped before S starts reversing
+  footSpeed: 0.3,          // m/s: slower than this and nothing pressed, a foot goes to the ground…
+  footDecel: 1.2,          // …and stops the bike (m/s²); from then on it holds it on any slope
   maxSpeed: 26,            // hard cap (m/s)
 
   // --- steering ---
@@ -569,6 +571,10 @@ function step1(state, input, dt, world) {
       }
     }
     if (brake) { aRes += P.brakeDecel; braking = true; }
+    if (throttle === 0 && state.bounceT <= 0) {
+      if (v === 0) aProp = 0;                                                   // a foot on the ground: it stays there until the rider pedals
+      else if (av < P.footSpeed && aProp * Math.sign(v) < aRes) aRes += P.footDecel; // rolling out (a slope that still carries it goes on doing so)
+    }
     let v1 = v + aProp * dt;
     const dr = aRes * dt;
     v1 = v1 > 0 ? Math.max(0, v1 - dr) : Math.min(0, v1 + dr);

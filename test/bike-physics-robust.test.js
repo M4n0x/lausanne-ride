@@ -171,3 +171,28 @@ test('push mode does not climb a 60° retaining wall, and S walks the bike back 
   ride(w, st, { throttle: -1 }, 3);
   assert.ok(st.z > z0 + 2 && st.speed < 0 && st.speed >= -PARAMS.reverseSpeed - 1e-9, `walked backwards down (${(st.z - z0).toFixed(2)} m, v=${st.speed.toFixed(2)})`);
 });
+
+/** A street that falls by `grade` along the heading 0. */
+const falling = (grade) => new CollisionWorld({ getHeight: (x, z) => 600 + grade * z, lakeLevel: 372 });
+const roll = (s, w, seconds, input = {}, each) => { for (let t = 0; t < seconds; t += STEP) { stepBike(s, input, STEP, w); each?.(s); } return s; };
+
+test('a foot on the ground holds the bike on any slope, until the rider pedals', () => {
+  for (const grade of [0.015, 0.04, 0.08, 0.15, 0.25, 0.5]) {
+    const w = falling(grade), s = createBikeState({ x: 0, z: 0, heading: 0 }, w), at = `${grade * 100} % down`;
+    s.speed = 4; roll(s, w, 3, { brake: true }); const z = s.z;
+    roll(s, w, 5); assert.ok(Math.abs(s.z - z) < 0.001 && s.speed === 0, `${at}: braked, let go, rolled ${(z - s.z).toFixed(2)} m`);
+    roll(s, w, 1, { steer: 1 }); assert.ok(Math.abs(s.z - z) < 0.001 && Math.abs(s.heading) > 0.3, `${at}: turning on the spot is fine`); roll(s, w, 1, { steer: -1 });
+    roll(s, w, 1.5, { throttle: -1 }); assert.ok(s.z > z + 0.3, `${at}: S walks it back up`);
+    roll(s, w, 0.5); const up = s.z; roll(s, w, 3); assert.ok(Math.abs(s.z - up) < 0.001, `${at}: and it stays there`);
+    roll(s, w, 0.25, { throttle: 1 }); roll(s, w, 3); assert.ok(s.speed > 0.4 && s.z < up - 1, `${at}: a push and it rolls (${s.speed.toFixed(2)} m/s)`);
+  }
+});
+
+test('rolling out: the last bit goes quickly, so that no foot is dragged along', () => {
+  for (const grade of [0, 0.005, 0.008, -0.01, -0.03]) {
+    const w = falling(grade), s = createBikeState({ x: 0, z: 0, heading: 0 }, w); s.speed = 0.4; let slow = 0;
+    roll(s, w, 12, {}, (b) => { if (b.speed > 0 && b.speed < 0.25) slow += STEP; });
+    assert.equal(s.speed, 0, `${grade * 100} %`); assert.ok(slow < 0.35, `${grade * 100} %: ${slow.toFixed(2)} s at a crawl`);
+  }
+  const w = falling(0.05), s = createBikeState({ x: 0, z: 0, heading: 0 }, w); s.speed = 0.15; roll(s, w, 2); assert.ok(s.speed > 0.8, 'but a slope that carries it goes on carrying it');
+});

@@ -168,6 +168,11 @@ test('rider: over the frame and down on the foot: shin clear of the seat tube, n
   o.m.dispose();
 });
 
+test('rider: no foot on the ground while the bike still rolls (it would be dragged along), and it stays on it at a stop', () => {
+  for (const speed of [0.2, 0.1, -0.2]) { const o = rider({ speed, stopTimer: 5 }); assert.equal(o.T.F, 0, `at ${speed} m/s`); o.m.dispose(); }
+  const o = rider({ speed: 0, stopTimer: 5 }); assert.equal(o.T.F, 1); o.m.dispose();
+});
+
 test('rider: first person looks out of the person\'s own eyes', () => {
   const o = rider(RIDE), e = o.m.getEye(new THREE.Vector3()), c = new THREE.Vector3();
   for (const s of ['L', 'R']) c.addScaledVector(o.S.p[I[`${s} Lid`]], 0.5);
