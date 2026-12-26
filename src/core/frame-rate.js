@@ -2,12 +2,32 @@
 //
 // The city is a heavy picture: at 120 Hz it takes twice the processor and graphics time of 60 Hz, and on a laptop the
 // fan. So a fast display gets every second picture (every fourth at 240 Hz), always the same number of refreshes apart:
-// no judder. While the game is paused or the keyboard is elsewhere, main.js asks for fewer still.
+// no judder. While the game is paused, the keyboard is elsewhere or the player just stands there, main.js asks for fewer still.
 //
 // Pure logic, no DOM: main.js passes in the time of each display refresh.
 
 export const RATE = 60;   // pictures per second; at most 5 % fewer, up to 45 % more where the display's rate does not divide
 const LAST = 40;          // refreshes looked at
+export const REST = 30;   // pictures per second while the player stands and looks
+export const REST_AFTER = 4000; // ms
+
+/**
+ * Is anything going on at the player's end? → { at(t, view): ms since the view moved or the player touched anything }
+ * `view`: the camera's 16 numbers; touched(t): a key, the mouse, a finger.
+ */
+export function createStillness() {
+  const last = new Float64Array(16).fill(NaN);
+  let since = 0;
+  return {
+    touched(t) { since = Math.max(since, t); },
+    at(t, view) {
+      let same = true;
+      for (let i = 0; i < 16; i++) if (!(Math.abs(view[i] - last[i]) < 1e-3)) { same = false; break; }
+      if (!same) { last.set(view); since = Math.max(since, t); } // (compared with where it stopped, not with the picture before: a slow drift adds up)
+      return t - since;
+    },
+  };
+}
 
 /** @returns {{ due(t: number, enough?: number): boolean }} due: draw at this refresh?  t: its time in ms;  enough: pictures per second that do now, 0: RATE */
 export function createFrameRate({ rate = RATE } = {}) {

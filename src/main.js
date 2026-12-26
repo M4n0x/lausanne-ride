@@ -25,7 +25,7 @@ import { startBootPreload } from './core/preload.js';
 import { startPbrLoads } from './core/pbr.js';
 import { createWarmUp } from './core/warm.js';
 import { firstFrames, fence } from './core/first-frames.js';
-import { createFrameRate } from './core/frame-rate.js';
+import { createFrameRate, createStillness, REST, REST_AFTER } from './core/frame-rate.js';
 import { waitForDriver } from './core/upload.js';
 import { watchContext } from './core/context-loss.js';
 import { pace } from './core/slice.js';
@@ -387,11 +387,19 @@ function adaptNearPlane() {
 
 const frameRate = createFrameRate({ rate: Number(params.get('fps')) || undefined });
 /** Pictures per second that will do: the world stands still behind the menu, and nobody rides while the keyboard is elsewhere. 0: the usual rate */
-const enough = () => (ctx.state === 'paused' || !Number.isFinite(liftAt) ? (warm.busy ? 30 : 8) : ctx.state !== 'flyover' && !document.hasFocus() ? 30 : 0);
+const stillness = createStillness();
+for (const type of ['keydown', 'keyup', 'pointermove', 'pointerdown', 'wheel', 'input', 'resize', 'focus']) window.addEventListener(type, (e) => stillness.touched(e.timeStamp), { passive: true, capture: true });
+const enough = (now) => {
+  const still = stillness.at(now, camera.matrixWorld.elements);
+  if (!Number.isFinite(liftAt)) return warm.busy ? 30 : 8;
+  if (ctx.state === 'paused') return warm.busy ? 30 : still < 3000 ? 8 : 1; // nothing moves behind the menu: the picture stays, now and then a new one
+  if (ctx.state === 'flyover') return 0;
+  return !document.hasFocus() || (still > REST_AFTER && !params.has('fps') && !(ctx.player?.state?.speed > 0.1)) ? REST : 0; // (?fps= measures)
+};
 events.on('state', ({ from }) => { if (from === 'paused') timer.reset?.(); }); // ride on where it stopped
 
 function frame(timestamp) {
-  const calm = enough();
+  const calm = enough(timestamp);
   if (!frameRate.due(timestamp, calm)) return;
   timer.update(timestamp);
   if (context.lost || relinking || report?.frozen) return; // the last picture stays; no time passes

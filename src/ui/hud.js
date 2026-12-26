@@ -294,7 +294,7 @@ export function createHud(ctx) {
       if (!showRide) return;
       textAcc += dt || 0; mapAcc += dt || 0;
       if (textAcc >= 1 / TEXT_HZ || dirtyText) { textAcc = 0; dirtyText = false; updateText(st); }
-      if (mapAcc >= 1 / MAP_HZ && s === 'ride') { mapAcc = 0; minimap.draw(st); }
+      if (mapAcc >= 1 / MAP_HZ && s === 'ride' && (mapAcc >= 1 || minimap.dirty || minimap.stale(st))) { mapAcc = 0; minimap.draw(st); } // (once a second for what else changes on it)
       else if (minimap.dirty) minimap.draw(st);
     },
     toast,

@@ -1,7 +1,7 @@
 // How often a picture is drawn (core/frame-rate.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFrameRate } from '../src/core/frame-rate.js';
+import { createFrameRate, createStillness } from '../src/core/frame-rate.js';
 
 /** `s` seconds on a display of `hz`; `work` ms per picture (a refresh during it is missed). → the gaps between pictures in ms */
 function pictures(hz, { s = 3, enough = 0, rate, work = 0, noise = 0 } = {}) {
@@ -48,4 +48,14 @@ test('fewer while paused or in the background, back at once', () => {
   for (let i = 0; i < 300; i++) if (f.due(i * 1000 / 60, i < 150 ? 8 : 0)) at.push(i);
   assert.ok(at.filter((i) => i < 150).length < 40);
   assert.equal(at.filter((i) => i >= 150).length, 150);
+});
+
+test('stillness: from the last move of the view or the last touch, and a slow drift is a move', () => {
+  const s = createStillness(), view = (x) => Object.assign(new Float64Array(16), { 12: x });
+  assert.equal(s.at(1000, view(5)), 0);
+  assert.equal(s.at(4000, view(5)), 3000);
+  s.touched(4500); assert.equal(s.at(5000, view(5)), 500);
+  assert.equal(s.at(6000, view(5.2)), 0);
+  let longest = 0; for (let t = 6000; t < 12000; t += 16) longest = Math.max(longest, s.at(t, view(5.2 + (t - 6000) * 1e-5)));
+  assert.ok(longest < 200, `${longest} ms`);
 });

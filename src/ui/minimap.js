@@ -93,6 +93,10 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
   ro?.observe(canvas);
 
+  const drawn = { x: NaN, z: NaN, h: NaN, mpp: 1 };
+  /** Has the player moved on the map by what one could see since it was drawn? (a fifth of a pixel, half a degree) */
+  const stale = (s) => !(Math.abs(s.x - drawn.x) < 0.2 * drawn.mpp && Math.abs(s.z - drawn.z) < 0.2 * drawn.mpp && Math.abs(s.heading - drawn.h) < 0.01);
+
   function draw(state) {
     if (!cw) resize();
     if (!cw || !ch) return;
@@ -108,6 +112,7 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
       mpp = SMALL_SPAN / Math.max(cw, ch);
       cx = state ? state.x : 0; cz = state ? state.z : 0;
     }
+    if (state) { drawn.x = state.x; drawn.z = state.z; drawn.h = state.heading; drawn.mpp = mpp; }
     const sx = (x) => cw / 2 + (x - cx) / mpp;
     const sz = (z) => ch / 2 + (z - cz) / mpp;
     if (base) {
@@ -204,6 +209,7 @@ export function createMinimap(ctx, { getDocks, getLandmarks, getGoal, isVisited,
     toggle() { this.setLarge(!large); },
     draw,
     get dirty() { return dirty; },
+    stale,
     dispose() { ro?.disconnect(); },
   };
 }
