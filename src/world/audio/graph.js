@@ -1,5 +1,6 @@
 // The Web Audio graph: a few persistent voices (noise + oscillators) and short one-shots.
 // Takes any AudioContext-like object, so it also runs on OfflineAudioContext or a test fake.
+import { createSamples } from './samples.js';
 import { fin } from './mapping.js';
 import { createWindVoice } from './wind.js';
 
@@ -78,6 +79,11 @@ export function createGraph(ac) {
     if (Number.isFinite(value)) param.setTargetAtTime(value, ac.currentTime, tau);
   }
 
+  const samples = createSamples(ac, count, gain, set);
+  const coast = samples.loop('coast', ride);
+  const lake = samples.loop('lake', lapPan);
+  const street = samples.loop('street', ambient);
+
   // ---- one-shots ------------------------------------------------------------
   function env(t, peak, attack, decay, to) {
     const g = ac.createGain();
@@ -110,11 +116,11 @@ export function createGraph(ac) {
   const now = (delay = 0) => ac.currentTime + Math.max(0, fin(delay)) + 0.005;
 
   const sounds = {
-    tick(delay) { burst(now(delay), { freq: 3800, q: 4, peak: 0.09, decay: 0.018, bus: ride }); },
+    tick(delay) { burst(now(delay), { freq: 3800, q: 4, peak: 0.032, decay: 0.018, bus: ride }); },
     pedal(delay) {
       const t = now(delay);
-      burst(t, { freq: 850, q: 1.6, peak: 0.05, attack: 0.02, decay: 0.09, bus: ride });
-      burst(t + 0.03, { freq: 2600, q: 5, peak: 0.022, decay: 0.02, bus: ride });
+      burst(t, { freq: 850, q: 1.6, peak: 0.025, attack: 0.02, decay: 0.09, bus: ride });
+      burst(t + 0.03, { freq: 2600, q: 5, peak: 0.011, decay: 0.02, bus: ride });
     },
     bell() {
       const t = now();
@@ -158,12 +164,12 @@ export function createGraph(ac) {
   };
 
   return {
-    ac, sounds, set,
+    ac, sounds, set, samples,
     kit: { count, gain, filter, osc, noiseSrc, tone, burst },
     shore: { dist: Infinity }, // nearest quay, filled in by cityEngine.js
     buses: { master, ride, ambient, fx, city },
     voices: {
-      wind: windV, lap: lapV, lapPan, hum: humV,
+      coast, lake, street, wind: windV, lap: lapV, lapPan, hum: humV,
       tyre: { g: tyreG, f: tyreF, depth: bumpDepth, lfo: bumpLfo },
       squeal: { g: squealG, f: squealF, a: squealA, b: squealB },
       motor: { g: motorG, a: motorA, b: motorB },

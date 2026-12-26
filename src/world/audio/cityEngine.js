@@ -9,7 +9,6 @@ import { createStreet } from './street.js';
 
 export const VOICES = 6;
 const CITY_GAIN = 0.6; // under the bike sounds
-const PLACES = ['riponne', 'palud', 'stFrancois', 'europe', 'gare', 'ouchy']; // crowd fallback
 
 export function createCity(graph, { random = Math.random } = {}) {
   const { ac, set, kit, buses, voices: V } = graph;
@@ -26,9 +25,7 @@ export function createCity(graph, { random = Math.random } = {}) {
     const ag = kit.gain(0, muffle), bg = kit.gain(0, muffle);
     return { pan, out, muffle, noiseF, noiseG, ag, bg, a: kit.osc('triangle', 100, ag), b: kit.osc('sine', 300, bg), id: null, click: 0 };
   });
-  // ---- crowd: one murmur voice (two "vowel" bands)
-  const crowdG = kit.gain(0, buses.city);
-  const bands = [[420, 2.5], [1050, 3]].map(([f, q]) => { const b = kit.filter('bandpass', f, q, crowdG); kit.noiseSrc.connect(b); return b; });
+  const voices = kit.gain(1, buses.city);
   // ---- positions for one-shots
   const spot = () => { const pan = panner(buses.city); return { g: kit.gain(0, pan), pan }; };
   const spots = Array.from({ length: 4 }, spot), tickSpot = spot(), bellSpot = spot();
@@ -40,9 +37,9 @@ export function createCity(graph, { random = Math.random } = {}) {
   };
 
   const L = { x: 0, y: 500, z: 0, rx: 1, rz: 0, up: 0 };   // up: how far the listener is above the street
-  let t = 0, step = 0, acc = 0, lastHour = null, riding = false;
+  let step = 0, acc = 0, lastHour = null, riding = false;
   let buses_ = [], heads = null, ped = null, tickPhase = 0;
-  let quays = null, quayLoad = false, quay = null, people = 0;
+  let quays = null, quayLoad = false, quay = null;
 
   const where = (x, z, ref, range) => {
     const dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz, L.up);
@@ -71,7 +68,7 @@ export function createCity(graph, { random = Math.random } = {}) {
     close: (to, at) => { for (let k = 0; k < 3; k++) kit.tone(at + k * 0.22, 1245, 0.08, 0.1, 0.005, to); hiss(to, at + 0.8, 0.6, 0.18); },
   };
 
-  const street = createStreet({ ac, set, kit, to: buses.city, panner, where, occluded, shot, L, random });
+  const street = createStreet({ ac, set, kit, samples: graph.samples, lake: V.lake, voices, to: buses.city, panner, where, occluded, shot, L, random });
 
   // ------------------------------------------------------------------ vehicles
   /** busesNear has no id or speed: follow each bus from scan to scan. */
@@ -144,26 +141,6 @@ export function createCity(graph, { random = Math.random } = {}) {
     }
   }
 
-  // ------------------------------------------------------------------ crowd + signals
-  function countPeople(ctx) {
-    const c = ctx.layers?.people?.crowd;
-    if (c?.active) {
-      let n = 0;
-      for (let i = 0; i < c.n; i++) {
-        if (!c.active[i]) continue;
-        const d2 = (c.x[i] - L.x) ** 2 + (c.z[i] - L.z) ** 2;
-        if (d2 < 1600) n += d2 < 225 ? 1.5 : 1;
-      }
-      return n;
-    }
-    let n = 0; // no people layer: the busy squares
-    for (const k of PLACES) {
-      const p = ctx.config?.places?.[k];
-      if (p) n = Math.max(n, 40 * C.attenuation(Math.hypot(p.x - L.x, p.z - L.z), 30, 120));
-    }
-    return n;
-  }
-
   function signals(ctx) {
     const data = ctx.layers?.props?.data;
     if (!heads && data?.peds?.length && Sig.junctions && Sig.vehicleState) {
@@ -195,7 +172,7 @@ export function createCity(graph, { random = Math.random } = {}) {
     set(V.lapPan.pan, quay ? C.panOf(quay.x - L.x, quay.z - L.z, L.rx, L.rz) : 0, 0.3);
     if (!quay) return;
     // a wave slapping the wall now and then; gulls overhead
-    if (random() < 0.12) {
+    if (!V.lake.ready && random() < 0.12) {
       shot(quay.x + (random() - 0.5) * 16, quay.z, 8, 70, (to, at) =>
         kit.burst(at, { type: 'lowpass', freq: 900 + 800 * random(), to: 250, peak: 0.22, attack: 0.03, decay: 0.35, bus: to }));
     }
@@ -213,7 +190,7 @@ export function createCity(graph, { random = Math.random } = {}) {
     o.frequency.linearRampToValueAtTime(f * 1.25, at + 0.07);
     o.frequency.exponentialRampToValueAtTime(f * 0.7, at + 0.27);
     g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(0.09, at + 0.04);
+    g.gain.linearRampToValueAtTime(0.04, at + 0.04);
     g.gain.exponentialRampToValueAtTime(0.0001, at + 0.28);
     o.connect(g); g.connect(to);
     o.onended = () => { o.disconnect(); g.disconnect(); };
@@ -243,17 +220,17 @@ export function createCity(graph, { random = Math.random } = {}) {
 
   const phases = [
     (ctx, dt) => vehicles(ctx, dt),
-    (ctx) => { people = countPeople(ctx); signals(ctx); },
+    signals,
     (ctx) => { lake(ctx); hourBells(ctx); },
   ];
   let phase = 0;
   const since = [0, 0, 0];
 
   return {
-    update(dt, ctx) {
+    update(dt, ctx, talking = false) {
       if (ctx.state === 'paused' || ctx.state === 'loading' || ctx.state === 'warmup') return;
       dt = clamp(fin(dt), 0, 0.1);
-      t += dt;
+      set(voices.gain, talking ? 0.18 : 1, talking ? 0.06 : 0.45);
       riding = ctx.state === 'ride';
       set(buses.city.gain, CITY_GAIN, 0.3);
       for (let i = 0; i < 3; i++) since[i] += dt;
@@ -270,12 +247,6 @@ export function createCity(graph, { random = Math.random } = {}) {
         phases[phase](ctx, since[phase]);
         since[phase] = 0;
         phase = (phase + 1) % 3;
-
-        const m = C.murmur(people);
-        const chatter = 0.65 + 0.35 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1); // syllables
-        set(crowdG.gain, 0.5 * m * chatter, 0.06);
-        set(bands[0].frequency, 420 + 130 * Math.sin(t * 2.3), 0.1);
-        set(bands[1].frequency, 1050 + 300 * Math.sin(t * 1.7 + 2), 0.1);
       }
       street.update(dt, ctx, riding);
       // Swiss signal tick: slow while waiting, quick while walking
@@ -297,6 +268,9 @@ export function createCity(graph, { random = Math.random } = {}) {
         for (const d of [0, 0.13]) kit.burst(ac.currentTime + 0.01 + d, { freq: 1100, q: 2, peak: 0.18, decay: 0.035, bus: v.muffle });
       }
     },
-    stats: () => ({ vehicles: pool.filter((v) => v.id).map((v) => `${v.kind}:${v.gain.toFixed(2)}`), people: Math.round(people), signal: ped ? (ped.walk ? 'walk' : 'wait') : null, quay: quay ? Math.round(quay.dist) : null, street: street.stats() }),
+    stats() {
+      const sounds = street.stats();
+      return { vehicles: pool.filter((v) => v.id).map((v) => `${v.kind}:${v.gain.toFixed(2)}`), people: sounds.people, voiceGain: voices.gain.value, signal: ped ? (ped.walk ? 'walk' : 'wait') : null, quay: quay ? Math.round(quay.dist) : null, street: sounds };
+    },
   };
 }
