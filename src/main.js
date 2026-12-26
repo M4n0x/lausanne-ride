@@ -62,6 +62,7 @@ const quality = {
   shadows: opts.quality !== 'low',
   pixelRatio: Math.min(window.devicePixelRatio || 1, opts.quality === 'low' ? 1 : 2),
   preset: opts.quality,
+  fastRes: Number(params.get('ts')) > 0, // "fast" in the menu: fewer pixels a picture (render/temporal.js); ?ts=0.667 starts with it
   // dynamic resolution (perf): the drawing buffer is pixelRatio × renderScale; renderScale drops in 0.05
   // steps (to minScale) while frames are over budget and climbs back when there is headroom. ?fixedres = off;
   // also off by default under automation (screenshots / benchmarks stay at full size), ?dynres forces it on.
@@ -106,6 +107,8 @@ const post = createPost(renderer, {
   preset: presetFor(quality, params.get('post')),
   profile: params.has('postprof'),
   sun: () => ctx.sun,
+  player: () => ctx.player?.object3D,
+  small: quality.fastRes && (Number(params.get('ts')) || true),
 });
 game.post = post;
 const dynres = createDynamicResolution(renderer, quality);
@@ -440,6 +443,7 @@ let relinking = null;
 ctx.relink = () => {
   const run = async () => {
     const { unplanned } = warm.stats, n = unplanned.length;
+    post.warm(warm);
     await warm.settle();
     if (!context.lost) await drawAhead();
     warm.rest = false;
@@ -451,7 +455,7 @@ ctx.relink = () => {
   return mine;
 };
 
-events.on?.('quality', () => { // the HUD menu sets quality.pixelRatio (and the renderer's) directly
+events.on?.('quality', () => { // the HUD menu sets quality.pixelRatio
   dynres.apply();
   dynres.setTier(quality.tier);
 });
@@ -597,6 +601,7 @@ function createDynamicResolution(renderer, quality) {
     gpuMs: null,
     get intervalMs() { return ema; },
     apply() {
+      if (api.enabled) quality.renderScale = Math.min(quality.renderScale, maxScale()); // the menu has made the picture larger
       const pr = quality.pixelRatio * (api.enabled ? quality.renderScale : 1);
       if (pr === applied) return;
       applied = pr;

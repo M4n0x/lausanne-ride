@@ -6,6 +6,8 @@
 //         → one full-res pass: AO (joint-bilateral upsample) · bloom · sun glare
 //           → renderer.toneMapping / toneMappingExposure (as OutputPass) → sRGB → grade, vignette,
 //             grain, dither → canvas
+//   setSmall ("fast" in the menu): scene at 2/3 of the size without MSAA, camera shifted by part of a pixel → AO on that picture
+//         → the pictures laid over one another at full size (temporal.js; moves.js: who moves) → bloom and the last pass as above
 //
 // ctx.post (created in main.js before the layers load):
 //   enabled        false with ?nopost (or when float render targets are missing) → plain renderer.render
@@ -19,13 +21,14 @@
 //   render(scene, camera), withSceneTarget(fn) (compile shader variants for the HDR target)
 import {
   WebGLRenderTarget, DepthTexture, Mesh, PlaneGeometry, FloatType, HalfFloatType, RGBAFormat, RGFormat, RedFormat, LinearFilter, NearestFilter,
-  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, AdditiveBlending, NoBlending, ColorManagement, SRGBTransfer,
+  RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, Matrix4, AdditiveBlending, NoBlending, ColorManagement, SRGBTransfer,
   LinearToneMapping, ReinhardToneMapping, CineonToneMapping, ACESFilmicToneMapping, AgXToneMapping,
   NeutralToneMapping, CustomToneMapping,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { POST_PRESETS, POST_LOOK, DENSE_RATIO, settingsFor, halfSize, bloomChain, depthFactors } from './settings.js';
-import { FS_VERT, HALF_DEPTH_FRAG, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, METER_FRAG } from './shaders.js';
+import { FS_VERT, HALF_DEPTH_FRAG, GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_DOWN_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, METER_FRAG, DEPTH_GLSL, UPSAMPLE_AO } from './shaders.js';
+import { SCALE, SHARPER, jitter, createSmall, mergeFrag, RESOLVE_FRAG } from './temporal.js';
 
 const METER_MS = 66; // between two readings of the exposure meter
 
@@ -52,7 +55,9 @@ export function createPost(renderer, opts = {}) {
   const floatOK = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   // a GPU that draws into half floats only reads the whole depth: rounded to 11 bits, a wall 10 m away is 5 mm off and shades itself
   const halfDepth = !!gl.getExtension('EXT_color_buffer_float');
+  let scale = 0; // > 0: fewer pixels, laid over one another in time (temporal.js)
   const reversed = () => !!renderer.state?.buffers?.depth?.getReversed?.();
+  const small = createSmall(gl, reversed);
 
   const post = {
     enabled: opts.enabled !== false && floatOK,
@@ -66,13 +71,17 @@ export function createPost(renderer, opts = {}) {
     profile: !!opts.profile,
     debug: null, // 'ao' | 'bloom': show that buffer instead of the frame
     sun: opts.sun || (() => null),
-    render, setPreset, withSceneTarget, thumbnail, warm, dispose,
+    player: opts.player || (() => null),
+    get small() { return scale; },
+    render, setPreset, setSmall, withSceneTarget, thumbnail, warm, dispose,
   };
   post.settings = settingsFor(post.preset, renderer.getPixelRatio());
   let dense = renderer.getPixelRatio() >= DENSE_RATIO;
   if (!floatOK && opts.enabled !== false) console.warn('[post] no float colour buffers: post-processing off');
 
   // ---------------------------------------------------------------- targets
+  let OW = 0, OH = 0; // the canvas; W, H: the scene's picture
+  let mergedRT = null, historyRT = null, historyLast = null, shots = 0, fresh = true;
   let W = 0, H = 0, sceneRT = null, halfZ = null, aoRT = null, aoBlurRT = null, bloomRTs = [];
   const halfTarget = (w, h, format, type = HalfFloatType) => new WebGLRenderTarget(w, h, {
     type, format, depthBuffer: false, stencilBuffer: false,
@@ -83,7 +92,7 @@ export function createPost(renderer, opts = {}) {
     const depth = new DepthTexture(w, h, FloatType); // DEPTH_COMPONENT32F: the precision reversed-Z wants
     depth.minFilter = depth.magFilter = NearestFilter;
     return new WebGLRenderTarget(w, h, {
-      type: HalfFloatType, format: RGBAFormat, samples: Math.min(post.settings.samples, renderer.capabilities.maxSamples || 4),
+      type: HalfFloatType, format: RGBAFormat, samples: scale ? 0 : Math.min(post.settings.samples, renderer.capabilities.maxSamples || 4),
       depthBuffer: true, stencilBuffer: false, depthTexture: depth,
       minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false,
     });
@@ -104,7 +113,16 @@ export function createPost(renderer, opts = {}) {
       post.settings = settingsFor(post.preset, renderer.getPixelRatio());
       applyAODefines();
     }
+    OW = w; OH = h;
+    if (scale) { w = Math.round(w * scale); h = Math.round(h * scale); }
     W = w; H = h;
+    for (const rt of [mergedRT, historyRT, historyLast]) rt?.dispose();
+    mergedRT = historyRT = historyLast = null;
+    if (scale) {
+      mergedRT = halfTarget(W, H, RGBAFormat); mergedRT.texture.minFilter = mergedRT.texture.magFilter = LinearFilter;
+      historyRT = halfTarget(OW, OH, RGBAFormat); historyLast = halfTarget(OW, OH, RGBAFormat);
+      fresh = true;
+    }
     buildSceneTarget();
     const [hw, hh] = halfSize(w, h);
     halfZ?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose();
@@ -116,14 +134,14 @@ export function createPost(renderer, opts = {}) {
     aoBlurRT.texture.minFilter = aoBlurRT.texture.magFilter = NearestFilter;
     for (const rt of bloomRTs) rt.dispose();
     bloomRTs = bloomChain(w, h, post.settings.bloomLevels).map(([bw, bh]) => halfTarget(bw, bh, RGBAFormat));
-    post.stats.size = [w, h];
+    post.stats.size = [OW, OH];
   }
 
   // ---------------------------------------------------------------- materials
   const depthUniforms = () => ({ tDepth: { value: null }, uProj: { value: new Vector4() }, uClip: { value: new Vector3() }, uLin: { value: new Vector3() } });
   const halfZMat = mat(HALF_DEPTH_FRAG, { ...depthUniforms(), uFull: { value: new Vector2() } });
   const aoMat = mat(GTAO_FRAG, {
-    ...depthUniforms(), tHalf: { value: null }, uFull: { value: new Vector2() }, uRadius: { value: new Vector3() }, uParams: { value: new Vector3() }, uUp: { value: new Vector3() },
+    ...depthUniforms(), tHalf: { value: null }, uFull: { value: new Vector2() }, uRadius: { value: new Vector3() }, uParams: { value: new Vector3() }, uUp: { value: new Vector3() }, uTurn: { value: new Vector2() },
   });
   const blurMat = mat(AO_BLUR_FRAG, { tAO: { value: null }, uSize: { value: new Vector3() } });
   const preMat = mat(BLOOM_PREFILTER_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uThreshold: { value: new Vector3() } });
@@ -142,17 +160,22 @@ export function createPost(renderer, opts = {}) {
     uGrade: { value: new Vector4() }, uGrain: { value: new Vector2() }, uDebug: { value: 0 }, toneMappingExposure: { value: 1 },
     tMeter: { value: null }, tLast: { value: null }, uMeter: { value: new Vector4() }, uGain: { value: new Vector2() }, uWhite: { value: new Vector3(1, 1, 1) }, uCrisp: { value: new Vector2() }, uFrame: { value: new Vector2() },
   });
+  const mergeMat = mat(mergeFrag(DEPTH_GLSL, UPSAMPLE_AO), { ...depthUniforms(), tColor: { value: null }, tAO: { value: null }, uHalf: { value: new Vector2() }, uAO: { value: new Vector4() } });
+  const resolveMat = mat(RESOLVE_FRAG, {
+    tSmall: { value: null }, tScene: { value: null }, tHistory: { value: null }, uSize: { value: new Vector4() }, uProj: { value: new Vector4() }, uJitter: { value: new Vector2() }, uFirst: { value: 1 }, uFocus: { value: 2.5 },
+    uPrev: { value: new Matrix4() }, uOwn: { value: new Matrix4() }, uPrevOwn: { value: new Matrix4() }, uKeep: { value: new Vector4(14, 3, 1.6, 0.9) },
+  });
   const quad = new FullScreenQuad(null);
-  const materials = [halfZMat, aoMat, blurMat, preMat, downMat, upMat, finalMat, meterMat];
+  const materials = [mergeMat, resolveMat, halfZMat, aoMat, blurMat, preMat, downMat, upMat, finalMat, meterMat];
   let toneKey = null;
 
-  const aoDefines = (s) => ({ AO_SLICES: s.aoSlices, AO_STEPS: s.aoSteps, AO_HALF: halfDepth ? 1 : 0 });
+  const aoDefines = (s) => ({ AO_SLICES: s.aoSlices, AO_STEPS: s.aoSteps, AO_HALF: halfDepth ? 1 : 0, AO_PAINT: (4.5 * (scale || 1)).toFixed(3) });
   function applyAODefines() {
     aoMat.defines = aoDefines(post.settings);
     aoMat.needsUpdate = true;
   }
   applyAODefines();
-  post._debug = { finalMat, aoMat, get targets() { return { sceneRT, aoRT, aoBlurRT, bloomRTs }; } };
+  post._debug = { finalMat, aoMat, resolveMat, mergeMat, get historyRT() { return historyRT; }, get targets() { return { sceneRT, aoRT, aoBlurRT, bloomRTs }; } };
 
   function setPreset(name) {
     if (!POST_PRESETS[name]) return;
@@ -160,14 +183,24 @@ export function createPost(renderer, opts = {}) {
     post.preset = name;
     post.settings = settingsFor(name, renderer.getPixelRatio());
     applyAODefines();
-    if (W && (prev.samples !== post.settings.samples || prev.bloomLevels !== post.settings.bloomLevels)) resize(W, H);
+    if (OW && (prev.samples !== post.settings.samples || prev.bloomLevels !== post.settings.bloomLevels)) resize(OW, OH);
+  }
+
+  /** Fewer pixels, laid over one another: on, off, or the share of the size. → true: the scene's materials need their other programs now */
+  function setSmall(on) {
+    const to = post.enabled ? (on === true ? SCALE : Number(on) || 0) : 0;
+    if (to === scale) return false;
+    small.set(scale = to);
+    applyAODefines();
+    if (OW) resize(OW, OH);
+    return true;
   }
 
   function syncTone() {
-    const key = `${renderer.toneMapping}|${renderer.outputColorSpace}`;
+    const key = `${scale}|${renderer.toneMapping}|${renderer.outputColorSpace}`;
     if (key === toneKey) return;
     toneKey = key;
-    finalMat.defines = {};
+    finalMat.defines = scale ? { TEMPORAL: '' } : {};
     if (ColorManagement.getTransfer(renderer.outputColorSpace) === SRGBTransfer) finalMat.defines.SRGB_TRANSFER = '';
     const def = TONE_DEFINES.get(renderer.toneMapping);
     if (def) finalMat.defines[def] = '';
@@ -181,10 +214,11 @@ export function createPost(renderer, opts = {}) {
   const spare = []; // keeps their programs alive
   function warm(w) {
     if (!post.enabled) return;
+    const before = spare.splice(0);
     const mesh = (m) => new Mesh(new PlaneGeometry(2, 2), m);
     syncTone();
     const chain = { target: meterRT };
-    w.precompile([halfZMat, aoMat, blurMat, preMat, downMat, upMat, meterMat].map(mesh), chain);
+    w.precompile([...(scale ? [mergeMat, resolveMat] : []), halfZMat, aoMat, blurMat, preMat, downMat, upMat, meterMat].map(mesh), chain);
     w.precompile([mesh(finalMat)], { target: null, canvas: true });
     const seen = new Set([JSON.stringify(aoMat.defines)]);
     for (const name of Object.keys(POST_PRESETS)) for (const ratio of [1, 2]) {
@@ -196,6 +230,7 @@ export function createPost(renderer, opts = {}) {
       spare.push(m);
     }
     w.precompile(spare.map(mesh), chain);
+    for (const m of before) m.dispose();
   }
 
   function draw(material, target, key) {
@@ -259,12 +294,46 @@ export function createPost(renderer, opts = {}) {
     draw(meterMat, meterRT, 'meter');
   }
 
+  // ---------------------------------------------------------------- temporal.js
+  const shiftNow = [0, 0], plain = new Matrix4(), plainInv = new Matrix4(), lastPlain = new Matrix4(), lastBody = new Matrix4(), bodyInv = new Matrix4(), m = new Matrix4();
+  /** Move the camera's picture by a part of a pixel, until resolve(). */
+  function shift(camera) {
+    const e = camera.projectionMatrix.elements;
+    plain.copy(camera.projectionMatrix); plainInv.copy(camera.projectionMatrixInverse);
+    [shiftNow[0], shiftNow[1]] = jitter(shots++, scale);
+    small.shot(shots % 64);
+    e[8] -= 2 * shiftNow[0] / W; e[9] -= 2 * shiftNow[1] / H;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+  function resolve(camera, aoOn) {
+    const L = post.look, a = mergeMat.uniforms, u = resolveMat.uniforms, body = post.player(), world = camera.matrixWorld;
+    setDepthUniforms(a, camera);
+    a.tColor.value = sceneRT.texture; a.tAO.value = aoBlurRT.texture;
+    a.uHalf.value.set(aoBlurRT.width, aoBlurRT.height);
+    a.uAO.value.set(L.aoStrength, L.aoLitProtect, aoOn ? 1 : 0, renderer.toneMappingExposure);
+    draw(mergeMat, mergedRT, 'merge');
+    [historyRT, historyLast] = [historyLast, historyRT];
+    u.tSmall.value = mergedRT.texture; u.tScene.value = sceneRT.texture; u.tHistory.value = historyLast.texture;
+    u.uSize.value.set(W, H, OW, OH); u.uProj.value.copy(a.uProj.value); u.uJitter.value.set(shiftNow[0], shiftNow[1]);
+    u.uPrev.value.multiplyMatrices(lastPlain, world);
+    if (body) {
+      u.uOwn.value.multiplyMatrices(bodyInv.copy(body.matrixWorld).invert(), world);
+      u.uPrevOwn.value.multiplyMatrices(m.multiplyMatrices(lastPlain, lastBody), u.uOwn.value);
+      lastBody.copy(body.matrixWorld);
+    } else u.uOwn.value.makeTranslation(0, 1e6, 0);
+    u.uFirst.value = fresh ? 1 : 0; fresh = false;
+    draw(resolveMat, historyRT, 'resolve');
+    // the camera as it was
+    camera.projectionMatrix.copy(plain); camera.projectionMatrixInverse.copy(plainInv);
+    lastPlain.multiplyMatrices(plain, camera.matrixWorldInverse);
+  }
+
   function withSceneTarget(fn) {
     // Shader variants differ between canvas (tone mapped, sRGB) and render-target (linear) output: compile
     // for the target the scene is really drawn into.
     if (!post.enabled) return fn();
     renderer.getDrawingBufferSize(size);
-    if (!sceneRT || size.x !== W || size.y !== H) resize(size.x, size.y);
+    if (!sceneRT || size.x !== OW || size.y !== OH) resize(size.x, size.y);
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(sceneRT);
     try { return fn(); } finally { renderer.setRenderTarget(prev); }
@@ -274,7 +343,7 @@ export function createPost(renderer, opts = {}) {
   let thumb = null;
   function thumbnail() {
     if (!post.enabled) return null;
-    if (thumb?.samples !== Math.min(post.settings.samples, renderer.capabilities.maxSamples || 4)) {
+    if (thumb?.samples !== (scale ? 0 : Math.min(post.settings.samples, renderer.capabilities.maxSamples || 4))) {
       thumb?.depthTexture.dispose(); thumb?.dispose();
       thumb = sceneTarget(4, 4);
     }
@@ -291,13 +360,14 @@ export function createPost(renderer, opts = {}) {
       return;
     }
     renderer.getDrawingBufferSize(size);
-    if (!sceneRT || size.x !== W || size.y !== H) resize(size.x, size.y);
+    if (!sceneRT || size.x !== OW || size.y !== OH) resize(size.x, size.y);
     if (timer) pollTimers();
     const s = post.settings, L = post.look;
 
     // 1. scene → HDR target
     const q = timeBegin();
     renderer.setRenderTarget(sceneRT);
+    if (scale) shift(camera);
     renderer.render(scene, camera);
     if (q) timeEnd(q, 'scene');
 
@@ -320,6 +390,7 @@ export function createPost(renderer, opts = {}) {
       u.tHalf.value = halfZ?.texture ?? null;
       u.uFull.value.set(W, H);
       u.uRadius.value.set(L.aoRadius, L.aoRadiusPerMetre, L.aoRadiusMax);
+      u.uTurn.value.set(scale ? (shots * 0.7548777) % 1 : 0, scale ? (shots * 0.5698403) % 1 : 0);
       u.uParams.value.set(L.aoMaxPixels * (H / 1080), L.aoFadeStart, L.aoFadeEnd);
       u.uUp.value.setFromMatrixColumn(camera.matrixWorldInverse, 1);
       draw(aoMat, aoRT, 'ao');
@@ -327,6 +398,9 @@ export function createPost(renderer, opts = {}) {
       blurMat.uniforms.uSize.value.set(aoRT.width, aoRT.height, L.aoPower);
       draw(blurMat, aoBlurRT, 'aoBlur');
     }
+
+    // 2b. the picture at full size, from this one and the ones before
+    if (scale) resolve(camera, aoOn);
 
     // 3. bloom
     const bloomOn = s.bloom && L.bloomStrength > 0 && bloomRTs.length > 1;
@@ -356,11 +430,11 @@ export function createPost(renderer, opts = {}) {
     syncTone();
     const u = finalMat.uniforms;
     setDepthUniforms(u, camera);
-    u.tColor.value = sceneRT.texture;
+    u.tColor.value = scale ? historyRT.texture : sceneRT.texture;
     u.tAO.value = aoBlurRT.texture;
     u.tBloom.value = bloomRTs[0]?.texture ?? null;
     u.tGlare.value = bloomRTs[bloomRTs.length - 1]?.texture ?? null;
-    u.uFull.value.set(W, H);
+    u.uFull.value.set(OW, OH);
     u.uFrame.value.set(W / H, 1 / (0.25 * (W / H) ** 2 + 0.25));
     u.uHalf.value.set(aoBlurRT.width, aoBlurRT.height);
     u.uAO.value.set(L.aoStrength, L.aoLitProtect, aoOn ? 1 : 0, 0);
@@ -369,7 +443,7 @@ export function createPost(renderer, opts = {}) {
     u.uMeter.value.set(L.meterKey, L.meterDark, L.meterBright, first ? 1 : Math.min(1, (now - meterT) / METER_MS));
     u.uGain.value.set(L.meterMin, L.meterMax);
     u.uWhite.value.fromArray(L.white);
-    u.uCrisp.value.set(L.sharpen, L.toe);
+    u.uCrisp.value.set(L.sharpen * (scale ? SHARPER : 1), L.toe);
     u.uSun.value.set(0, 0, 0, L.glareStrength);
     const sun = s.glare && bloomOn ? post.sun() : null;
     if (sun) {
@@ -400,11 +474,12 @@ export function createPost(renderer, opts = {}) {
 
   function dispose() {
     sceneRT?.depthTexture?.dispose(); thumb?.depthTexture.dispose(); thumb?.dispose();
-    sceneRT?.dispose(); halfZ?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose(); meterRT.dispose(); meterLast.dispose();
+    sceneRT?.dispose(); mergedRT?.dispose(); historyRT?.dispose(); historyLast?.dispose(); halfZ?.dispose(); aoRT?.dispose(); aoBlurRT?.dispose(); meterRT.dispose(); meterLast.dispose();
     for (const rt of bloomRTs) rt.dispose();
     for (const m of [...materials, ...spare]) m.dispose();
     quad.dispose();
   }
 
+  setSmall(opts.small);
   return post;
 }

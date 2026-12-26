@@ -1,3 +1,4 @@
+import { tellMoving } from '../../render/moves.js';
 // Materials (browser only). Owner: metro agent.
 //
 // Vehicles: MeshStandardMaterial + a per-pixel livery drawn from the object-space position (vehicles.js frame:
@@ -213,6 +214,7 @@ export function createVehicleMaterial(THREE, type, { interior }) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = S.rough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = S.metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += S.emit;');
+    tellMoving(shader);
   };
   mat.customProgramCacheKey = () => `metro-vehicle-${type}-v1`;
   return mat;

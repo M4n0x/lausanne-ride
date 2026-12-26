@@ -6,8 +6,9 @@
 //   fragment colour from the avatar's layer of the atlas array; its 4th channel says which garment a texel belongs to
 //            (recoloured, keeping the photographed folds) or, on hair cards, how opaque it is.
 import { CENTRE, KIND } from './avatars.js';
+import { tellMoves } from '../../render/moves.js';
 
-export const PERSON_TEXELS = 7;
+export const PERSON_TEXELS = 8; // the last: way since the picture before (m)
 export const LIST_WIDTH = 256;
 
 const VERT_HEAD = /* glsl */`
@@ -113,8 +114,9 @@ export function createPeopleMaterial(THREE, unit, textures) {
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOR)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;');
+    tellMoves(sh, 'transformed - texelFetch( uPeople, ivec2( 7, pRow ), 0 ).xyz');
   };
-  material.customProgramCacheKey = () => 'people-w15';
+  material.customProgramCacheKey = () => 'people-w16';
   const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   depthMaterial.extensions = { multiDraw: true };
   depthMaterial.onBeforeCompile = (sh) => {

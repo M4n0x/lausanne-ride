@@ -132,26 +132,20 @@ export function createPauseMenu(ctx, { getDocks, getStories, onTeleport, onListe
     return row;
   }
   function qualityPanel() {
-    const { renderer, quality } = ctx;
+    const { quality } = ctx;
     const warming = h('p.q-note', { role: 'status' }), [start, end] = t('q.lightest').split('{code}');
+    const wait = (done) => { // every material gets another shader: the picture stands still for a moment
+      if (!done) return;
+      warming.textContent = progressLabel('warmup');
+      done.then(() => { warming.textContent = ''; });
+    };
     return [
       h('h3.pm-ptitle', t('menu.quality')),
       seg(t('q.shadows'), t('q.shadows.note'), [[true, t('on')], [false, t('off')]],
-        () => !!quality.shadows, (v) => { // every material gets another shader: the picture stands still for a moment
-          if (v === !!quality.shadows) return;
-          warming.textContent = progressLabel('warmup');
-          Promise.resolve(setShadows(ctx, v)).then(() => { warming.textContent = ''; });
-        }),
+        () => !!quality.shadows, (v) => { if (v !== !!quality.shadows) wait(setShadows(ctx, v)); }),
       seg(t('q.res'), t('q.res.note'), [['full', t('q.sharp')], ['fast', t('q.fast')]],
         () => (quality.pixelRatio >= Math.min(2, window.devicePixelRatio || 1) && quality.preset !== 'low' && !quality.fastRes ? 'full' : 'fast'),
-        (v) => {
-          quality.fastRes = v === 'fast';
-          const pr = v === 'full' ? Math.min(window.devicePixelRatio || 1, 2) : Math.max(0.75, Math.min(1, (window.devicePixelRatio || 1) * 0.75));
-          quality.pixelRatio = pr;
-          renderer.setPixelRatio(pr);
-          renderer.setSize(window.innerWidth, window.innerHeight);
-          ctx.events.emit('quality', { ...quality });
-        }),
+        (v) => wait(setFast(ctx, v === 'fast'))),
       warming,
       h('p.q-note', `${t(quality.preset === 'low' ? 'q.low' : 'q.high')} ${start}`, h('code', '?q=low'), end),
     ];
@@ -276,12 +270,24 @@ export function setShadows(ctx, on) {
   quality.shadows = !!on;
   renderer.shadowMap.enabled = !!on;
   renderer.shadowMap.needsUpdate = true;
-  scene.traverse((o) => {
-    const m = o.material;
-    if (!m) return;
-    if (Array.isArray(m)) m.forEach((x) => { x.needsUpdate = true; });
-    else m.needsUpdate = true;
-  });
+  otherShaders(scene);
   ctx.events.emit('quality', { ...quality });
   return ctx.relink?.();
+}
+function otherShaders(scene) {
+  scene.traverse((o) => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
+}
+
+/**
+ * Fast: two thirds of the picture's side, laid over the pictures before (render/temporal.js). The low preset, and a graphics chip without the
+ * post chain, get a smaller picture instead. main.js sets the size (its pixel budget) on 'quality'. → a promise while the shaders change
+ */
+export function setFast(ctx, on) {
+  const { scene, quality, post } = ctx, ratio = window.devicePixelRatio || 1;
+  const laid = quality.preset !== 'low' && post?.enabled, other = laid && post.setSmall(on);
+  quality.fastRes = !!on;
+  quality.pixelRatio = on && !laid ? Math.max(0.75, Math.min(1, ratio * 0.75)) : Math.min(ratio, 2);
+  if (other) otherShaders(scene);
+  ctx.events.emit('quality', { ...quality });
+  return other ? ctx.relink?.() : undefined;
 }

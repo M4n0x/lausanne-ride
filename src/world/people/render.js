@@ -175,6 +175,7 @@ export function createPeopleRenderer(ctx, root, cap) {
   }
 
   const bucketOf = new Int32Array(cap * 4), rowOf = new Int32Array(cap * 4);
+  const wasAt = new Float32Array(cap * 3);
   const counts = new Int32Array(1024), firsts = new Int32Array(1024);
   /** crowd: { n, active, x, y, z, h, s, animA, animB (clip id, frames, phase, weight), look0, look1 } (see crowd.js) */
   function update(crowd, v) {
@@ -191,6 +192,8 @@ export function createPeopleRenderer(ctx, root, cap) {
     const add = (p, entry, lod, row) => { const j = p * SHADOW_AT + m[p]++; bucketOf[j] = entry * 4 + lod; rowOf[j] = row; };
     for (let i = 0; i < n; i++) {
       if (!active[i]) continue;
+      const w = i * 3, mx = x[i] - wasAt[w], my = y[i] - wasAt[w + 1], mz = z[i] - wasAt[w + 2], near = mx * mx + my * my + mz * mz < 1; // (or they were elsewhere)
+      wasAt[w] = x[i]; wasAt[w + 1] = y[i]; wasAt[w + 2] = z[i];
       const px = x[i], py = y[i] + 0.9 * s[i], pz = z[i], dx = px - cx, dy = py - cy, dz = pz - cz, d2 = dx * dx + dy * dy + dz * dz;
       // inside / against the camera: never fill the screen with a torso (the crowd steers walkers out of its way)
       if (d2 < 0.8 || (dx * dx + dz * dz < 0.5 && cy > y[i] - 0.3 && cy < y[i] + 1.9 * s[i])) continue;
@@ -207,6 +210,7 @@ export function createPeopleRenderer(ctx, root, cap) {
       D[o + 8] = clips[ca].row; D[o + 9] = clips[ca].frames; D[o + 10] = animA[q + 2]; D[o + 11] = 0;
       D[o + 12] = clips[cb].row; D[o + 13] = clips[cb].frames; D[o + 14] = animB[q + 2]; D[o + 15] = animB[q + 3];
       for (let k = 0; k < 12; k++) D[o + 16 + k] = tint[i * 12 + k];
+      D[o + 28] = near ? mx : 0; D[o + 29] = near ? my : 0; D[o + 30] = near ? mz : 0;
       const bits = look1[q + 2];
       const thing = bits & BIT.PHONE ? model.phone : bits & BIT.BAG ? model.bag : -1, pack = bits & BIT.PACK ? model.pack[a] : -1;
       if (inside) {

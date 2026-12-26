@@ -281,6 +281,13 @@ export default {
     }
 
     let rider = null;
+    /** Where every part was in the picture before (render/moves.js); in the paused game too, or they would go on moving. */
+    function remember() {
+      const at = movingMesh._matricesTexture, was = material.userData.was; // where every part was in the picture before (render/moves.js)
+      if (was.value?.image.width !== at.image.width) was.value = new THREE.DataTexture(at.image.data.slice(), at.image.width, at.image.height, at.format, at.type);
+      else was.value.image.data.set(at.image.data);
+      was.value.needsUpdate = true;
+    }
     function updateMoving(cam, dt) {
       const ease = Math.min(1, dt * 7), time = ctx.time ?? 0;
       const ids = movingMesh.userData.ids;
@@ -587,6 +594,7 @@ export default {
         const t0 = performance.now();
         const cam = c.camera.position;
         updateParked(cam);
+        if (c.post?.small) remember();
         if (c.state !== 'paused') {
           c.camera.updateMatrixWorld();
           pv.multiplyMatrices(c.camera.projectionMatrix, c.camera.matrixWorldInverse);

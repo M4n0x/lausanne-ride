@@ -13,7 +13,7 @@ void main() {
 
 // Depth helpers. uProj = (P00, P11, P20, P21); uClip = (near, far, reversed ? 1 : 0); uLin: view depth = x / (y + depth · z) (settings.js depthFactors).
 // reversed-Z (EXT_clip_control zero-to-one): near → 1, far → 0, cleared (sky) = 0.
-const DEPTH_GLSL = /* glsl */`
+export const DEPTH_GLSL = /* glsl */`
 uniform highp sampler2D tDepth;
 uniform vec4 uProj;
 uniform vec3 uClip;
@@ -48,6 +48,7 @@ uniform vec2 uFull;          // full-res size (px)
 uniform vec3 uRadius;        // radius at camera, growth per metre, max (m)
 uniform vec3 uParams;        // max radius px, fade start, fade end
 uniform vec3 uUp;            // the world's up in view space
+uniform vec2 uTurn;          // the noise of this picture (temporal.js), 0: always the same
 in vec2 vUv;
 out highp vec4 fragColor;
 #define PI 3.14159265
@@ -147,12 +148,12 @@ void main() {
   vec2 fall = vec2(-1.0 / falloffRange, (radius - falloffRange) / falloffRange + 1.0);
   // the layers of a street are drawn nearer than they are, so that they win against the ground below (roads/index.js): the paint by a
   // share of the distance (BIAS, 1.5 cm seen from a bike), all of them by 4 to 5 pixels of their own slope (GROUND_OFFSET)
-  float paint = 0.015 + 4.5 * px * smoothstep(0.8, 0.95, dot(N, uUp));
+  float paint = 0.015 + AO_PAINT * px * smoothstep(0.8, 0.95, dot(N, uUp));
   float minS = 1.3 / pxR; // first sample at least ~1 px away (no self-occlusion)
 
   ivec2 q = hp & 3;
-  float sliceNoise = (bayer4(q) + 0.5) / 16.0;
-  float stepNoise = fract(float(q.y * 4 + q.x) * 0.618034 + 0.31);
+  float sliceNoise = fract((bayer4(q) + 0.5) / 16.0 + uTurn.x);
+  float stepNoise = fract(float(q.y * 4 + q.x) * 0.618034 + 0.31 + uTurn.y);
 
   // Each slice: the arc integral of its two horizons h0 <= 0 <= h1 round the projected normal n, ¼ · Σ (cos n + 2 h sin n - cos(2 h - n)). Written with
   // the sines and cosines the horizons are found by: no trigonometry but the two arc cosines (test/post.test.js has the plain form)
@@ -218,10 +219,11 @@ uniform vec3 uThreshold;  // threshold, knee, exposure
 in vec2 vUv;
 out highp vec4 fragColor;
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+#define SCENE(c) (c)
 // Half-float overflow (a GGX glint on calm water can exceed 65504) gives Inf, and Inf × 0 = NaN, which the
 // blur would smear over the whole frame: clamp every tap.
 vec3 tap(vec2 uv) {
-  vec3 c = texture(tSrc, uv).rgb;
+  vec3 c = SCENE(texture(tSrc, uv).rgb);
   return any(isnan(c)) ? vec3(0.0) : clamp(c, vec3(0.0), vec3(4096.0));
 }
 vec3 karis(vec3 a, vec3 b, vec3 c, vec3 d) {
@@ -286,6 +288,19 @@ void main() {
   fragColor = vec4(c * uWeight, 1.0);
 }`;
 
+/** needs tAO and uHalf, its size */
+export const UPSAMPLE_AO = /* glsl */`
+float upsampleAO(ivec2 fp, float Z) {
+  vec2 h = (vec2(fp) + 0.5) * 0.5 - 0.5;
+  ivec2 b = ivec2(floor(h));
+  vec2 f = h - vec2(b);
+  ivec2 hi = ivec2(uHalf) - 1;
+  ivec2 p0 = max(b, ivec2(0)), p1 = min(b + 1, hi);
+  vec2 s0 = texelFetch(tAO, p0, 0).rg, s1 = texelFetch(tAO, ivec2(p1.x, p0.y), 0).rg, s2 = texelFetch(tAO, ivec2(p0.x, p1.y), 0).rg, s3 = texelFetch(tAO, p1, 0).rg;
+  vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) / (1e-3 + abs(vec4(s0.y, s1.y, s2.y, s3.y) / Z - 1.0)) + 1e-5;
+  return dot(vec4(s0.x, s1.x, s2.x, s3.x), w) / dot(w, vec4(1.0));
+}`;
+
 // ------------------------------------------------------------------ composite → tone map → grade
 // One full-res pass: AO (joint-bilateral upsample) · bloom · sun glare → renderer tone mapping
 // (renderer.toneMapping + toneMappingExposure, as OutputPass) → sRGB → camera grade → grain + dither.
@@ -314,6 +329,11 @@ uniform float uDebug;    // 1 = AO only, 2 = bloom only
 in vec2 vUv;
 out highp vec4 fragColor;
 
+#ifdef TEMPORAL // squashed colours of temporal.js
+  #define SCENE(c) ((c) / max(1.0 - max((c).r, max((c).g, (c).b)), 2.5e-4))
+#else
+  #define SCENE(c) (c)
+#endif
 float hash(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
   p += dot(p, p.yxz + 33.33);
@@ -326,30 +346,26 @@ vec3 toSRGB(vec3 c) {
   return mix(-0.0646120701 + s * (1.12267886 - 0.335525314 * q) + 0.196155613 * q + 0.0813372886 * c, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
 }
 
-float upsampleAO(ivec2 fp, float Z) {
-  vec2 h = (vec2(fp) + 0.5) * 0.5 - 0.5;
-  ivec2 b = ivec2(floor(h));
-  vec2 f = h - vec2(b);
-  ivec2 hi = ivec2(uHalf) - 1;
-  ivec2 p0 = max(b, ivec2(0)), p1 = min(b + 1, hi);
-  vec2 s0 = texelFetch(tAO, p0, 0).rg, s1 = texelFetch(tAO, ivec2(p1.x, p0.y), 0).rg, s2 = texelFetch(tAO, ivec2(p0.x, p1.y), 0).rg, s3 = texelFetch(tAO, p1, 0).rg;
-  vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y) / (1e-3 + abs(vec4(s0.y, s1.y, s2.y, s3.y) / Z - 1.0)) + 1e-5;
-  return dot(vec4(s0.x, s1.x, s2.x, s3.x), w) / dot(w, vec4(1.0));
-}
-
+${UPSAMPLE_AO}
 void main() {
   ivec2 fp = ivec2(gl_FragCoord.xy);
-  vec3 col = texelFetch(tColor, fp, 0).rgb;
+  vec3 col = SCENE(texelFetch(tColor, fp, 0).rgb);
   col = any(isnan(col)) ? vec3(0.0) : clamp(col, vec3(0.0), vec3(4096.0)); // Inf/NaN guard (half-float overflow)
 
   if (uCrisp.x > 0.0) { // what a camera's sharpening does: a luminance-ratio unsharp mask in scene light, limited to ±25 %
     ivec2 hiC = ivec2(uFull) - 1;
     const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
     float l0 = dot(col, LW) + 1e-3;
-    float ln = 4e-3 + dot(min(texelFetch(tColor, max(fp - ivec2(1, 0), ivec2(0)), 0).rgb, 8.0) + min(texelFetch(tColor, min(fp + ivec2(1, 0), hiC), 0).rgb, 8.0)
-      + min(texelFetch(tColor, max(fp - ivec2(0, 1), ivec2(0)), 0).rgb, 8.0) + min(texelFetch(tColor, min(fp + ivec2(0, 1), hiC), 0).rgb, 8.0), LW);
+  #ifdef TEMPORAL // the same from two filtered reads: each is the mean of four pixels, this one among them. Six neighbours instead of four
+    vec3 nb = 0.5 * (texture(tColor, (vec2(fp) + 0.02) / uFull).rgb + texture(tColor, (vec2(fp) + 0.98) / uFull).rgb);
+    float ln = 4.0 * (dot(min(SCENE(nb), 8.0), LW) * 4.0 - l0) / 3.0 + 1e-3;
+  #else
+    float ln = 4e-3 + dot(min(SCENE(texelFetch(tColor, max(fp - ivec2(1, 0), ivec2(0)), 0).rgb), 8.0) + min(SCENE(texelFetch(tColor, min(fp + ivec2(1, 0), hiC), 0).rgb), 8.0)
+      + min(SCENE(texelFetch(tColor, max(fp - ivec2(0, 1), ivec2(0)), 0).rgb), 8.0) + min(SCENE(texelFetch(tColor, min(fp + ivec2(0, 1), hiC), 0).rgb), 8.0), LW);
+  #endif
     col *= clamp(1.0 + uCrisp.x * (1.0 - 0.25 * ln / l0), 0.8, 1.25);
   }
+  #ifndef TEMPORAL // (temporal.js has done it)
   if (uAO.z > 0.5) {
     float d = texelFetch(tDepth, fp, 0).r;
     if (!isSky(d)) {
@@ -360,6 +376,7 @@ void main() {
       if (uDebug == 1.0) { fragColor = vec4(vec3(ao), 1.0); return; }
     } else if (uDebug == 1.0) { fragColor = vec4(0.6, 0.75, 1.0, 1.0); return; }
   }
+  #endif
   if (uDebug == 2.0) { fragColor = vec4(sqrt(texture(tBloom, vUv).rgb * uBloom.x * 4.0), 1.0); return; }
   if (uBloom.y > 0.5) col += clamp(texture(tBloom, vUv).rgb, vec3(0.0), vec3(4096.0)) * uBloom.x / max(toneMappingExposure, 1e-3);
   if (uSun.z > 0.0) {

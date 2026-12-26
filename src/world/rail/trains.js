@@ -2,6 +2,7 @@
 // Moving trains follow the timetable (schedule.js) along the pipeline routes; a few sets stand stabled in
 // the sidings. Car poses come from the two bogie points on the path (so cars follow curves and grades).
 // Owner: rail agent.
+import { tellMoving } from '../../render/moves.js';
 import { drain } from '../../core/slice.js';
 import { buildCar, TYPES, TYPE_KEYS } from './cars.js';
 import { paintAtlas, TYPE_DECALS } from './livery.js';
@@ -21,8 +22,9 @@ gGlass = 1.0 - smoothstep(0.45, 0.9, sampledDiffuseColor.a);
 diffuseColor.a = 1.0;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.55, gGlass);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.03, gGlass);');
+    tellMoving(sh);
   };
-  m.customProgramCacheKey = () => 'rail-trains-1';
+  m.customProgramCacheKey = () => 'rail-trains-2';
   return m;
 }
 

@@ -12,10 +12,25 @@
 // pbr.w = 6 → body panel: paint / livery × detail texture (seams, grime); 8 → front / rear face (busFace); 9 → bellows.
 import { ShaderChunk } from 'three';
 import { BUS_TEX, PLATE_UV, CARS } from './format.js';
+import { tellMoves } from '../../render/moves.js';
 import { panelData, PANEL_VEC4 } from './models.js';
 
 /** Vehicle state, bits of the instance colour's alpha (+ STATE_ROW × plate or display row): lamps on, brake lights, indicators lit. */
 export const STATE_PARKED = 0, STATE_DRIVING = 1, STATE_BRAKING = 2, STATE_LEFT = 4, STATE_RIGHT = 8, STATE_ROW = 16;
+
+const WAS = /* glsl */`
+uniform highp sampler2D uWas;
+vec3 wasThere( vec3 now, vec3 p, float id, float drives ) {
+  int size = textureSize( uWas, 0 ).x, j = int( id ) * 4, x = j % size, y = j / size;
+  if ( drives < 0.5 || y >= textureSize( uWas, 0 ).y ) return now;
+  vec3 was = ( mat4( texelFetch( uWas, ivec2( x, y ), 0 ), texelFetch( uWas, ivec2( x + 1, y ), 0 ), texelFetch( uWas, ivec2( x + 2, y ), 0 ), texelFetch( uWas, ivec2( x + 3, y ), 0 ) ) * vec4( p, 1.0 ) ).xyz;
+  return distance( was, now ) < 2.0 ? was : now; // (or another one had its place)
+}
+#ifdef USE_BATCHING
+#define WAS_THERE wasThere( ( modelMatrix * batchingMatrix * vec4( transformed, 1.0 ) ).xyz, transformed, getIndirectIndex( gl_DrawID ), vState.x )
+#else
+#define WAS_THERE ( modelMatrix * vec4( transformed, 1.0 ) ).xyz
+#endif`;
 
 /**
  * What a car's paint and glass reflect in a street (replaces the sky-only IBL lookup of this material): the sky
@@ -284,6 +299,7 @@ export function createVehicleMaterial(THREE, plateTexture, display = null, busTe
   const panels = panelData(), uPanels = { value: Array.from({ length: panels.length / 4 }, (_, i) => new THREE.Vector4().fromArray(panels, 4 * i)) };
   mat.userData.display = { uDisplay, uRows };
   mat.userData.bus = { uBusTex, uInterior };
+  mat.userData.was = { value: null };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uDisplay = uDisplay;
     shader.uniforms.uRows = uRows;
@@ -459,8 +475,11 @@ ${PANEL_GLSL}${BUS_GLSL}`)
       `)
       .replace('#include <lights_physical_fragment>', ShaderChunk.lights_physical_fragment
         .replace('material.clearcoat = clearcoat;', 'material.clearcoat = clearcoat * step(0.25, vPbr.z) * (1.0 - 0.9 * panelMask) * (1.0 - trim.x * (1.0 - trim.w));'));
+    // parked ones share the material: they are not driving
+    shader.uniforms.uWas = mat.userData.was;
+    tellMoves(shader, 'WAS_THERE', WAS);
   };
-  mat.customProgramCacheKey = () => 'traffic-vehicle-v13';
+  mat.customProgramCacheKey = () => 'traffic-vehicle-v14';
   return mat;
 }
 

@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FloatType, HalfFloatType, Matrix4, PerspectiveCamera, Scene, SRGBColorSpace, Vector4, WebGLCoordinateSystem } from 'three';
+import { FloatType, HalfFloatType, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, RawShaderMaterial, Scene, SRGBColorSpace, Vector4, WebGLCoordinateSystem } from 'three';
 import {
   POST_PRESETS, POST_LOOK, presetFor, halfSize, bloomChain, aoRadiusAt, viewDepth, depthOf, depthFactors, integrateArc, gradeLuma, meterGain,
 } from '../src/render/settings.js';
 import { createPost } from '../src/render/post.js';
+import { SCALE, biased, createSmall, forSmall, jitter } from '../src/render/temporal.js';
+import { setFast } from '../src/ui/menu.js';
+import { UNPACK } from '../src/render/moves.js';
 import { GTAO_FRAG, AO_BLUR_FRAG, BLOOM_PREFILTER_FRAG, BLOOM_UP_FRAG, FINAL_FRAG, FS_VERT, METER_FRAG } from '../src/render/shaders.js';
 
 const near = (a, b, eps) => Math.abs(a - b) <= eps;
@@ -155,7 +158,7 @@ test('ambient occlusion leaves open ground alone: samples sit on their own pixel
   const roads = fs.readFileSync(new URL('../src/world/roads/index.js', import.meta.url), 'utf8');
   assert.match(roads, /GROUND_OFFSET = -4;/, 'changed: the 4.5 px in GTAO_FRAG belong to it');
   assert.match(roads, /const BIAS = 0\.0011;/, 'changed: the 1.5 cm in GTAO_FRAG belong to it');
-  assert.match(GTAO_FRAG, /paint = 0\.015 \+ 4\.5 \* px/);
+  assert.match(GTAO_FRAG, /paint = 0\.015 \+ AO_PAINT \* px/);
 });
 
 // w15: contrast and toe were fitted to 20 photos of Lausanne (percentiles of the non-sky pixels, display space)
@@ -178,14 +181,14 @@ test('exposure meter: darker streets are lifted more than bright squares are low
 });
 
 /** The chain with a renderer that only takes notes: → [{ target, material, u }] of the picture at `ms` */
-function chain(extensions) {
-  let target = null, out = [], ms = 0;
+function chain(extensions, opts) {
+  const gl = { getExtension: (n) => (extensions.includes(n) ? {} : null) }; let target = null, out = [], ms = 0;
   const renderer = {
-    getContext: () => ({ getExtension: (n) => (extensions.includes(n) ? {} : null) }), getPixelRatio: () => 1.5, getDrawingBufferSize: (v) => v.set(1281, 721), capabilities: { maxSamples: 4 },
+    getContext: () => gl, getPixelRatio: () => 1.5, getDrawingBufferSize: (v) => v.set(1281, 721), capabilities: { maxSamples: 4 },
     outputColorSpace: SRGBColorSpace, toneMapping: 0, toneMappingExposure: 1, autoClear: true, info: { render: {} }, getRenderTarget: () => target, setRenderTarget: (t) => { target = t; },
     render: (o) => out.push({ target, u: o.material?.uniforms && Object.fromEntries(Object.entries(o.material.uniforms).map(([k, { value: v }]) => [k, v?.clone && !v.isTexture ? v.clone() : v])) }),
   };
-  const post = createPost(renderer), clock = performance.now;
+  const post = createPost(renderer, opts), clock = performance.now;
   return { post, target: () => target, picture(at) { ms = at; out = []; performance.now = () => ms; try { post.render(new Scene(), new PerspectiveCamera()); } finally { performance.now = clock; } return out; } };
 }
 
@@ -208,4 +211,74 @@ test('post chain: the exposure starts from its first reading, and every picture 
     assert.equal(c.target(), null, `at ${at}`);
   }
   assert.ok(readings.length >= 3 && readings.length <= 4, `${readings.length} readings in 150 ms`);
+});
+
+test('small picture: every shift is inside its pixel, and together they lie evenly', () => {
+  const l = Array.from({ length: 18 }, (_, i) => jitter(i, 0.667));
+  for (const [x, y] of l) assert.ok(Math.abs(x) <= 0.5 && Math.abs(y) <= 0.5);
+  for (const k of [0, 1]) assert.ok(near(l.reduce((s, p) => s + p[k], 0) / l.length, 0, 0.04), 'the picture does not wander');
+  assert.deepEqual(jitter(18, 0.667), l[0]);
+  assert.equal(new Set(l.map(String)).size, 18);
+});
+
+test('small picture: plain texture reads get finer, the others stay as they are', () => {
+  assert.equal(biased('a = texture2D( map, vUv );', -1), 'a = texture2D( map, vUv , -1.000);');
+  assert.equal(biased('texture(uAtlas, vec3(vPUv, vWho.x))', -1), 'texture(uAtlas, vec3(vPUv, vWho.x), -1.000)');
+  assert.equal(biased('texture(a, texture(b, uv).xy)', -1), 'texture(a, texture(b, uv, -1.000).xy, -1.000)');
+  for (const same of ['texture(map, uv, 0.5)', 'textureLod(map, uv, 0.0)', 'texture( shadowMap, vec3( uv, z ) )', 'texelFetch(t, p, 0)', 'textureSize(t, 0)']) assert.equal(biased(same, -1), same);
+  const f = forSmall('#define varying in\nvoid main() { if ( diffuseColor.a == 0.0 ) discard; }', 0.5);
+  assert.match(f, /#define SMALL/); assert.doesNotMatch(f, /a == 0\.0/);
+  assert.match(forSmall('#define varying out\nvoid main() {}', 0.5), /#define SMALL/);
+  assert.equal(forSmall('void main() {}', 0.5), 'void main() {}');
+});
+
+test('who moves: the codes in the alpha are numbers a half float holds, apart from 1 and 1.5', () => {
+  const N = 61, half = (b) => { const e = (b >> 10) & 31; return 2 ** (e - 15) * (1 + (b & 1023) / 1024); };
+  for (const c of [0, 1, (2 * N + 1) ** 2 >> 1, (2 * N + 1) ** 2 - 1]) { const b = 16384 + c; assert.ok(b < 0x7c00, 'no infinity'); assert.ok(half(b) >= 2); }
+  assert.match(UNPACK, /% 123u/);
+});
+
+test('fast and back: the scene is drawn at two thirds without MSAA, and sharp is what it was before', () => {
+  const c = chain(['EXT_color_buffer_float']), seen = (draws) => draws.map((d) => [d.target?.width ?? 0, d.target?.height ?? 0, d.target?.samples ?? 0, d.target?.texture.type ?? 0]);
+  const defines = () => JSON.stringify([c.post._debug.aoMat.defines, c.post._debug.finalMat.defines]);
+  c.picture(1000); const sharp = seen(c.picture(1001)), before = defines();
+  assert.equal(sharp[0][2], POST_PRESETS.high.dense.samples); assert.equal(c.post.small, 0);
+  assert.equal(c.post.setSmall(true), true); assert.equal(c.post.setSmall(true), false, 'already on'); assert.equal(c.post.small, SCALE);
+  const fast = c.picture(1002), small = fast[0].target, whole = fast.filter((d) => d.u?.tHistory);
+  assert.deepEqual([small.width, small.height, small.samples], [Math.round(1281 * SCALE), Math.round(721 * SCALE), 0]);
+  assert.deepEqual([whole.length, whole[0].target.width, whole[0].target.height, whole[0].u.uFirst], [1, 1281, 721, 1]);
+  const next = c.picture(1003).find((d) => d.u?.tHistory);
+  assert.equal(next.u.uFirst, 0); assert.equal(next.u.tHistory, whole[0].target.texture, 'laid over the picture before');
+  assert.notEqual(defines(), before);
+  assert.equal(c.post.setSmall(false), true);
+  c.picture(1004); assert.deepEqual(seen(c.picture(1005)), sharp); assert.equal(defines(), before);
+});
+
+test('fast: every material gets a program of its own kind, the post chain keeps its own, and off leaves the context as it was', () => {
+  const calls = [], gl = { shaderSource: (s, src) => calls.push(src), useProgram: () => {}, polygonOffset: (f, u) => calls.push([f, u]), getUniformLocation: () => null }, was = { ...gl };
+  const plain = new MeshBasicMaterial(), own = new MeshBasicMaterial(), raw = new RawShaderMaterial(), small = createSmall(gl, () => false);
+  own.customProgramCacheKey = () => 'mine';
+  const keys = () => [plain, own, raw].map((m) => m.customProgramCacheKey()), sharp = keys();
+  assert.equal(sharp[1], 'mine');
+  small.set(0.5);
+  const later = new MeshBasicMaterial(); later.customProgramCacheKey = () => 'later'; // made while it is on
+  const fast = keys(); assert.notEqual(fast[0], sharp[0]); assert.match(fast[1], /0\.5.*mine/); assert.equal(fast[2], sharp[2]);
+  gl.shaderSource(null, '#define varying out\n'); assert.match(calls.pop(), /SMALL/);
+  gl.polygonOffset(-2, -1); assert.deepEqual(calls.pop(), [-1, -1]); gl.polygonOffset(2, 1); assert.deepEqual(calls.pop(), [2, 1]);
+  small.set(0.25); assert.match(own.customProgramCacheKey(), /0\.25/); gl.polygonOffset(-2, -1); assert.deepEqual(calls.pop(), [-0.5, -1]);
+  small.set(0);
+  assert.deepEqual(keys(), sharp); assert.equal(later.customProgramCacheKey(), 'later'); assert.deepEqual(gl, was);
+});
+
+test('fast in the menu: the size of the picture stays, and only the first of two clicks asks for other shaders', async () => {
+  const asked = [], scene = new Scene(), m = [new MeshBasicMaterial(), new MeshBasicMaterial()]; scene.add(new Mesh(undefined, m[0]), new Mesh(undefined, m));
+  const ctx = (preset, enabled = true) => { let on = false; return { scene, quality: { preset, pixelRatio: 1 }, post: { enabled, setSmall: (x) => x !== on && ((on = x), true) }, events: { emit: (n, q) => asked.push(q.pixelRatio) }, relink: async () => 'done' }; };
+  globalThis.window = { devicePixelRatio: 2 };
+  try {
+    const high = ctx('high'), v = m[1].version;
+    assert.equal(await setFast(high, true), 'done'); assert.equal(high.quality.pixelRatio, 2); assert.equal(high.quality.fastRes, true); assert.ok(m[1].version > v);
+    assert.equal(setFast(high, true), undefined); assert.equal(await setFast(high, false), 'done'); assert.equal(high.quality.pixelRatio, 2);
+    for (const c of [ctx('low'), ctx('high', false)]) { assert.equal(setFast(c, true), undefined); assert.equal(c.quality.pixelRatio, 1); setFast(c, false); assert.equal(c.quality.pixelRatio, 2); }
+  } finally { delete globalThis.window; }
+  assert.equal(asked.length, 7);
 });

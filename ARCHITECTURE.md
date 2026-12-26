@@ -546,6 +546,9 @@ Judge every change against real photos of the same spot, not against the previou
   - no array with a computed index in a shader (it lives in memory, not in registers); tables that never change are uniforms
   - no `discard` in a material that covers much: it switches off the hidden-surface removal
   - no texture read in the vertex shader of a post pass that needs the picture just drawn: the next frame then waits for this one
+  - "fast" in the menu (`setFast`, `ctx.post.small`, start with `?ts=0.667`) draws the scene at two thirds of the size and lays it over the pictures
+    before (`render/temporal.js`): whatever moves on its own and is seen close up tells how far it went (`render/moves.js`), or it gets soft there.
+    Its shader code is behind `#ifdef SMALL`; "sharp" has none of it
   - compare two builds in two browsers, one after the other, frame by frame in turn; the second page in one browser always looks 10 % faster
 - **UI** stays as it is: Swiss poster typography, black on off-white (#f6f3ee), one red accent (#e3262f).
 
