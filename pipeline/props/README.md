@@ -64,3 +64,13 @@ Railings, chain-link fences and hedges along the edge of a pavement or a yard, t
 `kind` is `railing`, `chainlink` or `hedge`, `h` its height, `w` a hedge's width, `p` its points. `build.py` adds railings and chain-link to `fences` (chain-link: height + 10 m, i.e. 100 in
 the file, `CHAINLINK` in `src/world/props/format.js`); they are not cut at trunks, but stop at a way (`stats.edges_m_on_a_way`). The hedges go to `grass/build_mask.py`, which
 drops what other hedges it finds within 1 m of them.
+
+## Railings by rule (`guards.mjs`, w19)
+
+Every edge people can reach above a drop of 1 m or more has a guard in Switzerland (SIA 358), but a thin railing is often neither in the map nor in the laser. `tools/open-edges.mjs`
+walks from all public ways over the ground as the game builds it and lists the edges with and without a guard; `guards.mjs` puts a steel railing along those without. It runs near the
+end of `rebuild.sh city`, reads the finished world and writes its railings to the end of `fences` in props.json (`guards`: how many), so it can run again at any time, but `build.py` alone drops them.
+A height of 200 + h (`HUNG`) is a railing on the outer face of a wall whose top is all path: it stands on the higher ground beside it.
+Checked against the unfiltered laser of 2025: something stands on 60 % of the edges it closes, on 67 % of those that had a guard already, on 26 % of a line 1.5 m further in: about 84 % right.
+Nothing tells a hedge from a railing here: where the laser shows plants (about a fifth of the length) the game has a railing too.
+`guards.json`: `none` = places where it must not put one, `open` = edges over 3 m it cannot close, with the reason. `test/guards.test.js` allows no others.

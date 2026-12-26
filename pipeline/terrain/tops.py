@@ -505,6 +505,10 @@ def main():
                 W = [w for w in W if (s := LineString([p[:2] for p in w['p']])).intersection(Polygon(pl['skip'])).length < 0.6 * s.length]
             if pl.get('cut'):                                   # (the end of a line where a wall stands already, a little further out)
                 W = [w for w in (dict(w, p=[p for p in w['p'] if not Polygon(pl['cut']).contains(Point(p[:2]))]) for w in W) if len(w['p']) > 1]
+            if pl.get('straight'):                              # (m: small bends of the outline along a straight face left out)
+                for w in W:
+                    line = LineString([p[:2] for p in w['p']]).simplify(pl['straight'])
+                    w['p'] = [p for p in w['p'] if any(abs(p[0] - x) + abs(p[1] - z) < 1e-6 for x, z in line.coords)]
             W += [dict({'k': 'osm', '_': 'by hand'}, **(p if isinstance(p, dict) else {'p': p})) for p in pl.get('add', {}).get(str(n + 1), [])]     # (a gate in it, which the laser looks into)
             down_to_gates(W)
             for k, i, y in pl.get('foot', []) if not n else []:        # (a shaft a metre further out was taken for the foot)

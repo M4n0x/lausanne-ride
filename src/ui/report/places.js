@@ -105,17 +105,33 @@ export function placeList({ ways = [], landmarks = [], venues = [], docks = [], 
   return out;
 }
 
+/** The addresses of addresses.json.gz (pipeline/buildings/numbers.mjs): [{ name, what, x, z, h, key, address }], h: heading of the house's door. */
+export function addressList({ streets }) {
+  return streets.flatMap(([street, numbers]) => numbers.map(([n, x, z, h]) => ({ name: `${street} ${n}`, what: 'Address', x: x / 10, z: z / 10, h: h === undefined ? null : h * Math.PI / 180, key: plain(`${street} ${n}`), address: true })));
+}
+
+/** A camera before a door, looking at it and its number: { x, y, z, tx, ty, tz }; closer where something solid stands in between. */
+export function beforeDoor({ x, z, h }, height, blocked = () => false) {
+  const nx = Math.sin(h), nz = -Math.cos(h), y = height(x + nx * 0.5, z + nz * 0.5);
+  let d = 1;
+  while (d < 7 && !blocked(x + nx * (d + 1), z + nz * (d + 1))) d += 0.5;
+  return { x: x + nx * d, y: Math.max(height(x + nx * d, z + nz * d), y - 1) + 1.8, z: z + nz * d, tx: x, ty: y + 1.5, tz: z };
+}
+
 /** Matches for what was typed, best first: whole name, beginning of it, beginning of a word, all words somewhere. "x, z" is a place too. */
 export function findPlaces(list, text, max = 8) {
   const xz = /^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(text);
   if (xz) return [{ name: `${xz[1]}, ${xz[2]}`, what: 'Map position', x: Number(xz[1]), z: Number(xz[2]) }];
   const q = plain(text);
   if (!q) return [];
-  const words = q.split(' '), out = [];
+  const words = q.split(' '), number = /\d/.test(q), out = [];
   for (const p of list) {
+    if (p.address && !number) continue;                  // a street name alone means the street
     const at = ` ${p.key}`;
     const rank = p.key === q ? 0 : p.key.startsWith(q) ? 1 : at.includes(` ${q}`) ? 2 : words.every((w) => at.includes(` ${w}`)) ? 3 : words.every((w) => at.includes(w)) ? 4 : -1;
     if (rank >= 0) out.push([rank, p]);
   }
+  const street = q.replace(/ \d+[a-z]*$/, '');               // a number nobody has: the street
+  if (!out.length && street !== q) return findPlaces(list, street, max);
   return out.sort((a, b) => a[0] - b[0] || a[1].key.length - b[1].key.length || a[1].key.localeCompare(b[1].key)).slice(0, max).map(([, p]) => p);
 }

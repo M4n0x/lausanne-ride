@@ -1,6 +1,6 @@
 // Street furniture colliders — lamp posts, fountains, shelter end posts, walls and fences. Owner: props agent.
 // Node-safe: no three.js, no DOM. Walls/fences are already filtered against road corridors by the pipeline.
-import { parseProps, PROPS_FILE, SHELTER, groundStrip } from './format.js';
+import { parseProps, PROPS_FILE, SHELTER, groundStrip, footOf } from './format.js';
 import { parkSolids } from './parks.js';
 
 export async function registerColliders(world, { assets, heightfield }) {
@@ -61,7 +61,7 @@ export async function registerColliders(world, { assets, heightfield }) {
   }
   for (const [list, id] of [[data.walls, 'wall'], [data.fences, 'fence']]) {
     for (const s of list) {
-      for (const { ax, az, ya, bx, bz, yb } of groundStrip(s.pts, ground).segments) {
+      for (const { ax, az, ya, bx, bz, yb } of groundStrip(s.pts, footOf(s, ground)).segments) {
         world.addWall(ax, az, bx, bz, { yMin: Math.min(ya, yb) - 0.5, yMax: Math.max(ya, yb) + s.height, kind: 'wall', id });
         counts.walls++;
       }

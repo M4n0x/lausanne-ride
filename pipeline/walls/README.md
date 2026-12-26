@@ -240,6 +240,7 @@ line with the largest step, the same from metre to metre; the edge of the terrac
 - `northwest.py` + `northwest_faces.json`: some 50 walls between Vigie, Beaulieu, Montétan and Vinet, traced on the laser points of 2025. A rough line (`SEEDS`) is enough: `northwest.py <folder of the
   laser tiles> [name …]` finds the face across it every metre, follows it past both ends until the step ends or a house stands in the way, and writes line, foot and top. `HAND`: read off by
   hand, where a wall turns every few metres. Names must be new (`join()` stops at one that is taken: the levels of the other wall would be laid on this one).
+- `chauderon-pont` goes on from `vigie-pont` under the Pont Chauderon: the yard east of the bridge is level up to a wall of 9 m along its west side, open at the arch where the m1 goes into the portal of the station Vigie. The survey of 2021 had a slope there.
 - **Tops given by hand are not capped.** `heights()` limits walls it found itself to `MAX_H`; the cap also cut walls with a top from the survey, point by point: battlements of 6 m on the front of
   the car park at Montbenon and behind the metro at the Flon, and cones in the ground behind them.
 - **Bridges end at the wall they start from.** Mapped bridges reach 1 to 5 m past it; no ground was filled in under that end, so it fell away behind the wall.

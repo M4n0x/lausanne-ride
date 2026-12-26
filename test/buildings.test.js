@@ -227,6 +227,6 @@ test('buildings: street doors stand on the ground in front of them', async () =>
     const y = Math.max(...[-0.5, 0, 0.5].map((u) => hf.getHeight(d.x[i] + sx * 0.5 - sz * u, d.z[i] + sz * 0.5 + sx * u)));
     if (d.y[i] - y > 0.5) off.push(`${(d.y[i] - y).toFixed(1)} m at (${d.x[i].toFixed(0)}, ${d.z[i].toFixed(0)})`);
   }
-  assert.ok(n > 10_000, `${n} doors`);
+  assert.ok(n > 4_500 && n < 6_000, `${n} doors`);     // (w19: one per entrance of the register; 15,393 were invented)
   assert.ok(off.length <= 3, `${off.length} doors hang in the air: ${off.slice(0, 8).join(', ')}`);
 });

@@ -10,9 +10,9 @@
 //         y = flags: bay width cm (bits 0-9) | 1024 shopfront | 2048 shed roof | 4096 facade | 8192 tall
 //         (neo-Gothic) | 16384 balconies | 32768 stone/molasse material;
 //         (kinds 2 / 3 with a bay width: church windows, see the end of FRAG_COLOR)
-//         z = era << 13 | street-door bays << 11 (0 none, 1 every 4th, 2 every 5th, 3 every 7th) | facade height × 20 (walls); w = roof height above the DTM × 2 (roofs) / balcony code (walls:
-//         bits 0-1 pattern + 1, bit 2 parity, bits 3-10 bay count, bits 11-14 top balcony floor); without the balcony flag:
-//         0, or a school: 1 | (bay of its entrance + 1, 0 none) << 1
+//         z = era << 13 | house door << 11 (1: these triangles are the bay of a house door, entrances.py; churches: portal, see FRAG_COLOR) | facade height × 20 (walls); w = roof height above the DTM × 2 (roofs) / balcony code (walls:
+//         bits 0-1 pattern + 1, bit 2 parity, bits 3-10 bay count (pattern 2) or bay of a house door + 1, bits 11-14 top balcony floor); without the balcony flag:
+//         bit 0 a school, bits 1-7 bay of its entrance or first house door + 1 (0 none), bits 8-15 bay of a second house door + 1
 //
 // Looks:
 //   walls  CC0 plaster / molasse PBR detail (albedo, normal, roughness, AO; DataArrayTextures, loaded after
@@ -30,7 +30,7 @@
 //   far    windows box-filtered then averaged; details fade from 110 to 170 m; PBR detail mips to its mean.
 
 import { uploadLayers } from '../../core/release.js';
-export const FACADE_CACHE_KEY = 'buildings-facade-v23';
+export const FACADE_CACHE_KEY = 'buildings-facade-v24';
 export const PBR_SETS = ['facade-plaster', 'facade-molasse'];
 
 const VERT_HEAD = /* glsl */`
@@ -282,6 +282,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     float cell = floor(bUm / 6.5);
     float uc = bUm - cell * 6.5;
     float hd = bHash(vec2(cell, bSeed + 2.0));
+    hd *= step(vBD, 0.5);   // (a door of the register: details.js)
     float door = step(0.35, hd) * bBox(uc - 1.6, 0.45, bWu) * bBelow(bV, 2.05, bWv);
     float winB = step(0.25, hd) * step(2.6, vBH) * bBox(uc - 4.2, 0.8, bWu) * bBox(bV - 1.75, 0.38, bWv);
     float trim = clamp(step(0.35, hd) * bBox(uc - 1.6, 0.53, bWu) * bBelow(bV, 2.12, bWv) - door
@@ -313,7 +314,8 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
 } else if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5) {
   // ================================================================ facade
   // a school (w19): the balcony word of a front without balconies: 1 | (bay of the entrance + 1) << 1
-  float bSch = bKind < 1.5 && bBalc < 0.5 ? floor(vBB + 0.5) : 0.0, bSchool = mod(bSch, 2.0), bEnt = floor(bSch / 2.0) - 1.0;
+  float bSch = bKind < 1.5 && bBalc < 0.5 ? floor(vBB + 0.5) : 0.0, bSchool = mod(bSch, 2.0), bEnt = mod(floor(bSch / 2.0), 128.0) - 1.0, bEnt2 = floor(bSch / 256.0) - 1.0;
+  if (bKind < 1.5 && bBalc > 0.5 && mod(vBB + 0.5, 4.0) < 3.0) bEnt = mod(floor((vBB + 0.5) / 8.0), 256.0) - 1.0;
   vec2 bPP = bDims(bSeed, bTall, bEra, bSchool);
   float pitch = bPP.x, plinthH = bPP.y;
   float hA = bHash(vec2(bSeed, 3.1));
@@ -575,9 +577,9 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     }
     // the bay of a street door (instanced, details.js) has no window beside / behind it (QA w13 gare-08, ouchy-23)
     if (bSchool > 0.5) gWin *= 1.0 - step(abs(bayIdx - bEnt), 0.1);
-    if (vBD > 0.5) {
-      float isD = vBD < 1.5 ? step(abs(mod(bayIdx, 4.0) - 1.0), 0.1) : vBD < 2.5 ? step(abs(mod(bayIdx, 5.0) - 2.0), 0.1)
-                : step(abs(mod(bayIdx, 7.0) - 3.0), 0.1);
+    float doorBay = max(step(0.5, vBD), (1.0 - bSchool) * max(step(abs(bayIdx - bEnt), 0.1), step(abs(bayIdx - bEnt2), 0.1)));
+    if (doorBay > 0.5) {
+      float isD = 1.0;
       isD *= step(gC - gHh, gD + 2.7) * step(gD - 0.3, gC + gHh);
       gWin *= 1.0 - isD; door *= 1.0 - isD;
     }
@@ -590,8 +592,7 @@ if (bKind > 0.5 && bKind < 2.5 && bFacade > 0.5 && bEra > 5.5) {
     }
     // stone surrounds on the windows below the first floor
     if (gHh > 0.15 && gWin <= 0.0 && door + shopWin + shopFrame <= 0.0 && inPl > 0.5 && sW > 0.0 && bShop < 0.5 && pnl < 0.5) {
-      float isD2 = vBD < 0.5 ? 0.0 : vBD < 1.5 ? step(abs(mod(bayIdx, 4.0) - 1.0), 0.1) : vBD < 2.5 ? step(abs(mod(bayIdx, 5.0) - 2.0), 0.1)
-                 : step(abs(mod(bayIdx, 7.0) - 3.0), 0.1);
+      float isD2 = doorBay;
       surround = max(surround, bBox(xm, gHw + 0.13, wx) * bBox(gy - gC, gHh + 0.13, bWv) * (1.0 - isD2) * step(gS + 0.26, gC - gHh));
     }
     // fascia: painted timber / metal in the muted tones of Lausanne's shop bands (charcoal, bronze, olive grey,
@@ -1197,7 +1198,7 @@ export function decodeFacadeFlags(f) {
 /** Construction eras (ext.z bits 13-15; pipeline ERA_*). */
 export const ERAS = ['unknown', 'old', 'belle', 'interwar', 'postwar', 'modern', 'small', 'garage'];
 
-/** Decode ext.z of a facade vertex: { era, doors (street-door bay pattern), height (m) }. */
+/** Decode ext.z of a facade vertex: { era, doors (1: the bay of a house door), height (m) }. */
 export function decodeFacadeExtZ(z) {
   return { era: z >> 13, doors: (z >> 11) & 3, height: (z & 2047) * 0.05 };
 }

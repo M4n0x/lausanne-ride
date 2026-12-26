@@ -75,7 +75,7 @@ Inputs: `data-raw/buildings/gdb/sb3d_1243-{13,14,31,32}/*.gdb` (FileGDB, multipa
    - `1<<14` balconies, `1<<15` stone (molasse / châteaux / Belle Époque ashlar instead of plaster).
      `ext.z` = era << 13 | facade height × 20 (5 cm; cornice / eave AO). `ext.w`: roofs = height above the
      DTM × 2 (orthophoto lean correction) + roof material << 12 (1 = copper spire, `COPPER_SPIRES`);
-     balcony facades = code (bits 0–1 pattern+1, bit 2 parity, bits 3–10 bay count, 11–14 top floor, bit 15:
+     balcony facades = code (bits 0–1 pattern+1, bit 2 parity, bits 3–10 bay count (central bays) or bay of a house door + 1, 11–14 top floor, bit 15:
      first and top balcony floor only).
    - **Public fronts** (w19, `civic.py`): the register's class of use decides over the dress of flats: schools, hotels, hospitals, museums
      (≥ 300 m²) and offices, shops (≥ 450 m²) of before 1946 have pale stone or plaster without shutters and balconies; offices, shops and
@@ -162,7 +162,15 @@ defect in the raw mesh (~11 s). Run it on the mesh before and after any change h
 - **Lower storeys.** Where the ground falls along a facade the shader draws storeys below the ground floor (basement
   windows, garage and street doors, stone); one bay in seven is blank on purpose. Doors sit in bay centres and the
   window of that bay is left out.
-- **`ext.z`** = era << 13 | door pattern << 11 | height * 20 (11 bits). `src/world/buildings/facade.js` decodes it.
+- **House doors** (`entrances.py`, w19): one per entrance of the federal register (`entrances.json`, from `eingang_entree_entrata.csv`), in the bay
+  nearest to its point, which lies 1 to 3 m behind the door; between walls about equally near the one towards its street or paved ground. None on a
+  neighbour's wall, in a shop window, gate or café front (last run), schools and churches keep theirs, garages the shader's. A house without an
+  entrance gets one plain door towards the nearest way. The bay goes into `ext.w` (bits 1-7 and 8-15: bay + 1; with balconies in bits 3-10); on
+  fronts with more doors, or balconies on the central bays, it is cut out of the mesh and has door code 1. `entered.json` (data-raw) says which
+  entrance got which door, or why none.
+- **Number plates and addresses** (`numbers.mjs`, at the end of `shopfronts.mjs`): `numbers.bin.gz` counts the doors of `details.bin.gz`, so the two
+  files belong together; `addresses.json.gz` is for "Go to" of `?report`. Numbers like "9.1" (annexes, back doors) get no plate.
+- **`ext.z`** = era << 13 | door code << 11 | height * 20 (11 bits). `src/world/buildings/facade.js` decodes it.
 - **Roofs.** `clean_roofs` drops shards and floating slabs; `eave_strips` cuts eaves drawn across a taller wall.
   `loose_walls` drops wall bands and gable triangles that hang in the air.
 - **Grazing cuts.** `deep_cut` keeps the ground-floor wall where a corridor is less than 0.8 m deep in the facade.

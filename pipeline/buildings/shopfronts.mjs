@@ -23,6 +23,7 @@ import assets from '../../src/core/assets.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { parseFootprints, FOOTPRINTS_FILE } from '../../src/world/buildings/colliders.js';
 import { pointInRing } from '../../src/physics/collision.js';
+import { writeNumbers } from './numbers.mjs';
 import { ownFronts, overOwn } from '../../src/world/venues/format.js';
 import { floorLines } from '../signs/floorlines.mjs';
 import { wallProbe, onWall } from './wall_probe.mjs';
@@ -274,6 +275,7 @@ buf.writeUInt32LE(gates.length, 12 + (recs.length + mouths.length) * 32);
 fs.writeFileSync(OUT, zlib.gzipSync(buf, { level: 9 }));
 stats.out = recs.length;
 fitDetails();
+writeNumbers(ROOT);
 console.log(JSON.stringify({ ...stats, bytes: fs.statSync(OUT).size }));
 
 /** details.bin.gz: no street door behind a shop window (w15 gare-04), and doors and awnings on the wall the street sees: another

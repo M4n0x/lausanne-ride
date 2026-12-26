@@ -14,7 +14,7 @@ import { createCompose } from './compose.js';
 import { createGoto } from './goto.js';
 import { createPins } from './pins.js';
 import { createList } from './list.js';
-import { HOUSES, placeList, rideSpot, wayAt } from './places.js';
+import { HOUSES, addressList, beforeDoor, placeList, rideSpot, wayAt } from './places.js';
 
 
 const WHERE = 'ca-report-where'; // where one was, for the reload after a new build
@@ -23,7 +23,7 @@ export async function createReport(ctx, game) {
   const { THREE, camera, renderer, heightfield: hf, collision } = ctx, bounds = ctx.config.bounds;
   const store = await openReports(), probe = createProbe(ctx), dir = new THREE.Vector3();
   const toast = (text, ms = 2500) => ctx.hud?.toast?.(text, ms);
-  let frozen = false, wasLocked = false, places = null, metro = [];
+  let frozen = false, wasLocked = false, places = null, metro = [], addresses = [];
 
   // ---------------------------------------------------------------- picture and point
   const camOf = () => { camera.getWorldDirection(dir); const p = camera.position; return [p.x, p.y, p.z, p.x + dir.x * 10, p.y + dir.y * 10, p.z + dir.z * 10]; };
@@ -73,6 +73,12 @@ export async function createReport(ctx, game) {
     if (camera.fov !== (r.fov ?? 60)) { camera.fov = r.fov ?? 60; camera.updateProjectionMatrix(); }
   }
   function goTo(p) {
+    if (p.address && p.h !== null) {                     // before the door, on foot as it were
+      const c = beforeDoor(p, (x, z) => hf.getHeight(x, z), (x, z) => !!collision?.insideSolid?.(x, z, hf.getHeight(x, z) + 1));
+      goThere({ cam: [c.x, c.y, c.z, c.tx, c.ty, c.tz] });
+      toast(p.name);
+      return;
+    }
     if (!fly.on) { toRide(p.x, p.z, ctx.player?.state?.heading ?? 0); toast(p.name); return; }
     const d = { x: Math.sin(fly.yaw), z: -Math.cos(fly.yaw) }, x = p.x - d.x * 45, z = p.z - d.z * 45, y = Math.max(hf.getHeight(x, z), hf.getHeight(p.x, p.z)) + 30;
     fly.place({ x, y, z }, { x: p.x - x, y: hf.getHeight(p.x, p.z) - y, z: p.z - z });
@@ -91,7 +97,7 @@ export async function createReport(ctx, game) {
     },
   });
   const finder = createGoto({
-    places: () => (places ??= placeList({ ways: ctx.roads?.ways, landmarks: ctx.landmarks ?? landmarks, venues, docks: ctx.docks, metro, quarters: QUARTERS, houses: HOUSES, bounds })),
+    places: () => (places ??= [...placeList({ ways: ctx.roads?.ways, landmarks: ctx.landmarks ?? landmarks, venues, docks: ctx.docks, metro, quarters: QUARTERS, houses: HOUSES, bounds }), ...addresses]),
     go: goTo, closed() {},
   });
   const pins = createPins(ctx, { pick: (id) => list.pick(id) });
@@ -149,6 +155,7 @@ export async function createReport(ctx, game) {
     probe.warm();
     probe.metro.then((m) => { metro = m; places = null; });
     ctx.assets.loadJSON('landmarks/landmarks.json').then((j) => { landmarks = j.landmarks ?? []; places = null; }).catch(() => {});
+    ctx.assets.loadJSON('buildings/addresses.json.gz').then((j) => { addresses = addressList(j); places = null; }).catch(() => {});
     ctx.assets.loadJSON('venues/venues.json').then((j) => { venues = j.venues ?? []; places = null; }).catch(() => {});
   }, 3000);
 

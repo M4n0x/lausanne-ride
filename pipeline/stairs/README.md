@@ -44,3 +44,6 @@ Handrails end 0.4 m past the last step (`stepped` in `src/world/stairs/mesh.js`)
 Check: `node tools/stairs-audit.mjs` (treads, gaps and missing walls against the laser), `node --test test/stairs.test.js`.
 
 The eight flights of the Quai de Belgique (ids 339388434, 339388436 and 1201 to 1206) come measured from `pipeline/shore/traced.json` (`quaysteps`), not from the survey here.
+
+Two flights OSM has with a level or layer below the ground, so that they are no ways of the game (`by_hand.json`, w19): 316390413, 26 steps at the Flon beside the street over the
+passage (at the foot one turns left into the yard, the passage itself is not built), and 1338000728, 17 steps at Les Jordils from the way out of the subway. `test/flights.test.js`.

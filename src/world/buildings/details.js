@@ -6,12 +6,14 @@
 //   building = footprint id + 1 (0 = unknown): details of ctx.hiddenBuildings are skipped (ARCHITECTURE §5.6)
 //   kind 0 balcony, 1 awning, 2 wrought-iron balcony, 3 street door (sill on the local street level)
 // heading = outward normal of the facade (dir = (sin h, 0, −cos h)), y = balcony slab top / awning top.
-// Three InstancedMeshes (3 draw calls + their casts into the near cascades: SHADOW_NEAR_LAYER); only instances within RADIUS of the camera are
+// Street doors: one per entrance of the register of buildings (pipeline/buildings/entrances.py), with its number plate (numbers.js).
+// Four InstancedMeshes (4 draw calls + their casts into the near cascades: SHADOW_NEAR_LAYER); only instances within RADIUS of the camera are
 // uploaded (re-picked when the camera moved, put in order when it turns), scaled down to nothing at the edge so they don't pop.
 // Loaded after `ready`.
 
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { castFirst, nearSunLine } from '../sky/casters.js';
+import { createNumbers, NUMBERS_FILE, parseNumbers, SEEN } from './numbers.js';
 import { isHiddenAt, partsById, hideStamp } from './hide.js';
 
 const FILE = 'buildings/details.bin.gz';
@@ -135,30 +137,29 @@ function awningGeometry(THREE) {
 
 // street door (unit width = 1.3 m opening incl. surround): a stone surround and step (untinted) and a panel
 // (tinted per instance). Origin at the sill on the street, facade plane z = 0, outward = −z
-function doorGeometry(THREE, part) {
+function doorGeometry(THREE) {
   const pos = [], nrm = [], col = [];
   const st = [0.80, 0.77, 0.70];
-  if (part === 'frame') {
-    boxInto(pos, nrm, col, -0.5, -0.38, 0, 2.42, -0.07, 0.02, st);             // jambs
-    boxInto(pos, nrm, col, 0.38, 0.5, 0, 2.42, -0.07, 0.02, st);
-    boxInto(pos, nrm, col, -0.5, 0.5, 2.28, 2.46, -0.08, 0.02, st);            // lintel
-    boxInto(pos, nrm, col, -0.5, 0.5, -0.6, 0.04, -0.32, 0.02, [0.62, 0.61, 0.58]); // step (into the pavement)
-  } else {
-    boxInto(pos, nrm, col, -0.38, 0.38, 0.04, 2.28, -0.02, 0.02, [0.55, 0.55, 0.55]);  // leaf: the dark rebate ...
-    // ... stiles and rails proud of it, three raised panels, a transom bar, and a glazed fanlight (QA w13 flon-29)
-    for (const [a, b, c, d] of [[-0.36, -0.27, 0.05, 1.84], [0.27, 0.36, 0.05, 1.84], [-0.27, 0.27, 0.05, 0.24],
-      [-0.27, 0.27, 0.86, 1.0], [-0.27, 0.27, 1.72, 1.84]]) boxInto(pos, nrm, col, a, b, c, d, -0.045, -0.02, [1, 1, 1]);
-    boxInto(pos, nrm, col, -0.22, 0.22, 0.30, 0.80, -0.036, -0.02, [0.92, 0.92, 0.92]);
-    for (const x of [-0.115, 0.115]) boxInto(pos, nrm, col, x - 0.09, x + 0.09, 1.06, 1.66, -0.036, -0.02, [0.92, 0.92, 0.92]);
-    boxInto(pos, nrm, col, -0.38, 0.38, 1.84, 1.90, -0.06, -0.02, [1.1, 1.1, 1.1]);
-    boxInto(pos, nrm, col, -0.35, 0.35, 1.92, 2.25, -0.026, -0.02, [0.30, 0.34, 0.40]);
-    boxInto(pos, nrm, col, -0.012, 0.012, 1.90, 2.27, -0.04, -0.02, [1, 1, 1]);
-    boxInto(pos, nrm, col, 0.24, 0.3, 1.0, 1.06, -0.07, -0.02, [3.2, 3.0, 2.6]); // handle (brass, ×tint)
-  }
+  boxInto(pos, nrm, col, -0.5, -0.38, 0, 2.42, -0.07, 0.02, st);             // jambs
+  boxInto(pos, nrm, col, 0.38, 0.5, 0, 2.42, -0.07, 0.02, st);
+  boxInto(pos, nrm, col, -0.5, 0.5, 2.28, 2.46, -0.08, 0.02, st);            // lintel
+  boxInto(pos, nrm, col, -0.5, 0.5, -0.6, 0.04, -0.32, 0.02, [0.62, 0.61, 0.58]); // step (into the pavement)
+  const frame = pos.length / 3;
+  boxInto(pos, nrm, col, -0.38, 0.38, 0.04, 2.28, -0.02, 0.02, [0.55, 0.55, 0.55]);  // leaf: the dark rebate ...
+  // ... stiles and rails proud of it, three raised panels, a transom bar, and a glazed fanlight (QA w13 flon-29)
+  for (const [a, b, c, d] of [[-0.36, -0.27, 0.05, 1.84], [0.27, 0.36, 0.05, 1.84], [-0.27, 0.27, 0.05, 0.24],
+    [-0.27, 0.27, 0.86, 1.0], [-0.27, 0.27, 1.72, 1.84]]) boxInto(pos, nrm, col, a, b, c, d, -0.045, -0.02, [1, 1, 1]);
+  boxInto(pos, nrm, col, -0.22, 0.22, 0.30, 0.80, -0.036, -0.02, [0.92, 0.92, 0.92]);
+  for (const x of [-0.115, 0.115]) boxInto(pos, nrm, col, x - 0.09, x + 0.09, 1.06, 1.66, -0.036, -0.02, [0.92, 0.92, 0.92]);
+  boxInto(pos, nrm, col, -0.38, 0.38, 1.84, 1.90, -0.06, -0.02, [1.1, 1.1, 1.1]);
+  boxInto(pos, nrm, col, -0.35, 0.35, 1.92, 2.25, -0.026, -0.02, [0.30, 0.34, 0.40]);
+  boxInto(pos, nrm, col, -0.012, 0.012, 1.90, 2.27, -0.04, -0.02, [1, 1, 1]);
+  boxInto(pos, nrm, col, 0.24, 0.3, 1.0, 1.06, -0.07, -0.02, [3.2, 3.0, 2.6]); // handle (brass, ×tint)
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('aTint', new THREE.Float32BufferAttribute(Float32Array.from({ length: pos.length / 3 }, (_, k) => (k < frame ? 0 : 1)), 1));
   return g;
 }
 const DOOR_TINT = [[0.27, 0.19, 0.13], [0.20, 0.25, 0.21], [0.16, 0.16, 0.18], [0.38, 0.26, 0.16], [0.30, 0.12, 0.10],
@@ -196,8 +197,20 @@ export async function createDetails(ctx, assetsLoad, shadows) {
   const ironMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.0 });
   const iron = mk(ironBalconyGeometry(THREE), ironMat, 'buildings-iron-balconies');
   const doorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-  const doorF = mk(doorGeometry(THREE, 'frame'), doorMat, 'buildings-door-frames');
-  const doorL = mk(doorGeometry(THREE, 'leaf'), doorMat, 'buildings-doors');
+  doorMat.customProgramCacheKey = () => 'buildings-doors-v2';          // the frame keeps its stone, only the leaf takes the tint: one draw call for both
+  doorMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTint;')
+      .replace('#include <color_vertex>', 'vColor = vec4(1.0);\nvColor.rgb *= color * mix(vec3(1.0), instanceColor.rgb, aTint);');
+  };
+  const doorL = mk(doorGeometry(THREE), doorMat, 'buildings-doors');
+  const plates = createNumbers(THREE), plateOf = new Map();          // index in details -> its plate
+  root.add(plates.mesh);
+  Promise.resolve(assetsLoad(NUMBERS_FILE)).then((b) => {
+    const doors = [];
+    for (let i = 0; i < data.n; i++) if (data.kind[i] === 3) doors.push(i);
+    for (const n of parseNumbers(b)) plateOf.set(doors[n.door], n);
+    last.set(1e9, 0, 0);
+  }).catch((e) => console.warn('[buildings] numbers', e?.message || e));
   ctx.scene.add(root);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), yAxis = new THREE.Vector3(0, 1, 0);
   const colr = new THREE.Color();
@@ -216,6 +229,7 @@ export async function createDetails(ctx, assetsLoad, shadows) {
   function pick(c) {
     const hidden = c.hiddenBuildings, parts = partsById(c.hiddenBuildingParts, false, true), hs = (hidden && hidden.size) || parts;
     for (const k of picks) k.n = 0;
+    plates.clear();
     const r = Math.ceil(RADIUS / CELL);
     const ci = Math.floor(cam.x / CELL), cj = Math.floor(cam.z / CELL);
     for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
@@ -227,6 +241,7 @@ export async function createDetails(ctx, assetsLoad, shadows) {
         const dx = data.x[i] - cam.x, dy = data.y[i] - cam.y, dz = data.z[i] - cam.z;
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d > RADIUS) continue;
+        if (d < SEEN + 15 && plateOf.has(i)) plates.add(data, i, plateOf.get(i));
         const kind = data.kind[i], k = picks[kind], f = kind === 3 ? 1 : Math.min(1, (RADIUS - d) / FADE);
         if (!k || k.n >= MAX_VISIBLE) continue;
         const T = kind === 1 ? AWN : kind === 3 ? DOOR_TINT : BALC_TINT, t = T[data.variant[i] % T.length];
@@ -236,6 +251,7 @@ export async function createDetails(ctx, assetsLoad, shadows) {
         k.n++;
       }
     }
+    plates.done();
   }
   /**
    * (w19) In this order: what may throw a shadow into the finest map (sky/casters.js), in sight or not, then the rest in sight, then what only the
@@ -247,22 +263,20 @@ export async function createDetails(ctx, assetsLoad, shadows) {
     const sun = c.layers?.sky?.sunDir, near = sun ? nearSunLine(sun, cam, MOVE + 1, 6) : () => true;
     const h = Math.tan((c.camera.fov ?? 60) * Math.PI / 360), half = Math.atan(h * Math.hypot(1, c.camera.aspect ?? 1.8)) + TURN + 0.05;   // to the corner of the picture
     for (const k of picks) {
-      const M = k.m, all = k.mesh === doorL ? [doorL, doorF] : [k.mesh], O = k.order;
+      const M = k.m, O = k.order, m = k.mesh;
       let a = 0, b = 0, e = k.n;
       const seen = (x, y, z) => { const u = x - cam.x, v = y - cam.y, w = z - cam.z, d = Math.hypot(u, v, w); return d < 25 || Math.acos(Math.max(-1, Math.min(1, (u * dir.x + v * dir.y + w * dir.z) / d))) < half + Math.asin((MOVE + 6) / d); };
       for (let i = 0; i < k.n; i++) if (near(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])) O[a++] = i;
       b = a;
       for (let i = 0, j = 0; i < k.n; i++) { if (j < a && O[j] === i) { j++; continue; } if (seen(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])) O[b++] = i; else O[--e] = i; }
-      for (const m of all) {
-        const A = m.instanceMatrix.array, C = m.instanceColor.array, white = m === doorF;
-        for (let i = 0; i < k.n; i++) {
-          const o = O[i];
-          for (let q = 0; q < 16; q++) A[i * 16 + q] = M[o * 16 + q];
-          for (let q = 0; q < 3; q++) C[i * 3 + q] = white ? 1 : k.c[o * 3 + q];
-        }
-        m.userData.first = a; m.userData.all = k.n; m.count = b;
-        for (const [at, w] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { at.clearUpdateRanges(); at.addUpdateRange(0, k.n * w); at.needsUpdate = true; }
+      const A = m.instanceMatrix.array, C = m.instanceColor.array;
+      for (let i = 0; i < k.n; i++) {
+        const o = O[i];
+        for (let q = 0; q < 16; q++) A[i * 16 + q] = M[o * 16 + q];
+        for (let q = 0; q < 3; q++) C[i * 3 + q] = k.c[o * 3 + q];
       }
+      m.userData.first = a; m.userData.all = k.n; m.count = b;
+      for (const [at, w] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { at.clearUpdateRanges(); at.addUpdateRange(0, k.n * w); at.needsUpdate = true; }
     }
   }
   function refresh(c) {
@@ -279,7 +293,7 @@ export async function createDetails(ctx, assetsLoad, shadows) {
     update(dt, c) { refresh(c); },
     /** re-pick now (after ctx.hiddenBuildings changed) */
     invalidate() { last.set(1e9, 0, 0); },
-    stats() { return { total: data.n, balconies: balc.userData.all, awnings: awn.userData.all, iron: iron.userData.all, doors: doorL.userData.all }; },
-    dispose() { ctx.scene.remove(root); balc.dispose(); awn.dispose(); iron.dispose(); balcMat.dispose(); awnMat.dispose(); ironMat.dispose(); },
+    stats() { return { total: data.n, balconies: balc.userData.all, awnings: awn.userData.all, iron: iron.userData.all, doors: doorL.userData.all, plates: plates.mesh.count }; },
+    dispose() { ctx.scene.remove(root); balc.dispose(); awn.dispose(); iron.dispose(); doorL.dispose(); plates.dispose(); doorMat.dispose(); balcMat.dispose(); awnMat.dispose(); ironMat.dispose(); },
   };
 }

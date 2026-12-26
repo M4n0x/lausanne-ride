@@ -916,7 +916,8 @@ FOOT_MOUTHS = {(44860515, 0): 488.68,   # Place Chauderon
 SUBWAYS = {44860515, 126785734, 1223205797, 688002505}   # w19: built behind their headwalls (pipeline/subways): open, no recess
 # ... with the street over the mouth: its parapet goes on above the headwall
 RAILED = {5119059}
-PARAPETS = {(23407008, 0)}      # (way, end) the same over a street's tunnel: the ramp of the car park under the Avenue Jules-Gonin (w19, report 95)
+PARAPETS = {(23407008, 0),      # (way, end) the same over a street's tunnel: the ramp of the car park under the Avenue Jules-Gonin (w19, report 95)
+            (23407008, -1), (24976122, -1), (688002505, 0), (648051268, 0)}      # ...and where a path runs over the mouth, on its very edge
 # Walls whose levels no survey shows (built since, a street on a vault, a stair in a cutting): the ground at the foot and at the
 # top, m; one number, or one per point of the line above. None: read there. These lines have their low side on the right
 LEVELS = {

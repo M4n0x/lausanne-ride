@@ -438,6 +438,7 @@ LEFT_OUT = {1016917368, 706343955, 864196555, 1587109091, 1580299421, 1178132385
              340412366,    # stair inside the metro station Bessières, 15 m down on 7 m
              929726153,    # through the 3 m wall over a garage ramp, 3 m from the path above to the foot of a stair (w19)
              921511879,    # 3 m long, over a sheer wall of 3.5 m (laser 2025, w19)
+             1178132384, 1178134691,   # Chemin des Falaises: the stair goes down behind the parapet and under the court (laser 2025), its line lay over the wall, 11 m; the way in to the lift there (w19)
              1299915685}   # through the 4.5 m wall over the Rue du Pré-du-Marché (w19)
 # Stairs under a roof that a hero model draws whole, below the level of the paths beside them (w19, Sentier des Colombes): their line and the
 # height at every point of it, [x, z, y, node]. The ground bends to no way that has heights of its own

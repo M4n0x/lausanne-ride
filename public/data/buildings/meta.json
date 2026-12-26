@@ -4,15 +4,15 @@
  "buildings": 2754,
  "canopies": 100,
  "colliderRings": 4254,
- "triangles": 650304,
+ "triangles": 662249,
  "stats": {
   "soffit_feet_kept": 59,
-  "wall_tris": 321580,
-  "roof_tris": 302121,
-  "flipped_tris": 484881,
+  "wall_tris": 334088,
+  "roof_tris": 302183,
+  "flipped_tris": 497057,
   "buildings_with_collider": 3143,
-  "open_ground_area": 54839.5,
-  "buildings_with_open_ground": 423,
+  "open_ground_area": 54884.7,
+  "buildings_with_open_ground": 424,
   "high_foot_vertices": 2280,
   "passage_wall_tris_changed": 913,
   "gap_cuts_rendered": 102,
@@ -4384,16 +4384,16 @@
  ],
  "mesh": {
   "file": "buildings/buildings.bin.gz",
-  "bytes": 5193835,
-  "rawBytes": 6246044,
+  "bytes": 5275897,
+  "rawBytes": 6342916,
   "chunks": 100,
-  "triangles": 649973,
-  "vertices": 835109
+  "triangles": 661914,
+  "vertices": 850123
  },
  "footprints": {
   "file": "buildings/footprints.bin.gz",
-  "bytes": 387828
+  "bytes": 387874
  },
- "totalBytes": 5581663,
+ "totalBytes": 5663771,
  "colliderPatches": 87
 }

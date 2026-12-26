@@ -1,6 +1,6 @@
 // Walls (stone strips) and fences (posts + rails) following the terrain, triangles grouped by chunk.
 import * as THREE from 'three';
-import { groundStrip } from './format.js';
+import { groundStrip, footOf } from './format.js';
 import { TILE } from './geometry.js';
 
 const CHUNK = 125;
@@ -110,7 +110,7 @@ export function buildFences(fences, ground) {
     b.quad(q, p, s, r, [-n[0], n[1], -n[2]], hex, STEEL);
   };
   for (const f of fences) {
-    const { segments } = groundStrip(f.pts, ground);
+    const { segments } = groundStrip(f.pts, footOf(f, ground));
     segments.forEach(({ ax, az, ya, bx, bz, yb }, i) => {
       const len = Math.hypot(bx - ax, bz - az) || 1;
       const ux = (bx - ax) / len, uz = (bz - az) / len, n = [-uz, 0.6, ux];

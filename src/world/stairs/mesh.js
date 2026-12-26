@@ -156,11 +156,11 @@ export function bar(geo, line, r, c = STEEL, N = 5, tol = 0.004) {
 // (three sides, as wide to the eye as a round one of 2 cm: 3.4 to 3.9 cm)
 const post = (geo, x, z, y0, y1, r = 0.02) => bar(geo, [[x, y0, z], [x, y1, z]], r * 1.13, STEEL, 3);
 
-/** Railing or handrail along stations (x, z, foot y): posts every 1.5 m or so, the rail, and for a guard three bars under it. */
+/** Railing or handrail along stations (x, z, foot y): posts every 1.75 m or so, the rail, and for a guard three bars under it. */
 function rail(geo, line, height, bars, tol = 0.025) {
   bar(geo, line.map((p) => [p[0], p[1] + height, p[2]]), 0.025, STEEL, 4, tol);
   for (let k = 1; k <= bars; k++) bar(geo, line.map((p) => [p[0], p[1] + (height * k) / (bars + 1), p[2]]), 0.009, STEEL, 3, tol);
-  for (const p of spaced(line, 1.6)) post(geo, p[0], p[2], p[1] - 0.05, p[1] + height);
+  for (const p of spaced(line, 1.75)) post(geo, p[0], p[2], p[1] - 0.05, p[1] + height);
 }
 
 /** Points along a line, evenly, about `gap` m apart, both ends included. */
@@ -337,7 +337,7 @@ function handrail(geo, f, side, P, r, guards) {
       if (high) {
         bar(geo, run.map((p) => [p[0], p[1] + HAND, p[2]]), 0.023, STEEL, 4, 0.025);
         const o = run[0].o, l = Math.hypot(o.ox - o.x, o.oz - o.z) || 1, ux = ((o.ox - o.x) / l) * 0.09, uz = ((o.oz - o.z) / l) * 0.09;
-        for (const p of spaced(run, 1.6)) bar(geo, [[p[0], p[1] + HAND - 0.02, p[2]], [p[0] + ux, p[1] + HAND - 0.07, p[2] + uz]], 0.009, STEEL, 3);
+        for (const p of spaced(run, 1.75)) bar(geo, [[p[0], p[1] + HAND - 0.02, p[2]], [p[0] + ux, p[1] + HAND - 0.07, p[2] + uz]], 0.009, STEEL, 3);
       } else rail(geo, run.map((p) => [p[0], p.o.top, p[2]]), HAND - 0.05, 0);
     }
     run = [];

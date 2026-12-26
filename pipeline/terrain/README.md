@@ -392,7 +392,7 @@ The corners beside the parapet of the Quai de Belgique are laid with them, but a
 The survey of 2021 has the street's level under a garage, and the house model has its lid as a roof: a lawn with trees was a block with a flat roof. Where the laser of 2025 calls
 the top "ground" (no roof), it is ground here too. One list for all layers, `tops_places.json`: a place by a point in the house (`whole`: all of it; else the part that is ground), by
 an outline (`poly`; with `deck` the points filed as building count as ground: a car park on a roof, level with the street) or by a point between houses (`free`), with the reason. `tops.py` measures it into `tops.json`: level by level the outline, the heights (like `laser25.json`) and
-the walls round it (line on the step the laser shows, foot and top per point; `drop` = parapet, `r` = railing seen). By hand: `add` (a wall; with `free` it stands on the ground and holds up none, like the panel over a gate: without it the ground behind rose to its top), `foot` (wall, point, height).
+the walls round it (line on the step the laser shows, foot and top per point; `drop` = parapet, `r` = railing seen). By hand: `add` (a wall; with `free` it stands on the ground and holds up none, like the panel over a gate: without it the ground behind rose to its top), `foot` (wall, point, height), `straight` (m: small bends of the outline left out).
 
     LASER=<folder of pts.npy cls.npy off.npy> PREPARED=<pickle of the houses as filed> .venv/bin/python pipeline/terrain/tops.py [name ...]      # 16 s for all
 
@@ -405,6 +405,19 @@ the walls round it (line on the step the laser shows, foot and top per point; `d
 - What lies on them: `pipeline/cover/tops.py` (lawn, paving, beds), `pipeline/trees/tops.py` (trees the measuring took for things on a roof), bays in `roads/street_survey.json`.
 - Left as houses on purpose: roof gardens nobody gets up to that stand under a mapped roof (627, 877 m2), the hospital's, closed inner courts, building pits of 2025.
 - Test: `test/tops.test.js`.
+
+## Where the drawn ground is off the laser (w19, `tools/ground-off-laser.py`)
+
+    .venv/bin/python -W ignore tools/ground-off-laser.py <folder of pts.npy cls.npy> [lines] [--data <data folder>] [--all]      # about 10 s
+
+draws the ground as the game does (`tools/drawn-ground.mjs`), compares every square metre outside houses with the laser of 2025 and lists the places more than 1 m off, the largest first.
+
+- **Made-up ground.** Under a bridge swisstopo fills in points of class 2: a grid of exactly 25 cm, laid between the abutments. They are recognised by that grid and left out. Do not measure from them:
+  under the Pont Chauderon the real points at both edges show the floor, the filled ones hide the wall.
+- What the game draws over the ground (bridges, jetties) or cut into it (stairs, the round stair at the Flon, ways down to the metro) is no error either.
+- `off_laser.json`: places where the game is right, with the reason (building pits and trenches of 2025, roofs filed as ground, the empty pool, a terrace over a drive). Add to it only after a look at the photo and the points.
+- Mended with it: 22 terraces and courts on garages between houses (`tops_places.json`, from `maupas-garages-n` on), the level yard under the Pont Chauderon with the wall of 9 m along its west side
+  (`chauderon-pont` in `laser25.json` and `walls/northwest.py`), and single corners of the grid (`path_levels.json`, `hand`).
 
 ## The ground points of 2025 (w19, `ground25.py`)
 
