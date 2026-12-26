@@ -5,7 +5,7 @@ Ouchy, the Gare and the Flon to the cathedral. Then it lands you on a bike by th
 you can ride anywhere: along the quays, up Avenue d'Ouchy, under the Grand-Pont and up the Escaliers
 du Marché to the old town and the Cathédrale, 156 m above the lake. *Ça monte*: it's uphill.
 
-**Play: https://m4n0x.github.io/ca-monte/** (desktop browser with WebGL 2; best with a keyboard)
+**Play: https://m4n0x.github.io/lausanne-ride/** (desktop browser with WebGL 2; best with a keyboard)
 
 ## Controls
 

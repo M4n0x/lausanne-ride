@@ -4,7 +4,7 @@
   "severity": "blocker",
   "owner": "bike-physics",
   "where": "Cathedral terrace, SW edge: x=46, z=-891 (start 60,-900, heading -2.6)",
-  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=60,-900,-2.6",
+  "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=60,-900,-2.6",
   "problem": "Hold W for 8 s: the bike goes over the terrace edge (525.7 → 518 m) and wedges against the retaining wall at (45.9,-891.6). W, S, A and D no longer free it, and R respawns on the same lower ledge (49.5,518.4,-889.7). In the tries after R the bike never got back up. Straight rides on headings 3.5–4.3 from (55..62,-898..-905) also go over the edge. Should be: a solid parapet; R must return to the terrace. (Menu/dock teleport as an escape was not tried.)",
   "screenshot": [
    "reports/poi-qa/cite/shots/c19-terrace-edge.png",
@@ -19,7 +19,7 @@
   "severity": "major",
   "owner": "buildings",
   "where": "Escaliers du Marché, x=0..13, z=-892..-903 (heading 0.85)",
-  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=0,-892,0.85",
+  "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=0,-892,0.85",
   "problem": "A long terracotta roof (it looks like the stairway's covered roof) lies at walking height along the path. Riding up, the rider sinks into it to the neck, with no collision. Should be: a wooden roof on posts about 2.5 m above the steps.",
   "screenshot": [
    "reports/poi-qa/cite/shots/e17-under-roof.png",
@@ -33,7 +33,7 @@
   "severity": "major",
   "owner": "terrain",
   "where": "Escaliers du Marché, lower flights: x=-2, z=-886",
-  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=-22,-853,0.6",
+  "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=-22,-853,0.6",
   "problem": "Steering along the OSM stair line from the Palud end, the bike stalls in a trough at (-1.9,-885.9), grade +55 %, with W+Shift held for over 5 s (4 of 17 waypoints reached). The step slats sit at odd angles beside the path. This adds a ridability failure to known #3. Escape from that exact spot was not tested.",
   "screenshot": [
    "reports/poi-qa/cite/shots/e14-follow-end.png",
@@ -46,7 +46,7 @@
   "severity": "major",
   "owner": "buildings",
   "where": "Escaliers du Marché, upper passage: x=38..45, z=-931..-935",
-  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=58,-937,-1.73",
+  "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=58,-937,-1.73",
   "problem": "Riding down from the cathedral, a free-standing grey wall slab and a brown roof polygon hang across the stair passage. The bike passes through, and the rider disappears behind the slab in chase view. Should be: an open arch or passage.",
   "screenshot": [
    "reports/poi-qa/cite/shots/e05-top-down.png",
@@ -59,7 +59,7 @@
   "severity": "major",
   "owner": "roads",
   "where": "Place du Tunnel, about x=60..110, z=-1255..-1290",
-  "url": "https://m4n0x.github.io/ca-monte/?cam=62,521.7,-1250,92,512.7,-1272",
+  "url": "https://m4n0x.github.io/lausanne-ride/?cam=62,521.7,-1250,92,512.7,-1272",
   "problem": "The asphalt is broken up by dozens of irregular beige patches where the ground pokes through the road surface. Should be: continuous asphalt.",
   "screenshot": [
    "reports/poi-qa/cite/shots/h15-tunnel-road-patches.png",
@@ -72,7 +72,7 @@
   "severity": "major",
   "owner": "landmarks",
   "where": "Château Saint-Maire, x=138, z=-1175",
-  "url": "https://m4n0x.github.io/ca-monte/?cam=128,538.5,-1128,140,548,-1175",
+  "url": "https://m4n0x.github.io/lausanne-ride/?cam=128,538.5,-1128,140,548,-1175",
   "problem": "The square keep, hip roof and corner turrets are there, but the whole castle is one flat beige: no red-brick upper storey, no machicolations and no windows. A local knows it by the brick top on a stone base. Large dark recessed rectangles on the west annex read as garage doors.",
   "screenshot": [
    "reports/poi-qa/cite/shots/h16-chateau-street-south.png",
@@ -87,7 +87,7 @@
   "severity": "minor",
   "owner": "ground-imagery",
   "where": "Place du Château, around x=150, z=-1140",
-  "url": "https://m4n0x.github.io/ca-monte/?cam=200,590,-1100,138,535,-1175",
+  "url": "https://m4n0x.github.io/lausanne-ride/?cam=200,590,-1100,138,535,-1175",
   "problem": "Parked cars from the aerial photo are painted flat on the square, around the dock and under the road ribbons. Should be: plain paving.",
   "screenshot": [
    "reports/poi-qa/cite/shots/h06-aerial-se.png",
@@ -100,7 +100,7 @@
   "severity": "polish",
   "owner": "hud",
   "where": "Seen from the Escaliers top (x=40, z=-934) and in static views around the cathedral",
-  "url": "https://m4n0x.github.io/ca-monte/?cam=150,528,-915,110,534,-925",
+  "url": "https://m4n0x.github.io/lausanne-ride/?cam=150,528,-915,110,534,-925",
   "problem": "Landmark labels draw through walls and roofs (e.g. \"Tour Bel-Air\" over the stair passage; \"Palais de Rumine\" on a blank cathedral wall).",
   "screenshot": [
    "reports/poi-qa/cite/shots/e05-top-down.png",
@@ -113,7 +113,7 @@
   "severity": "polish",
   "owner": "hud",
   "where": "Anywhere, press C (seen at 111,-912)",
-  "url": "https://m4n0x.github.io/ca-monte/?skipIntro&spawn=125.2,-910.4,-1.421",
+  "url": "https://m4n0x.github.io/lausanne-ride/?skipIntro&spawn=125.2,-910.4,-1.421",
   "problem": "The camera toast is in French (\"Caméra : première personne\") while the rest of the HUD is in English.",
   "screenshot": [
    "reports/poi-qa/cite/shots/c03-approach-east-fp.png"
