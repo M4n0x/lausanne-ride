@@ -85,8 +85,37 @@ async function decodeBuildings(THREE, assets, m) {
   return g;
 }
 
-function setupTexture(THREE, ctx, t) {
-  t.colorSpace = THREE.SRGBColorSpace;
+/** Alps Giga-Panorama 3D projection mesh: 8-byte vertices (i16 x/xyScale, i16 z/xyScale, u16 y/hScale, u16 pad). */
+async function decodeAlpsMesh(THREE, assets, m) {
+  const buf = new Uint8Array(await assets.loadBinary(`horizon/${m.file}`));
+  await MeshoptDecoder.ready;
+  const vb = new Uint8Array(m.vertexCount * 8);
+  MeshoptDecoder.decodeVertexBuffer(vb, m.vertexCount, 8, buf.subarray(0, m.vertexBytes));
+  const ib = new Uint32Array(m.indexCount);
+  MeshoptDecoder.decodeIndexBuffer(new Uint8Array(ib.buffer), m.indexCount, 4, buf.subarray(m.vertexBytes, m.vertexBytes + m.indexBytes));
+  const dv = new DataView(vb.buffer);
+  const pos = new Float32Array(m.vertexCount * 3);
+  let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity, zMin = Infinity, zMax = -Infinity;
+  for (let v = 0, o = 0; v < m.vertexCount; v++, o += 8) {
+    const x = dv.getInt16(o, true) * m.xyScale;
+    const z = dv.getInt16(o + 2, true) * m.xyScale;
+    const y = m.hOff + dv.getUint16(o + 4, true) * m.hScale;
+    pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
+    if (x < xMin) xMin = x; if (x > xMax) xMax = x;
+    if (y < yMin) yMin = y; if (y > yMax) yMax = y;
+    if (z < zMin) zMin = z; if (z > zMax) zMax = z;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(new THREE.BufferAttribute(ib, 1));
+  g.boundingBox = new THREE.Box3(new THREE.Vector3(xMin, yMin, zMin), new THREE.Vector3(xMax, yMax, zMax));
+  g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+  return g;
+}
+
+function setupTexture(THREE, ctx, t, { srgb = true, clamp = false } = {}) {
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  if (clamp) { t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping; }
   t.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy());
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -94,11 +123,11 @@ function setupTexture(THREE, ctx, t) {
 }
 
 /** Texture decoded off the main thread (ImageBitmap, pre-flipped like TextureLoader's flipY). */
-async function loadTexture(THREE, ctx, rel, priority = 'low') {
+async function loadTexture(THREE, ctx, rel, priority = 'low', opts = {}) {
   const url = ctx.assets.dataUrl ? ctx.assets.dataUrl(rel) : `data/${rel}`;
   if (typeof createImageBitmap !== 'function') {
     return new Promise((resolve, reject) => {
-      new THREE.TextureLoader().load(url, (t) => resolve(setupTexture(THREE, ctx, t)), undefined, reject);
+      new THREE.TextureLoader().load(url, (t) => resolve(setupTexture(THREE, ctx, t, opts)), undefined, reject);
     });
   }
   const res = await fetch(url, { priority });
@@ -107,7 +136,7 @@ async function loadTexture(THREE, ctx, rel, priority = 'low') {
   const t = new THREE.Texture(bmp);
   t.flipY = false; // already flipped
   t.needsUpdate = true;
-  return setupTexture(THREE, ctx, t);
+  return setupTexture(THREE, ctx, t, opts);
 }
 
 /** 1×1 placeholder (sRGB colour). */
@@ -122,7 +151,10 @@ function solidTexture(THREE, rgb) {
 async function warm(ctx, obj) {
   const { renderer, camera, scene } = ctx;
   const maps = [];
-  obj.traverse?.((o) => { if (o.material?.map) maps.push(o.material.map); });
+  obj.traverse?.((o) => {
+    if (o.material?.map) maps.push(o.material.map);
+    if (o.material?.uniforms?.uPano?.value) maps.push(o.material.uniforms.uPano.value);
+  });
   for (const t of maps) await uploadTexture(renderer, t);
   try { await renderer.compileAsync?.(obj, camera, scene); } catch { /* compiled on first render instead */ }
 }
@@ -162,7 +194,7 @@ export default {
 
     // Shared uniforms: grading like the core terrain, haze colour follows the sky's fog.
     const shared = {
-      uSat: { value: 0.86 }, uContrast: { value: 0.9 }, uPivot: { value: 0.16 },
+      uSat: { value: 0.92 }, uContrast: { value: 0.95 }, uPivot: { value: 0.16 },
       uHazeColor: { value: new THREE.Color(DEFAULT_HAZE) },
       uHazeDist: { value: 30000 },     // aerial perspective e-folding distance (m)
       uHazeHeight: { value: 3000 },    // haze thins with altitude (scale height, m), half-weighted
@@ -175,6 +207,11 @@ export default {
       uRingHalf: { value: (R.res * (R.n - 1)) / 2 },
       uFarMap: { value: null },
       uEarthK: { value: EARTH_K },
+      uAlpsReady: { value: 0.0 },
+      uAlpsFade: { value: 1.0 },
+      uAlpsTime: { value: 0.0 },
+      uAlpsAzMin: { value: meta.alps?.azMin ?? 94.0 },
+      uAlpsAzMax: { value: meta.alps?.azMax ?? 246.0 },
     };
     const nR = R.tex.kx.length, nF = F.tex.k.length;
 
@@ -214,9 +251,41 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
     function patch(material, kind) {
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, shared);
+        const farSinkVert = kind === 'far'
+          ? `
+uniform float uAlpsReady, uAlpsFade, uAlpsAzMin, uAlpsAzMax;
+varying vec3 vHzWorld;
+varying vec3 vHzNormal;`
+          : `
+varying vec3 vHzWorld;
+varying vec3 vHzNormal;`;
+        const farSinkProj = kind === 'far'
+          ? `
+{
+  // Once the 2-layer Cycles Alps Giga-Panorama is warmed, cleanly tuck far.bin.gz vertices inside
+  // the Alpine interior below lake level so old 64 m peaks never poke through or z-fight (zero discard!).
+  float wAlps = uAlpsReady * uAlpsFade;
+  if (wAlps > 0.001 && transformed.y > 350.0) {
+    float r = length(transformed.xz);
+    float az = degrees(atan(transformed.x, -transformed.z));
+    if (az < 0.0) az += 360.0;
+    float inAz = smoothstep(uAlpsAzMin + 1.8, uAlpsAzMin + 3.8, az) * (1.0 - smoothstep(uAlpsAzMax - 3.8, uAlpsAzMax - 1.8, az));
+    float inFront = smoothstep(9600.0, 10800.0, transformed.z) * smoothstep(10600.0, 12000.0, r);
+    float inBack = smoothstep(17800.0, 19400.0, r) * (1.0 - step(transformed.z, 4800.0) * step(transformed.x, 19200.0));
+    float mask = inAz * max(inFront, inBack) * wAlps;
+    transformed.y = mix(transformed.y, 325.0, mask);
+  }
+}
+#include <project_vertex>
+vHzWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vHzNormal = normal;`
+          : `
+#include <project_vertex>
+vHzWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vHzNormal = normal;`;
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vHzWorld;\nvarying vec3 vHzNormal;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvHzWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvHzNormal = normal;');
+          .replace('#include <common>', `#include <common>\n${farSinkVert}`)
+          .replace('#include <project_vertex>', farSinkProj);
         const sample = kind === 'ring'
           ? `
   vec2 ruv = vec2(hzWarpR(vHzWorld.x, uRingKx, uRingKp, uRingSize), 1.0 - hzWarpR(vHzWorld.z, uRingKz, uRingKp, uRingSize));
@@ -240,7 +309,163 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
         // Aerial perspective comes from the standard fog chunks (the sky layer's physically based haze,
         // ctx.atmosphere), exactly like every other material — no horizon-specific haze any more.
       };
-      material.customProgramCacheKey = () => `horizon-${kind}-v3`;
+      material.customProgramCacheKey = () => `horizon-${kind}-v4`;
+    }
+
+    /** Camera-projected cylindrical Giga-Panorama material (Blender Cycles pre-haze linear HDR + live Hillaire skyAerial). */
+    function makeAlpsMaterial(tex, A) {
+      const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+        uPano: { value: tex },
+        uOrigin: { value: new THREE.Vector3(...A.origin) },
+        uAzMin: { value: A.azMin },
+        uAzMax: { value: A.azMax },
+        uElMin: { value: A.elMin },
+        uElMax: { value: A.elMax },
+        uHdrScale: { value: A.hdrScale },
+        uAlpsFade: shared.uAlpsFade,
+        uAlpsTime: shared.uAlpsTime,
+        uSunDir: shared.uSunDir,
+      }]);
+      return new THREE.ShaderMaterial({
+        name: 'horizon:alps-pano',
+        uniforms,
+        fog: true,
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        side: THREE.FrontSide,
+        vertexShader: /* glsl */`
+varying vec3 vAlpsWorld;
+#include <fog_pars_vertex>
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vAlpsWorld = wp.xyz;
+  vec4 mvPosition = viewMatrix * wp;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+        fragmentShader: /* glsl */`
+uniform sampler2D uPano;
+uniform vec3 uOrigin, uSunDir;
+uniform float uAzMin, uAzMax, uElMin, uElMax, uHdrScale, uAlpsFade, uAlpsTime;
+varying vec3 vAlpsWorld;
+#include <fog_pars_fragment>
+${NOISE_GLSL}
+void main() {
+  vec3 d = vAlpsWorld - uOrigin;
+  float az = degrees(atan(d.x, -d.z));
+  if (az < 0.0) az += 360.0;
+  float el = degrees(atan(d.y, max(length(d.xz), 1.0)));
+  vec2 puv = vec2((az - uAzMin) / (uAzMax - uAzMin), (el - uElMin) / (uElMax - uElMin));
+  if (puv.x < 0.0 || puv.x > 1.0 || puv.y < 0.0 || puv.y > 1.0) discard;
+  vec4 s = texture2D(uPano, puv);
+  // Smooth 3-deg feather into horizon:far at the east/west edges of the 152-deg Alpine arc
+  float edge = smoothstep(uAzMin, uAzMin + 3.0, az) * (1.0 - smoothstep(uAzMax - 3.0, uAzMax, az));
+  float a = s.a * edge * uAlpsFade;
+  if (a < 0.015) discard;
+  // Decode pre-haze linear HDR radiance from Blender Cycles
+  vec3 lin = pow(s.rgb, vec3(2.2)) * uHdrScale;
+  // Subtle slow-drifting dappled cloud shadows across the distant Alpine slopes
+  vec2 cPos = vAlpsWorld.xz - uSunDir.xz / max(uSunDir.y, 0.22) * max(2500.0 - vAlpsWorld.y, 0.0);
+  vec2 cUv = cPos * 0.00018 + vec2(uAlpsTime * 0.0022, uAlpsTime * 0.0007);
+  float cm = hzNoise(cUv) * 0.65 + hzNoise(cUv * 2.3 + vec2(4.1, 7.3)) * 0.35;
+  lin *= 1.0 - 0.16 * smoothstep(0.54, 0.78, cm);
+  gl_FragColor = vec4(lin, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`,
+      });
+    }
+
+    /** Soft wispy summit-hugging cloud ribbon kissing the 1900-2750 m Chablais/Valais peaks. */
+    function buildSummitClouds(A) {
+      const segs = 80;
+      const az0 = (Math.max(A.azMin + 10, 106) * Math.PI) / 180;
+      const az1 = (Math.min(A.azMax - 20, 224) * Math.PI) / 180;
+      const rad = 22800;
+      const drop = rad * rad * EARTH_K;
+      const y0 = 1860 - drop, y1 = 2820 - drop;
+      const pos = new Float32Array((segs + 1) * 6);
+      const uvs = new Float32Array((segs + 1) * 4);
+      const idx = new Uint16Array(segs * 6);
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const az = az0 + (az1 - az0) * t;
+        const x = Math.sin(az) * rad, z = -Math.cos(az) * rad;
+        pos[i * 6] = x; pos[i * 6 + 1] = y0; pos[i * 6 + 2] = z;
+        pos[i * 6 + 3] = x; pos[i * 6 + 4] = y1; pos[i * 6 + 5] = z;
+        uvs[i * 4] = t; uvs[i * 4 + 1] = 0;
+        uvs[i * 4 + 2] = t; uvs[i * 4 + 3] = 1;
+        if (i < segs) {
+          const k = i * 2, o = i * 6;
+          idx[o] = k; idx[o + 1] = k + 2; idx[o + 2] = k + 1;
+          idx[o + 3] = k + 1; idx[o + 4] = k + 2; idx[o + 5] = k + 3;
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+      const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+        uTime: shared.uAlpsTime,
+        uFade: shared.uAlpsFade,
+        uSunCol: shared.uSunCol,
+      }]);
+      const mat = new THREE.ShaderMaterial({
+        name: 'horizon:alps-clouds',
+        uniforms,
+        fog: true,
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        side: THREE.DoubleSide,
+        vertexShader: /* glsl */`
+varying vec2 vUv;
+#include <fog_pars_vertex>
+void main() {
+  vUv = uv;
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+        fragmentShader: /* glsl */`
+uniform float uTime, uFade;
+uniform vec3 uSunCol;
+varying vec2 vUv;
+#include <fog_pars_fragment>
+${NOISE_GLSL}
+float alpsFbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) { s += a * hzNoise(p); p = p * 2.07 + vec2(9.3, 14.7); a *= 0.5; }
+  return s;
+}
+void main() {
+  float drift = uTime * 0.0045;
+  float w1 = alpsFbm(vec2(vUv.x * 13.0 + drift, vUv.y * 2.5));
+  float w2 = alpsFbm(vec2(vUv.x * 29.0 - drift * 0.7, vUv.y * 5.2 + 2.1));
+  float shape = smoothstep(0.42, 0.76, w1 * 0.72 + w2 * 0.28);
+  float vMask = smoothstep(0.0, 0.34, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));
+  float hMask = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
+  float a = shape * vMask * hMask * 0.42 * uFade;
+  if (a < 0.008) discard;
+  float lit = smoothstep(0.18, 0.80, vUv.y * 0.75 + w2 * 0.35);
+  // Warm golden-hour sunlit cloud crests, cool blue-grey shaded bellies (linear HDR)
+  vec3 col = mix(vec3(0.32, 0.42, 0.62), uSunCol * 1.15 + vec3(0.25, 0.32, 0.48), lit);
+  gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`,
+      });
+      const m = new THREE.Mesh(g, mat);
+      m.name = 'horizon:alps-clouds';
+      m.matrixAutoUpdate = false;
+      m.renderOrder = -3;
+      m.userData.onePass = true;
+      return m;
     }
 
     // ------------------------------------------------------------------ ring mesh (awaited) + placeholder colour
@@ -264,10 +489,13 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
     shared.uFarMap.value = placeholder;
     timings.ring = Math.round(performance.now() - t0);
 
-    // ------------------------------------------------------------------ deferred: ring texture, far backdrop, blocks
+    // ------------------------------------------------------------------ deferred: ring texture, far backdrop, blocks, Alps
     let ringTex = null;
     let far = null;
     let blocks = null; // low-poly building blocks in the ring
+    let alpsBack = null;
+    let alpsFront = null;
+    let alpsClouds = null;
     let disposed = false;
     let startDeferred;
     const started = new Promise((r) => { startDeferred = r; });
@@ -345,7 +573,53 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
       console.error('[horizon] far backdrop failed', err);
       report(`horizon far: ${err.message}`);
     });
-    const ready = Promise.all([primary, farReady]).then(() => { timings.all = Math.round(performance.now() - t0); });
+    const alpsReady = primary.then(async () => {
+      const A = meta.alps;
+      if (!A) return;
+      const [bGeo, fGeo, bTex, fTex] = await Promise.all([
+        decodeAlpsMesh(THREE, assets, A.back),
+        decodeAlpsMesh(THREE, assets, A.front),
+        loadTexture(THREE, ctx, `horizon/${A.back.texture}`, 'low', { srgb: false, clamp: true }),
+        loadTexture(THREE, ctx, `horizon/${A.front.texture}`, 'low', { srgb: false, clamp: true }),
+      ]);
+      if (disposed) {
+        bGeo.dispose(); fGeo.dispose();
+        bTex.image?.close?.(); bTex.dispose();
+        fTex.image?.close?.(); fTex.dispose();
+        return;
+      }
+      const bMat = makeAlpsMaterial(bTex, A);
+      const fMat = makeAlpsMaterial(fTex, A);
+      const bMesh = await around(bGeo, bMat, 'horizon:alps-back');
+      const fMesh = await around(fGeo, fMat, 'horizon:alps-front');
+      bMesh.renderOrder = -5; // after clouds:dome (-10), before alps-front (-4) and water:surface (-1)
+      fMesh.renderOrder = -4;
+      bMesh.updateMatrixWorld(true);
+      fMesh.updateMatrixWorld(true);
+      const cMesh = buildSummitClouds(A);
+      cMesh.updateMatrixWorld(true);
+      await warm(ctx, bMesh);
+      await warm(ctx, fMesh);
+      await warm(ctx, cMesh);
+      if (disposed) {
+        bGeo.dispose(); bMat.dispose(); bTex.dispose();
+        fGeo.dispose(); fMat.dispose(); fTex.dispose();
+        cMesh.geometry.dispose(); cMesh.material.dispose();
+        return;
+      }
+      alpsBack = bMesh;
+      alpsFront = fMesh;
+      alpsClouds = cMesh;
+      root.add(alpsBack);
+      root.add(alpsFront);
+      root.add(alpsClouds);
+      shared.uAlpsReady.value = 1.0;
+      timings.alps = Math.round(performance.now() - t0);
+    }).catch((err) => {
+      console.error('[horizon] alps Giga-Panorama failed', err);
+      report(`horizon alps: ${err.message}`);
+    });
+    const ready = Promise.all([primary, farReady, alpsReady]).then(() => { timings.all = Math.round(performance.now() - t0); });
 
     // Start after the first frame has been rendered (2nd update) — or when loadRest() is called.
     let updates = 0;
@@ -357,16 +631,23 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
       root,
       ring,
       get far() { return far; },
+      get alps() { return alpsFront ? { front: alpsFront, back: alpsBack, clouds: alpsClouds } : null; },
       get ringTexture() { return ringTex; },
       farReady,
+      alpsReady,
       primary,
       ready,
       timings,
       uniforms: shared,
       /** Start the deferred downloads now (normally: after the first rendered frame). */
       loadRest: kick,
-      update() {
+      update(dt) {
         if (++updates === 2) kick();
+        shared.uAlpsTime.value += dt || 0;
+        // Cylindrical projection stays exact for all riding & flyover altitudes (y < 820 m);
+        // fade smoothly back to horizon:far only if a debug camera rises very high overhead.
+        const cy = ctx.camera?.position?.y ?? 450;
+        shared.uAlpsFade.value = cy <= 820 ? 1.0 : Math.max(0.0, 1.0 - (cy - 820) / 260);
         // follow the sky's fog/background colour
         const f = scene.fog;
         if (f && f.color) shared.uHazeColor.value.copy(f.color);
@@ -382,7 +663,8 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
       },
       stats() {
         const tris = (m) => (m ? m.geometry.index.count / 3 : 0);
-        return { drawCalls: [ring, far, blocks].filter(Boolean).length, triangles: tris(ring) + tris(far) + tris(blocks) };
+        const meshes = [ring, far, blocks, alpsBack, alpsFront, alpsClouds].filter(Boolean);
+        return { drawCalls: meshes.length, triangles: meshes.reduce((n, m) => n + tris(m), 0) };
       },
       dispose() {
         disposed = true;
@@ -390,6 +672,10 @@ vec3 hzAlpine(vec3 c, vec3 p, vec3 n) {
         ringGeo.dispose(); ringMat.dispose(); placeholder.dispose(); ringTex?.dispose();
         if (far) { far.geometry.dispose(); const m = far.material; m.map?.dispose(); m.dispose(); }
         if (blocks) { blocks.geometry.dispose(); blocks.material.dispose(); }
+        for (const m of [alpsBack, alpsFront]) {
+          if (m) { m.geometry.dispose(); m.material.uniforms?.uPano?.value?.dispose(); m.material.dispose(); }
+        }
+        if (alpsClouds) { alpsClouds.geometry.dispose(); alpsClouds.material.dispose(); }
       },
     };
   },

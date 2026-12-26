@@ -1,0 +1,35 @@
+[
+  {
+    "name": "alps-from-ouchy",
+    "cam": [-400, 376, 830, -300, 700, 9000],
+    "eval": "window.__game.ctx.layers.horizon.ready",
+    "wait": 3000
+  },
+  {
+    "name": "alps-from-ouchy-se",
+    "cam": [-400, 379, 830, 8000, 1100, 17500],
+    "wait": 1500
+  },
+  {
+    "name": "alps-telephoto-city",
+    "cam": [-29, 535, -420, 9600, 1280, 17800],
+    "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=18;c.updateProjectionMatrix();})()",
+    "wait": 1500
+  },
+  {
+    "name": "north-to-alps",
+    "cam": [0, 720, -1450, 100, 420, 1200],
+    "eval": "(()=>{const c=window.__game.ctx.camera;c.fov=60;c.updateProjectionMatrix();})()",
+    "wait": 1500
+  },
+  {
+    "name": "seam-east-lavaux",
+    "cam": [-200, 420, 600, 22000, 1200, 10000],
+    "wait": 1500
+  },
+  {
+    "name": "seam-west-evian",
+    "cam": [-600, 400, 800, -14000, 900, 18000],
+    "wait": 1500
+  }
+]

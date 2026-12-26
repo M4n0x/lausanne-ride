@@ -71,7 +71,9 @@
   "swissALTI3D 2 m (ring terrain) © swisstopo",
   "SWISSIMAGE (ring imagery, WMTS 2.5 m) © swisstopo",
   "Terrain Tiles on AWS (terrarium; SRTM, EU-DEM, … ) — far terrain",
-  "Sentinel-2 cloudless 2016 by EOX IT Services GmbH (CC BY 4.0; contains modified Copernicus Sentinel data 2016) — far imagery"
+  "Sentinel-2 cloudless 2016 by EOX IT Services GmbH (CC BY 4.0; contains modified Copernicus Sentinel data 2016) — far imagery",
+  "IGN France (RGE ALTI, MNS, BD ORTHO — Licence Ouverte Etalab 2.0) — Chablais Alps",
+  "swissSURFACE3D Raster © swisstopo — Alpine forest canopy"
  ],
  "buildings": {
   "file": "buildings.bin.gz",
@@ -83,5 +85,41 @@
   "xyScale": 0.25,
   "hOff": 300,
   "hScale": 0.05
+ },
+ "alps": {
+  "origin": [
+   0,
+   460,
+   0
+  ],
+  "azMin": 94,
+  "azMax": 246,
+  "elMin": -2,
+  "elMax": 7.5,
+  "rMin": 10200,
+  "rSplit": 18600,
+  "hdrScale": 2,
+  "front": {
+   "file": "alps_front.bin.gz",
+   "vertexCount": 6241,
+   "indexCount": 36354,
+   "vertexBytes": 21509,
+   "indexBytes": 12406,
+   "xyScale": 2,
+   "hOff": 0,
+   "hScale": 0.1,
+   "texture": "alps_front.webp"
+  },
+  "back": {
+   "file": "alps_back.bin.gz",
+   "vertexCount": 20269,
+   "indexCount": 119193,
+   "vertexBytes": 78059,
+   "indexBytes": 40430,
+   "xyScale": 2,
+   "hOff": 0,
+   "hScale": 0.1,
+   "texture": "alps_back.webp"
+  }
  }
 }

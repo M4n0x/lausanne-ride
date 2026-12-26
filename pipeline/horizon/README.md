@@ -9,6 +9,7 @@ Everything beyond the playable core, render-only (no colliders). Runtime: `src/w
 | ring building blocks | ring, centroid outside the core | Overture Maps buildings | `buildings.bin.gz` (≈10 k boxes) |
 | far backdrop terrain | x,z ∈ [−65536, 65536] | AWS Terrain Tiles (terrarium PNG, zoom 11 ≈ 52 m) → 64 m grid, RTIN | `far.bin.gz` |
 | far backdrop imagery | same | Sentinel-2 cloudless 2016 (EOX), zoom 11 + zoom 12 inside ±24 km | `far.webp` 2048², 32 m/px inside ±16 km |
+| Alps Giga-Panorama (front + back) | az 94°–246°, r 10.2–65 km across Lac Léman | IGN France RGE ALTI + MNS DSM + BD ORTHO (Lambert-93) + swisstopo swissALTI3D + swissSURFACE3D + SWISSIMAGE, Blender Cycles 3D conifer forest + stratified cliffs | `alps_{front,back}.bin.gz` + `alps_{front,back}.webp` (8192×640 × 2, ~445 KB total) |
 
 ## Regenerate (from the project root)
 
@@ -27,6 +28,12 @@ Everything beyond the playable core, render-only (no colliders). Runtime: `src/w
 
 # 4. meshes (~2 s): public/data/horizon/{ring,far,buildings}.bin.gz + horizon.json
 node pipeline/horizon/build_mesh.mjs        # env: FAR_K, RING_K (error per metre of distance), TRI_BUDGET
+
+# 5. hyper-realistic 2-layer Alps Giga-Panorama (~70 s total with Blender Cycles Metal GPU):
+.venv/bin/python -I pipeline/horizon/alps_fetch_bake.py
+/Applications/Blender.app/Contents/MacOS/Blender -b --python pipeline/horizon/alps_render_cycles.py
+.venv/bin/python -I pipeline/horizon/alps_encode.py
+node pipeline/horizon/build_alps_mesh.mjs
 ```
 
 ## How it fits together
@@ -63,3 +70,5 @@ node pipeline/horizon/build_mesh.mjs        # env: FAR_K, RING_K (error per metr
 - Sentinel-2 cloudless 2016 — https://s2maps.eu by EOX IT Services GmbH (contains modified Copernicus
   Sentinel data 2016), CC BY 4.0
 - Overture Maps Foundation — buildings (CDLA-Permissive-2.0; ODbL where derived from OpenStreetMap)
+- IGN France (Géoplateforme `data.geopf.fr`) — RGE ALTI, MNS, BD ORTHO (Licence Ouverte Etalab 2.0)
+- © swisstopo — swissSURFACE3D Raster (Alpine forest canopy)
