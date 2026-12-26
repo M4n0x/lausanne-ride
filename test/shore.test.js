@@ -8,7 +8,7 @@ import { loadWaterMask } from '../src/world/water/mask.js';
 import assets from '../src/core/assets.js';
 import { STEP_UP, pointInRing } from '../src/physics/collision.js';
 import { createBikeState, stepBike, STEP } from '../src/physics/bike-physics.js';
-import { deckFrame, deckSteps, copingPoints, stones, basinRing, basinCurve, basinOutline, pairs, parapets, atParapet } from '../src/world/shore/layout.js';
+import { deckFrame, deckSteps, copingPoints, stones, basinRing, basinCurve, basinOutline, pairs, parapets, atParapet, away, drawn } from '../src/world/shore/layout.js';
 import { parseProps } from '../src/world/props/format.js';
 import { buildAll } from '../src/world/shore/geometry.js';
 import { bend, jetArrays, REFRACTION } from '../src/world/water/pool.js';
@@ -230,6 +230,26 @@ test('shore geometry: finite, within the budget', () => {
 });
 
 const outline = basinOutline(data.basin, 0.3), inBasin = (x, z, ring = outline) => pointInRing(x, z, ring.flat());
+test('whoever stands in the middle of the harbour sees it: the pedal boats beside the start, the jetties, the coping', () => {
+  const START = { x: -402, y: LAKE + 3, z: 806 }, sphere = (pos) => { // the ball round a mesh, as three does it: the middle of its box
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
+    const [x, y, z] = lo.map((v, k) => (v + hi[k]) / 2); let r = 0; for (let i = 0; i < pos.length; i += 3) r = Math.max(r, Math.hypot(pos[i] - x, pos[i + 1] - y, pos[i + 2] - z));
+    return { center: { x, y, z }, radius: r };
+  };
+  assert.ok(data.pedalos.filter(([x, z]) => Math.hypot(x - START.x, z - START.z) < 40).length > 15, 'the pedal boats lie beside the start');
+  let within = 0;
+  for (const g of buildAll(data, ground)) for (const [mat, p] of g ? Object.entries(g.kit.parts) : []) {
+    if (!p.pos.length) continue;
+    const s = sphere(p.pos), item = { reach: 900, ...g };
+    if (g.name === 'harbour') { const d = away(START, s); assert.ok(drawn(d, item), `${g.name}:${mat} from the start (${d.toFixed(0)} m)`); if (d < 0) within++; }
+    if (!g.at) assert.ok(drawn(away(s.center, s), item), `${g.name}:${mat} from its middle`);
+  }
+  assert.ok(within > 0, 'the start is in the midst of it');
+  // the Olympic Museum's fountain stands there twice: from anywhere one of the two is drawn, in its middle the close one
+  const [near, far] = ['fountain-olympic', 'fountain-olympic-far'].map((n) => [...buildAll(data, ground)].find((g) => g?.name === n));
+  for (const d of [0, 5, near.reach - 0.1, near.reach, 300, far.reach - 1]) assert.deepEqual([drawn(d, near), drawn(d, far)], [d < near.reach, d >= near.reach], `${d} m`);
+});
+
 test('the long basin is cut out of the ground: nothing of it comes through the water, and behind the steps it goes on level with them', () => {
   const water = LAKE + data.basin.water, W = data.basin.tread * data.basin.treads, C = basinCurve(data.basin, LAKE), { pits, cols, x0, z0, res } = hf;
   let cells = 0, wet = 0;

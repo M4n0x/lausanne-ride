@@ -7,7 +7,7 @@ import { pbrMaps } from '../../core/pbr.js';
 import { run, slice } from '../../core/slice.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { castFirst, nearSunLine, orderCells } from '../sky/casters.js';
-import { SHORE_FILE, splashes, stones } from './layout.js';
+import { SHORE_FILE, away, drawn, splashes, stones } from './layout.js';
 import { MATS, buildAll, blockGeometry } from './geometry.js';
 import { RUN, TILE, grooveTexture } from './olympic.js';
 import { poolMaterial, jetMesh, poolTick } from '../water/pool.js';
@@ -188,9 +188,9 @@ export default {
         const c = ctx.camera.position;
         const on = !!ctx.quality?.shadows;
         if (mats?.curtain) mats.curtain.map.offset.y = mats.curtain.normalMap.offset.y = (ctx.time * RUN / TILE) % 1;
-        for (const { mesh, reach, cast, at, from } of items) {
-          const s = mesh.geometry.boundingSphere, d = at ? Math.hypot(c.x - at[0], c.z - at[1]) : Math.hypot(c.x - s.center.x, c.y - s.center.y, c.z - s.center.z) - s.radius;
-          mesh.visible = d < reach && !(d < from);
+        for (const item of items) {
+          const { mesh, cast, at } = item, d = away(c, mesh.geometry.boundingSphere, at);
+          mesh.visible = drawn(d, item);
           mesh.castShadow = on && cast && d < 250;
         }
         if (block) arrange();

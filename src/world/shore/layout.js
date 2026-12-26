@@ -7,6 +7,11 @@ export const SHORE_FILE = 'shore/shore.json';
 export const LIP = 0.025;        // m: coping over the paving
 const RISE = 0.4;                // m: ... and at most this much where the 2 m grid is higher than the measured edge
 
+/** How far (m) the point c is from a mesh: from the edge of the ball round it (below 0: c is in the midst of it), or from its place `at`. */
+export const away = (c, ball, at = null) => (at ? Math.hypot(c.x - at[0], c.z - at[1]) : Math.hypot(c.x - ball.center.x, c.y - ball.center.y, c.z - ball.center.z) - ball.radius);
+/** Is a mesh drawn from `d` m away? `reach`: not from farther; `from`: not from nearer (there a finer one stands in its place). */
+export const drawn = (d, { reach, from = 0 }) => d < reach && (!from || d >= from);
+
 /** Frame of a deck: length L, unit axis t (a → b), n to its right, P(u, v) → [x, z], y(u) absolute. */
 export function deckFrame(d, lake) {
   const dx = d.b[0] - d.a[0], dz = d.b[1] - d.a[1], L = Math.hypot(dx, dz), t = [dx / L, dz / L], n = [-t[1], t[0]];
