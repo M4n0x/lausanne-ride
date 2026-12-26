@@ -86,8 +86,8 @@ const set = (o) => page.evaluate((c) => window.__game.ctx.layers.noelie.set(c), 
 await page.keyboard.press('KeyT'); await until((x) => /^hint-/.test(x.playing) && x.caption);
 await expect('T: arrow, distance and name', { target: /./, way: /\d.k?m$/, story: false, words: true, name: /./ }); await shot('ask'); await quiet();
 await page.waitForTimeout(400); await expect('the arrow stays', { target: /./, way: /m$/, words: false, name: '' });
-await page.waitForTimeout(10500); // quiet for a hint, too short for small talk
 await page.evaluate(() => window.__game.teleport(-30.1, -582.2, 1.75)); // Place Saint-François: the post behind the church is on the left
+await page.waitForTimeout(10500); // quiet for a hint, too short for small talk (here, not before: after 20 s on one spot she says something about it)
 await page.keyboard.down('KeyW'); await until((x) => x.playing === 'hint-left' && x.caption); await page.keyboard.up('KeyW');
 await page.waitForTimeout(300); await expect('a hint keeps the name to itself', { target: 'saint-francois', way: /m$/, story: false, words: true, name: '' }); await shot('hint');
 const longest = await page.evaluate(async (l) => Object.values(await (await fetch(`data/noelie/${l}.json`)).json()).flatMap((v) => v.c.map((c) => c[1])).sort((a, b) => b.length - a.length)[0], lang);
@@ -115,8 +115,8 @@ for (const how of ['window', 'tab']) { // another window in front, then another 
     await sleep(3000);
     const later = n.stats().sound, same = n.stats().playing === id && document.querySelector('.noelie p').textContent === words;
     delete document.hasFocus; delete document.hidden;
-    await sleep(400);
-    return { soon, later, same, back: n.stats().sound };
+    let ms = 0; for (; ms < 2000 && n.stats().sound !== 'running'; ms += 50) await sleep(50); // the computer's sound takes a moment to wake
+    return { soon, later, same, back: n.stats().sound, ms };
   }, how === 'tab');
   console.log(at(), `other ${how} in front:`, JSON.stringify(r));
   if (r.soon !== 'suspended' || r.later !== 'suspended' || !r.same || r.back !== 'running') process.exitCode = 1;
