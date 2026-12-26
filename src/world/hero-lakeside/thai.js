@@ -29,11 +29,11 @@ export function buildThai(kit, site, lod) {
   const arm = (k) => ({ P: (s, h, r) => at(turn(k, s, r), h), N: (s, h, r) => dir(turn(k, s, r), h) });
   const paint = (fn) => { kit.uvConst = SMOOTH; fn(); kit.uvConst = null; };
   /** Box in an arm frame. */
-  const box = (m, A, s0, s1, h0, h1, r0, r1, col, bottom = true) => {
+  const box = (m, A, s0, s1, h0, h1, r0, r1, col, bottom = true, top = true) => {
     const { P, N } = A;
     kit.quad(m, P(s0, h0, r1), P(s1, h0, r1), P(s1, h1, r1), P(s0, h1, r1), col, N(0, 0, 1)); kit.quad(m, P(s0, h0, r0), P(s1, h0, r0), P(s1, h1, r0), P(s0, h1, r0), col, N(0, 0, -1));
     kit.quad(m, P(s0, h0, r0), P(s0, h0, r1), P(s0, h1, r1), P(s0, h1, r0), col, N(-1, 0, 0)); kit.quad(m, P(s1, h0, r0), P(s1, h0, r1), P(s1, h1, r1), P(s1, h1, r0), col, N(1, 0, 0));
-    kit.quad(m, P(s0, h1, r0), P(s1, h1, r0), P(s1, h1, r1), P(s0, h1, r1), col, [0, 1, 0]); if (bottom) kit.quad(m, P(s0, h0, r0), P(s1, h0, r0), P(s1, h0, r1), P(s0, h0, r1), col, [0, -1, 0]);
+    if (top) kit.quad(m, P(s0, h1, r0), P(s1, h1, r0), P(s1, h1, r1), P(s0, h1, r1), col, [0, 1, 0]); if (bottom) kit.quad(m, P(s0, h0, r0), P(s1, h0, r0), P(s1, h0, r1), P(s0, h0, r1), col, [0, -1, 0]);
   };
   /** Band along the cross from (a, h0) to (a + d, h1): wall, moulding or slope of the same depth all round. */
   const ringBand = (m, a, e, h0, d, h1, col) => { const A = cross(a, e), B = cross(a + d, e + d); for (let i = 0; i < 12; i++) { const j = (i + 1) % 12, dx = A[j][0] - A[i][0], dz = A[j][1] - A[i][1], L = Math.hypot(dx, dz); kit.quad(m, at(A[i], h0), at(A[j], h0), at(B[j], h1), at(B[i], h1), col, dir([-dz / L * (h1 - h0 || 1e-3), dx / L * (h1 - h0 || 1e-3)], -d)); } };
@@ -60,9 +60,9 @@ export function buildThai(kit, site, lod) {
   // columns: black foot, fine lattice of gold and black, gold capital
   const C0 = arm(0), c = TH.col, capY = 3.3, colTop = 3.86;
   thaiColumns().forEach(([u, v]) => {
-    const b = (w, h0, h1, col, m = 'metal') => box(m, C0, u - w, u + w, h0, h1, v - w, v + w, col, false);
+    const b = (w, h0, h1, col, m = 'metal', top = false) => box(m, C0, u - w, u + w, h0, h1, v - w, v + w, col, false, top);
     if (!near) { b(c, TH.floor, colTop, mix(GOLD_D, BLACK, 0.35)); return; }
-    paint(() => b(c, TH.floor, 0.88, BLACK, 'marble')); b(c, 0.88, capY, mul(GOLD_D, 0.8)); for (const [h, t, w] of [[0.86, 0.05, 0.012], [1.02, 0.04, 0.01], [1.2, 0.05, 0.012], [3.02, 0.05, 0.014], [3.2, 0.05, 0.02]]) b(c + w, h, h + t, GOLD);
+    paint(() => b(c, TH.floor, 0.88, BLACK, 'marble')); b(c, 0.88, capY, mul(GOLD_D, 0.8)); for (const [h, t, w] of [[0.86, 0.05, 0.012], [1.02, 0.04, 0.01], [1.2, 0.05, 0.012], [3.02, 0.05, 0.014], [3.2, 0.05, 0.02]]) b(c + w, h, h + t, GOLD, 'metal', true);
     for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const q = (s, h) => at([u + nx * (c + 0.004) - nz * s, v + nz * (c + 0.004) + nx * s], h), N = dir([nx, nz], 0), d = 0.033, hh = 0.052;
       for (let j = 0, h = 1.32; h < 3.0; j++, h += 0.092) for (const s of j % 2 ? [0] : [-0.066, 0.066]) kit.quad('metal', q(s - d, h), q(s, h - hh), q(s + d, h), q(s, h + hh), mix(BLACK, GOLD_D, 0.12 + 0.2 * rnd(j, 3)), N);

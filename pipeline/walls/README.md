@@ -1,6 +1,7 @@
 # Retaining walls (Wave 9, cliffs w15)
 
-`build.py` → `public/data/walls/walls.json.gz` (~90 KB), drawn by `src/world/walls/` (2 merged meshes: stone
+`build.py` → `public/data/walls/walls.json.gz` (for the pipeline) and beside it `walls.pack.json.gz` (the same walls in 40 % fewer bytes, for the game:
+`wall_pack.py`, `unpackWalls()` in `src/world/walls/format.js`; at most 150 KB), drawn by `src/world/walls/` (2 merged meshes: stone
 ashlar and grey concrete, both weathered in `material.js`: damp streaks, moss, pour joints, drain holes, ivy) with
 colliders in `src/world/walls/colliders.js`. Concrete uses the CC0 set `road-concrete` (`public/data/materials/`) at
 2.6 m per repeat, two shutter boards. `src/world/walls/cut.js` cuts the ground along every wall's face.
@@ -60,6 +61,8 @@ wall may stand `MAPPED_CLEAR` m from its edge: the concrete wall along the cycle
 
 **Chemin de Montolivet (`montolivet.py`, w19).** The path passes under the railway in two short tunnels. Their mouths, wing walls and the banks beside
 them are placed by hand from the laser; the ground in them comes from `pipeline/terrain/laser25.json`. `test/through.test.js` rides through both ways.
+
+**Rue du Simplon (`simplon.py`, w19).** The railway's walls south of the station: a front wall up to a ledge, a second one up to the old platform 5, the yard's sides, the viaduct, the platform's edge.
 
 **Placed by hand (`SPOT_DROPS`, `SPOTS`).** Walls the survey shows but `cliffs.py` cannot place: the trenches of the ramps and
 the slip road into the Tunnel de Chauderon, the railway's wall along the Chemin du Treyblanc, the garage ramp at Montbenon, the curved wall beside the Tunnel de la Barre, the
@@ -237,6 +240,7 @@ line with the largest step, the same from metre to metre; the edge of the terrac
 - `northwest.py` + `northwest_faces.json`: some 50 walls between Vigie, Beaulieu, Montétan and Vinet, traced on the laser points of 2025. A rough line (`SEEDS`) is enough: `northwest.py <folder of the
   laser tiles> [name …]` finds the face across it every metre, follows it past both ends until the step ends or a house stands in the way, and writes line, foot and top. `HAND`: read off by
   hand, where a wall turns every few metres. Names must be new (`join()` stops at one that is taken: the levels of the other wall would be laid on this one).
+- `chauderon-pont` goes on from `vigie-pont` under the Pont Chauderon: the yard east of the bridge is level up to a wall of 9 m along its west side, open at the arch where the m1 goes into the portal of the station Vigie. The survey of 2021 had a slope there.
 - **Tops given by hand are not capped.** `heights()` limits walls it found itself to `MAX_H`; the cap also cut walls with a top from the survey, point by point: battlements of 6 m on the front of
   the car park at Montbenon and behind the metro at the Flon, and cones in the ground behind them.
 - **Bridges end at the wall they start from.** Mapped bridges reach 1 to 5 m past it; no ground was filled in under that end, so it fell away behind the wall.
@@ -279,7 +283,39 @@ built and measured, and the budget of triangles (a test) has room for the 142 th
 
 A finished wall whose two points lie beside a way, but which crosses it between them, is parted there (`crossing` in `off_the_ways`, w19): the point test alone left a mapped wall across a footpath (OSM 1266301412). Walls drawn by hand keep their line, but a point of theirs that stands on a way moves out to its edge if that is at most 0.75 m away (`off_a_way`; a surveyed street ends at its kerb there).
 
+### Below the station: Grancy, Stucky, Ficelle (w19)
+
+`grancy.py`: the west wall of the m2 between the station Grancy and the bridge over the Avenue Edouard-Dapples, the edges of the Terrasse Alfred-Stucky
+(with a railing), and the cut behind the shops of the Boulevard de Grancy 4, whose fronts are a model (`src/world/heroes/grancy.js`). It takes out what
+stood there before (`REPLACED`). A wall hidden by a front (`g`) is not moved off a way: it would stand in the windows. `test/grancy.test.js`.
+
 ### Terraces and yards behind a pavement (w19)
 
-`yards.json` (read by `yards.py`): 15 walls read off the laser points of 2025 by hand, at places somebody saw in the game. No map had them and no rule found them, and the 2 m grid drew their step as spikes and
+`yards.json` (read by `yards.py`): 19 walls read off the laser points of 2025 by hand, at places somebody saw in the game. No map had them and no rule found them, and the 2 m grid drew their step as spikes and
 mounds before the houses. Each has the ground at its foot and on top; `test/yards.test.js` holds the ground beside them to both.
+
+### Terrace of the cathedral (w19)
+
+`cathedrale.py`: the bastion over the garden of the Vieux-Lausanne with its stone parapet (top level at 526.80 all along, laser 2025) and, a line of its own, the
+wall of the court beside it. `IVY` in `src/world/walls/index.js` says that the first is bare and the second green, as photos show them.
+
+### Beside and behind the Palais de Rumine (w19)
+
+`corners.py`: at the Escalier de l'Université one wall (`rumine-terrasse`, bare stone, railing along its whole edge) goes from the head of the stairs round the yard
+behind the kiosk to the square; `rumine-hof` holds the landing, and two curved stone parapets (`rumine-rampe-s`, `-n`, in `FREE`: they hold no ground) stand beside
+the broad flight. Behind the palace `rumine-nord` and `rumine-nord-o` are one round parapet at 514.4. The ground beside them is read from the laser of 2025
+(`hand` in `terrain/path_levels.json`), the steps are in `stairs/by_hand.json`. `test/rumine.test.js` holds all of it.
+
+## South of the Flon (`flon_sud.py`, w19)
+
+The Avenue Jean-Jacques-Mercier over its shops, one line of 146 m on the edge the laser has (it came from three sources, up to 0.8 m out over the roofs, with a hole of 12 m), and
+the car park on the roof at the Rue du Grand-Chêne: parapets, the ledge over the station and the edges along its two ramps. Its bays are in `roads/street_survey.json` under the aisle 128920319.
+
+**Ends eased by hand (`EASED` in `build.py`, w19).** The game cuts the ground along a wall to the edge of the wall's last 2 m cell. `ease_ends()` stops the
+cut before a way, but leaves walls with given levels (`LEVELS`) alone: easing all 194 ends of those took six ledges away and made four new ones. So only
+the ends where the robot cyclist stopped on a path that is even in the laser are listed, by their coordinates; the build says when one is no longer found.
+`build.py --eased` sets them on the file as it is.
+
+**Slope between Avenue Jules-Gonin and Avenue Jean-Jacques-Mercier** (report 95): `gonin-bas` holds the bank along the lower pavement (2.7 m high in the west, 1.3 m in the
+east), `gonin-marches` stands behind the eight steps, `gonin-haut` and `gonin-rampe` beside the ramp of the car park. Foot and top per point, swissSURFACE3D 2025. `BANK` is the
+planted bank over it: walls found there are left out (`NOT_WALLS`, 3.4 m to each side). The bank's levels: `terrain/path_levels.json`. Test: `test/gonin.test.js`.

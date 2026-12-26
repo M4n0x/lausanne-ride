@@ -2,6 +2,8 @@
 import { parseParks } from './parks.js';
 export const PROPS_FILE = 'props/props.json';
 const D2R = Math.PI / 180;
+export const HUNG = 200;         // dm, added: a railing on the outer face of a wall whose top is a path's own surface: it stands on the higher ground beside it (pipeline/props/guards.mjs)
+export const CHAINLINK = 100;    // dm, added to the height of a fence: wire mesh between steel posts (pipeline/props/build.py), else a railing
 
 function rows(a, n, fn) {
   const out = [];
@@ -39,7 +41,7 @@ export function parseProps(data) {
     signs: rows(data.signs, 4, (a, i) => ({ ...oriented(a, i), kind: a[i + 3] })),
     tables: rows(data.tables, 4, (a, i) => ({ ...oriented(a, i), umbrella: a[i + 3] })),
     walls: data.walls.map(strip),
-    fences: data.fences.map(strip),
+    fences: data.fences.map((s) => ({ ...strip([s[0] % CHAINLINK, ...s.slice(1)]), chainlink: s[0] >= CHAINLINK && s[0] < HUNG, hung: s[0] >= HUNG })),
     park: parseParks(data),
     stats: data.stats,
   };
@@ -49,6 +51,9 @@ export function parseProps(data) {
 export const SHELTER = { width: 3.4, depth: 1.4 };
 
 export const MAX_STEP = 2; // m of ground height change within one strip segment before it is a cliff edge
+
+/** The ground a fence stands on: under a hung one the highest within 0.4 m, the top of the wall it is fixed to. */
+export const footOf = (f, ground) => (f.hung ? (x, z) => Math.max(ground(x, z), ground(x + 0.4, z), ground(x - 0.4, z), ground(x, z + 0.4), ground(x, z - 0.4)) : ground);
 
 /**
  * Ground-follow a wall/fence polyline with heights sampled at every vertex. Segments that bulge off the

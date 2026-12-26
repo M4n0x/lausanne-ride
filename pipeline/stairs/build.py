@@ -252,7 +252,7 @@ def main():
     sys.path.insert(0, os.path.join(ROOT, 'pipeline', 'shore'))
     from shore import quay_flights
     quay = quay_flights()                              # the steps at the openings of the quay's parapet (w19, report 67): two are in the map
-    skip, flights, why = others() | set(hand['skip']) | {f['id'] for f in quay}, [], {}
+    skip, flights, why = others() | set(hand['skip']) | {f['id'] for f in quay} | {i for f in hand['flights'].values() for i in f.get('with', [])}, [], {}
     for i, v in survey.items():
         i = int(i); w = ways.get(i)
         if not w or i in skip or str(i) in hand['flights'] or w['bridge'] or w['tunnel']:

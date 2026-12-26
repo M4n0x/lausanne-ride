@@ -5,8 +5,8 @@
 //   node tools/robot.mjs [--quick] [--only roads|docks|explore] [--seed N] [--rides N] [--ride-time S] [--out reports/robot]
 //                        [--exclude file.json …] [--no-default-exclude] [--max-hops 6] [--target-budget 240] [--attempts 2]
 //
-//   Exclude lists ({ ways: [{ id, why }] }) remove ways from the graph (indoor / underground ways nobody can
-//   ride); reports/buildings-fix/exclude-ways.json is read by default when it exists.
+//   Exclude lists ({ ways: [{ id, why }], places: [{ at, way, why }] }) remove ways from the graph (indoor / underground ways nobody can
+//   ride) and name the places where something real stands across a way that is ridden otherwise (counted as known); reports/buildings-fix/exclude-ways.json is read by default when it exists.
 //   A route gives up after --max-hops hops past blockers or --target-budget s (sim); a failed coverage target
 //   is retried once from its start (--attempts), and the next route always teleports out of the failure spot.
 //
@@ -23,7 +23,7 @@ import { loadWorld } from '../src/robot/load-world.js';
 import { buildGraph } from '../src/robot/graph.js';
 import { createCoveragePlanner, createExplorerPlanner, createDocksPlanner } from '../src/robot/planners.js';
 import { runMission } from '../src/robot/mission.js';
-import { clusterProblems, tally, CATEGORIES, OWNERS } from '../src/robot/problems.js';
+import { clusterProblems, markKnown, tally, CATEGORIES, OWNERS } from '../src/robot/problems.js';
 import { createRng } from '../src/robot/rng.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,11 +45,12 @@ const ATTEMPTS = Number(opt('attempts', 2));
 const DEFAULT_EXCLUDE = 'reports/buildings-fix/exclude-ways.json';
 const excludeFiles = args.flatMap((a, i) => (a === '--exclude' && args[i + 1] ? [args[i + 1]] : []));
 if (!has('no-default-exclude') && fs.existsSync(path.join(ROOT, DEFAULT_EXCLUDE)) && !excludeFiles.includes(DEFAULT_EXCLUDE)) excludeFiles.unshift(DEFAULT_EXCLUDE);
-const excludeWays = new Map();
+const excludeWays = new Map(), knownPlaces = [];
 for (const f of excludeFiles) {
   try {
     const j = JSON.parse(fs.readFileSync(path.resolve(ROOT, f), 'utf8'));
     for (const w of j.ways || []) excludeWays.set(Number(w.id), { id: Number(w.id), why: w.why ?? null, file: f });
+    knownPlaces.push(...(j.places || []));
   } catch (err) { console.error(`[robot] exclude list ${f}: ${err.message}`); }
 }
 
@@ -99,7 +100,8 @@ if (want('docks') && docks?.docks?.length > 1) {
 }
 
 // ------------------------------------------------------------------ cluster + report
-const clusters = clusterProblems(problems, 6);
+const clusters = markKnown(clusterProblems(problems, 6), knownPlaces);
+const known = clusters.filter((c) => c.known);
 const actionable = clusters.filter((c) => c.actionable);
 const counts = tally(actionable);
 const countsAll = tally(clusters);
@@ -118,7 +120,7 @@ const report = {
   limits: { maxHops: MAX_HOPS, targetBudget: TARGET_BUDGET, attempts: ATTEMPTS },
   runs, coverage, docks: dockResults,
   problems: problems.length,
-  counts: { actionable: actionable.length, clusters: clusters.length, byCategory: counts.byCat, byOwner: counts.byOwner, allByCategory: countsAll.byCat, allByOwner: countsAll.byOwner },
+  counts: { actionable: actionable.length, known: known.length, clusters: clusters.length, byCategory: counts.byCat, byOwner: counts.byOwner, allByCategory: countsAll.byCat, allByOwner: countsAll.byOwner },
   legend: {
     categories: {
       stuck: 'under 0.5 m/s for > 3 s with throttle on and nothing found blocking the route',
@@ -139,7 +141,7 @@ fs.writeFileSync(path.join(OUT, 'README.md'), readme(report));
 const cov = coverage ? `ways ${coverage.pct.toFixed(1)}% (both dirs ${coverage.pctBoth.toFixed(1)}%)` : 'roads skipped';
 const dk = runs.docks ? `docks ${runs.docks.arrived}/${runs.docks.pairs}` : 'docks skipped';
 const cat = CATEGORIES.map((c) => `${c} ${counts.byCat[c] || 0}`).join(', ');
-console.log(`robot: ${km.toFixed(0)} km ridden, ${cov}, ${dk} | ${actionable.length} actionable spots (${clusters.length} clusters, ${problems.length} detections): ${cat} | ${(wallMs / 1000).toFixed(1)} s → ${path.relative(ROOT, OUT)}/stuck.json`);
+console.log(`robot: ${km.toFixed(0)} km ridden, ${cov}, ${dk} | ${actionable.length} actionable spots (${known.length} known, ${clusters.length} clusters, ${problems.length} detections): ${cat} | ${(wallMs / 1000).toFixed(1)} s → ${path.relative(ROOT, OUT)}/stuck.json`);
 process.exit(0);
 
 // ------------------------------------------------------------------ helpers

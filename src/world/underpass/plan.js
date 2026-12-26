@@ -23,7 +23,9 @@ export const west = (i) => cross(WEST, i);
 export const east = (i) => (i <= 31.5 ? cross(EAST, i) : cross(LANE, i));
 
 // ---- the deck
-export const SOUTH = { from: 4.7, to: 42.7, out: -0.25, in: 0.75, y0: 446.6, y1: 447.26 };   // slab with the railing, right over the wall
+export const SOUTH = { from: -0.7, to: 42.7, out: -0.25, in: 0.75, y0: 446.6, y1: 447.26 };   // slab with the railing, right over the wall
+/** The slab goes on over the wall east of the arch and turns with it (laser 2025): [a, i of its outer edge, i of its inner one] */
+export const SOUTH_EAST = [[42.7, -0.42, 0.75], [44, -0.67, 0.45], [47.6, -0.75, 0.4], [50.6, -1.75, -0.6]];
 export const FACE = 0.5;                                     // i of the face of the front
 export const north = (a) => 41.55 - 0.052 * a;               // edge of the deck in the north
 export const WALK = 4.6, walkY = (a) => 448.23 - 0.0045 * a; // the walkway along it: width, height

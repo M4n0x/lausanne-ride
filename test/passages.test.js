@@ -205,11 +205,11 @@ test('passages: frames stand round the mouths, the arch of the Vieux-Lausanne is
   const g = portalGeometry(panels.mouths);
   assert.ok(g.position.length > 9 * 12 * panels.mouths.length && g.position.every(Number.isFinite));
   const arches = panels.mouths.filter((m) => m.look === 2);
-  assert.equal(arches.length, 2);
-  for (const m of arches) {
-    assert.equal(m.building, 744);
-    assert.ok(Math.abs(m.half - 1) < 0.01 && m.top - Math.min(m.y0, m.y1) > 2.6 && m.top - Math.min(m.y0, m.y1) < 3.1, `${m.top - m.y0} m high`);
+  for (const [building, look, half, low, high] of [[744, 2, 1, 2.6, 3.1], [814, 3, 1.3, 3.3, 3.8]]) {      // (814: the Passage de l'Hôtel de Ville, report 99: it brings its own ring of stones)
+    const own = panels.mouths.filter((m) => m.look === look && m.building === building); assert.equal(own.length, 2);
+    for (const m of own) assert.ok(Math.abs(m.half - half) < 0.01 && m.top - Math.min(m.y0, m.y1) > low && m.top - Math.min(m.y0, m.y1) < high, `${building}: ${m.top - m.y0} m high`);
   }
+  assert.equal(arches.length, 2);
   // the pier at the corner is solid, the pavement behind it is open
   const rings = parseFootprints(footprints).filter((r) => r.id === 744).map((r) => r.ring);
   assert.ok(rings.some((r) => pointInRing(25.6, -906.5, r)), 'the corner pier');

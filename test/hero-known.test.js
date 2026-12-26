@@ -40,10 +40,14 @@ function meets(T, p, d, far) {
 const cut = (T, y) => T.flatMap((P) => { const s = []; for (let i = 0; i < 3; i++) { const a = 3 * i, b = 3 * ((i + 1) % 3); if ((P[a + 1] > y) !== (P[b + 1] > y)) { const t = (y - P[a + 1]) / (P[b + 1] - P[a + 1]); s.push([P[a] + (P[b] - P[a]) * t, P[a + 2] + (P[b + 2] - P[a + 2]) * t]); } } return s.length === 2 ? [s] : []; });
 const off = ([a, b], [x, z]) => { const d = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (z - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1))); return Math.hypot(a[0] + d[0] * t - x, a[1] + d[1] * t - z); };
 
-const BUDGET = { academie: [15_000, 1500], palace: [32_000, 2800], savoy: [16_000, 2800], mercier: [16_000, 2800], opera: [9000, 1500], arlaud: [9000, 1500], monrepos: [16_000, 2800], etraz: [14_000, 700], caroline: [24_000, 900], parkingMontbenon: [6500, 120], galerieSud: [4500, 340], galerieNord: [4500, 250] };
+const BUDGET = { academie: [15_000, 1500], palace: [32_000, 2800], savoy: [45_000, 4400], mercier: [16_000, 2800], opera: [9000, 1500], arlaud: [9000, 1500], monrepos: [16_000, 2800], etraz: [14_000, 700], caroline: [24_000, 900], parkingMontbenon: [6500, 120], closelet: [5000, 400], galerieSud: [4500, 340], galerieNord: [4500, 250] };
 // m between an old wall and the new one behind it: the ground floor of Rue Caroline 11 is open under the house, its shops stand 3.4 m back
-const REACH = { caroline: 3.8 };
+// (Royal Savoy: the recesses beside the wings are 2.8 m deeper than the survey drew them)
+// Houses with their own roof (known.js ownRoof): old walls that stand inside the new house on all four sides do not count.
+const REACH = { caroline: 3.8, savoy: 3.2 };
 const LASER = {
+  // Le Closelet: attic beside the round gable, the gable, roof edge along the Avenue d'Ouchy
+  closelet: [[1, -0.2, 448.87], [2, -0.2, 448.87], [11, -0.2, 448.92], [12, -0.2, 448.9], [4.3, -0.2, 449.85], [5, -0.2, 450.28], [6, -0.2, 450.39], [7, -0.2, 450.31], [8, -0.2, 450.0]],
   // the ledge under the roof edge, beside the letters
   parkingMontbenon: [[8, 0.2, 482.98], [20, 0.2, 482.98], [35, 0.2, 482.98], [88, 0.2, 482.98], [104, 0.2, 482.98], [121, 0.2, 482.98]],
   // roof edge to the street and to the west, both canopies, roof edge of the north wing
@@ -60,8 +64,9 @@ const LASER = {
   academie: [[26.57, -3.77, 552.59], [27.02, -3.32, 552.95], [27.92, -3.77, 552.58], [27.92, -3.32, 552.96], [28.37, -3.32, 553.13], [28.82, -3.32, 552.98], [29.72, -3.77, 552.6], [29.27, -0.62, 561.7], [29.27, -0.17, 561.69], [30.17, -3.32, 552.91], [30.17, -1.52, 554.54], [30.62, -2.87, 553.04], [30.62, 0.73, 552.99], [31.07, -2.42, 552.68], [31.07, -1.97, 552.68]],
   // porch: roof and flowers; round gable of the pavilion
   palace: [[39.15, 2.55, 503.29], [40.25, 3.65, 503.32], [40.25, 4.75, 504.1], [41.35, 2.55, 503.38], [41.35, 4.75, 504.09], [43.55, 3.65, 503.31], [45.75, 2.55, 503.31], [45.75, 4.75, 504.12], [47.95, 3.65, 503.32], [50.15, 2.55, 503.29], [39.35, 0.05, 521.2], [41.55, 0.05, 523.59], [42.65, 0.05, 524.24], [44.85, -1.05, 524.85], [45.95, 0.05, 524.6], [47.05, 0.05, 524.33], [48.15, 0.05, 523.84]],
-  // terrace of the tower with its glazed storey, porch: the slope and the two round gables
-  savoy: [[25.5, -13.5, 438.18], [26.5, -17.5, 440.84], [27.5, -16.5, 440.72], [28.5, -14.5, 440.78], [29.5, -18.5, 440.85], [29.5, -13.5, 440.83], [30.5, -17.5, 440.83], [30.5, -12.5, 441.98], [31.5, -17.5, 440.84], [31.5, -12.5, 442.04], [32.5, -17.5, 440.61], [33.5, -15.5, 440.7], [34.5, -14.5, 440.83], [35.5, -17.5, 440.63], [35.5, -12.5, 441.96], [36.5, -17.5, 440.63], [36.5, -12.5, 441.99], [37.5, -16.5, 440.7], [38.5, -13.5, 440.75], [39.5, -15.5, 440.66], [40.5, -16.5, 440.61], [26.5, -0.7, 419.08], [26.5, 0.3, 417.62], [28.5, 1.3, 417.83], [29.5, 1.3, 416.84], [30.5, 1.3, 416.71], [31.5, 1.3, 416.78], [32.5, 1.3, 416.82], [33.5, 1.3, 416.79], [34.5, 1.3, 416.8], [35.5, 1.3, 416.8], [36.5, 1.3, 416.8], [37.5, 1.3, 417.65], [40.5, 0.3, 417.53]],
+  // terrace of the tower with its glazed storey, porch: the slope and the two gables; then the roofs: eaves, slopes and ridges of the wings and the middle parts,
+  // attic, lift houses, terraces and halls to the garden
+  savoy: [[4, -10, 436.8], [4, -16, 436.76], [9, -10, 436.32], [63, -10, 436.43], [63, -16, 436.39], [58, -10, 436.58], [6, -12, 437.89], [60.3, -12, 437.88], [6, -21.3, 436.0], [60, -21.3, 435.82], [20, -3.8, 430.11], [20, -6.5, 433.88], [47, -6.5, 433.92], [20, -10, 435.33], [44, -10, 435.27], [20, -14.2, 436.71], [48, -14.2, 436.61], [18, -21.4, 433.75], [50, -21.4, 433.71], [15.2, -10.4, 437.99], [48.2, -10.6, 436.55], [33.5, -21.5, 437.37], [18, -31, 415.52], [22, -33, 415.4], [29.2, -11.8, 442.04], [25.5, -13.5, 438.18], [26.5, -17.5, 440.84], [27.5, -16.5, 440.72], [28.5, -14.5, 440.78], [29.5, -18.5, 440.85], [29.5, -13.5, 440.83], [30.5, -17.5, 440.83], [30.5, -12.5, 441.98], [31.5, -17.5, 440.84], [31.5, -12.5, 442.04], [32.5, -17.5, 440.61], [33.5, -15.5, 440.7], [34.5, -14.5, 440.83], [35.5, -17.5, 440.63], [35.5, -12.5, 441.96], [36.5, -17.5, 440.63], [36.5, -12.5, 441.99], [37.5, -16.5, 440.7], [38.5, -13.5, 440.75], [39.5, -15.5, 440.66], [40.5, -16.5, 440.61], [26.5, -0.7, 419.08], [26.5, 0.3, 417.62], [28.5, 1.3, 417.83], [29.5, 1.3, 416.84], [30.5, 1.3, 416.71], [31.5, 1.3, 416.78], [32.5, 1.3, 416.82], [33.5, 1.3, 416.79], [34.5, 1.3, 416.8], [35.5, 1.3, 416.8], [36.5, 1.3, 416.8], [37.5, 1.3, 417.65], [40.5, 0.3, 417.53]],
   // both fronts of the Galerie Saint-François: balcony, cornice, attic; cornice, curved gable, attic beside it
   galerieSud: [[0.92, 1.42, 502.61], [3.42, 1.42, 502.45], [8.42, 1.42, 502.26], [0.92, 0.9, 517.16], [5.92, 0.9, 517.05], [11.42, 0.9, 517.07], [17.42, 0.9, 517.14], [3.42, 0.3, 517.38], [9.92, 0.3, 517.27], [17.42, 0.3, 517.24], [0.92, -0.25, 519.53], [5.92, -0.25, 519.59], [11.42, -0.25, 519.59], [15.42, -0.25, 519.48]],
   galerieNord: [[2.42, 1.35, 517.17], [14.42, 1.35, 517.15], [16.9, 1.35, 517.2], [9.42, 1.35, 519.3], [7.92, 1.35, 519.47], [6.42, 1.35, 519.07], [4.92, 1.35, 517.93], [2.42, 0.2, 519.61], [4.92, -0.1, 519.84], [14.42, 0.2, 519.87], [11.92, 0.2, 519.86], [15.6, 0, 519.92]],
@@ -69,7 +74,7 @@ const LASER = {
 
 // share of the old wall that may end in the open: where the walls stand back under the eaves, the outermost strip of the old corners does
 const AIR = { savoy: 0.025 };
-const TIP = { academie: 571.7, mercier: 529.2, opera: 506.35, arlaud: 517.0, monrepos: 531.1, etraz: 528.42, caroline: 540.05, parkingMontbenon: 484.81, galerieSud: 519.5, galerieNord: 519.92 }, UNDER = { palace: 526.4, savoy: 444 };   // highest point of the model or, where the surveyed roof is higher, its limit
+const TIP = { academie: 571.7, mercier: 529.2, savoy: 461.0, opera: 506.35, arlaud: 517.0, monrepos: 531.1, etraz: 528.42, caroline: 540.05, parkingMontbenon: 484.81, closelet: 450.4, galerieSud: 519.5, galerieNord: 519.92 }, UNDER = { palace: 526.4 };   // highest point of the model or, where the surveyed roof is higher, its limit
 
 for (const [key, h] of Object.entries(KNOWN)) {
   const near = make(h, 'near'), far = make(h, 'far'), T = tris(near), F = h.frame(), parts = knownParts(key, data[key]?.blocks ?? []);
@@ -86,15 +91,15 @@ for (const [key, h] of Object.entries(KNOWN)) {
     }
   });
   test(`${key}: a new front wherever the old wall is gone, and only walls go`, async () => {
-    const L = await lod2ById([...new Set(parts.map((p) => p.id))]), P = partsById(parts), holes = [], out = F.dir(0, 0, 1); let walls = 0, flat = 0, n_ = 0; const reach = REACH[key] ?? 2.2;
+    const L = await lod2ById([...new Set(parts.map((p) => p.id))]), P = partsById(parts), holes = [], out = F.dir(0, 0, 1); let walls = 0, flat = 0, n_ = 0; const roof = [0, 0]; const reach = REACH[key] ?? 2.2;
     for (const [id, S] of L) for (const { v } of S) {
       const m = [0, 1, 2].map((k) => (v[0][k] + v[1][k] + v[2][k]) / 3); if (!triangleInRings(...v.flat(), P.get(id))) continue;
       const e = [0, 1, 2].map((k) => v[1][k] - v[0][k]), f = [0, 1, 2].map((k) => v[2][k] - v[0][k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], A = Math.hypot(...n) / 2; if (A < 0.3) continue;
-      if (Math.abs(n[1]) > A) { flat += A; continue; } if (Math.abs(n[1]) > 0.1 * A) continue; walls += A;   // (steep roofs: seen from above, see the laser test)
+      if (Math.abs(n[1]) > A) { flat += A; if (h.ownRoof && m[1] > hf.getHeight(m[0], m[2]) + 2) { const y = top(T, m[0], m[2]), hit = Math.abs(y - m[1]) < 1.5 || y > m[1]; roof[1] += A; if (hit) roof[0] += A; else if (process.env.HOLES) console.log(F.inv(m).map((v) => v.toFixed(1)).join(' '), 'new', y.toFixed(1), A.toFixed(0)); } continue; } if (Math.abs(n[1]) > 0.1 * A) continue; walls += A;   // (steep roofs: seen from above, see the laser test)
       const d = Math.hypot(n[0], n[2]) || 1, N = [n[0] / d, 0, n[2] / d], g = hf.getHeight(m[0], m[2]); // the new wall stands within 2.2 m of the old one (under wide eaves), or before it (its short sides); 0.35 m at the eaves
-      for (const [a, b] of [[1 / 3, 1 / 3], [0.15, 0.15], [0.7, 0.15], [0.15, 0.7]]) { const q = [0, 1, 2].map((k) => v[0][k] + e[k] * a + f[k] * b); if (q[1] < g + 0.5) continue; n_++; if (![[q[1], N], [q[1] - 0.35, N], [q[1], out], [q[1] - 0.35, out]].some(([y, D]) => meets(T, [q[0] - D[0] * reach, y, q[2] - D[2] * reach], D, 2 * reach))) holes.push([...q.map((x) => +x.toFixed(1)), id]); }
+      for (const [a, b] of [[1 / 3, 1 / 3], [0.15, 0.15], [0.7, 0.15], [0.15, 0.7]]) { const q = [0, 1, 2].map((k) => v[0][k] + e[k] * a + f[k] * b); if (q[1] < g + 0.5 || (h.ownRoof && [N, [-N[0], 0, -N[2]], [N[2], 0, -N[0]], [-N[2], 0, N[0]]].every((D) => [-1.5, 1.5].every((r) => meets(T, [q[0] + r * N[0], q[1], q[2] + r * N[2]], D, 60))))) continue; n_++; if (![[q[1], N], [q[1] - 0.35, N], [q[1], out], [q[1] - 0.35, out]].some(([y, D]) => meets(T, [q[0] - D[0] * reach, y, q[2] - D[2] * reach], D, 2 * reach))) holes.push([...q.map((x) => +x.toFixed(1)), id]); }
     }
-    assert.ok(walls > 300, `walls taken away: ${walls.toFixed(0)} m²`); assert.ok(flat < walls * 0.12, `roof taken away: ${flat.toFixed(0)} of ${walls.toFixed(0)} m²`); if (process.env.HOLES) { const o = F(0, 0, 0), t = F(1, 0, 0), n = F(0, 0, 1), loc = (q) => [(q[0] - o[0]) * (t[0] - o[0]) + (q[2] - o[2]) * (t[2] - o[2]), q[1], (q[0] - o[0]) * (n[0] - o[0]) + (q[2] - o[2]) * (n[2] - o[2])].map((x) => x.toFixed(1)).join('/'); console.log(key, 'holes u/y/c', holes.map(loc).join(' ')); }
+    assert.ok(walls > 300, `walls taken away: ${walls.toFixed(0)} m²`); if (h.ownRoof) { assert.ok(roof[1] > 800, `${roof[1]} m² of roof`); assert.ok(roof[0] / roof[1] > 0.93, `own roof over ${(100 * roof[0] / roof[1]).toFixed(1)} % of the old one`); } else assert.ok(flat < walls * 0.12, `roof taken away: ${flat.toFixed(0)} of ${walls.toFixed(0)} m²`); if (process.env.HOLES) { const o = F(0, 0, 0), t = F(1, 0, 0), n = F(0, 0, 1), loc = (q) => [(q[0] - o[0]) * (t[0] - o[0]) + (q[2] - o[2]) * (t[2] - o[2]), q[1], (q[0] - o[0]) * (n[0] - o[0]) + (q[2] - o[2]) * (n[2] - o[2])].map((x) => x.toFixed(1)).join('/'); console.log(key, 'holes u/y/c', holes.map(loc).join(' ')); }
     assert.ok(holes.length <= n_ * (AIR[key] ?? 0), `${holes.length} holes of ${n_} points: ${JSON.stringify(holes.slice(0, 5))}`);
   });
   test(`${key}: no wall, column or step across a way`, () => {
@@ -132,4 +137,17 @@ test('Lausanne Palace: front as on the photos (report 82): clean ashlar over a b
   assert.ok(over(mid, PL.floors[2] + 2.4).length > 40, `round awning: ${over(mid, PL.floors[2] + 2.4).length}`); const flat = over(mid, PL.floors[1] + 2.3).length; assert.ok(flat > 3 && flat < 12, `flat awning: ${flat}`);
   const rail = paint.filter((t) => Math.max(...t.col) < 0.03 && t.v.every((p) => p[0] > mid - 3.8 && p[0] < mid + 3.8 && p[1] > PL.floors[1] - 0.05 && p[1] < PL.floors[1] + 1 && p[2] > 1.2)); assert.ok(rail.length > 150, `scrolled rail: ${rail.length}`);
   const flags = paint.filter((t) => t.v.every((p) => p[2] > 5 && p[1] > PL.porch.y1 + 0.2) && Math.abs(t.ny) < 0.5 && Math.max(...t.col) > 0.1 && area(t) > 0.2); for (const u of [41.5, 43.2, 46.85, 48.8]) assert.ok(flags.some((t) => t.v.every((p) => p[0] > u - 0.1 && p[0] < u + 1)), `flag at ${u}`);
+});
+
+test('Royal Savoy (report 113): own roofs with chimneys and turrets, the stone gate on the avenue as in the laser, its pillars stop the rider and its drive is free', async () => {
+  const { SV } = await import('../src/world/hero-palud/savoy.js'), { RF } = await import('../src/world/hero-palud/savoy-roof.js');
+  const T = tris(make(KNOWN.savoy, 'near')), F = KNOWN.savoy.frame(), at = (u, c) => { const p = F(u, 0, c); return [p[0], p[2]]; }, A = SV.gate, q = (s) => at(A.a[0] + s * Math.SQRT1_2, A.a[1] + s * Math.SQRT1_2);
+  for (const [u, c, y] of [...RF.chimneys, ...SV.tower.turrets.filter((t) => t[2]).map(([u, c, , y]) => [u, c, y + 2.4])]) { const [x, z] = at(u, c), h = Math.max(...T.flatMap((P) => [0, 3, 6].filter((i) => Math.hypot(P[i] - x, P[i + 2] - z) < 0.4).map((i) => P[i + 1]))); assert.ok(Math.abs(h - y) < 0.3, `chimney or turret at ${u}, ${c}: ${h}`); }
+  for (const [s, y] of [[4, 416.3], [12.4, 416.3], [6.5, 419.7], [9.8, 419.7]]) { const [x, z] = q(s); assert.ok(Math.abs(top(T, x, z) - y) < 0.3, `gate at ${s}: ${top(T, x, z)}`); } // laser 2025
+  for (const s of [...A.tall, ...A.low]) { const [x, z] = q(s); assert.ok(world.insideSolid(x, z, hf.getHeight(x, z)), `pillar at ${s}`); }
+  for (const s of [7.6, 8.1, 8.6]) { const [x, z] = q(s); assert.ok(!world.collide(x, z, 0.35, hf.getHeight(x, z)).hit && !world.insideSolid(x, z, hf.getHeight(x, z)), `drive at ${s}`); }
+  // the terrace goes on under the cloth roof, level, up to the house (laser: 411.9), and nobody rides off its side
+  for (const [u, c] of [[13, -30], [16, -33], [20, -31], [20, -35]]) { const [x, z] = at(u, c); assert.ok(Math.abs(world.groundAt(x, z, 412).y - 411.9) < 0.15, `terrace at ${u}, ${c}: ${world.groundAt(x, z, 412).y}`); }
+  assert.ok(world.collide(...at(11.7, -33.5), 0.35, 411.97).hit, 'side of the terrace');
+  for (const [u, c] of SV.planters) assert.ok(world.collide(...at(u, c), 0.3, hf.getHeight(...at(u, c))).hit, `tub at ${u}, ${c}`);
 });

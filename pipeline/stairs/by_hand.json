@@ -1,6 +1,15 @@
 {
  "skip": [1350691616],
  "flights": {
+  "333344619": {"p": [395.26, -305.42, 392.18, -301.8], "w": 1.8, "y": [0, 483.2, 4.75, 485.71], "n": [16], "l": [483.2, 483.1, 483.05, 483.0, 482.95], "r": [483.3, 483.3, 483.4, 483.5, 485.7], "m": 0, "h": 3, "nowing": [[0, -1], [0, 1], [1, -1]], "why": "up to the square on the car park Bellefontaine: beside it a strip of lawn 1 m wide lies 2 m below, before the wall (the survey had read the level behind that wall); foot and head as in the laser of 2025"},
+  "316390413": {"p": [-297.31, -736.25, -288.48, -733.67, -287.52, -733.39], "w": 1.6, "y": [0, 479.8, 9.2, 476.28, 10.2, 476.25], "n": [26, 0], "l": [479.75, 479.4, 479.0, 478.6, 478.2, 477.8, 477.4, 477.0, 476.65, 476.35, 476.25], "r": [479.8, 479.85, 479.85, 479.9, 479.9, 479.9, 479.9, 479.9, 479.9, 479.9, 479.9], "m": 0, "h": 3, "open": [[-1, 8.6, 10.2]], "nowing": [[0, -1], [0, 1], [1, -1]], "why": "Flon, the 26 steps from the square down beside the street over the passage (OSM: layer -1, so not among the ways); line and width: photo of 2023, levels: laser 2025, the lawn on the left lies level with the treads. At its foot one turns left into the yard; the passage under the street is not built"},
+"1338000728": {"p": [-499.3, 487.8, -494.95, 487.1, -492.9, 485.0], "w": 2.8, "y": [0, 393.1, 4.4, 395.95, 7.3, 396.05], "n": [17, 0], "l": [393.2, 396.7, 396.9, 397.0, 397.1, 397.2, 397.3, 397.5], "r": [393.1, 393.9, 396.4, 397.2, 397.3, 397.3, 397.0, 396.2], "m": 0, "h": 3, "nowing": [[0, -1], [0, 1], [1, -1], [1, 1]], "why": "Les Jordils, 17 steps from the way out of the subway up to the path east of it (OSM: level 0;-1, so not among the ways); laser 2025, photo 2023"},
+"1266416184": {"p": [-186.63, -107.62, -194.16, -109.23], "w": 2.1, "y": [0, 434.93, 3.1, 436.89, 4.55, 436.89, 7.70, 439.05], "n": [12, 0, 13], "l": [434.9, 434.85, 434.8, 434.75], "r": [439.08, 439.05, 439.05, 439.05], "m": 0, "h": 3, "nowing": [[0, -1], [0, 1], [1, -1]], "why": "report 97: Boulevard de Grancy 4, the stair up to the terrace over the shops: two flights with a landing, 2.1 m wide (the survey had 1.5 m and the first steps missing); laser 2025"},
+  "114": {"p": [231.3, -748.82, 236.58, -743.08], "w": 2.3, "y": [0, 492.55, 4.6, 495.12, 5.7, 495.12, 7.8, 496.45], "n": [16, 0, 8], "l": [492.6, 492.6, 492.6, 492.6, 492.6, 492.6, 492.6, 492.6, 492.6, 492.6, 492.6, 492.6, 492.6], "r": [492.55, 492.91, 493.28, 493.64, 494.0, 494.37, 494.73, 495.09, 495.12, 495.22, 495.63, 496.04, 496.45], "m": 0, "h": 3, "shut": 2, "hall": 2, "why": "report 101: the stairs from the Rue Saint-Martin up to the metro station Bessieres, between the south pier of the bridge and the public lift, on no map; laser 2025 (landing at 495.13, top at 496.45), 2.9 m wide there, photo 2025. The top end lies under the pavement of the bridge head, where the way goes on (src/world/metro/bessieres.js)"},
+  "560083742": {"p": [-397.2, -704.9, -392.96, -705.62], "w": 1.6, "y": [0, 483.25, 2.74, 481.84, 4.3, 481.68], "n": [8, 0], "l": [481.95, 481.9, 481.85, 481.8, 481.7], "r": [483.3, 482.9, 482.4, 481.9, 481.8], "m": 0, "h": 1, "why": "report 95, foot of the path of setts under the Avenue Jules-Gonin: the eight steps lie 1.7 m further up than mapped, 2.7 m long; handrail on the side of the street; laser 2025"},
+  "925170079": {"p": [-55.18, -988.33, -50.64, -986.37], "w": 6.0, "y": [0, 501.3, 4.95, 503.4], "n": [15], "l": [500.45, 500.7, 500.8, 500.85], "r": [500.4, 500.5, 500.6, 500.7], "m": 0, "h": 0, "gap": [[-1, 0, 4.95], [1, 0, 4.95]], "why": "report 91, Escalier de l'Université: the broad lower flight between two stone parapets (rumine-rampe-s and -n in pipeline/walls/corners.py), 22 steps with 113; laser 2025"},
+  "113": {"p": [-57.2, -989.2, -55.18, -988.33], "w": 7.4, "y": [0, 500.33, 2.2, 501.3], "n": [7], "l": [500.33, 500.35, 500.4], "r": [500.25, 500.25, 500.3], "m": 0, "h": 0, "gap": [[-1, 0, 2.2], [1, 0, 2.2]], "why": "report 91: the lowest steps of 925170079, wider, in front of the balls of the parapets; laser 2025"},
+  "990979022": {"p": [145.04, -796.95, 141.73, -812.55], "w": 2.3, "y": [0, 505.92, 8.3, 510.03, 9.95, 510.03, 15.95, 513.02], "n": [26, 0, 18], "l": [506.0, 506.0, 506.0, 506.0, 506.0, 506.0, 506.0, 506.0, 507.89, 508.14, 508.39, 508.63, 508.88, 509.13, 509.38, 509.62, 509.87, 510.03, 510.03, 510.03, 510.04, 510.29, 510.54, 510.78, 511.03, 511.28, 511.53, 511.78, 512.03, 512.27, 512.52, 512.77, 513.02], "r": [506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 506.25, 513.1, 513.1, 513.1, 513.1, 513.1, 513.1], "m": 0, "h": 3, "with": [1054564187, 1054564186], "open": [[1, 8.4, 9.95]], "nowing": [[0, -1], [0, 1], [1, -1], [1, 1]], "why": "report 93: Escaliers des Grandes-Roches, both flights and the landing between them on one straight line (planes fitted to 382 ground points of 2025, 5 cm): 26 steps, 1.65 m level, 18 steps, 2.3 m between the walls. On the left the terrace along the school (solid below), its parapet 0.8 m over it; on the right the garden 4 m down and the ledge level with the landing"},
   "345573044": {"p": [61.08, -577.7, 79.22, -647.12], "w": 5.2, "y": [0, 495.42, 2.1, 496.55, 13.4, 496.7, 15.8, 497.98, 44.5, 499.14, 46.6, 500.26, 51.8, 500.36, 53.6, 501.32, 71.75, 502.2], "n": [7, 0, 8, 0, 7, 0, 6, 0], "m": 0, "h": 0, "own": 1, "bare": 1, "with": [1265001185, 1265001184], "why": "Galerie Saint-Francois: the floor from front to front. The streets at both ends are measured (laser 2025); the four flights and the slopes between them are counted and fitted on photos, no laser saw the floor. Drawn by src/world/galerie"},
   "55346682": {"p": [-355.22, -870.63, -346.97, -865.19], "w": 3.0, "y": [0, 488.98, 1.05, 488.98, 9.15, 493.56, 9.88, 493.56], "n": [0, 23, 0], "l": [493.68, 493.66, 493.64, 493.6, 493.57], "r": [488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 488.97, 493.5, 493.5, 493.5], "m": 0, "h": 0, "gap": [[1, 0, 9.0]], "esc": 1, "why": "Bel-Air: two escalators side by side between the wall of the pavement and the court, open to the sky (laser 2025); the map has them as steps with conveying=yes, so the survey left them out. Their balustrades: src/world/hero-flon"},
   "1131": {"p": [586.52, -1388.21, 586.11, -1386.05], "w": 2.096, "y": [0, 579.992, 0.16, 579.992, 2.092, 579.05, 2.192, 579.05], "n": [0, 6, 0], "m": 0, "h": 0, "row": [-1], "r": [579.4, 579.25, 579.1], "why": "CHUV: the broad steps from the pavement to the yard of the metro, one wide flight in ten strips side by side (`row`), each one step higher than the next in the west; plane fitted to 888 laser points of 2025 (3 cm), strips from the aerial photo; the map has two lines on them"},
@@ -272,6 +281,12 @@
   }
  ],
  "solids": [
+  {"id": "grandes-roches-ecole", "p": [143.06, -799.54, 140.14, -813.34, 139.32, -814.1, 142.23, -799.4], "y": [505.4, 514.6], "rail": [], "why": "report 93: the terrace along the school beside the Escaliers des Grandes-Roches, and its parapet along the steps and over the lane (laser 2025: 514.6 and 515.4)", "c": [0.6, 0.57, 0.49]},
+  {"id": "grandes-roches-ecole-mur", "p": [143.06, -799.54, 140.14, -813.34, 139.8, -813.26, 142.72, -799.47], "y": [514.0, 515.4], "rail": [], "c": [0.6, 0.57, 0.49]},
+  {"id": "grandes-roches-ecole-nord", "p": [142.72, -799.47, 142.65, -799.81, 142.23, -799.75, 142.23, -799.4], "y": [514.0, 515.4], "rail": [], "c": [0.6, 0.57, 0.49]},
+  {"id": "grandes-roches-palier", "p": [144.75, -805.01, 143.57, -810.54, 145.35, -810.3, 145.35, -804.75], "y": [505.6, 510.02], "rail": [2, 3], "why": "report 93: the ledge beside the landing, level with it (laser 2025: 510.0 up to x 145.3)"},
+  {"id": "grandes-roches-coin", "p": [147.0, -810.9, 147.0, -813.1, 148.4, -813.1, 149.5, -811.5, 149.5, -810.9], "y": [505.6, 513.1], "rail": [3, 4], "why": "report 93: its east corner, where the 2 m grid falls to the lower ground behind the wall"},
+  {"id": "grandes-roches-place", "p": [143.57, -810.54, 143.38, -811.47, 148.9, -811.5, 148.9, -810.95, 145.35, -810.3], "y": [505.6, 513.12], "rail": [3, 4], "why": "report 93: the edge of the level place at the head of the stairs (laser 2025: 513.1), 2.5 m over the bank of the garden"},
   {
    "id": "bel-air-bas",
    "p": [-383.72, -851.65, -380.43, -850.61, -378.1, -857.95, -380.96, -858.86],
@@ -304,12 +319,34 @@
    "rail": [],
    "c": [0.66, 0.62, 0.54],
    "why": "report 7: round bed at the corner of the school beside its stairs, a wall of old render with a hedge on it (laser 515.8 to 516.0 with the hedge, photos 2017)"
+  },
+  {"id": "grancy-palier", "p": [-194.36, -108.19, -196.07, -108.56, -195.64, -110.56, -193.93, -110.2], "y": [438.6, 439.04], "rail": [], "under": 1, "why": "report 97: the landing at the head of the stair of the Boulevard de Grancy 4, over the end of the shops (laser 2025: 439.08); the ground stops behind the shop front", "c": [0.46, 0.45, 0.43]},
+  {"id": "grancy-palier-n", "p": [-195.1, -111.03, -192.95, -111.03, -192.95, -110.2, -195.1, -110.2], "y": [438.6, 439.04], "rail": [], "under": 1, "why": "report 97: the landing at the head of the stair of the Boulevard de Grancy 4, over the end of the shops (laser 2025: 439.08); the ground stops behind the shop front", "c": [0.46, 0.45, 0.43]},
+  {
+   "id": "bessieres-galerie",
+   "p": [226.38, -728.87, 225.04, -730.29, 210.35, -716.43, 210.33, -714.55, 210.81, -714.04],
+   "y": [515.1, 515.46],
+   "rail": [1, 2, 3],
+   "under": 1,
+   "why": "report 116: the gallery from the head of the Pont Bessieres past the lift of the metro and along the front of Rue Caroline 7, 17 m over the yard (laser 2025: 515.42 to 515.48, 1.9 m wide, railing on its edge, open below)"
+  },
+  {
+   "id": "bessieres-galerie-o",
+   "p": [212.12, -715.28, 210.81, -714.04, 212.42, -712.33, 213.73, -713.57],
+   "y": [515.1, 515.46],
+   "rail": [1, 2],
+   "under": 1
   }
  ],
  "sides": {
+  "925170075": {"set": [["r", 0, 0, 503.45], ["r", 1, 1, 504.35], ["r", 2, 2, 505.3], ["r", 3, 3, 506.2]], "why": "report 91: the wall of the terrace (rumine-terrasse) stands right beside the treads; the flight needs none of its own"},
+  "925170074": {"set": [["r", 0, 0, 506.3], ["r", 1, 1, 507.0], ["r", 2, 2, 507.7], ["r", 3, 3, 508.4]], "why": "as 925170075"},
   "1375862251": {"set": [["r", 10, 11, 582.4]], "why": "at its bend the side was read 6 m down in the yard behind the wall (laser 2025): a hole of 2.3 m in the path along it"}
  },
  "level": [
+  {"p": [233, -743, 233, -742.9], "r": 0.6, "h": 515.5, "why": "Pont Bessieres: the pavement behind the obelisk, 20 m over the stairs 114 that go up beside the pier (it sank to them)"},
+  {"p": [231, -747, 231, -746.9], "r": 0.6, "h": 492.6, "why": "the street before the plinth of the pier (laser 2025), beside the same stairs"},
+  {"p": [237, -747, 237, -746.9], "r": 0.6, "h": 492.6, "why": "the street at the lower door of the public lift (laser 2025), beside the same stairs"},
   {"p": [363, -287, 363, -285], "r": 0.6, "h": 482.57, "under": 1, "why": "Avenue de Georgette: the edge of the terrace over the way out at the foot of 333350263 (the landing down there is wider than the flight, so the laser has its floor at this corner)"},
   {"p": [605, -1383, 605, -1382.9], "r": 0.6, "h": 579.05, "under": 1, "why": "CHUV: the eastern end of the foot, in a cell that the wall of the bed cuts"},
   {"p": [605, -1389, 607, -1389, 607, -1387], "r": 0.6, "h": 581.42, "why": "CHUV: the pavement at the east end of the broad steps (laser 2025), up to the wall of the bed"},

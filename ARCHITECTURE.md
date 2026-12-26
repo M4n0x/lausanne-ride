@@ -295,9 +295,13 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   University hospital (w19): `chuv.js` (the slab with its balconies, plant floors, wings, main entrance) and `bugnon44.js` (the long building on the Rue du Bugnon with the
   helicopter decks) stand for one block of the survey, so both name it in `hide`; `maternite.js` replaces parts of its block, `nestle.js` and `instituts.js` only fronts (Hôpital Nestlé; laboratories, pathology, microbiology: one record per front); `enfants.js` is the children's hospital over the metro hall (terrace and porch are decks, collider cut). Large modern fronts are not modelled window by window: `facade.js` draws each band, row of windows or
   curtain wall as one quad with a `pat` code above 5.5, and `facade-shader.js` (in the stone material) draws joints, frames, blinds and glass from its uv. Tests: `test/hero-chuv.test.js`.
+  Horloge de la Palud (w19, report 90): `horloge.js` (front of Place de la Palud 23, stage, figures) goes into the model of the Hôtel de Ville beside it, so it costs no draw call; `horloge-show.js` is the
+  show and the one mesh with all that moves (hands on Lausanne time, three scenes), written only while something moves. It plays on the full hour from 9 to 19 and for a rider within 25 m who looks at it
+  (again after 5 minutes); event `horloge` { cue, gain } plays its music (`audio/graph.js`). A hidden part with `noBlades` keeps its shops and flat signs but loses the signs that stand out from the wall.
+  `build.mjs` finds the block number (`palud.json` `horloge`). Test: `test/horloge.test.js`.
   "Go to" finds buildings that are no landmark through `HOUSES` in `src/ui/report/places.js`.
 
-- Retaining walls (Wave 9, layer `walls`): `pipeline/walls/` builds `walls/walls.json.gz` from OSM
+- Retaining walls (Wave 9, layer `walls`): `pipeline/walls/` builds `walls/walls.json.gz` (the game loads the packed copy, `walls.pack.json.gz`) from OSM
   barrier=retaining_wall ways, the steps in the ground themselves (w15, `cliffs.py`: most walls are in no map),
   banks and drops beside ways (with a parapet; along measured streets the step the 0.5 m survey shows behind the pavement,
   w18) and road tunnel portals; terrain stage 12
@@ -312,10 +316,15 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   Order and rules: `pipeline/walls/README.md`. Walls never stand on a way: a way crossing a wall line gets a
   gap. Colliders: `src/world/walls/colliders.js` (drop walls block both ways; bank walls let a rider on
   the high side roll off).
+- The station's south side along the Rue du Simplon (w19): `src/world/simplon/`, no data file. `plan.js` holds the entrance under the viaduct (canopy, signs), the arches beside it,
+  fences, containers and the kiosk of the square, placed on the laser of 2025; shaders of the stone arch (`archMaterials`). Its walls are `pipeline/walls/simplon.json`, its ground the
+  `hand` corners of `path_levels.json` and `pipeline/cover/simplon.json`; what was pulled down is `down` in `pipeline/buildings/laser_hand.json`. When a part of the site is finished: change it there.
 - The stone arch of the Avenue d'Ouchy under the railway (w19): `src/world/underpass/`, no data file. `plan.js` is the measured plan (frame along the
   south front); the roads layer takes the street in it from `ground.js` and its heights from `under(hf)`; `index.js` draws the stone within 420 m
   (2 draw calls); the ground shader leaves out the hill between its walls (`HOLES`: only what the drawing covers again), and
   streets that end in or behind its walls take the street's height there (`REACH`, wider than the opening). The railway above stays on the heightfield.
+- The vault under the north end of the Pont Bessières (w19): `src/world/roads/vault.js` is its plan; `bridges.js` draws it, `roads/colliders.js` adds the floor (a tunnel
+  with `own` walls) and `loadWallRooms` (subways/openings.js) opens the wall before it. What stands under it has its height in `venues.json` (`inVault`).
 - Subways for people on foot (w19): `pipeline/subways/` (hand data from the laser points, ends from stairs, walls and metro cuts) → `subways/subways.json`,
   `src/world/subways/`: `layout.js` (lines, walls, lamps), `mesh.js` (light baked into the colours, 2 draw calls each, only within 90 m, no shadow pass),
   `cut.js` + `openings.js` (drawn houses and walls are cut open where they stand in one, while they load), `colliders.js`: tunnels with `own` floors, in

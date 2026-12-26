@@ -6,6 +6,7 @@ import { Heightfield } from '../../src/core/heightfield.js';
 import { decodePoly } from '../../src/world/rail/format.js';
 import { parseProps } from '../../src/world/props/format.js';
 import { parkSolids } from '../../src/world/props/parks.js';
+import { footprint as olympicFountain } from '../../src/world/shore/olympic-plan.js';
 
 const CELL = 16;
 
@@ -73,6 +74,8 @@ export async function loadExclusions() {
   // the Terrasse Jean-Monnet (build.mjs plants its own trees on it, at its level)
   const { terrace } = await assets.loadJSON('hero-flon/flon.json');
   if (terrace) solids.push(terrace.outline.flat());
+  // the fountain of the Olympic Museum: the crowns behind it hang over its basins, the trunks stand behind its wall
+  solids.push(olympicFountain(0.4).flat());
   // each ring with its extent: most points are far from all of them
   const boxed = (list) => list.map((ring) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < ring.length; i += 2) { b[0] = Math.min(b[0], ring[i]); b[1] = Math.min(b[1], ring[i + 1]); b[2] = Math.max(b[2], ring[i]); b[3] = Math.max(b[3], ring[i + 1]); } return { ring, b }; });
   const inside = (list, x, z) => list.some(({ ring, b }) => x >= b[0] && z >= b[1] && x <= b[2] && z <= b[3] && pointInRing(x, z, ring)), platforms = boxed(rings), solid = boxed(solids);

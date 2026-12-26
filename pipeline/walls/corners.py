@@ -70,12 +70,22 @@ WALLS = {
         (730.4, -406.9, 505.43, 506.65), (734.8, -404.4, 505.58, 506.8), (739.15, -402.05, 505.74, 506.97), (742.7, -400.2, 505.87, 507.05),
         (746.4, -398.2, 506.0, 507.35), (749.8, -396.4, 506.12, 507.55), (753.4, -394.75, 506.24, 507.57), (757.0, -392.95, 506.34, 507.79),
         (760.6, -391.3, 506.54, 508.1), (763.5, -389.95, 506.68, 508.35)],
-    # The terrace south of the Palais de Rumine: a leaning wall 9 m high, its middle here, behind the lean-to roofs on the square (OSM 342265169, of which
-    # only the north end was found: the ground slid down through the rest of it, over the paving)
+    # The terrace south of the Palais de Rumine: one leaning wall up to 9 m high, its middle here, from the head of the Escalier de l'Université down beside its upper
+    # flights, round the yard behind the kiosk and on behind the lean-to roofs on the square (OSM 342265169 has only a piece of it)
     'rumine-terrasse': [
-        (-57.3, -980.5, 500.3, 508.4), (-60.2, -980.1, 500.2, 508.4), (-62.7, -980.1, 500.1, 508.3), (-63.4, -978.5, 499.85, 508.3),
-        (-63.5, -976.3, 499.7, 508.3), (-63.5, -973.3, 499.55, 508.35), (-63.6, -970.3, 499.3, 508.4), (-63.8, -966.3, 499.05, 508.4),
-        (-64.1, -961.7, 498.7, 508.35), (-64.3, -958.2, 498.5, 508.3)],
+        (-33.2, -975.0, 507.95, 508.95), (-36.7, -976.64, 506.35, 508.85), (-41.2, -978.85, 506.0, 508.8), (-47.4, -981.8, 503.4, 508.75),
+        (-51.6, -982.42, 503.4, 508.6), (-52.6, -982.25, 500.7, 508.55),
+        (-56.2, -980.15, 500.4, 508.45), (-60.2, -980.1, 500.2, 508.4), (-62.7, -980.1, 500.1, 508.3), (-63.4, -978.5, 499.85, 508.3),
+        (-63.5, -973.3, 499.55, 508.35), (-64.3, -958.2, 498.5, 508.3)],
+    # The curved stone parapets of the broad lower flight (OSM 342265174), a ball on the post at each foot (src/world/hero-palud/rumine.js)
+    'rumine-rampe-s': [
+        (-57.52, -984.17, 500.3, 501.85), (-56.82, -984.41, 500.3, 501.95), (-55.73, -984.54, 500.5, 502.3), (-54.42, -984.3, 500.55, 502.9),
+        (-51.85, -983.19, 500.7, 504.1)],
+    # the round parapet behind the palace in the east, where the ground is as high outside as inside (see rumine-nord below)
+    'rumine-nord-o': [(45.1, -1098.3, 513.0, 514.4), (43.76, -1099.87, 512.95, 514.4), (44.82, -1103.99, 512.95, 514.4), (44.93, -1108.3, 512.9, 514.4)],
+    'rumine-rampe-n': [
+        (-49.15, -989.43, 500.9, 504.1), (-51.72, -990.54, 500.8, 502.9), (-52.82, -991.28, 500.6, 502.3), (-53.47, -992.16, 500.4, 501.95),
+        (-53.76, -992.89, 500.4, 501.85)],
     # The yard in front of the north hall of the metro station CHUV (579.05 m): the wall of the planted bed over its steps in the east ...
     'chuv-cour-est': [
         (607.65, -1388.35, 581.5, 581.9), (607.45, -1386.8, 581.15, 582.05), (607.25, -1385.2, 580.35, 582.25), (606.85, -1382.6, 579.15, 582.5),
@@ -93,10 +103,19 @@ DROPS = {
     'arlaud': [
         (-118.85, -953.8, 492.85, 500.88), (-118.3, -953.82, 492.8, 500.86), (-115.66, -952.43, 492.68, 500.72), (-113.3, -951.3, 492.66, 500.62),
         (-109.66, -949.41, 492.7, 500.48)],
+    # Escalier de l'Université: the landing between the flights, over the yard behind the kiosk
+    'rumine-hof': [(-51.69, -983.56, 500.7, 503.4), (-52.31, -982.24, 500.7, 503.4)],
+    # The round terrace behind the palace (w19, report 89; OSM 342268986): its parapet is 1.6 m high, one level (514.4) all round, so the level given here is
+    # 0.6 m over the ground on top (that is in pipeline/terrain/path_levels.json, `hand`). At its west end the corner of the terrace, down to the palace
+    'rumine-nord': [
+        (44.93, -1108.3, 512.95, 513.4), (43.79, -1112.57, 512.6, 513.4), (41.25, -1116.25, 512.3, 513.4), (37.82, -1119.27, 511.9, 513.4), (33.53, -1121.11, 511.2, 513.4),
+        (28.83, -1121.41, 510.35, 513.4), (24.23, -1120.27, 509.4, 513.4), (20.4, -1117.97, 508.6, 513.4), (18.07, -1115.57, 508.0, 513.4),
+        (14.4, -1113.0, 507.0, 513.4), (11.5, -1107.1, 506.2, 513.4)],
 }
-RAIL = {'chuv-cour-est', 'chuv-terrasse-o', 'maupas-garages', 'maupas-mur'}            # a railing stands on them
+RAIL = {'rumine-terrasse', 'chuv-cour-est', 'chuv-terrasse-o', 'maupas-garages', 'maupas-mur'}            # a railing stands on them
 CONCRETE = {'arlaud', 'chuv-cour-est', 'chuv-halle', 'chuv-terrasse-o', 'maupas-garages', 'maupas-mur', 'maupas-abri'}
-MOVED = {1072581878, 342265169}                    # the mapped lines they replace
+FREE = {'rumine-rampe-s', 'rumine-rampe-n', 'rumine-nord-o'}         # they hold up no ground
+MOVED = {1072581878, 342265169, 342265174, 342268986}                    # the mapped lines they replace
 
 
 def join(spots, drops, exact, fine, levels, moved):

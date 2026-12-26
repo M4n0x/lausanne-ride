@@ -1,10 +1,12 @@
 // Geometry of the shore (w19): bathing deck, jetties, landing stages, coping, pedal boats, buoys, the long basin and the labyrinth
 // on Place de la Navigation, fountains with an outline. Node-safe: plain arrays from the hero-lakeside kit, one part per material.
 import earcut from 'earcut';
+import { OF } from './olympic-plan.js';
+import { buildOlympic } from './olympic.js';
 import { Kit, hex, mul, rnd } from '../hero-lakeside/kit.js';
 import { deckFrame, copingPoints, parapets, basinCurve, basinRing, rimGround, pairs, deckSteps } from './layout.js';
 
-export const MATS = ['stone', 'wood', 'concrete', 'paint', 'water', 'pave'];
+export const MATS = ['stone', 'wood', 'concrete', 'paint', 'water', 'pave', 'flute', 'curtain'];   // flute, curtain: olympic.js
 const C = {
   coping: hex('#c3bfb4'), step: hex('#c9c3b2'), riser: hex('#8f8a7c'), rim: hex('#b9b4a8'), parapet: hex('#a7a49b'), stage: hex('#a9a69c'), side: hex('#7d7a72'),
   plank: hex('#9b9384'), bath: hex('#a97564'), joint: hex('#5d3d34'), pile: hex('#5b5348'), steel: hex('#a7adb0'), white: hex('#e8e8e2'),
@@ -12,6 +14,7 @@ const C = {
   labyrinth: [0.259, 0.191, 0.181], floor: [0.42, 0.32, 0.295], roof: hex('#b0693f'), grating: hex('#8d9496'), edge: hex('#8f7764'), ochre: hex('#9c7650'), mast: hex('#eceae4'),
 };
 const D2R = Math.PI / 180;
+export const OLYMPIC = { far: 110, reach: 700 };   // m
 export const newKit = () => new Kit(MATS);
 
 /** Plan rectangle of a deck piece (u0..u1, v0..v1) with top heights at u0 / u1 and a thickness. */
@@ -285,7 +288,10 @@ export function* buildAll(data, ground) {
   k = newKit();
   for (const at of data.masts.at) buildMast(k, at, data.masts, ground);
   yield { name: 'masts', kit: k };
-  for (const f of data.fountains) { k = newKit(); buildFountain(k, f, ground); yield { name: `fountain-${f.osm}`, kit: k }; }
+  for (const f of data.fountains) if (f.osm !== OF.osm) { k = newKit(); buildFountain(k, f, ground); yield { name: `fountain-${f.osm}`, kit: k }; }
+  // the Olympic Museum's: a light one from OLYMPIC.far m on
+  yield { name: 'fountain-olympic', kit: buildOlympic(newKit()), at: OF.sound, reach: OLYMPIC.far };
+  yield { name: 'fountain-olympic-far', kit: buildOlympic(newKit(), false), at: OF.sound, from: OLYMPIC.far, reach: OLYMPIC.reach };
 }
 
 /** One angular block of quarry stone, about 1 m across, no two faces alike: { position, normal } (flat). */

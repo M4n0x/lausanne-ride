@@ -490,9 +490,14 @@ def main():
             near = [H[int(k)] for k in tree.query(shapely.box(*b))]
             stay = shapely.union_all(near).difference(gone).buffer(-0.3).buffer(0.3) if near and not pl.get('open') else Polygon()
             ring = [[round(float(x), 2), round(float(z), 2)] for x, z in poly.exterior.coords[:-1]]
+            if pl.get('deck'):                                  # (filed as a roof although cars drive up from the street; without its parapet)
+                c = np.where(np.isin(c, (ROOF, 26)) & (np.abs(q[:, 2] - np.median(q[(c == ROOF) & shapely.contains_xy(poly, q[:, 0], q[:, 1]), 2])) < 0.6), GROUND, c)
             g = q[c == GROUND]
             if 'level' in pl:                                   # (a bed under bushes, narrower than two cells: flat, at the height most of its points have)
                 g = np.array([(x, z, pl['level']) for x in np.arange(b[0], b[2], CELL / 2) for z in np.arange(b[1], b[3], CELL / 2)])
+            if pl.get('flat'):                                  # (a stair that a model draws: under it lies the floor)
+                on, y = shapely.contains_xy(Polygon(pl['flat'][0]), g[:, 0], g[:, 1]), pl['flat'][1]
+                g = np.where(on[:, None], np.c_[g[:, :2], np.full(len(g), y)], g)
             rec = laser25.measure(g, dict(name=name + (f'-{n + 1}' if n else ''), poly=ring))
             m = shapely.contains_xy(poly, q[:, 0], q[:, 1]) & (c == GROUND)
             W = [] if pl.get('nowalls') else walls(poly, q, c, stay)
@@ -500,11 +505,19 @@ def main():
                 W = [w for w in W if (s := LineString([p[:2] for p in w['p']])).intersection(Polygon(pl['skip'])).length < 0.6 * s.length]
             if pl.get('cut'):                                   # (the end of a line where a wall stands already, a little further out)
                 W = [w for w in (dict(w, p=[p for p in w['p'] if not Polygon(pl['cut']).contains(Point(p[:2]))]) for w in W) if len(w['p']) > 1]
+            if pl.get('straight'):                              # (m: small bends of the outline along a straight face left out)
+                for w in W:
+                    line = LineString([p[:2] for p in w['p']]).simplify(pl['straight'])
+                    w['p'] = [p for p in w['p'] if any(abs(p[0] - x) + abs(p[1] - z) < 1e-6 for x, z in line.coords)]
             W += [dict({'k': 'osm', '_': 'by hand'}, **(p if isinstance(p, dict) else {'p': p})) for p in pl.get('add', {}).get(str(n + 1), [])]     # (a gate in it, which the laser looks into)
             down_to_gates(W)
             for k, i, y in pl.get('foot', []) if not n else []:        # (a shaft a metre further out was taken for the foot)
                 W[k]['p'][i] = [*W[k]['p'][i][:2], y, W[k]['p'][i][3]]
-            rec.update(of=name, why=pl['why'], house=takes(pl), top=round(float(np.percentile(q[m, 2], 95)), 2), y50=round(float(np.median(q[m, 2])), 2), m2=round(poly.area), walls=[{k: v for k, v in w.items() if k != '_'} for w in W])
+            if pl.get('house') and 'level' in pl:               # (a house goes from there up, whatever the laser filed as ground deep under it, or nothing)
+                top = y50 = pl['level']
+            else:
+                top, y50 = round(float(np.percentile(q[m, 2], 95)), 2), round(float(np.median(q[m, 2])), 2)
+            rec.update(of=name, why=pl['why'], house=takes(pl), top=top, y50=y50, m2=round(poly.area), walls=[{k: v for k, v in w.items() if k != '_'} for w in W])
             if pl.get('keep') and any(Polygon(k).intersects(poly) for k in pl['keep']):
                 rec['keep'] = [k for k in pl['keep'] if Polygon(k).intersects(poly)]
             if pl.get('replaces') and not n:

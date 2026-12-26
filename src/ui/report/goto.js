@@ -3,7 +3,7 @@ import { h } from '../dom.js';
 import { findPlaces } from './places.js';
 
 export function createGoto({ places, go, closed }) {
-  const input = h('input.rp-find', { type: 'text', placeholder: 'Street, square, stop, landmark', 'aria-label': 'Go to', autocomplete: 'off', spellcheck: 'false' });
+  const input = h('input.rp-find', { type: 'text', placeholder: 'Street, address, square, stop, landmark', 'aria-label': 'Go to', autocomplete: 'off', spellcheck: 'false' });
   const list = h('ol.rp-found'), el = h('div.rp-goto', { hidden: true }, h('label.rp-golabel', 'Go to', input), list);
   let open = false, found = [], at = 0;
   function show() {

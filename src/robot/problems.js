@@ -78,6 +78,16 @@ export function clusterProblems(problems, radius = 6) {
   return out;
 }
 
+/** Spots within `radius` m of a place where something real stands across that way (exclude list, `places`: [{ at, way, why }]) are known: they
+ *  stay in the report with their reason, but are no work for anybody. Another way stopped there, or another place on the same way, still counts. */
+export function markKnown(clusters, places, radius = 3) {
+  for (const c of clusters) {
+    const p = places.find((q) => Math.hypot(q.at[0] - c.x, q.at[1] - c.z) <= radius && c.ways.length > 0 && c.ways.every((w) => w.id === q.way));
+    if (p && c.cat !== 'fall-through' && c.cat !== 'water') { c.known = p.why; c.actionable = false; }
+  }
+  return clusters;
+}
+
 /** Where the problem is: the blocker's crossing with the route if known, else the bike. */
 export function spot(p) {
   const b = p.blocker || {};

@@ -99,7 +99,8 @@ test('plants stand on their beds: shrubs inside the outline, roses off the paths
   for (const p of s) assert.equal(classAt(cover, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2), KIND.bed);
   const roses = parsePlants(gz('public/data/grass/gardens.bin.gz')).filter((p) => p.kind === 2);
   assert.ok(roses.length > 150);
-  const off = roses.filter((p) => classAt(cover, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2) !== KIND.bed).length;
+  const laid = parseCover(gz('public/data/terrain/cover.bin.gz'));      // (as drawn, with the beds set by hand: theatre.json, cite.json)
+  const off = roses.filter((p) => classAt(laid, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2) !== KIND.bed).length;
   assert.ok(off / roses.length < 0.03, `${off} of ${roses.length} roses off their bed`);
   // (w19, Place de la Cathedrale: a hedge stood in the railing of the terrace)
   const props = JSON.parse(read('public/data/props/props.json')), F = [];

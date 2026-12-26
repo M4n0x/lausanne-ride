@@ -30,8 +30,13 @@ STEP, LEAST, DROP = 1.5, 6.0, 1.0
 BAND, NEED, TIGHT, OVER, GREEN = (0.6, 1.3), 0.8, 0.7, 0.25, 0.3
 
 
+# a model draws these: the edge of the sunken garden at mudac (src/world/hero-lakeside/mudac.js)
+DRAWN = [Point(-762.4, -491.3)]
+
+
 def lines():
-    return [(r[0], LineString(np.array(r[1:]).reshape(-1, 2))) for r in json.loads(FILE.read_text())]
+    L = [(r[0], LineString(np.array(r[1:]).reshape(-1, 2))) for r in json.loads(FILE.read_text())]
+    return [(h, l) for h, l in L if not any(l.distance(p) < 1 for p in DRAWN)]
 
 
 def mark(walls, beside):

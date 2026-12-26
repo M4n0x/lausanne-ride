@@ -55,6 +55,8 @@ rendered buildings (used to anchor hotel names on walls the footprint file lacks
    `logos.webp` (138 px per metre, 10 px gutter in the fascia colour so mipmaps don't bleed); one-colour logos cut out
    of a wall or a window are glyphs of the SDF atlas (font `@<logo id>`).
 
+**Schools** (w19): `build.py` puts the name of a school over its entrance; house, place and height come from `buildings/meta.json` (`schools`).
+
 **Houses with a model** (`hidden.mjs`). The game leaves out every sign on a wall a model replaces. `build.py` asks the models which houses and which
 parts of merged blocks that are, as the game does, and hangs the real names on the model's wall (flag 2: scanned by the probe, a smaller sign where there is
 no flat spot). A model that writes names itself lists them (`ownSigns` in `hero-palud`): those get no second sign. After a change of a model: `build.py`,
@@ -66,10 +68,13 @@ The 56 best-known bars, cafés and restaurants, looked up one by one: `venues.js
 `door` on the right front), what its sign, front, awnings and terrace look like, and in `sources` where each fact comes
 from; `general` lists what no source showed. `VENUES.md` is the same as a table. Photographs were only looked at.
 
+- `places.json`: other places set by hand in the same format (shops and offices, a terrace on a roof); `terrace.free`: it stands on a slab that a model draws.
 - `build.py` takes `door`, `sign` and `signs` (placed by hand: `at` = [x, z, heading°, metres over the ground]; `wall`: probed
-  like the signs on the landmark houses, `exact`: on the wall measured there). `fallback` is the plain lettering used while a
+  like the signs on the landmark houses, `exact`: on the wall measured there; `abs`: its height above the sea, where the ground steps at the wall). `fallback` is the plain lettering used while a
   logo without an open licence is missing in `logos/`. `trace_logo.py` turns a bitmap logo into outlines.
-- `node pipeline/signs/venues.mjs` -> `public/data/venues/venues.json` (layer `src/world/venues`): tables, parasols, fronts.
+- `node pipeline/signs/venues.mjs` -> `public/data/venues/venues.json` (layer `src/world/venues`): tables, parasols, fronts. `terrace.things`: single pieces
+  `[x, z, kind, heading, colour]` (bar counter, pool table, hut, pool …: `THINGS` in `format.js`); `terrace.seats`: single tables `[x, z, heading, kind, table, chairs]`.
+  Under the Pont Bessières (`inVault`) everything stands on the floor of the vault, not on the street over it.
   A table keeps clear of lanes, crossings, stairs, houses and trees; it moves by at most 2.6 m, else it is left out and
   printed. `deck`: height of a terrace built on a slab. Run it before props (they keep off) and people (guests sit there).
 

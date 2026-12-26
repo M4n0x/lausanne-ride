@@ -29,7 +29,7 @@ import sys
 from collections import Counter, defaultdict
 
 import numpy as np
-from shapely import STRtree
+from shapely import STRtree, union_all
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.affinity import rotate, translate
 
@@ -508,13 +508,19 @@ def main():
 
     # ------------------------------------------------------------------ blockers for parked cars
     hard = []  # (geometry, reason)
+    # (a garage or a station under it: its outline on the map is no house where the ground lies on its roof; a painted bay there takes a car, w19)
+    with open(os.path.join(ROOT, 'pipeline', 'terrain', 'tops.json')) as f:
+        tops = [a for a in json.load(f)['areas'] if a.get('house')]
+    decks = union_all([Polygon(a['poly']).buffer(0) for a in tops]).difference(union_all([Polygon(k).buffer(0) for a in tops for k in a.get('keep', [])]))
     for e in osm:
         t = e.get('tags', {})
         if e['type'] == 'way' and 'building' in t and 'geometry' in e and t.get('layer', '0') not in ('-1', '-2'):
             ring = local_ring(e['geometry'])
             if len(ring) >= 4:
-                hard.append((Polygon(ring).buffer(0), 'building'))
+                house = Polygon(ring).buffer(0)
+                hard += [(house.difference(decks), 'building'), (house.intersection(decks), 'roof')]
     FOOT = {'footway', 'path', 'cycleway', 'steps', 'pedestrian', 'track', 'bridleway', 'living_street'}
+    measured = STRtree([g for q in stalls.values() for g in q])
     for w in roads['ways']:
         if w.get('tunnel') or w.get('indoor') or w.get('area') or w['kind'] in ('elevator', 'corridor', 'platform', 'bus_stop'):
             continue
@@ -530,11 +536,13 @@ def main():
             for t in per[w['id']][0] + [-v for v in per[w['id']][1]]:
                 hard.append((sec.band(lambda q: np.full(len(q), t - LANE_CLEAR), lambda q: np.full(len(q), t + LANE_CLEAR)), 'carriageway'))
         elif w.get('e') and w['kind'] == 'service':
-            hard.append((LineString(cross.middle(w)[0]).buffer(1.55, cap_style='flat'), 'service'))
+            band = LineString(cross.middle(w)[0]).buffer(1.55, cap_style='flat')
+            hard.append((band, 'aisle' if len(measured.query(band, 'intersects')) else 'service'))
         elif w['kind'] in CAR_KINDS:
             hard.append((cross.outline(w, -.3) if w.get('e') else line.buffer(max(1.4, w['width'] / 2 - 0.3), cap_style='flat'), 'carriageway'))
-        elif w['kind'] == 'service':
-            hard.append((line.buffer(max(1.2, w['width'] / 2 - 0.2), cap_style='flat'), 'service'))
+        elif w['kind'] == 'service':                              # (in a car park with painted bays the map's line runs over some: those are measured)
+            band = line.buffer(max(1.2, w['width'] / 2 - 0.2), cap_style='flat')
+            hard.append((band, 'aisle' if w['id'] in stalls or len(measured.query(band, 'intersects')) else 'service'))
         elif w['kind'] in FOOT:
             hard.append((line.buffer(1.0), 'foot'))
         else:
@@ -587,7 +595,7 @@ def main():
         t = pick(weights)
         if WIDTH[t] > widest or LENGTH[t] > longest:
             t = 0
-        skip = ('foot',) if src == 'bay' else ()
+        skip = ('foot', 'roof', 'aisle') if src == 'bay' else ()
         fp = footprint(x, z, h, LENGTH[t] + 0.1, WIDTH[t] + 0.1)
         if not ok(fp, skip):
             # retry with a smaller type (vans don't fit everywhere)
@@ -674,7 +682,7 @@ def main():
                         dx, dz = k * math.sin(h), -k * math.cos(h)
                     n_ = math.hypot(dx, dz) or 1.
                     x, z = x + dx / n_ * v, z + dz / n_ * v
-            add(x + math.sin(h) * u, z - math.cos(h) * u, h + (0. if W_ < 2.15 else rng.gauss(0, .012)), 'bay', TYPE_W_STREET, .82, max(WIDTH[0], W_ - .12), max(LENGTH[0], L + .1))
+            add(x + math.sin(h) * u, z - math.cos(h) * u, h + (0. if W_ < 2.15 else rng.gauss(0, .012)), 'bay', TYPE_W_STREET, .82, max(WIDTH[0], W_ - (.12 if W_ < 2.15 else .56)), max(LENGTH[0], L + .1))
     in_bays = len(cars) // 4
     bay_tree = STRtree(taken)
 

@@ -6,13 +6,14 @@
 //   - Château Saint-Maire: the monument in front of it (the model stands on its footprint; turrets and eaves are > 10 m up).
 //   - Notre-Dame du Valentin: columns, front wall, shop and railings of its forecourt, the portico's steps as a deck (notredame.js).
 //   - Synagogue: round terrace, strip and stairs before its front as decks, the balustrade (synagogue.js).
-//   - Palais de justice de Montbenon: landing and stairs as decks, lions, column bases, lamps, the statue of Tell (justice.js).
+//   - Palais de justice de Montbenon: landing and stairs as decks, lions, column bases, lamps (justice.js).
 //   - Tribunal fédéral: stairs and floor of the portico as a deck, its columns, the pedestals beside the stairs (tribunal.js).
 //   - Piscine de Mon-Repos: hall, low wing and porch, the terrace of the restaurant and its steps as decks, railings (piscine.js).
 //   - Casino de Montbenon: terrace and its west flight as decks, rotunda, railings, canopy posts, the portal to the esplanade (casino.js).
 //   - Capitole: pavement under the canopy, entrance hall and recess as decks, two columns (capitole.js).
 //   - Parlement: columns, walls and steps of the front to the Esplanade du Château, which stands behind the surveyed outline (parlement.js).
 //   - CHUV: posts and round door of the main entrance, low glass roof in the yard (chuv.js); Rue du Bugnon 44: steps and columns of its entrance under the hanging storey (bugnon44.js); children's hospital: terrace and porch, the walls behind them, lift towers (enfants.js); piers of the porch of the Hôpital Nestlé (nestle.js).
+//   - Avenue d'Ouchy 6: the pavement under the deck as strips of floor under the terrain, the front, columns and parapet of the deck (rasude.js); 3: terrace on the low house, its walls, the restaurant's front (ouchy3.js).
 //   - Église Saint-Laurent: the stair across the west front (up to 0.9 m above the square) → a deck (ramp).
 import { makeFrame } from './geom.js';
 import { stLaurentSteps, SL_PLAN } from './landmarks.js';
@@ -28,10 +29,14 @@ import { pvColliders } from './parlement.js';
 import { chuvColliders } from './chuv.js';
 import { buColliders } from './bugnon44.js';
 import { heColliders } from './enfants.js';
+import { rsColliders } from './rasude.js';
+import { tbColliders } from './treyblanc.js';
+import { dmColliders } from './montriond.js';
+import { o3Colliders } from './ouchy3.js';
 import { nsColliders } from './nestle.js';
 import { chColliders } from './churches.js';
 import { KNOWN } from './known.js';
-import { PLAN, SPHINX_U, SPHINX_C } from './rumine.js';
+import { PLAN, SPHINX_U, SPHINX_C, BALLS } from './rumine.js';
 import { perronColliders, COLONNADE, colonnadeFrame, columnsOf } from './perron.js';
 
 export const PALUD_FILE = 'hero-palud/palud.json';
@@ -58,6 +63,7 @@ export async function registerColliders(world, { assets }) {
   // the central pavilion, the centre block and the rear wing behind it: closed (visual QA oldtown-w11-11). The
   // indoor OSM footways/steps through the hall (744363588 …) led riders through the closed portal into the hollow
   // model over the raw DTM slope (506 → 514 m); the portal at the top of the perron is the end of the ride.
+  for (const [x, z] of BALLS.at) world.addCircle(x, z, 0.38, { yMin: BALLS.post[0], yMax: BALLS.top, kind: 'prop', id: 'rumine:ball' });
   world.addPolygon([xz(PLAN.pav.u0, -36.0), xz(PLAN.pav.u1, -36.0), xz(PLAN.pav.u1, PLAN.pav.c1), xz(PLAN.pav.u0, PLAN.pav.c1)], { yMin: T - 4, yMax: T + 30, kind: 'building', id: 'rumine:hall' });
   counts.hall = 1;
   const { decks, solids } = perronColliders(world.hf ? (u, c) => world.hf.getHeight(...xz(u, c)) : undefined);
@@ -78,8 +84,9 @@ export async function registerColliders(world, { assets }) {
     for (const ring of [rect(W.u0, W.u1, W.back, W.c), rect(C[0], C[1], W.back, SL_PLAN.fc)]) world.addPolygon(ring, { yMin: S.ground[0] - 1, yMax: SL_PLAN.eave, kind: 'building', id: 'stlaurent:front' });
     counts.stlaurentSteps = st.n;
   }
-  for (const [id, C] of [['notredame', data.notredame && ndColliders()], ['synagogue', data.synagogue && syColliders()], ['justice', data.justice && pjColliders()], ['tribunal', data.tribunal && tfColliders()], ['piscine', data.piscine && pmColliders()], ['valentin', data.valentin && chColliders()], ['casino', data.casino && cmColliders()], ['capitole', data.capitole && cpColliders()], ['eveche', data.eveche && evColliders()], ['parlement', data.parlement && pvColliders()], ['chuv', data.chuv && chuvColliders()], ['bugnon44', data.bugnon44 && buColliders()], ['enfants', data.enfants && heColliders()], ['nestle', data.nestle && nsColliders()], ...Object.entries(KNOWN).map(([k, h]) => [k, data[k] && h.colliders?.()])]) {
+  for (const [id, C] of [['notredame', data.notredame && ndColliders()], ['rasude', data.rasude && rsColliders()], ['ouchy3', data.ouchy3 && o3Colliders()], ['treyblanc', data.treyblanc && tbColliders()], ['montriond', data.montriond && dmColliders()], ['synagogue', data.synagogue && syColliders()], ['justice', data.justice && pjColliders()], ['tribunal', data.tribunal && tfColliders()], ['piscine', data.piscine && pmColliders()], ['valentin', data.valentin && chColliders()], ['casino', data.casino && cmColliders()], ['capitole', data.capitole && cpColliders()], ['eveche', data.eveche && evColliders()], ['parlement', data.parlement && pvColliders()], ['chuv', data.chuv && chuvColliders()], ['bugnon44', data.bugnon44 && buColliders()], ['enfants', data.enfants && heColliders()], ['nestle', data.nestle && nsColliders()], ...Object.entries(KNOWN).map(([k, h]) => [k, data[k] && h.colliders?.()])]) {
     if (!C) continue;
+    for (const s of C.strips ?? []) world.addTunnel(s.pts, s.width, { id: `${id}:floor`, walls: false });
     for (const d of C.decks) world.addDeck(d.pts, d.width, { kind: 'deck', id: `${id}:deck` });
     for (const c of C.circles ?? []) world.addCircle(c.p[0], c.p[1], c.r, { yMin: c.y0, yMax: c.y1, kind: 'prop', id });
     for (const s of C.solids ?? []) world.addPolygon(s.ring, { yMin: s.y0, yMax: s.y1, kind: s.kind ?? 'building', id });

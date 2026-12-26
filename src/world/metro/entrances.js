@@ -3,6 +3,8 @@
 // build.py, one hand-checked record per entrance). Node-safe: the frames are shared with colliders.js and the tests.
 // Photos: README.md of pipeline/metro. Forward (heading) always points out of the door, towards the rider.
 
+import { meshBelow } from './bessieres.js';
+
 const WHITE = [0.8, 0.8, 0.78], DARK = [0.05, 0.055, 0.06], CONC = [0.47, 0.46, 0.43], STEP = [0.36, 0.35, 0.33], STEEL = [0.5, 0.51, 0.52];
 const GLASS = [0.55, 0.72, 0.7], TEAL = [0.02, 0.035, 0.035], LIT = [0.62, 0.6, 0.53];
 const PAINT = [0.45, 0, 0.1, 0], STEELM = [0.45, 0.7, 0.15, 0], CONCM = [0.9, 0, 0.5, 0], METAL = [0.35, 0.9, 0.1, 0], GL = [0.05, 0, 0, 0];
@@ -130,7 +132,52 @@ function doorFront(B, G, e, tile, y) {
   }
 }
 
+/** The public lift at the Pont Bessières (photos from the bridge and from the Rue Saint-Martin): a free glass tower with steel hoops and corner posts, a steel
+ *  front with doors at the pavement (front) and at the street 23 m below (back), a glass canopy over the upper one; and round the pit beside
+ *  it a railing, a stone post, glass panes on a low wall (`edge`). */
+function tower(B, G, e, y) {
+  const F = frameOf(e), [W, D] = e.size, f = D / 2, y0 = e.foot, top = e.roof, base = y0 + 3.6;
+  const P = (a, d, yy) => { const [x, z] = F.at(a, d); return [x, yy, z]; };
+  const box = (a, d, yy, w, dp, h, col, rm, o) => { const [x, z] = F.at(a, d); B.box(x, yy, z, F.h, w, dp, h, col, rm, o); };
+  box(0, 0, y0 - 1.5, W, D, 1.5, CONC, CONCM);
+  box(0, 0, y0, W, D, base - y0, STEEL, METAL);                                    // the steel base with the lower door
+  { const [x, z] = F.at(0, 0); G.box(x, base, z, F.h, W, D, top - base, GLASS, GL); }
+  const n = Math.round((top - base) / 1.22);
+  for (let k = 0; k <= n; k++) {
+    const yy = base + ((top - base) * k) / n;
+    for (const d of [-f, f]) B.bar(P(-W / 2, d, yy), P(W / 2, d, yy), k % n ? 0.025 : 0.05, STEEL, METAL);
+    for (const a of [-W / 2, W / 2]) B.bar(P(a, -f, yy), P(a, f, yy), k % n ? 0.025 : 0.05, STEEL, METAL);
+  }
+  for (const a of [-W / 2, W / 2]) for (const d of [-f, f]) B.bar(P(a, d, base), P(a, d, top), 0.05, STEEL, METAL);
+  for (const a of [-0.95, 0.95]) for (const d of [-0.75, 0.75]) B.bar(P(a, d, base), P(a, d, top - 0.5), 0.045, DARK, STEELM);   // guide rails
+  box(0, 0, top - 1.35, 1.7, 1.2, 0.7, DARK, STEELM);                              // the machine under the roof
+  box(0, 0, y + 0.02, 1.7, 1.7, 2.3, [0.2, 0.22, 0.22], PAINT);                    // the car waits at the pavement
+  box(0, 0, y - 0.35, W - 0.1, D - 0.1, 0.36, CONC, CONCM);                        // the edge of the pavement at the upper door
+  for (const [s, yy] of [[1, y], [-1, y0]]) {                                      // door fronts: steel, two leaves of glass, a light over them
+    const q = (a0, a1, h0, h1, o, col, rm) => B.quad(P(s * a0, s * (f + o), yy + h0), P(s * a1, s * (f + o), yy + h0), P(s * a1, s * (f + o), yy + h1), P(s * a0, s * (f + o), yy + h1), col, rm);
+    box(0, s * (f - 0.02), yy, W - 0.1, 0.12, 2.75, STEEL, METAL);
+    for (const c of [-0.29, 0.29]) q(c + 0.27, c - 0.27, 0.05, 2.15, 0.055, TEAL, [0.1, 0, 0, 0.12]);
+    for (const c of [-0.42, -0.14, 0.14, 0.42]) q(c + 0.02, c - 0.02, 0.05, 2.15, 0.065, STEEL, METAL);
+    q(0.17, -0.17, 2.3, 2.42, 0.06, LIT, [0.3, 0, 0, 0.8]);
+    q(-0.98, -1.14, 1.0, 1.3, 0.06, DARK, PAINT);                                  // call button
+  }
+  { const [x, z] = F.at(0, f + 0.6); G.box(x, y + 2.85, z, F.h, W, 1.2, 0.03, GLASS, GL); }
+  B.bar(P(-W / 2, f + 1.2, y + 2.86), P(W / 2, f + 1.2, y + 2.86), 0.03, STEEL, METAL);
+  for (const a of [-W / 2 + 0.2, W / 2 - 0.2]) B.bar(P(a, f + 1.15, y + 2.88), P(a, f, y + 3.75), 0.02, STEEL, METAL);
+  const E = e.edge; if (!E) return;
+  const run = ([p, q]) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), h = Math.atan2(q[1] - p[1], q[0] - p[0]); return { L, h, m: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], at: (t, yy) => [p[0] + (q[0] - p[0]) * t, yy, p[1] + (q[1] - p[1]) * t] }; };
+  { const r = run(E.rail), k = Math.round(r.L / 0.13);
+    for (const h of [0.1, 1.05]) B.bar(r.at(0, y + h), r.at(1, y + h), h > 1 ? 0.03 : 0.02, DARK, STEELM);
+    for (let i = 0; i <= k; i++) B.bar(r.at(i / k, y - 0.1), r.at(i / k, y + 1.05), i % k ? 0.01 : 0.03, DARK, STEELM); }
+  B.box(E.post[0], y - 0.4, E.post[1], F.h, 0.6, 0.6, 1.75, COPE, CONCM);
+  { const r = run(E.glass), k = 4;
+    B.box(r.m[0], y - 0.4, r.m[1], r.h, r.L, 0.26, 0.8, CONC, CONCM);
+    G.box(r.m[0], y + 0.42, r.m[1], r.h, r.L, 0.03, 1.2, GLASS, GL);
+    for (let i = 0; i <= k; i++) B.bar(r.at(i / k, y + 0.4), r.at(i / k, y + 1.62), 0.02, STEEL, METAL); }
+}
+
 function lift(B, G, e, tile, y) {
+  if (e.style === 'tower') return tower(B, G, e, y);
   const F = frameOf(e), [W, D] = e.size;
   const P = (a, d, yy) => { const [x, z] = F.at(a, d); return [x, yy, z]; };
   const box = (a, d, y0, w, dp, h, col, rm, o) => { const [x, z] = F.at(a, d); B.box(x, y0, z, F.h, w, dp, h, col, rm, o); };
@@ -313,6 +360,7 @@ function shelter(B, G, e, H, tile) {
 export function meshEntrance(B, G, e, H, tile, holes) {
   const y = e.kind === 'totem' ? H(e.x, e.z) ?? e.y : e.y;
   if (e.kind === 'door' || e.kind === 'edicule') doorFront(B, G, e, tile, y);
+  else if (e.kind === 'below') meshBelow(B, G, e, tile);
   else if (e.kind === 'lift') lift(B, G, e, tile, y);
   else if (e.kind === 'station') station(B, G, e, H, holes);
   else if (e.kind === 'shelter') shelter(B, G, e, H, tile);

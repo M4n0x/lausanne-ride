@@ -310,7 +310,8 @@ test('roofs: the slope of a terrace that ends on the ground is concrete, no tin 
 test('roofs: a roof kept under the lawn does not come through it (w19)', async () => {
   // (laid under the ground at its corners only, the sheet stood up to 7 m in the air where the ground dips between them: 1,450 m2 on 124 houses)
   const hf = await Heightfield.load(), all = await drawn(), out = [];
-  for (const [id, x, z] of [[868, -465, -736], [686, -683, -977], [1261, -275, -385], [653, -920, -1038], [1188, -483, -447], [1075, -100, -535], [2302, -947, 407], [534, 404, -1115], [666, -1101, -991], [347, -117, -1165]]) {
+  // (868 at -465, -736 was in this list until report 77: the laser has the roof of its shops there, 1.5 m under the avenue, in the open)
+  for (const [id, x, z] of [[686, -683, -977], [1261, -275, -385], [653, -920, -1038], [1188, -483, -447], [1075, -100, -535], [2302, -947, 407], [534, 404, -1115], [666, -1101, -991], [347, -117, -1165]]) {
     const g = hf.getHeight(x, z);
     for (const [a, b, c, d, e, f, h, i, k, kind] of all.get(id) ?? []) {
       const D = (d - a) * (k - c) - (h - a) * (f - c), u = ((x - a) * (k - c) - (h - a) * (z - c)) / D, v = ((d - a) * (z - c) - (x - a) * (f - c)) / D;

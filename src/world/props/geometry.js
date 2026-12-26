@@ -3,7 +3,6 @@
 // emissive) and uv in metres / tile, so one material draws everything.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SHELTER } from './format.js';
 import { PARK_MODELS, PARK_MATERIALS } from './park-models.js';
 
@@ -48,6 +47,29 @@ function finish(geo, mat) {
 }
 
 /** Part factory for one level of detail (hi = near). */
+/** A box whose edges are rounded off by r: six faces, one strip per edge that shades from one face to the next, eight corners (44 triangles;
+ *  RoundedBoxGeometry draws the same with 108). */
+export function softBox(w, h, d, r) {
+  const H = [w / 2, h / 2, d / 2], q = Math.min(r, ...H), P = [], N = [];
+  const at = (s, f) => s.map((v, i) => v * (i === f ? H[i] : H[i] - q));             // the corner s (three signs) of the face across axis f
+  const tri = (V, out) => { const [a, b, c] = V.map(([s, f]) => at(s, f)), u = b.map((v, i) => v - a[i]), v = c.map((e, i) => e - a[i]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    for (const [s, f] of n[0] * out[0] + n[1] * out[1] + n[2] * out[2] > 0 ? V : [V[0], V[2], V[1]]) { P.push(...at(s, f)); N.push(...[0, 1, 2].map((i) => (i === f ? s[i] : 0))); } };
+  const quad = (a, b, c, e, out) => { tri([a, b, c], out); tri([a, c, e], out); };
+  for (let f = 0; f < 3; f++) for (const s of [-1, 1]) {
+    const c = (x, y) => { const v = [0, 0, 0]; v[f] = s; v[(f + 1) % 3] = x; v[(f + 2) % 3] = y; return [v, f]; }, out = [0, 0, 0]; out[f] = s;
+    quad(c(-1, -1), c(1, -1), c(1, 1), c(-1, 1), out);
+  }
+  for (let e = 0; e < 3; e++) for (const s of [-1, 1]) for (const t of [-1, 1]) {      // the edge along axis e, between the faces across the two others
+    const f = (e + 1) % 3, g = (e + 2) % 3, c = (x) => { const v = [0, 0, 0]; v[e] = x; v[f] = s; v[g] = t; return v; }, out = [0, 0, 0]; out[f] = s; out[g] = t;
+    quad([c(-1), f], [c(1), f], [c(1), g], [c(-1), g], out);
+  }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) tri([[[x, y, z], 0], [[x, y, z], 1], [[x, y, z], 2]], [x, y, z]);
+  const o = new THREE.BufferGeometry();
+  o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((P.length / 3) * 2), 2));
+  return o;
+}
+
 function kit(hi) {
   const parts = [];
   const add = (g, mat) => { parts.push(finish(g, mat)); return g; };
@@ -57,7 +79,7 @@ function kit(hi) {
     add,
     cyl(mat, rt, rb, h, x, y, z, n = 16, open = false) { add(new THREE.CylinderGeometry(rt, rb, h, seg(n), 1, open).translate(x, y, z), mat); },
     box(mat, w, h, d, x, y, z, { r = 0, rx = 0, ry = 0, rz = 0 } = {}) {
-      const g = hi && r ? new RoundedBoxGeometry(w, h, d, 1, r) : new THREE.BoxGeometry(w, h, d);
+      const g = hi && r ? softBox(w, h, d, r) : new THREE.BoxGeometry(w, h, d);
       g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
       add(g, mat);
     },

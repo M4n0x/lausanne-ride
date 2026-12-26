@@ -1,0 +1,22 @@
+{"about":"Places where the drawn ground is right although it lies more than 1 m off the ground points of 2025 (read by tools/ground-off-laser.py): outline `poly`, or `r` m round `at`","places":[
+{"poly":[[-706,-364],[-640,-364],[-574,-318],[-574,-288],[-640,-288],[-706,-348]],"why":"building site beside the tracks: a pit of 13 m in 2025, level ground on every other survey"},
+{"poly":[[550,-90],[610,-90],[610,-10],[550,-10]],"why":"building pit of 2025, 20 m deep; the car park and the trees of the photo of 2023 are what the game shows"},
+{"at":[-15,395],"r":36,"why":"swimming pool, empty on the day of the flight: the game has the water"},
+{"poly":[[-614,-938],[-560,-912],[-512,-899],[-470,-894],[-470,-870],[-516,-878],[-560,-894],[-614,-914]],"why":"Rue de Geneve dug up in 2025 (trench of 2 to 5 m); the street as it was before and will be again"},
+{"at":[-645,-943],"r":6,"why":"the same trench, west of the footbridge"},
+{"at":[-529,-380],"r":9,"why":"building site: a heap on the concrete floor beside the hall"},
+{"poly":[[428,-610],[518,-557],[526,-574],[532,-571],[524,-546],[428,-603]],"why":"edge of the roof of the car park Mon-Repos: the house draws the roof and the path on it (ROOF_STRIPS in buildings/build.py)"},
+{"at":[920,-398],"r":15,"why":"terrace over a drive: the game keeps the drive under it open"},
+{"at":[748,-881],"r":7,"why":"slab over the path beside the house: the game keeps the path under it open"},
+{"at":[-818,-1019],"r":16,"why":"glass roof between the hall and the wall behind it, filed as ground"},
+{"at":[-788,-1013],"r":6,"why":"the same glass roof, its east end"},
+{"at":[-649,-1008],"r":9,"why":"roof of a pavilion on the square, filed as ground"},
+{"at":[241,-523],"r":8,"why":"pavement on brackets: the laser saw the slope under it (HANGING in ground25.py)"},
+{"at":[635,-1108],"r":5,"why":"grating over a shaft: the laser saw its floor"},
+{"at":[-362,830],"r":13,"why":"stones of the bank, in the water on the terrain; the shore layer draws them"},
+{"at":[756,-1339],"r":5,"why":"pit of a building site, a lorry's ramp on the photo"},
+{"at":[686,-1292],"r":6,"why":"trench of a building site beside the hall"},
+{"at":[-540,1025],"r":19,"why":"landing stage 3: the steamer's scene draws it (src/world/boats/landing.js)"},
+{"at":[-566,-289],"r":12,"why":"terraces of the house beside the lower mouth, 3 m a step: the house draws them"},
+{"at":[278,-235],"r":9,"why":"terrace of the synagogue: its model draws it"}
+]}

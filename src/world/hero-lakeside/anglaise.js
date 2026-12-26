@@ -78,11 +78,15 @@ export function buildAnglaise(kit, site, lod) {
   };
   const gable = (w, yE, yR) => ({ ys: [yE], lo: (y) => (y <= yE ? 0 : ((y - yE) / (yR - yE)) * (w / 2)), hi: (y) => (y <= yE ? w : w - ((y - yE) / (yR - yE)) * (w / 2)) });
   const band = (F, u0, u1, y0, y1, p, col = C.dress) => { if (!near) return; kit.uvScale = dressUV; F.box(S, u0, u1, y0, y1, 0, p, col); kit.uvScale = 1; };
-  const corbels = (F, u0, u1, y, col = C.dress) => {
+  const corbels = (F, u0, u1, y, { tucked = false, col = C.dress } = {}) => { // tucked: close above a roof and under the eaves, their sides are never seen
     if (!near) return;
     kit.uvScale = dressUV;
     F.box(S, u0, u1, y - 0.16, y, 0, 0.24, col);
-    for (let u = u0 + 0.2; u < u1 - 0.1; u += 0.55) F.box(S, u, u + 0.16, y - 0.42, y - 0.16, 0, 0.16, col);
+    for (let u = u0 + 0.2; u < u1 - 0.1; u += 0.55) {
+      if (!tucked) { F.box(S, u, u + 0.16, y - 0.42, y - 0.16, 0, 0.16, col, false, true, false); continue; }
+      F.rect(S, u, u + 0.16, y - 0.42, y - 0.16, 0.16, col);
+      kit.quad(S, F.P(u, y - 0.42), F.P(u + 0.16, y - 0.42), F.P(u + 0.16, y - 0.42, 0.16), F.P(u, y - 0.42, 0.16), col, [0, -1, 0]);
+    }
     kit.uvScale = 1;
   };
   const plinth = (F, u0, u1) => band(F, u0, u1, A.base, A.floorS + 0.9, 0.08, C.plinth);
@@ -143,7 +147,7 @@ export function buildAnglaise(kit, site, lod) {
     kit.uvScale = wallUV;
     G.wall(S, 0, L, A.aisleRoof - 0.6, A.eave, [], C.wall);
     kit.uvScale = 1;
-    corbels(G, 0, L, A.eave - 0.02);
+    corbels(G, 0, L, A.eave - 0.02, { tucked: true });
   }
 
   // ---- cross gables (north b = -1.6, south b = 16.9) and their side walls

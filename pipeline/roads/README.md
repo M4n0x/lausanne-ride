@@ -232,4 +232,7 @@ Nodes the map puts beside the thing they stand for (a bridge's pavement 2 m shor
 
 - Gaps between carriageways that meet (`wedges.py`, w19): holes of less than 9 m² between streets, with and without the junction discs and pavements, become asphalt
   in `areas.bin.gz`; before, bare ground showed there as a rough triangle in the junction. Larger ones may be lawns and stay.
+- Pedestrian streets with a paving of their own (`OWN_PAVING`, `AS_SEEN`, `ROWS`, `SEAM`, w19): the fills from wall to wall reach 14 m, and setts win over every other
+  paving, so streets of slabs or asphalt lay in the setts of the next street. The streets listed there (map and aerial photo agree) keep theirs up to half way to the next one.
+  `ROWS` are laid in rows of small pavers (`ROW_PAVING` in `src/world/roads/build.js`). Their tones are the rows with a seventh number in `square_tones.json`, set by hand.
 - Asphalt areas are cut out under the pavements of the streets beside them, as they were under their lanes (w19): 4000 m² lay twice and came through in dark shards.

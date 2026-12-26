@@ -1,6 +1,8 @@
 // The shore of the lake as measured (w19): what stands where. Shared by the drawn geometry (geometry.js), the ground the
 // rider stands on (colliders.js) and the tests. Node-safe. Data: public/data/shore/shore.json (pipeline/shore/).
 // Heights in the data are metres over the lake (data.lake).
+import { OF, olympicPool } from './olympic-plan.js';
+
 export const SHORE_FILE = 'shore/shore.json';
 export const LIP = 0.025;        // m: coping over the paving
 const RISE = 0.4;                // m: ... and at most this much where the 2 m grid is higher than the measured edge
@@ -137,7 +139,23 @@ export const basinOutline = (basin, past = 0) => {
   return [ring[0], ...back, ring[n - 1], ...ring.slice(n)];
 };
 /** The basin as an opening in the ground (src/world/stairs/pits.js). */
+/** Where water splashes, for the sound: [{ x, z, style }], style 1 with jets or wide, 0 a small one (as in props.json). */
+export function splashes(data) {
+  const out = data.basin.jets.map(([x0, z0, x1, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, style: 1 }));
+  out.push({ x: data.basin.spring[0], z: data.basin.spring[1], style: 1 });
+  for (const f of data.fountains) {
+    if (f.osm === OF.osm) { out.push({ x: OF.sound[0], z: OF.sound[1], style: 1 }); continue; }
+    let x = 0, z = 0, r = 0; const n = f.ring.length / 2;
+    for (let i = 0; i < n; i++) { x += f.ring[2 * i] / n; z += f.ring[2 * i + 1] / n; }
+    for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(f.ring[2 * i] - x, f.ring[2 * i + 1] - z));
+    out.push({ x, z, style: f.jets || r > 6 ? 1 : 0 });
+  }
+  return out;
+}
+
 export const basinPool = ({ basin: B, lake }) => ({ id: 'basin', water: lake + B.water, ring: basinRing(B), steps: basinCurve(B, lake), W: B.tread * B.treads });
+/** All basins that lie in an opening of the ground. */
+export const groundPools = (data) => [basinPool(data), olympicPool()];
 export const pairs = (flat) => { const r = []; for (let i = 0; i < flat.length; i += 2) r.push([flat[i], flat[i + 1]]); return r; };
 
 /** Height of the ground round a fountain's outline (its rim stands on the highest of it). */

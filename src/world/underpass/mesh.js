@@ -1,11 +1,11 @@
 // The arch of the Avenue d'Ouchy, drawn (w19): vault, fronts, walls, girders, deck edges, railings, shelter, lamps. Shapes: plan.js. Pure geometry. Owner: underpass.
-import { at, floor, ceiling, west, east, north, vault, walkY, WEST, EAST, LANE, SOUTH, FACE, RINGS, HALF, R, CROWN, VOUSSOIR, GIRDER, SOFFIT, SPAN_IN, WALK, DECK_TO, LAMPS, SHELTER, WING, YARD } from './plan.js';
+import { at, floor, ceiling, west, east, north, vault, walkY, WEST, EAST, LANE, SOUTH, FACE, RINGS, HALF, R, CROWN, VOUSSOIR, GIRDER, SOFFIT, SPAN_IN, SOUTH_EAST, WALK, DECK_TO, LAMPS, SHELTER, WING, YARD } from './plan.js';
 
 // what a surface is made of: attribute aMat = [kind, m along it, m up or across]
 export const CONCRETE = 0, RUBBLE = 1, ASHLAR = 2, COFFER = 3, PLAIN = 4, LAMP = 5, GRAVEL = 6, MURAL = 7, GLASS = 8, MESH = 9;
 const STONE = [0.37, 0.345, 0.29], BROWN = [0.25, 0.205, 0.15], DARK = [0.15, 0.14, 0.12], VAULT = [0.3, 0.285, 0.255], PALE = [0.42, 0.40, 0.35], GREY = [0.34, 0.33, 0.31], STEEL = [0.16, 0.18, 0.18];
 
-class Kit {
+export class Kit {
   constructor() { this.pos = []; this.nrm = []; this.col = []; this.mat = []; this.idx = []; }
   /** corners round the face; n (or one for each corner) decides which side is the front */
   quad(P, n, c, m, uv) {
@@ -59,6 +59,12 @@ export function buildArch() {
     s.quad([pt(a0, FACE, e(t0)), pt(a1, FACE, e(t1)), pt(a1, FACE, SOUTH.y0 + 0.05), pt(a0, FACE, SOUTH.y0 + 0.05)], dir(0, -1), mul(STONE, 0.9), ASHLAR, [[a0, e(t0)], [a1, e(t1)], [a1, SOUTH.y0], [a0, SOUTH.y0]]);
   }
   s.box([SOUTH.from, (SOUTH.out + SOUTH.in) / 2], [SOUTH.to, (SOUTH.out + SOUTH.in) / 2], SOUTH.in - SOUTH.out, SOUTH.y0, SOUTH.y1, PALE, CONCRETE);
+  for (let k = 0; k + 1 < SOUTH_EAST.length; k++) {
+    const [[a, o, n], [b, p, m]] = [SOUTH_EAST[k], SOUTH_EAST[k + 1]], { y0, y1 } = SOUTH, l = Math.hypot(b - a, p - o), out = dir(p - o, a - b), inn = dir(n - m, b - a), U = rect(a, 0, a + l, y1 - y0);
+    s.quad([pt(a, o, y0), pt(b, p, y0), pt(b, p, y1), pt(a, o, y1)], out, PALE, CONCRETE, U); s.quad([pt(a, n, y0 - 0.3), pt(b, m, y0 - 0.3), pt(b, m, y1), pt(a, n, y1)], inn, PALE, CONCRETE, U);
+    for (const [y, up] of [[y1, 1], [y0, -1]]) s.quad([pt(a, o, y), pt(b, p, y), pt(b, m, y), pt(a, n, y)], [0, up, 0], PALE, CONCRETE, [[a, o], [b, p], [b, m], [a, n]]);
+    if (k + 2 === SOUTH_EAST.length) s.quad([pt(b, p, y0), pt(b, m, y0), pt(b, m, y1), pt(b, p, y1)], dir(b - a, p - o), PALE, CONCRETE, rect(0, 0, 1.1, y1 - y0));
+  }
   s.box([41.1, 0.55], [42.8, 0.55], 1.3, 439.7, SOUTH.y0 + 0.02, mul(BROWN, 1.25), ASHLAR);
   const flat = (a0, a1, i0, i1, y0, y1, col, m) => s.quad([pt(a0, i0, y0), pt(a1, i0, y1), pt(a1, i1, y1), pt(a0, i1, y0)], [0, 1, 0], col, m, rect(a0, i0, a1, i1));
   flat(YARD[0], YARD[2], YARD[1], YARD[3], YARD[4], YARD[4], GREY, CONCRETE);
@@ -72,6 +78,7 @@ export function buildArch() {
     for (const w of wires) s.box(A, B, 0.03, y0 + w - 0.015, y0 + w + 0.015, STEEL, PLAIN, y1 + w - 0.015, y1 + w + 0.015);
   };
   rail([SOUTH.from, SOUTH.out + 0.06], [SOUTH.to, SOUTH.out + 0.06], SOUTH.y1, SOUTH.y1, 2.11, [0.3, 0.55, 0.8, 1.03], 1.05);
+  for (let k = 0; k + 1 < SOUTH_EAST.length; k++) { const [[a, o], [b, p]] = [SOUTH_EAST[k], SOUTH_EAST[k + 1]]; rail([a, o + 0.06], [b, p + 0.06], SOUTH.y1, SOUTH.y1, 2.11, [0.3, 0.55, 0.8, 1.03], 1.05); }
   // the deck behind it, over the ground's own steps: walkway, ballast
   flat(13, 42.8, SOUTH.in - 0.02, 5, 446.51, 446.51, GREY, CONCRETE); flat(13, 42.8, 5, 9.7, 446.8, 446.78, [0.2, 0.18, 0.155], GRAVEL);
   s.quad([pt(13, 5, 446.4), pt(42.8, 5, 446.4), pt(42.8, 5, 446.8), pt(13, 5, 446.8)], dir(0, -1), GREY, CONCRETE, rect(13, 0, 42.8, 0.4));

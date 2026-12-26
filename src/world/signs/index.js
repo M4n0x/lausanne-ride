@@ -143,7 +143,7 @@ function build(THREE, ctx, root, meta, data, atlases, stats) {
   let turn = 0;
   const clear = () => { for (const m of meshes) { m.geometry.dispose(); m.parent?.removeFromParent(); } meshes.length = 0; };
   const make = (c) => {
-    const drop = hiddenSigns(data, c.hiddenBuildings, partsById(c.hiddenBuildingParts, true), isHiddenAt);
+    const drop = hiddenSigns(data, c.hiddenBuildings, partsById(c.hiddenBuildingParts, true), isHiddenAt, partsById(c.hiddenBuildingParts?.filter((p) => p?.noBlades)));
     stats.hidden = drop.reduce((a, b) => a + b, 0);
     nHidden = c.hiddenBuildings?.size ?? 0; nParts = c.hiddenBuildingParts?.length ?? 0;
     addMeshes(buildArrays(meta, data, drop));

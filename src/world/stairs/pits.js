@@ -7,9 +7,10 @@
 //
 //   stairs.json = { flights: [{ id, p: [x, z, ...], w, y: [s, height, ...], n: [steps of each piece of y], l, r: [ground beside it at even
 //     distances from start to end], m: material, h: handrail bits, shut: ends (1 start, 2 end) at a wall under the terrace,
+//     hall: of these the ends that are open up to the terrace's slab (another layer builds what lies behind),
 //     row: [sides] where the next strip of one broad flight lies (CHUV): no edge and no wall there, its treads as they are given,
 //     open: [[side, from s, to s]] ways in from the side, nowing: [[end, side]] no wall across there, gap: [[side, from s, to s]] no railing, ... }], wells: [{ id, x, z, r, y: floor, g: ground round it, ... }],
-//     solids: [{ id, p: convex ring, y: [foot, top], rail: [edges with a railing], c: colour of its walls }] }: a terrace beside a flight that no other layer has
+//     solids: [{ id, p: convex ring, y: [foot, top], rail: [edges with a railing], c: colour of its walls, under: 1 when it is open below }] }: a terrace beside a flight that no other layer has
 
 // Basins with an outline are openings, too (`pools`, from shore/shore.json: src/world/shore/layout.js basinPool).
 import earcut from 'earcut';
@@ -238,7 +239,8 @@ export class Pits {
       const [x0, z0, x1, z1] = p.box;
       for (let j = Math.max(0, Math.ceil((z0 - hf.z0) / hf.res)); j <= Math.min(hf.rows - 1, (z1 - hf.z0) / hf.res); j++) for (let i = Math.max(0, Math.ceil((x0 - hf.x0) / hf.res)); i <= Math.min(hf.cols - 1, (x1 - hf.x0) / hf.res); i++) {
         const X = hf.x0 + i * hf.res, Z = hf.z0 + j * hf.res, y = p.height(X, Z), k = j * hf.cols + i, set = (h) => { hf.data[k] = h; if (hf.grid !== hf.data && hf.grid[k] === hf.grid[k]) hf.grid[k] = h; };
-        if (y === y) { this.dry.set(k, hf.data[k]); set(Math.min(hf.data[k], y - (y > p.floor ? 0.4 : 0.05))); continue; }
+        if (y === y) { const l = p.apron?.(X, Z, true); this.dry.set(k, l < hf.data[k] ? l : hf.data[k]); set(Math.min(hf.data[k], y - (y > p.floor ? 0.4 : 0.05))); continue; }
+        const l = p.apron?.(X, Z); if (l < hf.data[k]) { set(l); continue; }
         // (the survey's grid is a mean over the steps and the ground behind them: that goes on level with the top step)
         const s = p.onSteps(X, Z, 3), f = s ? Math.min(1, (p.W + 3 - s.d) / 1.4) : 0;
         if (f > 0) set(hf.data[k] + (s.top - hf.data[k]) * f);

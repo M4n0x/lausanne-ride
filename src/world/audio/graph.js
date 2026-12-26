@@ -1,8 +1,16 @@
 // The Web Audio graph: a few persistent voices (noise + oscillators) and short one-shots.
 // Takes any AudioContext-like object, so it also runs on OfflineAudioContext or a test fake.
 import { fin } from './mapping.js';
+import { createWindVoice } from './wind.js';
 
 export const MASTER_GAIN = 0.4;
+export const NOISE_SECONDS = 7;
+/** [beat, semitones above c''] of the musical box of the Horloge de la Palud: a march, a slow walk, a round dance. */
+export const HORLOGE_TUNES = [
+  { beat: 0.42, notes: [[0, 0], [1, 0], [1.5, 0], [2, 4], [3, 0], [4, 7], [5, 7], [5.5, 5], [6, 4], [8, 2], [9, 2], [9.5, 4], [10, 5], [11, 2], [12, 4], [13, 2], [14, 0], [16, 7], [17, 7], [17.5, 7], [18, 9], [19, 7], [20, 5], [21, 4], [22, 2], [24, 4], [25, 0], [26, 2], [27, -1], [28, 0]] },
+  { beat: 0.62, notes: [[0, -5], [1, 0], [2, 2], [3, 4], [4, 5], [5, 4], [6, 2], [8, 0], [9, 4], [10, 7], [11, 5], [12, 4], [13, 2], [14, 0], [16, 4], [17, 5], [18, 7], [19, 9], [20, 7], [22, 4], [23, 2], [24, 0]] },
+  { beat: 0.27, notes: [[0, 7], [2, 4], [3, 7], [5, 4], [6, 9], [7, 7], [8, 5], [9, 4], [12, 5], [14, 2], [15, 5], [17, 2], [18, 7], [19, 5], [20, 4], [21, 2], [24, 7], [26, 4], [27, 7], [29, 12], [30, 11], [31, 9], [32, 7], [33, 5], [36, 4], [38, 7], [39, 2], [41, -1], [42, 0], [48, 0]] },
+];
 
 export function createGraph(ac) {
   let persistent = 0, oneShots = 0;
@@ -26,8 +34,8 @@ export function createGraph(ac) {
   const fx = gain(0, master);      // bells, splash, chime
   const city = gain(0, master);    // street sources (cityEngine.js): a background bed
 
-  // One shared 2 s noise loop.
-  const noise = ac.createBuffer(1, Math.round(ac.sampleRate * 2), ac.sampleRate);
+  // One shared noise loop, long enough that nobody hears it come round.
+  const noise = ac.createBuffer(1, Math.round(ac.sampleRate * NOISE_SECONDS), ac.sampleRate);
   const data = noise.getChannelData(0);
   let seed = 12345;
   for (let i = 0; i < data.length; i++) { seed = (seed * 16807) % 2147483647; data[i] = (seed / 2147483647) * 2 - 1; }
@@ -40,7 +48,7 @@ export function createGraph(ac) {
     noiseSrc.connect(f);
     return { f, g };
   };
-  const windV = voice('bandpass', 400, 0.6, ambient);
+  const windV = createWindVoice(ac, { count, gain, filter }, ambient);
   const lapPan = count(ac.createStereoPanner());
   lapPan.connect(ambient);
   const lapV = voice('lowpass', 500, 0.8, lapPan);
@@ -129,6 +137,14 @@ export function createGraph(ac) {
       const t = now();
       tone(t, 880, 0.07, 1.8, 0.02);
       tone(t, 1320, 0.03, 1.2, 0.02);
+    },
+    /** The Horloge de la Palud: three strokes, then a few bars of a musical box for every scene (tunes made for the game), one stroke to end. */
+    horloge(cue = 0, gain = 1) {
+      const t = now(), k = 0.5 * Math.min(1, Math.max(0, fin(gain)));
+      const stroke = (d, f = 523.25) => { for (const [r, p, l] of [[0.5, 0.1, 2.6], [1, 0.14, 2], [2.4, 0.05, 0.9], [4.1, 0.02, 0.4]]) tone(t + d, f * r, p * k, l, 0.004); };
+      if (cue === 0) { for (let i = 0; i < 3; i++) stroke(i * 1.3); return; }
+      const tune = HORLOGE_TUNES[cue - 1]; if (!tune) { stroke(0, 392); return; }
+      for (const [beat, semi] of tune.notes) { const f = 523.25 * 2 ** (semi / 12), d = 0.4 + beat * tune.beat; tone(t + d, f, 0.09 * k, 0.8, 0.003); tone(t + d, f * 3.01, 0.018 * k, 0.25, 0.002); }
     },
     toll() {
       const t = now();

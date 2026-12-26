@@ -7,10 +7,12 @@ import { parapetPoints, PARAPET_H, PARAPET_HALF } from './parapets.js';
 import { cathedralSolids } from './cathedral.js';
 import { toWorld } from './cath-kit.js';
 import { colombesColliders } from './colombes.js';
+import { grancyColliders } from './grancy.js';
 
 export const HEROES_FILE = 'heroes/heroes.json';
 
 export async function registerColliders(world, { assets, heightfield }) {
+  grancyColliders(world);
   colombesColliders(world);   // (before the first await: it takes a building's walls out)
   let data;
   try { data = await assets.loadJSON(HEROES_FILE); } catch { return { walls: 0, posts: 0 }; }

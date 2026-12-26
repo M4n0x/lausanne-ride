@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import assets from '../src/core/assets.js';
 import { createBuildingMaterial, decodeFacadeExtZ, decodeFacadeFlags, facadeDims, ERAS } from '../src/world/buildings/facade.js';
 
+import { parseDetails } from '../src/world/buildings/details.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/buildings/meta.json'), 'utf8'));
 
@@ -135,9 +136,9 @@ test('facade: per-building dimensions match the pipeline formula', () => {
   }
 });
 
-test('facade: ext.z carries era, street-door pattern and height without overlap; every pattern is used', () => {
+test('facade: ext.z carries era, the bay of a house door and height without overlap', () => {
   assert.deepEqual(decodeFacadeExtZ((3 << 13) | (2 << 11) | 660), { era: 3, doors: 2, height: 33 });
-  const seen = [0, 0, 0, 0];
+  const seen = [0, 0, 0, 0];           // (w19: no patterns any more, 1 = these triangles are the bay of a door)
   let tallest = 0;
   for (const { c, col, ext } of chunks) {
     for (let i = 0; i < c.verts; i++) {
@@ -147,8 +148,36 @@ test('facade: ext.z carries era, street-door pattern and height without overlap;
       tallest = Math.max(tallest, z.height);
     }
   }
-  assert.ok(seen.every((n) => n > 100), `door patterns ${seen}`);
+  assert.ok(seen[1] > 100 && !seen[2] && !seen[3] && seen[1] < 0.15 * seen[0], `vertices by door code ${seen}`);
   assert.ok(tallest > 60 && tallest < 102.3, `tallest facade ${tallest} m (11 bits of 5 cm)`);
+});
+
+test('facade: the wall behind a house door knows its bay, and no other bay is without a window for nothing (w19)', async () => {
+  const d = parseDetails(await assets.loadBinary('buildings/details.bin.gz')), cells = new Map(), key = (x, z) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
+  for (let i = 0; i < d.n; i++) if (d.kind[i] === 3) { const k = key(d.x[i], d.z[i]); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); }
+  const good = new Set(), bad = new Map();
+  let fronts = 0;
+  for (const { c, pos, col, ext, idx } of chunks) for (let t = 0; t < idx.length; t += 3) {
+    const v = [idx[t], idx[t + 1], idx[t + 2]], a = v[0], z = decodeFacadeExtZ(ext[4 * a + 2]), f = ext[4 * a + 1], w = ext[4 * a + 3];
+    if (col[4 * a + 3] >> 6 !== 1 || !decodeFacadeFlags(f).facade || !(f & 1023) || z.era > 5) continue;
+    const bays = f & 16384 ? ((w & 3) < 3 ? [((w >> 3) & 255) - 1] : []) : w & 1 ? [((w >> 1) & 127) - 1] : [((w >> 1) & 127) - 1, (w >> 8) - 1];
+    if (bays.some((b) => b >= 0)) fronts++;
+    const P = v.map((q) => [0, 1, 2].map((k) => c.origin[k] + pos[4 * q + k] * c.scale)), U = v.map((q) => pos[4 * q + 3] / 100), X = P.map((p) => p[0]), Z = P.map((p) => p[2]);
+    const near = new Set();
+    for (let x = Math.min(...X) - 1; x < Math.max(...X) + 5; x += 4) for (let q = Math.min(...Z) - 1; q < Math.max(...Z) + 5; q += 4) for (const i of cells.get(key(x, q)) ?? []) near.add(i);
+    for (const i of near) {                              // the door's middle, 1.2 m over its sill: in this triangle?
+      const n = [Math.sin(d.h[i]), -Math.cos(d.h[i])], s = [-n[1], n[0]], q = P.map((p) => [(p[0] - d.x[i]) * s[0] + (p[2] - d.z[i]) * s[1], p[1] - d.y[i] - 1.2, (p[0] - d.x[i]) * n[0] + (p[2] - d.z[i]) * n[1]]);
+      if (q.some((p) => Math.abs(p[2]) > 0.06)) continue;
+      const den = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]); if (Math.abs(den) < 1e-6) continue;
+      const g = ((-q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (-q[0][1])) / den, h = ((q[1][0] - q[0][0]) * (-q[0][1]) - (-q[0][0]) * (q[1][1] - q[0][1])) / den;
+      if (g < 0 || h < 0 || g + h > 1) continue;
+      const u = Math.floor(U[0] + (U[1] - U[0]) * g + (U[2] - U[0]) * h);
+      if (z.doors || bays.includes(u)) good.add(i); else bad.set(i, `(${d.x[i].toFixed(0)}, ${d.z[i].toFixed(0)}) bay ${u}, marked ${bays}`);
+    }
+  }
+  for (const i of good) bad.delete(i);
+  assert.ok(good.size > 3000 && fronts > 3000, `${good.size} doors in their bay, ${fronts} triangles with a mark`);
+  assert.ok(bad.size <= 0.01 * good.size, `${bad.size} doors over a window: ${[...bad.values()].slice(0, 6).join('; ')}`);
 });
 
 test('facade: ashlar without windows is for churches, chapels and towers only (QA w13 oldtown-10, slopes-11, ouchy-11)', () => {

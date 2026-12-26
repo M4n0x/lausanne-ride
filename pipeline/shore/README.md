@@ -37,3 +37,9 @@ A change to `traced.json` needs `build.py`, then `build_quays.py`, `props/build.
 The parapet concerns more than this layer. `shore.py` answers for it: `along_parapet()` (walls and railings of others that would double it are left out), `beside_parapet()` (benches, people and trees
 keep off it), `quay_ground()` (the paving reaches it on one level, nothing rises above the steps). In the game `layout.js` `quayCuts()` hands its line to the ground, which is cut along it like
 along a retaining wall.
+
+## The fountain of the Olympic Museum (w19, report 108)
+
+Way 339382766 stays in `traced.json` and `shore.json`, but it is not drawn from its outline: lines and heights of its four basins, its walls and its four
+masts are in `src/world/shore/olympic-plan.js` (laser survey 2025, aerial photo), the model in `olympic.js`. The ground is cut out under it (`groundPools` in
+`layout.js`), the wall of the slope ends beside it (`NOT_WALLS` in `pipeline/walls/build.py`), and its water tap is not a fountain of the props layer.

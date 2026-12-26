@@ -23,6 +23,7 @@ import assets from '../../src/core/assets.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { parseFootprints, FOOTPRINTS_FILE } from '../../src/world/buildings/colliders.js';
 import { pointInRing } from '../../src/physics/collision.js';
+import { writeNumbers } from './numbers.mjs';
 import { ownFronts, overOwn } from '../../src/world/venues/format.js';
 import { floorLines } from '../signs/floorlines.mjs';
 import { wallProbe, onWall } from './wall_probe.mjs';
@@ -210,7 +211,7 @@ for (let ci = 0; ci < cand.length; ci++) {
 }
 const mouths = OPEN.slice().sort((a, b) => (a.do === 'open') - (b.do === 'open')).flatMap((o) => (o.m || []).map(([x0, z0, x1, z1, top]) => {
   const [era] = eras[String(o.b)] || [0];
-  return [x0, z0, x1, z1, hf.getHeight(x0, z0), hf.getHeight(x1, z1), top, o.a ? Math.round(o.a * 100) : 0, o.a ? 2 : era >= 3 && era !== 6 ? 1 : 0, Math.min(65535, o.b + 1)];
+  return [x0, z0, x1, z1, hf.getHeight(x0, z0), hf.getHeight(x1, z1), top, o.a ? Math.round(o.a * 100) : 0, o.own ? 3 : o.a ? 2 : era >= 3 && era !== 6 ? 1 : 0, Math.min(65535, o.b + 1)];
 })).filter((m, i, all) => !all.slice(0, i).some((q) => {        // (two ways that go in side by side: one frame)
   const u = [m[2] - m[0], m[3] - m[1]], v = [q[2] - q[0], q[3] - q[1]], l = Math.hypot(...u) * Math.hypot(...v);
   return Math.abs(u[0] * v[0] + u[1] * v[1]) > 0.9 * l && Math.hypot(m[0] + m[2] - q[0] - q[2], m[1] + m[3] - q[1] - q[3]) / 2 < 1.5;
@@ -274,6 +275,7 @@ buf.writeUInt32LE(gates.length, 12 + (recs.length + mouths.length) * 32);
 fs.writeFileSync(OUT, zlib.gzipSync(buf, { level: 9 }));
 stats.out = recs.length;
 fitDetails();
+writeNumbers(ROOT);
 console.log(JSON.stringify({ ...stats, bytes: fs.statSync(OUT).size }));
 
 /** details.bin.gz: no street door behind a shop window (w15 gare-04), and doors and awnings on the wall the street sees: another

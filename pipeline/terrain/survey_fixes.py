@@ -54,6 +54,9 @@ FIXES = [
          flat=[dict(y=435.6, poly=[(-568.5, -297.7), (-571.0, -290.0), (-561.0, -290.0), (-560.3, -296.8), (-563.0, -297.5)]),
                dict(y=434.4, poly=[(-571.0, -290.0), (-573.1, -283.7), (-564.6, -280.9), (-561.0, -290.0)]),
                dict(y=442.2, poly=[(-560.3, -296.8), (-558.8, -301.9), (-561.2, -303.6), (-562.9, -301.2), (-564.0, -298.6), (-563.0, -297.5)])]),
+    # The gravel works at the Quai des Chalands (report 109): the survey has its heaps and the walls between them, as spikes on the 2 m grid. The level
+    # yard as the laser of 2025 shows it between them; the heaps are drawn by src/world/sagrave.
+    dict(name='sagrave', lo=372.7, hi=374.6, survey25=True, poly=[(-1088.5, 561.4), (-1040.3, 605.6), (-1048.0, 614.0), (-1018.5, 641.0), (-1010.9, 632.7), (-960.2, 679.3), (-969.5, 689.4), (-967.0, 692.8), (-990.1, 718.0), (-1121.5, 597.3)]),
     # Place de la Louve: the south corner of the square is 1.5-2.5 m too low (survey filled in under the big tree)
     dict(name='place-de-la-louve', lo=485.6, hi=489.0,
          poly=[(-111.5, -826.5), (-96, -826.5), (-94.8, -818.6), (-107.6, -813.6), (-111.5, -817)]),

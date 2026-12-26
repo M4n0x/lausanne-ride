@@ -10,6 +10,7 @@ import { COLLIDERS } from '../src/world/layers.js';
 import { parseWalls } from '../src/world/walls/format.js';
 import { buildRoads, decodeAreas, mouthField } from '../src/world/roads/build.js';
 import { SurfaceGrid } from '../src/world/roads/surface.js';
+import { PAVEMENTS } from '../src/world/underpass/ground.js';
 import * as plan from '../src/world/underpass/plan.js';
 import { buildArch } from '../src/world/underpass/mesh.js';
 
@@ -158,4 +159,16 @@ test('the overhead wire hangs under the vault, high enough for the bus', async (
     assert.ok(y < ceiling(a, i) - 0.1 && y > floor(a, i) + 4.1, `${(y - floor(a, i)).toFixed(2)} m over the street, ${(ceiling(a, i) - y).toFixed(2)} m under the vault at ${a.toFixed(1)}, ${i.toFixed(1)}`);
   }
   assert.ok(n >= 6, `${n} ends of hangers in the arch`);
+});
+
+test("railway bridge over the Avenue d'Ouchy: its south edge runs from wall to wall", () => {
+  const P = buildArch().solid.pos, seen = new Set();
+  for (let k = 0; k < P.length; k += 3) { const [a, i] = frame(P[k], P[k + 2]); if (P[k + 1] > 446.8 && i < 1.3 && i > -2) seen.add(Math.round(a)); }
+  assert.ok(Math.min(...seen) <= 0 && Math.max(...seen) >= 50, `edge from ${Math.min(...seen)} to ${Math.max(...seen)}`);
+  // and the wall of the street reaches it
+  let near = Infinity;
+  for (const w of parseWalls(wallData)) for (const { x, z } of w.pts) { const [a, i] = frame(x, z); if (a < 1 && a > -4) near = Math.min(near, Math.hypot(a + 0.7, i - 0.8)); }
+  assert.ok(near < 1.2, `the next wall ends ${near.toFixed(1)} m from the edge`);
+  // the pavement below ends at the foot of that wall, or it climbs its face
+  for (const [a, i] of PAVEMENTS[0]) if (a < 12) assert.ok(i < 1.0 || i > 20, `pavement behind the wall at ${a}, ${i}`);
 });

@@ -28,7 +28,7 @@ const ASSET_FILES_1 = {
   docks: ['docks/docks.json'],
   props: ['props/props.json'],
   venues: ['venues/venues.json'],
-  walls: ['walls/walls.json.gz', 'walls/fronts.json.gz', 'stairs/stairs.json', 'shore/shore.json', 'subways/subways.json'],   // (the ground is cut along them)
+  walls: ['walls/walls.pack.json.gz', 'walls/fronts.json.gz', 'stairs/stairs.json', 'shore/shore.json', 'subways/subways.json'],   // (the ground is cut along them)
   landmarks: ['landmarks/landmarks.json'],
   heroes: ['heroes/heroes.json'],
   // colliders that register at boot (the layers' own render data loads after `ready`)

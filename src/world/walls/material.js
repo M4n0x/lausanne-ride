@@ -67,7 +67,7 @@ if (vWall.y > -0.5) {
   c = mix(c, vec3(0.085, 0.105, 0.045) * (0.7 + 0.6 * n4), moss * 0.55);
   // ivy: whole stretches of some walls, hanging over the top or grown up from the foot, with a ragged edge
   float grow = wN(vec2(wp.x * 0.075, vWall.z)), hang = wN(vec2(wp.x * 0.42, 11.0 + vWall.z)), H = up + dn;
-  float reach = max(0.0, grow - 0.60) * 5.0 * (0.45 + hang);     // share of the wall's height
+  float reach = vWall.z < -500.0 ? 0.0 : vWall.z > 500.0 ? 1.1 : max(0.0, grow - 0.60) * 5.0 * (0.45 + hang);     // share of the wall's height (index.js IVY)
   float edge = wN(vec2(vWall.z, 5.0)) > 0.4 ? 1.0 - dn / max(H, 0.5) : 1.0 - up / max(H, 0.5);
   float cover = edge - (1.0 - reach) + (n4 - 0.5) * 0.34 + (n3 - 0.5) * 0.10 + (wN(wp * 9.0) - 0.5) * 0.07;
   float ivy = reach > 0.0 ? smoothstep(0.0, 0.03 + pw * 0.2, cover) : 0.0;

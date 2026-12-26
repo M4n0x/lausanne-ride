@@ -23,6 +23,7 @@ Order with the terrain pipeline (the step under the walls is terrain stage 12):
 import gzip, json, math, pathlib, re, struct, sys
 import numpy as np
 from pyproj import Transformer
+import wall_pack
 from scipy import ndimage
 import shapely
 from shapely import union_all
@@ -298,6 +299,7 @@ for _ in range(struct.unpack_from('<I', raw, 4)[0]):
     if len(r) >= 3:
         pg = Polygon(r)
         fps.append(pg if pg.is_valid else pg.buffer(0))
+import flon_sud  # noqa: E402  (w19: Avenue Jean-Jacques-Mercier and the car park on the roof at the Rue du Grand-Chêne)
 import tops as gardens  # noqa: E402  (w19: gardens and car parks on garages and halls are ground, with a wall round them)
 fps = [f for f, _ in gardens.open_ground([(f, 0.0) for f in fps])]
 # (w19) the roof over the Escaliers du Marché, in pieces: walls run on under it
@@ -656,10 +658,12 @@ TR = Transformer.from_crs(4326, 2056, always_xy=True)
 SPOTS = [
     # w19 (report 19): Flon, over the entrance of the metro: the terrace 18 m up ends upright behind the front over the shops (laser 2025, to 0.1 m); the
     # grid hung a torn slope from it through the windows. And the bank in the gap between the two houses, 5 m high and hardly 1 m deep
-    ('flon-metro-coin', [(-253.9, -652.9), (-255.6, -655.2), (-257.1, -656.5), (-256.25, -660.5), (-255.65, -663.5)]),     # (in the open: up to the next house)
+    ('flon-metro-coin', [(-253.9, -652.9), (-255.6, -655.2), (-257.1, -656.5)]),                   # (along the way in to the parking)
+    ('flon-metro-deck', [(-257.1, -656.5), (-256.25, -660.5), (-255.65, -663.5)]),     # (in the open: up to the next house)
     ('chateau-cour', [(128.9, -1152.3), (129.15, -1153.5), (129.75, -1155.3), (130.3, -1157.0), (130.8, -1158.4), (131.35, -1160.0), (131.8, -1161.3), (132.3, -1162.2), (132.75, -1163.2), (133.3, -1164.4)]),   # between the terrace and that court, up to the castle
     ('chateau-davel', [(134.9, -1150.4), (135.3, -1151.7), (135.8, -1153.3), (136.4, -1155.6), (137.1, -1157.4), (137.8, -1159.6), (138.3, -1161.5), (138.8, -1162.8)]),   # the court of the statue over the road to the castle's door
-    ('flon-metro-haut', [(-255.65, -663.5), (-255.25, -665.5), (-254.25, -670.5), (-253.35, -674.5), (-253.2, -675.6), (-253.17, -675.9), (-252.98, -677.3), (-252.65, -679.1), (-252.05, -682.2)]),   # up to the corner; on from there under the deck of the footbridge, which runs through (laser 2025: nothing over 492.9)
+    ('flon-metro-haut', [(-255.65, -663.5), (-255.25, -665.5), (-254.25, -670.5), (-253.65, -673.2), (-253.6, -673.45), (-253.2, -675.7)]),       # (the edge of the car park on the roof and of its ledge, w19)
+    ('flon-metro-aile', [(-253.2, -675.7), (-253.17, -675.9), (-252.98, -677.3), (-252.65, -679.1), (-252.05, -682.2)]),   # up to the corner; on from there under the deck of the footbridge, which runs through (laser 2025: nothing over 492.9)
     ('flon-metro-talus', [(-249.4, -674.4), (-249.5, -677.5), (-249.6, -680.6)]),
     # w19 (report 42): the south landing beside the pavilion of the Palais de Rumine, 4 m over the bed and the square (perron.js draws the wall)
     ('rumine-palier', [(-37.67, -1042.79), (-41.02, -1035.42), (-37.65, -1033.89), (-38.15, -1032.8), (-36.6, -1032.09), (-36.89, -1030.25)]),
@@ -713,7 +717,13 @@ SPOTS = [
     ('vuachere', [(592.9, 1033.2), (594.7, 1030.4), (595.9, 1027.6), (596.9, 1024.8), (597.5, 1021.8), (598.1, 1018.9), (598.3, 1013.0), (598.95, 1009.5),
                   (598.95, 1003.0), (599.0, 998.0), (598.9, 988.3), (602.5, 988.3), (602.4, 998.0), (602.0, 1003.5), (602.0, 1015.5), (601.9, 1021.5),
                   (601.6, 1027.0), (601.4, 1032.6)]),
-    ('bessieres-culee-s', [(233.88, -745.08), (221.68, -733.89)]),
+    ('bessieres-culee-s', [(233.17, -744.43), (221.68, -733.89)]),
+    # w19: from its obelisk round the pit to the public lift and the house: level with the pavement (railing, glass and lift: src/world/metro/entrances.js)
+    # ... and west of the lift, below the gallery along the hotel (pipeline/stairs/by_hand.json bessieres-galerie), on into the house: the yard 19 m lower (laser 2025, report 116)
+    ('bessieres-lift', [(225.15, -730.25), (226.1, -729.2), (225.9, -728.42), (224.05, -726.67), (222.6, -725.3), (222.05, -724.6), (222.05, -722.6)]),
+    # ... over the stairs up from the Rue Saint-Martin the pavement ends in the air: the way into the metro goes on under it (src/world/metro/bessieres.js)
+    ('bessieres-se', [(240.9, -747.4), (238.0, -744.6), (237.51, -744.07)]), ('bessieres-dalle', [(237.51, -744.07), (235.51, -741.89)]),
+    ('bessieres-se-pile', [(235.51, -741.89), (233.17, -744.43)]),
     # w17: Avenue des Alpes, 4 m under the gardens all along. The rules found four pieces of it, up to 2 m back, with banks between
     ('alpes', [(431.4, 10.2), (431.6, 14.9), (436.1, 15.6), (441.0, 16.6), (446.1, 17.2), (450.9, 18.0), (455.9, 18.8),
                (460.8, 19.9), (465.7, 20.8), (470.6, 21.8), (475.6, 22.4), (480.5, 23.1), (485.5, 23.9), (490.3, 24.9), (495.3, 25.7),
@@ -739,7 +749,7 @@ SPOTS = [
     # w17: the stair beside the garage entrance at the Avenue Georgette; the entrance dipped towards it
     ('georgette-escalier', [(362.9, -287.3), (364.0, -286.8), (365.35, -286.15), (366.65, -285.35), (367.95, -284.65), (369.2, -283.8), (370.6, -283.2), (371.7, -282.25)]),
 ]
-BEHIND_FRONT = {'europe-parking', 'flon-metro-haut', 'valentin-rampe', 'chuv-halle'}   # only the ground's step, hidden by a front
+BEHIND_FRONT = {'europe-parking', 'flon-metro-aile', 'valentin-rampe', 'chuv-halle'}   # only the ground's step, hidden by a front
 MOVED = {744464511, 1493604432, 126611376, 86071003, 86071009, 86072785, 126611374,   # mapped walls that a hand-placed one replaces
          342268150}               # ... or a model: the north landing of the Palais de Rumine (perron.js)
 # w19: Sentier des Colombes, 6.5 m over the Rue Pierre-Viret: the wall under it from the north, the one round the covered stairs, the platform and the
@@ -750,7 +760,7 @@ SPOTS += [('colombes-nord', [(12.5, -976.2), (13.0, -973.7), (13.5, -972.0), tup
           ('colombes-sud', [tuple(COLOMBES['cut'][-1]), (20.4, -942.8), (24.1, -939.3), (29.5, -934.2), (33.6, -930.3)])]
 # ... and the walls beside the covered stairs of the market: the curved one at their foot, the white one over the yard
 SPOTS += [(w['id'], [(q[0], q[1]) for q in w['p']]) for w in ESCALIERS['retaining']]
-HERO = {'colombes', *(w['id'] for w in ESCALIERS['retaining'])}   # drawn by a hero model, with its colliders: here only for the ground, which is cut along it
+HERO = {'colombes', 'ouchy-deck', *(w['id'] for w in ESCALIERS['retaining'])}   # drawn by a hero model, with its colliders: here only for the ground, which is cut along it
 
 SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)]),
               # w19 (report 55): the parapet round the raised north end of the Esplanade du Château and down beside its ramp (laser 2025)
@@ -812,8 +822,7 @@ SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)]),
               # w17: Pont Bessières, the walls that hold the street and its pavements at both ends
               ('bessieres-no', [(142.73, -819.38), (165.13, -795.08)]),
               ('bessieres-ne', [(177.34, -806.34), (175.34, -808.51), (176.6, -810.3)]),
-              ('bessieres-so', [(221.68, -733.89), (223.68, -731.72), (224.55, -730.85)]),
-              ('bessieres-se', [(236.9, -742.5), (235.87, -742.9), (233.88, -745.08)]),
+              ('bessieres-so', [(221.68, -733.89), (223.68, -731.72), (225.15, -730.25)]),
               # w17: Plateforme 10: the street over the forecourt, the stairs west and east of the museum, the neighbour's garden
               ('p10-rue', [(-744.65, -512.2), (-740.75, -509.7), (-737.0, -505.9), (-733.3, -502.5), (-729.5, -499.4), (-726.1, -495.9), (-721.8, -493.0),
                            (-718.3, -489.6), (-714.4, -486.5), (-710.3, -483.6), (-705.6, -481.8), (-700.9, -480.3), (-696.3, -478.5), (-691.5, -476.6)]),
@@ -865,12 +874,12 @@ SPOT_DROPS = [('m2-delices', [(-406.3, -15.0), (-395.8, -60.7)]),
               ('gonin-escalier', [(-1208.5, -649.6), (-1206.3, -647.5), (-1203.0, -644.3), (-1200.7, -642.2), (-1198.5, -640.2), (-1194.1, -636.1)]),
               ('grand-chene-rampe', [(-258.6, -633.5), (-258.6, -640.0), (-258.3, -644.0), (-257.9, -648.0), (-257.7, -652.0), (-257.7, -655.0)])]
 # lines placed exactly on the ground's step (cliffs.py; w15: the spots read off the surface survey)
-EXACT = {'cliff', 'chateau-davel', 'chateau-cour', 'flon-metro-coin', 'flon-metro-haut', 'flon-metro-talus', 'europe-parking', 'europe-terrasse', 'europe-sentier', 'chateau-parapet', 'chateau-esplanade', 'bel-air-cour', 'bel-air-trottoir', 'bel-air-retour', 'chauderon-ramp-s', 'chauderon-ramp-n', 'chauderon-bretelle-s', 'chauderon-bretelle-n',
+EXACT = {'cliff', 'chateau-davel', 'chateau-cour', 'flon-metro-coin', 'flon-metro-deck', 'flon-metro-haut', 'flon-metro-aile', 'flon-metro-talus', 'europe-parking', 'europe-terrasse', 'europe-sentier', 'chateau-parapet', 'chateau-esplanade', 'bel-air-cour', 'bel-air-trottoir', 'bel-air-retour', 'chauderon-ramp-s', 'chauderon-ramp-n', 'chauderon-bretelle-s', 'chauderon-bretelle-n',
          'riponne-terrasse-s', 'riponne-terrasse-n', 'riponne-terrasse-e', 'riponne-haut-o', 'riponne-haut-m', 'riponne-haut-e',
          'barre-ouest', 'montbenon-rampe', 'europe-haut', 'europe-haut-n', 'grandes-roches', 'chauderon-est-n', 'chauderon-est-s', 'treyblanc',
          'montbenon-parking-o', 'montbenon-parking-e', 'montbenon-parking-ne', 'riponne-escalier', 'chauderon-place-o', 'chauderon-place-m', 'chauderon-place-n',
          'benjamin-constant-escalier', 'benjamin-constant-avenue', 'benjamin-constant-rampe-o', 'benjamin-constant-rampe-e', 'fraisse-e', 'fraisse-o',
-         'bessieres-culee-n', 'bessieres-culee-s', 'bessieres-no', 'bessieres-ne', 'bessieres-so', 'bessieres-se', 'alpes', 'simplon-gare',
+         'bessieres-culee-n', 'bessieres-culee-s', 'bessieres-no', 'bessieres-ne', 'bessieres-so', 'bessieres-se', 'bessieres-dalle', 'bessieres-se-pile', 'bessieres-lift', 'alpes', 'simplon-gare',
          'rotillon-o', 'rotillon-m', 'rotillon-e', 'p10-rue', 'p10-escalier-n', 'p10-escalier-s', 'p10-voisin', 'echallens', 'valentin-terrasse', 'valentin-devanture', 'valentin-rampe', 'rumine-palier',
          'marche-terrasse', 'cathedrale-ouest', 'dufour-no', 'dufour-so', 'dufour-se', 'chauderon-no', 'chauderon-ne', 'chauderon-culee', 'vuachere',
          'marche-cafe', 'viret-n', 'viret-s', 'viret-escalier-o', 'viret-escalier-e', 'viret-terrasse',
@@ -878,7 +887,9 @@ EXACT = {'cliff', 'chateau-davel', 'chateau-cour', 'flon-metro-coin', 'flon-metr
          'dutoit', 'dutoit-n', 'chuv-cour', 'leman-escalier-m', 'leman-escalier-n', 'leman-escalier-s', 'georgette-escalier', 'grand-chene-rampe',
          'tunnel-escaliers', 'parking-1012'}
 # Slopes that look like a wall in the DTM but have none: (name, line, reach). Detected walls and those along a street's edge stop there.
-NOT_WALLS = [('bel-air', [(-290.9, -802.0), (-288.7, -798.7)], 1.0),   # w19: the front of the house over the small yard
+NOT_WALLS = [('musee-olympique', [(-18.0, 761.6), (-15.6, 763.6)], 1.3),   # w19: the upper basins of the fountain (src/world/shore/olympic.js)
+             ('gonin', flon_sud.BANK, 3.4),   # w19, report 95: a planted bank, no wall
+             ('bel-air', [(-290.9, -802.0), (-288.7, -798.7)], 1.0),   # w19: the front of the house over the small yard
              ('colombes', [(16.0, -964.0), (20.6, -954.0), (20.0, -950.5)], 4.5),   # under the covered stairs of the Sentier des Colombes (w19)
              ('escaliers-du-marche', [(-11.0, -882.5), (-8.0, -888.0)], 3.0),   # the paved slope beside the covered stairs
              ('metropole', [(-260.5, -674.1), (-264.0, -679.0), (-269.9, -676.1)], 2.5),    # w19: in the notch of building 973, under the street's deck
@@ -905,6 +916,8 @@ FOOT_MOUTHS = {(44860515, 0): 488.68,   # Place Chauderon
 SUBWAYS = {44860515, 126785734, 1223205797, 688002505}   # w19: built behind their headwalls (pipeline/subways): open, no recess
 # ... with the street over the mouth: its parapet goes on above the headwall
 RAILED = {5119059}
+PARAPETS = {(23407008, 0),      # (way, end) the same over a street's tunnel: the ramp of the car park under the Avenue Jules-Gonin (w19, report 95)
+            (23407008, -1), (24976122, -1), (688002505, 0), (648051268, 0)}      # ...and where a path runs over the mouth, on its very edge
 # Walls whose levels no survey shows (built since, a street on a vault, a stair in a cutting): the ground at the foot and at the
 # top, m; one number, or one per point of the line above. None: read there. These lines have their low side on the right
 LEVELS = {
@@ -913,7 +926,7 @@ LEVELS = {
     'chateau-cour': ((540.4, 539.7) + (539.65,) * 8, 541.3),
     'fraisse-e': ((441.8, 441.6, 441.4, 441.1, 441.0), (444.5, 445.2, 445.8, 446.6, 447.4)),
     'chateau-davel': ((538.0, 537.35, 537.35, 537.3, 537.3, 537.35, 537.4, 537.45), (538.6, 539.3, 539.35, 539.35, 539.35, 539.35, 539.35, 539.4)),
-    'flon-metro-coin': (479.25, (490.5, 494.5, 497.3, 497.3, 497.3)), 'flon-metro-haut': (479.25, (497.3, 497.3, 497.3, 495.6, 495.6, 492.4, 492.4, 492.4, 492.4)), 'flon-metro-talus': (479.5, (484.6, 485.6, 484.4)),
+    'flon-metro-coin': (479.25, (490.5, 494.5, 494.5)), 'flon-metro-deck': (479.25, 497.3), 'flon-metro-haut': (479.25, (497.3, 497.3, 497.3, 497.3, 496.2, 496.2)), 'flon-metro-aile': (479.25, 492.4), 'flon-metro-talus': (479.5, (484.6, 485.6, 484.4)),
     'valentin-devanture': (504.85, 511.15), 'valentin-rampe': (504.85, (511.15, 510.36, 509.41, 507.87, 507.87, 506.4)),
     'rumine-palier': ((503.4, 501.2, 501.65, 501.65, 501.65, 501.65), 505.7),
     'europe-parking': (479.6, 493.0),
@@ -925,7 +938,7 @@ LEVELS = {
     'bel-air-trottoir': (488.97, (493.72, 493.68, 493.68, 493.64, 493.62, 493.58)), 'bel-air-retour': (488.97, 493.5),
     'bel-air-cour': (484.4, 487.2),
     'bessieres-culee-n': (505.6, 515.70), 'bessieres-culee-s': (505.6, 515.60),
-    'bessieres-no': (None, (514.55, 515.75)), 'bessieres-ne': (None, 515.7), 'bessieres-so': (None, 515.6), 'bessieres-se': (None, 515.5),
+    'bessieres-no': (None, (514.55, 515.75)), 'bessieres-ne': (None, 515.7), 'bessieres-so': (None, 515.6), 'bessieres-se': ((494.4, 492.4, 492.4), 515.5), 'bessieres-dalle': (514.9, 515.5), 'bessieres-se-pile': ((495.8, 494.6), 515.5), 'bessieres-lift': ((496.5, 496.5, 496.5, 496.5, 496.6, 497.1, 497.9), 515.42),
     'dufour-no': ((448.4, 450.7, 451.4, 452.2), (453.75, 453.7, 453.5, 453.3)), 'dufour-so': (None, (453.35, 453.9)), 'dufour-se': ((452.0, 453.8, 455.7), (456.65, 457.35, 457.35)),
     'chauderon-no': (486.2, 491.3), 'chauderon-ne': (478.3, 491.4), 'chauderon-culee': (None, 491.36),
     'place-de-la-louve': (480.2, None),     # (its foot from the laser of 2025: read off the 2 m grid it went whenever a bake had filled the lane before it, w19)
@@ -966,6 +979,8 @@ import north  # noqa: E402  (the same north of the Riponne, with two passages th
 north.join(SPOTS, SPOT_DROPS, EXACT, FINE, LEVELS, MOVED)
 import viret  # noqa: E402  (the wall along the Rue Pierre-Viret)
 viret.join(SPOT_DROPS, EXACT, FINE, LEVELS, MOVED)
+import cathedrale  # noqa: E402  (the terrace of the cathedral with its parapet, the court beside it)
+cathedrale.join(SPOTS, SPOT_DROPS, EXACT, FINE, LEVELS, MOVED)
 import northwest  # noqa: E402  (north-west of Chauderon: the faces of 35 walls, measured)
 northwest.join(SPOTS, EXACT, FINE, LEVELS, MOVED)
 import montolivet  # noqa: E402  (the Chemin de Montolivet under the railway)
@@ -973,7 +988,8 @@ montolivet.join(SPOTS, EXACT, FINE, LEVELS)
 ABUTMENT = 0.3      # m: least drop under a deck's end that gets one
 ABUTMENT_GAP = 1.6  # m between the ends of two of them, side by side: closed
 # (w19) walls with the m2 below their foot: they end in the air. Every other wall reaches down to the ground before it (src/world/walls/index.js skirts)
-OPEN_BELOW = {'bessieres-culee-n', 'bessieres-culee-s', 'm2-delices'}
+OPEN_BELOW = {'bessieres-culee-n', 'bessieres-culee-s', 'bessieres-dalle', 'm2-delices'}
+ROOM_BELOW = {'bessieres-dalle'}      # ... and there is a room behind: the ground layer draws no face under them either
 UNDER = {'bessieres-culee-n', 'bessieres-culee-s', 'chauderon-culee'}   # abutments placed by hand; the others join them:
 
 
@@ -1033,7 +1049,13 @@ ouchy.join(SPOTS, EXACT, FINE, LEVELS)
 import railings  # noqa: E402  (railings on walls, measured on the laser of 2025)
 import yards  # noqa: E402  (terraces, yards and beds behind a pavement that no map had, on the laser of 2025)
 yards.join(SPOTS, EXACT, FINE, LEVELS)
+import grancy  # noqa: E402  (the m2's embankment, the Terrasse Alfred-Stucky, the shops at the Boulevard de Grancy 4)
+grancy.join(SPOTS, SPOT_DROPS, EXACT, FINE, LEVELS)
+BEHIND_FRONT |= grancy.BEHIND_FRONT
+import simplon  # noqa: E402  (the railway along the Rue du Simplon, on the laser of 2025)
+simplon.join(SPOTS, EXACT, FINE, LEVELS)
 gardens.join(SPOTS, SPOT_DROPS, EXACT, FINE, LEVELS)
+flon_sud.join(SPOTS, SPOT_DROPS, EXACT, FINE, LEVELS)
 SPOT_RINGS = [('chariot-stairwell', (-389.0, -771.0), 7.0)]
 
 
@@ -1048,7 +1070,7 @@ def spot_walls():
         s = 1 if name in LEVELS or np.median(l - r) >= 0 else -1
         ok = [k and (name in EXACT or not blocked(x, z, None, n[1], -n[0])) for (x, z), n, k in zip(pts, N, keep)]
         for wall in runs_from(zip(P[:, 0], P[:, 1], ok), 'osm', s, min_run=1.0 if name in EXACT else None,      # (placed by hand: as short as it is)
-                              **({'u': 1} if name in UNDER else {'h': 1} if name in HERO else {'nt': 1} if name in north.FREE | gardens.FREE else {})):
+                              **({'u': 1} if name in UNDER else {'h': 1} if name in HERO else {'nt': 1} if name in north.FREE | gardens.FREE | flon_sud.FREE | corner_walls.FREE else {})):
             wall['id'] = name
             if name in BEHIND_FRONT:
                 wall['g'] = 1
@@ -1747,7 +1769,7 @@ def portals():
         for end in (0, -1):
             foot = w['kind'] in ('footway', 'steps', 'path', 'cycleway')
             hand = north.THROUGH.get(w['id']) or montolivet.THROUGH.get(w['id'])
-            railed = w['id'] in RAILED or w['id'] in north.THROUGH and end == 0
+            railed = w['id'] in RAILED or (w['id'], end) in PARAPETS or w['id'] in north.THROUGH and end == 0
             if foot and (w['id'], end) not in FOOT_MOUTHS and not hand:
                 continue
             node = w['w']['nodes'][end]
@@ -2318,7 +2340,7 @@ def guarded(walls):
     out, m = [], [0, 0]
     for w in walls:
         if w['k'] not in ('osm', 'bank') or not family(w) and w.get('id') not in east_walls.FACES or len(w['pts']) < 4:
-            rail = viret.RAIL.get(w.get('id')) or int(w.get('id') in west.RAIL | north.RAIL | corner_walls.RAIL | northwest.RAIL | southeast.RAIL | gardens.RAIL | set(montolivet.WALLS) | {'bel-air-trottoir', 'chateau-esplanade', 'europe-sentier'})
+            rail = viret.RAIL.get(w.get('id')) or int(w.get('id') in grancy.RAIL | west.RAIL | north.RAIL | corner_walls.RAIL | northwest.RAIL | southeast.RAIL | gardens.RAIL | flon_sud.RAIL | set(montolivet.WALLS) | {'bel-air-trottoir', 'chateau-esplanade', 'europe-sentier'})
             out.append(dict(w, r=rail) if rail else w)
             continue
         P, N = np.asarray(w['pts'], float), normals(w['pts']) * w['s']
@@ -2506,7 +2528,7 @@ ROADKINDS = {'primary', 'secondary', 'tertiary', 'residential', 'service', 'uncl
 def material(w, P):
     """0 molasse / limestone ashlar (old town, OSM walls, paths and stairs), 1 grey concrete (portals,
     walls along roads outside the old town)."""
-    if w['k'] in ('portal', 'barrel') or w.get('id') in west.CONCRETE | north.CONCRETE | corner_walls.CONCRETE | southeast.CONCRETE | gardens.PLAIN | set(montolivet.WALLS):
+    if w['k'] in ('portal', 'barrel') or w.get('id') in grancy.CONCRETE | west.CONCRETE | north.CONCRETE | corner_walls.CONCRETE | southeast.CONCRETE | gardens.PLAIN | flon_sud.NAMES | set(montolivet.WALLS) | simplon.CONCRETE:
         return 1
     x, z = P[len(P) // 2]
     old = -450 <= x <= 350 and -1250 <= z <= -550
@@ -2809,6 +2831,30 @@ EASE_ROOM, EASE_MOST, EASE_JOIN = (1.0, 1.5), 3.5, 0.6  # m; the second of the f
 EASE_LEAST = 0.2      # m: at least off the line itself, where a way runs beside the wall and leaves no more room
 
 
+# (w19) ends of walls whose levels are given (LEVELS: `ease_ends` leaves them alone), where the cut ran on across a path that is even in the laser:
+# (x, z) of the end -> metres of it left uncut. All of them eased by rule made as many new ledges as it took away, so only where the robot stopped.
+EASED = {
+    (-917.4, -1141.9): 3.0,   # boston-echallens: the pavement at the head of the stairs
+    (169.2, 736.9): 2.5,      # sud168_735: the path along the garden wall
+    (408.4, -1218.0): 1.5,    # est408_-1224: the path over the garage's ramp
+    (473.3, -46.7): 0.5,      # se465_-54: the pavement at its corner
+    (769.1, -1254.5): 0.75,   # est770_-1264: the foot of the stairs
+}
+
+
+def ease_given(out):
+    """Sets `x` at the ends in EASED; says which it did not find."""
+    left = dict(EASED)
+    for w in out:
+        ends = [(w['p'][0], w['p'][1]), (w['p'][-4], w['p'][-3])]
+        for e, q in enumerate(ends):
+            for k in [k for k in EASED if w['k'] != 'barrel' and math.dist(k, q) < 0.3]:
+                w['x'] = [EASED[k] if i == e else v for i, v in enumerate(w.get('x', (0, 0)))]
+                left.pop(k, None)
+    if left:
+        print('EASED: no wall ends at', *left)
+
+
 def ease_ends(out, lines, steps, rooms=(EASE_ROOM, (EASE_LEAST, EASE_LEAST))):
     """(w19) The game cuts the ground along a wall, cell by cell: past the wall's end the step runs on to the edge of its last 2 m cell.
     Where a way of `lines` passes there (its line less than EASE_ROOM from the cut), a rider met a ledge up to 2 m high across it.
@@ -2893,7 +2939,11 @@ DRIVES = {f"street-{w['id']}{s}" for w in ROADS if w['kind'] == 'service' and no
 
 def main():
     if '--stairs' in sys.argv:  # only that rule, on the file as it is
-        OUT.write_bytes(gzip.compress(json.dumps(off_stairs(json.loads(gzip.decompress(OUT.read_bytes()))), separators=(',', ':')).encode(), 9, mtime=0))
+        wall_pack.write(off_stairs(json.loads(gzip.decompress(OUT.read_bytes()))), OUT)
+        return
+    if '--eased' in sys.argv:   # only the ends in EASED, on the file as it is
+        d = json.loads(gzip.decompress(OUT.read_bytes())); ease_given(d['walls'])
+        wall_pack.write(d, OUT)
         return
     if '--wells' in sys.argv:  # only that rule, on the file as it is (a full build moves other walls a little too)
         d = json.loads(gzip.decompress(OUT.read_bytes()))
@@ -2904,7 +2954,7 @@ def main():
             at, stay = d.get('gone', []), {id(w) for w in kept}
             nums = [i for i in range(len(d['walls']) + len(at)) if i not in [g[0] for g in at]]
             gone = sorted(at + [[i, w['m']] for i, w in zip(nums, d['walls']) if id(w) not in stay and not w.get('g')])
-            OUT.write_bytes(gzip.compress(json.dumps({**d, 'gone': gone, 'walls': kept}, separators=(',', ':')).encode(), 9, mtime=0))
+            wall_pack.write({**d, 'gone': gone, 'walls': kept}, OUT)
         return
     heights_only = '--heights' in sys.argv
     if heights_only and OUT.exists():
@@ -2951,19 +3001,19 @@ def main():
         if w['k'] not in ('portal', 'barrel') and str(w.get('id')).startswith(('street-', 'cliff')):
             keep = without_short(np.column_stack([np.asarray(P, float), yb, yt]), keep)
         ends = [P[k] for k in keep]
-        if w['k'] not in ('portal', 'barrel') and not w.get('nt') and w.get('id') != 'cliff' and w.get('id') not in LASER_FACES:      # (those: off_the_ways)
+        if w['k'] not in ('portal', 'barrel') and not w.get('nt') and w.get('id') != 'cliff' and w.get('id') not in LASER_FACES and not w.get('g'):      # (off_the_ways; hidden by a front)
             ends = beside_ways_all(ends)
         flat = []
         for k, (x, z) in zip(keep, ends):
-            a, b = yb[k], yt[k]
+            a, b = grancy.clamp(w.get('id'), z, yb[k], yt[k])
             n = 2 if w['k'] in ('barrel', 'portal') else 1  # (a road lies on it; two headwalls in one line)
             flat += [round(x, n), round(z, n), round(float(a), n), round(float(b), n)]
         rec = {k: v for k, v in w.items() if k not in ('pts', 'p', 'm') and not k.startswith('_')}
         rec.pop('l', None)
         if not w.get('u') and not w.get('nt') and (None not in LEVELS.get(w.get('id'), (None,)) or w.get('id') in SPOT_TOP and w['id'] in SPOT_FOOT):
             rec['l'] = 1                            # (w19) both levels were set by hand: the ground right beside it takes them (terraces.given)
-        if w.get('id') in OPEN_BELOW:
-            rec['o'] = 1
+        if w.get('id') in OPEN_BELOW or w.get('id') in grancy.OVER:
+            rec['o'] = 2 if w['id'] in ROOM_BELOW else 1
         rec['m'] = material(w, P)
         rec['p'] = flat
         if w['k'] == 'barrel':
@@ -2983,8 +3033,9 @@ def main():
     d = off_stairs({'version': 1, 'source': 'OpenStreetMap contributors (ODbL); swissALTI3D (c) swisstopo', 'walls': out})
     # the ends that rule made, too: off the line of the stair they stop at, no further (its opening needs no slope beside it)
     ease_ends(d['walls'], [LineString(w['pts']) for w in past], [w['kind'] == 'steps' for w in past], ((EASE_LEAST, EASE_LEAST),))
+    ease_given(d['walls'])
     railings.mark(d['walls'], walk_on_top)       # what the laser and the map show on the others: last, it must not move a wall
-    OUT.write_bytes(gzip.compress(json.dumps(d, separators=(',', ':')).encode(), 9, mtime=0))
+    wall_pack.write(d, OUT)
     print(f'{len(out)} walls {kinds}, {total:.0f} m -> {OUT} ({OUT.stat().st_size} B)')
 
 

@@ -28,6 +28,9 @@ const C = {
   lead: rgb('#6d6f6c'), wall: rgb('#87806f'),
 };
 
+/** The stone balls that end the parapets of the Escalier de l'Université (rumine-rampe-s and -n in pipeline/walls/corners.py), laser 2025: where, top, radius, post. */
+export const BALLS = { at: [[-57.15, -984.3], [-53.53, -992.5]], top: 502.7, r: 0.27, post: [499.9, 502.1] };
+
 export function buildRumine(B, F, data, { lod = 'near', hf = null } = {}) {
   const near = lod === 'near';
   const T = data.terrace;
@@ -115,6 +118,13 @@ export function buildRumine(B, F, data, { lod = 'near', hf = null } = {}) {
 
   // ---------------------------------------------------------------- roofs (LOD2 shape): tiles, skylights
   roofs(ctx, F, data.roof);
+
+  // ---------------------------------------------------------------- the balls at the foot of the Escalier de l'Université
+  for (const [x, z] of BALLS.at) {                       // (in both models: they stand 120 m from the middle of the palace)
+    B.use('stone'); B.pat = 0; B.F = F;
+    const r = BALLS.r, y = BALLS.top - r, [y0, y1] = BALLS.post, rings = near ? 6 : 4;
+    revolve(B, x, z, [...(near ? [[0.33, y0], [0.33, y1 - 0.08], [0.38, y1 - 0.08], [0.38, y1], [0.16, y1 + 0.03]] : [[0.35, y0], [0.35, y1]]), [0.14, y - r * 0.85], ...Array.from({ length: rings }, (_, k) => { const t = -0.95 + ((k + 1) * 2.46) / rings; return [Math.max(0.01, r * Math.cos(t)), y + r * Math.sin(t)]; })], near ? 11 : 6, C.dressed, { cap: false });
+  }
   return { triangles: B.triangles };
 }
 

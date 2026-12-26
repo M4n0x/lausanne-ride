@@ -7,7 +7,7 @@ import { CollisionWorld } from '../src/physics/collision.js';
 import { buildRoads, decodeAreas } from '../src/world/roads/build.js';
 import { registerColliders } from '../src/world/walls/colliders.js';
 import { buildWallArrays } from '../src/world/walls/index.js';
-import { parseWalls, WALLS_FILE } from '../src/world/walls/format.js';
+import { parseWalls, unpackWalls, WALLS_FILE } from '../src/world/walls/format.js';
 import { loadGroundHoles, HOLE_SLOTS } from '../src/world/terrain/ground-shader.js';
 import { at, frame, edge, top, withFront, POSTS, END, HALL, HOLES, BAND } from '../src/world/riponne/parking.js';
 
@@ -26,7 +26,7 @@ function* laid(geos, x, z, r) {
 const steep = ([a, b, c]) => { const u = b.map((v, k) => v - a[k]), v = c.map((q, k) => q - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; return Math.abs(n[1]) < 0.8 * Math.hypot(...n); };
 
 test('no pavement, kerb or street hangs down in the mouth of a tunnel or a car park (report 72)', async () => {
-  const heads = raw.walls.filter((w) => w.k === 'portal' && w.open?.[0] > 3), bad = [];
+  const heads = unpackWalls(raw).walls.filter((w) => w.k === 'portal' && w.open?.[0] > 3), bad = [];
   assert.ok(heads.length > 12);
   const by = (w) => heads.some(({ p }) => { for (let i = 0; i < w.pts.length; i += 2) if (Math.hypot(w.pts[i] - p[0], w.pts[i + 1] - p[1]) < 60) return true; return false; });
   const { geos } = await buildRoads({ roads: { ways: roads.ways.filter(by) }, render: { ...render, corners: [], islands: [] }, bridges: { structures: [], decks: [] }, areaData: decodeAreas(areas), hf });

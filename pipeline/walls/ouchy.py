@@ -15,10 +15,11 @@ def at(a, i):
 
 
 OPENING = Polygon([at(*p) for p in OUTLINE])
-# (a, i, ground at the foot, ground on top): the railway's wall along the Rue du Simplon, up to the arch, right under its slab. (The one from the east
+# (a, i, ground at the foot, ground on top): the railway's wall along the Rue du Simplon, up to the arch, right under its slab. The slab begins at a = -0.7 (laser
+# 2025); the wall of the street ends there (w19, report 96: it ran in behind the slab's end, 1.5 m deep, and one looked into the gap). (The one from the east
 # pillar on is `se-75_-101` in southeast_faces.json.)
-WALLS = {'ouchy-arche-ouest': [(4.65, 2.5, 440.15, 446.6), (4.9, 1.7, 440.15, 446.6), (9.0, 1.0, 440.15, 446.6), (17.35, 1.32, 440.1, 446.6)]}
-BESIDE = Polygon([at(*p) for p in [(4.7, 0), (17.5, 0), (17.5, 5.5), (4.7, 5.5)]])     # what the 2 m grid makes of the same wall
+WALLS = {'ouchy-arche-ouest': [(-3.0, 0.72, 440.2, 446.6), (-0.9, 0.98, 440.2, 446.6), (9.0, 1.0, 440.15, 446.6), (17.35, 1.32, 440.1, 446.6)]}
+BESIDE = Polygon([at(*p) for p in [(-2.9, 0.2), (17.5, 0), (17.5, 5.5), (-2.9, 5.5)]])     # what the 2 m grid makes of the same wall
 STAYS = set(WALLS) | {'treyblanc'}
 
 

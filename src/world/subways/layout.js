@@ -2,6 +2,7 @@
 //
 //   subways.json (pipeline/subways/build.py) = { subways: [{ id, name, ways: [OSM ids], h: clear height, look,
 //     lines: [{ p: [x, z, ...], w: from wall to wall, y: [s, floor, ...], n: [steps of each piece of y], ends: [open at the start, at the end] }],
+//       escalator: [m right of the middle, width] beside the steps, drawn only; lift: 1 = doors of a lift in its closed end
 //     mouths: [{ k: flight | well | portal | wall | side, x, z, y, ux, uz: out of the subway, w, fit: [half width, height] of the opening there,
 //       apron: m of floor in front of it, own: nothing else stands in the way on it, top: level over it }],
 //     holes: ground cut away (terrain/ground-shader.js) }] }. Walls and houses that stand there are cut open: openings.js, cut.js.
@@ -16,6 +17,7 @@ export function parseSubways(json) {
   return (json?.subways ?? []).map((d) => {
     const s = { ...d, mouths: d.mouths ?? [], holes: d.holes ?? [] };
     s.lines = d.lines.map((l, i) => new Flight({ id: `${d.id}/${i}`, m: 0, h: 0, n: [], ...l }));
+    s.lines.forEach((l, i) => { l.escalator = d.lines[i].escalator; l.lift = d.lines[i].lift; });
     for (const l of s.lines) if (!l.n.length) l.n = Array(l.y.length / 2 - 1).fill(0);
     const B = s.lines.map((l) => l.box); s.box = [0, 1, 2, 3].map((k) => Math[k < 2 ? 'min' : 'max'](...B.map((b) => b[k])));
     const Y = s.lines.flatMap((l) => l.y.filter((_, i) => i % 2)); s.yMin = Math.min(...Y); s.yMax = Math.max(...Y) + s.h;
@@ -56,7 +58,9 @@ export function wallsOf(s) {
     for (const e of [0, 1]) {
       const v = e ? l.L : 0, p = l.at(v, 0, {});
       if (l.ends?.[e] || s.lines.some((o) => o !== l && covered({ lines: [o] }, null, p.x, p.z, l.height(v), 0.02))) continue;
-      const a = at(v, -1), b = at(v, 1); out.push({ a, b, nx: p.tx * (e ? -1 : 1), nz: p.tz * (e ? -1 : 1) });
+      const back = l.lift ? 0.4 * (e ? 1 : -1) : 0, a = at(v, -1), b = at(v, 1);        // (the cabin of a lift: its back holds, its doors are drawn)
+      for (const q of [a, b]) { q[0] += p.tx * back; q[1] += p.tz * back; }
+      out.push({ a, b, nx: p.tx * (e ? -1 : 1), nz: p.tz * (e ? -1 : 1) });
     }
   }
   return out;

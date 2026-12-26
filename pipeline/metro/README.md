@@ -29,6 +29,13 @@ in the browser, by the colliders; the robot loads it at boot).
      door to the platform between them, a glass roof (`glaze`) over the middle. Jordils: a white house over the lift, a ramp of 65 m west of it,
      a stair along its east side and one at the north-east. The hall of CHUV lies under the street above it, only its glass front shows. The yard before it
      (579.05 m) is held by walls of `pipeline/walls/corners.py` (`chuv-…`), the broad steps are in `pipeline/stairs/by_hand.json`.
+     `style: tower` (w19) = the public lift beside the obelisk of the Pont Bessières, no lift of the metro: `foot` = street at its lower door,
+     `edge` = railing, stone post and glass round the pit beside it. The laser went through its glass: its place is where the survey has neither
+     street nor pavement, and where the aerial photo of 2023 has its roof (0.5 m).
+     `kind: below` (w19) = the lower way into Bessières for the platform towards Ouchy (`src/world/metro/bessieres.js`): stairs of two flights from the Rue
+     Saint-Martin (492.55 m) to a hall under the pavement of the bridge head (496.45 m), measured in the laser points of 2025; what stands there from a free
+     photo of 2025. The depth of the hall (3 m) and all behind its door are guesses. The steel stair by OSM 340412366 (499.3 to 501.05 m, x 221-225, z -730) is
+     inside the station's front, closed to the street by a railing; the points rising from 500 to 511 m beside it are the face of the hill, not treads.
      Not in the survey, so from photos only: the northern lift house of Bessières, the lower door of Bessières.
    - `stairwells[]`: open cuts `STAIRWELLS` (`wells.py`, all fields explained there): axis a -> b, width w, `prof` [[m, floor y]], `rim` [[m, ground left,
      ground right]], `cover` (from here on under a roof), `under` (ground dips below that roof: cut there too),
@@ -51,6 +58,8 @@ in the browser, by the colliders; the robot loads it at boot).
    - `holes[]`: track mouths whose terrain cell climbs inside the opening (Délices, Grancy). `top` stays below the
      ground behind the headwall, or the cut opens a hole in it (tested); where the ground there is lower (Grancy, under
      the station) `back` is the ceiling behind the headwall. `loadGroundHoles` sets all cuts at boot.
+   - from Grancy to south of that bridge: the height of the bed is a table (`BED` in build.py), the laser points of 2025 between the rails. The track had
+     followed the ground and the ground the track, up to 4 m down.
    - Délices, up to the bridge over the Avenue Edouard-Dapples: track heights there come from the untouched DTM (data-raw/terrain/height.orig.bin), not from the
      conditioned terrain: the two stages used to feed each other and dug a pit through the station slab.
    - `gaps[]`: where a bridge (roads.json) crosses open track: the fence colliders are cut there. With a fourth value 1:

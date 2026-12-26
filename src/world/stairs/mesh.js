@@ -156,11 +156,11 @@ export function bar(geo, line, r, c = STEEL, N = 5, tol = 0.004) {
 // (three sides, as wide to the eye as a round one of 2 cm: 3.4 to 3.9 cm)
 const post = (geo, x, z, y0, y1, r = 0.02) => bar(geo, [[x, y0, z], [x, y1, z]], r * 1.13, STEEL, 3);
 
-/** Railing or handrail along stations (x, z, foot y): posts every 1.5 m or so, the rail, and for a guard three bars under it. */
+/** Railing or handrail along stations (x, z, foot y): posts every 1.75 m or so, the rail, and for a guard three bars under it. */
 function rail(geo, line, height, bars, tol = 0.025) {
   bar(geo, line.map((p) => [p[0], p[1] + height, p[2]]), 0.025, STEEL, 4, tol);
   for (let k = 1; k <= bars; k++) bar(geo, line.map((p) => [p[0], p[1] + (height * k) / (bars + 1), p[2]]), 0.009, STEEL, 3, tol);
-  for (const p of spaced(line, 1.6)) post(geo, p[0], p[2], p[1] - 0.05, p[1] + height);
+  for (const p of spaced(line, 1.75)) post(geo, p[0], p[2], p[1] - 0.05, p[1] + height);
 }
 
 /** Points along a line, evenly, about `gap` m apart, both ends included. */
@@ -279,6 +279,7 @@ export function across(f, hf) {
   const out = [];
   for (const w of f.wings ?? []) out.push({ s: w.end ? f.L : 0, out: w.end ? 1 : -1, a: w.side * (f.half + EDGE * 0.5), b: w.side * reach(f, w, hf), y0: Math.min(w.g, w.y), y1: Math.max(w.g, w.y), guard: Math.abs(w.g - w.y) > GUARD_FROM });
   for (const end of f.fixed ? [] : [0, 1]) {
+    if (f.hall & (end + 1)) continue;                     // (open up to the slab over it, another layer builds what lies behind: Bessières)
     const s = end ? f.L : 0, o = end ? 1 : -1, y = f.height(s), p = f.at(s + o * 0.35, 0, {}), g = hf.getHeight(p.x, p.z);
     const on = [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9].some((t) => taken(f, s, t * f.half, y, y, hf));   // (the way goes on over another flight)
     if (g - y > 1.2 && !on) out.push({ s, out: o, a: -f.half - EDGE, b: f.half + EDGE, y0: y, y1: g, guard: true, door: Math.min(y + DOOR, g - 0.25), open: f.half });
@@ -336,7 +337,7 @@ function handrail(geo, f, side, P, r, guards) {
       if (high) {
         bar(geo, run.map((p) => [p[0], p[1] + HAND, p[2]]), 0.023, STEEL, 4, 0.025);
         const o = run[0].o, l = Math.hypot(o.ox - o.x, o.oz - o.z) || 1, ux = ((o.ox - o.x) / l) * 0.09, uz = ((o.oz - o.z) / l) * 0.09;
-        for (const p of spaced(run, 1.6)) bar(geo, [[p[0], p[1] + HAND - 0.02, p[2]], [p[0] + ux, p[1] + HAND - 0.07, p[2] + uz]], 0.009, STEEL, 3);
+        for (const p of spaced(run, 1.75)) bar(geo, [[p[0], p[1] + HAND - 0.02, p[2]], [p[0] + ux, p[1] + HAND - 0.07, p[2] + uz]], 0.009, STEEL, 3);
       } else rail(geo, run.map((p) => [p[0], p.o.top, p[2]]), HAND - 0.05, 0);
     }
     run = [];
@@ -414,14 +415,15 @@ function well(geos, w) {
   }
 }
 
-/** A terrace of masonry: its sides, its top, railings on the edges people could fall from. */
-function solid(geos, { p, y: [y0, y1], rail: R, c }) {
+/** A terrace of masonry: its sides, its top, railings on the edges people could fall from; under: open below, so its underside too. */
+function solid(geos, { p, y: [y0, y1], rail: R, c, under }) {
   const n = p.length / 2, C = geos.concrete, [body, coping] = tints({ c }), at = (i, y) => [p[2 * (i % n)], y, p[2 * (i % n) + 1]];
   let turn = 0; for (let i = 0; i < n; i++) { const a = at(i, 0), b = at(i + 1, 0); turn += a[0] * b[2] - b[0] * a[2]; }
   C.lat = 0; C.hw = 0;
   for (let i = 0; i < n; i++) { const a = turn > 0 ? i + 1 : i, b = turn > 0 ? i : i + 1; masonry(C, [at(a, y0), at(b, y0), at(b, y1), at(a, y1)], body, [y1 - y0, y1 - y0, 0, 0], [0, 0, y1 - y0, y1 - y0]); }
   const top = Array.from({ length: n }, (_, i) => C.v(p[2 * i], y1, p[2 * i + 1], 0, 1, 0, 0, 0, 0, coping));
   for (let i = 2; i < n; i++) C.up(top[0], top[i - 1], top[i]);
+  if (under) for (let k = 1; k + 1 < n; k += 2) C.quad(...[0, k, k + 1, Math.min(k + 2, n - 1)].map((i) => at(turn > 0 ? i : n - 1 - i, y0)), body);
   for (const i of R) rail(geos.rails, [at(i, y1), at(i + 1, y1)], GUARD, 4);
 }
 

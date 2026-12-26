@@ -1,9 +1,11 @@
-// Street soundscape: buses, metro/tram, SBB trains, crowd, pedestrian signals, quays, gulls, cathedral.
+// Street soundscape: buses, metro/tram, SBB trains, crowd, pedestrian signals, quays, gulls, cathedral; street.js adds cars, fountains,
+// birds, café tables and the other churches.
 // Everything is positioned with a stereo pan + distance gain (cheaper than PannerNode/HRTF) from a fixed
 // pool of voices. Sources are scanned at 10 Hz, one group per step, so the per-frame cost stays tiny.
 import * as C from './city.js';
 import { clamp, fin } from './mapping.js';
 import * as Sig from '../props/signals.js';
+import { createStreet } from './street.js';
 
 export const VOICES = 6;
 const CITY_GAIN = 0.6; // under the bike sounds
@@ -37,13 +39,13 @@ export function createCity(graph, { random = Math.random } = {}) {
     return s.g;
   };
 
-  const L = { x: 0, y: 500, z: 0, rx: 1, rz: 0 };
+  const L = { x: 0, y: 500, z: 0, rx: 1, rz: 0, up: 0 };   // up: how far the listener is above the street
   let t = 0, step = 0, acc = 0, lastHour = null, riding = false;
   let buses_ = [], heads = null, ped = null, tickPhase = 0;
   let quays = null, quayLoad = false, quay = null, people = 0;
 
   const where = (x, z, ref, range) => {
-    const dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz);
+    const dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz, L.up);
     return { d, gain: C.attenuation(d, ref, range), pan: C.panOf(dx, dz, L.rx, L.rz) };
   };
   function occluded(ctx, x, z, d) {
@@ -68,6 +70,8 @@ export function createCity(graph, { random = Math.random } = {}) {
     open: (to, at) => { hiss(to, at, 1.4, 0.28); kit.tone(at + 1, 988, 0.12, 0.35, 0.01, to); kit.tone(at + 1.22, 784, 0.12, 0.5, 0.01, to); }, // kneel + chime
     close: (to, at) => { for (let k = 0; k < 3; k++) kit.tone(at + k * 0.22, 1245, 0.08, 0.1, 0.005, to); hiss(to, at + 0.8, 0.6, 0.18); },
   };
+
+  const street = createStreet({ ac, set, kit, to: buses.city, panner, where, occluded, shot, L, random });
 
   // ------------------------------------------------------------------ vehicles
   /** busesNear has no id or speed: follow each bus from scan to scan. */
@@ -226,6 +230,7 @@ export function createCity(graph, { random = Math.random } = {}) {
     if (last === null || h === last || m >= 2) return;
     const c = ctx.config?.places?.cathedral;
     if (!c) return;
+    street.hour(h);
     const p = where(c.x, c.z, 180, 2600);
     const to = place(bellSpot, Math.max(0.12, p.gain), p.pan);
     for (let k = 0; k < C.strokes(h); k++) {
@@ -257,6 +262,7 @@ export function createCity(graph, { random = Math.random } = {}) {
         const e = ctx.camera.matrixWorld?.elements;
         L.x = fin(cam.x); L.y = fin(cam.y, 500); L.z = fin(cam.z);
         if (e) { L.rx = fin(e[0], 1); L.rz = fin(e[2]); }
+        L.up = Math.max(0, L.y - fin(ctx.heightfield?.getHeight?.(L.x, L.z), L.y) - 6);
       }
       acc += dt;
       if (acc >= 1 / 30) { // three groups in turn → each at ≤ 10 Hz
@@ -271,6 +277,7 @@ export function createCity(graph, { random = Math.random } = {}) {
         set(bands[0].frequency, 420 + 130 * Math.sin(t * 2.3), 0.1);
         set(bands[1].frequency, 1050 + 300 * Math.sin(t * 1.7 + 2), 0.1);
       }
+      street.update(dt, ctx, riding);
       // Swiss signal tick: slow while waiting, quick while walking
       if (riding && ped) {
         tickPhase += dt * (ped.walk ? 4.5 : 1);
@@ -290,6 +297,6 @@ export function createCity(graph, { random = Math.random } = {}) {
         for (const d of [0, 0.13]) kit.burst(ac.currentTime + 0.01 + d, { freq: 1100, q: 2, peak: 0.18, decay: 0.035, bus: v.muffle });
       }
     },
-    stats: () => ({ vehicles: pool.filter((v) => v.id).map((v) => `${v.kind}:${v.gain.toFixed(2)}`), people: Math.round(people), signal: ped ? (ped.walk ? 'walk' : 'wait') : null, quay: quay ? Math.round(quay.dist) : null }),
+    stats: () => ({ vehicles: pool.filter((v) => v.id).map((v) => `${v.kind}:${v.gain.toFixed(2)}`), people: Math.round(people), signal: ped ? (ped.walk ? 'walk' : 'wait') : null, quay: quay ? Math.round(quay.dist) : null, street: street.stats() }),
   };
 }

@@ -187,7 +187,7 @@ def carve(soup, holes, which):
 
 
 def record(bi, gates, fp=None, W=None, paths=None):
-    """The openings of a building for the steps after this one (openings.json): outline, floor and ceiling, m = mouths(), a = half the width of a round arch."""
+    """The openings of a building for the steps after this one (openings.json): outline, floor and ceiling, m = mouths(), a = half the width of a round arch, own = a model draws it."""
     ring = lambda q: [round(float(v), 2) for c in list(q.exterior.coords)[:-1] for v in c]
     out = [{'b': bi, 'way': P.way, 'do': P.do, 'y': [round(float(P.y.min()), 1), round(float(P.top.max()), 1)], 'p': ring(q)}
            for P in gates for q in polys(P.poly) if q.area > 0.1]
@@ -201,6 +201,8 @@ def record(bi, gates, fp=None, W=None, paths=None):
                 mine['m'] = m
             if P.arch:
                 mine['a'] = P.half
+            if P.own:
+                mine['own'] = 1
     return out
 
 
@@ -264,6 +266,7 @@ class Passage:
         self.end = None       # (point, direction out) of its closed end: the dark back wall of a recess
         self.way, self.do, self.sky = None, None, False      # sky: cut free upwards
         self.arch = False     # a round arch: `head` is its crown
+        self.own = False      # a model draws its walls and its vault
         self.light, self.light_to = None, 0.0      # outline of a court under glass (drawn by another layer), and up to where the roofs over it go
 
     def at_end(self, m):
@@ -335,11 +338,22 @@ def slab_holes(P, sky):
             w = np.linalg.solve(A, tri[:, 1])
         except np.linalg.LinAlgError:
             return None
-        m = np.asarray(c.representative_point().coords[0])
-        y = m @ w[:2] + w[2]
-        if y < P.at(m, P.y)[0] + (0.05 if sky else 0.25) or not sky and y > P.at(m, P.top)[0] - 0.05:
+        def in_way(c):
+            m = np.asarray(c.representative_point().coords[0])
+            y = m @ w[:2] + w[2]
+            return not (y < P.at(m, P.y)[0] + (0.05 if sky else 0.25) or not sky and y > P.at(m, P.top)[0] - 0.05)
+        hole = box if in_way(c) else None
+        if not sky:       # a level slab over a way that climbs: over the ceiling at one end, in the way at the other (w19, report 99)
+            v = shapely.get_coordinates(c)
+            over = v @ w[:2] + w[2] - P.at(v, P.top)
+            if over.min() < -0.3 and over.max() > 0.3:
+                n = max(1, int(math.ceil(P.axis.length)))
+                parts = [box.intersection(substring(P.axis, P.axis.length * i / n, P.axis.length * (i + 1) / n).buffer(P.half + 0.6, cap_style='flat')) for i in range(n)]
+                hole = shapely.union_all([p for p in parts if (q := c.intersection(p)).area > 1e-4 and in_way(q)]).simplify(0.03)      # (no corner at every metre)
+                hole = None if hole.is_empty else hole
+        if hole is None:
             return None
-        return flat, lambda v: np.column_stack([v[:, 0], v @ w[:2] + w[2], v[:, 1]]), box
+        return flat, lambda v: np.column_stack([v[:, 0], v @ w[:2] + w[2], v[:, 1]]), hole
     return f
 
 
@@ -633,7 +647,7 @@ def plan(bi, fp, W, slabs, terrain, paths, todo, done, roof_at):
         elif low is not None and do != 'notch' and not hand.get('h'):
             head = min(head, max(low - 0.15, HEAD_MIN - 0.1))
         P = Passage(axis, half, lambda q, y=y, off=A, L=ln.length: y(np.clip(np.asarray(q) + off, 0, L)), head, fp.buffer(hand.get('always', 0.45), join_style='mitre'))
-        P.way, P.do, P.arch = w['id'], do, bool(hand.get('arch'))
+        P.way, P.do, P.arch, P.own = w['id'], do, bool(hand.get('arch')), bool(hand.get('own'))
         if hand.get('top'):         # its ceiling as given, [m along pts, height], not so much over the ground (an arcade with its own floor: w19)
             P.top = np.interp(P.s, *np.asarray(hand['top'], float).T)
         if hand.get('light'):       # a court under glass in the middle of it: no ceiling there and no roof over it up to the height given
@@ -668,7 +682,7 @@ def linings(jobs, fp, slabs, done, terrain, bottom, roof_at):
     """[(triangles, 'lining' | 'floor' | 'back', do)] of all openings of a building."""
     out = []
     for k, (P, do, floor) in enumerate(jobs):
-        if do in ('clear', 'bore'):
+        if do in ('clear', 'bore') or P.own:
             continue
         # (the linings of two passages that meet stay open to each other)
         first, later = [Q for Q, *_ in jobs[:k]], [Q for Q, *_ in jobs[k + 1:]]

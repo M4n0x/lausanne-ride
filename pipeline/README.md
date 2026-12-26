@@ -28,6 +28,7 @@ in the repository. No browser may load the game while `ground` or `city` runs: i
 - **Houses after the ground:** their doors stand at the level of the street in front. A façade's shopfront follows the shop's sign, and a sign
   needs a façade to hang on: houses and signs are built twice.
 - **Metro, squares and rail** cut stairs and platforms into the ground and stand in front of façades: after the houses.
+  The metro runs once before the ground as well: the ground follows the bed of the m2, and with the tracks of the last run it lay a run behind.
 - **Subways after stairs, walls and metro** (`subways/build.py`): each of their ends lies at the foot of a stair, of a cut or in a wall.
 - **Shore** (`shore/build.py`: piers, stones, coping, basins) before boats and props; the quays and walls read its `traced.json` directly.
 - **Traffic, wires, props, trees, grass, in this order:** the wires hang on façades and poles, street furniture keeps clear of parked

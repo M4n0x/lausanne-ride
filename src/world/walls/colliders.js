@@ -4,7 +4,7 @@
 // ground rolls over the edge (and drops); drop walls carry a parapet and block from both sides.
 import { parseWalls, WALLS_FILE } from './format.js';
 import { neighbours, outside } from './junction.js';
-import { loadRooms, withOpenings } from '../subways/openings.js';
+import { loadWallRooms, withOpenings } from '../subways/openings.js';
 import { withFront, frontColliders } from '../riponne/parking.js';
 
 export async function registerColliders(world, { assets }) {
@@ -15,7 +15,7 @@ export async function registerColliders(world, { assets }) {
     return { walls: 0 };
   }
   let n = 0, tunnels = 0;
-  for (const w of withFront(withOpenings(walls, await loadRooms(assets)))) {
+  for (const w of withFront(withOpenings(walls, await loadWallRooms(assets)))) {
     if (w.hero) continue;
     if (w.kind === 'front') { n += frontColliders(world); continue; }
     if (w.kind === 'barrel') { // w13: a rideable floor under the hill, solid side walls (physics/collision.js addTunnel)

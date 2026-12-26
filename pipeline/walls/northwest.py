@@ -79,7 +79,11 @@ HAND = {
     'chauderon-ne-cour': [(-712.2, -990.5, 478.8, 491.4), (-711.2, -988.9, 478.6, 491.2), (-709.8, -987.4, 478.5, 490.2), (-708.3, -986.2, 478.5, 490.1), (-708.3, -983.0, 478.4, 490.2),
                           (-709.7, -981.4, 478.3, 490.2), (-709.8, -976.9, 477.8, 490.0), (-705.4, -975.9, 478.2, 490.1)],
     # on under the Pont Chauderon, to where the slope begins
-    'vigie-pont': [(-806.0, -834.5, 475.6, 479.6), (-808.4, -834.4, 474.0, 479.6), (-809.3, -833.8, 472.6, 479.6), (-810.4, -834.2, 472.0, 479.6), (-810.5, -835.9, 471.9, 479.7), (-812.3, -836.5, 471.8, 479.8)],
+    # under the Pont Chauderon the yard on its east side goes on, level, to a wall of 9 m along its west side; the arch of the m1 is open from the west (the survey of 2021 has a slope there)
+    'chauderon-pont': [(-725.28, -954.73, 477.7, 479.7), (-731.46, -956.96, 477.5, 479.7), (-737.88, -957.73, 477.2, 479.8), (-748.09, -959.89, 476.2, 479.9), (-750.84, -960.49, 471.7, 479.9), (-751.63, -958.41, 470.3, 479.9),
+                       (-766.79, -927.95, 470.2, 479.9), (-777.59, -906.5, 470.2, 479.9), (-779.42, -902.94, 470.2, 479.3), (-791.18, -879.74, 470.3, 479.2), (-792.53, -877.06, 470.4, 479.6),
+                       (-805.1, -852.36, 470.4, 479.6), (-804.16, -851.17, 471.4, 479.6), (-806.56, -846.78, 471.4, 479.6)],
+    'vigie-pont': [(-808.4, -834.4, 471.5, 479.6), (-809.3, -833.8, 471.6, 479.6), (-810.4, -834.2, 471.6, 479.6), (-810.5, -835.9, 471.9, 479.7), (-812.3, -836.5, 471.8, 479.8)],
     # the front over the Rue de Genève steps back by 1 m at a corner
     'reservoir': [(-1110.18, -1020.08, 460.41, 462.3), (-1109.91, -1018.99, 459.98, 462.3), (-1110.2, -1017.01, 458.67, 462.3), (-1110.57, -1016.02, 458.34, 462.25), (-1110.58, -1014.02, 456.94, 462.2), (-1110.86, -1012.01, 455.98, 462.2),
                   (-1110.8, -1009.0, 454.3, 462.2), (-1111.45, -1008.6, 454.25, 462.2), (-1111.5, -1003.0, 453.2, 462.2), (-1112.5, -1002.0, 450.5, 462.2), (-1112.5, -998.0, 448.05, 462.2), (-1112.5, -994.0, 447.15, 462.2), (-1112.9, -992.0, 446.75, 462.2)],
@@ -104,7 +108,7 @@ for _a, _b in (('minoteries', 'minoteries-e'), ('reservoir', 'reservoir-s'), ('v
     if _a in FACES and _b in FACES:
         _p, _q = FACES[_a], FACES.pop(_b)
         FACES[_a] = _p + _q if math.dist(_p[-1][:2], _q[0][:2]) < math.dist(_q[-1][:2], _p[0][:2]) else _q + _p
-RAIL = {'clochetons', 'cotes-montbenon', 'vigie', 'vigie-escalier', 'vigie-voie', 'vigie-escalier-o', 'minoteries', 'boston-escalier', 'reservoir', 'couvaloup', 'geneve-nord', 'collonges-cour', 'maupas-rampe-o',
+RAIL = {'clochetons', 'chauderon-pont', 'cotes-montbenon', 'vigie', 'vigie-escalier', 'vigie-voie', 'vigie-escalier-o', 'minoteries', 'boston-escalier', 'reservoir', 'couvaloup', 'geneve-nord', 'collonges-cour', 'maupas-rampe-o',
         'maupas-rampe-e', 'rampe-geneve-o', 'rampe-geneve-e', 'chauderon-escalier-o', 'collonges-escalier'}      # people walk on top: a railing stands on them
 MOVED = {1333223173, 46882059}                  # the mapped lines they replace
 

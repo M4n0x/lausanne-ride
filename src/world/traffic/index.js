@@ -12,7 +12,8 @@
 // Eleven car bodies (cars.js) and three buses (bus.js). Close-up buses (LOD 0/1) sample a drawn texture (bus-texture.js):
 // seams + grime, bumpers, the interior behind the glass. Per vehicle only its matrix and one colour change: the colour
 // carries the paint, the lamps that are lit (STATE_*) and, for buses, the bend of the bellows, wheel angle and steering.
-// API for other layers: busesNear(x, z, r) -> [{ x, z, heading, line, to, stopped, doorsOpen, doors: [{ x, z }] }].
+// API for other layers: busesNear(x, z, r) -> [{ x, z, heading, line, to, stopped, doorsOpen, doors: [{ x, z }] }];
+// carsNear(x, z, r) -> [{ id, x, z, heading, speed, accel }] (the sound of passing cars).
 // Data (public/data/traffic/, ~400 kB) is fetched after `ready`; models are generated procedurally
 // (models.js) across a few frames. Simulation: sim.js (Node-safe). Colliders for parked cars: colliders.js.
 import { buildBayGeometry, createBayTexture } from './bays.js';
@@ -500,6 +501,13 @@ export default {
       return out;
     }
 
+    /** Moving and waiting cars near (x, z), without the buses. */
+    function carsNear(x, z, r = 50) {
+      const out = [];
+      for (const c of sim?.cars ?? []) if (!c.bus && Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) out.push({ id: c.id, x: c.x, z: c.z, heading: c.heading, speed: c.v, accel: c.a });
+      return out;
+    }
+
     /**
      * debug / QA: vehicles side by side at (x, z), facing heading: list = type ids (default: every car body and one bus),
      * opts: lod, colours, bend (rad, between the bus sections), state (STATE_* bits), gap. Returns the places [{ x, z, type }].
@@ -566,6 +574,7 @@ export default {
       stats,
       showroom,
       busesNear,
+      carsNear,
       get sim() { return sim; },
       get meshes() { return [parkedMesh, movingMesh]; },
       get wires() { return wireSet; },

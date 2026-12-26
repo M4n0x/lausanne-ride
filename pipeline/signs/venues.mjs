@@ -13,7 +13,8 @@ import { parseTrees } from '../../src/world/trees/format.js';
 import { Heightfield } from '../../src/core/heightfield.js';
 import { wallProbe } from '../buildings/wall_probe.mjs';
 import { loadBuildings } from './floorlines.mjs';
-import { SEATS, SEAT_R } from '../../src/world/venues/format.js';
+import { SEATS, SEAT_R, THINGS, THING_SIZE } from '../../src/world/venues/format.js';
+import { frame, floor as vaultFloor, inVault } from '../../src/world/roads/vault.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const data = (f) => path.join(ROOT, 'public/data', f);
@@ -65,6 +66,7 @@ export function obstacles({ ways, rings, trees, ground }) {
   }
   for (const t of trees) put(t.x, t.z, t.x, t.z, 3, { tree: t });
   return (x, z, r, { wall = 0.1, relief = 0.4 } = {}) => {
+    if (inVault(x, z)) return inVault(x, z, r) ? null : 'wall of the vault';     // under the Pont Bessières: the street over it is in nobody's way
     for (const it of grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
       if (it.lane && segDist(x, z, it.lane) < it.half + r) return `way ${it.id}`;
       if (it.tree && Math.hypot(x - it.tree.x, z - it.tree.z) < 0.35 + r) return 'tree';
@@ -99,13 +101,16 @@ async function slabs(decks) {
 }
 
 export function layOut(records, { blocked, ground, wall, onDeck }) {
-  const colours = [], out = { seats: [], parasols: [], tents: [], sails: [], awnings: [], fronts: [], lamps: [], planters: [], palms: [], hedges: [], bulbs: [], bars: [], posts: [], venues: [] };
+  const colours = [], out = { seats: [], parasols: [], tents: [], sails: [], awnings: [], fronts: [], lamps: [], planters: [], palms: [], hedges: [], bulbs: [], bars: [], things: [], posts: [], venues: [] };
   const log = [], placed = [];
   const C = (c) => { if (!c) return -1; let i = colours.indexOf(c); if (i < 0) i = colours.push(c) - 1; return i; };
   const pair = (c) => { const [a, b] = (c ?? '').split('/'); return [C(a), C(b)]; };
+  let free = false;        // the slab is part of a model (`free`): the survey has no roof there to ask, the record says where the tables stand
   let deck = 0;            // height of the slab the terrace of this venue stands on (0: the ground)
   const taken = (x, z, r) => {
+    if (inVault(x, z)) return blocked(x, z, r);
     if (!deck) return blocked(x, z, r);
+    if (free) return null;
     return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => onDeck(x + a, z + b, deck)) ? null : 'edge of the slab';
   };
   const put = (id, x, z, r, gap = 0.12) => {
@@ -123,16 +128,23 @@ export function layOut(records, { blocked, ground, wall, onDeck }) {
     const from = Object.fromEntries(Object.keys(out).filter((k) => k !== 'venues').map((k) => [k, out[k].length]));
     const t = v.terrace ?? {}, set = t.set ?? { kind: 'bistro' }, R = SEAT_R[set.kind];
     let mix = 0;
-    deck = t.deck ?? 0;
+    deck = t.deck ?? 0; free = !!(t?.free);
     const up = deck ? [deck] : [];
-    const seat = (x, z, h) => {
-      const p = put(v.id, x, z, R);
-      if (p) out.seats.push([...p, Math.round(h), SEATS.indexOf(set.kind), C(t.mixed ? MIX[mix++ % 5] : set.table), C(t.mixed ? MIX[(mix * 3) % 5] : set.chair), ...up]);
+    const level = (x, z) => r2(inVault(x, z) ? vaultFloor(frame(x, z)[1]) : deck || ground(x, z));
+    const seat = (x, z, h, kind = set.kind, own = []) => {
+      const p = put(v.id, x, z, SEAT_R[kind]);
+      if (p) out.seats.push([...p, Math.round(h), SEATS.indexOf(kind), C(own[0] ?? (t.mixed ? MIX[mix++ % 5] : set.table)), C(own[1] ?? (t.mixed ? MIX[(mix * 3) % 5] : set.chair)), ...(inVault(...p) ? [level(...p)] : up)]);
       return p;
     };
     const face = v.door ? deg(v.door[0] - v.at[0], v.door[1] - v.at[1]) : 0;
     // a parasol's heading: along its row
     const near = (list, i) => { let b = null; list.forEach((q, j) => { if (j !== i) { const d = Math.hypot(q[0] - list[i][0], q[1] - list[i][1]); if (!b || d < b[0]) b = [d, q]; } }); return b ? deg(b[1][0] - list[i][0], b[1][1] - list[i][1]) : face; };
+    for (const [x, z, kind, h, c] of t.things ?? []) {       // (first: the tables make room for them)
+      const [a, b] = THING_SIZE[kind], r = Math.max(a, b), at = [r2(x), r2(z)];
+      const s = Math.sin((h * Math.PI) / 180), k = Math.cos((h * Math.PI) / 180), n = Math.max(1, Math.round(a / b));
+      for (let i = 0; i < n; i++) { const u = a > b ? -a + ((i + 0.5) * 2 * a) / n : 0; placed.push([x + u * k, z + u * s, n > 1 ? b + 0.1 : r]); }
+      out.things.push([at[0], level(...at), at[1], h, THINGS.indexOf(kind), C(c)]);
+    }
     for (const [i, [x, z, size, shape, colour]] of (t.parasols ?? []).entries()) {
       const h = ((near(t.parasols, i) % 90) + 90) % 90;
       const p = seat(x, z, h);
@@ -148,6 +160,7 @@ export function layOut(records, { blocked, ground, wall, onDeck }) {
     for (const [x, z] of t.sails ?? []) { const p = seat(x, z, 0); if (p) out.sails.push([...p, Math.round(near(t.sails, t.sails.findIndex((q) => q[0] === x))), 4.2, C('#f4f2ec')]); }
     const row = (x0, z0, x1, z1, n) => { for (let i = 0; i < n; i++) { const k = n > 1 ? i / (n - 1) : 0.5; seat(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k, deg(x1 - x0, z1 - z0) - 90); } };
     for (const q of t.tables ?? []) row(...q);
+    for (const [x, z, h, kind, ...own] of t.seats ?? []) seat(x, z, h, kind, own);
     for (const [x0, z0, x1, z1, rows, n] of t.rows ?? []) {
       const L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
       for (let k = 0; k < rows; k++) row(x0 + nx * k * 1.9, z0 + nz * k * 1.9, x1 + nx * k * 1.9, z1 + nz * k * 1.9, n);
@@ -156,7 +169,7 @@ export function layOut(records, { blocked, ground, wall, onDeck }) {
     for (const [x, z] of t.palms ?? []) { const p = put(v.id, x, z, 0.4); if (p) out.palms.push([...p, 0]); }
     for (const q of t.hedges ?? []) out.hedges.push(q.map(r2));
     for (const [x, z, h, w] of t.bars ?? []) { const p = put(v.id, x, z, 0.8); if (p) out.bars.push([...p, h, w]); }
-    for (const [x0, z0, x1, z1, up] of t.bulbs ?? []) out.bulbs.push([x0, r2(ground(x0, z0) + up), z0, x1, r2(ground(x1, z1) + up), z1]);
+    for (const [x0, z0, x1, z1, up] of t.bulbs ?? []) out.bulbs.push([x0, r2(level(x0, z0) + up), z0, x1, r2(level(x1, z1) + up), z1]);
 
     for (const { at: [x, z, h], w, posts } of v.signs ?? []) if (posts) for (const u of [-1, 1]) {   // of the sign boards (drawn by the signs layer)
       const a = (h * Math.PI) / 180, d = u * ((w - 0.3) / 2 - 0.1);
@@ -200,7 +213,8 @@ export function table({ checked, sources, venues }) {
 }
 
 async function main() {
-  const records = JSON.parse(fs.readFileSync(path.join(ROOT, 'pipeline/signs/venues.json'), 'utf8')).venues;
+  const own = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, `pipeline/signs/${f}.json`), 'utf8'));
+  const records = [...own('venues').venues, ...own('places').places.filter((v) => v.terrace)];
   const hf = await Heightfield.load();
   const rings = parseFootprints(gz('buildings/footprints.bin.gz'));
   const ground = (x, z) => hf.getHeight(x, z);

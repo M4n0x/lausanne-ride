@@ -81,6 +81,21 @@ export function buildSubway(s, hf) {
         face(kit, [w(a, o0, v0), w(b, o0, v0), w(b, o1, v1), w(a, o1, v1)], n.map((e) => e / g), c, STEEL, [[0, 0], [1, 0], [1, 1], [0, 1]]);
       }
     }
+    if (l.escalator) {                          // its two sides, from landing to landing: a steel skirt, glass, the black belt on top
+      const k = l.n.findIndex(Boolean) * 2, [mid, wide] = l.escalator;
+      for (const e of [-1, 1]) for (const [y0, y1, w, c] of [[-0.1, 0.32, 0.16, [0.55, 0.56, 0.57]], [0.32, 0.9, 0.03, [0.34, 0.4, 0.4]], [0.9, 0.98, 0.1, [0.05, 0.05, 0.05]]]) {
+        const t = mid + e * (wide / 2 + 0.08), V = [[l.y[k] - 0.7, l.y[k + 1]], [l.y[k], l.y[k + 1]], [l.y[k + 2], l.y[k + 3]], [l.y[k + 2] + 0.7, l.y[k + 3]]];
+        for (let i = 0; i < 3; i++) {
+          const [a, ya] = V[i], [b, yb] = V[i + 1], q = l.at((a + b) / 2, 0, {}), U = [[a, y0], [b, y0], [b, y1], [a, y1]];
+          for (const o of [-1, 1]) face(kit, [at(a, t + o * w / 2, ya + y0), at(b, t + o * w / 2, yb + y0), at(b, t + o * w / 2, yb + y1), at(a, t + o * w / 2, ya + y1)], [-q.tz * o, 0, q.tx * o], c, STEEL, U);
+          face(kit, [at(a, t - w / 2, ya + y1), at(b, t - w / 2, yb + y1), at(b, t + w / 2, yb + y1), at(a, t + w / 2, ya + y1)], [0, 1, 0], c, STEEL, U);
+        }
+      }
+    }
+    if (l.lift) {                               // doors in the end wall
+      const v = l.L - 0.03, q = l.at(v, 0, {}), y = l.height(v), n = [-q.tx, 0, -q.tz], U = [[0, 0], [1, 0], [1, 1], [0, 1]], plate = (a, b, y0, y1, d, c) => face(kit, [at(v - d, a, y + y0), at(v - d, b, y + y0), at(v - d, b, y + y1), at(v - d, a, y + y1)], n, c, STEEL, U);
+      plate(-h, h, 0, s.h, -0.01, L.tint); plate(-0.75, 0.75, 0, 2.25, 0, [0.2, 0.21, 0.22]); plate(-0.6, -0.01, 0.02, 2.1, 0.01, [0.62, 0.63, 0.64]); plate(0.01, 0.6, 0.02, 2.1, 0.01, [0.62, 0.63, 0.64]);
+    }
   });
   let run = 0;
   for (const { a, b, nx, nz } of wallsOf(s)) {

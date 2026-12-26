@@ -91,6 +91,7 @@ export default {
     ctx.scene.add(root);
     const last = new THREE.Vector3(Infinity, 0, 0);
     return {
+      seats: v.seats,   // for the sound of cups (audio/street.js)
       update() {
         if (ctx.camera.layers.isEnabled(SHADOW_NEAR_LAYER)) batches[1].mesh.layers.set(SHADOW_NEAR_LAYER);
         const cp = ctx.camera.position;

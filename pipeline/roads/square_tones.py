@@ -37,12 +37,12 @@ def read(raw):
     return out, off
 
 
-def parts(xz, ix):
-    """number of the connected piece per vertex"""
+def parts(xz, ix, alone=False):
+    """number of the connected piece per vertex (alone: as triangulated, not joined with what lies against it)"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     # (the pieces of a square may share an edge without sharing its vertices)
-    _, same = np.unique(np.round(xz * 20).astype(np.int64) @ np.array([1 << 20, 1]), return_inverse=True)
+    _, same = (None, np.arange(len(xz))) if alone else np.unique(np.round(xz * 20).astype(np.int64) @ np.array([1 << 20, 1]), return_inverse=True)
     e = same[np.r_[ix[:, [0, 1]], ix[:, [1, 2]]].astype(np.int64)]
     return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(same.max() + 1,) * 2), directed=False)[1][same]
 
@@ -53,14 +53,16 @@ def per_vertex(xz, ix, table=None):
     if not len(ix):
         return out
     table = table if table is not None else json.load(open(TABLE))['slabs']
-    lab, tri = parts(xz, ix), xz[ix]
+    lab, one, tri = parts(xz, ix), parts(xz, ix, True), xz[ix]
     a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
     side = lambda p, q, r: (q[:, 0] - p[:, 0]) * (r[1] - p[:, 1]) - (q[:, 1] - p[:, 1]) * (r[0] - p[:, 0])  # noqa: E731
-    for x, z, *rgb in sorted(table, key=lambda r: r[5]):   # (a small one that has grown together with a large one takes its colour)
+    # (a small one that has grown together with a large one takes its colour; last those with a seventh number, 1: only that piece, measured by hand)
+    for x, z, *rgb in sorted(table, key=lambda r: (len(r), r[5])):
         s = np.stack([side(a, b, (x, z)), side(b, c, (x, z)), side(c, a, (x, z))])
         hit = np.flatnonzero((s >= -1e-6).all(0) | (s <= 1e-6).all(0))
         if len(hit):
-            out[lab == lab[ix[hit[0], 0]]] = np.clip(np.round(np.array(rgb[:3]) * 255), 1, 255)
+            of = one if len(rgb) > 4 else lab
+            out[of == of[ix[hit[0], 0]]] = np.clip(np.round(np.array(rgb[:3]) * 255), 1, 255)
     return out
 
 
@@ -108,7 +110,7 @@ if __name__ == '__main__':
     ap.add_argument('--put', action='store_true')
     a = ap.parse_args()
     if not a.put:
-        rows = measure(a.photo)
+        rows = measure(a.photo) + [r for r in json.load(open(TABLE))['slabs'] if len(r) > 6]
         with open(TABLE, 'w') as f:
             f.write('{"source": "SWISSIMAGE 10 cm, swisstopo; a point on the square (x, z), its albedo (linear r, g, b), m2",\n "slabs": [\n'
                     + ',\n'.join('  ' + json.dumps(r) for r in rows) + '\n]}\n')

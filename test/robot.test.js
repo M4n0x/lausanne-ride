@@ -7,7 +7,7 @@ import { buildGraph, dijkstra, routeFromEdges, densify, wayRoute } from '../src/
 import { createFollower } from '../src/robot/controller.js';
 import { createCoveragePlanner, clearNearestNode } from '../src/robot/planners.js';
 import { runMission } from '../src/robot/mission.js';
-import { clusterProblems, ownerFor } from '../src/robot/problems.js';
+import { clusterProblems, markKnown, ownerFor } from '../src/robot/problems.js';
 import { createRng } from '../src/robot/rng.js';
 
 const BOUNDS = { xMin: -500, xMax: 500, zMin: -500, zMax: 500 };
@@ -225,4 +225,27 @@ test('planners: a street at the foot of a terrace wall is no start for a bike on
   const g = buildGraph({ version: 1, ways: [way(60, [1, 2], [0, 0, 0, -120]), way(61, [3, 4], [-30, 0, -30, -120])] }, { heightfield: hf, world, bounds: BOUNDS });
   assert.equal(g.nodes[clearNearestNode(g, world, -12, 0, 403.5)].x, -30);
   assert.equal(g.nodes[clearNearestNode(g, world, -2, 0, 400)].x, 0);
+});
+
+test('controller: on steps it turns on the landing and touches neither side (w19)', () => {
+  const { hf, world } = flatWorld();
+  // a flight 1.8 m wide that turns by 90 degrees on a landing: walls 0.9 m on either side of its line
+  const pts = [0, 0, 0, -8, 9, -8], h = 0.9, o = { yMin: 399, yMax: 402, kind: 'wall', id: 'side' };
+  for (const [ax, az, bx, bz] of [[-h, 1, -h, -8 - h], [-h, -8 - h, 10, -8 - h], [h, 1, h, -8 + h], [h, -8 + h, 10, -8 + h]]) world.addWall(ax, az, bx, bz, o);
+  const g = buildGraph({ version: 1, ways: [way(30, [30, 31], pts, { kind: 'steps', steps: true, width: 1.8 })] }, { heightfield: hf, world, bounds: BOUNDS });
+  for (const dir of [1, -1]) {
+    const f = createFollower(densify(wayRoute(g, 0, dir), 2), { isSteps: (w) => g.ways[w]?.steps });
+    const s = createBikeState(dir > 0 ? { x: 0, z: 0, heading: 0 } : { x: 9, z: -8, heading: -Math.PI / 2 }, world);
+    let t = 0;
+    while (!f.done && t < 30) { stepBike(s, f.update(s, STEP), STEP, world); t += STEP; }
+    assert.ok(f.done, `it gets round the corner (direction ${dir}), stands at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
+    assert.equal(s.hits, 0, `and touches nothing (direction ${dir})`);
+  }
+});
+
+test('problems: a stop at a known wall across a way is no work, one on another way or further on is (w19)', () => {
+  const p = (x, way, cat = 'wall-on-way') => ({ cat, x, z: 0, y: 400, heading: 0, run: 'roads', route: `r${x}`, onWay: true, hard: true, way: { id: way, kind: 'service' }, blocker: { type: 'collider', kind: 'wall', id: 'w', x, z: 0 } });
+  const c = markKnown(clusterProblems([p(0, 1), p(20, 1), p(40, 2), p(60, 1, 'water')]), [{ at: [1, 0], way: 1, why: 'wall' }, { at: [40, 0], way: 1, why: 'wall' }, { at: [60, 0], way: 1, why: 'wall' }]);
+  assert.deepEqual(c.filter((q) => q.known).map((q) => q.x), [0]);
+  assert.deepEqual(c.filter((q) => q.actionable).map((q) => q.x).sort((a, b) => a - b), [20, 40, 60]);
 });

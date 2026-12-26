@@ -12,6 +12,7 @@
 // ways, steps, the short through-tunnels (w13), the subways that are built (w19). Not ridden: other tunnels / indoor ways, elevators, corridors,
 // railway platforms, bus-stop areas. Squares (area=true) are crossed by straight "area" edges between
 // the ways that touch them; dead ends within LINK_DIST of another way get an off-road "link" edge.
+import { CLOSED_WAYS } from '../world/props/parks.js';
 
 export const SKIP_KINDS = new Set(['elevator', 'corridor', 'bus_stop', 'platform']);
 export const LINK_DIST = 12;
@@ -143,6 +144,7 @@ export function buildGraph(roads, opts = {}) {
     if (SKIP_KINDS.has(w.kind)) { skipped.kind++; continue; }
     if (w.tunnel && !throughTunnel(w)) { skipped.tunnel++; continue; }
     if (w.indoor) { skipped.indoor++; continue; }
+    if (CLOSED_WAYS.has(w.id)) continue;
     if (w.area) { areaWays.push(w); continue; }
     const n = w.pts.length / 2;
     let run = [];

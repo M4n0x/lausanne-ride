@@ -112,7 +112,48 @@ for (const t of Object.keys(tables)) { MODELS[`table-${t}`] = tables[t]; MODELS[
 
 export function buildModel(name, hi) { const k = kit(hi); MODELS[name](k); return k.done(); }
 
-/** Fronts, awnings, lamps, bulbs: { solid, glow } merged geometries in world space around (ox, oz). */
+const WOOD = '#6f5f4d', PLANK = '#85735d';
+/** Single pieces: (box, cylinder, colour, kit, frame); front (where the guests are) = forward (-z) */
+const THINGS = {
+  counter: (b, c, col) => {
+    for (let i = 0; i < 12; i++) b(i % 3 ? WOOD : PLANK, 0.27, 1.02, 0.04, -1.51 + i * 0.275, 0.52, -0.3);
+    b(DARK, 3.3, 1.0, 0.03, 0, 0.5, 0.3); for (const x of [-1.63, 1.63]) b(WOOD, 0.04, 1.02, 0.6, x, 0.52, 0);
+    b(col, 3.5, 0.05, 0.76, 0, 1.06, 0); b('#c9ccce', 0.1, 0.34, 0.1, -0.6, 1.25, 0); b('#c9ccce', 0.5, 0.05, 0.06, -0.6, 1.42, 0);     // beer tap
+    for (const [x, hex] of [[0.5, '#3d6b3a'], [0.66, '#7a4a22'], [0.82, '#c9d3cf'], [1.2, '#a8342b']]) c(hex, 0.04, 0.045, 0.28, x, 1.22, 0.1, 8);
+  },
+  billiard: (b, c, col) => {
+    b(col, 2.24, 0.03, 1.12, 0, 0.8, 0);
+    for (const s of [-1, 1]) { b(WOOD, 2.5, 0.12, 0.13, 0, 0.79, s * 0.62); b(WOOD, 0.13, 0.12, 1.12, s * 1.185, 0.79, 0); for (const f of [-1, 1]) b(DARK, 0.13, 0.75, 0.13, s * 1.0, 0.37, f * 0.48); }
+    b(DARK, 2.1, 0.16, 1.0, 0, 0.67, 0);
+    for (const [x, z, hex] of [[0.5, 0.1, '#d7a52c'], [0.58, 0.05, '#a8342b'], [0.58, 0.15, '#2f4f8a'], [-0.6, -0.2, '#f2efe6']]) b(hex, 0.05, 0.05, 0.05, x, 0.84, z);
+  },
+  football: (b, c, col) => {
+    b(col, 1.4, 0.28, 0.03, 0, 0.76, -0.36); b(col, 1.4, 0.28, 0.03, 0, 0.76, 0.36); for (const s of [-1, 1]) { b(col, 0.03, 0.28, 0.72, s * 0.7, 0.76, 0); for (const f of [-1, 1]) b(DARK, 0.07, 0.64, 0.07, s * 0.62, 0.32, f * 0.3); }
+    b('#3f7a45', 1.36, 0.02, 0.7, 0, 0.7, 0);
+    for (let i = 0; i < 8; i++) { const x = -0.56 + i * 0.16, s = i % 2 ? 1 : -1; b('#c9ccce', 0.016, 0.016, 1.2, x, 0.84, s * 0.12); b(DARK, 0.035, 0.035, 0.12, x, 0.84, s * 0.72); for (const z of [-0.2, 0, 0.2]) b(i % 4 < 2 ? '#a8342b' : '#2f4f8a', 0.03, 0.12, 0.035, x, 0.79, z); }
+  },
+  cask: (b, c, col) => { c(col, 0.3, 0.26, 0.45, 0, 0.225, 0); c(col, 0.26, 0.3, 0.45, 0, 0.675, 0); for (const [y, r] of [[0.1, 0.285], [0.38, 0.305], [0.55, 0.305], [0.82, 0.28]]) c(DARK, r, r, 0.05, 0, y, 0); },
+  hut: (b, c, col, k, m) => {      // a bar built onto the end wall of a house (its back is that wall): plank front with a wide hatch and its counter, staff door, flat tiled roof
+    const H = 2.02;
+    for (const x of [-2.8, 1.72, 2.8]) b(WOOD, 0.1, H, 2.3, x, H / 2, 0);
+    b('#b9b0a0', 5.6, H, 0.06, 0, H / 2, 1.12);
+    for (let i = 0; i < 16; i++) b(i % 3 ? WOOD : PLANK, 0.275, 1.0, 0.05, -2.61 + i * 0.28, 0.5, -1.1);
+    b(WOOD, 5.7, 0.26, 0.06, 0, 1.92, -1.1); b(PLANK, 4.5, 0.06, 0.5, -0.54, 1.05, -1.15);
+    b(PLANK, 0.92, 1.8, 0.05, 2.26, 0.9, -1.09); b('#c9ccce', 0.03, 0.14, 0.05, 1.92, 0.98, -1.14);
+    b(col, 5.9, 0.1, 2.62, 0, H + 0.09, -0.12); b(DARK, 5.9, 0.07, 0.09, 0, H + 0.03, -1.46);                                                 // roof, gutter
+    b(DARK, 4.4, 0.04, 2.1, -0.54, 0.03, 0); for (const y of [1.3, 1.68]) b(PLANK, 4.2, 0.04, 0.26, -0.54, y, 0.96);
+    for (let i = 0; i < 18; i++) c(['#3d6b3a', '#7a4a22', '#c9d3cf', '#a8342b', '#d7a52c'][i % 5], 0.04, 0.045, 0.26, -2.5 + i * 0.23, i % 2 ? 1.45 : 1.83, 0.94, 7);
+    b('#d9dadb', 0.7, 0.85, 0.55, 1.2, 0.45, 0.75);                                                                                          // fridge
+    for (const x of [-1.6, 0.4]) { b('#c9ccce', 0.1, 0.34, 0.1, x, 1.25, -1.05); b('#c9ccce', 0.4, 0.05, 0.06, x, 1.42, -1.05); }             // taps
+    b('#22262a', 1.0, 0.6, 0.03, -2.1, 0.55, -1.14);                                                                                         // slate with the menu
+  },
+  basin: (b, c, col, k, m) => {      // round stone rim, water in it
+    const pts = [[0.82, 0.02], [0.82, 0.34], [1.05, 0.34], [1.05, 0]].map(([x, y]) => new THREE.Vector2(x, y));
+    k.add(new THREE.LatheGeometry(pts, 24), col, m); k.add(new THREE.CylinderGeometry(0.83, 0.83, 0.02, 24).translate(0, 0.2, 0), '#2b3a38', m); c(col, 0.07, 0.1, 0.42, 0, 0.21, 0, 10);
+  },
+};
+
+/** Fronts, awnings, lamps, bulbs, single things: { solid, glow } merged geometries in world space around (ox, oz). */
 export function buildFixed(v, ox, oz) {
   const k = kit(true), g = kit(true);
   const col = (i) => (i < 0 ? '#ffffff' : v.colours[i]);
@@ -150,12 +191,13 @@ export function buildFixed(v, ox, oz) {
     for (let i = 0; i < n; i++) {
       const a = new THREE.Vector3(...P(i / n)), b = new THREE.Vector3(...P((i + 1) / n)), d = b.clone().sub(a), len = d.length();
       k.add(new THREE.CylinderGeometry(0.008, 0.008, len, 3, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(...a.add(b).multiplyScalar(0.5).toArray()), DARK);
-      g.add(new THREE.IcosahedronGeometry(0.055, 1).translate(...new THREE.Vector3(...P((i + 0.5) / n)).toArray()), '#ffd893');
+      g.add(new THREE.OctahedronGeometry(0.058, 1).translate(...new THREE.Vector3(...P((i + 0.5) / n)).toArray()), '#ffd893');
     }
   }
+  for (const t of v.things) THINGS[t.kind]((hex, w, h, d, x, y, z) => on(k, frame(t))(hex, w, h, d, x, y, z), (hex, a, b, h, x, y, z, n = 14) => k.add(new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), hex, frame(t)), col(t.c), k, frame(t));
   const any = (list) => list.length > 0;
   return {
-    solid: any(v.fronts) || any(v.awnings) || any(v.lamps) || any(v.bulbs) ? k.done() : null,
+    solid: any(v.fronts) || any(v.awnings) || any(v.lamps) || any(v.bulbs) || any(v.things) ? k.done() : null,
     glow: any(v.lamps) || any(v.bulbs) || v.awnings.some((a) => a.bulbs) ? g.done() : null,
   };
 }

@@ -193,7 +193,7 @@ function goals() {
   const out = [];
   data.entrances.forEach((e, i) => {
     if (!e.lines.includes('m2') || e.kind === 'station') return;
-    const F = frameOf(e), d = { door: 1.0, edicule: 0.9, lift: (e.size?.[1] ?? 0) / 2 + 0.8, totem: 1.2, shelter: 0 }[e.kind];
+    const F = frameOf(e), d = { door: 1.0, edicule: 0.9, lift: (e.size?.[1] ?? 0) / 2 + 0.8, totem: 1.2, shelter: 0, below: 0 }[e.kind];
     const [x, z] = F.at(0, d);
     out.push({ id: `${e.name} ${e.kind} #${i}`, x, z, y: e.kind === 'totem' ? NaN : e.y, r: 1.0 });
   });

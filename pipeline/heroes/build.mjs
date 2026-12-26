@@ -55,7 +55,7 @@ const parapets = redo ? [] : JSON.parse(fs.readFileSync(found, 'utf8'));
 if (redo) {
   const roadPts = roads.ways.map((w) => w.pts);
   const props = read('public/data/props/props.json');
-  const propsWalls = [...props.walls, ...props.fences].map((w) => w.slice(1).map((v) => v * props.unit));
+  const propsWalls = [...props.walls, ...props.fences.slice(0, props.fences.length - (props.guards ?? 0))].map((w) => w.slice(1).map((v) => v * props.unit));
   const geomOf = (e) => e.geometry.flatMap((g) => { const p = wgs84ToLocal(g.lat, g.lon); return [p.x, p.z]; });
   const osmWalls = osm.elements.filter((e) => e.type === 'way' && /^(wall|retaining_wall)$/.test(e.tags?.barrier ?? '') && e.geometry).map(geomOf);
   const parTris = await lod2Triangles(25, -1210, 180, -850);

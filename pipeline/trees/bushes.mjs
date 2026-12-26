@@ -42,7 +42,7 @@ for (const h of [...parseHedges(gz('grass/hedges.bin.gz')), ...parsePlants(gz('g
 const tb = gz('trees/trees.bin.gz');
 for (const t of parseTrees(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.length))) if (t.height < 5) small.add(t.x, t.z, t.x, t.z, 3, t);
 const docks = json('docks/docks.json').docks;
-const byHand = [...json('pipeline/cover/gardens.json', root).gardens.map((g) => g.area.flat()), ...json('pipeline/cover/theatre.json', root).pieces.map((p) => p.p.flat())];
+const byHand = [...json('pipeline/cover/gardens.json', root).gardens.map((g) => g.area.flat()), ...['theatre', 'cite'].flatMap((f) => json(`pipeline/cover/${f}.json`, root).pieces.map((p) => p.p.flat()))];
 
 // what the roads layer draws there: streets, pavements, paths and squares (pipeline/grass/paved.mjs)
 const paved = fs.readFileSync(new URL('data-raw/grass/paved.bin', root)), on = (x, z) => paved[Math.floor((z + 1500) * 2) * 5000 + Math.floor((x + 1250) * 2)];

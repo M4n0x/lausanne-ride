@@ -1,7 +1,7 @@
 // Triangle-soup builder for the hero-palud models (Node-safe: plain arrays, no three.js).
 // One part per material (B.use('stone') …). Every vertex carries a linear RGB albedo, a UV in metres, a normal and
 // (stone part) a masonry pattern code read by the stone shader (index.js): 0 dressed/smooth, 1 fine ashlar (molasse),
-// 2 rusticated base (deep V joints), 3 ashlar (sandstone, long blocks), 4 vermiculated/rough rustication.
+// 2 rusticated base (deep V joints), 3 ashlar (sandstone, long blocks), 4 vermiculated/rough rustication, 4.25 small rough blocks (rubble).
 // Geometry is placed in a building frame: u along the façade, y up (absolute metres), c outward (towards the street).
 import earcut from 'earcut';
 
@@ -304,6 +304,7 @@ export const GLYPHS = {
   F: [[0, 0, 0, 1], [0, 1, 0.6, 1], [0, 0.5, 0.5, 0.5]],
   G: [[0.65, 0.85, 0.5, 1], [0.5, 1, 0.15, 1], [0.15, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.15, 0], [0.15, 0, 0.5, 0], [0.5, 0, 0.65, 0.15], [0.65, 0.15, 0.65, 0.45], [0.65, 0.45, 0.38, 0.45]],
   X: [[0, 0, 0.65, 1], [0, 1, 0.65, 0]],
+  Y: [[0, 1, 0.35, 0.48], [0.7, 1, 0.35, 0.48], [0.35, 0.48, 0.35, 0]],
   '-': [[0.1, 0.45, 0.4, 0.45]],
   '·': [[0.1, 0.45, 0.2, 0.45]],
   ' ': [],

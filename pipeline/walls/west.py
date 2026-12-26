@@ -73,13 +73,9 @@ WALLS = {
     # The path behind the hedge over the lower end of a garage ramp, 3 m: a slope across the path without it
     'ouest434_-1492': [
         (-436.35, -1493.35, 531.0, 532.8), (-435.3, -1493.3, 529.95, 533.0), (-434.3, -1492.95, 529.95, 533.0), (-433.4, -1492.35, 530.0, 533.0), (-432.35, -1491.3, 530.0, 533.0), (-431.3, -1490.4, 530.05, 533.0)],
-    # Gare: the yard's wall over the street, on both sides of the western subway's mouth (its opening: pipeline/subways)
-    'gare-ouest-mur': [
-        (-447.3, -244.6, 437.4, 446.4), (-444.0, -243.5, 437.4, 446.4), (-441.5, -242.5, 437.4, 446.4), (-438.0, -241.2, 437.4, 446.4),
-        (-434.5, -240.3, 437.4, 446.4)],
 }
 RAIL = {'boston-echallens', 'terreaux-rue', 'terreaux-cour', 'terreaux-rampe', 'chauderon-front'}      # a railing stands on them
-CONCRETE = {'boston-parc', 'boston-echallens', 'terreaux-rue', 'terreaux-cour', 'terreaux-rampe', 'chauderon-front', 'chauderon-halle', 'chauderon-rampe', 'gare-ouest-mur'}
+CONCRETE = {'boston-parc', 'boston-echallens', 'terreaux-rue', 'terreaux-cour', 'terreaux-rampe', 'chauderon-front', 'chauderon-halle', 'chauderon-rampe'}
 MOVED = {330090655, 46890999, 47365627, 47365628}                  # the mapped lines they replace
 
 

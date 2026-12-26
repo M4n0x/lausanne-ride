@@ -1,5 +1,5 @@
 // The arch of the Avenue d'Ouchy: a floor to ride on from wall to wall, its walls, the deck over it (w19). Node-safe. Owner: underpass.
-import { at, floor, ceiling, west, east, north, covers, WEST, EAST, LANE, SOUTH, SHELTER, WALK, walkY, DECK_TO, FACE, WING } from './plan.js';
+import { at, floor, ceiling, west, east, north, covers, WEST, EAST, LANE, SOUTH, SHELTER, WALK, walkY, DECK_TO, FACE, WING, SOUTH_EAST } from './plan.js';
 
 const LANES = 16;           // strips of floor side by side
 const ROWS = [-3, 0, 4, 8, 12, 16, 20, 24, 28, 31.5, 34, 37, 40, 43];
@@ -27,7 +27,7 @@ export async function registerColliders(world) {
   wall([[17.7, FACE], [17.7, 0.9]], 439, 447.2);
   const e = (i, d) => east(i) - d, { from, to, deep } = SHELTER;                                            // glass and bench of the shelter
   wall([[e(from, deep), from], [e(from, 0), from]], 439, 443.1); wall([[e(from, 0.55), from], [e(to, 0.55), to]], 439, 441.3);
-  wall([[SOUTH.from, 0], [SOUTH.to, 0]], 446, 448.3); wall([[9.2, north(9.2) - 0.15], [DECK_TO, north(DECK_TO) - 0.15]], 446.3, 449.4);    // both railings
+  wall([[SOUTH.from, 0], [SOUTH.to, 0], ...SOUTH_EAST.slice(1).map(([a, o]) => [a, o + 0.2])], 446, 448.3); wall([[9.2, north(9.2) - 0.15], [DECK_TO, north(DECK_TO) - 0.15]], 446.3, 449.4);    // both railings
   const run = (P, w) => world.addDeck(P.map(([a, i, y]) => { const [x, z] = at(a, i); return { x, z, y }; }), w, { id: 'underpass:deck', kind: 'deck', walls: false });
   run([[16, 4.4, 446.52], [42.8, 4.4, 446.52]], 8.4);
   run([[9.4, north(9.4) - WALK / 2, walkY(9.4)], [DECK_TO, north(DECK_TO) - WALK / 2, walkY(DECK_TO)]], WALK);

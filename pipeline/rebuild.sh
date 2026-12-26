@@ -20,6 +20,7 @@ ground() {
   run mask0 $PY pipeline/water/build_mask.py && run quays0 $PY pipeline/water/build_quays.py
   run roads0 $PY pipeline/roads/build_roads.py
   run stairs $PY -W ignore pipeline/stairs/build.py   # open flights: ground, walls and paving are cut along them
+  run metro0 $PY pipeline/metro/build.py               # the ground follows the m2's bed: measured levels must be in the tracks before it is made
   for n in 1 2; do            # walls read the ground of the last bake and the ground reads the walls: twice
     say "ground $n"
     run walls$n $PY pipeline/walls/build.py; run heroes$n node pipeline/heroes/build.mjs   # (its parapets give way to the walls)
@@ -42,6 +43,7 @@ shells() { # houses with doors at street level, roofs, colliders
 }
 
 city() {
+  run coverbase node pipeline/cover/install.mjs --base   # what is lawn and what is paved: a house door opens on to paved ground where it can
   for n in 1 2; do            # shopfronts follow the signs, signs hang on the houses: twice
     say "buildings $n"; shells; run signs$n $PY -I pipeline/signs/build.py
   done
@@ -58,12 +60,13 @@ city() {
   run traffic $PY -I pipeline/traffic/build_traffic.py && run wires $PY -I pipeline/traffic/build_wires.py
   run docks0 node pipeline/docks/build.mjs --spawns-only   # (props keep clear of the bikes, and the bikes of the props)
   run venues node pipeline/signs/venues.mjs                # terraces of the known cafés: props and guests follow them
-  run cover node pipeline/cover/install.mjs   # the measured outlines of lawns, beds, gravel ...
+  run cover node pipeline/cover/install.mjs   # the measured outlines of lawns, beds, gravel ..., and the paths to the house doors (on the trees and hedges of the last run)
   run paved0 node pipeline/grass/paved.mjs && run grass0 $PY pipeline/grass/build_mask.py   # props keep clear of the hedges, and the hedges of the fences (below)
   run props $PY pipeline/props/build.py
   run green $PY pipeline/trees/green.py && run trees node pipeline/trees/build.mjs
   run paved node pipeline/grass/paved.mjs && run grass $PY pipeline/grass/build_mask.py   # no blade of grass on a street
   run bushes node pipeline/trees/bushes.mjs    # after trees and hedges: they keep clear of both
+  run guards node pipeline/props/guards.mjs    # railings along every edge over a drop that has none yet (after all that stands on the ground, before the people)
   run validate node pipeline/traffic/validate.mjs & run docks node pipeline/docks/build.mjs --spawns-only & wait
   say "people"
   node pipeline/people/obstacles.mjs > data-raw/people/obstacles.json 2> "$LOG/obstacles.log" || { echo "FAILED obstacles"; echo obstacles >> "$LOG/failed"; }

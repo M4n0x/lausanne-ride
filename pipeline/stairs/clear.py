@@ -60,7 +60,7 @@ def clear(d):
         P = np.array(w['p'], float).reshape(-1, 4); keep = None
         if (w.get('nt') or w['k'] in ('bank', 'drop')) and any(np.hypot(P[:, 0] - o['x'], P[:, 1] - o['z']).min() < 9 for o in wells()):
             cut += 1; gone.append([n, w.get('m', 0)]); continue      # guards and banks round the crater the survey makes of it
-        if w['k'] not in ('portal', 'barrel') and len(P) > 1:
+        if w['k'] not in ('portal', 'barrel') and not w.get('o') and len(P) > 1:      # (`o` ends in the air over the flight: walls/build.py OPEN_BELOW)
             L = LineString(P[:, :2]); hit = [pits[i] for i in tree.query(L) if pits[i].intersection(L).length > 0.02] + [q for q in hand if found(w) and q.intersection(L).length > 0.02]
             if hit:
                 left = L.difference(unary_union(hit)); S = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]; keep = []

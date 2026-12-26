@@ -28,6 +28,7 @@ import { at as archAt, HOLES as ARCH_HOLES } from '../underpass/plan.js';
 import { HOLES as PARKING_HOLES } from '../riponne/parking.js';
 import { uploadLayers, uploadTexture } from '../../core/upload.js';
 import { pieces } from '../roads/edges.js';
+import { unpackWalls, WALLS_FILE } from '../walls/format.js';
 import { slice } from '../../core/slice.js';
 export const GROUND_DEFAULTS = {
   nearStart: 70, nearEnd: 120, // m — near-field fade (detail, lift, bump)
@@ -801,7 +802,7 @@ export function groundUniforms(THREE, opts = {}) {
 export async function loadGroundHoles(assets, uniforms) {
   // w12: through-barrel holes (walls/walls.json.gz, k = 'barrel': p = x, z, floor, ceiling per point)
   try {
-    const wj = await assets.loadJSON('walls/walls.json.gz');
+    const wj = unpackWalls(await assets.loadJSON(WALLS_FILE));
     let n = 0;
     for (const w of wj?.walls ?? []) {
       if (w.k !== 'barrel') continue;

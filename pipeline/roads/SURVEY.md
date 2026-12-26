@@ -158,3 +158,9 @@ paint was still there in 2025 (brighter than the asphalt beside it). Every accep
   paint, in others the street is too narrow, too steep or a footway too near: bays there are drawn but stay empty.
 - Not drawn: painted child signs, some hatching in the middle of streets, slabs at the other bus stops, lines of private car parks, the height
   of raised crossings and "keep right" posts (no source shows them).
+
+## Car parks read by hand (`lots.json`, `lots.py`)
+
+The rule that finds bays along streets does not see car parks. `lots.json` has their rows, read off the aerial photo of 2023: `p0`, `p1` the open side, `q0` the back of `p0`, `n` bays, `k` how they are painted
+(`box` three sides, `line` a frame, `dots` a mark at each corner, `ticks`, `none`, `moto`), `share` 0 = no car. `lots.py` lays them into `street_survey.json` (`bays`, `stalls`, `arrows`) in place of what
+lay there and may run again at any time; then `markings.py`, `build_traffic.py`, `validate.mjs`. `lots.py --check` lists car parks of 20 places and more without a bay.

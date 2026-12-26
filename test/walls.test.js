@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { parseWalls, THICK } from '../src/world/walls/format.js';
+import { parseWalls, THICK, unpackWalls, WALLS_FILE } from '../src/world/walls/format.js';
 import { buildWallArrays, stepped } from '../src/world/walls/index.js';
 import { registerColliders } from '../src/world/walls/colliders.js';
 import { Heightfield } from '../src/core/heightfield.js';
@@ -17,7 +17,7 @@ const walls = parseWalls(json);
 
 test('walls: data parses, heights sane, small', async () => {
   assert.ok(walls.length > 500, `${walls.length} walls`);
-  assert.ok(fs.statSync(data('walls/walls.json.gz')).size < 200_000);   // (w19: 3000 walls, 1000 of them measured point by point)
+  assert.ok(fs.statSync(data(WALLS_FILE)).size < 150_000);   // (what the game loads; w19: 3600 walls, 1000 of them measured point by point)
   const hf = await Heightfield.load();
   for (const w of walls) for (const p of w.pts) {
     assert.ok(p.yt > p.yb + 0.5 && p.yt - p.yb < 26.6, `wall height ${p.yt - p.yb}`);
@@ -661,4 +661,13 @@ test('walls: the ground beside them keeps its level from one rebuild to the next
   const hf = await Heightfield.load(), raw = JSON.parse(zlib.gunzipSync(fs.readFileSync(data('walls/walls.json.gz')))).walls;
   for (const [x, z, y] of [[-725, -995, 491.2], [-721, -991, 491.1], [-231, -745, 492.3], [-231, -751, 492.3], [-237, -751, 492.3], [-186.4, -1293.4, 538.2]]) assert.ok(Math.abs(hf.getHeight(x, z) - y) < 0.6, `(${x}, ${z}) at ${hf.getHeight(x, z).toFixed(2)}, measured ${y}`);
   assert.ok(raw.filter((w) => Array.isArray(w.r)).length > 20, 'railings on a part of a wall are noted by metres along it');
+});
+
+test('walls: the packed file the game loads holds the walls of the pipeline, to the last digit', () => {
+  const packed = JSON.parse(zlib.gunzipSync(fs.readFileSync(data(WALLS_FILE)))), back = unpackWalls(packed);
+  assert.ok(packed.cols && !packed.walls[0].p, 'packed');
+  assert.equal(back.walls.length, json.walls.length);
+  json.walls.forEach((w, i) => { assert.equal(back.walls[i].id, w.id); assert.deepEqual(back.walls[i].p, w.p, `wall ${w.id}`); });
+  assert.deepEqual(parseWalls(packed), parseWalls(json));
+  assert.equal(unpackWalls(json), json, 'an unpacked list stays as it is');
 });

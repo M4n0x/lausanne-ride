@@ -8,7 +8,7 @@ import { at, WEST, EAST, KERB_WEST, KERB_EAST, KERB_LANE, PAINT, PAD, AVENUE } f
 const back = (P) => [...P].reverse();
 export const ASPHALT = [...KERB_WEST, [12.1, 39.5], [20.8, 43.6], ...back(KERB_LANE), [51.4, 43.3], [51.4, 38.7], [48.9, 38.5], [34.5, 31.25], ...back(KERB_EAST), [36.5, 3.6], [24.8, 1.6], [5.5, -1.5]];
 export const PAVEMENTS = [
-  [...KERB_WEST, [9.5, 41], ...back(WEST.slice(0, -1)), [5.5, 1.6]],
+  [...KERB_WEST, [9.5, 41], ...back(WEST.slice(0, -1)), [9, 0.92], [5.5, 0.9]],
   [...KERB_EAST, ...back(EAST), [41.1, 0.2], [37.7, 1.2]],
   [...KERB_LANE, [23.9, 45.2], [27, 44], [28.7, 40.2], [39.8, 41.8], [51, 44.5]]];
 

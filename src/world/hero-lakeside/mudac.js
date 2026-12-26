@@ -10,9 +10,10 @@ import { hex, mix, rnd, localFrame } from './kit.js';
 const C = {
   wall: hex('#bdb9af'), wallLow: hex('#b6b2a8'), soffit: hex('#8f8c85'), glass: hex('#7e898c'), glassLow: hex('#3c423f'), frame: hex('#2a2d2f'),
   letter: hex('#c6c2b8'), letterSide: hex('#85827b'), roof: hex('#b4b2ac'), pv: hex('#1e252e'), slot: hex('#1d1e1f'),
+  side: hex('#96938b'), step: hex('#8d8a84'), riser: hex('#77746e'), rail: hex('#5b5650'), lock: hex('#a9a9a6'),
 };
 export const MUDAC = {
-  A: 43, B: 44.1, h: 15.6, foot: 7.2,   // (foot: down to the sunken garden in the north-east, 6.8 m under the forecourt)
+  A: 43, B: 44.1, h: 15.6, foot: 7.2,   // (foot: down to the sunken garden in the north-east, 6.6 m under the forecourt)
   recess: 1.2, deep: 3.4,
   // per face, u from its first corner: slit's upper edge, its lower edge (0 = the forecourt), metres above it
   faces: {
@@ -22,6 +23,31 @@ export const MUDAC = {
     west: { up: [[0, 8.95], [22, 3.6], [44.1, 7]], low: [[0, 7.3], [22, 2.2], [44.1, 5.6]] },
   },
 };
+// The sunken garden (w19, report 87), measured on the laser points of 2025 and the photo of 2023: u metres west of the garden's east edge
+// line, v metres south along it. Its walls and lawn are ground (pipeline/terrain/tops_places.json `mudac-g`); here is what stands in it: the
+// stair along the east wall, four flights of ten steps that widen towards the top, and the railing of upright bars round the edge. The stair's
+// head is behind a gate with a lock (photo "Mudac & Photo Elysée-03"): nobody rides or walks down.
+export const GARDEN = {
+  o: [-744.2, -509.0], d: [-0.3219, 0.9468], floor: 440.5, top: 447.12,
+  edge: 0.45, south: 22.38, west: 20.0,        // face of the east wall, face of the south wall, where the cube closes it
+  rail: 1.13, flights: [8.6, 12.3, 16.0, 19.7], run: 2.4, steps: 10,
+  outer: (v) => 1.05 + (v - 8.6) * 0.1256,     // outer edge of the stair
+  glass: 442.9,                                // the storey of glass at the level of the garden
+};
+export const gardenAt = (u, v) => { const G = GARDEN; return [G.o[0] - G.d[1] * u + G.d[0] * v, G.o[1] + G.d[0] * u + G.d[1] * v]; };
+/** Height of the stair's treads at v (the line over their edges). */
+export function stairAt(v) {
+  const G = GARDEN, rise = (G.top - G.floor) / G.flights.length;
+  let y = G.floor;
+  for (const s of G.flights) y += rise * Math.min(1, Math.max(0, (v - s) / G.run));
+  return y;
+}
+/** The railing's three runs, each a list of [x, z, height of the ground under it]: east edge, south edge with the gate, outer side of the stair. */
+export function gardenRails() {
+  const G = GARDEN, R = (u, v, y) => [...gardenAt(u, v), y], end = G.south + 0.08, v0 = G.flights[0];
+  const knots = [v0, ...G.flights.flatMap((s) => [s, s + G.run]), G.south].filter((v, i, a) => !i || v > a[i - 1]);
+  return [[R(0.25, -0.75, G.top), R(0.25, end, G.top)], [R(0.25, end, G.top), R(G.west, end, G.top)], knots.map((v) => R(G.outer(v) - 0.1, v, stairAt(v) + 0.15))];
+}
 const at = (pl, u) => { for (let i = 0; i + 1 < pl.length; i++) if (u <= pl[i + 1][0] + 1e-9) { const [a, ya] = pl[i], [b, yb] = pl[i + 1]; return ya + ((yb - ya) * (u - a)) / (b - a); } return pl[pl.length - 1][1]; };
 
 // raised letters as strokes on a 1 × 1.4 grid
@@ -43,6 +69,7 @@ export function buildMudac(kit, site, lod) {
     const { up, low } = M.faces[name], L = f.len, um = up[1][0];
     const cuts = new Set([0, L, um, ...low.map((p) => Math.min(L, p[0]))]);
     if (near) for (let u = 2.7; u < L - 1; u += 2.7) cuts.add(u);
+    for (const u of [L - GLASS.east, GLASS.north]) cuts.add(u);
     const us = [...cuts].sort((a, b) => a - b);
     const mat = 'marble', N = f.n;
     const strip = (u0, u1, y0a, y0b, y1a, y1b, col) => kit.quad(mat, f.P(u0, y0a), f.P(u1, y0b), f.P(u1, y1b), f.P(u0, y1a), col, N);
@@ -57,7 +84,8 @@ export function buildMudac(kit, site, lod) {
       // the formwork panels differ a little in tone
       const tone = (k, c) => (near ? mix(c, C.soffit, rnd(Math.round(u0 * 7), k, name.length) * 0.16) : c);
       if (near) { const ym = 10.4; strip(u0, u1, U0, U1, ym, ym, tone(1, C.wall)); strip(u0, u1, ym, ym, M.h, M.h, tone(2, C.wall)); } else strip(u0, u1, U0, U1, M.h, M.h, C.wall);
-      strip(u0, u1, -M.foot, -M.foot, L0, L1, tone(3, C.wallLow));
+      const yb = storey(name, (u0 + u1) / 2, L) ? GARDEN.glass - g : -M.foot;
+      strip(u0, u1, yb, yb, L0, L1, tone(3, C.wallLow));
       const [b0, d0] = back(u0), [b1, d1] = back(u1);
       kit.quad(mat, f.P(u0, U0), f.P(u1, U1), f.P(b1, U1, -d1), f.P(b0, U0, -d0), C.soffit, [0, -1, 0]);
       kit.quad(mat, f.P(u0, L0), f.P(u1, L1), f.P(b1, L1, -d1), f.P(b0, L0, -d0), C.wallLow, [0, 1, 0]);
@@ -67,9 +95,10 @@ export function buildMudac(kit, site, lod) {
     }
     if (near) for (let u = 0; u <= L + 0.01; u += L / Math.round(L / 1.45)) { // mullions
       const [b, d] = back(u);
-      f.box('metal', b - 0.035, b + 0.035, at(low, u), at(up, u), -d - 0.02, -d + 0.1, C.frame, false, false);
+      f.box('metal', b - 0.035, b + 0.035, at(low, u), at(up, u), -d - 0.02, -d + 0.1, C.frame, false, false, false);
     }
   }
+  garden(kit, F, g, near);
   // sign on the south face by the corner: raised letters in the wall's own concrete
   if (near) {
     const f = F.south, d = 0.16;
@@ -103,8 +132,72 @@ export function buildMudac(kit, site, lod) {
   kit.uvConst = null;
 }
 
+// the storey of glass: the whole east face above the garden, round the corner on the north face (how far: not seen on any photo)
+const GLASS = { east: 18.2, north: 4.0 };
+const storey = (name, u, L) => (name === 'east' && u > L - GLASS.east) || (name === 'north' && u < GLASS.north);
+
+function garden(kit, F, g, near) {
+  const G = GARDEN, up = [0, 1, 0], y0 = G.floor - 0.25 - g, y1 = G.glass - g, d = 0.3;
+  for (const [f, a, b] of [[F.east, F.east.len - GLASS.east, F.east.len], [F.north, 0, GLASS.north]]) {
+    const e0 = f === F.north ? d : 0, e1 = f === F.east ? d : 0;       // the panes meet at the corner
+    kit.quad('glass', f.P(a + e0, y0, -d), f.P(b - e1, y0, -d), f.P(b - e1, y1, -d), f.P(a + e0, y1, -d), C.glassLow, f.n);
+    kit.quad('marble', f.P(a, y1), f.P(b, y1), f.P(b - e1, y1, -d), f.P(a + e0, y1, -d), C.soffit, [0, -1, 0]);
+    if (near) for (let u = a + e0; u < b - e1 + 0.01; u += (b - a - d) / Math.round((b - a) / 1.45)) f.box('metal', u - 0.03, u + 0.03, y0, y1, -d - 0.02, -d + 0.08, C.frame, false, false, false);
+  }
+  { const f = F.north; kit.quad('marble', f.P(GLASS.north, y0), f.P(GLASS.north, y0, -d), f.P(GLASS.north, y1, -d), f.P(GLASS.north, y1), C.wallLow, [-f.t[0], 0, -f.t[2]]); }
+  // the stair: treads and risers, and the low wall along its outer side
+  const P = (u, v, y) => { const p = gardenAt(u, v); return [p[0], y, p[1]]; }, down = [-G.d[0], 0, -G.d[1]], west = [-G.d[1], 0, G.d[0]], east = [G.d[1], 0, -G.d[0]];
+  const n = near ? G.steps : 1, rise = (G.top - G.floor) / G.flights.length / n, run = G.run / n, IN = 0.22, in0 = G.edge - 0.1, inn = (v) => Math.max(in0, G.outer(v) - IN);
+  let y = G.floor;
+  const tread = (a, b, h) => kit.quad('marble', P(in0, a, h), P(inn(a), a, h), P(inn(b), b, h), P(in0, b, h), C.step, up);
+  G.flights.forEach((s, k) => {
+    for (let i = 0; i < n; i++) {
+      const v = s + i * run, h = y + rise;
+      kit.quad('marble', P(in0, v, y - 0.05), P(inn(v), v, y - 0.05), P(inn(v), v, h), P(in0, v, h), C.riser, down);
+      if (i < n - 1) tread(v, v + run, h);
+      y = h;
+    }
+    tread(s + G.run - run, G.flights[k + 1] ?? G.south + 0.05, y);
+  });
+  const K = [...G.flights.flatMap((s) => [s, s + G.run]), G.south];
+  for (let i = 0; i + 1 < K.length; i++) {
+    const a = K[i], b = K[i + 1], ha = Math.min(stairAt(a) + 0.15, G.top), hb = Math.min(stairAt(b) + 0.15, G.top), o = G.outer, lo = G.floor - 0.3;
+    if (b - a < 0.01) continue;
+    kit.quad('marble', P(o(a), a, lo), P(o(b), b, lo), P(o(b), b, hb), P(o(a), a, ha), C.side, west);
+    kit.quad('marble', P(inn(a), a, ha - 0.4), P(inn(b), b, hb - 0.4), P(inn(b), b, hb), P(inn(a), a, ha), C.wallLow, east);
+    kit.quad('marble', P(inn(a), a, ha), P(o(a), a, ha), P(o(b), b, hb), P(inn(b), b, hb), C.wall, up);
+    if (!i) kit.quad('marble', P(inn(a), a, lo), P(o(a), a, lo), P(o(a), a, ha), P(inn(a), a, ha), C.wallLow, down);
+  }
+  // the railing: flat upright bars under a slim rail
+  for (const line of gardenRails()) for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az, ha] = line[i], [bx, bz, hb] = line[i + 1], l = Math.hypot(bx - ax, bz - az), t = [(bx - ax) / l, (bz - az) / l], q = [-t[1], t[0]];
+    const at3 = (s, w, dy) => [ax + t[0] * s + q[0] * w, ha + ((hb - ha) * s) / l + dy, az + t[1] * s + q[1] * w];
+    const bar = (s0, s1, w0, w1, lo, hi) => {                          // six faces less the two ends that nobody sees
+      const c = [[s0, w0], [s1, w0], [s1, w1], [s0, w1]], N = [[-q[0], 0, -q[1]], [t[0], 0, t[1]], [q[0], 0, q[1]], [-t[0], 0, -t[1]]];
+      for (let j = 0; j < 4; j++) { const [a, b] = [c[j], c[(j + 1) % 4]]; kit.quad('metal', at3(...a, lo), at3(...b, lo), at3(...b, hi), at3(...a, hi), C.rail, N[j]); }
+      if (s1 - s0 > 0.5) for (const [h, m] of [[lo, [0, -1, 0]], [hi, up]]) kit.quad('metal', at3(s0, w0, h), at3(s1, w0, h), at3(s1, w1, h), at3(s0, w1, h), C.rail, m);
+    };
+    bar(0, l, -0.025, 0.025, G.rail - 0.035, G.rail);
+    const m = Math.max(1, Math.round(l / (near ? 0.125 : 1.0)));
+    for (let j = 0; j < m; j++) {                                       // each bar as two crossed blades, 12 × 40 mm (the material shows both sides)
+      const c = ((j + 0.5) * l) / m, lo = -0.02, hi = G.rail - 0.035;
+      kit.quad('metal', at3(c - 0.006, 0, lo), at3(c + 0.006, 0, lo), at3(c + 0.006, 0, hi), at3(c - 0.006, 0, hi), C.rail, [q[0], 0, q[1]]);
+      kit.quad('metal', at3(c, -0.02, lo), at3(c, 0.02, lo), at3(c, 0.02, hi), at3(c, -0.02, hi), C.rail, [t[0], 0, t[1]]);
+    }
+  }
+  if (near) {                                                          // the gate at the stair's head: its two posts and the box of its lock
+    const e = G.south + 0.08, Q = (u) => gardenAt(u, e), y2 = G.top + G.rail;
+    for (const u of [G.edge + 0.1, G.outer(G.south) - 0.12]) kit.beam('metal', Q(u - 0.03), Q(u + 0.03), 0.06, G.top - 0.02, y2 + 0.02, C.rail, false);
+    kit.beam('metal', Q(G.outer(G.south) - 0.45), Q(G.outer(G.south) - 0.2), 0.12, y2 - 0.42, y2 - 0.06, C.lock, false);
+  }
+}
+
 /** The cube is one solid block (the recess under the slit is not rideable). */
 export function mudacColliders(site) {
   const LF = localFrame(site.frame.ox, site.frame.oz, site.frame.deg), M = MUDAC;
-  return [{ id: 'cube', ring: [[0, 0], [M.A, 0], [M.A, M.B], [0, M.B]].flatMap(([a, b]) => LF.W(a, b)), yMin: site.g - M.foot, yMax: site.g + M.h }];
+  const rails = gardenRails().slice(0, 2).map(([a, b], i) => {         // (the railing round the garden, its gate closed)
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), q = [(-(b[1] - a[1]) / l) * 0.05, ((b[0] - a[0]) / l) * 0.05];
+    return { id: `rail${i}`, ring: [a[0] - q[0], a[1] - q[1], b[0] - q[0], b[1] - q[1], b[0] + q[0], b[1] + q[1], a[0] + q[0], a[1] + q[1]], yMin: GARDEN.top - 0.5, yMax: GARDEN.top + GARDEN.rail };
+  });
+  return [{ id: 'cube', ring: [[0, 0], [M.A, 0], [M.A, M.B], [0, M.B]].flatMap(([a, b]) => LF.W(a, b)), yMin: site.g - M.foot, yMax: site.g + M.h }, ...rails];
 }

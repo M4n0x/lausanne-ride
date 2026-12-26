@@ -88,7 +88,7 @@ function indexWalls(walls) {
         w: n, ax, az, dx, dz, L, mx: ax + dx / 2, mz: az + dz / 2, nx: (-dz / L) * w.side, nz: (dx / L) * w.side, a, b,
         first: k === 0, last: k + 2 === P.length, e0: along[k], e1: along[P.length - 1] - along[k + 1],
         f0: mouth ? w.y0 ?? a.yb + 0.6 : a.yb + BURIED, f1: mouth ? w.y0 ?? b.yb + 0.6 : b.yb + BURIED, t0: a.yt - lift, t1: b.yt - lift,
-        back: mouth ? REACH : Math.min(a.back, b.back), drop: w.kind === 'drop', mouth, low: !!w.flush && a.yt - a.yb < LOW_ABUTMENT + BURIED,
+        back: mouth ? REACH : Math.min(a.back, b.back), drop: w.kind === 'drop', room: !!w.room, mouth, low: !!w.flush && a.yt - a.yb < LOW_ABUTMENT + BURIED,
         over: mouth && w.open && w.y0 != null ? Math.min(w.y0 + w.open[1] + 0.1, a.yt - lift) : -Infinity,
       };
       const id = segs.push(s) - 1;
@@ -167,7 +167,7 @@ function cellLines({ cols, rows, res, x0, z0 }, segs, inTunnel) {
       const thru = !((s.first && t0 === 0) || (s.last && t1 === 1)) || len >= MIN_INSIDE;
       const o = same ?? { a, b, c, len: 0, thru: false, cover: [], s };
       const u0 = o.a * m0z - o.b * m0x, u1 = o.a * m1z - o.b * m1x; // along the line: where a wall stands on it
-      o.len += len; o.thru ||= thru; const c0 = [u0, lerp(s.a.yb, s.b.yb, t0), lerp(s.a.yt, s.b.yt, t0)], c1 = [u1, lerp(s.a.yb, s.b.yb, t1), lerp(s.a.yt, s.b.yt, t1)];
+      o.len += len; o.thru ||= thru; const yb = (t) => (s.room ? -1e4 : lerp(s.a.yb, s.b.yb, t)), c0 = [u0, yb(t0), lerp(s.a.yt, s.b.yt, t0)], c1 = [u1, yb(t1), lerp(s.a.yt, s.b.yt, t1)];
       o.cover.push(u0 < u1 ? [...c0, ...c1] : [...c1, ...c0]); // [u, base, top] at both ends
       if (!same) l.push(o);
     }

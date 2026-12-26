@@ -1,16 +1,21 @@
 #!/usr/bin/env node
 // The measured ground cover (cover.bin.gz, trace.py) into the game, and what other steps need of it:
 //   node pipeline/cover/install.mjs
-//     public/data/terrain/cover.bin.gz     the outlines, with those drawn by hand on top (theatre.json, drives.json, painted.json, riponne.json, drawn.mjs) and those of the gardens on garages (tops.json)
+//     public/data/terrain/cover.bin.gz     the outlines, with those drawn by hand on top (theatre.json, quai.json, drives.json, painted.json, riponne.json, simplon.json, rhodanie.json, drawn.mjs) and those of the gardens on garages (tops.json)
 //     data-raw/grass/cover.bin             the class of every half metre (5000 x 6000 bytes, row 0 = north), for pipeline/grass/build_mask.py
 import fs from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { parseCover } from '../../src/world/terrain/cover.js';
+import { Heightfield } from '../../src/core/heightfield.js';
+import { parseDetails } from '../../src/world/buildings/details.js';
+import { parseHedges } from '../../src/world/grass/format.js';
+import { parseTrees } from '../../src/world/trees/format.js';
 import { drawOver } from './drawn.mjs';
+import { doorPaths, pathPieces } from './paths.mjs';
 
 const root = new URL('../../', import.meta.url), W = 5000, H = 6000;
 const read = (name) => fs.readFileSync(new URL(name, import.meta.url));
-const flat = drawOver(gunzipSync(read('cover.bin.gz')), [...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'drives.json', 'painted.json', 'riponne.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
+let flat = drawOver(gunzipSync(read('cover.bin.gz')), [...tramBed(), ...tracks(), ...['tops.json', 'theatre.json', 'cite.json', 'quai.json', 'drives.json', 'painted.json', 'riponne.json', 'simplon.json', 'rhodanie.json'].flatMap((f) => JSON.parse(read(f)).pieces)]);
 /** Straight running tracks (terrain/pitches.json, narrower than a ring: ground-shader.js RING_HALF): no lawn on them. */
 function tracks() {
   return JSON.parse(fs.readFileSync(new URL('public/data/terrain/pitches.json', root))).pitches.filter((p) => p.m === 4 && p.w < 12).map(({ c, a, l, w }) => {
@@ -30,8 +35,7 @@ function tramBed() {
   }
   return out;
 }
-const packed = gzipSync(flat, { level: 9 });
-const cover = parseCover(flat);
+let cover = parseCover(flat);
 
 /** Even-odd rows: calls put(cell, x cells from..to) for the half metre cells whose middle lies inside the piece. */
 export function rows(rings, put) {
@@ -47,9 +51,38 @@ export function rows(rings, put) {
   }
 }
 
+async function surroundings() {
+  const file = (n) => { const b = gunzipSync(fs.readFileSync(new URL(`public/data/${n}`, root))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+  const D = parseDetails(file('buildings/details.bin.gz')), doors = [], houses = new Uint8Array(W * H), blocks = [];
+  for (let i = 0; i < D.n; i++) if (D.kind[i] === 3) doors.push({ x: D.x[i], z: D.z[i], h: D.h[i], b: D.building[i] });
+  const f = new DataView(file('buildings/footprints.bin.gz'));
+  for (let k = f.getUint32(4, true), o = 8; k > 0; k--) {
+    const n = f.getUint32(o + 12, true), ring = new Float32Array(f.buffer, o + 16, 2 * n);
+    rows([ring], (j, a, b) => { if (b >= a) houses.fill(1, j * W + a, j * W + b + 1); });
+    o += 16 + 8 * n;
+  }
+  for (const { k, p } of JSON.parse(new TextDecoder().decode(file('walls/walls.json.gz'))).walls) if (k !== 'barrel') for (let i = 0; i + 7 < p.length; i += 4) blocks.push([p[i], p[i + 1], p[i + 4], p[i + 5], 0.2]);
+  for (const t of parseTrees(file('trees/trees.bin.gz'))) blocks.push([t.x, t.z, t.x, t.z, 0.3]);
+  for (const h of parseHedges(file('grass/hedges.bin.gz'))) blocks.push([h.x0, h.z0, h.x1, h.z1, h.width / 2]);
+  const ways = JSON.parse(fs.readFileSync(new URL('public/data/roads/roads.json', root))).ways.filter((w) => !w.tunnel && !w.bridge && !w.indoor)
+    .flatMap(({ pts }) => { const out = []; for (let i = 0; i + 3 < pts.length; i += 2) { const n = Math.ceil(Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]) / 2) || 1; for (let q = 0; q < n; q++) out.push([pts[i] + (pts[i + 2] - pts[i]) * q / n, pts[i + 1] + (pts[i + 3] - pts[i + 1]) * q / n]); } return out; });
+  const hf = await Heightfield.load();
+  return { doors, houses, blocks, ways, height: (x, z) => hf.getHeight(x, z) };
+}
+
 const cells = new Uint8Array(W * H);
-for (const pieces of cover.tiles.values()) for (const p of pieces) rows(p.rings, (j, a, b) => { if (b >= a) cells.fill(p.kind, j * W + a, j * W + b + 1); });
+const raster = () => { cells.fill(0); for (const pieces of cover.tiles.values()) for (const p of pieces) rows(p.rings, (j, a, b) => { if (b >= a) cells.fill(p.kind, j * W + a, j * W + b + 1); }); };
+raster();
 fs.mkdirSync(new URL('data-raw/grass/', root), { recursive: true });
+fs.writeFileSync(new URL('data-raw/grass/cover_base.bin', root), cells);
+if (process.argv.includes('--base')) process.exit(0);
+{ // ways to the house doors (paths.mjs), on the houses, walls, trees and hedges as they are now
+  const { doors, ...around } = await surroundings(), { paths, none, why, soft } = doorPaths({ doors, cells, ...around });
+  flat = drawOver(flat, pathPieces(paths, doors)); cover = parseCover(flat); raster();
+  fs.writeFileSync(new URL('public/data/terrain/doorpaths.json.gz', root), gzipSync(JSON.stringify({ version: 1, paths: paths.map(({ p, half }) => [half, ...p.flat()]) }), { level: 9 }));      // [half width, x, z, x, z …], for the tests
+  console.log(`house doors on soft ground: ${soft}; paths ${paths.length} (${Math.round(paths.reduce((s, q) => s + q.length, 0))} m), without a way ${none.length} ${JSON.stringify(why)}`);
+}
+const packed = gzipSync(flat, { level: 9 });
 fs.writeFileSync(new URL('data-raw/grass/cover.bin', root), cells);
 fs.writeFileSync(new URL('public/data/terrain/cover.bin.gz', root), packed);
 const ha = new Float64Array(7);

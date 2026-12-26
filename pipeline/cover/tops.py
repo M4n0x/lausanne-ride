@@ -76,7 +76,11 @@ def shapes(m, w, least):
 
 # Drawn on the photo where parasols, tables and planters break up what lies under them: (class, colour, outline), the first one is all of the area
 BY_HAND = {'p1044': [('grass', (70, 108, 58), None),       # terrace of a hotel: artificial lawn in the west, pale slabs in the east
-                     ('paving', (199, 192, 181), [[-244.6, -577], [-201.2, -577], [-201.2, -559.9], [-244.6, -561.4]])]}
+                     ('paving', (199, 192, 181), [[-244.6, -577], [-201.2, -577], [-201.2, -559.9], [-244.6, -561.4]])],
+           # the sunken garden of mudac / Photo Elysée: lawn, a way of small pavers along the wall, the stair and the glass (photo of 2023; what lies in the cube's shade: a photo from the edge)
+           'mudac-g': [('grass', (99, 115, 72), None), ('paving', (163, 158, 147), [[-745.9, -505.4], [-745.3, -507.2], [-782.7, -519.9], [-783.4, -517.9], [-764.6, -511.5]]),
+                       ('paving', (163, 158, 147), [[-745.9, -505.5], [-748.3, -506.3], [-754.6, -492.6], [-756.0, -489.4], [-751.8, -487.9]]),
+                       ('paving', (163, 158, 147), [[-762.8, -511.0], [-764.7, -511.7], [-770.7, -494.4], [-768.7, -493.7]])]}
 
 
 def trace():

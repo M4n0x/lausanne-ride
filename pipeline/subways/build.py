@@ -138,7 +138,7 @@ def main():
                 y += [round(s[k], 2), round(q[2], 3)]
                 if k + 1 < len(R):
                     n.append(st.get(str(q[3]), 0) if R[k + 1][3] == q[3] + 1 else 0)
-            rec['lines'].append(dict(p=[round(v, 2) for q in R for v in q[:2]], w=w, y=y, **({'n': n} if any(n) else {}), ends=[ends.get('a', 0), ends.get('b', 0)]))
+            rec['lines'].append(dict(p=[round(v, 2) for q in R for v in q[:2]], w=w, y=y, **({'n': n} if any(n) else {}), ends=[ends.get('a', 0), ends.get('b', 0)], **{k: L[k] for k in ('escalator', 'lift') if k in L}))
             for e, k0, k1 in (('a', 0, 1), ('b', len(R) - 1, len(R) - 2)): # the floor may climb or fall behind a mouth, and the hole's top with it
                 h = next((h for h in rec['holes'] if ends.get(e) and h[:2] == [round(v, 2) for v in R[k0][:2]] and len(h) == 9), None)
                 if h:

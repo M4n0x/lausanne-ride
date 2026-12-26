@@ -2,12 +2,18 @@
 // PARK[kind] = { s: [width x, height, depth z] of the model at scale 1, far: m, big: casts into every shadow cascade,
 //   flat: lies on the slope of the ground, c: colliders in model metres: [x, z, r, h] a round thing, [x0, z0, x1, z1, h] a block }
 const box = (w, d, h) => [-w / 2, -d / 2, w / 2, d / 2, h];
+/** Courtyards behind a locked gate (OSM ways): no route and no walk leads in (pipeline/people/build.py, src/robot/graph.js).
+ *  342162505: the yard of the Gymnase de la Cité (Mercerie) beside the Escaliers des Grandes-Roches; 342162508: the 3 m of path that lead to its gate only. */
+export const CLOSED_WAYS = new Set([342162505, 342162508]);
 export const PARK = {
   chessBoard: { s: [3.15, 0.02, 3.15], far: 160, flat: true, c: [] },
   chessSet: { s: [3.15, 0.7, 3.15], far: 130, c: [box(3, 3, 0.5)] },
   pingPong: { s: [2.74, 0.9, 1.53], far: 220, c: [box(2.74, 1.53, 0.9)] },
   picnicTable: { s: [1.9, 0.76, 1.6], far: 160, c: [box(1.9, 1.5, 0.76)] },
   boulesFrame: { s: [10.3, 0.12, 3.45], far: 160, flat: true, c: [] },
+  // the closed courtyard of the school beside the Escaliers des Grandes-Roches (w19, report 80)
+  yardGate: { s: [2.3, 1.8, 0.12], far: 220, c: [box(2.4, 0.12, 1.8)] },
+  yardWall: { s: [1, 0.85, 0.35], far: 220, c: [box(1, 0.35, 0.85)] },
   seatWall: { s: [2.4, 0.46, 0.6], far: 240, c: [box(2.4, 0.6, 0.46)] },
   roundSeat: { s: [1.5, 0.58, 1.5], far: 260, c: [[0, 0, 0.75, 0.58]] },
   corolla: { s: [5.24, 3.2, 5.24], far: 420, big: true, c: [[0, 0, 0.9, 1.6]] },
@@ -32,12 +38,12 @@ export const PARK = {
   bookBooth: { s: [0.95, 2.35, 0.95], far: 220, c: [box(0.95, 0.95, 2.3)] },
   flowerClock: { s: [4.4, 0.35, 4.4], far: 260, flat: true, c: [] },
   // ---- sculptures: one of a kind, except the plain ones at the end
-  generalOnHorse: { s: [3.6, 4.35, 1.4], far: 500, big: true, c: [box(3.7, 1.5, 4)] },
-  archerAndSon: { s: [2.7, 6, 2.2], far: 600, big: true, c: [box(2.8, 2.4, 5)] },
+  generalOnHorse: { s: [3.5, 4.53, 1.3], far: 500, big: true, c: [box(3.5, 1.3, 4)] },
+  archerAndSon: { s: [3.35, 6.67, 3.35], far: 600, big: true, c: [box(3.35, 3.35, 5)] }, // (Guillaume Tell; he stands alone)
   seatedScholar: { s: [2.4, 4.35, 2.2], far: 450, big: true, c: [box(2.6, 2.4, 4)] },
   standingStatesman: { s: [2, 4.85, 1.7], far: 450, big: true, c: [box(2.1, 1.9, 4)] },
   majorMonument: { s: [4.6, 6, 1.7], far: 450, big: true, c: [box(4.6, 1.7, 3)] },
-  gratefulWoman: { s: [0.9, 2.55, 0.9], far: 320, c: [box(0.9, 0.9, 2.4)] },
+  gratefulWoman: { s: [0.86, 3.06, 0.86], far: 380, c: [box(0.9, 0.9, 2.9)] },
   ladyOnDrum: { s: [2.5, 3.4, 2.5], far: 380, big: true, c: [[0, 0, 1.25, 3]] },
   lionOnBlock: { s: [1.5, 3.2, 4.6], far: 400, big: true, c: [box(1.5, 4.6, 3)] },
   kneelingBather: { s: [0.8, 2, 0.9], far: 260, c: [box(0.8, 0.9, 1.9)] },

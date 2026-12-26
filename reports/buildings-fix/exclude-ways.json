@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "Ways the robot should skip: indoor (OSM level=*, under LOD2 roofs), conveyors inside buildings, underground (layer=-1) garage ramps / passages. Buildings are not opened for these.",
+ "note": "Ways the robot should skip: indoor (OSM level=*, under LOD2 roofs), conveyors inside buildings, underground (layer=-1) garage ramps / passages. Buildings are not opened for these. `places`: spots where something real stands across a way (wall, chain, bench) or the way ends at a door: the rest of the way is ridden, a stop there is counted as known.",
  "ways": [
   {
    "id": 956209884,
@@ -396,6 +396,106 @@
    "id": 375289927,
    "building": 893,
    "why": "gallery on the first floor of the Rotillon, not drawn: the wall on the ground is solid [w15 passages]"
+  },
+  {
+   "id": 1086906102,
+   "why": "door from the open ramp into the station Délices (corridor under the ground) [w19 stuck]"
+  },
+  {
+   "id": 1086372822,
+   "why": "door from the open ramp into the station Délices (corridor under the ground) [w19 stuck]"
+  },
+  {
+   "id": 653899523,
+   "why": "passage under the terrace (tunnel=building_passage), not built: the flight behind it ends at a dark wall [w19 stuck]"
+  },
+  {
+   "id": 1154848150,
+   "why": "end of the passage under the terrace (653899523), not built [w19 stuck]"
+  },
+  {
+   "id": 977422046,
+   "why": "escalator (conveying=forward) [w19 stuck]"
+  },
+  {
+   "id": 977422051,
+   "why": "escalator (conveying=forward) [w19 stuck]"
+  },
+  {
+   "id": 637107278,
+   "building": 1812,
+   "why": "steps inside the house (laser: under its roof all the way) [w19 stuck]"
+  },
+  {
+   "id": 69720414,
+   "building": 893,
+   "why": "drive into the garage under the house (maxheight=2, parking entrance) [w19 stuck]"
+  }
+ ],
+ "places": [
+  {
+   "at": [
+    608.8,
+    -1238.9
+   ],
+   "way": 36846935,
+   "why": "wall of 1.2 m between two levels of the car park across the drive (laser 2025: 576.5 and 575.2 m) [w19 stuck]"
+  },
+  {
+   "at": [
+    402.4,
+    -900.9
+   ],
+   "way": 304120824,
+   "why": "wall of 3.8 m across the path beside the stairs (laser 2025: 531.8 and 528.0 m) [w19 stuck]"
+  },
+  {
+   "at": [
+    271.1,
+    256.7
+   ],
+   "way": 44838412,
+   "why": "wall of 3.3 m across the drive (laser 2025: 425.1 and 428.4 m) [w19 stuck]"
+  },
+  {
+   "at": [
+    1171.2,
+    -158.0
+   ],
+   "way": 1223205808,
+   "why": "wall of 3.4 m where the private path meets the street (laser 2025: 482.4 and 485.8 m) [w19 stuck]"
+  },
+  {
+   "at": [
+    493.6,
+    -721.4
+   ],
+   "way": 46788218,
+   "why": "long bench across the end of the street, over its stairs (laser 2025) [w19 stuck]"
+  },
+  {
+   "at": [
+    -13.4,
+    -193.6
+   ],
+   "way": 46785014,
+   "why": "chain across the private drive (map: barrier=chain) [w19 stuck]"
+  },
+  {
+   "at": [
+    -475.9,
+    510.9
+   ],
+   "way": 688002505,
+   "why": "the ramp goes on under house 2450; the house is closed in the game [w19 stuck]"
+  },
+  {
+   "at": [
+    -447.1,
+    188.3
+   ],
+   "way": 47985639,
+   "why": "dead end of 3 m on the wall of the ramp to Délices [w19 stuck]"
   }
  ]
 }

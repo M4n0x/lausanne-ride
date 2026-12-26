@@ -7,8 +7,9 @@ import { pbrMaps } from '../../core/pbr.js';
 import { run, slice } from '../../core/slice.js';
 import { SHADOW_NEAR_LAYER } from '../sky/math.js';
 import { castFirst, nearSunLine, orderCells } from '../sky/casters.js';
-import { SHORE_FILE, stones } from './layout.js';
+import { SHORE_FILE, splashes, stones } from './layout.js';
 import { MATS, buildAll, blockGeometry } from './geometry.js';
+import { RUN, TILE, grooveTexture } from './olympic.js';
 import { poolMaterial, jetMesh, poolTick } from '../water/pool.js';
 
 const PBR = { // set, tile (m), mean albedo (linear): the vertex colour is the real albedo
@@ -27,6 +28,11 @@ function materials(ctx) {
     const m = name === 'water' ? poolMaterial(ctx, { depth: 0.2 }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: { paint: 0.45, pave: 0.85 }[name] ?? 0.88, metalness: 0 });
     m.name = `shore:${name}`;
     if (name === 'pave' || name === 'water') { m.polygonOffset = true; m.polygonOffsetFactor = -6; m.polygonOffsetUnits = -6; }
+    if (name === 'flute' || name === 'curtain') {       // grooves of the Olympic Museum's fountain; the water runs down the second one
+      const t = grooveTexture(name === 'curtain'), tex = (data, srgb) => { const x = new THREE.DataTexture(data, t.size, t.size); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(1 / TILE, 1 / TILE); x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.anisotropy = 8; if (srgb) x.colorSpace = THREE.SRGBColorSpace; x.needsUpdate = true; return x; };
+      m.map = tex(t.map, true); m.normalMap = tex(t.normal, false);
+      m.roughness = name === 'curtain' ? 0.35 : 0.88;
+    }
     const p = PBR[name];
     if (p) pbrMaps(ctx, m, p.set, {
       repeat: [1 / p.tile, 1 / p.tile], slots: name === 'water' ? ['map'] : ['map', 'normalMap'],
@@ -70,9 +76,11 @@ export default {
     scene.add(root);
     let alive = true, started = false, mats = null, block = null;
     const items = [], stats = { groups: {}, blocks: 0, triangles: 0 };
+    let water = null;
 
     async function build() {
       const data = await ctx.assets.loadJSON(SHORE_FILE);
+      water = splashes(data);
       await slice();
       if (!alive) return;
       const ground = (x, z) => hf.getHeight(x, z);
@@ -80,7 +88,7 @@ export default {
       const groups = [];
       await run((function* () { for (const g of buildAll(data, ground)) { if (g) groups.push(g); yield; } })());
       if (!alive) return;
-      for (const { name, kit } of groups) {
+      for (const { name, kit, at, from = 0, reach } of groups) {
         for (const mat of MATS) {
           const p = kit.parts[mat];
           if (!p.pos.length) continue;
@@ -93,13 +101,13 @@ export default {
           mesh.matrixAutoUpdate = false;
           mesh.layers.set(SHADOW_NEAR_LAYER);
           root.add(mesh);
-          items.push({ mesh, reach: name.startsWith('fountain') ? 350 : REACH, cast: mat !== 'water' && mat !== 'pave' });
+          items.push({ mesh, at, from, reach: reach ?? (name.startsWith('fountain') ? 350 : REACH), cast: mat !== 'water' && mat !== 'pave' });
         }
         if (kit.jets?.length) {
           const mesh = jetMesh(ctx, kit.jets);
           mesh.layers.set(SHADOW_NEAR_LAYER);
           root.add(mesh);
-          items.push({ mesh, reach: 420, cast: false });
+          items.push({ mesh, at, from, reach: reach ?? 420, cast: false });
         }
         stats.groups[name] = Math.round(kit.triangles);
         stats.triangles += Math.round(kit.triangles);
@@ -174,13 +182,15 @@ export default {
 
     return {
       object3D: root, stats,
+      get fountains() { return water; },   // for the sound (audio/street.js)
       update() {
         poolTick(ctx.time);
         const c = ctx.camera.position;
         const on = !!ctx.quality?.shadows;
-        for (const { mesh, reach, cast } of items) {
-          const s = mesh.geometry.boundingSphere, d = Math.hypot(c.x - s.center.x, c.y - s.center.y, c.z - s.center.z) - s.radius;
-          mesh.visible = d < reach;
+        if (mats?.curtain) mats.curtain.map.offset.y = mats.curtain.normalMap.offset.y = (ctx.time * RUN / TILE) % 1;
+        for (const { mesh, reach, cast, at, from } of items) {
+          const s = mesh.geometry.boundingSphere, d = at ? Math.hypot(c.x - at[0], c.z - at[1]) : Math.hypot(c.x - s.center.x, c.y - s.center.y, c.z - s.center.z) - s.radius;
+          mesh.visible = d < reach && !(d < from);
           mesh.castShadow = on && cast && d < 250;
         }
         if (block) arrange();
@@ -189,7 +199,7 @@ export default {
         alive = false;
         if (typeof off === 'function') off();
         for (const { mesh } of items) { mesh.geometry.dispose(); mesh.dispose?.(); if (mesh.name === 'pool:jets') mesh.material.dispose(); }
-        for (const m of Object.values(mats ?? {})) { m.userData.disposed = true; m.dispose(); }
+        for (const m of Object.values(mats ?? {})) { m.userData.disposed = true; if (m === mats.flute || m === mats.curtain) { m.map.dispose(); m.normalMap.dispose(); } m.dispose(); }
         if (block) { block.near.geometry.dispose(); block.near.material.dispose(); block.near.dispose(); block.far.dispose(); }
         scene.remove(root);
       },

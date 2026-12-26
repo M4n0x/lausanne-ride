@@ -179,16 +179,19 @@ export function planStructures(data, hf) {
   return plan;
 }
 
+/** Level of the walkways beside and between the two m2 tracks over the bed (laser 2025: 1.1 to 1.3 m all the way from Grancy to Délices). */
+export const WALKWAY = 1.18;
 /**
- * Top of the m2 cutting wall at a path point on side sd (±1): at least 1.15 m above the track and 0.25 m
- * above the ground outside; the east wall is the tall retaining wall of the photos (≈ 2.6 m, slatted
- * screen on top), the west side a low parapet with a cable railing along the planted bank.
+ * Top of the m2 cutting wall at a path point on side sd (±1): just over the walkway, and 0.25 m above the ground outside where that is higher
+ * (w19: the east side was 2.6 m high everywhere; the laser has a tall wall there only where the hill stands behind it). A tall wall has the
+ * slatted screen of the photos on top, a low one a cable railing.
  */
 export function wallTop(H, P, sd) {
-  const g = groundOut(H, P, sd);
-  const east = P.rx * sd > 0;
-  return Math.max(P.y + (east ? 2.6 : 1.15), (g ?? P.y) + 0.25);
+  return Math.max(P.y + WALKWAY + 0.07, (groundOut(H, P, sd) ?? P.y) + 0.25);
 }
+const TALL = 1.9;   // m over the track: from here on the wall carries the screen
+/** How far below the track an outer wall goes: into the ground beside it (north of the Avenue Edouard-Dapples the path lies 6 m lower). */
+export const wallFoot = (H, P, sd) => Math.min(-1.5, (groundOut(H, P, sd) ?? P.y) - P.y - 0.6);
 
 function groundOut(H, P, sd) {
   const x = P.x + P.rx * sd * (M2.wall + 0.9), z = P.z + P.rz * sd * (M2.wall + 0.9);
@@ -433,24 +436,28 @@ function m2Track(B, r, H) {
   }
   // inner divider between the two tracks (concrete upstand with a steel cover)
   for (const s of inner) {
-    const o = s * 1.62, o2 = s * 1.78;
-    B.sweep(P, s > 0 ? [[o, 0.02], [o, 0.75], [o2, 0.75]] : [[o2, 0.75], [o, 0.75], [o, 0.02]], C.concrete, RM.concrete);
+    const o = s * 1.56, o2 = s * 1.95;     // (the middles are 3.4 to 3.9 m apart: both halves meet)
+    B.sweep(P, s > 0 ? [[o, 0.02], [o, WALKWAY], [o2, WALKWAY]] : [[o2, WALKWAY], [o, WALKWAY], [o, 0.02]], C.concrete, RM.concrete);
   }
   // outer walkway (grating) + wall + railing
   for (const s of outer) {
     const w0 = s * 1.6, w1 = s * M2.wall;
-    B.sweep(P, s > 0 ? [[w0, 0.42], [w1, 0.42]] : [[w1, 0.42], [w0, 0.42]], C.grating, RM.grating);
-    B.sweep(P, s > 0 ? [[w0, 0.02], [w0, 0.42]] : [[w0, 0.42], [w0, 0.02]], C.concreteDark, RM.concrete);
-    const tops = P.map((p) => (r.kind === 'bridge' ? p.y + 1.15 : wallTop(H, p, s)));
+    B.sweep(P, s > 0 ? [[w0, WALKWAY], [w1, WALKWAY]] : [[w1, WALKWAY], [w0, WALKWAY]], C.grating, RM.grating);
+    B.sweep(P, s > 0 ? [[w0, 0.02], [w0, WALKWAY]] : [[w0, WALKWAY], [w0, 0.02]], C.concreteDark, RM.concrete);
+    const tops = P.map((p) => (r.kind === 'bridge' ? p.y + WALKWAY + 0.07 : wallTop(H, p, s)));
     const east = P[P.length >> 1].rx * s > 0 && r.kind !== 'bridge';
     const wi = s * M2.wall, wo = s * (M2.wall + M2.wallT);
-    const bottom = r.kind === 'bridge' ? 0 : -1.5;
-    const top = (p, i) => tops[i];
+    const feet = P.map((p) => (r.kind === 'bridge' ? 0 : wallFoot(H, p, s)));
+    const top = (p, i) => tops[i], bottom = (p, i) => p.y + feet[i];
     // inner face, top, outer face
     B.sweep(P, s > 0 ? [[wi, bottom], [wi, top], [wo, top], [wo, bottom]] : [[wo, bottom], [wo, top], [wi, top], [wi, bottom]], C.concrete, RM.concrete);
     const top3 = P.map((p, i) => [p.x + p.rx * s * (M2.wall + M2.wallT / 2), tops[i], p.z + p.rz * s * (M2.wall + M2.wallT / 2)]);
-    if (east) slatScreen(B, top3, 1.4);
-    else railing(B, top3);
+    for (let i = 0; i + 1 < P.length;) {      // stretch by stretch: screen on the tall wall, railing on the low one
+      const tall = (k) => east && tops[k] - P[k].y > TALL, t = tall(i); let j = i + 1;
+      while (j + 1 < P.length && tall(j) === t) j++;
+      if (t) slatScreen(B, top3.slice(i, j + 1), 1.4); else railing(B, top3.slice(i, j + 1));
+      i = j;
+    }
   }
   if (r.side === 0 && r.kind !== 'bridge') return;
 }

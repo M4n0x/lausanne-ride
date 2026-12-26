@@ -28,6 +28,10 @@ export const FOLLOW = {
   vEnd: 1.5,          // m/s at the end of a route
   turnOnSpot: 1.6,    // rad off the route from which it turns the bike round standing …
   turnedTo: 0.5,      // … until it is this close to it again
+  cut: 0.2,           // m: on steps it cuts no corner by more than this (a rider steers round the corner of a landing) …
+  lookLeast: 0.9,     // m … with at least this lookahead …
+  vCorner: 1.5,       // m/s … and at walking pace …
+  turnOnSteps: 0.8,   // rad … turning the bike by hand from here on
   window: 24,         // points searched ahead for the projection (2 m spacing → 48 m)
 };
 
@@ -87,6 +91,17 @@ export function createFollower(route, opts = {}) {
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, i };
   }
 
+  /** Lookahead on steps: so short that the straight line to its end leaves no point of the route further than `cut` aside. */
+  function lookOnSteps(state, L) {
+    for (; L > P.lookLeast; L -= 0.3) {
+      const t = at(f.s + L);
+      let ok = true;
+      for (let i = f.idx + 1; ok && i <= t.i; i++) ok = segDist(state, t, route[i].x, route[i].z).d <= P.cut;
+      if (ok) return L;
+    }
+    return P.lookLeast;
+  }
+
   // curvature-limited speed, recomputed every ~0.1 s
   let speedT = 0, vCurve = P.vMax, turning = false;
   function curveSpeed(v) {
@@ -122,7 +137,9 @@ export function createFollower(route, opts = {}) {
   function update(state, dt = 1 / 120) {
     project(state);
     const v = Math.max(0, state.speed);
-    const L = P.lookBase + P.lookGain * v;
+    const cur = route[Math.min(n - 1, f.idx + 1)];
+    const far = P.lookBase + P.lookGain * v, onSteps = cur.way >= 0 && opts.isSteps?.(cur.way);
+    const L = onSteps ? lookOnSteps(state, far) : far;
     const tgt = at(f.s + L);
     f.target = tgt;
     const dx = tgt.x - state.x, dz = tgt.z - state.z;
@@ -141,9 +158,9 @@ export function createFollower(route, opts = {}) {
     // ---- speed
     speedT -= dt;
     if (speedT <= 0) { vCurve = curveSpeed(v); speedT = 0.1; }
-    const cur = route[Math.min(n - 1, f.idx + 1)];
     let vT = vCurve;
-    if (cur.way >= 0 && opts.isSteps?.(cur.way)) vT = Math.min(vT, P.vSteps);
+    if (L < far - 0.5) vT = Math.min(vT, P.vCorner);
+    if (onSteps) vT = Math.min(vT, P.vSteps);
     // big heading error: slow right down so the bike can turn (U-turns at the start of a way)
     const ca = Math.abs(alpha);
     if (ca > 0.35) vT = Math.min(vT, Math.max(1.2, 6 * Math.cos(Math.min(ca, 1.5)) ** 2));
@@ -155,7 +172,7 @@ export function createFollower(route, opts = {}) {
     if (f.done) { input.brake = v > 0.5; return input; }
     // turning round: stop and turn the bike on the spot, as a rider on a narrow path does. In an arc it swept 4 m to
     // the side, off the path and into whatever stands there.
-    turning = ca > (turning ? P.turnedTo : P.turnOnSpot);
+    turning = ca > (turning ? P.turnedTo : onSteps ? P.turnOnSteps : P.turnOnSpot);
     if (turning) { input.brake = true; return input; }
     if (v < vT - 0.15) input.throttle = clamp((vT - v) * 1.5 + 0.35, 0, 1);
     else if (v > vT + Math.min(0.9, 0.3 * vT)) input.brake = true;

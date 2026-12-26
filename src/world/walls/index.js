@@ -14,9 +14,11 @@ import { parseWalls, WALLS_FILE, THICK, COPING } from './format.js';
 import { pbrMaps } from '../../core/pbr.js';
 import { weather } from './material.js';
 import { neighbours, outside, inside } from './junction.js';
-import { loadRooms, withOpenings } from '../subways/openings.js';
+import { loadWallRooms, withOpenings } from '../subways/openings.js';
 import { withFront, drawFront } from '../riponne/parking.js';
 
+/** Walls photos show without ivy (-1) or green from end to end (1); all others as chance has it (material.js) */
+const IVY = { 'cathedrale-sud': -1, 'rumine-terrasse': -1, 'eveche-cour': 1, 'top-mudac-g.0': -1 };
 const TILE_STONE = 1.6, TILE_CONC = 2.6; // m per texture repeat (concrete: two shutter boards, see material.js)
 const BURIED = 0.4; // m of the face under the ground at the foot (pipeline/walls/build.py)
 const BEHIND = 0.3; // m: a wall right behind a building's façade (`g`); its coping closes the gap between them
@@ -205,7 +207,7 @@ export function buildWallArrays(walls, ground = null) {
     const tile = w.mat === 1 ? TILE_CONC : TILE_STONE;
     const T = w.kind === 'portal' && !w.railed ? 0.8 : THICK;
     const tunnel = w.kind === 'portal' && w.open && w.y0 != null;
-    seed = Math.round(hash(wi * 1.7 + w.pts[0].x) * 90);
+    seed = Math.round(hash(wi * 1.7 + w.pts[0].x) * 90) + (IVY[w.id] ?? 0) * 1000;
     if (w.kind === 'barrel') { barrel(w, tone); return; }
     let s0 = 0;
     for (let k = 0; k + 1 < w.pts.length; k++) {
@@ -347,7 +349,7 @@ export default {
     } catch (err) {
       console.warn('[walls] no data', err);
     }
-    walls = withFront(withOpenings(walls, await loadRooms(ctx.assets)));
+    walls = withFront(withOpenings(walls, await loadWallRooms(ctx.assets)));
     const shadows = ctx.quality?.shadows !== false;
     const meshes = [];
     const make = async (list, color, rough, setName, wear, tint = [1, 1, 1]) => {

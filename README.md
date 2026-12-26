@@ -53,7 +53,8 @@ comes from open data or is drawn by us.
   neighbours, the Pavillon thaïlandais in the Parc du Denantou, and the glass-roofed Galerie Saint-François, which you can ride through.
 - **Places as they are today:** the Place de la Riponne with the wooden stage and the painted ground it has had since 2025, the
   Olympic countdown clock in Ouchy, which counts for real, the low wall along the Quai de Belgique with its steps down to the lake, the chess
-  boards, the swimming docks and the famous bench with its view.
+  boards, the swimming docks and the famous bench with its view, the station's south entrance on the Rue du Simplon,
+  the gravel works by the lake with their crane, and 48 school buildings that look like schools.
 - **Streets:** roads, squares and stairs from OpenStreetMap, at the height the laser survey gives them.
   The kerbs and pavements of all 80 km of streets are measured in the laser points of 2025, the paint on them (bus and
   cycle lanes, crossings, arrows, stop lines) in those and on the aerial photo, mark by mark. 91 bridges and footbridges, among them the Grand-Pont's stone arches,
@@ -78,9 +79,11 @@ comes from open data or is drawn by us.
   with photographed faces and clothes and motion-captured walks.
 - **Nature:** 20,000 trees placed and sized from swisstopo's LiDAR, lawns and hedges, and Lake Geneva
   with waves, reflections and moored boats, under the Chablais Alps and the Dents du Midi.
+- **Sound:** buses with their doors, metro and trains, passing cars, fountains, birds in the trees, cups on café tables,
+  voices, waves and gulls, the wind of the ride and the bells on the hour, all made in code. Only Noélie's voice is recorded.
 - **Game:** ride anywhere and discover 19 stories in any order, told by Noélie, the guide on the radio.
+  21 generic bike-share docks to start from.
 - **Languages:** French, German and English, texts and voice. Switch on the loading screen or in the pause menu.
-  21 generic bike-share docks to start from. Procedural sound; only her voice is recorded.
 
 The bike-share docks are generic. They aren't affiliated with any operator: Lausanne's former
 PubliBike network has gone, and today's shared bikes are dockless. Dock sites come from former
@@ -125,7 +128,7 @@ The game was built by a fleet of AI agents (Claude Code), each with one small jo
 npm install
 npm run dev          # http://127.0.0.1:5173/  (?skipIntro, ?robot=1, ?spawn=dock:gare, ?fps=120, ?debug)
 npm run explore      # http://127.0.0.1:4400/?report: ride and fly, mark what looks wrong
-npm test             # node:test, about 1,110 tests
+npm test             # node:test, about 1,225 tests
 npm run build        # static site in dist/ (deployed to GitHub Pages by .github/workflows/pages.yml)
 ```
 
