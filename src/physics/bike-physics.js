@@ -147,7 +147,8 @@ const G0 = {}, G1 = {}, G2 = {}, C0 = {};
 /** New bike state standing on the topmost surface at spawn {x, z, heading}. */
 export function createBikeState(spawn, world) {
   const x = fin(spawn?.x), z = fin(spawn?.z), heading = wrapPi(fin(spawn?.heading));
-  const g = world.groundAt(x, z, Infinity, {});
+  const low = Number.isFinite(spawn?.y) ? spawn.y : undefined; // y: not the topmost surface but the one there (under a bridge)
+  const g = world.groundAt(x, z, low === undefined ? Infinity : low + 0.05, {});
   const state = {
     x, y: g.y, z, heading, speed: 0, vy: 0, grounded: true,
     steer: 0, lean: 0, pitch: 0, pedalPhase: 0, wheelAngle: 0,
@@ -160,7 +161,7 @@ export function createBikeState(spawn, world) {
     pushT: 0, pushExitT: 0, contactT: -1, contactNx: 0, contactNz: 0, contactTerrain: false, lastFree: null,
     contact2T: -1, contact2Nx: 0, contact2Nz: 0,
     safe: [], safeTimer: 0,
-    spawn: { x, z, heading },
+    spawn: { x, y: low, z, heading },
     respawns: 0, splashes: 0, hits: 0,
   };
   state.slope = slopeAlong(world, x, z, state.y, Math.sin(heading), -Math.cos(heading));
@@ -210,17 +211,12 @@ export function respawnBike(state, world, reason = 'key') {
   }
   if (idx < 0 && ring.length) idx = 0;
   const from = { x: state.x, z: state.z };
-  let s = idx >= 0 ? ring[idx] : { x: state.spawn.x, z: state.spawn.z, heading: state.spawn.heading, t: state.time };
+  let s = idx >= 0 ? ring[idx] : { ...state.spawn, t: state.time };
   let heading = s.heading;
   if (reason === 'water') heading = awayFromWater(world, s, from, heading);
   const keep = { respawns: state.respawns + 1, splashes: state.splashes, hits: state.hits, time: state.time, recovered: state.recovered };
   const history = idx >= 0 ? ring.slice(0, idx + 1) : [];
-  Object.assign(state, createBikeState({ x: s.x, z: s.z, heading }, world), keep);
-  // stand on the same surface the sample was taken on (decks: not the topmost one above)
-  if (Number.isFinite(s.y)) {
-    const g = world.groundAt(s.x, s.z, s.y + 0.05, G0);
-    state.y = g.y; state.surface = g.kind; state.onDeck = !!g.onDeck; state.groundId = g.id ?? null;
-  }
+  Object.assign(state, createBikeState({ x: s.x, y: s.y, z: s.z, heading }, world), keep); // on the surface the sample was taken on
   state.safe = history; // samples newer than the one we used are dropped
   return state;
 }

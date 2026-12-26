@@ -45,10 +45,11 @@ export function createHud(ctx) {
   }
   const idOf = (o) => String(o?.id ?? o?.name ?? '');
 
+  const STREET = { radius: 25, keepRadius: 30 };
   let streets = null, tracker = null;
   function ensureStreets() {
     if (tracker || !ctx.roads) return;
-    try { streets = buildStreetIndex(ctx.roads); tracker = createStreetTracker(streets, { radius: 25, keepRadius: 30 }); } catch (err) {
+    try { streets = buildStreetIndex(ctx.roads); tracker = createStreetTracker(streets, STREET); } catch (err) {
       console.warn('[hud] street index failed', err); streets = { candidates: () => [] }; tracker = { update: () => null };
     }
   }
@@ -220,6 +221,7 @@ export function createHud(ctx) {
     menu.set(s === 'paused');
     if (s === 'paused') help.set(false);
     if (s === 'ride') {
+      if (ctx.ride?.begun) goalShown = true; // they know
       keysHintUntil = ctx.time + 12;
       if (!goalShown) { goalShown = true; welcomeAt = ctx.time + 1.2; }
     }
@@ -298,6 +300,8 @@ export function createHud(ctx) {
       else if (minimap.dirty) minimap.draw(st);
     },
     toast,
+    /** What the sign at the top left would say there, in the language of this moment */
+    placeAt({ x, y, z }) { ensureStreets(); return placeLabel(x, z, y, { tracker: streets && createStreetTracker(streets, STREET), index: streets, landmarks: getLandmarks(), docks: getDocks() }).text; },
     caption: showCaption,
     /** Screen rects (CSS px, viewport) of visible HUD cards — world labels should avoid them. Cached 4 Hz. */
     safeRects() {

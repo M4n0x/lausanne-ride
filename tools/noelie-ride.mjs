@@ -23,7 +23,7 @@ const quiet = () => until((v) => !v.playing);
 await page.waitForTimeout(3500);
 const check = (what, ok, more = '') => { console.log(at(), what, ok ? 'ok' : 'WRONG', more); if (!ok) process.exitCode = 1; };
 const toast = (p) => p.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | '));
-const first = await toast(page); check('first message', first === t('first.her', { n: 19 }), first); await shot('landing');
+const first = await toast(page); check('been here before: no first message', !first, first); await shot('landing');
 let v = await s(); console.log(at(), 'before any key:', v.playing, JSON.stringify(v.caption));
 /** The dialog and the map as they are drawn at this moment. */
 const look = (p = page) => p.evaluate(() => {
@@ -66,26 +66,25 @@ async function newcomer() {
   check('newcomer: the key comes with her question', seen[first].words === last && seen[first].playing === 'hello', seen[first].words); check('newcomer: her words hop when they pedal before that', seen[first].hops >= 1 && seen[first].hops <= 4, seen[first].hops);
   await expect('newcomer: she asks', ASKS, p); await shot('held', p);
   await until((x) => !x.playing, 15000, p); await p.waitForTimeout(10000); await expect('newcomer: she waits, her question stays', ASKS, p); await shot('bell', p);
+  for (const width of [1000, 910]) { await p.setViewportSize({ width, height: 700 }); await p.waitForTimeout(250); await expect(`the bell, ${width} px wide`, ASKS, p); check('the bar holds its words', await p.evaluate(() => { const e = document.querySelector('.noelie-press'); return e.scrollWidth <= e.clientWidth; })); }
+  await shot('bell-small', p); await p.setViewportSize({ width: 1280, height: 720 });
   const still = await bike(); check('newcomer: the bike waits', Math.hypot(still.x - start.x, still.z - start.z) < 0.05, JSON.stringify(still)); check('newcomer: the bar jumps', still.jumps.bar >= 5, JSON.stringify(still.jumps)); check('newcomer: no "ride anywhere" yet', !(await toast(p)), await toast(p));
-  await p.keyboard.press('KeyB'); await p.waitForTimeout(1200); const free = await bike(); check('newcomer: the bell frees the bike', free.speed > 1.5, JSON.stringify(free)); await until((x) => x.playing === 'hello-bell' && x.caption, 5000, p); await expect('newcomer: she answers while they ride', { words: true, checkin: false }, p);
+  const gone = await p.evaluate(() => new Promise((done) => { // from the key to the first picture without the bar
+    let t = 0; const box = document.querySelector('.noelie'), look = () => (box.matches('.is-in.has-bell') && performance.now() - t < 2000 ? requestAnimationFrame(look) : done(Math.round(performance.now() - t)));
+    window.addEventListener('keydown', () => { t = performance.now(); look(); }, { once: true, capture: true }); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', key: 'b', bubbles: true })), 50);
+  })); check('rang: the bar leaves at once', gone < 300, `${gone} ms`);
+  await p.waitForTimeout(1200); const free = await bike(); check('newcomer: the bell frees the bike', free.speed > 1.5, JSON.stringify(free)); await until((x) => x.playing === 'hello-bell' && x.caption, 5000, p); await expect('newcomer: she answers while they ride', { words: true, checkin: false }, p);
   await p.keyboard.up('KeyW'); await p.waitForTimeout(800); check('newcomer: first message', (await toast(p)).includes(t('first.her', { n: 19 })), await toast(p)); await until((x) => !x.playing, 20000, p);
-  await p.keyboard.down('KeyW'); await until((x) => x.playing === 'hint-ahead' && x.caption, 15000, p); await p.keyboard.up('KeyW'); await p.waitForTimeout(300);
-  await expect('newcomer: the first story', { target: 'chateau-ouchy', way: /m$/, words: true, name: '' }, p); await shot('first', p); await p.close();
+  await p.keyboard.down('KeyW'); await until((x) => x.playing === 'hint-ahead' && x.caption, 15000, p);
+  await expect('newcomer: the first story', { target: 'chateau-ouchy', way: /m$/, words: true, name: '' }, p); await p.keyboard.up('KeyW'); await shot('first', p); await p.close();
 }
 const fresh = newcomer().catch((e) => check('newcomer', false, e.message));
-await page.keyboard.press('KeyC'); await until((x) => x.playing === 'hello' && x.caption); await expect('she says hello: no key yet', { words: true, checkin: false }); await shot('hello'); await page.keyboard.press('KeyC'); await page.keyboard.press('KeyC');
-check('been here before: free to go', await page.evaluate(() => !window.__game.ctx.player.held()));
-await asks(page); await expect('she asks for the bell', ASKS); await quiet();
-for (const width of [1000, 910]) { await page.setViewportSize({ width, height: 700 }); await page.waitForTimeout(250); await expect(`the bell, ${width} px wide`, ASKS); check('the bar holds its words', await page.evaluate(() => { const e = document.querySelector('.noelie-press'); return e.scrollWidth <= e.clientWidth; })); }
-await shot('bell-small'); await page.setViewportSize({ width: 1280, height: 720 });
-const gone = await page.evaluate(() => new Promise((done) => { // from the key to the first picture without the bar
-  let t = 0; const box = document.querySelector('.noelie'), look = () => (box.matches('.is-in.has-bell') && performance.now() - t < 2000 ? requestAnimationFrame(look) : done(Math.round(performance.now() - t)));
-  window.addEventListener('keydown', () => { t = performance.now(); look(); }, { once: true, capture: true }); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', key: 'b', bubbles: true })), 50);
-})); check('rang: the bar leaves at once', gone < 300, `${gone} ms`); await until((x) => x.playing === 'hello-bell' && x.caption); await expect('she answers', { words: true, checkin: false }); await quiet();
+await page.keyboard.press('KeyC'); await until((x) => /^(hello-back-|bell-10)/.test(x.playing) && x.caption); await expect('a short welcome back', { words: true, checkin: false, story: false, way: false }); await shot('back'); await page.keyboard.press('KeyC'); await page.keyboard.press('KeyC');
+check('been here before: free to go', await page.evaluate(() => !window.__game.ctx.player.held())); await quiet(); await page.waitForTimeout(600); await expect('and nothing more: no bell to ring', { words: false, checkin: true });
 await page.waitForTimeout(500); await page.keyboard.press('KeyB'); await until((x) => /^bell-/.test(x.playing) && x.caption); await expect('not a newcomer: no first story', { target: null, checkin: true }); await quiet();
 const set = (o) => page.evaluate((c) => window.__game.ctx.layers.noelie.set(c), o);
-await page.keyboard.press('KeyT'); await until((x) => /^hint-/.test(x.playing) && x.caption); await page.waitForTimeout(300); await shot('ask');
-await expect('T: arrow, distance and name', { target: /./, way: /\d.k?m$/, story: false, words: true, name: /./ }); await quiet();
+await page.keyboard.press('KeyT'); await until((x) => /^hint-/.test(x.playing) && x.caption);
+await expect('T: arrow, distance and name', { target: /./, way: /\d.k?m$/, story: false, words: true, name: /./ }); await shot('ask'); await quiet();
 await page.waitForTimeout(400); await expect('the arrow stays', { target: /./, way: /m$/, words: false, name: '' });
 await page.waitForTimeout(10500); // quiet for a hint, too short for small talk
 await page.evaluate(() => window.__game.teleport(-30.1, -582.2, 1.75)); // Place Saint-François: the post behind the church is on the left

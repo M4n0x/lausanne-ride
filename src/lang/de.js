@@ -2,7 +2,7 @@
 export default {
   'lang': 'Sprache', 'on': 'Ein', 'off': 'Aus', 'compass': 'N NO O SO S SW W NW', 'decimal': '.', 'key.space': 'Leertaste', 'key.drag': 'Ziehen',
 
-  'ld.loading': '{title} wird geladen', 'ld.start': 'Es geht los', 'ld.ready': 'Bereit', 'ld.go': 'Losfahren', 'ld.lake': 'der See',
+  'ld.loading': '{title} wird geladen', 'ld.start': 'Es geht los', 'ld.ready': 'Bereit', 'ld.go': 'Losfahren', 'ld.goon': 'Weiterfahren', 'ld.was': '{n} von {total} Geschichten', 'ld.lake': 'der See',
   'tip.pedal': 'Treten', 'tip.steer': 'Lenken', 'tip.assist': 'E-Antrieb', 'tip.brake': 'Bremsen', 'tip.look': 'Umschauen', 'tip.all': 'Steuerung',
   'load.heightfield': 'Gelände', 'load.terrain': 'Gelände und Luftbilder', 'load.imagery': 'Luftbilder', 'load.buildings': 'Häuser',
   'load.roads': 'Strassen und Brücken', 'load.trees': 'Bäume', 'load.grass': 'Gras', 'load.water': 'Der See', 'load.boats': 'Schiffe', 'load.shore': 'Das Ufer',

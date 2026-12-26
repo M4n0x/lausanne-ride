@@ -246,8 +246,8 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
 ### 5.6 Other systems
 - Flyover `src/intro/flyover.js`: `createFlyover(ctx, {landing})` → `{ update(dt) → true when done,
   skip(), dispose(), focus: Vector3 }`. Owns the camera until it returns true.
-- Loading `src/ui/loading.js`: `createLoadingScreen(ctx)` → `{ setProgress(f, label), setStatus(t), start(), hide() }`. `start()` shows "Ride" and
-  resolves with the click, Enter or Space: browsers keep the sound back until then. Until then `ctx.state` is `warmup`. Only before the opening flight, and
+- Loading `src/ui/loading.js`: `createLoadingScreen(ctx)` → `{ setProgress(f, label), setStatus(t), start(before), hide() }`. `start()` shows "Ride" (or "Continue ride", see `ride.js`) and
+  resolves with the click, Enter or Space: browsers keep the sound back until then. Until then `ctx.state` is `warmup`. Not with `?skipIntro`, and
   not under automation unless `?start` is given.
 - HUD `src/ui/hud.js`: `createHud(ctx)` → `{ update(dt, ctx) }`.
 - Autopilot `src/robot/autopilot.js`: `createAutopilot(ctx, player, {seed})` → `{ update(dt) }`.
@@ -383,8 +383,13 @@ Wave 15: the rider's body is a Rocketbox avatar (`src/player/rider/`, data `publ
   one guest of the people layer (`ctx.layers.people.guest = { x, y, z, h, wave, step, look0, look1 }`, instance 600, outside the 600 pedestrians).
 - While she talks (`voice {on}`), passers-by are quieter (`cityEngine.js`) and the tyres softer on rough ground (`behindHer` in `audio/mapping.js`); street, hum and
   wind stay: measured, she is 14 to 27 LU above them. A hit (`state.hits`, `lastHit`) makes a knock (`knock` there, `sounds.crash`).
-- New ride (pause menu): `src/world/forget.js` forgets the stories found and the docks used, then the page reloads; settings stay.
-- Start screen, mouse, knock, tower and new ride in the real game: `node tools/welcome-check.mjs --base <url> --lang fr`.
+- A ride goes on (`src/world/ride.js`, pure, `test/ride.test.js`; `ctx.ride`): localStorage `ca-monte:ride` keeps the last safe spot of the bike (`state.safe`), about once a
+  second from the first metres or the first bell that counts, and which greetings Noélie has used. `ride.begun` (also with only a story found): no opening flight, the start button says
+  "Continue ride" with stories and place below it, the bike stands at `ride.at` if one can still stand there (`stands()`; y = under or on the bridge), else at the start, and she says one
+  of `WELCOME` in `brain.js` instead of her greeting. The paper lifts when the street has its pictures, people and trees (`settled()` in `main.js`, at most 4 s after the click).
+  `?spawn`, `?cam`, `?orbit`, `?robot` and `?report` neither move the rider there nor write anything. In the real game: `node tools/continue-check.mjs --base <url> --lang fr`.
+- New ride (pause menu): `src/world/forget.js` forgets the place, the stories found and the docks used, then the page reloads; settings stay.
+- Start screen, mouse, knock, tower, coming back and new ride in the real game: `node tools/welcome-check.mjs --base <url> --lang fr`.
 
 ### 5.7 Keys (KeyboardEvent.code — one owner per key)
 | key | action | owner |

@@ -2,7 +2,7 @@
 export default {
   'lang': 'Langue', 'on': 'Oui', 'off': 'Non', 'compass': 'N NE E SE S SO O NO', 'decimal': ',', 'key.space': 'Espace', 'key.drag': 'Glisser',
 
-  'ld.loading': 'Chargement de {title}', 'ld.start': 'C’est parti', 'ld.ready': 'Prêt', 'ld.go': 'En selle', 'ld.lake': 'le lac',
+  'ld.loading': 'Chargement de {title}', 'ld.start': 'C’est parti', 'ld.ready': 'Prêt', 'ld.go': 'En selle', 'ld.goon': 'Reprendre la route', 'ld.was': 'Histoires : {n} sur {total}', 'ld.lake': 'le lac',
   'tip.pedal': 'Pédaler', 'tip.steer': 'Tourner', 'tip.assist': 'Assistance', 'tip.brake': 'Freiner', 'tip.look': 'Regarder autour', 'tip.all': 'Commandes',
   'load.heightfield': 'Le relief', 'load.terrain': 'Le relief et les vues aériennes', 'load.imagery': 'Les vues aériennes', 'load.buildings': 'Les bâtiments',
   'load.roads': 'Les rues et les ponts', 'load.trees': 'Les arbres', 'load.grass': 'L’herbe', 'load.water': 'Le lac', 'load.boats': 'Les bateaux', 'load.shore': 'La rive',

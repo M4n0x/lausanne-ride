@@ -3,7 +3,7 @@
 export default {
   'lang': 'Language', 'on': 'On', 'off': 'Off', 'compass': 'N NE E SE S SW W NW', 'decimal': '.', 'key.space': 'Space', 'key.drag': 'Drag',
 
-  'ld.loading': 'Loading {title}', 'ld.start': 'Starting', 'ld.ready': 'Ready', 'ld.go': 'Ride', 'ld.lake': 'the lake',
+  'ld.loading': 'Loading {title}', 'ld.start': 'Starting', 'ld.ready': 'Ready', 'ld.go': 'Ride', 'ld.goon': 'Continue ride', 'ld.was': '{n} of {total} stories', 'ld.lake': 'the lake',
   'tip.pedal': 'Pedal', 'tip.steer': 'Steer', 'tip.assist': 'E-assist', 'tip.brake': 'Brake', 'tip.look': 'Look around', 'tip.all': 'All controls',
   'load.heightfield': 'Terrain', 'load.terrain': 'Terrain and aerial imagery', 'load.imagery': 'Aerial imagery', 'load.buildings': 'Buildings',
   'load.roads': 'Streets and bridges', 'load.trees': 'Trees', 'load.grass': 'Grass', 'load.water': 'The lake', 'load.boats': 'Boats', 'load.shore': 'The shore',

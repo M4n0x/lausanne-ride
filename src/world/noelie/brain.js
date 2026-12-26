@@ -6,6 +6,7 @@
 //   share = how much of it was heard, 0..1; last = she has got to its last sentence)
 // hold: the rider stands at the start. A first ride (nothing found) then begins with the bell: `holding` until it rings. It counts once she
 //   has asked for it (`asking`); a ring before that is just a ring.
+// begun: they come back to their ride. Then she only says one of WELCOME, the one heard longest ago: greeted = ids, the latest last; greet(id) = said now.
 // Time is the game's own: nothing moves on while it is paused.
 
 import { wayTo, side } from './way.js';
@@ -16,14 +17,14 @@ export const STORIES = new Set(['port-ouchy', 'chateau-ouchy', 'denantou', 'muse
 
 const TOWN = new Set(['romans', 'great-fire', 'hammer', 'first-woman', 'women-vote', 'hidden-colours', 'wine']);
 const CALM = ['bell-1', 'bell-2', 'bell-3'];
+const WELCOME = ['hello-back-1', 'hello-back-2', 'bell-10'], WELCOME_ALL = 'hello-back-all'; // …once every story is found
 const LADDER = ['bell-4', 'bell-5', 'bell-6', 'bell-7', 'bell-8', 'bell-9'];
 
 export const T = {
   hello: 2,          // s after landing…
   helloHeld: 0.8,    // …and when the rider has to wait for her
   unheard: 5,        // s without a sound from her on a first ride, about when she would have asked: the key is shown and counts all the same
-  answer: 9,         // s she waits for the first ring…
-  answerFirst: 15,   // …and on a first ride, when the key is still to be found
+  answer: 15,        // s she waits for the first ring: the key is still to be found
   forgive: 60,       // s without a ring: back to calm answers
   ignore: 60,        // s of silence after the answering machine
   laugh: 5,          // s for the bell after her joke
@@ -39,15 +40,16 @@ export const T = {
 /** She only hints at a sight that is about to be missed: near, and no longer ahead. */
 export const HINT = { reach: 150, side: 1.1, late: 40, quiet: 10, rest: 180, same: 2 };
 
-export function createBrain({ voice, landmarks: all = [], places = {}, discovered = new Set(), hold = false, random = Math.random }) {
+export function createBrain({ voice, landmarks: all = [], places = {}, discovered = new Set(), hold = false, begun = false, greeted = [], greet = () => {}, random = Math.random }) {
   const landmarks = all.map((l) => (l.post ? { ...l, ...foot(l), radius: ZONE } : l)); // she thinks of the posts: there one hears and sees
   const told = new Set(), said = new Set(), last = new Map();
   const waiting = [];                       // sights whose story has not had its turn
   const sights = new Map(landmarks.map((l) => [l.id, l]));
   const open = () => landmarks.filter((l) => !discovered.has(l.id));
   const incomplete = open().length > 0;     // the last sight is still to be found in this ride
-  const newcomer = discovered.size === 0;   // a first ride
-  let holding = hold && newcomer && voice.has('hello'); // the bike stays until the bell rings
+  const newcomer = discovered.size === 0;   // no story yet
+  const back = begun || !newcomer;
+  let holding = hold && !back && voice.has('hello'); // the bike stays until the bell rings
   const first = holding ? T.helloHeld : T.hello;
   let inviting = newcomer;                  // the first story is still to be offered
   const closest = new Map(), hinted = new Set(), spoken = new Map(); // m beyond each circle | sights | times per line
@@ -89,6 +91,7 @@ export function createBrain({ voice, landmarks: all = [], places = {}, discovere
     } else if (id === 'quiet') gap = T.gapSilence;
     else gap = T.gapShort;
     if (id === 'all-found' && share < T.heard) said.delete(id); // the only ending: it comes again
+    if (phase === 'back') phase = 'ride';
     if (id === 'hello' && phase === 'hello') {
       phase = early ? 'ride' : 'answer'; phaseAt = t;
       if (early) say('hello-bell', { delay: 0.3 });
@@ -105,7 +108,7 @@ export function createBrain({ voice, landmarks: all = [], places = {}, discovere
   function ring() {
     if (holding && !asking()) return;
     rung = true; holding = false;
-    if (phase === 'landing') { early = true; return; }
+    if (phase === 'landing') { early = !back; return; }
     if (phase === 'hello') { early = true; voice.finish(); return; } // no need to ask for it any more
     if (phase === 'answer') {
       phase = 'ride';
@@ -196,6 +199,15 @@ export function createBrain({ voice, landmarks: all = [], places = {}, discovere
     return !!next && distance(next) - next.radius <= HINT.reach && show(next, `hint-${side(wayTo(me, next).angle)}`);
   }
 
+  /** Back again: a few words, not the whole greeting. → true when she speaks */
+  function welcome() {
+    const heard = (id) => greeted.lastIndexOf(id); // -1: never
+    const [id] = [...(open().length ? [] : [WELCOME_ALL]), ...WELCOME].filter((w) => voice.has(w)).sort((a, b) => heard(a) - heard(b));
+    if (!id || !say(id)) return false;
+    greet(id);
+    return true;
+  }
+
   /** Something just happened: she says so at once, but never in the middle of a story. */
   const react = (id, o) => phase === 'ride' && !inStory() && say(id, { cut: true, ...o });
 
@@ -283,8 +295,9 @@ export function createBrain({ voice, landmarks: all = [], places = {}, discovere
       if (wasBusy && !voice.busy) ended();
       quiet = voice.busy ? 0 : quiet + dt;
       if (phase === 'landing') {
-        if (t - phaseAt >= first) { phase = say('hello') ? 'hello' : 'ride'; phaseAt = t; holding &&= phase === 'hello'; if (early) voice.finish(); }
-      } else if (phase === 'answer' && !holding && (waiting.length || t - phaseAt > (newcomer ? T.answerFirst : T.answer))) {
+        if (t - phaseAt >= first && back) phase = welcome() ? 'back' : 'ride';
+        else if (t - phaseAt >= first) { phase = say('hello') ? 'hello' : 'ride'; phaseAt = t; holding &&= phase === 'hello'; if (early) voice.finish(); }
+      } else if (phase === 'answer' && !holding && (waiting.length || t - phaseAt > T.answer)) {
         phase = 'ride';
         if (!waiting.length) say('hello-silence'); // else a sight is reached: its story matters more than the bell
       }

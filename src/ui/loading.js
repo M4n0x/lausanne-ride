@@ -1,7 +1,8 @@
 // Loading screen — owned by the hud agent.
 // Contract (ARCHITECTURE §5.6): createLoadingScreen(ctx) -> { setProgress(f 0..1, label), setStatus(text), start(), hide() }
 // The progress bar is an elevation profile: Ouchy (372 m, lake) → Cathédrale (528 m). "Ça monte."
-// start() turns the last line into a button, "Ride": browsers allow sound only after a click or a key. → resolves with it.
+// start(before) turns the last line into a button, "Ride": browsers allow sound only after a click or a key. → resolves with it.
+//   before = { found, total, place() }: a ride goes on. The button says so, the line below how far it had got.
 // hide() fades the content, then lifts the paper like a poster revealing the flyover underneath.
 import './base.css';
 import './loading.css';
@@ -155,22 +156,26 @@ export function createLoadingScreen(ctx) {
     },
     setStatus(text) { if (text) say(() => text); },
     /** Everything is loaded: ask for the click. → resolves when the rider wants to go */
-    start() {
+    start(before = null) {
       ready = true;
       target = 1; shown = 1; render();
       cancelAnimationFrame(raf);
       say(() => t('ld.ready')); // read out, hidden behind the button
       return new Promise((go) => {
-        const leave = () => { window.removeEventListener('keydown', onKey); unsay(); button.disabled = true; go(); };
+        const leave = () => { window.removeEventListener('keydown', onKey); unsay(); button.disabled = true; if (before) button.textContent = t('ld.start'); go(); }; // (a ride that goes on may wait a moment for its street)
         const button = h('button.ld-go', { type: 'button', onclick: leave });
-        const unsay = live(() => { button.textContent = t('ld.go'); });
+        const was = before ? h('div.ld-was', '') : null;
+        const unsay = live(() => {
+          button.textContent = t(before ? 'ld.goon' : 'ld.go');
+          if (was) was.textContent = [before.total && t('ld.was', { n: before.found, total: before.total }), before.place()].filter(Boolean).join(' · ');
+        });
         // Enter and Space work wherever the focus is, except on a button (it answers for itself)
         const onKey = (e) => {
           if (e.repeat || !['Enter', 'NumpadEnter', 'Space'].includes(e.code) || e.target?.closest?.('button')) return;
           e.preventDefault(); leave();
         };
         window.addEventListener('keydown', onKey);
-        label.after(button);
+        label.after(button, ...(was ? [was] : []));
         el.classList.add('is-ready');
       });
     },

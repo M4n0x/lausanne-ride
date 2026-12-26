@@ -31,6 +31,7 @@ import { watchContext } from './core/context-loss.js';
 import { pace } from './core/slice.js';
 import { createPost } from './render/post.js';
 import { presetFor } from './render/settings.js';
+import { createRide, stands } from './world/ride.js';
 import { t } from './lang/index.js';
 
 const T0 = performance.now();
@@ -46,6 +47,11 @@ const opts = {
   report: params.has('report'),
 };
 opts.skipIntro = params.has('skipIntro') || !!opts.cam || opts.orbit || opts.robot !== null || opts.report;
+
+// Whoever has ridden before goes on where they were: no opening flight, a short welcome. ("New ride" in the menu forgets it.)
+let storage = null;
+try { storage = window.localStorage; } catch { /* blocked */ }
+const ride = createRide({ storage, keep: !opts.cam && !opts.orbit && !opts.report && opts.robot === null && !opts.spawn });
 
 const game = (window.__game = {
   ready: false, // true once the world is loaded and the intro/ride can start
@@ -145,6 +151,7 @@ const ctx = {
   state: 'loading',
   layers: {},     // name -> loaded layer instance
   spawn: null,    // docks layer may set { x, z, heading, label }
+  ride,           // world/ride.js: { begun, at, greeted, … }, what is remembered of an earlier visit
   docks: [],      // docks layer sets the list of docks
   roads: null,    // roads layer sets parsed road data (for HUD / robot)
   sun: null,      // sky layer sets its DirectionalLight
@@ -176,7 +183,7 @@ const layerMods = new Map(LAYERS.filter((e) => wanted(e.name)).map((e) => [e.nam
 const colliderMods = new Map(COLLIDERS.filter((e) => wanted(e.name)).map((e) => [e.name, early(e.load())]));
 const playerImport = staticCam ? null : early(import('./player/bike.js'));
 const hudImport = early(import('./ui/hud.js'));
-const flyoverImport = opts.skipIntro ? null : early(import('./intro/flyover.js'));
+const flyoverImport = opts.skipIntro || ride.begun ? null : early(import('./intro/flyover.js'));
 const robotImport = opts.robot !== null ? early(import('./robot/autopilot.js')) : null;
 // bike.js loads its model + camera rig lazily (import.meta.glob); fetch those chunks now too.
 if (playerImport) for (const load of Object.values(import.meta.glob(['./player/bike-model.js', './player/camera-rig.js']))) early(load());
@@ -300,6 +307,7 @@ function resolveSpawn() {
       if (Number.isFinite(x) && Number.isFinite(z)) return { x, z, heading: Number.isFinite(h) ? h : 0, label: 'custom' };
     }
   }
+  if (ride.at && ctx.collision && stands(ctx.collision, ride.at)) return { ...ride.at, label: 'before' };
   return ctx.spawn ?? { ...CONFIG.fallbackSpawn, label: CONFIG.places.riponne.name };
 }
 const spawn = resolveSpawn();
@@ -323,7 +331,7 @@ try { ctx.hud = hudMod?.createHud ? await hudMod.createHud(ctx) : null; } catch 
 }
 
 let flyover = null;
-if (!opts.skipIntro && ctx.player) {
+if (!opts.skipIntro && !ride.begun && ctx.player) {
   const flyMod = await optionalImport('intro/flyover.js', () => flyoverImport);
   try { flyover = flyMod?.createFlyover ? await flyMod.createFlyover(ctx, { landing: spawn }) : null; ctx.flyover = flyover; } catch (err) {
     console.error('[main] flyover failed', err); game.errors.push(`flyover: ${err.stack || err}`);
@@ -399,6 +407,7 @@ const enough = (now) => {
   if (ctx.state === 'flyover') return 0;
   return !document.hasFocus() || (still > REST_AFTER && !params.has('fps') && !(ctx.player?.state?.speed > 0.1)) ? REST : 0; // (?fps= measures)
 };
+events.on('bell', () => ride.rang());
 events.on('state', ({ from }) => { if (from === 'paused') timer.reset?.(); }); // ride on where it stopped
 
 function frame(timestamp) {
@@ -414,6 +423,7 @@ function frame(timestamp) {
   } else if (ctx.state === 'ride' && ctx.player) {
     if (go > 0) autopilot?.update?.(go);
     ctx.player.update(go);
+    if (go > 0) ride.update(go, ctx.player.state, ctx.player.held?.() === true);
   }
   if (ctx.state === 'ride' && ctx.player?.position) ctx.focus.copy(ctx.player.position);
   else if (flyover?.focus) ctx.focus.copy(flyover.focus);
@@ -521,13 +531,30 @@ performance.mark('ca:ready');
 game.ready = true;
 startPbrLoads({ streetFirst: !flyover, renderer });
 
-// Browsers keep the sound back until the first click or key, so the opening flight waits for the rider's "Ride".
-// Tools don't press buttons (?start shows it to them), and without the flight there is nothing to miss.
+// Browsers keep the sound back until the first click or key, so the opening flight waits for the rider's "Ride", and Noélie's welcome
+// for "Continue ride". Tools don't press buttons (?start shows it to them).
 let liftAt = Infinity; // when the paper starts to lift
-if (flyover && loading.start && (!navigator.webdriver || params.has('start'))) {
+const goesOn = ride.begun && !opts.skipIntro && !!ctx.player;
+if ((flyover || goesOn) && loading.start && (!navigator.webdriver || params.has('start'))) {
   if (ctx.state === 'loading') ctx.setState('warmup'); // what comes after loading goes on behind the paper
-  loading.start().then(begin);
+  loading.start(goesOn && {
+    found: ctx.layers.landmarks?.discovered?.size ?? 0, total: ctx.landmarks?.length ?? 0,
+    place: () => ctx.hud?.placeAt?.(ctx.player.state) ?? '',
+  }).then(() => goesOn && settled(4000)).then(begin);
 } else begin();
+/**
+ * A ride that goes on opens on a street, seen from close by, without a flight above it: its pictures, people and trees come in the seconds
+ * after `ready`. → resolves when they are there, after `limit` ms at the latest
+ */
+async function settled(limit) {
+  const from = performance.now(), ready = T0 + game.timings.ready;
+  let asked = -1, calm = 0;
+  while (calm < 5 && performance.now() - from < limit) {
+    await new Promise((r) => setTimeout(r, 80));
+    calm = !warm.busy && loadStats.requests === asked && performance.now() - ready > 1500 ? calm + 1 : 0;
+    asked = loadStats.requests;
+  }
+}
 function begin() {
   liftAt = performance.now() + (loading.hide() ?? 0);
   if (flyover) {

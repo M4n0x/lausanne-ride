@@ -15,9 +15,9 @@ const LINES = json('noelie/fr.json'); // complete
 const seconds = (id) => LINES[id]?.d ?? 4; // the rules hold for a line that is not recorded yet, too
 
 /** A ride with a voice that takes as long as the real recordings. */
-function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, found = [], hold = false, deaf = false } = {}) {
+function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, found = [], hold = false, deaf = false, begun = found.length > 0, greeted = [] } = {}) {
   const discovered = new Set(found);
-  const log = [];
+  const log = [], greets = [];
   let now = null;
   const voice = {
     has: (id) => !missing.includes(id),
@@ -29,16 +29,16 @@ function ride({ missing = [], landmarks = LANDMARKS, at = { x: 1100, z: 1100 }, 
     finish() { if (now) now.d = Math.min(now.d, (LINES[now.id]?.c ?? []).map(([s]) => s).find((s) => s > now.t) ?? now.t); }, // the sentence, not the line
   };
   const me = { x: at.x, y: 400, z: at.z, heading: 0, speed: 5, pitch: 0, hits: 0, lastHit: null };
-  const brain = createBrain({ voice, landmarks, places: { cathedral: { x: 61, z: -911 } }, discovered, hold, random: () => 0 });
+  const brain = createBrain({ voice, landmarks, places: { cathedral: { x: 61, z: -911 } }, discovered, hold, begun, greeted, greet: (id) => greets.push(id), random: () => 0 });
   const go = (s, change) => {
     if (change) Object.assign(me, change);
     for (let i = 0; i < s * 20; i++) { if (now && !deaf) { now.t += 0.05; if (now.t >= now.d) now = null; } brain.update(0.05, me); }
   };
   const quiet = () => { for (let i = 0; i < 900 && voice.busy; i++) go(0.1); };
-  const met = () => { go(3); quiet(); brain.event('bell'); quiet(); go(0.2); log.length = 0; }; // the greeting is over
+  const met = () => { go(3); quiet(); if (brain.asking) brain.event('bell'); quiet(); go(0.2); log.length = 0; }; // the greeting is over
   const near = (id) => { const l = foot(landmarks.find((k) => k.id === id)); Object.assign(me, { x: l.x, z: l.z }); discovered.add(id); brain.event('landmark:near', { landmark: landmarks.find((k) => k.id === id) }); };
   const hit = (speed, angle = 1.4) => { me.hits++; me.lastHit = { speed, angle }; go(0.1); };
-  return { discovered, log, me, brain, voice, go, quiet, met, near, hit };
+  return { discovered, log, greets, me, brain, voice, go, quiet, met, near, hit };
 }
 
 test('greeting: with the bell, too early, and without', () => {
@@ -52,11 +52,8 @@ test('greeting: with the bell, too early, and without', () => {
   assert.deepEqual(r.log, ['hello'], 'she finishes her sentence');
   r.go(1); assert.deepEqual(r.log, ['hello', 'hello-bell'], 'and does not ask for what she has heard');
 
-  r = ride({ found: ['gare'] }); r.go(3); r.quiet(); r.go(T.answer + 0.5);
-  assert.deepEqual(r.log, ['hello', 'hello-silence']);
-  r = ride(); r.go(3); r.quiet(); r.go(T.answer + 0.5);
-  assert.deepEqual(r.log, ['hello'], 'a newcomer has more time to find the key');
-  r.go(T.answerFirst - T.answer); assert.deepEqual(r.log, ['hello', 'hello-silence']);
+  r = ride(); r.go(3); r.quiet(); r.go(T.answer - 1); assert.deepEqual(r.log, ['hello'], 'time to find the key');
+  r.go(1.5); assert.deepEqual(r.log, ['hello', 'hello-silence']);
 });
 
 test('greeting: she is asking until the bell, T or her patience ends it; the greeting is over after her answer', () => {
@@ -69,7 +66,7 @@ test('greeting: she is asking until the bell, T or her patience ends it; the gre
   r.quiet(); r.go(0.2); assert.deepEqual(state(r), [false, false]);
   r = ride(); r.go(3); r.brain.event('bell'); assert.deepEqual(state(r), [false, true], 'rang while she was still talking');
   r = ride(); r.go(3); r.quiet(); r.brain.event('ask'); assert.deepEqual(state(r), [false, false]);
-  r = ride(); r.go(3); r.quiet(); r.go(T.answerFirst + 0.5); assert.deepEqual(state(r), [false, true], 'no bell? fine');
+  r = ride(); r.go(3); r.quiet(); r.go(T.answer + 0.5); assert.deepEqual(state(r), [false, true], 'no bell? fine');
   r.quiet(); r.go(0.2); assert.deepEqual(state(r), [false, false]);
 });
 
@@ -276,8 +273,26 @@ test('a first ride: she can not be heard: the key is there all the same, and rin
   r.go(0.4); assert.equal(r.brain.asking, true); r.brain.event('bell'); assert.equal(r.brain.holding, false);
 });
 
+test('back again: a short welcome instead of the whole greeting, no bell, never the same twice in a row', () => {
+  const back = (o) => { const r = ride({ hold: true, begun: true, ...o }); r.go(T.hello + 0.2); return r; }, OLD = { missing: ['hello-back-1', 'hello-back-2', 'hello-back-all'] };
+  let r = back(OLD); assert.deepEqual(r.log, ['bell-10']); assert.deepEqual([r.brain.asking, r.brain.greeting], [false, true]);
+  r.brain.event('bell'); r.quiet(); r.go(0.2); assert.deepEqual([r.log, r.brain.greeting], [['bell-10'], false], 'she is talking already');
+  r.brain.event('bell'); r.go(0.6); assert.equal(r.log.at(-1), 'bell-1', 'then the bell is a bell');
+  const heard = []; for (let i = 0; i < 4; i++) { r = back({ greeted: [...heard] }); assert.deepEqual(r.greets, r.log); heard.push(r.log[0]); }
+  assert.deepEqual(heard, ['hello-back-1', 'hello-back-2', 'bell-10', 'hello-back-1']); assert.equal(back({ greeted: ['hello-back-2', 'bell-10', 'hello-back-1'] }).log[0], 'hello-back-2', 'the one heard longest ago');
+  const all = LANDMARKS.map((l) => l.id); assert.equal(back({ found: all, greeted: ['hello-back-1'] }).log[0], 'hello-back-all'); assert.equal(back({ found: all, greeted: ['hello-back-all'] }).log[0], 'hello-back-1');
+  r = back({ missing: ['hello-back-1', 'hello-back-2', 'bell-10'] }); assert.deepEqual([r.log, r.brain.greeting], [[], false], 'nothing recorded: she stays silent');
+});
+
+test('back again: T cuts in, a ring before her welcome changes nothing, a sight they stand at has its story afterwards', () => {
+  let r = ride({ begun: true }); r.go(1); r.brain.event('bell'); r.go(T.hello); assert.deepEqual(r.log, ['hello-back-1']); r.go(1); assert.equal(r.voice.id, 'hello-back-1', 'not cut off');
+  r.brain.event('ask'); r.go(0.5); assert.match(r.log.at(-1), /^hint-/);
+  r = ride({ landmarks: CASTLE, begun: true }); r.near('gare'); r.go(3); r.quiet(); r.go(3); assert.deepEqual(r.log, ['hello-back-1', 'gare']);
+});
+
 test('nobody is held who has been here before, or when she can not ask', () => {
-  let r = ride({ hold: true, found: ['gare'] }); assert.equal(r.brain.holding, false); r.go(3); r.quiet(); r.go(T.answer + 0.5); assert.equal(r.log.at(-1), 'hello-silence');
+  let r = ride({ hold: true, found: ['gare'] }); assert.equal(r.brain.holding, false);
+  r = ride({ hold: true, begun: true }); assert.equal(r.brain.holding, false, 'rode, but found nothing yet');
   r = ride(); assert.equal(r.brain.holding, false);
   r = ride({ hold: true, missing: ['hello'] }); r.go(2); assert.deepEqual([r.brain.holding, r.brain.greeting], [false, false], 'not recorded');
   r = ride({ hold: true }); r.go(3); r.brain.reset(); assert.equal(r.brain.holding, true, 'another language: she asks again'); r.go(1.2); assert.deepEqual(r.log, ['hello', 'hello']);

@@ -61,14 +61,27 @@ const [dx, dy] = await page.evaluate(() => { const g = window.__game.ctx.layers.
 await drag(dx, dy); await wait(3000); v = await see();
 check('tower: the bar goes', !v.up, v.up); check('tower: the view settles on her', v.focus && v.gaze > 0.9 && v.fov < 25, JSON.stringify(v)); check('tower: she waves while she tells', v.wave > 0.9, `${v.wave}`); await shot('tower');
 
+// ---- back again: the button and the line below say so, no flight, the same place, a short welcome
+await page.evaluate(() => { window.__game.teleport(-140, -806, 1.2); }); await page.keyboard.down('KeyW'); await wait(2500); await page.keyboard.up('KeyW'); await page.keyboard.down('Space'); await wait(2500); await page.keyboard.up('Space');
+const left = await page.evaluate(() => ({ at: [window.__game.ctx.player.state.x, window.__game.ctx.player.state.z], sign: document.querySelector('.st-name').textContent, found: window.__game.ctx.layers.landmarks.discovered.size }));
+await page.goto(`${base}/?start&noelie=${lang}`, { waitUntil: 'domcontentloaded' }); check('back: the button comes', await until(() => document.querySelector('.ld-go')?.checkVisibility()));
+{ const go = await page.textContent('.ld-go'), was = await page.textContent('.ld-was'), want = `${t('ld.was', { n: left.found, total: 19 })} · ${left.sign}`; check('back: it says so', go === t('ld.goon') && was === want, `${go} | ${was} | ${want}`); }
+check('back: fits the window', await page.evaluate(() => [...document.querySelectorAll('.ld-go, .ld-was, .ld-tips li, .ld-attrib')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; }) && document.querySelector('.ld-was').getBoundingClientRect().bottom < document.querySelector('.ld-tips').getBoundingClientRect().top)); await shot('back');
+await page.evaluate(() => { window.__states = []; window.__game.ctx.events.on('state', (e) => window.__states.push(e.to)); }); const pressed = Date.now(); await page.keyboard.press('Enter'); await wait(150); check('back: the press is seen', (await page.textContent('.ld-go')) === t('ld.start')); check('back: the ride opens', await until(() => window.__game.ctx.state === 'ride', null, 9000)); const waited = Date.now() - pressed; await wait(650); await shot('back-lift'); await wait(700); await shot('back-ride');
+check('back: soon', waited < 6000, `${waited} ms`); console.log('waited', waited);
+const again = await page.evaluate(() => ({ at: [window.__game.ctx.player.state.x, window.__game.ctx.player.state.z], states: window.__states.join(), held: window.__game.ctx.player.held?.() === true }));
+check('back: no flight, free to go', again.states === 'ride' && !again.held, JSON.stringify(again)); check('back: the same place', Math.hypot(again.at[0] - left.at[0], again.at[1] - left.at[1]) < 6, `${left.at} ${again.at}`);
+check('back: a short welcome', await until(() => /^(hello-back-|bell-10)/.test(window.__game.ctx.layers.noelie.stats().playing) && document.querySelector('.noelie').matches('.is-in:not(.has-bell)'), null, 15000)); await shot('back-hello');
+check('back: then she is quiet', await until(() => { const s = window.__game.ctx.layers.noelie.stats(); return s.phase === 'ride' && !s.playing; }, null, 15000)); v = await see(); check('back: no first message', !v.toast, v.toast);
+
 // ---- a new ride
 await page.evaluate(() => { localStorage.setItem('camonte:docks:visited', '["navigation"]'); }); await page.keyboard.press('KeyN');
-const kept = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => !['ca-monte:landmarks', 'camonte:docks:visited'].includes(k)))), before = await kept();
+const kept = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => !['ca-monte:landmarks', 'camonte:docks:visited', 'ca-monte:ride'].includes(k)))), before = await kept();
 await page.keyboard.press('Escape'); await page.waitForSelector('.pm:not([hidden])'); await page.click('[data-menu=new]'); await wait(300); await shot('new');
 const inside = await page.evaluate(() => { const r = document.querySelector('.pm-go').getBoundingClientRect(), s = [...document.querySelectorAll('.pm-side > *')].at(-1).getBoundingClientRect(); return [r.bottom <= innerHeight, s.bottom <= innerHeight, Math.round(s.bottom)]; }); check('new ride: fits the window', inside[0] && inside[1], inside.join());
 check('new ride: its words', (await page.textContent('.pm-panel')).includes(t('new.lead', { n: 19 })) && (await page.textContent('.pm-go')) === t('new.go'));
 await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.click('.pm-go')]);
-check('new ride: the start screen again', await until(() => document.querySelector('.ld-go')?.checkVisibility())); check('new ride: in the same language', (await page.textContent('.ld-go')) === t('ld.go'));
+check('new ride: the start screen again', await until(() => document.querySelector('.ld-go')?.checkVisibility())); check('new ride: in the same language, and new', (await page.textContent('.ld-go')) === t('ld.go') && !(await page.$('.ld-was')));
 const after = await page.evaluate(() => [localStorage.getItem('ca-monte:landmarks'), localStorage.getItem('camonte:docks:visited'), window.__game.ctx.layers.landmarks.discovered.size]), now = await kept();
 check('new ride: nothing found yet', !after[2] && !JSON.parse(after[0] ?? '[]').length && !JSON.parse(after[1] ?? '[]').length, JSON.stringify(after)); check('new ride: settings stay', JSON.stringify(now) === JSON.stringify(before) && Object.keys(now).length > 0, `${JSON.stringify(before)} ${JSON.stringify(now)}`);
 await page.keyboard.press('Enter'); await until(() => window.__game.ctx.state === 'flyover', null, 5000); await wait(500); await page.keyboard.press('Space'); await until(() => window.__game.ctx.state === 'ride', null, 30000); await wait(800); check('new ride: begins with the bell again', await held());

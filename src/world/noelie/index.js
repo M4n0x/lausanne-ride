@@ -70,7 +70,7 @@ export default {
     if (!params.has('nohud')) document.body.appendChild(box);
 
     // A first ride begins with the bell. Not for somebody who rides already (her lines came late, her voice was off), not in ?report.
-    const start = () => createBrain({ voice, hold: !rode && !params.has('report'), landmarks: ctx.landmarks ?? [], places: ctx.config.places, discovered: ctx.layers.landmarks?.discovered });
+    const start = () => createBrain({ voice, hold: !rode && !params.has('report'), begun: !!ctx.ride?.begun, greeted: ctx.ride?.greeted, greet: (id) => ctx.ride?.greet(id), landmarks: ctx.landmarks ?? [], places: ctx.config.places, discovered: ctx.layers.landmarks?.discovered });
     const on = () => settings.voice && ctx.state === 'ride';
     const held = () => on() && !!brain?.holding;
     const bar = box.querySelector('.noelie-press'), says = box.querySelector('.noelie-words');

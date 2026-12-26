@@ -12,7 +12,7 @@ test('a new ride forgets the stories and the docks, not the settings', () => {
   assert.equal(createTracker(sights, { storage, emit() {} }).discovered.size, 1);
   forgetRide(storage);
   assert.equal(createTracker(sights, { storage, emit() {} }).discovered.size, 0);
-  assert.deepEqual([...kept.keys()], ['ca-monte:lang', 'ca-monte.sound']);
+  assert.deepEqual([...kept.keys()], ['ca-monte:lang', 'ca-monte.sound']); // and the place: test/ride.test.js
   forgetRide(null); forgetRide({ removeItem() { throw new Error('blocked'); } });
 });
 

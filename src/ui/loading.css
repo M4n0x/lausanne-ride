@@ -50,8 +50,10 @@
 /* loaded: one red button where the last line was, with the sound of the game behind it */
 .ld-go { grid-column: 4 / 10; justify-self: center; align-self: end; font: inherit; font-size: clamp(24px, 2.3vw, 40px); letter-spacing: -.03em; line-height: 1;
   margin: 26px 0 0; padding: .55em 1.5em .62em; border: 0; border-radius: 0; background: var(--ui-red); color: var(--ui-paper); cursor: pointer; }
-.ld-go:hover, .ld-go:focus-visible:hover { background: var(--ui-ink); }
+.ld-go:hover, .ld-go:focus-visible:hover, .ld-go:disabled { background: var(--ui-ink); }
+.ld-go:disabled { cursor: default; }
 .ld-go:focus-visible { outline: 3px solid var(--ui-ink); outline-offset: 4px; }
+.ld-was { grid-column: 4 / 10; justify-self: center; margin-top: 12px; font-size: 15px; color: var(--ui-ink-2); } /* a ride goes on: how far it had got */
 .ld.is-ready .ld-label { position: absolute; clip-path: inset(50%); }
 
 .ld-tips { grid-column: 1 / -1; list-style: none; margin: clamp(16px, 3vh, 40px) 0 0; padding: 14px 0 0; border-top: 2px solid var(--ui-ink);
