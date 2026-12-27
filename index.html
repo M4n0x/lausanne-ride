@@ -6,6 +6,7 @@
     <title>Lausanne Ride — Ça monte</title>
     <meta name="description" content="Fly over Lausanne, land on a bike, and ride from the lake at Ouchy up to the cathedral. Built from open Swiss geodata." />
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="preload" as="image" href="./data/opening.webp" fetchpriority="high" />
     <script>
       // Perf: the terrain heightfield gates every layer, so start it before the game modules have
       // downloaded. src/core/assets.js picks these responses up (window.__caPreload) instead of fetching again.

@@ -1,9 +1,9 @@
-// Loading screen — owned by the hud agent.
+// Loading screen — Full-Bleed Living Frame. Owned by the hud agent.
 // Contract (ARCHITECTURE §5.6): createLoadingScreen(ctx) -> { setProgress(f 0..1, label), setStatus(text), start(), hide() }
-// The progress bar is an elevation profile: Ouchy (372 m, lake) → Cathédrale (528 m). "Ça monte."
-// start(before) turns the last line into a button, "Ride": browsers allow sound only after a click or a key. → resolves with it.
-//   before = { found, total, place() }: a ride goes on. The button says so, the line below how far it had got.
-// hide() fades the content, then lifts the paper like a poster revealing the flyover underneath.
+// First paint shows a pre-baked t=0 capture (data/opening.webp) under floating Swiss typography and an
+// elevation profile: Ouchy (372 m, lake) → Cathédrale (528 m).
+// start(before) crossfades the still backdrop out so the live WebGL scene breathes behind "Ride" (needed to unlock Web Audio).
+// hide() dissolves the floating UI smoothly as the flyover or ride begins.
 import './base.css';
 import './loading.css';
 import { progressLabel } from './format.js';
@@ -17,10 +17,10 @@ const PROFILE = [
   [1.2, 441], [1.35, 449], [1.5, 452], [1.65, 459], [1.8, 468], [1.95, 474], [2.1, 476], [2.2, 471],
   [2.3, 473], [2.38, 488], [2.46, 503], [2.54, 514], [2.62, 522], [2.72, 526], [2.85, 528],
 ];
-const Y_MIN = 360, Y_MAX = 540;
+const Y_MIN = 364, Y_MAX = 536;
 const KM = PROFILE[PROFILE.length - 1][0];
 const px = (km) => (km / KM) * 1000;
-const py = (m) => 300 - ((m - Y_MIN) / (Y_MAX - Y_MIN)) * 300;
+const py = (m) => 96 - ((m - Y_MIN) / (Y_MAX - Y_MIN)) * 84;
 const heightAt = (f) => {
   const km = f * KM;
   for (let i = 1; i < PROFILE.length; i++) {
@@ -42,43 +42,55 @@ const TIPS = [
   [['H'], 'tip.all'],
 ];
 
-const LIFT_DELAY = 350; // ms, the delay of ld-lift in loading.css
+const LIFT_DELAY = 120; // ms before the live camera starts moving as the overlay dissolves
 const reduced = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function createLoadingScreen(ctx) {
   const title = ctx?.config?.title || 'Lausanne Ride';
   const subtitle = ctx?.config?.subtitle || 'Ça monte';
   const line = PROFILE.map(([k, m]) => `${px(k).toFixed(1)},${py(m).toFixed(1)}`).join(' ');
-  const area = `0,300 ${line} 1000,300`;
-  const grid = [400, 450, 500].map((m) => `<div class="ld-gridline" style="top:${(py(m) / 3).toFixed(2)}%"><span>${m}</span></div>`).join('');
+  const area = `0,100 ${line} 1000,100`;
 
   const el = document.createElement('div');
   el.id = 'loading';
   el.className = 'ui-root ld';
   el.innerHTML = `
+    <div class="ld-backdrop" aria-hidden="true">
+      <img class="ld-bg" src="./data/opening.webp" alt="" decoding="async" fetchpriority="high" />
+    </div>
+    <div class="ld-scrim" aria-hidden="true"></div>
     <div class="ld-inner">
       <header class="ld-head">
-        <div class="ld-sub">${subtitle}</div>
-        <div class="ld-coords">46°31′ N&ensp;6°38′ E</div>
-        <div class="ld-status"><span class="ld-pct">0</span><span class="ld-pct-unit">%</span></div>
+        <div class="ld-loc">
+          <span class="ld-sub">${subtitle}</span>
+          <span class="ld-coords">46°31′ N&ensp;6°38′ E</span>
+        </div>
       </header>
-      <h1 class="ld-title">${title}</h1>
-      <div class="ld-profile" role="progressbar" aria-valuemin="0" aria-valuemax="100">
-        ${grid}
-        <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
-          <defs><clipPath id="ld-clip"><rect class="ld-clip" x="0" y="0" width="0" height="300"/></clipPath></defs>
-          <polygon class="ld-area" points="${area}"/>
-          <polyline class="ld-line" points="${line}" vector-effect="non-scaling-stroke"/>
-          <polygon class="ld-area-on" points="${area}" clip-path="url(#ld-clip)"/>
-          <polyline class="ld-line-on" points="${line}" clip-path="url(#ld-clip)" vector-effect="non-scaling-stroke"/>
-        </svg>
-        <div class="ld-marker"><i></i><span class="ld-alt">372 m</span></div>
-        <div class="ld-end ld-end-a"><b>Ouchy</b><span class="ld-lake"></span></div>
-        <div class="ld-end ld-end-b"><b>Cathédrale</b><span>528 m</span></div>
+      <div class="ld-stage">
+        <div class="ld-hero">
+          <h1 class="ld-title">${title}</h1>
+          <div class="ld-action">
+            <div class="ld-status"><span class="ld-pct">0</span><span class="ld-pct-unit">%</span></div>
+            <div class="ld-label" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="ld-profile" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+          <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+            <defs><clipPath id="ld-clip"><rect class="ld-clip" x="0" y="0" width="0" height="100"/></clipPath></defs>
+            <polygon class="ld-area" points="${area}"/>
+            <polyline class="ld-line" points="${line}" vector-effect="non-scaling-stroke"/>
+            <polygon class="ld-area-on" points="${area}" clip-path="url(#ld-clip)"/>
+            <polyline class="ld-line-on" points="${line}" clip-path="url(#ld-clip)" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <div class="ld-marker"><i></i><span class="ld-alt">372 m</span></div>
+        </div>
+        <div class="ld-ends">
+          <div class="ld-end ld-end-a"><b>Ouchy</b><span class="ld-lake"></span></div>
+          <div class="ld-end ld-end-b"><b>Cathédrale</b><span>528 m</span></div>
+        </div>
+        <ul class="ld-tips"></ul>
+        <footer class="ld-attrib">© swisstopo (swissALTI3D, swissBUILDINGS3D, SWISSIMAGE) · © OpenStreetMap contributors (ODbL) · Overture Maps Foundation</footer>
       </div>
-      <div class="ld-label" aria-live="polite"></div>
-      <ul class="ld-tips"></ul>
-      <footer class="ld-attrib">© swisstopo (swissALTI3D, swissBUILDINGS3D, SWISSIMAGE) · © OpenStreetMap contributors (ODbL) · Overture Maps Foundation</footer>
     </div>`;
   document.body.appendChild(el);
 
@@ -89,8 +101,10 @@ export function createLoadingScreen(ctx) {
   const pct = q('.ld-pct');
   const label = q('.ld-label');
   const bar = q('.ld-profile');
+  const bg = q('.ld-bg');
+  bg.addEventListener('error', () => { bg.style.display = 'none'; });
   const languages = langSwitch();
-  q('.ld-coords').append(languages.el);
+  q('.ld-head').append(languages.el);
   languages.el.addEventListener('click', (e) => { if (e.detail) e.target.blur?.(); }); // chosen with the mouse: Enter and Space are for "Ride"
   let status = () => t('ld.start');
   const say = (fn) => { status = fn; label.textContent = fn(); };
@@ -114,7 +128,7 @@ export function createLoadingScreen(ctx) {
     clip.setAttribute('width', (shown * 1000).toFixed(1));
     const m = heightAt(shown);
     marker.style.left = `${(shown * 100).toFixed(2)}%`;
-    marker.style.top = `${((py(m) / 300) * 100).toFixed(2)}%`;
+    marker.style.top = `${py(m).toFixed(2)}%`;
     alt.textContent = `${Math.round(m)} m`;
     marker.classList.toggle('is-right', shown > 0.88);
     const p = Math.floor(shown * 100);
@@ -155,14 +169,20 @@ export function createLoadingScreen(ctx) {
       kick();
     },
     setStatus(text) { if (text) say(() => text); },
-    /** Everything is loaded: ask for the click. → resolves when the rider wants to go */
+    /** Everything is loaded: crossfade still → live WebGL behind the overlay and wait for click/key. */
     start(before = null) {
       ready = true;
       target = 1; shown = 1; render();
       cancelAnimationFrame(raf);
       say(() => t('ld.ready')); // read out, hidden behind the button
       return new Promise((go) => {
-        const leave = () => { window.removeEventListener('keydown', onKey); unsay(); button.disabled = true; if (before) button.textContent = t('ld.start'); go(); }; // (a ride that goes on may wait a moment for its street)
+        const leave = () => {
+          window.removeEventListener('keydown', onKey);
+          unsay();
+          button.disabled = true;
+          if (before) button.textContent = t('ld.start');
+          go();
+        };
         const button = h('button.ld-go', { type: 'button', onclick: leave });
         const was = before ? h('div.ld-was', '') : null;
         const unsay = live(() => {
@@ -176,10 +196,11 @@ export function createLoadingScreen(ctx) {
         };
         window.addEventListener('keydown', onKey);
         label.after(button, ...(was ? [was] : []));
+        if (before) el.classList.add('is-keep-bg');
         el.classList.add('is-ready');
       });
     },
-    /** → ms until the paper starts to lift (ld-lift in loading.css) */
+    /** → ms until the live flight/ride starts moving as the overlay dissolves */
     hide() {
       if (done) return 0;
       done = true;
@@ -189,7 +210,7 @@ export function createLoadingScreen(ctx) {
       el.classList.add('is-done');
       const remove = () => { stop(); languages.dispose(); el.remove(); };
       el.addEventListener('animationend', (e) => { if (e.animationName === 'ld-lift') remove(); });
-      setTimeout(remove, 2600); // safety net (background tab: no animation events)
+      setTimeout(remove, 1400); // safety net (background tab: no animation events)
       return reduced() ? 0 : LIFT_DELAY;
     },
   };

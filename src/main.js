@@ -409,7 +409,7 @@ const stillness = createStillness();
 for (const type of ['keydown', 'keyup', 'pointermove', 'pointerdown', 'wheel', 'input', 'resize', 'focus']) window.addEventListener(type, (e) => stillness.touched(e.timeStamp), { passive: true, capture: true });
 const enough = (now) => {
   const still = stillness.at(now, camera.matrixWorld.elements);
-  if (!Number.isFinite(liftAt)) return warm.busy ? 30 : 8;
+  if (!Number.isFinite(liftAt)) return warm.busy ? 30 : (game.ready && document.hasFocus() && performance.now() > T0 + game.timings.ready + 1500 ? 30 : 8);
   if (ctx.state === 'paused') return warm.busy ? 30 : still < 3000 ? 8 : 1; // nothing moves behind the menu: the picture stays, now and then a new one
   if (ctx.state === 'flyover') return 0;
   return !document.hasFocus() || (still > REST_AFTER && !params.has('fps') && !(ctx.player?.state?.speed > 0.1)) ? REST : 0; // (?fps= measures)

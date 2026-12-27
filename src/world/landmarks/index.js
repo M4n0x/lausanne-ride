@@ -131,7 +131,7 @@ export default {
           const l = tracker.here, may = l && !tracker.lit(l) && her()?.settings?.voice && her().has(l.id) && !her().telling() ? l : null;
           if (may !== again) ctx.events.emit('post', { landmark: again = may });
         }
-        const plain = NOHUD || ctx.state === 'flyover' || ctx.state === 'loading';
+        const plain = NOHUD || ctx.state === 'flyover' || ctx.state === 'loading' || ctx.state === 'warmup';
         posts.update(dt, { hidden: plain });
         if (plain) { for (const e of labels) e.sprite.visible = false; return; }
 

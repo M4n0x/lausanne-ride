@@ -490,7 +490,7 @@ export default {
       // during the flyover until its last LANDING_SHOW s, with ?nohud, and when you're right there.
       let global = 1;
       if (hideAll) global = 0;
-      else if (c.state === 'flyover' || c.state === 'loading') {
+      else if (c.state === 'flyover' || c.state === 'loading' || c.state === 'warmup') {
         const f = c.flyover;
         global = f && Number.isFinite(f.duration) ? Math.max(0, Math.min(1, (f.time - (f.duration - LANDING_SHOW)) / 2)) : 0;
       }
