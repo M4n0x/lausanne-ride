@@ -440,8 +440,9 @@ a tilting horizon makes people sick, a tilting bar brings the outer sleeve up in
   Layer API: `target()` → landmark or null, `greeting()` = she is still saying hello, `has(id)` = recorded, `tell(id)` = tell a story again, `telling()`, `heard(id)`. The list of stories in the pause menu:
   `src/ui/stories.js` (pure, `test/stories.test.js`). In the real game, with sound: `node tools/noelie-ride.mjs --base <url> --lang fr`.
   She also stands on the cathedral tower (`tower.js`, pure, `test/tower.test.js`): in the opening of the lower gallery (`GALLERY` in `heroes/cathedral.js`)
-  that the rider can see best, tested against the simple model of the church; waving now and then, and all the time during her story there. She is drawn as the
-  one guest of the people layer (`ctx.layers.people.guest = { x, y, z, h, wave, step, look0, look1 }`, instance 600, outside the 600 pedestrians).
+  that the rider can see best, tested against the simple model of the church; waving now and then, and all the time during her story there. She has her own
+  dedicated high-detail character model (`model.js`, `pose.js`, `material.js`, `data.js`, `worker.js`, `public/data/noelie/noelie.bin.gz`, built by `pipeline/noelie/`, tested by `test/noelie-model.test.js`):
+  Rocketbox `Female_Adult_01` in a casual red summer dress and woven straw chapeau, loaded lazily on proximity with 2048 px PBR textures (1024 px on low quality), a 60-bone real-time pose solver (looking down at Sam with eyeball gaze, blinking, contrapposto idle, zero-skate gallery walk, and natural bent-elbow wave), and automatic `people.guest` fallback if loading fails.
 - While she talks (`voice {on}`), passers-by are quieter (`cityEngine.js`) and the tyres softer on rough ground (`behindHer` in `audio/mapping.js`); street, hum and
   wind stay: measured, she is 14 to 27 LU above them. A hit (`state.hits`, `lastHit`) makes a knock (`knock` there, `sounds.crash`).
 - A ride goes on (`src/world/ride.js`, pure, `test/ride.test.js`; `ctx.ride`): localStorage `ca-monte:ride` keeps the last safe spot of the bike (`state.safe`), about once a

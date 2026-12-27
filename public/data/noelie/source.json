@@ -1,0 +1,15 @@
+{
+ "layer": "noelie",
+ "assets": [
+  {
+   "what": "No\u00e9lie base body, face, hair, scanned shirtwaist bodice/sleeves, hands and 60-bone rig (noelie.bin.gz)",
+   "source": "Microsoft Rocketbox Avatar Library (Female_Adult_01, f_idle_neutral_01), \u00a9 Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox",
+   "licence": "MIT (LICENSE-rocketbox.txt)"
+  },
+  {
+   "what": "Casual red midi dress skirt, flat waist sash, woven straw chapeau, dark leather flats and PBR textures",
+   "source": "own work (pipeline/noelie/)",
+   "licence": "project licence (our own work)"
+  }
+ ]
+}

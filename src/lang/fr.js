@@ -57,7 +57,7 @@ export default {
   'cr.fso.who': 'Office fédéral de la statistique (OFS)', 'cr.fso': 'Registre fédéral des bâtiments et des logements (RegBL) : époques de construction, pour le style des façades',
   'cr.fonts.who': 'Polices des enseignes', 'cr.fonts': 'Libre Baskerville, Bebas Neue, Oswald, Barlow Condensed, Josefin Sans, Playfair Display, Montserrat et d’autres. SIL Open Font License 1.1 (voir public/data/signs/source.json)',
   'cr.logos.who': 'Logos des magasins', 'cr.logos': 'Marques de leurs propriétaires, montrées uniquement pour représenter les vrais magasins. Fichiers de Wikimedia Commons et des sites des marques (voir pipeline/signs/logos/SOURCES.md)',
-  'cr.rocketbox': 'Le cycliste et les passants : avatars Microsoft Rocketbox, © Microsoft Corporation, licence MIT (voir LICENSE-rocketbox.txt dans public/data/people et public/data/rider)',
+  'cr.rocketbox': 'Le cycliste, Noélie et les passants : avatars Microsoft Rocketbox, © Microsoft Corporation, licence MIT (voir LICENSE-rocketbox.txt dans public/data/people, public/data/rider et public/data/noelie)',
   'cr.pbr.who': 'ambientCG et Poly Haven', 'cr.pbr': 'Textures des matériaux, CC0 (domaine public) : voir public/data/materials/*/source.json',
   'cr.sentinel': 'Images lointaines, CC BY 4.0. Contient des données Copernicus Sentinel 2016 modifiées',
 

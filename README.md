@@ -167,8 +167,8 @@ so that they come up under "To check" in the game. It is a tool for building the
   the grass and hedges.
 - **Federal Statistical Office:** Federal Register of Buildings and Dwellings (GWR/RegBL), for
   construction periods. Open data; source: FSO.
-- **Microsoft Rocketbox Avatar Library:** the rider and the pedestrians. © Microsoft Corporation, MIT
-  License (`LICENSE-rocketbox.txt` in `public/data/people/` and `public/data/rider/`).
+- **Microsoft Rocketbox Avatar Library:** the rider, Noélie and the pedestrians. © Microsoft Corporation, MIT
+  License (`LICENSE-rocketbox.txt` in `public/data/people/`, `public/data/rider/` and `public/data/noelie/`).
 - **CC0 textures** from [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com); each
   set's source is listed in `public/data/materials/<set>/source.json`.
 - **Fonts on shop signs:** SIL Open Font License 1.1 (Libre Baskerville, Oswald, Inter and others; see

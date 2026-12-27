@@ -58,7 +58,7 @@ export default {
   'cr.fso.who': 'Federal Statistical Office (FSO)', 'cr.fso': 'Federal Register of Buildings and Dwellings (GWR/RegBL): construction periods for the façade styles',
   'cr.fonts.who': 'Fonts on signs', 'cr.fonts': 'Libre Baskerville, Bebas Neue, Oswald, Barlow Condensed, Josefin Sans, Playfair Display, Montserrat and others — SIL Open Font License 1.1 (see public/data/signs/source.json)',
   'cr.logos.who': 'Shop logos', 'cr.logos': 'Trademarks of their owners, shown only to depict the real shops; vector files from Wikimedia Commons and the brands\' own sites (see pipeline/signs/logos/SOURCES.md)',
-  'cr.rocketbox': 'The rider and the people in the streets: Microsoft Rocketbox avatars, © Microsoft Corporation, MIT License (see LICENSE-rocketbox.txt in public/data/people and public/data/rider)',
+  'cr.rocketbox': 'The rider, Noélie and the people in the streets: Microsoft Rocketbox avatars, © Microsoft Corporation, MIT License (see LICENSE-rocketbox.txt in public/data/people, public/data/rider and public/data/noelie)',
   'cr.pbr.who': 'ambientCG and Poly Haven', 'cr.pbr': 'PBR material textures, CC0 (public domain): see public/data/materials/*/source.json',
   'cr.sentinel': 'Distant imagery, CC BY 4.0 — contains modified Copernicus Sentinel data 2016',
 

@@ -1,5 +1,5 @@
 // Noélie on the tower: where she stands in the open gallery of the cathedral's belfry, which way she looks and when she waves. Pure.
-//   const watch = createWatch(); watch.update(dt, me, { talking, sees }) → her place for people/index.js `guest`, or null when nobody could see her.
+//   const watch = createWatch(); watch.update(dt, me, { talking, sees }) → her place for world/noelie/model.js (or people.guest fallback), or null when nobody could see her.
 // She stands on the side of the tower that faces the rider, in an opening that no buttress hides (sees, createTower). When another one is
 // better she walks there along the gallery; when the rider has gone round to another side she comes out from behind its corner.
 import { buildCathedral, GALLERY } from '../heroes/cathedral.js';
@@ -11,12 +11,14 @@ const WAVES = 200;         // m: nearer, she waves
 const REST = 1.5, ON = 3.6, EVERY = 8; // s: at her place she waits a moment, waves for a while, then lets the arm rest
 const PACE = 2;            // m/s along the gallery
 const CHECK = 0.4, HIDDEN = 0.8; // s: looks whether the rider can see her; hidden for so long, she moves
-const IN = 0.56, BEHIND = 0.95; // m behind the face of the wall: at the rail; behind the columns
+const IN = 0.62, BEHIND = 0.86; // m behind outer wall face: clear of rail (0.34); centered between column bases (0.60) and inner wall (1.125)
+const RAMP = 0.55;         // m at each end of a gallery walk to step smoothly back to BEHIND before reaching the first column
 const HEAD = 1.55;         // m over the floor
 const STEEP = 1.55;        // up / along: from right under the tower the ledge hides all but her hair
-const STRIDE = 1.35;       // m per walk cycle
+const STRIDE = 1.04;       // m per full walk cycle (0.52 m per step, matching pose.js zero-skate stance travel)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const sstep = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 const wrap = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 
 /** The four openings of each side: { x, z, nx, nz (out of the tower), from (behind the corner) } in the world. */
@@ -65,7 +67,7 @@ export function createTower() {
 
 export function createWatch({ all = places(), floor = GALLERY.floor } = {}) {
   const cx = all.reduce((s, p) => s + p.x, 0) / all.length, cz = all.reduce((s, p) => s + p.z, 0) / all.length;
-  let here = null, clock = 0, heading = 0, wave = 0, check = 0, hidden = 0;
+  let here = null, clock = 0, totalTime = 0, heading = 0, wave = 0, check = 0, hidden = 0;
   let from = null, walked = 0, way = 0, along = false; // m gone, m to go; along the same wall
   const her = { x: 0, y: floor, z: 0, h: 0, phase: 0, step: null, time: 0, wave: 0, side: '', seen: false };
   const spot = { x: 0, y: floor, z: 0 };
@@ -93,12 +95,17 @@ export function createWatch({ all = places(), floor = GALLERY.floor } = {}) {
         from = along ? { x: her.x, z: her.z } : next.from;
         here = next; walked = 0; way = Math.hypot(here.x - from.x, here.z - from.z); hidden = check = 0;
         if (!along) { heading = Math.atan2(here.x - from.x, -(here.z - from.z)); wave = 0; }
-        clock = 0;
+        clock = 0; // wave pause schedule restarts on arrival; totalTime never resets so breathing/sway stay continuous
       }
       clock += dt;
+      totalTime += dt;
       walked = Math.min(way, walked + PACE * dt);
-      const walking = walked < way, k = way ? walked / way : 1, back = along ? (BEHIND - IN) * Math.sin(Math.PI * k) : 0; // round the columns
-      her.x = (from && way ? from.x + (here.x - from.x) * k : here.x) - here.nx * back; her.z = (from && way ? from.z + (here.z - from.z) * k : here.z) - here.nz * back; her.side = here.side;
+      const walking = walked < way, k = way ? walked / way : 1;
+      // Step smoothly back to BEHIND within RAMP m before passing any column, stay at BEHIND past all intermediate columns
+      const back = along ? (BEHIND - IN) * sstep(Math.min(walked, way - walked) / RAMP) : 0;
+      her.x = (from && way ? from.x + (here.x - from.x) * k : here.x) - here.nx * back;
+      her.z = (from && way ? from.z + (here.z - from.z) * k : here.z) - here.nz * back;
+      her.side = here.side;
       const out = Math.atan2(here.nx, -here.nz);
       const to = walking ? Math.atan2(here.x - from.x, -(here.z - from.z)) : out + clamp(wrap(Math.atan2(me.x - her.x, -(me.z - her.z)) - out), -1, 1);
       heading += clamp(wrap(to - heading), -dt * 4, dt * 4);
@@ -106,7 +113,8 @@ export function createWatch({ all = places(), floor = GALLERY.floor } = {}) {
       const wants = !walking && d < WAVES && (talking || (clock - way / PACE - REST + EVERY) % EVERY < ON);
       wave = clamp(wave + (wants ? dt : -dt) * 3, 0, 1);
       her.wave = wave * wave * (3 - 2 * wave);
-      her.time = clock; her.phase = clock / 9;
+      her.time = totalTime;
+      her.phase = totalTime / 9;
       her.step = walking ? (walked / STRIDE) % 1 : null;
       return her;
     },

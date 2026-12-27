@@ -57,7 +57,7 @@ export default {
   'cr.fso.who': 'Bundesamt für Statistik (BFS)', 'cr.fso': 'Eidgenössisches Gebäude- und Wohnungsregister (GWR): Bauperioden für den Stil der Fassaden',
   'cr.fonts.who': 'Schriften auf Schildern', 'cr.fonts': 'Libre Baskerville, Bebas Neue, Oswald, Barlow Condensed, Josefin Sans, Playfair Display, Montserrat und andere. SIL Open Font License 1.1 (siehe public/data/signs/source.json)',
   'cr.logos.who': 'Logos der Läden', 'cr.logos': 'Marken ihrer Eigentümer, nur gezeigt, um die echten Läden abzubilden. Dateien von Wikimedia Commons und den Websites der Marken (siehe pipeline/signs/logos/SOURCES.md)',
-  'cr.rocketbox': 'Velofahrer und Leute auf der Strasse: Microsoft-Rocketbox-Avatare, © Microsoft Corporation, MIT-Lizenz (siehe LICENSE-rocketbox.txt in public/data/people und public/data/rider)',
+  'cr.rocketbox': 'Velofahrer, Noélie und Leute auf der Strasse: Microsoft-Rocketbox-Avatare, © Microsoft Corporation, MIT-Lizenz (siehe LICENSE-rocketbox.txt in public/data/people, public/data/rider und public/data/noelie)',
   'cr.pbr.who': 'ambientCG und Poly Haven', 'cr.pbr': 'Texturen der Materialien, CC0 (gemeinfrei): siehe public/data/materials/*/source.json',
   'cr.sentinel': 'Bilder der Ferne, CC BY 4.0. Enthält veränderte Copernicus-Sentinel-Daten 2016',
 

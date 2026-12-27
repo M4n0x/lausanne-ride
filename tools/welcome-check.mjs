@@ -17,7 +17,8 @@ const shot = (n) => page.screenshot({ path: `${out}/${n}-${lang}.png` }), wait =
 const until = (f, arg, ms = 90000) => page.waitForFunction(f, arg, { timeout: ms, polling: 100 }).then(() => true, () => false);
 const see = () => page.evaluate(() => {
   const { ctx } = window.__game, l = ctx.player.cameraRig.look, a = ctx.layers.audio.stats(), q = (c) => { const e = document.querySelector(c); return e?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? e.textContent : ''; };
-  return { state: ctx.state, yaw: l.yaw, pitch: l.pitch, gaze: l.gaze, focus: !!l.focus, fov: ctx.camera.fov, speed: ctx.player.state.speed, hits: ctx.player.state.hits, sound: a.context, shots: a.oneShots, up: q('.noelie-up'), toast: [...document.querySelectorAll('.toast')].map((e) => e.textContent).join(' | '), wave: ctx.layers.people.crowd.animB[600 * 4 + 3] };
+  const noelie = ctx.layers.noelie, m = noelie?.model;
+  return { state: ctx.state, yaw: l.yaw, pitch: l.pitch, gaze: l.gaze, focus: !!l.focus, fov: ctx.camera.fov, speed: ctx.player.state.speed, hits: ctx.player.state.hits, sound: a.context, shots: a.oneShots, up: q('.noelie-up'), toast: [...document.querySelectorAll('.toast')].map((e) => e.textContent).join(' | '), wave: noelie?.place?.wave ?? 0, modelReady: !!m?.ready, modelVisible: !!m?.object3D?.visible, handHeight: m?.handHeight ?? 0 };
 });
 setLang(lang);
 
@@ -58,9 +59,9 @@ await page.evaluate(() => window.__game.teleport(108, -906, 1.6)); await wait(50
 await page.evaluate(() => { const { ctx } = window.__game; window.__game.teleport(108, -906, 4.7); ctx.player.cameraRig.look.knows = false; }); await wait(600);
 await page.evaluate(() => window.__game.ctx.layers.noelie.say('cathedrale'));
 check('tower: how to look up', await until((s) => { const e = document.querySelector('.noelie-up'); return e.checkVisibility() && e.textContent === s; }, t('her.up'), 15000), (await see()).up); await wait(500); await shot('up');
-const [dx, dy] = await page.evaluate(() => { const { layers, camera: { position: c, matrixWorld: { elements: e } } } = window.__game.ctx, g = layers.people.crowd, a = Math.atan2(g.x[600] - c.x, -(g.z[600] - c.z)) - Math.atan2(-e[8], e[10]); return [Math.atan2(Math.sin(a), Math.cos(a)) / 0.0045, -(Math.atan2(g.y[600] + 1.35 - c.y, Math.hypot(g.x[600] - c.x, g.z[600] - c.z)) - Math.asin(-e[9])) / 0.0045]; });
+const [dx, dy] = await page.evaluate(() => { const { layers, camera: { position: c, matrixWorld: { elements: e } } } = window.__game.ctx, g = layers.noelie.place, a = Math.atan2(g.x - c.x, -(g.z - c.z)) - Math.atan2(-e[8], e[10]); return [Math.atan2(Math.sin(a), Math.cos(a)) / 0.0045, -(Math.atan2(g.y + 1.42 - c.y, Math.hypot(g.x - c.x, g.z - c.z)) - Math.asin(-e[9])) / 0.0045]; });
 await drag(dx, dy); await wait(3000); v = await see();
-check('tower: the bar goes', !v.up, v.up); check('tower: the view settles on her', v.focus && v.gaze > 0.9 && v.fov < 25, JSON.stringify(v)); check('tower: she waves while she tells', v.wave > 0.9, `${v.wave}`); await shot('tower');
+check('tower: the bar goes', !v.up, v.up); check('tower: the view settles on her', v.focus && v.gaze > 0.9 && v.fov < 25, JSON.stringify(v)); check('tower: her 3D model is loaded, visible and waving', v.modelReady && v.modelVisible && v.wave > 0.9 && v.handHeight > 1.5, JSON.stringify({ modelReady: v.modelReady, modelVisible: v.modelVisible, wave: v.wave, handHeight: v.handHeight })); await shot('tower');
 
 // ---- back again: the button and the line below say so, no flight, the same place, a short welcome
 await page.evaluate(() => { window.__game.teleport(-140, -806, 1.2); }); await page.keyboard.down('KeyW'); await wait(2500); await page.keyboard.up('KeyW'); await page.keyboard.down('Space'); await wait(2500); await page.keyboard.up('Space');
